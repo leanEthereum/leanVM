@@ -201,6 +201,14 @@ theorem mul_limbs (a0 a1 b0 b1 : K) :
   -- The product is `p₀ + p₁·y + p₂·y²`; `y² = x·y + 1` folds `p₂` into both lanes.
   linear_combination (ofK a1 * ofK b1) * y_sq
 
+/-- Every `a : K` satisfies `a ^ 2 ^ 64 = a`. -/
+theorem K.pow_two_pow_sixtyFour (a : K) : a ^ 2 ^ 64 = a := by
+  let := Fintype.ofFinite K
+  have h := FiniteField.pow_card a
+  -- `simp only`, not `rw`: a goal mentioning `Fintype.card K` makes the elaborator enumerate `K`.
+  simp only [BF64.card_bf64] at h
+  exact h
+
 /-! ## Words of `K`
 
 `K.ofBits` is injective below `2^64`, turns `xor` into `+`, and the word with bits `v` is

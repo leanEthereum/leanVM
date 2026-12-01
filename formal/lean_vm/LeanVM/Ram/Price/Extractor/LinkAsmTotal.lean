@@ -18,7 +18,7 @@ import LeanVM.Facts.Encode
 `N ≤ 2^128` queries and a program within the announced stack `μ`
 (**`extractorFlatD_price_le`**):
 
-  `2^33 + C₀ + (cDesc + cStack)·μ²·2^μ + 5242880·2^μ + (cFwd + cIdx + 51000)·N`,
+  `2^33 + C₀ + (cDesc + cStack)·μ·2^μ + 5242880·2^μ + (cFwd + cIdx + 51000)·N`,
 
 `C₀` and the `c*` the transcript's and the descent's bounds (`LinkParts`). It assembles the
 parts' links (`LinkAsm*.lean`): the input read (`1100`, `1000`, `1800` per number of the program,
@@ -198,7 +198,7 @@ theorem finishF_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack
     finishFC.price prog input qs Prover.hatTable Whir.Fast.derivConsts KConsts.std
         (fwdIndexD qs Ram.Dict.empty) lay ρ tr roots ≤
       2 * cLv + cCap + cIdx * qs.length + cIdx₀ + 2 ^ lay.stackLog * cW + cW₀ +
-        cDesc * lay.stackLog ^ 2 * 2 ^ lay.stackLog + cDesc₀ +
+        cDesc * lay.stackLog * 2 ^ lay.stackLog + cDesc₀ +
         cStack * lay.stackLog * 2 ^ lay.stackLog + cStack₀ + 2 ^ lay.stackLog * cRun + cRun₀ +
         2000 := by
   have hl64 := LeanVM.Protocol.Whir.Params.lvC_lt64 hadm 0
@@ -268,7 +268,7 @@ theorem finishF_price_le_path {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack c
     (ht : decBodyL a.1 a.2 r₂.1 = some tr) :
     finishFC.price prog input qs Prover.hatTable Whir.Fast.derivConsts KConsts.std
         (fwdIndexD qs Ram.Dict.empty) a.1 a.2 tr r₂.2.roots ≤
-      cIdx * qs.length + cIdx₀ + cDesc * a.1.stackLog ^ 2 * 2 ^ a.1.stackLog + cDesc₀ +
+      cIdx * qs.length + cIdx₀ + cDesc * a.1.stackLog * 2 ^ a.1.stackLog + cDesc₀ +
         cStack * a.1.stackLog * 2 ^ a.1.stackLog + cStack₀ +
         2 ^ a.1.stackLog * 4652428 + 1468241 := by
   have hd : decSizesL (bytecodeWordsF prog) r₁.1 = some (a.1, a.2) := ha
@@ -379,16 +379,15 @@ theorem extractFD_price_le_of (prog : LeanIsaProgram) (input : PublicInput)
 
 /-! ## The total -/
 
-/-- `2^μ` and `μ·2^μ` within `μ²·2^μ`. -/
-theorem pow_le_sq_mul (μ : ℕ) : 2 ^ μ ≤ μ ^ 2 * 2 ^ μ + 1 ∧ μ * 2 ^ μ ≤ μ ^ 2 * 2 ^ μ := by
+/-- `2^μ` within `μ·2^μ`. -/
+theorem pow_le_mul (μ : ℕ) : 2 ^ μ ≤ μ * 2 ^ μ + 1 := by
   rcases μ with _ | μ
   · simp
-  · refine ⟨Nat.le_succ_of_le (Nat.le_mul_of_pos_left _ (by positivity)), ?_⟩
-    exact Nat.mul_le_mul_right _ (by nlinarith)
+  · exact Nat.le_succ_of_le (Nat.le_mul_of_pos_left _ (by positivity))
 
 /-- **The compiled extractor's price**: from the empty dictionary, on the input of an accepted
 proof (`Accepts`) and a transcript of `N ≤ 2^128` permutation queries, at most
-`2^33 + C₀ + (cDesc + cStack)·μ²·2^μ + 5242880·2^μ + (cFwd + cIdx + 51000)·N`, `μ` the announced
+`2^33 + C₀ + (cDesc + cStack)·μ·2^μ + 5242880·2^μ + (cFwd + cIdx + 51000)·N`, `μ` the announced
 stack,
 `C₀` the transcript's and the descent's constants (`LinkParts`), for a program within the
 stack. -/
@@ -400,7 +399,7 @@ theorem extractorFlatD_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack
     extractorFlatDC.price Ram.Dict.empty
         (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray ≤
       2 ^ 33 + (cFwd₀ + cIdx₀ + cDesc₀ + cStack₀ + cTables) +
-        (cDesc + cStack) * CostMachine.announcedStackLog prog π ^ 2 *
+        (cDesc + cStack) * CostMachine.announcedStackLog prog π *
           2 ^ CostMachine.announcedStackLog prog π + 5242880 * 2 ^ CostMachine.announcedStackLog prog π +
         (cFwd + cIdx + 51000) * (permutationQueries T).length := by
   set μ := CostMachine.announcedStackLog prog π with hμdef
@@ -426,7 +425,7 @@ theorem extractorFlatD_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack
     (cSeed := 2 ^ prog.logSize * seedPerM + seedBaseM) (cRep₁ := 8 * skelOpM 64 + 116)
     (cDs := 439 * (16 * 2 ^ prog.logSize) + 342000000) (cSk := 320000000)
     (cRep₂ := 2 ^ 15 * skelOpM 64 + 116) (cDb := 420000000)
-    (cFin := cIdx * (permutationQueries T).length + cIdx₀ + cDesc * μ ^ 2 * 2 ^ μ + cDesc₀ +
+    (cFin := cIdx * (permutationQueries T).length + cIdx₀ + cDesc * μ * 2 ^ μ + cDesc₀ +
       cStack * μ * 2 ^ μ + cStack₀ +
       2 ^ μ * 4652428 + 1468241)
     P.tables (P.fwd (permutationQueries T) hN) (bytecodeWordsF_price_le prog)
@@ -457,17 +456,16 @@ theorem extractorFlatD_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack
   have hE := extractorFlatD_price_le_of prog input T π hA hX (μ := μ) (fun t ht ↦ by
     have := extractFD_logMemory_lt ht
     omega)
-  obtain ⟨p1, p2⟩ := pow_le_sq_mul μ
+  have p1 := pow_le_mul μ
   have e1 : bcPerM = 25485 ∧ seedPerM = 516416 ∧ bcBaseM = 30152 ∧ seedBaseM = 670787 ∧
       skelOpM 64 = 170082 := ⟨rfl, rfl, rfl, rfl, rfl⟩
-  have hx1 : cDesc * μ ^ 2 * 2 ^ μ = cDesc * (μ ^ 2 * 2 ^ μ) := by ring
+  have hx1 : cDesc * μ * 2 ^ μ = cDesc * (μ * 2 ^ μ) := by ring
   have hx2 : cStack * μ * 2 ^ μ = cStack * (μ * 2 ^ μ) := by ring
-  have hgoal : (cDesc + cStack) * μ ^ 2 * 2 ^ μ + (5242880 * 2 ^ μ +
+  have hgoal : (cDesc + cStack) * μ * 2 ^ μ + (5242880 * 2 ^ μ +
       (cFwd + cIdx + 51000) * (permutationQueries T).length) =
-      cDesc * (μ ^ 2 * 2 ^ μ) + cStack * (μ ^ 2 * 2 ^ μ) + 5242880 * 2 ^ μ +
+      cDesc * (μ * 2 ^ μ) + cStack * (μ * 2 ^ μ) + 5242880 * 2 ^ μ +
         cFwd * (permutationQueries T).length + cIdx * (permutationQueries T).length +
         51000 * (permutationQueries T).length := by ring
-  have m2 := Nat.mul_le_mul_left cStack p2
   rw [hx1, hx2] at hE
   rw [Nat.add_assoc _ _ ((cFwd + cIdx + 51000) * _), Nat.add_assoc _ (_ * _ * _), hgoal]
   clear hX hlen hA hacc hN hbc64 hℓ30 hfwd hbcl hgoal hx1 hx2 hℓ
@@ -475,7 +473,7 @@ theorem extractorFlatD_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack
   rw [e1, e2, e3, e4, e5] at hE
   generalize 2 ^ μ = B at *
   generalize 2 ^ prog.logSize = L at *
-  generalize μ ^ 2 * B = Q at *
+  generalize μ * B = Q at *
   generalize extractorFlatDC.price _ _ = Z at *
   generalize (CostMachine.encode prog).length = lp at *
   generalize (CostMachine.encode π).length = lπ at *

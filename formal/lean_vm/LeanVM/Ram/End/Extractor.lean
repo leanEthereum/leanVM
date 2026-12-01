@@ -96,10 +96,13 @@ theorem decodeExecution_extractorOutput {prog : LeanIsaProgram} (x : Option (Exe
 /-! ## The facts -/
 
 /-- **The stack's facts** (the layout: the program, the memory and the stack's columns): where
-the verifier accepts, the announced stack is at most `2^30`, the program and an extracted
+the verifier accepts, the announced stack is from `2^16` to `2^30`, the program and an extracted
 execution's memory fit in it. -/
 structure StackFacts : Prop where
-  stackLog_le : ∀ prog input π, Accepts prog input π → CostMachine.announcedStackLog prog π ≤ 30
+  stackLog_le : ∀ prog input π, Accepts prog input π →
+    CostMachine.announcedStackLog prog π ≤ Whir.maxLogStack
+  stackLog_ge : ∀ prog input π, Accepts prog input π →
+    Whir.minLogStack ≤ CostMachine.announcedStackLog prog π
   logSize_le : ∀ prog input π, Accepts prog input π →
     prog.logSize ≤ CostMachine.announcedStackLog prog π
   logMemory_le : ∀ prog input T π t, Accepts prog input π →
@@ -155,7 +158,7 @@ theorem outputWithin_extractor (F : ExtractorFacts P) (hS : StackFacts) {prog : 
       rw [extractorOutput, length_encode_execution]
       omega
   have hc := extractor_total_le (P := P) (by have := F.layout; omega)
-    (F.price_le prog input T π hacc hN) hn ho
+    (hS.stackLog_ge prog input π hacc) (F.price_le prog input T π hacc hN) hn ho
   exact outputWithin_of_runsBody F.supported hrun F.size_le
     (extractor_heap_le F.layout hμ hN hn (Nat.le_of_add_right_le hc)) hc
 

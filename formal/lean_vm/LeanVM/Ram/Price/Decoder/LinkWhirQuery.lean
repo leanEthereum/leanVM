@@ -85,15 +85,6 @@ theorem qwWin_fst_le (d cd i : ℕ) : (Guest.B1.qwWin d cd i).1 ≤ d + 1 + 6 * 
     · simp only; omega
     · split <;> simp only <;> omega
 
-theorem testBit_le {m n : ℕ} (hm : m < 2 ^ 64) (hn : n < 2 ^ 64) :
-    Auto.Nat.testBit.c0.price m n ≤ 150 := by
-  have : m >>> n < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.shiftRight_le _ _) hm
-  have : 1 &&& m >>> n < 2 ^ 64 := Nat.lt_of_le_of_lt Nat.and_le_left (by omega)
-  rw [Auto.Nat.testBit.c0.price_eq]
-  bound_ops
-  link_norm
-  link_omega
-
 /-- **A position's bit**: its window, the window's exponent, the bit. -/
 theorem winBit_le {logs : List ℕ} (hl : ∀ x ∈ logs, x < 2 ^ 64) {d cd l : ℕ} (hd : d < 2 ^ 40)
     (hcd : cd < 2 ^ 40) (hl' : l < 2 ^ 40) :
@@ -110,7 +101,7 @@ theorem winBit_le {logs : List ℕ} (hl : ∀ x ∈ logs, x < 2 ^ 64) {d cd l : 
     rcases h : logs[Guest.B1.qwAt d cd l]? with _ | x
     · simp
     · exact hl x (List.mem_of_getElem? h)
-  have h5 := testBit_le h4 (n := l - (Guest.B1.qwWin d cd (Guest.B1.qwAt d cd l)).1) (by omega)
+  have h5 := testBit_le h4 (k := l - (Guest.B1.qwWin d cd (Guest.B1.qwAt d cd l)).1) (by omega)
   have h6 : op .truncatedSubtract l (Guest.B1.qwWin d cd (Guest.B1.qwAt d cd l)).1 ≤ 30 :=
     op_le_wide (by omega) (by omega) (by decide) (by decide) (by decide)
   rw [Auto.LeanVM.Guest.Fast.winBit.c0.price_eq]

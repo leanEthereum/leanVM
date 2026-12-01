@@ -11,8 +11,8 @@ public import LeanVM.Ram.Extractor.CompiledEntry
   round's threshold (`numSubsets_le_four`);
 * `descTraceF_le`: `descTraceFC.price … tr i ≤ descTraceFM pdE μ R wd tr i` on a trace of the
   shape's levels (`Shaped`) and words of rows at most `wd i`;
-* **`descTraceF_total`**: with rows of at most `2^ℓ_i` entries, `≤ 2^17·μ²·2^μ` at every
-  admissible shape (`descTraceFM_le`, `descentPriceOK_all`);
+* **`descTraceF_total`**: with rows of at most `2^ℓ_i` entries, `≤ 1740000·μ·2^μ` on the deployed
+  table (every admissible shape, `μ ≤ 30`, `R ≤ 4`; `descTraceFM_le`, `descentPriceOK_all`);
 * **`stackA_le`**: `stackAC.price μ v ≤ stackLanesM μ ≤ 2500·μ·2^μ`;
 * **`tables_le`**: `hatTableC.price + derivConstsC.price ≤ 260325629`.
 -/
@@ -255,13 +255,13 @@ theorem stackA_le {μ : ℕ} (h1 : 16 ≤ μ) (h2 : μ ≤ 40) (VA : AV) :
 /-! ## Totals -/
 
 /-- **The descent's price** at an admissible shape, on a trace of the shape's levels and words
-whose level-`i` rows have at most `2^ℓ_i` entries: at most `2^17·μ²·2^μ`. -/
+whose level-`i` rows have at most `2^ℓ_i` entries: at most `1740000·μ·2^μ`. -/
 theorem descTraceF_total {μ R : ℕ} (h : Whir.Admissible μ R) (dc : Array K) (OAs : List AV)
     (tr : WhirTrace)
     (hs : Shaped μ R (fun i ↦ 2 ^ ℓOf μ R i) tr 0)
     (hw : ∀ i x, ((OAs.getD i #[]).getD x #[]).size ≤ 2 ^ ℓOf μ R i) :
     LeanVM.Ram.Extractor.descTraceFC.price (erasureDecWith hatTable dc) (pdecE hatTable dc)
-      hatTable μ R OAs tr 0 ≤ 2 ^ 17 * μ ^ 2 * 2 ^ μ := by
+      hatTable μ R OAs tr 0 ≤ 1740000 * μ * 2 ^ μ := by
   have h1 := descTraceF_le h dc OAs _ hw tr 0 hs
   have h2 := descTraceFM_le tr 0 hs
   have hok := descentPriceOK_all μ (Nat.lt_succ_of_le h.2.1) R (Nat.lt_succ_of_le h.2.2.2) h

@@ -11,7 +11,7 @@ on the arguments `extractFD` passes from the empty dictionary (`N` queries, `N �
 
 * the forward index `fwdIndexD` and the transcript's index `transcriptIndexD`: linear in `N`;
 * a preimage lookup on that index: `preimageInM len` (`AsmNodes.lean`);
-* the descent `descTraceF` with erasure decoding: `C·μ²·2^μ + C₀` on an admissible shape, a
+* the descent `descTraceF` with erasure decoding: `C·μ·2^μ + C₀` on an admissible shape, a
   trace and words of its shape (`TraceShaped`, `WordsShaped`);
 * the stack `stackA`: `C·μ·2^μ + C₀` on an admissible shape;
 * the constant tables `hatTable`, `derivConsts`.
@@ -61,7 +61,7 @@ structure LinkParts (cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack₀ c
     descTraceFC.price (erasureDecWith Prover.hatTable derivConsts)
         (fun n d m a a₁ ↦
           finishFC.lam0.price Prover.hatTable derivConsts n d m a a₁ + Price.capture 2)
-        Prover.hatTable μ ρ words tr 0 ≤ cDesc * μ ^ 2 * 2 ^ μ + cDesc₀
+        Prover.hatTable μ ρ words tr 0 ≤ cDesc * μ * 2 ^ μ + cDesc₀
   /-- The stack, on an admissible shape. -/
   stack : ∀ (μ ρ : ℕ) (v : Whir.Sound.AV), LeanVM.Parameters.Whir.Admissible μ ρ →
     stackAC.price μ v ≤ cStack * μ * 2 ^ μ + cStack₀

@@ -2,13 +2,12 @@ module
 
 public import LeanVM.Ram.Price.Kit
 public import LeanVM.Protocol.Whir.Fast.Derivative
-public import LeanVM.Protocol.Whir.Fast.Locator
 
 /-!
 # Price models: the transforms
 
 The models (`Price/Kit.lean`) of the novel-basis transforms the erasure decoder runs
-(`Protocol/Whir/Fast/{NovelPoly,Derivative,Locator}.lean`), the tables `ht = hatTable` and
+(`Protocol/Whir/Fast/{NovelPoly,Derivative}.lean`), the tables `ht = hatTable` and
 `dc = derivConsts` arguments built once by the caller:
 
 * the tables, once: `hatTable` (`vanRow`, `hatRow`) and `derivConsts` (`vanRoots`,
@@ -16,17 +15,13 @@ The models (`Price/Kit.lean`) of the novel-basis transforms the erasure decoder 
 * the forward transform: the twiddles by additivity (`spanArr`, `nttTwiddlesF`), the stages
   (`nttStage`, `ntt`), `evalOn`;
 * the inverse: `subspacePoly`, `novelTwiddles`, `novelInvStage`, `novelInv`, `interp`;
-* `mulOn`, `novelDeriv`, the product tree (`locLeaves`, `locLevel`, `locTree`, `locator`).
+* `novelDeriv`.
 
 The bounds, `N = m + R`:
 
 * `evalOnM_le`: `evalOn m R ≤ 1837·2^N + m·(1359·2^N + 559·N + 2495) + 1058`;
 * `interpM_le`: `interp m ≤ m·(2396·2^m + 49186) + 662`;
-* `mulOnM_le`: `mulOn k ≤ 3146·2^k + k·(5114·2^k + 559·k + 53305) + 2742`;
 * `novelDerivM_eq`: `novelDeriv m = (1434·m + 962)·2^m + 365`;
-* `locatorM_le`: `locator` on `s` points with `L` levels at most `locatorB L s`, a sum over the
-  levels: level `t` multiplies only the pairs whose right node holds a point, at most
-  `s / 2^(t+1) + 1` products on `U_{t+2}`, so `O(L²·s + L·2^L)` in all.
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -144,41 +139,13 @@ def novelInvM (κ : ℕ) : ℕ :=
 /-- `interp m`. -/
 def interpM (m : ℕ) : ℕ := call 2 + novelInvM m + body
 
-/-! ## Products, the derivative, the product tree -/
-
-/-- `mulOn ht k a b`: the twiddles, two forward transforms, the products, the inverse. -/
-def mulOnM (k : ℕ) : ℕ :=
-  call 4 + nttTwiddlesFM k k + 2 * (call 5 + nttM k 0) + word +
-    ofFn (2 ^ k) (2 * arrGet + kmul) + call 2 + interpM k + 3 * letIn + body
+/-! ## The derivative -/
 
 /-- An entry of `novelDeriv`'s inner `foldl`: the bit, the dearer branch. -/
 def derivE : ℕ := testBit + 2 * case + 3 * word + 2 * arrGet + kmul
 
 /-- `novelDeriv dc m h`: `2^m` sums of at most `m` products. -/
 def novelDerivM (m : ℕ) : ℕ := call 3 + ofFn (2 ^ m) (range m + loop m derivE) + body
-
-/-- A leaf: `#[a_i, 1]` or `#[1]`. -/
-def leafE : ℕ := word + case + arrGet + 2 * ctor 2 + arrOfList 2
-
-/-- `locLeaves L pts`: `2^L` leaves. -/
-def locLeavesM (L : ℕ) : ℕ := word + ofFn (2 ^ L) leafE + body
-
-/-- A pair's product on `U_{t+2}`: its indices, the right node (`#[]` the default), `mulOn`. -/
-def pairE (t : ℕ) : ℕ := 3 * word + arrOfList 0 + arrGet + call 4 + mulOnM (t + 2)
-
-/-- `locLevel ht s t ps` on `p` nodes of a tree on `s` points: per pair its left node and the
-test, and where the right node holds a point, its product on `U_{t+2}`. -/
-def locLevelM (s t p : ℕ) : ℕ :=
-  arrSize + word + ofFnF (p / 2) (fun i ↦ 6 * word + arrOfList 0 + arrGet + letIn + case +
-    if (2 * i + 1) * 2 ^ t < s then pairE t else 0) + body
-
-/-- `locTree ht L pts t` on `s` points: level `t` has `2^(L-t)` nodes (`LevelInv`). -/
-def locTreeM (L s : ℕ) : ℕ → ℕ
-  | 0 => call 2 + locLeavesM L + natCase + body
-  | t + 1 => locTreeM L s t + 2 * call 4 + arrSize + locLevelM s t (2 ^ (L - t)) + natCase + body
-
-/-- `locator ht L pts` on `s` points: the tree's root. -/
-def locatorM (L s : ℕ) : ℕ := call 4 + locTreeM L s L + arrOfList 0 + arrGet + body
 
 /-! ## The tables' prices -/
 
@@ -305,102 +272,13 @@ theorem interpM_le (m : ℕ) : interpM m ≤ m * (2396 * 2 ^ m + 49186) + 662 :=
   price_norm
   omega
 
-/-! ## Products, the derivative, the product tree -/
-
-/-- `mulOn`'s bound. -/
-def mulOnB (k : ℕ) : ℕ := 3146 * 2 ^ k + k * (5114 * 2 ^ k + 559 * k + 53305) + 2742
-
-/-- **A product through the transform** on `2^k` points. -/
-theorem mulOnM_le (k : ℕ) :
-    mulOnM k ≤ mulOnB k := by
-  have h1 := nttTwiddlesFM_le (N := k) (κ := k) le_rfl
-  have h2 := nttM_le k 0
-  have h3 := interpM_le k
-  simp only [Nat.add_zero] at h2
-  unfold mulOnM mulOnB
-  price_norm
-  ring_nf at *
-  omega
+/-! ## The derivative -/
 
 /-- **The derivative** of `2^m` coefficients: at most `m` products a coefficient. -/
 theorem novelDerivM_eq (m : ℕ) : novelDerivM m = (1434 * m + 962) * 2 ^ m + 365 := by
   unfold novelDerivM derivE
   price_norm
   ring
-
-theorem locTreeM_zero (L s : ℕ) : locTreeM L s 0 = 714 * 2 ^ L + 485 := by
-  simp only [locTreeM, locLeavesM, leafE]
-  price_norm
-  ring
-
-/-- The pairs `i < n` whose right node holds a point: at most `s / 2^(t+1) + 1`. -/
-theorem sumTo_ite_le (s t M : ℕ) : ∀ n,
-    sumTo (fun i ↦ if (2 * i + 1) * 2 ^ t < s then M else 0) n ≤ min n (s / 2 ^ (t + 1) + 1) * M
-  | 0 => by simp [sumTo]
-  | n + 1 => by
-    have ih := sumTo_ite_le s t M n
-    simp only [sumTo]
-    split_ifs with h
-    · have h2 : n * 2 ^ (t + 1) < s :=
-        calc n * 2 ^ (t + 1) = 2 * n * 2 ^ t := by ring
-          _ ≤ (2 * n + 1) * 2 ^ t := Nat.mul_le_mul_right _ (by omega)
-          _ < s := h
-      have : n < s / 2 ^ (t + 1) + 1 := by
-        have := (Nat.le_div_iff_mul_le (Nat.two_pow_pos (t + 1))).mpr h2.le
-        omega
-      rw [Nat.min_eq_left (by omega : n ≤ _)] at ih
-      rw [Nat.min_eq_left (by omega : n + 1 ≤ _), Nat.succ_mul]
-      omega
-    · have := Nat.mul_le_mul_right M
-        (min_le_min_right (s / 2 ^ (t + 1) + 1) (Nat.le_add_right n 1))
-      omega
-
-/-- Level `t`'s bound, `p` nodes, `s` points. -/
-def locLevelB (s t p : ℕ) : ℕ :=
-  p / 2 * 712 +
-    (s / 2 ^ (t + 1) + 1) * (3 * word + arrOfList 0 + arrGet + call 4 + mulOnB (t + 2)) + 345
-
-theorem locLevelM_le (s t p : ℕ) : locLevelM s t p ≤ locLevelB s t p := by
-  have hs := sumTo_ite_le s t (pairE t) (p / 2)
-  have hm : mulOnM (t + 2) ≤ mulOnB (t + 2) := mulOnM_le (t + 2)
-  have hsum : sumTo (fun i ↦ 6 * word + arrOfList 0 + arrGet + letIn + case +
-      (if (2 * i + 1) * 2 ^ t < s then pairE t else 0) + step) (p / 2) =
-      p / 2 * (6 * word + arrOfList 0 + arrGet + letIn + case + step) +
-        sumTo (fun i ↦ if (2 * i + 1) * 2 ^ t < s then pairE t else 0) (p / 2) := by
-    rw [← sumTo_const (6 * word + arrOfList 0 + arrGet + letIn + case + step) (p / 2),
-      ← sumTo_add]
-    exact congrArg (sumTo · _) (funext fun i ↦ by omega)
-  have hmin := Nat.mul_le_mul_right (pairE t) (Nat.min_le_right (p / 2) (s / 2 ^ (t + 1) + 1))
-  have hM := Nat.mul_le_mul_left (s / 2 ^ (t + 1) + 1)
-    (Nat.add_le_add_left hm (3 * word + arrOfList 0 + arrGet + call 4))
-  unfold locLevelM locLevelB ofFnF loopF pairE at *
-  rw [hsum]
-  price_norm
-  omega
-
-/-- The tree's bound to level `t`. -/
-def locTreeB (L s : ℕ) : ℕ → ℕ
-  | 0 => 714 * 2 ^ L + 485
-  | t + 1 => locTreeB L s t + locLevelB s t (2 ^ (L - t)) + 263
-
-theorem locTreeM_le (L s : ℕ) : ∀ t, locTreeM L s t ≤ locTreeB L s t
-  | 0 => (locTreeM_zero L s).le
-  | t + 1 => by
-    have := locTreeM_le L s t
-    have := locLevelM_le s t (2 ^ (L - t))
-    simp only [locTreeM, locTreeB]
-    price_norm
-    omega
-
-/-- The locator's bound: `L` levels on `s` points. -/
-def locatorB (L s : ℕ) : ℕ := locTreeB L s L + 169
-
-/-- **The locator** of `s` points by the product tree of `L` levels. -/
-theorem locatorM_le (L s : ℕ) : locatorM L s ≤ locatorB L s := by
-  have := locTreeM_le L s L
-  unfold locatorM locatorB
-  price_norm
-  omega
 
 /-! ## The models under the functions' names, for the link `f.price ≤ f.priceModel` -/
 
@@ -413,9 +291,7 @@ abbrev _root_.LeanVM.Prover.ntt.priceModel := @nttM
 abbrev _root_.LeanVM.Protocol.Whir.Fast.evalOn.priceModel := @evalOnM
 abbrev _root_.LeanVM.Extraction.novelInv.priceModel := @novelInvM
 abbrev _root_.LeanVM.Protocol.Whir.Fast.interp.priceModel := @interpM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.mulOn.priceModel := @mulOnM
 abbrev _root_.LeanVM.Protocol.Whir.Fast.novelDeriv.priceModel := @novelDerivM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.locator.priceModel := @locatorM
 
 end
 

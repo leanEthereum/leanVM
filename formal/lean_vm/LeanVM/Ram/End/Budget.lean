@@ -13,9 +13,10 @@ program's whole RAM price (that run and `Price.io`) fits its budget (the stateme
 for the decoder), and its heap stays below `heapCap`.
 
 * extractor: function `0` within `extractorPriceBound μ N` (the descent and the stack
-  `135168·μ²·2^μ`, the run, the words and the seed `5242880·2^μ`, `147456` a permutation query),
-  on an input of at most `inputBoundAt μ N` numbers (the program's `2^ℓ` instructions within the
-  stack, `ℓ ≤ μ`) and an output of at most `2·2^μ + 2` (the memory within the stack);
+  `1742500·μ·2^μ` on the deployed table, the run, the words and the seed `5242880·2^μ`, `147456`
+  a permutation query), at a stack of at least `2^16` (so `2^μ ≤ μ·2^μ / 16`), on an input of at
+  most `inputBoundAt μ N` numbers (the program's `2^ℓ` instructions within the stack, `ℓ ≤ μ`) and
+  an output of at most `2·2^μ + 2` (the memory within the stack);
 * decoder: the parts' bounds `Dec.*` (`parse·n`, core `coreStep·S + coreWord·2^κ + coreConst`,
   `flat·o`), on an input of at most `6291459 + 2·2^κ` numbers and an output of at most
   `outBound` (`2189305 + 697·2^κ`); the constants are the proved ones
@@ -37,7 +38,7 @@ def decoderBudget (steps κ : ℕ) : ℕ := 2 ^ 18 * steps + 2 ^ 22 * 2 ^ κ + 2
 /-- **The compiled extractor's price bound**: its function `0`, at a stack of `2^μ` and `N`
 permutation queries. -/
 def extractorPriceBound (μ N : ℕ) : ℕ :=
-  2 ^ 34 + 135168 * (μ ^ 2 * 2 ^ μ) + 5242880 * 2 ^ μ + 147456 * N
+  2 ^ 34 + 1742500 * (μ * 2 ^ μ) + 5242880 * 2 ^ μ + 147456 * N
 
 /-! ## The decoder's parts -/
 
@@ -80,32 +81,26 @@ theorem heapBound_le {P : MachineProgram} {n c : ℕ}
 
 /-! ## The extractor -/
 
-/-- `2^μ` is at most `μ²·2^μ / 49` past `μ = 6`, at most `64` before. -/
-theorem two_pow_le_sq_mul (μ : ℕ) : 49 * 2 ^ μ ≤ μ ^ 2 * 2 ^ μ ∨ 2 ^ μ ≤ 64 := by
-  rcases Nat.lt_or_ge μ 7 with h | h
-  · exact .inr ((Nat.pow_le_pow_right (by norm_num) (by omega : μ ≤ 6)).trans (by norm_num))
-  · exact .inl (Nat.mul_le_mul_right _ (by nlinarith))
-
 /-- **The extractor's RAM price within its budget**: function `0`'s run within
-`extractorPriceBound μ N`, and `Price.io`, on an input of at most `inputBoundAt μ N` numbers and an
-output of at most `2·2^μ + 2`. -/
+`extractorPriceBound μ N`, and `Price.io`, at a stack of at least `2^16`, on an input of at most
+`inputBoundAt μ N` numbers and an output of at most `2·2^μ + 2`. -/
 theorem extractor_total_le {P : MachineProgram} {μ N n o c : ℕ}
-    (hL : (layoutOf P).heapBase < 2 ^ 24) (hc : c ≤ extractorPriceBound μ N)
+    (hL : (layoutOf P).heapBase < 2 ^ 24) (hμ : 16 ≤ μ) (hc : c ≤ extractorPriceBound μ N)
     (hn : n ≤ inputBoundAt μ N) (ho : o ≤ 2 * 2 ^ μ + 2) :
     c + Price.io P n o ≤ CostMachine.leanVmKnowledgeExtractorBudget μ N := by
-  have hM := two_pow_le_sq_mul μ
-  have hq : μ ^ 2 * 2 ^ (μ + 18) = μ ^ 2 * 2 ^ μ * 262144 := by rw [pow_add]; ring
+  have hM : 16 * 2 ^ μ ≤ μ * 2 ^ μ := Nat.mul_le_mul_right _ hμ
+  have hq : μ * 2 ^ (μ + 21) = μ * 2 ^ μ * 2097152 := by rw [pow_add]; ring
   unfold CostMachine.leanVmKnowledgeExtractorBudget extractorPriceBound Price.io inputBoundAt at *
   rw [hq, preludePrice_eq, A]
-  generalize μ ^ 2 * 2 ^ μ = Q at *
+  generalize μ * 2 ^ μ = Q at *
   generalize 2 ^ μ = M at *
   omega
 
 /-- The budget is below `2^160` at a stack of at most `2^30` and at most `2^128` queries. -/
 theorem extractorBudget_lt {μ N : ℕ} (hμ : μ ≤ 30) (hN : N ≤ 2 ^ 128) :
     CostMachine.leanVmKnowledgeExtractorBudget μ N ≤ 2 ^ 160 := by
-  have h := Nat.mul_le_mul (Nat.pow_le_pow_left hμ 2)
-    (Nat.pow_le_pow_right (show 0 < 2 by norm_num) (show μ + 18 ≤ 48 by omega))
+  have h := Nat.mul_le_mul hμ
+    (Nat.pow_le_pow_right (show 0 < 2 by norm_num) (show μ + 21 ≤ 51 by omega))
   unfold CostMachine.leanVmKnowledgeExtractorBudget
   omega
 

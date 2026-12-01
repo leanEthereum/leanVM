@@ -231,22 +231,6 @@ theorem mergeSortList_le {α : Type} (le : α → α → Bool) (pa : α → α �
     rw [e₃] at hmg
     kit_omega [dec_atoms]
 
-/-- `List.foldl` under an invariant `P` on the rounds done and the accumulator, each round within
-`c` and a closure. -/
-theorem foldl_le_inv {α β : Type} (f : α → β → α) (pf : α → β → ℕ) {c : ℕ} (P : ℕ → α → Prop) :
-    ∀ (l : List β) (init : α) (k : ℕ), P k init →
-      (∀ j a x, j < k + l.length → x ∈ l → P j a → P (j + 1) (f a x) ∧ pf a x ≤ c + capture cap) →
-      LeanVM.Ram.Library.listFoldl.price f pf init l ≤ loop l.length c
-  | [], _, _, _, _ => by
-    rw [LeanVM.Ram.Library.listFoldl.price_eq]; simp only [loop]; kit_omega [dec_atoms]
-  | x :: l, a, k, hP, h => by
-    obtain ⟨hP', hx⟩ := h k a x (by simp) List.mem_cons_self hP
-    have ih := foldl_le_inv f pf P l (f a x) (k + 1) hP' fun j b y hj hy hb ↦
-      h j b y (by simp at hj ⊢; omega) (List.mem_cons_of_mem _ hy) hb
-    rw [LeanVM.Ram.Library.listFoldl.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, loop_succ]
-    kit_omega [dec_atoms]
-
 theorem getD_le_of_le {l : List ℕ} {B : ℕ} (h : ∀ s ∈ l, s ≤ B) (i : ℕ) : l.getD i 0 ≤ B := by
   rw [List.getD_eq_getElem?_getD]
   rcases hi : l[i]? with _ | s
