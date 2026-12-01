@@ -59,9 +59,6 @@ specification (`realSpec`) is the compiler's (`Snark/Compiler/Sound.lean`):
    returning its trace), from `Pcs.Pooled`: every member of the level-0 list violates one of
    `ring :: claims ++ [ood]`, the one left by the OOD sample a front claim or the ring claim, every
    other the OOD claim (`exists_violated_of_ood`), sequenced by `Compiler.appendOpening`.
-
-The same composition, read through the compiler's statement, is `veBody_rootedKnowledgeSound`:
-leanVM's verifier after the announced sizes is an instance of `Compiler.CompiledKnowledgeSound`.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
@@ -95,22 +92,6 @@ noncomputable def realSpec (hs : s.Admissible prog) (hadm : Whir.Admissible (μs
     (fun cs hf ↦ (O.stackedSpec hadm cs hf.1 hf.2 (badOf prog input s)).mono (fun _ hp ↦ hp.1)
       (fun _ _ h ↦ h) le_rfl le_rfl le_rfl) le_rfl).congr
     (veBodyG_eq O.thr₀ O.listMax₀ O.ext _ _ ρ).symm
-
-/-- **leanVM instantiates the polynomial IOP compiler**: at admissible sizes, `verify_execution`
-after the announced sizes is the compiled IOP of leanVM's linear Σ-IOP with stacked WHIR, knowledge
-sound from the root with every group within `2^-125`, the composed extractor returning a candidate
-of the root's word satisfying the leanISA relation (`Compiler.compiledKnowledgeSound_holds`). -/
-theorem veBody_rootedKnowledgeSound (hs : s.Admissible prog)
-    (hadm : Whir.Admissible (μs prog s) ρ) :
-    Snark.RootedKnowledgeSound O.pcs
-      (veBody computedBytecodeValue (publicInputDigest input) (verifierLayout prog s) ρ)
-      (μs prog s) ρ
-      (Snark.ExtractsValid O.pcs
-        (leanVmLsi (verifierLayout prog s) (publicInputDigest input)).toReduction (μs prog s) ρ
-        (validOf prog input s)) εmsg := by
-  rw [veBody_eq_compile O.thr₀ O.listMax₀ O.ext]
-  exact Snark.compiledKnowledgeSound_holds O.pcs O.pcs_sound hadm _ _ εmsg εmsg
-    (leanVmLsi_reduction_sound prog input s O hs hadm) le_rfl le_rfl
 
 end Phases
 

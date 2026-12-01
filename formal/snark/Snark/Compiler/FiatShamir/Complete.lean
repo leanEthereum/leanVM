@@ -1,9 +1,10 @@
 /-
   Snark.Compiler.FiatShamir.Complete
 
-  Completeness of the Fiat-Shamir transform (`GenericComplete`, `Snark/Statement/Compiler/Snark.lean`):
-  for every argument whose program reads first, every script that always wins, compiled, is rejected
-  with probability at most `fsCompletenessError height n bits fuel`.
+  Completeness of the Fiat-Shamir transform (`BcsComplete`, `Snark/Statement/Compiler/Bcs.lean`):
+  for every IOP whose verifier reads first, every script that always wins, compiled, is rejected
+  with probability at most `fsCompletenessError height n bits fuel`; and its core, for every
+  strategy that always wins.
 -/
 
 module
@@ -14,6 +15,7 @@ public import Snark.FiatShamir.Rpm.Transfer
 public import Snark.FiatShamir.ExperimentBridge
 public import Snark.FiatShamir.WithHashBridge
 public import Snark.Prover.Refine
+public import Snark.Statement.Compiler.Bcs
 
 /-!
 # Completeness of the transform
@@ -171,28 +173,45 @@ theorem isWeightBound_honestVerifier {X : Type} {σ : Seeding X} (hσ : σ.Valid
   · exact allQueriesSatisfy_bind (allQ_seedRun_toSeed hσ x) fun seed ↦
       Rpm.allQ_runProof _ seed proof hW
 
-/-! ## The theorem -/
+/-! ## The theorems -/
 
-/-- **Fiat-Shamir compilation keeps perfect interactive completeness** (`GenericComplete`). -/
-theorem genericComplete_holds : GenericComplete := by
-  intro A height n bits hb hσ x hread hres script hacc fuel hfuel
-  have hS := wins_of_alwaysAccepts hacc
-  have hW : Rpm.WidthsLE Rpm.maxWidth (A.program x) := widthsLE_of_after hres.widths
-  have hQ : ((A.seeding.toSeed x).hs.length + 1 + n * proverFactor height fuel +
-      ((A.seeding.toSeed x).hs.length + 1 + n / 4) : ℕ) = fsCompletenessCalls height n fuel := by
+/-- **Completeness for a strategy that always wins**: for a valid seeding and a program of
+resources `(height, n, bits)`, `bits ≤ 64`, the specification's honest prover of a strategy that
+wins every interactive run with well-shaped words, then the verifier, at a fuel of at most `2^64`
+nonces, rejects with probability at most `fsCompletenessError height n bits fuel`. -/
+theorem complete_of_wins {X : Type} {σ : Seeding X} (hσ : σ.Valid) (x : X)
+    {P : VerifierProgram Bool} {height n bits : ℕ} (hb : bits ≤ 64)
+    (hres : Resources P height n bits) (S : Strategy)
+    (hS : ∀ chal, runI P S chal = some true ∧ shapedI P S chal) {fuel : ℕ}
+    (hfuel : fuel ≤ 2 ^ 64) :
+    Pr{let v ← (simulateQ keccakCallsOverRandomPermutation
+        (Rom.honestComp (σ.toSeed x) P S fuel >>= Rom.verifierComp (σ.toSeed x) P)).run' []}[
+        v = false] ≤
+      fsCompletenessError height n bits fuel := by
+  have hW : Rpm.WidthsLE Rpm.maxWidth P := widthsLE_of_after hres.widths
+  have hQ : ((σ.toSeed x).hs.length + 1 + n * proverFactor height fuel +
+      ((σ.toSeed x).hs.length + 1 + n / 4) : ℕ) = fsCompletenessCalls height n fuel := by
     simp only [Seeding.toSeed, List.length_cons, List.length_nil, fsCompletenessCalls,
       fsVerifierCalls, proverFactor]
-  have hrom := Rom.romComplete (A.program x) (Strategy.ofScript script 0) (A.seeding.toSeed x) hb
-    hfuel hres.grindThenSample (fun h b k hg _ ↦ hres.grindBits h b k hg) (fun chal ↦ (hS chal).1)
-    (fun chal ↦ (hS chal).2) hres.cost
+  have hrom := Rom.romComplete P S (σ.toSeed x) hb hfuel hres.grindThenSample
+    (fun h b k hg _ ↦ hres.grindBits h b k hg) (fun chal ↦ (hS chal).1) (fun chal ↦ (hS chal).2)
+    hres.cost
   rw [hQ] at hrom
-  rw [A.completenessExperiment_eq]
+  exact Rpm.rpm_le_of_rom _ _ ((duplexVm_honestComp σ x P S fuel).bind fun proof ↦
+    duplexVm_verifierComp σ x P proof)
+    (isWeightBound_honestVerifier hσ x hres.cost hW S (fun chal ↦ (hS chal).2) fuel) hrom
+
+/-- **The BCS transformation keeps completeness** (`BcsComplete`): the compiled script is the
+specification's honest prover of its replay (`Argument.completenessExperiment_eq`), no proof is a
+rejection (`noProof_evalDistEq`), and the replay wins every run (`wins_of_alwaysAccepts`,
+`complete_of_wins`). -/
+theorem bcsComplete_holds : BcsComplete := by
+  intro X W I σ height n bits hb hσ x hread hres script hacc fuel hfuel
+  rw [(I.argument σ).completenessExperiment_eq]
   refine le_of_eq_of_le ((noProof_evalDistEq keccakCallsOverRandomPermutation _ _ _
     (verifierComp_empty _ hread) []).prEvent_eq (· = false)) ?_
   rw [← EndToEnd.Complete.honestComp_eq_getD]
-  exact Rpm.rpm_le_of_rom _ _ ((duplexVm_honestComp _ x _ _ fuel).bind fun proof ↦
-    duplexVm_verifierComp _ x _ proof)
-    (isWeightBound_honestVerifier hσ x hres.cost hW _ (fun chal ↦ (hS chal).2) fuel) hrom
+  exact complete_of_wins hσ x hb hres _ (wins_of_alwaysAccepts hacc) hfuel
 
 end Snark
 

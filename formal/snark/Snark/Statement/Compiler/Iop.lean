@@ -26,24 +26,7 @@ claim last (`openingClaims`). Its honest prover (`compiledProver`) commits the s
 answers the OOD point with the stack's extension (`stackAt`), runs the reduction's script beside
 the verifier (`Script.alongside`) and opens the claims (`C.honestOpening`).
 
-**Knowledge soundness of the compiled IOP** (`CompiledKnowledgeSound`): for every sound scheme
-`C` (`PolyCommitment.Sound`), at admissible sizes, a reduction sound for `Valid` at
-`(C.maxClaims, ε, L, C.lead μ R C.maxClaims)` with `L ≤ ε` and `C.err ≤ ε` gives a certificate of
-the compiled verifier from the root (`RootedKnowledgeSound`) every group of which is within `ε`
-after its grind: the root's commitment creates the doom, and a run accepting in doom is one on
-which the composed extractor (`compiledExtractor`, the scheme's extractor on the claims and the
-split of the run where the opening starts) returns a valid candidate of the root's word
-(`ExtractsValid`). The errors are not added: every group is charged once, `ε` bounding each of
-* the OOD point's, `C(L, 2)·μ/|E|` discounted by its grind, within `C.err` by the scheme's OOD
-  row;
-* the reduction's groups, the first charged its lead `L` at the OOD answer's boundary, the last
-  with the opening's lead;
-* the opening's own groups, within `C.err` by the scheme's contract.
-The proof follows the list decoding: the root binds the prover to at most `C.listMax μ R`
-candidates, the OOD sample separates them except within its group's error (distinct stacks have
-distinct multilinear extensions), and then at most one candidate answers the OOD claim; the
-reduction, run on the invalid one left, refutes it, and every other candidate is refuted by the
-OOD claim, which is the opening's pooled relation (`PolyCommitment.Pooled`).
+**Knowledge soundness of the compiled IOP** is stated in WHIR's round-by-round terms (`PaperCompiledKnowledgeSound`, `Compiler/Paper.lean`), and for the IOP compiled after an announcement (`Compiler/PaperSnark.lean`). Its composed extractor (`compiledExtractor`) runs the scheme's extractor on the claims and the split of the run where the opening starts.
 
 **Completeness of the compiled IOP** (`CompiledComplete`): for every complete scheme
 (`PolyCommitment.Complete`), the compiled honest prover makes the compiled verifier accept for
@@ -132,35 +115,6 @@ noncomputable def compiledExtractor (C : PolyCommitment) (P : Reduction) (μ R :
       h = s.2.1 ++ s.2.2 ∧ (openingClaims C P μ R).after s.2.1 = some (.ret s.1) then
     C.ext μ R hs.choose.1 hs.choose.2.1 hs.choose.2.2
   else none
-
-/-- **The run gives a valid stack**: the composed extractor returns a candidate of the root's
-word that satisfies `Valid`. -/
-def ExtractsValid (C : PolyCommitment) (P : Reduction) (μ R : ℕ) (Valid : Column μ → Prop)
-    (h : List Ev) : Prop :=
-  ∃ W, firstWordC (commits h) = some W ∧ ∃ q, compiledExtractor C P μ R h = some q ∧
-    q ∈ C.cands μ R W ∧ Valid q
-
-/-- **Round-by-round knowledge soundness from the root**: a specification of `p` from no doom,
-lead and follower's lead `0`, every group of challenges within `ε` after its grind, whose doom does
-not hold at the empty history and holds right after a well-shaped root (`C.commit μ R`), and
-which, wherever `p` returns in doom, gives that the history is a whole run of `p` to that value
-and `Good` of it. -/
-def RootedKnowledgeSound {α : Type} (C : PolyCommitment) (p : VerifierProgram α) (μ R : ℕ)
-    (Good : List Ev → Prop) (ε : ENNReal) : Prop :=
-  ∃ S : Spec p (fun _ ↦ False) (fun a h ↦ p.after h = some (.ret a) ∧ Good h) ε 0 0,
-    ¬ S.D [] [] ∧ ∀ e, (C.commit μ R).after [e] = some (.ret ()) →
-      (∀ ht w W, e = Ev.commit ht w W → WellShaped w W) → S.D [] [e]
-
-/-- **The compiled IOP is knowledge sound**, round by round, for every sound polynomial
-commitment scheme: at admissible sizes, a reduction sound for `Valid` with error `ε`, lead `L ≤ ε`
-and follower's budget the opening's lead for `C.maxClaims` claims, with `C.err ≤ ε`, compiles to a
-verifier knowledge sound from the root with error `ε`, the composed extractor returning a valid
-candidate. -/
-def CompiledKnowledgeSound : Prop :=
-  ∀ (C : PolyCommitment), C.Sound → ∀ {μ R : ℕ}, C.Admissible μ R →
-    ∀ (P : Reduction) (Valid : Column μ → Prop) (ε L : ENNReal),
-      P.Sound C.maxClaims μ Valid ε L (C.lead μ R C.maxClaims) → L ≤ ε → C.err ≤ ε →
-      RootedKnowledgeSound C (compile C P μ R) μ R (ExtractsValid C P μ R Valid) ε
 
 /-- **The compiled IOP is complete**, for every complete polynomial commitment scheme: at
 admissible sizes, for a reduction complete on the stack `q` with the script `S`, the compiled

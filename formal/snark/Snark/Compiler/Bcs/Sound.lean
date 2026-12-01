@@ -19,8 +19,8 @@ public import Snark.Compiler.FiatShamir.Complete
 * `extractorTransfer_holds`: per statement, the state function of the accepting program and the
   agreement's specification give the verifier's doom certificate (`Bcs.cert`), doomed at the empty
   history and within `εmax` per group (`Bcs.cert_bound`, the proofs of work at most `64` bits by
-  `Resources`); with the cut, the contract `RbrContract`, whose two-oracle bound is
-  `fsRomError εmax δ n Q` (`Argument.romKnowledgeSoundRbr`), and the transfer to the
+  `Resources`); with the cut, the contract `CutContract`, whose two-oracle bound is
+  `fsRomError εmax δ n Q` (`Argument.romKnowledgeSound`), and the transfer to the
   random-permutation model adds `(Q + V·2^30)²/2^508` (`Argument.knowledgeSound_of_rom`).
 * `bcsKnowledgeSound_holds`: the paper's extractor is the transfer's at the recorded cut
   (`traceFrom`, which runs the cut unchanged, `traceFrom_bind`, and returns its run with the
@@ -28,7 +28,7 @@ public import Snark.Compiler.FiatShamir.Complete
   `fillWords_blank`), with the good runs those with a witness at some prefix, which the
   specification `witnessSpec` keeps as doom from the first witness on; `E` reading nothing past
   the cut, the witness is at a prefix of the cut's run.
-* `bcsComplete_holds`: the generic completeness (`genericComplete_holds`).
+* `bcsComplete_holds` is in `Compiler/FiatShamir/Complete.lean`.
 -/
 
 namespace Snark
@@ -50,7 +50,7 @@ theorem extractorTransfer_holds : ExtractorTransfer := by
   unfold Iop.AgreesAfter at hAg
   choose St hSt using hKS
   choose S hS1 hS2 using hAg
-  let K : RbrContract (I.argument σ) I.rel εmax δ :=
+  let K : CutContract (I.argument σ) I.rel εmax δ :=
     { Data := D
       cut := cut
       extract := extract
@@ -63,7 +63,7 @@ theorem extractorTransfer_holds : ExtractorTransfer := by
         (fun _ hr ↦ grindBits_le_of_reachable (hres x).grindBits hr) h
       extract_good := hext }
   exact (I.argument σ).knowledgeSound_of_rom hσ cut extract hres (fsRomError εmax δ n)
-    fun B Q hB ↦ (I.argument σ).romKnowledgeSoundRbr hσ K hres B Q hB
+    fun B Q hB ↦ (I.argument σ).romKnowledgeSound hσ K hres B Q hB
 
 /-! ## The paper's extractor -/
 
@@ -219,14 +219,6 @@ theorem bcsKnowledgeSound_holds : BcsKnowledgeSound := by
     unfold firstWitness
     rw [dite_eq_left hex]
     exact hex.choose_spec.2
-
-/-! ## Completeness -/
-
-/-- **The BCS transformation keeps completeness**: `BcsComplete`. -/
-theorem bcsComplete_holds : BcsComplete := by
-  intro X W I σ height n bits hb hσ hI x w hw hread hres fuel hfuel
-  exact genericComplete_holds (I.argument σ) height n bits hb hσ x hread hres (I.prover x w)
-    (hI x w hw) fuel hfuel
 
 end
 

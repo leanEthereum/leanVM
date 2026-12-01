@@ -1,16 +1,15 @@
 /-
   Snark.Statement.Compiler.Snark
 
-  The Fiat-Shamir transform of a compiled polynomial IOP, in the random-permutation model: the
-  non-interactive argument of a polynomial IOP and a polynomial commitment scheme, its knowledge
-  soundness for a straight-line extractor that reads the adversary's transcript, and the
-  completeness of every honest script.
+  The Fiat-Shamir transform of a verifier program, in the random-permutation model: the
+  non-interactive argument, its knowledge soundness for a straight-line extractor that reads the
+  adversary's transcript and its completeness, the extractor of a program cut, the SNARK of a
+  polynomial IOP and a polynomial commitment scheme, and the errors.
 -/
 
 module
 
 public import Snark.Statement.Compiler.Iop
-public import Iop.Statement.Interface.OpeningCut
 public import Snark.Statement.Compiler.Transcript
 public import Snark.Statement.Compiler.Cost
 public import Snark.Statement.Prover.Run
@@ -34,47 +33,21 @@ against one lazily sampled permutation (`Argument.knowledgeExperiment`). Knowled
 (`Argument.KnowledgeSound`) is for a straight-line extractor, which reads the statement, the
 proof and the adversary's transcript, nothing else.
 
-**The SNARK of a polynomial IOP.** A polynomial IOP made a SNARK's (`SnarkPiop`) gives, per
-statement, a program announcing sizes, and at an announcement `a` a reduction (`Reduction`) on a
-stack of `stackLog x a` variables at rate `rate x a`, a relation `Valid x a` on stacks and a
-decoder of witnesses from stacks. Its program with a polynomial commitment scheme `C`
-(`SnarkPiop.program`) is the announcement, then the compiled IOP (`compile`, `Compiler/Iop.lean`),
-accepting where it returns. Its extractor (`SnarkPiop.extractor`) reads the transcript
-(`Compiler/Transcript.lean`): the Keccak-256 evaluations its forward chains hold and the answers
-of its first forward queries; seeds the sponge on them, replays the program cut before the
-opening's final query (`SnarkPiop.cut`, `replayU`), inverts every root it read through the
-evaluations (`committedWordC`), runs the scheme's extractor on the cut's data and the words
-(`OpeningCut.extract`) and decodes the stack (`SnarkPiop.decode`).
+**The SNARK of a polynomial IOP.** A polynomial IOP made a SNARK's (`SnarkPiop`) gives, per statement, a program announcing sizes, and at an announcement `a` a reduction (`Reduction`) on a stack of `stackLog x a` variables at rate `rate x a`, a relation `Valid x a` on stacks and a decoder of witnesses from stacks. Its program with a polynomial commitment scheme `C` (`SnarkPiop.program`) is the announcement, then the compiled IOP (`compile`, `Compiler/Iop.lean`), accepting where it returns. It is an IOP (`SnarkPiop.toIop`, `Compiler/PaperSnark.lean`), and its argument is the BCS transformation of that IOP (`Compiler/Bcs.lean`), whose theorems state its knowledge soundness and completeness.
 
-**The opening's final query** (`OpeningCut`, `FinalQuery`, `Iop.Statement.Interface.OpeningCut`): the scheme's opening is a cut, then a proof of work, a challenge and a first opening at positions the challenge names, which a uniform answer the adversary never queried passes with probability at most `δ`. This is what lets the extractor read the adversary's transcript alone.
+**The extractor of a cut** (`cutExtractor`) reads the transcript (`Compiler/Transcript.lean`): the Keccak-256 evaluations its forward chains hold and the answers of its first forward queries; it seeds the sponge on them, replays a cut of the program (`replayU`), inverts every root the cut read through the evaluations (`committedWordC`) and runs an extractor on the cut's data and the words.
 
-**Knowledge soundness** (`GenericKnowledgeSound`). For a sound scheme with a final query of error
-`δ` (`OpeningCut.Sound`) and a SNARK-ready IOP whose reductions are round-by-round knowledge sound
-with error `ε ≥ C.err` (`SnarkPiop.Sound`), a valid seeding (`Seeding.Valid`: the IV's preimage and the public digest name the statement, and the preimage has at most `2^37 + 9`
-bytes), and programs of cost `n` quarters of a call (`Resources`), an adversary of `Q` queries to
-`π` and `π⁻¹` makes the verifier accept while the extractor returns no witness of the relation
-with probability at most (`fsKnowledgeError ε δ n Q`)
-`(Q + V)·(ε + 5(Q + V)/2^256) + δ + V·(n/2)/2^256 + (Q + V·2^30)²/2^508`, with
-`V = 2 + n/4` the verifier's calls (`fsVerifierCalls`):
+**The errors.** Knowledge soundness is bounded by `fsKnowledgeError ε δ n Q` for an adversary of `Q` queries to `π` and `π⁻¹`, programs of cost `n` quarters of a call (`Resources`) and a valid seeding (`Seeding.Valid`: the IV's preimage and the public digest name the statement, and the preimage has at most `2^37 + 9` bytes): `(Q + V)·(ε + 5(Q + V)/2^256) + δ + V·(n/2)/2^256 + (Q + V·2^30)²/2^508`, with `V = 2 + n/4` the verifier's calls (`fsVerifierCalls`):
 
 * `(Q + V)·ε`: some query of the adversary or the verifier escapes doom, round by round;
 * `5(Q + V)²/2^256`: a fresh answer collides with or predicts one the log refers to;
-* `δ`: the verifier's fresh answer passes the final query's proof of work, once in all;
-* `V·(n/2)/2^256`: a verifier's fresh hash answer is one of the at most `n/2` roots the replay
-  reads;
-* `(Q + V·2^30)²/2^508`: the sponge over one random permutation in place of two independent random
-  functions, for the adversary's `Q` calls and the verifier's at most `V·2^30` permutation calls
-  (every hash input of at most `2^37 + 9` bytes, every commitment at most `128` words wide).
+* `δ`: the verifier's fresh answer passes the final query's proof of work (`FinalQuery`), once in all;
+* `V·(n/2)/2^256`: a verifier's fresh hash answer is one of the at most `n/2` roots the replay reads;
+* `(Q + V·2^30)²/2^508`: the sponge over one random permutation in place of two independent random functions, for the adversary's `Q` calls and the verifier's at most `V·2^30` permutation calls (every hash input of at most `2^37 + 9` bytes, every commitment at most `128` words wide).
 
-**Completeness** (`GenericComplete`). For every argument with a valid seeding whose program reads first, of cost `n`,
-grinding at most `bits ≤ 64` bits, every script that wins the interactive run of the program for
-every choice of the challenges (`VerifierProgram.AlwaysAccepts`), compiled with a fuel of at most
-`2^64` nonces per proof of work, is rejected with probability at most
-`fsCompletenessError height n bits fuel`: `Q (1 - 2^-bits (1 - 2^-64))^fuel + (Q·2^30)²/2^508`, `Q`
-the prover's and the verifier's calls together (`fsCompletenessCalls`).
+Completeness is bounded by `fsCompletenessError height n bits fuel`: `Q (1 - 2^-bits (1 - 2^-64))^fuel + (Q·2^30)²/2^508`, `Q` the prover's and the verifier's calls together (`fsCompletenessCalls`), for a script compiled with a fuel of at most `2^64` nonces per proof of work.
 
-leanVM is an instance of both: its verifier is the argument of leanVM's
-polynomial IOP with stacked WHIR, and its `KnowledgeSoundness` and `Completeness` follow.
+leanVM is an instance: its verifier is the argument of leanVM's polynomial IOP with stacked WHIR, and its `KnowledgeSoundness` and `Completeness` follow.
 -/
 
 @[expose] public section
@@ -313,23 +286,6 @@ def program (x : S.Statement) : VerifierProgram Bool := do
 /-- **The argument** of the IOP with the scheme `C`. -/
 def argument : Argument := ⟨S.Statement, S.seeding, S.program C⟩
 
-/-- **The program cut before the opening's final query**: the announcement, the compiled IOP up
-to the opening, the opening's cut; the announcement and the cut's data, and the final query
-left. -/
-def cut {C : PolyCommitment} (K : OpeningCut C) (x : S.Statement) :
-    VerifierProgram ((S.Announcement × K.Data) × VerifierProgram Unit) := do
-  let a ← S.announce x
-  let claims ← openingClaims C (S.reduction x a) (S.stackLog x a) (S.rate x a)
-  let d ← K.cut (S.stackLog x a) (S.rate x a) claims
-  return ((a, d.1), d.2)
-
-/-- **The extractor of the SNARK**: the extractor of the cut (`cutExtractor`), the scheme's
-extractor on the cut's data and words, then the witness the stack decodes to. -/
-def extractor {C : PolyCommitment} (K : OpeningCut C) :
-    StraightLineExtractor S.Statement S.Witness :=
-  cutExtractor S.seeding (S.cut K) fun x d words ↦
-    (K.extract (S.stackLog x d.1) (S.rate x d.1) d.2 words).bind (S.decode x d.1)
-
 /-- **The IOP is SNARK-ready for `C` with error `ε`**: at every announcement the program returns,
 the scheme is admissible, nothing was committed, the reduction is round-by-round knowledge sound
 for `Valid` with error `ε`, a lead `L ≤ ε` and the opening's lead for `C.maxClaims` claims after
@@ -349,31 +305,6 @@ structure Sound (ε : ENNReal) : Prop where
     S.Valid x a q → ∃ w, S.decode x a q = some w ∧ S.Relation x w
 
 end SnarkPiop
-
-/-! ## The theorems -/
-
-/-- **The Fiat-Shamir SNARK of a polynomial IOP is knowledge sound** in the random-permutation
-model, for its straight-line extractor: for a sound scheme `C` whose opening's cut leaves a final
-query of error `δ`, an IOP SNARK-ready for `C` with error `ε ≥ C.err` and a valid seeding, and
-programs of cost `n` grinding at most `64` bits, an adversary of `Q` queries breaks it with
-probability at most `fsKnowledgeError ε δ n Q`. -/
-def GenericKnowledgeSound : Prop :=
-  ∀ (C : PolyCommitment) (K : OpeningCut C) (S : SnarkPiop) (ε δ : ENNReal) (height n : ℕ),
-    C.Sound → K.Sound δ → C.err ≤ ε → S.Sound C ε → S.seeding.Valid →
-    (∀ x, Resources (S.program C x) height n 64) →
-    (S.argument C).KnowledgeSound S.Relation (S.extractor K) (fsKnowledgeError ε δ n)
-
-/-- **Fiat-Shamir compilation keeps perfect interactive completeness**: for every argument with a
-valid seeding whose program reads first, of cost `n` and grinding at most `bits ≤ 64` bits, every
-script that always wins the program's interactive run, compiled with at most `2^64` nonces per
-proof of work, is rejected with probability at most `fsCompletenessError height n bits fuel`. -/
-def GenericComplete : Prop :=
-  ∀ (A : Argument) (height n bits : ℕ), bits ≤ 64 → A.seeding.Valid → ∀ x,
-    (∃ k, A.program x = .read k) →
-    Resources (A.program x) height n bits → ∀ script : Script Unit,
-    (A.program x).AlwaysAccepts script → ∀ fuel ≤ 2 ^ 64,
-    Pr{let v ← A.completenessExperiment script x fuel}[v = false] ≤
-      fsCompletenessError height n bits fuel
 
 end Snark
 

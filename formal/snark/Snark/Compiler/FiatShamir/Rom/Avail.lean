@@ -10,6 +10,7 @@ module
 
 public import Snark.Compiler.FiatShamir.Rom.Statements
 public import Snark.FiatShamir.Compile.Rom.Chain
+public import Iop.Statement.Interface.FinalQuery
 
 /-!
 # What the extractor of a cut can read
@@ -22,7 +23,8 @@ the first `k` entries answer the seed and every permutation of the cut (`Avail`)
 proof of work's permutation is first answered at an entry `j ≥ k`, a fresh answer of the verifier,
 which hits it (`HitPast`): its lane `2` passes the proof of work and its challenge `c` has the
 final query's `pos c` a prefix of the leaf indices of the next phase of openings, which the
-opening checks (`xrun_finalQuery`). `avail_or_hit` says so for every accepted proof.
+opening checks (`xrun_finalQuery`). `CutContract.avail_or_hit` (`Compiler/Bcs/Rom.lean`) says so
+for every accepted proof.
 
 The final proof of work's permutation input, read off the log before it (`grindData`), persists as
 the log grows (`grindData_append`).
@@ -217,72 +219,6 @@ theorem grindData_append {x : X} {π : Proof} {ℓ' : Log}
     rw [absorb_mono hsp1 hF, Option.map_some]
   · intro h
     simp at h
-
-variable {δ}
-
-variable {A : Argument} {W : A.Statement → Type} {Relation : (x : A.Statement) → W x → Prop}
-  {ε : ℝ≥0∞}
-
-/-- **Available, or a fresh hit**: without failure, on an accepted proof, the first `k` entries
-answer the extractor's queries, or a permutation entry `j ≥ k` answers a hit of the final query
-after the log before it. -/
-theorem CutContract.avail_or_hit (K : CutContract A Relation ε δ) {Y : Type} {σs : Seeds Y}
-    {ℓ : Log} (hf : ¬ Fail σs ℓ) {x : A.Statement} {π : Proof}
-    (hv : Rom.verify (lookH ℓ) (lookF ℓ) (A.seeding.toSeed x) (A.program x) π = some true)
-    (k : ℕ) :
-    ∃ seed, (A.seeding.toSeed x).run (lookH ℓ) (lookF ℓ) = some seed ∧
-      (Avail A.seeding K.cut x π ℓ k seed ∨ HitPast A.seeding K.cut δ x π k ℓ) := by
-  obtain ⟨seed, s, hseed, hx⟩ := xrun_of_verify hv
-  rw [K.program_eq, xrun_bind] at hx
-  obtain ⟨⟨r, s₁, h₁⟩, hc, hx2⟩ := Option.bind_eq_some_iff.mp hx
-  obtain ⟨l₁, -, hafter, -⟩ := xrun_after _ _ _ _ _ hc
-  have hQ : FinalQuery δ r.2 := K.finalQuery hafter
-  obtain ⟨hq, hpos, -⟩ := hQ.choose_spec.choose_spec.choose_spec
-  dsimp only at hx2
-  rw [hq] at hx2
-  obtain ⟨nn, xs, sp1, sp2, phase, rest, hst, hg, hsp1, hsp2, hop, hpow, hpre⟩ :=
-    xrun_finalQuery hpos hx2
-  have hrep : replayU (lookF ℓ) (K.cut x) (startState π seed) = some (r, s₁) :=
-    replayU_of_xrun _ _ _ _ _ hc
-  refine ⟨seed, hseed, ?_⟩
-  obtain ⟨i₀, hout₀, hseedk⟩ := A.seeding.seed_chain hf hseed
-  obtain ⟨i', hi', hout', hchain⟩ := replay_chain hf _ (startState π seed) hrep hout₀
-  obtain ⟨i₁, hi₁, hout₁, habs⟩ := absorb_chain hf hout' hsp1
-  obtain ⟨j, hj, hfirst, hout⟩ := duplex_chain hf hout₁ hsp2
-  by_cases hav : Avail A.seeding K.cut x π ℓ k seed
-  · exact Or.inl hav
-  right
-  have hkj : k ≤ j := by
-    by_contra hkj
-    refine hav ⟨?_, fun y hy ↦ ?_⟩
-    · by_contra hne
-      have := hseedk k hne
-      omega
-    · obtain ⟨jy, h1, h2, hfy⟩ := hchain y hy
-      exact hfy.lookF_take (by omega)
-  have hseedj : (A.seeding.toSeed x).run (lookH (ℓ.take j)) (lookF (ℓ.take j)) = some seed := by
-    by_contra hne
-    have := hseedk j hne
-    omega
-  have hrepj : replayU (lookF (ℓ.take j)) (K.cut x) (startState π seed) = some (r, s₁) := by
-    rw [replayU_congr _ _ fun y hy ↦ ?_]
-    · exact hrep
-    · obtain ⟨jy, h1, h2, hfy⟩ := hchain y hy
-      exact hfy.lookF_take (by omega)
-  have habsj : absorb (m := Option) (lookF (ℓ.take j)) s₁.sponge nn dsPowNonce = some sp1 := by
-    rw [absorb_congr nn dsPowNonce fun y hy ↦ ?_]
-    · exact hsp1
-    · obtain ⟨jy, h1, h2, hfy⟩ := habs y hy
-      exact hfy.lookF_take (by omega)
-  obtain ⟨hjl, v, hej, -⟩ := hfirst
-  obtain ⟨hjl', y, hej'⟩ := hout
-  have hv' : v = sp2.state := by
-    have := hej.symm.trans hej'
-    simp only [Sum.inr.injEq, Prod.mk.injEq] at this
-    exact this.2
-  rw [hv'] at hej
-  refine ⟨j, hkj, hjl, duplexInput sp1, sp2.state, hej, r.2, phase, ?_, hQ, hpow, hpre⟩
-  simp only [grindData, hseedj, Option.bind_some, hrepj, hop, hst, hg, habsj, Option.map_some]
 
 end
 end Snark

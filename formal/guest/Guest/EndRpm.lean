@@ -13,6 +13,7 @@ public import Guest.EndFinal
 public import Guest.Complete
 public import Zkvm.EndToEnd.LeanVMRpm
 public import Zkvm.EndToEnd.KnowledgeSoundness
+public import Zkvm.Prover.Complete
 public import Guest.Statement.LeanVmGuest
 public import Guest.Statement.Corollaries
 public import Common.Transfer
@@ -51,7 +52,7 @@ composed with the protocol's theorems in the random-permutation model (`Zkvm/Sta
   probability.
 * `aggregate_complete_of`: a node within the budget has an execution of the guest whose honest
   proof the verifier rejects, in the random-permutation model, with probability at most
-  `completenessError fuel + rpmError (completenessPermCalls fuel)` (`Rpm.completenessRpm`).
+  `completenessError fuel + rpmError (completenessPermCalls fuel)` (`Prover.honestComp_complete`).
 -/
 
 namespace LeanVM.Node
@@ -170,7 +171,7 @@ theorem aggregate_sound_outer :
 /-- **The guest's completeness in the random-permutation model**: under the hypotheses, there is
 an execution of the guest on the statement's digest whose honest proof, at an inverse rate `2^ρ`,
 `1 ≤ ρ ≤ 4`, and a fuel of at most `2^64` nonces, the verifier rejects with probability at most
-`completenessError fuel + rpmError (completenessPermCalls fuel)` (`Rpm.completenessRpm`). -/
+`completenessError fuel + rpmError (completenessPermCalls fuel)` (`Prover.honestComp_complete`). -/
 theorem aggregate_complete_of {budget : NodeStatement → NodeWitness → ℕ}
     (h : GuestComplete budget) {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
     (hrel : NodeRelation bytecode seed s w) (hlim : GuestLimits s w)
@@ -184,7 +185,7 @@ theorem aggregate_complete_of {budget : NodeStatement → NodeWitness → ℕ}
           completenessError fuel + rpmError (completenessPermCalls fuel) := by
   obtain ⟨t, hv, hsz⟩ := h seed s w hrel hlim hok hbudget
   exact ⟨t, hv, fun _ _ hρ hfuel ↦
-    Rpm.completenessRpm hv (withinLimits_of_committedSize hv.1 hsz) (by omega) hρ hfuel⟩
+    Prover.honestComp_complete hv (withinLimits_of_committedSize hv.1 hsz) (by omega) hρ hfuel⟩
 
 end LeanVM.Guest.End
 

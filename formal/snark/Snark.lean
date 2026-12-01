@@ -4,7 +4,6 @@ public import Snark.Statement.Theorems
 public import Snark.Compiler.Sound
 public import Snark.Compiler.Complete
 public import Snark.Compiler.Paper.Sound
-public import Snark.Compiler.FiatShamir.Sound
 public import Snark.Compiler.FiatShamir.Complete
 public import Snark.Piop.GkrSound
 public import Snark.Piop.GkrComplete
@@ -23,26 +22,21 @@ public section
 `Snark.theorems_hold` (at the end) proves `Snark.Statement.Theorems` (`Snark/Statement/Theorems.lean`)
 with no hypothesis:
 
-* `Snark.compiledKnowledgeSound_holds` (`Snark/Compiler/Sound.lean`) and
-  `Snark.compiledComplete_holds` (`Snark/Compiler/Complete.lean`): a polynomial
-  IOP on one stack compiles with any sound (complete) polynomial commitment scheme to a verifier
-  knowledge sound from the root (complete);
+* `Snark.compiledComplete_holds` (`Snark/Compiler/Complete.lean`): a polynomial IOP on one stack
+  compiles with any complete polynomial commitment scheme to a complete verifier;
 * `Snark.paperCompiledKnowledgeSound_holds` and
-  `Snark.extractorsAgree_holds` (`Snark/Compiler/Paper/Sound.lean`): the same
-  compilation in WHIR's round-by-round terms (Theorem 7.5, with proofs of work), for any scheme in
-  WHIR's sense; and the agreement of WHIR's extractor with the scheme's on good runs;
-* `Snark.genericKnowledgeSound_holds` (`Snark/Compiler/FiatShamir/Sound.lean`)
-  and `Snark.genericComplete_holds` (`Snark/Compiler/FiatShamir/Complete.lean`):
-  the Fiat-Shamir SNARK of a polynomial IOP and a polynomial commitment scheme is knowledge sound
-  in the random-permutation model, for the straight-line extractor that reads the adversary's
-  transcript, and every script that always wins its interactive run is complete;
+  `Snark.extractorsAgree_holds` (`Snark/Compiler/Paper/Sound.lean`): the compilation in WHIR's
+  round-by-round terms (Theorem 7.5, with proofs of work), for any scheme in WHIR's sense; and the
+  agreement of WHIR's extractor with the scheme's on good runs;
 * `Snark.compiledIopKnowledgeSound_holds` and `Snark.compiledIopComplete_holds`
   (`Snark/Compiler/PaperIop.lean`): WHIR's compiler returning an IOP (`Iop`), from a linear
   Σ-IOP sound (complete) as a claim reduction;
-* `Snark.extractorTransfer_holds`, `Snark.bcsKnowledgeSound_holds` and `Snark.bcsComplete_holds`
-  (`Snark/Compiler/Bcs/Sound.lean`): the BCS transformation of a round-by-round knowledge-sound
-  IOP with a final cut is knowledge sound for the paper's extractor and for any extractor of a
-  cut that agrees with it on good runs, with the same bound, and keeps completeness;
+* `Snark.extractorTransfer_holds` and `Snark.bcsKnowledgeSound_holds`
+  (`Snark/Compiler/Bcs/Sound.lean`), `Snark.bcsComplete_holds`
+  (`Snark/Compiler/FiatShamir/Complete.lean`): the BCS transformation of a round-by-round
+  knowledge-sound IOP with a final cut is knowledge sound for the paper's extractor and for any
+  extractor of a cut that agrees with it on good runs, with the same bound, and every script that
+  always wins its interactive run is complete;
 * `Snark.paperSnarkKnowledgeSound_holds`, `Snark.paperSnarkAgrees_holds` and
   `Snark.paperSnarkArgument_holds` (`Snark/Compiler/Bcs/PaperSnark.lean`): the SNARK of a
   polynomial IOP, a challenge-free announcement then the compiled IOP, is round-by-round knowledge
@@ -59,15 +53,11 @@ with no hypothesis:
   (`Snark.Argument.BatchKnowledgeSound.le_of_pairs`).
 
 leanVM is an instance. The two-oracle random-oracle model the proofs pass
-through (`Snark/Compiler/FiatShamir/Rom/Sound.lean`:
+through (`Snark/Compiler/Bcs/Rom.lean`:
 `Snark.Argument.romKnowledgeSound`) is a proof step: its theorems are not pinned
 here. The build fails if the axiom footprint ever grows beyond Lean's three standard axioms.
 
 The generic PIOP blocks' theorems are pinned here too: stacking through a layout (`Snark.Piop.stacking_sound`, `Snark.Piop.stacking_complete`) and by any lift of claims (`Snark.Piop.stackBy_sound`, `Snark.Piop.stackBy_complete`), `Snark/Piop/Stacking.lean`; the sumcheck of a family of bounded degree (`Snark.Piop.sumcheck_sound`, `Snark.Piop.sumcheck_complete`, `Snark/Piop/Sumcheck.lean`); the grand-product GKR over `n` trees, sound (`Snark.Piop.gkrReduction_sound`, `Snark/Piop/GkrSound.lean`) and complete (`Snark.Piop.gkrReduction_complete`, `Snark/Piop/GkrComplete.lean`); and M3 over a tuple of columns, of which today's stacked relation is the reading at the stack (`Snark.M3.Generic.m3Holds_iff`, `Snark/M3/Generic/Instance.lean`). -/
-
-/-- info: 'Snark.compiledKnowledgeSound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Snark.compiledKnowledgeSound_holds
 
 /-- info: 'Snark.compiledComplete_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -80,14 +70,6 @@ The generic PIOP blocks' theorems are pinned here too: stacking through a layout
 /-- info: 'Snark.extractorsAgree_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Snark.extractorsAgree_holds
-
-/-- info: 'Snark.genericKnowledgeSound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Snark.genericKnowledgeSound_holds
-
-/-- info: 'Snark.genericComplete_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Snark.genericComplete_holds
 
 /-- info: 'Snark.Piop.stackBy_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -163,12 +145,9 @@ The generic PIOP blocks' theorems are pinned here too: stacking through a layout
 
 /-- **The end theorems of the generic SNARK**, `Snark/Statement/Theorems.lean`. -/
 theorem Snark.theorems_hold : Snark.Statement.Theorems where
-  compiledKnowledgeSound := Snark.compiledKnowledgeSound_holds
   compiledComplete := Snark.compiledComplete_holds
   paperCompiledKnowledgeSound := Snark.paperCompiledKnowledgeSound_holds
   extractorsAgree := Snark.extractorsAgree_holds
-  genericKnowledgeSound := Snark.genericKnowledgeSound_holds
-  genericComplete := Snark.genericComplete_holds
   compiledIopKnowledgeSound := Snark.compiledIopKnowledgeSound_holds
   compiledIopComplete := Snark.compiledIopComplete_holds
   bcsKnowledgeSound := Snark.bcsKnowledgeSound_holds

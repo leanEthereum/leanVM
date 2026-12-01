@@ -27,8 +27,7 @@ public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 # leanVM's query and permutation-call bounds
 
 The generic bounds of `Snark/FiatShamir/Rpm/Cost.lean` at leanVM's verifier: its commitments'
-widths (`widthsLE_leanVmProgram`), its seeding's and its honest run's query counts and weighted
-permutation calls (`isWeightBound_romHonest`, `isWeightBound_proverVerifier`).
+widths (`widthsLE_leanVmProgram`) and its seeding's version tag (`versionTag_length`).
 -/
 
 @[expose] public section
@@ -187,98 +186,10 @@ theorem widthsLE_leanVmProgram (bytecode : List K) (publicInput : Digest256) :
     WidthsLE maxWidth (leanVmVerifierProgram bytecode publicInput) :=
   WidthsLE.seq (widthsLE_verifyExecution bytecode publicInput) fun _ ↦ trivial
 
-section Verifier
-
 /-- `TAG` is nine bytes. -/
 theorem versionTag_length : versionTag.length = 9 := by
   rw [versionTag, String.length_toList_toUTF8]
   decide
-
-theorem allQ_seedRun (prog : LeanIsaProgram) (input : PublicInput) :
-    AllQueriesSatisfy ((leanVmSeed (bytecodeWords prog) (publicInputDigest input)).run callKeccak256 callKeccakF1600)
-      Short := by
-  refine allQueriesSatisfy_bind (allQ_hsRun _ _ fun f hf ds ↦ ?_) fun _ ↦ allQ_queryF _
-  simp only [leanVmSeed, List.mem_cons, List.not_mem_nil, or_false] at hf
-  subst hf
-  rw [List.length_append, versionTag_length]
-  have := bytecode_length prog
-  omega
-
-/-- The verifier of the statement is the seeded verifier at the leanVM seed and program. -/
-theorem verifier_eq (prog : LeanIsaProgram) (input : PublicInput) (proof : Proof) :
-    verifierWithHash callKeccak256 callKeccakF1600 prog input proof =
-      verifierComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-        (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) proof :=
-  (verifierComp_leanVm _ _ _).symm
-
-theorem allQ_verifier (prog : LeanIsaProgram) (input : PublicInput) (proof : Proof) :
-    AllQueriesSatisfy (verifierWithHash callKeccak256 callKeccakF1600 prog input proof) Short := by
-  rw [verifier_eq]
-  exact allQueriesSatisfy_bind (allQ_seedRun prog input) fun seed ↦
-    allQ_runProof _ seed proof (widthsLE_leanVmProgram _ _)
-
-end Verifier
-
-section Prover
-
-theorem allQ_romHonestComp (prog : LeanIsaProgram) (input : PublicInput) (S : Strategy) (fuel : ℕ)
-    (hs : ∀ chal, shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S
-        chal) :
-    AllQueriesSatisfy (Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-      (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S fuel) Short := by
-  unfold Rom.honestComp
-  exact allQueriesSatisfy_bind (allQ_seedRun prog input) fun seed ↦
-    allQueriesSatisfy_bind (allQ_proveM _ _ seed fuel (widthsLE_leanVmProgram _ _) hs)
-      fun _ ↦ allQ_pure _
-
-end Prover
-
-/-- **A prover of at most `2 + 54825 · (2^29 + 2·fuel + 2)` short queries and the verifier make
-at most `completenessPermCalls fuel` permutation calls.** -/
-theorem isWeightBound_proverVerifier {X : OracleComp KeccakCalls Proof} (prog : LeanIsaProgram)
-    (input : PublicInput) {fuel : ℕ}
-    (hX : IsTotalQueryBound X (2 + 54825 * (2 ^ 29 + 2 * fuel + 2)))
-    (hXq : AllQueriesSatisfy X Short) :
-    Common.QueryCostAtMost (X >>= fun proof ↦ verifierWithHash callKeccak256 callKeccakF1600 prog input proof) hashBlocks
-      (completenessPermCalls fuel) := by
-  have hN : IsTotalQueryBound (X >>= fun proof ↦ verifierWithHash callKeccak256 callKeccakF1600 prog input proof)
-      (completenessQueries fuel) := by
-    have h := isTotalQueryBound_bind hX fun proof ↦ by
-        have := isTotalQueryBound_leanVm (bytecodeWords prog) (publicInputDigest input) proof
-        rw [leanVmQueryBound_eq, ← verifier_eq] at this
-        exact this
-    refine h.mono ?_
-    unfold completenessQueries
-    omega
-  exact isWeightBound_of_isTotalQueryBound hashBlocks (2 ^ 30) hN
-    ((allQueriesSatisfy_bind hXq fun proof ↦
-      allQ_verifier prog input proof).mono fun _ h ↦ hashBlocks_le_of_short h)
-
-/-- The specification's honest prover of any strategy makes at most
-`2 + 54825 · (2^29 + 2·fuel + 2)` queries. -/
-theorem isTotalQueryBound_romHonestComp (prog : LeanIsaProgram) (input : PublicInput) (S : Strategy)
-    (fuel : ℕ) :
-    IsTotalQueryBound (Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-      (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S fuel)
-      (2 + 54825 * (2 ^ 29 + 2 * fuel + 2)) := by
-  have h := Rom.isTotalQueryBound_honestComp
-    (costLE_leanVmProgram (bytecodeWords prog) (publicInputDigest input)) S fuel
-    (σ := leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-  have hc : leanVmCost = 54825 := by decide
-  rw [hc] at h
-  exact h
-
-/-- **The specification's honest prover of a strategy committing well-shaped words, then the
-verifier, make at most `completenessPermCalls fuel` permutation calls.** -/
-theorem isWeightBound_romHonest {prog : LeanIsaProgram} {input : PublicInput} (S : Strategy)
-    (hs : ∀ chal, shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S
-        chal) (fuel : ℕ) :
-    Common.QueryCostAtMost
-      (Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-        (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S fuel >>= fun proof ↦
-          verifierWithHash callKeccak256 callKeccakF1600 prog input proof) hashBlocks (completenessPermCalls fuel) :=
-  isWeightBound_proverVerifier prog input (isTotalQueryBound_romHonestComp prog input S fuel)
-    (allQ_romHonestComp prog input S fuel hs)
 
 end LeanVM.Rpm
 

@@ -26,7 +26,7 @@ public import Zkvm.EndToEnd.Sound.Theorem
    (`candidateExecution`).
 
 It is the extractor of leanVM's cut (`Compiler.cutExtractOn`, `Zkvm/EndToEnd/Instance.lean`),
-whose knowledge soundness is the generic theorem's (`Compiler/FiatShamir/Rom/Sound.lean`). The
+whose knowledge soundness is the BCS transformation's (`Snark/Compiler/Bcs/Rom.lean`). The
 replay reads at most `rootCap` roots.
 -/
 

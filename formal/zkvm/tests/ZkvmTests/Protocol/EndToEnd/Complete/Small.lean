@@ -1,7 +1,7 @@
 import Zkvm.EndToEnd.Complete.Statement
 import ZkvmTests.Arithmetization.Completeness.Fixture
 import Zkvm.FiatShamir.WithHash
-import Zkvm.EndToEnd.LeanVMRpm
+import Zkvm.Prover.Complete
 
 /-!
 # Completeness within the budget, locked
@@ -10,7 +10,7 @@ Statement locks of `Zkvm/EndToEnd/Complete/Small.lean`, with their axioms. The b
 `Execution.committedSize ≤ 2^28` holds whenever the former caps do (at most `2^19` steps, `2^23` words
 of memory and `2^23` instructions: `committedSize_le_of_caps`), in particular for the one-step
 trace of `Completeness.Fixture`. It also holds for a run of `2^20` steps, all `JUMP`s, which the
-former caps excluded, so completeness in the random-permutation model (`LeanVM.Rpm.completenessRpm`)
+former caps excluded, so completeness in the random-permutation model (`LeanVM.Prover.honestComp_complete`)
 applies to it (`longTrace_complete`). The negative case: a `KECCAK` table of more than
 `2^21` rows has no admissible sizes, whatever the rest.
 -/
@@ -267,7 +267,7 @@ theorem longTrace_complete {ρ fuel : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hfuel 
         (fun prog input t ρ fuel ↦ some <$> honestComp prog input t ρ fuel)
         loopProg loopInput longTrace ρ fuel}[v = false] ≤
       LeanVM.completenessError fuel + Snark.rpmError (LeanVM.completenessPermCalls fuel) :=
-  LeanVM.Rpm.completenessRpm longTrace_valid ⟨by decide, by decide⟩ longTrace_budget hρ hfuel
+  LeanVM.Prover.honestComp_complete longTrace_valid ⟨by decide, by decide⟩ longTrace_budget hρ hfuel
 
 /-! ## The negative case -/
 

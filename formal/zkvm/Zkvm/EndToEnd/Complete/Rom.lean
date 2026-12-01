@@ -25,8 +25,8 @@ import Zkvm.Piop.LeanIsa.Complete
 `honestComp prog input t ρ fuel` is the honest prover of `honestProofOf` as an oracle
 computation: the same classically chosen witness of `t`, proved by `Rom.honestComp` with every
 hash a query to the random oracle for Keccak-256 and every permutation one to the random oracle
-for Keccak-f[1600]. In the experiment of the knowledge-soundness theorem with this prover as the
-adversary, the verifier rejects with probability at most (`Rom.romComplete`)
+for Keccak-f[1600]. The transform's completeness (`Snark.complete_of_wins`, the random-oracle
+theorem `Rom.romComplete` its first step) bounds the rejection of its proof by
 
   `completenessError fuel = Q · (1 - 2^-27 (1 - 2^-64))^fuel`,
 
@@ -34,7 +34,7 @@ adversary, the verifier rejects with probability at most (`Rom.romComplete`)
 together (`completenessQueries`): the seed's hash and permutation, `leanVmCost = 54825`
 moves of the program each costing the prover at most `proverFactor costHeight fuel =
 2^29 + 2·fuel + 2` queries, and the verifier's `leanVmQueryBound = 13708`
-(`romComplete_leanVm`). Every proof of work the honest prover meets has at most `27` bits, the
+(`LeanVM.Prover.honestComp_complete`). Every proof of work the honest prover meets has at most `27` bits, the
 bus's at the widest (`busGrindLE_twentySeven`), WHIR's at most `17`, and the Keccak GKR's before
 `s` also asks its challenge to lie outside `K` (`grindSample`), which a nonce's does with probability
 `1 - 2^-64`. At `fuel = 2^35`, the error is below `2^-257` (`completenessError_two_pow_35_le`):
@@ -126,48 +126,6 @@ theorem wins_of_honestFor {prog : LeanIsaProgram} {input : PublicInput} {t : Exe
   with_reducible
     exact runI_leanVmProgram (input := input) hw.2.2.2.1 hw.1
       (m3Honest_stackOf hw.2.1 hw.2.2.1) chal
-
-/-- **Completeness in the random-oracle model, for a strategy that always wins.** For a strategy
-`S` that wins every interactive run of the verifier program with well-shaped words, and a fuel of
-at most `2^64` nonces, the verifier rejects the proof of the specification's honest prover of `S`
-with probability at most `completenessError fuel`. The proofs of work and the queries are bounded
-by the verifier program's moves alone (`moves_leanVm_twentySeven`, `costLE_leanVmProgram`). -/
-theorem romComplete_of_wins {prog : LeanIsaProgram} {input : PublicInput} (S : Strategy)
-    (hS : ∀ chal, runI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S
-        chal = some true ∧
-      shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S chal)
-    {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 64) :
-    Pr{let z ← romExperiment (Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest
-        input))
-          (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S fuel)
-        (verifierComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-          (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)))}[z.1.2 = false] ≤
-      completenessError fuel := by
-  have h := Rom.romComplete (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S
-    (leanVmSeed (bytecodeWords prog) (publicInputDigest input)) (bits := 27)
-    (by norm_num) hfuel (Sound.grindThenSample_leanVmProgram _ _)
-    (fun _ _ _ hg _ ↦ ((moves_leanVm_twentySeven prog _).after hg).1)
-    (fun chal ↦ (hS chal).1) (fun chal ↦ (hS chal).2)
-    (costLE_leanVmProgram (bytecodeWords prog) (publicInputDigest input))
-  refine h.trans (le_of_eq ?_)
-  rfl
-
-/-- **Completeness in the random-oracle model.** For a valid execution whose committed size is at
-most `2^30`, at a valid rate, and a fuel of at most `2^64` nonces, the verifier rejects the honest
-prover's proof with probability at most `completenessError fuel`. -/
-theorem romComplete_leanVm {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
-    {ρ : ℕ}
-    (hv : ValidExecution prog input t) (hl : WithinLimits t) (hbudget : t.committedSize ≤ 2 ^ completeMu)
-    (hρ : validRate ρ) {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 64) :
-    Pr{let z ← romExperiment (honestComp prog input t ρ fuel)
-        (verifierComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-          (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)))}[z.1.2 = false] ≤
-      completenessError fuel := by
-  obtain ⟨w, s, hw, hrep, hs, hadm⟩ := exists_admissible_witness hv hl hbudget
-  have hex : ∃ w s, HonestFor prog input t ρ w s := ⟨w, s, hρ, hw, hs, hadm, hrep⟩
-  unfold honestComp
-  simp only [hex, ↓reduceDIte]
-  exact romComplete_of_wins _ (wins_of_honestFor hex.choose_spec.choose_spec) hfuel
 
 /-- **The numbers**: at a fuel of `2^35` nonces per proof of work, the completeness error is
 below `2^-257`: at most `2^52` queries, each missing a proof of work of at most `27` bits with

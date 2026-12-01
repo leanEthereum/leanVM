@@ -15,6 +15,7 @@ import Zkvm.Piop.LeanIsa.Sound
 import Zkvm.EndToEnd.LeanVM
 import Guest.Prover.EndChild
 import Zkvm.EndToEnd.KnowledgeSoundness
+import Zkvm.EndToEnd.Instance
 import Zkvm.EndToEnd.LeanVMSound
 import Zkvm.EndToEnd.ErrorBounds
 import Zkvm.EndToEnd.LeanVMSoundAS

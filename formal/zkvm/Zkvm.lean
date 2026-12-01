@@ -2,6 +2,7 @@ module
 
 public import Zkvm.Statement.Theorems
 public import Zkvm.EndToEnd.KnowledgeSoundness
+public import Zkvm.EndToEnd.Instance
 public import Zkvm.EndToEnd.LeanVM
 public import Zkvm.EndToEnd.LeanVMRpm
 public import Zkvm.EndToEnd.LeanVMSoundAS
@@ -29,14 +30,14 @@ for the compiled extractor `LeanVM.CostMachine.knowledgeExtractorProgram`, with 
   `knowledgeSoundnessBound` is at most `2^-4`, respectively below `1/2`
   (`LeanVM.knowledgeSoundnessBound_le`, `LeanVM.knowledgeSoundnessBound_lt_half`,
   `Zkvm/EndToEnd/SecurityLevel.lean`);
-* `LeanVM.completeness_holds : Completeness` (`Zkvm/Prover/Complete.lean`): every honest prover,
+* `LeanVM.completeness_holds : Completeness` (`Zkvm/EndToEnd/Instance.lean`): every honest prover,
   a script the verifier program accepts against every choice of challenges, compiled by the
   Fiat-Shamir runner, is complete;
 * `LeanVM.Prover.executableScript_isHonest` and `LeanVM.Prover.proveRunsExecutableScript_holds`
   (`Zkvm/Prover/Complete.lean`): the executable prover `LeanVM.Prover.prove` is such a prover,
   its script making the specification's honest moves at the execution's witness.
 
-leanVM is `LeanVM.leanVmArgument` (`Zkvm/Statement/LeanVm.lean`), an instance of the generic Fiat-Shamir argument (`Snark.Argument`), and its knowledge soundness and completeness are the generic notions at leanVM's relation and bounds. Its seeding is valid (`LeanVM.leanVmSeeding_valid`, `Zkvm/EndToEnd/Argument.lean`), and its verifier after its announced sizes is the compilation of its reduction with stacked WHIR (`Zkvm/EndToEnd/Sound/Assemble.lean`, `veBody_eq_compile`, `Pcs/Bridge/StackedWhir.lean`; in WHIR's terms `Pcs/Bridge/StackedWhirPaper.lean`), so both follow from the generic SNARK's theorems (`snark/Snark.lean`, `Snark.theorems_hold`: `Zkvm/EndToEnd/Instance.lean`, `Zkvm/Prover/Complete.lean`).
+leanVM is `LeanVM.leanVmArgument` (`Zkvm/Statement/LeanVm.lean`), an instance of the generic Fiat-Shamir argument (`Snark.Argument`), and its knowledge soundness and completeness are the generic notions at leanVM's relation and bounds. Its seeding is valid (`LeanVM.leanVmSeeding_valid`, `Zkvm/EndToEnd/Argument.lean`), and its verifier after its announced sizes is the compilation of its reduction with stacked WHIR (`Zkvm/EndToEnd/Sound/Assemble.lean`, `veBody_eq_compile`, `Pcs/Bridge/StackedWhir.lean`; in WHIR's terms `Pcs/Bridge/StackedWhirPaper.lean`). The chain (`Zkvm/EndToEnd/Instance.lean`): leanVM's polynomial IOP with stacked WHIR is an IOP (`LeanVM.leanVmIop`); the BCS transformation of it is leanVM's argument; it is knowledge sound for the extractor of leanVM's cut before the final query (`Snark.paperSnarkArgument_holds`) and complete for every script that always wins (`Snark.bcsComplete_holds`), the generic SNARK's theorems (`snark/Snark.lean`, `Snark.theorems_hold`).
 
 **The extractor.** `Zkvm.Statement.Theorems` takes the extractor as a program of the cost machine
 (`Zkvm/Statement/CostMachine.lean`): `LeanVM.CostMachine.knowledgeExtractorProgram`, the
@@ -48,8 +49,8 @@ accepted proof of at most `2^128` permutation queries (`Zkvm/Cost/Price/Extracto
 extractor it computes there is `transcriptExtractor` (`LeanVM.Ram.End.extractorComputedBy_eq`,
 `Zkvm/Cost/End/Extractor.lean`), which agrees with it on accepted proofs, so it inherits
 `knowledgeSoundness_holds` (`LeanVM.Ram.knowledgeSoundness_of_agree`,
-`LeanVM.CostMachine.knowledgeExtractorProgram_sound`): generic Fiat-Shamir theorem, then leanVM's
-instance, then the compiled program.
+`LeanVM.CostMachine.knowledgeExtractorProgram_sound`): the BCS transformation's theorem, then
+leanVM's instance, then the compiled program.
 
 The other theorems pinned below are steps: the bounds' numbers (the soundness and completeness
 errors, and the compiled extractor's price and output, `LeanVM.Ram.End.extractor_total_le`,

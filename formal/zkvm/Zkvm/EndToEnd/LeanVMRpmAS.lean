@@ -26,7 +26,7 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 `transcriptExtractorAS D`: the agreement-set extractor (`Sound.extractAS`, over the near-tuple
 decoder `D`) on the Keccak-256 evaluations of the adversary's transcript and the answers of its
 first forward queries (`Rpm.firstForward`). It satisfies the end statement `KnowledgeSoundness`
-as an instance of the generic Fiat-Shamir theorem (`knowledgeSoundnessAS_of_generic`,
+through the BCS transformation's theorem for leanVM's cut (`knowledgeSoundnessAS`,
 `Zkvm/EndToEnd/Instance.lean`), within the statement's bound (`soundnessRpmAS_le_statement` up
 to `2^128` queries, `one_le_knowledgeSoundnessBound` past them).
 -/

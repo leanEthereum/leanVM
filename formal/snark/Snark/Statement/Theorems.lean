@@ -10,24 +10,16 @@ public import Snark.Statement.Compiler.BcsBatch
 /-!
 # The theorems of `snark`
 
-The polynomial IOP compiler's end statements, one field of `Theorems` each, generic over the
-polynomial commitment scheme (`Compiler/Iop.lean`, `Iop.Statement.Interface.PolyCommitment`), also in WHIR's
-round-by-round terms (`Compiler/Paper.lean`); and the Fiat-Shamir SNARK's, generic over the
-polynomial IOP and the scheme (`Compiler/Snark.lean`). leanVM's end theorems are an instance.
-`snark/Snark.lean` proves `Theorems`
-(`Snark.theorems_hold`) with Lean's three axioms.
+The polynomial IOP compiler's end statements, one field of `Theorems` each, generic over the polynomial commitment scheme (`Compiler/Iop.lean`, `Iop.Statement.Interface.PolyCommitment`), in WHIR's round-by-round terms (`Compiler/Paper.lean`, `Compiler/PaperIop.lean`); the BCS transformation of an IOP (`Compiler/Bcs.lean`); and the SNARK of a polynomial IOP as such an IOP (`Compiler/PaperSnark.lean`). leanVM's end theorems are an instance. `snark/Snark.lean` proves `Theorems` (`Snark.theorems_hold`) with Lean's three axioms.
 -/
 
 @[expose] public section
 
 namespace Snark.Statement
 
-/-- **The end theorems of the generic SNARK**: the polynomial IOP compiler and the Fiat-Shamir
-SNARK of a polynomial IOP and a polynomial commitment scheme. -/
+/-- **The end theorems of the generic SNARK**: the polynomial IOP compiler, the BCS
+transformation and the SNARK of a polynomial IOP and a polynomial commitment scheme. -/
 structure Theorems : Prop where
-  /-- A polynomial IOP on one stack, knowledge sound as a reduction, compiles with any sound
-  polynomial commitment scheme to a verifier knowledge sound from the root (`Compiler/Iop.lean`). -/
-  compiledKnowledgeSound : Snark.CompiledKnowledgeSound
   /-- A complete reduction compiles with any complete polynomial commitment scheme to a complete
   verifier (`Compiler/Iop.lean`). -/
   compiledComplete : Snark.CompiledComplete
@@ -40,12 +32,6 @@ structure Theorems : Prop where
   claim, of which there is at most one, it returns WHIR's extractor's stack
   (`Compiler/Paper.lean`). -/
   extractorsAgree : Snark.ExtractorsAgree
-  /-- The Fiat-Shamir SNARK of a polynomial IOP and a polynomial commitment scheme is knowledge
-  sound in the random-permutation model, for a straight-line extractor that reads the adversary's
-  transcript (`Compiler/Snark.lean`). -/
-  genericKnowledgeSound : Snark.GenericKnowledgeSound
-  /-- Fiat-Shamir compilation keeps perfect interactive completeness (`Compiler/Snark.lean`). -/
-  genericComplete : Snark.GenericComplete
   /-- WHIR's compiler returning an IOP (Theorem 7.5): a linear Σ-IOP sound as a claim reduction
   compiles with any scheme in WHIR's sense to an IOP round-by-round knowledge sound for WHIR's
   extractor (`Compiler/PaperIop.lean`). -/
@@ -60,7 +46,8 @@ structure Theorems : Prop where
   /-- Knowledge soundness of the BCS transformation transfers, with the same bound, to any
   extractor of a cut that agrees with the paper's on good runs (`Compiler/Bcs.lean`). -/
   extractorTransfer : Snark.ExtractorTransfer
-  /-- The BCS transformation of a complete IOP is complete (`Compiler/Bcs.lean`). -/
+  /-- The BCS transformation keeps completeness: every script that always wins, compiled, is
+  rejected with probability at most `fsCompletenessError` (`Compiler/Bcs.lean`). -/
   bcsComplete : Snark.BcsComplete
   /-- The SNARK of a polynomial IOP (announcement, then the compiled IOP) is round-by-round
   knowledge sound with WHIR's extractor after a challenge-free announcement

@@ -1,9 +1,9 @@
 /-
   Pcs.Bridge.StackedWhirCut
 
-  The stacked WHIR opening cut before its final query (`Compiler.OpeningCut`): the cut returns the
-  opening's trace and the final level's rest, a final query of error `2^-127`, and the descent
-  extractor reads only the trace and the words committed up to the cut.
+  The stacked WHIR opening cut before its final query: the cut returns the opening's trace and the
+  final level's rest, a final query of error `2^-127`, and the descent extractor reads only the
+  trace and the words committed up to the cut.
 -/
 
 module
@@ -12,18 +12,16 @@ public import Pcs.Bridge.StackedWhir
 public import Pcs.Whir.Sound.CutShape
 public import Pcs.Whir.Sound.CutK
 public import Pcs.Whir.Params.Opening
+public import Iop.Statement.Interface.FinalQuery
 import Common.Field
 import Iop.RoundByRound.SpecRules.Basic
 
 /-!
 # Stacked WHIR, cut before its final query
 
-`Pcs.stackedWhirCut thr listMax D` cuts the stacked opening at its final polynomial
-(`Whir.Sound.verifyStackedOpeningK`): the data is the opening's trace (`WhirTrace`), the program
-left the final level's rest (`finalTailRest`), and the extractor descends the trace through the
-words committed up to the cut (`descendTrace`) to level 0's stack (`tupleStack`).
+The stacked opening is cut at its final polynomial (`Whir.Sound.verifyStackedOpeningK`): the cut returns the opening's trace (`WhirTrace`) and the program left, the final level's rest (`finalTailRest`); `Pcs.stackedCutExtract D` descends the trace through the words committed up to the cut (`descendTrace`) to level 0's stack (`tupleStack`).
 
-`Pcs.stackedWhirCut_sound`: it is sound with a final query of error `2^-127`.
+These are the facts of the cut a verifier program ending in stacked WHIR's opening uses for its final cut (`Iop.FinalCut`, `Snark/Statement/Compiler/Bcs.lean`):
 
 * The opening is the cut, then the program left (`verifyStackedOpening_eq_K`).
 * The program left is a proof of work of `queryGrindingBits = 17` bits, then a challenge `c`, whose
@@ -316,23 +314,19 @@ open scoped ENNReal
 
 @[expose] public section
 
-/-- **Stacked WHIR cut before its final query**, with the descent extractor over the near-tuple
-decoder `D`: the cut opening (`verifyStackedOpeningK`), its trace the data; the extractor descends
-the trace through the words committed up to the cut to level 0's stack, where the stack has at
+/-- **Stacked WHIR's extractor at its cut**, over the near-tuple decoder `D`: from the cut's trace
+and the words committed up to the cut, the descent to level 0's stack, where the stack has at
 least `laneBits` variables and level 0's code at least as many points as a block. -/
-noncomputable def stackedWhirCut (thr listMax : ℕ → ℕ → ℕ) (D : NearDecoder) :
-    Iop.OpeningCut (stackedWhir thr listMax (descentExt D)) where
-  Data := WhirTrace
-  cut := verifyStackedOpeningK
-  extract μ R tr words :=
-    if hμ : laneBits ≤ μ then
-      if 2 ^ (μ - laneBits) ≤ (codesOf μ R 0).n then
-        (descendTrace D (codesOf μ R) words tr 0).bind fun T ↦
-          if hm : T.1 = laneBits then some (tupleStack hμ (hm ▸ T.2)) else none
-      else none
+noncomputable def stackedCutExtract (D : NearDecoder) (μ R : ℕ) (tr : WhirTrace)
+    (words : List (ℕ × ℕ × Word)) : Option (Column μ) :=
+  if hμ : laneBits ≤ μ then
+    if 2 ^ (μ - laneBits) ≤ (codesOf μ R 0).n then
+      (descendTrace D (codesOf μ R) words tr 0).bind fun T ↦
+        if hm : T.1 = laneBits then some (tupleStack hμ (hm ▸ T.2)) else none
     else none
+  else none
 
-variable {thr listMax : ℕ → ℕ → ℕ} {D : NearDecoder}
+variable {D : NearDecoder}
 
 /-- **The descent extractor reads the cut's trace and the words committed up to the cut**: on a
 run of the cut returning `d` then of `d`'s program, at admissible sizes. -/
@@ -341,7 +335,7 @@ theorem stackedWhirCut_extract_eq {μ R : ℕ} {claims : List StackClaim} {h₀ 
     (h1 : (verifyStackedOpeningK μ R claims).after l₁ = some (.ret d))
     (h2 : d.2.after l₂ = some (.ret ())) :
     descentExt D μ R claims h₀ (l₁ ++ l₂) =
-      (stackedWhirCut thr listMax D).extract μ R d.1 (commits (h₀ ++ l₁)) := by
+      stackedCutExtract D μ R d.1 (commits (h₀ ++ l₁)) := by
   have hG : (verifyStackedOpeningG μ R claims).after (l₁ ++ l₂) = some (.ret d.1) := by
     rw [verifyStackedOpeningG_eq_K, VerifierProgram.after_bind_append _ h1]
     have := VerifierProgram.after_bind_append (fun _ ↦ VerifierProgram.ret d.1) h2 []
@@ -371,13 +365,6 @@ theorem stackedWhirCut_extract_eq {μ R : ℕ} {claims : List StackClaim} {h₀ 
   by_cases hm : T.1 = laneBits
   · rw [dite_eq_left hm, dite_eq_left hm, dite_eq_left F.hμ]
   · rw [dite_eq_right hm, dite_eq_right hm]
-
-/-- **Stacked WHIR's cut is sound with a final query of error `2^-127`.** -/
-theorem stackedWhirCut_sound :
-    (stackedWhirCut thr listMax D).Sound ((2 : ℝ≥0∞)⁻¹ ^ 127) where
-  opening_eq μ R claims := verifyStackedOpening_eq_K μ R claims
-  finalQuery hadm h := finalQuery_of_returns hadm (returns_of_after h)
-  extract_eq hadm h1 h2 := stackedWhirCut_extract_eq hadm h1 h2
 
 end
 end Pcs

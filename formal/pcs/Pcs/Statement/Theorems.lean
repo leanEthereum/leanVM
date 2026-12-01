@@ -25,9 +25,8 @@ structure Theorems : Prop where
   honest opening after any history whose only commitment is the honest root (`Scheme.lean`). -/
   stackedOpeningComplete : Pcs.StackedOpeningComplete
   /-- Stacked WHIR meets `iop`'s polynomial commitment interface: for some level-0 threshold, list
-  bound and opening extractor it is sound (`PolyCommitment.Sound`), a scheme in WHIR's sense with
-  its list decoder (`PolyCommitment.PaperSound`), and its opening is a cut before a final query of
-  error `2^-127` (`OpeningCut.Sound`) (`StackedWhir.lean`). -/
+  bound and opening extractor it is sound (`PolyCommitment.Sound`) and a scheme in WHIR's sense
+  with its list decoder (`PolyCommitment.PaperSound`) (`StackedWhir.lean`). -/
   stackedWhirSound : Pcs.StackedWhirSound
   /-- Stacked WHIR is complete (`PolyCommitment.Complete`) at every level-0 threshold, list bound
   and opening extractor (`StackedWhir.lean`). -/

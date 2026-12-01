@@ -35,7 +35,7 @@ LeanVM.verifyDeferredWith_of_leanVmVerifier
 LeanVM.verifyDeferred_of_leanVmVerifier
 LeanVM.Guest.Completeness.freshClaim_holds_of_leanVmVerifier
 LeanVM.Prover.Exec.execute_sound
-LeanVM.Rpm.completenessRpm
+LeanVM.Prover.honestComp_complete
 LeanVM.Prover.prove_eq_honestComp
 LeanVM.Guest.ProverGuest.honestPushes_eq
 LeanVM.Ram.End.guestKnowledge_of_decode

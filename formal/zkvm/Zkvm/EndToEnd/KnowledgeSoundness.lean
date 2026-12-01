@@ -10,7 +10,6 @@ module
 public import Zkvm.Extraction.AgreementSet.Lite
 import Zkvm.EndToEnd.LeanVMRpmASC
 import Zkvm.EndToEnd.Instance
-import Snark.Compiler.FiatShamir.Sound
 public import Zkvm.Verifier.Load
 public import Zkvm.FiatShamir.WithHash
 public import Zkvm.EndToEnd.Errors
@@ -29,9 +28,9 @@ round's word with at most one error on the columns where the current tuple agree
 runs the one stack it finds. **`knowledgeSoundness_holds`**: it satisfies `KnowledgeSoundness`,
 with the end statement's bound: whatever it returns, the agreement-set extractor over Newton's
 decoder returns (`extractL_eq`, `extractP_eq`, `extractC_eq`, `extractA_eq`, `extractM_of_ASF`,
-`extractASF_of_extractASC`, `transcriptExtractorASC_eq`), which is knowledge sound: an instance of
-the generic Fiat-Shamir theorem (`knowledgeSoundnessAS_of_generic`,
-`Compiler.genericKnowledgeSound_holds`).
+`extractASF_of_extractASC`, `transcriptExtractorASC_eq`), which is knowledge sound: the SNARK's
+argument is knowledge sound for the extractor of leanVM's cut (`knowledgeSoundnessAS`,
+`Snark.paperSnarkArgument_holds`).
 -/
 
 open Snark
@@ -63,8 +62,7 @@ theorem knowledgeSoundness_holds : KnowledgeSoundness transcriptExtractor :=
     rw [Extraction.AgreementSet.extractL_eq, Extraction.AgreementSet.extractP_eq, Extraction.AgreementSet.extractC_eq,
       Extraction.AgreementSet.extractA_eq]
     exact h3)
-    (knowledgeSoundnessAS_of_generic Snark.genericKnowledgeSound_holds
-      Pcs.Whir.Sound.newtonNearDecoder)
+    (knowledgeSoundnessAS Pcs.Whir.Sound.newtonNearDecoder)
 
 end
 

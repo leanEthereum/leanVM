@@ -46,9 +46,9 @@ bytes (`Short`): the IV's preimage (the `9`-byte version tag, then the bytecode,
 words of `8` bytes, `logSize ≤ 30`), Merkle nodes (`64` bytes) and Merkle leaves (`8 · width`
 bytes, every commitment of the leanVM verifier program having width at most `192`, `WidthsLE`).
 So every query costs at most `⌊(2^37 + 9) / 136⌋ + 1 ≤ 2^30` calls, and a computation of `N`
-queries at most `N · 2^30` (`isWeightBound_of_isTotalQueryBound`). For leanVM the honest prover of
-any strategy committing well-shaped words, then the verifier, make at most
-`completenessPermCalls fuel` permutation calls (`isWeightBound_romHonest`).
+queries at most `N · 2^30` (`isWeightBound_of_isTotalQueryBound`). The honest prover of any
+strategy committing well-shaped words, then the verifier, make at most
+`fsCompletenessCalls height n fuel · 2^30` permutation calls (`isWeightBound_honestVerifier`).
 -/
 
 namespace Snark.Rpm

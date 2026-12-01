@@ -12,14 +12,14 @@ module
 public import Snark.Compiler.Bcs.Announce
 public import Snark.Compiler.Bcs.Sound
 public import Snark.Compiler.Paper.Sound
-public import Snark.Compiler.FiatShamir.Transform
+public import Snark.Compiler.Program
 public import Iop.Statement.Interface.ClaimReduction
 
 /-!
 # The SNARK of a polynomial IOP in WHIR's terms
 
 * `paperSnarkKnowledgeSound_holds`: the accepting program is the announcement then the compiled IOP (`accepts_toIop`); the compiled IOP is round-by-round knowledge sound in WHIR's sense at every announcement (`paperCompiledKnowledgeSound_holds`, the reduction's lead raised to `ε`), and the announcement reads only (`rbrKnowledgeSound_bind`).
-* `paperSnarkAgrees_holds`: the specification `programSpecA`, built as the SNARK's own (`SnarkPiop.programSpec`, `Compiler/FiatShamir/Transform.lean`): the announcement dead; the root and its out-of-domain sample doomed only at an answer whose decoded candidates leave exactly one consistent with the out-of-domain claim, decoding to a witness (`Spec.atRet`, `AgreeW`); the reduction from no refuted stack (its soundness at the empty set) carrying that agreement to the claims; the opening by the scheme's agreement (`PolyCommitment.ExtractorAgrees`), its returns in doom runs on which the scheme's extractor returns the consistent candidate. WHIR's extractor finds its first witness exactly at the out-of-domain answer, where this doom holds (`programSpecA_D_first`).
+* `paperSnarkAgrees_holds`: the specification `programSpecA`: the announcement dead; the root and its out-of-domain sample doomed only at an answer whose decoded candidates leave exactly one consistent with the out-of-domain claim, decoding to a witness (`Spec.atRet`, `AgreeW`); the reduction from no refuted stack (its soundness at the empty set) carrying that agreement to the claims, its start restricted to the runs of the announcement (`Spec.restrictStart`); the opening by the scheme's agreement (`PolyCommitment.ExtractorAgrees`), its returns in doom runs on which the scheme's extractor returns the consistent candidate. WHIR's extractor finds its first witness exactly at the out-of-domain answer, where this doom holds (`programSpecA_D_first`).
 * `paperSnarkArgument_holds`: the two, through `ExtractorTransfer`.
 -/
 

@@ -19,17 +19,11 @@ section
 @[expose] public section
 
 /-!
-# Completeness for every honest prover
+# leanVM's resources and the honest prover's completeness
 
-leanVM is a Fiat-Shamir argument (`leanVmArgument`, `Zkvm/Statement/LeanVm.lean`) whose seeding
-is valid (`leanVmSeeding_valid`, `Zkvm/EndToEnd/Argument.lean`), whose program
-reads first (`leanVmProgram_read`) and, on every statement, costs at most `leanVmCost` quarters of
-a call at commitment height `costHeight = 28`, commits at most `128` words wide and grinds at most
-`27` bits, each proof of work followed by a challenge (`resources_leanVmProgram`). An honest
-prover's script always wins the program (`IsHonest`), so the transform's completeness
-(`genericComplete_holds`) bounds its rejection by `fsCompletenessError 28 leanVmCost 27 fuel`,
-which is `completenessError fuel + rpmError (completenessPermCalls fuel)`
-(`fsCompletenessError_leanVm`), at most `2^-256` at a fuel of `2^35` (`Rpm.completenessRpm_le`).
+leanVM is a Fiat-Shamir argument (`leanVmArgument`, `Zkvm/Statement/LeanVm.lean`) whose seeding is valid (`leanVmSeeding_valid`, `Zkvm/EndToEnd/Argument.lean`), whose program reads first (`leanVmProgram_read`) and, on every statement, costs at most `leanVmCost` quarters of a call at commitment height `costHeight = 28`, commits at most `128` words wide and grinds at most `27` bits, each proof of work followed by a challenge (`resources_leanVmProgram`). The transform's completeness error at these resources is `completenessError fuel + rpmError (completenessPermCalls fuel)` (`fsCompletenessError_leanVm`), at most `2^-256` at a fuel of `2^35` (`Rpm.completenessRpm_le`); `LeanVM.completeness_holds` is proved in `Zkvm/EndToEnd/Instance.lean`.
+
+`honestComp_complete`: the specification's honest prover against the random permutation (`EndToEnd.Complete.honestComp`) plays a strategy that wins every interactive run (`wins_of_honestFor`), so the transform's completeness for such a strategy (`Snark.complete_of_wins`) bounds its rejection by the same error.
 -/
 
 namespace LeanVM.Prover
@@ -109,6 +103,38 @@ theorem fsCompletenessError_leanVm (fuel : ℕ) :
   rw [fsCompletenessError, hQ]
   rfl
 
+open OracleComp OracleSpec in
+/-- **The specification's honest prover is complete** in the random-permutation model: on a valid
+execution within leanVM's limits and the cap, at a valid rate and a fuel of at most `2^64`
+nonces, its strategy at a classically chosen witness wins every interactive run
+(`wins_of_honestFor`), so the transform's completeness for a strategy that always wins
+(`Snark.complete_of_wins`) bounds the rejection by `fsCompletenessError 28 leanVmCost 27 fuel`
+(`fsCompletenessError_leanVm`). -/
+theorem honestComp_complete {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
+    (hv : ValidExecution prog input t) (hl : WithinLimits t) (hbudget : t.committedSize ≤ 2 ^ 30)
+    {ρ : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 64) :
+    Pr{let v ← verifierCompletenessExperimentWithHash
+        (fun prog input t ρ fuel ↦ some <$> EndToEnd.Complete.honestComp prog input t ρ fuel)
+        prog input t ρ fuel}[v = false] ≤
+      LeanVM.completenessError fuel + rpmError (completenessPermCalls fuel) := by
+  obtain ⟨w, s, hw, hrep, hs, hadm⟩ := exists_admissible_witness hv hl hbudget
+  have hex : ∃ w s, HonestFor prog input t ρ w s := ⟨w, s, hρ, hw, hs, hadm, hrep⟩
+  have e0 : verifierCompletenessExperimentWithHash
+      (fun prog input t ρ fuel ↦ some <$> EndToEnd.Complete.honestComp prog input t ρ fuel)
+      prog input t ρ fuel = (simulateQ keccakCallsOverRandomPermutation
+        (EndToEnd.Complete.honestComp prog input t ρ fuel >>= fun proof ↦
+          verifierWithHash callKeccak256 callKeccakF1600 prog input proof)).run' [] := by
+    simp only [verifierCompletenessExperimentWithHash, bind_map_left]
+  have hV : verifierWithHash callKeccak256 callKeccakF1600 prog input =
+      Snark.Rom.verifierComp (leanVmSeeding.toSeed (prog, input))
+        (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) :=
+    funext fun π ↦ (verifierComp_leanVm _ _ π).symm
+  rw [e0, hV, ← fsCompletenessError_leanVm]
+  unfold EndToEnd.Complete.honestComp
+  simp only [hex, ↓reduceDIte]
+  exact Snark.complete_of_wins leanVmSeeding_valid (prog, input) (by norm_num)
+    (resources_leanVmProgram prog _) _ (wins_of_honestFor hex.choose_spec.choose_spec) hfuel
+
 end LeanVM.Prover
 
 end
@@ -121,16 +147,9 @@ section
 @[expose] public section
 
 /-!
-# The completeness end theorems
+# The executable prover
 
-`LeanVM.completeness_holds : Completeness`: every honest prover, compiled, is complete
-(`genericComplete_holds` at `leanVmArgument`, above). The executable prover is an instance:
-its script is honest (`executableScript_isHonest`: at the execution's witness it makes the
-specification's moves, `corr_honestScript`, `Zkvm/Prover/Assemble.lean`, and the specification's
-honest script follows the verifier program to acceptance), and `prove` is that script compiled
-(`proveRunsExecutableScript_holds`). With the oracle calls, `proveWithHash` is the specification's
-honest prover at the execution's witness (`prove_eq_honestComp`), which the guest's
-`GuestChildComplete` reads (`guest/Guest/Prover/EndChild.lean`).
+The executable prover is an honest prover (`LeanVM.completeness_holds`, `Zkvm/EndToEnd/Instance.lean`, covers it): its script is honest (`executableScript_isHonest`: at the execution's witness it makes the specification's moves, `corr_honestScript`, `Zkvm/Prover/Assemble.lean`, and the specification's honest script follows the verifier program to acceptance), and `prove` is that script compiled (`proveRunsExecutableScript_holds`). With the oracle calls, `proveWithHash` is the specification's honest prover at the execution's witness (`prove_eq_honestComp`), which the guest's `GuestChildComplete` reads (`guest/Guest/Prover/EndChild.lean`).
 -/
 
 namespace LeanVM.Prover
@@ -196,26 +215,6 @@ theorem proveRunsExecutableScript_holds : ProveRunsExecutableScript := by
 end Prove
 
 end LeanVM.Prover
-
-namespace LeanVM
-
-open LeanVM.Prover LeanVM.Protocol.Verifier
-
-/-- **Completeness holds** (in the random-permutation model), for every honest prover: its
-experiment is leanVM's argument's, whose seeding is valid (`leanVmSeeding_valid`) and whose
-program reads first and has the resources `(28, leanVmCost, 27)` (`resources_leanVmProgram`), so
-the transform's completeness (`genericComplete_holds`) bounds it by
-`fsCompletenessError 28 leanVmCost 27 (2^35)` (`fsCompletenessError_leanVm`,
-`Rpm.completenessRpm_le`). -/
-theorem completeness_holds : Completeness := by
-  intro P hP prog input t ρ hv hl hcap hρ
-  refine (genericComplete_holds leanVmArgument costHeight leanVmCost 27 (by norm_num)
-    leanVmSeeding_valid (prog, input) (leanVmProgram_read _ _) (resources_leanVmProgram prog _) _
-    (hP prog input t ρ hv hl hcap hρ) (2 ^ 35) (by norm_num)).trans ?_
-  rw [fsCompletenessError_leanVm]
-  exact Rpm.completenessRpm_le
-
-end LeanVM
 
 end
 

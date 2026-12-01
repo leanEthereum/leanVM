@@ -9,14 +9,13 @@ module
 
 public import Pcs.Statement.Scheme
 public import Iop.Statement.Interface.PaperSound
-public import Iop.Statement.Interface.OpeningCut
 
 /-!
 # Stacked WHIR as a polynomial commitment scheme
 
 `stackedWhir thr listMax ext` is the interface (`Compiler.PolyCommitment`) filled with the stacked opening at the level-0 threshold `thr`, the list bound `listMax` and the opening extractor `ext`: the commitment `commitStack`, one level-0 word of `2^(μ − 6 + R)` leaves of `2^6` words; the opening `verifyStackedOpening` of at most `maxStackedClaims` claims; the honest word `stackWordFast` and opening `openingByWeights`; the candidates `Candidates μ R (thr μ R)`; the lead `(J − 1)·L/|E|` of the batching challenge (`eBatchOf`), the error `εmsg = 2^-125`, and the OOD grind `oodGrindingBits = 15`. Its list decoder `stackedDecoder thr` lists the candidates at the threshold.
 
-* `StackedWhirSound`: for some threshold, list bound and extractor that meet pcs's own contract `StackedOpeningSoundWith` (so the list bound is the contract's: `C(L, 2)·μ ≤ 2^18` and `(maxStackedClaims + 1)·L ≤ 2^16` at every admissible shape, and the opening is round-by-round knowledge sound at that threshold), stacked WHIR is sound (`PolyCommitment.Sound`), a scheme in WHIR's sense with its list decoder (`PolyCommitment.PaperSound`), and its opening is the cut of `K`, then a final query of error `2^-127`, `ext` reading only the cut's data and the words committed up to it (`OpeningCut.Sound`).
+* `StackedWhirSound`: for some threshold, list bound and extractor that meet pcs's own contract `StackedOpeningSoundWith` (so the list bound is the contract's: `C(L, 2)·μ ≤ 2^18` and `(maxStackedClaims + 1)·L ≤ 2^16` at every admissible shape, and the opening is round-by-round knowledge sound at that threshold), stacked WHIR is sound (`PolyCommitment.Sound`) and a scheme in WHIR's sense with its list decoder (`PolyCommitment.PaperSound`).
 * `StackedWhirComplete`: at every threshold, list bound and extractor, stacked WHIR is complete (`PolyCommitment.Complete`).
 -/
 
@@ -51,13 +50,12 @@ open Classical in
 noncomputable def stackedDecoder (thr : ℕ → ℕ → ℕ) : Iop.ListDecoder := fun μ R W ↦
   if h : (Candidates μ R (thr μ R) W).Finite then h.toFinset.toList else []
 
-/-- **Stacked WHIR meets the interface's soundness contracts**: for some level-0 threshold, list bound and opening extractor meeting pcs's contract (`StackedOpeningSoundWith`, which bounds the list), it is sound by list decoding, a scheme in WHIR's sense with its list decoder, and its opening is a cut followed by a final query of error `2^-127`. -/
+/-- **Stacked WHIR meets the interface's soundness contracts**: for some level-0 threshold, list bound and opening extractor meeting pcs's contract (`StackedOpeningSoundWith`, which bounds the list), it is sound by list decoding and a scheme in WHIR's sense with its list decoder. -/
 def StackedWhirSound : Prop :=
   ∃ (thr listMax : ℕ → ℕ → ℕ) (ext : OpeningExtractor),
     StackedOpeningSoundWith thr listMax ext ∧
     (stackedWhir thr listMax ext).Sound ∧
-    (stackedWhir thr listMax ext).PaperSound (stackedDecoder thr) ∧
-    ∃ K : Iop.OpeningCut (stackedWhir thr listMax ext), K.Sound ((2 : ENNReal)⁻¹ ^ 127)
+    (stackedWhir thr listMax ext).PaperSound (stackedDecoder thr)
 
 /-- **Stacked WHIR is complete** at every level-0 threshold, list bound and opening extractor. -/
 def StackedWhirComplete : Prop :=

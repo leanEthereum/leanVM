@@ -11,19 +11,20 @@ module
 
 public import Snark.Statement.Compiler.Snark
 public import Iop.Statement.Interface.Iop
+public import Iop.Statement.Interface.FinalQuery
 
 /-!
 # The BCS transformation
 
 **The argument of an IOP** (`Iop.argument I σ`) is the Fiat-Shamir argument (`Argument`, `Compiler/Snark.lean`) with the IOP's verifier programs and the seeding `σ`: every challenge squeezed from the duplex sponge over the permutation, every commitment a Merkle root, every opening authenticated.
 
-**A final cut** (`Iop.FinalCut`, `FinalCut.Sound K δ E`): per statement, the verifier is a program returning the program left, then that program, then acceptance; what is left is a final query of error `δ` (`FinalQuery`, `Iop.Statement.Interface.OpeningCut`: a proof of work, a challenge, a first opening at positions the challenge names); and the extractor `E` reads nothing past the cut. This replaces the scheme's `OpeningCut`: it is a fact about the IOP's verifier and the extractor of its knowledge soundness, not about a scheme's extractor.
+**A final cut** (`Iop.FinalCut`, `FinalCut.Sound K δ E`): per statement, the verifier is a program returning the program left, then that program, then acceptance; what is left is a final query of error `δ` (`FinalQuery`, `Iop/Statement/Interface/FinalQuery.lean`: a proof of work, a challenge, a first opening at positions the challenge names); and the extractor `E` reads nothing past the cut. It is a fact about the IOP's verifier and the extractor of its knowledge soundness, not about a scheme's extractor.
 
 **The paper's extractor** (`bcsExtractor I σ K E`) reads the statement, the proof and the adversary's transcript (`cutExtractor`, `Compiler/Snark.lean`): it seeds the sponge and replays the cut on the transcript's answers, recording the run (`traceFrom`), fills in the words under the roots read, inverted through the transcript's Keccak-256 evaluations (`fillWords`), and returns `E` at a prefix of the recorded run where it is a witness (`firstWitness`).
 
 * `BcsKnowledgeSound`: for a round-by-round knowledge-sound IOP (`Iop.KnowledgeSound`, errors at most `εmax`), a final cut of error `δ`, a valid seeding (`Seeding.Valid`) and programs of cost `n` grinding at most `64` bits (`Resources`), an adversary of `Q` queries to `π` and `π⁻¹` makes the verifier accept while the paper's extractor returns no witness with probability at most `fsKnowledgeError εmax δ n Q`, the generic Fiat-Shamir error: `(Q + V)·(εmax + 5(Q + V)/2^256)` for the rounds of the adversary's and the verifier's queries, `δ` once for a fresh hit of the final query, `V·(n/2)/2^256` for a fresh root, `(Q + V·2^30)²/2^508` for the permutation, `V = 2 + n/4`.
 * `ExtractorTransfer`: any extractor reading the replay of a cut (`cutExtractor σ cut extract`) that agrees with the paper's on good runs (`Iop.AgreesAfter`: past the first prefix where `E` finds a witness, a second doom, within `εmax` per group, whose accepting runs are good; on a good run, the extractor on the cut's data and the words committed up to the cut returns a witness) is knowledge sound with the same bound `fsKnowledgeError εmax δ n Q`. Every group is charged once: to the state function before the first witness, to the agreement's doom after it. A root the extractor reads that the adversary never queried, with paths that verify, is a predicted hash output (`V·(n/2)/2^256`); a challenge it reads that the adversary never computed puts the final proof of work's permutation in the verifier's fresh answers, a hit of the final query (`δ`). `BcsKnowledgeSound` is its instance at the paper's extractor.
-* `BcsComplete`: for a complete IOP, a valid seeding and a program reading first, of cost `n` and grinding at most `bits ≤ 64` bits, the honest prover compiled with at most `2^64` nonces per proof of work is rejected with probability at most `fsCompletenessError height n bits fuel`.
+* `BcsComplete`: for a valid seeding and a program reading first, of cost `n` and grinding at most `bits ≤ 64` bits, every script that wins the interactive run of the IOP's verifier for every choice of the challenges (`VerifierProgram.AlwaysAccepts`; for a complete IOP, `Iop.Complete`, its prover on a pair of the relation), compiled with at most `2^64` nonces per proof of work, is rejected with probability at most `fsCompletenessError height n bits fuel`.
 -/
 
 @[expose] public section
@@ -32,6 +33,7 @@ namespace Snark
 
 open LeanVM.Parameters Iop
 open OracleComp OracleSpec
+open Iop.Prover (Script)
 
 variable {X : Type} {W : X → Type}
 
@@ -120,12 +122,13 @@ def ExtractorTransfer : Prop :=
     (∀ x, Resources (I.verifier x) height n 64) →
     (I.argument σ).KnowledgeSound I.rel (cutExtractor σ cut extract) (fsKnowledgeError εmax δ n)
 
-/-- **The BCS transformation keeps completeness**: see the module docstring. -/
+/-- **The BCS transformation keeps completeness**, for every script that always wins: see the
+module docstring. -/
 def BcsComplete : Prop :=
   ∀ {X : Type} {W : X → Type} (I : Iop X W) (σ : Seeding X) (height n bits : ℕ), bits ≤ 64 →
-    σ.Valid → I.Complete → ∀ x w, I.rel x w → (∃ k, I.verifier x = .read k) →
-    Resources (I.verifier x) height n bits → ∀ fuel ≤ 2 ^ 64,
-    Pr{let v ← (I.argument σ).completenessExperiment (I.prover x w) x fuel}[v = false] ≤
+    σ.Valid → ∀ x, (∃ k, I.verifier x = .read k) → Resources (I.verifier x) height n bits →
+    ∀ script : Script Unit, (I.verifier x).AlwaysAccepts script → ∀ fuel ≤ 2 ^ 64,
+    Pr{let v ← (I.argument σ).completenessExperiment script x fuel}[v = false] ≤
       fsCompletenessError height n bits fuel
 
 end Snark

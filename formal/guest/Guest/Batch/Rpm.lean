@@ -22,7 +22,7 @@ import Guest.Start
 import VCVio.OracleComp.EvalDist.Sum
 public import Guest.Facts.BytecodeShape
 public import Zkvm.FiatShamir.Rpm.Cost
-public import Zkvm.FiatShamir.Rpm.Duplex
+public import Snark.FiatShamir.Rpm.Duplex
 public import Zkvm.Verifier.Load
 public import Zkvm.EndToEnd.Errors
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic

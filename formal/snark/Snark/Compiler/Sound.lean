@@ -1,9 +1,9 @@
 /-
   Snark.Compiler.Sound
 
-  Knowledge soundness of the compiled polynomial IOP (`Compiler.CompiledKnowledgeSound`), for any
-  sound polynomial commitment scheme: the root, its OOD sample and the reduction to the opening's
-  pooled relation, then the scheme's opening contract, every group of challenges charged once.
+  The compiled polynomial IOP's specification up to and through the opening, for any sound
+  polynomial commitment scheme: the root, its OOD sample and the reduction to the opening's pooled
+  relation, then the scheme's opening contract, every group of challenges charged once.
 -/
 
 module
@@ -12,7 +12,7 @@ public import Snark.Compiler.Ood
 public import Iop.Verifier.Multiaffine
 
 /-!
-# Knowledge soundness of the compiled IOP
+# The compiled IOP's specification
 
 The compiled verifier's run up to the opening (`openingClaims`) is specified from no doom to the
 opening's pooled relation (`prefixSpec`), and the opening is sequenced after it (`appendOpening`):
@@ -33,8 +33,7 @@ opening's pooled relation (`prefixSpec`), and the opening is sequenced after it 
 
 `Spec.anchor` restricts a specification from no doom to runs from the empty history, past it, so
 that where the compiled verifier returns in doom the history is the whole run: the split where the
-opening starts is the one where `openingClaims` returned (`ret_prefix_unique`), and the composed
-extractor (`compiledExtractor`) reads it. `compiledKnowledgeSound_holds` assembles the statement.
+opening starts is the one where `openingClaims` returned (`ret_prefix_unique`).
 
 The multiaffine weights (`isMultiaffine_eqEval_any`, `isMultiaffine_of_multilinear`) are shared
 with leanVM's soundness assembly.
@@ -445,53 +444,6 @@ theorem prefixSpec_D (hL : L ≤ ε) (hε : C.err ≤ ε) {h₀ : List Ev} {e : 
   exact (rootSpec_D hC hadm _ _ h₀ e).2 hpost
 
 end Prefix
-
-/-! ## The compiled IOP -/
-
-open Classical in
-/-- **The compiled IOP is knowledge sound**: `Compiler.CompiledKnowledgeSound`. -/
-theorem compiledKnowledgeSound_holds : CompiledKnowledgeSound := by
-  intro C hC μ R hadm P Valid ε L hP hL hε
-  -- The opening from each start history where `openingClaims` returned its claims.
-  let F : ∀ cs, Fit C μ cs → Spec (C.opening μ R cs)
-      (fun h ↦ C.Pooled μ R cs (fun q ↦ ¬ Valid q) (commits h) ∧
-        (openingClaims C P μ R).after h = some (.ret cs))
-      (fun _ h ↦ ∃ cs h₀, (openingClaims C P μ R).after h₀ = some (.ret cs) ∧
-        C.ExtractsGood μ R cs (fun q ↦ ¬ Valid q) h₀ h)
-      C.err (C.lead μ R cs.length) 0 := fun cs hf ↦
-    (Spec.exPre (ι := List Ev) (Pre := fun h₀ h ↦ h = h₀ ∧
-        C.Pooled μ R cs (fun q ↦ ¬ Valid q) (commits h) ∧
-        (openingClaims C P μ R).after h₀ = some (.ret cs)) fun h₀ ↦
-      if hh : (openingClaims C P μ R).after h₀ = some (.ret cs) then
-        (Classical.choice (hC.opening hadm cs hf.1 hf.2 (fun q ↦ ¬ Valid q) h₀)).mono
-          (fun h hp ↦ ⟨hp.1, hp.2.1⟩) (fun _ h hg ↦ ⟨cs, h₀, hh, hg⟩) le_rfl le_rfl le_rfl
-      else Spec.dead.mono (fun h hp ↦ hh hp.2.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).mono
-      (fun h hp ↦ ⟨h, rfl, hp.1, hp.2⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-  let S := (appendOpening hC (X := fun cs h ↦ (openingClaims C P μ R).after h = some (.ret cs))
-    (C.opening μ R) (prefixSpec hC hadm P hP hL hε).anchor F hε).anchor
-  refine ⟨S.mono (fun _ h ↦ h) (fun _ h hp ↦ ⟨hp.2, ?_⟩) le_rfl le_rfl le_rfl,
-    fun hD ↦ hD.2.2 rfl, fun e hce hw ↦ ⟨?_, rfl, List.cons_ne_nil _ _⟩⟩
-  · -- The composed extractor reads the split where the opening started.
-    obtain ⟨cs, h₀, hh, l, rfl, W, hW, q, hq, hc, hv⟩ := hp.1
-    refine ⟨W, hW, q, ?_, hc, not_not.1 hv⟩
-    have hex : ∃ s : List StackClaim × List Ev × List Ev,
-        h₀ ++ l = s.2.1 ++ s.2.2 ∧ (openingClaims C P μ R).after s.2.1 = some (.ret s.1) :=
-      ⟨(cs, h₀, l), rfl, hh⟩
-    rw [compiledExtractor, dite_eq_left hex]
-    obtain ⟨he, hs'⟩ := hex.choose_spec
-    generalize hex.choose = s at he hs' ⊢
-    obtain ⟨cs', h₀', l'⟩ := s
-    dsimp only at he hs' ⊢
-    obtain rfl : h₀' = h₀ := EndToEnd.Sound.ret_prefix_unique ⟨_, he.symm⟩ ⟨l, rfl⟩ hs' hh
-    obtain rfl : l' = l := (List.append_cancel_left he).symm
-    rw [hh, Option.some.injEq, VerifierProgram.ret.injEq] at hs'
-    subst hs'
-    exact hq
-  · -- Right after a well-shaped root, the doom is the root's.
-    have hshape := onlyRoot_readCommitment hw (by rwa [hC.commit_eq hadm] at hce)
-    refine (Spec.bindD_none (openingClaims_retSplit_root P hce)).2 ?_
-    exact ⟨prefixSpec_D hC hadm P hP hL hε hce ⟨hshape, hshape.firstWord⟩, rfl,
-      List.cons_ne_nil _ _⟩
 
 end
 end Snark
