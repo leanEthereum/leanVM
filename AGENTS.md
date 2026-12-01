@@ -24,6 +24,7 @@ Everything else exists once, leaves first:
 | `fiat_shamir_prover` | the prover's transcript, for both trees |
 | `isa` | the instruction set, `Program`, the `Prover` trait |
 | `zkdsl_compiler` | zkDSL to ISA (`zkDSL.md`); its tests run the stable prover |
+| `zkdsl` | the disassembler; its tests run the compiled test programs (`tests/compiled/`) on the stable prover |
 | `lean_xmss`, `lean_sphincs`, `lean_vrf` | the signature schemes and the VRF tree |
 | `allocator`, `bench_harness` | jemalloc and the benchmark harness; never linked by a shared crate |
 | `lean_da` | Reed-Solomon blob encoding, commitments, membership vectors |
@@ -31,7 +32,7 @@ Everything else exists once, leaves first:
 | `aggregation` | recursive aggregation, generic over the prover |
 | `lean_vm` | the public API, the only crate a user imports |
 
-- `guests/lean_ethereum.py`: the guest, in zkDSL.
+- `guests/lean_ethereum.py`: the guest, in zkDSL. `guests/lean_ethereum.compiled`, the guest compiled at the fixed point on its own size, is not committed: `aggregation`'s build script writes it with `formal/lean_vm/scripts/guest-artifact` (`scripts/rust-compile`, the Rust compiler), or takes the file `LEANVM_GUEST_ARTIFACT` names (CI's `guest-artifact.yml`).
 - `bench/`: the benchmark CLI, `leanvm-bench`.
 - `bindings/`: language bindings of the schemes and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
 - `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `10`, annexes `a` (ring switching), `b` (PCS), `c` (Keccak GKR), `d` (NTT). Run `make-drafts.sh` after adding, renaming or renumbering a section.
@@ -52,8 +53,8 @@ Rules:
 - **Anything that breaks old proofs or signatures**: `PROTOCOL_VERSION` ("Versions").
 - **A protocol change**: both prover trees, the three verifiers, `formal/`. An optimization: experimental alone.
 - **Rust that `formal/` transcribes** (the verifier, the guest, the schemes' hash inputs, the executor (both trees' `cpu/execute.rs`, in `formal/Statement/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Statement/LeanVmGuestProver.lean`'s `honestPushes`), the wire encoding in `formal/lean_vm/LeanVM/Wire/Encoding.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
-- **The zkDSL compiler's accepted language or output**: its Lean front end, `formal/lean_vm/LeanVM/Guest/Source.lean` and `Expand.lean`. If the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
-- **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Expand.lean`.
+- **The zkDSL compiler's accepted language or output**: its Lean parser (`formal/lean_vm/LeanVM/Frontend/`) and front end, `formal/lean_vm/LeanVM/Guest/Source.lean` and `Expand.lean`. If the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
+- **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/lean_vm/tests/LeanVMTests/Guest/Programs.lean` and `crates/zkdsl/tests/compiled/` (`formal/lean_vm/scripts/regen-guest.sh`), the counts in `tests/LeanVMTests/Guest/Expand.lean` and `crates/zkdsl/tests/suite/inputs.rs`. A new program in `crates/zkdsl/tests/{vm,fixes}/`: its compilation, by the same script.
 - **The layout** (`placements_of`, the schema): both provers and all three verifiers (`crates/verifier`'s `layout.rs`). `col_kappas` stays derived from `col_kappa_sources`.
 - **A rename in the leanVM document**: both provers, `crates/verifier`, the Lean verifier and the guest.
 - **An experimental crate's manifest, a new one, or `keccak256`'s or `fiat_shamir_prover`'s manifest**: `crates/experimental_tiers/generate.sh`, then run it.
@@ -78,7 +79,7 @@ cargo machete --with-metadata     # unused dependencies
 ```
 
 - Run anything touching the VM in `--release`.
-- One test binary per crate: a new `zkdsl_compiler` integration test is a module of `tests/suite/main.rs`.
+- One test binary per crate: a new `zkdsl_compiler` or `zkdsl` integration test is a module of `tests/suite/main.rs`.
 - `aggregate_two_to_one` is the fast end-to-end check.
 - The CPU tiers: `RUSTFLAGS="-C target-cpu=haswell" RUSTC_WRAPPER=$PWD/scripts/tier-rustc cargo test --release -p leanvm-bench --test identical_proofs` checks each tier this machine runs against stable (`target-cpu=generic` on aarch64).
 - Slow checks are `#[ignore]`d, run with `-- --ignored --nocapture`: `print_whir_query_counts`, `print_whir_query_table`, `encoding_grinding_bits`.
