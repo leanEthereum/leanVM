@@ -14,7 +14,7 @@ public import LeanVM.Guest.Emit.Cpl.Hook
 # Completeness in windows
 
 A long function's `emitOkK2CL` (`CplK.lean`) is one evaluation of the walk with the completeness hooks.
-`emitOkK2CL_of_winsRC` gives it from windows, as `emitOkK2_of_winsR` (`Win.lean`) gives `emitOkK2L`.
+`emitOkK2CL_of_winsRC` gives it from windows, as `finalOk_of_winsR` (`Win.lean`) gives the emitter's final check.
 
 * **The companion never reads the output before its base** (`CS.ap`): the hooks read the output only to
   count what was emitted from the companion's base on (`spanAdd`), and a walk's state grows from it
@@ -471,7 +471,7 @@ theorem winsRC_spec (X : Ctx) (jt : Trie ℕ) (loc : Trie ℕ) (fs np : ℕ) (q 
 
 open CplK in
 /-- **A pack's emitter and completeness check by windows on pairs** (`emitOkK2CL`, a function without cuts):
-`emitOkK2_of_winsR`'s windows, on pairs from the companion at the entry (`c0Of`), no freshness violation at the end,
+`finalOk_of_winsR`'s windows, on pairs from the companion at the entry (`c0Of`), no freshness violation at the end,
 the counts at the last within the function's most (`finalC`), and the function's static checks. -/
 theorem emitOkK2CL_of_winsRC {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
     {C : List (List OffsetInstruction)} {T : Trie ℕ} {Cs : Cert} {ss : List Sig} {P : B2C.Plumb}

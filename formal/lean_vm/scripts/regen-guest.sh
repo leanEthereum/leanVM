@@ -72,7 +72,7 @@ parts_export=(export) targets_export=()
 parts_core=(core_ir core_vsat core_valnames) targets_core=(guest-core)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
-parts_cert=(cert cert_local emit_k) targets_cert=(guest-cert)
+parts_cert=(cert cert_run emit_k) targets_cert=(guest-cert)
 parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_glue core_mode_callc
   core_mode_loopcc core_mode_heap core_mode_heaploc core_mode)
 targets_core_mode=()
@@ -141,19 +141,19 @@ cap_threads=$(( (${LEAN_VMEM_KB:-40000000} / 1000000 - 6) * 3 / 4 ))
 # function's choices and its kernel check in its pack (`Pack/*/Emit*`), its `EmitAt` (`Emit/Glue/Fn*`), every function's
 # `RunSound` (`Emit/All`), after every function's conformance (the verified emitter, as `scripts/emit/emit.py`
 # transcribes it, at the choices `scripts/emit/gen.py` reads off the code, gives every function's code, `Emit.emitOk`,
-# `scripts/emit/conform.py`: a change to the compiler fails here). One run of guest-cert, part `cert_local`; part `cert`
-# ends once the first set is written, so that what reads only it starts then.
+# `scripts/emit/conform.py`: a change to the compiler fails here). One run of guest-cert, part `cert_run`; part `cert`
+# ends once guest-cert's own files are written, before the emitter's modules, so that what reads only them starts then.
 part_cert() {
-  step "cert: the certificates (guest-cert's first set)"
-  # `cert_local.failed` too: a part it waits on that failed leaves guest-cert unrun
-  until [ -e "$tmp/cert-first" ] || [ -e "$tmp/cert-run.end" ] || [ -e "$tmp/cert_local.failed" ]; do sleep 0.2; done
-  [ -e "$tmp/cert-first" ]
+  step "cert: the certificates (guest-cert's own files)"
+  # `cert_run.failed` too: a part it waits on that failed leaves guest-cert unrun
+  until [ -e "$tmp/cert-files" ] || [ -e "$tmp/cert-run.end" ] || [ -e "$tmp/cert_run.failed" ]; do sleep 0.2; done
+  [ -e "$tmp/cert-files" ]
 }
 
-part_cert_local() {
+part_cert_run() {
   step "cert: the certificates and the verified emitter's modules (guest-cert, scripts/emit/packs.py)"
   local rc=0
-  LEAN_NUM_THREADS=$cert_threads gen guest-cert --first-done "$tmp/cert-first" || rc=$?
+  LEAN_NUM_THREADS=$cert_threads gen guest-cert --files-done "$tmp/cert-files" || rc=$?
   touch "$tmp/cert-run.end"
   return "$rc"
 }
@@ -333,7 +333,8 @@ done
 after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2)
 after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(core_ir)
 after_changes=(core_ir)
-after_vt=(core_ir) after_cert=() after_cert_local=(exes2 core_vsat core_valnames changes vt) after_memory=(exes2 core_ir core_valnames)
+after_vt=(core_ir) after_cert=() after_cert_run=(exes2 core_vsat core_valnames changes vt)
+after_memory=(exes2 core_ir core_valnames)
 after_emit_k=()
 after_bridge_align=(cert) after_bridge_checks=(bridge_align)
 after_core_mode_fnreg=(cert) after_core_mode_anylink=(cert) after_core_mode_sigc=(cert) after_core_mode_pows=(cert)
@@ -344,7 +345,7 @@ after_core_mode_heap=(core_mode_callc core_mode_loopcc bridge_align)
 after_core_mode_heaploc=(core_mode_callc core_mode_loopcc bridge_align)
 after_core_mode=(core_mode_heap core_mode_heaploc core_mode_pows core_mode_glue)
 after_res=(core_mode_fnreg) after_whir_data=(cert) after_whir_mat_plan=(whir_data)
-after_walk_known=(whir_mat_plan cert_local) after_whir_queries=(walk_known) after_count_gen=(whir_queries memory cert)
+after_walk_known=(whir_mat_plan cert_run) after_whir_queries=(walk_known) after_count_gen=(whir_queries memory cert)
 after_count_vsos=(count_gen) after_count_loops=(count_vsos) after_tables=(count_vsos) after_decoder=(cert)
 # `tools/early.py`'s modules of the targets given, then nothing written yet (`--before-export`) or the export only.
 early_build() {
@@ -403,7 +404,7 @@ if [ ${#check[@]} -eq 0 ]; then
   watcher=
   if [ -n "$lean_done" ]; then
     (
-      for p in pre exes exes2 pre2 core_ir cert_local memory tables decoder; do
+      for p in pre exes exes2 pre2 core_ir cert_run memory tables decoder; do
         case " ${todo[*]} " in *" $p "*) ;; *) continue ;; esac
         until [ -e "$tmp/$p.ok" ] || [ -e "$tmp/$p.failed" ]; do sleep 0.2; done
       done

@@ -2886,8 +2886,7 @@ partial def okSplit (doc thm hyps P intro args : String) (leaf : ℕ → String)
 function's part. -/
 def fnBlock : ℕ := 200
 
-/-- The functions per module of the windows' static checks (`Checked/Static*.lean`): a few functions' checks take
-gigabytes. -/
+/-- The functions per module of the windows' obligations (`Checked/Static*.lean`). -/
 def staticBlock : ℕ := 100
 
 /-- The functions per module of `Checked/Link*.lean`, a multiple of `fnBlock`. -/
@@ -2936,16 +2935,13 @@ def linkThm (I : Array FnInfo) (name : String) (j : ℕ) : String :=
     s!"(Fn.«{I_j.key}».cert.withPows Data.powTree) :=\n" ++
     haves ++ s!"  Link.of code{j} core{j} cert{j} {mem}\n    (by decide +kernel)\n\n"
 
-/-- The modules deciding the checks: each window's (`(function, window, instructions)`), over its
-function's view of the program, in its pack's `Checked` (`packsOf`), a large function's in modules
-of its own pack (`Pack/<name>/Checked{w}`, named after their first window), a window of one `match`
-split by arms in modules of `Checked/`; the packs' data and signatures; each function as its pack
-has it (`Checked/Link*`); the links of the windows over views to `WinOk` and each function's
-`CheckOk` (`Checked/Fn*`), and each subtree of the power tree's checks; with the sharing data
-(`b2c`), each function's data as `B2C` has it (`Checked/Link*`). -/
+/-- The packs' data (`Pack/*/Bundle`, by `packsOf`) and signatures (`Pack/*/Sig`); each function as its pack has
+it, and its signature as `glob` has it (`Checked/Link*`), with the sharing data (`b2c`) its data as `B2C` has it; each
+function's view of the program linked to the program (`Checked/Fn*`, `Check.Link`); each function's windows'
+obligations (`Checked/Static*`); and each subtree of the power tree's checks (`Checked/Pow*`, `Checked/PowTree`). -/
 def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : List ℕ) (wins : Array (ℕ × ℕ × ℕ))
     (ps : Array (ℕ × ℕ)) (nPow : ℕ) (splits : Std.HashMap (ℕ × ℕ) (List (ℕ × ℕ × List (ℕ × ℕ))))
-    (b2c : Bool) (static : Option (ℕ → Bool) := none) : List (System.FilePath × String) := Id.run do
+    (b2c : Bool) : List (System.FilePath × String) := Id.run do
   let fns := Data.functions.toArray
   -- a function cut in windows has its `CheckOk` from its windows'
   let cut (j : ℕ) : Bool := wins.any fun (j', w, _) => j' == j && w > 0
@@ -3045,10 +3041,8 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
     "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Exec\n\n@[expose] public section\n\n" ++
     "/-- Every power of `g` the guest names is one. -/\ntheorem powTree_ok : Data.powTree.OkW :=\n  " ++
     (powTopProof ps powCut 0).1 ++ "\n\nend\nend LeanVM.Guest.Checked\n")
-  -- each function's static checks (`Check.StaticOk`) and `Plain`, in modules of `staticBlock` functions: what
-  -- the proofs read off the windows besides the main walk's `CheckOk` (`Checked/Static*`); with `static`
-  -- (the second set), the static checks of the functions it keeps, the others' from the verified emitter
-  let keepS := static.getD fun _ => true
+  -- each function's `Plain`, in modules of `staticBlock` functions (`Checked/Static*`); the windows' static checks
+  -- are the verified emitter's
   let sblocks := ((List.range ((fns.size - 1 + staticBlock - 1) / staticBlock)).map fun b =>
     ((List.range staticBlock).map (b * staticBlock + 1 + ·)).filter (· < fns.size))
   let plainText (j : ℕ) : String :=
@@ -3056,17 +3050,15 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
     else if cut j then s!"theorem plain{j} : Plain {j} := by\n  unfold Plain\n  rw [cert{j}]\n  decide +kernel\n\n"
     else s!"theorem plain{j} : Plain {j} := plain_of_nil (by rw [cert{j}]; decide +kernel)\n\n"
   let staticFiles := sblocks.zipIdx.map fun (js, b) =>
-    (s!"Static{b}", checkedHeader s!"Static{b}" "Each compiled function's windows' static checks, and its windows' obligations." ++
-      "public import LeanVM.Guest.CheckWinC\npublic import LeanVM.Guest.CheckStatic\nmeta import LeanVM.Guest.KernelLit\n" ++
+    (s!"Static{b}", checkedHeader s!"Static{b}" "Each compiled function's windows' obligations." ++
+      "public import LeanVM.Guest.CheckWinC\nmeta import LeanVM.Guest.KernelLit\n" ++
       String.join (sigFiles.map fun (n, _) => s!"import LeanVM.Guest.Checked.{n}\n") ++
       String.join ((js.flatMap fun j => [I[j]!.coreMod, bundleMod j]).eraseDups.map fun n => s!"import {n}\n") ++
       "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
-      String.join (js.map fun j =>
-        (if keepS j then
-          s!"theorem static{j} : StaticOk (coreOf {j}) (certOf {j}) :=\n  staticOk_of_fast (by rw [core{j}, cert{j}]; decide +kernel)\n\n"
-        else "") ++ plainText j) ++
+      String.join (js.map plainText) ++
       "end\nend LeanVM.Guest.Checked\n")
-  let staticIndex := ("Static", checkedHeader "Static" "Every compiled function's windows' obligations and the static checks of those off the verified emitter (`Emit/All.lean`'s `staticOk_all`), and the powers of `g`." ++
+  let staticIndex := ("Static",
+    checkedHeader "Static" "Every compiled function's windows' obligations, and the powers of `g`." ++
     String.join ((staticFiles ++ [powTree]).map fun (n, _) => s!"public import LeanVM.Guest.Checked.{n}\n") ++
     "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Exec LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
     "/-- The functions whose windows take obligations (`Cut.known`, `Cut.knownIf`, `Cut.sems`): `main`,\n" ++
@@ -3076,15 +3068,8 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
     okSplit "No other function takes anything from obligations." "all_plain" "j ∉ oblFns → " "Plain"
       "hn " " hn" (fun k => if obl.contains k then "fun hn ↦ absurd (by decide) hn" else s!"fun _ ↦ plain{k}")
       (fns.size - 1) ++ "\n\nend\nend LeanVM.Guest.Checked\n")
-  if static.isSome then return (staticFiles ++ [staticIndex]).map fun (n, t) => (checkedDir / (n ++ ".lean"), t)
-  return (powFiles ++ [powTree] ++ sigFiles ++ okFiles).map
+  return (powFiles ++ [powTree] ++ sigFiles ++ okFiles ++ staticFiles ++ [staticIndex]).map
     (fun (n, t) => (checkedDir / (n ++ ".lean"), t)) ++ packFiles ++ sigPacks
-
-/-- The local sharing checks the verified emitter replaced (`B2C/Shared/`): removed where an older run left them. -/
-def sharedDir : System.FilePath := "LeanVM/Guest/B2C/Shared"
-
-/-- The completeness glue the verified emitter replaced (`B2C/CplcFn/Fn{b}`): removed where an older run left it. -/
-def cplcFnDir : System.FilePath := "LeanVM/Guest/B2C/CplcFn"
 
 namespace CplK
 
@@ -3351,10 +3336,8 @@ noncomputable def certs : List Check.Cert :=
 " ++ "\n".intercalate rows ++ " []
 " ++ tail
   let nPow := (powTop (T.pows.toArray.qsort (·.1 < ·.1)) powCut 0).2.length
-  -- the windows' obligations (`Checked/Static*`): every function's static checks are the verified emitter's
   let checked := checkedFiles infos packs (oblFnsOf semMap P) wins (T.pows.toArray.qsort (·.1 < ·.1)) nPow splits
-    (!kOnly) ++
-    checkedFiles infos packs (oblFnsOf semMap P) wins (T.pows.toArray.qsort (·.1 < ·.1)) nPow splits true (some fun _ => false)
+    (!kOnly)
   let kFiles := (([("Pows", powsFile T), ("GTab", gtabFile),
       ("FrameSizes", framesFile frames.toList fns[0]!.instructionCount)] ++
       [("Cert", index)]).map fun (n, t) => (dataDir / (n ++ ".lean"), t)) ++ fnFiles.toList ++ checked
@@ -3369,14 +3352,9 @@ noncomputable def certs : List Check.Cert :=
 /-! ## Packs by groups
 
 A pack's module of a small family costs Lake and `lean` a fixed price, its imports' closure listed and loaded, above
-its pack's part. The families `groupedFams` are written by groups of packs, as `scripts/genfiles.py`'s `group_packs`
-writes the core route's: pack `dir`'s part of family `fam` sits in `Pack/«G<i>»/<fam>.lean`, `i` its `packGroup`, so
-an edit to a function rebuilds its group's importers, which its group's modules of the core route rebuild already. The
-columnar atom checks' chunks (`Cols/K<c>`, a large function's `Cols/GK<j>_<c>`) go two to a module (`Cols/KM<c/2>`,
-`Cols/GKM<j>_<c/2>`): each its own declarations, the kernel's memory by declaration. -/
-
-/-- The families written by groups of packs. -/
-def groupedFams : List String := ["Sig", "Layout", "Local", "Cplc", "CplcOk", "CplcSk", "CplcSkFn"]
+its pack's part. The signatures are written by groups of packs, as `scripts/genfiles.py`'s `group_packs` writes the
+core route's: pack `dir`'s part sits in `Pack/«G<i>»/Sig.lean`, `i` its `packGroup`, so an edit to a function rebuilds
+its group's importers, which its group's modules of the core route rebuild already. -/
 
 /-- Whether `s` is an import line, and the module it names. -/
 def importOf? (s : String) : Option String :=
@@ -3404,29 +3382,11 @@ def splitModule (t : String) : List String × List String × List String :=
 /-- The group and family of the module holding pack `dir`'s module `fam`, if merged. -/
 def packTarget? (dir fam : String) : Option (String × String) :=
   if dir.startsWith "G" && (dir.drop 1).all Char.isDigit then none
-  else if groupedFams.contains fam then some (packGroup dir, fam)
-  else if dir == "Cols" && fam.startsWith "K" then ((fam.drop 1).toString.toNat?).map fun c => ("Cols", s!"KM{c / 2}")
-  else if dir == "Cols" && fam.startsWith "GK" then
-    match ((fam.drop 2).toString.splitOn "_").map String.toNat? with
-    | [some j, some c] => some ("Cols", s!"GKM{j}_{c / 2}")
-    | _ => none
+  else if fam == "Sig" then some (packGroup dir, fam)
   else none
 
-/-- The group's module of a pack's module `m` of a family `groupedFams` names, whichever run of `guest-cert` writes it
-(the second set has Layout, Local and Cplc*, the first Sig, and each imports the other's). -/
-def groupedMod? (m : String) : Option String :=
-  match m.splitOn "LeanVM.Guest.Pack.«" with
-  | ["", r] =>
-    match r.splitOn "»." with
-    | [dir, fam] =>
-      if groupedFams.contains fam && !(dir.startsWith "G" && (dir.drop 1).all Char.isDigit) then
-        some (packMod (packGroup dir) fam)
-      else none
-    | _ => none
-  | _ => none
-
-/-- `fs` with the modules of the families `groupedFams` merged by group: each group's module holds its packs' parts
-(their imports, but each other, then their bodies in order), and an import of a merged module names its group's. -/
+/-- `fs` with the packs' signatures merged by group: each group's module holds its packs' parts (their imports, but
+each other, then their bodies in order), and an import of a merged module names its group's. -/
 def mergePacks (fs : List (System.FilePath × String)) : Except String (List (System.FilePath × String)) := do
   let mut tgt : Std.HashMap String String := {}
   for (p, _) in fs do
@@ -3436,7 +3396,7 @@ def mergePacks (fs : List (System.FilePath × String)) : Except String (List (Sy
     let mut out : Array String := #[]
     for l in imps do
       let m := (importOf? l).getD ""
-      let l' := match tgt.get? m <|> groupedMod? m with
+      let l' := match tgt.get? m with
         | some g => if own == some g then none else some ((l.dropEnd m.length).toString ++ g)
         | none => some l
       if let some l' := l' then
@@ -3464,7 +3424,12 @@ def mergePacks (fs : List (System.FilePath × String)) : Except String (List (Sy
       "\n".intercalate (parts.toList.map fun (_, _, rest) => "\n".intercalate rest))
   return out.toList
 
-/-- The generated files on disk. -/
+/-- The directories of checks the verified emitter replaced, which nothing writes now: the local sharing checks, the
+completeness glue and the windowed completeness walk. Their files, and their indexes beside them, are removed where an
+older run left them. -/
+def oldDirs : List System.FilePath := ["LeanVM/Guest/B2C/Shared", "LeanVM/Guest/B2C/CplcFn", "LeanVM/Guest/B2C/Cplw"]
+
+/-- The generated files on disk, with those older runs wrote that nothing writes now. -/
 def existing : IO (List System.FilePath) := do
   let gen (pre : String) (n : String) : Bool :=
     let cs := n.toList
@@ -3474,15 +3439,15 @@ def existing : IO (List System.FilePath) := do
       ((mid.all fun c => c.isDigit || c == '_') || (mid.head? == some '_' && mid.all fun c => c.isAlphanum || c == '_'))
   let ds ← dataDir.readDir
   let cs ← if ← checkedDir.isDir then checkedDir.readDir else pure #[]
-  let ss ← if ← sharedDir.isDir then sharedDir.readDir else pure #[]
   let ks ← if ← CplK.chainedDir.isDir then CplK.chainedDir.readDir else pure #[]
-  let gs ← if ← cplcFnDir.isDir then cplcFnDir.readDir else pure #[]
-  -- the main walk's index, which this no longer writes, and the completeness and sharing glues' indexes
-  let walk : System.FilePath := ("LeanVM/Guest" : System.FilePath) / "Checked.lean"
-  let glueIdx : System.FilePath := ("LeanVM/Guest/B2C" : System.FilePath) / "CplcFn.lean"
-  let shareIdx : System.FilePath := ("LeanVM/Guest/B2C" : System.FilePath) / "Shared.lean"
-  let old := (if ← walk.pathExists then [walk] else []) ++ (if ← glueIdx.pathExists then [glueIdx] else []) ++
-    (if ← shareIdx.pathExists then [shareIdx] else [])
+  -- the main walk's index, which this no longer writes, and the old directories' files and indexes
+  let mut old : Array System.FilePath := #[]
+  for f in ("LeanVM/Guest/Checked.lean" : System.FilePath) :: oldDirs.map (·.addExtension "lean") do
+    if ← f.pathExists then old := old.push f
+  for d in oldDirs do
+    if ← d.isDir then
+      for e in ← d.readDir do
+        if e.fileName.endsWith ".lean" then old := old.push e.path
   -- the functions' modules this writes, beside their core IR (`guest-core`)
   let mut fs : Array System.FilePath := #[]
   for root in [fnRoot, packRoot] do
@@ -3490,38 +3455,36 @@ def existing : IO (List System.FilePath) := do
       for d in ← root.readDir do
         if ← d.path.isDir then
           for e in ← d.path.readDir do
-            if ["Bundle.lean", "Cert.lean", "Code.lean", "Sig.lean", "SharedOk.lean",
+            if ["Bundle.lean", "Cert.lean", "Code.lean", "Sig.lean", "SharedOk.lean", "CplwOk.lean",
                 "Layout.lean", "LayoutOk.lean", "Cplc.lean", "CplcSkFn.lean", "Local.lean"].contains e.fileName ||
-                gen "CplcSk" e.fileName || gen "CplcOk" e.fileName ||
+                gen "CplcSk" e.fileName || gen "CplcOk" e.fileName || gen "Cplw" e.fileName ||
                 gen "W" e.fileName || gen "K" e.fileName || gen "GW" e.fileName || gen "GC" e.fileName || gen "GP" e.fileName ||
                 gen "GK" e.fileName || gen "GL" e.fileName || gen "GR" e.fileName || gen "GU" e.fileName ||
                 gen "KM" e.fileName || gen "GKM" e.fileName ||
                 gen "Cells" e.fileName || gen "Checked" e.fileName || gen "Shared" e.fileName then
               fs := fs.push e.path
-  return old ++ fs.toList ++ (ds.toList.filter (fun e => gen "Cert" e.fileName || gen "Plumb" e.fileName ||
+  return old.toList ++ fs.toList ++ (ds.toList.filter (fun e => gen "Cert" e.fileName || gen "Plumb" e.fileName ||
       gen "Snaps" e.fileName)).map (·.path) ++
     (cs.toList.filter fun e => gen "F" e.fileName || gen "G" e.fileName || gen "Fn" e.fileName || gen "Pow" e.fileName || gen "Link" e.fileName || gen "Static" e.fileName ||
       gen "LocalPass" e.fileName ||
       gen "X" e.fileName).map (·.path) ++
-    (ss.toList.filter fun e => gen "S" e.fileName || gen "H" e.fileName || gen "T" e.fileName ||
-      gen "B" e.fileName || gen "N" e.fileName || gen "Fn" e.fileName).map (·.path) ++
-    (ks.toList.filter fun e => gen "K" e.fileName).map (·.path) ++
-    (gs.toList.filter fun e => gen "Fn" e.fileName).map (·.path)
+    (ks.toList.filter fun e => gen "K" e.fileName).map (·.path)
 
 end GuestCert
 
 open GuestCert in
 def main (args : List String) : IO UInt32 := do
-  -- `--first-done FILE`: FILE written once the first set is (`regen-guest.sh`'s part `cert`, whose readers start then)
-  let (firstDone, args) := match args with
-    | "--first-done" :: f :: rest => (some f, rest)
+  -- `--files-done FILE`: FILE written once this program's own files are, before the emitter's modules
+  -- (`regen-guest.sh`'s part `cert`, whose readers start then)
+  let (filesDone, args) := match args with
+    | "--files-done" :: f :: rest => (some f, rest)
     | _ => (none, args)
   let check := args == ["--check"]
   -- `--k`: the soundness certificates and their checks only (`Fn/<name>/`, `Data/Cert`, `Pows`,
   -- `FrameSizes`, `Checked`), the other files left as they are
   let kOnly := args == ["--k"]
   unless args.isEmpty || check || kOnly || args.head? == some "--windows" do
-    IO.eprintln "usage: guest-cert [--first-done FILE] [--check | --k] | --windows [j]"
+    IO.eprintln "usage: guest-cert [--files-done FILE] [--check | --k] | --windows [j]"
     return 2
   unless ← dataDir.isDir do
     IO.eprintln s!"{dataDir} not found: run from lean_vm"
@@ -3609,7 +3572,7 @@ def main (args : List String) : IO UInt32 := do
   unless check do
     IO.println s!"{P.length} certificates in {fs.length} files"
   if kOnly then return 0
-  if let some f := firstDone then IO.FS.writeFile f ""
+  if let some f := filesDone then IO.FS.writeFile f ""
   -- the verified emitter's modules, from the files just written (`scripts/emit/packs.py`)
   (← IO.Process.spawn { cmd := "python3", args := #["-I", "scripts/emit/packs.py"] ++
     (if check then #["--check"] else #[]) }).wait

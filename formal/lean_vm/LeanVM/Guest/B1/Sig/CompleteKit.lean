@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.WotsCongr
 public import LeanVM.Guest.B1.Sig.MerkleComplete
+public import LeanVM.Guest.B2C.KernelList
 
 /-!
 # A kit for completeness
@@ -23,6 +24,7 @@ public import LeanVM.Guest.B1.Sig.MerkleComplete
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Guest.B2C (allR)
 
 @[expose] public section
 
@@ -182,40 +184,33 @@ theorem nbK_eq (hi : Nat) (v : V) : nbK hi v = nbB hi v := by
     · rw [show Nat.beq t 0 = false from Bool.eq_false_iff.mpr fun h ↦ ht (Nat.eq_of_beq_eq_true h)]
       simp [nbB, ht]
 
-/-- `vs.all (nbB hi)` by the recursor. -/
-noncomputable def nbAll (hi : Nat) (vs : List V) : Bool :=
-  List.rec (motive := fun _ ↦ Bool) true (fun v _ r ↦ nbK hi v && r) vs
-
-theorem nbAll_eq (hi : Nat) : ∀ vs : List V, nbAll hi vs = vs.all (nbB hi)
-  | [] => rfl
-  | v :: vs => by
-    show (nbK hi v && nbAll hi vs) = _
-    rw [nbK_eq, nbAll_eq hi vs, List.all_cons]
+theorem allR_nbK (hi : Nat) (vs : List V) : allR (nbK hi) vs = vs.all (nbB hi) := by
+  rw [B2C.allR_eq, show nbK hi = nbB hi from funext (nbK_eq hi)]
 
 /-- `(Stmt.valsList ss).all (nbB hi)` by `Stmt`'s recursor, each statement's values tested in place:
 `numBelow_of_nb`. -/
 noncomputable def nbList (hi : Nat) : List Stmt → Bool :=
   Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
-    (fun a ↦ nbAll hi a.vals) (fun c _ _ hz hn ↦ nbK hi c && hz && hn) (fun x _ ha ↦ nbK hi x && ha)
-    (fun _ args rets ↦ nbAll hi args && nbAll hi rets) (fun c _ args ↦ nbK hi c && nbAll hi args)
-    (fun x _ args rets ↦ nbK hi x && nbAll hi args && nbAll hi rets) (fun vs ↦ nbAll hi vs)
+    (fun a ↦ allR (nbK hi) a.vals) (fun c _ _ hz hn ↦ nbK hi c && hz && hn) (fun x _ ha ↦ nbK hi x && ha)
+    (fun _ args rets ↦ allR (nbK hi) args && allR (nbK hi) rets) (fun c _ args ↦ nbK hi c && allR (nbK hi) args)
+    (fun x _ args rets ↦ nbK hi x && allR (nbK hi) args && allR (nbK hi) rets) (fun vs ↦ allR (nbK hi) vs)
     true (fun _ _ hs hss ↦ hs && hss) true (fun _ _ ha has ↦ ha && has)
 
 theorem nbList_eq (hi : Nat) (l : List Stmt) : nbList hi l = (Stmt.valsList l).all (nbB hi) :=
   Stmt.rec_1 (motive_1 := fun s ↦ Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool)
       (motive_3 := fun _ ↦ Bool)
-      (fun a ↦ nbAll hi a.vals) (fun c _ _ hz hn ↦ nbK hi c && hz && hn) (fun x _ ha ↦ nbK hi x && ha)
-      (fun _ args rets ↦ nbAll hi args && nbAll hi rets) (fun c _ args ↦ nbK hi c && nbAll hi args)
-      (fun x _ args rets ↦ nbK hi x && nbAll hi args && nbAll hi rets) (fun vs ↦ nbAll hi vs)
+      (fun a ↦ allR (nbK hi) a.vals) (fun c _ _ hz hn ↦ nbK hi c && hz && hn) (fun x _ ha ↦ nbK hi x && ha)
+      (fun _ args rets ↦ allR (nbK hi) args && allR (nbK hi) rets) (fun c _ args ↦ nbK hi c && allR (nbK hi) args)
+      (fun x _ args rets ↦ nbK hi x && allR (nbK hi) args && allR (nbK hi) rets) (fun vs ↦ allR (nbK hi) vs)
       true (fun _ _ hs hss ↦ hs && hss) true (fun _ _ ha has ↦ ha && has) s = (Stmt.vals s).all (nbB hi))
     (motive_2 := fun l ↦ nbList hi l = (Stmt.valsList l).all (nbB hi))
     (motive_3 := fun as ↦ Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool)
       (motive_3 := fun _ ↦ Bool)
-      (fun a ↦ nbAll hi a.vals) (fun c _ _ hz hn ↦ nbK hi c && hz && hn) (fun x _ ha ↦ nbK hi x && ha)
-      (fun _ args rets ↦ nbAll hi args && nbAll hi rets) (fun c _ args ↦ nbK hi c && nbAll hi args)
-      (fun x _ args rets ↦ nbK hi x && nbAll hi args && nbAll hi rets) (fun vs ↦ nbAll hi vs)
+      (fun a ↦ allR (nbK hi) a.vals) (fun c _ _ hz hn ↦ nbK hi c && hz && hn) (fun x _ ha ↦ nbK hi x && ha)
+      (fun _ args rets ↦ allR (nbK hi) args && allR (nbK hi) rets) (fun c _ args ↦ nbK hi c && allR (nbK hi) args)
+      (fun x _ args rets ↦ nbK hi x && allR (nbK hi) args && allR (nbK hi) rets) (fun vs ↦ allR (nbK hi) vs)
       true (fun _ _ hs hss ↦ hs && hss) true (fun _ _ ha has ↦ ha && has) as = (Stmt.valsArms as).all (nbB hi))
-    (fun a ↦ by show nbAll hi a.vals = _; rw [nbAll_eq]; rfl)
+    (fun a ↦ by show allR (nbK hi) a.vals = _; rw [allR_nbK]; rfl)
     (fun c z n hz hn ↦ by
       show (nbK hi c && nbList hi z && nbList hi n) = _
       simp only [Stmt.vals, List.all_cons, List.all_append, nbK_eq, ← hz, ← hn, Bool.and_assoc])
@@ -223,15 +218,15 @@ theorem nbList_eq (hi : Nat) (l : List Stmt) : nbList hi l = (Stmt.valsList l).a
       show (nbK hi x && _) = _
       simp only [Stmt.vals, List.all_cons, nbK_eq, ← ha])
     (fun _ args rets ↦ by
-      show (nbAll hi args && nbAll hi rets) = _
-      simp only [Stmt.vals, List.all_append, nbAll_eq])
+      show (allR (nbK hi) args && allR (nbK hi) rets) = _
+      simp only [Stmt.vals, List.all_append, allR_nbK])
     (fun c _ args ↦ by
-      show (nbK hi c && nbAll hi args) = _
-      simp only [Stmt.vals, List.all_cons, nbK_eq, nbAll_eq])
+      show (nbK hi c && allR (nbK hi) args) = _
+      simp only [Stmt.vals, List.all_cons, nbK_eq, allR_nbK])
     (fun x _ args rets ↦ by
-      show (nbK hi x && nbAll hi args && nbAll hi rets) = _
-      simp only [Stmt.vals, List.all_cons, List.all_append, nbK_eq, nbAll_eq, Bool.and_assoc])
-    (fun vs ↦ by show nbAll hi vs = _; rw [nbAll_eq]; rfl)
+      show (nbK hi x && allR (nbK hi) args && allR (nbK hi) rets) = _
+      simp only [Stmt.vals, List.all_cons, List.all_append, nbK_eq, allR_nbK, Bool.and_assoc])
+    (fun vs ↦ by show allR (nbK hi) vs = _; rw [allR_nbK]; rfl)
     rfl
     (fun s ss hs hss ↦ by
       show (_ && nbList hi ss) = _

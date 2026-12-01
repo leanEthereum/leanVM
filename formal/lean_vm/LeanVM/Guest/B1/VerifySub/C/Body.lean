@@ -29,9 +29,6 @@ three dispatches' indices, and `vsCPre_complete`: every statement of `verify_sub
 holds under the trivial call relation.
 -/
 
--- The linter whnfs the type of every binder, which unfolds the big statements here.
-set_option linter.constructorNameAsVariable false
-
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1

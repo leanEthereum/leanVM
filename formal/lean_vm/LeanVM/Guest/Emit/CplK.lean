@@ -27,9 +27,10 @@ conjunction of the checks of `Emit/Plumb.lean`'s `plumbOk` (`ok`) against the co
 given per function (`Q`): the fixed cells (a trie by cell), the call sites, the table reads, the
 callees' self cells (a small list by callee), the next frame's cells of a loop's tail arguments.
 
-`emitOkKC` is `emitOkK` and the companion's verdict, from one run: `emitOkKC_spec`; `emitOkK2C` is a
-pack's `emitOkK2` (the emitter, the cuts, returns, arities, entry) and the verdict, from one run
-(`walkCutsH`, `walkLH` with the cuts' tests): `emitOkK2C_spec`.
+`emitOkK2C` is a pack's `emitOkK2` (the emitter, the cuts, returns, arities, entry) and the companion's
+verdict, from one run (`walkCutsH`, `walkLH` with the cuts' tests): `emitOkK2C_spec`. `emitOkK2CL` reads the
+cells through the trie the generator writes, checked once against the choices' cells (`locOk`,
+`Emit/LocT.lean`), and gives `emitOkK2C` (`emitOkK2C_of_L`): the trie is not built in the check.
 -/
 
 namespace LeanVM.Guest.Emit
@@ -372,30 +373,6 @@ def finalC (P : B2C.Plumb) (c : CS) : Bool := c.ok && C6.le c.cnt P.pmax
 
 end CplK
 
-open CplK in
-/-- **The emitter's check and completeness's, for the kernel**: one run of the walk with the
-completeness hooks (`emitOkKH`), the function's static conditions. -/
-noncomputable def emitOkKC (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
-    (fresh : Bool) (P : B2C.Plumb) (acs : List (ℕ × List (List ℕ))) (selfs : List (FnId × List ℕ)) : Bool :=
-  B2C.lastOkC cf.body &&
-    (bif has A.fp0 then statFpg (qOf cf A P selfs acs) A.fp0 0 else true) &&
-    emitOkKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs acs)) X jt cf A code fresh
-      (c0Of cf A X (qOf cf A P selfs acs)) (fun _ c ↦ finalC P c)
-
-open CplK in
-theorem emitOkKC_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
-    {fresh : Bool} {P : B2C.Plumb} {acs : List (ℕ × List (List ℕ))} {selfs : List (FnId × List ℕ)}
-    (h : emitOkKC X jt cf A code fresh P acs selfs = true) :
-    emitOkK X jt cf A code fresh = true ∧ B2C.lastOkC cf.body = true ∧
-      (has A.fp0 = true → statFpg (qOf cf A P selfs acs) A.fp0 0 = true) ∧
-      finalC P (runKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs acs)) X cf A
-        (c0Of cf A X (qOf cf A P selfs acs))).2 = true := by
-  simp only [emitOkKC, Bool.and_eq_true] at h
-  obtain ⟨⟨hl, hf⟩, hk⟩ := h
-  obtain ⟨h1, h2⟩ := emitOkKH_spec _ hk
-  refine ⟨h1, hl, fun hh ↦ ?_, h2⟩
-  simpa [hh] using hf
-
 /-- **`walkLH` with the cuts' tests**: `walkCuts` on pairs, the body's walk with a companion. -/
 noncomputable def walkCutsH {C : Type} (H : Hooks C) (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) :
     List Core.Stmt → ℕ → List Check.Cut → Bool → St × C → (St × C) × Bool :=
@@ -445,7 +422,7 @@ noncomputable def emitOkK2C (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choice
         retOkK cf C && arityOkK cf ss && entryOkT cf C A cl) (cellOf (mkT indexDepth A.locs))
 
 open CplK in
-/-- `emitOkK2C` on the generator's cell trie `T`, as `emitOkK2L`. -/
+/-- `emitOkK2C` on the generator's cell trie `T`. -/
 noncomputable def emitOkK2CL (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
     (fresh : Bool) (C : Cert) (ss : List Sig) (P : B2C.Plumb) (acs : List (ℕ × List (List ℕ)))
     (selfs : List (FnId × List ℕ)) (T : Trie ℕ) : Bool :=

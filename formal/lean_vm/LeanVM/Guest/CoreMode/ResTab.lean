@@ -166,13 +166,10 @@ theorem rcBound_first {as : List Atom} {x e : ℕ} {k : V} (h : FirstIn rcKey x 
       simp [hy]
     | _ => rfl
 
-/-- The body's first range check of each value, by number, from its top-level atoms. -/
-noncomputable def rcT (body : List Stmt) : Trie V := firstGo rcKey (Res.topAtoms body) .nil
-
 /-- The body's first constant of each value, by number, from its top-level atoms. -/
 noncomputable def constT (body : List Stmt) : Trie E := firstGo constKey (Res.topAtoms body) .nil
 
-/-- A range check's bound of value `x`, by the tries `R` and `C` (`rcT`, `constT`). -/
+/-- A range check's bound of value `x`, by the tries `R` of range checks and `C` of constants. -/
 noncomputable def rcBndT (R : Trie V) (C : Trie E) (x : ℕ) : Option ℕ :=
   bif Nat.blt (x + 1) (2 ^ Exec.indexDepth) then
     match getF R x with
@@ -237,11 +234,7 @@ theorem rcBndT_spec' {body : List Stmt} {R : Trie V} {C : Trie E} (hTR : TabOk r
           exact rcBound_first (hTR _ _ hx hR) (by rw [hc, Option.bind_some, hp])
             (by rw [← Nat.ble_eq]; exact hb)
 
-theorem rcBndT_spec {body : List Stmt} {x N : ℕ} (h : rcBndT (rcT body) (constT body) x = some N) :
-    Res.rcBound (Res.topAtoms body) (V.n x) = some N :=
-  rcBndT_spec' (tabOk_firstGo _ _) (tabOk_firstGo _ _) h
-
-/-- `e(x) < n` with `x` range checked below `N ≤ n` (looked up in `R`, `C`: `rcT`, `constT`) or a top-level selector
+/-- `e(x) < n` with `x` range checked below `N ≤ n` (looked up in `R`, `C`) or a top-level selector
 of at most `n` arms (`resFam`'s first case). -/
 noncomputable def cheapT (R : Trie V) (C : Trie E) (fn : Fn) : CRes → Bool
   | .lt (.val x) (.num n) => Nat.blt n capE && Nat.blt x GB &&
@@ -280,20 +273,11 @@ theorem resFamG_of_T' {fn : Fn} {xc : List ℕ} {gw : List (CCell × ℕ)} {R : 
     | _ => simp at h
   · exact h
 
-theorem resFamG_of_T {fn : Fn} {xc : List ℕ} {gw : List (CCell × ℕ)} {r : CRes}
-    (h : resFamT (rcT fn.body) (constT fn.body) fn xc gw r = true) : resFamG fn xc gw r = true :=
-  resFamG_of_T' (tabOk_firstGo _ _) (tabOk_firstGo _ _) h
-
 /-- `resOk`'s residuals by `resFamT` at tries of the body's first atoms (`TabOk`). -/
 theorem all_of_T' {fn : Fn} {xc : List ℕ} {gw : List (CCell × ℕ)} {l : List CRes} {R : Trie V} {C : Trie E}
     (hTR : TabOk rcKey (Res.topAtoms fn.body) R) (hTC : TabOk constKey (Res.topAtoms fn.body) C)
     (h : l.all (resFamT R C fn xc gw) = true) : l.all (resFamG fn xc gw) = true :=
   List.all_eq_true.2 fun r hr ↦ resFamG_of_T' hTR hTC (List.all_eq_true.1 h r hr)
-
-/-- `resOk`'s residuals by `resFamT` at the body's tries. -/
-theorem all_of_T {fn : Fn} {xc : List ℕ} {gw : List (CCell × ℕ)} {l : List CRes}
-    (h : l.all (resFamT (rcT fn.body) (constT fn.body) fn xc gw) = true) : l.all (resFamG fn xc gw) = true :=
-  all_of_T' (tabOk_firstGo _ _) (tabOk_firstGo _ _) h
 
 /-- **The disjunct of `resFamG` a hint names**: `1` `resFam` over the indexed atoms (`resFamX`, `ResIx.lean`) or `resQ`,
 `2` `resQ`, `3` `rcPts`, `4` `rcTab`, `5` `ownFam`, each with its values below `GB`; `6` the ghost families (`mlSub`,
@@ -332,11 +316,6 @@ theorem resFamTH_sound {R : Trie V} {C : Trie E} {fn : Fn} {xc : List ℕ} {gw :
 
 /-- The hints of the runs `rs`: each `(h, n)` is `n` residuals of hint `h`. -/
 def hintRuns (rs : List (ℕ × ℕ)) : List ℕ := rs.flatMap fun r ↦ List.replicate r.2 r.1
-
-/-- `resOk`'s residuals by `resFamTH` at the body's tries, each at its hint from `hs` (`0` past them). -/
-theorem all_of_TH {fn : Fn} {xc : List ℕ} {gw : List (CCell × ℕ)} {l : List CRes} {hs : List ℕ}
-    (h : allH (resFamTH (rcT fn.body) (constT fn.body) fn xc gw) hs l = true) : l.all (resFamG fn xc gw) = true :=
-  all_of_T (all_of_allH (q := resFamTH (rcT fn.body) (constT fn.body) fn xc gw) resFamTH_sound hs l h)
 
 /-! ## The values' cells -/
 

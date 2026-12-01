@@ -31,9 +31,6 @@ are read), each subtree's function checked once. `stmtAt l a s`: statement `a` o
 * `verify_tables` (`vtShape_ok`): the block group order's hint at `17`, `zc_tau_max`'s at `2286`.
 -/
 
--- The linter whnfs the type of every binder, which unfolds the big statements here.
-set_option linter.constructorNameAsVariable false
-
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1

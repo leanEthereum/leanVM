@@ -29,12 +29,6 @@ open LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 
-theorem vbg_mem {s : Stmt} (h : vbgEvL.any (fun t ↦ stmtsEqb [s] [t]) = true) : s ∈ vbgEvL := by
-  obtain ⟨t, ht, he⟩ := List.any_eq_true.mp h
-  have := stmtsEqb_sound he
-  simp only [List.cons.injEq, and_true] at this
-  rw [this]; exact ht
-
 /-- The pointer and offset classes of `vbgEvL`'s loads. -/
 def vbgLoadOk : Stmt → Bool
   | .atom (.load _ (.n p) off) =>

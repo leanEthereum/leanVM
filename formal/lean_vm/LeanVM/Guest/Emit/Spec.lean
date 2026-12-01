@@ -43,10 +43,9 @@ A glue module, not a check: it reads the program (`Glob`), so no per-function ch
   `b2_step` and `b2_mainL` read exactly that).
 * `EmitStatic`: `EmitAt j X A → StaticOk (coreOf j) (certOf j)`, proved by `emit_static` from `EmitAt`'s `staticFast`
   (`SoundFacts.staticOk_of`, read by `B2C/Frame*`, `B2C/Chain`).
-* `EmitCpl`: `EmitAt j X A → FreshAt j X A → B2C.CplOk j` (`B2C/CplAll.lean`'s `cplOk_all`), and `EmitShare`: the same
-  for `B2C.ShareOk j` (`B2C/RunsFit.lean`'s `shareOk_of`). `FreshAt j X A` adds the freshness walk and the frame size.
-  Completeness and sharing are proved from the combined check `emitOkK2CLS` (`Emit/CplGlue.lean`,
-  `Emit/ShareKLink.lean`), not through these two statements.
+
+Completeness and sharing are proved from the combined check `emitOkK2CLS` (`Emit/CplGlue.lean`,
+`Emit/ShareKLink.lean`).
 -/
 
 namespace LeanVM.Guest.Emit
@@ -77,10 +76,6 @@ def EmitAt (j : ℕ) (X : Ctx) (A : Choices) : Prop :=
     retOk (coreOf j) (certOf j) = true ∧ arityOk (coreOf j) ((certOf j).callees.map glob.sig) = true ∧
     entryOk (coreOf j) (certOf j) A = true ∧ calleesOk X ((certOf j).callees.map glob.sig) = true ∧
     (certOf j).callees.all good = true ∧ cutsOk X (coreOf j) A = true
-
-/-- **Function `j`'s freshness**, for completeness and sharing. -/
-def FreshAt (j : ℕ) (X : Ctx) (A : Choices) : Prop :=
-  freshOk X (coreOf j) A = true ∧ A.fs = B2C.fsN j
 
 /-! ## Soundness -/
 
@@ -115,14 +110,6 @@ def EmitSound : Prop := ∀ j, 1 ≤ j → j < nFns → ∀ X A, EmitAt j X A �
 /-- **Target (track B, with the cuts kept)**: the emitter's checks give the windows' static
 checks, which `B2C/Frame*` and `B2C/Chain` read. -/
 def EmitStatic : Prop := ∀ j, 1 ≤ j → j < nFns → ∀ X A, EmitAt j X A → StaticOk (coreOf j) (certOf j)
-
-/-! ## Completeness and sharing -/
-
-/-- **Target (track C)**: the emitter's checks and freshness give B2's completeness interface. -/
-def EmitCpl : Prop := ∀ j, 1 ≤ j → j < nFns → ∀ X A, EmitAt j X A → FreshAt j X A → B2C.CplOk j
-
-/-- **Target (track D)**: the emitter's checks and freshness give the sharing interface. -/
-def EmitShare : Prop := ∀ j, 1 ≤ j → j < nFns → ∀ X A, EmitAt j X A → FreshAt j X A → B2C.ShareOk j
 
 end
 end LeanVM.Guest.Emit

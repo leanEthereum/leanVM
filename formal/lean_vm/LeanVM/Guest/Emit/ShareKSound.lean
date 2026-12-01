@@ -1043,7 +1043,6 @@ theorem chainOk_sc (t : Core.Stmt) (st : St) : (chainOk t st).sc = st.sc := by
 
 theorem put_sc_set (o : ℕ) (k : Imm) (st : St) : (put (.set o k) st).sc = st.sc := EmitFacts.eff_sc _ _
 theorem put_sc_jump (a b c : ℕ) (st : St) : (put (.jump a b c) st).sc = st.sc := EmitFacts.eff_sc _ _
-theorem put_sc_slot (x f d : ℕ) (st : St) : (put (.slot x f d) st).sc = st.sc := EmitFacts.eff_sc _ _
 
 theorem Inv.astep {st st' : St} {c : SC} {Ψ : ℕ → E} {Cl : ℕ → Prop} (hI : Inv q cl rd σ (st, c) Ψ Cl)
     (h : AStep Ψ Cl st st') : Inv q cl rd σ (st', c) Ψ Cl := ⟨hI.vn, hI.pend, hI.stat, h hI.av, hI.lk⟩
@@ -1262,9 +1261,6 @@ theorem pathOk_ret (vs : List V) :
 
 theorem grows_walkLH (ss : List Core.Stmt) (p : St × SC) : Grows p.1 (walkLH (hooks q cl) X cl fs np ss p).1 := by
   rw [walkLH_fst]; exact (adv_walkL X cl fs np ss p.1).gr
-
-theorem grows_walkSH (s : Core.Stmt) (p : St × SC) : Grows p.1 (walkSH (hooks q cl) X cl fs np s p).1 := by
-  rw [walkSH_fst]; exact (adv_walkS X cl fs np s p.1).gr
 
 theorem pathOk_nil : PathOk q cl rd σ fin (walkLH (hooks q cl) X cl fs np []) (walk σ []) := by
   intro p Ψ Cl _ _ hI _

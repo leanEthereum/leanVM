@@ -29,9 +29,6 @@ entered). The walk takes the direct DA check when `n_direct_da = 1` (else stores
 digest) and the batching when `n_children ≠ 0`.
 -/
 
--- The linter whnfs the type of every binder, which unfolds the big statements here.
-set_option linter.constructorNameAsVariable false
-
 namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory

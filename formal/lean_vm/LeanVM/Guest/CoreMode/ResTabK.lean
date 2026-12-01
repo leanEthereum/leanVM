@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.CoreMode.ResTabK
 
-  The body's range checks' and constants' tries (`rcT`, `constT`) built for the kernel: one walk of the body by the
+  The body's range checks' and constants' tries (`rcTK`, `constTS`) built for the kernel: one walk of the body by the
   recursors.
 -/
 
@@ -12,8 +12,8 @@ public import LeanVM.Guest.CoreMode.ResTab
 /-!
 # The residuals' tries, for the kernel
 
-`rcT` and `constT` store each key's first atom of `Res.topAtoms body` (`firstGo`), both by structural recursion: the
-kernel goes through their `brecOn` encodings and `match`es at every atom, and through the instances of `+` and `^` at
+`firstGo` stores each key's first atom of `Res.topAtoms body` by structural recursion: the
+kernel goes through its `brecOn` encoding and `match`es at every atom, and through the instances of `+` and `^` at
 every key. `firstK` is the same walk over the body's statements by `List.rec`, `Stmt.casesOn` and `Option.casesOn`, the
 key bound a literal (`firstK_eq`). `rcTK` builds the range checks' trie by it, and `constTS` the constants' at the
 keys of a bitset only (`keyIn`): the range checks' bounds a function's residuals read, which the generator names,

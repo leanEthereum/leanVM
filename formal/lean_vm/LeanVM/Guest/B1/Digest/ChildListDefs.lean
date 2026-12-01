@@ -50,13 +50,6 @@ theorem rcOf_cands {atoms : List Atom} (x : V) : rcOf (bucket (atomIdx atoms) x)
     · rename_i hd; simp [searchKey, hd]
     · simp at h
 
-theorem loadOf_cands {atoms : List Atom} (x : V) : loadOf (bucket (atomIdx atoms) x) x = loadOf atoms x :=
-  findSome_cands fun a b h => by
-    cases a <;> simp only [reduceCtorEq] at h
-    split at h
-    · rename_i hd; simp [searchKey, hd]
-    · simp at h
-
 /-- The values a claim record reads: the coverage region, the range check's bound `last`, the
 table, the first mark. -/
 structure ClaimVs where

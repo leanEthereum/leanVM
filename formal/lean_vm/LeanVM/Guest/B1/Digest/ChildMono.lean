@@ -32,9 +32,6 @@ pointer `entries · g^(4P)`; claim `j` of a frame moves `P` on by its hinted gap
 range-checked against `limit = g^(e + e')`: every slot lies below `e`.
 -/
 
--- The linter whnfs the type of every binder, which unfolds the big statements here.
-set_option linter.constructorNameAsVariable false
-
 namespace LeanVM.Guest.B1.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak

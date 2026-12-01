@@ -19,8 +19,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Gu
 # Windows
 
 A long function's `emitOkK2` (`EmitK2.lean`) is one evaluation of the whole walk, past what one module can hold.
-`emitOkK2_of_winsR` gives it from windows: the body cut at top-level statements, each window's walk an equation
-from a named state to the next (`WinEq`), checked by `kernel_rfl` in its own module.
+`finalOk_of_winsR` gives its final check from windows: the body cut at top-level statements, each window's walk an
+equation from a named state to the next (`WinEq`), checked by `kernel_rfl` in its own module.
 
 * **The output and the table obligations are never read** (`St.app`): every emitter step only conses onto them,
   so a walk from a state whose output and obligations are `o`, `t` is the walk from the state without them, then
@@ -76,7 +76,6 @@ variable (o : List EInstr) (t : List (ℕ × Imm)) (st : St)
 theorem push_app (i : EInstr) : push i (st.app o t) = (push i st).app o t := rfl
 theorem need_app (b : Bool) (w : ℕ) : need b w (st.app o t) = (need b w st).app o t := by cases b <;> rfl
 theorem bad1_app : bad1 (st.app o t) = (bad1 st).app o t := rfl
-theorem wrt_app (c : ℕ) : wrt c (st.app o t) = (wrt c st).app o t := rfl
 theorem freshW_app (c : ℕ) : freshW c (st.app o t) = (freshW c st).app o t := by
   unfold freshW; simp only [St.app_may]; cases has c <;> cases bit st.may c <;> rfl
 theorem rdC_app (c : ℕ) : rdC c (st.app o t) = (rdC c st).app o t := by
@@ -659,15 +658,6 @@ theorem init_setSites (np : ℕ) (main : Bool) (fp0 : ℕ) (S : List Site) :
   unfold init
   cases main <;> cases has fp0 <;> rfl
 
-/-- With no cuts, the body's walk with the cuts' tests is its walk, passing. -/
-theorem walkCuts_noCuts (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) :
-    ∀ (ss : List Core.Stmt) (i : ℕ) (st : St), walkCuts X cl fs np ss i [] true st = (walkL X cl fs np ss st, true)
-  | [], _, _ => rfl
-  | s :: ss, i, st => by
-    show walkCuts X cl fs np ss (Nat.succ i) [] true (walkS X cl fs np s (chainOk s (forceS st))) = _
-    rw [walkCuts_noCuts X cl fs np ss]
-    rfl
-
 /-- **The body's walk by windows** ends in a state the pack's final check (`finalOk`) passes: the code the chunks `C`,
 the choices' sites the windows' in order, the windows from the entry's state and the start of the code to the end of
 the body and of the chunks, the block's end, which emits nothing and files no obligation, and with freshness no
@@ -697,30 +687,6 @@ theorem finalOk_of_winsR {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} 
   rw [walkL_walkP, h1, lNil_app, lNil_setSites]
   simp only [finalOk, St.app_out, St.app_tbl, St.app_bad, St.setSites_out, St.setSites_tbl, St.setSites_bad, hE.1, hE.2,
     List.nil_append, lockstepK_eq, revK_eq, List.append_nil, h2', h3, hB, Bool.and_self]
-
-/-- **A pack's emitter check by windows** (`emitOkK2L` without freshness, a function without cuts): the
-windows as in `finalOk_of_winsR`, the generator's cell trie `T`, and the returns', arities' and entry's checks. -/
-theorem emitOkK2_of_winsR {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
-    {C : List (List OffsetInstruction)} {T : Trie ℕ} {Cs : Cert} {ss : List Sig} {ch0 : List Site}
-    {W0 : List EInstr} {T0 : List (ℕ × Imm)} {ws : List WinE} {aE : ℕ} {LE : St} {chE : List Site}
-    {WE : List EInstr} {TE : List (ℕ × Imm)}
-    (hcode : code = C.flatten) (hT : locOk T A.locs = true) (hX : X.cuts = [])
-    (hs : A.sites = sitesOf ((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0) :: ws))
-    (hw : WinsR X jt (cellOf T) A.fs cf.params.length cf.body C
-      ((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0) :: ws))
-    (hl : ((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0) :: ws).getLast? =
-      some (aE, (C.length, 0), LE, chE, WE, TE))
-    (ha : aE = cf.body.length)
-    (hE : ((lNil LE).out.isEmpty && (lNil LE).tbl.isEmpty) = true)
-    (hr : (retOkK cf Cs && arityOkK cf ss && entryOkR cf Cs A (cellOf T)) = true) :
-    emitOkK2L X jt cf A code false Cs ss T = true := by
-  have hfin := finalOk_of_winsR (fresh := false) hcode hs hw hl ha hE rfl
-  show (locOk T A.locs && ((fun q : St × Bool ↦ finalOk X jt code false q.1 && q.2)
-    (walkCuts X (cellOf T) A.fs cf.params.length cf.body 0 X.cuts true (init cf.params.length X.main A.fp0 A.sites)) &&
-    retOkK cf Cs && arityOkK cf ss && entryOkR cf Cs A (cellOf T))) = true
-  rw [hT, hX, walkCuts_noCuts]
-  simp only [hfin, Bool.and_true, Bool.true_and]
-  simpa only [Bool.and_assoc] using hr
 
 end
 end LeanVM.Guest.Emit

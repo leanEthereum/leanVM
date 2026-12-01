@@ -123,9 +123,9 @@ def _relevant(rec):
                 p.endswith('.pyc') or 'site-packages' in p or '/lib/python' in p)
 
 
-# What guest-cert writes into `Pack/` after its first set, while the core route's generators run (regen-guest.sh's part
-# `cert_local`): the verified emitter's modules (`scripts/emit/packs.py`). No computation reads them, nor the core IR's
-# parse (`coreir._inputs`), and a listing (a directory's, a glob's) leaves them out; were they inputs, writing them
+# What guest-cert writes into `Pack/` after its own files, while the core route's generators run (regen-guest.sh's
+# part `cert_run`): the verified emitter's modules (`scripts/emit/packs.py`). No computation reads them, nor the core
+# IR's parse (`coreir._inputs`), and a listing (a directory's, a glob's) leaves them out; were they inputs, writing them
 # would make every one stale.
 LATE = re.compile(r'/Pack/[^/]+/Emit\w*\.lean$')
 

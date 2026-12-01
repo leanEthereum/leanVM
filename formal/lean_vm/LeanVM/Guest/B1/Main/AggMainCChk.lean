@@ -13,9 +13,6 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«aggregate_claims»
 
--- The linter whnfs the type of every binder, which unfolds the big statements here.
-set_option linter.constructorNameAsVariable false
-
 namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
