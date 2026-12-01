@@ -2,7 +2,7 @@
 //!
 //! When a recursion circuit verifies child proofs of a circuit with registered structure columns, evaluating each
 //! column's multilinear extension inside the parent circuit would cost work linear in the child's size.
-//! Instead, each child verifier emits its claimed registered column evaluations as [`FreshRegistered`], and this
+//! Instead, each child verifier emits its claimed registered column evaluations as `FreshRegistered`, and this
 //! module batches any combination of fresh child claims and carried [`DeferredWiringClaim`]s into a single evaluation
 //! claim `(w_point, W(w_point))` via a degree-two product sumcheck over `W`, discharged natively at the root.
 
@@ -127,8 +127,7 @@ pub struct CarriedWiringVars {
 /// Prove the batching sumcheck over `W = stack.materialize(circuit)` combining `fresh` and `carried` into one reduced
 /// [`DeferredWiringClaim`].
 ///
-/// Returns `(stream, reduced)`, where `stream` feeds [`super::transcript::StreamSource`] inside
-/// [`verify_deferred_batch`].
+/// Returns `(stream, reduced)`, where `stream` feeds `StreamSource` inside [`verify_deferred_batch`].
 pub fn prove_deferred_batch(
     stack: &RegisteredStack,
     circuit: &Circuit,
