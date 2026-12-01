@@ -11,6 +11,7 @@ module
 public import LeanVM.Frontend.Source
 public import LeanVM.Core
 public import LeanVM.Compiler.Trace
+public import LeanVM.Compiler.Place
 public import LeanVM.Compiler.Unnamed
 public import LeanVM.Compiler.Pooled
 public import LeanVM.Compiler.Joined
@@ -2049,6 +2050,8 @@ def lowerFunc (f : Func) : M Unit := do
       if !last && retHere s then fail "`return` in `main` is allowed only as its last statement"
   stmts fuel f.body
   if (← ctx).isMain then
+    -- Its return run, empty, as every function's.
+    discard <| freshRun 0 .ret
     emit (.ret [])
   else
     match f.body.getLast? with
@@ -2069,7 +2072,8 @@ def lowerFnOwn (p : Source.Program) (f : Func) (queue : Array Func) : Nat → Li
       if new.isEmpty then return st
       lowerFnOwn p f queue passes (own ++ new)
 
-/-- A loop helper's entry of `loop_bounds` (`lower_for`), from the helper the expansion queued:
+/-- A loop helper's entry of `loop_bounds` (`lower_for`), from the helper the expansion queued
+(`(false, none)` for any other function, which the back end does not read):
 its body is the loop's, then `next = counter · g`, the closing `callIfNe next exit` and a
 `return`. Its frames are reserved in one run when the loop's body has no `return` and does not
 bind the counter; its exit is a constant power of `g`, or the runtime bound. -/
@@ -2108,7 +2112,8 @@ def expandFn (p : Source.Program) (f : Func) (queue : Array Func := #[]) :
     | .scalar v => [(n, v)]
     | .stack cells => cells.zipIdx.map fun (c, k) => (s!"{n}[{k}]", c)
     | _ => []
-  return (⟨⟨fn, joined, (f.returnShapes.map Shape.cells).sum, loopSource f, []⟩, joinedLines,
+  let loop := if Compiler.isLoopName f.name then loopSource f else (false, none)
+  return (⟨⟨fn, joined, (f.returnShapes.map Shape.cells).sum, loop, []⟩, joinedLines,
     params.toArray ++ st.binds⟩, st.queue)
 
 /-- The compiler's queue (`compile`), at most `fuel` functions. -/
