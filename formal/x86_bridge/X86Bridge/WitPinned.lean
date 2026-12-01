@@ -6,13 +6,13 @@ public import X86Bridge.PinBatch
 /-!
 # The model's pins as its definition
 
-`pinned hHost G D` is the node model whose `count`, `plan`, `sums`, `value`, `dcells`, `daDigest`, `digest`, `witX` and
-`witS` are `formal/`'s functions (or the `New_call` arms' models, `witXc`, `witSc`), whose `batch` and `prove` are the
-Rust models (`Node.ofModels`: `Deferred.aggregateDeferredClaims` over that count, `LeanVmCore.Prover.prove` over the
-phase callees `D`), and whose other field (`witC`) is `G`'s. Each pin on
-those fields (`CountOk`, `PlanOk`, `SumsPin`, `DcellsPin`, `DaPin`, the digest equation, `WitPin`) holds of it by
-definition, `BatchPin` by `Pin.batchPin_ofModels` (`batchPin_pinned`). What ties the binary's callees to these
-functions is the contract `X86Open` assumes, over the model.
+`pinned hHost D` is the node model whose `count`, `plan`, `sums`, `value`, `dcells`, `daDigest`, `digest`, `witX` and
+`witS` are `formal/`'s functions (or the `New_call` arms' models, `witXc`, `witSc`), and whose `batch`, `prove` and
+`witC` are the Rust models (`Node.ofModels`: `Deferred.aggregateDeferredClaims` over that count,
+`LeanVmCore.Prover.prove` over the phase callees `D`, `Node.childTask`). Each pin on the first fields (`CountOk`,
+`PlanOk`, `SumsPin`, `DcellsPin`, `DaPin`, the digest equation, `WitPin`) holds of it by definition, `BatchPin` by
+`Pin.batchPin_ofModels` (`batchPin_pinned`); `witC` is `Node.childTask` (`witC_pinned`). What ties the binary's
+callees to these functions is the contract `X86Open` assumes, over the model.
 -/
 
 @[expose] public section
@@ -37,9 +37,9 @@ theorem ofBitVec_map (l : List K) : (l.map (·.toBitVec)).map BF64.ofBitVec = l 
   rw [List.map_map]
   exact List.map_id'' (fun _ => rfl) _
 
-/-- **The node model with `formal/`'s functions** in the fields the pins name, the Rust models where they exist
-(`ofModels`), and `G`'s in the others. -/
-noncomputable def pinned (hHost : XHost) (G : Fns) (D : Deps) : Fns :=
+/-- **The node model with `formal/`'s functions** in the fields the pins name, the Rust models in the others
+(`ofModels`, which replaces the placeholders `none` of `witC`, `batch` and `prove`). -/
+noncomputable def pinned (hHost : XHost) (D : Deps) : Fns :=
   X86.Model.Aggregation.Node.ofModels D {
   count n := X86.Pilot.ADModel.ofW (addressOfIndex n).toBitVec
   daDigest := X86Bridge.Digest.daDigestM
@@ -50,33 +50,36 @@ noncomputable def pinned (hHost : XHost) (G : Fns) (D : Deps) : Fns :=
   value pt s := some (ofE (Batch.claimFromSums (pt.map vE) (s.map vE).toArray).bytecodeValue)
   dcells d := d.1 ++ [d.2]
   digest := X86Bridge.Digest.sdV X86Bridge.Digest.daDigestM
-  witC := G.witC
+  witC _ _ _ _ _ := none
   witX := witXc
   witS := witSc
-  batch := G.batch
-  prove := G.prove }
+  batch _ _ _ _ := none
+  prove _ _ _ _ := none }
 
-theorem batchPin_pinned (hHost : XHost) (G : Fns) (D : Deps) : BatchPin (pinned hHost G D) :=
+theorem batchPin_pinned (hHost : XHost) (D : Deps) : BatchPin (pinned hHost D) :=
   Pin.batchPin_ofModels Pin.cntOk_cntF
 
-theorem countOk_pinned (hHost : XHost) (G : Fns) (D : Deps) : X86Bridge.EndSpec.CountOk (pinned hHost G D) :=
+theorem witC_pinned (hHost : XHost) (D : Deps) : (pinned hHost D).witC = X86.Model.Aggregation.Node.childTask :=
+  rfl
+
+theorem countOk_pinned (hHost : XHost) (D : Deps) : X86Bridge.EndSpec.CountOk (pinned hHost D) :=
   fun _ _ => rfl
 
-theorem planOk_pinned (hHost : XHost) (G : Fns) (D : Deps) : X86Bridge.Plan.PlanOk (pinned hHost G D) := by
+theorem planOk_pinned (hHost : XHost) (D : Deps) : X86Bridge.Plan.PlanOk (pinned hHost D) := by
   intro raw ch h
   show (if _ then _ else _) = _
   simp only [h, ↓reduceIte]
 
-theorem witPin_pinned (hHost : XHost) (G : Fns) (D : Deps) : WitPin hHost (pinned hHost G D) := ⟨rfl, rfl⟩
+theorem witPin_pinned (hHost : XHost) (D : Deps) : WitPin hHost (pinned hHost D) := ⟨rfl, rfl⟩
 
-theorem dcellsPin_pinned (hHost : XHost) (G : Fns) (D : Deps) : DcellsPin (pinned hHost G D) := fun _ => rfl
+theorem dcellsPin_pinned (hHost : XHost) (D : Deps) : DcellsPin (pinned hHost D) := fun _ => rfl
 
-theorem daPin_pinned (hHost : XHost) (G : Fns) (D : Deps) : X86Bridge.Digest.DaPin (pinned hHost G D) := rfl
+theorem daPin_pinned (hHost : XHost) (D : Deps) : X86Bridge.Digest.DaPin (pinned hHost D) := rfl
 
-theorem digest_pinned (hHost : XHost) (G : Fns) (D : Deps) :
-    (pinned hHost G D).digest = X86Bridge.Digest.sdV (pinned hHost G D).daDigest := rfl
+theorem digest_pinned (hHost : XHost) (D : Deps) :
+    (pinned hHost D).digest = X86Bridge.Digest.sdV (pinned hHost D).daDigest := rfl
 
-theorem sumsPin_pinned (hHost : XHost) (G : Fns) (D : Deps) (table : Array K) : SumsPin (pinned hHost G D) table :=
+theorem sumsPin_pinned (hHost : XHost) (D : Deps) (table : Array K) : SumsPin (pinned hHost D) table :=
   fun pt hpt => by
   have hm : (table.toList.map (·.toBitVec)).map BF64.ofBitVec = table.toList := ofBitVec_map _
   have hs : ((Batch.bytecodeSums table (pt.map vE)).toList.map ofE).map vE =
