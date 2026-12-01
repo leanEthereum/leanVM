@@ -6,7 +6,7 @@ import LeanVMTests.Programs.Run
 Each program of `LeanVMTests.Programs.fixes` runs in the interpreter on its core IR, with the
 inputs `crates/zkdsl/tests/suite/fixes.rs` gives it on the Rust executor, and the two that must
 fail fail: the fused `match` whose arguments run before its selector, and the assertion the copy
-removal must keep.
+removal must keep. The programs the front end refuses (`refused`) are refused, each with its error.
 -/
 
 open LeanVM.Parameters LeanVM.Core LeanVMTests.Programs LeanVMTests.Programs.Run
@@ -40,6 +40,15 @@ def runsOn (name : String) (pi : List E := [0, 0]) (streams : List (String × Li
   for k in List.range 2 do
     for a in [1, 3] do
       check s!"keep their order {k}" (← runsOn s!"heap_bufs_keep_their_order_{k}" [litField a, 1])
+
+#eval do check "a full-width Const argument" (← runsOn "const_full_width" [litField (2 ^ 64 + 1), 0])
+
+#eval do
+  let rs ← refused
+  check "every refused program is there" (rs.length == refusedNames.length)
+  for (t, msg) in rs do
+    let err ← try discard t.expand; pure "" catch e => pure (toString e)
+    check s!"{t.name} is refused" ((err.splitOn msg).length > 1)
 
 #eval do
   check "copies" ((← runsOn "copy_one_path") && (← runsOn "copy_arm_temporary") &&

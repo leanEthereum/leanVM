@@ -125,13 +125,29 @@ stays, then those not sized before the first call. -/
 def rejectedNames : List String :=
   (List.range 3).map (s!"heap_buf_passing_{·}") ++ (List.range 4).map (s!"heap_buf_not_sized_{·}")
 
+/-- The programs of main's front-end fixes the front end refuses, each with what its error says. -/
+def refusedNames : List (String × String) :=
+  [("refused_bits_exponent_past_40", "writes at most 40 bits"),
+   ("refused_bits_start", "takes `(bits, value, nbits)`"),
+   ("refused_digit_start_past_u32", "does not fit in u32"),
+   ("refused_log2_ceil_past_128", "hint_log2_ceil reads at most 128 bits"),
+   ("refused_main_returns_a_call", "`return` in `main` takes no value"),
+   ("refused_main_returns_a_constant", "`return` in `main` takes no value"),
+   ("refused_main_returns_a_value", "`return` in `main` takes no value")]
+
 /-- The programs of main's front-end fixes that compile. -/
-def fixes : IO (List TestProgram) := dirPrograms "crates/zkdsl/tests/fixes" rejectedNames
+def fixes : IO (List TestProgram) :=
+  dirPrograms "crates/zkdsl/tests/fixes" (rejectedNames ++ refusedNames.map (·.1))
 
 /-- The programs of main's front-end fixes the back end rejects, in the order of `rejectedNames`. -/
 def rejected : IO (List TestProgram) := do
   let all ← dirPrograms "crates/zkdsl/tests/fixes"
   return rejectedNames.filterMap fun n => all.find? (·.name == n)
+
+/-- The programs of main's front-end fixes the front end refuses, each with what its error says. -/
+def refused : IO (List (TestProgram × String)) := do
+  let all ← dirPrograms "crates/zkdsl/tests/fixes"
+  return refusedNames.filterMap fun (n, msg) => (all.find? (·.name == n)).map (·, msg)
 
 /-- The aggregation tests' snippets. -/
 def snippets : IO (List TestProgram) := do

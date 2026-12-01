@@ -106,3 +106,9 @@ fn copy_merging_keeps_every_path() {
         "an assertion that fails was compiled away"
     );
 }
+
+/// A named `Const` argument past `u32` is passed at full width: `echo(2^64 + 1)` writes the word `(1, 1)`.
+#[test]
+fn a_const_argument_keeps_its_full_width() {
+    execute(&compiled("const_full_width"), &[], [F128::new(1, 1), F128::ZERO]).unwrap();
+}
