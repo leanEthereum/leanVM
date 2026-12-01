@@ -149,3 +149,37 @@ The block-level composition theorem was not written. On the model it needs `bloc
 - `sortLoop_hi` for the loop, whose entry top is the vtop bound after the pairs' growth.
 
 `D = 3,541,022` is that composition done by arithmetic.
+
+# Defence: batch F1 (the heap framework's design)
+
+Commits on `formal/rv64mc-heap-h0`, one per item. `campaign/faithful/heap-framework.md` is the argument; this records the decisions.
+
+## Decisions
+
+- **M1.** `sortLoop_hi` now takes any input block: it ends below `τ`, which is all the first pass needs. That is stronger than the requested `x.size ≥ S`. `copyLoop_hi` takes `suits x.size S`, which the `Filter` collect's `16 * cap` buffer meets. `sortLoop_vtop` gives the bound for every `S` (`τ + k (2056 + S)`). The 2S form stays open.
+- **M2.**
+  - The block bound is the vtop sum with the loop charged `max (3S + 2072) 32832`. The max makes it monotone in `m`, so each class's maximum sits at its largest `m` and `d`, and one evaluation per block suffices.
+  - The position vectors are charged `min (16m) (8m + 24d)`, not `16m`: with `16m` the margin was 28 MB.
+  - The total is checked by `decide +kernel` (no `native_decide`), and its theorems depend on no axioms.
+  - The bound was checked against every block of 34 native traces: m and d read off each trace; the closest block comes within 16,848 bytes.
+  - `newBound` adds one zero block's `starts` peak (131,088) that the Python first left out.
+  - Result: maximum 1,427,069,568 at `k = 19`, margin 49,325,440 against `H`.
+- **M3.** The allowance is 64 MiB, as asked; the audit supports it with a twentyfold margin. The proposal changes 6 allowance functions and leaves 7 allowances as they are, and the proposed values sum to 63.91 MB. Today's values at the shapes were evaluated in Lean (`blBud 6`, `gk 63`, `gk 36`, `vkB 27 12`, `gSum 400`).
+- **M4.** `Frame.lean` imports `Rv64mc.Core.HoldsB` for `MachineState`, `Word`, `Reg` and `Env`, but changes nothing in `Core`. The ghost `live` is a parameter quantified outside `HoldsT`, since it is not a function of memory. `HeapPost`'s live set is exact up to permutation.
+- **Nits.**
+  - `firstFit_spec` lost its unused hypothesis `hmin`: a statement change, strictly weaker hypotheses.
+  - `canon_init_guest` is the instance at the guest's heap.
+  - The six helpers are pinned.
+  - Lines are at most 120 characters; the review's count of 11 lines was in bytes.
+- **P0.**
+  - The brief notes that `counting_sort`, `group_by_word` and `block_members` are inlined into `Bytecode::new` (951 instructions), so the pilot proves cut-point regions, not function contracts.
+  - The allocator's contracts are F2's: the pilot takes them as named hypotheses.
+  - `ring_switch` is the over-2,000 function, chosen for its fewest back-edges.
+
+## Open
+
+- **The 2S loop form:** 109 MB of slack if proved; not needed.
+- **The block composition theorem on the model:** P0 deliverable 3.
+- **The allowance re-derivation of section 4**, done when phase P redoes the budget proofs for the faithful image.
+- **F2:** the allocator's machine proofs against `HolesAt`.
+- **The `Core` adaptation:** P0 deliverable 1.
