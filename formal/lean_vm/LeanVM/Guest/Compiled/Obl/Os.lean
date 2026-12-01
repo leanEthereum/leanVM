@@ -67,7 +67,7 @@ theorem queryWinsOk_of_lp {rd : Reader} {S d cd q : ℕ} (hd : 1 ≤ 128 / d)
 /-- **A call of `level_positions`** of `lpTable` at `[w0, fs0..fs4, qpos, qbp, tabs, g^S]`, the
 table at `tabs`: its window pointers at `qbp` name windows for the walk of `oqCount odd base n`
 queries its `S` squeezes cover. -/
-theorem lp_walk {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {e : String × String × ℕ × ℕ}
+theorem lp_walk {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {e : FnId × FnId × ℕ × ℕ}
     (he : e ∈ lpTable) {S n odd base : ℕ} (hodd : odd = 1 → base = 1)
     (hcov : lpCovers S n odd base e.2.2.1 e.2.2.2 = true)
     {args rets : List E} (hwt : WinTabs L.read (args.getD 8 0)) (hSg : args.getD 9 0 = gen ^ S)
@@ -106,15 +106,15 @@ theorem sqArmOk_spec {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → P
 
 /-- Arm `r`: the `level_queries` arm `q` takes `XSpec.lq n odd base d cd`, and the
 `level_positions` arm `p` is one of `lpTable` covering that walk in `S` squeezes. -/
-def armOk (p q : String) (S : ℕ) : Bool :=
+def armOk (p q : FnId) (S : ℕ) : Bool :=
   match xSpecOf q with
   | some (.lq n odd base d cd) =>
       (odd != 1 || base == 1) && lpTable.any fun e =>
-        Obl.nameKey e.1 == Obl.nameKey p && e.2.2.1 == d && e.2.2.2 == cd &&
+        e.1 == p && e.2.2.1 == d && e.2.2.2 == cd &&
           lpCovers S n odd base d cd
   | _ => false
 
-theorem armOk_spec {p q : String} {S : ℕ} {sp : XSpec} (h : armOk p q S = true)
+theorem armOk_spec {p q : FnId} {S : ℕ} {sp : XSpec} (h : armOk p q S = true)
     (hq : xSpecOf q = some sp) :
     ∃ n odd base d cd, sp = .lq n odd base d cd ∧ (odd = 1 → base = 1) ∧ ∃ e ∈ lpTable, e.1 = p ∧
       e.2.2.1 = d ∧ e.2.2.2 = cd ∧ lpCovers S n odd base d cd = true := by
@@ -127,7 +127,7 @@ theorem armOk_spec {p q : String} {S : ℕ} {sp : XSpec} (h : armOk p q S = true
       List.any_eq_true] at h
     obtain ⟨ho, e, he, ⟨⟨hk, hd⟩, hcd⟩, hc⟩ := h
     exact ⟨n, odd, base, d, cd, rfl, fun h1 => ho.resolve_left (not_not.mpr h1), e, he,
-      nameKey_inj hk, hd, hcd, hc⟩
+      hk, hd, hcd, hc⟩
   · exact absurd h (by simp)
 
 /-- **A site**: statement `m` matches on `x`, its arm `r` setting the squeeze count to
@@ -146,7 +146,7 @@ def osSiteOk (body : List Stmt) (i k m : ℕ) (Ss : List ℕ) : Bool :=
           sameVal (body.take i) (argsQ.getD 5 default) (argsP.getD 7 default) &&
           (List.range fsQ.length).all fun r =>
             sqArmOk (arms.getD r []) (argsP.getD 9 default) (Ss.getD r 0) &&
-              armOk (fsP.getD r "") (fsQ.getD r "") (Ss.getD r 0)
+              armOk (fsP.getD r 0) (fsQ.getD r 0) (Ss.getD r 0)
     | _, _, _ => false
 
 theorem osSiteOk_spec {body : List Stmt} {i k m : ℕ} {Ss : List ℕ} (h : osSiteOk body i k m Ss = true) :
@@ -158,7 +158,7 @@ theorem osSiteOk_spec {body : List Stmt} {i k m : ℕ} {Ss : List ℕ} (h : osSi
       6 ≤ argsQ.length ∧ argsP.getD 8 default = .n 10 ∧
       sameVal (body.take i) (argsQ.getD 5 default) (argsP.getD 7 default) = true ∧
       ∀ r < fsQ.length, sqArmOk (arms.getD r []) (argsP.getD 9 default) (Ss.getD r 0) = true ∧
-        armOk (fsP.getD r "") (fsQ.getD r "") (Ss.getD r 0) = true := by
+        armOk (fsP.getD r 0) (fsQ.getD r 0) (Ss.getD r 0) = true := by
   unfold osSiteOk at h
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨hmk, hki⟩, hnr⟩, h⟩ := h
@@ -175,7 +175,7 @@ theorem osSiteOk_spec {body : List Stmt} {i k m : ℕ} {Ss : List ℕ} (h : osSi
 at argument `10` in its precondition, each site `(i, k, m, Ss)` is `osSiteOk`, and the analysis
 accepts it with the `level_queries` dispatches as sites. -/
 def osOkF (g : Fn) (sites : List (ℕ × ℕ × ℕ × List ℕ)) : Bool :=
-  decide (g.params = (List.range 11).map V.n) && decide ((10, 1) ∈ (guestTab.sig g.name).xpre) &&
+  decide (g.params = (List.range 11).map V.n) && decide ((10, 1) ∈ (guestTab.sig g.id).xpre) &&
     sites.all (fun p => osSiteOk g.body p.1 p.2.1 p.2.2.1 p.2.2.2) &&
     chkFnX guestTab [] (sites.map (·.1)) g
 
@@ -223,7 +223,7 @@ theorem os_obl {j : ℕ} {sites : List (ℕ × ℕ × ℕ × List ℕ)} (hok : o
     exact harmH
   have hSg := sqArmOk_spec hsq harmH'
   have hrel := (hC _ _ _ hCr).1
-  rw [List.getElem_eq_getD (fallback := ""), ← he1] at hrel
+  rw [List.getElem_eq_getD (fallback := 0), ← he1] at hrel
   rw [← hd, ← hcd] at hcov
   have hw := lp_walk (h2.trans maxLogMem_le) L he hodd hcov
     (by rw [getD_map_lt (by omega), h8]; exact hwt)

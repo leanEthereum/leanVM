@@ -54,7 +54,7 @@ theorem guestRel_memRel {rd : Reader} {v : E} {c n : Nat} (hn : n < 2 ^ 16)
   exact h
 
 /-- **The guest's precondition** (`World.U`). -/
-def guestU (rd : Reader) : String → List E → Prop := UOf guestTab guestRel guestX rd
+def guestU (rd : Reader) : FnId → List E → Prop := UOf guestTab guestRel guestX rd
 
 /-- **What a call relation of the guest gives at a call**: the core program's relation, the
 callee's precondition, the table's postconditions. -/
@@ -65,11 +65,11 @@ def CallsOk (rd : Reader) (C : CallRel) : Prop :=
 /-- **A guest function's obligations, over the core program.** -/
 def OblFn (g : Fn) : Prop :=
   ∀ (κ : ℕ) (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ (C : CallRel) (σ : Val),
-    CallsOk L.read C → guestU L.read g.name (g.params.map σ) →
+    CallsOk L.read C → guestU L.read g.id (g.params.map σ) →
     OblList C (guestU L.read) L.read σ g.body True
 
 /-- A function's own `ext` precondition, from its precondition `guestU`. -/
-theorem own_spec {rd : Reader} {f : String} {a : List E} {s : XSpec} (h : guestU rd f a)
+theorem own_spec {rd : Reader} {f : FnId} {a : List E} {s : XSpec} (h : guestU rd f a)
     (he : (guestTab.sig f).ext = true) (hs : xSpecOf f = some s) : s.Holds rd a :=
   h.2 he s hs
 
@@ -77,19 +77,6 @@ theorem getD_range_map {σ : Val} {n k : ℕ} (h : k < n) :
     (((List.range n).map V.n).map σ).getD k 0 = σ (.n k) := by
   rw [List.getD_eq_getElem _ _ (by simpa using h)]
   simp
-
-theorem nameKey_inj {s t : String} (h : Obl.nameKey s = Obl.nameKey t) : s = t := by
-  unfold Obl.nameKey at h
-  have h1 : s.toByteArray.data.toList = t.toByteArray.data.toList :=
-    (List.map_injective_iff.mpr fun _ _ hab => UInt8.toNat_inj.mp hab) h
-  have h2 : s.toByteArray = t.toByteArray := by
-    have := Array.toList_inj.mp h1
-    cases hs : s.toByteArray
-    cases ht : t.toByteArray
-    rw [hs, ht] at this
-    simp only at this
-    rw [this]
-  exact String.toByteArray_inj.mp h2
 
 /-- A statement of a body holds, the statements before a later one holding and returning nowhere. -/
 theorem holds_at {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop} {body : List Stmt}
@@ -220,11 +207,11 @@ and its sites' `ext` preconditions shown wherever the statements before them hol
 theorem oblFn_of_chkX {g : Fn} {facts : List (Nat × Hyp)} {xs : List Nat}
     (h : chkFnX guestTab facts xs g = true)
     (hf : ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ (C : CallRel)
-      (σ : Val), CallsOk L.read C → guestU L.read g.name (g.params.map σ) → ∀ p ∈ facts,
+      (σ : Val), CallsOk L.read C → guestU L.read g.id (g.params.map σ) → ∀ p ∈ facts,
       Stmt.HoldsList C L.read σ (g.body.take p.1) True (fun _ => True) →
         p.2.Holds guestRel L.read σ)
     (hx : ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ (C : CallRel)
-      (σ : Val), CallsOk L.read C → guestU L.read g.name (g.params.map σ) → ∀ i ∈ xs, ∀ s ss,
+      (σ : Val), CallsOk L.read C → guestU L.read g.id (g.params.map σ) → ∀ i ∈ xs, ∀ s ss,
       g.body.drop i = s :: ss → Stmt.HoldsList C L.read σ (g.body.take i) True (fun _ => True) →
         XSite guestX guestTab L.read σ s) :
     OblFn g := by

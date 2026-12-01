@@ -36,30 +36,30 @@ def lqNumsOk (n odd base : ℕ) : Bool :=
   else decide (odd = 0) && decide (base = 0)
 
 /-- The call of the walk at statement `i`: `main` on `[…, win_ptrs, g^n, g^odd]`. -/
-def lqCallOk (pre : List Stmt) (n odd : ℕ) (main : String) : List Stmt → Bool
+def lqCallOk (pre : List Stmt) (n odd : ℕ) (main : FnId) : List Stmt → Bool
   | .call f args _ :: _ =>
       decide (f = main) && decide (9 ≤ args.length) && decide (args.getD 6 default = .n 5) &&
         gpConst pre (args.getD 7 default) n && gpConst pre (args.getD 8 default) odd
   | _ => false
 
-/-- **A `level_queries` specialization's decided check**: function `g` is named `name`, has six
-parameters, its table entry is `lq n odd base d cd` and its callee's `main (d - cd) base`, its
-statements before `i` return nowhere, statement `i` calls the walk, and the analysis accepts it
-with the call as a site. -/
-def lqOkF (g : Fn) (name main : String) (i : ℕ) : Bool :=
-  match xSpecOf name with
+/-- **A `level_queries` specialization's decided check**: function `g` has six parameters, its
+table entry is `lq n odd base d cd` and its callee `main`'s `main (d - cd) base`, its statements
+before `i` return nowhere, statement `i` calls the walk, and the analysis accepts it with the call
+as a site. -/
+def lqOkF (g : Fn) (main : FnId) (i : ℕ) : Bool :=
+  match xSpecOf g.id with
   | some (.lq n odd base d cd) =>
-      decide (g.name = name) && decide (g.params = (List.range 6).map V.n) &&
-        (guestTab.sig name).ext && decide (xSpecOf main = some (.main (d - cd) base)) &&
+      decide (g.params = (List.range 6).map V.n) &&
+        (guestTab.sig g.id).ext && decide (xSpecOf main = some (.main (d - cd) base)) &&
         lqNumsOk n odd base && Stmt.noRetList (g.body.take i) &&
         lqCallOk (g.body.take i) n odd main (g.body.drop i) && chkFnX guestTab [] [i] g
   | _ => false
 
 /-- `lqOkF` of function `j`. -/
-noncomputable def lqOk (j : ℕ) (name main : String) (i : ℕ) : Bool :=
-  lqOkF (coreProgram.getD j default) name main i
+noncomputable def lqOk (j : ℕ) (main : FnId) (i : ℕ) : Bool :=
+  lqOkF (coreProgram.getD j default) main i
 
-theorem lqCallOk_spec {pre : List Stmt} {n odd : ℕ} {main : String} {l : List Stmt}
+theorem lqCallOk_spec {pre : List Stmt} {n odd : ℕ} {main : FnId} {l : List Stmt}
     (h : lqCallOk pre n odd main l = true) :
     ∃ args rets r, l = .call main args rets :: r ∧ 9 ≤ args.length ∧ args.getD 6 default = .n 5 ∧
       gpConst pre (args.getD 7 default) n = true ∧ gpConst pre (args.getD 8 default) odd = true := by
@@ -88,20 +88,20 @@ theorem lq_main {rd : Reader} {n odd base d cd : ℕ} {t u : E} (hnums : lqNumsO
     exact winWalkP_of_mainWins h
 
 /-- **A `level_queries` specialization's obligations**, from its decided check. -/
-theorem lq_obl {j : ℕ} {name main : String} {i : ℕ} (hok : lqOk j name main i = true) :
+theorem lq_obl {j : ℕ} {main : FnId} {i : ℕ} (hok : lqOk j main i = true) :
     OblFn (coreProgram.getD j default) := by
   unfold lqOk lqOkF at hok
   split at hok
   case h_2 => exact absurd hok (by simp)
   rename_i n odd base d cd hx
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨hn, hp⟩, he⟩, hxm⟩, hnums⟩, hnr⟩, hcall⟩, hc⟩ := hok
+  obtain ⟨⟨⟨⟨⟨⟨hp, he⟩, hxm⟩, hnums⟩, hnr⟩, hcall⟩, hc⟩ := hok
   obtain ⟨args, rets, r, hi, hlen, h6, h7, h8⟩ := lqCallOk_spec hcall
   apply oblFn_of_chkX hc (fun _ _ _ _ _ _ _ p hp => absurd hp List.not_mem_nil)
   intro κ L _ _ C σ _ hpre i' hi' st ss hd hl
   simp only [List.mem_singleton] at hi'
   subst hi'
-  have own := own_spec hpre (by rw [hn]; exact he) (by rw [hn]; exact hx)
+  have own := own_spec hpre he hx
   rw [hp] at own
   simp only [XSpec.Holds, getD_range_map (by norm_num : 5 < 6)] at own
   rw [hi] at hd
