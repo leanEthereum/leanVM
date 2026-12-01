@@ -12,6 +12,7 @@ public import Zkvm.Verifier.Defers
 public import Zkvm.Wire.OneEncoding
 public import Zkvm.Wire.Honest
 public import Pcs.Bridge.StackedWhirPaper
+public import Zkvm.EndToEnd.SecurityLevel
 
 public section
 
@@ -24,6 +25,10 @@ for the compiled extractor `LeanVM.CostMachine.knowledgeExtractorProgram`, with 
 * `LeanVM.knowledgeSoundness_holds : KnowledgeSoundness transcriptExtractor`
   (`Zkvm/EndToEnd/KnowledgeSoundness.lean`): the verifier, knowledge sound for the straight-line
   extractor `transcriptExtractor`;
+* the security level: knowledge soundness at `2^120` and `2^123` permutation calls, where
+  `knowledgeSoundnessBound` is at most `2^-4`, respectively below `1/2`
+  (`LeanVM.knowledgeSoundnessBound_le`, `LeanVM.knowledgeSoundnessBound_lt_half`,
+  `Zkvm/EndToEnd/SecurityLevel.lean`);
 * `LeanVM.completeness_holds : Completeness` (`Zkvm/Prover/Complete.lean`): every honest prover,
   a script the verifier program accepts against every choice of challenges, compiled by the
   Fiat-Shamir runner, is complete;
@@ -81,6 +86,14 @@ example : LeanVM.ProveRunsExecutableScript := LeanVM.Prover.proveRunsExecutableS
 /-- info: 'LeanVM.soundnessRpmAS_le_statement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.soundnessRpmAS_le_statement
+
+/-- info: 'LeanVM.knowledgeSoundnessBound_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.knowledgeSoundnessBound_le
+
+/-- info: 'LeanVM.knowledgeSoundnessBound_lt_half' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.knowledgeSoundnessBound_lt_half
 
 /-- info: 'LeanVM.completenessError_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -160,6 +173,11 @@ theorem Zkvm.theorems_hold :
     Zkvm.Statement.Theorems
       (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram) where
   leanVmKnowledgeSoundness := LeanVM.CostMachine.knowledgeExtractorProgram_sound
+  leanVmSecurityLevel :=
+    ⟨fun adversary h ↦ (LeanVM.CostMachine.knowledgeExtractorProgram_sound adversary _ h).trans
+        (LeanVM.knowledgeSoundnessBound_le le_rfl),
+      fun adversary h ↦ (LeanVM.CostMachine.knowledgeExtractorProgram_sound adversary _ h).trans_lt
+        (LeanVM.knowledgeSoundnessBound_lt_half le_rfl)⟩
   leanVmCompleteness := LeanVM.completeness_holds
   executableProverHonest := LeanVM.Prover.executableScript_isHonest
   proveRunsExecutableScript := LeanVM.Prover.proveRunsExecutableScript_holds

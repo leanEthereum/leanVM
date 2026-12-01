@@ -18,7 +18,7 @@ One Lake project per component, each with its statement (`Statement/`: definitio
 | `isa` | the leanISA machine and its executor: nothing about proofs |
 | `pcs` | the polynomial commitment scheme: the stacked WHIR opening with ring switching, its completeness and round-by-round knowledge soundness, and stacked WHIR as `iop`'s `PolyCommitment` |
 | `snark` | the generic SNARK: PIOP + PCS -> SNARK (the polynomial IOP compiler over any `iop` polynomial commitment scheme, the Fiat-Shamir transform of a compiled IOP with its knowledge soundness and completeness), PIOP building blocks, the M3 model |
-| `zkvm` | leanVM's proof system on the commitment scheme, an instance of the generic SNARK with stacked WHIR: the PIOP, the verifier, the honest prover, and leanVM's knowledge soundness and completeness |
+| `zkvm` | leanVM's proof system on the commitment scheme, an instance of the generic SNARK with stacked WHIR: the PIOP, the verifier, the honest prover, and leanVM's knowledge soundness and completeness. Its security level follows: an adversary of at most `2^120` permutation calls breaks knowledge soundness with probability at most `2^-4`, one of at most `2^123` calls with probability below `1/2` |
 | `lean_xmss`, `lean_sphincs`, `lean_da` | the signature schemes and LeanDA |
 | `guest` | the guest program, one leanISA program, proved with `zkvm` |
 | `fast_fields` | proved `@[csimp]` lemmas that compile the fields on machine words |
