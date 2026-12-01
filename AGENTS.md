@@ -2,7 +2,7 @@
 
 A minimal VM and recursive SNARK, not zero knowledge. It aggregates leanXMSS and leanSPHINCS claims (`(pubkey, message)` pairs), LeanDA blob encoding claims, and child proofs.
 
-Every contribution follows [`CONTRIBUTING.md`](CONTRIBUTING.md), which also gives the pull request titles and when to bump `PROTOCOL_VERSION`.
+Every contribution follows [`CONTRIBUTING.md`](CONTRIBUTING.md), which also gives the pull request titles and when to bump `PROTOCOL_VERSION`. Prefer the smallest and simplest solution: a change that removes code or simplifies is welcome.
 
 - Fields: `K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`, `E = K[y]/(y^2 + x*y + 1)` (`primitives::field::F128`). A VM word is one `E` element.
 - Hash: Ethereum's Keccak-256 (crate `keccak256`). The `KECCAK` opcode is one permutation over thirteen memory cells, proven by `keccak_gkr` (Annex C).
@@ -35,6 +35,7 @@ Everything else exists once, leaves first:
 
 - `guests/lean_ethereum.py`: the guest, in zkDSL.
 - `bench/`: the benchmark CLI, `leanvm-bench`.
+- `.agents/skills/`: the skills ("Skills" below), with stubs in `.claude/skills/` for Claude Code.
 - `bindings/`: language bindings of the schemes and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
 - `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `10`, annexes `a` (ring switching), `b` (PCS), `c` (Keccak GKR), `d` (NTT). Run `make-drafts.sh` after adding, renaming or renumbering a section.
 - `doc/lean_xmss/`, `doc/lean_sphincs/`: the schemes' specs.
@@ -162,6 +163,18 @@ The guest:
 - Commit only tests useful against future regressions.
 - Never commit what a script can write: gitignore it and generate it before use, as `formal/.gitignore` does. Except what cargo reads before any script runs: `generate.sh`'s output, which CI checks. CI fails a pull request that adds a file over 1 MiB or commits an ignored one (`size.yml`).
 - `formal/`'s Lean build is most of CI's time (on a 4-core runner, every module a push changes and everything that imports it), so build time matters as much as the proofs' quality: we care about both, and a change finds the right balance between them. A proof or a generator that adds kernel or elaboration work has a cost, and so does a speedup that makes proofs obscure, duplicated or fragile: weigh both. Before writing proofs read `formal/AGENTS.md`'s "Build time" and `formal/notes/kernel-cost.md`, and compare a change's instructions in `.lake/lake-build.tsv` before and after.
+
+## Skills
+
+Procedures for agents, in `.agents/skills/`:
+
+| task | skill |
+| --- | --- |
+| make a branch ready for review | `make-pr-ready` |
+| review a pull request or a branch, your own included | `review-pr` |
+| write or change a Lean definition or statement | `formal-statements` |
+| write, refactor or golf a Lean proof | `formal-proofs` |
+| repair the Lean proofs after a change | `formal-repair` |
 
 ## Env knobs
 

@@ -126,3 +126,7 @@ lake exe signature-kat ../../crates ../../crates/lean_sphincs/tests/lean_sphincs
 - `bash tools/test-axiom-footprint.sh`: tests the axiom footprint check on small compiled modules.
 - `python3 -I tools/explain-check.py MODULE [THEOREM…]` (from the module's project, as `../tools/explain-check.py`): where a generated `decide +kernel` check fails, by the kernel, step by step (`notes/kernel-cost.md`, A failing check); test-only, outside the build.
 - `python3 -I tools/docnames.py`: names the READMEs cite that no Lean file has.
+
+## Skills
+
+The root `AGENTS.md`, "Skills", lists the skills: `formal-statements`, `formal-proofs` and `formal-repair` for `formal/`, and `make-pr-ready` and `review-pr` for any branch. Proof mechanics (search, tactics, error triage) are the `lean4` plugin's.

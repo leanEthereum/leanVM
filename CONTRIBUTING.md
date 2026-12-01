@@ -1,6 +1,6 @@
 # Contributing to leanVM
 
-[`AGENTS.md`](AGENTS.md) gives the layout, the commands and what must change together. The Lean proofs have their own rules in [`formal/CONTRIBUTING.md`](formal/CONTRIBUTING.md).
+[`AGENTS.md`](AGENTS.md) gives the layout, the commands, what must change together and the skills for agents (`.agents/skills/`). The Lean proofs have their own rules in [`formal/CONTRIBUTING.md`](formal/CONTRIBUTING.md).
 
 ## The change
 
@@ -32,7 +32,7 @@ leanVM is not in production yet: report security issues openly, in an issue or a
 
 ## Writing
 
-These rules cover all prose: documents and `AGENTS.md`, Rust and Lean comments, the LaTeX specifications, commit messages, pull requests, issues and reviews. Many readers do not read English as a first language and arrive at one paragraph from a search: write so that such a reader can understand that paragraph and act on it.
+These rules cover all prose: documents, `AGENTS.md` and the skills, Rust and Lean comments, the LaTeX specifications, commit messages, pull requests, issues and reviews. Many readers do not read English as a first language and arrive at one paragraph from a search: write so that such a reader can understand that paragraph and act on it.
 
 ### Words
 
