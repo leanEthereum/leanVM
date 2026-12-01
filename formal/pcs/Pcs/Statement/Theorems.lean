@@ -42,6 +42,10 @@ structure Theorems : Prop where
   threshold, list bound and extractor meeting pcs's contract: the form the transfer of knowledge
   soundness from WHIR's extractor consumes (`StackedWhirAgrees.lean`). -/
   stackedWhirAgrees : Pcs.StackedWhirAgrees
+  /-- Stacked WHIR is ready for WHIR's compiler with its extractor, at every threshold, list bound
+  and extractor meeting pcs's contract: the scheme the SNARK of a polynomial IOP in WHIR's terms
+  consumes (`StackedWhirAgrees.lean`). -/
+  stackedWhirPaperReady : Pcs.StackedWhirPaperReady
 
 end Pcs.Statement
 

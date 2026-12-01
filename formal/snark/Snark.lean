@@ -13,6 +13,7 @@ public import Snark.Piop.Stacking
 public import Snark.Piop.Sumcheck
 public import Snark.Compiler.PaperIop
 public import Snark.Compiler.Bcs.Sound
+public import Snark.Compiler.Bcs.PaperSnark
 
 public section
 
@@ -40,7 +41,13 @@ with no hypothesis:
 * `Snark.extractorTransfer_holds`, `Snark.bcsKnowledgeSound_holds` and `Snark.bcsComplete_holds`
   (`Snark/Compiler/Bcs/Sound.lean`): the BCS transformation of a round-by-round knowledge-sound
   IOP with a final cut is knowledge sound for the paper's extractor and for any extractor of a
-  cut that agrees with it on good runs, with the same bound, and keeps completeness.
+  cut that agrees with it on good runs, with the same bound, and keeps completeness;
+* `Snark.paperSnarkKnowledgeSound_holds`, `Snark.paperSnarkAgrees_holds` and
+  `Snark.paperSnarkArgument_holds` (`Snark/Compiler/Bcs/PaperSnark.lean`): the SNARK of a
+  polynomial IOP, a challenge-free announcement then the compiled IOP, is round-by-round knowledge
+  sound with WHIR's extractor, any scheme ready for WHIR's compiler has its extractor agree with
+  WHIR's on good runs, and so the SNARK's argument is knowledge sound for any extractor of a cut
+  that returns a witness where the scheme's does.
 
 leanVM is an instance. The two-oracle random-oracle model the proofs pass
 through (`Snark/Compiler/FiatShamir/Rom/Sound.lean`:
@@ -117,6 +124,18 @@ The generic PIOP blocks' theorems are pinned here too: stacking through a layout
 #guard_msgs in
 #print axioms Snark.bcsComplete_holds
 
+/-- info: 'Snark.paperSnarkKnowledgeSound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.paperSnarkKnowledgeSound_holds
+
+/-- info: 'Snark.paperSnarkAgrees_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.paperSnarkAgrees_holds
+
+/-- info: 'Snark.paperSnarkArgument_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.paperSnarkArgument_holds
+
 /-- **The end theorems of the generic SNARK**, `Snark/Statement/Theorems.lean`. -/
 theorem Snark.theorems_hold : Snark.Statement.Theorems where
   compiledKnowledgeSound := Snark.compiledKnowledgeSound_holds
@@ -130,6 +149,9 @@ theorem Snark.theorems_hold : Snark.Statement.Theorems where
   bcsKnowledgeSound := Snark.bcsKnowledgeSound_holds
   extractorTransfer := Snark.extractorTransfer_holds
   bcsComplete := Snark.bcsComplete_holds
+  paperSnarkKnowledgeSound := Snark.paperSnarkKnowledgeSound_holds
+  paperSnarkAgrees := Snark.paperSnarkAgrees_holds
+  paperSnarkArgument := Snark.paperSnarkArgument_holds
 
 /-- info: 'Snark.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

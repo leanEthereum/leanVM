@@ -4,6 +4,7 @@ public import Snark.Statement.Compiler.Snark
 public import Snark.Statement.Compiler.Paper
 public import Snark.Statement.Compiler.PaperIop
 public import Snark.Statement.Compiler.Bcs
+public import Snark.Statement.Compiler.PaperSnark
 
 /-!
 # The theorems of `snark`
@@ -60,6 +61,16 @@ structure Theorems : Prop where
   extractorTransfer : Snark.ExtractorTransfer
   /-- The BCS transformation of a complete IOP is complete (`Compiler/Bcs.lean`). -/
   bcsComplete : Snark.BcsComplete
+  /-- The SNARK of a polynomial IOP (announcement, then the compiled IOP) is round-by-round
+  knowledge sound with WHIR's extractor after a challenge-free announcement
+  (`Compiler/PaperSnark.lean`). -/
+  paperSnarkKnowledgeSound : Snark.PaperSnarkKnowledgeSound
+  /-- The scheme's extractor agrees with WHIR's on the SNARK's good runs
+  (`Compiler/PaperSnark.lean`). -/
+  paperSnarkAgrees : Snark.PaperSnarkAgrees
+  /-- The SNARK's argument is knowledge sound for an extractor of its cut that returns a witness
+  where the scheme's extractor does, at `fsKnowledgeError ε δ n` (`Compiler/PaperSnark.lean`). -/
+  paperSnarkArgument : Snark.PaperSnarkArgument
 
 end Snark.Statement
 
