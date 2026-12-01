@@ -53,6 +53,19 @@ History: on the earlier image `8cb4e7b8…` (before `Bump::alloc` aligned block 
 | chain1000-rate3 | 24,044 | 159,582,002 | 4,071,083 | 3,137,094 |
 | chain4-rate1 | 38,700 | 204,975,556 | 4,334,868 | 3,402,212 |
 
+## The faithful image
+
+On the faithful image (`guest/`, sha256 `8174ecc2…`, `imageF.sha256`; `scripts/regen.sh --check` clean), run as `.lake/build/bin/rv64mc-run out/canonF.elf WORDS [--verify]` on the same four fixtures (regenerated on this tree), the twelve runs at once. On every input `AllDecode` and every clause of `Loaded` held; the verdicts are the legacy image's: honest inputs decoded, `verify` accepted them and the run halted with `a0 = 0`; flipped inputs decoded, `verify` rejected them and the run halted with `a0 = 1`; truncated ones did not decode and the run halted with `a0 = 2`. Steps of the statement's machine:
+
+| fixture | input words | honest (a0 = 0) | flipped (a0 = 1) | truncated (a0 = 2) |
+| --- | --- | --- | --- | --- |
+| fibonacci-rate4 | 16,664 | 114,356,400 | 3,389,629 | 1,484,525 |
+| conditionals-rate2 | 24,906 | 139,432,820 | 4,732,307 | 2,810,825 |
+| chain1000-rate3 | 24,044 | 144,238,836 | 4,726,871 | 2,836,949 |
+| chain4-rate1 | 38,700 | 184,831,936 | 4,934,586 | 2,989,581 |
+
+Against the legacy image, the honest and truncated runs take fewer steps and the flipped ones more. `AllDecode` of the faithful image is also proved by the kernel (`Rv64mc.GenF.allDecode`, `Rv64mcFaithful/Image.lean`), with `Loaded` satisfiable for every input that fits (`Rv64mc.GenF.loaded_nonempty`).
+
 ## The Model mirror
 
 `lake exe rv64mc-model WORDS` (`RunModel.lean`) decodes the input with the statement's `decodeInput` and prints `mainVerdictRust` (`Rv64mc/Model/Walk.lean`, the Lean mirror of `main`'s verdict, `ACCEPT` as `true`) next to the statement's `verify`. `mainVerdictRust_sound` proves that the first implies the second; running both on real inputs shows that the mirror is not vacuous, that it accepts honest proofs as the guest does.
