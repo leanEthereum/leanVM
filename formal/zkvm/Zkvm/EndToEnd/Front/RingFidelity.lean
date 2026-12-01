@@ -32,8 +32,7 @@ words is pcs's (`Pcs.RingClaimHolds`, `Pcs/Ring/Reduction.lean`):
   weight paired with the block; so (`ringSwitchClaim_holds_iff`) the stack's ring claim is pcs's
   weighted claim on the block, and (`pair_ringClaim`, `Ring.sum_ringWeight_mul`) at the drawn map
   it is `Σ_i x^i Φ(ẑ_i(point))`;
-* `ringClaim_holds_iff`: the claim holds exactly when the target is that honest value, and
-  (`ringClaimBad_stack`) only at a bad challenge list of ring switching's group;
+* `ringClaim_holds_iff`: the claim holds exactly when the target is that honest value;
 * `ringLayoutHyp_verifierLayout`: the verifier's layout places `q_keccak` so.
 -/
 
@@ -207,18 +206,6 @@ theorem ringClaim_holds_iff {layout : Verifier.Layout} {h off μ : ℕ}
   unfold StackClaim.Holds
   rw [pair_ringClaim hpl hal hfit q hpt f g, eq_comm]
   rfl
-
-/-- **The stack's ring claim holds only at bad challenge lists** (`RingClaimBad`), against the
-true slices `ẑ_i(point)` of the block. -/
-theorem ringClaimBad_stack {layout : Verifier.Layout} {h off : ℕ}
-    (hl : RingLayoutHyp layout h off) {pt : List E} (hpt : pt.length = h + 6) (sv : Fin 64 → E) :
-    RingClaimBad (fun q : Column layout.stackLog ↦ fun i ↦ sliceExt h (qkAt off q) pt i) sv
-      (fun r q ↦ StackClaim.Holds layout.stackLog (ringSwitchClaim layout r.1 r.2) q) pt := by
-  intro q ch hch hq
-  rw [ringBad_iff hch]
-  have hq' := hq
-  simp only [ringResult, take_eq_ofFn_fOf hch, drop_eq_ofFn_gOf hch] at hq'
-  exact (ringClaim_holds_iff hl.placement hl.aligned hl.fits q hpt _ _ _).1 hq'
 
 /-! ## The verifier's layout -/
 

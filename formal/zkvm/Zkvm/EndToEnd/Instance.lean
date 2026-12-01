@@ -26,15 +26,16 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 `leanVmPiop`: a statement is a program and a public input, a witness an execution of the program
 valid on the input within leanVM's limits; the announcement is the verifier's layout and rate
-(`readAnnouncedSizes`), the stack's variables the layout's, the reduction leanVM's
-(`leanVmReduction`: the front phases and ring switching), the valid stacks those the leanISA
+(`readAnnouncedSizes`), the stack's variables the layout's, the reduction leanVM's linear Σ-IOP
+(`leanVmLsi`: the M3 front, the Keccak reduction, ring switching and stacking, composed as claim
+reductions), the valid stacks those the leanISA
 relation holds of at sizes whose layout is the announced one, and a stack decodes to the
 execution its halting run gives (`Extraction.candidateExecution`).
 
 With stacked WHIR over the near-tuple decoder `D` (`leanVmPcs D`, its cut `leanVmCut D`):
 
 * `leanVmPiop_sound`: the IOP is SNARK-ready with error `2^-125` (`Sound.good_of_readSizes`,
-  `Sound.leanVmReduction_sound`, `Halting.candidateExecution_of_extracted`);
+  `Sound.leanVmLsi_reduction_sound`, `Halting.candidateExecution_of_extracted`);
 * `leanVmPiop_program`: its program is leanVM's verifier program (`veBody_eq_compile`), so its
   resources are (`resources_leanVmProgram`);
 * `leanVmPiop_extractor`: its extractor is the agreement-set extractor on the transcript
@@ -77,9 +78,7 @@ noncomputable abbrev leanVmPiop : Snark.SnarkPiop where
   announce x := readAnnouncedSizes (bytecodeWords x.1)
   stackLog _ a := a.1.stackLog
   rate _ a := a.2
-  reduction x a :=
-    EndToEnd.Sound.leanVmReduction EndToEnd.Sound.moves_computedBytecodeValue a.1
-      (publicInputDigest x.2)
+  reduction x a := (EndToEnd.Sound.leanVmLsi a.1 (publicInputDigest x.2)).toReduction
   Valid x a q := ∃ (s : Sizes) (h : a.1.stackLog = leanIsaμ x.1 s),
     a.1 = verifierLayout x.1 s ∧ s.Admissible x.1 ∧
       M3Holds (leanIsaInstance x.1 s) x.2 (castColumn h q)
@@ -113,8 +112,7 @@ theorem leanVmPiop_sound (D : NearDecoder) : leanVmPiop.Sound (leanVmPcs D) εms
     dsimp only at hlay hadm
     subst hlay
     refine ⟨εmsg, le_rfl, fun S hS h1 hbad T hT ↦
-      EndToEnd.Sound.leanVmReduction_sound (openingIface D) (EndToEnd.Sound.frontIface x.1 x.2)
-        EndToEnd.Sound.moves_computedBytecodeValue hs hadm S hS h1
+      EndToEnd.Sound.leanVmLsi_reduction_sound x.1 x.2 s (openingIface D) hs hadm S hS h1
         (fun q hq hv ↦ hbad q hq ⟨s, stackLog_verifierLayout x.1 s, rfl, hs, hv⟩) T hT⟩
   decode q _ hv := by
     obtain ⟨s, hμ, hlay, hs, hM⟩ := hv
@@ -134,8 +132,7 @@ theorem leanVmPiop_program (D : NearDecoder) (x : ProgramAndInput) :
   refine congrArg (VerifierProgram.bind _) (funext fun a ↦ ?_)
   obtain ⟨layout, ρ⟩ := a
   dsimp only
-  rw [EndToEnd.Sound.veBody_eq_compile EndToEnd.Sound.moves_computedBytecodeValue thr0Of listMax₀
-    (descentExt D)]
+  rw [EndToEnd.Sound.veBody_eq_compile thr0Of listMax₀ (descentExt D)]
 
 /-- **The program's resources**: leanVM's verifier program's, its proofs of work of at most `27`
 bits. -/
@@ -186,12 +183,12 @@ then the cut opening. -/
 theorem veBodyCut_eq (D : NearDecoder) (pd : Digest256) (layout : Verifier.Layout) (ρ : ℕ) :
     EndToEnd.Sound.veBodyCut computedBytecodeValue pd layout ρ =
       (Snark.openingClaims (leanVmPcs D)
-        (EndToEnd.Sound.leanVmReduction EndToEnd.Sound.moves_computedBytecodeValue layout pd)
+        (EndToEnd.Sound.leanVmLsi layout pd).toReduction
         layout.stackLog ρ).bind fun claims ↦ verifyStackedOpeningCut layout.stackLog ρ claims := by
   simp only [EndToEnd.Sound.veBodyCut, Snark.openingClaims, Pcs.stackedWhir,
-    ← Pcs.readOod_eq_oodSample, EndToEnd.Sound.leanVmReduction, EndToEnd.Sound.leanVmReduce,
-    VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc,
-    VerifierProgram.ret_bind]
+    ← Pcs.readOod_eq_oodSample, ClaimReduction.toReduction, ← EndToEnd.Sound.leanVmReduce_eq,
+    EndToEnd.Sound.leanVmReduce, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
+    VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
 
 /-- **leanVM's cut verifier is the cut, then a return of the verdict and the data.** -/
 theorem leanVmProgramCut_eq (D : NearDecoder) (x : ProgramAndInput) :

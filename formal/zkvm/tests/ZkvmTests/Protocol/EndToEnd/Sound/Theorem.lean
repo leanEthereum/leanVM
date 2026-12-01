@@ -165,8 +165,9 @@ section
 /-!
 # The end-to-end knowledge soundness's tests
 
-* **Statement locks** of the whole program's specification, the front phases' interface (built,
-  with no hypothesis), the knowledge statement and the execution statement for an adversary that
+* **Statement locks** of the whole program's specification, leanVM's composed polynomial IOP (its
+  program is the verifier's reduction, and it is knowledge sound with no hypothesis beyond the
+  sizes'), the knowledge statement and the execution statement for an adversary that
   chooses the statement, the numeric bound, and the facts that make the statement a family (roots
   are prefix-free; the bytecode and the digest name the program and the public input). The
   stacked opening enters as the interface `O : OpeningIface`, the statement's contract
@@ -190,11 +191,19 @@ open scoped ENNReal
 noncomputable example (O : OpeningIface) (prog : LeanIsaProgram) (input : PublicInput) :
     Spec (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) (fun _ ↦ False)
       (fun b h ↦ b = false ∨ stmtG O prog input h) ((2 : ℝ≥0∞)⁻¹ ^ 125) 0 0 :=
-  leanVmSpec O (frontIface prog input) (bytecodeWords prog)
+  leanVmSpec O prog input (bytecodeWords prog)
 
-noncomputable example (prog : LeanIsaProgram) (input : PublicInput) :
-    FrontIface computedBytecodeValue prog input (publicInputDigest input) :=
-  frontIface prog input
+example (O : OpeningIface) (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes) {ρ : ℕ}
+    (hs : s.Admissible prog) (hadm : Pcs.Parameters.Whir.Admissible (μs prog s) ρ) :
+    (leanVmLsi (verifierLayout prog s) (publicInputDigest input)).toReduction.Sound
+      Pcs.Verifier.maxStackedClaims (μs prog s) (validOf prog input s) ((2 : ℝ≥0∞)⁻¹ ^ 125)
+      ((2 : ℝ≥0∞)⁻¹ ^ 125)
+      (Pcs.EndToEnd.Sound.eBatchOf Pcs.Verifier.maxStackedClaims (O.listMax₀ (μs prog s) ρ)) :=
+  leanVmLsi_reduction_sound prog input s O hs hadm
+
+example (layout : Layout) (pd : Digest256) :
+    leanVmReduce computedBytecodeValue layout pd = (leanVmLsi layout pd).prog () :=
+  leanVmReduce_eq layout pd
 
 example (O : OpeningIface) (A : OracleComp KeccakCalls (Statement × Proof)) (QA : ℕ)
     (hA : IsTotalQueryBound A QA) :
@@ -238,11 +247,11 @@ example : Function.Injective publicInputDigest :=
 /-! ## The trust audit -/
 
 /--
-info: 'LeanVM.Protocol.EndToEnd.Sound.frontIface' depends on axioms:
+info: 'LeanVM.Protocol.EndToEnd.Sound.leanVmLsi_reduction_sound' depends on axioms:
   [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms frontIface
+#print axioms leanVmLsi_reduction_sound
 
 /--
 info: 'LeanVM.Protocol.EndToEnd.Sound.leanVm_knowledge' depends on axioms:

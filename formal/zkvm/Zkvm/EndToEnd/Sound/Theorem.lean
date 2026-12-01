@@ -1,7 +1,15 @@
+/-
+  Zkvm.EndToEnd.Sound.Theorem
+
+  The specification of the whole leanVM verifier program, every verifier message held to `2^-125`
+  after its grind, its doom certificate, and knowledge soundness in the random-oracle model.
+-/
+
 module
 
 public import Zkvm.EndToEnd.Complete.BusLayout
-import Zkvm.EndToEnd.Front.LayoutStack
+public import Zkvm.Piop.Compose
+import Zkvm.Extraction.Extractor
 public import Zkvm.EndToEnd.Sound.Assemble
 public import Zkvm.EndToEnd.Front.TableFidLeanIsa
 public import Zkvm.EndToEnd.Front.KeccakBridge
@@ -17,360 +25,247 @@ public import Zkvm.FiatShamir.WithHash
 import Zkvm.Extraction.Defs
 import Snark.FiatShamir.Compile.Prover
 
--- LeanVM/Protocol/EndToEnd/Sound/BusDepth.lean
 open Iop Iop.EndToEnd.Sound Pcs Pcs.EndToEnd Pcs.EndToEnd.Sound Snark Snark.EndToEnd.Sound
 
+
+-- Zkvm/EndToEnd/Sound/Assemble.lean: the specification of the whole program
 section
 
 /-!
-# The bus depth and the table sumcheck's sizes of the leanISA instance
+# The specification of the leanVM verifier
 
-The bus and table phases' specification (`Front.busTableSpec`) is stated over an abstract
-instance and a verifier layout, and asks size facts of them. For the leanISA instance
-`leanIsaInstance prog s`, at every size:
+`veSpec` is a specification of `verifyExecutionClaims computedBytecodeValue bytecode publicInput`
+(`Zkvm.Verifier.Claims`, the claim-list form of `Zkvm/Statement/Verifier/Lib.lean`'s
+`verifyExecution`, equal to it by `verifyExecution_claims`) from no doom, rejecting where it returns
+in doom, every group of challenges at most `εmsg = 2^-125` after the grind before it.
 
-* `pushLeaves_leanIsa`: the push side's leaves are the three seeds' (state, memory and bytecode,
-  of log-heights `0`, `log_mem` and the program's) and each opcode table's push flushes, which are
-  Clean's (`length_pySide_push`, through `refFlush_eval`).
-* `B_leanIsa`: the sumcheck tables have two constraints, `JUMP`'s.
+After the announced sizes (dead: no doom; unless the announced value is the verifier's layout at
+admissible sizes `s` with an admissible WHIR shape, the rest is dead), `verify_execution` is the
+polynomial IOP compiler's verifier (`Compiler.compile`, `veBody_eq_compile`) for stacked WHIR as
+a polynomial commitment scheme (`Pcs.stackedWhir`, `Pcs/Bridge/StackedWhir.lean`) and leanVM's
+linear Σ-IOP (`leanVmLsi`, `Zkvm/Piop/Compose.lean`): the M3 front, the Keccak reduction, ring
+switching and stacking, returning the ring claim and the column claims on the stack. Its
+specification (`realSpec`) is the compiler's (`Snark/Compiler/Sound.lean`):
 
-No hypothesis on the sizes is needed: the facts hold of the instance as built.
+1. the stack's root (`rootSpec`), creating `Compiler.RootDoom`: the commitments are the root
+   alone, of level 0's shape;
+2. the root's OOD sample (`commitOodSpec`): after its grind, the point separates the candidates
+   except with probability `C(L₀, 2)·μ/|E|` (`Pcs.StackedOpeningSoundWith.ood_row`), and then at
+   most one candidate answers `y₀` (`oodCands`);
+3. leanVM's linear Σ-IOP on the invalid candidate left (`leanVmLsi_reduction_sound`), its ring
+   switching's sixteen challenges and the opening's `λ` one group under the batching grind
+   (`ring_eps`); the reduction's claims refute the candidate;
+4. the stacked opening (`OpeningIface.stackedSpec`, the statement's contract, on the ghost program
+   returning its trace), from `Pcs.Pooled`: every member of the level-0 list violates one of
+   `ring :: claims ++ [ood]`, the one left by the OOD sample a front claim or the ring claim, every
+   other the OOD claim (`exists_violated_of_ood`), sequenced by `Compiler.appendOpening`.
+
+The same composition, read through the compiler's statement, is `veBody_rootedKnowledgeSound`:
+leanVM's verifier after the announced sizes is an instance of `Compiler.CompiledKnowledgeSound`.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
-
-@[expose] public section
-
-/-! ## The push side's leaves -/
-
-/-- Each opcode table pushes as often in the verifier's tables as in the instance. -/
-theorem length_pySide_push (t : Fin 6) :
-    (refSide t .push).length =
-      ((LeanIsa.flushes (opIdx t)).filter fun f ↦ decide (f.1 = Side.push)).length := by
-  have h := congrArg List.length (refFlush_eval t .push fun _ ↦ 0)
-  simpa only [List.length_map] using h
-
-/-- The instance's push leaves: the three seeds' (state, memory, bytecode), then each opcode
-table's push flushes. -/
-theorem pushLeaves_leanIsa (prog : LeanIsaProgram) (s : Sizes) :
-    (leanIsaInstance prog s).pushLeaves = (1 + 2 ^ s.logMem + 2 ^ prog.logSize) +
-      ∑ t : Fin 6, ((LeanIsa.flushes (opIdx t)).filter fun f ↦ decide (f.1 = Side.push)).length *
-        2 ^ s.τ t := by
-  rw [M3Instance.pushLeaves, ← List.ofFn_eq_map, List.sum_ofFn]
-  congr 1
-  · show (((boundary prog s).filter fun b ↦ decide (b.side = .push)).map fun b ↦ 2 ^ b.κ).sum = _
-    simp only [boundary, List.filter_cons, List.filter_nil, decide_true, decide_false,
-      reduceCtorEq, ite_true, ite_false, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
-      pow_zero]
-    omega
-  · show ∑ j : Fin 9, ((LeanIsa.flushes j).filter fun f ↦ decide (f.1 = Side.push)).length *
-        2 ^ height prog s j = _
-    rw [Fin.sum_univ_succ, Fin.sum_univ_succ, Fin.sum_univ_succ]
-    have h0 : LeanIsa.flushes (0 : Fin 9) = [] := rfl
-    have h1 : LeanIsa.flushes (Fin.succ 0 : Fin 9) = [] := rfl
-    have h2 : LeanIsa.flushes ((Fin.succ 0).succ : Fin 9) = [] := rfl
-    simp only [h0, h1, h2, List.filter_nil, List.length_nil, zero_mul, zero_add]
-    rfl
-
-/-! ## The constraint count -/
-
-/-- The instance's constraint counts: `JUMP` (table `7`) has two, the others none. -/
-theorem length_constraints : ∀ j : Fin 9,
-    (LeanIsa.constraints j).length = if j = opIdx 4 then 2 else 0 := by
-  decide +kernel
-
-/-- The sumcheck tables have two constraints, `JUMP`'s. -/
-theorem B_leanIsa (prog : LeanIsaProgram) (s : Sizes) :
-    (leanIsaInstance prog s).B = 2 := by
-  let I := leanIsaInstance prog s
-  have hsub : I.B = ∑ j ∈ Finset.univ.filter I.SumcheckTable, (I.constraints j).length :=
-    (Finset.sum_subtype _ (by simp) (fun j ↦ (I.constraints j).length)).symm
-  have hfil : ∑ j ∈ Finset.univ.filter I.SumcheckTable, (I.constraints j).length =
-      ∑ j : Fin 9, (LeanIsa.constraints j).length :=
-    Finset.sum_filter_of_ne fun _ _ hj ↦
-      Or.inl (List.ne_nil_of_length_pos (Nat.pos_of_ne_zero hj))
-  rw [show (leanIsaInstance prog s).B = I.B from rfl, hsub, hfil,
-    Finset.sum_congr rfl fun j _ ↦ length_constraints j, Finset.sum_ite_eq']
-  simp
-
-end
-end LeanVM.Protocol.EndToEnd.Sound
-
-end
-
--- LeanVM/Protocol/EndToEnd/Sound/Front.lean
-section
-
-/-!
-# The front phases
-
-`frontIface prog input : FrontIface computedBytecodeValue prog input (publicInputDigest input)`
-composes W3's phase specifications on a constant candidate set `S` of at most one stack (`L₀ = 1`):
-
-1. the bus phase and the table sumcheck (`busTableSpec_leanIsa`), from the commitment's doom read
-   on the candidates `toI '' S` (`HDoom`) to the table seam (`TablePost`);
-2. at the table sumcheck's point (`tablePost_pubPre`), the public input (`pubPhaseSpec`, `pubPart`),
-   ending in the Keccak phase's precondition (`KeccakPre`); with step 1 this is the M3 front
-   (`m3FrontSpecAt`), which `Zkvm/Piop/Reductions.lean` reads as a claim reduction;
-3. the Keccak reduction (`keccakPhaseSpec`, `keccakPart`), ending in `KeccakOut`: no candidate
-   meets the claims left with true slices, which is `FrontPost`.
-
-The public input's challenge and the Keccak reduction's six first challenges are one group, of
-error `7/|E|`; the table sumcheck's final values are read before it (`TableFid.rows`), so it is
-the bus and table phases' follower lead alone. Every other group's error, at `L₀ = 1`, is at most
-`8/|E| = 2^-125` after its grind (`frontErrors`); the bus's fingerprint group, of error
-`2^μ_bus/|E|`, is ground by `μ_bus − 3` bits, and is the lead when it grinds none.
--/
-
-namespace LeanVM.Protocol.EndToEnd.Sound
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Snark.EndToEnd.Front
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
+open Iop.EndToEnd Iop.EndToEnd.Front Snark.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
-open scoped ENNReal NNReal
+open scoped ENNReal
 
 @[expose] public section
 
-/-! ## The errors at `L₀ = 1` -/
+/-! ## After the announced sizes -/
 
-/-- `c/|E|` in `ℝ≥0∞`, from `ℝ≥0` over `Nat.card`. -/
-theorem coe_div_natCard_E (c : ℕ) :
-    ((((c : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0)) : ℝ≥0∞) = (c : ℝ≥0∞) / Fintype.card E := by
-  rw [Nat.card_eq_fintype_card, ENNReal.coe_div (by simp [Protocol.card_E]), ENNReal.coe_natCast,
-    ENNReal.coe_natCast]
+section Phases
 
-/-- `c/|E|` in `ℝ≥0∞`. -/
-theorem coe_overE_E (c : ℕ) : ((overE c : ℝ≥0) : ℝ≥0∞) = (c : ℝ≥0∞) / Fintype.card E := by
-  rw [overE, ENNReal.coe_div (by simp [Protocol.card_E]), ENNReal.coe_natCast, ENNReal.coe_natCast]
+variable (O : OpeningIface) (prog : LeanIsaProgram) (input : PublicInput) {s : Sizes} {ρ : ℕ}
 
-theorem div_E_add_div_E (a b : ℕ) :
-    (a : ℝ≥0∞) / Fintype.card E + (b : ℝ≥0∞) / Fintype.card E =
-      ((a + b : ℕ) : ℝ≥0∞) / Fintype.card E := by
-  rw [ENNReal.div_add_div_same, Nat.cast_add]
+/-- **`verify_execution` after the announced sizes, at admissible sizes**: the compiled run up to
+the opening (`Compiler.prefixSpec` for stacked WHIR: the root, its OOD sample, leanVM's linear
+Σ-IOP on the invalid candidate left), then the ghost opening (`Compiler.appendOpening`). -/
+noncomputable def realSpec (hs : s.Admissible prog) (hadm : Whir.Admissible (μs prog s) ρ) :
+    Spec (veBodyG computedBytecodeValue (publicInputDigest input) (verifierLayout prog s) ρ)
+      (fun _ ↦ False) (goodTr O prog input s ρ) εmsg 0 0 :=
+  (Snark.appendOpening O.pcs_sound (X := fun _ _ ↦ True)
+    (Whir.Sound.verifyStackedOpeningG (μs prog s) ρ)
+    ((Snark.prefixSpec O.pcs_sound hadm
+      (leanVmLsi (verifierLayout prog s) (publicInputDigest input)).toReduction
+      (leanVmLsi_reduction_sound prog input s O hs hadm) le_rfl le_rfl).mono (fun _ h ↦ h)
+      (fun _ _ h ↦ ⟨h, trivial⟩) le_rfl le_rfl le_rfl)
+    (fun cs hf ↦ (O.stackedSpec hadm cs hf.1 hf.2 (badOf prog input s)).mono (fun _ hp ↦ hp.1)
+      (fun _ _ h ↦ h) le_rfl le_rfl le_rfl) le_rfl).congr
+    (veBodyG_eq O.thr₀ O.listMax₀ O.ext _ _ ρ).symm
 
-/-- An error `N/|E|` with `N ≤ 8` needs no grind. -/
-theorem le_εmsg {x : ℝ≥0∞} {N : ℕ} (hx : x = (N : ℝ≥0∞) / Fintype.card E) (hN : N ≤ 8) :
-    x ≤ εmsg := by
-  have := discount_le 0 N hN
-  rwa [pow_zero, one_mul, ← hx] at this
+/-- **leanVM instantiates the polynomial IOP compiler**: at admissible sizes, `verify_execution`
+after the announced sizes is the compiled IOP of leanVM's linear Σ-IOP with stacked WHIR, knowledge
+sound from the root with every group within `2^-125`, the composed extractor returning a candidate
+of the root's word satisfying the leanISA relation (`Compiler.compiledKnowledgeSound_holds`). -/
+theorem veBody_rootedKnowledgeSound (hs : s.Admissible prog)
+    (hadm : Whir.Admissible (μs prog s) ρ) :
+    Snark.RootedKnowledgeSound O.pcs
+      (veBody computedBytecodeValue (publicInputDigest input) (verifierLayout prog s) ρ)
+      (μs prog s) ρ
+      (Snark.ExtractsValid O.pcs
+        (leanVmLsi (verifierLayout prog s) (publicInputDigest input)).toReduction (μs prog s) ρ
+        (validOf prog input s)) εmsg := by
+  rw [veBody_eq_compile O.thr₀ O.listMax₀ O.ext]
+  exact Snark.compiledKnowledgeSound_holds O.pcs O.pcs_sound hadm _ _ εmsg εmsg
+    (leanVmLsi_reduction_sound prog input s O hs hadm) le_rfl le_rfl
 
-theorem roundError_one (d : ℕ) : roundError 1 d = (d : ℝ≥0∞) / Fintype.card E := by
-  rw [roundError, coe_div_natCard_E, Nat.cast_one, one_mul]
+end Phases
 
-theorem lambdaError_one : lambdaError 1 = ((2 : ℕ) : ℝ≥0∞) / Fintype.card E := by
-  rw [lambdaError, coe_div_natCard_E, Nat.cast_one, one_mul]
+/-! ## The whole program -/
 
-theorem unitError_one : unitError 1 = ((1 : ℕ) : ℝ≥0∞) / Fintype.card E := by
-  rw [unitError, Nat.cast_one, one_mul, ENNReal.div_eq_inv_mul, mul_one]
+section Whole
 
-theorem mul_errE_one (d : ℕ) :
-    ((1 : ℕ) : ℝ≥0∞) * KeccakGkr.errE d = (d : ℝ≥0∞) / Fintype.card E := by
-  rw [KeccakGkr.errE, Nat.cast_one, one_mul, ENNReal.div_eq_inv_mul, mul_comm]
+variable (O : OpeningIface) (prog : LeanIsaProgram) (input : PublicInput)
 
-/-- The Keccak reduction's lead at `L₀ = 1`: its segment and lane challenges. -/
-noncomputable abbrev keccakLead : ℝ≥0∞ := ((1 : ℕ) : ℝ≥0∞) * KeccakGkr.errE 6
-
-/-- The public input's lead at `L₀ = 1`: its challenge, then the Keccak reduction's lead. -/
-noncomputable abbrev pubLead : ℝ≥0∞ := ((1 : ℕ) : ℝ≥0∞) * ((overE 1 : ℝ≥0) : ℝ≥0∞) + keccakLead
-
-theorem pubLead_eq : pubLead = ((7 : ℕ) : ℝ≥0∞) / Fintype.card E := by
-  rw [pubLead, keccakLead, mul_errE_one, coe_overE_E, Nat.cast_one, one_mul,
-    ENNReal.div_add_div_same]
-  norm_num
-
-/-! ## The bus's depth -/
-
-/-- **The bus's depth at admissible sizes is at most `41`**: the push side's leaves are the three
-framework seeds and every opcode table's push flushes, each at most `2^30` rows. -/
-theorem μBus_le_of_admissible {prog : LeanIsaProgram} {s : Sizes} (hs : s.Admissible prog) :
-    (leanIsaInstance prog s).μBus ≤ 41 := by
-  have hτ : ∀ t, s.τ t ≤ 30 := fun t ↦
-    max_le (Nat.clog_le_of_le_pow (hs.2.2.1 t))
-      (by fin_cases t <;> decide +kernel)
-  have hc : ∀ t : Fin 6,
-      ((LeanIsa.flushes (opIdx t)).filter fun f ↦ decide (f.1 = Side.push)).length ≤ 64 := by
-    decide +kernel
-  have hsum : ∑ t : Fin 6, ((LeanIsa.flushes (opIdx t)).filter fun f ↦
-      decide (f.1 = Side.push)).length * 2 ^ s.τ t ≤ ∑ _t : Fin 6, 64 * 2 ^ 30 :=
-    Finset.sum_le_sum fun t _ ↦
-      Nat.mul_le_mul (hc t) (Nat.pow_le_pow_right (by norm_num) (hτ t))
-  have hm : 2 ^ s.logMem ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hs.2.1
-  have hb : 2 ^ prog.logSize ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) prog.logSize_le
-  have hp : (leanIsaInstance prog s).pushLeaves ≤ 2 ^ 41 := by
-    rw [pushLeaves_leanIsa]
-    simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul] at hsum
-    norm_num at hsum hm hb ⊢
-    omega
-  exact Nat.clog_le_of_le_pow hp
-
-/-! ## The front phases -/
-
-section Front
-
-variable (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes)
-  (S : Set (Column (verifierLayout prog s).stackLog))
-
-/-- The candidates as oracles of the instance, whatever the word. -/
-def candsS : Word → Set (∀ i, TheOracle (leanIsaInstance prog s) i) :=
-  fun _ ↦ (fun q ↦ fun _ ↦ toI prog s q) '' S
-
-/-- The candidates on the stack, whatever the history. -/
-abbrev CS : List Ev → Set (Column (verifierLayout prog s).stackLog) := fun _ ↦ S
-
-variable {prog s S}
-
-theorem candsS_finite (hS : S.Finite) (W : Word) : (candsS prog s S W).Finite := hS.image _
-
-theorem candsS_ncard (hS : S.Finite) (h1 : S.ncard ≤ 1) (W : Word) :
-    (candsS prog s S W).ncard ≤ 1 :=
-  (Set.ncard_image_le hS).trans h1
-
-/-- **The Keccak reduction, to `FrontPost`**, for at most `159` claims. -/
-noncomputable def keccakPart (hS1 : S.ncard ≤ 1) {T : ℝ≥0∞} (hT : T ≤ εmsg)
-    (claims : List Verifier.ColumnClaim) (hcl : claims.length ≤ 159) :
-    Spec (keccakPhaseClaims (verifierLayout prog s) claims) (KeccakPre prog s (CS prog s S) claims)
-      (FrontPost prog s S) εmsg keccakLead T :=
-  (Spec.retInv (keccakPhaseSpec prog s (CS prog s S) (fun _ _ _ ↦ rfl) (L₀ := 1) (fun _ ↦ hS1) hT
-      (by
-        rw [KeccakGkr.grindingBits_product, mul_errE_one]
-        exact discount_le 3 46 (by norm_num))
-      (le_εmsg (mul_errE_one 3) (by norm_num)) claims)
-    (fun r ↦ r.1.length ≤ claims.length + 1) (retOK_keccakPhase _ claims)).mono (fun _ h ↦ h)
-    (fun r h ⟨⟨⟨hpl, hsl⟩, hD⟩, hlen⟩ ↦ by
-      refine ⟨hpl, hsl, by simp only [maxStackedClaims]; omega, fun q hq hG ↦ hD q hq ⟨hG.1, ?_⟩⟩
-      refine ⟨hpl, hsl, fun i hi ↦ ?_⟩
-      have := (hG.2 ⟨i, hi⟩).symm
-      rw [qkOf_eq_qkAt, placement_qkeccak]
-      exact this)
-    le_rfl le_rfl le_rfl
+/-- The announced value is at admissible sizes. -/
+def AdmAt (prog : LeanIsaProgram) (a : Verifier.Layout × ℕ) : Prop :=
+  ∃ s, a.1 = verifierLayout prog s ∧ s.Admissible prog ∧ Whir.Admissible a.1.stackLog a.2
 
 open Classical in
-/-- **The public input at the table sumcheck's point `pt`**, after the table phase's claims `cl`:
-to the Keccak phase's precondition on the claims with the public claims appended, at most two
-more. -/
-noncomputable def pubPart (hS1 : S.ncard ≤ 1) (cl : List Verifier.ColumnClaim)
-    (pt : Vector E (leanIsaInstance prog s).τmax) :
-    Spec ((Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input)).bind
-        fun pc ↦ .ret (cl ++ pc))
-      (fun h ↦ OutLanesAt s cl pt.toList ∧
-        PubPre prog s (verifierLayout prog s) (CS prog s S) (toI prog s) (WireHolds prog s) cl
-          input pt h)
-      (fun cl' h ↦ cl'.length ≤ cl.length + 2 ∧ KeccakPre prog s (CS prog s S) cl' h)
-      εmsg pubLead keccakLead :=
-  if hout : OutLanesAt s cl pt.toList then
-    ((Spec.retInv (pubPhaseSpec prog s (verifierLayout prog s) (CS prog s S) (toI prog s)
-        (WireHolds prog s) cl input pt (pubLayoutHyp_verifierLayout prog s)
-        (Complete.digestScalars_publicDigest input) (fun _ _ _ ↦ rfl) (L₀ := 1) (fun _ ↦ hS1)
-        (εmax := εmsg) (T := keccakLead))
-      (fun pc ↦ pc.length ≤ 2) (retOK_publicInputPhase _ _)).mono
-      (Pre' := fun h ↦ OutLanesAt s cl pt.toList ∧
-        PubPre prog s (verifierLayout prog s) (CS prog s S) (toI prog s) (WireHolds prog s) cl
-          input pt h)
-      (fun _ hp ↦ hp.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind fun pc ↦
-      (Spec.ret (Post := fun cl' h ↦ cl'.length ≤ cl.length + 2 ∧
-          KeccakPre prog s (CS prog s S) cl' h) (cl ++ pc)).mono
-        (fun _ hp ↦ ⟨by rw [List.length_append]; omega,
-          pt, fun l ↦ (hout l).imp fun _ hv ↦ List.mem_append_left _ hv, hp.1⟩)
-        (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-  else Spec.dead.mono (fun _ hp ↦ hout hp.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+/-- **An accepting run's data is good**: at admissible announced sizes, the opening's trace is
+good from the stacks that do not satisfy the relation at those sizes. -/
+def GoodAt (a : Verifier.Layout × ℕ) (tr : Whir.Sound.WhirTrace) (h : List Ev) : Prop :=
+  ∃ ha : AdmAt prog a, O.TraceGood (μs prog ha.choose) a.2 (badOf prog input ha.choose) tr h
 
-/-- **The front phases' errors at `L₀ = 1`**, each at most `2^-125` after its grind. -/
-theorem frontErrors (hs : s.Admissible prog) :
-    abError (leanIsaInstance prog s) 1 < 1 ∧
-    (2 : ℝ≥0∞)⁻¹ ^ busGrindingBits (leanIsaInstance prog s).μBus *
-      (abError (leanIsaInstance prog s) 1 + 0) ≤ εmsg ∧
-    roundError 1 4 ≤ εmsg ∧ interpLead 1 2 (lambdaError 1) ≤ εmsg ∧
-    lambdaError 1 + 0 ≤ εmsg ∧ roundError 1 2 + 0 ≤ εmsg ∧ roundError 1 3 ≤ εmsg ∧
-    pubLead ≤ εmsg ∧
-    (2 : ℝ≥0∞)⁻¹ ^ xiGrindBits * (xiError (leanIsaInstance prog s) 1 + sumcheckLead
-      (List.replicate ((verifierLayout prog s).tableLogHeights.foldl max 0) none) pubLead) ≤
-        εmsg := by
-  have hab : abError (leanIsaInstance prog s) 1 =
-      ((2 ^ (leanIsaInstance prog s).μBus : ℕ) : ℝ≥0∞) / Fintype.card E := by
-    rw [abError, coe_overE_E, Nat.cast_one, one_mul]
-  refine ⟨?_, ?_, le_εmsg (roundError_one 4) (by norm_num), ?_, ?_, ?_,
-    le_εmsg (roundError_one 3) (by norm_num), le_εmsg pubLead_eq (by norm_num), ?_⟩
-  · rw [hab]
-    exact div_card_lt_one (Nat.pow_le_pow_right (by norm_num)
-      ((μBus_le_of_admissible hs).trans (by norm_num)))
-  · rw [add_zero, hab]
-    exact discount_le _ _ (le_two_pow_grindingBits _)
-  · show unitError 1 + (unitError 1 + lambdaError 1) ≤ εmsg
-    rw [unitError_one, lambdaError_one, div_E_add_div_E, div_E_add_div_E]
-    exact le_εmsg rfl (by norm_num)
-  · rw [add_zero]; exact le_εmsg lambdaError_one (by norm_num)
-  · rw [add_zero]; exact le_εmsg (roundError_one 2) (by norm_num)
-  · have hn : (verifierLayout prog s).tableLogHeights.foldl max 0 ≠ 0 := by
-      rw [rounds_leanIsa prog s (fl := some (keccakRegion prog s))]
-      show (leanIsaInstance prog s).τmax ≠ 0
-      have : s.τ 5 ≤ (leanIsaInstance prog s).τmax :=
-        (leanIsaInstance prog s).τ_le_τmax ⟨opIdx 5, keccak_sumcheckTable prog s⟩
-      have h9 := s.minSteps_le
-      simp only [keccakMinStepsLog] at h9
-      omega
-    obtain ⟨n, hn'⟩ := Nat.exists_eq_succ_of_ne_zero hn
-    rw [hn', List.replicate_succ]
-    simp only [sumcheckLead]
-    rw [add_zero, show xiGrindBits = 0 by decide +kernel, pow_zero, one_mul, xiError,
-      coe_div_natCard_E, Nat.cast_one, one_mul]
-    refine le_εmsg rfl ?_
-    have := B_leanIsa prog s
-    omega
+open Classical in
+/-- `verify_execution` after the announced value `a`: `realSpec` at admissible sizes, dead
+otherwise. -/
+noncomputable def bodySpec (a : Verifier.Layout × ℕ) :
+    Spec (veBodyG computedBytecodeValue (publicInputDigest input) a.1 a.2) (fun _ ↦ False)
+      (fun tr h ↦ GoodAt O prog input a tr h) εmsg 0 0 :=
+  if h : AdmAt prog a then
+    ((realSpec O prog input (s := h.choose) (ρ := a.2) h.choose_spec.2.1
+      (by rw [μs, ← h.choose_spec.1]; exact h.choose_spec.2.2)).congr
+      (congrArg (fun l ↦ veBodyG computedBytecodeValue (publicInputDigest input) l a.2)
+        h.choose_spec.1.symm)).mono (fun _ h ↦ h) (fun _ _ hg ↦ ⟨h, hg⟩) le_rfl le_rfl le_rfl
+  else Spec.dead
 
-/-- **The bus, the table sumcheck and the public input**, from the commitment's doom on `S` to the
-Keccak phase's precondition, on at most `159` claims; its follower's allowance is the Keccak
-reduction's lead. -/
-noncomputable def m3FrontSpecAt (hs : s.Admissible prog) (hS : S.Finite) (hS1 : S.ncard ≤ 1) :
-    Spec (((verifyBusBalance computedBytecodeValue (verifierLayout prog s)).bind
-        (tablePhaseClaims (verifierLayout prog s))).bind fun cl ↦
-          (Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input)).bind
-            fun pc ↦ .ret (cl ++ pc))
-      (fun h ↦ (∃ W, firstWord h = some W) ∧
-        ∀ q ∈ S, ¬ M3Holds (leanIsaInstance prog s) input (toI prog s q))
-      (fun cl h ↦ cl.length ≤ 159 ∧ KeccakPre prog s (CS prog s S) cl h) εmsg εmsg keccakLead :=
-  have he := frontErrors (prog := prog) (s := s) hs
-  ((Spec.retInv (busTableSpec_leanIsa prog s input (fl := some (keccakRegion prog s))
-      (candsS prog s S) (candsS_finite hS) (candsS_ncard hS hS1) he.1 he.2.1 he.2.2.1
-      he.2.2.2.1 he.2.2.2.2.1 he.2.2.2.2.2.1 he.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.1
-      he.2.2.2.2.2.2.2.2)
-    (fun cl ↦ cl.length ≤ 157) (retOK_busTable _ _)).mono
-    (Pre' := fun h ↦ (∃ W, firstWord h = some W) ∧
-      ∀ q ∈ S, ¬ M3Holds (leanIsaInstance prog s) input (toI prog s q))
-    (fun _ hp ↦ by
-      obtain ⟨⟨W, hW⟩, hd⟩ := hp
-      exact ⟨W, hW, by rintro _ ⟨q, hq, rfl⟩ hin; exact hd q hq hin⟩)
-    (fun _ _ h ↦ h) le_rfl (grindLead_le_of_discount he.2.1) le_rfl).bind fun cl ↦
-  if hcl : cl.length ≤ 157 then
-    (Spec.exPre fun pt ↦ pubPart input hS1 cl pt).mono
-      (fun h hp ↦ tablePost_pubPre prog s (candsS prog s S) input (CS prog s S)
-        (fun _ q hq _ _ ↦ ⟨q, hq, rfl⟩) cl h hp.1)
-      (fun _ _ h ↦ ⟨by have := h.1; omega, h.2⟩) le_rfl le_rfl le_rfl
-  else Spec.dead.mono (fun _ hp ↦ hcl hp.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+/-- At admissible announced sizes, `bodySpec`'s doom is `realSpec`'s at the chosen sizes. -/
+theorem bodySpec_D (a : Verifier.Layout × ℕ) (h : AdmAt prog a) :
+    (bodySpec O prog input a).D = (realSpec O prog input (s := h.choose) (ρ := a.2)
+      h.choose_spec.2.1 (by rw [μs, ← h.choose_spec.1]; exact h.choose_spec.2.2)).D := by
+  unfold bodySpec
+  simp only [h, ↓reduceDIte]
+  exact (Spec.mono_D _ _ _ _ _ _).trans (Spec.congr_D _ _)
 
-/-- **The front phases**, from the commitment's doom on `S` to `FrontPost`: the bus, the table
-sumcheck and the public input (`m3FrontSpecAt`), then the Keccak reduction (`keccakPart`). -/
-noncomputable def frontSpecAt (hs : s.Admissible prog) (hS : S.Finite) (hS1 : S.ncard ≤ 1)
-    {T : ℝ≥0∞} (hT : T ≤ εmsg) :
-    Spec (frontProg computedBytecodeValue (verifierLayout prog s) (publicInputDigest input))
-      (fun h ↦ (∃ W, firstWord h = some W) ∧
-        ∀ q ∈ S, ¬ M3Holds (leanIsaInstance prog s) input (toI prog s q))
-      (FrontPost prog s S) εmsg εmsg T :=
-  Spec.congr (by simp only [frontProg, VerifierProgram.bind_eq, VerifierProgram.bind_assoc,
-      VerifierProgram.ret_bind]) <|
-    (m3FrontSpecAt input hs hS hS1).bind fun cl ↦
-      if hcl : cl.length ≤ 159 then
-        (keccakPart hS1 hT cl hcl).mono (fun _ hp ↦ hp.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-      else Spec.dead.mono (fun _ hp ↦ hcl hp.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+/-- `verify_execution` on the claim-list form, returning the announced value and the opening's
+trace. -/
+def verifyExecutionClaimsG (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
+    (pd : Digest256) : VerifierProgram ((Verifier.Layout × ℕ) × Whir.Sound.WhirTrace) :=
+  (readAnnouncedSizes bytecode).bind fun a ↦ (veBodyG ev pd a.1 a.2).bind fun tr ↦
+    VerifierProgram.ret (a, tr)
 
-end Front
+theorem verifyExecutionClaimsG_unit (ev : List K → List E → E → VerifierProgram Unit)
+    (bytecode : List K) (pd : Digest256) :
+    (verifyExecutionClaimsG ev bytecode pd).bind (fun _ ↦ VerifierProgram.ret ()) =
+      verifyExecutionClaims ev bytecode pd := by
+  rw [verifyExecutionClaimsG, verifyExecutionClaims_eq]
+  simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
+  refine congrArg (VerifierProgram.bind _) (funext fun a ↦ ?_)
+  obtain ⟨layout, ρ⟩ := a
+  exact veBodyG_unit ev pd layout ρ
 
-/-- **The front phases' interface**, built. -/
-noncomputable def frontIface (prog : LeanIsaProgram) (input : PublicInput) :
-    FrontIface computedBytecodeValue prog input (publicInputDigest input) where
-  frontSpec _ _ hs _ _ hS hS1 _ hT := frontSpecAt input hs hS hS1 hT
+/-- **The specification of `verify_execution`**, on the claim-list form, returning its data. -/
+noncomputable def veSpec (bytecode : List K) :
+    Spec (verifyExecutionClaimsG computedBytecodeValue bytecode (publicInputDigest input))
+      (fun _ ↦ False) (fun d h ↦ GoodAt O prog input d.1 d.2 h) εmsg 0 0 :=
+  (readSizesSpec bytecode (fun _ _ ↦ False)).bind' fun a ↦
+    (bodySpec O prog input a).bind' fun tr ↦
+      Spec.ret (Post := fun d h ↦ GoodAt O prog input d.1 d.2 h) (a, tr)
+
+end Whole
+
+/-! ## The leanVM verifier and its certificate -/
+
+section Program
+
+variable (O : OpeningIface) {prog : LeanIsaProgram} {input : PublicInput}
+
+/-- The leanVM verifier program, returning its verdict and its data. -/
+def leanVmProgramG (bytecode : List K) (pd : Digest256) :
+    VerifierProgram (Bool × ((Verifier.Layout × ℕ) × Whir.Sound.WhirTrace)) :=
+  (verifyExecutionClaimsG computedBytecodeValue bytecode pd).bind fun d ↦ VerifierProgram.ret (true, d)
+
+theorem leanVmProgramG_eq (bytecode : List K) (pd : Digest256) :
+    (leanVmProgramG bytecode pd).bind (fun r ↦ VerifierProgram.ret r.1) =
+      leanVmVerifierProgram bytecode pd := by
+  rw [leanVmProgram_eq, ← verifyExecutionClaimsG_unit, leanVmProgramG]
+  simp only [VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
+
+/-- **An accepting run is good**: wherever the leanVM verifier accepts after a history, the
+data its ghost returns there is good. -/
+def GoodRun (bytecode : List K) (pd : Digest256) (h : List Ev) : Prop :=
+  ∀ d, (leanVmProgramG bytecode pd).after h = some (.ret (true, d)) →
+    GoodAt O prog input d.1 d.2 h
+
+variable (prog input) in
+/-- **The specification of the leanVM verifier program**: from no doom, every group at most
+`2^-125` after its grind, lead `0`, and an accepting return in doom is a good run. -/
+@[irreducible] noncomputable def leanVmSpec (bytecode : List K) :
+    Spec (leanVmVerifierProgram bytecode (publicInputDigest input)) (fun _ ↦ False)
+      (fun b h ↦ b = false ∨
+        GoodRun O (prog := prog) (input := input) bytecode (publicInputDigest input) h)
+      εmsg 0 0 :=
+  (Spec.anchor ((veSpec O prog input bytecode).bind' fun d ↦
+    Spec.ret (Post := fun r h ↦ GoodAt O prog input r.2.1 r.2.2 h) (T := 0)
+      (true, d)) |>.bind' fun r ↦
+    (Spec.ret (Post := fun b h ↦ b = false ∨
+        GoodRun O (prog := prog) (input := input) bytecode (publicInputDigest input) h)
+      (T := 0) r.1).mono (fun h hp ↦ Or.inr fun d hd ↦ by
+        unfold leanVmProgramG at hd
+        have h2 := hp.2
+        simp only [VerifierProgram.bind_eq] at h2
+        rw [h2] at hd
+        obtain rfl := (VerifierProgram.ret.inj (Option.some.inj hd))
+        exact hp.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).congr
+    (leanVmProgramG_eq bytecode (publicInputDigest input))
+
+theorem verifyExecutionClaimsG_ne_ret (bytecode : List K) (pd : Digest256)
+    (d : (Verifier.Layout × ℕ) × Whir.Sound.WhirTrace) :
+    verifyExecutionClaimsG computedBytecodeValue bytecode pd ≠ .ret d := by
+  intro h
+  obtain ⟨a, ha, -⟩ := bind_eq_ret_iff h
+  exact readSizes_ne_ret bytecode a ha
+
+theorem leanVmProgramG_ne_ret (bytecode : List K) (pd : Digest256)
+    (r : Bool × (Verifier.Layout × ℕ) × Whir.Sound.WhirTrace) :
+    (verifyExecutionClaimsG computedBytecodeValue bytecode pd).bind
+      (fun d ↦ VerifierProgram.ret (true, d)) ≠ .ret r := by
+  intro h
+  obtain ⟨d, hd, -⟩ := bind_eq_ret_iff h
+  exact verifyExecutionClaimsG_ne_ret bytecode pd d hd
+
+variable (prog input) in
+/-- Doom never holds at the empty history: the announced sizes are not at stake. -/
+theorem leanVmSpec_D_nil (bytecode : List K) : ¬ (leanVmSpec O prog input bytecode).D [] [] := by
+  intro hD
+  rw [leanVmSpec] at hD
+  erw [Spec.congr_D] at hD
+  exact ((Spec.bindD_none
+    (retSplit_eq_none_of_after rfl (leanVmProgramG_ne_ret bytecode _))).1 hD).2.2 rfl
+
+variable (prog input) in
+/-- **The doom certificate of the leanVM verifier**, accepting from doom only good runs. -/
+noncomputable def leanVmCert (bytecode : List K) :
+    CertG (leanVmVerifierProgram bytecode (publicInputDigest input))
+      (GoodRun O (prog := prog) (input := input) bytecode (publicInputDigest input)) :=
+  (leanVmSpec O prog input bytecode).toCertG
+
+variable (prog input) in
+/-- **The certificate's bound**: every escape bound, discounted by the proof of work before its
+group (`2^-min(b, 64)`), is at most `2^-125`, the random-oracle theorem's hypothesis. -/
+theorem leanVmCert_bound (bytecode : List K) (h : List Ev) :
+    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * (leanVmCert O prog input bytecode).ε h ≤ εmsg := by
+  by_cases hr : (leanVmVerifierProgram bytecode (publicInputDigest input)).Reachable h
+  · rw [min_eq_left (grindBits_le_of_reachable _ _ hr)]
+    exact Spec.toCertG_bound _ (fun hD ↦ absurd hD (leanVmSpec_D_nil O prog input bytecode)) h
+  · change (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * Spec.certε _ h ≤ εmsg
+    simp only [Spec.certε, hr, false_and, ↓reduceIte, mul_zero, zero_le]
+
+end Program
 
 end
 end LeanVM.Protocol.EndToEnd.Sound
@@ -389,12 +284,11 @@ the extractor, and the step from an accepted proof without a witness to doom. Th
 statements, for an adversary that chooses the statement, are in
 `Zkvm.EndToEnd.Sound.Statements`. Everything is stated against the stacked opening's
 interface `O : OpeningIface` (`Sound.Assemble`: the statement's contract
-`Pcs.StackedOpeningSoundWith` with its threshold, list bound and extractor); the front phases' is
-built (`frontIface`).
+`Pcs.StackedOpeningSoundWith` with its threshold, list bound and extractor); leanVM's reduction is
+the composed linear Σ-IOP (`leanVmLsi`).
 
-* `stmtCert_bound`: every escape bound of `stmtCert O prog input` (`leanVmCert` with the front
-  phases of `frontIface`), discounted by the proof of work before its group, is at most
-  `2^-125`.
+* `stmtCert_bound`: every escape bound of `stmtCert O prog input` (`leanVmCert`), discounted by the
+  proof of work before its group, is at most `2^-125`.
 * `extractStack O prog input c π`: **the extractor**. It reads the extracted history of `π` under
   the cache `c`, the announced sizes `(s, ρ)` (the value `readAnnouncedSizes` returned along it; a
   classical choice, unique by `announced_eq`) and the stack's committed word `W₀` (the first
@@ -434,13 +328,13 @@ phases built, accepting from doom only good runs. -/
 noncomputable abbrev stmtCert :
     CertG (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
       (stmtG O prog input) :=
-  leanVmCert O (frontIface prog input) (bytecodeWords prog)
+  leanVmCert O prog input (bytecodeWords prog)
 
 /-- **The certificate's bound**: every escape bound, discounted by the proof of work before its
 group, is at most `2^-125`. -/
 theorem stmtCert_bound (h : List Ev) :
     (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * (stmtCert O prog input).ε h ≤ εmsg :=
-  leanVmCert_bound O (frontIface prog input) (bytecodeWords prog) h
+  leanVmCert_bound O prog input (bytecodeWords prog) h
 
 /-- Some boundary prefix of the extracted history of the seeded verifier's run of `P` on `π`,
 under the answers of the cache `c` to both oracles, is doomed. -/
@@ -480,7 +374,7 @@ theorem realSpec_D {s : Sizes} {ρ : ℕ} (hs : s.Admissible prog)
     (hadm : Whir.Admissible (μs prog s) ρ) {h₀ : List Ev} {e : Ev}
     (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
     (hpost : Snark.RootDoom O.pcs (μs prog s) ρ (commits (h₀ ++ [e]))) :
-    (realSpec O (frontIface prog input) moves_computedBytecodeValue hs hadm).D h₀ [e] := by
+    (realSpec O prog input hs hadm).D h₀ [e] := by
   rw [realSpec, Spec.congr_D]
   refine (Spec.bindD_none (Snark.openingClaims_retSplit_root (C := O.pcs) _ hce)).2 ?_
   rw [Spec.mono_D]
@@ -495,18 +389,19 @@ theorem leanVmSpec_D_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
     (hg : Good prog (verifierLayout prog s, ρ) s) {e : Ev}
     (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
     (hpost : Snark.RootDoom O.pcs (μs prog s) ρ (commits (l₁ ++ [e]))) :
-    (leanVmSpec O (frontIface prog input) (bytecodeWords prog)).D [] (l₁ ++ [e]) := by
+    (leanVmSpec O prog input (bytecodeWords prog)).D [] (l₁ ++ [e]) := by
   -- After the root, the ghost body is at its OOD sample, which does not return at once.
-  set pd := publicInputDigest input
   have hbody : ∀ {γ : Type} (g : Whir.Sound.WhirTrace → VerifierProgram γ),
-      ∃ q, ((veBodyG computedBytecodeValue pd (verifierLayout prog s) ρ).bind g).after [e] =
+      ∃ q, ((veBodyG computedBytecodeValue (publicInputDigest input) (verifierLayout prog s)
+        ρ).bind g).after [e] =
         some q ∧ ∀ c, q ≠ .ret c := by
     intro γ g
     simp only [veBodyG, VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
     rw [show [e] = [e] ++ [] from rfl, VerifierProgram.after_bind_append _ hce]
     exact ⟨_, rfl, fun c hc ↦ readOod_bind_ne_ret _ _ c hc⟩
   have hveG : ∀ {γ : Type} (g : (Verifier.Layout × ℕ) × Whir.Sound.WhirTrace → VerifierProgram γ),
-      ∃ q, ((verifyExecutionClaimsG computedBytecodeValue (bytecodeWords prog) pd).bind g).after
+      ∃ q, ((verifyExecutionClaimsG computedBytecodeValue (bytecodeWords prog)
+        (publicInputDigest input)).bind g).after
         (l₁ ++ [e]) = some q ∧ ∀ c, q ≠ .ret c := by
     intro γ g
     obtain ⟨q, hq, hne⟩ := hbody (γ := γ) fun tr ↦ g ((verifierLayout prog s, ρ), tr)
@@ -534,7 +429,7 @@ theorem leanVmSpec_D_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
   apply (Spec.bindD_none hs₂).2
   have hex : AdmAt prog (verifierLayout prog s, ρ) := ⟨s, rfl, hg.2.1, hg.2.2⟩
   have hs' : hex.choose = s := verifierLayout_injective prog hex.choose_spec.1.symm
-  rw [bodySpec_D O (frontIface prog input) moves_computedBytecodeValue _ hex]
+  rw [bodySpec_D O prog input _ hex]
   refine realSpec_D O prog input _ _ ?_ ?_
   · rw [hs']; exact hce
   · rw [hs', List.nil_append]; exact hpost
