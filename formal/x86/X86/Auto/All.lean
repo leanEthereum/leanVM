@@ -278,6 +278,13 @@ public import X86.Auto.PE
 public import X86.Auto.PECuts
 public import X86.Auto.PEDefs
 public import X86.Auto.PEWalks
+public import X86.Auto.PRound
+public import X86.Auto.PRoundCuts
+public import X86.Auto.PRoundDefs
+public import X86.Auto.PRoundInv
+public import X86.Auto.PRoundKit
+public import X86.Auto.PRoundStep
+public import X86.Auto.PRoundWalks
 public import X86.Auto.PSVKit
 public import X86.Auto.PVDefs
 public import X86.Auto.PerTurn
@@ -329,6 +336,13 @@ public import X86.Auto.RulesCallW
 public import X86.Auto.RulesE
 public import X86.Auto.RulesH
 public import X86.Auto.RulesHD
+public import X86.Auto.SBlockCuts
+public import X86.Auto.SBlockDefs
+public import X86.Auto.SBlockInv
+public import X86.Auto.SBlockP0
+public import X86.Auto.SBlockP1
+public import X86.Auto.SBlockP2
+public import X86.Auto.SBlockWalks
 public import X86.Auto.SampleV
 public import X86.Auto.StdAlloc
 public import X86.Auto.StdCall
