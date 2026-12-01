@@ -15,7 +15,7 @@ public import Guest.Data.NameStrings
 # `claim_list_digest`'s trees of honest shape
 
 `clHonest n`: the honest shape of `claim_list_digest` on a list of `n` claims
-(`Digest256/ClaimListAt.lean`).
+(`Digest/ClaimListAt.lean`).
 -/
 
 namespace LeanVM.Guest.Functions.Main

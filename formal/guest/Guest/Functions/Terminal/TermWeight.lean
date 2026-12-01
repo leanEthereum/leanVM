@@ -10,7 +10,7 @@ module
 
 public import Guest.Functions.Terminal.TermCompleteB
 public import Guest.Functions.Terminal.KidsDepBT
-public import Guest.Budget.Weighs
+public import Guest.CompletenessBounds.Weighs
 public import Guest.Data.NameStrings
 import Guest.LitRef
 

@@ -573,8 +573,8 @@ Guest/Functions/Sig/SphincsHtComplete.lean@sLayerBlk_complete_vals verify_sig_le
 Guest/Functions/Sig/SphincsBytes.lean@sFromMarks_sound verify_sig_lean_sphincs
 Guest/Fast/Main.lean main
 Guest/SoundFacts.lean main
-Guest/Budget/MainCount.lean@mainCallW main
-Guest/Budget/MvCount.lean da_pad
+Guest/CompletenessBounds/MainCount.lean@mainCallW main
+Guest/CompletenessBounds/MvCount.lean da_pad
 Guest/Fast/Whir.lean@oqIterA opening_queries__L_loop0
 Guest/Fast/Whir.lean@oqsOfN opening_queries__L
 Guest/Fast/Whir.lean@oqsOfA opening_queries__L

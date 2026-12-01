@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.KeccakGkr.FlatGB
 public import Guest.Functions.KeccakGkr.FlatGI
-public import Guest.Budget.BoundedR
+public import Guest.CompletenessBounds.BoundedR
 public import Guest.Exact.Ok
 public import Guest.Exact.Kids
 public import Guest.Functions.Tables.FlatAtT

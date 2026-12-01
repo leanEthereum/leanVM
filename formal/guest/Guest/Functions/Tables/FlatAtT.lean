@@ -8,8 +8,8 @@
 module
 
 public import Guest.Functions.Tables.FlatAt
-public import Guest.Budget.Kids
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.Kids
+public import Guest.CompletenessBounds.Bounded
 import Guest.StmtsAppend
 
 /-!

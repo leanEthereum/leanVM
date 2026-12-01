@@ -12,7 +12,7 @@ public import Guest.Functions.Digest.PlacedLib
 public import Guest.Functions.Digest.LoopComplete
 public import Guest.Functions.Digest.ClaimListCChk
 public import Guest.Functions.Main.KidsT
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.Bounded
 public import Guest.Memory.LoopPre
 public import Guest.Functions.Main.IterK
 public import Guest.Data.NameStrings

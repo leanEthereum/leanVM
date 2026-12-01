@@ -1,15 +1,15 @@
 module
 
 public import Zkvm.Statement.LeanVm
-public import Cost.Statement.Encoding
+public import Zkvm.Statement.IsaEncode
 
 /-!
 # The extractor a program computes
 
 The cost machine and its prices are `Cost/Statement/Machine.lean`'s, the generic encodings
-`Cost/Statement/Encoding.lean`'s. Here, the encodings of the extractor's data (the transcript's
-permutation queries, the public input, leanISA programs, proofs, executions), the extractor's
-input and the decoding of its output, its budget and its size bound.
+`Cost/Statement/Encoding.lean`'s, those of leanISA's objects and proofs `IsaEncode.lean`'s. Here,
+the encoding of the transcript's permutation queries, the extractor's input and the decoding of its
+output, its budget and its size bound.
 
 **The extractor a program computes** (`LeanVM.extractorComputedBy P`, at the end): `P` run on the
 encoded statement, transcript and proof within its size bound and budget, its output parsed as an
@@ -25,28 +25,8 @@ open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile Iop Snark
 
 variable {α : Type} [Encode α]
 
-instance : Encode DerefMode := .via (·.ctorIdx)
-instance : Encode KeccakOutputCells := .via (·.ctorIdx)
 instance {S : Type} [Encode S] : Encode (PermutationQuery S) :=
   .via fun | .forward x => (0, x) | .inverse y => (1, y)
-
-instance : Encode LeanIsaInstruction where
-  encode
-    | .xor a b c => 0 :: encode (a, b, c)
-    | .mulNative a b c => 1 :: encode (a, b, c)
-    | .setConstant o k => 2 :: encode (o, k)
-    | .deref a b c m => 3 :: encode (a, b, c, m)
-    | .jump c d f => 4 :: encode (c, d, f)
-    | .keccak om t b c o i j n => 5 :: encode (om, t, b, c, o, i, j, n)
-
-instance : Encode PublicInput := .via (·.lanes)
-/-- A program: its log-size, then its instructions (their number depends on the log-size). -/
-instance : Encode Semantics.LeanIsaProgram := ⟨fun p ↦ encode p.logSize ++ encode p.instructions⟩
-instance : Encode Opening := .via fun o ↦ (o.leafIndex, o.leaf, o.path)
-instance : Encode Proof := .via fun π ↦ (π.stream, π.openings)
-/-- An execution: its memory's log-size `κ`, its `2^κ` words, its steps. -/
-instance {program : Semantics.LeanIsaProgram} : Encode (Execution program) :=
-  ⟨fun t ↦ encode t.logMemorySize ++ encode t.memory ++ encode t.stepCount⟩
 
 /-- **The extractor's input**: the program, the public input, the transcript's permutation
 queries, the proof. -/

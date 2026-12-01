@@ -1,5 +1,5 @@
 /-
-  Guest.Budget.Kids
+  Guest.CompletenessBounds.Kids
 
   A node's callees' weights and words, bounded call by call: an entered call by its callee's
   bound on its valid trees at the call's arguments, a call not entered by its phantom.

@@ -9,7 +9,7 @@
 module
 
 public import Guest.Functions.Selectors.SharedTotal
-public import Guest.Budget.Static
+public import Guest.CompletenessBounds.Static
 public import Guest.Data.NameStrings
 import Guest.ValRef
 import Guest.Data.ValNames.«shared_selector_tables»

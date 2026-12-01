@@ -21,7 +21,7 @@ Guest.Bridge.AllocChk.W_main_loop2	20.0	20.0	6600	5400
 Guest.Bridge.AllocChk.W_verify_tables	40.0	40.0	5900	4600
 Guest.Bridge.PairChk.W_verify_tables	20.0	20.0	6100	4800
 Guest.Bridge.WitChk.W_main_loop2	20.0	20.0	5400	4000
-Guest.Budget.VsCount	30.0	30.0	4800	3300
+Guest.CompletenessBounds.VsCount	30.0	30.0	4800	3300
 Guest.Checked.Static0	140.0	100.0	4800	3500	0.0
 Guest.Checked.Static7	170.0	130.0	3000	1900	0.0
 Guest.Checked.Static8	100.0	70.0	3600	2100	0.0

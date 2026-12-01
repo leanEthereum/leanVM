@@ -8,7 +8,7 @@
 module
 
 public import Guest.Functions.Selectors.SharedVals
-public import Guest.Budget.Kids
+public import Guest.CompletenessBounds.Kids
 public import Guest.Memory.SizeTotal
 public import Guest.Memory.LoopPre
 public import Guest.Data.NameStrings

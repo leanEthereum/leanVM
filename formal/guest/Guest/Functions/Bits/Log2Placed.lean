@@ -10,8 +10,8 @@ module
 
 public import Guest.Functions.Bits.Log2
 public import Guest.Functions.Bits.Tables
-public import Guest.Budget.Bounded
-public import Guest.Budget.BoundedE
+public import Guest.CompletenessBounds.Bounded
+public import Guest.CompletenessBounds.BoundedE
 public import Guest.Memory.Uniform
 import Guest.ValRef
 import Guest.Data.ValNames.«assert_small_g_power»

@@ -7,7 +7,7 @@
 
 module
 
-public import Guest.Budget.LiftB
+public import Guest.CompletenessBounds.LiftB
 public import Guest.Functions.Bits.GrindPlaced
 
 /-!

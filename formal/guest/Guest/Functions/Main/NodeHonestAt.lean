@@ -7,7 +7,7 @@
 
 module
 
-public import Guest.Budget.Kids
+public import Guest.CompletenessBounds.Kids
 
 /-!
 # Honest shapes from compositions

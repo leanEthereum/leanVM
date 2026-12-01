@@ -3,6 +3,7 @@ module
 public import Guest.Statement.LeanVmGuest
 public import Isa.Statement.Execute
 public import Zkvm.Statement.Prover.Prove
+public import Zkvm.Statement.LeanVm
 public import Guest.Statement.Data.AdviceHints
 
 /-!
@@ -11,7 +12,7 @@ public import Guest.Statement.Data.AdviceHints
 `guestProve` proves the guest program's run on a node from its statement `s` and witness `w`: the
 witness streams (`guestStreams`), the executor's advice (`guestAdvice`), the executor's run on it
 (`guestExecution`), then the honest prover (`LeanVM.Prover.prove`). Nothing about the advice is
-trusted (`Prover/Execute.lean`).
+trusted (`Isa/Statement/Execute.lean`).
 
 The streams are the pushes of an honest aggregation on its normal form, read off `s` and `w`: the
 children's fresh claims (`c.freshClaim`; `childQueries` replays each child's proof with the

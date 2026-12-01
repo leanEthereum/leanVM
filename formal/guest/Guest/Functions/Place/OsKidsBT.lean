@@ -7,7 +7,7 @@
 module
 
 public import Guest.Functions.Place.OsKidsB
-public import Guest.Budget.BoundedR
+public import Guest.CompletenessBounds.BoundedR
 
 /-!
 # The levels' callees in sequence, with tree predicates

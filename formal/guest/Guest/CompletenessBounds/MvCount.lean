@@ -1,5 +1,5 @@
 /-
-  Guest.Budget.MvCount
+  Guest.CompletenessBounds.MvCount
 
   `main`'s `da_verify` and `claim_list_digest`, their instructions per opcode by their trees'
   shapes (the function level's `Da.dvNH`, `Main.clHonest`): each callee by its static count from the `V` count
@@ -15,8 +15,8 @@ public import Guest.Count.MvCountChkS
 public import Guest.Count.MvCountChkD
 public import Guest.Count.MvCountChkJ
 public import Guest.Count.MvCountChkK
-public import Guest.Budget.VsCount
-public import Guest.Budget.MainCount
+public import Guest.CompletenessBounds.VsCount
+public import Guest.CompletenessBounds.MainCount
 public import Guest.Count.Static
 public import Guest.Functions.Da.DvShape
 public import Guest.GuestConst

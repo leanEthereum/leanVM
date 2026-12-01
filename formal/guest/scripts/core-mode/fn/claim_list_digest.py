@@ -1,4 +1,4 @@
-"""`claim_list_digest`'s rules: its count by its tree's shape (`scripts/count`, `Budget/MvCount.lean`)."""
+"""`claim_list_digest`'s rules: its count by its tree's shape (`scripts/count`, `CompletenessBounds/MvCount.lean`)."""
 
 # ---- its counts (`scripts/count`)
 

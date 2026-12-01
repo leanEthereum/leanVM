@@ -21,7 +21,7 @@ satisfying `Ps[j]`. `kidsFromInT_of_depBPR`, `completeAt_flatDepRBPR`: the
 callees composed, and a flat function with them within `fs f + sizes.sum + Bs.sum`, by a node whose callees' trees
 satisfy those predicates, of the memory too.
 
-The same with predicates of the memory (`CompleteAtDTBR`, `Budget/Bounded`; `KidsDepBPR`, `kidsFromInT_of_depBPR`), a tree's pops being read through it: `completeAt_flatDepRBPR` also gives the node's valuation a property `Qn` the obligations prove of it on each memory (the honest valuation, its own buffers held).
+The same with predicates of the memory (`CompleteAtDTBR`, `CompletenessBounds/Bounded`; `KidsDepBPR`, `kidsFromInT_of_depBPR`), a tree's pops being read through it: `completeAt_flatDepRBPR` also gives the node's valuation a property `Qn` the obligations prove of it on each memory (the honest valuation, its own buffers held).
 -/
 
 namespace LeanVM.Guest.Functions

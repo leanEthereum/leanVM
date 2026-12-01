@@ -5,7 +5,7 @@ public import Guest.Batch.Children
 public import Guest.Batch.Rpm
 public import Guest.Batch.Transcript
 public import Guest.EndRpm
-public import Guest.Budget.Closed
+public import Guest.CompletenessBounds.Closed
 public import Guest.Prover.EndChild
 public import Guest.HonestChildren
 public import Guest.EndExecHonest

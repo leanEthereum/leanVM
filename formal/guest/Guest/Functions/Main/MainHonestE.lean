@@ -8,7 +8,7 @@
 module
 
 public import Guest.Functions.Main.MainHonestBudgetBR
-public import Guest.Budget.BoundedE
+public import Guest.CompletenessBounds.BoundedE
 public import Guest.Exact.Kids
 public import Guest.Exact.FreeMain
 public import Guest.Data.NameStrings

@@ -85,11 +85,20 @@ done_once=" "  # what already ran: `together` runs every project's scan and cach
 once() { case $done_once in *" $1 "*) return 1 ;; esac; done_once+="$1 "; }
 
 no_escapes() {
+  docpaths
   once "escapes:$1" || return 0
   step "$1: forbid proof escapes"
   if ! python3 -I tools/escape-scan.py "$1"; then
     fail "$1: proof escape"
   fi
+}
+
+# Every repository path the comments and `formal/*.md` cite exists (`tools/docnames.py --paths`), once per run,
+# before the first project's scan.
+docpaths() {
+  once docpaths || return 0
+  step "docs: every cited path exists"
+  python3 -I tools/docnames.py --paths || fail "a comment or formal/*.md cites a path that does not exist"
 }
 
 # `lake exe cache get` in $1, once per run.

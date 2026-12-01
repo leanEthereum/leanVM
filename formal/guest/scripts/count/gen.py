@@ -17,7 +17,7 @@ written under `Guest/`. `CMD` is one of
 * `ratiov`: `Count/RatioVData.lean`, `Count/RatioVChk*.lean`, `Count/RatioV.lean`, the counts of
   the functions `RATIOV` lists within ratios of their words;
 * `vscount`: `Count/<M>CountData.lean`, `Count/<M>CountChk*.lean`, the `V` and `W` families' counts as
-  tables (`vscount.py`, used by `Budget/VsCount.lean`, `Budget/L5Count.lean`, `Budget/MvCount.lean`);
+  tables (`vscount.py`, used by `CompletenessBounds/VsCount.lean`, `CompletenessBounds/L5Count.lean`, `CompletenessBounds/MvCount.lean`);
 * `static`: `Count/Static.lean`, the bounds of the static roots the families give, per opcode and in words,
   and `Count/Words.lean`, every function's words by index (`wSB`, `wSK`; `Count/Instances.lean`
   instantiates the budget's hypotheses with them);

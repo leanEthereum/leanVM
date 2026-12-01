@@ -9,8 +9,8 @@ module
 public import Guest.Functions.Place.OsSpec
 public import Guest.Functions.Place.OsMean
 public import Guest.Functions.Place.SqAt
-public import Guest.Budget.LiftB
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.LiftB
+public import Guest.CompletenessBounds.Bounded
 
 /-!
 # The named callees within their bounds

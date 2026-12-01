@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.Tables.VtWords
 public import Guest.Functions.Gkr.VbgWords
-public import Guest.Budget.Static
+public import Guest.CompletenessBounds.Static
 public import Guest.Memory.LoopPre
 public import Guest.Functions.Terminal.TermWeight
 public import Guest.Data.NameStrings

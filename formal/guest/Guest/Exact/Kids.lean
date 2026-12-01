@@ -8,7 +8,7 @@
 module
 
 public import Guest.Exact.Free
-public import Guest.Budget.Kids
+public import Guest.CompletenessBounds.Kids
 
 /-!
 # Every node, from the callees' predicates

@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.Place.Lq
 public import Guest.Functions.Opening.QueriesPlacedDP
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.Bounded
 
 /-!
 # `level_queries` with its pops, stated

@@ -10,7 +10,7 @@ public import Guest.Functions.Da.VerifyChk
 public import Guest.Functions.Da.DvBound
 public import Guest.Functions.Tables.FlatAtT
 public import Guest.Functions.Digest.Steps
-public import Guest.Budget.Kids
+public import Guest.CompletenessBounds.Kids
 public import Guest.Data.NameStrings
 import Guest.ValRef
 import Guest.Data.ValNames.«da_pad»

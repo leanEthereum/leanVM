@@ -17,7 +17,7 @@ public import Guest.Functions.Digest.LoopsDefs
 * `rcBoundOk`, `rcBound_sound`: `x` range-checked against a runtime bound `b · g⁻¹`;
   `rcConstOk`, `rcConst_sound`: against a compile-time `g^c`.
 
-The checks are defined in `Digest256/LoopsDefs.lean`.
+The checks are defined in `Digest/LoopsDefs.lean`.
 -/
 
 namespace LeanVM.Guest.Functions.Digest

@@ -9,7 +9,7 @@ public import Zkvm.Cost.Lang
 # Price models: the transforms
 
 The models (`Price/Kit.lean`) of the novel-basis transforms the erasure decoder runs
-(`Protocol/Whir/Fast/{NovelPoly,Derivative,Locator}.lean`), the tables `ht = hatTable` and
+(`Pcs/Whir/Fast/{NovelPoly,Derivative,Locator}.lean`), the tables `ht = hatTable` and
 `dc = derivConsts` arguments built once by the caller:
 
 * the tables, once: `hatTable` (`vanRow`, `hatRow`) and `derivConsts` (`vanRoots`,

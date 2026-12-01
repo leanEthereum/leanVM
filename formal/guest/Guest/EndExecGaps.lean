@@ -8,7 +8,7 @@
 module
 
 public import Guest.EndExecDefs
-public import Guest.Budget.ClosedDefs
+public import Guest.CompletenessBounds.ClosedDefs
 
 namespace LeanVM.Guest.EndExec
 

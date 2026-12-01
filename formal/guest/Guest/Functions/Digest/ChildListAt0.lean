@@ -10,7 +10,7 @@ module
 public import Guest.Functions.Digest.ChildListComplete
 public import Guest.Functions.Digest.ChildListCore
 public import Guest.Functions.Digest.ClaimListAt
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.Bounded
 public import Guest.Data.NameStrings
 import Guest.ValRef
 import Guest.Data.ValNames.«child_claim_list_any»

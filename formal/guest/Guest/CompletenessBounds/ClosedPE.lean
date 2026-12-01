@@ -1,5 +1,5 @@
 /-
-  Guest.Budget.ClosedPE
+  Guest.CompletenessBounds.ClosedPE
 
   `main` within the deployed budget with its tree's pops and every node exact (`MainCompletePE`), given the E forms
   of the families still open.
@@ -7,8 +7,8 @@
 
 module
 
-public import Guest.Budget.ClosedP
-public import Guest.Budget.FinalPE
+public import Guest.CompletenessBounds.ClosedP
+public import Guest.CompletenessBounds.FinalPE
 public import Guest.Functions.Main.MainLoop3E
 public import Guest.Exact.MainLoop2
 public import Guest.Functions.Main.L5E

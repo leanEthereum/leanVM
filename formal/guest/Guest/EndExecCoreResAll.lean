@@ -2,7 +2,7 @@
   Guest.EndExecCoreResAll
 
   A heap certificate's residuals of families sound at the honest instances: the generic families
-  (`EndExecCoreRes`) and each function's own, by the registries' soundness (`Gen/FnSound.lean`).
+  (`EndExecCoreRes`) and each function's own, by the registries' soundness (`CoreMode/Gen/FnSound.lean`).
 -/
 
 module

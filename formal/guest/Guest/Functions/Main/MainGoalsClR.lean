@@ -8,9 +8,9 @@ module
 
 public import Guest.Functions.Digest.ClaimListPops
 public import Guest.Functions.Main.MainGoalsHKid
-public import Guest.Budget.FinalP
+public import Guest.CompletenessBounds.FinalP
 public import Guest.Functions.Main.MainHonestBudgetBR
-public import Guest.Budget.Final
+public import Guest.CompletenessBounds.Final
 public import Guest.Data.NameStrings
 
 /-!

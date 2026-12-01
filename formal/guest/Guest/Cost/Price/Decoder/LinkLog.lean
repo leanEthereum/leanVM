@@ -8,7 +8,7 @@ public import Zkvm.Cost.Price.Extractor.LinkAsmRead
 # The decoder compiled: the fallback logarithm
 
 The discrete logarithm in the baby-step tables built once (`discreteLogWith discreteLogTables`,
-`Protocol/Extraction/Fast/DiscreteLog.lean`), on tables of word pairs (`WordPairs`) of at most
+`Zkvm/Extraction/Fast/DiscreteLog.lean`), on tables of word pairs (`WordPairs`) of at most
 `2^17` entries:
 
 * a binary search (`findLane_c0_le`): `459` a halving;

@@ -177,7 +177,7 @@ theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
         dict(mod='DeployedC', key=5, items=[W.thm('l5A2_eq', 'l5A2 BytecodeLevel.fs', W.v('l5A2'))]),
         dict(mod='Deployed', key=0, out=out,
              head=(4, 'The numbers of the deployed budget: `deployedBudget_words`, `deployedBudget_instrs`.',
-                   'public import Guest.Budget.DeployedBudget\npublic import Guest.Count.DeployedB\n'
+                   'public import Guest.CompletenessBounds.DeployedBudget\npublic import Guest.Count.DeployedB\n'
                    'public import Guest.Count.DeployedC\n'),
              items=[body])]
 
@@ -185,20 +185,20 @@ theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
 # it alone may change, by hand
 OWN = [
     'Guest/Functions/Main/**',
-    'Guest/Budget/Main.lean',
-    'Guest/Budget/MainCount.lean',
-    'Guest/Budget/MainExact.lean',
-    'Guest/Budget/Instrs.lean',
-    'Guest/Budget/Closed.lean',
-    'Guest/Budget/ClosedN.lean',
-    'Guest/Budget/ClosedDefs.lean',
-    'Guest/Budget/ClosedP.lean',
-    'Guest/Budget/ClosedPE.lean',
-    'Guest/Budget/Final.lean',
-    'Guest/Budget/FinalP.lean',
-    'Guest/Budget/FinalPE.lean',
-    'Guest/Budget/DeployedBudget.lean',
-    'Guest/Budget/L5Count.lean',
-    'Guest/Budget/MvCount.lean',
+    'Guest/CompletenessBounds/Main.lean',
+    'Guest/CompletenessBounds/MainCount.lean',
+    'Guest/CompletenessBounds/MainExact.lean',
+    'Guest/CompletenessBounds/Instrs.lean',
+    'Guest/CompletenessBounds/Closed.lean',
+    'Guest/CompletenessBounds/ClosedN.lean',
+    'Guest/CompletenessBounds/ClosedDefs.lean',
+    'Guest/CompletenessBounds/ClosedP.lean',
+    'Guest/CompletenessBounds/ClosedPE.lean',
+    'Guest/CompletenessBounds/Final.lean',
+    'Guest/CompletenessBounds/FinalP.lean',
+    'Guest/CompletenessBounds/FinalPE.lean',
+    'Guest/CompletenessBounds/DeployedBudget.lean',
+    'Guest/CompletenessBounds/L5Count.lean',
+    'Guest/CompletenessBounds/MvCount.lean',
     'Guest/Count/Instances.lean',
 ]

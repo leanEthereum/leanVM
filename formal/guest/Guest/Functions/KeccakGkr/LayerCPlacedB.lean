@@ -10,7 +10,7 @@ module
 public import Guest.Functions.KeccakGkr.LayerCPlaced
 public import Guest.Functions.Tables.FlatAt
 public import Guest.Memory.UniformF
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.Bounded
 public import Guest.Memory.LoopPre
 
 /-!

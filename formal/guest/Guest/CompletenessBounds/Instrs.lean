@@ -1,5 +1,5 @@
 /-
-  Guest.Budget.Instrs
+  Guest.CompletenessBounds.Instrs
 
   `main`'s instruction bound (`mainCount`) at the honest counts within a budget linear in the
   node's work (`mainInstrs`).
@@ -7,7 +7,7 @@
 
 module
 
-public import Guest.Budget.MainCount
+public import Guest.CompletenessBounds.MainCount
 public import Guest.Functions.Main.MainWords
 public import Guest.AcceptableChild
 public import Guest.Data.NameStrings

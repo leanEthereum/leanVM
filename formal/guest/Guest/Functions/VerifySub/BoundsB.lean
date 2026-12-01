@@ -19,7 +19,7 @@ public import Guest.Data.NameStrings
 # `verify_sub`'s bounds
 
 The definitions `VerifySub/CompleteB` proves `verify_sub`'s completeness within, apart from its
-proof's imports, for the budget (`Budget/VsCount`).
+proof's imports, for the budget (`CompletenessBounds/VsCount`).
 
 `VsWordsOs`: `VsWords` with `open_stacked`'s leaves' and residual loops' facts. `vsBsWith W Bvk os`:
 the fourteen callees' bounds, `os` `open_stacked`'s, in call order (`fn% «verify_sub»`): two `g_power_of_word`s,

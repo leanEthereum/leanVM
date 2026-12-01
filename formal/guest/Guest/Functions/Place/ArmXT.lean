@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.Place.ArmExactDef
 public import Guest.Functions.Place.OsMean
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.Bounded
 
 /-!
 # The arms' callees' exactness predicate

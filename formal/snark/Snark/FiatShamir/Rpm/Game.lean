@@ -158,14 +158,14 @@ theorem exists_det {α γ : Type} (g : α × KeccakCalls.QueryCache → ProbComp
 noncomputable def loggedPermDet : QueryImpl (Common.permutationOracleSpec KeccakState) (StateT (Common.PermutationEdges KeccakState × PermutationTranscript) ProbComp) :=
   fun q ↦ loggedRandomPermutationOracles (.inr q)
 
-/-- `runAdversaryThen` (`Protocol/WithHash.lean`) for a deterministic adversary, without the transcript. -/
+/-- `runAdversaryThen` (`FiatShamir/WithHash.lean`) for a deterministic adversary, without the transcript. -/
 noncomputable def detRun {α β : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
     (V : α → OracleComp KeccakCalls β) : ProbComp (α × β) := do
   let (z, perms, _) ← (simulateQ loggedPermDet A).run ([], [])
   let v ← (simulateQ keccakCallsOverRandomPermutation (V z)).run' perms
   return (z, v)
 
-/-- `runAdversaryThen` (`Protocol/WithHash.lean`) for a deterministic adversary. -/
+/-- `runAdversaryThen` (`FiatShamir/WithHash.lean`) for a deterministic adversary. -/
 noncomputable def detRunLogged {α β : Type}
     (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
     (V : α → OracleComp KeccakCalls β) : ProbComp ((α × β) × PermutationTranscript) := do

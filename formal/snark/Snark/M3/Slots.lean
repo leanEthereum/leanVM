@@ -58,8 +58,7 @@ section
 # Typed slots and errors
 
 Each phase's typed component is at the slot written here (the slot is part of its type). The
-errors written here bound each challenge of a slot, the numbers `Spine/Slots.lean` charges the
-same challenges:
+errors written here bound each challenge of a slot:
 
 * the bus (`busSlot`, `busErrors`): `(α, β)` at `2^{μ_bus}/|E|`, the roots at no error, the
   grand-product argument at its errors from the unit `1/|E|`, the boundary values at no error;

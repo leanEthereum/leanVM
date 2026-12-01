@@ -4,7 +4,7 @@ import CostTests.Shape
 /-!
 # Tests: `ram_compile`
 
-`ram_compile` reproduces the hand-written declarations of `Cost/Shape.lean` (`double`, `len`,
+`ram_compile` reproduces the hand-written declarations of `CostTests/Shape.lean` (`double`, `len`,
 `twice`): the same code, prices and statements (`#same_as`, the names of `Gen` mapped to
 `Shape`'s), and compiles a list function, a match on a structure, a recursive function with a
 measure, an array function, library functions with function arguments, words, products in `K`,

@@ -1,12 +1,12 @@
 /-
-  Guest.Budget.Chain
+  Guest.CompletenessBounds.Chain
 
   The sum of a bound over a loop helper's iterations (`iterSum`).
 -/
 
 module
 
-public import Guest.Budget.Kids
+public import Guest.CompletenessBounds.Kids
 
 namespace LeanVM.Guest.Budget
 

@@ -8,7 +8,7 @@
 module
 
 public import Guest.Batch.Def
-public import Guest.Budget.Fits
+public import Guest.CompletenessBounds.Fits
 public import Guest.Prover.EndChild
 public import Zkvm.Verifier.Defers
 

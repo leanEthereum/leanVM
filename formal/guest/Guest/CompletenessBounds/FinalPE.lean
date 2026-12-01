@@ -1,14 +1,14 @@
 /-
-  Guest.Budget.FinalPE
+  Guest.CompletenessBounds.FinalPE
 
   `MainCompleteP` with every node of `main`'s tree exact on the memory.
 -/
 
 module
 
-public import Guest.Budget.FinalP
+public import Guest.CompletenessBounds.FinalP
 public import Guest.Functions.Main.MainHonestE
-public import Guest.Budget.Final
+public import Guest.CompletenessBounds.Final
 public import Guest.Data.NameStrings
 
 /-!

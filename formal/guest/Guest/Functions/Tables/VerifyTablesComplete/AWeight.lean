@@ -10,7 +10,7 @@ module
 
 public import Guest.Functions.Tables.VerifyTablesComplete.ABound
 public import Guest.Functions.Selectors.SharedWeight
-public import Guest.Budget.Weighs
+public import Guest.CompletenessBounds.Weighs
 public import Guest.Data.NameStrings
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_tables»

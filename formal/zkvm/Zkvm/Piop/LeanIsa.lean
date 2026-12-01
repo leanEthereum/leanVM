@@ -116,7 +116,7 @@ The layout, the boundary blocks and the sizes are transcribed from `crates/leanv
 * The output lanes are not Keccak-f[1600] of the input lanes: the reduction's claims are checked
   against the committed middle state at one point, which, without the Keccak predicate on the whole
   region, says nothing of the permutation of the inputs; the predicate is the relation's own clause,
-  which the table sumcheck carries to that point (`Spine/Seams.lean`).
+  which the table sumcheck carries to that point (`Snark/M3/Seams.lean`).
 * Ties in the stacking order are broken by global index, the shared columns first; a
   tables-first order places a table whose height equals `2^logMem` before the memory columns.
 * The memory index column is the verifier's, never a committed column.

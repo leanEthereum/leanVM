@@ -8,7 +8,7 @@
 module
 
 public import Guest.Functions.Main.KidCoverAt
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.Bounded
 public import Guest.Memory.Size
 public import Guest.Data.NameStrings
 

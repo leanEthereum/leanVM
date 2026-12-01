@@ -8,7 +8,7 @@
 module
 
 public import Guest.Functions.KeccakGkr.FlatG
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.Bounded
 import Guest.StmtsAppend
 
 /-!

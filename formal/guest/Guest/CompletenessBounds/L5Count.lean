@@ -1,5 +1,5 @@
 /-
-  Guest.Budget.L5Count
+  Guest.CompletenessBounds.L5Count
 
   The children loop's instructions, per opcode, iteration by iteration: each child's claim lists'
   digests and statement digest by their static counts, `verify_sub` within a bound `V c` per
@@ -9,11 +9,11 @@
 module
 
 public import Guest.CoreRef
-public import Guest.Budget.VsCount
-public import Guest.Budget.Chain
-public import Guest.Budget.Static
+public import Guest.CompletenessBounds.VsCount
+public import Guest.CompletenessBounds.Chain
+public import Guest.CompletenessBounds.Static
 public import Guest.Functions.Main.MainHonestBudget
-public import Guest.Budget.Instrs
+public import Guest.CompletenessBounds.Instrs
 public import Guest.Count.VsMax
 public import Guest.AcceptableChild
 public import Guest.Data.NameStrings

@@ -9,7 +9,7 @@
 module
 
 public import Guest.CoreMode.Fam.RefDefs
-public import Guest.Budget.ClosedPE
+public import Guest.CompletenessBounds.ClosedPE
 public import Guest.Data.NameStrings
 
 /-!

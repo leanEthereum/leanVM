@@ -1,12 +1,12 @@
 /-
-  Guest.Budget.MainExact
+  Guest.CompletenessBounds.MainExact
 
   `MainExactHyp`, proved: `main`'s families complete by trees exact at every node, with no hypothesis left.
 -/
 
 module
 
-public import Guest.Budget.ClosedPE
+public import Guest.CompletenessBounds.ClosedPE
 public import Guest.Functions.KeccakGkr.VkCWE
 
 /-!

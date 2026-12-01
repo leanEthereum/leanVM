@@ -1,12 +1,12 @@
 /-
-  Guest.Budget.BoundedL
+  Guest.CompletenessBounds.BoundedL
 
   A loop helper complete from an iteration on by a tree satisfying a predicate of the memory (`CompleteAtLR`).
 -/
 
 module
 
-public import Guest.Budget.BoundedR
+public import Guest.CompletenessBounds.BoundedR
 
 /-!
 # Loops by trees of a predicate of the memory

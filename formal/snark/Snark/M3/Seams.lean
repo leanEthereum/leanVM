@@ -315,7 +315,7 @@ built: the row polynomials are over `K` and the weights carry `E`.
 * `table`: column claims and the table sumcheck's point; it holds when every claim and the public
   lines hold, and the Keccak predicate along the point (`M3Instance.auxAt`: the table sumcheck
   turns the predicate on the cube into its multilinear test at the point it draws,
-  `Spine/Seams.lean`).
+  above).
 * `pub`: column claims and the point; it holds when every claim holds, and the Keccak predicate
   along the point.
 * `done`: nothing, and holds.

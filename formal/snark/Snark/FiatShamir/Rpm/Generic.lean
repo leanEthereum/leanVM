@@ -19,7 +19,7 @@ import Snark.FiatShamir.Rpm.RpmRelabel
 /-!
 # The transfer, for any verifier
 
-`runAdversaryThen A V` (`Protocol/WithHash.lean`), here `detRunLogged A V` for a deterministic
+`runAdversaryThen A V` (`FiatShamir/WithHash.lean`), here `detRunLogged A V` for a deterministic
 adversary (`Game.lean`, where `rpmRunLogged_le_det` bounds an adversary with coins by one): an
 adversary `A` against the lazily sampled permutation (its queries recorded, as in
 `Snark.Argument.knowledgeExperiment`), then a computation `V` on its output over the calls

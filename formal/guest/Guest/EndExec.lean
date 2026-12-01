@@ -10,7 +10,7 @@ module
 public import Guest.EndExecGaps
 public import Guest.CoreMode.Fam.Ref
 public import Guest.EndRpm
-public import Guest.Budget.Fits
+public import Guest.CompletenessBounds.Fits
 public import Guest.Statement.LeanVmGuestCompleteness
 public import Guest.CoreMode.Route
 import all Guest.Data.Functions

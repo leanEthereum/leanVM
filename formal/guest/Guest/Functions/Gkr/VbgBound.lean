@@ -7,7 +7,7 @@
 module
 
 public import Guest.Functions.Gkr.Holds
-public import Guest.Budget.Chain
+public import Guest.CompletenessBounds.Chain
 public import Guest.Functions.Tables.FlatLiftT
 public import Guest.Data.NameStrings
 

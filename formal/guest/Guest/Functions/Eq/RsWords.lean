@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.Eq.RsEqRun
 public import Guest.Functions.Tables.FlatAt
-public import Guest.Budget.Kids
+public import Guest.CompletenessBounds.Kids
 public import Guest.Memory.LoopPre
 public import Guest.Data.NameStrings
 import Guest.ValRef

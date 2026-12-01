@@ -12,7 +12,7 @@ public import Guest.Functions.Da.ExpandChk
 public import Guest.Functions.Da.HonestDefs
 public import Guest.Functions.Da.VecFn
 public import Guest.Functions.Da.Interface
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.Bounded
 public import Guest.Memory.LiftPure
 public import Guest.Memory.UniformF
 import Guest.ValRef

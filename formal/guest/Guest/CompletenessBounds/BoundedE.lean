@@ -1,5 +1,5 @@
 /-
-  Guest.Budget.BoundedE
+  Guest.CompletenessBounds.BoundedE
 
   The tree-predicate forms (`CompleteAtDT`, `CompleteAtL`, `CompleteAtDTB`, `CompleteAtDTBR`, `CompleteAtLR`) gain
   `Tree.Every` for a callee all of whose valid trees satisfy it, such as one exact for free.
@@ -7,7 +7,7 @@
 
 module
 
-public import Guest.Budget.BoundedL
+public import Guest.CompletenessBounds.BoundedL
 public import Guest.Functions.Main.CompleteE
 
 /-!

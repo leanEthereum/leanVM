@@ -49,7 +49,7 @@ open scoped ENNReal
 /-! ## The completeness error -/
 
 /-- The statement's completeness error is the random-oracle theorem's,
-`(13710 + 54825 · (2^27 + 2·fuel + 2)) · (1 - 2^-25)^fuel`. -/
+`(13710 + 54825 · (2^29 + 2·fuel + 2)) · (1 - 2^-27 · (1 - 2^-64))^fuel`. -/
 theorem completenessError_eq (fuel : ℕ) :
     completenessError fuel = Complete.completenessError fuel :=
   Complete.completenessError_eq fuel

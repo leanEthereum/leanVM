@@ -29,7 +29,7 @@ def fam(k, r):
 
 # ---- its counts (`scripts/count`)
 
-# counted by its tree's shape in the `V` family (`Budget/MvCount.lean`); its frame weight in `MvCountData`
+# counted by its tree's shape in the `V` family (`CompletenessBounds/MvCount.lean`); its frame weight in `MvCountData`
 COUNT_SHAPE = {'da_verify': 'V'}
 COUNT_OM = {'da_verify': ('MvCountData', 0)}
 

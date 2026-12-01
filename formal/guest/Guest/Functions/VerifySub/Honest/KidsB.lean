@@ -18,7 +18,7 @@ public import Guest.Functions.FiatShamir.MessageComplete
 public import Guest.Functions.Bits.Log2PlacedAll
 public import Guest.Functions.Gkr.VbgWordsC
 public import Guest.Functions.Ring.CompleteB
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.Bounded
 public import Guest.Functions.Bits.GPower
 public import Guest.Functions.ForwardEval.PureIn
 public import Guest.Data.NameStrings

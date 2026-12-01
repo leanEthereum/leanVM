@@ -8,7 +8,7 @@
 module
 
 public import Guest.Functions.Main.MainGoalsHL5TB
-public import Guest.Budget.BoundedL
+public import Guest.CompletenessBounds.BoundedL
 import Guest.ValRef
 import Guest.Data.ValNames.«main_loop4»
 public import Guest.Data.NameStrings

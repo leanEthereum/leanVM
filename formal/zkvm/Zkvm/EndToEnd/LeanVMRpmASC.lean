@@ -26,7 +26,7 @@ with a decoder over values, the inverse transform). It is the agreement-set extr
 decoder (`transcriptExtractorASC_eq`), for any decoder over values (`ValsDecoder`).
 `transcriptExtractorASF` replays the verifier's skeleton instead of the verifier, and returns
 whatever the computed extractor returns (`EndToEnd.Sound.extractASF_of_extractASC`).
-`LeanVM.knowledgeSoundness_holds` (`Protocol/KnowledgeSoundness.lean`) composes these.
+`LeanVM.knowledgeSoundness_holds` (`EndToEnd/KnowledgeSoundness.lean`) composes these.
 -/
 
 namespace LeanVM

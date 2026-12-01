@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.Main.L5RPops
 public import Guest.Functions.Main.MainHonestE
-public import Guest.Budget.BoundedE
+public import Guest.CompletenessBounds.BoundedE
 public import Guest.Exact.Kids
 public import Guest.Exact.FreeMain
 public import Guest.Data.NameStrings

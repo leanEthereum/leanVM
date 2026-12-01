@@ -11,7 +11,7 @@ public import Guest.Functions.Lmax
 public import Guest.Functions.Tables.VerifyTablesComplete.Calls
 public import Guest.Functions.Tables.VerifyTablesComplete.Kids
 public import Guest.Functions.Tables.FlatLiftT
-public import Guest.Budget.Static
+public import Guest.CompletenessBounds.Static
 public import Guest.Memory.LoopPre
 public import Guest.Data.NameStrings
 public import Guest.Memory.SizeTotal

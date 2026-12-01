@@ -7,7 +7,7 @@ public import LeanXmss.WithHash
 # The hash inputs by name
 
 `LeanXmss/Statement/LeanXmss.lean` states leanXMSS's tweakable hash (`thInput`, `th`, `thPair`,
-`schemeSeedOf`, as `lean_xmss/hash.rs` does). The proofs name the inputs of leanXMSS's calls:
+`schemeSeedOf`, as `lean_xmss/src/hash.rs` does). The proofs name the inputs of leanXMSS's calls:
 `P || A || payload` at a hash domain's address, the seed derivations' and the randomizer's, the
 scheme seed's; and the derivations themselves.
 -/

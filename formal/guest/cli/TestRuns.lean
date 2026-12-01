@@ -21,7 +21,7 @@ def modules : List (String × Runs) := [
   ("Prover.Keccak", Prover.Keccak.runs),
   ("Prover.Whir", Prover.Whir.runs)]
 
-/-- `Guest/CoreDataCheck.lean`'s check, on the environment of `Guest.CoreData`. -/
+/-- `GuestTests/CoreDataCheck.lean`'s check, on the environment of `Guest.CoreData`. -/
 def coreData : IO Bool := do
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := `Guest.CoreData }] {} 0 (loadExts := false)

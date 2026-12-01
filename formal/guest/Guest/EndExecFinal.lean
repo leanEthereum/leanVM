@@ -21,7 +21,7 @@ public import Guest.EndExecAGaps
 public import Guest.EndExecAUsed
 public import Guest.EndExecAExtra
 public import Guest.EndExecCAlign
-public import Guest.Budget.MainExact
+public import Guest.CompletenessBounds.MainExact
 public import Guest.EndExecW
 public import Guest.CoreMode.Fam.ResGaps
 

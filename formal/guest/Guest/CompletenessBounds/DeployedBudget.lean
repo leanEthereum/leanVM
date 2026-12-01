@@ -1,25 +1,25 @@
 /-
-  Guest.Budget.DeployedBudget
+  Guest.CompletenessBounds.DeployedBudget
 
   The deployed budget (`deployedBudget Bvf`): `mainBudget` at the deployed frame sizes, the static
-  certificates' words (`Count.wSB`, `Count.wSK`) and counts (`Count.mainCounts`, `Budget/MvCount`), the children's
-  loop's static counts (`l5C`, `ccS`, `vsCnt`, `Budget/L5Count`), the jump table's `SET`s and
+  certificates' words (`Count.wSB`, `Count.wSK`) and counts (`Count.mainCounts`, `CompletenessBounds/MvCount`), the children's
+  loop's static counts (`l5C`, `ccS`, `vsCnt`, `CompletenessBounds/L5Count`), the jump table's `SET`s and
   `main_loop2`'s arms (`BytecodeLevel.xmssArmC`).
 -/
 
 module
 
 public import Guest.CoreRef
-public import Guest.Budget.Final
+public import Guest.CompletenessBounds.Final
 public import Guest.BytecodeLevel.CompleteDeployed
 public import Guest.BytecodeLevel.RunsFit
 public import Guest.BytecodeLevel.CntWeight
 public import Guest.Functions.Sig.XmssSegComplete
 public import Guest.Functions.Sig.SphincsCompleteHolds
 public import Guest.Count.Instances
-public import Guest.Budget.MvCount
+public import Guest.CompletenessBounds.MvCount
 public import Guest.BytecodeLevel.ArmBound
-public import Guest.Budget.L5Count
+public import Guest.CompletenessBounds.L5Count
 public import Guest.AcceptableChild
 
 namespace LeanVM.Guest.Budget

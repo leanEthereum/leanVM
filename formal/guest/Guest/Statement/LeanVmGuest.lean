@@ -5,7 +5,8 @@ public import LeanXmss.Statement.LeanXmss
 public import Sphincs.Statement.LeanSphincs
 public import LeanDa.Statement.LeanDa
 public import Guest.Statement.Data.Bytecode
-public import Zkvm.Statement.CostMachine
+public import Zkvm.Statement.Encoding
+public import Zkvm.Statement.IsaEncode
 public import Zkvm.Statement.Limits
 
 /-!
@@ -353,8 +354,9 @@ end LeanVM.Guest.Batch
 
 /-! ## The guest decoder a program computes
 
-The decoder that names the witness is a program of the cost machine (`CostMachine.lean`), as the
-extractor is (`LeanVM.extractorComputedBy`); `GuestKnowledgeSoundness` says what it must output. -/
+The decoder that names the witness is a program of the cost machine (`Cost/Statement/Machine.lean`),
+as the extractor is (`LeanVM.extractorComputedBy`); `GuestKnowledgeSoundness` says what it must
+output. -/
 
 namespace LeanVM.CostMachine
 

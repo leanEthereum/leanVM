@@ -1,5 +1,5 @@
 /-
-  Guest.Budget.ClosedDefs
+  Guest.CompletenessBounds.ClosedDefs
 
   The deployed instance's trees, pops and exactness hypothesis (`deployedVsT`, `mainPopsD`, `MainExactHyp`), apart
   from `ClosedP` and `ClosedPE`'s proofs: the executor's tracks read them before `main`'s budget is closed.

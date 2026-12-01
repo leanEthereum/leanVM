@@ -10,7 +10,7 @@ module
 public import Guest.Functions.Main.L5R
 public import Guest.Functions.Main.L5Segs
 public import Guest.Functions.Main.MainPopsKids
-public import Guest.Budget.FinalP
+public import Guest.CompletenessBounds.FinalP
 public import Guest.Functions.Main.MainGoalsDaAgR
 import Guest.ValRef
 import Guest.Data.ValNames.«main_loop4»

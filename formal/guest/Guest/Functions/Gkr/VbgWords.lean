@@ -10,7 +10,7 @@ module
 public import Guest.Functions.Lmax
 public import Guest.Functions.Gkr.VbgBound
 public import Guest.Functions.Gkr.GlCLayers
-public import Guest.Budget.Static
+public import Guest.CompletenessBounds.Static
 public import Guest.Memory.LoopPre
 public import Guest.Data.NameStrings
 

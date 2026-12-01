@@ -10,7 +10,7 @@ module
 public import Guest.Functions.Gkr.GlCLayers
 public import Guest.Functions.Tables.FlatAt
 public import Guest.Functions.Tables.FlatAtT
-public import Guest.Budget.Chain
+public import Guest.CompletenessBounds.Chain
 public import Guest.Memory.LoopPre
 public import Guest.Data.NameStrings
 import Guest.ValRef

@@ -9,8 +9,8 @@
 module
 
 public import Guest.Functions.Terminal.KidsDepB
-public import Guest.Budget.FlatShape
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.FlatShape
+public import Guest.CompletenessBounds.Bounded
 public import Guest.Functions.Tables.FlatAtT
 
 /-!

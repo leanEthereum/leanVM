@@ -1,5 +1,5 @@
 /-
-  Guest.Budget.Bounded
+  Guest.CompletenessBounds.Bounded
 
   Placed completeness with a size bound independent of the memory (`n ≤ B`), for the budget's
   words: `CompleteAtDTB`, its composition along a caller's calls, and the bounded lifts of pure

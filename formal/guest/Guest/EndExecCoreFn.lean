@@ -15,7 +15,7 @@ public import Guest.CoreMode.CoreRes
 # A function's own facts and families, the soundness they owe
 
 Each kind of a function's own routing data or family (`CoreMode.FnReg`) has a predicate on its entries, which the
-function's `Sound.lean` proves of each of its own (`<kind>_ok`) and the generated `Gen/FnSound.lean` of every entry of
+function's `Sound.lean` proves of each of its own (`<kind>_ok`) and the generated `CoreMode/Gen/FnSound.lean` of every entry of
 the registry; the shared theorems use only these. Their facts at an instance: `ExpH`, an exponent fact (the word, or
 the word read through it, is `g^e`, `e` below the bound); `DimH`, a dimension fact; `ExpQ r J`, `DimQ r J`, each listed
 fact of `J`'s function holding at `J` on the reference memory.

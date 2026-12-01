@@ -12,10 +12,10 @@ import Guest.Memory.SizeTotal
 guest's core IR (`coreProgram`, computed here as `guest-core` computes it:
 `Expand.expandProgram Data.guest`, renumbered), under `Guest/Memory/GuestMem*`:
 
-* `GuestMem/Data.lean`: `Data.takesT`, the arity of every function a `callIf` names, by index,
+* `Memory/GuestMem/Data.lean`: `Data.takesT`, the arity of every function a `callIf` names, by index,
   and `temps{j}`, the temporaries of each function too large for one check;
-* `GuestMem/Part*.lean`: `memRange_{a} : RangeOk (memF Data.takesT) a n`, ranges of functions;
-* `GuestMem/Big{j}_*.lean`, `GuestMem/Fn{j}.lean`: a function too large for one check, by ranges
+* `Memory/GuestMem/Part*.lean`: `memRange_{a} : RangeOk (memF Data.takesT) a n`, ranges of functions;
+* `Memory/GuestMem/Big{j}_*.lean`, `Memory/GuestMem/Fn{j}.lean`: a function too large for one check, by ranges
   of its statements (`mem{j}_{a}`), joined into `memRange_{j}`; `tmps{j}` its temporaries, all of
   them listed in `Data.bigTemps` (`bigTemps_spec`), which is what other modules read;
 * `GuestMem.lean`: `memAll`, the ranges joined over the whole core IR, from which
@@ -238,8 +238,8 @@ def files (P : Program) : Array (System.FilePath × String) := Id.run do
 # The guest's memory check
 
 `Memory.memF` is evaluated by the kernel on ranges of `coreProgram`'s functions (`memRange_*`,
-`GuestMem/Part*.lean`); a function too large for one check by ranges of its statements
-(`GuestMem/Fn*.lean`). The ranges concatenate to the whole program.
+`Memory/GuestMem/Part*.lean`); a function too large for one check by ranges of its statements
+(`Memory/GuestMem/Fn*.lean`). The ranges concatenate to the whole program.
 -/
 
 " ++ nsOpen ++ s!"

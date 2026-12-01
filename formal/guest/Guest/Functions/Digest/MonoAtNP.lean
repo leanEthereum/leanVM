@@ -7,7 +7,7 @@
 module
 
 public import Guest.Functions.Digest.MonoAtP
-public import Guest.Budget.BoundedR
+public import Guest.CompletenessBounds.BoundedR
 import Guest.ValRef
 import Guest.Data.ValNames.«child_claim_list_mono»
 public import Guest.Data.NameStrings

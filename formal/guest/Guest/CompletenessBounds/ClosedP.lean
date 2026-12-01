@@ -1,5 +1,5 @@
 /-
-  Guest.Budget.ClosedP
+  Guest.CompletenessBounds.ClosedP
 
   `main` within the deployed budget with its tree's pops (`MainCompleteP`), every family's pops instantiated:
   each child's claim lists' digests popping their slots' pushes. The deployed instance's trees and pops are in
@@ -8,8 +8,8 @@
 
 module
 
-public import Guest.Budget.ClosedDefs
-public import Guest.Budget.DeployedBudget
+public import Guest.CompletenessBounds.ClosedDefs
+public import Guest.CompletenessBounds.DeployedBudget
 public import Guest.Count.VsWordsOs
 public import Guest.Functions.Main.VerifySubGoals
 public import Guest.BytecodeLevel.RunsConsec

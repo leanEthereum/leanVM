@@ -3,7 +3,7 @@
 
   The budget's static hypotheses at the deployed frame sizes, from the certificate families: the
   words of `main`'s statically bounded callees and of its non-static callees' static callees
-  (`mainStatics`). `main`'s callees' instruction counts (`mainCounts`) are `Budget/MvCount`'s;
+  (`mainStatics`). `main`'s callees' instruction counts (`mainCounts`) are `CompletenessBounds/MvCount`'s;
   `open_stacked`'s callees' words (`osLeafBounds`) are `Count/VsOsAll`'s.
 -/
 
@@ -11,7 +11,7 @@ module
 
 public import Guest.CoreRef
 public import Guest.Count.Words
-public import Guest.Budget.MainCount
+public import Guest.CompletenessBounds.MainCount
 public import Guest.Functions.Main.MainHonestBudgetB
 public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.

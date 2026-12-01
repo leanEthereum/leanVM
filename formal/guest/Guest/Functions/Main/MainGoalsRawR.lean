@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.Main.MainGoalsStaticB
 public import Guest.Functions.Main.RawAtP
-public import Guest.Budget.BoundedR
+public import Guest.CompletenessBounds.BoundedR
 public import Guest.Data.NameStrings
 
 /-!

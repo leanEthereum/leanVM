@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.Main.MainGoalsHL5T
 public import Guest.Functions.Main.KidCoverAtB
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.Bounded
 public import Guest.AcceptableChild
 public import Guest.Data.NameStrings
 import Guest.ValRef

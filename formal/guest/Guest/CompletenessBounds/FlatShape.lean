@@ -1,5 +1,5 @@
 /-
-  Guest.Budget.FlatShape
+  Guest.CompletenessBounds.FlatShape
 
   What a function's completeness exposes of its tree, call by call, for counting: its node, its
   entered callees' trees satisfying predicates in call order, and the weight such a node has.
@@ -7,7 +7,7 @@
 
 module
 
-public import Guest.Budget.Kids
+public import Guest.CompletenessBounds.Kids
 
 /-!
 # A node's callees by position

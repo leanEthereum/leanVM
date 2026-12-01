@@ -11,7 +11,7 @@ public import Guest.Functions.VerifySub.CompleteBT
 public import Guest.Functions.Exact.GPower
 public import Guest.Functions.Bits.BusGrindPlacedE
 public import Guest.Functions.Bits.Log2PlacedAll
-public import Guest.Budget.BoundedE
+public import Guest.CompletenessBounds.BoundedE
 public import Guest.Exact.Kids
 public import Guest.Functions.VerifySub.CompleteB
 public import Guest.Functions.VerifySub.CMatch

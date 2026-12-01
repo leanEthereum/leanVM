@@ -7,7 +7,7 @@
 
 module
 
-public import Guest.Budget.ClosedP
+public import Guest.CompletenessBounds.ClosedP
 public import Guest.Functions.Whir.CRecHosPE
 public import Guest.Data.NameStrings
 

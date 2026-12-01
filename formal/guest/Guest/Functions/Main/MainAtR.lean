@@ -7,7 +7,7 @@
 module
 
 public import Guest.Functions.Main.MainAt
-public import Guest.Budget.BoundedR
+public import Guest.CompletenessBounds.BoundedR
 import Guest.LitRef
 public import Guest.Data.NameStrings
 

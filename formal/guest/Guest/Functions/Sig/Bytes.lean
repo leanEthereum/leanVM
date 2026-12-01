@@ -256,7 +256,7 @@ theorem cellNat_eOfNat128 {n : Nat} (h : n < 2 ^ 128) : cellNat (eOfNat128 n) = 
   have := Nat.mod_add_div n (2 ^ 64)
   omega
 
-/-- The number a leanXMSS address packs into (`address`, `lean_xmss/hash.rs`): `lo`, `hi`
+/-- The number a leanXMSS address packs into (`address`, `lean_xmss/src/hash.rs`): `lo`, `hi`
 from bit 32, the type and step byte from bit 56; its high eight bytes are zero. -/
 def tweakNat (f : LeanXmss.TweakFields) : Nat :=
   f.lo.toNat + 2 ^ 32 * f.hi.toNat + 2 ^ 56 * (f.step ++ f.tag).toNat

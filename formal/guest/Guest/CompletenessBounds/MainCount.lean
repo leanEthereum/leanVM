@@ -1,5 +1,5 @@
 /-
-  Guest.Budget.MainCount
+  Guest.CompletenessBounds.MainCount
 
   `main`'s weight at one opcode's instruction counts on the tree of its bounded completeness: its
   frame's, its statically bounded callees' constants, and its other callees' by their trees' shapes.
@@ -8,8 +8,8 @@
 module
 
 public import Guest.CoreRef
-public import Guest.Budget.Main
-public import Guest.Budget.Static
+public import Guest.CompletenessBounds.Main
+public import Guest.CompletenessBounds.Static
 public import Guest.Functions.Main.MainHonestB
 public import Guest.Functions.Main.MainGoalsClT
 public import Guest.Functions.Da.DvShape

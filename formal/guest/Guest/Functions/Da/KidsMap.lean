@@ -7,7 +7,7 @@
 
 module
 
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.Bounded
 
 /-!
 # Callees over a list

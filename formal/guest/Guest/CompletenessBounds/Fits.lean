@@ -1,5 +1,5 @@
 /-
-  Guest.Budget.Fits
+  Guest.CompletenessBounds.Fits
 
   The deployed limits' caps keep the deployed budget's size within `2^30` and the coverage table
   below `2^23`.
@@ -7,7 +7,7 @@
 
 module
 
-public import Guest.Budget.ClosedN
+public import Guest.CompletenessBounds.ClosedN
 public import Guest.Count.Deployed
 public import Guest.Statement.Corollaries
 public import Guest.AcceptableChild

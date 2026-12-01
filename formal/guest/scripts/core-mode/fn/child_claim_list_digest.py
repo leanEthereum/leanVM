@@ -1,4 +1,4 @@
-"""`child_claim_list_digest`'s rules: its count by its walks' shapes (`scripts/count`, `Budget/L5Count.lean`)."""
+"""`child_claim_list_digest`'s rules: its count by its walks' shapes (`scripts/count`, `CompletenessBounds/L5Count.lean`)."""
 
 # ---- its counts (`scripts/count`)
 

@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.Bits.BusGrindPlaced
 public import Guest.Functions.Tables.FlatAtT
-public import Guest.Budget.BoundedR
+public import Guest.CompletenessBounds.BoundedR
 public import Guest.Exact.Kids
 
 /-!

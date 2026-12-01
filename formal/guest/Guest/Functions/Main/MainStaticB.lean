@@ -10,7 +10,7 @@ module
 
 public import Guest.Functions.Main.KidCoverAtB
 public import Guest.Functions.Main.RawAt
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.Bounded
 public import Guest.Memory.LoopPre
 public import Guest.Functions.Main.IterK
 public import Guest.Data.NameStrings

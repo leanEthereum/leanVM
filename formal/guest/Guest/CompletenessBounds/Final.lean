@@ -1,5 +1,5 @@
 /-
-  Guest.Budget.Final
+  Guest.CompletenessBounds.Final
 
   The budget `mainBudget` and the bounds on `main`'s callees' instructions it rests on.
 -/
@@ -9,10 +9,10 @@ module
 public import Guest.CoreRef
 public import Guest.EndComplete
 public import Guest.Functions.Main.KidsT
-public import Guest.Budget.Static
-public import Guest.Budget.MainCount
+public import Guest.CompletenessBounds.Static
+public import Guest.CompletenessBounds.MainCount
 public import Guest.Functions.Main.MainHonestBudgetB
-public import Guest.Budget.Instrs
+public import Guest.CompletenessBounds.Instrs
 public import Guest.AcceptableChild
 public import Guest.Data.NameStrings
 

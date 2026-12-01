@@ -1,5 +1,5 @@
 /-
-  Guest.Budget.VsCount
+  Guest.CompletenessBounds.VsCount
 
   `verify_sub`'s instructions on a child, per opcode, by its callees at the child's opening arm:
   the static callees' and its opening arm's counts (`Count/VsCountData`), `verify_tables`' and the
@@ -17,7 +17,7 @@ public import Guest.Count.VsCountChkD
 public import Guest.Count.VsCountChkJ
 public import Guest.Count.VsCountChkK
 public import Guest.Count.RatioV
-public import Guest.Budget.FlatShape
+public import Guest.CompletenessBounds.FlatShape
 public import Guest.Functions.Whir.Interface
 public import Guest.Functions.VerifySub.BoundsB
 public import Guest.Count.VsWB

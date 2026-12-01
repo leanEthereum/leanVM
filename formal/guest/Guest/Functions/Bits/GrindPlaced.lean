@@ -16,7 +16,7 @@ public import Guest.Memory.Size
 public import Guest.Memory.PopsNil
 public import Guest.Functions.Main.RelAtInE
 public import Guest.Exact.Free
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.Bounded
 
 /-!
 # `grind_check`, placed

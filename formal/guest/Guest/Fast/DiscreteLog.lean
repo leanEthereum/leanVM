@@ -14,7 +14,7 @@ public import Guest.Functions.VerifySub.Proof
 /-!
 # The decoder's logarithms, computable
 
-`discreteLog` (`Protocol/Extraction/Fast/DiscreteLog.lean`) meets the decoder's interface,
+`discreteLog` (`Zkvm/Extraction/Fast/DiscreteLog.lean`) meets the decoder's interface,
 **`discreteLog_discreteLogSpec`**: `DiscreteLogSpec discreteLog` (`Located/ReplayFast.lean`).
 Plugged into the readers written over a logarithm:
 

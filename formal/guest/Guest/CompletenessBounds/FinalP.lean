@@ -1,5 +1,5 @@
 /-
-  Guest.Budget.FinalP
+  Guest.CompletenessBounds.FinalP
 
   `MainComplete` with the tree's pops: `main`'s tree within the budget also pops the honest pushes, stream by stream.
 -/

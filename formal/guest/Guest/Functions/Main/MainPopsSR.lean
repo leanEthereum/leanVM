@@ -6,7 +6,7 @@
 
 module
 
-public import Guest.Budget.FinalP
+public import Guest.CompletenessBounds.FinalP
 public import Guest.Functions.Main.MainGoalsRawR
 public import Guest.Functions.Main.SphincsAtP
 public import Guest.Functions.Main.RawPushes

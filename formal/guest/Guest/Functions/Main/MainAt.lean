@@ -11,7 +11,7 @@ public import Guest.Functions.Main.MainAtDefs
 public import Guest.Functions.Main.MainCoreThm
 public import Guest.Functions.Da.AtBase
 public import Guest.Functions.Main.KidsT
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.Bounded
 public import Guest.Data.NameStrings
 import Guest.ValRef
 import Guest.Data.ValNames.«main»

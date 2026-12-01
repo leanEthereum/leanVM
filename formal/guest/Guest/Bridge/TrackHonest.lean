@@ -11,7 +11,7 @@ public import Guest.EndComplete
 public import Guest.BytecodeLevel.CompleteDeployed
 public import Guest.Memory.DischargeX
 public import Guest.Functions.Main.HintsX
-public import Guest.Budget.FinalP
+public import Guest.CompletenessBounds.FinalP
 
 /-!
 # The tree track on the honest tree

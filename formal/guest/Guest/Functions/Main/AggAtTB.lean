@@ -9,11 +9,11 @@ module
 
 public import Guest.Functions.Main.AggAtT
 public import Guest.Functions.Main.BatchPops
-public import Guest.Budget.Bounded
+public import Guest.CompletenessBounds.Bounded
 public import Guest.Memory.LoopPre
 public import Guest.Functions.Main.IterK
 public import Guest.Data.NameStrings
-public import Guest.Budget.BoundedE
+public import Guest.CompletenessBounds.BoundedE
 public import Guest.Functions.Bits.GrindPlaced
 import Guest.ValRef
 import Guest.Data.ValNames.«aggregate_claims»
