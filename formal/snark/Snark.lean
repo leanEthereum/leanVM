@@ -9,6 +9,8 @@ public import Snark.Compiler.FiatShamir.Complete
 public import Snark.Piop.GkrSound
 public import Snark.Piop.GkrComplete
 public import Snark.M3.Generic.Instance
+public import Snark.Piop.Stacking
+public import Snark.Piop.Sumcheck
 
 public section
 
@@ -36,7 +38,7 @@ through (`Snark/Compiler/FiatShamir/Rom/Sound.lean`:
 `Snark.Argument.romKnowledgeSound`) is a proof step: its theorems are not pinned
 here. The build fails if the axiom footprint ever grows beyond Lean's three standard axioms.
 
-The generic PIOP blocks' theorems are pinned here too: the grand-product GKR over `n` trees as a claim reduction, sound (`Snark.Piop.gkrReduction_sound`, `Snark/Piop/GkrSound.lean`) and complete (`Snark.Piop.gkrReduction_complete`, `Snark/Piop/GkrComplete.lean`); and M3 over a tuple of columns, of which today's stacked relation is the reading at the stack (`Snark.M3.Generic.m3Holds_iff`, `Snark/M3/Generic/Instance.lean`). -/
+The generic PIOP blocks' theorems are pinned here too: stacking through a layout (`Snark.Piop.stacking_sound`, `Snark.Piop.stacking_complete`) and by any lift of claims (`Snark.Piop.stackBy_sound`, `Snark.Piop.stackBy_complete`), `Snark/Piop/Stacking.lean`; the sumcheck of a family of bounded degree (`Snark.Piop.sumcheck_sound`, `Snark.Piop.sumcheck_complete`, `Snark/Piop/Sumcheck.lean`); the grand-product GKR over `n` trees, sound (`Snark.Piop.gkrReduction_sound`, `Snark/Piop/GkrSound.lean`) and complete (`Snark.Piop.gkrReduction_complete`, `Snark/Piop/GkrComplete.lean`); and M3 over a tuple of columns, of which today's stacked relation is the reading at the stack (`Snark.M3.Generic.m3Holds_iff`, `Snark/M3/Generic/Instance.lean`). -/
 
 /-- info: 'Snark.compiledKnowledgeSound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -61,6 +63,30 @@ The generic PIOP blocks' theorems are pinned here too: the grand-product GKR ove
 /-- info: 'Snark.genericComplete_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Snark.genericComplete_holds
+
+/-- info: 'Snark.Piop.stackBy_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.Piop.stackBy_sound
+
+/-- info: 'Snark.Piop.stackBy_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.Piop.stackBy_complete
+
+/-- info: 'Snark.Piop.stacking_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.Piop.stacking_sound
+
+/-- info: 'Snark.Piop.stacking_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.Piop.stacking_complete
+
+/-- info: 'Snark.Piop.sumcheck_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.Piop.sumcheck_sound
+
+/-- info: 'Snark.Piop.sumcheck_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.Piop.sumcheck_complete
 
 /-- **The end theorems of the generic SNARK**, `Snark/Statement/Theorems.lean`. -/
 theorem Snark.theorems_hold : Snark.Statement.Theorems where

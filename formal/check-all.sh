@@ -282,7 +282,9 @@ snark() {
   axioms snark Snark Snark.theorems_hold \
     Snark.compiledKnowledgeSound_holds Snark.compiledComplete_holds \
     Snark.paperCompiledKnowledgeSound_holds Snark.extractorsAgree_holds \
-    Snark.genericKnowledgeSound_holds Snark.genericComplete_holds
+    Snark.genericKnowledgeSound_holds Snark.genericComplete_holds \
+    Snark.Piop.stackBy_sound Snark.Piop.stackBy_complete Snark.Piop.stacking_sound \
+    Snark.Piop.stacking_complete Snark.Piop.sumcheck_sound Snark.Piop.sumcheck_complete
 }
 
 # leanVM's proof system: its end theorems and the wire encoding's (`Zkvm.lean`). Built by guest's build of
