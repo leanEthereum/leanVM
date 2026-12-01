@@ -180,9 +180,10 @@ theorem RelP.local {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Optio
     have hne' : σ'.mem[p]? ≠ x.1.1.mem[p]? := by
       rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]
       exact hne
-    rcases hWj' p (hmem p hne').2 with (hd | hd) | ⟨d, hd, hwd⟩
+    rcases hWj' p (hmem p hne').2 with (hd | hd | hd) | ⟨d, hd, hwd⟩
     · exact hw hd
     · exact hu (.inr (.inl hd))
+    · exact hu (.inr (.inr (.inl hd)))
     · exact hu (.inr (.inr (.inr ⟨d, hd, hwd⟩)))
   · intro p ho hnd
     rw [← h.outKeep p ho hnd]

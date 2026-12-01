@@ -73,9 +73,11 @@ def dRegion (c : Ctx) (p : BitVec 64) : Prop :=
   InRange (stackWin c.D c.m0) (c.D + 8) p ∨ p = inTaskOf c.m0.regs.fsBase.toBitVec ∨
     c.errno c.m0.regs.fsBase.toBitVec p
 
-/-- What the dispatcher's local steps write: its window below the return address, its `IN_TASK` byte. -/
+/-- What the dispatcher's local steps and calls write: its window below the return address, its `IN_TASK` byte and
+`errno`. -/
 def dW (c : Ctx) (p : BitVec 64) : Prop :=
-  InRange (stackWin c.D c.m0) c.D p ∨ p = inTaskOf c.m0.regs.fsBase.toBitVec
+  InRange (stackWin c.D c.m0) c.D p ∨ p = inTaskOf c.m0.regs.fsBase.toBitVec ∨
+    c.errno c.m0.regs.fsBase.toBitVec p
 
 /-- The dispatcher's run state: blocked in the wait on `running` at `blockedR`. -/
 def dStatus (d : DPh) : Status := if d = .blockedR then .futexWait (poolA 60) else .run

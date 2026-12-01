@@ -50,6 +50,8 @@ structure Env where
   stk : Nat
   img : List UInt8
   errno : BitVec 64 → BitVec 64 → Prop
+  /-- The stack bytes an external call may use below the caller's RSP (the oracle's `stack`). -/
+  ostack : Nat
   kd : Nat
   kw : Nat
   ks : Nat

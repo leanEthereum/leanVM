@@ -194,9 +194,10 @@ theorem RelP.site {c : Ctx} (hc : CtxOk c) {x : DState} {ps ps' : PS} {a a' : Au
     refine Classical.byContradiction fun hne ↦ ?_
     rcases hmem p (hne' p hne) with hb | ⟨-, hW'⟩
     · exact hu (.inl hb)
-    · rcases hWj' p hW' with (hd | hd) | ⟨d, hd, hwd⟩
+    · rcases hWj' p hW' with (hd | hd | hd) | ⟨d, hd, hwd⟩
       · exact hw hd
       · exact hu (.inr (.inl hd))
+      · exact hu (.inr (.inr (.inl hd)))
       · exact hu (.inr (.inr (.inr ⟨d, hd, hwd⟩)))
   · intro p ho hnd
     rw [hdone] at hnd

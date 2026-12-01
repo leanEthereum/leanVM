@@ -146,7 +146,7 @@ theorem RelP.dpublish {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} 
           refine (moveG_own_not fun hA ↦ ?_).trans (hg.disp p hp)
           rcases hp with hp | hp | hp
           · exact hc.winApart p hp (.inr hA.1)
-          · exact (h.wOut p (.inl (.inr hp))).2 hA.1
+          · exact (h.wOut p (.inl (.inr (.inl hp)))).2 hA.1
           · exact hc.errOut p hp hA.1
         free := fun p hn ↦ by
           have hn0 : x.1.1.mem.get? p = Option.none := by
@@ -229,7 +229,7 @@ theorem site_dPublish {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     have hnA : ¬ (c.F.out 0 c.F.n c.m0 p ∧ (x.1.1.mem.get? p).isSome) := fun hA ↦ by
       rcases hp with hp | hp
       · exact hc.winApart p hp (.inr hA.1)
-      · exact (h.wOut p (.inl (.inr hp))).2 hA.1
+      · exact (h.wOut p (.inl (.inr (.inl hp)))).2 hA.1
     refine locOf_get_eq ho (by rw [moveG_own_not hnA]; exact ho) ?_
     show s1.data.dmem.get? p = _
     rw [hm]
