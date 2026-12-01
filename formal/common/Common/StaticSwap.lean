@@ -87,24 +87,6 @@ variable {P : List UInt8 → Prop} {α β : Type}
 theorem queriesIn_query_bind (t : List UInt8) (k : BitVec 256 → OracleComp SchemeHashSpec α) :
     QueriesIn P (liftM (SchemeHashSpec.query t) >>= k) ↔ P t ∧ ∀ u, QueriesIn P (k u) := Iff.rfl
 
-theorem queriesIn_bind {X : OracleComp SchemeHashSpec α} {f : α → OracleComp SchemeHashSpec β}
-    (hX : QueriesIn P X) (hf : ∀ a, QueriesIn P (f a)) : QueriesIn P (X >>= f) := by
-  induction X using OracleComp.inductionOn with
-  | pure a => simpa using hf a
-  | query_bind t k ih =>
-    rw [bind_assoc, queriesIn_query_bind]
-    exact ⟨hX.1, fun u ↦ ih u (hX.2 u)⟩
-
-theorem queriesIn_map {X : OracleComp SchemeHashSpec α} (f : α → β) (hX : QueriesIn P X) :
-    QueriesIn P (f <$> X) := by
-  rw [map_eq_bind_pure_comp]
-  exact queriesIn_bind hX fun _ ↦ trivial
-
-theorem queriesIn_query {t : List UInt8} (ht : P t) :
-    QueriesIn P (liftM (SchemeHashSpec.query t) : OracleComp SchemeHashSpec (BitVec 256)) := by
-  have := (queriesIn_query_bind (P := P) t pure).mpr ⟨ht, fun _ ↦ trivial⟩
-  simpa using this
-
 end QueriesIn
 
 /-! ## The honest part of the random oracle sampled in advance -/

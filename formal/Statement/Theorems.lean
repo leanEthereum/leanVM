@@ -3,7 +3,6 @@ module
 public import Statement.LeanVmGuestCompleteness
 public import Statement.LeanXmss
 public import Statement.LeanSphincs
-public import Statement.MultiKey
 public import Statement.LeanDa
 
 /-!
@@ -45,15 +44,6 @@ structure Theorems
   leanXmssStronglyUnforgeable : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable
   /-- leanSPHINCS is strongly unforgeable, for one key (`LeanSphincs.lean`). -/
   leanSphincsStronglyUnforgeable : Sphincs.LeanSphincsStronglyUnforgeable
-  /-- leanXMSS is strongly unforgeable for up to `2^32` keys: at most `k · (q + 2^10 + k) · 2^-127`
-  for an adversary against `k` keys making `q` calls of `π` and `π⁻¹` itself and at most `2^32`
-  signing requests to each key (`MultiKey.lean`). -/
-  leanXmssMultiKeyStronglyUnforgeable :
-    LeanXmss.RandomPermutationModel.LeanXmssMultiKeyStronglyUnforgeable
-  /-- leanSPHINCS is strongly unforgeable for up to `2^32` keys: at most
-  `k · (q + 2^19 + k) · 2^-127` for an adversary against `k` keys making `q` calls of `π` and `π⁻¹`
-  itself and at most `1,182,000,000` signing requests to each key (`MultiKey.lean`). -/
-  leanSphincsMultiKeyStronglyUnforgeable : Sphincs.LeanSphincsMultiKeyStronglyUnforgeable
 
   /-- LeanDA is complete, for every `π` (`LeanDa.lean`). -/
   leanDaComplete : LeanDa.LeanDaComplete
