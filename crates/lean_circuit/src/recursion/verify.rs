@@ -20,7 +20,7 @@ use verifier::{
 
 use super::arith::{dot, dot_acc, eq_bits, eq_eval, eq_kernel, horner, ml_eval, powers, product};
 use super::builder::{Builder, Call, ONE, Var, ZERO};
-use super::transcript::{Query, Source, Transcript};
+use super::transcript::{Query, ShapeSource, Source, Transcript};
 
 /// The bus trees: push, pull, count.
 const N_TREES: usize = verifier::N_BUS_TREES;
@@ -81,7 +81,7 @@ fn gkr(b: &mut Builder, tx: &mut Transcript, depth: usize) -> (Var, Vec<Var>, Ve
         let children: Vec<Vec<Var>> = (0..N_TREES).map(|_| tx.next_scalars(b, 1 << step)).collect();
         let products: Vec<Var> = children.iter().map(|c| product(b, c)).collect();
         let combined = horner(b, &products, &combiner);
-        b.assert_eq(&claim, &combined, "a bus GKR layer");
+        tx.assert_eq(b, &claim, &combined, "a bus GKR layer");
         let last = layer == step;
         tx.grind(b, grinding_bits((step << usize::from(last)) as u128));
         let y = tx.samples(b, step);
@@ -471,7 +471,7 @@ fn keccak_layer(
     };
     let mu_sum = claim.mu.iter().fold(Var::zero(), |acc, m| acc + m.clone());
     let lhs = b.mul_add(&iota, &mu_sum, &projected);
-    b.assert_eq(&lhs, &claim.value, "a Keccak product");
+    tx.assert_eq(b, &lhs, &claim.value, "a Keccak product");
 
     // 2] A random point of the packs.
     b.scope("kr point");
@@ -514,7 +514,7 @@ fn keccak_layer(
     let k_t0 = b.mul(&kappa, &t[0]);
     let mixed = b.mul_add(&(kappa + t[1].clone()), &t[2], &k_t0);
     let lhs = b.mul(&at_local, &mixed);
-    b.assert_eq(&lhs, &value, "a Keccak layer");
+    tx.assert_eq(b, &lhs, &value, "a Keccak layer");
 
     // 5] One claim on the round's input, quadratic in beta.
     b.scope("kr lanes");
@@ -616,7 +616,7 @@ fn verify_keccak(
         let w0 = dot(b, &s, u);
         let word = tx.next_scalar(b);
         let lhs = b.mul(&w0, &word);
-        b.assert_eq(&lhs, &value, "a Keccak output opening");
+        tx.assert_eq(b, &lhs, &value, "a Keccak output opening");
         outputs = Some(([instance, &slot[..]].concat(), word));
     }
     let (low, value) = sumcheck(b, tx, claim.value.clone(), 3, &[None, None, None, None]);
@@ -632,7 +632,7 @@ fn verify_keccak(
     });
     let mu_at = ml_eval(b, &claim.mu, &low);
     let lhs = b.mul(&mu_at, &inner);
-    b.assert_eq(&lhs, &value, "a Keccak input opening");
+    tx.assert_eq(b, &lhs, &value, "a Keccak input opening");
     let point = [&low[..], &claim.point[..pack_bits], &slot[..]].concat();
     KeccakOpenings {
         outputs,
@@ -913,7 +913,7 @@ fn verify_whir(
                 let what = subspace_at(b, &roots, &query.position);
                 let value = fold_row(b, lanes_of(row), &query.position, &rounds);
                 let expected = novel_eval(b, &folded, &what);
-                b.assert_eq(&value, &expected, "a WHIR final query");
+                tx.assert_eq(b, &value, &expected, "a WHIR final query");
             }
             b.scope("whir rounds");
             let (tail, claim) = sumcheck(b, tx, claim, 3, &vec![None; mu]);
@@ -952,7 +952,7 @@ fn verify_whir(
             }
             let at = ml_eval(b, &folded[..1 << mu], &tail);
             let terminal = b.mul(&weight, &at);
-            b.assert_eq(&terminal, &claim, "the WHIR terminal");
+            tx.assert_eq(b, &terminal, &claim, "the WHIR terminal");
             return;
         }
         let halves = tx.next_scalars(b, 2);
@@ -1065,11 +1065,100 @@ pub fn verify_child_with_tx(
     // 1] The rate, then the commitment's root and its OOD sample.
     b.scope("commitment");
     let rate = tx.next_scalar(b);
-    b.assert_eq(
+    tx.assert_eq(
+        b,
         &rate,
         &Var::constant(E::new(log_inv_rate as u64, 0)),
         "the child's rate",
     );
+    let (fresh, root, target, claims, scales) = verify_pre_whir(b, circuit, &layout, tx, public);
+    verify_whir(b, tx, layout.stack_log, log_inv_rate, target, root, &claims, &scales);
+    tx.finish(b);
+    fresh
+}
+
+/// Verify a child proof of `circuit` at any supported rate (`MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE`), gated by boolean
+/// wire `active`.
+///
+/// The rate-independent prefix (commitment, OOD, Bus GKR, Table Sumcheck, Keccak reduction, Ring Switch) runs once;
+/// `CAP_DUP` then forks the sponge's nine capacity lanes into four rate-specialized WHIR branches, only the selected
+/// rate's branch active.
+pub fn verify_child_any_rate(
+    b: &mut Builder,
+    circuit: &Circuit,
+    iv: [Var; 2],
+    pi: [Var; 2],
+    public: [Var; 4],
+    active: Var,
+    active_rate: Option<usize>,
+    source: &mut dyn Source,
+) -> FreshRegistered {
+    assert!(circuit.validate().is_ok(), "a child circuit is well formed");
+    let layout = CircuitLayout::new(circuit).expect("a child circuit fits the commitment");
+    assert!(
+        verifier::circuit::stacked_claims(&layout) <= MAX_BATCHED_CLAIMS,
+        "a child's opening batches at most the claims the grind covers"
+    );
+
+    let mut tx = Transcript::from_wires(b, source, iv, pi);
+    tx.set_active(active.clone());
+
+    b.scope("commitment");
+    let rate_var = tx.next_scalar(b);
+    let r_sel: [Var; 4] = std::array::from_fn(|idx| {
+        let want = idx + 1;
+        let bit = u64::from(active_rate == Some(want));
+        let v = b.hint(E::new(bit, 0));
+        b.assert_bool(&v, "rate selector bit");
+        v
+    });
+    for i in 0..4 {
+        for j in (i + 1)..4 {
+            b.assert_mul_add_zero(&r_sel[i], &r_sel[j], &Var::zero(), "rate selectors mutually exclusive");
+        }
+    }
+    let sum_sel = r_sel[0].clone() + r_sel[1].clone() + r_sel[2].clone() + r_sel[3].clone();
+    b.assert_eq(&sum_sel, &active, "active child picks exactly one rate");
+    let expected_rate = r_sel[0].scale(E::new(1, 0))
+        + r_sel[1].scale(E::new(2, 0))
+        + r_sel[2].scale(E::new(3, 0))
+        + r_sel[3].scale(E::new(4, 0));
+    b.assert_eq_if(&active, &rate_var, &expected_rate, "child rate matches selector");
+
+    let (fresh, root, target, claims, scales) = verify_pre_whir(b, circuit, &layout, &mut tx, public);
+    let forked = tx.fork_cap_for_rates(b);
+    for (idx, prev_call) in forked.into_iter().enumerate() {
+        let rate_num = idx + 1;
+        let mut dummy = ShapeSource;
+        let branch_source: &mut dyn Source = if active_rate == Some(rate_num) {
+            source
+        } else {
+            &mut dummy
+        };
+        let mut branch_tx = Transcript::resume(branch_source, prev_call, Some(r_sel[idx].clone()));
+        verify_whir(
+            b,
+            &mut branch_tx,
+            layout.stack_log,
+            rate_num,
+            target.clone(),
+            root.clone(),
+            &claims,
+            &scales,
+        );
+        branch_tx.finish(b);
+    }
+    fresh
+}
+
+/// Everything in `verify_child` after reading the rate and before `verify_whir` (100% rate-independent).
+fn verify_pre_whir(
+    b: &mut Builder,
+    circuit: &Circuit,
+    layout: &CircuitLayout,
+    tx: &mut Transcript,
+    public: [Var; 4],
+) -> (FreshRegistered, [Var; 2], Var, Vec<StackWeight>, Vec<Var>) {
     let halves = tx.next_scalars(b, 2);
     let root = [halves[0].clone(), halves[1].clone()];
     tx.grind(b, OOD_GRINDING_BITS);
@@ -1085,7 +1174,7 @@ pub fn verify_child_with_tx(
     let weights = tx.samples(b, 1 << BUS_BITS);
     let beta = tx.sample(b);
     let (count_root, zeta, tree_values) = gkr(b, tx, depth);
-    b.assert_nonzero(&count_root, "the bus count");
+    tx.assert_nonzero(b, &count_root, "the bus count");
 
     b.scope("bus padding");
     let mut padding = Padding::new(circuit);
@@ -1168,7 +1257,7 @@ pub fn verify_child_with_tx(
                     fresh_reg_evals.push(evals[c].clone());
                 } else {
                     let mle = structure_mle(b, s, table_point);
-                    b.assert_eq(&mle, &evals[c], "a structure column's evaluation");
+                    tx.assert_eq(b, &mle, &evals[c], "a structure column's evaluation");
                 }
             }
         }
@@ -1207,7 +1296,7 @@ pub fn verify_child_with_tx(
         }
         terminal = b.mul_add(&table_weights[t], &summand, &terminal);
     }
-    b.assert_eq(&terminal, &claim, "the table sumcheck's terminal");
+    tx.assert_eq(b, &terminal, &claim, "the table sumcheck's terminal");
 
     // 4] The Keccak reduction, then the ring switch.
     b.scope("keccak reduction");
@@ -1224,7 +1313,7 @@ pub fn verify_child_with_tx(
     let openings = verify_keccak(b, tx, shape, &point[..table.log_height], &output);
     let (input_point, slices) = openings.inputs;
     b.scope("ring switch");
-    let batch_bits = verifier::batch_grinding_bits(verifier::circuit::stacked_claims(&layout));
+    let batch_bits = verifier::batch_grinding_bits(verifier::circuit::stacked_claims(layout));
     let (ring_target, coefficients) = ring_switch(b, tx, &slices, batch_bits);
 
     // 5] Every claim on the stack, in one opening.
@@ -1264,10 +1353,14 @@ pub fn verify_child_with_tx(
     let batch = tx.sample(b);
     let scales = powers(b, &batch, claims.len());
     let target = dot(b, &scales, &values);
-    verify_whir(b, tx, layout.stack_log, log_inv_rate, target, root, &claims, &scales);
-    tx.finish(b);
-    FreshRegistered {
-        table_point: point,
-        evals: fresh_reg_evals,
-    }
+    (
+        FreshRegistered {
+            table_point: point,
+            evals: fresh_reg_evals,
+        },
+        root,
+        target,
+        claims,
+        scales,
+    )
 }

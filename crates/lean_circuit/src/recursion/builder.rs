@@ -754,6 +754,9 @@ impl Builder {
 
     /// A caller reads the call's output lanes 2 to 15.
     pub fn read_wide(&mut self, call: &Call) {
+        if call.index == usize::MAX {
+            return;
+        }
         let c = &mut self.calls[call.index];
         assert!(!c.wide, "one reader of each output tuple");
         c.wide = true;
@@ -761,9 +764,95 @@ impl Builder {
 
     /// A caller reads the call's output lanes 16 to 24.
     pub fn read_full(&mut self, call: &Call) {
+        if call.index == usize::MAX {
+            return;
+        }
         let c = &mut self.calls[call.index];
         assert!(!c.full, "one reader of each output tuple");
         c.full = true;
+    }
+
+    /// Pad arithmetic/hint/dup table counts up to `targets` (used by the fixed-point solver for universal `R`) and
+    /// finish building all tables and witnesses.
+    pub fn finish_padded(
+        mut self,
+        extra: Vec<(Table, TableWitness)>,
+        targets: &[(Kind, usize)],
+    ) -> (Vec<Table>, usize, CircuitWitness, Profile, Vec<(Kind, usize)>) {
+        // Reserve one zero wire for arithmetic padding and one unread zero wire whose sink `DUP` row can be chained.
+        let pad_zero = self.hint(ZERO);
+        let pad_dup_seed = self.hint(ZERO);
+        let pad_dup_wire = pad_dup_seed.as_wire().expect("hint produces a wire");
+
+        let target_of = |kind: Kind| targets.iter().find(|&&(k, _)| k == kind).map(|&(_, n)| n);
+        let current_of = |b: &Self, kind: Kind| {
+            b.kinds
+                .iter()
+                .position(|&k| k == kind)
+                .map_or(0, |idx| b.recs[idx].rows as usize)
+        };
+
+        for kind in [Kind::Mul, Kind::Sqr, Kind::MulZ, Kind::Lin, Kind::LinZ, Kind::Hint] {
+            if let Some(target) = target_of(kind) {
+                let cur = current_of(&self, kind);
+                for _ in cur..target {
+                    match kind {
+                        Kind::Mul => {
+                            let _ = self.mul(&pad_zero, &pad_zero);
+                        }
+                        Kind::Sqr => {
+                            let _ = self.square(&pad_zero);
+                        }
+                        Kind::MulZ => {
+                            self.assert_mul_add_zero(&pad_zero, &pad_zero, &Var::zero(), "pad");
+                        }
+                        Kind::Lin => {
+                            let _ = self.linear(&[], ZERO, false);
+                        }
+                        Kind::LinZ => {
+                            let _ = self.linear(&[], ZERO, true);
+                        }
+                        Kind::Hint => {
+                            let _ = self.hint(ZERO);
+                        }
+                        _ => unreachable!(),
+                    }
+                }
+            }
+        }
+
+        tracing::info_span!("Resolve wiring").in_scope(|| self.resolve());
+
+        // Extend `pad_dup_seed`'s sink `DUP` row into a chain if `Dup` needs padding up to its target.
+        if let Some(target_dup) = target_of(Kind::Dup) {
+            let dup_k = self.kind(Kind::Dup);
+            let cur_dup = self.recs[dup_k].rows as usize;
+            if cur_dup < target_dup {
+                let seed_id = id(self.wires[pad_dup_wire as usize].exponent).0;
+                let n_reg = Kind::Dup.widths().1;
+                let sink_row = (0..cur_dup)
+                    .find(|&r| self.recs[dup_k].registered[r * n_reg + super::tables::DUP_IN] == seed_id)
+                    .expect("pad_dup_seed has a sink DUP row") as u32;
+                let mut prev_row = sink_row;
+                for _ in cur_dup..target_dup {
+                    self.set_reg(dup_k, prev_row, super::tables::DUP_GATE, 1);
+                    let next_exp = Self::id_base(dup_k) + 4 * u64::from(prev_row);
+                    let new_row = self.row(dup_k);
+                    self.set_e(dup_k, new_row, 0, ZERO);
+                    self.set_reg(dup_k, new_row, super::tables::DUP_IN, id(next_exp).0);
+                    prev_row = new_row;
+                }
+            }
+        }
+
+        let counts: Vec<(Kind, usize)> = self
+            .kinds
+            .iter()
+            .zip(&self.recs)
+            .map(|(&kind, rec)| (kind, rec.rows as usize))
+            .collect();
+        let (tables, keccak, witness, profile) = self.finish_resolved(extra);
+        (tables, keccak, witness, profile, counts)
     }
 
     /// Append a call made by a gadget that fills a table of its own.
@@ -777,6 +866,10 @@ impl Builder {
     /// Returns the circuit's tables with the Keccak component last, its index, and the witness.
     pub fn finish(mut self, extra: Vec<(Table, TableWitness)>) -> (Vec<Table>, usize, CircuitWitness, Profile) {
         tracing::info_span!("Resolve wiring").in_scope(|| self.resolve());
+        self.finish_resolved(extra)
+    }
+
+    fn finish_resolved(self, extra: Vec<(Table, TableWitness)>) -> (Vec<Table>, usize, CircuitWitness, Profile) {
         let profile = self.profile();
         let mut tables = Vec::new();
         let mut witnesses = Vec::new();

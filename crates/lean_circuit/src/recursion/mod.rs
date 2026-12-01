@@ -18,6 +18,7 @@ pub mod claim_pool;
 pub mod deferred;
 mod tables;
 mod transcript;
+pub mod universal;
 mod verify;
 
 use verifier::circuit::{Circuit, KeccakSpec, RegisteredStack};

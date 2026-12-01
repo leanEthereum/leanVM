@@ -44,6 +44,8 @@ pub const SP_PUSH: usize = 10;
 pub const SP_PUSH_OUT: usize = 14;
 /// `GRIND`: per bit of output lane 2, whether the grind forces it to zero.
 pub const GR_MASK: usize = 15;
+/// `GRIND_GATED`: wire identifier of the boolean `active` gate.
+pub const GR_ACT_ID: usize = GR_MASK + 64;
 /// `SPONGE` and `GRIND` committed columns: the slots' limbs, the nine carried lanes, the output lanes read.
 pub const SP_SLOTS: usize = 0;
 /// The carried lanes 16 to 24.
@@ -52,6 +54,10 @@ pub const SP_CAP: usize = 8;
 pub const SP_OUT: usize = 17;
 /// `GRIND`: the bits of output lane 2.
 pub const GR_BITS: usize = SP_OUT + 16;
+/// `GRIND_GATED`: masked low-bits sum (`pow_low`) and boolean `active` gate.
+pub const GR_LOW: usize = GR_BITS + 64;
+/// `GRIND_GATED`: boolean `active` gate column.
+pub const GR_ACT: usize = GR_LOW + 1;
 
 /// `INIT`: its call, the statement call it reads the public input from, the child's Fiat-Shamir IV.
 pub const IN_REQ: usize = 0;
@@ -107,6 +113,32 @@ pub const MK_B: usize = 20;
 pub const MR_CHILD: usize = 0;
 /// The halves' identifiers.
 pub const MR_ID: usize = 1;
+/// `ROOT_GATED`: push gates for the four digest lanes.
+pub const MR_PUSH: usize = 1;
+
+/// `CAP_DUP`: source call ID and four cloned output call IDs for the nine carried capacity lanes.
+pub const CD_PREV: usize = 0;
+/// First cloned call ID of `CAP_DUP`.
+pub const CD_OUT: usize = 1;
+
+/// `STREAM_BRIDGE`: channels, stream metadata, `can_emit` wire ID, and four digest push gates.
+pub const SB_START_CH: usize = 0;
+/// `claim_done` channel.
+pub const SB_DONE_CH: usize = 1;
+/// Stream identifier.
+pub const SB_STREAM: usize = 2;
+/// Scheme (`0 = XMSS`, `1 = SPHINCS`).
+pub const SB_SCHEME: usize = 3;
+/// Whether this stream is a parent output stream.
+pub const SB_IS_PARENT: usize = 4;
+/// Wire identifier for `can_emit`.
+pub const SB_EMIT_ID: usize = 5;
+/// First digest lane push gate.
+pub const SB_PUSH: usize = 6;
+/// `STREAM_BRIDGE` committed: `can_emit`, then the four digest lanes.
+pub const SB_EMIT: usize = 0;
+/// First digest lane.
+pub const SB_DIGEST: usize = 1;
 
 /// `BITS`: the identifier of the sample it decomposes, then the chunks' push gates, then the bits'.
 pub const BT_ID: usize = 0;
@@ -154,12 +186,20 @@ pub enum Kind {
     Sponge,
     /// A duplex that absorbs a proof-of-work nonce, and checks the low bits of output lane 2.
     Grind,
+    /// A duplex proof-of-work check gated by a boolean `active` wire.
+    GrindGated,
     /// One Keccak-256 block of a Merkle leaf.
     Leaf,
     /// One level of a Merkle path.
     Merkle,
     /// A Merkle path's top node against the root.
     Root,
+    /// Reads a Keccak call's 32-byte digest and pushes its four lanes as wires (for gated roots and statement hashes).
+    RootGated,
+    /// Duplicates a Keccak call's nine capacity lanes onto four fresh request IDs for rate-branched WHIR.
+    CapDup,
+    /// Connects a `ClaimBlock` stream's start/done bus tuples to builder wires.
+    StreamBridge,
     /// The bits of a sample, and the query positions of `depth` bits it holds.
     Bits(usize),
     /// A child's statement: the hash of its parts, its public input.
@@ -314,7 +354,7 @@ impl Def<'_> {
         })
     }
 
-    fn duplex(&mut self, grind: bool) {
+    fn duplex(&mut self, grind: bool, gated: bool) {
         let input = self.duplex_input();
         let (req, prev) = (self.r[SP_REQ].clone(), self.r[SP_PREV].clone());
         keccak_inputs(&mut self.t, self.keccak, "duplex", &req, &input, None);
@@ -323,15 +363,27 @@ impl Def<'_> {
         if grind {
             let wide: Vec<Expr> = self.c[SP_OUT + 2..SP_OUT + 16].to_vec();
             keccak_output_part(&mut self.t, self.keccak, "grind", &req, 1, &wide, None);
-            // Output lane 2 is its bits, and the grind's low bits are zero.
+            // Output lane 2 is its bits, and the grind's low bits are zero (gated by `active` when `gated`).
             let mut lane = self.c[SP_OUT + 2].clone();
+            let mut masked_low = if gated { self.c[GR_LOW].clone() } else { Expr::zero() };
             for i in 0..64 {
                 let bit = self.c[GR_BITS + i].clone();
                 self.t.constrain(&(&(&bit * &bit) + &bit));
-                self.t.constrain(&(&self.r[GR_MASK + i] * &bit));
+                if gated {
+                    masked_low += (&self.r[GR_MASK + i] * &bit) * K(1 << i);
+                } else {
+                    self.t.constrain(&(&self.r[GR_MASK + i] * &bit));
+                }
                 lane += bit * K(1 << i);
             }
             self.t.constrain(&lane);
+            if gated {
+                self.t.constrain(&masked_low);
+                self.t.constrain(&(&self.c[GR_ACT] * &self.c[GR_LOW]));
+                let act_id = self.r[GR_ACT_ID].clone();
+                let act = self.c[GR_ACT].clone();
+                self.pull_wire("grind: active", &act_id, [act, Expr::zero()], None);
+            }
         }
         let cap: Vec<Expr> = self.c[SP_CAP..SP_CAP + 9].to_vec();
         keccak_output_part(&mut self.t, self.keccak, "duplex: carried", &prev, 2, &cap, None);
@@ -484,6 +536,80 @@ impl Def<'_> {
         }
     }
 
+    fn root_gated(&mut self) {
+        let child = self.r[MR_CHILD].clone();
+        let node: Vec<Expr> = self.c[..16].to_vec();
+        keccak_output_part(
+            &mut self.t,
+            self.keccak,
+            "root_gated: node",
+            &child,
+            0,
+            &node[..2],
+            None,
+        );
+        keccak_output_part(
+            &mut self.t,
+            self.keccak,
+            "root_gated: node",
+            &child,
+            1,
+            &node[2..],
+            None,
+        );
+        for l in 0..4 {
+            let (id, gate) = (self.ids[l].clone(), self.r[MR_PUSH + l].clone());
+            self.push_wire("root_gated: lane", &id, [self.c[l].clone(), Expr::zero()], Some(&gate));
+        }
+    }
+
+    fn cap_dup(&mut self) {
+        let cap: Vec<Expr> = self.c[..9].to_vec();
+        let prev = self.r[CD_PREV].clone();
+        keccak_output_part(&mut self.t, self.keccak, "cap_dup: in", &prev, 2, &cap, None);
+        for r in 0..4 {
+            let out_req = self.r[CD_OUT + r].clone();
+            let coords = [vec![Expr::constant(self.keccak.outputs[2]), out_req], cap.clone()].concat();
+            self.t.push(format!("cap_dup: out {r}"), coords);
+        }
+    }
+
+    fn stream_bridge(&mut self) {
+        let emit_id = self.r[SB_EMIT_ID].clone();
+        let emit = self.c[SB_EMIT].clone();
+        self.pull_wire("stream_bridge: emit", &emit_id, [emit.clone(), Expr::zero()], None);
+        self.t.push(
+            "stream_bridge: start",
+            vec![
+                self.r[SB_START_CH].clone(),
+                self.r[SB_STREAM].clone(),
+                self.r[SB_SCHEME].clone(),
+                self.r[SB_IS_PARENT].clone(),
+                emit,
+            ],
+        );
+        self.t.pull(
+            "stream_bridge: done",
+            vec![
+                self.r[SB_DONE_CH].clone(),
+                self.r[SB_STREAM].clone(),
+                self.c[SB_DIGEST].clone(),
+                self.c[SB_DIGEST + 1].clone(),
+                self.c[SB_DIGEST + 2].clone(),
+                self.c[SB_DIGEST + 3].clone(),
+            ],
+        );
+        for l in 0..4 {
+            let (id, gate) = (self.ids[l].clone(), self.r[SB_PUSH + l].clone());
+            self.push_wire(
+                "stream_bridge: digest",
+                &id,
+                [self.c[SB_DIGEST + l].clone(), Expr::zero()],
+                Some(&gate),
+            );
+        }
+    }
+
     fn bits(&mut self, depth: usize) {
         let chunks = 128 / depth;
         for b in &self.c[..128] {
@@ -560,9 +686,13 @@ impl Kind {
             Self::InitWire => "init_wire",
             Self::Sponge => "sponge",
             Self::Grind => "grind",
+            Self::GrindGated => "grind_gated",
             Self::Leaf => "leaf",
             Self::Merkle => "merkle",
             Self::Root => "root",
+            Self::RootGated => "root_gated",
+            Self::CapDup => "cap_dup",
+            Self::StreamBridge => "stream_bridge",
             Self::Bits(d) => return format!("bits {d}"),
             Self::Stmt => "stmt",
             Self::Claims => "claims",
@@ -583,9 +713,13 @@ impl Kind {
             Self::InitWire => (10, 5),
             Self::Sponge => (SP_OUT + 2, 15),
             Self::Grind => (GR_BITS + 64, GR_MASK + 64),
+            Self::GrindGated => (GR_ACT + 1, GR_ACT_ID + 1),
             Self::Leaf => (LF_STATE + STATE_LANES, LF_PAD + RATE_LANES),
             Self::Merkle => (21, 3),
             Self::Root => (16, 3),
+            Self::RootGated => (16, 5),
+            Self::CapDup => (9, 5),
+            Self::StreamBridge => (5, 10),
             Self::Bits(d) => (128, 1 + 128 / d + 128),
             Self::Stmt => (16, ST_PARTS + 8),
             Self::Claims => (8, 4),
@@ -598,7 +732,8 @@ impl Kind {
             Self::Mul | Self::Sqr | Self::Lin | Self::Hint => 1,
             Self::Init => 4,
             Self::Dup => 4,
-            Self::Sponge | Self::Grind => 5,
+            Self::RootGated | Self::StreamBridge => 4,
+            Self::Sponge | Self::Grind | Self::GrindGated => 5,
             Self::Leaf => RATE_LANES as u64,
             Self::Bits(d) => (128 / d + 128) as u64,
             _ => 0,
@@ -620,11 +755,15 @@ impl Kind {
             }
             Self::Init => def.init(),
             Self::InitWire => def.init_wire(),
-            Self::Sponge => def.duplex(false),
-            Self::Grind => def.duplex(true),
+            Self::Sponge => def.duplex(false, false),
+            Self::Grind => def.duplex(true, false),
+            Self::GrindGated => def.duplex(true, true),
             Self::Leaf => def.leaf(),
             Self::Merkle => def.merkle(),
             Self::Root => def.root(),
+            Self::RootGated => def.root_gated(),
+            Self::CapDup => def.cap_dup(),
+            Self::StreamBridge => def.stream_bridge(),
             Self::Bits(d) => def.bits(*d),
             Self::Stmt => def.stmt(),
             Self::Claims => def.claims(),

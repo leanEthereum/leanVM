@@ -12,11 +12,12 @@
 use keccak256::STATE_LANES;
 use verifier::{E, K, MerklePath, Proof, RATE_SCALARS};
 
-use super::builder::{Builder, Call, Var};
+use super::builder::{Builder, Call, Var, ZERO};
 use super::tables::{
-    BT_CHUNK, BT_ID, GR_BITS, GR_MASK, IN_IV, IN_OUT, IN_PI, IN_PUSH, IN_REQ, IN_STMT, IW_ID, IW_IV, IW_OUT, IW_PI,
-    IW_REQ, Kind, LF_HAS_PREV, LF_IS_PAD, LF_PAD, LF_PREV, LF_PUSH, LF_REQ, LF_STATE, MK_B, MK_BIT, MK_CHILD, MK_REQ,
-    MK_SIB, MR_CHILD, MR_ID, SP_CAP, SP_OUT, SP_PREV, SP_PUSH, SP_PUSH_OUT, SP_REQ, SP_SLOTS, SP_TAG, SP_USED,
+    BT_CHUNK, BT_ID, CD_OUT, CD_PREV, GR_ACT, GR_ACT_ID, GR_BITS, GR_LOW, GR_MASK, IN_IV, IN_OUT, IN_PI, IN_PUSH,
+    IN_REQ, IN_STMT, IW_ID, IW_IV, IW_OUT, IW_PI, IW_REQ, Kind, LF_HAS_PREV, LF_IS_PAD, LF_PAD, LF_PREV, LF_PUSH,
+    LF_REQ, LF_STATE, MK_B, MK_BIT, MK_CHILD, MK_REQ, MK_SIB, MR_CHILD, MR_ID, MR_PUSH, SP_CAP, SP_OUT, SP_PREV,
+    SP_PUSH, SP_PUSH_OUT, SP_REQ, SP_SLOTS, SP_TAG, SP_USED,
 };
 use crate::programs::common::{PAD_FIRST, PAD_LAST, RATE_LANES};
 
@@ -162,6 +163,8 @@ pub struct Transcript<'s> {
     pending: Vec<Pending>,
     prev: Call,
     ground: Option<Var>,
+    /// Optional boolean wire gating all verifier assertions, grinds, and Merkle root checks on this transcript.
+    active: Option<Var>,
 }
 
 impl<'s> Transcript<'s> {
@@ -192,6 +195,7 @@ impl<'s> Transcript<'s> {
             pending: Vec::new(),
             prev: call,
             ground: None,
+            active: None,
         };
         (tx, public)
     }
@@ -220,7 +224,69 @@ impl<'s> Transcript<'s> {
             pending: Vec::new(),
             prev: call,
             ground: None,
+            active: None,
         }
+    }
+
+    /// Resume a transcript from a cloned capacity state (produced by [`Self::fork_cap_for_rates`]).
+    pub fn resume(source: &'s mut dyn Source, prev: Call, active: Option<Var>) -> Self {
+        Self {
+            source,
+            pending: Vec::new(),
+            prev,
+            ground: None,
+            active,
+        }
+    }
+
+    /// Gate all assertions, grinds, and Merkle root checks of this transcript by boolean wire `active`.
+    pub fn set_active(&mut self, active: Var) {
+        self.active = Some(active);
+    }
+
+    /// Whether the transcript is active in the witness currently being built.
+    pub fn is_active(&self) -> bool {
+        self.active.as_ref().is_none_or(|a| a.value() != ZERO)
+    }
+
+    /// Assert `a == c` (gated by `self.active` if present).
+    pub fn assert_eq(&self, b: &mut Builder, a: &Var, c: &Var, what: &str) {
+        match &self.active {
+            None => b.assert_eq(a, c, what),
+            Some(act) => b.assert_eq_if(act, a, c, what),
+        }
+    }
+
+    /// Assert `v != 0` (gated by `self.active` if present).
+    pub fn assert_nonzero(&self, b: &mut Builder, v: &Var, what: &str) {
+        match &self.active {
+            None => b.assert_nonzero(v, what),
+            Some(act) => b.assert_nonzero_if(act, v, what),
+        }
+    }
+
+    /// Duplicate the current sponge's nine carried capacity lanes onto four fresh request IDs via `CAP_DUP`, so four
+    /// rate-specialized WHIR branches can continue from the exact same Fiat-Shamir state without extra Keccak calls.
+    pub fn fork_cap_for_rates(self, b: &mut Builder) -> [Call; 4] {
+        assert!(self.pending.is_empty(), "fork requires empty pending rate");
+        assert!(self.ground.is_none(), "fork requires no unconsumed grind");
+        let k = b.kind(Kind::CapDup);
+        let row = b.row(k);
+        for l in 0..9 {
+            b.set(k, row, l, self.prev.output[16 + l]);
+        }
+        b.read_full(&self.prev);
+        b.set_reg(k, row, CD_PREV, super::builder::id(self.prev.exponent).0);
+        let base = b.requests.take(4);
+        std::array::from_fn(|r| {
+            let exp = base + r as u64;
+            b.set_reg(k, row, CD_OUT + r, super::builder::id(exp).0);
+            Call {
+                exponent: exp,
+                index: usize::MAX,
+                output: self.prev.output,
+            }
+        })
     }
 
     /// Read a free witness scalar from the source as a `HINT` wire without absorbing it into the sponge.
@@ -282,7 +348,13 @@ impl<'s> Transcript<'s> {
     /// Returns the squeezed challenge, a wire pushed only if read.
     fn duplex(&mut self, b: &mut Builder, grind: bool, bits: u32) -> Option<Var> {
         assert!(self.ground.is_none(), "a grind is followed by a challenge");
-        let k = b.kind(if grind { Kind::Grind } else { Kind::Sponge });
+        let gated = grind && self.active.is_some();
+        let kind = match (grind, gated) {
+            (false, _) => Kind::Sponge,
+            (true, false) => Kind::Grind,
+            (true, true) => Kind::GrindGated,
+        };
+        let k = b.kind(kind);
         let row = b.row(k);
         let mut input = self.prev.output;
         input[..16].fill(0);
@@ -317,10 +389,20 @@ impl<'s> Transcript<'s> {
                 b.set(k, row, GR_BITS + i, pow >> i & 1);
                 b.set_reg(k, row, GR_MASK + i, u64::from(i < bits as usize));
             }
-            b.check(
-                bits >= 64 && pow == 0 || bits < 64 && pow & ((1 << bits) - 1) == 0,
-                "a grinding nonce",
-            );
+            if gated {
+                let low = if bits >= 64 { pow } else { pow & ((1u64 << bits) - 1) };
+                let act = self.active.as_ref().expect("gated implies active");
+                b.set(k, row, GR_LOW, low);
+                b.set(k, row, GR_ACT, act.value().c0);
+                let w = b.wire_of(act);
+                b.read(w, k, row, GR_ACT_ID);
+            }
+            if self.is_active() {
+                b.check(
+                    bits >= 64 && pow == 0 || bits < 64 && pow & ((1 << bits) - 1) == 0,
+                    "a grinding nonce",
+                );
+            }
         }
         self.prev = call;
         let challenge = E::new(call.output[0], call.output[1]);
@@ -330,10 +412,12 @@ impl<'s> Transcript<'s> {
     /// Record whether the proof was read in full and in the protocol's shape: a check on the values alone, since the
     /// circuit reads only what the protocol reads.
     pub fn finish(&self, b: &mut Builder) {
-        b.check(
-            self.source.framed(),
-            "the child's proof is read in full, in the protocol's shape",
-        );
+        if self.is_active() {
+            b.check(
+                self.source.framed(),
+                "the child's proof is read in full, in the protocol's shape",
+            );
+        }
     }
 
     /// The positions of `count` queries into a domain of `2^depth` points, each sample's 128 bits cut into
@@ -383,29 +467,40 @@ impl<'s> Transcript<'s> {
             .map(|(query, path)| {
                 // The circuit hashes the path at the sampled position whatever the opening says; a native verifier
                 // also rejects an opening that names another one.
-                b.check(
-                    path.leaf_index == query.position.value().c0,
-                    "a Merkle opening's position",
-                );
+                if self.is_active() {
+                    b.check(
+                        path.leaf_index == query.position.value().c0,
+                        "a Merkle opening's position",
+                    );
+                }
                 let (leaf, mut node) = hash_leaf(b, &path.leaf);
                 for (level, sibling) in path.siblings.iter().enumerate() {
                     node = merkle_level(b, &node, sibling, &query.bits[level]);
                 }
-                let k = b.kind(Kind::Root);
-                let row = b.row(k);
-                b.read_wide(&node);
-                for (l, &lane) in node.output[..16].iter().enumerate() {
-                    b.set(k, row, l, lane);
-                }
-                b.set_reg(k, row, MR_CHILD, super::builder::id(node.exponent).0);
-                for (h, half) in root.iter().enumerate() {
-                    let w = b.wire_of(half);
-                    b.read(w, k, row, MR_ID + h);
-                    let v = half.value();
-                    b.check(
-                        v.c0 == node.output[2 * h] && v.c1 == node.output[2 * h + 1],
-                        "a Merkle root",
-                    );
+                if let Some(act) = &self.active {
+                    let top_lanes = digest_of_call(b, &node);
+                    let y = E::new(0, 1);
+                    let top0 = top_lanes[0].clone() + top_lanes[1].scale(y);
+                    let top1 = top_lanes[2].clone() + top_lanes[3].scale(y);
+                    b.assert_eq_if(act, &top0, &root[0], "a Merkle root");
+                    b.assert_eq_if(act, &top1, &root[1], "a Merkle root");
+                } else {
+                    let k = b.kind(Kind::Root);
+                    let row = b.row(k);
+                    b.read_wide(&node);
+                    for (l, &lane) in node.output[..16].iter().enumerate() {
+                        b.set(k, row, l, lane);
+                    }
+                    b.set_reg(k, row, MR_CHILD, super::builder::id(node.exponent).0);
+                    for (h, half) in root.iter().enumerate() {
+                        let w = b.wire_of(half);
+                        b.read(w, k, row, MR_ID + h);
+                        let v = half.value();
+                        b.check(
+                            v.c0 == node.output[2 * h] && v.c1 == node.output[2 * h + 1],
+                            "a Merkle root",
+                        );
+                    }
                 }
                 leaf
             })
@@ -415,9 +510,21 @@ impl<'s> Transcript<'s> {
     }
 }
 
+/// Read the four 64-bit digest lanes of a Keccak `call` as `K`-embedded wires via `ROOT_GATED`.
+pub(super) fn digest_of_call(b: &mut Builder, call: &Call) -> [Var; 4] {
+    let k = b.kind(Kind::RootGated);
+    let row = b.row(k);
+    b.read_wide(call);
+    for (l, &lane) in call.output[..16].iter().enumerate() {
+        b.set(k, row, l, lane);
+    }
+    b.set_reg(k, row, MR_CHILD, super::builder::id(call.exponent).0);
+    std::array::from_fn(|l| b.produce(k, row, l as u64, E::new(call.output[l], 0), Some(MR_PUSH + l)))
+}
+
 /// Keccak-256 of a leaf's words: a `LEAF` row per block, its data lanes pushed as wires.
 /// Returns the words and the last block's call, whose first four output lanes are the digest.
-fn hash_leaf(b: &mut Builder, words: &[K]) -> (Vec<Var>, Call) {
+pub(super) fn hash_leaf(b: &mut Builder, words: &[K]) -> (Vec<Var>, Call) {
     let blocks = words.len() / RATE_LANES + 1;
     let tail = words.len() - (blocks - 1) * RATE_LANES;
     let k = b.kind(Kind::Leaf);
