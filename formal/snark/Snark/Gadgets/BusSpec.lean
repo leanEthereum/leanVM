@@ -14,7 +14,7 @@ public import Snark.Compiler.Ood
 public import Iop.RoundByRound.SpecRules.Leaves
 public import Snark.Gadgets.BusDoom
 public import Snark.Bridges.ToArkLib.SumcheckRound
-public import Snark.M3.Instance
+public import Snark.M3.Seams
 
 /-!
 # Building blocks with doom on a relation
@@ -454,7 +454,8 @@ end Sumcheck
 
 section FirstWord
 
-variable {I : M3Instance} {X : Type} {d : ℕ} (Φ : SumcheckRound.Family E X (TheOracle I) Unit d)
+variable {I : M3.Generic.OracleInstance} {X : Type} {d : ℕ}
+  (Φ : SumcheckRound.Family E X (TheOracle I) Unit d)
   (cands : Word → Set (∀ i, TheOracle I i))
 
 /-- What the wire's sumcheck gives from stage `j`, on the first word's candidates. -/

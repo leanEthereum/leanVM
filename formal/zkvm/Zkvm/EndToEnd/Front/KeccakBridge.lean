@@ -32,7 +32,7 @@ and 64 bit-slice claims of `q_keccak` for ring switching.
 **The doom carried in.** After the table sumcheck and the public input, no candidate satisfies the
 program's claims read on it (`WireHolds`: an output lane's claim on the derived column, the
 second segment of the committed middle state; every other claim on the stack) and the Keccak
-predicate at the table sumcheck's point `pt` (`M3Instance.auxAt`), the output lanes' claims being
+predicate at the table sumcheck's point `pt` (`M3Instance.auxAt`, the Keccak region's `Staged.atPoint`), the output lanes' claims being
 at `pt`'s low `τ_KECCAK` coordinates (`OutLanesAt`). `tablePost_pubPre` reads the table seam so.
 
 **The bridge.** Once the program's check on the lanes passes, `inst` is `pt`'s low coordinates
@@ -455,7 +455,7 @@ theorem outLane_mem_tableOut (st : SumcheckRound.Stmt (Data (leanIsaInstance pro
     rw [Equiv.symm_apply_apply]
     rfl
   · rw [hk]
-    simp only [TableSumcheck.finalClaim, k, Equiv.symm_apply_apply, M3Instance.lowPoint,
+    simp only [TableSumcheck.finalClaim, k, Equiv.symm_apply_apply, M3.Generic.Instance.lowPoint,
       Vector.toList_cast, Vector.toList_take]
     rfl
 

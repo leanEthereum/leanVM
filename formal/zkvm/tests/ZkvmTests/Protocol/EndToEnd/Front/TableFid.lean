@@ -155,7 +155,7 @@ def prog4 : LeanIsaProgram := ⟨2, by decide, fun _ ↦ .xor 0 0 0⟩
 def s₁ : Sizes := ⟨16, by decide, ![2 ^ 16, 2 ^ 3, 2 ^ 16, 2 ^ 4, 2 ^ 16, 2 ^ 16]⟩
 
 /-- The instance at the test's sizes. -/
-abbrev I₁ : M3Instance := leanIsaInstance prog4 s₁
+abbrev I₁ : M3.Generic.OracleInstance := leanIsaWith prog4 s₁ (some (keccakRegion prog4 s₁))
 
 /-! ## Flushes and constraints at values in `E` -/
 

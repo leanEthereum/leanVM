@@ -53,7 +53,7 @@ Written from the specification.
 
 namespace Snark
 
-open LeanVM.Parameters CompPoly OracleComp OracleSpec Iop
+open LeanVM.Parameters CompPoly OracleComp OracleSpec Iop M3.Generic
 open scoped NNReal ENNReal
 
 @[expose] public section
@@ -94,7 +94,7 @@ theorem eval₂Mle_linePoint {n : ℕ} (hn : 0 < n) (q : CMlPolynomialEval K n) 
 
 /-! ## Values, check and claims -/
 
-variable (I : M3Instance)
+variable (I : OracleInstance)
 
 /-- The value of a public line at the challenge `r`: the line through the statement's two
 cells, `(1 + r)·cell0 + r·cell1`. -/
@@ -214,10 +214,10 @@ private theorem mem_pooled (s : I.Stmt × TableOut I) (r : E) (c : ColumnClaim I
 
 /-- A line's claim holds of the stack exactly when the line through the stack's two cells,
 evaluated at `r`, is the line through the statement's. -/
-private theorem lineClaim_holds_iff (q : Column I.μ) (r : E) (l : PublicLine I.toShape) :
+private theorem lineClaim_holds_iff (q : I.O) (r : E) (l : PublicLine I.toShape) :
     (lineClaim I r l).Holds q ↔
-      (1 - r) * ofK ((I.column q l.col).values.get ⟨0, Nat.two_pow_pos _⟩) +
-          r * ofK ((I.column q l.col).values.get ⟨1, Nat.one_lt_two_pow l.pos.ne'⟩) =
+      (1 - r) * ofK ((I.cols q l.col).values.get ⟨0, Nat.two_pow_pos _⟩) +
+          r * ofK ((I.cols q l.col).values.get ⟨1, Nat.one_lt_two_pow l.pos.ne'⟩) =
         (1 + r) * ofK l.cell0 + r * ofK l.cell1 := by
   unfold ColumnClaim.Holds lineClaim
   rw [eval₂Mle_linePoint l.pos]

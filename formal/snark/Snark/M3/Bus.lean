@@ -62,7 +62,7 @@ The phase (the verifier program is `verifyBusBalance`, its soundness `Snark.M3.B
 The grand-product argument carries the constraint polynomials of the tables as *riders*, tables
 whose extension must vanish at the final point (`riders`): that is how the zerocheck of §5.5 is
 paid inside the bus phase (`ζ` is drawn after the stack is committed). One more rider, on no
-variable, is zero exactly when the public lines and the Keccak predicate hold of the statement and
+variable, is zero exactly when the public lines and the auxiliary predicate hold of the statement and
 the stack (`linesRider`): the predicates the grand-product argument does not touch travel through
 it this way.
 
@@ -76,9 +76,9 @@ its layouts (`crates/lean_vm_core/src/leaf.rs`; the verifier's own call,
 `leaf.rs` at `a386121f`, is removed at `127510d1`).
 
 The honest prover's messages are complete (`Bus.challenge_honest`, `Bus.roots_honest`, `Bus.values_honest`), from `Seam.commitHonest` to `Seam.bus`: on a stack
-satisfying `M3Holds` with honest padding rows (their leaves `1`), the products of the push and
+satisfying `Holds` with honest padding rows (their leaves `1`), the products of the push and
 pull sides agree at every `(α, β)` (balance is a permutation), the count root is nonzero (counts
-are nonzero), every rider is zero (constraints vanish, lines and Keccak predicate hold), and at
+are nonzero), every rider is zero (constraints vanish, lines and auxiliary predicate hold), and at
 the end the honest values make every claim true and the forms sum to the totals.
 
 Written from the specification; the layout and its tie order, the count blocks and the order of
@@ -90,14 +90,14 @@ the leaves, the decomposition), the verifier
 
 namespace Snark
 
-open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval OracleComp OracleSpec Iop
+open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval OracleComp OracleSpec Iop M3.Generic
 open scoped NNReal
 
 @[expose] public section
 
 namespace Bus
 
-variable (I : M3Instance)
+variable (I : OracleInstance)
 
 /-! ## Blocks of leaves -/
 
@@ -125,10 +125,10 @@ abbrev flushPolys (j : Fin I.ntab) (f : Fin (I.flushes j).length) :
 coordinates, or the flush's polynomials on the table's row. A count column's tuple, its cell then
 zeros, is the deployed verifier's count block; no definition reads it, since a count leaf is the
 cell itself. -/
-def Source.tuple (q : Column I.μ) : (src : Source I) → Fin (2 ^ src.κ) → Vector K I.w
+def Source.tuple (q : I.O) : (src : Source I) → Fin (2 ^ src.κ) → Vector K I.w
   | .boundary b, x => b.coords.map fun co ↦ I.coordCell q co x
   | .flush j f, x => (flushPolys j f).map fun P ↦ P.eval (I.row q j x)
-  | .count j c, x => Vector.ofFn fun i ↦ if i.val = 0 then (I.column q ⟨j, c⟩).values.get x else 0
+  | .count j c, x => Vector.ofFn fun i ↦ if i.val = 0 then (I.cols q ⟨j, c⟩).values.get x else 0
 
 /-- `[x ≥ rows j]`: `1` on a padding row of table `j`, `0` on an executed row. -/
 def padInd (j : Fin I.ntab) (x : Fin (2 ^ I.τ j)) : E := if I.rows j ≤ x.val then 1 else 0
@@ -140,11 +140,11 @@ def padTuple (j : Fin I.ntab) (f : Fin (I.flushes j).length) : Vector K I.w :=
 /-- A block's leaf at row `x` (§5.4, the leaves `L_b`): on an executed row, `φ(x) = β − π_α(t)` for
 the row's tuple `t`, or the count cell; on a padding row of a table, `φ(x) + 1 − φ(p)` with `p` the
 public padding row, whatever the row holds, so `1` on an honest one. -/
-def Source.leaf (α : Fin I.w → E) (β : E) (q : Column I.μ) : (src : Source I) → Fin (2 ^ src.κ) → E
+def Source.leaf (α : Fin I.w → E) (β : E) (q : I.O) : (src : Source I) → Fin (2 ^ src.κ) → E
   | .boundary b, x => β - fingerprint α ((Source.boundary b).tuple q x)
   | .flush j f, x => β - fingerprint α ((Source.flush j f).tuple q x) +
     padInd j x * (1 - (β - fingerprint α (padTuple j f)))
-  | .count j c, x => ofK ((I.column q ⟨j, c⟩).values.get x) +
+  | .count j c, x => ofK ((I.cols q ⟨j, c⟩).values.get x) +
     padInd j x * (1 - ofK (I.padRow j c))
 
 variable (I)
@@ -205,12 +205,12 @@ def blocks (k : Fin 3) : Blocks where
   descending := sorted_antitone I k
 
 /-- A side's blocks' leaves, one table per block. -/
-def tables (k : Fin 3) (α : Fin I.w → E) (β : E) (q : Column I.μ) : (blocks I k).Tables E :=
+def tables (k : Fin 3) (α : Fin I.w → E) (β : E) (q : I.O) : (blocks I k).Tables E :=
   fun b ↦ Vector.ofFn (((sorted I k)[b]).leaf α β q)
 
 /-- A side's leaf stack: its blocks stacked largest first at aligned offsets, padded with `1`,
 on the push side's depth `μ_bus`. -/
-def sideLeaves (k : Fin 3) (α : Fin I.w → E) (β : E) (q : Column I.μ) :
+def sideLeaves (k : Fin 3) (α : Fin I.w → E) (β : E) (q : I.O) :
     CMlPolynomialEval E I.μBus :=
   (blocks I k).stackAt (tables I k α β q) I.μBus 1
 
@@ -233,22 +233,22 @@ structure Conditions : Prop where
 end Bus
 
 /-- The push side's leaf stack (§5.3, §5.4). -/
-abbrev pushLeaves (I : M3Instance) (α : Fin I.w → E) (β : E) (q : Column I.μ) :
+abbrev pushLeaves (I : OracleInstance) (α : Fin I.w → E) (β : E) (q : I.O) :
     CMlPolynomialEval E I.μBus :=
   Bus.sideLeaves I 0 α β q
 
 /-- The pull side's leaf stack. -/
-abbrev pullLeaves (I : M3Instance) (α : Fin I.w → E) (β : E) (q : Column I.μ) :
+abbrev pullLeaves (I : OracleInstance) (α : Fin I.w → E) (β : E) (q : I.O) :
     CMlPolynomialEval E I.μBus :=
   Bus.sideLeaves I 1 α β q
 
 /-- The count side's leaf stack: the tables' count columns, padded with `1`. -/
-abbrev countLeaves (I : M3Instance) (q : Column I.μ) : CMlPolynomialEval E I.μBus :=
+abbrev countLeaves (I : OracleInstance) (q : I.O) : CMlPolynomialEval E I.μBus :=
   Bus.sideLeaves I 2 0 0 q
 
 namespace Bus
 
-variable (I : M3Instance)
+variable (I : OracleInstance)
 
 /-! ## The layouts fit -/
 
@@ -387,10 +387,10 @@ variable {I}
 
 /-- The extension at a point of a boundary block of one of its coordinates: a constant is itself,
 a known column its extension, a committed column its extension read off the stack. -/
-def coordEval (q : Column I.μ) {κ : ℕ} : Coord I.toShape κ → Vector E κ → E
+def coordEval (q : I.O) {κ : ℕ} : Coord I.toShape κ → Vector E κ → E
   | .const c, _ => ofK c
   | .known col, z => eval₂Mle col.values (algebraMap K E) z
-  | .committed c h, z => eval₂Mle (I.column q c).values (algebraMap K E) (Vector.cast h.symm z)
+  | .committed c h, z => eval₂Mle (I.cols q c).values (algebraMap K E) (Vector.cast h.symm z)
 
 /-- The extension at `z` of `[x ≥ n]` on the cube of `z`'s length: `pad_n(z)` (Lemma
 `lem:suffix`). -/
@@ -408,7 +408,7 @@ def Source.padTerm (α : Fin I.w → E) (β : E) : (src : Source I) → Vector E
 /-- The extension of a block's leaves at a point of the block, as the verifier writes it:
 `β − Σ_i α_i·c̃_i(z)` with `c̃_i` the extension of coordinate `i`, or a count column's
 extension, plus a table block's padding term. -/
-def Source.leafEval (α : Fin I.w → E) (β : E) (q : Column I.μ) :
+def Source.leafEval (α : Fin I.w → E) (β : E) (q : I.O) :
     (src : Source I) → Vector E src.κ → E
   | .boundary b, z =>
     let w := fingerprintWeights α
@@ -417,7 +417,7 @@ def Source.leafEval (α : Fin I.w → E) (β : E) (q : Column I.μ) :
     let w := fingerprintWeights α
     β - ∑ i : Fin I.w, w[i.val] * evalMle (I.virtualTable q j (flushPolys j f)[i]) z +
       (Source.flush j f).padTerm α β z
-  | .count j c, z => eval₂Mle (I.column q ⟨j, c⟩).values (algebraMap K E) z +
+  | .count j c, z => eval₂Mle (I.cols q ⟨j, c⟩).values (algebraMap K E) z +
     (Source.count j c).padTerm α β z
 
 /-- The extension of `a + [x ≥ n]·c` is `ã + c·pad_n`. -/
@@ -444,7 +444,7 @@ private theorem evalMle_affine {n : ℕ} (β : E) (w : Fin I.w → E) (g : Fin I
   rw [h1, mul_one]
 
 /-- A boundary coordinate's column, lifted to `E`, has the extension `coordEval`. -/
-private theorem evalMle_coordCell (q : Column I.μ) {κ : ℕ} (co : Coord I.toShape κ)
+private theorem evalMle_coordCell (q : I.O) {κ : ℕ} (co : Coord I.toShape κ)
     (z : Vector E κ) :
     evalMle (Vector.ofFn fun x ↦ ofK (I.coordCell q co x)) z = coordEval q co z := by
   cases co with
@@ -459,14 +459,14 @@ private theorem evalMle_coordCell (q : Column I.μ) {κ : ℕ} (co : Coord I.toS
   | committed c h =>
     have ht : (Vector.ofFn fun x ↦ ofK (I.coordCell q (.committed c h) x)) =
         Vector.cast (congrArg (2 ^ ·) h)
-          (CMlPolynomialEval.map (algebraMap K E) (I.column q c).values) :=
+          (CMlPolynomialEval.map (algebraMap K E) (I.cols q c).values) :=
       Vector.ext fun i hi ↦ by
         simp [M3.Generic.Instance.coordCell, CMlPolynomialEval.map, Extension.Ext.algebraMap_eq_ofBase,
           Vector.get_eq_getElem]
     rw [ht, coordEval, eval₂Mle, ← evalMle_cast h _ (Vector.cast h.symm z), Vector.cast_cast,
       Vector.cast_rfl]
 
-private theorem evalMle_leaf_boundary (α : Fin I.w → E) (β : E) (q : Column I.μ)
+private theorem evalMle_leaf_boundary (α : Fin I.w → E) (β : E) (q : I.O)
     (b : BoundaryBlock I.toShape I.w) (z : Vector E b.κ) :
     evalMle (n := b.κ) (Vector.ofFn ((Source.boundary b).leaf α β q)) z =
       β - ∑ i : Fin I.w, (fingerprintWeights α)[i.val] * coordEval q b.coords[i] z := by
@@ -481,7 +481,7 @@ private theorem evalMle_leaf_boundary (α : Fin I.w → E) (β : E) (q : Column 
   rw [ht, evalMle_affine]
   exact congrArg (β - ·) (Finset.sum_congr rfl fun i _ ↦ by rw [evalMle_coordCell])
 
-private theorem evalMle_leaf_flush (α : Fin I.w → E) (β : E) (q : Column I.μ) (j : Fin I.ntab)
+private theorem evalMle_leaf_flush (α : Fin I.w → E) (β : E) (q : I.O) (j : Fin I.ntab)
     (f : Fin (I.flushes j).length) (z : Vector E (I.τ j)) :
     evalMle (n := I.τ j) (Vector.ofFn ((Source.flush j f).leaf α β q)) z =
       β - ∑ i : Fin I.w,
@@ -500,20 +500,20 @@ private theorem evalMle_leaf_flush (α : Fin I.w → E) (β : E) (q : Column I.�
   rw [ht, evalMle_affine]
   rfl
 
-private theorem evalMle_leaf_count (α : Fin I.w → E) (β : E) (q : Column I.μ) (j : Fin I.ntab)
+private theorem evalMle_leaf_count (α : Fin I.w → E) (β : E) (q : I.O) (j : Fin I.ntab)
     (c : Fin (I.width j)) (z : Vector E (I.τ j)) :
     evalMle (n := I.τ j) (Vector.ofFn ((Source.count j c).leaf α β q)) z =
-      eval₂Mle (I.column q ⟨j, c⟩).values (algebraMap K E) z +
+      eval₂Mle (I.cols q ⟨j, c⟩).values (algebraMap K E) z +
         (Source.count j c).padTerm α β z := by
   show evalMle (Vector.ofFn fun x : Fin (2 ^ I.τ j) ↦
-    ofK ((I.column q ⟨j, c⟩).values.get x) +
+    ofK ((I.cols q ⟨j, c⟩).values.get x) +
       (if I.rows j ≤ x.val then (1 : E) else 0) * (1 - ofK (I.padRow j c))) z = _
   refine (evalMle_add_padInd _ _ _ z).trans (congrArg (· + _) ?_)
   refine congrArg (evalMle · z) (Vector.ext fun i hi ↦ ?_)
   simp [CMlPolynomialEval.map, Extension.Ext.algebraMap_eq_ofBase, Vector.get_eq_getElem]
 
 /-- A block's leaves have the extension `leafEval`. -/
-private theorem Source.evalMle_leaf (α : Fin I.w → E) (β : E) (q : Column I.μ) (src : Source I)
+private theorem Source.evalMle_leaf (α : Fin I.w → E) (β : E) (q : I.O) (src : Source I)
     (z : Vector E src.κ) :
     evalMle (Vector.ofFn (src.leaf α β q)) z = src.leafEval α β q z := by
   cases src with
@@ -524,13 +524,13 @@ private theorem Source.evalMle_leaf (α : Fin I.w → E) (β : E) (q : Column I.
 /-! ## The products of the sides -/
 
 /-- The tuple flush `f` of table `j` emits on row `x`. -/
-def flushTuple (q : Column I.μ) (j : Fin I.ntab) (f : Fin (I.flushes j).length)
+def flushTuple (q : I.O) (j : Fin I.ntab) (f : Fin (I.flushes j).length)
     (x : Fin (2 ^ I.τ j)) : Vector K I.w :=
   (flushPolys j f).map fun P ↦ P.eval (I.row q j x)
 
 /-- The tuples a block puts on the bus: every row of a boundary block, the executed rows of a
 flush; none for a count column, whose leaves are its cells. -/
-def Source.busTuples (q : Column I.μ) : Source I → List (Vector K I.w)
+def Source.busTuples (q : I.O) : Source I → List (Vector K I.w)
   | .boundary b => (List.finRange (2 ^ b.κ)).map fun x ↦ b.coords.map fun co ↦ I.coordCell q co x
   | .flush j f => (I.executed j).map (flushTuple q j f)
   | .count _ _ => []
@@ -541,23 +541,23 @@ def padRows (j : Fin I.ntab) : List (Fin (2 ^ I.τ j)) :=
 
 /-- A flush block's padding row `x` against the public padding row: `t − t(p)` slot by slot, `t`
 the row's tuple; its leaf is `1 − π_α(t − t(p))` (Proposition `prop:pad`). -/
-def padDiff (q : Column I.μ) (j : Fin I.ntab) (f : Fin (I.flushes j).length)
+def padDiff (q : I.O) (j : Fin I.ntab) (f : Fin (I.flushes j).length)
     (x : Fin (2 ^ I.τ j)) : Vector K I.w :=
   Vector.ofFn fun i ↦ (flushTuple q j f x)[i] - (padTuple j f)[i]
 
 /-- A flush block's padding rows, as their differences with the public padding row. -/
-def Source.padTuples (q : Column I.μ) : Source I → List (Vector K I.w)
+def Source.padTuples (q : I.O) : Source I → List (Vector K I.w)
   | .flush j f => (padRows j).map (padDiff q j f)
   | _ => []
 
 variable (I)
 
 /-- The tuples of a push or pull side, block by block. -/
-def sideTuples (q : Column I.μ) (s : Side) : List (Vector K I.w) :=
+def sideTuples (q : I.O) (s : Side) : List (Vector K I.w) :=
   (sideSources I s).flatMap (·.busTuples q)
 
 /-- The padding rows' differences of a push or pull side, block by block. -/
-def sidePadTuples (q : Column I.μ) (s : Side) : List (Vector K I.w) :=
+def sidePadTuples (q : I.O) (s : Side) : List (Vector K I.w) :=
   (sideSources I s).flatMap (·.padTuples q)
 
 variable {I}
@@ -602,7 +602,7 @@ private theorem length_rows (j : Fin I.ntab) :
   exact h.symm
 
 /-- A side's tuples, block by block, are its boundary tuples followed by its flushes'. -/
-private theorem sideTuples_eq (q : Column I.μ) (s : Side) :
+private theorem sideTuples_eq (q : I.O) (s : Side) :
     sideTuples I q s = I.boundaryTuples q s ++ I.flushTuples q s := by
   rw [sideTuples, sideSources, List.flatMap_append, List.flatMap_map, List.flatMap_assoc]
   congr 1
@@ -612,13 +612,13 @@ private theorem sideTuples_eq (q : Column I.μ) (s : Side) :
   rfl
 
 /-- The tuples of a side's blocks are the side's tuples of the instance, in another order. -/
-theorem sideTuples_perm (q : Column I.μ) (s : Side) : (sideTuples I q s).Perm (I.tuples q s) := by
+theorem sideTuples_perm (q : I.O) (s : Side) : (sideTuples I q s).Perm (I.tuples q s) := by
   rw [sideTuples_eq]
   exact List.perm_append_comm
 
 /-- The product of a side's leaf stack is the product, block by block, of its blocks' leaves:
 the pad is `1`. -/
-theorem prod_sideLeaves (k : Fin 3) (α : Fin I.w → E) (β : E) (q : Column I.μ)
+theorem prod_sideLeaves (k : Fin 3) (α : Fin I.w → E) (β : E) (q : I.O)
     (hfit : (blocks I k).total ≤ 2 ^ I.μBus) :
     ∏ x : Fin (2 ^ I.μBus), (sideLeaves I k α β q)[x] =
       ((sources I k).map fun src ↦ ∏ y, src.leaf α β q y).prod := by
@@ -627,7 +627,7 @@ theorem prod_sideLeaves (k : Fin 3) (α : Fin I.w → E) (β : E) (q : Column I.
     ← Fin.prod_univ_fun_getElem]
   exact Finset.prod_congr rfl fun b _ ↦ Finset.prod_congr rfl fun y _ ↦ Vector.getElem_ofFn ..
 
-private theorem prod_leaf_boundary (α : Fin I.w → E) (β : E) (q : Column I.μ)
+private theorem prod_leaf_boundary (α : Fin I.w → E) (β : E) (q : I.O)
     (b : BoundaryBlock I.toShape I.w) :
     ∏ y : Fin (2 ^ b.κ), (β - fingerprint α (b.coords.map fun co ↦ I.coordCell q co y)) =
       (((List.finRange (2 ^ b.κ)).map fun x ↦ b.coords.map fun co ↦ I.coordCell q co x).map
@@ -636,7 +636,7 @@ private theorem prod_leaf_boundary (α : Fin I.w → E) (β : E) (q : Column I.�
   rw [Fin.prod_univ_def, List.map_map, List.map_nil, List.prod_nil, mul_one]
   rfl
 
-private theorem prod_leaf_flush (α : Fin I.w → E) (β : E) (q : Column I.μ) (j : Fin I.ntab)
+private theorem prod_leaf_flush (α : Fin I.w → E) (β : E) (q : I.O) (j : Fin I.ntab)
     (f : Fin (I.flushes j).length) :
     ∏ y : Fin (2 ^ I.τ j), (β - fingerprint α (flushTuple q j f y) +
         padInd j y * (1 - (β - fingerprint α (padTuple j f)))) =
@@ -655,7 +655,7 @@ private theorem prod_leaf_flush (α : Fin I.w → E) (β : E) (q : Column I.μ) 
 /-- A block of a push or pull side multiplies `β − π_α(t)` over its tuples on the bus and
 `1 − π_α(d)` over its padding rows' differences `d`. -/
 private theorem prod_leaf_of_mem_sideSources {s : Side} {src : Source I}
-    (hs : src ∈ sideSources I s) (α : Fin I.w → E) (β : E) (q : Column I.μ) :
+    (hs : src ∈ sideSources I s) (α : Fin I.w → E) (β : E) (q : I.O) :
     ∏ y, src.leaf α β q y = ((src.busTuples q).map fun t ↦ β - fingerprint α t).prod *
       ((src.padTuples q).map fun d ↦ 1 - fingerprint α d).prod := by
   cases src with
@@ -666,7 +666,7 @@ private theorem prod_leaf_of_mem_sideSources {s : Side} {src : Source I}
 /-- The product of a push or pull side's leaves is the side's product at `(α, β)` (§5.2) times
 the product of its padding leaves (Proposition `prop:pad`). -/
 theorem prod_sideLeaves_eq {k : Fin 3} {s : Side} (hk : sources I k = sideSources I s)
-    (α : Fin I.w → E) (β : E) (q : Column I.μ) (hfit : (blocks I k).total ≤ 2 ^ I.μBus) :
+    (α : Fin I.w → E) (β : E) (q : I.O) (hfit : (blocks I k).total ≤ 2 ^ I.μBus) :
     ∏ x : Fin (2 ^ I.μBus), (sideLeaves I k α β q)[x] =
       sideProduct α β (I.tuples q s) * padProduct α (sidePadTuples I q s) := by
   rw [prod_sideLeaves k α β q hfit, hk, sideProduct,
@@ -677,19 +677,19 @@ theorem prod_sideLeaves_eq {k : Fin 3} {s : Side} (hk : sources I k = sideSource
     prod_leaf_of_mem_sideSources hs α β q)
 
 /-- The product of the push side's leaves. -/
-theorem prod_pushLeaves (α : Fin I.w → E) (β : E) (q : Column I.μ) :
+theorem prod_pushLeaves (α : Fin I.w → E) (β : E) (q : I.O) :
     ∏ x : Fin (2 ^ I.μBus), (pushLeaves I α β q)[x] =
       sideProduct α β (I.tuples q .push) * padProduct α (sidePadTuples I q .push) :=
   prod_sideLeaves_eq rfl α β q (push_fits I)
 
 /-- The product of the pull side's leaves. -/
-theorem prod_pullLeaves (h : Conditions I) (α : Fin I.w → E) (β : E) (q : Column I.μ) :
+theorem prod_pullLeaves (h : Conditions I) (α : Fin I.w → E) (β : E) (q : I.O) :
     ∏ x : Fin (2 ^ I.μBus), (pullLeaves I α β q)[x] =
       sideProduct α β (I.tuples q .pull) * padProduct α (sidePadTuples I q .pull) :=
   prod_sideLeaves_eq rfl α β q (h.fits 1)
 
 /-- With honest padding rows, every padding leaf is `1`. -/
-theorem padProduct_of_honest {q : Column I.μ} (hp : I.PaddingHonest q) (α : Fin I.w → E)
+theorem padProduct_of_honest {q : I.O} (hp : I.PaddingHonest q) (α : Fin I.w → E)
     (s : Side) : padProduct α (sidePadTuples I q s) = 1 := by
   rw [padProduct, sidePadTuples, Multiset.map_coe, Multiset.prod_coe]
   refine List.prod_eq_one fun e he ↦ ?_
@@ -708,7 +708,7 @@ theorem padProduct_of_honest {q : Column I.μ} (hp : I.PaddingHonest q) (α : Fi
 
 /-- A push or pull side has as many tuples and padding tuples as leaves. -/
 theorem length_side {k : Fin 3} {s : Side} (hk : sources I k = sideSources I s)
-    (q : Column I.μ) :
+    (q : I.O) :
     (sidePadTuples I q s).length + (I.tuples q s).length = leafCount I k := by
   rw [← (sideTuples_perm q s).length_eq, sidePadTuples, sideTuples, List.length_flatMap,
     List.length_flatMap, ← List.sum_map_add, leafCount, hk]
@@ -726,7 +726,7 @@ theorem length_side {k : Fin 3} {s : Side} (hk : sources I k = sideSources I s)
 
 /-- The count side's product is zero when an executed count cell is (§6.2): a nonzero count root
 makes every executed count cell nonzero. -/
-theorem countsNonzero_of_prod (h : Conditions I) (α : Fin I.w → E) (β : E) (q : Column I.μ)
+theorem countsNonzero_of_prod (h : Conditions I) (α : Fin I.w → E) (β : E) (q : I.O)
     (hnz : ∏ x : Fin (2 ^ I.μBus), (sideLeaves I 2 α β q)[x] ≠ 0) : I.CountsNonzero q := by
   rw [prod_sideLeaves 2 α β q (h.fits 2)] at hnz
   intro j c hc x hx h0
@@ -735,13 +735,13 @@ theorem countsNonzero_of_prod (h : Conditions I) (α : Fin I.w → E) (β : E) (
   · change _ ∈ countSources I
     simp only [countSources, List.mem_flatMap, List.mem_finRange, true_and, List.mem_map]
     exact ⟨j, c, hc, rfl⟩
-  · change ofK ((I.column q ⟨j, c⟩).values.get x) + padInd j x * (1 - ofK (I.padRow j c)) = 0
+  · change ofK ((I.cols q ⟨j, c⟩).values.get x) + padInd j x * (1 - ofK (I.padRow j c)) = 0
     have hi : padInd j x = 0 := by simp [padInd, Nat.not_le.mpr hx]
     rw [h0, hi, zero_mul, add_zero]
     exact _root_.map_zero (algebraMap K E)
 
 /-- With honest padding rows and nonzero executed counts, the count side's product is nonzero. -/
-theorem prod_countLeaves_ne_zero (h : Conditions I) (α : Fin I.w → E) (β : E) {q : Column I.μ}
+theorem prod_countLeaves_ne_zero (h : Conditions I) (α : Fin I.w → E) (β : E) {q : I.O}
     (hp : I.PaddingHonest q) (hn : I.CountsNonzero q) :
     ∏ x : Fin (2 ^ I.μBus), (sideLeaves I 2 α β q)[x] ≠ 0 := by
   rw [prod_sideLeaves 2 α β q (h.fits 2)]
@@ -751,10 +751,10 @@ theorem prod_countLeaves_ne_zero (h : Conditions I) (α : Fin I.w → E) (β : E
   simp only [countSources, List.mem_flatMap, List.mem_finRange, true_and, List.mem_map] at hs
   obtain ⟨j, c, hc, rfl⟩ := hs
   obtain ⟨x, -, hx⟩ := Finset.prod_eq_zero_iff.mp h0
-  change ofK ((I.column q ⟨j, c⟩).values.get x) + padInd j x * (1 - ofK (I.padRow j c)) = 0
+  change ofK ((I.cols q ⟨j, c⟩).values.get x) + padInd j x * (1 - ofK (I.padRow j c)) = 0
     at hx
   by_cases hr : I.rows j ≤ x.val
-  · have hcell : (I.column q ⟨j, c⟩).values.get x = I.padRow j c :=
+  · have hcell : (I.cols q ⟨j, c⟩).values.get x = I.padRow j c :=
       congrFun (hp j x hr) c
     have hi : padInd j x = 1 := by simp [padInd, hr]
     rw [hcell, hi, one_mul, add_sub_cancel] at hx
@@ -770,16 +770,16 @@ variable (I)
 
 /-- The constraints of the tables that fit in the leaf stacks' depth, as riders: each its
 virtual table, which must vanish at the final point. -/
-def constraintRiders (q : Column I.μ) : List (Σ τ : Fin (I.μBus + 1), CMlPolynomialEval E τ) :=
+def constraintRiders (q : I.O) : List (Σ τ : Fin (I.μBus + 1), CMlPolynomialEval E τ) :=
   (List.finRange I.ntab).flatMap fun j ↦
     if hj : I.τ j ≤ I.μBus then
       (I.constraints j).map fun C ↦ ⟨⟨I.τ j, Nat.lt_succ_of_le hj⟩, I.virtualTable q j C⟩
     else []
 
-/-- The public lines and the Keccak predicate as a rider on no variable: `0` exactly when they
+/-- The public lines and the auxiliary predicate as a rider on no variable: `0` exactly when they
 hold. -/
-def linesRider (input : I.Stmt) (q : Column I.μ) : Σ τ : Fin (I.μBus + 1), CMlPolynomialEval E τ :=
-  ⟨⟨0, Nat.succ_pos _⟩, #v[if I.PublicLinesHold input q ∧ I.aux q then 0 else 1]⟩
+def linesRider (input : I.Stmt) (q : I.O) : Σ τ : Fin (I.μBus + 1), CMlPolynomialEval E τ :=
+  ⟨⟨0, Nat.succ_pos _⟩, #v[if I.PublicLinesHold input q ∧ I.aux.full q then 0 else 1]⟩
 
 /-- The public data of the grand-product argument: the statement and the fingerprint challenges
 `(α, β)`. -/
@@ -789,7 +789,7 @@ abbrev Data : Type := I.Stmt × ((Fin I.w → E) × E)
 def leaves (x : Data I) (o : ∀ i, TheOracle I i) : Fin 3 → CMlPolynomialEval E I.μBus :=
   fun k ↦ sideLeaves I k x.2.1 x.2.2 (theStack o)
 
-/-- The riders: the constraints, and the public lines with the Keccak predicate. -/
+/-- The riders: the constraints, and the public lines with the auxiliary predicate. -/
 def riders (x : Data I) (o : ∀ i, TheOracle I i) :
     List (Σ τ : Fin (I.μBus + 1), CMlPolynomialEval E τ) :=
   constraintRiders I (theStack o) ++ [linesRider I x.1 (theStack o)]
@@ -797,18 +797,18 @@ def riders (x : Data I) (o : ∀ i, TheOracle I i) :
 variable {I}
 
 /-- A constraint's virtual table is zero exactly when the constraint vanishes on every row. -/
-private theorem virtualTable_zero_iff (q : Column I.μ) (j : Fin I.ntab)
+private theorem virtualTable_zero_iff (q : I.O) (j : Fin I.ntab)
     (C : CMvPolynomial (I.width j) K) :
     (∀ x : Fin (2 ^ I.τ j), (I.virtualTable q j C)[x] = 0) ↔ ∀ x, C.eval (I.row q j x) = 0 := by
   refine forall_congr' fun x ↦ ?_
-  simp only [M3Instance.virtualTable, Fin.getElem_fin, Vector.getElem_ofFn]
+  simp only [OracleInstance.virtualTable, Fin.getElem_fin, Vector.getElem_ofFn]
   exact map_eq_zero_iff (algebraMap K E) (algebraMap K E).injective
 
-/-- The lines' rider is zero exactly when the public lines and the Keccak predicate hold. -/
-private theorem linesRider_zero_iff (input : I.Stmt) (q : Column I.μ) :
+/-- The lines' rider is zero exactly when the public lines and the auxiliary predicate hold. -/
+private theorem linesRider_zero_iff (input : I.Stmt) (q : I.O) :
     (∀ i : Fin (2 ^ ((linesRider I input q).1 : ℕ)), (linesRider I input q).2[i] = 0) ↔
-      I.PublicLinesHold input q ∧ I.aux q := by
-  by_cases hl : I.PublicLinesHold input q ∧ I.aux q
+      I.PublicLinesHold input q ∧ I.aux.full q := by
+  by_cases hl : I.PublicLinesHold input q ∧ I.aux.full q
   · refine iff_of_true (fun i ↦ ?_) hl
     obtain ⟨i, hi⟩ := i
     have hi0 : i = 0 := by simpa [linesRider] using hi
@@ -821,17 +821,17 @@ private theorem linesRider_zero_iff (input : I.Stmt) (q : Column I.μ) :
     exact one_ne_zero this
 
 /-- The lines' rider is its one value at any point. -/
-private theorem evalMle_linesRider (input : I.Stmt) (q : Column I.μ) (ζ : Vector E I.μBus) :
+private theorem evalMle_linesRider (input : I.Stmt) (q : I.O) (ζ : Vector E I.μBus) :
     evalMle (linesRider I input q).2 (Gkr.lowPoint ζ (linesRider I input q).1) =
-      if I.PublicLinesHold input q ∧ I.aux q then 0 else 1 :=
+      if I.PublicLinesHold input q ∧ I.aux.full q then 0 else 1 :=
   rfl
 
 /-- Every rider is zero exactly when the constraints vanish, the public lines hold and the
-Keccak predicate holds. -/
+auxiliary predicate holds. -/
 theorem ridersZero_iff (h : Conditions I) (x : Data I) (o : ∀ i, TheOracle I i) :
     Gkr.RidersZero I.μBus (riders I) x o ↔
       I.ConstraintsVanish (theStack o) ∧ I.PublicLinesHold x.1 (theStack o) ∧
-        I.aux (theStack o) := by
+        I.aux.full (theStack o) := by
   simp only [Gkr.RidersZero, riders, List.mem_append, List.mem_singleton, or_imp, forall_and,
     forall_eq]
   rw [linesRider_zero_iff]
@@ -849,12 +849,12 @@ theorem ridersZero_iff (h : Conditions I) (x : Data I) (o : ∀ i, TheOracle I i
     · cases hr
 
 /-- Every rider vanishes at the low coordinates of a point exactly when every constraint of a
-table that fits does, and the public lines and the Keccak predicate hold. -/
+table that fits does, and the public lines and the auxiliary predicate hold. -/
 theorem riders_vanish_iff (x : Data I) (o : ∀ i, TheOracle I i) (ζ : Vector E I.μBus) :
     (∀ r ∈ riders I x o, evalMle r.2 (Gkr.lowPoint ζ r.1) = 0) ↔
       (∀ j (hj : I.τ j ≤ I.μBus), ∀ C ∈ I.constraints j,
         evalMle (I.virtualTable (theStack o) j C) (Gkr.lowPoint ζ ⟨I.τ j, Nat.lt_succ_of_le hj⟩) =
-          0) ∧ I.PublicLinesHold x.1 (theStack o) ∧ I.aux (theStack o) := by
+          0) ∧ I.PublicLinesHold x.1 (theStack o) ∧ I.aux.full (theStack o) := by
   simp only [riders, List.mem_append, List.mem_singleton, or_imp, forall_and, forall_eq]
   rw [evalMle_linesRider]
   refine and_congr ⟨fun h j hj C hC ↦
@@ -867,7 +867,7 @@ theorem riders_vanish_iff (x : Data I) (o : ∀ i, TheOracle I i) (ζ : Vector E
     · obtain ⟨C, hC, rfl⟩ := List.mem_map.mp hr
       exact h j ‹_› C hC
     · cases hr
-  · by_cases hl : I.PublicLinesHold x.1 (theStack o) ∧ I.aux (theStack o)
+  · by_cases hl : I.PublicLinesHold x.1 (theStack o) ∧ I.aux.full (theStack o)
     · simp [hl]
     · simp [hl]
 
@@ -973,9 +973,9 @@ def busOut (h : Conditions I) (ℓ : Gkr.LayerStmt (Data I) E 3 I.μBus)
   columns := Vector.ofFn fun i ↦ ⟨I.boundaryColumns[i], columnPoint h ℓ.2.1 i, vals[i]⟩
 
 /-- The honest prover's values: each boundary column's extension at its point. -/
-def honestValues (h : Conditions I) (q : Column I.μ) (ζ : Vector E I.μBus) :
+def honestValues (h : Conditions I) (q : I.O) (ζ : Vector E I.μBus) :
     Vector E I.busClaims :=
-  Vector.ofFn fun i ↦ eval₂Mle (I.column q I.boundaryColumns[i]).values (algebraMap K E)
+  Vector.ofFn fun i ↦ eval₂Mle (I.cols q I.boundaryColumns[i]).values (algebraMap K E)
     (columnPoint h ζ i)
 
 /-! ## The phase's steps -/
@@ -993,8 +993,8 @@ end Bus
 /-- **The leaves at a point** (§5.4, equation (2)): a side's leaf stack at `ζ` is the sum over
 its blocks of the selector weight `eq(sel_b, ζ_{≥κ_b})` times the block's leaf extension at
 `ζ_{<κ_b}`, plus the pad's weight `1 + Σ_b eq(sel_b, ζ_{≥κ_b})`. -/
-theorem leaf_decomposition {I : M3Instance} (h : Bus.Conditions I) (k : Fin 3) (α : Fin I.w → E)
-    (β : E) (q : Column I.μ) (ζ : Vector E I.μBus) :
+theorem leaf_decomposition {I : OracleInstance} (h : Bus.Conditions I) (k : Fin 3) (α : Fin I.w → E)
+    (β : E) (q : I.O) (ζ : Vector E I.μBus) :
     evalMle (Bus.sideLeaves I k α β q) ζ =
       (∑ b, (Bus.blocks I k).selectorWeight (h.fits k) b ζ *
         (Bus.src I k b).leafEval α β q ((Bus.blocks I k).lowPoint (h.fits k) b ζ)) +
@@ -1005,7 +1005,7 @@ theorem leaf_decomposition {I : M3Instance} (h : Bus.Conditions I) (k : Fin 3) (
 
 namespace Bus
 
-variable {I : M3Instance}
+variable {I : OracleInstance}
 
 /-! ## Points inside `ζ` -/
 
@@ -1027,24 +1027,24 @@ theorem lowPoint_point (h : Conditions I) (ζ : Vector E I.μBus) (j : I.Sumchec
       Gkr.lowPoint ζ ⟨I.τ j.1, Nat.lt_succ_of_le ((I.τ_le_τmax j).trans h.τmax_le)⟩ := by
   apply Vector.ext
   intro i hi
-  simp only [M3Instance.lowPoint, point, Gkr.lowPoint, Vector.getElem_cast, Vector.getElem_take,
+  simp only [Instance.lowPoint, point, Gkr.lowPoint, Vector.getElem_cast, Vector.getElem_take,
     Vector.getElem_ofFn]
 
 /-! ## The values sent and the boundary blocks -/
 
 /-- A column's extension, read at an equal column. -/
-private theorem eval_column_congr (q : Column I.μ) {c c' : I.ColumnId} (e : c = c')
+private theorem eval_column_congr (q : I.O) {c c' : I.ColumnId} (e : c = c')
     (z : Vector E (I.κ c)) :
-    eval₂Mle (I.column q c).values (algebraMap K E) z =
-      eval₂Mle (I.column q c').values (algebraMap K E) (Vector.cast (congrArg I.κ e) z) := by
+    eval₂Mle (I.cols q c).values (algebraMap K E) z =
+      eval₂Mle (I.cols q c').values (algebraMap K E) (Vector.cast (congrArg I.κ e) z) := by
   subst e
   rfl
 
 /-- With the true values, the verifier's value of a boundary coordinate is its extension. -/
-private theorem coordValue_eq (h : Conditions I) (q : Column I.μ) (ζ : Vector E I.μBus)
+private theorem coordValue_eq (h : Conditions I) (q : I.O) (ζ : Vector E I.μBus)
     (vals : Vector E I.busClaims)
     (hvals : ∀ i : Fin I.busClaims, vals[i] =
-      eval₂Mle (I.column q I.boundaryColumns[i]).values (algebraMap K E) (columnPoint h ζ i))
+      eval₂Mle (I.cols q I.boundaryColumns[i]).values (algebraMap K E) (columnPoint h ζ i))
     {κ : ℕ} (hκ : κ < I.μBus + 1) (co : Coord I.toShape κ)
     (hco : ∀ c, co.committed? = some c → c ∈ I.boundaryColumns) :
     coordValue vals co (Gkr.lowPoint ζ ⟨κ, hκ⟩) = coordEval q co (Gkr.lowPoint ζ ⟨κ, hκ⟩) := by
@@ -1104,39 +1104,39 @@ private theorem sum_map_flatMap {M α β : Type} [AddCommMonoid M] (l : List α)
     rw [List.flatMap_cons, List.map_append, List.sum_append, ih, List.map_cons, List.sum_cons]
 
 /-- A form built block by block has the sum of the blocks' values. -/
-private theorem eval_flatMap {j : Fin I.ntab} {n : ℕ} (g : Fin n → I.Form j) (q : Column I.μ)
+private theorem eval_flatMap {j : Fin I.ntab} {n : ℕ} (g : Fin n → I.Form j) (q : I.O)
     (z : Vector E (I.τ j)) :
-    M3Instance.Form.eval I ((List.finRange n).flatMap g) q z =
-      ∑ b, M3Instance.Form.eval I (g b) q z := by
-  rw [M3Instance.Form.eval, sum_map_flatMap, Fin.sum_univ_def]
+    OracleInstance.Form.eval I ((List.finRange n).flatMap g) q z =
+      ∑ b, OracleInstance.Form.eval I (g b) q z := by
+  rw [OracleInstance.Form.eval, sum_map_flatMap, Fin.sum_univ_def]
   rfl
 
 /-- A flush block's terms evaluate to its weight times its leaf extension, less the padding
 term. -/
-private theorem eval_flushForm (q : Column I.μ) (j : Fin I.ntab) (f : Fin (I.flushes j).length)
+private theorem eval_flushForm (q : I.O) (j : Fin I.ntab) (f : Fin (I.flushes j).length)
     (w : E) (α : Fin I.w → E) (β : E) (z : Vector E (I.τ j)) :
-    M3Instance.Form.eval I (flushForm j f w α β) q z = w * (β - ∑ i : Fin I.w,
+    OracleInstance.Form.eval I (flushForm j f w α β) q z = w * (β - ∑ i : Fin I.w,
       (fingerprintWeights α)[i.val] * evalMle (I.virtualTable q j (flushPolys j f)[i]) z) := by
   have hone : evalMle (I.virtualTable q j 1) z = 1 := by
     have h1 : I.virtualTable q j 1 = Vector.replicate _ 1 := Vector.ext fun x hx ↦ by
-      simp only [M3Instance.virtualTable, Vector.getElem_ofFn, Vector.getElem_replicate]
+      simp only [OracleInstance.virtualTable, Vector.getElem_ofFn, Vector.getElem_replicate]
       have h1 := (CMvPolynomial.eval₂Hom (RingHom.id K) (I.row q j ⟨x, hx⟩)).map_one
       rw [CMvPolynomial.eval₂Hom_apply] at h1
       rw [show (1 : CMvPolynomial (I.width j) K).eval (I.row q j ⟨x, hx⟩) = 1 from h1]
       exact _root_.map_one (algebraMap K E)
     rw [h1, evalMle_replicate]
-  simp only [M3Instance.Form.eval, flushForm, List.map_cons, List.sum_cons, List.map_map,
+  simp only [OracleInstance.Form.eval, flushForm, List.map_cons, List.sum_cons, List.map_map,
     Function.comp_def, oneRow, hone]
   rw [← Fin.sum_univ_def, mul_one, mul_sub, Finset.mul_sum, sub_eq_add_neg,
     ← Finset.sum_neg_distrib]
   exact congrArg (w * β + ·) (Finset.sum_congr rfl fun i _ ↦ by ring)
 
 /-- A count column's term evaluates to its weight times the column's extension. -/
-private theorem eval_countForm (hd : 1 ≤ I.d) (q : Column I.μ) (j : Fin I.ntab)
+private theorem eval_countForm (hd : 1 ≤ I.d) (q : I.O) (j : Fin I.ntab)
     (c : Fin (I.width j)) (w : E) (z : Vector E (I.τ j)) :
-    M3Instance.Form.eval I (countForm hd j c w) q z =
-      w * eval₂Mle (I.column q ⟨j, c⟩).values (algebraMap K E) z := by
-  simp only [M3Instance.Form.eval, countForm, List.map_cons, List.map_nil, List.sum_cons,
+    OracleInstance.Form.eval I (countForm hd j c w) q z =
+      w * eval₂Mle (I.cols q ⟨j, c⟩).values (algebraMap K E) z := by
+  simp only [OracleInstance.Form.eval, countForm, List.map_cons, List.map_nil, List.sum_cons,
     List.sum_nil, add_zero]
   congr 1
   refine congrArg (evalMle · z) (Vector.ext fun x hx ↦ ?_)
@@ -1144,24 +1144,24 @@ private theorem eval_countForm (hd : 1 ≤ I.d) (q : Column I.μ) (j : Fin I.nta
       I.row q j ⟨x, hx⟩ c := by
     show CMvPolynomial.eval₂ (RingHom.id K) _ _ = _
     rw [CMvPolynomial.eval₂_X]
-  rw [M3Instance.virtualTable, Vector.getElem_ofFn, hX, CMlPolynomialEval.map, Vector.getElem_map]
-  show ofK ((I.column q ⟨j, c⟩).values.get ⟨x, hx⟩) = ofK ((I.column q ⟨j, c⟩).values[x])
+  rw [OracleInstance.virtualTable, Vector.getElem_ofFn, hX, CMlPolynomialEval.map, Vector.getElem_map]
+  show ofK ((I.cols q ⟨j, c⟩).values.get ⟨x, hx⟩) = ofK ((I.cols q ⟨j, c⟩).values[x])
   rw [Vector.get_eq_getElem]
 
 /-- Block by block: a block's weighted leaf extension at its point is the part the verifier
 evaluates from the true values plus its terms on the sumcheck tables at their points. -/
 private theorem source_split (h : Conditions I) (k : Fin 3) (α : Fin I.w → E) (β : E)
-    (q : Column I.μ) (ζ : Vector E I.μBus) (vals : Vector E I.busClaims)
+    (q : I.O) (ζ : Vector E I.μBus) (vals : Vector E I.busClaims)
     (hvals : ∀ i : Fin I.busClaims, vals[i] =
-      eval₂Mle (I.column q I.boundaryColumns[i]).values (algebraMap K E) (columnPoint h ζ i))
+      eval₂Mle (I.cols q I.boundaryColumns[i]).values (algebraMap K E) (columnPoint h ζ i))
     (src : Source I) (hs : src ∈ sources I k) (hκ : src.κ < I.μBus + 1) (w : E) :
     w * src.leafEval α β q (Gkr.lowPoint ζ ⟨src.κ, hκ⟩) =
       w * src.publicValue α β vals (Gkr.lowPoint ζ ⟨src.κ, hκ⟩) +
-        ∑ j : I.SumcheckTables, M3Instance.Form.eval I (src.form h.one_le_d w α β j.1) q
+        ∑ j : I.SumcheckTables, OracleInstance.Form.eval I (src.form h.one_le_d w α β j.1) q
           (I.lowPoint (point h ζ) j) := by
   cases src with
   | boundary b =>
-    simp only [Source.form, M3Instance.Form.eval, List.map_nil, List.sum_nil,
+    simp only [Source.form, OracleInstance.Form.eval, List.map_nil, List.sum_nil,
       Finset.sum_const_zero, add_zero, Source.leafEval, Source.publicValue]
     exact congrArg (fun t ↦ w * (β - t)) (Finset.sum_congr rfl fun i _ ↦
       congrArg ((fingerprintWeights α)[i.val] * ·)
@@ -1176,7 +1176,7 @@ private theorem source_split (h : Conditions I) (k : Fin 3) (α : Fin I.w → E)
       exact (mul_add _ _ _).trans (add_comm _ _)
     · intro j' _ hj'
       have hne : j ≠ j'.1 := fun he ↦ hj' (Subtype.ext he.symm)
-      simp [Source.form, hne, M3Instance.Form.eval]
+      simp [Source.form, hne, OracleInstance.Form.eval]
     · simp
   | count j c =>
     have hst : I.SumcheckTable j :=
@@ -1187,7 +1187,7 @@ private theorem source_split (h : Conditions I) (k : Fin 3) (α : Fin I.w → E)
       exact (mul_add _ _ _).trans (add_comm _ _)
     · intro j' _ hj'
       have hne : j ≠ j'.1 := fun he ↦ hj' (Subtype.ext he.symm)
-      simp [Source.form, hne, M3Instance.Form.eval]
+      simp [Source.form, hne, OracleInstance.Form.eval]
     · simp
 
 /-- Block `b` of side `k` is one of the side's blocks. -/
@@ -1198,15 +1198,15 @@ private theorem src_mem (k : Fin 3) (b : Fin (blocks I k).n) : src I k b ∈ sou
 side `k`'s forms sum to its total exactly when its leaf claim `v` is its leaves' extension at
 `ζ`. -/
 theorem sum_forms_eq_total_iff (h : Conditions I) (k : Fin 3) (α : Fin I.w → E) (β : E)
-    (q : Column I.μ) (ζ : Vector E I.μBus) (v : E) (vals : Vector E I.busClaims)
+    (q : I.O) (ζ : Vector E I.μBus) (v : E) (vals : Vector E I.busClaims)
     (hvals : ∀ i : Fin I.busClaims, vals[i] =
-      eval₂Mle (I.column q I.boundaryColumns[i]).values (algebraMap K E) (columnPoint h ζ i)) :
-    (∑ j, M3Instance.Form.eval I (forms h k α β ζ j) q (I.lowPoint (point h ζ) j) =
+      eval₂Mle (I.cols q I.boundaryColumns[i]).values (algebraMap K E) (columnPoint h ζ i)) :
+    (∑ j, OracleInstance.Form.eval I (forms h k α β ζ j) q (I.lowPoint (point h ζ) j) =
         total h k α β ζ v vals) ↔
       evalMle (sideLeaves I k α β q) ζ = v := by
   have hsplit : ∑ b, weight h k b ζ * (src I k b).leafEval α β q (lowAt h k b ζ) =
       ∑ b, weight h k b ζ * (src I k b).publicValue α β vals (lowAt h k b ζ) +
-        ∑ j, M3Instance.Form.eval I (forms h k α β ζ j) q (I.lowPoint (point h ζ) j) := by
+        ∑ j, OracleInstance.Form.eval I (forms h k α β ζ j) q (I.lowPoint (point h ζ) j) := by
     simp only [forms, eval_flatMap]
     rw [Finset.sum_comm, ← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl fun b _ ↦ ?_
@@ -1223,13 +1223,13 @@ theorem sum_forms_eq_total_iff (h : Conditions I) (k : Fin 3) (α : Fin I.w → 
 variable (I)
 
 /-- After the challenges: the push and pull products agree, the count product is nonzero, every
-constraint vanishes, and the public lines and the Keccak predicate hold. -/
+constraint vanishes, and the public lines and the auxiliary predicate hold. -/
 def afterChallenge : Set ((Data I × ∀ i, TheOracle I i) × Unit) :=
   {p | (∏ x : Fin (2 ^ I.μBus), (leaves I p.1.1 p.1.2 0)[x]) =
       ∏ x : Fin (2 ^ I.μBus), (leaves I p.1.1 p.1.2 1)[x] ∧
     (∏ x : Fin (2 ^ I.μBus), (leaves I p.1.1 p.1.2 2)[x]) ≠ 0 ∧
     I.ConstraintsVanish (theStack p.1.2) ∧
-    I.PublicLinesHold p.1.1.1 (theStack p.1.2) ∧ I.aux (theStack p.1.2)}
+    I.PublicLinesHold p.1.1.1 (theStack p.1.2) ∧ I.aux.full (theStack p.1.2)}
 
 variable {I}
 
@@ -1260,10 +1260,10 @@ theorem roots_honest (h : Conditions I) (x : Data I) (o : ∀ i, TheOracle I i) 
   · rfl
 
 /-- The honest values are the boundary columns' extensions. -/
-theorem honestValues_getElem (h : Conditions I) (q : Column I.μ) (ζ : Vector E I.μBus)
+theorem honestValues_getElem (h : Conditions I) (q : I.O) (ζ : Vector E I.μBus)
     (i : Fin I.busClaims) :
     (honestValues h q ζ)[i] =
-      eval₂Mle (I.column q I.boundaryColumns[i]).values (algebraMap K E) (columnPoint h ζ i) := by
+      eval₂Mle (I.cols q I.boundaryColumns[i]).values (algebraMap K E) (columnPoint h ζ i) := by
   simp [honestValues]
 
 /-- The honest values are the boundary columns' extensions: the leaf claims force the forms to

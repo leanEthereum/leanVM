@@ -17,7 +17,7 @@ public import Pcs.Statement.Scheme
 `leanIsaWith prog s kr` is `leanIsaInstance prog s` with the Keccak region `kr`: the deployed
 instance at `kr = some (keccakRegion prog s)` (by `rfl`), and the
 reduction-blind instance at `kr = none`, whose relation has no Keccak predicate
-(`M3Instance.aux` holds of every stack, `aux_none`).
+(its auxiliary predicate holds of every stack).
 
 The region is read only by the Keccak predicate: the bus, the table sumcheck's claims and the
 public input read the same fields at every `kr`. The statements about them that the front phases
@@ -32,15 +32,16 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.LeanIsa Snark
 
 @[expose] public section
 
-/-- **The leanISA instance with the Keccak region `fl`**: `leanIsaInstance prog s` but for its
-region. -/
+/-- **The leanISA instance with the Keccak region `fl`**, read off its stack:
+`leanIsaInstance prog s` but for its region. -/
 abbrev leanIsaWith (prog : LeanIsaProgram) (s : Sizes)
-    (fl : Option (KeccakRegion (shape prog s))) : M3Instance where
-  toInstance := leanIsaGeneric prog s
-  μ := leanIsaμ prog s
-  layout := layout prog s
-  derived := derived prog s
-  keccak := fl
+    (fl : Option (KeccakRegion (shape prog s))) : M3.Generic.OracleInstance :=
+  M3Instance.toOracle
+    { toInstance := leanIsaGeneric prog s
+      μ := leanIsaμ prog s
+      layout := layout prog s
+      derived := derived prog s
+      keccak := fl }
 
 variable (prog : LeanIsaProgram) (s : Sizes)
 

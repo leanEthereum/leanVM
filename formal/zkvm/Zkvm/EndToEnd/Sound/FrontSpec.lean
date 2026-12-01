@@ -307,7 +307,7 @@ theorem frontErrors (hs : s.Admissible prog) :
     rw [add_zero, show xiGrindBits = 0 by decide +kernel, pow_zero, one_mul, xiError,
       coe_div_natCard_E, Nat.cast_one, one_mul]
     refine le_εmsg rfl ?_
-    have := B_leanIsa prog s
+    have : (leanIsaInstance prog s).toOracle.B = 2 := B_leanIsa prog s
     omega
 
 /-- **The bus, the table sumcheck and the public input**, from the commitment's doom on `S` to the

@@ -24,7 +24,7 @@ The refutation of the check `R_c ≠ 0` is in the bus tests (`roots_unchecked_es
 
 namespace SnarkTests.BusSecurity
 
-open LeanVM.Parameters Iop Snark Snark.Bus SnarkTests.Bus
+open LeanVM.Parameters Iop Snark Snark.Bus M3.Generic SnarkTests.Bus
   CompPoly CPoly CMlPolynomialEval
 open scoped NNReal
 
@@ -35,7 +35,7 @@ def unbalanced : Column 2 := ⟨#v[1, 0, K.ofBits 2, K.ofBits 3]⟩
 
 #guard busToy.ConstraintsVanish unbalanced ∧ busToy.CountsNonzero unbalanced
 #guard ¬ busToy.Balanced unbalanced
-#guard ¬ M3Holds busToy () unbalanced
+#guard ¬ busToy.Holds () unbalanced
 
 /-- Its push and pull leaf stacks at the tests' challenge. -/
 def pushUnbalanced : CMlPolynomialEval E busToy.μBus := pushLeaves busToy α β unbalanced
@@ -58,7 +58,7 @@ theorem X_totalDegree (i : Fin 2) : (CMvPolynomial.X i : CMvPolynomial 2 K).tota
 rows, row 0 executed and row 1 padding, the public padding row `(0, 0)`; no constraint, count
 column or boundary block. -/
 abbrev padInst (fl : List (Side × Vector (CMvPolynomial 2 K) 16))
-    (hfl : ∀ f ∈ fl, ∀ k, (f.2.get k).totalDegree ≤ 2) : M3Instance where
+    (hfl : ∀ f ∈ fl, ∀ k, (f.2.get k).totalDegree ≤ 2) : OracleInstance where
   toShape := shape
   Stmt := Unit
   w := 16
@@ -72,12 +72,11 @@ abbrev padInst (fl : List (Side × Vector (CMvPolynomial 2 K) 16))
   rows_le := fun _ ↦ Nat.one_le_two_pow
   padRow := fun _ _ ↦ 0
   boundary := []
-  μ := 2
-  layout := layout
   nLines := 0
   publicLines := fun _ ↦ #v[]
-  derived := fun _ ↦ none
-  keccak := none
+  O := Column 2
+  cols := layout.read
+  aux := Staged.trivial _ _
 
 /-- Every slot `X₀`, pushed: no slot is constant. -/
 def pushAll : Side × Vector (CMvPolynomial 2 K) 16 :=
@@ -96,11 +95,11 @@ def pullSep : Side × Vector (CMvPolynomial 2 K) 16 :=
   (.pull, Vector.ofFn fun k ↦ if k.val = 0 then 0 else CMvPolynomial.X 1)
 
 /-- The instance with no separator. -/
-abbrev noSep : M3Instance := padInst [pushAll, pullAll] fun f hf k ↦ by
+abbrev noSep : OracleInstance := padInst [pushAll, pullAll] fun f hf k ↦ by
   rcases List.mem_pair.mp hf with rfl | rfl <;> simpa [pushAll, pullAll] using X_totalDegree _
 
 /-- The same instance with a constant slot 0. -/
-abbrev withSep : M3Instance := padInst [pushSep, pullSep] fun f hf k ↦ by
+abbrev withSep : OracleInstance := padInst [pushSep, pullSep] fun f hf k ↦ by
   rcases List.mem_pair.mp hf with rfl | rfl <;>
     (simp only [pushSep, pullSep, Vector.get_ofFn]; split
      · rw [totalDegree_equiv (S := K)]; simp
@@ -115,9 +114,9 @@ def honestPad : Column 2 := ⟨#v[1, 0, 1, 0]⟩
 -- On `noSep`, `collide` fails the balance alone: the executed row pushes `(0, …)` and pulls
 -- `(1, …)`.
 #guard noSep.ConstraintsVanish collide ∧ noSep.CountsNonzero collide ∧
-  noSep.PublicLinesHold () collide ∧ noSep.aux collide
+  noSep.PublicLinesHold () collide ∧ noSep.aux.full collide
 #guard ¬ noSep.Balanced collide
-#guard ¬ M3Holds noSep () collide
+#guard ¬ noSep.Holds () collide
 -- Its padding row is dishonest: both sides' padding difference with the public row is the all-ones
 -- tuple, a padding leaf `1 − π_α(1, …, 1)`.
 #guard ¬ noSep.PaddingHonest collide
@@ -136,7 +135,7 @@ def countNoSep : CMlPolynomialEval E noSep.μBus := Bus.sideLeaves noSep 2 α β
 #guard (∏ x : Fin (2 ^ noSep.μBus), countNoSep[x]) = e1
 
 -- An honest padding row is harmless without the separator too: its padding leaves are `1`.
-#guard M3Holds noSep () honestPad ∧ noSep.PaddingHonest honestPad
+#guard noSep.Holds () honestPad ∧ noSep.PaddingHonest honestPad
 #guard (∏ x : Fin (2 ^ noSep.μBus), (pushLeaves noSep α β honestPad)[x]) =
   ∏ x : Fin (2 ^ noSep.μBus), (pullLeaves noSep α β honestPad)[x]
 
@@ -181,7 +180,8 @@ theorem withSep_conditions : Conditions withSep where
     · simp at hf
 
 /-- So its challenges are sound at `2^{μ_bus}/|E|`. -/
-example (s : withSep.Stmt) (o : ∀ i, TheOracle withSep i) (hs : ((s, o), ()) ∉ Seam.commit withSep) :=
+example (s : withSep.Stmt) (o : ∀ i, TheOracle withSep i)
+    (hs : ((s, o), ()) ∉ Seam.commit withSep) :=
   challenge_card_le withSep_conditions s o hs
 
 -- On `withSep` the same stack is unbalanced and its padding differences are `(0, 1, …, 1)`: the

@@ -1,4 +1,5 @@
 import Snark.M3.PublicInput
+import Snark.M3.KeccakStaged
 import SnarkTests.Protocol.Toy
 import Snark.Bridges.ToArkLib.Refinement
 import Iop.Stack
@@ -67,24 +68,24 @@ open LeanVM.Parameters LeanVM.Protocol Iop Snark Snark.PublicInput SnarkTests.To
 /-- A column claim is decided by evaluating the column's extension. Spelled with
 `inferInstanceAs` on the unfolded equation: the instance `by unfold ColumnClaim.Holds;
 infer_instance` elaborates but does not terminate under `#guard`. -/
-instance {I : M3Instance} (q : Column I.μ) (c : ColumnClaim I) : Decidable (c.Holds q) :=
-  inferInstanceAs (Decidable (CMlPolynomialEval.eval₂Mle (I.column q c.col).values
+instance {I : M3.Generic.OracleInstance} (q : I.O) (c : ColumnClaim I) : Decidable (c.Holds q) :=
+  inferInstanceAs (Decidable (CMlPolynomialEval.eval₂Mle (I.cols q c.col).values
     (algebraMap K E) c.point = c.value))
 
 /-- What a prover that answers truthfully sends: the extensions of its own columns at
 `(r, 0, …, 0)`, for the lines whose value is sent. -/
-def trueValues (I : M3Instance) (q : Column I.μ) (input : I.Stmt) (r : E) : List E :=
+def trueValues (I : M3.Generic.OracleInstance) (q : I.O) (input : I.Stmt) (r : E) : List E :=
   ((I.publicLines input).toList.filter (·.sent)).map fun l ↦
-    CMlPolynomialEval.eval₂Mle (I.column q l.col).values (algebraMap K E) (linePoint l.pos r)
+    CMlPolynomialEval.eval₂Mle (I.cols q l.col).values (algebraMap K E) (linePoint l.pos r)
 
 /-- A truthful prover's message has one value per sent line. -/
-theorem trueValues_length (I : M3Instance) (q : Column I.μ) (input : I.Stmt) (r : E) :
+theorem trueValues_length (I : M3.Generic.OracleInstance) (q : I.O) (input : I.Stmt) (r : E) :
     (trueValues I q input r).length = sentCount I (I.publicLines input) :=
   List.length_map ..
 
 /-- Three received claims on the three columns of an instance's first table, at the cube point
 `x`, with the given values: what the table seam carries into the phase. -/
-def received (I : M3Instance) (h : I.tableClaims = 3) (h0 : 0 < I.ntab)
+def received (I : M3.Generic.OracleInstance) (h : I.tableClaims = 3) (h0 : 0 < I.ntab)
     (hw : 3 ≤ I.width ⟨0, h0⟩) (hτ : I.τ ⟨0, h0⟩ = 1) (x : Fin 2) (v : Fin 3 → K) :
     Vector (ColumnClaim I) I.tableClaims :=
   Vector.cast h.symm (Vector.ofFn fun i ↦
@@ -287,16 +288,16 @@ open scoped NNReal
 
 /-- Three received claims true of a stack by construction: the three columns of the first
 table at the cube point `0`, each at the value its extension takes there. -/
-def receivedTrue (I : M3Instance) (h : I.tableClaims = 3) (h0 : 0 < I.ntab)
-    (hw : 3 ≤ I.width ⟨0, h0⟩) (hτ : I.τ ⟨0, h0⟩ = 1) (q : Column I.μ) :
+def receivedTrue (I : M3.Generic.OracleInstance) (h : I.tableClaims = 3) (h0 : 0 < I.ntab)
+    (hw : 3 ≤ I.width ⟨0, h0⟩) (hτ : I.τ ⟨0, h0⟩ = 1) (q : I.O) :
     Vector (ColumnClaim I) I.tableClaims :=
   Vector.cast h.symm (Vector.ofFn fun i : Fin 3 ↦
     ⟨⟨⟨0, h0⟩, ⟨i.val, by omega⟩⟩, Vector.cast hτ.symm (boolVec 0),
-      CMlPolynomialEval.eval₂Mle (I.column q ⟨⟨0, h0⟩, ⟨i.val, by omega⟩⟩).values
+      CMlPolynomialEval.eval₂Mle (I.cols q ⟨⟨0, h0⟩, ⟨i.val, by omega⟩⟩).values
         (algebraMap K E) (Vector.cast hτ.symm (boolVec 0))⟩)
 
-theorem receivedTrue_holds (I : M3Instance) (h : I.tableClaims = 3) (h0 : 0 < I.ntab)
-    (hw : 3 ≤ I.width ⟨0, h0⟩) (hτ : I.τ ⟨0, h0⟩ = 1) (q : Column I.μ) :
+theorem receivedTrue_holds (I : M3.Generic.OracleInstance) (h : I.tableClaims = 3) (h0 : 0 < I.ntab)
+    (hw : 3 ≤ I.width ⟨0, h0⟩) (hτ : I.τ ⟨0, h0⟩ = 1) (q : I.O) :
     ∀ c ∈ (receivedTrue I h h0 hw hτ q).toList, c.Holds q := by
   intro c hc
   simp only [receivedTrue, Vector.toList_cast, Vector.toList_ofFn, List.mem_ofFn] at hc
@@ -304,7 +305,7 @@ theorem receivedTrue_holds (I : M3Instance) (h : I.tableClaims = 3) (h0 : 0 < I.
   rfl
 
 /-- A stack as the one oracle. -/
-def oracleOf {I : M3Instance} (q : Column I.μ) : ∀ i, TheOracle I i := fun _ ↦ q
+def oracleOf {I : M3.Generic.OracleInstance} (q : I.O) : ∀ i, TheOracle I i := fun _ ↦ q
 
 /-- An instance without a Keccak region has nothing to hold there, at any point. -/
 theorem aux_of_none {I : M3Instance} (h : I.keccak = none) (pt : List E) (q : Column I.μ) :
@@ -482,7 +483,7 @@ pooled the top limb (`cpu/mod.rs` at leanVM `a386121f84292f6fa663aaa3e570c15bc02
 instead of the value computed from the statement, which the verifiers at leanVM
 `127510d14c98ade4e8a97646c44fa7f1ff5e752d` compute for every limb (at the pin `40f877dc`,
 `crates/verifier/src/lib.rs`). -/
-def poolZero (I : M3Instance) (s : I.Stmt × TableOut I) (r : E) (cs : List E)
+def poolZero (I : M3.Generic.OracleInstance) (s : I.Stmt × TableOut I) (r : E) (cs : List E)
     (h : cs.length = sentCount I (I.publicLines s.1)) : I.Stmt × PubOut I :=
   (s.1, ⟨s.2.columns ++ claimsWith I r (fun _ ↦ 0) (I.publicLines s.1) cs h, s.2.point⟩)
 
@@ -727,9 +728,6 @@ example (input : K) (q : Column 3) :
 
 example (input : K) (q : Column 3) :
     ((input, fun _ : Fin 1 ↦ q), ()) ∈ Seam.commitHonest toy ↔ M3Honest toy input q := Iff.rfl
-
-/-- The last seam leaves nothing to check. -/
-example (o : ∀ i, TheOracle toy i) : (((), o), ()) ∈ Seam.done toy := trivial
 
 /-! ## The bus seam bounds the degree of its row polynomials -/
 
@@ -1418,7 +1416,7 @@ theorem zero_totalDegree : (0 : CMvPolynomial 1 K).totalDegree ≤ 2 := by
   simp
 
 /-- The instance: table 0 carries `X² − X` and the zero polynomial, table 1 carries `X² − X`. -/
-abbrev twoTab : M3Instance where
+abbrev twoTab : M3.Generic.OracleInstance where
   toShape := shape
   Stmt := Unit
   w := 16
@@ -1437,12 +1435,11 @@ abbrev twoTab : M3Instance where
   rows_le := fun _ ↦ le_rfl
   padRow := fun _ _ ↦ 0
   boundary := []
-  μ := 3
-  layout := layout
   nLines := 0
   publicLines := fun _ ↦ #v[]
-  derived := fun _ ↦ none
-  keccak := none
+  O := Column 3
+  cols := layout.read
+  aux := M3.Generic.Staged.trivial _ _
 
 /-- The two sumcheck tables. -/
 def t0 : twoTab.SumcheckTables := ⟨0, by decide⟩
@@ -1487,13 +1484,13 @@ def forms : Fin 3 → (j : twoTab.SumcheckTables) → twoTab.Form j.1 :=
 /-- The honest stack: table 0's column `[1, 0, 1, 1]`, table 1's `[0, 1]`. -/
 def honest : Column 3 := ⟨#v[1, 0, 1, 1, 0, 1, 0, 0]⟩
 
-#guard M3Holds twoTab () honest
+#guard twoTab.Holds () honest
 
 /-- The bus output on a stack: the point, the forms, and the totals they reach on the stack. -/
 def busOutOn (q : Column 3) : BusOut twoTab where
   point := ζ
   forms := forms
-  totals := fun s ↦ ∑ t, M3Instance.Form.eval twoTab (forms s t) q (twoTab.lowPoint ζ t)
+  totals := fun s ↦ ∑ t, M3.Generic.OracleInstance.Form.eval twoTab (forms s t) q (twoTab.lowPoint ζ t)
   columns := #v[]
 
 /-- The oracle: the stack. -/
@@ -1589,7 +1586,7 @@ def s0 : SumcheckRound.Stmt (Data twoTab) E 0 := start twoTab x.1 ξ T
   -- Every claim the phase hands on holds of the stack: table 0's column at `(c1, c0)`, table 1's
   -- at `c1`, the coordinate of the second round, where table 1 joined.
   claims.all (fun c ↦
-    decide (eval₂Mle (twoTab.column honest c.col).values (algebraMap K E) c.point = c.value)) &&
+    decide (eval₂Mle (twoTab.cols honest c.col).values (algebraMap K E) c.point = c.value)) &&
   decide (claims.map (fun c ↦ c.point.toList) = [[c1, c0], [c1]]) &&
   -- Variable order: the running claim after the rounds is the summand at the challenges in
   -- coordinate order; read in the order drawn, the point misses it, since `eq(ζ_{<τ_t}, ·)` and
@@ -1603,7 +1600,7 @@ def s0 : SumcheckRound.Stmt (Data twoTab) E 0 := start twoTab x.1 ξ T
 /-- Table 0's third cell is `2`, not Boolean. -/
 def bad : Column 3 := ⟨#v[1, 0, K.ofBits 2, 1, 0, 1, 0, 0]⟩
 
-#guard ¬ M3Holds twoTab () bad
+#guard ¬ twoTab.Holds () bad
 
 def xBad : Data twoTab := (((), busOutOn bad), ξ)
 def ctxBad : SumcheckRound.Ctx (Data twoTab) (TheOracle twoTab) Unit := ((xBad, oracles bad), ())
@@ -1666,8 +1663,12 @@ theorem groupBlocks_total : groupBlocks.total ≤ 2 ^ 4 := by
   simp [groupBlocks, Blocks.total, Blocks.offsetNat]
   decide
 
+/-- The group's blocks as the columns' layout. -/
+def groupLayout : Layout 4 groupShape.ColumnId (fun c ↦ groupShape.τ c.1) :=
+  (groupBlocks.layout groupBlocks_total).comap (fun c ↦ c.1) fun _ ↦ rfl
+
 /-- The instance: table 0 a column group, tables 1 and 2 Boolean. -/
-abbrev withGroup : M3Instance where
+abbrev withGroup : M3.Generic.OracleInstance where
   toShape := groupShape
   Stmt := Unit
   w := 16
@@ -1684,12 +1685,11 @@ abbrev withGroup : M3Instance where
   rows_le := fun _ ↦ le_rfl
   padRow := fun _ _ ↦ 0
   boundary := []
-  μ := 4
-  layout := (groupBlocks.layout groupBlocks_total).comap (fun c ↦ c.1) fun _ ↦ rfl
   nLines := 0
   publicLines := fun _ ↦ #v[]
-  derived := fun _ ↦ none
-  keccak := none
+  O := Column 4
+  cols := groupLayout.read
+  aux := M3.Generic.Staged.trivial _ _
 
 -- The column group is the tallest table, and no sumcheck table: the sumcheck runs `τ_max = 2`
 -- rounds, not 3, and sends two values, not three.
@@ -1717,7 +1717,7 @@ def outToy : BusOut Toy.toy where
   point := ζToy
   forms := toyForms
   totals := fun s ↦
-    ∑ t, M3Instance.Form.eval Toy.toy (toyForms s t) Toy.honest (Toy.toy.lowPoint ζToy t)
+    ∑ t, M3.Generic.OracleInstance.Form.eval Toy.toy (toyForms s t) Toy.honest (Toy.toy.lowPoint ζToy t)
   columns := #v[]
 
 def xToy : Data Toy.toy := (((1 : K), outToy), ξ)
@@ -1746,7 +1746,7 @@ def s0Toy : SumcheckRound.Stmt (Data Toy.toy) E 0 := start Toy.toy xToy.1 ξ TTo
 
 /-- **Completeness of the parts**: the batching challenge lands the bus seam in the rounds' input
 relation at every `ξ`, the family is honest, and the true values land in the table seam. -/
-example (I : M3Instance) (hd : I.d ≤ 2) :
+example (I : M3.Generic.OracleInstance) (hd : I.d ≤ 2) :
     (Sumcheck.family (tableSummand I) Sumcheck.unitWeights nodes (side I)).Honest I.τmax :=
   Sumcheck.family_honest (tableSummand I) Sumcheck.unitWeights nodes (side I)
     (tableSummand_degree I hd) nodes_injective
@@ -1756,7 +1756,7 @@ example (I : M3Instance) (hd : I.d ≤ 2) :
 /-- The final check is load-bearing: once a statement meets the side condition and its running
 claim is not the summand at its point, it is outside the rounds' last relation, and the true
 values, which pass no check, land in the table seam. -/
-theorem final_unchecked_escape {I : M3Instance} (s : SumcheckRound.Stmt (Data I) E I.τmax)
+theorem final_unchecked_escape {I : M3.Generic.OracleInstance} (s : SumcheckRound.Stmt (Data I) E I.τmax)
     (o : ∀ i, TheOracle I i) (hside : side I ((s.1, o), ()))
     (hs : s.2.2 ≠ (tableSummand I).summand ((s.1, o), ()) s.2.1.reverse) :
     ((s, o), ()) ∉
@@ -1771,11 +1771,10 @@ theorem final_unchecked_escape {I : M3Instance} (s : SumcheckRound.Stmt (Data I)
 line, no Flock region. -/
 theorem side_twoTab (x : Data twoTab) (q : Column 3) (hx : x.1.2.columns = #v[]) :
     side twoTab ((x, oracles q), ()) := by
-  refine ⟨fun c hc ↦ ?_, fun l hl ↦ ?_, fun r hr ↦ ?_⟩
+  refine ⟨fun c hc ↦ ?_, fun l hl ↦ ?_, trivial⟩
   · rw [hx] at hc
     exact absurd hc List.not_mem_nil
   · simp at hl
-  · simp at hr
 
 /-- On the two-table instance: a running claim off by one at the end of the rounds escapes
 through the unchecked last message. -/

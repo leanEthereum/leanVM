@@ -40,7 +40,7 @@ returns.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Iop.EndToEnd Snark Snark.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Iop.EndToEnd Snark Snark.M3.Generic Snark.EndToEnd.Front
 open CompPoly CMlPolynomialEval OracleComp OracleSpec
 open scoped NNReal ENNReal
 
@@ -178,7 +178,7 @@ theorem shareTotal_eq (W B : CMlPolynomialEval E 4) :
   rw [sum_boolVec_reverse (fun v ↦ evalMle W v * evalMle B v)]
   simp only [evalMle_boolVec]
 
-variable (I : M3Instance)
+variable (I : OracleInstance)
 
 /-- The share's virtual polynomial: no table, the summand from the public data. -/
 def shareVirtual : Sumcheck.Virtual E ShareX (TheOracle I) Unit 4 0 where

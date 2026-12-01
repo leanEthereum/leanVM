@@ -1,370 +1,153 @@
+/-
+  Snark.M3.Seams
+
+  An instance over a tuple of columns read off an oracle, with a staged predicate the table
+  sumcheck carries; the claims, forms and seams between the phases of the M3 front.
+-/
+
 module
 
-public import Snark.M3.Instance
-import Iop.ToMathlib.Finset
-
--- LeanVM/Protocol/Spine/KeccakZero.lean
-open Iop
-
-section
+public import Snark.M3.Generic.Instance
+public import Snark.Bridges.ToArkLib.Oracles
 
 /-!
-# The Keccak predicate along a point
+# Instances read off an oracle
 
-`M3Holds` asks of the Keccak region (`KeccakRegion.Holds`) that at every step `x` the state in
-slots `25 … 49` is the first twelve rounds of the state in slots `0 … 24`. The protocol does not
-check this with challenges of its own: the Keccak reduction's first claim compares the two at the
-point `inst` of the `KECCAK` table's claims, which the table sumcheck draws. So the predicate is
-carried through the table sumcheck as a zero test that the sumcheck's challenges evaluate one
-coordinate at a time, and after the table sumcheck it is the predicate at `inst`
-(`KeccakRegion.HoldsOn`): for every lane, the multilinear extension of the difference
-(`KeccakRegion.delta`) over the steps vanishes at `inst`.
+The typed M3 is stated of an oracle `o : O` and a reading of it into the instance's columns, `cols : O → I.Cols` (`OracleInstance`): leanVM's oracle is its one committed stack, read through the layout and its derived columns (`Snark.M3Instance.toOracle`).
 
-The table sumcheck binds the variables highest first (its point is its challenges reversed), so
-the zero test binds the *high* coordinates first: `ZeroOnHi δ acc n` says the extension of `δ` on
-`n` bits, its last `|acc|` coordinates bound to `acc`, vanishes on the whole remaining cube
-(`foldHi`). With nothing bound it is `δ = 0` on the cube (`zeroOnHi_nil`), so `HoldsOn [] ↔ Holds`
-(`holdsOn_nil`); with everything bound it is the extension at the point (`zeroOnHi_full`); and a
-fresh coordinate keeps a failing test failing except at one value at most
-(`card_zeroOnHi_cons_le`), the escape the table sumcheck's rounds absorb within their own
-`3/|E|`.
+An oracle may also owe an *auxiliary predicate* that no challenge of the front checks but a later reduction consumes at the table sumcheck's point (leanVM's Keccak region, `Snark.M3Instance.keccakStaged`). It is carried along the table sumcheck's challenges as a staged predicate (`Staged`): `full` before the first challenge, `stage ch` after the challenges `ch`, `atPoint pt` at the final point (the challenges reversed), holding at every point when it holds in full, and kept broken by a fresh challenge except at one value at most. The trivial one is `Staged.trivial`.
 
-Written from the specification (the Keccak reduction's first claim, `verify_keccak` in
-`crates/verifier/src/keccak.rs` at leanVM `40f877dc`); nothing here transcribes Rust.
+The relation of an oracle (`OracleInstance.Holds`) is the tuple relation `M3Holds` of its columns and the auxiliary predicate (`holds_iff`).
 -/
 
-namespace Snark
+namespace Snark.M3.Generic
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval Iop
 
 @[expose] public section
 
-namespace KeccakZero
+/-! ## Staged predicates -/
 
-/-- The equality weight of the bits of `w` against the point `acc`: bit `i` of `w` weighs
-`acc[i]` when set and `1 - acc[i]` when not. -/
-def eqAt : List E → ℕ → E
-  | [], _ => 1
-  | a :: acc, w => (if w % 2 = 1 then a else 1 - a) * eqAt acc (w / 2)
+/-- **A predicate of an oracle staged along `n` challenges**: in full, after the challenges drawn
+so far (in the order drawn), and at a point (in coordinate order). -/
+structure Staged (O : Type) (n : ℕ) where
+  /-- The predicate before the first challenge. -/
+  full : O → Prop
+  /-- The predicate after the challenges drawn so far. -/
+  stage : List E → O → Prop
+  /-- The predicate at a point. -/
+  atPoint : List E → O → Prop
+  /-- The predicate in full is decidable. -/
+  decFull : DecidablePred full
+  /-- Before the first challenge, the predicate in full. -/
+  stage_nil : ∀ o, stage [] o ↔ full o
+  /-- After the last challenge, the predicate at the point, the challenges reversed. -/
+  stage_full : ∀ o {ch : List E}, ch.length = n → (stage ch o ↔ atPoint ch.reverse o)
+  /-- The predicate in full holds at every point. -/
+  atPoint_of_full : ∀ {o}, full o → ∀ pt, atPoint pt o
+  /-- A broken stage stays broken after a fresh challenge but at one value at most. -/
+  escape : ∀ o {ch : List E}, ch.length < n → ¬ stage ch o →
+    Nat.card {x : E // stage (ch ++ [x]) o} ≤ 1
 
-/-- The table `δ` on `n` bits with its high `|acc|` coordinates bound to `acc`, at the index `v`
-of the low coordinates. -/
-def foldHi (δ : ℕ → E) (n : ℕ) (acc : List E) (v : ℕ) : E :=
-  ∑ w ∈ Finset.range (2 ^ acc.length), eqAt acc w * δ (v + 2 ^ (n - acc.length) * w)
+instance {O : Type} {n : ℕ} (A : Staged O n) : DecidablePred A.full := A.decFull
 
-/-- The multilinear extension of `δ` on `n` bits, its high coordinates bound to `acc`, vanishes on
-the remaining cube. -/
-def ZeroOnHi (δ : ℕ → E) (acc : List E) (n : ℕ) : Prop :=
-  ∀ v < 2 ^ (n - acc.length), foldHi δ n acc v = 0
+/-- The predicate that always holds. -/
+def Staged.trivial (O : Type) (n : ℕ) : Staged O n where
+  full _ := True
+  stage _ _ := True
+  atPoint _ _ := True
+  decFull _ := instDecidableTrue
+  stage_nil _ := Iff.rfl
+  stage_full _ _ _ := Iff.rfl
+  atPoint_of_full _ _ := True.intro
+  escape _ _ _ hne := absurd True.intro hne
 
-/-- Nothing bound: the table itself. -/
-theorem foldHi_nil (δ : ℕ → E) (n v : ℕ) : foldHi δ n [] v = δ v := by
-  simp [foldHi, eqAt]
+/-! ## Instances read off an oracle -/
 
-/-- Binding one more coordinate, the next lower one. -/
-theorem foldHi_cons (δ : ℕ → E) {n : ℕ} (c : E) {acc : List E} (h : acc.length < n) (v : ℕ) :
-    foldHi δ n (c :: acc) v =
-      (1 - c) * foldHi δ n acc v + c * foldHi δ n acc (v + 2 ^ (n - acc.length - 1)) := by
-  obtain ⟨m, h1, h2, h3⟩ : ∃ m, n - (acc.length + 1) = m ∧ n - acc.length = m + 1 ∧
-      n - acc.length - 1 = m := ⟨n - (acc.length + 1), rfl, by omega, by omega⟩
-  unfold foldHi
-  rw [List.length_cons, h1, h2, Nat.add_sub_cancel, pow_succ, mul_comm _ 2, Finset.sum_range_two_mul,
-    Finset.mul_sum,
-    Finset.mul_sum, ← Finset.sum_add_distrib]
-  refine Finset.sum_congr rfl fun w _ ↦ ?_
-  have e0 : eqAt (c :: acc) (2 * w) = (1 - c) * eqAt acc w := by
-    simp [eqAt, Nat.mul_mod_right, Nat.mul_div_cancel_left w (by norm_num : 0 < 2)]
-  have e1 : eqAt (c :: acc) (2 * w + 1) = c * eqAt acc w := by
-    simp only [eqAt]
-    rw [ite_eq_left (by omega), show (2 * w + 1) / 2 = w by omega]
-  have i0 : v + 2 ^ m * (2 * w) = v + 2 ^ (m + 1) * w := by
-    rw [pow_succ]; ring
-  have i1 : v + 2 ^ m * (2 * w + 1) = v + 2 ^ m + 2 ^ (m + 1) * w := by
-    rw [pow_succ]; ring
-  rw [e0, e1, i0, i1]
-  ring
+/-- **An instance read off an oracle**: an instance over a tuple of columns, the oracle's type,
+its reading into the columns, and the auxiliary predicate the table sumcheck carries. -/
+structure OracleInstance extends Instance where
+  /-- The oracle. -/
+  O : Type
+  /-- The columns read off the oracle. -/
+  cols : O → toInstance.Cols
+  /-- The auxiliary predicate, staged along the table sumcheck's `τmax` challenges. -/
+  aux : Staged O toInstance.τmax
 
-/-- Nothing bound: the table vanishes on the cube. -/
-theorem zeroOnHi_nil (δ : ℕ → E) (n : ℕ) : ZeroOnHi δ [] n ↔ ∀ v < 2 ^ n, δ v = 0 := by
-  simp [ZeroOnHi, foldHi_nil]
+namespace OracleInstance
 
-/-- Everything bound: the extension vanishes at the point. -/
-theorem zeroOnHi_full (δ : ℕ → E) {acc : List E} {n : ℕ} (h : acc.length = n) :
-    ZeroOnHi δ acc n ↔ ∑ w ∈ Finset.range (2 ^ n), eqAt acc w * δ w = 0 := by
-  unfold ZeroOnHi foldHi
-  rw [h, Nat.sub_self, pow_zero]
-  constructor
-  · intro hz
-    simpa using hz 0 Nat.one_pos
-  · intro hz v hv
-    obtain rfl : v = 0 := by omega
-    simpa using hz
+variable (I : OracleInstance)
 
-/-- A table that vanishes on the cube passes the test at every point. -/
-theorem zeroOnHi_of_zero (δ : ℕ → E) {n : ℕ} (hδ : ∀ v < 2 ^ n, δ v = 0) (acc : List E)
-    (hacc : acc.length ≤ n) : ZeroOnHi δ acc n := by
-  intro v hv
-  refine Finset.sum_eq_zero fun w hw ↦ ?_
-  have hw' := Finset.mem_range.1 hw
-  have hlt : v + 2 ^ (n - acc.length) * w < 2 ^ n := by
-    calc v + 2 ^ (n - acc.length) * w < 2 ^ (n - acc.length) + 2 ^ (n - acc.length) * w := by
-          omega
-      _ = 2 ^ (n - acc.length) * (w + 1) := by ring
-      _ ≤ 2 ^ (n - acc.length) * 2 ^ acc.length := Nat.mul_le_mul_left _ hw'
-      _ = 2 ^ n := by rw [← pow_add, Nat.sub_add_cancel hacc]
-  rw [hδ _ hlt, mul_zero]
+/-- Row `x` of table `j`, read off the oracle. -/
+abbrev row (q : I.O) (j : Fin I.ntab) (x : Fin (2 ^ I.τ j)) : Fin (I.width j) → K :=
+  Instance.row (I.cols q) j x
 
-/-- **The escape**: a failing test passes after a fresh coordinate at one value at most. -/
-theorem card_zeroOnHi_cons_le (δ : ℕ → E) {n : ℕ} {acc : List E} (hacc : acc.length < n)
-    (hne : ¬ ZeroOnHi δ acc n) : Nat.card {c : E // ZeroOnHi δ (c :: acc) n} ≤ 1 := by
-  obtain ⟨u, hu, hfu⟩ : ∃ u < 2 ^ (n - acc.length), foldHi δ n acc u ≠ 0 := by
-    by_contra hall
-    exact hne fun v hv ↦ by_contra fun h0 ↦ hall ⟨v, hv, h0⟩
-  set m := n - acc.length - 1 with hm
-  have hpow : 2 ^ (n - acc.length) = 2 * 2 ^ m := by
-    rw [show n - acc.length = m + 1 by omega, pow_succ, mul_comm]
-  obtain ⟨v, hv, hAB⟩ : ∃ v < 2 ^ m,
-      foldHi δ n acc v ≠ 0 ∨ foldHi δ n acc (v + 2 ^ m) ≠ 0 := by
-    by_cases hum : u < 2 ^ m
-    · exact ⟨u, hum, Or.inl hfu⟩
-    · refine ⟨u - 2 ^ m, by omega, Or.inr ?_⟩
-      rwa [Nat.sub_add_cancel (by omega)]
-  rw [Finite.card_le_one_iff_subsingleton]
-  refine ⟨fun ⟨c₁, h₁⟩ ⟨c₂, h₂⟩ ↦ Subtype.ext ?_⟩
-  have hv' : v < 2 ^ (n - (c₁ :: acc).length) := by
-    simp only [List.length_cons]; rw [show n - (acc.length + 1) = m by omega]; exact hv
-  have z₁ := h₁ v hv'
-  have z₂ := h₂ v hv'
-  rw [foldHi_cons δ c₁ hacc] at z₁
-  rw [foldHi_cons δ c₂ hacc] at z₂
-  set A := foldHi δ n acc v
-  set B := foldHi δ n acc (v + 2 ^ m)
-  have hdiff : (c₁ - c₂) * (B - A) = 0 := by linear_combination z₁ - z₂
-  rcases mul_eq_zero.1 hdiff with h | h
-  · exact sub_eq_zero.1 h
-  · exfalso
-    have hBA : B = A := sub_eq_zero.1 h
-    rw [hBA] at z₁
-    have hA : A = 0 := by linear_combination z₁
-    rcases hAB with h' | h'
-    · exact h' hA
-    · exact h' (hBA.trans hA)
+/-- The value of a boundary coordinate at row `x` of its block, read off the oracle. -/
+abbrev coordCell (q : I.O) {κ : ℕ} (co : Coord I.toShape κ) (x : Fin (2 ^ κ)) : K :=
+  Instance.coordCell (I.cols q) co x
 
-/-- The escape for a family of tests: if one fails, all pass after a fresh coordinate at one
-value at most. -/
-theorem card_forall_zeroOnHi_cons_le {ι : Type} (δ : ι → ℕ → E) {n : ℕ} {acc : List E}
-    (hacc : acc.length < n) (hne : ¬ ∀ i, ZeroOnHi (δ i) acc n) :
-    Nat.card {c : E // ∀ i, ZeroOnHi (δ i) (c :: acc) n} ≤ 1 := by
-  push Not at hne
-  obtain ⟨i, hi⟩ := hne
-  refine le_trans ?_ (card_zeroOnHi_cons_le (δ i) hacc hi)
-  have := Fintype.ofFinite E
-  exact Nat.card_le_card_of_injective (fun c ↦ ⟨c.1, c.2 i⟩)
-    fun _ _ h ↦ Subtype.ext (congrArg Subtype.val h :)
+/-- The tuples of one side flushed by the tables, read off the oracle. -/
+abbrev flushTuples (q : I.O) (s : Side) : List (Vector K I.w) := Instance.flushTuples (I.cols q) s
 
-end KeccakZero
+/-- The tuples of one side on the boundary blocks, read off the oracle. -/
+abbrev boundaryTuples (q : I.O) (s : Side) : List (Vector K I.w) :=
+  Instance.boundaryTuples (I.cols q) s
 
+/-- Every tuple of one side of the bus, read off the oracle. -/
+abbrev tuples (q : I.O) (s : Side) : List (Vector K I.w) := Instance.tuples (I.cols q) s
 
-/-! ## The Keccak region along a point -/
+/-- A side's tuples: the tables' flushes, then the boundary blocks. -/
+theorem tuples_eq (q : I.O) (s : Side) :
+    I.tuples q s = I.flushTuples q s ++ I.boundaryTuples q s := rfl
 
-namespace KeccakRegion
+/-- Every constraint vanishes on every row of its table. -/
+abbrev ConstraintsVanish (q : I.O) : Prop := Instance.ConstraintsVanish (I.cols q)
 
-variable {S : Shape} (r : KeccakRegion S)
+/-- The pushed tuples are one multiset with the pulled tuples. -/
+abbrev Balanced (q : I.O) : Prop := Instance.Balanced (I.cols q)
 
-/-- Lane `l` of the difference at step `x`: lane `l` of the first twelve rounds of the input
-state, minus the committed word in slot `25 + l`; zero past the steps. -/
-def delta (c : Column (r.logSteps + 6)) (l : Fin 25) (x : ℕ) : E :=
-  if hx : x < 2 ^ r.logSteps then
-    ofK (stateLanes (keccakSegment 0 (r.state c 0 ⟨x, hx⟩)) l) - ofK (r.word c (25 + l) ⟨x, hx⟩)
-  else 0
+/-- Every executed cell of every count column is nonzero. -/
+abbrev CountsNonzero (q : I.O) : Prop := Instance.CountsNonzero (I.cols q)
 
-/-- The Keccak predicate along the bound coordinates `acc` (high first): every lane's difference
-passes the zero test. -/
-def HoldsOn (c : Column (r.logSteps + 6)) (acc : List E) : Prop :=
-  ∀ l : Fin 25, KeccakZero.ZeroOnHi (r.delta c l) acc r.logSteps
+/-- Every padding row holds its table's public padding row. -/
+abbrev PaddingHonest (q : I.O) : Prop := Instance.PaddingHonest (I.cols q)
 
-/-- With nothing bound, the Keccak predicate along a point is the Keccak predicate. -/
-theorem holdsOn_nil (c : Column (r.logSteps + 6)) : r.HoldsOn c [] ↔ r.Holds c := by
-  unfold HoldsOn Holds
-  simp only [KeccakZero.zeroOnHi_nil, delta]
-  constructor
-  · intro h x
-    have hl : ∀ l : Fin 25, r.word c (25 + l) x = stateLanes (keccakSegment 0 (r.state c 0 x)) l :=
-      fun l ↦ by
-        have := h l x.val x.isLt
-        rw [dite_eq_left x.isLt, sub_eq_zero] at this
-        exact (ofK_injective this).symm
-    rw [← laneState_stateLanes (keccakSegment 0 (r.state c 0 x))]
-    unfold state
-    refine congrArg laneState ?_
-    funext l
-    exact hl l
-  · intro h l x hx
-    rw [dite_eq_left hx, sub_eq_zero]
-    refine congrArg ofK ?_
-    rw [← h ⟨x, hx⟩]
-    simp only [state, stateLanes_laneState]
+/-- Cells 0 and 1 of every column the statement fixes hold their values. -/
+abbrev PublicLinesHold (input : I.Stmt) (q : I.O) : Prop :=
+  Instance.PublicLinesHold (I.cols q) input
 
-/-- The Keccak predicate passes the test at every point. -/
-theorem holdsOn_of_holds {c : Column (r.logSteps + 6)} (h : r.Holds c) (acc : List E)
-    (hacc : acc.length ≤ r.logSteps) : r.HoldsOn c acc := fun l ↦
-  KeccakZero.zeroOnHi_of_zero _ (((r.holdsOn_nil c).mpr h) l |> (KeccakZero.zeroOnHi_nil _ _).mp) acc hacc
+/-- **The relation of an oracle**: the M3 relation of its columns, and the auxiliary predicate. -/
+def Holds (input : I.Stmt) (q : I.O) : Prop :=
+  I.ConstraintsVanish q ∧ I.Balanced q ∧ I.CountsNonzero q ∧ I.PublicLinesHold input q ∧
+    I.aux.full q
 
-end KeccakRegion
+instance (input : I.Stmt) (q : I.O) : Decidable (I.Holds input q) :=
+  inferInstanceAs (Decidable (_ ∧ _))
 
-/-! ## The instance's Keccak predicate along the table sumcheck -/
+/-- The relation completeness starts from: `Holds`, and every padding row holds its public row. -/
+def Honest (input : I.Stmt) (q : I.O) : Prop := I.Holds input q ∧ I.PaddingHonest q
 
-namespace M3Instance
+/-- **The relation of an oracle is the tuple relation of its columns** with the auxiliary
+predicate. -/
+theorem holds_iff (input : I.Stmt) (q : I.O) :
+    I.Holds input q ↔ M3Holds I.toInstance input (I.cols q) ∧ I.aux.full q := by
+  unfold Holds M3Holds
+  simp only [and_assoc]
 
-variable (I : M3Instance)
+/-- The honest relations agree likewise. -/
+theorem honest_iff (input : I.Stmt) (q : I.O) :
+    I.Honest input q ↔ M3Honest I.toInstance input (I.cols q) ∧ I.aux.full q := by
+  unfold Honest M3Honest
+  rw [holds_iff]
+  exact ⟨fun ⟨⟨h, ha⟩, hp⟩ ↦ ⟨⟨h, hp⟩, ha⟩, fun ⟨⟨h, hp⟩, ha⟩ ↦ ⟨⟨h, ha⟩, hp⟩⟩
 
-/-- The Keccak predicate at a point of the table sumcheck, in coordinate order: along the region's
-low `logSteps` coordinates (all of them when the region fits in the sumcheck), the point of the
-`KECCAK` table's claims. -/
-def auxAt (point : List E) (q : Column I.μ) : Prop :=
-  ∀ r ∈ I.keccak, r.HoldsOn (I.keccakColumn r q) (point.take (min r.logSteps I.τmax))
-
-/-- The Keccak predicate during the table sumcheck, after the challenges `ch` (in the order
-drawn): the challenges past the first `τmax − logSteps` bind the region's coordinates, highest
-first. -/
-def auxStage (ch : List E) (q : Column I.μ) : Prop :=
-  ∀ r ∈ I.keccak, r.HoldsOn (I.keccakColumn r q) ((ch.drop (I.τmax - r.logSteps)).reverse)
-
-/-- Before the first challenge, the Keccak predicate. -/
-theorem auxStage_nil (q : Column I.μ) : I.auxStage [] q ↔ I.aux q := by
-  simp only [auxStage, aux, List.drop_nil, List.reverse_nil, KeccakRegion.holdsOn_nil]
-
-/-- After the last challenge, the Keccak predicate at the point, the challenges reversed. -/
-theorem auxStage_full (q : Column I.μ) {ch : List E} (hch : ch.length = I.τmax) :
-    I.auxStage ch q ↔ I.auxAt ch.reverse q := by
-  unfold auxStage auxAt
-  refine forall₂_congr fun r _ ↦ ?_
-  rw [List.reverse_drop, hch, show I.τmax - (I.τmax - r.logSteps) = min r.logSteps I.τmax by
-    omega]
-
-/-- The Keccak predicate holds along every point. -/
-theorem auxAt_of_aux {q : Column I.μ} (h : I.aux q) (point : List E) : I.auxAt point q :=
-  fun r hr ↦ r.holdsOn_of_holds (h r hr) _ ((List.length_take_le _ _).trans (min_le_left _ _))
-
-/-- **The escape at a round of the table sumcheck**: a failing Keccak predicate passes after a
-fresh challenge at one value at most. -/
-theorem card_auxStage_push_le (q : Column I.μ) {ch : List E} (hch : ch.length < I.τmax)
-    (hne : ¬ I.auxStage ch q) : Nat.card {x : E // I.auxStage (ch ++ [x]) q} ≤ 1 := by
-  unfold auxStage at hne ⊢
-  rcases hk : I.keccak with _ | r
-  · exact absurd (fun r hr ↦ by simp [hk] at hr) hne
-  · simp only [hk, Option.mem_def, Option.some.injEq, forall_eq'] at hne ⊢
-    by_cases hlt : ch.length < I.τmax - r.logSteps
-    · have hd : ∀ x : E, (ch ++ [x]).drop (I.τmax - r.logSteps) = [] := fun x ↦
-        List.drop_eq_nil_of_le (by simp only [List.length_append, List.length_singleton]; omega)
-      have hd' : ch.drop (I.τmax - r.logSteps) = [] := List.drop_eq_nil_of_le (by omega)
-      rw [hd'] at hne
-      simp only [hd]
-      have : IsEmpty {x : E // r.HoldsOn (I.keccakColumn r q) [].reverse} :=
-        ⟨fun x ↦ hne x.2⟩
-      rw [Nat.card_of_isEmpty]
-      exact Nat.zero_le _
-    · have hd : ∀ x : E, ((ch ++ [x]).drop (I.τmax - r.logSteps)).reverse =
-          x :: (ch.drop (I.τmax - r.logSteps)).reverse := fun x ↦ by
-        rw [List.drop_append_of_le_length (by omega), List.reverse_append]
-        rfl
-      simp only [hd]
-      exact KeccakZero.card_forall_zeroOnHi_cons_le _
-        (by simp only [List.length_reverse, List.length_drop]; omega) hne
-
-end M3Instance
-
-end
-end Snark
-
-end
-
--- Snark/M3/Seams.lean
-section
-
-/-!
-# Claims and seams
-
-The oracle protocol's front is four phases, `commit ⟫ bus ⟫ table ⟫ pub`, then the Keccak
-reduction, ring switching and the opening, each a
-reduction from a statement to a statement over the one committed stack `q`. The statement
-types between phases and the relations on them are fixed here, so a phase is built and proved
-knowing only its two seams.
-
-Two kinds of claim, each a statement about an extension read off `q` at a point of `E`:
-
-* a `ColumnClaim`: one column's extension at a point equals a value;
-* a `WeightedClaim`: `Σ_x W(x)·q(x)` over the stack equals a value, with `W` a weight of the
-  stack's oracle interface (`Snark.Piop.Field`): its cube values and an evaluator the
-  verifier can run (§3, Definition 3.13).
-
-The bus phase hands on more than claims: the point `ζ` it ended at, since the table sumcheck
-runs at it (§5.5), and the *forms* it built, one per side and sumcheck table, each a weighted
-sum of row polynomials of the table (`Form`); the forms' values at `ζ` must add up, side by
-side, to the totals the bus phase computed (`totals`). A row polynomial is one of the instance's
-degree, at most `d` by type: the table sumcheck's round polynomials have degree `d + 1`, so its
-completeness is owed only on terms within the bound. No polynomial with coefficients in `E` is
-built: the row polynomials are over `K` and the weights carry `E`.
-
-* `commit`: the statement is the public input; it holds when `M3Holds` of the oracle itself.
-  Completeness starts from `commitHonest`, which also asks the padding rows to be honest
-  (`M3Honest`): soundness cannot extract them.
-* `bus`: the point, the forms and totals, and the boundary claims; it holds when every
-  constraint's extension is zero at the point, the forms sum to the totals, every claim holds,
-  and so do the public lines and the Keccak predicate.
-* `table`: column claims and the table sumcheck's point; it holds when every claim and the public
-  lines hold, and the Keccak predicate along the point (`M3Instance.auxAt`: the table sumcheck
-  turns the predicate on the cube into its multilinear test at the point it draws,
-  above).
-* `pub`: column claims and the point; it holds when every claim holds, and the Keccak predicate
-  along the point.
-* `done`: nothing, and holds.
-
-The claim pools have the sizes the instance fixes (`busClaims`, `tableClaims`, `pubClaims`): one
-claim per boundary column, then per column of each sumcheck table, then per public line. A seam says which
-claims hold, not which values a phase pools: that is fixed by the phase's knowledge soundness.
-Seams carry no challenge; the escape "violated on the cube, zero at `ζ`" is charged to the bus
-phase, where `ζ` is drawn (§5.5).
--/
-
-namespace Snark
-
-open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval
-
-@[expose] public section
-
-/-! ## Claims -/
-
-/-- A claim on one column of the stack: its extension at a point equals a value. -/
-structure ColumnClaim (I : M3Instance) where
-  /-- The column. -/
-  col : I.ColumnId
-  /-- The point, in `E`. -/
-  point : Vector E (I.κ col)
-  /-- The claimed value. -/
-  value : E
-
-/-- The claim holds of the stack `q`. -/
-def ColumnClaim.Holds {I : M3Instance} (q : Column I.μ) (c : ColumnClaim I) : Prop :=
-  eval₂Mle (I.column q c.col).values (algebraMap K E) c.point = c.value
-
-/-- A weighted claim on the stack: the inner product of a weight with the stack, the stack's
-oracle answer to that weight, equals a value. -/
-structure WeightedClaim (I : M3Instance) where
-  /-- The weight. -/
-  weight : Weight E I.μ
-  /-- The claimed value. -/
-  value : E
-
-/-- The claim holds of the stack `q`. -/
-def WeightedClaim.Holds {I : M3Instance} (q : Column I.μ) (c : WeightedClaim I) : Prop :=
-  c.weight.pair (algebraMap K E) q.values = c.value
+end OracleInstance
 
 /-! ## Row polynomials and forms -/
 
-namespace M3Instance
+namespace Instance
 
-variable (I : M3Instance)
+variable (I : Instance)
 
 /-- A polynomial of a row of table `j` within the instance's degree bound. -/
 abbrev RowPoly (j : Fin I.ntab) : Type :=
@@ -373,30 +156,78 @@ abbrev RowPoly (j : Fin I.ntab) : Type :=
 /-- A form on table `j`: a weighted sum, with weights in `E`, of row polynomials. -/
 abbrev Form (j : Fin I.ntab) : Type := List (E × I.RowPoly j)
 
-/-- The virtual table of a row polynomial: its value on every row of the table, lifted to
-`E`. -/
-def virtualTable (q : Column I.μ) (j : Fin I.ntab) (P : CMvPolynomial (I.width j) K) :
-    CMlPolynomialEval E (I.τ j) :=
-  Vector.ofFn fun x ↦ ofK (P.eval (I.row q j x))
-
-/-- The value of a form on the stack at a point of its table: the weighted sum of the virtual
-tables' extensions there. -/
-def Form.eval {j : Fin I.ntab} (f : I.Form j) (q : Column I.μ) (z : Vector E (I.τ j)) : E :=
-  (f.map fun t ↦ t.1 * evalMle (I.virtualTable q j t.2.1) z).sum
-
 /-- The point of a sumcheck table inside the point of the table sumcheck: its low `τ j`
 coordinates. -/
 def lowPoint (p : Vector E I.τmax) (j : I.SumcheckTables) : Vector E (I.τ j.1) :=
   Vector.cast (min_eq_left (I.τ_le_τmax j)) (p.take (I.τ j.1))
 
-end M3Instance
+end Instance
+
+namespace OracleInstance
+
+variable (I : OracleInstance)
+
+/-- The virtual table of a row polynomial: its value on every row of the table, lifted to
+`E`. -/
+def virtualTable (q : I.O) (j : Fin I.ntab) (P : CMvPolynomial (I.width j) K) :
+    CMlPolynomialEval E (I.τ j) :=
+  Vector.ofFn fun x ↦ ofK (P.eval (I.row q j x))
+
+/-- The value of a form on the oracle at a point of its table: the weighted sum of the virtual
+tables' extensions there. -/
+def Form.eval {j : Fin I.ntab} (f : I.Form j) (q : I.O) (z : Vector E (I.τ j)) : E :=
+  (f.map fun t ↦ t.1 * evalMle (I.virtualTable q j t.2.1) z).sum
+
+end OracleInstance
+
+end
+end Snark.M3.Generic
+
+/-!
+# Claims and seams
+
+The oracle protocol's front is four phases, `commit ⟫ bus ⟫ table ⟫ pub`, each a reduction from a statement to a statement over the oracle `q`. The statement types between phases and the relations on them are fixed here, so a phase is built and proved knowing only its two seams. A claim (`ColumnClaim`) says one column's extension at a point of `E` equals a value.
+
+The bus phase hands on more than claims: the point `ζ` it ended at, since the table sumcheck runs at it (§5.5), and the *forms* it built, one per side and sumcheck table, each a weighted sum of row polynomials of the table (`Form`); the forms' values at `ζ` must add up, side by side, to the totals the bus phase computed (`totals`). A row polynomial is one of the instance's degree, at most `d` by type: the table sumcheck's round polynomials have degree `d + 1`, so its completeness is owed only on terms within the bound. No polynomial with coefficients in `E` is built: the row polynomials are over `K` and the weights carry `E`.
+
+* `commit`: the statement is the public input; it holds when `Holds` of the oracle itself. Completeness starts from `commitHonest`, which also asks the padding rows to be honest (`Honest`): soundness cannot extract them.
+* `bus`: the point, the forms and totals, and the boundary claims; it holds when every constraint's extension is zero at the point, the forms sum to the totals, every claim holds, and so do the public lines and the auxiliary predicate.
+* `table`: column claims and the table sumcheck's point; it holds when every claim and the public lines hold, and the auxiliary predicate at the point (`Staged.atPoint`).
+* `pub`: column claims and the point; it holds when every claim holds, and the auxiliary predicate at the point.
+
+The claim pools have the sizes the instance fixes (`busClaims`, `tableClaims`, `pubClaims`): one claim per boundary column, then per column of each sumcheck table, then per public line. A seam says which claims hold, not which values a phase pools: that is fixed by the phase's knowledge soundness. Seams carry no challenge; the escape "violated on the cube, zero at `ζ`" is charged to the bus phase, where `ζ` is drawn (§5.5).
+-/
+
+namespace Snark
+
+open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval M3.Generic
+
+@[expose] public section
+
+/-- The one oracle of the protocol, as an oracle family. -/
+abbrev TheOracle (I : OracleInstance) : Fin 1 → Type := OneOracle I.O
+
+/-! ## Claims -/
+
+/-- A claim on one column: its extension at a point equals a value. -/
+structure ColumnClaim (I : OracleInstance) where
+  /-- The column. -/
+  col : I.ColumnId
+  /-- The point, in `E`. -/
+  point : Vector E (I.κ col)
+  /-- The claimed value. -/
+  value : E
+
+/-- The claim holds of the oracle `q`. -/
+def ColumnClaim.Holds {I : OracleInstance} (q : I.O) (c : ColumnClaim I) : Prop :=
+  eval₂Mle (I.cols q c.col).values (algebraMap K E) c.point = c.value
 
 /-! ## Seam statements -/
 
 /-- What the bus phase hands on, in the shape of the Rust verifier's `BusResult`: the point `ζ`
 the bus phase ended at, the forms it built per side (push, pull, count) and sumcheck table, their
 totals per side, and the boundary columns' claims. -/
-structure BusOut (I : M3Instance) where
+structure BusOut (I : OracleInstance) where
   /-- The point, on the sumcheck tables' variables. -/
   point : Vector E I.τmax
   /-- The forms, per side and sumcheck table. -/
@@ -406,9 +237,9 @@ structure BusOut (I : M3Instance) where
   /-- The boundary columns' claims. -/
   columns : Vector (ColumnClaim I) I.busClaims
 
-/-- What the table sumcheck hands on: column claims, and the point it ended at, along which the
-Keccak predicate now holds. -/
-structure TableOut (I : M3Instance) where
+/-- What the table sumcheck hands on: column claims, and the point it ended at, at which the
+auxiliary predicate now holds. -/
+structure TableOut (I : OracleInstance) where
   /-- The column claims. -/
   columns : Vector (ColumnClaim I) I.tableClaims
   /-- The sumcheck's final point, in coordinate order. -/
@@ -416,7 +247,7 @@ structure TableOut (I : M3Instance) where
 
 /-- What the public-input phase hands on: column claims, now with the public lines' claims, and
 the table sumcheck's point. -/
-structure PubOut (I : M3Instance) where
+structure PubOut (I : OracleInstance) where
   /-- The column claims. -/
   columns : Vector (ColumnClaim I) I.pubClaims
   /-- The table sumcheck's final point. -/
@@ -424,26 +255,26 @@ structure PubOut (I : M3Instance) where
 
 /-! ## Seam relations
 
-Each is a set of `((statement, oracle), witness)` with the one oracle the stack and the witness
-trivial: after the commit phase the oracle is the witness. -/
+Each is a set of `((statement, oracle), witness)` with the one oracle and the witness trivial:
+after the commit phase the oracle is the witness. -/
 
-/-- The stack behind the one oracle. -/
-abbrev theStack {I : M3Instance} (o : ∀ i, TheOracle I i) : Column I.μ := o 0
+/-- The oracle behind the one-oracle family. -/
+abbrev theStack {I : OracleInstance} (o : ∀ i, TheOracle I i) : I.O := o 0
 
 namespace Seam
 
-variable (I : M3Instance)
+variable (I : OracleInstance)
 
-/-- The seam of a predicate of the statement and the stack behind the one oracle. -/
-def of {S : Type} (P : S → Column I.μ → Prop) : Set ((S × ∀ i, TheOracle I i) × Unit) :=
+/-- The seam of a predicate of the statement and the oracle. -/
+def of {S : Type} (P : S → I.O → Prop) : Set ((S × ∀ i, TheOracle I i) × Unit) :=
   {p | P p.1.1 (theStack p.1.2)}
 
-/-- After the commit phase: `M3Holds` of the oracle itself, which pins the oracle to the witness
+/-- After the commit phase: `Holds` of the oracle itself, which pins the oracle to the witness
 of record. -/
-def commit := of I (M3Holds I)
+def commit := of I I.Holds
 
-/-- Before the bus phase, for completeness: `M3Honest`, the stack's padding rows honest too. -/
-def commitHonest := of I (M3Honest I)
+/-- Before the bus phase, for completeness: `Honest`, the padding rows honest too. -/
+def commitHonest := of I I.Honest
 
 /-- After the bus phase: every constraint of every sumcheck table has extension zero at the
 point, every side's forms sum to the side's total at the point, every boundary claim holds, and
@@ -452,25 +283,21 @@ def bus := of I fun (s : I.Stmt × BusOut I) q ↦
   (∀ j : I.SumcheckTables, ∀ C ∈ I.constraints j.1,
     evalMle (I.virtualTable q j.1 C) (I.lowPoint s.2.point j) = 0) ∧
   (∀ side, ∑ j : I.SumcheckTables,
-    M3Instance.Form.eval I (s.2.forms side j) q (I.lowPoint s.2.point j) = s.2.totals side) ∧
-  (∀ c ∈ s.2.columns.toList, c.Holds q) ∧ I.PublicLinesHold s.1 q ∧ I.aux q
+    OracleInstance.Form.eval I (s.2.forms side j) q (I.lowPoint s.2.point j) = s.2.totals side) ∧
+  (∀ c ∈ s.2.columns.toList, c.Holds q) ∧ I.PublicLinesHold s.1 q ∧ I.aux.full q
 
-/-- After the table sumcheck: every column claim holds, the public lines hold, and the Keccak
+/-- After the table sumcheck: every column claim holds, the public lines hold, and the auxiliary
 predicate holds at the point. -/
 def table := of I fun (s : I.Stmt × TableOut I) q ↦
-  (∀ c ∈ s.2.columns.toList, c.Holds q) ∧ I.PublicLinesHold s.1 q ∧ I.auxAt s.2.point.toList q
+  (∀ c ∈ s.2.columns.toList, c.Holds q) ∧ I.PublicLinesHold s.1 q ∧
+    I.aux.atPoint s.2.point.toList q
 
-/-- After the public-input phase: every column claim holds, and the Keccak predicate at the table
-sumcheck's point. -/
+/-- After the public-input phase: every column claim holds, and the auxiliary predicate at the
+table sumcheck's point. -/
 def pub := of I fun (s : I.Stmt × PubOut I) q ↦
-  (∀ c ∈ s.2.columns.toList, c.Holds q) ∧ I.auxAt s.2.point.toList q
-
-/-- After the opening phase: nothing is left to check. -/
-def done := of I fun (_ : Unit) _ ↦ True
+  (∀ c ∈ s.2.columns.toList, c.Holds q) ∧ I.aux.atPoint s.2.point.toList q
 
 end Seam
 
 end
 end Snark
-
-end

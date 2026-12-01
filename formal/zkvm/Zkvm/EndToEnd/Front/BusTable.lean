@@ -24,13 +24,13 @@ identities (`TableFid`) for every read of the right shape.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark Snark.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark Snark.M3.Generic Snark.EndToEnd.Front
 open LeanVM.Protocol.Verifier
 open scoped NNReal ENNReal
 
 @[expose] public section
 
-variable (I : M3Instance) (hI : Bus.Conditions I) (cands : Word → Set (∀ i, TheOracle I i))
+variable (I : OracleInstance) (hI : Bus.Conditions I) (cands : Word → Set (∀ i, TheOracle I i))
   (input : I.Stmt) (layout : Verifier.Layout) {εmax : ℝ≥0∞}
 
 /-- What a read of the bus phase of the right shape is, its share the bytecode's. -/

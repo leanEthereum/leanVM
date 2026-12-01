@@ -21,9 +21,9 @@ reaches `Seam.bus` only through a bad challenge. The verifier program's doom rea
 * **The challenges `(α, β)`** (`challenge_card_le`), at `2^{μ_bus}/|E|` (Theorem 5.1 and
   Proposition `prop:pad`, `doc/leanvm/body/08-end-to-end-protocol.tex` at leanVM `3a37fb6e1`).
   The state after them is `afterChallenge`: the push and pull products agree at `(α, β)`, the
-  count product is nonzero, every constraint vanishes, and the public lines and the Keccak
+  count product is nonzero, every constraint vanishes, and the public lines and the auxiliary
   predicate hold. It asks the products to agree, not the multisets, since a collision of the
-  products could be charged to no later challenge. A stack outside `M3Holds` whose executed count
+  products could be charged to no later challenge. An oracle outside `Holds` whose executed count
   cells are nonzero and that meets the clauses no challenge touches is unbalanced: its executed
   rows' two multisets differ. Each side's product is then its executed tuples' product times its
   padding leaves `1 − π_α(d)`, nonzero polynomials whatever the padding rows hold, so the two
@@ -47,28 +47,28 @@ Written from the specification and the protocol's relations; nothing is transcri
 
 namespace Snark
 
-open LeanVM.Parameters CompPoly CMlPolynomialEval OracleComp OracleSpec LeanVM.Protocol
+open LeanVM.Parameters CompPoly CMlPolynomialEval OracleComp OracleSpec LeanVM.Protocol M3.Generic
 open scoped NNReal ENNReal
 
 @[expose] public section
 
 namespace Bus
 
-variable {I : M3Instance}
+variable {I : OracleInstance}
 
 /-! ## The challenges -/
 
-/-- From a stack outside `M3Holds`, at most `2^{μ_bus}·|E|^w` challenges `(α, β)` lead into
+/-- From an oracle outside `Holds`, at most `2^{μ_bus}·|E|^w` challenges `(α, β)` lead into
 `afterChallenge`: none if an executed count cell is zero (the count product is then zero) or a
 clause no challenge touches fails, a collision of the two products otherwise, whatever the padding
 rows hold (Proposition `prop:pad`). -/
 theorem card_afterChallenge_le (h : Conditions I) (s : I.Stmt) (o : ∀ i, TheOracle I i)
-    (hs : ¬ M3Holds I s (theStack o)) :
+    (hs : ¬ I.Holds s (theStack o)) :
     Nat.card {ab : (Fin I.w → E) × E // (((s, ab), o), ()) ∈ afterChallenge I} ≤
       2 ^ I.μBus * (2 ^ 128) ^ I.w := by
   rw [← card_E, ← Nat.card_eq_fintype_card]
   by_cases hrest : I.CountsNonzero (theStack o) ∧ I.ConstraintsVanish (theStack o) ∧
-      I.PublicLinesHold s (theStack o) ∧ I.aux (theStack o)
+      I.PublicLinesHold s (theStack o) ∧ I.aux.full (theStack o)
   · have hb : ¬ I.Balanced (theStack o) := fun hb ↦
       hs ⟨hrest.2.1, hb, hrest.1, hrest.2.2.1, hrest.2.2.2⟩
     have hne : (I.tuples (theStack o) .push : Multiset (Vector K I.w)) ≠
@@ -108,7 +108,7 @@ private theorem challenge_error_eq :
     mul_div_mul_right _ _ (pow_ne_zero I.w hE)]
 
 open Classical in
-/-- From a stack outside `M3Holds`, the challenges `(α, β)` that lead into `afterChallenge` are
+/-- From an oracle outside `Holds`, the challenges `(α, β)` that lead into `afterChallenge` are
 at most a fraction `2^{μ_bus}/|E|` of them (Theorem 5.1). -/
 theorem challenge_card_le (h : Conditions I) (s : I.Stmt) (o : ∀ i, TheOracle I i)
     (hs : ((s, o), ()) ∉ Seam.commit I) :
@@ -154,7 +154,7 @@ theorem values_reflect (h : Conditions I) (ℓ : Gkr.LayerStmt (Data I) E 3 I.μ
   cases w
   obtain ⟨hzero, hforms, hclaims, hl, ha⟩ := hout
   have hvals : ∀ i : Fin I.busClaims, vals[i] = eval₂Mle
-      (I.column (theStack o) I.boundaryColumns[i]).values (algebraMap K E)
+      (I.cols (theStack o) I.boundaryColumns[i]).values (algebraMap K E)
       (columnPoint h ℓ.2.1 i) := fun i ↦
     (hclaims ⟨I.boundaryColumns[i], columnPoint h ℓ.2.1 i, vals[i]⟩
       (by simp only [busOut, Vector.toList_ofFn, List.mem_ofFn]; exact ⟨i, rfl⟩)).symm

@@ -16,7 +16,7 @@ public import Zkvm.Verifier.Gkr
 public import Zkvm.EndToEnd.Front.CommitDoom
 
 -- LeanVM/Protocol/EndToEnd/Front/TableArk.lean
-open Iop Snark Snark.EndToEnd.Front
+open Iop Snark Snark.M3.Generic Snark.EndToEnd.Front
 
 section
 
@@ -42,7 +42,7 @@ open scoped NNReal ENNReal
 
 @[expose] public section
 
-variable (I : M3Instance)
+variable (I : OracleInstance)
 
 /-- The error of the batching challenge over at most `L₀` candidates: `L₀ · (B + 2) / |E|`. -/
 noncomputable def xiError (L₀ : ℕ) : ℝ≥0∞ :=
@@ -359,7 +359,7 @@ theorem toAlpha_ofFn {n : ℕ} (v : Fin n → E) : toAlpha (List.ofFn v) = v := 
 
 section Challenges
 
-variable (I : M3Instance) (cands : Word → Set (∀ i, TheOracle I i)) (input : I.Stmt)
+variable (I : OracleInstance) (cands : Word → Set (∀ i, TheOracle I i)) (input : I.Stmt)
 
 /-- The error of the fingerprint challenges over at most `L₀` candidates:
 `L₀ · 2^{μ_bus} / |E|` (Theorem 5.1). -/
@@ -419,7 +419,7 @@ end Challenges
 
 section Gkr
 
-variable (I : M3Instance) (cands : Word → Set (∀ i, TheOracle I i))
+variable (I : OracleInstance) (cands : Word → Set (∀ i, TheOracle I i))
   (data : Bus.Data I)
 
 /-- The roots' message keeps doom: from doom after the fingerprint challenges, a nonzero count
@@ -575,7 +575,7 @@ theorem verifyBusBalance_bind_eq {β : Type} (layout : Verifier.Layout) (f : Bus
   simp only [abProg, busTailK, BusWit.result, VerifierProgram.bind_eq,
     VerifierProgram.bind_assoc, VerifierProgram.ret_bind, VerifierProgram.pure_eq]
 
-variable (I : M3Instance) (hI : Bus.Conditions I) (cands : Word → Set (∀ i, TheOracle I i))
+variable (I : OracleInstance) (hI : Bus.Conditions I) (cands : Word → Set (∀ i, TheOracle I i))
   (input : I.Stmt) (layout : Verifier.Layout)
 
 /-- `n` challenges are a list of `n`: continuations that agree on such lists give one program. -/
@@ -808,7 +808,7 @@ theorem rowsOf_width_pos (layout : Verifier.Layout) (bus : BusResult) (point : L
     ∀ r ∈ rowsOf layout bus point, 0 < r.1.width := fun _ hr ↦
   tables_width_pos _ (List.of_mem_zip hr).1
 
-variable (I : M3Instance) (hI : Bus.Conditions I) (cands : Word → Set (∀ i, TheOracle I i))
+variable (I : OracleInstance) (hI : Bus.Conditions I) (cands : Word → Set (∀ i, TheOracle I i))
   (input : I.Stmt) (layout : Verifier.Layout)
 
 /-- The protocol's statement after the bus phase, on what it read. -/

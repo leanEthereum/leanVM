@@ -49,7 +49,7 @@ instance's, at `fl = none` the reduction-blind instance's.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop Snark Snark.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop Snark Snark.M3.Generic Snark.EndToEnd.Front
 open LeanVM.Protocol.LeanIsa Snark.TableSumcheck CompPoly CPoly CMlPolynomialEval
 open Finset
 open scoped NNReal ENNReal
@@ -480,12 +480,12 @@ theorem ofFn_vecOf (p : List E) {μ m : ℕ} (hm : m ≤ μ) (hp : p.length = μ
   rw [List.getD_eq_getElem _ _ (by simp at h1; omega)]
 
 /-- The bus phase's values at `i`: the memory words, then the two finalize counts. -/
-theorem busWit_vals_getElem (I : M3Instance) (w : BusWit) (i : ℕ) (hi : i < I.busClaims) :
+theorem busWit_vals_getElem (I : OracleInstance) (w : BusWit) (i : ℕ) (hi : i < I.busClaims) :
     (w.vals I)[i] = (w.memory ++ [w.mf, w.bf]).getD i 0 := by
   simp only [BusWit.vals, vecOf, Vector.getElem_ofFn]
 
 /-- The bus phase's point, as the layer's. -/
-theorem busWit_layer_point (I : M3Instance) (input : I.Stmt) (w : BusWit) :
+theorem busWit_layer_point (I : OracleInstance) (input : I.Stmt) (w : BusWit) :
     (w.layer I input).2.1 = vecOf I.μBus w.point := rfl
 
 /-- **The protocol's bus claims are the program's.** -/
@@ -561,9 +561,9 @@ theorem finalClaims_mem (ξ : E) (w : BusWit) (ch : List E) (evs : List (List E)
       simp
     · simp only [refRow, Complete.opcode_tables]
       have hcol := refCol_opIdx t i
-      have hpt : (M3Instance.lowPoint (leanIsaWith prog s fl) (vecOf _ ch).reverse
+      have hpt : ((leanIsaWith prog s fl).lowPoint (vecOf _ ch).reverse
           (stEquiv prog s fl t)).toList = ch.reverse.take (s.τ t) := by
-        simp only [M3Instance.lowPoint, Vector.toList_cast, Vector.take_eq_extract,
+        simp only [M3.Generic.Instance.lowPoint, Vector.toList_cast, Vector.take_eq_extract,
           Vector.toList_extract, Vector.toList_reverse, toList_vecOf _ hch,
           List.drop_zero, Nat.sub_zero]
         rfl
@@ -610,7 +610,7 @@ theorem sum_flatMap_replicate' {α : Type} (l : List α) (a f : α → ℕ) (g :
       List.sum_replicate, smul_eq_mul, List.map_cons, List.sum_cons]
 
 /-- The push side's leaves are its blocks' sizes summed. -/
-theorem pushLeaves_eq_leafCount (I : M3Instance) : I.pushLeaves = Bus.leafCount I 0 := by
+theorem pushLeaves_eq_leafCount (I : OracleInstance) : I.pushLeaves = Bus.leafCount I 0 := by
   rw [Bus.leafCount, M3.Generic.Instance.pushLeaves]
   change _ = ((Bus.sideSources I .push).map fun src ↦ 2 ^ src.κ).sum
   rw [show (fun src : Bus.Source I ↦ 2 ^ src.κ) = (2 ^ ·) ∘ Bus.Source.κ from rfl,

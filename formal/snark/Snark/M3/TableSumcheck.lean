@@ -52,22 +52,21 @@ the factor `(1 − r)(1 − ζ) + rζ` of `eq` is the deployed `1 + ζ + r`.
 Perfect completeness of the parts (`batch_complete`, then the rounds' and the final values'),
 from `Seam.bus` to `Seam.table`, needs the degree bound `d ≤ 2`: the rounds are cubic, and
 the summand has degree `d + 1` in each variable (`tableSummand_degree`). The bus phase's column
-claims, the public lines and the Keccak predicate ride through the sumcheck as its side condition
-(`side`), and the Keccak predicate holds along every point (`M3Instance.auxAt_of_aux`), so at the
+claims, the public lines and the auxiliary predicate ride through the sumcheck as its side condition
+(`side`), and the auxiliary predicate holds along every point (`Staged.atPoint_of_full`), so at the
 final one.
 
 Round-by-round soundness of the parts (`xi_batch`, the rounds' family's `inv_sound`, `finalValues_reflect`), between the same seams and under the same bound:
 `(B + 2)/|E|` on `ξ`, since a false claim among the `B + 3` batched survives only at a root of a
 nonzero polynomial of degree at most `B + 2` in `ξ`, the true values being fixed before it
 (`trueValues`); `3/|E|` on each round's challenge; nothing on the final values, which the table seam
-determines (`finalClaims_holds_iff`). The Keccak predicate is not checked by any challenge of its
-own: the table seam asks it at the final point (`M3Instance.auxAt`), and the rounds carry it as an
-invariant along the challenges (`inv`, `M3Instance.auxStage`), the zero test of
-`M3/Seams.lean` with the high coordinates bound first, as the rounds draw them. A round that
+determines (`finalClaims_holds_iff`). The auxiliary predicate is not checked by any challenge of its
+own: the table seam asks it at the final point (`Staged.atPoint`), and the rounds carry it as an
+invariant along the challenges (`inv`, `Staged.stage`). A round that
 restores a broken invariant does so at one challenge at most (`inv_sound`), within the round's own
 `3/|E|`: a candidate alive after the round had a true claim and a true invariant before it, or a
-challenge among the round polynomial's three agreements with the honest one or the zero test's one
-root.
+challenge among the round polynomial's three agreements with the honest one or the staged predicate's one
+escape.
 
 Written from the specification; the order of the powers, the shared side powers, the weights and
 the order of the final values are checked against `crates/lean_vm_core/src/cpu/mod.rs`,
@@ -76,14 +75,14 @@ the order of the final values are checked against `crates/lean_vm_core/src/cpu/m
 
 namespace Snark
 
-open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval OracleComp OracleSpec Iop
+open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval OracleComp OracleSpec Iop M3.Generic
 open scoped NNReal
 
 @[expose] public section
 
 namespace TableSumcheck
 
-variable (I : M3Instance)
+variable (I : OracleInstance)
 
 /-! ## Positions, table by table -/
 
@@ -143,9 +142,9 @@ abbrev Data : Type := (I.Stmt × BusOut I) × E
 
 /-- Column `k` of the sumcheck tables, table by table, lifted to `E` and read on the sumcheck's
 `τ_max` variables: the same in every slice of the coordinates its table does not have. -/
-def table (q : Column I.μ) (k : Fin I.tableColumns) : CMlPolynomialEval E I.τmax :=
+def table (q : I.O) (k : Fin I.tableColumns) : CMlPolynomialEval E I.τmax :=
   repeatHigh (CMlPolynomialEval.map (algebraMap K E)
-    (I.column q ⟨((columnPos I).symm k).1.1, ((columnPos I).symm k).2⟩).values)
+    (I.cols q ⟨((columnPos I).symm k).1.1, ((columnPos I).symm k).2⟩).values)
     (I.τ_le_τmax ((columnPos I).symm k).1)
 
 /-- The values of table `t`'s columns among the values of all the columns. -/
@@ -219,9 +218,9 @@ def tableOut (s : SumcheckRound.Stmt (Data I) E I.τmax) (v : Vector E I.tableCo
 /-! ## The columns -/
 
 /-- Column `k`'s table at a point is its column's extension at the point's low coordinates. -/
-private theorem evalMle_table (q : Column I.μ) (k : Fin I.tableColumns) (z : Vector E I.τmax) :
+private theorem evalMle_table (q : I.O) (k : Fin I.tableColumns) (z : Vector E I.τmax) :
     evalMle (table I q k) z =
-      eval₂Mle (I.column q ⟨((columnPos I).symm k).1.1, ((columnPos I).symm k).2⟩).values
+      eval₂Mle (I.cols q ⟨((columnPos I).symm k).1.1, ((columnPos I).symm k).2⟩).values
         (algebraMap K E) (I.lowPoint z ((columnPos I).symm k).1) :=
   evalMle_repeatHigh _ _ z
 
@@ -230,7 +229,7 @@ coordinates. -/
 private theorem tableValues_values (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit)
     (z : Vector E I.τmax) (t : I.SumcheckTables) (i : Fin (I.width t.1)) :
     tableValues I ((tableSummand I).values ctx z) t i =
-      eval₂Mle (I.column (theStack ctx.1.2) ⟨t.1, i⟩).values (algebraMap K E) (I.lowPoint z t) := by
+      eval₂Mle (I.cols (theStack ctx.1.2) ⟨t.1, i⟩).values (algebraMap K E) (I.lowPoint z t) := by
   simp only [tableValues, Sumcheck.Virtual.values, Fin.getElem_fin, Vector.getElem_ofFn,
     tableSummand]
   rw [evalMle_table, Equiv.symm_apply_apply]
@@ -238,17 +237,17 @@ private theorem tableValues_values (ctx : SumcheckRound.Ctx (Data I) (TheOracle 
 /-! ## The sum over the cube -/
 
 /-- Constraint `p` of its table: its extension at the bus point's low coordinates. -/
-def constraintValue (s : I.Stmt × BusOut I) (q : Column I.μ)
+def constraintValue (s : I.Stmt × BusOut I) (q : I.O)
     (p : Σ t : I.SumcheckTables, Fin (I.constraints t.1).length) : E :=
   evalMle (I.virtualTable q p.1.1 (I.constraints p.1.1)[p.2]) (I.lowPoint s.2.point p.1)
 
 /-- A side's forms at the bus point, summed over the sumcheck tables. -/
-def formTotal (s : I.Stmt × BusOut I) (q : Column I.μ) (side : Fin 3) : E :=
-  ∑ t, M3Instance.Form.eval I (s.2.forms side t) q (I.lowPoint s.2.point t)
+def formTotal (s : I.Stmt × BusOut I) (q : I.O) (side : Fin 3) : E :=
+  ∑ t, OracleInstance.Form.eval I (s.2.forms side t) q (I.lowPoint s.2.point t)
 
 /-- The true values of the batched claims: each constraint's extension at the bus point, table by
 table, then each side's forms summed. -/
-def trueValues (s : I.Stmt × BusOut I) (q : Column I.μ) : Fin (I.B + 3) → E :=
+def trueValues (s : I.Stmt × BusOut I) (q : I.O) : Fin (I.B + 3) → E :=
   Fin.append (fun k ↦ constraintValue I s q ((constraintPos I).symm k)) (formTotal I s q)
 
 variable {I} in
@@ -261,21 +260,21 @@ theorem evalRow_ofK {j : Fin I.ntab} (P : CMvPolynomial (I.width j) K)
   rfl
 
 /-- A virtual table's extension is the sum of its rows against the Lagrange basis. -/
-private theorem evalMle_virtualTable (q : Column I.μ) (j : Fin I.ntab)
+private theorem evalMle_virtualTable (q : I.O) (j : Fin I.ntab)
     (P : CMvPolynomial (I.width j) K) (z : Vector E (I.τ j)) :
     evalMle (I.virtualTable q j P) z = ∑ x, (lagrangeBasis z)[x] * ofK (P.eval (I.row q j x)) := by
   rw [evalMle_eq_sum]
   refine Finset.sum_congr rfl fun x _ ↦ ?_
-  simp [M3Instance.virtualTable, mul_comm]
+  simp [OracleInstance.virtualTable, mul_comm]
 
 /-- A form's value at the rows, summed against the Lagrange basis, is the form's value. -/
-private theorem sum_formAt (q : Column I.μ) (j : Fin I.ntab) (f : I.Form j) (z : Vector E (I.τ j)) :
+private theorem sum_formAt (q : I.O) (j : Fin I.ntab) (f : I.Form j) (z : Vector E (I.τ j)) :
     ∑ x, (lagrangeBasis z)[x] * formAt f (fun i ↦ ofK (I.row q j x i)) =
-      M3Instance.Form.eval I f q z := by
+      OracleInstance.Form.eval I f q z := by
   induction f with
-  | nil => simp [formAt, M3Instance.Form.eval]
+  | nil => simp [formAt, OracleInstance.Form.eval]
   | cons p f ih =>
-    simp only [formAt, M3Instance.Form.eval, List.map_cons, List.sum_cons] at ih ⊢
+    simp only [formAt, OracleInstance.Form.eval, List.map_cons, List.sum_cons] at ih ⊢
     rw [← ih, evalMle_virtualTable, Finset.mul_sum, ← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl fun x _ ↦ ?_
     rw [evalRow_ofK]
@@ -290,11 +289,11 @@ private theorem weightedCubeSum_table (x : Data I) (o : ∀ i, TheOracle I i) (t
           rowValue I x t (tableValues I ((tableSummand I).values ((x, o), ()) z) t)) =
       (∑ i, x.2 ^ (constraintPos I ⟨t, i⟩ : ℕ) * constraintValue I x.1 (theStack o) ⟨t, i⟩) +
         ∑ s : Fin 3, x.2 ^ (I.B + s.val) *
-          M3Instance.Form.eval I (x.1.2.forms s t) (theStack o) (I.lowPoint x.1.2.point t) := by
+          OracleInstance.Form.eval I (x.1.2.forms s t) (theStack o) (I.lowPoint x.1.2.point t) := by
   rw [weightedCubeSum_one_prodWeight]
   have hv : (fun z ↦ rowValue I x t (tableValues I ((tableSummand I).values ((x, o), ()) z) t)) =
       fun z ↦ (fun y ↦ rowValue I x t fun i ↦
-        eval₂Mle (I.column (theStack o) ⟨t.1, i⟩).values (algebraMap K E) y)
+        eval₂Mle (I.cols (theStack o) ⟨t.1, i⟩).values (algebraMap K E) y)
           (lowCoords (I.τ_le_τmax t) z) := by
     funext z
     congr 1
@@ -302,7 +301,7 @@ private theorem weightedCubeSum_table (x : Data I) (o : ∀ i, TheOracle I i) (t
     exact tableValues_values I _ z t i
   rw [hv, weightedCubeSum_lowCoords (I.τ_le_τmax t) _
     (fun b hb ↦ by simp [tableWeights, not_lt.mpr hb]) (fun y ↦ rowValue I x t fun i ↦
-      eval₂Mle (I.column (theStack o) ⟨t.1, i⟩).values (algebraMap K E) y)]
+      eval₂Mle (I.cols (theStack o) ⟨t.1, i⟩).values (algebraMap K E) y)]
   have hw : (fun a : Fin (I.τ t.1) ↦ tableWeights I x.1.2.point t (Fin.castLE (I.τ_le_τmax t) a)) =
       fun a : Fin (I.τ t.1) ↦
         (1 - (I.lowPoint x.1.2.point t)[a], (I.lowPoint x.1.2.point t)[a]) := by
@@ -312,7 +311,7 @@ private theorem weightedCubeSum_table (x : Data I) (o : ∀ i, TheOracle I i) (t
     simp only [tableWeights, Fin.val_castLE, a.isLt, ite_true, Fin.getElem_fin, h]
   rw [hw, weightedCubeSum_eq]
   have hrow : ∀ (y : Fin (2 ^ I.τ t.1)) (i : Fin (I.width t.1)),
-      eval₂Mle (I.column (theStack o) ⟨t.1, i⟩).values (algebraMap K E) (boolVec y) =
+      eval₂Mle (I.cols (theStack o) ⟨t.1, i⟩).values (algebraMap K E) (boolVec y) =
         ofK (I.row (theStack o) t.1 y i) := fun y i ↦ by
     rw [eval₂Mle, evalMle_boolVec]
     simp [CMlPolynomialEval.map, M3.Generic.Instance.row, Vector.get_eq_getElem]
@@ -362,12 +361,12 @@ theorem sum_tableSummand (x : Data I) (o : ∀ i, TheOracle I i) :
 
 /-- The true values are the claimed ones exactly when the bus seam's two claims hold: every
 constraint's extension is zero at the bus point, and each side's forms sum to its total. -/
-theorem trueValues_eq_claimed_iff (s : I.Stmt × BusOut I) (q : Column I.μ) :
+theorem trueValues_eq_claimed_iff (s : I.Stmt × BusOut I) (q : I.O) :
     trueValues I s q = claimed I s ↔
       (∀ j : I.SumcheckTables, ∀ C ∈ I.constraints j.1,
         evalMle (I.virtualTable q j.1 C) (I.lowPoint s.2.point j) = 0) ∧
       ∀ side, ∑ j : I.SumcheckTables,
-        M3Instance.Form.eval I (s.2.forms side j) q (I.lowPoint s.2.point j) = s.2.totals side := by
+        OracleInstance.Form.eval I (s.2.forms side j) q (I.lowPoint s.2.point j) = s.2.totals side := by
   constructor
   · intro h
     refine ⟨fun j C hC ↦ ?_, fun side ↦ ?_⟩
@@ -454,31 +453,31 @@ def sideRest (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit) : Prop :=
     I.PublicLinesHold ctx.1.1.1.1 (theStack ctx.1.2)
 
 /-- What the sumcheck's completeness carries unchanged: the bus phase's column claims, the public
-lines and the Keccak predicate. -/
+lines and the auxiliary predicate. -/
 def side (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit) : Prop :=
   (∀ c ∈ ctx.1.1.1.2.columns.toList, c.Holds (theStack ctx.1.2)) ∧
-    I.PublicLinesHold ctx.1.1.1.1 (theStack ctx.1.2) ∧ I.aux (theStack ctx.1.2)
+    I.PublicLinesHold ctx.1.1.1.1 (theStack ctx.1.2) ∧ I.aux.full (theStack ctx.1.2)
 
 /-- The rounds' invariant for soundness: the bus phase's column claims and the public lines,
-unchanged, and the Keccak predicate along the challenges drawn so far
-(`M3Instance.auxStage`), which each challenge may break or restore. -/
+unchanged, and the auxiliary predicate along the challenges drawn so far
+(`Staged.stage`), which each challenge may break or restore. -/
 def inv (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit) (j : ℕ) (c : Vector E j) : Prop :=
-  sideRest I ctx ∧ I.auxStage c.toList (theStack ctx.1.2)
+  sideRest I ctx ∧ I.aux.stage c.toList (theStack ctx.1.2)
 
 /-- Before the first challenge, the invariant is the side condition. -/
 theorem inv_zero (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit) :
     inv I ctx 0 #v[] ↔ side I ctx := by
-  simp only [inv, sideRest, side, Vector.toList_mk, M3Instance.auxStage_nil, and_assoc]
+  simp only [inv, sideRest, side, Vector.toList_mk, I.aux.stage_nil, and_assoc]
 
 /-- **A round restores a broken invariant at one challenge at most**: the bus claims and the
-public lines do not move, and the Keccak predicate's zero test escapes at one value at most
-(`M3Instance.card_auxStage_push_le`). -/
+public lines do not move, and the auxiliary predicate's zero test escapes at one value at most
+(`Staged.escape`). -/
 theorem inv_sound (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit) (j : ℕ) (c : Vector E j)
     (hj : j < I.τmax) (hne : ¬ inv I ctx j c) :
     Nat.card {x // inv I ctx (j + 1) (c.push x)} ≤ 3 := by
   by_cases hr : sideRest I ctx
-  · have ha : ¬ I.auxStage c.toList (theStack ctx.1.2) := fun ha ↦ hne ⟨hr, ha⟩
-    refine le_trans ?_ ((I.card_auxStage_push_le (theStack ctx.1.2)
+  · have ha : ¬ I.aux.stage c.toList (theStack ctx.1.2) := fun ha ↦ hne ⟨hr, ha⟩
+    refine le_trans ?_ ((I.aux.escape (theStack ctx.1.2)
       (by simpa using hj) ha).trans (by norm_num))
     have := Fintype.ofFinite E
     refine Nat.card_le_card_of_injective (fun x ↦ ⟨x.1, ?_⟩)
@@ -516,7 +515,7 @@ theorem tableOut_mem_table (s : SumcheckRound.Stmt (Data I) E I.τmax) (o : ∀ 
     (hside : side I ((s.1, o), ())) :
     ((tableOut I s ((tableSummand I).values ((s.1, o), ()) s.2.1.reverse), o), ()) ∈
       Seam.table I := by
-  refine ⟨fun c hc ↦ ?_, hside.2.1, I.auxAt_of_aux hside.2.2 _⟩
+  refine ⟨fun c hc ↦ ?_, hside.2.1, I.aux.atPoint_of_full hside.2.2 _⟩
   simp only [tableOut, Vector.toList_append, List.mem_append] at hc
   rcases hc with hc | hc
   · exact hside.1 c hc
@@ -563,7 +562,7 @@ theorem finalValues_reflect (s : SumcheckRound.Stmt (Data I) E I.τmax) (o : ∀
   simp only [tableOut, Vector.toList_append, List.mem_append] at hcols
   refine ⟨(finalClaims_holds_iff I ((s.1, o), ()) _ v).mp fun c hc ↦ hcols c (Or.inr hc),
     ⟨fun c hc ↦ hcols c (Or.inl hc), hlines⟩, ?_⟩
-  rw [I.auxStage_full _ (by simp)]
+  rw [I.aux.stage_full _ (by simp)]
   simpa [tableOut, Vector.toList_reverse] using haux
 
 /-- The rounds' input relation for soundness is the batching challenge's output relation. -/

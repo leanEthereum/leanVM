@@ -67,7 +67,7 @@ deployed instance.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop Snark Snark.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop Snark Snark.M3.Generic Snark.EndToEnd.Front
 open LeanVM.Protocol.LeanIsa Snark.TableSumcheck CompPoly CPoly CMlPolynomialEval
 open Finset
 
@@ -143,7 +143,7 @@ theorem boundaryColumns_leanIsa : (leanIsaWith prog s fl).boundaryColumns =
 
 section Generic
 
-variable {I : M3Instance} (h : Bus.Conditions I)
+variable {I : OracleInstance} (h : Bus.Conditions I)
 
 /-- The verifier's placement of block `i` weighs the coordinates above it as `blockSel`. -/
 theorem refPlacements_eqAbove (sizes : List ℕ) (i : ℕ) (hi : i < (refPlacements sizes).length)
@@ -834,7 +834,7 @@ theorem indexMle_take {κ : ℕ} (p : List E) (hκ : κ ≤ p.length) :
   rfl
 
 /-- The value sent for a boundary column is the entry at its place among the boundary columns. -/
-theorem valueOf_eq {I : M3Instance} (vals : Vector E I.busClaims) {c : I.ColumnId}
+theorem valueOf_eq {I : OracleInstance} (vals : Vector E I.busClaims) {c : I.ColumnId}
     (hc : c ∈ I.boundaryColumns) :
     Bus.valueOf vals c = vals.toList.getD (I.boundaryColumns.idxOf c) 0 := by
   have hlt := List.idxOf_lt_length_of_mem hc
@@ -888,8 +888,9 @@ def arkBWith (α : Fin 16 → E) (β : E) (vals : Vector E (leanIsaWith prog s f
   src.publicValue α β vals (vecOf src.κ p)
 
 /-- `arkBWith` at the deployed instance. -/
-abbrev arkB (α : Fin 16 → E) (β : E) (vals : Vector E (leanIsaInstance prog s).busClaims)
-    (p : List E) (src : Bus.Source (leanIsaInstance prog s)) : E :=
+abbrev arkB (α : Fin 16 → E) (β : E)
+    (vals : Vector E (leanIsaWith prog s (some (keccakRegion prog s))).busClaims) (p : List E)
+    (src : Bus.Source (leanIsaWith prog s (some (keccakRegion prog s)))) : E :=
   arkBWith prog s (some (keccakRegion prog s)) α β vals p src
 
 /-- The weighted coordinates of a boundary block written from a list. -/

@@ -196,9 +196,6 @@ Knowledge soundness extracts `M3Holds` only, since a padding row is free (Propos
 def M3Honest (I : M3Instance) (input : I.Stmt) (q : Column I.μ) : Prop :=
   M3Holds I input q ∧ I.PaddingHonest q
 
-/-- The one oracle of the protocol from the commit phase on: the stack. -/
-abbrev TheOracle (I : M3Instance) : Fin 1 → Type := OneOracle (Column I.μ)
-
 /-- `M3Holds` as ArkLib states relations: the statement is the public input with no oracle, the
 witness is the stack. -/
 def M3Rel (I : M3Instance) : Set ((I.Stmt × (∀ i, NoOracle i)) × Column I.μ) :=

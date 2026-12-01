@@ -38,7 +38,7 @@ history (for the leanVM program, the candidates of the level-0 commitment, `Cand
 reads a candidate as a stack of the instance:
 
 * `PubPre`: no candidate satisfies the earlier claims, the public lines and the Keccak predicate
-  at the table sumcheck's point `pt` (`M3Instance.auxAt`);
+  at the table sumcheck's point `pt` (`Staged.atPoint`);
 * `PubPost`: no candidate satisfies the earlier claims with the public claims appended and the
   Keccak predicate at `pt` (the reading of `Seam.pub`).
 
@@ -55,7 +55,7 @@ on `MEM_j` at `linePoint r` holds of its reading `toI`.
 **At every Keccak region.** The fidelity and the specification are stated at
 `leanIsaWith prog s fl` (`Front.InstanceWith`): `PubPreWith`, `PubPostWith`, `pubLayoutHypWith`,
 `pubPhaseSpecWith`; `PubPre`, `PubPost`, `pubLayoutHyp` and `pubPhaseSpec` are them at the deployed instance. Without a region (`fl = none`) the Keccak
-predicate holds of every stack (`aux_none`).
+predicate holds of every stack.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Front
@@ -138,7 +138,7 @@ section Spec
 variable (prog : LeanIsaProgram) (s : LeanIsa.Sizes)
   (fl : Option (KeccakRegion (LeanIsa.shape prog s))) (layout : Verifier.Layout)
   (C : List Ev → Set (Column layout.stackLog))
-  (toI : Column layout.stackLog → Column (leanIsaWith prog s fl).μ)
+  (toI : Column layout.stackLog → (leanIsaWith prog s fl).O)
   (H : Verifier.ColumnClaim → Column layout.stackLog → Prop)
   (claims : List Verifier.ColumnClaim) (input : PublicInput)
   (pt : Vector E (leanIsaWith prog s fl).τmax)
@@ -148,13 +148,13 @@ lines and the Keccak predicate at the table sumcheck's point `pt`. -/
 def PubPreWith (h : List Ev) : Prop :=
   ∀ q ∈ C h, ¬ (ClaimsHoldBy H claims q ∧
     (leanIsaWith prog s fl).PublicLinesHold input (toI q) ∧
-      (leanIsaWith prog s fl).auxAt pt.toList (toI q))
+      (leanIsaWith prog s fl).aux.atPoint pt.toList (toI q))
 
 /-- **The public-input phase's postcondition** (the reading of `Seam.pub`): no candidate satisfies
 the earlier claims with the public claims appended and the Keccak predicate at `pt`. -/
 def PubPostWith (publicClaims : List Verifier.ColumnClaim) (h : List Ev) : Prop :=
   ∀ q ∈ C h, ¬ (ClaimsHoldBy H (claims ++ publicClaims) q ∧
-    (leanIsaWith prog s fl).auxAt pt.toList (toI q))
+    (leanIsaWith prog s fl).aux.atPoint pt.toList (toI q))
 
 /-- **What the public-input phase needs of the layout** (bridge A): the program's claim on memory
 column `j < 2` at the public point holds of a candidate only if the instance's claim on `MEM_j` at
@@ -170,33 +170,33 @@ def pubLayoutHypWith : Prop :=
 claims and the Keccak predicate at `pt`. -/
 def PubGoodWith (publicInput : Digest256) (h₀ : List Ev) (r : E) : Prop :=
   ∃ q ∈ C h₀, ClaimsHoldBy H (claims ++ pubClaims layout publicInput r) q ∧
-    (leanIsaWith prog s fl).auxAt pt.toList (toI q)
+    (leanIsaWith prog s fl).aux.atPoint pt.toList (toI q)
 
 /-! ## The ArkLib statement of a candidate -/
 
 /-- A claim true of a stack: `MEMORY_0` at the origin, at its value there. -/
-def trueClaimWith (q : Column (leanIsaWith prog s fl).μ) :
+def trueClaimWith (q : (leanIsaWith prog s fl).O) :
     Snark.ColumnClaim (leanIsaWith prog s fl) :=
   ⟨LeanIsa.memCol 0, Vector.replicate _ 0,
-    eval₂Mle ((leanIsaWith prog s fl).column q (LeanIsa.memCol 0)).values (algebraMap K E)
+    eval₂Mle ((leanIsaWith prog s fl).cols q (LeanIsa.memCol 0)).values (algebraMap K E)
       (Vector.replicate _ 0)⟩
 
 /-- The statement the phase starts from for a candidate: the public input, and received claims
 all true of it. The phase's relations read the received claims only as a conjunct, which the
 program's own claims replace. -/
-def trueStmtWith (q : Column (leanIsaWith prog s fl).μ) :
+def trueStmtWith (q : (leanIsaWith prog s fl).O) :
     (leanIsaWith prog s fl).Stmt × TableOut (leanIsaWith prog s fl) :=
   (input, ⟨Vector.replicate _ (trueClaimWith prog s fl q), pt⟩)
 
 /-- The stack as the phase's oracle. -/
-def stackOracleWith (q : Column (leanIsaWith prog s fl).μ) :
+def stackOracleWith (q : (leanIsaWith prog s fl).O) :
     ∀ i, TheOracle (leanIsaWith prog s fl) i := fun _ ↦ q
 
 /-- A candidate satisfying the earlier claims but not the public lines and the Keccak predicate at
 `pt` is, with its true statement, outside the table seam. -/
-theorem trueStmt_not_table (q : Column (leanIsaWith prog s fl).μ)
+theorem trueStmt_not_table (q : (leanIsaWith prog s fl).O)
     (h : ¬ ((leanIsaWith prog s fl).PublicLinesHold input q ∧
-      (leanIsaWith prog s fl).auxAt pt.toList q)) :
+      (leanIsaWith prog s fl).aux.atPoint pt.toList q)) :
     ((trueStmtWith prog s fl input pt q, stackOracleWith prog s fl q), ()) ∉
       Seam.table (leanIsaWith prog s fl) := by
   rintro ⟨-, hl, ha⟩
@@ -209,7 +209,7 @@ theorem good_imp_state (hlayout : pubLayoutHypWith prog s fl layout toI H)
     {publicInput : Digest256} (hinput : digestHalves publicInput = (input.word0, input.word1))
     {q : Column layout.stackLog} {r : E}
     (hcl : ClaimsHoldBy H (pubClaims layout publicInput r) q)
-    (haux : (leanIsaWith prog s fl).auxAt pt.toList (toI q)) :
+    (haux : (leanIsaWith prog s fl).aux.atPoint pt.toList (toI q)) :
     ((PublicInput.pooled (leanIsaWith prog s fl) (trueStmtWith prog s fl input pt (toI q)) r,
       stackOracleWith prog s fl (toI q)), ()) ∈ Seam.pub (leanIsaWith prog s fl) := by
   refine ⟨?_, haux⟩

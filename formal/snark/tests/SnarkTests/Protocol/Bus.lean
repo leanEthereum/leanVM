@@ -1,4 +1,5 @@
 import Snark.M3.Bus
+import Snark.M3.KeccakStaged
 import SnarkTests.Protocol.Toy
 import SnarkTests.Protocol.GrandProduct
 import CompPoly.Multivariate.Eval
@@ -21,13 +22,13 @@ side has two leaves on a depth of two, so it is padded.
   one boundary column.
 * **The tie order.** The push side keeps its boundary block before the table's flush (a stable
   sort): the boundary block at offset 0, the flush at offset 2.
-* **The honest stack.** `M3Holds` holds; at a challenge `(α, β)` the push and pull products agree
+* **The honest stack.** `Holds` holds; at a challenge `(α, β)` the push and pull products agree
   and the count product is nonzero, so the honest roots pass the check.
 * **The leaves at a point** (`leaf_decomposition`) on all three sides at a point off the cube.
 * **The last step.** With the leaf claims true at `ζ` and the honest values, every side's forms
   sum to its total, the boundary claim holds, and the forms carry each flush's terms.
 * **The zero-count mutation.** A count cell `0` keeps the bus balanced but makes the count product
-  `0`: the honest roots fail the check, and `M3Holds` fails at the counts alone. Without the
+  `0`: the honest roots fail the check, and `Holds` fails at the counts alone. Without the
   check, the honest roots carry a statement outside `afterChallenge` into the grand-product
   argument's input relation (`roots_unchecked_escape`, over any instance with such a stack and
   honest padding rows): the check is load-bearing.
@@ -45,7 +46,7 @@ are named as definitions before a guard uses them.
 
 namespace SnarkTests.Bus
 
-open LeanVM.Parameters Iop Snark Snark.Bus CompPoly CPoly
+open LeanVM.Parameters Iop Snark Snark.Bus M3.Generic CompPoly CPoly
   CMlPolynomialEval OracleComp OracleSpec
 
 /-! ## The instance -/
@@ -103,7 +104,7 @@ def countPull : BoundaryBlock shape 16 where
     if k.val = 1 then .known ⟨#v[1, 1]⟩ else if k.val = 2 then .committed ⟨0, 1⟩ rfl else .const 0
 
 /-- The instance. -/
-abbrev busToy : M3Instance where
+abbrev busToy : OracleInstance where
   toShape := shape
   Stmt := Unit
   w := 16
@@ -119,12 +120,11 @@ abbrev busToy : M3Instance where
   rows_le := fun _ ↦ le_rfl
   padRow := fun _ _ ↦ 0
   boundary := [constBlock .push, countPull, constBlock .pull]
-  μ := 2
-  layout := layout
   nLines := 0
   publicLines := fun _ ↦ #v[]
-  derived := fun _ ↦ none
-  keccak := none
+  O := Column 2
+  cols := layout.read
+  aux := Staged.trivial _ _
 
 /-! ## Sizes and side conditions -/
 
@@ -139,7 +139,7 @@ theorem μBus_eq : busToy.μBus = 2 := by
   rw [show busToy.pushLeaves = 2 ^ 2 by decide, Nat.clog_pow _ _ one_lt_two]
 
 /-- A flush whose slot 0 is the zero polynomial meets the separator condition. -/
-theorem separator_of_zero {I : M3Instance}
+theorem separator_of_zero {I : OracleInstance}
     (h0 : ∀ (hw : 0 < I.w) j (f : Fin (I.flushes j).length), (flushPolys j f)[0]'hw = 0) :
     ∀ (hw : 0 < I.w) j (f : Fin (I.flushes j).length) (r r' : Fin (I.width j) → K),
       ((flushPolys j f)[0]'hw).eval r = ((flushPolys j f)[0]'hw).eval r' := fun hw j f r r' ↦ by
@@ -160,7 +160,7 @@ theorem conditions : Conditions busToy where
 /-! ## The tie order -/
 
 /-- The kind of a block, for the guards. -/
-def kind {I : M3Instance} : Source I → String
+def kind {I : OracleInstance} : Source I → String
   | .boundary _ => "boundary"
   | .flush _ _ => "flush"
   | .count _ _ => "count"
@@ -176,7 +176,7 @@ def kind {I : M3Instance} : Source I → String
 /-- `a = [1, 1]`, `c = [x, x + 1]`. -/
 def honest : Column 2 := ⟨#v[1, 1, K.ofBits 2, K.ofBits 3]⟩
 
-#guard M3Holds busToy () honest
+#guard busToy.Holds () honest
 #guard busToy.PaddingHonest honest
 
 /-- Challenges off the cube. -/
@@ -219,13 +219,13 @@ def last : Gkr.LayerStmt (Data busToy) E 3 busToy.μBus := (((), (α, β)), (ζ,
 def out : BusOut busToy := busOut conditions last (honestValues conditions honest ζ)
 
 -- Every side's forms sum to its total.
-#guard ∀ k : Fin 3, ∑ j, M3Instance.Form.eval busToy (out.forms k j) honest
+#guard ∀ k : Fin 3, ∑ j, OracleInstance.Form.eval busToy (out.forms k j) honest
   (busToy.lowPoint out.point j) = out.totals k
 -- The boundary claim, on the count column, holds.
 #guard ∀ c ∈ out.columns.toList,
-  eval₂Mle (busToy.column honest c.col).values (algebraMap K E) c.point = c.value
+  eval₂Mle (busToy.cols honest c.col).values (algebraMap K E) c.point = c.value
 -- A wrong leaf claim breaks its side's equation.
-#guard ∑ j, M3Instance.Form.eval busToy
+#guard ∑ j, OracleInstance.Form.eval busToy
   ((busOut conditions (((), (α, β)), (ζ, fun k ↦ v k + 1)) (honestValues conditions honest ζ)).forms
     0 j) honest (busToy.lowPoint out.point j) ≠
   (busOut conditions (((), (α, β)), (ζ, fun k ↦ v k + 1))
@@ -258,9 +258,9 @@ lines and Flock predicate hold, but with a zero count, is outside `afterChalleng
 roots land in the grand-product argument's input relation, its padding rows honest. `zeroCount`
 is such a stack, by the guards above; the kernel cannot evaluate a constraint polynomial or the
 bus's permutation on a concrete stack, so the facts are hypotheses here. -/
-theorem roots_unchecked_escape {I : M3Instance} (h : Conditions I) (s : I.Stmt)
-    (q : Column I.μ) (hb : I.Balanced q) (hc : I.ConstraintsVanish q)
-    (hl : I.PublicLinesHold s q) (ha : I.aux q) (hpad : I.PaddingHonest q)
+theorem roots_unchecked_escape {I : OracleInstance} (h : Conditions I) (s : I.Stmt)
+    (q : I.O) (hb : I.Balanced q) (hc : I.ConstraintsVanish q)
+    (hl : I.PublicLinesHold s q) (ha : I.aux.full q) (hpad : I.PaddingHonest q)
     (hz : ¬ I.CountsNonzero q) (α : Fin I.w → E) (β : E) :
     let o : ∀ i, TheOracle I i := fun _ ↦ q
     let r := rootsHonest I (((s, (α, β)), o), ())
@@ -283,12 +283,12 @@ theorem roots_unchecked_escape {I : M3Instance} (h : Conditions I) (s : I.Stmt)
 #guard (∏ x : Fin (2 ^ busToy.μBus),
   ((blocks busToy 2).stackAt (tables busToy 2 α β honest) busToy.μBus 0)[x]) = e0
 
-theorem toy_μBus_eq : Toy.toy.μBus = 1 := by
-  change Nat.clog 2 Toy.toy.pushLeaves = 1
-  rw [show Toy.toy.pushLeaves = 2 ^ 1 by decide, Nat.clog_pow _ _ one_lt_two]
+theorem toy_μBus_eq : Toy.toy.toOracle.μBus = 1 := by
+  change Nat.clog 2 Toy.toy.toOracle.pushLeaves = 1
+  rw [show Toy.toy.toOracle.pushLeaves = 2 ^ 1 by decide, Nat.clog_pow _ _ one_lt_two]
 
 /-- The spine's toy meets the side conditions: its flush's slot 0 is the constant `0`. -/
-theorem toyConditions : Conditions Toy.toy where
+theorem toyConditions : Conditions Toy.toy.toOracle where
   one_le_d := by decide
   constrained := fun _ _ ↦ by rw [toy_μBus_eq]
   pull_fits := by rw [toy_μBus_eq]; decide
@@ -304,7 +304,7 @@ def e1 : E := 1
 
 -- The spine's toy has a public line, cell 0 the statement: its rider is `0` at the honest
 -- statement `1` and `1` at the statement `0`, which its stack fails.
-#guard (linesRider Toy.toy (1 : K) Toy.honest).2.toList = [e0]
-#guard (linesRider Toy.toy (0 : K) Toy.honest).2.toList = [e1]
+#guard (linesRider Toy.toy.toOracle (1 : K) Toy.honest).2.toList = [e0]
+#guard (linesRider Toy.toy.toOracle (0 : K) Toy.honest).2.toList = [e1]
 
 end SnarkTests.Bus
