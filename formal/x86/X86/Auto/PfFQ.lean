@@ -32,7 +32,7 @@ def IP (hs : List Strm) (m : MachineData) (g : Nat → BitVec 64) (d : MachineDa
     dgAt d.dmem (curOf m) = foldZ m (g 18).toNat ∧ Kp m d.dmem ∧
     (g 28, g 29) = (prZ m (g 18).toNat).1 ∧ (g 30, g 31) = (prZ m (g 18).toNat).2 ∧
     (∀ a, In (g 26, 32) a → InHints m.dmem (hOf m) hs a ∨ m.dmem.get? a = none) ∧
-    g 32 = BitVec.ofNat 64 (9 - (g 18).toNat) ∧ g 34 = g 19
+    g 32 = BitVec.ofNat 64 (9 - (g 18).toNat)
 
 omit [XHost] [AllocModel] in
 theorem hsZ_succ (hs : List Strm) (m : MachineData) (z : Nat) :
@@ -94,7 +94,7 @@ theorem stepPush (hp : Placed code k) (hpre : PreV hs m)
      obtain ⟨hV1, hM1, hlive, hK1, hown, hro⟩ := pushIn hpre hA hm
      obtain ⟨eH, eB, eNm, eV⟩ := pushEq hpre hA hm
      have hrsp := At2H.rsp_callAt hA hm (by decide +kernel : frameCallAt cB.toCut vB.S1 232 8 = true)
-     obtain ⟨⟨hz, h19, h21, h22, h23, hnz, -, -, hblk, -, -, -, hb0, hb1, h32, h34⟩, h27⟩ := id hA.p
+     obtain ⟨⟨hz, h19, h21, h22, h23, hnz, -, -, hblk, -, -, -, hb0, hb1, h32⟩, h27⟩ := id hA.p
      have hmov := hq.1.mov
      rw [eH, eB] at hmov
      obtain ⟨hso, hkp⟩ := HintsMov.outerB hmov (fun a ha => hdrJ hpre hA hm hV1 hM1 (.inl ha))
@@ -112,7 +112,7 @@ theorem stepPush (hp : Placed code k) (hpre : PreV hs m)
        · exact .inl h
      · unfold IP
        auto_ghosts
-       exact ⟨hz, h19, h21, h22, h23, hV2, hM2, hc2, hK2, hb0, hb1, hblk, h32, h34⟩)
+       exact ⟨hz, h19, h21, h22, h23, hV2, hM2, hc2, hK2, hb0, hb1, hblk, h32⟩)
     (auto_no []
      exact hA.p.1.2.2.2.2.2.1 hc)
 

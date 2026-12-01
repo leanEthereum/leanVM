@@ -3,11 +3,13 @@ module
 public import X86.Auto.HintsVMov
 
 /-!
-# Two generic rules for `X86/Auto` (written for the hints' loops)
+# Freshness as an allocator gives it, for the hints' loops
 
-`Eff.trans`: two effects in a row. `HintsMov.trans'`: `HintsMov.trans` with the second move's block fresh as
-`malloc`'s are: each of its bytes not data memory at the first move's start, or a byte of the hints' old cells there
-(an allocator may hand out a freed cell).
+An abstract allocator may hand out a freed cell, so a block `malloc` returns inside a loop is not unmapped at the
+function's entry: its bytes are the hints' old cells' there or not data memory (`HintsMov.freshOld`, from the move
+since the entry). `HintsMov.trans'` (`HintsMov.trans` with that freshness), `HintsV.turnMov'` (`HintsV.turnMov` with no
+freshness hypothesis), `HintsMov.mono'` (drop written cells of a fresh block), `HintsMov.outerB` (a push's block in
+the call's dirty ranges), `Eff.trans` (two effects in a row).
 -/
 
 namespace X86.Auto.V
@@ -123,6 +125,50 @@ theorem HintsMov.trans' (h1 : HintsMov d1 d2 v hs B F hs') (h2 : HintsMov d2 d3 
     exact h2.kept a g1 g3
   · obtain ⟨g1, -, g3⟩ := hk a h1' h3
     rw [h2.live a g3 g1, h1.live a h3 h1']
+
+/-- **A byte not data memory after a move** (`malloc`'s fresh block) was the hints' old cells' or not data memory at
+the move's start. -/
+theorem HintsMov.freshOld (h : HintsMov d1 d2 v hs B F hs') {a : BitVec 64} (ha : d2.get? a = none) :
+    InHints d1 v hs a ∨ d1.get? a = none := by
+  by_cases hh : InHints d1 v hs a
+  · exact .inl hh
+  cases hx : d1.get? a with
+  | none => exact .inr rfl
+  | some _ =>
+    have := h.kept a hh (by rw [hx]; rfl)
+    rw [ha] at this
+    cases this
+
+end
+
+section
+variable [AllocModel] {d d1 d2 d3 : DataMem} {own ro : List Rng} {v : BitVec 64} {hs hs' : List Strm}
+
+/-- **`HintsV.turnMov` with `malloc`'s freshness alone**: the block's bytes need not be unmapped at the entry `d0`. -/
+theorem HintsV.turnMov' {d0 : DataMem} {hs0 : List Strm} {Fm F0 F1 F2 : List Rng} {I0 I1 I2 : List Nat}
+    {iH : Nat} {p : BitVec 64} {n : Nat} (hV : HintsV d own ro v hs) (hM : HintsMov d0 d v hs0 (base, 0) Fm hs)
+    (hH : own[iH]? = some (v, 24))
+    (he0 : Eff d d1 F0) (hF0 : All2 (WIn own) I0 F0) (h0 : iH ∉ I0) (hf : Fresh d d1 p n) (hn : 0 < n)
+    (ha : Adds d d1 p n)
+    (hs1 : SameOutside d1 d2 fun a => ∃ c ∈ F1, In c a) (hk1 : Kept d1 d2)
+    (hF1 : All2 (WIn (own ++ [(p, n)])) I1 F1) (h1 : iH ∉ I1)
+    (he2 : HintsEff d2 d3 v hs (p, n) F2 hs') (hF2 : All2 (WIn own) I2 ((v, 24) :: F2)) :
+    HintsV d3 own ro v hs' ∧ HintsMov d0 d3 v hs0 (base, 0) (Fm ++ F0 ++ F1 ++ F2) hs' := by
+  obtain ⟨hV1, hc1, -, -⟩ := hV.leaf he0 hF0 hH h0 fun q hq => ha.keep q fun e => hq (by rw [e]; exact ha.was)
+  obtain ⟨hV1', -, -⟩ := hV.fresh he0 hF0 hH h0 hf ha
+  have hH' : (own ++ [(p, n)])[iH]? = some (v, 24) := by
+    rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hH).1]
+    exact hH
+  obtain ⟨hV2, hc2, -, -⟩ := hV1'.leafC hF1 hs1 hk1 hH' h1
+  have hl2 : ∀ a, (d1.get? a).isSome → AllocModel.live d2 a = AllocModel.live d1 a := by
+    have hfoot := hV1'.sep.foot (All2.wInApp hF1)
+    have hl := MallocKit.live_eq hs1 fun i hi ⟨c, hc, h⟩ =>
+      not_in_apart (hfoot c hc).1 base_nw (hfoot c hc).2 h (DispatchKit.inRange_self base_nw hi)
+    exact fun a _ => hl a
+  have hM2 := (hM.eff he0 hc1 (live_of_adds hf hn ha)).eff ⟨hs1.mono fun _ h => .inl h, hk1⟩ hc2 hl2
+  refine ⟨(hV2.push he2 hF2).1, hM2.trans' he2.mov (fun _ => not_in_empty) fun a h => ?_⟩
+  obtain ⟨i, hi, rfl⟩ := in_off_eq h
+  exact hM.freshOld (hf.2.1 i hi)
 
 end
 

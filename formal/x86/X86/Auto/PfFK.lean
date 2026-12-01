@@ -1,7 +1,7 @@
 module
 
 public import X86.Auto.PfFS
-public import X86.Auto.PfFU
+public import X86.Auto.HintsVFresh
 
 /-!
 # `Keccak256_path_fold_ec9af614`: the turn's rules on the views

@@ -24,7 +24,7 @@ auto_walk vC := run code jumps sk.stops cC.i (alS 4 cC.toCut2.S)
 theorem okCB : carveOk cM cB 27 32 4 (.var 26) = true := by decide +kernel
 theorem okCC : carveOk cR cC 24 8 3 (.var 23) = true := by decide +kernel
 /-- The named values the turn keeps. -/
-def σR : List (Nat × Sym) := Skel.idσ [18, 21, 22, 23, 28, 29, 30, 31, 32, 34]
+def σR : List (Nat × Sym) := Skel.idσ [18, 21, 22, 23, 19, 28, 29, 30, 31, 32]
 
 theorem okR : nextOkHD σR cD cR vP.S0 = true := by decide +kernel
 theorem okR2 : nextOkHD σR cC cR2 vC.S0 = true := by decide +kernel

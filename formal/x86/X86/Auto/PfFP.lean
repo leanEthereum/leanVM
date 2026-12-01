@@ -1,6 +1,7 @@
 module
 
 public import X86.Auto.PfFM
+public import X86.Auto.HintsFoot
 public meta import X86.Auto.PfFCuts
 public meta import X86.Sym
 
@@ -88,58 +89,28 @@ theorem notR {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st st1 : Mac
     (ha : In (hOf m, 24) a ∨ InHints st1.data.dmem (hOf m) (hsZ hs m (g 18).toNat) a) :
     ¬ (InLim (cB.envAt k g st.data) (cB.dirty ++ limOf vB.S1) a ∨ InOuter (cB.H k g st.data) a) := by
   obtain ⟨⟨hz, h19, h21, h22, h23, -⟩, h27⟩ := id hA.p
-  have hH : (ownS m ++ [(g 26, 32)])[4]? = some (hOf m, 24) := rfl
-  have no : ∀ c, (∃ i, (ownS m ++ [(g 26, 32)])[i]? = some c ∧ i ≠ 4) → In c a → False :=
-    fun c hc hin => hV1.outX hH (.inl hc) hin ha
-  have hnw : ∀ c ∈ ownS m ++ [(g 26, 32)], NoWrap c.1 c.2 := fun c hc =>
-    hV1.sep.nw c (List.mem_append_left _ (List.mem_append_left _ hc))
-  intro hR
-  rcases hR with ⟨q, hq, b, sz, hb, h1, h2⟩ | ⟨o, ho, hin⟩
-  · have hall : (cB.dirty ++ limOf vB.S1).all (fun q => (q.1 == 0 && decide (q.2.2 ≤ 240)) ||
-        (q.1 == 1 && decide (q.2.2 ≤ 16)) || (q.1 == 4 && decide (q.2.2 ≤ 32))) = true := by decide +kernel
-    have hq' := List.all_eq_true.mp hall q hq
-    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hq'
-    have hrg : (cB.envAt k g st.data).regions[q.1]? = (cB.rs[q.1]?).map fun p => (g p.1, p.2) := by
-      show (cB.regions g)[q.1]? = _
-      rw [Cut.regions_get]
-    rcases hq' with (⟨h0, hle⟩ | ⟨h0, hle⟩) | ⟨h0, hle⟩
-    · rw [h0, show cB.rs[0]? = some (17, 240) from rfl] at hrg
-      rw [h0, hrg] at hb
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
-      have h17 : g 17 = rspOf m - BitVec.ofNat 64 232 := Fixed.frame (m0 := E0 hs m) hA.fixed
-      rw [h17] at h1 h2
-      rcases fr_in hpre (a := a) (by omega) (by omega) with h | h
-      · exact no (wnd m) ⟨0, rfl, by decide⟩ h
-      · exact no (frm m) ⟨1, rfl, by decide⟩ h
-    · rw [h0, show cB.rs[1]? = some (4, 16) from rfl] at hrg
-      rw [h0, hrg] at hb
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
-      have h4 : g 4 = curOf m := Fixed.rsi (m0 := E0 hs m) hA.fixed
-      rw [h4] at h1 h2
-      refine no (curOf m, 16) ⟨2, rfl, by decide⟩ ?_
-      show InRange (curOf m) 16 a
-      rw [inRange_iff (hnw (curOf m, 16) (by simp [ownS, own]))]
-      dsimp only
-      omega
-    · rw [h0, show cB.rs[4]? = some (27, 32) from rfl] at hrg
-      rw [h0, hrg] at hb
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
-      rw [h27] at h1 h2
-      refine no (g 26, 32) ⟨10, rfl, by decide⟩ ?_
-      show InRange (g 26) 32 a
-      rw [inRange_iff (hnw (g 26, 32) (by simp))]
-      dsimp only
-      omega
-  · rw [heapB] at ho
-    have h2 : g 2 = pathOf m := Fixed.rcx (m0 := E0 hs m) hA.fixed
+  refine At2H.notFoot hA hV1 (iH := 4) rfl (C := [(0, 17, 240), (1, 4, 16), (4, 27, 32)]) (by decide +kernel)
+    ?_ ?_ ha
+  · intro c hc
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+    rcases hc with rfl | rfl | rfl
+    · intro a h
+      have hnw := hA.wf.noWrap 0 (g 17) 240 (by show (cB.regions g)[0]? = _; rw [Cut.regions_get]; rfl)
+      rw [inRange_iff hnw, Fixed.frame (m0 := E0 hs m) hA.fixed] at h
+      rcases fr_in hpre h.1 h.2 with h | h
+      · exact ⟨0, wnd m, rfl, by decide, h⟩
+      · exact ⟨1, frm m, rfl, by decide, h⟩
+    · exact cellIn (i := 2) rfl (by decide) (Fixed.rsi (m0 := E0 hs m) hA.fixed) (Nat.le_refl _)
+    · exact cellIn (i := 10) rfl (by decide) h27 (Nat.le_refl _)
+  · rw [heapB, Fixed.rcx (m0 := E0 hs m) hA.fixed, h21, h22, h23]
+    intro o ho
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-    rw [h21, h22, h23, h2] at ho
     rcases ho with rfl | rfl | rfl | rfl | rfl
-    · exact no (pathOf m, 160) ⟨6, rfl, by decide⟩ hin
-    · exact no (pkP m, 16) ⟨7, rfl, by decide⟩ hin
-    · exact no (idxP m, 8) ⟨8, rfl, by decide⟩ hin
-    · exact no (cP m, 8) ⟨9, rfl, by decide⟩ hin
-    · exact no (g 26, 32) ⟨10, rfl, by decide⟩ hin
+    · exact ⟨6, rfl, by decide⟩
+    · exact ⟨7, rfl, by decide⟩
+    · exact ⟨8, rfl, by decide⟩
+    · exact ⟨9, rfl, by decide⟩
+    · exact ⟨10, rfl, by decide⟩
 
 /-- **The header's and the hints' bytes are in the outer ranges `J`** at the push's call leaf. -/
 theorem hdrJ {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st st1 : MachineState} (hpre : PreV hs m)

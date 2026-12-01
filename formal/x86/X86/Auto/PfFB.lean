@@ -205,7 +205,7 @@ theorem pushEq {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st st1 : M
       vecV st1.data.dmem (X86.Pilot.ADCallees.HPush.eOf st1.data) = entryF (prZ m (g 18).toNat) := by
   obtain ⟨hV1, hM1, hlive, hK, hown, hro⟩ := pushIn hpre hA hm
   obtain ⟨hrdi, hrsi, hrdx, hrcx, w0, w8, w16, bw0, bw1⟩ := pushRegs hpre hA hm
-  obtain ⟨⟨hz, h19, h21, h22, h23, hnz, -, -, -, -, -, -, hb0, hb1, -, -⟩, h27⟩ := id hA.p
+  obtain ⟨⟨hz, h19, h21, h22, h23, hnz, -, -, -, -, -, -, hb0, hb1, -⟩, h27⟩ := id hA.p
   have eE : X86.Pilot.ADCallees.HPush.eOf st1.data = g 17 + BitVec.ofNat 64 16 := hrcx
   have a16 : g 17 + BitVec.ofNat 64 16 + BitVec.ofNat 64 8 = g 17 + BitVec.ofNat 64 24 := by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]

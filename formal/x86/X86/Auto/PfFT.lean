@@ -35,7 +35,7 @@ def IT (hs : List Strm) (m : MachineData) (g : Nat → BitVec 64) (d : MachineDa
     HintsV d.dmem (ownS m) (ro m) (hOf m) (hsZ hs m ((g 18).toNat + 1)) ∧
     HintsMov m.dmem d.dmem (hOf m) hs (base, 0) (Fw m) (hsZ hs m ((g 18).toNat + 1)) ∧
     dgAt d.dmem (curOf m) = foldZ m ((g 18).toNat + 1) ∧ Kp m d.dmem ∧
-    g 32 = BitVec.ofNat 64 (9 - (g 18).toNat) ∧ g 34 = g 19
+    g 32 = BitVec.ofNat 64 (9 - (g 18).toNat)
 
 /-- **The views at `th`'s call leaf**: the address written. -/
 theorem thViews {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st st1 : MachineState} (hpre : PreV hs m)
@@ -225,7 +225,7 @@ theorem thMsg {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st st1 : Ma
     (hm : Match (cI.envAt k g st.data) vI.S0 st1.data) :
     bytesOf st1.data.dmem (g 17 + BitVec.ofNat 64 112) 32 =
       dgB (prZ m (g 18).toNat).1 ++ dgB (prZ m (g 18).toNat).2 := by
-  obtain ⟨⟨⟨hz, h19, h21, h22, h23, hV, hM, hcur, hK, hb0, hb1, hblk, h32, h34⟩, h35⟩, h25⟩ := id hA.p
+  obtain ⟨⟨⟨hz, h19, h21, h22, h23, hV, hM, hcur, hK, hb0, hb1, hblk, h32⟩, h35⟩, h25⟩ := id hA.p
   have hb0' : (cI.envAt k g st.data).regions[0]? = some (g 17, 240) := by
     show (cI.regions g)[0]? = _
     rw [Cut.regions_get]
@@ -283,7 +283,7 @@ theorem thAdr {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st st1 : Ma
     (hm : Match (cI.envAt k g st.data) vI.S0 st1.data) :
     bytesOf st1.data.dmem (g 17 + BitVec.ofNat 64 16) 32 =
       adrsF (idxOf m) (cOf m) ((g 18).toNat + 1) (sOf m >>> ((g 18).toNat + 1)) := by
-  obtain ⟨⟨⟨hz, h19, h21, h22, h23, hV, hM, hcur, hK, hb0, hb1, hblk, h32, h34⟩, h35⟩, h25⟩ := id hA.p
+  obtain ⟨⟨⟨hz, h19, h21, h22, h23, hV, hM, hcur, hK, hb0, hb1, hblk, h32⟩, h35⟩, h25⟩ := id hA.p
   have hS := hV.sep
   have h3 : g 3 = m.regs.get64 .rdx := Fixed.rdx (m0 := E0 hs m) hA.fixed
   have hg1 : (g 18 + BitVec.ofNat 64 1).toNat = (g 18).toNat + 1 := by
@@ -304,7 +304,7 @@ theorem thAdr {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st st1 : Ma
   simp only [Sym.eval, hX, e]
   have p5 := NewCall0SBytes.be32_swap (BinOp.apply .add .W64 (g 18) (BitVec.ofNat 64 1))
   have p6 := NewCall0SBytes.be32_swap (BinOp.apply .add .W32 (BinOp.apply .shr .W64 (g 3) (BinOp.apply .add .W64 (g 18)
-    (BitVec.ofNat 64 1))) (g 35))
+    (BitVec.ofNat 64 1))) (g 33))
   simp only [ap_add, vars_envAt] at p5 p6 ⊢
   have p2 := NewCall0SKit14.be64_bswap_shl (word m.dmem (idxP m))
   have p4 := be32_shl24' (word m.dmem (idxP m))
@@ -313,7 +313,7 @@ theorem thAdr {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st st1 : Ma
   have p3 : (List.range 4).map (byteOf 50331648#64) = NewCall0SModel.be32 3 := by decide
   have h3' : g 3 = BitVec.ofNat 64 (sOf m) := by rw [h3]; simp [sOf]
   have p6' : NewCall0SModel.be32
-      (BinOp.add.apply Width.W32 (BinOp.shr.apply Width.W64 (g 3) (g 18 + 1#64)) (g 35)).toNat =
+      (BinOp.add.apply Width.W32 (BinOp.shr.apply Width.W64 (g 3) (g 18 + 1#64)) (g 33)).toNat =
       NewCall0SModel.be32 (cOf m * 2 ^ (10 - ((g 18).toNat + 1)) + sOf m >>> ((g 18).toNat + 1)) := by
     apply be32_congr
     have hsh : (BinOp.shr.apply Width.W64 (g 3) (g 18 + 1#64)).toNat = sOf m >>> ((g 18).toNat + 1) := by
@@ -321,7 +321,7 @@ theorem thAdr {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st st1 : Ma
       rfl
     have hk : 10 - ((g 18).toNat + 1) = 9 - (g 18).toNat := by omega
     have hk64 : (9 - (g 18).toNat) % 64 = 9 - (g 18).toNat := Nat.mod_eq_of_lt (by omega)
-    have hb : (g 35).toNat = cOf m * 2 ^ (9 - (g 18).toNat) % 2 ^ 64 := by
+    have hb : (g 33).toNat = cOf m * 2 ^ (9 - (g 18).toNat) % 2 ^ 64 := by
       rw [h35, BitVec.toNat_mul, BitVec.toNat_ofNat, hk64, Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide)
         (by omega : 9 - (g 18).toNat < 64))]
       rfl
@@ -352,7 +352,7 @@ theorem stepTh (hp : Placed code k) (hpre : PreV hs m)
      · exact ThS.preV (thPre hpre hA hm hr (hdf.trans hpre.df))
      · obtain ⟨hV1, hM1, hcur1, hK1, hown, hro⟩ := thViews hpre hA hm
        obtain ⟨hrdi, hrsi, hrdx, hrcx, hr8⟩ := thRegs hA hm
-       obtain ⟨⟨⟨hz, h19, h21, h22, h23, -, -, -, -, hb0, hb1, hblk, h32, h34⟩, h35⟩, h25⟩ := id hA.p
+       obtain ⟨⟨⟨hz, h19, h21, h22, h23, -, -, -, -, hb0, hb1, hblk, h32⟩, h35⟩, h25⟩ := id hA.p
        have hf17 : g 17 = rspOf m - BitVec.ofNat 64 232 := Fixed.frame (m0 := E0 hs m) hA.fixed
        have hrsp := At2H.rsp_callAt hA hm (by decide +kernel : frameCallAt cI.toCut vI.S0 232 8 = true)
        have hWF0 := thWin hpre hrsp
@@ -397,7 +397,7 @@ theorem stepTh (hp : Placed code k) (hpre : PreV hs m)
          · exact .inr (.inl h)
        · unfold IT
          auto_ghosts
-         exact ⟨hz, h19, h21, h22, h23, hV2, hM2, hcur2, hK2, h32, h34⟩)
+         exact ⟨hz, h19, h21, h22, h23, hV2, hM2, hcur2, hK2, h32⟩)
     (fail "no trap")
 
 end

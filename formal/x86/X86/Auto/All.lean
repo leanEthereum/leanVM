@@ -14,6 +14,7 @@ public import X86.Auto.ARPWalks
 public import X86.Auto.Align
 public import X86.Auto.AlignJ
 public import X86.Auto.BornHint
+public import X86.Auto.BornInfer
 public import X86.Auto.BytesOp
 public import X86.Auto.BytesOpCuts
 public import X86.Auto.BytesOpDefs
@@ -37,6 +38,7 @@ public import X86.Auto.DedupByP2
 public import X86.Auto.DedupByP2b
 public import X86.Auto.DedupByP2c
 public import X86.Auto.DedupByWalks
+public import X86.Auto.DropJ
 public import X86.Auto.ETS
 public import X86.Auto.ETSCuts
 public import X86.Auto.ETSDefs
@@ -126,10 +128,12 @@ public import X86.Auto.HintLeaf
 public import X86.Auto.HintSem
 public import X86.Auto.HintSpec
 public import X86.Auto.HintSym
+public import X86.Auto.HintsFoot
 public import X86.Auto.HintsPackedV
 public import X86.Auto.HintsPushV
 public import X86.Auto.HintsV
 public import X86.Auto.HintsVEff
+public import X86.Auto.HintsVFresh
 public import X86.Auto.HintsVMov
 public import X86.Auto.HintsVTest
 public import X86.Auto.Infer
@@ -257,7 +261,6 @@ public import X86.Auto.PfFQ
 public import X86.Auto.PfFR
 public import X86.Auto.PfFS
 public import X86.Auto.PfFT
-public import X86.Auto.PfFU
 public import X86.Auto.PfFW
 public import X86.Auto.PfFZ
 public import X86.Auto.Pfx
@@ -334,6 +337,7 @@ public import X86.Auto.ViewVec
 public import X86.Auto.WPCuts
 public import X86.Auto.WPDefs
 public import X86.Auto.WPProbe
+public import X86.Auto.Why
 public import X86.Auto.WrArith
 public import X86.Auto.WrCuts
 public import X86.Auto.WrCuts824

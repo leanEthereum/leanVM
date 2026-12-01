@@ -1,6 +1,7 @@
 module
 
 public import X86.Auto.PfFQ
+public import X86.Auto.DropJ
 public meta import X86.Auto.PfFCuts
 public meta import X86.Sym
 
@@ -47,11 +48,8 @@ theorem toR (hp : Placed code k) (hpre : PreV hs m) {J : List (BitVec 64 × Nat)
     Eventually (stepX) (fun st2 => ∃ J', J1 (E0 hs m) J' ∧ ∃ g',
       At2H k (E0 hs m) 232 (allocO m 232 cW ++ J') cR (IP hs m) g' st2 ∧ g' 18 = g 18) st := by
   have hblk := hA.p.2.2.2.2.2.2.2.2.2.2.2.1
-  have hD := At2H.heapToOut hA rfl (T := PfFC.heapN) (e := (.var 26, .lit 32)) rfl (x := g 26) (l := 32)
-    (by simp only [ev_var, ev_lit, vars_envAt]; rfl) (by decide)
-  rw [List.append_assoc] at hD
-  have hJ' : J1 (E0 hs m) (J ++ bytesJ (g 26) 32) := hJ.append (J1.bytes fun i hi => by
-    exact e0_none (hblk _ (in_off _ hi)))
+  obtain ⟨hJ', hD⟩ := At2H.heapDropJ hA hJ rfl (T := PfFC.heapN) (e := (.var 26, .lit 32)) rfl (x := g 26) (l := 32)
+    (by simp only [ev_var, ev_lit, vars_envAt]; rfl) (by decide) fun i hi => e0_none (hblk _ (in_off _ hi))
   have hD' : At2H k (E0 hs m) 232 (allocO m 232 cW ++ (J ++ bytesJ (g 26) 32)) cD (IP hs m) g st := hD
   have hal : (rspOf (E0 hs m) - BitVec.ofNat 64 232).toNat % 2 ^ 4 = 0 := halF (m := m) hpre
   refine At2H.walkA hp hD' rfl hal vP (by walk_ret) ?_
@@ -73,9 +71,9 @@ theorem toR (hp : Placed code k) (hpre : PreV hs m) {J : List (BitVec 64 × Nat)
 def IC (hs : List Strm) (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   IP hs m g d ∧ g 24 = cP m
 
-/-- **Before the address words**: RCX holds `c << (9 - z)` (ghost `35`). -/
+/-- **Before the address words**: RCX holds `c << (9 - z)` (ghost `33`). -/
 def IR2 (hs : List Strm) (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  IP hs m g d ∧ g 35 = word m.dmem (cP m) * BitVec.ofNat 64 (2 ^ ((9 - (g 18).toNat) % 64))
+  IP hs m g d ∧ g 33 = word m.dmem (cP m) * BitVec.ofNat 64 (2 ^ ((9 - (g 18).toNat) % 64))
 
 /-- **The `idx` word carved**: its element region `25` is the closure's word. -/
 def II (hs : List Strm) (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -119,7 +117,7 @@ theorem toR2 (hp : Placed code k) (hpre : PreV hs m) {J : List (BitVec 64 × Nat
        refine ⟨hp0, ?_⟩
        have hl' : Sym.eval (cC.envAt k (carveG cR cC 24 (.var 23) (cR.envAt k g st.data)) st.data) (.load 4 0 8) =
            word m.dmem (cP m) := hl.trans hw
-       have h32 := hp0.2.2.2.2.2.2.2.2.2.2.2.2.1
+       have h32 := hp0.2.2.2.2.2.2.2.2.2.2.2.2
        rw [hl', h32, ap_shl])
     (fail "no call")
 

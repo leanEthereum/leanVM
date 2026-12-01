@@ -1,7 +1,7 @@
 module
 
 public import X86.Auto.PfFS
-public import X86.Auto.PfFU
+public import X86.Auto.HintsVFresh
 public import X86.Auto.PfFK
 public import X86.Auto.AlignJ
 public import X86.Auto.HintsPushV
@@ -45,7 +45,7 @@ def IM (hs : List Strm) (m : MachineData) (g : Nat → BitVec 64) (d : MachineDa
     (∀ a, In (g 26, 32) a → InHints m.dmem (hOf m) hs a ∨ m.dmem.get? a = none) ∧
     live d.dmem (g 26) = some 32 ∧ dgAt d.dmem (curOf m) = foldZ m (g 18).toNat ∧ Kp m d.dmem ∧
     (g 28, g 29) = (prZ m (g 18).toNat).1 ∧ (g 30, g 31) = (prZ m (g 18).toNat).2 ∧
-    g 32 = BitVec.ofNat 64 (9 - (g 18).toNat) ∧ g 34 = g 19
+    g 32 = BitVec.ofNat 64 (9 - (g 18).toNat)
 
 /-- **The children's words** the head's walk keeps in registers: the leaf's block and the path's entry, ordered by
 bit `z` of `s`. -/
@@ -137,23 +137,12 @@ theorem stepM (hp : Placed code k) (hpre : PreV hs m) (hlibc : Alloc.Libc) {J : 
          rw [dgAt_keep (hown2 2 (curOf m, 16) rfl (by decide)) hcn,
            dgAt_keep (hown1 2 (curOf m, 16) rfl (by decide)) hcn, hcur]
        have hK2 := Kp.mono (Kp.mono hK hown1 hro1 (I := [0, 1]) (by decide)) hown2 hro2 (I := [0]) (by decide)
-       have hblk : ∀ a, In (reg st2.data .rax, 32) a → InHints m.dmem (hOf m) hs a ∨ m.dmem.get? a = none := by
-         intro a ha
-         obtain ⟨i, hi, rfl⟩ := in_off_eq ha
-         have h0 : st1.data.dmem.get? (reg st2.data .rax + BitVec.ofNat 64 i) = none := hfr.2.1 i hi
-         have h1 := none_of_kept (hA'.kept.trans (hl.1.kept hA'.wf)) h0
-         rw [eraseM_get] at h1
-         by_cases hX : XH hs m (reg st2.data .rax + BitVec.ofNat 64 i)
-         · rcases hX with hh | hh
-           · obtain ⟨j, hj, e⟩ := in_off_eq hh
-             have := hV1.sep.map (hOf m, 24) (by simp [ownS, own]) j hj
-             rw [← e, h0] at this
-             cases this
-           · exact .inl hh
-         · right
-           simpa [hX] using h1
+       have hblk : ∀ a, In (reg st2.data .rax, 32) a → InHints m.dmem (hOf m) hs a ∨ m.dmem.get? a = none :=
+         fun a ha => by
+           obtain ⟨i, hi, rfl⟩ := in_off_eq ha
+           exact hM1.freshOld (hfr.2.1 i hi)
        exact ⟨hz, h19, h21, h22, h23, hq.2, hV2, hM2, hblk, had.new, hcur2, hK2, (bornEq hA').1, (bornEq hA').2,
-         h32, trivial⟩)
+         h32⟩)
 
 end
 

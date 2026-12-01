@@ -52,7 +52,7 @@ theorem tailStep (hp : Placed code k) (hpre : PreV hs m) {J : List (BitVec 64 ×
     Eventually (stepX) (fun st' => Ret hs m st' ∨ ∃ g', At2H k (E0 hs m) 232 (allocO m 232 cW ++ J) cH
       (InvH' hs m) g' st' ∧ (g' 18).toNat = (g 18).toNat + 1) st := by
   have hal : (rspOf (E0 hs m) - BitVec.ofNat 64 232).toNat % 2 ^ 4 = 0 := halF (m := m) hpre
-  obtain ⟨hz, h19, h21, h22, h23, hV, hM, hcur, hK, h32, h34⟩ := id hA.p
+  obtain ⟨hz, h19, h21, h22, h23, hV, hM, hcur, hK, h32⟩ := id hA.p
   have hg32 : (g 32).toNat = 9 - (g 18).toNat := by
     rw [h32, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have hao : (BitVec.allOnes 64).toNat = 2 ^ 64 - 1 := by simp
@@ -131,7 +131,7 @@ theorem tailStep (hp : Placed code k) (hpre : PreV hs m) {J : List (BitVec 64 ×
          auto_ghosts
          have hn := hV.sep.nw (pathOf m, 160) (by simp [ownS, own])
          unfold NoWrap at hn
-         rw [show g 2 = pathOf m from Fixed.rcx (m0 := E0 hs m) hA.fixed, h34, h19]
+         rw [show g 2 = pathOf m from Fixed.rcx (m0 := E0 hs m) hA.fixed, h19]
          dsimp only at hn ⊢
          bv_omega
        · refine ⟨(g 22, 8), rfl, ?_⟩
@@ -149,7 +149,7 @@ theorem tailStep (hp : Placed code k) (hpre : PreV hs m) {J : List (BitVec 64 ×
        rw [hd]
        auto_ghosts
        simp only [hg1]
-       refine ⟨h9, by rw [h34, h19]; bv_omega, h21, h22, h23, hV, hM, hcur, hK, ?_⟩
+       refine ⟨h9, by rw [h19]; bv_omega, h21, h22, h23, hV, hM, hcur, hK, ?_⟩
        rw [h32]
        bv_omega
      · exact .inr ⟨_, hB, hg1⟩)

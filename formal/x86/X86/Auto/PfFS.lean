@@ -1,6 +1,7 @@
 module
 
 public import X86.Auto.PfFInv
+public import X86.Auto.HintsFoot
 public import X86.Auto.PfFW
 public meta import X86.Auto.PfFCuts
 public meta import X86.Sym
@@ -46,14 +47,10 @@ theorem wnd_end (hp : PreV hs m) : W FR m + BitVec.ofNat 64 (stack + 1096) = rsp
 /-- **The views over the cut stack**. -/
 theorem HintsV.toS (hp : PreV hs m) {d : DataMem} {hs' : List Strm} (hV : HintsV d (own m) (ro m) (hOf m) hs') :
     HintsV d (ownS m) (ro m) (hOf m) hs' := by
-  have hS := hV.sep
-  have e : own m ++ hintsCells d (hOf m) hs' = [] ++ (W FR m, stack + FR + 8) :: ((own m).tail ++
-      hintsCells d (hOf m) hs') := rfl
-  rw [e] at hS
-  have hc := Sep.cut (o := stack + 1096) hS (by show stack + 1096 < stack + 1312 + 8; omega)
+  have hc := HintsV.cut (pre := []) (o := stack + 1096) hV (by show stack + 1096 < stack + 1312 + 8; omega)
   rw [wnd_end hp, show stack + FR + 8 - (stack + 1096) = 224 by show stack + 1312 + 8 - (stack + 1096) = 224; omega]
     at hc
-  exact ⟨by simpa [ownS, wnd, frm] using hc, hV.hat⟩
+  exact hc
 
 /-- **The head over the cut stack**, the path's entry `z` carved. -/
 def InvH' (hs : List Strm) (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
