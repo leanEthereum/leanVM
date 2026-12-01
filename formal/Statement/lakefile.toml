@@ -14,7 +14,7 @@ pp.unicode.fun = true
 [[require]]
 name = "EthLib"
 git = "https://github.com/ethereum/EthLib"
-rev = "1507b3a645533b8e44e68a9364203042929841fa"
+rev = "eb3ac18f2603a34a80431cf1c20e5d2c59f566d5"
 
 # PolyFun is VCVio's requirement, pinned at the revision every project of the repository uses.
 [[require]]
@@ -51,7 +51,8 @@ rev = "v4.36.0"
 [[lean_lib]]
 name = "Statement"
 srcDir = ".."
-globs = ["Statement.Keccak", "Statement.RandomPermutation", "Statement.SufCma", "Statement.HashSignatures", "Statement.LeanXmss", "Statement.LeanSphincs",
+globs = ["Statement.RandomPermutation", "Statement.SufCma", "Statement.HashSignatures",
+  "Statement.LeanXmss", "Statement.LeanSphincs",
   "Statement.Field", "Statement.LeanDa", "Statement.LeanIsa", "Statement.LeanVmVerifier",
   "Statement.LeanVm", "Statement.LeanVmGuestBatching", "Statement.LeanVmGuest",
   "Statement.LeanVmGuestProver", "Statement.LeanVmGuestCompleteness", "Statement.CostMachine",
