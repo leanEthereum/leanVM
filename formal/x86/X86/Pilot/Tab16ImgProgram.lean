@@ -50,6 +50,7 @@ structure PreImg (D : Nat) (m : MachineData) : Prop where
   z32 : (Labels.label taskL).toBitVec.toNat < 2 ^ 32
   img : X86.Code.ImageLoaded m
   amb : Amb (Z D) m
+  it : ∀ x ∈ capsE m ++ [(tplE m, 200)], ¬ InRange x.1 x.2 (End.inTaskAddr m)
 
 theorem PreImg.toOld {D : Nat} {m : MachineData} (h : PreImg D m) (hal : ImageFacts2.Aligned) : Pre D m where
   sp := h.sp
@@ -74,6 +75,7 @@ theorem PreImg.toOld {D : Nat} {m : MachineData} (h : PreImg D m) (hal : ImageFa
   df := h.df
   z32 := h.z32
   amb := h.amb
+  it := h.it
 
 end
 

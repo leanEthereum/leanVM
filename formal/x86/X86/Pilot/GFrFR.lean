@@ -130,7 +130,7 @@ theorem frStep {K D k i : Nat} {m : MachineData} (h : Pre K D m)
       hF.tbl h.m0At (by rw [mask_len1]; exact h.m0Nw) (by rw [mask_len1]; exact h.m0W) (by rw [mask_len1]; exact h.m0G)
         h.gf.stk.wNw, h.m0Al,
       hF.tbl h.m1At (by rw [mask_len7]; exact h.m1Nw) (by rw [mask_len7]; exact h.m1W) (by rw [mask_len7]; exact h.m1G)
-        h.gf.stk.wNw, h.m1Al, h.rcM0, h.rcM1, h.m0M1, hF.df.trans h.gf.stk.df, hz, hamb⟩
+        h.gf.stk.wNw, h.m1Al, h.rcM0, h.rcM1, h.m0M1, hF.df.trans h.gf.stk.df, hz, hamb, ?_⟩
     · unfold FoldReduce.nb
       rw [eN]
       exact Nat.lt_of_le_of_lt (Nat.mul_le_mul hW18 (Nat.min_le_right _ _)) (by decide)
@@ -173,6 +173,26 @@ theorem frStep {K D k i : Nat} {m : MachineData} (h : Pre K D m)
           exact ap _ _ _ _ (by omega) (by omega) (by omega) (by omega) (by omega)
       · rcases hy with rfl <;>
           exact ap _ _ _ _ (by omega) (by omega) (by omega) (by omega) (by omega)
+    · intro x hx hp
+      have hia : End.inTaskAddr st.data = End.inTaskAddr m := by simp only [End.inTaskAddr, hfs]
+      have win : ∀ o n, o + n ≤ 632 → 0 < n → ∀ p, InRange (G m + BitVec.ofNat 64 o) n p →
+          InRange (W K m) (stack + K + 8) p := fun o n h1 h2 p hp => by
+        have ho : (G m + BitVec.ofNat 64 o).toNat = (G m).toNat + o :=
+          toNat_add_ofNat _ _ (by have := (rspOf m).isLt; omega_only [this, hG, hW, h0, ww, h1, h2])
+        rw [inRange_iff (by omega_only [ho, hG, hW, h0, ww, h1])] at hp
+        rw [inRange_iff (by omega_only [ww])]
+        omega_only [hp, ho, hG, hW, h0, k6, h1]
+      refine h.amb.inTaskWin ?_
+      rw [hia] at hp
+      simp only [FoldReduce.capsE, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hx
+      rcases hx with (rfl | rfl | rfl | rfl | rfl | rfl) | rfl <;> dsimp only at hp
+      · rw [ePE] at hp; exact win 120 16 (by omega) (by omega) _ hp
+      · rw [eBC] at hp; exact win 40 32 (by omega) (by omega) _ hp
+      · rw [eWP] at hp; exact win 16 8 (by omega) (by omega) _ hp
+      · rw [eLP] at hp; exact win 136 8 (by omega) (by omega) _ hp
+      · rw [eFP] at hp; exact win 112 8 (by omega) (by omega) _ hp
+      · rw [eBP] at hp; exact win 36 1 (by omega) (by omega) _ hp
+      · rw [eT] at hp; exact win 376 200 (by omega) (by omega) _ hp
   refine call_leaf hpc hfr hP fun st2 hpc2 hsp2 hQ => ?_
   obtain ⟨henc, hlv, hfq, hcs, hk, hdf⟩ := hQ
   have hXl : ∀ q, (InRange (FoldReduce.K D st.data) (FoldReduce.Z D) q ∨ InRange base size q) →

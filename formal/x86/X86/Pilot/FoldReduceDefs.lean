@@ -207,7 +207,8 @@ def K (D : Nat) (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 (Z D)
 nonzero and `n * blocks < 2 ^ 64` (the blocks tile `0..n`); `bits < 64` and `lane < 25` (`GrindTask`'s); the
 captures, the template and the tables data memory, not wrapping, apart from the stack and the registry, the captures
 pairwise apart; the tables' bytes and alignments, the tables apart; the task's label below `2 ^ 32` (`movl`); DF
-clear; the single-thread ambient state over the stack (`Amb`: `dispatch` runs inline). -/
+clear; the single-thread ambient state over the stack (`Amb`: `dispatch` runs inline); `IN_TASK` apart from the
+captures and the template, which lie outside that window (`map_collect`'s tasks read them). -/
 structure Pre (D : Nat) (m : MachineData) : Prop where
   sp : Z D ≤ (rspOf m).toNat
   al : (rspOf m).toNat % 16 = 8
@@ -232,6 +233,7 @@ structure Pre (D : Nat) (m : MachineData) : Prop where
   df : m.df = false
   z32 : (Labels.label taskL).toBitVec.toNat < 2 ^ 32
   amb : Amb (Z D) m
+  it : ∀ x ∈ capsE m ++ [(tplE m, 200)], ¬ InRange x.1 x.2 (End.inTaskAddr m)
 
 /-- The postcondition: `(RAX, RDX)` the `Option<usize>` `resE`; every registry entry kept or gone (the buffer's);
 every byte outside the stack, the registry and what was not data memory as it was; the callee-saved registers and the
