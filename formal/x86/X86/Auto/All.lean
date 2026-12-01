@@ -70,6 +70,14 @@ public import X86.Auto.FRTask4
 public import X86.Auto.FRTask5
 public import X86.Auto.FRVals
 public import X86.Auto.FRWalks
+public import X86.Auto.FindFirst
+public import X86.Auto.FindFirstCall
+public import X86.Auto.FindFirstCuts
+public import X86.Auto.FindFirstDefs
+public import X86.Auto.FindFirstInv
+public import X86.Auto.FindFirstStep
+public import X86.Auto.FindFirstWalks
+public import X86.Auto.FirstNonceV
 public import X86.Auto.Flags
 public import X86.Auto.Frame
 public import X86.Auto.GPow
@@ -212,6 +220,7 @@ public import X86.Auto.RowsWalks
 public import X86.Auto.Rules
 public import X86.Auto.RulesE
 public import X86.Auto.RulesH
+public import X86.Auto.RulesHD
 public import X86.Auto.StdAlloc
 public import X86.Auto.StdCall
 public import X86.Auto.StdGrow
