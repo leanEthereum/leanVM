@@ -17,7 +17,7 @@ of the guest program establishes is that the witnesses hold the claims, `NodeRel
 signatures, its DA digest, its children's proofs, and its deferred claim, the batching of its
 children's.
 
-The node's public input is its statement's digest under a seed (`statementDigest`). After the
+The node's public input is its statement's digest under an IV (`statementDigest`). After the
 relation: the binding of the statement's digest (`StatementDigestBinds`), the batching's soundness
 (`BatchingSound`), and the guest decoder a program computes, with what its decoding explains
 (`ExplainsPublicInput`) and **`GuestKnowledgeSoundness`**. The batching (`batch`) is
@@ -25,8 +25,7 @@ relation: the binding of the statement's digest (`StatementDigestBinds`), the ba
 
 The guest program is `guests/lean_ethereum.py`, cited by its items' names. The signature schemes
 are `LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
-`LeanDa.lean`'s. `statement.tex` says why the witness is named by a decoder program, and what a
-claim held through a child does not give.
+`LeanDa.lean`'s.
 -/
 
 @[expose] public section
@@ -106,21 +105,21 @@ def daClaimDigest (claim : DaClaim) : Digest256 :=
 `lean_ethereum.py`). -/
 def zeroDigest : Digest256 := Vector.replicate 4 0
 
-/-- The bytes `statementDigest seed statement` hashes: the seed, the leanXMSS and leanSPHINCS
+/-- The bytes `statementDigest iv statement` hashes: the IV, the leanXMSS and leanSPHINCS
 claims' digests, the DA digest, then the deferred claim's cells, each as its two lanes. Each list's
 digest binds its length through Keccak's padding. -/
-def statementPreimage (seed : Digest256) (statement : NodeStatement) : List UInt8 :=
-  digestBytes seed ++
+def statementPreimage (iv : Digest256) (statement : NodeStatement) : List UInt8 :=
+  digestBytes iv ++
     digestBytes (claimListDigest HashSig.PublicKey.toBytes statement.claims.xmss) ++
     digestBytes (claimListDigest Sphincs.PublicKey.toBytes statement.claims.sphincs) ++
     digestBytes statement.claims.daDigest ++
     statement.deferredClaim.cells.flatMap E.toBytes
 
-/-- **The statement's digest under `seed`**, a node's public input (`statement_digest`,
+/-- **The statement's digest under `iv`**, a node's public input (`statement_digest`,
 `lean_ethereum.py`). The cells carry no lengths: the digest tells two deferred claims apart only
 at one shape. -/
-def statementDigest (seed : Digest256) (statement : NodeStatement) : Digest256 :=
-  keccak256 (statementPreimage seed statement)
+def statementDigest (iv : Digest256) (statement : NodeStatement) : Digest256 :=
+  keccak256 (statementPreimage iv statement)
 
 end LeanVM.Node
 
@@ -166,11 +165,11 @@ structure NodeWitness where
   /-- The prover's part of the batching of the children's deferred claims. -/
   batchingHints : BatchingHints
 
-/-- What the node batches of each child under `seed`: its public input, its proof's claim and its
+/-- What the node batches of each child under `iv`: its public input, its proof's claim and its
 statement's deferred claim. -/
-def NodeWitness.childClaims (witness : NodeWitness) (seed : Digest256) : List ChildClaims :=
+def NodeWitness.childClaims (witness : NodeWitness) (iv : Digest256) : List ChildClaims :=
   witness.children.map fun child ↦
-    ⟨statementDigest seed child.statement, child.freshClaim, child.statement.deferredClaim⟩
+    ⟨statementDigest iv child.statement, child.freshClaim, child.statement.deferredClaim⟩
 
 /-- What a leaf defers: the bytecode at the all-zero point (`main`'s leaf branch,
 `lean_ethereum.py`). The value is the outer verifier's to check. -/
@@ -235,34 +234,34 @@ def DaDigestHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
 
 /-- **Every child is proven**: the deferring verifier (`verifyDeferred`, the guest program's
 `verify_sub`) accepts its proof with its `freshClaim` for its statement's digest under the same
-seed. The batching folds the fresh claims into the node's deferred claim. -/
-def ChildrenProven (bytecode : List K) (seed : Digest256) (witness : NodeWitness) : Prop :=
+IV. The batching folds the fresh claims into the node's deferred claim. -/
+def ChildrenProven (bytecode : List K) (iv : Digest256) (witness : NodeWitness) : Prop :=
   ∀ child ∈ witness.children,
-    verifyDeferred bytecode seed (statementDigest seed child.statement) child.freshClaim
+    verifyDeferred bytecode iv (statementDigest iv child.statement) child.freshClaim
       child.proof = true
 
 /-- **The deferred claim batches the children's**: the zero point without children, else `batch`'s
 output on the children's claims, with points of `log₂ |bytecode|` coordinates. -/
-def DeferredClaimBatched (bytecode : List K) (seed : Digest256) (statement : NodeStatement)
+def DeferredClaimBatched (bytecode : List K) (iv : Digest256) (statement : NodeStatement)
     (witness : NodeWitness) : Prop :=
   if witness.children = [] then statement.deferredClaim.HasZeroPoint bytecode
-  else Guest.Batch.batch (Nat.log2 bytecode.length) (witness.childClaims seed)
+  else Guest.Batch.batch (Nat.log2 bytecode.length) (witness.childClaims iv)
     witness.batchingHints = some statement.deferredClaim
 
 /-- **What the witness `witness` establishes of the statement `statement`**, for the guest
-program's bytecode `bytecode` and under the seed `seed`: the witnesses cover the claims (the four
+program's bytecode `bytecode` and under the IV `iv`: the witnesses cover the claims (the four
 conditions above). -/
-def NodeRelation (bytecode : List K) (seed : Digest256) (statement : NodeStatement)
+def NodeRelation (bytecode : List K) (iv : Digest256) (statement : NodeStatement)
     (witness : NodeWitness) : Prop :=
   SignatureClaimsHeld statement witness ∧ DaDigestHeld statement witness ∧
-    ChildrenProven bytecode seed witness ∧ DeferredClaimBatched bytecode seed statement witness
+    ChildrenProven bytecode iv witness ∧ DeferredClaimBatched bytecode iv statement witness
 
 /-! ## What a proof of the guest program establishes, its witness named -/
 
-/-- What a decoder names on an execution: a seed, a statement and a witness. -/
+/-- What a decoder names on an execution: an IV, a statement and a witness. -/
 structure Decoding where
-  /-- The seed of the statement's digest. -/
-  seed : Digest256
+  /-- The IV of the statement's digest. -/
+  iv : Digest256
   /-- The node statement. -/
   statement : NodeStatement
   /-- Its witness. -/
@@ -271,9 +270,9 @@ structure Decoding where
 /-- **The candidate collisions** of two statements' digests: the pairs of inputs of the three
 hashes the digests compute, the outer one and the two claim lists'. The DA digest enters the
 preimage as it is. -/
-def collisionCandidates (seed : Digest256) (statement : NodeStatement) (seed' : Digest256)
+def collisionCandidates (iv : Digest256) (statement : NodeStatement) (iv' : Digest256)
     (statement' : NodeStatement) : List (List UInt8 × List UInt8) :=
-  [(statementPreimage seed statement, statementPreimage seed' statement'),
+  [(statementPreimage iv statement, statementPreimage iv' statement'),
     (claimListPreimage HashSig.PublicKey.toBytes statement.claims.xmss,
       claimListPreimage HashSig.PublicKey.toBytes statement'.claims.xmss),
     (claimListPreimage Sphincs.PublicKey.toBytes statement.claims.sphincs,
@@ -282,19 +281,19 @@ def collisionCandidates (seed : Digest256) (statement : NodeStatement) (seed' : 
 /-- **A Keccak-256 collision**: two different inputs with one digest. -/
 def Collides (input input' : List UInt8) : Prop := input ≠ input' ∧ keccak256 input = keccak256 input'
 
-/-- **The statement's digest binds the seed and the statement**: two statements whose deferred
-claims' points have the same length and whose digests (under two seeds) are equal are the same
-statement under the same seed, or one of the candidate pairs is a Keccak-256 collision. The
+/-- **The statement's digest binds the IV and the statement**: two statements whose deferred
+claims' points have the same length and whose digests (under two IVs) are equal are the same
+statement under the same IV, or one of the candidate pairs is a Keccak-256 collision. The
 digest does not record the point's length. Proved by `LeanVM.Guest.Binding.digest_binds`. -/
 def StatementDigestBinds : Prop :=
-  ∀ (seed seed' : Digest256) (statement statement' : NodeStatement),
+  ∀ (iv iv' : Digest256) (statement statement' : NodeStatement),
     statement.deferredClaim.bytecodePoint.length = statement'.deferredClaim.bytecodePoint.length →
-    statementDigest seed statement = statementDigest seed' statement' →
-    (seed = seed' ∧ statement = statement') ∨
-      ∃ p ∈ collisionCandidates seed statement seed' statement', Collides p.1 p.2
+    statementDigest iv statement = statementDigest iv' statement' →
+    (iv = iv' ∧ statement = statement') ∨
+      ∃ p ∈ collisionCandidates iv statement iv' statement', Collides p.1 p.2
 
-/-- The guest program's deployed seed: its Fiat-Shamir IV. -/
-abbrev deployedSeed (guest : LeanIsaProgram) : Digest256 := fiatShamirIv (bytecodeWords guest)
+/-- The Fiat-Shamir IV of the guest's bytecode, under which its proofs are made. -/
+abbrev deployedIv (guest : LeanIsaProgram) : Digest256 := fiatShamirIv (bytecodeWords guest)
 
 end LeanVM.Node
 
@@ -319,8 +318,8 @@ namespace LeanVM.Guest.Batch
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
 open scoped ENNReal
 
-/-- The children's claims hold. -/
-def ChildClaimsHold (bytecode : List K) (children : List ChildClaims) : Prop :=
+/-- Each child's fresh and carried bytecode claims hold. -/
+def ChildBytecodeClaimsHold (bytecode : List K) (children : List ChildClaims) : Prop :=
   ∀ child ∈ children, child.freshClaim.HoldsWithShape bytecode ∧ child.carriedClaim.HoldsWithShape bytecode
 
 /-- A batching adversary: children and hints. -/
@@ -339,13 +338,13 @@ def batchingGame (adversary : BatchingAdversary) :
 /-- **The batching in the random-permutation model**: for an adversary of at most `Q` queries to `π`
 and `π⁻¹` (its coins free), the batching defers a claim that holds of the guest program's bytecode
 while a child's claim is false with probability at most
-`(Q + 2^9) · 2^-125 + 5 (Q + 2^9)² · 2^-256` (`statement.tex` accounts for `2^9`). -/
+`(Q + 2^9) · 2^-125 + 5 (Q + 2^9)² · 2^-256`. -/
 def BatchingSound : Prop :=
   let bytecode := bytecodeWords guestProgram
   ∀ (adversary : BatchingAdversary) (Q : ℕ),
     Common.QueryCostAtMost adversary Common.permutationCallCost Q →
     Pr{let (children, deferred) ← Common.runWithRandomPermutation (batchingGame adversary)}[
-      (∃ claim ∈ deferred, claim.HoldsWithShape bytecode) ∧ ¬ ChildClaimsHold bytecode children] ≤
+      (∃ claim ∈ deferred, claim.HoldsWithShape bytecode) ∧ ¬ ChildBytecodeClaimsHold bytecode children] ≤
       (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
         5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
 
@@ -361,7 +360,7 @@ namespace LeanVM.CostMachine
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node
 
-/-! ### The encodings of a decoding: each structure the tuple of its fields -/
+/-! ### How the decoder's output is encoded: each structure as the tuple of its fields -/
 
 instance : Encode HashSig.PublicKey := .via fun k ↦ (k.root, k.parameter)
 instance : Encode Sphincs.PublicKey := .via fun k ↦ (k.publicSeed, k.root)
@@ -384,7 +383,7 @@ instance : Encode BatchingHints :=
   .via fun h ↦ (h.lambdaGrindNonce, h.sumcheckMessages, h.finalBytecodeValue)
 instance : Encode NodeWitness := .via fun w ↦
   (w.children, w.xmssSignatures, w.sphincsSignatures, w.daMatrix, w.batchingHints)
-instance : Encode Decoding := .via fun d ↦ (d.seed, d.statement, d.witness)
+instance : Encode Decoding := .via fun d ↦ (d.iv, d.statement, d.witness)
 
 /-- **The decoder's input**: the program and its execution (the memory's log-size `κ`, its `2^κ`
 words, the steps). -/
@@ -398,18 +397,18 @@ namespace LeanVM.Node
 
 open LeanVM.Parameters LeanVM.Semantics
 
-/-! ### The guest decoder's size bound and budget (`statement.tex` derives both) -/
+/-! ### The guest decoder's size bound and budget -/
 
 /-- **The bound on the guest decoder program's size** (`CostMachine.Program.size`): the compiled
 decoder's size and a slack of `134`, less than one leanXMSS signature's encoding. -/
 def guestWitnessDecoderSizeBound : ℕ := 166700
 
-/-- **The decoding explains the public input `input`**: its seed and statement have the input's
+/-- **The decoding explains the public input `input`**: its IV and statement have the input's
 digest (the statement is the one the input commits to), and its witness holds that statement's
 claims for the guest program (`NodeRelation`). -/
 def ExplainsPublicInput (input : PublicInput) (decoding : Decoding) : Prop :=
-  statementDigest decoding.seed decoding.statement = publicInputDigest input ∧
-    NodeRelation (bytecodeWords Guest.guestProgram) decoding.seed decoding.statement
+  statementDigest decoding.iv decoding.statement = publicInputDigest input ∧
+    NodeRelation (bytecodeWords Guest.guestProgram) decoding.iv decoding.statement
       decoding.witness
 
 /-- **The guest decoder's budget** on an execution of `steps` steps on a memory of `2^κ` words:
@@ -423,7 +422,7 @@ def guestWitnessDecoderBudget {program : LeanIsaProgram} (execution : Execution 
 execution of `LeanVM.Guest.guestProgram` on a public input, the decoder program
 `guestWitnessDecoder`, of size at most `guestWitnessDecoderSizeBound`, run on the encoded program
 and execution within its budget, outputs the encoding of a decoding that explains the input
-(`ExplainsPublicInput`: a seed, the node statement the input commits to under it, and a witness
+(`ExplainsPublicInput`: an IV, the node statement the input commits to under it, and a witness
 holding it). -/
 def GuestKnowledgeSoundness (guestWitnessDecoder : CostMachine.Program) : Prop :=
   ∀ input (execution : Execution Guest.guestProgram),

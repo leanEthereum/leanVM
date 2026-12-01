@@ -16,8 +16,7 @@ public import LeanVM.Guest.Checked.PowTree
 A pack's `Emit` module decides, per function, `emitOk` and `tablesOk` at a context `Fn.«k».emitCtx`
 and choices `Fn.«k».emitChoices` (`lake exe guest-cert`). `emitAt_of` and `ctxOf_of` turn that,
 with the function's links to the program (`Checked/Link*`), into `EmitAt j`; `Emit/All.lean` takes
-each function's `RunSound` from it under `EmitSound`, or from the local check
-(`runSound_of_localPass`) where the emitter does not reproduce the code; `Sound.lean` reads it with
+each function's `RunSound` from it under `EmitSound`; `Sound.lean` reads it with
 `emit_sound`.
 -/
 
@@ -40,12 +39,23 @@ theorem EntriesOk.cons {f : FnId} {e : ℕ} {es : List (FnId × ℕ)} (i : ℕ) 
   · exact ⟨i, h1, h2, hn, he⟩
   · exact h p hp
 
+/-- The program's halting pc, `main`'s context's. -/
+theorem final_halt : (Registers.final guestProgram).pc = addressOfIndex (2 ^ 19 - 1) := by
+  show addressOfIndex (2 ^ guestProgram.logSize - 1) = _
+  rw [guest_logSize]
+
+/-- A context's cuts, the certificate's that know something (`cutKnows`), are the certificate's. -/
+theorem cuts_filter {X : Ctx} {C : Cert} (h : X.cuts = C.cuts.filter cutKnows) : ∀ c ∈ X.cuts, c ∈ C.cuts :=
+  fun _ hc ↦ (List.mem_filter.mp (h ▸ hc)).1
+
 /-- `CtxOf` from its parts, the callees' entries by `EntriesOk`. -/
 theorem ctxOf_of {j : ℕ} {X : Ctx} (hE : X.entry = (fnOf j).entryPc) (hM : X.main = (j == 1))
     (hP : X.pows = Data.powTree) (hes : EntriesOk X.entries)
     (hH : X.main = false ∨ (Registers.final guestProgram).pc = addressOfIndex X.halt)
-    (hpre : X.pre = (certOf j).pre) : CtxOf j X := by
-  refine ⟨hE, hM, hP ▸ PowTree.ok_of_okW Checked.powTree_ok, fun f e h ↦ ?_, fun hm ↦ ?_, hpre⟩
+    (hpre : X.pre = (certOf j).pre) (hsem : X.sem = (certOf j).sem) (hmem : X.mem = (certOf j).mem)
+    (hcuts : ∀ c ∈ X.cuts, c ∈ (certOf j).cuts) (hpost : X.post = (certOf j).post) : CtxOf j X := by
+  refine ⟨hE, hM, hP ▸ PowTree.ok_of_okW Checked.powTree_ok, fun f e h ↦ ?_, fun hm ↦ ?_, hpre, hsem, hmem, hcuts,
+    hpost⟩
   · unfold entryOf at h
     obtain ⟨p, hp, rfl⟩ := Option.map_eq_some_iff.mp h
     obtain ⟨i, h1, h2, hn, he⟩ := hes p (List.mem_of_find?_eq_some hp)
@@ -58,17 +68,17 @@ theorem ctxOf_of {j : ℕ} {X : Ctx} (hE : X.entry = (fnOf j).entryPc) (hM : X.m
 
 /-- **`EmitAt` from a pack's checks**: the context, the code, tables, windows' static and returns'
 checks and the calls' arities at the callees' signatures `ss` (one `Bool`), `ss` the program's, the cells the certificate's, whether the frame is
-`main`'s, and the callees' contracts (`calleesOk`) and indices. -/
+`main`'s, the callees' contracts (`calleesOk`) and indices, and the cuts' offsets (`cutsOk`). -/
 theorem emitAt_of {j : ℕ} {X : Ctx} {A : Choices} {ss : List Sig} (hX : CtxOf j X)
     (h : (emitOk X (coreOf j) A (fnOf j).code && tablesOk X glob.jt (coreOf j) A &&
       staticFast (coreOf j) (certOf j) && retOk (coreOf j) (certOf j) &&
       (arityOk (coreOf j) ss && entryOk (coreOf j) (certOf j) A)) = true)
     (hs : (certOf j).callees.map glob.sig = ss)
     (hl : A.locs = (certOf j).locs) (hf : (certOf j).facts.fpOne = (j == 1)) (hc : calleesOk X ss = true)
-    (hg : (certOf j).callees.all good = true) : EmitAt j X A := by
+    (hg : (certOf j).callees.all good = true) (hcut : cutsOk X (coreOf j) A = true) : EmitAt j X A := by
   simp only [Bool.and_eq_true] at h
   subst hs
-  exact ⟨hX, h.1.1.1.1, h.1.1.1.2, hl, hf, h.1.1.2, h.1.2, h.2.1, h.2.2, hc, hg⟩
+  exact ⟨hX, h.1.1.1.1, h.1.1.1.2, hl, hf, h.1.1.2, h.1.2, h.2.1, h.2.2, hc, hg, hcut⟩
 
 end
 end LeanVM.Guest.Emit

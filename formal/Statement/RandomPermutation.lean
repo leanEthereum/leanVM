@@ -13,7 +13,7 @@ public import Statement.Keccak
 /-!
 # The random-permutation model
 
-The model (namespace `Common`, stated in `statement.tex`, *The setting*) over the state of
+The model (namespace `Common`) over the state of
 Keccak-f[1600] (`KeccakState`, `Keccak.lean`): `π` and `π⁻¹` lazily sampled, a query cost bounded
 on every path, the model's oracles and a game's run, and a computation's queries recorded.
 -/

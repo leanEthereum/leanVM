@@ -25,7 +25,7 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
 
 * atoms (`emitAtom`): `const` a `SET` (`form 1`: pooled, nothing, an identical `SET` dominating);
   `add` an `XOR a b d`, `mul` a `MUL a b d` (`form 1`: interned, nothing, an identical one
-  dominating; filed only where it writes `d`, a division's back-solve never); `copy` nothing on
+  dominating; filed only where it writes `d` or checks its booleanity, a division's back-solve never); `copy` nothing on
   one cell, else `MUL s one d`; `load` a `DEREF p off d` (`form 1`: shared, nothing, a `DEREF` of
   `(p, off)` into `d` dominating, `Scope::load_cells`; `form 2`: `p` a frame address `base·g^e`,
   folded into `DEREF base (e + off) d`); `touch` a `DEREF`; `assertEq` `MUL a one b`
@@ -49,13 +49,19 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
   one enters (`ChainIn`): nothing above its arms (no `pre`: the chain's jumps land in the arms),
   its selector and table the ones the chain names, its join, `1` and `fp` the chain's. A chain must
   be entered by the very next statement.
-  Every `match` (and `dispatch`) first tests its selector's bound (`selOk`: the precondition's, or
-  a dominating range check the site's `sel` names).
+  Every `match` (and `dispatch`) first tests its selector's bound (`selOk`: the precondition's, a
+  dominating range check the site's `sel` names, a known bound on the memory it was loaded from,
+  `selMem`, or one the scope gives, `bndOf`; a `match` a chain enters, `selBase` alone).
+  Every call, conditional call, loop tail and dispatch arm tests its callee's precondition on its
+  arguments (`semCallOk`): its bounds, filed or the function's own (`preCallOk`), and its tagged
+  tuples, known at its offset, from the certificate's and the passed cuts' tuples (`semsAt`), a pair
+  its condition makes differ, or a dispatch arm's.
 * `call` (`lower_call`): `SET entry`, the arguments stored through the callee frame pointer `nfp`
   (hinted), `form` bit `1` (a loop callee, which a callee of `X.loops` must be, `loopOk`) its own
   pointer stored at `2 + n`, the return
   registers written by `DEREF .fp` / `.pc` (only a `callIf` may be a tail call, bit `2`, its
-  registers copied), `JUMP one entry nfp`, the returns loaded.
+  registers copied), `JUMP one entry nfp`, the returns loaded, the callee's bounds after filed on
+  them (`filePost`).
 * `callIf`: `form` bit `4` a conditional call (`call` on the condition, no returns); else the loop
   tail (`lower_call`'s `tail` branch, after `opt.rs`): `SET scale g^fs`, `MUL fp scale nfp`, the
   `mid` plumbing, `SET entry`, the arguments stored into the next frame unless the cell already is
@@ -90,6 +96,42 @@ def setb (w c : ℕ) : ℕ := Nat.lor w (Nat.shiftLeft 1 c)
 
 /-- A cell is named: `0` stands for none. -/
 def has (c : ℕ) : Bool := Nat.blt 0 c
+
+/-- Equality of lists of numbers on `Nat.beq` (`beqN_eq`: it is `==`). -/
+def beqN : List ℕ → List ℕ → Bool :=
+  List.rec (motive := fun _ ↦ List ℕ → Bool) (fun l ↦ l.isEmpty)
+    (fun a _ r l ↦ List.casesOn (motive := fun _ ↦ Bool) l false fun b bs ↦ Nat.beq a b && r bs)
+
+theorem beqN_eq : ∀ (a b : List ℕ), beqN a b = (a == b)
+  | [], [] => rfl
+  | [], _ :: _ => rfl
+  | _ :: _, [] => rfl
+  | x :: a, y :: b => by
+    show (Nat.beq x y && beqN a b) = _
+    rw [beqN_eq a b, List.cons_beq_cons]
+    rfl
+
+/-- The cells a `KECCAK` reads (`keccakIns`), listed: four message cells, the tail's run of four, the
+padding cell, the capacity's run of four. -/
+def kIns (m0 m1 m2 m3 t b8 c : ℕ) : List ℕ :=
+  [m0, m1, m2, m3, t, Nat.succ t, Nat.add t 2, Nat.add t 3, b8, c, Nat.succ c, Nat.add c 2, Nat.add c 3]
+
+theorem kIns_eq (m0 m1 m2 m3 t b8 c : ℕ) : kIns m0 m1 m2 m3 t b8 c = keccakIns m0 m1 m2 m3 t b8 c := by
+  simp [kIns, keccakIns, keccakInOff, List.range_succ]
+
+/-- The `n` cells a `KECCAK` writes from `out` (`keccakOuts`), listed. -/
+def kOuts (out n : ℕ) : List ℕ :=
+  Nat.rec (motive := fun _ ↦ ℕ → List ℕ) (fun _ ↦ []) (fun _ r o ↦ o :: r (Nat.succ o)) n out
+
+theorem kOuts_eq (out n : ℕ) : kOuts out n = keccakOuts out n := by
+  induction n generalizing out with
+  | zero => simp [kOuts, keccakOuts]
+  | succ n ih =>
+    show out :: kOuts (Nat.succ out) n = _
+    rw [ih, keccakOuts, keccakOuts, List.range_succ_eq_map, List.map_cons, List.map_map]
+    refine congrArg₂ _ (by omega) (List.map_congr_left fun k _ ↦ ?_)
+    simp only [Function.comp_apply]
+    omega
 
 /-- Equality of immediates. -/
 def Imm.beq : Imm → Imm → Bool
@@ -153,11 +195,244 @@ noncomputable def selRange (X : Ctx) (sc : Scope) (xc n : ℕ) (w : List ℕ) : 
       | _ => false) &&
     holdsGp X sc (w.getD 3 0) (w.getD 4 0) && Nat.blt (w.getD 4 0) n && Nat.blt (w.getD 4 0) (2 ^ 32)
 
-/-- **The selector-bound test** of a `match` or a dispatch on cell `xc` into `n` arms
-(`Emit/SelOk.lean`): a bound `(xc, m)`, `m ≤ n`, of the function's precondition (`X.pre`), or a
-dominating range check on the witness cells `w` the site names (`selRange`). -/
-noncomputable def selOk (X : Ctx) (sc : Scope) (xc n : ℕ) (w : List ℕ) : Bool :=
+/-- The cuts a statement emitted from offset `pc` is past: those starting at or before it. -/
+def cutsAt (X : Ctx) (pc : ℕ) : List Check.Cut := X.cuts.filter fun c ↦ Nat.ble c.J pc
+
+/-- The bounds on memory known at offset `pc` (`MemIf`): the certificate's read once, and each passed
+cut's known bounds read once and its bounds on words read. -/
+def memsAt (X : Ctx) (pc : ℕ) : List (ℕ × ℕ × ℕ) :=
+  X.mem.filter memSmall ++ (cutsAt X pc).flatMap fun c ↦ c.known.filter memSmall ++ c.knownIf
+
+/-- The tagged tuples of cells known at offset `pc`: the certificate's and each passed cut's. -/
+def semsAt (X : Ctx) (pc : ℕ) : List (ℕ × List ℕ) := X.sem ++ (cutsAt X pc).flatMap (·.sems)
+
+/-- A bound below `n` on the word read into `xc` from a known bound on memory at offset `pc`:
+`xc` loaded from `fp[p]·g^o` with `(p, o, m)` known, `m ≤ n`, or through a pointer `fp[p]` itself
+loaded from `fp[p0]·g^c` with `(p0, memTwice c o, m)` known. -/
+noncomputable def selMem (X : Ctx) (sc : Scope) (pc xc n : ℕ) : Bool :=
+  match getF sc.loads xc with
+  | some l => l.any fun q ↦ Nat.blt q.2 (2 ^ 32) &&
+      ((memsAt X pc).any (fun m ↦ Nat.beq m.1 q.1 && Nat.beq m.2.1 q.2 && Nat.ble m.2.2 n) ||
+        (match getF sc.loads q.1 with
+          | some l' => l'.any fun r ↦ Nat.blt r.2 (2 ^ 32) &&
+              (memsAt X pc).any fun m ↦ Nat.beq m.1 r.1 && Nat.beq m.2.1 (memTwice r.2 q.2) && Nat.ble m.2.2 n
+          | none => false))
+  | none => false
+
+/-- `g^e` a dominating `SET` put in cell `c` (`holdsGp`): `e`. -/
+noncomputable def gpOf (X : Ctx) (sc : Scope) (c : ℕ) : Option ℕ :=
+  match getF sc.avail c with
+  | some (.set o (.gp e)) => bif Nat.beq o c then some e else none
+  | some (.set o (.lit k0 k1)) =>
+      bif Nat.beq o c && Nat.beq k1 0 then (bif Nat.beq k0 1 then some 0 else X.pows.find k0) else none
+  | _ => none
+
+/-- File the bound `n` on cell `c` (`Scope.bnd`). -/
+noncomputable def fileBnd (c n : ℕ) (st : St) : St := { st with sc := { st.sc with bnd := setF n indexDepth st.sc.bnd c } }
+
+/-- **A range check's bound**, filed: `x` checked against `k` holding `g^K`, `K < 2^32` (its two
+`DEREF`s and its `MUL` just emitted, `selRange`'s pattern), is `g^e` with `e ≤ K`. -/
+noncomputable def fileRange (X : Ctx) (x k : ℕ) (st : St) : St :=
+  match gpOf X st.sc k with
+  | some K => bif Nat.blt K (2 ^ 32) then fileBnd x (Nat.succ K) st else st
+  | none => st
+
+/-- **A copy's bound**, filed: `d` a copy of `s`, filed with `s`'s bound. -/
+noncomputable def copyBnd (d s : ℕ) (st : St) : St :=
+  match getF st.sc.bnd s with
+  | some n => fileBnd d n st
+  | none => st
+
+/-- A bound below `n` on cell `c` the scope files (`Scope.bnd`). -/
+noncomputable def bndOk (sc : Scope) (c n : ℕ) : Bool :=
+  match getF sc.bnd c with
+  | some m => Nat.ble m n
+  | none => false
+
+/-- **The bounds after a `ret`** of the cells `vs` from the return area at `2 + np`: each of the
+function's bounds after (`X.post`) is on a return cell, its returned cell bounded (`bndOk`). -/
+noncomputable def postOk (X : Ctx) (sc : Scope) (np : ℕ) (vs : List ℕ) : Bool :=
+  X.post.all fun p ↦ Nat.ble (Nat.add 2 np) p.1 && Nat.blt (Nat.sub p.1 (Nat.add 2 np)) vs.length &&
+    bndOk sc (listElementOrDefault vs (Nat.sub p.1 (Nat.add 2 np)) 0) p.2
+
+/-- A selector's bound below `n` from the function's precondition, a bound `(xc, m)`, `m ≤ n`
+(`X.pre`), or from a dominating range check on the witness cells `w` the site names (`selRange`). -/
+noncomputable def selBase (X : Ctx) (sc : Scope) (xc n : ℕ) (w : List ℕ) : Bool :=
   X.pre.any (fun p ↦ Nat.beq p.1 xc && Nat.ble p.2 n) || selRange X sc xc n w
+
+/-- `1 + g^k` in cell `q`, by a dominating `SET`: `k` (`onePlusPow`). -/
+noncomputable def onePowOf (sc : Scope) (q : ℕ) : Option ℕ :=
+  match getF sc.avail q with
+  | some (.set o (.lit k0 k1)) => bif Nat.beq o q && Nat.beq k1 0 then onePlusPow k0 else none
+  | _ => none
+
+/-- `b·(1 + g^k)` in cell `u`, by a dominating `MUL` of a boolean cell `b` (a dominating `MUL b b b`)
+and a cell holding `1 + g^k` (`onePowOf`): `k`. -/
+noncomputable def boolPowOf (sc : Scope) (u : ℕ) : Option ℕ :=
+  match getF sc.avail u with
+  | some (.mul x y z) =>
+      bif Nat.beq z u then orOpt (optIf (availMul sc x x x) (onePowOf sc y)) (optIf (availMul sc y y y) (onePowOf sc x))
+      else none
+  | _ => none
+
+/-- `MUL d d d` on a cell `d` nothing is filed under: `d`'s booleanity, which `boolPowOf` reads. -/
+noncomputable def idemNew (sc : Scope) (d : ℕ) : EInstr → Bool
+  | .mul a b c => Nat.beq a d && Nat.beq b d && Nat.beq c d && (getF sc.avail d).isNone
+  | _ => false
+
+/-- A bound below `m` on the word loaded into `c`, from a known bound on memory at offset `pc`
+(`memsAt`): `c` loaded from `fp[p]·g^o` with `(p, o, m)` known. -/
+noncomputable def memBndOf (X : Ctx) (sc : Scope) (pc c : ℕ) : Option ℕ :=
+  match getF sc.loads c with
+  | some l => l.findSome? fun q ↦ bif Nat.blt q.2 (2 ^ 32) then
+      (memsAt X pc).findSome? (fun m ↦ bif Nat.beq m.1 q.1 && Nat.beq m.2.1 q.2 then some m.2.2 else none)
+      else none
+  | none => none
+
+/-- The cells a dominating `SET` writes (`Scope.avail`'s). -/
+noncomputable def setCells : Trie EInstr → List ℕ :=
+  Trie.rec (motive := fun _ ↦ List ℕ) [] fun v _ _ al ar ↦
+    (match v with
+      | some (.set o _) => o :: al
+      | _ => al) ++ ar
+
+/-- The slots of the table at `fp[w]` known to hold a power of `g`, as `(i, e)`: a cell holding
+`g^e` (`gpOf`) stored at `fp[w]·g^i`. -/
+noncomputable def tabSlots (X : Ctx) (sc : Scope) (w : ℕ) : List (ℕ × ℕ) :=
+  (setCells sc.avail).flatMap fun o ↦ match gpOf X sc o, getF sc.loads o with
+    | some e, some l => (l.filter fun q ↦ Nat.beq q.1 w).map fun q ↦ (q.2, e)
+    | _, _ => []
+
+/-- `e` of slot `i` among `S` (`tabSlots`). -/
+def slotAt (S : List (ℕ × ℕ)) (i : ℕ) : Option ℕ := (S.find? fun s ↦ Nat.beq s.1 i).map (·.2)
+
+/-- Slots `o .. o + k - 1` among `S` all known (`slotAt`): the bound above their exponents. -/
+def slotsBnd (S : List (ℕ × ℕ)) (o : ℕ) : ℕ → Option ℕ
+  | 0 => some 0
+  | Nat.succ d => match slotsBnd S o d, slotAt S (Nat.add o d) with
+    | some m, some e => some (Nat.max m (Nat.succ e))
+    | _, _ => none
+
+/-- A word read from the table at `fp[w]` at `fp[x]·g^o`, `fp[x]` bounded below `k` (filed), when
+slots `o .. o + k - 1` hold powers of `g` (`tabSlots`): their bound. -/
+noncomputable def tabAt (X : Ctx) (sc : Scope) (w x o : ℕ) : Option ℕ :=
+  match getF sc.bnd x with
+  | some k => slotsBnd (tabSlots X sc w) o k
+  | none => none
+
+/-- **A word read from a table of constants** at a bounded power (`tabAt`): `c` loaded from
+`fp[p]·g^o`, `fp[p] = fp[w]·fp[x]` by a dominating `MUL`. The guest dispatches on words of tables
+it fills itself (`depth_odd`, `four_rem` in `verify_bus_gkr`). -/
+noncomputable def tabOf (X : Ctx) (sc : Scope) (c : ℕ) : Option ℕ :=
+  match getF sc.loads c with
+  | some l => l.findSome? fun q ↦ match getF sc.avail q.1 with
+      | some (.mul a b p) => bif Nat.beq p q.1 then orOpt (tabAt X sc a b q.2) (tabAt X sc b a q.2) else none
+      | _ => none
+  | none => none
+
+/-- **A bound below `n` on cell `c`** at offset `pc`, `n` returned: filed (`Scope.bnd`); `g^e` by a
+dominating `SET` (`e + 1`); a known bound on the memory it was loaded from (`memBndOf`); a word read
+from a table of constants (`tabOf`); `1 + b·(1 + g^k)` with `b` boolean, by a dominating `XOR` of a
+cell holding `1` and a `boolPowOf` one (`k + 1`), which is `g^0` or `g^k`; or, `fuel` deep, a
+dominating `MUL` of two cells
+bounded below `n₁` and `n₂` (`n₁ + n₂ - 1`). The guest dispatches on such selectors (`r_g` in
+`rs_eq_run`, `shared_selector_tables`), bounded by no range check. -/
+noncomputable def bndOf (X : Ctx) (sc : Scope) (pc : ℕ) : ℕ → ℕ → Option ℕ
+  | fuel, c => orOpt (getF sc.bnd c) (orOpt ((gpOf X sc c).map Nat.succ) (orOpt (memBndOf X sc pc c)
+      (orOpt (tabOf X sc c) (match getF sc.avail c with
+        | some (.xor x y z) => bif Nat.beq z c then
+            (orOpt (optIf (holds sc x 1) (boolPowOf sc y)) (optIf (holds sc y 1) (boolPowOf sc x))).map Nat.succ
+            else none
+        | some (.mul x y z) =>
+            match fuel with
+            | 0 => none
+            | Nat.succ f => bif Nat.beq z c then
+                (match bndOf X sc pc f x, bndOf X sc pc f y with
+                  | some n₁, some n₂ => some (Nat.sub (Nat.add n₁ n₂) 1)
+                  | _, _ => none)
+                else none
+        | _ => none))))
+
+/-- The depth of the products `bndOf` follows at a selector. -/
+def bndFuel : ℕ := 3
+
+/-- A bound `m` found, at most `n`. -/
+def boundLe : Option ℕ → ℕ → Bool
+  | some m, n => Nat.ble m n
+  | none, _ => false
+
+/-- **The selector-bound test** of a `match` or a dispatch on cell `xc` into `n` arms at offset
+`pc` (`Emit/SelOk.lean`): `selBase`, or a known bound on the memory it was loaded from
+(`selMem`), or a bound the scope gives (`bndOf`). A `match` a chain enters tests `selBase` alone. -/
+noncomputable def selOk (X : Ctx) (sc : Scope) (pc xc n : ℕ) (w : List ℕ) : Bool :=
+  selBase X sc xc n w || selMem X sc pc xc n || boundLe (bndOf X sc pc bndFuel xc) n
+
+/-- The tagged tuples the callee `f` assumes of its frame (`Sig.sem`), from the context. -/
+def semOf (X : Ctx) (f : FnId) : List (ℕ × List ℕ) := ((X.csem.find? fun p ↦ p.1 == f).map (·.2)).getD []
+
+/-- A tuple of cells in the relation tagged `t`, among the tuples `known`: with that tag, or with
+that tag conditional on a cell a dominating `SET` holds the immediate of (`impTag`). -/
+noncomputable def semKnown (known : List (ℕ × List ℕ)) (sc : Scope) (t : ℕ) (cs : List ℕ) : Bool :=
+  known.any fun q ↦ beqN q.2 cs && (Nat.beq q.1 t || (Nat.ble (2 ^ 32) q.1 && Nat.beq (impBase q.1) t &&
+    Nat.blt t (2 ^ 31) && Nat.blt (impPos q.1) cs.length && holds sc (listElementOrDefault cs (impPos q.1) 0) (impImm q.1)))
+
+/-- The bounds the callee `f` assumes of its frame (`Sig.pre`), from the context. -/
+def preOf (X : Ctx) (f : FnId) : List (ℕ × ℕ) := ((X.cpre.find? fun p ↦ p.1 == f).map (·.2)).getD []
+
+/-- The bounds the callee `f` gives of its frame after (`Sig.post`), from the context. -/
+def postOf (X : Ctx) (f : FnId) : List (ℕ × ℕ) := ((X.cpost.find? fun p ↦ p.1 == f).map (·.2)).getD []
+
+/-- A bound below `n` on cell `c`: filed in the scope (`bndOk`), the function's precondition's, or
+a word read from a table of constants (`tabOf`). -/
+noncomputable def bndKn (X : Ctx) (sc : Scope) (c n : ℕ) : Bool :=
+  bndOk sc c n || X.pre.any (fun p ↦ Nat.beq p.1 c && Nat.ble p.2 n) || boundLe (tabOf X sc c) n
+
+/-- **A call's bounds**: each bound `(o, n)` the callee `f` assumes is on an argument cell, whose
+word is bounded (`bndKn`). -/
+noncomputable def preCallOk (X : Ctx) (sc : Scope) (f : FnId) (args : List ℕ) : Bool :=
+  (preOf X f).all fun p ↦ Nat.ble 2 p.1 && Nat.blt (p.1 - 2) args.length && bndKn X sc (frameCell args p.1) p.2
+
+/-- The bounds on memory the callee `f` assumes (`Sig.mem`), from the context. -/
+def memOf (X : Ctx) (f : FnId) : List (ℕ × ℕ × ℕ) := ((X.cmem.find? fun p ↦ p.1 == f).map (·.2)).getD []
+
+/-- Some load the scope files satisfies `p`. -/
+noncomputable def loadsAny (p : ℕ × ℕ → Bool) : Trie (List (ℕ × ℕ)) → Bool :=
+  Trie.rec (motive := fun _ ↦ Bool) false fun v _ _ al ar ↦
+    (match v with
+      | some l => l.any p
+      | none => false) || al || ar
+
+/-- **A call's bounds on memory** at offset `pc`: each `(o, c, n)` the callee `f` assumes, the word
+at `fp'[o]·g^c`, is read through an argument cell `a` (`c < 2^32`): some dominating load reads
+`fp[a]·g^c`, and a bound on memory known at `pc` (`memsAt`) bounds it below `n`. -/
+noncomputable def memCallOk (X : Ctx) (sc : Scope) (pc : ℕ) (f : FnId) (args : List ℕ) : Bool :=
+  (memOf X f).all fun m ↦ Nat.ble 2 m.1 && Nat.blt (m.1 - 2) args.length && Nat.blt m.2.1 (2 ^ 32) &&
+    loadsAny (fun q ↦ Nat.beq q.1 (frameCell args m.1) && Nat.beq q.2 m.2.1) sc.loads &&
+    (memsAt X pc).any fun k ↦ Nat.beq k.1 (frameCell args m.1) && Nat.beq k.2.1 m.2.1 && Nat.ble k.2.2 m.2.2
+
+/-- **A call's test of its callee's precondition** at offset `pc`: its bounds (`preCallOk`) and
+bounds on memory (`memCallOk`), and
+each tuple the callee `f` assumes, on the argument cells `args`, is known (`semKnown`), or is a
+pair tagged `tagNe` that the call's condition `oc`, an `XOR` of the pair, makes differ, or, at a
+dispatch's arm `sel = (xc, e)`, is known with the selector appended under the arm's tag
+(`selTag`). -/
+noncomputable def semCallOk (X : Ctx) (sc : Scope) (pc : ℕ) (oc : Option ℕ) (sel : Option (ℕ × ℕ)) (f : FnId)
+    (args : List ℕ) : Bool :=
+  preCallOk X sc f args && memCallOk X sc pc f args &&
+  (semOf X f).all fun s ↦ s.2.all (fun o ↦ Nat.ble 2 o && Nat.blt (o - 2) args.length) &&
+    (semKnown (semsAt X pc) sc s.1 (s.2.map (frameCell args)) ||
+      (Nat.beq s.1 tagNe && (match oc, s.2.map (frameCell args) with
+        | some c, [a, b] => availXor sc c a b
+        | _, _ => false)) ||
+      (match sel with
+        | some (xc, e) => Nat.blt s.1 (2 ^ 26) && Nat.blt e 32 &&
+            (semsAt X pc).any fun q ↦ Nat.beq q.1 (selTag s.1 e) && beqN q.2 (s.2.map (frameCell args) ++ [xc])
+        | none => false))
+
+/-- `semCallOk` at each arm `j` on of a dispatch on `xc` into the callees `fs`. -/
+noncomputable def semDispOk (X : Ctx) (sc : Scope) (pc xc : ℕ) (args : List ℕ) : ℕ → List FnId → Bool
+  | _, [] => true
+  | j, f :: fs => semCallOk X sc pc none (some (xc, j)) f args && semDispOk X sc pc xc args (Nat.succ j) fs
 
 /-- Cell `c` holds the frame pointer: the self frame pointer cell, or in `main` (`fp = g^0`) a
 cell holding `1`. -/
@@ -226,7 +501,7 @@ noncomputable def eff : EInstr → St → St
   | .slot x _ d, st => freshW d (rdC x st)
   | .jump oc od of, st => rdC of (rdC od (rdC oc st))
   | .keccak m0 m1 m2 m3 t b8 cap out _ _ oc, st =>
-      wDerefL (keccakOuts out oc.cellCount) (rdL (keccakIns m0 m1 m2 m3 t b8 cap) st)
+      wDerefL (kOuts out oc.cellCount) (rdL (kIns m0 m1 m2 m3 t b8 cap) st)
   | .fail _, st => st
 
 /-- File a `DEREF` of mode `cell` under its frame side (`FnLower::deref`, `Scope::load_cells`). -/
@@ -297,7 +572,7 @@ the outputs consecutive. -/
 noncomputable def emitKeccak (ins outs : List ℕ) (iO oO : Bool) (st : St) : St :=
   match ins, outs with
   | [m0, m1, m2, m3, t, _, _, _, b8, c, _, _, _], o :: os =>
-      bif ins == keccakIns m0 m1 m2 m3 t b8 c && outs == keccakOuts o (Nat.succ os.length) then
+      bif beqN ins (kIns m0 m1 m2 m3 t b8 c) && beqN outs (kOuts o (Nat.succ os.length)) then
         match outCellsOf (Nat.succ os.length) with
         | some oc => put (.keccak m0 m1 m2 m3 t b8 c o iO oO oc) st
         | none => push (.fail 21) st
@@ -322,10 +597,11 @@ noncomputable def hintW (loc : Trie ℕ) : Core.Hint → St → St
   | .alloc dst _, st => freshW (cellOf loc dst) st
   | .allocDyn dst _, st => freshW (cellOf loc dst) st
 
-/-- `XOR` or `MUL` `i` writing `d`, filed under `d` only where it writes it fresh: a division
-back-solves an operand (`LOp::Solve`), which the compiler never interns. -/
+/-- `XOR` or `MUL` `i` writing `d`, filed under `d` only where it writes it fresh (a division
+back-solves an operand, `LOp::Solve`, which the compiler never interns), or where it checks `d`'s
+booleanity (`idemNew`). -/
 noncomputable def putArith (d : ℕ) (i : EInstr) (st : St) : St :=
-  bif bit st.must d then put i st else setAvail d i (put i st)
+  bif bit st.must d && !idemNew st.sc d i then put i st else setAvail d i (put i st)
 
 /-- `p` the frame address of the run from `r0`, at the frame pointer `fpc` (`stack_addr`), kept
 if the scope already has it there (`Scope::mat_cells`); filed elsewhere, a failure (test 53): the
@@ -360,7 +636,8 @@ noncomputable def emitAtom (X : Ctx) (loc : Trie ℕ) (s : Site) : Core.Atom →
       else putArith (cellOf loc d) (.mul (cellOf loc a) (cellOf loc b) (cellOf loc d)) st
   | .copy d s', st =>
       bif Nat.beq (cellOf loc d) (cellOf loc s') then st
-      else put (.mul (cellOf loc s') (cell0 s) (cellOf loc d)) (need (holds st.sc (cell0 s) 1) 13 st)
+      else copyBnd (cellOf loc d) (cellOf loc s')
+        (put (.mul (cellOf loc s') (cell0 s) (cellOf loc d)) (need (holds st.sc (cell0 s) 1) 13 st))
   | .load d p off, st =>
       bif Nat.beq s.form 1 then need (availLoad st.sc (cellOf loc d) (cellOf loc p) off) 18 st
       else bif Nat.beq s.form 2 then
@@ -376,10 +653,11 @@ noncomputable def emitAtom (X : Ctx) (loc : Trie ℕ) (s : Site) : Core.Atom →
           put (.mul (cellOf loc x) (cellOf loc i) (cellOf loc p)) (put (.set (cellOf loc p) (.lit 1 0)) st)
         else push (.set (cellOf loc p) (.lit 1 0)) (put (.mul (cellOf loc x) (cellOf loc i) (cellOf loc p)) st))
   | .rangeCheck x y t1 t2 k, st =>
-      setAvail (cellOf loc t2) (.mul (cellOf loc y) (cellOf loc x) (cellOf loc k))
-        (put (.deref (cellOf loc y) 0 (cellOf loc t2) .cell)
-          (put (.mul (cellOf loc y) (cellOf loc x) (cellOf loc k))
-            (put (.deref (cellOf loc x) 0 (cellOf loc t1) .cell) st)))
+      fileRange X (cellOf loc x) (cellOf loc k)
+        (setAvail (cellOf loc t2) (.mul (cellOf loc y) (cellOf loc x) (cellOf loc k))
+          (put (.deref (cellOf loc y) 0 (cellOf loc t2) .cell)
+            (put (.mul (cellOf loc y) (cellOf loc x) (cellOf loc k))
+              (put (.deref (cellOf loc x) 0 (cellOf loc t1) .cell) st))))
   | .assertInK a b, st =>
       put (.jump (cell0 s) (cellOf loc a) (cellOf loc b)) (need (holds st.sc (cell0 s) 0) 15 st)
   | .keccak ins outs iO oO, st => emitKeccak (cellsOf loc ins) (cellsOf loc outs) iO oO st
@@ -421,6 +699,23 @@ noncomputable def emitCall (form : ℕ) (f : FnId) (nfp en oc : ℕ) (args rets 
           else put (.deref nfp 0 0 .pc) (put (.deref nfp 1 0 .fp) st))
         ((fun st ↦ bif Nat.beq (Nat.land form 1) 1 then put (.deref nfp (Nat.add 2 args.length) nfp .cell) st else st)
           (derefsFrom nfp 2 args (freshW nfp (put (.set en (.entry f)) (need (has oc) 51 st)))))))
+
+/-- **A callee's bounds after**, filed: each `(o, n)` of `ps` on a return cell, `o` from the
+return area at `r`, files `n` on the cell `cs[o - r]` the call loaded it into. -/
+noncomputable def filePost (r : ℕ) (cs : List ℕ) : List (ℕ × ℕ) → St → St :=
+  List.rec (fun st ↦ st) fun p _ k st ↦
+    k (bif Nat.ble r p.1 && Nat.blt (p.1 - r) cs.length then fileBnd (listElementOrDefault cs (p.1 - r) 0) p.2 st
+      else st)
+
+theorem filePost_cons (r : ℕ) (cs : List ℕ) (p : ℕ × ℕ) (ps : List (ℕ × ℕ)) (st : St) :
+    filePost r cs (p :: ps) st = filePost r cs ps (bif Nat.ble r p.1 && Nat.blt (p.1 - r) cs.length then
+      fileBnd (listElementOrDefault cs (p.1 - r) 0) p.2 st else st) := rfl
+
+theorem filePost_pc (r : ℕ) (cs : List ℕ) : ∀ (ps : List (ℕ × ℕ)) (st : St), (filePost r cs ps st).pc = st.pc
+  | [], _ => rfl
+  | p :: ps, st => by
+    rw [filePost_cons, filePost_pc]
+    cases Nat.ble r p.1 && Nat.blt (p.1 - r) cs.length <;> rfl
 
 /-- **A loop tail**: the next frame `nfp = fp · g^fs` (`fpc` the frame pointer cell), the
 arguments, its frame pointer and the return registers stored into it, a jump on `oc` to the
@@ -527,7 +822,7 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
               (match st1.chain with
                 | [jn, fp, one, tJ, xc, nf] =>
                     some (jn, fp, one, tJ,
-                      need (selOk X st1.sc xc arms.length s.sel) 46 (need s.pre.isEmpty 47
+                      need (selBase X st1.sc xc arms.length s.sel) 46 (need s.pre.isEmpty 47
                         (need (Nat.beq (cellOf loc x) xc && Nat.beq s.tbl nf) 43 { st1 with chain := [] })))
                 | _ => none)
             else
@@ -535,7 +830,7 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
                 | jn :: en :: fp :: one :: _, tJ :: _ =>
                     some (jn, fp, one, tJ, put (.jump one en fp) (put (.slot (cellOf loc x) s.tbl en)
                       (put (.set jn (.pc tJ))
-                        (need (selOk X st1.sc (cellOf loc x) arms.length s.sel) 46
+                        (need (selOk X st1.sc st1.pc (cellOf loc x) arms.length s.sel) 46
                           (need (fpOk X st1.sc fp && holds st1.sc one 1 && st1.chain.isEmpty) 40 st1)))))
                 | _, _ => none)) with
           | some (jn, fp, one, tJ, st2) =>
@@ -553,8 +848,10 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
       | (s, st0) =>
         match s.cells, plumbsS X s.pre st0 with
         | nfp :: en :: one :: _, st1 =>
-            emitCall (Nat.land s.form 1) f nfp en one (cellsOf loc args) (cellsOf loc rets)
-              (need (holds st1.sc one 1 && loopOk X f s.form) 52 st1)
+            filePost (Nat.add 2 args.length) (cellsOf loc rets) (postOf X f)
+              (emitCall (Nat.land s.form 1) f nfp en one (cellsOf loc args) (cellsOf loc rets)
+                (need (holds st1.sc one 1 && loopOk X f s.form &&
+                  semCallOk X st1.sc st1.pc (some one) none f (cellsOf loc args)) 52 st1))
         | _, st1 => push (.fail 50) st1
   | .callIf c f args, st =>
       match pop st with
@@ -563,11 +860,14 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
         | true, nfp :: en :: _, st1 =>
             bif Nat.beq (Nat.land s.form 2) 2 then
               { emitCall s.form f nfp en (cellOf loc c) (cellsOf loc args) []
-                  (need (!X.main && loopOk X f s.form) 62 st1) with
+                  (need (!X.main && loopOk X f s.form &&
+                    semCallOk X st1.sc st1.pc (some (cellOf loc c)) none f (cellsOf loc args)) 62 st1) with
                 tail := true }
-            else emitCall s.form f nfp en (cellOf loc c) (cellsOf loc args) [] (need (loopOk X f s.form) 63 st1)
+            else emitCall s.form f nfp en (cellOf loc c) (cellsOf loc args) [] (need (loopOk X f s.form &&
+              semCallOk X st1.sc st1.pc (some (cellOf loc c)) none f (cellsOf loc args)) 63 st1)
         | false, scale :: nfp :: en :: fpc :: _, st1 =>
-            { emitTail X fs f s.mid scale nfp en fpc (cellOf loc c) (cellsOf loc args) (need (!X.main) 62 st1) with
+            { emitTail X fs f s.mid scale nfp en fpc (cellOf loc c) (cellsOf loc args)
+              (need (!X.main && semCallOk X st1.sc st1.pc (some (cellOf loc c)) none f (cellsOf loc args)) 62 st1) with
               tail := true }
         | _, _, st1 => push (.fail 61) st1
   | .dispatch x fs' args rets, st =>
@@ -576,7 +876,8 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
         match s.cells, s.tgts, plumbsS X s.pre st0 with
         | nfp :: jn :: en :: one :: _, tJ :: _, st1 =>
             emitDispatch (cellOf loc x) fs' s.tbl nfp jn en one tJ (cellsOf loc args) (cellsOf loc rets)
-              (need (selOk X st1.sc (cellOf loc x) fs'.length s.sel && noLoops X fs') 73 st1)
+              (need (selOk X st1.sc st1.pc (cellOf loc x) fs'.length s.sel && noLoops X fs' &&
+                semDispOk X st1.sc st1.pc (cellOf loc x) (cellsOf loc args) 0 fs') 73 st1)
         | _, _, st1 => push (.fail 72) st1
   | .ret vs, st =>
       match pop st with
@@ -587,7 +888,8 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
             put (.jump one d one) (put (.set d .halt) (need (holds st1.sc one 1) 80 st1))
         | true, _, st1 => push (.fail 81) st1
         | false, _, st1 =>
-            match plumbs X s.mid (retCopies (cell0 s) (Nat.add 2 np) (cellsOf loc vs) st1) with
+            match plumbs X s.mid (retCopies (cell0 s) (Nat.add 2 np) (cellsOf loc vs)
+                (need (postOk X st1.sc np (cellsOf loc vs)) 84 st1)) with
             | st2 => put (.jump (cell0 s) 0 1) (need (holds st2.sc (cell0 s) 1) 82 st2)
 
 /-- **A `match`'s arms**, arm `j` on, each from the branch point's scope `sc0` and written cells

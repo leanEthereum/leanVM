@@ -22,7 +22,7 @@ import packs  # noqa: E402
 # A per-pack family of small modules is written by groups of packs: a module costs Lake and `lean` a fixed price, its
 # imports' closure listed and loaded, above one pack's part. A pack's group is its name's hash mod `GROUPS`, the same in
 # every family, so where a pack's module of one family imported its own of another, its group's imports its group's.
-GROUPS = 8  # and `cli/GuestCert.lean`'s `packGroup`
+GROUPS = 2  # and `cli/GuestCert.lean`'s `packGroup`
 
 IMPORT = re.compile(r'^(?:public )?(?:meta )?import (?:all )?(\S+)$')
 

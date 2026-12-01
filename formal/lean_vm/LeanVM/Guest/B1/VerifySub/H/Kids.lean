@@ -70,7 +70,7 @@ def vsChunks : List ℕ → List E → List (List E)
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-! ## The honest values -/
 
@@ -116,7 +116,7 @@ def nT : ℕ := S.hs.foldl max 0
 
 /-- **`verify_tables`' honest data**, the tables' words split. -/
 noncomputable def H : Tables.VtHonest :=
-  ⟨bytecode, S.logMem, Node.statementDigest seed c.statement, S.wb.1, S.rG.2.1, S.rG.2.2, S.wb.2,
+  ⟨bytecode, S.logMem, Node.statementDigest iv c.statement, S.wb.1, S.rG.2.1, S.rG.2.2, S.wb.2,
     S.rowsN, S.s4.cap, claimedBytecodeValue c.freshClaim, S.xsT.take 4, (S.xsT.drop 4).take 10,
     (S.xsT.drop 14).take (3 * S.nT), vsChunks (tables.map (·.width)) (S.xsT.drop (14 + 3 * S.nT)),
     S.bus, S.claims, S.s5.cap⟩

@@ -100,7 +100,7 @@ theorem sCheckB_ok :
 theorem sCheckC_ok : SeqOK 1363 sCheckC 1372 := seqB_ok (by decide +kernel)
 
 theorem sBits_atoms : atomsOnly (sBitsHint ++ sBooleans) = true := by decide +kernel
-theorem sBits_nb : NumBelow 300 (Stmt.valsList (sBitsHint ++ sBooleans)) := numBelow_of_all (by decide +kernel)
+theorem sBits_nb : NumBelow 300 (Stmt.valsList (sBitsHint ++ sBooleans)) := numBelow_of_nb (by decide +kernel)
 
 theorem mem_sBooleans' {a : Atom} (h : Stmt.atom a ∈ sBooleans) :
     ∃ k < 272, a = .mul (.n (28 + k)) (.n (28 + k)) (.n (28 + k)) := by
@@ -186,7 +186,7 @@ theorem sFieldsCheck_complete (hm : MemOK rd 256) {bb : E} (hbb : ByteBits rd bb
       subst ha
       show σ1 sHm0 = σ1 sMd0.2.2 + σ1 (.n (val% «verify_sig_lean_sphincs» "s33#0"))
       rw [v0, k18, m0])
-    (numBelow_of_all (by decide +kernel)) (by norm_num) ?_
+    (numBelow_of_nb (by decide +kernel)) (by norm_num) ?_
   -- `md1 + corr1`, the tree index's high bytes placed
   refine Completes.seq (m := 1306) sCheckB_ok (by norm_num) (fun σ2 he2 hh2' => ?_)
   have t2 : ∀ k < (val% «verify_sig_lean_sphincs» "s34#0"), σ2 (.n k) = σ1 (.n k) := fun k hk => he2.apply (Or.inl hk)
@@ -209,7 +209,7 @@ theorem sFieldsCheck_complete (hm : MemOK rd 256) {bb : E} (hbb : ByteBits rd bb
       subst ha
       show σ2 sHm0b = σ2 (.n (val% «verify_sig_lean_sphincs» "s34#7")) + σ2 (.n (val% «verify_sig_lean_sphincs» "s34#9"))
       rw [v0b, hB])
-    (numBelow_of_all (by decide +kernel)) (by norm_num) ?_
+    (numBelow_of_nb (by decide +kernel)) (by norm_num) ?_
   -- the unused bytes
   set U := unusedOf (σ sHm1) with hU
   set g : Nat → E := fun k => ofK (addressOfIndex (U / 256 ^ k % 256)) with hg
@@ -254,7 +254,7 @@ theorem sFieldsCheck_complete (hm : MemOK rd 256) {bb : E} (hbb : ByteBits rd bb
         Value.eOfNat_add_of_lt hl, hk, show eOfNat (kToNat ((σ sHm1).limb 0)) = ofK ((σ sHm1).limb 0) by
           rw [LeanVM.Protocol.Verifier.eOfNat, ofBits_kToNat], split_hi]
       exact ofK_isInK _)
-    (numBelow_of_all (by decide +kernel)) le_rfl ?_
+    (numBelow_of_nb (by decide +kernel)) le_rfl ?_
   refine Completes.nil' ⟨⟨hTlt, hb1.congr fun k hk => t5 k (by omega), (hv1.congr fun k hk => t5 k (by omega)),
     hl5, by rw [show sTreeMid = .n (val% «verify_sig_lean_sphincs» "tree_mid") from rfl, t5 _ (by norm_num)]; exact tm1⟩, fun k hk => ?_, fun j hj => ?_, ?_⟩
   · rw [he5.apply (Or.inl (by simp only [fbPtr]; split <;> omega))]
@@ -280,8 +280,8 @@ theorem sDigestBlock_split : sDigestBlock = sMsg ++ (sDigests ++
     (sBitsHint ++ sBooleans ++ sForsFields ++ sLeafShifts ++ sMdBytes ++ sCheck)) := by
   simp only [sDigestBlock, List.append_assoc]
 
-theorem sMsg_nb : NumBelow 6 (Stmt.valsList sMsg) := numBelow_of_all (by decide +kernel)
-theorem sDigests_nb : NumBelow 28 (Stmt.valsList sDigests) := numBelow_of_all (by decide +kernel)
+theorem sMsg_nb : NumBelow 6 (Stmt.valsList sMsg) := numBelow_of_nb (by decide +kernel)
+theorem sDigests_nb : NumBelow 28 (Stmt.valsList sDigests) := numBelow_of_nb (by decide +kernel)
 
 /-- The byte pointers of the message block: the second call's six unused bytes. -/
 def DigestPtrs (σ : Val) (bb : E) : Prop := ∀ k ≤ 5, BytePtr bb (σ (.n (fbPtr 1312 k)))

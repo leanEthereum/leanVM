@@ -537,11 +537,11 @@ theorem flatDecodingC_le (D : Decoding) (hw : (flatDecoding D).length < 2 ^ 64) 
       (flatStatement D.statement (flatWitness D.witness [])).length := by
     rw [flatStatement_eq]; simp
   have hd : (flatStatement D.statement (flatWitness D.witness [])).length ≤
-      (flatDigest D.seed (flatStatement D.statement (flatWitness D.witness []))).length := by
+      (flatDigest D.iv (flatStatement D.statement (flatWitness D.witness []))).length := by
     rw [flatDigest_eq]; simp
   have h1 := flatWitness_c0_le D.witness [] (by omega)
   have h2 := flatStatement_c0_le D.statement (flatWitness D.witness []) (by omega)
-  have h3 := flatDigest_c0_le D.seed (flatStatement D.statement (flatWitness D.witness []))
+  have h3 := flatDigest_c0_le D.iv (flatStatement D.statement (flatWitness D.witness []))
   rw [flatDecodingC.price_eq]
   simp only [flatDecoding, List.length_nil] at h1 ⊢
   dl_omega

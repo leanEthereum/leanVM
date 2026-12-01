@@ -20,8 +20,7 @@ costs what a 64-bit machine pays for it, counted in 64-bit limbs (`limbs`): an o
 the most limbs of an operand or its result (for a product, quotient or carry-less product, the
 product of the operands' limb counts if more; for a comparison, the shorter operand's); a `load`
 or `store` its address's limbs; any other step `1`. A program's size is the limbs of the
-numbers it is written with. `statement.tex` (*The zkVM*) says what the size bounds and budgets
-exclude.
+numbers it is written with.
 -/
 
 namespace LeanVM.CostMachine

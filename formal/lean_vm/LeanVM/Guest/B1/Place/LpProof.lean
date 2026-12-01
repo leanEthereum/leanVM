@@ -356,7 +356,7 @@ theorem lp_placedE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {n
     exact List.Pairwise.perm hc List.perm_middle.symm fun h => Or.symm h
   have hLin : MemL rd Lin := fun q hq => hL q (List.mem_append_right _ hq)
   have hE : ReadsAt rd sqz W :=
-    hL _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
+    hL (_, _) (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
   have hLk : MemL rd Lk := fun q hq => by
     rcases List.mem_cons.mp hq with rfl | hq
     · exact hE

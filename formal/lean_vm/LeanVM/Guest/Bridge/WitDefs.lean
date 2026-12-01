@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.Bridge.PairDefs
 public import LeanVM.Guest.Bridge.ProgAlDefs
+public import LeanVM.Guest.B2C.KernelList
 
 /-!
 # The witness hints' cells
@@ -73,12 +74,43 @@ cells), frame size and body, the context's tables evaluated first. -/
 noncomputable def witChk (X : AlignCtx) (n : ℕ) (body : List Stmt) : Bool :=
   X.seq fun X ↦ blockAll (witAtomOk X n) body
 
+/-- `witAtomOk` of a hint's destination, by the recursor. -/
+noncomputable def witDestK (X : AlignCtx) (n : ℕ) (d : Dest) : Bool :=
+  Dest.rec (motive := fun _ ↦ Bool) (fun vs ↦ B2C.allR (cellOkX X n) vs)
+    (fun p _ _ ↦ cellOkX X n p || (X.extra.lookup p.idx).isSome) d
+
+/-- `witAtomOk` of a hint, by the recursor. -/
+noncomputable def witHintK (X : AlignCtx) (n : ℕ) (h : Core.Hint) : Bool :=
+  Core.Hint.rec (motive := fun _ ↦ Bool) (fun _ d ↦ witDestK X n d) (fun _ _ _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ _ _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ ↦ true)
+    (fun _ _ ↦ true) (fun _ _ ↦ true) h
+
+/-- **`witAtomOk` by the recursor**, for the kernel. -/
+noncomputable def witAtomK (X : AlignCtx) (n : ℕ) (a : Atom) : Bool :=
+  Atom.rec (motive := fun _ ↦ Bool) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true)
+    (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun _ _ ↦ true) (witHintK X n) (fun _ _ ↦ true) a
+
 /-- **Compiled function `j`'s witness hints pass the data check.** -/
 def WitJ (j : ℕ) : Prop := witChk (ctxOf j) (B2C.fsN j) (coreOf j).body = true
 
 end
 
 public section
+
+theorem witAtomK_eq (X : AlignCtx) (n : ℕ) : witAtomK X n = witAtomOk X n := by
+  funext a
+  cases a <;> try rfl
+  rename_i h
+  cases h <;> try rfl
+  rename_i d
+  cases d <;> simp [witAtomK, witHintK, witDestK, witAtomOk, B2C.allR_eq]
+
+/-- **`witChk` by the recursor's atom check**, which the generated checks decide: the context's tables read only
+where a witness hint needs them. -/
+theorem witChk_eq_K (X : AlignCtx) (n : ℕ) (body : List Stmt) :
+    witChk X n body = blockAll (witAtomK X n) body := by
+  simp only [witChk, witAtomK_eq, AlignCtx.seq_eq]
 
 /-- **A function's witness check from its pack's**, by its code, core IR, certificate, plumbing,
 tables and frame size. -/

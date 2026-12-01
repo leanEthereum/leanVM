@@ -8,12 +8,11 @@ public import VCVio.EvalDist.ProbabilityNotation
 # leanVM: knowledge soundness and completeness
 
 A statement (a program and a public input), the verifier on it, and the end statements in the
-random-permutation model (`RandomPermutation.lean`; `statement.tex`, *The setting*),
+random-permutation model (`RandomPermutation.lean`),
 `LeanVM.KnowledgeSoundness`, `LeanVM.Completeness` and `LeanVM.AdaptiveCompleteness`, proved by
-`LeanVM.knowledgeSoundness_holds`, `completeness_holds` and `adaptiveCompleteness_holds`
-(`statement.tex` says how they reach this model). `AdaptiveCompleteness` lets an adversary querying
-`π` and `π⁻¹` choose the statement, the execution and the rate; it implies `Completeness`
-(`LeanVM.completeness_of_adaptiveCompleteness`).
+`LeanVM.knowledgeSoundness_holds`, `completeness_holds` and `adaptiveCompleteness_holds`.
+`AdaptiveCompleteness` lets an adversary querying `π` and `π⁻¹` choose the statement, the execution
+and the rate; it implies `Completeness` (`LeanVM.completeness_of_adaptiveCompleteness`).
 
 The verifier (`leanVmVerifier π`) and the honest prover (`LeanVM.Prover.prove`) are written over a
 permutation `π` in any monad: in the model `π` is `Common.queryPermutation`, and with
@@ -127,7 +126,7 @@ def BreaksKnowledgeSoundness (extractor : StraightLineExtractor) (outcome : Expe
 
 /-- **The knowledge-soundness bound** for `Q` queries to `π` and `π⁻¹`: `2^-125`, the round-by-round
 error of every verifier message after its proof of work, for each query and each of the verifier's
-own calls, and a quadratic term; `statement.tex` accounts for `2^14`. -/
+own calls, and a quadratic term. -/
 noncomputable def knowledgeSoundnessBound (Q : ℕ) : ℝ≥0∞ :=
   (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 + 5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
 

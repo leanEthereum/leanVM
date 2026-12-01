@@ -138,11 +138,14 @@ set_option maxRecDepth 100000 in
 theorem clbr_ok : clBrOk = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem chain_ok : chainOk = true := by decide +kernel
+theorem chain_ok : chainOk = true := by
+  simp only [chainOk, Digest.decide_mem_eq]
+  decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem grpc_ok : grpcOk (coreProgram.getD idx% «claim_list_chain_loop1» default)
     fn_idx% «claim_list_chain_loop1» 17 18 86 17 = true := by
+  simp only [grpcOk, decide_not, Digest.decide_mem_eq]
   decide +kernel
 
 set_option maxRecDepth 100000 in

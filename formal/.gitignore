@@ -8,9 +8,6 @@
 /lean_vm/scripts/target/
 /lean_vm/target/
 
-# LaTeX builds of statement.tex (the editor's output directory)
-/.build/
-
 # Python and editors
 __pycache__/
 .vscode/
@@ -69,10 +66,6 @@ __pycache__/
 /lean_vm/LeanVM/Guest/B1/Whir/MatPlan.lean
 /lean_vm/LeanVM/Guest/B2C/Chained/
 /lean_vm/LeanVM/Guest/B2C/Chained.lean
-/lean_vm/LeanVM/Guest/B2C/CplcFn/
-/lean_vm/LeanVM/Guest/B2C/CplcFn.lean
-/lean_vm/LeanVM/Guest/B2C/Cplw/
-/lean_vm/LeanVM/Guest/B2C/Cplw.lean
 /lean_vm/LeanVM/Guest/B2C/Shared/
 /lean_vm/LeanVM/Guest/B2C/Shared.lean
 /lean_vm/LeanVM/Guest/Count/Deployed*.lean

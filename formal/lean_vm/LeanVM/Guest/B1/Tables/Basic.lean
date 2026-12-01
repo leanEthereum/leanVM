@@ -108,6 +108,27 @@ theorem dropFlatL_eq {α : Type} :
     · rw [Nat.not_lt] at h
       simp [Nat.blt_eq, Nat.not_lt.mpr h, dropFlatL_eq ls, List.drop_eq_nil_of_le h]
 
+/-- `(gs.map List.flatten).flatten.drop n` with each group's length and its lists' lengths given
+(`dropFlat2_eq`): the kernel passes whole groups, then whole lists, by their lengths. -/
+noncomputable def dropFlat2 {α : Type} : List ℕ → List (List ℕ) → List (List (List α)) → ℕ → List α
+  | len :: lens, bl :: bls, g :: gs, n =>
+    bif Nat.blt n len then dropFlatL bl g n ++ (gs.map List.flatten).flatten else dropFlat2 lens bls gs (n - len)
+  | _, _, _, _ => []
+
+theorem dropFlat2_eq {α : Type} : ∀ (gs : List (List (List α))) (n : ℕ),
+    dropFlat2 (gs.map fun g ↦ g.flatten.length) (gs.map fun g ↦ g.map List.length) gs n =
+      (gs.map List.flatten).flatten.drop n
+  | [], _ => by simp [dropFlat2]
+  | g :: gs, n => by
+    show (bif Nat.blt n g.flatten.length then dropFlatL (g.map List.length) g n ++
+      (gs.map List.flatten).flatten else dropFlat2 _ _ gs (n - g.flatten.length)) = _
+    rw [dropFlatL_eq, List.map_cons, List.flatten_cons, List.drop_append]
+    by_cases h : n < g.flatten.length
+    · rw [Nat.blt_eq.mpr h, Bool.cond_true, Nat.sub_eq_zero_of_le h.le, List.drop_zero]
+    · rw [show Nat.blt n g.flatten.length = false from
+          Bool.eq_false_iff.mpr fun h' ↦ h (Nat.blt_eq.mp h'), Bool.cond_false, dropFlat2_eq gs,
+        List.drop_eq_nil_of_le (Nat.le_of_not_lt h), List.nil_append]
+
 /-! ## Reading a body by position -/
 
 theorem tb_noRetList_append (a b : List Stmt) :

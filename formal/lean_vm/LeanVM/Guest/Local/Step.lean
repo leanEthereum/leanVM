@@ -2,7 +2,7 @@
   LeanVM.Guest.Local.Step
 
   One instruction of a compiled function against the run, at a code offset: what holds when the
-  run passes it and where the run goes on, for the local soundness walk.
+  run passes it and where the run goes on.
 -/
 
 module
@@ -12,8 +12,8 @@ public import LeanVM.Guest.Exec
 /-!
 # Stepping at a code offset
 
-The local soundness walk (`Local/Check.lean`) follows the run of the machine through a compiled
-function's code by offsets, not by the executor's segments. At offset `w`, with `SafeReached k`
+The emitter's soundness proofs follow the run of the machine through a compiled function's code by
+offsets, not by the executor's segments. At offset `w`, with `SafeReached k`
 at `(g^(entry + w), fp)`:
 
 * a plain instruction (not a `JUMP`) holds (`InsHolds`) and the run goes on at `w + 1` with

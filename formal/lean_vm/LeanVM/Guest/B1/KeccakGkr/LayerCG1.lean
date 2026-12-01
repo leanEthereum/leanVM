@@ -51,8 +51,7 @@ theorem layer_residOk {first : ℕ} (hf : first < 2) :
     (∀ i < 7, (layerSt first).contains (.load (.n (flipB (tW first) i + 42))
       (.n (topV (tW first) + 3)) i) = true) := by
   interval_cases first
-  all_goals exact ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel⟩
+  all_goals decide +kernel
 
 end
 end LeanVM.Guest.B1.VerifySub

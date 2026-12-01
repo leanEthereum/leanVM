@@ -11,8 +11,7 @@ public import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.B2C.KRetemp
 public import LeanVM.Guest.B2C.ArmsFresh
 public import LeanVM.Guest.B2C.RunsFit
-public import LeanVM.Guest.B2C.Shared
-public import LeanVM.Guest.B2C.ShareLink
+public import LeanVM.Guest.B2C.ShareOk
 public import LeanVM.Guest.Sound
 public import LeanVM.Guest.EndComplete
 

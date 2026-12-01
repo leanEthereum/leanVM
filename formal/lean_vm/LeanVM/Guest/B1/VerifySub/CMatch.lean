@@ -109,7 +109,7 @@ theorem vs_rets {rd : Reader} {args : List E} (hl : args.length = 6) (gw : E × 
 /-! ## The honest valuation's values -/
 
 /-- **What the honest valuation gives the frames' arguments** on an honest child. -/
-structure VsHonVals {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+structure VsHonVals {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
     (bs : List ℕ) (sqE outE : ℕ) (outs : List (List E × Main.Layout)) (σ : Val) : Prop where
   e61 : σ (.n (val% «verify_sub» "x@8")) = eOfNat S.rate
   e27 : σ (.n (val% «verify_sub» "x@1")) = eOfNat S.logMem
@@ -195,19 +195,19 @@ end
 /-! ## The honest valuation's values on an honest child -/
 
 /-- **The honest valuation's values.** -/
-theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest256}
-    {c : Child} (S : ChildSegs bytecode seed c) (b sqE outE : ℕ) {Lin : Main.Layout}
+theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256}
+    {c : Child} (S : ChildSegs bytecode iv c) (b sqE outE : ℕ) {Lin : Main.Layout}
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin)
     {outs : List (List E × Main.Layout)} (O : VsOuts S (bases b (vsSizes)) sqE outs)
     {rd : Reader} (hB : Main.MemL rd (bufL b (vsSizes) S.ownW)) (hL : Main.MemL rd Lin) :
     VsHonVals S (bases b (vsSizes)) sqE outE outs
-      (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs seed c sqE outE)) := by
+      (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE)) := by
   set bs := bases b (vsSizes) with hbs
   set w := vsW S.gw bs outs with hw
-  set args := vsArgs seed c sqE outE with hargs
+  set args := vsArgs iv c sqE outE with hargs
   have hl : args.length = 6 := rfl
   have own : ∀ i < 15, ReadsAt rd (ptr (bs.getD i 0)) (S.ownW.getD i []) :=
-    fun i hi ↦ hB _ (vs_own_mem S b hi)
+    fun i hi ↦ hB (_, _) (vs_own_mem S b hi)
   have wa : ∀ {i a : ℕ}, i < 15 → vsAllocVars.getD i 0 = a → w a = ptr (bs.getD i 0) :=
     fun hi ha ↦ vsW_a hi ha
   have wr : ∀ {j k a : ℕ}, j < 14 → k < (vsRetVars.getD j []).length →
@@ -225,11 +225,11 @@ theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : 
   obtain ⟨st8, st0, st7, st8', st9, st10⟩ := S.stream_words hbl
   have W := fun k (hk : k < 10) ↦ vs_word (rd := rd) (w := w) hl hk (hws k (by omega))
   -- the root's sponge
-  have hseed := vs_seedCap (rd := rd) (w := w) hl (seed := seed)
-    (pi := statementDigest seed c.statement) rfl rfl rfl rfl
+  have hiv := vs_seedCap (rd := rd) (w := w) hl (iv := iv)
+    (pi := statementDigest iv c.statement) rfl rfl rfl rfl
   have hroot := vs_rootFs (rd := rd) (w := w) hl (ws := ws) (by omega) (fun k hk ↦ hws k (by omega))
-  rw [hseed, st8, st8', st9, show (⟨capOf (keccakF1600 (seedInput seed (statementDigest seed
-    c.statement))), []⟩ : Fs) = seedFs seed (statementDigest seed c.statement) from rfl,
+  rw [hiv, st8, st8', st9, show (⟨capOf (keccakF1600 (seedInput iv (statementDigest iv
+    c.statement))), []⟩ : Fs) = seedFs iv (statementDigest iv c.statement) from rfl,
     ← S.sR_eq] at hroot
   -- the out-of-domain sample
   obtain ⟨-, o289, o296, o303, o312⟩ := vs_ood (rd := rd) (w := w) hl hws
@@ -314,7 +314,7 @@ theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : 
     rwa [List.length_append, List.length_replicate, hx4] at h2
   have hcew : ReadsAt rd (w 617) (((S.claims.drop 4).take 153).map (·.value)) := by
     rw [S.col_vals hbl, (S.evs_eq hbl).1, h582, show 13 + (3 * S.nT + 1) = 14 + 3 * S.nT by omega]
-    have hT : ReadsAt rd (ptr (S.cT bs)) S.xsT := subOf_memL hB (S.sub_xsT b hbl)
+    have hT := subOf_memL hB (S.sub_xsT b hbl)
     rw [← List.take_append_drop (14 + 3 * S.nT) S.xsT] at hT
     have h2 := (Main.readsAt_append'.1 hT).2
     rwa [List.length_take, Nat.min_eq_left (by omega), ← vs_ptr_add] at h2
@@ -398,14 +398,14 @@ theorem vs_squeezeN_capLen : ∀ (n : ℕ) (s : Fs), s.cap.length = 5 → (s.squ
   | n + 1, s, _ => vs_squeezeN_capLen n s.squeeze.2 (by simp [Fs.squeeze, capOf])
 
 /-- **The frames match the callees** on an honest child. -/
-theorem vs_callsMatch {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest256}
-    {c : Child} (S : ChildSegs bytecode seed c) {sqE outE : ℕ} {Lin : Main.Layout}
+theorem vs_callsMatch {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256}
+    {c : Child} (S : ChildSegs bytecode iv c) {sqE outE : ℕ} {Lin : Main.Layout}
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) : VsCallsMatch S sqE outE Lin := by
   intro b outs O rd hB hL
   have V := vs_honVals hbl S b sqE outE hexp O hB hL
   set bs := bases b (vsSizes) with hbs
   set w := vsW S.gw bs outs with hw
-  set args := vsArgs seed c sqE outE with hargs
+  set args := vsArgs iv c sqE outE with hargs
   set σ := vsσ rd w args with hσ
   have hl : args.length = 6 := rfl
   have pa : ∀ {i a : ℕ}, i < 15 → vsAllocVars.getD i 0 = a → σ (.n a) = ptr (bs.getD i 0) :=

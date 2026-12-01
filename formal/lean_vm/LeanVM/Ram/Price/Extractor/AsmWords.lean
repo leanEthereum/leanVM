@@ -88,7 +88,8 @@ theorem leavesGoM_le (w : ℕ) : ∀ h, leavesGoM w h + nodeM w ≤ 2 ^ h * leaf
       (pow2 + (x * 2 * step + stop) + (w * step + stop) + ((x * 2 + 1) * step + stop)) with hm | hm
     · rw [max_eq_right hm]
       ring_nf at ih hn hA hB ⊢
-      nlinarith
+      ring_nf at *
+      omega
     · rw [max_eq_left hm]
       ring_nf at ih hn hA hB ⊢
       omega

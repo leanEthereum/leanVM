@@ -27,7 +27,7 @@ def AggregateSoundCapped (guestWitnessDecoder : LeanVM.CostMachine.Program)
     Common.QueryCostAtMost adversary Common.permutationCallCost Q → Q ≤ 2 ^ 128 →
     Pr{let outcome ← knowledgeSoundnessExperiment adversary}[∃ statement : NodeStatement,
       outcome.accepted ∧ outcome.program = LeanVM.Guest.guestProgram ∧
-      publicInputDigest outcome.input = statementDigest (deployedSeed LeanVM.Guest.guestProgram) statement ∧
+      publicInputDigest outcome.input = statementDigest (deployedIv LeanVM.Guest.guestProgram) statement ∧
       statement.deferredClaim.HoldsWithShape (bytecodeWords LeanVM.Guest.guestProgram) ∧
       ¬ ∃ execution, ∃ decoding : Decoding,
         extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧

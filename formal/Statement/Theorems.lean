@@ -10,8 +10,7 @@ public import Statement.LeanDa
 
 Every end statement of the repository, one field of `Theorems` each, defined in the file named
 beside it. `lean_vm/LeanVM.lean` proves `Theorems` for its compiled programs
-(`LeanVM.theorems_hold`) with Lean's three axioms. `statement.tex` states each in mathematics,
-with what it does not give.
+(`LeanVM.theorems_hold`) with Lean's three axioms.
 -/
 
 @[expose] public section
@@ -31,10 +30,10 @@ structure Theorems
   querying `π` and `π⁻¹` chooses (`LeanVm.lean`). -/
   leanVmAdaptiveCompleteness : LeanVM.AdaptiveCompleteness
 
-  /-- Every valid execution of the guest program decodes, by the decoder program, to a seed, a
+  /-- Every valid execution of the guest program decodes, by the decoder program, to an IV, a
   statement whose digest is the public input, and a witness holding it (`LeanVmGuest.lean`). -/
   guestKnowledgeSoundness : LeanVM.Node.GuestKnowledgeSoundness guestWitnessDecoder
-  /-- A statement's digest binds the seed and the statement, up to a Keccak-256 collision
+  /-- A statement's digest binds the IV and the statement, up to a Keccak-256 collision
   (`LeanVmGuest.lean`). -/
   statementDigestBinds : LeanVM.Node.StatementDigestBinds
   /-- The executor runs the guest program to a valid execution on every node within the deployed

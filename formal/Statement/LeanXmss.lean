@@ -469,7 +469,7 @@ noncomputable def sufCmaScheme :
     decide (SigningTranscript.NoLeafIndexReused log ∧
       ¬SignerReturnedForgery SigningRequest.message log forgery.message forgery.signature)
 
-/-- The additive constant of leanXMSS's bound, in units of `2^-127` (`statement.tex` derives it). -/
+/-- The additive constant of leanXMSS's bound, in units of `2^-127`. -/
 def securitySlack : Nat := 2 ^ 10
 
 /-- **leanXMSS in the random-permutation model**: an adversary that itself makes at most `q` calls

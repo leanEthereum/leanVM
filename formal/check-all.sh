@@ -300,17 +300,15 @@ lean_vm() {
     step "lean_vm: build, its modules admitted by memory"
     python3 -I lake-build.py lean_vm LeanVM LeanVMTests
   fi
-  # The end theorems, and every lean_vm theorem `statement.tex` cites (`lean_vm/axiom-pins.txt`).
+  # The end theorems, and the lean_vm theorems `lean_vm/axiom-pins.txt` lists.
   local pins
-  pins=$(python3 -I tools/cited-pins.py)
+  pins=$(grep -v '^#' lean_vm/axiom-pins.txt)
   axioms lean_vm LeanVM $pins
   executables
   # `CHECK_ALL_BUILT`: a file touched once lean_vm's build is complete, for CI's cache, which keeps it whatever the
   # checks after it say (`lean.yml`)
   [ -z "${CHECK_ALL_BUILT:-}" ] || touch "$CHECK_ALL_BUILT"
   bg "lean_vm: the private-import firewall holds (firewall-canary)" python3 -I tools/firewall-canary.py
-  bg "lean_vm: the completeness checks reject their certificates' mutants (cplc-mut)" \
-    in_lean_vm python3 -I scripts/cplc-mut/run.py --set fixed --no-build
   # The tests' runs too slow for the interpreter (`tests/LeanVMTests/Runs.lean`), compiled; `lake env`
   # for the `.olean` it reads.
   bg "lean_vm: the tests' runs (test-runs)" in_lean_vm lake env .lake/build/bin/test-runs
