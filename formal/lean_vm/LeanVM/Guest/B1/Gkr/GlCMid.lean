@@ -7,11 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlCHead
-public import LeanVM.Guest.B1.Gkr.GlCLoop
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
+public import LeanVM.Guest.B1.Gkr.GlT
+public import LeanVM.Guest.B1.Sumcheck.Gkr
+public import LeanVM.Guest.B1.Gkr.EvalC
 
 /-!
 # A radix-four layer's middle, completely
@@ -92,7 +93,7 @@ theorem glc_hstore {p : ℕ} (hp : p < 4) (hG : ∀ s ∈ glHeadStore p, GoodS r
     · rw [e54, hcl]; exact hR3
 
 /-- **The loop's call** on the head, `qrow = row·g^(2p)` and `qrow·g^42`, entered iff `m ≠ 0`. -/
-theorem glc_lcall {p : ℕ} (hp : p < 4) {nm : String}
+theorem glc_lcall {p : ℕ} (hp : p < 4) {nm : FnId}
     (hG : ∀ s ∈ glLoopCall p nm, GoodS rd S w σ s) {m : ℕ} (e3 : σ (.n (valf% «gkr_layer» "x_m")) = gen ^ m)
     {row : E} (e53 : σ (.n (valf% «gkr_layer» "point_row")) = row)
     (hloop : 0 < m → coreProgram.Rel rd nm [1, gen ^ m, σ (.n (valf% «gkr_layer» "head")), row * gen ^ (2 * p),
@@ -208,29 +209,29 @@ theorem glc_tsetup {p : ℕ} (hp : p < 4) (hG : ∀ s ∈ glTailSetup p, GoodS r
   · subst h0
     have mem : ∀ a, Stmt.atom a ∈ glTailSetup0 → Stmt.atom a ∈ glTailSetup 0 := fun a ha ↦ by
       simpa [glTailSetup] using ha
-    have r0 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "rd_last~0")) (.n (valf% «gkr_layer» "x_m")) (.n (valf% «gkr_layer» "x_m"))) (mem _ (by simp [glTailSetup0])))
+    have r0 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "rd_last~0")) (.n (valf% «gkr_layer» "x_m")) (.n (valf% «gkr_layer» "x_m"))) (mem _ (stmt_mem_of_any (by decide +kernel))))
       (by omega) (by omega)
-    have r1 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "rd_last~1")) (.n (val% «gkr_layer__L0_L0» "rd_last~0")) (.n (valf% «gkr_layer» "x_m"))) (mem _ (by simp [glTailSetup0])))
+    have r1 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "rd_last~1")) (.n (val% «gkr_layer__L0_L0» "rd_last~0")) (.n (valf% «gkr_layer» "x_m"))) (mem _ (stmt_mem_of_any (by decide +kernel))))
       (by omega) (by omega)
-    have r2 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "rd_last~2")) (.n (val% «gkr_layer__L0_L0» "rd_last~1")) (.n (val% «gkr_layer__L0_L0» "rd_last~1"))) (mem _ (by simp [glTailSetup0])))
+    have r2 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "rd_last~2")) (.n (val% «gkr_layer__L0_L0» "rd_last~1")) (.n (val% «gkr_layer__L0_L0» "rd_last~1"))) (mem _ (stmt_mem_of_any (by decide +kernel))))
       (by omega) (by omega)
-    have r3 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "rd_last~3")) (.n (val% «gkr_layer__L0_L0» "rd_last~2")) (.n (valf% «gkr_layer» "x_m"))) (mem _ (by simp [glTailSetup0])))
+    have r3 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "rd_last~3")) (.n (val% «gkr_layer__L0_L0» "rd_last~2")) (.n (valf% «gkr_layer» "x_m"))) (mem _ (stmt_mem_of_any (by decide +kernel))))
       (by omega) (by omega)
-    have m64 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "rd_last")) (.n (valf% «gkr_layer» "head")) (.n (val% «gkr_layer__L0_L0» "rd_last~3"))) (mem _ (by simp [glTailSetup0])))
+    have m64 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "rd_last")) (.n (valf% «gkr_layer» "head")) (.n (val% «gkr_layer__L0_L0» "rd_last~3"))) (mem _ (stmt_mem_of_any (by decide +kernel))))
       (by omega) (by omega)
-    have m65 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "m2")) (.n (valf% «gkr_layer» "x_m")) (.n (valf% «gkr_layer» "x_m"))) (mem _ (by simp [glTailSetup0])))
+    have m65 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "m2")) (.n (valf% «gkr_layer» "x_m")) (.n (valf% «gkr_layer» "x_m"))) (mem _ (stmt_mem_of_any (by decide +kernel))))
       (by omega) (by omega)
-    have m66 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "m4")) (.n (val% «gkr_layer__L0_L0» "m2")) (.n (val% «gkr_layer__L0_L0» "m2"))) (mem _ (by simp [glTailSetup0])))
+    have m66 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "m4")) (.n (val% «gkr_layer__L0_L0» "m2")) (.n (val% «gkr_layer__L0_L0» "m2"))) (mem _ (stmt_mem_of_any (by decide +kernel))))
       (by omega) (by omega)
-    have m67 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "m8")) (.n (val% «gkr_layer__L0_L0» "m4")) (.n (val% «gkr_layer__L0_L0» "m4"))) (mem _ (by simp [glTailSetup0])))
+    have m67 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "m8")) (.n (val% «gkr_layer__L0_L0» "m4")) (.n (val% «gkr_layer__L0_L0» "m4"))) (mem _ (stmt_mem_of_any (by decide +kernel))))
       (by omega) (by omega)
-    have m68 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "tpt")) (.n (valf% «gkr_layer» "point_row")) (.n (val% «gkr_layer__L0_L0» "m8"))) (mem _ (by simp [glTailSetup0])))
+    have m68 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "tpt")) (.n (valf% «gkr_layer» "point_row")) (.n (val% «gkr_layer__L0_L0» "m8"))) (mem _ (stmt_mem_of_any (by decide +kernel))))
       (by omega) (by omega)
     have c69 : σ (.n (val% «gkr_layer__L0_L0» "ntpt~0")) = word (2 ^ 42) 0 :=
-      g (.const (.n (val% «gkr_layer__L0_L0» "ntpt~0")) (word (2 ^ 42) 0)) (mem _ (by simp [glTailSetup0]))
-    have m70 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "ntpt~1")) (.n (valf% «gkr_layer» "point_row")) (.n (val% «gkr_layer__L0_L0» "ntpt~0"))) (mem _ (by simp [glTailSetup0])))
+      g (.const (.n (val% «gkr_layer__L0_L0» "ntpt~0")) (word (2 ^ 42) 0)) (mem _ (stmt_mem_of_any (by decide +kernel)))
+    have m70 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "ntpt~1")) (.n (valf% «gkr_layer» "point_row")) (.n (val% «gkr_layer__L0_L0» "ntpt~0"))) (mem _ (stmt_mem_of_any (by decide +kernel))))
       (by omega) (by omega)
-    have m71 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "ntpt")) (.n (val% «gkr_layer__L0_L0» "ntpt~1")) (.n (val% «gkr_layer__L0_L0» "m8"))) (mem _ (by simp [glTailSetup0])))
+    have m71 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "ntpt")) (.n (val% «gkr_layer__L0_L0» "ntpt~1")) (.n (val% «gkr_layer__L0_L0» "m8"))) (mem _ (stmt_mem_of_any (by decide +kernel))))
       (by omega) (by omega)
     have e67 : σ (.n (val% «gkr_layer__L0_L0» "m8")) = gen ^ (8 * m) := by rw [m67, m66, m65]; exact m8 _ e3
     have hT0 : ∀ s ∈ glTailLoads 0 (glW 0), s ∈ glTailSetup 0 := fun s hs ↦ by

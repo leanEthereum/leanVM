@@ -39,13 +39,13 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 @[expose] public section
 
 variable {κ : ℕ} {Γ : Site κ} {fp : K} {F : VMap Loc} {ctx : Ctx} {C : CallRel}
-  {U : String → List E → Prop} {slots : Array KVal} {B : ℕ}
+  {U : FnId → List E → Prop} {slots : Array KVal} {B : ℕ}
 
 /-- **A table read at a selector in range**: the cell holds the pc of the arm the slot names. -/
 theorem slot_entry (env : PlaceEnv Γ fp ctx C U slots B) {pc lx first e : ℕ} {x : V} {j i : ℕ}
     (hslot : Holds Γ.L pc fp (Γ.R (.slot lx first e)))
     (hlx : wd Γ.L fp lx = valP Γ.L fp F x) (hxj : valP Γ.L fp F x = ofK (addressOfIndex j))
-    (hfill : slots[first + j]? = some (.at ctx.name i)) (hi : Γ.pc0 + i < 2 ^ 128) :
+    (hfill : slots[first + j]? = some (.at ctx.id i)) (hi : Γ.pc0 + i < 2 ^ 128) :
     wd Γ.L fp e = Γ.tgt i := by
   have hread := (holds_slot hslot).2
   rw [hlx, hxj] at hread
@@ -81,8 +81,8 @@ def TailOK (join : Cell) (nf : ℕ) (x : V) (arms : List (List Stmt)) (rest' : L
   arms.length = blocks.length ∧ ∀ (pos : ℕ) (N : Prop) (kj : E → E → Prop) (kretP : Prop)
     (khalt : E → E → Prop) (g next : Prop) (kret : List E → Prop) (d f : E),
     pos + stagesSize (blocks :: Sg) + blockSize ps ≤ B →
-    FillsIn slots (stagesFills ctx.name (nf :: F') (blocks :: Sg) pos) →
-    FillsIn slots (blockFills ctx.name ps (pos + stagesSize (blocks :: Sg))) →
+    FillsIn slots (stagesFills ctx.id (nf :: F') (blocks :: Sg) pos) →
+    FillsIn slots (blockFills ctx.id ps (pos + stagesSize (blocks :: Sg))) →
     wd Γ.L fp join = Γ.tgt (pos + stagesSize (blocks :: Sg)) →
     PStmt.StagesJump Γ fp (blocks :: Sg) pos
       (PStmt.SemList Γ fp ps (pos + stagesSize (blocks :: Sg)) N kj kretP khalt) kretP khalt d f →
@@ -122,7 +122,7 @@ theorem tail_closed {join one sfp : Cell} {nf : ℕ} {x : V} {arms : List (List 
     (harms : ArmsSem Γ fp F ctx C U slots B join one sfp arms.length arms blocks 0)
     (hps : ∀ (pos : ℕ) (N : Prop) (kj : E → E → Prop) (kretP : Prop) (khalt : E → E → Prop)
       (g next : Prop) (kret : List E → Prop), pos + blockSize ps ≤ B →
-      FillsIn slots (blockFills ctx.name ps pos) → PStmt.SemList Γ fp ps pos N kj kretP khalt →
+      FillsIn slots (blockFills ctx.id ps pos) → PStmt.SemList Γ fp ps pos N kj kretP khalt →
       OblList C U Γ.L.read (valP Γ.L fp F) rest' g → (PoolOK Γ.L fp sc' → N → g → next) →
       (ctx.isMain = true ∨ kretP → kret (retWords Γ fp ctx)) →
       Stmt.HoldsList C Γ.L.read (valP Γ.L fp F) rest' next kret) :
@@ -137,14 +137,14 @@ theorem tail_closed {join one sfp : Cell} {nf : ℕ} {x : V} {arms : List (List 
   obtain ⟨blk, hblk, hbs⟩ := hget j hjlt hjb
   have hsucc := armsSize_take_succ blocks j hjb
   have hle' := armsSize_take_le blocks (j + 1)
-  have hfill' : FillsIn slots (armsFills ctx.name nf blocks 0 pos) := by
+  have hfill' : FillsIn slots (armsFills ctx.id nf blocks 0 pos) := by
     simpa [stagesFills] using hfill
-  obtain ⟨-, hbf⟩ := armsFills_mem ctx.name nf blocks 0 pos j hjb
+  obtain ⟨-, hbf⟩ := armsFills_mem ctx.id nf blocks 0 pos j hjb
   have hsemj := armsJump_get blocks pos j hjb hgo.1 (hd j hjlt hxj) hf
   have hsizej : blockSize blocks[j] = blockSize blk +
       blockSize (if 0 + j + 1 != arms.length then [PStmt.op [] (.jump one join sfp)] else []) := by
     rw [hblk, blockSize_append]
-  have hbfj : FillsIn slots (blockFills ctx.name blk (pos + armsSize (blocks.take j))) := by
+  have hbfj : FillsIn slots (blockFills ctx.id blk (pos + armsSize (blocks.take j))) := by
     intro y hy
     refine hfill' y (hbf y ?_)
     rw [hblk, blockFills_append]
@@ -205,15 +205,15 @@ theorem tail_open {join one sfp lx'' : Cell} {nf nf'' : ℕ} {x x'' : V}
   have hpc := env.pcLt
   simp only [stagesFills, List.headD_cons, List.tail_cons] at hfill
   have hfillA := hfill.left
-  have hfillT : FillsIn slots (stagesFills ctx.name (nf'' :: F'') (blocks'' :: Sg'')
+  have hfillT : FillsIn slots (stagesFills ctx.id (nf'' :: F'') (blocks'' :: Sg'')
       (pos + armsSize blocks)) := by
     simpa [stagesFills] using hfill.right
-  obtain ⟨-, hbf⟩ := armsFills_mem ctx.name nf blocks 0 pos j hjb
+  obtain ⟨-, hbf⟩ := armsFills_mem ctx.id nf blocks 0 pos j hjb
   have hsemj := armsJump_get blocks pos j hjb hga (hd j hjlt hxj) hf
   have hsizej : blockSize blocks[j] = blockSize blk + 2 := by
     rw [hblk, blockSize_append]
     rfl
-  have hbfj : FillsIn slots (blockFills ctx.name blk (pos + armsSize (blocks.take j))) := by
+  have hbfj : FillsIn slots (blockFills ctx.id blk (pos + armsSize (blocks.take j))) := by
     intro y hy
     refine hfillA y (hbf y ?_)
     rw [hblk, blockFills_append]
@@ -231,8 +231,8 @@ theorem tail_open {join one sfp lx'' : Cell} {nf nf'' : ℕ} {x x'' : V}
     hjoin hgo' hsfp (fun j'' hj'' hx'' => ?_) hg hnext hret
   have hjb'' : j'' < blocks''.length := htail.1 ▸ hj''
   have hle'' := armsSize_take_le blocks'' j''
-  obtain ⟨hmem, -⟩ := armsFills_mem ctx.name nf'' blocks'' 0 (pos + armsSize blocks) j'' hjb''
-  have hfill'' : FillsIn slots (armsFills ctx.name nf'' blocks'' 0 (pos + armsSize blocks)) := by
+  obtain ⟨hmem, -⟩ := armsFills_mem ctx.id nf'' blocks'' 0 (pos + armsSize blocks) j'' hjb''
+  have hfill'' : FillsIn slots (armsFills ctx.id nf'' blocks'' 0 (pos + armsSize blocks)) := by
     intro y hy
     refine hfillT y ?_
     simp only [stagesFills, List.headD_cons, List.mem_append]
@@ -273,8 +273,8 @@ theorem head_means {H : Prop} {locs : VMap Loc} {sc sc' : Scope} {t : Tables} {x
     hjoin hgo hsfp (fun j hj hxj => ?_) hG hnext hret
   have hjb : j < blocks.length := htail.1 ▸ hj
   have hle := armsSize_take_le blocks j
-  obtain ⟨hmem, -⟩ := armsFills_mem ctx.name first blocks 0 (pos + 3) j hjb
-  have hfillA : FillsIn slots (armsFills ctx.name first blocks 0 (pos + 3)) := by
+  obtain ⟨hmem, -⟩ := armsFills_mem ctx.id first blocks 0 (pos + 3) j hjb
+  have hfillA : FillsIn slots (armsFills ctx.id first blocks 0 (pos + 3)) := by
     intro y hy
     refine hfill.left y ?_
     simp only [stagesFills, List.headD_cons, List.mem_append]

@@ -1,11 +1,11 @@
 //! Real aggregations for the Lean differential check of the guest (`lean_vm/cli/GuestDiff.lean`): per case,
-//! the node's statement, its seed and witness (`LeanVM.Node.NodeWitness`: every child's statement, fresh claim and
+//! the node's statement, its IV and witness (`LeanVM.Node.NodeWitness`: every child's statement, fresh claim and
 //! raw proof, the raw signatures with their claims, the batching's hints), the streams `aggregate` installed, the public input and the
 //! run's memory size, as whitespace-separated tokens. Ported from the BLAKE2s-era `guest_diff`: Flock's claims are
 //! gone (a deferred and a fresh claim are a point and a value), and the installed streams are read through
-//! `aggregation/hints.rs`'s test-only `FORGE` hook, which hands this module the node's `Hints` before they are installed.
-//! `LEANVM_GUEST_DIFF=<dir> cargo test --release --manifest-path scripts/guest-export/Cargo.toml --lib guest_diff -- --ignored`
-//! writes `<dir>/<case>.txt`.
+//! `aggregation/hints.rs`'s test-only `FORGE` hook (compiled into this crate's overlay, `build.rs`), which hands this
+//! module the node's `Hints` before they are installed. `LEANVM_GUEST_DIFF=<dir> guest-export --guest-diff` writes
+//! `<dir>/<case>.txt` ([`run`]).
 //!
 //! The tokens: a field element is its two limbs in hex, a `K` word one hex token, a byte string one hex token, a
 //! list its length then its items; a section starts with its name, which the reader checks.
@@ -174,9 +174,9 @@ fn export(
     let stream = |name: &str| streams.iter().find(|(n, _)| n == name).map(|(_, e)| e.as_slice());
 
     let mut out = Out(format!("leanvm-guest-diff 5\ncase {name}"));
-    out.tag("seed");
-    let seed = fs_seed();
-    out.bytes(&cell_bytes(seed));
+    out.tag("iv");
+    let iv = fiat_shamir_iv_scalars();
+    out.bytes(&cell_bytes(iv));
     out.tag("log_memory");
     out.n(node.proof.stream[0].c0 as usize);
     out.tag("public_input");
@@ -329,10 +329,7 @@ fn blob(seed: u64) -> Vec<lean_da::Blob> {
 /// leaves overlap in a claim of each scheme, so every coverage region of the node has duplicate slots, and its claims
 /// are held directly and through each child. Then a node over the same leaves the other way round, with no blob and no
 /// raw signature: it publishes its second child's DA digest (`da_pick` a child's slot, not the first).
-#[test]
-#[ignore]
-fn guest_diff() {
-    StableProver::init();
+fn cases() {
     let wide = CLAIM_GROUP + 3;
     let xmss = get_signers::<StableProver>(wide + 2);
     let sphincs = get_lean_sphincs_signers::<StableProver>(3);
@@ -345,9 +342,15 @@ fn guest_diff() {
 }
 
 /// The smallest case: a leaf of one leanXMSS signature.
-#[test]
-#[ignore]
-fn guest_diff_leaf() {
-    StableProver::init();
+fn leaf() {
     export("leaf", vec![], get_signers::<StableProver>(1), vec![], &[]);
+}
+
+/// Every case: the leaf apart, at once, each on its own thread (the `FORGE` hook is the thread's).
+pub fn run() {
+    StableProver::init();
+    std::thread::scope(|s| {
+        s.spawn(leaf);
+        cases();
+    });
 }

@@ -14,6 +14,7 @@ public import LeanVM.Guest.Budget.MainCount
 public import LeanVM.Guest.B1.Main.MainHonestBudgetB
 public import LeanVM.Guest.Budget.Instrs
 public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `main`'s budget
@@ -39,7 +40,7 @@ open LeanVM.Guest.B1.Main (hm hDvNH)
 `verify_sub`'s words `Bvf μ r` at a child's announced stack log `μ` and rate `r`, and its
 instructions (`mainInstrs`) at the callees' weights `H`, the children's loop's instructions
 `l5Lin (c5 op) (s5 op) (v5 op)` and the jump table's `jt`. -/
-def mainBudget (fs : String → ℕ) (SB SK : String → ℕ) (Bvf : ℕ → ℕ → ℕ) (ω : Opcode → String → ℕ)
+def mainBudget (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bvf : ℕ → ℕ → ℕ) (ω : Opcode → FnId → ℕ)
     (H : ∀ op, MainCounts (ω op) fs) (c5 s5 : Opcode → ℕ) (v5 : Opcode → ℕ → ℕ → ℕ)
     (jt : Opcode → ℕ) : Budget :=
   ⟨B1.Main.mainWords fs SB SK Bvf, fun op => mainInstrs (H op) (c5 op) (s5 op) (v5 op) (jt op)⟩
@@ -65,16 +66,16 @@ theorem claims_lt {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) :
   omega
 
 /-- **`main`'s claim lists' instructions** on their honest trees: `clA + clS · n` on `n` claims. -/
-theorem clHonest_weight {ω fs : String → ℕ} (H : MainCounts ω fs) {n : ℕ} (hn : n < 2 ^ 23) (rd : Reader) (t : Tree)
-    (args rets : List E) (hnm : t.name = "claim_list_digest") (hv : t.Valid coreProgram rd args rets)
+theorem clHonest_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {n : ℕ} (hn : n < 2 ^ 23) (rd : Reader) (t : Tree)
+    (args rets : List E) (hnm : t.name = fn_idx% «claim_list_digest») (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) (hT : B1.Main.clHonest n t) : t.weight ω ≤ H.clA + H.clS * n :=
   H.cl rd t args rets n hnm hv hb hT (by omega)
 
 /-- **`main`'s `da_verify`'s instructions** on its honest tree at the checked blob matrix: `dvA`,
 `dvR` per row and `dvP` per padded row. -/
-theorem dvNH_weight {ω fs : String → ℕ} (H : MainCounts ω fs) {seed : Digest} {s : NodeStatement} {w : NodeWitness}
-    (hr : NodeRelation bytecode seed s w) (hnd : (hm fs 0 seed s w).nd = 1) (rd : Reader) (t : Tree)
-    (args rets : List E) (hnm : t.name = "da_verify") (hv : t.Valid coreProgram rd args rets)
+theorem dvNH_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
+    (hr : NodeRelation bytecode iv s w) (hnd : (hm fs 0 iv s w).nd = 1) (rd : Reader) (t : Tree)
+    (args rets : List E) (hnm : t.name = fn_idx% «da_verify») (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) (hT : hDvNH w t) :
     t.weight ω ≤ H.dvA + H.dvR * (work s w).rawDaRows + H.dvP * (work s w).rawDaPad := by
   obtain ⟨p, hp, -, hw⟩ := B1.Main.checked_da fs 0 hr hnd

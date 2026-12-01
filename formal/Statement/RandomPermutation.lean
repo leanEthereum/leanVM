@@ -13,11 +13,9 @@ public import Statement.Keccak
 /-!
 # The random-permutation model
 
-Read second (`statement.tex` states the model): the model (namespace `Common`): `π` and
-`π⁻¹` lazily sampled, a cost bounded on every path, the oracles of the model and a game's run
-(`RandomPermutationOracles`: coins, `π` and `π⁻¹`, nothing else; `permutationCallCost`,
-`runWithRandomPermutation`; a computation's queries recorded, `loggedOracles`), over the state of
-Keccak-f[1600] (`KeccakState`, `Keccak.lean`).
+The model (namespace `Common`) over the state of
+Keccak-f[1600] (`KeccakState`, `Keccak.lean`): `π` and `π⁻¹` lazily sampled, a query cost bounded
+on every path, the model's oracles and a game's run, and a computation's queries recorded.
 -/
 
 @[expose] public section

@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.VerifySub.H.WhirLen
 public import LeanVM.Guest.B1.VerifySub.TermGlue
 public import LeanVM.Guest.B1.Terminal.TermCompleteB
 public import LeanVM.Guest.B1.Terminal.TermWeight
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The terminal, honestly
@@ -74,7 +75,7 @@ theorem committed_lt31 {kappas : List ℕ} (h : Tables.stackTotal kappas ≤ 2 ^
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- **The WHIR terminal equation**, on the honest child. -/
 theorem fin (hbl : bytecode.length = 2 ^ 23) :
@@ -177,13 +178,13 @@ theorem regionL_of {L : Main.Layout} {q : ℕ × List E} (hq : q ∈ L) {i : ℕ
 arguments. -/
 theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ)
     (pv : List (List E × Main.Layout)) (ht : ((S.kids bs sqE).getD 13 noKid pv).taken = true)
-    (Q : String → Main.Layout → List E → (List E → Main.Layout → Prop) → Prop)
+    (Q : FnId → Main.Layout → List E → (List E → Main.Layout → Prop) → Prop)
     (hQ : ∀ (Lin : Main.Layout) (B : TermBases),
       (∀ rd, Main.MemL rd Lin → TermPre rd S.layout S.bus S.claims S.kOut S.lam S.kc.2.1 S.ctab
         S.oodZ S.w.point (S.termArgsH B)) →
       (∀ i, TermRegion B S.bus.point.length S.nT (S.layout.tableLogHeights.getD opKeccak 0)
         S.layout.stackLog i → Main.RegionL Lin i) →
-      Q "check_opening_terminal" Lin (S.termArgsH B) (Returns [])) :
+      Q fn_idx% «check_opening_terminal» Lin (S.termArgsH B) (Returns [])) :
     Q ((S.kids bs sqE).getD 13 noKid pv).f ((S.kids bs sqE).getD 13 noKid pv).Lin
       ((S.kids bs sqE).getD 13 noKid pv).args ((S.kids bs sqE).getD 13 noKid pv).Out := by
   have hok : S.termOk pv := @of_decide_eq_true _ (Classical.propDecidable _) ht
@@ -198,7 +199,7 @@ theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ)
     simp only [ChildSegs.termB, ChildSegs.termBs, hL3, hL14]
     rfl
   rw [hLin, hargs, hL3, hL14]
-  show Q "check_opening_terminal" _ _ (Returns [])
+  show Q fn_idx% «check_opening_terminal» _ _ (Returns [])
   have hd := S.d_bounds hbl
   obtain ⟨-, -, -, -, hpl, -⟩ := S.gkr_inv hbl
   obtain ⟨hbus, -, -⟩ := S.H_spec hbl
@@ -259,7 +260,7 @@ theorem bus_point_le34 (hbl : bytecode.length = 2 ^ 23) : S.bus.point.length ≤
   obtain ⟨hbus, -, -⟩ := S.H_spec hbl
   rw [hbus]; show S.rG.2.1.length ≤ 34; omega
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 end ChildSegs
 

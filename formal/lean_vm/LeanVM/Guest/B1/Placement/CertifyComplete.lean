@@ -16,7 +16,7 @@ public import LeanVM.Guest.B1.Selectors.LayoutBasic
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«certify_placement»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `certify_placement`, completely

@@ -347,7 +347,7 @@ end
 /-! ## The piece from its parts -/
 
 /-- `placeFn` from its walk and its other checks. -/
-theorem placeFn_of_cut {loops : Loops} {sigs : SMap (ℕ × ℕ)} {t : Tables} {tf : TracedFn}
+theorem placeFn_of_cut {loops : Loops} {sigs : FMap (ℕ × ℕ)} {t : Tables} {tf : TracedFn}
     {st : St} (hpre : fnPreOk loops tf st = true)
     (hbody : placeBody tf (ctxOf loops sigs tf) (initSt loops t tf) = .ok ((), st)) :
     placeFn loops sigs t tf = .ok (placedOf tf st) := by
@@ -374,7 +374,7 @@ theorem resolvedFn_emitFn (l : Layout) (pc0 frame : ℕ) (p : PFn) :
 
 /-- **A function's piece from its parts**: its placement, `pieceOk`'s comparisons but the code's,
 and its code chunk by chunk. -/
-theorem pieceOk_of_cut {loops : Loops} {sigs : SMap (ℕ × ℕ)} {l : Layout} {t : Tables}
+theorem pieceOk_of_cut {loops : Loops} {sigs : FMap (ℕ × ℕ)} {l : Layout} {t : Tables}
     {tf : TracedFn} {o : FnOut} {pc0 frame : ℕ} {cf : CompiledFunction} {pf : Placed} {t' : Tables}
     (hplace : placeFn loops sigs t tf = .ok (pf, t'))
     (hhead : cutHeadOk t tf o pc0 cf pf t' = true)
@@ -404,7 +404,7 @@ theorem pieceOk_of_cut {loops : Loops} {sigs : SMap (ℕ × ℕ)} {l : Layout} {
     simp [← this, List.map_drop, List.map_take]
 
 /-- **Function `j`'s piece from its parts**, as `pieceAt` reads it. -/
-theorem pieceAt_of_cut {loops : Loops} {sigs : SMap (ℕ × ℕ)} {l : Layout} {p : List TracedFn}
+theorem pieceAt_of_cut {loops : Loops} {sigs : FMap (ℕ × ℕ)} {l : Layout} {p : List TracedFn}
     {os : List FnOut} {cfs : List CompiledFunction} {j k : ℕ} {st₁ st : St}
     (h₁ : placeHead (p.getD j default) k (ctxOf loops sigs (p.getD j default))
       (initSt loops (tablesAt os j) (p.getD j default)) = .ok ((), st₁))
@@ -415,7 +415,7 @@ theorem pieceAt_of_cut {loops : Loops} {sigs : SMap (ℕ × ℕ)} {l : Layout} {
   simp only [cutHeadAt, Bool.and_eq_true] at hhead
   exact pieceOk_of_cut (placeFn_of_cut hhead.1 (placeBody_of_cut h₁ h₂)) hhead.2 hchunks
 
-theorem pieceOkWith_of_pieceOk {test : VMap Loc → Bool} {loops : Loops} {sigs : SMap (ℕ × ℕ)}
+theorem pieceOkWith_of_pieceOk {test : VMap Loc → Bool} {loops : Loops} {sigs : FMap (ℕ × ℕ)}
     {l : Layout} {t : Tables} {tf : TracedFn} {o : FnOut} {pc0 frame : ℕ} {cf : CompiledFunction}
     {pf : Placed} {t' : Tables} (h : pieceOk loops sigs l t tf o pc0 frame cf = true)
     (hplace : placeFn loops sigs t tf = .ok (pf, t')) (hx : test pf.locs = true) :
@@ -426,7 +426,7 @@ theorem pieceOkWith_of_pieceOk {test : VMap Loc → Bool} {loops : Loops} {sigs 
   exact ⟨h.1, hx⟩
 
 /-- **Function `j`'s piece with a test, from its parts.** -/
-theorem pieceAtWith_of_cut {extra : ℕ → VMap Loc → Bool} {loops : Loops} {sigs : SMap (ℕ × ℕ)}
+theorem pieceAtWith_of_cut {extra : ℕ → VMap Loc → Bool} {loops : Loops} {sigs : FMap (ℕ × ℕ)}
     {l : Layout} {p : List TracedFn} {os : List FnOut} {cfs : List CompiledFunction} {j k : ℕ}
     {st₁ st : St}
     (h₁ : placeHead (p.getD j default) k (ctxOf loops sigs (p.getD j default))
@@ -441,7 +441,7 @@ theorem pieceAtWith_of_cut {extra : ℕ → VMap Loc → Bool} {loops : Loops} {
   exact pieceOkWith_of_pieceOk h (placeFn_of_cut hhead.1 (placeBody_of_cut h₁ h₂)) hx
 
 /-- **The locations function `j` is placed at, from its parts**: the last state's. -/
-theorem placedLocsAt_of_cutWalk {loops : Loops} {sigs : SMap (ℕ × ℕ)} {p : List TracedFn}
+theorem placedLocsAt_of_cutWalk {loops : Loops} {sigs : FMap (ℕ × ℕ)} {p : List TracedFn}
     {os : List FnOut} {cfs : List CompiledFunction} {j k : ℕ} {st₁ st : St}
     (h₁ : placeHead (p.getD j default) k (ctxOf loops sigs (p.getD j default))
       (initSt loops (tablesAt os j) (p.getD j default)) = .ok ((), st₁))

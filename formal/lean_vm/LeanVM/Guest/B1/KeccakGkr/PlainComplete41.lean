@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.PlainComplete60
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«keccak_plain_rounds__L4_L1»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `keccak_plain_rounds__L4_L1`, completely
@@ -42,7 +43,7 @@ theorem four_of_length {α : Type} {l : List α} (h : l.length = 4) :
 /-- **`keccak_plain_rounds__L4_L1` is complete**, the waiting cells a scalar's. -/
 theorem plain41_complete (rd : Reader) (args rets : List E) (hpc : PlainCellsOk 1 args)
     (hm : MeaningPlainRounds 4 1 rd args rets) :
-    coreProgram.Rel rd "keccak_plain_rounds__L4_L1" args rets := by
+    coreProgram.Rel rd fn_idx% «keccak_plain_rounds__L4_L1» args rets := by
   match args, hm with
   | [f0, f1, f2, f3, f4, p0, p1, cur, value, point, tabs], hm =>
   obtain ⟨wv, hwv⟩ := hpc rfl

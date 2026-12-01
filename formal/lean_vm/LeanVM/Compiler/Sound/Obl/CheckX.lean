@@ -29,7 +29,7 @@ section Look
 variable (T : Tab)
 
 /-- A call of `f` on `args` meets the table part of `f`'s precondition, `ext` aside. -/
-def callOkX (ctx : List Hyp) (f : String) (args : List V) : Bool :=
+def callOkX (ctx : List Hyp) (f : FnId) (args : List V) : Bool :=
   let s := T.sig f
   s.pre.all (fun p => p.1 < args.length && bndLe T ctx (args.getD p.1 default) p.2) &&
     s.mem.all (fun m => m.1 < args.length && memLe ctx (args.getD m.1 default) m.2.1 m.2.2) &&
@@ -55,7 +55,7 @@ def chkTX (post : Want) (facts : List (Nat × Hyp)) (xs : List Nat) :
 
 /-- The analysis of a function with facts and `ext` sites. -/
 def chkFnX (facts : List (Nat × Hyp)) (xs : List Nat) (f : Fn) : Bool :=
-  chkTX T ⟨f.params, (T.sig f.name).post⟩ facts xs 0 (entry f.params (T.sig f.name)) f.body
+  chkTX T ⟨f.params, (T.sig f.id).post⟩ facts xs 0 (entry f.params (T.sig f.id)) f.body
 
 end Look
 

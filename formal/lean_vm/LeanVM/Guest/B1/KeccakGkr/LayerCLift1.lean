@@ -13,7 +13,7 @@ public import LeanVM.Guest.Memory.UniformF
 public import LeanVM.Guest.Exact.Free
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # A layer's placement facts
@@ -93,7 +93,7 @@ def grindPtrs (first : ℕ) : List V :=
     (List.range (gcW 3)).map fun i ↦ .n (layOff first + 544 + gcW 3 + 9 * (i + 1) + 4)
 
 /-- The calls of the body: the eight-round loop and the remainder loop. -/
-def layerCalls (first : ℕ) : List (Option V × String × List V × List V) :=
+def layerCalls (first : ℕ) : List (Option V × FnId × List V × List V) :=
   [ (some (.n (layOff first + 787)), packLoopName first,
       [.n (layOff first + 788), .n (valf% «keccak_layer» "step_g"), .n (layOff first + 783), .n (layOff first + 781),
         .n (layOff first + 782), .n (valf% «keccak_layer» "tabs")], []),
@@ -127,8 +127,7 @@ theorem layerPre_kernel {first : ℕ} (hf : first < 2) :
       (fun q ↦ (layerGroups first).any (fun g ↦ g.1 == q.1 && decide (q.2 < g.2)) ||
         decide (q.1 ∈ grindPtrs first ∧ q.2 = 0)) = true := by
   interval_cases first
-  all_goals exact ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel⟩
+  all_goals decide +kernel
 
 /-- Without a dispatch, a statement's frame does not depend on the valuation. -/
 theorem callSF_of_not_disp (σ : Val) {s : Stmt} (h : dispB s = false) :

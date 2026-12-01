@@ -62,9 +62,9 @@ fn forward_scalar_from_layer(ntt: &AdditiveNttF64, data: &mut [F64], num_ntts: u
 /// Check forward∘inverse = id and scalar == parallel.
 #[test]
 fn inverse_roundtrip_and_variants_agree() {
-    let ntt = AdditiveNttF64::standard(12);
     let mut rng = Rng::new(1);
     for log_d in [1usize, 3, 6, 10] {
+        let ntt = AdditiveNttF64::standard(log_d);
         let n = 1usize << log_d;
         let orig: Vec<F64> = (0..n).map(|_| F64(rng.next_u64())).collect();
 
@@ -199,7 +199,7 @@ fn fused_encode_matches_replicate_then_transform() {
 
 /// Every lane of the codeword must be exactly the single-lane RS codeword of
 /// that lane's contiguous message block, which is what makes a commitment over
-/// `n_lanes` lanes equal to the `2^log_batch_size`-lane one with a zero tail.
+/// `n_lanes` lanes equal to the `2^INITIAL_FOLDING_FACTOR`-lane one with a zero tail.
 /// The shapes cover the transposing fused first pass, its fallback, and lane
 /// counts that are not powers of two (the padding-free commit's whole point).
 #[test]

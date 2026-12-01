@@ -25,7 +25,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Pr
 @[expose] public section
 
 /-- What the check's `.loopNext` case gives. -/
-theorem loop_parse {cx : MCx} {h : List LHint} {callee : String} {nfp entry oc one : Cell} {args : List Cell}
+theorem loop_parse {cx : MCx} {h : List LHint} {callee : FnId} {nfp entry oc one : Cell} {args : List Cell}
     {consts : List (ℕ × ℕ × ℕ)} {pos : ℕ} {exit : Bool} {cs cs' : List Stmt} {st st' : MSt}
     (hc : chkS cx (.loopNext h callee nfp entry oc one args consts) pos exit cs st = some (st', cs')) :
     ∃ st1 cv as st2, noHints cx (pos + 1) (args.length + 4) = true ∧
@@ -74,14 +74,14 @@ theorem nextArgs_fold (cx : MCx) (one : Cell) (consts : List (ℕ × ℕ × ℕ)
       rw [List.map_cons, List.foldlM_cons, h1]
       exact nextArgs_fold cx one consts st l (fun q hq => h q (List.mem_cons_of_mem _ hq))
 
-theorem loopPre_eq (callee : String) (nfp entry one : Cell) (args : List Cell) (consts : List (ℕ × ℕ × ℕ)) :
+theorem loopPre_eq (callee : FnId) (nfp entry one : Cell) (args : List Cell) (consts : List (ℕ × ℕ × ℕ)) :
     loopPre callee nfp entry one args consts = LOp.set entry (.entry callee) ::
       (args.zipIdx.map (nextArg one consts) ++
         [LOp.mulNextFrame nfp one (argBase + args.length), LOp.mulNextFrame 1 one 1,
           LOp.mulNextFrame 0 one 0]) := by
   simp [loopPre]
 
-theorem loopPre_fold (cx : MCx) {callee : String} {nfp entry one : Cell} {args : List Cell}
+theorem loopPre_fold (cx : MCx) {callee : FnId} {nfp entry one : Cell} {args : List Cell}
     {consts : List (ℕ × ℕ × ℕ)} {st : MSt}
     (hargs : ∀ q ∈ args.zipIdx, (consts.lookup q.2).isSome = true ∨
       ((st.add entry).has q.1 = true ∧ (st.add entry).has one = true))
@@ -104,7 +104,7 @@ theorem bufsDone_len {cx : MCx} {st : MSt} (h : bufsDone cx st = true) : st.bq.l
     simpa using this
   · cases h
 
-theorem kidPos_last {fs : String → ℕ} {lp : String → Bool} {p : ℕ × ℕ} {f : String} {bufs : List ℕ}
+theorem kidPos_last {fs : FnId → ℕ} {lp : FnId → Bool} {p : ℕ × ℕ} {f : FnId} {bufs : List ℕ}
     {kids : List Tree} {k : Tree} (hl : lp f = true) (hk : kids.getLast? = some k) :
     (kidPos fs lp p f bufs (kids.map (Tree.sz fs lp)))[kids.length - 1]? =
       some (p.1 + fs f, p.2 + bufs.sum + ((kids.dropLast).map (Tree.total fs)).sum) := by
@@ -116,7 +116,7 @@ theorem kidPos_last {fs : String → ℕ} {lp : String → Bool} {p : ℕ × ℕ
   rw [List.getElem?_append_right (by omega), hlen, Nat.sub_self]
   simp [List.getLast?_map, hk, ← List.map_dropLast, List.map_map, hfun]
 
-theorem loopPre_get (callee : String) (nfp entry one : Cell) (args : List Cell) (consts : List (ℕ × ℕ × ℕ)) :
+theorem loopPre_get (callee : FnId) (nfp entry one : Cell) (args : List Cell) (consts : List (ℕ × ℕ × ℕ)) :
     (loopPre callee nfp entry one args consts)[args.length + 1]? =
       some (LOp.mulNextFrame nfp one (argBase + args.length)) ∧
     (loopPre callee nfp entry one args consts)[args.length + 2]? = some (LOp.mulNextFrame 1 one 1) ∧
@@ -125,7 +125,7 @@ theorem loopPre_get (callee : String) (nfp entry one : Cell) (args : List Cell) 
   refine ⟨?_, ?_, ?_⟩ <;>
     (rw [List.getElem?_cons_succ, List.getElem?_append_right (by simp)]; simp)
 
-theorem loopPre_get_arg (callee : String) (nfp entry one : Cell) (args : List Cell) (consts : List (ℕ × ℕ × ℕ))
+theorem loopPre_get_arg (callee : FnId) (nfp entry one : Cell) (args : List Cell) (consts : List (ℕ × ℕ × ℕ))
     {i : ℕ} (hi : i < args.length) :
     (loopPre callee nfp entry one args consts)[i + 1]? = some (nextArg one consts (args[i], i)) := by
   rw [loopPre_eq, List.getElem?_cons_succ, List.getElem?_append_left (by simpa using hi)]
@@ -141,7 +141,7 @@ theorem Env.offs (hX : X.Ok) (hE : X.Env ck) {pos : ℕ} {o : LOp}
   obtain ⟨p, a, hp, hWp, hW, hs, -⟩ := hE.comp
   have hnd := nodup_of_checked hW
   obtain ⟨htf, -, hpa, -⟩ := fnOf_spec hE.fnOf
-  have hl : hoistFn (((sigTable X.W.p)[X.tf.core.name]?).map (·.1) |>.getD 0) X.pf.fn = .ok X.l := by
+  have hl : hoistFn (((sigTable X.W.p)[X.tf.core.id]?).map (·.1) |>.getD 0) X.pf.fn = .ok X.l := by
     rw [sigTable_self hnd htf]; exact hE.hoist
   obtain ⟨-, hoff⟩ := code_table hp hWp hW hs hpa hl
   obtain ⟨hp', he, -⟩ := hX.code ho
@@ -203,14 +203,14 @@ theorem fin_next_loop (hX : X.Ok) (hlp : X.W.core.loop X.f = true) {k : Tree}
 /-- **A loop helper's closing call, tracked**: entered, the next iteration's run returns for this
 frame (the instance's run done); not entered, the path goes on to the return. -/
 theorem ts_loop (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterStmt) {h : List LHint}
-    {callee : String} {nfp entry oc one : Cell} {args : List Cell} {consts : List (ℕ × ℕ × ℕ)}
+    {callee : FnId} {nfp entry oc one : Cell} {args : List Cell} {consts : List (ℕ × ℕ × ℕ)}
     (hmem : callee ∈ loopNexts X.pf.fn.body) :
-    X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.loopNext h callee nfp entry oc one args consts) := by
+    X.TS ck X.Fin (X.f ≠ 1) (X.f = 1) (.loopNext h callee nfp entry oc one args consts) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1 hF2
     hex hsl _
   obtain ⟨st1, cv, as1, st2, hnh, h1, hrn, h2, hcin, hal, rfl, hargsOk, hnfpS, honeS, h0S, h1S, hocS, hbdS⟩ :=
     loop_parse hc
-  obtain ⟨rfl, hlpX⟩ : callee = X.tf.core.name ∧ X.tf.core.loop = true := by
+  obtain ⟨rfl, hlpX⟩ : callee = X.tf.core.id ∧ X.tf.core.loop = true := by
     have hl := hE.loopOk
     simp only [loopB, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hl
     exact hl.2 callee hmem
@@ -476,7 +476,7 @@ theorem ts_loop (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
     obtain ⟨nJ, pcJ, fpJ, aJ, TSJ, hretJ, hpost⟩ := hE.kids _ _ J hkk hJ hJt hJfp'
       ⟨X.f, σ', bufs', kids', rfl⟩ (X.pre ++ X.stepsOf en1) (X.pops ++ X.popsOf en1)
       hpid ⟨post1, by rw [hJt]; exact hplace⟩ ⟨post2, by rw [hJt]; exact hpplace⟩ a3 hpreJ
-    have hkret' : X.f ≠ "main" := hkret
+    have hkret' : X.f ≠ 1 := hkret
     simp only [hJn, hkret', ↓reduceIte] at hretJ
     rw [hJk, show retRegs X.L (addressOfIndex kfp) = some r from hkr.1] at hretJ
     rw [hJn, hJk] at TSJ

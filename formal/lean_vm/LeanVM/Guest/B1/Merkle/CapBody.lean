@@ -19,7 +19,7 @@ public import LeanVM.Guest.Pack.P61.Core
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_merkle_cap__L»
 import LeanVM.Compiler.KernelLit
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 namespace LeanVM.Guest.B1
 

@@ -83,7 +83,7 @@ theorem opOK_instOf {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed
       (instOf W tf pf fp hdr σ es).tc d → ¬ (instOf W tf pf fp hdr σ es).tc p)
     (tinj : ∀ t ∈ Stmt.tmpsList tf.core.body, ∀ t' ∈ Stmt.tmpsList tf.core.body, ∀ n,
       cellP pf.locs t = some n → cellP pf.locs t' = some n → t = t') :
-    OpOK (World.cplSite W tf.core.name) (instOf W tf pf fp hdr σ es)
+    OpOK (World.cplSite W tf.core.id) (instOf W tf pf fp hdr σ es)
       (fun σ' Ψ kh => AgOf W tf fp σ' es kfps hdr ⟨patchT (instOf W tf pf fp hdr σ es) Ψ σ', kh⟩
         pf.fn.frameSize) (calls es) := by
   set I := instOf W tf pf fp hdr σ es with hI

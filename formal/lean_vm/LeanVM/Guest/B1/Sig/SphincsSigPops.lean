@@ -13,7 +13,7 @@ public import LeanVM.Guest.Hints
 import LeanVM.Protocol.Verifier.Load
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # A leanSPHINCS signature's pops are its hints

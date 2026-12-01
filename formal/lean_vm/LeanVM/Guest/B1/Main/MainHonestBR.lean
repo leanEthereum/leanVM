@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Main.MainHonestB
 public import LeanVM.Guest.B1.Main.MainAtR
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `main` on an honest run, its callees' predicates of the memory
@@ -63,71 +64,71 @@ def MainPreds.withPops (p : MainPreds) (q : MainPops) : MainPredsR :=
     fun rd t => p.Pd t ∧ t.pops coreProgram rd = q.pd rd, fun rd t => p.T5 t ∧ SameStreams (t.pops coreProgram rd) (q.p5 rd),
     fun rd t => p.Pa t ∧ t.pops coreProgram rd = q.pa rd, fun _ _ => True⟩
 
-variable (fs : String → ℕ) (cert : String → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- **`main`'s callees within their bounds `b`, by trees of `p`'s predicates of the memory.** -/
-structure MainGoalsTBR (SB SK : String → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
-  clx : CompleteAtDTBR fs cert 23 "claim_list_digest" (hLmain fs fp seed s w)
-    [(hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx]
-    (Returns (B1.Digest.digestCells (hm fs fp seed s w).xd)) p.Px b.Bx
-  cls : CompleteAtDTBR fs cert 23 "claim_list_digest" (hLmain fs fp seed s w)
-    [(hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls]
-    (Returns (B1.Digest.digestCells (hm fs fp seed s w).sd)) p.Ps b.Bs
-  l1 : (hm fs fp seed s w).nxd ≠ 0 →
-    CompleteAtDTBR fs cert 20 name% «main_loop0» (hLmain fs fp seed s w)
-      [1, gen ^ (hm fs fp seed s w).nxd, (hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx] (Returns []) p.P0
-      ((hm fs fp seed s w).nxd * iterK fs SK name% «main_loop0» + fs name% «main_loop0»)
-  l2 : (hm fs fp seed s w).nsd ≠ 0 →
-    CompleteAtDTBR fs cert 20 name% «main_loop1» (hLmain fs fp seed s w)
-      [1, gen ^ (hm fs fp seed s w).nsd, (hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls] (Returns []) p.P1
-      ((hm fs fp seed s w).nsd * iterK fs SK name% «main_loop1» + fs name% «main_loop1»)
-  l3 : (hm fs fp seed s w).nrx ≠ 0 →
-    CompleteAtDTBR fs cert 23 name% «main_loop2» (hLmain fs fp seed s w)
-      ([1, gen ^ (hm fs fp seed s w).nrx, gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
-        (hm fs fp seed s w).a117, (hm fs fp seed s w).a77] ++ lxTagWords) (Returns []) p.P2
-      ((hm fs fp seed s w).nrx * iterK fs SK name% «main_loop2» + fs name% «main_loop2»)
-  l4 : (hm fs fp seed s w).nrs ≠ 0 →
-    CompleteAtDTBR fs cert 23 name% «main_loop3» (hLmain fs fp seed s w)
-      [1, gen ^ (hm fs fp seed s w).nrs, gen ^ ((hm fs fp seed s w).nls + (hm fs fp seed s w).nsd),
-        (hm fs fp seed s w).a117 * gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
-        gen ^ (hm fs fp seed s w).nrx, (hm fs fp seed s w).a80, (hm fs fp seed s w).a119] (Returns []) p.P3
-      ((hm fs fp seed s w).nrs * iterK fs SK name% «main_loop3» + fs name% «main_loop3»)
-  dv : (hm fs fp seed s w).nd = 1 →
-    CompleteAtDTBR fs cert 20 "da_verify" (hLmain fs fp seed s w) [(hm fs fp seed s w).a119]
-      (Returns (hm fs fp seed s w).daR) p.Pd b.Bd
-  l5 : (hm fs fp seed s w).nc ≠ 0 →
-    CompleteAtDTBR fs cert 23 name% «main_loop4» (hLmain fs fp seed s w)
-      [1, gen ^ (hm fs fp seed s w).nc, (hm fs fp seed s w).a409, (hm fs fp seed s w).a77,
-        (hm fs fp seed s w).a117, gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
-        (hm fs fp seed s w).a80,
-        (hm fs fp seed s w).a117 * gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
-        gen ^ ((hm fs fp seed s w).nls + (hm fs fp seed s w).nsd),
-        (hm fs fp seed s w).a406, (hm fs fp seed s w).aDa,
-        (digestHalves (hm fs fp seed s w).seed).1, (digestHalves (hm fs fp seed s w).seed).2,
-        (hm fs fp seed s w).a394, (hm fs fp seed s w).et, (hm fs fp seed s w).a400] (Returns []) p.P5 b.B5
-  ag : (hm fs fp seed s w).nc ≠ 0 →
-    CompleteAtDTBR fs cert 20 "aggregate_claims" (hLmain fs fp seed s w)
-      [gen ^ (hm fs fp seed s w).nc, (hm fs fp seed s w).a394, (hm fs fp seed s w).a400,
-        (hm fs fp seed s w).a406, (hm fs fp seed s w).a417,
-          (hm fs fp seed s w).et * word 133823759239872512 0] (Returns []) p.Pa b.Ba
-  st : CompleteAtDTBR fs cert 20 "statement_digest" (hLmain fs fp seed s w)
-    [(digestHalves (hm fs fp seed s w).seed).1, (digestHalves (hm fs fp seed s w).seed).2,
-      (digestHalves (hm fs fp seed s w).xd).1, (digestHalves (hm fs fp seed s w).xd).2,
-      (digestHalves (hm fs fp seed s w).sd).1, (digestHalves (hm fs fp seed s w).sd).2,
-      (digestHalves (hm fs fp seed s w).dap).1, (digestHalves (hm fs fp seed s w).dap).2,
-      (hm fs fp seed s w).a417] (Returns (B1.Digest.digestCells (hm fs fp seed s w).sdg)) p.Pst
-    (SB "statement_digest")
+structure MainGoalsTBR (SB SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
+  clx : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
+    [(hm fs fp iv s w).a77, gen ^ (hm fs fp iv s w).nlx]
+    (Returns (digestCells (hm fs fp iv s w).xd)) p.Px b.Bx
+  cls : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
+    [(hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls]
+    (Returns (digestCells (hm fs fp iv s w).sd)) p.Ps b.Bs
+  l1 : (hm fs fp iv s w).nxd ≠ 0 →
+    CompleteAtDTBR fs cert 20 fn_idx% «main_loop0» (hLmain fs fp iv s w)
+      [1, gen ^ (hm fs fp iv s w).nxd, (hm fs fp iv s w).a77, gen ^ (hm fs fp iv s w).nlx] (Returns []) p.P0
+      ((hm fs fp iv s w).nxd * iterK fs SK fn_idx% «main_loop0» + fs fn_idx% «main_loop0»)
+  l2 : (hm fs fp iv s w).nsd ≠ 0 →
+    CompleteAtDTBR fs cert 20 fn_idx% «main_loop1» (hLmain fs fp iv s w)
+      [1, gen ^ (hm fs fp iv s w).nsd, (hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls] (Returns []) p.P1
+      ((hm fs fp iv s w).nsd * iterK fs SK fn_idx% «main_loop1» + fs fn_idx% «main_loop1»)
+  l3 : (hm fs fp iv s w).nrx ≠ 0 →
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop2» (hLmain fs fp iv s w)
+      ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+        (hm fs fp iv s w).a117, (hm fs fp iv s w).a77] ++ lxTagWords) (Returns []) p.P2
+      ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)
+  l4 : (hm fs fp iv s w).nrs ≠ 0 →
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
+      [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
+        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+        gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).a119] (Returns []) p.P3
+      ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
+  dv : (hm fs fp iv s w).nd = 1 →
+    CompleteAtDTBR fs cert 20 fn_idx% «da_verify» (hLmain fs fp iv s w) [(hm fs fp iv s w).a119]
+      (Returns (hm fs fp iv s w).daR) p.Pd b.Bd
+  l5 : (hm fs fp iv s w).nc ≠ 0 →
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
+      [1, gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a409, (hm fs fp iv s w).a77,
+        (hm fs fp iv s w).a117, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+        (hm fs fp iv s w).a80,
+        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+        gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
+        (hm fs fp iv s w).a406, (hm fs fp iv s w).aDa,
+        (digestHalves (hm fs fp iv s w).iv).1, (digestHalves (hm fs fp iv s w).iv).2,
+        (hm fs fp iv s w).a394, (hm fs fp iv s w).et, (hm fs fp iv s w).a400] (Returns []) p.P5 b.B5
+  ag : (hm fs fp iv s w).nc ≠ 0 →
+    CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
+      [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
+        (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
+          (hm fs fp iv s w).et * word 133823759239872512 0] (Returns []) p.Pa b.Ba
+  st : CompleteAtDTBR fs cert 20 fn_idx% «statement_digest» (hLmain fs fp iv s w)
+    [(digestHalves (hm fs fp iv s w).iv).1, (digestHalves (hm fs fp iv s w).iv).2,
+      (digestHalves (hm fs fp iv s w).xd).1, (digestHalves (hm fs fp iv s w).xd).2,
+      (digestHalves (hm fs fp iv s w).sd).1, (digestHalves (hm fs fp iv s w).sd).2,
+      (digestHalves (hm fs fp iv s w).dap).1, (digestHalves (hm fs fp iv s w).dap).2,
+      (hm fs fp iv s w).a417] (Returns (digestCells (hm fs fp iv s w).sdg)) p.Pst
+    (SB fn_idx% «statement_digest»)
 
-variable {fs cert fp seed s w}
+variable {fs cert fp iv s w}
 
 /-- **`main`'s callees within their bounds, by trees of their predicates of the memory.** -/
-theorem mainKidsDTBR {SB SK : String → ℕ} {p : MainPredsR} {b : MainBs}
-    (hT : MainGoalsTBR fs cert fp seed s w SB SK p b) :
-    KidsDTBR fs cert 23 (mKids (hm fs fp seed s w) (hLmain fs fp seed s w))
-      (mTsR (hm fs fp seed s w) p) (mBs fs SB SK (hm fs fp seed s w) b) := by
+theorem mainKidsDTBR {SB SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
+    (hT : MainGoalsTBR fs cert fp iv s w SB SK p b) :
+    KidsDTBR fs cert 23 (mKids (hm fs fp iv s w) (hLmain fs fp iv s w))
+      (mTsR (hm fs fp iv s w) p) (mBs fs SB SK (hm fs fp iv s w) b) := by
   unfold mKids mTsR mBs
-  by_cases hnd : (hm fs fp seed s w).nd = 1 <;> by_cases hnc : (hm fs fp seed s w).nc = 0 <;>
+  by_cases hnd : (hm fs fp iv s w).nd = 1 <;> by_cases hnc : (hm fs fp iv s w).nc = 0 <;>
     simp only [hnd, hnc, ↓reduceIte]
   · exact ⟨fun _ => hT.clx.lowMono (by norm_num), fun _ => hT.cls.lowMono (by norm_num),
       fun ht => (hT.l1 (of_decide_eq_true ht)).lowMono (by norm_num),
@@ -156,21 +157,21 @@ variable {bytecode : List K}
 
 /-- **`main` at `fp` on the honest run within its words**, its callees' trees satisfying `p`'s predicates of the
 memory. -/
-theorem main_honest_relAtInTBR {SB SK : String → ℕ} {p : MainPredsR} {b : MainBs}
-    (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode seed s w) (hl : GuestLimits s w)
-    (hT : MainGoalsTBR fs cert fp seed s w SB SK p b) :
+theorem main_honest_relAtInTBR {SB SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
+    (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
+    (hT : MainGoalsTBR fs cert fp iv s w SB SK p b) :
     ∃ (n : ℕ) (L : B1.Main.Layout),
-      n ≤ mainBH fs SB SK (hData seed s w) (hm fs fp seed s w) (hLmain fs fp seed s w) b ∧
-      Within L fp n ∧ (∀ q ∈ L, fp + fs "main" ≤ q.1) ∧ DisjL L ∧
-      (∀ q ∈ hLmain fs fp seed s w, q ∈ L) ∧
+      n ≤ mainBH fs SB SK (hData iv s w) (hm fs fp iv s w) (hLmain fs fp iv s w) b ∧
+      Within L fp n ∧ (∀ q ∈ L, fp + fs fn_idx% «main» ≤ q.1) ∧ DisjL L ∧
+      (∀ q ∈ hLmain fs fp iv s w, q ∈ L) ∧
       ∀ rd, LowDef 23 rd → B1.Main.MemL rd L →
-        LoadHolds rd 1 0 (digestHalves (statementDigest seed s)).1 →
-        LoadHolds rd gen 0 (digestHalves (statementDigest seed s)).2 →
-        RelAtInT coreProgram fs cert rd (fun i => i < 2) (fun _ => False) fp n "main" [] []
-          (fun t => ∃ σ bufs ks, t = .node "main" σ bufs ks ∧ MVals rd σ (hm fs fp seed s w) ∧
-            KidsT (mCalls σ (hm fs fp seed s w)) ((fun _ => True) :: mTsR (hm fs fp seed s w) p rd) ks ∧
-            calls (mEvs σ) = mCalls σ (hm fs fp seed s w) ∧ bufs = mSizes (hData seed s w)) :=
-  main_relAtInTBR fs cert fp (hData seed s w) (hOwn seed s w)
+        LoadHolds rd 1 0 (digestHalves (statementDigest iv s)).1 →
+        LoadHolds rd gen 0 (digestHalves (statementDigest iv s)).2 →
+        RelAtInT coreProgram fs cert rd (fun i => i < 2) (fun _ => False) fp n fn_idx% «main» [] []
+          (fun t => ∃ σ bufs ks, t = .node fn_idx% «main» σ bufs ks ∧ MVals rd σ (hm fs fp iv s w) ∧
+            KidsT (mCalls σ (hm fs fp iv s w)) ((fun _ => True) :: mTsR (hm fs fp iv s w) p rd) ks ∧
+            calls (mEvs σ) = mCalls σ (hm fs fp iv s w) ∧ bufs = mSizes (hData iv s w)) :=
+  main_relAtInTBR fs cert fp (hData iv s w) (hOwn iv s w)
     (hOwn_fit (log2_of_length hbl) hr (freshShaped_of hbl hr)) (hData_bounds hl fs fp) _ _
     (mainKidsDTBR hT)
     (fun rd hM h0 h1 => hMainMem (log2_of_length hbl) hr (freshShaped_of hbl hr) hl fs fp rd hM h0 h1)

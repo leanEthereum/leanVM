@@ -79,6 +79,15 @@ rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
 name = "LeanVM"
 globs = ["LeanVM.*"]
 
+# `nat_hex%` and `data%` (`LeanVM/Guest/Packed/NatLit.lean`, `LeanVM/Guest/DataLit.lean`), compiled
+# to native libraries that every module importing them loads, so that the interpreter does not read
+# the certificates' literals. After `LeanVM`, whose glob also matches them: Lake resolves a module to
+# the last library that has it.
+[[lean_lib]]
+name = "Literals"
+roots = ["LeanVM.Guest.Packed.NatLit", "LeanVM.Guest.DataLit"]
+precompileModules = true
+
 [[lean_lib]]
 # Tests deliberately load full module bodies for kernel evaluation and axiom inspection.
 name = "LeanVMTests"
@@ -117,8 +126,8 @@ name = "guest-run"
 root = "GuestRun"
 srcDir = "cli"
 
-# The Rust vectors' costly checks, compiled (cli/NodeVectors.lean): the guest's seed against the
-# statement's `deployedSeed guest`, and the DA vector digests; CI runs it after `lake test`.
+# The Rust vectors' costly checks, compiled (cli/NodeVectors.lean): the guest's IV against the
+# statement's `deployedIv guest`, and the DA vector digests; CI runs it after `lake test`.
 [[lean_exe]]
 name = "node-vectors"
 root = "NodeVectors"

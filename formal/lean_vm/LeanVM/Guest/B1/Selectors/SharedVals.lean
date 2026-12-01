@@ -118,7 +118,7 @@ def ssS : List Stmt := [
     .atom (.const (.n (val% «shared_selector_tables» "s8#0")) (word 1 0)),
     .atom (.add (.n (val% «shared_selector_tables» "s8#1")) (.n (val% «shared_selector_tables» "s8#0")) (.n (val% «shared_selector_tables» "q_g@4"))),
     .atom (.const (.n (val% «shared_selector_tables» "s8#2")) (word 1 0)),
-    .callIf (.n (val% «shared_selector_tables» "s8#1")) name% «shared_selector_tables_loop0» [.n (val% «shared_selector_tables» "s8#2"), .n (val% «shared_selector_tables» "q_g@4"), .n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"), .n (val% «shared_selector_tables» "g_tab"),
+    .callIf (.n (val% «shared_selector_tables» "s8#1")) fn_idx% «shared_selector_tables_loop0» [.n (val% «shared_selector_tables» "s8#2"), .n (val% «shared_selector_tables» "q_g@4"), .n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"), .n (val% «shared_selector_tables» "g_tab"),
         .n (val% «shared_selector_tables» "gsq_hi")],
     .atom (.mul (.n (val% «shared_selector_tables» "q16~0")) (.n (val% «shared_selector_tables» "q4")) (.n (val% «shared_selector_tables» "q4"))),
     .atom (.mul (.n (val% «shared_selector_tables» "q16")) (.n (val% «shared_selector_tables» "q16~0")) (.n (val% «shared_selector_tables» "q16~0"))),
@@ -130,7 +130,7 @@ def ssS : List Stmt := [
     .atom (.mul (.n (val% «shared_selector_tables» "done~6")) (.n (val% «shared_selector_tables» "gsq_hi")) (.n (val% «shared_selector_tables» "q4")))]
 
 /-- The body's dispatch. -/
-def ssDispV : Stmt := .dispatch (.n (val% «shared_selector_tables» "r_g")) ["sel_partial_nibble__L0", "sel_partial_nibble__L1", "sel_partial_nibble__L2", "sel_partial_nibble__L3"] [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")] [.n (val% «shared_selector_tables» "done")]
+def ssDispV : Stmt := .dispatch (.n (val% «shared_selector_tables» "r_g")) [fn_idx% «sel_partial_nibble__L0», fn_idx% «sel_partial_nibble__L1», fn_idx% «sel_partial_nibble__L2», fn_idx% «sel_partial_nibble__L3»] [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")] [.n (val% «shared_selector_tables» "done")]
 
 theorem ssPre_eq_disp : ssPre = ssS ++ [ssDispV] := rfl
 

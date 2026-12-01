@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Common.Basic
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Multilinear primitives: meanings (TRIAGE G #25-29)
@@ -53,25 +54,25 @@ def MeaningEqPrefixRun (n : ℕ) (rd : Reader) : List E → List E → Prop
   | [chain, seed, a, b1], rets => EqPrefix rd chain seed a b1 n ∧ rets = [0]
   | _, _ => False
 
-/-- The specializations' names, `eq_prefix_run__L{n}`, `n ≤ 40` (`eq_prefix_chain`'s dispatch
-list; a name built by `++ toString` does not reduce in a `module`'s kernel). -/
-def eqPrefixRunNames : List String :=
-    ["eq_prefix_run__L0", "eq_prefix_run__L1", "eq_prefix_run__L2", "eq_prefix_run__L3",
-      "eq_prefix_run__L4", "eq_prefix_run__L5", "eq_prefix_run__L6", "eq_prefix_run__L7",
-      "eq_prefix_run__L8", "eq_prefix_run__L9", "eq_prefix_run__L10", "eq_prefix_run__L11",
-      "eq_prefix_run__L12", "eq_prefix_run__L13", "eq_prefix_run__L14", "eq_prefix_run__L15",
-      "eq_prefix_run__L16", "eq_prefix_run__L17", "eq_prefix_run__L18", "eq_prefix_run__L19",
-      "eq_prefix_run__L20", "eq_prefix_run__L21", "eq_prefix_run__L22", "eq_prefix_run__L23",
-      "eq_prefix_run__L24", "eq_prefix_run__L25", "eq_prefix_run__L26", "eq_prefix_run__L27",
-      "eq_prefix_run__L28", "eq_prefix_run__L29", "eq_prefix_run__L30", "eq_prefix_run__L31",
-      "eq_prefix_run__L32", "eq_prefix_run__L33", "eq_prefix_run__L34", "eq_prefix_run__L35",
-      "eq_prefix_run__L36", "eq_prefix_run__L37", "eq_prefix_run__L38", "eq_prefix_run__L39",
-      "eq_prefix_run__L40"]
+/-- The specializations' indices, `eq_prefix_run__L{n}`, `n ≤ 40` (`eq_prefix_chain`'s dispatch
+list). -/
+def eqPrefixRunNames : List FnId :=
+    [fn_idx% «eq_prefix_run__L0», fn_idx% «eq_prefix_run__L1», fn_idx% «eq_prefix_run__L2», fn_idx% «eq_prefix_run__L3»,
+      fn_idx% «eq_prefix_run__L4», fn_idx% «eq_prefix_run__L5», fn_idx% «eq_prefix_run__L6», fn_idx% «eq_prefix_run__L7»,
+      fn_idx% «eq_prefix_run__L8», fn_idx% «eq_prefix_run__L9», fn_idx% «eq_prefix_run__L10», fn_idx% «eq_prefix_run__L11»,
+      fn_idx% «eq_prefix_run__L12», fn_idx% «eq_prefix_run__L13», fn_idx% «eq_prefix_run__L14», fn_idx% «eq_prefix_run__L15»,
+      fn_idx% «eq_prefix_run__L16», fn_idx% «eq_prefix_run__L17», fn_idx% «eq_prefix_run__L18», fn_idx% «eq_prefix_run__L19»,
+      fn_idx% «eq_prefix_run__L20», fn_idx% «eq_prefix_run__L21», fn_idx% «eq_prefix_run__L22», fn_idx% «eq_prefix_run__L23»,
+      fn_idx% «eq_prefix_run__L24», fn_idx% «eq_prefix_run__L25», fn_idx% «eq_prefix_run__L26», fn_idx% «eq_prefix_run__L27»,
+      fn_idx% «eq_prefix_run__L28», fn_idx% «eq_prefix_run__L29», fn_idx% «eq_prefix_run__L30», fn_idx% «eq_prefix_run__L31»,
+      fn_idx% «eq_prefix_run__L32», fn_idx% «eq_prefix_run__L33», fn_idx% «eq_prefix_run__L34», fn_idx% «eq_prefix_run__L35»,
+      fn_idx% «eq_prefix_run__L36», fn_idx% «eq_prefix_run__L37», fn_idx% «eq_prefix_run__L38», fn_idx% «eq_prefix_run__L39»,
+      fn_idx% «eq_prefix_run__L40»]
 
 /-- `eq_prefix_run__L{n}`'s core IR is its meaning, `n ≤ 40`. -/
 def eq_prefix_run_SpecP (P : Program) : Prop :=
   ∀ n ≤ 40, ∀ (rd : Reader) (args rets : List E),
-    P.Rel rd (eqPrefixRunNames.getD n "") args rets ↔
+    P.Rel rd (eqPrefixRunNames.getD n 0) args rets ↔
       MeaningEqPrefixRun n rd args rets
 
 /-- **`eq_prefix_chain(chain, seed, a, b1, count_g)`**: `count_g = g^n` with `n < 41`
@@ -85,7 +86,7 @@ def MeaningEqPrefixChain (rd : Reader) : List E → List E → Prop
 /-- `eq_prefix_chain`'s core IR is its meaning. -/
 def eq_prefix_chain_SpecP (P : Program) : Prop :=
   ∀ (rd : Reader) (args rets : List E),
-    P.Rel rd "eq_prefix_chain" args rets ↔ MeaningEqPrefixChain rd args rets
+    P.Rel rd fn_idx% «eq_prefix_chain» args rets ↔ MeaningEqPrefixChain rd args rets
 
 /-! ## `plus_one_run` (TRIAGE #27) -/
 
@@ -96,21 +97,21 @@ def MeaningPlusOneRun (n : ℕ) (rd : Reader) : List E → List E → Prop
   | _, _ => False
 
 /-- The specializations' names, `plus_one_run__L{n}`, `n ≤ 33`. -/
-def plusOneRunNames : List String :=
-    ["plus_one_run__L0", "plus_one_run__L1", "plus_one_run__L2", "plus_one_run__L3",
-      "plus_one_run__L4", "plus_one_run__L5", "plus_one_run__L6", "plus_one_run__L7",
-      "plus_one_run__L8", "plus_one_run__L9", "plus_one_run__L10", "plus_one_run__L11",
-      "plus_one_run__L12", "plus_one_run__L13", "plus_one_run__L14", "plus_one_run__L15",
-      "plus_one_run__L16", "plus_one_run__L17", "plus_one_run__L18", "plus_one_run__L19",
-      "plus_one_run__L20", "plus_one_run__L21", "plus_one_run__L22", "plus_one_run__L23",
-      "plus_one_run__L24", "plus_one_run__L25", "plus_one_run__L26", "plus_one_run__L27",
-      "plus_one_run__L28", "plus_one_run__L29", "plus_one_run__L30", "plus_one_run__L31",
-      "plus_one_run__L32", "plus_one_run__L33"]
+def plusOneRunNames : List FnId :=
+    [fn_idx% «plus_one_run__L0», fn_idx% «plus_one_run__L1», fn_idx% «plus_one_run__L2», fn_idx% «plus_one_run__L3»,
+      fn_idx% «plus_one_run__L4», fn_idx% «plus_one_run__L5», fn_idx% «plus_one_run__L6», fn_idx% «plus_one_run__L7»,
+      fn_idx% «plus_one_run__L8», fn_idx% «plus_one_run__L9», fn_idx% «plus_one_run__L10», fn_idx% «plus_one_run__L11»,
+      fn_idx% «plus_one_run__L12», fn_idx% «plus_one_run__L13», fn_idx% «plus_one_run__L14», fn_idx% «plus_one_run__L15»,
+      fn_idx% «plus_one_run__L16», fn_idx% «plus_one_run__L17», fn_idx% «plus_one_run__L18», fn_idx% «plus_one_run__L19»,
+      fn_idx% «plus_one_run__L20», fn_idx% «plus_one_run__L21», fn_idx% «plus_one_run__L22», fn_idx% «plus_one_run__L23»,
+      fn_idx% «plus_one_run__L24», fn_idx% «plus_one_run__L25», fn_idx% «plus_one_run__L26», fn_idx% «plus_one_run__L27»,
+      fn_idx% «plus_one_run__L28», fn_idx% «plus_one_run__L29», fn_idx% «plus_one_run__L30», fn_idx% «plus_one_run__L31»,
+      fn_idx% «plus_one_run__L32», fn_idx% «plus_one_run__L33»]
 
 /-- `plus_one_run__L{n}`'s core IR is its meaning, `n ≤ 33`. -/
 def plus_one_run_SpecP (P : Program) : Prop :=
   ∀ n ≤ 33, ∀ (rd : Reader) (args rets : List E),
-    P.Rel rd (plusOneRunNames.getD n "") args rets ↔
+    P.Rel rd (plusOneRunNames.getD n 0) args rets ↔
       MeaningPlusOneRun n rd args rets
 
 /-! ## `rs_eq_run` (TRIAGE #28) -/
@@ -132,14 +133,14 @@ def MeaningRsEqRows (n : ℕ) (rd : Reader) : List E → List E → Prop
   | _, _ => False
 
 /-- The specializations' names, `rs_eq_rows__L{n}`, `n ≤ 8` (`RS_CHUNK = 8`). -/
-def rsEqRowsNames : List String :=
-  ["rs_eq_rows__L0", "rs_eq_rows__L1", "rs_eq_rows__L2", "rs_eq_rows__L3", "rs_eq_rows__L4",
-    "rs_eq_rows__L5", "rs_eq_rows__L6", "rs_eq_rows__L7", "rs_eq_rows__L8"]
+def rsEqRowsNames : List FnId :=
+  [fn_idx% «rs_eq_rows__L0», fn_idx% «rs_eq_rows__L1», fn_idx% «rs_eq_rows__L2», fn_idx% «rs_eq_rows__L3», fn_idx% «rs_eq_rows__L4»,
+    fn_idx% «rs_eq_rows__L5», fn_idx% «rs_eq_rows__L6», fn_idx% «rs_eq_rows__L7», fn_idx% «rs_eq_rows__L8»]
 
 /-- `rs_eq_rows__L{n}`'s core IR is its meaning, `n ≤ 8`. -/
 def rs_eq_rows_SpecP (P : Program) : Prop :=
   ∀ n ≤ 8, ∀ (rd : Reader) (args rets : List E),
-    P.Rel rd (rsEqRowsNames.getD n "") args rets ↔ MeaningRsEqRows n rd args rets
+    P.Rel rd (rsEqRowsNames.getD n 0) args rets ↔ MeaningRsEqRows n rd args rets
 
 /-- **`rs_eq_run(z_vals, point1, count_g)`**:
 `count_g = g^count`, `count < 64`; the words `zs`, `ps` at `z_vals`, `point1` below `count`; its own
@@ -168,9 +169,9 @@ def MeaningFoldFinalMsg (n : ℕ) (rd : Reader) : List E → List E → Prop
   | _, _ => False
 
 /-- The specializations' names, `fold_final_msg__L{n}`, `2 ≤ n ≤ 5`. -/
-def foldFinalMsgNames : List (String × ℕ) :=
-  [("fold_final_msg__L2", 2), ("fold_final_msg__L3", 3), ("fold_final_msg__L4", 4),
-    ("fold_final_msg__L5", 5)]
+def foldFinalMsgNames : List (FnId × ℕ) :=
+  [(fn_idx% «fold_final_msg__L2», 2), (fn_idx% «fold_final_msg__L3», 3), (fn_idx% «fold_final_msg__L4», 4),
+    (fn_idx% «fold_final_msg__L5», 5)]
 
 /-- `fold_final_msg__L{n}`'s core IR is its meaning, `2 ≤ n ≤ 5`. -/
 def fold_final_msg_SpecP (P : Program) : Prop :=

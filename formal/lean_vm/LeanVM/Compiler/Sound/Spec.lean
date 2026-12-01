@@ -60,7 +60,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 
 section Obligations
 
-variable (C : CallRel) (U : String → List E → Prop) (rd : Reader) (σ : Val)
+variable (C : CallRel) (U : FnId → List E → Prop) (rd : Reader) (σ : Val)
 
 mutual
 /-- What the statements before a `match`, a `dispatch` or a call must establish, then `next`
@@ -161,10 +161,10 @@ def SharedIn (slots : Array KVal) (t : Tables) : Prop :=
 /-- What a function's code is given of the program around it: the layout's powers and its own
 entry, the jump tables, and the contracts of its callees in terms of the core call relation. -/
 structure PlaceEnv {κ : ℕ} (Γ : Site κ) (fp : K) (ctx : Ctx) (C : CallRel)
-    (U : String → List E → Prop) (slots : Array KVal) (B : ℕ) : Prop where
+    (U : FnId → List E → Prop) (slots : Array KVal) (B : ℕ) : Prop where
   pow : Γ.l.PowOk
   jt : JTHolds Γ.L Γ.l slots
-  self : Γ.l.entry.getD ctx.name 0 = Γ.pc0
+  self : Γ.l.entry.getD ctx.id 0 = Γ.pc0
   pcLt : Γ.pc0 + B < 2 ^ 128
   frameLt : Γ.frame < 2 ^ 128
   main : ctx.isMain = true → fp = 1
@@ -176,7 +176,7 @@ structure PlaceEnv {κ : ℕ} (Γ : Site κ) (fp : K) (ctx : Ctx) (C : CallRel)
     C g (frameWords Γ.L fp' 2 a) (frameWords Γ.L fp' (2 + a) r)
   /-- The function's own constant parameters (`LoopInfo.consts`) hold their words in their cells,
   or no call is asked for at all (`U` holds nowhere). -/
-  consts : (∀ x ∈ constsOf ctx.loops ctx.name, wd Γ.L fp (2 + x.1) = x.2) ∨ ∀ g a, ¬ U g a
+  consts : (∀ x ∈ constsOf ctx.loops ctx.id, wd Γ.L fp (2 + x.1) = x.2) ∨ ∀ g a, ¬ U g a
 
 /-- **Placement is sound** at one function: whenever `placeFn` succeeds, on any trace, a memory
 that has the meaning of the placed body at a frame (`PStmt.SemList`), with the program around as
@@ -184,19 +184,19 @@ that has the meaning of the placed body at a frame (`PStmt.SemList`), with the p
 places, and the parameters are the argument words. `kret` receives the return words where the
 body returns: the run went on from the frame's return registers (`kretP`), or the function is
 `main`. -/
-def PlaceFnSound (loops : Loops) (sigs : SMap (Nat × Nat)) (tables : Tables)
+def PlaceFnSound (loops : Loops) (sigs : FMap (Nat × Nat)) (tables : Tables)
     (tf : TracedFn) : Prop :=
   ∀ (pf : Placed) (tables' : Tables), placeFn loops sigs tables tf = .ok (pf, tables') →
-    ∀ {κ : ℕ} (Γ : Site κ) (fp : K) (C : CallRel) (U : String → List E → Prop)
+    ∀ {κ : ℕ} (Γ : Site κ) (fp : K) (C : CallRel) (U : FnId → List E → Prop)
       (slots : Array KVal) (N : Prop) (kj : E → E → Prop) (kretP : Prop) (khalt : E → E → Prop)
       (kret : List E → Prop),
       PlaceEnv Γ fp (ctxOf loops sigs tf) C U slots (blockSize pf.fn.body) →
-      FillsIn slots (blockFills tf.core.name pf.fn.body 0) → SharedIn slots tables' →
-      ((loops[tf.core.name]?).any (·.registered) = true →
+      FillsIn slots (blockFills tf.core.id pf.fn.body 0) → SharedIn slots tables' →
+      ((loops[tf.core.id]?).any (·.registered) = true →
         wd Γ.L fp (2 + (sigOf tf).1) = ofK fp) →
       PStmt.SemList Γ fp pf.fn.body 0 N kj kretP khalt →
       OblList C U Γ.L.read (valP Γ.L fp pf.locs) tf.core.body True →
-      (tf.core.name = "main" ∨ kretP → kret (frameWords Γ.L fp (2 + (sigOf tf).1) (sigOf tf).2)) →
+      (tf.core.id = 1 ∨ kretP → kret (frameWords Γ.L fp (2 + (sigOf tf).1) (sigOf tf).2)) →
       tf.core.params.map (valP Γ.L fp pf.locs) = frameWords Γ.L fp 2 (sigOf tf).1 ∧
         Stmt.HoldsList C Γ.L.read (valP Γ.L fp pf.locs) tf.core.body True kret
 
@@ -214,7 +214,7 @@ structure World (κ : ℕ) where
   logSize : ℕ
   hl : logSize ≤ maxLogBytecode
   L : MemoryImage κ
-  U : String → List E → Prop
+  U : FnId → List E → Prop
 
 namespace World
 
@@ -231,7 +231,7 @@ def prog : LeanIsaProgram := (assemble W.fns W.slots).program W.logSize W.hl
 def layout : Layout := layoutOf W.fns W.slots
 
 /-- A function's entry pc. -/
-def ent (g : String) : ℕ := W.layout.entry.getD g 0
+def ent (g : FnId) : ℕ := W.layout.entry.getD g 0
 
 /-- The core program. -/
 def core : Core.Program := W.p.map (·.core)
@@ -243,31 +243,31 @@ def placed : List Placed :=
   | .error _ => []
 
 /-- The places of a function's values. -/
-def locs (g : String) : VMap Loc :=
-  match W.placed.find? (·.fn.name == g) with
+def locs (g : FnId) : VMap Loc :=
+  match W.placed.find? (·.fn.id == g) with
   | some pf => pf.locs
   | none => {}
 
 /-- **The valuation of function `g` at frame `fp`**: every value is the word of its place. -/
-noncomputable def vf (g : String) (fp : K) : Val := valP W.L fp (W.locs g)
+noncomputable def vf (g : FnId) (fp : K) : Val := valP W.L fp (W.locs g)
 
 /-- A loop helper whose frames are reserved in one run. -/
-def registered (g : String) : Prop := ((loopTable W.p)[g]?).any (·.registered) = true
+def registered (g : FnId) : Prop := ((loopTable W.p)[g]?).any (·.registered) = true
 
 /-- **A function's precondition** at frame `fp`: it is a function other than `main`, the jump
 tables are written, a registered loop helper's frame holds its own pointer past its arguments,
 and what its callers are asked for holds of its argument words. -/
-def Pre (g : String) (fp : K) : Prop :=
-  g ≠ "main" ∧ JTHolds W.L W.layout W.slots ∧ ∃ tf ∈ W.p, tf.core.name = g ∧
+def Pre (g : FnId) (fp : K) : Prop :=
+  g ≠ 1 ∧ JTHolds W.L W.layout W.slots ∧ ∃ tf ∈ W.p, tf.core.id = g ∧
     (W.registered g → wd W.L fp (2 + (sigOf tf).1) = ofK fp) ∧
     W.U g (frameWords W.L fp 2 (sigOf tf).1)
 
 /-- **Function `g` was entered at frame `fp` on the run from `(g^0, 1)`**, on these argument and
 return words. -/
-def Entered (g : String) (fp : K) (args rets : List E) : Prop :=
+def Entered (g : FnId) (fp : K) (args rets : List E) : Prop :=
   InMem κ fp ∧ W.Pre g fp ∧
     Reach W.prog W.L ⟨addressOfIndex 0, 1⟩ ⟨addressOfIndex (W.ent g), fp⟩ ∧
-    ∃ tf ∈ W.p, tf.core.name = g ∧ args = frameWords W.L fp 2 (sigOf tf).1 ∧
+    ∃ tf ∈ W.p, tf.core.id = g ∧ args = frameWords W.L fp 2 (sigOf tf).1 ∧
       rets = frameWords W.L fp (2 + (sigOf tf).1) (sigOf tf).2
 
 /-- **The located call relation**: a callee runs at a frame entered on the run, its values the
@@ -276,23 +276,23 @@ noncomputable def C : CallRel := W.core.RelL W.L.read W.vf W.Entered
 
 /-- **The body of a function holds at frame `fp`** on the frame's argument and return words. -/
 def BodyHolds (tf : TracedFn) (fp : K) : Prop :=
-  tf.core.params.map (W.vf tf.core.name fp) = frameWords W.L fp 2 (sigOf tf).1 ∧
-    Stmt.HoldsList W.C W.L.read (W.vf tf.core.name fp) tf.core.body False
+  tf.core.params.map (W.vf tf.core.id fp) = frameWords W.L fp 2 (sigOf tf).1 ∧
+    Stmt.HoldsList W.C W.L.read (W.vf tf.core.id fp) tf.core.body False
       (fun rs => rs = frameWords W.L fp (2 + (sigOf tf).1) (sigOf tf).2)
 
 /-- **A function's postcondition** at frame `fp`: its body holds there and the frame was entered
 on the run. -/
-def Post (g : String) (fp : K) : Prop :=
-  ∃ tf ∈ W.p, tf.core.name = g ∧ W.BodyHolds tf fp ∧
+def Post (g : FnId) (fp : K) : Prop :=
+  ∃ tf ∈ W.p, tf.core.id = g ∧ W.BodyHolds tf fp ∧
     W.Entered g fp (frameWords W.L fp 2 (sigOf tf).1)
       (frameWords W.L fp (2 + (sigOf tf).1) (sigOf tf).2)
 
 /-- **A function's obligations**: at every frame where its precondition's `U` holds, its
 selectors are in range and its callees' `U` hold, each given what precedes it on its path. -/
 def Obligations (tf : TracedFn) : Prop :=
-  ∀ fp, (tf.core.name = "main" → fp = 1) →
-    W.U tf.core.name (frameWords W.L fp 2 (sigOf tf).1) →
-    OblList W.C W.U W.L.read (W.vf tf.core.name fp) tf.core.body True
+  ∀ fp, (tf.core.id = 1 → fp = 1) →
+    W.U tf.core.id (frameWords W.L fp 2 (sigOf tf).1) →
+    OblList W.C W.U W.L.read (W.vf tf.core.id fp) tf.core.body True
 
 /-- **The callers' preconditions carry the constant parameters**: the arguments of a function
 that its constant parameters (`constsOf`) name hold their words. -/
@@ -303,17 +303,17 @@ def ConstsIn : Prop :=
 from every function's contract for runs shorter than `n`. -/
 def FnSound (tf : TracedFn) : Prop :=
   ∀ n, (∀ g, FunSpecLtReached W.prog W.L n (W.ent g) (W.Pre g) (W.Post g)) →
-    FunSpecLtReached W.prog W.L (n + 1) (W.ent tf.core.name) (W.Pre tf.core.name)
-      (W.Post tf.core.name)
+    FunSpecLtReached W.prog W.L (n + 1) (W.ent tf.core.id) (W.Pre tf.core.id)
+      (W.Post tf.core.id)
 
 /-- **(c) The program is compiled correctly**: `main`'s core body holds at frame `1`. -/
-def MainHolds : Prop := ∃ tf ∈ W.p, tf.core.name = "main" ∧ W.BodyHolds tf 1
+def MainHolds : Prop := ∃ tf ∈ W.p, tf.core.id = 1 ∧ W.BodyHolds tf 1
 
 end World
 
 /-- **(a), placement, for every trace**: `placeFn` is sound whatever the trace (`placeSound`). -/
 def PlaceSoundStmt : Prop :=
-  ∀ (loops : Loops) (sigs : SMap (Nat × Nat)) (tables : Tables) (tf : TracedFn),
+  ∀ (loops : Loops) (sigs : FMap (Nat × Nat)) (tables : Tables) (tf : TracedFn),
     PlaceFnSound loops sigs tables tf
 
 /-- **(b), for every program**: every function other than `main` of a compiled program whose
@@ -321,13 +321,13 @@ obligations hold is compiled correctly, where the callers' preconditions carry t
 parameters. -/
 def FnSoundStmt : Prop :=
   ∀ {κ : ℕ} (W : World κ), W.Compiled → κ < 64 → W.ConstsIn → ∀ tf ∈ W.p,
-    tf.core.name ≠ "main" → W.Obligations tf → W.FnSound tf
+    tf.core.id ≠ 1 → W.Obligations tf → W.FnSound tf
 
 /-- **(c), for every program**: on a memory where a run of the compiled program from `(g^0, 1)`
 halts, every function's obligations holding, `main`'s core body holds at frame `1`. -/
 def ProgramSoundStmt : Prop :=
   ∀ {κ : ℕ} (W : World κ), W.Compiled → κ < 64 → (∀ tf ∈ W.p, W.Obligations tf) →
-    (∀ tf ∈ W.p, tf.core.name = "main" → W.U "main" (frameWords W.L 1 2 (sigOf tf).1)) →
+    (∀ tf ∈ W.p, tf.core.id = 1 → W.U 1 (frameWords W.L 1 2 (sigOf tf).1)) →
     ∀ k, Safe W.prog W.L k ⟨addressOfIndex 0, 1⟩ → W.MainHolds
 
 end

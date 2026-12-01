@@ -109,7 +109,7 @@ open LeanVM.Guest.B1 (LowDef)
 
 @[expose] public section
 
-variable {P : Core.Program} {fs : String → ℕ} {cert : String → V → ℕ} {H : Inst → ℕ → E × E}
+variable {P : Core.Program} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {H : Inst → ℕ → E × E}
   {C : Inst → List (ℕ × E)} {hdr : E × E}
 
 variable (P fs cert H C hdr) in

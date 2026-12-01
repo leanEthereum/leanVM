@@ -10,6 +10,7 @@ public import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStL
 public import LeanVM.Guest.CoreMode.Fam.LoopCtr
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The pack rounds' cursors
@@ -38,7 +39,7 @@ open LeanVM.Prover.Exec
 @[expose] public section
 
 /-- `keccak_layer__L{first}`'s eight-round loop (`rem = false`) or its remainder loop. -/
-def stLoop (first : ℕ) (rem : Bool) : String := if rem then remLoopName first else packLoopName first
+def stLoop (first : ℕ) (rem : Bool) : FnId := if rem then remLoopName first else packLoopName first
 
 /-- The words an iteration reads past its cursor. -/
 def stStep (rem : Bool) : ℕ := if rem then 2 else 16
@@ -49,7 +50,7 @@ def stArgs (o : ℕ) (rem : Bool) : List V :=
   else [.n (o + 788), .n (valf% «keccak_layer» "step_g"), .n (o + 783), .n (o + 781), .n (o + 782), .n (valf% «keccak_layer» "tabs")]
 
 /-- The layer's calls of its loops: at their arguments, returning nothing. -/
-def laySiteP (first : ℕ) (g : String) (args rets : List V) : Bool :=
+def laySiteP (first : ℕ) (g : FnId) (args rets : List V) : Bool :=
   [false, true].all fun rem ↦ g != stLoop first rem || (args == stArgs (layOff first) rem && rets == [])
 
 /-- **A loop's cursor in the layer's stream.** -/

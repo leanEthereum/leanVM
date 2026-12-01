@@ -580,7 +580,7 @@ def chainTied (cx : MCx) : List Nat → List (List (List PStmt)) → List Stmt �
 mutual
 /-- The jump tables a placed block reads, each its first slot and its entries: a fused dispatch's
 (each callee's entry), a chain's stages' (one arm each, an arm's first instruction). -/
-def tablesOf : List PStmt → List (Nat × List (Option String))
+def tablesOf : List PStmt → List (Nat × List (Option FnId))
   | [] => []
   | .dispatch _ callees _ _ _ _ _ first _ _ :: ss => (first, callees.map some) :: tablesOf ss
   | .ite _ _ _ _ zero _ _ _ nonzero :: ss => tablesOf zero ++ tablesOf nonzero ++ tablesOf ss
@@ -588,13 +588,13 @@ def tablesOf : List PStmt → List (Nat × List (Option String))
   | _ :: ss => tablesOf ss
 
 /-- The tables of a chain's stages, the first slots `fs`. -/
-def tablesStages : List Nat → List (List (List PStmt)) → List (Nat × List (Option String))
+def tablesStages : List Nat → List (List (List PStmt)) → List (Nat × List (Option FnId))
   | _, [] => []
   | fs, st :: sts =>
       (fs.headD 0, List.replicate st.length none) :: (tablesArms st ++ tablesStages fs.tail sts)
 
 /-- The tables of a stage's arms. -/
-def tablesArms : List (List PStmt) → List (Nat × List (Option String))
+def tablesArms : List (List PStmt) → List (Nat × List (Option FnId))
   | [] => []
   | a :: as => tablesOf a ++ tablesArms as
 end
@@ -794,13 +794,13 @@ end
 
 /-- A registered loop helper: its frames reserved in one run, its own pointer in the cell past
 its arguments. -/
-def registeredFn (tf : TracedFn) : Bool := isLoopName tf.core.name && tf.loop.1
+def registeredFn (tf : TracedFn) : Bool := tf.core.loop && tf.loop.1
 
 /-- The cells written when a function starts: its header and, but in `main`, its arguments
 (its caller's stores) and a registered loop helper's own pointer. -/
 def entryS (tf : TracedFn) : MSt :=
   let st : MSt := ({} : MSt).addRun 0 2
-  if tf.core.name == "main" then st
+  if tf.core.id == 1 then st
   else
     let st := st.addRun 2 tf.core.params.length
     if registeredFn tf then st.add (2 + tf.core.params.length) else st

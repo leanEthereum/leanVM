@@ -115,7 +115,7 @@ theorem noQuery_commitStack (μ r : ℕ) : NoQuery (commitStack μ r) := by
     | nil => trivial
     | cons level _ => trivial
 
-theorem noQuery_flatPre (c : BytecodeClaim) (bytecode : List K) (pi : Digest) : NoQuery (flatPre c bytecode pi) := by
+theorem noQuery_flatPre (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) : NoQuery (flatPre c bytecode pi) := by
   unfold flatPre
   refine NoQuery.bind (noQuery_of_nc (noCommit_readSizes bytecode)) fun ls ↦ ?_
   refine NoQuery.bind (noQuery_commitStack ls.1.stackLog ls.2) fun _ ↦ ?_
@@ -137,24 +137,24 @@ theorem queryStepsOf_require (c : Prop) [Decidable c] (st : VerifierProgramState
 /-! ## The child's steps are its opening's -/
 
 /-- **The child's query steps are its segments' stacked opening's.** -/
-def SegSteps {bytecode : List K} {seed : Digest} {c : Node.Child} (S : ChildSegs bytecode seed c) : Prop :=
-  Limits.queryStepsOf (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest seed c.statement))
-      (Coverage.childVerifierStart seed c) =
+def SegSteps {bytecode : List K} {iv : Digest256} {c : Node.Child} (S : ChildSegs bytecode iv c) : Prop :=
+  Limits.queryStepsOf (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest iv c.statement))
+      (Coverage.childVerifierStart iv c) =
     Limits.queryStepsOf (Whir.whirOpen S.layout.stackLog S.rate
       (batchTarget (stackClaims S.layout S.kc.1 S.rs.1 S.rs.2 S.ood) S.s7.squeeze.1))
       ⟨⟨S.s7.perm, [], none⟩, S.xsW, c.proof.openings, [(S.root, Whir.stackShape S.layout.stackLog S.rate)]⟩
 
 /-- **An honest child's run, in segments, its query steps its stacked opening's** (`child_segments`). -/
-theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (seed : Digest)
+theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv : Digest256)
     (c : Node.Child)
     (hmu : ∀ layout r, Verifier.announcedLayoutAndRate bytecode c.proof.stream = some (layout, r) →
       Coverage.minChildStackLog ≤ layout.stackLog)
-    (hvd : verifyDeferred bytecode seed (Node.statementDigest seed c.statement)
+    (hvd : verifyDeferred bytecode iv (Node.statementDigest iv c.statement)
       c.freshClaim c.proof = true)
     (hcaps : ∀ b ∈ Limits.queryStepsOf
-      (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest seed c.statement))
-      (Coverage.childVerifierStart seed c), Limits.OpeningsAgree b.1 b.2) :
-    ∃ S : ChildSegs bytecode seed c, SegSteps S := by
+      (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest iv c.statement))
+      (Coverage.childVerifierStart iv c), Limits.OpeningsAgree b.1 b.2) :
+    ∃ S : ChildSegs bytecode iv c, SegSteps S := by
   obtain ⟨q, stq, t, hpre, hop, ht1, ht2⟩ := accept_deferred hvd
   have hpre0 := hpre
   unfold flatPre at hpre
@@ -169,7 +169,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
     exact (List.append_cancel_right this).symm
   subst exs1
   have hann : Verifier.announcedLayoutAndRate bytecode c.proof.stream = some (L, r) :=
-    announced_eq (sp := ⟨keccakF1600 (seedInput seed (Node.statementDigest seed c.statement)), [],
+    announced_eq (sp := ⟨keccakF1600 (seedInput iv (Node.statementDigest iv c.statement)), [],
       none⟩) rfl hA
   have hmu20 : 20 ≤ L.stackLog := hmu L r hann
   obtain ⟨u, st2, hB, h⟩ := runId_bind_some h
@@ -224,14 +224,14 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
   have runW := runsWith_of_runId hcS hW ht1 ht2 (endsAny_whirOpen _ _ _ _ _ _ hW)
   -- the steps
   have hsteps : Limits.queryStepsOf
-      (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest seed c.statement))
-      (Coverage.childVerifierStart seed c) =
+      (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest iv c.statement))
+      (Coverage.childVerifierStart iv c) =
       Limits.queryStepsOf (Whir.whirOpen L.stackLog r
         (batchTarget (stackClaims L kc.1 rs.1 rs.2 ood) s7.squeeze.1))
         ⟨⟨s7.perm, [], none⟩, stream8, c.proof.openings, [(digestFromHalves (x0, x1),
           Whir.stackShape L.stackLog r)]⟩ := by
-    have e0 : Coverage.childVerifierStart seed c =
-        deferStart seed (Node.statementDigest seed c.statement) c.proof := rfl
+    have e0 : Coverage.childVerifierStart iv c =
+        deferStart iv (Node.statementDigest iv c.statement) c.proof := rfl
     have hvs := hop
     rw [e0, deferred_pre, queryStepsOf_bind _ _ _ _ _ hpre0,
       queryStepsOf_nil_of_nq _ ((noQuery_iff _).1 (noQuery_flatPre _ _ _)), List.nil_append]
@@ -262,21 +262,21 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
     hc2 ▸ runO, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _, runT, xsK, kc, _,
     runK, xsR, rs, s7, runR, hcl, stream8, w, _, _, runW,
     capsW, hacc, ?_, hann⟩, hsteps⟩
-  have h0 : c.proof.stream = (deferStart seed (Node.statementDigest seed c.statement)
+  have h0 : c.proof.stream = (deferStart iv (Node.statementDigest iv c.statement)
     c.proof).stream := rfl
   rw [h0, hxs1, hsB, hxsO, hxsB, hxsG, hxsT, hxsK, hxsR]
   simp only [List.append_assoc, List.cons_append, List.nil_append, sizeWords]
 
 /-- A child the deferring verifier accepts has an accepting run. -/
-theorem deferring_run {bytecode : List K} {seed : Digest} {c : Node.Child}
-    (hvd : verifyDeferred bytecode seed (Node.statementDigest seed c.statement)
+theorem deferring_run {bytecode : List K} {iv : Digest256} {c : Node.Child}
+    (hvd : verifyDeferred bytecode iv (Node.statementDigest iv c.statement)
       c.freshClaim c.proof = true) :
-    ∃ st', runId (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest seed c.statement))
-      (Coverage.childVerifierStart seed c) = some (true, st') := by
+    ∃ st', runId (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest iv c.statement))
+      (Coverage.childVerifierStart iv c) = some (true, st') := by
   obtain ⟨q, stq, t, hpre, hvs, -, -⟩ := accept_deferred hvd
   refine ⟨t, ?_⟩
-  have e0 : Coverage.childVerifierStart seed c =
-      deferStart seed (Node.statementDigest seed c.statement) c.proof := rfl
+  have e0 : Coverage.childVerifierStart iv c =
+      deferStart iv (Node.statementDigest iv c.statement) c.proof := rfl
   rw [e0, deferred_pre, run_bind, hpre]
   show runId ((verifyStackedOpening q.1.stackLog q.2.1 q.2.2).bind fun _ ↦ VerifierProgram.ret true) stq = _
   rw [run_bind, hvs]
@@ -284,9 +284,9 @@ theorem deferring_run {bytecode : List K} {seed : Digest} {c : Node.Child}
 
 /-- **The child's Merkle hints are its levels' `level_queries` entries**, stream by stream, level 0 first, on an
 honest run of its segments' stacked opening whose steps are its levels'. -/
-theorem child_merkle_sameStreams {bytecode : List K} {seed : Digest} {c : Node.Child}
-    (S : ChildSegs bytecode seed c) (hS : SegSteps S)
-    (hvd : verifyDeferred bytecode seed (Node.statementDigest seed c.statement)
+theorem child_merkle_sameStreams {bytecode : List K} {iv : Digest256} {c : Node.Child}
+    (S : ChildSegs bytecode iv c) (hS : SegSteps S)
+    (hvd : verifyDeferred bytecode iv (Node.statementDigest iv c.statement)
       c.freshClaim c.proof = true)
     {target : E} {w : Whir.WhirEnd} {cfg : List Whir.Level} {Ls : List Whir.LvAt}
     (hR : Whir.HonRun S.layout.stackLog S.rate target S.s7.perm S.root S.xsW c.proof.openings w cfg Ls)
@@ -296,7 +296,7 @@ theorem child_merkle_sameStreams {bytecode : List K} {seed : Digest} {c : Node.C
         Whir.lvSteps S.layout.stackLog 0 Ls) :
     SameStreams ((List.range (Whir.osCfgR (S.layout.stackLog - Whir.minOpenLog) (S.rate - 1)).levels.length).flatMap
         (Whir.lvPops Ls S.layout.stackLog S.rate))
-      (Hints.merkleHints true (Hints.childQueries bytecode seed c) c.proof.openings) := by
+      (Hints.merkleHints true (Hints.childQueries bytecode iv c) c.proof.openings) := by
   obtain ⟨st', hrun⟩ := deferring_run hvd
   subst ht
   rw [Whir.childMerkleHints_eq hrun, hS, hst]

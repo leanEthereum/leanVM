@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.WotsSound
-public import LeanVM.Guest.Pops
+public import LeanVM.Core.Pops
 
 /-!
 # The templates' pops

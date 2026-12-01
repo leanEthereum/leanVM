@@ -11,6 +11,7 @@ public import LeanVM.Guest.EndExecCoreFn
 public import LeanVM.Guest.CoreMode.Fn.log2_ceil_in_the_exponent.Data
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«log2_ceil_in_the_exponent__L»
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 
@@ -23,7 +24,7 @@ public section
 /-! ## `log2_ceil_in_the_exponent`'s `g_N` -/
 
 /-- `g_N ≠ 0` at an honest instance of a `log2_ceil_in_the_exponent` specialization. -/
-theorem nzVal_lce {name : String} {fl : ℕ} {f : Fn} (hfind : coreProgram.find? name = some f)
+theorem nzVal_lce {name : FnId} {fl : ℕ} {f : Fn} (hfind : coreProgram.find? name = some f)
     (hps : f.params = [.n (valf% «log2_ceil_in_the_exponent» "g_N"), .n (valf% «log2_ceil_in_the_exponent» "g_squares")]) (hc : (name, 1, Kd.tab) ∈ carried)
     (hspec : B1.log2_ceil_in_the_exponent_SpecP coreProgram name fl) : NzVal name (.n (valf% «log2_ceil_in_the_exponent» "g_N")) := by
   intro r hr I hI σ bufs kids hIt
@@ -42,10 +43,10 @@ theorem nzVal_lce {name : String} {fl : ℕ} {f : Fn} (hfind : coreProgram.find?
   rw [h0, zero_mul] at he
   exact Value.gen_pow_ne_zero _ he
 
-theorem nzVal_lce0 : NzVal "log2_ceil_in_the_exponent__L0_L34" (.n (valf% «log2_ceil_in_the_exponent» "g_N")) :=
+theorem nzVal_lce0 : NzVal fn_idx% «log2_ceil_in_the_exponent__L0_L34» (.n (valf% «log2_ceil_in_the_exponent» "g_N")) :=
   nzVal_lce B1.find_lce_L0 rfl (by decide) B1.log2_holds.1
 
-theorem nzVal_lce16 : NzVal "log2_ceil_in_the_exponent__L16_L34" (.n (valf% «log2_ceil_in_the_exponent» "g_N")) :=
+theorem nzVal_lce16 : NzVal fn_idx% «log2_ceil_in_the_exponent__L16_L34» (.n (valf% «log2_ceil_in_the_exponent» "g_N")) :=
   nzVal_lce B1.find_lce_L16 rfl (by decide) B1.log2_holds.2
 
 end

@@ -26,6 +26,7 @@ RATIOV = {'verify_bus_gkr': (0, 'Vbg')}
 # it alone may change, by hand
 OWN = [
     'LeanVM/Guest/Count/Fn/verify_bus_gkr.lean',
+    'LeanVM/Guest/Count/VbgMax.lean',
     'LeanVM/Guest/B1/Gkr/**',
     'LeanVM/Guest/B1/Sumcheck/Gkr.lean',
 ]

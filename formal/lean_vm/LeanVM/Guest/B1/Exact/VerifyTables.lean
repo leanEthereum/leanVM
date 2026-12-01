@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Exact.Padding
 public import LeanVM.Guest.B1.Exact.SharedTables
 public import LeanVM.Guest.B1.Exact.GPower
 public import LeanVM.Guest.B1.Exact.VtOwn
+public import LeanVM.Guest.B1.VerifySub.CompleteB
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_tables`, every node exact
@@ -33,10 +35,10 @@ open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **The callees of a valid node whose function's callees are in `ExactOk` are exact.** -/
-theorem everyKids_of_callees_ok {rd : Reader} {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem everyKids_of_callees_ok {rd : Reader} {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hc : ∀ g ∈ Stmt.blockCallees fn.body, ExactOk g) {σ : Val} {bufs : List ℕ} {ks : List Tree}
     {args rets : List E} (hv : (Memory.Tree.node f σ bufs ks).Valid coreProgram rd args rets) :
     Tree.EveryKids (ExactAt coreProgram rd) ks := by
@@ -47,9 +49,9 @@ theorem everyKids_of_callees_ok {rd : Reader} {f : String} {fn : Fn} (hf : coreP
     hc c.f (walk_callees (σ := σ) fn.body (by rw [hw]; exact hc'))
 
 /-- `verify_tables`' callees: its `padding_weight`s, `shared_selector_tables`, or exact for free. -/
-noncomputable def vtCalleeOk (g : String) : Bool :=
-  exactCallee idx% «verify_tables» g || g == "shared_selector_tables" ||
-    (List.range 31).any fun τ => g == Tables.lName "padding_weight" τ
+noncomputable def vtCalleeOk (g : FnId) : Bool :=
+  exactCallee idx% «verify_tables» g || g == fn_idx% «shared_selector_tables» ||
+    (List.range 31).any fun τ => g == Tables.lName paddingWeightS τ
 
 theorem vt_callees_check : (Stmt.blockCallees (fn% «verify_tables»).body).all vtCalleeOk = true := by
   decide +kernel
@@ -69,12 +71,12 @@ holding its caller's buffers. -/
 def VtOwnExact : Prop :=
   ∀ (H : Tables.VtHonest) (B : Tables.VtBases) (rd : Reader) (σ : Val) (bufs : List ℕ) (ks : List Tree)
     (args rets : List E), H.Ok → Tables.VtShape H → Tables.vtQn H B rd σ → LowDef 14 rd → Main.MemL rd (H.linL B) →
-    (Memory.Tree.node "verify_tables" σ bufs ks).Valid coreProgram rd args rets → ExactAt coreProgram rd "verify_tables" σ
+    (Memory.Tree.node fn_idx% «verify_tables» σ bufs ks).Valid coreProgram rd args rets → ExactAt coreProgram rd fn_idx% «verify_tables» σ
 
 theorem vtOwnExact : VtOwnExact := fun _ B _ _ _ _ _ _ _ hs hq hlow hlin hv => Tables.vt_own_exact hs B hq hlow hlin hv
 
 /-- `CompleteAtDTBR.monoV` given also the memory's low words and its input buffers. -/
-theorem CompleteAtDTBR.monoVM {k : ℕ} {f : String} {Lin : Main.Layout} {args : List E}
+theorem CompleteAtDTBR.monoVM {k : ℕ} {f : FnId} {Lin : Main.Layout} {args : List E}
     {Out : List E → Main.Layout → Prop}
     {T T' : Reader → Tree → Prop} {B B' : ℕ} (h : CompleteAtDTBR fs cert k f Lin args Out T B) (hB : B ≤ B')
     (hT : ∀ rd t rets, LowDef k rd → Main.MemL rd Lin → t.Valid coreProgram rd args rets → T rd t → T' rd t) :
@@ -86,13 +88,13 @@ theorem CompleteAtDTBR.monoVM {k : ℕ} {f : String} {Lin : Main.Layout} {args :
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- **`verify_tables` on the honest child, within `vtMax` by a tree within its weights popping its group order and
 its round count, exact at every node**, given its own computed hints exact. -/
 theorem vt_kidBWPE (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 14 ≤ κ) (W : VsWordsOs fs) (hV : VtOwnExact)
     (B : Tables.VtBases) :
-    CompleteAtDTBR fs cert κ "verify_tables" (S.H.linL B) (S.H.args B) (Returns (S.H.retsH B))
+    CompleteAtDTBR fs cert κ fn_idx% «verify_tables» (S.H.linL B) (S.H.args B) (Returns (S.H.retsH B))
       (fun rd t ↦ ((∀ op, Budget.WeighsLe coreProgram (W.ωv op) (vtWB W.toVsWords op) t) ∧
         vsPvt S.logMem S.rowsN S.H.n rd t) ∧ t.Every (ExactAt coreProgram rd)) (Tables.vtMax fs W.vt) :=
   CompleteAtDTBR.monoVM (Tables.verify_tables_completeAtWWR hκ (S.H_run hbl).1 (S.H_shape hbl) (S.vt_dims hbl).1

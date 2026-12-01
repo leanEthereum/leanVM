@@ -39,10 +39,10 @@ theorem vsh_ite {c : V} {z n : List Stmt} :
     VSH C rd σ (.ite c z n) ↔ IsInK (σ c) ∧ (σ c = 0 → ∀ s ∈ z, SHolds C rd σ s) ∧
       (σ c ≠ 0 → ∀ s ∈ n, SHolds C rd σ s) := Iff.rfl
 
-theorem vsh_call {f : String} {args rets : List V} :
+theorem vsh_call {f : FnId} {args rets : List V} :
     VSH C rd σ (.call f args rets) ↔ C f (args.map σ) (rets.map σ) := Iff.rfl
 
-theorem vsh_dispatch {x : V} {fs : List String} {args rets : List V} :
+theorem vsh_dispatch {x : V} {fs : List FnId} {args rets : List V} :
     VSH C rd σ (.dispatch x fs args rets) ↔
       ∃ (j : ℕ) (h : j < fs.length), σ x = ofK (addressOfIndex j) ∧ C fs[j] (args.map σ)
           (rets.map σ) :=

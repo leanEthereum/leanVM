@@ -28,12 +28,12 @@ open LeanVM.Guest.B1.Whir (AllOk StmtOk)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {κ : ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 
 /-! ## The named callees within their bounds -/
 
 /-- **A named callee is complete placed on its meaning and regions, within its bound.** -/
-theorem kindDB {B : ℕ} {f : String} (hb : TotalLe coreProgram fs f (fun _ ↦ B))
+theorem kindDB {B : ℕ} {f : FnId} (hb : TotalLe coreProgram fs f (fun _ ↦ B))
     {K : OsKind} (hK : osKindOf f = some K) :
     CompleteRelRegDB fs cert κ f K.Pre (RegPtrs K.spec) (fun _ ↦ B) := by
   have he := osKindEntry_ok hK

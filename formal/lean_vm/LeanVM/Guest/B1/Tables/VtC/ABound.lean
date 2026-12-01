@@ -24,7 +24,7 @@ and its one phantom frame (`TotalLeOn … LoopPre`). Call by call (`vtCallBnd`):
 constant (`Ksh` for the shared tables), a dispatch's largest arm's, the rounds loop's run `vtRunB` at
 the honest round count `n`. Here: a call of the body by its statement (`flatCalls_getElem`), and
 the honest values around the rounds loop's call (`vt_loopVals`); `AWeight` proves the bound,
-`fs "verify_tables" + Σ sizes + Σ vtBs + ifFrames`.
+`fs fn_idx% «verify_tables» + Σ sizes + Σ vtBs + ifFrames`.
 -/
 
 namespace LeanVM.Guest.B1.Tables

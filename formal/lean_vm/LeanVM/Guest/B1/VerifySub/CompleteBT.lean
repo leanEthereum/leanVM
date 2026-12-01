@@ -1,26 +1,23 @@
 /-
   LeanVM.Guest.B1.VerifySub.CompleteBT
 
-  `verify_sub` complete within its child's bound by a node whose callees are calls of their names
+  `verify_sub` complete within its child's bound by a node whose callees are calls of their ids
   within their bounds (`Budget.FlatShape`), `open_stacked` at the child's announced shape.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.CMatch
-public import LeanVM.Guest.B1.VerifySub.CompleteB
-public import LeanVM.Guest.B1.Place.OsFinal
-public import LeanVM.Guest.ChildShape
-public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Guest.B1.VerifySub.CSig
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_sub` by its callees' trees
 
-The callees' names, bounds and predicates are `VerifySub/BoundsB`'s (`vsNames`, `vsBsAt`, `vsPs`,
+The callees' ids, bounds and predicates are `VerifySub/BoundsB`'s (`vsNames`, `vsBsAt`, `vsPs`,
 `vsTs`, `vsTsAny`, `vsBoundAt`). `vs_names`: the honest child's callees are calls of
 `vsNames μ r (d - 20)`, the bus depth `d`.
 
-`vsPsR`: `verify_sub`'s callees' predicates of the memory, `certify_placement`'s `Pcp`, `verify_tables`' `Pvt` beside its weights, `open_stacked`'s `Pos`. `kidsDepBPR_of`: callees by position, each within its bound by a tree of its predicate. `vsQn`: `verify_sub`'s honest valuation, its own buffers held; `VsKidQ`, `vsNames_kidQ`, `kidsT_valid_mem`: its valid callees satisfying their predicates by name.
+`vsPsR`: `verify_sub`'s callees' predicates of the memory, `certify_placement`'s `Pcp`, `verify_tables`' `Pvt` beside its weights, `open_stacked`'s `Pos`. `kidsDepBPR_of`: callees by position, each within its bound by a tree of its predicate. `vsQn`: `verify_sub`'s honest valuation, its own buffers held; `VsKidQ`, `vsNames_kidQ`, `kidsT_valid_mem`: its valid callees satisfying their predicates by id.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -31,7 +28,7 @@ open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
-theorem vs_names {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+theorem vs_names {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
     (bs : List ℕ) (sqE : ℕ) :
     List.Forall₂ (fun k n ↦ ∀ pv, (k pv).f = n) (S.kids bs sqE) (vsNames S.μs S.rate (S.d - 20)) :=
   .cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl)
@@ -39,7 +36,7 @@ theorem vs_names {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs 
       (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl)
         (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) .nil)))))))))))))
 
-/-! ## Callees by name -/
+/-! ## Callees by id -/
 
 theorem kidsT_valid_mem {P : Core.Program} {rd : Reader} {σ : Val} :
     ∀ (cs : List Call) (Ts : List (Tree → Prop)) (ks : List Tree), Tree.KidsValid P rd σ cs ks →
@@ -59,7 +56,7 @@ theorem kidsT_valid_mem {P : Core.Program} {rd : Reader} {σ : Val} :
   | [], _, _ :: _, h, _, _, _, _, _ => h.elim
   | _ :: _, _ :: _, [], h, _, _, _, _, _ => h.elim
 
-theorem namedP_imp {fs : String → ℕ} {Q : Tree → Prop} : ∀ (ns : List String) (Bs : List ℕ) (Ps : List (Tree → Prop)),
+theorem namedP_imp {fs : FnId → ℕ} {Q : Tree → Prop} : ∀ (ns : List FnId) (Bs : List ℕ) (Ps : List (Tree → Prop)),
     List.Forall₂ (fun n P => ∀ t, t.name = n → P t → Q t) ns Ps → ∀ T ∈ namedP fs ns Bs Ps, ∀ t, T t → Q t
   | n :: ns, b :: Bs, P :: Ps, .cons h hs, T, hT, t, hTt => by
     rcases List.mem_cons.mp hT with rfl | hT
@@ -77,14 +74,14 @@ theorem kidsT_mono' : ∀ (cs : List Call) (Ts Ts' : List (Tree → Prop)) (ks :
   | _ :: _, [], [], _, _, _ => trivial
   | _ :: _, _ :: _, _ :: _, [], _, _ => trivial
 
-theorem flatShape_mono {f : String} {Ts Ts' : List (Tree → Prop)} {t : Tree}
+theorem flatShape_mono {f : FnId} {Ts Ts' : List (Tree → Prop)} {t : Tree}
     (h : Budget.FlatShape coreProgram f Ts t) (hT : List.Forall₂ (fun T T' => ∀ t, T t → T' t) Ts Ts') :
     Budget.FlatShape coreProgram f Ts' t := by
   obtain ⟨σ, bufs, ks, rfl, hw⟩ := h
   exact ⟨σ, bufs, ks, rfl, fun fn es vs hf hw' => ⟨by rw [← hT.length_eq]; exact (hw fn es vs hf hw').1,
     kidsT_mono' _ _ _ _ hT (hw fn es vs hf hw').2⟩⟩
 
-theorem namedP_mono {fs : String → ℕ} : ∀ (ns : List String) (Bs : List ℕ) (Ps Ps' : List (Tree → Prop)),
+theorem namedP_mono {fs : FnId → ℕ} : ∀ (ns : List FnId) (Bs : List ℕ) (Ps Ps' : List (Tree → Prop)),
     List.Forall₂ (fun P P' => ∀ t, P t → P' t) Ps Ps' →
     List.Forall₂ (fun T T' => ∀ t, T t → T' t) (namedP fs ns Bs Ps) (namedP fs ns Bs Ps')
   | n :: ns, b :: Bs, P :: Ps, P' :: Ps', .cons h hs =>
@@ -93,7 +90,7 @@ theorem namedP_mono {fs : String → ℕ} : ∀ (ns : List String) (Bs : List �
   | _ :: _, [], _, _, _ => by simp [namedP]
   | _ :: _, _ :: _, [], [], _ => by simp [namedP]
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## The predicates -/
 
@@ -112,34 +109,41 @@ theorem vsPsR_imp (W : VsWordsOs fs) (Pcp Pvt Pos : Reader → Tree → Prop) (r
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     first | exact fun _ _ => trivial | exact fun _ h => h.1 | exact fun _ h => h
 
-/-- The certification's, the tables' and the opening's entries, by name. -/
+/-- The certification's, the tables' and the opening's entries, by id. -/
 def VsKidQ (Pcp Pvt Pos : Reader → Tree → Prop) (rd : Reader) (t : Tree) : Prop :=
-  (t.name = "certify_placement" → Pcp rd t) ∧ (t.name = "verify_tables" → Pvt rd t) ∧
+  (t.name = fn_idx% «certify_placement» → Pcp rd t) ∧ (t.name = fn_idx% «verify_tables» → Pvt rd t) ∧
     (t.name ∈ vsOpenNames → Pos rd t)
 
-theorem vsKidQ_of {Pcp Pvt Pos : Reader → Tree → Prop} {rd : Reader} {t : Tree} {n : String} (hn : t.name = n)
-    (hb : n ∉ "certify_placement" :: "verify_tables" :: vsOpenNames) : VsKidQ Pcp Pvt Pos rd t := by
+theorem vsKidQ_of {Pcp Pvt Pos : Reader → Tree → Prop} {rd : Reader} {t : Tree} {n : FnId} (hn : t.name = n)
+    (hb : n ∉ fn_idx% «certify_placement» :: fn_idx% «verify_tables» :: vsOpenNames) : VsKidQ Pcp Pvt Pos rd t := by
   refine ⟨fun h => ?_, fun h => ?_, fun h => ?_⟩
   · exact absurd (by rw [← hn, h]; exact List.mem_cons_self) hb
   · exact absurd (by rw [← hn, h]; exact List.mem_cons_of_mem _ List.mem_cons_self) hb
   · exact absurd (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (hn ▸ h))) hb
 
-theorem getD_not_mem {l bad : List String} (h : ∀ s ∈ l, s ∉ bad) (h0 : "" ∉ bad) (i : ℕ) : l.getD i "" ∉ bad := by
+theorem getD_not_mem {l bad : List FnId} (h : ∀ s ∈ l, s ∉ bad) (h0 : 0 ∉ bad) (i : ℕ) : l.getD i 0 ∉ bad := by
   rw [List.getD_eq_getElem?_getD]
   rcases hi : l[i]? with _ | s
   · exact h0
   · exact h s (List.mem_of_getElem? hi)
 
-theorem squeeze_not_mem (i : ℕ) : squeezeNames.getD i "" ∉ "certify_placement" :: "verify_tables" :: vsOpenNames :=
+theorem squeeze_not_mem (i : ℕ) : squeezeNames.getD i 0 ∉ fn_idx% «certify_placement» :: fn_idx% «verify_tables» :: vsOpenNames :=
   getD_not_mem (by decide) (by decide) i
 
-theorem busGrind_not_mem (i : ℕ) : busGrindNames.getD i "" ∉ "certify_placement" :: "verify_tables" :: vsOpenNames :=
+theorem busGrind_not_mem (i : ℕ) : busGrindNames.getD i 0 ∉ fn_idx% «certify_placement» :: fn_idx% «verify_tables» :: vsOpenNames :=
   getD_not_mem (by decide) (by decide) i
 
-theorem openName_ne (μ : ℕ) : Whir.openName μ ∉ ["certify_placement", "verify_tables"] :=
-  getD_not_mem (by decide) (by decide) _
+theorem openName_ne (μ : ℕ) : Whir.openName μ ∉ [fn_idx% «certify_placement», fn_idx% «verify_tables»] := by
+  have h : ∀ x ∈ 0 :: openStackedS.map (·.2), x ∉ [fn_idx% «certify_placement», fn_idx% «verify_tables»] := by
+    decide +kernel
+  refine h _ ?_
+  show specId openStackedS [μ - Whir.minOpenLog] ∈ _
+  rw [specId_eq]
+  cases hf : openStackedS.find? (·.1 == [μ - Whir.minOpenLog]) with
+  | none => exact List.mem_cons_self
+  | some x => exact List.mem_cons_of_mem _ (List.mem_map_of_mem (List.mem_of_find?_eq_some hf))
 
-/-- **`verify_sub`'s callees' trees satisfy their entries by name.** -/
+/-- **`verify_sub`'s callees' trees satisfy their entries by id.** -/
 theorem vsNames_kidQ (W : VsWordsOs fs) (Bvk μ r d : ℕ) (Pcp Pvt Pos : Reader → Tree → Prop) (rd : Reader) :
     ∀ T ∈ namedP fs (vsNames μ r d) (vsBsAt W Bvk μ r) ((vsPsR W Pcp Pvt Pos).map (· rd)), ∀ t, T t →
       VsKidQ Pcp Pvt Pos rd t := by
@@ -179,9 +183,9 @@ theorem kidsDepBPR_of {κ : ℕ} : ∀ (ks : List KidD) (Bs : List ℕ) (Ps : Li
 /-! ## `verify_sub` -/
 
 /-- The honest valuation, its own buffers held. -/
-def vsQn {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c) (sqE outE : ℕ)
+def vsQn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c) (sqE outE : ℕ)
     (rd : Reader) (σ : Val) : Prop :=
-  ∃ b outs, σ = vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs seed c sqE outE) ∧
+  ∃ b outs, σ = vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE) ∧
     Main.MemL rd (bufL b (vsSizes) S.ownW)
 
 end

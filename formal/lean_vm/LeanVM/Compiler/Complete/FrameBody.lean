@@ -80,7 +80,7 @@ def initC (I : Inst) (ps : List V) (self : Option ℕ) (Ψ : ℕ → E) : Prop :
 
 section Init
 
-variable {loops : Loops} {sigs : SMap (ℕ × ℕ)} {tables : Tables} {tf : TracedFn} {I : Inst}
+variable {loops : Loops} {sigs : FMap (ℕ × ℕ)} {tables : Tables} {tf : TracedFn} {I : Inst}
   {L₁ : VMap Loc}
 
 /-- **The walk's invariant after the parameters' binding**, in lockstep with the scope walk's
@@ -93,12 +93,12 @@ theorem winv_init (hS : Scoped tf)
       ⟨tf.trace.toList, addLive {} tf.core.params, false⟩ := by
   obtain ⟨hnd, hnp⟩ := scoped_allocs hS
   have hnext : (initSt loops tables tf).next = 2 + tf.core.params.length + tf.rets +
-      (if (loops[tf.core.name]?).any (·.registered) then 1 else 0) := rfl
+      (if (loops[tf.core.id]?).any (·.registered) then 1 else 0) := rfl
   have hnext' : 2 + tf.core.params.length + tf.rets ≤ (initSt loops tables tf).next := by
     rw [hnext]; omega
   have hself : ∀ o, (initSt loops tables tf).scope.selfFp = some o →
       o = 2 + tf.core.params.length + tf.rets ∧
-        (loops[tf.core.name]?).any (·.registered) = true := by
+        (loops[tf.core.id]?).any (·.registered) = true := by
     intro o ho
     simp only [initSt, sigOf] at ho
     split at ho
@@ -327,44 +327,16 @@ the instance gives its words. -/
 def BodyW : Prop :=
   ∀ {κ₀ : ℕ} (W : World κ₀), W.Compiled → ∀ tf ∈ W.p, Scoped tf → ∀ pf, World.PlacedAs W tf pf →
   TmpsApart tf pf → NoSelfCall tf →
-  ∀ (fp : ℕ), (tf.core.name = "main" → fp = 0) → ∀ (kfps : List ℕ) (hdr : E × E) (σ : Val)
+  ∀ (fp : ℕ), (tf.core.id = 1 → fp = 0) → ∀ (kfps : List ℕ) (hdr : E × E) (σ : Val)
     (es : List Ev) (vs : List V), walk σ tf.core.body = .ret es vs →
     (∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (fp + (cellP pf.locs q.2).getD 0))) →
     (∃ rd, (instOf W tf pf fp hdr σ es).Rd rd) →
-    BlockW (World.cplSite W tf.core.name)
+    BlockW (World.cplSite W tf.core.id)
       (agK W tf pf fp hdr es kfps (instK W tf pf fp hdr σ es kfps)) (calls es)
       (ctxOf (loopTable W.p) (sigTable W.p) tf) (instK W tf pf fp hdr σ es kfps)
       (placeBlock tf.core.body) tf.core.body []
 
 /-! ## Facts of the program -/
-
-theorem loopTable_go_name : ∀ (fns : List TracedFn) (t : Loops) (g : String) (x : LoopInfo),
-    (fns.foldl (fun table tf => if isLoopName tf.core.name then
-      table.insert tf.core.name ⟨tf.loop.1, tf.loop.2, tf.consts⟩ else table) t)[g]? = some x →
-    t[g]? = some x ∨ isLoopName g = true
-  | [], _, _, _, h => Or.inl h
-  | tf :: fns, t, g, x, h => by
-      rw [List.foldl_cons] at h
-      rcases loopTable_go_name fns _ g x h with h' | h'
-      · split at h'
-        · next hl =>
-          rw [KMap.getElem?_insert] at h'
-          split at h'
-          · next he => exact Or.inr (he ▸ hl)
-          · exact Or.inl h'
-        · exact Or.inl h'
-      · exact Or.inr h'
-
-/-- **A function the loop table has is a loop helper by its name.** -/
-theorem isLoopName_of_registered {fns : List TracedFn} {g : String}
-    (h : ((loopTable fns)[g]?).any (·.registered) = true) : isLoopName g = true := by
-  cases hx : (loopTable fns)[g]? with
-  | none => rw [hx] at h; cases h
-  | some x =>
-    unfold loopTable at hx
-    rcases loopTable_go_name fns {} g x hx with h' | h'
-    · simp at h'
-    · exact h'
 
 /-! ## The clauses from the words of the values read -/
 
@@ -383,7 +355,7 @@ theorem frameClauses_of (hsc : Scoped tf) (hta : TmpsApart tf pf)
     (hw : walk σ tf.core.body = .ret es vs)
     {C₀ C' : (ℕ → E) → Prop} {Ψ : ℕ → E} (hΨ : C' Ψ) (hs : Stronger C' C₀)
     {self : Option ℕ} (hC₀ : ∀ Ψ, C₀ Ψ → initC I tf.core.params self Ψ)
-    (hself : registered (loopTable W.p) tf.core.name → self = some (2 + tf.core.params.length))
+    (hself : registered (loopTable W.p) tf.core.id → self = some (2 + tf.core.params.length))
     (hpar : ∀ k (hk : k < tf.core.params.length), cellP pf.locs tf.core.params[k] = some (2 + k))
     {st₂ : St} (hle : LocsLe st₂.locs pf.locs)
     (hnew : ∀ v, pf.locs[v]? ≠ none → st₂.locs[v]? ≠ none ∨ v ∈ allocsOf st₂.rest)
@@ -529,7 +501,7 @@ section Tabs
 variable {κ₀ : ℕ} {W : World κ₀}
 
 /-- **Every entry of the layout is inside the code.** -/
-theorem World.ent_lt (hW : W.Compiled) (g : String) : W.ent g < 2 ^ 128 := by
+theorem World.ent_lt (hW : W.Compiled) (g : FnId) : W.ent g < 2 ^ 128 := by
   have hnd := World.nodup hW
   have h30 := W.logSize_le
   have hsz := assemble_size_gt W.fns W.slots
@@ -537,10 +509,10 @@ theorem World.ent_lt (hW : W.Compiled) (g : String) : W.ent g < 2 ^ 128 := by
   have hfold := layout_fold (withTables W.fns W.slots).1 {} {} 0
   unfold World.ent World.layout layoutOf
   rw [layout_eq, KMap.getD_eq_getD_getElem?]
-  by_cases hg : g ∈ (withTables W.fns W.slots).1.map (·.name)
+  by_cases hg : g ∈ (withTables W.fns W.slots).1.map (·.id)
   · obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hg
     obtain ⟨pre, post, hsplit⟩ := List.append_of_mem hf
-    have hnp : f.name ∉ post.map (·.name) := by
+    have hnp : f.id ∉ post.map (·.id) := by
       have := hnd
       rw [hsplit, List.map_append, List.map_cons] at this
       exact (List.nodup_cons.mp (List.nodup_append.mp this).2.1).1
@@ -559,8 +531,8 @@ theorem World.ent_lt (hW : W.Compiled) (g : String) : W.ent g < 2 ^ 128 := by
 state whose tables the final placement's extend. -/
 theorem tabsW_of (hW : W.Compiled) {Ag : Val → (ℕ → E) → (ℕ → E × E) → (κ : ℕ) → MemoryImage κ → Prop}
     (hAg : ∀ σ' Ψ kh κ (L : MemoryImage κ), Ag σ' Ψ kh κ L → JTHolds L W.layout W.slots)
-    {name : String} {st : St} {t' : Tables} (hsh : SharedIn W.slots t')
-    (hle : TablesLe st.tables t') : TabsW (World.cplSite W name) Ag st := by
+    {f : FnId} {st : St} {t' : Tables} (hsh : SharedIn W.slots t')
+    (hle : TablesLe st.tables t') : TabsW (World.cplSite W f) Ag st := by
   intro fs first hm σ' Ψ kh κ L hA j hj
   have hm' : (fs, first) ∈ t'.shared := hle.shared.subset hm
   have hs := hsh (fs, first) hm' j hj
@@ -579,7 +551,7 @@ end Tabs
 /-! ## The positions jump table slots point to -/
 
 mutual
-theorem stmtFills_lt (f : String) : ∀ (s : PStmt) (pos k i : ℕ), (k, KVal.at f i) ∈ stmtFills f s pos →
+theorem stmtFills_lt (f : FnId) : ∀ (s : PStmt) (pos k i : ℕ), (k, KVal.at f i) ∈ stmtFills f s pos →
     i ≤ pos + stmtSize s
   | .ite _ _ _ _ zero hasElse _ _ nonzero, pos, k, i, h => by
       simp only [stmtFills, List.mem_append] at h
@@ -606,7 +578,7 @@ theorem stmtFills_lt (f : String) : ∀ (s : PStmt) (pos k i : ℕ), (k, KVal.at
   | .ret .., _, _, _, h => by simp [stmtFills] at h
   | .halt .., _, _, _, h => by simp [stmtFills] at h
 
-theorem blockFills_lt (f : String) : ∀ (b : List PStmt) (pos k i : ℕ),
+theorem blockFills_lt (f : FnId) : ∀ (b : List PStmt) (pos k i : ℕ),
     (k, KVal.at f i) ∈ blockFills f b pos → i ≤ pos + blockSize b
   | [], _, _, _, h => by simp [blockFills] at h
   | s :: ss, pos, k, i, h => by
@@ -618,7 +590,7 @@ theorem blockFills_lt (f : String) : ∀ (b : List PStmt) (pos k i : ℕ),
       · have := blockFills_lt f ss _ k i h
         omega
 
-theorem armsFills_lt (f : String) (first : ℕ) : ∀ (as : List (List PStmt)) (j pos k i : ℕ),
+theorem armsFills_lt (f : FnId) (first : ℕ) : ∀ (as : List (List PStmt)) (j pos k i : ℕ),
     (k, KVal.at f i) ∈ armsFills f first as j pos → i ≤ pos + armsSize as
   | [], _, _, _, _, h => by simp [armsFills] at h
   | a :: as, j, pos, k, i, h => by
@@ -631,7 +603,7 @@ theorem armsFills_lt (f : String) (first : ℕ) : ∀ (as : List (List PStmt)) (
       · have := armsFills_lt f first as (j + 1) _ k i h
         omega
 
-theorem stagesFills_lt (f : String) : ∀ (firsts : List ℕ) (sts : List (List (List PStmt)))
+theorem stagesFills_lt (f : FnId) : ∀ (firsts : List ℕ) (sts : List (List (List PStmt)))
     (pos k i : ℕ), (k, KVal.at f i) ∈ stagesFills f firsts sts pos → i ≤ pos + stagesSize sts
   | _, [], _, _, _, h => by simp [stagesFills] at h
   | firsts, st :: sts, pos, k, i, h => by
@@ -688,9 +660,9 @@ theorem walkWords_of_body (hbody : BodyW) : WalkWordsStmt := by
             FrameClauses (loopTable W.p) tf pf fp σ' es vs hdr
               ⟨patchT (instOf W tf pf fp hdr σ es) Ψ σ', kh⟩) ∧
           (kfps.length = (calls es).length →
-            (isLoopName tf.core.name = true → ∀ kfp, kfps.getLast? = some kfp →
+            (tf.core.loop = true → ∀ kfp, kfps.getLast? = some kfp →
               kfp = fp + pf.fn.frameSize) →
-            (tf.core.name ≠ "main" → IsInK hdr.1 ∧ IsInK hdr.2) →
+            (tf.core.id ≠ 1 → IsInK hdr.1 ∧ IsInK hdr.2) →
             (∃ rd : Reader, ∀ e ∈ es, e.Holds rd σ') →
             PathWords W tf pf fp σ' es kfps hdr ⟨patchT (instOf W tf pf fp hdr σ es) Ψ σ', kh⟩)) from
     hQ () stf hrun (by rw [hpfeq]) (by rw [hpfeq]) (by rw [hpfeq]) htab.symm
@@ -711,7 +683,7 @@ theorem walkWords_of_body (hbody : BodyW) : WalkWordsStmt := by
   have hnew := flushNew [] st₂ hlz₂ () st₃ he₃
   obtain ⟨hn₃, hl₃⟩ := flush_mono (ctx := ctxOf (loopTable W.p) (sigTable W.p) tf) (st := st₂)
     (up := []) () st₃ he₃
-  obtain ⟨ops, hops, -, -, hsame, -⟩ := flush_spec (Γ := World.cplSite W tf.core.name) (fp := 1)
+  obtain ⟨ops, hops, -, -, hsame, -⟩ := flush_spec (Γ := World.cplSite W tf.core.id) (fp := 1)
     (F := {}) (ctx := ctxOf (loopTable W.p) (sigTable W.p) tf) [] st₂ () st₃ he₃
   refine wp_bind.mpr (wp_get.mpr ?_)
   split
@@ -720,7 +692,7 @@ theorem walkWords_of_body (hbody : BodyW) : WalkWordsStmt := by
   -- the state after the body is one the final placement extends
   have hout₁ : st₁.out.toList = [] := by rw [he₁]; rfl
   have hbody₂ : pf.fn.body = st₂.out.toList ++ ops := by rw [hbd, hops]
-  have hfin : FinAt (World.cplSite W tf.core.name) (instK W tf pf fp hdr σ es kfps)
+  have hfin : FinAt (World.cplSite W tf.core.id) (instK W tf pf fp hdr σ es kfps)
       (agK W tf pf fp hdr es kfps (instK W tf pf fp hdr σ es kfps)) 0 st₂ := by
     refine ⟨⟨?_, ?_⟩, ?_, ?_, ?_⟩
     · show st₂.next ≤ pf.fn.frameSize
@@ -735,8 +707,8 @@ theorem walkWords_of_body (hbody : BodyW) : WalkWordsStmt := by
     · refine tabsW_of hc (fun _ _ _ _ _ hA => hA.2.2.2.2) hshared ?_
       rw [← htb, hsame.tables]
       exact TablesLe.refl _
-    · refine FillsIn.of_name tf.core.name fun k i hm σ' Ψ kh κ L hA => ?_
-      have hm' : (k, KVal.at tf.core.name i) ∈ blockFills tf.core.name pf.fn.body 0 := by
+    · refine FillsIn.of_name tf.core.id fun k i hm σ' Ψ kh κ L hA => ?_
+      have hm' : (k, KVal.at tf.core.id i) ∈ blockFills tf.core.id pf.fn.body 0 := by
         rw [hbody₂, blockFills_append]
         exact List.mem_append_left _ hm
       have hsl := hat.fills _ hm'
@@ -746,13 +718,13 @@ theorem walkWords_of_body (hbody : BodyW) : WalkWordsStmt := by
       obtain ⟨hent, hfit, hsize⟩ := hat.entry hc
       have h30 := W.logSize_le
       have hp : W.layout.PowOk := layout_gpow _ _
-      have hlt : W.layout.entry.getD tf.core.name 0 + i < u128Bound := by
-        have : W.ent tf.core.name + i < u128Bound := by
+      have hlt : W.layout.entry.getD tf.core.id 0 + i < u128Bound := by
+        have : W.ent tf.core.id + i < u128Bound := by
           unfold u128Bound
           omega
         exact this
-      have hsw : SlotWord W.layout (KVal.at tf.core.name i) =
-          some ((World.cplSite W tf.core.name).tgt i) := by
+      have hsw : SlotWord W.layout (KVal.at tf.core.id i) =
+          some ((World.cplSite W tf.core.id).tgt i) := by
         simp only [SlotWord]
         exact congrArg some (Layout.immediateWord_pow hp hlt)
       exact hA.2.2.2.2 _ _ _ hsl hsw
@@ -774,7 +746,7 @@ theorem walkWords_of_body (hbody : BodyW) : WalkWordsStmt := by
     exact frameClauses_of (I := instK W tf pf fp hdr σ es kfps) hsc hta ⟨ti, ti', hplace⟩
       ⟨rfl, rfl, rfl, rfl⟩ hw hΨ hstr (fun _ h => h) (fun hreg => by
         have hr0 : tf.rets = 0 := by simpa [sigOf] using hreg0 hreg
-        have hreg' : ((loopTable W.p)[tf.core.name]?).any (·.registered) = true := hreg
+        have hreg' : ((loopTable W.p)[tf.core.id]?).any (·.registered) = true := hreg
         simp only [initSt, sigOf, hreg', ite_true, hr0, Nat.add_zero])
       hpar (by rw [hlc]; exact hl₃) (fun v hv => hnew v (by rw [← hlc]; exact hv)) hrw hhs hlen
       rfl σ' hS
@@ -783,7 +755,7 @@ theorem walkWords_of_body (hbody : BodyW) : WalkWordsStmt := by
     subst hblk_out
     have hprem : PremW (instK W tf pf fp hdr σ es kfps) (ctxOf (loopTable W.p) (sigTable W.p) tf) :=
       ⟨fun hm => hhk (by simpa [ctxOf] using hm),
-        fun hreg kfp hk => htl (isLoopName_of_registered hreg) kfp hk⟩
+        fun hreg kfp hk => htl (loop_of_registered (World.names hc).2.1 htf hreg) kfp hk⟩
     have hks : KsAt (calls es) kfps (fun i => hs.getD i (0, 0)) 0 (calls (outEs (.ret es vs))) hs
         ((List.range kfps.length).zip kfps) := by
       refine ⟨hlen, fun j hj => ⟨?_, by simp [outEs], by simp⟩⟩
@@ -792,9 +764,9 @@ theorem walkWords_of_body (hbody : BodyW) : WalkWordsStmt := by
       rw [List.getElem?_eq_getElem (by simp [hj'])]
       simp
     have hk : OutK (.ret es vs) [] (fun _ _ => False)
-        (if (ctxOf (loopTable W.p) (sigTable W.p) tf).isMain then tf.core.name = "main"
-          else tf.core.name ≠ "main") ((List.range kfps.length).zip kfps) := by
-      by_cases h : tf.core.name = "main" <;> simp [OutK, ctxOf, h]
+        (if (ctxOf (loopTable W.p) (sigTable W.p) tf).isMain then tf.core.id = 1
+          else tf.core.id ≠ 1) ((List.range kfps.length).zip kfps) := by
+      by_cases h : tf.core.id = 1 <;> simp [OutK, ctxOf, h]
     have hops₂ : ∀ o' ∈ blockOps st₂.out.toList (0 + blockSize []),
         o' ∈ (instK W tf pf fp hdr σ es kfps).ops := by
       intro o' ho'

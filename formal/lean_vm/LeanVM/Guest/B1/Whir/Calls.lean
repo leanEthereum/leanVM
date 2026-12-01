@@ -51,7 +51,7 @@ def osQCallOf (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List V × List V 
 abbrev lvBase (lvl : ℕ) : ℕ := if lvl = 0 then 1 else 0
 
 /-- The `opening_queries` specialization level `lvl`'s `level_queries` calls. -/
-def osOqName (c : OsCfg) (lvl : ℕ) (lv : OsLv) : String :=
+def osOqName (c : OsCfg) (lvl : ℕ) (lv : OsLv) : FnId :=
   let fin := lvl = c.yrLevel
   oqName (lvBase lvl) lv.folds lv.leafCells (lv.depth - lv.capDepth)
     (if fin then lv.logCols else 0) (if fin then c.yrLen + lv.folds else 0)
@@ -65,17 +65,17 @@ def osLqBody (c : OsCfg) (lvl : ℕ) (lv : OsLv) : List Stmt :=
     (if fin then c.yrLog + 1 else 0) (if fin then 1 else 0)
 
 /-- A deployed `opening_queries` specialization's entry `(name, loop, shape)`. -/
-def oqEntry (name : String) : Option (String × String × OqShape) :=
+def oqEntry (name : FnId) : Option (FnId × FnId × OqShape) :=
   openingQueriesLoops.find? (·.1 == name)
 
 /-- The loop helper of the specialization `name`. -/
-def oqLoopOf (name : String) : String := ((oqEntry name).map (·.2.1)).getD ""
+def oqLoopOf (name : FnId) : FnId := ((oqEntry name).map (·.2.1)).getD 0
 
 /-- The shape of no specialization. -/
 def oqShapeZero : OqShape := ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, []⟩
 
 /-- The shape of the specialization `name`. -/
-def oqShapeOf (name : String) : OqShape := ((oqEntry name).map (·.2.2)).getD oqShapeZero
+def oqShapeOf (name : FnId) : OqShape := ((oqEntry name).map (·.2.2)).getD oqShapeZero
 
 /-- The shape of entry `i` of `openingQueriesLoops`. -/
 def oqShapeAt (i : ℕ) : OqShape := (openingQueriesLoops[i]?.map (·.2.2)).getD oqShapeZero

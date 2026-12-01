@@ -69,9 +69,8 @@ theorem retOK_keccakOpen (logSteps : ℕ) (claim : KeccakClaim) (first count : �
       (keccakOpen logSteps claim first count value) :=
   (retOK_sumcheck 3 _ value).bind fun r hr ↦ RetOK.ret (by simpa using hr)
 
-/-- **The Keccak reduction's column claims are on `QKECCAK`**, at `|inst| + 6` coordinates when
-`inst` has at least four. -/
-theorem retOK_verifyKeccak (logSteps : ℕ) (inst output : List E) (hi : 4 ≤ inst.length) :
+/-- **The Keccak reduction's column claims are on `QKECCAK`**, at `|inst| + 6` coordinates. -/
+theorem retOK_verifyKeccak (logSteps : ℕ) (inst output : List E) :
     RetOK (fun r : List Verifier.ColumnClaim × List E × List E ↦
       ∀ c ∈ r.1, c.column = qkeccak ∧ c.point.length = inst.length + 6)
       (verifyKeccak logSteps inst output) := by
@@ -88,10 +87,9 @@ theorem retOK_verifyKeccak (logSteps : ℕ) (inst output : List E) (hi : 4 ≤ i
     simp only [List.mem_singleton] at hc
     subst hc
     refine ⟨rfl, ?_⟩
-    simp only [List.length_append, List.length_take, List.length_drop]
+    simp only [List.length_append]
     rw [show (slot, weights, value).1 = slot from rfl] at hr
     rw [hr, show qkeccakSlotBits = 6 by decide]
-    omega
   · refine RetOK.bind_true fun r ↦ ?_
     obtain ⟨low, v⟩ := r
     refine RetOK.bind_true fun r ↦ ?_
@@ -271,9 +269,8 @@ theorem state_eq_inState (q : Column (verifierLayout prog s).stackLog) (m : ℕ)
         (toI prog s q)) (25 * m) x =
       KeccakGkr.inState (s.τ 5) (qkOf (verifierLayout prog s) q) m x.val := by
   unfold KeccakRegion.state laneState KeccakGkr.inState
-  congr 1
-  funext l
-  exact congrArg K.lane (word_eq_qkOf prog s q (25 * m + l) (by omega) x)
+  exact congrArg Vector.ofFn (funext fun l ↦
+    congrArg K.lane (word_eq_qkOf prog s q (25 * m + l) (by omega) x))
 
 /-- Cell `x` of a derived output lane of a candidate's reading is lane `l` of the second segment
 of the committed middle state `q_keccak` holds at step `x`. -/
@@ -289,8 +286,10 @@ theorem outCol_getD (q : Column (verifierLayout prog s).stackLog) (l : Fin 25) {
   exact h
 
 /-- The global column of output lane `l` is `106 + l`. -/
-theorem refCol_outCol : ∀ l : Fin 25, refCol (outCol l) = 106 + l.val := by
-  decide +kernel
+theorem refCol_outCol (l : Fin 25) : refCol (outCol l) = 106 + l.val := by
+  rw [outCol, refCol_opIdx 5, show globalColumnBases.getD ((5 : Fin 6) : ℕ) 0 = 66 by decide]
+  dsimp only
+  omega
 
 /-- **A lane's claim is the Keccak reduction's output claim**: the program's claim on output lane
 `l` at `inst` (on `τ_KECCAK` coordinates) holds of a candidate, read on the derived column, exactly
@@ -400,7 +399,7 @@ theorem qkHolds_iff (q : Column (verifierLayout prog s).stackLog) (c : Verifier.
   simp only at hc hl ⊢
   subst hc
   let z : Vector E (s.τ 5 + 6) := ⟨pt.toArray, by simpa using hl⟩
-  have hnm : refCol keccakCol ∉ keccakOutputColumns := by decide +kernel
+  have hnm : refCol keccakCol ∉ keccakOutputColumns := by rw [refCol_keccakCol]; decide +kernel
   have h := wireHolds_iff prog s keccakCol z v q
   rw [refCol_keccakCol, wireHolds_of_not_mem prog s hnm] at h
   refine (show StackClaim.Holds _ ((⟨qkeccak, pt, v⟩ : Verifier.ColumnClaim).stackClaim _) q ↔ _
@@ -629,7 +628,7 @@ noncomputable def keccakPhaseSpec (hst : Stable C) {L₀ : ℕ} (hcard : ∀ h, 
           (fun _ _ hq ↦ hq) le_rfl le_rfl le_rfl)
         (fun r ↦ (∀ c ∈ r.1, c.column = qkeccak ∧ c.point.length = inst.length + 6) ∧
           r.2.1.length = inst.length + 6 ∧ r.2.2.length = 64)
-        (fun l r hl ↦ ⟨retOK_verifyKeccak _ _ _ (by omega) l r hl,
+        (fun l r hl ↦ ⟨retOK_verifyKeccak _ _ _ l r hl,
           retOK_verifyKeccak_point _ _ _ (by omega) hi l r hl⟩)).bind' fun r ↦
         (Spec.ret (Post := KeccakOut prog s C) (claims' ++ r.1, r.2.1, r.2.2)).mono
           (fun h ⟨hpost, hshape, hpl, hsl⟩ ↦ by

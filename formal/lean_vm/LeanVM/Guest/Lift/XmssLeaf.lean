@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.Data.Names
 public import LeanVM.Guest.Memory.LiftPure
+import LeanVM.Guest.Lift.LeafOkR
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main_loop2»
 
@@ -36,6 +37,7 @@ set_option maxRecDepth 100000 in
 /-- **The check's statements of `main_loop2` load only the claim**, by the kernel. -/
 theorem loop2Seg_leafOk : Stmt.leafOkList segLoad (((fn% «main_loop2»).body.drop (pos% «main_loop2» "pp")).take (span% «main_loop2» "pp" "s5#0")) =
     true := by
+  rw [← leafOkListR_eq]
   decide +kernel
 
 /-- `main_loop2`'s body has `329` statements. -/

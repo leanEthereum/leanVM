@@ -21,7 +21,7 @@ never consumes `val` or `size`; only its witness-IR
 bridge does, and for a 64-bit field its `UInt64` truncation is the identity.
 
 Clean's `FiniteField.toField` is an instance, so
-`tests/LeanVMTests/Parameters/CleanField.lean` guards that instance search for `Field K` still
+`tests/LeanVMTests/Parameters/Whir.lean` guards that instance search for `Field K` still
 lands on CompPoly's.
 
 Clean's current source uses Lean's module system, as does this bridge. The field carrier stays

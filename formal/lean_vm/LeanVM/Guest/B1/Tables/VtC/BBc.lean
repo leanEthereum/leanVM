@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Tables.VtC.BGlue
 public import LeanVM.Guest.B1.Tables.Vt.BcShare
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The bytecode share, honestly
@@ -228,7 +229,7 @@ theorem vtB_fresh (hl : args.length = 21) {xs w : List E} (hxl : xs.length = 4)
     rfl
 
 /-- A call's returns are the oracle's. -/
-theorem vtB_callRets (hl : args.length = 21) (n : ℕ) {f : String} {as rs : List V}
+theorem vtB_callRets (hl : args.length = 21) (n : ℕ) {f : FnId} {as rs : List V}
     (heq : stmtsEqb [.call f as rs] ((vtAt n).take 1) = true) :
     rs.map σv = rs.map fun v ↦ wo v.idx := by
   have g := vt_goodAt (rd := rd) (w := wo) hl n _ heq
@@ -261,15 +262,15 @@ theorem vtB_bc (hl : args.length = 21) {xs w weights : List E} (hxl : xs.length 
     (hacc : (vtBcR3 (vtF0 args xs) w).2.1 =
       dot (eqKernel (vtBcPoint (vtF0 args xs) w)) weights * w.getD 9 0) :
     VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n (val% «verify_tables» "nxt[0]@2")) (.n (val% «verify_tables» "bc_point")) 0)) ∧
-    VSH (coreProgram.Rel rd) rd σv (.call "opening_tail_round" [.n (val% «verify_tables» "nxt[8]@2"), .n (val% «verify_tables» "nxt[9]@2"), .n (val% «verify_tables» "nxt[10]@2"), .n (val% «verify_tables» "nxt[11]@2"),
+    VSH (coreProgram.Rel rd) rd σv (.call fn_idx% «opening_tail_round» [.n (val% «verify_tables» "nxt[8]@2"), .n (val% «verify_tables» "nxt[9]@2"), .n (val% «verify_tables» "nxt[10]@2"), .n (val% «verify_tables» "nxt[11]@2"),
       .n (val% «verify_tables» "nxt[12]@2"), .n (val% «verify_tables» "bfs0@1~9"), .n (val% «verify_tables» "bc_claim@1"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "bfs1@1"), .n (val% «verify_tables» "bfs2@1"), .n (val% «verify_tables» "bfs3@1"), .n (val% «verify_tables» "bfs4@1"), .n (val% «verify_tables» "cursor@2"),
       .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "bc_r@1")]) ∧
     VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n (val% «verify_tables» "bc_r@1")) (.n (val% «verify_tables» "bc_point")) 1)) ∧
-    VSH (coreProgram.Rel rd) rd σv (.call "opening_tail_round" [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "bfs1@1"), .n (val% «verify_tables» "bfs2@1"), .n (val% «verify_tables» "bfs3@1"),
+    VSH (coreProgram.Rel rd) rd σv (.call fn_idx% «opening_tail_round» [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "bfs1@1"), .n (val% «verify_tables» "bfs2@1"), .n (val% «verify_tables» "bfs3@1"),
       .n (val% «verify_tables» "bfs4@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "bfs1@2"), .n (val% «verify_tables» "bfs2@2"), .n (val% «verify_tables» "bfs3@2"), .n (val% «verify_tables» "bfs4@2"), .n (val% «verify_tables» "cursor@3"),
       .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "bc_r@2")]) ∧
     VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n (val% «verify_tables» "bc_r@2")) (.n (val% «verify_tables» "bc_point")) 2)) ∧
-    VSH (coreProgram.Rel rd) rd σv (.call "opening_tail_round" [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "bfs1@2"), .n (val% «verify_tables» "bfs2@2"), .n (val% «verify_tables» "bfs3@2"),
+    VSH (coreProgram.Rel rd) rd σv (.call fn_idx% «opening_tail_round» [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "bfs1@2"), .n (val% «verify_tables» "bfs2@2"), .n (val% «verify_tables» "bfs3@2"),
       .n (val% «verify_tables» "bfs4@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@3"), .n (val% «verify_tables» "bfs1@3"), .n (val% «verify_tables» "bfs2@3"), .n (val% «verify_tables» "bfs3@3"), .n (val% «verify_tables» "bfs4@3"), .n (val% «verify_tables» "cursor@4"),
       .n (val% «verify_tables» "bc_claim@4"), .n (val% «verify_tables» "bc_r@3")]) ∧
     VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n (val% «verify_tables» "bc_r@3")) (.n (val% «verify_tables» "bc_point")) 3)) ∧
@@ -295,15 +296,15 @@ theorem vtB_bc (hl : args.length = 21) {xs w weights : List E} (hxl : xs.length 
       rw [p 19 (by norm_num), List.getD_eq_getElem (vtBcPoint (vtF0 args xs) w) 0 (by omega)]
       exact hpt i (by omega)
   -- the calls' returns
-  have r1 := vtB_callRets (rd := rd) (wo := wo) hl 1635 (f := "opening_tail_round")
+  have r1 := vtB_callRets (rd := rd) (wo := wo) hl 1635 (f := fn_idx% «opening_tail_round»)
     (as := [.n (val% «verify_tables» "nxt[8]@2"), .n (val% «verify_tables» "nxt[9]@2"), .n (val% «verify_tables» "nxt[10]@2"), .n (val% «verify_tables» "nxt[11]@2"), .n (val% «verify_tables» "nxt[12]@2"), .n (val% «verify_tables» "bfs0@1~9"), .n (val% «verify_tables» "bc_claim@1"), .n (val% «verify_tables» "tabs")])
     (rs := [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "bfs1@1"), .n (val% «verify_tables» "bfs2@1"), .n (val% «verify_tables» "bfs3@1"), .n (val% «verify_tables» "bfs4@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "bc_r@1")])
     (by decide +kernel)
-  have r2 := vtB_callRets (rd := rd) (wo := wo) hl 1637 (f := "opening_tail_round")
+  have r2 := vtB_callRets (rd := rd) (wo := wo) hl 1637 (f := fn_idx% «opening_tail_round»)
     (as := [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "bfs1@1"), .n (val% «verify_tables» "bfs2@1"), .n (val% «verify_tables» "bfs3@1"), .n (val% «verify_tables» "bfs4@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "tabs")])
     (rs := [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "bfs1@2"), .n (val% «verify_tables» "bfs2@2"), .n (val% «verify_tables» "bfs3@2"), .n (val% «verify_tables» "bfs4@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "bc_r@2")])
     (by decide +kernel)
-  have r3 := vtB_callRets (rd := rd) (wo := wo) hl 1639 (f := "opening_tail_round")
+  have r3 := vtB_callRets (rd := rd) (wo := wo) hl 1639 (f := fn_idx% «opening_tail_round»)
     (as := [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "bfs1@2"), .n (val% «verify_tables» "bfs2@2"), .n (val% «verify_tables» "bfs3@2"), .n (val% «verify_tables» "bfs4@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "tabs")])
     (rs := [.n (val% «verify_tables» "bfs0@3"), .n (val% «verify_tables» "bfs1@3"), .n (val% «verify_tables» "bfs2@3"), .n (val% «verify_tables» "bfs3@3"), .n (val% «verify_tables» "bfs4@3"), .n (val% «verify_tables» "cursor@4"), .n (val% «verify_tables» "bc_claim@4"), .n (val% «verify_tables» "bc_r@3")])
     (by decide +kernel)
@@ -430,7 +431,7 @@ theorem vtB_bc (hl : args.length = 21) {xs w weights : List E} (hxl : xs.length 
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, l1951, ?_, e40, e1905, q3, ?_⟩
   · show LoadHolds rd (σ (.n (val% «verify_tables» "bc_point"))) 0 (σ (.n (val% «verify_tables» "nxt[0]@2")))
     rw [e67]; exact hpt19 0 (by norm_num)
-  · show coreProgram.Rel rd "opening_tail_round" [σ (.n (val% «verify_tables» "nxt[8]@2")), σ (.n (val% «verify_tables» "nxt[9]@2")), σ (.n (val% «verify_tables» "nxt[10]@2")),
+  · show coreProgram.Rel rd fn_idx% «opening_tail_round» [σ (.n (val% «verify_tables» "nxt[8]@2")), σ (.n (val% «verify_tables» "nxt[9]@2")), σ (.n (val% «verify_tables» "nxt[10]@2")),
       σ (.n (val% «verify_tables» "nxt[11]@2")), σ (.n (val% «verify_tables» "nxt[12]@2")), σ (.n (val% «verify_tables» "bfs0@1~9")), σ (.n (val% «verify_tables» "bc_claim@1")), σ (.n (val% «verify_tables» "tabs"))] [σ (.n (val% «verify_tables» "bfs0@1")), σ (.n (val% «verify_tables» "bfs1@1")),
       σ (.n (val% «verify_tables» "bfs2@1")), σ (.n (val% «verify_tables» "bfs3@1")), σ (.n (val% «verify_tables» "bfs4@1")), σ (.n (val% «verify_tables» "cursor@2")), σ (.n (val% «verify_tables» "bc_claim@2")), σ (.n (val% «verify_tables» "bc_r@1"))]
     rw [opening_tail_round_holds]
@@ -444,7 +445,7 @@ theorem vtB_bc (hl : args.length = 21) {xs w weights : List E} (hxl : xs.length 
       rfl
   · show LoadHolds rd (σ (.n (val% «verify_tables» "bc_point"))) 1 (σ (.n (val% «verify_tables» "bc_r@1")))
     rw [s1]; exact hpt19 1 (by norm_num)
-  · show coreProgram.Rel rd "opening_tail_round" [σ (.n (val% «verify_tables» "bfs0@1")), σ (.n (val% «verify_tables» "bfs1@1")), σ (.n (val% «verify_tables» "bfs2@1")),
+  · show coreProgram.Rel rd fn_idx% «opening_tail_round» [σ (.n (val% «verify_tables» "bfs0@1")), σ (.n (val% «verify_tables» "bfs1@1")), σ (.n (val% «verify_tables» "bfs2@1")),
       σ (.n (val% «verify_tables» "bfs3@1")), σ (.n (val% «verify_tables» "bfs4@1")), σ (.n (val% «verify_tables» "cursor@2")), σ (.n (val% «verify_tables» "bc_claim@2")), σ (.n (val% «verify_tables» "tabs"))] [σ (.n (val% «verify_tables» "bfs0@2")), σ (.n (val% «verify_tables» "bfs1@2")),
       σ (.n (val% «verify_tables» "bfs2@2")), σ (.n (val% «verify_tables» "bfs3@2")), σ (.n (val% «verify_tables» "bfs4@2")), σ (.n (val% «verify_tables» "cursor@3")), σ (.n (val% «verify_tables» "bc_claim@3")), σ (.n (val% «verify_tables» "bc_r@2"))]
     rw [opening_tail_round_holds]
@@ -458,7 +459,7 @@ theorem vtB_bc (hl : args.length = 21) {xs w weights : List E} (hxl : xs.length 
       rfl
   · show LoadHolds rd (σ (.n (val% «verify_tables» "bc_point"))) 2 (σ (.n (val% «verify_tables» "bc_r@2")))
     rw [s2]; exact hpt19 2 (by norm_num)
-  · show coreProgram.Rel rd "opening_tail_round" [σ (.n (val% «verify_tables» "bfs0@2")), σ (.n (val% «verify_tables» "bfs1@2")), σ (.n (val% «verify_tables» "bfs2@2")),
+  · show coreProgram.Rel rd fn_idx% «opening_tail_round» [σ (.n (val% «verify_tables» "bfs0@2")), σ (.n (val% «verify_tables» "bfs1@2")), σ (.n (val% «verify_tables» "bfs2@2")),
       σ (.n (val% «verify_tables» "bfs3@2")), σ (.n (val% «verify_tables» "bfs4@2")), σ (.n (val% «verify_tables» "cursor@3")), σ (.n (val% «verify_tables» "bc_claim@3")), σ (.n (val% «verify_tables» "tabs"))] [σ (.n (val% «verify_tables» "bfs0@3")), σ (.n (val% «verify_tables» "bfs1@3")),
       σ (.n (val% «verify_tables» "bfs2@3")), σ (.n (val% «verify_tables» "bfs3@3")), σ (.n (val% «verify_tables» "bfs4@3")), σ (.n (val% «verify_tables» "cursor@4")), σ (.n (val% «verify_tables» "bc_claim@4")), σ (.n (val% «verify_tables» "bc_r@3"))]
     rw [opening_tail_round_holds]

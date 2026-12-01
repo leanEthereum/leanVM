@@ -139,7 +139,7 @@ theorem absorbNonce_congr {F' : KeccakState → Option KeccakState} {sp sp' : Sp
 
 /-! ## The replay of an extracted run -/
 
-theorem openAllWithHash_rows {H : Bytes → Option Digest} {root : Digest} {height width : ℕ} :
+theorem openAllWithHash_rows {H : Bytes → Option Digest256} {root : Digest256} {height width : ℕ} :
     ∀ (qs : List ℕ) (os : List Opening) {rows : List (List K)} {rest : List Opening},
       openAllWithHash (m := Option) H root height width qs os = some (some (rows, rest)) →
       rows = (os.take qs.length).map (·.leaf)
@@ -165,7 +165,7 @@ theorem openAllWithHash_rows {H : Bytes → Option Digest} {root : Digest} {heig
             simp
       · simp at h
 
-theorem openPhaseWithHash_rows {H : Bytes → Option Digest} {root : Digest} {height width : ℕ}
+theorem openPhaseWithHash_rows {H : Bytes → Option Digest256} {root : Digest256} {height width : ℕ}
     {ps : List ℕ} {phase : List Opening} {rows : List (List K)}
     (h : openPhaseWithHash (m := Option) H root height width ps phase = some (some rows)) :
     rows = phase.map (·.leaf) := by
@@ -184,7 +184,7 @@ theorem openPhaseWithHash_rows {H : Bytes → Option Digest} {root : Digest} {he
   · simp [pure] at h
 
 /-- **Where the extracted run returns, the replay returns the same value and state.** -/
-theorem replayU_of_xrun (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState)
+theorem replayU_of_xrun (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
     {α : Type} :
     ∀ (p : VerifierProgram α) (s : VerifierProgramState) (h : List Ev) {a : α}
       {s' : VerifierProgramState} {hist : List Ev},

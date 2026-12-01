@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.PlainRoundComplete
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«keccak_plain_rounds__L6_L0»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `keccak_plain_rounds__L6_L0`, completely
@@ -44,7 +45,7 @@ theorem kk_six_of_length {α : Type} {l : List α} (h : l.length = 6) :
 /-- **`keccak_plain_rounds__L6_L0` is complete.** -/
 theorem plain60_complete (rd : Reader) (args rets : List E)
     (hm : MeaningPlainRounds 6 0 rd args rets) :
-    coreProgram.Rel rd "keccak_plain_rounds__L6_L0" args rets := by
+    coreProgram.Rel rd fn_idx% «keccak_plain_rounds__L6_L0» args rets := by
   match args, hm with
   | [f0, f1, f2, f3, f4, p0, p1, cur, value, point, tabs], hm =>
   obtain ⟨rounds, hlen, hreads, hrun⟩ := hm

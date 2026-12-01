@@ -88,16 +88,16 @@ section
 variable (r L : ℕ) (syms : ℕ → ℕ → List E)
 
 /-- Cell `(i, h)`'s digest. -/
-def cellD (i h : ℕ) : Digest := keccak256 ((syms i h).flatMap E.toBytes)
+def cellD (i h : ℕ) : Digest256 := keccak256 ((syms i h).flatMap E.toBytes)
 
 /-- Blob `i`'s root among the padded rows: its tree over its cell digests, or the padding blob's. -/
-def blobLeaf (i : ℕ) : Digest := if i < r then mRoot 7 (cellD syms i) else daPadBlobDigest
+def blobLeaf (i : ℕ) : Digest256 := if i < r then mRoot 7 (cellD syms i) else daPadBlobDigest
 
 /-- The tree over the blob roots. -/
-def daTree : Digest := mRoot L (blobLeaf r syms)
+def daTree : Digest256 := mRoot L (blobLeaf r syms)
 
 /-- The root: the tree's, hashed with the row count (`mix_in_count`). -/
-def daRoot : Digest := keccak256 (digestBytes (daTree r L syms) ++ (LeanDa.countBytes r).toList)
+def daRoot : Digest256 := keccak256 (digestBytes (daTree r L syms) ++ (LeanDa.countBytes r).toList)
 
 /-- The rows: each the concatenation of its `128` cells. -/
 def daRows : List (List E) := (List.range r).map fun i => (List.range 128).flatMap (syms i)
@@ -107,7 +107,7 @@ end
 /-! ## The witness -/
 
 theorem keccak_eq (l : List UInt8) :
-    LeanVM.Da.keccak256Bytes l = LeanVM.Protocol.Digest.toBytes (keccak256 l) := rfl
+    LeanVM.Da.keccak256Bytes l = LeanVM.Protocol.Digest256.toBytes (keccak256 l) := rfl
 
 theorem countCells_bytes_all :
     (List.range (LeanDa.maxRows + 1)).all
@@ -146,7 +146,7 @@ theorem opens_of {r L : ℕ} {syms : ℕ → ℕ → List E} {z : E} (hr1 : 1 �
     exact hrow i
   -- a row's blob root
   have hblob : ∀ i < r, LeanDa.listBlobRootWithHash LeanVM.Da.keccak256Bytes
-      ((List.range 128).flatMap (syms i)) = LeanVM.Protocol.Digest.toBytes (mRoot 7 (cellD syms i)) := by
+      ((List.range 128).flatMap (syms i)) = LeanVM.Protocol.Digest256.toBytes (mRoot 7 (cellD syms i)) := by
     intro i hi
     rw [LeanDa.listBlobRootWithHash, show LeanDa.cellsPerRow = 2 ^ 7 from rfl, treeRoot_range,
       toBytes_mRoot]
@@ -161,7 +161,7 @@ theorem opens_of {r L : ℕ} {syms : ℕ → ℕ → List E} {z : E} (hr1 : 1 �
       hlen, hL]
     have hlist : (daRows r syms).map (LeanDa.listBlobRootWithHash LeanVM.Da.keccak256Bytes) ++
         List.replicate (2 ^ L - r) (LeanDa.paddingBlobRootWithHash LeanVM.Da.keccak256Bytes) =
-        (List.range (2 ^ L)).map (LeanVM.Protocol.Digest.toBytes ∘ blobLeaf r syms) := by
+        (List.range (2 ^ L)).map (LeanVM.Protocol.Digest256.toBytes ∘ blobLeaf r syms) := by
       refine List.ext_getElem (by simp [hlen]; omega) fun i h1 h2 => ?_
       simp only [List.length_map, List.length_range] at h2
       rw [List.getElem_map, List.getElem_range, Function.comp_apply, blobLeaf]

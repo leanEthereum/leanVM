@@ -12,7 +12,7 @@ public import LeanVM.Core.Memory.Static
 public import LeanVM.Core.Memory.Fresh
 public import LeanVM.Core.Memory.Restrict
 public import LeanVM.Core.Value.FieldBits
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # Soundness of the static checker
@@ -29,7 +29,7 @@ satisfies `Bound`, by induction on the instances, a loop helper's iterations one
 
 namespace LeanVM.Core.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 
 @[expose] public section
 
@@ -383,26 +383,26 @@ theorem transB_sound (hρ : EnvOk σ ρ) (hp : ps.map σ = args) {pre : List (�
 mutual
 /-- **The cost of a call tree**: its weight and, counting words (`α`), the `HeapBuf`s its paths
 allocate. -/
-noncomputable def Tree.cost (P : Core.Program) (α : Bool) (ω : String → ℕ) : Tree → ℕ
+noncomputable def Tree.cost (P : Core.Program) (α : Bool) (ω : FnId → ℕ) : Tree → ℕ
   | t@(.node f σ _ kids) =>
       ω f + (if α then (allocs σ (t.events P)).sum else 0) + Tree.costKids P α ω kids
   | .phantom f _ => if α then ω f else 0
 
 /-- The cost of a list of call trees. -/
-noncomputable def Tree.costKids (P : Core.Program) (α : Bool) (ω : String → ℕ) : List Tree → ℕ
+noncomputable def Tree.costKids (P : Core.Program) (α : Bool) (ω : FnId → ℕ) : List Tree → ℕ
   | [] => 0
   | k :: ks => k.cost P α ω + Tree.costKids P α ω ks
 end
 
 mutual
-theorem cost_false {P : Core.Program} {ω : String → ℕ} :
+theorem cost_false {P : Core.Program} {ω : FnId → ℕ} :
     ∀ t : Tree, t.cost P false ω = t.weight ω
   | .node f σ b kids => by
       rw [Tree.cost, Tree.weight, costKids_false kids]
       simp
   | .phantom .. => by rw [Tree.cost, Tree.weight]; rfl
 
-theorem costKids_false {P : Core.Program} {ω : String → ℕ} :
+theorem costKids_false {P : Core.Program} {ω : FnId → ℕ} :
     ∀ ks : List Tree, Tree.costKids P false ω ks = Tree.weightKids ω ks
   | [] => by rw [Tree.costKids, Tree.weightKids]
   | k :: ks => by rw [Tree.costKids, Tree.weightKids, cost_false k, costKids_false ks]
@@ -415,7 +415,7 @@ def endOf (endc : Option ℕ) (args : List E) : E :=
   | none => args.getD 1 0
 
 /-- **What a certificate claims of a tree** of its function on `args`. -/
-def Bound (P : Core.Program) (α : Bool) (cert : String → Cert) (ω : String → ℕ) (t : Tree)
+def Bound (P : Core.Program) (α : Bool) (cert : FnId → Cert) (ω : FnId → ℕ) (t : Tree)
     (args : List E) : Prop :=
   match cert t.name with
   | .none => True
@@ -427,7 +427,7 @@ def Bound (P : Core.Program) (α : Bool) (cert : String → Cert) (ω : String �
         t.cost P α ω ≤ (e - a0) * b.eval args + (if α then ω t.name else 0)
 
 /-- **A phantom's bound bounds its frame**, counting words. -/
-theorem phB_sound {α : Bool} {ω : String → ℕ} {wl : String → Option ℕ} (hwl : WlOk wl ω) {g : String}
+theorem phB_sound {α : Bool} {ω : FnId → ℕ} {wl : FnId → Option ℕ} (hwl : WlOk wl ω) {g : FnId}
     {r : Acc} (h : phB wl α g = some r) : (if α then ω g else 0) ≤ r.1.eval args := by
   unfold phB at h
   cases α with
@@ -438,9 +438,9 @@ theorem phB_sound {α : Bool} {ω : String → ℕ} {wl : String → Option ℕ}
       simpa [Aff.eval] using hwl g n hn
 
 /-- **A call site's bound bounds its callee**, a tree satisfying its certificate. -/
-theorem siteB_sound {P : Core.Program} {α : Bool} {cert : String → Cert} {ω : String → ℕ}
-    {wl : String → Option ℕ} (hwl : WlOk wl ω) (hρ : EnvOk σ ρ) (hp : ps.map σ = args)
-    {g : String} {r : Acc} (h : siteB cert wl α ρ ps g a = some r) (hr : ArgsPre r.2 args) {t : Tree}
+theorem siteB_sound {P : Core.Program} {α : Bool} {cert : FnId → Cert} {ω : FnId → ℕ}
+    {wl : FnId → Option ℕ} (hwl : WlOk wl ω) (hρ : EnvOk σ ρ) (hp : ps.map σ = args)
+    {g : FnId} {r : Acc} (h : siteB cert wl α ρ ps g a = some r) (hr : ArgsPre r.2 args) {t : Tree}
     (hn : t.name = g) (hb : Bound P α cert ω t (a.map σ)) : t.cost P α ω ≤ r.1.eval args := by
   unfold Bound at hb
   rw [hn] at hb
@@ -537,9 +537,9 @@ theorem siteB_sound {P : Core.Program} {α : Bool} {cert : String → Cert} {ω 
 
 /-- **A guarded `callIf` site's loop rule bounds its callee, taken** (`siteBL`): the guard `g^a0 + end` not zero, the
 end is not the start, so its exponent is above `a0`. -/
-theorem siteBL_sound {P : Core.Program} {α : Bool} {cert : String → Cert} {ω : String → ℕ}
-    {wl : String → Option ℕ} (hwl : WlOk wl ω) {ρ2 : Env × BEnv} (hρ : Env2Ok σ args ρ2) (hp : ps.map σ = args)
-    {c : V} {a0 k : ℕ} (hgd : guardB ρ2.2 c = some (a0, k)) (hc : σ c ≠ 0) {g : String} {r : Acc}
+theorem siteBL_sound {P : Core.Program} {α : Bool} {cert : FnId → Cert} {ω : FnId → ℕ}
+    {wl : FnId → Option ℕ} (hwl : WlOk wl ω) {ρ2 : Env × BEnv} (hρ : Env2Ok σ args ρ2) (hp : ps.map σ = args)
+    {c : V} {a0 k : ℕ} (hgd : guardB ρ2.2 c = some (a0, k)) (hc : σ c ≠ 0) {g : FnId} {r : Acc}
     (h : siteBL cert wl α ρ2.1 ps g a a0 k = some r) (hr : ArgsPre r.2 args) {t : Tree} (hn : t.name = g)
     (hb : Bound P α cert ω t (a.map σ)) : t.cost P α ω ≤ r.1.eval args := by
   have hgv : σ c = ofK (addressOfIndex a0) + σ (V.n k) := by
@@ -619,9 +619,9 @@ theorem siteBL_sound {P : Core.Program} {α : Bool} {cert : String → Cert} {ω
   · cases h
 
 /-- **A `callIf` site's bound bounds its callee, taken** (`siteBC`). -/
-theorem siteBC_sound {P : Core.Program} {α : Bool} {cert : String → Cert} {ω : String → ℕ}
-    {wl : String → Option ℕ} (hwl : WlOk wl ω) {ρ2 : Env × BEnv} (hρ : Env2Ok σ args ρ2) (hp : ps.map σ = args)
-    {c : V} (hc : σ c ≠ 0) {g : String} {r : Acc} (h : siteBC cert wl α ρ2 ps c g a = some r)
+theorem siteBC_sound {P : Core.Program} {α : Bool} {cert : FnId → Cert} {ω : FnId → ℕ}
+    {wl : FnId → Option ℕ} (hwl : WlOk wl ω) {ρ2 : Env × BEnv} (hρ : Env2Ok σ args ρ2) (hp : ps.map σ = args)
+    {c : V} (hc : σ c ≠ 0) {g : FnId} {r : Acc} (h : siteBC cert wl α ρ2 ps c g a = some r)
     (hr : ArgsPre r.2 args) {t : Tree} (hn : t.name = g) (hb : Bound P α cert ω t (a.map σ)) :
     t.cost P α ω ≤ r.1.eval args := by
   unfold siteBC at h
@@ -640,7 +640,7 @@ end Site
 
 section Block
 
-variable {P : Core.Program} {rd : Reader} {σ : Val} {cert : String → Cert} {ω : String → ℕ}
+variable {P : Core.Program} {rd : Reader} {σ : Val} {cert : FnId → Cert} {ω : FnId → ℕ}
   {α : Bool}
 
 /-- Every event holds. -/
@@ -748,7 +748,7 @@ theorem KB_pre {o : Out} {c : V} {X : ℕ} (hh : HoldsAll rd σ (o.pre [.inK c])
       exact this kids (by simpa [calls, Ev.call?, Out.evs, List.filterMap_cons] using hk) ho hb
   | stuck => simp only [Out.pre, Out.evs]; exact KB_nil _
 
-theorem pick_cases {x : V} {a r : List V} : ∀ (gs : List String) (j : ℕ),
+theorem pick_cases {x : V} {a r : List V} : ∀ (gs : List FnId) (j : ℕ),
     pick σ x a r j gs = .stuck ∨ ∃ g ∈ gs, pick σ x a r j gs = .fall [.call g a r]
   | [], _ => Or.inl rfl
   | g :: gs, j => by
@@ -772,7 +772,7 @@ theorem maxB_mem {α : Type} {f : α → Option Acc} {args : List E} :
         exact ⟨Ra, h1, h2.trans (join_eval_right _ _ _), fun h' => h3 (argsPre_append.mp h').2⟩
 
 /-- A call site's callee, its bound `X` bounding the callee where taken: the callee of one frame. -/
-theorem KB_siteS {g : String} {a r : List V} {t : Bool} {X : ℕ} {es : List Ev} (hc : calls es = [⟨g, a, r, t⟩])
+theorem KB_siteS {g : FnId} {a r : List V} {t : Bool} {X : ℕ} {es : List Ev} (hc : calls es = [⟨g, a, r, t⟩])
     (ha : aw α σ es = 0)
     (hS : t = true → ∀ k : Tree, k.name = g → Bound P α cert ω k (a.map σ) → k.cost P α ω ≤ X)
     {Y : ℕ} (hY : t = false → (if α then ω g else 0) ≤ Y) :
@@ -798,15 +798,15 @@ theorem KB_siteS {g : String} {a r : List V} {t : Bool} {X : ℕ} {es : List Ev}
         omega
 
 /-- A call site's callee: its bound bounds the callee of one frame. -/
-theorem KB_site {wl : String → Option ℕ} (hwl : WlOk wl ω) {ρ : Env} {ps : List V} {args : List E}
+theorem KB_site {wl : FnId → Option ℕ} (hwl : WlOk wl ω) {ρ : Env} {ps : List V} {args : List E}
     (hρ : EnvOk σ ρ) (hp : ps.map σ = args)
-    {g : String} {a r : List V} {t : Bool} {R : Acc} (h : siteB cert wl α ρ ps g a = some R)
+    {g : FnId} {a r : List V} {t : Bool} {R : Acc} (h : siteB cert wl α ρ ps g a = some R)
     (hr : ArgsPre R.2 args) {es : List Ev} (hc : calls es = [⟨g, a, r, t⟩]) (ha : aw α σ es = 0)
     {Y : ℕ} (hY : t = false → (if α then ω g else 0) ≤ Y) :
     KB P rd σ cert ω α es (R.1.eval args + Y) :=
   KB_siteS hc ha (fun _ _ hn hbk ↦ siteB_sound hwl hρ hp h hr hn hbk) hY
 
-variable {ks : List (V × ℕ)} {ps : List V} {self : String} {args : List E} {wl : String → Option ℕ}
+variable {ks : List (V × ℕ)} {ps : List V} {self : FnId} {args : List E} {wl : FnId → Option ℕ}
 
 /-- **A loop's guard kept** (`guardAtom`): the tagged bound holds, `d = g^a + [V.n k]`. -/
 theorem guardAtom_ok {ρ : Env × BEnv} {d x y : V} (hρ : Env2Ok σ args ρ) (hh : σ d = σ x + σ y) :
@@ -842,7 +842,7 @@ theorem atomB_sound {ρ ρ' : Env × BEnv} {a : Atom} {r : Acc} (hρ : Env2Ok σ
     Env2Ok σ args ρ' ∧ aw α σ [.atom a] ≤ r.1.eval args := by
   cases a with
   | const v w =>
-      simp only [atomB] at h
+      simp only [atomB, atomConst] at h
       have ha : aw α σ [.atom (.const v w)] = 0 := by rw [aw_cons_none rfl, aw_nil]
       rw [ha]
       split at h
@@ -859,7 +859,7 @@ theorem atomB_sound {ρ ρ' : Env × BEnv} {a : Atom} {r : Acc} (hρ : Env2Ok σ
         · cases h; exact ⟨hρ, Nat.zero_le _⟩
       · cases h; exact ⟨hρ, Nat.zero_le _⟩
   | copy d s =>
-      simp only [atomB] at h
+      simp only [atomB, atomCopy] at h
       have ha : aw α σ [.atom (.copy d s)] = 0 := by rw [aw_cons_none rfl, aw_nil]
       rw [ha]
       split at h
@@ -874,7 +874,7 @@ theorem atomB_sound {ρ ρ' : Env × BEnv} {a : Atom} {r : Acc} (hρ : Env2Ok σ
         · exact hρ.1 q hq
       · cases h; exact ⟨hρ, Nat.zero_le _⟩
   | mul d x y =>
-      simp only [atomB] at h
+      simp only [atomB, atomMul] at h
       have ha : aw α σ [.atom (.mul d x y)] = 0 := by rw [aw_cons_none rfl, aw_nil]
       rw [ha]
       have hd : σ d = σ x * σ y := hh
@@ -942,11 +942,11 @@ theorem atomB_sound {ρ ρ' : Env × BEnv} {a : Atom} {r : Acc} (hρ : Env2Ok σ
       | allocDyn d sz =>
           cases α with
           | false =>
-              simp only [atomB, Bool.false_eq_true, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at h
+              simp only [atomB, atomDyn, Bool.false_eq_true, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at h
               obtain ⟨rfl, rfl⟩ := h
               exact ⟨hρ, by simp [aw]⟩
           | true =>
-              simp only [atomB, ↓reduceIte] at h
+              simp only [atomB, atomDyn, ↓reduceIte] at h
               split at h
               · rename_i b hb
                 simp only [Option.some.injEq, Prod.mk.injEq] at h
@@ -1084,8 +1084,8 @@ end Block
 
 section Rec
 
-variable {cert : String → Cert} {wl : String → Option ℕ} {α : Bool} {ks : List (V × ℕ)} {ps : List V}
-  {self : String}
+variable {cert : FnId → Cert} {wl : FnId → Option ℕ} {α : Bool} {ks : List (V × ℕ)} {ps : List V}
+  {self : FnId}
 
 theorem Acc.zero_add (r : Acc) : Acc.zero.add r = r := by
   simp [Acc.zero, Acc.add, Aff.add]
@@ -1097,12 +1097,13 @@ theorem blockR_cons (s : Stmt) (ss : List Stmt) (ρ : Env × BEnv) :
     blockR cert wl α ks ps self (s :: ss) ρ = match stmtR cert wl α ks ps self s ρ with
       | none => none
       | some (r, some ρ') => Option.addAcc (some r) (blockR cert wl α ks ps self ss ρ')
-      | some (r, none) => some r := rfl
+      | some (r, none) => some r :=
+  consK_eq _ _
 
 theorem stmtR_ite (c : V) (z n : List Stmt) (ρ : Env × BEnv) :
     stmtR cert wl α ks ps self (.ite c z n) ρ =
       (Option.maxAcc (blockR cert wl α ks ps self z ρ) (blockR cert wl α ks ps self n ρ)).map fun r => (r, some ρ) :=
-  rfl
+  congrArg (Option.map _) (Option.maxAccK_eq _ _)
 
 theorem stmtR_match (x : V) (arms : List (List Stmt)) (ρ : Env × BEnv) :
     stmtR cert wl α ks ps self (.match_ x arms) ρ = (armsR cert wl α ks ps self arms ρ).map fun r => (r, some ρ) :=
@@ -1110,7 +1111,7 @@ theorem stmtR_match (x : V) (arms : List (List Stmt)) (ρ : Env × BEnv) :
 
 theorem armsR_cons (a : List Stmt) (as : List (List Stmt)) (ρ : Env × BEnv) :
     armsR cert wl α ks ps self (a :: as) ρ = Option.maxAcc (blockR cert wl α ks ps self a ρ) (armsR cert wl α ks ps self as ρ) :=
-  rfl
+  Option.maxAccK_eq _ _
 
 mutual
 /-- **The recursor form is `blockB`.** -/
@@ -1168,10 +1169,10 @@ end Rec
 
 section Look
 
-variable {look cert : String → Cert} {wl : String → Option ℕ} {α : Bool} {ks : List (V × ℕ)} {ps : List V}
-  {self : String}
+variable {look cert : FnId → Cert} {wl : FnId → Option ℕ} {α : Bool} {ks : List (V × ℕ)} {ps : List V}
+  {self : FnId}
 
-theorem siteB_mono (hl : LookOk look cert) {ρ : Env} {g : String} {a : List V} {r : Acc}
+theorem siteB_mono (hl : LookOk look cert) {ρ : Env} {g : FnId} {a : List V} {r : Acc}
     (h : siteB look wl α ρ ps g a = some r) : siteB cert wl α ρ ps g a = some r := by
   have hg : look g ≠ .none := by
     intro h0
@@ -1182,7 +1183,7 @@ theorem siteB_mono (hl : LookOk look cert) {ρ : Env} {g : String} {a : List V} 
   rw [← hl g hg]
   exact h
 
-theorem siteBC_mono (hl : LookOk look cert) {ρ : Env × BEnv} {c : V} {g : String} {a : List V} {r : Acc}
+theorem siteBC_mono (hl : LookOk look cert) {ρ : Env × BEnv} {c : V} {g : FnId} {a : List V} {r : Acc}
     (h : siteBC look wl α ρ ps c g a = some r) : siteBC cert wl α ρ ps c g a = some r := by
   by_cases hg : look g = .none
   · exfalso
@@ -1195,7 +1196,7 @@ theorem siteBC_mono (hl : LookOk look cert) {ρ : Env × BEnv} {c : V} {g : Stri
     exact h
 
 theorem maxB_site_mono (hl : LookOk look cert) {ρ : Env} {a : List V} :
-    ∀ {gs : List String} {r : Acc}, maxB (fun g => siteB look wl α ρ ps g a) gs = some r →
+    ∀ {gs : List FnId} {r : Acc}, maxB (fun g => siteB look wl α ρ ps g a) gs = some r →
       maxB (fun g => siteB cert wl α ρ ps g a) gs = some r
   | [], _, h => h
   | g :: gs, r, h => by
@@ -1271,7 +1272,7 @@ section Loop
 
 variable {σ : Val}
 
-theorem pick_noRet {x : V} {a r : List V} (gs : List String) (j : ℕ) :
+theorem pick_noRet {x : V} {a r : List V} (gs : List FnId) (j : ℕ) :
     (∃ es, pick σ x a r j gs = .fall es) ∨ pick σ x a r j gs = .stuck := by
   rcases pick_cases (σ := σ) (x := x) (a := a) (r := r) gs j with h | ⟨g, -, h⟩
   · exact Or.inr h
@@ -1427,7 +1428,7 @@ theorem isEnd_val (hn : Stmt.noRetListS pre = true) (hw : walk σ pre = .fall es
 /-- **A loop helper's shape.** -/
 theorem loopShape_spec {fn : Fn} {endc : Option ℕ} (h : loopShape fn endc = some pre) :
     ∃ c i' p0 prest, fn.params = p0 :: prest ∧
-      fn.body = pre ⧺ [.callIf c fn.name (i' :: prest), .ret []] ∧ Stmt.noRetListS pre = true ∧
+      fn.body = pre ⧺ [.callIf c fn.id (i' :: prest), .ret []] ∧ Stmt.noRetListS pre = true ∧
       isStep pre p0 i' = true ∧ ∃ x y, defAtom c pre = some (.add c x y) ∧
         ((isStep pre p0 x = true ∧ isEnd pre prest.head? endc y = true) ∨
           (isStep pre p0 y = true ∧ isEnd pre prest.head? endc x = true)) := by
@@ -1464,9 +1465,9 @@ end Loop
 
 section Main
 
-variable {P : Core.Program} {α : Bool} {cert : String → Cert} {ω : String → ℕ} {rd : Reader}
+variable {P : Core.Program} {α : Bool} {cert : FnId → Cert} {ω : FnId → ℕ} {rd : Reader}
 
-theorem fn_name_of_find {f : String} {fn : Fn} (h : P.find? f = some fn) : fn.name = f := by
+theorem fn_name_of_find {f : FnId} {fn : Fn} (h : P.find? f = some fn) : fn.id = f := by
   simpa using List.find?_some h
 
 theorem countKids_le : ∀ {ks : List Tree} {k : Tree}, k ∈ ks → k.count ≤ Tree.countKids ks
@@ -1483,7 +1484,7 @@ theorem count_pos : ∀ t : Tree, 1 ≤ t.count
 
 /-- **Soundness of the static checker**: if every function of the program passes, every valid
 tree satisfies its certificate. -/
-theorem chk_sound {X : String → Prop} (hchk : CheckedExcept P α cert ω X)
+theorem chk_sound {X : FnId → Prop} (hchk : CheckedExcept P α cert ω X)
     (hX : ∀ f, X f → ∀ (t : Tree) (args rets : List E), t.name = f → t.Valid P rd args rets →
       t.BufsOk P → Bound P α cert ω t args) :
     ∀ (n : ℕ) (t : Tree) (args rets : List E), t.count ≤ n → t.Valid P rd args rets → t.BufsOk P →
@@ -1660,9 +1661,9 @@ theorem chk_sound {X : String → Prop} (hchk : CheckedExcept P α cert ω X)
 
 /-- **A checked bound**: every valid tree of a function with a `stat` certificate costs at most
 its bound, under its preconditions, the functions of `X` satisfying theirs by hypothesis. -/
-theorem cost_le_of_stat {X : String → Prop} (hchk : CheckedExcept P α cert ω X)
+theorem cost_le_of_stat {X : FnId → Prop} (hchk : CheckedExcept P α cert ω X)
     (hX : ∀ f, X f → ∀ (t : Tree) (args rets : List E), t.name = f → t.Valid P rd args rets →
-      t.BufsOk P → Bound P α cert ω t args) {f : String}
+      t.BufsOk P → Bound P α cert ω t args) {f : FnId}
     {pre : List (ℕ × ℕ)} {b : Aff} {ks : List (V × ℕ)} (hcf : cert f = .stat pre b ks)
     {t : Tree} {args rets : List E} (hn : t.name = f) (hv : t.Valid P rd args rets) (hb : t.BufsOk P)
     (hpre : ArgsPre pre args) : t.cost P α ω ≤ b.eval args := by
@@ -1673,9 +1674,9 @@ theorem cost_le_of_stat {X : String → Prop} (hchk : CheckedExcept P α cert ω
 
 /-- **A checked loop**: a valid tree of a loop helper started at `g^a`, its end `g^e`, `a < e`,
 costs at most `e - a` times its iteration's bound and, counting words, its run's phantom. -/
-theorem cost_le_of_loop {X : String → Prop} (hchk : CheckedExcept P α cert ω X)
+theorem cost_le_of_loop {X : FnId → Prop} (hchk : CheckedExcept P α cert ω X)
     (hX : ∀ f, X f → ∀ (t : Tree) (args rets : List E), t.name = f → t.Valid P rd args rets →
-      t.BufsOk P → Bound P α cert ω t args) {f : String}
+      t.BufsOk P → Bound P α cert ω t args) {f : FnId}
     {endc : Option ℕ} {pre : List (ℕ × ℕ)} {b : Aff} {ks : List (V × ℕ)}
     (hcf : cert f = .loop endc pre b ks) {t : Tree} {args rets : List E} (hn : t.name = f)
     (hv : t.Valid P rd args rets) (hb : t.BufsOk P) {a e : ℕ} (ha : args.getD 0 0 = ofK
@@ -1692,21 +1693,21 @@ theorem noHand : ∀ f, (fun _ => False) f → ∀ (t : Tree) (args rets : List 
   fun _ h => h.elim
 
 /-- `cost_le_of_stat` for the weight. -/
-theorem weight_le_of_stat (hchk : Checked P false cert ω) {f : String}
+theorem weight_le_of_stat (hchk : Checked P false cert ω) {f : FnId}
     {pre : List (ℕ × ℕ)} {b : Aff} {ks : List (V × ℕ)} (hcf : cert f = .stat pre b ks)
     {t : Tree} {args rets : List E} (hn : t.name = f) (hv : t.Valid P rd args rets) (hb : t.BufsOk P)
     (hpre : ArgsPre pre args) : t.weight ω ≤ b.eval args := by
   rw [← cost_false (P := P)]; exact cost_le_of_stat hchk noHand hcf hn hv hb hpre
 
 /-- **A constant checked bound** is a `WeightLe`. -/
-theorem weightLe_of_stat (hchk : Checked P false cert ω) {f : String} {B : ℕ}
+theorem weightLe_of_stat (hchk : Checked P false cert ω) {f : FnId} {B : ℕ}
     {ks : List (V × ℕ)} (hcf : cert f = .stat [] ⟨B, []⟩ ks) : WeightLe P ω f fun _ => B :=
   fun _ _ _ _ hn hv hb => by
     have := weight_le_of_stat hchk hcf hn hv hb (fun _ h => (List.not_mem_nil h).elim)
     simpa [Aff.eval] using this
 
 /-- `cost_le_of_loop` for the weight. -/
-theorem weight_le_of_loop (hchk : Checked P false cert ω) {f : String}
+theorem weight_le_of_loop (hchk : Checked P false cert ω) {f : FnId}
     {endc : Option ℕ} {pre : List (ℕ × ℕ)} {b : Aff} {ks : List (V × ℕ)}
     (hcf : cert f = .loop endc pre b ks) {t : Tree} {args rets : List E} (hn : t.name = f)
     (hv : t.Valid P rd args rets) (hb : t.BufsOk P) {a e : ℕ} (ha : args.getD 0 0 = ofK

@@ -28,8 +28,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- **Every accepting run has its honest data, its query steps its levels'.** -/
 theorem honRunS_of {μ r : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4) {S : KeccakState}
-    {root : Digest} {target : E} {xs : List E} {os : List (List Opening)} {w : WhirEnd} {s' : Fs}
-    {roots' : List (Digest × ℕ × ℕ)}
+    {root : Digest256} {target : E} {xs : List E} {os : List (List Opening)} {w : WhirEnd} {s' : Fs}
+    {roots' : List (Digest256 × ℕ × ℕ)}
     (hrun : RunsWith (whirOpen μ r target) ⟨capOf S, []⟩ xs os [(root, stackShape μ r)] w s' roots')
     (hca : CapsAgree μ r target S xs os root) :
     ∃ cfg Ls, HonRun μ r target S root xs os w cfg Ls ∧
@@ -103,7 +103,7 @@ noncomputable def lvPops (Ls : List LvAt) (μ r l : ℕ) : List Pop :=
 
 namespace HonRun
 
-variable {μ r : ℕ} {target : E} {S : KeccakState} {root : Digest} {xs : List E}
+variable {μ r : ℕ} {target : E} {S : KeccakState} {root : Digest256} {xs : List E}
   {os : List (List Opening)} {w : WhirEnd} {cfg : List Whir.Level} {Ls : List LvAt}
 
 /-- **The levels' steps' Merkle hints are their entries**, stream by stream, level 0 first. -/

@@ -7,10 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimListBig0
-public import LeanVM.Guest.B1.Digest.ClaimListBig1
-public import LeanVM.Guest.B1.Digest.ClaimListBig2
-public import LeanVM.Guest.B1.Digest.ClaimListBig3
+public import LeanVM.Guest.B1.Digest.ClaimListDefs
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«claim_list_digest»
@@ -21,7 +18,7 @@ import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Core.Value.FieldBits
 meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `claim_list_digest`
@@ -55,22 +52,25 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 theorem cl_all : ∀ k < 17, clOk k (coreProgram.getD (idx% «claim_list_last__L0» + k) default) =
     true := by
+  have h : (List.range 17).all (fun k => clOkK k (coreProgram.getD (idx% «claim_list_last__L0» + k)
+      default)) = true := by decide +kernel
   intro k hk
-  interval_cases k <;> decide +kernel
+  rw [clOk_eq]
+  exact List.all_eq_true.mp h k (List.mem_range.mpr hk)
 
-theorem cl_idx : ∀ k < 17, coreProgram.indexOf? (clNames.getD k "") = some
-    (idx% «claim_list_last__L0» + k) :=
-  coreProgram_indexOf?_run (by decide +kernel)
+theorem cl_idx : ∀ k < 17, coreProgram.find? (clNames.getD k 0) = some
+    (coreProgram.getD (idx% «claim_list_last__L0» + k) default) :=
+  find_run (by decide +kernel)
 
 /-- **`claim_list_last__L{k}`**: from a state at its first argument after whole blocks `pre`, it
 returns the digest of `pre ++` the `4k` cells at its second. -/
 theorem claimLast_sound {k : ℕ} (hk : k < 17) {rd : Reader} {args rets : List E}
-    (h : coreProgram.Rel rd (clNames.getD k "") args rets) :
+    (h : coreProgram.Rel rd (clNames.getD k 0) args rets) :
     ∃ sp blk, args = [sp, blk] ∧ ∀ (n : ℕ) (pre : List UInt8), pre.length = rate * n →
       StateAt rd sp 0 (absorbChunks n zeroState pre) →
       ∃ cells : List E, cells.length = 4 * k ∧ ReadsAt rd blk cells ∧
         rets = digestCells (keccak256 (pre ++ cellsBytes cells)) := by
-  have hf := find_of_idx (cl_idx k hk)
+  have hf := cl_idx k hk
   obtain ⟨σ, hp, hb⟩ := (rel_iff_sem hf args rets).mp h
   have hok := cl_all k hk
   set f := coreProgram.getD (idx% «claim_list_last__L0» + k) default
@@ -99,7 +99,7 @@ theorem claimLast_sound {k : ℕ} (hk : k < 17) {rd : Reader} {args rets : List 
 
 /-! ## `claim_list_tail` -/
 
-theorem find_claim_list_tail : coreProgram.find? "claim_list_tail" = some fn% «claim_list_tail» :=
+theorem find_claim_list_tail : coreProgram.find? fn_idx% «claim_list_tail» = some fn% «claim_list_tail» :=
   coreProgram_find?_at (j := idx% «claim_list_tail») rfl
 
 theorem claim_list_tail_shape : Fn.body fn% «claim_list_tail» =
@@ -112,9 +112,9 @@ theorem claim_list_tail_params : Fn.params fn% «claim_list_tail» = [.n (val% �
 
 /-- **`claim_list_tail` is its dispatch** on `rest = g^j`, `j < 17`, to `claim_list_last__L{j}` (`vc`). -/
 theorem tail_iff (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd "claim_list_tail" args rets ↔ ∃ sp blk j d0 d1, args = [sp, blk, ofK (addressOfIndex j)] ∧
-      j < 17 ∧ rets = [d0, d1] ∧ coreProgram.Rel rd (clNames.getD j "") [sp, blk] [d0, d1] := by
-  have hname : ∀ j (hj : j < clNames.length), clNames[j] = clNames.getD j "" :=
+    coreProgram.Rel rd fn_idx% «claim_list_tail» args rets ↔ ∃ sp blk j d0 d1, args = [sp, blk, ofK (addressOfIndex j)] ∧
+      j < 17 ∧ rets = [d0, d1] ∧ coreProgram.Rel rd (clNames.getD j 0) [sp, blk] [d0, d1] := by
+  have hname : ∀ j (hj : j < clNames.length), clNames[j] = clNames.getD j 0 :=
     fun j hj => by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
   rw [rel_iff_fnSem find_claim_list_tail]
   vc
@@ -125,9 +125,9 @@ theorem tail_iff (rd : Reader) (args rets : List E) :
     exact ⟨sp, blk, _, rfl, d0, d1, ⟨j, rfl, hj, by rw [← hname j hj] at hc; exact hc⟩, rfl⟩
 
 /-- **`claim_list_tail` on `rest = g^j`, `j < 17`, is `claim_list_last__L{j}`.** -/
-theorem tail_sound {rd : Reader} {args rets : List E} (h : coreProgram.Rel rd "claim_list_tail" args rets) :
+theorem tail_sound {rd : Reader} {args rets : List E} (h : coreProgram.Rel rd fn_idx% «claim_list_tail» args rets) :
     ∃ sp blk j, args = [sp, blk, ofK (addressOfIndex j)] ∧ j < 17 ∧
-      coreProgram.Rel rd (clNames.getD j "") [sp, blk] rets := by
+      coreProgram.Rel rd (clNames.getD j 0) [sp, blk] rets := by
   obtain ⟨sp, blk, j, d0, d1, rfl, hj, rfl, hc⟩ := (tail_iff rd args rets).mp h
   exact ⟨sp, blk, j, rfl, hj, hc⟩
 
@@ -142,14 +142,14 @@ def GroupStep (rd : Reader) (m nb : ℕ) (chain entries x : E) : Prop :=
     ∃ cells : List E, cells.length = 4 * m ∧ ReadsAt rd (entries * x ^ (4 * m)) cells ∧
       StateAt rd (chain * x ^ 13) 13 (absorbChunks (n + nb) zeroState (pre ++ cellsBytes cells))
 
-theorem grp_step {rd : Reader} {f : String} {j m c0 st0 ep nb : ℕ}
-    (hidx : coreProgram.indexOf? f = some j)
+theorem grp_step {rd : Reader} {f : FnId} {j m c0 st0 ep nb : ℕ}
+    (hidx : coreProgram.find? f = some (coreProgram.getD j default))
     (hok : grpOk (coreProgram.getD j default) f m c0 st0 ep = true)
     (hnb : (grpSpec m c0 st0 (loopAtoms (coreProgram.getD j default))).nb = nb)
     {x : E} {ps : List E} (h : coreProgram.Rel rd f (x :: ps) []) :
     (∀ N chain entries, ps = [N, chain, entries] → GroupStep rd m nb chain entries x) ∧
       (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd f (x * gen :: ps) []) := by
-  have hf := find_of_idx hidx
+  have hf := hidx
   simp only [grpOk, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨hshape, hlen4⟩, hc⟩, hst⟩, hl⟩, hout⟩, hm9⟩, hmE⟩ := hok
   obtain ⟨σ, hx, hps, hat, hnext⟩ := loop_step hf hshape h
@@ -172,38 +172,24 @@ theorem big_nb : (grpSpec 136 21 565 (loopAtoms (coreProgram.getD idx% «claim_l
     default))).nb = 64 := by
   decide +kernel
 
--- The big frame loop `claim_list_chain_loop0` (136 claims, 64 blocks): its head here, its sixteen
--- windows in
--- `ClaimListBig{q}`.
-theorem big_head : grpHead (coreProgram.getD idx% «claim_list_chain_loop0» default)
-    name% «claim_list_chain_loop0» 136 21 565 20 = true := by
-  decide +kernel
-
+-- The big frame loop `claim_list_chain_loop0` (136 claims, 64 blocks), on the literal index.
 theorem big_ok : grpOk (coreProgram.getD idx% «claim_list_chain_loop0» default)
-    name% «claim_list_chain_loop0» 136 21 565 20 = true := by
-  have hw : ∀ i < 16, bigWin i = true := by
-    intro i hi
-    interval_cases i
-    exacts [bigWin_0, bigWin_1, bigWin_2, bigWin_3, bigWin_4, bigWin_5, bigWin_6, bigWin_7,
-      bigWin_8, bigWin_9, bigWin_10, bigWin_11, bigWin_12, bigWin_13, bigWin_14, bigWin_15]
-  simp only [bigWin, bigSpec, bigAtoms, Bool.and_eq_true] at hw
-  exact grpOk_of_parts (w := 4) (W := 16) (v := 34) (U := 16) big_head (by rw [big_nb])
-    (fun i hi => ChainSpec.blocksOk_of_from (hw i hi).1) (by norm_num)
-    (fun i hi => loadsWin_of_from (hw i hi).2)
+    fn_idx% «claim_list_chain_loop0» 136 21 565 20 = true := by
+  rw [grpOk_eq, bigAtoms_eq, bigIdx_eq]; decide +kernel
 
-theorem big_idx : coreProgram.indexOf? name% «claim_list_chain_loop0» = some
-    idx% «claim_list_chain_loop0» :=
-  coreProgram_indexOf?_at (j := idx% «claim_list_chain_loop0») rfl
+theorem big_idx : coreProgram.find? fn_idx% «claim_list_chain_loop0» = some
+    (coreProgram.getD idx% «claim_list_chain_loop0» default) :=
+  find_of_idx (j := idx% «claim_list_chain_loop0»)
 
 
 -- The group frame loop `claim_list_chain_loop1` (17 claims, 8 blocks).
 theorem grp_ok : grpOk (coreProgram.getD idx% «claim_list_chain_loop1» default)
-    name% «claim_list_chain_loop1» 17 18 86 17 = true := by
-  decide +kernel
+    fn_idx% «claim_list_chain_loop1» 17 18 86 17 = true := by
+  rw [grpOk_eq]; decide +kernel
 
-theorem grp_idx : coreProgram.indexOf? name% «claim_list_chain_loop1» = some
-    idx% «claim_list_chain_loop1» :=
-  coreProgram_indexOf?_at (j := idx% «claim_list_chain_loop1») rfl
+theorem grp_idx : coreProgram.find? fn_idx% «claim_list_chain_loop1» = some
+    (coreProgram.getD idx% «claim_list_chain_loop1» default) :=
+  find_of_idx (j := idx% «claim_list_chain_loop1»)
 
 theorem grp_nb : (grpSpec 17 18 86 (loopAtoms (coreProgram.getD idx% «claim_list_chain_loop1»
     default))).nb = 8 := by
@@ -258,8 +244,8 @@ theorem groups_sound {rd : Reader} {m nb : ℕ} (hmn : 64 * m = 136 * nb) {chain
 
 /-- **A loop of frames of `m` claims**: called as `callIf (1 + N) f [1, N, chain, entries]` with
 `N = g^a`, `a < 2^34`, it gives every frame's step. -/
-theorem frames_of_loop {rd : Reader} {f : String} {j m c0 st0 ep nb : ℕ}
-    (hidx : coreProgram.indexOf? f = some j)
+theorem frames_of_loop {rd : Reader} {f : FnId} {j m c0 st0 ep nb : ℕ}
+    (hidx : coreProgram.find? f = some (coreProgram.getD j default))
     (hok : grpOk (coreProgram.getD j default) f m c0 st0 ep = true)
     (hnb : (grpSpec m c0 st0 (loopAtoms (coreProgram.getD j default))).nb = nb)
     {N chain entries : E} {a : ℕ} (ha : a < 2 ^ 34) (hN : N = gen ^ a)
@@ -284,7 +270,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## `claim_list_chain` -/
 
-theorem find_claim_list_chain : coreProgram.find? "claim_list_chain" = some fn% «claim_list_chain» :=
+theorem find_claim_list_chain : coreProgram.find? fn_idx% «claim_list_chain» = some fn% «claim_list_chain» :=
   coreProgram_find?_at (j := idx% «claim_list_chain») rfl
 
 /-- `claim_list_chain`'s body before its `ret`. -/
@@ -299,11 +285,11 @@ theorem claim_list_chain_shape : Fn.body fn% «claim_list_chain» = chainFlat �
 `blk = mid_entries · groups^68`, `claim_list_tail` on the rest. -/
 noncomputable def chainBodyOk : Bool :=
   chainFlat.all Stmt.flat &&
-  chainFlat.any (stmtEqb · (.callIf (.n (val% «claim_list_chain» "s2#1")) name% «claim_list_chain_loop0» [.n (val% «claim_list_chain» "s2#2"), .n (val% «claim_list_chain» "bigs"), .n (val% «claim_list_chain» "chain"),
+  chainFlat.any (stmtEqb · (.callIf (.n (val% «claim_list_chain» "s2#1")) fn_idx% «claim_list_chain_loop0» [.n (val% «claim_list_chain» "s2#2"), .n (val% «claim_list_chain» "bigs"), .n (val% «claim_list_chain» "chain"),
       .n (val% «claim_list_chain» "entries_ptr")])) &&
-  chainFlat.any (stmtEqb · (.callIf (.n (val% «claim_list_chain» "s5#1")) name% «claim_list_chain_loop1» [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "mid"),
+  chainFlat.any (stmtEqb · (.callIf (.n (val% «claim_list_chain» "s5#1")) fn_idx% «claim_list_chain_loop1» [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "mid"),
       .n (val% «claim_list_chain» "mid_entries")])) &&
-  chainFlat.any (stmtEqb · (.call "claim_list_tail" [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "d0~9"), .n (val% «claim_list_chain» "rest")] [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")])) &&
+  chainFlat.any (stmtEqb · (.call fn_idx% «claim_list_tail» [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "d0~9"), .n (val% «claim_list_chain» "rest")] [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")])) &&
   (atomsIn chainFlat).any (isConstAt (.n (val% «claim_list_chain» "s2#2")) 1 0) &&
   (atomsIn chainFlat).any (isAddAt (.n (val% «claim_list_chain» "s2#1")) (.n (val% «claim_list_chain» "s2#0")) (.n (val% «claim_list_chain» "bigs"))) &&
   (atomsIn chainFlat).any (isConstAt (.n (val% «claim_list_chain» "s2#0")) 1 0) &&
@@ -324,7 +310,7 @@ theorem chainBody_ok : chainBodyOk = true := by decide +kernel
 /-- **`claim_list_chain`**: on `bigs = g^a`, `groups = g^b`, `rest = g^c`, `c < 17`, the digest of the
 `4 (136a + 17b + c)` cells at `entries`. -/
 theorem claim_list_chain_sound {rd : Reader} {args rets : List E}
-    (h : coreProgram.Rel rd "claim_list_chain" args rets) :
+    (h : coreProgram.Rel rd fn_idx% «claim_list_chain» args rets) :
     ∃ entries ng bigs groups rest, args = [entries, ng, bigs, groups, rest] ∧
       ∀ a b c, a < 2 ^ 34 → b < 2 ^ 34 → c < 17 → bigs = gen ^ a → groups = gen ^ b → rest = gen ^ c →
         ∃ cells : List E, cells.length = 4 * (136 * a + 17 * b + c) ∧ ReadsAt rd entries cells ∧
@@ -431,8 +417,8 @@ noncomputable def czOk : Bool :=
 /-- The nonempty list's branch: `list_split`, then `claim_list_chain` on its split, its digest copied. -/
 noncomputable def ceOk : Bool :=
   cl23Else.all Stmt.flat &&
-  cl23Else.any (stmtEqb · (.call "list_split" [.n (val% «claim_list_digest» "n_g")] [.n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest")])) &&
-  cl23Else.any (stmtEqb · (.call "claim_list_chain" [.n (val% «claim_list_digest» "entries_ptr"), .n (val% «claim_list_digest» "n_g"), .n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest")]
+  cl23Else.any (stmtEqb · (.call fn_idx% «list_split» [.n (val% «claim_list_digest» "n_g")] [.n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest")])) &&
+  cl23Else.any (stmtEqb · (.call fn_idx% «claim_list_chain» [.n (val% «claim_list_digest» "entries_ptr"), .n (val% «claim_list_digest» "n_g"), .n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest")]
     [.n (val% «claim_list_digest» "d0"), .n (val% «claim_list_digest» "d1")])) &&
   (atomsIn cl23Else).any (isCopyAt (.n (val% «claim_list_digest» "digest[0]")) (.n (val% «claim_list_digest» "d0"))) &&
   (atomsIn cl23Else).any (isCopyAt (.n (val% «claim_list_digest» "digest[1]")) (.n (val% «claim_list_digest» "d1")))

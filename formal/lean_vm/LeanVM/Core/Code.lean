@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Semantics.Lemmas
 public import Statement.LeanIsa
-public import LeanVM.Guest.Compiled
+public import LeanVM.Core.Compiled
 
 /-!
 # Offset-form bytecode

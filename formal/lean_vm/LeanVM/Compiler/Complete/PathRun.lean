@@ -112,7 +112,7 @@ theorem jw_at (hA : Ag κ L) {oc od of : ℕ} {fall fall' : Prop} {taken taken' 
 
 /-- The registers a callee returns to, from the header its frame holds. -/
 theorem callee_ret (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) {i kfp : ℕ} {ks : List (ℕ × ℕ)}
-    {kids : List Kid} {callee : String} {ret : E × E} {d f : E}
+    {kids : List Kid} {callee : FnId} {ret : E × E} {d f : E}
     (hK : KR ((i, kfp) :: ks) kids) (hc : CallW Γ₀ FS cl callee kfp i ret d f) :
     ∃ ck kids', kids = (kfp, ck) :: kids' ∧ KR ks kids' ∧
       d = ofK (addressOfIndex ((onL Γ₀ L).ent callee)) ∧ f = ofK (addressOfIndex kfp) ∧
@@ -245,7 +245,7 @@ theorem call_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint) (c
     exact ⟨hd, hf, _, hrun, hx.ret, hk⟩
 
 /-- **A loop helper's closing call.** -/
-theorem loopNext_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint) (callee : String)
+theorem loopNext_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint) (callee : FnId)
     (nfp entry oc one : Cell) (args : List Cell) (consts : List (ℕ × ℕ × ℕ)) :
     SW prog Γ₀ L fp σ hdr FS Ag cl KR (.loopNext h callee nfp entry oc one args consts) := by
   intro cs pos ks kids next next' kj kj' kret khalt hK hn hj hw
@@ -266,7 +266,7 @@ theorem loopNext_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint
 
 /-- **A fused `match` of calls.** -/
 theorem dispatch_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint)
-    (callees : List String) (nfp joinCell x entry one : Cell) (first : ℕ) (args rets : List Cell) :
+    (callees : List FnId) (nfp joinCell x entry one : Cell) (first : ℕ) (args rets : List Cell) :
     SW prog Γ₀ L fp σ hdr FS Ag cl KR
       (.dispatch h callees nfp joinCell x entry one first args rets) := by
   intro cs pos ks kids next next' kj kj' kret khalt hK hn hj hw
@@ -404,7 +404,7 @@ theorem pathRunStmt : PathRunStmt := by
     · simpa [fwd] using hok.hdr0
     · simpa [fwd] using hok.hdr1
     · simpa [fwd] using hok.own (n + 2) (by omega) hn
-  have hx : RunCtx (World.withL W L).prog (World.cplSite W tf.core.name) L fp hdr FS
+  have hx : RunCtx (World.withL W L).prog (World.cplSite W tf.core.id) L fp hdr FS
       (AgOf W tf fp σ es kfps hdr FS pf.fn.frameSize) (calls es) (KRof kfps ck) := by
     refine ⟨hA, retRegs_of hok.hdr0 hok.hdr1, ?_⟩
     rintro i kfp ks kids ⟨m, hks, rfl⟩

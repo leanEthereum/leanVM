@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Exact.Defs
+public import LeanVM.Core.Exact
 
 /-!
 # Window hints exact

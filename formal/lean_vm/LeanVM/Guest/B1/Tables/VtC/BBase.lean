@@ -112,7 +112,7 @@ theorem vtB_readM (hl : args.length = 21) {d p : V} {off : ℕ}
   rw [e]; exact hm
 
 /-- The returns of a dispatch in `vtPre`: the oracle's. -/
-theorem vtB_retsM (hl : args.length = 21) {x : V} {fs : List String} {args' rets : List V}
+theorem vtB_retsM (hl : args.length = 21) {x : V} {fs : List FnId} {args' rets : List V}
     (hs : Stmt.dispatch x fs args' rets ∈ vtPre) : ∀ v ∈ rets, vtσ rd w args v = w v.idx :=
   vt_goodS (rd := rd) (w := w) hl hs
 

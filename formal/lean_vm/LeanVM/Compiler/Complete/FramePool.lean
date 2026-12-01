@@ -542,16 +542,16 @@ theorem allocTable_pk {n : ℕ} : PKAt ctx st (allocTable n) := by
   unfold allocTable
   pk_straight
 
-theorem sharedTable_pk {fs : List String} : PKAt ctx st (sharedTable fs) := by
+theorem sharedTable_pk {fs : List FnId} : PKAt ctx st (sharedTable fs) := by
   unfold sharedTable
   pk_straight
 
-theorem loopCount_pk {f : String} {args : List V} {cells : List Cell} :
+theorem loopCount_pk {f : FnId} {args : List V} {cells : List Cell} :
     PKAt ctx st (loopCount f args cells) := by
   unfold loopCount
   pk_straight
 
-theorem placeCall_pk {f : String} {argVs : List V} {args rets : List Cell} {cond : Option Cell}
+theorem placeCall_pk {f : FnId} {argVs : List V} {args rets : List Cell} {cond : Option Cell}
     {tail : Bool} : PKAt ctx st (placeCall f argVs args rets cond tail) := by
   unfold placeCall
   pk_straight

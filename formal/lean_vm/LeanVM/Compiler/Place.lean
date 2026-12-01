@@ -100,27 +100,83 @@ structure LoopInfo where
   deriving Inhabited
 
 /-- The program's loop helpers. -/
-abbrev Loops := SMap LoopInfo
+abbrev Loops := FMap LoopInfo
 
-/-- Whether a function is a loop helper, by the compiler's name for it: it starts with `__loop`,
-compared byte by byte (`String.startsWith` is no definition the kernel unfolds in a module). -/
-def isLoopName (f : String) : Bool :=
-  f.toByteArray.data.toList.take 6 == "__loop".toByteArray.data.toList
-
-/-- The program's loop helpers (`loop_bounds`), each with its constant parameters. -/
+/-- The program's loop helpers (`loop_bounds`; `Fn.loop`), each with its constant parameters. -/
 def loopTable (fns : List TracedFn) : Loops :=
   fns.foldl (init := {}) fun table tf =>
-    if isLoopName tf.core.name then
+    if tf.core.loop then
       let (registered, hi) := tf.loop
-      table.insert tf.core.name ⟨registered, hi, tf.consts⟩
+      table.insert tf.core.id ⟨registered, hi, tf.consts⟩
     else table
 
+theorem loopTable_go_get : ∀ (fns : List TracedFn) (t : Loops) (g : FnId), (fns.map (·.core.id)).Nodup →
+    (fns.foldl (fun table tf => if tf.core.loop then
+      table.insert tf.core.id ⟨tf.loop.1, tf.loop.2, tf.consts⟩ else table) t)[g]? =
+      match fns.find? (·.core.id == g) with
+      | some tf => if tf.core.loop then some ⟨tf.loop.1, tf.loop.2, tf.consts⟩ else t[g]?
+      | none => t[g]?
+  | [], _, _, _ => rfl
+  | tf :: fns, t, g, hnd => by
+      obtain ⟨hnot, hnd'⟩ := List.nodup_cons.mp hnd
+      rw [List.foldl_cons, loopTable_go_get fns _ g hnd', List.find?_cons]
+      by_cases he : tf.core.id = g
+      · subst he
+        have hn : fns.find? (·.core.id == tf.core.id) = none :=
+          List.find?_eq_none.mpr fun x hx hxg => hnot (List.mem_map.mpr ⟨x, hx, beq_iff_eq.mp hxg⟩)
+        rw [hn, beq_self_eq_true]
+        cases hl : tf.core.loop <;> simp [hl, KMap.getElem?_insert]
+      · have hs : (if tf.core.loop then t.insert tf.core.id ⟨tf.loop.1, tf.loop.2, tf.consts⟩
+            else t)[g]? = t[g]? := by
+          split <;> simp [KMap.getElem?_insert, Ne.symm he]
+        rw [beq_false_of_ne he]
+        simp only [hs]
+
+/-- The loop table of a program of distinct indices: each loop helper's entry (`Fn.loop`). -/
+theorem loopTable_get {fns : List TracedFn} (hnd : (fns.map (·.core.id)).Nodup) (g : FnId) :
+    (loopTable fns)[g]? = (fns.find? (·.core.id == g)).bind fun tf =>
+      if tf.core.loop then some ⟨tf.loop.1, tf.loop.2, tf.consts⟩ else none := by
+  unfold loopTable
+  rw [loopTable_go_get fns {} g hnd]
+  cases fns.find? (·.core.id == g) <;> rfl
+
+/-- **A function the loop table has is a loop helper.** -/
+theorem loop_of_table {fns : List TracedFn} (hnd : (fns.map (·.core.id)).Nodup) {tf : TracedFn}
+    (htf : tf ∈ fns) (h : ((loopTable fns)[tf.core.id]?).isSome) : tf.core.loop = true := by
+  rw [loopTable_get hnd] at h
+  cases hf : fns.find? (·.core.id == tf.core.id) with
+  | none => rw [hf] at h; cases h
+  | some tf' =>
+    rw [hf] at h
+    have hp := List.find?_some hf
+    rw [beq_iff_eq] at hp
+    obtain rfl := List.inj_on_of_nodup_map hnd (List.mem_of_find?_eq_some hf) htf hp
+    simp only [Option.bind_some] at h
+    split at h
+    · assumption
+    · cases h
+
+/-- **A registered loop helper is a loop helper.** -/
+theorem loop_of_registered {fns : List TracedFn} (hnd : (fns.map (·.core.id)).Nodup) {tf : TracedFn}
+    (htf : tf ∈ fns) (h : ((loopTable fns)[tf.core.id]?).any (·.registered) = true) : tf.core.loop = true :=
+  loop_of_table hnd htf (by revert h; cases (loopTable fns)[tf.core.id]? <;> simp)
+
+/-- **The loop table holds the program's loop helpers.** -/
+theorem loopTable_isSome {fns : List TracedFn} (hnd : (fns.map (·.core.id)).Nodup) (g : FnId) :
+    ((loopTable fns)[g]?).isSome = Program.loop (fns.map (·.core)) g := by
+  rw [loopTable_get hnd, Program.loop, Program.find?, List.find?_map]
+  show _ = match (fns.find? (·.core.id == g)).map (·.core) with | some fn => fn.loop | none => false
+  cases fns.find? (·.core.id == g) with
+  | none => rfl
+  | some tf => simp only [Option.bind_some, Option.map_some]; split <;> simp_all
+
 /-- The constant parameters of each function the loop table holds, none of the others. -/
-def constsOf (loops : Loops) (g : String) : List (Nat × E) :=
+def constsOf (loops : Loops) (g : FnId) : List (Nat × E) :=
   ((loops[g]?).map (·.consts)).getD []
 
-/-- The function being placed. -/
+/-- The function being placed: its index, and its name for messages. -/
 structure Ctx where
+  id : FnId
   name : String
   isMain : Bool
   /-- Its argument cells (`Abi::arg_cells`). -/
@@ -129,7 +185,7 @@ structure Ctx where
   retCells : Nat
   loops : Loops
   /-- The argument and return cells of every function of the program. -/
-  sigs : SMap (Nat × Nat)
+  sigs : FMap (Nat × Nat)
   /-- The length of its trace: the most events one `flush` passes. -/
   fuel : Nat
 
@@ -138,11 +194,11 @@ structure Tables where
   /-- The slots given out so far. -/
   len : Nat := 0
   /-- The table of each dispatched call's callees (`shared`), the last made first. -/
-  shared : List (List String × Nat) := []
+  shared : List (List FnId × Nat) := []
   deriving Inhabited
 
 /-- The slots of the shared tables, `(slot, callee)`, in the order the tables were made. -/
-def Tables.entries (t : Tables) : Array (Nat × String) :=
+def Tables.entries (t : Tables) : Array (Nat × FnId) :=
   (t.shared.reverse.flatMap fun (cs, first) => cs.zipIdx.map fun (c, j) => (first + j, c)).toArray
 
 /-- The placement state. -/
@@ -674,7 +730,7 @@ def allocTable (n : Nat) : P Nat :=
   modifyGet fun s => (s.tables.len, { s with tables.len := s.tables.len + n })
 
 /-- The table of a dispatched call's callees, shared by every call to the same ones. -/
-def sharedTable (callees : List String) : P Nat := do
+def sharedTable (callees : List FnId) : P Nat := do
   let st ← get
   match st.tables.shared.find? (·.1 == callees) with
   | some (_, first) => pure first
@@ -689,12 +745,12 @@ def sharedTable (callees : List String) : P Nat := do
 def smallLog (limit : Nat) (limbs : Nat × Nat) : Option Nat :=
   if limbs.2 != 0 then none else go limit 0 1
 where
-  /-- `x` is the bits of `g^k`, its products on words in `ℕ` (`mulN`). -/
+  /-- `x` is the bits of `g^k`, its products on words in `ℕ` (`Pow.mulN`). -/
   go : Nat → Nat → Nat → Option Nat
     | 0, _, _ => none
     | fuel + 1, k, x =>
         if (K.ofBits x).toBitVec.toNat == limbs.1 then some k
-        else go fuel (k + 1) (mulN x g.toBitVec.toNat)
+        else go fuel (k + 1) (Pow.mulN x g.toBitVec.toNat)
 
 /-- The largest loop start looked for. -/
 def loopLogLimit : Nat := 2 ^ 20
@@ -702,7 +758,7 @@ def loopLogLimit : Nat := 2 ^ 20
 /-- The frames to reserve for a call into the loop helper `f` (`AllocLoopFrames`), from the
 arguments of the call: the first is the constant `g^lo`, the second the runtime bound if the
 loop has one. -/
-def loopCount (f : String) (args : List V) (cells : List Cell) : P (Option LoopCount) := do
+def loopCount (f : FnId) (args : List V) (cells : List Cell) : P (Option LoopCount) := do
   let ctx ← read
   match ctx.loops[f]? with
   | some li =>
@@ -716,7 +772,7 @@ def loopCount (f : String) (args : List V) (cells : List Cell) : P (Option LoopC
   | none => return none
 
 /-- A call (`lower_call`), its arguments and returns placed. -/
-def placeCall (f : String) (argVs : List V) (args rets : List Cell) (cond : Option Cell)
+def placeCall (f : FnId) (argVs : List V) (args rets : List Cell) (cond : Option Cell)
     (tail : Bool) : P Unit := do
   let nfp ← fresh
   let entry ← fresh
@@ -729,8 +785,8 @@ def placeCall (f : String) (argVs : List V) (args rets : List Cell) (cond : Opti
 
 /-- A callee is a function of the program other than `main`, of this many argument and return
 cells. -/
-def isCallee (sigs : SMap (Nat × Nat)) (nargs nrets : Nat) (f : String) : Bool :=
-  f != "main" && decide (sigs[f]? = some (nargs, nrets))
+def isCallee (sigs : FMap (Nat × Nat)) (nargs nrets : Nat) (f : FnId) : Bool :=
+  f != 1 && decide (sigs[f]? = some (nargs, nrets))
 
 /-- How an arm of a `match` leaves: to the join, or through the next `match`'s table. -/
 inductive ArmExit where
@@ -837,7 +893,7 @@ def placeStmt : Stmt → List Stmt → P Unit
       let lc ← cellOf c
       let las ← args.mapM cellOf
       let ctx ← read
-      let self := f == ctx.name
+      let self := f == ctx.id
       if self then
         -- The callee returns for this frame: nothing but the `return` may follow.
         match rest with
@@ -921,8 +977,8 @@ def sigOf (tf : TracedFn) : Nat × Nat :=
   (tf.core.params.length, tf.rets)
 
 /-- The argument and return cells of the program's functions. -/
-def sigTable (fns : List TracedFn) : SMap (Nat × Nat) :=
-  fns.foldl (init := {}) fun m tf => m.insert tf.core.name (sigOf tf)
+def sigTable (fns : List TracedFn) : FMap (Nat × Nat) :=
+  fns.foldl (init := {}) fun m tf => m.insert tf.core.id (sigOf tf)
 
 /-- The walk of a function: its parameters in the argument cells, then its body. -/
 def placeBody (tf : TracedFn) : P Unit := do
@@ -932,37 +988,37 @@ def placeBody (tf : TracedFn) : P Unit := do
   if !(← get).rest.isEmpty then failP "the trace goes on past the function"
 
 /-- The context a function is walked in. -/
-def ctxOf (loops : Loops) (sigs : SMap (Nat × Nat)) (tf : TracedFn) : Ctx :=
-  { name := tf.core.name, isMain := tf.core.name == "main", argCells := (sigOf tf).1,
+def ctxOf (loops : Loops) (sigs : FMap (Nat × Nat)) (tf : TracedFn) : Ctx :=
+  { id := tf.core.id, name := tf.name, isMain := tf.core.id == 1, argCells := (sigOf tf).1,
     retCells := (sigOf tf).2, loops, sigs, fuel := tf.trace.size }
 
 /-- The state a function's walk starts from: cells `0` and `1` hold the return target, then the
 arguments, then the return cells, then a registered loop's own frame pointer, then the locals. -/
 def initSt (loops : Loops) (tables : Tables) (tf : TracedFn) : St :=
-  let loopFrame := (loops[tf.core.name]?).any (·.registered)
+  let loopFrame := (loops[tf.core.id]?).any (·.registered)
   let abiEnd := 2 + (sigOf tf).1 + (sigOf tf).2
   { next := abiEnd + (if loopFrame then 1 else 0), tables, rest := tf.trace.toList,
     scope := { selfFp := if loopFrame then some abiEnd else none } }
 
 /-- Place a function (`lower_func`). -/
-def placeFn (loops : Loops) (sigs : SMap (Nat × Nat)) (tables : Tables)
+def placeFn (loops : Loops) (sigs : FMap (Nat × Nat)) (tables : Tables)
     (tf : TracedFn) : Except String (Placed × Tables) :=
-  if (loops[tf.core.name]?).any (·.registered) && (sigOf tf).2 != 0 then
-    .error s!"in {tf.core.name}: a loop helper that returns cells"
+  if (loops[tf.core.id]?).any (·.registered) && (sigOf tf).2 != 0 then
+    .error s!"in {tf.name}: a loop helper that returns cells"
   else
     match tf.core.body.getLast? with
     | some (.ret _) =>
         match placeBody tf (ctxOf loops sigs tf) (initSt loops tables tf) with
         | .error e => .error e
         | .ok ((), st) =>
-            if 2 ^ 64 ≤ st.next then .error s!"in {tf.core.name}: a frame past the address space"
-            else .ok (⟨{ name := tf.core.name, body := st.out.toList, frameSize := st.next },
+            if 2 ^ 64 ≤ st.next then .error s!"in {tf.name}: a frame past the address space"
+            else .ok (⟨{ id := tf.core.id, name := tf.name, body := st.out.toList, frameSize := st.next },
               st.locs⟩, st.tables)
-    | _ => .error s!"in {tf.core.name}: a body that does not end in a return"
+    | _ => .error s!"in {tf.name}: a body that does not end in a return"
 
 /-- Place the functions in order: the jump tables grow as the lowering reaches each `match`,
 and a shared table once made stays. -/
-def placeFns (loops : Loops) (sigs : SMap (Nat × Nat)) :
+def placeFns (loops : Loops) (sigs : FMap (Nat × Nat)) :
     List TracedFn → Tables → Except String (List Placed × Tables)
   | [], tables => .ok ([], tables)
   | tf :: rest, tables =>
@@ -973,21 +1029,32 @@ def placeFns (loops : Loops) (sigs : SMap (Nat × Nat)) :
           | .error e => .error e
           | .ok (pfs, tables'') => .ok (pf :: pfs, tables'')
 
-/-- Whether the names are distinct, by a map of the names seen. -/
-def namesDistinct (l : List String) : Bool :=
-  go l {}
-where
-  go : List String → SMap Unit → Bool
-    | [], _ => true
-    | n :: ns, seen => !seen.contains n && go ns (seen.insert n ())
+/-- Whether the functions are numbered `k`, `k + 1`, … in order. -/
+def idsFrom : ℕ → List TracedFn → Bool
+  | _, [] => true
+  | k, tf :: p => tf.core.id == k && idsFrom (k + 1) p
 
-/-- Place a program, `main` first, its functions of distinct names. -/
+theorem idsFrom_eq : ∀ {k : ℕ} {p : List TracedFn}, idsFrom k p = true →
+    p.map (·.core.id) = List.range' k p.length
+  | _, [], _ => rfl
+  | k, tf :: p, h => by
+    simp only [idsFrom, Bool.and_eq_true, beq_iff_eq] at h
+    rw [List.map_cons, h.1, idsFrom_eq h.2, List.length_cons, List.range'_succ]
+
+/-- Functions numbered from `1`: the first is `1`, none is the jump tables' `0`, and no two are one. -/
+theorem idsFrom_one {p : List TracedFn} (hne : p ≠ []) (h : idsFrom 1 p = true) :
+    (p.map (·.core.id)).head? = some 1 ∧ 0 ∉ p.map (·.core.id) ∧ (p.map (·.core.id)).Nodup := by
+  rw [idsFrom_eq h]
+  refine ⟨?_, by simp [List.mem_range']; omega, List.nodup_range'⟩
+  cases p with
+  | nil => exact absurd rfl hne
+  | cons _ _ => simp [List.range'_succ]
+
+/-- Place a program, numbered from `1`, `main`: `0` is the jump tables'. -/
 def placeProgram (p : List TracedFn) : Except String (List Placed × Tables) :=
-  if (p.map (·.core.name)).head? != some "main" then .error "the first function is not main"
-  else if (p.map (·.core.name)).contains "__jump_tables" then
-    .error "a function named __jump_tables"
-  else if !namesDistinct (p.map (·.core.name)) then .error "two functions of one name"
-  else if ((loopTable p)["main"]?).any (·.registered) then .error "main is a loop helper"
+  if p.isEmpty then .error "no main"
+  else if !idsFrom 1 p then .error "the functions are not numbered 1, 2, … in order"
+  else if (loopTable p).contains 1 then .error "main is a loop helper"
   else placeFns (loopTable p) (sigTable p) p {}
 
 end

@@ -8,7 +8,7 @@ Needs Nim 2.2.12+. In your `.nimble`:
 
 <!-- x-release-please-start-version -->
 ```nim
-requires "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0.19.1"
+requires "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0.19.2"
 ```
 <!-- x-release-please-end -->
 
@@ -16,7 +16,7 @@ Or from the command line:
 
 <!-- x-release-please-start-version -->
 ```sh
-nimble install "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0.19.1"
+nimble install "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0.19.2"
 ```
 <!-- x-release-please-end -->
 
@@ -25,7 +25,7 @@ With [nimbus-build-system](https://github.com/status-im/nimbus-build-system), ve
 <!-- x-release-please-start-version -->
 ```sh
 git submodule add https://github.com/leanEthereum/leanVM vendor/leanVM
-git -C vendor/leanVM checkout bindings-v0.19.1
+git -C vendor/leanVM checkout bindings-v0.19.2
 ```
 <!-- x-release-please-end -->
 
@@ -59,7 +59,7 @@ proc main() =
 
   seed[0] = 0x03
   let
-    vrfKey = VrfKey.init(seed, 1000, 2000).expect("key")
+    vrfKey = VrfKey.initPruned(seed, 1000, 2000).expect("key") # a testnet range: VrfKey.init(seed) is the whole tree
     vrfRoot = vrfKey.root().expect("root")
   doAssert vrfVerify(vrfRoot, 1500, vrfKey.proof(1500).expect("proof"))
 
@@ -107,7 +107,7 @@ doAssert received.xmssClaims().expect("claims").len == 1
 
 ## VRF
 
-A key is a 32-byte seed and the slots `start ..< stop`, with `stop <= 2^31`: both fix the root, so keep both. Building it hashes every slot of the range once; a proof then costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1024 bytes: the slot's secret, then its leaf's 31 siblings, which reveal no other secret. An empty range, a range past `2^31` and a slot outside the range return an error.
+A key is a 32-byte seed. `VrfKey.init(seed)` builds the `pq` specification's key, whose root, `compute_vrf_root(seed)`, depends on the seed alone; it hashes all `2^31` slots, which is slow, so keep its cache (below). `VrfKey.initPruned(seed, start, stop)` builds a key over the slots `start ..< stop` only, for testnets as in the example: its root is not the specification's, so keep the range with the seed. A proof costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1024 bytes: the slot's secret, then its leaf's 31 siblings, which reveal no other secret. An empty range, a range past `2^31` and a slot outside the range return an error.
 
 `cacheToBytes()` encodes the key's cache, its range and cached layer (about `32 sqrt(R)` bytes, no secret), and `VrfKey.fromCacheBytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
 

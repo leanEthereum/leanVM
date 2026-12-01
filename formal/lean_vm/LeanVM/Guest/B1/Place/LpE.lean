@@ -28,7 +28,7 @@ open LeanVM.Protocol.Verifier hiding Layout
 @[expose] public section
 
 /-- **`level_positions` is complete placed and exact at every specialization.** -/
-theorem level_positions_completeAtE (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ)
+theorem level_positions_completeAtE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ)
     (hfit : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (hκ : 7 ≤ κ) :
     ∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → LpAtOE fs cert κ e.1 e.2.1 S e.2.2.1 e.2.2.2 none := by
   intro e he S hS hSB
@@ -42,7 +42,7 @@ theorem level_positions_completeAtE (fs : String → ℕ) (cert : String → V �
   exact ⟨lpN fs e.1 e.2.1 S e.2.2.1 e.2.2.2, Lown, hW, hD, fun B hB ↦ absurd hB (by simp), hR⟩
 
 /-- **`level_positions` placed and exact within every words bound of its trees**, frames below `2^32`. -/
-theorem level_positions_completeAtBE (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ)
+theorem level_positions_completeAtBE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ)
     (hfit : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (hκ : 7 ≤ κ)
     (hfs : ∀ f, fs f < 2 ^ 32) :
     ∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → ∀ B,

@@ -186,9 +186,9 @@ theorem RunsFromG.bind {α β : Type} {p : VerifierProgram α} {f : α → Verif
 /-- The Spec's grind, at any hash and permutation: the nonce absorbed, the permutation, its lane
 `2` checked and its challenge ground (stated over a variable `F`, so that `rfl` cannot unfold
 Keccak-f). -/
-theorem runWithHash_grind (H : List UInt8 → Digest) (F : KeccakState → KeccakState) (bits : ℕ)
+theorem runWithHash_grind (H : List UInt8 → Digest256) (F : KeccakState → KeccakState) (bits : ℕ)
     {α : Type} (k : VerifierProgram α) (st : KeccakState) (p : List (E × ℕ)) (n : E)
-    (rest : List E) (os : List (List Opening)) (roots : List (Digest × ℕ × ℕ)) :
+    (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)) :
     Compile.runWithHash (m := Id) H F (.grind bits k) ⟨⟨st, p, none⟩, n :: rest, os, roots⟩ =
       if powOk bits (Keccak.lane (F (duplexInput
           (Id.run (Compile.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce)))) 2) = true then
@@ -202,7 +202,7 @@ theorem runWithHash_grind (H : List UInt8 → Digest) (F : KeccakState → Kecca
 its lane `2` checked and its challenge ground. -/
 theorem run_grind_carried (bits : ℕ) {α : Type} (k : VerifierProgram α) {s : Fs} {sp : Sponge}
     (hs : s.Carries sp) (n : E) (rest : List E) (os : List (List Opening))
-    (roots : List (Digest × ℕ × ℕ)) :
+    (roots : List (Digest256 × ℕ × ℕ)) :
     runId (.grind bits k) ⟨sp, n :: rest, os, roots⟩ =
       if powOk bits (Keccak.lane (s.nonceState n) 2) = true then
         runId k ⟨⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩, rest, os, roots⟩

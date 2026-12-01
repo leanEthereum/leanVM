@@ -1,13 +1,13 @@
 /-
   LeanVM.Guest.Memory.GuestIdx
 
-  The index of a guest function by name, for the generated certificate families
+  The core index of a guest function, for the generated certificate families
   (`Memory/GuestWords`, `Memory/GuestCnt`).
 -/
 
 module
 
-public import LeanVM.Guest.CoreNames
+public import LeanVM.Guest.CoreIds
 public import LeanVM.Guest.CoreData
 
 namespace LeanVM.Guest
@@ -16,15 +16,13 @@ open Core
 
 @[expose] public section
 
-/-- The index of a function of the guest by name. -/
-noncomputable def coreIdx (g : String) : ℕ := (coreProgram.map (·.name)).idxOf g
+/-- The core index of a function of the guest: `g - 1`. -/
+def coreIdx (g : FnId) : ℕ := g - 1
 
-theorem coreIdx_getElem {j : ℕ} (h : j < coreProgram.length) : coreIdx coreProgram[j].name = j := by
-  have h' : j < (coreProgram.map (·.name)).length := by rwa [List.length_map]
-  have := coreProgram_names_nodup.idxOf_getElem j h'
-  rwa [List.getElem_map] at this
+theorem coreIdx_getElem {j : ℕ} (h : j < coreProgram.length) : coreIdx coreProgram[j].id = j := by
+  rw [coreIdx, coreProgram_getElem_id h, Nat.add_sub_cancel]
 
-theorem coreIdx_of_name {j : ℕ} {g : String} (h : (coreProgram[j]?).map Fn.name = some g) :
+theorem coreIdx_of_name {j : ℕ} {g : FnId} (h : (coreProgram[j]?).map Fn.id = some g) :
     coreIdx g = j := by
   rcases hj : coreProgram[j]? with _ | fn
   · rw [hj] at h; exact absurd h (by simp)

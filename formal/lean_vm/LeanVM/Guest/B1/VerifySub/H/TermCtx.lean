@@ -155,7 +155,7 @@ open LeanVM.Node
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- The table sumcheck has at most `28` rounds. -/
 theorem nT_le (hbl : bytecode.length = 2 ^ 23) : S.nT ≤ 30 := by

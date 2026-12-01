@@ -31,7 +31,7 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 @[expose] public section
 
 /-- `padding_weight`'s 31 arms. -/
-def vtPadNames : List String := (List.range 31).map (lName "padding_weight")
+def vtPadNames : List FnId := (List.range 31).map (lName paddingWeightS)
 
 /-- `g^30`, as the data writes it. -/
 abbrev vtW30 : E := word 1073741824 0

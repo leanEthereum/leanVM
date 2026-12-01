@@ -26,24 +26,24 @@ open LeanVM.Guest.Check (getF setF getF_eq setF_eq)
 
 section Cov
 
-variable {sigOf : String → HSig} {H : HCert} {σ : Val} {rd : Reader}
+variable {sigOf : FnId → HSig} {H : HCert} {σ : Val} {rd : Reader}
 
 /-- An address an event of `es` writes. -/
-def EW (sigOf : String → HSig) (rd : Reader) (σ : Val) (es : List Ev) (x : K) : Prop := ∃ e ∈ es, EvW sigOf rd σ e x
+def EW (sigOf : FnId → HSig) (rd : Reader) (σ : Val) (es : List Ev) (x : K) : Prop := ∃ e ∈ es, EvW sigOf rd σ e x
 
 /-- **The needs of `es` are covered**: each event's in `W` or written by the events before it, once the calls
 before it have their callees' returned words (`EvM`, a property of the calls already made). -/
-def CovC (sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (W : K → Prop) (es : List Ev) : Prop :=
+def CovC (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (W : K → Prop) (es : List Ev) : Prop :=
   ∀ es1 e es2, es = es1 ++ e :: es2 → (∀ e' ∈ es1, EvM sigOf rd σ e') →
     ReqOk sigOf H rd σ (fun x ↦ W x ∨ EW sigOf rd σ es1 x) e
 
 /-- The events hold, and each entered call's callee's returned words' monomials (`EvM`). -/
-def EvsOk (sigOf : String → HSig) (rd : Reader) (σ : Val) (es : List Ev) : Prop :=
+def EvsOk (sigOf : FnId → HSig) (rd : Reader) (σ : Val) (es : List Ev) : Prop :=
   ∀ e ∈ es, e.Holds rd σ ∧ EvM sigOf rd σ e
 
 /-- The own guarantees written in `W` at the parameters' words `ws0` and the returned `vs`, the
 returned words' monomials, and the words at return. -/
-def PostW0 (_sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (W : K → Prop)
+def PostW0 (_sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (W : K → Prop)
     (vs : List V) : Prop :=
   SigOk W H.sig.post H.sig.postR (ws0 ++ vs.map σ) ∧ PtrOk W rd H.sig.postP H.sig.postPR (ws0 ++ vs.map σ) ∧
     RetMOk H.sig ws0 (vs.map σ) ∧ RetVOk rd H.sig (ws0 ++ vs.map σ) ∧ RetEqOk H.sig (ws0 ++ vs.map σ) ∧
@@ -54,7 +54,7 @@ def PostW0 (_sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 
 def FAX (H : HCert) (σ : Val) (x : K) : Prop := ∃ p ∈ H.fas, x = cellAt σ (V.n p.1) p.2
 
 /-- `PostW0` in `W` or among the frame run cells guaranteed at return. -/
-def PostW (_sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (W : K → Prop) (vs : List V) :
+def PostW (_sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (W : K → Prop) (vs : List V) :
     Prop :=
   PostW0 _sigOf H rd σ ws0 (fun x ↦ W x ∨ FAX H σ x) vs
 
@@ -129,7 +129,7 @@ theorem evsOk_append {es1 es2 : List Ev} (h : EvsOk sigOf rd σ (es1 ++ es2)) :
 
 /-- **What an outcome gives**: its events holding, its needs covered; returning, each call's returned words
 given (`EvsOk`), the own guarantees written. -/
-def OutC (sigOf : String → HSig) (H : HCert) (σ : Val) (rd : Reader) (ws0 : List E) (W : K → Prop) (o : Out) :
+def OutC (sigOf : FnId → HSig) (H : HCert) (σ : Val) (rd : Reader) (ws0 : List E) (W : K → Prop) (o : Out) :
     Prop :=
   (∀ es, o = .fall es → (∀ e ∈ es, e.Holds rd σ) → CovC sigOf H rd σ W es) ∧
   (∀ es vs, o = .ret es vs → (∀ e ∈ es, e.Holds rd σ) →
@@ -137,7 +137,7 @@ def OutC (sigOf : String → HSig) (H : HCert) (σ : Val) (rd : Reader) (ws0 : L
 
 /-- **What a block's pass gives on the path**: its outcome's, and, falling through, the state at
 its end valid. -/
-def BlockC (sigOf : String → HSig) (H : HCert) (σ : Val) (rd : Reader) (ws0 : List E) (W : K → Prop) (o : Out)
+def BlockC (sigOf : FnId → HSig) (H : HCert) (σ : Val) (rd : Reader) (ws0 : List E) (W : K → Prop) (o : Out)
     (st' : CSt) : Prop :=
   OutC sigOf H σ rd ws0 W o ∧
     ∀ es, o = .fall es → EvsOk sigOf rd σ es → StOk rd (fun x ↦ W x ∨ EW sigOf rd σ es x) σ st'
@@ -246,7 +246,7 @@ end Cov
 
 section Stmts
 
-variable {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} {σ : Val} {rd : Reader} {W : K → Prop}
+variable {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} {σ : Val} {rd : Reader} {W : K → Prop}
 
 theorem bitsOk_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt}
     (hs : StOk rd W σ st) {m : CCell} {dst p : V} {off : ℕ} :
@@ -770,7 +770,7 @@ theorem prBeq_eq {p q : PRun × List ℕ} (h : prBeq p q = true) : p = q := by
   simp only [Bool.and_eq_true, beq_iff_eq] at h
   exact Prod.ext (PRun.beq_eq h.1) h.2
 
-theorem instArmsP_mem {sigOf : String → HSig} {ms : List CCell} : ∀ {gs : List String}
+theorem instArmsP_mem {sigOf : FnId → HSig} {ms : List CCell} : ∀ {gs : List FnId}
     {ps : List (List (CCell × List ℕ))} {rs : List (List (PRun × List ℕ))}, instArmsP sigOf ms gs = some (ps, rs) →
     ∀ g ∈ gs, ∃ p ∈ ps, ∃ r ∈ rs, instPP ms (sigOf g).postP = some p ∧ instPRL ms (sigOf g).postPR = some r
   | [], ps, rs, _, g, hg => by simp at hg
@@ -794,8 +794,8 @@ theorem instArmsP_mem {sigOf : String → HSig} {ms : List CCell} : ∀ {gs : Li
             exact ⟨p', List.mem_cons_of_mem _ hp', r', List.mem_cons_of_mem _ hr', e1, e2⟩
 
 /-- **The pointer guarantees every arm gives, pushed**: those of the taken arm. -/
-theorem pushPtrM_ok {G : String → HSig} {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws))
-    {gs : List String} {g : String} (hg : g ∈ gs) {W' : K → Prop} {st : CSt} (hs : StOk rd W' σ st)
+theorem pushPtrM_ok {G : FnId → HSig} {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws))
+    {gs : List FnId} {g : FnId} (hg : g ∈ gs) {W' : K → Prop} {st : CSt} (hs : StOk rd W' σ st)
     (hW : ∀ x, PostSet rd (G g) ws x → W' x) : StOk rd W' σ (pushPtrM (instArmsP G ms gs) st) := by
   cases hi : instArmsP G ms gs with
   | none => exact hs
@@ -916,7 +916,7 @@ theorem addDq_ok {st : CSt} (hs : StOk rd W σ st) {l : List (CCell × PRun)} (h
     fun p hp ↦ (List.mem_append.mp hp).elim (hl p) (hs.dq p)⟩
 
 /-- **A call**: its callee's preconditions written; the state after it valid with its writes. -/
-theorem callC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st st' : CSt} {g : String}
+theorem callC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st st' : CSt} {g : FnId}
     {args rets : List V} (hs : StOk rd W σ st) (h : callC X st g args rets = some st') :
     CallReq sigOf H rd σ W g args ∧
       (EvM sigOf rd σ (.call g args rets) →
@@ -1049,7 +1049,7 @@ theorem keepL_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
 /-- **A conditional call** `callIf c g args`: its callee's preconditions written; the state after it valid
 with its events' writes (`e`, entered or not). -/
 theorem callIfC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st st' : CSt} {c : V}
-    {g : String} {args : List V} (hs : StOk rd W σ st) (h : callIfC X st c g args = some st') :
+    {g : FnId} {args : List V} (hs : StOk rd W σ st) (h : callIfC X st c g args = some st') :
     (σ c ≠ 0 → CallReq sigOf H rd σ W g args) ∧
       StOk rd (fun x ↦ W x ∨ EW sigOf rd σ [.inK c, if σ c = 0 then .skip g args else .call g args []] x) σ st' := by
   unfold callIfC at h
@@ -1135,7 +1135,7 @@ theorem callIfC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (
                 rw [← he]
                 exact hx
 
-theorem instArms_mem {sigOf : String → HSig} {ms : List CCell} : ∀ {gs : List String}
+theorem instArms_mem {sigOf : FnId → HSig} {ms : List CCell} : ∀ {gs : List FnId}
     {ps : List (List CCell)} {rs : List (List PRun)}, instArms sigOf ms gs = some (ps, rs) →
     ∀ g ∈ gs, ∃ p ∈ ps, ∃ r ∈ rs, instAll ms (sigOf g).post = some p ∧ instAllR ms (sigOf g).postR = some r
   | [], ps, rs, _, g, hg => by simp at hg
@@ -1179,7 +1179,7 @@ theorem postE_ok {G : HSig} {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) 
     rw [← he]
     exact hx
 
-theorem condE_nth {sigOf : String → HSig} {ms : List CCell} : ∀ {gs : List String} {k : ℕ} {a : CdA},
+theorem condE_nth {sigOf : FnId → HSig} {ms : List CCell} : ∀ {gs : List FnId} {k : ℕ} {a : CdA},
     nth (condE sigOf ms gs) k = some a → ∃ hk : k < gs.length, a = ⟨[], [], [], []⟩ ∨
       (instAll ms (sigOf gs[k]).post = some a.cs ∧ instAllR ms (sigOf gs[k]).postR = some a.rs ∧
       instPP ms (sigOf gs[k]).postP = some a.ps ∧ instPRL ms (sigOf gs[k]).postPR = some a.prs)
@@ -1236,7 +1236,7 @@ theorem vpPts_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
 callee names its returned words (`RetMOk`). -/
 theorem vpArm_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt} (hs : StOk rd W σ st)
     {ma : List CCell} {args : List V} (hma : MsOk (vw σ) ma (slotW (args.map σ))) (hla : ma.length = args.length)
-    {g : String} {rets : List V} {vps : List (ℕ × List ℕ)} {wl wl' : List Wit}
+    {g : FnId} {rets : List V} {vps : List (ℕ × List ℕ)} {wl wl' : List Wit}
     (h : vpArm X st ma g rets vps wl = some wl') (hM : RetMOk (sigOf g) (args.map σ) (rets.map σ)) :
     VpOk (fun y ↦ W y ∨ EvW sigOf rd σ (.call g args rets) y) σ rets vps := by
   cases vps with
@@ -1304,7 +1304,7 @@ theorem abRuns_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c
 /-- **An arm's blocks**: written by the caller's events or the arm's call. -/
 theorem abArm_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt} (hs : StOk rd W σ st)
     {ma : List CCell} {args : List V} (hma : MsOk (vw σ) ma (slotW (args.map σ))) (hla : ma.length = args.length)
-    {g : String} {rets : List V} {j : ℕ} {abs : List AbE} {wl wl' : List Wit}
+    {g : FnId} {rets : List V} {j : ℕ} {abs : List AbE} {wl wl' : List Wit}
     (h : abArm X st ma g rets j abs wl = some wl') (hM : RetMOk (sigOf g) (args.map σ) (rets.map σ)) :
     AbOk (fun y ↦ W y ∨ EvW sigOf rd σ (.call g args rets) y) σ j abs := by
   cases abs with
@@ -1338,7 +1338,7 @@ theorem reqArmsX_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W 
     (hs : StOk rd W σ st) {ms : List CCell} {args : List V} (hms : MsOk (vw σ) ms (slotW (args.map σ)))
     (hla : ms.length = args.length) {x : V} {mx : CCell} (hmx : mx.valW (vw σ) = σ x)
     {rets : List V} {vps : List (ℕ × List ℕ)} {abs : List AbE} :
-    ∀ {j : ℕ} {gs : List String} {wl wl' : List Wit} {kept : List String},
+    ∀ {j : ℕ} {gs : List FnId} {wl wl' : List Wit} {kept : List FnId},
       reqArmsX X st ms args rets vps abs x mx j gs wl = some (wl', kept) → ∀ i (hi : i < gs.length),
         σ x = ofK (addressOfIndex (j + i)) →
         gs[i] ∈ kept ∧ CallReq sigOf H rd σ W gs[i] args ∧
@@ -1420,8 +1420,8 @@ theorem wordAt_ok {G : HSig} {ms : List CCell} {ws : List E} (hms : MsOk (vw σ)
       exact hrd
   · cases h
 
-theorem armsV_ok {sigOf : String → HSig} {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws))
-    {gs : List String} {g : String} (hg : g ∈ gs) (hv : RetVOk rd (sigOf g) ws) {c m : CCell}
+theorem armsV_ok {sigOf : FnId → HSig} {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws))
+    {gs : List FnId} {g : FnId} (hg : g ∈ gs) (hv : RetVOk rd (sigOf g) ws) {c m : CCell}
     (h : armsV sigOf ms gs c = some m) : rd (c.addr σ) = some (m.valW (vw σ)) := by
   cases gs with
   | nil => cases h
@@ -1446,8 +1446,8 @@ theorem armsV_ok {sigOf : String → HSig} {ms : List CCell} {ws : List E} (hms 
           rw [← CCell.beq_eq this]
           exact wordAt_ok hms hv hw
 
-theorem meetVL_ok {sigOf : String → HSig} {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws))
-    {gs : List String} {g : String} (hg : g ∈ gs) (hv : RetVOk rd (sigOf g) ws) :
+theorem meetVL_ok {sigOf : FnId → HSig} {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws))
+    {gs : List FnId} {g : FnId} (hg : g ∈ gs) (hv : RetVOk rd (sigOf g) ws) :
     ∀ (cs : List CCell) (n : ℕ), ∀ q ∈ meetVL sigOf ms gs cs n, rd (q.2.1.addr σ) = some (q.2.2.valW (vw σ))
   | [], _, q, hq => by simp [meetVL] at hq
   | c :: cs, n, q, hq => by
@@ -1461,7 +1461,7 @@ theorem meetVL_ok {sigOf : String → HSig} {ms : List CCell} {ws : List E} (hms
       · exact meetVL_ok hms hg hv cs (n + 1) q hq
 
 theorem dispC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st st' : CSt}
-    {x : V} {fs : List String} {args rets : List V} (hs : StOk rd W σ st)
+    {x : V} {fs : List FnId} {args rets : List V} (hs : StOk rd W σ st)
     (h : dispC X st x fs args rets = some st') :
     ∀ i (hi : i < fs.length), σ x = ofK (addressOfIndex i) →
       CallReq sigOf H rd σ W fs[i] args ∧

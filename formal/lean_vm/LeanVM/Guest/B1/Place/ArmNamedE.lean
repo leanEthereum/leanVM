@@ -24,10 +24,10 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {κ : ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 
 /-- **`CompleteAtDTBR.mono` knowing the tree's name and validity.** -/
-theorem CompleteAtDTBR.monoNV {f : String} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
+theorem CompleteAtDTBR.monoNV {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
     {T T' : Reader → Tree → Prop} {B : ℕ} (h : CompleteAtDTBR fs cert κ f Lin args Out T B)
     (hT : ∀ rd t rets, t.name = f → t.Valid coreProgram rd args rets → T rd t → T' rd t) :
     CompleteAtDTBR fs cert κ f Lin args Out T' B := fun fp =>
@@ -38,7 +38,7 @@ theorem CompleteAtDTBR.monoNV {f : String} {Lin : Layout} {args : List E} {Out :
 
 /-- **A named callee is complete placed on its meaning and regions, within its bound, by a tree satisfying
 `armXT`.** -/
-theorem kindDBE {B : ℕ} {f : String} (hb : TotalLe coreProgram fs f (fun _ ↦ B))
+theorem kindDBE {B : ℕ} {f : FnId} (hb : TotalLe coreProgram fs f (fun _ ↦ B))
     {K : OsKind} (hK : osKindOf f = some K) (args rets : List E) (Lin : Layout)
     (hreg : RegPtrs K.spec args (RegionL Lin)) (hpre : ∀ rd, LowDef κ rd → MemL rd Lin → K.Pre rd args rets) :
     CompleteAtDTBR fs cert κ f Lin args (Returns rets) Arm.armXT B := by

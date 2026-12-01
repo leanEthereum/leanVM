@@ -8,11 +8,12 @@ module
 
 public import LeanVM.Guest.B1.Digest.Interface
 import LeanVM.Guest.B1.Digest.StatementLink
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `statement_digest`
 
-`statement_digest(seed_0, seed_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer)` hashes 32 cells: the
+`statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer)` hashes 32 cells: the
 eight header cells, then the 24 deferred cells read at `defer`, and returns the first two cells of
 the digest. Its core function is its reference function (`sd_linked`), whose meaning is the
 statement's (`sdRef_sem`).
@@ -26,7 +27,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Ref
 
 /-- **`statement_digest`'s core IR is its meaning.** -/
 theorem statement_digest_iff (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd "statement_digest" args rets ↔ MeaningStatementDigest rd args rets :=
+    coreProgram.Rel rd fn_idx% «statement_digest» args rets ↔ MeaningStatementDigest rd args rets :=
   (rel_iff_sem find_statement_digest _ _).trans <|
     (Map.check_sem_iff sd_linked _ _).trans (sdRef_sem rd _ _)
 

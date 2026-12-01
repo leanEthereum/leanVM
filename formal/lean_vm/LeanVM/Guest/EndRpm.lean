@@ -40,12 +40,12 @@ composed with the protocol's theorems in the random-permutation model (`Statemen
 * `aggregate_knowledge`: in the random-permutation experiment, the verifier accepts a proof of the
   guest from which no execution is extracted (`transcriptExtractor`, on the adversary's transcript), or
   the extracted one does not decode (`ExplainsPublicInput`), with probability at most
-  `(Q + 2^14) · 2^-125 + 5 (Q + 2^14)² · 2^-256` for `Q` queries: `KnowledgeSoundness`
+  `knowledgeSoundnessBound Q` for `Q` queries: `KnowledgeSoundness`
   (`knowledgeSoundness_holds`) and `guest_knowledge`.
-* `aggregate_sound_outer : MemoryAggregateSound guest decode`: with `decode_binds`, an accepted
-  aggregate's statement `s`, under the deployed seed and of the guest's shape, is the one the extracted execution decodes, with a witness holding it, or that
-  execution's decoding and `s` give an explicit Keccak-256 collision, except with the same
-  probability.
+* `aggregate_sound_outer : MemoryAggregateSound decode`: with `decode_binds`, an accepted
+  aggregate's statement `s`, under the deployed IV and of the guest's shape, is the one the extracted execution
+  decodes, with a witness holding it, or that execution's decoding and `s` give an explicit Keccak-256 collision,
+  except with the same probability.
 * `aggregate_complete_of`: a node within the budget has an execution of the guest whose honest
   proof the verifier rejects, in the random-permutation model, with probability at most
   `completenessError fuel + rpmError (completenessPermCalls fuel)` (`Rpm.completenessRpm`).
@@ -60,19 +60,17 @@ open scoped ENNReal
 open OracleComp OracleSpec in
 /-- **The outer verifier's acceptance explained, for a decoder of memories**: `AggregateSound`
 (`Statement/Corollaries.lean`) with the decoding of the extracted execution read off its memory by
-`decode` instead of output by a decoder program; `LeanVM/Guest/DecoderProgram.lean` relates the
-two. -/
-def MemoryAggregateSound (guest : LeanIsaProgram) (decode : MemoryDecoder)
+`decode` instead of output by a decoder program; `Ram/End/Decoder.lean` relates the two. -/
+def MemoryAggregateSound (decode : MemoryDecoder)
     (extractor : StraightLineExtractor) : Prop :=
   ∀ (A : RandomPermutationAdversary) (Q : ℕ),
     Common.QueryCostAtMost A Common.permutationCallCost Q →
-    Pr{let z ← knowledgeSoundnessExperiment A}[∃ s : NodeStatement, z.accepted ∧ z.program = guest ∧
-      publicInputDigest z.input = statementDigest (deployedSeed guest) s ∧
-      s.deferredClaim.HasBytecodeShape (bytecodeWords guest) ∧
+    Pr{let z ← knowledgeSoundnessExperiment A}[∃ s : NodeStatement, z.accepted ∧ z.program = Guest.guestProgram ∧
+      publicInputDigest z.input = statementDigest (deployedIv Guest.guestProgram) s ∧
+      s.deferredClaim.HasBytecodeShape (bytecodeWords Guest.guestProgram) ∧
       ¬ ∃ t, extractor z.program z.input z.transcript z.proof = some t ∧
-        ExplainsStatement guest s (decode t.memory)] ≤
-      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-        5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+        ExplainsStatement s (decode t.memory)] ≤
+      knowledgeSoundnessBound Q
 
 end LeanVM.Node
 
@@ -89,14 +87,13 @@ variable {W : Val → Reader → FrameMap → NodeWitness}
 `MemoryGuestKnowledge` holds: in the random-permutation experiment, the verifier accepts a proof of
 the guest from which no execution is extracted, or the extracted one does not decode by `dec`
 (`ExplainsPublicInput`), with probability at most the bound of `KnowledgeSoundness`. -/
-theorem aggregate_knowledge_dec {dec : MemoryDecoder} (h : MemoryGuestKnowledge guestProgram dec)
+theorem aggregate_knowledge_dec {dec : MemoryDecoder} (h : MemoryGuestKnowledge dec)
     (A : RandomPermutationAdversary) (Q : ℕ)
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
     Pr{let z ← knowledgeSoundnessExperiment A}[z.accepted ∧ z.program = guestProgram ∧
       ¬ ∃ t, transcriptExtractor z.program z.input z.transcript z.proof = some t ∧
-        ExplainsPublicInput guestProgram z.input (dec t.memory)] ≤
-      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-        5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
+        ExplainsPublicInput z.input (dec t.memory)] ≤
+      knowledgeSoundnessBound Q := by
   refine le_trans (prEvent_mono _ _ _ ?_) (knowledgeSoundness_holds A Q hA)
   rintro ⟨prog, input, π, b, T⟩ ⟨hb, hprog, hno⟩
   dsimp only at hprog
@@ -110,19 +107,18 @@ theorem aggregate_knowledge_of (h : SoundHyps W) (A : RandomPermutationAdversary
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
     Pr{let z ← knowledgeSoundnessExperiment A}[z.accepted ∧ z.program = guestProgram ∧
       ¬ ∃ t, transcriptExtractor z.program z.input z.transcript z.proof = some t ∧
-        ExplainsPublicInput guestProgram z.input (decodeWith W t.memory)] ≤
-      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-        5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 :=
+        ExplainsPublicInput z.input (decodeWith W t.memory)] ≤
+      knowledgeSoundnessBound Q :=
   aggregate_knowledge_dec (guest_knowledge_of h) A Q hA
 
 /-- **What the outer verifier's acceptance establishes** (`MemoryAggregateSound`), in the
 random-permutation model, for any decoder `dec` of which `MemoryGuestKnowledge` holds: except with
 probability the bound of `KnowledgeSoundness`, an accepted aggregate's statement `s`, under the
-deployed seed and of the guest's shape, is the one the execution the extractor reads off the proof
+deployed IV and of the guest's shape, is the one the execution the extractor reads off the proof
 and the transcript decodes, with a witness holding it, or that execution's decoding and `s` give an
 explicit Keccak-256 collision. -/
-theorem aggregate_sound_outer_dec {dec : MemoryDecoder} (h : MemoryGuestKnowledge guestProgram dec) :
-    MemoryAggregateSound guestProgram dec transcriptExtractor := by
+theorem aggregate_sound_outer_dec {dec : MemoryDecoder} (h : MemoryGuestKnowledge dec) :
+    MemoryAggregateSound dec transcriptExtractor := by
   intro A Q hA
   refine le_trans (prEvent_mono _ _ _ ?_) (aggregate_knowledge_dec h A Q hA)
   rintro z ⟨s, hb, hprog, hpub, hs, hno⟩
@@ -136,36 +132,35 @@ theorem aggregate_sound_outer_dec {dec : MemoryDecoder} (h : MemoryGuestKnowledg
 /-- **What the outer verifier's acceptance establishes** (`MemoryAggregateSound`), for `main`'s
 witness function `W`. -/
 theorem aggregate_sound_outer_of (h : SoundHyps W) :
-    MemoryAggregateSound guestProgram (decodeWith W) transcriptExtractor :=
+    MemoryAggregateSound (decodeWith W) transcriptExtractor :=
   aggregate_sound_outer_dec (guest_knowledge_of h)
 
 /-- **What the outer verifier's acceptance establishes**, from `verify_sub`'s statement. -/
 theorem aggregate_sound_outer_V {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof}
     (hv : B1.Main.SubSoundW bytecode piOf) :
-    MemoryAggregateSound guestProgram (decodeV piOf) transcriptExtractor :=
-  aggregate_sound_outer_of (soundHyps_of_sub hv)
+    MemoryAggregateSound (decodeV piOf) transcriptExtractor :=
+  aggregate_sound_outer_of (soundHyps_of_sub hb2 hv)
 
 /-- **The aggregate's soundness, its witness named**, for the deployed guest and its decoder: in
 the random-permutation experiment, the verifier accepts a proof of the guest from which no
 execution is extracted, or the extracted one does not decode (`ExplainsPublicInput`), with probability at
-most `(Q + 2^14) · 2^-125 + 5 (Q + 2^14)² · 2^-256`. -/
+most `knowledgeSoundnessBound Q`. -/
 theorem aggregate_knowledge (A : RandomPermutationAdversary) (Q : ℕ)
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
     Pr{let z ← knowledgeSoundnessExperiment A}[z.accepted ∧ z.program = guestProgram ∧
       ¬ ∃ t, transcriptExtractor z.program z.input z.transcript z.proof = some t ∧
-        ExplainsPublicInput guestProgram z.input (decode t.memory)] ≤
-      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-        5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 :=
+        ExplainsPublicInput z.input (decode t.memory)] ≤
+      knowledgeSoundnessBound Q :=
   aggregate_knowledge_dec guest_knowledge A Q hA
 
 /-- **What the outer verifier's acceptance establishes** (`MemoryAggregateSound`), for the deployed
 guest and its decoder, in the random-permutation model: except with probability
-`(Q + 2^14) · 2^-125 + 5 (Q + 2^14)² · 2^-256`, an accepted aggregate's statement `s`, under
-the deployed seed and of the guest's shape, is the one the execution the
+`knowledgeSoundnessBound Q`, an accepted aggregate's statement `s`, under
+the deployed IV and of the guest's shape, is the one the execution the
 extractor reads off the proof and the adversary's transcript (one is extracted) decodes, with a
 witness holding it, or that execution's decoding and `s` give an explicit Keccak-256 collision. -/
 theorem aggregate_sound_outer :
-    MemoryAggregateSound guestProgram decode transcriptExtractor :=
+    MemoryAggregateSound decode transcriptExtractor :=
   aggregate_sound_outer_dec guest_knowledge
 
 /-- **The guest's completeness in the random-permutation model**: under the hypotheses, there is
@@ -173,17 +168,17 @@ an execution of the guest on the statement's digest whose honest proof, at an in
 `1 ≤ ρ ≤ 4`, and a fuel of at most `2^64` nonces, the verifier rejects with probability at most
 `completenessError fuel + rpmError (completenessPermCalls fuel)` (`Rpm.completenessRpm`). -/
 theorem aggregate_complete_of {budget : NodeStatement → NodeWitness → ℕ}
-    (h : GuestComplete budget) {seed : Digest} {s : NodeStatement} {w : NodeWitness}
-    (hrel : NodeRelation bytecode seed s w) (hlim : GuestLimits s w)
-    (hok : ChildrenOk bytecode seed w) (hbudget : budget s w ≤ 2 ^ 30) :
-    ∃ t : Execution guestProgram, ValidExecution guestProgram (publicInputOf (statementDigest seed s)) t ∧
+    (h : GuestComplete budget) {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
+    (hrel : NodeRelation bytecode iv s w) (hlim : GuestLimits s w)
+    (hok : ChildrenOk bytecode iv w) (hbudget : budget s w ≤ 2 ^ 30) :
+    ∃ t : Execution guestProgram, ValidExecution guestProgram (publicInputOf (statementDigest iv s)) t ∧
       ∀ ρ fuel, 1 ≤ ρ ∧ ρ ≤ 4 → fuel ≤ 2 ^ 64 →
         Pr{let v ← verifierCompletenessExperimentWithHash
             (fun prog input t ρ fuel ↦
               some <$> LeanVM.Protocol.EndToEnd.Complete.honestComp prog input t ρ fuel)
-            guestProgram (publicInputOf (statementDigest seed s)) t ρ fuel}[v = false] ≤
+            guestProgram (publicInputOf (statementDigest iv s)) t ρ fuel}[v = false] ≤
           completenessError fuel + rpmError (completenessPermCalls fuel) := by
-  obtain ⟨t, hv, hsz⟩ := h seed s w hrel hlim hok hbudget
+  obtain ⟨t, hv, hsz⟩ := h iv s w hrel hlim hok hbudget
   exact ⟨t, hv, fun _ _ hρ hfuel ↦ Rpm.completenessRpm hv (by omega) hρ hfuel⟩
 
 end LeanVM.Guest.End

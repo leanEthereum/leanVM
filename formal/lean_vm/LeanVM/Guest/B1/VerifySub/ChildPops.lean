@@ -13,6 +13,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«certify_placement»
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # A child's pops against its hints
@@ -39,22 +40,22 @@ def childMid (stream : List E) (layout : Layout) : List (String × Hints.Entry) 
     ("table_logs", layout.tableLogHeights.map Hints.count), ("col_group_order", Hints.colGroupOrder layout),
     ("block_group_order", Hints.blockGroupOrder layout)]
 
-theorem childHints_some {bytecode : List K} {seed : Digest} {c : Child} {layout : Layout} {r : ℕ}
+theorem childHints_some {bytecode : List K} {iv : Digest256} {c : Child} {layout : Layout} {r : ℕ}
     (hann : announcedLayoutAndRate bytecode c.proof.stream = some (layout, r)) :
-    Hints.childHints bytecode seed c = childMid c.proof.stream layout ++
-      Hints.merkleHints true (Hints.childQueries bytecode seed c) c.proof.openings := by
+    Hints.childHints bytecode iv c = childMid c.proof.stream layout ++
+      Hints.merkleHints true (Hints.childQueries bytecode iv c) c.proof.openings := by
   simp only [Hints.childHints, hann, childMid, vsStreamW, List.cons_append, List.nil_append]
 
 /-- **A child's pops are its hints**, stream by stream: the stream and the heights, the column group
 order, the block group order and the round count, then `open_stacked`'s, given those are the Merkle entries. -/
-theorem childPops_sameStreams {bytecode : List K} {seed : Digest} {c : Child} {layout : Layout} {r : ℕ}
+theorem childPops_sameStreams {bytecode : List K} {iv : Digest256} {c : Child} {layout : Layout} {r : ℕ}
     (hann : announcedLayoutAndRate bytecode c.proof.stream = some (layout, r)) {os : List Pop}
-    (hos : SameStreams os (Hints.merkleHints true (Hints.childQueries bytecode seed c) c.proof.openings)) :
+    (hos : SameStreams os (Hints.merkleHints true (Hints.childQueries bytecode iv c) c.proof.openings)) :
     SameStreams ([("stream", vsStreamW c.proof.stream), ("table_logs", layout.tableLogHeights.map Hints.count)] ++
       [("col_group_order", Hints.colGroupOrder layout)] ++
       [("block_group_order", Hints.blockGroupOrder layout),
         ("zc_tau_max", [Hints.count (layout.tableLogHeights.foldl max 0)])] ++ os)
-      (Hints.childHints bytecode seed c) := by
+      (Hints.childHints bytecode iv c) := by
   rw [childHints_some hann, childMid]
   refine SameStreams.append ?_ hos
   have e : ∀ (a b c d e : Pop), [a, b] ++ [c] ++ [d, e] = [a] ++ ([b, c, d] ++ [e]) := fun _ _ _ _ _ => rfl
@@ -102,16 +103,16 @@ theorem cpPop_honest {b : ℕ} {ws : List E} (h : σ (.n (val% «certify_placeme
 /-- **A valid `verify_sub` node on the honest stream and `dims_g` pops `childHints` past its sizes**, stream by
 stream, given its `certify_placement` callee pops the column group order, its `verify_tables` callee the block group
 order and the round count, and its `open_stacked` callee the Merkle entries. -/
-theorem vs_child_pops {bytecode : List K} {seed : Digest} {c : Child} {layout : Layout} {r : ℕ}
+theorem vs_child_pops {bytecode : List K} {iv : Digest256} {c : Child} {layout : Layout} {r : ℕ}
     (hann : announcedLayoutAndRate bytecode c.proof.stream = some (layout, r)) {bufs : List ℕ} {kids : List Memory.Tree}
-    {args rets : List E} (hv : (Memory.Tree.node "verify_sub" σ bufs kids).Valid coreProgram rd args rets)
+    {args rets : List E} (hv : (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).Valid coreProgram rd args rets)
     {b1 b3 lm : ℕ} (h1 : σ (.n (val% «verify_sub» "stream")) = ofK (addressOfIndex b1)) (h3 : σ (.n (val% «verify_sub» "dims_g")) = ofK (addressOfIndex b3))
     (hm1 : ReadsAt rd (ofK (addressOfIndex b1)) (vsStreamW c.proof.stream))
     (hm3 : ReadsAt rd (ofK (addressOfIndex b3)) (vsDimsW lm layout.tableLogHeights))
     (hst : c.proof.stream.length ≤ Coverage.childStreamCap) (hl : layout.tableLogHeights.length = 6) :
     ∃ (tcp tvt tos : Memory.Tree) (i : ℕ), ∃ hi : i < vsOpen.length, σ (.n (val% «verify_sub» "size_sel")) = ofK (addressOfIndex i) ∧
-      tcp.name = "certify_placement" ∧ tcp.Valid coreProgram rd [σ (.n (val% «verify_sub» "kappa_base")), σ (.n (val% «verify_sub» "g_squares"))] [σ (.n (val% «verify_sub» "g_total")), σ (.n (val% «verify_sub» "col_offsets"))] ∧
-      tvt.name = "verify_tables" ∧
+      tcp.name = fn_idx% «certify_placement» ∧ tcp.Valid coreProgram rd [σ (.n (val% «verify_sub» "kappa_base")), σ (.n (val% «verify_sub» "g_squares"))] [σ (.n (val% «verify_sub» "g_total")), σ (.n (val% «verify_sub» "col_offsets"))] ∧
+      tvt.name = fn_idx% «verify_tables» ∧
       tvt.Valid coreProgram rd
         (([597, 598, 599, 600, 601, 602, 0, 1, 254, 253, 71, 26, 4, 386, 582, 6, 604, 603, 607, 605, 25].map V.n).map σ)
         (((List.range 10).map fun k => V.n ((val% «verify_sub» "fs0@4") + k)).map σ) ∧
@@ -122,9 +123,9 @@ theorem vs_child_pops {bytecode : List K} {seed : Digest} {c : Child} {layout : 
         tvt.pops coreProgram rd = [("block_group_order", Hints.blockGroupOrder layout),
           ("zc_tau_max", [Hints.count (layout.tableLogHeights.foldl max 0)])] →
         SameStreams (tos.pops coreProgram rd)
-          (Hints.merkleHints true (Hints.childQueries bytecode seed c) c.proof.openings) →
-        SameStreams ((Memory.Tree.node "verify_sub" σ bufs kids).pops coreProgram rd)
-          (Hints.childHints bytecode seed c)) := by
+          (Hints.merkleHints true (Hints.childQueries bytecode iv c) c.proof.openings) →
+        SameStreams ((Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).pops coreProgram rd)
+          (Hints.childHints bytecode iv c)) := by
   obtain ⟨tcp, tvt, tos, i, hi, hx, ncp, vcp, nvt, vvt, nos, vos, icp, ivt, ios, e⟩ := vs_pops hv
   refine ⟨tcp, tvt, tos, i, hi, hx, ncp, vcp, nvt, vvt, nos, vos, icp, ivt, ios, fun ecp evt eos => ?_⟩
   rw [e, vsPops_honest h1 h3 hm1 hm3 hst hl, ecp, evt, List.append_assoc]

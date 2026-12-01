@@ -484,7 +484,7 @@ theorem call_runs (hL : Loaded prog Γ code) (h : List LHint) (c : CallSite) :
       omega
 
 /-- **A loop helper's closing call.** -/
-theorem loopNext_runs (hL : Loaded prog Γ code) (h : List LHint) (callee : String)
+theorem loopNext_runs (hL : Loaded prog Γ code) (h : List LHint) (callee : FnId)
     (nfp entry oc one : Cell) (args : List Cell) (consts : List (ℕ × ℕ × ℕ)) :
     SRuns prog Γ fp code σ (.loopNext h callee nfp entry oc one args consts) := by
   intro cs pos ks next kj kret khalt hat hc
@@ -520,7 +520,7 @@ theorem opsCnt_dispatchPre (pos : ℕ) (nfp joinCell x entry : Cell) (first : �
   rfl
 
 /-- **A fused dispatch.** -/
-theorem dispatch_runs (hL : Loaded prog Γ code) (h : List LHint) (callees : List String)
+theorem dispatch_runs (hL : Loaded prog Γ code) (h : List LHint) (callees : List FnId)
     (nfp joinCell x entry one : Cell) (first : ℕ) (args rets : List Cell) :
     SRuns prog Γ fp code σ (.dispatch h callees nfp joinCell x entry one first args rets) := by
   intro cs pos ks next kj kret khalt hat hc

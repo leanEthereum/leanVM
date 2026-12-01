@@ -11,18 +11,21 @@ module
 public import LeanVM.Frontend.Source
 public import LeanVM.Core
 public import LeanVM.Compiler.Trace
-public import LeanVM.Compiler.Place
 public import LeanVM.Compiler.Unnamed
 public import LeanVM.Compiler.Pooled
 public import LeanVM.Compiler.Joined
+public import Std.Data.HashMap
+public import Std.Data.HashSet
 
 /-!
 # Expansion
 
 `expandFn` lowers one source function to its core function, as `lower_func` lowers it to
-bytecode, and `expandProgram` runs the compiler's queue (`lib.rs`, `compile`): `main`, then the
+bytecode, and `expandAll` runs the compiler's queue (`lib.rs`, `compile`): `main`, then the
 other functions in source order, then every `Const` specialization and `mul_range` helper in the
-order lowering asks for them. Every decision the compiler makes on the source is made here the
+order lowering asks for them. A call names its callee while the queue runs (`NStmt`); once it has
+run, function `i` of the queue (from `0`) is `FnId` `i + 1` and every call names its callee by
+index (`resolve`). Every decision the compiler makes on the source is made here the
 same way, from the same readings:
 
 * compile-time evaluation (`eval`, `lower/eval.rs`): an expression's integer reading (`u128`,
@@ -73,9 +76,9 @@ The expansion also records what the back end needs and the core IR does not keep
 trace (`Compiler.Event`, `Compiler/Trace.lean`), each value made with its `Kind`, each statement
 emitted, each branch and arm entered and left, and what the core IR drops (an address used as a
 value, an address shifted, a chained `match`, a hint's offset); and beside it the source line of
-each statement begun (`St.lines`). Neither is read to decide a statement: `expandProgramTraced` is
-the back end's input, and `expandProgram`, its core functions, the same pass. When a function is
-expanded, every value its core function never names is marked `Kind.unnamed` in its trace
+each statement begun (`St.lines`). Neither is read to decide a statement: `expandAll` gives the back
+end's input, the core functions with their traces, in one pass. When a function's calls are
+resolved, every value its core function never names is marked `Kind.unnamed` in its trace
 (`Compiler.markUnnamed`), so that it takes no frame cell, then every constant set once and
 otherwise only read as one cell in its block is made `Kind.pooled` at its `const`
 (`Compiler.markPooled`), so that it reads the scope's pooled cell of its word, then the values a
@@ -93,6 +96,27 @@ open LeanVM.Core (V Seg Atom Hint Dest word litField gpowE gInv fieldPow u32Boun
 open LeanVM.Compiler (Kind Event)
 
 @[expose] public section
+
+/-! ## The expansion's output: calls by name -/
+
+/-- A statement of the expansion: a core statement (`NStmt`) calling by the callee's name, which `resolve`
+turns into its index once the program's order is known. -/
+inductive NStmt where
+  | atom (a : Atom)
+  | ite (c : V) (zero nonzero : List NStmt)
+  | match_ (x : V) (arms : List (List NStmt))
+  | call (f : String) (args rets : List V)
+  | callIf (c : V) (f : String) (args : List V)
+  | dispatch (x : V) (fs : List String) (args rets : List V)
+  | ret (vs : List V)
+  deriving Inhabited, BEq
+
+/-- A function of the expansion: its name, its parameters and its body (`Core.Fn`, by name). -/
+structure NFn where
+  name : String
+  params : List V
+  body : List NStmt
+  deriving Inhabited, BEq
 
 /-- The β-immediate cap (`FOLD_MAX`, `1 << MIN_LOG_MEM`). -/
 def foldMax : Nat := 2 ^ 16
@@ -161,7 +185,7 @@ structure St where
   heapSizes : List (V × Nat)
   path : List Seg
   tag : Nat
-  out : Array Core.Stmt
+  out : Array NStmt
   /-- A hint emitted since the last instruction. -/
   pending : Bool
   inlineCalls : List String
@@ -221,7 +245,7 @@ def freshRun (n : Nat) (kind : Kind := .cell) : M (List V) := do
   return (List.range n).map fun k => ⟨st.path, st.tag, k⟩
 
 /-- Emit a statement: it carries instructions, so a pending hint fires on it. -/
-def emit (s : Core.Stmt) : M Unit :=
+def emit (s : NStmt) : M Unit :=
   modify fun st => { st with out := st.out.push s, pending := false, trace := st.trace.push .emit }
 
 /-- Emit an atom. -/
@@ -251,7 +275,7 @@ def withSeg {α : Type} (seg : Seg) (m : M α) : M α := do
 
 /-- Run `m` emitting into a fresh block, and return the block and whether it ends with a hint
 pending. -/
-def capture {α : Type} (m : M α) : M (α × Bool × List Core.Stmt) := do
+def capture {α : Type} (m : M α) : M (α × Bool × List NStmt) := do
   let st ← get
   let (o, pd) := (st.out, st.pending)
   set { st with out := #[], pending := false }
@@ -261,7 +285,7 @@ def capture {α : Type} (m : M α) : M (α × Bool × List Core.Stmt) := do
   return (r, st.pending, st.out.toList)
 
 /-- Emit captured blocks in order, as if they had run here. -/
-def appendBlocks : List (Bool × List Core.Stmt) → M Unit
+def appendBlocks : List (Bool × List NStmt) → M Unit
   | [] => pure ()
   | (pd, b) :: bs => do
       modify fun st => { st with out := st.out ++ b.toArray,
@@ -686,7 +710,7 @@ def constArg (a : Expr) : M (Option Expr) := do
   | .lit k => return some (.lit k)
   | .gen => return some (.gpow 1)
   | .gpow k => return some (.gpow k)
-  | other => return (← tryConstIndex other).map .lit
+  | other => return (← tryConstInt other).map .lit
 
 /-- The `Const` substitutions of a call (`const_substs`). -/
 def constSubsts (def_ : Func) (args : List Expr) : M (Except String (List (String × Expr))) := do
@@ -1051,6 +1075,7 @@ def expr : Nat → Expr → M V
     | .call "hint_log2_ceil" args => do
         let [a0, a1, a2] := args | fail "hint_log2_ceil takes three arguments"
         let nbits ← constIndex a1
+        if 128 < nbits then fail s!"hint_log2_ceil reads at most 128 bits, got {nbits}"
         let floor ← constIndex a2
         let bits ← bitsDest n a0 nbits
         let dst ← fresh
@@ -1408,7 +1433,7 @@ def lowerReturn : Nat → List Expr → M Unit
     emit (.ret rets)
 
 /-- A branch body, its bindings and its padding run local (`branch`, `scoped`). -/
-def branch : Nat → Seg → List Source.Stmt → M (List Core.Stmt)
+def branch : Nat → Seg → List Source.Stmt → M (List NStmt)
   | 0, _, _ => fail "expansion fuel exhausted"
   | n + 1, seg, body => do
     let saved := (← get).names
@@ -1636,6 +1661,11 @@ def lowerFor : Nat → Nat → String → Nat → ForBound → List Source.Stmt 
           else pure entryBound
         stmtKind n line (.callIfNe (.gpow lo) entryBound loopName (capArgs (.gpow lo) entryBound))
 
+/-- The most bits an exponent hint (`hint_decompose_bits_exponent`,
+`hint_decompose_digits_exponent`) takes, which bounds the prover's search (`MAX_EXPONENT_BITS`,
+`lower/builtins.rs`). -/
+def maxExponentBits : Nat := 40
+
 /-- The Keccak builtins, `assert_in_k` and the hints (`lower_builtin`); `false` for another
 callee. -/
 def lowerBuiltin : Nat → String → List Expr → M Bool
@@ -1644,18 +1674,16 @@ def lowerBuiltin : Nat → String → List Expr → M Bool
     match f with
     | "hint_decompose_bits" | "hint_decompose_bits_exponent" => do
         let plain := f == "hint_decompose_bits"
-        if !(args.length == 3 || (plain && args.length == 4)) then
-          fail s!"{f} takes (bits, value, nbits[, start])"
+        if args.length != 3 then
+          fail s!"{f} takes `(bits, value, nbits)`, got {args.length} arguments"
         let nbits ← constIndex args[2]!
-        if !plain && 40 < nbits then fail s!"{f} writes at most 40 bits, got {nbits}"
+        if !plain && maxExponentBits < nbits then
+          fail s!"{f} writes at most {maxExponentBits} bits, got {nbits}"
         let bits ← bitsDest n args[0]! nbits
         let value ← expr n args[1]!
         if plain then
-          let start ← match args[3]? with
-            | some s => constIndex s
-            | none => pure 0
-          if 128 < start + nbits then fail s!"{f} reads bits {start}..{start + nbits} of a 128-bit word"
-          emitHint (.bits value start nbits bits)
+          if 128 < nbits then fail s!"{f} reads {nbits} bits of a 128-bit word"
+          emitHint (.bits value 0 nbits bits)
         else
           emitHint (.bitsExp value nbits bits)
         return true
@@ -1684,12 +1712,14 @@ def lowerBuiltin : Nat → String → List Expr → M Bool
         let nbits ← constIndex a2
         let ndigits ← constIndex a3
         let digitBits ← constIndex a4
-        if 40 < nbits || !(1 ≤ digitBits && digitBits ≤ 16) then
-          fail s!"{f}: nbits <= 40 and 1 <= digit_bits <= 16"
+        if maxExponentBits < nbits || !(1 ≤ digitBits && digitBits ≤ 16) then
+          fail s!"{f}: nbits <= {maxExponentBits} and 1 <= digit_bits <= 16"
         let dst ← bitsDest n a0 ndigits
         let value ← expr n a1
-        let (start, startCell) ← match ← tryConstIndex a5 with
-          | some k => pure (k, none)
+        -- An integer start is a bit offset, refused past `u32` (`constIndex`); only a start with no
+        -- integer reading is a runtime g-power.
+        let (start, startCell) ← match ← tryConstInt a5 with
+          | some _ => pure (← constIndex a5, none)
           | none => do pure (0, some (← expr n a5))
         emitHint (.digitsExp value nbits ndigits digitBits start startCell dst)
         return true
@@ -2048,6 +2078,11 @@ def lowerFunc (f : Func) : M Unit := do
     for (i, s) in (List.range f.body.length).zip f.body do
       let last := i + 1 == f.body.length && (match s with | .mk _ (.ret _) => true | _ => false)
       if !last && retHere s then fail "`return` in `main` is allowed only as its last statement"
+      -- `main` has no caller, so its `return` evaluates nothing (`lowerReturn`): `return check(x)` would drop the
+      -- call, and the assertions in it, where Python makes it.
+      if (match s with | .mk _ (.ret es) => !es.isEmpty | _ => false) then
+        fail ("`return` in `main` takes no value: `main` has no caller, so the value would never be computed. " ++
+          "Bind it first, or call it as a statement")
   stmts fuel f.body
   if (← ctx).isMain then
     -- Its return run, empty, as every function's.
@@ -2086,39 +2121,35 @@ def loopSource (f : Func) : Bool × Option Nat :=
     | _ => none
   (registered, hi)
 
-/-- A function the compiler lowers, expanded: its core function with its trace and what the back
-end reads of its source as queued (`Compiler.TracedFn`), the source lines of its statements
-(`St.lines`, with no file, which only the line pass reads, `Compiler.Lines`), and the source name
-of each value its parameters and its `rebind`s bind, in order (`St.binds`, which only
-`guest-core --names` reads). -/
-structure Expanded where
-  fn : Compiler.TracedFn
+/-- A function the compiler lowers, expanded, its calls still by name: its source (`loopSource` reads a loop
+helper's), its function, its trace, the cells of its returned values, the source lines of its statements (`St.lines`,
+with no file, which only the line pass reads, `Compiler.Lines`), and the source name of each value its parameters and
+its `rebind`s bind, in order (`St.binds`, which only `guest-core --names` reads). -/
+structure Pending where
+  src : Func
+  fn : NFn
+  trace : Array Event
+  rets : Nat
   lines : Array (Nat × Compiler.SrcLine)
   binds : Array (String × V)
 
 /-- The function `f` expanded, and the queue after it: `queue` is every function queued before (it
 decides which specializations are new). -/
 def expandFn (p : Source.Program) (f : Func) (queue : Array Func := #[]) :
-    Except String (Expanded × Array Func) := do
+    Except String (Pending × Array Func) := do
   if let some q := f.params.find? (fun q => p.constArrays.any (·.1 == q.name)) then
     throw s!"`{f.name}`: parameter `{q.name}` collides with a top-level constant array"
   let st ← lowerFnOwn p f queue (f.params.length + 1) []
-  let fn : Core.Fn := ⟨f.name, (paramBindings f).2, st.out.toList⟩
-  let lines := st.lines.map fun (n, line) => (n, { line : Compiler.SrcLine })
-  let (named, namedLines) := Compiler.markUnnamedLines fn st.trace lines
-  let (pooled, pooledLines) := Compiler.markPooledLines fn named namedLines
-  let (joined, joinedLines) := Compiler.markJoinedLines fn pooled pooledLines
   let params := (paramBindings f).1.reverse.flatMap fun (n, b) => match b.val with
     | .scalar v => [(n, v)]
     | .stack cells => cells.zipIdx.map fun (c, k) => (s!"{n}[{k}]", c)
     | _ => []
-  let loop := if Compiler.isLoopName f.name then loopSource f else (false, none)
-  return (⟨⟨fn, joined, (f.returnShapes.map Shape.cells).sum, loop, []⟩, joinedLines,
-    params.toArray ++ st.binds⟩, st.queue)
+  return (⟨f, ⟨f.name, (paramBindings f).2, st.out.toList⟩, st.trace, (f.returnShapes.map Shape.cells).sum,
+    st.lines.map fun (n, line) => (n, { line : Compiler.SrcLine }), params.toArray ++ st.binds⟩, st.queue)
 
 /-- The compiler's queue (`compile`), at most `fuel` functions. -/
-def expandQueue (p : Source.Program) : Nat → Nat → Array Func → Array Expanded →
-    Except String (Array Expanded)
+def expandQueue (p : Source.Program) : Nat → Nat → Array Func → Array Pending →
+    Except String (Array Pending)
   | 0, _, _, _ => throw "too many functions"
   | budget + 1, i, queue, out =>
       match queue[i]? with
@@ -2129,29 +2160,96 @@ def expandQueue (p : Source.Program) : Nat → Nat → Array Func → Array Expa
             let (e, queue) ← expandFn p f queue
             expandQueue p budget (i + 1) queue (out.push e)
 
-/-- Every function the compiler lowers, in its order, `main` first. -/
-def expandAll (p : Source.Program) : Except String (List Expanded) := do
+/-- The index of the function of name `f` among `ns` (`FnId`: one past its position). -/
+def idOf (ns : List String) (f : String) : Except String FnId :=
+  match ns.idxOf? f with
+  | some i => return i + 1
+  | none => throw s!"no function `{f}`"
+
+mutual
+/-- A statement with its callees by index (`idOf`). -/
+def NStmt.resolve (ns : List String) : NStmt → Except String Core.Stmt
+  | .atom a => return .atom a
+  | .ite c z n => return .ite c (← NStmt.resolveL ns z) (← NStmt.resolveL ns n)
+  | .match_ x arms => return .match_ x (← NStmt.resolveA ns arms)
+  | .call f args rets => return .call (← idOf ns f) args rets
+  | .callIf c f args => return .callIf c (← idOf ns f) args
+  | .dispatch x fs args rets => return .dispatch x (← fs.mapM (idOf ns)) args rets
+  | .ret vs => return .ret vs
+
+/-- A block with its callees by index. -/
+def NStmt.resolveL (ns : List String) : List NStmt → Except String (List Core.Stmt)
+  | [] => return []
+  | s :: ss => return (← NStmt.resolve ns s) :: (← NStmt.resolveL ns ss)
+
+/-- Arms with their callees by index. -/
+def NStmt.resolveA (ns : List String) : List (List NStmt) → Except String (List (List Core.Stmt))
+  | [] => return []
+  | a :: as => return (← NStmt.resolveL ns a) :: (← NStmt.resolveA ns as)
+end
+
+/-- The functions statements call, in order: a branch's zero block before its other one, a `match`'s arms in order. -/
+partial def NStmt.callees : List NStmt → List String
+  | [] => []
+  | s :: ss => (match s with
+      | .call f _ _ => [f]
+      | .callIf _ f _ => [f]
+      | .dispatch _ fs _ _ => fs
+      | .ite _ z nz => NStmt.callees z ++ NStmt.callees nz
+      | .match_ _ arms => arms.flatMap NStmt.callees
+      | _ => []) ++ NStmt.callees ss
+
+/-- What `main` (the first function) reaches of `fns`, in the order of a walk from it: each function's callees in
+the order its body names them, each the first time it is named (a snippet's program over the guest's functions). -/
+def reached (fns : Array Pending) : List Pending := Id.run do
+  let byName : Std.HashMap String Pending := fns.foldl (init := {}) fun m e => m.insert e.fn.name e
+  let some root := fns[0]? | return []
+  let mut order : Array String := #[root.fn.name]
+  let mut seen : Std.HashSet String := {root.fn.name}
+  let mut i := 0
+  for _ in fns do
+    let some f := order[i]? | break
+    for c in NStmt.callees ((byName[f]?.map (·.fn.body)).getD []) do
+      unless seen.contains c do
+        order := order.push c
+        seen := seen.insert c
+    i := i + 1
+  return order.toList.filterMap (byName[·]?)
+
+/-- A function the compiler lowers, expanded: its core function, its calls by index, with its name, its trace and
+what the back end reads of its source as queued (`Compiler.TracedFn`), its source lines, and the source name of each
+value its parameters and its `rebind`s bind (`Pending`). -/
+structure Expanded where
+  fn : Compiler.TracedFn
+  lines : Array (Nat × Compiler.SrcLine)
+  binds : Array (String × V)
+
+/-- The function `e`, the `i`th (from `0`) of the program whose functions are named `ns`, with its calls by index
+(`FnId`: `i + 1`), every value its core function never names marked unnamed, its constants pooled and its copies
+joined in its trace, and, if it is a loop helper (`Core.Fn.loop`), its entry of `loop_bounds`. -/
+def finish (ns : List String) (e : Pending) (i : Nat) : Except String Expanded := do
+  let fn : Core.Fn := ⟨i + 1, e.fn.params, ← NStmt.resolveL ns e.fn.body⟩
+  let (named, namedLines) := Compiler.markUnnamedLines fn e.trace e.lines
+  let (pooled, pooledLines) := Compiler.markPooledLines fn named namedLines
+  let (joined, joinedLines) := Compiler.markJoinedLines fn pooled pooledLines
+  let loop := if fn.loop then loopSource e.src else (false, none)
+  return ⟨⟨fn, e.fn.name, joined, e.rets, loop, []⟩, joinedLines, e.binds⟩
+
+/-- Every function the compiler lowers, in its order, `main` first as function `1`, its calls by index (`resolve`
+in the Rust's queue order); with `snippet`, only what `main` reaches, in the order of a walk from it (`reached`). -/
+def expandAll (p : Source.Program) (snippet : Bool := false) : Except String (List Expanded) := do
   let some main := p.funcs.find? (·.name == "main") | throw "program needs a `main`"
   if main.hasConstParams then throw "main cannot take Const parameters"
   if main.inline then throw "main cannot be `@inline`"
   let queue := #[main] ++ (p.funcs.filter (·.name != "main")).toArray
-  return (← expandQueue p 1000000 0 queue #[]).toList
+  let fns ← expandQueue p 1000000 0 queue #[]
+  let fns := if snippet then reached fns else fns.toList
+  let ns := fns.map (·.fn.name)
+  fns.zipIdx.mapM fun (e, i) => finish ns e i
 
 /-- A function expanded with its trace, and the source line of each statement it begins, as
 `(n, line)` with `n` the events of the trace before it (`Compiler.Lines.compileLines`' input). -/
 abbrev Elab := Compiler.TracedFn × Array (Nat × Compiler.SrcLine)
-
-/-- Every function the compiler lowers, in its order, with its trace: the back end's input. -/
-def expandProgramTraced (p : Source.Program) : Except String (List Compiler.TracedFn) :=
-  (expandAll p).map (·.map (·.fn))
-
-/-- Every function the compiler lowers, in its order: `main` first. -/
-def expandProgram (p : Source.Program) : Except String Core.Program :=
-  (expandProgramTraced p).map (·.map (·.core))
-
-/-- The source names of every function the compiler lowers, in its order (`guest-core --names`). -/
-def expandProgramBinds (p : Source.Program) : Except String (List (String × Array (String × V))) :=
-  (expandAll p).map (·.map fun e => (e.fn.core.name, e.binds))
 
 end
 end LeanVM.Frontend.Expand

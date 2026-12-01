@@ -17,6 +17,8 @@ public import LeanVM.Guest.B1.Tables.Vt.FormsT5
 public import LeanVM.Guest.B1.Tables.Vt.PullSels
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.B1.Tables.Vt.SelsAll
+public import LeanVM.Guest.B1.Tables.Vt.SpecPad
 
 /-!
 # The evaluations and the forms' values

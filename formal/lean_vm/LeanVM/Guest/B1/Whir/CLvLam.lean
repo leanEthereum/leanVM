@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.CLvCommit
 public import LeanVM.Guest.B1.Whir.SlowSpec
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The batching challenge, honestly
@@ -103,7 +104,7 @@ theorem osLam_complete {st : OsSt} (σ : Val) (hsf : st.Sf) (hok : ∀ C rd, HM 
         simp [pendCells]
   -- `λ`, its zero flag and `μ`
   have b5 := BlkA.seq (M := M) (H := H) (show k ≤ j + 13 by omega) (show j + 13 ≤ j + 13 + 4 by omega) b3
-    (B := [osCst (j + 13) (word 1 0), .call "is_zero" [.n j] [.n (j + 14)], osAdd (j + 15) j (j + 14),
+    (B := [osCst (j + 13) (word 1 0), .call fn_idx% «is_zero» [.n j] [.n (j + 14)], osAdd (j + 15) j (j + 14),
       osMul (j + 13) (j + 16) (j + 15)])
     (OutB := fun σ' ↦ ∀ i < 4, σ' (.n (j + 13 + i)) = (lamVals S).getD i 0) fun σ1 ha1 ho1 ↦ by
       refine BlkA.ofHM (lstF (j + 13) (lamVals S)) fun C rd hH σ' ha hr ↦ ?_

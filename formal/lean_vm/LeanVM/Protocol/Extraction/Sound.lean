@@ -9,7 +9,7 @@ module
 import LeanVM.Protocol.Extraction.Halting
 import LeanVM.Protocol.Extraction.Extract
 public import LeanVM.Protocol.Extraction.Merkle
-public import LeanVM.Protocol.Compile.Rom.Log
+public import LeanVM.Protocol.Compile.Rom.Extract
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import ArkLib.Interaction.Oracle.Security.KnowledgeComposition
@@ -37,7 +37,7 @@ open OracleComp OracleSpec
 
 @[expose] public section
 
-/- The enumerations of `Digest` and `KState` must never be unfolded by unification. -/
+/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 variable {prog : LeanIsaProgram} {input : PublicInput}

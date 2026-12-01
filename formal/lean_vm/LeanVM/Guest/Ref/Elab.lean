@@ -20,7 +20,9 @@ computes it here, at elaboration, and writes it into a definition as literal dat
 
 * `decFn n`: the core function the constant `n` holds, read off its definition's term (the
   generated packs' constructors, lists, appends and the definitions they name);
-* `mapE`: the term of a map, its entries in chunks.
+* `mapE`: the term of a map, its entries in chunks (`Map.e`);
+* `cmdE`: the term of a reference function's command, so that a large one's pieces are literals
+  checked equal to it once each (`B1/Sig/SpWotsLinks.lean`).
 
 Nothing here is trusted: the kernel checks the map written, and a wrong entry can only make a
 check fail.
@@ -56,12 +58,13 @@ private def decE (e : Expr) : MetaM E := do
   | (``word, #[a, b]) => return word (← decNat a) (← decNat b)
   | _ => throwError "decE: {e}"
 
-/-- The elements of a list term, through appends and the definitions it names. -/
+/-- The elements of a list term, through appends, chunks joined (`Core.flatR`) and the definitions it names. -/
 partial def decList {α : Type} (d : Expr → MetaM α) (e : Expr) : MetaM (List α) := do
   match e.getAppFnArgs with
   | (``List.cons, #[_, h, t]) => return (← d h) :: (← decList d t)
   | (``List.nil, #[_]) => return []
   | (``HAppend.hAppend, #[_, _, _, _, a, b]) => return (← decList d a) ++ (← decList d b)
+  | (``Core.flatR, #[_, cs]) => return (← decList (decList d) cs).flatten
   | _ => match e with
     | .const n _ =>
         let some v := (← getEnv).find? n |>.bind (·.value?) | throwError "decList: {n}"
@@ -97,7 +100,7 @@ private partial def decStmt (e : Expr) : MetaM Stmt := do
 def decFn (n : Name) : MetaM Fn := do
   let some v := (← getEnv).find? n |>.bind (·.value?) | throwError "decFn: {n}"
   match v.getAppFnArgs with
-  | (``Fn.mk, #[.lit (.strVal s), ps, b]) => return ⟨s, ← decList decV ps, ← decList decStmt b⟩
+  | (``Fn.mk, #[f, ps, b]) => return ⟨← decNat f, ← decList decV ps, ← decList decStmt b⟩
   | _ => throwError "decFn: {v.getAppFn}"
 
 /-- The term of a word, by its limbs. -/
@@ -111,24 +114,36 @@ def tmE {X : Type} [ToExpr X] : Tm X → Expr
   | .add a b => mkApp3 (mkConst ``Tm.add) (toTypeExpr X) (tmE a) (tmE b)
   | .mul a b => mkApp3 (mkConst ``Tm.mul) (toTypeExpr X) (tmE a) (tmE b)
 
-/-- The term of a list of type `ty`: itself up to `4096` elements, else chunks of `4096`,
-flattened, so that no term is deeper. -/
+/-- The term of a list of type `ty`. -/
 def listE (ty : Expr) (l : List Expr) : Expr :=
-  let cons (t : Expr) (x acc : Expr) := mkApp3 (mkConst ``List.cons [.zero]) t x acc
-  let nil (t : Expr) := mkApp (mkConst ``List.nil [.zero]) t
-  let rec chunks : Nat → List Expr → List (List Expr)
-    | 0, _ => []
-    | f + 1, xs => if xs.isEmpty then [] else xs.take 4096 :: chunks f (xs.drop 4096)
-  let lty := mkApp (mkConst ``List [.zero]) ty
-  match (chunks (l.length + 1) l).map fun c => c.foldr (cons ty) (nil ty) with
-  | [c] => c
-  | cs => mkApp2 (mkConst ``List.flatten [.zero]) ty (cs.foldr (cons lty) (nil lty))
+  l.foldr (mkApp3 (mkConst ``List.cons [.zero]) ty) (mkApp (mkConst ``List.nil [.zero]) ty)
 
-/-- The term of a map. -/
+/-- The term of a command over names. -/
+partial def cmdE {X : Type} [ToExpr X] : Cmd X → Expr
+  | .load d p off => mkApp4 (mkConst ``Cmd.load) (toTypeExpr X) (tmE d) (tmE p) (mkNatLit off)
+  | .hash2 l0 l1 r0 r1 o0 o1 =>
+      mkAppN (mkConst ``Cmd.hash2) #[toTypeExpr X, tmE l0, tmE l1, tmE r0, tmE r1, tmE o0, tmE o1]
+  | .ifNz c z n => mkAppN (mkConst ``Cmd.ifNz) #[toTypeExpr X, tmE c, cmdsE z, cmdsE n]
+  | .eq a b => mkApp3 (mkConst ``Cmd.eq) (toTypeExpr X) (tmE a) (tmE b)
+  | .range x y t1 t2 k =>
+      mkAppN (mkConst ``Cmd.range) #[toTypeExpr X, tmE x, tmE y, tmE t1, tmE t2, tmE k]
+  | .keccak ins outs i o =>
+      mkAppN (mkConst ``Cmd.keccak) #[toTypeExpr X, tmsE ins, tmsE outs, toExpr i, toExpr o]
+  | .match_ c arms => mkApp3 (mkConst ``Cmd.match_) (toTypeExpr X) (tmE c)
+      (listE (mkApp (mkConst ``List [.zero]) (mkApp (mkConst ``Cmd) (toTypeExpr X)))
+        (arms.map cmdsE))
+where
+  tmsE (ts : List (Tm X)) : Expr := listE (mkApp (mkConst ``Tm) (toTypeExpr X)) (ts.map tmE)
+  cmdsE (cs : List (Cmd X)) : Expr := listE (mkApp (mkConst ``Cmd) (toTypeExpr X)) (cs.map cmdE)
+
+/-- The term of a map, its entries in chunks of `256` (`Map.e`). -/
 def mapE {X : Type} [ToExpr X] (m : Map X) : Expr :=
   let tmTy := mkApp (mkConst ``Tm) (toTypeExpr X)
   let ety := mkApp2 (mkConst ``Prod [.zero, .zero]) tmTy (mkConst ``Bool)
-  mkApp2 (mkConst ``Map.mk) (toTypeExpr X) (listE ety (m.ent.map fun (t, b) =>
-    mkApp4 (mkConst ``Prod.mk [.zero, .zero]) tmTy (mkConst ``Bool) (tmE t) (toExpr b)))
+  let es := m.ent.map fun (t, b) =>
+    mkApp4 (mkConst ``Prod.mk [.zero, .zero]) tmTy (mkConst ``Bool) (tmE t) (toExpr b)
+  let chunks := (List.range ((es.length + 255) / 256)).map fun j => (es.drop (256 * j)).take 256
+  mkApp2 (mkConst ``Map.mk) (toTypeExpr X)
+    (listE (mkApp (mkConst ``List [.zero]) ety) (chunks.map (listE ety)))
 
 end LeanVM.Guest.Ref.Elab

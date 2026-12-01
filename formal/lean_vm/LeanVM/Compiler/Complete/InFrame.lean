@@ -1151,7 +1151,7 @@ theorem nextArg_cells {one a k c : ℕ} {consts : List (ℕ × ℕ × ℕ)}
   · simp [opCells] at h
   · simpa [opCells] using h
 
-theorem loopPre_below {callee : String} {nfp entry one : Cell} {args : List Cell}
+theorem loopPre_below {callee : FnId} {nfp entry one : Cell} {args : List Cell}
     {consts : List (ℕ × ℕ × ℕ)} (h2 : 2 ≤ n) (hnfp : nfp < n) (he : entry < n) (h1 : one < n)
     (ha : ∀ a ∈ args, a < n) : OpsBelow n (loopPre callee nfp entry one args consts) := by
   intro o ho x hx
@@ -1207,14 +1207,14 @@ theorem stmtBelow_call {h : List LHint} {c : CallSite} (h2 : 2 ≤ n) (he : c.en
   simp only [stmtOps, opsBelow_append, opsBelow_cons, opCells]
   exact ⟨⟨callPre_below h2 he hnfp ha, cells3 hoc he hnfp, opsBelow_nil⟩, callRets_below hnfp hr⟩
 
-theorem stmtBelow_loopNext {h : List LHint} {callee : String} {nfp entry oc one : Cell}
+theorem stmtBelow_loopNext {h : List LHint} {callee : FnId} {nfp entry oc one : Cell}
     {args : List Cell} {consts : List (ℕ × ℕ × ℕ)} (h2 : 2 ≤ n) (hnfp : nfp < n) (he : entry < n)
     (hoc : oc < n) (h1 : one < n) (ha : ∀ a ∈ args, a < n) :
     StmtBelow n (.loopNext h callee nfp entry oc one args consts) := fun pos => by
   simp only [stmtOps, opsBelow_append, opsBelow_cons, opCells]
   exact ⟨loopPre_below h2 hnfp he h1 ha, cells3 hoc he hnfp, opsBelow_nil⟩
 
-theorem stmtBelow_dispatch {h : List LHint} {callees : List String} {nfp joinCell x entry one : Cell}
+theorem stmtBelow_dispatch {h : List LHint} {callees : List FnId} {nfp joinCell x entry one : Cell}
     {first : ℕ} {args rets : List Cell} (h2 : 2 ≤ n) (hnfp : nfp < n) (hj : joinCell < n)
     (hx : x < n) (he : entry < n) (h1 : one < n) (ha : ∀ a ∈ args, a < n)
     (hr : ∀ r ∈ rets, r < n) :
@@ -1296,7 +1296,7 @@ theorem allocTable_grows (k : ℕ) : Grows ctx (allocTable k) (fun _ _ => True) 
     rw [e]; exact hg.congr rfl rfl rfl rfl (fun _ h => h)
   exact GrowsAt.ofModifyGet hg' (le_refl _) trivial
 
-theorem sharedTable_grows (fs : List String) : Grows ctx (sharedTable fs) (fun _ _ => True) :=
+theorem sharedTable_grows (fs : List FnId) : Grows ctx (sharedTable fs) (fun _ _ => True) :=
   fun n st hg => by
     unfold sharedTable
     refine GrowsAt.get_bind ?_
@@ -1305,12 +1305,12 @@ theorem sharedTable_grows (fs : List String) : Grows ctx (sharedTable fs) (fun _
     · refine GrowsAt.set_keep_bind hg rfl ?_
       exact GrowsAt.ofPure (hg.congr rfl rfl rfl rfl (fun _ h => h)) trivial
 
-theorem loopCount_grows (f : String) (args : List V) (cells : List Cell) :
+theorem loopCount_grows (f : FnId) (args : List V) (cells : List Cell) :
     Grows ctx (loopCount f args cells) (fun _ _ => True) := fun n st hg => by
   unfold loopCount
   grows_straight
 
-theorem placeCall_grows {f : String} {argVs : List V} {args rets : List Cell} {cond : Option Cell}
+theorem placeCall_grows {f : FnId} {argVs : List V} {args rets : List Cell} {cond : Option Cell}
     {tail : Bool} (hg : Good ctx n st) (ha : ∀ a ∈ args, a < n) (hr : ∀ r ∈ rets, r < n)
     (hc : ∀ c, cond = some c → c < n) :
     GrowsAt ctx n st (placeCall f argVs args rets cond tail) (fun _ _ => True) := by
@@ -1665,7 +1665,7 @@ theorem match_stmt_grows (x : V) (arms : List (List Stmt)) (rest : List Stmt)
   refine placeMatch_grows (fun base exit n' st' hg' hb2 hb he => harms 0 _ base exit n' st' hg' hb2
     hb he) { hg₁ with chainIn := fun _ _ h => nomatch h } fun nf j h => hg₁.chainIn nf j h
 
-theorem call_stmt_grows (f : String) (args rets : List V) (rest : List Stmt) :
+theorem call_stmt_grows (f : FnId) (args rets : List V) (rest : List Stmt) :
     Grows ctx (placeStmt (.call f args rets) rest) (fun _ _ => True) := fun n st hg => by
   rw [placeStmt]
   refine GrowsAt.call hg (beginStmt_grows _) fun _ st₁ n₁ hg₁ _ hn₁ _ => ?_
@@ -1675,7 +1675,7 @@ theorem call_stmt_grows (f : String) (args rets : List V) (rest : List Stmt) :
   exact placeCall_grows hg₃ (good_cells_mono ha.2 hn₃) (good_cells_mono hr.2 le_rfl)
     fun _ h => nomatch h
 
-theorem callIf_stmt_grows (c : V) (f : String) (args : List V) (rest : List Stmt) :
+theorem callIf_stmt_grows (c : V) (f : FnId) (args : List V) (rest : List Stmt) :
     Grows ctx (placeStmt (.callIf c f args) rest) (fun _ _ => True) := fun n st hg => by
   rw [placeStmt]
   refine GrowsAt.call hg (beginStmt_grows _) fun _ st₁ n₁ hg₁ _ hn₁ _ => ?_
@@ -1714,7 +1714,7 @@ theorem callIf_stmt_grows (c : V) (f : String) (args : List V) (rest : List Stmt
   repeat' split
   all_goals first | exact GrowsAt.fail_bind | exact finLoop | exact finCall _
 
-theorem dispatch_stmt_grows (x : V) (fs : List String) (args rets : List V) (rest : List Stmt) :
+theorem dispatch_stmt_grows (x : V) (fs : List FnId) (args rets : List V) (rest : List Stmt) :
     Grows ctx (placeStmt (.dispatch x fs args rets) rest) (fun _ _ => True) := fun n st hg => by
   rw [placeStmt]
   refine GrowsAt.call hg (beginStmt_grows _) fun _ st₁ n₁ hg₁ _ hn₁ _ => ?_
@@ -1809,7 +1809,7 @@ end
 def RetShort (tf : TracedFn) : Prop :=
   ∀ vs : List V, Event.alloc vs .ret ∈ tf.trace.toList → vs.length ≤ tf.rets
 
-theorem good_initSt {loops : Loops} {sigs : SMap (ℕ × ℕ)} {tables : Tables} {tf : TracedFn}
+theorem good_initSt {loops : Loops} {sigs : FMap (ℕ × ℕ)} {tables : Tables} {tf : TracedFn}
     (hr : RetShort tf) :
     Good (ctxOf loops sigs tf) (initSt loops tables tf).next (initSt loops tables tf) where
   next := ⟨by simp only [initSt]; split <;> comega, le_refl _⟩
@@ -1830,7 +1830,7 @@ theorem good_initSt {loops : Loops} {sigs : SMap (ℕ × ℕ)} {tables : Tables}
   rest vs h := hr vs h
   chainIn _ _ h := by simp [initSt] at h
 
-theorem placeParams_grows (tf : TracedFn) {loops : Loops} {sigs : SMap (ℕ × ℕ)} {n : ℕ} {st : St}
+theorem placeParams_grows (tf : TracedFn) {loops : Loops} {sigs : FMap (ℕ × ℕ)} {n : ℕ} {st : St}
     (hg : Good (ctxOf loops sigs tf) n st) :
     wpP (tf.core.params.zipIdx.forM fun (v, k) => bindTo v (.cell (2 + k))) (ctxOf loops sigs tf) st
       fun _ st' => Good (ctxOf loops sigs tf) n st' ∧ st'.next = st.next := by
@@ -1846,7 +1846,7 @@ theorem placeParams_grows (tf : TracedFn) {loops : Loops} {sigs : SMap (ℕ × �
 /-- **P5, placement keeps every cell in the frame**: on any trace whose return areas fit the
 return cells, every value's place is past the header and below the frame size, and every cell of
 its own frame an instruction of the placed body names is below the frame size. -/
-theorem placeFn_cells {loops : Loops} {sigs : SMap (ℕ × ℕ)} {t t' : Tables} {tf : TracedFn}
+theorem placeFn_cells {loops : Loops} {sigs : FMap (ℕ × ℕ)} {t t' : Tables} {tf : TracedFn}
     {pf : Placed} (h : placeFn loops sigs t tf = .ok (pf, t')) (hr : RetShort tf) :
     (∀ (v : V) (l : Loc), pf.locs[v]? = some l → GoodCell pf.fn.frameSize (locBase l)) ∧
       OpsBelow pf.fn.frameSize (blockOps pf.fn.body 0) := by

@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.VkCU
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_keccak`, complete and placed
@@ -39,7 +40,7 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 
 theorem vk_noLoadIte : vkPre.all noLoadIte = true := by decide +kernel
 
-theorem vk_loop : coreProgram.loop "verify_keccak" = false := by decide +kernel
+theorem vk_loop : coreProgram.loop fn_idx% «verify_keccak» = false := by decide +kernel
 
 namespace VkData
 
@@ -55,32 +56,32 @@ theorem own_fit (h : D.Ok) (B : ℕ) (ls : ℕ → ℕ) :
   simp only [own, sizes, List.forall₂_cons, List.Forall₂.nil, and_true]
   simp [LeanVM.Guest.B1.VerifySub.VkData.c0_point h, rl_length, claims_length h, e1, e2, e3, eqKernel_length, seg_length]
 
-theorem kids_lay {fs : String → ℕ} {B curE chiE olE zvE slE tbE stE : ℕ} {s : ℕ} (hs : s < 12) :
+theorem kids_lay {fs : FnId → ℕ} {B curE chiE olE zvE slE tbE stE : ℕ} {s : ℕ} (hs : s < 12) :
     (D.kids fs B curE chiE olE zvE slE tbE stE)[s + 1]'(by rw [kids_length]; omega) =
       D.layKid fs B curE tbE stE s := by
   interval_cases s <;> rfl
 
 end VkData
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 open VkData in
 set_option maxRecDepth 20000 in
 /-- **What `completeAt_flatGB` asks of `verify_keccak`'s body**, on an honest run's data. -/
 theorem vk_obl {D : VkData} (h : D.Ok) (curE chiE olE zvE slE tbE stE fp : ℕ) (fps : List ℕ) (outs : List (List E × Main.Layout))
-    (hlen : fps.length = (D.kids fs (fp + fs "verify_keccak") curE chiE olE zvE slE tbE stE).length)
-    (hout : OutsOk (atAllG [] (D.kids fs (fp + fs "verify_keccak") curE chiE olE zvE slE tbE stE) fps) outs)
+    (hlen : fps.length = (D.kids fs (fp + fs fn_idx% «verify_keccak») curE chiE olE zvE slE tbE stE).length)
+    (hout : OutsOk (atAllG [] (D.kids fs (fp + fs fn_idx% «verify_keccak») curE chiE olE zvE slE tbE stE) fps) outs)
     (rd : Reader)
-    (hB : MemL rd (bufL (fp + fs "verify_keccak") D.sizes
-      (D.own (fp + fs "verify_keccak") (D.lsOf fs fps))))
+    (hB : MemL rd (bufL (fp + fs fn_idx% «verify_keccak») D.sizes
+      (D.own (fp + fs fn_idx% «verify_keccak») (D.lsOf fs fps))))
     (hLin : MemL rd (D.lin curE chiE olE zvE slE tbE))
     (hto : MemL rd (takenOuts
-      (atAllG [] (D.kids fs (fp + fs "verify_keccak") curE chiE olE zvE slE tbE stE) fps) outs)) :
-    MemL rd (Kid.lins (atAllG [] (D.kids fs (fp + fs "verify_keccak") curE chiE olE zvE slE tbE stE) fps)) ∧
+      (atAllG [] (D.kids fs (fp + fs fn_idx% «verify_keccak») curE chiE olE zvE slE tbE stE) fps) outs)) :
+    MemL rd (Kid.lins (atAllG [] (D.kids fs (fp + fs fn_idx% «verify_keccak») curE chiE olE zvE slE tbE stE) fps)) ∧
     RegionsOk (fun i ↦ RegionL (D.lin curE chiE olE zvE slE tbE) i ∨
-        RegionL (bufL (fp + fs "verify_keccak") D.sizes
-          (D.own (fp + fs "verify_keccak") (D.lsOf fs fps))) i)
-      (fun _ ↦ False) (atAllG [] (D.kids fs (fp + fs "verify_keccak") curE chiE olE zvE slE tbE stE) fps)
+        RegionL (bufL (fp + fs fn_idx% «verify_keccak») D.sizes
+          (D.own (fp + fs fn_idx% «verify_keccak») (D.lsOf fs fps))) i)
+      (fun _ ↦ False) (atAllG [] (D.kids fs (fp + fs fn_idx% «verify_keccak») curE chiE olE zvE slE tbE stE) fps)
       outs ∧
     ∃ σ : Val, (fn% «verify_keccak»).params.map σ = D.args curE chiE olE zvE slE tbE stE ∧
       (∀ s ∈ vkPre, DispOk σ s) ∧
@@ -88,17 +89,17 @@ theorem vk_obl {D : VkData} (h : D.Ok) (curE chiE olE zvE slE tbE stE fp : ℕ) 
         (fun r ↦ r = capOf D.sF.perm ++ [ptr curE * gen ^ D.xs.length, D.word]) ∧
       (vkPre.filterMap Main.Stmt.allocSz).map (fun x ↦ x.2.elim id fun s ↦ logG (σ s)) = D.sizes ∧
       ((vkPre.filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
-        (bases (fp + fs "verify_keccak") D.sizes).map (fun b ↦ ofK (Parameters.addressOfIndex b)) ∧
+        (bases (fp + fs fn_idx% «verify_keccak») D.sizes).map (fun b ↦ ofK (Parameters.addressOfIndex b)) ∧
       CallsMatch σ ((vkPre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
-        (atAllG [] (D.kids fs (fp + fs "verify_keccak") curE chiE olE zvE slE tbE stE) fps) outs ∧
+        (atAllG [] (D.kids fs (fp + fs fn_idx% «verify_keccak») curE chiE olE zvE slE tbE stE) fps) outs ∧
       ∀ q ∈ vkPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * Parameters.addressOfIndex q.2 =
         Parameters.addressOfIndex i ∧
         (RegionL (D.lin curE chiE olE zvE slE tbE) i ∨
-          RegionL (bufL (fp + fs "verify_keccak") D.sizes
-            (D.own (fp + fs "verify_keccak") (D.lsOf fs fps))) i ∨
-          outRegion (atAllG [] (D.kids fs (fp + fs "verify_keccak") curE chiE olE zvE slE tbE stE) fps)
+          RegionL (bufL (fp + fs fn_idx% «verify_keccak») D.sizes
+            (D.own (fp + fs fn_idx% «verify_keccak») (D.lsOf fs fps))) i ∨
+          outRegion (atAllG [] (D.kids fs (fp + fs fn_idx% «verify_keccak») curE chiE olE zvE slE tbE stE) fps)
             outs i) := by
-  generalize fp + fs "verify_keccak" = B at hB hout hto hlen ⊢
+  generalize fp + fs fn_idx% «verify_keccak» = B at hB hout hto hlen ⊢
   have hk := kids_length (D := D) (fs := fs) (B := B) (curE := curE) (chiE := chiE) (olE := olE)
     (zvE := zvE) (slE := slE) (tbE := tbE) (stE := stE)
   have hfl : fps.length = 18 := by rw [hlen, hk]

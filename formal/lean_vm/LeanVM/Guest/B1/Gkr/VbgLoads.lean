@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.VbgMem
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+public import LeanVM.Guest.B1.Gkr.VbgC
 
 /-!
 # Pointers and loads
@@ -28,12 +28,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 open LeanVM.Guest.B1.Fwd
 
 @[expose] public section
-
-theorem vbg_mem {s : Stmt} (h : vbgEvL.any (fun t ↦ stmtsEqb [s] [t]) = true) : s ∈ vbgEvL := by
-  obtain ⟨t, ht, he⟩ := List.any_eq_true.mp h
-  have := stmtsEqb_sound he
-  simp only [List.cons.injEq, and_true] at this
-  rw [this]; exact ht
 
 /-- The pointer and offset classes of `vbgEvL`'s loads. -/
 def vbgLoadOk : Stmt → Bool
@@ -69,44 +63,45 @@ theorem vbg_ptrs (hσ : σ = B1.Val.ofArgs (ev rd W args vbgEvL))
   have hl : args.length = 10 := by rw [hargs]; simp [hcl]
   have par : ∀ i < (val% «verify_bus_gkr» "layers~0"), σ (.n i) = args.getD i 0 := fun i hi ↦ by
     rw [hσ]; exact ev_params rd W (by rw [hl]; exact hc') (by rw [hl]; exact hi)
-  have e5 : σ (.n (val% «verify_bus_gkr» "cursor@1")) = cur := by rw [par 5 (by omega), hargs]; simp [hcl]
-  have e6 : σ (.n (val% «verify_bus_gkr» "g_bus_mu")) = gen ^ depth := by rw [par 6 (by omega), hargs]; simp [hcl]
-  have g : ∀ a : Atom, vbgEvL.any (fun t ↦ stmtsEqb [.atom a] [t]) = true → Good rd vbgS W σ a :=
-    fun a h ↦ hG _ (vbg_mem h)
-  have mul : ∀ d x y : ℕ, vbgEvL.any (fun t ↦ stmtsEqb [.atom (.mul (.n d) (.n x) (.n y))] [t])
+  have e5 : σ (.n (val% «verify_bus_gkr» "cursor@1")) = cur := by rw [par 5 (by decide), hargs]; simp [hcl]
+  have e6 : σ (.n (val% «verify_bus_gkr» "g_bus_mu")) = gen ^ depth := by rw [par 6 (by decide), hargs]; simp [hcl]
+  have g : ∀ n (a : Atom), stmtsEqb [.atom a] ((vbgBody.drop n).take 1) = true →
+      fixNe (.atom a) = .atom a → Good rd vbgS W σ a :=
+    fun n a h hf ↦ vb_good hG n a h hf
+  have mul : ∀ n d x y : ℕ, stmtsEqb [.atom (.mul (.n d) (.n x) (.n y))] ((vbgBody.drop n).take 1)
       = true → x < d → y < d → σ (.n d) = σ (.n x) * σ (.n y) :=
-    fun d x y h hx hy ↦ good_mul (g _ h) hx hy
+    fun n d x y h hx hy ↦ good_mul (g n _ h rfl) hx hy
   have c10 : σ (.n (val% «verify_bus_gkr» "layers~0")) = gen ^ 2 := by
-    rw [← tb_word_four]; exact g (.const (.n (val% «verify_bus_gkr» "layers~0")) (word 4 0)) (by decide +kernel)
-  have m11 := mul 11 6 10 (by decide +kernel) (by omega) (by omega)
-  have m12 := mul 12 11 11 (by decide +kernel) (by omega) (by omega)
-  have m13 := mul 13 12 12 (by decide +kernel) (by omega) (by omega)
-  have m14 := mul 14 13 11 (by decide +kernel) (by omega) (by omega)
-  have m15 := mul 15 14 14 (by decide +kernel) (by omega) (by omega)
-  have al : ∀ (a : Atom) (d : ℕ), vbgEvL.any (fun t ↦ stmtsEqb [.atom a] [t]) = true →
-      Good rd vbgS W σ a = (σ (.n d) = W d) → σ (.n d) = W d :=
-    fun a d h e ↦ e ▸ g a h
+    rw [← tb_word_four]; exact g 0 (.const (.n (val% «verify_bus_gkr» "layers~0")) (word 4 0)) (by decide +kernel) rfl
+  have m11 := mul 1 11 6 10 (by decide +kernel) (by decide) (by decide)
+  have m12 := mul 2 12 11 11 (by decide +kernel) (by decide) (by decide)
+  have m13 := mul 3 13 12 12 (by decide +kernel) (by decide) (by decide)
+  have m14 := mul 4 14 13 11 (by decide +kernel) (by decide) (by decide)
+  have m15 := mul 5 15 14 14 (by decide +kernel) (by decide) (by decide)
+  have al : ∀ n (a : Atom) (d : ℕ), stmtsEqb [.atom a] ((vbgBody.drop n).take 1) = true →
+      fixNe (.atom a) = .atom a → Good rd vbgS W σ a = (σ (.n d) = W d) → σ (.n d) = W d :=
+    fun n a d h hf e ↦ e ▸ g n a h hf
   have e16 : σ (.n (val% «verify_bus_gkr» "layers")) = layers := by
-    rw [al (.hint (.allocDyn (.n (val% «verify_bus_gkr» "layers")) (.n (val% «verify_bus_gkr» "layers~5")))) (val% «verify_bus_gkr» "layers") (by decide +kernel) rfl, hW]; simp [vbgW]
+    rw [al 6 (.hint (.allocDyn (.n (val% «verify_bus_gkr» "layers")) (.n (val% «verify_bus_gkr» "layers~5")))) (val% «verify_bus_gkr» "layers") (by decide +kernel) rfl rfl, hW]; simp [vbgW]
   have e17 : σ (.n (val% «verify_bus_gkr» "gkr_sizes")) = sizes := by
-    rw [al (.hint (.alloc (.n (val% «verify_bus_gkr» "gkr_sizes")) 66)) (val% «verify_bus_gkr» "gkr_sizes") (by decide +kernel) rfl, hW]; simp [vbgW]
+    rw [al 7 (.hint (.alloc (.n (val% «verify_bus_gkr» "gkr_sizes")) 66)) (val% «verify_bus_gkr» "gkr_sizes") (by decide +kernel) rfl rfl, hW]; simp [vbgW]
   have e90 : σ (.n (val% «verify_bus_gkr» "rounds")) = rounds := by
-    rw [al (.hint (.allocDyn (.n (val% «verify_bus_gkr» "rounds")) (.n (val% «verify_bus_gkr» "rounds~1")))) (val% «verify_bus_gkr» "rounds") (by decide +kernel) rfl, hW]; simp [vbgW]
+    rw [al 144 (.hint (.allocDyn (.n (val% «verify_bus_gkr» "rounds")) (.n (val% «verify_bus_gkr» "rounds~1")))) (val% «verify_bus_gkr» "rounds") (by decide +kernel) rfl rfl, hW]; simp [vbgW]
   have e93 : σ (.n (val% «verify_bus_gkr» "gkr_pts")) = rows := by
-    rw [al (.hint (.allocDyn (.n (val% «verify_bus_gkr» "gkr_pts")) (.n (val% «verify_bus_gkr» "gkr_pts~1")))) (val% «verify_bus_gkr» "gkr_pts") (by decide +kernel) rfl, hW]; simp [vbgW]
+    rw [al 147 (.hint (.allocDyn (.n (val% «verify_bus_gkr» "gkr_pts")) (.n (val% «verify_bus_gkr» "gkr_pts~1")))) (val% «verify_bus_gkr» "gkr_pts") (by decide +kernel) rfl rfl, hW]; simp [vbgW]
   have e134 : σ (.n (val% «verify_bus_gkr» "depth_odd")) = odd := by
-    rw [al (.hint (.alloc (.n (val% «verify_bus_gkr» "depth_odd")) 33)) (val% «verify_bus_gkr» "depth_odd") (by decide +kernel) rfl, hW]; simp [vbgW]
+    rw [al 176 (.hint (.alloc (.n (val% «verify_bus_gkr» "depth_odd")) 33)) (val% «verify_bus_gkr» "depth_odd") (by decide +kernel) rfl rfl, hW]; simp [vbgW]
   have e136 : σ (.n (val% «verify_bus_gkr» "four_bounds")) = bnd := by
-    rw [al (.hint (.alloc (.n (val% «verify_bus_gkr» "four_bounds")) 33)) (val% «verify_bus_gkr» "four_bounds") (by decide +kernel) rfl, hW]; simp [vbgW]
+    rw [al 179 (.hint (.alloc (.n (val% «verify_bus_gkr» "four_bounds")) 33)) (val% «verify_bus_gkr» "four_bounds") (by decide +kernel) rfl rfl, hW]; simp [vbgW]
   have e137 : σ (.n (val% «verify_bus_gkr» "four_rem")) = rem := by
-    rw [al (.hint (.alloc (.n (val% «verify_bus_gkr» "four_rem")) 33)) (val% «verify_bus_gkr» "four_rem") (by decide +kernel) rfl, hW]; simp [vbgW]
+    rw [al 180 (.hint (.alloc (.n (val% «verify_bus_gkr» "four_rem")) 33)) (val% «verify_bus_gkr» "four_rem") (by decide +kernel) rfl rfl, hW]; simp [vbgW]
   have e494 : σ (.n (val% «verify_bus_gkr» "leaves")) = vals := by
-    rw [al (.hint (.alloc (.n (val% «verify_bus_gkr» "leaves")) 3)) (val% «verify_bus_gkr» "leaves") (by decide +kernel) rfl, hW]; simp [vbgW]
-  have m236 := mul (val% «verify_bus_gkr» "odd_g~0") (val% «verify_bus_gkr» "depth_odd") 6 (by decide +kernel) (by omega) (by omega)
-  have m466 := mul (val% «verify_bus_gkr» "n_four~0") (val% «verify_bus_gkr» "four_bounds") 6 (by decide +kernel) (by omega) (by omega)
-  have m468 := mul (val% «verify_bus_gkr» "rem_g~0") (val% «verify_bus_gkr» "four_rem") 6 (by decide +kernel) (by omega) (by omega)
-  have m88 := mul (val% «verify_bus_gkr» "rounds~0") (val% «verify_bus_gkr» "gkr_sizes") 6 (by decide +kernel) (by omega) (by omega)
-  have m91 := mul (val% «verify_bus_gkr» "gkr_pts~0") (val% «verify_bus_gkr» "gkr_sizes") 6 (by decide +kernel) (by omega) (by omega)
+    rw [al 418 (.hint (.alloc (.n (val% «verify_bus_gkr» "leaves")) 3)) (val% «verify_bus_gkr» "leaves") (by decide +kernel) rfl rfl, hW]; simp [vbgW]
+  have m236 := mul 377 (val% «verify_bus_gkr» "odd_g~0") (val% «verify_bus_gkr» "depth_odd") 6 (by decide +kernel) (by decide) (by decide)
+  have m466 := mul 389 (val% «verify_bus_gkr» "n_four~0") (val% «verify_bus_gkr» "four_bounds") 6 (by decide +kernel) (by decide) (by decide)
+  have m468 := mul 391 (val% «verify_bus_gkr» "rem_g~0") (val% «verify_bus_gkr» "four_rem") 6 (by decide +kernel) (by decide) (by decide)
+  have m88 := mul 142 (val% «verify_bus_gkr» "rounds~0") (val% «verify_bus_gkr» "gkr_sizes") 6 (by decide +kernel) (by decide) (by decide)
+  have m91 := mul 145 (val% «verify_bus_gkr» "gkr_pts~0") (val% «verify_bus_gkr» "gkr_sizes") 6 (by decide +kernel) (by decide) (by decide)
   refine ⟨e5, e6, ?_, e16, e90, e93, e134, e136, e137, by rw [m236, e134, e6], by rw [m466, e136, e6],
     by rw [m468, e137, e6], e494, e17, by rw [m88, e17, e6], by rw [m91, e17, e6]⟩
   rw [m15, m14, m13, m12, m11, e6, c10, ← pow_add, ← pow_add, ← pow_add, ← pow_add, ← pow_add]

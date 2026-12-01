@@ -744,8 +744,8 @@ theorem negFam_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn
 
 /-- **A residual of a family holds** at an honest instance's valuation, in a frame `fp` holding its
 parameters whose entry runs' exponent cells are powers of `g` (`ExpW`). -/
-theorem resFam_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+theorem resFam_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {xc : List ℕ} {fp : ℕ} (hx : CoreMode.ExpW r.img xc fp)
     (hpar : ∀ k < fn.params.length, CoreMode.Rd r.img fp (2 + k) = some (σ (V.n k))) :
     ∀ x : CRes, resFam fn xc x = true → x.Holds σ
@@ -807,7 +807,7 @@ theorem loadHolds_det {rd : Reader} {p : E} {k : ℕ} {a b : E} (ha : LoadHolds 
 
 section
 open LeanVM.Protocol.Verifier (gen)
-variable {r : Ref} {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
+variable {r : Ref} {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
 
 /-- **A value of an exponent fact** (`expQ1`) is `g^e` below its bound, at an instance with the facts. -/
 theorem expQ1_sound (hE : ExpQ r I) (ht : I.t = .node f σ bufs kids) (hf : coreProgram.find? f = some fn)
@@ -815,7 +815,7 @@ theorem expQ1_sound (hE : ExpQ r I) (ht : I.t = .node f σ bufs kids) (hf : core
     ∃ e < b, σ x = gen ^ e := by
   unfold CoreMode.expQ1 at h
   obtain ⟨c, hc, hcf⟩ := List.exists_of_findSome?_eq_some h
-  by_cases hn : (c.1 == fn.name) = true
+  by_cases hn : (c.1 == fn.id) = true
   · simp only [hn, ↓reduceIte] at hcf
     have hn' : c.1 = f := by rw [beq_iff_eq] at hn; rw [hn]; exact find_name' hf
     rcases hp : fn.params[c.2.1]? with _ | p
@@ -844,7 +844,7 @@ theorem expVal_sound (hV : ExpVQ I) (ht : I.t = .node f σ bufs kids) (hf : core
     {b : ℕ} (h : CoreMode.expVal fn x = some b) : ∃ e < b, σ x = gen ^ e := by
   unfold CoreMode.expVal at h
   obtain ⟨c, hc, hcx⟩ := List.exists_of_findSome?_eq_some h
-  cases hb : (c.1 == fn.name && decide (x = V.n c.2.1))
+  cases hb : (c.1 == fn.id && decide (x = V.n c.2.1))
   · rw [hb, Bool.cond_false] at hcx; cases hcx
   · rw [hb, Bool.cond_true, Option.some.injEq] at hcx
     subst hcx
@@ -995,8 +995,8 @@ end
 
 /-- **A split's residuals hold** at an honest instance of a function with that split (`SplitW`, `splitRes_sound` on
 its path). -/
-theorem splitRes_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+theorem splitRes_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {sp : CoreMode.SplitC} (hs : SplitW fn sp) {x : CRes}
     (h : CoreMode.splitRes sp [] x = true) : x.Holds σ := by
   obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
@@ -1007,8 +1007,8 @@ theorem splitRes_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts c
 /-! ## A range-checked index -/
 
 /-- **A cell at a range-checked index is one of the points it can be** (`rcPts`): the index `g^e`, `e < N`. -/
-theorem rcPts_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+theorem rcPts_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CRes} (h : CoreMode.rcPts fn x = true) : x.Holds σ := by
   obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
@@ -1200,8 +1200,8 @@ theorem tabRowEv_sound {r : Ref} {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topA
     · cases h
 
 /-- **A range-checked table read's order holds** at an honest instance (`rcTab`): at the row its index names. -/
-theorem rcTab_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+theorem rcTab_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, CoreMode.rcTab fn x = true → x.Holds σ
   | .under gs r', h => fun _ ↦ rcTab_inst hr hI ht hf r' h
   | .lt a b, h => by

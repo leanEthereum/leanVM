@@ -1,7 +1,7 @@
 module
 
 public import FORS.Reduction.AdvProgBridgeH
-public import FORS.Reduction.SeedEliminationAdv
+public import FORS.ScanSigner.Scan
 public import FORS.LazyRun.PreparedRun
 
 @[expose] public section

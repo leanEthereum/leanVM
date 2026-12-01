@@ -31,7 +31,7 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 variable {rd : Reader}
 
 /-- Unpacking a checked loop's parameters. -/
-theorem loop_params {j : ℕ} {f : String} (hshape : loopShapeF (coreProgram.getD j default) f = true)
+theorem loop_params {j : ℕ} {f : FnId} (hshape : loopShapeF (coreProgram.getD j default) f = true)
     {n : ℕ} (hlen : (coreProgram.getD j default).params.length = n) :
     (coreProgram.getD j default).params = (List.range n).map V.n := by
   have hs := hshape
@@ -78,7 +78,7 @@ theorem leaves_of_reads {tree : E} {n : ℕ} {leaves : List (E × E)} {f : ℕ �
 /-- **A dispatched `da_levels` run over digests' cells returns the root's cells.** -/
 theorem levels_root_of {tree c0 c1 : E} {k L : ℕ} (hk : DlDepth k) (hL : L ≤ 10)
     (hkL : ofK (Parameters.addressOfIndex k) = gen ^ L)
-    (hrel : coreProgram.Rel rd (daLevelsName k) [tree] [c0, c1]) {g : ℕ → Digest}
+    (hrel : coreProgram.Rel rd (daLevelsName k) [tree] [c0, c1]) {g : ℕ → Digest256}
     (hf : ∀ i < 2 ^ L, LoadHolds rd tree (2 * i) (digestHalves (g i)).1 ∧
       LoadHolds rd tree (2 * i + 1) (digestHalves (g i)).2) :
     (c0, c1) = digestHalves (mRoot L g) := by

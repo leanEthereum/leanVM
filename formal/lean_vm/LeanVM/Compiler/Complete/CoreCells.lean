@@ -105,7 +105,7 @@ theorem mem_cellsK {I : Memory.Inst} {q : ℕ × E} :
   simp only [List.mem_filter, Bool.not_eq_true', decide_eq_false_iff_not]
 
 /-- A function of the program has a frame of at least its header and arguments. -/
-theorem two_le_fsB (hW : W.Compiled) {f : String} {fn : Fn} (hf : W.core.find? f = some fn) :
+theorem two_le_fsB (hW : W.Compiled) {f : FnId} {fn : Fn} (hf : W.core.find? f = some fn) :
     2 ≤ W.fsB f := by
   obtain ⟨tf, htf, rfl, rfl⟩ := core_find hf
   obtain ⟨pf, -, hpa⟩ := fnOf_of_mem hW htf
@@ -124,13 +124,13 @@ theorem two_le_fsz (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {t : Tr
     simp only [Tree.name] at hf
     obtain ⟨tf, htf, rfl, hname⟩ := core_find hf
     show 2 ≤ W.fsB (tailKey f)
-    rw [← hname, fsB_tailKey (placed_names hW).2 (fun g hg => (hC g hg).short) htf, World.tailB]
+    rw [← hname, fsB_tailKey (placed_names hW).2 (fun g hg => (hC g hg).small) htf, World.tailB]
     omega
 
 /-! ## The temporaries -/
 
-/-- A function found by name is the program's. -/
-theorem find_of_fnOf {f : String} {tf : TracedFn} {pf : Placed} (h : W.fnOf f = some (tf, pf)) :
+/-- A function found by index is the program's. -/
+theorem find_of_fnOf {f : FnId} {tf : TracedFn} {pf : Placed} (h : W.fnOf f = some (tf, pf)) :
     W.core.find? f = some tf.core := by
   unfold World.fnOf at h
   split at h
@@ -141,7 +141,7 @@ theorem find_of_fnOf {f : String} {tf : TracedFn} {pf : Placed} (h : W.fnOf f = 
     simp only [Function.comp_def, h1, Option.map_some]
   · cases h
 
-theorem temps_of_fnOf {f : String} {tf : TracedFn} {pf : Placed} (h : W.fnOf f = some (tf, pf)) :
+theorem temps_of_fnOf {f : FnId} {tf : TracedFn} {pf : Placed} (h : W.fnOf f = some (tf, pf)) :
     W.core.temps f = Stmt.tmpsList tf.core.body := by
   unfold Program.temps
   rw [find_of_fnOf h]
@@ -155,7 +155,7 @@ theorem core_fresh (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) : W.cor
   exact ((hC tf htf).tmps pf hpa).fresh
 
 /-- A temporary's cell is the back end's cell of it. -/
-theorem temp_cellP (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {f : String} {fn : Fn}
+theorem temp_cellP (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {f : FnId} {fn : Fn}
     (hf : W.core.find? f = some fn) {t : V} (ht : t ∈ Stmt.tmpsList fn.body) :
     ∃ tf pf, tf ∈ W.p ∧ tf.core = fn ∧ W.fnOf f = some (tf, pf) ∧ World.PlacedAs W tf pf ∧
       cellP pf.locs t = some (W.cellB f t) := by
@@ -214,9 +214,9 @@ theorem famB_congr (tf : TracedFn) (pf : Placed) (fp : ℕ) (kfps : List ℕ) (h
   · next h => exact (Classical.choose_spec h).1 σ σ' hσ
   · exact ⟨fun _ _ => rfl, rfl⟩
 
-variable {ν : ℕ → String → Val → V → E}
+variable {ν : ℕ → FnId → Val → V → E}
 
-theorem retemp_off {f : String} {tf : TracedFn} {pf : Placed} (hfo : W.fnOf f = some (tf, pf))
+theorem retemp_off {f : FnId} {tf : TracedFn} {pf : Placed} (hfo : W.fnOf f = some (tf, pf))
     (fp : ℕ) (σ : Val) :
     ∀ v, v ∉ Stmt.tmpsList tf.core.body → retempVal W.core ν fp f σ v = σ v := by
   intro v hv
@@ -243,7 +243,7 @@ variable (W) in
 /-- **Callee headers that re-choosing the temporaries keeps**: equal at an instance and its
 re-chosen instance, at the same frame, header and callee frames. -/
 def HdrKeeps (H : Memory.Inst → ℕ → E × E) : Prop :=
-  ∀ (ν : ℕ → String → Val → V → E) (J J' : Memory.Inst),
+  ∀ (ν : ℕ → FnId → Val → V → E) (J J' : Memory.Inst),
     J'.t = J.t.retemp W.core W.fsB ν (J.fp, J.cur) → J'.fp = J.fp → J'.hdr = J.hdr →
       J'.kidFps = J.kidFps → ∀ j, H J' j = H J j
 
@@ -338,9 +338,9 @@ theorem cellsB_retemp_keep (hW : W.Compiled) {I I' : Memory.Inst}
       set Ψ := (W.famB tf pf I.fp I.kidFps I.hdr σ).Ψ
       set Ψ' := (W.famB tf pf I.fp I.kidFps I.hdr (retempVal W.core ν I.fp f σ)).Ψ
       set A := (List.range pf.fn.frameSize).map (fun n => (n, Ψ n)) ++
-        (if f = "main" then W.tableB else [])
+        (if f = 1 then W.tableB else [])
       have hA' : (List.range pf.fn.frameSize).map (fun n => (n, Ψ' n)) ++
-          (if f = "main" then W.tableB else []) =
+          (if f = 1 then W.tableB else []) =
           A.map (fun q => if q.1 < pf.fn.frameSize then (q.1, Ψ' q.1) else q) := by
         simp only [A, List.map_append, List.map_map]
         congr 1

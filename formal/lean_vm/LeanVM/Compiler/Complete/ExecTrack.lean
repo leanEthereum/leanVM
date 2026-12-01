@@ -43,7 +43,6 @@ subtree allocates.
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Prover.Exec
-open LeanVM.Guest.Memory (Covers)
 
 @[expose] public section
 
@@ -56,12 +55,12 @@ variable {κ₀ : ℕ} (W : World κ₀) (T : Tree) (L : MemoryImage (logMem (T.
 structure InstPre (I : Memory.Inst) (pre : List Step) (pops : List Pop) (a : Track) : Prop where
   next : a.next = I.cur
   cur : ∀ s, a.cur s = (pops.filter (·.1 == s)).length
-  entry : ∀ tf ∈ W.p, tf.core.name = I.t.name → ∀ c, (entryS tf).has c = true → a.W (I.fp + c)
+  entry : ∀ tf ∈ W.p, tf.core.id = I.t.name → ∀ c, (entryS tf).has c = true → a.W (I.fp + c)
   tables : ∀ s < W.slots.size, a.W (W.layout.tablesBase + s)
   written : ∀ x b, Written pre x → x = addressOfIndex b → b < 2 ^ logMem (T.total W.fsB) → a.W b
   /-- Its return registers (but `main`'s), the caller's place to go on, within the program and the
   cells. -/
-  ret : I.t.name ≠ "main" → ∃ rpc rfp, retRegs L (addressOfIndex I.fp) =
+  ret : I.t.name ≠ 1 → ∃ rpc rfp, retRegs L (addressOfIndex I.fp) =
     some ⟨g ^ rpc, g ^ rfp⟩ ∧ rpc < C.ops.size ∧ rfp < maxCells
 
 /-- **What an instance's run gives at its return**, from the track `a` at its entry. -/
@@ -83,7 +82,7 @@ def InstTracked (I : Memory.Inst) (id : List ℕ) (pre : List Step) (pops : List
   (∃ post, T.pops W.core L.read = pops ++ I.t.pops W.core L.read ++ post) →
   ∀ a, InstPre W T L C I pre pops a →
     ∃ n pc' fp' a', TSeg W.prog L C n (W.ent I.t.name) I.fp a pc' fp' a' ∧
-      (if I.t.name = "main" then (⟨g ^ pc', g ^ fp'⟩ : Registers K) = Registers.final W.prog
+      (if I.t.name = 1 then (⟨g ^ pc', g ^ fp'⟩ : Registers K) = Registers.final W.prog
         else retRegs L (addressOfIndex I.fp) = some ⟨g ^ pc', g ^ fp'⟩) ∧
       InstPost W T L I id pre pops a a'
 
@@ -100,7 +99,7 @@ def FnTrackedStmt : Prop :=
     ∀ {κ₀ : ℕ} (W : World κ₀), W.p = withConstTable p →
     compileChecked W.p = .ok (W.fns, W.slots) → a.size = 2 ^ W.logSize →
     ∀ (hdr : E × E) (rd : Reader) (T : Tree) (L : MemoryImage (logMem (T.total W.fsB)))
-      (streams : List (String × List (List E))) (C : LeanVM.Prover.Exec.Ctx), T.name = "main" →
+      (streams : List (String × List (List E))) (C : LeanVM.Prover.Exec.Ctx), T.name = 1 →
     HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [] →
     Covers W.core W.fsB W.hdrB W.cellsB hdr T L → logMem (T.total W.fsB) ≤ 28 →
     T.total W.fsB < 2 ^ 28 →
@@ -121,7 +120,7 @@ theorem inst_tracked (hA : FnTrackedStmt) (hB : HintTableStmt) (hC : ReserveStmt
     {κ₀ : ℕ} {W : World κ₀} (hWp : W.p = withConstTable p) (hW : compileChecked W.p = .ok (W.fns, W.slots))
     (hs : a.size = 2 ^ W.logSize) {hdr : E × E} {rd : Reader} {T : Tree}
     {L : MemoryImage (logMem (T.total W.fsB))}
-    {streams : List (String × List (List E))} {C : LeanVM.Prover.Exec.Ctx} (hT : T.name = "main")
+    {streams : List (String × List (List E))} {C : LeanVM.Prover.Exec.Ctx} (hT : T.name = 1)
     (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [])
     (hL : Covers W.core W.fsB W.hdrB W.cellsB hdr T L)
     (h28 : logMem (T.total W.fsB) ≤ 28) (ht28 : T.total W.fsB < 2 ^ 28) (hm : T.Moded W.core)

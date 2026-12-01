@@ -76,7 +76,7 @@ theorem claims_digest {α : Type} (dec : E → E → E → E → α) (bytes : α
   rfl
 
 theorem xmss_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E} (h : SlotsHold rd p o n cells) :
-    claimListDigest xmssPublicKeyBytes ((List.range n).map fun j => xmssAt rd p (o j)) = keccak256 (cellsBytes cells) := by
+    claimListDigest HashSig.PublicKey.toBytes ((List.range n).map fun j => xmssAt rd p (o j)) = keccak256 (cellsBytes cells) := by
   unfold claimListDigest claimListPreimage
   rw [← claims_digest Sig.xmssClaimOf (fun c : LeanXmssClaim => claimBytesOf c.1.root c.1.parameter c.2)
     (fun a b c d => claimBytes_cells a b c d) h]
@@ -92,7 +92,7 @@ theorem sphincs_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E} (h :
   rfl
 
 theorem xmss_digest_id {p : E} {n : ℕ} {cells : List E} (h : SlotsHold rd p id n cells) :
-    claimListDigest xmssPublicKeyBytes ((List.range n).map (xmssAt rd p)) = keccak256 (cellsBytes cells) :=
+    claimListDigest HashSig.PublicKey.toBytes ((List.range n).map (xmssAt rd p)) = keccak256 (cellsBytes cells) :=
   xmss_digest h
 
 theorem sphincs_digest_id {p : E} {n : ℕ} {cells : List E} (h : SlotsHold rd p id n cells) :
@@ -119,7 +119,7 @@ theorem daDigestAt_of_loads {σ : Val} {k : ℕ} {d0 d1 : E}
 
 /-! ## The statement -/
 
-theorem digestBytes_of_cells {d : Digest} {a b : E} (h : [a, b] = digestCells d) :
+theorem digestBytes_of_cells {d : Digest256} {a b : E} (h : [a, b] = digestCells d) :
     digestBytes d = cellsBytes [a, b] := by
   rw [digestBytes_eq_cells]
   simp only [digestCells, List.cons.injEq, and_true] at h
@@ -131,15 +131,15 @@ theorem cellsBytes_eight (a b c d e f g h : E) :
   simp [cellsBytes]
 
 /-- **A statement's digest from its parts**: the header cells' bytes and the 24 deferred cells. -/
-theorem statementDigest_parts {seed : Digest} {s : NodeStatement} {s0 s1 x0 x1 y0 y1 d0 d1 : E}
-    {defer : List E} (hseed : digestBytes seed = cellsBytes [s0, s1])
-    (hx : digestBytes (claimListDigest xmssPublicKeyBytes s.claims.xmss) = cellsBytes [x0, x1])
+theorem statementDigest_parts {iv : Digest256} {s : NodeStatement} {s0 s1 x0 x1 y0 y1 d0 d1 : E}
+    {defer : List E} (hiv : digestBytes iv = cellsBytes [s0, s1])
+    (hx : digestBytes (claimListDigest HashSig.PublicKey.toBytes s.claims.xmss) = cellsBytes [x0, x1])
     (hs : digestBytes (claimListDigest Sphincs.PublicKey.toBytes s.claims.sphincs) = cellsBytes [y0, y1])
     (hda : digestBytes s.claims.daDigest = cellsBytes [d0, d1])
     (hdef : s.deferredClaim.cells = defer) :
-    statementDigest seed s = keccak256 (stmtBytes [s0, s1, x0, x1, y0, y1, d0, d1] defer) := by
+    statementDigest iv s = keccak256 (stmtBytes [s0, s1, x0, x1, y0, y1, d0, d1] defer) := by
   unfold statementDigest statementPreimage stmtBytes
-  rw [hseed, hx, hs, hda, hdef, cellsBytes_eight]
+  rw [hiv, hx, hs, hda, hdef, cellsBytes_eight]
 
 /-! ## Deferred claims of 24 cells -/
 
@@ -150,7 +150,7 @@ theorem readCells_of_readsAt {p : E} {cells : List E} (h : ReadsAt rd p cells) (
 theorem deferOfCells_cells {cells : List E} (hl : cells.length = 24) :
     (deferOfCells cells).cells = cells := by
   have hb : bytecodeVars = 23 := rfl
-  unfold deferOfCells DeferredBytecodeClaim.cells
+  unfold deferOfCells BytecodeClaim.cells
   rw [hb, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
   simp only
   rw [← List.take_succ_eq_append_getElem (by omega), List.take_of_length_le (by omega)]
@@ -160,9 +160,9 @@ theorem deferOfCells_point {cells : List E} (hl : cells.length = 24) :
   simp [deferOfCells, hl, bytecodeVars]
 
 theorem fixedOfCells_cells {f : BytecodeClaim} (hl : f.bytecodePoint.length = bytecodeVars) :
-    fixedOfCells (DeferredBytecodeClaim.cells f) = f := by
+    fixedOfCells (BytecodeClaim.cells f) = f := by
   have hb : bytecodeVars = 23 := rfl
-  unfold fixedOfCells DeferredBytecodeClaim.cells
+  unfold fixedOfCells BytecodeClaim.cells
   rw [List.take_append_of_le_length (by omega), List.take_of_length_le (by omega),
     List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hl]
   simp

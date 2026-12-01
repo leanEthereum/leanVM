@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Exact.Defs
+public import LeanVM.Core.Exact
 public import LeanVM.Core.Memory.SizeTotal
 
 /-!
@@ -30,23 +30,27 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 mutual
 /-- **Every node of the tree satisfies `Q`**, at its function and valuation; a phantom nothing. -/
-def Tree.Every (Q : String → Val → Prop) : Tree → Prop
+def Tree.Every (Q : FnId → Val → Prop) : Tree → Prop
   | .node f σ _ kids => Q f σ ∧ Tree.EveryKids Q kids
   | .phantom .. => True
 
 /-- `Tree.Every` of each callee. -/
-def Tree.EveryKids (Q : String → Val → Prop) : List Tree → Prop
+def Tree.EveryKids (Q : FnId → Val → Prop) : List Tree → Prop
   | [] => True
   | k :: ks => k.Every Q ∧ Tree.EveryKids Q ks
 end
 
-variable {Q Q' : String → Val → Prop}
+/-- A node's events are exact: the node predicate of `Tree.Exact`. -/
+def ExactAt (P : Core.Program) (rd : Reader) (f : FnId) (σ : Val) : Prop :=
+  ∀ e ∈ (Tree.node f σ [] []).events P, e.Exact rd σ
 
-theorem Tree.every_node {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} :
+variable {Q Q' : FnId → Val → Prop}
+
+theorem Tree.every_node {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} :
     (Tree.node f σ bufs kids).Every Q ↔ Q f σ ∧ Tree.EveryKids Q kids := by
   rw [Tree.Every]
 
-theorem Tree.every_phantom {f : String} {σ : Val} : (Tree.phantom f σ).Every Q := by
+theorem Tree.every_phantom {f : FnId} {σ : Val} : (Tree.phantom f σ).Every Q := by
   rw [Tree.Every]; trivial
 
 mutual
@@ -109,12 +113,12 @@ variable {Q : String → Val → Prop}
 
 /-- **A call-closed set on whose paths `Q` holds**: each function of `S` calls only functions of `S`, and every path
 of it holding on `rd` satisfies `Q`. -/
-def _root_.LeanVM.Core.Program.EveryIn (P : Core.Program) (rd : Reader) (Q : String → Val → Prop)
-    (S : String → Prop) : Prop :=
+def _root_.LeanVM.Core.Program.EveryIn (P : Core.Program) (rd : Reader) (Q : FnId → Val → Prop)
+    (S : FnId → Prop) : Prop :=
   ∀ f, S f → ∀ fn, P.find? f = some fn → (∀ g ∈ Stmt.blockCallees fn.body, S g) ∧
     ∀ σ es vs, walk σ fn.body = .ret es vs → (∀ e ∈ es, e.Holds rd σ) → Q f σ
 
-variable {P : Core.Program} {rd : Reader} {S : String → Prop}
+variable {P : Core.Program} {rd : Reader} {S : FnId → Prop}
 
 mutual
 /-- **A valid tree of a function of a call-closed set on whose paths `Q` holds** satisfies `Every Q`. -/

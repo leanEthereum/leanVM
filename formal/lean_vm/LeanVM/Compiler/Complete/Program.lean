@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Compiler.Complete.Spec
 public import LeanVM.Core.Memory
-public import LeanVM.Guest.Memory.HonestX
+public import LeanVM.Core.Memory.HonestX
 
 /-!
 # Whole-program completeness
@@ -53,13 +53,13 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
-variable {P : Core.Program} {fs : String → ℕ} {H : Inst → ℕ → E × E} {C : Inst → List (ℕ × E)}
+variable {P : Core.Program} {fs : FnId → ℕ} {H : Inst → ℕ → E × E} {C : Inst → List (ℕ × E)}
   {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
 
 /-- **Every instance is valid on a memory covering the honest writes** (the honest memory, or an
 extension of it), or a phantom. -/
-theorem _root_.LeanVM.Guest.Memory.Covers.inst_good (h : Honest P fs H C hdr T rd args rets) {κ : ℕ}
-    {L : MemoryImage κ} (hL : LeanVM.Guest.Memory.Covers P fs H C hdr T L) {I : Inst}
+theorem _root_.LeanVM.Core.Memory.Covers.inst_good (h : Honest P fs H C hdr T rd args rets) {κ : ℕ}
+    {L : MemoryImage κ} (hL : LeanVM.Core.Memory.Covers P fs H C hdr T L) {I : Inst}
     (hI : I ∈ honestInsts P fs H hdr T) : I.Good P L.read :=
   insts_good T _ hdr (hL.valid h) I hI
 
@@ -77,9 +77,9 @@ open LeanVM.Compiler.Complete
 
 variable {κ₀ : ℕ} (W : World κ₀)
 
-/-- The traced function named `f` and its placement. -/
-def fnOf (f : String) : Option (TracedFn × Placed) :=
-  match W.p.find? (·.core.name == f), W.placed.find? (·.fn.name == f) with
+/-- The traced function of index `f` and its placement. -/
+def fnOf (f : FnId) : Option (TracedFn × Placed) :=
+  match W.p.find? (·.core.id == f), W.placed.find? (·.fn.id == f) with
   | some tf, some pf => some (tf, pf)
   | _, _ => none
 
@@ -89,24 +89,24 @@ def tailB (tf : TracedFn) : ℕ := 2 + tf.core.params.length + 1
 
 /-- **The back end's frame size** of `f`: a function's frame in the layout; at the tail key of a
 function (`Memory.tailKey`, its phantom's frame), the words its untaken call reserves. -/
-def fsB (f : String) : ℕ :=
-  match W.p.find? (·.core.name == f) with
+def fsB (f : FnId) : ℕ :=
+  match W.p.find? (·.core.id == f) with
   | some _ => W.layout.frame.getD f 0
   | none =>
-      match W.p.find? (fun tf => tailKey tf.core.name == f) with
+      match W.p.find? (fun tf => tailKey tf.core.id == f) with
       | some tf => tailB tf
       | none => 0
 
 /-- **The back end's cell** of value `v` of function `f`. -/
-def cellB (f : String) (v : V) : ℕ := (cellP (W.locs f) v).getD 0
+def cellB (f : FnId) (v : V) : ℕ := (cellP (W.locs f) v).getD 0
 
 variable {W} in
-/-- At a function's name, `World.fsB` is the layout's frame. -/
-theorem fsB_of_find {f : String} (h : ∃ tf ∈ W.p, tf.core.name = f) :
+/-- At a function's index, `World.fsB` is the layout's frame. -/
+theorem fsB_of_find {f : FnId} (h : ∃ tf ∈ W.p, tf.core.id = f) :
     W.fsB f = W.layout.frame.getD f 0 := by
   obtain ⟨tf, htf, rfl⟩ := h
   unfold World.fsB
-  cases hf : W.p.find? (·.core.name == tf.core.name) with
+  cases hf : W.p.find? (·.core.id == tf.core.id) with
   | none =>
     have := List.find?_eq_none.mp hf tf htf
     simp at this
@@ -147,12 +147,12 @@ def frameB (n : ℕ) (L : List (ℕ × E)) : List (ℕ × E) :=
 
 mutual
 /-- A call tree's cost, each instance that runs costing `ω f σ`. -/
-def treeCost (ω : String → Val → ℕ) : Tree → ℕ
+def treeCost (ω : FnId → Val → ℕ) : Tree → ℕ
   | .node f σ _ kids => ω f σ + treeCostKids ω kids
   | .phantom .. => 0
 
 /-- The cost of a list of call trees. -/
-def treeCostKids (ω : String → Val → ℕ) : List Tree → ℕ
+def treeCostKids (ω : FnId → Val → ℕ) : List Tree → ℕ
   | [] => 0
   | k :: ks => treeCost ω k + treeCostKids ω ks
 end
@@ -210,7 +210,7 @@ noncomputable def cellsB (I : Inst) : List (ℕ × E) :=
       | some (tf, pf) =>
           frameB (W.fsB f) ((List.range pf.fn.frameSize).map
               (fun n => (n, (W.famB tf pf I.fp I.kidFps I.hdr σ).Ψ n)) ++
-            (if f = "main" then W.tableB else []))
+            (if f = 1 then W.tableB else []))
       | none => []
   | .phantom f σ =>
       match W.fnOf f with
@@ -229,13 +229,13 @@ noncomputable abbrev honestB (hdr : E × E) (T : Tree) : MemoryImage (logMem (T.
 
 /-- Whether function `tf` placed as `pf` counts its arms separately: `keyed` asks it and its
 separately counted stages are on distinct selectors. -/
-def keyedB (keyed : String → Bool) (tf : TracedFn) (pf : Placed) : Bool :=
-  keyed tf.core.name && decide (((armsP true tf pf).map (·.1)).Nodup)
+def keyedB (keyed : FnId → Bool) (tf : TracedFn) (pf : Placed) : Bool :=
+  keyed tf.core.id && decide (((armsP true tf pf).map (·.1)).Nodup)
 
 /-- **What an instance of `f` with valuation `σ` costs** of opcode `op`, besides its callees: its
 placed path maxima and the separately counted arms its path passes; its path's instructions if
 its placed body does not pair up with its core body. -/
-noncomputable def fnCost (keyed : String → Bool) (f : String) (σ : Val) (op : Opcode) : ℕ :=
+noncomputable def fnCost (keyed : FnId → Bool) (f : FnId) (σ : Val) (op : Opcode) : ℕ :=
   match W.fnOf f with
   | some (tf, pf) =>
       if alL pf.fn.body tf.core.body then
@@ -245,7 +245,7 @@ noncomputable def fnCost (keyed : String → Bool) (f : String) (σ : Val) (op :
   | none => 0
 
 /-- **The budget** of opcode `op` for the run `T`. -/
-noncomputable def progCost (keyed : String → Bool) (T : Tree) (op : Opcode) : ℕ :=
+noncomputable def progCost (keyed : FnId → Bool) (T : Tree) (op : Opcode) : ℕ :=
   treeCost (fun f σ => W.fnCost keyed f σ op) T
 
 end
@@ -259,14 +259,13 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 /-! ## The statement -/
 
-/-- **The decidable per-function conditions**: scoped, no direct self call, a loop helper exactly
-when named one, its placement's temporaries apart, and a name shorter than a tail key. -/
+/-- **The decidable per-function conditions**: scoped, no direct self call, its placement's
+temporaries apart, and an index below the tail keys'. -/
 structure FnConds {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) : Prop where
   isScoped : Scoped tf
   noSelf : NoSelfCall tf
-  loopNamed : isLoopName tf.core.name = tf.core.loop
   tmps : ∀ pf, World.PlacedAs W tf pf → TmpsApart tf pf
-  short : tf.core.name.utf8ByteSize < 256
+  small : tf.core.id < 2048
 
 /-- **Whole-program completeness**: for a compiled program whose every function passes the
 per-function conditions, on the honest memory of every run `T` of `main` at the back end's frame
@@ -274,10 +273,10 @@ sizes and cells, the emitted bytecode runs from `main`'s entry at frame `g^0` to
 registers, executing at most the budget of each opcode. -/
 def ProgramCompleteStmt : Prop :=
   ∀ {κ₀ : ℕ} (W : World κ₀), W.Compiled → (∀ tf ∈ W.p, FnConds W tf) →
-    ∀ (keyed : String → Bool) (hdr : E × E) (rd : Reader) (T : Tree), T.name = "main" →
+    ∀ (keyed : FnId → Bool) (hdr : E × E) (rd : Reader) (T : Tree), T.name = 1 →
       HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [] →
       ∃ c : Opcode → ℕ,
-        RunC W.prog (W.honestB hdr T) ⟨addressOfIndex (W.ent "main"), 1⟩
+        RunC W.prog (W.honestB hdr T) ⟨addressOfIndex (W.ent 1), 1⟩
           (Registers.final W.prog) c ∧
         ∀ op, c op ≤ W.progCost keyed T op
 

@@ -14,7 +14,8 @@ public import LeanVM.Guest.B1.Main.MainGoalsG
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main_loop0»
 import LeanVM.Guest.Data.ValNames.«main_loop1»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The duplicate claims' loops, their pops
@@ -42,14 +43,14 @@ def mfA : List Stmt :=
     .atom (.const (.n (val% «main_loop0» «main_loop1» "s3#3")) (word 2 0)), .atom (.mul (.n (val% «main_loop0» «main_loop1» "s3#4")) (.n (val% «main_loop0» «main_loop1» "xd")) (.n (val% «main_loop0» «main_loop1» "s3#3")))]
 
 /-- The body of `main_loop0` (`f` its name) before its return. -/
-def mfPre (f : String) : List Stmt := mfA ⧺ [.callIf (.n (val% «main_loop0» «main_loop1» "s3#2")) f [.n (val% «main_loop0» «main_loop1» "s3#4"), .n (val% «main_loop0» «main_loop1» "bound"), .n 2, .n 3]]
+def mfPre (f : FnId) : List Stmt := mfA ⧺ [.callIf (.n (val% «main_loop0» «main_loop1» "s3#2")) f [.n (val% «main_loop0» «main_loop1» "s3#4"), .n (val% «main_loop0» «main_loop1» "bound"), .n 2, .n 3]]
 
-theorem mfL1_body : (coreProgram.getD idx% «main_loop0» default).body = mfPre name% «main_loop0» ⧺ [.ret []] := by
+theorem mfL1_body : (coreProgram.getD idx% «main_loop0» default).body = mfPre fn_idx% «main_loop0» ⧺ [.ret []] := by
   rw [show (coreProgram.getD idx% «main_loop0» default).body = core% «main_loop0» body from rfl,
     core_eq% «main_loop0» body]
   rfl
 
-theorem mfL2_body : (coreProgram.getD idx% «main_loop1» default).body = mfPre name% «main_loop1» ⧺ [.ret []] := by
+theorem mfL2_body : (coreProgram.getD idx% «main_loop1» default).body = mfPre fn_idx% «main_loop1» ⧺ [.ret []] := by
   rw [show (coreProgram.getD idx% «main_loop1» default).body = core% «main_loop1» body from rfl,
     core_eq% «main_loop1» body]
   rfl
@@ -62,12 +63,12 @@ def mfPop (rd : Reader) (a b : E) (j : ℕ) : Pop :=
   ("dup_claims", (List.range 4).map fun k =>
     (rd ((a * (b * gen ^ j * (b * gen ^ j) * (b * gen ^ j * (b * gen ^ j)))).limb 0 * addressOfIndex (0 + k))).getD 0)
 
-theorem mfPre_straight (f : String) : (mfPre f).all Main.Stmt.straight = true := rfl
+theorem mfPre_straight (f : FnId) : (mfPre f).all Main.Stmt.straight = true := rfl
 theorem mfA_atoms : Sig.atomsOnly mfA = true := rfl
 
 /-- **A valid tree of a function of `main_loop0`'s body**, from the counter `g^j` below `n`, pops iterations
 `j ..< n`' entries. -/
-theorem mf_pops {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem mf_pops {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hp : fn.params = [.n (val% «main_loop0» «main_loop1» "xd"), .n (val% «main_loop0» «main_loop1» "bound"), .n 2, .n 3]) (hb : fn.body = mfPre f ⧺ [.ret []]) {n : ℕ} (hn : n < 2 ^ 34)
     (rd : Reader) (a b : E) :
     ∀ m j, j + m = n → 0 < m → ∀ (t : Tree) rets, t.name = f → t.Valid coreProgram rd [gen ^ j, gen ^ n, a, b] rets →
@@ -175,25 +176,25 @@ theorem mfPops_table {α : Type} {cells : α → List E} (hc : ∀ x, (cells x).
   rw [List.getElem_append_right (by omega)]
   simp only [Nat.add_sub_cancel_left]
 
-variable {fs : String → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement} {w : NodeWitness}
+variable {fs : FnId → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
 
 /-- **`main_loop0` pops the duplicate leanXMSS claims' cells** on a memory holding `main`'s words. -/
-theorem mfL1_pops (hl : GuestLimits s w) (hn : (hm fs fp seed s w).nxd ≠ 0) {rd : Reader}
-    (hL : MemL rd (hLmain fs fp seed s w)) (t : Tree) (rets : List E) (htn : t.name = name% «main_loop0»)
+theorem mfL1_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nxd ≠ 0) {rd : Reader}
+    (hL : MemL rd (hLmain fs fp iv s w)) (t : Tree) (rets : List E) (htn : t.name = fn_idx% «main_loop0»)
     (hv : t.Valid coreProgram rd
-      [1, gen ^ (hm fs fp seed s w).nxd, (hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx] rets) :
+      [1, gen ^ (hm fs fp iv s w).nxd, (hm fs fp iv s w).a77, gen ^ (hm fs fp iv s w).nlx] rets) :
     t.pops coreProgram rd =
       (xPlan s w).duplicates.map fun c ↦ ("dup_claims", claimCells c.1.root c.1.parameter c.2) := by
   have hb := regions_lt hl
-  have ed : (hm fs fp seed s w).nxd = (xPlan s w).duplicates.length := rfl
+  have ed : (hm fs fp iv s w).nxd = (xPlan s w).duplicates.length := rfl
   have hX : rX s w = s.claims.xmss.length + (xPlan s w).duplicates.length := rfl
-  have hv' : t.Valid coreProgram rd [gen ^ 0, gen ^ (xPlan s w).duplicates.length, gen ^ mfB fs fp seed s w 0,
+  have hv' : t.Valid coreProgram rd [gen ^ 0, gen ^ (xPlan s w).duplicates.length, gen ^ mfB fs fp iv s w 0,
       gen ^ s.claims.xmss.length] rets := by
     rw [pow_zero]; exact hv
-  rw [mf_pops (Digest.find_of_idx mfL1_idx) mfL1_params mfL1_body (n := (xPlan s w).duplicates.length) (by omega) rd
-    (gen ^ mfB fs fp seed s w 0) (gen ^ s.claims.xmss.length) (xPlan s w).duplicates.length 0 (by omega) (by omega) t rets
+  rw [mf_pops (mfL1_idx) mfL1_params mfL1_body (n := (xPlan s w).duplicates.length) (by omega) rd
+    (gen ^ mfB fs fp iv s w 0) (gen ^ s.claims.xmss.length) (xPlan s w).duplicates.length 0 (by omega) (by omega) t rets
     htn hv']
-  have hR := mf_reads fs fp seed s w hL (i := 0) (by omega)
+  have hR := mf_reads fs fp iv s w hL (i := 0) (by omega)
   unfold hOwn at hR
   rw [List.getD_cons_zero] at hR
   have hc : ∀ c : LeanXmssClaim, (claimCells c.1.root c.1.parameter c.2).length = 4 := fun c =>
@@ -201,22 +202,22 @@ theorem mfL1_pops (hl : GuestLimits s w) (hn : (hm fs fp seed s w).nxd ≠ 0) {r
   exact mfPops_table hc hR
 
 /-- **`main_loop1` pops the duplicate leanSPHINCS claims' cells** on a memory holding `main`'s words. -/
-theorem mfL2_pops (hl : GuestLimits s w) (hn : (hm fs fp seed s w).nsd ≠ 0) {rd : Reader}
-    (hL : MemL rd (hLmain fs fp seed s w)) (t : Tree) (rets : List E) (htn : t.name = name% «main_loop1»)
+theorem mfL2_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nsd ≠ 0) {rd : Reader}
+    (hL : MemL rd (hLmain fs fp iv s w)) (t : Tree) (rets : List E) (htn : t.name = fn_idx% «main_loop1»)
     (hv : t.Valid coreProgram rd
-      [1, gen ^ (hm fs fp seed s w).nsd, (hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls] rets) :
+      [1, gen ^ (hm fs fp iv s w).nsd, (hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls] rets) :
     t.pops coreProgram rd =
       (sPlan s w).duplicates.map fun c ↦ ("dup_claims", claimCells c.1.publicSeed c.1.root c.2) := by
   have hb := regions_lt hl
-  have ed : (hm fs fp seed s w).nsd = (sPlan s w).duplicates.length := rfl
+  have ed : (hm fs fp iv s w).nsd = (sPlan s w).duplicates.length := rfl
   have hY : rY s w = s.claims.sphincs.length + (sPlan s w).duplicates.length := rfl
-  have hv' : t.Valid coreProgram rd [gen ^ 0, gen ^ (sPlan s w).duplicates.length, gen ^ mfB fs fp seed s w 1,
+  have hv' : t.Valid coreProgram rd [gen ^ 0, gen ^ (sPlan s w).duplicates.length, gen ^ mfB fs fp iv s w 1,
       gen ^ s.claims.sphincs.length] rets := by
     rw [pow_zero]; exact hv
-  rw [mf_pops (Digest.find_of_idx mfL2_idx) mfL2_params mfL2_body (n := (sPlan s w).duplicates.length) (by omega) rd
-    (gen ^ mfB fs fp seed s w 1) (gen ^ s.claims.sphincs.length) (sPlan s w).duplicates.length 0 (by omega) (by omega) t rets
+  rw [mf_pops (mfL2_idx) mfL2_params mfL2_body (n := (sPlan s w).duplicates.length) (by omega) rd
+    (gen ^ mfB fs fp iv s w 1) (gen ^ s.claims.sphincs.length) (sPlan s w).duplicates.length 0 (by omega) (by omega) t rets
     htn hv']
-  have hR := mf_reads fs fp seed s w hL (i := 1) (by omega)
+  have hR := mf_reads fs fp iv s w hL (i := 1) (by omega)
   unfold hOwn at hR
   rw [List.getD_cons_succ, List.getD_cons_zero] at hR
   have hc : ∀ c : LeanSphincsClaim, (claimCells c.1.publicSeed c.1.root c.2).length = 4 := fun c =>

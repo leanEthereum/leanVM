@@ -22,7 +22,7 @@ of the call's first argument), so `loopB` checks it against the program:
 * a loop helper (`Fn.loop`) has main's loop shape (`Memory.loopShape`: `pre ++ [callIf c f (i' ::
   rest), ret []]`, `i' = i·g`, `c = i·g + end`, no `ret` in `pre`), its end the loop table's
   constant exit bound `g^hi`, or its second parameter when the table has none;
-* a placed call site carries a loop count exactly when its callee is named a loop helper; a
+* a placed call site carries a loop count exactly when its callee is a loop helper; a
   constant count `n` is `hi + 1 - st` for the table's `hi`, at least two; a bound count reads the
   end from the call's second argument cell; the start `g^st` is a constant every core call of that
   callee in the function passes as its first argument, defined before the call on every path to
@@ -65,7 +65,7 @@ end
 
 mutual
 /-- The callees of a placed block's loop helper closing calls. -/
-def loopNexts : List PStmt → List String
+def loopNexts : List PStmt → List FnId
   | [] => []
   | .loopNext _ callee _ _ _ _ _ _ :: ss => callee :: loopNexts ss
   | .ite _ _ _ _ zero _ _ _ nonzero :: ss => loopNexts zero ++ loopNexts nonzero ++ loopNexts ss
@@ -73,19 +73,19 @@ def loopNexts : List PStmt → List String
   | _ :: ss => loopNexts ss
 
 /-- The loop helper closing calls' callees of a chain's stages. -/
-def loopNextsStages : List (List (List PStmt)) → List String
+def loopNextsStages : List (List (List PStmt)) → List FnId
   | [] => []
   | st :: sts => loopNextsArms st ++ loopNextsStages sts
 
 /-- The loop helper closing calls' callees of a stage's arms. -/
-def loopNextsArms : List (List PStmt) → List String
+def loopNextsArms : List (List PStmt) → List FnId
   | [] => []
   | a :: as => loopNexts a ++ loopNextsArms as
 end
 
 mutual
 /-- The fused dispatches of a placed block: callees, frame pointer cell, selector cell. -/
-def dispatchSites : List PStmt → List (List String × Cell × Cell)
+def dispatchSites : List PStmt → List (List FnId × Cell × Cell)
   | [] => []
   | .dispatch _ callees nfp _ x _ _ _ _ _ :: ss => (callees, nfp, x) :: dispatchSites ss
   | .ite _ _ _ _ zero _ _ _ nonzero :: ss => dispatchSites zero ++ dispatchSites nonzero ++ dispatchSites ss
@@ -93,12 +93,12 @@ def dispatchSites : List PStmt → List (List String × Cell × Cell)
   | _ :: ss => dispatchSites ss
 
 /-- The dispatches of a chain's stages. -/
-def dispatchSitesStages : List (List (List PStmt)) → List (List String × Cell × Cell)
+def dispatchSitesStages : List (List (List PStmt)) → List (List FnId × Cell × Cell)
   | [] => []
   | st :: sts => dispatchSitesArms st ++ dispatchSitesStages sts
 
 /-- The dispatches of a stage's arms. -/
-def dispatchSitesArms : List (List PStmt) → List (List String × Cell × Cell)
+def dispatchSitesArms : List (List PStmt) → List (List FnId × Cell × Cell)
   | [] => []
   | a :: as => dispatchSites a ++ dispatchSitesArms as
 end
@@ -121,7 +121,7 @@ mutual
 call, a dispatch naming it) passes as its first argument the constant `g^st`, one of the
 constants `env` defined before it on every path to it (earlier in its block or in an enclosing
 one). -/
-def startS (f : String) (st : ℕ) (env : List (V × E)) : Stmt → Bool
+def startS (f : FnId) (st : ℕ) (env : List (V × E)) : Stmt → Bool
   | .ite _ z n => startL f st env z && startL f st env n
   | .match_ _ arms => startA f st env arms
   | .call g args _ => g != f || startArg st env args
@@ -130,12 +130,12 @@ def startS (f : String) (st : ℕ) (env : List (V × E)) : Stmt → Bool
   | _ => true
 
 /-- `startS` of a block, each statement after the constants of those before it. -/
-def startL (f : String) (st : ℕ) (env : List (V × E)) : List Stmt → Bool
+def startL (f : FnId) (st : ℕ) (env : List (V × E)) : List Stmt → Bool
   | [] => true
   | s :: ss => startS f st env s && startL f st (envAfter env s) ss
 
 /-- `startL` of a `match`'s arms. -/
-def startA (f : String) (st : ℕ) (env : List (V × E)) : List (List Stmt) → Bool
+def startA (f : FnId) (st : ℕ) (env : List (V × E)) : List (List Stmt) → Bool
   | [] => true
   | a :: as => startL f st env a && startA f st env as
 end
@@ -172,7 +172,7 @@ mutual
 makes passes as its first argument the constant `g^s` and is guarded by the sum of its first two
 arguments (`guardOk`), the constants `env` and the `add` atoms `ads` defined before it on every
 path to it; for `st = none`, the statement makes no conditional call of `f`. -/
-def skipS (f : String) (st : Option ℕ) (env : List (V × E)) (ads : List (V × V × V)) :
+def skipS (f : FnId) (st : Option ℕ) (env : List (V × E)) (ads : List (V × V × V)) :
     Stmt → Bool
   | .ite _ z n => skipL f st env ads z && skipL f st env ads n
   | .match_ _ arms => skipA f st env ads arms
@@ -182,27 +182,27 @@ def skipS (f : String) (st : Option ℕ) (env : List (V × E)) (ads : List (V ×
   | _ => true
 
 /-- `skipS` of a block, each statement after the constants and `add` atoms of those before it. -/
-def skipL (f : String) (st : Option ℕ) (env : List (V × E)) (ads : List (V × V × V)) :
+def skipL (f : FnId) (st : Option ℕ) (env : List (V × E)) (ads : List (V × V × V)) :
     List Stmt → Bool
   | [] => true
   | s :: ss => skipS f st env ads s && skipL f st (envAfter env s) (addsAfter ads s) ss
 
 /-- `skipL` of a `match`'s arms. -/
-def skipA (f : String) (st : Option ℕ) (env : List (V × E)) (ads : List (V × V × V)) :
+def skipA (f : FnId) (st : Option ℕ) (env : List (V × E)) (ads : List (V × V × V)) :
     List (List Stmt) → Bool
   | [] => true
   | a :: as => skipL f st env ads a && skipA f st env ads as
 end
 
 /-- **A call site's loop count is its callee's run**, in a function of body `body`, for the loop
-table `lps`: none exactly for a callee not named a loop helper; a constant count `n = hi + 1 -
+table `lps`: none exactly for a callee the table does not hold; a constant count `n = hi + 1 -
 st ≥ 2` for the table's exit bound `hi`, the callee called unconditionally only, a bound count for
 a loop without one, its end in the call's second argument cell, its conditional calls untaken only
 at the end `g^st`; the start `g^st` the first argument of every call of the callee. -/
 def siteOk (lps : Loops) (body : List Stmt) (cs : CallSite) : Bool :=
   match cs.loop with
-  | none => !isLoopName cs.callee
-  | some cnt => isLoopName cs.callee &&
+  | none => !lps.contains cs.callee
+  | some cnt =>
       match (lps[cs.callee]?).map (·.hi), cnt with
       | some (some hi), .constant n =>
           Nat.ble 2 n && Nat.ble n (hi + 1) && Nat.blt hi (2 ^ 64 - 1) &&
@@ -212,13 +212,13 @@ def siteOk (lps : Loops) (body : List Stmt) (cs : CallSite) : Bool :=
       | _, _ => false
 
 /-- A fused dispatch calls no loop helper, through at most `maxCells` slots. -/
-def dispatchOk (d : List String × Cell × Cell) : Bool :=
-  d.1.all (fun f => !isLoopName f) && Nat.ble d.1.length (2 ^ 28)
+def dispatchOk (lps : Loops) (d : List FnId × Cell × Cell) : Bool :=
+  d.1.all (fun f => !lps.contains f) && Nat.ble d.1.length (2 ^ 28)
 
 /-- **A loop helper's shape**: for the loop table `lps`, a loop helper `tf` has the loop shape
 (`loopShape`) at the table's exit bound. -/
 def loopFnB (lps : Loops) (tf : TracedFn) : Bool :=
-  !tf.core.loop || match lps[tf.core.name]? with
+  !tf.core.loop || match lps[tf.core.id]? with
     | some li => (loopShape tf.core li.hi).isSome
     | none => false
 
@@ -228,9 +228,9 @@ call site or dispatch names the function itself (a loop helper's closing call is
 and a loop helper's closing call (`loopNext`, whose callee frame is the next one, reserved with
 the loop's block) is only a loop helper's, to itself. -/
 def loopB (lps : Loops) (tf : TracedFn) (pf : Placed) : Bool :=
-  (callSites pf.fn.body).all (fun cs => siteOk lps tf.core.body cs && cs.callee != tf.core.name) &&
-    (dispatchSites pf.fn.body).all (fun d => dispatchOk d && !d.1.contains tf.core.name) &&
-    (loopNexts pf.fn.body).all (fun g => g == tf.core.name && tf.core.loop)
+  (callSites pf.fn.body).all (fun cs => siteOk lps tf.core.body cs && cs.callee != tf.core.id) &&
+    (dispatchSites pf.fn.body).all (fun d => dispatchOk lps d && !d.1.contains tf.core.id) &&
+    (loopNexts pf.fn.body).all (fun g => g == tf.core.id && tf.core.loop)
 
 end
 end LeanVM.Compiler.Complete

@@ -5,52 +5,49 @@ public import Statement.LeanIsa
 /-!
 # The executor
 
-`execute prog input advice` runs `prog` on `input` as leanVM's Rust executor does
-(`cpu::execute`, `crates/lean_vm_core/src/cpu/execute.rs`), producing the execution the
-prover takes. The memory starts empty and is written once: each instruction fills the cell its
-relation determines (a `XOR`'s or a `MUL`'s result, a `MUL`'s one unknown operand, a `SET`'s cell,
-the unwritten side of a `DEREF`, a `KECCAK`'s outputs), and a `DEREF` between two unwritten cells
-links them, a later write to either reaching both. The hints a `pc` carries (`RHint`,
-`crates/isa/src/lib.rs`) run before its instruction: they allocate (`next_free`, a bump pointer from the end
-of `main`'s frame), pop witness streams, and compute advice the instructions go on to check.
+`execute prog input advice` runs `prog` on `input`, producing the execution the prover takes. The
+memory starts empty and is written once: each instruction fills the cell its relation determines
+(a `XOR`'s or a `MUL`'s result, a `MUL`'s one unknown operand, a `SET`'s cell, the unwritten side
+of a `DEREF`, a `KECCAK`'s outputs), and a `DEREF` between two unwritten cells links them, a later
+write to either reaching both. The hints a `pc` carries (`Hint`) run before its instruction: they
+allocate (`St.nextFree`, a bump pointer from the end of `main`'s frame), pop witness streams, and
+compute advice the instructions go on to check.
 
 Nothing here is trusted for soundness: a run that halts gives a valid execution whatever the
 program, its hints and its streams (`lean_vm`, `LeanVM/Prover/ExecuteSound.lean`). For completeness
 it is: `GuestExecutionComplete` says this executor runs the guest to completion, which is about the
-Rust only as far as this executor is read as a faithful copy of the Rust's. Every cell a hint reads
+deployed executor only as far as this one is read as a faithful copy of it. Every cell a hint reads
 or writes is checked below `maxCells` (`cellAt`, `runAt`, a run's last cell too), as an
-instruction's are, so the memory a run uses stays within `maxCells` without a check at its end, as
-in the Rust. A `DEREF` link puts its two cells in one class, which holds one value, so every link's
-two cells agree by construction and nothing checks them, as in the Rust; the links are recorded
-(`Mem.links`) for the proofs alone. Two checks are kept only because the Rust makes them too, and
-cannot fail: the instruction fetch in `step` and the public input's writes in `execute`.
+instruction's are, so the memory a run uses stays within `maxCells` without a check at its end. A
+`DEREF` link puts its two cells in one class, which holds one value, so every link's two cells
+agree by construction and nothing checks them; the links are recorded (`Mem.links`) for the proofs
+alone. Two checks cannot fail and are kept only to mirror the deployed executor: the instruction
+fetch in `step` and the public input's writes in `execute`.
 
-Where it agrees with the Rust: on a program of fewer than `2^30` instructions (`logSize < 30`) whose
-instructions all decode, with hints of the shapes the compiler emits (bit and digit counts at most
-`64`, one or two limbs) at `pc`s inside the program, one hint list a `pc` at most, and streams of
-distinct names, both halt with the same execution or neither does, but for one difference: an
-instruction reading an unwritten cell fails here, where the Rust reads zero and records the read
-(`unconstrained_reads`), an execution its prover refuses. The compiler's programs and the guest are
-such programs, and the differential tests compare the two on them (`lake exe leanvm-execute`,
-`lake exe guest-run --rust`). Elsewhere they differ:
+Where it agrees with the deployed executor: on a program of fewer than `2^30` instructions
+(`logSize < 30`) whose instructions all decode, with hints of the shapes the compiler emits (bit
+and digit counts at most `64`, one or two limbs) at `pc`s inside the program, one hint list a `pc`
+at most, and streams of distinct names, both halt with the same execution or neither does, but for
+one difference: an instruction reading an unwritten cell fails here, where the deployed executor
+reads zero and records the read, an execution its prover refuses. The compiler's programs and the
+guest are such programs, and the differential tests compare the two on them
+(`lake exe leanvm-execute`, `lake exe guest-run --rust`). Elsewhere they differ:
 * an instruction that does not decode (`decode`: an operand no `g^o` with `o < 2^28`) fails here
-  before the run, reached or not. The Rust faults on reaching it, but for a `DEREF` whose offset
-  `o2` (a `u32`) is `2^28` or more: when the pointer has no logarithm in range, the Rust reads the
-  cell of the product `p·g^o2`'s logarithm (`Op::Deref`), which a pointer such as `g^(-c)` brings
+  before the run, reached or not. The deployed executor faults on reaching it, but for a `DEREF`
+  whose offset `o2` (a 32-bit word) is `2^28` or more: when the pointer has no logarithm in range,
+  it reads the cell of the product `p·g^o2`'s logarithm, which a pointer such as `g^(-c)` brings
   in range, and runs on; on such a program the two differ even where the instruction is reached;
-* a stream given twice is a fault in the Rust, and here the last one counts;
-* a hint asking more than two limbs (`FieldLimbs`), or more bits than a word holds in
-  `BitDecompose` or `WindowsExp`, makes the Rust panic (an `assert!`); `Log2Ceil`,
-  `BitDecomposeExp` and `DigitDecomposeExp` have no such check, and a release build has no
-  overflow checks, so their shifts wrap there for counts past `127`; between `65` and `128` the two
-  can differ: `bounded_dlog`'s giant steps
-  (`1u64 << (nbits - 17)`) wrap in the Rust for `nbits` from `81`, `2^(nbits - 81)` of them where
-  this takes `2^(nbits - 17)`, and `DigitDecomposeExp`'s mask wraps to `0` at `digit_bits = 128`;
-* hints at a `pc` outside the program are dropped here, where the Rust panics, and two lists at one
-  `pc`, which the Rust cannot represent, keep the last here;
-* a program of `2^30` instructions makes the Rust's table of powers assert (`grow_to`);
-* a `Print` hint is none here (`CompiledProgram::export_hints` leaves it out), and in the Rust it
-  faults when its cell lies past `maxCells`.
+* a stream given twice is a fault there, and here the last one counts;
+* a hint asking more than two limbs (`fieldLimbs`), or more bits than a word holds in
+  `bitDecompose` or `windowsExp`, makes it panic; `log2Ceil`, `bitDecomposeExp` and
+  `digitDecomposeExp` have no such check, and in a release build (no overflow checks) their
+  shifts wrap there for counts past `127`; between `65` and `128` the two can differ: its count
+  of `boundedDlog`'s giant steps wraps for `nbits` from `81`, `2^(nbits - 81)` of them where this
+  takes `2^(nbits - 17)`, and `digitDecomposeExp`'s mask wraps to `0` at `digitBits = 128`;
+* hints at a `pc` outside the program are dropped here, where it panics, and two lists at one
+  `pc`, which it cannot represent, keep the last here;
+* a program of `2^30` instructions makes its table of powers fail;
+* a print hint is none here, and there it faults when its cell lies past `maxCells`.
 -/
 
 @[expose] public section
@@ -61,16 +58,16 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ## Limits -/
 
-/-- `MAX_CELLS` (`cpu/hints.rs`): the cells a run addresses, the most a committed stack holds. -/
+/-- The cells a run addresses, the most a committed stack holds. -/
 def maxCells : ℕ := 2 ^ 28
 
-/-- `MAX_STEPS` (`execute.rs`): `2^30` committed words over the narrowest table's `7` columns
-(`MIN_COMMITTED_COLUMNS`, `tables.rs`). -/
+/-- The most steps a run takes: `2^30` committed words over the narrowest table's `7`
+columns. -/
 def maxSteps : ℕ := 2 ^ 30 / 7
 
-/-! ## Discrete logarithms (`GPow`, `bounded_dlog`, `cpu/hints.rs`) -/
+/-! ## Discrete logarithms -/
 
-/-- `g⁻¹` (`div_by_g`). -/
+/-- `g⁻¹`. -/
 def gInv : K := K.ofBits 0x800000000000000D
 
 /-- Exponents by the lane of their power. -/
@@ -95,13 +92,12 @@ def bsgs : ℕ → ℕ → K → Option ℕ
     | some j => some (2 ^ 17 * a + j)
     | none => bsgs n (a + 1) (y * giant)
 
-/-- A `k` with `g^k = x`, searching `k < 2^nbits` (for `nbits ≤ 17`, `k < 2^17`)
-(`bounded_dlog`). -/
+/-- A `k` with `g^k = x`, searching `k < 2^nbits` (for `nbits ≤ 17`, `k < 2^17`). -/
 def boundedDlog (x : K) (nbits : ℕ) : Option ℕ :=
   bsgs (if 17 < nbits then 2 ^ (nbits - 17) else 1) 0 x
 
-/-- `y · g^j = x` with `y · g^(-i)` in the coarse index for some `i < n`: its exponent plus `j + i`
-(`GPow::resolve`). -/
+/-- `y · g^j = x` with `y · g^(-i)` in the coarse index for some `i < n`: its exponent plus
+`j + i`. -/
 def resolve (coarse : Idx) : ℕ → ℕ → K → Option ℕ
   | 0, _, _ => none
   | n + 1, j, y =>
@@ -120,7 +116,7 @@ structure Dlog where
 /-- The empty table. -/
 def Dlog.empty : Dlog := ⟨∅, ∅, 0, 1⟩
 
-/-- Cover the multiples of `64` up to `n` (`GPow::grow_to`). -/
+/-- Cover the multiples of `64` up to `n`. -/
 def Dlog.grow (D : Dlog) (n : ℕ) : Dlog :=
   if D.cover ≤ n then
     let ⟨noted, coarse, cover, top⟩ := D
@@ -128,13 +124,13 @@ def Dlog.grow (D : Dlog) (n : ℕ) : Dlog :=
     ⟨noted, fill (g ^ 64) 64 m cover top coarse, cover + 64 * m, g ^ (cover + 64 * m)⟩
   else D
 
-/-- Announce `k` (`GPow::note`). -/
+/-- Announce `k`: record it as the exponent of `g^k`. -/
 def Dlog.note (D : Dlog) (k : ℕ) : Dlog :=
   let ⟨noted, coarse, cover, top⟩ := D
   ⟨noted.insert (g ^ k).lane k, coarse, cover, top⟩
 
 /-- The `k < bound` with `g^k = x`: announced, or within `64` above a covered multiple of `64`,
-or by a bounded discrete logarithm; announced once found (`GPow::log_below`). -/
+or by a bounded discrete logarithm; announced once found. -/
 def Dlog.log (D : Dlog) (x : K) (bound : ℕ) : Option ℕ × Dlog :=
   match D.noted[x.lane]? with
   | some k => (if k < bound then some k else none, D)
@@ -145,14 +141,14 @@ def Dlog.log (D : Dlog) (x : K) (bound : ℕ) : Option ℕ × Dlog :=
 
 /-! ## The advice -/
 
-/-- Where a hint's run of cells starts (`BitsDest`). -/
+/-- Where a hint's run of cells starts. -/
 inductive BitsDest where
   /-- Frame cells `fp + base + k`. -/
   | stack (base : ℕ)
   /-- Heap cells from the pointer at `fp + ptr`. -/
   | heap (ptr : ℕ)
 
-/-- A hint (`RHint`, `crates/isa/src/lib.rs`), its offsets relative to `fp`. -/
+/-- A hint, its offsets relative to `fp`. -/
 inductive Hint where
   /-- Announce `fp + offset`'s address (no effect on the run). -/
   | frameAddress (offset : ℕ)
@@ -200,7 +196,7 @@ structure Advice where
   hints : List (ℕ × List Hint)
   streams : List (String × List (List E))
 
-/-! ## Faults (`Fault`, `execute.rs`) -/
+/-! ## Faults -/
 
 /-- Why a run has no execution. -/
 inductive Fault where
@@ -245,10 +241,10 @@ def Mem.get (m : Mem) (c : ℕ) : Option E :=
 /-- Whether cell `c` is written. -/
 def Mem.written (m : Mem) (c : ℕ) : Bool := (m.get c).isSome
 
-/-- A hint's read: an unwritten cell reads as zero (`Mem::get`). -/
+/-- A hint's read: an unwritten cell reads as zero. -/
 def Mem.peek (m : Mem) (c : ℕ) : E := (m.get c).getD 0
 
-/-- Cover cell `c` (`Mem::ensure`). -/
+/-- Cover cell `c`: count it in `used`. -/
 def Mem.ensure (m : Mem) (c : ℕ) : Mem := { m with used := max m.used (c + 1) }
 
 /-- Set cell `c`, growing the array. -/
@@ -258,8 +254,8 @@ def Mem.setCell (m : Mem) (c : ℕ) (x : Cell) : Mem :=
     else cells ++ Array.replicate (max (c + 1) (2 * cells.size) - cells.size) .free
   ⟨cells.set! c x, vals, members, links, used⟩
 
-/-- Write `v` to cell `c`, once (`Mem::put`): a written cell must hold `v`; a cell in a class
-writes the class. -/
+/-- Write `v` to cell `c`, once: a written cell must hold `v`; a cell in a class writes the
+class. -/
 def Mem.put (m : Mem) (c : ℕ) (v : E) : Except Fault Mem :=
   let m := m.ensure c
   match m.cells[c]? with
@@ -272,7 +268,7 @@ def Mem.put (m : Mem) (c : ℕ) (v : E) : Except Fault Mem :=
       pure ⟨cells, vals.set! k (some v), members, links, used⟩
   | _ => pure (m.setCell c (.lit v))
 
-/-- An instruction's read: a written cell's value (`Mem::read`). -/
+/-- An instruction's read: a written cell's value. -/
 def Mem.read (m : Mem) (c : ℕ) : Except Fault E :=
   match m.get c with
   | some v => pure v
@@ -292,7 +288,7 @@ def Mem.join (m : Mem) (c i : ℕ) : Mem :=
   let ⟨cells, vals, members, links, used⟩ := m.setCell c (.cls i)
   ⟨cells, vals, members.modify i (·.push c), links, used⟩
 
-/-- Link the unwritten cells `a` and `b` (`Mem::link`), the smaller class into the larger. -/
+/-- Link the unwritten cells `a` and `b`, the smaller class into the larger. -/
 def Mem.link (m : Mem) (a b : ℕ) : Mem :=
   let ⟨cells, vals, members, links, used⟩ := m
   let m : Mem := ⟨cells, vals, members, links.push (a, b), max used (max a b + 1)⟩
@@ -351,19 +347,19 @@ structure St where
   cursor : Std.HashMap String ℕ
   steps : ℕ
 
-/-- Cell `base + off`, if below `maxCells` (`cell_at`). -/
+/-- Cell `base + off`, if below `maxCells`. -/
 def cellAt (base off : ℕ) : Except Fault ℕ :=
   if base + off < maxCells then pure (base + off) else throw .outOfMemory
 
-/-- The first of the `len` cells from `base + off`, if they lie below `maxCells` (`run_at`). -/
+/-- The first of the `len` cells from `base + off`, if they lie below `maxCells`. -/
 def runAt (base off len : ℕ) : Except Fault ℕ :=
   if base + off + len ≤ maxCells then pure (base + off) else throw .outOfMemory
 
-/-- A word in `K`, or `NotInK`. -/
+/-- A word in `K`, or `notInK`. -/
 def inK (what : String) (v : E) : Except Fault K :=
   if v.limb 1 = 0 then pure (v.limb 0) else throw (.notInK what v)
 
-/-- A word as the integer `limb 0 + 2^64 · limb 1` (`u128::from`). -/
+/-- A word as the integer `limb 0 + 2^64 · limb 1`. -/
 def wordNat (v : E) : ℕ := (v.limb 0).lane.toNat + 2 ^ 64 * (v.limb 1).lane.toNat
 
 /-- `0` or `1` as a word. -/
@@ -393,8 +389,7 @@ def Mem.empty : Mem := ⟨#[], #[], #[], #[], 0⟩
 
 /-- The cell a `DEREF` through pointer `p` reads at offset `o`: the `a < maxCells` with
 `g^a = p · g^o`, unique since logarithms below `maxCells` are. It is `b + o` when `p = g^b` with
-`b + o < maxCells` (an allocation notes `b`), else the product's logarithm (`execute.rs`,
-`Op::Deref`). -/
+`b + o < maxCells` (an allocation notes `b`), else the product's logarithm. -/
 def St.derefCell (s : St) (p : K) (o : ℕ) (fault : Fault) : Except Fault (ℕ × St) :=
   match s.log p maxCells with
   | (some b, s') => if b + o < maxCells then pure (b + o, s') else s'.logOr (p * g ^ o) maxCells fault
@@ -404,12 +399,12 @@ def St.derefCell (s : St) (p : K) (o : ℕ) (fault : Fault) : Except Fault (ℕ 
 def putRun (b : ℕ) (vs : List E) (m : Mem) : Except Fault Mem :=
   vs.zipIdx.foldlM (fun m (v, k) ↦ m.put (b + k) v) m
 
-/-- The base of a heap run: the exponent of the pointer at cell `c` (`heap_base`). -/
+/-- The base of a heap run: the exponent of the pointer at cell `c`. -/
 def heapBase (s : St) (c : ℕ) (what : String) : Except Fault (ℕ × St) := do
   let p ← inK what (s.mem.peek c)
   s.logOr p maxCells (.notAGPower what p)
 
-/-- Where a hint's run of `len` cells starts (`bits_base`). -/
+/-- Where a hint's run of `len` cells starts. -/
 def bitsBase (s : St) (d : BitsDest) (len : ℕ) (what : String) : Except Fault (ℕ × St) :=
   match d with
   | .stack base => return (← runAt s.fp base len, s)
@@ -435,7 +430,7 @@ def allocate (s : St) (ptr size : ℕ) : Except Fault St := do
   let s := { s with dl := .empty }
   pure { s with nextFree := next, dl := (dl.grow next).note base }
 
-/-- Pop stream `name`'s next entry, of `len` words (`Stream::pop`). -/
+/-- Pop stream `name`'s next entry, of `len` words. -/
 def pop (C : Ctx) (s : St) (name : String) (len : ℕ) : Except Fault (List E × St) := do
   let some entries := C.streams[name]? | throw (.witness s!"no witness stream `{name}`")
   let i := s.cursor.getD name 0
@@ -520,7 +515,7 @@ def runHint (C : Ctx) (s : St) : Hint → Except Fault St
     let d ← cellAt s.fp dst
     s.withMem (·.put d (if v = 0 then 0 else v⁻¹))
 
-/-- Execute an instruction (`execute.rs`'s opcode arms). -/
+/-- Execute an instruction: fill the cells its relation determines, then check it. -/
 def runOp (C : Ctx) (s : St) : Op → Except Fault St
   | .xor a b c => do
     let (ca, cb, cc) := (← cellAt s.fp a, ← cellAt s.fp b, ← cellAt s.fp c)
@@ -582,8 +577,8 @@ def runOp (C : Ctx) (s : St) : Op → Except Fault St
       return (cells ++ outs).foldl Mem.ensure m
     pure { s with pc := s.pc + 1 }
 
-/-- One step: the hints at `pc`, then its instruction. The fetch cannot fail, since `loop` steps only
-at a `pc` within the program; it stands for the Rust's bounds-checked `program.prog[pc]`. -/
+/-- One step: the hints at `pc`, then its instruction. The fetch cannot fail, since `loop` steps
+only at a `pc` within the program. -/
 def step (C : Ctx) (s : St) : Except (ℕ × Fault) St := do
   let pc := s.pc
   let s ← ((C.hints[pc]?.getD []).foldlM (runHint C) s).mapError (pc, ·)
@@ -615,8 +610,8 @@ def Mem.image (m : Mem) : (κ : ℕ) × MemoryImage κ :=
   ⟨Nat.log2 m.used.nextPowerOfTwo, fun i ↦ m.peek i.val⟩
 
 /-- **The executor**: run `prog` on `input` with `adv`; the execution, or the `pc` and fault it
-failed at. The public input's writes to the empty memory cannot fail; they are checked as the
-Rust's `m.put` is. -/
+failed at. The public input's writes to the empty memory cannot fail; they are checked as any
+write is. -/
 def execute (prog : LeanIsaProgram) (input : PublicInput) (adv : Advice) :
     Except (ℕ × Fault) (Execution prog) := do
   let C ← Ctx.of prog adv

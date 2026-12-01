@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.WotsComplete
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # The arms, complete

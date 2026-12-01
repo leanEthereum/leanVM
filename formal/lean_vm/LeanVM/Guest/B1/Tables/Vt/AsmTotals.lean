@@ -7,9 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.B1.Tables.Vt.SpecTotals
+public import LeanVM.Guest.B1.Tables.Vt.SelsAll
 
 /-!
 # The totals

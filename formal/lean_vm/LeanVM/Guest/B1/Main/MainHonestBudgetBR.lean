@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Main.MainHonestBudgetB
 public import LeanVM.Guest.B1.Main.MainPopsKids
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `main` on an honest run, within its words, with its callees' pops
@@ -25,15 +26,15 @@ open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTB CompleteAtDTBR Returns)
 @[expose] public section
 
 /-- **`main`'s callees' predicates for the budget, with their pops.** -/
-def mainPredsHP (fs : String → ℕ) (SB SK : String → ℕ) (Bv : ℕ → ℕ) (Pvs : ℕ → Tree → Prop) (s : NodeStatement)
+def mainPredsHP (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bv : ℕ → ℕ) (Pvs : ℕ → Tree → Prop) (s : NodeStatement)
     (w : NodeWitness) (q : MainPops) : MainPredsR :=
   ((mainPredsH s w (hDvNH w) Pvs).withTotal fs (mainBsH fs SB SK Bv s w)).withPops q
 
-variable (fs : String → ℕ) (cert : String → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- **A tree predicate whose valid trees of `f` pop `ps rd`** on the memories the callee serves, the pops added to it. -/
-theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.withPopsN {fs : String → ℕ} {cert : String → V → ℕ} {k : ℕ} {f : String}
+theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.withPopsN {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}
     {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {B : ℕ} {ps : Reader → List Pop}
     {T : Reader → Tree → Prop} (h : CompleteAtDTBR fs cert k f Lin args Out T B)
     (hp : ∀ rd, LowDef k rd → MemL rd Lin → ∀ t rets, t.name = f → t.Valid coreProgram rd args rets → T rd t →
@@ -46,53 +47,53 @@ theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.withPopsN {fs : String → ℕ} {c
 
 /-- **Route S**: every valid tree of `main_loop0`, `main_loop1` at `main`'s arguments, on a memory holding `main`'s words, pops `q`'s entries. -/
 structure MainPopsS (q : MainPops) : Prop where
-  l1 : (hm fs fp seed s w).nxd ≠ 0 → ∀ rd, LowDef 20 rd → B1.Main.MemL rd (hLmain fs fp seed s w) →
-    ∀ (t : Tree) rets, t.name = name% «main_loop0» → t.Valid coreProgram rd
-      [1, gen ^ (hm fs fp seed s w).nxd, (hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx] rets →
+  l1 : (hm fs fp iv s w).nxd ≠ 0 → ∀ rd, LowDef 20 rd → B1.Main.MemL rd (hLmain fs fp iv s w) →
+    ∀ (t : Tree) rets, t.name = fn_idx% «main_loop0» → t.Valid coreProgram rd
+      [1, gen ^ (hm fs fp iv s w).nxd, (hm fs fp iv s w).a77, gen ^ (hm fs fp iv s w).nlx] rets →
       t.pops coreProgram rd = q.p0 rd
-  l2 : (hm fs fp seed s w).nsd ≠ 0 → ∀ rd, LowDef 20 rd → B1.Main.MemL rd (hLmain fs fp seed s w) →
-    ∀ (t : Tree) rets, t.name = name% «main_loop1» → t.Valid coreProgram rd
-      [1, gen ^ (hm fs fp seed s w).nsd, (hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls] rets →
+  l2 : (hm fs fp iv s w).nsd ≠ 0 → ∀ rd, LowDef 20 rd → B1.Main.MemL rd (hLmain fs fp iv s w) →
+    ∀ (t : Tree) rets, t.name = fn_idx% «main_loop1» → t.Valid coreProgram rd
+      [1, gen ^ (hm fs fp iv s w).nsd, (hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls] rets →
       t.pops coreProgram rd = q.p1 rd
 
 /-- **Route R**: the claim lists' digests, `main_loop2`, `main_loop3`, `da_verify`, the children's loop and
 `aggregate_claims` within their bounds by trees of `p`'s predicates (`MainGoalsTBR`'s fields). -/
-structure MainGoalsRR (SK : String → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
-  clx : CompleteAtDTBR fs cert 23 "claim_list_digest" (hLmain fs fp seed s w)
-    [(hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx]
-    (Returns (B1.Digest.digestCells (hm fs fp seed s w).xd)) p.Px b.Bx
-  cls : CompleteAtDTBR fs cert 23 "claim_list_digest" (hLmain fs fp seed s w)
-    [(hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls]
-    (Returns (B1.Digest.digestCells (hm fs fp seed s w).sd)) p.Ps b.Bs
-  l3 : (hm fs fp seed s w).nrx ≠ 0 →
-    CompleteAtDTBR fs cert 23 name% «main_loop2» (hLmain fs fp seed s w)
-      ([1, gen ^ (hm fs fp seed s w).nrx, gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
-        (hm fs fp seed s w).a117, (hm fs fp seed s w).a77] ++ lxTagWords) (Returns []) p.P2
-      ((hm fs fp seed s w).nrx * iterK fs SK name% «main_loop2» + fs name% «main_loop2»)
-  l4 : (hm fs fp seed s w).nrs ≠ 0 →
-    CompleteAtDTBR fs cert 23 name% «main_loop3» (hLmain fs fp seed s w)
-      [1, gen ^ (hm fs fp seed s w).nrs, gen ^ ((hm fs fp seed s w).nls + (hm fs fp seed s w).nsd),
-        (hm fs fp seed s w).a117 * gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
-        gen ^ (hm fs fp seed s w).nrx, (hm fs fp seed s w).a80, (hm fs fp seed s w).a119] (Returns []) p.P3
-      ((hm fs fp seed s w).nrs * iterK fs SK name% «main_loop3» + fs name% «main_loop3»)
-  dv : (hm fs fp seed s w).nd = 1 →
-    CompleteAtDTBR fs cert 20 "da_verify" (hLmain fs fp seed s w) [(hm fs fp seed s w).a119]
-      (Returns (hm fs fp seed s w).daR) p.Pd b.Bd
-  l5 : (hm fs fp seed s w).nc ≠ 0 →
-    CompleteAtDTBR fs cert 23 name% «main_loop4» (hLmain fs fp seed s w)
-      [1, gen ^ (hm fs fp seed s w).nc, (hm fs fp seed s w).a409, (hm fs fp seed s w).a77,
-        (hm fs fp seed s w).a117, gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
-        (hm fs fp seed s w).a80,
-        (hm fs fp seed s w).a117 * gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
-        gen ^ ((hm fs fp seed s w).nls + (hm fs fp seed s w).nsd),
-        (hm fs fp seed s w).a406, (hm fs fp seed s w).aDa,
-        (digestHalves (hm fs fp seed s w).seed).1, (digestHalves (hm fs fp seed s w).seed).2,
-        (hm fs fp seed s w).a394, (hm fs fp seed s w).et, (hm fs fp seed s w).a400] (Returns []) p.P5 b.B5
-  ag : (hm fs fp seed s w).nc ≠ 0 →
-    CompleteAtDTBR fs cert 20 "aggregate_claims" (hLmain fs fp seed s w)
-      [gen ^ (hm fs fp seed s w).nc, (hm fs fp seed s w).a394, (hm fs fp seed s w).a400,
-        (hm fs fp seed s w).a406, (hm fs fp seed s w).a417,
-          (hm fs fp seed s w).et * word 133823759239872512 0] (Returns []) p.Pa b.Ba
+structure MainGoalsRR (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
+  clx : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
+    [(hm fs fp iv s w).a77, gen ^ (hm fs fp iv s w).nlx]
+    (Returns (digestCells (hm fs fp iv s w).xd)) p.Px b.Bx
+  cls : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
+    [(hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls]
+    (Returns (digestCells (hm fs fp iv s w).sd)) p.Ps b.Bs
+  l3 : (hm fs fp iv s w).nrx ≠ 0 →
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop2» (hLmain fs fp iv s w)
+      ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+        (hm fs fp iv s w).a117, (hm fs fp iv s w).a77] ++ lxTagWords) (Returns []) p.P2
+      ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)
+  l4 : (hm fs fp iv s w).nrs ≠ 0 →
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
+      [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
+        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+        gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).a119] (Returns []) p.P3
+      ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
+  dv : (hm fs fp iv s w).nd = 1 →
+    CompleteAtDTBR fs cert 20 fn_idx% «da_verify» (hLmain fs fp iv s w) [(hm fs fp iv s w).a119]
+      (Returns (hm fs fp iv s w).daR) p.Pd b.Bd
+  l5 : (hm fs fp iv s w).nc ≠ 0 →
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
+      [1, gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a409, (hm fs fp iv s w).a77,
+        (hm fs fp iv s w).a117, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+        (hm fs fp iv s w).a80,
+        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+        gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
+        (hm fs fp iv s w).a406, (hm fs fp iv s w).aDa,
+        (digestHalves (hm fs fp iv s w).iv).1, (digestHalves (hm fs fp iv s w).iv).2,
+        (hm fs fp iv s w).a394, (hm fs fp iv s w).et, (hm fs fp iv s w).a400] (Returns []) p.P5 b.B5
+  ag : (hm fs fp iv s w).nc ≠ 0 →
+    CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
+      [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
+        (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
+          (hm fs fp iv s w).et * word 133823759239872512 0] (Returns []) p.Pa b.Ba
 
 end
 end LeanVM.Guest.B1.Main

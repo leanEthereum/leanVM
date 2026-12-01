@@ -38,7 +38,7 @@ theorem evs_pre_memK {o : Out} {es : List Ev} {e : Ev} (h : e ∈ (o.pre es).evs
     e ∈ es ∨ e ∈ o.evs := by
   rcases o with es' | ⟨es', vs⟩ | _ <;> simp_all [Out.pre, Out.evs]
 
-theorem pick_noAtomK {x : V} {args rets : List V} : ∀ (gs : List String) (j : ℕ) {a : Atom},
+theorem pick_noAtomK {x : V} {args rets : List V} : ∀ (gs : List FnId) (j : ℕ) {a : Atom},
     Ev.atom a ∉ (pick σ x args rets j gs).evs
   | [], _, a => by simp [pick, Out.evs]
   | g :: gs, j, a => by
@@ -313,7 +313,7 @@ end Visit
 
 section Fn
 
-variable {loops : Loops} {sigs : SMap (ℕ × ℕ)} {t t' : Tables} {tf : TracedFn} {pf : Placed}
+variable {loops : Loops} {sigs : FMap (ℕ × ℕ)} {t t' : Tables} {tf : TracedFn} {pf : Placed}
 
 /-- `RunIn` of a placed function's `frameAddr`. -/
 theorem placeFn_runIn (h : placeFn loops sigs t tf = .ok (pf, t')) {p : V} {run : List V}

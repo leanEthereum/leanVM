@@ -12,7 +12,7 @@ public import LeanVM.Guest.Memory.PopsNil
 public import LeanVM.Guest.B1.Whir.Commit
 public import LeanVM.Guest.B1.Whir.DataSpec
 public import LeanVM.Guest.B1.Whir.HelperAll
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `level_positions`, placed
@@ -137,7 +137,7 @@ theorem lpRow_squeeze {cap : List E} {j : ℕ} (hj : 1 ≤ j) :
 /-! ## The body -/
 
 /-- The body before its `ret`. -/
-def lpPreB (d cd : ℕ) (loop : String) : List Stmt :=
+def lpPreB (d cd : ℕ) (loop : FnId) : List Stmt :=
   [osCst 10 (gw 1), osMul 11 9 10, osMul 12 11 11, osMul 13 12 12, osMul 14 13 11,
     .atom (.hint (.allocDyn (.n 15) (.n 14)))] ⧺
     ((List.range 5).map fun i ↦ osLd (1 + i) 15 (5 + i)) ⧺
@@ -147,30 +147,30 @@ def lpPreB (d cd : ℕ) (loop : String) : List Stmt :=
     ((List.range 5).map fun i ↦ osLd (23 + i) 22 i) ⧺
     ((List.range 5).map fun i ↦ osCp (28 + i) (23 + i))
 
-theorem lpBody_pre (d cd : ℕ) (loop : String) :
+theorem lpBody_pre (d cd : ℕ) (loop : FnId) :
     lpBody d cd loop = lpPreB d cd loop ⧺ [.ret ((List.range 5).map fun i ↦ .n (28 + i))] :=
   rfl
 
-theorem lpPreB_straight (d cd : ℕ) (loop : String) :
+theorem lpPreB_straight (d cd : ℕ) (loop : FnId) :
     (lpPreB d cd loop).all Main.Stmt.straight = true := rfl
 
-theorem lpPreB_flat (d cd : ℕ) (loop : String) : (lpPreB d cd loop).all Stmt.flat = true := rfl
+theorem lpPreB_flat (d cd : ℕ) (loop : FnId) : (lpPreB d cd loop).all Stmt.flat = true := rfl
 
-theorem lpPreB_allocs (d cd : ℕ) (loop : String) :
+theorem lpPreB_allocs (d cd : ℕ) (loop : FnId) :
     (lpPreB d cd loop).filterMap Main.Stmt.allocSz = [(.n 15, .inr (.n 14))] := rfl
 
-theorem lpPreB_addrs (d cd : ℕ) (loop : String) :
+theorem lpPreB_addrs (d cd : ℕ) (loop : FnId) :
     (lpPreB d cd loop).filterMap Main.Stmt.addrS = [] := rfl
 
-theorem lpPreB_calls (d cd : ℕ) (loop : String) :
+theorem lpPreB_calls (d cd : ℕ) (loop : FnId) :
     (lpPreB d cd loop).filterMap Main.Stmt.callS =
       [(none, dqwName d cd, [.n 0, .n 6, .n 7, .n 8], []),
         (some (.n 17), loop, [.n 18, .n 9, .n 15, .n 6, .n 7, .n 8], [])] := rfl
 
-theorem lpPreB_hints (d cd : ℕ) (loop : String) :
+theorem lpPreB_hints (d cd : ℕ) (loop : FnId) :
     (lpPreB d cd loop).filterMap hintS = [.allocDyn (.n 15) (.n 14)] := rfl
 
-theorem lpPreB_loads (d cd : ℕ) (loop : String) :
+theorem lpPreB_loads (d cd : ℕ) (loop : FnId) :
     (lpPreB d cd loop).filterMap Stmt.loadS =
       ((List.range 5).map fun i ↦ ((.n 15 : V), 5 + i)) ++
         ((List.range 5).map fun i ↦ ((.n 22 : V), i)) := rfl
@@ -184,14 +184,14 @@ theorem lp_logG_gw {e : ℕ} (he : e < 2 ^ 64 - 1) : logG (gw e) = e := by
   rw [Whir.gw_eq (by unfold u128Bound; omega), logG_gen_pow he]
 
 /-- **`level_positions`' loop ends with its tail call**: it is a loop helper. -/
-theorem lpLoop_isLoop {d cd : ℕ} {loop : String} {fn : Fn} (hf : coreProgram.find? loop = some fn)
+theorem lpLoop_isLoop {d cd : ℕ} {loop : FnId} {fn : Fn} (hf : coreProgram.find? loop = some fn)
     (hb : fn.body = lpLoopBody d cd loop) : coreProgram.loop loop = true := by
-  have hn : fn.name = loop := by simpa using List.find?_some hf
+  have hn : fn.id = loop := by simpa using List.find?_some hf
   rw [Program.loop_of_find? hf, Fn.loop, hb, hn]
   simp [lpLoopBody, sqLoopBody, osLoopTail, List.reverse_append]
 
 /-- **`level_positions` ends with its returns**: it is no loop helper. -/
-theorem lp_notLoop {d cd : ℕ} {name loop : String} {fn : Fn} (hf : coreProgram.find? name = some fn)
+theorem lp_notLoop {d cd : ℕ} {name loop : FnId} {fn : Fn} (hf : coreProgram.find? name = some fn)
     (hb : fn.body = lpBody d cd loop) : coreProgram.loop name = false := by
   rw [Program.loop_of_find? hf, Fn.loop, hb]
   simp [lpBody, List.reverse_append]
@@ -200,7 +200,7 @@ theorem lp_notLoop {d cd : ℕ} {name loop : String} {fn : Fn} (hf : coreProgram
 
 /-- **`level_positions` at one specialization, placed at `fp`, exact**: by a tree popping nothing whose every node is
 exact on the memory. -/
-theorem lp_placedE (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) {name loop : String}
+theorem lp_placedE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {name loop : FnId}
     {S d cd : ℕ} (hlp : FnIs name (osParams 10) (lpBody d cd loop))
     (hl : FnIs loop (osParams 6) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
     (hpw : digitsVal (osPowDigits (128 / d)) 1 = 128 / d)
@@ -356,7 +356,7 @@ theorem lp_placedE (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ
     exact List.Pairwise.perm hc List.perm_middle.symm fun h => Or.symm h
   have hLin : MemL rd Lin := fun q hq => hL q (List.mem_append_right _ hq)
   have hE : ReadsAt rd sqz W :=
-    hL _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
+    hL (_, _) (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
   have hLk : MemL rd Lk := fun q hq => by
     rcases List.mem_cons.mp hq with rfl | hq
     · exact hE
@@ -464,7 +464,7 @@ theorem lp_placedE (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ
   exact hrel
 
 /-- **`level_positions` at one specialization, placed at `fp`** (`lp_placedE`). -/
-theorem lp_placed (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) {name loop : String}
+theorem lp_placed (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {name loop : FnId}
     {S d cd : ℕ} (hlp : FnIs name (osParams 10) (lpBody d cd loop))
     (hl : FnIs loop (osParams 6) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
     (hpw : digitsVal (osPowDigits (128 / d)) 1 = 128 / d)

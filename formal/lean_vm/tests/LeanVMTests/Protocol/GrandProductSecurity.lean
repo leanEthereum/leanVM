@@ -1,6 +1,6 @@
 import LeanVM.Protocol.ToArkLib.GrandProductSecurity
 import LeanVM.Protocol.ToArkLib.Oracles
-import LeanVM.Protocol.Spine.Errors
+import LeanVM.Protocol.Spine.Slots
 import LeanVMTests.Protocol.GrandProduct
 
 /-!

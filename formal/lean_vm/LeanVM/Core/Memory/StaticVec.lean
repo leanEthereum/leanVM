@@ -22,7 +22,7 @@ arithmetic done coordinate by coordinate. Coordinate `i` of a vector certificate
 
 namespace LeanVM.Core.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
@@ -128,7 +128,7 @@ def transBV (ρ : Env) (ps : List V) (args : List V) (pre : List (ℕ × ℕ)) (
     (Option.addAccV (sumBV (termBV ρ ps args) b.cs) (sumBV (preBV ρ ps args) pre))
 
 /-- `siteB` by coordinate, not counting words. -/
-def siteBV (cert : String → CertV) (ρ : Env) (ps : List V) (g : String) (args : List V) :
+def siteBV (cert : FnId → CertV) (ρ : Env) (ps : List V) (g : FnId) (args : List V) :
     Option AccV :=
   match cert g with
   | .none => none
@@ -158,7 +158,7 @@ def siteBV (cert : String → CertV) (ρ : Env) (ps : List V) (g : String) (args
 
 /-- The constants after an atom, not counting words (`atomB false`). -/
 def envAtom (ks : List (V × ℕ)) (ρ : Env × BEnv) : Atom → Env × BEnv
-  | .const v w => match lookupV v ks with
+  | .const v w => match lookupK v ks with
       | some e => if constOk w e then ((v, e) :: ρ.1, ρ.2) else ρ
       | none => ρ
   | .copy d s => match lookupV s ρ.1 with
@@ -168,7 +168,7 @@ def envAtom (ks : List (V × ℕ)) (ρ : Env × BEnv) : Atom → Env × BEnv
   | _ => ρ
 
 /-- `siteBL` by coordinate, not counting words. -/
-def siteBVL (cert : String → CertV) (ρ : Env) (ps : List V) (g : String) (args : List V) (a0 k : ℕ) :
+def siteBVL (cert : FnId → CertV) (ρ : Env) (ps : List V) (g : FnId) (args : List V) (a0 k : ℕ) :
     Option AccV :=
   match cert g, args[0]?, args[1]? with
   | .loop none pre b _, some v0, some v1 =>
@@ -188,7 +188,7 @@ def siteBVL (cert : String → CertV) (ρ : Env) (ps : List V) (g : String) (arg
   | _, _, _ => none
 
 /-- `siteBC` by coordinate, not counting words. -/
-def siteBVC (cert : String → CertV) (ρ : Env × BEnv) (ps : List V) (c : V) (g : String) (args : List V) :
+def siteBVC (cert : FnId → CertV) (ρ : Env × BEnv) (ps : List V) (c : V) (g : FnId) (args : List V) :
     Option AccV :=
   match guardB ρ.2 c with
   | some (a0, k) => match siteBVL cert ρ.1 ps g args a0 k with
@@ -196,13 +196,77 @@ def siteBVC (cert : String → CertV) (ρ : Env × BEnv) (ps : List V) (c : V) (
     | none => siteBV cert ρ.1 ps g args
   | none => siteBV cert ρ.1 ps g args
 
+/-- `Vec.add` on the recursor. -/
+noncomputable def vaddK (a : Vec) : Vec → Vec :=
+  List.rec (motive := fun _ => Vec → Vec) (fun b => b)
+    (fun x xs ih b => List.casesOn (motive := fun _ => Vec) b (x :: xs) fun y ys => Nat.add x y :: ih ys) a
+
+/-- `Vec.max` on the recursor. -/
+noncomputable def vmaxK (a : Vec) : Vec → Vec :=
+  List.rec (motive := fun _ => Vec → Vec) (fun b => b)
+    (fun x xs ih b => List.casesOn (motive := fun _ => Vec) b (x :: xs) fun y ys => maxK x y :: ih ys) a
+
+theorem vaddK_eq : ∀ a b : Vec, vaddK a b = a.add b
+  | [], _ => rfl
+  | _ :: _, [] => rfl
+  | x :: a, y :: b => congrArg (Nat.add x y :: ·) (vaddK_eq a b)
+
+theorem vmaxK_eq : ∀ a b : Vec, vmaxK a b = a.max b
+  | [], _ => rfl
+  | _ :: _, [] => rfl
+  | x :: a, y :: b => by
+      show maxK x y :: vmaxK a b = _
+      rw [maxK_eq, vmaxK_eq a b]; rfl
+
+/-- `AccV.add`, for the kernel. -/
+noncomputable def AccV.addK (a b : AccV) : AccV :=
+  Prod.casesOn a fun a1 a2 => Prod.casesOn b fun b1 b2 => AffV.casesOn a1 fun c cs => AffV.casesOn b1 fun c' cs' =>
+    (⟨vaddK c c', appR cs cs'⟩, appR a2 b2)
+
+/-- `AccV.join`, for the kernel. -/
+noncomputable def AccV.joinK (a b : AccV) : AccV :=
+  Prod.casesOn a fun a1 a2 => Prod.casesOn b fun b1 b2 => AffV.casesOn a1 fun c cs => AffV.casesOn b1 fun c' cs' =>
+    (⟨vmaxK c c', appR cs cs'⟩, appR a2 b2)
+
+/-- `Option.addAccV`, for the kernel. -/
+noncomputable def Option.addAccVK (x y : Option AccV) : Option AccV :=
+  Option.rec none (fun a => Option.rec none (fun b => some (AccV.addK a b)) y) x
+
+/-- `Option.maxAccV`, for the kernel. -/
+noncomputable def Option.maxAccVK (x y : Option AccV) : Option AccV :=
+  Option.rec none (fun a => Option.rec none (fun b => some (AccV.joinK a b)) y) x
+
+theorem AccV.addK_eq' (a b : AccV) : AccV.addK a b = a.add b := by
+  obtain ⟨⟨c, cs⟩, p⟩ := a; obtain ⟨⟨c', cs'⟩, p'⟩ := b
+  simp [AccV.addK, AccV.add, AffV.add, appR_eq, vaddK_eq]
+
+theorem AccV.addK_eq : AccV.addK = AccV.add := funext fun a => funext (AccV.addK_eq' a)
+
+theorem Option.addAccVK_eq (x y : Option AccV) : Option.addAccVK x y = Option.addAccV x y := by
+  rcases x with _ | a <;> rcases y with _ | b <;> simp [Option.addAccVK, Option.addAccV, AccV.addK_eq']
+
+theorem Option.maxAccVK_eq (x y : Option AccV) : Option.maxAccVK x y = Option.maxAccV x y := by
+  rcases x with _ | ⟨⟨c, cs⟩, p⟩ <;> rcases y with _ | ⟨⟨c', cs'⟩, p'⟩ <;>
+    simp [Option.maxAccVK, Option.maxAccV, AccV.joinK, AccV.join, vmaxK_eq, appR_eq]
+
+theorem consKV_eq (hs : Option (AccV × Option (Env × BEnv))) (hss : Env × BEnv → Option AccV) :
+    consK AccV.addK hs hss = match hs with
+      | none => none
+      | some (r, some ρ') => Option.addAccV (some r) (hss ρ')
+      | some (r, none) => some r := by
+  rcases hs with _ | ⟨r, _ | ρ'⟩
+  · rfl
+  · rfl
+  · show Option.rec none (fun b => some (AccV.addK r b)) (hss ρ') = Option.addAccV (some r) (hss ρ')
+    cases hss ρ' <;> simp [Option.addAccV, AccV.addK_eq']
+
 /-- **`stmtR` by coordinate**, not counting words. -/
-noncomputable def stmtRV (cert : String → CertV) (ks : List (V × ℕ)) (ps : List V) (self : String) :
+noncomputable def stmtRV (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : List V) (self : FnId) :
     Stmt → Env × BEnv → Option (AccV × Option (Env × BEnv)) :=
   @Stmt.rec (fun _ => Env × BEnv → Option (AccV × Option (Env × BEnv))) (fun _ => Env × BEnv → Option AccV)
     (fun _ => Env × BEnv → Option AccV)
     (fun a ρ => some (AccV.zero, some (envAtom ks ρ a)))
-    (fun _ _ _ hz hn ρ => (Option.maxAccV (hz ρ) (hn ρ)).map fun r => (r, some ρ))
+    (fun _ _ _ hz hn ρ => (Option.maxAccVK (hz ρ) (hn ρ)).map fun r => (r, some ρ))
     (fun _ _ ha ρ => (ha ρ).map fun r => (r, some ρ))
     (fun g args _ ρ => (siteBV cert ρ.1 ps g args).map fun r => (r, some ρ))
     (fun c g args ρ => if g = self then none
@@ -210,20 +274,17 @@ noncomputable def stmtRV (cert : String → CertV) (ks : List (V × ℕ)) (ps : 
     (fun _ gs args _ ρ => (maxBV (fun g => siteBV cert ρ.1 ps g args) gs).map fun r => (r, some ρ))
     (fun _ _ => some (AccV.zero, none))
     (fun _ => some AccV.zero)
-    (fun _ _ hs hss ρ => match hs ρ with
-      | none => none
-      | some (r, some ρ') => Option.addAccV (some r) (hss ρ')
-      | some (r, none) => some r)
+    (fun _ _ hs hss ρ => consK AccV.addK (hs ρ) hss)
     (fun _ => some AccV.zero)
-    (fun _ _ ha has ρ => Option.maxAccV (ha ρ) (has ρ))
+    (fun _ _ ha has ρ => Option.maxAccVK (ha ρ) (has ρ))
 
 /-- `stmtRV` of a block. -/
-noncomputable def blockRV (cert : String → CertV) (ks : List (V × ℕ)) (ps : List V) (self : String) :
+noncomputable def blockRV (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : List V) (self : FnId) :
     List Stmt → Env × BEnv → Option AccV :=
   @Stmt.rec_1 (fun _ => Env × BEnv → Option (AccV × Option (Env × BEnv))) (fun _ => Env × BEnv → Option AccV)
     (fun _ => Env × BEnv → Option AccV)
     (fun a ρ => some (AccV.zero, some (envAtom ks ρ a)))
-    (fun _ _ _ hz hn ρ => (Option.maxAccV (hz ρ) (hn ρ)).map fun r => (r, some ρ))
+    (fun _ _ _ hz hn ρ => (Option.maxAccVK (hz ρ) (hn ρ)).map fun r => (r, some ρ))
     (fun _ _ ha ρ => (ha ρ).map fun r => (r, some ρ))
     (fun g args _ ρ => (siteBV cert ρ.1 ps g args).map fun r => (r, some ρ))
     (fun c g args ρ => if g = self then none
@@ -231,20 +292,17 @@ noncomputable def blockRV (cert : String → CertV) (ks : List (V × ℕ)) (ps :
     (fun _ gs args _ ρ => (maxBV (fun g => siteBV cert ρ.1 ps g args) gs).map fun r => (r, some ρ))
     (fun _ _ => some (AccV.zero, none))
     (fun _ => some AccV.zero)
-    (fun _ _ hs hss ρ => match hs ρ with
-      | none => none
-      | some (r, some ρ') => Option.addAccV (some r) (hss ρ')
-      | some (r, none) => some r)
+    (fun _ _ hs hss ρ => consK AccV.addK (hs ρ) hss)
     (fun _ => some AccV.zero)
-    (fun _ _ ha has ρ => Option.maxAccV (ha ρ) (has ρ))
+    (fun _ _ ha has ρ => Option.maxAccVK (ha ρ) (has ρ))
 
 /-- `stmtRV` of arms. -/
-noncomputable def armsRV (cert : String → CertV) (ks : List (V × ℕ)) (ps : List V) (self : String) :
+noncomputable def armsRV (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : List V) (self : FnId) :
     List (List Stmt) → Env × BEnv → Option AccV :=
   @Stmt.rec_2 (fun _ => Env × BEnv → Option (AccV × Option (Env × BEnv))) (fun _ => Env × BEnv → Option AccV)
     (fun _ => Env × BEnv → Option AccV)
     (fun a ρ => some (AccV.zero, some (envAtom ks ρ a)))
-    (fun _ _ _ hz hn ρ => (Option.maxAccV (hz ρ) (hn ρ)).map fun r => (r, some ρ))
+    (fun _ _ _ hz hn ρ => (Option.maxAccVK (hz ρ) (hn ρ)).map fun r => (r, some ρ))
     (fun _ _ ha ρ => (ha ρ).map fun r => (r, some ρ))
     (fun g args _ ρ => (siteBV cert ρ.1 ps g args).map fun r => (r, some ρ))
     (fun c g args ρ => if g = self then none
@@ -252,29 +310,26 @@ noncomputable def armsRV (cert : String → CertV) (ks : List (V × ℕ)) (ps : 
     (fun _ gs args _ ρ => (maxBV (fun g => siteBV cert ρ.1 ps g args) gs).map fun r => (r, some ρ))
     (fun _ _ => some (AccV.zero, none))
     (fun _ => some AccV.zero)
-    (fun _ _ hs hss ρ => match hs ρ with
-      | none => none
-      | some (r, some ρ') => Option.addAccV (some r) (hss ρ')
-      | some (r, none) => some r)
+    (fun _ _ hs hss ρ => consK AccV.addK (hs ρ) hss)
     (fun _ => some AccV.zero)
-    (fun _ _ ha has ρ => Option.maxAccV (ha ρ) (has ρ))
+    (fun _ _ ha has ρ => Option.maxAccVK (ha ρ) (has ρ))
 
 /-- A `stat` vector certificate's check of a body of `fn`. -/
-noncomputable def statBV (look : String → CertV) (pre : List (ℕ × ℕ)) (b : AffV) (ks : List (V × ℕ)) (w : Vec) (fn : Fn)
+noncomputable def statBV (look : FnId → CertV) (pre : List (ℕ × ℕ)) (b : AffV) (ks : List (V × ℕ)) (w : Vec) (fn : Fn)
     (body : List Stmt) : Bool :=
-  match blockRV look ks fn.params fn.name body ([], []) with
+  match blockRV look ks fn.params fn.id body ([], []) with
   | some r => AffV.leB ⟨w.add r.1.c, r.1.cs⟩ b && r.2.all (· ∈ pre)
   | none => false
 
 /-- **The check of a function by coordinate** against its vector certificate `own`, its frame
 weighing `w`, its callees' certificates by `look`. -/
-noncomputable def chkFnV (look : String → CertV) (own : CertV) (w : Vec) (fn : Fn) : Bool :=
+noncomputable def chkFnV (look : FnId → CertV) (own : CertV) (w : Vec) (fn : Fn) : Bool :=
   match own with
   | .none => true
   | .stat pre b ks => statBV look pre b ks w fn fn.body || selSplit fn.body (statBV look pre b ks w fn)
   | .loop endc pre b ks =>
       match loopShape fn endc with
-      | some pre' => match blockRV look ks fn.params fn.name pre' ([], []) with
+      | some pre' => match blockRV look ks fn.params fn.id pre' ([], []) with
         | some r => AffV.leB ⟨w.add r.1.c, r.1.cs⟩ b && r.2.all (· ∈ pre) &&
             b.cs.all (·.1 ≠ 0) && pre.all (·.1 ≠ 0)
         | none => false

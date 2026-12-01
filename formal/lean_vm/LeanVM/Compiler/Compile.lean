@@ -29,7 +29,7 @@ open LeanVM.Core
 
 /-- The jump tables hold what was written: every slot an arm filled names that arm, and every
 slot of a shared table its callee. A slot written twice fails here. -/
-def slotsHold (slots : Array KVal) (fills : List Fill) (shared : List (List String × Nat)) :
+def slotsHold (slots : Array KVal) (fills : List Fill) (shared : List (List FnId × Nat)) :
     Bool :=
   (fills.all fun x => decide (slots[x.1]? = some x.2)) &&
     shared.all fun p => p.1.zipIdx.all fun x => decide (slots[p.2 + x.2]? = some (.entry x.1))

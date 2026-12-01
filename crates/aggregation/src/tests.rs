@@ -104,6 +104,7 @@ fn guest_snippet(name: &str) -> Program {
         "column_selectors",
         "da_membership",
         "grind_check",
+        "level_residual_slow",
         "list_split"
     );
     Program::__from_text(text).unwrap_or_else(|e| panic!("snippets/{name}.txt: {e}"))
@@ -132,7 +133,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (2, "9fdd86420672c445aee95a9e844e6a084de15d341a45a928371d30cd641f28fa"),
+        (2, "1e2ebbeb81707552d1105b08c67fb663d162bfb4b416a03b39f8f93b375dc5dc"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -472,6 +473,32 @@ fn grind_check_reads_the_low_bits() {
     }
 }
 
+/// No honest proof has a zero challenge, so `level_residual_slow`, the sum for a level with one, never runs on a real
+/// opening: this pins it to the factored sum `level_residual` takes on the same level, lam^(n+2) prod_t b_t times the
+/// chain, for runtime query counts n = RES_BATCH b + r.
+#[test]
+fn level_residual_slow_is_the_factored_sum() {
+    let guest = guest_snippet("level_residual_slow");
+    let mut rng = StdRng::seed_from_u64(5);
+    let mut random = || {
+        let (c0, c1) = rand::Rng::random(&mut rng);
+        F128::new(c0, c1)
+    };
+    for (batches, rest) in [(0, 1), (1, 0), (1, 3), (3, 7)] {
+        let lam = random();
+        let n = 8 * batches + rest;
+        let mut hints = Hints::default();
+        hints.push("lam", vec![lam]);
+        hints.push("lam_n", vec![(0..n).fold(F128::ONE, |acc, _| acc * lam)]);
+        hints.push("batches", vec![count(batches)]);
+        hints.push("rest", vec![count(rest)]);
+        hints.push("seed", vec![random()]);
+        hints.push("cs", (0..5).map(|_| random()).collect());
+        let execution = execute(&guest, &hints.0, [F128::ZERO, F128::ZERO]).unwrap();
+        assert!(execution.unconstrained_reads.is_empty());
+    }
+}
+
 /// The guest accepts committed codewords, and rejects a matrix with one symbol of
 /// one row flipped, in either limb, though its root and vector are that matrix's: the row is no codeword.
 #[test]
@@ -601,6 +628,29 @@ fn raw_signatures_may_go_undeclared() {
     let node = aggregate(&[], raw, vec![], None, OutputClaims::Only(&declare)).expect("the narrowing leaf aggregates");
     assert!(node.1.verify(&node.0), "it verifies");
     assert_eq!(node.0.lean_xmss, claim_b);
+}
+
+/// An `Only` request is the claims to publish as given: lists that are not strictly
+/// sorted are refused, rather than published sorted and deduplicated, which the
+/// request would then fail to verify.
+#[test]
+fn an_unsorted_request_is_refused() {
+    let signers = get_signers::<StableProver>(2);
+    let mut claims: Vec<LeanXmssClaim> = signers.iter().map(|(pk, message, _)| (*pk, *message)).collect();
+    claims.sort();
+    let (low, high) = (claims[0], claims[1]);
+    for lean_xmss in [vec![high, low], vec![low, low, high]] {
+        let declare = AggregateClaims {
+            lean_xmss,
+            ..AggregateClaims::default()
+        };
+        assert_eq!(
+            aggregate(&[], signers.clone(), vec![], None, OutputClaims::Only(&declare)).err(),
+            Some(AggregateError::InvalidInput(
+                "the requested claim lists are not strictly sorted"
+            ))
+        );
+    }
 }
 
 /// Two messages in one tree. Signer `i` holds the same pubkey under both, at

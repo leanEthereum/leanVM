@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.VerifySub.GroupOrderCol
 public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
 public import LeanVM.Guest.B1.Tables.Vt.Sels
 public import LeanVM.Guest.B1.Tables.VtC.SSort
+public import LeanVM.Guest.B1.Tables.Vt.SelsAll
 
 namespace LeanVM.Guest.B1.VerifySub
 

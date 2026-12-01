@@ -8,8 +8,8 @@
 module
 
 public import LeanVM.Guest.B1.Main.Interface
-public import LeanVM.Guest.B1.Digest.ChildDigest
 public import LeanVM.Facts.ClaimBytes
+public import LeanVM.Guest.B1.Digest.Steps
 
 /-!
 # `main`: claims, digests and cells
@@ -125,22 +125,22 @@ theorem claimBytes_cells (a b c d : E) :
 theorem digestBytes_ofCells (a b : E) : digestBytes (digestOfCells a b) = cellsBytes [a, b] := by
   simp [digestBytes, digestOfCells, cellsBytes, cellBytes, K.toBytes, List.append_assoc]
 
-theorem digestOfCells_scalars (d : Digest) :
+theorem digestOfCells_scalars (d : Digest256) :
     digestOfCells (digestHalves d).1 (digestHalves d).2 = d := by
   apply Vector.ext
   intro i hi
   simp only [digestOfCells, digestHalves]
   interval_cases i <;> simp [K.ofLane, K.lane]
 
-theorem digestBytes_eq_cells (d : Digest) :
+theorem digestBytes_eq_cells (d : Digest256) :
     digestBytes d = cellsBytes [(digestHalves d).1, (digestHalves d).2] := by
   conv_lhs => rw [← digestOfCells_scalars d]
   exact digestBytes_ofCells _ _
 
-theorem digestScalars_inj {d d' : Digest} (h : digestHalves d = digestHalves d') : d = d' := by
+theorem digestScalars_inj {d d' : Digest256} (h : digestHalves d = digestHalves d') : d = d' := by
   rw [← digestOfCells_scalars d, ← digestOfCells_scalars d', h]
 
-theorem digestCells_inj {d d' : Digest} (h : digestCells d = digestCells d') : d = d' := by
+theorem digestCells_inj {d d' : Digest256} (h : digestCells d = digestCells d') : d = d' := by
   simp only [digestCells, List.cons.injEq, and_true] at h
   exact digestScalars_inj (Prod.ext h.1 h.2)
 

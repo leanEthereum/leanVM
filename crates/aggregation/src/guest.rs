@@ -36,7 +36,7 @@ pub fn unified_guest() -> &'static Program {
 }
 
 /// The guest's Fiat-Shamir IV as the two words a statement carries it in.
-pub(super) fn fs_seed() -> [F128; 2] {
+pub(super) fn fiat_shamir_iv_scalars() -> [F128; 2] {
     hash_to_scalars(&unified_guest().bytecode().fiat_shamir_iv())
 }
 

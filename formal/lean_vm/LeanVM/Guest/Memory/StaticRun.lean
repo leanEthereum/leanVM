@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Core.Memory.StaticVec
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # Cutting a checker's walk
@@ -47,26 +47,42 @@ def runB : List Stmt → σ → Option A
     | some (r, some ρ') => (runB ss ρ').map (add r)
     | some (r, none) => some r
 
-/-- **A nonempty range's walk**: its results added, and the state after it (`none` once stopped). -/
-def runS : List Stmt → σ → Option (A × Option σ)
-  | [], _ => none
-  | [s], ρ => step s ρ
-  | s :: s' :: ss, ρ => match step s ρ with
-    | none => none
-    | some (r, some ρ') => (runS (s' :: ss) ρ').map fun q => (add r q.1, q.2)
-    | some (r, none) => some (r, none)
+/-- **A nonempty range's walk**: its results added, and the state after it (`none` once stopped). On the
+recursors, for the kernel (`runS_one`, `runS_cons`). -/
+noncomputable def runS (l : List Stmt) : σ → Option (A × Option σ) :=
+  List.rec (motive := fun _ => σ → Option (A × Option σ)) (fun _ => none)
+    (fun s ss ih ρ => Option.rec none (fun q => Prod.casesOn q fun r o =>
+      Option.rec (some (r, none)) (fun ρ' => List.casesOn ss (some (r, some ρ')) fun _ _ =>
+        Option.rec none (fun q' => Prod.casesOn q' fun r' o' => some (add r r', o')) (ih ρ')) o) (step s ρ)) l
 
 variable {add zero step}
+
+theorem runS_one (s : Stmt) (ρ : σ) : runS add step [s] ρ = step s ρ := by
+  show Option.rec (motive := fun _ => Option (A × Option σ)) _ _ (step s ρ) = _
+  rcases step s ρ with _ | ⟨r, _ | ρ'⟩ <;> rfl
+
+theorem runS_cons (s s' : Stmt) (ss : List Stmt) (ρ : σ) :
+    runS add step (s :: s' :: ss) ρ = match step s ρ with
+      | none => none
+      | some (r, some ρ') => (runS add step (s' :: ss) ρ').map fun q => (add r q.1, q.2)
+      | some (r, none) => some (r, none) := by
+  show Option.rec (motive := fun _ => Option (A × Option σ)) _ _ (step s ρ) = _
+  rcases step s ρ with _ | ⟨r, _ | ρ'⟩
+  · rfl
+  · rfl
+  · show Option.rec (motive := fun _ => Option (A × Option σ)) _ _ (runS add step (s' :: ss) ρ') =
+      (runS add step (s' :: ss) ρ').map fun q => (add r q.1, q.2)
+    rcases runS add step (s' :: ss) ρ' with _ | ⟨r', o'⟩ <;> rfl
 
 theorem runB_cut (hassoc : ∀ a b c, add (add a b) c = add a (add b c)) :
     ∀ {l : List Stmt} {ρ : σ} {r : A} {ρ' : σ} (l' : List Stmt), runS add step l ρ = some (r, some ρ') →
       runB add zero step (l ++ l') ρ = (runB add zero step l' ρ').map (add r)
-  | [], _, _, _, _, h => by simp [runS] at h
+  | [], _, _, _, _, h => by cases h
   | [s], ρ, r, ρ', l', h => by
-      simp only [runS] at h
+      rw [runS_one] at h
       simp only [List.cons_append, List.nil_append, runB, h]
   | s :: s' :: ss, ρ, r, ρ', l', h => by
-      simp only [runS] at h
+      rw [runS_cons] at h
       rcases hs : step s ρ with _ | ⟨r1, _ | ρ1⟩ <;> rw [hs] at h
       · cases h
       · cases h
@@ -85,12 +101,12 @@ theorem runB_cut (hassoc : ∀ a b c, add (add a b) c = add a (add b c)) :
 
 theorem runB_stop : ∀ {l : List Stmt} {ρ : σ} {r : A} (l' : List Stmt), runS add step l ρ = some (r, none) →
     runB add zero step (l ++ l') ρ = some r
-  | [], _, _, _, h => by simp [runS] at h
+  | [], _, _, _, h => by cases h
   | [s], ρ, r, l', h => by
-      simp only [runS] at h
+      rw [runS_one] at h
       simp only [List.cons_append, List.nil_append, runB, h]
   | s :: s' :: ss, ρ, r, l', h => by
-      simp only [runS] at h
+      rw [runS_cons] at h
       rcases hs : step s ρ with _ | ⟨r1, _ | ρ1⟩ <;> rw [hs] at h
       · cases h
       · simp only [Option.some.injEq, Prod.mk.injEq] at h
@@ -118,6 +134,16 @@ theorem runB_dropStop {l : List Stmt} {a n : ℕ} {ρ : σ} {r : A}
     (h : runS add step ((l.drop a).take n) ρ = some (r, none)) :
     runB add zero step (l.drop a) ρ = some r := by
   rw [← List.take_append_drop n (l.drop a), runB_stop _ h]
+
+/-- A range to the end of the walk, which stops. -/
+theorem runB_dropStopAll {l : List Stmt} {a : ℕ} {ρ : σ} {r : A}
+    (h : runS add step (l.drop a) ρ = some (r, none)) : runB add zero step (l.drop a) ρ = some r := by
+  rw [← List.append_nil (l.drop a), runB_stop _ h]
+
+/-- A range to the end of the walk, which does not stop. -/
+theorem runB_dropAll (hassoc : ∀ a b c, add (add a b) c = add a (add b c)) {l : List Stmt} {a : ℕ} {ρ ρ' : σ} {r : A}
+    (h : runS add step (l.drop a) ρ = some (r, some ρ')) : runB add zero step (l.drop a) ρ = some (add r zero) := by
+  rw [← List.append_nil (l.drop a), runB_cut hassoc _ h]; rfl
 
 theorem runB_end {l : List Stmt} {a : ℕ} {ρ : σ} (ha : l.length ≤ a) :
     runB add zero step (l.drop a) ρ = some zero := by
@@ -219,18 +245,16 @@ theorem AccV.add_assoc (a b c : AccV) : (a.add b).add c = a.add (b.add c) := by
 
 section Scalar
 
-variable (cert : String → Cert) (wl : String → Option ℕ) (α : Bool) (ks : List (V × ℕ))
-  (ps : List V) (self : String)
+variable (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ks : List (V × ℕ))
+  (ps : List V) (self : FnId)
 
 /-- **`blockR` is a walk.** -/
 theorem blockR_run : ∀ (l : List Stmt) (ρ : Env × BEnv),
     blockR cert wl α ks ps self l ρ = runB Acc.add Acc.zero (stmtR cert wl α ks ps self) l ρ
   | [], _ => rfl
   | s :: ss, ρ => by
-      show (match stmtR cert wl α ks ps self s ρ with
-        | none => none
-        | some (r, some ρ') => Option.addAcc (some r) (blockR cert wl α ks ps self ss ρ')
-        | some (r, none) => some r) = _
+      rw [show blockR cert wl α ks ps self (s :: ss) ρ =
+        consK Acc.addK (stmtR cert wl α ks ps self s ρ) (blockR cert wl α ks ps self ss) from rfl, consK_eq]
       simp only [runB]
       rcases stmtR cert wl α ks ps self s ρ with _ | ⟨r, _ | ρ'⟩
       · rfl
@@ -256,17 +280,15 @@ end Scalar
 
 section Vector
 
-variable (cert : String → CertV) (ks : List (V × ℕ)) (ps : List V) (self : String)
+variable (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : List V) (self : FnId)
 
 /-- **`blockRV` is a walk.** -/
 theorem blockRV_run : ∀ (l : List Stmt) (ρ : Env × BEnv),
     blockRV cert ks ps self l ρ = runB AccV.add AccV.zero (stmtRV cert ks ps self) l ρ
   | [], _ => rfl
   | s :: ss, ρ => by
-      show (match stmtRV cert ks ps self s ρ with
-        | none => none
-        | some (r, some ρ') => Option.addAccV (some r) (blockRV cert ks ps self ss ρ')
-        | some (r, none) => some r) = _
+      rw [show blockRV cert ks ps self (s :: ss) ρ =
+        consK AccV.addK (stmtRV cert ks ps self s ρ) (blockRV cert ks ps self ss) from rfl, consKV_eq]
       simp only [runB]
       rcases stmtRV cert ks ps self s ρ with _ | ⟨r, _ | ρ'⟩
       · rfl
@@ -348,9 +370,9 @@ noncomputable def _root_.LeanVM.Core.Memory.Cert.guard {σ A : Type} (step : Stm
   | _ => step
 
 /-- **A function's scalar check from its walk.** -/
-theorem chkFn_of_run {look : String → Cert} {wl : String → Option ℕ} {α : Bool} {own : Cert} {w : ℕ}
+theorem chkFn_of_run {look : FnId → Cert} {wl : FnId → Option ℕ} {α : Bool} {own : Cert} {w : ℕ}
     {fn : Fn} {r : Acc} (ht : own.tail fn = true)
-    (hb : runB Acc.add Acc.zero (own.guard (stmtR look wl α own.ks fn.params fn.name)) (own.walk fn)
+    (hb : runB Acc.add Acc.zero (own.guard (stmtR look wl α own.ks fn.params fn.id)) (own.walk fn)
       ([], []) = some r)
     (hc : own.final w r = true) : chkFn look wl α own w fn = true := by
   cases own with
@@ -397,9 +419,9 @@ noncomputable def _root_.LeanVM.Core.Memory.CertV.guard {σ A : Type} (step : St
   | _ => step
 
 /-- **A function's vector check from its walk.** -/
-theorem chkFnV_of_run {look : String → CertV} {own : CertV} {w : Vec} {fn : Fn} {r : AccV}
+theorem chkFnV_of_run {look : FnId → CertV} {own : CertV} {w : Vec} {fn : Fn} {r : AccV}
     (ht : own.tail fn = true)
-    (hb : runB AccV.add AccV.zero (own.guard (stmtRV look own.ks fn.params fn.name)) (own.walk fn)
+    (hb : runB AccV.add AccV.zero (own.guard (stmtRV look own.ks fn.params fn.id)) (own.walk fn)
       ([], []) = some r)
     (hc : own.final w r = true) : chkFnV look own w fn = true := by
   cases own with

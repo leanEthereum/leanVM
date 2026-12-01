@@ -246,7 +246,7 @@ theorem Ok.kid_preId (hX : X.Ok) (en : List Ev) :
 
 /-- **A function's entry is within the program.** -/
 theorem Env.ent_lt (hX : X.Ok) (hE : X.Env ck) {tf : TracedFn} (htf : tf ∈ X.W.p) :
-    X.W.ent tf.core.name < X.C.ops.size := by
+    X.W.ent tf.core.id < X.C.ops.size := by
   obtain ⟨p, a, hp, hWp, hW, hs, hCtx⟩ := hE.comp
   have hl0 := (compileChecked_ok hW).1
   obtain ⟨hsz, -⟩ := compileTraced_program hp hWp hl0
@@ -255,10 +255,10 @@ theorem Env.ent_lt (hX : X.Ok) (hE : X.Env ck) {tf : TracedFn} (htf : tf ∈ X.W
   obtain ⟨l, hl, -⟩ := ((hE.hB p a hp X.W hWp hW hs).2 X.streams X.C hCtx).2 tf htf pf hpa
   obtain ⟨hload, -⟩ := code_table hp hWp hW hs hpa hl
   have hf := (hload X.L).fits
-  have e : (World.cplSite (World.withL X.W X.L) tf.core.name).pc0 = X.W.ent tf.core.name := rfl
+  have e : (World.cplSite (World.withL X.W X.L) tf.core.id).pc0 = X.W.ent tf.core.id := rfl
   rw [e] at hf
   rw [hX.opsSize]
-  show X.W.ent tf.core.name < 2 ^ X.W.prog.logSize
+  show X.W.ent tf.core.id < 2 ^ X.W.prog.logSize
   have hp1 : 2 ^ X.W.prog.logSize - 1 < 2 ^ X.W.prog.logSize := Nat.sub_lt (Nat.two_pow_pos _) one_pos
   omega
 
@@ -336,7 +336,7 @@ theorem readRets_res (nfp n : ℕ) : ∀ (l : List (Cell × ℕ)) (st : MSt),
   | q :: l, st => by rw [List.foldl_cons, readRets_res nfp n l]; rfl
 
 theorem entryS_cases {tf : TracedFn} {c : ℕ} (h : (entryS tf).has c = true) :
-    c < 2 ∨ (tf.core.name ≠ "main" ∧ 2 ≤ c ∧ c < 2 + tf.core.params.length) ∨
+    c < 2 ∨ (tf.core.id ≠ 1 ∧ 2 ≤ c ∧ c < 2 + tf.core.params.length) ∨
       (registeredFn tf = true ∧ c = 2 + tf.core.params.length) := by
   unfold entryS at h
   have h0 : (({} : MSt).addRun 0 2).has c = true → c < 2 := by
@@ -347,9 +347,9 @@ theorem entryS_cases {tf : TracedFn} {c : ℕ} (h : (entryS tf).has c = true) :
   split at h
   · exact Or.inl (h0 h)
   · next hm =>
-    have hm' : tf.core.name ≠ "main" := by simpa using hm
+    have hm' : tf.core.id ≠ 1 := by simpa using hm
     have h1 : ((({} : MSt).addRun 0 2).addRun 2 tf.core.params.length).has c = true →
-        c < 2 ∨ (tf.core.name ≠ "main" ∧ 2 ≤ c ∧ c < 2 + tf.core.params.length) := by
+        c < 2 ∨ (tf.core.id ≠ 1 ∧ 2 ≤ c ∧ c < 2 + tf.core.params.length) := by
       intro h'
       rcases MSt.has_addRun.mp h' with h' | h'
       · exact Or.inr ⟨hm', h'⟩
@@ -637,7 +637,7 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
   obtain ⟨hkfp, hks1⟩ := ksOf_cons hks
   have hcj := calls_getElem_of_prefix he hpfx1
   obtain ⟨k, hkk, hkn, hkv⟩ := (kidsValid_getW hE.kidsValid).2 _ cl hcj
-  obtain ⟨hsite, hneq⟩ : siteOk (loopTable X.W.p) X.tf.core.body c = true ∧ c.callee ≠ X.tf.core.name := by
+  obtain ⟨hsite, hneq⟩ : siteOk (loopTable X.W.p) X.tf.core.body c = true ∧ c.callee ≠ X.tf.core.id := by
     have hl := hE.loopOk
     simp only [loopB, Bool.and_eq_true, List.all_eq_true, bne_iff_ne, ne_eq] at hl
     exact hl.1.1 c hcs
@@ -832,7 +832,7 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
     obtain ⟨hsz0, -⟩ := compileTraced_program hp0 hWp0 hl0
     have hWc : X.W.Compiled := compiled_of_checked hW0 (hsz0.symm.trans hs0)
     obtain ⟨htfX, -, -, -⟩ := fnOf_spec hE.fnOf
-    have hJm : J.t.name ≠ "main" := by
+    have hJm : J.t.name ≠ 1 := by
       rw [hJn, ← hcf]; exact no_main_call hWc htfX hX.walk cl (List.mem_of_getElem? hcj)
     have hnd := nodup_of_checked hW0
     have hsto : ∀ off, (off = 0 ∨ off = 1 ∨ (c.loop.isSome = true ∧ off = 2 + c.args.length) ∨
@@ -880,8 +880,12 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
             | none =>
               simp only [siteOk, hl] at hsite
               simp only [registeredFn, Bool.and_eq_true] at hreg
-              rw [hfn, hg] at hreg
-              simp [hreg.1] at hsite
+              have hlp : X.W.core.loop c.callee = true := by
+                rw [← hg, ← hfn, Program.loop_of_find? (World.find_core hWc htf)]
+                exact hreg.1
+              have hc : ((loopTable X.W.p)[c.callee]?).isSome = true := (loopTable_isSome hnd c.callee).trans hlp
+              rw [KMap.contains_eq_isSome, hc] at hsite
+              simp at hsite
           rw [hpl]
           exact hWst (argBase + c.args.length) c.nfp .cell (by simp [callTail, hls])
             (hsto _ (Or.inr (Or.inr (Or.inl ⟨hls, rfl⟩))))

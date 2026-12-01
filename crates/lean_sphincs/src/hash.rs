@@ -97,9 +97,8 @@ pub fn prf(pk_seed: &PkSeed, sk_seed: &SecretKey, adrs: &Adrs) -> Digest {
     th(pk_seed, adrs, sk_seed)
 }
 
-/// The context string `PRF_msg` frames the message under: the scheme's tag. It
-/// separates the randomizer's hash from every other call, and binds no signature,
-/// since verification never computes `PRF_msg`.
+/// The scheme tag used to frame the signer's message in `PRF_msg`. It affects the
+/// signature's randomizer. Verification reads the randomizer without recomputing `PRF_msg`.
 pub const CONTEXT: &[u8] = SEED_TAG;
 /// The length of `M'`.
 const FRAMED_LEN: usize = 2 + CONTEXT.len() + MESSAGE_LEN;

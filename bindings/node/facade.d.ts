@@ -66,11 +66,20 @@ export declare class SphincsSecretKey {
 /** Throws if `signature` is not a valid leanSPHINCS signature of `message` under `publicKey`. */
 export declare function sphincsVerify(publicKey: Buffer, message: Buffer, signature: Buffer): void
 
-/** A VRF key: a seed and its slots `[start, end)`, which fix the root, so keep both. */
+/** A VRF key: a seed and its slots, the whole tree unless pruned. */
 export declare class VrfKey {
   private constructor()
-  /** Builds the key, hashing every slot. Rejects a bad seed, an empty range or one past `2^31`. */
-  static fromSeed(seed: Buffer, start: number, end: number): Promise<VrfKey>
+  /**
+   * Builds the `pq` specification's key, over the whole tree. It hashes all `2^31` slots, which is slow: keep its
+   * cache (`cacheToBytes()`) to rebuild it with `fromCacheBytes`. Rejects a bad seed or a range.
+   */
+  static fromSeed(seed: Buffer): Promise<VrfKey>
+  /**
+   * Builds a key over the slots `[start, end)` only, for testnets: its root is not the `pq` specification's, so
+   * keep the range with the seed. Hashes every slot of the range. Rejects a bad seed, an empty range or one past
+   * `2^31`.
+   */
+  static fromSeedPruned(seed: Buffer, start: number, end: number): Promise<VrfKey>
   /**
    * Rebuilds a key from its seed and a cache from `cacheToBytes()`, without hashing the range.
    * Rejects a malformed cache or one that does not lead to `root`.

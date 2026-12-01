@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import infer as I
 import heapc as C
+from compiled import BD
 
 PTSMAX = 4096
 # a pointer fact at a word whose cells one run in scope holds: that run's witness after `pts` (`ptsWR`), not a point
@@ -750,7 +751,7 @@ class Solver:
             # an index a top-level range check bounds (`CoreMode.rcPts`)
             import callcres
             for x, e in c[0]:
-                N = callcres.rc_bound(callcres.top_atoms(I.CORE[self.k][1]), x) if e == 1 else None
+                N = callcres.rc_bound_top(I.CORE[self.k][1], x) if e == 1 else None
                 if N is not None and C.idxF(st.env, ('val', x)) == (((x, 1),), 0):
                     cands.append(((((x, 1),), 0), ((), N)))
         for a, b in cands:
@@ -1864,15 +1865,17 @@ LIM = 16000   # characters of list text per declaration (each is elaborated with
 class Aux:
     """Auxiliary declarations: a long list split into chunks, each its own `def`."""
 
-    def __init__(self, data=False):
+    def __init__(self, data=False, small=False):
         self.defs = []
+        # a list short enough to stay in its field is built as a term too (the signature files')
+        self.small = small
         # each chunk built as a term (`data%`, `Guest/DataLit.lean`): the module imports `LeanVM.Guest.DataLit`
         self.data = data
 
     def lst(self, name, typ, items, ind='    '):
         items = list(items)
         if sum(len(x) + 2 for x in items) <= LIM:
-            return '[' + wrap(items, ind) + ']'
+            return ('data% ' if self.data and self.small else '') + '[' + wrap(items, ind) + ']'
         parts, cur, n = [], [], 0
         for x in items:
             if cur and n + len(x) > LIM:
@@ -1887,7 +1890,9 @@ class Aux:
             nm = f'{name}{i}'
             self.defs.append(f'def {nm} : List {typ} :=\n  {"data% " if self.data else ""}[{wrap(part, "    ")}]\n')
             names.append(nm)
-        return '(' + ' ++ '.join(names) + ')'
+        # `List.flatten`, not a chain of `++`: `++` nests to the left, so the kernel would walk the first chunk's
+        # entries once per chunk after it
+        return '(List.flatten [' + ', '.join(names) + '])'
 
 
 def lsig(G, ax):
@@ -2021,5 +2026,6 @@ def lcert(H, sig_only=False, data=False):
     if H.ders:
         out += '  ders := [' + wrap(map(lcell, H.ders)) + ']\n'
     if H.gargs:
-        out += '  gargs := [' + wrap((f'("{g}", {lnums(a)}, [{", ".join(map(lcell, ms))}])' for g, a, ms in H.gargs)) + ']\n'
+        # each callee by its index (`FnId`)
+        out += '  gargs := [' + wrap((f'({BD.fn_id(g)}, {lnums(a)}, [{", ".join(map(lcell, ms))}])' for g, a, ms in H.gargs)) + ']\n'
     return ax.defs, out

@@ -34,9 +34,9 @@ open LeanVM.Guest.B1.Da (reads_of_memL exists_of_length_succ wLog)
 def hDvNH (w : NodeWitness) : Tree → Prop :=
   (w.daMatrix.map fun p => Da.dvNH p.2.rows.length (wLog p.2)).getD fun _ => True
 
-variable {bytecode : List K} {seed : Digest} {s : NodeStatement} {w : NodeWitness}
+variable {bytecode : List K} {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
 
-variable (fs : String → ℕ) (cert : String → V → ℕ) (fp : ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ)
 
 end
 end LeanVM.Guest.B1.Main

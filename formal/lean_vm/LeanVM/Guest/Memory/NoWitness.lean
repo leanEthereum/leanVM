@@ -31,7 +31,7 @@ noncomputable def noWitJ : ℕ → ℕ → Bool
         (Data.calleesJ j).all fun k => k == j || noWitJ d k
 
 /-- The functions passing the check at some depth. -/
-def NoWitG (g : String) : Prop := ∃ d j, (coreProgram[j]?).map Fn.name = some g ∧ noWitJ d j = true
+def NoWitG (g : FnId) : Prop := ∃ d j, (coreProgram[j]?).map Fn.id = some g ∧ noWitJ d j = true
 
 /-- **The functions passing the check are call-closed and have no witness hint.** -/
 theorem coreProgram_noWitIn : coreProgram.NoWitIn NoWitG := by
@@ -54,7 +54,7 @@ theorem coreProgram_noWitIn : coreProgram.NoWitIn NoWitG := by
     · exact ⟨d, k, hs, h⟩
 
 /-- **A valid tree of a function passing the check pops nothing**, on any memory. -/
-theorem pops_nil_of_noWitness {rd : Reader} {g : String} (hg : NoWitG g) {t : Tree} {args rets : List E}
+theorem pops_nil_of_noWitness {rd : Reader} {g : FnId} (hg : NoWitG g) {t : Tree} {args rets : List E}
     (hv : t.Valid coreProgram rd args rets) (hn : t.name = g) (rd' : Reader) : t.pops coreProgram rd' = [] :=
   pops_nil_of_noWitIn coreProgram_noWitIn t hv (hn ▸ hg)
 

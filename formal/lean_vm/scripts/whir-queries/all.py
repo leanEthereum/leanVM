@@ -7,7 +7,8 @@
 `QueriesFns.lean`'s cases (`genoq`),
 `B1/Opening/QueriesPlacedE.lean` (`genplacedE`, from the hand-written `QueriesPlacedD0-2.lean`), and the
 specializations' lists in `QueryWindowsT.lean` and `QueriesLoops.lean` (`lists`).
-Functions are named by their stable names (`Guest/CoreRef.lean`), read from `Data/NameStrings.lean`.
+Functions are named by their stable names (`Guest/CoreRef.lean`, `fn_idx%` for an index, `FnId`), read from
+`Data/NameStrings.lean`.
 """
 import os, subprocess, sys
 here = os.path.dirname(os.path.abspath(__file__))

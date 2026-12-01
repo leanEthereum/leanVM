@@ -1,10 +1,12 @@
-"""Writes `Guest/CoreMode/Gen/AnyLink.lean`: the callees of `child_claim_list_any` that read its entries
-table (`Res.anyLink`: each callee with the positions of the caller's entries parameter and bound quotient among
-its call's arguments). The callees are those every call site of the caller passes both its entries parameter
-and its bound's quotient, read off its core IR (`Pack/*/Core.lean`) alone.
+"""Writes `Guest/CoreMode/Gen/AnyLink.lean` and `AnyLinkOk.lean`: the callees of
+`child_claim_list_any` that read its entries table (`Res.anyLink`: each callee with the positions of the
+caller's entries parameter and bound quotient among its call's arguments), the callers' check over the whole
+program (from the ranges `down.py` checks, `Gen/Down{k}.lean`), and the link's checks (`EndExec.LinkOk`, `anyLink_ok`). The callees are those every call
+site of the caller passes both its entries parameter and its bound's quotient, read off its core IR
+(`Pack/*/Core.lean`) alone: the core route's `glOk` links their caller's cells.
 `--check` writes nothing and fails when a file differs.
 Usage: python3 -I scripts/core-mode/anylink.py [--check]"""
-import sys, os, re, glob
+import sys, os, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -12,12 +14,14 @@ sys.path.append(os.path.join(HERE, '..'))
 import genfiles  # noqa: E402
 import coreir
 import coredata
+from compiled import BD  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..', 'LeanVM', 'Guest'))
 OUT = os.path.join(ROOT, 'CoreMode', 'Gen')
 # the caller: its stable name, its entries and bound parameters
 import fnrules  # noqa: E402
 ORIGIN, = fnrules.table('ANY_ORIGIN')
+UE, UL = (fnrules.param(ORIGIN, p) for p in fnrules.table('ANY_PARAMS')[ORIGIN])
 
 
 def names():
@@ -69,14 +73,36 @@ header = genfiles.header('core-mode/anylink.py')
 
 
 def render():
-    fams, w, c, UE, UL = link(); files = {}
+    fams, w, c = link(); files = {}
+    ranges = resgen.down_ranges()
     mod = 'LeanVM.Guest.CoreMode.Gen.AnyLink'
     t = [header(mod, 'The callees reading `child_claim_list_any`\'s entries table.')]
     t.append('public import LeanVM.Guest.CoreMode.Fam.LinkDefs\n\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Core\n\n'
              '@[expose] public section\n\n/-- **The callees reading `child_claim_list_any`\'s entries table.** -/\n'
-             'noncomputable def anyLink : Link := ⟨[\n  %s],\n  name%% «%s», .n %d, .n %d, .n %d, .n %d⟩\n\n'
-             'end\n\nend LeanVM.Guest.Res\n' % (',\n  '.join('(name%% «%s», %d, %d)' % F for F in fams),
+             'noncomputable def anyLink : Link := ⟨[\n  %s],\n  fn_idx%% «%s», .n %d, .n %d, .n %d, .n %d⟩\n\n'
+             'end\n\nend LeanVM.Guest.Res\n' % (',\n  '.join('(fn_idx%% «%s», %d, %d)' % F for F in fams),
                                                 ORIGIN, UE, UL, w, c))
+    files[mod] = ''.join(t)
+    mod = 'LeanVM.Guest.CoreMode.Gen.AnyLinkOk'
+    t = [header(mod, '`anyLink`\'s checks.')]
+    t.append(''.join('public import %s\n' % m for m in resgen.down_mods()))
+    t.append('public import LeanVM.Guest.CoreMode.Fam.ResA\n\n'
+             'namespace LeanVM.Guest.EndExec\n\nopen LeanVM.Guest LeanVM.Guest.Res LeanVM.Guest.Memory\n\n'
+             'public section\n\n')
+    app = 'anyCallers_0'
+    for a, m in ranges[1:]: app = '(%s.append anyCallers_%d)' % (app, a)
+    t.append('/-- **The callers\' check of `anyLink`, every function.** -/\n'
+             'theorem anyCallers_all : RangeOk (fun _ fn => callersB anyLink fn) 0 coreProgram.length := by\n'
+             '  have h := %s\n  rw [coreProgram_length]\n  exact h\n\n' % app)
+    t.append('/-- **`anyLink`\'s checks.** -/\n'
+             'theorem anyLink_ok : LinkOk anyLink where\n'
+             '  idx := by decide +kernel\n'
+             '  origin := by decide +kernel\n'
+             '  fams := List.all_eq_true.mp (show anyLink.fams.all calleeB = true by decide +kernel)\n'
+             '  callers := rangeOk_all anyCallers_all\n'
+             '  main := fun F hF ↦ of_decide_eq_true (List.all_eq_true.mp\n'
+             '    (show anyLink.fams.all (fun F ↦ decide (F.1 ≠ %d)) = true by decide +kernel) F hF)\n\n'
+             'end\n\nend LeanVM.Guest.EndExec\n' % BD.fn_id('main'))
     files[mod] = ''.join(t)
     return files
 
@@ -88,8 +114,7 @@ def path(mod):
 def main(argv):
     check = '--check' in argv
     files = {path(m): text for m, text in render().items()}
-    stale = genfiles.sync(files, glob.glob(os.path.join(OUT, 'AnyCallers*.lean')) +
-                          glob.glob(os.path.join(OUT, 'AnyLinkOk.lean')), check)
+    stale = genfiles.sync(files, (), check)
     print('anylink: %d files, %d stale%s' % (len(files), len(stale), (': ' + ', '.join(stale)) if stale else ''))
     return 1 if check and stale else 0
 

@@ -9,10 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Digest.ChildList
-public import LeanVM.Guest.B1.Digest.Mono0
-public import LeanVM.Guest.B1.Digest.Mono1
-public import LeanVM.Guest.B1.Digest.Mono2
-public import LeanVM.Guest.B1.Digest.Mono3
+public import LeanVM.Guest.B1.Digest.MonoDefs
 public import LeanVM.Guest.B1.Digest.MonoLasts
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
@@ -21,7 +18,7 @@ import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.ToMathlib.List
 meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `child_claim_list_mono`
@@ -158,7 +155,7 @@ theorem monoClaim_sound {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List A
 
 theorem monoWin_holds {rd : Reader} {σ : Val} {atoms : List Atom}
     (hat : ∀ a ∈ atoms, a.Holds rd σ) (p0 j : ℕ) : ∀ a ∈ monoWin atoms p0 j, a.Holds rd σ :=
-  fun a ha => hat a (List.mem_of_mem_drop (List.mem_of_mem_take ha))
+  fun a ha => hat a (List.mem_of_mem_drop (List.mem_of_mem_take (monoWin_eq atoms p0 j ▸ ha)))
 
 theorem mCov_succ (g0 cov0 j : ℕ) : mCov g0 cov0 (j + 1) = g0 + 10 * j + 2 := by
   simp [mCov]
@@ -262,15 +259,15 @@ def MonoStep (rd : Reader) (m nb : ℕ) (chain mark x : E) : Prop :=
       LoadHolds rd (chain * x ^ 15) 28 (region * gen ^ O') ∧
       LoadHolds rd (chain * x ^ 15) 29 (entries * gen ^ (4 * O'))
 
-theorem mono_step {rd : Reader} (hm : MemOk rd) {f : String} {j m p0 st0 cw ew nb : ℕ}
-    (hidx : coreProgram.indexOf? f = some j)
+theorem mono_step {rd : Reader} (hm : MemOk rd) {f : FnId} {j m p0 st0 cw ew nb : ℕ}
+    (hidx : coreProgram.find? f = some (coreProgram.getD j default))
     (hok : monoOk (coreProgram.getD j default) f m p0 st0 cw ew = true)
     (hcw : word cw 0 = gen ^ m) (hew : word ew 0 = gen ^ (4 * m))
     (hnb : (monoSpec m st0 (loopAtoms (coreProgram.getD j default))).nb = nb)
     {x : E} {ps : List E} (h : coreProgram.Rel rd f (x :: ps) []) :
     (∀ N chain mark, ps = [N, chain, mark] → MonoStep rd m nb chain mark x) ∧
       (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd f (x * gen :: ps) []) := by
-  have hf := find_of_idx hidx
+  have hf := hidx
   simp only [monoOk, monoHead, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hshape, hlen4⟩, -⟩, hst⟩, hout⟩, hm10⟩, hl11⟩, hl12⟩, hoc⟩, hoe⟩, hc⟩,
     hrec⟩ := hok
@@ -353,8 +350,8 @@ theorem monoFrames_sound {rd : Reader} {m nb : ℕ} (hmn : 64 * m = 136 * nb)
 
 /-- **A loop of frames of the walk**, called as `callIf (1 + N) f [1, N, chain, mark]` with
 `N = g^a`, `a < 2^34`. -/
-theorem monoFrames_of_loop {rd : Reader} (hm : MemOk rd) {f : String} {j m p0 st0 cw ew nb : ℕ}
-    (hidx : coreProgram.indexOf? f = some j)
+theorem monoFrames_of_loop {rd : Reader} (hm : MemOk rd) {f : FnId} {j m p0 st0 cw ew nb : ℕ}
+    (hidx : coreProgram.find? f = some (coreProgram.getD j default))
     (hok : monoOk (coreProgram.getD j default) f m p0 st0 cw ew = true)
     (hcw : word cw 0 = gen ^ m) (hew : word ew 0 = gen ^ (4 * m))
     (hnb : (monoSpec m st0 (loopAtoms (coreProgram.getD j default))).nb = nb)
@@ -370,12 +367,11 @@ theorem monoFrames_of_loop {rd : Reader} (hm : MemOk rd) {f : String} {j m p0 st
 
 /-! ## The loops, checked -/
 
--- `child_claim_list_mono_loop0`: 136 claims a frame, 64 blocks; its head here, its sixteen windows
--- in `Mono{q}`.
+-- `child_claim_list_mono_loop0`: 136 claims a frame, 64 blocks.
 set_option maxRecDepth 100000 in
-theorem mono136_idx : coreProgram.indexOf? name% «child_claim_list_mono_loop0» = some
-    idx% «child_claim_list_mono_loop0» :=
-  coreProgram_indexOf?_at (j := idx% «child_claim_list_mono_loop0») rfl
+theorem mono136_idx : coreProgram.find? fn_idx% «child_claim_list_mono_loop0» = some
+    (coreProgram.getD idx% «child_claim_list_mono_loop0» default) :=
+  find_of_idx (j := idx% «child_claim_list_mono_loop0»)
 
 set_option maxRecDepth 100000 in
 theorem mono136_nb : (monoSpec 136 1377 (loopAtoms (coreProgram.getD
@@ -383,29 +379,16 @@ theorem mono136_nb : (monoSpec 136 1377 (loopAtoms (coreProgram.getD
   decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem mono136_head :
-    monoHead (coreProgram.getD idx% «child_claim_list_mono_loop0» default)
-        name% «child_claim_list_mono_loop0» 136 1377 83200 72058697844523035 = true := by
-  decide +kernel
-
 theorem mono136_ok :
     monoOk (coreProgram.getD idx% «child_claim_list_mono_loop0» default)
-        name% «child_claim_list_mono_loop0» 136 9 1377 83200 72058697844523035 = true := by
-  have hw : ∀ i < 16, monoWinOk i = true := by
-    intro i hi
-    interval_cases i
-    exacts [monoWin_0, monoWin_1, monoWin_2, monoWin_3, monoWin_4, monoWin_5, monoWin_6,
-      monoWin_7, monoWin_8, monoWin_9, monoWin_10, monoWin_11, monoWin_12, monoWin_13, monoWin_14,
-      monoWin_15]
-  simp only [monoWinOk, mono136Spec, mono136Atoms, Bool.and_eq_true] at hw
-  exact monoOk_of_parts (w := 4) (W := 16) (v := 9) (U := 16) mono136_head (by rw [mono136_nb])
-    (fun i hi => ChainSpec.blocksOk_of_from (hw i hi).1) (by norm_num) (fun i hi => (hw i hi).2)
+        fn_idx% «child_claim_list_mono_loop0» 136 9 1377 83200 72058697844523035 = true := by
+  rw [monoOk_eq, mono136Atoms_eq, mono136Idx_eq]; decide +kernel
 
 -- `child_claim_list_mono_loop1`: 17 claims a frame, 8 blocks.
 set_option maxRecDepth 100000 in
-theorem mono17_idx : coreProgram.indexOf? name% «child_claim_list_mono_loop1» = some
-    idx% «child_claim_list_mono_loop1» :=
-  coreProgram_indexOf?_at (j := idx% «child_claim_list_mono_loop1») rfl
+theorem mono17_idx : coreProgram.find? fn_idx% «child_claim_list_mono_loop1» = some
+    (coreProgram.getD idx% «child_claim_list_mono_loop1» default) :=
+  find_of_idx (j := idx% «child_claim_list_mono_loop1»)
 
 set_option maxRecDepth 100000 in
 theorem mono17_nb : (monoSpec 17 187 (loopAtoms (coreProgram.getD
@@ -414,8 +397,8 @@ theorem mono17_nb : (monoSpec 17 187 (loopAtoms (coreProgram.getD
 
 set_option maxRecDepth 100000 in
 theorem mono17_ok : monoOk (coreProgram.getD idx% «child_claim_list_mono_loop1» default)
-    name% «child_claim_list_mono_loop1» 17 9 187 131072 432 = true := by
-  decide +kernel
+    fn_idx% «child_claim_list_mono_loop1» 17 9 187 131072 432 = true := by
+  rw [monoOk_eq]; decide +kernel
 
 theorem word_g17 : word 131072 0 = gen ^ 17 := word_two_pow (a := 17) (by decide)
 
@@ -453,7 +436,7 @@ theorem endOf_sound {rd : Reader} {σ : Val} {atoms : List Atom} {ce t : V}
 `O` to `O'`, the digest of `pre` and their cells, and the bound `region · g^O' = g^e · region`,
 `limit = g^(e + e')` with `e, e' < 2^32`. -/
 theorem monoLast_sound {rd : Reader} (hm : MemOk rd) {k : ℕ} (hk : k < 17) {args rets : List E}
-    (h : coreProgram.Rel rd (mlNames.getD k "") args rets) :
+    (h : coreProgram.Rel rd (mlNames.getD k 0) args rets) :
     ∃ rec region mark limit, args = [rec, region, mark, limit] ∧
       ∀ (entries : E) (n O : ℕ) (pre : List UInt8), pre.length = rate * n →
       StateAt rd rec 0 (absorbChunks n zeroState pre) →
@@ -463,7 +446,7 @@ theorem monoLast_sound {rd : Reader} (hm : MemOk rd) {k : ℕ} (hk : k < 17) {ar
         rets = digestCells (keccak256 (pre ++ cellsBytes cells)) ∧
         ∃ e e', e < 2 ^ 32 ∧ e' < 2 ^ 32 ∧ region * gen ^ O' = gen ^ e * region ∧
           limit = gen ^ (e + e') := by
-  have hf := find_of_idx (ml_idx k hk)
+  have hf := ml_idx k hk
   obtain ⟨σ, hp, hb⟩ := (rel_iff_sem hf args rets).mp h
   have hok := ml_all k hk
   set f := coreProgram.getD (idx% «child_claim_list_mono_last__L0» + k) default
@@ -539,9 +522,9 @@ theorem child_claim_list_mono_shape : Fn.body fn% «child_claim_list_mono» = mo
 `last = mid · groups^15`, the dispatch on the rest. -/
 noncomputable def monoBodyOk : Bool :=
   monoFlat.all Stmt.flat &&
-  monoFlat.any (stmtEqb · (.callIf (.n (val% «child_claim_list_mono» "s4#1")) name% «child_claim_list_mono_loop0» [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"),
+  monoFlat.any (stmtEqb · (.callIf (.n (val% «child_claim_list_mono» "s4#1")) fn_idx% «child_claim_list_mono_loop0» [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"),
       .n (val% «child_claim_list_mono» "base")])) &&
-  monoFlat.any (stmtEqb · (.callIf (.n (val% «child_claim_list_mono» "s6#1")) name% «child_claim_list_mono_loop1» [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"),
+  monoFlat.any (stmtEqb · (.callIf (.n (val% «child_claim_list_mono» "s6#1")) fn_idx% «child_claim_list_mono_loop1» [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"),
       .n (val% «child_claim_list_mono» "base")])) &&
   monoFlat.any (stmtEqb · (.dispatch (.n (val% «child_claim_list_mono» "rest")) mlNames [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "region"), .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g")] [.n (val% «child_claim_list_mono» "d0"), .n (val% «child_claim_list_mono» "d1")])) &&
   (atomsIn monoFlat).any (isConstAt (.n (val% «child_claim_list_mono» "s4#2")) 1 0) &&
@@ -563,14 +546,14 @@ set_option maxRecDepth 100000 in
 theorem monoBody_ok : monoBodyOk = true := by decide +kernel
 
 theorem find_child_claim_list_mono :
-    coreProgram.find? "child_claim_list_mono" = some fn% «child_claim_list_mono» :=
+    coreProgram.find? fn_idx% «child_claim_list_mono» = some fn% «child_claim_list_mono» :=
   coreProgram_find?_at (j := idx% «child_claim_list_mono») rfl
 
 /-- **`child_claim_list_mono`**: on `bigs = g^a`, `groups = g^b`, `rest = g^c`, the
 `136a + 17b + c` claims walked by hinted gaps from slot 0 to `O`, every claim marked `base`, their
 digest, and the bound on `O`: `region · g^O = g^e · region`, `limit = g^(e + e')`. -/
 theorem child_claim_list_mono_sound {rd : Reader} (hm : MemOk rd) {args rets : List E}
-    (h : coreProgram.Rel rd "child_claim_list_mono" args rets) :
+    (h : coreProgram.Rel rd fn_idx% «child_claim_list_mono» args rets) :
     ∃ entries region base limit bigs groups rest,
       args = [entries, region, base, limit, bigs, groups, rest] ∧
       ∀ a b c, a < 2 ^ 32 → b < 8 → c < 17 → bigs = gen ^ a → groups = gen ^ b → rest = gen ^ c →
@@ -632,7 +615,7 @@ theorem child_claim_list_mono_sound {rd : Reader} (hm : MemOk rd) {args rets : L
     exact (gpow_injOn (by simp only [Set.mem_Iio]; omega) (by simp only [Set.mem_Iio]; omega)
       (ofK_injective hsel)).symm
   subst hjc
-  rw [show mlNames[j] = mlNames.getD j "" by
+  rw [show mlNames[j] = mlNames.getD j 0 by
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]; rfl] at hcall
   obtain ⟨rec, reg, mk, lim, hargs, hlast⟩ := monoLast_sound hm hj17 hcall
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hargs

@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.VkCN
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The openings, on the layout
@@ -111,7 +112,7 @@ theorem out_on (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ : V
   -- the calls' returns
   have hcg := calls_good h hσd
   have eO : ∀ j < 7, σ (.n ((val% «verify_keccak» "fs0@14") + j)) = (D.oRets curE).getD j 0 := fun j hj ↦ by
-    rw [hcg (none, "keccak_plain_rounds__L6_L0", [.n (val% «verify_keccak» "fs0@13"), .n (val% «verify_keccak» "fs1@13"), .n (val% «verify_keccak» "fs2@13"), .n (val% «verify_keccak» "fs3@13"), .n (val% «verify_keccak» "fs4@13"),
+    rw [hcg (none, fn_idx% «keccak_plain_rounds__L6_L0», [.n (val% «verify_keccak» "fs0@13"), .n (val% «verify_keccak» "fs1@13"), .n (val% «verify_keccak» "fs2@13"), .n (val% «verify_keccak» "fs3@13"), .n (val% «verify_keccak» "fs4@13"),
       .n (val% «verify_keccak» "fs0@14~7"), .n (val% «verify_keccak» "fs0@14~8"), .n (val% «verify_keccak» "cursor@13"), .n (val% «verify_keccak» "x@1"), .n (val% «verify_keccak» "out_slot"), .n (val% «verify_keccak» "tabs")], (List.range 7).map fun j ↦ .n ((val% «verify_keccak» "fs0@14") + j))
       (by simp [vkCalls]) _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)]
     exact w_o hj
@@ -134,7 +135,7 @@ theorem out_on (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ : V
     rw [h9, h6]
     rw [op_eq] at mop
     have := (readsAt_append.1 mop).2
-    rwa [List.take_append_drop, inst_length h] at this
+    rwa [inst_length h] at this
   have hr0 : LoadHolds rd (σ (.n (val% «verify_keccak» "point")) * σ (.n (val% «verify_keccak» "pack_g"))) 0 (D.seg.getD 0 0) := by
     rw [h58, h17, loadHolds_mul_gen_pow, add_zero, ← c0_point_seg h]
     exact ClaimLay.getD_load m58 (by rw [LeanVM.Guest.B1.VerifySub.VkData.c0_point h]; omega)

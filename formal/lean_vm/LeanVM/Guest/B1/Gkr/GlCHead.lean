@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlCRound
-public import LeanVM.Guest.B1.Gkr.Layer
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
+public import LeanVM.Guest.B1.Gkr.GlT
+public import LeanVM.Guest.B1.Gkr.EvalC
 
 /-!
 # A radix-four layer's prefix, completely
@@ -55,13 +55,13 @@ theorem glc_pre (hG : ∀ s ∈ glPre, GoodS rd S w σ s)
   have g : ∀ a, Stmt.atom a ∈ glPre → Good rd S w σ a := fun a ha ↦ hG _ ha
   obtain ⟨hcl, hcap, hpe, hcur, hvl, hval, -, -, hpos⟩ := hS
   set L := 2 * j + 2 - o with hL
-  have m9 := good_mul (g (.mul (.n (valf% «gkr_layer» "x_layer~0")) (.n (valf% «gkr_layer» "x_j")) (.n (valf% «gkr_layer» "x_j"))) (by simp [glPre])) (by omega) (by omega)
-  have m10 := good_mul (g (.mul (.n (valf% «gkr_layer» "x_layer")) (.n (valf% «gkr_layer» "x_layer~0")) (.n (valf% «gkr_layer» "start_g"))) (by simp [glPre])) (by omega) (by omega)
-  have m11 := good_mul (g (.mul (.n (valf% «gkr_layer» "layer~0")) (.n (valf% «gkr_layer» "x_layer")) (.n (valf% «gkr_layer» "x_layer"))) (by simp [glPre])) (by omega) (by omega)
-  have m12 := good_mul (g (.mul (.n (valf% «gkr_layer» "layer~1")) (.n (valf% «gkr_layer» "layer~0")) (.n (valf% «gkr_layer» "layer~0"))) (by simp [glPre])) (by omega) (by omega)
-  have m13 := good_mul (g (.mul (.n (valf% «gkr_layer» "layer~2")) (.n (valf% «gkr_layer» "layer~1")) (.n (valf% «gkr_layer» "x_layer"))) (by simp [glPre])) (by omega) (by omega)
-  have m14 := good_mul (g (.mul (.n (valf% «gkr_layer» "layer~3")) (.n (valf% «gkr_layer» "layer~2")) (.n (valf% «gkr_layer» "layer~2"))) (by simp [glPre])) (by omega) (by omega)
-  have m15 := good_mul (g (.mul (.n (valf% «gkr_layer» "layer")) (.n (valf% «gkr_layer» "layers")) (.n (valf% «gkr_layer» "layer~3"))) (by simp [glPre])) (by omega) (by omega)
+  have m9 := good_mul (g (.mul (.n (valf% «gkr_layer» "x_layer~0")) (.n (valf% «gkr_layer» "x_j")) (.n (valf% «gkr_layer» "x_j"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m10 := good_mul (g (.mul (.n (valf% «gkr_layer» "x_layer")) (.n (valf% «gkr_layer» "x_layer~0")) (.n (valf% «gkr_layer» "start_g"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m11 := good_mul (g (.mul (.n (valf% «gkr_layer» "layer~0")) (.n (valf% «gkr_layer» "x_layer")) (.n (valf% «gkr_layer» "x_layer"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m12 := good_mul (g (.mul (.n (valf% «gkr_layer» "layer~1")) (.n (valf% «gkr_layer» "layer~0")) (.n (valf% «gkr_layer» "layer~0"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m13 := good_mul (g (.mul (.n (valf% «gkr_layer» "layer~2")) (.n (valf% «gkr_layer» "layer~1")) (.n (valf% «gkr_layer» "x_layer"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m14 := good_mul (g (.mul (.n (valf% «gkr_layer» "layer~3")) (.n (valf% «gkr_layer» "layer~2")) (.n (valf% «gkr_layer» "layer~2"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m15 := good_mul (g (.mul (.n (valf% «gkr_layer» "layer")) (.n (valf% «gkr_layer» "layers")) (.n (valf% «gkr_layer» "layer~3"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
   have e10 : σ (.n (valf% «gkr_layer» "x_layer")) = gen ^ L := by
     rw [m10, m9, e4, e5, ← pow_add, ← pow_add, show j + j + (2 - o) = L by omega]
   have e15 : σ (.n (valf% «gkr_layer» "layer")) = layers * gen ^ (10 * L) := by
@@ -75,13 +75,13 @@ theorem glc_pre (hG : ∀ s ∈ glPre, GoodS rd S w σ s)
     good_read (g (.load (.n (16 + k)) (.n (valf% «gkr_layer» "layer")) k) (by
         interval_cases k <;> simp [glPre]))
       (key _ (by simp [glPreKeys]; omega)) (ld k _ (hcap k hk'))
-  obtain ⟨e21, l21⟩ := good_read (g (.load (.n (valf% «gkr_layer» "s4#0")) (.n (valf% «gkr_layer» "layer")) 5) (by simp [glPre]))
+  obtain ⟨e21, l21⟩ := good_read (g (.load (.n (valf% «gkr_layer» "s4#0")) (.n (valf% «gkr_layer» "layer")) 5) (stmt_mem_of_any (by decide +kernel)))
     (key _ (by simp [glPreKeys])) (ld 5 _ hcur)
-  have c22 : σ (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0")) = word 1 0 := g (.const (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0")) (word 1 0)) (by simp [glPre])
-  have c23 : σ (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]")) = word 0 0 := g (.const (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]")) (word 0 0)) (by simp [glPre])
-  have c24 : σ (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[2]")) = word 0 0 := g (.const (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[2]")) (word 0 0)) (by simp [glPre])
-  have c25 : σ (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[3]")) = word 0 0 := g (.const (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[3]")) (word 0 0)) (by simp [glPre])
-  have c26 : σ (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[4]")) = word 0 0 := g (.const (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[4]")) (word 0 0)) (by simp [glPre])
+  have c22 : σ (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0")) = word 1 0 := g (.const (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0")) (word 1 0)) (stmt_mem_of_any (by decide +kernel))
+  have c23 : σ (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]")) = word 0 0 := g (.const (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]")) (word 0 0)) (stmt_mem_of_any (by decide +kernel))
+  have c24 : σ (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[2]")) = word 0 0 := g (.const (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[2]")) (word 0 0)) (stmt_mem_of_any (by decide +kernel))
+  have c25 : σ (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[3]")) = word 0 0 := g (.const (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[3]")) (word 0 0)) (stmt_mem_of_any (by decide +kernel))
+  have c26 : σ (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[4]")) = word 0 0 := g (.const (.n (valf% «gkr_layer» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[4]")) (word 0 0)) (stmt_mem_of_any (by decide +kernel))
   rw [word_zero] at c23 c24 c25 c26
   -- the combiner's permutation
   have hcapE : ((List.range 5).map fun k ↦ V.n ((valf% «gkr_layer» "sp[0]@1") + k)).map σ = s.cap := by
@@ -97,7 +97,7 @@ theorem glc_pre (hG : ∀ s ∈ glPre, GoodS rd S w σ s)
     simp [List.range_succ]
   rw [hins] at hP hQ
   have e40 : σ (.n (valf% «gkr_layer» "nxt[0]@1")) = s.squeeze.1 := by
-    exact challengeT_value (σ := σ) (s0 := .n (valf% «gkr_layer» "nxt[0]@1")) (b := 27) rfl (hP 0 (by omega))
+    exact challengeT_value (σ := σ) (s0 := .n (valf% «gkr_layer» "nxt[0]@1")) (b := 27) rfl (hP 0 (by decide))
   have hcap35 : (glCap (valf% «gkr_layer» "nxt[8]@1")).map σ = s.squeeze.2.cap := by
     have := hQ
     simp only [lyCap, glCap] at this ⊢
@@ -109,25 +109,25 @@ theorem glc_pre (hG : ∀ s ∈ glPre, GoodS rd S w σ s)
       σ (.n ((valf% «gkr_layer» "layer_vals[0]") + k)) = v ∧ LoadHolds rd (σ (.n (valf% «gkr_layer» "layer"))) (6 + k) (σ (.n ((valf% «gkr_layer» "layer_vals[0]") + k))) := fun k hk' v hv ↦
     good_read (g (.load (.n (40 + k)) (.n (valf% «gkr_layer» "layer")) (6 + k)) (by interval_cases k <;> simp [glPre]))
       (key _ (by simp [glPreKeys]; omega)) (ld (6 + k) _ hv)
-  obtain ⟨e41, l41⟩ := rv 0 (by omega) _ (by rw [← Nat.add_assoc]; exact hval 0 (by omega))
-  obtain ⟨e42, l42⟩ := rv 1 (by omega) _ (by rw [← Nat.add_assoc]; exact hval 1 (by omega))
-  obtain ⟨e43, l43⟩ := rv 2 (by omega) _ (by rw [← Nat.add_assoc]; exact hval 2 (by omega))
-  obtain ⟨e44, l44⟩ := rv 3 (by omega) _ hpos
+  obtain ⟨e41, l41⟩ := rv 0 (by decide) _ (by rw [← Nat.add_assoc]; exact hval 0 (by decide))
+  obtain ⟨e42, l42⟩ := rv 1 (by decide) _ (by rw [← Nat.add_assoc]; exact hval 1 (by decide))
+  obtain ⟨e43, l43⟩ := rv 2 (by decide) _ (by rw [← Nat.add_assoc]; exact hval 2 (by decide))
+  obtain ⟨e44, l44⟩ := rv 3 (by decide) _ hpos
   -- the point row, the head and the claim
-  have c45 : σ (.n (valf% «gkr_layer» "point_row~0")) = word 2 0 := g (.const (.n (valf% «gkr_layer» "point_row~0")) (word 2 0)) (by simp [glPre])
-  have m46 := good_mul (g (.mul (.n (valf% «gkr_layer» "point_row~1")) (.n (valf% «gkr_layer» "x_j")) (.n (valf% «gkr_layer» "point_row~0"))) (by simp [glPre])) (by omega) (by omega)
-  have m47 := good_mul (g (.mul (.n (valf% «gkr_layer» "point_row~2")) (.n (valf% «gkr_layer» "point_row~1")) (.n (valf% «gkr_layer» "point_row~1"))) (by simp [glPre])) (by omega) (by omega)
-  have m48 := good_mul (g (.mul (.n (valf% «gkr_layer» "point_row~3")) (.n (valf% «gkr_layer» "point_row~2")) (.n (valf% «gkr_layer» "point_row~2"))) (by simp [glPre])) (by omega) (by omega)
-  have m49 := good_mul (g (.mul (.n (valf% «gkr_layer» "point_row~4")) (.n (valf% «gkr_layer» "point_row~3")) (.n (valf% «gkr_layer» "point_row~1"))) (by simp [glPre])) (by omega) (by omega)
-  have m50 := good_mul (g (.mul (.n (valf% «gkr_layer» "point_row~5")) (.n (valf% «gkr_layer» "point_row~4")) (.n (valf% «gkr_layer» "point_row~4"))) (by simp [glPre])) (by omega) (by omega)
-  have m51 := good_mul (g (.mul (.n (valf% «gkr_layer» "point_row~6")) (.n (valf% «gkr_layer» "point_row~5")) (.n (valf% «gkr_layer» "point_row~5"))) (by simp [glPre])) (by omega) (by omega)
-  have m52 := good_mul (g (.mul (.n (valf% «gkr_layer» "point_row~7")) (.n (valf% «gkr_layer» "point_row~6")) (.n (valf% «gkr_layer» "point_row~6"))) (by simp [glPre])) (by omega) (by omega)
-  have m53 := good_mul (g (.mul (.n (valf% «gkr_layer» "point_row")) (.n (valf% «gkr_layer» "gkr_pts")) (.n (valf% «gkr_layer» "point_row~7"))) (by simp [glPre])) (by omega) (by omega)
-  have m54 := good_mul (g (.mul (.n (valf% «gkr_layer» "head")) (.n (valf% «gkr_layer» "rounds")) (.n (valf% «gkr_layer» "round_pos"))) (by simp [glPre])) (by omega) (by omega)
-  have m55 := good_mul (g (.mul (.n (valf% «gkr_layer» "claim@1~0")) (.n (valf% «gkr_layer» "nxt[0]@1")) (.n (valf% «gkr_layer» "layer_vals[2]"))) (by simp [glPre])) (by omega) (by omega)
-  have a56 : σ (.n (valf% «gkr_layer» "claim@1")) = σ (.n (valf% «gkr_layer» "layer_vals[1]")) + σ (.n (valf% «gkr_layer» "claim@1~0")) := g (.add (.n (valf% «gkr_layer» "claim@1")) (.n (valf% «gkr_layer» "layer_vals[1]")) (.n (valf% «gkr_layer» "claim@1~0"))) (by simp [glPre])
-  have m57 := good_mul (g (.mul (.n (valf% «gkr_layer» "claim@2~0")) (.n (valf% «gkr_layer» "nxt[0]@1")) (.n (valf% «gkr_layer» "claim@1"))) (by simp [glPre])) (by omega) (by omega)
-  have a58 : σ (.n (valf% «gkr_layer» "claim@2")) = σ (.n (valf% «gkr_layer» "layer_vals[0]")) + σ (.n (valf% «gkr_layer» "claim@2~0")) := g (.add (.n (valf% «gkr_layer» "claim@2")) (.n (valf% «gkr_layer» "layer_vals[0]")) (.n (valf% «gkr_layer» "claim@2~0"))) (by simp [glPre])
+  have c45 : σ (.n (valf% «gkr_layer» "point_row~0")) = word 2 0 := g (.const (.n (valf% «gkr_layer» "point_row~0")) (word 2 0)) (stmt_mem_of_any (by decide +kernel))
+  have m46 := good_mul (g (.mul (.n (valf% «gkr_layer» "point_row~1")) (.n (valf% «gkr_layer» "x_j")) (.n (valf% «gkr_layer» "point_row~0"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m47 := good_mul (g (.mul (.n (valf% «gkr_layer» "point_row~2")) (.n (valf% «gkr_layer» "point_row~1")) (.n (valf% «gkr_layer» "point_row~1"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m48 := good_mul (g (.mul (.n (valf% «gkr_layer» "point_row~3")) (.n (valf% «gkr_layer» "point_row~2")) (.n (valf% «gkr_layer» "point_row~2"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m49 := good_mul (g (.mul (.n (valf% «gkr_layer» "point_row~4")) (.n (valf% «gkr_layer» "point_row~3")) (.n (valf% «gkr_layer» "point_row~1"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m50 := good_mul (g (.mul (.n (valf% «gkr_layer» "point_row~5")) (.n (valf% «gkr_layer» "point_row~4")) (.n (valf% «gkr_layer» "point_row~4"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m51 := good_mul (g (.mul (.n (valf% «gkr_layer» "point_row~6")) (.n (valf% «gkr_layer» "point_row~5")) (.n (valf% «gkr_layer» "point_row~5"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m52 := good_mul (g (.mul (.n (valf% «gkr_layer» "point_row~7")) (.n (valf% «gkr_layer» "point_row~6")) (.n (valf% «gkr_layer» "point_row~6"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m53 := good_mul (g (.mul (.n (valf% «gkr_layer» "point_row")) (.n (valf% «gkr_layer» "gkr_pts")) (.n (valf% «gkr_layer» "point_row~7"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m54 := good_mul (g (.mul (.n (valf% «gkr_layer» "head")) (.n (valf% «gkr_layer» "rounds")) (.n (valf% «gkr_layer» "round_pos"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m55 := good_mul (g (.mul (.n (valf% «gkr_layer» "claim@1~0")) (.n (valf% «gkr_layer» "nxt[0]@1")) (.n (valf% «gkr_layer» "layer_vals[2]"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have a56 : σ (.n (valf% «gkr_layer» "claim@1")) = σ (.n (valf% «gkr_layer» "layer_vals[1]")) + σ (.n (valf% «gkr_layer» "claim@1~0")) := g (.add (.n (valf% «gkr_layer» "claim@1")) (.n (valf% «gkr_layer» "layer_vals[1]")) (.n (valf% «gkr_layer» "claim@1~0"))) (stmt_mem_of_any (by decide +kernel))
+  have m57 := good_mul (g (.mul (.n (valf% «gkr_layer» "claim@2~0")) (.n (valf% «gkr_layer» "nxt[0]@1")) (.n (valf% «gkr_layer» "claim@1"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have a58 : σ (.n (valf% «gkr_layer» "claim@2")) = σ (.n (valf% «gkr_layer» "layer_vals[0]")) + σ (.n (valf% «gkr_layer» "claim@2~0")) := g (.add (.n (valf% «gkr_layer» "claim@2")) (.n (valf% «gkr_layer» "layer_vals[0]")) (.n (valf% «gkr_layer» "claim@2~0"))) (stmt_mem_of_any (by decide +kernel))
   have e53 : σ (.n (valf% «gkr_layer» "point_row")) = pts * gen ^ (40 * (j + 1)) := by
     rw [m53, m52, m51, m50, m49, m48, m47, m46, c45, word_gen, e4, e2, ← pow_succ]
     ring
@@ -143,8 +143,8 @@ theorem glc_pre (hG : ∀ s ∈ glPre, GoodS rd S w σ s)
   refine holdsList_straightN _ (by decide) ?_ trivial
   simp only [glPre, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff, implies_true,
     and_true, SHolds, Atom.Holds]
-  exact ⟨m9, m10, m11, m12, m13, m14, m15, (r16 0 (by omega)).2, (r16 1 (by omega)).2,
-    (r16 2 (by omega)).2, (r16 3 (by omega)).2, (r16 4 (by omega)).2, l21, c22,
+  exact ⟨m9, m10, m11, m12, m13, m14, m15, (r16 0 (by decide)).2, (r16 1 (by decide)).2,
+    (r16 2 (by decide)).2, (r16 3 (by decide)).2, (r16 4 (by decide)).2, l21, c22,
     by rw [c23, word_zero], by rw [c24, word_zero], by rw [c25, word_zero],
     by rw [c26, word_zero], k27, l41, l42, l43, l44, c45, m46, m47, m48, m49, m50, m51,
     m52, m53, m54, m55, a56, m57, a58⟩

@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Opening.QueriesPlaced3
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # Where a query reads; a body with one branch

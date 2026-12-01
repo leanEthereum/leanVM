@@ -69,9 +69,9 @@ theorem frameWords_of_walk (hWW : WalkWordsStmt) : FrameWordsStmt := by
           FrameClauses (loopTable W.p) tf pf fp σ' es vs hdr
             ⟨patchT (instOf W tf pf fp hdr σ₀ es) p.1 σ', p.2⟩) ∧
         (kfps.length = (calls es).length →
-          (isLoopName tf.core.name = true → ∀ kfp, kfps.getLast? = some kfp →
+          (tf.core.loop = true → ∀ kfp, kfps.getLast? = some kfp →
             kfp = fp + pf.fn.frameSize) →
-          (tf.core.name ≠ "main" → IsInK hdr.1 ∧ IsInK hdr.2) →
+          (tf.core.id ≠ 1 → IsInK hdr.1 ∧ IsInK hdr.2) →
           (∃ rd : Reader, ∀ e ∈ es, e.Holds rd σ') →
           PathWords W tf pf fp σ' es kfps hdr ⟨patchT (instOf W tf pf fp hdr σ₀ es) p.1 σ', p.2⟩) := by
     intro σ₀

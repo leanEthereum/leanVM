@@ -75,14 +75,14 @@ theorem isHeapBufB_of_mem {es : List Ev} {h : Core.Hint} (hm : h ∈ bufHints es
   · cases he
 
 /-- The frame of a node that is no loop helper is its block. -/
-theorem block_not_loop {fs : String → ℕ} {lp : String → Bool} {f : String} {σ : Val}
+theorem block_not_loop {fs : FnId → ℕ} {lp : FnId → Bool} {f : FnId} {σ : Val}
     {bufs : List ℕ} {kids : List Memory.Tree} (hl : lp f = false) :
     (Memory.Tree.node f σ bufs kids).block fs lp = fs f := by
   rw [Memory.Tree.block, hl]
   simp
 
 /-- The `HeapBuf`s of a node are within its words but its block. -/
-theorem bufs_le_total {fs : String → ℕ} {lp : String → Bool} {f : String} {σ : Val}
+theorem bufs_le_total {fs : FnId → ℕ} {lp : FnId → Bool} {f : FnId} {σ : Val}
     {bufs : List ℕ} {kids : List Memory.Tree} :
     bufs.sum ≤ (Memory.Tree.node f σ bufs kids).total fs -
       (Memory.Tree.node f σ bufs kids).block fs lp := by
@@ -99,12 +99,12 @@ section
 variable {κ₀ : ℕ} {W : World κ₀}
 
 theorem nodup_of_checked (hc : compileChecked W.p = .ok (W.fns, W.slots)) :
-    (W.p.map (·.core.name)).Nodup := by
+    (W.p.map (·.core.id)).Nodup := by
   obtain ⟨placed, tables, hpp, -⟩ := lowerProgram_ok (compileChecked_ok hc).1
   exact (placeProgram_ok hpp).2.2.1
 
 /-- **The frame of a callee that is no loop helper**: the layout's. -/
-theorem block_callee {f : String} {k : Memory.Tree} (hl : W.core.loop f = false)
+theorem block_callee {f : FnId} {k : Memory.Tree} (hl : W.core.loop f = false)
     {args rets : List E}
     {rd : Reader} (hk : k.Valid W.core rd args rets) (hn : k.name = f) :
     k.block W.fsB W.core.loop = W.layout.frame.getD f 0 := by
@@ -119,7 +119,7 @@ theorem block_callee {f : String} {k : Memory.Tree} (hl : W.core.loop f = false)
 
 /-- **The block of a loop's run** from a call of `n` arguments: `L` frames of the loop helper in
 the layout, and the call's tail. -/
-theorem block_callee_loop (hc : compileChecked W.p = .ok (W.fns, W.slots)) {f : String}
+theorem block_callee_loop (hc : compileChecked W.p = .ok (W.fns, W.slots)) {f : FnId}
     {k : Memory.Tree}
     (hl : W.core.loop f = true) {args : List E} {rets : List E} {rd : Reader}
     (hk : k.Valid W.core rd args rets) (hn : k.name = f) {L : ℕ} (hL : chainLen f k = some L) :
@@ -134,7 +134,7 @@ theorem block_callee_loop (hc : compileChecked W.p = .ok (W.fns, W.slots)) {f : 
       obtain ⟨tf, htf, rfl, hname⟩ := core_find hf
       rw [block_chain hl _ L hL, World.fsB_of_find ⟨tf, htf, hname⟩, ← hname,
         fsB_tailKey (nodup_of_checked hc)
-          (fun tf' htf' => ((compileChecked_ok hc).2 W rfl tf' htf').short) htf,
+          (fun tf' htf' => ((compileChecked_ok hc).2 W rfl tf' htf').small) htf,
         World.tailB, ← hp, List.length_map, argBase]
 
 /-- `K.ofBits` of `g^(2^64 - 1 - st)`'s bits times `g^(st + L)` is `g^L`. -/
@@ -146,7 +146,7 @@ theorem gpow_shift {st L : ℕ} (h : st + L < LeanVM.Prover.Exec.maxCells) :
     mul_one]
 
 /-- **The block of an untaken loop call's phantom**: no frame of the loop helper, the call's tail. -/
-theorem block_phantom (hc : compileChecked W.p = .ok (W.fns, W.slots)) {f : String} {σ' : Val}
+theorem block_phantom (hc : compileChecked W.p = .ok (W.fns, W.slots)) {f : FnId} {σ' : Val}
     {args : List E} (hph : Phantom W.core (.phantom f σ') args) :
     (Memory.Tree.phantom f σ').block W.fsB W.core.loop =
       W.layout.frame.getD f 0 * 0 + (argBase + args.length + 1) := by
@@ -155,7 +155,7 @@ theorem block_phantom (hc : compileChecked W.p = .ok (W.fns, W.slots)) {f : Stri
   simp only [Memory.Tree.name] at hname
   rw [Memory.Tree.block]
   rw [← hname, fsB_tailKey (nodup_of_checked hc)
-      (fun tf' htf' => ((compileChecked_ok hc).2 W rfl tf' htf').short) htf,
+      (fun tf' htf' => ((compileChecked_ok hc).2 W rfl tf' htf').small) htf,
     World.tailB, ← hp, List.length_map, argBase]
   simp
 

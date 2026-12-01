@@ -60,16 +60,10 @@ variable (prog : LeanIsaProgram) (s : Sizes)
 theorem leafCount_leanIsaWith (fl fl' : Option (KeccakRegion (shape prog s))) (k : Fin 3) :
     Bus.leafCount (leanIsaWith prog s fl) k = Bus.leafCount (leanIsaWith prog s fl') k := by
   rw [Bus.leafCount_eq, Bus.leafCount_eq]
-  fin_cases k
-  · change (((Bus.sideSources _ .push).map Bus.Source.κ).map _).sum =
-      (((Bus.sideSources _ .push).map Bus.Source.κ).map _).sum
-    rw [Bus.sideSources_map_κ, Bus.sideSources_map_κ]
-  · change (((Bus.sideSources _ .pull).map Bus.Source.κ).map _).sum =
-      (((Bus.sideSources _ .pull).map Bus.Source.κ).map _).sum
-    rw [Bus.sideSources_map_κ, Bus.sideSources_map_κ]
-  · change (((Bus.countSources _).map Bus.Source.κ).map _).sum =
-      (((Bus.countSources _).map Bus.Source.κ).map _).sum
-    rw [Bus.countSources_map_κ, Bus.countSources_map_κ]
+  match k with
+  | 0 => rw [Bus.sources_zero, Bus.sources_zero, Bus.sideSources_map_κ, Bus.sideSources_map_κ]
+  | 1 => rw [Bus.sources_one, Bus.sources_one, Bus.sideSources_map_κ, Bus.sideSources_map_κ]
+  | 2 => rw [Bus.sources_two, Bus.sources_two, Bus.countSources_map_κ, Bus.countSources_map_κ]
 
 /-- **The bus phase's side conditions hold at every region**: they are the deployed instance's
 (`leanIsa_conditions`). -/

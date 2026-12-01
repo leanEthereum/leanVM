@@ -11,6 +11,7 @@ public import LeanVM.Guest.CoreMode.Fam.LinkDefs
 public import LeanVM.Guest.B1.Digest.MonoDefs
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The gap walk's table reads
@@ -34,25 +35,27 @@ open LeanVM.Guest.B1.Digest (mlNames)
 
 /-- **The gap walk's callees and their callers**: the frame loops and the last claims called by
 `child_claim_list_mono`, it by `child_claim_list_digest`. -/
-noncomputable def monoCallers : List (String × String) :=
-  ([name% «child_claim_list_mono_loop0», name% «child_claim_list_mono_loop1»] ++ mlNames).map
-    (·, name% «child_claim_list_mono») ++ [(name% «child_claim_list_mono», name% «child_claim_list_digest»)]
+noncomputable def monoCallers : List (FnId × FnId) :=
+  ([fn_idx% «child_claim_list_mono_loop0», fn_idx% «child_claim_list_mono_loop1»] ++ mlNames).map
+    (·, fn_idx% «child_claim_list_mono») ++ [(fn_idx% «child_claim_list_mono», fn_idx% «child_claim_list_digest»)]
 
 /-- A call site of `child_claim_list_mono`'s callees: the frame loops and the last claims at their
-arguments. -/
-noncomputable def monoSiteB (f : String) (args _rets : List V) : Bool :=
-  (f != name% «child_claim_list_mono_loop0» || args == [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"), .n (val% «child_claim_list_mono» "base")]) &&
-  (f != name% «child_claim_list_mono_loop1» || args == [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")]) &&
-  (!mlNames.contains f || args == [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "region"), .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g")])
+arguments, each a site of its plumbing. -/
+noncomputable def monoSiteB (o : ℕ) (f : FnId) (args rets : List V) : Bool :=
+  (f != fn_idx% «child_claim_list_mono_loop0» || (args == [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"), .n (val% «child_claim_list_mono» "base")] && siteB o args rets)) &&
+  (f != fn_idx% «child_claim_list_mono_loop1» || (args == [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")] && siteB o args rets)) &&
+  (!mlNames.contains f || (args == [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "region"), .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g")] && siteB o args rets))
 
 /-- **`child_claim_list_mono`'s check**: no loop, its parameters, its call sites. -/
 noncomputable def monoOriginB : Bool :=
-  !(fn% «child_claim_list_mono»).loop &&
-  decide ((fn% «child_claim_list_mono»).params = [.n (val% «child_claim_list_mono» "entries_ptr"), .n (val% «child_claim_list_mono» "region"), .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "rest")]) &&
-  sitesB monoSiteB (fn% «child_claim_list_mono»).body
+  let o := fn_idx% «child_claim_list_mono»
+  (coreOf o).id == fn_idx% «child_claim_list_mono» && !(coreOf o).loop &&
+  decide ((coreOf o).params = [.n (val% «child_claim_list_mono» "entries_ptr"), .n (val% «child_claim_list_mono» "region"), .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "rest")]) &&
+  cellJ o (.n (val% «child_claim_list_mono» "entries_ptr")) == 2 && cellJ o (.n (val% «child_claim_list_mono» "region")) == 3 && cellJ o (.n (val% «child_claim_list_mono» "limit_g")) == 5 && Nat.blt 5 (fsN o) &&
+  sitesB (monoSiteB o) (coreOf o).body
 
 /-- A frame loop's check: no call of itself before its tail. -/
-noncomputable def monoLoopB (f : String) : Bool :=
+noncomputable def monoLoopB (f : FnId) : Bool :=
   match coreProgram.find? f with
   | some fn => !(Stmt.blockCallees (loopBody fn)).contains f
   | none => false

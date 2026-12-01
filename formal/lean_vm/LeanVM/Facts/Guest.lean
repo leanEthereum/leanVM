@@ -37,7 +37,7 @@ noncomputable abbrev bytecode : List K := bytecodeWords guestProgram
 
 /-- The public input a digest is: its four words, the digest's halves in memory words `0` and `1`
 (`PublicInput.ofDigest`). -/
-abbrev publicInputOf (d : Digest) : PublicInput := PublicInput.ofDigest d
+abbrev publicInputOf (d : Digest256) : PublicInput := PublicInput.ofDigest d
 
 /-- **A node's work**: what the size of its run grows with. -/
 structure Work where

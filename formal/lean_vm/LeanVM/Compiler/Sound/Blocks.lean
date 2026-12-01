@@ -20,7 +20,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 @[expose] public section
 
 variable {κ : ℕ} {Γ : Site κ} {fp : K} {F : VMap Loc} {ctx : Ctx} {C : CallRel}
-  {U : String → List E → Prop} {slots : Array KVal} {B : ℕ}
+  {U : FnId → List E → Prop} {slots : Array KVal} {B : ℕ}
 
 /-- Two states that agree on everything a proof reads. -/
 structure Eqv (st st' : St) : Prop where
@@ -237,7 +237,7 @@ theorem armsSize_take_length (as : List (List PStmt)) : armsSize (as.take as.len
   rw [List.take_length]
 
 /-- Arm `j`'s slot and the slots its block fills are among the stage's. -/
-theorem armsFills_mem (f : String) (first : ℕ) : ∀ (as : List (List PStmt)) (j₀ pos j : ℕ)
+theorem armsFills_mem (f : FnId) (first : ℕ) : ∀ (as : List (List PStmt)) (j₀ pos j : ℕ)
     (hj : j < as.length),
     (first + (j₀ + j), KVal.at f (pos + armsSize (as.take j))) ∈ armsFills f first as j₀ pos ∧
       ∀ x ∈ blockFills f as[j] (pos + armsSize (as.take j)), x ∈ armsFills f first as j₀ pos
@@ -368,9 +368,9 @@ theorem chain_means {H : Prop} {locs : VMap Loc} {sc : Scope} {t : Tables} {x : 
   have hle := armsSize_take_le blocks j
   have hsucc := armsSize_take_succ blocks j hjb
   have hle' := armsSize_take_le blocks (j + 1)
-  have hfill' : FillsIn slots (armsFills ctx.name first blocks 0 (pos + 3)) := by
+  have hfill' : FillsIn slots (armsFills ctx.id first blocks 0 (pos + 3)) := by
     simpa [blockFills, stmtFills, stagesFills] using hfill
-  obtain ⟨hslotj, hbf⟩ := armsFills_mem ctx.name first blocks 0 (pos + 3) j hjb
+  obtain ⟨hslotj, hbf⟩ := armsFills_mem ctx.id first blocks 0 (pos + 3) j hjb
   have hjoin : wd Γ.L fp join = Γ.tgt (pos + 3 + armsSize blocks) := by
     have := holds_set_local env.pow (by simp only [stagesSize]; omega) hsetj
     simpa [stagesSize] using this
@@ -390,7 +390,7 @@ theorem chain_means {H : Prop} {locs : VMap Loc} {sc : Scope} {t : Tables} {x : 
   have hsizej : blockSize blocks[j] = blockSize blk +
       blockSize (if 0 + j + 1 != arms.length then [PStmt.op [] (.jump one join sfp)] else []) := by
     rw [hblk, blockSize_append]
-  have hbfj : FillsIn slots (blockFills ctx.name blk (pos + 3 + armsSize (blocks.take j))) := by
+  have hbfj : FillsIn slots (blockFills ctx.id blk (pos + 3 + armsSize (blocks.take j))) := by
     intro y hy
     refine hfill' y (hbf y ?_)
     rw [hblk, blockFills_append]

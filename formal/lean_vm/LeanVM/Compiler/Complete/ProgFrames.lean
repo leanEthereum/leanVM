@@ -29,7 +29,6 @@ pointer, and a loop helper's last callee frame right after its own.
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
-open LeanVM.Guest.Memory (Covers)
 
 @[expose] public section
 
@@ -45,7 +44,7 @@ variable {κ₀ : ℕ} {W : World κ₀}
 
 /-- **The frame family of the back end's data is one `FrameConsistentStmt` gives.** -/
 theorem famB_ok (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) (hC : FnConds W tf)
-    {pf : Placed} (hpa : World.PlacedAs W tf pf) {fp : ℕ} (hfp : tf.core.name = "main" → fp = 0)
+    {pf : Placed} (hpa : World.PlacedAs W tf pf) {fp : ℕ} (hfp : tf.core.id = 1 → fp = 0)
     (kfps : List ℕ) (hdr : E × E) : FSOk W tf pf fp kfps hdr (W.famB tf pf fp kfps hdr) := by
   have hex : ∃ FS, FSOk W tf pf fp kfps hdr FS :=
     frameConsistent_of_words frameWords W hW tf htf hC.isScoped pf hpa (hC.tmps pf hpa) hC.noSelf
@@ -59,7 +58,7 @@ theorem addr_add (a b : ℕ) : addressOfIndex (a + b) = addressOfIndex a * addre
   simp only [addressOfIndex, pow_add]
 
 /-- The events of a running instance are its path's. -/
-theorem events_node {I : Memory.Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem events_node {I : Memory.Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : W.core.find? f = some fn) {es : List Ev}
     {vs : List V} (hw : walk σ fn.body = .ret es vs) : I.t.events W.core = es := by
   unfold Tree.events
@@ -92,8 +91,8 @@ theorem instsKids_hdrB : ∀ (ks : List Tree) (ps : List (ℕ × ℕ)) (I : Memo
 end
 
 /-- **Every instance but `main`'s has a header of `K`.** -/
-theorem honest_hdrB {hdr : E × E} {T : Tree} (hT : T.name = "main") {J : Memory.Inst}
-    (hJ : J ∈ honestInsts W.core W.fsB W.hdrB hdr T) (hn : J.t.name ≠ "main") :
+theorem honest_hdrB {hdr : E × E} {T : Tree} (hT : T.name = 1) {J : Memory.Inst}
+    (hJ : J ∈ honestInsts W.core W.fsB W.hdrB hdr T) (hn : J.t.name ≠ 1) :
     IsInK J.hdr.1 ∧ IsInK J.hdr.2 := by
   unfold honestInsts at hJ
   cases T with
@@ -108,8 +107,8 @@ theorem honest_hdrB {hdr : E × E} {T : Tree} (hT : T.name = "main") {J : Memory
 
 /-- A placed frame fits the layout's. -/
 theorem frame_le_fsB (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : tf ∈ W.p)
-    (hpa : World.PlacedAs W tf pf) : pf.fn.frameSize ≤ W.fsB tf.core.name := by
-  by_cases hm : tf.core.name = "main"
+    (hpa : World.PlacedAs W tf pf) : pf.fn.frameSize ≤ W.fsB tf.core.id := by
+  by_cases hm : tf.core.id = 1
   · have := (fsB_main hW hpa hm).2
     rw [hm, this]
     omega
@@ -122,7 +121,7 @@ theorem own_cell (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree}
     (hL : Covers W.core W.fsB W.hdrB W.cellsB hdr T L)
     {I : Memory.Inst} (hI : I ∈ honestInsts W.core W.fsB W.hdrB hdr T) {σ : Val} {bufs : List ℕ}
     {kids : List Tree} {tf : TracedFn} {pf : Placed} (htf : tf ∈ W.p)
-    (ht : I.t = .node tf.core.name σ bufs kids) (hfo : W.fnOf tf.core.name = some (tf, pf))
+    (ht : I.t = .node tf.core.id σ bufs kids) (hfo : W.fnOf tf.core.id = some (tf, pf))
     (hpa : World.PlacedAs W tf pf) {n : ℕ} (h2 : 2 ≤ n) (hn : n < pf.fn.frameSize) :
     L.read (addressOfIndex (I.fp + n)) = some ((W.famB tf pf I.fp I.kidFps I.hdr σ).Ψ n) := by
   have hle := frame_le_fsB hW htf hpa
@@ -149,7 +148,7 @@ theorem own_cell (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree}
 theorem phantom_cell {hdr : E × E} {rd : Reader} {T : Tree}
     (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] []) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers W.core W.fsB W.hdrB W.cellsB hdr T L)
-    {J : Memory.Inst} (hJ : J ∈ honestInsts W.core W.fsB W.hdrB hdr T) {f : String} {σ : Val}
+    {J : Memory.Inst} (hJ : J ∈ honestInsts W.core W.fsB W.hdrB hdr T) {f : FnId} {σ : Val}
     (ht : J.t = .phantom f σ) {tf : TracedFn} {pf : Placed} (hfo : W.fnOf f = some (tf, pf))
     (hsz : 2 + tf.core.params.length ≤ W.fsB (tailKey f))
     (hreg : registered (loopTable W.p) f → 2 + tf.core.params.length < W.fsB (tailKey f)) :
@@ -230,18 +229,18 @@ theorem kidsValid_full {P : Core.Program} {rd : Reader} {σ : Val} :
 
 /-- **Every running instance's frame holds `FHB`** on any memory covering the honest writes. -/
 theorem frame_covers (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
-    ∀ hdr (rd : Reader) (T : Tree), T.name = "main" →
+    ∀ hdr (rd : Reader) (T : Tree), T.name = 1 →
     HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [] → ∀ {κ : ℕ} (L : MemoryImage κ),
     Covers W.core W.fsB W.hdrB W.cellsB hdr T L → ∀ I ∈ honestInsts W.core W.fsB W.hdrB hdr T,
-    ∀ f σ bufs kids, I.t = .node f σ bufs kids → (f = "main" → I.fp = 0) → ∀ tf ∈ W.p,
-    tf.core.name = f → ∀ es vs, walk σ tf.core.body = .ret es vs →
+    ∀ f σ bufs kids, I.t = .node f σ bufs kids → (f = 1 → I.fp = 0) → ∀ tf ∈ W.p,
+    tf.core.id = f → ∀ es vs, walk σ tf.core.body = .ret es vs →
       FHB W L f I.fp σ es vs I.kidFps I.hdr := by
   intro hdr rd T hT hH κ L hL I hI f σ bufs kids ht hm tf htf hnm es vs hw
   subst hnm
   obtain ⟨pf, hfo, hpa⟩ := fnOf_of_mem hW htf
   have hnd := (placed_names hW).2
   have hval : ∀ {J : Memory.Inst}, J ∈ honestInsts W.core W.fsB W.hdrB hdr T →
-      ∀ {g : String} {σ' : Val} {bufs' : List ℕ} {kids' : List Tree},
+      ∀ {g : FnId} {σ' : Val} {bufs' : List ℕ} {kids' : List Tree},
       J.t = .node g σ' bufs' kids' → ∃ args rets, J.t.Valid W.core L.read args rets := by
     intro J hJ g σ' bufs' kids' hJt
     rcases hL.inst_good hH.toHonest hJ with h | ⟨f', σ'', h⟩
@@ -250,8 +249,8 @@ theorem frame_covers (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
   -- the instance's facts, at any running instance
   have inst : ∀ {J : Memory.Inst}, J ∈ honestInsts W.core W.fsB W.hdrB hdr T →
       ∀ {σ' : Val} {bufs' : List ℕ} {kids' : List Tree} {tf' : TracedFn}, tf' ∈ W.p →
-      J.t = .node tf'.core.name σ' bufs' kids' → tf'.core.name ≠ "main" ∨ J.fp = 0 →
-      ∀ {pf' : Placed}, W.fnOf tf'.core.name = some (tf', pf') → World.PlacedAs W tf' pf' →
+      J.t = .node tf'.core.id σ' bufs' kids' → tf'.core.id ≠ 1 ∨ J.fp = 0 →
+      ∀ {pf' : Placed}, W.fnOf tf'.core.id = some (tf', pf') → World.PlacedAs W tf' pf' →
       ∃ es' vs', walk σ' tf'.core.body = .ret es' vs' ∧ (∀ e ∈ es', e.Holds L.read σ') ∧
         Tree.KidsValid W.core L.read σ' (calls es') kids' ∧
         (∀ q ∈ addrs es', σ' q.1 = ofK (addressOfIndex (J.fp + (cellP pf'.locs q.2).getD 0))) ∧
@@ -276,7 +275,7 @@ theorem frame_covers (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
       (fun h => hmJ.resolve_left (fun h' => h' h)) J.kidFps J.hdr
     exact ⟨es', vs', hw', hev, hk, hadd, (hok.2 σ' es' vs' hw' hadd).1 _ hev⟩
   obtain ⟨es', vs', hw', hev, hk, hadd, hcl⟩ := inst hI htf ht
-    (by by_cases h : tf.core.name = "main"; exact Or.inr (hm h); exact Or.inl h) hfo hpa
+    (by by_cases h : tf.core.id = 1; exact Or.inr (hm h); exact Or.inl h) hfo hpa
   rw [hw] at hw'
   simp only [Out.ret.injEq] at hw'
   obtain ⟨rfl, rfl⟩ := hw'
@@ -285,7 +284,7 @@ theorem frame_covers (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
   have hlen : I.kidFps.length = (calls es).length := by
     rw [honest_kidFps hI, List.length_map, length_kidPos, List.length_map, hkids]
     exact (kidsValid_getW hk).1
-  have hhK : tf.core.name ≠ "main" → IsInK I.hdr.1 ∧ IsInK I.hdr.2 := fun hn =>
+  have hhK : tf.core.id ≠ 1 → IsInK I.hdr.1 ∧ IsInK I.hdr.2 := fun hn =>
     honest_hdrB hT hI (by rw [ht]; exact hn)
   refine ⟨tf, pf, hfo, ⟨?_, ?_, hhK, fun n h2 hn => own_cell hW hH hL hI htf ht hfo hpa h2 hn, hlen,
     ?_, ?_, ?_⟩, hadd⟩
@@ -297,7 +296,7 @@ theorem frame_covers (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
     obtain ⟨k, hk', hkn, hkval, hkph⟩ := hkv i c hc
     obtain ⟨J, hJ, hJt, hJfp, hJh⟩ := honest_kid hI (k := k) (by rw [hkids]; exact hk')
     obtain rfl : kfp = J.fp := Option.some.inj (hkfp.symm.trans hJfp)
-    have hne : c.f ≠ "main" := no_main_call hW htf hw c (List.mem_of_getElem? hc)
+    have hne : c.f ≠ 1 := no_main_call hW htf hw c (List.mem_of_getElem? hc)
     have hKI := hcl.khK i c hc hhK
     have hJhdr : J.hdr = (W.famB tf pf I.fp I.kidFps I.hdr σ).kh i := by
       rw [hJh]; exact hdrB_node ht hfo i hKI
@@ -332,7 +331,7 @@ theorem frame_covers (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
           simp only [List.getElem?_map] at this
           rw [List.getElem?_eq_getElem hk3, List.getElem?_eq_getElem hk''] at this
           simpa using this
-        · have hreg' : registered (loopTable W.p) tf'.core.name := by
+        · have hreg' : registered (loopTable W.p) tf'.core.id := by
             rw [hcore', hfn']; exact hreg
           rw [hal, own_cell hW hH hL hJ htf' hJt' hfo' hpa' (by omega) (hsz.2 hreg')]
           rw [hclJ.self hreg']
@@ -346,11 +345,11 @@ theorem frame_covers (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
       simp only [Tree.name, Tree.val] at hf' hpar'
       obtain ⟨tf', htf', hcore', hfn'⟩ := core_find hf'
       obtain ⟨pf', hfo', hpa'⟩ := fnOf_of_mem hW htf'
-      have hname : tf'.core.name = c.f := by rw [hcore', hfn']
+      have hname : tf'.core.id = c.f := by rw [hcore', hfn']
       rw [hname] at hfo'
       have htl : W.fsB (tailKey c.f) = World.tailB tf' := by
         rw [← hname]
-        exact fsB_tailKey hnd (fun g hg => (hC g hg).short) htf'
+        exact fsB_tailKey hnd (fun g hg => (hC g hg).small) htf'
       obtain ⟨hpc, hsc⟩ := phantom_cell hH hL hJ hJt hfo'
         (by rw [htl, World.tailB]; omega) (fun _ => by rw [htl, World.tailB]; omega)
       rw [← hcore'] at hpar'
@@ -366,8 +365,12 @@ theorem frame_covers (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
       · rw [hal]
         exact hsc hreg
   · intro hloop kfp hlast
-    have hmn : tf.core.name ≠ "main" := by
-      intro h; rw [h] at hloop; exact absurd hloop (by decide)
+    have hmn : tf.core.id ≠ 1 := by
+      intro h
+      have := World.main_loop hW
+      rw [← h, Program.loop_of_find? (World.find_core hW htf)] at this
+      rw [hloop] at this
+      cases this
     have hl : W.core.loop I.t.name = true := by
       obtain ⟨args, rets, hv⟩ := hval hI ht
       rw [ht] at hv
@@ -377,7 +380,7 @@ theorem frame_covers (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
       subst htt
       rw [ht]
       simp only [Tree.name]
-      rw [Program.loop_of_find? hf, ← hcore, ← (hC tf htf).loopNamed]
+      rw [Program.loop_of_find? hf, ← hcore]
       exact hloop
     have hkne : I.t.kids ≠ [] := by
       intro he

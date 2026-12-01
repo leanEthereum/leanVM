@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Exact.ColumnSelector
 public import LeanVM.Guest.B1.Exact.RsEqRun
 public import LeanVM.Guest.B1.VerifySub.CompleteBTE
 import LeanVM.Guest.LitRef
+public import LeanVM.Guest.B1.VerifySub.H.TermC
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The terminal, every node exact
@@ -32,15 +34,15 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem eqc_exactFree : ExactFreeG "eq_prefix_chain" :=
+theorem eqc_exactFree : ExactFreeG fn_idx% «eq_prefix_chain» :=
   exactFreeG_of (j := idx% «eq_prefix_chain») (by decide +kernel)
 
-theorem l15_exactFree : ExactFreeG name% «check_opening_terminal_loop0» :=
+theorem l15_exactFree : ExactFreeG fn_idx% «check_opening_terminal_loop0» :=
   exactFreeG_of (j := idx% «check_opening_terminal_loop0») (by decide +kernel)
 
-theorem st_exactFree : ExactFreeG "selector_tables" :=
+theorem st_exactFree : ExactFreeG fn_idx% «selector_tables» :=
   exactFreeG_of (j := idx% «selector_tables») (by decide +kernel)
 
 /-- The terminal's own computed hints are pinned by the next atom: it has none. -/
@@ -95,7 +97,7 @@ theorem kidsDepBPR_replicate {κ : ℕ} {b : ℕ} {P : Reader → Tree → Prop}
   | [], _ => trivial
   | k :: _, h => ⟨h k List.mem_cons_self, kidsDepBPR_replicate fun k' hk' => h k' (List.mem_cons_of_mem _ hk')⟩
 
-theorem namedP_zipWith : ∀ (ns : List String) (Bs : List ℕ) (Ps : List (Tree → Prop)),
+theorem namedP_zipWith : ∀ (ns : List FnId) (Bs : List ℕ) (Ps : List (Tree → Prop)),
     ns.length = Bs.length → ns.length = Ps.length →
     List.Forall₂ (fun T T' => ∀ t, T t → T' t) (namedP fs ns Bs Ps) (List.zipWith (Budget.NamedWithin fs) ns Bs)
   | [], [], [], _, _ => by simp [namedP]
@@ -107,7 +109,7 @@ theorem namedP_zipWith : ∀ (ns : List String) (Bs : List ℕ) (Ps : List (Tree
 theorem selKids_E (κ : ℕ) (hκ : 6 ≤ κ) (D : TermData) (hxl : D.x.length ≤ 32) {Bcs : ℕ}
     (hKC : ∀ c < Tables.nCommittedCols, D.KC.getD c 0 < 31)
     (hOF : ∀ c < Tables.nCommittedCols, D.OF.getD c 0 < 2 ^ 32 ∧ 2 ^ D.KC.getD c 0 ∣ D.OF.getD c 0)
-    (hCsF : ∀ κ' < 31, fs (Tables.lName "column_selector" κ') ≤ Bcs) (htl : ∀ f, fs (tailKey f) ≤ fs f) :
+    (hCsF : ∀ κ' < 31, fs (Tables.lName columnSelectorS κ') ≤ Bcs) (htl : ∀ f, fs (tailKey f) ≤ fs f) :
     KidsDepBPR fs cert κ ((List.range Tables.nCommittedCols).map (selKid D))
       (List.replicate Tables.nCommittedCols Bcs) (List.replicate Tables.nCommittedCols everyE) := by
   have hpl : (p1Of D.x).length = 40 := p1Of_length (by simp only [termPointCap]; omega)
@@ -150,10 +152,10 @@ theorem termKids_completeBE (κ : ℕ) (hκ : 6 ≤ κ) (Lin : Main.Layout) (D :
       ReadsAt rd (ofK (addressOfIndex D.B.pt1)) (p1Of D.x))
     (hodl : D.ood.length ≤ 30) (hgm : D.gm = gen ^ D.ood.length)
     (hrdO : ∀ rd, LowDef κ rd → MemL rd Lin → ReadsAt rd (ofK (addressOfIndex D.B.oz)) D.ood)
-    {Beqc K15 Bcs Brs : ℕ} (hEqc : TotalLe coreProgram fs "eq_prefix_chain" fun _ => Beqc)
-    (hL15 : TotalLeOn coreProgram fs name% «check_opening_terminal_loop0» LoopPre
-      fun a => logG (a.getD 1 0) * K15 + fs name% «check_opening_terminal_loop0»)
-    (hCsF : ∀ κ' < 31, fs (Tables.lName "column_selector" κ') ≤ Bcs)
+    {Beqc K15 Bcs Brs : ℕ} (hEqc : TotalLe coreProgram fs fn_idx% «eq_prefix_chain» fun _ => Beqc)
+    (hL15 : TotalLeOn coreProgram fs fn_idx% «check_opening_terminal_loop0» LoopPre
+      fun a => logG (a.getD 1 0) * K15 + fs fn_idx% «check_opening_terminal_loop0»)
+    (hCsF : ∀ κ' < 31, fs (Tables.lName columnSelectorS κ') ≤ Bcs)
     (hrs : RsBound fs Brs) :
     KidsDepBPR fs cert κ (termKids Lin D b0) (termBs fs Beqc K15 Bcs Brs) termPsE := by
   have h := termKids_completeB (fs := fs) (cert := cert) κ hκ Lin D b0 hreg hzl hcl hxl hτ hol hrl hcf hgmu hgz hglm hgtau hm1 hm hKC hOF hrd
@@ -190,30 +192,30 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
     (hbus : bus.point.length ≤ 34)
     (hfin : (inner + stackWeight layout (openedClaims claims [out]) ringPoint coeffs oodPoint lam x) *
       yr = target)
-    {Beqc K15 Bcs Brs : ℕ} (hEqc : TotalLe coreProgram fs "eq_prefix_chain" fun _ => Beqc)
-    (hL15 : TotalLeOn coreProgram fs name% «check_opening_terminal_loop0» LoopPre
-      fun a => logG (a.getD 1 0) * K15 + fs name% «check_opening_terminal_loop0»)
-    (hCsF : ∀ κ' < 31, fs (Tables.lName "column_selector" κ') ≤ Bcs)
+    {Beqc K15 Bcs Brs : ℕ} (hEqc : TotalLe coreProgram fs fn_idx% «eq_prefix_chain» fun _ => Beqc)
+    (hL15 : TotalLeOn coreProgram fs fn_idx% «check_opening_terminal_loop0» LoopPre
+      fun a => logG (a.getD 1 0) * K15 + fs fn_idx% «check_opening_terminal_loop0»)
+    (hCsF : ∀ κ' < 31, fs (Tables.lName columnSelectorS κ') ≤ Bcs)
     (hrs : RsBound fs Brs)
-    {ι : Type} (ω : ι → String → ℕ) (Weqc W15 Wst Wcs Wrsw : ι → ℕ)
-    (hEqcW : ∀ i, WeightLe coreProgram (ω i) "eq_prefix_chain" fun _ => Weqc i)
-    (hStW : ∀ i, WeightLe coreProgram (ω i) "selector_tables" fun _ => Wst i)
-    (hCsW : ∀ i, ∀ κ' < 31, WeightLe coreProgram (ω i) (Tables.lName "column_selector" κ')
+    {ι : Type} (ω : ι → FnId → ℕ) (Weqc W15 Wst Wcs Wrsw : ι → ℕ)
+    (hEqcW : ∀ i, WeightLe coreProgram (ω i) fn_idx% «eq_prefix_chain» fun _ => Weqc i)
+    (hStW : ∀ i, WeightLe coreProgram (ω i) fn_idx% «selector_tables» fun _ => Wst i)
+    (hCsW : ∀ i, ∀ κ' < 31, WeightLe coreProgram (ω i) (Tables.lName columnSelectorS κ')
       fun _ => Wcs i)
     (h15W : ∀ i (rd : Reader) (t : Tree) (args rets : List E),
-        t.name = name% «check_opening_terminal_loop0» →
+        t.name = fn_idx% «check_opening_terminal_loop0» →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-      t.total fs ≤ (32 * K15 + fs name% «check_opening_terminal_loop0») → t.weight (ω i) ≤ W15 i)
-    (hrswW : ∀ i (rd : Reader) (t : Tree) (args rets : List E), t.name = "ring_switch_weight" →
+      t.total fs ≤ (32 * K15 + fs fn_idx% «check_opening_terminal_loop0») → t.weight (ω i) ≤ W15 i)
+    (hrswW : ∀ i (rd : Reader) (t : Tree) (args rets : List E), t.name = fn_idx% «ring_switch_weight» →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-      t.total fs ≤ fs "ring_switch_weight" + lit% termRswChain + Brs → t.weight (ω i) ≤ Wrsw i) :
-    CompleteAtDTBR fs cert κ "check_opening_terminal" Lin
+      t.total fs ≤ fs fn_idx% «ring_switch_weight» + lit% termRswChain + Brs → t.weight (ω i) ≤ Wrsw i) :
+    CompleteAtDTBR fs cert κ fn_idx% «check_opening_terminal» Lin
       (termArgs B rm gmu gzcn glm gtau lamCl inner yr target gm) (Returns [])
       (fun rd t => (∀ i, Budget.WeighsLe coreProgram (ω i)
-        (ω i "check_opening_terminal" + (termWs Weqc W15 Wst Wcs Wrsw i).sum) t) ∧ t.Every (ExactAt coreProgram rd))
-      (fs "check_opening_terminal" + 177 + 4 * Beqc + (32 * K15 + fs
-          name% «check_opening_terminal_loop0») +
-        (fs "selector_tables" + 512) + 94 * Bcs + (fs "ring_switch_weight" + lit% termRswChain + Brs)) := by
+        (ω i fn_idx% «check_opening_terminal» + (termWs Weqc W15 Wst Wcs Wrsw i).sum) t) ∧ t.Every (ExactAt coreProgram rd))
+      (fs fn_idx% «check_opening_terminal» + 177 + 4 * Beqc + (32 * K15 + fs
+          fn_idx% «check_opening_terminal_loop0») +
+        (fs fn_idx% «selector_tables» + 512) + 94 * Bcs + (fs fn_idx% «ring_switch_weight» + lit% termRswChain + Brs)) := by
   by_cases hex : ∃ rd0, LowDef κ rd0 ∧ MemL rd0 Lin
   swap
   · intro fp
@@ -278,7 +280,7 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
   refine (completeAt_flatDepRBPR find_term term_not_loop κ Lin _ [] term_body' term_flat term_addrs
     (by decide +kernel)
     [35, 35, 35, 41, 31] (fun _ => termOwn D) (fun _ => ?_)
-    (fun fp => termKids Lin D (fp + fs "check_opening_terminal")) (termNames D)
+    (fun fp => termKids Lin D (fp + fs fn_idx% «check_opening_terminal»)) (termNames D)
     (termBs fs Beqc K15 Bcs Brs) termPsE (fun _ _ => True) (fun fp => termKids_names Lin D _)
     (fun fp => ?_)
     (fun fp outs _ => termKids_regions Lin D _ hreg' f1 f2 f3 f4 outs)
@@ -323,7 +325,7 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
       rw [← ofK_gpow_mul_gen]; exact hrp
     · exact readsAt_take hpt1 _
     · exact hct
-  · obtain ⟨σ, hσ⟩ := term_sigma B Lin (fp + fs "check_opening_terminal") outs rd (hpre rd hl hLin)
+  · obtain ⟨σ, hσ⟩ := term_sigma B Lin (fp + fs fn_idx% «check_opening_terminal») outs rd (hpre rd hl hLin)
       (hchis rd hl hLin) hgzc (by omega) hreg hbus hfin (by rw [hlen', termKids_length]) ho hB
     exact ⟨σ, trivial, hσ⟩
   · rw [termBs_sum]
@@ -334,7 +336,7 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- **The terminal on an honest child, entered, within `termBound` by a tree within its weights and exact.** -/
 theorem term_kidBWE (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 6 ≤ κ) (W : VsWordsOs fs)

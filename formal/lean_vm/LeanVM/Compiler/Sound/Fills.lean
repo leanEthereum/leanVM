@@ -25,30 +25,30 @@ open LeanVM.Guest
 
 mutual
 /-- The slots a placed statement fills. -/
-def stmtFills (f : String) : PStmt → Nat → List Fill
+def stmtFills (f : FnId) : PStmt → Nat → List Fill
   | .ite _ _ _ _ zero hasElse _ _ nonzero, pos =>
       blockFills f zero (pos + 2) ++
         (if hasElse then blockFills f nonzero (elseAt pos zero hasElse) else [])
   | .chain _ _ _ _ _ _ firsts stages, pos => stagesFills f firsts stages (pos + 3)
   | _, _ => []
 
-def blockFills (f : String) : List PStmt → Nat → List Fill
+def blockFills (f : FnId) : List PStmt → Nat → List Fill
   | [], _ => []
   | s :: ss, pos => stmtFills f s pos ++ blockFills f ss (pos + stmtSize s)
 
-def armsFills (f : String) (first : Nat) : List (List PStmt) → Nat → Nat → List Fill
+def armsFills (f : FnId) (first : Nat) : List (List PStmt) → Nat → Nat → List Fill
   | [], _, _ => []
   | a :: as, j, pos =>
       (first + j, KVal.at f pos) :: (blockFills f a pos ++
         armsFills f first as (j + 1) (pos + blockSize a))
 
-def stagesFills (f : String) : List Nat → List (List (List PStmt)) → Nat → List Fill
+def stagesFills (f : FnId) : List Nat → List (List (List PStmt)) → Nat → List Fill
   | _, [], _ => []
   | firsts, s :: ss, pos =>
       armsFills f (firsts.headD 0) s 0 pos ++ stagesFills f firsts.tail ss (pos + armsSize s)
 end
 
-theorem blockFills_append (f : String) (a b : List PStmt) (pos : Nat) :
+theorem blockFills_append (f : FnId) (a b : List PStmt) (pos : Nat) :
     blockFills f (a ++ b) pos = blockFills f a pos ++ blockFills f b (pos + blockSize a) := by
   induction a generalizing pos with
   | nil => simp [blockFills, blockSize]
@@ -59,22 +59,22 @@ theorem blockSize_append (a b : List PStmt) : blockSize (a ++ b) = blockSize a +
   | nil => simp [blockSize]
   | cons s ss ih => simp [blockSize, ih, Nat.add_assoc]
 
-theorem size_emitStmt (f : String) (s : PStmt) (acc : Rev LInstr × Rev Fill) :
+theorem size_emitStmt (f : FnId) (s : PStmt) (acc : Rev LInstr × Rev Fill) :
     (emitStmt f s acc).1.size = acc.1.size + stmtSize s := by
   have h := congrArg List.length (emitStmt_ops f s acc)
   simpa only [opsR_length, List.length_append, stmtOps_length] using h
 
-theorem size_emitBlock (f : String) (b : List PStmt) (acc : Rev LInstr × Rev Fill) :
+theorem size_emitBlock (f : FnId) (b : List PStmt) (acc : Rev LInstr × Rev Fill) :
     (emitBlock f b acc).1.size = acc.1.size + blockSize b := emitBlockSize f b acc
 
-theorem size_emitArms (f : String) (first : Nat) (as : List (List PStmt)) (j : Nat)
+theorem size_emitArms (f : FnId) (first : Nat) (as : List (List PStmt)) (j : Nat)
     (acc : Rev LInstr × Rev Fill) :
     (emitArms f first as j acc).1.size = acc.1.size + armsSize as := by
   have h := congrArg List.length (emitArms_ops f first as j acc)
   simpa only [opsR_length, List.length_append, armsOps_length] using h
 
 mutual
-theorem emitStmt_fills (f : String) : ∀ (s : PStmt) (acc : Rev LInstr × Rev Fill),
+theorem emitStmt_fills (f : FnId) : ∀ (s : PStmt) (acc : Rev LInstr × Rev Fill),
     (emitStmt f s acc).2.toList = acc.2.toList ++ stmtFills f s acc.1.size
   | .op _ _, (code, fills) => by simp [emitStmt, stmtFills]
   | .ite hints c bdest sfp zero hasElse edest one nonzero, (code, fills) => by
@@ -106,14 +106,14 @@ theorem emitStmt_fills (f : String) : ∀ (s : PStmt) (acc : Rev LInstr × Rev F
   | .ret _ _, (code, fills) => by simp [emitStmt, stmtFills]
   | .halt _ _ _, (code, fills) => by simp [emitStmt, stmtFills]
 
-theorem emitBlock_fills (f : String) : ∀ (b : List PStmt) (acc : Rev LInstr × Rev Fill),
+theorem emitBlock_fills (f : FnId) : ∀ (b : List PStmt) (acc : Rev LInstr × Rev Fill),
     (emitBlock f b acc).2.toList = acc.2.toList ++ blockFills f b acc.1.size
   | [], _ => by simp [emitBlock, blockFills]
   | s :: ss, acc => by
       rw [emitBlock, emitBlock_fills f ss, emitStmt_fills f s, size_emitStmt, blockFills,
         List.append_assoc]
 
-theorem emitArms_fills (f : String) (first : Nat) : ∀ (as : List (List PStmt)) (j : Nat)
+theorem emitArms_fills (f : FnId) (first : Nat) : ∀ (as : List (List PStmt)) (j : Nat)
     (acc : Rev LInstr × Rev Fill),
     (emitArms f first as j acc).2.toList = acc.2.toList ++ armsFills f first as j acc.1.size
   | [], _, _ => by simp [emitArms, armsFills]
@@ -121,7 +121,7 @@ theorem emitArms_fills (f : String) (first : Nat) : ∀ (as : List (List PStmt))
       rw [emitArms, emitArms_fills f first as, emitBlock_fills f a, size_emitBlock, armsFills]
       simp
 
-theorem emitStages_fills (f : String) : ∀ (firsts : List Nat) (ss : List (List (List PStmt)))
+theorem emitStages_fills (f : FnId) : ∀ (firsts : List Nat) (ss : List (List (List PStmt)))
     (acc : Rev LInstr × Rev Fill),
     (emitStages f firsts ss acc).2.toList = acc.2.toList ++ stagesFills f firsts ss acc.1.size
   | _, [], _ => by simp [emitStages, stagesFills]
@@ -131,8 +131,8 @@ theorem emitStages_fills (f : String) : ∀ (firsts : List Nat) (ss : List (List
 end
 
 /-- **Emission records a body's jump table slots.** -/
-theorem emitFn_fills (p : PFn) : (emitFn p).2.toList = blockFills p.name p.body 0 := by
-  have h := emitBlock_fills p.name p.body ({}, {})
+theorem emitFn_fills (p : PFn) : (emitFn p).2.toList = blockFills p.id p.body 0 := by
+  have h := emitBlock_fills p.id p.body ({}, {})
   simpa [emitFn] using h
 
 end

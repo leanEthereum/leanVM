@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.KeccakGkr.VkCC
 public import LeanVM.Guest.B1.KeccakGkr.VkChecks
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The committed outputs' opening, completely
@@ -62,7 +63,7 @@ theorem vkOut_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ vkOu
   have m3691 := mulG (by norm_num) (by norm_num) (gA (.mul (.n (val% «verify_keccak» "out_slot")) (.n (val% «verify_keccak» "z_vals")) (.n (val% «verify_keccak» "tau_g"))) (by simp [vkOutT]))
   have c3692 : σ (.n (val% «verify_keccak» "fs0@14~7")) = word 0 0 := gA (.const (.n (val% «verify_keccak» "fs0@14~7")) (word 0 0)) (by simp [vkOutT])
   have c3693 : σ (.n (val% «verify_keccak» "fs0@14~8")) = word 0 0 := gA (.const (.n (val% «verify_keccak» "fs0@14~8")) (word 0 0)) (by simp [vkOutT])
-  have gcall := hg (.call "keccak_plain_rounds__L6_L0" [.n (val% «verify_keccak» "fs0@13"), .n (val% «verify_keccak» "fs1@13"), .n (val% «verify_keccak» "fs2@13"), .n (val% «verify_keccak» "fs3@13"), .n (val% «verify_keccak» "fs4@13"),
+  have gcall := hg (.call fn_idx% «keccak_plain_rounds__L6_L0» [.n (val% «verify_keccak» "fs0@13"), .n (val% «verify_keccak» "fs1@13"), .n (val% «verify_keccak» "fs2@13"), .n (val% «verify_keccak» "fs3@13"), .n (val% «verify_keccak» "fs4@13"),
     .n (val% «verify_keccak» "fs0@14~7"), .n (val% «verify_keccak» "fs0@14~8"), .n (val% «verify_keccak» "cursor@13"), .n (val% «verify_keccak» "x@1"), .n (val% «verify_keccak» "out_slot"), .n (val% «verify_keccak» "tabs")] ((List.range 7).map fun j ↦ .n ((val% «verify_keccak» "fs0@14") + j)))
     (by simp [vkOutT])
   have e3694 : ∀ j < 7, σ (.n ((val% «verify_keccak» "fs0@14") + j)) = w (919 + j) := fun j hj ↦

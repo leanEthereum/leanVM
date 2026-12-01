@@ -97,11 +97,11 @@ theorem glct_kids {off : ℕ} (hG : ∀ s ∈ glKids off, GoodS rd [] w τ s) {c
     fun m hm i hi => (EV (4 * m + i) (by omega)).2.2.2
   obtain ⟨k1, -⟩ := keccak_good (rd := rd) (S := []) (w := w) (hG (.atom (.keccak (chRate (val% «gkr_layer__L0_L0» "x@9") 0 ++ glCap (val% «gkr_layer__L0_L0» "nxt[8]@3")) (lyOuts (val% «gkr_layer__L0_L0» "nxt[0]@4"))
     false false)) (by simp [glKids]))
-  obtain ⟨-, B0⟩ := ch_perm_block (hp 0 (by omega)) k1
+  obtain ⟨-, B0⟩ := ch_perm_block (hp 0 (by decide)) k1
   rw [hcap] at B0
   obtain ⟨k2, -⟩ := keccak_good (rd := rd) (S := []) (w := w) (hG (.atom (.keccak (chRate (val% «gkr_layer__L0_L0» "x@9") 1 ++ lyCap (val% «gkr_layer__L0_L0» "nxt[0]@4")) (lyOuts (val% «gkr_layer__L0_L0» "nxt[0]@5"))
     false false)) (by simp [glKids]))
-  obtain ⟨-, B1⟩ := ch_perm_block (hp 1 (by omega)) k2
+  obtain ⟨-, B1⟩ := ch_perm_block (hp 1 (by decide)) k2
   rw [B0] at B1
   refine ⟨?_, fun i hi => (EV i hi).2, B1⟩
   refine holdsList_straightN _ (straight_of_atoms (glKids_atoms off)) (fun s hs ↦ ?_) trivial
@@ -128,35 +128,35 @@ theorem glct_check (hG : ∀ s ∈ glCheck, GoodS rd [] w τ s)
       prodE (chWords τ (val% «gkr_layer__L0_L0» "x@9") 2)] (τ (.n (val% «gkr_layer__L0_L0» "nxt[0]@1")))) :
     Stmt.HoldsList C rd τ glCheck True kret := by
   have g : ∀ a, Stmt.atom a ∈ glCheck → Good rd [] w τ a := fun a ha ↦ hG _ ha
-  have m233 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@1")) (.n (val% «gkr_layer__L0_L0» "evals[8]")) (.n (val% «gkr_layer__L0_L0» "evals[9]"))) (by simp [glCheck])) (by omega) (by omega)
-  have m234 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@2")) (.n (val% «gkr_layer__L0_L0» "product@1")) (.n (val% «gkr_layer__L0_L0» "evals[10]"))) (by simp [glCheck])) (by omega) (by omega)
-  have m235 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@3")) (.n (val% «gkr_layer__L0_L0» "product@2")) (.n (val% «gkr_layer__L0_L0» "evals[11]"))) (by simp [glCheck])) (by omega) (by omega)
-  have c236 : τ (.n (val% «gkr_layer__L0_L0» "combined@1~0")) = word 0 0 := g (.const (.n (val% «gkr_layer__L0_L0» "combined@1~0")) (word 0 0)) (by simp [glCheck])
-  have m237 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "combined@1~1")) (.n (val% «gkr_layer__L0_L0» "nxt[0]@1")) (.n (val% «gkr_layer__L0_L0» "combined@1~0"))) (by simp [glCheck])) (by omega) (by omega)
+  have m233 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@1")) (.n (val% «gkr_layer__L0_L0» "evals[8]")) (.n (val% «gkr_layer__L0_L0» "evals[9]"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m234 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@2")) (.n (val% «gkr_layer__L0_L0» "product@1")) (.n (val% «gkr_layer__L0_L0» "evals[10]"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m235 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@3")) (.n (val% «gkr_layer__L0_L0» "product@2")) (.n (val% «gkr_layer__L0_L0» "evals[11]"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have c236 : τ (.n (val% «gkr_layer__L0_L0» "combined@1~0")) = word 0 0 := g (.const (.n (val% «gkr_layer__L0_L0» "combined@1~0")) (word 0 0)) (stmt_mem_of_any (by decide +kernel))
+  have m237 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "combined@1~1")) (.n (val% «gkr_layer__L0_L0» "nxt[0]@1")) (.n (val% «gkr_layer__L0_L0» "combined@1~0"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
   have a238 : τ (.n (val% «gkr_layer__L0_L0» "combined@1")) = τ (.n (val% «gkr_layer__L0_L0» "product@3")) + τ (.n (val% «gkr_layer__L0_L0» "combined@1~1")) :=
-    g (.add (.n (val% «gkr_layer__L0_L0» "combined@1")) (.n (val% «gkr_layer__L0_L0» "product@3")) (.n (val% «gkr_layer__L0_L0» "combined@1~1"))) (by simp [glCheck])
-  have m239 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@4")) (.n (val% «gkr_layer__L0_L0» "evals[4]")) (.n (val% «gkr_layer__L0_L0» "evals[5]"))) (by simp [glCheck])) (by omega) (by omega)
-  have m240 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@5")) (.n (val% «gkr_layer__L0_L0» "product@4")) (.n (val% «gkr_layer__L0_L0» "evals[6]"))) (by simp [glCheck])) (by omega) (by omega)
-  have m241 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@6")) (.n (val% «gkr_layer__L0_L0» "product@5")) (.n (val% «gkr_layer__L0_L0» "evals[7]"))) (by simp [glCheck])) (by omega) (by omega)
-  have m242 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "combined@2~0")) (.n (val% «gkr_layer__L0_L0» "nxt[0]@1")) (.n (val% «gkr_layer__L0_L0» "combined@1"))) (by simp [glCheck])) (by omega) (by omega)
+    g (.add (.n (val% «gkr_layer__L0_L0» "combined@1")) (.n (val% «gkr_layer__L0_L0» "product@3")) (.n (val% «gkr_layer__L0_L0» "combined@1~1"))) (stmt_mem_of_any (by decide +kernel))
+  have m239 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@4")) (.n (val% «gkr_layer__L0_L0» "evals[4]")) (.n (val% «gkr_layer__L0_L0» "evals[5]"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m240 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@5")) (.n (val% «gkr_layer__L0_L0» "product@4")) (.n (val% «gkr_layer__L0_L0» "evals[6]"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m241 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@6")) (.n (val% «gkr_layer__L0_L0» "product@5")) (.n (val% «gkr_layer__L0_L0» "evals[7]"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m242 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "combined@2~0")) (.n (val% «gkr_layer__L0_L0» "nxt[0]@1")) (.n (val% «gkr_layer__L0_L0» "combined@1"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
   have a243 : τ (.n (val% «gkr_layer__L0_L0» "combined@2")) = τ (.n (val% «gkr_layer__L0_L0» "product@6")) + τ (.n (val% «gkr_layer__L0_L0» "combined@2~0")) :=
-    g (.add (.n (val% «gkr_layer__L0_L0» "combined@2")) (.n (val% «gkr_layer__L0_L0» "product@6")) (.n (val% «gkr_layer__L0_L0» "combined@2~0"))) (by simp [glCheck])
-  have m244 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@7")) (.n (val% «gkr_layer__L0_L0» "evals[0]")) (.n (val% «gkr_layer__L0_L0» "evals[1]"))) (by simp [glCheck])) (by omega) (by omega)
-  have m245 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@8")) (.n (val% «gkr_layer__L0_L0» "product@7")) (.n (val% «gkr_layer__L0_L0» "evals[2]"))) (by simp [glCheck])) (by omega) (by omega)
-  have m246 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@9")) (.n (val% «gkr_layer__L0_L0» "product@8")) (.n (val% «gkr_layer__L0_L0» "evals[3]"))) (by simp [glCheck])) (by omega) (by omega)
-  have m247 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "combined@3~0")) (.n (val% «gkr_layer__L0_L0» "nxt[0]@1")) (.n (val% «gkr_layer__L0_L0» "combined@2"))) (by simp [glCheck])) (by omega) (by omega)
+    g (.add (.n (val% «gkr_layer__L0_L0» "combined@2")) (.n (val% «gkr_layer__L0_L0» "product@6")) (.n (val% «gkr_layer__L0_L0» "combined@2~0"))) (stmt_mem_of_any (by decide +kernel))
+  have m244 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@7")) (.n (val% «gkr_layer__L0_L0» "evals[0]")) (.n (val% «gkr_layer__L0_L0» "evals[1]"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m245 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@8")) (.n (val% «gkr_layer__L0_L0» "product@7")) (.n (val% «gkr_layer__L0_L0» "evals[2]"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m246 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "product@9")) (.n (val% «gkr_layer__L0_L0» "product@8")) (.n (val% «gkr_layer__L0_L0» "evals[3]"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
+  have m247 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "combined@3~0")) (.n (val% «gkr_layer__L0_L0» "nxt[0]@1")) (.n (val% «gkr_layer__L0_L0» "combined@2"))) (stmt_mem_of_any (by decide +kernel))) (by decide) (by decide)
   have a248 : τ (.n (val% «gkr_layer__L0_L0» "combined@3")) = τ (.n (val% «gkr_layer__L0_L0» "product@9")) + τ (.n (val% «gkr_layer__L0_L0» "combined@3~0")) :=
-    g (.add (.n (val% «gkr_layer__L0_L0» "combined@3")) (.n (val% «gkr_layer__L0_L0» "product@9")) (.n (val% «gkr_layer__L0_L0» "combined@3~0"))) (by simp [glCheck])
+    g (.add (.n (val% «gkr_layer__L0_L0» "combined@3")) (.n (val% «gkr_layer__L0_L0» "product@9")) (.n (val% «gkr_layer__L0_L0» "combined@3~0"))) (stmt_mem_of_any (by decide +kernel))
   have e248 : τ (.n (val% «gkr_layer__L0_L0» "combined@3")) = τ (.n (val% «gkr_layer__L0_L0» "nclaim@2")) := by
     rw [hcl, a248, m247, a243, m242, a238, m237, c236, word_zero, m235, m234, m233, m241, m240,
       m239, m246, m245, m244, chWords_eq, chWords_eq, chWords_eq,
-      show τ (.n (val% «gkr_layer__L0_L0» "evals[0]")) = τ (.n (val% «gkr_layer__L0_L0» "x@9")) from cp 0 (by omega), show τ (.n (val% «gkr_layer__L0_L0» "evals[1]")) = τ (.n (val% «gkr_layer__L0_L0» "x@10")) from cp 1 (by omega),
-      show τ (.n (val% «gkr_layer__L0_L0» "evals[2]")) = τ (.n (val% «gkr_layer__L0_L0» "x@11")) from cp 2 (by omega), show τ (.n (val% «gkr_layer__L0_L0» "evals[3]")) = τ (.n (val% «gkr_layer__L0_L0» "x@12")) from cp 3 (by omega),
-      show τ (.n (val% «gkr_layer__L0_L0» "evals[4]")) = τ (.n (val% «gkr_layer__L0_L0» "x@13")) from cp 4 (by omega), show τ (.n (val% «gkr_layer__L0_L0» "evals[5]")) = τ (.n (val% «gkr_layer__L0_L0» "x@14")) from cp 5 (by omega),
-      show τ (.n (val% «gkr_layer__L0_L0» "evals[6]")) = τ (.n (val% «gkr_layer__L0_L0» "x@15")) from cp 6 (by omega), show τ (.n (val% «gkr_layer__L0_L0» "evals[7]")) = τ (.n (val% «gkr_layer__L0_L0» "x@16")) from cp 7 (by omega),
-      show τ (.n (val% «gkr_layer__L0_L0» "evals[8]")) = τ (.n (val% «gkr_layer__L0_L0» "x@17")) from cp 8 (by omega), show τ (.n (val% «gkr_layer__L0_L0» "evals[9]")) = τ (.n (val% «gkr_layer__L0_L0» "x@18")) from cp 9 (by omega),
-      show τ (.n (val% «gkr_layer__L0_L0» "evals[10]")) = τ (.n (val% «gkr_layer__L0_L0» "x@19")) from cp 10 (by omega),
-      show τ (.n (val% «gkr_layer__L0_L0» "evals[11]")) = τ (.n (val% «gkr_layer__L0_L0» "x@20")) from cp 11 (by omega)]
+      show τ (.n (val% «gkr_layer__L0_L0» "evals[0]")) = τ (.n (val% «gkr_layer__L0_L0» "x@9")) from cp 0 (by decide), show τ (.n (val% «gkr_layer__L0_L0» "evals[1]")) = τ (.n (val% «gkr_layer__L0_L0» "x@10")) from cp 1 (by decide),
+      show τ (.n (val% «gkr_layer__L0_L0» "evals[2]")) = τ (.n (val% «gkr_layer__L0_L0» "x@11")) from cp 2 (by decide), show τ (.n (val% «gkr_layer__L0_L0» "evals[3]")) = τ (.n (val% «gkr_layer__L0_L0» "x@12")) from cp 3 (by decide),
+      show τ (.n (val% «gkr_layer__L0_L0» "evals[4]")) = τ (.n (val% «gkr_layer__L0_L0» "x@13")) from cp 4 (by decide), show τ (.n (val% «gkr_layer__L0_L0» "evals[5]")) = τ (.n (val% «gkr_layer__L0_L0» "x@14")) from cp 5 (by decide),
+      show τ (.n (val% «gkr_layer__L0_L0» "evals[6]")) = τ (.n (val% «gkr_layer__L0_L0» "x@15")) from cp 6 (by decide), show τ (.n (val% «gkr_layer__L0_L0» "evals[7]")) = τ (.n (val% «gkr_layer__L0_L0» "x@16")) from cp 7 (by decide),
+      show τ (.n (val% «gkr_layer__L0_L0» "evals[8]")) = τ (.n (val% «gkr_layer__L0_L0» "x@17")) from cp 8 (by decide), show τ (.n (val% «gkr_layer__L0_L0» "evals[9]")) = τ (.n (val% «gkr_layer__L0_L0» "x@18")) from cp 9 (by decide),
+      show τ (.n (val% «gkr_layer__L0_L0» "evals[10]")) = τ (.n (val% «gkr_layer__L0_L0» "x@19")) from cp 10 (by decide),
+      show τ (.n (val% «gkr_layer__L0_L0» "evals[11]")) = τ (.n (val% «gkr_layer__L0_L0» "x@20")) from cp 11 (by decide)]
     simp only [chB, polyEval, prodE, List.foldr, List.foldl]
     norm_num
     ring
@@ -191,21 +191,21 @@ theorem glct_y (hG : ∀ s ∈ glY, (∀ d p off, s ≠ .atom (.load d p off)) �
   have g : ∀ a, Stmt.atom a ∈ glY → (∀ d p off, a ≠ .load d p off) → Good rd [] w τ a :=
     fun a ha hn ↦ hG _ ha (fun d p off h ↦ hn d p off (by injection h))
   obtain ⟨k1, -⟩ := keccak_good (rd := rd) (S := []) (w := w) (g (.keccak (chRate (val% «gkr_layer__L0_L0» "x@9") 2 ++ lyCap (val% «gkr_layer__L0_L0» "nxt[0]@5"))
-    (lyOuts (val% «gkr_layer__L0_L0» "nxt[0]@6")) false false) (by simp [glY]) (by intros; simp))
+    (lyOuts (val% «gkr_layer__L0_L0» "nxt[0]@6")) false false) (stmt_mem_of_any (by decide +kernel)) (by intros; simp))
   obtain ⟨P1, hc249⟩ := ch_perm_block (b0 := (val% «gkr_layer__L0_L0» "x@9")) (m := 2) (b := val% «gkr_layer__L0_L0» "nxt[0]@6")
     (fun i hi ↦ by simpa using hp i hi) k1
   rw [hB] at P1 hc249
   have e262 : τ (.n (val% «gkr_layer__L0_L0» "nxt[0]@6")) = challengeOf (Fs.perm ⟨cap, (chWords τ (val% «gkr_layer__L0_L0» "x@9") 2).map (·, dsObserve)⟩) := by
-    exact challengeT_value (σ := τ) (s0 := .n (val% «gkr_layer__L0_L0» "nxt[0]@6")) (b := val% «gkr_layer__L0_L0» "nxt[0]@6") rfl (P1 0 (by omega))
+    exact challengeT_value (σ := τ) (s0 := .n (val% «gkr_layer__L0_L0» "nxt[0]@6")) (b := val% «gkr_layer__L0_L0» "nxt[0]@6") rfl (P1 0 (by decide))
   obtain ⟨k2, -⟩ := keccak_good (rd := rd) (S := []) (w := w) (g (.keccak ([.n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"),
-    .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[2]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[3]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[4]")] ++ lyCap (val% «gkr_layer__L0_L0» "nxt[0]@6")) (lyOuts (val% «gkr_layer__L0_L0» "nxt[0]@7")) false false) (by simp [glY])
+    .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[2]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[3]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[4]")] ++ lyCap (val% «gkr_layer__L0_L0» "nxt[0]@6")) (lyOuts (val% «gkr_layer__L0_L0» "nxt[0]@7")) false false) (stmt_mem_of_any (by decide +kernel))
     (by intros; simp))
   obtain ⟨P2, Q2⟩ := ly_keccak k2
   rw [ly_zero_rate z23 z24 z25 z26] at P2 Q2
   rw [hc249] at P2 Q2
   have e276 : τ (.n (val% «gkr_layer__L0_L0» "nxt[0]@7")) = challengeOf (permOf (rateOf [] ++
       capOf (Fs.perm ⟨cap, (chWords τ (val% «gkr_layer__L0_L0» "x@9") 2).map (·, dsObserve)⟩))) := by
-    exact challengeT_value (σ := τ) (s0 := .n (val% «gkr_layer__L0_L0» "nxt[0]@7")) (b := val% «gkr_layer__L0_L0» "nxt[0]@7") rfl (P2 0 (by omega))
+    exact challengeT_value (σ := τ) (s0 := .n (val% «gkr_layer__L0_L0» "nxt[0]@7")) (b := val% «gkr_layer__L0_L0» "nxt[0]@7") rfl (P2 0 (by decide))
   refine ⟨?_, e262, e276, ?_⟩
   · refine holdsList_straightN _ (straight_of_atoms glY_atoms) (fun s hs ↦ ?_) trivial
     simp only [glY, List.mem_cons, List.not_mem_nil, or_false] at hs
@@ -227,10 +227,10 @@ theorem glct_val {c0 c1 slot t b off : ℕ}
     Stmt.HoldsList C rd τ (chValT (val% «gkr_layer__L0_L0» "x@9") c0 c1 slot t b off) True kret := by
   have g : ∀ a, Stmt.atom a ∈ chValT (val% «gkr_layer__L0_L0» "x@9") c0 c1 slot t b off → (∀ d p o', a ≠ .load d p o') →
       Good rd [] w τ a := hG
-  have e0 := he 0 (by omega)
-  have e1 := he 1 (by omega)
-  have e2 := he 2 (by omega)
-  have e3 := he 3 (by omega)
+  have e0 := he 0 (by decide)
+  have e1 := he 1 (by decide)
+  have e2 := he 2 (by decide)
+  have e3 := he 3 (by decide)
   have a0 : τ (.n b) = τ (.n (chB (val% «gkr_layer__L0_L0» "x@9") (4 * t + 0) + 3)) + τ (.n (chB (val% «gkr_layer__L0_L0» "x@9") (4 * t + 1) + 3)) :=
     g (.add (.n b) (.n (chB (val% «gkr_layer__L0_L0» "x@9") (4 * t + 0) + 3)) (.n (chB (val% «gkr_layer__L0_L0» "x@9") (4 * t + 1) + 3))) (by simp [chValT]) (by intros; simp)
   have m1 := good_mul (g (.mul (.n (b + 1)) (.n c0) (.n b)) (by simp [chValT]) (by intros; simp))
@@ -250,8 +250,8 @@ theorem glct_val {c0 c1 slot t b off : ℕ}
   have a8 : τ (.n (b + 8)) = τ (.n (b + 2)) + τ (.n (b + 7)) :=
     g (.add (.n (b + 8)) (.n (b + 2)) (.n (b + 7))) (by simp [chValT]) (by intros; simp)
   have hv : τ (.n (b + 8)) = multilinearEval (chWords τ (val% «gkr_layer__L0_L0» "x@9") t) [τ (.n c0), τ (.n c1)] := by
-    rw [a8, m7, a6, a5, m4, a3, a2, m1, a0, cp 0 (by omega), cp 1 (by omega), cp 2 (by omega),
-      cp 3 (by omega), chWords_eq]
+    rw [a8, m7, a6, a5, m4, a3, a2, m1, a0, cp 0 (by decide), cp 1 (by decide), cp 2 (by decide),
+      cp 3 (by decide), chWords_eq]
     simp only [multilinearEval, List.foldl, foldPairs, List.headD, Nat.add_zero]
     ring
   simp only [chValT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true]
@@ -272,21 +272,21 @@ theorem glct_next {cw : ℕ} (hcw : cw < 64)
   have c277 : τ (.n (val% «gkr_layer__L0_L0» "s42#0")) = word (2 ^ cw) 0 :=
     g (.const (.n (val% «gkr_layer__L0_L0» "s42#0")) (word (2 ^ cw) 0)) (by simp [glNext]) (by intros; simp)
   have m278 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "s42#1")) (.n (val% «gkr_layer__L0_L0» "tcur")) (.n (val% «gkr_layer__L0_L0» "s42#0"))) (by simp [glNext]) (by intros; simp))
-    (by omega) (by omega)
+    (by decide) (by decide)
   have c305 : τ (.n (val% «gkr_layer__L0_L0» "s44#0")) = word 2 0 :=
     g (.const (.n (val% «gkr_layer__L0_L0» "s44#0")) (word 2 0)) (by simp [glNext]) (by intros; simp)
   have m306 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "s44#1")) (.n (val% «gkr_layer__L0_L0» "x_m")) (.n (val% «gkr_layer__L0_L0» "s44#0"))) (by simp [glNext]) (by intros; simp))
-    (by omega) (by omega)
+    (by decide) (by decide)
   have m307 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "s44#2")) (.n (val% «gkr_layer__L0_L0» "s44#1")) (.n (val% «gkr_layer__L0_L0» "s44#1"))) (by simp [glNext]) (by intros; simp))
-    (by omega) (by omega)
+    (by decide) (by decide)
   have m308 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "s44#3")) (.n (val% «gkr_layer__L0_L0» "s44#2")) (.n (val% «gkr_layer__L0_L0» "s44#1"))) (by simp [glNext]) (by intros; simp))
-    (by omega) (by omega)
+    (by decide) (by decide)
   have m309 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "s44#4")) (.n (val% «gkr_layer__L0_L0» "s44#3")) (.n (val% «gkr_layer__L0_L0» "s44#3"))) (by simp [glNext]) (by intros; simp))
-    (by omega) (by omega)
+    (by decide) (by decide)
   have m310 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "s44#5")) (.n (val% «gkr_layer__L0_L0» "s44#4")) (.n (val% «gkr_layer__L0_L0» "s44#1"))) (by simp [glNext]) (by intros; simp))
-    (by omega) (by omega)
+    (by decide) (by decide)
   have m311 := good_mul (g (.mul (.n (val% «gkr_layer__L0_L0» "s44#6")) (.n (val% «gkr_layer__L0_L0» "round_pos")) (.n (val% «gkr_layer__L0_L0» "s44#5"))) (by simp [glNext]) (by intros; simp))
-    (by omega) (by omega)
+    (by decide) (by decide)
   have V : ∀ t < 3, Stmt.HoldsList C rd τ (chValT (val% «gkr_layer__L0_L0» "x@9") (val% «gkr_layer__L0_L0» "nxt[0]@6") (val% «gkr_layer__L0_L0» "nxt[0]@7") (val% «gkr_layer__L0_L0» "layer") t (278 + 9 * t) (26 + t)) True kret := by
     intro t ht
     refine glct_val (fun a ha hn ↦ g a (by
@@ -301,10 +301,10 @@ theorem glct_next {cw : ℕ} (hcw : cw < 64)
   rw [tb_holdsList_append_noRet (by rfl), tb_holdsList_append_noRet (by rfl),
     tb_holdsList_append_noRet (by rfl), tb_holdsList_append_noRet (by rfl),
     tb_holdsList_append_noRet (by rfl)]
-  refine ⟨⟨⟨⟨⟨?_, ?_⟩, V 0 (by omega)⟩, V 1 (by omega)⟩, V 2 (by omega)⟩, ?_⟩
+  refine ⟨⟨⟨⟨⟨?_, ?_⟩, V 0 (by decide)⟩, V 1 (by decide)⟩, V 2 (by decide)⟩, ?_⟩
   · simp only [List.range_succ, List.range_zero, List.map_cons, List.map_nil, List.nil_append,
       List.cons_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true]
-    exact ⟨s20 0 (by omega), s20 1 (by omega), s20 2 (by omega), s20 3 (by omega), s20 4 (by omega)⟩
+    exact ⟨s20 0 (by decide), s20 1 (by decide), s20 2 (by decide), s20 3 (by decide), s20 4 (by decide)⟩
   · simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true]
     refine ⟨c277, m278, ?_⟩
     rw [m278, c277, word_two_pow hcw]; exact s25

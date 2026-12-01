@@ -432,16 +432,16 @@ theorem allocTable_mono {n : ℕ} : MonoAt ctx st (allocTable n) := by
   unfold allocTable
   mono_straight
 
-theorem sharedTable_mono {fs : List String} : MonoAt ctx st (sharedTable fs) := by
+theorem sharedTable_mono {fs : List FnId} : MonoAt ctx st (sharedTable fs) := by
   unfold sharedTable
   mono_straight
 
-theorem loopCount_mono {f : String} {args : List V} {cells : List Cell} :
+theorem loopCount_mono {f : FnId} {args : List V} {cells : List Cell} :
     MonoAt ctx st (loopCount f args cells) := by
   unfold loopCount
   mono_straight
 
-theorem placeCall_mono {f : String} {argVs : List V} {args rets : List Cell} {cond : Option Cell}
+theorem placeCall_mono {f : FnId} {argVs : List V} {args rets : List Cell} {cond : Option Cell}
     {tail : Bool} : MonoAt ctx st (placeCall f argVs args rets cond tail) := by
   unfold placeCall
   mono_straight
@@ -506,7 +506,7 @@ theorem atom_stmt_mono {a : Atom} {rest : List Stmt} (st : St) :
   mono_straight
 
 set_option maxHeartbeats 2000000 in
-theorem call_stmt_mono {f : String} {args rets : List V} {rest : List Stmt} (st : St) :
+theorem call_stmt_mono {f : FnId} {args rets : List V} {rest : List Stmt} (st : St) :
     MonoAt ctx st (placeStmt (.call f args rets) rest) := by
   have hc : ∀ (b : V) st, MonoAt ctx st (cellOf b) := fun _ _ => cellOf_mono
   have ha : ∀ (b : V) st, MonoAt ctx st (cellAt b) := fun _ _ => cellAt_mono
@@ -514,14 +514,14 @@ theorem call_stmt_mono {f : String} {args rets : List V} {rest : List Stmt} (st 
   mono_straight
 
 set_option maxHeartbeats 2000000 in
-theorem callIf_stmt_mono {c : V} {f : String} {args : List V} {rest : List Stmt} (st : St) :
+theorem callIf_stmt_mono {c : V} {f : FnId} {args : List V} {rest : List Stmt} (st : St) :
     MonoAt ctx st (placeStmt (.callIf c f args) rest) := by
   have hc : ∀ (b : V) st, MonoAt ctx st (cellOf b) := fun _ _ => cellOf_mono
   rw [placeStmt]
   mono_straight
 
 set_option maxHeartbeats 2000000 in
-theorem dispatch_stmt_mono {x : V} {fs : List String} {args rets : List V} {rest : List Stmt}
+theorem dispatch_stmt_mono {x : V} {fs : List FnId} {args rets : List V} {rest : List Stmt}
     (st : St) : MonoAt ctx st (placeStmt (.dispatch x fs args rets) rest) := by
   have hc : ∀ (b : V) st, MonoAt ctx st (cellOf b) := fun _ _ => cellOf_mono
   have ha : ∀ (b : V) st, MonoAt ctx st (cellAt b) := fun _ _ => cellAt_mono
@@ -991,16 +991,16 @@ theorem allocTable_keep {n : ℕ} : KeepAt ctx st (allocTable n) := by
   unfold allocTable
   keep_straight
 
-theorem sharedTable_keep {fs : List String} : KeepAt ctx st (sharedTable fs) := by
+theorem sharedTable_keep {fs : List FnId} : KeepAt ctx st (sharedTable fs) := by
   unfold sharedTable
   keep_straight
 
-theorem loopCount_keep {f : String} {args : List V} {cells : List Cell} :
+theorem loopCount_keep {f : FnId} {args : List V} {cells : List Cell} :
     KeepAt ctx st (loopCount f args cells) := by
   unfold loopCount
   keep_straight
 
-theorem placeCall_keep {f : String} {argVs : List V} {args rets : List Cell} {cond : Option Cell}
+theorem placeCall_keep {f : FnId} {argVs : List V} {args rets : List Cell} {cond : Option Cell}
     {tail : Bool} : KeepAt ctx st (placeCall f argVs args rets cond tail) := by
   unfold placeCall
   keep_straight
@@ -1029,7 +1029,7 @@ theorem chainKeep_atom {a : Atom} {rest : List Stmt} (st : St) :
   keep_straight
 
 set_option maxHeartbeats 2000000 in
-theorem chainKeep_call {f : String} {args rets : List V} {rest : List Stmt} (st : St) :
+theorem chainKeep_call {f : FnId} {args rets : List V} {rest : List Stmt} (st : St) :
     wpP (placeStmt (.call f args rets) rest >>= fun _ => endStmt) ctx st fun _ st' =>
       st'.chainIn = st.chainIn := by
   have hc : ∀ (b : V) st, KeepAt ctx st (cellOf b) := fun _ _ => cellOf_keep
@@ -1039,7 +1039,7 @@ theorem chainKeep_call {f : String} {args rets : List V} {rest : List Stmt} (st 
   keep_straight
 
 set_option maxHeartbeats 2000000 in
-theorem chainKeep_callIf {c : V} {f : String} {args : List V} {rest : List Stmt} (st : St) :
+theorem chainKeep_callIf {c : V} {f : FnId} {args : List V} {rest : List Stmt} (st : St) :
     wpP (placeStmt (.callIf c f args) rest >>= fun _ => endStmt) ctx st fun _ st' =>
       st'.chainIn = st.chainIn := by
   have hc : ∀ (b : V) st, KeepAt ctx st (cellOf b) := fun _ _ => cellOf_keep
@@ -1048,7 +1048,7 @@ theorem chainKeep_callIf {c : V} {f : String} {args : List V} {rest : List Stmt}
   keep_straight
 
 set_option maxHeartbeats 2000000 in
-theorem chainKeep_dispatch {x : V} {fs : List String} {args rets : List V} {rest : List Stmt}
+theorem chainKeep_dispatch {x : V} {fs : List FnId} {args rets : List V} {rest : List Stmt}
     (st : St) : wpP (placeStmt (.dispatch x fs args rets) rest >>= fun _ => endStmt) ctx st
       fun _ st' => st'.chainIn = st.chainIn := by
   have hc : ∀ (b : V) st, KeepAt ctx st (cellOf b) := fun _ _ => cellOf_keep

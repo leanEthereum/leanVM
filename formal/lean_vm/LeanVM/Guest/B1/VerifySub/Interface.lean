@@ -27,7 +27,7 @@ import LeanVM.Facts.Verifier
 /-!
 # `verify_sub` (TRIAGE G #71): the interface
 
-`verify_sub(pi_0, pi_1, seed_0, seed_1, g_squares, defer_out)` runs
+`verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out)` runs
 `verifyDeferredWith` on one child's proof: the seed `keccakF (seedInput iv pi)` by
 `keccak_cells(…, final=0)`, the announced sizes (`readAnnouncedSizes`), the stack's root
 (`commitStack`), the bus challenges and GKR (`verify_bus_gkr`), the bus leaves, the table
@@ -35,7 +35,7 @@ sumcheck and the public input (`verify_tables`), the Keccak reduction (`verify_k
 ring switch (`ring_switch_target`, `c_table`), the batching challenge, the placement
 (`certify_placement`), the stacked opening (`open_stacked__L{j}`) and its terminal
 (`check_opening_terminal`); it stores the claim on the bytecode the run leaves at `defer_out`
-(`Node.DeferredBytecodeClaim.cells`: the bus point's `BYTECODE_LOG = 19` row coordinates, the four bus challenges,
+(`Protocol.Verifier.BytecodeClaim.cells`: the bus point's `BYTECODE_LOG = 19` row coordinates, the four bus challenges,
 the value).
 
 * `bytecodeVars`: the deferred claim's point has `23` coordinates;

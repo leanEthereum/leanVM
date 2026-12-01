@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop0»
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop1»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # The pack rounds' loops, completely

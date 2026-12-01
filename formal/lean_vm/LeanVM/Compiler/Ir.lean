@@ -8,12 +8,12 @@
 
 module
 
-public import Statement.LeanIsa
+public import LeanVM.Core
 
 /-!
 # The back end's intermediate forms
 
-The back end takes the core IR (`LeanVM.Core`, as a program's expansion gives it, `Frontend.Expand.expandProgram`) to
+The back end takes the core IR (`LeanVM.Core`, as a program's expansion gives it, `Frontend.Expand.expandAll`) to
 leanISA bytecode in three passes, each a function between two of these forms:
 
 1. `Place` gives every core value a frame cell and every control statement the cells it jumps
@@ -47,13 +47,13 @@ inductive KVal where
   /-- A word, by its limbs. -/
   | const (c0 c1 : Nat)
   /-- The entry of a function. -/
-  | entry (f : String)
+  | entry (f : FnId)
   /-- The halting pc, the last slot of the padded bytecode. -/
   | endSentinel
   /-- Instruction `i` of the function this `SET` is in. -/
   | local (i : Nat)
   /-- Instruction `i` of the function `f`: a `match` arm's entry, in a jump-table slot. -/
-  | at (f : String) (i : Nat)
+  | at (f : FnId) (i : Nat)
   deriving Repr, DecidableEq, Inhabited
 
 /-- Where a computed-advice hint writes (`BitsDest`). -/
@@ -95,10 +95,10 @@ inductive LoopCount where
 /-- A hint before layout (`Hint`): the allocation of a frame waits for the callee's frame size. -/
 inductive LHint where
   | nextFrameAddress
-  | allocLoopFrames (ptr : Cell) (callee : String) (count : LoopCount) (tail : Nat)
-  | allocFrame (ptr : Cell) (callee : String)
+  | allocLoopFrames (ptr : Cell) (callee : FnId) (count : LoopCount) (tail : Nat)
+  | allocFrame (ptr : Cell) (callee : FnId)
   /-- The frame of the callee a dispatch selects by the word `g^j` in cell `sel`: callee `j`'s. -/
-  | allocFrameSel (ptr sel : Cell) (callees : List String)
+  | allocFrameSel (ptr sel : Cell) (callees : List FnId)
   | resolved (h : RHint)
   deriving Repr, BEq, Inhabited
 
@@ -125,8 +125,9 @@ structure LInstr where
   hints : List LHint
   deriving Inhabited
 
-/-- A function's labelled code (`Lowered`). -/
+/-- A function's labelled code (`Lowered`): its index, and its name for the function table. -/
 structure Lowered where
+  id : FnId
   name : String
   code : Array LInstr
   frameSize : Nat
@@ -137,7 +138,7 @@ structure Lowered where
 /-- A call's cells: the callee's frame pointer `nfp`, the cell holding its entry, the jump's
 condition `oc`, and the caller's cells of its arguments and returns, in the callee's order. -/
 structure CallSite where
-  callee : String
+  callee : FnId
   nfp : Cell
   entry : Cell
   oc : Cell
@@ -169,10 +170,10 @@ inductive PStmt where
   /-- A loop helper's closing call into the next frame of its run: the arguments (a `SET` of the
   limbs `consts` names at an argument's position, else a copy), the copies of the next frame's
   pointer `nfp` and of the return registers, then the jump on `oc`. -/
-  | loopNext (hints : List LHint) (callee : String) (nfp entry oc one : Cell) (args : List Cell)
+  | loopNext (hints : List LHint) (callee : FnId) (nfp entry oc one : Cell) (args : List Cell)
       (consts : List (Nat × Nat × Nat))
   /-- A fused `match` of calls on one shared frame, through the shared table at `first`. -/
-  | dispatch (hints : List LHint) (callees : List String) (nfp joinCell x entry one : Cell)
+  | dispatch (hints : List LHint) (callees : List FnId) (nfp joinCell x entry one : Cell)
       (first : Nat) (args rets : List Cell)
   /-- `return`: `JUMP one 0 1`. -/
   | ret (hints : List LHint) (one : Cell)
@@ -180,8 +181,9 @@ inductive PStmt where
   | halt (hints : List LHint) (one dest : Cell)
   deriving Inhabited
 
-/-- A placed function. -/
+/-- A placed function: its index, and its name for the function table. -/
 structure PFn where
+  id : FnId
   name : String
   body : List PStmt
   frameSize : Nat

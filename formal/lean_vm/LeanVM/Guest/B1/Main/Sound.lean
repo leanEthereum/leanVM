@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Main.Sound
 
   B1 for `main` (TRIAGE #96): a run of `main`'s body establishes `NodeRelation` of the
-  seed, the statement and the witness its decoders read.
+  iv, the statement and the witness its decoders read.
 -/
 
 module
@@ -41,8 +41,8 @@ variable {C : CallRel}
 
 variable {rd : Reader} {σ : Val} {K : ℕ → KidRec}
 
-theorem digestBytes_decSeed (σ : Val) :
-    digestBytes (decSeed σ) = cellsBytes [σ (.n (val% «main» "fs_seed[0]")), σ (.n (val% «main» "fs_seed[1]"))] := digestBytes_ofCells _ _
+theorem digestBytes_decIv (σ : Val) :
+    digestBytes (decIv σ) = cellsBytes [σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]"))] := digestBytes_ofCells _ _
 
 theorem gLog_lg (σ : Val) (v : ℕ) : gLog (σ (.n v)) = lg σ v := (lg_eq_gLog σ v).symm
 
@@ -59,7 +59,7 @@ theorem pick_cells (MF : MainFacts C rd σ) :
 
 /-- **The decoded statement's digest** is the one `statement_digest` computes. -/
 theorem own_digest (MF : MainFacts C rd σ) :
-    [σ (.n (val% «main» "own_0")), σ (.n (val% «main» "own_1"))] = digestCells (statementDigest (decSeed σ) (decStmt σ rd)) := by
+    [σ (.n (val% «main» "own_0")), σ (.n (val% «main» "own_1"))] = digestCells (statementDigest (decIv σ) (decStmt σ rd)) := by
   obtain ⟨cells, hlen, hreads, hrets⟩ := statement_digest_sound rd _ _ MF.stmt
   obtain ⟨cx, hlx, hrx, hdx⟩ := MF.xlist
   obtain ⟨cs, hls, hrs, hds⟩ := MF.slist
@@ -75,7 +75,7 @@ theorem own_digest (MF : MainFacts C rd σ) :
     unfold decStmt; simp only [gLog_lg]
   have hdef : (decStmt σ rd).deferredClaim.cells = cells := by
     unfold decStmt; simp only; rw [readCells_of_readsAt hreads hlen]; exact deferOfCells_cells hlen
-  have hxd : digestBytes (claimListDigest xmssPublicKeyBytes (decStmt σ rd).claims.xmss) =
+  have hxd : digestBytes (claimListDigest HashSig.PublicKey.toBytes (decStmt σ rd).claims.xmss) =
       cellsBytes [σ (.n (val% «main» "xd_0")), σ (.n (val% «main» "xd_1"))] := by
     rw [eX, hx]; exact digestBytes_of_cells hdx
   have hsd : digestBytes (claimListDigest Sphincs.PublicKey.toBytes (decStmt σ rd).claims.sphincs) =
@@ -83,7 +83,7 @@ theorem own_digest (MF : MainFacts C rd σ) :
     rw [eS, hs]; exact digestBytes_of_cells hds
   have hda : digestBytes (decStmt σ rd).claims.daDigest = cellsBytes [σ (.n (val% «main» "own_0~2")), σ (.n (val% «main» "own_0~3"))] := by
     rw [eD]; exact (daDigestAt_of_loads p0 p1).2
-  rw [hrets, statementDigest_parts (digestBytes_decSeed σ) hxd hsd hda hdef]
+  rw [hrets, statementDigest_parts (digestBytes_decIv σ) hxd hsd hda hdef]
 
 end
 end LeanVM.Guest.B1.Main
@@ -107,14 +107,14 @@ theorem kid_digest (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ
     {rx rs : ℕ → ℕ} (hW : Writers rd (σ (.n (val% «main» "cover"))) (segsOf σ K) (LXS σ) (LSS σ) (slOf σ K rx rs))
     {c : ℕ}
     (hc : c < lg σ 6) :
-    [(K c).p0, (K c).p1] = digestCells (statementDigest (decSeed σ) (kidStmt rd σ c)) := by
+    [(K c).p0, (K c).p1] = digestCells (statementDigest (decIv σ) (kidStmt rd σ c)) := by
   have k := hK c hc
   rw [kidStmt_eq MF hK hW hc]
   have hx := xmss_digest (o := (K c).ox) (n := (K c).ex) (p := σ (.n (val% «main» "lx_table")))
     ⟨k.xlen, fun j hj i hi => (k.xrec j hj).2.2 i hi⟩
   have hs := sphincs_digest (o := (K c).os) (n := (K c).es) (p := σ (.n (val% «main» "lean_sphincs_table")))
     ⟨k.slen, fun j hj i hi => (k.srec j hj).2.2 i hi⟩
-  have hxd : digestBytes (claimListDigest xmssPublicKeyBytes
+  have hxd : digestBytes (claimListDigest HashSig.PublicKey.toBytes
       ((List.range (K c).ex).map fun j => xmssAt rd (σ (.n (val% «main» "lx_table"))) ((K c).ox j))) =
       cellsBytes [(K c).cx0, (K c).cx1] := by
     rw [hx]; exact digestBytes_of_cells k.xdig
@@ -126,12 +126,12 @@ theorem kid_digest (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ
   have hdef :
       (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)).cells = (K c).defer := by
     rw [readCells_of_readsAt k.defreads k.deflen]; exact deferOfCells_cells k.deflen
-  have hst := statementDigest_parts (seed := decSeed σ)
+  have hst := statementDigest_parts (iv := decIv σ)
     (s := ⟨⟨(List.range (K c).ex).map fun j => xmssAt rd (σ (.n (val% «main» "lx_table"))) ((K c).ox j),
         (List.range (K c).es).map fun j => sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table"))) ((K c).os j),
         daDigestAt rd σ c⟩,
        deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)⟩)
-    (digestBytes_decSeed σ) hxd hsd hda hdef
+    (digestBytes_decIv σ) hxd hsd hda hdef
   rw [k.pdig, hst]
 
 end

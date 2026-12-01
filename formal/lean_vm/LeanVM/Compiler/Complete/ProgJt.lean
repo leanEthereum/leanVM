@@ -21,7 +21,6 @@ placed frame.
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
-open LeanVM.Guest.Memory (Covers)
 
 @[expose] public section
 
@@ -66,16 +65,16 @@ section Cells
 
 variable {κ₀ : ℕ} {W : World κ₀}
 
-theorem cellsB_node {I : Memory.Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem cellsB_node {I : Memory.Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node f σ bufs kids) {tf : TracedFn} {pf : Placed} (hf : W.fnOf f = some (tf, pf)) :
     W.cellsB I = frameB (W.fsB f) ((List.range pf.fn.frameSize).map
       (fun n => (n, (W.famB tf pf I.fp I.kidFps I.hdr σ).Ψ n)) ++
-        (if f = "main" then W.tableB else [])) := by
+        (if f = 1 then W.tableB else [])) := by
   unfold World.cellsB
   rw [ht]
   simp only [hf]
 
-theorem cellsB_phantom {I : Memory.Inst} {f : String} {σ : Val} (ht : I.t = .phantom f σ) {tf : TracedFn}
+theorem cellsB_phantom {I : Memory.Inst} {f : FnId} {σ : Val} (ht : I.t = .phantom f σ) {tf : TracedFn}
     {pf : Placed} (hf : W.fnOf f = some (tf, pf)) :
     W.cellsB I = frameB (W.fsB (tailKey f)) (tf.core.params.mapIdx (fun k v => (2 + k, σ v)) ++
       (if ((loopTable W.p)[f]?).any (·.registered) then
@@ -84,7 +83,7 @@ theorem cellsB_phantom {I : Memory.Inst} {f : String} {σ : Val} (ht : I.t = .ph
   rw [ht]
   simp only [hf]
 
-theorem hdrB_node {I : Memory.Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem hdrB_node {I : Memory.Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node f σ bufs kids) {tf : TracedFn} {pf : Placed} (hf : W.fnOf f = some (tf, pf))
     (k : ℕ) (hK : IsInK ((W.famB tf pf I.fp I.kidFps I.hdr σ).kh k).1 ∧
       IsInK ((W.famB tf pf I.fp I.kidFps I.hdr σ).kh k).2) :
@@ -149,13 +148,13 @@ theorem tableB_off {q : ℕ × E} (hq : q ∈ W.tableB) :
   exact Prod.ext (by omega) (hw'.symm.trans hw)
 
 /-- **The jump tables are written** on any memory covering the honest writes of a run of `main`. -/
-theorem jt_covers (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT : T.name = "main")
+theorem jt_covers (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT : T.name = 1)
     (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] []) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers W.core W.fsB W.hdrB W.cellsB hdr T L) : JTHolds L W.layout W.slots := by
   intro s k w hs hw
   obtain ⟨I, hI, hIt, hfp, -⟩ := root_inst (P := W.core) (fs := W.fsB) (H := W.hdrB) (hdr := hdr) (T := T)
   have hv := hH.toHonest.valid
-  obtain ⟨σ, bufs, kids, hTn⟩ : ∃ σ bufs kids, T = .node "main" σ bufs kids := by
+  obtain ⟨σ, bufs, kids, hTn⟩ : ∃ σ bufs kids, T = .node 1 σ bufs kids := by
     cases T with
     | phantom f σ => exact hv.elim
     | node f σ bufs kids =>
@@ -172,7 +171,7 @@ theorem jt_covers (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT 
   have hslt := (Array.getElem?_eq_some_iff.mp hs).1
   have hq := mem_tableB hs hw
   have hc : (W.layout.tablesBase + s, w) ∈ W.cellsB I := by
-    have he : (if "main" = "main" then W.tableB else ([] : List (ℕ × E))) = W.tableB := by simp
+    have he : (if 1 = 1 then W.tableB else ([] : List (ℕ × E))) = W.tableB := by simp
     rw [cellsB_node (hIt.trans hTn) hfo, he]
     refine mem_frameB (List.mem_append_right _ hq) (by simp only; omega) (by simp only; omega)
       fun q' hq' he => ?_
@@ -188,7 +187,7 @@ theorem jt_covers (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT 
 
 /-- **Every slot's `SET` word is in any memory covering the honest writes** of a run of `main`, at
 its table cell. -/
-theorem jt_covers_all (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT : T.name = "main")
+theorem jt_covers_all (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT : T.name = 1)
     (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] []) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers W.core W.fsB W.hdrB W.cellsB hdr T L) :
     ∀ s k, W.slots[s]? = some k →
@@ -197,7 +196,7 @@ theorem jt_covers_all (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} 
   intro s k hs
   obtain ⟨I, hI, hIt, hfp, -⟩ := root_inst (P := W.core) (fs := W.fsB) (H := W.hdrB) (hdr := hdr) (T := T)
   have hv := hH.toHonest.valid
-  obtain ⟨σ, bufs, kids, hTn⟩ : ∃ σ bufs kids, T = .node "main" σ bufs kids := by
+  obtain ⟨σ, bufs, kids, hTn⟩ : ∃ σ bufs kids, T = .node 1 σ bufs kids := by
     cases T with
     | phantom f σ => exact hv.elim
     | node f σ bufs kids =>
@@ -214,7 +213,7 @@ theorem jt_covers_all (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} 
   have hslt := (Array.getElem?_eq_some_iff.mp hs).1
   have hq := mem_tableB_all hs
   have hc : (W.layout.tablesBase + s, W.slotWordB k) ∈ W.cellsB I := by
-    have he : (if "main" = "main" then W.tableB else ([] : List (ℕ × E))) = W.tableB := by simp
+    have he : (if 1 = 1 then W.tableB else ([] : List (ℕ × E))) = W.tableB := by simp
     rw [cellsB_node (hIt.trans hTn) hfo, he]
     refine mem_frameB (List.mem_append_right _ hq) (by simp only; omega) (by simp only; omega)
       fun q' hq' he => ?_

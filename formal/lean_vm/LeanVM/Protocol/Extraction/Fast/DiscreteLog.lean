@@ -1,7 +1,7 @@
 /-
   LeanVM.Protocol.Extraction.Fast.DiscreteLog
 
-  The discrete logarithm to base `g` in `K^×`, computable and cheap: Pohlig–Hellman over the
+  The discrete logarithm to base `g` in `K^×`, computable and cheap: Pohlig-Hellman over the
   seven prime factors of `2^64 - 1`, baby-step giant-step in each subgroup, the Chinese remainder
   theorem, and a final check.
 -/
@@ -34,10 +34,9 @@ every nonzero `x : K` is `g^n` for exactly one `n < 2^64 - 1`. `discreteLog x` f
 and `0`, no power of `g`, has none).
 
 The baby-step tables do not depend on `x`: `discreteLogWith T x` takes them built
-(`discreteLogTables`), and `discreteLog x` is `discreteLogWith discreteLogTables x`. Prices on the
-cost machine (`cost_compile`, measured): the tables about `7.8·10^7`, once (`2^16` products and a
-merge sort for `6700417`); a call of `discreteLogWith` on them about `1.7·10^5` to `3.1·10^5`
-(seven `x^q`, at most `125` giant steps, the check); `5` at `x = 0`.
+(`discreteLogTables`), and `discreteLog x` is `discreteLogWith discreteLogTables x`: the tables are
+built once (`2^16` products and a merge sort for `6700417`); a call then takes seven `x^q`, at most
+`125` giant steps and the check.
 
 Everything is structural recursion on `ℕ`, `K` products, lanes, a merge sort and a binary search:
 no `Nat.find`, no classical choice.

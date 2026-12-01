@@ -28,15 +28,15 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 /-- **The precondition a table asks of callers**: the signature's bounds and relations (`R`)
 and, for a function whose signature is marked `ext`, `X`. -/
-def UOf (T : Tab) (R : Nat → Reader → E → Prop) (X : Reader → String → List E → Prop)
-    (rd : Reader) (f : String) (a : List E) : Prop :=
+def UOf (T : Tab) (R : Nat → Reader → E → Prop) (X : Reader → FnId → List E → Prop)
+    (rd : Reader) (f : FnId) (a : List E) : Prop :=
   SigPre R rd (T.sig f) a ∧ ((T.sig f).ext = true → X rd f a)
 
 variable {κ : ℕ} {W : World κ} {T : Tab} {R : Nat → Reader → E → Prop}
-  {X : Reader → String → List E → Prop}
+  {X : Reader → FnId → List E → Prop}
 
 /-- A frame entered on the run was entered with its function's precondition. -/
-theorem World.entered_pre (hW : W.Compiled) {f : String} {fp : K} {a r : List E}
+theorem World.entered_pre (hW : W.Compiled) {f : FnId} {fp : K} {a r : List E}
     (h : W.Entered f fp a r) : W.U f a := by
   obtain ⟨-, ⟨-, -, tf', htf', hn', -, hU⟩, -, tf, htf, hn, rfl, -⟩ := h
   obtain rfl := eq_of_name (World.names hW).2.1 htf htf' (hn.trans hn'.symm)
@@ -44,7 +44,7 @@ theorem World.entered_pre (hW : W.Compiled) {f : String} {fp : K} {a r : List E}
 
 /-- A call of the located relation is one of the core program's relation, its callee's frame
 entered with its precondition. -/
-theorem World.C_spec (hW : W.Compiled) {f : String} {a r : List E} (h : W.C f a r) :
+theorem World.C_spec (hW : W.Compiled) {f : FnId} {a r : List E} (h : W.C f a r) :
     W.core.Rel W.L.read f a r ∧ W.U f a := by
   refine ⟨relL_le_rel _ f a r h, ?_⟩
   obtain ⟨fn, fp, -, hA, -, -⟩ := (relL_iff _ f a r).mp h
@@ -54,16 +54,16 @@ theorem World.C_spec (hW : W.Compiled) {f : String} {a r : List E} (h : W.C f a 
 relations `xpost` names wherever the core program's relation does. -/
 theorem World.post_of_chk (hW : W.Compiled) (hT : PowsOk T) (hκ : κ ≤ 32)
     (hU : W.U = UOf T R X W.L.read)
-    (hP : ∀ fn ∈ W.core, (T.sig fn.name).post ≠ [] → chkFn T fn = true)
+    (hP : ∀ fn ∈ W.core, (T.sig fn.id).post ≠ [] → chkFn T fn = true)
     (hxp : ∀ f a r, W.core.Rel W.L.read f a r → XPost R W.L.read (T.sig f) (a ++ r))
-    (f : String) (a r : List E) (h : W.C f a r) :
+    (f : FnId) (a r : List E) (h : W.C f a r) :
     SigPost (T.sig f) (a ++ r) ∧ XPost R W.L.read (T.sig f) (a ++ r) :=
   post_relL hT hκ hP (fun f fp a r hA => by
     have := World.entered_pre hW hA
     rw [hU] at this
     exact this.1) hxp f a r h
 
-theorem World.hU_of (hU : W.U = UOf T R X W.L.read) (f : String) (a : List E)
+theorem World.hU_of (hU : W.U = UOf T R X W.L.read) (f : FnId) (a : List E)
     (hx : (T.sig f).ext = false) (hs : SigPre R W.L.read (T.sig f) a) : W.U f a := by
   rw [hU]
   exact ⟨hs, fun hm => absurd (hx.symm.trans hm) Bool.false_ne_true⟩
@@ -72,7 +72,7 @@ theorem World.hU_of (hU : W.U = UOf T R X W.L.read) (f : String) (a : List E)
 precondition is the table's and whose functions with a postcondition the analysis accepts. -/
 theorem World.obligations_of_chk (hW : W.Compiled) (hT : PowsOk T) (hκ : κ ≤ 32)
     (hU : W.U = UOf T R X W.L.read)
-    (hP : ∀ fn ∈ W.core, (T.sig fn.name).post ≠ [] → chkFn T fn = true)
+    (hP : ∀ fn ∈ W.core, (T.sig fn.id).post ≠ [] → chkFn T fn = true)
     (hxp : ∀ f a r, W.core.Rel W.L.read f a r → XPost R W.L.read (T.sig f) (a ++ r))
     {tf : TracedFn} (htf : tf ∈ W.p) (h : chkFn T tf.core = true) : W.Obligations tf := by
   intro fp _ hpre
@@ -84,11 +84,11 @@ theorem World.obligations_of_chk (hW : W.Compiled) (hT : PowsOk T) (hκ : κ ≤
 first `i` statements under the core program's relation. -/
 theorem World.obligations_of_chkF (hW : W.Compiled) (hT : PowsOk T) (hκ : κ ≤ 32)
     (hU : W.U = UOf T R X W.L.read)
-    (hP : ∀ fn ∈ W.core, (T.sig fn.name).post ≠ [] → chkFn T fn = true)
+    (hP : ∀ fn ∈ W.core, (T.sig fn.id).post ≠ [] → chkFn T fn = true)
     (hxp : ∀ f a r, W.core.Rel W.L.read f a r → XPost R W.L.read (T.sig f) (a ++ r))
     {tf : TracedFn} (htf : tf ∈ W.p) {facts : List (Nat × Hyp)}
     (h : chkFnF T facts tf.core = true)
-    (hf : ∀ σ : Val, UOf T R X W.L.read tf.core.name (tf.core.params.map σ) → ∀ p ∈ facts,
+    (hf : ∀ σ : Val, UOf T R X W.L.read tf.core.id (tf.core.params.map σ) → ∀ p ∈ facts,
       Stmt.HoldsList (W.core.Rel W.L.read) W.L.read σ (tf.core.body.take p.1) True
         (fun _ => True) → p.2.Holds R W.L.read σ) :
     W.Obligations tf := by

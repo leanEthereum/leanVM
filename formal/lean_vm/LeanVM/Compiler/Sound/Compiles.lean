@@ -30,7 +30,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 
 /-! ## The pieces as a chain -/
 
-theorem chain_of_forall {loops : Loops} {sigs : SMap (ℕ × ℕ)} {l : Layout} :
+theorem chain_of_forall {loops : Loops} {sigs : FMap (ℕ × ℕ)} {l : Layout} :
     ∀ (tfs : List TracedFn) (os : List FnOut) (frs : List ℕ) (cfs : List CompiledFunction)
       (t : Tables) (pc : ℕ), os.length = tfs.length → frs.length = tfs.length →
       cfs.length = tfs.length →
@@ -70,7 +70,7 @@ theorem chainOut_length {l : Layout} : ∀ (placed : List Placed) (tfs : List Tr
 theorem chainOut_names {l : Layout} : ∀ (placed : List Placed) (tfs : List TracedFn)
     (os : List FnOut) (frs : List ℕ) (cfs : List CompiledFunction) (pc : ℕ),
     ChainOut l pc placed tfs os frs cfs →
-      placed.map (fun pf => (emitFn pf.fn).1.name) = tfs.map (·.core.name)
+      placed.map (fun pf => (emitFn pf.fn).1.id) = tfs.map (·.core.id)
   | [], [], [], [], [], _, _ => rfl
   | _ :: pfs, _ :: tfs, _ :: os, _ :: frs, _ :: cfs, _, ⟨⟨_, h2, _⟩, hr⟩ => by
       simp only [List.map_cons, h2, chainOut_names pfs tfs os frs cfs _ hr]
@@ -88,7 +88,7 @@ theorem chainOut_infoAt {l : Layout} : ∀ (placed : List Placed) (tfs : List Tr
     (os : List FnOut) (frs : List ℕ) (cfs : List CompiledFunction) (pc : ℕ),
     ChainOut l pc placed tfs os frs cfs →
       (List.zipWith (fun pf fr => { (emitFn pf.fn).1 with frameSize := fr }) placed frs).map infoOf =
-        ((tfs.zip frs).zip os).map fun x => (x.1.1.core.name, x.2.size, x.1.2)
+        ((tfs.zip frs).zip os).map fun x => (x.1.1.core.id, x.2.size, x.1.2)
   | [], [], [], [], [], _, _ => rfl
   | _ :: pfs, _ :: tfs, _ :: os, _ :: frs, _ :: cfs, _, ⟨⟨_, h2, _, h4, _⟩, hr⟩ => by
       simp only [List.zipWith_cons_cons, List.map_cons, List.zip_cons_cons, infoOf] at *
@@ -168,7 +168,7 @@ theorem foldl_insert_mem {α : Type} : ∀ (l : List (ℕ × α)) (m : NMap α) 
 
 theorem entries_eq (t : Tables) : t.entries = (entriesL t.shared).toArray := rfl
 
-theorem entriesL_keys (shared : List (List String × ℕ)) :
+theorem entriesL_keys (shared : List (List FnId × ℕ)) :
     (entriesL shared).map (·.1) =
       shared.reverse.flatMap fun x => (List.range x.1.length).map (x.2 + ·) := by
   simp only [entriesL, List.map_flatMap, List.map_map]
@@ -177,22 +177,22 @@ theorem entriesL_keys (shared : List (List String × ℕ)) :
   obtain ⟨cs, first⟩ := x
   simp only
   rw [List.range_eq_range']
-  have : ((fun y : ℕ × String => y.1) ∘ fun (x : String × ℕ) => (first + x.2, x.1)) =
+  have : ((fun y : ℕ × FnId => y.1) ∘ fun (x : FnId × ℕ) => (first + x.2, x.1)) =
       (first + ·) ∘ Prod.snd := rfl
   rw [this, ← List.map_map, List.zipIdx_map_snd]
 
-theorem tableSlots_eq (len : ℕ) (fills : List Fill) (entries : List (ℕ × String)) :
+theorem tableSlots_eq (len : ℕ) (fills : List Fill) (entries : List (ℕ × FnId)) :
     tableSlots len fills.toArray entries.toArray = slotsFrom (tableMapL fills entries) len := by
   simp only [tableSlots, slotsFrom, tableMapL, List.foldl_toArray']
 
-theorem tableSlots_get {len : ℕ} {fills : List Fill} {entries : List (ℕ × String)}
+theorem tableSlots_get {len : ℕ} {fills : List Fill} {entries : List (ℕ × FnId)}
     (hnd : (fills.map (·.1) ++ entries.map (·.1)).Nodup)
     (hlt : ∀ k ∈ fills.map (·.1) ++ entries.map (·.1), k < len) :
     (∀ x ∈ fills, (tableSlots len fills.toArray entries.toArray)[x.1]? = some x.2) ∧
       ∀ x ∈ entries, (tableSlots len fills.toArray entries.toArray)[x.1]? = some (.entry x.2) := by
   let l : List (ℕ × KVal) := fills ++ entries.map fun x => (x.1, KVal.entry x.2)
   have hkeys : l.map (·.1) = fills.map (·.1) ++ entries.map (·.1) := by simp [l]
-  have hm : ((entries.toArray.foldl (fun m (x : ℕ × String) => m.insert x.1 (KVal.entry x.2))
+  have hm : ((entries.toArray.foldl (fun m (x : ℕ × FnId) => m.insert x.1 (KVal.entry x.2))
       (fills.toArray.foldl (fun m (x : Fill) => m.insert x.1 x.2) ({} : NMap KVal)))) =
       l.foldl (fun m x => m.insert x.1 x.2) {} := by
     simp only [List.foldl_toArray', l, List.foldl_append, List.foldl_map]
@@ -202,7 +202,7 @@ theorem tableSlots_get {len : ℕ} {fills : List Fill} {entries : List (ℕ × S
     simp only [tableSlots]
     rw [show (fun (m : NMap KVal) (x : Fill) => match x with | (i, k) => m.insert i k) =
         fun m x => m.insert x.1 x.2 from rfl,
-      show (fun (m : NMap KVal) (x : ℕ × String) => match x with | (i, c) => m.insert i (KVal.entry c)) =
+      show (fun (m : NMap KVal) (x : ℕ × FnId) => match x with | (i, c) => m.insert i (KVal.entry c)) =
         fun m x => m.insert x.1 (KVal.entry x.2) from rfl, hm]
     rw [List.getElem?_toArray, List.getElem?_map, List.getElem?_range hi]
     simp only [Option.map_some]
@@ -360,7 +360,7 @@ theorem jt_of_chunks {l : Layout} {base : ℕ} {slots : Array KVal} {cf : Compil
 
 /-- **A program compiled from its pieces.** -/
 theorem compiles_of_pieces {p : List TracedFn} {os : List FnOut} {cfJt : CompiledFunction}
-    {cfs : List CompiledFunction} {loops : Loops} {sigs : SMap (ℕ × ℕ)} {l : Layout} {k : ℕ}
+    {cfs : List CompiledFunction} {loops : Loops} {sigs : FMap (ℕ × ℕ)} {l : Layout} {k : ℕ}
     (hloops : loopTable p = loops) (hsigs : sigTable p = sigs)
     (hl : layoutInfo (infoOfOuts p os) (baseOf os) = l) (hchecks : progChecks p loops = true)
     (hconsts : ConstsOk (constsOf loops) (p.map (·.core)) = true)
@@ -380,12 +380,11 @@ theorem compiles_of_pieces {p : List TracedFn} {os : List FnOut} {cfJt : Compile
   have hchain : Chain loops sigs l {} n p os (framesOf n os) cfs :=
     chain_of_forall p os _ cfs {} n hos hfrs hcfs fun j hj => hpieces j hj
   obtain ⟨placed, hplace, hout⟩ := placeFns_of_chain _ _ _ _ _ _ hchain
-  simp only [progChecks, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_eq_eq_not, Bool.not_true] at hchecks
-  obtain ⟨⟨⟨hmain, hjtn⟩, hdist⟩, hloopm⟩ := hchecks
+  simp only [progChecks, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hchecks
+  obtain ⟨⟨hne0, hids⟩, hloopm⟩ := hchecks
   have hpp : placeProgram p = .ok (placed, tablesEnd os) := by
     unfold placeProgram
-    simp only [hmain, hjtn, hdist, hloopm, bne_self_eq_false, Bool.not_true, Bool.false_eq_true,
-      ↓reduceIte, hloops, hsigs]
+    simp only [hne0, hids, hloops, hloopm, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hsigs]
     exact hplace
   have hfills : fillsOf placed = fillsOfOuts p os := fillsOf_of_chainOut _ _ _ _ _ _ hout
   simp only [slotsOk, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hslots
@@ -415,7 +414,7 @@ theorem compiles_of_pieces {p : List TracedFn} {os : List FnOut} {cfJt : Compile
     cases placed with
     | nil =>
         cases p with
-        | nil => simp at hmain
+        | nil => simp at hne0
         | cons _ _ => simp at hlenp
     | cons pf0 pfs => exact ⟨pf0, pfs, rfl⟩
   obtain ⟨tf0, p', rfl⟩ : ∃ tf0 p', p = tf0 :: p' := by
@@ -446,7 +445,7 @@ theorem compiles_of_pieces {p : List TracedFn} {os : List FnOut} {cfJt : Compile
       (cf0 :: cfs') := ⟨⟨by assumption, by assumption, h3, by assumption⟩, hrest⟩
   have hfr := chainOut_frames pfs p' os' _ cfs' _ hrest rfl
   have hnames : ((withTables (List.map (fun pf => (emitFn pf.fn).1) (pf0 :: pfs)) slots).1.map
-      (·.name)) = "__jump_tables" :: (tf0 :: p').map (·.core.name) := by
+      (·.id)) = 0 :: (tf0 :: p').map (·.core.id) := by
     rw [hwt]
     obtain ⟨h1, h2⟩ := List.cons_eq_cons.mp (chainOut_names _ _ _ _ _ _ hout')
     simp only [List.map_cons, jtOf, framesOf, List.zipWith_cons_cons, List.cons.injEq, true_and]
@@ -454,9 +453,10 @@ theorem compiles_of_pieces {p : List TracedFn} {os : List FnOut} {cfJt : Compile
     rw [← h2, hfr, List.map_map]
     rfl
   have hnd' : ((withTables (List.map (fun pf => (emitFn pf.fn).1) (pf0 :: pfs)) slots).1.map
-      (·.name)).Nodup := by
+      (·.id)).Nodup := by
     rw [hnames, List.nodup_cons]
-    exact ⟨by simpa using hjtn, namesDistinct_nodup hdist⟩
+    obtain ⟨-, hz, hnd⟩ := idsFrom_one (by simp) hids
+    exact ⟨hz, hnd⟩
   have hjsz : (jtOf (baseOf (o0 :: os')) slots).code.size = n := by simp [jtOf, hsz]
   have htot : totalSize (withTables (List.map (fun pf => (emitFn pf.fn).1) (pf0 :: pfs)) slots).1 =
       n + ((o0 :: os').map (·.size)).sum := by
@@ -486,7 +486,7 @@ def fnsOf : Except String (List Lowered × Array KVal) → List Lowered
 
 section Ranges
 
-variable {loops : Loops} {sigs : SMap (ℕ × ℕ)} {l : Layout} {p : List TracedFn} {os : List FnOut}
+variable {loops : Loops} {sigs : FMap (ℕ × ℕ)} {l : Layout} {p : List TracedFn} {os : List FnOut}
   {cfs : List CompiledFunction} {extra : ℕ → VMap Loc → Bool}
 
 theorem piecesIn_spec {a b : ℕ} (h : piecesIn loops sigs l p os cfs a b = true) :
@@ -557,10 +557,10 @@ section ConstsRanges
 
 /-- `ConstsOk`'s check of the bodies of functions `a` to `b - 1`: a large program's check, in
 ranges the kernel decides apart (`constsOk_of_in`), walking the program's list once. -/
-def constsIn (T : String → List (ℕ × E)) (p : Core.Program) (a b : ℕ) : Bool :=
+def constsIn (T : FnId → List (ℕ × E)) (p : Core.Program) (a b : ℕ) : Bool :=
   ((p.drop a).take (b - a)).all fun f => blockOk T (entryKnown T f) f.body
 
-variable {T : String → List (ℕ × E)} {p : Core.Program}
+variable {T : FnId → List (ℕ × E)} {p : Core.Program}
 
 theorem constsIn_glue {a b c : ℕ} (h1 : constsIn T p a b = true) (h2 : constsIn T p b c = true)
     (hab : a ≤ b) (hbc : b ≤ c) : constsIn T p a c = true := by
@@ -572,7 +572,7 @@ theorem constsIn_glue {a b c : ℕ} (h1 : constsIn T p a b = true) (h2 : constsI
   exact ⟨h1, h2⟩
 
 /-- **`ConstsOk` from its ranges**: `main` named nothing and every body checked. -/
-theorem constsOk_of_in (hm : (T "main").isEmpty = true) (h : constsIn T p 0 p.length = true) :
+theorem constsOk_of_in (hm : (T 1).isEmpty = true) (h : constsIn T p 0 p.length = true) :
     ConstsOk T p = true := by
   unfold constsIn at h
   rw [List.drop_zero, Nat.sub_zero, List.take_of_length_le le_rfl] at h
@@ -583,7 +583,7 @@ end ConstsRanges
 
 /-! ## The placed functions -/
 
-theorem placeFns_cons_inv {loops : Loops} {sigs : SMap (ℕ × ℕ)} {tf : TracedFn}
+theorem placeFns_cons_inv {loops : Loops} {sigs : FMap (ℕ × ℕ)} {tf : TracedFn}
     {tfs : List TracedFn} {t t' : Tables} {placed : List Placed}
     (h : placeFns loops sigs (tf :: tfs) t = .ok (placed, t')) :
     ∃ pf t1 pfs, placeFn loops sigs t tf = .ok (pf, t1) ∧ placeFns loops sigs tfs t1 = .ok (pfs, t') ∧
@@ -602,7 +602,7 @@ theorem placeFns_cons_inv {loops : Loops} {sigs : SMap (ℕ × ℕ)} {tf : Trace
 
 /-- `placeFns` succeeds through every function: function `j` is placed from the jump tables the
 ones before it leave. -/
-theorem placeFns_getElem {loops : Loops} {sigs : SMap (ℕ × ℕ)} :
+theorem placeFns_getElem {loops : Loops} {sigs : FMap (ℕ × ℕ)} :
     ∀ (tfs : List TracedFn) (os : List FnOut) (t : Tables) (placed : List Placed) (t' : Tables),
       os.length = tfs.length → placeFns loops sigs tfs t = .ok (placed, t') →
       (∀ j < tfs.length, ∃ pf, placeFn loops sigs ((os.take j).foldl Tables.after t)
@@ -634,7 +634,7 @@ theorem placeFns_getElem {loops : Loops} {sigs : SMap (ℕ × ℕ)} :
           exact ⟨q, by simpa using hq1, by simpa [List.take_succ_cons] using hq2⟩
 
 /-- In a list of distinct keys, the element at `j` is the one found by its key. -/
-theorem find?_of_getElem? {α : Type} (key : α → String) :
+theorem find?_of_getElem? {α : Type} (key : α → FnId) :
     ∀ (xs : List α) (j : ℕ) (x : α), (xs.map key).Nodup → xs[j]? = some x →
       xs.find? (fun y => key y == key x) = some x
   | [], _, _, _, h => by simp at h
@@ -653,13 +653,13 @@ theorem find?_of_getElem? {α : Type} (key : α → String) :
 /-- **The places of function `j`'s values** in a program compiled from its pieces are the ones its
 placement from the jump tables before it gives. -/
 theorem placed_locs_of_pieces {p : List TracedFn} {os : List FnOut} {cfs : List CompiledFunction}
-    {loops : Loops} {sigs : SMap (ℕ × ℕ)} {l : Layout}
+    {loops : Loops} {sigs : FMap (ℕ × ℕ)} {l : Layout}
     (hloops : loopTable p = loops) (hsigs : sigTable p = sigs) (hchecks : progChecks p loops = true)
     (hos : os.length = p.length) (hcfs : cfs.length = p.length)
     (hpieces : ∀ j < p.length, pieceAt loops sigs l p os cfs j = true) {j : ℕ} (hj : j < p.length) :
     (match ((match placeProgram p with
       | .ok r => r.1
-      | .error _ => []) : List Placed).find? (·.fn.name == (p.getD j default).core.name) with
+      | .error _ => []) : List Placed).find? (·.fn.id == (p.getD j default).core.id) with
       | some pf => pf.locs
       | none => {}) = placedLocsAt loops sigs p os j := by
   set n := (tablesEnd os).len
@@ -668,12 +668,11 @@ theorem placed_locs_of_pieces {p : List TracedFn} {os : List FnOut} {cfs : List 
   have hchain : Chain loops sigs l {} n p os (framesOf n os) cfs :=
     chain_of_forall p os _ cfs {} n hos hfrs hcfs fun j hj => hpieces j hj
   obtain ⟨placed, hplace, hout⟩ := placeFns_of_chain _ _ _ _ _ _ hchain
-  simp only [progChecks, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_eq_eq_not, Bool.not_true] at hchecks
-  obtain ⟨⟨⟨hmain, hjtn⟩, hdist⟩, hloopm⟩ := hchecks
+  simp only [progChecks, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hchecks
+  obtain ⟨⟨hne0, hids⟩, hloopm⟩ := hchecks
   have hpp : placeProgram p = .ok (placed, tablesEnd os) := by
     unfold placeProgram
-    simp only [hmain, hjtn, hdist, hloopm, bne_self_eq_false, Bool.not_true, Bool.false_eq_true,
-      ↓reduceIte, hloops, hsigs]
+    simp only [hne0, hids, hloops, hloopm, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hsigs]
     exact hplace
   have hall : ∀ j < p.length, ∃ pf, placeFn loops sigs ((os.take j).foldl Tables.after {})
       (p.getD j default) = .ok (pf, (os.take (j + 1)).foldl Tables.after {}) := by
@@ -686,24 +685,24 @@ theorem placed_locs_of_pieces {p : List TracedFn} {os : List FnOut} {cfs : List 
     rw [List.take_add_one, List.getElem?_eq_getElem hi', Option.toList_some, List.foldl_append]
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi']
   obtain ⟨pf, hget, hpf⟩ := placeFns_getElem p os {} placed _ hos hplace hall j hj
-  have hnames : placed.map (·.fn.name) = p.map (·.core.name) := by
+  have hnames : placed.map (·.fn.id) = p.map (·.core.id) := by
     rw [← chainOut_names _ _ _ _ _ _ hout]
     rfl
-  have hname : pf.fn.name = (p.getD j default).core.name := by
+  have hname : pf.fn.id = (p.getD j default).core.id := by
     obtain ⟨st', -, rfl, -⟩ := placeFn_ok hpf
     rfl
   rw [hpp]
   simp only
-  rw [← hname, find?_of_getElem? (·.fn.name) placed j pf (hnames ▸ namesDistinct_nodup hdist) hget]
+  rw [← hname, find?_of_getElem? (·.fn.id) placed j pf (hnames ▸ (idsFrom_one (by simpa using hne0) hids).2.2) hget]
   rw [placedLocsAt, tablesAt, hpf]
 
 /-- **The places of function `j`'s values in a world** whose program is compiled from its pieces. -/
 theorem world_locs_of_pieces {κ : ℕ} (W : World κ) {p : List TracedFn} {os : List FnOut}
-    {cfs : List CompiledFunction} {loops : Loops} {sigs : SMap (ℕ × ℕ)} {l : Layout} (hp : W.p = p)
+    {cfs : List CompiledFunction} {loops : Loops} {sigs : FMap (ℕ × ℕ)} {l : Layout} (hp : W.p = p)
     (hloops : loopTable p = loops) (hsigs : sigTable p = sigs) (hchecks : progChecks p loops = true)
     (hos : os.length = p.length) (hcfs : cfs.length = p.length)
     (hpieces : ∀ j < p.length, pieceAt loops sigs l p os cfs j = true) {j : ℕ} (hj : j < p.length) :
-    W.locs (p.getD j default).core.name = placedLocsAt loops sigs p os j := by
+    W.locs (p.getD j default).core.id = placedLocsAt loops sigs p os j := by
   have h := placed_locs_of_pieces hloops hsigs hchecks hos hcfs hpieces hj
   unfold World.locs World.placed
   rw [hp]

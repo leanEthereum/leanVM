@@ -38,9 +38,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Gu
 
 /-! ## Lemmas -/
 
-theorem sigTable_some : ∀ (p : List TracedFn) (m : SMap (ℕ × ℕ)) (g : String),
-    ((m[g]?).isSome ∨ ∃ tf ∈ p, tf.core.name = g) →
-    ((p.foldl (fun m tf => m.insert tf.core.name (sigOf tf)) m)[g]?).isSome
+theorem sigTable_some : ∀ (p : List TracedFn) (m : FMap (ℕ × ℕ)) (g : FnId),
+    ((m[g]?).isSome ∨ ∃ tf ∈ p, tf.core.id = g) →
+    ((p.foldl (fun m tf => m.insert tf.core.id (sigOf tf)) m)[g]?).isSome
   | [], m, g, h => by simpa using h
   | tf :: p, m, g, h => by
       refine sigTable_some p _ g ?_
@@ -59,10 +59,10 @@ theorem sigTable_some : ∀ (p : List TracedFn) (m : SMap (ℕ × ℕ)) (g : Str
         · exact Or.inr ⟨tf', htf', hn⟩
 
 /-- A function's signature in the program's table is its own. -/
-theorem sigTable_self {p : List TracedFn} (hnd : (p.map (·.core.name)).Nodup) {tf : TracedFn}
-    (htf : tf ∈ p) : (sigTable p)[tf.core.name]? = some (sigOf tf) := by
-  obtain ⟨s, hs⟩ := Option.isSome_iff_exists.mp (sigTable_some p {} tf.core.name (Or.inr ⟨tf, htf, rfl⟩))
-  have hs' : (sigTable p)[tf.core.name]? = some s := hs
+theorem sigTable_self {p : List TracedFn} (hnd : (p.map (·.core.id)).Nodup) {tf : TracedFn}
+    (htf : tf ∈ p) : (sigTable p)[tf.core.id]? = some (sigOf tf) := by
+  obtain ⟨s, hs⟩ := Option.isSome_iff_exists.mp (sigTable_some p {} tf.core.id (Or.inr ⟨tf, htf, rfl⟩))
+  have hs' : (sigTable p)[tf.core.id]? = some s := hs
   obtain ⟨tf', htf', hn, rfl⟩ := sigTable_get hs'
   rw [hs', eq_of_name hnd htf' htf hn]
 
@@ -281,7 +281,7 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
   obtain ⟨htf, -, hpa, -⟩ := fnOf_spec hE.fnOf
   have hCtx' : Ctx.of X.W.prog (advOf a X.streams) = .ok X.C := by rw [← hP']; exact hCtx
   obtain ⟨hops, hspec⟩ := ctx_of_spec hCtx'
-  have hl : hoistFn (((sigTable X.W.p)[X.tf.core.name]?).map (·.1) |>.getD 0) X.pf.fn = .ok X.l := by
+  have hl : hoistFn (((sigTable X.W.p)[X.tf.core.id]?).map (·.1) |>.getD 0) X.pf.fn = .ok X.l := by
     rw [sigTable_self hnd htf]; exact hE.hoist
   obtain ⟨hload, hoff⟩ := code_table hp hWp hW hs hpa hl
   have hL := hload X.L
@@ -310,7 +310,7 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
   have hend1 : X.fp + X.I.t.block X.W.fsB X.W.core.loop ≤ X.T.total X.W.fsB := hend.1
   have hfrB : X.frame ≤ X.I.t.block X.W.fsB X.W.core.loop := by rw [← hfs]; exact hblk
   have hframe : X.fp + X.frame ≤ X.T.total X.W.fsB := by omega
-  have hmain0 : X.f = "main" → X.fp = 0 := fun h =>
+  have hmain0 : X.f = 1 → X.fp = 0 := fun h =>
     ((insts_facts hWc X.T _ X.hdr hH.toHonest.valid X.I hI).2 (by rw [hE.node]; exact h)).1
   obtain ⟨tf2, pf2, es2, vs2, hfo2, hw2, -, hcl⟩ := clauses_at hWc hCond hH.toHonest.valid hH.placed hI
     hE.node
@@ -348,7 +348,7 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
       simp only [List.length_map, Array.length_toList] at hfit
       have hlt : X.pc0 + pos < 2 ^ X.prog.logSize := by
         show X.W.ent X.f + pos < 2 ^ X.W.prog.logSize
-        have : (World.cplSite (World.withL X.W X.L) X.tf.core.name).pc0 = X.W.ent X.f := rfl
+        have : (World.cplSite (World.withL X.W X.L) X.tf.core.id).pc0 = X.W.ent X.f := rfl
         have hp : 2 ^ X.W.prog.logSize - 1 < 2 ^ X.W.prog.logSize := Nat.sub_lt (Nat.two_pow_pos _) one_pos
         omega
       have hc : X.pc0 + pos < X.C.ops.size := by rw [hops]; exact hlt
@@ -366,10 +366,10 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
       · rw [hTc] at hv0
         obtain ⟨fn0, hf0, -⟩ := hv0
         obtain ⟨tfm, htfm, rfl, hnm⟩ := core_find hf0
-        have hf0m : f0 = "main" := by have := hE.main; rw [hTc] at this; exact this
+        have hf0m : f0 = 1 := by have := hE.main; rw [hTc] at this; exact this
         obtain ⟨pfm, -, hpam⟩ := fnOf_of_mem hWc htfm
         obtain ⟨htb, hfsm⟩ := fsB_main hWc hpam (hnm.trans hf0m)
-        have htot : X.W.fsB "main" ≤ X.T.total X.W.fsB := by
+        have htot : X.W.fsB 1 ≤ X.T.total X.W.fsB := by
           rw [hTc, total_node, hf0m]; omega
         show _ < X.U
         omega
@@ -382,7 +382,7 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
       exact hh pos hpos
     loaded := hL
     codeOps := by
-      have hk := congrArg (fun q => q.2.1.toList) (hoistFn_ops hE.hoist)
+      have hk := congrArg (fun q => q.2.2.1.toList) (hoistFn_ops hE.hoist)
       simp only [opsKey, Array.toList_map] at hk
       rw [hk]
       exact emitFn_ops _
@@ -504,10 +504,10 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
 /-! ## The instance's run -/
 
 /-- `main`'s instance of a run is its root. -/
-theorem main_root {κ₀ : ℕ} {W : World κ₀} (hW : W.Compiled) {fs : String → ℕ} {lp : String → Bool}
+theorem main_root {κ₀ : ℕ} {W : World κ₀} (hW : W.Compiled) {fs : FnId → ℕ} {lp : FnId → Bool}
     {H : Memory.Inst → ℕ → E × E} {rd : Reader} :
     ∀ (t : Tree) (p : ℕ × ℕ) (hdr : E × E) {args rets : List E},
-    t.Valid W.core rd args rets → ∀ I ∈ t.insts fs lp H p hdr, I.t.name = "main" → I.t = t
+    t.Valid W.core rd args rets → ∀ I ∈ t.insts fs lp H p hdr, I.t.name = 1 → I.t = t
   | .node f σ bufs kids, p, hdr, args, rets, hv, I, hI, hm => by
       obtain ⟨fn, hf, _, es, vs, hw, _, _, hk⟩ := hv
       rw [insts_node, List.mem_cons] at hI
@@ -518,11 +518,11 @@ theorem main_root {κ₀ : ℕ} {W : World κ₀} (hW : W.Compiled) {fs : String
   | .phantom .., _, _, _, _, hv, _, _, _ => hv.elim
 
 /-- A function's start state has its arguments' cells, but in `main`. -/
-theorem entryS_param (tf : TracedFn) (hm : tf.core.name ≠ "main") {k : ℕ} (hk : k < tf.core.params.length) :
+theorem entryS_param (tf : TracedFn) (hm : tf.core.id ≠ 1) {k : ℕ} (hk : k < tf.core.params.length) :
     (entryS tf).has (2 + k) = true := by
   have h1 : ((({} : MSt).addRun 0 2).addRun 2 tf.core.params.length).has (2 + k) = true :=
     MSt.has_addRun.mpr (Or.inl ⟨by omega, by omega⟩)
-  have hb : (tf.core.name == "main") = false := by simpa using hm
+  have hb : (tf.core.id == 1) = false := by simpa using hm
   unfold entryS
   simp only [hb, Bool.false_eq_true, ↓reduceIte]
   split
@@ -554,9 +554,9 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     have := hl'
     rw [sigTable_self hnd htf] at this
     exact this
-  have hfm : tf.core.name = "main" → I.fp = 0 := fun h =>
+  have hfm : tf.core.id = 1 → I.fp = 0 := fun h =>
     ((insts_facts hWc T _ hdr hH.toHonest.valid I hI).2 (by rw [hIt]; exact h)).1
-  have hmain_params : tf.core.name = "main" → tf.core.params = [] := by
+  have hmain_params : tf.core.id = 1 → tf.core.params = [] := by
     intro hmn
     have hroot := main_root hWc T _ hdr hH.toHonest.valid I hI (by rw [hIt]; exact hmn)
     have hv0 := hH.toHonest.valid
@@ -566,7 +566,7 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     obtain rfl := Option.some.inj hf0
     exact List.map_eq_nil_iff.mp hpar0
   -- the frame on the memory
-  obtain ⟨tf3, pf3, hfo3, hfok, haddr⟩ := frame_covers hWc hCond hdr rd T hT hH L hLc I hI tf.core.name σ
+  obtain ⟨tf3, pf3, hfo3, hfok, haddr⟩ := frame_covers hWc hCond hdr rd T hT hH L hLc I hI tf.core.id σ
     bufs kids hIt hfm tf htf rfl es vs hw
   rw [hfo] at hfo3
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hfo3)
@@ -588,7 +588,7 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
       obtain ⟨k, hk', hkn, hkval⟩ := hkv2.2 i' c hc
       by_cases htk : c.taken = true
       · obtain ⟨J, hJ, hJt, hJfp, -⟩ := honest_kid hI (k := k) (by rw [hIt]; exact hk')
-        have hne : c.f ≠ "main" := no_main_call hWc htf hw c (List.mem_of_getElem? hc)
+        have hne : c.f ≠ 1 := no_main_call hWc htf hw c (List.mem_of_getElem? hc)
         have hJn : J.t.name = c.f := by rw [hJt, hkn]
         obtain ⟨r, ci, hr, hrun, -, hrets'⟩ := inst_runsW hComp hT hH hLc _ J hJ (Nat.lt_succ_self _)
           (fun hm' => absurd (hJn ▸ hm') hne) _ _ (hJt ▸ hkval htk)
@@ -656,7 +656,7 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
   have hq := IW.entryS_queues tf
   have hpb := bufs_pair hchk hX.walk hq.1 hq.2
   -- the body's tracked run
-  have hfin : X.f = "main" → ∀ d, d = OffsetInstruction.immediateWord (X.Γ.l.pow X.Γ.l.sentinel) 0 →
+  have hfin : X.f = 1 → ∀ d, d = OffsetInstruction.immediateWord (X.Γ.l.pow X.Γ.l.sentinel) 0 →
       ∃ pcF, g ^ pcF = d.limb 0 ∧ pcF < X.C.ops.size ∧
         (⟨g ^ pcF, g ^ X.fp⟩ : Registers K) = Registers.final X.prog := by
     intro hmn d hd
@@ -671,10 +671,10 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
       X.nxtOf X.bufs.length (calls X.es).length =
         X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop) := by
     intro hu
-    cases hlf : W.core.loop tf.core.name
+    cases hlf : W.core.loop tf.core.id
     · exact IW.nxtOf_post hX hlf hkv2.1
     · exact (hctl X ck hX hE).2.2.2.2 hlf (hu hlf)
-  have hBH : X.BodyHyps ck (X.f ≠ "main") (X.f = "main") := {
+  have hBH : X.BodyHyps ck (X.f ≠ 1) (X.f = 1) := {
     ok := hX
     drain := IW.drain_stmt
     op := op_tracked
@@ -704,7 +704,7 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
           rw [hc2] at hc
           obtain rfl := Option.some.inj hc
           refine hpre.entry tf htf (by rw [hIt]; rfl) (2 + k) ?_
-          by_cases hmn : tf.core.name = "main"
+          by_cases hmn : tf.core.id = 1
           · exact absurd hk (by rw [hmain_params hmn]; simp)
           · exact entryS_param tf hmn hk
         · simp [IW.doneEv, hrest.2.2.2] at he
@@ -746,7 +746,7 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     hpairs hlenb (fun _ _ => rfl) (fun _ => rfl) (fun _ _ _ _ _ _ _ _ hlt => absurd hlt (Nat.not_lt_zero _))
     (fun v hv => by simp only [IW.reads, readsP, List.mem_append]; exact Or.inr hv)
   -- the run done
-  have hname : I.t.name = tf.core.name := by rw [hIt]; rfl
+  have hname : I.t.name = tf.core.id := by rw [hIt]; rfl
   have hpost : ∀ a', LeanVM.Compiler.Grows a0 a' → X.Fin a' → InstPost W T L I id pre pops a0 a' := by
     intro a' hg hF
     have hip : I.t.pops W.core L.read = X.popsOf X.es := hX.ipops

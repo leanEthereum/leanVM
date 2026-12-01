@@ -48,7 +48,7 @@ def AdmissibleVm (hist : List KeccakState) (x : KeccakState) : Prop :=
   (∀ i : Fin 25, 16 ≤ i.val → x[i] = 0) ∨ ∃ y ∈ hist, ∀ i : Fin 25, 16 ≤ i.val → x[i] = y[i]
 
 /-- The duplex discipline of an oracle computation (as `Common.Duplex`,
-`common/Common/Transfer2.lean`): along every run, every permutation query is admissible after
+`common/Common/Keccak.lean`): along every run, every permutation query is admissible after
 the answers of the earlier ones (newest first). -/
 def DuplexVm {α : Type} : OracleComp KeccakCalls α → List KeccakState → Prop
   | .pure _, _ => True
@@ -264,21 +264,21 @@ theorem duplexP_absorbNonce {h : List KeccakState} {sp : Sponge} (hs : sp.state 
 
 /-! ## The verifier -/
 
-theorem hOnly_climb : ∀ (node : Digest) (q : ℕ) (path : List Digest),
+theorem hOnly_climb : ∀ (node : Digest256) (q : ℕ) (path : List Digest256),
     HOnly (climbWithHash callKeccak256 node q path)
   | _, _, [] => trivial
   | node, q, s :: ss => by
     simp only [climbWithHash]
     split <;> exact (hOnly_queryH _).bind fun _ ↦ hOnly_climb _ _ ss
 
-theorem hOnly_openOne (root : Digest) (height width q : ℕ) (o : Opening) :
+theorem hOnly_openOne (root : Digest256) (height width q : ℕ) (o : Opening) :
     HOnly (openOneWithHash callKeccak256 root height width q o) := by
   simp only [openOneWithHash]
   split
   · exact (hOnly_queryH _).bind fun _ ↦ (hOnly_climb _ _ _).bind fun _ ↦ trivial
   · trivial
 
-theorem hOnly_openAll (root : Digest) (height width : ℕ) :
+theorem hOnly_openAll (root : Digest256) (height width : ℕ) :
     ∀ (qs : List ℕ) (os : List Opening), HOnly (openAllWithHash callKeccak256 root height width qs os)
   | [], _ => trivial
   | _ :: _, [] => trivial
@@ -289,7 +289,7 @@ theorem hOnly_openAll (root : Digest) (height width : ℕ) :
     · exact (hOnly_openAll root height width qs os).bind fun _ ↦ trivial
     · trivial
 
-theorem hOnly_openPhase (root : Digest) (height width : ℕ) (ps : List ℕ) (phase : List Opening) :
+theorem hOnly_openPhase (root : Digest256) (height width : ℕ) (ps : List ℕ) (phase : List Opening) :
     HOnly (openPhaseWithHash callKeccak256 root height width ps phase) := by
   unfold openPhaseWithHash
   split
@@ -353,14 +353,14 @@ theorem hOnly_fiatShamirIvWith (bytecode : List K) :
   exact hOnly_queryH _
 
 /-- The seed's input is zero from lane `8` on. -/
-theorem admissibleVm_seedInput (h : List KeccakState) (iv publicInput : Digest) :
+theorem admissibleVm_seedInput (h : List KeccakState) (iv publicInput : Digest256) :
     AdmissibleVm h (seedInput iv publicInput) := by
   refine Or.inl fun i hi ↦ ?_
   have h4 : ¬ (i.val < 4) := by omega
   have h8 : ¬ (i.val < 8) := by omega
   simp [seedInput, h4, h8]
 
-theorem duplexP_seedWith (bytecode : List K) (publicInput : Digest) (h : List KeccakState) :
+theorem duplexP_seedWith (bytecode : List K) (publicInput : Digest256) (h : List KeccakState) :
     DuplexP (seedWithHash callKeccak256 callKeccakF1600 bytecode publicInput) h fun seed h' ↦ seed ∈ h' := by
   simp only [seedWithHash]
   refine ((hOnly_fiatShamirIvWith bytecode).duplexP h).bind fun iv h' hh ↦ ?_
@@ -383,10 +383,10 @@ theorem hOnly_arrayMapM {β γ : Type} (f : γ → OracleComp KeccakCalls β) (h
   rw [Array.mapM_eq_mapM_toList, map_eq_bind_pure_comp]
   exact (hOnly_mapM f hf _).bind fun _ ↦ trivial
 
-theorem hOnly_parentsM (level : Array Digest) (n : ℕ) : HOnly (parentsWithHash callKeccak256 level n) :=
+theorem hOnly_parentsM (level : Array Digest256) (n : ℕ) : HOnly (parentsWithHash callKeccak256 level n) :=
   hOnly_arrayMapM _ (fun _ ↦ hOnly_queryH _) _
 
-theorem hOnly_levelsM : ∀ (k : ℕ) (level : Array Digest), HOnly (levelsWithHash callKeccak256 k level)
+theorem hOnly_levelsM : ∀ (k : ℕ) (level : Array Digest256), HOnly (levelsWithHash callKeccak256 k level)
   | 0, _ => trivial
   | k + 1, _ => (hOnly_parentsM _ _).bind fun _ ↦ (hOnly_levelsM k _).bind fun _ ↦ trivial
 

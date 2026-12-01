@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Da.CellAtChk
 public import LeanVM.Guest.B1.Da.AtTB
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_verify_cell»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The cell check, placed
@@ -35,31 +36,31 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append iterK)
 
 @[expose] public section
 
-variable (fs : String → ℕ) (cert : String → V → ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-! ## Placed without words of its own -/
 
 /-- **`f` placed at every frame pointer, no words of its own**, by a tree of `T`. -/
-def PlacedF (k : ℕ) (f : String) (Lin : Layout) (args rets : List E) (T : Tree → Prop) : Prop :=
+def PlacedF (k : ℕ) (f : FnId) (Lin : Layout) (args rets : List E) (T : Tree → Prop) : Prop :=
   ∀ fp, ∃ n, ∀ rd, LowDef k rd → MemL rd Lin →
     RelAtInT coreProgram fs cert rd (RegionL Lin) (RegionL []) fp n f args rets T
 
 /-- **A loop helper placed from an iteration on, no words of its own**: its frames, `B` words, at any `fp`, the rest of
 its subtree at any `c` past them. -/
-def PlacedLF (k : ℕ) (f : String) (Lin : Layout) (args : List E) (T : Tree → Prop) : Prop :=
+def PlacedLF (k : ℕ) (f : FnId) (Lin : Layout) (args : List E) (T : Tree → Prop) : Prop :=
   ∃ B, ∀ fp c, fp + B ≤ c → ∃ n, ∀ rd, LowDef k rd → MemL rd Lin →
     RelAtInCT coreProgram fs cert rd (RegionL Lin) (RegionL []) fp c B n f args [] T
 
 variable {fs cert}
 
-theorem PlacedLF.toF {k : ℕ} {f : String} {Lin : Layout} {args : List E} {T : Tree → Prop}
+theorem PlacedLF.toF {k : ℕ} {f : FnId} {Lin : Layout} {args : List E} {T : Tree → Prop}
     (h : PlacedLF fs cert k f Lin args T) : PlacedF fs cert k f Lin args [] T := fun fp =>
   let ⟨B, hB⟩ := h
   let ⟨n, hn⟩ := hB fp (fp + B) le_rfl
   ⟨B + n, fun rd hl hm => (hn rd hl hm).relAtInT⟩
 
 /-- **Within the bound every valid tree meets.** -/
-theorem PlacedF.toDTB {k : ℕ} {f : String} {Lin : Layout} {args rets : List E} {T : Tree → Prop} {B : ℕ}
+theorem PlacedF.toDTB {k : ℕ} {f : FnId} {Lin : Layout} {args rets : List E} {T : Tree → Prop} {B : ℕ}
     (h : PlacedF fs cert k f Lin args rets T)
     (hB : ∀ (rd : Reader) (t : Tree) (rets' : List E), t.name = f → t.Valid coreProgram rd args rets' →
       t.BufsOk coreProgram → t.total fs ≤ B) :
@@ -76,7 +77,7 @@ theorem PlacedF.toDTB {k : ℕ} {f : String} {Lin : Layout} {args rets : List E}
       fun rd hl hL => absurd ⟨rd, hl, by simpa using hL⟩ hex⟩
 
 /-- **The rest of a loop**: the next iteration's `PlacedLF`, or after the last a phantom of one frame. -/
-theorem placedLF_tail {k : ℕ} {f g : String} {Lin : Layout} {args : List E} {T : Tree → Prop} {last : Prop}
+theorem placedLF_tail {k : ℕ} {f g : FnId} {Lin : Layout} {args : List E} {T : Tree → Prop} {last : Prop}
     [Decidable last] (h : ¬ last → PlacedLF fs cert k f Lin args T) :
     ∃ Bt, ∀ fp c, fp + Bt ≤ c → ∃ nt, (last → Bt = fs (tailKey g) ∧ nt = 0) ∧ ∀ rd, LowDef k rd → MemL rd Lin →
       if decide (¬ last) = true then
@@ -97,7 +98,7 @@ theorem placedLF_tail {k : ℕ} {f g : String} {Lin : Layout} {args : List E} {T
 def cellQ (syms : List E) (σ : Val) : Prop := ∀ j < 128, σ (.n (j + 1)) = syms.getD j 0
 
 /-- **A cell check's node holding `syms`.** -/
-def cellNH (syms : List E) (t : Tree) : Prop := ∃ σ ks, t = .node "da_verify_cell" σ [] ks ∧ cellQ syms σ
+def cellNH (syms : List E) (t : Tree) : Prop := ∃ σ ks, t = .node fn_idx% «da_verify_cell» σ [] ks ∧ cellQ syms σ
 
 /-- **A cell check holding `syms` pops them.** -/
 theorem cellNH_pops {syms : List E} (hsl : syms.length = 128) {t : Tree} (ht : cellNH syms t) {rd : Reader}
@@ -114,14 +115,14 @@ theorem cellNH_pops {syms : List E} (hsl : syms.length = 128) {t : Tree} (ht : c
 theorem cell_placedF {Lin : Layout} {b : ℕ} (syms : List E) (ws : List E) (hsl : syms.length = 128)
     (hwl : ws.length = 128) (hreads : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ b) ws)
     (hreg : ∀ e < 128, RegionL Lin (b + e)) :
-    PlacedF fs cert 16 "da_verify_cell" Lin [gen ^ b] (cellRets syms ws) (cellNH syms) := by
+    PlacedF fs cert 16 fn_idx% «da_verify_cell» Lin [gen ^ b] (cellRets syms ws) (cellNH syms) := by
   have hok := cellp_ok
   unfold cellPOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨hbe, hflat⟩, hnd⟩, hni⟩, haddr⟩, halloc⟩, hcall⟩, hloads⟩ := hok
   have hb := stmtsEqb_sound hbe
   intro fp
-  refine ⟨fs "da_verify_cell", fun rd _ hm => ?_⟩
+  refine ⟨fs fn_idx% «da_verify_cell», fun rd _ hm => ?_⟩
   obtain ⟨σ, e0, hsym, hh⟩ := da_verify_cell_complete_vals rd (gen ^ b) syms ws hsl hwl (hreads rd hm)
   have hdo : ∀ s ∈ cellPre, B1.DispOk σ s := fun s hs => by
     have := List.all_eq_true.mp hnd s hs

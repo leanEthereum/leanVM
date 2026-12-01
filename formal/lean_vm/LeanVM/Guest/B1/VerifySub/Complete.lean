@@ -10,7 +10,8 @@ module
 public import LeanVM.Guest.B1.VerifySub.CLoads
 public import LeanVM.Guest.B1.VerifySub.H.Fits
 public import LeanVM.Guest.B1.VerifySub.H.Regions
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_sub`'s obligations
@@ -33,18 +34,18 @@ open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
 @[expose] public section
 
 /-- **The frames match the callees** on an honest child, with the own buffers at `b`. -/
-def VsCallsMatch {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+def VsCallsMatch {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
     (sqE outE : ℕ) (Lin : Main.Layout) : Prop :=
   ∀ (b : ℕ) (outs : List (List E × Main.Layout)), VsOuts S (bases b (vsSizes)) sqE outs →
     ∀ rd : Reader, Main.MemL rd (bufL b (vsSizes) S.ownW) → Main.MemL rd Lin →
-      CallsMatch (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs seed c sqE outE))
+      CallsMatch (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE))
         ((vsCPre.filterMap (Stmt.callSF (vsσ rd (vsW S.gw (bases b (vsSizes)) outs)
-          (vsArgs seed c sqE outE)))).map
-          (Main.mkCall (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs seed c sqE outE))))
+          (vsArgs iv c sqE outE)))).map
+          (Main.mkCall (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE))))
         (kidsAt (S.kids (bases b (vsSizes)) sqE) [] outs) outs
 
-theorem vs_w253 {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest} {c : Child}
-    (S : ChildSegs bytecode seed c) {bs : List ℕ} {sqE : ℕ} {outs : List (List E × Main.Layout)}
+theorem vs_w253 {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256} {c : Child}
+    (S : ChildSegs bytecode iv c) {bs : List ℕ} {sqE : ℕ} {outs : List (List E × Main.Layout)}
     (O : VsOuts S bs sqE outs) : vsW S.gw bs outs 253 = gen ^ S.d := by
   rw [vsW_r (j := 2) (k := 0) (a := 253) (by norm_num) (by decide) rfl, O.o2, S.d_eq hbl]; simp
 
@@ -53,13 +54,13 @@ theorem vs_kidsAt_getD (ks : List KidD) (outs : List (List E × Main.Layout)) (j
   simp [kidAt]
 
 /-- **`verify_sub`'s lift obligations on an honest child.** -/
-theorem vs_obligations {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest}
-    {c : Child} (S : ChildSegs bytecode seed c) (fs : String → ℕ) {sqE outE : ℕ}
+theorem vs_obligations {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256}
+    {c : Child} (S : ChildSegs bytecode iv c) (fs : FnId → ℕ) {sqE outE : ℕ}
     {Lin : Main.Layout} {κ : ℕ} (hκ : 14 ≤ κ) (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin)
-    (hout : (outE, DeferredBytecodeClaim.cells c.freshClaim) ∈ Lin) (hcm : VsCallsMatch S sqE outE Lin) :
-    let K := fun fp ↦ S.kids (bases (fp + fs "verify_sub") (vsSizes)) sqE
-    let own := fun fp ↦ bufL (fp + fs "verify_sub") (vsSizes) S.ownW
-    let args := vsArgs seed c sqE outE
+    (hout : (outE, BytecodeClaim.cells c.freshClaim) ∈ Lin) (hcm : VsCallsMatch S sqE outE Lin) :
+    let K := fun fp ↦ S.kids (bases (fp + fs fn_idx% «verify_sub») (vsSizes)) sqE
+    let own := fun fp ↦ bufL (fp + fs fn_idx% «verify_sub») (vsSizes) S.ownW
+    let args := vsArgs iv c sqE outE
     (∀ fp outs, OutsOk (kidsAt (K fp) [] outs) outs →
       RegionsOk (fun i ↦ Main.RegionL Lin i ∨ Main.RegionL (own fp) i) (fun _ ↦ False)
         (kidsAt (K fp) [] outs) outs) ∧
@@ -70,13 +71,13 @@ theorem vs_obligations {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {see
       OutsOk (kidsAt (K fp) [] outs) outs → ∀ rd, LowDef κ rd → Main.MemL rd (own fp) →
       Main.MemL rd Lin →
       Main.MemL rd (outsL (kidsAt (K fp) [] outs) outs) →
-      ∃ σ : Val, σ = vsσ rd (vsW S.gw (bases (fp + fs "verify_sub") (vsSizes)) outs) args ∧
+      ∃ σ : Val, σ = vsσ rd (vsW S.gw (bases (fp + fs fn_idx% «verify_sub») (vsSizes)) outs) args ∧
         (Fn.params fn% «verify_sub»).map σ = args ∧ (∀ s ∈ vsCPre, DispOk σ s) ∧
         Stmt.HoldsList (fun _ _ _ ↦ True) rd σ (Fn.body fn% «verify_sub») False (fun r ↦ r = []) ∧
         (vsCPre.filterMap Main.Stmt.allocSz).map (fun x ↦ x.2.elim id fun s ↦ logG (σ s)) =
           vsSizes ∧
         ((vsCPre.filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
-          (bases (fp + fs "verify_sub") (vsSizes)).map (fun b ↦ ofK (addressOfIndex b)) ∧
+          (bases (fp + fs fn_idx% «verify_sub») (vsSizes)).map (fun b ↦ ofK (addressOfIndex b)) ∧
         CallsMatch σ ((vsCPre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
           (kidsAt (K fp) [] outs) outs ∧
         ∀ q ∈ vsCPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * Parameters.addressOfIndex q.2 =
@@ -96,22 +97,22 @@ theorem vs_obligations {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {see
     · subst h10
       have h9 := outsOk_at ho 8 (by simp [K, ChildSegs.kids_length]) (by omega) rfl
       rw [vs_kidsAt_getD] at h9
-      rcases kid9_lin_sub hbl S (fp + fs "verify_sub") hexp (outs.take 9)
+      rcases kid9_lin_sub hbl S (fp + fs fn_idx% «verify_sub») hexp (outs.take 9)
         (by rw [take_getD _ _ (by norm_num : 8 < 9)]; exact h9) q hq with h | h | h
       · exact Or.inl h
       · exact Or.inr (Or.inl h)
       · exact Or.inr (Or.inr ⟨8, by norm_num, rfl, by rwa [take_getD _ _ (by norm_num)] at h⟩)
     by_cases h11 : j = 10
     · subst h11
-      exact (kid10_lin_sub hbl S (fp + fs "verify_sub") hexp (outs.take 10) q hq).imp_right Or.inl
+      exact (kid10_lin_sub hbl S (fp + fs fn_idx% «verify_sub») hexp (outs.take 10) q hq).imp_right Or.inl
     by_cases h15 : j = 13
     · subst h15
-      rcases kid13_lin_sub hbl S (fp + fs "verify_sub") hexp (outs.take 13) q hq with h | h | h | h
+      rcases kid13_lin_sub hbl S (fp + fs fn_idx% «verify_sub») hexp (outs.take 13) q hq with h | h | h | h
       · exact Or.inl h
       · exact Or.inr (Or.inl h)
       · exact Or.inr (Or.inr ⟨3, by norm_num, rfl, by rwa [take_getD _ _ (by norm_num)] at h⟩)
       · exact Or.inr (Or.inr ⟨12, by norm_num, rfl, by rwa [take_getD _ _ (by norm_num)] at h⟩)
-    exact (kid_lin_sub hbl S (fp + fs "verify_sub") hexp hj h10 h11 h15 (outs.take j) q hq).imp_right
+    exact (kid_lin_sub hbl S (fp + fs fn_idx% «verify_sub») hexp hj h10 h11 h15 (outs.take j) q hq).imp_right
       Or.inl
   refine ⟨?_, ?_, ?_⟩
   · -- the callees read the caller's words, the own buffers, the results before them
@@ -134,7 +135,7 @@ theorem vs_obligations {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {see
   · -- the honest valuation
     intro fp outs hlen ho rd hlow hB hL hLo
     have hl16 : outs.length = 14 := by rw [hlen]; rfl
-    set b := fp + fs "verify_sub" with hb
+    set b := fp + fs fn_idx% «verify_sub» with hb
     have O := vs_outs S (bases b (vsSizes)) sqE outs hl16 ho
     obtain ⟨D⟩ := vs_sig hbl S b sqE outE hexp hout O hκ hlow hB hL
     have hla : args.length = 6 := rfl

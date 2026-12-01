@@ -200,7 +200,7 @@ theorem jumpTo_of {size : ℕ} (hr : Rds Ag fp size (fwd hdr FS)) {oc od of t : 
     (by rw [hod]; exact isInK_ofK _) (by rw [hof]; exact isInK_ofK _)
     (fun h0 => absurd (hoc ▸ h0) one_ne_zero) fun _ => by rw [hod, hof]; exact ht
 
-theorem armsFills_mem (f : String) (first : ℕ) : ∀ (blocks : List (List PStmt)) (j₀ q i : ℕ),
+theorem armsFills_mem (f : FnId) (first : ℕ) : ∀ (blocks : List (List PStmt)) (j₀ q i : ℕ),
     i < blocks.length →
     (first + (j₀ + i), KVal.at f (q + armsSize (blocks.take i))) ∈ armsFills f first blocks j₀ q
   | [], _, _, _, hi => absurd hi (Nat.not_lt_zero _)
@@ -219,8 +219,8 @@ theorem slot_chain1 {Ag' : Val → (ℕ → E) → (ℕ → E × E) → (κ : �
     (hj : j < blocks.length) : ∀ σ' Ψ kh κ (L : MemoryImage κ), Ag' σ' Ψ kh κ L →
       L.read (addressOfIndex (Γ.l.tablesBase + (first + j))) =
         some (Γ.tgt (pos + 3 + armsSize (blocks.take j))) :=
-  hF "" _ _ (by
-    have := armsFills_mem "" first blocks 0 (pos + 3) j hj
+  hF 0 _ _ (by
+    have := armsFills_mem 0 first blocks 0 (pos + 3) j hj
     simp only [Nat.zero_add] at this
     simpa [blockFills, stmtFills, stagesFills] using this)
 

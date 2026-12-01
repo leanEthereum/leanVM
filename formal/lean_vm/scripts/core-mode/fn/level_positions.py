@@ -55,5 +55,5 @@ def fam(k, r):
     the rows from `2`."""
     import fnrules, infer
     p = fnrules.param('level_positions', 'squeezes_g')
-    return k in _R.lean_def('level_positions', 'Data', 'names') and r == ('lt', ('num', 1), ('val', p)) and \
+    return k in _R.lean_def('level_positions', 'Data', 'fns') and r == ('lt', ('num', 1), ('val', p)) and \
         infer.CORE[k][0][p:p + 1] == [p]

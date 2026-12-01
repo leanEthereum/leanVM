@@ -17,7 +17,7 @@ import LeanVM.Guest.Data.ValNames.«opening_message__L36_L1»
 import LeanVM.Guest.Data.ValNames.«opening_message__L6_L1»
 import LeanVM.Guest.Data.ValNames.«opening_message__L8_L1»
 meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `opening_message`'s body

@@ -8,13 +8,14 @@
 module
 
 public import LeanVM.Guest.B1.Main.Basic
-public import LeanVM.Guest.B1.Digest.Loops
+public import LeanVM.Guest.B1.Digest.LoopsDefs
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main_loop2»
 import LeanVM.Guest.Data.ValNames.«main_loop3»
 import LeanVM.Guest.Data.ValNames.«main_loop4»
 import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Digest.Lists
 
 /-!
 # `main`'s loops
@@ -44,7 +45,7 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 /-! ## Shared -/
 
 /-- `P` holds the call `.call f args rets`. -/
-def hasCall (P : List Stmt) (f : String) (args rets : List V) : Bool :=
+def hasCall (P : List Stmt) (f : FnId) (args rets : List V) : Bool :=
   P.any (stmtEqb · (.call f args rets))
 
 /-- `x = y · z`, by the first `MUL` into `x`. -/
@@ -56,14 +57,14 @@ theorem isMul_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x y z : V}
 
 /-- **A guarded loop call** in a block: `callIf (1 + N) f [1, N, rest…]`, the two `1`s
 constants. -/
-def guardOk (P : List Stmt) (gc : V) (f : String) (one N : V) (rest : List V) : Bool :=
+def guardOk (P : List Stmt) (gc : V) (f : FnId) (one N : V) (rest : List V) : Bool :=
   P.any (stmtEqb · (.callIf gc f (one :: N :: rest))) &&
     (match addOf (atomsIn P) gc with
      | some (p, q) => (atomsIn P).any (isConstAt p 1 0) && decide (q = N)
      | none => false) &&
     (atomsIn P).any (isConstAt one 1 0)
 
-theorem guard_sound {rd : Reader} {σ : Val} {P : List Stmt} {gc : V} {f : String} {one N : V}
+theorem guard_sound {rd : Reader} {σ : Val} {P : List Stmt} {gc : V} {f : FnId} {one N : V}
     {rest : List V} (h : guardOk P gc f one N rest = true)
     (hall : ∀ s ∈ P, Stmt.Holds (coreProgram.Rel rd) rd σ s True (fun rs => rs = [])) :
     1 + σ N ≠ 0 → coreProgram.Rel rd f (1 :: σ N :: rest.map σ) [] := by
@@ -89,7 +90,7 @@ hinted, range-checked below the region, `cover[g^s] = x`, the signer `lx_table �
 noncomputable def l2Fn : Fn := { fn% «main_loop2» with body := Sig.l2Pre ++ Sig.l2Post }
 
 def l3Ok (fn : Fn) : Bool :=
-  loopShapeF fn name% «main_loop2» && decide (fn.params.length = 56) &&
+  loopShapeF fn fn_idx% «main_loop2» && decide (fn.params.length = 56) &&
     rcBoundOk (atomsIn (loopPre fn)) (.n (val% «main_loop2» "idx@1")) (.n (val% «main_loop2» "lx_slots_g")) &&
     isMul (atomsIn (loopPre fn)) (.n (val% «main_loop2» "s2#0")) (.n (val% «main_loop2» "cover")) (.n (val% «main_loop2» "idx@1")) &&
     (atomsIn (loopPre fn)).any (isLoadAt (.n (val% «main_loop2» "xi")) (.n (val% «main_loop2» "s2#0")) 0) &&
@@ -99,35 +100,35 @@ set_option maxRecDepth 100000 in
 theorem l3_ok : l3Ok l2Fn = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem l3_idx : coreProgram.indexOf? name% «main_loop2» = some idx% «main_loop2» :=
-  coreProgram_indexOf?_at (j := idx% «main_loop2») rfl
+theorem l3_idx : coreProgram.find? fn_idx% «main_loop2» = some (coreProgram.getD idx% «main_loop2» default) :=
+  find_of_idx
 
 /-! ## `main_loop3`: raw leanSPHINCS signatures -/
 
 def l4Ok (fn : Fn) : Bool :=
-  loopShapeF fn name% «main_loop3» && decide (fn.params.length = 7) &&
+  loopShapeF fn fn_idx% «main_loop3» && decide (fn.params.length = 7) &&
     rcBoundOk (atomsIn (loopPre fn)) (.n (val% «main_loop3» "off_hint")) (.n (val% «main_loop3» "lean_sphincs_slots_g")) &&
     isMul (atomsIn (loopPre fn)) (.n (val% «main_loop3» "s2#0")) (.n (val% «main_loop3» "n_raw_x_g")) (.n (val% «main_loop3» "xj")) &&
     isMul (atomsIn (loopPre fn)) (.n (val% «main_loop3» "s2#1")) (.n (val% «main_loop3» "sp_cover")) (.n (val% «main_loop3» "off_hint")) &&
     (atomsIn (loopPre fn)).any (isLoadAt (.n (val% «main_loop3» "s2#0")) (.n (val% «main_loop3» "s2#1")) 0) &&
     monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop3» "s3#2")) (.n (val% «main_loop3» "lean_sphincs_table")) (.n (val% «main_loop3» "off_hint")) 4 &&
-    hasCall (loopPre fn) "verify_sig_lean_sphincs" [.n (val% «main_loop3» "s3#2"), .n (val% «main_loop3» "byte_bits")] []
+    hasCall (loopPre fn) fn_idx% «verify_sig_lean_sphincs» [.n (val% «main_loop3» "s3#2"), .n (val% «main_loop3» "byte_bits")] []
 
 set_option maxRecDepth 100000 in
 theorem l4_ok : l4Ok (coreProgram.getD idx% «main_loop3» default) = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem l4_idx : coreProgram.indexOf? name% «main_loop3» = some idx% «main_loop3» :=
-  coreProgram_indexOf?_at (j := idx% «main_loop3») rfl
+theorem l4_idx : coreProgram.find? fn_idx% «main_loop3» = some (coreProgram.getD idx% «main_loop3» default) :=
+  find_of_idx
 
 /-! ## A two-digest hash in a block -/
 
 /-- The chain of `keccak([a, b], [c, d], out)`: four cells, `64` bytes, from the zero state. -/
-def pairSpec (a b c d : V) (atoms : List Atom) : ChainSpec :=
+noncomputable def pairSpec (a b c d : V) (atoms : List Atom) : ChainSpec :=
   ⟨[some a, some b, some c, some d], 64, true, none, keccakBlocks atoms⟩
 
 /-- `keccak([a, b], [c, d], out)` with the digest's two cells loaded into `p[0]`, `p[1]`. -/
-def pairHashOk (atoms : List Atom) (a b c d p : V) : Bool :=
+noncomputable def pairHashOk (atoms : List Atom) (a b c d p : V) : Bool :=
   (pairSpec a b c d atoms).check atoms &&
     atoms.any (isLoadAt ((pairSpec a b c d atoms).outV ((pairSpec a b c d atoms).nb - 1) 0) p 0) &&
     atoms.any (isLoadAt ((pairSpec a b c d atoms).outV ((pairSpec a b c d atoms).nb - 1) 1) p 1)
@@ -172,28 +173,28 @@ theorem touch_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x p : V}
 def l5Ok (fn : Fn) : Bool :=
   let P := loopPre fn
   let A := atomsIn P
-  loopShapeF fn name% «main_loop4» &&
+  loopShapeF fn fn_idx% «main_loop4» &&
   decide (fn.params.length = 16) &&
   isMul A (.n (val% «main_loop4» "base~0")) (.n (val% «main_loop4» "written")) (.n (val% «main_loop4» "xc")) &&
   isLoad A (.n (val% «main_loop4» "base")) (.n (val% «main_loop4» "base~0")) 0 &&
   isTouch A (.n (val% «main_loop4» "s5#0")) (.n (val% «main_loop4» "child_meta[0]")) &&
   isTouch A (.n (val% «main_loop4» "s6#0")) (.n (val% «main_loop4» "child_meta[1]")) &&
   isMul A (.n (val% «main_loop4» "nsub_g")) (.n (val% «main_loop4» "child_meta[0]")) (.n (val% «main_loop4» "child_meta[1]")) &&
-  hasCall P "child_claim_list_digest" [.n (val% «main_loop4» "lx_table"), .n (val% «main_loop4» "cover"), .n (val% «main_loop4» "base"), .n (val% «main_loop4» "lx_slots_g"), .n (val% «main_loop4» "child_meta[0]")] [.n (val% «main_loop4» "cx_0"), .n (val% «main_loop4» "cx_1")] &&
+  hasCall P fn_idx% «child_claim_list_digest» [.n (val% «main_loop4» "lx_table"), .n (val% «main_loop4» "cover"), .n (val% «main_loop4» "base"), .n (val% «main_loop4» "lx_slots_g"), .n (val% «main_loop4» "child_meta[0]")] [.n (val% «main_loop4» "cx_0"), .n (val% «main_loop4» "cx_1")] &&
   isMul A (.n (val% «main_loop4» "cs_0~2")) (.n (val% «main_loop4» "base")) (.n (val% «main_loop4» "child_meta[0]")) &&
-  hasCall P "child_claim_list_digest" [.n (val% «main_loop4» "lean_sphincs_table"), .n (val% «main_loop4» "sp_cover"), .n (val% «main_loop4» "cs_0~2"), .n (val% «main_loop4» "lean_sphincs_slots_g"), .n (val% «main_loop4» "child_meta[1]")] [.n (val% «main_loop4» "cs_0"), .n (val% «main_loop4» "cs_1")] &&
+  hasCall P fn_idx% «child_claim_list_digest» [.n (val% «main_loop4» "lean_sphincs_table"), .n (val% «main_loop4» "sp_cover"), .n (val% «main_loop4» "cs_0~2"), .n (val% «main_loop4» "lean_sphincs_slots_g"), .n (val% «main_loop4» "child_meta[1]")] [.n (val% «main_loop4» "cs_0"), .n (val% «main_loop4» "cs_1")] &&
   monoIs A (.n (val% «main_loop4» "carried")) (.n (val% «main_loop4» "child_carried")) (.n (val% «main_loop4» "xc")) 24 &&
   monoIs A (.n (val% «main_loop4» "child_da")) (.n (val% «main_loop4» "da_digests")) (.n (val% «main_loop4» "xc")) 2 &&
   isLoad A (.n (val% «main_loop4» "pi_0~2")) (.n (val% «main_loop4» "child_da")) 0 &&
   isLoad A (.n (val% «main_loop4» "pi_0~3")) (.n (val% «main_loop4» "child_da")) 1 &&
-  hasCall P "statement_digest" [.n (val% «main_loop4» "seed_0"), .n (val% «main_loop4» "seed_1"), .n (val% «main_loop4» "cx_0"), .n (val% «main_loop4» "cx_1"), .n (val% «main_loop4» "cs_0"), .n (val% «main_loop4» "cs_1"), .n (val% «main_loop4» "pi_0~2"), .n (val% «main_loop4» "pi_0~3"), .n (val% «main_loop4» "carried")]
+  hasCall P fn_idx% «statement_digest» [.n (val% «main_loop4» "iv_0"), .n (val% «main_loop4» "iv_1"), .n (val% «main_loop4» "cx_0"), .n (val% «main_loop4» "cx_1"), .n (val% «main_loop4» "cs_0"), .n (val% «main_loop4» "cs_1"), .n (val% «main_loop4» "pi_0~2"), .n (val% «main_loop4» "pi_0~3"), .n (val% «main_loop4» "carried")]
     [.n (val% «main_loop4» "pi_0"), .n (val% «main_loop4» "pi_1")] &&
   monoIs A (.n (val% «main_loop4» "s16#0")) (.n (val% «main_loop4» "child_pi")) (.n (val% «main_loop4» "xc")) 2 &&
   isLoad A (.n (val% «main_loop4» "pi_0")) (.n (val% «main_loop4» "s16#0")) 0 &&
   monoIs A (.n (val% «main_loop4» "s17#0")) (.n (val% «main_loop4» "child_pi")) (.n (val% «main_loop4» "xc")) 2 &&
   isLoad A (.n (val% «main_loop4» "pi_1")) (.n (val% «main_loop4» "s17#0")) 1 &&
   monoIs A (.n (val% «main_loop4» "s18#5")) (.n (val% «main_loop4» "child_fresh")) (.n (val% «main_loop4» "xc")) 24 &&
-  hasCall P "verify_sub" [.n (val% «main_loop4» "pi_0"), .n (val% «main_loop4» "pi_1"), .n (val% «main_loop4» "seed_0"), .n (val% «main_loop4» "seed_1"), .n (val% «main_loop4» "g_squares"), .n (val% «main_loop4» "s18#5")] [] &&
+  hasCall P fn_idx% «verify_sub» [.n (val% «main_loop4» "pi_0"), .n (val% «main_loop4» "pi_1"), .n (val% «main_loop4» "iv_0"), .n (val% «main_loop4» "iv_1"), .n (val% «main_loop4» "g_squares"), .n (val% «main_loop4» "s18#5")] [] &&
   isMul A (.n (val% «main_loop4» "s19#0")) (.n (val% «main_loop4» "base")) (.n (val% «main_loop4» "nsub_g")) &&
   isMul A (.n (val% «main_loop4» "s19#1")) (.n (val% «main_loop4» "written")) (.n (val% «main_loop4» "xc")) &&
   isLoad A (.n (val% «main_loop4» "s19#0")) (.n (val% «main_loop4» "s19#1")) 1
@@ -202,8 +203,8 @@ set_option maxRecDepth 100000 in
 theorem l5_ok : l5Ok (coreProgram.getD idx% «main_loop4» default) = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem l5_idx : coreProgram.indexOf? name% «main_loop4» = some idx% «main_loop4» :=
-  coreProgram_indexOf?_at (j := idx% «main_loop4») rfl
+theorem l5_idx : coreProgram.find? fn_idx% «main_loop4» = some (coreProgram.getD idx% «main_loop4» default) :=
+  find_of_idx
 
 end
 end LeanVM.Guest.B1.Main

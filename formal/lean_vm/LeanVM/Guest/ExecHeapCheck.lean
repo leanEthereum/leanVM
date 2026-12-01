@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Fam.Spine
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.Memory.HintsCheck
+public import LeanVM.Core.Memory.HintsCheck
 public import LeanVM.Compiler.Moded
 
 /-!

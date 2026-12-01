@@ -23,9 +23,10 @@ def replace_list(path, name, items):
 
 specs = gen.oq_specs()
 replace_list(os.path.join(B1, 'Opening', 'QueriesLoops.lean'), 'openingQueriesLoops',
-             ['("%s", name%% «%s»,\n      %s)' % (d['name'], gen.stable[d['loop']], gen.shape(d)) for d in specs])
+             ['(fn_idx%% «%s»,\n      fn_idx%% «%s»,\n      %s)' % (gen.stable[d['name']], gen.stable[d['loop']], gen.shape(d))
+              for d in specs])
 qws = sorted((tuple(map(int, n[len('decode_query_windows__L'):].split('_L'))), n)
              for n, i in gen.fns.items() if n.startswith('decode_query_windows__L'))
 replace_list(os.path.join(B1, 'Bits', 'QueryWindowsT.lean'), 'queryWindowsShapes',  # sorted as genqwdata's
-             ['("%s", %s, %s)' % (n, *n[len('decode_query_windows__L'):].split('_L')) for _, n in qws])
+             ['(fn_idx%% «%s», %s, %s)' % (gen.stable[n], *n[len('decode_query_windows__L'):].split('_L')) for _, n in qws])
 print(len(specs), len(qws))

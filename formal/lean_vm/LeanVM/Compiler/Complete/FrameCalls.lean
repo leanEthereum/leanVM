@@ -90,7 +90,7 @@ theorem mapM_cellOf_lt (hok : I.Ok) {ok : V → Prop} : ∀ (l : List V) (st : S
           exact hpl w h
 
 /-- A loop's count reads the state only, and is some for a registered loop helper only. -/
-theorem loopCount_same (f : String) (args : List V) (cells : List Cell) :
+theorem loopCount_same (f : FnId) (args : List V) (cells : List Cell) :
     wpP (loopCount f args cells) ctx st fun r st' => st' = st ∧
       (r.isSome = true → ((ctx.loops[f]?).any (·.registered)) = true) := by
   unfold loopCount
@@ -108,7 +108,7 @@ theorem loopCount_same (f : String) (args : List V) (cells : List Cell) :
       refine wp_bind.mpr (wp_pure.mpr (wp_pure.mpr ⟨rfl, fun h => by simp at h⟩))
   · exact wp_pure.mpr ⟨rfl, fun h => by simp at h⟩
 
-theorem loopCount_fat (f : String) (args : List V) (cells : List Cell) :
+theorem loopCount_fat (f : FnId) (args : List V) (cells : List Cell) :
     FAt ctx I C st (loopCount f args cells) fun r C' st' => C' = C ∧ st' = st ∧
       (r.isSome = true → ((ctx.loops[f]?).any (·.registered)) = true) :=
   FAt.ofSame (wp_mono (loopCount_same f args cells) fun _ st' ⟨h, hr⟩ => by
@@ -211,8 +211,8 @@ theorem stmtW_call (hpk : PoolKeepStmt) (hok : OpOK Γ I Ag cl) (hI : I.Ok) (hAg
     (hK : AgKids ctx I Ag cl)
     (hkw : ∀ g, I.kw (.entry g) = kwOf Γ (.entry g))
     (hent : ∀ g, kwOf Γ (.entry g) = ofK (addressOfIndex (Γ.ent g)))
-    {f : String} {args rets : List V} {rest tl : List Stmt}
-    (hns : f ≠ ctx.name) (hu : ∀ v ∈ args ++ rets, v ∉ I.tmps) :
+    {f : FnId} {args rets : List V} {rest tl : List Stmt}
+    (hns : f ≠ ctx.id) (hu : ∀ v ∈ args ++ rets, v ∉ I.tmps) :
     StmtW Γ Ag cl ctx I (.call f args rets) rest tl := by
   intro C st sc sc' i₀ p₀ o hsc _ hw _ _ hcl _ hinv
   simp only [walk1] at hw
@@ -408,8 +408,8 @@ theorem stmtW_callIf (hpk : PoolKeepStmt) (hok : OpOK Γ I Ag cl) (hI : I.Ok)
     (hAg : AgOwn I Ag) (hK : AgKids ctx I Ag cl)
     (hkw : ∀ g, I.kw (.entry g) = kwOf Γ (.entry g))
     (hent : ∀ g, kwOf Γ (.entry g) = ofK (addressOfIndex (Γ.ent g)))
-    {c : V} {f : String} {args : List V} {rest tl : List Stmt}
-    (hns : f ≠ ctx.name) (hu : ∀ v ∈ c :: args, v ∉ I.tmps) :
+    {c : V} {f : FnId} {args : List V} {rest tl : List Stmt}
+    (hns : f ≠ ctx.id) (hu : ∀ v ∈ c :: args, v ∉ I.tmps) :
     StmtW Γ Ag cl ctx I (.callIf c f args) rest tl := by
   intro C st sc sc' i₀ p₀ o hsc _ hw _ hes hcl _ hinv
   simp only [walk1] at hw
@@ -426,7 +426,7 @@ theorem stmtW_callIf (hpk : PoolKeepStmt) (hok : OpOK Γ I Ag cl) (hI : I.Ok)
     obtain ⟨rd, hrd⟩ := hI.rd
     have := hRd rd hrd (.inK c) (hes _ (by simp [outEs]))
     simpa [evNT, Ev.Holds] using this
-  have hself : (f == ctx.name) = false := by simp [hns]
+  have hself : (f == ctx.id) = false := by simp [hns]
   refine FBAt.mono (flat_out (vs := pathVals I.σ [.callIf c f args]
       (.fall [.inK c, if I.σ c = 0 then .skip f args else .call f args []]))
     (Wd := fun C' blk => BlkW Γ I ctx Ag cl C' blk [.callIf c f args] (rest ++ tl)
@@ -712,9 +712,9 @@ theorem tailIf_fbat (hok : OpOK Γ I Ag cl) (hI : I.Ok)
     (hpk : PoolKeepStmt) (hAg : AgOwn I Ag) (hK : AgKids ctx I Ag cl)
     (hkw : ∀ g, I.kw (.entry g) = kwOf Γ (.entry g))
     (hent : ∀ g, kwOf Γ (.entry g) = ofK (addressOfIndex (Γ.ent g)))
-    (hmN : ctx.isMain = true → ctx.name = "main")
-    {c : V} {f : String} {args : List V} {tl : List Stmt}
-    (hself : f = ctx.name) (hreg : ((ctx.loops[f]?).any (·.registered)) = false)
+    (hmN : ctx.isMain = true → ctx.id = 1)
+    {c : V} {f : FnId} {args : List V} {tl : List Stmt}
+    (hself : f = ctx.id) (hreg : ((ctx.loops[f]?).any (·.registered)) = false)
     (hu : ∀ v ∈ c :: args, v ∉ I.tmps)
     {C : (ℕ → E) → Prop} {st : St} {sc sc' : SSt} {i₀ p₀ : ℕ}
     (hsc : scopeStmt ctx.retCells (.callIf c f args) sc = .ok sc')
@@ -739,8 +739,8 @@ theorem tailIf_fbat (hok : OpOK Γ I Ag cl) (hI : I.Ok)
     obtain ⟨rd, hrd⟩ := hI.rd
     have := hRd rd hrd (.inK c) (hes _ (by simp))
     simpa [evNT, Ev.Holds] using this
-  have hself' : (f == ctx.name) = true := by simp [hself]
-  have hreg' : ((ctx.loops[ctx.name]?).any (·.registered)) = false := hself ▸ hreg
+  have hself' : (f == ctx.id) = true := by simp [hself]
+  have hreg' : ((ctx.loops[ctx.id]?).any (·.registered)) = false := hself ▸ hreg
   refine flat_out (vs := pathVals I.σ [.callIf c f args]
       (.fall [.inK c, if I.σ c = 0 then .skip f args else .call f args []]))
     (Wd := fun C' blk => BlkWK Γ I ctx Ag cl C' blk [.callIf c f args] ([.ret []] ++ tl)
@@ -759,7 +759,7 @@ theorem tailIf_fbat (hok : OpOK Γ I Ag cl) (hI : I.Ok)
   · simp only [bind_assoc]
     exact fun _ => wp_bind.mpr wp_failP
   next hcal =>
-  have hfm : f ≠ "main" := by
+  have hfm : f ≠ 1 := by
     intro h
     simp [isCallee, h] at hcal
   have hnm : ctx.isMain = false := by
@@ -939,7 +939,7 @@ frame's return (`hst`). -/
 theorem blockW_selfIf (hok : OpOK Γ I Ag cl) (hI : I.Ok) (hmain : ctx.isMain = true → I.fp = 0)
     (hnew : PlaceNew ctx)
     (hAg : AgOwn I Ag)
-    (hkend : IsInK (I.kw .endSentinel)) {c : V} {f : String} {args : List V} {tl : List Stmt}
+    (hkend : IsInK (I.kw .endSentinel)) {c : V} {f : FnId} {args : List V} {tl : List Stmt}
     (hst : ∀ (C : (ℕ → E) → Prop) (st : St) (sc sc' : SSt) (i₀ p₀ : ℕ),
       scopeStmt ctx.retCells (.callIf c f args) sc = .ok sc' →
       (∀ e ∈ [Memory.Ev.inK c, if I.σ c = 0 then .skip f args else .call f args []],
@@ -1021,10 +1021,10 @@ theorem blockW_tailIf (hnew : PlaceNew ctx) (hpk : PoolKeepStmt) (hok : OpOK Γ 
     (hAg : AgOwn I Ag) (hK : AgKids ctx I Ag cl)
     (hkw : ∀ g, I.kw (.entry g) = kwOf Γ (.entry g))
     (hent : ∀ g, kwOf Γ (.entry g) = ofK (addressOfIndex (Γ.ent g)))
-    (hmN : ctx.isMain = true → ctx.name = "main")
+    (hmN : ctx.isMain = true → ctx.id = 1)
     (hkend : IsInK (I.kw .endSentinel))
-    {c : V} {f : String} {args : List V} {tl : List Stmt}
-    (hself : f = ctx.name) (hreg : ((ctx.loops[f]?).any (·.registered)) = false)
+    {c : V} {f : FnId} {args : List V} {tl : List Stmt}
+    (hself : f = ctx.id) (hreg : ((ctx.loops[f]?).any (·.registered)) = false)
     (hu : ∀ v ∈ c :: args, v ∉ I.tmps) :
     BlockW Γ Ag cl ctx I (placeBlock [.callIf c f args, .ret []]) [.callIf c f args, .ret []]
       tl :=
@@ -1050,10 +1050,10 @@ theorem loopNext_fbat (hok : OpOK Γ I Ag cl) (hI : I.Ok) (hmain : ctx.isMain = 
     (hpk : PoolKeepStmt) (hAg : AgOwn I Ag) (hK : AgKids ctx I Ag cl)
     (hkw : ∀ g, I.kw (.entry g) = kwOf Γ (.entry g))
     (hent : ∀ g, kwOf Γ (.entry g) = ofK (addressOfIndex (Γ.ent g)))
-    (hmN : ctx.isMain = true → ctx.name = "main")
+    (hmN : ctx.isMain = true → ctx.id = 1)
     (hframe : Γ.frame = I.size) (hlh : I.loopH = true)
-    {c : V} {f : String} {args : List V} {tl : List Stmt}
-    (hself : f = ctx.name) (hreg : ((ctx.loops[f]?).any (·.registered)) = true)
+    {c : V} {f : FnId} {args : List V} {tl : List Stmt}
+    (hself : f = ctx.id) (hreg : ((ctx.loops[f]?).any (·.registered)) = true)
     (hu : ∀ v ∈ c :: args, v ∉ I.tmps)
     {C : (ℕ → E) → Prop} {st : St} {sc sc' : SSt} {i₀ p₀ : ℕ}
     (hsc : scopeStmt ctx.retCells (.callIf c f args) sc = .ok sc')
@@ -1078,7 +1078,7 @@ theorem loopNext_fbat (hok : OpOK Γ I Ag cl) (hI : I.Ok) (hmain : ctx.isMain = 
     obtain ⟨rd, hrd⟩ := hI.rd
     have := hRd rd hrd (.inK c) (hes _ (by simp))
     simpa [evNT, Ev.Holds] using this
-  have hself' : (f == ctx.name) = true := by simp [hself]
+  have hself' : (f == ctx.id) = true := by simp [hself]
   refine flat_out (vs := pathVals I.σ [.callIf c f args]
       (.fall [.inK c, if I.σ c = 0 then .skip f args else .call f args []]))
     (Wd := fun C' blk => BlkWK Γ I ctx Ag cl C' blk [.callIf c f args] ([.ret []] ++ tl)
@@ -1097,7 +1097,7 @@ theorem loopNext_fbat (hok : OpOK Γ I Ag cl) (hI : I.Ok) (hmain : ctx.isMain = 
   · simp only [bind_assoc]
     exact fun _ => wp_bind.mpr wp_failP
   next hcal =>
-  have hfm : f ≠ "main" := by
+  have hfm : f ≠ 1 := by
     intro h
     simp [isCallee, h] at hcal
   have hnm : ctx.isMain = false := by
@@ -1315,11 +1315,11 @@ theorem blockW_loopNext (hnew : PlaceNew ctx) (hpk : PoolKeepStmt) (hok : OpOK �
     (hAg : AgOwn I Ag) (hK : AgKids ctx I Ag cl)
     (hkw : ∀ g, I.kw (.entry g) = kwOf Γ (.entry g))
     (hent : ∀ g, kwOf Γ (.entry g) = ofK (addressOfIndex (Γ.ent g)))
-    (hmN : ctx.isMain = true → ctx.name = "main")
+    (hmN : ctx.isMain = true → ctx.id = 1)
     (hkend : IsInK (I.kw .endSentinel))
     (hframe : Γ.frame = I.size) (hlh : I.loopH = true)
-    {c : V} {f : String} {args : List V} {tl : List Stmt}
-    (hself : f = ctx.name) (hreg : ((ctx.loops[f]?).any (·.registered)) = true)
+    {c : V} {f : FnId} {args : List V} {tl : List Stmt}
+    (hself : f = ctx.id) (hreg : ((ctx.loops[f]?).any (·.registered)) = true)
     (hu : ∀ v ∈ c :: args, v ∉ I.tmps) :
     BlockW Γ Ag cl ctx I (placeBlock [.callIf c f args, .ret []]) [.callIf c f args, .ret []]
       tl :=
@@ -1330,7 +1330,7 @@ theorem blockW_loopNext (hnew : PlaceNew ctx) (hpk : PoolKeepStmt) (hok : OpOK �
 /-! ## A fused `match` of calls -/
 
 /-- The callee a fused dispatch picks on the path. -/
-theorem pick_out {σ : Val} {x : V} {args rets : List V} : ∀ (k : ℕ) (fs : List String)
+theorem pick_out {σ : Val} {x : V} {args rets : List V} : ∀ (k : ℕ) (fs : List FnId)
     (o : Out), pick σ x args rets k fs = o → o ≠ .stuck →
     ∃ j, ∃ hj : j < fs.length, σ x = ofK (addressOfIndex (k + j)) ∧
       o = .fall [.call fs[j] args rets]
@@ -1347,7 +1347,7 @@ theorem pick_out {σ : Val} {x : V} {args rets : List V} : ∀ (k : ℕ) (fs : L
       exact ⟨j + 1, by simp; omega, by rw [h1]; congr 2; omega, by simpa using h2⟩
 
 /-- A shared table: the callees' table is among the shared ones after it, which only grow. -/
-theorem sharedTable_wp {st : St} (fs : List String) :
+theorem sharedTable_wp {st : St} (fs : List FnId) :
     wpP (sharedTable fs) ctx st fun first st' =>
     st'.next = st.next ∧ st'.scope = st.scope ∧ st'.out = st.out ∧ st'.locs = st.locs ∧
     st'.rest = st.rest ∧ (fs, first) ∈ st'.tables.shared ∧
@@ -1364,7 +1364,7 @@ theorem sharedTable_wp {st : St} (fs : List String) :
   · exact wp_bind.mpr (wp_set.mpr (wp_pure.mpr ⟨rfl, rfl, rfl, rfl, rfl, List.mem_cons_self,
       fun _ h => List.mem_cons_of_mem _ h⟩))
 
-theorem sharedTable_fat {C : (ℕ → E) → Prop} {st : St} (fs : List String) :
+theorem sharedTable_fat {C : (ℕ → E) → Prop} {st : St} (fs : List FnId) :
     FAt ctx I C st (sharedTable fs) fun first C' st' => C' = C ∧ st'.next = st.next ∧
       st'.out = st.out ∧ st'.locs = st.locs ∧ st'.rest = st.rest ∧
       (fs, first) ∈ st'.tables.shared ∧ ∀ y ∈ st.tables.shared, y ∈ st'.tables.shared :=
@@ -1395,8 +1395,8 @@ theorem stmtW_dispatch (hpk : PoolKeepStmt) (hok : OpOK Γ I Ag cl) (hI : I.Ok)
     (hAg : AgOwn I Ag) (hK : AgKids ctx I Ag cl)
     (hkw : ∀ k, I.kw k = kwOf Γ k)
     (hlocB : ∀ q, q ≤ I.ops.length → kwOf Γ (.local q) = Γ.tgt q)
-    {x : V} {fs : List String} {args rets : List V} {rest tl : List Stmt}
-    (hns : ∀ g ∈ fs, g ≠ ctx.name) (hu : ∀ v ∈ x :: (args ++ rets), v ∉ I.tmps) :
+    {x : V} {fs : List FnId} {args rets : List V} {rest tl : List Stmt}
+    (hns : ∀ g ∈ fs, g ≠ ctx.id) (hu : ∀ v ∈ x :: (args ++ rets), v ∉ I.tmps) :
     StmtW Γ Ag cl ctx I (.dispatch x fs args rets) rest tl := by
   intro C st sc sc' i₀ p₀ o hsc _ hw hns' _ hcl _ hinv
   simp only [walk1] at hw

@@ -65,7 +65,7 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumerations of `Digest` and `KState` must never be unfolded by unification. -/
+/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-! ## The proof-of-work predicate, exactly -/
@@ -466,7 +466,7 @@ theorem powPot_stepF (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log}
       exact add_le_add le_rfl (hstep0.trans hnew)
 
 /-- A hash query changes the potential not at all. -/
-theorem powPot_append_inl (ℓ : Log) (e : Bytes × Digest) :
+theorem powPot_append_inl (ℓ : Log) (e : Bytes × Digest256) :
     powPot bits fuel (ℓ ++ [.inl e]) = powPot bits fuel ℓ := by
   have hk : keys fuel (ℓ ++ [.inl e]) = keys fuel ℓ := by
     simp [keys, fIns_append_inl]
@@ -581,7 +581,7 @@ theorem _root_.LeanVM.Protocol.Compile.Strategy.Follows.snoc {S : Strategy} {h :
 /-- **The prover fails only at a proof of work.** If the honest prover, run with the queries
 answered in `Option`, fails, then some proof-of-work search along the program fails, at a sponge
 the honest prover keeps, at a history on which the prover made its strategy's moves. -/
-theorem proveFromM_eq_some_none {H : Bytes → Option Digest} (S : Strategy) (fuel : ℕ)
+theorem proveFromM_eq_some_none {H : Bytes → Option Digest256} (S : Strategy) (fuel : ℕ)
     {P : VerifierProgram Bool} :
     ∀ (p : VerifierProgram Bool) (sp : Sponge) (h : List Ev) (cs : List Tree), P.after h = some p →
       ProverSp sp → S.Follows h → proveFromM H F S fuel p sp h cs = some none →
@@ -697,7 +697,7 @@ theorem one_le_powPot {σ : Seed} {P : VerifierProgram Bool} {S : Strategy} {bit
     -- The prover succeeded: the verifier accepts, a contradiction.
     exfalso
     cases hA
-    let Ht : Bytes → Digest := fun x ↦ (lookH ℓ x).getD default
+    let Ht : Bytes → Digest256 := fun x ↦ (lookH ℓ x).getD default
     let Ft : KeccakState → KeccakState := fun s ↦ (lookF ℓ s).getD default
     have hH : ∀ x u, lookH ℓ x = some u → Ht x = u := fun x u hx ↦ by simp [Ht, hx]
     have hF : ∀ s u, lookF ℓ s = some u → Ft s = u := fun s u hs ↦ by simp [Ft, hs]

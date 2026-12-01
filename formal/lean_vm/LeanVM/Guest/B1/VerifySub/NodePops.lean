@@ -12,6 +12,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«certify_placement»
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The nodes' pops
@@ -27,28 +28,28 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Gu
 
 @[expose] public section
 
-theorem find_cp : coreProgram.find? name% «certify_placement» = some fn% «certify_placement» :=
+theorem find_cp : coreProgram.find? fn_idx% «certify_placement» = some fn% «certify_placement» :=
   coreProgram_find?_at (j := idx% «certify_placement») rfl
 
-theorem find_vt : coreProgram.find? name% «verify_tables» = some fn% «verify_tables» :=
+theorem find_vt : coreProgram.find? fn_idx% «verify_tables» = some fn% «verify_tables» :=
   coreProgram_find?_at (j := idx% «verify_tables») rfl
 
-theorem find_vsub : coreProgram.find? name% «verify_sub» = some fn% «verify_sub» :=
+theorem find_vsub : coreProgram.find? fn_idx% «verify_sub» = some fn% «verify_sub» :=
   coreProgram_find?_at (j := idx% «verify_sub») rfl
 
 variable {rd : Reader} {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree} {args rets : List E}
 
-theorem segOk_parts {j : ℕ} {l : List Stmt} {a n : ℕ} (h : segOk j l a n = true) :
+theorem segOk_parts {j : ℕ} {L : List ℕ} {l : List Stmt} {a n : ℕ} (h : segOk j (Arm.nwBits L) l a n = true) :
     (Stmt.noRetList ((l.drop a).take n) && Stmt.muteList noWitS ((l.drop a).take n)) = true := by
-  simp only [segOk, Bool.and_eq_true] at h ⊢
-  exact ⟨h.1, noWitBlock_mute h.2⟩
+  simp only [segOk, noRetLR_core, B2C.dropR_eq, Bool.and_eq_true] at h ⊢
+  exact ⟨h.1, Arm.noWitBlockG_mute h.2⟩
 
 /-- `certify_placement`'s entry: its group order's buffer. -/
 def cpPop (rd : Reader) (σ : Val) : Pop := ("col_group_order", (Dest.heap (.n (val% «certify_placement» "group_order")) 0 9).words rd σ)
 
 /-- **`certify_placement` pops its group order's buffer.** -/
-theorem cp_pops (hv : (Memory.Tree.node "certify_placement" σ bufs kids).Valid coreProgram rd args rets) :
-    (Memory.Tree.node "certify_placement" σ bufs kids).pops coreProgram rd = [cpPop rd σ] := by
+theorem cp_pops (hv : (Memory.Tree.node fn_idx% «certify_placement» σ bufs kids).Valid coreProgram rd args rets) :
+    (Memory.Tree.node fn_idx% «certify_placement» σ bufs kids).pops coreProgram rd = [cpPop rd σ] := by
   have h := cpShape_ok
   simp only [cpShapeOk, Bool.and_eq_true] at h
   obtain ⟨⟨h1, h2⟩, h3⟩ := h
@@ -56,7 +57,7 @@ theorem cp_pops (hv : (Memory.Tree.node "certify_placement" σ bufs kids).Valid 
   rw [← List.drop_zero (l := Fn.body _)] at h0
   obtain ⟨k1, h0, -⟩ := h0.dropMute noWitS_mute (segOk_parts h1)
   obtain ⟨k2, p2, h0, e, -⟩ := h0.dropAtom (a := 135) (stmtAt_sound h2)
-  rw [e, h0.endMute noWitS_mute (noWitBlock_mute h3)]
+  rw [e, h0.endMute noWitS_mute (Arm.noWitBlockG_mute h3)]
   rfl
 
 /-- `verify_tables`' entries: its block group order's buffer, its round count. -/
@@ -64,8 +65,8 @@ def vtPops (rd : Reader) (σ : Val) : List Pop :=
   [("block_group_order", (Dest.heap (.n (val% «verify_tables» "group_order")) 0 24).words rd σ), ("zc_tau_max", [σ (.n (val% «verify_tables» "g_zc_n"))])]
 
 /-- **`verify_tables` pops its block group order's buffer, then its round count.** -/
-theorem vt_pops (hv : (Memory.Tree.node "verify_tables" σ bufs kids).Valid coreProgram rd args rets) :
-    (Memory.Tree.node "verify_tables" σ bufs kids).pops coreProgram rd = vtPops rd σ := by
+theorem vt_pops (hv : (Memory.Tree.node fn_idx% «verify_tables» σ bufs kids).Valid coreProgram rd args rets) :
+    (Memory.Tree.node fn_idx% «verify_tables» σ bufs kids).pops coreProgram rd = vtPops rd σ := by
   have h := vtShape_ok
   simp only [vtShapeOk, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
@@ -75,7 +76,7 @@ theorem vt_pops (hv : (Memory.Tree.node "verify_tables" σ bufs kids).Valid core
   obtain ⟨k2, p2, h0, e2, -⟩ := h0.dropAtom (a := 17) (stmtAt_sound h2)
   obtain ⟨k3, h0, -⟩ := h0.dropMute noWitS_mute (segOk_parts h3)
   obtain ⟨k4, p4, h0, e4, -⟩ := h0.dropAtom (a := 2286) (stmtAt_sound h4)
-  rw [e2, e4, h0.endMute noWitS_mute (noWitBlock_mute h5)]
+  rw [e2, e4, h0.endMute noWitS_mute (Arm.noWitBlockG_mute h5)]
   rfl
 
 /-- `verify_sub`'s own entries: its stream's buffer, `dims_g`'s heights. -/
@@ -84,17 +85,17 @@ def vsPops (rd : Reader) (σ : Val) : List Pop :=
 
 /-- **`verify_sub` pops its stream and its tables' heights, then its `certify_placement`'s, `verify_tables`' and
 `open_stacked`'s entries.** -/
-theorem vs_pops (hv : (Memory.Tree.node "verify_sub" σ bufs kids).Valid coreProgram rd args rets) :
+theorem vs_pops (hv : (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).Valid coreProgram rd args rets) :
     ∃ (tcp tvt tos : Memory.Tree) (i : ℕ), ∃ hi : i < vsOpen.length, σ (.n (val% «verify_sub» "size_sel")) = ofK (addressOfIndex i) ∧
-      tcp.name = "certify_placement" ∧ tcp.Valid coreProgram rd [σ (.n (val% «verify_sub» "kappa_base")), σ (.n (val% «verify_sub» "g_squares"))] [σ (.n (val% «verify_sub» "g_total")), σ (.n (val% «verify_sub» "col_offsets"))] ∧
-      tvt.name = "verify_tables" ∧
+      tcp.name = fn_idx% «certify_placement» ∧ tcp.Valid coreProgram rd [σ (.n (val% «verify_sub» "kappa_base")), σ (.n (val% «verify_sub» "g_squares"))] [σ (.n (val% «verify_sub» "g_total")), σ (.n (val% «verify_sub» "col_offsets"))] ∧
+      tvt.name = fn_idx% «verify_tables» ∧
       tvt.Valid coreProgram rd
         (([597, 598, 599, 600, 601, 602, 0, 1, 254, 253, 71, 26, 4, 386, 582, 6, 604, 603, 607, 605, 25].map V.n).map σ)
         (((List.range 10).map fun k => V.n ((val% «verify_sub» "fs0@4") + k)).map σ) ∧
       tos.name = vsOpen[i] ∧
       tos.Valid coreProgram rd (([66, 1441, 1442, 1443, 1444, 1445, 1987, 268, 271, 1989, 1991].map V.n).map σ)
         (((List.range 5).map fun k => V.n ((val% «verify_sub» "sumcheck_target") + k)).map σ) ∧ tcp ∈ kids ∧ tvt ∈ kids ∧ tos ∈ kids ∧
-      (Memory.Tree.node "verify_sub" σ bufs kids).pops coreProgram rd =
+      (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).pops coreProgram rd =
         vsPops rd σ ++ tcp.pops coreProgram rd ++ tvt.pops coreProgram rd ++ tos.pops coreProgram rd := by
   have h := vsShape_ok
   simp only [vsShapeOk, Bool.and_eq_true] at h
@@ -115,7 +116,7 @@ theorem vs_pops (hv : (Memory.Tree.node "verify_sub" σ bufs kids).Valid corePro
   have m7' : ∀ x ∈ q6, x ∈ kids := fun x hx => m5' _ (m6 _ (m7 _ hx))
   refine ⟨tcp, tvt, tos, i, hi, hx, ncp, vcp, nvt, vvt, nos, vos, m5' _ icp, m7' _ ivt,
     m7' _ (m8 _ (m9 _ ios)), ?_⟩
-  rw [e2, e4, e6, e8, e10, h0.endMute noWitS_mute (noWitBlock_mute h11)]
+  rw [e2, e4, e6, e8, e10, h0.endMute noWitS_mute (Arm.noWitBlockG_mute h11)]
   simp [vsPops, vsStreamA, vsLogsA, Atom.pops, Hint.pops]
 
 end

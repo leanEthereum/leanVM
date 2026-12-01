@@ -1,8 +1,7 @@
 module
 
-public import LeanDa.Merkle
-public import Common.Lemmas
 public import LeanDa.SimWorld
+public import Common.Lemmas
 public import LeanDa.WithHash
 
 @[expose] public section

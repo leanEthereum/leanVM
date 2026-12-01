@@ -18,7 +18,7 @@ public import LeanVM.Guest.B1.Digest.ClaimListCLast
 public import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main_loop4»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # A child's block, completely

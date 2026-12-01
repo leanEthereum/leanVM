@@ -40,57 +40,57 @@ structure MainBs where
   B5 : ℕ
 
 /-- **Every callee's bound**, aligned with `mKids`. -/
-def mBs (fs SB SK : String → ℕ) (m : MainIn) (b : MainBs) : List ℕ :=
-  [b.Bx, b.Bs, m.nxd * iterK fs SK name% «main_loop0» + fs name% «main_loop0»,
-      m.nsd * iterK fs SK name% «main_loop1» + fs name% «main_loop1»,
-    m.nrx * iterK fs SK name% «main_loop2» + fs name% «main_loop2»,
-        m.nrs * iterK fs SK name% «main_loop3» + fs name% «main_loop3»] ++ (if m.nd = 1 then [b.Bd]
+def mBs (fs SB SK : FnId → ℕ) (m : MainIn) (b : MainBs) : List ℕ :=
+  [b.Bx, b.Bs, m.nxd * iterK fs SK fn_idx% «main_loop0» + fs fn_idx% «main_loop0»,
+      m.nsd * iterK fs SK fn_idx% «main_loop1» + fs fn_idx% «main_loop1»,
+    m.nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»,
+        m.nrs * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»] ++ (if m.nd = 1 then [b.Bd]
         else []) ++ [b.B5] ++
-    (if m.nc = 0 then [] else [b.Ba]) ++ [SB "statement_digest"]
+    (if m.nc = 0 then [] else [b.Ba]) ++ [SB fn_idx% «statement_digest»]
 
 /-- **`main`'s words**, its callees within `mBs`. -/
-def mainBH (fs : String → ℕ) (SB SK : String → ℕ) (d : MainData) (m : MainIn) (Lin : Layout)
+def mainBH (fs : FnId → ℕ) (SB SK : FnId → ℕ) (d : MainData) (m : MainIn) (Lin : Layout)
     (b : MainBs) : ℕ :=
   mainB fs d (mKids m Lin) (mBs fs SB SK m b)
 
 /-- Each non-static callee's predicate, its tree's words within its bound. -/
-def MainPreds.withTotal (p : MainPreds) (fs : String → ℕ) (b : MainBs) : MainPreds :=
+def MainPreds.withTotal (p : MainPreds) (fs : FnId → ℕ) (b : MainBs) : MainPreds :=
   ⟨fun t => p.Px t ∧ t.total fs ≤ b.Bx, fun t => p.Ps t ∧ t.total fs ≤ b.Bs,
     fun t => p.Pd t ∧ t.total fs ≤ b.Bd, fun t => p.Pa t ∧ t.total fs ≤ b.Ba,
     fun t => p.T5 t ∧ t.total fs ≤ b.B5⟩
 
-variable (fs : String → ℕ) (cert : String → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- **`main`'s static callees within their bounds.** -/
-structure MainStaticGoalsB (SB SK : String → ℕ) : Prop where
-  l1 : MainGoalL1B fs cert fp seed s w SK
-  l2 : MainGoalL2B fs cert fp seed s w SK
-  l3 : MainGoalL3B fs cert fp seed s w SK
-  l4 : MainGoalL4B fs cert fp seed s w SK
-  st : MainGoalStB fs cert fp seed s w SB
+structure MainStaticGoalsB (SB SK : FnId → ℕ) : Prop where
+  l1 : MainGoalL1B fs cert fp iv s w SK
+  l2 : MainGoalL2B fs cert fp iv s w SK
+  l3 : MainGoalL3B fs cert fp iv s w SK
+  l4 : MainGoalL4B fs cert fp iv s w SK
+  st : MainGoalStB fs cert fp iv s w SB
 
-variable {fs cert fp seed s w} {bytecode : List K}
+variable {fs cert fp iv s w} {bytecode : List K}
 
 /-- **The static bounds of `main`'s own static callees** (G7-cnt's certificates). -/
-structure MainStaticsMain (fs : String → ℕ) (SB SK : String → ℕ) : Prop where
-  l1 : TotalLeOn coreProgram fs name% «main_loop0» LoopPre
-    (fun a => logG (a.getD 1 0) * iterK fs SK name% «main_loop0» + fs name% «main_loop0»)
-  l2 : TotalLeOn coreProgram fs name% «main_loop1» LoopPre
-    (fun a => logG (a.getD 1 0) * iterK fs SK name% «main_loop1» + fs name% «main_loop1»)
-  l3 : TotalLeOn coreProgram fs name% «main_loop2» LoopPre
-    (fun a => logG (a.getD 1 0) * iterK fs SK name% «main_loop2» + fs name% «main_loop2»)
-  l4 : TotalLeOn coreProgram fs name% «main_loop3» LoopPre
-    (fun a => logG (a.getD 1 0) * iterK fs SK name% «main_loop3» + fs name% «main_loop3»)
-  st : TotalLe coreProgram fs "statement_digest" (fun _ => SB "statement_digest")
+structure MainStaticsMain (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop where
+  l1 : TotalLeOn coreProgram fs fn_idx% «main_loop0» LoopPre
+    (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop0» + fs fn_idx% «main_loop0»)
+  l2 : TotalLeOn coreProgram fs fn_idx% «main_loop1» LoopPre
+    (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop1» + fs fn_idx% «main_loop1»)
+  l3 : TotalLeOn coreProgram fs fn_idx% «main_loop2» LoopPre
+    (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)
+  l4 : TotalLeOn coreProgram fs fn_idx% «main_loop3» LoopPre
+    (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
+  st : TotalLe coreProgram fs fn_idx% «statement_digest» (fun _ => SB fn_idx% «statement_digest»)
 
 /-- **`main`'s static callees on the honest run, within their bounds.** -/
-theorem mainStaticGoalsB_of {SB SK : String → ℕ} (hbl : bytecode.length = 2 ^ 23)
-    (hr : NodeRelation bytecode seed s w) (hl : GuestLimits s w)
+theorem mainStaticGoalsB_of {SB SK : FnId → ℕ} (hbl : bytecode.length = 2 ^ 23)
+    (hr : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
     (hxc : Sig.verify_lean_xmss_complete_Spec)
     (hsc : Sig.SphincsCompleteSpecs) (hS : MainStaticsMain fs SB SK) :
-    MainStaticGoalsB fs cert fp seed s w SB SK := by
-  have hb : MainBounds (2 ^ 23) (hm fs fp seed s w) := hData_bounds hl fs fp
+    MainStaticGoalsB fs cert fp iv s w SB SK := by
+  have hb : MainBounds (2 ^ 23) (hm fs fp iv s w) := hData_bounds hl fs fp
   exact ⟨mainGoalL1B hS.l1 (by have := hb.xd; omega), mainGoalL2B hS.l2 (by have := hb.sd; omega),
     mainGoalL3B hr hl hxc hS.l3, mainGoalL4B hr hl hsc hS.l4, mainGoalStB hr hbl hS.st⟩
 

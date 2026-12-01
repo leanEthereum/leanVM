@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Opening.QueriesPlaced7
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # The function's start by kind

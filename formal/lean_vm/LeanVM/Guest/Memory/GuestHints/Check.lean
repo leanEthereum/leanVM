@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.HintsCheck
+public import LeanVM.Core.Memory.HintsCheck
 public import LeanVM.Guest.Memory.Family
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
@@ -29,15 +29,15 @@ open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest
 @[expose] public section
 
 /-- The loop helpers writing into `main`'s buffers through a computed pointer. -/
-def hintsX : List String := [name% «main_loop0», name% «main_loop1», name% «main_loop4»]
+def hintsX : List FnId := [fn_idx% «main_loop0», fn_idx% «main_loop1», fn_idx% «main_loop4»]
 
 /-- What `chkH` asks of a callee of `fn`. -/
-def calleeOk (fn : Fn) (g : String) : Bool :=
-  g != "main" && (fn.name == "main" || g == fn.name || !hintsX.contains g)
+def calleeOk (fn : Fn) (g : FnId) : Bool :=
+  g != fn_idx% «main» && (fn.id == fn_idx% «main» || g == fn.id || !hintsX.contains g)
 
 /-- **The check of function `j`.** -/
 noncomputable def chkH (_ : ℕ) (fn : Fn) : Bool :=
-  if hintsX.contains fn.name then calleesR (calleeOk fn) fn.body
+  if hintsX.contains fn.id then calleesR (calleeOk fn) fn.body
   else quickR (calleeOk fn) fn.body || (hintsOkL [] fn.body && calleesR (calleeOk fn) fn.body)
 
 end

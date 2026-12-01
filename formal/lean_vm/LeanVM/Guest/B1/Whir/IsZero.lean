@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.B1.Whir.IsZeroDef
 public import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `is_zero`
@@ -58,7 +59,7 @@ private theorem norm_ofK (a b : K) :
 
 /-- **`is_zero`'s core IR is its meaning.** -/
 theorem is_zero_iff (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd "is_zero" args rets ↔ MeaningIsZero args rets := by
+    coreProgram.Rel rd fn_idx% «is_zero» args rets ↔ MeaningIsZero args rets := by
   rw [rel_iff_fnSem (coreProgram_find?_at (j := idx% «is_zero») rfl)]
   rcases args with _ | ⟨w, _ | ⟨_, _⟩⟩ <;> vc [word_y_inv, word_gen] <;> simp only [MeaningIsZero]
   refine ⟨fun ⟨x1, h1, h2, _, h⟩ => ?_, fun h => ⟨ofK (w.limb 0), ?_⟩⟩

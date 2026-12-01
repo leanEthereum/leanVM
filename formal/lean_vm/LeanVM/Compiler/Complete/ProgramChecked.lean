@@ -38,17 +38,17 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 def ProgramCompleteCheckedStmt : Prop :=
   ∀ {κ₀ : ℕ} (W : World κ₀), compileChecked W.p = .ok (W.fns, W.slots) →
     (assemble W.fns W.slots).size = 2 ^ W.logSize →
-    ∀ (keyed : String → Bool) (hdr : E × E) (T : Tree)
-      (M : MemoryImage (logMem (T.total W.fsB))), T.name = "main" →
+    ∀ (keyed : FnId → Bool) (hdr : E × E) (T : Tree)
+      (M : MemoryImage (logMem (T.total W.fsB))), T.name = 1 →
       T.Valid W.core M.read [] [] → T.BufsOk W.core →
       T.Placed W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop) →
       T.LoadsIn W.core W.fsB W.cellB (fun i => i < 2) (0, T.block W.fsB W.core.loop) →
       M.read (addressOfIndex 0) = some hdr.1 → M.read (addressOfIndex 1) = some hdr.2 →
       T.total W.fsB ≤ 2 ^ 30 →
       (∀ q ∈ T.eqns W.core, ∃ i : Fin (2 ^ logMem (T.total W.fsB)), q.1 = addressOfIndex i) →
-      ∃ ν : ℕ → String → Val → V → E, ∃ c : Opcode → ℕ,
+      ∃ ν : ℕ → FnId → Val → V → E, ∃ c : Opcode → ℕ,
         Core.RunC W.prog (W.honestB hdr (T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)))
-          ⟨addressOfIndex (W.ent "main"), 1⟩ (Registers.final W.prog) c ∧
+          ⟨addressOfIndex (W.ent 1), 1⟩ (Registers.final W.prog) c ∧
         ∀ op, c op ≤ W.progCost keyed (T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)) op
 
 /-- **Whole-program completeness of the checked back end from a core run**: every program the
@@ -62,10 +62,10 @@ theorem program_complete_checked : ProgramCompleteCheckedStmt := by
 /-- A function with its hints dropped is a function of its code without hints. -/
 theorem dropHints_eq_of_opsKey {l l' : Lowered} (h : opsKey l = opsKey l') :
     l.dropHints = l'.dropHints := by
-  obtain ⟨n, c, s⟩ := l
-  obtain ⟨n', c', s'⟩ := l'
+  obtain ⟨n, m, c, s⟩ := l
+  obtain ⟨n', m', c', s'⟩ := l'
   simp only [opsKey, Prod.mk.injEq] at h
-  obtain ⟨rfl, hc, rfl⟩ := h
+  obtain ⟨rfl, rfl, hc, rfl⟩ := h
   have key : ∀ d : Array LInstr, d.map (fun i => { i with hints := [] }) =
       (d.map (·.op)).map fun o => (⟨o, []⟩ : LInstr) := by
     intro d
@@ -106,18 +106,18 @@ def ProgramCompleteTracedStmt : Prop :=
   ∀ (p : List TracedFn) (a : Assembled), compileTraced p = .ok a →
     ∀ {κ₀ : ℕ} (W : World κ₀), W.p = withConstTable p →
     compileChecked W.p = .ok (W.fns, W.slots) → a.size = 2 ^ W.logSize →
-    ∀ (keyed : String → Bool) (hdr : E × E) (T : Tree)
-      (M : MemoryImage (logMem (T.total W.fsB))), T.name = "main" →
+    ∀ (keyed : FnId → Bool) (hdr : E × E) (T : Tree)
+      (M : MemoryImage (logMem (T.total W.fsB))), T.name = 1 →
       T.Valid W.core M.read [] [] → T.BufsOk W.core →
       T.Placed W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop) →
       T.LoadsIn W.core W.fsB W.cellB (fun i => i < 2) (0, T.block W.fsB W.core.loop) →
       M.read (addressOfIndex 0) = some hdr.1 → M.read (addressOfIndex 1) = some hdr.2 →
       T.total W.fsB ≤ 2 ^ 30 →
       (∀ q ∈ T.eqns W.core, ∃ i : Fin (2 ^ logMem (T.total W.fsB)), q.1 = addressOfIndex i) →
-      ∃ ν : ℕ → String → Val → V → E, ∃ c : Opcode → ℕ,
+      ∃ ν : ℕ → FnId → Val → V → E, ∃ c : Opcode → ℕ,
         Core.RunC (a.program W.logSize W.hl)
           (W.honestB hdr (T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)))
-          ⟨addressOfIndex (W.ent "main"), 1⟩ (Registers.final (a.program W.logSize W.hl)) c ∧
+          ⟨addressOfIndex (W.ent 1), 1⟩ (Registers.final (a.program W.logSize W.hl)) c ∧
         ∀ op, c op ≤ W.progCost keyed (T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)) op
 
 /-- **Whole-program completeness of the pipeline `compileTraced`**. -/

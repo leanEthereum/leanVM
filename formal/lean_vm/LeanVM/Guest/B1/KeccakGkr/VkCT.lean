@@ -148,7 +148,7 @@ theorem stepT0_lt : ∀ s < 12, 6 ≤ stepT0 s (stepB s) := by decide +kernel
 set_option maxRecDepth 20000 in
 /-- **Layer `s`'s call**: its name, arguments and returns, as the callee is placed. -/
 theorem layer_call (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ : Val}
-    (hσd : σ = D.val rd B curE chiE olE zvE slE tbE stE) {s : ℕ} (hs : s < 12) (fs : String → ℕ)
+    (hσd : σ = D.val rd B curE chiE olE zvE slE tbE stE) {s : ℕ} (hs : s < 12) (fs : FnId → ℕ)
     (ps : List ℕ) :
     (stepCall s).2.1 = D.lname s ∧
       (stepCall s).2.2.1.map σ = (D.layKid fs B curE tbE stE s).args ps ∧

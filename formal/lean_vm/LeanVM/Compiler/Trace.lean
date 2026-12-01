@@ -119,9 +119,10 @@ def partsLines (parts : List (List Event)) (lines : Array (Nat × SrcLine)) : Ar
   let pos := pos.push n
   lines.map fun (k, line) => (pos.getD k k, line)
 
-/-- A lowered function: its core function and its trace, and what the back end takes from its expansion: the cells of its returned values and its loop entry; and, for a loop helper, its constant parameters (`Consts.lean`, `withConstTable`). -/
+/-- A lowered function: its core function and its trace, and what the back end takes from its expansion: the cells of its returned values and its loop entry; and, for a loop helper, its constant parameters (`Consts.lean`, `withConstTable`). Its name is for output only (the assembled function table, messages): the back end knows a function by its index (`core.id`). -/
 structure TracedFn where
   core : Core.Fn
+  name : String
   trace : Array Event
   /-- The cells of its returned values (`returnShapes`). -/
   rets : Nat

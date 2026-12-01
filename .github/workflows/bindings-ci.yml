@@ -18,8 +18,10 @@ on:
       - .github/workflows/guest-artifact.yml
       - formal/lean_vm/LeanVM/Compiler/**
       - formal/lean_vm/LeanVM/Core/**
+      - formal/lean_vm/LeanVM/Frontend/**
       - formal/lean_vm/cli/GuestArtifact.lean
       - formal/lean_vm/scripts/guest-artifact
+      - formal/lean_vm/scripts/Cargo.toml
       - formal/lean_vm/scripts/guest-export/**
       - formal/lean_vm/lakefile.toml
       - formal/lean_vm/lake-manifest.json
@@ -40,8 +42,10 @@ on:
       - .github/workflows/guest-artifact.yml
       - formal/lean_vm/LeanVM/Compiler/**
       - formal/lean_vm/LeanVM/Core/**
+      - formal/lean_vm/LeanVM/Frontend/**
       - formal/lean_vm/cli/GuestArtifact.lean
       - formal/lean_vm/scripts/guest-artifact
+      - formal/lean_vm/scripts/Cargo.toml
       - formal/lean_vm/scripts/guest-export/**
       - formal/lean_vm/lakefile.toml
       - formal/lean_vm/lake-manifest.json
@@ -363,8 +367,10 @@ jobs:
           pack="$RUNNER_TEMP/npm-pack"
           mkdir -p "$pack"
           cp lean_pq_node.linux-x64-gnu.node npm/linux-x64-gnu/
+          for dir in . npm/linux-x64-gnu; do cat ../../LICENSE-MIT ../../LICENSE-APACHE > "$dir/LICENSE"; done
           npm pack --ignore-scripts --pack-destination "$pack"
           npm pack --ignore-scripts --pack-destination "$pack" ./npm/linux-x64-gnu
+          python3 ../scripts/check-package-licenses.py "$pack"/*.tgz
           sh scripts/install-check.sh "$pack/kevaundray-lean-pq-0.0.0-dev.tgz" "$pack/kevaundray-lean-pq-linux-x64-gnu-0.0.0-dev.tgz"
         working-directory: bindings/node
 

@@ -38,7 +38,7 @@ structure FnOut where
   /-- The jump tables' length after it. -/
   len : Nat
   /-- The shared tables it made, the last first. -/
-  shared : List (List String × Nat)
+  shared : List (List FnId × Nat)
   /-- The jump table slots it fills: slot, and the index of the instruction in its code. -/
   fills : List (Nat × Nat)
   /-- Its frame size. -/
@@ -61,29 +61,29 @@ def allPairs {α β : Type} (r : α → β → Bool) : List α → List β → B
   | a :: as, b :: bs => r a b && allPairs r as bs
   | _, _ => false
 
-/-- A lowered function as the layout reads it: name, number of instructions, frame size. -/
-def infoOf (f : Lowered) : String × Nat × Nat := (f.name, f.code.size, f.frameSize)
+/-- A lowered function as the layout reads it: index, number of instructions, frame size. -/
+def infoOf (f : Lowered) : FnId × Nat × Nat := (f.id, f.code.size, f.frameSize)
 
 /-- The layout of functions given by `infoOf`, with no table of powers (`Layout.pow` computes
 them): `layout`'s, but for its table (`layout_eq_info`). -/
-def layoutInfo (info : List (String × Nat × Nat)) (tablesBase : Nat) : Layout :=
-  let (entry, frame, total) := info.foldl (init := (({} : SMap Nat), ({} : SMap Nat), 0))
+def layoutInfo (info : List (FnId × Nat × Nat)) (tablesBase : Nat) : Layout :=
+  let (entry, frame, total) := info.foldl (init := (({} : FMap Nat), ({} : FMap Nat), 0))
     fun (entry, frame, pc) (n, size, fs) => (entry.insert n pc, frame.insert n fs, pc + size)
   { entry, frame, tablesBase, sentinel := nextPow2 (total + 1) - 1, gpow := #[] }
 
 /-- `__jump_tables`, `main`'s frame from `base` (`withTables`). -/
 def jtOf (base : Nat) (slots : Array KVal) : Lowered :=
-  ⟨"__jump_tables", slots.zipIdx.map fun (k, j) => (⟨.set (base + j) k, []⟩ : LInstr),
+  ⟨0, "__jump_tables", slots.zipIdx.map fun (k, j) => (⟨.set (base + j) k, []⟩ : LInstr),
     base + slots.size⟩
 
 /-- The jump table slots a function gives `o` fills, as `lowerProgram` lists them. -/
 def fillsOfOut (tf : TracedFn) (o : FnOut) : List Fill :=
-  o.fills.map fun x => (x.1, KVal.at tf.core.name x.2)
+  o.fills.map fun x => (x.1, KVal.at tf.core.id x.2)
 
 /-- **A function's piece**, its placement also passing the test `extra` on the placed locations:
 placed from `t` and emitted, the function gives `o`, and resolved at the layout `l` from `pc0` with
 frame size `frame` it is `cf`. -/
-def pieceOkWith (extra : VMap Loc → Bool) (loops : Loops) (sigs : SMap (Nat × Nat)) (l : Layout)
+def pieceOkWith (extra : VMap Loc → Bool) (loops : Loops) (sigs : FMap (Nat × Nat)) (l : Layout)
     (t : Tables) (tf : TracedFn) (o : FnOut) (pc0 frame : Nat) (cf : CompiledFunction) : Bool :=
   match placeFn loops sigs t tf with
   | .error _ => false
@@ -91,14 +91,14 @@ def pieceOkWith (extra : VMap Loc → Bool) (loops : Loops) (sigs : SMap (Nat ×
       let e := emitFn pf.fn
       t'.len == o.len && t'.shared.length == o.shared.length + t.shared.length &&
         decide (t'.shared.take o.shared.length = o.shared) && allPairs fillIs e.2.toList o.fills &&
-        pf.fn.frameSize == o.frame && e.1.code.size == o.size && decide (cf.name = tf.core.name) &&
+        pf.fn.frameSize == o.frame && e.1.code.size == o.size && decide (cf.name = tf.name) &&
         cf.entryPc == pc0 && cf.instructionCount == o.size &&
         decide (chunked (resolvedFn l pc0 { e.1 with frameSize := frame }) = cf.chunks) &&
         extra pf.locs
 
 /-- **A function's piece**: placed from `t` and emitted, the function gives `o`, and resolved at
 the layout `l` from `pc0` with frame size `frame` it is `cf`. -/
-def pieceOk (loops : Loops) (sigs : SMap (Nat × Nat)) (l : Layout) (t : Tables) (tf : TracedFn)
+def pieceOk (loops : Loops) (sigs : FMap (Nat × Nat)) (l : Layout) (t : Tables) (tf : TracedFn)
     (o : FnOut) (pc0 frame : Nat) (cf : CompiledFunction) : Bool :=
   pieceOkWith (fun _ => true) loops sigs l t tf o pc0 frame cf
 
@@ -121,21 +121,21 @@ def baseOf (os : List FnOut) : Nat := (os.head?.map (·.frame)).getD 0
 
 /-- What the layout reads of each function, `__jump_tables` first, when the functions `p` give
 `os`. -/
-def infoOfOuts (p : List TracedFn) (os : List FnOut) : List (String × Nat × Nat) :=
+def infoOfOuts (p : List TracedFn) (os : List FnOut) : List (FnId × Nat × Nat) :=
   let n := (tablesEnd os).len
-  ("__jump_tables", n, baseOf os + n) ::
-    ((p.zip (framesOf n os)).zip os).map fun x => (x.1.1.core.name, x.2.size, x.1.2)
+  (0, n, baseOf os + n) ::
+    ((p.zip (framesOf n os)).zip os).map fun x => (x.1.1.core.id, x.2.size, x.1.2)
 
 /-- The jump table slots the functions `p` fill when they give `os`. -/
 def fillsOfOuts (p : List TracedFn) (os : List FnOut) : List Fill :=
   (p.zip os).flatMap fun x => fillsOfOut x.1 x.2
 
 /-- The slots of the shared tables, as a list. -/
-def entriesL (shared : List (List String × Nat)) : List (Nat × String) :=
+def entriesL (shared : List (List FnId × Nat)) : List (Nat × FnId) :=
   shared.reverse.flatMap fun (cs, first) => cs.zipIdx.map fun (c, j) => (first + j, c)
 
 /-- The map of the jump table slots written, as `tableSlots` makes it, on lists. -/
-def tableMapL (fills : List Fill) (entries : List (Nat × String)) : NMap KVal :=
+def tableMapL (fills : List Fill) (entries : List (Nat × FnId)) : NMap KVal :=
   entries.foldl (fun m x => m.insert x.1 (.entry x.2))
     (fills.foldl (fun m x => m.insert x.1 x.2) {})
 
@@ -168,41 +168,40 @@ def slotsOk (os : List FnOut) : Bool :=
 
 /-- The checks `placeProgram` makes of the program before placing it. -/
 def progChecks (p : List TracedFn) (loops : Loops) : Bool :=
-  (p.map (·.core.name)).head? == some "main" && !(p.map (·.core.name)).contains "__jump_tables" &&
-    namesDistinct (p.map (·.core.name)) && !(loops["main"]?).any (·.registered)
+  !p.isEmpty && idsFrom 1 p && !loops.contains 1
 
 /-- No compiled function. -/
 def noFunction : CompiledFunction := ⟨"", 0, 0, []⟩
 
 /-- **The piece of function `j`** of the program `p`, which gives `os`, compiled to `cfs` (the
 functions past `__jump_tables`), at the layout `l`. -/
-def pieceAt (loops : Loops) (sigs : SMap (Nat × Nat)) (l : Layout) (p : List TracedFn)
+def pieceAt (loops : Loops) (sigs : FMap (Nat × Nat)) (l : Layout) (p : List TracedFn)
     (os : List FnOut) (cfs : List CompiledFunction) (j : Nat) : Bool :=
   let n := (tablesEnd os).len
   pieceOk loops sigs l (tablesAt os j) (p.getD j default) (os.getD j default)
     (n + ((os.take j).map (·.size)).sum) ((framesOf n os).getD j 0) (cfs.getD j noFunction)
 
 /-- `pieceAt`, its placement also passing the test `extra j` on the placed locations. -/
-def pieceAtWith (extra : Nat → VMap Loc → Bool) (loops : Loops) (sigs : SMap (Nat × Nat)) (l : Layout)
+def pieceAtWith (extra : Nat → VMap Loc → Bool) (loops : Loops) (sigs : FMap (Nat × Nat)) (l : Layout)
     (p : List TracedFn) (os : List FnOut) (cfs : List CompiledFunction) (j : Nat) : Bool :=
   let n := (tablesEnd os).len
   pieceOkWith (extra j) loops sigs l (tablesAt os j) (p.getD j default) (os.getD j default)
     (n + ((os.take j).map (·.size)).sum) ((framesOf n os).getD j 0) (cfs.getD j noFunction)
 
 /-- The pieces of functions `a` to `b - 1`. -/
-def piecesIn (loops : Loops) (sigs : SMap (Nat × Nat)) (l : Layout) (p : List TracedFn)
+def piecesIn (loops : Loops) (sigs : FMap (Nat × Nat)) (l : Layout) (p : List TracedFn)
     (os : List FnOut) (cfs : List CompiledFunction) (a b : Nat) : Bool :=
   (List.range' a (b - a)).all (pieceAt loops sigs l p os cfs)
 
 /-- `piecesIn`, the placement of each function `j` also passing the test `extra j` on its placed
 locations. -/
-def piecesInWith (extra : Nat → VMap Loc → Bool) (loops : Loops) (sigs : SMap (Nat × Nat)) (l : Layout)
+def piecesInWith (extra : Nat → VMap Loc → Bool) (loops : Loops) (sigs : FMap (Nat × Nat)) (l : Layout)
     (p : List TracedFn) (os : List FnOut) (cfs : List CompiledFunction) (a b : Nat) : Bool :=
   (List.range' a (b - a)).all (pieceAtWith extra loops sigs l p os cfs)
 
 /-- The locations function `j` of `p` is placed at, from the jump tables the functions before it
 leave: none if its placement fails. -/
-def placedLocsAt (loops : Loops) (sigs : SMap (Nat × Nat)) (p : List TracedFn) (os : List FnOut)
+def placedLocsAt (loops : Loops) (sigs : FMap (Nat × Nat)) (p : List TracedFn) (os : List FnOut)
     (j : Nat) : VMap Loc :=
   match placeFn loops sigs (tablesAt os j) (p.getD j default) with
   | .ok r => r.1.locs

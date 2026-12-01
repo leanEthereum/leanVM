@@ -21,15 +21,16 @@ HALT = _halt()
 IMPORT = re.compile(r'^(?:public )?(?:meta )?import ', re.M)
 
 
-def quiet(files):
-    """`files` (path to text) with the linters off after each module's imports, unless it turns them off itself: they
-    find nothing in a generated module, and each runs in the interpreter on every declaration."""
+def sequential(files):
+    """`files` with their proofs elaborated one after another (`Elab.async` off after each module's imports): a
+    generated module is many proofs, and as parallel tasks they contend for the environment's shared reference counts,
+    the same work costing up to five times its sequential CPU time."""
     def one(text):
         ms = list(IMPORT.finditer(text))
-        if 'set_option linter.all false' in text or not ms:
+        if not ms:
             return text
         end = text.index('\n', ms[-1].start()) + 1
-        return text[:end] + '\nset_option linter.all false\n' + text[end:]
+        return text[:end] + '\nset_option Elab.async false\n' + text[end:]
     return {p: one(t) for p, t in files.items()}
 
 
@@ -42,48 +43,59 @@ TOK = re.compile(r'\s*(?:("(?:[^"\\]|\\.)*")|(::|\+\+|[()\[\],⟨⟩])|([A-Za-z_
 
 
 def tokens(s):
-    out, i, n = [], 0, len(s)
+    """`s`'s tokens, `(kind, value)`: every character but whitespace in one."""
+    out = []
+    append = out.append
+    match = TOK.match
+    i, n = 0, len(s)
     while i < n:
-        m = TOK.match(s, i)
+        m = match(s, i)
         if not m:
             if s[i:].strip() == '':
                 break
             raise ValueError(s[i:i + 60])
         i = m.end()
-        if m.group(1) is not None:
-            out.append(('s', m.group(1)[1:-1]))
-        elif m.group(2) is not None:
-            out.append(('p', m.group(2)))
-        elif m.group(3) is not None:
-            out.append(('i', m.group(3)))
-        elif m.group(4) is not None:
-            out.append(('n', int(m.group(4), 0)))
+        # the one alternative that matched
+        g = m.lastindex
+        v = m.group(g)
+        if g == 1:
+            append(('s', v[1:-1]))
+        elif g == 2:
+            append(('p', v))
+        elif g == 3:
+            append(('i', v))
+        else:
+            append(('n', int(v, 0)))
     return out
 
 
+_END = ('e', None)
+
+
 class P:
-    """A term: `expr := cons ('++' cons)*`, `cons := app ('::' cons)?`, `app := atom+`."""
+    """A term: `expr := cons ('++' cons)*`, `cons := app ('::' cons)?`, `app := atom+`. The tokens end with `_END`, which
+    `peek` gives past the last."""
 
     def __init__(self, toks):
-        self.t, self.k = toks, 0
+        self.t, self.k, self.n = toks + [_END], 0, len(toks)
 
     def peek(self):
-        return self.t[self.k] if self.k < len(self.t) else ('e', None)
+        return self.t[self.k]
 
     def eat(self, v):
-        assert self.peek() == ('p', v), (self.peek(), v, self.t[max(0, self.k - 5):self.k + 5])
+        assert self.t[self.k] == ('p', v), (self.t[self.k], v, self.t[max(0, self.k - 5):self.k + 5])
         self.k += 1
 
     def expr(self):
         xs = [self.cons()]
-        while self.peek() == ('p', '++'):
+        while self.t[self.k] == ('p', '++'):
             self.k += 1
             xs.append(self.cons())
         return xs[0] if len(xs) == 1 else ('++', xs)
 
     def cons(self):
         hs = [self.app()]
-        while self.peek() == ('p', '::'):
+        while self.t[self.k] == ('p', '::'):
             self.k += 1
             hs.append(self.app())
         if len(hs) == 1:
@@ -94,9 +106,10 @@ class P:
 
     def app(self):
         xs = [self.atom()]
+        t = self.t
         while True:
-            k, v = self.peek()
-            if k in ('s', 'i', 'n') or (k == 'p' and v in ('(', '[', '⟨')):
+            k, v = t[self.k]
+            if k == 's' or k == 'i' or k == 'n' or (k == 'p' and v in ('(', '[', '⟨')):
                 xs.append(self.atom())
             else:
                 break
@@ -104,27 +117,30 @@ class P:
 
     def seq(self, close):
         xs = []
-        if self.peek() == ('p', close):
+        t = self.t
+        if t[self.k] == ('p', close):
             self.k += 1
             return xs
         while True:
             xs.append(self.expr())
-            if self.peek() == ('p', ','):
+            if t[self.k] == ('p', ','):
                 self.k += 1
                 continue
             self.eat(close)
             return xs
 
     def atom(self):
-        k, v = self.peek()
+        k, v = self.t[self.k]
         self.k += 1
-        if k == 'p' and v == '(':
-            xs = self.seq(')')
-            return xs[0] if len(xs) == 1 else ('tuple', xs)
-        if k == 'p' and v == '[':
-            return ('list', self.seq(']'))
-        if k == 'p' and v == '⟨':
-            return ('tuple', self.seq('⟩'))
+        if k == 'p':
+            if v == '(':
+                xs = self.seq(')')
+                return xs[0] if len(xs) == 1 else ('tuple', xs)
+            if v == '[':
+                return ('list', self.seq(']'))
+            if v == '⟨':
+                return ('tuple', self.seq('⟩'))
+            raise ValueError((k, v))
         if k == 's':
             return ('str', v)
         if k == 'n':
@@ -137,7 +153,7 @@ class P:
 def parse(s):
     p = P(tokens(s))
     e = p.expr()
-    assert p.k == len(p.t), p.t[p.k:p.k + 10]
+    assert p.k == p.n, p.t[p.k:p.k + 10]
     return e
 
 
@@ -152,6 +168,8 @@ def as_list(e, env):
         return out
     if isinstance(e, tuple) and e[0] == 'id':
         return as_list(env(e[1]), env)
+    if isinstance(e, tuple) and e[0] == 'app' and e[1] == ('id', 'Core.flatR') and len(e[2]) == 1:
+        return as_list(('++', as_list(e[2][0], env)), env)
     raise ValueError(e)
 
 
@@ -264,9 +282,32 @@ def core_atom(e, env):
     raise ValueError(k)
 
 
+@functools.cache
+def id_names():
+    """The compiler's name of each function by its index (`Core.FnId`, from `1`), in `NameStrings.lean`'s order."""
+    return [None] + re.findall(r'abbrev «[^»]+» : String := "([^"]*)"', read_text(ROOT + '/Data/NameStrings.lean'))
+
+
+def fn_name(i):
+    """The compiler's name of the function of index `i`."""
+    return id_names()[i]
+
+
+@functools.cache
+def name_ids():
+    """Each function's index (`Core.FnId`) by its compiler's name."""
+    return {n: i for i, n in enumerate(id_names()) if n is not None}
+
+
+def fn_id(name):
+    """The index (`Core.FnId`) of the function of the compiler's name `name`."""
+    return name_ids()[name]
+
+
 def core_stmt(e, env):
     """A statement: `('a', atom)`, `('ite', c, zero, nonzero)`, `('match', x, arms)`, `('call', f, args, rets)`,
-    `('callIf', c, f, args)`, `('dispatch', x, fs, args, rets)`, `('ret', vs)`."""
+    `('callIf', c, f, args)`, `('dispatch', x, fs, args, rets)`, `('ret', vs)`, its callees by the compiler's name
+    (`fn_name` of their index)."""
     h, a = head(e)
     if h == '.atom':
         return ('a', core_atom(a[0], env))
@@ -275,11 +316,11 @@ def core_stmt(e, env):
     if h == '.match_':
         return ('match', val(a[0]), [core_block(x, env) for x in as_list(a[1], env)])
     if h == '.call':
-        return ('call', a[0][1], vals(a[1], env), vals(a[2], env))
+        return ('call', fn_name(a[0]), vals(a[1], env), vals(a[2], env))
     if h == '.callIf':
-        return ('callIf', val(a[0]), a[1][1], vals(a[2], env))
+        return ('callIf', val(a[0]), fn_name(a[1]), vals(a[2], env))
     if h == '.dispatch':
-        return ('dispatch', val(a[0]), [x[1] for x in as_list(a[1], env)], vals(a[2], env), vals(a[3], env))
+        return ('dispatch', val(a[0]), [fn_name(x) for x in as_list(a[1], env)], vals(a[2], env), vals(a[3], env))
     if h == '.ret':
         return ('ret', vals(a[0], env))
     raise ValueError(h)
@@ -300,7 +341,7 @@ def core_fn(text):
             cache[n] = parse(ds[n])
         return cache[n]
     params = vals(parse(re.search(r'params := (.*)', text).group(1)), env)
-    name = re.search(r'name := "([^"]*)"', text).group(1)
+    name = fn_name(int(re.search(r'id := (\d+)', text).group(1)))
     return params, core_block(env('body'), env), name
 
 
@@ -354,11 +395,13 @@ def read_text(p):
 
 
 def unlit(t):
-    """A pack's `Bundle.lean` text with its numerals as written before `(nat_lit n)` (`GuestCert.natLits`)."""
-    return NAT_LIT.sub(r'\1', t)
+    """A pack's `Bundle.lean` text with its numerals as written before `(nat_lit n)` (`GuestCert.natLits`) and its
+    fields' lists without `data%` (`GuestCert.dataList`)."""
+    return DATA_FIELD.sub(r'\1', NAT_LIT.sub(r'\1', t))
 
 
 NAT_LIT = re.compile(r'\(nat_lit (\w+)\)')
+DATA_FIELD = re.compile(r'^(  \w+ := )data% ', re.M)
 
 
 def core_paths():
@@ -443,54 +486,74 @@ def body_of(text):
     return outline(core_body(text))
 
 
+def pmap(f, xs):
+    """`scripts/core-mode/pmap.py`'s `pmap`: `[f(x) for x in xs]` in forked worker processes."""
+    import importlib.util
+    import sys
+    m = sys.modules.get('pmap')
+    if m is None:
+        spec = importlib.util.spec_from_file_location(
+            'pmap', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'core-mode', 'pmap.py'))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        sys.modules['pmap'] = m
+    return m.pmap(f, xs)
+
+
 @functools.cache
 def bundles():
-    """Each compiled function's code, certificate cells, self frame pointer cells and plumbing cells, by stable name."""
-    out = {}
+    """Each compiled function's code, certificate cells, self frame pointer cells and plumbing cells, by stable name,
+    each function's in a worker process (`pmap`)."""
     cells_texts = {}
     for p in glob.glob(ROOT + '/Pack/*/Cells*.lean'):
         key = os.path.basename(os.path.dirname(p))
         cells_texts.setdefault(key, []).append(read_text(p))
-    for key, (pack, blk) in bundle_blocks().items():
-        text = blk + ''.join(cells_texts.get(key, []))
-        ds = defs(text)
-        cache = {}
+    items = [(key, pack, blk, ''.join(cells_texts.get(key, []))) for key, (pack, blk) in bundle_blocks().items()]
+    return {it[0]: b for it, b in zip(items, pmap(_bundle, items))}
 
-        def env(n, ds=ds, cache=cache):
-            if n not in cache:
-                cache[n] = parse(ds[n])
-            return cache[n]
-        _, entry, cnt, _ = code_of(blk)
-        code = [i[0] for ch in chunks_of(blk) for i in ch]
-        assert len(code) == cnt, (key, len(code), cnt)
-        cert = re.search(r'noncomputable def cert : Check\.Cert where\n(.*?)\n(?:/--|\Z)', blk, re.S).group(1)
-        cl = re.search(r'^  cells := (.*)$', cert, re.M).group(1)
-        locs = []
-        for w in as_list(parse(cl), env):
-            locs += as_list(w, env)
-        fe = re.search(r'^  facts := \{ env := \[([^\]]*)\]', cert, re.M)
-        selfs = [int(x) for x in re.findall(r'\((\d+), \(', fe.group(1))] if fe else []
-        pl = re.search(r'noncomputable def plumb : B2C\.Plumb where\n(.*?)\n(?:/--|\Z)', blk, re.S)
-        plumb = set()
-        if pl:
-            pt = pl.group(1)
-            st = re.search(r'^  stat := (.*)$', pt, re.M)
-            if st:
-                plumb |= set(int(x) for x in re.findall(r'\((\d+), \(\.', st.group(1)))
-            si = re.search(r'^  sites := (.*)$', pt, re.M)
-            if si:
-                for m in re.finditer(r'⟨\[[^\]]*\], \[[^\]]*\], (\d+), (\d+), (\d+)⟩', si.group(1)):
-                    plumb |= {int(m.group(1)), int(m.group(3))}
-            ar = re.search(r'^  arms := (.*)$', pt, re.M)
-            if ar:
-                plumb |= set(int(m.group(2)) for m in re.finditer(r'\((\d+), (\d+), (\d+)\)', ar.group(1)))
-        out[key] = dict(key=key, pack=pack, entry=entry, count=cnt, code=code, locs=locs, plumb=plumb, env=selfs)
-    return out
+
+def _bundle(item):
+    """`bundles`' entry of one function."""
+    key, pack, blk, cells = item
+    text = blk + cells
+    ds = defs(text)
+    cache = {}
+
+    def env(n, ds=ds, cache=cache):
+        if n not in cache:
+            cache[n] = parse(ds[n])
+        return cache[n]
+    _, entry, cnt, _ = code_of(blk)
+    code = [i[0] for ch in chunks_of(blk) for i in ch]
+    assert len(code) == cnt, (key, len(code), cnt)
+    cert = re.search(r'noncomputable def cert : Check\.Cert where\n(.*?)\n(?:/--|\Z)', blk, re.S).group(1)
+    cl = re.search(r'^  cells := (.*)$', cert, re.M).group(1)
+    locs = []
+    for w in as_list(parse(cl), env):
+        locs += as_list(w, env)
+    fe = re.search(r'^  facts := \{ env := \[([^\]]*)\]', cert, re.M)
+    selfs = [int(x) for x in re.findall(r'\((\d+), \(', fe.group(1))] if fe else []
+    pl = re.search(r'noncomputable def plumb : B2C\.Plumb where\n(.*?)\n(?:/--|\Z)', blk, re.S)
+    plumb = set()
+    if pl:
+        pt = pl.group(1)
+        st = re.search(r'^  stat := (.*(?:\n    .*)*)', pt, re.M)  # an entry a line (`GuestCert.listLines`)
+        if st:
+            plumb |= set(int(x) for x in re.findall(r'\((\d+), \(\.', st.group(1)))
+        si = re.search(r'^  sites := (.*)$', pt, re.M)
+        if si:
+            for m in re.finditer(r'⟨\[[^\]]*\], \[[^\]]*\], (\d+), (\d+), (\d+)⟩', si.group(1)):
+                plumb |= {int(m.group(1)), int(m.group(3))}
+        ar = re.search(r'^  arms := (.*)$', pt, re.M)
+        if ar:
+            plumb |= set(int(m.group(2)) for m in re.finditer(r'\((\d+), (\d+), (\d+)\)', ar.group(1)))
+    return dict(key=key, pack=pack, entry=entry, count=cnt, code=code, locs=locs, plumb=plumb, env=selfs)
 
 
 @functools.cache
 def advice():
-    """The advice by function: its index in `Data.adviceFns`, keyed by entry pc, with its hints by pc."""
+    """The advice by function: its index in `Data.adviceFns`, keyed by entry pc, with its hints by pc and the parts
+    they are written in (the name and length of each, the name `None` for hints written whole)."""
     t = advice_text()
     ds = defs(t)
 
@@ -511,7 +574,11 @@ def advice():
         for p in hl(hs):
             pc, l = p[1]
             hints.append((pc, [isa_hint(h) for h in as_list(l, None)]))
-        out[entry] = dict(j=int(m.group(1)), entry=entry, length=length, hints=hints)
+        if isinstance(hs, tuple) and hs[0] == 'app' and hs[1] == ('id', 'List.flatten'):
+            parts = [(x[1], len(hl(x))) for x in as_list(hs[2][0], env)]
+        else:
+            parts = [(None, len(hints))]
+        out[entry] = dict(j=int(m.group(1)), entry=entry, length=length, hints=hints, parts=parts)
     return out
 
 
@@ -547,14 +614,14 @@ def fn_thms(thms, ns='LeanVM.Guest'):
     out = []
     for t in thms:
         if isinstance(t, str):
-            # a command of its own (`Bridge/ChkLit.lean`'s `alloc_chk%`, `align_chk%`)
+            # a command of its own (`Bridge/ChkLit.lean`'s `alloc_chk%`)
             out.append(t); continue
         k, name, stmt, prf = t
         if prf.startswith(':= '):
             out.append(f'theorem Fn.«{k}».{name} : {stmt} {prf}\n'); continue
         tac = '; '.join(x.strip() for x in prf.strip().split('\n'))
         out.append(f'theorem Fn.«{k}».{name} : {stmt} := by {tac}\n')
-    return (f'set_option linter.style.nameCheck false\n\nnamespace {ns}\n\npublic section\n\n' + ''.join(out) +
+    return (f'\nnamespace {ns}\n\npublic section\n\n' + ''.join(out) +
             f'\nend\n\nend {ns}\n')
 
 

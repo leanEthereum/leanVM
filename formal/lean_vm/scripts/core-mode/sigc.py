@@ -1,15 +1,14 @@
-"""Each function's contract (`Mode.Sig`'s fields past its entry, as a Lean literal): what its callers are told of
-it, the frame cells and heap facts it needs at entry and guarantees at return, as the heap certificates' inference
-(`callc.py`, `loopcc.py`) reads it, a contract its heap signature is inferred to meet. A contract is a target of the
-inference only: the kernel checks the certificates found (`heapOkC`), not the contracts.
+"""Writes `LeanVM/Guest/CoreMode/Sig/<group>.lean`, by groups of packs (`genfiles.pack_module`): each function's
+signature (`Fn.«k».csig : Mode.Sig`), what its callers are told of it: its entry, the frame cells and heap facts it
+needs at entry and guarantees at return; and the glue `LeanVM/Guest/CoreMode/GlueE/<group>.lean`: each function's
+entry pc (`Fn.«k».entry`), the only place the core route's data names it.
 
-Every function keeps its contract: given by hand in its rule file (`fn/<f>.py`'s `CONTRACTS`, written with
-`sigseed.py`'s literals), or else as written in `contracts.tsv` (a line `key<TAB>fields` per function). Its frame
-cells are the core IR's calling convention (`layout_ok`): the header cells `0`, `1`, then the parameters, a loop
-helper's own frame cell past its returned words (none), the returned words after the parameters. So a function's
-contract, and its callers' certificates, change only when its contract does. A function new to the guest, or one whose
-parameters or returned words changed, needs one in its rule file or `contracts.tsv`; without one, the script stops and
-names it.
+Every function keeps its signature: its contract, given by hand in its rule file (`fn/<f>.py`'s `CONTRACTS`, written
+with `sigseed.py`'s literals), or else as written (`CoreMode/Sig/`), which the core route's checks hold to
+its heap signature (`CoreMode.ownOk`, `fitB`), its frame cells checked against the frame layout (`compiled.fsig`). So a
+function's signature, and its callers' certificates, change only when its contract does. A function new to the guest,
+one whose frame layout changed, or one named by `--fresh` needs one in its rule file; without one there, the script
+stops and names it.
 
 usage (from formal/lean_vm): python3 -I scripts/core-mode/sigc.py [--check]  (`--check`: `contracts.tsv` lists the
 guest's functions, each contract of its layout; writes nothing either way)"""
@@ -70,12 +69,48 @@ def signatures():
     return out, kept
 
 
+def files(lits):
+    out = {}
+    D = C.code()
+    for p, names in sorted(C.packs().items()):
+        sec = '\n\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n'
+        body = [SIG_HEAD % ('LeanVM.Guest.CoreMode.Sig.«%s»' % p),
+                'public import LeanVM.Guest.Mode.Abs\npublic import LeanVM.Guest.CoreMode.GlueE.«%s»\n' % p, sec]
+        glue = [header('LeanVM.Guest.CoreMode.GlueE.«%s»' % p, 'The entry pc of each compiled function of the pack.'),
+                'namespace LeanVM.Guest\n\n@[expose] public section\n\n']
+        for n in sorted(names, key=lambda n: D['fns'][n]['ns']):
+            k = D['fns'][n]['ns']
+            body.append('noncomputable def Fn.«%s».csig : Mode.Sig :=\n  ⟨Fn.«%s».entry, %s⟩\n' % (k, k, lits[n]))
+            glue.append('abbrev Fn.«%s».entry : Nat := %d\n' % (k, D['fns'][n]['entry']))
+        body.append('\nend\n\nend LeanVM.Guest\n'); glue.append('\nend\n\nend LeanVM.Guest\n')
+        out[os.path.join(OUT, '%s.lean' % p)] = C.wrap(''.join(body))
+        out[os.path.join(GLUE, '%s.lean' % p)] = ''.join(glue)
+    out = genfiles.group_packs(out, GLUE, 'CoreMode.GlueE', header,
+                               'The entry pc of each compiled function of the packs.')
+    return genfiles.group_packs(out, OUT, 'CoreMode.Sig', lambda mod, _: SIG_HEAD % mod, '')
+
+
+def glue_g():
+    """`CoreMode/GlueG.lean`: the program's constants the core route's certificates name."""
+    return {os.path.join(ROOT, 'CoreMode', 'GlueG.lean'): (
+        header('LeanVM.Guest.CoreMode.GlueG', 'The program\'s constants the core route\'s certificates name.') +
+        'namespace LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n'
+        '/-- The jump table\'s first cell, `main`\'s frame size. -/\nabbrev jtLo : Nat := %d\n\n'
+        '/-- The jump table\'s end. -/\nabbrev jtHi : Nat := %d\n\n'
+        '/-- The halting pc, the program\'s last. -/\nabbrev haltPc : Nat := %d\n\n'
+        'end\n\nend LeanVM.Guest.CoreMode\n' % (C.code()['jt_lo'], C.code()['jt_hi'], C.code()['halt']))}
+
+
 def main(argv):
-    lits, kept = signatures()
-    extra = sorted(set(written()) - set(lits))
-    if extra:
-        raise SystemExit('sigc: contracts of no function of the guest: ' + ', '.join(extra))
-    print('contracts: %d functions (%d as written)' % (len(lits), kept))
+    fresh = set(argv[argv.index('--fresh') + 1].split(',')) if '--fresh' in argv else set()
+    lits, kept = signatures(fresh)
+    want = files(lits)
+    want.update(glue_g())
+    check = '--check' in argv
+    have = glob.glob(os.path.join(OUT, '*.lean')) + glob.glob(os.path.join(GLUE, '*.lean'))
+    stale = genfiles.sync(want, have, check)
+    genfiles.fail_if_stale(stale, check)
+    print('signatures: %d functions (%d kept as written), %d modules' % (len(lits), kept, len(want) // 2))
 
 
 if __name__ == '__main__':

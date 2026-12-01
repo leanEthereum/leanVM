@@ -42,14 +42,14 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 @[expose] public section
 
 /-- A function's code in a laid out program, on one memory: the layout, the function's entry and
-frame size, and the contracts of the functions it calls, by name. -/
+frame size, and the contracts of the functions it calls, by index. -/
 structure Site (κ : ℕ) where
   L : MemoryImage κ
   l : Layout
   pc0 : ℕ
   frame : ℕ
-  Pre : String → K → Prop
-  Post : String → K → Prop
+  Pre : FnId → K → Prop
+  Post : FnId → K → Prop
 
 variable {κ : ℕ} (Γ : Site κ) (fp : K)
 
@@ -57,7 +57,7 @@ variable {κ : ℕ} (Γ : Site κ) (fp : K)
 def Site.R (o : LOp) : OffsetInstruction := resolveOp Γ.l Γ.pc0 Γ.frame o
 
 /-- A function's entry. -/
-def Site.ent (f : String) : ℕ := Γ.l.entry.getD f 0
+def Site.ent (f : FnId) : ℕ := Γ.l.entry.getD f 0
 
 /-- The word of the pc of instruction `q` of the function. -/
 def Site.tgt (q : ℕ) : E := ofK (addressOfIndex (Γ.pc0 + q))
@@ -82,7 +82,7 @@ def OpSem (o : LOp) (pos : ℕ) (next : Prop) (kj : E → E → Prop) : Prop :=
 /-- What a taken call's jump to `(d, f)` gives: under the callee's entry in `d`, its
 precondition at the frame `f` names and the return registers `ret` there, its postcondition and
 `k`. -/
-def CallSem (callee : String) (ret : Option (Registers K)) (k : Prop) (d f : E) : Prop :=
+def CallSem (callee : FnId) (ret : Option (Registers K)) (k : Prop) (d f : E) : Prop :=
   d = ofK (addressOfIndex (Γ.ent callee)) → Γ.Pre callee (f.limb 0) →
     retRegs Γ.L (f.limb 0) = ret → Γ.Post callee (f.limb 0) ∧ k
 

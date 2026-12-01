@@ -37,7 +37,7 @@ theorem placeFn_inFrame : PlaceInFrameStmt := by
 
 /-- Every cell of its own frame an instruction of a scoped function's placed body names is below
 the frame size. -/
-theorem placeFn_ops_inFrame {loops : Loops} {sigs : SMap (ℕ × ℕ)} {t t' : Tables} {tf : TracedFn}
+theorem placeFn_ops_inFrame {loops : Loops} {sigs : FMap (ℕ × ℕ)} {t t' : Tables} {tf : TracedFn}
     {pf : Placed} (h : placeFn loops sigs t tf = .ok (pf, t')) (hs : Scoped tf) :
     OpsBelow pf.fn.frameSize (blockOps pf.fn.body 0) :=
   (placeFn_cells h (scoped_retShort hs)).2

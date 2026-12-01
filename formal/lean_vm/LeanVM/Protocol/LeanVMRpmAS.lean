@@ -47,7 +47,7 @@ open scoped ENNReal
 /-- **The agreement-set extractor is monotone in its permutation answers**: answers that extend
 the ones it returned an execution on give the same execution. -/
 theorem Protocol.EndToEnd.Sound.extractAS_mono (D : NearDecoder) {prog : LeanIsaProgram}
-    {input : PublicInput} {H : Bytes → Option Digest} {keys : List Bytes}
+    {input : PublicInput} {H : Bytes → Option Digest256} {keys : List Bytes}
     {F F' : KeccakState → Option KeccakState}
     {π : Proof} {t : Execution prog}
     (h : Protocol.EndToEnd.Sound.extractAS D prog input H keys F π = some t)
@@ -173,9 +173,9 @@ end Rpm
 /-- **Past `2^128` queries the bound of `KnowledgeSoundness` exceeds one**: its first term alone is
 above `2^128 · 2^-125 = 8`. -/
 theorem one_le_knowledgeSoundnessBound {Q : ℕ} (hQ : 2 ^ 128 < Q) :
-    1 ≤ (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-      5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 :=
-  le_add_right (Common.one_le_mul_inv_two_pow (le_add_right (by
+    1 ≤ knowledgeSoundnessBound Q := by
+  unfold knowledgeSoundnessBound
+  exact le_add_right (Common.one_le_mul_inv_two_pow (le_add_right (by
     exact_mod_cast (by norm_num : 2 ^ 125 ≤ 2 ^ 128).trans hQ.le)))
 
 /-- **Knowledge soundness holds for the agreement-set extractor** (in the random-permutation

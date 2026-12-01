@@ -141,7 +141,7 @@ theorem osHead_calls (c : OsCfg) : (osHead c).1.filterMap callVs = [] := by
 
 /-! ## Single calls -/
 
-theorem cvOf_call (f : String) (a r : List V) (σ : Val) : cvOf [.call f a r] σ = [(a ++ r).map σ] := rfl
+theorem cvOf_call (f : FnId) (a r : List V) (σ : Val) : cvOf [.call f a r] σ = [(a ++ r).map σ] := rfl
 
 /-- A run of values from `r`, read off its cells. -/
 theorem osRun_vals {σ : Val} {r n : ℕ} {rets : List E} (hl : rets.length = n)

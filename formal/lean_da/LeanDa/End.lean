@@ -16,7 +16,7 @@ The end statements of `Statement/LeanDa.lean` name no argument system.
   opening verifies (`verifyCell_openCell`, for any hash), and a matrix of codewords commits to its
   root and passes the membership test on every challenge (`membershipCheckOpt_of_mem_code`).
 * **Position binding** (`leanDa_positionBinding_rpm`): the game is the game with the hash oracle
-  (`posBindingGameH`, `LeanDa.HashOracle`), each hash call expanded into its permutation calls
+  (`posBindingGameH`, `LeanDa.SimWorld`), each hash call expanded into its permutation calls
   (`positionBindingGame_eq_expand`), so the bound is `leanDa_positionBinding_rpmH`'s
   (`LeanDa.PositionBinding`): a win is a collision of `H`.
 * **The membership test's soundness** (`leanDa_membershipSound_rpm`). The adversary, its root and
@@ -41,6 +41,10 @@ by the straight-line argument built on his framework and games.
 open OracleComp OracleSpec Common Common.SeedDuplex PqDas
 open Common.Duplex (GSpec hP gaP)
 open scoped ENNReal
+
+-- `QueryCostAtMost` stays folded: unfolded, the elaborator compares two bounds by walking the free
+-- monad of the computation they bound.
+attribute [local irreducible] QueryCostAtMost
 
 namespace LeanDa
 
@@ -69,7 +73,7 @@ theorem leanDa_complete : LeanDaComplete := by
 
 The statement's games query coins, `π` and `π⁻¹` and hash with Keccak-256 over `π`
 (`Common.keccak256OverPermutation`); the proofs hold them with a Keccak-256 oracle
-(`LeanDa.HashOracle`), each hash call expanded into its permutation calls (`Common.expand`), with
+(`LeanDa.SimWorld`), each hash call expanded into its permutation calls (`Common.expand`), with
 the same distribution (`Common.runK_expand`) and the same number of permutation calls
 (`Common.isWeightBound_expand_iff`). -/
 
@@ -107,7 +111,7 @@ def trivialArgument (r : ℕ) : ArgumentRpmH r Unit Unit where
 
 /-- A position-binding adversary's output with its digests as bytes, the commitment's proof empty. -/
 def positionBindingOutBytes {r : ℕ}
-    (out : LeanVM.Protocol.Digest × Fin (r * 128) × Cell × CellOpening × Cell × CellOpening) :
+    (out : LeanVM.Protocol.Digest256 × Fin (r * 128) × Cell × CellOpening × Cell × CellOpening) :
     (Common.DigestBytes × Unit) × Fin (r * 128) × Cell × ByteOpening × Cell × ByteOpening :=
   ((out.1.toBytes, ()), out.2.1, out.2.2.1, out.2.2.2.1.toBytes, out.2.2.2.2.1,
     out.2.2.2.2.2.toBytes)

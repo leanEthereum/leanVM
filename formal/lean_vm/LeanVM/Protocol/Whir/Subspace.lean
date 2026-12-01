@@ -36,7 +36,7 @@ lemma is its Lemma `lem:subspace`, parts (i) and (ii) proved here; its first sen
   in `K[X]` (`vanishing_comp_add`), so `W_i` is additive on `K` (`vanishingAt_add`).
 * `normVanishing i` is `Ŵ_i = W_i / W_i(e_i)`, with `Ŵ_i(e_i) = 1` (`normVanishingAt_basisVec`),
   degree `2^i` for `i < 64` (`natDegree_normVanishing`), additive, and `Ŵ_0 = X`
-  (`normVanishingAt_zero`, `Complete/MulX.lean`).
+  (`normVanishingAt_zero`, `Complete/Rounds.lean`).
 
 ## Wrong readings excluded
 

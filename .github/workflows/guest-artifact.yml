@@ -42,7 +42,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: formal/lean_vm/scripts/guest-export
+          workspaces: formal/lean_vm/scripts
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # The compiler's build (its C compiled by clang beside the Lean modules) exceeds the runner's memory at
       # its peak; the swap goes on the runner's scratch disk, as in lean.yml.

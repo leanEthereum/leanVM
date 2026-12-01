@@ -43,7 +43,7 @@ def RHint.selSize? (j : ℕ) : RHint → Option ℕ
   | .allocSel _ _ sizes => sizes[j]?
   | _ => none
 
-theorem resolveHint_allocFrameSel (l : Layout) (S ptr sel : Cell) (callees : List String)
+theorem resolveHint_allocFrameSel (l : Layout) (S ptr sel : Cell) (callees : List FnId)
     (j : ℕ) :
     (resolveHint l S (.allocFrameSel ptr sel callees)).selSize? j =
       callees[j]?.map (l.frame.getD · 0) := by
@@ -51,7 +51,7 @@ theorem resolveHint_allocFrameSel (l : Layout) (S ptr sel : Cell) (callees : Lis
 
 /-- A dispatch's first instruction carries the hints before it and the selected allocation of
 its shared frame, read from the selector's own cell `x`. -/
-theorem emitDispatch_hints (pos : Nat) (hints : List LHint) (callees : List String)
+theorem emitDispatch_hints (pos : Nat) (hints : List LHint) (callees : List FnId)
     (nfp joinCell x entry one : Cell) (first : Nat) (args rets : List Cell) :
     (emitDispatch pos hints callees nfp joinCell x entry one first args rets).head?.map
         (·.hints) = some (hints ++ [.allocFrameSel nfp x callees]) := by
@@ -63,7 +63,7 @@ theorem emitDispatch_hints (pos : Nat) (hints : List LHint) (callees : List Stri
 /-- The honest dispatch from callee `i`: the call of callee `i + j`, the first whose index's
 power is the selector's word. -/
 theorem pick_fall {σ : Val} {x : V} {args rets : List V} :
-    ∀ {i : ℕ} {fs : List String} {es : List Ev}, pick σ x args rets i fs = .fall es →
+    ∀ {i : ℕ} {fs : List FnId} {es : List Ev}, pick σ x args rets i fs = .fall es →
       ∃ (j : ℕ) (h : j < fs.length), es = [.call fs[j] args rets] ∧
         σ x = ofK (addressOfIndex (i + j)) ∧ ∀ k < j, σ x ≠ ofK (addressOfIndex (i + k))
   | _, [], _, h => by simp [pick] at h
@@ -86,7 +86,7 @@ theorem pick_fall {σ : Val} {x : V} {args rets : List V} :
 /-- **A dispatch's hint reserves its selected callee's frame**: when the honest evaluation's
 dispatch on `x` enters `f`, at every exponent `k` below the order of `g` with `σ x = g^k`, the
 resolved hint reserves `f`'s frame in the layout. -/
-theorem allocSel_reserves {σ : Val} {x : V} {args rets : List V} {fs : List String} {f : String}
+theorem allocSel_reserves {σ : Val} {x : V} {args rets : List V} {fs : List FnId} {f : FnId}
     (hp : pick σ x args rets 0 fs = .fall [.call f args rets]) (l : Layout) (S ptr sel : Cell)
     {k : ℕ} (hk : σ x = ofK (addressOfIndex k)) (hkb : k < 2 ^ 64 - 1) :
     (resolveHint l S (.allocFrameSel ptr sel fs)).selSize? k = some (l.frame.getD f 0) := by
@@ -116,8 +116,8 @@ call**: at the layout assembly resolves hints with (`World.layout`), when the ho
 `x` enters `f`, a function of the program, the selected allocation reserves `World.fsB f` cells,
 the frame size `World.honestB` places that call instance at. -/
 theorem allocSel_fsB {κ₀ : ℕ} (W : World κ₀) {σ : Val} {x : V} {args rets : List V}
-    {fs : List String} {f : String} (hp : pick σ x args rets 0 fs = .fall [.call f args rets])
-    (hf : ∃ tf ∈ W.p, tf.core.name = f)
+    {fs : List FnId} {f : FnId} (hp : pick σ x args rets 0 fs = .fall [.call f args rets])
+    (hf : ∃ tf ∈ W.p, tf.core.id = f)
     (S ptr sel : Cell) {k : ℕ} (hk : σ x = ofK (addressOfIndex k)) (hkb : k < 2 ^ 64 - 1) :
     (resolveHint W.layout S (.allocFrameSel ptr sel fs)).selSize? k = some (W.fsB f) := by
   rw [fsB_of_find hf]

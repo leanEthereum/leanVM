@@ -65,9 +65,9 @@ theorem lowerPlaced_ok {p : List TracedFn} {r : List Placed × Array KVal}
       rw [← e]
       exact hp
 
-theorem hoistFns_mem {sigs : SMap (ℕ × ℕ)} :
+theorem hoistFns_mem {sigs : FMap (ℕ × ℕ)} :
     ∀ {pfs : List PFn} {fns : List Lowered}, hoistFns sigs pfs = .ok fns → ∀ pf ∈ pfs,
-      ∃ l ∈ fns, hoistFn (((sigs[pf.name]?).map (·.1)).getD 0) pf = .ok l
+      ∃ l ∈ fns, hoistFn (((sigs[pf.id]?).map (·.1)).getD 0) pf = .ok l
   | [], _, _, _, hpf => absurd hpf (by simp)
   | q :: pfs, fns, h, pf, hpf => by
       unfold hoistFns at h
@@ -88,7 +88,7 @@ theorem hoistFns_mem {sigs : SMap (ℕ × ℕ)} :
 theorem opsKey_with {m m' : Lowered} (h : opsKey m = opsKey m') (S : ℕ) :
     opsKey { m with frameSize := S } = opsKey { m' with frameSize := S } := by
   simp only [opsKey, Prod.mk.injEq] at h ⊢
-  exact ⟨h.1, h.2.1, trivial⟩
+  exact ⟨h.1, h.2.1, h.2.2.1, trivial⟩
 
 theorem withTables_opsKey {fs gs : List Lowered} (h : fs.map opsKey = gs.map opsKey)
     (slots : Array KVal) :
@@ -105,7 +105,7 @@ theorem withTables_opsKey {fs gs : List Lowered} (h : fs.map opsKey = gs.map ops
     | cons m' ms' =>
       simp only [List.map_cons, List.cons.injEq] at h
       obtain ⟨h1, h2⟩ := h
-      have hfr : m.frameSize = m'.frameSize := congrArg (·.2.2) h1
+      have hfr : m.frameSize = m'.frameSize := congrArg (·.2.2.2) h1
       dsimp only [withTables]
       split
       · exact ⟨by simp only [List.map_cons, h1, h2], hfr⟩
@@ -123,7 +123,7 @@ theorem foldl_layoutStep_opsKey : ∀ {fs gs : List Lowered}, fs.map opsKey = gs
       have hs : layoutStep x f = layoutStep x g := by
         have h1 := h.1
         simp only [opsKey, Prod.mk.injEq] at h1
-        obtain ⟨hn, hc, hfr⟩ := h1
+        obtain ⟨hn, -, hc, hfr⟩ := h1
         have hsz : f.code.size = g.code.size := by simpa using congrArg Array.size hc
         simp only [layoutStep, hn, hfr, hsz]
       rw [List.foldl_cons, List.foldl_cons, hs, foldl_layoutStep_opsKey h.2]
@@ -133,14 +133,14 @@ theorem layout_opsKey {fs gs : List Lowered} (h : fs.map opsKey = gs.map opsKey)
   rw [layout_eq, layout_eq, foldl_layoutStep_opsKey h]
 
 theorem names_of_opsKey {fs gs : List Lowered} (h : fs.map opsKey = gs.map opsKey) :
-    fs.map (·.name) = gs.map (·.name) := by
-  have e : ∀ l : List Lowered, l.map (·.name) = (l.map opsKey).map (·.1) := fun l => by
+    fs.map (·.id) = gs.map (·.id) := by
+  have e : ∀ l : List Lowered, l.map (·.id) = (l.map opsKey).map (·.1) := fun l => by
     rw [List.map_map]; rfl
   rw [e, h, ← e]
 
 /-- A function of the lowered program is one of the laid out program, its frame aside. -/
 theorem withTables_mem {fns : List Lowered} (slots : Array KVal) {l : Lowered} (hl : l ∈ fns) :
-    ∃ S, (⟨l.name, l.code, S⟩ : Lowered) ∈ (withTables fns slots).1 := by
+    ∃ S, (⟨l.id, l.name, l.code, S⟩ : Lowered) ∈ (withTables fns slots).1 := by
   cases fns with
   | nil => simp at hl
   | cons m rest =>
@@ -489,7 +489,7 @@ theorem hint_table : HintTableStmt := by
       (layout Hs (withTables fns' W.slots).2).2 Hs := by
     rw [ha, assemble_def, hHs]
   have hWc : W.Compiled := ⟨hl, by rw [← (compileTraced_program hp hWp hl).1]; exact hs⟩
-  have hnd : (Hs.map (·.name)).Nodup := by
+  have hnd : (Hs.map (·.id)).Nodup := by
     rw [names_of_opsKey hwt.1]
     exact World.nodup hWc
   have hgt : totalSize Hs < 2 ^ W.logSize := by
@@ -556,7 +556,7 @@ theorem hint_table : HintTableStmt := by
     obtain ⟨l, hlm, hlh⟩ := hoistFns_mem hho pf.fn (List.mem_map_of_mem hpm)
     rw [hpn] at hlh
     refine ⟨l, hlh, fun i hi => ?_⟩
-    have hln : l.name = tf.core.name := by
+    have hln : l.id = tf.core.id := by
       rw [← hpn]
       exact congrArg (·.1) (hoistFn_ops hlh)
     obtain ⟨S, hSm⟩ := withTables_mem W.slots hlm
@@ -566,10 +566,10 @@ theorem hint_table : HintTableStmt := by
     have hfr := layout_frame (withTables fns' W.slots).2 hnd hsp
     rw [hLd] at hent hfr
     dsimp only at hent hfr
-    have hWent : W.ent tf.core.name = totalSize preH := by
+    have hWent : W.ent tf.core.id = totalSize preH := by
       rw [World.ent, hWl, KMap.getD_eq_getD_getElem?, ← hln, hent]
       rfl
-    have hWfr : W.layout.frame.getD tf.core.name 0 = S := by
+    have hWfr : W.layout.frame.getD tf.core.id 0 = S := by
       rw [hWl, KMap.getD_eq_getD_getElem?, ← hln, hfr]
       rfl
     rw [hWent, hWfr, ← hWl]

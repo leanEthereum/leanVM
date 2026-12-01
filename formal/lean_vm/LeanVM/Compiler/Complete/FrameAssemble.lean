@@ -57,7 +57,7 @@ theorem tmpsArms_mem {a : List Stmt} : ∀ {arms : List (List Stmt)}, a ∈ arms
       · exact Or.inl ht
       · exact Or.inr (tmpsArms_mem hb t ht)
 
-theorem callsA_mem {a : List Stmt} {f : String} : ∀ {arms : List (List Stmt)}, a ∈ arms →
+theorem callsA_mem {a : List Stmt} {f : FnId} : ∀ {arms : List (List Stmt)}, a ∈ arms →
     callsL f a = true → callsA f arms = true
   | [], ha, _ => by cases ha
   | b :: bs, ha, hf => by
@@ -116,7 +116,7 @@ theorem inBody_tmps {s : Stmt} {rest : List Stmt} (h : InBody body (s :: rest)) 
   (inBody_sub h).2.1 t (by simp only [Stmt.tmpsList, List.mem_append]; exact Or.inl ht)
 
 /-- A statement of a block of a body calls by `call` or `dispatch` only what the body does. -/
-theorem inBody_calls {s : Stmt} {rest : List Stmt} (h : InBody body (s :: rest)) (f : String)
+theorem inBody_calls {s : Stmt} {rest : List Stmt} (h : InBody body (s :: rest)) (f : FnId)
     (hf : callsS f s = true) : callsL f body = true :=
   (inBody_sub h).2.2 f (by simp [callsL, hf])
 
@@ -138,7 +138,7 @@ theorem instK_ok (hW : W.Compiled) (htf : tf ∈ W.p) (hpa : World.PlacedAs W tf
 theorem opOK_K (hW : W.Compiled) (htf : tf ∈ W.p) (hpa : World.PlacedAs W tf pf) (hsc : Scoped tf)
     (hta : TmpsApart tf pf) {vs : List V} (hw : walk σ tf.core.body = .ret es vs)
     (hrd : ∃ rd, (instOf W tf pf fp hdr σ es).Rd rd) :
-    OpOK (World.cplSite W tf.core.name) (instK W tf pf fp hdr σ es kfps)
+    OpOK (World.cplSite W tf.core.id) (instK W tf pf fp hdr σ es kfps)
       (agK W tf pf fp hdr es kfps (instK W tf pf fp hdr σ es kfps)) (calls es) :=
   opOK_of hW htf hpa hsc hta hw (instOf_ok hW htf hpa hta hrd) kfps
 
@@ -153,9 +153,9 @@ theorem agKids_K : AgKids (ctxOf (loopTable W.p) (sigTable W.p) tf) (instK W tf 
   exact ⟨h0, h1, h2, h3, fun ht k hk' => hA.2.2.1 i c kfp hc hk ht k hk',
     hA.2.1.kcs c (List.mem_of_getElem? hc)⟩
 
-theorem hent_K (hW : W.Compiled) (g : String) :
-    kwOf (World.cplSite W tf.core.name) (.entry g) =
-      ofK (addressOfIndex ((World.cplSite W tf.core.name).ent g)) := by
+theorem hent_K (hW : W.Compiled) (g : FnId) :
+    kwOf (World.cplSite W tf.core.id) (.entry g) =
+      ofK (addressOfIndex ((World.cplSite W tf.core.id).ent g)) := by
   have hp : W.layout.PowOk := layout_gpow _ _
   have hlt : W.ent g < u128Bound := by
     have := World.ent_lt hW g
@@ -165,14 +165,14 @@ theorem hent_K (hW : W.Compiled) (g : String) :
 
 theorem hlocB_K (hW : W.Compiled) (htf : tf ∈ W.p) (hpa : World.PlacedAs W tf pf) (q : ℕ)
     (hq : q ≤ (instK W tf pf fp hdr σ es kfps).ops.length) :
-    kwOf (World.cplSite W tf.core.name) (.local q) = (World.cplSite W tf.core.name).tgt q := by
+    kwOf (World.cplSite W tf.core.id) (.local q) = (World.cplSite W tf.core.id).tgt q := by
   obtain ⟨pre, post, f, hat⟩ := fnAt_of_placedAs hW htf hpa
   obtain ⟨hent, hfit, hsize⟩ := hat.entry hW
   have h30 := W.logSize_le
   have hlen : (instK W tf pf fp hdr σ es kfps).ops.length = blockSize pf.fn.body :=
     blockOps_length _ _
   have hp : W.layout.PowOk := layout_gpow _ _
-  have hlt : W.ent tf.core.name + q < u128Bound := by
+  have hlt : W.ent tf.core.id + q < u128Bound := by
     rw [hlen] at hq
     unfold u128Bound
     omega
@@ -190,11 +190,11 @@ variable {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed} {fp : ℕ
 /-- **The straight-line and call statements of a scoped function's body, at the walk's
 instance**. -/
 theorem flatW_K (hW : W.Compiled) (htf : tf ∈ W.p) (hsc : Scoped tf) (hpa : World.PlacedAs W tf pf)
-    (hta : TmpsApart tf pf) (hns : NoSelfCall tf) (hfp : tf.core.name = "main" → fp = 0)
+    (hta : TmpsApart tf pf) (hns : NoSelfCall tf) (hfp : tf.core.id = 1 → fp = 0)
     (hw : walk σ tf.core.body = .ret es vs)
     (ha : ∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (fp + (cellP pf.locs q.2).getD 0)))
     (hrd : ∃ rd, (instOf W tf pf fp hdr σ es).Rd rd) :
-    FlatW (World.cplSite W tf.core.name)
+    FlatW (World.cplSite W tf.core.id)
       (agK W tf pf fp hdr es kfps (instK W tf pf fp hdr σ es kfps)) (calls es)
       (ctxOf (loopTable W.p) (sigTable W.p) tf) (instK W tf pf fp hdr σ es kfps)
       (InBody tf.core.body) := by
@@ -208,7 +208,7 @@ theorem flatW_K (hW : W.Compiled) (htf : tf ∈ W.p) (hsc : Scoped tf) (hpa : Wo
     fun _ h => h
   have hnt : ∀ v ∈ Stmt.usesList tf.core.body, v ∉ (instK W tf pf fp hdr σ es kfps).tmps :=
     fun v hv ht => (hfresh.2 v ht).1 hv
-  have hnoself : callsL tf.core.name tf.core.body = false := by
+  have hnoself : callsL tf.core.id tf.core.body = false := by
     unfold NoSelfCall noSelfCallB at hns
     simpa using hns
   intro s rest tl hin hite hmatch hcif
@@ -249,7 +249,7 @@ theorem flatW_K (hW : W.Compiled) (htf : tf ∈ W.p) (hsc : Scoped tf) (hpa : Wo
       refine stmtW_call poolKeepStmt hok hI agOwn_K agKids_K (fun _ => rfl) (hent_K hW) ?_
         (fun v hv => hnt v (hus v (by simpa [Stmt.uses] using hv)))
       intro hf
-      have := inBody_calls hin tf.core.name (by simp [callsS, hf, ctxOf])
+      have := inBody_calls hin tf.core.id (by simp [callsS, hf, ctxOf])
       rw [hnoself] at this
       cases this
   | callIf c f args =>
@@ -260,7 +260,7 @@ theorem flatW_K (hW : W.Compiled) (htf : tf ∈ W.p) (hsc : Scoped tf) (hpa : Wo
         (fun q hq => hlocB_K hW htf hpa q hq) ?_
         (fun v hv => hnt v (hus v (by simpa [Stmt.uses] using hv)))
       intro g hg hgn
-      have := inBody_calls hin tf.core.name (by
+      have := inBody_calls hin tf.core.id (by
         simp only [callsS]
         rw [List.contains_iff_mem]
         rw [hgn] at hg
@@ -280,7 +280,7 @@ def AtBody (P : ∀ {κ₀ : ℕ}, World κ₀ → TracedFn → Placed → ℕ �
     List ℕ → Prop) : Prop :=
   ∀ {κ₀ : ℕ} (W : World κ₀), W.Compiled → ∀ tf ∈ W.p, Scoped tf → ∀ pf, World.PlacedAs W tf pf →
   TmpsApart tf pf → NoSelfCall tf →
-  ∀ (fp : ℕ), (tf.core.name = "main" → fp = 0) → ∀ (kfps : List ℕ) (hdr : E × E) (σ : Val)
+  ∀ (fp : ℕ), (tf.core.id = 1 → fp = 0) → ∀ (kfps : List ℕ) (hdr : E × E) (σ : Val)
     (es : List Ev) (vs : List V), walk σ tf.core.body = .ret es vs →
     (∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (fp + (cellP pf.locs q.2).getD 0))) →
     (∃ rd, (instOf W tf pf fp hdr σ es).Rd rd) → P W tf pf fp hdr σ es kfps
@@ -292,13 +292,13 @@ def FaBody : Prop := AtBody fun W tf pf fp hdr σ es kfps =>
 
 /-- **A body's self `callIf`s** (owed: `selfW_of`, once its loop premise is under `PremW`). -/
 def SelfBody : Prop := AtBody fun W tf pf fp hdr σ es kfps =>
-  SelfW (World.cplSite W tf.core.name) (agK W tf pf fp hdr es kfps (instK W tf pf fp hdr σ es kfps))
+  SelfW (World.cplSite W tf.core.id) (agK W tf pf fp hdr es kfps (instK W tf pf fp hdr σ es kfps))
     (calls es) (ctxOf (loopTable W.p) (sigTable W.p) tf) (instK W tf pf fp hdr σ es kfps)
     (InBody tf.core.body)
 
 /-- **A body's `match`es and chains** (owed: `MatchW`). -/
 def MatchBody : Prop := AtBody fun W tf pf fp hdr σ es kfps =>
-  MatchW (World.cplSite W tf.core.name) (agK W tf pf fp hdr es kfps (instK W tf pf fp hdr σ es kfps))
+  MatchW (World.cplSite W tf.core.id) (agK W tf pf fp hdr es kfps (instK W tf pf fp hdr σ es kfps))
     (calls es) (ctxOf (loopTable W.p) (sigTable W.p) tf) (instK W tf pf fp hdr σ es kfps)
     (InBody tf.core.body)
 
@@ -358,7 +358,7 @@ def AFaBody : Prop := AtBody fun W tf pf fp hdr σ es kfps =>
 
 /-- **A body's chains of `match`es** (owed: `ChainHeadW`). -/
 def ChainBody : Prop := AtBody fun W tf pf fp hdr σ es kfps =>
-  ChainHeadW (Γ := World.cplSite W tf.core.name)
+  ChainHeadW (Γ := World.cplSite W tf.core.id)
     (Ag := agK W tf pf fp hdr es kfps (instK W tf pf fp hdr σ es kfps)) (cl := calls es)
     (ctx := ctxOf (loopTable W.p) (sigTable W.p) tf) (I := instK W tf pf fp hdr σ es kfps)
     (InBody tf.core.body)

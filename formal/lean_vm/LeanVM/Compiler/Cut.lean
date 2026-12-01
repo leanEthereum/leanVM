@@ -184,7 +184,7 @@ def traceRest (tf : TracedFn) (k : Nat) : List Event := tf.trace.toList.drop k
 
 /-- The context of a function whose trace has `N` events: its length written out, so that a check
 from a cut reads no trace's length. -/
-theorem ctxOf_fuel {loops : Loops} {sigs : SMap (Nat × Nat)} {tf : TracedFn} {N : Nat}
+theorem ctxOf_fuel {loops : Loops} {sigs : FMap (Nat × Nat)} {tf : TracedFn} {N : Nat}
     (h : tf.trace.size = N) : ctxOf loops sigs tf = { ctxOf loops sigs tf with fuel := N } := by
   rw [← h]
   rfl
@@ -208,11 +208,11 @@ def NMap.insertAll {α : Type} (m : NMap α) (l : List (Nat × α)) : NMap α :=
 
 /-- The placed function and the jump tables a function's walk ending in `st` gives. -/
 def placedOf (tf : TracedFn) (st : St) : Placed × Tables :=
-  (⟨{ name := tf.core.name, body := st.out.toList, frameSize := st.next }, st.locs⟩, st.tables)
+  (⟨{ id := tf.core.id, name := tf.name, body := st.out.toList, frameSize := st.next }, st.locs⟩, st.tables)
 
 /-- The checks `placeFn` makes of a function besides its walk, the walk ending in `st`. -/
 def fnPreOk (loops : Loops) (tf : TracedFn) (st : St) : Bool :=
-  !((loops[tf.core.name]?).any (·.registered) && (sigOf tf).2 != 0) &&
+  !((loops[tf.core.id]?).any (·.registered) && (sigOf tf).2 != 0) &&
     (match tf.core.body.getLast? with
       | some (.ret _) => true
       | _ => false) &&
@@ -259,8 +259,8 @@ def cutHeadOk (t : Tables) (tf : TracedFn) (o : FnOut) (pc0 : Nat) (cf : Compile
     (pf : Placed) (t' : Tables) : Bool :=
   t'.len == o.len && t'.shared.length == o.shared.length + t.shared.length &&
     decide (t'.shared.take o.shared.length = o.shared) &&
-    allPairs fillIs (blockFills pf.fn.name pf.fn.body 0) o.fills &&
-    pf.fn.frameSize == o.frame && blockSize pf.fn.body == o.size && decide (cf.name = tf.core.name) &&
+    allPairs fillIs (blockFills pf.fn.id pf.fn.body 0) o.fills &&
+    pf.fn.frameSize == o.frame && blockSize pf.fn.body == o.size && decide (cf.name = tf.name) &&
     cf.entryPc == pc0 && cf.instructionCount == o.size &&
     cf.chunks.length == (o.size + chunkSize - 1) / chunkSize
 

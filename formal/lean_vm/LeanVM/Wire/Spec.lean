@@ -14,7 +14,7 @@ public import LeanVM.Wire.Encoding
 # The wire encoding: definitions and statements for the proofs
 
 The decoding `Proof.fromBytes π` (`LeanVM.Wire.Encoding`) hashes with
-`keccak256With π`; `fromBytesWithHash H` is the same with any hash `H : Bytes → m Digest`
+`keccak256With π`; `fromBytesWithHash H` is the same with any hash `H : Bytes → m Digest256`
 (`fromBytes_eq_withHash`), the form the proofs reason in (as `LeanVM.Protocol.WithHash` is for the
 verifier). The encoding `Proof.toBytes` (`LeanVM.Wire.Encoding`) hashes nothing.
 
@@ -41,12 +41,12 @@ open LeanVM.Protocol.Compile
 
 section WithHash
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
 
 /-- `climbLevel` with the hash `H`. -/
-def climbLevelWithHash (nodes carried : List (ℕ × Digest)) :
-    m (List (ℕ × Digest) × List (ℕ × Digest)) := do
-  let siblingOf (node : ℕ) : Digest :=
+def climbLevelWithHash (nodes carried : List (ℕ × Digest256)) :
+    m (List (ℕ × Digest256) × List (ℕ × Digest256)) := do
+  let siblingOf (node : ℕ) : Digest256 :=
     ((nodes.lookup (node ^^^ 1)).orElse fun _ ↦ carried.lookup node).getD default
   let firstChildren := nodes.filter fun (node, _) ↦ node % 2 = 0 ∨ (node ^^^ 1) ∉ nodes.map (·.1)
   let parents ← firstChildren.mapM fun (node, digest) ↦ do
@@ -57,8 +57,8 @@ def climbLevelWithHash (nodes carried : List (ℕ × Digest)) :
   pure (nodes.map fun (node, _) ↦ (node, siblingOf node), parents)
 
 /-- `climbLevels` with the hash `H`. -/
-def climbLevelsWithHash : List (List (ℕ × Digest)) → List (ℕ × Digest) →
-    m (List (List (ℕ × Digest)))
+def climbLevelsWithHash : List (List (ℕ × Digest256)) → List (ℕ × Digest256) →
+    m (List (List (ℕ × Digest256)))
   | [], _ => pure []
   | carried :: above, nodes => do
     let (siblings, parents) ← climbLevelWithHash H nodes carried
@@ -105,7 +105,7 @@ def prunePhase (paths : List Opening) : PrunedPhase :=
 
 /-- The digest a path climbs to at level `level` with the hash `h`: its leaf's at level `0`, then
 each parent of the node and the sibling, the position's bit choosing the side. -/
-def climbTo (h : Bytes → Digest) (path : Opening) : ℕ → Digest
+def climbTo (h : Bytes → Digest256) (path : Opening) : ℕ → Digest256
   | 0 => h (path.leaf.flatMap K.toBytes)
   | level + 1 =>
     let node := climbTo h path level
@@ -115,7 +115,7 @@ def climbTo (h : Bytes → Digest) (path : Opening) : ℕ → Digest
 
 /-- **A phase one Merkle tree over `h` opens**, within the decoding's bounds (see the module
 docstring). -/
-structure PhaseDecodable (h : Bytes → Digest) (paths : List Opening) (height leafWords : ℕ) :
+structure PhaseDecodable (h : Bytes → Digest256) (paths : List Opening) (height leafWords : ℕ) :
     Prop where
   nonempty : paths ≠ []
   queries_le : paths.length ≤ wireMaxQueries
@@ -133,23 +133,23 @@ structure PhaseDecodable (h : Bytes → Digest) (paths : List Opening) (height l
 
 /-- **A proof that survives its encoding** with the hash `h`: at most `wireMaxPhases` phases, each
 one a Merkle tree over `h` opens, and fewer than `2 ^ 32` stream elements. -/
-structure WireDecodable (h : Bytes → Digest) (proof : Proof) : Prop where
+structure WireDecodable (h : Bytes → Digest256) (proof : Proof) : Prop where
   stream_lt : proof.stream.length < 2 ^ 32
   phases_le : proof.openings.length ≤ wireMaxPhases
   phases : ∀ phase ∈ proof.openings, ∃ height leafWords, PhaseDecodable h phase height leafWords
 
 /-! ## The statements the wire modules prove -/
 
-/-- **The round trip** (`LeanVM.Wire.RoundTrip`): a proof that survives its encoding with `h`
+/-- **The round trip** (`LeanVM.Wire.OneEncoding`): a proof that survives its encoding with `h`
 decodes from it, with the hash `h`. -/
 def RoundTripStatement : Prop :=
-  ∀ (h : Bytes → Digest) (proof : Proof), WireDecodable h proof →
+  ∀ (h : Bytes → Digest256) (proof : Proof), WireDecodable h proof →
     fromBytesWithHash (m := Id) h proof.toBytes = some proof
 
 /-- **One encoding** (`LeanVM.Wire.OneEncoding`): bytes that decode, with any hash, to a proof are
 that proof's encoding. -/
 def OneEncodingStatement : Prop :=
-  ∀ (h : Bytes → Digest) (bytes : Bytes) (proof : Proof),
+  ∀ (h : Bytes → Digest256) (bytes : Bytes) (proof : Proof),
     fromBytesWithHash (m := Id) h bytes = some proof → proof.toBytes = bytes
 
 end LeanVM.Wire

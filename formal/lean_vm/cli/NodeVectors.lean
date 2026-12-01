@@ -1,4 +1,5 @@
 import LeanVM.Guest.Bytecode
+import LeanVM.Cli.FastBytecode
 import LeanVM.Facts.DaWith
 import LeanVMTests.Guest.Manifest
 import LeanVMTests.Spec.NodeVectors
@@ -9,8 +10,8 @@ import LeanVMTests.Spec.NodeVectors
 `lake exe node-vectors` checks what is slow in the interpreter, of the data
 `scripts/guest-export` writes from the deployed Rust:
 
-* the seed of the node vectors (`NodeVectors.seed`) and the guest's Fiat-Shamir IV the Rust
-  reports (`Manifest.fsSeed`, `fs_seed`) are `deployedSeed guestProgram`, the Keccak-256 IV of the assembled
+* the IV of the node vectors (`NodeVectors.iv`) and the guest's Fiat-Shamir IV the Rust
+  reports (`Manifest.fiatShamirIv`, `fiat_shamir_iv`) are `deployedIv guestProgram`, the Keccak-256 IV of the assembled
   guest's `2^23` bytecode words: so the Lean `guestProgram` is the bytecode the Rust proves, every
   instruction (it is evaluated as `guestArray`, the same program, `guestArray_eq`);
 * the DA root's membership challenge is the Rust's (`LeanVM.Da.membershipChallengeOf`).
@@ -21,22 +22,23 @@ passes.
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Node LeanVM.Guest LeanVMTests
 
-/-- The guest's seed, evaluated once. -/
-def guestSeed : Digest := deployedSeed guestArray
+/-- The guest's IV, evaluated once: `deployedIv guestArray` unfolded, so that its bytecode words
+compile as `LeanVM.Cli.FastBytecode` restates them. -/
+def guestIv : Digest256 := LeanVM.Protocol.Verifier.fiatShamirIv (LeanVM.bytecodeWords guestArray)
 
-example : guestSeed = deployedSeed guestProgram := by rw [guestSeed, guestArray_eq]
+example : guestIv = deployedIv guestProgram := by rw [guestIv, guestArray_eq]
 
-/-- `Manifest.fsSeed`, two cells, as a digest. -/
-def manifestSeed : Option Digest :=
-  match Guest.Manifest.fsSeed with
+/-- `Manifest.fiatShamirIv`, two cells, as a digest. -/
+def manifestIv : Option Digest256 :=
+  match Guest.Manifest.fiatShamirIv with
   | [(a0, a1), (b0, b1)] =>
       some #v[UInt64.ofNat a0, UInt64.ofNat a1, UInt64.ofNat b0, UInt64.ofNat b1]
   | _ => none
 
 /-- The checks, each by name. -/
 def checks : List (String × (Unit → Bool)) := [
-  ("seed: the vectors' seed is deployedSeed guestProgram", fun _ ↦ guestSeed == Spec.NodeVectors.seed),
-  ("seed: the manifest's fs_seed is deployedSeed guestProgram", fun _ ↦ manifestSeed == some guestSeed),
+  ("iv: the vectors' iv is deployedIv guestProgram", fun _ ↦ guestIv == Spec.NodeVectors.iv),
+  ("iv: the manifest's fiat_shamir_iv is deployedIv guestProgram", fun _ ↦ manifestIv == some guestIv),
   ("membershipChallenge: the DA root's membership challenge is the Rust's", fun _ ↦
     let c := Spec.NodeVectors.daClaim
     LeanVM.Da.membershipChallengeOf c.daRoot == c.membershipChallenge)]

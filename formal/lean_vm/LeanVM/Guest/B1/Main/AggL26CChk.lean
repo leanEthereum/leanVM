@@ -69,7 +69,7 @@ noncomputable def l26COk : Bool :=
 
 set_option maxRecDepth 100000 in
 theorem l26_shape : loopShapeF (coreProgram.getD idx% «aggregate_claims_loop1» default)
-    name% «aggregate_claims_loop1» = true ∧
+    fn_idx% «aggregate_claims_loop1» = true ∧
     (coreProgram.getD idx% «aggregate_claims_loop1» default).params.length = 7 := by decide +kernel
 
 set_option maxRecDepth 100000 in
@@ -124,7 +124,7 @@ noncomputable def l27COk : Bool :=
 
 set_option maxRecDepth 100000 in
 theorem l27_shape : loopShapeF (coreProgram.getD idx% «aggregate_claims_loop2» default)
-    name% «aggregate_claims_loop2» = true ∧
+    fn_idx% «aggregate_claims_loop2» = true ∧
     (coreProgram.getD idx% «aggregate_claims_loop2» default).params.length = 8 := by decide +kernel
 
 set_option maxRecDepth 100000 in

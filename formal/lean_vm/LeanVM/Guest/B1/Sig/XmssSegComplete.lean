@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Sig.XmssSegPathC
 public import LeanVM.Guest.B1.Sig.XmssSegEnds
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main_loop2»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `verify_lean_xmss` in `main_loop2`, complete

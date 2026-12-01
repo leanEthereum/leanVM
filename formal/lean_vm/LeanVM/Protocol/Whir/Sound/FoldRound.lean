@@ -29,7 +29,7 @@ Every round of a level is analysed at the level's one degree `d`.
   `thm:mca-affine`) satisfy `Bp`, satisfies the new claim. With `Bp` true it is the Annex's. It is the
   conclusion of [CWYZ26]'s Theorem 1.1 as the Annex applies it, with
   `N = N_aff + 2 jl n (A − 1) d |E|`, `N_aff` a bound on the combiner's exceptional pairs
-  (`thm:mca-affine`, `ε_aff = N_aff / |E|²`). `LeanVM.Protocol.ToArkLib.Whir.AffineCombinerFold`
+  (`thm:mca-affine`, `ε_aff = N_aff / |E|²`). `LeanVM.Protocol.ToArkLib.Whir.AffineCombinerLemma43`
   proves it, the count of exceptional pairs from `AffineCombinerMca`; this module takes the lemma
   as a hypothesis, which the parameters' certificate discharges.
 * `pullT dom Q A d α β B`: the predicate `B` on tuples of `Q` pulled back to the fold's tuples:

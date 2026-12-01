@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Whir.CFinRes
 
   A non-final level's residual in the finish, honestly: its pointers materialized, `λ⁻¹` read, the
-  dispatch into `level_residual` on the rate's selector, its sums into `inner_chain`.
+  call of `level_residual`, its sums into `inner_chain`.
 -/
 
 module
@@ -10,15 +10,16 @@ module
 public import LeanVM.Guest.B1.Whir.CFinRs
 public import LeanVM.Guest.B1.Whir.CLevel
 public import LeanVM.Guest.B1.Place.OsProtoSpec
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The residuals, honestly
 
 `osMatP_blkA`: a fixed buffer's shifted pointer, materialized from the materializations `mats`.
 `ResMemD`: what memory holds for a level's residual: `λ⁻¹` in `level_lam_invs`, the inner chain's entries
-before and after, the scale, `β` and the product of the coordinates, at the dispatch's returns
+before and after, the scale, `β` and the product of the coordinates, at the calls' returns
 `P`, `Q`. `osResidual_complete`: one level; `osResiduals_complete`: the levels `lvl ..`, each
-dispatch's arguments and returns (`osResCallsL`) and the calls' values (`resCV`).
+call's arguments and returns (`osResCallsL`) and the calls' values (`resCV`).
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -57,7 +58,7 @@ theorem osMatP_allocs (P : List (ℕ × ℕ × ℕ)) (mats : List OsMat) (base o
     (osMatP P mats base off k).1.filterMap Stmt.allocSz = [] := by
   unfold osMatP; split_ifs <;> rfl
 
-/-- What memory holds for a level's residual, at the dispatches' returns `P`, `Q` and `SL`. -/
+/-- What memory holds for a level's residual, at the calls' returns `P`, `Q` and `SL`. -/
 structure ResMemD (rd : Reader) (σ : Val) (lvl ich ls la : ℕ) (mu i0 i1 s b a P Q lam SL : E) :
     Prop where
   mus : LoadHolds rd (σ (.n osMus)) lvl mu
@@ -119,17 +120,18 @@ def resArgsV (σ : Val) (bd lvl : ℕ) (lv : OsLv) (mu : E) : List E :=
     σ (.n osHs) * gen ^ (lvl * hsStride), mu, gen ^ (lv.queries / resBatch), gen ^ (lv.queries % resBatch)]
 
 /-- **The non-final levels' residuals' calls' values**: each level's `level_residual`, `is_zero` of its
-product `A` and `level_residual_slow`, at the rate's selector `x` and the pointers of `query_positions`,
-`basis_d`, `level_hs`, `fold_challenges` and `tail_challenges`. -/
-def resCV (x qp bd hs fch tc : E) (mu A P Q Lam SL : ℕ → E) : List OsLv → ℕ → List (List E)
+product `A` and `level_residual_slow`, at the pointers of `query_positions`, `basis_d`, `level_hs`,
+`fold_challenges` and `tail_challenges`. -/
+def resCV (qp bd hs fch tc : E) (mu A P Q Lam SL : ℕ → E) : List OsLv → ℕ → List (List E)
   | [], _ => []
   | lv :: rest, lvl => [qp * gen ^ lv.posOff, bd * gen ^ (lvl * ligColsCap), hs * gen ^ (lvl * hsStride), mu lvl,
       gen ^ (lv.queries / resBatch), gen ^ (lv.queries % resBatch), P lvl, Q lvl] :: [A lvl, zeroOf (A lvl)] ::
-      [x, qp * gen ^ lv.posOff, fch * gen ^ lv.resFoldOff, tc, Lam lvl, zeroOf (A lvl), SL lvl] ::
-      resCV x qp bd hs fch tc mu A P Q Lam SL rest (lvl + 1)
+      [qp * gen ^ lv.posOff, fch * gen ^ lv.resFoldOff, tc, Lam lvl, zeroOf (A lvl),
+        gen ^ (lv.queries / resBatch), gen ^ (lv.queries % resBatch), SL lvl] ::
+      resCV qp bd hs fch tc mu A P Q Lam SL rest (lvl + 1)
 
 /-- **A level's residual, honestly**: the positions' pointer from the level's `g^posOff`, the call of
-`level_residual` at its arguments, returning `P`, `Q`; the zero flag of `a`; the dispatch into
+`level_residual` at its arguments, returning `P`, `Q`; the zero flag of `a`; the call of
 `level_residual_slow`, returning `SL`; the sums stored. -/
 theorem osResidual_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls la lvl : ℕ} {lv : OsLv}
     {mats : List OsMat} {k : ℕ} {σ : Val} {mu i0 i1 s b a P Q lam SL : E}
@@ -141,12 +143,11 @@ theorem osResidual_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls l
     (hrr : σ (.n ((rts.getD lvl []).getD 3 0)) = gen ^ (lv.queries % resBatch))
     (hlc : lvl * ligColsCap < u128Bound) (hhs : lvl * hsStride < u128Bound)
     (hro : lv.resFoldOff < u128Bound) (hiz : IsZeroC (HM M H))
-    (hrate : ∀ C rd, HM M H C rd → LvRate σ c lvl lv)
     (hm : ∀ C rd, HM M H C rd → ResMemD rd σ lvl ich ls la mu i0 i1 s b a P Q lam SL)
     (hC : ∀ C rd, HM M H C rd → C (osResidualName lv) (resArgsV σ bd lvl lv mu) [P, Q])
     (hS : ∀ C rd, HM M H C rd → C (osSlowName c lv)
-      [σ (.n osQpos) * gen ^ lv.posOff, σ (.n osFch) * gen ^ lv.resFoldOff, σ (.n tch), lam, zeroOf a]
-        [SL]) :
+      [σ (.n osQpos) * gen ^ lv.posOff, σ (.n osFch) * gen ^ lv.resFoldOff, σ (.n tch), lam, zeroOf a,
+        gen ^ (lv.queries / resBatch), gen ^ (lv.queries % resBatch)] [SL]) :
     BlkA M H σ k (osResidual c rts tch ich bd ls la lvl lv mats k).2.2
       (osResidual c rts tch ich bd ls la lvl lv mats k).1
       (fun σ' ↦ MatsOk σ' (osResidual c rts tch ich bd ls la lvl lv mats k).2.1 ∧
@@ -154,14 +155,14 @@ theorem osResidual_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls l
           (osResidual c rts tch ich bd ls la lvl lv mats k).2.1 ∧
         (osResCall1 c rts bd lvl mats k).1.map σ' = resArgsV σ bd lvl lv mu ∧
         (osResCall1 c rts bd lvl mats k).2.map σ' = [P, Q] ∧
-        (osSlowCall1 c tch bd lvl lv mats k).1.map σ' =
+        (osSlowCall1 c rts tch bd lvl lv mats k).1.map σ' =
           [σ (.n osQpos) * gen ^ lv.posOff, σ (.n osFch) * gen ^ lv.resFoldOff, σ (.n tch), lam,
-            zeroOf a] ∧
-        (osSlowCall1 c tch bd lvl lv mats k).2.map σ' = [SL] ∧
+            zeroOf a, gen ^ (lv.queries / resBatch), gen ^ (lv.queries % resBatch)] ∧
+        (osSlowCall1 c rts tch bd lvl lv mats k).2.map σ' = [SL] ∧
         cvOf (osResidual c rts tch ich bd ls la lvl lv mats k).1 σ' =
-          [resArgsV σ bd lvl lv mu ++ [P, Q], [a, zeroOf a], σ (.n osRate) ::
-            ([σ (.n osQpos) * gen ^ lv.posOff, σ (.n osFch) * gen ^ lv.resFoldOff, σ (.n tch), lam,
-              zeroOf a] ++ [SL])]) := by
+          [resArgsV σ bd lvl lv mu ++ [P, Q], [a, zeroOf a],
+            [σ (.n osQpos) * gen ^ lv.posOff, σ (.n osFch) * gen ^ lv.resFoldOff, σ (.n tch), lam,
+              zeroOf a, gen ^ (lv.queries / resBatch), gen ^ (lv.queries % resBatch)] ++ [SL]]) := by
   unfold osResidual osResCall1 osSlowCall1
   dsimp only
   set rt := rts.getD lvl [] with hrtD
@@ -256,7 +257,7 @@ theorem osResidual_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls l
     exact ⟨mo3, eargs, by simpa using erets 0 (by omega), by simpa using erets 1 (by omega)⟩
   -- the zero flag
   have c6 := BlkA.seq (M := M) (H := H) (show k ≤ j + 1 + 2 by omega) (show j + 1 + 2 ≤ j + 5 by omega) c5
-    (B := [osLd (j + 3) la lvl, .call "is_zero" [.n (j + 3)] [.n (j + 4)]])
+    (B := [osLd (j + 3) la lvl, .call fn_idx% «is_zero» [.n (j + 3)] [.n (j + 4)]])
     (OutB := fun σ' ↦ σ' (.n (j + 4)) = zeroOf a ∧ σ' (.n (j + 3)) = a) fun σ1 ha1 _ ↦ by
       have e : j + 1 + 2 = j + 3 := by omega
       rw [e]
@@ -291,26 +292,22 @@ theorem osResidual_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls l
         simp only [osLd, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load]
         rw [v0, ha osOodSc (by show 28 < l; omega), ha1 osOodSc (by show 28 < k; omega)]
         exact ⟨(hm C rd hH).lam, rfl⟩
-  -- the dispatch into `level_residual_slow`
+  -- the call of `level_residual_slow`
   have c10 := BlkA.seq (M := M) (H := H) (show k ≤ l + 1 by omega) (show l + 1 ≤ l + 1 + 1 by omega) c9
-    (B := [.dispatch (.n osRate) ((c.lvAt lvl).map (osSlowName c))
-      ([k, fp.2.1, tch, l, j + 4].map V.n) (osRun (l + 1) 1)])
+    (B := [.call (osSlowName c lv) ([k, fp.2.1, tch, l, j + 4, rt.getD 2 0, rt.getD 3 0].map V.n) (osRun (l + 1) 1)])
     (OutB := fun σ' ↦ ∀ j' < 1, σ' (.n (l + 1 + j')) = [SL].getD j' 0) fun σ1 ha1 ho1 ↦
-      rateDisp_blk (M := M) (H := H) (σ := σ1) (c := c) (lvl := lvl) (lv := lv) (r := l + 1) (n := 1)
-        (osSlowName c) (args := [k, fp.2.1, tch, l, j + 4]) [SL] rfl
+      call_blk (M := M) (H := H) (σ := σ1) (r := l + 1) (n := 1) (f := osSlowName c lv)
+        (args := [k, fp.2.1, tch, l, j + 4, rt.getD 2 0, rt.getD 3 0]) [SL] rfl
         (fun i hi ↦ by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
-          rcases hi with rfl | rfl | rfl | rfl | rfl <;> omega) (by omega)
-        (fun C rd hH ↦ by
-          obtain ⟨ri, hri, hx, hlen, hlv⟩ := hrate C rd hH
-          exact ⟨ri, hri, by rw [ha1 _ (show 0 < k by omega)]; exact hx, hlen, hlv⟩)
+          rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> omega)
         (fun C rd hH ↦ by
           obtain ⟨⟨-, eargs, -, -, ez, ef, -⟩, el⟩ := ho1 C rd hH
           have ek : σ1 (.n k) = σ (.n osQpos) * gen ^ lv.posOff := by
             have := congrArg List.head? eargs
             simpa [resArgsV] using this
           simp only [List.map_cons, List.map_nil]
-          rw [ek, ez, ef, el, ha1 _ htch]
+          rw [ek, ez, ef, el, ha1 _ htch, ha1 _ r2, ha1 _ r3, hrb, hrr]
           exact hS C rd hH)
   -- the sums
   have c11 := BlkA.seq (M := M) (H := H) (show k ≤ l + 1 + 1 by omega) (show l + 1 + 1 ≤ l + 2 + 11 by omega)
@@ -338,10 +335,11 @@ theorem osResidual_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls l
     rw [osRun_map, show List.range 2 = [0, 1] from rfl]
     simp only [List.map_cons, List.map_nil, Nat.add_zero]
     rw [eP, show j + 1 + 1 = j + 2 by omega, eQ]
-  have es1 : [V.n k, V.n fp.2.1, V.n tch, V.n l, V.n (j + 4)].map σ' =
-      [σ (.n osQpos) * gen ^ lv.posOff, σ (.n osFch) * gen ^ lv.resFoldOff, σ (.n tch), lam, zeroOf a] := by
+  have es1 : [V.n k, V.n fp.2.1, V.n tch, V.n l, V.n (j + 4), V.n (rt.getD 2 0), V.n (rt.getD 3 0)].map σ' =
+      [σ (.n osQpos) * gen ^ lv.posOff, σ (.n osFch) * gen ^ lv.resFoldOff, σ (.n tch), lam, zeroOf a,
+        gen ^ (lv.queries / resBatch), gen ^ (lv.queries % resBatch)] := by
     simp only [List.map_cons, List.map_nil]
-    rw [ek, ef, hag _ htch, el, ez]
+    rw [ek, ef, hag _ htch, el, ez, hag _ r2, hag _ r3, hrb, hrr]
   have es2 : (osRun (l + 1) 1).map σ' = [SL] := by
     rw [osRun_map, show List.range 1 = [0] from rfl]
     simp only [List.map_cons, List.map_nil, Nat.add_zero]
@@ -353,15 +351,13 @@ theorem osResidual_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls l
   · rw [osRun_map, show List.range 2 = [0, 1] from rfl]
     simp only [List.map_cons, List.map_nil, Nat.add_zero]
     rw [eP, show j + 1 + 1 = j + 2 by omega, eQ]
-  · simp only [List.map_cons, List.map_nil]
-    have et : σ' (.n tch) = σ (.n tch) := hag _ htch
-    rw [ek, ef, et, el, ez]
+  · exact es1
   · rw [osRun_map, show List.range 1 = [0] from rfl]
     simp only [List.map_cons, List.map_nil, Nat.add_zero]
     rw [show SL = [SL].getD 0 0 from rfl, ← eS 0 (by omega), Nat.add_zero]
   · refine (cvOf_of_calls (vs := [[V.n k, V.n bp.2.1, V.n hp.2.1, V.n j, V.n (rt.getD 2 0), V.n (rt.getD 3 0)] ++
-      osRun (j + 1) 2, [V.n (j + 3), V.n (j + 4)], V.n osRate :: ([V.n k, V.n fp.2.1, V.n tch, V.n l, V.n (j + 4)] ++
-      osRun (l + 1) 1)]) ?_ σ').trans ?_
+      osRun (j + 1) 2, [V.n (j + 3), V.n (j + 4)], [V.n k, V.n fp.2.1, V.n tch, V.n l, V.n (j + 4),
+      V.n (rt.getD 2 0), V.n (rt.getD 3 0)] ++ osRun (l + 1) 1]) ?_ σ').trans ?_
     · have cb : bp.1.filterMap callVs = [] := osMatP_calls _ _ _ _ _
       have ch : hp.1.filterMap callVs = [] := osMatP_calls _ _ _ _ _
       have cf : fp.1.filterMap callVs = [] := osMatP_calls _ _ _ _ _
@@ -369,8 +365,9 @@ theorem osResidual_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls l
         osAdd, List.nil_append, List.append_nil, List.cons_append]
     · show [([V.n k, V.n bp.2.1, V.n hp.2.1, V.n j, V.n (rt.getD 2 0), V.n (rt.getD 3 0)] ++
         osRun (j + 1) 2).map σ', [σ' (.n (j + 3)), σ' (.n (j + 4))],
-        σ' (.n osRate) :: ([V.n k, V.n fp.2.1, V.n tch, V.n l, V.n (j + 4)] ++ osRun (l + 1) 1).map σ'] = _
-      rw [List.map_append, List.map_append, ea', er', es1, es2, ea, ez, hag osRate (by show 0 < k; omega)]
+        ([V.n k, V.n fp.2.1, V.n tch, V.n l, V.n (j + 4), V.n (rt.getD 2 0), V.n (rt.getD 3 0)] ++
+          osRun (l + 1) 1).map σ'] = _
+      rw [List.map_append, List.map_append, ea', er', es1, es2, ea, ez]
 
 theorem osResiduals_next (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la : ℕ) :
     ∀ (lvs : List OsLv) (lvl : ℕ) (mats : List OsMat) (k : ℕ),
@@ -390,7 +387,7 @@ theorem osResiduals_allocs (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la
       osResiduals_allocs c rts tch ich bd ls la (lvl + 1), List.nil_append]
 
 /-- **Every non-final level's residual, honestly**, the levels `lvl ..`: each call of
-`level_residual` at its arguments, returning `P`, `Q`, and dispatch into `level_residual_slow`,
+`level_residual` at its arguments, returning `P`, `Q`, and call of `level_residual_slow`,
 returning `SL`. -/
 theorem osResiduals_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls la : ℕ} (hiz : IsZeroC (HM M H))
     (mu I0 I1 S B A P Q Lam SL : ℕ → E) :
@@ -400,7 +397,6 @@ theorem osResiduals_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls 
       (∀ i < lvs.length, (lvl + i) * ligColsCap < u128Bound ∧ (lvl + i) * hsStride < u128Bound ∧
         (lvs.getD i default).resFoldOff < u128Bound) →
       (∀ i < lvs.length, RtVals σ rts k (lvl + i) (lvs.getD i default)) →
-      (∀ i < lvs.length, ∀ C rd, HM M H C rd → LvRate σ c (lvl + i) (lvs.getD i default)) →
       (∀ i < lvs.length, ∀ C rd, HM M H C rd → ResMemD rd σ (lvl + i) ich ls la (mu (lvl + i)) (I0 (lvl + i))
         (I1 (lvl + i)) (S (lvl + i)) (B (lvl + i)) (A (lvl + i)) (P (lvl + i)) (Q (lvl + i))
         (Lam (lvl + i)) (SL (lvl + i))) →
@@ -409,7 +405,8 @@ theorem osResiduals_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls 
       (∀ i < lvs.length, ∀ C rd, HM M H C rd → C (osSlowName c (lvs.getD i default))
         [σ (.n osQpos) * gen ^ (lvs.getD i default).posOff,
           σ (.n osFch) * gen ^ (lvs.getD i default).resFoldOff, σ (.n tch), Lam (lvl + i),
-          zeroOf (A (lvl + i))] [SL (lvl + i)]) →
+          zeroOf (A (lvl + i)), gen ^ ((lvs.getD i default).queries / resBatch),
+          gen ^ ((lvs.getD i default).queries % resBatch)] [SL (lvl + i)]) →
       BlkA M H σ k (osResiduals c rts tch ich bd ls la lvl lvs mats k).2
         (osResiduals c rts tch ich bd ls la lvl lvs mats k).1
         (fun σ' ↦ (∀ i < lvs.length,
@@ -420,14 +417,15 @@ theorem osResiduals_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls 
           ((osSlowCallsL c rts tch ich bd ls la lvl lvs mats k).getD i ([], [])).1.map σ' =
             [σ (.n osQpos) * gen ^ (lvs.getD i default).posOff,
               σ (.n osFch) * gen ^ (lvs.getD i default).resFoldOff, σ (.n tch), Lam (lvl + i),
-              zeroOf (A (lvl + i))] ∧
+              zeroOf (A (lvl + i)), gen ^ ((lvs.getD i default).queries / resBatch),
+              gen ^ ((lvs.getD i default).queries % resBatch)] ∧
           ((osSlowCallsL c rts tch ich bd ls la lvl lvs mats k).getD i ([], [])).2.map σ' = [SL (lvl + i)]) ∧
           cvOf (osResiduals c rts tch ich bd ls la lvl lvs mats k).1 σ' =
-            resCV (σ (.n osRate)) (σ (.n osQpos)) (σ (.n bd)) (σ (.n osHs)) (σ (.n osFch)) (σ (.n tch))
+            resCV (σ (.n osQpos)) (σ (.n bd)) (σ (.n osHs)) (σ (.n osFch)) (σ (.n tch))
               mu A P Q Lam SL lvs lvl)
-  | [], _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ =>
+  | [], _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ =>
     BlkA.nil fun _ _ ↦ ⟨fun i hi ↦ absurd hi (by simp), rfl⟩
-  | lv :: rest, lvl, mats, k, σ, hbd, hich, hls, hla, htch, hk, hmb, hmo, hoff, hrv, hrate, hm, hC, hS => by
+  | lv :: rest, lvl, mats, k, σ, hbd, hich, hls, hla, htch, hk, hmb, hmo, hoff, hrv, hm, hC, hS => by
     have o0 := hoff 0 (by simp)
     simp only [List.getD_cons_zero, Nat.add_zero] at o0
     have v0 := hrv 0 (by simp)
@@ -437,7 +435,6 @@ theorem osResiduals_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls 
       (i0 := I0 lvl) (i1 := I1 lvl) (s := S lvl) (b := B lvl) (a := A lvl) (P := P lvl) (Q := Q lvl)
       (lam := Lam lvl) (SL := SL lvl) hbd hich hls hla htch hk hmb hmo v0.1 v0.2.1 v0.2.2.1 v0.2.2.2
       o0.1 o0.2.1 o0.2.2 hiz
-      (fun C rd hH ↦ by simpa using hrate 0 (by simp) C rd hH)
       (fun C rd hH ↦ by simpa using hm 0 (by simp) C rd hH)
       (fun C rd hH ↦ by simpa using hC 0 (by simp) C rd hH)
       (fun C rd hH ↦ by simpa using hS 0 (by simp) C rd hH)
@@ -454,11 +451,12 @@ theorem osResiduals_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls 
         ((osSlowCallsL c rts tch ich bd ls la (lvl + 1) rest r.2.1 r.2.2).getD i ([], [])).1.map σ' =
           [σ (.n osQpos) * gen ^ (rest.getD i default).posOff,
             σ (.n osFch) * gen ^ (rest.getD i default).resFoldOff, σ (.n tch), Lam (lvl + 1 + i),
-            zeroOf (A (lvl + 1 + i))] ∧
+            zeroOf (A (lvl + 1 + i)), gen ^ ((rest.getD i default).queries / resBatch),
+            gen ^ ((rest.getD i default).queries % resBatch)] ∧
         ((osSlowCallsL c rts tch ich bd ls la (lvl + 1) rest r.2.1 r.2.2).getD i ([], [])).2.map σ' =
           [SL (lvl + 1 + i)]) ∧
         cvOf (osResiduals c rts tch ich bd ls la (lvl + 1) rest r.2.1 r.2.2).1 σ' =
-          resCV (σ (.n osRate)) (σ (.n osQpos)) (σ (.n bd)) (σ (.n osHs)) (σ (.n osFch)) (σ (.n tch))
+          resCV (σ (.n osQpos)) (σ (.n bd)) (σ (.n osHs)) (σ (.n osFch)) (σ (.n tch))
             mu A P Q Lam SL rest (lvl + 1))
       fun σ1 ha1 ho1 ↦ BlkA.of_ne fun ⟨C0, rd0, hH0⟩ ↦ by
       have e1 : σ1 (.n osQpos) = σ (.n osQpos) := ha1 osQpos (by show 36 < k; omega)
@@ -479,11 +477,6 @@ theorem osResiduals_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls 
           have := (hrv (i + 1) (by simp; omega)).agree hn ha1
           simpa [show lvl + (i + 1) = lvl + 1 + i by ring] using this)
         (fun i hi C rd hH ↦ by
-          obtain ⟨ri, hri, hx, hlen, hlv⟩ := hrate (i + 1) (by simp; omega) C rd hH
-          refine ⟨ri, hri, by rw [ha1 _ (show 0 < k by omega)]; exact hx, ?_, ?_⟩
-          · simpa [show lvl + (i + 1) = lvl + 1 + i by ring] using hlen
-          · simpa [show lvl + (i + 1) = lvl + 1 + i by ring] using hlv)
-        (fun i hi C rd hH ↦ by
           have := (hm (i + 1) (by simp; omega) C rd hH).agree hich hls hla hk ha1
           simpa [show lvl + (i + 1) = lvl + 1 + i by ring] using this)
         (fun i hi C rd hH ↦ by
@@ -494,15 +487,14 @@ theorem osResiduals_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls 
           have := hS (i + 1) (by simp; omega) C rd hH
           rw [e1, e4, e5]
           simpa [show lvl + (i + 1) = lvl + 1 + i by ring] using this
-      have e0 : σ1 (.n osRate) = σ (.n osRate) := ha1 _ (by show 0 < k; omega)
       exact h.mono fun σ' hv ↦ ⟨fun i hi ↦ by rw [← e1, ← e4, ← e5, ← eR]; exact hv.1 i hi,
-        by rw [hv.2, e0, e1, e2, e3, e4, e5]⟩
+        by rw [hv.2, e1, e2, e3, e4, e5]⟩
     refine (hB.congr rfl).mono fun σ' ⟨⟨_, _, a0, r0, s0, t0, cv0⟩, hs, hcv⟩ ↦ ⟨fun i hi ↦ ?_, ?_⟩
     rcases i with _ | i
     · have e0 : (osResCallsL c rts tch ich bd ls la lvl (lv :: rest) mats k).getD 0 ([], []) =
           osResCall1 c rts bd lvl mats k := rfl
       have e0' : (osSlowCallsL c rts tch ich bd ls la lvl (lv :: rest) mats k).getD 0 ([], []) =
-          osSlowCall1 c tch bd lvl lv mats k := rfl
+          osSlowCall1 c rts tch bd lvl lv mats k := rfl
       simp only [List.getD_cons_zero, Nat.add_zero]
       rw [e0, e0']
       exact ⟨a0, r0, s0, t0⟩

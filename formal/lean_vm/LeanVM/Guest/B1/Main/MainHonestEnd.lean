@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Main.MainGoalsF
 public import LeanVM.Guest.B1.Main.MainGoalsG
 public import LeanVM.Guest.B1.Main.MainGoalsHL5
 public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `main` on an honest run, its callees discharged
@@ -30,25 +31,25 @@ open LeanVM.Guest.B1 (LowDef DisjL Within)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
 theorem log2_of_length (hbl : bytecode.length = 2 ^ 23) : Nat.log2 bytecode.length = 23 := by
   rw [hbl]; exact Nat.log2_two_pow
 
 /-- **The children's fresh claims have `23` coordinates** (`kid_shapes`). -/
-theorem freshShaped_of (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode seed s w) :
+theorem freshShaped_of (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode iv s w) :
     FreshShaped w := fun c hc => (kid_shapes hbl hr c hc).1
 
 /-- **Each child's `verify_sub` on the honest run**, at the words `main`'s children's loop passes
 it (B1-d's `verify_sub` completeness, per honest child). -/
-def VerifySubGoals (fs : String → ℕ) (cert : String → V → ℕ) (fp : ℕ) (seed : Digest)
+def VerifySubGoals (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256)
     (s : NodeStatement) (w : NodeWitness) : Prop :=
-  ∀ c (hc : c < w.children.length), CompleteAtD fs cert 20 "verify_sub" (hLmain fs fp seed s w)
-    [(digestHalves (statementDigest seed w.children[c].statement)).1,
-      (digestHalves (statementDigest seed w.children[c].statement)).2,
-      (digestHalves seed).1, (digestHalves seed).2, (hm fs fp seed s w).et,
-      (hm fs fp seed s w).a400 * gen ^ (24 * c)] (Returns [])
+  ∀ c (hc : c < w.children.length), CompleteAtD fs cert 20 fn_idx% «verify_sub» (hLmain fs fp iv s w)
+    [(digestHalves (statementDigest iv w.children[c].statement)).1,
+      (digestHalves (statementDigest iv w.children[c].statement)).2,
+      (digestHalves iv).1, (digestHalves iv).2, (hm fs fp iv s w).et,
+      (hm fs fp iv s w).a400 * gen ^ (24 * c)] (Returns [])
 
 end
 end LeanVM.Guest.B1.Main

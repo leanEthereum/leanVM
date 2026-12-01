@@ -2,8 +2,8 @@
   LeanVM.Guest.Count.StaticV
 
   The instruction counts of `verify_sub`'s statically bounded callees and of
-  `child_claim_list_digest`'s callees, by name, read off the `V` count certificates
-  (`Memory/GuestCnt`), per opcode at `Deployed.ωArm Deployed.xmssArmC op`.
+  `child_claim_list_digest`'s callees, by index, read off the `V` count certificates
+  (`Memory/GuestCnt`), per opcode at `B2C.ωArm B2C.xmssArmC op`.
 -/
 
 module
@@ -11,9 +11,10 @@ module
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Memory.GuestCnt
 public import LeanVM.Guest.Count.Words
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
-# Counts by name, from the `V` certificates
+# Counts by function, from the `V` certificates
 
 `kvSB op f` is the constant of `f`'s certificate counting `op`'s instructions, `kvSK op f` a loop
 helper's per iteration (`0` otherwise). `kvOkB op j f` (`kvOkK op j f`) checks that core function
@@ -29,8 +30,8 @@ open LeanVM.Guest.Data
 
 @[expose] public section
 
-/-- The `V` certificates counting `op`'s instructions, by name. -/
-noncomputable def kvCert (op : Opcode) : String → Cert := cntCert op
+/-- The `V` certificates counting `op`'s instructions, by function. -/
+noncomputable def kvCert (op : Opcode) : FnId → Cert := cntCert op
 
 /-- The `V` certificates counting `op`'s instructions, by core index. -/
 noncomputable def kvCertJ (op : Opcode) : ℕ → Cert := cntCertJ op
@@ -40,18 +41,18 @@ theorem kv_checked (op : Opcode) :
     Checked coreProgram false (kvCert op) (Deployed.ωArm Deployed.xmssArmC op) :=
   cnt_checked op
 
-theorem kvCert_idx {op : Opcode} {j : ℕ} {f : String} (h : (coreProgram[j]?).map Fn.name = some f) :
+theorem kvCert_idx {op : Opcode} {j : ℕ} {f : FnId} (h : (coreProgram[j]?).map Fn.id = some f) :
     kvCert op f = kvCertJ op j :=
   cntCert_idx h
 
 /-- The constant of `f`'s certificate counting `op`'s instructions, `0` if none. -/
-noncomputable def kvSB (op : Opcode) (f : String) : ℕ :=
+noncomputable def kvSB (op : Opcode) (f : FnId) : ℕ :=
   match kvCert op f with
   | .stat _ b _ => b.c
   | _ => 0
 
 /-- A loop helper's instructions of `op` per iteration, `0` if none. -/
-noncomputable def kvSK (op : Opcode) (f : String) : ℕ :=
+noncomputable def kvSK (op : Opcode) (f : FnId) : ℕ :=
   match kvCert op f with
   | .loop _ _ b _ => b.c
   | _ => 0
@@ -68,26 +69,26 @@ noncomputable def kvSKJ (op : Opcode) (j : ℕ) : ℕ :=
   | .loop _ _ b _ => b.c
   | _ => 0
 
-theorem kvSB_idx {op : Opcode} {j : ℕ} {f : String} (h : (coreProgram[j]?).map Fn.name = some f) :
+theorem kvSB_idx {op : Opcode} {j : ℕ} {f : FnId} (h : (coreProgram[j]?).map Fn.id = some f) :
     kvSB op f = kvSBJ op j := by
   unfold kvSB kvSBJ; rw [kvCert_idx h]
 
-theorem kvSK_idx {op : Opcode} {j : ℕ} {f : String} (h : (coreProgram[j]?).map Fn.name = some f) :
+theorem kvSK_idx {op : Opcode} {j : ℕ} {f : FnId} (h : (coreProgram[j]?).map Fn.id = some f) :
     kvSK op f = kvSKJ op j := by
   unfold kvSK kvSKJ; rw [kvCert_idx h]
 
 /-- Core function `j` is `f`, its certificate counting `op`'s instructions constant. -/
-noncomputable def kvOkB (op : Opcode) (j : ℕ) (f : String) : Bool :=
-  decide ((coreProgram[j]?).map Fn.name = some f) && certConstB (kvCertJ op j)
+noncomputable def kvOkB (op : Opcode) (j : ℕ) (f : FnId) : Bool :=
+  decide ((coreProgram[j]?).map Fn.id = some f) && certConstB (kvCertJ op j)
 
 /-- Core function `j` is `f`, its certificate counting `op`'s instructions a loop's, constant per
 iteration and ending at its argument `1`. -/
-noncomputable def kvOkK (op : Opcode) (j : ℕ) (f : String) : Bool :=
-  decide ((coreProgram[j]?).map Fn.name = some f) && certLoopB (kvCertJ op j)
+noncomputable def kvOkK (op : Opcode) (j : ℕ) (f : FnId) : Bool :=
+  decide ((coreProgram[j]?).map Fn.id = some f) && certLoopB (kvCertJ op j)
 
 /-- **`f`'s instructions of `op` within `kvSB op f`.** -/
-theorem kvSB_weightLe {op : Opcode} {j : ℕ} {f : String} (h : kvOkB op j f = true) :
-    WeightLe coreProgram (Deployed.ωArm Deployed.xmssArmC op) f fun _ => kvSB op f := by
+theorem kvSB_weightLe {op : Opcode} {j : ℕ} {f : FnId} (h : kvOkB op j f = true) :
+    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) f fun _ => kvSB op f := by
   simp only [kvOkB, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨hn, hk⟩ := h
   have hc := kvCert_idx (op := op) hn
@@ -103,8 +104,8 @@ theorem kvSB_weightLe {op : Opcode} {j : ℕ} {f : String} (h : kvOkB op j f = t
   · rw [hw] at hk; cases hk
 
 /-- **Loop helper `f`'s instructions of `op` within `kvSK op f` per iteration.** -/
-theorem kvSK_loop {op : Opcode} {j : ℕ} {f : String} (h : kvOkK op j f = true) :
-    LoopWeightLe (Deployed.ωArm Deployed.xmssArmC op) f (kvSK op f) := by
+theorem kvSK_loop {op : Opcode} {j : ℕ} {f : FnId} (h : kvOkK op j f = true) :
+    LoopWeightLe (B2C.ωArm B2C.xmssArmC op) f (kvSK op f) := by
   simp only [kvOkK, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨hn, hk⟩ := h
   have hc := kvCert_idx (op := op) hn
@@ -122,10 +123,10 @@ theorem kvSK_loop {op : Opcode} {j : ℕ} {f : String} (h : kvOkK op j f = true)
       (fun _ h => (List.not_mem_nil h).elim)
     simpa [Aff.eval] using this
 
-/-- **A frame's weight by its core index**: `Deployed.pathMax`'s entry, but at `main_loop2`. -/
-theorem ωArm_idx {C : Opcode → ℕ} {op : Opcode} {j : ℕ} {f : String}
-    (h : (coreProgram[j]?).map Fn.name = some f) (hx : f ≠ (name% main_loop2)) :
-    Deployed.ωArm C op f = (Deployed.pmaxOf (j + 1)).getD (Deployed.opIdx op) 0 := by
+/-- **A frame's weight by its core index**: `B2C.pathMax`'s entry, but at `main_loop2`. -/
+theorem ωArm_idx {C : Opcode → ℕ} {op : Opcode} {j : ℕ} {f : FnId}
+    (h : (coreProgram[j]?).map Fn.id = some f) (hx : f ≠ (fn_idx% main_loop2)) :
+    B2C.ωArm C op f = (B2C.plumbOf (j + 1)).pmax.getD (B2C.opIdx op) 0 := by
   rcases hj : coreProgram[j]? with _ | fn
   · rw [hj] at h; cases h
   · rw [hj] at h

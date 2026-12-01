@@ -40,7 +40,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 from the sponge state `S` (nothing waiting) on `xs` and `os`, the root committed, the step's
 openings agree wherever they meet. -/
 def CapsAgree (μ r : ℕ) (target : E) (S : KeccakState) (xs : List E)
-    (os : List (List Opening)) (root : Digest) : Prop :=
+    (os : List (List Opening)) (root : Digest256) : Prop :=
   ∀ b ∈ Limits.queryStepsOf (whirOpen μ r target) ⟨⟨S, [], none⟩, xs, os, [(root, stackShape μ r)]⟩,
     Limits.OpeningsAgree b.1 b.2
 

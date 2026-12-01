@@ -185,7 +185,7 @@ theorem outEvs_pre (es0 : List Ev) : ∀ o : Out, outEvs (o.pre es0) = (outEvs o
   | .stuck => rfl
 
 theorem pick_evs {x : V} {args rets : List V} {es : List Ev} :
-    ∀ (fs : List String) (j : ℕ), outEvs (pick σ x args rets j fs) = some es →
+    ∀ (fs : List FnId) (j : ℕ), outEvs (pick σ x args rets j fs) = some es →
       ∃ f, pick σ x args rets j fs = .fall [.call f args rets]
   | [], _, h => by simp [pick, outEvs] at h
   | f :: fs, j, h => by

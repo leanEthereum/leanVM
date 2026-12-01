@@ -8,6 +8,8 @@ hold them in `LeanVM/Guest/Fn/<key>/Core*.lean`.
 `legacy_texts(data)` gives each function's text in the form the packed `Data/Core{k}.lean` held
 before (function `j` as `core{j}`, its definitions in `namespace core{j}`), which the readers parse;
 a data directory still in that form (an old snapshot) is read as it is.
+The core IR names a function by its index (`FnId`): core function `j` (from `0`) has the index `j + 1`, its name the
+`j`-th of `fn_names(data)`.
 """
 import re
 from pathlib import Path
@@ -86,3 +88,8 @@ def name_strings(data):
     t = (Path(data) / 'NameStrings.lean').read_text(encoding='utf-8')
     pairs = re.findall(r'abbrev «([^»]+)» : String := "([^"]*)"', t)
     return pairs, int(re.search(r'abbrev coreCount : Nat := (\d+)', t).group(1))
+
+
+def fn_names(data):
+    """The core functions' compiler names, in order: function `FnId` `f` is the `f - 1`-th."""
+    return [c for _, c in name_strings(data)[0]]

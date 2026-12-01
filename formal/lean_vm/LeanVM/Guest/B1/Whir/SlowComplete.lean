@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Whir.SlowComplete
 
-  `residual_query_slow` and `level_residual_sum`'s loop, completely.
+  `residual_query_slow`, completely.
 -/
 
 module
@@ -12,15 +12,9 @@ import LeanVM.Guest.B1.Common.Vc
 /-!
 # The slow residual, completely
 
-Each template holds of a valuation that returns its value (the soundness lemmas then say there is
-no other):
-
-* `rqs_complete`: `residual_query_slow`'s body at the challenges it reads returns the product of its
-  factors, on the valuation `rqsSig` (the head's values, then eleven a coordinate, `rqsBlk`);
-* `lrsLoop_complete`: the loop runs from `g^j`, `j < Q`, to `g^Q`, on a memory whose buffers hold
-  the sum's partial values (`lrsAcc`) and `λ`'s powers, its `residual_query_slow` at depth `1`.
-
-The sum and `level_residual_slow` themselves are placed in `Place/LsKey.lean`.
+`rqs_complete`: `residual_query_slow`'s body at the challenges it reads returns the product of its
+factors, on the valuation `rqsSig` (the head's values, then eleven a coordinate, `rqsBlk`). The sum,
+its loops and `level_residual_slow` are placed in `Place/LsKey.lean`.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -179,82 +173,6 @@ theorem rqs_complete {pre yr vo : ℕ} {f : Fn} (hpre : 1 ≤ pre) (hinv : vanis
       rw [rqsSig_pr x fc tc cs vo (pre + yr) hn le_rfl hn]
       simp only [rqsSig, ↓reduceIte]
   · simp only [List.map_cons, List.map_nil, rqsV, V.n, rqsSig, ↓reduceIte, rqsPr]
-
-/-! ## The loop and the sum -/
-
-/-- The loop's valuation at `x = g^j`. -/
-def lrsLoopSig (x N acc pw posp fc tc lam a p q w : E) : List E :=
-  [x, N, acc, pw, posp, fc, tc, lam, acc * x, a, pw * x, p, posp * x, q, w, p * w, a + p * w,
-    acc * x, pw * x, p, p * lam, pw * x, word 2 0, x * word 2 0, x * word 2 0 + N, word 2 0,
-    x * word 2 0]
-
-/-- **An iteration, completely**: at `x = g^j`, `j < Q`, on a memory whose buffers hold `lrsAcc`
-and `λ^(2 + k)` at `j` and `j + 1`, the position read, its `residual_query_slow` returning the
-query's weight at depth `1`, and the loop from `g^(j + 1)` at depth `i + 1` when `j + 1 < Q`. -/
-theorem lrsLoop_step_complete {P : Program} {rq self : String} {fn : Fn} (hf : P.find? self = some fn)
-    (hpar : fn.params = lrsLoopParams) (hb : fn.body = lrsLoopBody rq self) {n vo Q : ℕ}
-    {acc pw posp fc tc lam : E} {pos cs : ℕ → E} {i j : ℕ} (hj : j < Q)
-    (hacc : ∀ k ≤ Q, LoadHolds rd acc k (lrsAcc n vo pos cs lam k))
-    (hpw : ∀ k ≤ Q, LoadHolds rd pw k (lam ^ 2 * lam ^ k))
-    (hpos : ∀ k < Q, LoadHolds rd posp k (pos k))
-    (hrq : ∀ k < Q, P.relN rd 1 rq [pos k, fc, tc] [∏ t ∈ Finset.range n, rqsFac vo n cs (pos k) t])
-    (hnext : j + 1 < Q → P.relN rd (i + 1) self (gen ^ (j + 1) :: [gen ^ Q, acc, pw, posp, fc, tc, lam]) []) :
-    P.relN rd (i + 2) self (gen ^ j :: [gen ^ Q, acc, pw, posp, fc, tc, lam]) [] := by
-  rw [B1.relN_succ_iff_fnSem hf]
-  refine ⟨fun v ↦ (lrsLoopSig (gen ^ j) (gen ^ Q) acc pw posp fc tc lam (lrsAcc n vo pos cs lam j)
-    (lam ^ 2 * lam ^ j) (pos j) (∏ t ∈ Finset.range n, rqsFac vo n cs (pos j) t)).getD v.idx 0,
-    by rw [hpar]; rfl, ?_⟩
-  rw [hb]
-  simp only [lrsLoopBody, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
-  have la : LoadHolds rd (acc * gen ^ j) 0 (lrsAcc n vo pos cs lam j) :=
-    (loadHolds_mul_gen_pow rd acc j 0 _).mpr (hacc j hj.le)
-  have lp : LoadHolds rd (pw * gen ^ j) 0 (lam ^ 2 * lam ^ j) :=
-    (loadHolds_mul_gen_pow rd pw j 0 _).mpr (hpw j hj.le)
-  have lq : LoadHolds rd (posp * gen ^ j) 0 (pos j) :=
-    (loadHolds_mul_gen_pow rd posp j 0 _).mpr (hpos j hj)
-  have la1 : LoadHolds rd (acc * gen ^ j) 1 (lrsAcc n vo pos cs lam j +
-      lam ^ 2 * lam ^ j * ∏ t ∈ Finset.range n, rqsFac vo n cs (pos j) t) := by
-    refine (loadHolds_mul_gen_pow rd acc j 1 _).mpr ?_
-    convert hacc (j + 1) hj using 1
-    simp only [lrsAcc, Finset.sum_range_succ, mul_add]
-    ring
-  have lp1 : LoadHolds rd (pw * gen ^ j) 1 (lam ^ 2 * lam ^ j * lam) := by
-    refine (loadHolds_mul_gen_pow rd pw j 1 _).mpr ?_
-    convert hpw (j + 1) hj using 1
-    ring
-  have hg : gen ^ j * word 2 0 = gen ^ (j + 1) := by rw [word_gen, pow_succ]
-  refine ⟨rfl, la, rfl, lp, rfl, lq, relN_mono P (by omega) _ _ _ (hrq j hj), rfl, rfl, rfl, la1, rfl,
-    lp, rfl, rfl, lp1, rfl, rfl, rfl, rfl, rfl, ⟨?_, fun hne ↦ ?_, trivial⟩⟩
-  · show IsInK (gen ^ j * word 2 0 + gen ^ Q)
-    rw [hg]
-    exact isInK_add (gen_pow_isInK _) (gen_pow_isInK _)
-  · have hne' : gen ^ (j + 1) + gen ^ Q ≠ 0 := by rw [← hg]; exact hne
-    have hjQ : j + 1 < Q := by
-      by_contra hc
-      obtain rfl : Q = j + 1 := by omega
-      exact hne' (CharTwo.add_self_eq_zero _)
-    have := hnext hjQ
-    rw [← hg] at this
-    exact this
-
-/-- **The loop, completely**: from `g^j`, `j + i + 1 = Q`, it runs to `g^Q` at depth `i + 2`. -/
-theorem lrsLoop_complete {P : Program} {rq self : String} {fn : Fn} (hf : P.find? self = some fn)
-    (hpar : fn.params = lrsLoopParams) (hb : fn.body = lrsLoopBody rq self) {n vo Q : ℕ}
-    {acc pw posp fc tc lam : E} {pos cs : ℕ → E}
-    (hacc : ∀ k ≤ Q, LoadHolds rd acc k (lrsAcc n vo pos cs lam k))
-    (hpw : ∀ k ≤ Q, LoadHolds rd pw k (lam ^ 2 * lam ^ k))
-    (hpos : ∀ k < Q, LoadHolds rd posp k (pos k))
-    (hrq : ∀ k < Q, P.relN rd 1 rq [pos k, fc, tc] [∏ t ∈ Finset.range n, rqsFac vo n cs (pos k) t]) :
-    ∀ i j, j + i + 1 = Q → P.relN rd (i + 2) self (gen ^ j :: [gen ^ Q, acc, pw, posp, fc, tc, lam]) [] := by
-  intro i
-  induction i with
-  | zero =>
-    intro j hji
-    exact lrsLoop_step_complete hf hpar hb (by omega) hacc hpw hpos hrq (fun h ↦ absurd h (by omega))
-  | succ i ih =>
-    intro j hji
-    exact lrsLoop_step_complete hf hpar hb (by omega) hacc hpw hpos hrq
-      (fun _ ↦ ih (j + 1) (by omega))
 
 end
 end LeanVM.Guest.B1.Whir

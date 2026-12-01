@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Sig.CwComplete
 public import LeanVM.Guest.B1.Sig.KMsgComplete
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # The message and `H_msg`, complete

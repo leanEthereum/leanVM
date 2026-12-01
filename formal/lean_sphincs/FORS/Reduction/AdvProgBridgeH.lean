@@ -1,9 +1,7 @@
 module
 
-public import FORS.CoverPotential.GameH
-public import FORS.LargeBudget.HonestCoupling
-public import FORS.Reduction.UntilSeedH
-public import FORS.CoverPotential.Game
+public import FORS.ScanSigner.Scan
+public import FORS.CoverPotential.GenericWitness
 
 @[expose] public section
 

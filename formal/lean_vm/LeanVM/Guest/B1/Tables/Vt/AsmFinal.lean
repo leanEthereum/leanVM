@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Tables.Vt.AsmForms
 public import LeanVM.Guest.B1.Tables.Vt.Air
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.B1.Tables.Vt.SpecWeights
+public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
 
 /-!
 # The final check

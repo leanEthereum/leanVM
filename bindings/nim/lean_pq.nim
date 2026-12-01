@@ -3,7 +3,7 @@
 ## - **leanXMSS** is stateful: a key signs at `2^32` leaf indices, and must never sign two
 ##   different messages at the same leaf index.
 ## - **leanSPHINCS** is stateless: a key signs at most `2^30` messages; signing is deterministic.
-## - **VRF** is the consensus `pq` feature's VRF tree, pruned to the slots a validator proposes in.
+## - **VRF** builds the consensus `pq` tree from the seed by default. `initPruned` takes an explicit testnet range.
 ##
 ## Public keys and messages are 32 bytes; signatures are fixed-size byte arrays. Fallible calls
 ## return `Result[T, string]` and never raise; verification returns `bool`.
@@ -78,7 +78,7 @@ type
     handle: ptr LpqVrfKey
 
   VrfKey* = ref VrfKeyObj
-    ## A VRF key: a seed and its slots, which fix the root, so keep both.
+    ## A VRF key: a seed and its slots, the whole tree unless pruned.
 
   LeanPqAggregateObj = object
     handle: ptr LpqAggregate
@@ -361,11 +361,21 @@ proc sphincsVerify*(
 # VRF
 ##############################################################
 
-proc init*(T: type VrfKey, seed: LeanPqSeed, start, stop: uint32): Result[VrfKey, string] =
-  ## Builds the key of the slots `start ..< stop`, hashing every slot. Fails if the range is empty
-  ## or ends past `2^31`.
+proc init*(T: type VrfKey, seed: LeanPqSeed): Result[VrfKey, string] =
+  ## Builds the `pq` specification's key, over the whole tree. It hashes all `2^31` slots, which
+  ## is slow: keep its cache (`cacheToBytes`) to rebuild it with `fromCacheBytes`.
   var handle: ptr LpqVrfKey
-  ? check(lpqVrfKeyNew(addr seed[0], csize_t(seed.len), start, stop, addr handle))
+  ? check(lpqVrfKeyFromSeed(addr seed[0], csize_t(seed.len), addr handle))
+  if handle.isNil:
+    return err("native VRF key is null")
+  ok(VrfKey(handle: handle))
+
+proc initPruned*(T: type VrfKey, seed: LeanPqSeed, start, stop: uint32): Result[VrfKey, string] =
+  ## Builds a key over the slots `start ..< stop` only, for testnets: its root is not the `pq`
+  ## specification's, so keep the range with the seed. Hashes every slot of the range. Fails if
+  ## the range is empty or ends past `2^31`.
+  var handle: ptr LpqVrfKey
+  ? check(lpqVrfKeyFromSeedPruned(addr seed[0], csize_t(seed.len), start, stop, addr handle))
   if handle.isNil:
     return err("native VRF key is null")
   ok(VrfKey(handle: handle))

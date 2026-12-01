@@ -72,14 +72,14 @@ theorem hintsR_appendList (code : Rev LInstr) (is : List LInstr) :
     hintsR (code.appendList is) = hintsR code ++ is.map (·.hints) := by
   simp [hintsR]
 
-theorem emitDispatch_hints (pos : Nat) (hints : List LHint) (callees : List String)
+theorem emitDispatch_hints (pos : Nat) (hints : List LHint) (callees : List FnId)
     (nfp joinCell x entry one : Cell) (first : Nat) (args rets : List Cell) :
     (emitDispatch pos hints callees nfp joinCell x entry one first args rets).map (·.hints) =
       (emitDispatch 0 hints callees nfp joinCell x entry one first args rets).map (·.hints) := by
   simp [emitDispatch, bare]
 
 mutual
-theorem emitStmt_hints (f : String) : ∀ (s : PStmt) (acc : Rev LInstr × Rev Fill),
+theorem emitStmt_hints (f : FnId) : ∀ (s : PStmt) (acc : Rev LInstr × Rev Fill),
     hintsR (emitStmt f s acc).1 = hintsR acc.1 ++ stmtHints s
   | .op _ _, (code, fills) => by simp [emitStmt, stmtHints, hintsR_push]
   | .ite hints c bdest sfp zero hasElse edest one nonzero, (code, fills) => by
@@ -97,20 +97,20 @@ theorem emitStmt_hints (f : String) : ∀ (s : PStmt) (acc : Rev LInstr × Rev F
   | .ret _ _, (code, fills) => by simp [emitStmt, stmtHints, hintsR_push]
   | .halt _ _ _, (code, fills) => by simp [emitStmt, stmtHints, hintsR_push, bare]
 
-theorem emitBlock_hints (f : String) : ∀ (b : List PStmt) (acc : Rev LInstr × Rev Fill),
+theorem emitBlock_hints (f : FnId) : ∀ (b : List PStmt) (acc : Rev LInstr × Rev Fill),
     hintsR (emitBlock f b acc).1 = hintsR acc.1 ++ blockHints b
   | [], _ => by simp [emitBlock, blockHints]
   | s :: ss, acc => by
       rw [emitBlock, emitBlock_hints f ss, emitStmt_hints f s, blockHints, List.append_assoc]
 
-theorem emitArms_hints (f : String) (first : Nat) : ∀ (as : List (List PStmt)) (j : Nat)
+theorem emitArms_hints (f : FnId) (first : Nat) : ∀ (as : List (List PStmt)) (j : Nat)
     (acc : Rev LInstr × Rev Fill),
     hintsR (emitArms f first as j acc).1 = hintsR acc.1 ++ armsHints as
   | [], _, _ => by simp [emitArms, armsHints]
   | a :: as, j, (code, fills) => by
       rw [emitArms, emitArms_hints f first as, emitBlock_hints, armsHints, List.append_assoc]
 
-theorem emitStages_hints (f : String) : ∀ (firsts : List Nat) (ss : List (List (List PStmt)))
+theorem emitStages_hints (f : FnId) : ∀ (firsts : List Nat) (ss : List (List (List PStmt)))
     (acc : Rev LInstr × Rev Fill),
     hintsR (emitStages f firsts ss acc).1 = hintsR acc.1 ++ stagesHints ss
   | _, [], _ => by simp [emitStages, stagesHints]
@@ -121,14 +121,14 @@ end
 
 /-- **The hints of a placed function's code** are its statements'. -/
 theorem emitFn_hints (p : PFn) : (emitFn p).1.code.toList.map (·.hints) = blockHints p.body := by
-  have h := emitBlock_hints p.name p.body ({}, {})
+  have h := emitBlock_hints p.id p.body ({}, {})
   simpa [emitFn, hintsR] using h
 
 /-! ## Lengths -/
 
 theorem blockHints_length (b : List PStmt) : (blockHints b).length = blockSize b := by
-  have h := congrArg List.length (emitBlock_hints "" b ({}, {}))
-  have hs := emitBlockSize "" b ({}, {})
+  have h := congrArg List.length (emitBlock_hints 0 b ({}, {}))
+  have hs := emitBlockSize 0 b ({}, {})
   simp only [hintsR, List.length_append, List.length_map, Rev.toList_empty, List.length_nil,
     Nat.zero_add] at h
   simp only [Nat.zero_add] at hs

@@ -113,7 +113,7 @@ theorem flatMap_kBytes_length (l : List K) : (l.flatMap K.toBytes).length = 8 * 
   | nil => rfl
   | cons a l ih => simp [List.flatMap_cons, kBytes_length, ih]; ring
 
-theorem pair_length (a b : Digest) : (digestBytes a ++ digestBytes b).length ≤ 2 ^ 37 := by
+theorem pair_length (a b : Digest256) : (digestBytes a ++ digestBytes b).length ≤ 2 ^ 37 := by
   simp [digestBytes_length]
 
 theorem bytecodeWords_length (prog : LeanIsaProgram) :
@@ -284,7 +284,7 @@ theorem widthsLE_readOod (n : ℕ) : WidthsLE maxWidth (readOod n) :=
       (Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
         Moves.pure (Q := fun _ ↦ True) trivial)
 
-theorem widthsLE_verifyExecution (bytecode : List K) (publicInput : Digest) :
+theorem widthsLE_verifyExecution (bytecode : List K) (publicInput : Digest256) :
     WidthsLE maxWidth (verifyExecution computedBytecodeValue bytecode publicInput) := by
   refine WidthsLE.seq (WidthsLE.of_moves (moves_readSizes bytecode)) fun p ↦ ?_
   obtain ⟨layout, logInverseRate⟩ := p
@@ -308,7 +308,7 @@ theorem widthsLE_verifyExecution (bytecode : List K) (publicInput : Digest) :
 end Phases
 
 /-- **Every commitment of the leanVM verifier program has width at most `128`.** -/
-theorem widthsLE_leanVmProgram (bytecode : List K) (publicInput : Digest) :
+theorem widthsLE_leanVmProgram (bytecode : List K) (publicInput : Digest256) :
     WidthsLE maxWidth (leanVmVerifierProgram bytecode publicInput) :=
   WidthsLE.seq (widthsLE_verifyExecution bytecode publicInput) fun _ ↦ trivial
 
@@ -337,7 +337,7 @@ theorem allQ_absorbNonce (sp : Sponge) (n : E) :
   allQueriesSatisfy_bind (allQ_absorb _ _ _) fun _ ↦
     allQueriesSatisfy_bind (allQ_duplex _) fun _ ↦ allQ_pure _
 
-theorem allQ_climb : ∀ (node : Digest) (q : ℕ) (ss : List Digest),
+theorem allQ_climb : ∀ (node : Digest256) (q : ℕ) (ss : List Digest256),
     AllQueriesSatisfy (climbWithHash callKeccak256 node q ss) Short
   | _, _, [] => allQueriesSatisfy_pure _ _
   | node, q, s :: ss => by
@@ -345,7 +345,7 @@ theorem allQ_climb : ∀ (node : Digest) (q : ℕ) (ss : List Digest),
     split <;>
       exact allQueriesSatisfy_bind (allQ_queryH₀ (pair_length _ _)) fun _ ↦ allQ_climb _ _ ss
 
-theorem allQ_openOne (root : Digest) (height width q : ℕ) (o : Opening)
+theorem allQ_openOne (root : Digest256) (height width q : ℕ) (o : Opening)
     (hw : width ≤ maxWidth) : AllQueriesSatisfy (openOneWithHash callKeccak256 root height width q o) Short := by
   unfold openOneWithHash
   split
@@ -357,7 +357,7 @@ theorem allQ_openOne (root : Digest) (height width q : ℕ) (o : Opening)
     omega
   · exact allQueriesSatisfy_pure _ _
 
-theorem allQ_openAll (root : Digest) (height width : ℕ) (hw : width ≤ maxWidth) :
+theorem allQ_openAll (root : Digest256) (height width : ℕ) (hw : width ≤ maxWidth) :
     ∀ (ps : List ℕ) (os : List Opening),
       AllQueriesSatisfy (openAllWithHash callKeccak256 root height width ps os) Short
   | [], _ => allQueriesSatisfy_pure _ _
@@ -369,7 +369,7 @@ theorem allQ_openAll (root : Digest) (height width : ℕ) (hw : width ≤ maxWid
     · exact allQueriesSatisfy_bind (allQ_openAll root height width hw qs os) fun _ ↦ allQueriesSatisfy_pure _ _
     · exact allQueriesSatisfy_pure _ _
 
-theorem allQ_openPhase (root : Digest) (height width : ℕ) (hw : width ≤ maxWidth) (ps : List ℕ)
+theorem allQ_openPhase (root : Digest256) (height width : ℕ) (hw : width ≤ maxWidth) (ps : List ℕ)
     (phase : List Opening) :
     AllQueriesSatisfy (openPhaseWithHash callKeccak256 root height width ps phase) Short := by
   unfold openPhaseWithHash
@@ -432,7 +432,7 @@ theorem allQ_runProof (P : VerifierProgram Bool) (seed : KeccakState) (π : Proo
   refine allQueriesSatisfy_bind (allQ_run P _ hP fun r hr ↦ by simp at hr) fun o ↦ ?_
   split <;> exact allQueriesSatisfy_pure _ _
 
-theorem allQ_hsRun : ∀ (fs : List (List Digest → Bytes)) (ds : List Digest),
+theorem allQ_hsRun : ∀ (fs : List (List Digest256 → Bytes)) (ds : List Digest256),
     (∀ f ∈ fs, ∀ ds, (f ds).length ≤ 2 ^ 37 + 9) →
       AllQueriesSatisfy (Seed.hsRun callKeccak256 fs ds) Short
   | [], _, _ => allQueriesSatisfy_pure _ _
@@ -501,11 +501,11 @@ theorem allQ_arrayMapM {β γ : Type} (f : β → OracleComp KeccakCalls γ) (xs
   rw [Array.mapM_eq_mapM_toList, map_eq_bind_pure_comp]
   exact allQueriesSatisfy_bind (allQ_mapM f _ h) fun _ ↦ allQ_pure _
 
-theorem allQ_parentsM (level : Array Digest) (n : ℕ) :
+theorem allQ_parentsM (level : Array Digest256) (n : ℕ) :
     AllQueriesSatisfy (parentsWithHash callKeccak256 level n) Short :=
   allQ_arrayMapM _ _ fun _ _ ↦ allQ_queryH₀ (pair_length _ _)
 
-theorem allQ_levelsM : ∀ (k : ℕ) (level : Array Digest),
+theorem allQ_levelsM : ∀ (k : ℕ) (level : Array Digest256),
     AllQueriesSatisfy (levelsWithHash callKeccak256 k level) Short
   | 0, _ => allQ_pure _
   | k + 1, level => by
@@ -607,7 +607,7 @@ theorem treesOK_append_of_nil {cs : List Tree} {h : List Ev} (e : Ev) (he : comm
   exact hT
 
 theorem treesOK_commit {cs : List Tree} {h : List Ev} (hT : TreesOK cs h) (ht w : ℕ) (W : Word)
-    (lv : Array (Array Digest)) : TreesOK (cs ++ [⟨ht, W, lv⟩]) (h ++ [Ev.commit ht w W]) := by
+    (lv : Array (Array Digest256)) : TreesOK (cs ++ [⟨ht, W, lv⟩]) (h ++ [Ev.commit ht w W]) := by
   unfold TreesOK at hT ⊢
   rw [commits_append, List.map_append, List.map_append, hT]
   rfl

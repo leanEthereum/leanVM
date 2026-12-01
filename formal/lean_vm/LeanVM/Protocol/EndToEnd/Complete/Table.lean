@@ -717,6 +717,8 @@ theorem lanes_termsPure (bus : BusResult) (cp fp pt : List E) (hpt : s.τ 5 ≤ 
   congr 1
   omega
 
+-- `Follows` stays folded: unifying the steps' lemmas would otherwise unfold it along both programs.
+attribute [local irreducible] Follows in
 variable {prog s q} in
 /-- **The honest prover follows the table phase.** On a stack satisfying `M3Holds`, from a true
 bus result, every check of `tablePhase` passes and every claim it returns is true. -/

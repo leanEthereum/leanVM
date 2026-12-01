@@ -46,7 +46,7 @@ def lrRet (q cols nhs hbits : ℕ) (D : ℕ → E) (hsv : List E) (p : ℕ → E
 `resBatch ≤ q < ordG` (its arguments `g^(q / resBatch)`, `g^(q % resBatch)`), its loads among the
 caller's words, on every memory holding the positions `p`, the row `D` and the high part `hsv`,
 complete, returning the chains' ends. -/
-def LrAtD (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (name : String)
+def LrAtD (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId)
     (cols nhs hbits : ℕ) : Prop :=
   ∀ (q : ℕ), resBatch ≤ q → q < ordG →
   ∀ (Lin : Layout) (P BD HS M : E) (D p : ℕ → E) (hsv : List E), hsv.length = nhs →
@@ -62,7 +62,7 @@ def LrAtD (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (name :
 frames, their cells consecutive, on memories defined below `2^κ`, each entry
 `(name, cols, nhs, hbits, loop1, loop2)` of `lrTable` is `LrAtD`. -/
 def level_residual_completeAt_Spec : Prop :=
-  ∀ (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ), Lift.RunsFit fs cert → RunsConsec cert →
+  ∀ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ), Lift.RunsFit fs cert → RunsConsec cert →
     11 ≤ κ → ∀ e ∈ lrTable, LrAtD fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1
 
 end
@@ -78,7 +78,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 @[expose] public section
 
 /-- `LrAtD` at an optional words bound, at query counts below `2^20`. -/
-def LrAtO (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (name : String)
+def LrAtO (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId)
     (cols nhs hbits : ℕ) (Bd : Option ℕ) : Prop :=
   ∀ (q : ℕ), resBatch ≤ q → q ≤ 2 ^ 20 →
   ∀ (Lin : Layout) (P BD HS M : E) (D p : ℕ → E) (hsv : List E), hsv.length = nhs →
@@ -91,7 +91,7 @@ def LrAtO (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (name :
       (Returns [(lrRet q cols nhs hbits D hsv p M).1, (lrRet q cols nhs hbits D hsv p M).2]) Bd
 
 /-- `LrAtO` at one query count `q`. -/
-def LrAtOq (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (name : String)
+def LrAtOq (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId)
     (cols nhs hbits q : ℕ) (Bd : Option ℕ) : Prop :=
   ∀ (Lin : Layout) (P BD HS M : E) (D p : ℕ → E) (hsv : List E), hsv.length = nhs →
     RegPtrs [(0, q), (1, cols), (2, nhs)]
@@ -102,7 +102,7 @@ def LrAtOq (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (name 
     CompleteAtO fs cert κ name Lin [P, BD, HS, M, gen ^ (q / resBatch), gen ^ (q % resBatch)]
       (Returns [(lrRet q cols nhs hbits D hsv p M).1, (lrRet q cols nhs hbits D hsv p M).2]) Bd
 
-theorem LrAtO.q {fs : String → ℕ} {cert : String → V → ℕ} {κ : ℕ} {name : String} {cols nhs hbits : ℕ}
+theorem LrAtO.q {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {name : FnId} {cols nhs hbits : ℕ}
     {Bd : Option ℕ} (h : LrAtO fs cert κ name cols nhs hbits Bd) {q : ℕ} (h1 : resBatch ≤ q) (h2 : q ≤ 2 ^ 20) :
     LrAtOq fs cert κ name cols nhs hbits q Bd := h q h1 h2
 

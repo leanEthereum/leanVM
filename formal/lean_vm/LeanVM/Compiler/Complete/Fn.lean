@@ -68,8 +68,8 @@ theorem fnAt_of_placedAs (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : 
   · have : (emitFn placed[i].fn).1.frameSize = placed[i].fn.frameSize := rfl
     have := hpn.2
     omega
-  · have hnd' : (placed.map (·.fn.name)).Nodup := by rw [forall₂_names hall]; exact hnd
-    have := find?_of_nodup (fun pf : Placed => pf.fn.name) placed placed[i] hnd'
+  · have hnd' : (placed.map (·.fn.id)).Nodup := by rw [forall₂_names hall]; exact hnd
+    have := find?_of_nodup (fun pf : Placed => pf.fn.id) placed placed[i] hnd'
       (List.getElem_mem hi')
     simp only [World.locs, hplaced]
     rw [← hpn.1, this]
@@ -77,10 +77,10 @@ theorem fnAt_of_placedAs (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : 
 /-- A function's site in the program is the one its code is loaded at. -/
 theorem cplSite_eq (hW : W.Compiled) {tf : TracedFn} {pf : Placed} {pre post : List Lowered}
     {f : Lowered} (hat : FnAt W tf pf pre post f) :
-    World.cplSite W tf.core.name =
+    World.cplSite W tf.core.id =
       siteOf W.L W.fns W.slots pre f (fun _ _ => True) (fun _ _ => True) := by
   obtain ⟨hent, -, -⟩ := hat.entry hW
-  have hfr : W.layout.frame.getD tf.core.name 0 = f.frameSize := by
+  have hfr : W.layout.frame.getD tf.core.id 0 = f.frameSize := by
     have := layout_frame (withTables W.fns W.slots).2 (World.nodup hW) hat.split
     rw [World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hat.name, this]
     rfl

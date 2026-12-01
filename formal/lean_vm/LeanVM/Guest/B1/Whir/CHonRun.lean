@@ -29,7 +29,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- **Each level's openings agree**, indexed. -/
 theorem lvsAt_agree (logN lane : ℕ) :
     ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (cap : List E)
-      (R : List (Digest × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
+      (R : List (Digest256 × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
       (ds : List LvD), LvsRunD logN lane index levels s cap R xs os w ds →
       LvsAgree logN index levels s cap R ds →
       ∀ i < (lvsAt logN index levels s cap R xs os ds).length, ∀ root height width,
@@ -99,7 +99,7 @@ theorem levelsB_at {c : OsCfg} {logN : ℕ} :
 
 /-- **Each level's words end the stream.** -/
 theorem lvsAt_suffix {logN lane index : ℕ} {levels : List Whir.Level} {s : WhirState} {cap : List E}
-    {R : List (Digest × ℕ × ℕ)} {xs : List E} {os : List (List Opening)} {w : WhirEnd}
+    {R : List (Digest256 × ℕ × ℕ)} {xs : List E} {os : List (List Opening)} {w : WhirEnd}
     {L : List LvAt} (h : LvsAtRun logN lane index levels s cap R xs os w L) :
     ∀ i < L.length, ∃ p, xs = p ++ (L.getD i default).xs
   | 0, hi => ⟨[], by rw [(h.start hi).2.2.2.1]; rfl⟩

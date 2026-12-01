@@ -11,7 +11,7 @@ Functions are matched by stable name (`Data/Names.lean`: a function's name, a lo
 `{caller}_loop{k}`), so a renumbering, or a loop the compiler renamed, is no change.
 
 A module states a function's body when it reads it (`(fn% «s»).body`, `core% «s» m`, `core_eq% «s»`,
-`Fn.«s».core.body`, `(coreOf (fn_idx% «s»)).body`, a link list's entry `("s", Fn.«s».core, …)`, or the
+`Fn.«s».core.body`, `(coreOf (fn_idx% «s»)).body`, a link list's entry `(fn_idx% «s», Fn.«s».core, …)`, or the
 index forms `Data.core{j}.body`, `(coreOf N).body`) or uses a definition that does (`vbgBody := (fn% «s»).body`,
 and the definitions built on it), or proves it by the `vc` tactic (a `vc` call and the function's `fn% «s»`,
 `idx% «s»` or `Fn.«s».core`). Its template or link fails under `--dev` too (`lake-build.py`'s `ties`), but build the
@@ -36,17 +36,22 @@ def read_core(data):
     for text in coredata.legacy_texts(data):
         for m in re.finditer(r"^namespace core(\d+)\n(.*?)^end core\1$", text, re.M | re.S):
             parts[int(m.group(1))] = parts.get(int(m.group(1)), "") + m.group(2)
-        for m in re.finditer(r"^noncomputable def core(\d+) : Core\.Fn where\n  name := \"([^\"]+)\"\n(.*?)(?=\n\n|\Z)",
+        # `id := j + 1`, or, in an old snapshot, `name := "…"`
+        for m in re.finditer(r"^noncomputable def core(\d+) : Core\.Fn where\n  (?:name := \"([^\"]+)\"|id := \d+)\n(.*?)(?=\n\n|\Z)",
                              text, re.M | re.S):
             fns[int(m.group(1))] = (m.group(2), m.group(3))
     if not fns:
         sys.exit(f"guest-changes: no core IR in {data} (regen-guest.sh's export step writes .lake/guest-before)")
     if sorted(fns) != list(range(len(fns))):
         sys.exit(f"guest-changes: {data}'s functions are not numbered 0 .. n - 1")
-    names = [fns[j][0] for j in range(len(fns))]
-    keys = coredata.keys(data) or stable_keys(names, [fns[j][1] for j in range(len(fns))])
-    if len(keys) != len(names):
-        sys.exit(f"guest-changes: {data} lists {len(keys)} stable names for {len(names)} functions")
+    keys = coredata.keys(data)
+    if all(fns[j][0] for j in range(len(fns))):
+        names = [fns[j][0] for j in range(len(fns))]
+        keys = keys or stable_keys(names, [fns[j][1] for j in range(len(fns))])
+    else:
+        names = coredata.fn_names(data) if (Path(data) / "NameStrings.lean").exists() else keys
+    if not keys or len(keys) != len(fns) or len(names) != len(fns):
+        sys.exit(f"guest-changes: {data} lists {len(keys or [])} stable names for {len(fns)} functions")
     return [(keys[j], names[j], parts.get(j, "") + fns[j][1]) for j in range(len(fns))]
 
 
@@ -72,12 +77,17 @@ def stable_keys(names, bodies):
 
 
 def table(fns):
-    """Each function by its stable name: its index, name and hash, the callees named by stable name."""
+    """Each function by its stable name: its index, name and hash, the callees named by stable name (by index,
+    `FnId` `j + 1` for function `j`, in the core IR; by name in an old snapshot)."""
     key_of = {n: k for k, n, _ in fns}
+    key = lambda f: f'"{fns[int(f) - 1][0]}"' if 0 < int(f) <= len(fns) else f
     out = {}
     for j, (k, n, body) in enumerate(fns):
         norm = re.sub(rf"\bcore{j}\b", "core@", body)
         norm = re.sub(r'"([^"]+)"', lambda m: f'"{key_of.get(m.group(1), m.group(1))}"', norm)
+        norm = re.sub(r"(\.call|\.callIf \(\.n \d+\)) (\d+) ", lambda m: f"{m.group(1)} {key(m.group(2))} ", norm)
+        norm = re.sub(r"(\.dispatch \(\.n \d+\)) (\[[\d, ]*\]|\((?:\d+ ::\s*)+\[\]\))",
+                      lambda m: m.group(1) + " " + re.sub(r"\d+", lambda d: key(d.group(0)), m.group(2)), norm)
         out[k] = (j, n, hashlib.sha256(norm.encode()).hexdigest())
     return out
 
@@ -97,7 +107,7 @@ def hand_written():
 BODY_KEY = re.compile(r"\(fn% «([^»]+)»\)\.body\b|\bFn\.body \(fn% «([^»]+)»\)|\bcore% «([^»]+)» (?!name\b|params\b)\w"
                       r"|\bcore_eq% «([^»]+)»|\bFn\.«([^»]+)»\.core\.(?!name\b|params\b)\w"
                       r"|\(coreOf \(fn_idx% «([^»]+)»\)\)\.body\b"
-                      r'|\("[^"]*", Fn\.«([^»]+)»\.core,')
+                      r'|\((?:"[^"]*"|fn_idx% «[^»]+»|\d+), Fn\.«([^»]+)»\.core,')
 # A proof by the `vc` tactic reads the body of each function it names.
 VC = re.compile(r"(?<![\w.'`«])vc(?![\w.'»])")
 COMMENT = re.compile(r"/-.*?-/|--[^\n]*", re.S)

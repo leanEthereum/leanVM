@@ -3,8 +3,9 @@ own routing facts and families, from its own modules `CoreMode/Fn/<f>/Data.lean`
 `LeanVM.Guest.CoreMode.Own.<f>`). A kind is a list each function's module may define; its registry is their
 concatenation, and its soundness (`<kind>_ok` in the function's `Sound.lean`, of each entry the kind's predicate) theirs.
 The shared checks and theorems read the registries only, so no shared file names a function, and a guest edit to one
-function changes that function's own modules at most (`formal/notes/core-mode.md`).
-It also checks each rule file's `OWN` (`own_files`): the hand files a change to that function alone may change.
+function changes that function's own modules at most (`formal/notes/core-mode.md`). The registries are keyed by
+function index (`FnId`, `fn_idx%`). `Gen/Own/<f>.lean` holds a function's own generated data, from its rule file's `own_gen`. It also
+checks each rule file's `OWN` (`own_files`): the hand files a change to that function alone may change.
 `--check` writes nothing and fails when a file differs.
 Usage: python3 -I scripts/core-mode/fnreg.py [--check]"""
 import ast, os, re, sys, glob
@@ -20,32 +21,32 @@ OUT = os.path.join(GUEST, 'CoreMode', 'Gen')
 
 # kind: (module, type, soundness predicate or None, what)
 KINDS = {
-    'expFacts': ('Data', 'List (String × ℕ × Option ℕ × ℕ)', 'EndExec.ExpOk',
+    'expFacts': ('Data', 'List (FnId × ℕ × Option ℕ × ℕ)', 'EndExec.ExpOk',
                  'exponent facts at listed parameters: function, parameter, offset, bound (`Res.expFacts`)'),
-    'dimFacts': ('Data', 'List (String × ℕ × ℕ × List (ℕ × ℕ))', 'EndExec.DimOk',
+    'dimFacts': ('Data', 'List (FnId × ℕ × ℕ × List (ℕ × ℕ))', 'EndExec.DimOk',
                  'dimension facts: function, base parameter, bound parameter, pairs (`Res.dimFacts`)'),
-    'expVals': ('Data', 'List (String × ℕ × ℕ)', 'EndExec.ExpValOk',
+    'expVals': ('Data', 'List (FnId × ℕ × ℕ)', 'EndExec.ExpValOk',
                 'exponent facts of values: function, value, bound (`CoreMode.expQ0`)'),
-    'stLoops': ('Data', 'List (String × ℕ × ℕ × ℕ)', 'EndExec.StLoopOk',
-                'the loops reading the proof stream past a cursor: `(name, D, v, S)` (`CoreMode.stLoops`)'),
-    'nzs': ('Data', 'List (String × Core.V)', 'EndExec.NzOk',
+    'stLoops': ('Data', 'List (FnId × ℕ × ℕ × ℕ)', 'EndExec.StLoopOk',
+                'the loops reading the proof stream past a cursor: `(f, D, v, S)` (`CoreMode.stLoops`)'),
+    'nzs': ('Data', 'List (FnId × Core.V)', 'EndExec.NzOk',
             'the parameters whose nonzero values the core route\'s residuals are (`CoreMode.coreNzs`)'),
-    'stCallers': ('Data', 'List (String × String)', None,
+    'stCallers': ('Data', 'List (FnId × FnId)', None,
                   'the callees whose facts are carried, and their callers (`Res.termCallers`, `Res.callersG`)'),
-    'mlLoops': ('Data', 'List (String × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ))', 'EndExec.MlLoopOk',
-                'the specializations of a ghost family over a caller\'s table: name, index, entry, first gap, the gaps\' '
+    'mlLoops': ('Data', 'List (FnId × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ))', 'EndExec.MlLoopOk',
+                'the specializations of a ghost family over a caller\'s table: function, index, entry, first gap, the gaps\' '
                 'stride, the parameter bounding the reads, the caller\'s cells linked (`CoreMode.mlK`)'),
-    'cmLoops': ('Data', 'List (String × ℕ × ℕ × ℕ × ℕ × List ℕ)', 'EndExec.CmLoopOk',
-                'the frame loops over a caller\'s table: name, claims a frame, entry, first gap, the gaps\' stride, the '
+    'cmLoops': ('Data', 'List (FnId × ℕ × ℕ × ℕ × ℕ × List ℕ)', 'EndExec.CmLoopOk',
+                'the frame loops over a caller\'s table: function, claims a frame, entry, first gap, the gaps\' stride, the '
                 'caller\'s cells linked (`CoreMode.cmK`)'),
-    'glCallers': ('Data', 'List (String × List String)', None,
+    'glCallers': ('Data', 'List (FnId × List FnId)', None,
                   'the callees whose facts are carried, and their callers (`Res.glCallers`, `Res.callersM`)'),
-    'expCarry': ('Data', 'List (String × ℕ × ℕ × ℕ)', None,
+    'expCarry': ('Data', 'List (FnId × ℕ × ℕ × ℕ)', None,
                  'the parameters whose exponent bounds every call site carries: callee, parameter, lower and upper '
                  'bound (`CoreMode.carryExpB`)'),
-    'fams': ('Fam', 'List (String × (Core.Fn → CRes → Bool))', 'EndExec.OwnOk',
+    'fams': ('Fam', 'List (FnId × (Core.Fn → CRes → Bool))', 'EndExec.OwnOk',
              'the functions\' own residual families, ghost-free (`CoreMode.resFamG`)'),
-    'gwFams': ('Fam', 'List (String × (Core.Fn → List (CCell × ℕ) → CRes → Bool))', 'EndExec.GwFamOk',
+    'gwFams': ('Fam', 'List (FnId × (Core.Fn → List (CCell × ℕ) → CRes → Bool))', 'EndExec.GwFamOk',
                'the functions\' own residual families over their own parameter words as ghosts (`CoreMode.resFamG`)'),
 }
 
@@ -170,6 +171,12 @@ def render():
             what[0].upper() + what[1:].split(' (`')[0], pred, k, k, pred, proof))
     t.append('end\n\nend LeanVM.Guest.CoreMode.FnReg\n')
     files[os.path.join(OUT, 'FnSound.lean')] = ''.join(t)
+    sys.path.insert(0, HERE)
+    import fnrules
+    # each function's own generated data (`own_gen`)
+    for h in fnrules.hooks('own_gen'):
+        for f, (what, body) in h().items():
+            files[os.path.join(OUT, 'Own', f + '.lean')] = header('LeanVM.Guest.CoreMode.Gen.Own.«%s»' % f, what) + body
     return files
 
 
@@ -177,7 +184,9 @@ def main(argv):
     own_files()
     files = render()
     check = '--check' in argv
-    bad = genfiles.sync(files, [p for p in files if os.path.exists(p)], check)
+    bad = genfiles.sync(files, sorted(set(p for p in files if os.path.exists(p)) |
+                                      set(glob.glob(os.path.join(OUT, 'Own', '*.lean'))) |
+                                      set(glob.glob(os.path.join(OUT, 'FnCodes.lean')))), check)
     genfiles.fail_if_stale(bad, check)
     print('fnreg: %d functions\' modules, %s' % (len(scan()), 'unchanged' if not bad else ('stale' if check else
                                                                                            'written')))

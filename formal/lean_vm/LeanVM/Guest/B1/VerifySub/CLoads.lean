@@ -82,20 +82,20 @@ theorem vs_gloads {rd : Reader} {w : ℕ → E} {args : List E} (D : VsSecData r
     · rw [← hW] at hi ⊢; exact pi i hi
 
 /-- **Every load reads the caller's words or the own buffers.** -/
-theorem vs_loads {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest}
-    {c : Child} (S : ChildSegs bytecode seed c) (b sqE outE : ℕ) {Lin : Main.Layout}
-    (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, DeferredBytecodeClaim.cells c.freshClaim) ∈ Lin)
+theorem vs_loads {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256}
+    {c : Child} (S : ChildSegs bytecode iv c) (b sqE outE : ℕ) {Lin : Main.Layout}
+    (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.cells c.freshClaim) ∈ Lin)
     {outs : List (List E × Main.Layout)} (O : VsOuts S (bases b (vsSizes)) sqE outs)
     {rd : Reader} (hB : Main.MemL rd (bufL b (vsSizes) S.ownW))
-    (D : VsSecData rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs seed c sqE outE)) :
+    (D : VsSecData rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE)) :
     ∀ q ∈ vsCPre.filterMap Stmt.loadS, ∃ i,
-      (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs seed c sqE outE) q.1).limb 0 *
+      (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE) q.1).limb 0 *
           addressOfIndex q.2 = addressOfIndex i ∧
         (Main.RegionL Lin i ∨ Main.RegionL (bufL b (vsSizes) S.ownW) i) := by
   set bs := bases b (vsSizes) with hbs
   set w := vsW S.gw bs outs with hw
-  set σ := vsσ rd w (vsArgs seed c sqE outE) with hσ
-  have hl : (vsArgs seed c sqE outE).length = 6 := rfl
+  set σ := vsσ rd w (vsArgs iv c sqE outE) with hσ
+  have hl : (vsArgs iv c sqE outE).length = 6 := rfl
   -- the regions
   have hown : ∀ i < 15, ∀ k < (S.ownW.getD i []).length,
       Main.RegionL Lin (bs.getD i 0 + k) ∨ Main.RegionL (bufL b (vsSizes) S.ownW) (bs.getD i 0 + k) :=
@@ -133,11 +133,13 @@ theorem vs_loads {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Di
   have hp4 : σ (.n (val% «verify_sub» "g_squares")) = ptr sqE := vsC_param hl (by norm_num)
   have hp5 : σ (.n (val% «verify_sub» "defer_out")) = ptr outE := vsC_param hl (by norm_num)
   obtain ⟨-, -, -, -, -, -, -, -, h84, h85, h86⟩ :=
-    vs_sizesV (rd := rd) (w := w) (args := vsArgs seed c sqE outE) hl S.hr1 S.hlm1
+    vs_sizesV (rd := rd) (w := w) (args := vsArgs iv c sqE outE) hl S.hr1 S.hlm1
       (by rw [← h64, hσ, vs_w hl (by decide)]) (by rw [← h72, hσ, vs_w hl (by decide)])
   rw [← hσ] at h84 h85 h86
   have hdims : ReadsAt rd (w 71) (vsDimsW S.logMem S.hs) := by
-    rw [hw, vsW_a (i := 3) (a := 71) (by norm_num) rfl]; exact (hB _ (vs_own_mem S b (i := 3) (by norm_num)))
+    rw [hw, vsW_a (i := 3) (a := 71) (by norm_num) rfl]
+    have h := hB _ (vs_own_mem S b (i := 3) (by norm_num))
+    exact h
   have hkb : ∀ s < 8, σ (.n ((val% «verify_sub» "kb[0]") + s)) = gen ^ ([0, S.logMem] ++ S.hs).getD s 0 := by
     intro s hs
     rw [← S.kb_pow hbl hs]
@@ -157,9 +159,9 @@ theorem vs_loads {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Di
     rw [show ofK (addressOfIndex (S.vtB bs sqE (S.leavesB (outs.take 9))).cur) = ptr (S.cT bs)
       from rfl, mul_assoc, mul_assoc, ← pow_succ', ← pow_add]
     rfl
-  have hcl : (DeferredBytecodeClaim.cells c.freshClaim).length = 24 := by
+  have hcl : (BytecodeClaim.cells c.freshClaim).length = 24 := by
     rw [S.fresh_eq hbl]
-    simp [DeferredBytecodeClaim.cells, S.slots_length, hzl]
+    simp [BytecodeClaim.cells, S.slots_length, hzl]
     omega
   have hcT : S.cT bs = bs.getD 1 0 + (13 + S.xsG.length) := by
     simp only [ChildSegs.cT, ChildSegs.cG, vb]; omega
@@ -284,7 +286,7 @@ theorem vs_loads {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Di
       all_goals
         obtain ⟨hoff, e, he, hp⟩ := vs_gloads D (by first | exact Or.inl ha | exact Or.inr ha) rfl
         subst hoff
-        refine vs_regAt (x := sqE + e) (by rw [hσ, hp, show (vsArgs seed c sqE outE).getD 4 0 = ptr sqE
+        refine vs_regAt (x := sqE + e) (by rw [hσ, hp, show (vsArgs iv c sqE outE).getD 4 0 = ptr sqE
           from rfl, vs_ptr_add]) ?_
         rw [Nat.add_assoc]
         exact hlin sqE expTabAllWords (hexp _ (by unfold vsExpLin; exact List.mem_singleton_self _)) _

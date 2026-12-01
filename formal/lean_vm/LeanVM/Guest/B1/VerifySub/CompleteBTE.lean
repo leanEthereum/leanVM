@@ -13,6 +13,9 @@ public import LeanVM.Guest.B1.Bits.BusGrindPlacedE
 public import LeanVM.Guest.B1.Bits.Log2PlacedAll
 public import LeanVM.Guest.Budget.BoundedE
 public import LeanVM.Guest.Exact.Kids
+public import LeanVM.Guest.B1.VerifySub.CompleteB
+public import LeanVM.Guest.B1.VerifySub.CMatch
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_sub`, every node exact
@@ -37,24 +40,24 @@ open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## Exact on every valid tree -/
 
-theorem everyOn_exactOk {k : ℕ} {f : String} {Lin : Main.Layout} {args : List E} (hg : ExactOk f) :
+theorem everyOn_exactOk {k : ℕ} {f : FnId} {Lin : Main.Layout} {args : List E} (hg : ExactOk f) :
     EveryOn k f Lin args fun rd => ExactAt coreProgram rd :=
   fun _ _ _ _ _ hn hv => every_exact_of_ok hg hv hn
 
-theorem cp_exactFree : ExactFreeG "certify_placement" :=
+theorem cp_exactFree : ExactFreeG fn_idx% «certify_placement» :=
   exactFreeG_of (j := idx% «certify_placement») (by decide +kernel)
 
-theorem om_exactFree : ExactFreeG "opening_message__L1_L1" :=
+theorem om_exactFree : ExactFreeG fn_idx% «opening_message__L1_L1» :=
   exactFreeG_of (j := idx% «opening_message__L1_L1») (by decide +kernel)
 
-theorem vbg_exactFree : ExactFreeG "verify_bus_gkr" :=
+theorem vbg_exactFree : ExactFreeG fn_idx% «verify_bus_gkr» :=
   exactFreeG_of (j := idx% «verify_bus_gkr») (by decide +kernel)
 
-theorem rst_exactFree : ExactFreeG "ring_switch_target" :=
+theorem rst_exactFree : ExactFreeG fn_idx% «ring_switch_target» :=
   exactFreeG_of (j := idx% «ring_switch_target») (by decide +kernel)
 
 theorem squeeze_exactFree : ∀ n ∈ squeezeNames, ExactFreeG n := by
@@ -154,12 +157,12 @@ theorem vs_sites_exactD {rd : Reader} {w : ℕ → E} {args : List E} (D : VsSec
 /-! ## The callees' E forms -/
 
 /-- **`verify_keccak`'s bounded completeness, exact at every node.** -/
-def VkCompleteAtBKE (fs : String → ℕ) (cert : String → V → ℕ) (κ Bvk : ℕ) : Prop :=
+def VkCompleteAtBKE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ Bvk : ℕ) : Prop :=
   ∀ (τ : ℕ) (f chis outs xs op point slices : List E) (word : E) (s' : Fs)
     (curE chiE olE zvE slE tbE stE : ℕ), 9 ≤ τ → τ ≤ 28 → τ ≤ chis.length → outs.length = 25 →
     f.length = 5 → (∃ sp, (⟨f, []⟩ : Fs).Carries sp) →
     RunsTo (verifyKeccak τ (chis.take τ) outs) ⟨f, []⟩ xs ([⟨qkeccak, op, word⟩], point, slices) s' →
-    CompleteAtDTBR fs cert κ "verify_keccak"
+    CompleteAtDTBR fs cert κ fn_idx% «verify_keccak»
       [(curE, xs), (chiE, chis), (olE, outs), (zvE, op), (zvE + qkeccakVarsCap, point),
         (slE, slices), (tbE, winTabWords)]
       (f ++ [ofK (Parameters.addressOfIndex curE), gen ^ τ, ofK (Parameters.addressOfIndex chiE),
@@ -171,11 +174,11 @@ def VkCompleteAtBKE (fs : String → ℕ) (cert : String → V → ℕ) (κ Bvk 
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- **The bus grind's arm on the honest child, exact.** -/
 theorem busGrind_kidE (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 11 ≤ κ) (sqE : ℕ) :
-    CompleteAtDTBR fs cert κ (busGrindNames.getD (S.d - 20) "") (vsExpLin sqE)
+    CompleteAtDTBR fs cert κ (busGrindNames.getD (S.d - 20) 0) (vsExpLin sqE)
       [cellsOfState S.busSt false 1, ptr sqE * gen ^ winTabAt] (Returns [0])
       (fun rd t => True ∧ t.Every (ExactAt coreProgram rd)) (busGrindMax fs) := by
   have hd := S.d_bounds hbl
@@ -187,7 +190,7 @@ theorem busGrind_kidE (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 11 ≤ 
 /-- **`verify_keccak` on the honest child, exact.** -/
 theorem vk_kidBE (hbl : bytecode.length = 2 ^ 23) {κ Bvk : ℕ} (hvk : VkCompleteAtBKE fs cert κ Bvk)
     (bs : List ℕ) (sqE : ℕ) :
-    CompleteAtDTBR fs cert κ "verify_keccak" ((S.kids bs sqE).getD 10 noKid []).Lin
+    CompleteAtDTBR fs cert κ fn_idx% «verify_keccak» ((S.kids bs sqE).getD 10 noKid []).Lin
       ((S.kids bs sqE).getD 10 noKid []).args ((S.kids bs sqE).getD 10 noKid []).Out
       (fun rd t => t.Every (ExactAt coreProgram rd)) Bvk := by
   obtain ⟨-, -, hrun⟩ := S.keccak_run hbl
@@ -223,12 +226,12 @@ theorem vsPsRE_every (W : VsWordsOs fs) (Pcp Pvt Pos : Reader → Tree → Prop)
 
 /-- **`verify_sub`'s callees on an honest child, each within its bound by a tree of its predicate of the memory and
 exact**, given `verify_tables`', `verify_keccak`'s, `open_stacked`'s and the terminal's. -/
-theorem vs_kidsDepBPRE {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest}
-    {c : Child} (S : ChildSegs bytecode seed c) {κ : ℕ} (hκ : 16 ≤ κ) (W : VsWordsOs fs) {Bvk : ℕ}
+theorem vs_kidsDepBPRE {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256}
+    {c : Child} (S : ChildSegs bytecode iv c) {κ : ℕ} (hκ : 16 ≤ κ) (W : VsWordsOs fs) {Bvk : ℕ}
     (hvk : VkCompleteAtBKE fs cert κ Bvk) (bs : List ℕ) (sqE : ℕ) {Pcp Pvt Pos : Reader → Tree → Prop}
-    (hcp : CompleteAtDTBR fs cert κ "certify_placement" (Tables.cpLin S.logMem S.hs (vb bs 4) sqE)
-      [ptr (vb bs 4), ptr sqE] (Tables.cpOut S.logMem S.hs) Pcp (fs "certify_placement" + Tables.cpSizes.sum))
-    (hvt : ∀ B, CompleteAtDTBR fs cert κ "verify_tables" (S.H.linL B) (S.H.args B) (Returns (S.H.retsH B))
+    (hcp : CompleteAtDTBR fs cert κ fn_idx% «certify_placement» (Tables.cpLin S.logMem S.hs (vb bs 4) sqE)
+      [ptr (vb bs 4), ptr sqE] (Tables.cpOut S.logMem S.hs) Pcp (fs fn_idx% «certify_placement» + Tables.cpSizes.sum))
+    (hvt : ∀ B, CompleteAtDTBR fs cert κ fn_idx% «verify_tables» (S.H.linL B) (S.H.args B) (Returns (S.H.retsH B))
       (fun rd t ↦ ((∀ op, Budget.WeighsLe coreProgram (W.ωv op) (vtWB W.toVsWords op) t) ∧ Pvt rd t) ∧
         t.Every (ExactAt coreProgram rd))
       (Tables.vtMax fs W.vt))
@@ -252,7 +255,7 @@ theorem vs_kidsDepBPRE {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {see
   have hdE : S.d = log2Ceil S.pushT := S.d_eq hbl
   have hst := S.stackTotal_le hbl
   obtain ⟨hhs, h5⟩ := S.hs_bounds hbl
-  have hgp : ExactOk "g_power_of_word" := gpw_exactOk
+  have hgp : ExactOk fn_idx% «g_power_of_word» := gpw_exactOk
   interval_cases j <;> simp only [vsBsAt, vsBsWith, List.getD_cons_succ, List.getD_cons_zero]
   · exact ⟨fun _ ↦ ((vs_gpw_completeAtB κ [] (by have := S.hr4; omega) W.hg).toDTB.toR.andEvery
       (everyOn_exactOk hgp)), fun h ↦ by cases h⟩
@@ -280,8 +283,8 @@ theorem vs_kidsDepBPRE {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {see
       (everyOn_exactOk (.free rst_exactFree)), fun h ↦ by cases h⟩
   · exact ⟨fun _ ↦ hos pv, fun h ↦ by cases h⟩
   · refine ⟨fun ht ↦ hterm pv ht, fun _ ↦ ?_⟩
-    show fs (tailKey "check_opening_terminal") ≤ termBound fs W.Beqc W.K15 W.Bcs W.Brs
-    have := W.htl "check_opening_terminal"
+    show fs (tailKey fn_idx% «check_opening_terminal») ≤ termBound fs W.Beqc W.K15 W.Bcs W.Brs
+    have := W.htl fn_idx% «check_opening_terminal»
     unfold termBound
     omega
 
@@ -289,7 +292,7 @@ theorem vs_kidsDepBPRE {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {see
 
 /-- **A node of flat shape whose function's computed hints are pinned is exact** when each of its callees'
 predicates gives it. -/
-theorem flatShape_every {rd : Reader} {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem flatShape_every {rd : Reader} {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hpin : Stmt.blockNextOk isComputed pinsInverse fn.body = true) {Ts : List (Tree → Prop)} {t : Tree}
     {args rets : List E} (h : Budget.FlatShape coreProgram f Ts t) (hv : t.Valid coreProgram rd args rets)
     (hT : ∀ T ∈ Ts, ∀ t, T t → t.Every (ExactAt coreProgram rd)) : t.Every (ExactAt coreProgram rd) := by
@@ -304,7 +307,7 @@ theorem flatShape_every {rd : Reader} {f : String} {fn : Fn} (hf : coreProgram.f
 
 /-- **A node of flat shape whose function's computed hints are pinned but those `p2` holds of is exact** when the
 atoms `p2` holds of are and each of its callees' predicates gives it. -/
-theorem flatShape_every_sites {rd : Reader} {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem flatShape_every_sites {rd : Reader} {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     {p2 : Atom → Bool} (hpin : Stmt.blockNextOk (fun a ↦ isComputed a && !p2 a) pinsInverse fn.body = true)
     {Ts : List (Tree → Prop)} {σ : Val} {bufs : List ℕ} {ks : List Tree} {args rets : List E}
     (h : Budget.FlatShape coreProgram f Ts (.node f σ bufs ks))
@@ -321,7 +324,7 @@ theorem flatShape_every_sites {rd : Reader} {f : String} {fn : Fn} (hf : corePro
   exact Tree.every_node.mpr ⟨exactAt_of_walk hf hwk (exact_of_pinned_except hpin hwk hes fun a _ h ↦ hs a h),
     everyKids_of_kidsT hkv hl hK fun _ T hm _ t _ _ hTt => hT T (List.of_mem_zip hm).2 t hTt⟩
 
-theorem namedP_every {Q : Tree → Prop} : ∀ (ns : List String) (Bs : List ℕ) (Ps : List (Tree → Prop)),
+theorem namedP_every {Q : Tree → Prop} : ∀ (ns : List FnId) (Bs : List ℕ) (Ps : List (Tree → Prop)),
     (∀ P ∈ Ps, ∀ t, P t → Q t) → ∀ T ∈ namedP fs ns Bs Ps, ∀ t, T t → Q t
   | n :: ns, b :: Bs, P :: Ps, h, T, hT, t, hTt => by
     rcases List.mem_cons.mp hT with rfl | hT
@@ -332,7 +335,7 @@ theorem namedP_every {Q : Tree → Prop} : ∀ (ns : List String) (Bs : List ℕ
   | _ :: _, _ :: _, [], _, _, hT, _, _ => by simp [namedP] at hT
 
 /-- **A node's valid trees satisfy the predicate**, from their validity and buffers. -/
-theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.monoVB {k : ℕ} {f : String} {Lin : Main.Layout} {args : List E}
+theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.monoVB {k : ℕ} {f : FnId} {Lin : Main.Layout} {args : List E}
     {Out : List E → Main.Layout → Prop} {T T' : Reader → Tree → Prop} {B B' : ℕ}
     (h : CompleteAtDTBR fs cert k f Lin args Out T B) (hB : B ≤ B')
     (hT : ∀ rd t rets, t.Valid coreProgram rd args rets → t.BufsOk coreProgram → T rd t → T' rd t) :
@@ -345,7 +348,7 @@ theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.monoVB {k : ℕ} {f : String} {Lin
 /-- **`verify_sub`'s path allocates `vsSizes`** at a valuation dispatching and sized as the obligations say. -/
 theorem vs_allocs_events {σ : Val} (hdo : ∀ s ∈ vsCPre, DispOk σ s)
     (hsz : (vsCPre.filterMap Main.Stmt.allocSz).map (fun x ↦ x.2.elim id fun s ↦ logG (σ s)) = vsSizes) :
-    allocs σ ((Memory.Tree.node "verify_sub" σ [] []).events coreProgram) = vsSizes := by
+    allocs σ ((Memory.Tree.node fn_idx% «verify_sub» σ [] []).events coreProgram) = vsSizes := by
   unfold Tree.events
   simp only [Memory.Tree.name, Memory.Tree.val, find_vs, vs_body.trans vsT_splitPre, walk_flat σ _ _ vs_cflat hdo]
   exact (flat_parts σ _ vs_cflat).2.1.trans hsz
@@ -354,14 +357,14 @@ theorem vs_allocs_events {σ : Val} (hdo : ∀ s ∈ vsCPre, DispOk σ s)
 `certify_placement`, `verify_tables` and `open_stacked` callees' trees satisfy, given
 `verify_tables`', `verify_keccak`'s, `open_stacked`'s and the terminal's trees exact. -/
 theorem verify_sub_completeBTGE {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (W : VsWordsOs fs) {Bvk κ : ℕ}
-    (hκ : 16 ≤ κ) (hvk : VkCompleteAtBKE fs cert κ Bvk) {seed : Digest} {c : Child}
-    (S : ChildSegs bytecode seed c) (sqE outE : ℕ) (Lin : Main.Layout)
+    (hκ : 16 ≤ κ) (hvk : VkCompleteAtBKE fs cert κ Bvk) {iv : Digest256} {c : Child}
+    (S : ChildSegs bytecode iv c) (sqE outE : ℕ) (Lin : Main.Layout)
     (hst : c.proof.stream.length ≤ Coverage.childStreamCap)
-    (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, DeferredBytecodeClaim.cells c.freshClaim) ∈ Lin)
+    (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.cells c.freshClaim) ∈ Lin)
     {Pcp Pvt Pos : Reader → Tree → Prop}
-    (hcp : ∀ e1 e2, CompleteAtDTBR fs cert κ "certify_placement" (Tables.cpLin S.logMem S.hs e1 e2)
-      [ptr e1, ptr e2] (Tables.cpOut S.logMem S.hs) Pcp (fs "certify_placement" + Tables.cpSizes.sum))
-    (hvt : ∀ B, CompleteAtDTBR fs cert κ "verify_tables" (S.H.linL B) (S.H.args B) (Returns (S.H.retsH B))
+    (hcp : ∀ e1 e2, CompleteAtDTBR fs cert κ fn_idx% «certify_placement» (Tables.cpLin S.logMem S.hs e1 e2)
+      [ptr e1, ptr e2] (Tables.cpOut S.logMem S.hs) Pcp (fs fn_idx% «certify_placement» + Tables.cpSizes.sum))
+    (hvt : ∀ B, CompleteAtDTBR fs cert κ fn_idx% «verify_tables» (S.H.linL B) (S.H.args B) (Returns (S.H.retsH B))
       (fun rd t ↦ ((∀ op, Budget.WeighsLe coreProgram (W.ωv op) (vtWB W.toVsWords op) t) ∧ Pvt rd t) ∧
         t.Every (ExactAt coreProgram rd))
       (Tables.vtMax fs W.vt))
@@ -375,8 +378,8 @@ theorem verify_sub_completeBTGE {bytecode : List K} (hbl : bytecode.length = 2 ^
         (fun rd t ↦ (∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t) ∧
           t.Every (ExactAt coreProgram rd))
         (termBound fs W.Beqc W.K15 W.Bcs W.Brs)) :
-    CompleteAtDTBR fs cert κ "verify_sub" Lin (vsArgs seed c sqE outE) (Returns [])
-      (fun rd t ↦ (vsTsAny fs W Bvk S.μs S.rate t ∧ ∃ σ ks, t = .node "verify_sub" σ (vsSizes) ks ∧
+    CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin (vsArgs iv c sqE outE) (Returns [])
+      (fun rd t ↦ (vsTsAny fs W Bvk S.μs S.rate t ∧ ∃ σ ks, t = .node fn_idx% «verify_sub» σ (vsSizes) ks ∧
         vsQn S sqE outE rd σ ∧ ∀ k ∈ ks, (∃ a r, k.Valid coreProgram rd a r) → VsKidQ Pcp Pvt Pos rd k) ∧
         t.Every (ExactAt coreProgram rd))
       (vsBoundAt W Bvk S.μs S.rate) := by
@@ -385,9 +388,9 @@ theorem verify_sub_completeBTGE {bytecode : List K} (hbl : bytecode.length = 2 ^
   have h := completeAt_flatDepRBPR (fs := fs) (cert := cert) find_vs vs_not_loop κ Lin _ []
     (vs_body.trans vsT_splitPre) vs_cflat vs_caddrs vs_notIte (vsSizes) (fun _ ↦ S.ownW)
     (fun _ ↦ S.ownW_fits hbl hst)
-    (fun fp ↦ S.kids (bases (fp + fs "verify_sub") (vsSizes)) sqE)
+    (fun fp ↦ S.kids (bases (fp + fs fn_idx% «verify_sub») (vsSizes)) sqE)
     (vsNames S.μs S.rate (S.d - 20)) (vsBsAt W Bvk S.μs S.rate) (vsPsRE W Pcp Pvt Pos)
-    (fun rd σ ↦ vsQn S sqE outE rd σ ∧ allocs σ ((Memory.Tree.node "verify_sub" σ [] []).events coreProgram) =
+    (fun rd σ ↦ vsQn S sqE outE rd σ ∧ allocs σ ((Memory.Tree.node fn_idx% «verify_sub» σ [] []).events coreProgram) =
       vsSizes ∧ ∀ a ∈ vsSPg1 ++ vsSPg2, a.Exact rd σ)
     (fun _ ↦ vs_names S _ sqE)
     (fun fp ↦ vs_kidsDepBPRE hbl S hκ W hvk _ sqE (hcp _ _) hvt (hos _) (hterm _))

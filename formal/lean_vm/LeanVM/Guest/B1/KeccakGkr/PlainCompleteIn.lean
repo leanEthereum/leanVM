@@ -61,7 +61,7 @@ theorem plain_loads {n : ℕ} {σ : Val} {es : List Ev} (h : ∀ e ∈ es, EvLea
     | _ => simp [Ev.loadAddr?] at hea
   | _ => simp [Ev.loadAddr?] at hea
 
-theorem plain_relIn_of {n : ℕ} {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem plain_relIn_of {n : ℕ} {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hparams : fn.params = [.n (valf% «keccak_plain_rounds» "fs0"), .n (valf% «keccak_plain_rounds» "fs1"), .n (valf% «keccak_plain_rounds» "fs2"), .n (valf% «keccak_plain_rounds» "fs3"), .n (valf% «keccak_plain_rounds» "fs4"), .n (valf% «keccak_plain_rounds» "p0"), .n (valf% «keccak_plain_rounds» "p1"), .n (valf% «keccak_plain_rounds» "cursor"), .n (valf% «keccak_plain_rounds» "value@1"), .n (valf% «keccak_plain_rounds» "point"), .n (valf% «keccak_plain_rounds» "tabs")])
     (hleaf : Stmt.leafOkList (plainLoad n) fn.body = true) {rd : Reader} {R : ℕ → Prop}
     {args rets : List E} (hcur : ∀ k < 2 * n, InR R (args.getD 7 0) k)

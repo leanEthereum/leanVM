@@ -334,18 +334,18 @@ def hoistFn (argCells : Nat) (pf : PFn) : Except String Lowered :=
   | .ok hs => .ok { (emitFn pf).1 with code := withHints (emitFn pf).1.code hs }
 
 /-- The pass on a program's placed functions, `sigs` their argument and return cells. -/
-def hoistFns (sigs : SMap (Nat × Nat)) : List PFn → Except String (List Lowered)
+def hoistFns (sigs : FMap (Nat × Nat)) : List PFn → Except String (List Lowered)
   | [] => .ok []
   | pf :: pfs =>
-      match hoistFn ((sigs[pf.name]?).map (·.1) |>.getD 0) pf with
+      match hoistFn ((sigs[pf.id]?).map (·.1) |>.getD 0) pf with
       | .error e => .error e
       | .ok l =>
           match hoistFns sigs pfs with
           | .error e => .error e
           | .ok ls => .ok (l :: ls)
 
-/-- A function's code with its hints dropped: its name, its operations, its frame size. -/
-def opsKey (l : Lowered) : String × Array LOp × Nat := (l.name, l.code.map (·.op), l.frameSize)
+/-- A function's code with its hints dropped: its index and name, its operations, its frame size. -/
+def opsKey (l : Lowered) : FnId × String × Array LOp × Nat := (l.id, l.name, l.code.map (·.op), l.frameSize)
 
 /-- **Only hints move**: the code with its hints dropped is `emitFn`'s. -/
 theorem hoistFn_ops {n : Nat} {pf : PFn} {l : Lowered} (h : hoistFn n pf = .ok l) :
@@ -356,7 +356,7 @@ theorem hoistFn_ops {n : Nat} {pf : PFn} {l : Lowered} (h : hoistFn n pf = .ok l
   · cases h
     simp only [opsKey, withHints_ops]
 
-theorem hoistFns_ops {sigs : SMap (Nat × Nat)} :
+theorem hoistFns_ops {sigs : FMap (Nat × Nat)} :
     ∀ {pfs : List PFn} {fns : List Lowered}, hoistFns sigs pfs = .ok fns →
       fns.map opsKey = pfs.map fun pf => opsKey (emitFn pf).1
   | [], fns, h => by cases h; rfl

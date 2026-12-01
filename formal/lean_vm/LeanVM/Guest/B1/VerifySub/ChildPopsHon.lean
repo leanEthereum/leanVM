@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.VerifySub.ChildPops
 public import LeanVM.Guest.B1.VerifySub.CSig
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The honest valuation's own entries
@@ -44,21 +45,21 @@ theorem vs_hon_ptrs {rd : Reader} {args : List E} (hl : args.length = 6) (gw : E
 /-- **The honest valuation pops the child's stream and heights**, then its callees' entries: on a memory holding
 the own buffers, a valid `verify_sub` node of `vsσ` pops `childHints`, stream by stream, given its
 `certify_placement`, `verify_tables` and `open_stacked` callees pop theirs. -/
-theorem vs_hon_child_pops {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+theorem vs_hon_child_pops {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
     {rd : Reader} {args : List E} (hl : args.length = 6) (b : ℕ) (outs : List (List E × Main.Layout))
     (hB : Main.MemL rd (bufL b (vsSizes) S.ownW)) (hst : c.proof.stream.length ≤ Coverage.childStreamCap)
     {bufs : List ℕ} {kids : List Memory.Tree} {args' rets : List E}
-    (hv : (Memory.Tree.node "verify_sub" (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) args) bufs kids).Valid
+    (hv : (Memory.Tree.node fn_idx% «verify_sub» (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) args) bufs kids).Valid
       coreProgram rd args' rets) :
-    ∃ (tcp tvt tos : Memory.Tree), tcp.name = "certify_placement" ∧ tvt.name = "verify_tables" ∧
+    ∃ (tcp tvt tos : Memory.Tree), tcp.name = fn_idx% «certify_placement» ∧ tvt.name = fn_idx% «verify_tables» ∧
       tos.name ∈ vsOpen ∧ (∀ t ∈ [tcp, tvt, tos], t ∈ kids ∧ ∃ a r, t.Valid coreProgram rd a r) ∧
       (tcp.pops coreProgram rd = [("col_group_order", Hints.colGroupOrder S.layout)] →
         tvt.pops coreProgram rd = [("block_group_order", Hints.blockGroupOrder S.layout),
           ("zc_tau_max", [Hints.count (S.layout.tableLogHeights.foldl max 0)])] →
         SameStreams (tos.pops coreProgram rd)
-          (Hints.merkleHints true (Hints.childQueries bytecode seed c) c.proof.openings) →
-        SameStreams ((Memory.Tree.node "verify_sub" (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) args) bufs
-          kids).pops coreProgram rd) (Hints.childHints bytecode seed c)) := by
+          (Hints.merkleHints true (Hints.childQueries bytecode iv c) c.proof.openings) →
+        SameStreams ((Memory.Tree.node fn_idx% «verify_sub» (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) args) bufs
+          kids).pops coreProgram rd) (Hints.childHints bytecode iv c)) := by
   have hbl : (bases b (vsSizes)).length = 15 := by rw [bases_length]; rfl
   obtain ⟨p1, p3⟩ := vs_hon_ptrs (rd := rd) hl _ _ outs hbl
   have hm1 := hB _ (vs_own_mem S b (i := 1) (by norm_num))

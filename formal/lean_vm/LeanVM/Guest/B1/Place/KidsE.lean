@@ -23,7 +23,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 @[expose] public section
 
 /-- The callees' total: an entered callee's `ns k` words, a skipped one's tail frame. -/
-def kidsN (fs : String → ℕ) (ns : Kid → ℕ) (ks : List Kid) : ℕ :=
+def kidsN (fs : FnId → ℕ) (ns : Kid → ℕ) (ks : List Kid) : ℕ :=
   (ks.map fun k ↦ if k.taken then ns k else fs (tailKey k.f)).sum
 
 end

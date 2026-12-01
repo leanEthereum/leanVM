@@ -14,6 +14,7 @@ import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_padding»
 meta import LeanVM.Guest.KernelRfl
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `da_padding`, completely
@@ -34,7 +35,7 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 /-- `da_padding`'s meaning gives its core IR, on a memory defined below `2^16`. -/
 def da_padding_complete_Spec : Prop :=
   ∀ (rd : Reader), Sig.MemOK rd (2 ^ 16) → ∀ r : ℕ, 1 ≤ r → r ≤ LeanDa.maxRows →
-    coreProgram.Rel rd "da_padding" [gen ^ r] [gen ^ (LeanDa.maxRows - r)]
+    coreProgram.Rel rd fn_idx% «da_padding» [gen ^ r] [gen ^ (LeanDa.maxRows - r)]
 
 theorem da_padding_body : Fn.body fn% «da_padding» = [
     .atom (.const (.n (val% «da_padding» "s0#0")) (word 1 0)), .atom (.add (.n (val% «da_padding» "s0#1")) (.n (val% «da_padding» "n_blob_g")) (.n (val% «da_padding» "s0#0"))),

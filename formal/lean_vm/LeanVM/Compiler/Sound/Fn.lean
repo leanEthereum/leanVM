@@ -19,12 +19,12 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 @[expose] public section
 
 /-- What a success of `placeFn` is: its checks passed and the walk of the body succeeded. -/
-theorem placeFn_ok {loops : Loops} {sigs : SMap (Nat × Nat)} {tables tables' : Tables}
+theorem placeFn_ok {loops : Loops} {sigs : FMap (Nat × Nat)} {tables tables' : Tables}
     {tf : TracedFn} {pf : Placed} (h : placeFn loops sigs tables tf = .ok (pf, tables')) :
     ∃ st' : St, placeBody tf (ctxOf loops sigs tf) (initSt loops tables tf) = .ok ((), st') ∧
-      pf = ⟨{ name := tf.core.name, body := st'.out.toList, frameSize := st'.next }, st'.locs⟩ ∧
+      pf = ⟨{ id := tf.core.id, name := tf.name, body := st'.out.toList, frameSize := st'.next }, st'.locs⟩ ∧
       tables' = st'.tables ∧ st'.next < 2 ^ 64 ∧
-      ((loops[tf.core.name]?).any (·.registered) = true → (sigOf tf).2 = 0) ∧
+      ((loops[tf.core.id]?).any (·.registered) = true → (sigOf tf).2 = 0) ∧
       ∃ vs, tf.core.body.getLast? = some (.ret vs) := by
   unfold placeFn at h
   split at h
@@ -54,8 +54,8 @@ theorem holdsList_ret_any {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stmt
 /-- The pools a function's walk starts with hold: there is none but, in a registered loop's
 frame, the cell past the arguments holding the frame's own pointer. -/
 theorem poolOK_init {κ : ℕ} {L : MemoryImage κ} {fp : K} {loops : Loops} {tables : Tables}
-    {tf : TracedFn} (hr0 : (loops[tf.core.name]?).any (·.registered) = true → (sigOf tf).2 = 0)
-    (hself : (loops[tf.core.name]?).any (·.registered) = true →
+    {tf : TracedFn} (hr0 : (loops[tf.core.id]?).any (·.registered) = true → (sigOf tf).2 = 0)
+    (hself : (loops[tf.core.id]?).any (·.registered) = true →
       wd L fp (2 + (sigOf tf).1) = ofK fp) :
     PoolOK L fp (initSt loops tables tf).scope := by
   refine ⟨fun k o h => ?_, fun k o h => ?_, fun k o h => ?_, fun k o h => ?_, fun c l h => ?_,
@@ -74,7 +74,7 @@ theorem poolOK_init {κ : ℕ} {L : MemoryImage κ} {fp : K} {loops : Loops} {ta
     · cases h
 
 /-- **Placement of a function is sound**, on any trace. -/
-theorem placeFn_sound {loops : Loops} {sigs : SMap (Nat × Nat)} {tables : Tables}
+theorem placeFn_sound {loops : Loops} {sigs : FMap (Nat × Nat)} {tables : Tables}
     {tf : TracedFn} : PlaceFnSound loops sigs tables tf := by
   intro pf tables' h κ Γ fp C U slots N kj kretP khalt kret env hfill hent hself hsem hobl hret
   obtain ⟨st', hrun, rfl, rfl, -, hr0, vs, hvs⟩ := placeFn_ok h
@@ -193,7 +193,7 @@ theorem placeBody_tables {κ : ℕ} (L : MemoryImage κ) {tf : TracedFn} {ctx : 
 
 
 /-- **A function's placement only grows the shared jump tables.** -/
-theorem placeFn_tables {loops : Loops} {sigs : SMap (ℕ × ℕ)} {t t' : Tables} {tf : TracedFn}
+theorem placeFn_tables {loops : Loops} {sigs : FMap (ℕ × ℕ)} {t t' : Tables} {tf : TracedFn}
     {pf : Placed} (h : placeFn loops sigs t tf = .ok (pf, t')) : TablesLe t t' := by
   obtain ⟨st', hrun, -, rfl, -⟩ := placeFn_ok h
   exact placeBody_tables (κ := 0) default rfl hrun

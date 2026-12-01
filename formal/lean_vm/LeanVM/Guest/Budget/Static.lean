@@ -21,7 +21,7 @@ open LeanVM.Protocol.Verifier (gen)
 
 /-- **A loop helper's weight per iteration** (G7-cnt's `Count.LoopWeightLe`): a valid tree from
 `g^a` to `g^e` weighs at most `(e - a) · K`. -/
-def LoopW (ω : String → ℕ) (f : String) (K : ℕ) : Prop :=
+def LoopW (ω : FnId → ℕ) (f : FnId) (K : ℕ) : Prop :=
   ∀ (rd : Reader) (t : Tree) (args rets : List E) (a e : ℕ), t.name = f →
     t.Valid coreProgram rd args rets → t.BufsOk coreProgram → args.getD 0 0 = ofK
         (addressOfIndex a) →
@@ -36,7 +36,7 @@ theorem one_eq_ofK : (1 : E) = ofK (addressOfIndex 0) := by
   rw [← Value.gen_pow_eq_ofK, pow_zero]
 
 /-- **A loop from `1` to `g^e`, entered, weighs at most `e · K`.** -/
-theorem LoopW.at {ω : String → ℕ} {f : String} {K : ℕ} (h : LoopW ω f K) {rd : Reader} {t : Tree}
+theorem LoopW.at {ω : FnId → ℕ} {f : FnId} {K : ℕ} (h : LoopW ω f K) {rd : Reader} {t : Tree}
     {args rets : List E} {e : ℕ} (hn : t.name = f) (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) (h0 : args.getD 0 0 = 1) (h1 : args.getD 1 0 = gen ^ e)
     (he0 : e ≠ 0) (he : e < 2 ^ 64 - 1) : t.weight ω ≤ e * K := by

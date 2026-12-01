@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.B1.Tables.Vt.SpecBus
 public import LeanVM.Protocol.EndToEnd.Complete.BusTables
+public import LeanVM.Guest.B1.Tables.Vt.SpecPad
 
 /-!
 # The bus result's totals and forms

@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.Squeezes
 public import LeanVM.Guest.B1.Whir.SlowSpec
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The batching challenge
@@ -41,7 +42,7 @@ structure LamOut (σ : Val) (st st' : OsSt) : Prop where
 
 /-- **A non-final level's batching challenge, soundly**. -/
 theorem osLam_sound {st : OsSt} (hfs : st.fs.length = 5)
-    (hiz : ∀ a r, C "is_zero" a r → MeaningIsZero a r)
+    (hiz : ∀ a r, C fn_idx% «is_zero» a r → MeaningIsZero a r)
     (hpad : PadOk σ st.pad) (hok : AllOk C rd σ (osLam st).1) : LamOut σ st (osLam st).2 := by
   obtain ⟨f0, f1, f2, f3, f4, hf⟩ := fs_five st hfs
   unfold osLam at hok ⊢

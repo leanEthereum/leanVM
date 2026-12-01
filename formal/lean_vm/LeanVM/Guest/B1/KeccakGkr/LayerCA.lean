@@ -14,7 +14,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L0»
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L1»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # The product and `s`, completely

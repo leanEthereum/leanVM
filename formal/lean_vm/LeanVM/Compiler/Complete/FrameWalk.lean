@@ -50,13 +50,13 @@ noncomputable def instOf {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) (pf : P
   Rd := fun rd => ∀ e ∈ es, evNT rd (zeroTmps (Stmt.tmpsList tf.core.body) σ) e
   size := pf.fn.frameSize
   hdr := hdr
-  kw := kwOf (World.cplSite W tf.core.name)
+  kw := kwOf (World.cplSite W tf.core.id)
   tmps := Stmt.tmpsList tf.core.body
   locs := pf.locs
   es := es
   ops := blockOps pf.fn.body 0
   named := Stmt.usesList tf.core.body ++ tf.core.params
-  loopH := ((loopTable W.p)[tf.core.name]?).any (·.registered)
+  loopH := ((loopTable W.p)[tf.core.id]?).any (·.registered)
   kf := []
 
 open Classical in
@@ -70,7 +70,7 @@ the temporaries' cells, give every valuation agreeing with the path's off the te
 def WalkWordsStmt : Prop :=
   ∀ {κ₀ : ℕ} (W : World κ₀), W.Compiled → ∀ tf ∈ W.p, Scoped tf → ∀ pf, World.PlacedAs W tf pf →
   TmpsApart tf pf → NoSelfCall tf →
-  ∀ (fp : ℕ), (tf.core.name = "main" → fp = 0) → ∀ (kfps : List ℕ) (hdr : E × E) (σ : Val)
+  ∀ (fp : ℕ), (tf.core.id = 1 → fp = 0) → ∀ (kfps : List ℕ) (hdr : E × E) (σ : Val)
     (es : List Ev) (vs : List V), walk σ tf.core.body = .ret es vs →
     (∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (fp + (cellP pf.locs q.2).getD 0))) →
     (∃ rd, (instOf W tf pf fp hdr σ es).Rd rd) →
@@ -79,9 +79,9 @@ def WalkWordsStmt : Prop :=
         FrameClauses (loopTable W.p) tf pf fp σ' es vs hdr
           ⟨patchT (instOf W tf pf fp hdr σ es) Ψ σ', kh⟩) ∧
       (kfps.length = (calls es).length →
-        (isLoopName tf.core.name = true → ∀ kfp, kfps.getLast? = some kfp →
+        (tf.core.loop = true → ∀ kfp, kfps.getLast? = some kfp →
           kfp = fp + pf.fn.frameSize) →
-        (tf.core.name ≠ "main" → IsInK hdr.1 ∧ IsInK hdr.2) →
+        (tf.core.id ≠ 1 → IsInK hdr.1 ∧ IsInK hdr.2) →
         (∃ rd : Reader, ∀ e ∈ es, e.Holds rd σ') →
         PathWords W tf pf fp σ' es kfps hdr ⟨patchT (instOf W tf pf fp hdr σ es) Ψ σ', kh⟩)
 

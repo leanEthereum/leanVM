@@ -146,7 +146,7 @@ theorem walk_ctrlSplit_some (σ : Val) : ∀ {cs : List Stmt} {s : Stmt} {rest :
 
 /-- A fused dispatch falls through or is stuck. -/
 theorem pick_fall (σ : Val) (x : V) (args rets : List V) :
-    ∀ (fs : List String) (j : ℕ), NS (pick σ x args rets j fs) →
+    ∀ (fs : List FnId) (j : ℕ), NS (pick σ x args rets j fs) →
       ∃ es, pick σ x args rets j fs = .fall es
   | [], _, h => h.elim
   | f :: fs, j, h => by
@@ -266,7 +266,7 @@ theorem call_ok (h : List LHint) (c : CallSite) : SOk keyed σ (.call h c) := by
     exact cle_refl _
   · exact ⟨fun _ => ⟨hk, ⟨es0 ++ e, by rw [hw, walk_fall_cons he, pre_pre]⟩, cle_refl _⟩, tf⟩
 
-theorem loopNext_ok (h : List LHint) (callee : String) (nfp entry oc one : Cell)
+theorem loopNext_ok (h : List LHint) (callee : FnId) (nfp entry oc one : Cell)
     (args : List Cell) (consts : List (ℕ × ℕ × ℕ)) :
     SOk keyed σ (.loopNext h callee nfp entry oc one args consts) := by
   intro cs k hal hns
@@ -282,7 +282,7 @@ theorem loopNext_ok (h : List LHint) (callee : String) (nfp entry oc one : Cell)
         cle_refl _⟩, tf⟩
   all_goals simp at hal
 
-theorem dispatch_ok (h : List LHint) (callees : List String) (nfp joinCell x entry one : Cell)
+theorem dispatch_ok (h : List LHint) (callees : List FnId) (nfp joinCell x entry one : Cell)
     (first : ℕ) (args rets : List Cell) :
     SOk keyed σ (.dispatch h callees nfp joinCell x entry one first args rets) := by
   intro cs k hal hns

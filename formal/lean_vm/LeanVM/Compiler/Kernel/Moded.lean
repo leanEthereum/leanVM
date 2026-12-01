@@ -405,17 +405,17 @@ theorem hoistedHints_of_lateFree {n S : Nat} {pf : PFn} {HS : List (Nat × List 
 /-! ## The jump tables' slots -/
 
 /-- A slot holds what a table entry asks: `some f` the entry of `f`. -/
-def tableSlotOk (s : Option KVal) : Option String → Bool
+def tableSlotOk (s : Option KVal) : Option FnId → Bool
   | some f => s == some (.entry f)
   | none => true
 
 /-- The slots from `r` on hold the entries `es`: as many slots, each as `tableSlotOk` asks. -/
-def tableSlotsFrom : List KVal → List (Option String) → Bool
+def tableSlotsFrom : List KVal → List (Option FnId) → Bool
   | _, [] => true
   | [], _ :: _ => false
   | s :: rs, e :: es => tableSlotOk (some s) e && tableSlotsFrom rs es
 
-theorem tableSlotsFrom_iff : ∀ (r : List KVal) (es : List (Option String)), es.length ≤ r.length →
+theorem tableSlotsFrom_iff : ∀ (r : List KVal) (es : List (Option FnId)), es.length ≤ r.length →
     (tableSlotsFrom r es = true ↔ ∀ i (h : i < es.length), tableSlotOk r[i]? es[i] = true)
   | _, [], _ => by simp [tableSlotsFrom]
   | [], _ :: _, h => by simp at h
@@ -442,7 +442,7 @@ theorem tablesBK_eq (slots : Array KVal) (body : List PStmt) :
   by_cases hn : t.1 + t.2.length ≤ slots.size
   · simp only [hn, decide_true, Bool.true_and]
     rw [Bool.eq_iff_iff, tableSlotsFrom_iff _ _ (by simp; omega), List.all_eq_true]
-    have hq : ∀ q : Option String × Nat, (match q.1 with
+    have hq : ∀ q : Option FnId × Nat, (match q.1 with
         | some f => slots[t.1 + q.2]? == some (KVal.entry f)
         | none => true) = tableSlotOk (slots.toList.drop t.1)[q.2]? q.1 := by
       intro q

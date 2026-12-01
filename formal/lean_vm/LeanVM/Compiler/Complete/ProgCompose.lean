@@ -25,59 +25,58 @@ cost.
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
-open LeanVM.Guest.Memory (Covers)
 
 @[expose] public section
 
 /-- What an instance's frame holds, as a predicate: memory, function, frame, valuation, path,
 returned values, callee frames, header. -/
 abbrev FrameP : Type :=
-  ∀ {κ : ℕ}, MemoryImage κ → String → ℕ → Val → List Ev → List V → List ℕ → E × E → Prop
+  ∀ {κ : ℕ}, MemoryImage κ → FnId → ℕ → Val → List Ev → List V → List ℕ → E × E → Prop
 
 /-- **Function `tf` runs, counted**, on any memory holding the jump tables and a frame holding
 what `FH` asks: from its entry at its frame to its return registers (`main`: the final ones), at
 most `ω` instructions of each opcode besides its callees', its returned values left after its
 arguments. -/
-def CplRunW {κ₀ : ℕ} (W : World κ₀) (FH : FrameP) (ω : String → Val → Opcode → ℕ)
+def CplRunW {κ₀ : ℕ} (W : World κ₀) (FH : FrameP) (ω : FnId → Val → Opcode → ℕ)
     (tf : TracedFn) : Prop :=
   ∀ {κ : ℕ} (L : MemoryImage κ), JTHolds L W.layout W.slots → ∀ (fp : ℕ),
-    (tf.core.name = "main" → fp = 0) →
+    (tf.core.id = 1 → fp = 0) →
     ∀ (σ : Val) (es : List Ev) (vs : List V), walk σ tf.core.body = .ret es vs →
     (∀ e ∈ es, e.Holds L.read σ) → ∀ (kfps : List ℕ) (hdr : E × E),
-    FH L tf.core.name fp σ es vs kfps hdr → ∀ ck : List (Opcode → ℕ),
+    FH L tf.core.id fp σ es vs kfps hdr → ∀ ck : List (Opcode → ℕ),
     World.KidsRunP (World.withL W L) σ es kfps ck →
     ∃ (r : Registers K) (c : Opcode → ℕ),
-      (if tf.core.name = "main" then r = Registers.final W.prog
+      (if tf.core.id = 1 then r = Registers.final W.prog
         else retRegs L (addressOfIndex fp) = some r) ∧
-      RunC W.prog L ⟨addressOfIndex (W.ent tf.core.name), addressOfIndex fp⟩ r c ∧
-      (∀ op, c op ≤ ω tf.core.name σ op + (ck.map (· op)).sum) ∧
+      RunC W.prog L ⟨addressOfIndex (W.ent tf.core.id), addressOfIndex fp⟩ r c ∧
+      (∀ op, c op ≤ ω tf.core.id σ op + (ck.map (· op)).sum) ∧
       ∀ k (hk : k < vs.length),
         L.read (addressOfIndex (fp + (2 + tf.core.params.length + k))) = some (σ vs[k])
 
 /-- **What the composition rests on**: every function runs on a frame holding `FH`, every
 running instance's frame holds it on every memory covering the honest writes, such a memory holds
 the jump tables, and no path calls `main`. -/
-structure ComposeHyps {κ₀ : ℕ} (W : World κ₀) (FH : FrameP) (ω : String → Val → Opcode → ℕ)
-    (fs : String → ℕ) (H : Inst → ℕ → E × E) (C : Inst → List (ℕ × E))
-    (cert : String → V → ℕ) : Prop where
+structure ComposeHyps {κ₀ : ℕ} (W : World κ₀) (FH : FrameP) (ω : FnId → Val → Opcode → ℕ)
+    (fs : FnId → ℕ) (H : Inst → ℕ → E × E) (C : Inst → List (ℕ × E))
+    (cert : FnId → V → ℕ) : Prop where
   run : ∀ tf ∈ W.p, CplRunW W FH ω tf
-  frame : ∀ hdr (rd : Reader) (T : Tree), T.name = "main" →
+  frame : ∀ hdr (rd : Reader) (T : Tree), T.name = 1 →
     HonestAt W.core fs H C hdr T cert rd [] [] → ∀ {κ : ℕ} (L : MemoryImage κ),
     Covers W.core fs H C hdr T L → ∀ I ∈ honestInsts W.core fs H hdr T,
-    ∀ f σ bufs kids, I.t = .node f σ bufs kids → (f = "main" → I.fp = 0) → ∀ tf ∈ W.p,
-    tf.core.name = f → ∀ es vs, walk σ tf.core.body = .ret es vs →
+    ∀ f σ bufs kids, I.t = .node f σ bufs kids → (f = 1 → I.fp = 0) → ∀ tf ∈ W.p,
+    tf.core.id = f → ∀ es vs, walk σ tf.core.body = .ret es vs →
       FH L f I.fp σ es vs I.kidFps I.hdr
-  jt : ∀ hdr (rd : Reader) (T : Tree), T.name = "main" →
+  jt : ∀ hdr (rd : Reader) (T : Tree), T.name = 1 →
     HonestAt W.core fs H C hdr T cert rd [] [] → ∀ {κ : ℕ} (L : MemoryImage κ),
     Covers W.core fs H C hdr T L → JTHolds L W.layout W.slots
   noMain : ∀ tf ∈ W.p, ∀ σ es vs, walk σ tf.core.body = .ret es vs → ∀ c ∈ calls es,
-    c.f ≠ "main"
+    c.f ≠ 1
 
 /-! ## Lemmas -/
 
 /-- A core function of the program is a traced function's core. -/
-theorem core_find {κ₀ : ℕ} {W : World κ₀} {f : String} {fn : Fn} (h : W.core.find? f = some fn) :
-    ∃ tf ∈ W.p, tf.core = fn ∧ fn.name = f := by
+theorem core_find {κ₀ : ℕ} {W : World κ₀} {f : FnId} {fn : Fn} (h : W.core.find? f = some fn) :
+    ∃ tf ∈ W.p, tf.core = fn ∧ fn.id = f := by
   unfold World.core Program.find? at h
   rw [List.find?_map] at h
   obtain ⟨tf, htf, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -107,7 +106,7 @@ theorem kidsValid_getW {P : Core.Program} {rd : Reader} {σ : Val} :
       simp only [List.getElem?_cons_succ] at hc ⊢
       exact ih i c' hc
 
-theorem treeCostKids_eq_sum (ω : String → Val → ℕ) : ∀ ks : List Tree,
+theorem treeCostKids_eq_sum (ω : FnId → Val → ℕ) : ∀ ks : List Tree,
     treeCostKids ω ks = (ks.map (treeCost ω)).sum
   | [] => by rw [treeCostKids]; rfl
   | k :: ks => by rw [treeCostKids, treeCostKids_eq_sum ω ks, List.map_cons, List.sum_cons]
@@ -120,7 +119,7 @@ theorem sum_range_getDW {α : Type} (g : α → ℕ) : ∀ ks : List α,
       List.map_cons, List.sum_cons, ← sum_range_getDW g ks]
     simp [Function.comp_def]
 
-theorem total_lt_of_kidW {fs : String → ℕ} {f : String} {σ : Val} {bufs : List ℕ}
+theorem total_lt_of_kidW {fs : FnId → ℕ} {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} {i : ℕ} {k : Tree} (h2 : 1 ≤ fs f) (hk : kids[i]? = some k) :
     k.total fs < (Memory.Tree.node f σ bufs kids).total fs := by
   rw [total_node, totalKids_eq_sum]
@@ -154,10 +153,10 @@ private theorem ite_elim_negW {p : Prop} [Decidable p] {a b : Prop} (hp : ¬p) (
 /-- What an instance's run gives: its return registers (`main`: the final ones), a counted run
 there from its entry at its frame within its subtree's cost, and its returns after its
 arguments. -/
-def InstRunsW {κ₀ : ℕ} (W : World κ₀) (ω : String → Val → Opcode → ℕ) {κ : ℕ} (L : MemoryImage κ)
+def InstRunsW {κ₀ : ℕ} (W : World κ₀) (ω : FnId → Val → Opcode → ℕ) {κ : ℕ} (L : MemoryImage κ)
     (I : Inst) (args rets : List E) : Prop :=
   ∃ (r : Registers K) (c : Opcode → ℕ),
-    (if I.t.name = "main" then r = Registers.final W.prog
+    (if I.t.name = 1 then r = Registers.final W.prog
       else retRegs L (addressOfIndex I.fp) = some r) ∧
     RunC W.prog L ⟨addressOfIndex (W.ent I.t.name), addressOfIndex I.fp⟩ r c ∧
     (∀ op, c op ≤ treeCost (fun f σ => ω f σ op) I.t) ∧
@@ -165,16 +164,16 @@ def InstRunsW {κ₀ : ℕ} (W : World κ₀) (ω : String → Val → Opcode �
 
 section Insts
 
-variable {κ₀ : ℕ} {W : World κ₀} {FH : FrameP} {ω : String → Val → Opcode → ℕ} {fs : String → ℕ}
-  {H : Inst → ℕ → E × E} {C : Inst → List (ℕ × E)} {cert : String → V → ℕ}
+variable {κ₀ : ℕ} {W : World κ₀} {FH : FrameP} {ω : FnId → Val → Opcode → ℕ} {fs : FnId → ℕ}
+  {H : Inst → ℕ → E × E} {C : Inst → List (ℕ × E)} {cert : FnId → V → ℕ}
   (h : ComposeHyps W FH ω fs H C cert) {hdr : E × E} {rd : Reader} {T : Tree}
-  (hname : T.name = "main") (hH : HonestAt W.core fs H C hdr T cert rd [] []) {κ : ℕ}
+  (hname : T.name = 1) (hH : HonestAt W.core fs H C hdr T cert rd [] []) {κ : ℕ}
   {L : MemoryImage κ} (hL : Covers W.core fs H C hdr T L)
 include h hname hH hL
 
 /-- **Every instance that runs runs**, by induction on the words its subtree allocates. -/
 theorem inst_runsW : ∀ n, ∀ I ∈ honestInsts W.core fs H hdr T, I.t.total fs < n →
-    (I.t.name = "main" → I.fp = 0) → ∀ args rets,
+    (I.t.name = 1 → I.fp = 0) → ∀ args rets,
       I.t.Valid W.core L.read args rets → InstRunsW W ω L I args rets
   | 0, _, _, hn, _, _, _, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, I, hI, hn, hm, args, rets, hv => by
@@ -208,7 +207,7 @@ theorem inst_runsW : ∀ n, ∀ I ∈ honestInsts W.core fs H hdr T, I.t.total f
               rw [hti] at hn
               rw [hJt]
               omega
-            have hne : c.f ≠ "main" := h.noMain tf htf σ es vs hw c (List.mem_of_getElem? hc)
+            have hne : c.f ≠ 1 := h.noMain tf htf σ es vs hw c (List.mem_of_getElem? hc)
             have hJn : J.t.name = c.f := by rw [hJt, hkn]
             obtain ⟨r, ci, hr, hrun, hle, hrets'⟩ := inst_runsW n J hJ hlt'
               (fun hm' => absurd (hJn ▸ hm') hne) _ _ (hJt ▸ hkval htk)
@@ -234,16 +233,16 @@ theorem inst_runsW : ∀ n, ∀ I ∈ honestInsts W.core fs H hdr T, I.t.total f
         rw [hget]
         exact (hcf i').1 c kfp hc hkfp ht
       have hjt : JTHolds L W.layout W.slots := h.jt hdr rd T hname hH L hL
-      have hmain : tf.core.name = "main" → I.fp = 0 := fun h1 =>
+      have hmain : tf.core.id = 1 → I.fp = 0 := fun h1 =>
         hm (by rw [hti]; exact hnm ▸ h1)
       obtain ⟨r, c, hr, hrun, hle, hrets'⟩ := h.run tf htf L hjt I.fp hmain σ es vs hw hev
         I.kidFps I.hdr (hnm ▸ hF) ck hK
       refine ⟨r, c, ?_, ?_, fun op => ?_, fun k hk' => ?_⟩
       · rw [hti]
-        by_cases hfm : f = "main"
-        · exact ite_intro_posW (p := (Memory.Tree.node f σ bufs kids).name = "main") hfm
+        by_cases hfm : f = 1
+        · exact ite_intro_posW (p := (Memory.Tree.node f σ bufs kids).name = 1) hfm
             (ite_elim_posW (hnm ▸ hfm) hr)
-        · exact ite_intro_negW (p := (Memory.Tree.node f σ bufs kids).name = "main") hfm
+        · exact ite_intro_negW (p := (Memory.Tree.node f σ bufs kids).name = 1) hfm
             (ite_elim_negW (fun h1 => hfm (hnm ▸ h1)) hr)
       · rw [hti]
         simpa only [Tree.name, hnm] using hrun
@@ -267,12 +266,12 @@ end Insts
 
 /-- **The composition**: on any memory covering the honest writes, `main` runs from its entry at
 frame `g^0` to the final registers, within the call tree's cost. -/
-theorem main_runW {κ₀ : ℕ} {W : World κ₀} {FH : FrameP} {ω : String → Val → Opcode → ℕ}
-    {fs : String → ℕ} {H : Inst → ℕ → E × E} {C : Inst → List (ℕ × E)} {cert : String → V → ℕ}
+theorem main_runW {κ₀ : ℕ} {W : World κ₀} {FH : FrameP} {ω : FnId → Val → Opcode → ℕ}
+    {fs : FnId → ℕ} {H : Inst → ℕ → E × E} {C : Inst → List (ℕ × E)} {cert : FnId → V → ℕ}
     (h : ComposeHyps W FH ω fs H C cert) : ∀ (hdr : E × E) (rd : Reader) (T : Tree),
-    T.name = "main" → HonestAt W.core fs H C hdr T cert rd [] [] → ∀ {κ : ℕ} (L : MemoryImage κ),
+    T.name = 1 → HonestAt W.core fs H C hdr T cert rd [] [] → ∀ {κ : ℕ} (L : MemoryImage κ),
     Covers W.core fs H C hdr T L →
-    ∃ c : Opcode → ℕ, RunC W.prog L ⟨addressOfIndex (W.ent "main"), 1⟩ (Registers.final W.prog) c ∧
+    ∃ c : Opcode → ℕ, RunC W.prog L ⟨addressOfIndex (W.ent 1), 1⟩ (Registers.final W.prog) c ∧
       ∀ op, c op ≤ treeCost (fun f σ => ω f σ op) T := by
   intro hdr rd T hname hH κ L hL
   obtain ⟨I, hI, hIt, hfp, -⟩ := root_inst (P := W.core) (fs := fs) (H := H) (hdr := hdr) (T := T)

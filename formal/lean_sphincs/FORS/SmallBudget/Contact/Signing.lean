@@ -1,6 +1,6 @@
 module
 
-public import FORS.SmallBudget.Contact.Potential
+public import FORS.SmallBudget.SampleEvents
 public import FORS.LazyRun.ExposedUniform
 
 @[expose] public section

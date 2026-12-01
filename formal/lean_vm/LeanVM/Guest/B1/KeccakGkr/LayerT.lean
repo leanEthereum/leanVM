@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.KeccakGkr.EqFrame
 public import LeanVM.Guest.B1.Bits.GrindData
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `keccak_layer` as a template

@@ -37,8 +37,7 @@ structure TestProgram where
 /-- The program expanded: every function the compiler lowers, in its order, with its trace and its
 source lines. -/
 def TestProgram.expand (t : TestProgram) : IO (List Expand.Elab) := do
-  let fns ← orThrow t.input.file (LeanVM.Frontend.expand t.input (← load t.input))
-  return if t.snippet then reached fns "main" else fns
+  orThrow t.input.file (LeanVM.Frontend.expand t.input (← load t.input) t.snippet)
 
 /-- What a run of a test program reads: its public input and its witness streams, each a list of
 entries popped in order. -/

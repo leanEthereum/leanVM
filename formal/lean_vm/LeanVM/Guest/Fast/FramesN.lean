@@ -6,14 +6,14 @@ public import LeanVM.Guest.Located.ReplayFast
 /-!
 # The replayed frame map, keyed by index
 
-`Located.frameVFast` (`Located/ReplayFast.lean`) looks a call up in the entry table at its callee
-name's index (`nameIndex`) and reads the frame by that function's places (`guestPlaces`).
+`Located.frameVFast` (`Located/ReplayFast.lean`) looks a call up in the entry table at its
+callee's index and reads the frame through that function's certificate.
 
-* `frameVFastN pre states rd j`: the same lookup keyed by the index `j` (through `canonIndex`),
-  no name read; `frameVFastN_eq`: it is `frameVFast` at `decoderFunctionName j`, for every `j`.
+* `frameVFastN pre states rd j`: the same lookup at `canonIndex j`; `frameVFastN_eq`: it is
+  `frameVFast` at `canonIndex j`, for every `j`.
 
-Apart from `Fast/Decode.lean` (the deployed decoder through it), so that the compiled chain
-(`Cost/Decoder/`) imports no soundness proof.
+Apart from `Fast/Decode.lean` (the deployed decoder through it), so that the compiled decoder
+(`Ram/Decoder/`) imports no soundness proof.
 -/
 
 namespace LeanVM.Guest.Fast
@@ -34,14 +34,10 @@ noncomputable def frameVFastN (pre : ℕ → K → Bool) (states : List (Registe
     | some fp => fun v ↦ placeWith rd fp ((guestPlaces.getD (canonIndex j) #[]).getD v.idx 0)
     | none => fun _ ↦ 0
 
-/-- **Keyed by index, the replayed frame map is the one keyed by name.** -/
+/-- **Through `canonIndex`, the replayed frame map is `frameVFast`.** -/
 theorem frameVFastN_eq (pre : ℕ → K → Bool) (states : List (Registers K)) (rd : Reader) (j : ℕ) :
-    frameVFastN pre states rd j = frameVFast pre states rd (decoderFunctionName j) := by
-  have h1 : nameIndex (decoderFunctionName j) = canonIndex j := nameIndex_decoderFunctionName j
-  unfold frameVFastN frameVFast
-  rw [h1]
-  funext args rets
-  cases (entryTable pre states rd).get? (callKey (canonIndex j) args rets) <;> rfl
+    frameVFastN pre states rd j = frameVFast pre states rd (canonIndex j) := by
+  rfl
 
 end
 end LeanVM.Guest.Fast

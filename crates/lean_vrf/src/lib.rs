@@ -1,4 +1,9 @@
-//! The VRF tree of the consensus `pq` feature, pruned to a range of slots.
+//! The VRF tree of the consensus `pq` feature.
+//!
+//! [`VrfKey::new`] builds the specification's tree, every one of its `2^31` slots: its root is
+//! `compute_vrf_root(seed)`, fixed by the seed alone. [`VrfKey::pruned`] builds it over a range of slots
+//! only, for testnets: each subtree with no slot of the range is a surrogate, so the root depends on the
+//! range too and is not the specification's.
 //!
 //! The tree is a Keccak-256 Merkle tree of depth 31, one leaf per slot (`i` and `j` as 8
 //! little-endian bytes, `h` as 1 byte):
@@ -33,7 +38,7 @@ const VRF_SURROGATE_DOMAIN: &[u8] = b"VRF_SURROGATE";
 const SECRET_INPUT_LEN: usize = VRF_SECRET_DOMAIN.len() + 32 + 8;
 const LEAF_INPUT_LEN: usize = VRF_LEAF_DOMAIN.len() + 32 + 8;
 
-/// A seed, its range of slots, and one cached layer of its tree.
+/// A seed, its range of slots (every slot unless [`pruned`](Self::pruned)), and one cached layer of its tree.
 #[derive(Clone)]
 pub struct VrfKey {
     seed: [u8; 32],
@@ -55,9 +60,15 @@ impl std::fmt::Debug for VrfKey {
 }
 
 impl VrfKey {
-    /// Builds the key, hashing every slot of the range. `None` if the range is empty or ends past
-    /// `2^31`.
-    pub fn new(seed: [u8; 32], slots: Range<u32>) -> Option<Self> {
+    /// The specification's key, over the whole tree. Building it hashes all `2^31` slots, which is slow: keep its
+    /// cache ([`Self::cache_to_bytes`]) to rebuild it with [`Self::from_cache_bytes`].
+    pub fn new(seed: [u8; 32]) -> Self {
+        Self::pruned(seed, 0..1 << VRF_TREE_DEPTH).expect("the whole tree is a valid range")
+    }
+
+    /// A key over `slots` only, for testnets: its root is not the specification's. Building it hashes every
+    /// slot of the range once. `None` if the range is empty or ends past `2^31`.
+    pub fn pruned(seed: [u8; 32], slots: Range<u32>) -> Option<Self> {
         let (level, first, last) = layer(&slots)?;
         let uncached = Self::uncached(seed, slots);
         let cache = (first..=last).map(|j| uncached.node(level, j.into())).collect();

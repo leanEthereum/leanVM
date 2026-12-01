@@ -96,9 +96,9 @@ def Lowered.targetsExist (f : Lowered) : Bool :=
     | _ => true
 
 /-- Every slot of the jump tables is filled once, and names an instruction that exists. -/
-def tablesFilled (fns : List Lowered) (len : Nat) (fills : Array Fill) (shared : Array (Nat × String)) :
+def tablesFilled (fns : List Lowered) (len : Nat) (fills : Array Fill) (shared : Array (Nat × FnId)) :
     Bool :=
-  let sizes : Std.HashMap String Nat := fns.foldl (init := {}) fun m f => m.insert f.name f.code.size
+  let sizes : Std.HashMap FnId Nat := fns.foldl (init := {}) fun m f => m.insert f.id f.code.size
   let counts := (fills.map (·.1) ++ shared.map (·.1)).foldl (init := Array.replicate len 0)
     fun c i => c.modify i (· + 1)
   fills.size + shared.size == len && counts.all (· == 1) &&

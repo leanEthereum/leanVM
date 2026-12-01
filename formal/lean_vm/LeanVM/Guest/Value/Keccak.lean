@@ -81,7 +81,7 @@ generic in their cells. Namespace `LeanVM.Guest.Value.Keccak` (`KeccakEval` for 
 * `keccakF_zero : keccakF1600 zeroState = keccakFZero` (the `KECCAK` table's padding row).
 * `batchSeed_eq : Batch.batchSeed = batchSeedValue`;
   `aggSeed_cells : litField (aggSeed.getD c 0) = cellsOfState Batch.batchSeed false ⟨8 + c, _⟩`.
-* `paddingCell_eq : LeanDa.paddingCellWithHash Da.keccak256Bytes = LeanVM.Protocol.Digest.toBytes daPadCellDigest`,
+* `paddingCell_eq : LeanDa.paddingCellWithHash Da.keccak256Bytes = LeanVM.Protocol.Digest256.toBytes daPadCellDigest`,
   `paddingBlobRoot_eq` (the zero codeword's blob root, seven levels of `daPadLevel`),
   `daPadBlob_cells` (`DA_PAD_BLOB_0/1 = digestHalves daPadBlobDigest`).
 * For new constants: `keccakF_eq_iff : keccakF1600 a = b ↔ keccakFN (toNats a) = toNats b` and

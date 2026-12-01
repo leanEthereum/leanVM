@@ -9,8 +9,6 @@ module
 
 public import LeanVM.Frontend.Expand
 public import LeanVM.Frontend.Parse
-public import Std.Data.HashMap
-public import Std.Data.HashSet
 
 /-!
 # Loading a program
@@ -101,37 +99,10 @@ def snippetInput (p : Placeholders) (file : String) : Input :=
   { file, library := some guestFile, replacements := p.replacements }
 
 /-- Every function the compiler lowers of the program `p` read from `i`, in its order, with its
-trace and its source lines. -/
-def expand (i : Input) (p : Parsed) : Except String (List Expand.Elab) :=
-  (Expand.expandAll p.program).map (·.map fun e => (e.fn, e.lines.map fun (n, l) => (n, p.srcLine i l.line)))
-
-/-- The functions statements call, in order: a branch's zero block before its other one, a
-`match`'s arms in order. -/
-partial def callees : List Core.Stmt → List String
-  | [] => []
-  | s :: ss => (match s with
-      | .call f _ _ => [f]
-      | .callIf _ f _ => [f]
-      | .dispatch _ fs _ _ => fs
-      | .ite _ z nz => callees z ++ callees nz
-      | .match_ _ arms => arms.flatMap callees
-      | _ => []) ++ callees ss
-
-/-- What `root` reaches of the functions `fns`, in the order of a walk from it: each function's
-callees in the order its body names them, each the first time it is named (a snippet's program). -/
-def reached (fns : List Expand.Elab) (root : String) : List Expand.Elab := Id.run do
-  let byName : Std.HashMap String Expand.Elab := fns.foldl (init := {}) fun m e => m.insert e.1.core.name e
-  let mut order : Array String := #[root]
-  let mut seen : Std.HashSet String := {root}
-  let mut i := 0
-  for _ in fns do
-    let some f := order[i]? | break
-    for c in callees ((byName[f]?.map (·.1.core.body)).getD []) do
-      unless seen.contains c do
-        order := order.push c
-        seen := seen.insert c
-    i := i + 1
-  return order.toList.filterMap (byName[·]?)
+trace and its source lines; with `snippet`, only what its `main` reaches (`Expand.expandAll`). -/
+def expand (i : Input) (p : Parsed) (snippet : Bool := false) : Except String (List Expand.Elab) :=
+  (Expand.expandAll p.program snippet).map
+    (·.map fun e => (e.fn, e.lines.map fun (n, l) => (n, p.srcLine i l.line)))
 
 /-- A result, or its error thrown, naming the program. -/
 def orThrow {α : Type} (file : String) : Except String α → IO α

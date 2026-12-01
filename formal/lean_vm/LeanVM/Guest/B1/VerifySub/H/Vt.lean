@@ -64,61 +64,9 @@ theorem vsChunks_eq : ∀ (ns : List ℕ) (xs : List E), vsChunks ns xs = Tables
 
 theorem tables_widths : tables.map (·.width) = Tables.vtW6 := by decide
 
-theorem vtPushPad_tabs : Tables.vtPushPadData.map (·.2.1) =
-    List.replicate 5 0 ++ List.replicate 5 1 ++ List.replicate 3 2 ++ List.replicate 5 3 ++
-      List.replicate 5 4 ++ List.replicate 28 5 := by decide
-
-theorem vtCountPad_tabs : Tables.vtCountPadData.map (·.2.1) =
-    List.replicate 4 0 ++ List.replicate 4 1 ++ List.replicate 2 2 ++ List.replicate 4 3 ++
-      List.replicate 4 4 ++ List.replicate 27 5 := by decide
-
-/-- The push side's sizes total the push total. -/
-theorem vtSizesP_sum (lm : ℕ) (rows : List ℕ) (hr : rows.length = 6) :
-    ((Tables.vtSizesP lm (Tables.vtHt rows)).map (2 ^ ·)).sum =
-      pushTot lm (Tables.tableHeightsOf rows) := by
-  have hsl := heights_length6 rows hr
-  have e : Tables.vtSizesP lm (Tables.vtHt rows) = [0, lm, 19] ++
-      (Tables.vtPushPadData.map (·.2.1)).map (Tables.vtHt rows) := by
-    simp only [Tables.vtSizesP, List.map_map]; rfl
-  rw [e, vtPushPad_tabs]
-  match hh : Tables.tableHeightsOf rows, hsl with
-  | [h0, h1, h2, h3, h4, h5], _ =>
-    rw [pushTot_eq]
-    simp only [List.map_append, List.map_replicate, List.sum_append, List.sum_replicate,
-      List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, smul_eq_mul, Tables.vtHt, hh,
-      List.getD_cons_succ, List.getD_cons_zero]
-    ring
-
-/-- The count side's sizes total at most the push total. -/
-theorem vtSizesC_sum (lm : ℕ) (rows : List ℕ) (hr : rows.length = 6) :
-    ((Tables.vtSizesC (Tables.vtHt rows)).map (2 ^ ·)).sum ≤
-      pushTot lm (Tables.tableHeightsOf rows) := by
-  have hsl := heights_length6 rows hr
-  have e : Tables.vtSizesC (Tables.vtHt rows) =
-      (Tables.vtCountPadData.map (·.2.1)).map (Tables.vtHt rows) := by
-    simp only [Tables.vtSizesC, List.map_map]; rfl
-  rw [e, vtCountPad_tabs]
-  match hh : Tables.tableHeightsOf rows, hsl with
-  | [h0, h1, h2, h3, h4, h5], _ =>
-    rw [pushTot_eq]
-    simp only [List.map_append, List.map_replicate, List.sum_append, List.sum_replicate,
-      smul_eq_mul, Tables.vtHt, hh, List.getD_cons_succ, List.getD_cons_zero]
-    have := Nat.two_pow_pos lm
-    omega
-
-/-- Each height is at most the push side's depth. -/
-theorem height_le_depth (lm : ℕ) {hs : List ℕ} (hl : hs.length = 6) {t : ℕ} (ht : t < 6) :
-    hs.getD t 0 ≤ log2Ceil (pushTot lm hs) := by
-  match hs, hl with
-  | [h0, h1, h2, h3, h4, h5], _ =>
-    have hp := pushTot_eq lm h0 h1 h2 h3 h4 h5
-    have := Nat.two_pow_pos lm
-    refine Tables.tb_le_log2Ceil_of_two_pow_le ?_
-    interval_cases t <;> simp only [List.getD_cons_zero, List.getD_cons_succ] <;> omega
-
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- **`verify_tables`' honest data is accepted**: `S.H` is `Ok`, the tables' words are its words,
 and the segment ends with nothing waiting. -/
@@ -128,7 +76,7 @@ theorem H_run (hbl : bytecode.length = 2 ^ 23) :
   obtain ⟨-, h4, -, -, -, -⟩ := S.gkr_inv hbl
   have hc4 : ∃ sp, (⟨S.s4.cap, []⟩ : Fs).Carries sp := by rw [← h4]; exact S.c4
   have hrun : RunsTo (Tables.tablesSeg (claimedBytecodeValue c.freshClaim)
-      (Tables.layoutOf bytecode S.logMem S.rowsN) (Node.statementDigest seed c.statement) S.wb.1
+      (Tables.layoutOf bytecode S.logMem S.rowsN) (Node.statementDigest iv c.statement) S.wb.1
       S.wb.2 S.rG.2.1 S.rG.2.2) ⟨S.s4.cap, []⟩ S.xsT (S.bus, S.claims) S.s5 := by
     rw [← h4, ← S.hlayout]; exact S.runT
   obtain ⟨x4, bcW, xR, evs, hxs, l4, l10, lR, l153, hpend, hbv⟩ :=

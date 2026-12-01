@@ -22,7 +22,7 @@ final degree `d = 2^κ - 1 + k` and threshold `A = Aend - (k - j)` (`roundN`, `r
 * `n (n - 1) / 2 ≤ q` with `q = 2^128` (`qE`), so `max(q, C(n, 2)) = q`;
 * `jl n B (d + 1) + 2 jl n (A - 1) d ≤ budget`;
 * `D² (A - B)² + 4 d² M² D³ n² ≤ (budget - jl n B (d + 1) - 2 jl n (A - 1) d) q (A - B)²`,
-  `crates/pcs/src/whir_config/affine_mca.rs`, `combiner_within`, exactly.
+  `crates/verifier/tests/whir_table/affine_mca.rs`, `combiner_within`, exactly.
 
 `foldRoundOK_sound`: a passing round has `Admissible`, `n d < (A - 1)²`, and the fold row `q · nAff + 2 jl n (A - 1) d q² ≤ budget q²`
 (in `ℚ`), which with `card_foldBadR_le_nAff'` bounds the round's escapes `(α, β)` by
@@ -109,7 +109,7 @@ theorem admissible_of_fast {n d A m D B : ℕ} (h : admissibleFast n d A m D B =
     rw [hU, hE]; exact hineq
   exact_mod_cast (lt_of_mul_lt_mul_left this (by norm_num))
 
-/-- **The check of one fold round**, as the Rust's `check_fold_round`. -/
+/-- **The check of one fold round**, as the Rust's `combiner_within` at the fold budget. -/
 def foldRoundOK (κ R k Aend j m D B budget : ℕ) : Bool :=
   let n := roundN κ R
   let d := roundD κ k

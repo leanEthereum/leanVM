@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Tables.Vt.Base
 public import LeanVM.Guest.B1.Tables.CoordPadding
-public import LeanVM.Protocol.EndToEnd.Complete.Flushes
+public import LeanVM.Protocol.EndToEnd.Complete.FlushesC
 
 /-!
 # The forms' terms

@@ -17,7 +17,7 @@ import LeanVM.Protocol.EndToEnd.Front.BusPadding
 import LeanVM.Protocol.EndToEnd.Front.EqKernel
 public import LeanVM.Protocol.EndToEnd.Front.InstanceWith
 public import LeanVM.Protocol.TableSumcheck
-public import LeanVM.Protocol.EndToEnd.Front.BusPhase
+public import LeanVM.Protocol.EndToEnd.Front.TablePhase
 public import LeanVM.Protocol.EndToEnd.Complete.BusTables
 import LeanVM.ToMathlib.List
 import LeanVM.ToMathlib.Finset
@@ -325,7 +325,14 @@ theorem countSources_leanIsa :
     Bus.countSources (leanIsaWith prog s fl) =
       (List.finRange 6).flatMap (countSrcs prog s fl) := by
   unfold Bus.countSources
-  exact flatMap_finRange_nine _
+  refine (flatMap_finRange_nine _).trans ?_
+  have hnil : ∀ j, (leanIsaWith prog s fl).counts j = [] →
+      ((leanIsaWith prog s fl).counts j).map (Bus.Source.count j) = [] := by
+    intro j hj
+    rw [hj, List.map_nil]
+  rw [hnil (0 : Fin 9) rfl, hnil (1 : Fin 9) rfl, hnil (2 : Fin 9) rfl, List.nil_append,
+    List.nil_append, List.nil_append]
+  rfl
 
 /-- The verifier's push blocks, table by table. -/
 theorem pushBlocks_eq : Complete.pushBlocks s = (List.finRange 6).flatMap (refBlocks s .push) := by
@@ -617,16 +624,6 @@ section SideLists
 variable (prog : LeanIsaProgram) (s : Sizes) {fl : Option (KeccakRegion (shape prog s))}
   (β : E)
 
-/-- The push side's blocks. -/
-theorem sources_zero :
-    Bus.sources (leanIsaWith prog s fl) 0 = Bus.sideSources (leanIsaWith prog s fl) .push :=
-  rfl
-
-/-- The pull side's blocks. -/
-theorem sources_one :
-    Bus.sources (leanIsaWith prog s fl) 1 = Bus.sideSources (leanIsaWith prog s fl) .pull :=
-  rfl
-
 /-- The heights of a side's blocks are the verifier's, framework first. -/
 theorem sideSources_map_κ (side : Side) (blocks : List BusBlock)
     (hb : blocks = (List.finRange 6).flatMap (refBlocks s side)) :
@@ -796,9 +793,10 @@ theorem formAt_busOut_forms (w : BusWit) (hp : w.point.length = (leanIsaWith pro
     refine Eq.trans ?_ h1.symm
     rw [foldSum_eq, hp]
     rfl
-  · refine (side_sum_eq _ Bus.Source.κ _ [] (Complete.countBlocks s) _
-      (countSources_map_κ prog s)
-      (countSources_map_arkG prog s w.beta (toAlpha w.alphas) t₀ e) _ _).trans ?_
+  · refine (side_sum_eq (Bus.sources (leanIsaWith prog s fl) 2) Bus.Source.κ _ []
+      (Complete.countBlocks s) _ (by rw [Bus.sources_two]; exact countSources_map_κ prog s)
+      (by rw [Bus.sources_two]; exact countSources_map_arkG prog s w.beta (toAlpha w.alphas) t₀ e)
+      _ _).trans ?_
     refine Eq.trans ?_ h2.symm
     rw [foldSum_eq, hp]
     rfl
@@ -1004,7 +1002,8 @@ theorem slotValues_entries (p : List E) (hp : prog.logSize ≤ p.length) (x : Fi
   simp only [slotValues, Fin.getElem_fin, Vector.getElem_ofFn]
   rw [hz, boolPoint_eq_toList_boolVec, show (verifierLayout prog s).bytecode = bytecodeWords prog
     from rfl, multilinearEval_bytecodeWords]
-  refine Finset.sum_congr rfl fun k _ ↦ congrArg (· * _) ?_
+  refine Finset.sum_congr rfl fun k _ ↦
+    congrArg (· * (entryColumn prog k).values.eval₂Mle (algebraMap K E) (vecOf prog.logSize p)) ?_
   have h := lagrangeBasis_boolVec (R := E) x ⟨k.val + 3, by omega⟩
   simp only at h
   rw [h]
@@ -1434,7 +1433,7 @@ theorem busOut_totals (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl
           (w.point.take prog.logSize)
           w.share (Verifier.gpow 0) 1 1).map
             (w.beta + ·) ++ (Complete.pushBlocks s).map (refPad w.alphas w.beta w.point) := by
-      rw [sources_zero, sideSources_leanIsa, List.map_append, List.map_map,
+      rw [Bus.sources_zero, sideSources_leanIsa, List.map_append, List.map_map,
         flushSrcs_map_arkB prog s ha .push w.beta _ _ hp, ← pushBlocks_eq]
       exact congrArg (· ++ _) (bnd_pushWith prog s w ha hm hsh hlm hls)
     refine (total_eq prog s 0 _ _ _ _ _ hp _ _ _ _
@@ -1450,7 +1449,7 @@ theorem busOut_totals (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl
           (w.point.take prog.logSize)
           w.share (Verifier.gpow (2 ^ (verifierLayout prog s).logBytecode - 1)) w.mf w.bf).map
             (w.beta + ·) ++ (Complete.pullBlocks s).map (refPad w.alphas w.beta w.point) := by
-      rw [sources_one, sideSources_leanIsa, List.map_append, List.map_map,
+      rw [Bus.sources_one, sideSources_leanIsa, List.map_append, List.map_map,
         flushSrcs_map_arkB prog s ha .pull w.beta _ _ hp, ← pullBlocks_eq]
       exact congrArg (· ++ _) (bnd_pull prog s w ha hm hsh hlm hls)
     refine (total_eq prog s 1 _ _ _ _ _ hp _ _ _ _
@@ -1461,7 +1460,8 @@ theorem busOut_totals (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl
     rfl
   | ⟨2, _⟩ =>
     refine (total_eq prog s 2 _ _ _ _ _ hp [] (Complete.countBlocks s) [] _
-      (countSources_map_κ prog s) rfl (countSources_map_arkB prog s _ _ _ _ hp)).trans ?_
+      (by rw [Bus.sources_two]; exact countSources_map_κ prog s) rfl
+      (by rw [Bus.sources_two]; exact countSources_map_arkB prog s _ _ _ _ hp)).trans ?_
     simp only [Complete.busOut, List.getD_cons_succ, List.getD_cons_zero]
     rw [Complete.layout_count, accumulateSide_snd_eq _ _ _ _ _ _ _ _ _ rfl]
     rfl

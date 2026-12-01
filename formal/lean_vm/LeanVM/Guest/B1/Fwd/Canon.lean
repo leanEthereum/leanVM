@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Fwd.Eval
 import LeanVM.Core.Value.KeccakLayout
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # Holding an evaluated body

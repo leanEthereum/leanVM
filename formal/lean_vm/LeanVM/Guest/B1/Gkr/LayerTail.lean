@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Gkr.Layer
 import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # A layer's children (`gkr_children`)

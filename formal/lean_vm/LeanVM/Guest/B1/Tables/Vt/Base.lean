@@ -11,7 +11,10 @@ public import LeanVM.Guest.B1.Tables.Basic
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.KernelRfl
+meta import Lean.Elab.Term
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_tables`' body
@@ -25,6 +28,45 @@ against the chunk: a valuation satisfying every chunk is what `vt_unfold` gives.
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+
+meta section
+
+open Lean Elab Term Meta
+
+/-- The elements of a list literal. -/
+partial def vtListElems (e : Expr) (acc : Array Expr := #[]) : MetaM (Array Expr) := do
+  match e.getAppFnArgs with
+  | (``List.cons, #[_, x, xs]) => vtListElems xs (acc.push x)
+  | (``List.nil, #[_]) => return acc
+  | _ => throwError "vt_tab%: not a list literal{indentExpr e}"
+
+/-- A list literal of `ty`. -/
+def vtListLit (ty : Expr) (l : List Expr) : Expr :=
+  l.foldr (mkApp3 (Lean.mkConst ``List.cons [.zero]) ty) (mkApp (Lean.mkConst ``List.nil [.zero]) ty)
+
+/-- `l` cut into lists of `n`, within `f` cuts. -/
+def vtCuts {α : Type} (n : Nat) : Nat → List α → List (List α)
+  | 0, _ => []
+  | f + 1, l => if l.isEmpty then [] else l.take n :: vtCuts n f (l.drop n)
+
+/-- `vt_tab%`: `vtPre`'s statements, `vtChunk`'s literals cut into groups of `16` lists of `32`. -/
+syntax (name := vtTabStx) "vt_tab%" : term
+
+def elabVtTab : TermElab := fun _ _ => do
+  let mut all : Array Expr := #[]
+  for i in [0:14] do
+    let c := `LeanVM.Guest.Fn ++ `«verify_tables» ++ `core ++ Name.mkSimple s!"c{i}"
+    let some (.defnInfo v) := (← getEnv).find? c | throwError "vt_tab%: no chunk {i}"
+    let es ← vtListElems v.value
+    all := all ++ (if i = 13 then es.extract 0 420 else es)
+  let st := Lean.mkConst ``Core.Stmt
+  let lst := mkApp (Lean.mkConst ``List [.zero]) st
+  return vtListLit (mkApp (Lean.mkConst ``List [.zero]) lst)
+    ((vtCuts 512 100 all.toList).map fun g ↦ vtListLit lst ((vtCuts 32 100 g).map (vtListLit st)))
+
+end
+
+attribute [local term_elab vtTabStx] elabVtTab
 
 @[expose] public section
 
@@ -64,19 +106,19 @@ theorem verify_tables_body :
   have h13 : (core% «verify_tables» c13) = (core% «verify_tables» c13).take 420 ⧺ [.ret vtRets] :=
     stmtsEqb_sound (by decide +kernel)
   conv_lhs => rw [core_eq% «verify_tables» body, h13]
-  simp only [List.range_succ, List.range_zero, List.map_append, List.map_cons,
+  simp only [Core.flatR_eq, List.range_succ, List.range_zero, List.map_append, List.map_cons,
     List.map_nil, List.flatten_append, List.flatten_cons, List.flatten_nil, List.nil_append,
     List.append_nil, vtChunk, List.append_assoc]
 
 noncomputable def vtCheck : Bool :=
-  match coreProgram.find? name% «verify_tables» with
+  match coreProgram.find? fn_idx% «verify_tables» with
   | some fn => decide (fn.params = (List.range 21).map V.n) &&
       stmtsEqb fn.body (core% «verify_tables» body)
   | none => false
 
 theorem vtCheck_eq : vtCheck = true := by decide +kernel
 
-theorem vtFound : ∃ fn : Fn, coreProgram.find? name% «verify_tables» = some fn ∧
+theorem vtFound : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_tables» = some fn ∧
     fn.params = (List.range 21).map V.n ∧
     fn.body = ((List.range 14).map vtChunk).flatten ⧺ [.ret vtRets] := by
   have h := vtCheck_eq
@@ -93,20 +135,40 @@ noncomputable def vtPre : List Stmt := ((List.range 14).map vtChunk).flatten
 theorem vtPre_noRet : Stmt.noRetList vtPre = true :=
   tb_noRetList_flatten_range 14 vtChunk vtChunk_noRet
 
-/-- The lengths of `verify_tables`' chunks. -/
-def vtLens : List ℕ :=
-  [605, 295, 113, 109, 230, 108, 108, 401, 567, 576, 562, 540, 606, 420]
+/-- `vtPre` in groups of `16` lists of `32` statements, as a literal (`vt_tab%`, cut from the
+chunks' literals when this module is elaborated; `vtTab_flatten` checks it). -/
+noncomputable def vtTab : List (List (List Stmt)) := vt_tab%
 
-theorem vtLens_eq : ((List.range 14).map vtChunk).map List.length = vtLens := by decide +kernel
+theorem vtTab_flatten : (vtTab.map List.flatten).flatten = vtPre := by kernel_rfl
 
-/-- `vtPre` from position `n` (`vtPre_drop`), as the kernel reads it fast: the chunks before `n`
-passed by their lengths, not walked statement by statement. Every kernel check of a statement of
-`verify_tables` at a position reads it so. -/
-noncomputable def vtAt (n : ℕ) : List Stmt := dropFlatL vtLens ((List.range 14).map vtChunk) n
+/-- The lengths of `vtTab`'s groups. -/
+def vtTabLensG : List ℕ := [512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 120]
+
+/-- The lengths of `vtTab`'s lists. -/
+def vtTabLensB : List (List ℕ) := [
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 24]]
+
+theorem vtTabLensG_eq : vtTab.map (fun g ↦ g.flatten.length) = vtTabLensG := by kernel_rfl
+
+theorem vtTabLensB_eq : vtTab.map (fun g ↦ g.map List.length) = vtTabLensB := by kernel_rfl
+
+/-- `vtPre` from position `n` (`vtPre_drop`), as the kernel reads it fast: the groups and lists of
+`vtTab` before `n` passed by their lengths, a few dozen statements walked at most. Every kernel
+check of a statement of `verify_tables` at a position reads it so. -/
+noncomputable def vtAt (n : ℕ) : List Stmt := dropFlat2 vtTabLensG vtTabLensB vtTab n
 
 theorem vtPre_drop (n : ℕ) : vtPre.drop n = vtAt n := by
-  rw [vtAt, ← vtLens_eq, dropFlatL_eq]
-  rfl
+  rw [vtAt, ← vtTabLensG_eq, ← vtTabLensB_eq, dropFlat2_eq, vtTab_flatten]
 
 /-- A comparison with `vtPre` at a position, read through `vtAt`. -/
 theorem vtAt_eqb {l : List Stmt} {n m : ℕ} (h : stmtsEqb l ((vtPre.drop n).take m) = true) :
@@ -120,7 +182,7 @@ def VtH (rd : Reader) (σ : Val) : Prop :=
 /-- **`verify_tables` unfolded**: a valuation of its parameters, satisfying its body, returning
 `vtRets`. -/
 theorem vt_unfold {rd : Reader} {args rets : List E}
-    (h : coreProgram.Rel rd "verify_tables" args rets) :
+    (h : coreProgram.Rel rd fn_idx% «verify_tables» args rets) :
     ∃ σ : Val, (List.range 21).map (fun k ↦ σ (.n k)) = args ∧ VtH rd σ ∧
       vtRets.map σ = rets := by
   obtain ⟨fn, hf, hpar, hb⟩ := vtFound
@@ -144,19 +206,19 @@ theorem VtH.slice (h : VtH rd σ) (n : ℕ) (blk : List Stmt)
   obtain ⟨k, h⟩ := h
   exact ⟨k, tb_holds_slice vtPre_noRet h n blk heq⟩
 
-theorem VtH.call (h : VtH rd σ) (n : ℕ) (f : String) (args rets : List V)
+theorem VtH.call (h : VtH rd σ) (n : ℕ) (f : FnId) (args rets : List V)
     (heq : stmtsEqb [.call f args rets] ((vtPre.drop n).take 1) = true) :
     coreProgram.Rel rd f (args.map σ) (rets.map σ) := by
   obtain ⟨k, h⟩ := h
   exact tb_holds_call vtPre_noRet h n f args rets heq
 
-theorem VtH.callIf (h : VtH rd σ) (n : ℕ) (c : V) (f : String)
+theorem VtH.callIf (h : VtH rd σ) (n : ℕ) (c : V) (f : FnId)
     (args : List V) (heq : stmtsEqb [.callIf c f args] ((vtPre.drop n).take 1) = true) :
     IsInK (σ c) ∧ (σ c ≠ 0 → coreProgram.Rel rd f (args.map σ) []) := by
   obtain ⟨k, h⟩ := h
   exact tb_holds_callIf vtPre_noRet h n c f args heq
 
-theorem VtH.dispatch (h : VtH rd σ) (n : ℕ) (x : V) (fs : List String)
+theorem VtH.dispatch (h : VtH rd σ) (n : ℕ) (x : V) (fs : List FnId)
     (args rets : List V)
     (heq : stmtsEqb [.dispatch x fs args rets] ((vtPre.drop n).take 1) = true) :
     ∃ (j : ℕ) (h : j < fs.length), σ x = ofK (Parameters.addressOfIndex j) ∧
@@ -175,17 +237,17 @@ theorem VtH.sliceAt (h : VtH rd σ) (n : ℕ) (blk : List Stmt)
     ∃ kret : List E → Prop, Stmt.HoldsList (coreProgram.Rel rd) rd σ blk True kret :=
   h.slice n blk (vtPre_drop n ▸ heq)
 
-theorem VtH.callAt (h : VtH rd σ) (n : ℕ) (f : String) (args rets : List V)
+theorem VtH.callAt (h : VtH rd σ) (n : ℕ) (f : FnId) (args rets : List V)
     (heq : stmtsEqb [.call f args rets] ((vtAt n).take 1) = true) :
     coreProgram.Rel rd f (args.map σ) (rets.map σ) :=
   h.call n f args rets (vtPre_drop n ▸ heq)
 
-theorem VtH.callIfAt (h : VtH rd σ) (n : ℕ) (c : V) (f : String) (args : List V)
+theorem VtH.callIfAt (h : VtH rd σ) (n : ℕ) (c : V) (f : FnId) (args : List V)
     (heq : stmtsEqb [.callIf c f args] ((vtAt n).take 1) = true) :
     IsInK (σ c) ∧ (σ c ≠ 0 → coreProgram.Rel rd f (args.map σ) []) :=
   h.callIf n c f args (vtPre_drop n ▸ heq)
 
-theorem VtH.dispatchAt (h : VtH rd σ) (n : ℕ) (x : V) (fs : List String)
+theorem VtH.dispatchAt (h : VtH rd σ) (n : ℕ) (x : V) (fs : List FnId)
     (args rets : List V)
     (heq : stmtsEqb [.dispatch x fs args rets] ((vtAt n).take 1) = true) :
     ∃ (j : ℕ) (h : j < fs.length), σ x = ofK (Parameters.addressOfIndex j) ∧

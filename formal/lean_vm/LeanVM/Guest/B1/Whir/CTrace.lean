@@ -29,7 +29,7 @@ inductive LvD where
   | fin (rw : List E) (W : FinW)
 
 /-- **`LvsRun` with its data named.** -/
-def LvsRunD (logN lane : ℕ) : ℕ → List Whir.Level → WhirState → List E → List (Digest × ℕ × ℕ) →
+def LvsRunD (logN lane : ℕ) : ℕ → List Whir.Level → WhirState → List E → List (Digest256 × ℕ × ℕ) →
     List E → List (List Opening) → WhirEnd → List LvD → Prop
   | index, [level], s, cap, R, xs, os, w, [LvD.fin rw W] =>
     rw.length = 5 * level.fold ∧ RoundsOk level.fold cap rw ∧
@@ -50,7 +50,7 @@ def LvsRunD (logN lane : ℕ) : ℕ → List Whir.Level → WhirState → List E
 
 /-- **Every `LvsRun` has its data.** -/
 theorem LvsRun.data (logN lane : ℕ) : ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState)
-    (cap : List E) (R : List (Digest × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd),
+    (cap : List E) (R : List (Digest256 × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd),
     LvsRun logN lane index levels s cap R xs os w → ∃ ds, LvsRunD logN lane index levels s cap R xs os w ds
   | [], _, _, _, _, _, _, _, h => absurd h (by simp [LvsRun])
   | [_], _, _, _, _, _, _, _, h => by

@@ -11,6 +11,7 @@ public import LeanVM.Guest.Lift.OsCallees
 public import LeanVM.Guest.B1.Whir.Flat
 public import LeanVM.Guest.B1.Bits.GrindPlaced
 public import LeanVM.Guest.B1.Tables.FlatAt
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The callees' meanings, by name
@@ -38,7 +39,7 @@ open LeanVM.Guest.B1.Whir (AllOk StmtOk)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {κ : ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 
 /-- The kinds of `open_stacked`'s named callees. -/
 inductive OsKind where
@@ -69,28 +70,28 @@ def OsKind.spec : OsKind → List (ℕ × ℕ)
   | .iz => []
 
 /-- The named callees and their kinds. -/
-def osKindTable : List (String × OsKind) :=
-  [("is_zero", .iz), ("opening_tail_round", .tail),
-    ("opening_message__L6_L1", .msg 6 1), ("opening_message__L8_L1", .msg 8 1), ("opening_message__L12_L1", .msg 12 1),
-    ("opening_message__L20_L1", .msg 20 1), ("opening_message__L36_L1", .msg 36 1),
-    ("squeeze_point_from__L6", .spf 6), ("squeeze_point_from__L7", .spf 7),
-    ("squeeze_point_from__L8", .spf 8), ("squeeze_point_from__L9", .spf 9),
-    ("squeeze_point_from__L10", .spf 10), ("squeeze_point_from__L11", .spf 11),
-    ("squeeze_point_from__L12", .spf 12), ("squeeze_point_from__L13", .spf 13),
-    ("squeeze_point_from__L14", .spf 14), ("squeeze_point_from__L15", .spf 15),
-    ("squeeze_point_from__L16", .spf 16), ("squeeze_point_from__L17", .spf 17),
-    ("squeeze_point_from__L18", .spf 18), ("squeeze_point_from__L19", .spf 19),
-    ("squeeze_point_from__L20", .spf 20), ("squeeze_point_from__L21", .spf 21),
-    ("squeeze_point_from__L22", .spf 22), ("squeeze_point_from__L23", .spf 23),
-    ("squeeze_point_from__L24", .spf 24)] ++
+def osKindTable : List (FnId × OsKind) :=
+  [(fn_idx% «is_zero», .iz), (fn_idx% «opening_tail_round», .tail),
+    (fn_idx% «opening_message__L6_L1», .msg 6 1), (fn_idx% «opening_message__L8_L1», .msg 8 1), (fn_idx% «opening_message__L12_L1», .msg 12 1),
+    (fn_idx% «opening_message__L20_L1», .msg 20 1), (fn_idx% «opening_message__L36_L1», .msg 36 1),
+    (fn_idx% «squeeze_point_from__L6», .spf 6), (fn_idx% «squeeze_point_from__L7», .spf 7),
+    (fn_idx% «squeeze_point_from__L8», .spf 8), (fn_idx% «squeeze_point_from__L9», .spf 9),
+    (fn_idx% «squeeze_point_from__L10», .spf 10), (fn_idx% «squeeze_point_from__L11», .spf 11),
+    (fn_idx% «squeeze_point_from__L12», .spf 12), (fn_idx% «squeeze_point_from__L13», .spf 13),
+    (fn_idx% «squeeze_point_from__L14», .spf 14), (fn_idx% «squeeze_point_from__L15», .spf 15),
+    (fn_idx% «squeeze_point_from__L16», .spf 16), (fn_idx% «squeeze_point_from__L17», .spf 17),
+    (fn_idx% «squeeze_point_from__L18», .spf 18), (fn_idx% «squeeze_point_from__L19», .spf 19),
+    (fn_idx% «squeeze_point_from__L20», .spf 20), (fn_idx% «squeeze_point_from__L21», .spf 21),
+    (fn_idx% «squeeze_point_from__L22», .spf 22), (fn_idx% «squeeze_point_from__L23», .spf 23),
+    (fn_idx% «squeeze_point_from__L24», .spf 24)] ++
   merkleCapNames.map (fun p ↦ (p.1, .cap p.2)) ++
   foldFinalMsgNames.map (fun p ↦ (p.1, .ffm p.2))
 
 /-- The kind a name names. -/
-def osKindOf (f : String) : Option OsKind := osKindTable.lookup f
+def osKindOf (f : FnId) : Option OsKind := osKindTable.lookup f
 
-theorem os_mem_of_lookup {f : String} {K : OsKind} :
-    ∀ (l : List (String × OsKind)), l.lookup f = some K → (f, K) ∈ l
+theorem os_mem_of_lookup {f : FnId} {K : OsKind} :
+    ∀ (l : List (FnId × OsKind)), l.lookup f = some K → (f, K) ∈ l
   | [], h => by simp [List.lookup] at h
   | (a, b) :: l, h => by
     simp only [List.lookup] at h
@@ -104,25 +105,25 @@ theorem os_mem_of_lookup {f : String} {K : OsKind} :
     · exact List.mem_cons_of_mem _ (os_mem_of_lookup l h)
 
 /-- An entry names a deployed specialization of its kind. -/
-def osKindEntryOk : String × OsKind → Bool
-  | (f, .tail) => f == "opening_tail_round"
+def osKindEntryOk : FnId × OsKind → Bool
+  | (f, .tail) => f == fn_idx% «opening_tail_round»
   | (f, .msg n nonce) => decide ((n, nonce) ∈ omDeployed) && f == omName (n, nonce)
   | (f, .spf n) => decide (n ∈ spfDeployed) && f == spfName n
   | (f, .cap d) => decide ((f, d) ∈ merkleCapNames)
   | (f, .ffm n) => decide ((f, n) ∈ foldFinalMsgNames)
-  | (f, .iz) => f == "is_zero"
+  | (f, .iz) => f == fn_idx% «is_zero»
 
 set_option maxRecDepth 100000 in
 theorem osKindTable_ok : osKindTable.all osKindEntryOk = true := by decide +kernel
 
-theorem osKindOf_isZero : osKindOf "is_zero" = some .iz := by decide +kernel
+theorem osKindOf_isZero : osKindOf fn_idx% «is_zero» = some .iz := by decide +kernel
 
-theorem osKindEntry_ok {f : String} {K : OsKind} (hK : osKindOf f = some K) :
+theorem osKindEntry_ok {f : FnId} {K : OsKind} (hK : osKindOf f = some K) :
     osKindEntryOk (f, K) = true :=
   List.all_eq_true.mp osKindTable_ok _ (os_mem_of_lookup osKindTable hK)
 
 /-- **A named callee is complete placed on its meaning, its loads in the caller's words.** -/
-theorem kindD (h : OsCalleesRegD fs cert κ) {f : String} {K : OsKind}
+theorem kindD (h : OsCalleesRegD fs cert κ) {f : FnId} {K : OsKind}
     (hK : osKindOf f = some K) : CompleteRelRegD fs cert κ f K.Pre (RegPtrs K.spec) := by
   have he := osKindEntry_ok hK
   cases K with
@@ -149,7 +150,7 @@ theorem kindD (h : OsCalleesRegD fs cert κ) {f : String} {K : OsKind}
 
 /-- **Every named callee is complete placed on its meaning, its loads in the caller's words**, on
 memories defined below `2^κ`. -/
-theorem kindD_holds {f : String} {K : OsKind} (hK : osKindOf f = some K) :
+theorem kindD_holds {f : FnId} {K : OsKind} (hK : osKindOf f = some K) :
     CompleteRelRegD fs cert κ f K.Pre (RegPtrs K.spec) :=
   kindD (osCalleesRegD_holds κ) hK
 
@@ -182,19 +183,19 @@ theorem readsAt_unique {rd : Reader} {p : E} {xs ys : List E} (hl : xs.length = 
 
 /-- **The call relation of a memory**: a named callee's meaning there, and `X` of its arguments
 (the facts of its loads the meaning does not fix); else `Sp`. -/
-@[irreducible] def osCR (rd : Reader) (Sp : String → List E → List E → Prop)
+@[irreducible] def osCR (rd : Reader) (Sp : FnId → List E → List E → Prop)
     (X : OsKind → List E → Prop) : CallRel := fun f a r ↦
   match osKindOf f with
   | some K => K.Pre rd a r ∧ X K a
   | none => Sp f a r
 
-theorem osCR_named {rd : Reader} {Sp : String → List E → List E → Prop} {X : OsKind → List E → Prop}
-    {f : String} {K : OsKind} (hK : osKindOf f = some K) {a r : List E} (h : K.Pre rd a r)
+theorem osCR_named {rd : Reader} {Sp : FnId → List E → List E → Prop} {X : OsKind → List E → Prop}
+    {f : FnId} {K : OsKind} (hK : osKindOf f = some K) {a r : List E} (h : K.Pre rd a r)
     (hX : X K a) : osCR rd Sp X f a r := by
   unfold osCR; rw [hK]; exact ⟨h, hX⟩
 
-theorem osCR_special {rd : Reader} {Sp : String → List E → List E → Prop}
-    {X : OsKind → List E → Prop} {f : String} (hK : osKindOf f = none) {a r : List E}
+theorem osCR_special {rd : Reader} {Sp : FnId → List E → List E → Prop}
+    {X : OsKind → List E → Prop} {f : FnId} (hK : osKindOf f = none) {a r : List E}
     (h : Sp f a r) : osCR rd Sp X f a r := by
   unfold osCR; rw [hK]; exact h
 

@@ -10,9 +10,34 @@ if BRIDGE not in sys.path:
     sys.path.append(BRIDGE)
 import data as BD  # noqa: E402
 
-# `Exec.PowTree.OkW`'s bound on the exponents (`Core.Pow.gpowW`)
-POW_BOUND = 1 << 20
-WORD = re.compile(r'\(word (\d+) 0\)')
+
+def load():
+    ins_re=re.compile(r'\(\.(\w+) ([^()]*)\)')
+    fns={}
+    for name, (pack, blk) in BD.bundle_blocks().items():
+        ds=BD.defs(blk)
+        nm,entry,cnt,cl=BD.code_of(blk)
+        code=[(im.group(1),im.group(2).split()) for c in cl for im in ins_re.finditer(ds[c])]
+        assert len(code)==cnt,(nm,len(code),cnt)
+        fns[nm]=dict(name=nm,entry=entry,count=cnt,code=code,pack=pack,ns=name)
+    for b in sorted(glob.glob(ROOT+'/Pack/*/Sig.lean')):
+        s=open(b).read()
+        # each signature by its function's index (`Check.Sig.id`)
+        for m in re.finditer(r'def sig : Check.Sig :=\s*⟨(\d+), (\d+|Fn\.«[^»]+»\.entry), (\d+), (\d+),',s):
+            nm=BD.fn_name(int(m.group(1)))
+            fns[nm]['nargs']=int(m.group(3)); fns[nm]['nret']=int(m.group(4))
+    # the hints by pc, as the bridge reads them (`data.isa_hint`)
+    hints = {pc: hs for A in BD.advice().values() for pc, hs in A['hints']}
+    g = open(os.path.join(ROOT, 'Data', 'Pows.lean')).read()
+    pows = {int(k): int(e) for k, e in re.findall(r'\.node (\d+) (\d+)', g)}
+    t = open(os.path.join(STATEMENT, 'Data', 'Bytecode00.lean')).read()
+    blk = t[t.index('def f0c0'):]
+    t0 = open(os.path.join(ROOT, 'Data', 'Functions.lean')).read()
+    n0 = int(re.search(r'def f0 : CompiledFunction :=\s*⟨"[^"]*", \d+, (\d+)', t0).group(1))
+    f0 = [(int(a), int(b)) for a, b, _ in re.findall(r'\.setConstant \(a (\d+)\) \(k (\d+) (\d+)\)', blk)][:n0]
+    assert len(f0) == n0, 'the jump table is not the first %d instructions of Bytecode00 as SETs' % n0
+    jt = {s: pows.get(k) for s, k in f0}
+    return dict(fns=fns, hints=hints, pows=pows, jt=jt)
 
 
 def gmul2(x):

@@ -1,7 +1,6 @@
 module
 
-public import LeanDa.HashOracle
-public import LeanDa.RomHash
+public import LeanDa.SimWorld
 public import LeanDa.MerkleM
 public import LeanDa.WithHash
 

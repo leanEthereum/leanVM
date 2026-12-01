@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.KeccakGkr.VkChain
 public import LeanVM.Guest.B1.KeccakGkr.VkFirst
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_keccak`, assembled
@@ -30,7 +31,7 @@ open LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 
-theorem find_vk : coreProgram.find? "verify_keccak" = some fn% «verify_keccak» :=
+theorem find_vk : coreProgram.find? fn_idx% «verify_keccak» = some fn% «verify_keccak» :=
   coreProgram_find?_at (j := idx% «verify_keccak») rfl
 
 theorem readsAt_single {rd : Reader} {p a : E} (h : LoadHolds rd p 0 a) : ReadsAt rd p [a] := by
@@ -154,7 +155,7 @@ theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
         ← h4115]
       exact hslR
   · -- the committed outputs' point at `z_vals`
-    rw [List.take_append_drop, readsAt_append, List.length_take, Nat.min_eq_left hchiL]
+    rw [readsAt_append, List.length_take, Nat.min_eq_left hchiL]
     refine ⟨fun k hk ↦ ?_, hslotO⟩
     simp only [List.length_take] at hk
     rw [List.getElem_take]
@@ -188,7 +189,7 @@ theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
     rw [List.getElem_map, List.getElem_range]
     exact hslL z hz
   · -- the lengths
-    simp only [List.length_append, List.length_take, List.length_drop, hslotOL, qkeccakSlotBits_eq']
+    simp only [List.length_append, List.length_take, hslotOL, qkeccakSlotBits_eq']
     omega
   · simp only [List.length_append, List.length_take, hlowL, hptL, hslotIL, qkeccakSlotBits_eq']
     omega

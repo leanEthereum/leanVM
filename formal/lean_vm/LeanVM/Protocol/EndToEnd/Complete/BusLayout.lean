@@ -135,7 +135,7 @@ theorem sum_flatten_ofFn {α : Type} (f : Fin 6 → List α) (g : α → ℕ) :
 theorem length_countColumns_le :
     ∀ t : Fin 6, (tables.getD t default).countColumns.length ≤ (refSide t .push).length := by
   intro t
-  rw [refCountColumns t, List.length_map]
+  rw [refCountColumns t, counts_eq t]
   revert t
   decide +kernel
 

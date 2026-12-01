@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Merkle.CapLinksAll
 public import LeanVM.Guest.B1.Opening.QueriesPlacedDPAll
 public import LeanVM.Guest.B1.Place.LqBound
 public import LeanVM.Guest.B1.Opening.CapPlacedE
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `level_queries`, placed with its pops
@@ -38,11 +38,11 @@ open LeanVM.Protocol.Verifier hiding Layout
 
 /-- **`level_queries` at an entry of `lqTable`, placed, popping `lqCapE` then `oqPops` of its `q` queries, by a tree
 of exactly `lqN` words.** -/
-def LqAtEP (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (name : String)
+def LqAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId)
     (q base folds leaf d cd mu nhs hbits fin : ℕ) : Prop :=
   let s := lqOqS base folds leaf d cd mu nhs hbits fin
   ∀ (Lin : Layout) (lam lamInv : E) (ecoefs ehs epos eqp : ℕ) (rounds : List FoldRound)
-    (hsv : List E) (eb qs : ℕ → ℕ) (rows : ℕ → List K) (sibs : ℕ → List Digest)
+    (hsv : List E) (eb qs : ℕ → ℕ) (rows : ℕ → List K) (sibs : ℕ → List Digest256)
     (capW flW : List E) (r0 r1 : E),
     rounds.length = s.folds → (s.final = 1 → hsv.length = s.nHs) →
     OqStatic s cd rounds hsv qs rows sibs q →
@@ -57,7 +57,7 @@ def LqAtEP (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (name 
       (fun _ => lqCapE capW flW ++ oqPops s (oqW qs rows sibs) q)
 
 section
-variable {fs : String → ℕ} {cert : String → V → ℕ} {κ : ℕ} {name : String}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {name : FnId}
   {q base folds leaf d cd mu nhs hbits fin : ℕ}
 
 theorem LqAtEP.toE (h : LqAtEP fs cert κ name q base folds leaf d cd mu nhs hbits fin) :
@@ -69,7 +69,7 @@ theorem LqAtEP.toE (h : LqAtEP fs cert κ name q base folds leaf d cd mu nhs hbi
 end
 
 /-- A named `verify_merkle_cap` has the body `mcBody`. -/
-theorem mc_body_of_kind {f : String} {d : ℕ} (hK : osKindOf f = some (.cap d)) :
+theorem mc_body_of_kind {f : FnId} {d : ℕ} (hK : osKindOf f = some (.cap d)) :
     ∃ fn L, coreProgram.find? f = some fn ∧ fn.body = mcBody L := by
   have he := osKindEntry_ok hK
   simp only [osKindEntryOk, decide_eq_true_eq, merkleCapNames, List.mem_cons, Prod.mk.injEq, List.not_mem_nil,
@@ -96,7 +96,7 @@ theorem lq_splice {rd : Reader} {σ : Val} {q base folds leaf d cd mu nhs hbits 
   have h : SplicePops rd σ (((((((osHeap (4 * 2 ^ cd) 6 ⧺
       [.atom (.hint (.witness "merkle_caps" (.heap (.n 7) 0 (4 * 2 ^ cd))))]) ++
       osHeap (2 ^ cd) 8) ⧺ [.atom (.hint (.witness "merkle_cap_active" (.heap (.n 9) 0 (2 ^ cd))))]) ⧺
-      [.call ("verify_merkle_cap__L" ++ natStr cd) [.n 7, .n 9] [.n 10, .n 11]]) ++
+      [.call (merkleCapName cd) [.n 7, .n 9] [.n 10, .n 11]]) ++
       [osCst 12 (gw (2 ^ (cd + 1))), osMul 13 7 12, osCst 14 (gw (2 ^ (cd - 1))), osMul 15 9 14,
         osCst 16 (gw (lqIters q base)), osCst 17 (gw (Whir.lqOdd q base))]) ⧺
       [.call (oqName base folds leaf (d - cd) mu nhs hbits fin)
@@ -119,7 +119,7 @@ theorem lq_splice {rd : Reader} {σ : Val} {q base folds leaf d cd mu nhs hbits 
   exact List.append_nil _
 
 /-- **`level_queries` at one specialization, placed, with its pops, by exactly `lqN` words.** -/
-theorem lq_placedEP (fs : String → ℕ) (cert : String → V → ℕ) {κ : ℕ} {name : String}
+theorem lq_placedEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} {name : FnId}
     {q base folds leaf d cd mu nhs hbits fin : ℕ}
     (hlq : FnIs name (osParams 6) (lqBody q base folds leaf d cd mu nhs hbits fin))
     (hoq : (lqOqN base folds leaf d cd mu nhs hbits fin,
@@ -130,7 +130,7 @@ theorem lq_placedEP (fs : String → ℕ) (cert : String → V → ℕ) {κ : �
     (hN : lqIters q base + 1 < ordG)
     (hodd : Whir.lqOdd q base ≤ (lqOqS base folds leaf d cd mu nhs hbits fin).base)
     (hcd1 : 1 ≤ cd) (hcd8 : cd ≤ 8)
-    (hK : osKindOf ("verify_merkle_cap__L" ++ natStr cd) = some (.cap cd))
+    (hK : osKindOf (merkleCapName cd) = some (.cap cd))
     (hpw : digitsVal (osPowDigits q) 1 = q) :
     LqAtEP fs cert κ name q base folds leaf d cd mu nhs hbits fin := by
   unfold LqAtEP
@@ -148,7 +148,7 @@ theorem lq_placedEP (fs : String → ℕ) (cert : String → V → ℕ) {κ : �
   set N := lqIters q base with hNdef
   set odd := Whir.lqOdd q base with hodddef
   set oqn := oqName base folds leaf (d - cd) mu nhs hbits fin with hoqn
-  set vmcN := "verify_merkle_cap__L" ++ natStr cd with hvmcN
+  set vmcN := merkleCapName cd with hvmcN
   set sum := lqSum sh.oq odd N lamInv rounds qs rows with hsum
   set capE := fp + fs name with hcapE
   set flE := capE + 4 * 2 ^ cd with hflE
@@ -442,7 +442,7 @@ theorem lq_placedEP (fs : String → ℕ) (cert : String → V → ℕ) {κ : �
   exact hrel
 
 /-- **`level_queries` is complete placed with its pops at every specialization, by exactly `lqN` words.** -/
-theorem level_queries_completeAtEP (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) :
+theorem level_queries_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) :
     ∀ e ∈ lqTable,
       LqAtEP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1
         e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2 := by

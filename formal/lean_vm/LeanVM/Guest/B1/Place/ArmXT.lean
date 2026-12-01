@@ -28,7 +28,7 @@ open LeanVM.Guest.B1.Main (Layout)
 @[expose] public section
 
 /-- **`CompleteAtDTBR.mono` knowing the tree's name.** -/
-theorem CompleteAtDTBR.monoN {fs : String → ℕ} {cert : String → V → ℕ} {k : ℕ} {f : String} {Lin : Layout}
+theorem CompleteAtDTBR.monoN {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId} {Lin : Layout}
     {args : List E} {Out : List E → Layout → Prop} {T T' : Reader → Tree → Prop} {B B' : ℕ}
     (h : CompleteAtDTBR fs cert k f Lin args Out T B) (hB : B ≤ B')
     (hT : ∀ rd t, t.name = f → T rd t → T' rd t) : CompleteAtDTBR fs cert k f Lin args Out T' B' := fun fp =>
@@ -60,15 +60,15 @@ theorem lr_not_exactS : lrTable.all (fun e ↦ !armExactS e.1) = true := by deci
 
 theorem kind_not_exactS : osKindTable.all (fun e ↦ e.2.exactS || !armExactS e.1) = true := by decide +kernel
 
-theorem armExactS_lq {e : String × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ} (he : e ∈ lqTable) :
+theorem armExactS_lq {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ} (he : e ∈ lqTable) :
     armExactS e.1 = false := by
   simpa using List.all_eq_true.mp lq_not_exactS e he
 
-theorem armExactS_lr {e : String × ℕ × ℕ × ℕ × String × String} (he : e ∈ lrTable) :
+theorem armExactS_lr {e : FnId × ℕ × ℕ × ℕ × FnId × FnId} (he : e ∈ lrTable) :
     armExactS e.1 = false := by
   simpa using List.all_eq_true.mp lr_not_exactS e he
 
-theorem armExactS_kind {f : String} {K : OsKind} (hK : osKindOf f = some K) (hx : K.exactS = false) :
+theorem armExactS_kind {f : FnId} {K : OsKind} (hK : osKindOf f = some K) (hx : K.exactS = false) :
     armExactS f = false := by
   have := List.all_eq_true.mp kind_not_exactS _ (os_mem_of_lookup _ hK)
   simpa [hx] using this

@@ -26,10 +26,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Mem
 /-- **Whole-program completeness of the back end on any memory covering the honest writes**, for
 every compiled program passing the per-function conditions. -/
 theorem program_complete_covers {κ₀ : ℕ} (W : World κ₀) (hW : W.Compiled)
-    (hC : ∀ tf ∈ W.p, FnConds W tf) (keyed : String → Bool) (hdr : E × E) (rd : Reader) (T : Tree)
-    (hT : T.name = "main") (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [])
-    {κ : ℕ} (L : MemoryImage κ) (hL : LeanVM.Guest.Memory.Covers W.core W.fsB W.hdrB W.cellsB hdr T L) :
-    ∃ c : Opcode → ℕ, Core.RunC W.prog L ⟨addressOfIndex (W.ent "main"), 1⟩ (Registers.final W.prog) c ∧
+    (hC : ∀ tf ∈ W.p, FnConds W tf) (keyed : FnId → Bool) (hdr : E × E) (rd : Reader) (T : Tree)
+    (hT : T.name = 1) (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [])
+    {κ : ℕ} (L : MemoryImage κ) (hL : LeanVM.Core.Memory.Covers W.core W.fsB W.hdrB W.cellsB hdr T L) :
+    ∃ c : Opcode → ℕ, Core.RunC W.prog L ⟨addressOfIndex (W.ent 1), 1⟩ (Registers.final W.prog) c ∧
       ∀ op, c op ≤ W.progCost keyed T op :=
   main_runW (W := W) (FH := FHB W) (ω := fun f σ op => W.fnCost keyed f σ op)
     ⟨cplRun_B hW hC keyed, frame_covers hW hC, fun _ _ _ hT' hH' _ _ hL' => jt_covers hW hT' hH' hL',

@@ -2,7 +2,7 @@ module
 
 public import FORS.Certificates.VerifyCost
 public import FORS.SmallBudget.BridgeH
-public import FORS.LargeBudget.Covers
+public import FORS.SmallBudget.SampleEvents
 public import FORS.LargeBudget.RouteH
 
 @[expose] public section

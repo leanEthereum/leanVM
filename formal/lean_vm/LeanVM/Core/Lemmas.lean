@@ -257,7 +257,7 @@ end
 
 /-- `Program.Rel` is a fixed point: a call holds exactly when the callee's body does, its own
 calls under `Program.Rel`. -/
-theorem rel_iff (P : Program) (f : String) (args rets : List E) :
+theorem rel_iff (P : Program) (f : FnId) (args rets : List E) :
     P.Rel rd f args rets ↔ ∃ fn, P.find? f = some fn ∧ fn.Sem (P.Rel rd) rd args rets := by
   constructor
   · rintro ⟨n, hn⟩

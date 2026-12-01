@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Tables.Base
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `certify_placement`: the interface
@@ -93,7 +94,7 @@ def certify_placement_SpecP (P : Program) (rd : Reader) : Prop :=
   ∀ (logMem : ℕ) (ds : List E) (kb sq : E) (rets : List E), logMem ≤ 32 → ds.length = 6 →
     ReadsAt rd kb (1 :: gen ^ logMem :: ds) →
     ReadsAt rd sq gSquaresList → ReadsAt rd (sq * gen ^ 178) rankKeysList →
-    P.Rel rd "certify_placement" [kb, sq] rets →
+    P.Rel rd fn_idx% «certify_placement» [kb, sq] rets →
       ∃ hs : List ℕ, hs.length = 6 ∧ ds = hs.map (gen ^ ·) ∧ (∀ h ∈ hs, h < 34) ∧
         ∃ off, rets = [gen ^ stackTotal (columnKappas logMem guestLogBytecode hs), off] ∧
           PCtx rd (columnKappas logMem guestLogBytecode hs) off

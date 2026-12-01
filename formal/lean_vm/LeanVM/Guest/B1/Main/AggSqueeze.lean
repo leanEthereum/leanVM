@@ -9,10 +9,12 @@ module
 
 public import LeanVM.Guest.B1.Main.AggAbsorb
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop1»
 import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop2»
 import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Digest.Lists
 
 /-!
 # `aggregate_claims_loop1` and `aggregate_claims_loop2`
@@ -66,7 +68,7 @@ theorem allIn_holds {as : List Atom} (h : allIn atoms as = true) (hat : ∀ a �
 /-- **`aggregate_claims_loop1`'s body, checked.** -/
 def l26Ok (fn : Fn) : Bool :=
   let A := atomsIn (loopPre fn)
-  loopShapeF fn name% «aggregate_claims_loop1» && decide (fn.params.length = 7) &&
+  loopShapeF fn fn_idx% «aggregate_claims_loop1» && decide (fn.params.length = 7) &&
   isMul A (.n (val% «aggregate_claims_loop1» "row~0")) (.n (val% «aggregate_claims_loop1» "xc")) (.n (val% «aggregate_claims_loop1» "xc")) && isMul A (.n (val% «aggregate_claims_loop1» "row")) (.n (val% «aggregate_claims_loop1» "bc_chain")) (.n (val% «aggregate_claims_loop1» "row~0")) &&
   A.any (isLoadAt (.n (val% «aggregate_claims_loop1» "lam_pow")) (.n (val% «aggregate_claims_loop1» "row")) 0) &&
   isMul A (.n (val% «aggregate_claims_loop1» "fresh~0")) (.n (val% «aggregate_claims_loop1» "fresh_row")) (.n (val% «aggregate_claims_loop1» "xc")) && A.any (isLoadAt (.n (val% «aggregate_claims_loop1» "fresh")) (.n (val% «aggregate_claims_loop1» "fresh~0")) 0) &&
@@ -82,9 +84,8 @@ theorem l26_ok : l26Ok (coreProgram.getD idx% «aggregate_claims_loop1» default
   by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem l26_idx : coreProgram.indexOf? name% «aggregate_claims_loop1» = some
-    idx% «aggregate_claims_loop1» :=
-  coreProgram_indexOf?_at (j := idx% «aggregate_claims_loop1») rfl
+theorem l26_idx : coreProgram.find? fn_idx% «aggregate_claims_loop1» = some (coreProgram.getD idx% «aggregate_claims_loop1» default) :=
+  find_of_idx
 
 /-- **Child `x`'s record**: the record at `chain·x^2` holds `λ`'s power and the running claim;
 the next record holds the power times `λ²` and the running claim plus the power times
@@ -95,13 +96,13 @@ def L26Step (rd : Reader) (chainT lfT lcT lamSq lam x : E) : Prop :=
     memAt rd (chainT * x ^ 2) 0 * (memAt rd (memAt rd (lfT * x) 0) 23 +
       lam * memAt rd (memAt rd (lcT * x) 0) 23))
 
-theorem l26_step {x : E} {ps : List E} (h : coreProgram.Rel rd name% «aggregate_claims_loop1» (x ::
+theorem l26_step {x : E} {ps : List E} (h : coreProgram.Rel rd fn_idx% «aggregate_claims_loop1» (x ::
     ps) []) :
     (∀ N chainT lfT lcT lamSq lam, ps = [N, chainT, lfT, lcT, lamSq, lam] →
       L26Step rd chainT lfT lcT lamSq lam x) ∧
-      (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd name% «aggregate_claims_loop1» (x * gen :: ps)
+      (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd fn_idx% «aggregate_claims_loop1» (x * gen :: ps)
           []) := by
-  have hf := find_of_idx l26_idx
+  have hf := l26_idx
   have hok := l26_ok
   simp only [l26Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hshape, hlen⟩, hm7⟩, hm8⟩, hl9⟩, hm10⟩, hl11⟩, hm12⟩, hl13⟩, hm14⟩,
@@ -215,7 +216,7 @@ theorem map_one_add_twice (l : List E) : (l.map (1 + ·)).map (1 + ·) = l := by
 /-- **`aggregate_claims_loop2`'s body, checked.** -/
 def l27Ok (fn : Fn) : Bool :=
   let A := atomsIn (loopPre fn)
-  loopShapeF fn name% «aggregate_claims_loop2» && decide (fn.params.length = 8) &&
+  loopShapeF fn fn_idx% «aggregate_claims_loop2» && decide (fn.params.length = 8) &&
   isMul A (.n (val% «aggregate_claims_loop2» "fresh~0")) (.n (val% «aggregate_claims_loop2» "fresh_row")) (.n (val% «aggregate_claims_loop2» "xc")) && A.any (isLoadAt (.n (val% «aggregate_claims_loop2» "fresh")) (.n (val% «aggregate_claims_loop2» "fresh~0")) 0) &&
   isMul A (.n (val% «aggregate_claims_loop2» "carried~0")) (.n (val% «aggregate_claims_loop2» "carried_row")) (.n (val% «aggregate_claims_loop2» "xc")) && A.any (isLoadAt (.n (val% «aggregate_claims_loop2» "carried")) (.n (val% «aggregate_claims_loop2» "carried~0")) 0) &&
   eqChainOk A (.n (val% «aggregate_claims_loop2» "fresh")) (.n (val% «aggregate_claims_loop2» "bc_point1")) 23 (.n (val% «aggregate_claims_loop2» "eq_fresh@23")) && eqChainOk A (.n (val% «aggregate_claims_loop2» "carried")) (.n (val% «aggregate_claims_loop2» "bc_point1")) 23 (.n (val% «aggregate_claims_loop2» "eq_carried@23")) &&
@@ -231,9 +232,8 @@ theorem l27_ok : l27Ok (coreProgram.getD idx% «aggregate_claims_loop2» default
   by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem l27_idx : coreProgram.indexOf? name% «aggregate_claims_loop2» = some
-    idx% «aggregate_claims_loop2» :=
-  coreProgram_indexOf?_at (j := idx% «aggregate_claims_loop2») rfl
+theorem l27_idx : coreProgram.find? fn_idx% «aggregate_claims_loop2» = some (coreProgram.getD idx% «aggregate_claims_loop2» default) :=
+  find_of_idx
 
 /-- **Child `x`'s weight**: `w[x·g] = w[x] + p · (eq(fresh, r) + λ · eq(carried, r))`, `p` the
 power of `λ` at `chain·x^2`, the claims' points through the pointer tables, `r = 1 + r1`, `r1`
@@ -243,13 +243,13 @@ def L27Step (rd : Reader) (lfT lcT pt1 chainT wT lam x : E) : Prop :=
     (eqEval (memRun rd (memAt rd (lfT * x) 0) 23) ((memRun rd pt1 23).map (1 + ·)) +
       lam * eqEval (memRun rd (memAt rd (lcT * x) 0) 23) ((memRun rd pt1 23).map (1 + ·))))
 
-theorem l27_step {x : E} {ps : List E} (h : coreProgram.Rel rd name% «aggregate_claims_loop2» (x ::
+theorem l27_step {x : E} {ps : List E} (h : coreProgram.Rel rd fn_idx% «aggregate_claims_loop2» (x ::
     ps) []) :
     (∀ N lfT lcT pt1 chainT wT lam, ps = [N, lfT, lcT, pt1, chainT, wT, lam] →
       L27Step rd lfT lcT pt1 chainT wT lam x) ∧
-      (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd name% «aggregate_claims_loop2» (x * gen :: ps)
+      (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd fn_idx% «aggregate_claims_loop2» (x * gen :: ps)
           []) := by
-  have hf := find_of_idx l27_idx
+  have hf := l27_idx
   have hok := l27_ok
   simp only [l27Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hshape, hlen⟩, hm8⟩, hl9⟩, hm10⟩, hl11⟩, he1⟩, he2⟩, hm171⟩, hm172⟩,

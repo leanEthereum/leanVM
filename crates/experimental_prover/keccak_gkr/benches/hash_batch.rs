@@ -12,7 +12,7 @@
 
 extern crate experimental_keccak_gkr as keccak_gkr;
 use bench_harness::{Plan, env_usize};
-use pcs::whir::LOG_INV_RATE_0;
+use verifier::MIN_LOG_INV_RATE;
 
 #[global_allocator]
 static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
@@ -20,7 +20,7 @@ static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
 fn main() {
     bench_harness::init_tracing_from_env();
     let n = 1usize << env_usize("KECCAK_N_LOG", 13);
-    let report = keccak_gkr::batch_bench::run(n, env_usize("KECCAK_DEPTH", 12), LOG_INV_RATE_0, Plan::from_env());
+    let report = keccak_gkr::batch_bench::run(n, env_usize("KECCAK_DEPTH", 12), MIN_LOG_INV_RATE, Plan::from_env());
     if std::env::args().any(|arg| arg == "--json") {
         println!("{}", report.json());
     } else {

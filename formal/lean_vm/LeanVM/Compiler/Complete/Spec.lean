@@ -217,18 +217,18 @@ def withL {κ' : ℕ} (L : MemoryImage κ') : World κ' := ⟨W.p, W.fns, W.slot
 
 /-- Function `g`'s code in the program: its entry and frame in the layout. The contracts are not
 read by the completeness side. -/
-def cplSite (g : String) : Site κ :=
+def cplSite (g : FnId) : Site κ :=
   ⟨W.L, W.layout, W.ent g, W.layout.frame.getD g 0, fun _ _ => True, fun _ _ => True⟩
 
 /-- `pf` is the program's placement of `tf`. -/
-def PlacedAs (tf : TracedFn) (pf : Placed) : Prop := pf ∈ W.placed ∧ pf.fn.name = tf.core.name
+def PlacedAs (tf : TracedFn) (pf : Placed) : Prop := pf ∈ W.placed ∧ pf.fn.id = tf.core.id
 
 /-- **The instructions' meaning of an instance's path**: function `tf`, placed as `pf`, at frame
 `fp` with valuation `σ`, its callees `kids` in call order. A function but `main` ends at its
 frame's return, `main` at its closing jump; the body never falls off its end. -/
 def CplBody (tf : TracedFn) (pf : Placed) (fp : ℕ) (σ : Val) (kids : List Kid) : Prop :=
-  cplL W.prog (World.cplSite W tf.core.name) (addressOfIndex fp) σ pf.fn.body tf.core.body 0 kids
-    (fun _ => False) (fun _ _ _ => False) (tf.core.name ≠ "main") (tf.core.name = "main")
+  cplL W.prog (World.cplSite W tf.core.id) (addressOfIndex fp) σ pf.fn.body tf.core.body 0 kids
+    (fun _ => False) (fun _ _ _ => False) (tf.core.id ≠ 1) (tf.core.id = 1)
 
 /-- The callees on a path run: each call entered, from its callee's entry at its frame to the
 return registers that frame holds, executing `ck[i] op` instructions of each opcode, its returns
@@ -252,7 +252,7 @@ structure FrameSpec where
 
 /-- A registered loop helper: its frames are reserved in one run, its own pointer past its
 arguments. -/
-def registered (loops : Loops) (g : String) : Prop := ((loops[g]?).any (·.registered)) = true
+def registered (loops : Loops) (g : FnId) : Prop := ((loops[g]?).any (·.registered)) = true
 
 /-- **A memory holds an instance's frame**: function `tf` (frame size `size`) at frame `fp` with
 header `hdr`, frame words `FS`, path `es` of `σ`, its callees' frames at `kfps`: the header, the own
@@ -262,7 +262,7 @@ structure FrameOK {κ : ℕ} (L : MemoryImage κ) (loops : Loops) (tf : TracedFn
     (FS : FrameSpec) (σ : Val) (es : List Ev) (kfps : List ℕ) (hdr : E × E) : Prop where
   hdr0 : L.read (addressOfIndex (fp + 0)) = some hdr.1
   hdr1 : L.read (addressOfIndex (fp + 1)) = some hdr.2
-  hdrK : tf.core.name ≠ "main" → IsInK hdr.1 ∧ IsInK hdr.2
+  hdrK : tf.core.id ≠ 1 → IsInK hdr.1 ∧ IsInK hdr.2
   own : ∀ n, 2 ≤ n → n < size → L.read (addressOfIndex (fp + n)) = some (FS.Ψ n)
   len : kfps.length = (calls es).length
   kid : ∀ (i : ℕ) (c : Call) (kfp : ℕ), (calls es)[i]? = some c → kfps[i]? = some kfp →
@@ -271,7 +271,7 @@ structure FrameOK {κ : ℕ} (L : MemoryImage κ) (loops : Loops) (tf : TracedFn
     (∀ k (hk : k < c.args.length), L.read (addressOfIndex (kfp + (2 + k))) = some (σ c.args[k])) ∧
     (registered loops c.f → L.read (addressOfIndex (kfp + (2 + c.args.length))) =
       some (ofK (addressOfIndex kfp)))
-  tail : isLoopName tf.core.name = true → ∀ kfp, kfps.getLast? = some kfp → kfp = fp + size
+  tail : tf.core.loop = true → ∀ kfp, kfps.getLast? = some kfp → kfp = fp + size
   /-- Each call passes its callee's constant parameters (`constsOf loops`) as their words. -/
   kcs : ∀ c ∈ calls es, ∀ x ∈ constsOf loops c.f, ∀ hk : x.1 < c.args.length, σ c.args[x.1] = x.2
 
@@ -319,11 +319,11 @@ structure FrameClauses (loops : Loops) (tf : TracedFn)
     pf.locs[v]? = some (.shifted n e) → σ v = FS.Ψ n * ofK (addressOfIndex e)
   tmp : TmpsApart tf pf → ∀ t ∈ Stmt.tmpsList tf.core.body, ∀ n, cellP pf.locs t = some n →
     2 ≤ n ∧ n < pf.fn.frameSize ∧ FS.Ψ n = σ t
-  self : registered loops tf.core.name →
+  self : registered loops tf.core.id →
     FS.Ψ (2 + tf.core.params.length) = ofK (addressOfIndex fp)
   khK : ∀ (i : ℕ) (c : Call), (calls es)[i]? = some c →
-    (tf.core.name ≠ "main" → IsInK hdr.1 ∧ IsInK hdr.2) → IsInK (FS.kh i).1 ∧ IsInK (FS.kh i).2
-  khSelf : ∀ (i : ℕ) (c : Call), (calls es)[i]? = some c → c.f = tf.core.name → FS.kh i = hdr
+    (tf.core.id ≠ 1 → IsInK hdr.1 ∧ IsInK hdr.2) → IsInK (FS.kh i).1 ∧ IsInK (FS.kh i).2
+  khSelf : ∀ (i : ℕ) (c : Call), (calls es)[i]? = some c → c.f = tf.core.id → FS.kh i = hdr
 
 /-- The frame words of an instance do not depend on the words of its range checks' temporaries:
 two valuations equal off the temporaries give equal header words and equal frame words off the
@@ -338,13 +338,13 @@ def FrameCongr (tf : TracedFn) (pf : Placed) (FS : Val → FrameSpec) : Prop :=
 /-- **P5, frames**: every value of a scoped function placed in a cell is in the frame, past the
 header. -/
 def PlaceInFrameStmt : Prop :=
-  ∀ (loops : Loops) (sigs : SMap (ℕ × ℕ)) (t t' : Tables) (tf : TracedFn) (pf : Placed),
+  ∀ (loops : Loops) (sigs : FMap (ℕ × ℕ)) (t t' : Tables) (tf : TracedFn) (pf : Placed),
     placeFn loops sigs t tf = .ok (pf, t') → Scoped tf →
     ∀ v n, cellP pf.locs v = some n → 2 ≤ n ∧ n < pf.fn.frameSize
 
 /-- **Placement pairs the placed body with the core body**, for a scoped function. -/
 def PlaceAlignedStmt : Prop :=
-  ∀ (loops : Loops) (sigs : SMap (ℕ × ℕ)) (t t' : Tables) (tf : TracedFn) (pf : Placed),
+  ∀ (loops : Loops) (sigs : FMap (ℕ × ℕ)) (t t' : Tables) (tf : TracedFn) (pf : Placed),
     placeFn loops sigs t tf = .ok (pf, t') → Scoped tf → Aligned tf pf
 
 /-- **The frame of an instance is consistent** (the placement side): for a scoped function
@@ -357,7 +357,7 @@ runs, the instructions of the path have their meaning. -/
 def FrameConsistentStmt : Prop :=
   ∀ {κ₀ : ℕ} (W : World κ₀), W.Compiled → ∀ tf ∈ W.p, Scoped tf → ∀ pf, World.PlacedAs W tf pf →
   TmpsApart tf pf → NoSelfCall tf →
-  ∀ (fp : ℕ), (tf.core.name = "main" → fp = 0) → ∀ (kfps : List ℕ) (hdr : E × E),
+  ∀ (fp : ℕ), (tf.core.id = 1 → fp = 0) → ∀ (kfps : List ℕ) (hdr : E × E),
   ∃ FS : Val → FrameSpec, FrameCongr tf pf FS ∧
     ∀ (σ : Val) (es : List Ev) (vs : List V), walk σ tf.core.body = .ret es vs →
       (∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (fp + (cellP pf.locs q.2).getD 0))) →
@@ -488,12 +488,12 @@ registers (`main`: to the final registers), counted: on any memory where the ins
 instance's path have their meaning, at most `pathOps` instructions of each opcode besides the
 callees'. -/
 def World.FnComplete {κ : ℕ} (W : World κ) (tf : TracedFn) : Prop :=
-  ∀ pf, World.PlacedAs W tf pf → ∀ (fp : ℕ), (tf.core.name = "main" → fp = 0) →
+  ∀ pf, World.PlacedAs W tf pf → ∀ (fp : ℕ), (tf.core.id = 1 → fp = 0) →
   ∀ (σ : Val) (kids : List Kid), World.CplBody W tf pf fp σ kids →
     ∃ (r : Registers K) (c : Opcode → ℕ),
-      (if tf.core.name = "main" then r = Registers.final W.prog
+      (if tf.core.id = 1 then r = Registers.final W.prog
         else retRegs W.L (addressOfIndex fp) = some r) ∧
-      RunC W.prog W.L ⟨addressOfIndex (W.ent tf.core.name), addressOfIndex fp⟩ r c ∧
+      RunC W.prog W.L ⟨addressOfIndex (W.ent tf.core.id), addressOfIndex fp⟩ r c ∧
       ∀ op, c op ≤ pathOps σ tf pf op + (kids.map (·.2 op)).sum
 
 /-- `fnComplete`'s statement: every function of a compiled program. -/
@@ -562,7 +562,7 @@ def JW (oc od of : ℕ) (fall : Prop) (taken : E → E → Prop) : Prop :=
 
 /-- A taken call into frame `kfp`, index `i` (the entered call `cl[i]` of `callee`), callee
 header `ret`. -/
-def CallW (callee : String) (kfp i : ℕ) (ret : E × E) (d f : E) : Prop :=
+def CallW (callee : FnId) (kfp i : ℕ) (ret : E × E) (d f : E) : Prop :=
   (∃ c, cl[i]? = some c ∧ c.f = callee ∧ c.taken = true) ∧
     d = ofK (addressOfIndex (Γ.ent callee)) ∧ f = ofK (addressOfIndex kfp) ∧ FS.kh i = ret
 
@@ -692,10 +692,10 @@ def AgOf {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) (fp : ℕ) (σ : Val) (
 jump, a function at its return. -/
 def PathWords {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) (pf : Placed) (fp : ℕ) (σ : Val)
     (es : List Ev) (kfps : List ℕ) (hdr : E × E) (FS : FrameSpec) : Prop :=
-  wL (World.cplSite W tf.core.name) fp σ hdr FS
+  wL (World.cplSite W tf.core.id) fp σ hdr FS
     (AgOf W tf fp σ es kfps hdr FS pf.fn.frameSize) (calls es)
     pf.fn.body tf.core.body 0 ((List.range kfps.length).zip kfps) (fun _ => False)
-    (fun _ _ _ => False) (tf.core.name ≠ "main") (tf.core.name = "main")
+    (fun _ _ _ => False) (tf.core.id ≠ 1) (tf.core.id = 1)
 
 /-- **(Frame side)** The frame family's words describe every path whose events hold on some
 reader, a loop helper's last callee frame (its next iteration's) right after its own, a
@@ -703,16 +703,16 @@ function's header (but `main`'s) in `K`. -/
 def FrameWordsStmt : Prop :=
   ∀ {κ₀ : ℕ} (W : World κ₀), W.Compiled → ∀ tf ∈ W.p, Scoped tf → ∀ pf, World.PlacedAs W tf pf →
   TmpsApart tf pf → NoSelfCall tf →
-  ∀ (fp : ℕ), (tf.core.name = "main" → fp = 0) → ∀ (kfps : List ℕ) (hdr : E × E),
+  ∀ (fp : ℕ), (tf.core.id = 1 → fp = 0) → ∀ (kfps : List ℕ) (hdr : E × E),
   ∃ FS : Val → FrameSpec, FrameCongr tf pf FS ∧
     ∀ (σ : Val) (es : List Ev) (vs : List V), walk σ tf.core.body = .ret es vs →
       (∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (fp + (cellP pf.locs q.2).getD 0))) →
       (∀ rd : Reader, (∀ e ∈ es, e.Holds rd σ) →
         FrameClauses (loopTable W.p) tf pf fp σ es vs hdr (FS σ)) ∧
       (kfps.length = (calls es).length →
-        (isLoopName tf.core.name = true → ∀ kfp, kfps.getLast? = some kfp →
+        (tf.core.loop = true → ∀ kfp, kfps.getLast? = some kfp →
           kfp = fp + pf.fn.frameSize) →
-        (tf.core.name ≠ "main" → IsInK hdr.1 ∧ IsInK hdr.2) →
+        (tf.core.id ≠ 1 → IsInK hdr.1 ∧ IsInK hdr.2) →
         (∃ rd : Reader, ∀ e ∈ es, e.Holds rd σ) →
         PathWords W tf pf fp σ es kfps hdr (FS σ))
 

@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Whir.Witness
 public import LeanVM.Guest.B1.Merkle.Climb
 public import LeanVM.Guest.B1.Opening.QueriesW
 public import LeanVM.Protocol.WithHash
+public import LeanVM.Facts.MerkleLeaf
 
 /-!
 # The queries' openings
@@ -46,9 +47,9 @@ theorem take_capSibsOf_succ {cap : E} {D p j : ℕ} (hj : j < D) :
 /-- **Up the cap by the siblings its cells hold**: under `verify_merkle_cap`'s meaning, a digest
 written at the cap's leaf `p` whose parent is flagged climbs to the root by `D` siblings of the
 cap. -/
-theorem cap_climb_w {D : ℕ} (hD : 2 ≤ D) {cap flags r0 r1 : E} {root : Digest}
+theorem cap_climb_w {D : ℕ} (hD : 2 ≤ D) {cap flags r0 r1 : E} {root : Digest256}
     (hcap : MeaningVerifyMerkleCap D rd [cap, flags] [r0, r1])
-    (hroot : (r0, r1) = digestHalves root) {p : ℕ} (hp : p < 2 ^ D) {x : Digest}
+    (hroot : (r0, r1) = digestHalves root) {p : ℕ} (hp : p < 2 ^ D) {x : Digest256}
     (hx0 : LoadHolds rd cap (2 * (2 ^ D + p)) (digestHalves x).1)
     (hx1 : LoadHolds rd cap (2 * (2 ^ D + p) + 1) (digestHalves x).2)
     (hfl : LoadHolds rd flags (2 ^ (D - 1) + p / 2) 1) :
@@ -162,10 +163,10 @@ theorem cap_climb_w {D : ℕ} (hD : 2 ≤ D) {cap flags r0 r1 : E} {root : Diges
 /-- **A query's opening passes `openOne`**: its row, its siblings below the cap, then the cap's
 siblings its cells hold. -/
 theorem query_openOne_w {D depth width : ℕ} (hD : 2 ≤ D) (hDd : D ≤ depth)
-    {cap flags r0 r1 : E} {root : Digest}
+    {cap flags r0 r1 : E} {root : Digest256}
     (hcap : MeaningVerifyMerkleCap D rd [cap, flags] [r0, r1])
     (hroot : (r0, r1) = digestHalves root) {q : ℕ} (hq : q < 2 ^ depth) {row : List K}
-    (hw : row.length = width) {sibs : List Digest} (hsl : sibs.length = depth - D)
+    (hw : row.length = width) {sibs : List Digest256} (hsl : sibs.length = depth - D)
     (h0 : LoadHolds rd cap (2 * (2 ^ D + q / 2 ^ (depth - D)))
       (digestHalves (climbD (merkleLeafDigest row) q sibs)).1)
     (h1 : LoadHolds rd cap (2 * (2 ^ D + q / 2 ^ (depth - D)) + 1)
@@ -208,7 +209,7 @@ positions `qs` and pass `openOne` against the root; the rounds and the final coe
 meaning reads; each query's fold. -/
 theorem queries_open {sh : OqShape} {cd : ℕ}
     {cap flags capL flagsL lamInv coefs hs positions qptrs nG oddG r0 r1 : E}
-    {rets : List E} {root : Digest} {ws : List QW} {N0 odd0 Q : ℕ}
+    {rets : List E} {root : Digest256} {ws : List QW} {N0 odd0 Q : ℕ}
     (hm : MeaningOpeningQueriesW sh cd rd ws
       [capL, flagsL, lamInv, coefs, hs, positions, qptrs, nG, oddG] rets)
     (hcapL : capL = cap * gen ^ (2 ^ (cd + 1))) (hflagsL : flagsL = flags * gen ^ (2 ^ (cd - 1)))

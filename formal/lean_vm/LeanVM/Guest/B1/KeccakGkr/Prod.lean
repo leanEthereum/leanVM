@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.LayerW
 public import LeanVM.Protocol.Keccak.Rmfe
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # The product polynomial

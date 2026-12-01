@@ -53,19 +53,15 @@ structure Sig where
   ext : Bool := false
   deriving DecidableEq, Repr
 
-/-- The table of signatures, by function name (a function it does not name has none), and the
+/-- The table of signatures, by function (a function it does not name has none), and the
 powers of `g` the analysis knows beyond `g^j`, `j < 64`, as `(bits, exponent)`. -/
 structure Tab where
-  sigs : List (String × Sig)
+  sigs : List (FnId × Sig)
   pows : List (Nat × Nat) := []
 
-/-- A name as the bytes of its encoding, which the kernel compares faster than strings. -/
-def nameKey (s : String) : List Nat := s.toByteArray.data.toList.map UInt8.toNat
-
-/-- A function's signature in the table: the first entry whose name has the same bytes. -/
-def Tab.sig (T : Tab) (f : String) : Sig :=
-  let k := nameKey f
-  match T.sigs.find? (fun p => nameKey p.1 == k) with
+/-- A function's signature in the table: its first entry. -/
+def Tab.sig (T : Tab) (f : FnId) : Sig :=
+  match T.sigs.find? (·.1 == f) with
   | some p => p.2
   | none => {}
 
@@ -229,7 +225,7 @@ def xLe (ctx : List Hyp) (v : V) (t : Nat) : Bool :=
     | _ => false
 
 /-- A call of `f` on `args` meets `f`'s precondition. -/
-def callOk (ctx : List Hyp) (f : String) (args : List V) : Bool :=
+def callOk (ctx : List Hyp) (f : FnId) (args : List V) : Bool :=
   let s := T.sig f
   !s.ext && s.pre.all (fun p => p.1 < args.length && bndLe T ctx (args.getD p.1 default) p.2) &&
     s.mem.all (fun m => m.1 < args.length && memLe ctx (args.getD m.1 default) m.2.1 m.2.2) &&
@@ -280,7 +276,7 @@ def entry (params : List V) (s : Sig) : List Hyp :=
 /-- **The analysis of a function**: its body, from its precondition, with its postcondition at
 each `return`. -/
 def chkFn (f : Fn) : Bool :=
-  chkL T ⟨f.params, (T.sig f.name).post⟩ (entry f.params (T.sig f.name)) f.body
+  chkL T ⟨f.params, (T.sig f.id).post⟩ (entry f.params (T.sig f.id)) f.body
 
 /-- The facts given at statement `i` of a block. -/
 def factsAt (facts : List (Nat × Hyp)) (i : Nat) : List Hyp :=
@@ -296,7 +292,7 @@ def chkT (post : Want) (facts : List (Nat × Hyp)) : Nat → List Hyp → List S
 
 /-- The analysis of a function, facts from outside given at statements of its body. -/
 def chkFnF (facts : List (Nat × Hyp)) (f : Fn) : Bool :=
-  chkT T ⟨f.params, (T.sig f.name).post⟩ facts 0 (entry f.params (T.sig f.name)) f.body
+  chkT T ⟨f.params, (T.sig f.id).post⟩ facts 0 (entry f.params (T.sig f.id)) f.body
 
 end Look
 

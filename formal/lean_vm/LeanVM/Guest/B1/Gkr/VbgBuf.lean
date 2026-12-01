@@ -7,18 +7,17 @@
 module
 
 public import LeanVM.Guest.B1.Gkr.VbgComplete
-public import LeanVM.Guest.B1.Gkr.GlCLayers
-public import LeanVM.Guest.B1.Gkr.VbgBound
+public import LeanVM.Guest.B1.Gkr.VbgFacts
 public import LeanVM.Guest.B1.Tables.FlatLift
 public import LeanVM.Guest.B1.Fwd.PureIn
-public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
-# `verify_bus_gkr`'s kernel facts and buffers
+# `verify_bus_gkr` flat, and its buffers
 
-`vbgFlat`: `verify_bus_gkr` as a flat function (`FlatFn`): its evaluation list `vbgEvL`, its
+`vbgFlat`: `verify_bus_gkr` as a flat function (`FlatFn`, its kernel facts in `VbgFacts`): its evaluation list `vbgEvL`, its
 range check's two reads (`vbgAux`), its callees `vbgKidS`
 (`gkr_layers__L{o}`, `verify_bus_gkr_loop0` and theirs, placing nothing).
 
@@ -39,38 +38,9 @@ open LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 
-/-! ## Kernel facts -/
-
-/-- `verify_bus_gkr`'s callees, directly or not. -/
-def vbgKidS : List String :=
-  [glcLsN 0, glcLsN 1, glcLsLN 0, glcLsLN 1] ++
-    ((List.range 4).flatMap fun r ↦ [glcLastN r 0, glcLastN r 1]) ++
-    ((List.range 4).flatMap fun p ↦ [glName p 0, glName p 1, glLoopName p 0, glLoopName p 1]) ++
-    [name% «verify_bus_gkr_loop0»]
-
-theorem vbg_kids_pure : coreProgram.PureIn vbgKidS := pureIn_of_pureInB (by decide +kernel)
-
-/-- The range check's reads. -/
-def vbgAux (i : ℕ) : Bool := i == val% «verify_bus_gkr» "s3#2" || i == val% «verify_bus_gkr» "s3#3"
-
-theorem vbg_aux : ∀ i ∈ auxIdx vbgEvL, vbgAux i = true :=
-  List.all_eq_true.mp (show (auxIdx vbgEvL).all vbgAux = true by decide +kernel)
-
-theorem vbg_dead : vbgEvL.all (deadS vbgAux) = true := by decide +kernel
-
-theorem vbg_flat : vbgPre.all Stmt.flat = true := by decide +kernel
-
-theorem vbg_addrs : vbgPre.filterMap Main.Stmt.addrS = [] := by decide +kernel
-
-theorem vbg_not_loop : coreProgram.loop "verify_bus_gkr" = false := by decide +kernel
-
-theorem vbg_iteOk : vbgPre.all iteOk = true := by decide +kernel
-
-theorem vbg_callOk : vbgPre.all (callOk vbgKidS) = true := by decide +kernel
-
 /-- **`verify_bus_gkr` as a flat function.** -/
 noncomputable def vbgFlat : FlatFn where
-  name := "verify_bus_gkr"
+  name := fn_idx% «verify_bus_gkr»
   fn := vbgFound.choose
   k := 10
   pre := vbgPre

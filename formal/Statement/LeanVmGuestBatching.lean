@@ -10,8 +10,7 @@ Fiat-Shamir transcript draws `λ`, whose powers weigh the claims, then a sumchec
 combination to one point. It is written once over any permutation (`batchWith`): `batch` runs it
 over Keccak-f[1600], `BatchingSound` (`LeanVmGuest.lean`) over the model's `π`.
 
-Transcribed from `aggregate_claims` (`guests/lean_ethereum.py`) and `aggregate_deferred_claims`
-(`crates/aggregation/src/deferred.rs`).
+The guest program runs it in `aggregate_claims` (`guests/lean_ethereum.py`).
 -/
 
 @[expose] public section
@@ -23,27 +22,22 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 /-! ## The claims -/
 
-/-- The claim a statement defers on the stacked bytecode: its value at a point
-(`DeferredBytecodeClaim`, `crates/aggregation/src/deferred.rs`), the shape of a proof's claim. -/
-abbrev DeferredBytecodeClaim : Type := BytecodeClaim
-
-/-- A claim's cells: the point, then the value (`DeferredBytecodeClaim::cells`). -/
-def DeferredBytecodeClaim.cells (claim : DeferredBytecodeClaim) : List E :=
+/-- A claim's cells: the point, then the value. -/
+def _root_.LeanVM.Protocol.Verifier.BytecodeClaim.cells (claim : BytecodeClaim) : List E :=
   claim.bytecodePoint ++ [claim.bytecodeValue]
 
 /-- What a node knows of one child. -/
 structure ChildClaims where
   /-- The child's public input. -/
-  publicInput : Digest
+  publicInput : Digest256
   /-- The claim the child's proof makes. -/
-  freshClaim : DeferredBytecodeClaim
+  freshClaim : BytecodeClaim
   /-- The claim the child's statement defers. -/
-  carriedClaim : DeferredBytecodeClaim
+  carriedClaim : BytecodeClaim
 
-/-- A child's words: its public input's two cells, then its two claims (`AGG_CHILD_WORDS`). -/
+/-- A child's words: its public input's two cells, then its two claims. -/
 def ChildClaims.words (child : ChildClaims) : List E :=
-  [(digestHalves child.publicInput).1, (digestHalves child.publicInput).2] ++
-    child.freshClaim.cells ++ child.carriedClaim.cells
+  digestCells child.publicInput ++ child.freshClaim.cells ++ child.carriedClaim.cells
 
 /-- The prover's part of a batching (`bc_sumcheck_msgs`, `bc_star_hint`). -/
 structure BatchingHints where
@@ -54,7 +48,7 @@ structure BatchingHints where
   /-- The bytecode's value at the sumcheck's final point. -/
   finalBytecodeValue : E
 
-/-- The batching transcript's label (`RECURSION_AGG_LABEL`). -/
+/-- The batching transcript's label. -/
 def batchingLabel : List UInt8 := "leanvm/recursion-aggregation/v1".toUTF8.toList
 
 end LeanVM.Node
@@ -64,18 +58,18 @@ namespace LeanVM.Guest.Batch
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
-/-- The most children a node has (`MAX_RECURSIONS`). -/
+/-- The most children a node has. -/
 def maxRecursions : ℕ := 16
 
 /-- The bits of the proof of work before `λ`, which weighs at most `2 · maxRecursions` claims:
-`grinding_bits(2 · MAX_RECURSIONS - 1)` (`BATCH_LAM_GRIND_BITS`), `2`. Nonzero, so the hints always
-carry a nonce (the guest and the Rust skip it at zero bits). -/
+`grindingBits (2 · maxRecursions - 1)`, `2`. Nonzero, so the hints always carry a nonce (the
+guest skips it at zero bits). -/
 def batchLambdaGrindBits : ℕ := grindingBits (2 * maxRecursions - 1)
 
 /-- The zeros that pad `wordCount` words to a whole rate. -/
 def zerosToWholeRate (wordCount : ℕ) : ℕ := (rateScalars - wordCount % rateScalars) % rateScalars
 
-/-- Words padded with zeros to a whole rate (`pad`). -/
+/-- Words padded with zeros to a whole rate. -/
 def padToRate (words : List E) : List E :=
   words ++ List.replicate (zerosToWholeRate words.length) 0
 
@@ -109,15 +103,15 @@ section Transcript
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- Absorb a scalar (`observe`). -/
+/-- Absorb a scalar. -/
 def observe (x : E) : StateT Sponge m Unit :=
   fun sp ↦ (fun sp' ↦ ((), sp')) <$> Compile.absorb π sp x dsObserve
 
-/-- Squeeze a challenge (`sample`). -/
+/-- Squeeze a challenge. -/
 def sample : StateT Sponge m E := Compile.squeeze π
 
-/-- A proof of work of `bits ≥ 1` bits on `nonce` (`Sponge::absorb_nonce`, `grind_check`): whether
-the permutation's third lane has `bits` low zero bits. -/
+/-- A proof of work of `bits ≥ 1` bits on `nonce` (`absorbNonce`): whether the permutation's third
+lane has `bits` low zero bits. -/
 def grind (bits : ℕ) (nonce : E) : StateT Sponge m Bool :=
   fun sp ↦ (fun p ↦ (powOk bits p.1, p.2)) <$> Compile.absorbNonce π sp nonce
 
@@ -137,7 +131,7 @@ with claims of `vars` coordinates and hints of `vars` rounds, else nothing. From
 hash, absorb the count and the padded children, check the proof of work, squeeze `λ`, run the
 sumcheck; the claim deferred at its challenges if the final check passes. -/
 def batchWith (vars : ℕ) (children : List ChildClaims) (h : BatchingHints) :
-    m (Option DeferredBytecodeClaim) :=
+    m (Option BytecodeClaim) :=
   if children.length ≤ maxRecursions ∧ h.sumcheckMessages.length = vars ∧
       ∀ c ∈ children, c.freshClaim.bytecodePoint.length = vars ∧
         c.carriedClaim.bytecodePoint.length = vars then do
@@ -146,7 +140,7 @@ def batchWith (vars : ℕ) (children : List ChildClaims) (h : BatchingHints) :
   else pure none
 where
   /-- The transcript. -/
-  go : StateT Sponge m (Option DeferredBytecodeClaim) := do
+  go : StateT Sponge m (Option BytecodeClaim) := do
     for x in padToRate [gpow children.length] do observe (m := m) π x
     for c in children do
       for x in padToRate c.words do observe (m := m) π x
@@ -162,7 +156,7 @@ end Transcript
 
 /-- **The deployed batching**: `batchWith` over Keccak-f[1600]. -/
 def batch (vars : ℕ) (children : List ChildClaims) (h : BatchingHints) :
-    Option DeferredBytecodeClaim :=
+    Option BytecodeClaim :=
   Id.run (batchWith keccakF1600 vars children h)
 
 end LeanVM.Guest.Batch

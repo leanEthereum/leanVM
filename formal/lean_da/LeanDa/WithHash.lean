@@ -33,16 +33,16 @@ open LeanVM.Protocol.KeccakHash (keccak256With littleEndianLane)
 
 /-! ## Digests as bytes
 
-The statement's LeanDA hashes to leanVM's digests (`Digest`, four words); Benedikt Wagner's
+The statement's LeanDA hashes to leanVM's digests (`Digest256`, four words); Benedikt Wagner's
 framework and its random oracle answer `32` bytes (`DigestBytes`). These are the statement's
 byte-level pieces in that form, which `LeanDa.WithHashBridge` relates to the statement's through
-`Digest.toBytes` and its inverse `digestOfBytes`. -/
+`Digest256.toBytes` and its inverse `digestOfBytes`. -/
 
 /-- Keccak-256 over `π`, its digest as `32` bytes: the hash of the framework's form over a
 permutation. -/
 def keccakDigestBytes {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
     (bytes : List UInt8) : m DigestBytes :=
-  LeanVM.Protocol.Digest.toBytes <$> keccak256With π bytes
+  LeanVM.Protocol.Digest256.toBytes <$> keccak256With π bytes
 
 /-- The 64 bytes of a pair of digests (`hash_pair`, `fill_levels`). -/
 def pairBytes (a b : DigestBytes) : List UInt8 := a.toList ++ b.toList
@@ -51,7 +51,7 @@ def pairBytes (a b : DigestBytes) : List UInt8 := a.toList ++ b.toList
 def countBytes (r : ℕ) : DigestBytes := (countDigest r).toBytes
 
 /-- The digest of 32 bytes: its four little-endian words (`Digest::words`). -/
-def digestOfBytes (bytes : DigestBytes) : LeanVM.Protocol.Digest :=
+def digestOfBytes (bytes : DigestBytes) : LeanVM.Protocol.Digest256 :=
   Vector.ofFn fun i : Fin 4 ↦ littleEndianLane bytes.toList i
 
 /-- The opening of a cell with its digests as bytes (the statement's `CellOpening`). -/
@@ -62,7 +62,7 @@ deriving Inhabited
 
 /-- An opening's bytes. -/
 def CellOpening.toBytes (opening : CellOpening) : ByteOpening :=
-  ⟨opening.path.map LeanVM.Protocol.Digest.toBytes⟩
+  ⟨opening.path.map LeanVM.Protocol.Digest256.toBytes⟩
 
 /-! ## The challenge's sponge as the proofs read it
 

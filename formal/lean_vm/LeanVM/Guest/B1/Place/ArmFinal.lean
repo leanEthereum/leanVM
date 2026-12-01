@@ -16,6 +16,7 @@ public import LeanVM.Guest.B1.Whir.Sound
 public import LeanVM.Guest.B1.Place.LpE
 public import LeanVM.Guest.B1.Place.ArmNamedE
 public import LeanVM.Guest.B1.Place.Ls
+public import LeanVM.Guest.B1.Place.LsTable
 
 /-!
 # `open_stacked`, placed, every arm
@@ -40,7 +41,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 /-- **The helpers within the bounds of their trees**: each entry of `lpTable`, `lqTable` and
 `lrTable` is complete placed within any `B` bounding its valid trees. -/
-def HelperBounds (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) : Prop :=
+def HelperBounds (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) : Prop :=
   (∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → ∀ B,
     TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 9 0 = ofK (addressOfIndex S)) (fun _ ↦ B) →
     LpAtOE fs cert κ e.1 e.2.1 S e.2.2.1 e.2.2.2 (some B)) ∧
@@ -52,48 +53,48 @@ def HelperBounds (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) 
       a.getD 5 0 = ofK (addressOfIndex (q % resBatch))) (fun _ ↦ B) →
     LrAtOq fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 q (some B))
 
-/-- **Arm `m`'s callees' names**: a `level_residual` specialization is no `level_positions` one, neither is a named
-callee or a `level_queries` specialization (compared by their encodings, `encS`: the kernel compares strings slowly),
-and a `level_residual_slow` specialization is neither. -/
+/-- **Arm `m`'s callees' ids**: a `level_residual` specialization is no `level_positions` one, a
+`level_residual_slow` specialization neither, and none of them is a named callee or a `level_queries` specialization. -/
 def NamesOk (m : ℕ) : Prop :=
   (∀ f ∈ osResNames m, f ∉ osPosNames m) ∧
-  (∀ f ∈ osPosNames m ++ osResNames m,
-    encS f ∉ osKindTable.map (encS ·.1) ∧ encS f ∉ lqTable.map (encS ·.1)) ∧
-  ∀ r < ligNRates, ∀ j < (osCfg m).yrLevel,
-    osSlowName (osCfgR m r) (osLvR m r j) ∉ osPosNames m ∧ osSlowName (osCfgR m r) (osLvR m r j) ∉ osResNames m
+  (∀ f ∈ osSlowNames m, f ∉ osPosNames m ∧ f ∉ osResNames m) ∧
+  ∀ f ∈ osPosNames m ++ osResNames m ++ osSlowNames m,
+    f ∉ osKindTable.map (·.1) ∧ f ∉ lqTable.map (·.1)
 
 instance (m : ℕ) : Decidable (NamesOk m) := by unfold NamesOk; infer_instance
 
 set_option maxRecDepth 100000 in
 theorem namesOk_all : ∀ m < osArms, NamesOk m := by decide +kernel
 
-/-- A named callee or a `level_queries` specialization is no `level_positions` or `level_residual` one. -/
-theorem NamesOk.free {m : ℕ} (h : NamesOk m) {f : String}
-    (hk : (osKindOf f).isSome = true ∨ f ∈ lqTable.map Prod.fst) : f ∉ osPosNames m ∧ f ∉ osResNames m := by
-  have key : f ∉ osPosNames m ++ osResNames m := fun hf ↦ by
-    obtain ⟨h1, h2⟩ := h.2.1 f hf
+/-- A named callee or a `level_queries` specialization is no `level_positions`, `level_residual` or
+`level_residual_slow` one. -/
+theorem NamesOk.free {m : ℕ} (h : NamesOk m) {f : FnId}
+    (hk : (osKindOf f).isSome = true ∨ f ∈ lqTable.map Prod.fst) :
+    f ∉ osPosNames m ∧ f ∉ osResNames m ∧ f ∉ osSlowNames m := by
+  have key : f ∉ osPosNames m ++ osResNames m ++ osSlowNames m := fun hf ↦ by
+    obtain ⟨h1, h2⟩ := h.2.2 f hf
     rcases hk with hk | hk
     · obtain ⟨K, hK⟩ := Option.isSome_iff_exists.mp hk
       exact h1 (List.mem_map.mpr ⟨(f, K), os_mem_of_lookup _ hK, rfl⟩)
     · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hk
       exact h2 (List.mem_map.mpr ⟨e, he, rfl⟩)
-  simpa only [List.mem_append, not_or] using key
+  simpa only [List.mem_append, not_or, and_assoc] using key
 
-theorem totalLeOn_mono {fs : String → ℕ} {f : String} {Pre Pre' : List E → Prop} {B : List E → ℕ}
+theorem totalLeOn_mono {fs : FnId → ℕ} {f : FnId} {Pre Pre' : List E → Prop} {B : List E → ℕ}
     (h : TotalLeOn coreProgram fs f Pre B) (hp : ∀ a, Pre' a → Pre a) : TotalLeOn coreProgram fs f Pre' B :=
   fun rd t a r hn hp' hv hb ↦ h rd t a r hn (hp a hp') hv hb
 
-/-- A callee no specialization of the positions or the residual: its bound on every argument. -/
-theorem totalLe_of_free {fs : String → ℕ} {m : ℕ} {f : String} {B : List E → ℕ}
-    (h : TotalLeOn coreProgram fs f (osArgsOk m f) B) (h1 : f ∉ osPosNames m) (h2 : f ∉ osResNames m) :
-    TotalLe coreProgram fs f B := fun rd t a r hn hv hb ↦
-  h rd t a r hn (by simp only [osArgsOk, h1, h2, ↓reduceIte]) hv hb
+/-- A callee no specialization of the positions or the residuals: its bound on every argument. -/
+theorem totalLe_of_free {fs : FnId → ℕ} {m : ℕ} {f : FnId} {B : List E → ℕ}
+    (h : TotalLeOn coreProgram fs f (osArgsOk m f) B) (h1 : f ∉ osPosNames m) (h2 : f ∉ osResNames m)
+    (h3 : f ∉ osSlowNames m) : TotalLe coreProgram fs f B := fun rd t a r hn hv hb ↦
+  h rd t a r hn (by simp only [osArgsOk, h1, h2, h3, ↓reduceIte]) hv hb
 
 theorem osCalleeNames_rate {m ri : ℕ} :
     osCalleeNames (osCfgR m ri) = osCalleeNames (osCfg m) := by
   unfold osCalleeNames osCallees; rw [← osBody_rate m ri]
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {κ : ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 
 /-- **`open_stacked` is complete placed at an optional words bound by its node**, from the body's honest data `H`,
 within each bound its levels' `level_queries` popping their honest entries. -/
@@ -101,10 +102,10 @@ theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
     (hLS : level_residual_slow_completeAt_Spec)
     {μ r : ℕ} (hμ2 : μ ≤ 30) (hr1 : 1 ≤ r) (hr4 : r ≤ 4)
     (hrf : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (hκ : 11 ≤ κ)
-    {Bd : Option (String → ℕ)} (hleaf : ∀ Bk ∈ Bd, OsLeafBounds fs Bk)
+    {Bd : Option (FnId → ℕ)} (hleaf : ∀ Bk ∈ Bd, OsLeafBounds fs Bk)
     (hHB : ∀ Bk ∈ Bd, HelperBounds fs cert κ) (hfs : ∀ Bk ∈ Bd, ∀ f, fs f < 2 ^ 32)
     (htl : ∀ Bk ∈ Bd, ∀ f, fs (tailKey f) ≤ fs f)
-    {S : KeccakState} {root : Digest} {target cur tabs : E} {xs : List E} {w : WhirEnd}
+    {S : KeccakState} {root : Digest256} {target cur tabs : E} {xs : List E} {w : WhirEnd}
     (H : OsHonestA (osCfgR (μ - minOpenLog) (r - 1))
       (rateSel r :: capOf S ++ [target, (digestHalves root).1, (digestHalves root).2, cur, tabs])
       cur tabs xs w.target w.inner w.residual (w.point ++ List.replicate (pointCap - μ) 0)
@@ -123,7 +124,7 @@ theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
   intro H
   have hm : m < 11 := by simp only [hmd, minOpenLog]; omega
   have hri : ri < 4 := by omega
-  have hd : FnIs ("open_stacked__L" ++ natStr m) (osParams 11) (osBody (osCfgR m ri)) := by
+  have hd : FnIs (openStackedName m) (osParams 11) (osBody (osCfgR m ri)) := by
     have := osData_all m hm
     unfold OsData at this
     rwa [osBody_rate m ri] at this
@@ -134,13 +135,10 @@ theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
     fun Bk hBk f hf ↦ hleaf Bk hBk m hm f (by rwa [osCalleeNames_rate] at hf)
   have hN := namesOk_all m hm
   have hNres := hN.1
-  have hNslow := hN.2.2
-  have hTot0 : ∀ Bk ∈ Bd, ∀ f ∈ osCalleeNames (osCfgR m ri), f ∉ osPosNames m → f ∉ osResNames m →
-      TotalLe coreProgram fs f (fun _ ↦ Bk f) :=
-    fun Bk hBk f hf h1 h2 ↦ totalLe_of_free (hTotOn Bk hBk f hf) h1 h2
+  have hNslow := hN.2.1
   have hTot : ∀ Bk ∈ Bd, ∀ f ∈ osCalleeNames (osCfgR m ri),
       ((osKindOf f).isSome = true ∨ f ∈ lqTable.map Prod.fst) → TotalLe coreProgram fs f (fun _ ↦ Bk f) :=
-    fun Bk hBk f hf hk ↦ hTot0 Bk hBk f hf (hN.free hk).1 (hN.free hk).2
+    fun Bk hBk f hf hk ↦ totalLe_of_free (hTotOn Bk hBk f hf) (hN.free hk).1 (hN.free hk).2.1 (hN.free hk).2.2
   have hLv := armLv_ok hm hri
   have hlen : (osCfgR m ri).levels.length = osNLevels m := osCfgR_levels_length m ri
   have hrow : ∀ l < (osCfgR m ri).levels.length, osLvA (osCfgR m ri) l = osLvR m ri l := fun l hl ↦
@@ -211,13 +209,29 @@ theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
       osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) j) ∈ osCalleeNames (osCfgR m ri) →
       LsAtO fs cert κ (osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) j)) (osLvA (osCfgR m ri) j).queries
         (osLvA (osCfgR m ri) j).prefixLen (osCfgR m ri).yrLog (osLvA (osCfgR m ri) j).vanish
-        (Bd.map (· (osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) j)))) := fun j hj hn ↦
-    hLS fs cert κ hrf hcons hκ m hm ri hri j hj _ fun B hB ↦ by
-      obtain ⟨Bk, hBk, rfl⟩ := Option.mem_map.mp hB
-      have hjl : j < (osCfgR m ri).levels.length := by have := (armBody_ok ri hm).2.2.2.2; omega
-      have hs := hNslow ri (by unfold ligNRates; omega) j hj
-      rw [← hrow j hjl] at hs
-      exact ⟨hfs Bk hBk, hTot0 Bk hBk _ hn hs.1 hs.2⟩
+        (Bd.map (· (osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) j)))) := by
+    intro j hj hn
+    have hjl : j < (osCfgR m ri).levels.length := by have := (armBody_ok ri hm).2.2.2.2; omega
+    obtain ⟨-, -, hlrE, -⟩ := hLv j hjl
+    obtain ⟨-, hq1, hq2⟩ := hlrE hj
+    obtain ⟨e, he, h1, h2, h3, h4⟩ := lsIn_of (lsIn_all m hm ri hri) hj
+    rw [← h1, ← h2, ← h3, ← h4]
+    refine hLS fs cert κ hrf hcons hκ e he _ hq1 hq2 _ fun B hB ↦ ?_
+    obtain ⟨Bk, hBk, rfl⟩ := Option.mem_map.mp hB
+    refine ⟨hfs Bk hBk, totalLeOn_mono (hTotOn Bk hBk _ (by rw [h1]; exact hn)) fun a ha ↦ ?_⟩
+    have hyrm : (osCfgR m ri).yrLevel = (osCfg m).yrLevel := rfl
+    have hname : e.1 = osSlowName (osCfg m) (osLvR m 0 j) := by
+      rw [h1]
+      show osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) j) = _
+      rw [hrow j hjl]
+      rfl
+    have hmem : e.1 ∈ osSlowNames m := by
+      rw [hname]
+      exact List.mem_map.mpr ⟨j, List.mem_range.mpr (hyrm ▸ hj), rfl⟩
+    obtain ⟨hp, hr⟩ := hNslow _ hmem
+    simp only [osArgsOk, hp, hr, hmem, ↓reduceIte]
+    exact ⟨ri, by unfold ligNRates; omega, j, hyrm ▸ hj, hname, by rw [← hrow j hjl]; exact ha.1,
+      by rw [← hrow j hjl]; exact ha.2⟩
   have hargs : (rateSel r :: capOf S ++ [target, (digestHalves root).1, (digestHalves root).2, cur,
       tabs]).length = 11 := by simp [capOf]
   have h := arm_completeAtO (Bd := Bd) hm hri hκ htl hf' hps hbody hnamed hnamedT hlp hlq hlr hls hargs rfl H hLin

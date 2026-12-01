@@ -114,10 +114,10 @@ structure CommitOut (rd : Reader) (σ : Val) (lvl : ℕ) (lv : OsLv) (st st' : O
 
 /-- **A non-final level's message, soundly**. -/
 theorem osCommit_sound {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt}
-    (hom : ∀ a r, C ("opening_message__L" ++ natStr (2 + lv.folds) ++ "_L1") a r →
+    (hom : ∀ a r, C (omName (2 + lv.folds, 1)) a r →
       MeaningOpeningMessage (2 + lv.folds) 1 rd a r)
     (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs)))
-    (hspf : ∀ a r, C ("squeeze_point_from__L" ++ natStr lv.logCols) a r →
+    (hspf : ∀ a r, C (spfName lv.logCols) a r →
       MeaningSqueezePointFrom lv.logCols rd a r)
     (hfs : st.fs.length = 5) (hm : MatsOk σ st.mats)
     (hpad : PadOk σ st.pad) (hco : st.co < u128Bound)
@@ -268,7 +268,7 @@ structure FinalOut (rd : Reader) (σ : Val) (n : ℕ) (st st' : OsSt) (xs : List
 
 /-- **The final level's message, soundly**. -/
 theorem osFinalMsg_sound {c : OsCfg} {lv : OsLv} {st : OsSt}
-    (hom : ∀ a r, C ("opening_message__L" ++ natStr (c.yrLen + lv.folds) ++ "_L1") a r →
+    (hom : ∀ a r, C (omName (c.yrLen + lv.folds, 1)) a r →
       MeaningOpeningMessage (c.yrLen + lv.folds) 1 rd a r)
     (hfs : st.fs.length = 5) (hm : MatsOk σ st.mats) (hco : st.co < u128Bound)
     (hok : AllOk C rd σ (osFinalMsg c lv st).1) :

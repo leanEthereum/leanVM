@@ -156,7 +156,8 @@ theorem termsEval_liftTerms_exprTerms {n : ℕ} (e : Fin n → E) (x : Expressio
     rw [exprTerms, liftTerms_append, termsEval_append, ha, hb, Expression.toCMvPolynomial]
     exact (eval₂_add' _ e _ _).symm
   | mul a b ha hb =>
-    rw [exprTerms, liftTerms_termsMul, termsEval_termsMul, ha, hb, Expression.toCMvPolynomial]
+    rw [exprTerms, termsMulK_eq, liftTerms_termsMul, termsEval_termsMul, ha, hb,
+      Expression.toCMvPolynomial]
     exact (eval₂_mul' _ e _ _).symm
 
 /-- Slot `k` of an interaction's flush polynomials at values in `E` is the value of its terms,
@@ -183,6 +184,7 @@ theorem refSide_evalE (t : Fin 6) (side : Side) (r : ℕ → E) :
         (List.range 16).map fun k ↦ (coords.getD k {}).evaluate r) =
       (refNF t side).map (·.map fun l ↦ termsEval r (liftTerms l)) := by
   rw [refSide_eq, refNF, List.map_map, List.map_map]
+  simp only [FormC.termsKFast_eq]
   refine List.map_congr_left fun coords _ ↦ ?_
   simp only [Function.comp_apply, List.map_map]
   refine List.map_congr_left fun k _ ↦ ?_

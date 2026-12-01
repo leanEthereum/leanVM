@@ -41,7 +41,7 @@ theorem remLoop_exactOk (first : ℕ) : ExactOk (remLoopName first) := by
   · exact .free layer1_loop1_exactFree
   · exact .free layer0_loop1_exactFree
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **`layer_completeAtFB` by a tree exact at every node.** -/
 theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D : LayerData)

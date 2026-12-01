@@ -39,8 +39,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 /-- The precondition `U` with the table `T`'s facts: the arguments of a call of `g` that `T`
 names hold their words. -/
-def withConsts (U : String → List E → Prop) (T : String → List (ℕ × E)) :
-    String → List E → Prop :=
+def withConsts (U : FnId → List E → Prop) (T : FnId → List (ℕ × E)) :
+    FnId → List E → Prop :=
   fun g a => U g a ∧ ∀ x ∈ T g, a[x.1]? = some x.2
 
 /-- Every value `kn` names holds its word. -/
@@ -50,7 +50,7 @@ def KnownHolds (σ : Val) (kn : Known) : Prop := ∀ x ∈ kn, σ x.1 = x.2
 
 section Located
 
-variable {rd : Reader} {vf : String → K → Val} {A A' : String → K → List E → List E → Prop}
+variable {rd : Reader} {vf : FnId → K → Val} {A A' : FnId → K → List E → List E → Prop}
 
 theorem locN_monoA (P : Program) (hA : ∀ f fp a r, A f fp a r → A' f fp a r) :
     ∀ n, CallRel.Le (P.locN rd vf A n) (P.locN rd vf A' n)
@@ -69,10 +69,10 @@ end Located
 
 section Obligations
 
-variable {T : String → List (ℕ × E)} {C C' : CallRel} {U : String → List E → Prop} {rd : Reader}
+variable {T : FnId → List (ℕ × E)} {C C' : CallRel} {U : FnId → List E → Prop} {rd : Reader}
   {σ : Val}
 
-theorem argsOk_words {kn : Known} (hk : KnownHolds σ kn) {f : String} {args : List V}
+theorem argsOk_words {kn : Known} (hk : KnownHolds σ kn) {f : FnId} {args : List V}
     (h : argsOk T kn f args = true) : ∀ x ∈ T f, (args.map σ)[x.1]? = some x.2 := by
   intro x hx
   have hx' := List.all_eq_true.mp h x hx
@@ -156,7 +156,7 @@ end
 
 /-- A function's entry knowledge holds where its parameters are words its table entries name. -/
 theorem entryKnown_holds {f : Fn} {ws : List E} (hp : f.params.map σ = ws)
-    (hw : ∀ x ∈ T f.name, ws[x.1]? = some x.2) : KnownHolds σ (entryKnown T f) := by
+    (hw : ∀ x ∈ T f.id, ws[x.1]? = some x.2) : KnownHolds σ (entryKnown T f) := by
   intro x hx
   obtain ⟨y, hy, hxy⟩ := List.mem_filterMap.mp hx
   cases hv : f.params[y.1]? with
@@ -171,8 +171,8 @@ theorem entryKnown_holds {f : Fn} {ws : List E} (hp : f.params.map σ = ws)
 end Obligations
 
 /-- A right table names nothing of `main`. -/
-theorem ConstsOk.main {T : String → List (ℕ × E)} {p : Program} (h : ConstsOk T p = true) :
-    T "main" = [] :=
+theorem ConstsOk.main {T : FnId → List (ℕ × E)} {p : Program} (h : ConstsOk T p = true) :
+    T 1 = [] :=
   List.isEmpty_iff.mp (Bool.and_eq_true_iff.mp h).1
 
 /-! ## A compiled program's world with the table's facts -/
@@ -182,13 +182,13 @@ namespace World
 variable {κ : ℕ} (W : World κ)
 
 /-- The world whose precondition carries the table's facts. -/
-def withConsts (T : String → List (ℕ × E)) : World κ :=
+def withConsts (T : FnId → List (ℕ × E)) : World κ :=
   { W with U := LeanVM.Compiler.withConsts W.U T }
 
-variable {W} {T : String → List (ℕ × E)}
+variable {W} {T : FnId → List (ℕ × E)}
 
 /-- A frame entered with the table's facts was entered. -/
-theorem entered_withConsts {g : String} {fp : K} {a r : List E}
+theorem entered_withConsts {g : FnId} {fp : K} {a r : List E}
     (h : (W.withConsts T).Entered g fp a r) : W.Entered g fp a r := by
   obtain ⟨hm, ⟨hg, hjt, tf, htf, hn, hs, hU⟩, hr, rest⟩ := h
   exact ⟨hm, ⟨hg, hjt, tf, htf, hn, hs, hU.1⟩, hr, rest⟩
@@ -220,7 +220,7 @@ preconditions carry the constant parameters, whose obligations and `main`'s prec
 from the world's. -/
 theorem program_sound {κ : ℕ} {W : World κ} (hW : W.Compiled) (hκ : κ < 64)
     (hobl : ∀ tf ∈ W.p, W.Obligations tf)
-    (hU : ∀ tf ∈ W.p, tf.core.name = "main" → W.U "main" (frameWords W.L 1 2 (sigOf tf).1))
+    (hU : ∀ tf ∈ W.p, tf.core.id = 1 → W.U 1 (frameWords W.L 1 2 (sigOf tf).1))
     {k : ℕ} (hs : Safe W.prog W.L k ⟨addressOfIndex 0, 1⟩) : W.MainHolds := by
   have hT := lowerProgram_consts hW.1
   obtain ⟨tf, htf, hn, hp, hb⟩ := program_sound_of (W := W.withConsts (constsOf (loopTable W.p)))
@@ -232,7 +232,7 @@ theorem program_sound {κ : ℕ} {W : World κ} (hW : W.Compiled) (hκ : κ < 64
 /-- (c) for a valid execution of the compiled program. -/
 theorem program_sound_valid {κ : ℕ} {W : World κ} (hW : W.Compiled) (hκ : κ < 64)
     (hobl : ∀ tf ∈ W.p, W.Obligations tf)
-    (hU : ∀ tf ∈ W.p, tf.core.name = "main" → W.U "main" (frameWords W.L 1 2 (sigOf tf).1))
+    (hU : ∀ tf ∈ W.p, tf.core.id = 1 → W.U 1 (frameWords W.L 1 2 (sigOf tf).1))
     {input : PublicInput} {steps : ℕ}
     (h : ValidExecution W.prog input ⟨κ, W.L, steps⟩) : W.MainHolds :=
   program_sound hW hκ hobl hU (safe_of_validExecution h)

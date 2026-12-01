@@ -795,18 +795,18 @@ theorem opsL_ctrl (cx : MCx) : ∀ (ps : List PStmt) {cs₁ cs₂ : List Stmt}, 
 
 @[simp] theorem bufHints_inK_cons (c : V) (l : List Ev) : bufHints (.inK c :: l) = bufHints l := rfl
 
-@[simp] theorem bufHints_call_cons (f : String) (args rets : List V) (l : List Ev) :
+@[simp] theorem bufHints_call_cons (f : FnId) (args rets : List V) (l : List Ev) :
     bufHints (.call f args rets :: l) = bufHints l := rfl
 
-@[simp] theorem bufHints_skip_cons (f : String) (args : List V) (l : List Ev) :
+@[simp] theorem bufHints_skip_cons (f : FnId) (args : List V) (l : List Ev) :
     bufHints (.skip f args :: l) = bufHints l := rfl
 
-theorem bufHints_call (f : String) (args rets : List V) : bufHints [.call f args rets] = [] := rfl
+theorem bufHints_call (f : FnId) (args rets : List V) : bufHints [.call f args rets] = [] := rfl
 
 theorem bufHints_inK (c : V) (e : Ev) (he : bufHints [e] = []) : bufHints [.inK c, e] = [] := by
   rw [bufHints_cons, he]; rfl
 
-theorem pick_bufs : ∀ (x : V) (args rets : List V) (fs : List String) (j : ℕ) (es : List Ev),
+theorem pick_bufs : ∀ (x : V) (args rets : List V) (fs : List FnId) (j : ℕ) (es : List Ev),
     pick σ x args rets j fs = .fall es → bufHints es = []
   | _, _, _, [], _, _, h => by simp [pick] at h
   | x, args, rets, f :: fs, j, es, h => by
@@ -989,7 +989,7 @@ theorem look_halt (h : List LHint) (one dest : Cell) : LS cx σ (.halt h one des
     · cases hc
 
 open Classical in
-theorem look_loopNext (h : List LHint) (callee : String) (nfp entry oc one : Cell) (args : List Cell)
+theorem look_loopNext (h : List LHint) (callee : FnId) (nfp entry oc one : Cell) (args : List Cell)
     (consts : List (ℕ × ℕ × ℕ)) : LS cx σ (.loopNext h callee nfp entry oc one args consts) := by
   intro pos exit cs st st' cs' hc hns
   simp only [chkS] at hc
@@ -1039,7 +1039,7 @@ theorem look_loopNext (h : List LHint) (callee : String) (nfp entry oc one : Cel
         · cases hc
     · cases hc
 
-theorem look_dispatch (h : List LHint) (callees : List String) (nfp joinCell x entry one : Cell) (first : ℕ)
+theorem look_dispatch (h : List LHint) (callees : List FnId) (nfp joinCell x entry one : Cell) (first : ℕ)
     (args rets : List Cell) : LS cx σ (.dispatch h callees nfp joinCell x entry one first args rets) := by
   intro pos exit cs st st' cs' hc hns
   simp only [chkS] at hc

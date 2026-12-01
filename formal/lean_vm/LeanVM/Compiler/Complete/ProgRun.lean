@@ -30,7 +30,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Mem
 variable {κ₀ : ℕ} {W : World κ₀}
 
 /-- `keyedB`'s choice has its stages on distinct selectors. -/
-theorem keyedB_nodup (keyed : String → Bool) (tf : TracedFn) (pf : Placed) :
+theorem keyedB_nodup (keyed : FnId → Bool) (tf : TracedFn) (pf : Placed) :
     ((armsP (World.keyedB keyed tf pf) tf pf).map (·.1)).Nodup := by
   cases h : World.keyedB keyed tf pf with
   | false => simp [armsP]
@@ -40,7 +40,7 @@ theorem keyedB_nodup (keyed : String → Bool) (tf : TracedFn) (pf : Placed) :
     exact h.2
 
 /-- **Every function runs, counted**, on a frame holding `FHB`. -/
-theorem cplRun_B (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) (keyed : String → Bool) :
+theorem cplRun_B (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) (keyed : FnId → Bool) :
     ∀ tf ∈ W.p, CplRunW W (FHB W) (fun f σ op => W.fnCost keyed f σ op) tf := by
   intro tf htf κ L hJT fp hm σ es vs hw hev kfps hdr hF ck hK
   obtain ⟨tf', pf, hfo, hfok, haddr⟩ := hF
@@ -62,7 +62,7 @@ theorem cplRun_B (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) (keyed : 
       rfl
     have := hle op
     rw [hsum] at this
-    show c op ≤ W.fnCost keyed tf.core.name σ op + _
+    show c op ≤ W.fnCost keyed tf.core.id σ op + _
     unfold World.fnCost
     rw [hfo]
     dsimp only

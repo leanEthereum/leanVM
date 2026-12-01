@@ -31,17 +31,17 @@ open LeanVM.Protocol.Verifier hiding Layout
 
 /-- `level_queries`' words: its frame, its cap and flags, `verify_merkle_cap`'s frame and
 `opening_queries`' words. -/
-def lqN (fs : String → ℕ) (name : String) (q base folds leaf d cd mu nhs hbits fin : ℕ) : ℕ :=
-  fs name + 5 * 2 ^ cd + fs ("verify_merkle_cap__L" ++ natStr cd) +
+def lqN (fs : FnId → ℕ) (name : FnId) (q base folds leaf d cd mu nhs hbits fin : ℕ) : ℕ :=
+  fs name + 5 * 2 ^ cd + fs (merkleCapName cd) +
     oqBound fs (lqOqN base folds leaf d cd mu nhs hbits fin)
       (oqLoopOf (lqOqN base folds leaf d cd mu nhs hbits fin)) (lqIters q base)
 
 /-- **`level_queries` placed at an entry of `lqTable`, by a tree of exactly `lqN` words.** -/
-def LqAtE (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (name : String)
+def LqAtE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId)
     (q base folds leaf d cd mu nhs hbits fin : ℕ) : Prop :=
   let s := lqOqS base folds leaf d cd mu nhs hbits fin
   ∀ (Lin : Layout) (lam lamInv : E) (ecoefs ehs epos eqp : ℕ) (rounds : List FoldRound)
-    (hsv : List E) (eb qs : ℕ → ℕ) (rows : ℕ → List K) (sibs : ℕ → List Digest)
+    (hsv : List E) (eb qs : ℕ → ℕ) (rows : ℕ → List K) (sibs : ℕ → List Digest256)
     (capW flW : List E) (r0 r1 : E),
     rounds.length = s.folds → (s.final = 1 → hsv.length = s.nHs) →
     OqStatic s cd rounds hsv qs rows sibs q →
@@ -71,7 +71,7 @@ theorem lqTable_small : ∀ e ∈ lqTable,
       e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2 := by
   decide +kernel
 
-theorem lqN_lt {fs : String → ℕ} {name : String} {q base folds leaf d cd mu nhs hbits fin : ℕ}
+theorem lqN_lt {fs : FnId → ℕ} {name : FnId} {q base folds leaf d cd mu nhs hbits fin : ℕ}
     (hfs : ∀ f, fs f < 2 ^ 32) (hS : LqSmall q base folds leaf d cd mu nhs hbits fin) :
     lqN fs name q base folds leaf d cd mu nhs hbits fin < 2 ^ 50 := by
   obtain ⟨hq, hcd, -, -, -⟩ := hS
@@ -79,7 +79,7 @@ theorem lqN_lt {fs : String → ℕ} {name : String} {q base folds leaf d cd mu 
   have hN : lqIters q base ≤ 1024 := by unfold lqIters; split <;> omega
   have h2 : 2 ^ cd ≤ 2 ^ 8 := Nat.pow_le_pow_right (by omega) hcd
   have e1 := hfs name
-  have e2 := hfs ("verify_merkle_cap__L" ++ natStr cd)
+  have e2 := hfs (merkleCapName cd)
   have e3 := hfs (lqOqN base folds leaf d cd mu nhs hbits fin)
   have e4 : lqIters q base * fs (oqLoopOf (lqOqN base folds leaf d cd mu nhs hbits fin)) ≤
       1024 * 2 ^ 32 := Nat.mul_le_mul hN (hfs _).le
@@ -189,12 +189,12 @@ theorem lq_fresh {s : Oq} {cd q : ℕ} {rounds : List FoldRound} {hsv : List E} 
 set_option maxHeartbeats 800000 in
 /-- **A words bound of `level_queries`' trees is at least `lqN`**, frames below `2^32`, from an
 instance's words. -/
-theorem lq_bound {fs : String → ℕ} {cert : String → V → ℕ} {κ : ℕ} {name : String}
+theorem lq_bound {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {name : FnId}
     {q base folds leaf d cd mu nhs hbits fin : ℕ}
     (hE : LqAtE fs cert κ name q base folds leaf d cd mu nhs hbits fin)
     (hfs : ∀ f, fs f < 2 ^ 32) (hS : LqSmall q base folds leaf d cd mu nhs hbits fin)
     {rounds : List FoldRound} {hsv : List E} {qs : ℕ → ℕ} {rows : ℕ → List K}
-    {sibs : ℕ → List Digest} {capW flW : List E} {r0 r1 : E}
+    {sibs : ℕ → List Digest256} {capW flW : List E} {r0 r1 : E}
     (hrl : rounds.length = (lqOqS base folds leaf d cd mu nhs hbits fin).folds)
     (hhs : (lqOqS base folds leaf d cd mu nhs hbits fin).final = 1 →
       hsv.length = (lqOqS base folds leaf d cd mu nhs hbits fin).nHs)

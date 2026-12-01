@@ -159,7 +159,7 @@ def KsAt (cl : List Call) (kf : List ℕ) (kh : ℕ → E × E) (i₀ : ℕ) (bc
 function's), and this frame's header for a call of the function itself. -/
 def HsOk (I : Inst) (bx : Ctx) (bc : List Call) (hs : List (E × E)) : Prop :=
   ((bx.isMain = false → IsInK I.hdr.1 ∧ IsInK I.hdr.2) → ∀ h ∈ hs, IsInK h.1 ∧ IsInK h.2) ∧
-    ∀ j (hj : j < hs.length) c, bc[j]? = some c → c.f = bx.name → hs[j] = I.hdr
+    ∀ j (hj : j < hs.length) c, bc[j]? = some c → c.f = bx.id → hs[j] = I.hdr
 
 theorem HsOk.nil (I : Inst) (bx : Ctx) (bc : List Call) : HsOk I bx bc [] :=
   ⟨fun _ _ h => (nomatch h), fun _ hj => absurd hj (Nat.not_lt_zero _)⟩
@@ -244,11 +244,11 @@ theorem FillsIn.left {κ₀ : ℕ} {Γ : Site κ₀}
 
 /-- A slot a block fills for the function `g` is filled for any other name at the same
 position (the names only tag the targets). -/
-def FillsAs (f g : String) (l : List Fill) (l' : List Fill) : Prop :=
+def FillsAs (f g : FnId) (l : List Fill) (l' : List Fill) : Prop :=
   ∀ x ∈ l', ∃ i, x.2 = .at g i ∧ (x.1, KVal.at f i) ∈ l
 
 mutual
-theorem stmtFills_as (f g : String) : ∀ (s : PStmt) (pos : ℕ),
+theorem stmtFills_as (f g : FnId) : ∀ (s : PStmt) (pos : ℕ),
     FillsAs f g (stmtFills f s pos) (stmtFills g s pos)
   | .ite _ _ _ _ zero hasElse _ _ nonzero, pos, x, hx => by
       simp only [stmtFills, List.mem_append] at hx ⊢
@@ -267,7 +267,7 @@ theorem stmtFills_as (f g : String) : ∀ (s : PStmt) (pos : ℕ),
   | .ret _ _, _, x, hx => by simp [stmtFills] at hx
   | .halt _ _ _, _, x, hx => by simp [stmtFills] at hx
 
-theorem blockFills_as (f g : String) : ∀ (b : List PStmt) (pos : ℕ),
+theorem blockFills_as (f g : FnId) : ∀ (b : List PStmt) (pos : ℕ),
     FillsAs f g (blockFills f b pos) (blockFills g b pos)
   | [], _, x, hx => by simp [blockFills] at hx
   | s :: ss, pos, x, hx => by
@@ -278,7 +278,7 @@ theorem blockFills_as (f g : String) : ∀ (b : List PStmt) (pos : ℕ),
       · obtain ⟨i, h1, h2⟩ := blockFills_as f g ss _ x hx
         exact ⟨i, h1, Or.inr h2⟩
 
-theorem armsFills_as (f g : String) (first : ℕ) : ∀ (as : List (List PStmt)) (j pos : ℕ),
+theorem armsFills_as (f g : FnId) (first : ℕ) : ∀ (as : List (List PStmt)) (j pos : ℕ),
     FillsAs f g (armsFills f first as j pos) (armsFills g first as j pos)
   | [], _, _, x, hx => by simp [armsFills] at hx
   | a :: as, j, pos, x, hx => by
@@ -290,7 +290,7 @@ theorem armsFills_as (f g : String) (first : ℕ) : ∀ (as : List (List PStmt))
       · obtain ⟨i, h1, h2⟩ := armsFills_as f g first as _ _ x hx
         exact ⟨i, h1, Or.inr (Or.inr h2)⟩
 
-theorem stagesFills_as (f g : String) : ∀ (firsts : List ℕ) (ss : List (List (List PStmt)))
+theorem stagesFills_as (f g : FnId) : ∀ (firsts : List ℕ) (ss : List (List (List PStmt)))
     (pos : ℕ), FillsAs f g (stagesFills f firsts ss pos) (stagesFills g firsts ss pos)
   | _, [], _, x, hx => by simp [stagesFills] at hx
   | firsts, s :: ss, pos, x, hx => by
@@ -306,7 +306,7 @@ end
 them). -/
 theorem FillsIn.of_name {κ₀ : ℕ} {Γ : Site κ₀}
     {Ag : Val → (ℕ → E) → (ℕ → E × E) → (κ : ℕ) → MemoryImage κ → Prop} {p₀ : ℕ}
-    {blk : List PStmt} (name : String)
+    {blk : List PStmt} (name : FnId)
     (h : ∀ k i, (k, KVal.at name i) ∈ blockFills name blk p₀ → ∀ σ' Ψ kh κ (L : MemoryImage κ),
       Ag σ' Ψ kh κ L → L.read (addressOfIndex (Γ.l.tablesBase + k)) = some (Γ.tgt i)) :
     FillsIn Γ Ag p₀ blk := fun f k i hm => by

@@ -43,10 +43,10 @@ structure Env (X : IW) (ck : List (Opcode → ℕ)) : Prop where
     X.W.p = withConstTable p ∧ compileChecked X.W.p = .ok (X.W.fns, X.W.slots) ∧
     a.size = 2 ^ X.W.logSize ∧
     LeanVM.Prover.Exec.Ctx.of (a.program X.W.logSize X.W.hl) (advOf a X.streams) = .ok X.C
-  main : X.T.name = "main"
+  main : X.T.name = 1
   honest : ∃ rd, HonestAt X.W.core X.W.fsB X.W.hdrB X.W.cellsB X.hdr X.T X.W.cellB rd [] []
   /-- The memory covers the honest writes. -/
-  covers : LeanVM.Guest.Memory.Covers X.W.core X.W.fsB X.W.hdrB X.W.cellsB X.hdr X.T X.L
+  covers : LeanVM.Core.Memory.Covers X.W.core X.W.fsB X.W.hdrB X.W.cellsB X.hdr X.T X.L
   log28 : logMem (X.T.total X.W.fsB) ≤ 28
   total28 : X.T.total X.W.fsB < 2 ^ 28
   moded : X.T.Moded X.W.core
@@ -74,7 +74,7 @@ structure Env (X : IW) (ck : List (Opcode → ℕ)) : Prop where
     (∃ g σ' bufs' kids', k = .node g σ' bufs' kids') →
     ∀ pre' pops', InstTracked X.W X.T X.L X.C J (X.id ++ [i]) pre' pops'
   /-- Its return registers (but `main`'s). -/
-  ret : X.f ≠ "main" → ∃ rpc rfp, retRegs X.L (addressOfIndex X.fp) = some ⟨g ^ rpc, g ^ rfp⟩ ∧
+  ret : X.f ≠ 1 → ∃ rpc rfp, retRegs X.L (addressOfIndex X.fp) = some ⟨g ^ rpc, g ^ rfp⟩ ∧
     rpc < X.C.ops.size ∧ rfp < maxCells
 
 end IW
@@ -88,17 +88,17 @@ def CtlStmt : Prop :=
     (∀ (h : List LHint) (join x entry one sfp : Cell) (firsts : List ℕ)
       (stages : List (List (List PStmt))),
       (∀ t ∈ tablesOf [.chain h join x entry one sfp firsts stages], t ∈ tablesOf X.pf.fn.body) →
-      (∀ st ∈ stages, ∀ pa ∈ st, X.TL ck X.Fin (X.f ≠ "main") (X.f = "main") pa) →
-      X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.chain h join x entry one sfp firsts stages)) ∧
+      (∀ st ∈ stages, ∀ pa ∈ st, X.TL ck X.Fin (X.f ≠ 1) (X.f = 1) pa) →
+      X.TS ck X.Fin (X.f ≠ 1) (X.f = 1) (.chain h join x entry one sfp firsts stages)) ∧
     (∀ (h : List LHint) (c : CallSite), c ∈ callSites X.pf.fn.body →
-      X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.call h c)) ∧
-    (∀ (h : List LHint) (callee : String) (nfp entry oc one : Cell) (args : List Cell)
+      X.TS ck X.Fin (X.f ≠ 1) (X.f = 1) (.call h c)) ∧
+    (∀ (h : List LHint) (callee : FnId) (nfp entry oc one : Cell) (args : List Cell)
       (consts : List (ℕ × ℕ × ℕ)), callee ∈ loopNexts X.pf.fn.body →
-      X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.loopNext h callee nfp entry oc one args consts)) ∧
-    (∀ (h : List LHint) (callees : List String) (nfp joinCell x entry one : Cell) (first : ℕ)
+      X.TS ck X.Fin (X.f ≠ 1) (X.f = 1) (.loopNext h callee nfp entry oc one args consts)) ∧
+    (∀ (h : List LHint) (callees : List FnId) (nfp joinCell x entry one : Cell) (first : ℕ)
       (args rets : List Cell), (callees, nfp, x) ∈ dispatchSites X.pf.fn.body →
       (first, callees.map some) ∈ tablesOf X.pf.fn.body →
-      X.TS ck X.Fin (X.f ≠ "main") (X.f = "main")
+      X.TS ck X.Fin (X.f ≠ 1) (X.f = 1)
         (.dispatch h callees nfp joinCell x entry one first args rets)) ∧
     (X.W.core.loop X.f = true → (∀ c ∈ (calls X.es).getLast?, c.taken = false) →
       X.nxtOf X.bufs.length (calls X.es).length =

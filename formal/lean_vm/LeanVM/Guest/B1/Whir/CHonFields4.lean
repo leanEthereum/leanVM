@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Whir.CHonFields3
 public import LeanVM.Guest.B1.Whir.CCaps
 public import LeanVM.Guest.B1.Whir.CHonBodyRun0
 public import LeanVM.Guest.B1.Whir.CHonBodyRun
+public import LeanVM.Facts.MerkleLeaf
 
 /-!
 # The levels' openings, and OsHonest's memory fields
@@ -54,7 +55,7 @@ theorem cap_idx {q pd cd : ℕ} (hq : q < 2 ^ (pd + cd)) (hcd : 2 ≤ cd) :
 
 namespace HonRun
 
-variable {μ r : ℕ} {target : E} {S : KeccakState} {root : Digest} {xs : List E}
+variable {μ r : ℕ} {target : E} {S : KeccakState} {root : Digest256} {xs : List E}
   {os : List (List Opening)} {w : WhirEnd} {cfg : List Whir.Level} {Ls : List LvAt}
   (hR : HonRun μ r target S root xs os w cfg Ls)
 include hR

@@ -61,19 +61,19 @@ theorem mBlocks_addrs : mPre.filterMap Main.Stmt.addrS = [] ∧ mDa.filterMap Ma
 
 set_option maxRecDepth 100000 in
 theorem mPre_calls : mPre.filterMap Main.Stmt.callS =
-    [(none, "exponent_tables", [], [.n (val% «main» "g_squares")]),
-      (none, "claim_list_digest", [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [.n (val% «main» "xd_0"), .n (val% «main» "xd_1")]),
-      (none, "claim_list_digest", [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")]),
-      (some (.n (val% «main» "s38#1")), name% «main_loop0», [.n (val% «main» "s38#2"), .n (val% «main» "meta[1]"), .n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], []),
-      (some (.n (val% «main» "s39#1")), name% «main_loop1», [.n (val% «main» "s39#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], []),
-      (some (.n (val% «main» "s46#1")), name% «main_loop2», [.n (val% «main» "s46#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")] ++ lxTagsV, []),
-      (some (.n (val% «main» "s47#1")), name% «main_loop3», [.n (val% «main» "s47#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "byte_bits")],
+    [(none, fn_idx% «exponent_tables», [], [.n (val% «main» "g_squares")]),
+      (none, fn_idx% «claim_list_digest», [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [.n (val% «main» "xd_0"), .n (val% «main» "xd_1")]),
+      (none, fn_idx% «claim_list_digest», [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")]),
+      (some (.n (val% «main» "s38#1")), fn_idx% «main_loop0», [.n (val% «main» "s38#2"), .n (val% «main» "meta[1]"), .n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], []),
+      (some (.n (val% «main» "s39#1")), fn_idx% «main_loop1», [.n (val% «main» "s39#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], []),
+      (some (.n (val% «main» "s46#1")), fn_idx% «main_loop2», [.n (val% «main» "s46#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")] ++ lxTagsV, []),
+      (some (.n (val% «main» "s47#1")), fn_idx% «main_loop3», [.n (val% «main» "s47#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "byte_bits")],
           [])] := by
   decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem mDa_calls : mDa.filterMap Main.Stmt.callS =
-    [(none, "da_verify", [.n (val% «main» "byte_bits")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")])] := by
+    [(none, fn_idx% «da_verify», [.n (val% «main» "byte_bits")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")])] := by
   decide +kernel
 
 set_option maxRecDepth 100000 in
@@ -81,20 +81,20 @@ theorem mDaZ_calls : mDaZ.filterMap Main.Stmt.callS = [] := by decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem mMid_calls : mMid.filterMap Main.Stmt.callS =
-    [(some (.n (val% «main» "s56#1")), name% «main_loop4», [.n (val% «main» "s56#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"),
+    [(some (.n (val% «main» "s56#1")), fn_idx% «main_loop4», [.n (val% «main» "s56#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"),
         .n (val% «main» "lean_sphincs_slots_g"),
-      .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fs_seed[0]"), .n (val% «main» "fs_seed[1]"), .n (val% «main» "child_pi"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [])] := by decide +kernel
+      .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [])] := by decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem mLeaf_calls : mLeaf.filterMap Main.Stmt.callS = [] := by decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem mAgg_calls : mAgg.filterMap Main.Stmt.callS =
-    [(none, "aggregate_claims", [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s63.e.s0#1")], [])] := by decide +kernel
+    [(none, fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s63.e.s0#1")], [])] := by decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem mPost_calls : mPost.filterMap Main.Stmt.callS =
-    [(none, "statement_digest", [.n (val% «main» "fs_seed[0]"), .n (val% «main» "fs_seed[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")],
+    [(none, fn_idx% «statement_digest», [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")],
       [.n (val% «main» "own_0"), .n (val% «main» "own_1")])] := by
   decide +kernel
 
@@ -109,7 +109,7 @@ theorem mBlocks_loads : mPre.filterMap B1.Stmt.loadS = (List.range 256).map (fun
   decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem main_loop : coreProgram.loop "main" = false := by
+theorem main_loop : coreProgram.loop fn_idx% «main» = false := by
   rw [Program.loop_of_find? find_main]; decide +kernel
 
 end

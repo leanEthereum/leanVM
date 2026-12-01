@@ -70,7 +70,7 @@ def Means (H : Prop) (locs' : VMap Loc) (sc sc' : Scope) (t' : Tables)
   ∀ (pos : ℕ) (N : Prop) (kj : E → E → Prop) (kretP : Prop) (khalt : E → E → Prop)
     (g next : Prop) (kret : List E → Prop),
     H → Sub locs' F → PoolOK Γ.L fp sc → pos + blockSize ps ≤ B →
-    FillsIn slots (blockFills ctx.name ps pos) → SharedIn slots t' →
+    FillsIn slots (blockFills ctx.id ps pos) → SharedIn slots t' →
     PStmt.SemList Γ fp ps pos N kj kretP khalt → G g → (PoolOK Γ.L fp sc' → N → g → next) →
     (ctx.isMain = true ∨ kretP → kret (retWords Γ fp ctx)) → S next kret
 
@@ -89,7 +89,7 @@ def LaysAt (H : Prop) (st : St) (m : P α) (G : Prop → Prop)
 variable {Γ fp F ctx slots B} {H : Prop} {st st' st'' : St} {G G₁ G₂ : Prop → Prop}
   {S S₁ S₂ : Prop → (List E → Prop) → Prop}
 
-theorem opsOnly_fills {ops : List PStmt} (h : OpsOnly ops) (f : String) (pos : ℕ) :
+theorem opsOnly_fills {ops : List PStmt} (h : OpsOnly ops) (f : FnId) (pos : ℕ) :
     blockFills f ops pos = [] := by
   induction ops generalizing pos with
   | nil => rfl
@@ -217,7 +217,7 @@ def BlockSem (Γ : Site κ) (fp : K) (ctx : Ctx) (slots : Array KVal) (B : ℕ) 
     (G : Prop → Prop) (S : Prop → (List E → Prop) → Prop) : Prop :=
   ∀ (pos : ℕ) (N : Prop) (kj : E → E → Prop) (kretP : Prop) (khalt : E → E → Prop)
     (g next : Prop) (kret : List E → Prop), pos + blockSize blk ≤ B →
-    FillsIn slots (blockFills ctx.name blk pos) → PStmt.SemList Γ fp blk pos N kj kretP khalt →
+    FillsIn slots (blockFills ctx.id blk pos) → PStmt.SemList Γ fp blk pos N kj kretP khalt →
     G g → (N → g → next) → (ctx.isMain = true ∨ kretP → kret (retWords Γ fp ctx)) → S next kret
 
 theorem Means.blockSem {locs' : VMap Loc} {sc sc' : Scope} {t' : Tables}

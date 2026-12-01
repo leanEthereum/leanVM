@@ -38,7 +38,7 @@ structure TSt where
   ground : Option E
   stream : List E
   openings : List (List Opening)
-  roots : List (Digest × ℕ × ℕ)
+  roots : List (Digest256 × ℕ × ℕ)
 
 /-- The Spec's sponge `sp` is the one the guest carries as `s`, with the ground challenge `g`. -/
 def TCar (s : Fs) (g : Option E) (sp : Sponge) : Prop :=
@@ -549,7 +549,7 @@ ground challenge `g'`, on any rest of the stream, openings and roots. `RunsTo` i
 def RunsG {α : Type} (p : VerifierProgram α) (s : Fs) (g : Option E) (xs : List E) (a : α)
     (s' : Fs) (g' : Option E) : Prop :=
   ∀ sp : Sponge, TCar s g sp → ∀ (rest : List E) (os : List (List Opening))
-    (roots : List (Digest × ℕ × ℕ)), ∃ sp' : Sponge, TCar s' g' sp' ∧
+    (roots : List (Digest256 × ℕ × ℕ)), ∃ sp' : Sponge, TCar s' g' sp' ∧
       runId p ⟨sp, xs ++ rest, os, roots⟩ = some (a, ⟨sp', rest, os, roots⟩)
 
 /-- `RunsTo` from a carried sponge to a sponge carried with the ground challenge `g`. -/

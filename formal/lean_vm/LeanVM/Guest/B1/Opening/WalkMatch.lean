@@ -10,7 +10,7 @@ module
 public import LeanVM.Core.Memory.Regions
 public import LeanVM.Core.Memory.Straight
 import Mathlib.Data.List.GetD
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # Walking `match`es of quiet arms

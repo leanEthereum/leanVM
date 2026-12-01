@@ -6,9 +6,10 @@
 
 module
 
-public import LeanVM.Guest.Budget.Final
-public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
 public import LeanVM.Guest.B1.Main.MainPushes
+public import LeanVM.Guest.EndComplete
+public import LeanVM.Guest.B1.Main.MainHonestBR
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `main` within the budget, with its pops
@@ -28,47 +29,47 @@ open LeanVM.Guest.B1.Main (hm MainPops childSeg daSeg LConsistent Layout MemL)
 @[expose] public section
 
 /-- **`MainComplete` with the pops**: the tree also pops `Hints.honestPushes`, stream by stream. -/
-def MainCompleteP (fs : String → ℕ) (cert : String → V → ℕ) (cnt : Tree → Opcode → ℕ) (b : Budget) : Prop :=
-  ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
+def MainCompleteP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree → Opcode → ℕ) (b : Budget) : Prop :=
+  ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
     b.size (work s w) ≤ 2 ^ 30 →
     ∃ (N : ℕ) (L : Layout), LConsistent L ∧ (∀ q ∈ L, 2 ≤ q.1 ∧ q.1 + q.2.length ≤ N) ∧
       N ≤ 2 ^ 30 ∧ N ≤ b.words.eval (work s w) ∧
-      ∀ rd, LowDef (logMem N) rd → MemL rd L → rd 1 = some (hdrOf (statementDigest seed s)).1 →
-        rd g = some (hdrOf (statementDigest seed s)).2 →
-          ∃ t : Tree, t.name = "main" ∧ t.Valid coreProgram rd [] [] ∧ t.BufsOk coreProgram ∧
+      ∀ rd, LowDef (logMem N) rd → MemL rd L → rd 1 = some (hdrOf (statementDigest iv s)).1 →
+        rd g = some (hdrOf (statementDigest iv s)).2 →
+          ∃ t : Tree, t.name = fn_idx% «main» ∧ t.Valid coreProgram rd [] [] ∧ t.BufsOk coreProgram ∧
             t.Placed coreProgram fs cert (0, t.block fs coreProgram.loop) ∧ t.total fs = N ∧
             t.LoadsIn coreProgram fs cert (fun i => i < 2) (0, t.block fs coreProgram.loop) ∧
             (∀ op, cnt t op ≤ (b.instrs op).eval (work s w)) ∧
             SameStreams (t.pops coreProgram rd)
-              (Hints.honestPushes bytecode seed s w)
+              (Hints.honestPushes bytecode iv s w)
 
 /-- **`main`'s callees' entries against their segments of the honest pushes** on the memory `rd`, a loop not
 entered popping `[]`. -/
-structure MainSegs (fs : String → ℕ) (seed : Digest) (s : NodeStatement) (w : NodeWitness) (q : MainPops)
+structure MainSegs (fs : FnId → ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) (q : MainPops)
     (rd : Reader) : Prop where
   cx : SameStreams (q.px rd) (Hints.listPushes "claims"
     (s.claims.xmss.map fun c ↦ Hints.claimCells c.1.root c.1.parameter c.2))
   cs : SameStreams (q.ps rd) (Hints.listPushes "claims"
     (s.claims.sphincs.map fun c ↦ Hints.claimCells c.1.publicSeed c.1.root c.2))
-  d0 : SameStreams (if (hm fs 0 seed s w).nxd = 0 then [] else q.p0 rd)
+  d0 : SameStreams (if (hm fs 0 iv s w).nxd = 0 then [] else q.p0 rd)
     ((B1.Main.xPlan s w).duplicates.map fun c ↦ ("dup_claims", Hints.claimCells c.1.root c.1.parameter c.2))
-  d1 : SameStreams (if (hm fs 0 seed s w).nsd = 0 then [] else q.p1 rd)
+  d1 : SameStreams (if (hm fs 0 iv s w).nsd = 0 then [] else q.p1 rd)
     ((B1.Main.sPlan s w).duplicates.map fun c ↦ ("dup_claims", Hints.claimCells c.1.publicSeed c.1.root c.2))
-  r2 : SameStreams (if (hm fs 0 seed s w).nrx = 0 then [] else q.p2 rd)
+  r2 : SameStreams (if (hm fs 0 iv s w).nrx = 0 then [] else q.p2 rd)
     ((w.xmssSignatures.zip (B1.Main.xPlan s w).directSlots).flatMap
       (fun (c, slot) ↦ ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1 c.1.2 c.2))
-  r3 : SameStreams (if (hm fs 0 seed s w).nrs = 0 then [] else q.p3 rd)
+  r3 : SameStreams (if (hm fs 0 iv s w).nrs = 0 then [] else q.p3 rd)
     ((w.sphincsSignatures.zip (B1.Main.sPlan s w).directSlots).flatMap
       (fun (c, slot) ↦ ("sp_raw_index", [Hints.count slot]) :: Hints.sphincsHints c.1.1 c.1.2 c.2))
   da : w.daMatrix.isSome → SameStreams (q.pd rd) (daSeg w)
-  kids : SameStreams (if (hm fs 0 seed s w).nc = 0 then [] else q.p5 rd)
-    (childSeg bytecode seed s w)
+  kids : SameStreams (if (hm fs 0 iv s w).nc = 0 then [] else q.p5 rd)
+    (childSeg bytecode iv s w)
   agg : w.children ≠ [] → SameStreams (q.pa rd) (Hints.batchPushes w.batchingHints)
 
 /-- `MainCompleteP` without the pops. -/
-theorem MainCompleteP.toMain {fs : String → ℕ} {cert : String → V → ℕ} {cnt : Tree → Opcode → ℕ} {b : Budget}
-    (h : MainCompleteP fs cert cnt b) : MainComplete fs cert cnt b := fun seed s w h1 h2 h3 h4 =>
-  let ⟨N, L, a1, a2, a3, a4, hr⟩ := h seed s w h1 h2 h3 h4
+theorem MainCompleteP.toMain {fs : FnId → ℕ} {cert : FnId → V → ℕ} {cnt : Tree → Opcode → ℕ} {b : Budget}
+    (h : MainCompleteP fs cert cnt b) : MainComplete fs cert cnt b := fun iv s w h1 h2 h3 h4 =>
+  let ⟨N, L, a1, a2, a3, a4, hr⟩ := h iv s w h1 h2 h3 h4
   ⟨N, L, a1, a2, a3, a4, fun rd hl hL h0 h1 =>
     let ⟨t, b1, b2, b3, b4, b5, b6, b7, _⟩ := hr rd hl hL h0 h1
     ⟨t, b1, b2, b3, b4, b5, b6, b7⟩⟩

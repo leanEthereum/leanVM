@@ -6,7 +6,7 @@ Node.js bindings for the leanXMSS and leanSPHINCS post-quantum signatures, their
 
 <!-- x-release-please-start-version -->
 ```sh
-npm install @kevaundray/lean-pq@0.19.1
+npm install @kevaundray/lean-pq@0.19.2
 ```
 <!-- x-release-please-end -->
 
@@ -30,6 +30,7 @@ lpq.sphincsVerify(sphincsKey.publicKey, message, sphincsSig)
 
 - Public keys and messages are 32-byte `Buffer`s; signatures are 2404 (leanXMSS) or 7740 (leanSPHINCS) bytes.
 - Creating a key, `prepare`, `sign`, `setup`, `aggregate` and `Aggregate.fromBytes` return Promises and run off the event loop; `xmssVerify` and `sphincsVerify` are synchronous.
+- If the operating system cannot supply randomness, `XmssSecretKey.generate()` and `SphincsSecretKey.generate()` reject their Promises.
 - leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature. `prepare(leafIndex)` builds a leaf's signing state ahead of time, and `setBottomTreeCacheSize(size)` sets how many recently used bottom trees the key keeps, 8 by default.
 - leanSPHINCS is stateless and deterministic; a key signs at most `2^30` messages.
 - `toBytes()` is the key's 32-byte seed, which is secret; `fromBytes` restores the key.
@@ -38,13 +39,13 @@ lpq.sphincsVerify(sphincsKey.publicKey, message, sphincsSig)
 ## VRF
 
 ```js
-// The seed and the range fix the root: keep both.
-const vrfKey = await lpq.VrfKey.fromSeed(Buffer.alloc(32, 3), 1000, 2000)
+// A testnet range: VrfKey.fromSeed(seed) is the whole tree.
+const vrfKey = await lpq.VrfKey.fromSeedPruned(Buffer.alloc(32, 3), 1000, 2000)
 const root = vrfKey.root()
 lpq.vrfVerify(root, 1500, vrfKey.proof(1500)) // throws if invalid
 ```
 
-A key is a 32-byte seed and the slots `[start, end)`, with `end <= 2^31`: both fix the root, so keep both. Building it hashes every slot of the range once; a proof then costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1024 bytes: the slot's secret, then its leaf's 31 siblings, which reveal no other secret. Building returns a Promise, which rejects for an empty range or one past `2^31`; `proof` throws for a slot outside the range. `vrfVerify` takes the slot as a number up to `Number.MAX_SAFE_INTEGER`.
+A key is a 32-byte seed. `VrfKey.fromSeed(seed)` builds the `pq` specification's key, whose root, `compute_vrf_root(seed)`, depends on the seed alone; it hashes all `2^31` slots, which is slow, so keep its cache (below). `VrfKey.fromSeedPruned(seed, start, end)` builds a key over the slots `[start, end)` only, for testnets as in the example: its root is not the specification's, so keep the range with the seed. A proof costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1024 bytes: the slot's secret, then its leaf's 31 siblings, which reveal no other secret. Building returns a Promise, which rejects for an empty range or one past `2^31`; `proof` throws for a slot outside the range. `vrfVerify` takes the slot as a number up to `Number.MAX_SAFE_INTEGER`.
 
 `cacheToBytes()` encodes the key's cache, its range and cached layer (about `32 sqrt(R)` bytes, no secret), and `VrfKey.fromCacheBytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range. It returns a Promise, which rejects if the cache is malformed or does not lead to `root`.
 

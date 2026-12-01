@@ -667,7 +667,7 @@ end Blocks
 
 /-- **The heap check is sound**: on a path of a function passing `heapOk` that returns, every
 event holding, each address an atom reads is a precondition's or written by an atom before it. -/
-theorem heapOk_sound {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig} {f : Fn} {H : HCert}
+theorem heapOk_sound {pows : PowTree} (hp : pows.Ok) {sigOf : FnId → HSig} {f : Fn} {H : HCert}
     (hok : heapOk pows sigOf f H = true) {σ : Val} {rd : Reader} {es : List Ev} {vs : List V}
     (hw : walk σ f.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ) : ReadsWritten H σ es := by
   unfold heapOk at hok

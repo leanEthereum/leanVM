@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Bits.Grind
-public import LeanVM.Guest.Exact.Defs
+public import LeanVM.Core.Exact
 
 /-!
 # `grind_check` inlined, exact at its honest values

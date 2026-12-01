@@ -148,7 +148,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 def Within (L : Layout) (b n : ℕ) : Prop := ∀ q ∈ L, b ≤ q.1 ∧ q.1 + q.2.length ≤ b + n
 
 /-- **`f` is complete at every frame pointer, uniformly in the memory.** -/
-def CompleteAt (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String) (Lin : Layout)
+def CompleteAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
     (args : List E) (Out : List E → Layout → Prop) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), Out rets Lout ∧
     Within (Lout ++ Lown) fp n ∧ ∀ rd, LowDef k rd → MemL rd (Lout ++ Lown ++ Lin) →
@@ -162,7 +162,7 @@ def Returns (rets : List E) : List E → Layout → Prop := fun r L => r = rets 
 /-- A call of a caller: the callee, whether it is entered, its argument words, the caller's words
 it reads, and what it returns. -/
 structure Kid where
-  f : String
+  f : FnId
   taken : Bool
   args : List E
   Lin : Layout
@@ -196,9 +196,9 @@ def OutsOk : List Kid → List (List E × Layout) → Prop
   | [], [] => True
   | _, _ => False
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem CompleteAt.mono {k k' : ℕ} {f : String} {Lin : Layout} {args : List E}
+theorem CompleteAt.mono {k k' : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} (h : CompleteAt fs cert k' f Lin args Out) (hk : k' ≤ k) :
     CompleteAt fs cert k f Lin args Out := fun fp =>
   let ⟨n, Lown, rets, Lout, ho, hw, hr⟩ := h fp
@@ -252,7 +252,7 @@ theorem OutsOk.length : ∀ {ks : List Kid} {outs : List (List E × Layout)}, Ou
 
 /-! ## Pure functions -/
 
-theorem relAtIn_dmono {rd : Reader} {R D D' : ℕ → Prop} {fp n : ℕ} {f : String} {args rets : List E}
+theorem relAtIn_dmono {rd : Reader} {R D D' : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
     (h : RelAtIn coreProgram fs cert rd R D fp n f args rets) (hD : ∀ i, D' i → D i) :
     RelAtIn coreProgram fs cert rd R D' fp n f args rets :=
   let ⟨t, hn, hv, hb, hp, ht, hl, hd⟩ := h
@@ -329,7 +329,7 @@ theorem walk_pre_straight (σ : Val) (rest : List Stmt) : ∀ pre : List Stmt,
       Out.pre_pre, List.flatMap_cons]
 
 /-- **A dispatch on `g^j` enters callee `j`**, the first arm with that power. -/
-theorem pick_eq (σ : Val) (x : V) (args rets : List V) : ∀ (fs : List String) (i j : ℕ),
+theorem pick_eq (σ : Val) (x : V) (args rets : List V) : ∀ (fs : List FnId) (i j : ℕ),
     i ≤ j → (hj : j - i < fs.length) → j < 2 ^ 64 - 1 → σ x = ofK (addressOfIndex j) →
       pick σ x args rets i fs = .fall [.call fs[j - i] args rets]
   | [], _, _, _, hj, _, _ => absurd hj (by simp)
@@ -376,7 +376,7 @@ def DisjL (L : Layout) : Prop :=
   L.Pairwise fun q q' => q.1 + q.2.length ≤ q'.1 ∨ q'.1 + q'.2.length ≤ q.1
 
 /-- **`f` is complete at every frame pointer, uniformly in the memory, on disjoint layouts.** -/
-def CompleteAtD (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String) (Lin : Layout)
+def CompleteAtD (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
     (args : List E) (Out : List E → Layout → Prop) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), Out rets Lout ∧
     Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ ∀ rd, LowDef k rd →
@@ -469,7 +469,7 @@ theorem kidsFromIn_of_kidsD (κ : ℕ) : ∀ (ks : List Kid),
 
 /-- A function of a pure set whose relation holds on every memory holding `Lin` is `CompleteAtD`,
 with fixed returns and no buffer. -/
-theorem completeAt_of_rel_pureD {S : List String} (hS : coreProgram.PureIn S) {g : String}
+theorem completeAt_of_rel_pureD {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
     (hg : g ∈ S) {Lin : Layout} {args rets : List E}
     (h : ∀ rd, MemL rd Lin → coreProgram.Rel rd g args rets) (k : ℕ) :
     CompleteAtD fs cert k g Lin args (Returns rets) := by
@@ -502,7 +502,7 @@ bounded by its callees' bounds: `kidsFromIn_of_kidsB`, `completeAt_of_rel_pureB`
 
 /-- **`f` is complete at every frame pointer, on disjoint layouts, by a tree of at most `B`
 words.** -/
-def CompleteAtB (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String) (Lin : Layout)
+def CompleteAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
     (args : List E) (Out : List E → Layout → Prop) (B : ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), Out rets Lout ∧
     Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ n ≤ B ∧ ∀ rd, LowDef k rd →
@@ -510,25 +510,25 @@ def CompleteAtB (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f
       RelAtIn coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets
 
 /-- A relation complete by trees of at most `B` words. -/
-def CompleteRelB (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String)
+def CompleteRelB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId)
     (Pre : Reader → List E → List E → Prop) (B : ℕ) : Prop :=
   ∀ (args rets : List E) (Lin : Layout), (∀ rd, LowDef k rd → MemL rd Lin → Pre rd args rets) →
     CompleteAtB fs cert k f Lin args (Returns rets) B
 
-theorem CompleteAtD.mono {k k' : ℕ} {f : String} {Lin : Layout} {args : List E}
+theorem CompleteAtD.mono {k k' : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} (h : CompleteAtD fs cert k' f Lin args Out) (hk : k' ≤ k) :
     CompleteAtD fs cert k f Lin args Out := fun fp =>
   let ⟨n, Lown, rets, Lout, ho, hw, hd, hr⟩ := h fp
   ⟨n, Lown, rets, Lout, ho, hw, hd, fun rd hl hm => hr rd (hl.mono hk) hm⟩
 
-theorem CompleteAtB.mono {k k' : ℕ} {f : String} {Lin : Layout} {args : List E}
+theorem CompleteAtB.mono {k k' : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} {B B' : ℕ} (h : CompleteAtB fs cert k' f Lin args Out B)
     (hk : k' ≤ k) (hB : B ≤ B') : CompleteAtB fs cert k f Lin args Out B' := fun fp =>
   let ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩ := h fp
   ⟨n, Lown, rets, Lout, ho, hw, hd, le_trans hn hB, fun rd hl hm => hr rd (hl.mono hk) hm⟩
 
 /-- The callees' bound: an entered one's `bd`, a skipped one's tail. -/
-def kidsBound (fs : String → ℕ) (bd : Kid → ℕ) (ks : List Kid) : ℕ :=
+def kidsBound (fs : FnId → ℕ) (bd : Kid → ℕ) (ks : List Kid) : ℕ :=
   (ks.map fun k => if k.taken = true then bd k else fs (tailKey k.f)).sum
 
 theorem kidsFromIn_of_kidsB (κ : ℕ) (bd : Kid → ℕ) : ∀ (ks : List Kid),
@@ -603,7 +603,7 @@ theorem kidsFromIn_of_kidsB (κ : ℕ) (bd : Kid → ℕ) : ∀ (ks : List Kid),
 
 /-- `completeAt_of_rel_pureD` by a bounded tree: the bound on the valid trees of `g` at the call's
 arguments. -/
-theorem completeAt_of_rel_pureBat {S : List String} (hS : coreProgram.PureIn S) {g : String}
+theorem completeAt_of_rel_pureBat {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
     (hg : g ∈ S) {Lin : Layout} {args rets : List E}
     (h : ∀ rd, MemL rd Lin → coreProgram.Rel rd g args rets) (k : ℕ) {B : ℕ}
     (hB : ∀ rd (t : Tree), t.name = g → t.Valid coreProgram rd args rets →
@@ -635,7 +635,7 @@ theorem completeAt_of_rel_pureBat {S : List String} (hS : coreProgram.PureIn S) 
   · obtain ⟨q, hq, _⟩ := hi; simp at hq
 
 /-- `completeAt_of_rel_pureBat`, the bound on every valid tree of `g`. -/
-theorem completeAt_of_rel_pureB {S : List String} (hS : coreProgram.PureIn S) {g : String}
+theorem completeAt_of_rel_pureB {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
     (hg : g ∈ S) {Lin : Layout} {args rets : List E}
     (h : ∀ rd, MemL rd Lin → coreProgram.Rel rd g args rets) (k : ℕ) {B : List E → ℕ}
     (hB : ∀ rd (t : Tree) args rets, t.name = g → t.Valid coreProgram rd args rets →

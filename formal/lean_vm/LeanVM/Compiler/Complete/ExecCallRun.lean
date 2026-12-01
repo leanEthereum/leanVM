@@ -29,7 +29,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Pr
 
 section Kids
 
-variable {fs : String → ℕ} {lp : String → Bool} {H : Memory.Inst → ℕ → E × E}
+variable {fs : FnId → ℕ} {lp : FnId → Bool} {H : Memory.Inst → ℕ → E × E}
 
 theorem instsKids_kid_cur : ∀ (ks : List Tree) (ps : List (ℕ × ℕ)) (I : Memory.Inst) (j i : ℕ) {k : Tree}
     {p : ℕ × ℕ}, ks[i]? = some k → ps[i]? = some p →
@@ -98,7 +98,7 @@ theorem basesC_get : ∀ (b : ℕ) (ns : List (ℕ × ℕ)) (i : ℕ) (hi : i < 
 
 /-- **A callee's place, but a loop helper's last**: after the `HeapBuf`s and the earlier callees'
 subtrees. -/
-theorem kidPos_get {p : ℕ × ℕ} {f : String} {bufs : List ℕ} {kids : List Tree} {nc : ℕ} {k : Tree}
+theorem kidPos_get {p : ℕ × ℕ} {f : FnId} {bufs : List ℕ} {kids : List Tree} {nc : ℕ} {k : Tree}
     (hk : (if lp f then kids.dropLast else kids)[nc]? = some k) :
     (kidPos fs lp p f bufs (kids.map (Tree.sz fs lp)))[nc]? =
       some (p.2 + bufs.sum + (((if lp f then kids.dropLast else kids).take nc).map (Tree.total fs)).sum,

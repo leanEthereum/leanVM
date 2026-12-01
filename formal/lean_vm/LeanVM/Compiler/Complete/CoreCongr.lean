@@ -11,7 +11,7 @@ public import LeanVM.Core.Memory.Regions
 /-!
 # Two layouts agreeing on the program
 
-`AgreeOn P fs fs' cert cert'`: the frame sizes (at a function's name and at its tail key, its
+`AgreeOn P fs fs' cert cert'`: the frame sizes (at a function's index and at its tail key, its
 phantom's frame) and the cells agree on every function of `P`. A valid tree of `P` names only
 functions of `P` (its instances and its phantoms), so its words and block (`sz_eq`, `total_eq`),
 and whether it is placed (`placed_iff`), its data (`data_iff`) and whether it loads in a region
@@ -25,10 +25,10 @@ open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Core.Memory
 @[expose] public section
 
 /-- **Two layouts agreeing on the functions of `P`.** -/
-def AgreeOn (P : Core.Program) (fs fs' : String → ℕ) (cert cert' : String → V → ℕ) : Prop :=
+def AgreeOn (P : Core.Program) (fs fs' : FnId → ℕ) (cert cert' : FnId → V → ℕ) : Prop :=
   ∀ g fn, P.find? g = some fn → fs g = fs' g ∧ fs (tailKey g) = fs' (tailKey g) ∧ cert g = cert' g
 
-variable {P : Core.Program} {rd : Reader} {fs fs' : String → ℕ} {cert cert' : String → V → ℕ}
+variable {P : Core.Program} {rd : Reader} {fs fs' : FnId → ℕ} {cert cert' : FnId → V → ℕ}
 
 mutual
 /-- **The words and block of a valid tree** at two agreeing layouts. -/
@@ -74,18 +74,18 @@ theorem block_eq (hA : AgreeOn P fs fs' cert cert') {t : Tree} {args rets : List
     (hv : t.Valid P rd args rets) : t.block fs P.loop = t.block fs' P.loop :=
   congrArg Prod.snd (sz_eq hA t hv)
 
-theorem kidPos_eq {lp : String → Bool} {p : ℕ × ℕ} {f : String} {bufs : List ℕ}
+theorem kidPos_eq {lp : FnId → Bool} {p : ℕ × ℕ} {f : FnId} {bufs : List ℕ}
     {ns : List (ℕ × ℕ)} (h : fs f = fs' f) :
     kidPos fs lp p f bufs ns = kidPos fs' lp p f bufs ns := by
   unfold kidPos
   rw [h]
 
-theorem nodeAt_iff {p : ℕ × ℕ} {f : String} {σ : Val} {bufs : List ℕ} {es : List Ev}
+theorem nodeAt_iff {p : ℕ × ℕ} {f : FnId} {σ : Val} {bufs : List ℕ} {es : List Ev}
     (hc : cert f = cert' f) : NodeAt cert p f σ bufs es ↔ NodeAt cert' p f σ bufs es := by
   unfold NodeAt
   rw [hc]
 
-theorem ownData_iff {fp b : ℕ} {f : String} {bufs : List ℕ} {es : List Ev} {i : ℕ}
+theorem ownData_iff {fp b : ℕ} {f : FnId} {bufs : List ℕ} {es : List Ev} {i : ℕ}
     (hc : cert f = cert' f) : ownData cert fp b f bufs es i ↔ ownData cert' fp b f bufs es i := by
   unfold ownData
   rw [hc]

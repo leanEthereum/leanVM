@@ -14,7 +14,7 @@ public import LeanVM.Protocol.WithHashBridge
 /-!
 # Acceptance from the phases' runs
 
-`deferred_accepts`: from the seed's sponge, if the announced sizes, the commitment, the
+`deferred_accepts`: from the IV's sponge, if the announced sizes, the commitment, the
 out-of-domain sample, the bus's challenges, `gkrPhase`, `tablesSeg`, `keccakPhaseClaims`, the ring
 switch and the stacked opening run one after the other on the stream words
 `xs₀, [x₀, x₁], xs_O, xs_B, xs_G, xs_T, xs_K, xs_R, xs_W` and the openings `os`, the stack's root
@@ -35,8 +35,8 @@ theorem require_true {c : Prop} [Decidable c] (h : c) : VerifierProgram.require 
   simp [VerifierProgram.require, h]
 
 /-- **The deferring verifier accepts**, given its phases' runs. -/
-theorem deferred_accepts {bytecode : List K} {seed pi : Digest} {c : BytecodeClaim} {s0 : Fs}
-    (hs0 : s0.Carries ⟨keccakF1600 (seedInput seed pi), [], none⟩)
+theorem deferred_accepts {bytecode : List K} {iv pi : Digest256} {c : BytecodeClaim} {s0 : Fs}
+    (hs0 : s0.Carries ⟨keccakF1600 (seedInput iv pi), [], none⟩)
     {L : Layout} {lir : ℕ} {xs0 : List E} {s1 : Fs}
     (h1 : RunsTo (readAnnouncedSizes bytecode) s0 xs0 (L, lir) s1)
     {level : Whir.Level} {rest : List Whir.Level}
@@ -54,10 +54,10 @@ theorem deferred_accepts {bytecode : List K} {seed pi : Digest} {c : BytecodeCla
     (h6 : RunsTo (keccakPhaseClaims L bc.2) s5 xsK kc s6)
     {xsR : List E} {rs : E × (List E → E)} {s7 : Fs}
     (h7 : RunsTo (ringSwitch kc.2.1 kc.2.2) s6 xsR rs s7)
-    {xsW : List E} {os : List (List Opening)} {s8 : Fs} {roots' : List (Digest × ℕ × ℕ)}
+    {xsW : List E} {os : List (List Opening)} {s8 : Fs} {roots' : List (Digest256 × ℕ × ℕ)}
     (h8 : RunsWith (verifyStackedOpening L.stackLog lir (stackClaims L kc.1 rs.1 rs.2 ood)) s7 xsW os
       [(digestFromHalves (x0, x1), stackShape L.stackLog lir)] () s8 roots') :
-    verifyDeferred bytecode seed pi c
+    verifyDeferred bytecode iv pi c
       ⟨xs0 ++ [x0, x1] ++ xsO ++ xsB ++ xsG ++ xsT ++ xsK ++ xsR ++ xsW, os⟩ = true := by
   have hrun0 : RunsWith (deferredFlat c bytecode pi) s0
       (xs0 ++ ([x0, x1] ++ (xsO ++ ([] ++ (xsB ++ (xsG ++ (xsT ++ (xsK ++ (xsR ++
@@ -86,7 +86,7 @@ theorem deferred_accepts {bytecode : List K} {seed pi : Digest} {c : BytecodeCla
   have hrun : RunsWith (deferredFlat c bytecode pi) s0
       (xs0 ++ [x0, x1] ++ xsO ++ xsB ++ xsG ++ xsT ++ xsK ++ xsR ++ xsW) os [] true s8 roots' :=
     RunsWith.of_eq hrun0 rfl (by simp) (by simp) rfl rfl rfl rfl
-  obtain ⟨sp, -, hsp⟩ := hrun ⟨keccakF1600 (seedInput seed pi), [], none⟩ hs0 [] []
+  obtain ⟨sp, -, hsp⟩ := hrun ⟨keccakF1600 (seedInput iv pi), [], none⟩ hs0 [] []
   simp only [List.append_nil] at hsp
   rw [← deferred_eq] at hsp
   rw [verifyDeferred_eq_withHash]

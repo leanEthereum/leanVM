@@ -68,7 +68,7 @@ def busChallenges (depth : ℕ) : VerifierProgram (List E × E) :=
   VerifierProgram.sampleChallenge.bind fun beta ↦ VerifierProgram.ret (weights, beta)
 
 /-- **The deferring verifier's program, regrouped.** -/
-def deferredFlat (c : BytecodeClaim) (bytecode : List K) (pi : Digest) : VerifierProgram Bool :=
+def deferredFlat (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) : VerifierProgram Bool :=
   (readAnnouncedSizes bytecode).bind fun ls ↦
   (commitStack ls.1.stackLog ls.2).bind fun _ ↦
   (readOod ls.1.stackLog).bind fun ood ↦
@@ -81,7 +81,7 @@ def deferredFlat (c : BytecodeClaim) (bytecode : List K) (pi : Digest) : Verifie
   (verifyStackedOpening ls.1.stackLog ls.2 (stackClaims ls.1 kc.1 rs.1 rs.2 ood)).bind fun _ ↦
   VerifierProgram.ret true
 
-theorem deferred_eq (c : BytecodeClaim) (bytecode : List K) (pi : Digest) :
+theorem deferred_eq (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) :
     deferringVerifierProgram c bytecode pi = deferredFlat c bytecode pi := by
   rw [deferredProgram_eq]
   simp only [verifyExecutionClaims, deferredFlat, verifyBusBalance_split, busChallenges,

@@ -50,8 +50,8 @@ theorem isAtomS_straight : ∀ {ss : List Stmt}, ss.all isAtomS = true → ss.al
     refine ⟨?_, isAtomS_straight h.2⟩
     cases s <;> simp_all [isAtomS, Main.Stmt.straight]
 
-theorem fn_name_of_find' {f : String} {fn : Fn} (h : coreProgram.find? f = some fn) :
-    fn.name = f := by
+theorem fn_name_of_find' {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn) :
+    fn.id = f := by
   have := List.find?_some h
   simpa using this
 
@@ -84,7 +84,7 @@ theorem spliceS_snoc_none {rd : Reader} {σ : Val} (p : List Pop) :
 
 /-- **A block of atoms, then a call**: its entries, then the callee's. -/
 theorem splice_atoms_call {rd : Reader} {σ : Val} {pre : List Stmt} (hA : pre.all isAtomS = true) (c : V)
-    (g : String) (args : List V) (p : List Pop) :
+    (g : FnId) (args : List V) (p : List Pop) :
     splice rd σ ((pre ++ [Stmt.callIf c g args]).flatMap (Main.slEvs σ)) ([] ++ [p]) = blockPops rd σ pre ++ p := by
   have hstr : (pre ++ [Stmt.callIf c g args]).all Main.Stmt.straight = true := by
     rw [List.all_append, isAtomS_straight hA]; rfl
@@ -123,7 +123,7 @@ theorem blockPops_wit {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {
     simp only [List.map_cons, spliceS, Dest.words]
     rw [ih fun y hy => hm y (List.mem_cons_of_mem _ hy), List.map_congr_left (hm x List.mem_cons_self)]
 
-variable (fs : String → ℕ) (cert : String → V → ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- **A block of a loop of atoms at the counter `g^k`, popping `bp`**: a valuation of it holds, its loads read
 the caller's words and it pops `bp`. -/
@@ -136,7 +136,7 @@ def LoopBlockInP (κ : ℕ) (fn : Fn) (Lin : Layout) (k : ℕ) (N : E) (rest : L
 
 /-- **One step of a loop of atoms, placed with its pops**: the block at `g^k` popping `bp`, then the rest of the
 loop popping `pt`. -/
-theorem loopA_stepAtP {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem loopA_stepAtP {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hok : loopShapeF fn f = true) (hA : (loopPre fn).all isAtomS = true)
     (hU : (atomsIn (loopPre fn)).all atomUnplaced = true) {κ : ℕ} {Lin : Layout} {N : E}
     {rest : List E} {m k : ℕ} (hN : N = gen ^ m) (hm : m < 2 ^ 34) (hkm : k + 1 ≤ m) {bp pt : List Pop}
@@ -297,7 +297,7 @@ theorem loopA_stepAtP {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn
 
 /-- **A loop of atoms is complete, placed, within its frames, with its pops**: from every counter `g^k` below its
 end, by a tree popping the blocks' entries `bp k ..< bp m` in order. -/
-theorem loopA_completeAtBP {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem loopA_completeAtBP {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hok : loopShapeF fn f = true) (hA : (loopPre fn).all isAtomS = true)
     (hU : (atomsIn (loopPre fn)).all atomUnplaced = true) {κ : ℕ} {Lin : Layout} {N : E}
     {rest : List E} {m : ℕ} (hN : N = gen ^ m) (hm : m < 2 ^ 34) {bp : ℕ → List Pop}

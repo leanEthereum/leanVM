@@ -177,8 +177,8 @@ theorem batch_eq (cs : List ChildClaims) (h : BatchingHints) :
   have hs : obsAll (obsAll ⟨batchSeed, [], none⟩ (childCountCells cs.length)) (cs.flatMap childCells) =
       batchSponge cs := (obsAll_append _ _ _).symm
   show (batchWith.go (m := Id) keccakF1600 cs h).run' ⟨batchSeed, [], none⟩ = _
-  simp only [batchWith.go, StateT.run'_eq, StateT.run_bind, forIn_observe_run,
-    forIn_children_run, grind_run, id_bind]
+  rw [batchWith.go, StateT.run'_eq, StateT.run_bind, forIn_observe_run, id_bind, StateT.run_bind,
+    forIn_children_run, id_bind, StateT.run_bind, grind_run, id_bind]
   rw [show padToRate [gpow cs.length] = childCountCells cs.length from rfl, hs,
     show powStep keccakF1600 (batchSponge cs) h.lambdaGrindNonce = powB cs h from rfl, ite_run]
   by_cases hp : powOk batchLambdaGrindBits (powB cs h).1 = true

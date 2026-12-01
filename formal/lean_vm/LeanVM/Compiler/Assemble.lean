@@ -10,7 +10,7 @@ module
 public import LeanVM.Compiler.Emit
 public import LeanVM.Core.Word
 public import LeanVM.Compiler.Pow
-public import LeanVM.Guest.Compiled
+public import LeanVM.Core.Compiled
 
 /-!
 # Assembly
@@ -49,8 +49,8 @@ def GpowTableSpec : Prop :=
 /-- The layout of a program: each function's entry and frame size, the tables' base in `main`'s
 frame, the halting pc. -/
 structure Layout where
-  entry : SMap Nat
-  frame : SMap Nat
+  entry : FMap Nat
+  frame : FMap Nat
   tablesBase : Nat
   sentinel : Nat
   /-- The limbs of the powers of `g` below the padded size. -/
@@ -105,7 +105,7 @@ def resolveHint (l : Layout) (frameSize : Nat) : LHint → RHint
   | .allocFrameSel ptr sel callees => .allocSel ptr sel (callees.map (l.frame.getD · 0))
   | .resolved h => h
 
-/-- The functions with `__jump_tables` before them: `main`'s frame grows by the slots, and one
+/-- The functions with `__jump_tables` (index `0`) before them: `main`'s frame grows by the slots, and one
 `SET` a slot writes the tables there (`compile`). -/
 def withTables (fns : List Lowered) (slots : Array KVal) : List Lowered × Nat :=
   match fns with
@@ -116,33 +116,33 @@ def withTables (fns : List Lowered) (slots : Array KVal) : List Lowered × Nat :
       else
         let frame := base + slots.size
         let code := slots.zipIdx.map fun (k, j) => (⟨.set (base + j) k, []⟩ : LInstr)
-        (⟨"__jump_tables", code, frame⟩ :: { main with frameSize := frame } :: rest, base)
+        (⟨0, "__jump_tables", code, frame⟩ :: { main with frameSize := frame } :: rest, base)
 
 /-- The layout of the functions `fns`, `main`'s frame holding the tables from `tablesBase`. -/
 def layout (fns : List Lowered) (tablesBase : Nat) : Layout × Nat :=
-  let (entry, frame, total) := fns.foldl (init := (({} : SMap Nat), ({} : SMap Nat), 0))
+  let (entry, frame, total) := fns.foldl (init := (({} : FMap Nat), ({} : FMap Nat), 0))
       fun (entry, frame, pc) f =>
-    (entry.insert f.name pc, frame.insert f.name f.frameSize, pc + f.code.size)
+    (entry.insert f.id pc, frame.insert f.id f.frameSize, pc + f.code.size)
   let size := nextPow2 (total + 1)
   ({ entry, frame, tablesBase, sentinel := size - 1, gpow := gpowTable size }, size)
 
 /-- Every function's entry is the end of the one before it. -/
 def Layout.Consecutive (l : Layout) (fns : List Lowered) : Prop :=
   ∀ (pre : List Lowered) (f : Lowered) (post : List Lowered), fns = pre ++ f :: post →
-    l.entry[f.name]? = some (pre.foldl (fun n g => n + g.code.size) 0)
+    l.entry[f.id]? = some (pre.foldl (fun n g => n + g.code.size) 0)
 
 /-- The program of the functions `fns` (`__jump_tables` among them) at the layout `l`, padded to
 `size` slots. -/
 def assembleAt (l : Layout) (size : Nat) (fns : List Lowered) : Assembled :=
   let (code, hints, ranges) := fns.foldl (init := (#[], #[], #[])) fun (code, hints, ranges) f =>
     let start := code.size
-    let pc0 := l.entry.getD f.name start
+    let pc0 := l.entry.getD f.id start
     let (code, hints) := f.code.foldl (init := (code, hints)) fun (code, hints) ins =>
       let hints := if ins.hints.isEmpty then hints
         else hints.push (code.size, ins.hints.map (resolveHint l f.frameSize))
       (code.push (resolveOp l pc0 f.frameSize ins.op), hints)
     (code, hints, ranges.push (f.name, start, f.code.size))
-  { size, code, hints, mainFrame := l.frame.getD "main" 0, fns := ranges }
+  { size, code, hints, mainFrame := l.frame.getD 1 0, fns := ranges }
 
 /-- A function's resolved code. -/
 def resolvedFn (l : Layout) (pc0 : Nat) (f : Lowered) : List OffsetInstruction :=
@@ -171,7 +171,7 @@ def Assembled.toFunctions (a : Assembled) : List CompiledFunction :=
 
 /-- The jump tables' slots, from the fills of the functions' `match`es and the shared tables of
 the dispatched calls. -/
-def tableSlots (len : Nat) (fills : Array Fill) (shared : Array (Nat × String)) : Array KVal :=
+def tableSlots (len : Nat) (fills : Array Fill) (shared : Array (Nat × FnId)) : Array KVal :=
   let m : NMap KVal := fills.foldl (init := {}) fun m (i, k) => m.insert i k
   let m := shared.foldl (init := m) fun m (i, c) => m.insert i (.entry c)
   ((List.range len).map fun i => (m.get? i).getD (.const 0 0)).toArray

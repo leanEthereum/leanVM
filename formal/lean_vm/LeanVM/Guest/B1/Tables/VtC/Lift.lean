@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Tables.FlatLift
 public import LeanVM.Guest.B1.Tables.VtC.RcReads
 public import LeanVM.Guest.B1.Tables.VtC.Kids
 public import LeanVM.Guest.B1.Tables.VtC.Hon
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_tables`, placed
@@ -32,7 +33,7 @@ theorem vt_flat : vtPre.all Stmt.flat = true := by decide +kernel
 
 theorem vt_addrs : vtPre.filterMap Main.Stmt.addrS = [] := by decide +kernel
 
-theorem vt_not_loop : coreProgram.loop "verify_tables" = false := by decide +kernel
+theorem vt_not_loop : coreProgram.loop fn_idx% «verify_tables» = false := by decide +kernel
 
 theorem vt_callOk : vtPre.all (callOk vtKidS) = true := by decide +kernel
 
@@ -73,7 +74,7 @@ theorem vtEvL_load_mem {d p : V} {off : ℕ} (h : Stmt.atom (.load d p off) ∈ 
 
 /-- **`verify_tables` as a flat function.** -/
 noncomputable def vtFlat : FlatFn where
-  name := "verify_tables"
+  name := fn_idx% «verify_tables»
   fn := vtFound.choose
   k := 21
   pre := vtPre
@@ -96,9 +97,9 @@ noncomputable def vtFlat : FlatFn where
   hpure := vt_kids_pure
 
 /-- The layout of the caller's words and `verify_tables`' buffers at `fp`. -/
-abbrev vtL (Lin : Layout) (sizes : List ℕ) (own : ℕ → List (List E)) (fs : String → ℕ) (fp : ℕ) :
+abbrev vtL (Lin : Layout) (sizes : List ℕ) (own : ℕ → List (List E)) (fs : FnId → ℕ) (fp : ℕ) :
     Layout :=
-  flatL "verify_tables" Lin sizes own fs fp
+  flatL fn_idx% «verify_tables» Lin sizes own fs fp
 
 end
 end LeanVM.Guest.B1.Tables

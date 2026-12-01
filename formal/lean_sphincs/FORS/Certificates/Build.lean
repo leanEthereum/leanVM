@@ -1,10 +1,9 @@
 module
 
-public import FORS.CoverBound.NearOption
+public import FORS.SmallBudget.SampleEvents
 public import FORS.SmallBudget.Closing
-public import FORS.LargeBudget.Covers
-public import FORS.CoverBound.MomentTable
-public import FORS.CoverBound.IntTables
+public import FORS.Scheme.RandomOracle
+public import FORS.SmallBudget.Contact.RevealRate
 
 @[expose] public section
 
@@ -97,7 +96,7 @@ section
 /-! **Certificates checked by construction.** `buildOpt` and `buildOptN` rebuild an option and a near
 certificate from their scalars, computing the leaf tables in integers: the numerators over `2^P` of
 the rounded-up bounds, from the numerators of the moment tables (`P1L`, `P2L`,
-`CoverBound/MomentTable.lean`; the near table reads `P1L` alone), made convex (`convexZ`), and the
+`Scheme/RandomOracle.lean`; the near table reads `P1L` alone), made convex (`convexZ`), and the
 Poisson mean of a table as one integer sum. Their outputs pass `checkOptF` and `checkOptN` by construction (`checkOptF_build`,
 `checkOptN_build`): the leaf tables are convex majorants of the bounds, the means and the bound are
 rounded up. A Poisson table rebuilt by `poisOf` passes the steps of `checkPT` by construction

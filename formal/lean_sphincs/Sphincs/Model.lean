@@ -1,6 +1,6 @@
 module
 
-public import FORS.Scheme.DigestView
+public import FORS.GraphView.Position
 public import Statement.LeanSphincs
 public import Common.WithHash
 import Common.SequenceFin
@@ -11,7 +11,7 @@ import Common.SequenceFin
 # The statement's leanSPHINCS and FORS's model: the maps and the verifier
 
 The proof of this project (`FORS`, leanVM's `formal/lean_sphincs` at `40f877dc`) is about
-`FORS.Scheme`, a model of leanSPHINCS generic in its shape (`FORS.Params`), the hash a random oracle
+`FORS.Scheme.RandomOracle`, a model of leanSPHINCS generic in its shape (`FORS.Params`), the hash a random oracle
 (`FORS.HashSpec`). At the deployed configuration, `.layered 26 3 8 24 10 1182000000` (`params`), its
 verifier, its queries answered by Keccak-256 over `π` (`schemeHashOverPermutation`), is the
 statement's (`simulateQ_verify`), through the maps of the keys and signatures. The two differ in
@@ -197,7 +197,7 @@ theorem simulateQ_oracleHash (input : FORS.HashInput) :
     schemeHashOverPermutation,
     keccak256OverPermutation, keccakHash, Functor.map_map]
   refine congrArg (· <$> _) (funext fun digest ↦ ?_)
-  simp only [digestBytesEquivBitVec_apply, LeanVM.Protocol.Digest.toBytes, Vector.toList]
+  simp only [digestBytesEquivBitVec_apply, LeanVM.Protocol.Digest256.toBytes, Vector.toList]
 
 /-! ### Binds
 

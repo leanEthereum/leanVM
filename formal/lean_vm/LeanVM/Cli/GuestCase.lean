@@ -63,7 +63,7 @@ def bytesR : R (List UInt8) := do
     let some lo := hexDigit? cs[2 * i + 1]! | throw s!"`{t}` is not bytes"
     return (16 * hi + lo).toUInt8
 
-def digestR : R Digest := do return digestOfBytes (← bytesR)
+def digestR : R Digest256 := do return digestOfBytes (← bytesR)
 
 def d128 : R (BitVec 128) := do return bitsLE 128 ((← bytesR).map (·.toNat))
 
@@ -74,7 +74,7 @@ def claimR : R ((BitVec 128 × BitVec 128) × BitVec 256) := do
   let m := (← bytesR).map (·.toNat)
   return ((bitsLE 128 (pk.take 16), bitsLE 128 (pk.drop 16)), bitsLE 256 m)
 
-def deferR : R DeferredBytecodeClaim := do
+def deferR : R BytecodeClaim := do
   expect "defer"
   return ⟨← many eR, ← eR⟩
 
@@ -143,7 +143,7 @@ def daR : R (Option (DaClaim × LeanVM.Da.MatrixWitness)) := do
 /-- A case. -/
 structure Case where
   name : String
-  seed : Digest
+  iv : Digest256
   logMemory : Nat
   publicInput : List E
   statement : NodeStatement
@@ -153,7 +153,7 @@ structure Case where
 def caseR : R Case := do
   expect "leanvm-guest-diff"; expect "5"
   expect "case"; let name ← tok
-  expect "seed"; let seed ← digestR
+  expect "iv"; let iv ← digestR
   expect "log_memory"; let logMemory ← nat
   expect "public_input"; let publicInput ← many eR
   expect "statement"; let statement ← statementR
@@ -178,7 +178,7 @@ def caseR : R Case := do
     let n ← tok
     return (n, ← many (many eR))
   expect "end"
-  return ⟨name, seed, logMemory, publicInput, statement, ⟨children, xmss, sphincs, da, hints⟩, streams⟩
+  return ⟨name, iv, logMemory, publicInput, statement, ⟨children, xmss, sphincs, da, hints⟩, streams⟩
 
 def readCase (path : System.FilePath) : IO Case := do
   let text ← IO.FS.readFile path

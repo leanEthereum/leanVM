@@ -1,16 +1,15 @@
-import LeanVM.Prover.Fast.Copy
+import LeanVM.Prover.Fast.Verifier
 import Statement.Prover.Prove
 
 /-!
 # The statement's prover, compiled with `E`'s word-level arithmetic
 
-The verifier's definitions (`Statement/LeanVmVerifier.lean`, `Statement/Verifier/`) and the prover's
-(`Statement/Prover/`) that multiply in `E`, or call one that does, copied (`Copy.lean`),
-callee-first: the verifier's first (its recursive ones, which the prover does not call in its hot
-loops, are left as they are), then the prover's in rounds, each round after the hand-written
-copies of the recursive definitions its callers wait for. A hand-written copy is the statement's
-text with `E`'s product as `mulE` and its own name for the recursive call, proved equal by
-induction and marked `@[csimp]`; the last round fails if a recursive definition is left
+The prover's definitions (`Statement/Prover/`) that multiply in `E`, or call one that does, copied
+(`Copy.lean`), callee-first, after the verifier's (`Verifier.lean`; its recursive ones, which the
+prover does not call in its hot loops, are left as they are): the prover's in rounds, each round
+after the hand-written copies of the recursive definitions its callers wait for. A hand-written copy
+is the statement's text with `E`'s product as `mulE` and its own name for the recursive call, proved
+equal by induction and marked `@[csimp]`; the last round fails if a recursive definition is left
 (`fast_copy_modules_complete`), so a prover that gains one fails the build here.
 
 `leanvm-prove` imports this module: its call of `LeanVM.Prover.prove` compiles as
@@ -18,8 +17,6 @@ induction and marked `@[csimp]`; the last round fails if a recursive definition 
 -/
 
 open LeanVM.Parameters LeanVM.Prover.Fast
-
-fast_copy_modules_final Statement.LeanVmVerifier Statement.Verifier
 
 fast_copy_modules Statement.Prover
 

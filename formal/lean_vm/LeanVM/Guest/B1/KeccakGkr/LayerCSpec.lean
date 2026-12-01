@@ -64,13 +64,16 @@ theorem layerSt_noGrind {first : ℕ} (hf : first < 2) :
 /-- The checker's count after the body. -/
 def layerN (first : ℕ) : ℕ := if first = 1 then 1887 else 2216
 
-theorem layer_chk {first : ℕ} (hf : first < 2) :
-    Fwd.chk 16 (layerT first) = some (layerN first) := by
+/-- The checker's count and the stores, in one evaluation of the body. -/
+private theorem layer_chk_stores {first : ℕ} (hf : first < 2) :
+    Fwd.chk 16 (layerT first) = some (layerN first) ∧ storesOf 16 (layerT first) = layerSt first := by
   interval_cases first <;> decide +kernel
 
-theorem layer_stores {first : ℕ} (hf : first < 2) :
-    storesOf 16 (layerT first) = layerSt first := by
-  interval_cases first <;> decide +kernel
+theorem layer_chk {first : ℕ} (hf : first < 2) : Fwd.chk 16 (layerT first) = some (layerN first) :=
+  (layer_chk_stores hf).1
+
+theorem layer_stores {first : ℕ} (hf : first < 2) : storesOf 16 (layerT first) = layerSt first :=
+  (layer_chk_stores hf).2
 
 /-- **The honest valuation of a layer.** -/
 noncomputable def layerσ (rd : Reader) (w : ℕ → E) (args : List E) (first : ℕ) : Val :=

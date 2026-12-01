@@ -13,7 +13,8 @@ public import LeanVM.Guest.B1.Whir.Split
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 public import LeanVM.Guest.B1.Tables.InterfaceP
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_sub` as a template
@@ -75,7 +76,7 @@ def vsAlloc (d n : ℕ) : Stmt := .atom (.hint (.alloc (.n d) n))
 def vsRange (x y t1 t2 k : ℕ) : Stmt := .atom (.rangeCheck (.n x) (.n y) (.n t1) (.n t2) (.n k))
 
 /-- A call on numbered values. -/
-def vsCall (f : String) (args rets : List ℕ) : Stmt := .call f (args.map .n) (rets.map .n)
+def vsCall (f : FnId) (args rets : List ℕ) : Stmt := .call f (args.map .n) (rets.map .n)
 
 /-- The values `b, …, b + n - 1`. -/
 def vsRun (b n : ℕ) : List V := (List.range n).map fun k ↦ .n (b + k)
@@ -103,7 +104,7 @@ def vsSqzT (capb o : ℕ) : List Stmt :=
 def vsHeadT : List Stmt :=
   [vsAlloc 6 159, vsConst 7 (word 1 0), vsConst 8 (word 0 0), vsConst 9 (word 0 0),
     vsConst 10 (word 0 0), vsConst 11 (word 0 0),
-    keccakA [.n (val% «verify_sub» "seed_0"), .n (val% «verify_sub» "seed_1"), .n (val% «verify_sub» "pi_0"), .n (val% «verify_sub» "pi_1"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]")]
+    keccakA [.n (val% «verify_sub» "iv_0"), .n (val% «verify_sub» "iv_1"), .n (val% «verify_sub» "pi_0"), .n (val% «verify_sub» "pi_1"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]")]
       (vsRun 12 13),
     vsAlloc 25 8192, .atom (.hint (.witness "stream" (.heap (.n (val% «verify_sub» "stream")) 0 8192))), vsAlloc 26 6]
 
@@ -120,9 +121,9 @@ def vsReadsT : List Stmt :=
 /-- The rate and the memory's log as `g`-powers, `dims_g`, `kb` in the frame and `kappa_base`
 . -/
 def vsSizesT : List Stmt :=
-  [vsCall "g_power_of_word" [61] [64], vsConst 65 (word 2 0), vsMul 64 66 65,
+  [vsCall fn_idx% «g_power_of_word» [61] [64], vsConst 65 (word 2 0), vsMul 64 66 65,
     vsConst 67 (word 8 0), vsRange 66 68 69 70 67, vsAlloc 71 7,
-    vsCall "g_power_of_word" [27] [72], vsConst 73 (word 1073741824 0),
+    vsCall fn_idx% «g_power_of_word» [27] [72], vsConst 73 (word 1073741824 0),
     vsRange 72 74 75 76 73, vsConst 77 (word 4294967296 0), vsConst 78 (word 2 0),
     vsMul 72 79 78, vsRange 79 80 81 82 77, vsLd 72 71 0,
     .atom (.hint (.witness "table_logs" (.heap (.n (val% «verify_sub» "dims_g")) 1 6))), vsAlloc 83 8,
@@ -143,7 +144,7 @@ def vsPushStep (b : ℕ) : List Stmt :=
 /-- The push blocks' total, the bus depth, `zeta`. -/
 def vsPushT : List Stmt :=
   (List.range 54).flatMap vsPushStep ⧺
-    [vsCall "log2_ceil_in_the_exponent__L0_L34" [252, 4] [253],
+    [vsCall fn_idx% «log2_ceil_in_the_exponent__L0_L34» [252, 4] [253],
       vsAlloc (val% «verify_sub» "zeta") 34]
 
 /-- The last four words absorbed, the root's two words read. -/
@@ -157,16 +158,16 @@ def vsGinv20 : E := word 14347465658197868555 0
 
 /-- The placement, the stack's log `g^m`, `size_sel = g^(m - 20)` below `g^10`. -/
 def vsPlaceT : List Stmt :=
-  [vsCall "certify_placement" [83, 4] [274, 275],
-    vsCall "log2_ceil_in_the_exponent__L16_L34" [274, 4] [276], vsConst 277 vsGinv20,
+  [vsCall fn_idx% «certify_placement» [83, 4] [274, 275],
+    vsCall fn_idx% «log2_ceil_in_the_exponent__L16_L34» [274, 4] [276], vsConst 277 vsGinv20,
     vsMul 278 276 277, vsConst 279 (word 1024 0), vsRange 278 280 281 282 279]
 
 /-- `squeeze_point_from`'s specializations for the stack logs `20 .. 30`. -/
-def vsSqpNames : List String :=
-  ["squeeze_point_from__L20", "squeeze_point_from__L21", "squeeze_point_from__L22",
-    "squeeze_point_from__L23", "squeeze_point_from__L24", "squeeze_point_from__L25",
-    "squeeze_point_from__L26", "squeeze_point_from__L27", "squeeze_point_from__L28",
-    "squeeze_point_from__L29", "squeeze_point_from__L30"]
+def vsSqpNames : List FnId :=
+  [fn_idx% «squeeze_point_from__L20», fn_idx% «squeeze_point_from__L21», fn_idx% «squeeze_point_from__L22»,
+    fn_idx% «squeeze_point_from__L23», fn_idx% «squeeze_point_from__L24», fn_idx% «squeeze_point_from__L25»,
+    fn_idx% «squeeze_point_from__L26», fn_idx% «squeeze_point_from__L27», fn_idx% «squeeze_point_from__L28»,
+    fn_idx% «squeeze_point_from__L29», fn_idx% «squeeze_point_from__L30»]
 
 /-- The out-of-domain sample: the root's two words and the grind's nonce in one permutation, the
 grind, the point at `ood_z` from its challenge, the value and the bus grind's nonce
@@ -180,18 +181,18 @@ def vsOodT : List Stmt :=
     .dispatch (.n (val% «verify_sub» "size_sel")) vsSqpNames [.n (val% «verify_sub» "nxt[8]@3"), .n (val% «verify_sub» "nxt[9]@3"), .n (val% «verify_sub» "nxt[10]@3"), .n (val% «verify_sub» "nxt[11]@3"), .n (val% «verify_sub» "nxt[12]@3"), .n (val% «verify_sub» "nxt[0]@3"), .n (val% «verify_sub» "ood_z")]
       (vsRun 356 5),
     vsAlloc 361 1, vsConst 362 (word 2048 0), vsMul 363 25 362,
-    vsCall "opening_message__L1_L1" [356, 357, 358, 359, 360, 363, 361]
+    vsCall fn_idx% «opening_message__L1_L1» [356, 357, 358, 359, 360, 363, 361]
       ((List.range 8).map (364 + ·))]
 
 /-- `INV_GEN^BUS_MIN_MU = g^-20`. -/
 def vsGinvBus : E := word 14347465658197868555 0
 
 /-- `bus_grind_check`'s specializations for `μ - 20 < 14`. -/
-def vsBgNames : List String :=
-  ["bus_grind_check__L0", "bus_grind_check__L1", "bus_grind_check__L2", "bus_grind_check__L3",
-    "bus_grind_check__L4", "bus_grind_check__L5", "bus_grind_check__L6", "bus_grind_check__L7",
-    "bus_grind_check__L8", "bus_grind_check__L9", "bus_grind_check__L10", "bus_grind_check__L11",
-    "bus_grind_check__L12", "bus_grind_check__L13"]
+def vsBgNames : List FnId :=
+  [fn_idx% «bus_grind_check__L0», fn_idx% «bus_grind_check__L1», fn_idx% «bus_grind_check__L2», fn_idx% «bus_grind_check__L3»,
+    fn_idx% «bus_grind_check__L4», fn_idx% «bus_grind_check__L5», fn_idx% «bus_grind_check__L6», fn_idx% «bus_grind_check__L7»,
+    fn_idx% «bus_grind_check__L8», fn_idx% «bus_grind_check__L9», fn_idx% «bus_grind_check__L10», fn_idx% «bus_grind_check__L11»,
+    fn_idx% «bus_grind_check__L12», fn_idx% «bus_grind_check__L13»]
 
 /-- The bus grind: `g^(μ - 20)` below `g^13`, its check dispatched on it. -/
 def vsBusGrindT : List Stmt :=
@@ -211,13 +212,13 @@ def vsFpwT : List Stmt :=
 /-- The bus's GKR, the tables, the Keccak reduction. -/
 def vsCallsT : List Stmt :=
   vsTabsT 595 596 ⧺
-  [vsCall "verify_bus_gkr" [590, 591, 592, 593, 594, 371, 253, 254, 596, 25] ((List.range 7).map (597 + ·)),
+  [vsCall fn_idx% «verify_bus_gkr» [590, 591, 592, 593, 594, 371, 253, 254, 596, 25] ((List.range 7).map (597 + ·)),
     vsAlloc 604 34, vsAlloc 605 4] ⧺ vsTabsT 606 607 ⧺
-  [vsCall "verify_tables" [597, 598, 599, 600, 601, 602, 0, 1, 254, 253, 71, 26, 4, 386, 582, 6,
+  [vsCall fn_idx% «verify_tables» [597, 598, 599, 600, 601, 602, 0, 1, 254, 253, 71, 26, 4, 386, 582, 6,
       604, 603, 607, 605, 25] ((List.range 10).map (608 + ·)),
     vsLd 618 71 6, vsAlloc 619 78, vsAlloc 620 64, vsConst 621 (word 3710851743744 0),
     vsMul 622 617 621] ⧺ vsTabsT 623 624 ⧺
-  [vsCall "verify_keccak" [608, 609, 610, 611, 612, 613, 618, 604, 622, 619, 620, 624, 25]
+  [vsCall fn_idx% «verify_keccak» [608, 609, 610, 611, 612, 613, 618, 604, 622, 619, 620, 624, 25]
       ((List.range 7).map (625 + ·))]
 
 /-- The value of the ring map's challenge `i`. -/
@@ -255,7 +256,7 @@ def vsCtabBlock (b : ℕ) : List Stmt :=
 /-- `c_table`, then `ring_switch_target`. -/
 def vsCtabT : List Stmt :=
   vsAlloc 919 64 :: (List.range 8).flatMap vsCtabBlock ⧺
-    [vsCall "ring_switch_target" [620, 918] [1432]]
+    [vsCall fn_idx% «ring_switch_target» [620, 918] [1432]]
 
 /-- The pooled claim of the `i`-th batched one: the output lanes' `105 .. 129` are left out. -/
 def vsKept (i : ℕ) : ℕ := if i < 105 then i else i + 25
@@ -284,10 +285,10 @@ def vsLamT : List Stmt :=
       vsMul 1986 1984 1985, vsAdd 1987 1983 1986]
 
 /-- `open_stacked`'s specializations, in dispatch order. -/
-def vsOpenNames : List String :=
-  ["open_stacked__L0", "open_stacked__L1", "open_stacked__L2", "open_stacked__L3",
-    "open_stacked__L4", "open_stacked__L5", "open_stacked__L6", "open_stacked__L7",
-    "open_stacked__L8", "open_stacked__L9", "open_stacked__L10"]
+def vsOpenNames : List FnId :=
+  [fn_idx% «open_stacked__L0», fn_idx% «open_stacked__L1», fn_idx% «open_stacked__L2», fn_idx% «open_stacked__L3»,
+    fn_idx% «open_stacked__L4», fn_idx% «open_stacked__L5», fn_idx% «open_stacked__L6», fn_idx% «open_stacked__L7»,
+    fn_idx% «open_stacked__L8», fn_idx% «open_stacked__L9», fn_idx% «open_stacked__L10»]
 
 /-- The dispatch to `open_stacked` on the stack's size `size_sel`, the rate `rate_sel` its first
 argument, the terminal, the deferred claim. -/
@@ -297,7 +298,7 @@ def vsTailT : List Stmt :=
       [.n (val% «verify_sub» "rate_sel"), .n (val% «verify_sub» "nxt[8]@36"), .n (val% «verify_sub» "nxt[9]@36"), .n (val% «verify_sub» "nxt[10]@36"), .n (val% «verify_sub» "nxt[11]@36"), .n (val% «verify_sub» "nxt[12]@36"), .n (val% «verify_sub» "target@136"), .n (val% «verify_sub» "x@9"), .n (val% «verify_sub» "x@10"), .n (val% «verify_sub» "sumcheck_target~2"),
         .n (val% «verify_sub» "sumcheck_target~4")]
       (vsRun 1992 5),
-    vsCall "check_opening_terminal" [4, 254, 604, 616, 253, 614, 72, 618, 83, 1433, 275, 619, 919,
+    vsCall fn_idx% «check_opening_terminal» [4, 254, 604, 616, 253, 614, 72, 618, 83, 1433, 275, 619, 919,
       1993, 1994, 1995, 1996, 1992, 355, 276] []] ⧺
   (List.range 19).flatMap (fun k ↦ [vsLd (1997 + k) 254 k, vsLd (1997 + k) 5 k]) ⧺
   (List.range 4).flatMap (fun k ↦ [vsLd (2016 + k) 605 k, vsLd (2016 + k) 5 (19 + k)]) ⧺

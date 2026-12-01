@@ -21,8 +21,8 @@ public import LeanVM.Facts.BytecodeShape
 
 The decoder `decodeWith W` reads, off a memory `L`:
 
-* the seed and the statement from `main`'s frame (`fp = 1`, the words of `main`'s places there,
-  `σ = Located.mainVal L`: `B1.Main.decSeed σ`, `B1.Main.decStmt σ L.read`);
+* the IV and the statement from `main`'s frame (`fp = 1`, the words of `main`'s certificate's
+  cells `σ = Check.valG L 1 (certOf 1)`: `B1.Main.decIv σ`, `B1.Main.decStmt σ L.read`);
 * the witness `W σ L.read (Located.frameV L)`: `main`'s witness as a function of its valuation, the
   memory and the frame map of the memory, which gives each call the valuation of its frame, the
   first frame of the memory at which the callee's code holds on the call's words
@@ -34,14 +34,14 @@ relation that unfolds along a frame map (`Located.MainSoundV`). B2 is the back e
 (`mainBodyL_of`).
 
 * `guest_knowledge_of`: every valid execution of the guest on a public input decodes to a
-  statement of that input's digest under the decoded seed, and a witness holding it (`NodeRelation`).
+  statement of that input's digest under the decoded IV, and a witness holding it (`NodeRelation`).
   B2 gives `main`'s body at its frame with every call located (`mainBodyL_of`); the located
   relation unfolds along the memory's frame map (`Located.unfoldsV_RL`), so B1 applies to it.
 * `decode_binds_of`: a consumer whose own statement `s₀` (its deferred claim of the bytecode's
   shape) has, under the
-  seed `iv`, the public input's digest learns that the decoded seed and statement are `iv` and
+  IV `iv`, the public input's digest learns that the decoded IV and statement are `iv` and
   `s₀`, or holds an explicit Keccak-256 collision (`collisionCandidates`).
-* `aggregate_knowledge_of`, `aggregate_sound_outer_of : MemoryAggregateSound guest (decodeWith W)`:
+* `aggregate_knowledge_of`, `aggregate_sound_outer_of : MemoryAggregateSound (decodeWith W)`:
   composed with knowledge soundness in the random-permutation model, in `LeanVM/Guest/EndRpm.lean`.
 
 **With B1's witnesses** (`decodeV piOf`): `W σ rd V = B1.Main.decWitV σ rd V piOf`, `main`'s
@@ -58,17 +58,17 @@ open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
-/-- **A decoder of memories**: from a memory, a seed, a statement and a witness. The statement's
+/-- **A decoder of memories**: from a memory, an IV, a statement and a witness. The statement's
 decoder is a cost-machine program (`GuestKnowledgeSoundness`, `Statement/LeanVmGuest.lean`); this is
-the proofs' form, which `LeanVM/Guest/DecoderProgram.lean` relates to it. -/
-abbrev MemoryDecoder : Type := ∀ {κ : ℕ}, MemoryImage κ → SeedStatementAndWitness
+the proofs' form, which `Ram/End/Decoder.lean` relates to it. -/
+abbrev MemoryDecoder : Type := ∀ {κ : ℕ}, MemoryImage κ → Decoding
 
 /-- **Knowledge soundness of the guest program, for a decoder of memories**: from the memory of
-every valid execution of `guest` on a public input, `decode` reads a seed, the node statement the
-input commits to under that seed, and a witness proving it (`ExplainsPublicInput`). -/
-def MemoryGuestKnowledge (guest : LeanIsaProgram) (decode : MemoryDecoder) : Prop :=
-  ∀ input (t : Execution guest), ValidExecution guest input t →
-    ExplainsPublicInput guest input (decode t.memory)
+every valid execution of the guest program on a public input, `decode` reads an IV, the node statement the
+input commits to under that IV, and a witness proving it (`ExplainsPublicInput`). -/
+def MemoryGuestKnowledge (decode : MemoryDecoder) : Prop :=
+  ∀ input (t : Execution Guest.guestProgram), ValidExecution Guest.guestProgram input t →
+    ExplainsPublicInput input (decode t.memory)
 
 end
 
@@ -83,13 +83,13 @@ open scoped ENNReal
 
 @[expose] public section
 
-/-- **The guest's decoder, for `main`'s witness function `W`**: the seed and the statement
+/-- **The guest's decoder, for `main`'s witness function `W`**: the IV and the statement
 `main`'s frame holds, and the witness `W` reads off `main`'s valuation, the memory and the
 memory's frame map. -/
 noncomputable def decodeWith (W : Val → Reader → FrameMap → NodeWitness) : MemoryDecoder :=
   fun {_} L ↦
-  let σ := Located.mainVal L
-  ⟨B1.Main.decSeed σ, B1.Main.decStmt σ L.read, W σ L.read (Located.frameV L)⟩
+  let σ := valG L 1 (certOf 1)
+  ⟨B1.Main.decIv σ, B1.Main.decStmt σ L.read, W σ L.read (Located.frameV L)⟩
 
 /-- **What the guest's soundness rests on**, for `main`'s witness function `W`: `main`'s soundness
 over any call relation that unfolds along a frame map (B1-f, B1-d, B1-b). -/
@@ -100,8 +100,8 @@ variable {W : Val → Reader → FrameMap → NodeWitness}
 
 /-- **Soundness of the deployed guest, its witness named**: every valid execution of the guest on
 a public input decodes, from its memory, to a statement of the input's digest under the decoded
-seed and a witness holding it. -/
-theorem guest_knowledge_of (h : SoundHyps W) : MemoryGuestKnowledge guestProgram (decodeWith W) := by
+IV and a witness holding it. -/
+theorem guest_knowledge_of (h : SoundHyps W) : MemoryGuestKnowledge (decodeWith W) := by
   intro input t hv
   obtain ⟨hb, h0, h1⟩ := mainBodyL_of hv
   have hm : MemOk t.memory.read :=
@@ -110,31 +110,31 @@ theorem guest_knowledge_of (h : SoundHyps W) : MemoryGuestKnowledge guestProgram
     (Located.rlg_le_rel t.memory) _ _ h0 h1 hb
 
 /-- **What a consumer learns**: a valid execution of the guest on the digest of its statement
-`s₀` under the seed `iv` (`s₀`'s deferred claim of the bytecode's shape: `bytecode`'s `23`
+`s₀` under the IV `iv` (`s₀`'s deferred claim of the bytecode's shape: `bytecode`'s `23`
 coordinates, which the outer verifier's check that it holds implies) decodes to
 `iv` and `s₀`, or its memory and `s₀` give a Keccak-256 collision among the explicit
 candidates. -/
 theorem decode_binds_of (h : SoundHyps W) {input : PublicInput} {t : Execution guestProgram}
-    (hv : ValidExecution guestProgram input t) {iv : Digest} {s₀ : NodeStatement}
+    (hv : ValidExecution guestProgram input t) {iv : Digest256} {s₀ : NodeStatement}
     (hs₀ : s₀.deferredClaim.HasBytecodeShape bytecode) (hpub : publicInputDigest input = statementDigest iv s₀) :
-    ((decodeWith W t.memory).seed = iv ∧ (decodeWith W t.memory).statement = s₀) ∨
-      HasCollision (collisionCandidates (decodeWith W t.memory).seed
-        (decodeWith W t.memory).statement iv s₀) := by
+    ((decodeWith W t.memory).iv = iv ∧ (decodeWith W t.memory).statement = s₀) ∨
+      ∃ p ∈ collisionCandidates (decodeWith W t.memory).iv
+        (decodeWith W t.memory).statement iv s₀, Collides p.1 p.2 := by
   obtain ⟨hd, hrel⟩ := guest_knowledge_of h input t hv
   exact decoded_binds hs₀ hrel.hasBytecodeShape hpub hd
 
-/-- **Soundness, the existential form**: a valid execution of the guest on `input` gives a seed
+/-- **Soundness, the existential form**: a valid execution of the guest on `input` gives an IV
 and a statement of the input's digest of the guest's shape that a witness holds (`NodeRelation`). -/
 theorem guest_sound_of (h : SoundHyps W) (input : PublicInput) (t : Execution guestProgram)
     (hv : ValidExecution guestProgram input t) :
-    ∃ seed s, statementDigest seed s = publicInputDigest input ∧ s.deferredClaim.HasBytecodeShape bytecode ∧
-      ∃ w, NodeRelation bytecode seed s w := by
+    ∃ iv s, statementDigest iv s = publicInputDigest input ∧ s.deferredClaim.HasBytecodeShape bytecode ∧
+      ∃ w, NodeRelation bytecode iv s w := by
   obtain ⟨hd, hrel⟩ := guest_knowledge_of h input t hv
   exact ⟨_, _, hd, hrel.hasBytecodeShape, _, hrel⟩
 
 /-! ## With B1's witnesses -/
 
-/-- **The guest's decoder, for the child proof `piOf`**: the seed and the statement off `main`'s
+/-- **The guest's decoder, for the child proof `piOf`**: the IV and the statement off `main`'s
 frame, the witness `B1.Main.decWitV` off `main`'s valuation, the memory and the memory's frame
 map. -/
 noncomputable def decodeV (piOf : Reader → Val → FrameMap → Protocol.Compile.Proof) :
@@ -148,20 +148,20 @@ theorem soundHyps_of_sub {piOf : Reader → Val → FrameMap → Protocol.Compil
     SoundHyps fun σ rd V ↦ B1.Main.decWitV σ rd V piOf :=
   B1.Main.main_sound_V_of_sub hv
 
-/-- **Soundness of the deployed guest, its witness named**, from `verify_sub`'s statement. -/
-theorem guest_knowledge_V {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof}
-    (hv : B1.Main.SubSoundW bytecode piOf) : MemoryGuestKnowledge guestProgram (decodeV piOf) :=
-  guest_knowledge_of (soundHyps_of_sub hv)
+/-- **Soundness of the deployed guest, its witness named**, from B2 and `verify_sub`'s statement. -/
+theorem guest_knowledge_V {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof} (hb2 : B2SoundL)
+    (hv : B1.Main.SubSoundW bytecode piOf) : MemoryGuestKnowledge (decodeV piOf) :=
+  guest_knowledge_of (soundHyps_of_sub hb2 hv)
 
 /-- **What a consumer learns**, from `verify_sub`'s statement. -/
 theorem decode_binds_V {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof}
     (hv : B1.Main.SubSoundW bytecode piOf) {input : PublicInput} {t : Execution guestProgram}
-    (hvt : ValidExecution guestProgram input t) {iv : Digest} {s₀ : NodeStatement}
+    (hvt : ValidExecution guestProgram input t) {iv : Digest256} {s₀ : NodeStatement}
     (hs₀ : s₀.deferredClaim.HasBytecodeShape bytecode) (hpub : publicInputDigest input = statementDigest iv s₀) :
-    ((decodeV piOf t.memory).seed = iv ∧ (decodeV piOf t.memory).statement = s₀) ∨
-      HasCollision (collisionCandidates (decodeV piOf t.memory).seed
-        (decodeV piOf t.memory).statement iv s₀) :=
-  decode_binds_of (soundHyps_of_sub hv) hvt hs₀ hpub
+    ((decodeV piOf t.memory).iv = iv ∧ (decodeV piOf t.memory).statement = s₀) ∨
+      ∃ p ∈ collisionCandidates (decodeV piOf t.memory).iv
+        (decodeV piOf t.memory).statement iv s₀, Collides p.1 p.2 :=
+  decode_binds_of (soundHyps_of_sub hb2 hv) hvt hs₀ hpub
 
 end
 end LeanVM.Guest.End

@@ -15,8 +15,8 @@ public import LeanVM.Compiler.ModedSound
 public import LeanVM.Prover.ExecuteSound
 public import LeanVM.Core.Memory.Moded
 public import LeanVM.Core.Memory.Regions
-public import LeanVM.Guest.Exact.Defs
-public import LeanVM.Guest.Memory.HonestX
+public import LeanVM.Core.Exact
+public import LeanVM.Core.Memory.HonestX
 
 /-!
 # The executor's completeness on the back end's programs
@@ -119,14 +119,14 @@ def DynBufsPow (P : Core.Program) (T : Tree) : Prop :=
 def prologueOps {κ₀ : ℕ} (W : World κ₀) (op : Opcode) : ℕ := if op = .setConstant then W.slots.size else 0
 
 /-- The re-chosen run at the temporaries `ν`. -/
-noncomputable abbrev reT {κ₀ : ℕ} (W : World κ₀) (T : Tree) (ν : ℕ → String → Val → V → E) :
+noncomputable abbrev reT {κ₀ : ℕ} (W : World κ₀) (T : Tree) (ν : ℕ → FnId → Val → V → E) :
     Tree :=
   T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)
 
 /-- The honest memory of the re-chosen run at `ν`, extended by the words `X`. -/
 noncomputable abbrev honestXT {κ₀ : ℕ} (W : World κ₀) (hdr : E × E) (T : Tree)
-    (ν : ℕ → String → Val → V → E) (X : List Write) : MemoryImage (logMem ((reT W T ν).total W.fsB)) :=
-  LeanVM.Guest.Memory.honestX W.core W.fsB W.hdrB W.cellsB hdr (reT W T ν) X
+    (ν : ℕ → FnId → Val → V → E) (X : List Write) : MemoryImage (logMem ((reT W T ν).total W.fsB)) :=
+  LeanVM.Core.Memory.honestX W.core W.fsB W.hdrB W.cellsB hdr (reT W T ν) X
 
 /-- **What the executor needs of the run beyond `program_complete_traced`**, for each choice `ν`
 of the temporaries: (a) moded, (d) its heap hint runs within the memory, (e) its dynamic `HeapBuf`
@@ -134,7 +134,7 @@ sizes powers of `g`, its budget within `maxSteps`; and words `X`, each at a word
 or header and the word of `M` (the memory the run is valid on) there, such that at each `ν` at
 which the honest memory extended by `X` is consistent the run is (b) exact on the extended memory
 and (c) its pops on it are the streams. -/
-structure ExecHyps {κ₀ : ℕ} (W : World κ₀) (keyed : String → Bool) (hdr : E × E) (T : Tree)
+structure ExecHyps {κ₀ : ℕ} (W : World κ₀) (keyed : FnId → Bool) (hdr : E × E) (T : Tree)
     (M : MemoryImage (logMem (T.total W.fsB))) (streams : List (String × List (List E))) : Prop where
   moded : ∀ ν, (reT W T ν).Moded W.core
   heapRuns : ∀ ν, HeapRunsIn W.core (reT W T ν) (2 ^ logMem (T.total W.fsB))
@@ -145,7 +145,7 @@ structure ExecHyps {κ₀ : ℕ} (W : World κ₀) (keyed : String → Bool) (hd
     LeanVM.Prover.Exec.maxSteps
   ext : ∃ X : List Write, (∀ q ∈ X, (∃ i, q.1 = addressOfIndex i ∧
       (T.Data W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop) i ∨ i < 2)) ∧ M.read q.1 = some q.2) ∧
-    ∀ ν (rd : Reader), LeanVM.Guest.Memory.HonestX W.core W.fsB W.hdrB W.cellsB hdr (reT W T ν) rd [] [] X →
+    ∀ ν (rd : Reader), LeanVM.Core.Memory.HonestX W.core W.fsB W.hdrB W.cellsB hdr (reT W T ν) rd [] [] X →
       (reT W T ν).Exact W.core (honestXT W hdr T ν X).read ∧
       StreamsOf ((reT W T ν).pops W.core (honestXT W hdr T ν X).read) streams
 
@@ -153,7 +153,7 @@ structure ExecHyps {κ₀ : ℕ} (W : World κ₀) (keyed : String → Bool) (hd
 `main`'s frame short of it. -/
 structure RunHyps {κ₀ : ℕ} (W : World κ₀) (hdr : E × E) (T : Tree)
     (M : MemoryImage (logMem (T.total W.fsB))) : Prop where
-  main : T.name = "main"
+  main : T.name = 1
   valid : T.Valid W.core M.read [] []
   bufs : T.BufsOk W.core
   placed : T.Placed W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop)
@@ -167,14 +167,14 @@ structure RunHyps {κ₀ : ℕ} (W : World κ₀) (hdr : E × E) (T : Tree)
   frame is a cell. -/
   total28 : T.total W.fsB < 2 ^ 28
   /-- `main`'s frame is not the whole memory (the executor needs a word past it). -/
-  frame : W.fsB "main" < 2 ^ logMem (T.total W.fsB)
+  frame : W.fsB 1 < 2 ^ logMem (T.total W.fsB)
 
 /-- **The executor's completeness on the back end's programs.** -/
 def ProgramExecCompleteStmt : Prop :=
   ∀ (p : List TracedFn) (a : Assembled), compileTraced p = .ok a →
     ∀ {κ₀ : ℕ} (W : World κ₀), W.p = withConstTable p →
     compileChecked W.p = .ok (W.fns, W.slots) → a.size = 2 ^ W.logSize →
-    ∀ (keyed : String → Bool) (hdr : E × E) (T : Tree) (M : MemoryImage (logMem (T.total W.fsB))),
+    ∀ (keyed : FnId → Bool) (hdr : E × E) (T : Tree) (M : MemoryImage (logMem (T.total W.fsB))),
       RunHyps W hdr T M →
     ∀ (streams : List (String × List (List E))), ExecHyps W keyed hdr T M streams →
     ∀ input : PublicInput, input.word0 = hdr.1 → input.word1 = hdr.2 →
@@ -286,10 +286,10 @@ def HintTableStmt : Prop :=
       LeanVM.Prover.Exec.Ctx.of (a.program W.logSize W.hl) (advOf a streams) = .ok C →
       (∀ i < W.slots.size, C.hints[i]? = some []) ∧
       ∀ tf ∈ W.p, ∀ pf, World.PlacedAs W tf pf →
-        ∃ l, hoistFn (((sigTable W.p)[tf.core.name]?).map (·.1) |>.getD 0) pf.fn = .ok l ∧
-          ∀ i (h : i < l.code.size), C.hints[W.ent tf.core.name + i]? =
+        ∃ l, hoistFn (((sigTable W.p)[tf.core.id]?).map (·.1) |>.getD 0) pf.fn = .ok l ∧
+          ∀ i (h : i < l.code.size), C.hints[W.ent tf.core.id + i]? =
             some (l.code[i].hints.map fun lh =>
-              execHint (resolveHint W.layout (W.layout.frame.getD tf.core.name 0) lh))
+              execHint (resolveHint W.layout (W.layout.frame.getD tf.core.id 0) lh))
 
 /-- The `HeapBuf` hints of a path, in order. -/
 def bufHints (es : List Ev) : List Core.Hint :=
@@ -301,12 +301,12 @@ mutual
 /-- **The iterations of a run of the loop helper `f`**: the instances of its chain that run, each
 of `f` and continued by its last callee (its closing call), the chain ending in a phantom of `f`
 (the untaken closing call); `none` for a tree that is no such chain. -/
-def chainLen (f : String) : Tree → Option ℕ
+def chainLen (f : FnId) : Tree → Option ℕ
   | .node f' _ _ kids => if f' = f then (chainLenLast f kids).map (· + 1) else none
   | .phantom f' _ => if f' = f then some 0 else none
 
 /-- `chainLen` of the last of a list of subtrees. -/
-def chainLenLast (f : String) : List Tree → Option ℕ
+def chainLenLast (f : FnId) : List Tree → Option ℕ
   | [] => none
   | [k] => chainLen f k
   | _ :: ks@(_ :: _) => chainLenLast f ks
@@ -316,7 +316,7 @@ end
 `fp`: a callee that is no loop helper for a call site with no loop count (`callRes`' `allocFrame`);
 for a loop count, a loop helper whose run `k` is a chain of `L` iterations (`chainLen`): a constant
 count `L + 1`, a bound in cell `cell` from `g^st` the word `g^(st + L)` there. -/
-def LoopRes (lp : String → Bool) (M : ℕ → E) (fp : ℕ) (cs : CallSite) (k : Tree) : Prop :=
+def LoopRes (lp : FnId → Bool) (M : ℕ → E) (fp : ℕ) (cs : CallSite) (k : Tree) : Prop :=
   match cs.loop with
   | none => lp cs.callee = false
   | some (.constant n) => lp cs.callee = true ∧ ∃ L, chainLen cs.callee k = some L ∧ L + 1 = n
@@ -334,12 +334,12 @@ frame and reserves the callee's block: a call site's loop count that of the call
 hypotheses (the frame family's). -/
 def ReserveStmt : Prop :=
   ∀ {κ₀ : ℕ} (W : World κ₀), compileChecked W.p = .ok (W.fns, W.slots) →
-    ∀ (hdr : E × E) (rd : Reader) (T : Tree), T.name = "main" →
+    ∀ (hdr : E × E) (rd : Reader) (T : Tree), T.name = 1 →
     HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [] →
-    ∀ L : MemoryImage (logMem (T.total W.fsB)), LeanVM.Guest.Memory.Covers W.core W.fsB W.hdrB W.cellsB hdr T L →
+    ∀ L : MemoryImage (logMem (T.total W.fsB)), LeanVM.Core.Memory.Covers W.core W.fsB W.hdrB W.cellsB hdr T L →
     logMem (T.total W.fsB) ≤ 28 →
     ∀ I ∈ honestInsts W.core W.fsB W.hdrB hdr T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
-    ∀ tf ∈ W.p, tf.core.name = f → ∀ pf, World.PlacedAs W tf pf →
+    ∀ tf ∈ W.p, tf.core.id = f → ∀ pf, World.PlacedAs W tf pf →
     ∀ es vs, walk σ tf.core.body = .ret es vs →
       (∀ (k : ℕ) (ch : Core.Hint) (rh : RHint) (n sz : ℕ), (bufHints es)[k]? = some ch →
         bufForB pf.locs (constPow tf.core.body) ch rh = true →
@@ -404,7 +404,7 @@ def TrackedRunStmt : Prop :=
   ∀ (p : List TracedFn) (a : Assembled), compileTraced p = .ok a →
     ∀ {κ₀ : ℕ} (W : World κ₀), W.p = withConstTable p →
     compileChecked W.p = .ok (W.fns, W.slots) → a.size = 2 ^ W.logSize →
-    ∀ (keyed : String → Bool) (hdr : E × E) (T : Tree) (M : MemoryImage (logMem (T.total W.fsB))),
+    ∀ (keyed : FnId → Bool) (hdr : E × E) (T : Tree) (M : MemoryImage (logMem (T.total W.fsB))),
       RunHyps W hdr T M →
     ∀ (streams : List (String × List (List E))), ExecHyps W keyed hdr T M streams →
       ∃ ν, ∃ L : MemoryImage (logMem ((reT W T ν).total W.fsB)), ∃ c,

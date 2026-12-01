@@ -56,7 +56,7 @@ theorem memRun_take {p : E} {cells : List E} (hr : ReadsAt rd p cells) {k : ℕ}
     (hk : k ≤ cells.length) : memRun rd p k = cells.take k := by
   rw [readsAt_memRun (readsAt_take' hr k), List.length_take, Nat.min_eq_left hk]
 
-theorem grpc_shapeF {j : ℕ} {f : String} {m c0 st0 ep : ℕ}
+theorem grpc_shapeF {j : ℕ} {f : FnId} {m c0 st0 ep : ℕ}
     (h : grpcOk (coreProgram.getD j default) f m c0 st0 ep = true) :
     loopShapeF (coreProgram.getD j default) f = true := by
   simp only [grpcOk, Bool.and_eq_true] at h
@@ -64,7 +64,7 @@ theorem grpc_shapeF {j : ℕ} {f : String} {m c0 st0 ep : ℕ}
 
 /-- **A frame from the chain's memory**: the states before and after `d` units of `68` cells
 (units `u` to `u + d`) give a frame loop's block (`grp_block`) at the counter `x`. -/
-theorem frame_block {j : ℕ} {f : String} {m c0 st0 ep nb d : ℕ}
+theorem frame_block {j : ℕ} {f : FnId} {m c0 st0 ep nb d : ℕ}
     (hok : grpOk (coreProgram.getD j default) f m c0 st0 ep = true)
     (hcok : grpcOk (coreProgram.getD j default) f m c0 st0 ep = true)
     (hnb : (grpSpec m c0 st0 (loopAtoms (coreProgram.getD j default))).nb = nb) (hep : ep ≠ 9)

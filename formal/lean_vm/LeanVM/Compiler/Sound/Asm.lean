@@ -139,9 +139,9 @@ theorem foldl_size (fns : List Lowered) (a : ℕ) :
   | cons f fs ih => simp [ih, Nat.add_assoc]
 
 /-- One step of `layout`'s fold. -/
-def layoutStep (x : SMap Nat × SMap Nat × Nat) (f : Lowered) :
-    SMap Nat × SMap Nat × Nat :=
-  (x.1.insert f.name x.2.2, x.2.1.insert f.name f.frameSize, x.2.2 + f.code.size)
+def layoutStep (x : FMap Nat × FMap Nat × Nat) (f : Lowered) :
+    FMap Nat × FMap Nat × Nat :=
+  (x.1.insert f.id x.2.2, x.2.1.insert f.id f.frameSize, x.2.2 + f.code.size)
 
 theorem layout_eq (fns : List Lowered) (tb : ℕ) :
     layout fns tb =
@@ -150,17 +150,17 @@ theorem layout_eq (fns : List Lowered) (tb : ℕ) :
           sentinel := nextPow2 (r.2.2 + 1) - 1, gpow := gpowTable (nextPow2 (r.2.2 + 1)) },
         nextPow2 (r.2.2 + 1))) := rfl
 
-theorem layout_fold : ∀ (fns : List Lowered) (e fr : SMap Nat) (pc : ℕ),
+theorem layout_fold : ∀ (fns : List Lowered) (e fr : FMap Nat) (pc : ℕ),
     (fns.foldl layoutStep (e, fr, pc)).2.2 = pc + totalSize fns ∧
-    (∀ n, n ∉ fns.map (·.name) →
+    (∀ n, n ∉ fns.map (·.id) →
       (fns.foldl layoutStep (e, fr, pc)).1[n]? = e[n]? ∧
         (fns.foldl layoutStep (e, fr, pc)).2.1[n]? = fr[n]?) ∧
-    (∀ pre f post, fns = pre ++ f :: post → f.name ∉ post.map (·.name) →
-      (fns.foldl layoutStep (e, fr, pc)).1[f.name]? = some (pc + totalSize pre) ∧
-        (fns.foldl layoutStep (e, fr, pc)).2.1[f.name]? = some f.frameSize)
+    (∀ pre f post, fns = pre ++ f :: post → f.id ∉ post.map (·.id) →
+      (fns.foldl layoutStep (e, fr, pc)).1[f.id]? = some (pc + totalSize pre) ∧
+        (fns.foldl layoutStep (e, fr, pc)).2.1[f.id]? = some f.frameSize)
   | [], e, fr, pc => by simp
   | g :: gs, e, fr, pc => by
-      obtain ⟨h1, h2, h3⟩ := layout_fold gs (e.insert g.name pc) (fr.insert g.name g.frameSize)
+      obtain ⟨h1, h2, h3⟩ := layout_fold gs (e.insert g.id pc) (fr.insert g.id g.frameSize)
         (pc + g.code.size)
       rw [List.foldl_cons]
       refine ⟨by rw [layoutStep, h1]; simp; omega, fun n hn => ?_, fun pre f post hsplit hf => ?_⟩
@@ -193,31 +193,31 @@ theorem layout_sentinel (fns : List Lowered) (tb : ℕ) :
     (layout fns tb).1.sentinel = (layout fns tb).2 - 1 := rfl
 
 theorem nodup_split {fns pre post : List Lowered} {f : Lowered}
-    (hnd : (fns.map (·.name)).Nodup) (hsplit : fns = pre ++ f :: post) :
-    f.name ∉ post.map (·.name) := by
+    (hnd : (fns.map (·.id)).Nodup) (hsplit : fns = pre ++ f :: post) :
+    f.id ∉ post.map (·.id) := by
   subst hsplit
   simp only [List.map_append, List.map_cons] at hnd
   exact (List.nodup_cons.mp (List.nodup_append.mp hnd).2.1).1
 
 /-- A function's entry in the layout is the sum of the lengths before it. -/
 theorem layout_entry {fns pre post : List Lowered} {f : Lowered} (tb : ℕ)
-    (hnd : (fns.map (·.name)).Nodup) (hsplit : fns = pre ++ f :: post) :
-    (layout fns tb).1.entry[f.name]? = some (totalSize pre) := by
+    (hnd : (fns.map (·.id)).Nodup) (hsplit : fns = pre ++ f :: post) :
+    (layout fns tb).1.entry[f.id]? = some (totalSize pre) := by
   have := ((layout_fold fns {} {} 0).2.2 pre f post hsplit (nodup_split hnd hsplit)).1
   rw [layout_eq]
   simpa using this
 
 /-- A function's frame size in the layout is its own. -/
 theorem layout_frame {fns pre post : List Lowered} {f : Lowered} (tb : ℕ)
-    (hnd : (fns.map (·.name)).Nodup) (hsplit : fns = pre ++ f :: post) :
-    (layout fns tb).1.frame[f.name]? = some f.frameSize := by
+    (hnd : (fns.map (·.id)).Nodup) (hsplit : fns = pre ++ f :: post) :
+    (layout fns tb).1.frame[f.id]? = some f.frameSize := by
   have := ((layout_fold fns {} {} 0).2.2 pre f post hsplit (nodup_split hnd hsplit)).2
   rw [layout_eq]
   simpa using this
 
-/-- **`Layout.Consecutive`**: with distinct names, every function's entry is the end of the one
+/-- **`Layout.Consecutive`**: with distinct indices, every function's entry is the end of the one
 before it. -/
-theorem layout_consecutive (fns : List Lowered) (tb : ℕ) (hnd : (fns.map (·.name)).Nodup) :
+theorem layout_consecutive (fns : List Lowered) (tb : ℕ) (hnd : (fns.map (·.id)).Nodup) :
     (layout fns tb).1.Consecutive fns := by
   intro pre f post hsplit
   rw [layout_entry tb hnd hsplit, foldl_size]
@@ -228,7 +228,7 @@ theorem layout_consecutive (fns : List Lowered) (tb : ℕ) (hnd : (fns.map (·.n
 /-- The resolved code of the functions laid out from `pc`. -/
 def resolvedFrom (l : Layout) : List Lowered → ℕ → List OffsetInstruction
   | [], _ => []
-  | f :: fs, pc => resolvedFn l (l.entry.getD f.name pc) f ++ resolvedFrom l fs (pc + f.code.size)
+  | f :: fs, pc => resolvedFn l (l.entry.getD f.id pc) f ++ resolvedFrom l fs (pc + f.code.size)
 
 /-- The functions' ranges laid out from `pc`. -/
 def rangesFrom : List Lowered → ℕ → List (String × ℕ × ℕ)
@@ -260,7 +260,7 @@ def asmStep (l : Layout)
     (f : Lowered) :
     Array OffsetInstruction × Array (Nat × List RHint) × Array (String × Nat × Nat) :=
   let r := f.code.foldl (init := (x.1, x.2.1)) fun y ins =>
-    (y.1.push (resolveOp l (l.entry.getD f.name x.1.size) f.frameSize ins.op),
+    (y.1.push (resolveOp l (l.entry.getD f.id x.1.size) f.frameSize ins.op),
       if ins.hints.isEmpty then y.2
       else y.2.push (y.1.size, ins.hints.map (resolveHint l f.frameSize)))
   (r.1, r.2, x.2.2.push (f.name, x.1.size, f.code.size))
@@ -268,7 +268,7 @@ def asmStep (l : Layout)
 theorem assembleAt_eq (l : Layout) (size : ℕ) (fns : List Lowered) :
     assembleAt l size fns =
       (let r := fns.foldl (asmStep l) (#[], #[], #[])
-       { size, code := r.1, hints := r.2.1, mainFrame := l.frame.getD "main" 0, fns := r.2.2 }) :=
+       { size, code := r.1, hints := r.2.1, mainFrame := l.frame.getD 1 0, fns := r.2.2 }) :=
   rfl
 
 theorem inner_fold (l : Layout) (pc0 S : ℕ) : ∀ (is : List LInstr)
@@ -285,7 +285,7 @@ theorem inner_fold (l : Layout) (pc0 S : ℕ) : ∀ (is : List LInstr)
 theorem asmStep_code (l : Layout)
     (x : Array OffsetInstruction × Array (Nat × List RHint) × Array (String × Nat × Nat))
     (f : Lowered) :
-    (asmStep l x f).1.toList = x.1.toList ++ resolvedFn l (l.entry.getD f.name x.1.size) f := by
+    (asmStep l x f).1.toList = x.1.toList ++ resolvedFn l (l.entry.getD f.id x.1.size) f := by
   simp only [asmStep, resolvedFn]
   rw [← Array.foldl_toList]
   exact inner_fold l _ _ _ _ _
@@ -375,7 +375,7 @@ theorem consecutive_ranges (a : Assembled) : ∀ (fns : List Lowered) (s : ℕ),
 /-- **The fetch lemma at a layout**: when the layout gives `f` its entry, the assembled program
 holds at `entry + i` the resolved instruction `i` of `f`. -/
 theorem assembleAt_fetch {l : Layout} {size : ℕ} {fns pre post : List Lowered} {f : Lowered}
-    (hsplit : fns = pre ++ f :: post) (hent : l.entry[f.name]? = some (totalSize pre))
+    (hsplit : fns = pre ++ f :: post) (hent : l.entry[f.id]? = some (totalSize pre))
     {logSize : ℕ} (hl : logSize ≤ maxLogBytecode) (hfit : totalSize fns ≤ 2 ^ logSize) {i : ℕ}
     (hi : i < f.code.size) :
     (Guest.assemble (assembleAt l size fns).toFunctions logSize hl).fetch
@@ -390,7 +390,7 @@ theorem assembleAt_fetch {l : Layout} {size : ℕ} {fns pre post : List Lowered}
   have hcons : consecutive 0 a.toFunctions (totalSize fns) = true := by
     rw [toFunctions_eq, hfns]
     simpa using consecutive_ranges a fns 0
-  have hgetD : l.entry.getD f.name (totalSize pre) = totalSize pre := by
+  have hgetD : l.entry.getD f.id (totalSize pre) = totalSize pre := by
     rw [KMap.getD_eq_getD_getElem?, hent]
     rfl
   have hcode : (a.code.extract (totalSize pre) (totalSize pre + f.code.size)).toList =
@@ -447,7 +447,7 @@ assembled program, as the statement's `LeanVM.Guest.assemble` reads it, holds at
 the resolved instruction `i` of each function, and every function ends before the halting
 slot. -/
 theorem assemble_fetch {fns : List Lowered} {slots : Array KVal} {pre post : List Lowered}
-    {f : Lowered} (hnd : ((withTables fns slots).1.map (·.name)).Nodup)
+    {f : Lowered} (hnd : ((withTables fns slots).1.map (·.id)).Nodup)
     (hsplit : (withTables fns slots).1 = pre ++ f :: post) {logSize : ℕ}
     (hl : logSize ≤ maxLogBytecode) (hsize : (assemble fns slots).size = 2 ^ logSize) :
     (∀ i (hi : i < f.code.size),

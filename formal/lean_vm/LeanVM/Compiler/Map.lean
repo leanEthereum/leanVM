@@ -23,7 +23,7 @@ linear), and comparing two strings decodes both.
   `@[csimp]`). `set` keeps its result evaluated (`seq`), the kernel sharing no evaluation between
   the copies of a term.
 * `NMap α` (keys `ℕ`), `PMap α` (keys `ℕ × ℕ`, a trie of tries), and the bucketed `VMap α` (keys
-  `Core.V`, by `vKey`) and `SMap α` (keys `String`, by `nameKey`): a bucket holds the keys of
+  `Core.V`, by `vKey`) and `FMap α` (keys `FnId`, each its own number): a bucket holds the keys of
   one number, the last inserted first.
 * `Rev α`: a sequence built at its end, as a reversed list with its length.
 
@@ -405,15 +405,11 @@ instance : Keyed V := ⟨vKey⟩
 /-- The places of values, by `vKey`. -/
 abbrev VMap (α : Type) := KMap V α
 
-/-- A name's number: its bytes folded modulo a prime past `2^20`. Names of one number share a
-bucket. -/
-def nameKey (s : String) : ℕ :=
-  s.toByteArray.data.toList.foldl (fun n b => (n * 257 + b.toNat) % 1048583) 0
+/-- A function's number: itself. -/
+instance : Keyed FnId := ⟨fun f => f⟩
 
-instance : Keyed String := ⟨nameKey⟩
-
-/-- A map keyed by names. -/
-abbrev SMap (α : Type) := KMap String α
+/-- A map keyed by functions. -/
+abbrev FMap (α : Type) := KMap FnId α
 
 /-! ## Sequences built at their end -/
 

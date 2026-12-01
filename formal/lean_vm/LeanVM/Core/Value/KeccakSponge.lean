@@ -582,7 +582,7 @@ theorem keccak_whole {cells : List E} {pre : List UInt8} {n B : ℕ} {I O : ℕ 
   · simp [h]
   · simp [h]
 
-/-- **The Fiat-Shamir seed** (`keccak_cells([seed_0, seed_1, pi_0, pi_1], sp, final=0)` in
+/-- **The Fiat-Shamir seed** (`keccak_cells([iv_0, iv_1, pi_0, pi_1], sp, final=0)` in
 `verify_sub`): one block of the digests' cells, zero-extended, is
 `keccakF (Compile.seedInput iv pi)`. -/
 theorem absorbChunks_seed (iv pi : Digest) :

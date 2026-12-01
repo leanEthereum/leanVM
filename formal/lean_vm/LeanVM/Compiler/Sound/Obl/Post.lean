@@ -62,12 +62,12 @@ end Reach
 variable {R : Nat → Reader → E → Prop} {T : Tab} {κ : ℕ} {L : MemoryImage κ}
 
 /-- **Calls of the located relation of depth `n` meet their callees' postconditions.** -/
-theorem post_locN (hT : PowsOk T) (hκ : κ ≤ 32) {P : Program} {vf : String → K → Val}
-    {A : String → K → List E → List E → Prop}
-    (hP : ∀ fn ∈ P, (T.sig fn.name).post ≠ [] → chkFn T fn = true)
+theorem post_locN (hT : PowsOk T) (hκ : κ ≤ 32) {P : Program} {vf : FnId → K → Val}
+    {A : FnId → K → List E → List E → Prop}
+    (hP : ∀ fn ∈ P, (T.sig fn.id).post ≠ [] → chkFn T fn = true)
     (hA : ∀ f fp a r, A f fp a r → SigPre R L.read (T.sig f) a)
     (hxp : ∀ f a r, P.Rel L.read f a r → XPost R L.read (T.sig f) (a ++ r)) :
-    ∀ (n : Nat) (f : String) (a r : List E), P.locN L.read vf A n f a r →
+    ∀ (n : Nat) (f : FnId) (a r : List E), P.locN L.read vf A n f a r →
       SigPost (T.sig f) (a ++ r)
   | 0, _, _, _, h => h.elim
   | n + 1, f, a, r, ⟨fn, fp, hf, hAf, hp, hb⟩ => by
@@ -75,7 +75,7 @@ theorem post_locN (hT : PowsOk T) (hκ : κ ≤ 32) {P : Program} {vf : String �
       · intro p hp'
         rw [hpost] at hp'
         exact absurd hp' List.not_mem_nil
-      have hname : fn.name = f := by
+      have hname : fn.id = f := by
         have := List.find?_some hf
         simpa using this
       have hchk := hP fn (List.mem_of_find?_eq_some hf) (by rwa [hname])
@@ -93,11 +93,11 @@ theorem post_locN (hT : PowsOk T) (hκ : κ ≤ 32) {P : Program} {vf : String �
 
 /-- **Calls of the located relation meet their callees' postconditions**, those the analysis
 checks and, from the unlocated relation, the relations `xpost` says. -/
-theorem post_relL (hT : PowsOk T) (hκ : κ ≤ 32) {P : Program} {vf : String → K → Val}
-    {A : String → K → List E → List E → Prop}
-    (hP : ∀ fn ∈ P, (T.sig fn.name).post ≠ [] → chkFn T fn = true)
+theorem post_relL (hT : PowsOk T) (hκ : κ ≤ 32) {P : Program} {vf : FnId → K → Val}
+    {A : FnId → K → List E → List E → Prop}
+    (hP : ∀ fn ∈ P, (T.sig fn.id).post ≠ [] → chkFn T fn = true)
     (hA : ∀ f fp a r, A f fp a r → SigPre R L.read (T.sig f) a)
-    (hxp : ∀ f a r, P.Rel L.read f a r → XPost R L.read (T.sig f) (a ++ r)) (f : String)
+    (hxp : ∀ f a r, P.Rel L.read f a r → XPost R L.read (T.sig f) (a ++ r)) (f : FnId)
     (a r : List E) (h : P.RelL L.read vf A f a r) :
     SigPost (T.sig f) (a ++ r) ∧ XPost R L.read (T.sig f) (a ++ r) :=
   let ⟨n, hn⟩ := h

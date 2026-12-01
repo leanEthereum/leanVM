@@ -18,10 +18,9 @@ public import LeanVM.Compiler.LoopCheck
 
 `compileChecked p` is `lowerProgram p` when every function of `p` passes `fnCheck`, and an error
 naming the first function that does not and the check it fails otherwise. The checks are the
-components of `Complete.FnConds`: scoped (`scopedB`), no direct self call (`noSelfCallB`), a loop
-helper exactly when named one (`isLoopName`), the temporaries of its placement apart
-(`tmpsApartB`, at every placement of its name), and a name shorter than 256 bytes, so that no
-function is named a phantom's tail key (`Memory.tailKey`); and, besides `FnConds`, moded
+components of `Complete.FnConds`: scoped (`scopedB`), no direct self call (`noSelfCallB`), the
+temporaries of its placement apart (`tmpsApartB`, at every placement of its index), and an index
+below 2048, so that no function has a phantom's tail key (`Memory.tailKey`); and, besides `FnConds`, moded
 (`modedB`, `Compiler/Moded.lean`): its instructions read frame cells written by then, its loads of
 values not yet known tied to their core loads; and of the loop shape (`loopFnB`, `loopB`,
 `Compiler/LoopCheck.lean`, for the program's loop table): a loop helper has main's loop shape and
@@ -51,19 +50,17 @@ open LeanVM.Guest LeanVM.Core
 if it passes them, else the function and the first check it fails. -/
 def fnCheck (lps : Loops) (pls : List Placed) (tf : TracedFn) : Option String :=
   if !Complete.scopedB tf then
-    some s!"{tf.core.name}: not scoped ({match Complete.scopedE tf with | .error e => e | .ok _ => ""})"
-  else if !Complete.noSelfCallB tf then some s!"{tf.core.name}: calls itself"
-  else if isLoopName tf.core.name != tf.core.loop then
-    some s!"{tf.core.name}: a loop helper by its name but not by its source, or the converse"
-  else if !(pls.all fun pf => pf.fn.name != tf.core.name || Complete.tmpsApartB tf pf) then
-    some s!"{tf.core.name}: its placement's temporaries are not apart"
-  else if !Nat.blt tf.core.name.utf8ByteSize 256 then
-    some s!"{tf.core.name}: a name of 256 bytes or more"
-  else if !(pls.all fun pf => pf.fn.name != tf.core.name || modedB tf pf) then
-    some s!"{tf.core.name}: not moded"
+    some s!"{tf.name}: not scoped ({match Complete.scopedE tf with | .error e => e | .ok _ => ""})"
+  else if !Complete.noSelfCallB tf then some s!"{tf.name}: calls itself"
+  else if !(pls.all fun pf => pf.fn.id != tf.core.id || Complete.tmpsApartB tf pf) then
+    some s!"{tf.name}: its placement's temporaries are not apart"
+  else if !Nat.blt tf.core.id 2048 then
+    some s!"{tf.name}: an index of 2048 or more"
+  else if !(pls.all fun pf => pf.fn.id != tf.core.id || modedB tf pf) then
+    some s!"{tf.name}: not moded"
   else if !(Complete.loopFnB lps tf &&
-      pls.all fun pf => pf.fn.name != tf.core.name || Complete.loopB lps tf pf) then
-    some s!"{tf.core.name}: not of the loop shape, or a loop count not its callee's run"
+      pls.all fun pf => pf.fn.id != tf.core.id || Complete.loopB lps tf pf) then
+    some s!"{tf.name}: not of the loop shape, or a loop count not its callee's run"
   else none
 
 /-- **The checked back end**: the labelled code and the jump table slots of `lowerProgram`, if
@@ -84,12 +81,11 @@ def compileChecked (p : List TracedFn) : Except String (List Lowered × Array KV
 
 theorem fnCheck_none {lps : Loops} {pls : List Placed} {tf : TracedFn} (h : fnCheck lps pls tf = none) :
     Complete.scopedB tf = true ∧ Complete.noSelfCallB tf = true ∧
-      isLoopName tf.core.name = tf.core.loop ∧
-      (∀ pf ∈ pls, pf.fn.name = tf.core.name → Complete.tmpsApartB tf pf = true) ∧
-      tf.core.name.utf8ByteSize < 256 ∧
-      (∀ pf ∈ pls, pf.fn.name = tf.core.name → modedB tf pf = true) ∧
+      (∀ pf ∈ pls, pf.fn.id = tf.core.id → Complete.tmpsApartB tf pf = true) ∧
+      tf.core.id < 2048 ∧
+      (∀ pf ∈ pls, pf.fn.id = tf.core.id → modedB tf pf = true) ∧
       (Complete.loopFnB lps tf = true ∧
-        ∀ pf ∈ pls, pf.fn.name = tf.core.name → Complete.loopB lps tf pf = true) := by
+        ∀ pf ∈ pls, pf.fn.id = tf.core.id → Complete.loopB lps tf pf = true) := by
   unfold fnCheck at h
   split at h
   · exact absurd h (by simp)
@@ -103,16 +99,14 @@ theorem fnCheck_none {lps : Loops} {pls : List Placed} {tf : TracedFn} (h : fnCh
   · exact absurd h (by simp)
   split at h
   · exact absurd h (by simp)
-  split at h
-  · exact absurd h (by simp)
-  rename_i h1 h2 h3 h4 h5 h6 h7
-  simp only [Bool.not_eq_true', Bool.not_eq_false, bne_iff_ne, ne_eq, not_not] at h1 h2 h3
+  rename_i h1 h2 h4 h5 h6 h7
+  simp only [Bool.not_eq_true', Bool.not_eq_false] at h1 h2
   simp only [Bool.not_eq_true', Bool.not_eq_false, List.all_eq_true, Bool.or_eq_true,
     bne_iff_ne, ne_eq] at h4 h6
   simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true, List.all_eq_true,
     Bool.or_eq_true, bne_iff_ne, ne_eq] at h7
   simp only [Bool.not_eq_true', Bool.not_eq_false, Nat.blt_eq] at h5
-  refine ⟨h1, h2, h3, fun pf hpf hn => ?_, h5, fun pf hpf hn => ?_, h7.1, fun pf hpf hn => ?_⟩
+  refine ⟨h1, h2, fun pf hpf hn => ?_, h5, fun pf hpf hn => ?_, h7.1, fun pf hpf hn => ?_⟩
   · rcases h4 pf hpf with h | h
     · exact absurd hn h
     · exact h
@@ -145,9 +139,9 @@ theorem compileChecked_ok {p : List TracedFn} {r : List Lowered × Array KVal}
   cases h
   refine ⟨hl, fun W hW tf htf => ?_⟩
   subst hW
-  obtain ⟨hs, hn, hlp, ht, hsh, -, -⟩ := fnCheck_none (List.findSome?_eq_none_iff.mp hf tf htf)
+  obtain ⟨hs, hn, ht, hsh, -, -⟩ := fnCheck_none (List.findSome?_eq_none_iff.mp hf tf htf)
   have hpl : W.placed = pls := by simp [World.placed, hpp]
-  exact ⟨hs, hn, hlp, fun pf hpa => ht pf (hpl ▸ hpa.1) hpa.2, hsh⟩
+  exact ⟨hs, hn, fun pf hpa => ht pf (hpl ▸ hpa.1) hpa.2, hsh⟩
 
 /-- **The checked back end's functions are moded**: every placement of every function passes
 `modedB`. -/
@@ -168,7 +162,7 @@ theorem compileChecked_moded {p : List TracedFn} {r : List Lowered × Array KVal
   · exact absurd h (by simp)
   intro κ₀ W hW tf htf pf hpa
   subst hW
-  obtain ⟨-, -, -, -, -, hm, -⟩ := fnCheck_none (List.findSome?_eq_none_iff.mp hf tf htf)
+  obtain ⟨-, -, -, -, hm, -⟩ := fnCheck_none (List.findSome?_eq_none_iff.mp hf tf htf)
   have hpl : W.placed = pls := by simp [World.placed, hpp]
   exact hm pf (hpl ▸ hpa.1) hpa.2
 
@@ -192,7 +186,7 @@ theorem compileChecked_loop {p : List TracedFn} {r : List Lowered × Array KVal}
   · exact absurd h (by simp)
   intro κ₀ W hW tf htf
   subst hW
-  obtain ⟨-, -, -, -, -, -, hf1, hl⟩ := fnCheck_none (List.findSome?_eq_none_iff.mp hf tf htf)
+  obtain ⟨-, -, -, -, -, hf1, hl⟩ := fnCheck_none (List.findSome?_eq_none_iff.mp hf tf htf)
   have hpl : W.placed = pls := by simp [World.placed, hpp]
   exact ⟨hf1, fun pf hpa => hl pf (hpl ▸ hpa.1) hpa.2⟩
 
@@ -220,34 +214,34 @@ theorem compileChecked_slots {p : List TracedFn} {r : List Lowered × Array KVal
   exact List.all_eq_true.mp ht pf (hpl ▸ hpa.1)
 
 theorem fnCheck_none_of {lps : Loops} {pls : List Placed} {tf : TracedFn} (hs : Complete.scopedB tf = true)
-    (hn : Complete.noSelfCallB tf = true) (hlp : isLoopName tf.core.name = tf.core.loop)
-    (ht : ∀ pf ∈ pls, pf.fn.name = tf.core.name → Complete.tmpsApartB tf pf = true)
-    (hsh : tf.core.name.utf8ByteSize < 256)
-    (hm : ∀ pf ∈ pls, pf.fn.name = tf.core.name → modedB tf pf = true)
+    (hn : Complete.noSelfCallB tf = true)
+    (ht : ∀ pf ∈ pls, pf.fn.id = tf.core.id → Complete.tmpsApartB tf pf = true)
+    (hsh : tf.core.id < 2048)
+    (hm : ∀ pf ∈ pls, pf.fn.id = tf.core.id → modedB tf pf = true)
     (hF : Complete.loopFnB lps tf = true)
-    (hL : ∀ pf ∈ pls, pf.fn.name = tf.core.name → Complete.loopB lps tf pf = true) :
+    (hL : ∀ pf ∈ pls, pf.fn.id = tf.core.id → Complete.loopB lps tf pf = true) :
     fnCheck lps pls tf = none := by
-  have ha : (pls.all fun pf => pf.fn.name != tf.core.name || Complete.tmpsApartB tf pf) = true := by
+  have ha : (pls.all fun pf => pf.fn.id != tf.core.id || Complete.tmpsApartB tf pf) = true := by
     rw [List.all_eq_true]
     intro pf hpf
-    by_cases h : pf.fn.name = tf.core.name
+    by_cases h : pf.fn.id = tf.core.id
     · simp [ht pf hpf h]
     · simp [h]
-  have hb : Nat.blt tf.core.name.utf8ByteSize 256 = true := Nat.blt_eq.mpr hsh
-  have hmb : (pls.all fun pf => pf.fn.name != tf.core.name || modedB tf pf) = true := by
+  have hb : Nat.blt tf.core.id 2048 = true := Nat.blt_eq.mpr hsh
+  have hmb : (pls.all fun pf => pf.fn.id != tf.core.id || modedB tf pf) = true := by
     rw [List.all_eq_true]
     intro pf hpf
-    by_cases h : pf.fn.name = tf.core.name
+    by_cases h : pf.fn.id = tf.core.id
     · simp [hm pf hpf h]
     · simp [h]
-  have hlb : (pls.all fun pf => pf.fn.name != tf.core.name || Complete.loopB lps tf pf) = true := by
+  have hlb : (pls.all fun pf => pf.fn.id != tf.core.id || Complete.loopB lps tf pf) = true := by
     rw [List.all_eq_true]
     intro pf hpf
-    by_cases h : pf.fn.name = tf.core.name
+    by_cases h : pf.fn.id = tf.core.id
     · simp [hL pf hpf h]
     · simp [h]
   unfold fnCheck
-  rw [hs, hn, hlp, ha, hb, hmb, hF, hlb]
+  rw [hs, hn, ha, hb, hmb, hF, hlb]
   simp
 
 /-- **The checked back end accepts exactly** the programs `lowerProgram` compiles whose every
@@ -273,8 +267,8 @@ theorem compileChecked_of {κ₀ : ℕ} (W : World κ₀) {r : List Lowered × A
     rw [List.findSome?_eq_none_iff]
     intro tf htf
     have c := hC tf htf
-    exact fnCheck_none_of c.isScoped c.noSelf c.loopNamed (fun pf hpf hn => c.tmps pf ⟨hpf, hn⟩)
-      c.short (fun pf hpf hn => hM tf htf pf ⟨hpf, hn⟩) (hF tf htf)
+    exact fnCheck_none_of c.isScoped c.noSelf (fun pf hpf hn => c.tmps pf ⟨hpf, hn⟩)
+      c.small (fun pf hpf hn => hM tf htf pf ⟨hpf, hn⟩) (hF tf htf)
       fun pf hpf hn => hL tf htf pf ⟨hpf, hn⟩
   simp only [compileChecked, hl, hpp, hf, List.all_eq_true.mpr hT, ↓reduceIte]
 

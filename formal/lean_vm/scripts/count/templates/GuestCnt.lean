@@ -23,8 +23,8 @@ open LeanVM.Parameters LeanVM.Semantics Core Memory Core.Memory
 /-- `Deployed.xmssArmC` at function `j`, by `Opcode`'s index. -/
 def cntArmJ (j : ℕ) : Vec := if j = @XJ@ then @ARMS@ else []
 
-/-- Function `j`'s frame weights, if certified, are its `pathMax` and arms, `pm` its path maxima. -/
-def cntOmOk (j : ℕ) (pm : List ℕ) : Bool :=
+/-- Function `j`'s frame weights, if certified, are its `pathMax` and arms, `pl` its plumbing. -/
+noncomputable def cntOmOk (j : ℕ) (pl : B2C.Plumb) : Bool :=
   match Data.cntT.find j with
   | some q => Vec.le q.2 (Vec.add pm (cntArmJ j)) && Vec.le (Vec.add pm (cntArmJ j)) q.2
   | none => true
@@ -35,30 +35,22 @@ theorem cnt_pmax_length : Deployed.Data.pmax.length = coreProgram.length + 1 := 
   rw [coreProgram_length]; decide +kernel
 
 theorem cnt_name_xmss {j : ℕ} (hj : j < coreProgram.length) :
-    coreProgram[j].name = "@XN@" ↔ j = @XJ@ := by
-  have hx : (coreProgram[@XJ@]?).map Fn.name = some "@XN@" := by decide +kernel
-  constructor
-  · intro h
-    have := coreIdx_getElem hj
-    rw [h, coreIdx_of_name hx] at this
-    exact this.symm
-  · rintro rfl
-    rw [List.getElem?_eq_getElem hj] at hx
-    simpa using hx
+    coreProgram[j].id = @XN@ ↔ j = @XJ@ := by
+  rw [coreProgram_getElem_id hj]
+  omega
 
 theorem cnt_idxOf {j : ℕ} (hj : j < coreProgram.length) :
-    Deployed.idxOf coreProgram[j].name = some (j + 1) := by
-  unfold Deployed.idxOf
-  rw [Deployed.indexOf?_getElem hj]
-  rfl
+    B2C.idxOf coreProgram[j].id = some (j + 1) := by
+  rw [coreProgram_getElem_id hj]
+  exact B2C.idxOf_of_lt (by omega) (by have := B2C.coreProgram_length_succ; omega)
 
 /-- **The family's frame weights are `Deployed.ωArm Deployed.xmssArmC`** where it certifies. -/
 theorem cntOm_eq {j : ℕ} (hj : j < coreProgram.length) (hc : Data.cntJ j ≠ .none) (op : Opcode) :
-    Deployed.ωArm Deployed.xmssArmC op coreProgram[j].name = (Data.cntOmJ j).getD (Deployed.opIdx op) 0 := by
-  have hl : 1 + j < Deployed.Data.pmax.length := by rw [cnt_pmax_length]; omega
-  have hp : (Deployed.Data.pmax.drop 1)[j]? = some (Deployed.pmaxOf (j + 1)) := by
-    rw [List.getElem?_drop, Deployed.pmaxOf, List.getD_eq_getElem?_getD, Nat.add_comm 1 j,
-      List.getElem?_eq_getElem (by omega : j + 1 < Deployed.Data.pmax.length)]
+    B2C.ωArm B2C.xmssArmC op coreProgram[j].id = (Data.cntOmJ j).getD (B2C.opIdx op) 0 := by
+  have hl : 1 + j < Data.plumbs.length := by rw [cnt_plumbs_length]; omega
+  have hp : (Data.plumbs.drop 1)[j]? = some (B2C.plumbOf (j + 1)) := by
+    rw [List.getElem?_drop, B2C.plumbOf, cnt_nth, Nat.add_comm 1 j,
+      List.getElem?_eq_getElem (by omega : j + 1 < Data.plumbs.length)]
     rfl
   have hw := walkOk_get cntOm_walk hp
   rw [Nat.zero_add] at hw
@@ -75,16 +67,16 @@ theorem cntOm_eq {j : ℕ} (hj : j < coreProgram.length) (hc : Data.cntJ j ≠ .
     · subst hx
       simp only [(cnt_name_xmss hj).mpr rfl, ↓reduceIte]
       cases op <;> rfl
-    · have hn : ¬ coreProgram[j].name = "@XN@" := fun h => hx ((cnt_name_xmss hj).mp h)
+    · have hn : ¬ coreProgram[j].id = @XN@ := fun h => hx ((cnt_name_xmss hj).mp h)
       simp [hn, cntArmJ, hx]
 
-/-- The certificates counting `op`'s instructions, by name. -/
-noncomputable def cntCert (op : Opcode) (g : String) : Cert := (Data.cntJ (coreIdx g)).proj (Deployed.opIdx op)
+/-- The certificates counting `op`'s instructions, by function. -/
+noncomputable def cntCert (op : Opcode) (g : FnId) : Cert := (Data.cntJ (coreIdx g)).proj (B2C.opIdx op)
 
 /-- The certificates counting `op`'s instructions, by core index. -/
 noncomputable def cntCertJ (op : Opcode) (j : ℕ) : Cert := (Data.cntJ j).proj (Deployed.opIdx op)
 
-theorem cntCert_idx {op : Opcode} {j : ℕ} {g : String} (h : (coreProgram[j]?).map Fn.name = some g) :
+theorem cntCert_idx {op : Opcode} {j : ℕ} {g : FnId} (h : (coreProgram[j]?).map Fn.id = some g) :
     cntCert op g = cntCertJ op j := by
   rw [cntCert, coreIdx_of_name h]; rfl
 
@@ -93,20 +85,20 @@ theorem cnt_checked (op : Opcode) : Checked coreProgram false (cntCert op) (Depl
   checked_of_chkV cnt_all (Deployed.opIdx op) fun _ hj hc => cntOm_eq hj hc op
 
 /-- A function with a constant certificate counting `op`'s instructions. -/
-theorem cnt_weightLe {op : Opcode} {f : String} {B : ℕ} {ks : List (V × ℕ)}
+theorem cnt_weightLe {op : Opcode} {f : FnId} {B : ℕ} {ks : List (V × ℕ)}
     (hcf : cntCert op f = .stat [] ⟨B, []⟩ ks) :
     WeightLe coreProgram (Deployed.ωArm Deployed.xmssArmC op) f fun _ => B :=
   weightLe_of_stat (cnt_checked op) hcf
 
 /-- A function with a certificate counting `op`'s instructions, under its preconditions. -/
-theorem cnt_weight_le_of_stat {op : Opcode} {f : String} {pre : List (ℕ × ℕ)} {b : Aff}
+theorem cnt_weight_le_of_stat {op : Opcode} {f : FnId} {pre : List (ℕ × ℕ)} {b : Aff}
     {ks : List (V × ℕ)} (hcf : cntCert op f = .stat pre b ks) {rd : Reader} {t : Tree} {args rets : List E}
     (hn : t.name = f) (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram)
     (hpre : ArgsPre pre args) : t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ b.eval args :=
   weight_le_of_stat (cnt_checked op) hcf hn hv hb hpre
 
 /-- A loop helper's `op` instructions, from `g^a` to `g^e`. -/
-theorem cnt_weight_le_of_loop {op : Opcode} {f : String} {endc : Option ℕ} {pre : List (ℕ × ℕ)}
+theorem cnt_weight_le_of_loop {op : Opcode} {f : FnId} {endc : Option ℕ} {pre : List (ℕ × ℕ)}
     {b : Aff} {ks : List (V × ℕ)} (hcf : cntCert op f = .loop endc pre b ks) {rd : Reader} {t : Tree}
     {args rets : List E} (hn : t.name = f) (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) {a e : ℕ} (ha : args.getD 0 0 = ofK (addressOfIndex a))

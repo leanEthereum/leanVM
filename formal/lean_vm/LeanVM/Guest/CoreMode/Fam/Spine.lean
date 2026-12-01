@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.HintsCheck
+public import LeanVM.Core.Memory.HintsCheck
 public import LeanVM.Core.Memory
 public import LeanVM.Core.Memory.Placed
 

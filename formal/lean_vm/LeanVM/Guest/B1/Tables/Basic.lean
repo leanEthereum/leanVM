@@ -9,7 +9,8 @@
 module
 
 public import LeanVM.Guest.B1.Tables.Base
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.KernelList
+import LeanVM.Core.StmtsAppend
 
 /-!
 # B1 of the bus and the tables: machinery
@@ -35,7 +36,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- A function whose body is `pre ++ [ret vs]`, `pre` without `ret`: its relation is some
 valuation of its parameters satisfying `pre` and returning `vs`. -/
-theorem tb_rel_pre {P : Core.Program} {rd : Reader} {f : String} {fn : Fn} (hf : P.find? f = some fn)
+theorem tb_rel_pre {P : Core.Program} {rd : Reader} {f : FnId} {fn : Fn} (hf : P.find? f = some fn)
     {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs])
     (hnr : Stmt.noRetList pre = true) (args rets : List E) :
     P.Rel rd f args rets ↔
@@ -90,21 +91,43 @@ theorem tbReadsAt_cons {rd : Reader} {p w : E} {ws : List E} :
 /-! ## Dropping from a flattened list -/
 
 /-- `ls.flatten.drop n` with the lists' lengths `lens` given (`dropFlatL_eq`): the kernel passes a
-list by comparing `n` with its length, a number, instead of dropping its elements one by one. -/
-def dropFlatL {α : Type} : List ℕ → List (List α) → ℕ → List α
+list by comparing `n` with its length, a number, instead of dropping its elements one by one, and
+drops within a list by the recursor (`dropR`). -/
+noncomputable def dropFlatL {α : Type} : List ℕ → List (List α) → ℕ → List α
   | len :: lens, l :: ls, n =>
-    bif Nat.blt n len then l.drop n ++ ls.flatten else dropFlatL lens ls (n - len)
+    bif Nat.blt n len then B2C.dropR l n ++ ls.flatten else dropFlatL lens ls (n - len)
   | _, _, _ => []
 
 theorem dropFlatL_eq {α : Type} :
     ∀ (ls : List (List α)) (n : ℕ), dropFlatL (ls.map List.length) ls n = ls.flatten.drop n
   | [], _ => by simp [dropFlatL]
   | l :: ls, n => by
-    simp only [List.map_cons, dropFlatL, List.flatten_cons, List.drop_append]
+    simp only [List.map_cons, dropFlatL, B2C.dropR_eq, List.flatten_cons, List.drop_append]
     by_cases h : n < l.length
     · simp [Nat.blt_eq.mpr h, Nat.sub_eq_zero_of_le h.le]
     · rw [Nat.not_lt] at h
       simp [Nat.blt_eq, Nat.not_lt.mpr h, dropFlatL_eq ls, List.drop_eq_nil_of_le h]
+
+/-- `(gs.map List.flatten).flatten.drop n` with each group's length and its lists' lengths given
+(`dropFlat2_eq`): the kernel passes whole groups, then whole lists, by their lengths. -/
+noncomputable def dropFlat2 {α : Type} : List ℕ → List (List ℕ) → List (List (List α)) → ℕ → List α
+  | len :: lens, bl :: bls, g :: gs, n =>
+    bif Nat.blt n len then dropFlatL bl g n ++ (gs.map List.flatten).flatten else dropFlat2 lens bls gs (n - len)
+  | _, _, _, _ => []
+
+theorem dropFlat2_eq {α : Type} : ∀ (gs : List (List (List α))) (n : ℕ),
+    dropFlat2 (gs.map fun g ↦ g.flatten.length) (gs.map fun g ↦ g.map List.length) gs n =
+      (gs.map List.flatten).flatten.drop n
+  | [], _ => by simp [dropFlat2]
+  | g :: gs, n => by
+    show (bif Nat.blt n g.flatten.length then dropFlatL (g.map List.length) g n ++
+      (gs.map List.flatten).flatten else dropFlat2 _ _ gs (n - g.flatten.length)) = _
+    rw [dropFlatL_eq, List.map_cons, List.flatten_cons, List.drop_append]
+    by_cases h : n < g.flatten.length
+    · rw [Nat.blt_eq.mpr h, Bool.cond_true, Nat.sub_eq_zero_of_le h.le, List.drop_zero]
+    · rw [show Nat.blt n g.flatten.length = false from
+          Bool.eq_false_iff.mpr fun h' ↦ h (Nat.blt_eq.mp h'), Bool.cond_false, dropFlat2_eq gs,
+        List.drop_eq_nil_of_le (Nat.le_of_not_lt h), List.nil_append]
 
 /-! ## Reading a body by position -/
 
@@ -156,7 +179,7 @@ theorem tb_holds_atom {pre : List Stmt} (hnr : Stmt.noRetList pre = true)
 
 /-- One call of a body without `ret` holds. -/
 theorem tb_holds_call {pre : List Stmt} (hnr : Stmt.noRetList pre = true)
-    (h : Stmt.HoldsList C rd σ pre True kret) (n : ℕ) (f : String) (args rets : List V)
+    (h : Stmt.HoldsList C rd σ pre True kret) (n : ℕ) (f : FnId) (args rets : List V)
     (heq : stmtsEqb [.call f args rets] ((pre.drop n).take 1) = true) :
     C f (args.map σ) (rets.map σ) := by
   have := tb_holds_slice hnr h n [.call f args rets] heq
@@ -164,7 +187,7 @@ theorem tb_holds_call {pre : List Stmt} (hnr : Stmt.noRetList pre = true)
 
 /-- One conditional call of a body without `ret` holds. -/
 theorem tb_holds_callIf {pre : List Stmt} (hnr : Stmt.noRetList pre = true)
-    (h : Stmt.HoldsList C rd σ pre True kret) (n : ℕ) (c : V) (f : String) (args : List V)
+    (h : Stmt.HoldsList C rd σ pre True kret) (n : ℕ) (c : V) (f : FnId) (args : List V)
     (heq : stmtsEqb [.callIf c f args] ((pre.drop n).take 1) = true) :
     IsInK (σ c) ∧ (σ c ≠ 0 → C f (args.map σ) []) := by
   have := tb_holds_slice hnr h n [.callIf c f args] heq
@@ -173,7 +196,7 @@ theorem tb_holds_callIf {pre : List Stmt} (hnr : Stmt.noRetList pre = true)
 
 /-- One fused `match` of calls of a body without `ret` holds. -/
 theorem tb_holds_dispatch {pre : List Stmt} (hnr : Stmt.noRetList pre = true)
-    (h : Stmt.HoldsList C rd σ pre True kret) (n : ℕ) (x : V) (fs : List String)
+    (h : Stmt.HoldsList C rd σ pre True kret) (n : ℕ) (x : V) (fs : List FnId)
     (args rets : List V)
     (heq : stmtsEqb [.dispatch x fs args rets] ((pre.drop n).take 1) = true) :
     ∃ (j : ℕ) (h : j < fs.length), σ x = ofK (Parameters.addressOfIndex j) ∧
@@ -265,7 +288,7 @@ end Blocks
 /-- **A `mul_range` loop, soundness**: if `f`'s relation at depth `d + 1` gives its body's meaning
 `B x` and the next call, then `f` holding at `g^k` gives `N = g^m` for some `m > k` and `B` at every
 `g^j`, `k ≤ j < m`. -/
-theorem tb_loop_sound {P : Core.Program} {rd : Reader} {f : String} {ps : List E} {N : E}
+theorem tb_loop_sound {P : Core.Program} {rd : Reader} {f : FnId} {ps : List E} {N : E}
     {B : E → Prop}
     (hstep : ∀ d x, P.relN rd (d + 1) f (x :: ps) [] →
       B x ∧ (x * gen + N ≠ 0 → P.relN rd d f (x * gen :: ps) []))

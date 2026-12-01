@@ -65,7 +65,7 @@ theorem opsIn_chain {h : List LHint} {join lx entry one sfp pos : ℕ} {firsts :
 theorem fills_stage1 {h : List LHint} {join lx entry one sfp first pos : ℕ} {firsts : List ℕ}
     {bs : List (List PStmt)} {stages : List (List (List PStmt))}
     (hF : FillsIn Γ Ag pos [PStmt.chain h join lx entry one sfp (first :: firsts) (bs :: stages)])
-    {f : String} {k i : ℕ} (hm : (k, KVal.at f i) ∈ armsFills f first bs 0 (pos + 3)) :
+    {f : FnId} {k i : ℕ} (hm : (k, KVal.at f i) ∈ armsFills f first bs 0 (pos + 3)) :
     ∀ σ' Ψ kh κ (L : MemoryImage κ), Ag σ' Ψ kh κ L →
       L.read (addressOfIndex (Γ.l.tablesBase + k)) = some (Γ.tgt i) :=
   hF f k i (by
@@ -465,7 +465,7 @@ theorem chainHead_match (hnew : PlaceNew ctx) (hok : OpOK Γ I Ag cl) (hI : I.Ok
         L.read (addressOfIndex (Γ.l.tablesBase + (st₃.tables.len + j))) =
           some (fwd I.hdr ⟨patchT I Ψ σ', kh⟩ (n + 1)) := fun κ L hL => by
       rw [hfe]
-      have := armsFills_mem "" st₃.tables.len bs 0 (pos + 3) j hjb
+      have := armsFills_mem 0 st₃.tables.len bs 0 (pos + 3) j hjb
       simp only [Nat.zero_add] at this
       exact fills_stage1 hFl this σ' Ψ kh κ L hL
     exact ⟨set_hw hr hn0 hfj, slot_hw hr (lt_trans hxlt hn0) hn1 hfx hsl1,
@@ -719,7 +719,7 @@ end Head
 
 /-- **A body's blocks entered by an open chain** (owed: `openW_of`, CplFramePrims4). -/
 def OpenBody : Prop := AtBody fun W tf pf fp hdr σ es kfps =>
-  OpenW (Γ := World.cplSite W tf.core.name)
+  OpenW (Γ := World.cplSite W tf.core.id)
     (Ag := agK W tf pf fp hdr es kfps (instK W tf pf fp hdr σ es kfps)) (cl := calls es)
     (ctx := ctxOf (loopTable W.p) (sigTable W.p) tf) (I := instK W tf pf fp hdr σ es kfps)
     (InBody tf.core.body)

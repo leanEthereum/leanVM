@@ -25,15 +25,15 @@ open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
 
 @[expose] public section
 
-variable (fs : String → ℕ) (cert : String → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- `main`'s honest oracle at `fp`. -/
-abbrev hm : MainIn := (hData seed s w).toIn fs fp
+abbrev hm : MainIn := (hData iv s w).toIn fs fp
 
 /-- **`main`'s honest words at `fp`**: its buffers, then `exponent_tables`' table. -/
 abbrev hLmain : B1.Main.Layout :=
-  bufL (fp + fs "main") (mSizes (hData seed s w)) (hOwn seed s w) ++ etL (hData seed s w) fs fp
+  bufL (fp + fs fn_idx% «main») (mSizes (hData iv s w)) (hOwn iv s w) ++ etL (hData iv s w) fs fp
 
 end
 end LeanVM.Guest.B1.Main

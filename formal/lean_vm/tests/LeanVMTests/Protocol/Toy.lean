@@ -24,7 +24,7 @@ on every row, slot 0 its constant domain separator, and one boundary block pulls
 column 0 is `[1, 1]` in some order; column 1 is a count column; there is no Keccak region and no derived column;
 the degree bound is 2.
 `M3Holds` on it is decided by evaluation, and each of its clauses can be made to fail alone
-(`tests/LeanVMTests/Protocol/Spine.lean`).
+(`tests/LeanVMTests/Protocol/TableSumcheck.lean`).
 -/
 
 namespace LeanVMTests.Protocol.Toy

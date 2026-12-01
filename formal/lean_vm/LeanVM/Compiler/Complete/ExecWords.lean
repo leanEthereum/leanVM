@@ -104,8 +104,8 @@ theorem dest_run {d : Dest} {bd : BitsDest} {len : ℕ} (hU : U ≤ maxCells)
 
 /-! ## Streams -/
 
-theorem mem_of_lookup {β : Type} {s : String} {v : β} :
-    ∀ {l : List (String × β)}, l.lookup s = some v → (s, v) ∈ l
+theorem mem_of_lookup {α β : Type} [BEq α] [LawfulBEq α] {s : α} {v : β} :
+    ∀ {l : List (α × β)}, l.lookup s = some v → (s, v) ∈ l
   | [], h => by simp [List.lookup] at h
   | (k, b) :: l, h => by
     unfold List.lookup at h

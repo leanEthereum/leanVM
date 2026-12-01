@@ -31,25 +31,25 @@ def dvSizes (_r L : ℕ) : List ℕ := [4 * 2 ^ L]
 
 /-- **`da_pad`'s words bound** at the gap `g`: its frame, its loop's `g` iterations and phantom
 frame (its frame alone when it does not run). -/
-def padB (fs SK : String → ℕ) (g : ℕ) : ℕ :=
-  fs "da_pad" + (if g ≠ 0 then g * iterK fs SK name% «da_pad_loop0» + fs name% «da_pad_loop0» else
-    fs name% «da_pad_loop0»)
+def padB (fs SK : FnId → ℕ) (g : ℕ) : ℕ :=
+  fs fn_idx% «da_pad» + (if g ≠ 0 then g * iterK fs SK fn_idx% «da_pad_loop0» + fs fn_idx% «da_pad_loop0» else
+    fs fn_idx% «da_pad_loop0»)
 
 /-- `da_verify`'s callees' bounds, in call order. -/
-def dvKBs (fs SB SK : String → ℕ) (r L : ℕ) : List ℕ :=
-  [fs "da_padding", SB "da_vector", SB "da_weights",
-    r * iterK fs SK name% «da_verify_loop0» + fs name% «da_verify_loop0», padB fs SK (2 ^ L - r),
+def dvKBs (fs SB SK : FnId → ℕ) (r L : ℕ) : List ℕ :=
+  [fs fn_idx% «da_padding», SB fn_idx% «da_vector», SB fn_idx% «da_weights»,
+    r * iterK fs SK fn_idx% «da_verify_loop0» + fs fn_idx% «da_verify_loop0», padB fs SK (2 ^ L - r),
     SB (daLevelsName L)]
 
 /-- **`da_verify`'s callees' words bound**: their total as `kidsBoundL` counts it. -/
-def dvKB (fs SB SK : String → ℕ) (r L : ℕ) : ℕ :=
-  fs "da_padding" + (SB "da_vector" + (SB "da_weights" +
-    ((r * iterK fs SK name% «da_verify_loop0» + fs name% «da_verify_loop0») +
+def dvKB (fs SB SK : FnId → ℕ) (r L : ℕ) : ℕ :=
+  fs fn_idx% «da_padding» + (SB fn_idx% «da_vector» + (SB fn_idx% «da_weights» +
+    ((r * iterK fs SK fn_idx% «da_verify_loop0» + fs fn_idx% «da_verify_loop0») +
       (padB fs SK (2 ^ L - r) + SB (daLevelsName L)))))
 
 /-- **`da_verify`'s words bound** on `r` blobs padded to `2^L`. -/
-def dvB (fs SB SK : String → ℕ) (r L : ℕ) : ℕ :=
-  fs "da_verify" + (dvSizes r L).sum + dvKB fs SB SK r L
+def dvB (fs SB SK : FnId → ℕ) (r L : ℕ) : ℕ :=
+  fs fn_idx% «da_verify» + (dvSizes r L).sum + dvKB fs SB SK r L
 
 end
 end LeanVM.Guest.B1.Da

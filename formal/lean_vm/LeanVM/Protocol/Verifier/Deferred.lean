@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Facts.Verifier
+public import LeanVM.Protocol.Verifier.ClaimHolds
 public import LeanVM.Protocol.Verifier.Claims
 import LeanVM.Protocol.Compile.Prog
 import LeanVM.Protocol.WithHash
@@ -138,7 +139,7 @@ end VerifierProgram
 
 section Run
 
-variable (H : Bytes → Id Digest) (F : KeccakState → Id KeccakState)
+variable (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState)
 
 /-- A refining program's successful run is the refined program's. -/
 theorem run_of_le {α : Type} {p q : VerifierProgram α} (hpq : VerifierProgram.Le p q) :
@@ -247,7 +248,7 @@ theorem readSizes_bytecode {bytecode : List K} {x : Layout × ℕ}
   · next o ho =>
     rw [VerifierProgram.returns_ret h]
     have hb := (sizesOf_spec ho).layout
-    unfold buildLayout at hb
+    unfold buildLayout minLogMem maxLogMem at hb
     split at hb
     · simp at hb
     · split at hb
@@ -268,7 +269,7 @@ theorem verifyBusBalance_le {ev ev' : List K → List E → E → VerifierProgra
 
 /-- **The verifier's run refines with its evaluations.** -/
 theorem verifyExecution_le {ev ev' : List K → List E → E → VerifierProgram Unit} {bytecode : List K}
-    (hev : Evaluations.Le bytecode ev ev') (publicInput : Digest) :
+    (hev : Evaluations.Le bytecode ev ev') (publicInput : Digest256) :
     VerifierProgram.Le (verifyExecutionClaims ev bytecode publicInput) (verifyExecutionClaims ev' bytecode publicInput) := by
   unfold verifyExecutionClaims
   refine (VerifierProgram.Le.refl _).bind_of fun x hx ↦ ?_
@@ -280,7 +281,7 @@ theorem verifyExecution_le {ev ev' : List K → List E → E → VerifierProgram
 /-- **The deferring verifier, its claims true, is the deployed verifier**: a proof the deferring
 verifier accepts under the deployed IV, with a true claim of the bytecode,
 the deployed verifier accepts. -/
-theorem verify_of_verifyDeferred {bytecode : List K} {publicInput : Digest} {c : BytecodeClaim}
+theorem verify_of_verifyDeferred {bytecode : List K} {publicInput : Digest256} {c : BytecodeClaim}
     {π : Proof} (hc : c.Holds bytecode)
     (h : verifyDeferred bytecode (fiatShamirIv bytecode) publicInput c π = true) :
     verify bytecode publicInput π = true := by

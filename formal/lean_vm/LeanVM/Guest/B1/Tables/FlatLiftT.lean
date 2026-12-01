@@ -7,8 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.FlatLift
-public import LeanVM.Guest.B1.Main.KidsT
-public import LeanVM.Guest.Budget.LiftB
+public import Statement.LeanDa
 
 /-!
 # Flat functions, placed, by a tree of honest shape
@@ -38,10 +37,10 @@ theorem flatCalls_length (pre : List Stmt) (σ : Val) :
   | cons s ss ih =>
     cases s <;> simp [List.filterMap_cons, List.filter_cons, Stmt.callSF, Main.Stmt.callS, callB, ih]
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- The callees' words, call by call: an entered call's bound, another's tail. -/
-def callsBound (fs : String → ℕ) : List Call → List ℕ → ℕ
+def callsBound (fs : FnId → ℕ) : List Call → List ℕ → ℕ
   | c :: cs, Bs => (if c.taken then Bs.headD 0 else fs (tailKey c.f)) + callsBound fs cs Bs.tail
   | [], _ => 0
 
@@ -53,7 +52,7 @@ theorem kidsBoundL_map {σS : Val} {L : Layout} :
     rfl
 
 /-- The tails of a body's conditional calls (the only calls a walk may skip). -/
-def ifFrames (fs : String → ℕ) (pre : List Stmt) : ℕ :=
+def ifFrames (fs : FnId → ℕ) (pre : List Stmt) : ℕ :=
   (pre.filterMap fun s ↦ match s with
     | .callIf _ f _ => some (fs (tailKey f))
     | _ => none).sum
@@ -105,7 +104,7 @@ theorem kidsDTB_of_getElem {κ : ℕ} {σS : Val} {L : Layout} :
 
 /-- `completeAtDTB_of_relIn` with the callee's words bounded on the memories it runs on only:
 defined below `2^κ` and holding `Lin` (its tree is built on `lowLin rd1 κ Lin`). -/
-theorem completeAtDTB_of_relIn_on {S : List String} (hS : coreProgram.PureIn S) {g : String}
+theorem completeAtDTB_of_relIn_on {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
     (hg : g ∈ S) {κ : ℕ} {Lin : Layout} {args rets : List E} {B : ℕ}
     (hB : ∀ rd, LowDef κ rd → MemL rd Lin → ∀ (t : Tree) (rets' : List E), t.name = g →
       t.Valid coreProgram rd args rets' → t.BufsOk coreProgram → t.total fs ≤ B)

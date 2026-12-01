@@ -135,7 +135,7 @@ def streamPad (stream : List E) : List E :=
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- **The stream buffer's words**: the segments, then the padding. -/
 theorem stream_eq (hbl : bytecode.length = 2 ^ 23) : vsStreamW c.proof.stream =

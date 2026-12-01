@@ -27,10 +27,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 /-! ## The slots a function fills are its own instructions -/
 
 /-- A slot filled with an instruction of the function `f`. -/
-def FillOf (f : String) (x : Fill) : Prop := ∃ i, x.2 = .at f i
+def FillOf (f : FnId) (x : Fill) : Prop := ∃ i, x.2 = .at f i
 
 mutual
-theorem stmtFills_of (f : String) : ∀ (s : PStmt) (pos : Nat), ∀ x ∈ stmtFills f s pos, FillOf f x
+theorem stmtFills_of (f : FnId) : ∀ (s : PStmt) (pos : Nat), ∀ x ∈ stmtFills f s pos, FillOf f x
   | .ite _ _ _ _ zero hasElse _ _ nonzero, pos, x, hx => by
       simp only [stmtFills, List.mem_append] at hx
       rcases hx with hx | hx
@@ -46,7 +46,7 @@ theorem stmtFills_of (f : String) : ∀ (s : PStmt) (pos : Nat), ∀ x ∈ stmtF
   | .ret _ _, _, x, hx => by simp [stmtFills] at hx
   | .halt _ _ _, _, x, hx => by simp [stmtFills] at hx
 
-theorem blockFills_of (f : String) : ∀ (b : List PStmt) (pos : Nat), ∀ x ∈ blockFills f b pos,
+theorem blockFills_of (f : FnId) : ∀ (b : List PStmt) (pos : Nat), ∀ x ∈ blockFills f b pos,
     FillOf f x
   | [], _, x, hx => by simp [blockFills] at hx
   | s :: ss, pos, x, hx => by
@@ -55,7 +55,7 @@ theorem blockFills_of (f : String) : ∀ (b : List PStmt) (pos : Nat), ∀ x ∈
       · exact stmtFills_of f s pos x hx
       · exact blockFills_of f ss _ x hx
 
-theorem armsFills_of (f : String) (first : Nat) : ∀ (as : List (List PStmt)) (j pos : Nat),
+theorem armsFills_of (f : FnId) (first : Nat) : ∀ (as : List (List PStmt)) (j pos : Nat),
     ∀ x ∈ armsFills f first as j pos, FillOf f x
   | [], _, _, x, hx => by simp [armsFills] at hx
   | a :: as, j, pos, x, hx => by
@@ -65,7 +65,7 @@ theorem armsFills_of (f : String) (first : Nat) : ∀ (as : List (List PStmt)) (
       · exact blockFills_of f a pos x hx
       · exact armsFills_of f first as _ _ x hx
 
-theorem stagesFills_of (f : String) : ∀ (firsts : List Nat) (ss : List (List (List PStmt)))
+theorem stagesFills_of (f : FnId) : ∀ (firsts : List Nat) (ss : List (List (List PStmt)))
     (pos : Nat), ∀ x ∈ stagesFills f firsts ss pos, FillOf f x
   | _, [], _, x, hx => by simp [stagesFills] at hx
   | firsts, s :: ss, pos, x, hx => by
@@ -75,11 +75,11 @@ theorem stagesFills_of (f : String) : ∀ (firsts : List Nat) (ss : List (List (
       · exact stagesFills_of f firsts.tail ss _ x hx
 end
 
-theorem emitFn_fills_of (p : PFn) : ∀ x ∈ (emitFn p).2.toList, FillOf p.name x := by
+theorem emitFn_fills_of (p : PFn) : ∀ x ∈ (emitFn p).2.toList, FillOf p.id x := by
   rw [emitFn_fills]
-  exact blockFills_of p.name p.body 0
+  exact blockFills_of p.id p.body 0
 
-theorem allPairs_fillIs {f : String} : ∀ (l : List Fill) (os : List (Nat × Nat)),
+theorem allPairs_fillIs {f : FnId} : ∀ (l : List Fill) (os : List (Nat × Nat)),
     (∀ x ∈ l, FillOf f x) → allPairs fillIs l os = true →
       l = os.map fun x => (x.1, KVal.at f x.2)
   | [], [], _, _ => rfl
@@ -112,13 +112,13 @@ theorem tables_after {t t' : Tables} {o : FnOut} (hle : TablesLe t t') (hlen : t
   rw [Tables.after, ← hlen, ← hl, this]
 
 /-- **What a success of `pieceOkWith` says**: `pieceOk`'s, and the test on the placed locations. -/
-theorem pieceOkWith_spec {extra : VMap Loc → Bool} {loops : Loops} {sigs : SMap (Nat × Nat)}
+theorem pieceOkWith_spec {extra : VMap Loc → Bool} {loops : Loops} {sigs : FMap (Nat × Nat)}
     {l : Layout} {t : Tables} {tf : TracedFn} {o : FnOut} {pc0 frame : Nat} {cf : CompiledFunction}
     (h : pieceOkWith extra loops sigs l t tf o pc0 frame cf = true) :
     ∃ pf : Placed, placeFn loops sigs t tf = .ok (pf, t.after o) ∧
-      (emitFn pf.fn).2.toList = o.fills.map (fun x => (x.1, KVal.at tf.core.name x.2)) ∧
-      (emitFn pf.fn).1.name = tf.core.name ∧ (emitFn pf.fn).1.frameSize = o.frame ∧
-      (emitFn pf.fn).1.code.size = o.size ∧ cf.name = tf.core.name ∧ cf.entryPc = pc0 ∧
+      (emitFn pf.fn).2.toList = o.fills.map (fun x => (x.1, KVal.at tf.core.id x.2)) ∧
+      (emitFn pf.fn).1.id = tf.core.id ∧ (emitFn pf.fn).1.frameSize = o.frame ∧
+      (emitFn pf.fn).1.code.size = o.size ∧ cf.name = (emitFn pf.fn).1.name ∧ cf.entryPc = pc0 ∧
       cf.instructionCount = o.size ∧
       chunked (resolvedFn l pc0 { (emitFn pf.fn).1 with frameSize := frame }) = cf.chunks ∧
       extra pf.locs = true := by
@@ -129,23 +129,23 @@ theorem pieceOkWith_spec {extra : VMap Loc → Bool} {loops : Loops} {sigs : SMa
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
     obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hlen, hsz⟩, htake⟩, hfills⟩, hframe⟩, hsize⟩, hname⟩, hpc⟩, hcount⟩, hcode⟩,
       hextra⟩ := h
-    have hnm : pf.fn.name = tf.core.name := by
+    have hnm : pf.fn.id = tf.core.id ∧ pf.fn.name = tf.name := by
       obtain ⟨st', -, rfl, -⟩ := placeFn_ok hpf
-      rfl
-    refine ⟨pf, ?_, ?_, hnm, hframe, hsize, hname, hpc, hcount, hcode, hextra⟩
+      exact ⟨rfl, rfl⟩
+    refine ⟨pf, ?_, ?_, hnm.1, hframe, hsize, hname.trans hnm.2.symm, hpc, hcount, hcode, hextra⟩
     · rw [tables_after (placeFn_tables hpf) hlen hsz htake] at hpf
       exact hpf
-    · rw [← hnm]
+    · rw [← hnm.1]
       exact allPairs_fillIs _ _ (emitFn_fills_of pf.fn) hfills
 
 /-- **What a success of `pieceOk` says.** -/
-theorem pieceOk_spec {loops : Loops} {sigs : SMap (Nat × Nat)} {l : Layout} {t : Tables}
+theorem pieceOk_spec {loops : Loops} {sigs : FMap (Nat × Nat)} {l : Layout} {t : Tables}
     {tf : TracedFn} {o : FnOut} {pc0 frame : Nat} {cf : CompiledFunction}
     (h : pieceOk loops sigs l t tf o pc0 frame cf = true) :
     ∃ pf : Placed, placeFn loops sigs t tf = .ok (pf, t.after o) ∧
-      (emitFn pf.fn).2.toList = o.fills.map (fun x => (x.1, KVal.at tf.core.name x.2)) ∧
-      (emitFn pf.fn).1.name = tf.core.name ∧ (emitFn pf.fn).1.frameSize = o.frame ∧
-      (emitFn pf.fn).1.code.size = o.size ∧ cf.name = tf.core.name ∧ cf.entryPc = pc0 ∧
+      (emitFn pf.fn).2.toList = o.fills.map (fun x => (x.1, KVal.at tf.core.id x.2)) ∧
+      (emitFn pf.fn).1.id = tf.core.id ∧ (emitFn pf.fn).1.frameSize = o.frame ∧
+      (emitFn pf.fn).1.code.size = o.size ∧ cf.name = (emitFn pf.fn).1.name ∧ cf.entryPc = pc0 ∧
       cf.instructionCount = o.size ∧
       chunked (resolvedFn l pc0 { (emitFn pf.fn).1 with frameSize := frame }) = cf.chunks := by
   obtain ⟨pf, h1, h2, h3, h4, h5, h6, h7, h8, h9, -⟩ := pieceOkWith_spec h
@@ -156,7 +156,7 @@ theorem pieceOk_spec {loops : Loops} {sigs : SMap (Nat × Nat)} {l : Layout} {t 
 /-- **The pieces of a program**, from the jump tables `t` and the pc `pc`: function `tfs[j]`
 gives `os[j]` and, resolved with frame size `frs[j]`, is `cfs[j]`, each at the pc past the ones
 before it. -/
-def Chain (loops : Loops) (sigs : SMap (Nat × Nat)) (l : Layout) : Tables → Nat →
+def Chain (loops : Loops) (sigs : FMap (Nat × Nat)) (l : Layout) : Tables → Nat →
     List TracedFn → List FnOut → List Nat → List CompiledFunction → Prop
   | _, _, [], [], [], [] => True
   | t, pc, tf :: tfs, o :: os, fr :: frs, cf :: cfs =>
@@ -168,16 +168,16 @@ def ChainOut (l : Layout) : Nat → List Placed → List TracedFn → List FnOut
     List CompiledFunction → Prop
   | _, [], [], [], [], [] => True
   | pc, pf :: pfs, tf :: tfs, o :: os, fr :: frs, cf :: cfs =>
-      ((emitFn pf.fn).2.toList = o.fills.map (fun x => (x.1, KVal.at tf.core.name x.2)) ∧
-        (emitFn pf.fn).1.name = tf.core.name ∧ (emitFn pf.fn).1.frameSize = o.frame ∧
-        (emitFn pf.fn).1.code.size = o.size ∧ cf.name = tf.core.name ∧ cf.entryPc = pc ∧
+      ((emitFn pf.fn).2.toList = o.fills.map (fun x => (x.1, KVal.at tf.core.id x.2)) ∧
+        (emitFn pf.fn).1.id = tf.core.id ∧ (emitFn pf.fn).1.frameSize = o.frame ∧
+        (emitFn pf.fn).1.code.size = o.size ∧ cf.name = (emitFn pf.fn).1.name ∧ cf.entryPc = pc ∧
         cf.instructionCount = o.size ∧
         chunked (resolvedFn l pc { (emitFn pf.fn).1 with frameSize := fr }) = cf.chunks) ∧
       ChainOut l (pc + o.size) pfs tfs os frs cfs
   | _, _, _, _, _, _ => False
 
 /-- **The pieces of a program place it**, function by function. -/
-theorem placeFns_of_chain {loops : Loops} {sigs : SMap (Nat × Nat)} {l : Layout} :
+theorem placeFns_of_chain {loops : Loops} {sigs : FMap (Nat × Nat)} {l : Layout} :
     ∀ (tfs : List TracedFn) (os : List FnOut) (frs : List Nat) (cfs : List CompiledFunction)
       (t : Tables) (pc : Nat), Chain loops sigs l t pc tfs os frs cfs →
       ∃ placed, placeFns loops sigs tfs t = .ok (placed, os.foldl Tables.after t) ∧
@@ -205,7 +205,7 @@ def fnsFrom (l : Layout) : List Lowered → Nat → List CompiledFunction
 
 /-- **The functions of an assembled program**, when the layout gives each its entry. -/
 theorem assembleAt_toFunctions (l : Layout) (size : Nat) (fns : List Lowered)
-    (hent : ∀ pre f post, fns = pre ++ f :: post → l.entry.getD f.name (totalSize pre) = totalSize pre) :
+    (hent : ∀ pre f post, fns = pre ++ f :: post → l.entry.getD f.id (totalSize pre) = totalSize pre) :
     (assembleAt l size fns).toFunctions = fnsFrom l fns 0 := by
   generalize ha : assembleAt l size fns = a
   have hfns : a.fns.toList = rangesFrom fns 0 := by rw [← ha, assembleAt_fns]
@@ -230,13 +230,13 @@ theorem assembleAt_toFunctions (l : Layout) (size : Nat) (fns : List Lowered)
       rw [hs] at hrest
       simp only [rangesFrom, List.map_cons, fnsFrom, Assembled.fnOf, hcode, hrest]
 
-/-- `layout` reads of a function its name, length and frame size. -/
+/-- `layout` reads of a function its index, length and frame size. -/
 theorem layout_eq_info (fns : List Lowered) (tb : Nat) :
     (layout fns tb).1 = { layoutInfo (fns.map infoOf) tb with gpow := gpowTable (layout fns tb).2 } := by
-  suffices h : ∀ (fs : List Lowered) (e fr : SMap Nat) (pc : Nat),
-      fs.foldl (fun (x : SMap Nat × SMap Nat × Nat) f =>
-        (x.1.insert f.name x.2.2, x.2.1.insert f.name f.frameSize, x.2.2 + f.code.size)) (e, fr, pc) =
-      (fs.map infoOf).foldl (fun (x : SMap Nat × SMap Nat × Nat) (i : String × Nat × Nat) =>
+  suffices h : ∀ (fs : List Lowered) (e fr : FMap Nat) (pc : Nat),
+      fs.foldl (fun (x : FMap Nat × FMap Nat × Nat) f =>
+        (x.1.insert f.id x.2.2, x.2.1.insert f.id f.frameSize, x.2.2 + f.code.size)) (e, fr, pc) =
+      (fs.map infoOf).foldl (fun (x : FMap Nat × FMap Nat × Nat) (i : FnId × Nat × Nat) =>
         (x.1.insert i.1 x.2.2, x.2.1.insert i.1 i.2.2, x.2.2 + i.2.1)) (e, fr, pc) by
     simp only [layout, layoutInfo]
     rw [h]
@@ -277,13 +277,13 @@ theorem fnsFrom_gpow (l : Layout) {n : Nat} (hn : n ≤ 2 ^ 128) :
   | [], _ => rfl
   | f :: fs, pc => by simp only [fnsFrom, resolvedFn_gpow l hn, fnsFrom_gpow l hn fs]
 
-theorem layoutInfo_gpow (info : List (String × Nat × Nat)) (tb : Nat) :
+theorem layoutInfo_gpow (info : List (FnId × Nat × Nat)) (tb : Nat) :
     ({ layoutInfo info tb with gpow := #[] } : Layout) = layoutInfo info tb := rfl
 
 /-- **The functions `assemble` lays out**, at the layout of their names, lengths and frame sizes,
 when the padded size is at most `2^128`. -/
 theorem assemble_toFunctions (fns : List Lowered) (slots : Array KVal)
-    (hnd : ((withTables fns slots).1.map (·.name)).Nodup)
+    (hnd : ((withTables fns slots).1.map (·.id)).Nodup)
     (hsize : (assemble fns slots).size ≤ 2 ^ 128) :
     (assemble fns slots).toFunctions =
       fnsFrom (layoutInfo ((withTables fns slots).1.map infoOf) (withTables fns slots).2)
@@ -329,7 +329,7 @@ theorem fnsFrom_of_chainOut {l : Layout} : ∀ (placed : List Placed) (tfs : Lis
       rw [h4, this, h8]
       obtain ⟨n, e, c, ch⟩ := cf
       simp only at h5 h6 h7
-      rw [h2, h5, h6, h7]
+      rw [h5, h6, h7]
   | [], _ :: _, _, _, _, _, h => nomatch h
   | [], [], _ :: _, _, _, _, h => nomatch h
   | [], [], [], _ :: _, _, _, h => nomatch h
@@ -362,7 +362,7 @@ theorem chainOut_info {l : Layout} : ∀ (placed : List Placed) (tfs : List Trac
     (os : List FnOut) (frs : List Nat) (cfs : List CompiledFunction) (pc : Nat),
     ChainOut l pc placed tfs os frs cfs →
       (placed.map fun pf => infoOf (emitFn pf.fn).1) =
-        (tfs.zip os).map fun x => (x.1.core.name, x.2.size, x.2.frame)
+        (tfs.zip os).map fun x => (x.1.core.id, x.2.size, x.2.frame)
   | [], [], [], [], [], _, _ => rfl
   | pf :: pfs, tf :: tfs, o :: os, fr :: frs, cf :: cfs, pc, ⟨⟨_, h2, h3, h4, _⟩, hr⟩ => by
       have := chainOut_info pfs tfs os frs cfs _ hr
@@ -377,7 +377,7 @@ theorem chainOut_info {l : Layout} : ∀ (placed : List Placed) (tfs : List Trac
   | _ :: _, _ :: _, _ :: _, [], _, _, h => nomatch h
   | _ :: _, _ :: _, _ :: _, _ :: _, [], _, h => nomatch h
 
-theorem tableSlots_size (len : Nat) (fills : Array Fill) (shared : Array (Nat × String)) :
+theorem tableSlots_size (len : Nat) (fills : Array Fill) (shared : Array (Nat × FnId)) :
     (tableSlots len fills shared).size = len := by
   simp [tableSlots]
 

@@ -16,6 +16,7 @@ public import LeanVM.Guest.B1.Gkr.Holds
 public import LeanVM.Guest.B1.Tables.Vt.VerifyTables
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The front of `verify_sub`, assembled
@@ -40,12 +41,12 @@ abbrev vsBackT : List Stmt := vsMapsT ++ (vsCtabT ++ (vsLamT ++ vsTailT))
 
 /-- **What `verify_sub`'s front establishes.** -/
 structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : Type where
-  seed : Digest
-  pi : Digest
-  hseed : (σ (.n (val% «verify_sub» "seed_0")), σ (.n (val% «verify_sub» "seed_1"))) = digestHalves seed
+  iv : Digest256
+  pi : Digest256
+  hiv : (σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1"))) = digestHalves iv
   hpi : (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))) = digestHalves pi
   hcap0 : [σ (.n (val% «verify_sub» "sp[8]")), σ (.n (val% «verify_sub» "sp[9]")), σ (.n (val% «verify_sub» "sp[10]")), σ (.n (val% «verify_sub» "sp[11]")), σ (.n (val% «verify_sub» "sp[12]"))] =
-    capOf (keccakF1600 (seedInput seed pi))
+    capOf (keccakF1600 (seedInput iv pi))
   h8 : σ (.n (val% «verify_sub» "s3#0[1]")) = 0
   h9 : σ (.n (val% «verify_sub» "s3#0[2]")) = 0
   h10 : σ (.n (val% «verify_sub» "s3#0[3]")) = 0
@@ -147,7 +148,7 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   h583 : σ (.n (val% «verify_sub» "tau_keccak_g")) = gen ^ (Tables.tableHeightsOf rowsN).getD 5 0
   h587 : σ (.n (val% «verify_sub» "fs0@5~8")) = σ (.n (val% «verify_sub» "col_eval_words")) * gen ^ 101
   h589 : σ (.n (val% «verify_sub» "fs0@5~10")) = σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt
-  hkc : C "verify_keccak" [σ (.n (val% «verify_sub» "fs0@4")), σ (.n (val% «verify_sub» "fs1@4")), σ (.n (val% «verify_sub» "fs2@4")), σ (.n (val% «verify_sub» "fs3@4")), σ (.n (val% «verify_sub» "fs4@4")), σ (.n (val% «verify_sub» "cursor@3")),
+  hkc : C fn_idx% «verify_keccak» [σ (.n (val% «verify_sub» "fs0@4")), σ (.n (val% «verify_sub» "fs1@4")), σ (.n (val% «verify_sub» "fs2@4")), σ (.n (val% «verify_sub» "fs3@4")), σ (.n (val% «verify_sub» "fs4@4")), σ (.n (val% «verify_sub» "cursor@3")),
     σ (.n (val% «verify_sub» "tau_keccak_g")), σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "fs0@5~8")), σ (.n (val% «verify_sub» "z_vals")), σ (.n (val% «verify_sub» "slices")), σ (.n (val% «verify_sub» "fs0@5~10")), σ (.n (val% «verify_sub» "stream"))]
     [σ (.n (val% «verify_sub» "fs0@5")), σ (.n (val% «verify_sub» "fs1@5")), σ (.n (val% «verify_sub» "fs2@5")), σ (.n (val% «verify_sub» "fs3@5")), σ (.n (val% «verify_sub» "fs4@5")), σ (.n (val% «verify_sub» "cursor@4")), σ (.n (val% «verify_sub» "keccak_word"))]
   -- what `verify_tables` is called under
@@ -202,7 +203,7 @@ theorem vs_front {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {C : CallRel}
   simp only [holdsList_append] at hb
   -- the head, the words, the sizes
   obtain ⟨h8, h9, h10, h11, hk, hb⟩ := vsHeadT_holds hb
-  obtain ⟨seed, pi, hseed, hpi, hcap0⟩ := vs_seed hk h8 h9 h10 h11
+  obtain ⟨iv, pi, hiv, hpi, hcap0⟩ := vs_seed hk h8 h9 h10 h11
   obtain ⟨hw, hrw, hk39, hb⟩ := vsReadsT_holds hb
   obtain ⟨lir, logMem, hl1, hl4, h61, h66, hm1, hm30, h27, h72, ds, hdsL, hdims, hkb, hkbv, hb⟩ :=
     vsSizesT_holds hκ L hC hb
@@ -289,9 +290,9 @@ theorem vs_front {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {C : CallRel}
     rw [List.getD_eq_getElem _ _ (show 5 < (Tables.tableHeightsOf rowsN).length by omega)]
     simpa using h6
   refine ⟨⟨{
-      seed := seed,
+      iv := iv,
       pi := pi,
-      hseed := hseed,
+      hiv := hiv,
       hpi := hpi,
       hcap0 := hcap0,
       h8 := h8,

@@ -60,7 +60,7 @@ abbrev rsRounds (level : Whir.Level) (s : WhirState) (cap rw : List E) : List Fo
 abbrev rsF (level : Whir.Level) (cap rw : List E) : Fs := ⟨roundsCap level.fold cap rw, []⟩
 
 /-- **The levels, read.** -/
-def LvsRun (logN lane : ℕ) : ℕ → List Whir.Level → WhirState → List E → List (Digest × ℕ × ℕ) →
+def LvsRun (logN lane : ℕ) : ℕ → List Whir.Level → WhirState → List E → List (Digest256 × ℕ × ℕ) →
     List E → List (List Opening) → WhirEnd → Prop
   | _, [], _, _, _, _, _, _ => False
   | index, [level], s, cap, R, xs, os, w =>
@@ -88,7 +88,7 @@ theorem glued_alphas (s : WhirState) (lam : E) (mu : ℕ) (p : List E) (v : E) (
 /-- **The levels, backwards.** -/
 theorem whirLevelsOpen_inv (logN lane : ℕ) :
     ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (cap xs : List E)
-      (os : List (List Opening)) (R : List (Digest × ℕ × ℕ)) (w : WhirEnd) (R' : List (Digest × ℕ × ℕ))
+      (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ)) (w : WhirEnd) (R' : List (Digest256 × ℕ × ℕ))
       (F' : Fs), (∃ sp, (⟨cap, []⟩ : Fs).Carries sp) → R.length = index + 1 →
       (∀ l ∈ levels, LvOk logN l) → oodVarsPos (logN - s.alphas.length) levels = true →
       runTc (whirLevelsOpen logN lane index levels s) ⟨⟨cap, []⟩, none, xs, os, R⟩ =
@@ -152,8 +152,8 @@ theorem ladderOk_of {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r
 
 /-- **An accepting run, level by level.** -/
 theorem whirOpen_inv {μ r : ℕ} {target : E} {S : KeccakState} {xs : List E}
-    {os : List (List Opening)} {root : Digest} {w : WhirEnd} {s' : Fs}
-    {roots' : List (Digest × ℕ × ℕ)} (hlad : LadderOk μ r)
+    {os : List (List Opening)} {root : Digest256} {w : WhirEnd} {s' : Fs}
+    {roots' : List (Digest256 × ℕ × ℕ)} (hlad : LadderOk μ r)
     (h : RunsWith (whirOpen μ r target) ⟨capOf S, []⟩ xs os [(root, stackShape μ r)] w s' roots') :
     ∃ cfg, Whir.ladder μ r = some cfg ∧
       LvsRun μ ((cfg.head?.map (·.fold)).getD 0) 0 cfg ⟨target, [], []⟩ (capOf S)
@@ -168,8 +168,8 @@ theorem whirOpen_inv {μ r : ℕ} {target : E} {S : KeccakState} {xs : List E}
 
 /-- **An accepting run, level by level**, at every candidate. -/
 theorem whirOpen_honest {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4)
-    {target : E} {S : KeccakState} {xs : List E} {os : List (List Opening)} {root : Digest}
-    {w : WhirEnd} {s' : Fs} {roots' : List (Digest × ℕ × ℕ)}
+    {target : E} {S : KeccakState} {xs : List E} {os : List (List Opening)} {root : Digest256}
+    {w : WhirEnd} {s' : Fs} {roots' : List (Digest256 × ℕ × ℕ)}
     (hrun : RunsWith (whirOpen μ r target) ⟨capOf S, []⟩ xs os [(root, stackShape μ r)] w s' roots') :
     ∃ cfg, Whir.ladder μ r = some cfg ∧
       LvsRun μ ((cfg.head?.map (·.fold)).getD 0) 0 cfg ⟨target, [], []⟩ (capOf S)

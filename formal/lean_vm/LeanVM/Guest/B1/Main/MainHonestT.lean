@@ -26,7 +26,7 @@ open LeanVM.Guest.B1 (LowDef DisjL Within Kid CompleteAtD CompleteAtDT KidsDT Re
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **The predicates on `main`'s callees' trees**: on its claim lists' digests (`Px`, `Ps`),
 `da_verify`'s (`Pd`), `aggregate_claims`' (`Pa`), the children's loop's (`T5`). -/
@@ -43,7 +43,7 @@ def mTs (m : MainIn) (p : MainPreds) : List (Tree → Prop) :=
     (if m.nd = 1 then [p.Pd] else []) ++ [p.T5] ++
     (if m.nc = 0 then [] else [p.Pa]) ++ [fun _ => True]
 
-variable {fp : ℕ} {seed : Digest} {s : NodeStatement} {w : NodeWitness} {bytecode : List K}
+variable {fp : ℕ} {iv : Digest256} {s : NodeStatement} {w : NodeWitness} {bytecode : List K}
 
 end
 end LeanVM.Guest.B1.Main

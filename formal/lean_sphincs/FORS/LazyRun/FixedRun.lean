@@ -1,6 +1,6 @@
 module
 
-public import FORS.LazyRun.RunSupport
+public import FORS.LazyRun.PreparedEncodings
 
 @[expose] public section
 

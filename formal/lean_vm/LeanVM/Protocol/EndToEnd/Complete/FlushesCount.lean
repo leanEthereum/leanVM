@@ -1,0 +1,55 @@
+/-
+  LeanVM.Protocol.EndToEnd.Complete.FlushesCount
+
+  The verifier's count columns are the leanISA instance's.
+-/
+
+module
+
+public import LeanVM.Protocol.EndToEnd.Complete.FlushesC
+public import LeanVM.Protocol.LeanIsa
+import LeanVM.Protocol.Verifier
+
+/-!
+# The count columns
+
+`refCountColumns`, apart from the comparison of the flushes (`Flushes.lean`), whose kernel
+evaluations the guest's `verify_tables` proofs, which read the count columns, need not wait for.
+-/
+
+namespace LeanVM.Protocol.EndToEnd.Complete
+
+open LeanVM.Parameters LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol.LeanIsa CompPoly CPoly
+
+@[expose] public section
+
+/-- The instance's count columns as numbers (`LeanIsa.opcodeOk`). -/
+theorem counts_eq (t : Fin 6) : (LeanIsa.counts (opIdx t)).map (·.val) = countCols t :=
+  (opcodeOk t).2.2.2.2.2.2
+
+/-- **The verifier's count columns are the instance's**, in order. -/
+theorem refCountColumns : ∀ t : Fin 6,
+    (tables.getD t default).countColumns = (LeanIsa.counts (opIdx t)).map (·.val)
+  | 0 => by
+    rw [counts_eq 0]
+    simp [countCols, Table.countColumns, tables, arithColumns]
+  | 1 => by
+    rw [counts_eq 1]
+    simp [countCols, Table.countColumns, tables, arithColumns]
+  | 2 => by
+    rw [counts_eq 2]
+    simp [countCols, Table.countColumns, tables, setColumns]
+  | 3 => by
+    rw [counts_eq 3]
+    simp [countCols, Table.countColumns, tables, derefColumns]
+  | 4 => by
+    rw [counts_eq 4]
+    simp [countCols, Table.countColumns, tables, jumpColumns]
+  | 5 => by
+    rw [counts_eq 5]
+    simp [countCols, Table.countColumns, tables, keccakColumns, laneNames, decimalNumeral,
+      List.range_succ]
+
+end
+end LeanVM.Protocol.EndToEnd.Complete

@@ -139,11 +139,11 @@ theorem code_table {p : List TracedFn} {a : Assembled} (hp : compileTraced p = .
     (hWp : W.p = withConstTable p) (hW : compileChecked W.p = .ok (W.fns, W.slots))
     (hs : a.size = 2 ^ W.logSize) {tf : TracedFn} {pf : Placed} (hpa : World.PlacedAs W tf pf)
     {l : Lowered}
-    (hl : hoistFn (((sigTable W.p)[tf.core.name]?).map (·.1) |>.getD 0) pf.fn = .ok l) :
-    (∀ {κ : ℕ} (L : MemoryImage κ), Loaded W.prog (World.cplSite (World.withL W L) tf.core.name)
+    (hl : hoistFn (((sigTable W.p)[tf.core.id]?).map (·.1) |>.getD 0) pf.fn = .ok l) :
+    (∀ {κ : ℕ} (L : MemoryImage κ), Loaded W.prog (World.cplSite (World.withL W L) tf.core.id)
       (l.code.toList.map (·.op))) ∧
-    ∀ i (hi : i < l.code.size), offsetsOkB (resolveOp W.layout (W.ent tf.core.name)
-      (W.layout.frame.getD tf.core.name 0) l.code[i].op) = true := by
+    ∀ i (hi : i < l.code.size), offsetsOkB (resolveOp W.layout (W.ent tf.core.id)
+      (W.layout.frame.getD tf.core.id 0) l.code[i].op) = true := by
   obtain ⟨r, fns', hlp, hho, ha⟩ := compileTraced_parts hp
   rw [← hWp] at hlp hho
   have hl0 := (compileChecked_ok hW).1
@@ -160,7 +160,7 @@ theorem code_table {p : List TracedFn} {a : Assembled} (hp : compileTraced p = .
   have hwt := withTables_opsKey hko W.slots
   rw [← hslots] at ha
   have hWc : W.Compiled := ⟨hl0, by rw [← (compileTraced_program hp hWp hl0).1]; exact hs⟩
-  have hnd : ((withTables fns' W.slots).1.map (·.name)).Nodup := by
+  have hnd : ((withTables fns' W.slots).1.map (·.id)).Nodup := by
     rw [names_of_opsKey hwt.1]
     exact World.nodup hWc
   have hlay : layoutOf fns' W.slots = W.layout := by
@@ -172,19 +172,19 @@ theorem code_table {p : List TracedFn} {a : Assembled} (hp : compileTraced p = .
   obtain ⟨l', hlm, hlh⟩ := hoistFns_mem hho pf.fn (List.mem_map_of_mem hpm)
   rw [hpn, hl] at hlh
   obtain rfl : l = l' := Except.ok.inj hlh
-  have hln : l.name = tf.core.name := by
+  have hln : l.id = tf.core.id := by
     rw [← hpn]
     exact congrArg (·.1) (hoistFn_ops hl)
   obtain ⟨S, hSm⟩ := withTables_mem W.slots hlm
   obtain ⟨preH, postH, hsp⟩ := List.append_of_mem hSm
   have hent := layout_entry (withTables fns' W.slots).2 hnd hsp
   have hfr := layout_frame (withTables fns' W.slots).2 hnd hsp
-  have hWent : W.ent tf.core.name = totalSize preH := by
+  have hWent : W.ent tf.core.id = totalSize preH := by
     rw [World.ent, ← hlay, layoutOf, KMap.getD_eq_getD_getElem?, ← hln]
     simp only at hent
     rw [hent]
     rfl
-  have hWfr : W.layout.frame.getD tf.core.name 0 = S := by
+  have hWfr : W.layout.frame.getD tf.core.id 0 = S := by
     rw [← hlay, layoutOf, KMap.getD_eq_getD_getElem?, ← hln]
     simp only at hfr
     rw [hfr]
@@ -196,25 +196,25 @@ theorem code_table {p : List TracedFn} {a : Assembled} (hp : compileTraced p = .
   refine ⟨fun {κ} L => ?_, fun i hi => ?_⟩
   · have hL := loaded_of_assemble L hnd hsp W.hl hsize (fun _ _ => True) (fun _ _ => True)
     rw [hprog] at hL
-    have hsite : siteOf L fns' W.slots preH ⟨l.name, l.code, S⟩ (fun _ _ => True) (fun _ _ => True) =
-        World.cplSite (World.withL W L) tf.core.name := by
+    have hsite : siteOf L fns' W.slots preH ⟨l.id, l.name, l.code, S⟩ (fun _ _ => True) (fun _ _ => True) =
+        World.cplSite (World.withL W L) tf.core.id := by
       unfold siteOf World.cplSite
       rw [hlay]
-      show (⟨L, W.layout, totalSize preH, S, _, _⟩ : Site κ) = ⟨L, W.layout, W.ent tf.core.name,
-        W.layout.frame.getD tf.core.name 0, _, _⟩
+      show (⟨L, W.layout, totalSize preH, S, _, _⟩ : Site κ) = ⟨L, W.layout, W.ent tf.core.id,
+        W.layout.frame.getD tf.core.id 0, _, _⟩
       rw [hWent, hWfr]
     rw [hsite] at hL
     exact hL
-  · have hmem : resolveOp W.layout (W.ent tf.core.name) (W.layout.frame.getD tf.core.name 0)
+  · have hmem : resolveOp W.layout (W.ent tf.core.id) (W.layout.frame.getD tf.core.id 0)
         l.code[i].op ∈ a.code.toList := by
-      have hE : (layoutOf fns' W.slots).entry.getD l.name (0 + totalSize preH) =
-          W.ent tf.core.name := by
+      have hE : (layoutOf fns' W.slots).entry.getD l.id (0 + totalSize preH) =
+          W.ent tf.core.id := by
         rw [hWent, KMap.getD_eq_getD_getElem?]
         simp only at hent
         unfold layoutOf
         rw [hent]
         rfl
-      have hlay' : (layout (preH ++ ⟨l.name, l.code, S⟩ :: postH) (withTables fns' W.slots).2).1 =
+      have hlay' : (layout (preH ++ ⟨l.id, l.name, l.code, S⟩ :: postH) (withTables fns' W.slots).2).1 =
           layoutOf fns' W.slots := by
         unfold layoutOf
         rw [hsp]

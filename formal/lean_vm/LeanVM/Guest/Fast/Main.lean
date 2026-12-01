@@ -13,12 +13,12 @@ import LeanVM.Guest.Data.ValNames.«main»
 # `main`'s witness, its frames numbered
 
 `decWitV σ rd V piOf` (`B1/Main/SoundV.lean`) assembles `main`'s witness (`decWit`) from its
-callees' witnesses, each read off the frame the frame map `V` gives the call by the callee's name.
+callees' witnesses, each read off the frame the frame map `V` gives the call by the callee's index.
 `decWitN σ rd Vn cl` (here, importing no soundness proof, so the compiled chain does not rebuild
 with them) assembles it from the restated readers (`xmssSigOfN`, `sphincsSigOfN` (its
 three `sp_wots` frames by the frame map too), `dvWitN`, `vsPiOfN`, `aggHints`), every frame by its
 function's index, `cl` the
-cursor's length; `decWitN_eq` (`Fast/Decode.lean`): at `Vn k = V (decoderFunctionName k)` and `cl = cursorLen` it is
+cursor's length; `decWitN_eq` (`Fast/Decode.lean`): at `Vn k = V (canonIndex k)` and `cl = cursorLen` it is
 `decWitV σ rd V vsPiOf`, the deployed decoder's witness. `ReaderTabs`, `readerTabs`: the tables
 of the readers off arrays, built once.
 -/

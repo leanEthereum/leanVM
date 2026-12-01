@@ -63,10 +63,9 @@ theorem dl_sound {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) :
   unfold dlEntryOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at hok
   obtain ⟨⟨⟨⟨⟨-, hname⟩, hidx⟩, hlen⟩, hdl⟩, hloops⟩ := hok
-  replace hidx := coreIdx?_eq hidx
   intro rd args rets hrel
-  rw [← hname] at hrel
-  obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem (find_of_idx hidx hlen) _ _).mp hrel
+  rw [← hname, hidx] at hrel
+  obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem (find_of_idx hlen) _ _).mp hrel
   unfold dlOk at hdl
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hdl
   obtain ⟨⟨hparams, -⟩, hdl⟩ := hdl
@@ -87,18 +86,15 @@ theorem dl_sound {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) :
       intro lvl hl
       have hlo := hloops lvl hl
       unfold loopOk at hlo
-      split at hlo
-      · rename_i j hj
-        replace hj := coreIdx?_eq hj
-        simp only [Bool.and_eq_true, decide_eq_true_eq] at hlo
-        have hm : 2 ^ (k - lvl - 1) ≤ 2 ^ 10 := Nat.pow_le_pow_right (by norm_num) (by omega)
-        exact loop_sound (ps := [gen ^ 2 ^ (k - lvl - 1), σ (.n (valf% «da_levels» "tree"))])
-          (N := gen ^ 2 ^ (k - lvl - 1)) (m := 2 ^ (k - lvl - 1)) (by unfold ordG; omega) rfl
-          (fun y hy => by
-            obtain ⟨h1, h2⟩ := lvl_step hj hlo.1 hlo.2 (off_lt hk) (off_lt hk) hy
-            exact ⟨h1 _ _ rfl, h2⟩)
-          (fun hne => by simpa using guardPow_sound (hguards lvl hl) hall (by omega) hne)
-      · exact absurd hlo (by simp)
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hlo
+      obtain ⟨⟨hj, hjl⟩, hlok⟩ := hlo
+      have hm : 2 ^ (k - lvl - 1) ≤ 2 ^ 10 := Nat.pow_le_pow_right (by norm_num) (by omega)
+      exact loop_sound (ps := [gen ^ 2 ^ (k - lvl - 1), σ (.n (valf% «da_levels» "tree"))])
+        (N := gen ^ 2 ^ (k - lvl - 1)) (m := 2 ^ (k - lvl - 1)) (by unfold ordG; omega) rfl
+        (fun y hy => by
+          obtain ⟨h1, h2⟩ := lvl_step hj hjl hlok (off_lt hk) (off_lt hk) hy
+          exact ⟨h1 _ _ rfl, h2⟩)
+        (fun hne => by simpa using guardPow_sound (hguards lvl hl) hall (by omega) hne)
     -- the nodes
     have hnode : ∀ j < k, ∀ p < 2 ^ (k - j - 1), node rd (σ (.n (valf% «da_levels» "tree"))) k (j + 1) p =
         nodeCells (node rd (σ (.n (valf% «da_levels» "tree"))) k j (2 * p)) (node rd (σ (.n (valf% «da_levels» "tree"))) k j (2 * p + 1)) := by

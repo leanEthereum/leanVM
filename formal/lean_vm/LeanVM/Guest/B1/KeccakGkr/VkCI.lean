@@ -38,9 +38,9 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 @[expose] public noncomputable section
 
 /-- `verify_keccak`'s loadless callees. -/
-def vkKidS : List String := [name% «verify_keccak_loop0», name% «verify_keccak_loop1»,
-    name% «verify_keccak_loop2», "keccak_plain_rounds__L6_L0",
-  "keccak_plain_rounds__L4_L1"]
+def vkKidS : List FnId := [fn_idx% «verify_keccak_loop0», fn_idx% «verify_keccak_loop1»,
+    fn_idx% «verify_keccak_loop2», fn_idx% «keccak_plain_rounds__L6_L0»,
+  fn_idx% «keccak_plain_rounds__L4_L1»]
 
 theorem vkKidS_pure : coreProgram.PureIn vkKidS := Tables.pureIn_of_pureInB (by decide +kernel)
 
@@ -83,10 +83,10 @@ def sRets (curE : ℕ) : List E :=
 def cells (s : ℕ) : E × E := if s = 0 then Keccak.scalarCells D.committed dsObserve else (0, 0)
 
 /-- The layers' buffers' bases, from the calls' frame pointers. -/
-def lsOf (fs : String → ℕ) (ps : List ℕ) (k : ℕ) : ℕ := ps.getD (k + 1) 0 + fs (D.lname k)
+def lsOf (fs : FnId → ℕ) (ps : List ℕ) (k : ℕ) : ℕ := ps.getD (k + 1) 0 + fs (D.lname k)
 
 /-- **Layer `s`'s call.** -/
-def layKid (fs : String → ℕ) (B curE tbE stE : ℕ) (s : ℕ) : KidG where
+def layKid (fs : FnId → ℕ) (B curE tbE stE : ℕ) (s : ℕ) : KidG where
   f := D.lname s
   taken := true
   args := fun _ ↦ (D.layer s).cap ++ [(D.cells s).1, (D.cells s).2, ptr (curE + D.lcur s),
@@ -100,19 +100,19 @@ def layKid (fs : String → ℕ) (B curE tbE stE : ℕ) (s : ℕ) : KidG where
       (ps.getLast?.getD 0 + fs (D.lname s))
 
 /-- **The calls.** -/
-def kids (fs : String → ℕ) (B curE chiE olE zvE slE tbE stE : ℕ) : List KidG :=
-  [⟨name% «verify_keccak_loop0», true, fun _ ↦ [1, gen ^ (D.τ - 4), ptr B, ptr chiE * gen ^ 4],
+def kids (fs : FnId → ℕ) (B curE chiE olE zvE slE tbE stE : ℕ) : List KidG :=
+  [⟨fn_idx% «verify_keccak_loop0», true, fun _ ↦ [1, gen ^ (D.τ - 4), ptr B, ptr chiE * gen ^ 4],
       fun _ ↦ [(chiE, D.chis), (B, D.c0.point)], fun _ ↦ Returns []⟩] ++
   (List.range 12).map (D.layKid fs B curE tbE stE) ++
   [⟨plainName 0, true, fun _ ↦ D.oArgs curE zvE tbE, fun _ ↦ D.lin curE chiE olE zvE slE tbE,
       fun _ ↦ Returns (D.oRets curE)⟩,
-    ⟨name% «verify_keccak_loop1», true, fun _ ↦ [1, gen ^ (D.τ - 4), ptr zvE * gen ^ 4, ptr B],
+    ⟨fn_idx% «verify_keccak_loop1», true, fun _ ↦ [1, gen ^ (D.τ - 4), ptr zvE * gen ^ 4, ptr B],
       fun _ ↦ [(zvE, D.op), (B, D.c0.point)], fun _ ↦ Returns []⟩,
     ⟨plainName 1, true, fun _ ↦ D.iArgs curE zvE tbE, fun _ ↦ D.lin curE chiE olE zvE slE tbE,
       fun _ ↦ Returns (D.iRets curE)⟩,
     ⟨plainName 0, true, fun _ ↦ D.sArgs curE zvE tbE, fun _ ↦ D.lin curE chiE olE zvE slE tbE,
       fun _ ↦ Returns (D.sRets curE)⟩,
-    ⟨name% «verify_keccak_loop2», true, fun ps ↦ [1, gen ^ (D.τ - 4), ptr zvE * gen ^ 43,
+    ⟨fn_idx% «verify_keccak_loop2», true, fun ps ↦ [1, gen ^ (D.τ - 4), ptr zvE * gen ^ 43,
         ptr (D.lsOf fs ps 11)],
       fun ps ↦ [(zvE + qkeccakVarsCap, D.point),
         (D.lsOf fs ps.dropLast 11, (D.layer 11).chs (firstOf 11))], fun _ ↦ Returns []⟩]
@@ -138,10 +138,10 @@ theorem S1_length (h : D.Ok) : D.S.1.length = 6 := by
 theorem L_point (h : D.Ok) : D.L.1.point.length = D.τ - 3 := by
   rw [L_eq h]; exact D.chain_point h le_rfl
 
-theorem op_eq : D.op = (D.inst.take 4 ++ D.inst.drop 4) ++ D.O.1 := rfl
+theorem op_eq : D.op = D.inst ++ D.O.1 := rfl
 
 theorem op_length (h : D.Ok) : D.op.length = D.τ + 6 := by
-  rw [op_eq, List.take_append_drop, List.length_append, inst_length h, O1_length h]
+  rw [op_eq, List.length_append, inst_length h, O1_length h]
 
 theorem point_length (h : D.Ok) : D.point.length = D.τ + 6 := by
   have := h.1
@@ -165,10 +165,10 @@ theorem cL_eq (curE : ℕ) : D.cL curE = ptr curE * gen ^ D.lcur 12 := (ptr_mul_
 
 end VkData
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **A copy loop, complete**, copying `m` words between two entries of the caller's words. -/
-theorem loop_complete {name : String} {fn : Fn} (hf : coreProgram.find? name = some fn)
+theorem loop_complete {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some fn)
     (hb : fn.body = copyLoopT name) (hpar : fn.params = [.n 0, .n 1, .n 2, .n 3])
     (hS : name ∈ vkKidS) (κ : ℕ) {L : Main.Layout} {m : ℕ} (hm1 : 0 < m) (hm2 : m < ordG)
     {db sb dj sj : ℕ} {dw sw : List E} (hd : (db, dw) ∈ L) (hs : (sb, sw) ∈ L)
@@ -214,7 +214,7 @@ theorem oMeaning (h : D.Ok) {rd : Reader} {curE chiE olE zvE slE tbE : ℕ}
   refine ⟨?_, by simp [oRets, plainCount]⟩
   rw [op_eq] at hop
   have := (readsAt_append.1 hop).2
-  rwa [List.take_append_drop, inst_length h] at this
+  rwa [inst_length h] at this
 
 /-- The inputs' rounds, honestly. -/
 theorem iMeaning (h : D.Ok) {rd : Reader} {curE chiE olE zvE slE tbE : ℕ}
@@ -254,7 +254,7 @@ theorem sMeaning (h : D.Ok) {rd : Reader} {curE chiE olE zvE slE tbE : ℕ}
     show zvE + qkeccakVarsCap + (4 + (D.τ - 4)) = zvE + 39 + D.τ by simp; omega] at this
   rwa [ptr_mul_gen, ptr_mul_gen]
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 end VkData
 

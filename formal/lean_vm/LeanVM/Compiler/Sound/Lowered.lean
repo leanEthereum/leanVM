@@ -35,16 +35,16 @@ def Assembled.program (a : Assembled) (logSize : ℕ) (hl : logSize ≤ maxLogBy
 
 /-- A function of the laid out program on a memory, with the contracts of its callees. -/
 def siteOf {κ : ℕ} (L : MemoryImage κ) (fns : List Lowered) (slots : Array KVal)
-    (pre : List Lowered) (f : Lowered) (Pre Post : String → K → Prop) : Site κ :=
+    (pre : List Lowered) (f : Lowered) (Pre Post : FnId → K → Prop) : Site κ :=
   ⟨L, layoutOf fns slots, totalSize pre, f.frameSize, Pre, Post⟩
 
 /-- The assembled program holds each function's code at its entry. -/
 theorem loaded_of_assemble {κ : ℕ} (L : MemoryImage κ) {fns : List Lowered} {slots : Array KVal}
     {pre post : List Lowered} {f : Lowered}
-    (hnd : ((withTables fns slots).1.map (·.name)).Nodup)
+    (hnd : ((withTables fns slots).1.map (·.id)).Nodup)
     (hsplit : (withTables fns slots).1 = pre ++ f :: post) {logSize : ℕ}
     (hl : logSize ≤ maxLogBytecode) (hsize : (assemble fns slots).size = 2 ^ logSize)
-    (Pre Post : String → K → Prop) :
+    (Pre Post : FnId → K → Prop) :
     Loaded ((assemble fns slots).program logSize hl) (siteOf L fns slots pre f Pre Post)
       (opsOf f.code) := by
   obtain ⟨hfetch, hfit⟩ := assemble_fetch hnd hsplit hl hsize
@@ -57,10 +57,10 @@ theorem loaded_of_assemble {κ : ℕ} (L : MemoryImage κ) {fns : List Lowered} 
 function's entry has the meaning of the function's placed body. -/
 theorem lowered_sound {κ : ℕ} (L : MemoryImage κ) {fns : List Lowered} {slots : Array KVal}
     {pre post : List Lowered} {f : Lowered} {body : List PStmt}
-    (hnd : ((withTables fns slots).1.map (·.name)).Nodup)
+    (hnd : ((withTables fns slots).1.map (·.id)).Nodup)
     (hsplit : (withTables fns slots).1 = pre ++ f :: post)
     (hcode : opsOf f.code = blockOps body 0) {logSize : ℕ} (hl : logSize ≤ maxLogBytecode)
-    (hsize : (assemble fns slots).size = 2 ^ logSize) (Pre Post : String → K → Prop) {n : ℕ}
+    (hsize : (assemble fns slots).size = 2 ^ logSize) (Pre Post : FnId → K → Prop) {n : ℕ}
     (hC : ∀ g, FunSpecLtReached ((assemble fns slots).program logSize hl) L n
       ((siteOf L fns slots pre f Pre Post).ent g) (Pre g) (Post g))
     {fp : K} {k : ℕ} (hk : k ≤ n)

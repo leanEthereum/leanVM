@@ -16,7 +16,7 @@ public import LeanVM.Guest.Data.NameStrings
 # `main`, placed: the definitions
 
 `MainData`: what `main`'s oracle supplies besides pointers. At `fp`, `main` allocates from
-`b0 = fp + fs "main"` the two claim tables, the coverage table, the byte table, the DA digests, the
+`b0 = fp + fs fn_idx% «main»` the two claim tables, the coverage table, the byte table, the DA digests, the
 children's digests, fresh and carried claims, the running counts and the deferred claim
 (`mSizes`); its first callee, `exponent_tables`, sits after them, its table
 after its frame. `MainData.toIn` is the oracle with those pointers. `mKids`: `main`'s other callees
@@ -43,12 +43,12 @@ structure MainData where
   nc : ℕ
   nd : ℕ
   pick : ℕ
-  seed : Digest
-  xd : Digest
-  sd : Digest
-  sdg : Digest
+  iv : Digest256
+  xd : Digest256
+  sd : Digest256
+  sdg : Digest256
   daR : List E
-  dap : Digest
+  dap : Digest256
   leaf : E
 
 variable (d : MainData)
@@ -66,14 +66,14 @@ def mSizes : List ℕ :=
 def mPos (b0 : ℕ) : List ℕ := Memory.bases b0 (mSizes d)
 
 /-- `main`'s first callee's frame. -/
-def mK0 (fs : String → ℕ) (fp : ℕ) : ℕ := fp + fs "main" + (mSizes d).sum
+def mK0 (fs : FnId → ℕ) (fp : ℕ) : ℕ := fp + fs fn_idx% «main» + (mSizes d).sum
 
 /-- **`main`'s oracle at `fp`.** -/
-def MainData.toIn (fs : String → ℕ) (fp : ℕ) : MainIn :=
-  let p := mPos d (fp + fs "main")
+def MainData.toIn (fs : FnId → ℕ) (fp : ℕ) : MainIn :=
+  let p := mPos d (fp + fs fn_idx% «main»)
   let e := etB fs (mK0 d fs fp)
   { nlx := d.nlx, nxd := d.nxd, nrx := d.nrx, nls := d.nls, nsd := d.nsd, nrs := d.nrs, nc := d.nc,
-    nd := d.nd, pick := d.pick, seed := d.seed, et := gen ^ e,
+    nd := d.nd, pick := d.pick, iv := d.iv, et := gen ^ e,
     a77 := gen ^ p.getD 0 0, a80 := gen ^ p.getD 1 0, a117 := gen ^ p.getD 2 0,
     a119 := gen ^ p.getD 3 0, aDa := gen ^ p.getD 4 0,
     a394 := gen ^ p.getD 5 0, a400 := gen ^ p.getD 6 0, a406 := gen ^ p.getD 7 0,
@@ -81,33 +81,33 @@ def MainData.toIn (fs : String → ℕ) (fp : ℕ) : MainIn :=
     sdg := d.sdg, daR := d.daR, dap := d.dap, leaf := d.leaf }
 
 /-- `exponent_tables`' table, placed. -/
-def etL (fs : String → ℕ) (fp : ℕ) : B1.Main.Layout := [(etB fs (mK0 d fs fp), expTabAllWords)]
+def etL (fs : FnId → ℕ) (fp : ℕ) : B1.Main.Layout := [(etB fs (mK0 d fs fp), expTabAllWords)]
 
 /-- **`main`'s callees after `exponent_tables`**, in call order, reading `Lin`. -/
 def mKids (m : MainIn) (Lin : B1.Main.Layout) : List Kid :=
   let one : E := 1
   let X := m.nlx + m.nxd
   let Y := m.nls + m.nsd
-  [⟨"claim_list_digest", true, [m.a77, gen ^ m.nlx], Lin, Returns (digestCells m.xd)⟩,
-    ⟨"claim_list_digest", true, [m.a80, gen ^ m.nls], Lin, Returns (digestCells m.sd)⟩,
-    ⟨name% «main_loop0», decide (m.nxd ≠ 0), [one, gen ^ m.nxd, m.a77, gen ^ m.nlx], Lin,
+  [⟨fn_idx% «claim_list_digest», true, [m.a77, gen ^ m.nlx], Lin, Returns (digestCells m.xd)⟩,
+    ⟨fn_idx% «claim_list_digest», true, [m.a80, gen ^ m.nls], Lin, Returns (digestCells m.sd)⟩,
+    ⟨fn_idx% «main_loop0», decide (m.nxd ≠ 0), [one, gen ^ m.nxd, m.a77, gen ^ m.nlx], Lin,
         Returns []⟩,
-    ⟨name% «main_loop1», decide (m.nsd ≠ 0), [one, gen ^ m.nsd, m.a80, gen ^ m.nls], Lin,
+    ⟨fn_idx% «main_loop1», decide (m.nsd ≠ 0), [one, gen ^ m.nsd, m.a80, gen ^ m.nls], Lin,
         Returns []⟩,
-    ⟨name% «main_loop2», decide (m.nrx ≠ 0), [one, gen ^ m.nrx, gen ^ X, m.a117,
+    ⟨fn_idx% «main_loop2», decide (m.nrx ≠ 0), [one, gen ^ m.nrx, gen ^ X, m.a117,
         m.a77] ++ lxTagWords, Lin,
       Returns []⟩,
-    ⟨name% «main_loop3», decide (m.nrs ≠ 0), [one, gen ^ m.nrs, gen ^ Y, m.a117 * gen ^ X,
+    ⟨fn_idx% «main_loop3», decide (m.nrs ≠ 0), [one, gen ^ m.nrs, gen ^ Y, m.a117 * gen ^ X,
         gen ^ m.nrx,
       m.a80, m.a119], Lin, Returns []⟩] ++
-  (if m.nd = 1 then [⟨"da_verify", true, [m.a119], Lin, Returns m.daR⟩] else []) ++
-  [⟨name% «main_loop4», decide (m.nc ≠ 0), [one, gen ^ m.nc, m.a409, m.a77, m.a117, gen ^ X, m.a80,
-    m.a117 * gen ^ X, gen ^ Y, m.a406, m.aDa, (digestHalves m.seed).1, (digestHalves m.seed).2,
+  (if m.nd = 1 then [⟨fn_idx% «da_verify», true, [m.a119], Lin, Returns m.daR⟩] else []) ++
+  [⟨fn_idx% «main_loop4», decide (m.nc ≠ 0), [one, gen ^ m.nc, m.a409, m.a77, m.a117, gen ^ X, m.a80,
+    m.a117 * gen ^ X, gen ^ Y, m.a406, m.aDa, (digestHalves m.iv).1, (digestHalves m.iv).2,
     m.a394, m.et, m.a400], Lin, Returns []⟩] ++
   (if m.nc = 0 then [] else
-    [⟨"aggregate_claims", true, [gen ^ m.nc, m.a394, m.a400, m.a406, m.a417,
+    [⟨fn_idx% «aggregate_claims», true, [gen ^ m.nc, m.a394, m.a400, m.a406, m.a417,
       m.et * word 133823759239872512 0], Lin, Returns []⟩]) ++
-  [⟨"statement_digest", true, [(digestHalves m.seed).1, (digestHalves m.seed).2,
+  [⟨fn_idx% «statement_digest», true, [(digestHalves m.iv).1, (digestHalves m.iv).2,
     (digestHalves m.xd).1, (digestHalves m.xd).2, (digestHalves m.sd).1, (digestHalves m.sd).2,
     (digestHalves m.dap).1, (digestHalves m.dap).2, m.a417], Lin, Returns (digestCells m.sdg)⟩]
 

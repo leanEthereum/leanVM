@@ -23,7 +23,7 @@ jobs:
       # instructions, and bindings/CHANGELOG.md. Merging it creates the bindings-vX.Y.Z tag that
       # every binding is released from.
       - id: rp
-        uses: googleapis/release-please-action@v4
+        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.release-please.outputs.pr_branch }}
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - name: Update the workspace crates in bindings/Cargo.lock
         working-directory: bindings
         run: |

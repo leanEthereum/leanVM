@@ -48,13 +48,13 @@ def MatchW : Prop :=
 
 /-- **A self `callIf`** (a tail call or a loop's next frame), with the statements after it. -/
 def SelfW : Prop :=
-  ∀ c f args rest tl, f = ctx.name → Good (.callIf c f args :: rest) →
+  ∀ c f args rest tl, f = ctx.id → Good (.callIf c f args :: rest) →
     BlockW Γ Ag cl ctx I (placeBlock (.callIf c f args :: rest)) (.callIf c f args :: rest) tl
 
 /-- **A straight-line or call statement** of a good block. -/
 def FlatW : Prop :=
   ∀ s rest tl, Good (s :: rest) → (∀ c z nz, s ≠ .ite c z nz) → (∀ x arms, s ≠ .match_ x arms) →
-    (∀ c f args, s = .callIf c f args → f ≠ ctx.name) → StmtW Γ Ag cl ctx I s rest tl
+    (∀ c f args, s = .callIf c f args → f ≠ ctx.id) → StmtW Γ Ag cl ctx I s rest tl
 
 end Induct
 
@@ -74,7 +74,7 @@ theorem blockW_good (hmono : PlaceMono ctx) (hnew : PlaceNew ctx)
     have ih : BlockIH Γ Ag cl ctx I Good (s :: rest) := fun ss' hg' _ tl' =>
       blockW_good hmono hnew hrest hfa hflat hself hite hmatch ss' hg' tl'
     have hcons : (∀ c z nz, s ≠ .ite c z nz) → (∀ x arms, s ≠ .match_ x arms) →
-        (∀ c f args, s = .callIf c f args → f ≠ ctx.name) →
+        (∀ c f args, s = .callIf c f args → f ≠ ctx.id) →
         BlockW Γ Ag cl ctx I (placeBlock (s :: rest)) (s :: rest) tl := fun h1 h2 h3 =>
       BlockW.cons hmono hnew (hfa s rest hg) (hflat s rest tl hg h1 h2 h3)
         (ih rest (hrest s rest hg) (by simp) tl)
@@ -82,7 +82,7 @@ theorem blockW_good (hmono : PlaceMono ctx) (hnew : PlaceNew ctx)
     | ite c z nz => exact hite c z nz rest tl hg ih
     | match_ x arms => exact hmatch x arms rest tl hg ih
     | callIf c f args =>
-      by_cases hf : f = ctx.name
+      by_cases hf : f = ctx.id
       · exact hself c f args rest tl hf hg
       · exact hcons (fun _ _ _ h => nomatch h) (fun _ _ h => nomatch h)
           (fun _ _ _ h => by cases h; exact hf)

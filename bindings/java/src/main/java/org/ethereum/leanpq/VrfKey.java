@@ -4,8 +4,7 @@ import java.lang.foreign.MemorySegment;
 import java.util.Objects;
 
 /**
- * A VRF key: a 32-byte seed and its slots {@code [start, end)}, which fix the root, so keep both.
- * Close it to free its native memory.
+ * A VRF key: a 32-byte seed and its slots, the whole tree unless pruned. Close it to free its native memory.
  */
 public final class VrfKey implements AutoCloseable {
     private final NativeHandle handle;
@@ -14,9 +13,22 @@ public final class VrfKey implements AutoCloseable {
         handle = new NativeHandle(pointer, Native::destroyVrfKey);
     }
 
-    /** Builds the key, hashing every slot of the range, which must be nonempty and end by 2^31. */
-    public static VrfKey fromSeed(byte[] seed, long start, long end) {
-        return new VrfKey(Native.vrfKeyNew(Native.requireLength(seed, Native.SEED_LENGTH, "seed"), start, end));
+    /**
+     * Builds the {@code pq} specification's key, over the whole tree. It hashes all 2^31 slots, which is slow:
+     * keep its cache ({@link #cacheToBytes()}) to rebuild it with {@link #fromCacheBytes}.
+     */
+    public static VrfKey fromSeed(byte[] seed) {
+        return new VrfKey(Native.vrfKeyFromSeed(Native.requireLength(seed, Native.SEED_LENGTH, "seed")));
+    }
+
+    /**
+     * Builds a key over the slots {@code [start, end)} only, for testnets: its root is not the {@code pq}
+     * specification's, so keep the range with the seed. Hashes every slot of the range, which must be
+     * nonempty and end by 2^31. Endpoints that do not fit an unsigned 32-bit integer throw
+     * {@link IllegalArgumentException}.
+     */
+    public static VrfKey fromSeedPruned(byte[] seed, long start, long end) {
+        return new VrfKey(Native.vrfKeyFromSeedPruned(Native.requireLength(seed, Native.SEED_LENGTH, "seed"), start, end));
     }
 
     /**

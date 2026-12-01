@@ -208,7 +208,8 @@ theorem encode_cells (pp msg : E) (layer : Sphincs.Layer) (tree : Sphincs.TreeIn
       Sphincs.TargetSum.decodeDigest (cellVal (encDigestCell pp (adrsCell0 layer.val tree.val)
         (adrsCell1 7 leaf.val 0 0) msg (eOfNat (beWordAt 0 ctr.toNat)))) := by
   have := addressedHash_encodingDigest pp msg layer.val tree.val .wotsEncoding leaf.val 0 0 ctr
-  simp only [Sphincs.Verification.encode, Id.run, bind, pure]
+  unfold Sphincs.Verification.encode
+  rw [Id.run_bind, Id.run_pure]
   exact congrArg Sphincs.TargetSum.decodeDigest this
 
 /-- **The one-time leaf over cells**: the leaf `wotsLeafOf` the chain values recover when the

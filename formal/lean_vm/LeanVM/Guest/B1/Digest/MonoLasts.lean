@@ -17,12 +17,15 @@ open LeanVM.Core
 
 theorem ml_all : ∀ k < 17, mlOk k (coreProgram.getD (idx% «child_claim_list_mono_last__L0» + k)
     default) = true := by
+  have h : (List.range 17).all (fun k => mlOkK k (coreProgram.getD (idx% «child_claim_list_mono_last__L0» + k)
+      default)) = true := by decide +kernel
   intro k hk
-  interval_cases k <;> decide +kernel
+  rw [mlOk_eq]
+  exact List.all_eq_true.mp h k (List.mem_range.mpr hk)
 
-theorem ml_idx : ∀ k < 17, coreProgram.indexOf? (mlNames.getD k "") = some
-    (idx% «child_claim_list_mono_last__L0» + k) :=
-  coreProgram_indexOf?_run (by decide +kernel)
+theorem ml_idx : ∀ k < 17, coreProgram.find? (mlNames.getD k 0) = some
+    (coreProgram.getD (idx% «child_claim_list_mono_last__L0» + k) default) :=
+  find_run (by decide +kernel)
 
 end
 end LeanVM.Guest.B1.Digest

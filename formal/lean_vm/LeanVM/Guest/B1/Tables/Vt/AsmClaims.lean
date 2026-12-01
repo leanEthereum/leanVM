@@ -11,6 +11,9 @@ public import LeanVM.Guest.B1.Tables.Vt.AsmRun
 public import LeanVM.Guest.B1.Tables.Vt.Pi
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.B1.Tables.Vt.SelsAll
+public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
+public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
 
 /-!
 # The column claims
@@ -55,7 +58,7 @@ def vtTabClaims (rows : List ℕ) (chis : List E) (σ : Val) : List ColumnClaim 
   (List.range 153).map fun k ↦ ⟨vtColOf k, chis.take (vtHt rows (vtTabOf k)), σ (.n (vtEvB k))⟩
 
 /-- The public input's claims at `rm`. -/
-def vtPubClaims (L : Layout) (pi : Digest) (rm : E) : List ColumnClaim :=
+def vtPubClaims (L : Layout) (pi : Digest256) (rm : E) : List ColumnClaim :=
   List.zipWith (fun column value ↦ ⟨column, rm ::
     List.replicate ((L.placement memory0).variableCount - 1) 0, value⟩)
     [memory0, memory1] (([0, 1] : List (Fin 2)).map fun limb ↦
@@ -63,7 +66,7 @@ def vtPubClaims (L : Layout) (pi : Digest) (rm : E) : List ColumnClaim :=
         ofK ((digestHalves pi).2.limb limb)] [rm])
 
 /-- **All the claims** `tablesSeg` returns. -/
-def vtAllClaims (bc : List K) (lm : ℕ) (rows : List ℕ) (pi : Digest) (point pts cp fp : List E)
+def vtAllClaims (bc : List K) (lm : ℕ) (rows : List ℕ) (pi : Digest256) (point pts cp fp : List E)
     (forms3 : List (List Form)) (σ : Val) : List ColumnClaim :=
   vtBusClaims (layoutOf bc lm rows) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3")))
       (σ (.n (val% «verify_tables» "x@4"))) ++
@@ -184,7 +187,7 @@ include hμ
 
 /-- **The claims.** -/
 theorem vt_asm_claims {σ : Val} (h : VtH Lm.read σ) {bc : List K} (hbc : bc.length = 2 ^ 23)
-    {pi : Digest} (hpi : (σ (.n (val% «verify_tables» "pi_0")), σ (.n (val% «verify_tables» "pi_1"))) = digestHalves pi) {point : List E}
+    {pi : Digest256} (hpi : (σ (.n (val% «verify_tables» "pi_0")), σ (.n (val% «verify_tables» "pi_1"))) = digestHalves pi) {point : List E}
     (hz : ReadsAt Lm.read (σ (.n (val% «verify_tables» "zeta"))) point) (hmu : σ (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length)
     (hml : point.length < 33) (hE : ExpTablesAt Lm.read (σ (.n (val% «verify_tables» "g_squares")))) {lm : ℕ}
     (hlm : lm ≤ 32) {rows : List ℕ} (hr : rows.length = 6) (hτ : ∀ t < 6, vtHt rows t < 33)

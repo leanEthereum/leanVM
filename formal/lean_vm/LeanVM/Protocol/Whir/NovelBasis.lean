@@ -74,6 +74,12 @@ theorem bitsEquiv_val {κ : ℕ} (u : Fin κ → Bool) : (bitsEquiv κ u : ℕ) 
   simp only [Equiv.arrowCongr_apply, Function.comp_apply, Equiv.refl_symm, Equiv.refl_apply]
   cases u i <;> rfl
 
+/-- A sum over the cube is a sum over `range (2^κ)`, through `⟨u⟩`. -/
+theorem sum_cube_eq_range {M : Type*} [AddCommMonoid M] {κ : ℕ} (f : ℕ → M) :
+    ∑ u : Fin κ → Bool, f (bitsToNat u) = ∑ j ∈ Finset.range (2 ^ κ), f j := by
+  rw [← Fin.sum_univ_eq_sum_range]
+  exact Fintype.sum_equiv (bitsEquiv κ) _ _ fun u ↦ by rw [bitsEquiv_val]
+
 /-- The inverse of `bitsEquiv` reads the bits of an index. -/
 theorem bitsEquiv_symm_apply {κ : ℕ} (j : Fin (2 ^ κ)) (i : Fin κ) :
     (bitsEquiv κ).symm j i = (j : ℕ).testBit i := by

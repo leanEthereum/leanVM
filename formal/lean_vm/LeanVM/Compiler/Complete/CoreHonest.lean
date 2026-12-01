@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Compiler.Complete.CoreCells
 public import LeanVM.Compiler.Complete.CoreRuns
-public import LeanVM.Guest.Memory.DischargeX
+public import LeanVM.Core.Memory.DischargeX
 
 /-!
 # `HonestAt` from a core run
@@ -42,7 +42,6 @@ The callee headers are any that re-choosing the temporaries keeps (`HdrKeeps`): 
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
-open LeanVM.Guest.Memory (HonestX)
 
 @[expose] public section
 
@@ -52,14 +51,14 @@ variable {κ₀ : ℕ} {W : World κ₀}
 
 section Insts
 
-variable {fs : String → ℕ} {lp : String → Bool} {H : Memory.Inst → ℕ → E × E} {rd : Reader}
+variable {fs : FnId → ℕ} {lp : FnId → Bool} {H : Memory.Inst → ℕ → E × E} {rd : Reader}
 
 mutual
 /-- **Every instance of a run is of a function of the program**, and only its root may be
 `main`'s. -/
 theorem insts_facts (hW : W.Compiled) : ∀ (t : Tree) (p : ℕ × ℕ) (hdr : E × E) {args rets : List E},
     t.Valid W.core rd args rets → ∀ I ∈ t.insts fs lp H p hdr,
-      (∃ fn, W.core.find? I.t.name = some fn) ∧ (I.t.name = "main" → I.fp = p.1 ∧ t.name = "main")
+      (∃ fn, W.core.find? I.t.name = some fn) ∧ (I.t.name = 1 → I.fp = p.1 ∧ t.name = 1)
   | .node f σ bufs kids, p, hdr, args, rets, hv, I, hI => by
       obtain ⟨fn, hf, _, es, vs, hw, _, _, hk⟩ := hv
       rw [insts_node, List.mem_cons] at hI
@@ -74,8 +73,8 @@ theorem insts_facts (hW : W.Compiled) : ∀ (t : Tree) (p : ℕ × ℕ) (hdr : E
 /-- `insts_facts` for the callees: none is `main`'s. -/
 theorem instsKids_facts (hW : W.Compiled) : ∀ (ks : List Tree) (σ : Val) (cs : List Call)
     (I : Memory.Inst) (j : ℕ) (ps : List (ℕ × ℕ)), Tree.KidsValid W.core rd σ cs ks →
-    (∀ c ∈ cs, c.f ≠ "main") → ∀ J ∈ Tree.instsKids fs lp H I j ps ks,
-      (∃ fn, W.core.find? J.t.name = some fn) ∧ J.t.name ≠ "main"
+    (∀ c ∈ cs, c.f ≠ 1) → ∀ J ∈ Tree.instsKids fs lp H I j ps ks,
+      (∃ fn, W.core.find? J.t.name = some fn) ∧ J.t.name ≠ 1
   | [], _, _, _, _, _, _, _, J, hJ => by rw [instsKids_nil] at hJ; exact (List.not_mem_nil hJ).elim
   | _ :: _, _, _, _, _, [], _, _, J, hJ => by
       rw [instsKids_nil_left] at hJ; exact (List.not_mem_nil hJ).elim
@@ -101,7 +100,7 @@ end Insts
 variable {H : Memory.Inst → ℕ → E × E}
 
 /-- The instances of the re-chosen tree are of functions of the program. -/
-theorem retemp_found (hW : W.Compiled) (hH : HdrKeeps W H) {ν : ℕ → String → Val → V → E}
+theorem retemp_found (hW : W.Compiled) (hH : HdrKeeps W H) {ν : ℕ → FnId → Val → V → E}
     {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E} (hv : T.Valid W.core rd args rets) :
     ∀ I' ∈ honestInsts W.core W.fsB H hdr (T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)),
       ∃ fn, W.core.find? I'.t.name = some fn := by
@@ -115,7 +114,7 @@ theorem retemp_found (hW : W.Compiled) (hH : HdrKeeps W H) {ν : ℕ → String 
 /-! ## The back end's cells, a frame family's word -/
 
 /-- **A running instance's placed cells hold its frame family's words.** -/
-theorem own_mem (hW : W.Compiled) {I : Memory.Inst} {f : String} {σ : Val} {bufs : List ℕ}
+theorem own_mem (hW : W.Compiled) {I : Memory.Inst} {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {tf : TracedFn} {pf : Placed}
     (hfo : W.fnOf f = some (tf, pf)) {n : ℕ} (h2 : 2 ≤ n) (hn : n < pf.fn.frameSize) :
     (n, (W.famB tf pf I.fp I.kidFps I.hdr σ).Ψ n) ∈ W.cellsB I := by
@@ -142,7 +141,7 @@ theorem own_mem (hW : W.Compiled) {I : Memory.Inst} {f : String} {σ : Val} {buf
 theorem clauses_at (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {rd : Reader} {T : Tree}
     {hdr : E × E} {args rets : List E} (hv : T.Valid W.core rd args rets)
     (hp : T.Placed W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop)) {I : Memory.Inst}
-    (hI : I ∈ honestInsts W.core W.fsB H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+    (hI : I ∈ honestInsts W.core W.fsB H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
     ∃ tf pf es vs, W.fnOf f = some (tf, pf) ∧ walk σ tf.core.body = .ret es vs ∧
       I.t.events W.core = es ∧
@@ -154,7 +153,7 @@ theorem clauses_at (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {rd : R
     obtain ⟨pf, hfo, hpa⟩ := fnOf_of_mem hW htf
     rw [hname] at hfo
     have hev : I.t.events W.core = es := by rw [ht]; exact Memory.events_node hf hw
-    have hmain : tf.core.name = "main" → I.fp = 0 := fun h =>
+    have hmain : tf.core.id = 1 → I.fp = 0 := fun h =>
       ((insts_facts hW T _ hdr hv I hI).2 (by rw [ht]; exact hname ▸ h)).1
     have hok := famB_ok hW htf (hC tf htf) hpa hmain I.kidFps I.hdr
     have haddr : ∀ q ∈ addrs es,
@@ -175,7 +174,7 @@ theorem clauses_at (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {rd : R
 by its run's first cell** (`placeFn_addrBase`): the frame words give that cell the frame's
 address, as the path's address of the run (`addrs`) and the shifted word (`FrameClauses.shifted`)
 ask. -/
-theorem FrameClauses.addrShift {loops loops' : Loops} {sigs : SMap (ℕ × ℕ)} {t t' : Tables}
+theorem FrameClauses.addrShift {loops loops' : Loops} {sigs : FMap (ℕ × ℕ)} {t t' : Tables}
     {tf : TracedFn} {pf : Placed} {fp : ℕ} {σ : Val} {es : List Ev} {vs : List V} {hdr : E × E}
     {FS : FrameSpec} (hF : FrameClauses loops tf pf fp σ es vs hdr FS)
     (hpl : placeFn loops' sigs t tf = .ok (pf, t')) (hsc : Scoped tf)
@@ -204,7 +203,7 @@ theorem FrameClauses.addrShift {loops loops' : Loops} {sigs : SMap (ℕ × ℕ)}
 /-- **`FrameClauses.addrShift` of the back end's frame family**: a `frameAddr` pointer the path
 takes, kept shifted by `e` from cell `n`, has cell `n` hold the frame's address. -/
 theorem famB_addrShift (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) (hC : FnConds W tf)
-    {pf : Placed} (hpa : World.PlacedAs W tf pf) {fp : ℕ} (hfp : tf.core.name = "main" → fp = 0)
+    {pf : Placed} (hpa : World.PlacedAs W tf pf) {fp : ℕ} (hfp : tf.core.id = 1 → fp = 0)
     (kfps : List ℕ) (hdr : E × E) {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ tf.core.body = .ret es vs)
     (haddr : ∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (fp + (cellP pf.locs q.2).getD 0)))
@@ -240,7 +239,7 @@ theorem mem_cellsT {I : Memory.Inst} {q : ℕ × E} (hq : q ∈ cellsT W I) :
       exact ⟨f, σ, bufs, kids, rfl, t, htm, rfl⟩
     · exact absurd hq List.not_mem_nil
 
-theorem tmp_mem_cellsT {I : Memory.Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem tmp_mem_cellsT {I : Memory.Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node f σ bufs kids) {t : V} (htm : t ∈ W.core.temps f) :
     (W.cellB f t, σ t) ∈ cellsT W I := by
   unfold cellsT
@@ -394,7 +393,7 @@ theorem honestAt_of_coreX (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) 
     (ha : ∀ q ∈ T.eqns W.core, ∃ i : Fin (2 ^ logMem (T.total W.fsB)), q.1 = addressOfIndex i)
     (X : List Write) (hX : ∀ q ∈ X, (∃ i, q.1 = addressOfIndex i ∧
       (T.Data W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop) i ∨ i < 2)) ∧ M.read q.1 = some q.2) :
-    ∃ (ν : ℕ → String → Val → V → E) (rd : Reader),
+    ∃ (ν : ℕ → FnId → Val → V → E) (rd : Reader),
       HonestAt W.core W.fsB H W.cellsB hdr
         (T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)) W.cellB rd [] [] ∧
       HonestX W.core W.fsB H W.cellsB hdr
@@ -477,7 +476,7 @@ theorem honestAt_of_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) (
     (h0 : M.read (addressOfIndex 0) = some hdr.1) (h1 : M.read (addressOfIndex 1) = some hdr.2)
     (hs : T.total W.fsB ≤ 2 ^ 30)
     (ha : ∀ q ∈ T.eqns W.core, ∃ i : Fin (2 ^ logMem (T.total W.fsB)), q.1 = addressOfIndex i) :
-    ∃ (ν : ℕ → String → Val → V → E) (rd : Reader),
+    ∃ (ν : ℕ → FnId → Val → V → E) (rd : Reader),
       HonestAt W.core W.fsB H W.cellsB hdr
         (T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)) W.cellB rd [] [] :=
   let ⟨ν, rd, hH, _⟩ := honestAt_of_coreX hW hC hK hv hb hp hl h0 h1 hs ha [] (fun _ h => (List.not_mem_nil h).elim)

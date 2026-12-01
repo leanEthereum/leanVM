@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Tables.Base
 public import LeanVM.Guest.B1.Common.Sponge
 import LeanVM.Guest.B1.Gkr.Fs
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_bus_gkr`: the interface
@@ -60,7 +61,7 @@ def GkrOut (rd : Reader) : List E → List E → Prop
 Proved for every memory of at most `2^32` words (`verify_bus_gkr_holds`). -/
 def verify_bus_gkr_SpecP (P : Program) (rd : Reader) : Prop :=
   ∀ args rets, args.getD 6 0 ≠ 1 →
-    P.Rel rd "verify_bus_gkr" args rets → GkrOut rd args rets
+    P.Rel rd fn_idx% «verify_bus_gkr» args rets → GkrOut rd args rets
 
 end
 end LeanVM.Guest.B1.Tables

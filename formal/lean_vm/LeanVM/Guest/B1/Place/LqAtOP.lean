@@ -32,11 +32,11 @@ open LeanVM.Protocol.Verifier hiding Layout
 def lqCapE (capW flW : List E) : List Pop := [("merkle_caps", capW), ("merkle_cap_active", flW)]
 
 /-- **`level_queries` at an entry of `lqTable`, placed at an optional words bound, with its pops.** -/
-def LqAtOP (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (name : String)
+def LqAtOP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId)
     (q base folds leaf d cd mu nhs hbits fin : ℕ) (Bd : Option ℕ) : Prop :=
   let s := lqOqS base folds leaf d cd mu nhs hbits fin
   ∀ (Lin : Layout) (lam lamInv : E) (ecoefs ehs epos eqp : ℕ) (rounds : List FoldRound)
-    (hsv : List E) (eb qs : ℕ → ℕ) (rows : ℕ → List K) (sibs : ℕ → List Digest)
+    (hsv : List E) (eb qs : ℕ → ℕ) (rows : ℕ → List K) (sibs : ℕ → List Digest256)
     (capW flW : List E) (r0 r1 : E),
     rounds.length = s.folds → (s.final = 1 → hsv.length = s.nHs) →
     OqStatic s cd rounds hsv qs rows sibs q →
@@ -51,7 +51,7 @@ def LqAtOP (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (name 
       (fun _ => lqCapE capW flW ++ oqPops s (oqW qs rows sibs) q)
 
 /-- **Within a bound, by a tree popping the entries.** -/
-theorem CompleteAtOP.toDTBR {fs : String → ℕ} {cert : String → V → ℕ} {κ : ℕ} {f : String} {Lin : Layout}
+theorem CompleteAtOP.toDTBR {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {f : FnId} {Lin : Layout}
     {args : List E} {Out : List E → Layout → Prop} {B : ℕ} {ps : Reader → List Pop}
     (h : CompleteAtOP fs cert κ f Lin args Out (some B) ps) :
     CompleteAtDTBR fs cert κ f Lin args Out (fun rd t ↦ t.pops coreProgram rd = ps rd) B := fun fp ↦

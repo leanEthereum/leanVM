@@ -101,8 +101,8 @@ noncomputable def layerKids (D : LayerData) (first : ℕ) (CL : ClaimLay) (bcur 
     layerLin D first CL bcur bout tbE b ++ layerBufs D first (ptr bcur) b, Returns []⟩]
 
 /-- The layer's pure callees, directly or not. -/
-def layerKidS : List String := [name% «keccak_layer__L1_loop0», name% «keccak_layer__L1_loop1»,
-    name% «keccak_layer__L0_loop0», name% «keccak_layer__L0_loop1»]
+def layerKidS : List FnId := [fn_idx% «keccak_layer__L1_loop0», fn_idx% «keccak_layer__L1_loop1»,
+    fn_idx% «keccak_layer__L0_loop0», fn_idx% «keccak_layer__L0_loop1»]
 
 theorem layerKidS_pure : coreProgram.PureIn layerKidS :=
   Tables.pureIn_of_pureInB (by decide +kernel)
@@ -159,8 +159,10 @@ theorem tabs_mem {D : LayerData} {first : ℕ} {CL : ClaimLay} {bcur bout tbE b 
     (tbE, winTabWords) ∈ layerLin D first CL bcur bout tbE b := by
   simp [layerLin]
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
+-- The linter puts each named binder's type in weak head normal form: here the layer's body.
+set_option linter.constructorNameAsVariable false in
 set_option maxHeartbeats 300000 in
 set_option maxRecDepth 20000 in
 /-- **The layer's honest valuation, placed from `b`**: the obligation `completeAt_flatOutFBE`
@@ -395,8 +397,8 @@ theorem layer_obl {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D
     obtain ⟨fn, hfind, hbody, -⟩ := layer_fn hf
     have hw : walk σ (layerT first) = .ret ((layerPre first).flatMap (flEvs σ)) (layerVs first) := by
       rw [layerT_pre]; exact walk_flat σ _ _ hflat (layerPre_disp hf σ)
-    have hsat := walk_sat (P := coreProgram) fn.body
-      (coreProgram_wf fn (List.mem_of_find?_eq_some hfind)) (by rw [hbody]; exact hH)
+    rw [← hbody] at hH
+    have hsat := walk_sat (P := coreProgram) fn.body (coreProgram_wf fn (List.mem_of_find?_eq_some hfind)) hH
     rw [hbody, hw] at hsat
     have hes : ∀ e ∈ (layerPre first).flatMap (flEvs σ), e.Holds rd σ := fun e he ↦ (hsat.1 e he).1
     refine exact_of_sites (layer_pinnedSites hf) hw hes fun a ha _ ↦ ?_

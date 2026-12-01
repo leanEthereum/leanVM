@@ -14,10 +14,10 @@ public import LeanVM.Guest.CoreMode.Fam.FamDefs
 
 `valExpB body v lo hi`: on every returning path, `v` is `g^e`, `lo ≤ e < hi`: a `const` of the body's spine (`constExpS`),
 or a copy of such a constant on the spine of every arm of a top-level `match` before any statement that may return
-(`armExpB`, the values a `match` binds per arm, as `open_stacked`'s `level_rate`). `rcExpB body v 0 hi`: a top-level range
-check of `v` against a bound at most `hi` (`Res.rcBound`). `carryExpB L fn`: every call site of `fn` passes each listed
-callee `(callee, parameter, lo, hi)` an argument `fn` pins or range checks so (`Fam/ResExpC.lean`: every honest instance
-of the callee then has its parameter's word `g^e`, `lo ≤ e < hi`).
+(`armExpB`, the values a `match` binds per arm, as `open_stacked`'s `level_rate`). `carryExpB L fn`: every call site of
+`fn` passes each listed callee `(callee, parameter, lo, hi)` an argument `fn` pins so, or a parameter of its own whose
+bound it carries so (`paramExpB`) (`Fam/ResExpC.lean`: every honest instance of the callee then has its parameter's word
+`g^e`, `lo ≤ e < hi`).
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -50,16 +50,16 @@ noncomputable def armExpB (v : V) (lo hi : ℕ) : List Stmt → Bool
 noncomputable def valExpB (body : List Stmt) (v : V) (lo hi : ℕ) : Bool :=
   constExpS v lo hi (spineE body) || armExpB v lo hi body
 
-/-- **`v` is `g^e`, `e < hi`, on every returning path of `body`**: a top-level range check's bound (`Res.rcBound`) at most
-`hi`, `lo = 0`. -/
-noncomputable def rcExpB (body : List Stmt) (v : V) (lo hi : ℕ) : Bool :=
-  Nat.beq lo 0 && (Res.rcBound (Res.topAtoms body) v).any (Nat.ble · hi)
+/-- **`v` is a parameter of `fn` whose own carried bound** `(fn, parameter, lo', hi')` of `L` is within `lo, hi`. -/
+def paramExpB (L : List (FnId × ℕ × ℕ × ℕ)) (fn : Fn) (v : V) (lo hi : ℕ) : Bool :=
+  L.any fun c ↦ c.1 == fn.id && decide (fn.params[c.2.1]? = some v) && Nat.ble lo c.2.2.1 && Nat.ble c.2.2.2 hi
 
 /-- **Every call site of `fn` carries the listed parameters' bounds**: for each `(callee, parameter, lo, hi)` of `L`, a
-call of the callee passes at that parameter a value `fn` pins to `g^e`, `lo ≤ e < hi` (`valExpB`, `rcExpB`). -/
-noncomputable def carryExpB (L : List (String × ℕ × ℕ × ℕ)) (fn : Fn) : Bool :=
+call of the callee passes at that parameter a value `fn` pins to `g^e`, `lo ≤ e < hi` (`valExpB`), or a parameter of
+`fn` whose own bound `L` carries within them (`paramExpB`). -/
+noncomputable def carryExpB (L : List (FnId × ℕ × ℕ × ℕ)) (fn : Fn) : Bool :=
   Res.sitesB (fun f args _ ↦ L.all fun c ↦ c.1 != f || match args[c.2.1]? with
-    | some a => valExpB fn.body a c.2.2.1 c.2.2.2 || rcExpB fn.body a c.2.2.1 c.2.2.2
+    | some a => valExpB fn.body a c.2.2.1 c.2.2.2 || paramExpB L fn a c.2.2.1 c.2.2.2
     | none => false) fn.body
 
 end

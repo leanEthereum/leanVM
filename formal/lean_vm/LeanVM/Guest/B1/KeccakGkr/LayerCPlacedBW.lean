@@ -29,10 +29,10 @@ open LeanVM.Protocol.KeccakGkr
 
 /-- A loop's run's words at `Deployed.fs`, from its certificate: `K` per iteration and its one phantom
 frame. -/
-theorem loop_totalLeOn_at {j K : ℕ} {f : String} (h : wOkK j f = true) (he : wSKtJ j ≤ K)
-    (hj : (coreProgram[j]?).map Fn.name = some f) :
-    TotalLeOn coreProgram LeanVM.Guest.Deployed.fs f LoopPre fun a ↦
-      logG (a.getD 1 0) * K + LeanVM.Guest.Deployed.fs f := by
+theorem loop_totalLeOn_at {j K : ℕ} {f : FnId} (h : wOkK j f = true) (he : wSKtJ j ≤ K)
+    (hj : (coreProgram[j]?).map Fn.id = some f) :
+    TotalLeOn coreProgram LeanVM.Guest.B2C.fs f LoopPre fun a ↦
+      logG (a.getD 1 0) * K + LeanVM.Guest.B2C.fs f := by
   have h1 := wSKt_totalLeOn h
   rw [wSKt_idx hj] at h1
   intro rd t args rets hn hp hv hb
@@ -65,12 +65,12 @@ theorem remLoop_totalLeOn_fs {first : ℕ} (hf : first < 2) :
 theorem packLoopName_fs {first : ℕ} (hf : first < 2) :
     LeanVM.Guest.Deployed.fs (packLoopName first) ≤ 374 := by
   interval_cases first
-  · rw [show packLoopName 0 = name% «keccak_layer__L0_loop0» from rfl,
-      fs_idx (j := idx% «keccak_layer__L0_loop0») (f := name% «keccak_layer__L0_loop0»)
+  · rw [show packLoopName 0 = fn_idx% «keccak_layer__L0_loop0» from rfl,
+      fs_idx (j := idx% «keccak_layer__L0_loop0») (f := fn_idx% «keccak_layer__L0_loop0»)
           (by decide +kernel)]
     decide +kernel
-  · rw [show packLoopName 1 = name% «keccak_layer__L1_loop0» from rfl,
-      fs_idx (j := idx% «keccak_layer__L1_loop0») (f := name% «keccak_layer__L1_loop0»)
+  · rw [show packLoopName 1 = fn_idx% «keccak_layer__L1_loop0» from rfl,
+      fs_idx (j := idx% «keccak_layer__L1_loop0») (f := fn_idx% «keccak_layer__L1_loop0»)
           (by decide +kernel)]
     decide +kernel
 
@@ -78,12 +78,12 @@ theorem packLoopName_fs {first : ℕ} (hf : first < 2) :
 theorem remLoopName_fs {first : ℕ} (hf : first < 2) :
     LeanVM.Guest.Deployed.fs (remLoopName first) ≤ 77 := by
   interval_cases first
-  · rw [show remLoopName 0 = name% «keccak_layer__L0_loop1» from rfl,
-      fs_idx (j := idx% «keccak_layer__L0_loop1») (f := name% «keccak_layer__L0_loop1»)
+  · rw [show remLoopName 0 = fn_idx% «keccak_layer__L0_loop1» from rfl,
+      fs_idx (j := idx% «keccak_layer__L0_loop1») (f := fn_idx% «keccak_layer__L0_loop1»)
           (by decide +kernel)]
     decide +kernel
-  · rw [show remLoopName 1 = name% «keccak_layer__L1_loop1» from rfl,
-      fs_idx (j := idx% «keccak_layer__L1_loop1») (f := name% «keccak_layer__L1_loop1»)
+  · rw [show remLoopName 1 = fn_idx% «keccak_layer__L1_loop1» from rfl,
+      fs_idx (j := idx% «keccak_layer__L1_loop1») (f := fn_idx% «keccak_layer__L1_loop1»)
           (by decide +kernel)]
     decide +kernel
 
@@ -91,11 +91,11 @@ theorem remLoopName_fs {first : ℕ} (hf : first < 2) :
 theorem layerName_fs {first : ℕ} (hf : first < 2) :
     LeanVM.Guest.Deployed.fs (layerName first) ≤ 2242 := by
   interval_cases first
-  · rw [show layerName 0 = "keccak_layer__L0" from rfl,
-      fs_idx (j := idx% «keccak_layer__L0») (f := "keccak_layer__L0") (by decide +kernel)]
+  · rw [show layerName 0 = fn_idx% «keccak_layer__L0» from rfl,
+      fs_idx (j := idx% «keccak_layer__L0») (f := fn_idx% «keccak_layer__L0») (by decide +kernel)]
     decide +kernel
-  · rw [show layerName 1 = "keccak_layer__L1" from rfl,
-      fs_idx (j := idx% «keccak_layer__L1») (f := "keccak_layer__L1") (by decide +kernel)]
+  · rw [show layerName 1 = fn_idx% «keccak_layer__L1» from rfl,
+      fs_idx (j := idx% «keccak_layer__L1») (f := fn_idx% «keccak_layer__L1») (by decide +kernel)]
     decide +kernel
 
 /-- **A layer's words at `Deployed.fs`**, its frame at most `2242`. -/

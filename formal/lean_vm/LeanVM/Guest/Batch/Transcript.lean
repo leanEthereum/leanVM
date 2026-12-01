@@ -111,7 +111,7 @@ theorem forIn_children (cs : List ChildClaims) (sp : Sponge) :
 
 /-- **The program's reads absorb the scalars read.** -/
 theorem run_reads {α : Type} : ∀ (xs : List E) (k : List E → VerifierProgram α) (sp : Sponge)
-    (rest : List E) (os : List (List Opening)) (roots : List (Digest × ℕ × ℕ)), sp.ground = none →
+    (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)), sp.ground = none →
     Compile.run F ((VerifierProgram.readScalars xs.length).bind k) ⟨sp, xs ++ rest, os, roots⟩ =
       absorbAll F sp xs >>= fun sp' ↦ Compile.run F (k xs) ⟨sp', rest, os, roots⟩
   | [], k, sp, rest, os, roots, _ => by
@@ -131,7 +131,7 @@ theorem run_reads {α : Type} : ∀ (xs : List E) (k : List E → VerifierProgra
 /-- **The program's rounds are `batchRounds`**, from a sponge after a squeeze. -/
 theorem run_rounds {α : Type} :
     ∀ (K : List E × E → VerifierProgram α) (msgs : List (E × E)) (claim : E) (st : KeccakState)
-      (rest : List E) (os : List (List Opening)) (roots : List (Digest × ℕ × ℕ)),
+      (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)),
       Compile.run F ((sumcheckRoundsProgram claim msgs.length).bind K)
           ⟨⟨st, [], none⟩, msgs.flatMap (fun g ↦ [g.1, g.2]) ++ rest, os, roots⟩ =
         (batchRounds F claim msgs).run ⟨st, [], none⟩ >>= fun p ↦
@@ -165,7 +165,7 @@ theorem batchWith_go_eq (seed : KeccakState) {bytecode : List K} (cs : List Chil
     (h : BatchingHints) (hr : h.sumcheckMessages.length = Nat.log2 bytecode.length) :
     (fun d ↦ decide (∃ c, d = some c ∧ c.HoldsWithShape bytecode)) <$>
         (batchWith.go F cs h).run' ⟨seed, [], none⟩ =
-      runProof F (nodeBatchingProgram (DeferredBytecodeClaim.HoldsWithShape bytecode) bytecode cs)
+      runProof F (nodeBatchingProgram (BytecodeClaim.HoldsWithShape bytecode) bytecode cs)
         seed ⟨batchingStream cs h, []⟩ := by
   rw [batchStream_eq]
   unfold runProof nodeBatchingProgram
@@ -201,7 +201,7 @@ theorem batchWith_eq_runBatching {bytecode : List K} (cs : List ChildClaims) (h 
     (hc : BatchChecks (Nat.log2 bytecode.length) cs h) :
     (fun d ↦ decide (∃ c, d = some c ∧ c.HoldsWithShape bytecode)) <$>
         batchWith F (Nat.log2 bytecode.length) cs h =
-      runBatching F (nodeBatchingProgram (DeferredBytecodeClaim.HoldsWithShape bytecode) bytecode cs)
+      runBatching F (nodeBatchingProgram (BytecodeClaim.HoldsWithShape bytecode) bytecode cs)
         ⟨batchingStream cs h, []⟩ := by
   classical
   unfold BatchChecks at hc
@@ -223,7 +223,7 @@ theorem batch_sound_aux (A : BatchingAdversary) (Q : ℕ)
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
     Pr{let outcome ← Common.runWithRandomPermutation (batchingGame A)}[
       (∃ claim ∈ outcome.2, claim.HoldsWithShape (bytecodeWords guestProgram)) ∧
-        ¬ ChildClaimsHold (bytecodeWords guestProgram) outcome.1] ≤
+        ¬ ChildBytecodeClaimsHold (bytecodeWords guestProgram) outcome.1] ≤
       (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 + 5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
   unfold batchingGame
   have hb : (bytecodeWords guestProgram).length = 2 ^ 23 := LeanVM.Guest.End.bytecode_length

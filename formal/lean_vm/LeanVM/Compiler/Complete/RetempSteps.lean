@@ -251,7 +251,7 @@ theorem weave_alike (id : List ℕ) (params : List V) {σ' σ : Val} :
         (.cons hs (weave_alike id params es (pre ++ [e]) (tail_alike hk) hu'))
     | none => exact .cons hs (weave_alike id params es (pre ++ [e]) hk hu')
 
-variable {fs : String → ℕ} {ν : ℕ → String → Val → V → E}
+variable {fs : FnId → ℕ} {ν : ℕ → FnId → Val → V → E}
 
 mutual
 /-- **The steps of a re-chosen tree are alike to the tree's**, one by one. -/
@@ -285,7 +285,7 @@ theorem stepsKids_retempKids (hF : P.Fresh) : ∀ (ks : List Tree) (ps : List (�
 end
 
 /-- **Two re-choices of a tree have alike steps.** -/
-theorem steps_retemp2 (hF : P.Fresh) (t : Tree) (pos : ℕ × ℕ) (ν' : ℕ → String → Val → V → E) :
+theorem steps_retemp2 (hF : P.Fresh) (t : Tree) (pos : ℕ × ℕ) (ν' : ℕ → FnId → Val → V → E) :
     List.Forall₂ StepAlike ((t.retemp P fs ν pos).steps P []) ((t.retemp P fs ν' pos).steps P []) :=
   alike_trans (steps_retemp hF t pos []) (alike_symm (steps_retemp hF t pos []))
 

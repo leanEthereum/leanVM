@@ -19,10 +19,10 @@ def _ir():
 
 def anchors():
     ir = _ir()
-    eqp = [p for p, s in ir.items() if re.match(r'\.call "eq_prefix_chain(_rev)?" \[\.n (\d+),', s)]
+    eqp = [p for p, s in ir.items() if re.match(r'\.call fn_idx% «eq_prefix_chain(_rev)?» \[\.n (\d+),', s)]
     assert len(eqp) == 1, eqp
     eqp = eqp[0]
-    peq = int(re.match(r'\.call "eq_prefix_chain(_rev)?" \[\.n (\d+),', ir[eqp]).group(2))
+    peq = int(re.match(r'\.call fn_idx% «eq_prefix_chain(_rev)?» \[\.n (\d+),', ir[eqp]).group(2))
     gzn = int(re.findall(r'\.n (\d+)', ir[eqp])[-1])
     # the record's loads at offsets 0 .. 6, the last ones before the call
     rec = {}

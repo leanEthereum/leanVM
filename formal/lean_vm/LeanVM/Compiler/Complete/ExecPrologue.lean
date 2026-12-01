@@ -16,7 +16,7 @@ public import LeanVM.Compiler.Sound.Main
 `jt_fetch_all`: instruction `s` of a compiled program, `s` below the number of slots, is the
 `SET` of slot `s`'s word (`World.slotWordB`) to cell `tablesBase + s` of `main`'s frame; a memory
 covering the honest writes holds that word there (`jt_covers_all`). So from `(g^0, 1)` the `SET`s run, one step each,
-to `main`'s entry (`W.ent "main" = W.slots.size`), and with no hint at them each step writes its
+to `main`'s entry (`W.ent 1 = W.slots.size`), and with no hint at them each step writes its
 cell on the track (`prologue`).
 -/
 
@@ -37,7 +37,7 @@ def slotSet (W : World κ₀) (s : ℕ) (k : KVal) : OffsetInstruction :=
 /-- **Instruction `s` of a compiled program** sets slot `s` of the jump tables, and `main`'s
 entry follows the slots. -/
 theorem jt_fetch_all (hW : W.Compiled) :
-    W.ent "main" = W.slots.size ∧ (∀ s < W.slots.size, s < 2 ^ W.logSize - 1) ∧
+    W.ent 1 = W.slots.size ∧ (∀ s < W.slots.size, s < 2 ^ W.logSize - 1) ∧
       ∀ {s : ℕ} {k : KVal}, W.slots[s]? = some k →
       W.prog.fetch (addressOfIndex s) = some (slotSet W s k).toLeanIsaInstruction := by
   obtain ⟨hn, -, -, hmain⟩ := World.names hW
@@ -47,7 +47,7 @@ theorem jt_fetch_all (hW : W.Compiled) :
         rw [← hn, hf] at hmain
         cases hmain
     | cons m rest => exact ⟨m, rest, rfl⟩
-  have hmname : m.name = "main" := by
+  have hmname : m.id = 1 := by
     rw [← hn, hfns] at hmain
     simpa using hmain
   have hndw := World.nodup hW
@@ -64,7 +64,7 @@ theorem jt_fetch_all (hW : W.Compiled) :
       omega
   · have he' : W.slots.isEmpty = false := by simpa using he
     have hsplit0 : (withTables W.fns W.slots).1 = [] ++
-        (⟨"__jump_tables", W.slots.zipIdx.map fun (kv, j) => (⟨.set (m.frameSize + j) kv, []⟩ : LInstr),
+        (⟨0, "__jump_tables", W.slots.zipIdx.map fun (kv, j) => (⟨.set (m.frameSize + j) kv, []⟩ : LInstr),
           m.frameSize + W.slots.size⟩ : Lowered) ::
           ({ m with frameSize := m.frameSize + W.slots.size } :: rest) := by
       rw [hfns]
@@ -79,7 +79,7 @@ theorem jt_fetch_all (hW : W.Compiled) :
     simp only [List.nil_append, totalSize_cons, Array.size_map, Array.size_zipIdx] at hgt
     refine ⟨?_, fun s hs => by omega, fun {s k} hsk => ?_⟩
     · rw [World.ent, World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hmname]
-      rw [show m.name = ({ m with frameSize := m.frameSize + W.slots.size } : Lowered).name from rfl,
+      rw [show m.id = ({ m with frameSize := m.frameSize + W.slots.size } : Lowered).id from rfl,
         hentry]
       simp [totalSize]
     · have hL := loaded_of_assemble W.L hndw hsplit0 W.hl hW.2 W.Pre W.Post

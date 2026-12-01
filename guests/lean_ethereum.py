@@ -1,5 +1,5 @@
 # The recursive aggregation guest: zkDSL, not runnable Python (see
-# crates/zkdsl/zkDSL.md). One node of an aggregation tree verifies raw leanXMSS
+# crates/zkdsl_compiler/zkDSL.md). One node of an aggregation tree verifies raw leanXMSS
 # and leanSPHINCS signatures and sub-proofs OF THIS SAME BYTECODE, and publishes the
 # statement digest binding its signature claims and at most one LeanDA root: that of a
 # blob matrix it checks directly, or one of its children's, passed on.
@@ -365,7 +365,7 @@ QKECCAK_VARS_CAP = QKECCAK_VARS_CAP_PLACEHOLDER
 # A node defers one claim on the stacked bytecode. DEFER_SIZE is the region one
 # sub-proof's verification exports (the claim's point, then its value);
 # DEFER_STMT_* index the batched claim a node's OWN statement carries, laid out the
-# same way. The Fiat-Shamir seed rides the public input rather than being baked,
+# same way. The Fiat-Shamir IV rides the public input rather than being baked,
 # so one compiled guest verifies proofs of any inner program.
 BYTECODE_LOG = BYTECODE_LOG_PLACEHOLDER  # log rows of the bytecode blocks
 DEFER_SIZE = DEFER_SIZE_PLACEHOLDER
@@ -382,9 +382,9 @@ AGG_SEED_3 = AGG_SEED_3_PLACEHOLDER
 AGG_SEED_4 = AGG_SEED_4_PLACEHOLDER
 AGG_CHILD_PAD = AGG_CHILD_PAD_PLACEHOLDER
 AGG_CHILD_WORDS = 2 + DEFER_SIZE + DEFER_STMT_CELLS
-# The statement digest's preimage: the STMT_HEADER header cells (the seed, then the
+# The statement digest's preimage: the STMT_HEADER header cells (the IV, then the
 # leanXMSS and leanSPHINCS claim-list digests and the DA one), then the deferred
-# cells. No domain tag: every field has a fixed width, and the seed leads, binding
+# cells. No domain tag: every field has a fixed width, and the IV leads, binding
 # this bytecode and the proof system's version.
 STMT_HEADER = STMT_HEADER_PLACEHOLDER
 STMT_DEFER_OFF = STMT_HEADER
@@ -1555,27 +1555,45 @@ def residual_query_slow(x, fold_cs, tail_cs, prefix_len: Const, yr_log: Const, v
     return prod
 
 
-def level_residual_slow(positions, fold_cs, tail_cs, lam, zero, n_queries: Const, prefix_len: Const, yr_log: Const, vanish: Const):
+def level_residual_slow(positions, fold_cs, tail_cs, lam, zero, batches_g, rest_g, prefix_len: Const, yr_log: Const, vanish: Const):
     # On a level with a zero challenge (zero = 1), where b_t = 0 leaves the factored chains
     # nothing to divide by: lam^2 sum_q lam^q (the query's unfactored weight); 0 otherwise.
+    # The query count, RES_BATCH b + r with batches_g = g^b and rest_g = g^r, is runtime, so
+    # levels of one column shape share this code.
     out = StackBuf(1)
     if zero == 0:
         out[0] = zero
     else:
-        out[0] = level_residual_sum(positions, fold_cs, tail_cs, lam, n_queries, prefix_len, yr_log, vanish)
+        out[0] = level_residual_sum(positions, fold_cs, tail_cs, lam, batches_g, rest_g, prefix_len, yr_log, vanish)
     return out[0]
 
 
-def level_residual_sum(positions, fold_cs, tail_cs, lam, n_queries: Const, prefix_len: Const, yr_log: Const, vanish: Const):
-    # lam^2 sum_q lam^q (the query's unfactored weight), over g^n_queries queries.
-    acc = HeapBuf(GEN ** (n_queries + 1))
-    pw = HeapBuf(GEN ** (n_queries + 1))
-    acc[GEN ** 0] = 0
-    pw[GEN ** 0] = lam * lam
-    for xq in mul_range(1, GEN ** n_queries):
-        acc[xq * GEN] = acc[xq] + pw[xq] * residual_query_slow(positions[xq], fold_cs, tail_cs, prefix_len, yr_log, vanish)
-        pw[xq * GEN] = pw[xq] * lam
-    return acc[GEN ** n_queries]
+def level_residual_sum(positions, fold_cs, tail_cs, lam, batches_g, rest_g, prefix_len: Const, yr_log: Const, vanish: Const):
+    # lam^2 sum_q lam^q (the query's unfactored weight) over the n = RES_BATCH b + r queries, in
+    # level_residual's order: RES_BATCH an iteration, then the r left one at a time. Each step
+    # carries the sum and lam^(2 + q) in two cells.
+    st = HeapBuf((batches_g * rest_g * GEN) ** 2)
+    st[GEN ** 0] = 0
+    st[GEN ** 1] = lam * lam
+    for xr in mul_range(1, batches_g):
+        batch = positions * xr ** RES_BATCH
+        rec = st * xr * xr
+        acc = rec[GEN ** 0]
+        pw = rec[GEN ** 1]
+        for k in unroll(0, RES_BATCH):
+            acc = acc + pw * residual_query_slow(batch[GEN ** k], fold_cs, tail_cs, prefix_len, yr_log, vanish)
+            pw = pw * lam
+        rec[GEN ** 2] = acc
+        rec[GEN ** 3] = pw
+    rest = st * batches_g ** 2
+    tail = positions * batches_g ** RES_BATCH
+    for xq in mul_range(1, rest_g):
+        rq = rest * xq * xq
+        w = residual_query_slow(tail[xq], fold_cs, tail_cs, prefix_len, yr_log, vanish)
+        rq[GEN ** 2] = rq[GEN ** 0] + rq[GEN ** 1] * w
+        rq[GEN ** 3] = rq[GEN ** 1] * lam
+    end = rest * rest_g ** 2
+    return end[GEN ** 0]
 
 
 def level_positions(word0, fs0, fs1, fs2, fs3, fs4, positions, win_ptrs, tabs, squeezes_g, depth: Const, cap_depth: Const):
@@ -1875,7 +1893,7 @@ def open_stacked(m_idx: Const, rate_sel, fs0, fs1, fs2, fs3, fs4, target, commit
         # a zero challenge its slow sum, into the total, and lam^(n+2) * (the challenges after
         # the level) * (its high chain) into the claim
         zero = is_zero(level_after[GEN ** lvl])
-        slow = match(log(rate_sel), range(0, LIG_N_RATES), lambda r: level_residual_slow(level_pos, fold_challenges * GEN ** LIG_RESIDUAL_FOLD_OFF[ml], tail_challenges, ood_scalars[GEN ** (lvl + 1)], zero, LIG_QUERIES[ml + r * LIG_RATE_STRIDE], LIG_RESIDUAL_PREFIX_LEN[ml], yr_log, LIG_LOG_MSG_COLS[ml] * (LIG_LOG_MSG_COLS[ml] + 1) // 2))
+        slow = level_residual_slow(level_pos, fold_challenges * GEN ** LIG_RESIDUAL_FOLD_OFF[ml], tail_challenges, ood_scalars[GEN ** (lvl + 1)], zero, rates[4 * lvl + 2], rates[4 * lvl + 3], LIG_RESIDUAL_PREFIX_LEN[ml], yr_log, LIG_LOG_MSG_COLS[ml] * (LIG_LOG_MSG_COLS[ml] + 1) // 2)
         acc = inner_chain * GEN ** (2 * lvl)
         acc[GEN ** 2] = acc[GEN ** 0] + level_scale[GEN ** lvl] * h + slow
         acc[GEN ** 3] = acc[GEN ** 1] + level_scales[GEN ** lvl] * level_after[GEN ** lvl] * h_high
@@ -3644,7 +3662,7 @@ def bus_grind_check(word, tabs, d: Const):
     return 0
 
 
-def verify_sub(pi_0, pi_1, seed_0, seed_1, g_squares, defer_out):
+def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
     # In-circuit verification of ONE inner proof for the statement (pi_0, pi_1),
     # mirroring `crates/verifier` step for step; the `# ---- ... ----` headers below run
     # in that order. All proof data is hinted HERE, so each call pops the next
@@ -3657,11 +3675,11 @@ def verify_sub(pi_0, pi_1, seed_0, seed_1, g_squares, defer_out):
     claim_pool = HeapBuf(N_CLAIMS)
     tabs = g_squares * GEN ** WIN_TAB_AT
 
-    # ---- seed (statement pre-bound: hinted sub pi + baked program digest) ----
-    # The sponge's first permutation takes the program digest and the statement as
-    # its rate, from the zero state.
+    # ---- sponge seed (statement pre-bound: the hinted IV and public input) ----
+    # The sponge's first permutation takes the IV and the public input as its rate,
+    # from the zero state.
     sp = StackBuf(KECCAK_STATE)
-    keccak_cells([seed_0, seed_1, pi_0, pi_1], sp, final=0)
+    keccak_cells([iv_0, iv_1, pi_0, pi_1], sp, final=0)
     stream = HeapBuf(STREAM_CAP)
     hint_witness(stream[0:STREAM_CAP], "stream")
     cursor = stream  # the proof stream, replayed word by word (advance = * g)
@@ -4214,12 +4232,11 @@ def sp_word(pp, a0, a1, run, first: Const, stride: Const, j: Const):
 def sp_wots(pp, a0, a1, encoding):
     # The leaf of the one-time key whose address is (a0, a1), a1 of type WOTS_HASH and
     # so its key pair alone, and whose encoding digest is `encoding`. The codeword:
-    # DIGIT_GROUP digits at a time, hinted in the exponent and range checked, every
-    # group first, then the groups' dispatches back to back (each arm entering the next
-    # dispatch, as in verify_lean_xmss), the arm walking every chain's remaining steps
-    # and folding its digits in: their sums into a product that must be the target sum,
-    # and the digits, each group where the digest holds it, into the digest. One
-    # function for the three layers.
+    # DIGIT_GROUP digits at a time, hinted in the exponent, range checked and
+    # dispatched once, the arm walking every chain's remaining steps and folding its
+    # digits in: their sums into a product that must be the target sum, and the
+    # digits, each group where the digest holds it, into the digest. One function for
+    # the three layers.
     at = [a0, a1]
     walks = StackBuf(SP_V * CHAIN_STEPS)
     powers = StackBuf(DIGIT_GROUP * CHAIN_STEPS + 1)
@@ -4229,16 +4246,14 @@ def sp_wots(pp, a0, a1, encoding):
     encoded = 0
     # A leanSPHINCS chain index rides its step's address, so the chain-index table a
     # leanXMSS walk reads is unused here and `powers` stands in for it.
-    # The last group is the chain the others leave over: its table is as wide as theirs
-    # (one unrolled `match`), its range check keeping it to one digit.
-    groups = StackBuf(SP_V // DIGIT_GROUP + 1)
-    for p in unroll(0, SP_V // DIGIT_GROUP + 1):
-        hint_witness(groups[p:p + 1], "digits")
     for p in unroll(0, SP_V // DIGIT_GROUP):
-        assert log(groups[p]) < DIGIT_GROUPS
-    assert log(groups[SP_V // DIGIT_GROUP]) < CHAIN_LENGTH
-    for p in unroll(0, SP_V // DIGIT_GROUP + 1):
-        digit_product, encoded = match(log(groups[p]), range(0, DIGIT_GROUPS), lambda k: walk_group(at, pp, walks, powers, DIGIT_GROUP * p, DIGIT_GROUP - (DIGIT_GROUP - 1) * (p // (SP_V // DIGIT_GROUP)), k, 0, powers, digit_product, encoded))
+        group = hint_witness("digits")
+        assert log(group) < DIGIT_GROUPS
+        digit_product, encoded = match(log(group), range(0, DIGIT_GROUPS), lambda k: walk_group(at, pp, walks, powers, DIGIT_GROUP * p, DIGIT_GROUP, k, 0, powers, digit_product, encoded))
+    # The chain the groups leave over.
+    group = hint_witness("digits")
+    assert log(group) < CHAIN_LENGTH
+    digit_product, encoded = match(log(group), range(0, CHAIN_LENGTH), lambda k: walk_group(at, pp, walks, powers, SP_V - 1, 1, k, 0, powers, digit_product, encoded))
     assert encoded == encoding
     assert digit_product == GEN ** SP_TARGET_SUM
     leaf = StackBuf(1)
@@ -4392,9 +4407,9 @@ def verify_sig_lean_sphincs(signer, byte_bits):
 # ========================== statements and the claim lists ==========================
 
 
-def statement_digest(seed_0, seed_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer):
+def statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer):
     # A node's statement, hashed to the two words the VM publishes, over the
-    # proving environment's Fiat-Shamir seed (the proof system's version and this
+    # proving environment's Fiat-Shamir IV (the proof system's version and this
     # bytecode), the leanXMSS and leanSPHINCS claim-list digests, its DA digest (zeros
     # without a root), and the DEFER_STMT_CELLS deferred-claim cells. A
     # parent rebuilds a child's statement with this same call, over list digests it
@@ -4404,8 +4419,8 @@ def statement_digest(seed_0, seed_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer):
     # The preimage is fixed-length, so a plain hash beats the Fiat-Shamir chain.
     # Every value is one cell, hashed as its two lanes.
     cells = StackBuf(STMT_CELLS)
-    cells[0] = seed_0  # the STMT_HEADER header cells
-    cells[1] = seed_1
+    cells[0] = iv_0  # the STMT_HEADER header cells
+    cells[1] = iv_1
     cells[2] = xd_0
     cells[3] = xd_1
     cells[4] = sd_0
@@ -4890,10 +4905,10 @@ def main():
     # digest. It rides the statement rather than the bytecode, so nothing here has to
     # know its own hash; the outer verifier pins it, and every child statement rebuilt
     # below copies it, which is what keeps a whole tree on one bytecode.
-    fs_seed = StackBuf(2)
-    hint_witness(fs_seed, "fs_seed")
-    seed_0 = fs_seed[0]
-    seed_1 = fs_seed[1]
+    fiat_shamir_iv = StackBuf(2)
+    hint_witness(fiat_shamir_iv, "fiat_shamir_iv")
+    iv_0 = fiat_shamir_iv[0]
+    iv_1 = fiat_shamir_iv[1]
 
     # Every HeapBuf's size is computed before the first call (zkDSL.md, where a buffer is reserved).
     lx_table_size = lx_slots_g ** 4
@@ -4996,11 +5011,11 @@ def main():
         hint_witness(carried[0:DEFER_STMT_CELLS], "child_defer")
         child_da = da_digests * xc ** 2
         hint_witness(child_da[0:2], "child_da")
-        pi_0, pi_1 = statement_digest(seed_0, seed_1, cx_0, cx_1, cs_0, cs_1, child_da[1], child_da[GEN], carried)
+        pi_0, pi_1 = statement_digest(iv_0, iv_1, cx_0, cx_1, cs_0, cs_1, child_da[1], child_da[GEN], carried)
         pi = xc * xc
         child_pi[pi] = pi_0
         child_pi[pi * GEN] = pi_1
-        verify_sub(pi_0, pi_1, seed_0, seed_1, g_squares, child_fresh * xc ** DEFER_SIZE)
+        verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, child_fresh * xc ** DEFER_SIZE)
         written[xc * GEN] = base * nsub_g
     assert written[n_children_g] == n_total_g
 
@@ -5024,7 +5039,7 @@ def main():
     else:
         aggregate_claims(n_children_g, child_pi, child_fresh, child_carried, defer_stmt, g_squares * GEN ** WIN_TAB_AT)
 
-    own_0, own_1 = statement_digest(seed_0, seed_1, xd_0, xd_1, sd_0, sd_1, da[1], da[GEN], defer_stmt)
+    own_0, own_1 = statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da[1], da[GEN], defer_stmt)
     pub_ptr = GEN ** 0
     assert pub_ptr[1] == own_0
     assert GEN[1] == own_1

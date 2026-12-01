@@ -29,7 +29,6 @@ re-chosen run on the extension pops and is exact as the run on `M`.
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
-open LeanVM.Guest.Memory (HonestX hintWords readerWrites hintDest? destHeap? hints_insts)
 
 @[expose] public section
 
@@ -129,10 +128,10 @@ end Uses
 
 section Retemp
 
-variable {P : Core.Program} {fs : String → ℕ} {ν : ℕ → String → Val → V → E} {rd : Reader}
+variable {P : Core.Program} {fs : FnId → ℕ} {ν : ℕ → FnId → Val → V → E} {rd : Reader}
 
 /-- A re-chosen node's events agree with the node's on the values they name. -/
-theorem evAgree_node (hF : P.Fresh) {f : String} {σ : Val} {pos : ℕ × ℕ} {e : Ev}
+theorem evAgree_node (hF : P.Fresh) {f : FnId} {σ : Val} {pos : ℕ × ℕ} {e : Ev}
     (he : e ∈ (Memory.Tree.node f σ [] []).events P) : ∀ v ∈ e.uses, retempVal P ν pos.1 f σ v = σ v := by
   intro v hv
   unfold Tree.events at he
@@ -281,14 +280,14 @@ theorem splice_rd : ∀ {es : List Ev} (ks : List (List Pop)), (∀ e ∈ es, �
   | .skip .. :: es, ks, h => by
     rw [splice, splice, splice_rd ks.tail fun e he ↦ h e (List.mem_cons_of_mem _ he)]
 
-variable {P : Core.Program} {fs : String → ℕ} {lp : String → Bool} {H : Memory.Inst → ℕ → E × E}
+variable {P : Core.Program} {fs : FnId → ℕ} {lp : FnId → Bool} {H : Memory.Inst → ℕ → E × E}
 
 /-- What the reader change needs of an instance: the same words at its hints' heap words, and no
 `log2Ceil` over heap bits on its path. -/
 def RdOk (P : Core.Program) (rd rd' : Reader) (I : Memory.Inst) : Prop :=
   (∀ a ∈ I.hintAddrs P, rd a = rd' a) ∧ ∀ a, Ev.atom a ∈ I.t.events P → heapLog2 a = false
 
-theorem rdOk_node {I : Memory.Inst} {f : String} {σ' : Val} {bufs : List ℕ} {kids : List Tree}
+theorem rdOk_node {I : Memory.Inst} {f : FnId} {σ' : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node f σ' bufs kids) (h : RdOk P rd rd' I) :
     ∀ e ∈ I.t.events P, ∀ a ∈ e.hintAddrs σ', rd a = rd' a := by
   intro e he a ha

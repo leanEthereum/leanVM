@@ -117,7 +117,7 @@ def li (i : ℕ) : E := lamInvOf ((h.L i).lam h.logN)
 def allRounds : List FoldRound := h.Ls.flatMap (·.rounds)
 
 /-- Level `i`'s root. -/
-def root (i : ℕ) : Digest := ((h.L i).R.getD i default).1
+def root (i : ℕ) : Digest256 := ((h.L i).R.getD i default).1
 
 /-! ## The head's buffers -/
 

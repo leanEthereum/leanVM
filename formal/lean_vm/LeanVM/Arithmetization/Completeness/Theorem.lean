@@ -42,7 +42,7 @@ pull is its state and push its successor, and the run's register sequence is the
 
 * The row cap is not part of validity: a valid execution with more than `2^30` rows of one opcode
   has no witness at all (`Caps`), which is why the theorem takes `hrows`
-  (`tests/LeanVMTests/Arithmetization/Completeness/LongRun.lean`).
+  (`tests/LeanVMTests/Arithmetization/Completeness/Witness.lean`).
 * The witness represents `t` itself, over its own image: no row reads or writes a cell the run
   does not, and the memory is not grown.
 -/

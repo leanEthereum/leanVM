@@ -472,7 +472,7 @@ theorem moves_tablePhase_le (hB : grindCap ≤ B) (layout : Layout) (bus : BusRe
     (fun _ _ ↦ Moves.seq' Moves.sampleE fun _ _ ↦ moves_tableSumcheck_le hB _ _ _ _ _ _)
     fun _ _ _ ↦ Moves.startsSample_sampleChallenge _
 
-theorem moves_publicInputPhase_le (layout : Layout) (publicInput : Digest) :
+theorem moves_publicInputPhase_le (layout : Layout) (publicInput : Digest256) :
     Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (publicInputPhase layout publicInput) := by
   rw [publicInputPhase_eq]
   exact Moves.seq' Moves.sampleE fun _ _ ↦ Moves.liftAny _
@@ -744,7 +744,7 @@ move, where every layout the sizes can build has its bus grind at most `B` bits.
 theorem moves_verifyExecution_le (hB : grindCap ≤ B)
     {bytecodeValue : List K → List E → E → VerifierProgram Unit}
     (hb : ∀ w p v, Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (bytecodeValue w p v))
-    (bytecode : List K) (publicInput : Digest)
+    (bytecode : List K) (publicInput : Digest256)
     (hl : ∀ logMemory tableRows layout, buildLayout bytecode logMemory tableRows = some layout →
       layout.stackLog ≤ Whir.maxLogStack → BusGrindLE B layout) :
     Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False)
@@ -774,7 +774,7 @@ theorem moves_computedBytecodeValue_le {g : ℕ → Prop} (w : List K) (p : List
 
 /-- **The leanVM verifier program's moves**, every grind at most `B` bits where every layout the
 sizes can build has its bus grind at most `B` bits. -/
-theorem moves_leanVmProgram_le (hB : grindCap ≤ B) (bytecode : List K) (publicInput : Digest)
+theorem moves_leanVmProgram_le (hB : grindCap ≤ B) (bytecode : List K) (publicInput : Digest256)
     (hl : ∀ logMemory tableRows layout, buildLayout bytecode logMemory tableRows = some layout →
       layout.stackLog ≤ Whir.maxLogStack → BusGrindLE B layout) :
     Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False)
@@ -806,7 +806,7 @@ theorem moves_tablePhase (layout : Layout) (bus : BusResult) :
     Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (tablePhase layout bus) :=
   moves_tablePhase_le (by decide) layout bus
 
-theorem moves_publicInputPhase (layout : Layout) (publicInput : Digest) :
+theorem moves_publicInputPhase (layout : Layout) (publicInput : Digest256) :
     Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (publicInputPhase layout publicInput) :=
   moves_publicInputPhase_le layout publicInput
 
@@ -841,7 +841,7 @@ theorem moves_sampleQueriesAux (depth fuel remaining : ℕ) :
 move. -/
 theorem moves_verifyExecution {bytecodeValue : List K → List E → E → VerifierProgram Unit}
     (hb : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (bytecodeValue w p v))
-    (bytecode : List K) (publicInput : Digest) :
+    (bytecode : List K) (publicInput : Digest256) :
     Moves G64 True (fun _ ↦ True) (fun _ ↦ False)
       (verifyExecution bytecodeValue bytecode publicInput) :=
   moves_verifyExecution_le (by decide) hb bytecode publicInput
@@ -854,19 +854,19 @@ theorem moves_computedBytecodeValue (w : List K) (p : List E) (v : E) :
 end Phases
 
 /-- **The leanVM verifier program's moves.** -/
-theorem moves_leanVmProgram (bytecode : List K) (publicInput : Digest) :
+theorem moves_leanVmProgram (bytecode : List K) (publicInput : Digest256) :
     Moves G64 True (fun _ ↦ True) (fun _ ↦ False) (leanVmVerifierProgram bytecode publicInput) :=
   Moves.seq' (moves_verifyExecution moves_computedBytecodeValue bytecode publicInput) fun _ _ ↦
     Moves.pure trivial
 
 /-- **A challenge follows every proof of work of the leanVM verifier.** -/
-theorem grindThenSample_leanVmProgram (bytecode : List K) (publicInput : Digest) :
+theorem grindThenSample_leanVmProgram (bytecode : List K) (publicInput : Digest256) :
     GrindThenSample (leanVmVerifierProgram bytecode publicInput) :=
   (moves_leanVmProgram bytecode publicInput).grindThenSample
 
 /-- **Every reachable history of the leanVM verifier ends with a proof of work of at most 64
 bits.** -/
-theorem grindBits_le_of_reachable (bytecode : List K) (publicInput : Digest) {h : List Ev}
+theorem grindBits_le_of_reachable (bytecode : List K) (publicInput : Digest256) {h : List Ev}
     (hh : (leanVmVerifierProgram bytecode publicInput).Reachable h) : grindBits h ≤ 64 :=
   (moves_leanVmProgram bytecode publicInput).grindBits_le hh
 

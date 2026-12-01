@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Opening.QueriesPlacedL
 public import LeanVM.Guest.B1.Opening.QueriesMainW
 public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Facts.MerkleLeaf
 
 /-!
 # A call's honest data
@@ -40,7 +41,7 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 @[expose] public section
 
 /-- A query's witness from the call's data: its position, its row, its siblings below the cap. -/
-def oqW (qs : ℕ → ℕ) (rows : ℕ → List K) (sibs : ℕ → List Digest) (k : ℕ) : QW :=
+def oqW (qs : ℕ → ℕ) (rows : ℕ → List K) (sibs : ℕ → List Digest256) (k : ℕ) : QW :=
   (qs k, rows k, sibs k)
 
 /-- **What the memory holds of `opening_queries`' caller's words**: the rounds' challenges at
@@ -50,7 +51,7 @@ there (`g^qwVal`), its cap leaf (its path's top, at `cap` offset to the cap's le
 parent's flag (at `flags` offset likewise). -/
 def OqLinMem (rd : Reader) (s : Oq) (cd : ℕ) (cap flags coefs hs positions qptrs : E)
     (rounds : List FoldRound) (hsv : List E) (eb qs : ℕ → ℕ) (rows : ℕ → List K)
-    (sibs : ℕ → List Digest) (Q : ℕ) : Prop :=
+    (sibs : ℕ → List Digest256) (Q : ℕ) : Prop :=
   RoundsAt rd coefs rounds ∧ (s.final = 1 → WordsAt rd hs hsv) ∧
     ∀ k < Q, LoadHolds rd positions k (eOfNat (qs k)) ∧
       LoadHolds rd qptrs k (ofK (Parameters.addressOfIndex (eb k))) ∧
@@ -72,7 +73,7 @@ def OqLinReg (R : ℕ → Prop) (s : Oq) (cd : ℕ) (ecap eflags ecoefs ehs epos
 /-- **The opening's static facts** of the queries `k < Q`: the position below `2^(pd + cd)`, the
 row's and the siblings' lengths, and (final level) the fold the final polynomial at the point. -/
 def OqStatic (s : Oq) (cd : ℕ) (rounds : List FoldRound) (hsv : List E) (qs : ℕ → ℕ)
-    (rows : ℕ → List K) (sibs : ℕ → List Digest) (Q : ℕ) : Prop :=
+    (rows : ℕ → List K) (sibs : ℕ → List Digest256) (Q : ℕ) : Prop :=
   ∀ k < Q, qs k < 2 ^ (s.pd + cd) ∧ (rows k).length = rowLen s.base s.folds ∧
     (sibs k).length = s.pd ∧
     (s.final = 1 → foldRow (lanesOf s.base (rows k)) (K.ofBits (qs k)) rounds =
@@ -113,7 +114,7 @@ theorem regionL_nil (i : ℕ) : ¬ RegionL [] i := by simp [RegionL]
 theorem qdOk_of_lin {rd : Reader} {s : Oq} {cd : ℕ} (hcd : 1 ≤ cd)
     {cap flags coefs hsp positions qptrs : E}
     {rounds : List FoldRound} {hsv : List E} {eb qs : ℕ → ℕ} {rows : ℕ → List K}
-    {sibs : ℕ → List Digest} {Q : ℕ} (hrl : rounds.length = s.folds)
+    {sibs : ℕ → List Digest256} {Q : ℕ} (hrl : rounds.length = s.folds)
     (hhl : s.final = 1 → hsv.length = s.nHs) (hst : OqStatic s cd rounds hsv qs rows sibs Q)
     (hm : OqLinMem rd s cd cap flags coefs hsp positions qptrs rounds hsv eb qs rows sibs Q)
     {k : ℕ} (hk : k < Q) (b : ℕ) (emit : Bool) (pr : ℕ) :
@@ -126,7 +127,7 @@ theorem qdOk_of_lin {rd : Reader} {s : Oq} {cd : ℕ} (hcd : 1 ≤ cd)
 
 /-- The chain's words: the queries' results. -/
 theorem oqResV_W {s : Oq} {rounds : List FoldRound} {qs : ℕ → ℕ} {rows : ℕ → List K}
-    {sibs : ℕ → List Digest} (hf : s.final ≠ 1) (k : ℕ) :
+    {sibs : ℕ → List Digest256} (hf : s.final ≠ 1) (k : ℕ) :
     oqResV s rounds (oqW qs rows sibs k) = foldRow (lanesOf s.base (rows k)) (K.ofBits (qs k)) rounds := by
   simp only [oqResV, hf, ↓reduceIte]
   rfl
@@ -134,7 +135,7 @@ theorem oqResV_W {s : Oq} {rounds : List FoldRound} {qs : ℕ → ℕ} {rows : �
 /-- The returned word: at a non-final level the chain of the queries' results is that of their
 folds. -/
 theorem oqRet_eq (s : Oq) (odd : ℕ) (lamInv : E) (rounds : List FoldRound) (qs : ℕ → ℕ)
-    (rows : ℕ → List K) (sibs : ℕ → List Digest) (N : ℕ) :
+    (rows : ℕ → List K) (sibs : ℕ → List Digest256) (N : ℕ) :
     (if s.final = 1 then 0 else
       oqChain odd s.base lamInv (fun k ↦ oqResV s rounds (oqW qs rows sibs k)) N) =
     (if s.final = 1 then 0 else

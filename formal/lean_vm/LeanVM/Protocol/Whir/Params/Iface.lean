@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Protocol.Whir.Params.Deployed
-public import LeanVM.Protocol.Whir.Params.Check
 public import LeanVM.Protocol.EndToEnd.Sound.Assemble
 import LeanVM.Protocol.EndToEnd.Sound.Runs
 public import LeanVM.Protocol.Whir.Sound.Descent

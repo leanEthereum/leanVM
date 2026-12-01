@@ -55,7 +55,7 @@ noncomputable def csBodyOk (κ : ℕ) : Bool :=
     ((csPre κ).filterMap Main.Stmt.addrS).isEmpty &&
     ((csPre κ).filterMap Main.Stmt.allocSz).isEmpty &&
     decide ((csPre κ).filterMap Stmt.loadS = csLoads κ) &&
-    !coreProgram.loop (lName "column_selector" κ)
+    !coreProgram.loop (lName columnSelectorS κ)
 
 theorem csBodyOk_all : (List.range 31).all csBodyOk = true := by decide +kernel
 
@@ -63,7 +63,7 @@ theorem cs_body {κ : ℕ} (hκ : κ < 31) :
     (csPre κ).all isAtomS = true ∧ (csPre κ).all Stmt.flat = true ∧
       (csPre κ).all noLoadIte = true ∧ (csPre κ).filterMap Main.Stmt.addrS = [] ∧
       (csPre κ).filterMap Main.Stmt.allocSz = [] ∧ (csPre κ).filterMap Stmt.loadS = csLoads κ ∧
-      coreProgram.loop (lName "column_selector" κ) = false := by
+      coreProgram.loop (lName columnSelectorS κ) = false := by
   have h := List.all_eq_true.mp csBodyOk_all κ (List.mem_range.mpr hκ)
   simp only [csBodyOk, Bool.and_eq_true, List.isEmpty_iff, decide_eq_true_eq,
     Bool.not_eq_eq_eq_not, Bool.not_true] at h
@@ -125,7 +125,7 @@ shares at `g^bg`. -/
 noncomputable def csLin (ept ept1 ese bg : ℕ) (p p1 : List E) : Main.Layout :=
   Tables.stOwn ept ept1 ese p p1 ++ Tables.stLin ept ept1 p p1 ++ [(bg, gTabW)]
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 set_option maxRecDepth 10000 in
 /-- **`column_selector__L{κ}` is complete, placed, within its frame**, on `selector_tables`'
@@ -134,13 +134,13 @@ offset's bits above `κ`. -/
 theorem cs_completeAtDTB (k : ℕ) (hk : 4 ≤ k) {κ : ℕ} (hκ : κ < 31) {o : ℕ} (ho : o < 2 ^ 32)
     (hd : 2 ^ κ ∣ o) {ept ept1 ese bg : ℕ} {p p1 : List E} (hl : p.length = 32)
     (hl1 : p1.length = 32) :
-    CompleteAtDTB fs cert k (Tables.lName "column_selector" κ) (csLin ept ept1 ese bg p p1)
+    CompleteAtDTB fs cert k (Tables.lName columnSelectorS κ) (csLin ept ept1 ese bg p p1)
       [gen ^ o, ofK (addressOfIndex ese), ofK (addressOfIndex bg)]
       (Returns [Tables.bitsEq ((List.range (32 - κ)).map fun i ↦ o.testBit (κ + i)) (p.drop κ)
-        (p1.drop κ)]) (fun _ ↦ True) (fs (Tables.lName "column_selector" κ)) := by
+        (p1.drop κ)]) (fun _ ↦ True) (fs (Tables.lName columnSelectorS κ)) := by
   obtain ⟨fn, hf, hp, hb⟩ := Tables.csFound hκ
   obtain ⟨hat, hfl, hnl, haddr, halloc, hld, hloop⟩ := Tables.cs_body hκ
-  set f := Tables.lName "column_selector" κ
+  set f := Tables.lName columnSelectorS κ
   set sel := Tables.bitsEq ((List.range (32 - κ)).map fun i ↦ o.testBit (κ + i)) (p.drop κ)
     (p1.drop κ)
   refine (completeAt_flatOutDTB (fs := fs) (cert := cert) hf hloop k (csLin ept ept1 ese bg p p1) _
@@ -218,10 +218,10 @@ theorem cs_completeAtDTB (k : ℕ) (hk : 4 ≤ k) {κ : ℕ} (hκ : κ < 31) {o 
 theorem cs_completeAtB (k : ℕ) (hk : 4 ≤ k) {κ : ℕ} (hκ : κ < 31) {o : ℕ} (ho : o < 2 ^ 32)
     (hd : 2 ^ κ ∣ o) {ept ept1 ese bg : ℕ} {p p1 : List E} (hl : p.length = 32)
     (hl1 : p1.length = 32) :
-    CompleteAtB fs cert k (Tables.lName "column_selector" κ) (csLin ept ept1 ese bg p p1)
+    CompleteAtB fs cert k (Tables.lName columnSelectorS κ) (csLin ept ept1 ese bg p p1)
       [gen ^ o, ofK (addressOfIndex ese), ofK (addressOfIndex bg)]
       (Returns [Tables.bitsEq ((List.range (32 - κ)).map fun i ↦ o.testBit (κ + i)) (p.drop κ)
-        (p1.drop κ)]) (fs (Tables.lName "column_selector" κ)) := fun fp =>
+        (p1.drop κ)]) (fs (Tables.lName columnSelectorS κ)) := fun fp =>
   let ⟨n, Lown, rets, Lout, hn, ho', hw, hd', hr⟩ :=
     cs_completeAtDTB (fs := fs) (cert := cert) (ept := ept) (ept1 := ept1) (ese := ese) (bg := bg)
       k hk hκ ho hd hl hl1 fp

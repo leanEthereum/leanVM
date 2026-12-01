@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Whir.HelperT
 public import LeanVM.Guest.B1.Whir.Witness
 public import LeanVM.Guest.B1.Whir.LqSound
 public import LeanVM.Guest.B1.Bits.QueryWindowsAt
+public import LeanVM.Facts.MerkleLeaf
 
 /-!
 # `level_queries`, placed
@@ -44,7 +45,7 @@ open LeanVM.Protocol.Verifier hiding Layout
 @[expose] public section
 
 /-- The `opening_queries` specialization of `level_queries` at the entry's numbers. -/
-abbrev lqOqN (base folds leaf d cd mu nhs hbits fin : ℕ) : String :=
+abbrev lqOqN (base folds leaf d cd mu nhs hbits fin : ℕ) : FnId :=
   oqName base folds leaf (d - cd) mu nhs hbits fin
 
 /-- Its shape. -/
@@ -55,7 +56,7 @@ abbrev lqOqS (base folds leaf d cd mu nhs hbits fin : ℕ) : Oq :=
 `(r0, r1)` on every memory holding both, each query's leaf climbed to its cap cells, its parent
 flagged. -/
 def LqCaps (s : Oq) (cd q : ℕ) (capW flW : List E) (r0 r1 : E) (qs : ℕ → ℕ) (rows : ℕ → List K)
-    (sibs : ℕ → List Digest) : Prop :=
+    (sibs : ℕ → List Digest256) : Prop :=
   capW.length = 4 * 2 ^ cd ∧ flW.length = 2 ^ cd ∧
     (∀ (rd : Reader) (CAP FL : E), ReadsAt rd CAP capW → ReadsAt rd FL flW →
       MeaningVerifyMerkleCap cd rd [CAP, FL] [r0, r1]) ∧

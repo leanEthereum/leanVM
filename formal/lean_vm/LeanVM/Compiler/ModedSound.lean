@@ -376,12 +376,12 @@ def destOf : BitsDest → LeanVM.Prover.Exec.BitsDest
 /-- The executor's hint a hint before layout is, as far as cells go (`resolveHint`). -/
 inductive HintOf : LHint → LeanVM.Prover.Exec.Hint → Prop
   | nextFrameAddress {o : ℕ} : HintOf .nextFrameAddress (.frameAddress o)
-  | loopConst {ptr : Cell} {f : String} {n tail size : ℕ} :
+  | loopConst {ptr : Cell} {f : FnId} {n tail size : ℕ} :
       HintOf (.allocLoopFrames ptr f (.constant n) tail) (.alloc ptr size)
-  | loopBound {ptr cell : Cell} {f : String} {start tail size si tail' : ℕ} {k : K} :
+  | loopBound {ptr cell : Cell} {f : FnId} {start tail size si tail' : ℕ} {k : K} :
       HintOf (.allocLoopFrames ptr f (.bound cell start) tail) (.allocFrames ptr size cell k tail')
-  | allocFrame {ptr : Cell} {f : String} {size : ℕ} : HintOf (.allocFrame ptr f) (.alloc ptr size)
-  | allocFrameSel {ptr sel : Cell} {fs : List String} {sizes : List ℕ} :
+  | allocFrame {ptr : Cell} {f : FnId} {size : ℕ} : HintOf (.allocFrame ptr f) (.alloc ptr size)
+  | allocFrameSel {ptr sel : Cell} {fs : List FnId} {sizes : List ℕ} :
       HintOf (.allocFrameSel ptr sel fs) (.allocArm ptr sel sizes)
   | frameAddress {o o' : ℕ} : HintOf (.resolved (.frameAddress o)) (.frameAddress o')
   | allocFrames {ptr size bound si tail size' tail' : ℕ} {k : K} :

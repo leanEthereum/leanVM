@@ -14,8 +14,7 @@ use verifier::E;
 pub mod advice;
 pub mod config;
 pub mod bytecode;
-#[cfg(test)]
-mod guest_diff;
+pub mod guest_diff;
 pub mod manifest;
 pub mod node_vectors;
 

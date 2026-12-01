@@ -99,7 +99,7 @@ theorem reads_tablePhase' (layout : Layout) (hh : ∀ h ∈ layout.tableLogHeigh
 binding. -/
 theorem reads_tablesSeg (ev : List K → List E → E → VerifierProgram Unit)
     (hev : ∀ w p v, Child.Reads (ev w p v) 0 fun _ ↦ True) (layout : Layout)
-    (hh : ∀ h ∈ layout.tableLogHeights, h ≤ 30) (publicInput : Digest) (weights : List E) (beta : E)
+    (hh : ∀ h ∈ layout.tableLogHeights, h ≤ 30) (publicInput : Digest256) (weights : List E) (beta : E)
     (point treeValues : List E) :
     Child.Reads (Tables.tablesSeg ev layout publicInput weights beta point treeValues)
       (busRestReads + Child.tableReads) fun _ ↦ True := by
@@ -131,7 +131,7 @@ theorem front_carried {bytecode : List K} {C : CallRel} {rd : Reader} {σ : Val}
     (F : VerifySub.VsFront bytecode C rd σ) :
     ∃ sp, (⟨[σ (.n (val% «verify_sub» "nxt[8]@19")), σ (.n (val% «verify_sub» "nxt[9]@19")), σ (.n (val% «verify_sub» "nxt[10]@19")), σ (.n (val% «verify_sub» "nxt[11]@19")), σ (.n (val% «verify_sub» "nxt[12]@19"))], []⟩ : Fs).Carries sp := by
   have h0 : (⟨[σ (.n (val% «verify_sub» "sp[8]")), σ (.n (val% «verify_sub» "sp[9]")), σ (.n (val% «verify_sub» "sp[10]")), σ (.n (val% «verify_sub» "sp[11]")), σ (.n (val% «verify_sub» "sp[12]"))], []⟩ : Fs).Carries
-      ⟨keccakF1600 (seedInput F.seed F.pi), [], none⟩ := ⟨F.hcap0.symm, rfl, rfl⟩
+      ⟨keccakF1600 (seedInput F.iv F.pi), [], none⟩ := ⟨F.hcap0.symm, rfl, rfl⟩
   obtain ⟨sp1, h1⟩ := carries_absorbAll (VerifySub.vsWords σ) dsObserve h0
   rw [F.habs1] at h1
   have h2 := carries_absorb (carries_absorb h1 (σ (.n (val% «verify_sub» "x@9"))) dsObserve) (σ (.n (val% «verify_sub» "x@10"))) dsObserve

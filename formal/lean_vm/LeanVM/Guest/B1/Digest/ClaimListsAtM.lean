@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Digest.ClaimListAtTB
 public import LeanVM.Guest.B1.Digest.MonoAt
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_digest»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # A child's claim list, on either walk
@@ -46,13 +47,13 @@ def ccQH (n : ℕ) (h : E) (σ : Val) : Prop :=
 
 /-- The walk's call: `child_claim_list_mono` or `child_claim_list_any`. -/
 def ccWalkCall (mono : Bool) : Call :=
-  if mono then ⟨"child_claim_list_mono", [.n (val% «child_claim_list_digest» "entries_ptr"), .n (val% «child_claim_list_digest» "region"), .n (val% «child_claim_list_digest» "base"), .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")],
+  if mono then ⟨fn_idx% «child_claim_list_mono», [.n (val% «child_claim_list_digest» "entries_ptr"), .n (val% «child_claim_list_digest» "region"), .n (val% «child_claim_list_digest» "base"), .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")],
       [.n (val% «child_claim_list_digest» "d0@1"), .n (val% «child_claim_list_digest» "d1@1")], true⟩
-  else ⟨"child_claim_list_any", [.n (val% «child_claim_list_digest» "entries_ptr"), .n (val% «child_claim_list_digest» "region"), .n (val% «child_claim_list_digest» "base"), .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")], [.n (val% «child_claim_list_digest» "d0@2"), .n (val% «child_claim_list_digest» "d1@2")], true⟩
+  else ⟨fn_idx% «child_claim_list_any», [.n (val% «child_claim_list_digest» "entries_ptr"), .n (val% «child_claim_list_digest» "region"), .n (val% «child_claim_list_digest» "base"), .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")], [.n (val% «child_claim_list_digest» "d0@2"), .n (val% «child_claim_list_digest» "d1@2")], true⟩
 
 /-- `child_claim_list_digest`'s calls on either walk. -/
 def ccCallsM (mono : Bool) (n : ℕ) (_ : Val) : List Call :=
-  if n = 0 then [] else [⟨"list_split", [.n (val% «child_claim_list_digest» "n_g")], [.n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")], true⟩, ccWalkCall mono]
+  if n = 0 then [] else [⟨fn_idx% «list_split», [.n (val% «child_claim_list_digest» "n_g")], [.n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")], true⟩, ccWalkCall mono]
 
 /-- The walk's tree of honest shape. -/
 def ccTsM (mono : Bool) (n : ℕ) : List (Tree → Prop) :=
@@ -60,7 +61,7 @@ def ccTsM (mono : Bool) (n : ℕ) : List (Tree → Prop) :=
 
 /-- **`child_claim_list_digest`'s honest shape** on `n` claims, the walk `mono`, the hint `h`. -/
 def ccHonestH (n : ℕ) (mono : Bool) (h : E) : Tree → Prop :=
-  NodeHonest coreProgram "child_claim_list_digest" (ccQH n h) (ccCallsM mono n) (ccBufs n)
+  NodeHonest coreProgram fn_idx% «child_claim_list_digest» (ccQH n h) (ccCallsM mono n) (ccBufs n)
     (ccTsM mono n)
 
 theorem ccQ_eq (n : ℕ) : ccQ n = ccQH n 0 := rfl
@@ -73,14 +74,14 @@ theorem ccTs_eq (n : ℕ) : ccTs n = ccTsM false n := by simp [ccTs, ccTsM]
 /-- `child_claim_list_digest`'s honest shape at the hint `0` is `ccHonestH` on the walk by hinted
 indices. -/
 theorem nodeHonest_cc_eq (n : ℕ) :
-    NodeHonest coreProgram "child_claim_list_digest" (ccQ n) (ccCalls n) (ccBufs n) (ccTs n) =
+    NodeHonest coreProgram fn_idx% «child_claim_list_digest» (ccQ n) (ccCalls n) (ccBufs n) (ccTs n) =
       ccHonestH n false 0 := by
   rw [ccHonestH, ccQ_eq, ccCalls_eq, ccTs_eq]
 
 /-! ## The nonempty list -/
 
 /-- The nonempty list's valuation at the hint `h`. -/
-noncomputable def ccEσH (eP rg L n : ℕ) (base : E) (D : Digest) (h : E) : Val :=
+noncomputable def ccEσH (eP rg L n : ℕ) (base : E) (D : Digest256) (h : E) : Val :=
   B1.Val.ofArgs [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n, word 1 0, gen ^ n + word 1 0,
     0, 0, 0, 0, 0, 0, (digestHalves D).1, (digestHalves D).2,
     gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17), h, word 2 0, h + word 2 0,
@@ -88,10 +89,10 @@ noncomputable def ccEσH (eP rg L n : ℕ) (base : E) (D : Digest) (h : E) : Val
     (digestHalves D).1, (digestHalves D).2, (digestHalves D).1, (digestHalves D).2]
 
 /-- `child_claim_list_digest`'s callees on a nonempty list, on either walk. -/
-def ccKidsM (Lin : Main.Layout) (eP rg L n : ℕ) (base : E) (D : Digest) (mono : Bool) :
+def ccKidsM (Lin : Main.Layout) (eP rg L n : ℕ) (base : E) (D : Digest256) (mono : Bool) :
     List Kid :=
-  [⟨"list_split", true, [gen ^ n], [], Returns [gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)]⟩,
-    ⟨if mono then "child_claim_list_mono" else "child_claim_list_any", true, [gen ^ eP, gen ^ rg,
+  [⟨fn_idx% «list_split», true, [gen ^ n], [], Returns [gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)]⟩,
+    ⟨if mono then fn_idx% «child_claim_list_mono» else fn_idx% «child_claim_list_any», true, [gen ^ eP, gen ^ rg,
       base, gen ^ L, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)], Lin,
       Returns (digestCells D)⟩]
 
@@ -101,10 +102,10 @@ def ccArm (mono : Bool) : List Stmt := if mono then ccMonoArm else ccAnyArm
 /-! ## Within bounds -/
 
 /-- `list_split` on `g^n`, within its static bound. -/
-theorem list_split_nB (fs : String → ℕ) (cert : String → V → ℕ) {κ n : ℕ} (hκ : 20 ≤ κ)
+theorem list_split_nB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ n : ℕ} (hκ : 20 ≤ κ)
     (hn : n < claimBig * bigFramesCap) {Bls : ℕ}
-    (hT : TotalLe coreProgram fs "list_split" (fun _ => Bls)) :
-    CompleteAtDTB fs cert κ "list_split" [] [gen ^ n]
+    (hT : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => Bls)) :
+    CompleteAtDTB fs cert κ fn_idx% «list_split» [] [gen ^ n]
       (Returns [gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)]) (fun _ => True) Bls := by
   simp only [claimBig, bigFramesCap] at hn
   have := list_split_completeAtDTB fs cert (a := n / 136) (b := n % 136 / 17) (c := n % 17) hκ
@@ -113,9 +114,9 @@ theorem list_split_nB (fs : String → ℕ) (cert : String → V → ℕ) {κ n 
     simp [claimBig, claimGroup]; omega] at this
 
 /-- **`child_claim_list_digest`'s words** on `n` claims, on the walk `mono`. -/
-def ccBM (fs : String → ℕ) (SB : String → ℕ) (mono : Bool) (n : ℕ) : ℕ :=
-  if n = 0 then fs "child_claim_list_digest" else
-    fs "child_claim_list_digest" + (SB "list_split" + ((if mono then monoB fs n else anyB fs n) + 0))
+def ccBM (fs : FnId → ℕ) (SB : FnId → ℕ) (mono : Bool) (n : ℕ) : ℕ :=
+  if n = 0 then fs fn_idx% «child_claim_list_digest» else
+    fs fn_idx% «child_claim_list_digest» + (SB fn_idx% «list_split» + ((if mono then monoB fs n else anyB fs n) + 0))
 
 /-- The empty list on any hint: the shape at `0` claims names no hint and no callee. -/
 theorem ccHonestH_zero {mono : Bool} {h : E} {t : Tree} (ht : ccHonestH 0 false 0 t) :

@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Guest.Fast.WhirTablesCheck
-public import LeanVM.Guest.B1.Whir.Names
+public import LeanVM.Guest.B1.Common.Spec
 public import LeanVM.Guest.Fast.LogG
 public import LeanVM.Guest.Fast.Common
 public import LeanVM.Guest.Fast.FunctionNames
@@ -14,10 +14,10 @@ import LeanVM.ToMathlib.List
 # `verify_sub`'s child proof reader, computable
 
 `vsPiOf rd σ V` (`B1/VerifySub/Proof.lean`) reads the child proof off `verify_sub`'s valuation,
-the memory and the frame map `V : String → …`, through `open_stacked`'s template at the size `m`
+the memory and the frame map `V : FnId → …`, through `open_stacked`'s template at the size `m`
 and rate `r` (`osCfgR m (r - 1)`: `osQCalls`, `osWordsLen`) and classical exponent searches
 (`dispatchIdx`, `rateOf`). `vsPiOfN rd σ Vn cl` reads the same words off the literal tables of
-`Fast/WhirTables.lean`, the frames numbered (`Vn k = V (decoderFunctionName k)`,
+`Fast/WhirTables.lean`, the frames numbered (`Vn k = V (canonIndex k)`,
 `Fast/FunctionNames.lean`) and the cursor's length a parameter `cl` (`cursorLen`);
 `vsPiOfN_eq`: they are equal; `openNames_eq`: `open_stacked`'s specializations are the functions
 `openStackedIdx m`.
@@ -76,8 +76,7 @@ def vsPiOfN (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ) : Pro
 
 /-- `open_stacked`'s specializations are the functions `openStackedIdx m`. -/
 theorem openNames_eq :
-    openNames = (List.range ligNSizes).map fun m ↦ decoderFunctionName (openStackedIdx m) := by
-  simp only [openNames, ← natStr_eq]
+    openNames = (List.range ligNSizes).map fun m ↦ canonIndex (openStackedIdx m) := by
   decide +kernel
 
 theorem gIdx_eq_logGT (N : ℕ) (hN : N ≤ 256) (x : E) : gIdx N x = logGT x N := by
@@ -100,12 +99,12 @@ theorem map_vIdx {σ : Val} : ∀ {l : List V}, l.all isN = true →
       simp only [List.map_cons, vIdx, map_vIdx h.2, ← h.1]
 
 theorem oqsOfN_eq (s : Oq) (cd odd loop N : ℕ) (rd : Reader) (σ : Val) (Fm : FrameMap) :
-    oqsOfN s cd odd loop N rd σ (fun k ↦ Fm (decoderFunctionName k)) =
-      oqsOf s cd odd (decoderFunctionName loop) N rd σ Fm := rfl
+    oqsOfN s cd odd loop N rd σ (fun k ↦ Fm (canonIndex k)) =
+      oqsOf s cd odd (canonIndex loop) N rd σ Fm := rfl
 
 theorem levelOsN_eq (rd : Reader) (σ : Val) (Fm : FrameMap) {c : OsCfg} {r : OsCall}
     {q : ℕ × OsLv × List V × List V} (h : callMatch c r q = true) :
-    levelOsN rd σ (fun k ↦ Fm (decoderFunctionName k)) r =
+    levelOsN rd σ (fun k ↦ Fm (canonIndex k)) r =
       osLevelW rd Fm c q.1 q.2.1 (q.2.2.1.map σ) (q.2.2.2.map σ) := by
   obtain ⟨lvl, lv, args, rets⟩ := q
   obtain ⟨sh, lq, fn, loop, N, odd, depth, cd, rargs, rrets⟩ := r
@@ -129,7 +128,7 @@ theorem map_zip_eq {α β γ : Type} {g : α → γ} {h : β → γ} :
   | _ :: _, [], hl, _ => by simp at hl
 
 theorem vsPiOfN_eq (rd : Reader) (σ : Val) (Fm : FrameMap) :
-    vsPiOfN rd σ (fun k ↦ Fm (decoderFunctionName k)) cursorLen = vsPiOf rd σ Fm := by
+    vsPiOfN rd σ (fun k ↦ Fm (canonIndex k)) cursorLen = vsPiOf rd σ Fm := by
   have hm := logG_lt (σ (.n (val% «verify_sub» "size_sel"))) (bound := 11) (by norm_num)
   rw [logG_eq_logGT _ (by norm_num)] at hm
   have hr := logG_lt (σ (.n (val% «verify_sub» "rate_sel"))) (bound := 4) (by norm_num)
@@ -141,7 +140,7 @@ theorem vsPiOfN_eq (rd : Reader) (σ : Val) (Fm : FrameMap) :
   have hj : ri * 11 + m < ligNSizes * ligNRates := by unfold ligNSizes ligNRates; omega
   have hjm : (ri * 11 + m) % ligNSizes = m := by unfold ligNSizes; omega
   have hjr : (ri * 11 + m) / ligNSizes = ri := by unfold ligNSizes; omega
-  have hname : decoderFunctionName (openStackedIdx m) = openNames.getD m "" := by
+  have hname : canonIndex (openStackedIdx m) = openNames.getD m 0 := by
     rw [openNames_eq, List.getD_map_range _ hm]
   obtain ⟨hlen, hok⟩ := callsOK _ hj
   unfold osQCalls osCfgAt at hlen hok

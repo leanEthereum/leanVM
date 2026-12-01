@@ -202,7 +202,7 @@ theorem sForsTree_pops {pad : Nat} (hp : PadOK σ pad) {pp a0 a1 : V} {bit val :
     (h : AtomsHold rd σ (sForsTree pad pp a0 a1 bit val c b).1) :
     FallPops rd σ (sForsTree pad pp a0 a1 bit val c b).1
       (forsTreePops (σ pp) (σ a0) (σ a1) c s (σ (.n b)) (sForsSibs σ bit c b)) := by
-  simp only [sForsTree] at h ⊢
+  rw [sForsTree_fst] at h ⊢
   have hy := sForsAt_leaf_next a1 val c b
   have hadr := sForsAt_sound (a1 := a1) (x := b + 1) hc (by norm_num) hs hval h.left.left.right
   have hk := k64_sound hp h.left.right

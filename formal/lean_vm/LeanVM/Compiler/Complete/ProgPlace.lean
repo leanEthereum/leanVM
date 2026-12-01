@@ -2,7 +2,7 @@
   LeanVM.Compiler.Complete.ProgPlace
 
   What whole-program completeness needs of a compiled program and its placement: the functions
-  found by name, the frame sizes of the layout, the parameters and returned values in their ABI
+  found by index, the frame sizes of the layout, the parameters and returned values in their ABI
   cells, and no call of `main`.
 -/
 
@@ -289,7 +289,7 @@ theorem placeMatch_C {x : V} {n : ℕ} {rest : List Stmt} {entered : Option (ℕ
 mutual
 /-- **A placed block calls no `main`.** -/
 theorem blockC : ∀ (ss : List Stmt) (st : St), ∀ g ∈ Stmt.blockCallees ss,
-    wpP (placeBlock ss) ctx st fun _ _ => g ≠ "main"
+    wpP (placeBlock ss) ctx st fun _ _ => g ≠ 1
   | [], _, g, h => by simp [Stmt.blockCallees] at h
   | s :: rest, st, g, h => by
       rw [placeBlock]
@@ -299,7 +299,7 @@ theorem blockC : ∀ (ss : List Stmt) (st : St), ∀ g ∈ Stmt.blockCallees ss,
       · exact wp_pass fun _ _ => wp_pass fun _ _ => blockC rest _ g h
 
 theorem stmtC : ∀ (s : Stmt) (rest : List Stmt) (st : St), ∀ g ∈ Stmt.callees s,
-    wpP (placeStmt s rest) ctx st fun _ _ => g ≠ "main"
+    wpP (placeStmt s rest) ctx st fun _ _ => g ≠ 1
   | .atom _, _, _, g, h => by simp [Stmt.callees] at h
   | .ret _, _, _, g, h => by simp [Stmt.callees] at h
   | .ite c z nz, rest, st, g, h => by
@@ -357,7 +357,7 @@ theorem stmtC : ∀ (s : Stmt) (rest : List Stmt) (st : St), ∀ g ∈ Stmt.call
           exact fun _ _ _ => by simp_all [isCallee]
 
 theorem armsC : ∀ (arms : List (List Stmt)) (j n : ℕ) (base : Cell) (exit : ArmExit) (st : St),
-    ∀ g ∈ Stmt.armsCallees arms, wpP (placeArms arms j n base exit) ctx st fun _ _ => g ≠ "main"
+    ∀ g ∈ Stmt.armsCallees arms, wpP (placeArms arms j n base exit) ctx st fun _ _ => g ≠ 1
   | [], _, _, _, _, _, g, h => by simp [Stmt.armsCallees] at h
   | arm :: more, j, n, base, exit, st, g, h => by
       simp only [Stmt.armsCallees, List.mem_append] at h
@@ -397,7 +397,7 @@ theorem seq_retP {o k : Out} {es : List Ev} {vs : List V} (h : o.seq k = .ret es
   | stuck => cases h
 
 theorem pick_not_retP {σ : Val} {x : V} {args rets : List V} {es : List Ev} {vs : List V} :
-    ∀ (fs : List String) (j : ℕ), pick σ x args rets j fs ≠ .ret es vs
+    ∀ (fs : List FnId) (j : ℕ), pick σ x args rets j fs ≠ .ret es vs
   | [], _, h => by simp [pick] at h
   | f :: fs, j, h => by
     unfold pick at h
@@ -454,7 +454,7 @@ end
 
 section Fn
 
-variable {loops : Loops} {sigs : SMap (ℕ × ℕ)} {t t' : Tables} {tf : TracedFn} {pf : Placed}
+variable {loops : Loops} {sigs : FMap (ℕ × ℕ)} {t t' : Tables} {tf : TracedFn} {pf : Placed}
 
 theorem placeBody_rest (st : St) : MonoAt (ctxOf loops sigs tf) st (do
     placeBlock tf.core.body
@@ -470,7 +470,7 @@ theorem placeFn_abi (h : placeFn loops sigs t tf = .ok (pf, t')) :
     (∀ vs ∈ retL tf.core.body, ∀ k (hk : k < vs.length),
       cellP pf.locs vs[k] = some (2 + tf.core.params.length + k)) ∧
     2 + tf.core.params.length + tf.rets +
-      (if (loops[tf.core.name]?).any (·.registered) then 1 else 0) ≤ pf.fn.frameSize := by
+      (if (loops[tf.core.id]?).any (·.registered) then 1 else 0) ≤ pf.fn.frameSize := by
   obtain ⟨st', hrun, rfl, -, -, -, -⟩ := placeFn_ok h
   refine ⟨fun k hk => ?_, fun vs hv k hk => ?_, ?_⟩
   · have hw : wpP (placeBody tf) (ctxOf loops sigs tf) (initSt loops t tf) fun _ s =>
@@ -502,8 +502,8 @@ section Program
 
 variable {κ₀ : ℕ} {W : World κ₀}
 
-theorem fnOf_spec {f : String} {tf : TracedFn} {pf : Placed} (h : W.fnOf f = some (tf, pf)) :
-    tf ∈ W.p ∧ tf.core.name = f ∧ World.PlacedAs W tf pf ∧ W.locs f = pf.locs := by
+theorem fnOf_spec {f : FnId} {tf : TracedFn} {pf : Placed} (h : W.fnOf f = some (tf, pf)) :
+    tf ∈ W.p ∧ tf.core.id = f ∧ World.PlacedAs W tf pf ∧ W.locs f = pf.locs := by
   unfold World.fnOf at h
   split at h
   · next tf' pf' h1 h2 =>
@@ -516,7 +516,7 @@ theorem fnOf_spec {f : String} {tf : TracedFn} {pf : Placed} (h : W.fnOf f = som
   · cases h
 
 theorem placed_names (hW : W.Compiled) :
-    W.placed.map (·.fn.name) = W.p.map (·.core.name) ∧ (W.p.map (·.core.name)).Nodup := by
+    W.placed.map (·.fn.id) = W.p.map (·.core.id) ∧ (W.p.map (·.core.id)).Nodup := by
   obtain ⟨placed, tables, hpp, -, -, -⟩ := lowerProgram_ok hW.1
   obtain ⟨-, -, hnd, -, hpf⟩ := placeProgram_ok hpp
   obtain ⟨-, hall⟩ := placeFns_spec _ _ hpf
@@ -524,10 +524,10 @@ theorem placed_names (hW : W.Compiled) :
   exact ⟨hplaced ▸ forall₂_names hall, hnd⟩
 
 theorem fnOf_of_mem (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) :
-    ∃ pf, W.fnOf tf.core.name = some (tf, pf) ∧ World.PlacedAs W tf pf := by
+    ∃ pf, W.fnOf tf.core.id = some (tf, pf) ∧ World.PlacedAs W tf pf := by
   obtain ⟨hn, hnd⟩ := placed_names hW
-  have h1 : W.p.find? (·.core.name == tf.core.name) = some tf := by
-    cases h : W.p.find? (·.core.name == tf.core.name) with
+  have h1 : W.p.find? (·.core.id == tf.core.id) = some tf := by
+    cases h : W.p.find? (·.core.id == tf.core.id) with
     | none =>
       have := List.find?_eq_none.mp h tf htf
       simp at this
@@ -535,10 +535,10 @@ theorem fnOf_of_mem (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) :
       have ht := List.find?_some h
       simp only [beq_iff_eq] at ht
       rw [eq_of_name hnd (List.mem_of_find?_eq_some h) htf ht]
-  have hmem : tf.core.name ∈ W.placed.map (·.fn.name) := by
+  have hmem : tf.core.id ∈ W.placed.map (·.fn.id) := by
     rw [hn]; exact List.mem_map_of_mem htf
   obtain ⟨pf, hpf, hpn⟩ := List.mem_map.mp hmem
-  cases h2 : W.placed.find? (·.fn.name == tf.core.name) with
+  cases h2 : W.placed.find? (·.fn.id == tf.core.id) with
   | none =>
     have := List.find?_eq_none.mp h2 pf hpf
     simp [hpn] at this
@@ -572,17 +572,17 @@ theorem placed_rets (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : tf �
 theorem placed_size (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : tf ∈ W.p)
     (hpa : World.PlacedAs W tf pf) :
     2 + tf.core.params.length ≤ pf.fn.frameSize ∧
-      (registered (loopTable W.p) tf.core.name → 2 + tf.core.params.length < pf.fn.frameSize) := by
+      (registered (loopTable W.p) tf.core.id → 2 + tf.core.params.length < pf.fn.frameSize) := by
   obtain ⟨ti, ti', h⟩ := placed_of hW htf hpa
   have := (placeFn_abi h).2.2
   refine ⟨by split at this <;> omega, fun hr => ?_⟩
-  have hr' : ((loopTable W.p)[tf.core.name]?).any (·.registered) = true := hr
+  have hr' : ((loopTable W.p)[tf.core.id]?).any (·.registered) = true := hr
   simp only [hr', ↓reduceIte] at this
   omega
 
 /-- **No path of a compiled program calls `main`.** -/
 theorem no_main_call (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) {σ : Val} {es : List Ev}
-    {vs : List V} (hw : walk σ tf.core.body = .ret es vs) : ∀ c ∈ calls es, c.f ≠ "main" := by
+    {vs : List V} (hw : walk σ tf.core.body = .ret es vs) : ∀ c ∈ calls es, c.f ≠ 1 := by
   intro c hc
   obtain ⟨pf, -, hpa⟩ := fnOf_of_mem hW htf
   obtain ⟨ti, ti', h⟩ := placed_of hW htf hpa
@@ -590,34 +590,29 @@ theorem no_main_call (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) {σ : 
   have hcf : c.f ∈ Stmt.blockCallees tf.core.body :=
     walk_callees (σ := σ) tf.core.body (by rw [hw]; exact hc)
   have hw : wpP (placeBody tf) (ctxOf (loopTable W.p) (sigTable W.p) tf)
-      (initSt (loopTable W.p) ti tf) fun _ _ => c.f ≠ "main" := by
+      (initSt (loopTable W.p) ti tf) fun _ _ => c.f ≠ 1 := by
     unfold placeBody
     exact wp_pass fun _ _ => wp_estC (blockC _ _ c.f hcf)
   exact hw () st' hrun
 
-theorem tailKey_inj {a b : String} : tailKey a = tailKey b ↔ a = b := by
-  unfold tailKey; exact String.append_right_inj _
+theorem tailKey_inj {a b : FnId} : tailKey a = tailKey b ↔ a = b := by
+  unfold tailKey; omega
 
-theorem tailKey_size (f : String) : (tailKey f).utf8ByteSize = 256 + f.utf8ByteSize := by
-  unfold tailKey
-  rw [String.utf8ByteSize_append,
-    show (String.ofList (List.replicate 256 '#')).utf8ByteSize = 256 by decide +kernel]
-
-/-- **A phantom's frame** at the back end's data: its function's tail, when no function is named
-a tail key. -/
-theorem fsB_tailKey (hnd : (W.p.map (·.core.name)).Nodup)
-    (hs : ∀ tf ∈ W.p, tf.core.name.utf8ByteSize < 256) {tf : TracedFn} (htf : tf ∈ W.p) :
-    W.fsB (tailKey tf.core.name) = World.tailB tf := by
+/-- **A phantom's frame** at the back end's data: its function's tail, when no function has a
+tail key. -/
+theorem fsB_tailKey (hnd : (W.p.map (·.core.id)).Nodup)
+    (hs : ∀ tf ∈ W.p, tf.core.id < 2048) {tf : TracedFn} (htf : tf ∈ W.p) :
+    W.fsB (tailKey tf.core.id) = World.tailB tf := by
   unfold World.fsB
-  have h1 : W.p.find? (·.core.name == tailKey tf.core.name) = none := by
+  have h1 : W.p.find? (·.core.id == tailKey tf.core.id) = none := by
     rw [List.find?_eq_none]
     intro g hg he
     have := hs g hg
     rw [beq_iff_eq] at he
-    rw [he, tailKey_size] at this
+    rw [he, tailKey] at this
     omega
   rw [h1]
-  cases h2 : W.p.find? (fun g => tailKey g.core.name == tailKey tf.core.name) with
+  cases h2 : W.p.find? (fun g => tailKey g.core.id == tailKey tf.core.id) with
   | none =>
     have := List.find?_eq_none.mp h2 tf htf
     simp at this
@@ -628,8 +623,8 @@ theorem fsB_tailKey (hnd : (W.p.map (·.core.name)).Nodup)
 
 /-- **The layout's frame of a function but `main`** is its placed frame. -/
 theorem fsB_fn (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : tf ∈ W.p)
-    (hpa : World.PlacedAs W tf pf) (hm : tf.core.name ≠ "main") :
-    W.fsB tf.core.name = pf.fn.frameSize := by
+    (hpa : World.PlacedAs W tf pf) (hm : tf.core.id ≠ 1) :
+    W.fsB tf.core.id = pf.fn.frameSize := by
   obtain ⟨placed, tables, hpp, hfns, -, -⟩ := lowerProgram_ok hW.1
   obtain ⟨hmain, -, hnd, -, hpf⟩ := placeProgram_ok hpp
   obtain ⟨-, hall⟩ := placeFns_spec _ _ hpf
@@ -645,7 +640,7 @@ theorem fsB_fn (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : tf ∈ W.p
     eq_of_name hnd (List.getElem_mem hi) htf (by rw [← hpn.1, hname])
   have hi0 : i ≠ 0 := by
     rintro rfl
-    have h0 : W.p[0].core.name = "main" := by
+    have h0 : W.p[0].core.id = 1 := by
       rw [List.head?_map, List.head?_eq_getElem?, List.getElem?_eq_getElem hi] at hmain
       simpa using hmain
     exact hm h0
@@ -661,7 +656,7 @@ theorem fsB_fn (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : tf ∈ W.p
     exact ⟨hi0, List.ne_nil_of_length_pos (by omega)⟩
   obtain ⟨pre', hs'⟩ := withTables_keep W.slots hsplit hpre
   have hfr := layout_frame (withTables W.fns W.slots).2 (World.nodup hW) hs'
-  have hn : (emitFn placed[i].fn).1.name = W.p[i].core.name := hpn.1
+  have hn : (emitFn placed[i].fn).1.id = W.p[i].core.id := hpn.1
   rw [World.fsB_of_find ⟨W.p[i], List.getElem_mem hi, rfl⟩]
   rw [World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hn, hfr]
   rfl
@@ -669,16 +664,16 @@ theorem fsB_fn (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : tf ∈ W.p
 /-- **`main`'s frame in the layout** is its placed frame and the jump tables after it, from
 `tablesBase`. -/
 theorem fsB_main (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
-    (hpa : World.PlacedAs W tf pf) (hm : tf.core.name = "main") :
-    W.layout.tablesBase = pf.fn.frameSize ∧ W.fsB "main" = pf.fn.frameSize + W.slots.size := by
+    (hpa : World.PlacedAs W tf pf) (hm : tf.core.id = 1) :
+    W.layout.tablesBase = pf.fn.frameSize ∧ W.fsB 1 = pf.fn.frameSize + W.slots.size := by
   obtain ⟨placed, tables, hpp, hfns, -, -⟩ := lowerProgram_ok hW.1
   obtain ⟨hn, hnd⟩ := placed_names hW
   have hplaced : W.placed = placed := by simp [World.placed, hpp]
   rw [hplaced] at hn
   obtain ⟨hmem, hname⟩ := hpa
   rw [hplaced] at hmem
-  have hex : ∃ g ∈ W.p, g.core.name = "main" := by
-    have : "main" ∈ W.p.map (·.core.name) := by
+  have hex : ∃ g ∈ W.p, g.core.id = 1 := by
+    have : 1 ∈ W.p.map (·.core.id) := by
       rw [← hn]; exact List.mem_map.mpr ⟨pf, hmem, hname.trans hm⟩
     simpa using this
   have hmain := (World.names hW).2.2.2
@@ -686,7 +681,7 @@ theorem fsB_main (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
     cases h : placed with
     | nil => rw [h] at hmem; cases hmem
     | cons q rest => exact ⟨q, rest, rfl⟩
-  have hqn : q.fn.name = "main" := by
+  have hqn : q.fn.id = 1 := by
     have := congrArg List.head? hn
     rw [hq, hmain] at this
     simpa using this
@@ -695,10 +690,10 @@ theorem fsB_main (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
   have hfns' : W.fns = (emitFn pf.fn).1 :: rest.map (fun pf => (emitFn pf.fn).1) := by
     rw [hfns, hq, List.map_cons]
   have hndw := World.nodup hW
-  have hmn : (emitFn pf.fn).1.name = "main" := hqn
+  have hmn : (emitFn pf.fn).1.id = 1 := hqn
   cases he : W.slots.isEmpty with
   | false =>
-    have hsplit0 : (withTables W.fns W.slots).1 = [⟨"__jump_tables",
+    have hsplit0 : (withTables W.fns W.slots).1 = [⟨0, "__jump_tables",
         W.slots.zipIdx.map fun (kv, j) => (⟨.set ((emitFn pf.fn).1.frameSize + j) kv, []⟩ : LInstr),
           (emitFn pf.fn).1.frameSize + W.slots.size⟩] ++
         ({ (emitFn pf.fn).1 with frameSize := (emitFn pf.fn).1.frameSize + W.slots.size } ::
@@ -712,8 +707,8 @@ theorem fsB_main (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
     · have hfr := layout_frame (withTables W.fns W.slots).2 hndw hsplit0
       rw [World.fsB_of_find hex]
       rw [World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hmn]
-      rw [show (emitFn pf.fn).1.name = ({ (emitFn pf.fn).1 with
-        frameSize := (emitFn pf.fn).1.frameSize + W.slots.size } : Lowered).name from rfl, hfr]
+      rw [show (emitFn pf.fn).1.id = ({ (emitFn pf.fn).1 with
+        frameSize := (emitFn pf.fn).1.frameSize + W.slots.size } : Lowered).id from rfl, hfr]
       rfl
   | true =>
     have hsz : W.slots.size = 0 := by simpa using he

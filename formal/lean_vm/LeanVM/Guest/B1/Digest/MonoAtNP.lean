@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Digest.MonoAtP
 public import LeanVM.Guest.Budget.BoundedR
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The gap walk, placed with its pops
@@ -55,14 +56,14 @@ theorem kidsT_true : ∀ {cs : List Call} {Ts Ts' : List (Tree → Prop)} {ks : 
       fun T hT' => hT T (List.mem_cons_of_mem _ hT')⟩
 
 /-- **A node of honest shape forgets its callees' predicates** for ones that always hold. -/
-theorem nodeHonest_true {f : String} {Q : Val → Prop} {cs : Val → List Call} {bs : Val → List ℕ}
+theorem nodeHonest_true {f : FnId} {Q : Val → Prop} {cs : Val → List Call} {bs : Val → List ℕ}
     {Ts Ts' : List (Tree → Prop)} {t : Tree} (h : NodeHonest coreProgram f Q cs bs Ts t)
     (hl : Ts.length = Ts'.length) (hT : ∀ T ∈ Ts', ∀ t, T t) : NodeHonest coreProgram f Q cs bs Ts' t := by
   obtain ⟨σ, ks, rfl, hQ, hc, hlen, hK⟩ := h
   exact ⟨σ, ks, rfl, hQ, hc, hl ▸ hlen, kidsT_true hK hl hT⟩
 
 /-- **A valid node of honest shape with no witness hint of its own** pops its callees' entries in call order. -/
-theorem nodeHonest_pops_noWit {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem nodeHonest_pops_noWit {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hb : Stmt.noWitList fn.body = true) {Q : Val → Prop} {cs : Val → List Call} {bs : Val → List ℕ}
     {rd : Reader} {pss : List (List Pop)} {t : Tree} {args rets : List E}
     (hv : t.Valid coreProgram rd args rets) (hH : NodeHonest coreProgram f Q cs bs (gapTs rd pss) t)
@@ -83,14 +84,14 @@ noncomputable def monoPss (o : ℕ → ℕ) (a b r : ℕ) : List (List Pop) :=
 
 /-- **`child_claim_list_mono` is complete, placed, by a tree of honest shape popping its claims' gaps in
 order, within its bound.** -/
-theorem child_claim_list_mono_completeAtTBP (fs : String → ℕ) (cert : String → V → ℕ) {κ : ℕ} (hκ : 20 ≤ κ)
+theorem child_claim_list_mono_completeAtTBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} (hκ : 20 ≤ κ)
     {Lin : Main.Layout} {eP rg L n : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
     (hn : n < claimBig * bigFramesCap) (hl : cells.length = 4 * n) (hLκ : L < 2 ^ κ)
     (hinc : ∀ j < n, mStart o j ≤ o j) (hend : mStart o n ≤ L)
     (hrec : ∀ rd, MemL rd Lin → MRec rd (gen ^ rg) L (gen ^ eP) base n o cells)
     (hR2 : ∀ j < n, RegionL Lin (rg + o j))
     (hR3 : ∀ j < n, ∀ c < 4, RegionL Lin (eP + 4 * o j + c)) :
-    CompleteAtDTBR fs cert κ "child_claim_list_mono" Lin
+    CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_mono» Lin
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)]
       (Returns (digestCells (keccak256 (cellsBytes cells))))
       (fun rd t => monoHonest n t ∧ t.pops coreProgram rd = gapPops o 0 n) (monoB fs n) := by
@@ -103,7 +104,7 @@ theorem child_claim_list_mono_completeAtTBP (fs : String → ℕ) (cert : String
   have ha20 : a < 1048576 := by omega
   have hb8 : b < 8 := by omega
   have hr17 : r < 17 := Nat.mod_lt _ (by norm_num)
-  set b0 := fp + fs "child_claim_list_mono" with hb0
+  set b0 := fp + fs fn_idx% «child_claim_list_mono» with hb0
   set chain : E := gen ^ b0 with hchain
   set Own : Main.Layout := [(b0, monoCells (gen ^ rg) (gen ^ eP) o cells a b)] with hOwn
   set D := keccak256 (cellsBytes cells) with hD
@@ -118,15 +119,15 @@ theorem child_claim_list_mono_completeAtTBP (fs : String → ℕ) (cert : String
       (by rw [length_monoCells]; exact hk))
   -- the callees
   let ks : List Kid :=
-    [⟨name% «child_claim_list_mono_loop0», decide (a ≠ 0), [1, gen ^ a, chain, base], Lin ++ Own,
+    [⟨fn_idx% «child_claim_list_mono_loop0», decide (a ≠ 0), [1, gen ^ a, chain, base], Lin ++ Own,
         Returns []⟩,
-      ⟨name% «child_claim_list_mono_loop1», decide (b ≠ 0), [1, gen ^ b, chain * gen ^ (15 * a),
+      ⟨fn_idx% «child_claim_list_mono_loop1», decide (b ≠ 0), [1, gen ^ b, chain * gen ^ (15 * a),
           base], Lin ++ Own, Returns []⟩,
       ⟨mlNames[r]!, true, [chain * gen ^ (15 * (a + b)), gen ^ rg, base, gen ^ L], Lin ++ Own,
         Returns (digestCells D)⟩]
   have hokB : KidsDTBR fs cert κ ks (fun rd => gapTs rd (monoPss o a b r))
-      [a * fs name% «child_claim_list_mono_loop0» + fs (tailKey name% «child_claim_list_mono_loop0»), b * fs
-          name% «child_claim_list_mono_loop1» + fs (tailKey name% «child_claim_list_mono_loop1»), fs (mlNames.getD r "")] := by
+      [a * fs fn_idx% «child_claim_list_mono_loop0» + fs (tailKey fn_idx% «child_claim_list_mono_loop0»), b * fs
+          fn_idx% «child_claim_list_mono_loop1» + fs (tailKey fn_idx% «child_claim_list_mono_loop1»), fs (mlNames.getD r 0)] := by
     refine ⟨fun ht => ?_, fun ht => ?_, fun _ => ?_, trivial⟩
     · simp only [decide_eq_true_eq] at ht
       refine monoLoop_completeAtBP (hwit := mono136_wits) fs cert mono136_find mono136_ok mc136_ok word_g136 word_g544
@@ -196,8 +197,8 @@ theorem child_claim_list_mono_completeAtTBP (fs : String → ℕ) (cert : String
       rwa [← cellsBytes_append, List.take_append_drop] at this
   obtain ⟨Nk, Lk, outs, hNk, hoo, hW, hD, -, hKids⟩ :=
     kidsFromInT_of_kidsDTBR (fs := fs) (cert := cert) κ ks (fun rd => gapTs rd (monoPss o a b r))
-      [a * fs name% «child_claim_list_mono_loop0» + fs (tailKey name% «child_claim_list_mono_loop0»), b * fs
-          name% «child_claim_list_mono_loop1» + fs (tailKey name% «child_claim_list_mono_loop1»), fs (mlNames.getD r "")] hokB
+      [a * fs fn_idx% «child_claim_list_mono_loop0» + fs (tailKey fn_idx% «child_claim_list_mono_loop0»), b * fs
+          fn_idx% «child_claim_list_mono_loop1» + fs (tailKey fn_idx% «child_claim_list_mono_loop1»), fs (mlNames.getD r 0)] hokB
       (b0 + 15 * (a + b + 1))
   have hl0 : outs.length = 3 := hoo.length
   obtain ⟨o1, t1, rfl, hl1⟩ := exists_of_length_succ hl0
@@ -205,7 +206,7 @@ theorem child_claim_list_mono_completeAtTBP (fs : String → ℕ) (cert : String
   obtain ⟨o3, t3, rfl, hl3⟩ := exists_of_length_succ hl2
   obtain rfl := List.eq_nil_of_length_eq_zero hl3
   obtain ⟨h1, h2, h3, -⟩ := hoo
-  refine ⟨fs "child_claim_list_mono" + 15 * (a + b + 1) + Nk, Own ++ Lk, _, [], ?_, ⟨rfl, rfl⟩,
+  refine ⟨fs fn_idx% «child_claim_list_mono» + 15 * (a + b + 1) + Nk, Own ++ Lk, _, [], ?_, ⟨rfl, rfl⟩,
     ?_, by rw [List.nil_append]; exact disj_append hDo hD hWo hW le_rfl, fun rd hlow hm => ?_⟩
   · have hb := hNk
     simp only [kidsBoundL, ks, List.headD_cons, List.tail_cons, ↓reduceIte, decide_eq_true_eq] at hb
@@ -277,15 +278,15 @@ theorem child_claim_list_mono_completeAtTBP (fs : String → ℕ) (cert : String
     rw [hV.v31]; exact decide_eq_decide.mpr (one_add_gen_ne (by omega))
   have h41 : decide (σ (.n (val% «child_claim_list_mono» "s6#1")) ≠ 0) = decide (b ≠ 0) := by
     rw [hV.v41]; exact decide_eq_decide.mpr (one_add_gen_ne (by omega))
-  have hcalls : calls es = [⟨name% «child_claim_list_mono_loop0», [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"), .n (val% «child_claim_list_mono» "base")], [],
+  have hcalls : calls es = [⟨fn_idx% «child_claim_list_mono_loop0», [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"), .n (val% «child_claim_list_mono» "base")], [],
         decide (a ≠ 0)⟩,
-      ⟨name% «child_claim_list_mono_loop1», [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")], [], decide (b ≠ 0)⟩,
+      ⟨fn_idx% «child_claim_list_mono_loop1», [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")], [], decide (b ≠ 0)⟩,
       ⟨mlNames[r]!, [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "region"), .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g")], [.n (val% «child_claim_list_mono» "d0"), .n (val% «child_claim_list_mono» "d1")], true⟩] := by
     rw [hes, es3_calls, hpc, hqc, monoP1_calls, hpostA.2.2.1]
     simp only [List.map_cons, List.map_nil, Main.mkCall, h31, h41, List.cons_append,
       List.nil_append]
   have hown : ∀ i, b0 ≤ i → i < b0 + 15 * (a + b + 1) →
-      ownData cert fp (fp + fs "child_claim_list_mono") "child_claim_list_mono"
+      ownData cert fp (fp + fs fn_idx% «child_claim_list_mono») fn_idx% «child_claim_list_mono»
         [15 * (a + b + 1)] es i :=
     fun i h1 h2 => Or.inl ⟨(15 * (a + b + 1), b0), List.Mem.head _, h1, h2⟩
   have h := relAtInWT_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd)

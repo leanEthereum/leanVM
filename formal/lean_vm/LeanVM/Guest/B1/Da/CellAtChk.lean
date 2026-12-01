@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Da.VecCChk
 public import LeanVM.Guest.B1.Tables.FlatAt
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_verify_cell»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 namespace LeanVM.Guest.B1.Da
 

@@ -234,13 +234,13 @@ def placeBodyL (tf : TracedFn) : L (List LTree) := do
   return acc.toList
 
 /-- `placeFn`, with the lines of the function's statements. -/
-def placeFnL (loops : Loops) (sigs : SMap (Nat × Nat)) (tables : Tables) (tf : TracedFn)
+def placeFnL (loops : Loops) (sigs : FMap (Nat × Nat)) (tables : Tables) (tf : TracedFn)
     (marks : Array (Nat × SrcLine)) : Except String (PFn × List LTree × Tables) :=
   let lines := (lineTable marks tf.trace.size).toList
   match (placeBodyL tf).run (lines, {}) (ctxOf loops sigs tf) (initSt loops tables tf) with
   | .error e => .error e
   | .ok ((trees, _), st) =>
-      .ok ({ name := tf.core.name, body := st.out.toList, frameSize := st.next }, trees, st.tables)
+      .ok ({ id := tf.core.id, name := tf.name, body := st.out.toList, frameSize := st.next }, trees, st.tables)
 
 mutual
 /-- The lines of a placed statement's instructions, as `emitStmt` lays them out. -/
@@ -270,7 +270,7 @@ def stagesLines : List (List (List PStmt)) → List (List (List LTree)) → Arra
 end
 
 /-- The functions placed in order, each with the lines of its instructions (`placeFns`). -/
-def placeFnsL (loops : Loops) (sigs : SMap (Nat × Nat)) :
+def placeFnsL (loops : Loops) (sigs : FMap (Nat × Nat)) :
     List (TracedFn × Array (Nat × SrcLine)) → Tables →
     Except String (List (Placed × Array SrcLine) × Tables)
   | [], tables => .ok ([], tables)
@@ -298,9 +298,8 @@ def compileLines (fns : List (TracedFn × Array (Nat × SrcLine))) :
   let ours := assemble (← hoistFns (sigTable traced) (pfs.map (·.fn))) slots
   if render ours != render c then
     throw "the line pass placed the program otherwise than the back end"
-  let byName : SMap (Array SrcLine) := placed.foldl (init := {}) fun m (pf, ls) => m.insert pf.fn.name ls
   let lines := c.fns.foldl (init := #[]) fun acc (name, _, len) =>
-    acc ++ (byName[name]?).getD (Array.replicate len {})
+    acc ++ ((placed.find? (·.1.fn.name == name)).map (·.2)).getD (Array.replicate len {})
   return (c, lines)
 
 end

@@ -14,7 +14,7 @@ The statement holds a Keccak state as `25` lanes of `64` bits (`LeanVM.Semantics
 Keccak-256 as `keccak256With` over a permutation of the lanes; the proofs of `common` hold a state
 as bytes (`Common.KState`: 32 digest bytes, 104 more bytes of the rate, 64 bytes of capacity) and
 Keccak-256 as the sponge over a permutation of the bytes (`Common.keccak256With`). Byte `8i + k`
-is byte `k` of lane `i`, little-endian (`KState.toRpm`, `Digest.ofRpm`).
+is byte `k` of lane `i`, little-endian (`KState.toRpm`, `Digest256.ofRpm`).
 
 * `stateEquiv`, `digestEquiv`: the two bijections.
 * `keccak256With_rpm`: Keccak-256 over a permutation `π` of the lane states is `common`'s sponge
@@ -45,7 +45,7 @@ def KState.toRpm (s : KeccakState) : Common.KState :=
   Common.KState.ofBytes (s.toList.flatMap wordBytes)
 
 /-- A digest of 32 bytes as four little-endian words (`Digest::words`, `hash.rs`). -/
-def Digest.ofRpm (d : Common.DigestBytes) : Digest :=
+def Digest256.ofRpm (d : Common.DigestBytes) : Digest256 :=
   #v[littleEndianLane d.toList 0, littleEndianLane d.toList 1, littleEndianLane d.toList 2,
       littleEndianLane d.toList 3]
 
@@ -312,16 +312,16 @@ theorem toRpm_zero : KState.toRpm (Vector.replicate 25 0) = Common.KState.zero :
 /-! ## The digest -/
 
 /-- The 32 bytes of a digest. -/
-def Digest.toRpm (d : Digest) : Common.DigestBytes :=
+def Digest256.toRpm (d : Digest256) : Common.DigestBytes :=
   Vector.ofFn fun i : Fin 32 ↦ (lanesBytes d.toList).getD i 0
 
-theorem toList_digestToRpm (d : Digest) : (Digest.toRpm d).toList = lanesBytes d.toList := by
+theorem toList_digestToRpm (d : Digest256) : (Digest256.toRpm d).toList = lanesBytes d.toList := by
   refine List.ext_getElem (by simp) fun j h1 h2 ↦ ?_
-  simp only [Digest.toRpm, Vector.toList_ofFn, List.getElem_ofFn]
+  simp only [Digest256.toRpm, Vector.toList_ofFn, List.getElem_ofFn]
   rw [List.getD_eq_getElem _ _ h2]
 
-theorem digestOfRpm_toRpm (d : Digest) : Digest.ofRpm (Digest.toRpm d) = d := by
-  have e : ∀ k (hk : k < 4), littleEndianLane (Digest.toRpm d).toList k = d[k] := fun k hk ↦ by
+theorem digestOfRpm_toRpm (d : Digest256) : Digest256.ofRpm (Digest256.toRpm d) = d := by
+  have e : ∀ k (hk : k < 4), littleEndianLane (Digest256.toRpm d).toList k = d[k] := fun k hk ↦ by
     rw [toList_digestToRpm, leLane_lanesBytes _ _ (by simpa)]
     simp
   refine Vector.ext fun i hi ↦ ?_
@@ -331,24 +331,24 @@ theorem digestOfRpm_toRpm (d : Digest) : Digest.ofRpm (Digest.toRpm d) = d := by
   · exact e 2 (by norm_num)
   · exact e 3 (by norm_num)
 
-theorem digestToRpm_ofRpm (d : Common.DigestBytes) : Digest.toRpm (Digest.ofRpm d) = d := by
+theorem digestToRpm_ofRpm (d : Common.DigestBytes) : Digest256.toRpm (Digest256.ofRpm d) = d := by
   apply Vector.toList_inj.mp
   rw [toList_digestToRpm]
-  have e : (Digest.ofRpm d).toList = List.ofFn fun i : Fin 4 ↦ littleEndianLane d.toList i := by
-    simp [Digest.ofRpm, List.ofFn_succ]
+  have e : (Digest256.ofRpm d).toList = List.ofFn fun i : Fin 4 ↦ littleEndianLane d.toList i := by
+    simp [Digest256.ofRpm, List.ofFn_succ]
   rw [e, lanesBytes_ofFn_leLane _ 4 (by simp)]
 
 /-- **The digest as lanes and as bytes.** -/
-def digestEquiv : Digest ≃ Common.DigestBytes where
-  toFun := Digest.toRpm
-  invFun := Digest.ofRpm
+def digestEquiv : Digest256 ≃ Common.DigestBytes where
+  toFun := Digest256.toRpm
+  invFun := Digest256.ofRpm
   left_inv := digestOfRpm_toRpm
   right_inv := digestToRpm_ofRpm
 
-@[simp] theorem digestEquiv_apply (d : Digest) : digestEquiv d = Digest.toRpm d := rfl
+@[simp] theorem digestEquiv_apply (d : Digest256) : digestEquiv d = Digest256.toRpm d := rfl
 
 @[simp] theorem digestEquiv_symm_apply (d : Common.DigestBytes) :
-    digestEquiv.symm d = Digest.ofRpm d := rfl
+    digestEquiv.symm d = Digest256.ofRpm d := rfl
 
 /-! ## Absorbing a block -/
 
@@ -535,7 +535,7 @@ theorem leLane_append_left (l r : List UInt8) (i : ℕ) (h : 8 * i + 8 ≤ l.len
 monad: the sponge of rate 136 bytes and capacity 512 bits, with the Keccak padding, from the zero
 state, its first 32 bytes read as four little-endian lanes. -/
 theorem keccak256With_rpm (data : List UInt8) :
-    keccak256With (lanePerm π) data = Digest.ofRpm <$> Common.keccak256With π data := by
+    keccak256With (lanePerm π) data = Digest256.ofRpm <$> Common.keccak256With π data := by
   rw [keccak256With, absorbWith_lanePerm π (data.length / rate) _ data rfl, toRpm_zero, Common.keccak256With,
     Common.spongeWith, bind_map_left, Functor.map_map, map_eq_bind_pure_comp]
   refine bind_congr fun y ↦ ?_
@@ -545,9 +545,9 @@ theorem keccak256With_rpm (data : List UInt8) :
     show littleEndianLane (y.1.1.toList ++ y.1.2.toList ++ y.2.toList) i = _
     rw [List.append_assoc, leLane_append_left _ _ _ (by simp only [Vector.length_toList]; omega)]
   have hv : (#v[Keccak.lane (KState.ofRpm y) 0, Keccak.lane (KState.ofRpm y) 1,
-      Keccak.lane (KState.ofRpm y) 2, Keccak.lane (KState.ofRpm y) 3] : Digest) =
-        Digest.ofRpm y.1.1 := by
-    simp only [Digest.ofRpm, e 0 (by norm_num), e 1 (by norm_num), e 2 (by norm_num),
+      Keccak.lane (KState.ofRpm y) 2, Keccak.lane (KState.ofRpm y) 3] : Digest256) =
+        Digest256.ofRpm y.1.1 := by
+    simp only [Digest256.ofRpm, e 0 (by norm_num), e 1 (by norm_num), e 2 (by norm_num),
       e 3 (by norm_num)]
   rw [hv]
   rfl
@@ -561,7 +561,7 @@ theorem keccak256With_keccakF (data : List UInt8) :
 /-- **The deployed Keccak-256 is `common`'s Keccak-256 sponge** (`Common.keccak256With`) over
 the deployed Keccak-f[1600] read on bytes. -/
 theorem keccak256_eq_rpm (data : List UInt8) :
-    keccak256 data = Digest.ofRpm
+    keccak256 data = Digest256.ofRpm
       (Common.keccak256With (m := Id) (fun x ↦ KState.toRpm (keccakF1600 (KState.ofRpm x))) data) := by
   have h : lanePerm (m := Id) (fun x ↦ KState.toRpm (keccakF1600 (KState.ofRpm x))) =
       (keccakF1600 : KeccakState → Id KeccakState) := by
@@ -805,13 +805,13 @@ theorem fwd_rel (x : Common.KState) :
   rw [StateT.run_map]
   exact h
 
-/-- The 32 bytes of a digest are `Digest.toRpm`'s. -/
-theorem toBytes_eq_toRpm (d : Digest) : d.toBytes = Digest.toRpm d := by
+/-- The 32 bytes of a digest are `Digest256.toRpm`'s. -/
+theorem toBytes_eq_toRpm (d : Digest256) : d.toBytes = Digest256.toRpm d := by
   apply Vector.toList_inj.mp
   rw [toList_digestToRpm]
-  simp [Digest.toBytes, digestBytes, lanesBytes]
+  simp [Digest256.toBytes, digestBytes, lanesBytes]
 
-theorem toBytes_ofRpm (d : Common.DigestBytes) : (Digest.ofRpm d).toBytes = d := by
+theorem toBytes_ofRpm (d : Common.DigestBytes) : (Digest256.ofRpm d).toBytes = d := by
   rw [toBytes_eq_toRpm, digestToRpm_ofRpm]
 
 end LeanVM.Rpm

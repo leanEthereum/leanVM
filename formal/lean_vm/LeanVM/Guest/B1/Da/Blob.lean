@@ -40,7 +40,7 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 variable {rd : Reader} {C : CallRel} {Vm : FrameMap}
 
 /-- **A loop from `g^a`**, under `C`: a run at `g^a` gives the body at every `g^j`, `a ≤ j < m`. -/
-theorem loop_fromC {f : String} {ps : List E} {N : E} {m a : ℕ} {B : E → Prop}
+theorem loop_fromC {f : FnId} {ps : List E} {N : E} {m a : ℕ} {B : E → Prop}
     (hm : m < ordG) (hN : N = gen ^ m)
     (hstep : ∀ x, C f (x :: ps) [] → B x ∧ (x * gen + N ≠ 0 → C f (x * gen :: ps) []))
     (h : C f (gen ^ a :: ps) []) : ∀ j, a ≤ j → j < m → B (gen ^ j) := by
@@ -72,20 +72,20 @@ theorem loop_fromC {f : String} {ps : List E} {N : E} {m a : ℕ} {B : E → Pro
 `σc (.n 5)`, `σc (.n 6)` the leaf at `base·x²`. -/
 def CellStepB (C : CallRel) (rd : Reader) (σc : Val) (w base x : E) : Prop :=
   LoadHolds rd (w * x) 0 (σc (.n (val% «da_verify_blob_loop0» "d0~4"))) ∧
-    C "da_verify_cell" [σc (.n (val% «da_verify_blob_loop0» "d0~4"))] [σc (.n (val% «da_verify_blob_loop0» "d0")), σc (.n (val% «da_verify_blob_loop0» "d1")), σc (.n (val% «da_verify_blob_loop0» "s"))] ∧
+    C fn_idx% «da_verify_cell» [σc (.n (val% «da_verify_blob_loop0» "d0~4"))] [σc (.n (val% «da_verify_blob_loop0» "d0")), σc (.n (val% «da_verify_blob_loop0» "d1")), σc (.n (val% «da_verify_blob_loop0» "s"))] ∧
     ∃ a : E, LoadHolds rd (base * x) 512 a ∧ LoadHolds rd (base * x) 513 (a + σc (.n (val% «da_verify_blob_loop0» "s"))) ∧
       LoadHolds rd (base * x ^ 2) 0 (σc (.n (val% «da_verify_blob_loop0» "d0"))) ∧ LoadHolds rd (base * x ^ 2) 1 (σc (.n (val% «da_verify_blob_loop0» "d1")))
 
 theorem c_stepW (hVm : UnfoldsV rd C Vm) {x : E} {ps : List E}
-    (h : C name% «da_verify_blob_loop0» (x :: ps) []) :
-    (∀ w base, ps = [w, base] → CellStepB C rd (Vm name% «da_verify_blob_loop0» (x :: ps) []) w base x) ∧
-      (x * gen + word 325 0 ≠ 0 → C name% «da_verify_blob_loop0» (x * gen :: ps) []) := by
+    (h : C fn_idx% «da_verify_blob_loop0» (x :: ps) []) :
+    (∀ w base, ps = [w, base] → CellStepB C rd (Vm fn_idx% «da_verify_blob_loop0» (x :: ps) []) w base x) ∧
+      (x * gen + word 325 0 ≠ 0 → C fn_idx% «da_verify_blob_loop0» (x * gen :: ps) []) := by
   have hok := c_ok
   unfold cOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨hparams, hbody⟩ := hok
   obtain ⟨hpar, hb⟩ := body_ofV hVm find_c h
-  set σ := Vm name% «da_verify_blob_loop0» (x :: ps) [] with hσ
+  set σ := Vm fn_idx% «da_verify_blob_loop0» (x :: ps) [] with hσ
   rw [stmtsEqb_sound hbody] at hb
   rw [hparams] at hpar
   simp only [List.map_cons, List.map_nil] at hpar
@@ -119,7 +119,7 @@ theorem runAt_load {p : E} {n : ℕ} {f : ℕ → E} (hr : RunAt rd p n f) {k : 
 unfolds at `Vm` and lies below `coreProgram.Rel`: its cells' symbols (`blobSyms`) are `128` long
 and orthogonal to the dual codeword, and the returned cells are the root of their digests' tree. -/
 theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel rd)) {z w c0 c1 : E}
-    (hw : WeightsAt rd z w) (hrel : C "da_verify_blob" [w] [c0, c1]) :
+    (hw : WeightsAt rd z w) (hrel : C fn_idx% «da_verify_blob» [w] [c0, c1]) :
     (∀ h < 128, (blobSyms Vm w c0 c1 h).length = 128) ∧
       ∑ h ∈ Finset.range 128, ∑ e ∈ Finset.range 128,
         dualAt z (128 * h + e) * (blobSyms Vm w c0 c1 h).getD e 0 = 0 ∧
@@ -129,7 +129,7 @@ theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨hparams, hbody⟩ := hok
   obtain ⟨hpar, hb⟩ := body_ofV hVm find_da_verify_blob hrel
-  set σ := Vm "da_verify_blob" [w] [c0, c1] with hσ
+  set σ := Vm fn_idx% «da_verify_blob» [w] [c0, c1] with hσ
   rw [stmtsEqb_sound hbody] at hb
   rw [hparams] at hpar
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hpar
@@ -140,8 +140,8 @@ theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel
   rw [c3, word_one, ← pow_zero gen, hpar] at hloop
   -- the cells
   have L : ∀ h < 128, CellStepB C rd (blobCellV Vm w c0 c1 h) w (σ (.n (val% «da_verify_blob» "base"))) (gen ^ h) :=
-    fun h hh => loop_fromC (C := C) (f := name% «da_verify_blob_loop0») (N := gen ^ 128) (m := 128) (a := 0)
-      (B := fun x => CellStepB C rd (Vm name% «da_verify_blob_loop0» [x, w, σ (.n (val% «da_verify_blob» "base"))] []) w (σ (.n (val% «da_verify_blob» "base"))) x)
+    fun h hh => loop_fromC (C := C) (f := fn_idx% «da_verify_blob_loop0») (N := gen ^ 128) (m := 128) (a := 0)
+      (B := fun x => CellStepB C rd (Vm fn_idx% «da_verify_blob_loop0» [x, w, σ (.n (val% «da_verify_blob» "base"))] []) w (σ (.n (val% «da_verify_blob» "base"))) x)
       (by unfold ordG; omega) rfl (fun x hx => by
         obtain ⟨k1, k2⟩ := c_stepW hVm hx
         exact ⟨k1 _ _ rfl, by rw [← word_g128]; exact k2⟩)
@@ -162,7 +162,7 @@ theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel
     obtain ⟨lv', hlv', hsl, hrd, hlen, hrets⟩ := da_verify_cell_val hpc hbc
     simp only [List.cons.injEq, and_true] at hlv'
     subst hlv'
-    have hsy : blobSyms Vm w c0 c1 h = cellSymsOf (Vm "da_verify_cell" [lv]
+    have hsy : blobSyms Vm w c0 c1 h = cellSymsOf (Vm fn_idx% «da_verify_cell» [lv]
         [blobCellV Vm w c0 c1 h (.n (val% «da_verify_blob_loop0» "d0")), blobCellV Vm w c0 c1 h (.n (val% «da_verify_blob_loop0» "d1")), blobCellV Vm w c0 c1 h (.n (val% «da_verify_blob_loop0» "s"))]) := by
       rw [blobSyms, e4]
     rw [hsy]

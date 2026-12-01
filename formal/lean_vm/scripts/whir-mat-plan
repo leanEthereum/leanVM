@@ -9,6 +9,9 @@ core IR (`guest-core --show`), run from `lean_vm` after `lake build guest-core`:
 The plan is checked by the kernel with the template (`Whir/Data*.lean`): a wrong plan fails there.
 """
 import re, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import genfiles  # noqa: E402
 
 POLY = (1 << 64) | 0b11011  # x^64 + x^4 + x^3 + x + 1 (Statement/Field.lean)
 
@@ -111,6 +114,7 @@ def osMatPlan : Nat → List (Nat × Nat × Nat)
 end
 end LeanVM.Guest.B1.Whir
 '''
+    text = genfiles.mark(text)
     path = "LeanVM/Guest/B1/Whir/MatPlan.lean"
     if "--check" in sys.argv:
         if open(path).read() != text:

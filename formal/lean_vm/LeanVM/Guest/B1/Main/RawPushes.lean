@@ -46,7 +46,7 @@ theorem flatMap_range_getD {α β γ : Type} (l : List α) (ds : List β) (a0 : 
       List.getD_eq_getElem _ _ hk, List.getD_eq_getElem _ _ (lt_of_lt_of_le hk hd)]
   rw [e, List.flatMap_map]
 
-variable {bytecode : List K} {seed : Digest} {s : NodeStatement} {w : NodeWitness}
+variable {bytecode : List K} {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
 
 /-- **Raw signature `i`'s slot is `coveragePlan`'s direct slot.** -/
 theorem rawXD_slot {i : ℕ} (hi : i < (hRawX s w).length) :
@@ -56,7 +56,7 @@ theorem rawXD_slot {i : ℕ} (hi : i < (hRawX s w).length) :
   exact (List.getD_eq_getElem _ _ hs).trans (e.trans (List.getD_eq_getElem _ _ hk').symm)
 
 /-- **`main_loop2`'s entries are the honest pushes' raw leanXMSS segment**, stream by stream. -/
-theorem rawX_pops_sameStreams (fs : String → ℕ) (fp : ℕ) (hn : NodeRelation bytecode seed s w)
+theorem rawX_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation bytecode iv s w)
     (hl : GuestLimits s w) (d0 : LeanXmssClaim × LeanXmss.Signature) :
     SameStreams ((List.range' 0 ((hRawX s w).length - 0)).flatMap (l2Pops (rawXD fs fp hn d0)))
       ((w.xmssSignatures.zip (coveragePlan s.claims.xmss (w.xmssSignatures.map (·.1))
@@ -83,7 +83,7 @@ theorem rawSD_slot {i : ℕ} (hi : i < (hRawS s w).length) :
   exact (List.getD_eq_getElem _ _ hs).trans (e.trans (List.getD_eq_getElem _ _ hk').symm)
 
 /-- **`main_loop3`'s entries are the honest pushes' raw leanSPHINCS segment**, stream by stream. -/
-theorem rawS_pops_sameStreams (fs : String → ℕ) (fp : ℕ) (hn : NodeRelation bytecode seed s w)
+theorem rawS_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation bytecode iv s w)
     (hl : GuestLimits s w) (d0 : LeanSphincsClaim × Sphincs.Signature) :
     SameStreams ((List.range' 0 ((hRawS s w).length - 0)).flatMap (l4Pops (rawSD fs fp hn d0)))
       ((w.sphincsSignatures.zip (coveragePlan s.claims.sphincs (w.sphincsSignatures.map (·.1))

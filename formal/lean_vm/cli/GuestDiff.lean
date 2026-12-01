@@ -15,7 +15,7 @@ import LeanVM.Cli.GuestCase
 
 `lake exe guest-diff <case>...` reads cases written by the exporter's ignored test `guest_diff`
 (`scripts/guest-export/src/export/guest_diff.rs`, format `leanvm-guest-diff 5`): a real
-aggregation's statement `s`, seed, node witness `w`, the streams `aggregate` installed (captured
+aggregation's statement `s`, iv, node witness `w`, the streams `aggregate` installed (captured
 through the test-only `FORGE` hook, `crates/aggregation/src/hints.rs`) and its public input. For
 each case it checks
 
@@ -24,7 +24,7 @@ each case it checks
   a child's, the batching closes, the shapes) and within the deployed limits (`Limits`' parts);
 * (i) that the statement's witness streams (`LeanVM.Guest.guestStreams`, `Statement/LeanVmGuestProver.lean`)
   are the Rust streams, stream by stream and entry by entry;
-* (iii) that the public input is `statementDigest seed s`;
+* (iii) that the public input is `statementDigest iv s`;
 * (ii) that the interpreter accepts the guest's core IR (`coreProgram`: the renumbered expansion
   of the guest, which `guest-core --check` keeps equal to the data) on `main`, with the honest
   streams and that public input, and consumes every stream.
@@ -47,11 +47,11 @@ def bytecode : List K := List.replicate (2 ^ (Data.logSize + busBits)) 0
 the crate does (`lean_da`'s `LeanDa.commitCodewords`, on codewords of `2^14` symbols the statement's
 `commitCells` of the matrix they form: `LeanDa.commitCodewords_eq_commitCells`), the dual codeword
 of `z` as `dualAt` (`LeanDa.dualCodewordAt`: `Guest.B1.Da.dualAt_eq`). -/
-def daOpens (root : Digest) (z : E) (w : LeanVM.Da.MatrixWitness) : Bool :=
+def daOpens (root : Digest256) (z : E) (w : LeanVM.Da.MatrixWitness) : Bool :=
   let dual := (List.range (2 ^ LeanDa.logM)).map (LeanVM.Guest.B1.Da.dualAt z)
   1 ≤ w.rows.length && w.rows.length ≤ LeanDa.maxRows &&
     w.rows.all (·.length == 2 ^ LeanDa.logM) &&
-    (LeanDa.commitCodewords keccakF1600 w.rows).toList == (LeanVM.Protocol.Digest.toBytes root).toList &&
+    (LeanDa.commitCodewords keccakF1600 w.rows).toList == (LeanVM.Protocol.Digest256.toBytes root).toList &&
     w.rows.all fun row => (dual.zip row).foldl (fun acc (v, x) => acc + v * x) 0 == 0
 
 /-- Every raw signature of a kind verifies, and every claim of the kind is held as often as it is
@@ -64,17 +64,17 @@ def held {α W : Type} [BEq α] (children : List Child) (kind : String) (claims 
       claims.count claim ≤ (raws.map (·.1)).count claim +
         (children.map fun ch => (listOf ch).count claim).sum)
 
-def digestEq (a b : Digest) : Bool := a.toList == b.toList
+def digestEq (a b : Digest256) : Bool := a.toList == b.toList
 
 /-- `NodeRelation`'s computable parts, each by name. -/
 def nodeRel (c : Case) : List (String × Bool) :=
   let s := c.statement
   let w := c.witness
-  let shaped := fun (d : DeferredBytecodeClaim) => d.bytecodePoint.length == Nat.log2 bytecode.length
+  let shaped := fun (d : BytecodeClaim) => d.bytecodePoint.length == Nat.log2 bytecode.length
   [("the statement's deferred claim is shaped", shaped s.deferredClaim)] ++
   w.children.zipIdx.flatMap (fun (ch, i) =>
     [(s!"child {i}'s deferred claim is shaped", shaped ch.statement.deferredClaim),
-      (s!"child {i}'s proof verifies", verifyDeferred bytecode c.seed (statementDigest c.seed ch.statement)
+      (s!"child {i}'s proof verifies", verifyDeferred bytecode c.iv (statementDigest c.iv ch.statement)
         ch.freshClaim ch.proof)]) ++
   held w.children "leanXMSS" s.claims.xmss w.xmssSignatures (fun cl σ
       => LeanXmss.verifyWithKeccak cl.1 cl.2 σ)
@@ -93,8 +93,8 @@ def nodeRel (c : Case) : List (String × Bool) :=
   [if w.children = [] then
       ("the leaf defers the bytecode at zero", s.deferredClaim.bytecodePoint.all (· == 0))
     else ("the batching defers the statement's claim",
-      (Batch.batch (Nat.log2 bytecode.length) (w.childClaims c.seed) w.batchingHints).map
-        DeferredBytecodeClaim.cells == some s.deferredClaim.cells)]
+      (Batch.batch (Nat.log2 bytecode.length) (w.childClaims c.iv) w.batchingHints).map
+        BytecodeClaim.cells == some s.deferredClaim.cells)]
 
 /-- `Limits`' parts, each by name. -/
 def limits (c : Case) : List (String × Bool) :=
@@ -161,7 +161,7 @@ def runGuest (program : LeanVM.Core.Program) (c : Case) (streams : Streams) (pi 
     logMem := c.logMemory
     dlog := dlogOf tables small
     streams }
-  match run cfg "main" [] with
+  match run cfg 1 [] with  -- `main`, the expansion's first function (`FnId` `1`)
   | .error e => some e
   | .ok (_, st) =>
     match st.streams.filter (·.2 != []) with
@@ -205,10 +205,10 @@ def main (args : List String) : IO UInt32 := do
       failed := (← report "the witness holds the statement" bad time) || failed
       let (badL, timeL) ← timed fun _ => ((limits c).find? (!·.2)).map (·.1 ++ " fails")
       failed := (← report "the witness is within the limits" badL timeL) || failed
-    let (streams, time) ← timed fun _ => LeanVM.Guest.guestStreams bytecode c.seed c.statement c.witness
+    let (streams, time) ← timed fun _ => LeanVM.Guest.guestStreams bytecode c.iv c.statement c.witness
     let (diff, time') ← timed fun _ => (streamDiffs streams c.streams).head?
     failed := (← report "(i) the honest streams are Rust's" diff (time + time')) || failed
-    let pi := publicInput c.seed c.statement
+    let pi := publicInput c.iv c.statement
     failed := (← report "(iii) the public input is the statement's digest"
       (if pi == c.publicInput then none
         else some s!"{pi.map showLimbs}, Rust {c.publicInput.map showLimbs}") 0) || failed

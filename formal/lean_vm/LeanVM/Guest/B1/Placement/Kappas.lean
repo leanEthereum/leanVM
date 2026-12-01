@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Placement.InterfaceP
 public import LeanVM.Guest.B1.Tables.Basic
+public import LeanVM.Facts.Layout
 
 /-!
 # The committed columns' sizes
@@ -33,8 +34,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- The committed columns: all but `KECCAK`'s value lanes and the columns with a `q_keccak` slot,
 global columns `66 .. 79` and `81 .. 130`. -/
 theorem committedCols_158 :
-    committedCols 158 = List.range 66 ++ [80] ++ (List.range 27).map (· + 131) := by
-  decide +kernel
+    committedCols 158 = List.range 66 ++ [80] ++ (List.range 27).map (· + 131) :=
+  blockCols_158
 
 theorem committedCols_158_length : (committedCols 158).length = nCommittedCols := by
   rw [committedCols_158]; simp
@@ -44,26 +45,7 @@ theorem columnKappas_length (lm lb : ℕ) (hs : List ℕ) : (columnKappas lm lb 
     List.length_flatMap, List.length_replicate]
   decide +kernel
 
-theorem tables_shape :
-    tables.map (fun t ↦ (t.width, t.opcode)) =
-      [(13, 0), (13, 1), (7, 2), (14, 3), (14, 4), (92, 5)] := by
-  decide +kernel
-
 theorem qkeccakSlotBits_eq : qkeccakSlotBits = 6 := by decide +kernel
-
-theorem columnKappas_eq (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
-    columnKappas lm lb [h0, h1, h2, h3, h4, h5] = [lm, lm, lm, lb, h5 + 6] ++
-      List.replicate 13 h0 ++ List.replicate 13 h1 ++ List.replicate 7 h2 ++
-      List.replicate 14 h3 ++ List.replicate 14 h4 ++ List.replicate 92 h5 := by
-  have e : ∀ hs : List ℕ, tables.flatMap (fun t ↦ List.replicate t.width (hs.getD t.opcode 0)) =
-      (tables.map fun t ↦ (t.width, t.opcode)).flatMap
-        (fun p ↦ List.replicate p.1 (hs.getD p.2 0)) := fun hs => by
-    rw [List.flatMap_map]
-  unfold columnKappas
-  rw [e, tables_shape, qkeccakSlotBits_eq]
-  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.cons_append,
-    List.nil_append, List.append_assoc]
-  rfl
 
 /-- **The guest's sizes are the specification's**: column `c`'s source and adjustment over the
 base `[0, log_mem, τ_0, …, τ_5]` give `committedKappas (columnKappas log_mem 19 τ)`. -/

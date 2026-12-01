@@ -69,31 +69,31 @@ theorem memL_run_load {rd : Reader} {e : ℕ} {ws : List E} (h : MemL rd [(e, ws
 
 /-- Decoder `s`'s frame, the group at `b`: the first squeeze's at `b`, the loop's iteration
 `s - 1`'s after it. -/
-def sqDecPos (fs : String → ℕ) (lv : OsLv) (L : String) (n b s : ℕ) : ℕ :=
+def sqDecPos (fs : FnId → ℕ) (lv : OsLv) (L : FnId) (n b s : ℕ) : ℕ :=
   if s = 0 then b else sqDecAt fs lv L (n - 1) (b + fs (sqDecName lv)) (s - 1)
 
 /-- The positions a squeeze decodes. -/
 abbrev sqPer (lv : OsLv) : ℕ := 128 / lv.depth
 
 /-- The group's claimed runs: each decoder's `wins` run, decoder `s` decoding `w s`. -/
-def sqGroupRuns (fs : String → ℕ) (cert : String → V → ℕ) (lv : OsLv) (L : String) (n b : ℕ)
+def sqGroupRuns (fs : FnId → ℕ) (cert : FnId → V → ℕ) (lv : OsLv) (L : FnId) (n b : ℕ)
     (w : ℕ → E) : Layout :=
   qwRunL cert (sqDecName lv) b lv.depth lv.capDepth (w 0) ++
     sqRuns fs cert lv L (n - 1) (b + fs (sqDecName lv)) (fun t ↦ w (1 + t)) 0
 
 /-- The window pointers the group at `b` stores, position `k` of squeeze `k / per`. -/
-def sqWinPtrs (fs : String → ℕ) (cert : String → V → ℕ) (lv : OsLv) (L : String) (n b : ℕ) :
+def sqWinPtrs (fs : FnId → ℕ) (cert : FnId → V → ℕ) (lv : OsLv) (L : FnId) (n b : ℕ) :
     List E :=
   (List.range (n * sqPer lv)).map fun k ↦
     qwPtrAt cert (sqDecName lv) (sqDecPos fs lv L n b (k / sqPer lv)) lv.depth lv.capDepth
       (k % sqPer lv)
 
 /-- The level's slice of `query_win_ptrs` (at `g^eq`), the group at `b`. -/
-def sqW (fs : String → ℕ) (cert : String → V → ℕ) (lv : OsLv) (L : String) (n eq b : ℕ) :
+def sqW (fs : FnId → ℕ) (cert : FnId → V → ℕ) (lv : OsLv) (L : FnId) (n eq b : ℕ) :
     Layout :=
   [(eq + lv.posOff, sqWinPtrs fs cert lv L n b)]
 
-theorem sqWinPtrs_get {fs : String → ℕ} {cert : String → V → ℕ} {lv : OsLv} {L : String}
+theorem sqWinPtrs_get {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L : FnId}
     {n b j i : ℕ} (hj : j < n) (hi : i < sqPer lv) :
     ∃ h : j * sqPer lv + i < (sqWinPtrs fs cert lv L n b).length,
       (sqWinPtrs fs cert lv L n b)[j * sqPer lv + i] =
@@ -110,7 +110,7 @@ theorem sqWinPtrs_get {fs : String → ℕ} {cert : String → V → ℕ} {lv : 
       rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hi]]
 
 /-- The window pointers' load, the group at `b`. -/
-theorem sqW_load {fs : String → ℕ} {cert : String → V → ℕ} {lv : OsLv} {L : String}
+theorem sqW_load {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L : FnId}
     {n eq b : ℕ} {rd : Reader} (h : MemL rd (sqW fs cert lv L n eq b)) {j i : ℕ} (hj : j < n)
     (hi : i < sqPer lv) :
     LoadHolds rd (ofK (Parameters.addressOfIndex eq) * gen ^ lv.posOff * (gen ^ j) ^ sqPer lv) i
@@ -121,7 +121,7 @@ theorem sqW_load {fs : String → ℕ} {cert : String → V → ℕ} {lv : OsLv}
   rw [ofK_addr_shift]
   exact (loadHolds_ofK_iff (by ring)).mp this
 
-theorem sqW_region {fs : String → ℕ} {cert : String → V → ℕ} {lv : OsLv} {L : String}
+theorem sqW_region {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L : FnId}
     {n eq b j i : ℕ} (hj : j < n) (hi : i < sqPer lv) :
     RegionL (sqW fs cert lv L n eq b) (eq + lv.posOff + j * sqPer lv + i) := by
   obtain ⟨hk, -⟩ := sqWinPtrs_get (fs := fs) (cert := cert) (L := L) (b := b) hj hi
@@ -131,7 +131,7 @@ theorem sqW_region {fs : String → ℕ} {cert : String → V → ℕ} {lv : OsL
 
 /-- **The loop of a level's decoders, placed at `fp` and exact**: entered when `2 ≤ n` by a tree popping nothing
 whose every node is exact on the memory, skipped (its frame) when `n = 1`. -/
-theorem os_sq_loopE (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) {lv : OsLv} {L : String}
+theorem os_sq_loopE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {lv : OsLv} {L : FnId}
     {fn : Fn} (hfind : coreProgram.find? L = some fn) (hp : fn.params = osParams 6)
     (hb : fn.body = sqLoopBody lv L) (hlp : coreProgram.loop L = true) (hit : SqIterC lv)
     (hdec : QwDecodeAtDE fs cert κ lv.depth lv.capDepth (sqDecName lv))
@@ -196,7 +196,7 @@ theorem os_sq_loopE (fs : String → ℕ) (cert : String → V → ℕ) (κ : �
 
 /-- **A level's decoders, placed at `b` and exact**, in `fs D + sqTot` words, by trees popping nothing whose every
 node is exact on the memory. -/
-theorem os_sq_groupE (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) {lv : OsLv} {L : String}
+theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {lv : OsLv} {L : FnId}
     {fn : Fn} (hfind : coreProgram.find? L = some fn) (hp : fn.params = osParams 6)
     (hb : fn.body = sqLoopBody lv L) (hlp : coreProgram.loop L = true) (hit : SqIterC lv)
     (hdec : QwDecodeAtDE fs cert κ lv.depth lv.capDepth (sqDecName lv))

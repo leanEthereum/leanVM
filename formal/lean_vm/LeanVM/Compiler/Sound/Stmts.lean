@@ -28,7 +28,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 @[expose] public section
 
 variable {κ : ℕ} {Γ : Site κ} {fp : K} {F : VMap Loc} {ctx : Ctx} {C : CallRel}
-  {U : String → List E → Prop} {slots : Array KVal} {B : ℕ}
+  {U : FnId → List E → Prop} {slots : Array KVal} {B : ℕ}
 
 /-- A statement's relation, the frame's return standing for a rest that is a bare return. -/
 def StmtS (C : CallRel) (rd : Reader) (σ : Val) (s : Stmt) (rest : List Stmt) :
@@ -94,7 +94,7 @@ theorem ret_lays (vs : List V) (rest : List Stmt) (st : St) :
     rw [map_valP_cells hH.1.2, retWords_eq hcells]
     exact hret (Or.inr (hk hne))
 
-theorem loopCount_spec (f : String) (args : List V) (cells : List Cell) :
+theorem loopCount_spec (f : FnId) (args : List V) (cells : List Cell) :
     Spec Γ fp F ctx (loopCount f args cells)
       (fun r => (ctx.loops[f]?).any (·.registered) = true → r.isSome = true) := by
   intro st
@@ -113,7 +113,7 @@ theorem loopCount_spec (f : String) (args : List V) (cells : List Cell) :
 
 include env in
 /-- **The call node** `placeCall` pushes means whatever follows from `call_node`. -/
-theorem placeCall_lays {H : Prop} {st : St} {f : String} {argVs : List V} {args rets : List Cell}
+theorem placeCall_lays {H : Prop} {st : St} {f : FnId} {argVs : List V} {args rets : List Cell}
     {cond : Option Cell} {tail : Bool} {G : Prop → Prop} {S : Prop → (List E → Prop) → Prop}
     (hcal : H → isCallee ctx.sigs args.length rets.length f = true)
     (htail : tail = true → rets = [])
@@ -156,7 +156,7 @@ theorem forall₂_len {α β : Type} {R : α → β → Prop} {l₁ : List α} {
 
 include env in
 /-- A call. -/
-theorem call_lays (f : String) (args rets : List V) (rest : List Stmt) (st : St) :
+theorem call_lays (f : FnId) (args rets : List V) (rest : List Stmt) (st : St) :
     LaysAt Γ fp F ctx slots B True st (placeStmt (.call f args rets) rest)
       (Obl C U Γ.L.read (valP Γ.L fp F) (.call f args rets))
       (StmtS C Γ.L.read (valP Γ.L fp F) (.call f args rets) rest) := by
@@ -180,7 +180,7 @@ theorem call_lays (f : String) (args rets : List V) (rest : List Stmt) (st : St)
   exact ⟨hC, hnext hN (hg hC)⟩
 
 /-- The conditional call ending a loop helper, from what its node gives. -/
-theorem callIf_finish {c : V} {f : String} {args : List V} {lc : Cell} {las : List Cell}
+theorem callIf_finish {c : V} {f : FnId} {args : List V} {lc : Cell} {las : List Cell}
     {N kretP g next : Prop} {kret : List E → Prop} {tail : Bool}
     (hlc : wd Γ.L fp lc = valP Γ.L fp F c)
     (hlas : las.map (wd Γ.L fp) = args.map (valP Γ.L fp F))
@@ -223,7 +223,7 @@ theorem nextConsts_words {consts : List (ℕ × E)} {las : List Cell}
 
 include env in
 /-- The conditional call ending a loop helper. -/
-theorem callIf_lays (c : V) (f : String) (args : List V) (rest : List Stmt) (st : St) :
+theorem callIf_lays (c : V) (f : FnId) (args : List V) (rest : List Stmt) (st : St) :
     LaysAt Γ fp F ctx slots B True st (placeStmt (.callIf c f args) rest)
       (Obl C U Γ.L.read (valP Γ.L fp F) (.callIf c f args))
       (StmtS C Γ.L.read (valP Γ.L fp F) (.callIf c f args) rest) := by
@@ -252,7 +252,7 @@ theorem callIf_lays (c : V) (f : String) (args : List V) (rest : List Stmt) (st 
     have := hret (Or.inr hk)
     rw [retWords, h0] at this
     exact hesc hr this
-  by_cases hself : (f == ctx.name) = true
+  by_cases hself : (f == ctx.id) = true
   · simp only [hself, ↓reduceIte, Bool.true_and]
     split
     · refine LaysAt.guard fun hrc => ?_
@@ -272,7 +272,7 @@ theorem callIf_lays (c : V) (f : String) (args : List V) (rest : List Stmt) (st 
         obtain ⟨⟨⟨⟨⟨⟨-, hlc⟩, hlas⟩, hown⟩, hset⟩, hnfp⟩, hone⟩ := hH
         have hnfp' : wd Γ.L fp nfp = ofK (fp * addressOfIndex Γ.frame) := by
           rw [hnfp, hown, holds_set_frame env.pow env.frameLt hset.choose_spec, ofK_mul]
-        have hf : f = ctx.name := by simpa using hself
+        have hf : f = ctx.id := by simpa using hself
         have hcs := env.consts.imp_left fun h =>
           nextConsts_words (las := las) (consts := constsOf ctx.loops f) (by rw [hf]; exact h)
         have hnode := loopNext_node env (by rw [← forall₂_len hlas]; exact hcal') hone hnfp' hcs
@@ -288,7 +288,7 @@ theorem callIf_lays (c : V) (f : String) (args : List V) (rest : List Stmt) (st 
     exact hplace false _ fun h => nomatch h
 
 /-- The shared table of a dispatch is among the shared tables. -/
-theorem sharedTable_wp (fs : List String) (st : St) :
+theorem sharedTable_wp (fs : List FnId) (st : St) :
     wpP (sharedTable fs) ctx st (fun first st₁ => Quiet st st₁ ∧
       (fs, first) ∈ st₁.tables.shared) := by
   unfold sharedTable
@@ -305,7 +305,7 @@ theorem sharedTable_wp (fs : List String) (st : St) :
 
 include env in
 /-- A fused `match` of calls. -/
-theorem dispatch_lays (x : V) (fs : List String) (args rets : List V) (rest : List Stmt)
+theorem dispatch_lays (x : V) (fs : List FnId) (args rets : List V) (rest : List Stmt)
     (st : St) :
     LaysAt Γ fp F ctx slots B True st (placeStmt (.dispatch x fs args rets) rest)
       (Obl C U Γ.L.read (valP Γ.L fp F) (.dispatch x fs args rets))

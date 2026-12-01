@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Tables.VtC.SBase
 public import LeanVM.Guest.B1.Selectors.SharedTablesComplete
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The index factors, `1 + ζ` and the shared tables
@@ -76,7 +77,7 @@ theorem zeta1_ok (hl : args.length = 21) {point : List E}
   rw [vsh_dispatch]
   have hj : point.length < plusOneRunNames.length := by simp [plusOneRunNames]; omega
   refine ⟨point.length, hj, by rw [h9, gen_pow_eq_ofK], ?_⟩
-  rw [← List.getD_eq_getElem _ ""]
+  rw [← List.getD_eq_getElem _ 0]
   refine (plus_one_run_holds _ hμ rd _ _).mpr ?_
   simp only [List.map_cons, List.map_nil, MeaningPlusOneRun]
   exact ⟨⟨point, rfl, hz, hz1⟩, by rw [hg]; simp [hw]⟩
@@ -88,7 +89,7 @@ theorem sh_call {μ τ : ℕ} {point : List E} (hμ : point.length = μ) (hμ33 
     (hrun : RunTables rd eqt gt (μ - τ) (point.drop τ) ((point.map (1 + ·)).drop τ)
       ((gSquaresList.drop τ).take (μ - τ)))
     (hpad : RunPads rd eqt gt (μ - τ) (point.drop τ)) :
-    coreProgram.Rel rd "shared_selector_tables" [eqt, gt, z, z1, gsq, gen ^ (μ - τ)] [] := by
+    coreProgram.Rel rd fn_idx% «shared_selector_tables» [eqt, gt, z, z1, gsq, gen ^ (μ - τ)] [] := by
   have hsql : gSquaresList.length = 34 := by simp [gSquaresList]
   exact shared_selector_tables_complete_holds rd eqt gt z z1 gsq (μ - τ) _ _ _ (by omega)
     (by simp; omega) (by simp; omega) (by simp [hsql]; omega) hzv hz1v hsqv hrun hpad
@@ -119,7 +120,7 @@ theorem vtShAT_rest : ∀ t < 6, stmtsEqb (((vtAt (vtShA t)).take 15).filter (fu
   decide +kernel
 
 theorem vtShCT_rest : ∀ t < 6, stmtsEqb (((vtAt (vtShC t)).take 4).filter (fun s ↦ !autoB s))
-    [.call "shared_selector_tables" [.n (vtEqV t), .n (vtGV t), .n (vtShZ t), .n (vtShZ t + 1),
+    [.call fn_idx% «shared_selector_tables» [.n (vtEqV t), .n (vtGV t), .n (vtShZ t), .n (vtShZ t + 1),
       .n (vtShZ t + 2), .n (vtShLen t)] []] = true := by
   decide +kernel
 

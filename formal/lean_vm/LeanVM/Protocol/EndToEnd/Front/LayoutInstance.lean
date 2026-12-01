@@ -160,10 +160,49 @@ theorem refCol_bfcntCol : refCol bfcntCol = bytecodeFinalCounters := by decide +
 /-- The instance's `keccakCol` is the reference's `QKECCAK`. -/
 theorem refCol_keccakCol : refCol keccakCol = qkeccak := by decide +kernel
 
+/-- An injective map keeps the indices. -/
+private theorem idxOf_map_of_injective {α β : Type} [BEq α] [LawfulBEq α] [BEq β] [LawfulBEq β]
+    {f : α → β} (hf : f.Injective) (l : List α) (a : α) : (l.map f).idxOf (f a) = l.idxOf a := by
+  induction l with
+  | nil => rfl
+  | cons b l ih =>
+    rw [List.map_cons, List.idxOf_cons, List.idxOf_cons, ih]
+    by_cases h : b = a
+    · simp [h]
+    · simp [h, hf.ne h]
+
+/-- In the pairs `⟨k, i⟩` listed table by table, `⟨j, i⟩` follows the tables before `j`. -/
+private theorem idxOf_flatMap_sigma {n : ℕ} {w : Fin n → ℕ} (j : Fin n) (i : Fin (w j)) :
+    ∀ l : List (Fin n), j ∈ l →
+      (l.flatMap fun k ↦ (List.finRange (w k)).map (Sigma.mk k)).idxOf ⟨j, i⟩ =
+        ((l.takeWhile (· != j)).map w).sum + i
+  | [], h => absurd h List.not_mem_nil
+  | k :: l, h => by
+    rw [List.flatMap_cons]
+    by_cases hk : k = j
+    · subst hk
+      rw [List.idxOf_append_of_mem (List.mem_map.2 ⟨i, List.mem_finRange i, rfl⟩),
+        idxOf_map_of_injective sigma_mk_injective, List.idxOf_finRange]
+      simp
+    · rw [List.idxOf_append_of_notMem (by simp [hk]), List.length_map, List.length_finRange,
+        idxOf_flatMap_sigma j i l ((List.mem_cons.1 h).resolve_left (Ne.symm hk))]
+      simp [hk, Nat.add_assoc]
+
+/-- The global number of table `j`'s first column: the tables' widths before it. -/
+def colBase (j : Fin 9) : ℕ := (((List.finRange 9).takeWhile (· != j)).map width).sum
+
+/-- Column `i` of table `j` is global column `colBase j + i`. -/
+theorem refCol_mk (j : Fin 9) (i : Fin (width j)) : refCol ⟨j, i⟩ = colBase j + i :=
+  idxOf_flatMap_sigma j i _ (List.mem_finRange j)
+
+/-- Distinct columns have distinct global numbers. -/
+theorem refCol_injective : Function.Injective refCol :=
+  fun _ _ h ↦ (List.idxOf_inj (mem_columns _)).1 h
+
 /-- Column `i` of opcode table `j` is the verifier's `GLOBAL_COLUMN_BASES[j] + i`. -/
 theorem refCol_opIdx (j : Fin 6) (i : Fin (width (opIdx j))) :
     refCol ⟨opIdx j, i⟩ = globalColumnBases.getD j 0 + i := by
-  revert j i; decide +kernel
+  rw [refCol_mk, show colBase (opIdx j) = globalColumnBases.getD j 0 by revert j; decide +kernel]
 
 /-- A table's width in the verifier is the instance's. -/
 theorem width_opIdx (j : Fin 6) : width (opIdx j) = (tables.getD j default).width := by
@@ -202,7 +241,7 @@ theorem buildLayout_eq (prog : LeanIsaProgram) (s : Sizes) :
     buildLayout (bytecodeWords prog) s.logMem (tableRows s) =
       if LayoutOk s then some (verifierLayout prog s) else none := by
   have hL := prog.logSize_le
-  unfold buildLayout
+  unfold buildLayout minLogMem maxLogMem
   rw [log2Strict_length_bytecodeWords]
   simp only [busBits, Nat.add_sub_cancel, logHeights_tableRows]
   have hlen : (tableRows s).length = tables.length := by
@@ -285,6 +324,9 @@ theorem refCol_lanes : ∀ c : Col, (IsLane c ∧ ¬ IsOut c ↔ 81 ≤ refCol c
     (IsOut c ↔ 106 ≤ refCol c ∧ refCol c < 131) ∧
     (IsSpare c ↔ 66 ≤ refCol c ∧ refCol c < 80) ∧
     (IsVirtual c → refCol c = 66 + c.2.val) := by
+  rintro ⟨j, i⟩
+  rw [refCol_mk]
+  revert j i
   decide +kernel
 
 /-- The `q_keccak` slot of a global column: its `qSlot` for a virtual column but an output lane
@@ -336,8 +378,8 @@ theorem nodup_committedColumns : committedColumns.Nodup := by decide +kernel
 /-- The verifier's block index of a committed column is its index among the committed
 columns. -/
 theorem idxOf_blockCols : ∀ c ∈ committedColumns,
-    (committedColumns.map refCol).idxOf (refCol c) = committedColumns.idxOf c := by
-  decide +kernel
+    (committedColumns.map refCol).idxOf (refCol c) = committedColumns.idxOf c :=
+  fun c _ ↦ idxOf_map_of_injective refCol_injective _ c
 
 /-- The block sizes the verifier stacks are the committed columns' log-sizes. -/
 theorem blockSizes_eq (prog : LeanIsaProgram) (s : Sizes) :

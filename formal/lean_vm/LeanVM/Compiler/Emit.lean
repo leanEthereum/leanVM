@@ -99,7 +99,7 @@ def nextArg (one : Cell) (consts : List (Nat × Nat × Nat)) (x : Cell × Nat) :
 /-- The instructions of a loop helper's closing call (`lower_call`, the loop arm): the arguments
 (`nextArg`), the next frame's pointer and the return registers copied into the next frame, then
 the jump. -/
-def emitLoopNext (hints : List LHint) (callee : String) (nfp entry oc one : Cell)
+def emitLoopNext (hints : List LHint) (callee : FnId) (nfp entry oc one : Cell)
     (args : List Cell) (consts : List (Nat × Nat × Nat)) : List LInstr :=
   [⟨.set entry (.entry callee), hints⟩] ++
     (args.zipIdx.map fun x => bare (nextArg one consts x)) ++
@@ -109,7 +109,7 @@ def emitLoopNext (hints : List LHint) (callee : String) (nfp entry oc one : Cell
 /-- The instructions of a fused `match` of calls (`lower_dispatched_call`), the first at
 instruction `pos`: the shared frame's arguments and return frame pointer, its return pc set to
 the join past the jump, the jump through the table, and the returned words read back. -/
-def emitDispatch (pos : Nat) (hints : List LHint) (callees : List String)
+def emitDispatch (pos : Nat) (hints : List LHint) (callees : List FnId)
     (nfp joinCell x entry one : Cell) (first : Nat) (args rets : List Cell) : List LInstr :=
   let n := args.length
   let stores : List LOp :=
@@ -125,7 +125,7 @@ def emitDispatch (pos : Nat) (hints : List LHint) (callees : List String)
 mutual
 /-- The code of a placed statement of the function `f`, onto the code so far, and the jump
 table slots it fills. -/
-def emitStmt (f : String) : PStmt → Rev LInstr × Rev Fill → Rev LInstr × Rev Fill
+def emitStmt (f : FnId) : PStmt → Rev LInstr × Rev Fill → Rev LInstr × Rev Fill
   | .op hints o, (code, fills) => (code.push ⟨o, hints⟩, fills)
   | .ite hints c bdest sfp zero hasElse edest one nonzero, (code, fills) =>
       let pos := code.size
@@ -153,19 +153,19 @@ def emitStmt (f : String) : PStmt → Rev LInstr × Rev Fill → Rev LInstr × R
   | .halt hints one dest, (code, fills) =>
       ((code.push ⟨.set dest .endSentinel, hints⟩).push (bare (.jump one dest one)), fills)
 
-def emitBlock (f : String) : List PStmt → Rev LInstr × Rev Fill → Rev LInstr × Rev Fill
+def emitBlock (f : FnId) : List PStmt → Rev LInstr × Rev Fill → Rev LInstr × Rev Fill
   | [], acc => acc
   | s :: ss, acc => emitBlock f ss (emitStmt f s acc)
 
 /-- The arms of a `match` whose table is at `first`, from arm `j`: each fills its slot with its
 first instruction. -/
-def emitArms (f : String) (first : Nat) :
+def emitArms (f : FnId) (first : Nat) :
     List (List PStmt) → Nat → Rev LInstr × Rev Fill → Rev LInstr × Rev Fill
   | [], _, acc => acc
   | a :: as, j, (code, fills) =>
       emitArms f first as (j + 1) (emitBlock f a (code, fills.push (first + j, .at f code.size)))
 
-def emitStages (f : String) : List Nat → List (List (List PStmt)) →
+def emitStages (f : FnId) : List Nat → List (List (List PStmt)) →
     Rev LInstr × Rev Fill → Rev LInstr × Rev Fill
   | _, [], acc => acc
   | firsts, s :: ss, acc => emitStages f firsts.tail ss (emitArms f (firsts.headD 0) s 0 acc)
@@ -173,12 +173,12 @@ end
 
 /-- The labelled code of a placed function, and the jump table slots it fills. -/
 def emitFn (p : PFn) : Lowered × Array Fill :=
-  let (code, fills) := emitBlock p.name p.body ({}, {})
-  ({ name := p.name, code := code.toList.toArray, frameSize := p.frameSize }, fills.toList.toArray)
+  let (code, fills) := emitBlock p.id p.body ({}, {})
+  ({ id := p.id, name := p.name, code := code.toList.toArray, frameSize := p.frameSize }, fills.toList.toArray)
 
 /-- Emission adds exactly a block's size to the code. -/
 def EmitBlockSize : Prop :=
-  ∀ (f : String) (b : List PStmt) (acc : Rev LInstr × Rev Fill),
+  ∀ (f : FnId) (b : List PStmt) (acc : Rev LInstr × Rev Fill),
     (emitBlock f b acc).1.size = acc.1.size + blockSize b
 
 end

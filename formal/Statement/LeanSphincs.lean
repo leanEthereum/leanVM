@@ -5,14 +5,12 @@ public import Statement.HashSignatures
 /-!
 # leanSPHINCS
 
-The scheme of `crates/lean_sphincs/src` (`lib.rs`, `hash.rs`, `wots.rs`, `fors.rs`,
-`scheme.rs`; `prefixed_hasher`, `path_fold` and `truncate` in `lib.rs`),
-specified in `doc/lean_sphincs`: SLH-DSA (FIPS 205) on Keccak-256, with
-WOTS+C as its one-time signature and a hypertree of layers of different heights.
+The scheme specified in `doc/lean_sphincs`: SLH-DSA (FIPS 205) on Keccak-256, with WOTS+C as its
+one-time signature and a hypertree of layers of different heights.
 
-* Every hash of a tree, a chain or a secret is `Trunc_16(H(PK.seed ‖ ADRS ‖ M))` (`th`, `prf`),
-  `ADRS` being FIPS 205's 32-byte address of eight big-endian words (§sec:parameters,
-  §sec:address); `H` is Keccak-256.
+* Every hash of a tree, a chain or a secret is `Trunc_16(H(PK.seed ‖ ADRS ‖ M))`
+  (`addressedHash`, `prf`), `ADRS` being FIPS 205's 32-byte address of eight big-endian words
+  (§sec:parameters, §sec:address); `H` is Keccak-256.
 * The secret key is `SK.seed`, 32 bytes, the only secret: `PK.seed = Trunc_16(H(leanSPHINCS ‖
   SK.seed ‖ 0))` and `SK.prf = H(leanSPHINCS ‖ SK.seed ‖ 1)` (§sec:keys). Every secret is one `PRF`
   call on `SK.seed`. Key generation builds the top tree; the public key is `(PK.seed, PK.root)`.
@@ -31,17 +29,16 @@ WOTS+C as its one-time signature and a hypertree of layers of different heights.
   `T = 128` read from the encoding hash by `base_2b`, and the least counter `c < 2^32` whose
   encoding is a codeword; the encoding hash has an address type of its own, `7`.
 
-**The signer** is the crate's, hash call for hash call (`ExpandedKey::new`, then
-`sign`, `scheme.rs`): `SK.seed` expanded (`SK.prf`, then `PK.seed`), the top tree built level by level (`keygen`, whose
-levels the top layer's path is read from), the randomizer, the digest's two calls, each FORS tree
-built once (its secrets, its leaves, its levels) and `T_k` of their roots, then the layers from the
-bottom up, each a one-time signature (the counter search, the chain starts, the chains) followed by
-its tree's levels (the top layer's from key generation). The crate computes a tree's one-time
-leaves and the 24 FORS trees in parallel (`parallel::map_collect`, `scheme.rs`, `fors.rs`),
-fixing no order among those calls: here they run in leaf order and in tree order, the calls and
-their inputs the crate's. Every input of a counter search is 68 bytes, one Keccak block, so the
-crate's search, which finishes a copy of the absorbed `PK.seed ‖ ADRS ‖ M` per counter, makes the
-permutation calls this one does.
+**The signer** makes the deployed signer's hash calls, call for call (`expandKey`, then
+`signWithExpandedKey`): `SK.seed` expanded (`SK.prf`, then `PK.seed`), the top tree built level by
+level (`keygenInternal`, whose levels the top layer's path is read from), the randomizer, the
+digest's two calls, each FORS tree built once (its secrets, its leaves, its levels) and `T_k` of
+their roots, then the layers from the bottom up, each a one-time signature (the counter search, the
+chain starts, the chains) followed by its tree's levels (the top layer's from key generation). The
+deployed signer computes a tree's one-time leaves and the 24 FORS trees in parallel, fixing no
+order among those calls: here they run in leaf order and in tree order, with the same calls and
+inputs. Every input of a counter search is 68 bytes, one Keccak block, so a search that finishes a
+copy of the absorbed `PK.seed ‖ ADRS ‖ M` per counter makes the permutation calls this one does.
 
 Then the SUF-CMA game of `Statement/SufCma.lean` with that signer, and the end statement
 `Sphincs.LeanSphincsStronglyUnforgeable`, proved by `Sphincs.leanSphincsStronglyUnforgeable`
@@ -58,26 +55,25 @@ open HashSig
 
 /-! ### The instance: parameters, types, and hash-input layout -/
 
-/-- The encoding counter's bits, `32` (`COUNTER_LEN`, 4 bytes, `mod.rs`). -/
+/-- The encoding counter's bits, `32` (4 bytes). -/
 def counterBits : Nat := 32
-/-- `v`, the chains of a one-time key, `64` (`V`, `mod.rs`). -/
+/-- `v`, the chains of a one-time key, `64`. -/
 def chainCount : Nat := 64
-/-- `T`, the digit sum of a codeword, `128` (`TARGET_SUM`, `mod.rs`). -/
+/-- `T`, the digit sum of a codeword, `128`. -/
 def targetSum : Nat := 128
-/-- Encoding counters tried per one-time signature, `C_max` (`MAX_ENCODING_ATTEMPTS`,
-`mod.rs`). -/
+/-- Encoding counters tried per one-time signature, `C_max`. -/
 def encodingAttemptLimit : Nat := 2 ^ 32
-/-- `d`, the layers of the hypertree, `3` (`LAYERS`, `mod.rs`). -/
+/-- `d`, the layers of the hypertree, `3`. -/
 def layerCount : Nat := 3
-/-- `h`, the bits of an index, `8 + 8 + 10 = 26` (`H`, `mod.rs`). -/
+/-- `h`, the bits of an index, `8 + 8 + 10 = 26`. -/
 def indexBits : Nat := 26
-/-- `k`, the trees of a FORS instance, `24` (`FORS_TREES`, `mod.rs`). -/
+/-- `k`, the trees of a FORS instance, `24`. -/
 def forsTreeCount : Nat := 24
-/-- `a`, the height of a FORS tree, `10` (`FORS_HEIGHT`, `mod.rs`). -/
+/-- `a`, the height of a FORS tree, `10`. -/
 def forsTreeHeight : Nat := 10
 /-- `N`, the signatures a key makes at most: the end statement's limit, `1,182,000,000`
-(`doc/lean_sphincs` §sec:security, `main.tex`, the Lean proof's count; the crate's key is
-for `2^30`, §sec:scheme). -/
+(`doc/lean_sphincs` §sec:security, the Lean proof's count; the scheme's key is for `2^30`,
+§sec:scheme). -/
 def signatureLimit : Nat := 1182000000
 
 /-- `l`, a layer of the hypertree, counted from the bottom. -/
@@ -85,8 +81,7 @@ abbrev Layer := Fin layerCount
 
 instance : NeZero layerCount := ⟨by decide⟩
 
-/-- `h_l`, the height of each tree of layer `l`: `8, 8, 10` from the bottom (`LAYER_HEIGHTS`,
-`mod.rs`). -/
+/-- `h_l`, the height of each tree of layer `l`: `8, 8, 10` from the bottom. -/
 def layerHeight (layer : Layer) : Nat := if layer.val = 2 then 10 else 8
 
 /-- The top layer, `d - 1`, whose single tree's root is `PK.root`. -/
@@ -108,8 +103,8 @@ abbrev ChainIndex := Fin chainCount
 /-- The `v` digits a codeword assigns to the chains: how far each chain is opened. -/
 abbrev Encoding := ChainIndex → WinternitzDigit
 
-/-- The secret key: `SK.seed`, 32 bytes, all of the key (`SecretKey`, `lib.rs`). `PK.seed` and `SK.prf` are its hashes, which the signer derives again at
-each signature, as the crate's does (`ExpandedKey::new`). -/
+/-- The secret key: `SK.seed`, 32 bytes, all of the key. `PK.seed` and `SK.prf` are its hashes,
+which the signer derives again at each signature (`expandKey`). -/
 abbrev SecretKey := MasterSeed
 
 /-- `κ`, a tree of a FORS instance. -/
@@ -117,12 +112,12 @@ abbrev ForsTreeIndex := Fin forsTreeCount
 /-- `s`, a leaf of a FORS tree. -/
 abbrev ForsLeafIndex := Fin (2 ^ forsTreeHeight)
 
-/-- `K_l(idx)`'s tree, `⌊idx / 2^(β_l + h_l)⌋` (`OtsKey::of_index`, `wots.rs`). -/
+/-- `K_l(idx)`'s tree, `⌊idx / 2^(β_l + h_l)⌋`. -/
 def treeOfIndex (layer : Layer) (index : Index) : TreeIndex :=
   ⟨index.val / 2 ^ (bitsBelowLayer layer + layerHeight layer),
     Nat.lt_of_le_of_lt (Nat.div_le_self _ _) index.isLt⟩
 
-/-- `K_l(idx)`'s leaf, `⌊idx / 2^β_l⌋ mod 2^h_l` (`OtsKey::of_index`, `wots.rs`). -/
+/-- `K_l(idx)`'s leaf, `⌊idx / 2^β_l⌋ mod 2^h_l`. -/
 def leafOfIndex (layer : Layer) (index : Index) : TreeLeafIndex :=
   ⟨index.val / 2 ^ bitsBelowLayer layer % 2 ^ layerHeight layer,
     Nat.lt_of_lt_of_le (Nat.mod_lt _ (Nat.two_pow_pos _))
@@ -137,14 +132,14 @@ def forsLeafOfNat (value : Nat) : ForsLeafIndex :=
   ⟨value % 2 ^ forsTreeHeight, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
 
 /-- Serialize a bit vector into a fixed number of bytes, most significant byte first: FIPS 205's
-`toByte`, the `to_be_bytes` of the address words and the counters. -/
+`toByte`, which lays out the address words and the counters. -/
 def bigEndianBytes (byteCount : Nat) (value : BitVec (8 * byteCount)) : List UInt8 :=
   List.ofFn fun index : Fin byteCount =>
     UInt8.ofBitVec (value.extractLsb' (8 * (byteCount - 1 - index.val)) 8)
 
 /-! #### Keys and signatures -/
 
-/-- The public key, `PK.seed` then `PK.root` (`LeanSphincsPublicKey`, `scheme.rs`). -/
+/-- The public key, `PK.seed` then `PK.root`. -/
 structure PublicKey where
   /-- `PK.seed`, prefixed to every addressed hash. -/
   publicSeed : PublicParameter
@@ -152,12 +147,12 @@ structure PublicKey where
   root : Digest
 deriving DecidableEq
 
-/-- `PK.seed ‖ PK.root`, 32 bytes (`to_bytes`, `scheme.rs`). -/
+/-- `PK.seed ‖ PK.root`, 32 bytes. -/
 def PublicKey.toBytes (publicKey : PublicKey) : List UInt8 :=
   littleEndianBytes 16 publicKey.publicSeed ++ littleEndianBytes 16 publicKey.root
 
 /-- One FORS tree's opening: the selected leaf's secret, and its path from the leaf up to the
-root's other child (`ForsTreeOpening`, `fors.rs`). -/
+root's other child. -/
 structure ForsTreeOpening where
   /-- The selected leaf's secret. -/
   secret : Digest
@@ -165,9 +160,8 @@ structure ForsTreeOpening where
   path : Fin forsTreeHeight → Digest
 deriving DecidableEq
 
-/-- What a signature carries for layer `l`: the one-time signature of what the layer below gives
-(`LayerSignature`, `scheme.rs`), and the key's authentication path in its tree, from the leaf
-up (`LeanSphincsSignature::path`, `scheme.rs`). -/
+/-- What a signature carries for layer `l`: the one-time signature of what the layer below gives,
+and the key's authentication path in its tree, from the leaf up. -/
 structure LayerSignature (layer : Layer) where
   /-- The WOTS+C counter `c_l`. -/
   counter : EncodingCounter
@@ -178,8 +172,7 @@ structure LayerSignature (layer : Layer) where
 deriving DecidableEq
 
 /-- The randomizer, the FORS opening, and each layer's one-time signature and path, bottom first:
-7740 bytes (`LeanSphincsSignature`, `scheme.rs`; `SIG_SIZE`, `mod.rs`). The crate
-keeps the three paths in one array, `paths`, read by layer (`path`). -/
+7740 bytes. -/
 structure Signature where
   /-- The randomizer `R`. -/
   randomizer : Randomizer
@@ -191,8 +184,7 @@ deriving DecidableEq
 
 /-! #### Addresses -/
 
-/-- FIPS 205's address types (§4.2), and WOTS+C's encoding, which FIPS 205 has none of
-(`hash.rs`). -/
+/-- FIPS 205's address types (§4.2), and WOTS+C's encoding, which FIPS 205 has none of. -/
 inductive AddressType where
   /-- `WOTS_HASH = 0`: a step of a chain. -/
   | wotsHash
@@ -208,11 +200,11 @@ inductive AddressType where
   | wotsPrf
   /-- `FORS_PRF = 6`: the secret of a FORS leaf. -/
   | forsPrf
-  /-- `WOTS_ENC = 7`: a WOTS+C encoding. -/
+  /-- `7`: a WOTS+C encoding, which has no FIPS 205 type. -/
   | wotsEncoding
 deriving DecidableEq
 
-/-- The type word of each address type (`hash.rs`). -/
+/-- The type word of each address type. -/
 def AddressType.word : AddressType → Nat
   | .wotsHash => 0
   | .wotsPublicKey => 1
@@ -223,10 +215,9 @@ def AddressType.word : AddressType → Nat
   | .forsPrf => 6
   | .wotsEncoding => 7
 
-/-- `ADRS` (`Adrs`, `hash.rs`): the layer address (bytes 0..4), the tree address (bytes
-4..16, of which the crate writes a 64-bit tree into bytes 8..16), the type (16..20), then three
-words whose meaning the type gives: the key pair address, the chain address or tree height, and
-the hash address or tree index. -/
+/-- `ADRS`: the layer address (bytes 0..4), the tree address (bytes 4..16, a 64-bit tree in bytes
+8..16), the type (16..20), then three words whose meaning the type gives: the key pair address,
+the chain address or tree height, and the hash address or tree index. -/
 structure Address where
   /-- The layer, counted from the bottom. -/
   layer : BitVec 32
@@ -243,23 +234,22 @@ structure Address where
 deriving DecidableEq
 
 /-- The 32 address bytes: eight big-endian words, the tree's 64 bits in the last two of the three
-tree words (`Adrs::new`, `word`, `as_bytes`, `hash.rs`). -/
+tree words. -/
 def Address.toBytes (address : Address) : HashInput :=
   bigEndianBytes 4 address.layer ++ bigEndianBytes 4 0 ++ bigEndianBytes 8 address.tree ++
     bigEndianBytes 4 (BitVec.ofNat 32 address.addressType.word) ++
     bigEndianBytes 4 address.keyPair ++ bigEndianBytes 4 address.chainOrTreeHeight ++
     bigEndianBytes 4 address.hashOrTreeIndex
 
-/-- `Adrs::new(layer, tree).with_type(t)` with its last three words set (`new`, `with_type`,
-`with_key_pair`, `with_chain`, `with_tree_height`, `with_hash`, `with_tree_index`,
-`hash.rs`). -/
+/-- The address of tree `tree` of layer `layer`, of type `addressType`, with its last three words
+set. -/
 def makeAddress (layer tree : Nat) (addressType : AddressType)
     (keyPair chainOrTreeHeight hashOrTreeIndex : Nat) : Address :=
   ⟨BitVec.ofNat 32 layer, BitVec.ofNat 64 tree, addressType, BitVec.ofNat 32 keyPair,
     BitVec.ofNat 32 chainOrTreeHeight, BitVec.ofNat 32 hashOrTreeIndex⟩
 
 /-- The tree index of node `node` at height `height` of FORS tree `κ`, counting across the trees:
-`κ 2^(a - height) + node` (`fors_node_adrs`, `fors.rs`). -/
+`κ 2^(a - height) + node`. -/
 def forsTreeIndex (forsTree : ForsTreeIndex) (height node : Nat) : Nat :=
   forsTree.val * 2 ^ (forsTreeHeight - height) + node
 
@@ -285,13 +275,10 @@ inductive HashDomain where
 deriving DecidableEq
 
 /-- The address of a hash domain. A one-time key's address is its tree's with its leaf as the key
-pair (`OtsKey::adrs`, `wots.rs`); a chain step carries the chain and the position it leaves
-(`chain`, `wots.rs`), the leaf has type `WOTS_PK` (`wots_leaf_hash`, `wots.rs`), the
-encoding `WOTS_ENC` (`encoder`, `wots.rs`); a node of the hypertree its height and index,
-key pair zero (`node`, `scheme.rs`). A FORS instance's address is that of the bottom key
-of its index, `K_0(idx)` (`fors_adrs`, `fors.rs`): a leaf has height `0`, a node its height,
-each the tree index of `forsTreeIndex` (`fors_node_adrs`, `fors_leaf`, `fors_node`,
-`fors.rs`), and the roots' hash type `FORS_ROOTS` (`fors_key`, `fors.rs`). -/
+pair; a chain step carries the chain and the position it leaves, the leaf has type `WOTS_PK`, the
+encoding type `7`; a node of the hypertree its height and index, key pair zero. A FORS instance's
+address is that of the bottom key of its index, `K_0(idx)`: a leaf has height `0`, a node its
+height, each the tree index of `forsTreeIndex`, and the roots' hash type `FORS_ROOTS`. -/
 def hashDomainFields : HashDomain → Address
   | .chain layer tree leaf chainIndex step =>
       makeAddress layer.val tree.val .wotsHash leaf.val chainIndex.val step.val
@@ -317,8 +304,8 @@ inductive KeygenDomain where
   | forsSecret (index : Index) (forsTree : ForsTreeIndex) (forsLeaf : ForsLeafIndex)
 deriving DecidableEq
 
-/-- `WOTS_PRF` at the one-time key with the chain (`wots_secrets`, `wots.rs`), `FORS_PRF` at
-the instance with the leaf's tree index, height `0` (`fors_secret`, `fors.rs`). -/
+/-- `WOTS_PRF` at the one-time key with the chain, `FORS_PRF` at the instance with the leaf's tree
+index, height `0`. -/
 def keygenDomainFields : KeygenDomain → Address
   | .oneTimeChain layer tree leaf chainIndex =>
       makeAddress layer.val tree.val .wotsPrf leaf.val chainIndex.val 0
@@ -326,36 +313,34 @@ def keygenDomainFields : KeygenDomain → Address
       makeAddress 0 (treeOfIndex 0 index).val .forsPrf (leafOfIndex 0 index).val 0
         (forsTreeIndex forsTree 0 forsLeaf.val)
 
-/-- `PK.seed ‖ ADRS ‖ M`, the input of every addressed hash (`hasher`, `lib.rs`,
-`hash.rs`). -/
+/-- `PK.seed ‖ ADRS ‖ M`, the input of every addressed hash. -/
 def addressedHashInput (publicSeed : PublicParameter) (address : Address) (payload : HashInput) :
     HashInput :=
   hasherInput publicSeed address.toBytes payload
 
-/-- `SEED_TAG`, the 11 ASCII bytes of `leanSPHINCS` (`mod.rs`). -/
+/-- The scheme's tag, the 11 ASCII bytes of `leanSPHINCS`. -/
 def seedTag : HashInput := [0x6c, 0x65, 0x61, 0x6e, 0x53, 0x50, 0x48, 0x49, 0x4e, 0x43, 0x53]
 
-/-- `CONTEXT`, the context string `PRF_msg` frames the message under: the scheme's tag, `SEED_TAG`
-(`hash.rs`). -/
+/-- `ctx`, the context string `PRF_msg` frames the message under: the scheme's tag, `seedTag`. -/
 def contextString : HashInput := seedTag
 
-/-- `M' = 0x00 ‖ len(ctx) ‖ ctx ‖ M`, 45 bytes, pure SLH-DSA's framing, which only `PRF_msg` hashes
-(`framed`, `hash.rs`). -/
+/-- `M' = 0x00 ‖ len(ctx) ‖ ctx ‖ M`, 45 bytes, pure SLH-DSA's framing, which only `PRF_msg`
+hashes. -/
 def framedMessage (message : Message) : HashInput :=
   [0x00, UInt8.ofNat contextString.length] ++ contextString ++ littleEndianBytes 32 message
 
 /-! #### The message digest: two calls, `m = 34` bytes -/
 
-/-- `m`, the bytes of `H_msg`: `30 + 3 + 1 = 34` (`DIGEST_BYTES`, `mod.rs`). -/
+/-- `m`, the bytes of `H_msg`: `30 + 3 + 1 = 34`. -/
 def digestByteCount : Nat := 34
-/-- `⌈k a / 8⌉ = 30`, the bytes of the FORS message `md` (`MD_BYTES`, `mod.rs`). -/
+/-- `⌈k a / 8⌉ = 30`, the bytes of the FORS message `md`. -/
 def forsMessageByteCount : Nat := 30
-/-- `⌈(h - h_0) / 8⌉ = 3`, the bytes of the tree index (`TREE_INDEX_BYTES`, `mod.rs`). -/
+/-- `⌈(h - h_0) / 8⌉ = 3`, the bytes of the tree index. -/
 def treeIndexByteCount : Nat := 3
-/-- `⌈h_0 / 8⌉ = 1`, the bytes of the bottom leaf index (`LEAF_INDEX_BYTES`, `mod.rs`). -/
+/-- `⌈h_0 / 8⌉ = 1`, the bytes of the bottom leaf index. -/
 def leafIndexByteCount : Nat := 1
 
-/-- The Keccak-256 calls that give them, `⌈34 / 32⌉ = 2` (`DIGEST_CALLS`, `mod.rs`). -/
+/-- The Keccak-256 calls that give them, `⌈34 / 32⌉ = 2`. -/
 def digestCallCount : Nat := 2
 
 /-- A digest call `i`, which its counter carries. -/
@@ -371,8 +356,7 @@ abbrev MessageDigest := BitVec (8 * digestByteCount)
 def digestValue (outputs : DigestCall → HashOutput) : Nat :=
   ∑ call : DigestCall, (outputs call).toNat * 2 ^ (256 * call.val)
 
-/-- `Trunc_m(D_0 ‖ D_1)`, the first 34 bytes of the calls (`h_msg`, `hash.rs`: the crate
-returns all 64, of which `digest_fields` reads these). -/
+/-- `Trunc_m(D_0 ‖ D_1)`, the first 34 bytes of the calls. -/
 def truncateMessageDigest (outputs : DigestCall → HashOutput) : MessageDigest :=
   BitVec.ofNat (8 * digestByteCount) (digestValue outputs)
 
@@ -381,18 +365,16 @@ def messageDigestByte (digest : MessageDigest) (position : Nat) : Nat :=
   (digest.extractLsb' (8 * position) 8).toNat
 
 /-- Bit `position` of the digest, each byte's most significant bit first: `digest[p / 8] >>
-(7 - p % 8) & 1` (`digest_fields`, `scheme.rs`). -/
+(7 - p % 8) & 1`. -/
 def messageDigestBit (digest : MessageDigest) (position : Nat) : Nat :=
   messageDigestByte digest (position / 8) / 2 ^ (7 - position % 8) % 2
 
-/-- `toInt`: the `count` bytes from byte `start`, a big-endian integer (`int`,
-`scheme.rs`). -/
+/-- `toInt`: the `count` bytes from byte `start`, a big-endian integer. -/
 def messageDigestBigEndian (digest : MessageDigest) (start count : Nat) : Nat :=
   (List.range count).foldl (fun value j ↦ 256 * value + messageDigestByte digest (start + j)) 0
 
 /-- `idx`: the tree index, the 3 bytes after `md` cut to `h - h_0 = 18` bits, then the bottom leaf,
-the last byte cut to `h_0 = 8` bits (`digest_fields`, `scheme.rs`; FIPS 205 Algorithm 19).
--/
+the last byte cut to `h_0 = 8` bits (FIPS 205 Algorithm 19). -/
 def digestIndex (digest : MessageDigest) : Index :=
   ⟨messageDigestBigEndian digest forsMessageByteCount treeIndexByteCount % 2 ^ 18 * 2 ^ 8 +
       messageDigestBigEndian digest (forsMessageByteCount + treeIndexByteCount)
@@ -407,7 +389,7 @@ def digestIndex (digest : MessageDigest) : Index :=
     omega⟩
 
 /-- `s_κ`, the `a` bits of `md` from bit `a κ`, most significant first: `base_2b(md, a, k)`
-(`digest_fields`, `scheme.rs`; FIPS 205 Algorithms 4 and 19). -/
+(FIPS 205 Algorithms 4 and 19). -/
 def digestForsLeaves (digest : MessageDigest) : ForsTreeIndex → ForsLeafIndex := fun forsTree =>
   forsLeafOfNat ((List.range forsTreeHeight).foldl
     (fun value j ↦ 2 * value + messageDigestBit digest (forsTreeHeight * forsTree.val + j)) 0)
@@ -415,19 +397,15 @@ def digestForsLeaves (digest : MessageDigest) : ForsTreeIndex → ForsLeafIndex 
 /-! #### The target-sum code
 
 `v = 64` chunks of `w = 2` bits covering the 128 digest bits, read as FIPS 205's `base_2b` reads
-them, and the code is the words of digit sum `T = 128` (`codeword`, `wots.rs`). -/
+them, and the code is the words of digit sum `T = 128`. -/
 
 namespace TargetSum
 
-/-- The digit sum of a word. -/
-def sum (x : Encoding) : Nat := ∑ i, (x i).val
-
 /-- Membership in the code `C`: digit sum `T`. -/
-abbrev Valid (x : Encoding) : Prop := sum x = targetSum
+abbrev Valid (x : Encoding) : Prop := digitSum x = targetSum
 
 /-- `base_2b(D, w, v)` (FIPS 205 Algorithm 4): digit `i` is bits `6 - 2 (i mod 4)` and
-`7 - 2 (i mod 4)` of byte `⌊i / 4⌋` of the digest, each byte's most significant bits first
-(`codeword`, `wots.rs`). -/
+`7 - 2 (i mod 4)` of byte `⌊i / 4⌋` of the digest, each byte's most significant bits first. -/
 def base2bDigits (digest : Digest) : Encoding := fun i =>
   (digest.extractLsb' (8 * (i.val / 4) + 6 - 2 * (i.val % 4)) winternitzBits).toFin
 
@@ -446,13 +424,12 @@ open HashSig.OverPermutation
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- `Trunc_16(H(PK.seed ‖ ADRS ‖ M))` at an address (`th`, `hash.rs`; `truncate`,
-`lib.rs`). -/
+/-- `Trunc_16(H(PK.seed ‖ ADRS ‖ M))` at an address. -/
 def addressedHash (publicSeed : PublicParameter) (address : Address) (payload : HashInput) :
     m Digest := do
   return truncateHash (← keccakHash π (addressedHashInput publicSeed address payload))
 
-/-- `F`, `H` and `T_l` at a hash domain's address (`th`, `th_digests`, `hash.rs`). -/
+/-- `F`, `H` and `T_l` at a hash domain's address. -/
 abbrev tweakableHash (publicSeed : PublicParameter) (domain : HashDomain) (payload : HashInput) :
     m Digest :=
   addressedHash π publicSeed (hashDomainFields domain) payload
@@ -460,7 +437,7 @@ abbrev tweakableHash (publicSeed : PublicParameter) (domain : HashDomain) (paylo
 /-! #### The one-time signature -/
 
 /-- Chain `i` of the one-time key `(layer, tree, leaf)`: the step onto position `t + 1` carries
-step `t` (`chain`, `wots.rs`: a step carries the position it leaves). -/
+step `t` (a step's address carries the position it leaves). -/
 def chainWalk (publicSeed : PublicParameter) (layer : Layer) (tree : TreeIndex)
     (leaf : TreeLeafIndex) (chainIndex : ChainIndex) : Nat → Nat → Digest → m Digest :=
   walkChain fun step value ↦
@@ -472,13 +449,12 @@ def recoverChain (publicSeed : PublicParameter) (layer : Layer) (tree : TreeInde
     m Digest :=
   chainWalk π publicSeed layer tree leaf chainIndex digit.val (chainLength - 1 - digit.val) value
 
-/-- The one-time leaf: `T_v` of the `v` chain ends (`wots_leaf_hash`, `wots.rs`). -/
+/-- The one-time leaf: `T_v` of the `v` chain ends. -/
 def leafHash (publicSeed : PublicParameter) (layer : Layer) (tree : TreeIndex)
     (leaf : TreeLeafIndex) (endpoints : ChainIndex → Digest) : m Digest :=
   tweakableHash π publicSeed (.leaf layer tree leaf) (digestsPayload endpoints)
 
-/-- `Enc(K, M, c)` (`encoder`, `encode`, `wots.rs`): `Trunc_16(H(PK.seed ‖ ADRS_enc(K) ‖ M ‖
-BE_32(c)))`, 68 bytes, decoded. -/
+/-- `Enc(K, M, c)`: `Trunc_16(H(PK.seed ‖ ADRS_enc(K) ‖ M ‖ BE_32(c)))`, 68 bytes, decoded. -/
 def encode (publicSeed : PublicParameter) (layer : Layer) (tree : TreeIndex)
     (leaf : TreeLeafIndex) (message : Digest) (counter : EncodingCounter) :
     m (Option Encoding) := do
@@ -486,8 +462,8 @@ def encode (publicSeed : PublicParameter) (layer : Layer) (tree : TreeIndex)
     (littleEndianBytes 16 message ++ bigEndianBytes 4 counter)
   return TargetSum.decodeDigest digest
 
-/-- `Wots.leaf` (`wots_leaf`, `wots.rs`): the leaf a claimed one-time signature of `M`
-recovers, or nothing if the counter does not encode `M`. -/
+/-- `Wots.leaf`: the leaf a claimed one-time signature of `M` recovers, or nothing if the counter
+does not encode `M`. -/
 def otsLeaf (publicSeed : PublicParameter) (layer : Layer) (tree : TreeIndex)
     (leaf : TreeLeafIndex) (message : Digest) (counter : EncodingCounter)
     (values : ChainIndex → Digest) : m (Option Digest) := do
@@ -499,9 +475,8 @@ def otsLeaf (publicSeed : PublicParameter) (layer : Layer) (tree : TreeIndex)
 
 /-! #### The hypertree -/
 
-/-- `Tree.fold` (`tree_fold`, `scheme.rs`; `path_fold`, `lib.rs`): fold the key's
-leaf value and a path into its tree's root, the node at height `z + 1` hashing its children in index
-order. -/
+/-- `Tree.fold`: fold the key's leaf value and a path into its tree's root, the node at height
+`z + 1` hashing its children in index order. -/
 def treeFold (publicSeed : PublicParameter) (layer : Layer) (tree : TreeIndex)
     (leaf : TreeLeafIndex) (path : Nat → Digest) : Nat → Digest → m Digest :=
   foldPath
@@ -510,14 +485,13 @@ def treeFold (publicSeed : PublicParameter) (layer : Layer) (tree : TreeIndex)
 
 /-! #### FORS -/
 
-/-- A FORS leaf: `F` of its secret (`fors_leaf`, `fors.rs`). -/
+/-- A FORS leaf: `F` of its secret. -/
 def forsLeafHash (publicSeed : PublicParameter) (index : Index) (forsTree : ForsTreeIndex)
     (leaf : ForsLeafIndex) (secret : Digest) : m Digest :=
   tweakableHash π publicSeed (.forsLeaf index forsTree leaf) (littleEndianBytes 16 secret)
 
 /-- The root of a FORS tree an opening reaches: the leaf hashed, then folded up its `a` path
-nodes, the node at height `z + 1` hashing its children in index order (`fors_recover`,
-`fors.rs`; `path_fold`, `lib.rs`). -/
+nodes, the node at height `z + 1` hashing its children in index order. -/
 def forsTreeRecover (publicSeed : PublicParameter) (index : Index) (forsTree : ForsTreeIndex)
     (leaf : ForsLeafIndex) (opening : ForsTreeOpening) : m Digest := do
   let value ← forsLeafHash π publicSeed index forsTree leaf opening.secret
@@ -526,13 +500,13 @@ def forsTreeRecover (publicSeed : PublicParameter) (index : Index) (forsTree : F
     leaf.val (fun level ↦ if h : level < forsTreeHeight then opening.path ⟨level, h⟩ else 0)
     forsTreeHeight value
 
-/-- `T_k` of the roots: the FORS public key (`fors_key`, `fors.rs`). -/
+/-- `T_k` of the roots: the FORS public key. -/
 def forsPublicKey (publicSeed : PublicParameter) (index : Index)
     (roots : ForsTreeIndex → Digest) : m Digest :=
   tweakableHash π publicSeed (.forsRoots index) (digestsPayload roots)
 
-/-- `fors_pkFromSig` (`fors_recover`, `fors.rs`): the FORS public key an opening reaches at
-the digest's leaves, `T_k` of the roots its trees reach. -/
+/-- `fors_pkFromSig`: the FORS public key an opening reaches at the digest's leaves, `T_k` of the
+roots its trees reach. -/
 def forsRecover (publicSeed : PublicParameter) (index : Index)
     (leaves : ForsTreeIndex → ForsLeafIndex) (opening : ForsTreeIndex → ForsTreeOpening) :
     m Digest := do
@@ -543,14 +517,14 @@ def forsRecover (publicSeed : PublicParameter) (index : Index)
 /-! #### The message digest -/
 
 /-- Digest call `i`, `D_i = H(R ‖ PK.seed ‖ PK.root ‖ M ‖ BE_32(i))`, 84 bytes, untruncated, the
-32-byte message unframed (`h_msg`, `hash.rs`). -/
+32-byte message unframed. -/
 def messageDigestCall (randomizer : Randomizer) (publicSeed : PublicParameter) (root : Digest)
     (message : Message) (call : DigestCall) : m HashOutput :=
   keccakHash π (littleEndianBytes 16 randomizer ++ littleEndianBytes 16 publicSeed ++
     littleEndianBytes 16 root ++ littleEndianBytes 32 message ++
     bigEndianBytes 4 (BitVec.ofNat 32 call.val))
 
-/-- `H_msg(R, PK.seed, PK.root, M)`, the key's (`message_digest`, `scheme.rs`). -/
+/-- `H_msg(R, PK.seed, PK.root, M)`, the key's. -/
 def messageDigest (publicKey : PublicKey) (randomizer : Randomizer) (message : Message) :
     m MessageDigest := do
   let outputs ← sequenceFin fun call =>
@@ -567,7 +541,7 @@ def layerPath (signature : Signature) (layer : Layer) (level : Nat) : Digest :=
 /-- The walk up the hypertree, `layersLeft + 1` layers from the top: at layer
 `l = d - 1 - layersLeft`, whose one-time key `K_l(idx)` signs `message` (the FORS public key at the
 bottom, the root of the tree below above it), recover the one-time leaf and fold its path; the top
-layer's root is the result (the loop of `verify`, `scheme.rs`). -/
+layer's root is the result. -/
 def verifyLayers (publicSeed : PublicParameter) (index : Index) (signature : Signature) :
     Nat → Digest → m (Option Digest)
   | 0, _ => pure none
@@ -588,8 +562,8 @@ def verifyLayers (publicSeed : PublicParameter) (index : Index) (signature : Sig
       else
         pure none
 
-/-- `Ver(pk, m, σ)` (`verify`, `scheme.rs`): compute the digest, recover the FORS public
-key, walk the layers up (the one-time leaf, the path) and compare with `PK.root`. -/
+/-- `Ver(pk, m, σ)`: compute the digest, recover the FORS public key, walk the layers up (the
+one-time leaf, the path) and compare with `PK.root`. -/
 def verify (publicKey : PublicKey) (message : Message) (signature : Signature) : m Bool := do
   let digest ← messageDigest π publicKey signature.randomizer message
   let index := digestIndex digest
@@ -614,7 +588,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-! #### The key -/
 
-/-- What `slh_keygen_internal` takes (`ExpandedKey`, `scheme.rs`). -/
+/-- What `slh_keygen_internal` takes. -/
 structure ExpandedKey where
   /-- `SK.seed`, the secret key. -/
   secretSeed : MasterSeed
@@ -627,21 +601,19 @@ structure ExpandedKey where
 def keyDerivationInput (secretSeed : MasterSeed) (domain : UInt8) : HashInput :=
   seedTag ++ littleEndianBytes 32 secretSeed ++ [domain]
 
-/-- `ExpandedKey::new` (`scheme.rs`): `SK.prf = H(leanSPHINCS ‖ SK.seed ‖ 1)`, then
-`PK.seed = Trunc_16(H(leanSPHINCS ‖ SK.seed ‖ 0))`, in the order the crate's struct literal
-computes them. -/
+/-- The key's expansion: `SK.prf = H(leanSPHINCS ‖ SK.seed ‖ 1)`, then
+`PK.seed = Trunc_16(H(leanSPHINCS ‖ SK.seed ‖ 0))`, in the deployed signer's order. -/
 def expandKey (secretSeed : SecretKey) : m ExpandedKey := do
   let secretPrfKey ← keccakHash π (keyDerivationInput secretSeed 1)
   let publicSeedOutput ← keccakHash π (keyDerivationInput secretSeed 0)
   return ⟨secretSeed, secretPrfKey, truncateHash publicSeedOutput⟩
 
-/-- `PRF(PK.seed, SK.seed, ADRS) = Trunc_16(H(PK.seed ‖ ADRS ‖ SK.seed))` at a secret's address
-(`prf`, `hash.rs`). -/
+/-- `PRF(PK.seed, SK.seed, ADRS) = Trunc_16(H(PK.seed ‖ ADRS ‖ SK.seed))` at a secret's
+address. -/
 def prf (key : ExpandedKey) (domain : KeygenDomain) : m Digest :=
   addressedHash π key.publicSeed (keygenDomainFields domain) (littleEndianBytes 32 key.secretSeed)
 
-/-- `PRF_msg(SK.prf, opt_rand, M') = Trunc_16(H(SK.prf ‖ opt_rand ‖ M'))`, 93 bytes (`prf_msg`,
-`hash.rs`). -/
+/-- `PRF_msg(SK.prf, opt_rand, M') = Trunc_16(H(SK.prf ‖ opt_rand ‖ M'))`, 93 bytes. -/
 def prfMessage (secretPrfKey : HashOutput) (optionalRandomness : Digest) (message : Message) :
     m Randomizer := do
   return truncateHash (← keccakHash π (littleEndianBytes 32 secretPrfKey ++
@@ -663,22 +635,20 @@ def merkleLevelsFrom (node : Nat → Nat → HashInput → m Digest) (height : N
         node (height + 1) j (nodePayload (below.getD (2 * j) 0) (below.getD (2 * j + 1) 0))
       return below :: (← merkleLevelsFrom node (height + 1) above remaining)
 
-/-- `merkle_levels` (`scheme.rs`): the levels of a tree `height` levels over `leaves`, the
-leaves first, each level hashed left to right before the next. -/
+/-- The levels of a tree `height` levels over `leaves`, the leaves first, each level hashed left
+to right before the next. -/
 def merkleLevels (node : Nat → Nat → HashInput → m Digest) (leaves : List Digest)
     (height : Nat) : m (List (List Digest)) :=
   merkleLevelsFrom node 0 leaves height
 
 /-! #### One-time keys and the hypertree -/
 
-/-- `wots_secrets` (`wots.rs`): the starts of the 64 chains of the one-time key
-`(layer, tree, leaf)`, one `PRF` each. -/
+/-- The starts of the 64 chains of the one-time key `(layer, tree, leaf)`, one `PRF` each. -/
 def otsSecrets (key : ExpandedKey) (layer : Layer) (tree : TreeIndex) (leaf : TreeLeafIndex) :
     m (ChainIndex → Digest) :=
   sequenceFin fun chainIndex ↦ prf π key (.oneTimeChain layer tree leaf chainIndex)
 
-/-- `wots_public_leaf` (`wots.rs`): the leaf of a one-time key from its secrets, the chains
-walked to their ends and hashed. -/
+/-- The leaf of a one-time key from its secrets, the chains walked to their ends and hashed. -/
 def otsPublicLeaf (key : ExpandedKey) (layer : Layer) (tree : TreeIndex) (leaf : TreeLeafIndex) :
     m Digest := do
   let secrets ← otsSecrets π key layer tree leaf
@@ -702,15 +672,13 @@ def otsSignFrom (key : ExpandedKey) (layer : Layer) (tree : TreeIndex) (leaf : T
           return some (BitVec.ofNat counterBits counter, values)
       | none => otsSignFrom key layer tree leaf message attempts (counter + 1)
 
-/-- `Wots.sign` (`wots_sign`, `wots.rs`): the least admissible counter below `C_max`, then
-the opened chain values. -/
+/-- `Wots.sign`: the least admissible counter below `C_max`, then the opened chain values. -/
 def otsSign (key : ExpandedKey) (layer : Layer) (tree : TreeIndex) (leaf : TreeLeafIndex)
     (message : Digest) : m (Option (EncodingCounter × (ChainIndex → Digest))) :=
   otsSignFrom π key layer tree leaf message encodingAttemptLimit 0
 
-/-- `tree_levels` (`scheme.rs`): the levels of tree `tree` of layer `layer`, its leaves
-first (each a one-time key's leaf; the crate computes them in parallel, here in leaf order) and
-its root last. -/
+/-- The levels of tree `tree` of layer `layer`, its leaves first (each a one-time key's leaf,
+computed in leaf order) and its root last. -/
 def treeLevels (key : ExpandedKey) (layer : Layer) (tree : TreeIndex) :
     m (List (List Digest)) := do
   let leaves ← (List.range (2 ^ layerHeight layer)).mapM fun leaf ↦
@@ -721,14 +689,13 @@ def treeLevels (key : ExpandedKey) (layer : Layer) (tree : TreeIndex) :
 
 /-! #### FORS -/
 
-/-- `fors_skGen` (`fors_secret`, `fors.rs`): the secret of leaf `s` of tree `κ`, one `PRF`.
--/
+/-- `fors_skGen`: the secret of leaf `s` of tree `κ`, one `PRF`. -/
 def forsSecret (key : ExpandedKey) (index : Index) (forsTree : ForsTreeIndex)
     (leaf : ForsLeafIndex) : m Digest :=
   prf π key (.forsSecret index forsTree leaf)
 
-/-- FORS tree `forsTree` of instance `index`, built once (the closure of `fors_open`,
-`fors.rs`): its secrets, its leaves, its levels; its root, and its opening at `leaf`. -/
+/-- FORS tree `forsTree` of instance `index`, built once: its secrets, its leaves, its levels; its
+root, and its opening at `leaf`. -/
 def forsTreeOpen (key : ExpandedKey) (index : Index) (forsTree : ForsTreeIndex)
     (leaf : ForsLeafIndex) : m (Digest × ForsTreeOpening) := do
   let secrets ← (List.range (2 ^ forsTreeHeight)).mapM fun s ↦
@@ -741,9 +708,8 @@ def forsTreeOpen (key : ExpandedKey) (index : Index) (forsTree : ForsTreeIndex)
   return (levelNode levels forsTreeHeight 0,
     ⟨secrets.getD leaf.val 0, fun z ↦ levelNode levels z.val ((leaf.val >>> z.val) ^^^ 1)⟩)
 
-/-- `fors_sign` and the FORS public key (`fors_open`, `fors.rs`): every tree of instance
-`index` built once (the crate builds them in parallel, here in tree order), then `T_k` of their
-roots; the key and the opening at the digest's leaves. -/
+/-- `fors_sign` and the FORS public key: every tree of instance `index` built once, in tree order,
+then `T_k` of their roots; the key and the opening at the digest's leaves. -/
 def forsOpen (key : ExpandedKey) (index : Index) (leaves : ForsTreeIndex → ForsLeafIndex) :
     m (Digest × (ForsTreeIndex → ForsTreeOpening)) := do
   let trees ← sequenceFin fun forsTree => forsTreeOpen π key index forsTree (leaves forsTree)
@@ -752,24 +718,21 @@ def forsOpen (key : ExpandedKey) (index : Index) (leaves : ForsTreeIndex → For
 
 /-! #### Key generation and signing -/
 
-/-- `slh_keygen_internal` (`keygen`, `scheme.rs`): the public key, `PK.seed` and the root
-of the top tree (tree `0` of the top layer, `OtsKey::of_index(LAYERS - 1, 0)`), with the top tree's
-levels, which signing reuses. -/
+/-- `slh_keygen_internal`: the public key, `PK.seed` and the root of the top tree (tree `0` of the
+top layer, that of `K_{d-1}(0)`), with the top tree's levels, which signing reuses. -/
 def keygenInternal (key : ExpandedKey) : m (PublicKey × List (List Digest)) := do
   let top ← treeLevels π key topLayer 0
   return (⟨key.publicSeed, levelNode top (layerHeight topLayer) 0⟩, top)
 
-/-- `Gen` (`key_gen`, `scheme.rs`): the secret key is `SK.seed`, the public key
-that of its expansion. -/
+/-- `Gen`: the secret key is `SK.seed`, the public key that of its expansion. -/
 def keygenFromSeed (secretSeed : SecretKey) : m (PublicKey × SecretKey) := do
   let key ← expandKey π secretSeed
   let (publicKey, _) ← keygenInternal π key
   return (publicKey, secretSeed)
 
-/-- Layer `l`'s one-time signature of `message` with `K_l(idx)` (`wots_sign`), then the key's
+/-- Layer `l`'s one-time signature of `message` with `K_l(idx)` (`Wots.sign`), then the key's
 tree's levels, built here below the top layer and `top` (key generation's) at it: the layer's
-signature with the key's path, and the tree's root, which the layer above signs (the loop of
-`sign`, `scheme.rs`). -/
+signature with the key's path, and the tree's root, which the layer above signs. -/
 def signLayer (key : ExpandedKey) (top : List (List Digest)) (index : Index) (layer : Layer)
     (message : Digest) : m (Option (LayerSignature layer × Digest)) := do
   let tree := treeOfIndex layer index
@@ -787,7 +750,7 @@ def layerSignatures (bottom : LayerSignature 0) (middle : LayerSignature 1)
   | ⟨2, _⟩ => top
   | ⟨_ + 3, h⟩ => absurd h (by unfold layerCount; omega)
 
-/-- `slh_sign_internal`, deterministic (`opt_rand = PK.seed`; `sign`, `scheme.rs`):
+/-- `slh_sign_internal`, deterministic (`opt_rand = PK.seed`):
 key generation's top tree and public key, the randomizer `R = PRF_msg(SK.prf, PK.seed, M')`, the
 digest's index and leaves, the FORS instance built once (its key and its opening), then the layers
 from the bottom up, each signing what the layer below gives: the FORS public key at the bottom,
@@ -803,7 +766,7 @@ def signWithExpandedKey (key : ExpandedKey) (message : Message) : m (Option Sign
   let some (topSignature, _) ← signLayer π key top index 2 middleRoot | return none
   return some ⟨randomizer, forsOpening, layerSignatures bottom middle topSignature⟩
 
-/-- `Sign`: the key's expansion (`ExpandedKey::new`), then the crate's `sign`. -/
+/-- `Sign`: the key's expansion (`expandKey`), then `slh_sign_internal` (`signWithExpandedKey`). -/
 def sign (secretKey : SecretKey) (message : Message) : m (Option Signature) := do
   let key ← expandKey π secretKey
   signWithExpandedKey π key message
@@ -847,7 +810,7 @@ section EndStatement
 
 open Common.SufCma
 
-/-- The additive constant of leanSPHINCS's bound, in units of `2^-127` (`statement.tex` derives it). -/
+/-- The additive constant of leanSPHINCS's bound, in units of `2^-127`. -/
 def securitySlack : Nat := 2 ^ 19
 
 /-- **leanSPHINCS in the random-permutation model**: an adversary that itself makes at most `q`

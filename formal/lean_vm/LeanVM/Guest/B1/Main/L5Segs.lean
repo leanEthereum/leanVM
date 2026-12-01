@@ -20,6 +20,7 @@ namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Protocol.KeccakHash (digestCells)
 
 @[expose] public section
 
@@ -42,7 +43,7 @@ theorem SameStreams.flatMap {A B : ℕ → List Pop} :
 /-- **The children's entries against `childSeg`**: each child's counts, claim lists' entries, deferred claim, DA
 digest and `verify_sub`'s entries agreeing with its pushes, the loop's agree with the children's segment, stream by
 stream. -/
-theorem l5Segs_honest {bytecode : List K} {seed : Digest} {s : NodeStatement} {w : NodeWitness} {ex es : ℕ → ℕ}
+theorem l5Segs_honest {bytecode : List K} {iv : Digest256} {s : NodeStatement} {w : NodeWitness} {ex es : ℕ → ℕ}
     {px ps pv : ℕ → List Pop} {defer : ℕ → List E} {da : ℕ → E × E}
     (h : ∀ c (hc : c < w.children.length),
       gen ^ ex c = Hints.count w.children[c].statement.claims.xmss.length ∧
@@ -50,10 +51,10 @@ theorem l5Segs_honest {bytecode : List K} {seed : Digest} {s : NodeStatement} {w
       SameStreams (px c) (Hints.childSlotPushes ((xPlan s w).childSlots.getD c [])) ∧
       SameStreams (ps c) (Hints.childSlotPushes ((sPlan s w).childSlots.getD c [])) ∧
       defer c = w.children[c].statement.deferredClaim.cells ∧
-      [(da c).1, (da c).2] = Hints.digestCells w.children[c].statement.claims.daDigest ∧
-      SameStreams (pv c) (Hints.childHints bytecode seed w.children[c])) :
+      [(da c).1, (da c).2] = digestCells w.children[c].statement.claims.daDigest ∧
+      SameStreams (pv c) (Hints.childHints bytecode iv w.children[c])) :
     SameStreams ((List.range' 0 w.children.length).flatMap fun c =>
-      l5Seg (ex c) (es c) (px c) (ps c) (defer c) (da c) (pv c)) (childSeg bytecode seed s w) := by
+      l5Seg (ex c) (es c) (px c) (ps c) (defer c) (da c) (pv c)) (childSeg bytecode iv s w) := by
   have hx : (xPlan s w).childSlots.length = w.children.length := by
     have := congrArg List.length (plan_children_lengths s.claims.xmss (w.xmssSignatures.map (·.1))
       (w.children.map (·.statement.claims.xmss)))

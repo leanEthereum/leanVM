@@ -16,6 +16,7 @@ public import LeanVM.Guest.B1.Tables.Vt.Pads
 public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtL
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_tables`' groups
@@ -227,8 +228,8 @@ end
 variable {r : Ref}
 
 /-- **`verify_tables`' body and precondition** at an honest instance. -/
-theorem vt_inst (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {σ : Core.Val}
-    {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node "verify_tables" σ bufs kids) :
+theorem vt_inst (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Core.Val}
+    {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node fn_idx% «verify_tables» σ bufs kids) :
     VtH r.img.read σ ∧ ∃ pi lm weights point values,
       TablesPre pi lm weights point values r.img.read ((List.range 21).map fun k ↦ σ (.n k)) := by
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hJ hJt
@@ -237,8 +238,8 @@ theorem vt_inst (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram r.fs 
   exact ⟨hH, vtPQ_all hr J hJ σ bufs kids hJt⟩
 
 /-- **`verify_tables`' groups at an honest instance.** -/
-theorem vt_groups_at (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node "verify_tables" σ bufs kids) :
+theorem vt_groups_at (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node fn_idx% «verify_tables» σ bufs kids) :
     (∀ g < 9, ∃ r < 9, σ (.n (vtRv 112 r)) = gen ^ g) ∧
       (∀ g < 6, ∃ r < 6, σ (.n (vtRv 409 r)) = gen ^ (18 + g)) ∧ σ (.n (val% «verify_tables» "key@2")) ≠ 0 ∧ σ (.n (val% «verify_tables» "key@11")) ≠ 0 ∧
       (∀ r < 9, ∃ e < 9, σ (.n (vtRv 112 r)) = gen ^ e) ∧
@@ -252,15 +253,15 @@ theorem vt_groups_at (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram 
   exact vt_groups (by omega) r.img hH hlm hds hE
 
 /-- **Rank `1`'s push key is nonzero.** -/
-theorem nzVal_vt133 : NzVal "verify_tables" (.n (val% «verify_tables» "key@2")) := fun _ hr _ hI _ _ _ hIt ↦
+theorem nzVal_vt133 : NzVal fn_idx% «verify_tables» (.n (val% «verify_tables» "key@2")) := fun _ hr _ hI _ _ _ hIt ↦
   (vt_groups_at hr hI hIt).2.2.1
 
 /-- **Rank `1`'s count key is nonzero.** -/
-theorem nzVal_vt430 : NzVal "verify_tables" (.n (val% «verify_tables» "key@11")) := fun _ hr _ hI _ _ _ hIt ↦
+theorem nzVal_vt430 : NzVal fn_idx% «verify_tables» (.n (val% «verify_tables» "key@11")) := fun _ hr _ hI _ _ _ hIt ↦
   (vt_groups_at hr hI hIt).2.2.2.1
 
 /-- **`kappa_base`'s table words `kb[2 + t] = g^τ` are nonzero** (`vt_kb`, `vt_pads`). -/
-theorem nzVal_vtKb {t : ℕ} (ht : t < 6) : NzVal "verify_tables" (.n (val% «verify_tables» "kb[2]" + t)) := by
+theorem nzVal_vtKb {t : ℕ} (ht : t < 6) : NzVal fn_idx% «verify_tables» (.n (val% «verify_tables» "kb[2]" + t)) := by
   intro r hr J hJ σ bufs kids hJt
   have hκ : r.κ ≤ 28 := hr.log28
   obtain ⟨hH, -⟩ := vt_inst hr hJ hJt
@@ -273,6 +274,8 @@ theorem nzVal_vtKb {t : ℕ} (ht : t < 6) : NzVal "verify_tables" (.n (val% «ve
 /-! ## The families at the honest frames -/
 
 section
+
+variable {A : FnId → FnAl} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
 
 end
 

@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.CoreData
 
-  The core IR of the aggregation guest as data, its functions by index and by name, and their
-  pairing with the compiled functions.
+  The core IR of the aggregation guest as data, its functions numbered as the compiled functions.
 -/
 
 module
@@ -22,16 +21,8 @@ public import LeanVM.Core.Code
 
 * `coreProgram[j]? = some Data.core{j}` is `rfl` (under a `maxRecDepth` above the default for a
   large `j`), unfolding the function list only;
-* `coreProgram.find? name = some f` is `Program.find?_of_indexOf?` (`CoreFind.lean`), from
-  `coreProgram[j]? = some f` and `coreProgram.indexOf? name = some j`; deciding the latter compares
-  `name` with the names before it in the kernel, slowly, so the proofs use `coreProgram_find?_at`
-  (`B1/Common/Find.lean`) instead, from `coreProgram[j]? = some f` and the names' distinctness
-  (`CoreNames.lean`);
-* `name_eq_compiled`: function `j` has the name of compiled function `j + 1` of
-  `Data.functions`, after `__jump_tables`;
-* by compiled index: `fnOf j` is compiled function `j` (`Data.functions`, `__jump_tables` at `0`,
-  `main` at `1`, `nFns` of them) and `coreOf j` its core IR function (`coreProgram`, which starts
-  at `main`).
+* `coreProgram_ids`: function `j` has the index `j + 1` (`Fn.id`), its compiled function's, after
+  `__jump_tables`, so `coreProgram.find? (j + 1) = some f` (`CoreIds.lean`).
 -/
 
 namespace LeanVM.Guest
@@ -45,15 +36,9 @@ noncomputable def coreProgram : Program := Data.coreFunctions
 
 theorem coreProgram_length : coreProgram.length = core_count% := by decide +kernel
 
-/-- Function `j` has the name of compiled function `j + 1`, after `__jump_tables`. -/
-theorem names_eq : coreProgram.map Fn.name = Data.functions.tail.map CompiledFunction.name := by
-  decide +kernel
-
-theorem name_eq_compiled {j : Nat} {f : Fn} {c : CompiledFunction} (hf : coreProgram[j]? = some f)
-    (hc : Data.functions[j + 1]? = some c) : f.name = c.name := by
-  have h := congrArg (·[j]?) names_eq
-  simp only [List.getElem?_map, hf, List.getElem?_tail, hc, Option.map_some] at h
-  exact Option.some.inj h
+/-- **Function `j` (from `0`) has the index `j + 1`** (`Fn.id`, `FnId`): its compiled function's, after
+`__jump_tables`. -/
+theorem coreProgram_ids : coreProgram.map Fn.id = List.range' 1 core_count% := by decide +kernel
 
 /-- The number of compiled functions. -/
 def nFns : ℕ := fn_count%

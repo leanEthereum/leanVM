@@ -38,7 +38,7 @@ open LeanVM.Guest.B1.Da (reads_of_memL exists_of_length_succ wLog)
 
 @[expose] public section
 
-variable {bytecode : List K} {seed : Digest} {s : NodeStatement} {w : NodeWitness}
+variable {bytecode : List K} {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
 
 /-! ## Bounds -/
 
@@ -70,7 +70,7 @@ theorem sslot {i : ℕ} (hi : i < (hRawS s w).length) :
 
 /-! ## The raw leanXMSS signatures -/
 
-variable (fs : String → ℕ) (cert : String → V → ℕ) (fp : ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ)
 
 section
 variable {fs fp}
@@ -80,25 +80,25 @@ theorem xs_lt {i : ℕ} (hi : i < (hRawX s w).length) : (slotsOf (xPlan s w)).ge
   rw [List.getD_eq_getElem _ _ hk]
   exact slotX_lt s w hk
 
-theorem xs_verify (hn : NodeRelation bytecode seed s w) (d0 : LeanXmssClaim × LeanXmss.Signature) {i : ℕ}
+theorem xs_verify (hn : NodeRelation bytecode iv s w) (d0 : LeanXmssClaim × LeanXmss.Signature) {i : ℕ}
     (hi : i < (hRawX s w).length) :
     LeanXmss.verifyWithKeccak ((hRawX s w).getD i d0).1.1 ((hRawX s w).getD i d0).1.2 ((hRawX s w).getD i d0).2 =
       true := by
   rw [List.getD_eq_getElem _ _ hi]
   exact hn.1.1 _ (List.getElem_mem hi)
 
-theorem xs_cover {rd : Reader} (hL : MemL rd (hLmain fs fp seed s w)) {i : ℕ}
+theorem xs_cover {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) {i : ℕ}
     (hi : i < (hRawX s w).length) :
-    LoadHolds rd (gen ^ hPos seed s w fs fp 2) ((slotsOf (xPlan s w)).getD i 0) (gen ^ i) := by
+    LoadHolds rd (gen ^ hPos iv s w fs fp 2) ((slotsOf (xPlan s w)).getD i 0) (gen ^ i) := by
   obtain ⟨hk, -⟩ := xslot hi
   have := coverX_load hL hk
   rw [hMarkX_raw s w hi] at this
   rw [List.getD_eq_getElem _ _ hk]
   exact this
 
-theorem xs_claim {rd : Reader} (hL : MemL rd (hLmain fs fp seed s w))
+theorem xs_claim {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w))
     (d0 : LeanXmssClaim × LeanXmss.Signature) {i : ℕ} (hi : i < (hRawX s w).length) :
-    Sig.ClaimAt rd (gen ^ (hPos seed s w fs fp 0 + 4 * (slotsOf (xPlan s w)).getD i 0))
+    Sig.ClaimAt rd (gen ^ (hPos iv s w fs fp 0 + 4 * (slotsOf (xPlan s w)).getD i 0))
       (Sig.cellOf128 ((hRawX s w).getD i d0).1.1.root)
       (Sig.cellOf128 ((hRawX s w).getD i d0).1.1.parameter)
       (Sig.cellOf128 (((hRawX s w).getD i d0).1.2.extractLsb' 0 128))
@@ -108,19 +108,19 @@ theorem xs_claim {rd : Reader} (hL : MemL rd (hLmain fs fp seed s w))
   exact tableX_claim hL hc
 
 theorem xs_regCover {i : ℕ} (hi : i < (hRawX s w).length) :
-    RegionL (hLmain fs fp seed s w) (hPos seed s w fs fp 2 + (slotsOf (xPlan s w)).getD i 0) :=
+    RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 2 + (slotsOf (xPlan s w)).getD i 0) :=
   cover_region (by have := xs_lt hi; omega)
 
 theorem xs_regClaim {i : ℕ} (hi : i < (hRawX s w).length) {k : ℕ} (hk : k < 4) :
-    RegionL (hLmain fs fp seed s w) (hPos seed s w fs fp 0 + 4 * (slotsOf (xPlan s w)).getD i 0 + k) :=
+    RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 0 + 4 * (slotsOf (xPlan s w)).getD i 0 + k) :=
   tableX_region (xs_lt hi) hk
 
 end
 
 /-- **The raw leanXMSS signatures' honest data.** -/
-def rawXD (hn : NodeRelation bytecode seed s w) (d0 : LeanXmssClaim × LeanXmss.Signature) :
-    RawXData (hRawX s w).length (rX s w) (hPos seed s w fs fp 2) (hPos seed s w fs fp 0)
-      (hLmain fs fp seed s w) where
+def rawXD (hn : NodeRelation bytecode iv s w) (d0 : LeanXmssClaim × LeanXmss.Signature) :
+    RawXData (hRawX s w).length (rX s w) (hPos iv s w fs fp 2) (hPos iv s w fs fp 0)
+      (hLmain fs fp iv s w) where
   slot i := (slotsOf (xPlan s w)).getD i 0
   pk i := ((hRawX s w).getD i d0).1.1
   msg i := ((hRawX s w).getD i d0).1.2
@@ -142,16 +142,16 @@ theorem ss_lt {j : ℕ} (hj : j < (hRawS s w).length) : (slotsOf (sPlan s w)).ge
   rw [List.getD_eq_getElem _ _ hk]
   exact slotS_lt s w hk
 
-theorem ss_verify (hn : NodeRelation bytecode seed s w) (d0 : LeanSphincsClaim × Sphincs.Signature) {j : ℕ}
+theorem ss_verify (hn : NodeRelation bytecode iv s w) (d0 : LeanSphincsClaim × Sphincs.Signature) {j : ℕ}
     (hj : j < (hRawS s w).length) :
     Sphincs.verifyWithKeccak ((hRawS s w).getD j d0).1.1 ((hRawS s w).getD j d0).1.2 ((hRawS s w).getD j d0).2 =
       true := by
   rw [List.getD_eq_getElem _ _ hj]
   exact hn.1.2.1 _ (List.getElem_mem hj)
 
-theorem ss_cover {rd : Reader} (hL : MemL rd (hLmain fs fp seed s w)) {j : ℕ}
+theorem ss_cover {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) {j : ℕ}
     (hj : j < (hRawS s w).length) :
-    LoadHolds rd (gen ^ hPos seed s w fs fp 2) (rX s w + (slotsOf (sPlan s w)).getD j 0)
+    LoadHolds rd (gen ^ hPos iv s w fs fp 2) (rX s w + (slotsOf (sPlan s w)).getD j 0)
       (gen ^ ((hRawX s w).length + j)) := by
   obtain ⟨hk, -⟩ := sslot hj
   have := coverS_load hL hk
@@ -159,9 +159,9 @@ theorem ss_cover {rd : Reader} (hL : MemL rd (hLmain fs fp seed s w)) {j : ℕ}
   rw [List.getD_eq_getElem _ _ hk]
   exact this
 
-theorem ss_claim {rd : Reader} (hL : MemL rd (hLmain fs fp seed s w))
+theorem ss_claim {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w))
     (d0 : LeanSphincsClaim × Sphincs.Signature) {j : ℕ} (hj : j < (hRawS s w).length) :
-    Sig.ClaimAt rd (gen ^ (hPos seed s w fs fp 1 + 4 * (slotsOf (sPlan s w)).getD j 0))
+    Sig.ClaimAt rd (gen ^ (hPos iv s w fs fp 1 + 4 * (slotsOf (sPlan s w)).getD j 0))
       (Sig.cellOf128 ((hRawS s w).getD j d0).1.1.publicSeed)
       (Sig.cellOf128 ((hRawS s w).getD j d0).1.1.root)
       (Sig.cellOf128 (((hRawS s w).getD j d0).1.2.extractLsb' 0 128))
@@ -171,20 +171,20 @@ theorem ss_claim {rd : Reader} (hL : MemL rd (hLmain fs fp seed s w))
   exact tableS_claim hL hc
 
 theorem ss_regCover {j : ℕ} (hj : j < (hRawS s w).length) :
-    RegionL (hLmain fs fp seed s w)
-      (hPos seed s w fs fp 2 + (rX s w + (slotsOf (sPlan s w)).getD j 0)) :=
+    RegionL (hLmain fs fp iv s w)
+      (hPos iv s w fs fp 2 + (rX s w + (slotsOf (sPlan s w)).getD j 0)) :=
   cover_region (by have := ss_lt hj; omega)
 
 theorem ss_regClaim {j : ℕ} (hj : j < (hRawS s w).length) {k : ℕ} (hk : k < 4) :
-    RegionL (hLmain fs fp seed s w) (hPos seed s w fs fp 1 + 4 * (slotsOf (sPlan s w)).getD j 0 + k) :=
+    RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 1 + 4 * (slotsOf (sPlan s w)).getD j 0 + k) :=
   tableS_region (ss_lt hj) hk
 
 end
 
 /-- **The raw leanSPHINCS signatures' honest data.** -/
-def rawSD (hn : NodeRelation bytecode seed s w) (d0 : LeanSphincsClaim × Sphincs.Signature) :
-    RawSData (hRawS s w).length (rY s w) (rX s w) (hRawX s w).length (hPos seed s w fs fp 2)
-      (hPos seed s w fs fp 1) (hPos seed s w fs fp 3) (hLmain fs fp seed s w) where
+def rawSD (hn : NodeRelation bytecode iv s w) (d0 : LeanSphincsClaim × Sphincs.Signature) :
+    RawSData (hRawS s w).length (rY s w) (rX s w) (hRawX s w).length (hPos iv s w fs fp 2)
+      (hPos iv s w fs fp 1) (hPos iv s w fs fp 3) (hLmain fs fp iv s w) where
   slot j := (slotsOf (sPlan s w)).getD j 0
   pk j := ((hRawS s w).getD j d0).1.1
   msg j := ((hRawS s w).getD j d0).1.2
@@ -202,8 +202,8 @@ def rawSD (hn : NodeRelation bytecode seed s w) (d0 : LeanSphincsClaim × Sphinc
 
 /-- **The checked DA claim**, when `main` checks one: its witness opens its root and vector
 challenge, `da_verify`'s returns its cells. -/
-theorem checked_da (hn : NodeRelation bytecode seed s w) (h1 : (hm fs fp seed s w).nd = 1) :
-    ∃ p, w.daMatrix = some p ∧ (hm fs fp seed s w).daR = daCells p.1 ∧
+theorem checked_da (hn : NodeRelation bytecode iv s w) (h1 : (hm fs fp iv s w).nd = 1) :
+    ∃ p, w.daMatrix = some p ∧ (hm fs fp iv s w).daR = daCells p.1 ∧
       p.2.Opens p.1.daRoot p.1.membershipChallenge := by
   obtain ⟨-, hda, -, -⟩ := hn
   obtain ⟨p, hw⟩ : ∃ p, w.daMatrix = some p := by

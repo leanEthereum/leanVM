@@ -43,7 +43,7 @@ def fe (i : ℕ) : E := e (fw i 0) (fw i 1)
 def sampleBytecode : List K := (List.range 32).map fun i ↦ K.ofBits (fw i 9)
 
 /-- The public input: the 32 bytes `fw(i, 10) mod 256`. -/
-def samplePublicInput : Digest :=
+def samplePublicInput : Digest256 :=
   digestOfBytes ((List.range 32).map fun i ↦ (fw i 10 % 256).toUInt8)
 
 /-- The sample row counts: `xor, mul, set, deref, jump, keccak`. -/

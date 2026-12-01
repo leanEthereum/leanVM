@@ -188,7 +188,7 @@ theorem At.target_val (hv : w.At σ ch kN pr bp cap flags) {i c : ℕ} (hi : i <
   rcases (show c = 0 ∨ c = 1 by omega) with rfl | rfl
   all_goals split_ifs <;> first | rfl | (exfalso; omega)
 
-theorem climbNode_zero (leaf : Digest) (q : ℕ) (sibs : List Digest) :
+theorem climbNode_zero (leaf : Digest256) (q : ℕ) (sibs : List Digest256) :
     climbNode leaf q sibs 0 = leaf := by
   simp [climbNode, climbD_nil]
 
@@ -346,7 +346,7 @@ theorem At.oqPath_complete (hsl : w.sibs.length = w.s.pd) (hv : w.At σ ch kN pr
 
 /-! ## The cap leaf -/
 
-theorem climbNode_length (leaf : Digest) (q : ℕ) (sibs : List Digest) :
+theorem climbNode_length (leaf : Digest256) (q : ℕ) (sibs : List Digest256) :
     climbNode leaf q sibs sibs.length = climbD leaf q sibs := by
   simp [climbNode]
 

@@ -4,9 +4,10 @@
 #
 #   scripts/regen-guest.sh                 # write
 #   scripts/regen-guest.sh --check         # write nothing, fail if any file is stale
-#   scripts/regen-guest.sh --from STEP     # resume at STEP: export programs core core-mode changes vt memory deployed whir count tables decoder backend traced pieces cpleval kernel
+#   scripts/regen-guest.sh --from STEP     # resume at STEP: export programs core changes vt core-mode memory res deployed whir count tables decoder backend traced pieces cpleval kernel
 #   scripts/regen-guest.sh --jobs N        # the Lean builds' job cap (lake-build.py's --jobs)
-#   scripts/regen-guest.sh --mem GB        # the Lean builds' memory budget (lake-build.py's --mem)
+#   scripts/regen-guest.sh --lean-done F   # touch F once no Lean build of this run is left (check-all.sh's `early`)
+#   scripts/regen-guest.sh --early 'T ...' # build the early part of targets T too (`tools/early.py`, with `pre2`)
 #
 # Run from anywhere; it works in lean_vm. Each step's generator reads only what the steps before it
 # wrote, so a step that fails names what to fix before the rest can run, and `--from` resumes there.
@@ -17,32 +18,28 @@
 # The `changes` step (`scripts/guest-changes`) lists the functions whose bodies changed, were added or
 # were removed since the last export, with the hand-written modules that read them: the proofs to
 # adapt. Not regenerated here: the verifier fixtures (`scripts/export-verifier-fixtures-rust.sh`,
-# before the differential tests) and the fold rounds' table (`scripts/whir-fold-table`, after a change to
+# before the differential tests) and the fold rounds' table (`crates/verifier/tests/whir_table`, after a change to
 # WHIR's folding). The `programs` step writes the Lean back end's compilation of the test programs
-# (`tests/LeanVMTests/Programs/Sources.lean`): the compiler's, the verifiers' fixture program, the VM's and the
-# prover's (a template at each of its counts), main's front-end fixes' and the aggregation tests' snippets, which
-# the Rust tests, the Fibonacci benchmark and the fixtures load. The `core-mode` step writes the core route's families and every function's heap
-# certificate checked (`scripts/core-mode/`, `LeanVM/Guest/CoreMode/Gen/`). The `backend`
-# step writes the Lean back end's guest data: the soundness obligations' tables and evaluation modules
-# (`guest-oblgen`); the `traced`, `pieces`, `cpleval` and `kernel` steps its kernel-checked compilation of
-# the guest (`guest-traced`, `guest-pieces`, `guest-pieces test`), the completeness checks' evaluation
-# modules (`guest-cpleval`) and the checked back end's checks (`guest-kernel`). What the steps write whole
-# is not committed (`formal/.gitignore`): on a fresh checkout this script writes it before the first build
-# that reads it.
+# (`tests/LeanVMTests/Programs/Sources.lean`) and of the aggregation tests' snippets, which the Rust tests, the Fibonacci
+# benchmark and the fixtures load. The `deployed`, `backend`, `traced`, `pieces`, `cpleval` and `kernel` steps write the
+# Lean back end's data of the guest: its tables (`guest-tables`), the soundness obligations' tables and evaluation
+# modules (`guest-oblgen`), its kernel-checked compilation (`guest-traced`, `guest-pieces`), the completeness checks'
+# evaluation modules (`guest-cpleval`) and the checked back end's checks (`guest-kernel`).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-check=() from=export jobs=()
+check=() from=export jobs=() lean_done= early_of=()
 while [ $# -gt 0 ]; do
   case $1 in
     --check) check=(--check) ;;
     --from) from=$2; shift ;;
-    --jobs) jobs+=(--jobs "$2"); shift ;;
-    --mem) jobs+=(--mem "$2"); shift ;;
-    *) echo "usage: scripts/regen-guest.sh [--check] [--from STEP] [--jobs N] [--mem GB]" >&2; exit 2 ;;
+    --jobs) jobs=(--jobs "$2"); shift ;;
+    --lean-done) lean_done=$2; shift ;;
+    --early) read -ra early_of <<< "$2"; shift ;;
+    *) echo "usage: scripts/regen-guest.sh [--check] [--from STEP] [--jobs N] [--lean-done FILE] [--early TARGETS]" >&2; exit 2 ;;
   esac
   shift
 done
-steps=(export programs core core-mode changes vt memory deployed whir count tables decoder backend traced pieces cpleval kernel)
+steps=(export programs core changes vt core-mode memory res deployed whir count tables decoder backend traced pieces cpleval kernel)
 case " ${steps[*]} " in *" $from "*) ;; *) echo "unknown step $from: one of ${steps[*]}" >&2; exit 2 ;; esac
 step() { printf '\n==> [%dm%02ds] %s\n' $((SECONDS / 60)) $((SECONDS % 60)) "$*"; }
 capped() { ([ "$(uname)" = Darwin ] || ulimit -v "${LEAN_VMEM_KB:-40000000}" || exit; exec "$@"); }
@@ -61,10 +58,12 @@ lock9() { python3 -I -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX)'; }
 lakebuild() { [ -n "$built" ] || (lock9; python3 -I ../lake-build.py . "$@" ${jobs[@]+"${jobs[@]}"}) 9>"$tmp/lake.lock"; }
 leanrun() { (lock9; capped lake env lean "$@") 9>"$tmp/lake.lock"; }
 
-# The Lean generators import the data the export wrote; each is built after the step before it.
+# The Lean generators import the data the export wrote, and no file a later step writes: writing, they are built
+# as soon as the export has run (`exes`, `exes2`), and then only run.
 gen() {
-  lakebuild "$1"
-  capped ".lake/build/bin/$1" ${check[@]+"${check[@]}"}
+  local exe=$1; shift
+  [ -e "$tmp/built-$exe" ] || lakebuild "$exe"
+  capped ".lake/build/bin/$exe" "$@" ${check[@]+"${check[@]}"}
 }
 
 # A generator without a check mode of its own, run as one under `--check` (`scripts/check-in-place`).
@@ -76,27 +75,28 @@ in_place() {
 # Each step's parts, and the Lean targets they run.
 parts_export=(export) targets_export=()
 parts_programs=(programs) targets_programs=(guest-backend)
-parts_core=(core_ir core_names core_vsat core_valnames) targets_core=(guest-core)
-parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_term core_mode_mono
-  core_mode_carry core_mode) targets_core_mode=()
+parts_core=(core_ir core_vsat core_valnames) targets_core=(guest-core)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
-parts_deployed=(deployed) targets_deployed=(guest-tables)
+parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_heaploc core_mode)
+targets_core_mode=()
 parts_memory=(count_callees memory) targets_memory=(guest-memory)
+parts_res=(res) targets_res=()
+parts_deployed=(deployed) targets_deployed=(guest-tables)
 parts_whir=(whir_data whir_mat_plan whir_queries) targets_whir=(guest-core)
 parts_count=(count_gen count_vsos count_loops) targets_count=()
 parts_tables=(tables) targets_tables=(LeanVM.Guest.Fast.WhirTemplate LeanVM.Guest.B1.Opening.QueriesT
-  LeanVM.Guest.Memory.GuestCallees)
-parts_decoder=(decoder) targets_decoder=(LeanVM.Guest.CoreData LeanVM.Cost.Decoder.GuestPlaces guest-tables)
-parts_backend=(backend_obl) targets_backend=(guest-oblgen LeanVM.Guest.CoreData
-  LeanVM.Guest.B1.Opening.QueriesLoops)
+  LeanVM.Guest.Memory.GuestCallees LeanVM.Generated)
+parts_decoder=(decoder) targets_decoder=(LeanVM.Guest.CoreData LeanVM.Guest.DecoderTables.GuestTables
+  LeanVM.Guest.Sites.Inventory)
+parts_backend=(backend_obl) targets_backend=(guest-oblgen LeanVM.Guest.CoreData LeanVM.Guest.B1.Opening.QueriesLoops)
 parts_traced=(traced) targets_traced=(guest-traced)
 parts_pieces=(pieces pieces_test) targets_pieces=(guest-pieces)
 parts_cpleval=(cpleval) targets_cpleval=(guest-cpleval)
 parts_kernel=(kernel) targets_kernel=(guest-kernel)
 
 part_export() {
-  step "export: the compiled guest (guest-artifact), then bytecode and placeholders (guest-export, from leanVM's sources)"
+  step "export: the compiled guest (guest-artifact), then bytecode (guest-export, from leanVM's sources)"
   # The core IR before the change, for the `changes` step.
   # None on a fresh checkout, where the generated files are not there yet.
   if [ ${#check[@]} -eq 0 ]; then
@@ -108,29 +108,21 @@ part_export() {
     fi
   fi
   # The Lean back end compiles the guest at its fixed point (`guests/lean_ethereum.compiled`), which guest-export then
-  # reads as the statement's program.
-  scripts/guest-artifact "${check[@]}" "${jobs[@]}"
-  # guest-export embeds the artefact (`include_str!`): built again, so that it reads the one just written.
+  # reads as the statement's program (`include_str!`: built again, so that it reads the one just written).
+  scripts/guest-artifact ${check[@]+"${check[@]}"} ${jobs[@]+"${jobs[@]}"}
   cargo build --release --manifest-path scripts/guest-export/Cargo.toml
-  capped scripts/guest-export/target/release/guest-export . ${check[@]+"${check[@]}"}
+  capped scripts/target/release/guest-export . ${check[@]+"${check[@]}"}
 }
 
 part_programs() {
-  # The test programs and the verifiers' fixture program, as the Rust tests, the benchmark and the fixtures load them.
-  step "programs: the test programs compiled (guest-backend export programs, export snippets)"
-  lakebuild guest-backend
-  capped .lake/build/bin/guest-backend export programs ../../crates/zkdsl/tests/compiled "${check[@]}"
-  capped .lake/build/bin/guest-backend export snippets ../../crates/aggregation/snippets "${check[@]}"
+  step "programs: the test programs and the snippets compiled (guest-backend export programs, export snippets)"
+  gen guest-backend export programs ../../crates/zkdsl/tests/compiled
+  capped .lake/build/bin/guest-backend export snippets ../../crates/aggregation/snippets ${check[@]+"${check[@]}"}
 }
 
 part_core_ir() {
   step "core: the core IR (guest-core)"
   gen guest-core
-}
-
-part_core_names() {
-  step "core: the names' modulus (CoreNames)"
-  python3 -I scripts/core-names-modulus ${check[@]+"${check[@]}"}
 }
 
 part_core_valnames() {
@@ -154,16 +146,11 @@ part_vt() {
   python3 -I scripts/b1c-vt/all.py ${check[@]+"${check[@]}"}
 }
 
-part_deployed() {
-  step "deployed: the back end's tables of the guest (guest-tables)"
-  gen guest-tables
-}
-
 # The core route (`formal/notes/core-mode.md`): its functions' own facts and families registered, their contracts
-# checked against the core calling convention, their powers of `g`, the families' checks over the whole program, and
-# every function's heap certificate with its checks (`heapall.py --emit`). A function's own rules are in its rule file
-# `scripts/core-mode/fn/<f>.py` (`scripts/core-mode/fnrules.py`). Each reads the core IR and the rule files; the heap
-# certificates read the claim list's links (`anylink.py`) and the names' modulus (`CoreNamesMod.lean`).
+# checked against the core calling convention, their powers of `g`, the heap certificates by lean items
+# (`heaploc.py`), and every function's heap certificate with its checks (`heapall.py --emit`). A function's own rules
+# are in its rule file `scripts/core-mode/fn/<f>.py` (`scripts/core-mode/fnrules.py`). `res` runs after fnreg, which
+# parses the core IR for every later generator (`coreir.py`'s cache).
 part_core_mode_fnreg() {
   step "core-mode: each function's own routing facts and families registered (scripts/core-mode/fnreg.py)"
   python3 -I scripts/core-mode/fnreg.py ${check[@]+"${check[@]}"}
@@ -175,7 +162,7 @@ part_core_mode_anylink() {
 }
 
 part_core_mode_sigc() {
-  step "core-mode: each function's contract against the core calling convention (scripts/core-mode/sigc.py)"
+  step "core-mode: each function's signature (scripts/core-mode/sigc.py)"
   python3 -I scripts/core-mode/sigc.py ${check[@]+"${check[@]}"}
 }
 
@@ -184,19 +171,9 @@ part_core_mode_pows() {
   python3 -I scripts/core-mode/pows.py ${check[@]+"${check[@]}"}
 }
 
-part_core_mode_term() {
-  step "core-mode: the callers' termination and carried exponent checks (scripts/core-mode/termcall.py)"
-  python3 -I scripts/core-mode/termcall.py ${check[@]+"${check[@]}"}
-}
-
-part_core_mode_mono() {
-  step "core-mode: the mono chain's callers and gap walk checks (scripts/core-mode/monocall.py)"
-  python3 -I scripts/core-mode/monocall.py ${check[@]+"${check[@]}"}
-}
-
-part_core_mode_carry() {
-  step "core-mode: the carried and nonzero facts' checks (scripts/core-mode/carry.py)"
-  python3 -I scripts/core-mode/carry.py ${check[@]+"${check[@]}"}
+part_core_mode_heaploc() {
+  step "core-mode: heap certificates by lean items (scripts/core-mode/heaploc.py)"
+  python3 -I scripts/core-mode/heaploc.py ${check[@]+"${check[@]}"}
 }
 
 part_core_mode() {
@@ -204,15 +181,31 @@ part_core_mode() {
   python3 -I scripts/core-mode/heapall.py --emit ${check[@]+"${check[@]}"}
 }
 
+part_count_callees() {
+  # Before the back end's tables: `guest-tables` imports the callees' check.
+  step "memory: every function's callees (scripts/count/gen.py callees)"
+  in_place count/gen.py python3 -I scripts/count/gen.py . callees
+}
+
 part_memory() {
   step "memory: the memory layer's checks (guest-memory)"
   gen guest-memory
 }
 
-part_count_callees() {
-  # Before the back end's tables: `guest-tables` imports the callees' check.
-  step "memory: every function's callees (scripts/count/gen.py callees)"
-  in_place count/gen.py python3 -I scripts/count/gen.py . callees
+part_deployed() {
+  step "deployed: the back end's tables of the guest (guest-tables)"
+  gen guest-tables
+}
+
+part_res() {
+  step "res: the monotone claim lists' callers (scripts/core-mode/monocall.py)"
+  python3 -I scripts/core-mode/monocall.py ${check[@]+"${check[@]}"}
+  step "res: facts carried down to callees (scripts/core-mode/carry.py)"
+  python3 -I scripts/core-mode/carry.py ${check[@]+"${check[@]}"}
+  step "res: check_opening_terminal's callers (scripts/core-mode/termcall.py)"
+  python3 -I scripts/core-mode/termcall.py ${check[@]+"${check[@]}"}
+  step "res: every family carried down to callees, in one walk (scripts/core-mode/down.py)"
+  python3 -I scripts/core-mode/down.py ${check[@]+"${check[@]}"}
 }
 
 part_whir_data() {
@@ -253,26 +246,27 @@ part_tables() {
 }
 
 part_decoder() {
-  # The tables are written from the guest's entries and the back end's places, and their chunks from
-  # the tables just written.
+  # The tables are written from the guest's entries, and their chunks from the tables just written.
   step "decoder tables and their chunks"
   local d=$tmp/decoder
   mkdir -p "$d"
-  lakebuild LeanVM.Guest.CoreData guest-tables
-  capped lake env lean scripts/decoder-tables-entries.lean | sed -n "s/^entries: //p" > "$d/entries.txt"
-  capped .lake/build/bin/guest-tables --decoder-inputs "$d/backend.txt"
-  python3 -I scripts/decoder-tables --entries "$d/entries.txt" --backend "$d/backend.txt" "${check[@]}"
-  lakebuild LeanVM.Cost.Decoder.GuestTables LeanVM.Cost.Decoder.GuestPlaces
-  capped lake env lean scripts/decoder-tables-inputs.lean > "$d/in.txt"
-  for k in rows split; do sed -n "s/^$k: //p" "$d/in.txt" > "$d/$k.txt"; done
-  python3 -I scripts/decoder-table-chunks --row-lengths "$d/rows.txt" --split-lengths "$d/split.txt" "${check[@]}"
+  lakebuild LeanVM.Guest.CoreData
+  leanrun scripts/decoder-tables-entries.lean | sed -n "s/^entries: //p" > "$d/entries.txt"
+  python3 -I scripts/decoder-tables --entries "$d/entries.txt" ${check[@]+"${check[@]}"}
+  lakebuild LeanVM.Guest.DecoderTables.GuestTables LeanVM.Guest.Sites.Inventory
+  leanrun scripts/decoder-tables-inputs.lean > "$d/in.txt"
+  sed -n "s/^rows: //p" "$d/in.txt" > "$d/rows.txt"
+  sed -n "s/^sites: //p" "$d/in.txt" > "$d/sites.txt"
+  sed -n "s/^splits: //p" "$d/in.txt" > "$d/splits.txt"
+  python3 -I scripts/decoder-table-chunks --row-lengths "$d/rows.txt" --site-cells "$d/sites.txt" \
+    --site-splits "$d/splits.txt" ${check[@]+"${check[@]}"}
 }
 
 part_backend_obl() {
   # Reads the core data and B1's `openingQueriesLoops` from their `.olean`s, so under `lake env`.
   step "backend: the soundness obligations' guest tables and evaluation modules (guest-oblgen)"
   lakebuild "${targets_backend[@]}"
-  capped lake env .lake/build/bin/guest-oblgen "${check[@]}"
+  capped lake env .lake/build/bin/guest-oblgen ${check[@]+"${check[@]}"}
 }
 
 part_traced() {
@@ -287,8 +281,7 @@ part_pieces() {
 
 part_pieces_test() {
   step "pieces: the compiled test program from its pieces (guest-pieces test)"
-  lakebuild guest-pieces
-  capped .lake/build/bin/guest-pieces test "${check[@]}"
+  gen guest-pieces test
 }
 
 part_cpleval() {
@@ -308,31 +301,60 @@ for s in "${steps[@]}"; do
 done
 
 # Writing, each part starts once the parts whose output it reads are done (`after_<part>`, parts of the
-# steps not selected counting as done), so independent parts run at once; the Lean generators' builds
-# first (`exes`), together. A part's output is printed when it ends; a part whose inputs failed does not run.
-after_exes=(export) after_programs=(export) after_core_ir=(exes)
-after_core_names=(core_ir) after_core_vsat=(core_ir) after_core_valnames=(core_ir) after_changes=(core_ir)
+# steps not selected counting as done), so independent parts run at once. The Lean builds, one at a time, go
+# as early as what they read allows: while the export runs, what the Lean generators import of no generated
+# file (`pre`); then guest-core (`exes`), then guest-memory (`exes2`), while guest-core runs; then
+# what the tables' and the decoder's builds import of no file the regeneration writes after the export (`pre2`).
+# A part's output is printed when it ends; a part whose inputs failed does not run.
+after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2) after_programs=(export)
+after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(core_ir)
+after_changes=(core_ir) after_vt=(core_ir)
 after_core_mode_fnreg=(core_ir) after_core_mode_anylink=(core_valnames) after_core_mode_sigc=(core_valnames)
-after_core_mode_pows=(core_ir) after_core_mode_term=(core_ir) after_core_mode_mono=(core_ir)
-after_core_mode_carry=(core_ir) after_core_mode=(core_names core_valnames core_mode_anylink)
-after_vt=(core_names core_vsat core_valnames changes) after_count_callees=(vt) after_memory=(count_callees)
-after_deployed=(memory) after_whir_data=(deployed) after_whir_mat_plan=(whir_data) after_whir_queries=(whir_mat_plan)
-after_count_gen=(whir_queries) after_count_vsos=(count_gen) after_count_loops=(count_gen) after_tables=(count_vsos)
-after_decoder=(tables)
+after_core_mode_pows=(core_ir)
+after_core_mode_heaploc=(core_mode_fnreg core_mode_anylink core_mode_sigc)
+after_core_mode=(core_valnames core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows)
+after_count_callees=(vt) after_memory=(exes2 count_callees core_valnames)
+after_res=(core_mode_fnreg) after_deployed=(memory)
+after_whir_data=(deployed) after_whir_mat_plan=(whir_data) after_whir_queries=(whir_mat_plan)
+after_count_gen=(whir_queries memory deployed) after_count_vsos=(count_gen) after_count_loops=(count_vsos)
+after_tables=(count_vsos)
+# `Sites/Inventory.lean`, which the decoder builds, imports the fast path: the tables and the matrices' plan.
+after_decoder=(deployed tables)
 after_backend_obl=(decoder) after_traced=(backend_obl) after_pieces=(traced) after_pieces_test=(pieces)
 after_cpleval=(pieces_test) after_kernel=(pieces_test)
-
+# `tools/early.py`'s modules of the targets given, then nothing written yet (`--before-export`) or the export only.
+early_build() {
+  local mods
+  mods=$(python3 -I ../tools/early.py "$@")
+  [ -z "$mods" ] || lakebuild $mods
+}
+part_pre() {
+  step "pre: what the Lean generators import of no generated file, while the export runs"
+  early_build --before-export guest-core guest-memory
+}
 part_exes() {
   step "exes: the core IR's generator (guest-core)"
-  # guest-core alone: the other generators (guest-memory, guest-tables, ...) import the data its run writes
-  # (`Data/NameStrings`), each built in its own step
   lakebuild guest-core
+  touch "$tmp/built-guest-core"
+}
+# guest-memory imports the export's files only: built while guest-core runs
+part_exes2() {
+  step "exes2: the memory layer's generator (guest-memory)"
+  lakebuild guest-memory
+  touch "$tmp/built-guest-memory"
+}
+# with `--early`, the caller's early build too, while the generators run
+part_pre2() {
+  step "pre2: what the tables', the decoder's and \`--early\`'s builds import of no file written after the export"
+  early_build $(printf '+%s\n' "${targets_tables[@]}" "${targets_decoder[@]}") ${early_of[@]+"${early_of[@]}"}
 }
 
 if [ ${#check[@]} -eq 0 ]; then
-  # the core IR's generator built early only when the core IR is written
+  # the generators built early only when they run
   todo=()
-  case " ${selected[*]} " in *" core "*) todo=(exes) ;; esac
+  case " ${selected[*]} " in *" core "*) todo=(pre exes) ;; esac
+  case " ${selected[*]} " in *" memory "*) todo+=(exes2) ;; esac
+  case " ${selected[*]} " in *" tables "*|*" decoder "*) todo+=(pre2) ;; esac
   for s in "${selected[@]}"; do eval "todo+=(\"\${parts_${s//-/_}[@]}\")"; done
   pids=() failed=()
   for p in "${todo[@]}"; do
@@ -342,7 +364,7 @@ if [ ${#check[@]} -eq 0 ]; then
       eval "deps=(\${after_$p[@]+\"\${after_$p[@]}\"})"
       for d in ${deps[@]+"${deps[@]}"}; do
         case " ${todo[*]} " in *" $d "*) ;; *) continue ;; esac
-        until [ -e "$tmp/$d.ok" ] || [ -e "$tmp/$d.failed" ]; do sleep 1; done
+        until [ -e "$tmp/$d.ok" ] || [ -e "$tmp/$d.failed" ]; do sleep 0.2; done
         [ -e "$tmp/$d.ok" ] || exit 1
       done
       # not in an `if`'s condition, where `set -e` would not stop the part at its first failing command
@@ -353,10 +375,23 @@ if [ ${#check[@]} -eq 0 ]; then
       if [ "$rc" -eq 0 ]; then touch "$tmp/$p.ok"; else exit 1; fi
     ) & pids+=($!)
   done
+  # `--lean-done`: once every part that builds with Lake has ended (the rest only run Lean on built modules)
+  watcher=
+  if [ -n "$lean_done" ]; then
+    (
+      for p in pre exes exes2 pre2 programs core_ir memory deployed tables decoder backend_obl traced pieces pieces_test \
+          cpleval kernel; do
+        case " ${todo[*]} " in *" $p "*) ;; *) continue ;; esac
+        until [ -e "$tmp/$p.ok" ] || [ -e "$tmp/$p.failed" ]; do sleep 0.2; done
+      done
+      touch "$lean_done"
+    ) & watcher=$!
+  fi
   for i in "${!todo[@]}"; do
     wait "${pids[$i]}" || failed+=("${todo[$i]}")
     [ -e "$tmp/${todo[$i]}.out" ] && cat "$tmp/${todo[$i]}.out"
   done
+  [ -z "$watcher" ] || wait "$watcher"
   if [ ${#failed[@]} -gt 0 ]; then
     echo "error: failed: ${failed[*]}" >&2
     exit 1
@@ -394,7 +429,11 @@ if [ ${#targets[@]} -gt 0 ]; then
   python3 -I ../lake-build.py . $(printf '%s\n' "${targets[@]}" | sort -u) ${jobs[@]+"${jobs[@]}"}
 fi
 built=1
+[ -z "$lean_done" ] || touch "$lean_done"
 run_parts "${parts[@]}"
+# every generated module but the export's marked (`LeanVM/Generated.lean`): no linter runs on it
+step "marks: every generated module says generated_module (scripts/genfiles.py --unmarked)"
+python3 -I scripts/genfiles.py --unmarked || failed+=(marks)
 if [ ${#failed[@]} -gt 0 ]; then
   echo "error: stale or failed: ${failed[*]}" >&2
   exit 1

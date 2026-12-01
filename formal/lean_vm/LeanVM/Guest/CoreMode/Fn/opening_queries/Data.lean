@@ -19,25 +19,21 @@ open LeanVM.Guest LeanVM.Core
 @[expose] public section
 
 /-- Its specializations whose counts are carried. -/
-def names : List String :=
-  [name% «opening_queries__L0_L4_L16_L6_L0_L0_L0_L0_L0»,
-    name% «opening_queries__L0_L4_L16_L12_L0_L0_L0_L0_L0»,
-    name% «opening_queries__L0_L4_L16_L18_L0_L0_L0_L0_L0»,
-    name% «opening_queries__L0_L4_L16_L24_L0_L0_L0_L0_L0»,
-    name% «opening_queries__L1_L6_L32_L12_L0_L0_L0_L0_L0»,
-    name% «opening_queries__L1_L6_L32_L18_L0_L0_L0_L0_L0»,
-    name% «opening_queries__L1_L6_L32_L24_L0_L0_L0_L0_L0»]
+def fns : List FnId :=
+  [fn_idx% «opening_queries__L1_L6_L32_L12_L0_L0_L0_L0_L0»,
+    fn_idx% «opening_queries__L1_L6_L32_L18_L0_L0_L0_L0_L0»,
+    fn_idx% «opening_queries__L1_L6_L32_L24_L0_L0_L0_L0_L0»]
 
 /-- **Its carried exponent bounds**: callee, parameter, lower and upper bound, every call site passing a value its
 caller pins so (`level_queries`, from its constants). -/
-def expCarry : List (String × ℕ × ℕ × ℕ) :=
-  ((names).map fun k ↦ (k, param% opening_queries "n_iters_g", 0, 268435456)) ++
-    ((names).map fun k ↦ (k, param% opening_queries "odd_g", 0, 268435456))
+def expCarry : List (FnId × ℕ × ℕ × ℕ) :=
+  ((fns).map fun k ↦ (k, param% opening_queries "n_iters_g", 0, 268435456)) ++
+    ((fns).map fun k ↦ (k, param% opening_queries "odd_g", 0, 268435456))
 
 /-- **Its exponent facts**, the carried bounds' upper ones. -/
-def expFacts : List (String × ℕ × Option ℕ × ℕ) :=
-  ((names).map fun k ↦ (k, param% opening_queries "n_iters_g", none, 268435456)) ++
-    ((names).map fun k ↦ (k, param% opening_queries "odd_g", none, 268435456))
+def expFacts : List (FnId × ℕ × Option ℕ × ℕ) :=
+  ((fns).map fun k ↦ (k, param% opening_queries "n_iters_g", none, 268435456)) ++
+    ((fns).map fun k ↦ (k, param% opening_queries "odd_g", none, 268435456))
 
 end
 

@@ -120,7 +120,7 @@ theorem pw_pathExact {τ : ℕ} (hτ : τ < 31) {fn : Fn} (hb : fn.body = pwBody
     exact bits_exact_of_sum (fun k => σ (.n (4 + k))) (by omega) (by rw [List.map_map]; rfl) hbb hv
 
 /-- **`padding_weight__L{τ}` is exact on every valid tree.** -/
-theorem pw_exactOk {τ : ℕ} (hτ : τ < 31) : ExactOk (lName "padding_weight" τ) := by
+theorem pw_exactOk {τ : ℕ} (hτ : τ < 31) : ExactOk (lName paddingWeightS τ) := by
   obtain ⟨fn, hf, -, hb⟩ := pwFound hτ
   refine .node hf (pw_pathExact hτ hb) fun g hg _ => absurd hg ?_
   have := List.all_eq_true.mp pw_callees_all τ (List.mem_range.mpr hτ)

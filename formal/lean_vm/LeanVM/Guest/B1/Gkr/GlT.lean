@@ -16,7 +16,7 @@ import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
 public import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # A radix-four layer's templates
@@ -134,14 +134,14 @@ def glHeadStoreP (p : ℕ) : List Stmt :=
 def glHeadStore (p : ℕ) : List Stmt := if p = 0 then glHeadStore0 else glHeadStoreP p
 
 /-- The loop's call, at `p = 0`. -/
-def glLoopCall0 (nm : String) : List Stmt :=
+def glLoopCall0 (nm : FnId) : List Stmt :=
   [.atom (.const (.n (val% «gkr_layer__L0_L0» "s20#0")) (word 1 0)), .atom (.add (.n (val% «gkr_layer__L0_L0» "s20#1")) (.n (val% «gkr_layer__L0_L0» "s20#0")) (.n (valf% «gkr_layer» "x_m"))),
     .atom (.const (.n (val% «gkr_layer__L0_L0» "s20#2")) (word 1 0)), .atom (.const (.n (val% «gkr_layer__L0_L0» "s20#3")) (word (2 ^ 42) 0)),
     .atom (.mul (.n (val% «gkr_layer__L0_L0» "s20#4")) (.n (valf% «gkr_layer» "point_row")) (.n (val% «gkr_layer__L0_L0» "s20#3"))),
     .callIf (.n (val% «gkr_layer__L0_L0» "s20#1")) nm [.n (val% «gkr_layer__L0_L0» "s20#2"), .n (valf% «gkr_layer» "x_m"), .n (valf% «gkr_layer» "head"), .n (valf% «gkr_layer» "point_row"), .n (val% «gkr_layer__L0_L0» "s20#4"), .n (valf% «gkr_layer» "tabs")]]
 
 /-- The loop's call, at `p ≥ 1`. -/
-def glLoopCallP (p : ℕ) (nm : String) : List Stmt :=
+def glLoopCallP (p : ℕ) (nm : FnId) : List Stmt :=
   [.atom (.const (.n (60 + 78 * p)) (word 1 0)),
     .atom (.add (.n (61 + 78 * p)) (.n (60 + 78 * p)) (.n (valf% «gkr_layer» "x_m"))),
     .atom (.const (.n (62 + 78 * p)) (word 1 0)),
@@ -152,7 +152,7 @@ def glLoopCallP (p : ℕ) (nm : String) : List Stmt :=
     .callIf (.n (61 + 78 * p)) nm
       [.n (62 + 78 * p), .n (valf% «gkr_layer» "x_m"), .n (valf% «gkr_layer» "head"), .n (64 + 78 * p), .n (66 + 78 * p), .n (valf% «gkr_layer» "tabs")]]
 
-def glLoopCall (p : ℕ) (nm : String) : List Stmt :=
+def glLoopCall (p : ℕ) (nm : FnId) : List Stmt :=
   if p = 0 then glLoopCall0 nm else glLoopCallP p nm
 
 /-- The last record's loads, from `head·x_m^7` (at `w`) into `75 + glD p ..`. -/
@@ -272,7 +272,7 @@ def glTail (o : ℕ) : List Stmt :=
   glKids (4 * (2 - o)) ⧺ glCheck ⧺ glY ⧺ glNext (4 * (2 - o) + 12) ⧺ [.ret []]
 
 /-- **`gkr_layer__L{p}_L{o}`'s body**, its loop `nm`. -/
-def glBody (p o : ℕ) (nm : String) : List Stmt :=
+def glBody (p o : ℕ) (nm : FnId) : List Stmt :=
   glPre ⧺ glHeadRounds p ⧺ glHeadStore p ⧺ glLoopCall p nm ⧺ glTailSetup p ⧺
     glTailRounds p o ⧺ glPad p o ⧺ Stmt.renameList (glRho p o) (glTail o)
 
@@ -293,7 +293,7 @@ def glLoopPre : List Stmt :=
 def glLoopRounds : List Stmt := glRounds 23 8 (.n (valf% «gkr_layer» «_loop0» "cur")) (.n (valf% «gkr_layer» «_loop0» "pt")) (.n (valf% «gkr_layer» «_loop0» "npt")) 0 (.n (valf% «gkr_layer» «_loop0» "claim")) (glCap (valf% «gkr_layer» «_loop0» "sp[0]"))
 
 /-- The next record, the guard and the next call. -/
-def glLoopPost (nm : String) : List Stmt :=
+def glLoopPost (nm : FnId) : List Stmt :=
   (List.range 5).map (fun k ↦ .atom (.load (.n ((valf% «gkr_layer» «_loop0» "nxt[8]@8") + k)) (.n (valf% «gkr_layer» «_loop0» "rd")) (7 + k))) ⧺
   [.atom (.const (.n (valf% «gkr_layer» «_loop0» "s12#0")) (word (2 ^ 32) 0)), .atom (.mul (.n (valf% «gkr_layer» «_loop0» "s12#1")) (.n (valf% «gkr_layer» «_loop0» "cur")) (.n (valf% «gkr_layer» «_loop0» "s12#0"))),
     .atom (.load (.n (valf% «gkr_layer» «_loop0» "s12#1")) (.n (valf% «gkr_layer» «_loop0» "rd")) 12), .atom (.load (.n (valf% «gkr_layer» «_loop0» "nclaim@8")) (.n (valf% «gkr_layer» «_loop0» "rd")) 13),
@@ -302,40 +302,40 @@ def glLoopPost (nm : String) : List Stmt :=
     .atom (.mul (.n (valf% «gkr_layer» «_loop0» "s15#4")) (.n (valf% «gkr_layer» «_loop0» "y")) (.n (valf% «gkr_layer» «_loop0» "s15#3"))),
     .callIf (.n (valf% «gkr_layer» «_loop0» "s15#2")) nm [.n (valf% «gkr_layer» «_loop0» "s15#4"), .n (valf% «gkr_layer» «_loop0» "bound"), .n (valf% «gkr_layer» «_loop0» "head"), .n (valf% «gkr_layer» «_loop0» "qrow"), .n (valf% «gkr_layer» «_loop0» "nqrow"), .n (valf% «gkr_layer» «_loop0» "tabs")], .ret []]
 
-/-- **The loop's body**, its own name `nm`. -/
-def glLoopBody (nm : String) : List Stmt := glLoopPre ⧺ glLoopRounds ⧺ glLoopPost nm
+/-- **The loop's body**, its own id `nm`. -/
+def glLoopBody (nm : FnId) : List Stmt := glLoopPre ⧺ glLoopRounds ⧺ glLoopPost nm
 
 /-! ## The eight functions -/
 
 /-- `gkr_layer__L{p}_L{o}`. -/
-def glName : ℕ → ℕ → String
-  | 0, 0 => name% «gkr_layer__L0_L0»
-  | 1, 0 => name% «gkr_layer__L1_L0»
-  | 2, 0 => name% «gkr_layer__L2_L0»
-  | 3, 0 => name% «gkr_layer__L3_L0»
-  | 0, _ => name% «gkr_layer__L0_L1»
-  | 1, _ => name% «gkr_layer__L1_L1»
-  | 2, _ => name% «gkr_layer__L2_L1»
-  | _, _ => name% «gkr_layer__L3_L1»
+def glName : ℕ → ℕ → FnId
+  | 0, 0 => fn_idx% «gkr_layer__L0_L0»
+  | 1, 0 => fn_idx% «gkr_layer__L1_L0»
+  | 2, 0 => fn_idx% «gkr_layer__L2_L0»
+  | 3, 0 => fn_idx% «gkr_layer__L3_L0»
+  | 0, _ => fn_idx% «gkr_layer__L0_L1»
+  | 1, _ => fn_idx% «gkr_layer__L1_L1»
+  | 2, _ => fn_idx% «gkr_layer__L2_L1»
+  | _, _ => fn_idx% «gkr_layer__L3_L1»
 
 /-- Its loop. -/
-def glLoopName : ℕ → ℕ → String
-  | 0, 0 => name% «gkr_layer__L0_L0_loop0»
-  | 1, 0 => name% «gkr_layer__L1_L0_loop0»
-  | 2, 0 => name% «gkr_layer__L2_L0_loop0»
-  | 3, 0 => name% «gkr_layer__L3_L0_loop0»
-  | 0, _ => name% «gkr_layer__L0_L1_loop0»
-  | 1, _ => name% «gkr_layer__L1_L1_loop0»
-  | 2, _ => name% «gkr_layer__L2_L1_loop0»
-  | _, _ => name% «gkr_layer__L3_L1_loop0»
+def glLoopName : ℕ → ℕ → FnId
+  | 0, 0 => fn_idx% «gkr_layer__L0_L0_loop0»
+  | 1, 0 => fn_idx% «gkr_layer__L1_L0_loop0»
+  | 2, 0 => fn_idx% «gkr_layer__L2_L0_loop0»
+  | 3, 0 => fn_idx% «gkr_layer__L3_L0_loop0»
+  | 0, _ => fn_idx% «gkr_layer__L0_L1_loop0»
+  | 1, _ => fn_idx% «gkr_layer__L1_L1_loop0»
+  | 2, _ => fn_idx% «gkr_layer__L2_L1_loop0»
+  | _, _ => fn_idx% «gkr_layer__L3_L1_loop0»
 
 /-- A function of `coreProgram` with these parameters and body. -/
-noncomputable def glIs (f : String) (ps : List V) (b : List Stmt) : Bool :=
+noncomputable def glIs (f : FnId) (ps : List V) (b : List Stmt) : Bool :=
   match coreProgram.find? f with
   | some fn => decide (fn.params = ps) && stmtsEqb fn.body b
   | none => false
 
-theorem glIs_sound {f : String} {ps : List V} {b : List Stmt} (h : glIs f ps b = true) :
+theorem glIs_sound {f : FnId} {ps : List V} {b : List Stmt} (h : glIs f ps b = true) :
     ∃ fn : Fn, coreProgram.find? f = some fn ∧ fn.params = ps ∧ fn.body = b := by
   unfold glIs at h
   split at h
@@ -343,6 +343,16 @@ theorem glIs_sound {f : String} {ps : List V} {b : List Stmt} (h : glIs f ps b =
     simp only [Bool.and_eq_true, decide_eq_true_eq] at h
     exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
   · exact absurd h (by simp)
+
+/-- `b` ends with `x`: its last statement compared, not the whole list. -/
+def stmtsEndB (b : List Stmt) (x : Stmt) : Bool := stmtsEqb (b.drop (b.length - 1)) [x]
+
+theorem eq_of_stmtsEndB {b : List Stmt} {x : Stmt} (h : stmtsEndB b x = true) :
+    b = b.dropLast ++ [x] := by
+  have e := stmtsEqb_sound h
+  have hne : b ≠ [] := by rintro rfl; simp at e
+  rw [List.drop_length_sub_one hne, List.cons.injEq] at e
+  rw [← e.1, List.dropLast_append_getLast hne]
 
 /-- The layer's parameters. -/
 def glParams : List V := (List.range 9).map V.n
@@ -373,13 +383,13 @@ def glLoopIdx : ℕ → ℕ → ℕ
   | 2, _ => idx% «gkr_layer__L2_L1_loop0»
   | _, _ => idx% «gkr_layer__L3_L1_loop0»
 
-/-- `glIs` at function `j`, found by its index (`coreProgram.find?` compares every name on the way). -/
-noncomputable def glIsAt (j : ℕ) (f : String) (ps : List V) (b : List Stmt) : Bool :=
+/-- `glIs` at function `j`, read at its position (`coreProgram.find?` scans the ids before it). -/
+noncomputable def glIsAt (j : ℕ) (f : FnId) (ps : List V) (b : List Stmt) : Bool :=
   match coreProgram[j]? with
-  | some fn => fn.name == f && decide (fn.params = ps) && stmtsEqb fn.body b
+  | some fn => fn.id == f && decide (fn.params = ps) && stmtsEqb fn.body b
   | none => false
 
-theorem glIs_of_at {j : ℕ} {f : String} {ps : List V} {b : List Stmt} (h : glIsAt j f ps b = true) :
+theorem glIs_of_at {j : ℕ} {f : FnId} {ps : List V} {b : List Stmt} (h : glIsAt j f ps b = true) :
     glIs f ps b = true := by
   unfold glIsAt at h
   split at h

@@ -25,7 +25,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- `squeeze_point_from__L{n}`'s loads: the `n` coordinates at `point` (argument 6). -/
 def spfLoads (n : ℕ) : List (ℕ × ℕ) := [(6, n)]

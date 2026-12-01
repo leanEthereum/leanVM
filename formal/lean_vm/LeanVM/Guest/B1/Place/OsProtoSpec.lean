@@ -20,6 +20,7 @@ public import LeanVM.Guest.B1.Whir.CVal
 public import LeanVM.Guest.B1.Whir.Squeezes
 public import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.B1.Whir.WinEx
+public import LeanVM.Facts.MerkleLeaf
 
 /-!
 # The body at honest values, as the lift takes it
@@ -126,23 +127,24 @@ def osResCallsL (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la : ℕ) : �
       osResCallsL c rts tch ich bd ls la (lvl + 1) rest
         (osResidual c rts tch ich bd ls la lvl lv mats k).2.1 (osResidual c rts tch ich bd ls la lvl lv mats k).2.2
 
-/-- A non-final level's dispatch into `level_residual_slow`: its arguments and returns. -/
-def osSlowCall1 (c : OsCfg) (tch bd lvl : ℕ) (lv : OsLv) (mats : List OsMat) (k : ℕ) :
+/-- A non-final level's call of `level_residual_slow`: its arguments and returns. -/
+def osSlowCall1 (c : OsCfg) (rts : List (List ℕ)) (tch bd lvl : ℕ) (lv : OsLv) (mats : List OsMat) (k : ℕ) :
     List V × List V :=
+  let rt := rts.getD lvl []
   let bp := osMatP c.plan mats bd (lvl * ligColsCap) (k + 1)
   let m2 := osMatsAfter c.plan mats bd (lvl * ligColsCap) (k + 1)
   let hp := osMatP c.plan m2 osHs (lvl * hsStride) bp.2.2
   let m3 := osMatsAfter c.plan m2 osHs (lvl * hsStride) bp.2.2
   let j := hp.2.2
   let fp := osMatP c.plan m3 osFch lv.resFoldOff (j + 5)
-  ([.n k, .n fp.2.1, .n tch, .n fp.2.2, .n (j + 4)], osRun (fp.2.2 + 1) 1)
+  ([.n k, .n fp.2.1, .n tch, .n fp.2.2, .n (j + 4), .n (rt.getD 2 0), .n (rt.getD 3 0)], osRun (fp.2.2 + 1) 1)
 
-/-- The non-final levels' dispatches into `level_residual_slow` from level `lvl`, in order. -/
+/-- The non-final levels' calls of `level_residual_slow` from level `lvl`, in order. -/
 def osSlowCallsL (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la : ℕ) : ℕ → List OsLv → List OsMat →
     ℕ → List (List V × List V)
   | _, [], _, _ => []
   | lvl, lv :: rest, mats, k =>
-    osSlowCall1 c tch bd lvl lv mats k ::
+    osSlowCall1 c rts tch bd lvl lv mats k ::
       osSlowCallsL c rts tch ich bd ls la (lvl + 1) rest
         (osResidual c rts tch ich bd ls la lvl lv mats k).2.1 (osResidual c rts tch ich bd ls la lvl lv mats k).2.2
 
@@ -157,7 +159,7 @@ def osLrCalls (c : OsCfg) : List (List V × List V) :=
   osResCallsL c st.rts tl.2.2 (bs.2 + 1) (pts.2 + 1) (pts.2 + 3) (pts.2 + 5) 0 (c.levels.take c.yrLevel)
     st.mats (bs.2 + 3)
 
-/-- The non-final levels' dispatches into `level_residual_slow` (`osFinishA`'s), in order. -/
+/-- The non-final levels' calls of `level_residual_slow` (`osFinishA`'s), in order. -/
 def osSlowCalls (c : OsCfg) : List (List V × List V) :=
   let tl := osTail c (osLevels c 0 c.levels (osHead c).2).2
   let st := tl.2.1
@@ -262,7 +264,7 @@ def OsHelperVals (c : OsCfg) (b : ℕ) (tabs : E) (own : List (List E)) (D : ℕ
       ((osSlowCalls c).getD l ([], [])).1.map σ' =
         [osPtrA c b osIxQposA * gen ^ (osLvA c l).posOff,
           osPtrA c b osIxFchA * gen ^ (osLvA c l).resFoldOff, osPtrA c b (osIxTchA c), (D l).lam,
-          osZA c own l] ∧
+          osZA c own l, gen ^ ((osLvA c l).queries / resBatch), gen ^ ((osLvA c l).queries % resBatch)] ∧
       ((osSlowCalls c).getD l ([], [])).2.map σ' = [osSlowRetA c own l (D l).lam (osZA c own l)])
 
 /-- **What the body returns and allocates** under `σ'`, the buffers at `b`. -/
@@ -306,7 +308,7 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
   hsv : ℕ → List E
   qs : ℕ → ℕ → ℕ
   rows : ℕ → ℕ → List K
-  sibs : ℕ → ℕ → List Digest
+  sibs : ℕ → ℕ → List Digest256
   rounds_len : ∀ l < c.levels.length, (rounds l).length = (oqSA c l).folds
   hsv_len : ∀ l < c.levels.length, (oqSA c l).final = 1 → (hsv l).length = (oqSA c l).nHs
   static : ∀ l < c.levels.length,

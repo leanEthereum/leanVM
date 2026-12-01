@@ -69,7 +69,7 @@ theorem oqPair_hash {c0 c1 c2 c3 w : V} {pr : ℕ} {outs : List V}
 /-! ## One level -/
 
 /-- The hinted sibling at level `l` holds the digest `d`. -/
-def SibAt (σ : Val) (ch l : ℕ) (d : Digest) : Prop :=
+def SibAt (σ : Val) (ch l : ℕ) (d : Digest256) : Prop :=
   (σ (.n (ch + 2 * l)), σ (.n (ch + 2 * l + 1))) = digestHalves d
 
 theorem oqStepT_mem_keccak (pr ch l K n0 n1 : ℕ) (bit : Bool) :
@@ -84,9 +84,9 @@ theorem oqStepT_mem_keccak (pr ch l K n0 n1 : ℕ) (bit : Bool) :
 the side the order bit names, the sibling a digest's cells, the next node at `K + 1, K + 2`. -/
 theorem oqStep_sound {pr ch l K n0 n1 : ℕ} {bit : Bool}
     (hA : ∀ a, Stmt.atom a ∈ oqStepT pr ch l K n0 n1 bit → a.Holds rd σ)
-    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) {node : Digest}
+    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) {node : Digest256}
     (hnode : (σ (.n n0), σ (.n n1)) = digestHalves node) :
-    ∃ sib : Digest,
+    ∃ sib : Digest256,
       (σ (.n (ch + 2 * l)), σ (.n (ch + 2 * l + 1))) = digestHalves sib ∧
       (σ (.n (K + 1)), σ (.n (K + 2))) =
         digestHalves (if bit then hashPair sib node else hashPair node sib) := by
@@ -123,7 +123,7 @@ theorem oqArmT_mem_step {s : Oq} {pr kL ch i a r : ℕ} (hr : r < oqWw s i) {x :
   exact List.mem_append_left _
     (List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨r, List.mem_range.mpr hr, rfl⟩, hx⟩)
 
-theorem climbD_step {leaf : Digest} {q : ℕ} {cs : List Digest} {sib : Digest} :
+theorem climbD_step {leaf : Digest256} {q : ℕ} {cs : List Digest256} {sib : Digest256} :
     climbD leaf q (cs ++ [sib]) = if q.testBit cs.length then hashPair sib (climbD leaf q cs)
       else hashPair (climbD leaf q cs) sib := by
   rw [climbD_snoc, Nat.testBit_eq_decide_div_mod_eq]
@@ -137,15 +137,15 @@ siblings `sibs` and the node copied into the match's targets is `climbD leaf q (
 theorem oqArm_sound {s : Oq} {pr kL ch i a : ℕ}
     (hA : ∀ x, Stmt.atom x ∈ oqArmT s pr kL ch i a → x.Holds rd σ)
     (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) {q : ℕ}
-    (hbits : ∀ r < oqWw s i, a.testBit r = q.testBit (6 * i + r)) {leaf : Digest}
-    {sibs0 : List Digest} (hl0 : sibs0.length = 6 * i)
+    (hbits : ∀ r < oqWw s i, a.testBit r = q.testBit (6 * i + r)) {leaf : Digest256}
+    {sibs0 : List Digest256} (hl0 : sibs0.length = 6 * i)
     (hnode : (σ (.n (oqNd s kL ch i 0)), σ (.n (oqNd s kL ch i 1))) =
       digestHalves (climbD leaf q sibs0)) :
-    ∃ sibs : List Digest, sibs.length = oqWw s i ∧
+    ∃ sibs : List Digest256, sibs.length = oqWw s i ∧
       (∀ r < oqWw s i, SibAt σ ch (6 * i + r) (sibs.getD r default)) ∧
       (σ (.n (oqWT s ch i)), σ (.n (oqWT s ch i + 1))) =
         digestHalves (climbD leaf q (sibs0 ++ sibs)) := by
-  suffices h : ∀ m ≤ oqWw s i, ∃ sibs : List Digest, sibs.length = m ∧
+  suffices h : ∀ m ≤ oqWw s i, ∃ sibs : List Digest256, sibs.length = m ∧
       (∀ r < m, SibAt σ ch (6 * i + r) (sibs.getD r default)) ∧
       (σ (.n (oqArmN s kL ch i a m 0)), σ (.n (oqArmN s kL ch i a m 1))) =
         digestHalves (climbD leaf q (sibs0 ++ sibs)) by
@@ -191,11 +191,11 @@ theorem oqWin_sound {s : Oq} {bp : V} {pr kL ch i : ℕ}
     (hA : BlockOk rd σ (oqWinT s bp pr kL ch i))
     (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) {q v : ℕ}
     (hw : σ (.n (oqWk s ch i)) = gen ^ v) (hv : v < 2 ^ oqWw s i)
-    (hbits : ∀ r < oqWw s i, v.testBit r = q.testBit (6 * i + r)) {leaf : Digest}
-    {sibs0 : List Digest} (hl0 : sibs0.length = 6 * i)
+    (hbits : ∀ r < oqWw s i, v.testBit r = q.testBit (6 * i + r)) {leaf : Digest256}
+    {sibs0 : List Digest256} (hl0 : sibs0.length = 6 * i)
     (hnode : (σ (.n (oqNd s kL ch i 0)), σ (.n (oqNd s kL ch i 1))) =
       digestHalves (climbD leaf q sibs0)) :
-    ∃ sibs : List Digest, sibs.length = oqWw s i ∧
+    ∃ sibs : List Digest256, sibs.length = oqWw s i ∧
       (∀ r < oqWw s i, SibAt σ ch (6 * i + r) (sibs.getD r default)) ∧
       (σ (.n (oqWT s ch i)), σ (.n (oqWT s ch i + 1))) =
         digestHalves (climbD leaf q (sibs0 ++ sibs)) := by
@@ -224,17 +224,17 @@ theorem oqNd_succ (s : Oq) (kL ch i c : ℕ) : oqNd s kL ch (i + 1) c = oqWT s c
 position's from level `6i`, and the leaf's digest the first node, the hinted pairs off the walk's
 side hold siblings `sibs` and the node reached, the cap leaf's, is `climbD leaf q sibs`
 (`climb`). -/
-theorem oqPath_sound {s : Oq} {bp : V} {pr kL ch q : ℕ} {leaf : Digest}
+theorem oqPath_sound {s : Oq} {bp : V} {pr kL ch q : ℕ} {leaf : Digest256}
     (hA : BlockOk rd σ (oqPathT s bp pr kL ch))
     (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)
     (hwin : ∀ i < oqNpw s, ∃ v < 2 ^ oqWw s i, σ (.n (oqWk s ch i)) = gen ^ v ∧
       ∀ r < oqWw s i, v.testBit r = q.testBit (6 * i + r))
     (hleaf : (σ (.n (oqNd s kL ch 0 0)), σ (.n (oqNd s kL ch 0 1))) = digestHalves leaf) :
-    ∃ sibs : List Digest, sibs.length = s.pd ∧
+    ∃ sibs : List Digest256, sibs.length = s.pd ∧
       (∀ l < s.pd, SibAt σ ch l (sibs.getD l default)) ∧
       (σ (.n (oqNd s kL ch (oqNpw s) 0)), σ (.n (oqNd s kL ch (oqNpw s) 1))) =
         digestHalves (climbD leaf q sibs) := by
-  suffices h : ∀ m ≤ oqNpw s, ∃ sibs : List Digest, sibs.length = min (6 * m) s.pd ∧
+  suffices h : ∀ m ≤ oqNpw s, ∃ sibs : List Digest256, sibs.length = min (6 * m) s.pd ∧
       (∀ l < min (6 * m) s.pd, SibAt σ ch l (sibs.getD l default)) ∧
       (σ (.n (oqNd s kL ch m 0)), σ (.n (oqNd s kL ch m 1))) =
         digestHalves (climbD leaf q sibs) by

@@ -33,12 +33,12 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 @[expose] public section
 
 /-- **The calls these events set up pass the table's words.** -/
-def CallsIn (T : String → List (ℕ × E)) (σ : Val) (es : List Ev) : Prop :=
+def CallsIn (T : FnId → List (ℕ × E)) (σ : Val) (es : List Ev) : Prop :=
   ∀ c ∈ calls es, ∀ x ∈ T c.f, (c.args.map σ)[x.1]? = some x.2
 
 section Walk
 
-variable {T : String → List (ℕ × E)} {rd : Reader} {σ : Val}
+variable {T : FnId → List (ℕ × E)} {rd : Reader} {σ : Val}
 
 theorem callsIn_nil : CallsIn T σ [] := fun c hc => by simp [calls] at hc
 
@@ -69,7 +69,7 @@ theorem callsIn_pre {o : Out} {c : V} (ih : (∀ e ∈ o.evs, e.Holds rd σ) →
       exact callsIn_nil
 
 /-- The calls of a fused dispatch: of one of its callees, on its arguments. -/
-theorem pick_calls {x : V} {args rets : List V} : ∀ (j : ℕ) (fs : List String),
+theorem pick_calls {x : V} {args rets : List V} : ∀ (j : ℕ) (fs : List FnId),
     ∀ c ∈ calls (pick σ x args rets j fs).evs, c.f ∈ fs ∧ c.args = args
   | _, [], c, hc => by
       rw [pick] at hc
@@ -201,14 +201,14 @@ end Walk
 
 section Insts
 
-variable {T : String → List (ℕ × E)} {rd : Reader} {P : Program} {fs : String → ℕ}
-  {lp : String → Bool} {H : Memory.Inst → ℕ → E × E}
+variable {T : FnId → List (ℕ × E)} {rd : Reader} {P : Program} {fs : FnId → ℕ}
+  {lp : FnId → Bool} {H : Memory.Inst → ℕ → E × E}
 
 /-- **An instance's parameters hold its entries' words.** -/
-def ParamsIn (T : String → List (ℕ × E)) (P : Program) (t : Tree) : Prop :=
+def ParamsIn (T : FnId → List (ℕ × E)) (P : Program) (t : Tree) : Prop :=
   ∀ fn, P.find? t.name = some fn → ∀ x ∈ T t.name, (fn.params.map t.val)[x.1]? = some x.2
 
-theorem find?_mem {f : String} {fn : Fn} (h : P.find? f = some fn) : fn ∈ P ∧ fn.name = f := by
+theorem find?_mem {f : FnId} {fn : Fn} (h : P.find? f = some fn) : fn ∈ P ∧ fn.id = f := by
   unfold Program.find? at h
   exact ⟨List.mem_of_find?_eq_some h, by simpa using List.find?_some h⟩
 

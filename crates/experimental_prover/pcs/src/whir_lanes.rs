@@ -280,7 +280,8 @@ impl LaneRounds {
         };
         let rows = tracing::info_span!("Project", lanes = n_pairs).in_scope(|| {
             terms.project_rows(n_pairs, SLOTS, live, |m, blocks, feed| {
-                let stream = Stream::new();
+                // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+                let stream = unsafe { Stream::new() };
                 let (mut sa, mut sb) = (primitives::uninit_vec(block), primitives::uninit_vec(block));
                 let mut xf = vec![F128::ZERO; block];
                 // The last pair of an odd count has no second lane.

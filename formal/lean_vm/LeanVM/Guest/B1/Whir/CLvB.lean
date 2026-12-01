@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.CDisp
 public import LeanVM.Guest.B1.Whir.Witness
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # A level after its positions, honestly

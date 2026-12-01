@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Selectors.SelectorTables
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `sel_eq_nibble`, `sel_g_nibble`

@@ -17,6 +17,7 @@ public import LeanVM.Guest.B1.Common.Sponge
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_tables`: the interface
@@ -73,12 +74,12 @@ def PadWeightOut (τ : ℕ) (rd : Reader) : List E → List E → Prop
 /-- **`padding_weight`** computes `paddingWeight`: soundness. -/
 def padding_weight_SpecP (P : Program) : Prop :=
   ∀ n < 31, ∀ rd args rets,
-    P.Rel rd (lName "padding_weight" n) args rets → PadWeightOut n rd args rets
+    P.Rel rd (lName paddingWeightS n) args rets → PadWeightOut n rd args rets
 
 /-- The converse, for completeness: every outcome is a relation's. -/
 def padding_weight_complete_SpecP (P : Program) : Prop :=
   ∀ n < 31, ∀ rd args rets,
-    PadWeightOut n rd args rets → P.Rel rd (lName "padding_weight" n) args rets
+    PadWeightOut n rd args rets → P.Rel rd (lName paddingWeightS n) args rets
 
 /-! ## The layout -/
 
@@ -131,7 +132,7 @@ def busRest (ev : List K → List E → E → VerifierProgram Unit) (layout : La
 /-- What `verify_tables` runs: the bus after GKR, the table phase and the public input's binding
 ; the bus result and every column claim, the public input's last. -/
 def tablesSeg (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout)
-    (publicInput : Digest) (weights : List E) (beta : E) (point treeValues : List E) :
+    (publicInput : Digest256) (weights : List E) (beta : E) (point treeValues : List E) :
     VerifierProgram (BusResult × List ColumnClaim) := do
   let bus ← busRest ev layout weights beta point treeValues
   let claims ← tablePhaseClaims layout bus
@@ -234,7 +235,7 @@ abbrev nTupleSlots : ℕ := 2 ^ busBits
 public input's cells; the point at `zeta`, `g_bus_mu = g^|point|`; `dims_g = [g^log_mem, …]`; the
 exponent tables (`ExpTablesAt`), `tabs` the window table among them; `fp_w` the sixteen slot
 weights; `gkr_leaves` the three GKR values. -/
-def TablesPre (pi : Digest) (logMem : ℕ) (weights point values : List E) (rd : Reader) :
+def TablesPre (pi : Digest256) (logMem : ℕ) (weights point values : List E) (rd : Reader) :
     List E → Prop
   | [_, _, _, _, _, _, pi0, pi1, zeta, gmu, dims, _, sq, fpw, _, _, _, leaves, tabs, _, _] =>
       (pi0, pi1) = digestHalves pi ∧ ReadsAt rd zeta point ∧ gmu = gen ^ point.length ∧
@@ -253,7 +254,7 @@ bus's four values and the public input's two are in `claim_pool` (slots `0 .. 3`
 and the tables' `153` at `col_eval_words`; `TCtx` holds of them; and the function returns the new
 capacity, the cursor past `xs`, `g^n` (the table sumcheck's rounds), `bv`, the public input's
 challenge and `col_eval_words`. -/
-def TablesOut (bytecode : List K) (pi : Digest) (logMem : ℕ) (weights point values : List E)
+def TablesOut (bytecode : List K) (pi : Digest256) (logMem : ℕ) (weights point values : List E)
     (rd : Reader) : List E → List E → Prop
   | [f0, f1, f2, f3, f4, cur, _, _, zeta, gmu, dims, rows, _, _, beta, pool, chi, _, _, bcp, _],
       [f0', f1', f2', f3', f4', cur', gzcn, bv, rm, cew] =>
@@ -278,7 +279,7 @@ def TablesOut (bytecode : List K) (pi : Digest) (logMem : ℕ) (weights point va
 def verify_tables_SpecP (P : Program) (bytecode : List K) (rd : Reader) : Prop :=
   ∀ pi logMem weights point values args rets,
     TablesPre pi logMem weights point values rd args →
-    P.Rel rd "verify_tables" args rets →
+    P.Rel rd fn_idx% «verify_tables» args rets →
       TablesOut bytecode pi logMem weights point values rd args rets
 
 end

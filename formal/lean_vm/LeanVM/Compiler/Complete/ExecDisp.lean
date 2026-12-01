@@ -33,7 +33,7 @@ variable {X : IW} {ck : List (Opcode → ℕ)}
 
 /-- **A jump table a function reads is within the slots**, a dispatch's slots its callees'
 entries (the checked back end's `tablesB`). -/
-theorem Env.tables (hE : X.Env ck) {t : ℕ × List (Option String)} (ht : t ∈ tablesOf X.pf.fn.body) :
+theorem Env.tables (hE : X.Env ck) {t : ℕ × List (Option FnId)} (ht : t ∈ tablesOf X.pf.fn.body) :
     t.1 + t.2.length ≤ X.W.slots.size ∧
       ∀ i f, t.2[i]? = some (some f) → X.W.slots[t.1 + i]? = some (.entry f) := by
   obtain ⟨p, a, hp, hWp, hW, hs, -⟩ := hE.comp
@@ -58,7 +58,7 @@ theorem ts_chain_env (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) {kret kh
 end IW
 
 /-- **What the check gives of a fused dispatch.** -/
-theorem disp_parse {cx : MCx} {h : List LHint} {callees : List String} {nfp joinCell x entry one : Cell}
+theorem disp_parse {cx : MCx} {h : List LHint} {callees : List FnId} {nfp joinCell x entry one : Cell}
     {first : ℕ} {args rets : List Cell} {pos : ℕ} {exit : Bool} {cs cs' : List Stmt} {st st' : MSt}
     (hc : chkS cx (.dispatch h callees nfp joinCell x entry one first args rets) pos exit cs st =
       some (st', cs')) :
@@ -143,7 +143,7 @@ variable {X : IW} {ck : List (Opcode → ℕ)}
 
 /-- **A fused dispatch's shared frame reserved on the track**, from C's reservation at the bump
 pointer: its base written to the frame pointer's cell. -/
-theorem Ok.resSel_hintAt (_hX : X.Ok) {a : Track} {nfp x : Cell} {callees : List String} {n sz : ℕ}
+theorem Ok.resSel_hintAt (_hX : X.Ok) {a : Track} {nfp x : Cell} {callees : List FnId} {n sz : ℕ}
     (hres : ResVal X.M X.U X.fp n sz (X.xh (.allocFrameSel nfp x callees))) (hn : a.next = n)
     (hin : a.W (X.fp + x)) :
     ∃ a', HintAt X.C X.M X.U X.fp a (X.xh (.allocFrameSel nfp x callees)) a' ∧ a'.next = n + sz ∧
@@ -157,7 +157,7 @@ theorem Ok.resSel_hintAt (_hX : X.Ok) {a : Track} {nfp x : Cell} {callees : List
   exact Or.inr rfl
 
 /-- **A fused dispatch, tracked.** -/
-theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint} {callees : List String}
+theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint} {callees : List FnId}
     {nfp joinCell x entry one : Cell} {first : ℕ} {args rets : List Cell}
     (hds : (callees, nfp, x) ∈ dispatchSites X.pf.fn.body)
     (htb : (first, callees.map some) ∈ tablesOf X.pf.fn.body) :
@@ -256,15 +256,15 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   obtain ⟨hsz0, -⟩ := compileTraced_program hp0 hWp0 hl0
   have hWc : X.W.Compiled := compiled_of_checked hW0 (hsz0.symm.trans hs0)
   have hstat := dispatch_static hW0 htfX hpa hds
-  obtain ⟨hdok, hncont⟩ : dispatchOk (callees, nfp, x) = true ∧ callees.contains X.tf.core.name = false := by
+  obtain ⟨hdok, hncont⟩ : dispatchOk (loopTable X.W.p) (callees, nfp, x) = true ∧ callees.contains X.tf.core.id = false := by
     have hl := hE.loopOk
     simp only [loopB, Bool.and_eq_true, List.all_eq_true] at hl
     simpa using hl.1.2 _ hds
   have hneq : cl.f ≠ X.f := by
     intro he'
-    have : callees.contains X.tf.core.name = true := by
+    have : callees.contains X.tf.core.id = true := by
       rw [List.contains_iff_mem]
-      rw [show X.tf.core.name = X.f from hname, ← he']
+      rw [show X.tf.core.id = X.f from hname, ← he']
       exact List.getElem_mem hj
     rw [hncont] at this; cases this
   have hnl : X.W.core.loop X.f = true → nc + 1 < X.kids.length := fun hl => by
@@ -362,7 +362,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   have hI4 : X.WInv en1 nb1 (X.nxtOf X.bufs.length nc + k.block X.W.fsB X.W.core.loop) st5 a4 :=
     hI3.bump hq5.2.1 hq5.2.2.1 hq5.2.2.2 (by rw [hq5.1]; exact hq2) hg4 (by rw [hn4, hn3]) (by rw [hc4, hc3]) hm4
   -- the slot read: the entry cell holds the picked callee's entry
-  obtain ⟨tfg, fn, htfg, hfn, hgn, hfind⟩ : ∃ tfg fn, tfg ∈ X.W.p ∧ tfg.core = fn ∧ fn.name = callees[j] ∧
+  obtain ⟨tfg, fn, htfg, hfn, hgn, hfind⟩ : ∃ tfg fn, tfg ∈ X.W.p ∧ tfg.core = fn ∧ fn.id = callees[j] ∧
       X.W.core.find? callees[j] = some fn := by
     have hv := hkv rfl
     cases k with
@@ -464,7 +464,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
       · have := congrArg List.length hpar; simp [hcl_def] at this; omega
       · have := congrArg List.length hvs; simp [hcl_def] at this; omega
   have hJn : J.t.name = callees[j] := by rw [hJt]; rfl
-  have hJm : J.t.name ≠ "main" := by
+  have hJm : J.t.name ≠ 1 := by
     rw [hJn]; exact no_main_call hWc htfX hX.walk cl (List.mem_of_getElem? hcj)
   have hnd := nodup_of_checked hW0
   have hcur5 : st5.cur = none := by
@@ -504,8 +504,13 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
         simp only [dispatchOk, Bool.and_eq_true, List.all_eq_true] at hdok
         have := hdok.1 callees[j] (List.getElem_mem hj)
         simp only [registeredFn, Bool.and_eq_true] at hreg
-        rw [hfn, hgn] at hreg
-        simp [hreg.1] at this
+        have hlp : X.W.core.loop callees[j] = true := by
+          rw [Program.loop_of_find? hfind, ← hfn]
+          exact hreg.1
+        have hc : ((loopTable X.W.p)[callees[j]]?).isSome = true :=
+          (loopTable_isSome (World.names hWc).2.1 _).trans hlp
+        rw [KMap.contains_eq_isSome, hc] at this
+        simp at this
     tables := hI4.tables
     written := hpre'
     ret := fun _ => ⟨X.pc0 + (pos + args.length + 5), X.fp, by

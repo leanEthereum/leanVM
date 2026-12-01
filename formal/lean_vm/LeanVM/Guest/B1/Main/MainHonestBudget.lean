@@ -37,7 +37,7 @@ def mainPredsH (s : NodeStatement) (w : NodeWitness) (Pd : Tree → Prop) (Pvs :
     L5Hinted w (fun c => ccHonest (hKid s w c).ex (hMonoX s w c))
       (fun c => ccHonest (hKid s w c).es (hMonoS s w c)) Pvs⟩
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
 end

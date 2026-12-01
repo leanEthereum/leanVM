@@ -244,7 +244,8 @@ pub unsafe fn block(
         }
     };
     // A round's state is next read by the layer that proves it, long after this pass.
-    let stream = Stream::new();
+    // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+    let stream = unsafe { Stream::new() };
     let store = |round: usize, words: &[Word]| {
         if let Some(slot) = slot {
             // SAFETY: the slot holds a block of every round.
@@ -350,7 +351,8 @@ impl<'a> Column<'a> {
     /// # Safety
     /// Block `g` is one of the column's, and no other call writes it.
     unsafe fn write_block(self, g: usize, lanes: &[u64]) {
-        let stream = Stream::new();
+        // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+        let stream = unsafe { Stream::new() };
         for slot in 0..self.slots {
             // SAFETY: forwarded to the caller.
             unsafe { self.write(&stream, slot, g, 0, &lanes[slot * BLOCK..][..BLOCK]) };
@@ -375,6 +377,7 @@ impl Witness {
             // SAFETY: block `g` owns its slot and its instances' words of every committed lane.
             unsafe {
                 if g < written {
+                    // SAFETY: the region drops at the end of this block, before anything else accesses what it copies.
                     let stream = Stream::new();
                     let inputs = &inputs[g * BLOCK..((g + 1) * BLOCK).min(inputs.len())];
                     block(shape.depth, inputs, Some(slots[g]), |slot, w, lanes| {

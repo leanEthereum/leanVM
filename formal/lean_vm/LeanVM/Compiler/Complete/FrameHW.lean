@@ -248,7 +248,7 @@ theorem callRets_segW (hr : Rds Ag fp size w) {nfp nargs pos kfp : ℕ} {rets : 
 /-- **A loop helper's closing call before its jump**: the entry; the arguments (each copied, or
 the word its limbs name set), the next frame's self pointer and this frame's header copied into
 the next frame. -/
-theorem loopPre_segW (hr : Rds Ag fp size w) {callee : String} {nfp entry one pos : ℕ}
+theorem loopPre_segW (hr : Rds Ag fp size w) {callee : FnId} {nfp entry one pos : ℕ}
     {args : List Cell} {consts : List (ℕ × ℕ × ℕ)} (hs : 2 ≤ size) (hen : entry < size)
     (hnfp : nfp < size) (hone : one < size) (h1 : w one = 1)
     (hent : w entry = OffsetInstruction.immediateWord

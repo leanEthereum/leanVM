@@ -8,7 +8,8 @@ module
 
 public import LeanVM.Core.Renumber
 public import LeanVM.Core.Word
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.Pow
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `grind_check`'s body (TRIAGE #21)
@@ -49,7 +50,7 @@ def gcW (b : ℕ) : ℕ := (64 - b + 10) / 11 - 1
 def gcTop (b : ℕ) : ℕ := 64 - b - 11 * gcW b
 
 /-- `assert log(w) < 2^width`'s bound, `g^(2^width - 1)` (`assert_window`). -/
-def wBound (width : ℕ) : E := E.ofLimbs (gpowK (2 ^ width - 1)) 0
+def wBound (width : ℕ) : E := E.ofLimbs (K.ofBits (Pow.gpowM (2 ^ width - 1))) 0
 
 /-- The top window's hints, range check and read: the running value at `W + 8`. -/
 def gcHead (b : ℕ) : List Stmt :=

@@ -27,9 +27,9 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem relAtInT_dmono {rd : Reader} {R D D' : ℕ → Prop} {fp n : ℕ} {f : String}
+theorem relAtInT_dmono {rd : Reader} {R D D' : ℕ → Prop} {fp n : ℕ} {f : FnId}
     {args rets : List E} {T : Tree → Prop}
     (h : RelAtInT coreProgram fs cert rd R D fp n f args rets T) (hD : ∀ i, D' i → D i) :
     RelAtInT coreProgram fs cert rd R D' fp n f args rets T :=

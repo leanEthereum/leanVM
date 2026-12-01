@@ -64,6 +64,11 @@ theorem good_ite {pre : List Stmt} {G : Stmt → Prop} (hG : ∀ s ∈ flatIte p
     exact List.mem_of_mem_drop (List.mem_of_mem_take this)
   exact fun t ht => hG t (mem_flatIte_ite hp t ht)
 
+/-- A statement `stmtEqb` finds in a list is in it: membership decided by the kernel. -/
+theorem stmt_mem_of_any {l : List Stmt} {s : Stmt} (h : l.any (stmtEqb s) = true) : s ∈ l := by
+  obtain ⟨t, ht, he⟩ := List.any_eq_true.mp h
+  rwa [stmtEqb_sound he]
+
 /-! ## Loads that read -/
 
 /-- A load's key: its destination's and pointer's indices and its offset. -/

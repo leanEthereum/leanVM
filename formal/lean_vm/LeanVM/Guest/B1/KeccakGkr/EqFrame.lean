@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.Algebra
 public import LeanVM.Guest.B1.KeccakGkr.Lib
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `eqtree_frame`

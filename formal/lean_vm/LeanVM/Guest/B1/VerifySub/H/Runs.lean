@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.VerifySub.H.Kids
+public import LeanVM.Guest.B1.VerifySub.H.Totals
 public import LeanVM.Guest.B1.Gkr.SpecInv
 public import LeanVM.Guest.B1.VerifySub.Sizes
 public import LeanVM.Guest.B1.Fs.Templates
@@ -49,7 +50,7 @@ open LeanVM.Node
 /-- **A grind of `bits ≠ 0`, read back**: the nonce, its proof of work, and the challenge it
 grounds. -/
 theorem vi_grind {bits : ℕ} (hb : bits ≠ 0) {s : Fs} {zs : List E} {os : List (List Opening)}
-    {R : List (Digest × ℕ × ℕ)} {u : Unit} {st' : Tables.TSt}
+    {R : List (Digest256 × ℕ × ℕ)} {u : Unit} {st' : Tables.TSt}
     (h : Tables.runT (VerifierProgram.grindProofOfWork bits) ⟨s, none, zs, os, R⟩ =
       some (u, st')) :
     ∃ n zs', zs = n :: zs' ∧ s.GrindOk bits n ∧
@@ -68,7 +69,7 @@ theorem vi_grind {bits : ℕ} (hb : bits ≠ 0) {s : Fs} {zs : List E} {os : Lis
 
 /-- **`m + 1` samples after a grind**: the grounded challenge, then `m` squeezes. -/
 theorem vi_sampleNG (m : ℕ) (s : Fs) (c : E) (zs : List E) (os : List (List Opening))
-    (R : List (Digest × ℕ × ℕ)) :
+    (R : List (Digest256 × ℕ × ℕ)) :
     Tables.runT (VerifierProgram.sampleChallenges (m + 1)) ⟨s, some c, zs, os, R⟩ =
       some (c :: (s.squeezeN m).1, ⟨(s.squeezeN m).2, none, zs, os, R⟩) := by
   simp only [VerifierProgram.sampleChallenges, prog_bind_eq, Tables.runT_bind]
@@ -88,83 +89,23 @@ theorem squeezeN_length : ∀ (n : ℕ) (s : Fs), (s.squeezeN n).1.length = n
 theorem fs_eta {s : Fs} (h : s.pend = []) : s = ⟨s.cap, []⟩ := by
   cases s; simp only at h; simp [h]
 
-/-- The seed's sponge is carried. -/
-theorem seedFs_carries (seed pi : Digest) : ∃ sp, (seedFs seed pi).Carries sp :=
-  ⟨⟨keccakF1600 (seedInput seed pi), [], none⟩, rfl, rfl, rfl⟩
-
-/-- The push side's total of the memory's log `m` and the heights `hs`. -/
-def pushTot (m : ℕ) (hs : List ℕ) : ℕ := ((List.range 54).map fun b ↦ 2 ^ pushKappa m hs b).sum
-
-theorem heights_length6 (rowsN : List ℕ) (h : rowsN.length = 6) :
-    (Tables.tableHeightsOf rowsN).length = 6 := by
-  simp [Tables.tableHeightsOf, h, tableLogFloors]
-
-theorem colKappa_list : (List.range Tables.nCommittedCols).map
-    (fun c ↦ (Tables.colKappaSrc c, Tables.colKappaAdj c)) =
-    List.replicate 3 (1, 0) ++ [(0, 19), (7, 6)] ++ List.replicate 13 (2, 0) ++
-      List.replicate 13 (3, 0) ++ List.replicate 7 (4, 0) ++ List.replicate 14 (5, 0) ++
-      List.replicate 14 (6, 0) ++ List.replicate 28 (7, 0) := by decide
-
-/-- **The stack's total**, column by column. -/
-theorem stackTotal_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
-    Tables.stackTotal (columnKappas lm 19 [h0, h1, h2, h3, h4, h5]) =
-      3 * 2 ^ lm + 2 ^ 19 + 64 * 2 ^ h5 + 13 * 2 ^ h0 + 13 * 2 ^ h1 + 7 * 2 ^ h2 +
-        14 * 2 ^ h3 + 14 * 2 ^ h4 + 28 * 2 ^ h5 := by
-  unfold Tables.stackTotal
-  rw [Tables.committedKappas_columnKappas lm _ rfl]
-  have e : (List.range Tables.nCommittedCols).map (fun c ↦
-      ([0, lm, h0, h1, h2, h3, h4, h5].getD (Tables.colKappaSrc c) 0 + Tables.colKappaAdj c)) =
-      ((List.range Tables.nCommittedCols).map
-        (fun c ↦ (Tables.colKappaSrc c, Tables.colKappaAdj c))).map
-        (fun p ↦ [0, lm, h0, h1, h2, h3, h4, h5].getD p.1 0 + p.2) := by
-    rw [List.map_map]; rfl
-  rw [e, colKappa_list]
-  simp only [List.map_append, List.map_replicate, List.sum_append, List.sum_replicate,
-    List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, List.getD_cons_succ,
-    List.getD_cons_zero, smul_eq_mul, Nat.add_zero, pow_add]
-  ring
-
-/-- **The push side's total**, block by block. -/
-theorem pushTot_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
-    pushTot lm [h0, h1, h2, h3, h4, h5] =
-      1 + 2 ^ lm + 2 ^ 19 + 5 * 2 ^ h0 + 5 * 2 ^ h1 + 3 * 2 ^ h2 + 5 * 2 ^ h3 + 5 * 2 ^ h4 +
-        28 * 2 ^ h5 := by
-  unfold pushTot
-  rw [show (List.range 54).map (fun b ↦ 2 ^ pushKappa lm [h0, h1, h2, h3, h4, h5] b) =
-    ((List.range 54).map (pushKappa lm [h0, h1, h2, h3, h4, h5])).map (2 ^ ·) from
-    (List.map_map ..).symm, pushKappas_eq]
-  simp only [List.map_append, List.map_replicate, List.sum_append, List.sum_replicate,
-    List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, smul_eq_mul]
-  ring
-
-/-- **The push side fits the stack**: its total is at most the stack's plus one. -/
-theorem pushTot_le_stack (lm : ℕ) {hs : List ℕ} (hl : hs.length = 6) :
-    pushTot lm hs ≤ Tables.stackTotal (columnKappas lm 19 hs) + 1 := by
-  match hs, hl with
-  | [h0, h1, h2, h3, h4, h5], _ =>
-    rw [pushTot_eq, stackTotal_eq]
-    omega
-
-theorem pushTot_ge (lm : ℕ) {hs : List ℕ} (hl : hs.length = 6) :
-    2 ^ lm + 2 ^ 19 + 1 ≤ pushTot lm hs := by
-  match hs, hl with
-  | [h0, h1, h2, h3, h4, h5], _ =>
-    rw [pushTot_eq]
-    omega
+/-- The iv's sponge is carried. -/
+theorem seedFs_carries (iv pi : Digest256) : ∃ sp, (seedFs iv pi).Carries sp :=
+  ⟨⟨keccakF1600 (seedInput iv pi), [], none⟩, rfl, rfl, rfl⟩
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-! ## The carried sponges -/
 
 theorem c1 : ∃ sp, S.s1.Carries sp := Tables.RunsTo.carries S.runS (seedFs_carries _ _)
 
-/-- **The announced sizes' run absorbs their words**: the sponge after it is the seed's with the
+/-- **The announced sizes' run absorbs their words**: the sponge after it is the IV's with the
 eight words absorbed. -/
-theorem s1_eq : S.s1 = (seedFs seed (Node.statementDigest seed c.statement)).absorbAll
+theorem s1_eq : S.s1 = (seedFs iv (Node.statementDigest iv c.statement)).absorbAll
     (sizeWords S.logMem S.rowsN S.rate) dsObserve := by
-  obtain ⟨sp, hsp⟩ := seedFs_carries seed (Node.statementDigest seed c.statement)
+  obtain ⟨sp, hsp⟩ := seedFs_carries iv (Node.statementDigest iv c.statement)
   have h := Tables.RunsTo.toT S.runS hsp []
   rw [List.append_nil] at h
   generalize hp : readAnnouncedSizes bytecode = p at h

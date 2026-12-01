@@ -1,6 +1,6 @@
 module
 
-public import FORS.Scheme
+public import FORS.Scheme.RandomOracle
 public import VCVio.OracleComp.QueryTracking.QueryBound
 
 @[expose] public section
