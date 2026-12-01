@@ -78,7 +78,7 @@ IReadOnlyList<SignatureClaim> xmssClaims = received.GetXmssClaims();
 
 ## Build and test
 
-Needs the .NET 10 SDK and Rust (and the Lean toolchain: see [Build and test](../README.md#build-and-test)). From the repository root:
+Needs the .NET 10 SDK and Rust. From the repository root:
 
 ```sh
 dotnet test bindings/dotnet/Ethereum.LeanPq.slnx

@@ -12,7 +12,7 @@ isa.workspace = true
 verifier.workspace = true
 keccak256.workspace = true
 fiat_shamir_prover.workspace = true
-zkdsl.workspace = true
+zkdsl_compiler.workspace = true
 claims.workspace = true
 lean_xmss.workspace = true
 lean_sphincs.workspace = true
@@ -27,9 +27,6 @@ tracing.workspace = true
 [features]
 # `signers_cache`: cached benchmark signers, for tests and the CLI.
 signers-cache = ["dep:rand"]
-
-[build-dependencies]
-keccak256.workspace = true
 
 [dev-dependencies]
 rand.workspace = true

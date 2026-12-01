@@ -52,7 +52,7 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git", features = ["exp
 
 ## Build and test
 
-Needs Rust, and for the guest the bindings prove with, the Lean toolchain ([elan](https://github.com/leanprover/elan)) and python3: building `aggregation` compiles it with the Lean back end, unless `LEANVM_GUEST_ARTIFACT` names a compiled guest (see the repository's `AGENTS.md`).
+Needs Rust.
 
 | Binding | Command, from the repository root |
 | --- | --- |

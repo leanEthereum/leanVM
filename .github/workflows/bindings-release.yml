@@ -16,21 +16,13 @@ env:
     3.12
     3.13
     3.14
-  # The compiled guest, downloaded from the `guest-artifact` job by every job that builds `aggregation`.
-  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/lean_ethereum.compiled
 
 permissions:
   contents: read
 
 jobs:
-  # The compiled guest (guest-artifact.yml), written once from the tagged tree and handed to every job that builds
-  # the bindings, which build `aggregation` (`LEANVM_GUEST_ARTIFACT`) and then run no Lean; the sdist carries it.
-  guest-artifact:
-    uses: ./.github/workflows/guest-artifact.yml
-
   # Wheels for glibc Linux (manylinux2014), macOS and Windows.
   build:
-    needs: guest-artifact
     name: ${{ matrix.platform.runner }} / ${{ matrix.platform.target }}
     runs-on: ${{ matrix.platform.runner }}
     strategy:
@@ -48,10 +40,6 @@ jobs:
             target: x64
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: guest-artifact
-          path: guests
       - name: Stage Python license notices
         shell: bash
         run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
@@ -71,8 +59,6 @@ jobs:
           working-directory: bindings/python
           # --find-interpreter finds the Pythons inside the manylinux container, not the runner's.
           manylinux: auto
-          # The container mounts the workspace at the same path but passes on only some variables.
-          docker-options: -e LEANVM_GUEST_ARTIFACT
       - name: Check wheel licenses
         shell: bash
         run: python bindings/scripts/check-package-licenses.py dist/*.whl
@@ -86,7 +72,6 @@ jobs:
 
   # musllinux wheels for Alpine and other musl distros, which would otherwise build the sdist.
   musllinux:
-    needs: guest-artifact
     name: musllinux / ${{ matrix.platform.target }}
     runs-on: ${{ matrix.platform.runner }}
     strategy:
@@ -99,10 +84,6 @@ jobs:
             target: aarch64
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: guest-artifact
-          path: guests
       - name: Stage Python license notices
         run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
       - name: Use the CPU tiers' rustc wrapper
@@ -118,8 +99,6 @@ jobs:
           args: --release --out ../../dist --find-interpreter
           working-directory: bindings/python
           manylinux: musllinux_1_2
-          # As in `build`.
-          docker-options: -e LEANVM_GUEST_ARTIFACT
       - name: Check wheel licenses
         run: python3 bindings/scripts/check-package-licenses.py dist/*.whl
       - name: Check the CPU tiers are built in
@@ -132,15 +111,10 @@ jobs:
 
   # The source distribution pip builds where no wheel fits.
   sdist:
-    needs: guest-artifact
     name: sdist
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: guest-artifact
-          path: guests
       - name: Stage Python license notices
         run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
       - name: Build sdist
@@ -153,12 +127,11 @@ jobs:
         run: sh bindings/python/scripts/complete-sdist.sh dist/py_lean_pq-*.tar.gz
       - name: Check source distribution licenses
         run: python3 bindings/scripts/check-package-licenses.py dist/py_lean_pq-*.tar.gz
-      # pip builds it from source, as on a platform with no wheel: with the guest the sdist carries, not
-      # LEANVM_GUEST_ARTIFACT's.
+      # pip builds it from source, as on a platform with no wheel.
       - name: Install the sdist
         run: |
           python3 -m venv "$RUNNER_TEMP/sdist"
-          env -u LEANVM_GUEST_ARTIFACT "$RUNNER_TEMP/sdist/bin/pip" install dist/py_lean_pq-*.tar.gz
+          "$RUNNER_TEMP/sdist/bin/pip" install dist/py_lean_pq-*.tar.gz
           "$RUNNER_TEMP/sdist/bin/python" -c "import py_lean_pq"
       - uses: actions/upload-artifact@v4
         with:
@@ -236,7 +209,6 @@ jobs:
   # Static native bridge per bundled Zig target; directory names match build.zig. The Go module
   # bundles the same archives.
   zig-native:
-    needs: guest-artifact
     name: Zig native / ${{ matrix.platform.bundle_dir }}
     runs-on: ${{ matrix.platform.runner }}
     strategy:
@@ -261,10 +233,6 @@ jobs:
             bundle_dir: x86_64-windows-gnu
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: guest-artifact
-          path: guests
       # llvm-tools strips the LLVM bitcode Go refuses from the archive.
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
@@ -558,7 +526,6 @@ jobs:
   # One Node.js addon per napi target (bindings/node/package.json `napi.targets`). The version is
   # stamped before building because the generated loader (index.js) bakes it in.
   node-build:
-    needs: guest-artifact
     name: Node.js build / ${{ matrix.platform.target }}
     runs-on: ${{ matrix.platform.runner }}
     strategy:
@@ -593,10 +560,6 @@ jobs:
             build_args: --cross-compile
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: guest-artifact
-          path: guests
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v5
@@ -842,7 +805,6 @@ jobs:
   # also runs a consumer against a jar bundling just its own library, so every library is loaded on
   # its own platform before anything is published.
   java-native:
-    needs: guest-artifact
     name: Java native / ${{ matrix.platform.name }}
     runs-on: ${{ matrix.platform.runner }}
     defaults:
@@ -867,10 +829,6 @@ jobs:
             rust_targets: x86_64-pc-windows-gnu
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: guest-artifact
-          path: guests
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - name: Add Rust target support
         run: rustup target add ${{ matrix.platform.rust_targets }}

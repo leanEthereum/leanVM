@@ -23,7 +23,7 @@ Everything else exists once, leaves first:
 | `keccak256` | Keccak-256 and its multi-way permutation |
 | `fiat_shamir_prover` | the prover's transcript, for both trees |
 | `isa` | the instruction set, `Program`, the `Prover` trait |
-| `zkdsl` | the disassembler; `zkDSL.md` is the language's reference; its tests run the Lean-compiled test programs on the stable prover |
+| `zkdsl_compiler` | zkDSL to ISA (`zkDSL.md`); its tests run the stable prover |
 | `lean_xmss`, `lean_sphincs`, `lean_vrf` | the signature schemes and the VRF tree |
 | `allocator`, `bench_harness` | jemalloc and the benchmark harness; never linked by a shared crate |
 | `lean_da` | Reed-Solomon blob encoding, commitments, membership vectors |
@@ -31,7 +31,7 @@ Everything else exists once, leaves first:
 | `aggregation` | recursive aggregation, generic over the prover |
 | `lean_vm` | the public API, the only crate a user imports |
 
-- `guests/lean_ethereum.py`: the guest, in zkDSL (`crates/zkdsl/zkDSL.md`). `guests/lean_ethereum.compiled`, the compiled guest, is not committed.
+- `guests/lean_ethereum.py`: the guest, in zkDSL.
 - `bench/`: the benchmark CLI, `leanvm-bench`.
 - `bindings/`: language bindings of the schemes and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
 - `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `10`, annexes `a` (ring switching), `b` (PCS), `c` (Keccak GKR), `d` (NTT). Run `make-drafts.sh` after adding, renaming or renumbering a section.
@@ -52,8 +52,8 @@ Rules:
 - **Anything that breaks old proofs or signatures**: `PROTOCOL_VERSION` ("Versions").
 - **A protocol change**: both prover trees, the three verifiers, `formal/`. An optimization: experimental alone.
 - **Rust that `formal/` transcribes** (the verifier, the guest, the schemes' hash inputs, the executor (both trees' `cpu/execute.rs`, in `formal/Statement/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Statement/LeanVmGuestProver.lean`'s `honestPushes`), the wire encoding in `formal/lean_vm/LeanVM/Wire/Encoding.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
-- **The guest** (`guests/lean_ethereum.py`) or **the zkDSL's front end** (`formal/lean_vm/LeanVM/Frontend/`): `formal/lean_vm/scripts/regen-guest.sh`, which writes every derived file, and the proofs "Changing the spec" in `formal/AGENTS.md` lists.
-- **A new test program** (`crates/zkdsl/tests/programs/*.py` with its public input and streams, `tests/vm/*.py`, `tests/fixes/*.py`, `crates/aggregation/snippets/*.py`; listed by `formal/lean_vm/tests/LeanVMTests/Programs/Sources.lean`): its compilation and inputs (`crates/zkdsl/tests/compiled/<name>.txt`, `.inputs`, or `crates/aggregation/snippets/<name>.txt`), written by `formal/lean_vm/scripts/regen-guest.sh` (`lake exe guest-backend export programs|snippets`); the counts in `tests/LeanVMTests/Programs/Run.lean`.
+- **The zkDSL compiler's accepted language or output**: its Lean front end, `formal/lean_vm/LeanVM/Guest/Source.lean` and `Expand.lean`. If the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
+- **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Expand.lean`.
 - **The layout** (`placements_of`, the schema): both provers and all three verifiers (`crates/verifier`'s `layout.rs`). `col_kappas` stays derived from `col_kappa_sources`.
 - **A rename in the leanVM document**: both provers, `crates/verifier`, the Lean verifier and the guest.
 - **An experimental crate's manifest, a new one, or `keccak256`'s or `fiat_shamir_prover`'s manifest**: `crates/experimental_tiers/generate.sh`, then run it.
@@ -78,7 +78,7 @@ cargo machete --with-metadata     # unused dependencies
 ```
 
 - Run anything touching the VM in `--release`.
-- One test binary per crate: a new `zkdsl` integration test is a module of `tests/suite/main.rs`.
+- One test binary per crate: a new `zkdsl_compiler` integration test is a module of `tests/suite/main.rs`.
 - `aggregate_two_to_one` is the fast end-to-end check.
 - The CPU tiers: `RUSTFLAGS="-C target-cpu=haswell" RUSTC_WRAPPER=$PWD/scripts/tier-rustc cargo test --release -p leanvm-bench --test identical_proofs` checks each tier this machine runs against stable (`target-cpu=generic` on aarch64).
 - Slow checks are `#[ignore]`d, run with `-- --ignored --nocapture`: `print_whir_query_counts`, `print_whir_query_table`, `encoding_grinding_bits`.
@@ -92,7 +92,7 @@ RUSTFLAGS="-C target-cpu=znver4" \
   cargo check --release --workspace --exclude leanvm-bench --exclude allocator --target x86_64-unknown-linux-gnu
 ```
 
-Use `RUSTFLAGS`, not `CARGO_TARGET_*_RUSTFLAGS`, which would merge with `target-cpu=native`. A `compile_error!` in the arm confirms it is reached. The guest is compiled by Lean on the host, as for any build.
+Use `RUSTFLAGS`, not `CARGO_TARGET_*_RUSTFLAGS`, which would merge with `target-cpu=native`. A `compile_error!` in the arm confirms it is reached.
 
 ## Benchmarking
 
@@ -143,13 +143,12 @@ The Rust verifier:
 The guest:
 
 - Hints are untrusted: every hinted value must be pinned by a constraint.
-- It verifies proofs of itself, so it is compiled to a fixed point on its own size, by the verified compiler written in Lean (`formal/lean_vm/LeanVM/Compiler`; the core IR and its semantics in `formal/lean_vm/LeanVM/Core`, the zkDSL's front end, which expands the guest to it, in `formal/lean_vm/LeanVM/Frontend`; its proofs about the guest in `formal/lean_vm/LeanVM/Guest/Compiled`).
-- Its output, `guests/lean_ethereum.compiled`, is not committed: `crates/aggregation/build.rs` writes it with `formal/lean_vm/scripts/guest-artifact` when the guest, its placeholders or the compiler changed, so building `aggregation` needs elan unless `LEANVM_GUEST_ARTIFACT` names an artefact that script wrote from the same tree. `unified_guest` refuses one not compiled from the guest's source and the current placeholders at its own size.
+- It verifies proofs of itself: `unified_guest` compiles it to a fixed point on its own size.
 - The stacked-bytecode claim is not verified in-circuit. Each node batches its children's, and `AggregateProof::verify` discharges the root's.
 - It accepts exactly what the native verifier does: every stack from `2^min_execution_stacked_log(kbc)` to `2^MAX_STACKED_LOG`, at every rate. One opening arm per size, the rate dispatched inside, so a rate's shape goes in a helper specialized on it.
 - Every verifier rotates the opening's terminal point left by `INITIAL_FOLDING_FACTOR` before evaluating the basis (`whir::commit` documents the layout). Every other read of the point stays in round order.
 - A failed `assert` names the function and line. Equality checks can report a write-once conflict (`had 0:0` can mean a cell was read before it was written); exponent range checks can report an invalid pointer at `DEREF`.
-- Guests are single-file. The parser skips `from snark_lib import *`.
+- Guests are single-file. The compiler skips `from snark_lib import *`.
 
 ## Performance conventions (experimental tree, native verifier)
 
@@ -182,4 +181,4 @@ The guest:
 | `KECCAK_N_LOG`, `KECCAK_DEPTH` | keccak_gkr batch size, rounds between committed states |
 | `PCS_LOG_N`, `PCS_LOG_INV_RATE`, `PCS_POINT_CLAIMS`, `PCS_RING_CLAIMS` | PCS throughput bench: size, rate, claims |
 | `WHIR_NUM_VARS`, `WHIR_LOG_INV_RATE` | `print_whir_query_counts`'s shape |
-| `DBG_PROF{,_DUMP}`, `DBG_DISASM`, `DBG_PLACEHOLDERS` | guest-cycle attribution |
+| `DBG_PROF{,_DUMP}`, `DBG_LOOPS`, `DBG_DISASM`, `DBG_LOWER`, `DBG_PLACEHOLDERS` | compiler and guest-cycle attribution |

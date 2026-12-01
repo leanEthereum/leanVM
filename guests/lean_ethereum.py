@@ -1,5 +1,5 @@
 # The recursive aggregation guest: zkDSL, not runnable Python (see
-# crates/zkdsl/zkDSL.md). One node of an aggregation tree verifies raw leanXMSS
+# crates/zkdsl_compiler/zkDSL.md). One node of an aggregation tree verifies raw leanXMSS
 # and leanSPHINCS signatures and sub-proofs OF THIS SAME BYTECODE, and publishes the
 # statement digest binding its signature claims and at most one LeanDA root: that of a
 # blob matrix it checks directly, or one of its children's, passed on.
