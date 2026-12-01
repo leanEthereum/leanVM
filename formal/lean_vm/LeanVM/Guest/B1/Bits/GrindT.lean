@@ -13,7 +13,7 @@ import LeanVM.Guest.StmtsAppend
 /-!
 # `grind_check`'s body (TRIAGE #21)
 
-`grind_check(word, tabs, nbits)` (`LeanVM/Guest/Program/BitsLogsAndTheExponent.lean`, G below), `@inline`,
+`grind_check(word, tabs, nbits)` (`guests/lean_ethereum.py`, G below), `@inline`,
 hints the lane `word`'s low limb from bit `nbits` on as `n_win` windows in the exponent, `W = n_win
 - 1` of `WIN_TAB_BITS = 11` bits and a top one of `gcTop b` bits, range checks each
 (`assert_window`, a range check against `g^(2^w - 1)`, `wBound w`), reads each window's pattern

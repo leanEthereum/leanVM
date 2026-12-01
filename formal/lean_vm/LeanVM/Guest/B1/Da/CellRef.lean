@@ -15,7 +15,7 @@ import LeanVM.Guest.Data.Consts
 /-!
 # `da_verify_cell`, from its source
 
-`cellRef` is `da_verify_cell(lvals)` of `LeanVM/Guest/Program/LeanDa.lean` read line by line
+`cellRef` is `da_verify_cell(lvals)` of `guests/lean_ethereum.py` read line by line
 (`LeanVM.Guest.Ref.Lang`): the hinted symbols are the names `sym e`; the loop's reads of the
 weights are commands and its arithmetic the returned term `dotTm`; `keccak_cells(sym, st)` into the
 two cells of `st` is `sponge`. `cellRef_sat` is what its commands give, `cellRef_honest` its

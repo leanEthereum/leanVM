@@ -19,7 +19,7 @@ import LeanVM.Guest.StmtsAppend
 /-!
 # `exponent_tables`
 
-`exponent_tables()` (`LeanVM/Guest/Program/BitsLogsAndTheExponent.lean`) fills a fresh `HeapBuf(236 + 2^11)` with constants the
+`exponent_tables()` (`lean_ethereum.py`) fills a fresh `HeapBuf(236 + 2^11)` with constants the
 compiler folds: `expTabN` pairs `const`, `load`, the squares `0 .. 33` first, then the rank keys and
 the groups' sides `178 .. 235`, then the nibble shares `34 .. 177`, then the bit windows
 `236 + n` (`etOff`). The first `236` words (`etWordsN`, by offset) are the honest values in `K`,

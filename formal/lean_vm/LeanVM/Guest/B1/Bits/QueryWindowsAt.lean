@@ -17,7 +17,7 @@ import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
 import LeanVM.Guest.StmtsAppend
 
 /-!
-# `decode_query_windows`, placed (`LeanVM/Guest/Program/`)
+# `decode_query_windows`, placed (`guests/lean_ethereum.py`)
 
 **The form**: at every frame pointer
 `fp`, for arguments whose loads lie in the caller's words (`QwRegs`: `positions` and `win_ptrs`

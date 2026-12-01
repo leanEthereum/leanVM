@@ -25,9 +25,9 @@ public import LeanVM.Guest.B1.Sig.Frame
 /-!
 # The signature verifiers' interface
 
-`verify_lean_xmss(signer, tags)` (`LeanVM/Guest/Program/`, inline in `main`'s raw-leanXMSS loop
+`verify_lean_xmss(signer, tags)` (`lean_ethereum.py`, inline in `main`'s raw-leanXMSS loop
 `main_loop2`, `Fn.«main_loop2».core`, as its statements `xSeg`) and
-`verify_sig_lean_sphincs(signer, byte_bits)` (`LeanVM/Guest/Program/`,
+`verify_sig_lean_sphincs(signer, byte_bits)` (`lean_ethereum.py`,
 `Fn.«verify_sig_lean_sphincs».core`) check one signature of the claim at `signer`: four cells, the key
 (leanXMSS: its root and parameter; leanSPHINCS: `PK.seed` and `PK.root`), then the message's two
 halves, the low first. `verify_lean_xmss` calls nothing (every helper is `@inline`
@@ -115,7 +115,7 @@ def SphincsOut (rd : Reader) (p : E) (sig : Sphincs.Signature) : Prop :=
 
 /-! ## Preconditions -/
 
-/-- **The byte table** `main` writes (`LeanVM/Guest/Program/`): `byte_bits[g^v] = v` for every
+/-- **The byte table** `main` writes (`lean_ethereum.py`): `byte_bits[g^v] = v` for every
 byte `v`, the word whose bits spell `v`. -/
 def ByteBits (rd : Reader) (bb : E) : Prop := ∀ v < 256, LoadHolds rd bb v (word v 0)
 

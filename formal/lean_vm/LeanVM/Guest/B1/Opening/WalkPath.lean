@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Opening.QueriesCap
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
 
 /-!
-# `walk_path`, soundly (`LeanVM/Guest/Program/`)
+# `walk_path`, soundly (lean_ethereum.py)
 
 `walk_path(n0, n1, wins, cap, flags, path_depth)`, inline (`oqWalkT`): the siblings hinted
 (`merkle_children`, two cells a level), the windows of the position at `wins` dispatched a window at

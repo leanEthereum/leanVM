@@ -80,7 +80,7 @@ theorem rcDir_sound {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List Atom}
   obtain ⟨e, e', he, he', hx, hk⟩ := rc_sound hm ⟨h1, h2, h3⟩
   exact ⟨e, hx, he, e', he', by rw [hk, ← pow_succ]⟩
 
-/-- `lx_tags` (`LeanVM/Guest/Program/AggregationNode.lean`): the `LX_N_TAGS = 51` constants `.n 318 ..< .n 369`,
+/-- `lx_tags` (lean_ethereum.py): the `LX_N_TAGS = 51` constants `.n 318 ..< .n 369`,
 the carried chain indices, passed whole to `main_loop2` after its four parameters. -/
 def lxTagsV : List V := (List.range 51).map fun j => .n ((val% «main» "lx_tags[0]") + j)
 

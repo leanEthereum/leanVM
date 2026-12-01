@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Common.Basic
 /-!
 # Multilinear primitives: meanings (TRIAGE G #25-29)
 
-For each function of the guest (`LeanVM/Guest/Program/`, G below) its meaning
+For each function of the guest (`lean_ethereum.py`, G below) its meaning
 on its argument and return words, and `…_Spec`, the statement that its core IR relation is that
 meaning (proved as `…_holds`). The inline helpers `eqtree`, `eqtree_frame`
  have no core function of their own; their expansions are templates (`eqtreeT` in

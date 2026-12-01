@@ -33,7 +33,7 @@ open LeanVM.Protocol.Verifier
 /-! ## Cells -/
 
 /-- **`sp_wots`'s chain step on cells**: step `s` of chain `i` on `x`, the first cell of the hash
-of `pp`, `a0`, `a1 + spStepC i s` and `x` (`walk`, `LeanVM/Guest/Program/WotsC.lean`). -/
+of `pp`, `a0`, `a1 + spStepC i s` and `x` (`walk`, `lean_ethereum.py`). -/
 def spStepCell (pp a0 a1 : E) (i s : Nat) (x : E) : E :=
   (hcell [pp, a0, a1 + lit (spStepC i s), x]).1
 

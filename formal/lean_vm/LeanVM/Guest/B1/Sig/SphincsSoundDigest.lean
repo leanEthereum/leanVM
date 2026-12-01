@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsSoundDigest
 
-  The message digest of `verify_sig_lean_sphincs` (`LeanVM/Guest/Program/`)
+  The message digest of `verify_sig_lean_sphincs` (`lean_ethereum.py`)
   is sound: `H_msg`'s two calls hash `R | PK.seed | PK.root | M | BE_32(i)`, `M` the claim's two
   message cells, and whatever bits are hinted, they are the digest's, each field's values theirs.
 -/

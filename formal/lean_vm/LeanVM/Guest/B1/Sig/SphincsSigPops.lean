@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsSigPops
 
-  The witness-stream entries `verify_sig_lean_sphincs` (`LeanVM/Guest/Program/LeanSphincs.lean`) pops, its three `sp_wots` calls' spliced in, are the honest hint generator's pushes for the signature (`Hints.sphincsHints`), stream by stream.
+  The witness-stream entries `verify_sig_lean_sphincs` (`lean_ethereum.py`) pops, its three `sp_wots` calls' spliced in, are the honest hint generator's pushes for the signature (`Hints.sphincsHints`), stream by stream.
 -/
 
 module

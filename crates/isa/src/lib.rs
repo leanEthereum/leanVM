@@ -51,7 +51,7 @@ impl CompiledProgram {
         }
     }
 
-    /// Where `pc` came from: `"verify_sub (formal/lean_vm/LeanVM/Guest/Program/LeanXmss.lean:42)"` when the compiler
+    /// Where `pc` came from: `"verify_sub (guests/lean_ethereum.py:2204)"` when the compiler
     /// left a file and line for it, `"main (line 5)"` for a line in no file, the function name alone otherwise (a
     /// hand-assembled program, or padding). A run-time failure reports it.
     pub fn site_at(&self, pc: u32) -> String {

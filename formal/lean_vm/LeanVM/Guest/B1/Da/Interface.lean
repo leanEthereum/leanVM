@@ -17,7 +17,7 @@ import LeanVM.Guest.B1.Common.Find
 /-!
 # LeanDA: meanings
 
-For each function of the guest (`LeanVM/Guest/Program/`, G
+For each function of the guest (`guests/lean_ethereum.py`, G
 below) its meaning on its argument and return words, and `…_sound_Spec`: its core
 IR relation (`coreProgram.Rel`) gives the meaning. A `…_Spec` is a definition (a `Prop`); its
 proof is the theorem `…_holds` of the family's modules. The functions building the dual codeword

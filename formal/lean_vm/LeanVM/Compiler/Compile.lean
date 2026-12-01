@@ -14,11 +14,11 @@ public import LeanVM.Compiler.Hoist
 /-!
 # The compiler
 
-`compileTraced` is the back end of the Rust compiler's `compile` (`crates/zkdsl_compiler/src/lib.rs` at leanVM `6363526c0`) as four functions, from the traced core functions a program elaborates to (`Dsl.Program.traced`, its allocation trace with it):
+`compileTraced` is the back end of the Rust compiler's `compile` (`crates/zkdsl_compiler/src/lib.rs` at leanVM `6363526c0`) as four functions, from the traced core functions a program expands to (`Frontend.Expand.expandAll`, its allocation trace with it):
 
     List TracedFn ─withConstTable→ List TracedFn ─placeProgram→ List PFn ─emitFn→ List Lowered, jump table slots ─hoistFn→ List Lowered ─assemble→ Assembled
 
-`lowerProgram` checks the loop helpers' constant parameters (`ConstsOk`) before it places the program. `cli/GuestBackend.lean` runs it compiled on the elaborated guest and compares the result with `Statement/Data/`, instruction for instruction. `hoistFn` moves hints only (`Compiler.Hoist`): the code `lowerProgram` gives, the one the soundness and completeness theorems are about, is the code assembled (`compileTraced_code`), with the hints in the order of the core memory model. The witness streams' names are checked last (`checkStreams`), then every frame offset of the assembled code is checked below `2^28`, the executor's decoding bound (`checkCode`).
+`lowerProgram` checks the loop helpers' constant parameters (`ConstsOk`) before it places the program. `cli/GuestBackend.lean` runs it compiled on the expanded guest and compares the result with `Statement/Data/`, instruction for instruction. `hoistFn` moves hints only (`Compiler.Hoist`): the code `lowerProgram` gives, the one the soundness and completeness theorems are about, is the code assembled (`compileTraced_code`), with the hints in the order of the core memory model. The witness streams' names are checked last (`checkStreams`), then every frame offset of the assembled code is checked below `2^28`, the executor's decoding bound (`checkCode`).
 -/
 
 namespace LeanVM.Compiler

@@ -17,17 +17,17 @@ A function's precondition names tuples of its frame cells in relations by tag:
 * `0`: the exponent table (`B1.ExpTables`) at the tuple's one word (`verify_sub`, `main_loop4`);
 * `1`: the two words differ (a loop's `x ≠ N`);
 * `oqTag kind odd pd = walkTag kind odd pd 0`: the windows `opening_queries`' inline walk
-  dispatches on, at path depth `pd` (`LeanVM/Guest/Program/`): `kind` `0` `WinWalkP` on `[t, x, N]` (a
+  dispatches on, at path depth `pd` (`lean_ethereum.py`): `kind` `0` `WinWalkP` on `[t, x, N]` (a
   deeper loop), `1` `WinWalk2P` on `[t, x, N]` (a level-0 loop), `2` `WinWalkP` from `1` on
   `[t, N]` (a deeper specialization's window pointers and iteration count), `3` `OqStartP` for
   `odd` on `[t, N, odd_g]` (a level-0 specialization, which assumes both `odd`'s);
   `tagOdd = walkTag 0 1 0 0`: `odd_g ∈ {1, g}` on `[odd_g]`.
 
 * `tagTabs = 2^21`: `WinTabs` on `[tabs]`, the window table `open_stacked__L{m}` takes as an
-  argument (`LeanVM/Guest/Program/`), which its decodes and grinds read.
+  argument (`lean_ethereum.py`), which its decodes and grinds read.
 
 * `lqTag n odd base d cd`, from `2^21`: `OqMainWins` on `[win_ptrs]` at `n_iters_g = g^n`, the
-  windows `level_queries` hands `opening_queries` (`LeanVM/Guest/Program/`, `level_queries`), which
+  windows `level_queries` hands `opening_queries` (`lean_ethereum.py`, `level_queries`), which
   `open_stacked` assumes at the rate's arm of its dispatch (below `2^26`).
 
 `walkSem t` is the relation of a walk tag `2 ≤ t < 2^21`, decoded by `walkKind`, `walkOdd`, `walkD`

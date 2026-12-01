@@ -18,7 +18,7 @@ import LeanVM.Guest.Data.Consts
 /-!
 # The Keccak GKR reduction: the interface
 
-`verify_keccak` (`LeanVM/Guest/Program/`, G
+`verify_keccak` (`guests/lean_ethereum.py`, G
 below) runs the specification's `verifyKeccak`, then permutes the last four slices
 waiting, the full queue the next grind's nonce finds (`absorb`). Its callees:
 

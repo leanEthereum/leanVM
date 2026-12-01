@@ -15,7 +15,7 @@ import LeanVM.Guest.KernelRfl
 /-!
 # `batch_sumcheck`
 
-`batch_sumcheck(fs0..fs4, msgs, running, point, tabs, 23)` (`LeanVM/Guest/Program/MultilinearPrimitives.lean`) copies the
+`batch_sumcheck(fs0..fs4, msgs, running, point, tabs, 23)` (`guests/lean_ethereum.py`) copies the
 carried capacity, then per round `j` reads `g(1)`, `g(∞)` at `msgs[2j]`, `msgs[2j + 1]`, absorbs
 them, squeezes the challenge (`fs_grind_squeeze` at zero bits: one permutation, its cell `0`),
 stores it at `point[j]` and folds the degree-two round; it returns the last capacity and claim.

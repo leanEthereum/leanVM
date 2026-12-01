@@ -17,7 +17,7 @@ import LeanVM.Guest.StmtsAppend
 # The templates of `opening_queries`
 
 `opening_queries(cap, flags, lam_inv, coefs, hs, positions, query_win_ptrs, n_iters_g, odd_g)`
-(`LeanVM/Guest/Program/StackedWhirOpening.lean`) has a specialization per level shape (`Oq`), the cap and flags offset
+(`guests/lean_ethereum.py`) has a specialization per level shape (`Oq`), the cap and flags offset
 by the caller to the cap's leaves, the odd first query of level 0 dispatched on `odd_g` at runtime.
 One query (`opening_query`, inline, with `walk_path` and `novel_eval`) from its first value `b`, at
 the point `x`, is `oqQueryT`:
@@ -191,7 +191,7 @@ def oqLeafT (s : Oq) (b pr kL : ℕ) : List Stmt :=
 /-! ## The path (`walk_path`, inline) -/
 
 /-- The path's windows: six levels each from the bottom, the last the remainder
-(`walk_path`, `LeanVM/Guest/Program/`, `walk_path`). -/
+(`walk_path`, lean_ethereum.py, `walk_path`). -/
 def oqNpw (s : Oq) : ℕ := (s.pd + 5) / 6
 
 /-- Window `i`'s levels. -/

@@ -15,7 +15,7 @@ import LeanVM.Guest.StmtsAppend
 # The templates of `open_stacked`'s helpers
 
 Each is the body of a specialization at its compile-time constants, value by value as the
-expansion numbers it (`LeanVM/Guest/Program/`):
+expansion numbers it (`lean_ethereum.py`):
 
 * `lpBody d cd loop`: `level_positions(word0, fs0..fs4, positions, win_ptrs, tabs, squeezes_g)`
   of a level of tree depth `d` and cap depth `cd`, the squeezes runtime: the first word decoded,

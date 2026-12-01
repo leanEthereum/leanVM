@@ -10,7 +10,7 @@ Fiat-Shamir transcript draws `λ`, whose powers weigh the claims, then a sumchec
 combination to one point. It is written once over any permutation (`batchWith`): `batch` runs it
 over Keccak-f[1600], `BatchingSound` (`LeanVmGuest.lean`) over the model's `π`.
 
-Transcribed from `aggregate_claims` (`formal/lean_vm/LeanVM/Guest/Program/`) and `aggregate_deferred_claims`
+Transcribed from `aggregate_claims` (`guests/lean_ethereum.py`) and `aggregate_deferred_claims`
 (`crates/aggregation/src/deferred.rs`).
 -/
 

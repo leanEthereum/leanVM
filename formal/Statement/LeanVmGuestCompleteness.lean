@@ -9,8 +9,8 @@ public import Statement.LeanVmGuestProver
 The guest program's completeness on the nodes within the deployed limits (`DeployedLimits`) whose
 children the verifier accepts, unless a child's proof exhibits a Keccak-256 collision in its Merkle
 openings (`OpeningsCollide`), its execution made from the statement and the witness
-(`GuestExecutionComplete`). The soundness side is `LeanVmGuest.lean`. `Guest/Program/` is
-`formal/lean_vm/LeanVM/Guest/Program/` and `aggregation/<module>.rs` is
+(`GuestExecutionComplete`). The soundness side is `LeanVmGuest.lean`. `lean_ethereum.py` is
+`guests/lean_ethereum.py` and `aggregation/<module>.rs` is
 `crates/aggregation/src/<module>.rs`.
 -/
 

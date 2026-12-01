@@ -239,7 +239,7 @@ noncomputable def dvClaim (σ : Val) : DaClaim :=
   ⟨digestOfCells (σ (.n (val% «main» "root_0"))) (σ (.n (val% «main» "root_1"))), σ (.n (val% «main» "z"))⟩
 
 /-- `main_loop2`'s arguments after its counter: `n_raw_x`, `lx_slots`, `cover`, `lx_table`, then
-the `51` carried tags `lx_tags` (`.n 318 ..< .n 369`; `LeanVM/Guest/Program/AggregationNode.lean`). -/
+the `51` carried tags `lx_tags` (`.n 318 ..< .n 369`; lean_ethereum.py). -/
 def l2Args (σ : Val) : List E :=
   [σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_table"))] ++ (List.range 51).map fun j => σ (.n ((val% «main» "lx_tags[0]") + j))
 

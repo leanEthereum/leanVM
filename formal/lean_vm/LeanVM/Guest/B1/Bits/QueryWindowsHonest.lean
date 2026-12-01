@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Bits.QueryWindows
 public import LeanVM.Core.Word
 
 /-!
-# `decode_query_windows`' honest values (`LeanVM/Guest/Program/`)
+# `decode_query_windows`' honest values (`guests/lean_ethereum.py`)
 
 On a word `w`, the honest run hints each window as `g^n`, `n` the window's bits of the word
 (`WindowsExp`, Interp's `execHint`: `n = Σ_{j<width} 2^j·bit(start + j)`, the word's integer

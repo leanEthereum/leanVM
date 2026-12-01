@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.BatchPops
 
-  The witness-stream entries the batching of the deferred claims pops (`aggregate_claims`, `LeanVM/Guest/Program/AggregationNode.lean`) are the honest hint generator's (`Hints.batchPushes`).
+  The witness-stream entries the batching of the deferred claims pops (`aggregate_claims`, `lean_ethereum.py`) are the honest hint generator's (`Hints.batchPushes`).
 -/
 
 module

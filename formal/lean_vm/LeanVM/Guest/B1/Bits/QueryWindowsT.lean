@@ -14,7 +14,7 @@ import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
 import LeanVM.Guest.StmtsAppend
 
 /-!
-# The template of `decode_query_windows` (`LeanVM/Guest/Program/`)
+# The template of `decode_query_windows` (`guests/lean_ethereum.py`)
 
 `decode_query_windows(word, positions, win_ptrs, tabs, d, cd)` hints the squeezed word's bits in
 windows: each of the `128 / d` positions `j` (from bit `j·d`) in `qwN d cd` windows (`qwWin`: the

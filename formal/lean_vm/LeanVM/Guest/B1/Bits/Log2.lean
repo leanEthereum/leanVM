@@ -12,7 +12,7 @@ import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Value.FieldBits
 
 /-!
-# `log2_ceil_in_the_exponent` (`LeanVM/Guest/Program/`)
+# `log2_ceil_in_the_exponent` (lean_ethereum.py)
 
 `log2_ceil_in_the_exponent(g_N, g_squares, floor, 34)` hints `N`'s bits into a run of its frame
 (only the hint reads them) and the log `g^L`, range checks `L < 34` and `L - floor < 34`, and asserts

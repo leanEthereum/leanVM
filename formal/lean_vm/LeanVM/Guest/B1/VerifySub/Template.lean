@@ -18,7 +18,7 @@ import LeanVM.Guest.StmtsAppend
 /-!
 # `verify_sub` as a template
 
-The sections, in order (G = `LeanVM/Guest/Program/`):
+The sections, in order (G = `lean_ethereum.py`):
 
 * `vsHeadT`: the pool, the seed's permutation (`keccak_cells`), the stream;
 * `vsReadsT`: the eight announced words read (`fs_next`), the table rows stored, the first four

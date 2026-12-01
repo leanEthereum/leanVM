@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Digest.Interface
 /-!
 # `statement_digest`, from its source
 
-`sdRef` is `statement_digest(seed_0, …, da_1, defer)` of `LeanVM/Guest/Program/StatementsAndClaimLists.lean` read line by
+`sdRef` is `statement_digest(seed_0, …, da_1, defer)` of `guests/lean_ethereum.py` read line by
 line (`LeanVM.Guest.Ref.Lang`): the header cells are the first eight parameters' names (a store of
 a parameter into a cell is that parameter's word), the deferred cells are read at `defer`, and
 `keccak_cells(cells, st)` into the two cells of `st` is `sponge`. `sdRef_sem` is its meaning;

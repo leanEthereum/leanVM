@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.XmssT
 
-  Pieces of `verify_lean_xmss` as templates (`LeanVM/Guest/Program/LeanXmss.lean`): the target sum, a layer's step
+  Pieces of `verify_lean_xmss` as templates (`lean_ethereum.py`): the target sum, a layer's step
   addresses and its node addresses' constants.
 -/
 

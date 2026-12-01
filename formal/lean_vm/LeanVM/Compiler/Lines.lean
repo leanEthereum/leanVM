@@ -18,7 +18,9 @@ lowered when it is emitted (`CompiledProgram::src_lines`), so a failed `assert` 
 line. The back end's passes carry no lines, and adding them would change the definitions its
 proofs and its kernel-checked pieces are about, so the lines come from a pass of their own.
 
-* The elaboration records, with each line marker (`B.line`; the guest's are written by its `do` blocks, `Dsl/Lines`), the length of the trace so far (`Dsl.Program.assemble`): so each event of the trace has a line, that of the marker last before it.
+* The expansion records, with each statement it begins (`stmtKind`, where the Rust `stmt` sets
+  `cur_line`), the length of the trace so far (`Frontend.Expand.expandAll`, its file from
+  `Frontend.expand`): so each event of the trace has a line, that of the statement last begun before it.
 * `placeBlockL` walks a function as `Place.placeBlock` does, calling Place's own steps for
   everything but the statements that hold blocks (a branch, a `match`), whose walks it repeats,
   and gives each placed statement the line of an event (`LTree`): a statement the line of its

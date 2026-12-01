@@ -22,7 +22,7 @@ says there are as many writers as slots, so the writers fill every slot exactly 
 (`cover_of_writeOnce`). This is the coverage table of `main` (with
 `child_claims`, `child_claim_list_digest`, `child_claim_list_last`), `sort_order` in
 `verify_tables` and `col_sort_order` in `certify_placement` (G for
-`LeanVM/Guest/Program/`).
+`guests/lean_ethereum.py`).
 
 The corollary: a list of ranks that is a permutation and adjacent-sorted by the guest's checks
 (sizes non-increasing, ties ascending) is `stackOffsets`'s `mergeSort` (`eq_mergeSort_of_adjacent`,

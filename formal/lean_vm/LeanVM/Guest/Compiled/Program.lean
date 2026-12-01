@@ -13,7 +13,7 @@ public import LeanVM.Guest.CoreData
 # The guest's traced program
 
 `guestTraced` is `coreProgram`'s function `j` with entry `j` of `GuestData.guestInfo`
-(`Guest/Traced.lean`, written by `lake exe guest-traced`): the allocation trace of its elaboration,
+(`Guest/Traced.lean`, written by `lake exe guest-traced`): the allocation trace of its expansion,
 every value renamed as `coreProgram` names it, its return cells, its loop entry (`TracedFn.loop`) and its constant
 parameters. Its core program is `coreProgram` by construction (`guestTraced_core`). It is apart from `Guest/World.lean`
 so that the kernel's checks of the guest's compilation (`Guest/Piece/`) import no proof.

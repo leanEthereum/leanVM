@@ -13,7 +13,7 @@ import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
 import LeanVM.Core.Value.FieldBits
 
 /-!
-# `decode_query_windows`, complete (`LeanVM/Guest/Program/`)
+# `decode_query_windows`, complete (`guests/lean_ethereum.py`)
 
 **The honest valuation** is built block by block along the template `qwBody d cd`, each block
 appending the words of the values it defines (`QwStab l P`: `P` holds of every valuation extending

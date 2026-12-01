@@ -426,7 +426,7 @@ Every definition named here is in \lean{Statement/}, in the files listed above; 
 \subsection{The objects}
 
 \paragraph{The guest program} $G$ (\lean{LeanVM.Guest.guestProgram}) is leanVM's compiled aggregation
-program (\texttt{formal/lean\_vm/LeanVM/Guest/Program/} in this tree),
+program (\texttt{guests/lean\_ethereum.py} in this tree),
 transcribed as generated data (\lean{Statement/Data/}). Its bytecode $B$ has $2^{19}$ instruction
 slots of $16$ words of $\mathbb{F} = \mathrm{GF}(2^{64})$, so $2^{23}$ words
 (\lean{bytecode_length}, in \lean{lean_vm}). Below, $H$ is Keccak-256 and
@@ -496,7 +496,7 @@ under its claim's key and message (Keccak-256 as the schemes' hash, at any leaf 
 of $s$'s two lists is a sub-multiset (\lean{List.Subperm}) of the raw signatures' claims of its scheme and the corresponding lists of the children's $s_i$: a claim $s$ declares $n$ times is held $n$ times, each raw signature or entry of a child's list holding one (the guest program gives each declared claim a coverage slot of its own, written once, and each holder writes one slot).
 \item The DA digest is accounted for (\lean{DaDigestHeld}): with a direct matrix,
 $\mathit{da} = H(\rho \,\|\, z)$ of the claim it opens; without one, $\mathit{da}$ is zero or
-some child's DA digest (the guest program's \texttt{da\_pick}, \texttt{LeanVM/Guest/Program/}).
+some child's DA digest (the guest program's \texttt{da\_pick}, \texttt{lean\_ethereum.py}).
 \item Every child is proven (\lean{ChildrenProven}): the \emph{deferring verifier} accepts its proof: $\mathrm{verifyDeferred}(B, \sigma,
 \mathrm{dig}_\sigma(s_i), f_i, p_i) = \mathsf{true}$. The deferring verifier is the zkVM verifier
 except that, where the proof claims a value of $\widehat{B}$ at the point its bytecode sumcheck

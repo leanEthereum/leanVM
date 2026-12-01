@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SpWotsPops
 
-  The witness-stream entries `sp_wots` (`LeanVM/Guest/Program/`) pops on its completing valuation: the digit groups' words (`"digits"`), then the starts of the chains each group's arm walks (`"chain_starts"`).
+  The witness-stream entries `sp_wots` (`lean_ethereum.py`) pops on its completing valuation: the digit groups' words (`"digits"`), then the starts of the chains each group's arm walks (`"chain_starts"`).
 -/
 
 module

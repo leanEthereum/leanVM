@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.Opening.QueriesComplete2
 
 /-!
-# `walk_path`, completeness (`LeanVM/Guest/Program/`)
+# `walk_path`, completeness (lean_ethereum.py)
 
 `WD.At w σ ch kN pr bp cap flags`: the valuation holds an honest walk inline: its values `w.vals`
 from the siblings' first cell `ch`, the leaf's halves at `kN`, the padding run `1, 0, 0, 0, 0` at

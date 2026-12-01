@@ -15,7 +15,7 @@ import LeanVM.Guest.B1.Sig.XmssCore
 /-!
 # `sp_wots`, from its source
 
-`spWotsRef` is `sp_wots(pp, a0, a1, encoding)` of the guest (`LeanVM/Guest/Program/`), with
+`spWotsRef` is `sp_wots(pp, a0, a1, encoding)` of `guests/lean_ethereum.py`, with `walk_group`
 `walk_group` and `walk` (`lx = 0`) inline (`LeanVM.Guest.Ref.Lang`): `at = [a0, a1]` is the
 parameters' names; `powers[s] = GEN ** s` an assertion on a name, `GEN ** s` evaluated; a hint a
 name; `keccak` and `keccak_cells` the sponge (`LeanVM.Guest.Ref.Keccak`); the 22 groups' range

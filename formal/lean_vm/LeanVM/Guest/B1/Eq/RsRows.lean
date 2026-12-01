@@ -16,7 +16,7 @@ meta import LeanVM.Guest.KernelRfl
 import LeanVM.Guest.StmtsAppend
 
 /-!
-# `rs_eq_rows` (`LeanVM/Guest/Program/`)
+# `rs_eq_rows` (lean_ethereum.py)
 
 `rs_eq_rows(row, zs, ps, n)` at `n = 0` returns `row`. Otherwise it reads the `n` coordinates
 `zs[i]`, `ps[i]` (`rrHeadBlk`), and for each `k < 64` the row word `row[k]`, multiplies it by

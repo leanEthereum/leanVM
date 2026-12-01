@@ -4,7 +4,7 @@
 #
 #   scripts/backend-diff
 #
-# 1. `lake exe guest-backend check`: the Lean guest, elaborated and compiled by the back end, is the
+# 1. `lake exe guest-backend check`: the guest, expanded and compiled by the back end, is the
 #    statement's program (`Data.functions`, and every slot of `assemble Data.functions`), and the
 #    back end's invariants hold of it.
 # 2. `lake exe guest-backend export programs … --check` and `export snippets … --check`: the

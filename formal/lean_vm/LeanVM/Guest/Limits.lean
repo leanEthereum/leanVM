@@ -19,7 +19,7 @@ public import LeanVM.Guest.AcceptableChild
 # The limits of the guest's completeness
 
 `NodeRelation bytecode seed s w` (`Statement/LeanVmGuest.lean`) admits witnesses on which the
-deployed guest (`LeanVM/Guest/Program/`) does not run to completion.
+deployed guest (`guests/lean_ethereum.py`) does not run to completion.
 Completeness assumes two hypotheses beside `NodeRelation`, each a precise predicate on the witness:
 
 * **`DeployedLimits s w`, the deployed limits** of the node, which the Spec does not have (listed at
