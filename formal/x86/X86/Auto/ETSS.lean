@@ -37,7 +37,7 @@ section
 variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- The frame and `mul`'s table, at the entry. -/
-theorem frameT (hpre : Pre m) : Mapped m.dmem (rspOf m - BitVec.ofNat 64 96) 104 ∧
+theorem frameT (hpre : PreH m) : Mapped m.dmem (rspOf m - BitVec.ofNat 64 96) 104 ∧
     NoWrap (rspOf m - BitVec.ofNat 64 96) 104 ∧ Apart FieldMul.tableAddr 16 (rspOf m - BitVec.ofNat 64 96) 104 := by
   have hsp := hpre.stk.sp
   have hwn := hpre.stk.wNw
@@ -51,7 +51,7 @@ theorem frameT (hpre : Pre m) : Mapped m.dmem (rspOf m - BitVec.ofNat 64 96) 104
   exact hpre.stk.wMap _ (by omega)
 
 /-- **`mul`'s table `G_SPILL`** at a cut after `calloc`: nothing the function or its callees write reaches it. -/
-theorem tabKeep (hpre : Pre m) {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+theorem tabKeep (hpre : PreH m) {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2H k m 96 (O0 m) A P g st)
     (hH : A.H k g st.data = [(rP m, 16 * nOf m), (g 23, szOf m)]) (hd : A.dirty = [(0, 0, 96), (1, 0, 24)])
     (hr0 : A.rs[0]? = some (17, 104)) (hr1 : (A.regions g)[1]? = some (outOf m, 24)) (hB : Blk m g st.data) :
@@ -138,7 +138,7 @@ theorem addr16 (q t : BitVec 64) (_ht : 16 * t.toNat < 2 ^ 64) :
   omega
 
 /-- **The turn's call**: `eq[t]` carved, `mul(eq[t], r_i)`; back with the product. -/
-theorem sStep (hp : Placed code k) (hpre : Pre m)
+theorem sStep (hp : Placed code k) (hpre : PreH m)
     (hmul : Spec (Labels.label X86.Code.F.X86_mul_b93ad682.sym) FieldMul.Pre FieldMul.Post)
     {g : Nat → BitVec 64} {st : MachineState} (hI : At2H k m 96 (O0 m) cI (InvI m) g st) :
     Eventually (stepX) (fun st' => ∃ g', At2H k m 96 (O0 m) cK (InvK m) g' st' ∧ iN g' = iN g ∧ tN g' = tN g)

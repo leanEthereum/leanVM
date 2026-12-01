@@ -316,8 +316,8 @@ theorem At3.memcpy [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : All
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) (hi : B.i = i) {σ0 : List (Nat × Sym)}
     {res : List (Reg64 × Nat)} {rd od rs os n : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 σ0 res [] A B B.rs.length S lim [(rd, od, od + n)] [] [] = true)
-    (hfc : frameCall A.toCut S fsz = true) (hd : ptrAt A.toCut S .rdi rd od n = true)
-    (hs : ptrAt A.toCut S .rsi rs os n = true) (hdx : S.reg .rdx = some (.lit n)) (hn64 : n < 2 ^ 64)
+    (hfc : frameCall A.toCut S fsz = true) (hd : ptrIn A.toCut S .rdi rd od n = true)
+    (hs : ptrIn A.toCut S .rsi rs os n = true) (hdx : S.reg .rdx = some (.lit n)) (hn64 : n < 2 ^ 64)
     (hds : (rd != rs || decide (od + n ≤ os) || decide (os + n ≤ od)) = true)
     (hr : (rd != 0 || decide (8 ≤ od)) = true)
     (hr' : (rs != 0 || decide (8 ≤ os)) = true)
@@ -342,12 +342,12 @@ theorem At3.memcpy [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : All
     show (BitVec.ofNat 64 n).toNat = n
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
   -- the ranges against the callee's red zone
-  have zap : ∀ {rr oo : Nat} {reg0 : Reg64}, ptrAt A.toCut S reg0 rr oo n = true →
+  have zap : ∀ {rr oo : Nat} {reg0 : Reg64}, ptrIn A.toCut S reg0 rr oo n = true →
       (rr != 0 || decide (8 ≤ oo)) = true →
       Apart (st1.data.regs.get64 reg0) n (rspOf st1.data - BitVec.ofNat 64 40) (40 + 8) := by
     intro rr oo reg0 h h'
     obtain ⟨hv, -, -, -⟩ := hA.arg hm h
-    simp only [ptrAt, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
+    simp only [ptrIn, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
     obtain ⟨⟨-, hoo⟩, hn0⟩ := h
     obtain ⟨b, nb, hb⟩ := region_of (c := A.toCut) (g := g) (r := rr) (by omega)
     rw [hv, Env.base_eq (env := A.envAt k g st.data) hb]
@@ -377,7 +377,7 @@ theorem At3.memcpy [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : All
   rw [hlen] at ha
   rcases ha with ha | ha
   · refine .inl ?_
-    simp only [ptrAt, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hd
+    simp only [ptrIn, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hd
     obtain ⟨⟨-, hdo⟩, hdn⟩ := hd
     obtain ⟨b, nb, hb⟩ := region_of (c := A.toCut) (g := g) (r := rd) (by omega)
     have hnb := hA.wf.noWrap rd b nb hb
@@ -396,7 +396,7 @@ theorem At3.memset [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : All
     (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post) (hi : B.i = i) {σ0 : List (Nat × Sym)}
     {res : List (Reg64 × Nat)} {rd od n : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 σ0 res [] A B B.rs.length S lim [(rd, od, od + n)] [] [] = true)
-    (hfc : frameCall A.toCut S fsz = true) (hd : ptrAt A.toCut S .rdi rd od n = true)
+    (hfc : frameCall A.toCut S fsz = true) (hd : ptrIn A.toCut S .rdi rd od n = true)
     (hdx : S.reg .rdx = some (.lit n)) (hn64 : n < 2 ^ 64) (hr : (rd != 0 || decide (8 ≤ od)) = true)
     (heq : bornEq (infer σ0 (exOf res []) A.toCut B.toCut S) (exOf res []) A B B.rs.length = true)
     (hfit : fits A.toCut lim = true)
@@ -417,7 +417,7 @@ theorem At3.memset [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : All
     show (BitVec.ofNat 64 n).toNat = n
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
   have hd' := hd
-  simp only [ptrAt, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hd'
+  simp only [ptrIn, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hd'
   obtain ⟨⟨-, hdo⟩, hdn⟩ := hd'
   obtain ⟨b, nb, hb⟩ := region_of (c := A.toCut) (g := g) (r := rd) (by omega)
   have hnb := hA.wf.noWrap rd b nb hb

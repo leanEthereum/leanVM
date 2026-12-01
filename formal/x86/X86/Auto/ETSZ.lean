@@ -40,7 +40,7 @@ theorem InvA.congr {g g' : Nat → BitVec 64} {d : MachineData}
   exact hA
 
 /-- The header and `eq[0]` after the walk from `eq[0]`'s carve, and the table at level 0. -/
-theorem zWrites (hpre : Pre m) {g : Nat → BitVec 64} {st st' : MachineState}
+theorem zWrites (hpre : PreH m) {g : Nat → BitVec 64} {st st' : MachineState}
     (hZ : At2H k m 96 (O0 m) cZ (InvZ m) g st) {S : SState} (hm : Match (cZ.envAt k g st.data) S st'.data)
     (hs : stZ S = true) (hsz : (limOf S).all (fun q => decide (q.2.2 ≤ sizeAt cZ.toCut q.1)) = true) :
     Hdr m g st'.data ∧ TblAt st'.data.dmem (g 23) (eqT (rV m) 0) (lenOf m) := by
@@ -135,7 +135,7 @@ theorem retFrame {c : Cut2H} {g : Nat → BitVec 64} {st : MachineState} {d : Ma
 
 /-- **After `calloc`**: `eq[0]` carved, the header and `eq[0] = 1` written; the return for `n = 0`, else the outer
 head at `i = 0`. -/
-theorem zStep (hp : Placed code k) (hpre : Pre m) {g : Nat → BitVec 64} {st : MachineState}
+theorem zStep (hp : Placed code k) (hpre : PreH m) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2H k m 96 (O0 m) cA (InvA m) g st) :
     Eventually (stepX) (fun st' => Ret m st' ∨ ∃ g', At2H k m 96 (O0 m) cO (InvO m) g' st' ∧ iN g' = 0) st := by
   have hH := heapAt (k := k) hpre (c := cA) rfl hA.p.1.1 st.data

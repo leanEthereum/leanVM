@@ -4,7 +4,7 @@ public import X86.Auto.PfxFacts
 public import X86.Auto.StdCall
 public import X86.Auto.Align
 public import X86.Auto.MlFMacros
-public import X86.Auto.PfxCall
+
 public meta import X86.Auto.PfxCuts
 public meta import X86.Sym
 

@@ -42,7 +42,7 @@ section
 variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- A word of `r` kept since the entry. -/
-theorem rWord (hpre : Pre m) {g : Nat → BitVec 64} {d : MachineData} (hB : Blk m g d) {i o : Nat} (hi : i < nOf m)
+theorem rWord (hpre : PreH m) {g : Nat → BitVec 64} {d : MachineData} (hB : Blk m g d) {i o : Nat} (hi : i < nOf m)
     (ho : o + 8 ≤ 16) : word d.dmem (rP m + BitVec.ofNat 64 (16 * i) + BitVec.ofNat 64 o) =
       word m.dmem (rP m + BitVec.ofNat 64 (16 * i) + BitVec.ofNat 64 o) := by
   have hrn := hpre.rNw
@@ -63,7 +63,7 @@ theorem InvO.congr {g g' : Nat → BitVec 64} {d : MachineData}
   exact hA
 
 /-- The level's checks over `r[i]`'s carve: `2^n`, `2^(i+1)`, `i`. -/
-theorem oF (hpre : Pre m) {g : Nat → BitVec 64} {st : MachineState} (hO : At2H k m 96 (O0 m) cO (InvO m) g st) :
+theorem oF (hpre : PreH m) {g : Nat → BitVec 64} {st : MachineState} (hO : At2H k m 96 (O0 m) cO (InvO m) g st) :
     (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BinOp.apply .and .W32 (UnOp.apply .trunc .W32
       (carveG cO cR 26 riX (cO.envAt k g st.data) 3)) (BitVec.ofNat 64 63))).toNat = 2 ^ nOf m ∧
     (BinOp.apply .shl .W64 (BitVec.ofNat 64 2) (carveG cO cR 26 riX (cO.envAt k g st.data) 25)).toNat =
@@ -98,7 +98,7 @@ theorem oF (hpre : Pre m) {g : Nat → BitVec 64} {st : MachineState} (hO : At2H
     omega
   exact ⟨F1, F2, F3, hpw, hi58⟩
 
-theorem oStep (hp : Placed code k) (hpre : Pre m) {g : Nat → BitVec 64} {st : MachineState}
+theorem oStep (hp : Placed code k) (hpre : PreH m) {g : Nat → BitVec 64} {st : MachineState}
     (hO : At2H k m 96 (O0 m) cO (InvO m) g st) :
     Eventually (stepX) (fun st' => ∃ g', At2H k m 96 (O0 m) cI (InvI m) g' st' ∧ iN g' = iN g ∧ tN g' = 0) st := by
   obtain ⟨hL, hi, hT⟩ := id hO.p

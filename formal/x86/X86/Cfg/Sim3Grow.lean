@@ -329,8 +329,8 @@ theorem At3.growAm [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : All
     unfold GrowAmortized.osz
     rw [hcapv, helv]
     simp only [hcap0, ↓reduceIte]
-  have hsp : ptrAt A.toCut S .rdi rh oh 16 = true := by
-    simp only [ptrAt, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
+  have hsp : ptrIn A.toCut S .rdi rh oh 16 = true := by
+    simp only [ptrIn, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
     exact ⟨⟨hdi, hohs⟩, by decide⟩
   obtain ⟨-, hsM, hsN, hsO⟩ := hA.arg hm hsp
   have e208 : stack + 208 = stack + 200 + 8 := by omega
@@ -448,8 +448,8 @@ theorem At3.growOne [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : Al
     unfold GrowOne.osz
     rw [hcapv]
     simp only [hcap0, ↓reduceIte]
-  have hsp : ptrAt A.toCut S .rdi rh oh 16 = true := by
-    simp only [ptrAt, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
+  have hsp : ptrIn A.toCut S .rdi rh oh 16 = true := by
+    simp only [ptrIn, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
     exact ⟨⟨hdi, hohs⟩, by decide⟩
   obtain ⟨-, hsM, hsN, hsO⟩ := hA.arg hm hsp
   have e208 : stack + 224 = stack + 216 + 8 := by omega

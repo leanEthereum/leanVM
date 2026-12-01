@@ -9,9 +9,9 @@ public import X86.Auto.ViewSpec
 `PreV`: the stack (`Z D n` bytes below the return address, with it) and the output's header owned; `r`, the four
 reduction tables and `dispatch`'s statics read-only; pure facts (bounds, alignment, the tables' words, DF, the task's
 label). `PostV`: `PostB` over the stack and the header with the result's block, the block 16-byte aligned, the output
-a vector view of `eqTab r n`. `PreV` asks `0 < n` where `Pre` asks an empty `r` apart from the stack (an empty cell
-carries no apartness in `Sep`), so `eqTableAutoS` keeps its own proof (`ETab.spec`). `PreV.pre` gives the function's
-proof the facts it reads off `Pre`.
+a vector view of `eqTab r n`; `r` may be empty (`Pre` asks an empty `r` apart from the stack, so `eqTableAutoS` keeps
+its own proof, `ETab.spec`). `PreV.pre` gives the function's proof, past the tail jump (`0 < n`), the facts it reads
+off `Pre`.
 -/
 
 namespace X86.Auto.ETab
@@ -49,7 +49,6 @@ structure PreV (D : Nat) (m : MachineData) : Prop where
   sep : Sep m.dmem (ownT D m) (roS m)
   sp : Z D (nOf m) ≤ (rspOf m).toNat
   al : (rspOf m).toNat % 16 = 8
-  n0 : 0 < nOf m
   n58 : nOf m ≤ 58
   tw : ∀ t ∈ tbls, TW m.dmem t
   df : m.df = false
@@ -66,8 +65,14 @@ theorem tbl_mem {t : BitVec 64} (ht : t ∈ tbls) (d : MachineData) : (t, 16) �
   simp only [tbls, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl <;> simp [roT]
 
-/-- The precondition's facts as `Pre` states them. -/
-theorem PreV.pre (hv : PreV D m) : Pre D m := by
+theorem PreV.kNw (hv : PreV D m) : NoWrap (K D m) (Z D (nOf m) + 8) :=
+  hv.sep.nw _ (List.mem_append_left _ (List.mem_cons_self ..))
+
+theorem PreV.oNw (hv : PreV D m) : NoWrap (EqTableSerial.outOf m) 24 :=
+  hv.sep.nw _ (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)))
+
+/-- The precondition's facts as `Pre` states them, `r` not empty. -/
+theorem PreV.pre (hv : PreV D m) (hn : 0 < nOf m) : Pre D m := by
   have hS := hv.sep
   have mw : (K D m, Z D (nOf m) + 8) ∈ ownT D m := List.mem_cons_self ..
   have mo : (EqTableSerial.outOf m, 24) ∈ ownT D m := List.mem_cons_of_mem _ (List.mem_singleton_self _)
@@ -75,7 +80,7 @@ theorem PreV.pre (hv : PreV D m) : Pre D m := by
   have cw := hS.cell (List.mem_append_left _ mw)
   have co := hS.cell (List.mem_append_left _ mo)
   have cr := hS.cell (List.mem_append_right _ mr)
-  have hp : 0 < 16 * nOf m := by have := hv.n0; omega
+  have hp : 0 < 16 * nOf m := by omega
   have tb : ∀ t ∈ tbls, Tbl D m t := fun t ht => by
     have c := hS.cell (List.mem_append_right _ (tbl_mem ht m))
     obtain ⟨a0, w0, w1⟩ := hv.tw t ht

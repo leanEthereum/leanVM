@@ -46,14 +46,13 @@ theorem hKm (hpre : Pre D m) : (K D m).toNat = (rspOf m).toNat - Z D (nOf m) := 
 
 /-- **The cells at the entry.** -/
 theorem sepE (hv : PreV D m) : Sep m.dmem (ownE D m) (roS m) := by
-  have hpre := hv.pre
   have h0 := hv.sep
   have hz := z_eq D m
-  have hsp := hpre.old.sp
-  have hnw := hpre.old.wNw
+  have hsp := hv.sp
+  have hnw := hv.kNw
   unfold NoWrap at hnw
-  have hK := hKm hpre
-  have hF := hFb hpre
+  have hK : (K D m).toNat = (rspOf m).toNat - Z D (nOf m) := toNat_below hsp
+  have hF : (Fb m).toNat = (rspOf m).toNat - 96 := toNat_below (by omega)
   have e1 : K D m + BitVec.ofNat 64 (stack + cw D m + 8) = Fb m + BitVec.ofNat 64 8 := BitVec.eq_of_toNat_eq (by
     rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]; omega)
   have h1 := Sep.cut (pre := []) (o := stack + cw D m + 8) h0 (by omega)

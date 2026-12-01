@@ -2,6 +2,7 @@ module
 
 public import X86.Auto.ViewVec
 public import X86.Auto.ViewCall
+public import X86.Auto.ViewSpec
 public meta import Lean.Elab.Tactic
 public meta import X86.Sym
 
@@ -17,7 +18,17 @@ either after `simp only [s…]` (register facts, accessors to unfold).
 `assumption`, `omega` (also after `simp only [s…]`) or a closer; fields none of them prove are left, in order.
 
 `leaf_regs hA hm [h := .rdi, …] [s…]`: at a leaf `hm : Match env S d`, `h : reg d .rdi = …` read off the walk's state
-(a ghost, a ghost plus a literal, a region pointer, a literal; checked by the kernel), rewritten by `s…`.
+(a ghost, a ghost plus a literal, a region pointer, a literal; checked by the kernel), rewritten by `s…`; RSP as
+`rspOf d`.
+
+`facts h`: every field of the structure `h` that is a `≤`, `<` or `=` between naturals, as a hypothesis (the bounds
+`omega` needs).
+
+`in_lim0 hA [s…]`: `At2H.callV`'s `hG` (each cell the callee writes besides its window in the call's dirty ranges):
+each cell, after `simp only [s…]`, a frame piece `fb + o` of `l` bytes, by `At2H.inLim0` with `lo = o`, `hi = o + l`.
+
+`call_b hV hq [s…] using [c…] as hV' hk`: the views after a callee's view-native postcondition (`PostB`: `Views.callB`
+with its block, `PostN`: `Views.callN`), the index list of its written cells found as `sep_sub` finds one.
 -/
 
 namespace X86.Auto.V
@@ -208,10 +219,94 @@ elab_rules : tactic
         | (``X86.Sym.lit, #[c]) =>
           `(($hm).regs $r (.lit $(lit (← natOf c))) (by decide +kernel) |>.trans (ev_lit _ _))
         | _ => throwError "leaf_regs: {r} holds {x}"
-      evalTactic (← `(tactic| have $n := $pf))
+      if r.raw.isOfKind ``Lean.Parser.Term.dotIdent && r.raw[1].getId == `rsp then
+        evalTactic (← `(tactic| have $n : X86.rspOf _ = _ := $pf))
+      else
+        evalTactic (← `(tactic| have $n := $pf))
       if let some ss := ss? then
         if ss.getElems.size > 0 then
           let ss ← ss.getElems.mapM fun h => `(Lean.Parser.Tactic.simpLemma| $h:term)
           evalTactic (← `(tactic| try simp only [$ss,*] at $(mkIdent n.raw.getId):ident))
+
+/-- `facts h`: each `Nat` comparison among the fields of `h`'s structure as a hypothesis. -/
+syntax "facts " term:max : tactic
+
+elab_rules : tactic
+  | `(tactic| facts $h) => withMainContext do
+    let t ← whnfR (← instantiateMVars (← inferType (← elabTerm h none)))
+    let some n := t.getAppFn.constName? | throwError "facts: not a structure"
+    let some _ := getStructureInfo? (← getEnv) n | throwError "facts: {n} is not a structure"
+    for f in getStructureFields (← getEnv) n do
+      let e ← elabTerm (← `(($h).$(mkIdent f):ident)) none
+      let ty ← instantiateMVars (← inferType e)
+      let nat (i : Nat) := ty.getAppArgs[i]?.any (·.isConstOf ``Nat)
+      if ty.isAppOfArity ``LE.le 4 && nat 0 || ty.isAppOfArity ``LT.lt 4 && nat 0 ||
+          ty.isAppOfArity ``Eq 3 && nat 0 then
+        evalTactic (← `(tactic| have := ($h).$(mkIdent f):ident))
+
+/-- A frame piece's offset and length: `x + BitVec.ofNat 64 o` (else offset 0) and a literal length. -/
+meta def pieceOf (x l : Expr) : MetaM (Nat × Nat) := do
+  let some l ← evalNat (← whnf l) | throwError "in_lim0: not a literal length: {l}"
+  let o ← match (← whnfR x).getAppFnArgs with
+    | (``HAdd.hAdd, #[_, _, _, _, _, b]) => match b.getAppFnArgs with
+      | (``BitVec.ofNat, #[_, o]) => pure ((← evalNat (← whnf o)).getD 0)
+      | _ => pure 0
+    | _ => pure 0
+  return (o, l)
+
+syntax "in_lim0 " term:max (" [" term,* "]")? : tactic
+
+elab_rules : tactic
+  | `(tactic| in_lim0 $hA $[[$hs?,*]]?) => do
+    let ss ← liftMacroM (simpArgs (hs?.getD {}))
+    evalTactic (← `(tactic| simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]))
+    evalTactic (← `(tactic| repeat' apply And.intro))
+    for g in ← getGoals do
+      setGoals [g]
+      let a ← mkFreshUserName `a
+      let ha ← mkFreshUserName `ha
+      evalTactic (← `(tactic| intro $(mkIdent a):ident $(mkIdent ha):ident))
+      if ss.size > 0 then evalTactic (← `(tactic| try simp only [$ss,*] at $(mkIdent ha):ident))
+      let (o, l) ← withMainContext do
+        let t ← instantiateMVars (← inferType (← getLocalDeclFromUserName ha).toExpr)
+        match t.getAppFnArgs with
+        | (``X86.Auto.V.In, #[c, _]) => match (← whnfR c).getAppFnArgs with
+          | (``Prod.mk, #[_, _, x, l]) => pieceOf x l
+          | _ => throwError "in_lim0: not a cell: {c}"
+        | (``X86.InRange, #[x, l, _]) => pieceOf x l
+        | _ => throwError "in_lim0: {t}"
+      let lo := Syntax.mkNumLit (toString o)
+      let hi := Syntax.mkNumLit (toString (o + l))
+      evalTactic (← `(tactic| first
+        | exact At2H.inLim0 $hA rfl (lo := $lo) (hi := $hi) (by decide) (by decide) $(mkIdent ha)
+        | exact At2H.inLim0 $hA rfl (lo := $lo) (hi := $hi) (by decide) (by decide)
+            (by simpa only [BitVec.add_zero, BitVec.ofNat_eq_ofNat, Nat.sub_zero] using $(mkIdent ha))))
+
+/-- `call_b hV hq [s…] using [c…] as hV' hk`: `Views.callB`/`callN` with the written cells' containers found. -/
+syntax "call_b " term:max term:max (" [" term,* "]")? (" using " "[" term,* "]")? " as " ident ident : tactic
+
+elab_rules : tactic
+  | `(tactic| call_b $hV $hq $[[$hs?,*]]? $[using [$cs?,*]]? as $v $k) => do
+    let hs : Syntax.TSepArray `term "," := hs?.getD {}
+    let ids ← withMainContext <| closerHyps (← liftMacroM (simpArgs hs)) ((cs?.map (·.getElems)).getD #[])
+    withMainContext do
+      let qT ← whnfR (← instantiateMVars (← inferType (← elabTerm hq none)))
+      let vT ← whnfR (← instantiateMVars (← inferType (← elabTerm hV none)))
+      let blk := qT.isAppOf ``X86.Auto.V.PostB
+      unless blk || qT.isAppOf ``X86.Auto.V.PostN do throwError "call_b: not a PostB/PostN: {qT}"
+      let qa := qT.getAppArgs
+      let F ← listElems qa[if blk then qa.size - 3 else qa.size - 1]!
+      let va := vT.getAppArgs
+      let L ← listElems (← mkAppM ``HAppend.hAppend #[va[va.size - 3]!, va[va.size - 1]!])
+      let tac ← `(tactic| wi_close [$hs,*] using [$ids,*])
+      let I ← findIdx F L (Array.range L.size) #[] true tac
+      let ns := I.map fun i => Syntax.mkNumLit (toString i)
+      let lit ← `([$ns,*])
+      let m ← `(by match_known [$hs,*] using [$ids,*])
+      if blk then
+        evalTactic (← `(tactic| obtain ⟨$v, $k⟩ := Views.callB $hV $hq (I := $lit) $m (by
+          first | decide | omega | exact Nat.mul_pos (by decide) (Nat.two_pow_pos _))))
+      else
+        evalTactic (← `(tactic| obtain ⟨$v, $k⟩ := Views.callN $hV $hq (I := $lit) $m))
 
 end X86.Auto.V

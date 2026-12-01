@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.EqTableSerialModel
 public import X86.Pilot.FieldMul
+public import X86.Cfg.Sim2Heap
 
 /-!
 # `multilinear::eq_table_serial`'s contract for the verification-stabilized binary
@@ -49,6 +50,32 @@ structure Pre (m : MachineData) : Prop where
   tW : Apart FieldMul.tableAddr 16 (W 96 m) (stack + 104)
   tG : Apart FieldMul.tableAddr 16 base size
   tO : Apart FieldMul.tableAddr 16 (outOf m) 24
+
+/-- `Pre` with `r` apart from the stack and the output only when not empty (`SepH`): what the function's proof reads. -/
+structure PreH (m : MachineData) : Prop where
+  stk : Stk 96 m
+  n58 : nOf m ≤ 58
+  oMap : Mapped m.dmem (outOf m) 24
+  oNw : NoWrap (outOf m) 24
+  oW : Apart (outOf m) 24 (W 96 m) (stack + 104)
+  oG : Apart (outOf m) 24 base size
+  rMap : Mapped m.dmem (rP m) (16 * nOf m)
+  rNw : NoWrap (rP m) (16 * nOf m)
+  rW : X86.Cfg.SepH (rP m) (16 * nOf m) (W 96 m) (stack + 104)
+  rG : Apart (rP m) (16 * nOf m) base size
+  rO : X86.Cfg.SepH (rP m) (16 * nOf m) (outOf m) 24
+  tMap : Mapped m.dmem FieldMul.tableAddr 16
+  tNw : NoWrap FieldMul.tableAddr 16
+  tAl : FieldMul.tableAddr.toNat % 16 = 0
+  t0 : word m.dmem FieldMul.tableAddr = BitVec.ofNat 64 G0
+  t1 : word m.dmem (FieldMul.tableAddr + BitVec.ofNat 64 8) = BitVec.ofNat 64 G1
+  tW : Apart FieldMul.tableAddr 16 (W 96 m) (stack + 104)
+  tG : Apart FieldMul.tableAddr 16 base size
+  tO : Apart FieldMul.tableAddr 16 (outOf m) 24
+
+theorem Pre.h {m : MachineData} (h : Pre m) : PreH m :=
+  ⟨h.stk, h.n58, h.oMap, h.oNw, h.oW, h.oG, h.rMap, h.rNw, .inr (.inr h.rW), h.rG, .inr (.inr h.rO),
+    h.tMap, h.tNw, h.tAl, h.t0, h.t1, h.tW, h.tG, h.tO⟩
 
 /-- The postcondition: the output is `Vec { cap: 2^n, ptr, len: 2^n }`, `ptr` a fresh 16-byte aligned block of
 `16 · 2^n` bytes in the registry holding `eqT r n`; every byte outside the output, the block, the registry and the stack

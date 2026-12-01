@@ -3,6 +3,7 @@ module
 public import X86.Auto.ViewETabRecV
 public import X86.Auto.ViewETabMCV
 public import X86.Auto.ViewETabFreeV
+public import X86.Auto.ViewEntry
 public meta import X86.Auto.ETabWalks
 public meta import X86.Sym
 
@@ -63,25 +64,23 @@ def RetV (D : Nat) (m : MachineData) (st : MachineState) : Prop :=
 /-- `eq_table_serial`'s precondition at the tail jump: its cells among the entry's. -/
 theorem etsPreV (hv : PreV D m) {d : MachineData} (ht : TailAt m d) (ho : EqTableSerial.outOf d = EqTableSerial.outOf m)
     (hr : rP d = rP m) (hn : nOf d = nOf m) : ETS.PreV d := by
-  have hpre := hv.pre
   have hz : stack + 176 ≤ Z D (nOf m) := by unfold Z; omega
-  have hK := hKm hpre
   have hsp := hv.sp
+  have hK : (K D m).toNat = (rspOf m).toNat - Z D (nOf m) := toNat_below hsp
   obtain ⟨a, w0, w1⟩ := hv.tw FieldMul.tableAddr (by simp [tbls])
   refine ⟨Sep.tail ht (hv.sep.sub (own' := ETS.own d) (ro' := ETS.ro d) (I := [0, 1]) (J := [2, 6]) (by decide)
     (by cells [ho]; exact wi_win (by rw [ht.rsp, hK]; omega) (by omega)) (by cells [hr, hn]) (by decide)),
-    by rw [ht.rsp]; omega, ht.df.trans hv.df, by rw [hn]; exact hv.n0, by rw [hn]; exact hv.n58, a,
+    by rw [ht.rsp]; omega, ht.df.trans hv.df, by rw [hn]; exact hv.n58, a,
     by rw [ht.mem]; exact w0, by rw [ht.mem]; exact w1⟩
 
 /-- `PostV` from `eq_table_serial`'s at the tail jump, below 16 variables. -/
 theorem etsPostV (hv : PreV D m) {d d' : MachineData} (ht : TailAt m d)
     (ho : EqTableSerial.outOf d = EqTableSerial.outOf m) (hr : rP d = rP m) (hn : nOf d = nOf m) (h16 : nOf m < 16)
     (hq : ETS.PostV d d') : PostV D m d' := by
-  have hpre := hv.pre
   have hz : stack + 176 ≤ Z D (nOf m) := by unfold Z; omega
-  have hK := hKm hpre
   have hsp := hv.sp
-  have hw := hpre.old.wNw
+  have hK : (K D m).toNat = (rspOf m).toNat - Z D (nOf m) := toNat_below hsp
+  have hw := hv.kNw
   unfold NoWrap at hw
   have hbl : EqTableSerial.blk d d' = EqTableSerial.blk m d' := by unfold EqTableSerial.blk; rw [ho]
   have hrv : rV d = rV m := funext fun i => by unfold EqTableSerial.rV; rw [hr, ht.mem]
@@ -97,15 +96,42 @@ theorem etsPostV (hv : PreV D m) {d d' : MachineData} (ht : TailAt m d)
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl
   · show (K D m).toNat + Z D (nOf m) ≤ 2 ^ 64; omega
-  · exact hpre.old.oNw
+  · exact hv.oNw
+
+/-- **The entry** from the views: the frame and the output's header owned, the window below the frame read-only. -/
+theorem entry0V (hv : PreV D m) :
+    At2H k m 96 (Ow D m ++ []) cE (fun _ _ => True) (entryG m 96 []) ⟨m, Host.addrOf k⟩ := by
+  have hz := z_eq D m
+  have hsp := hv.sp
+  have hnw := hv.kNw
+  unfold NoWrap at hnw
+  have hK : (K D m).toNat = (rspOf m).toNat - Z D (nOf m) := toNat_below hsp
+  have hF : (Fb m).toNat = (rspOf m).toNat - 96 := toNat_below (by omega)
+  have e1 : K D m + BitVec.ofNat 64 (stack + cw D m) = Fb m := BitVec.eq_of_toNat_eq (by
+    rw [toNat_add_ofNat _ _ (by omega), hK, hF]; omega)
+  have h := Sep.cut (pre := []) (o := stack + cw D m) hv.sep (by omega)
+  rw [e1, show Z D (nOf m) + 8 - (stack + cw D m) = 104 by omega] at h
+  have hS : Sep m.dmem (entryCells m 96 [(5, 24)]) [(K D m, stack + cw D m)] := by
+    rw [show entryCells m 96 [(5, 24)] = [(Fb m, 104), (EqTableSerial.outOf m, 24)] from rfl]
+    exact h.sub (I := [1, 2]) (J := [0]) (by decide) (by cells) (by cells) (by decide)
+  refine At2H.entryV (rest := [(5, 24)]) hS (by decide) (fun c hc o ho => ?_) fun o ho => ?_
+  · have hp : 0 < c.2 := by
+      simp only [entryCells, List.map, List.mem_cons, List.not_mem_nil, or_false] at hc
+      rcases hc with rfl | rfl <;> exact Nat.succ_pos _
+    simp only [Ow, allocO, winB, List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at ho
+    rcases ho with rfl | rfl
+    · exact (hS.ro c hc _ (List.mem_singleton_self _)).apart hp (by dsimp only; unfold cw; omega)
+    · exact hS.reg c (List.mem_append_left _ hc)
+  · simp only [Ow, allocO, winB, List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at ho
+    rcases ho with rfl | rfl
+    · unfold NoWrap; dsimp only; omega
+    · exact base_nw
 
 /-- **The entry**: the tail jump below 16 variables, else `eq_table_serial`, `IA`. -/
 theorem entryE (hp : Placed code k) (hx : ExtFs) (hser : Spec (Labels.label serL) ETS.PreV ETS.PostV)
     (hv : PreV D m) :
     Eventually (stepX) (fun st => RetV D m st ∨ Nx k D m cA (IA D m) st) ⟨m, Host.addrOf k⟩ := by
-  have hpre := hv.pre
-  have hE := entry0 (k := k) hpre
-  have h := hpre.old
+  have hE := entry0V (k := k) hv
   refine At2H.walkFs hx hp hE wE (by walk_ret) ⟨fun st' ⟨hm, hc, hpc⟩ _ => ?_, fun st1 hl _ => ?_, trivial⟩
   · have h16 : nOf m < 16 := by
       have h1 : _ = _ := hc.1
@@ -134,6 +160,8 @@ theorem entryE (hp : Placed code k) (hx : ExtFs) (hser : Spec (Labels.label serL
     have h3 := h1.1
     simp only [BitVec.toNat_ofNat] at h3
     omega
+  have hpre := hv.pre (by omega)
+  have h := hpre.old
   obtain ⟨hV1, hk1⟩ := At2H.leafV hE rfl hl.1 (L := [(0, 0, 8), (0, 56, 64), (0, 64, 72), (0, 72, 80), (0, 80, 88),
     (0, 88, 96)]) (by decide +kernel) (by decide) (Views.init (sepE hv)) (I := [0, 3, 3, 3, 3, 3])
     (by cells; exact wiRet hpre; all_goals exact wiFr hpre _ _)
@@ -153,7 +181,7 @@ theorem entryE (hp : Placed code k) (hx : ExtFs) (hser : Spec (Labels.label serL
     (by decide) (by cells [hdi]; exact winW hpre hrs (K' := stack + 96) (by omega))
     (by cells; rw [hrP, hn1]; exact ⟨Nat.le_refl _, by dsimp only; omega⟩) (by decide)
   refine (At2H.callV hE J1.nil (win hpre) hser serOk rfl (K := stack + 96) (by omega) hl
-    (fun hdf => ⟨hS, by rw [hrs, hF]; omega, hdf.trans h.df, by omega, by omega, htA, ht0, ht1⟩)
+    (fun hdf => ⟨hS, by rw [hrs, hF]; omega, hdf.trans h.df, by omega, htA, ht0, ht1⟩)
     (fun _ hq => ⟨hq.1.eff, hq.1.saved⟩) (fun c hc a ha => by
         rw [List.mem_singleton.mp hc, hdi] at ha
         exact At2H.inLim0 hE rfl (lo := 8) (hi := 32) (List.mem_singleton_self _) (by decide) ha)
@@ -197,8 +225,8 @@ theorem specV (hp : Placed code k) (hx : ExtFs) (hlibc : Alloc.Libc)
     Spec (Host.addrOf k) (fun m => PreV D m ∧ Amb (Z D (nOf m)) m) (PostV D) :=
   Spec.rec_placed hp X86.Code.F.Multilinear_eq_table_522dbc3e.entry_at (fun m => nOf m)
     fun _ ih m ⟨⟨hv, ha⟩, hn⟩ =>
-    have hpre := hv.pre
     bindFs hx (entryE hp hx hser hv) fun _ h hfs => h.elim (fun hr => .done _ hr) fun ⟨_, _, hJ, hA⟩ =>
+      have hpre := hv.pre (by have := hA.p.1.2.2; omega)
       bindFs hx (recE hp hx hpre ha (by subst hn; exact ih) hJ hA hfs) fun _ ⟨_, _, hJ2, hB⟩ hfs2 =>
         bindFs hx (mcE hp hx hpre ha hmc hJ2 hB (hfs2.trans hfs)) fun _ ⟨_, _, hJ3, hC⟩ _ =>
           (frHE hp hlibc hpre hJ3 hC).bind fun _ ⟨_, _, hJ4, hS⟩ =>

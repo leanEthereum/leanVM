@@ -145,6 +145,8 @@ public import X86.Auto.ViewMem
 public import X86.Auto.ViewMatch
 public import X86.Auto.ViewBytes
 public import X86.Auto.ViewBytesPfx
+public import X86.Auto.ViewLoad
+public import X86.Auto.ThV
 
 /-! Words that tactic syntax must not reserve as tokens (`walk_open … stops […]`, `auto_to … pre (…)`): user files
 name walks' stop lists and definitions so. -/

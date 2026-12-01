@@ -59,7 +59,7 @@ theorem addrH (q t i : BitVec 64) (hi : i.toNat < 59) (_ht : 16 * (2 ^ i.toNat +
   omega
 
 /-- **The store**: `eq[2^i + t]` carved, the product stored; the cut before the XOR. -/
-theorem hStep (hp : Placed code k) (hpre : Pre m) {g : Nat → BitVec 64} {st : MachineState}
+theorem hStep (hp : Placed code k) (hpre : PreH m) {g : Nat → BitVec 64} {st : MachineState}
     (hK : At2H k m 96 (O0 m) cK (InvK m) g st) :
     Eventually (stepX) (fun st' => ∃ g', At2H k m 96 (O0 m) cX (InvX m) g' st' ∧ iN g' = iN g ∧ tN g' = tN g)
       st := by

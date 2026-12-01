@@ -108,8 +108,8 @@ theorem AtO.growOne (hA : AtO k m0 fsz (allocO m0 fsz w) A P g st) (hw : AllocWi
   simp only [growShapeO, Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, decide_eq_true_eq, Bool.or_eq_true] at hsh
   obtain ⟨⟨⟨hfc, hdi⟩, hohs⟩, hrh⟩ := hsh
   obtain ⟨J, -, hA2⟩ := hA.at2
-  have hsp : ptrAt A.toCut S .rdi rh oh 16 = true := by
-    simp only [ptrAt, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
+  have hsp : ptrIn A.toCut S .rdi rh oh 16 = true := by
+    simp only [ptrIn, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
     exact ⟨⟨hdi, hohs⟩, by decide⟩
   obtain ⟨hsv0, hsM, hsN, hsO⟩ := hA2.arg hm hsp
   obtain ⟨bh, nh, hbh⟩ := region_of (c := A.toCut) (g := g) (r := rh) (by omega)

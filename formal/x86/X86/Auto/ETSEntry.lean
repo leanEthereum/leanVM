@@ -29,14 +29,14 @@ theorem word_zero {d : DataMem} {a : BitVec 64} (h : ∀ i < 8, d.get? (a + BitV
 section
 variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
 
-theorem lenLt (hpre : Pre m) : 16 * lenOf m ≤ 2 ^ 62 := pow_lt hpre.n58
+theorem lenLt (hpre : PreH m) : 16 * lenOf m ≤ 2 ^ 62 := pow_lt hpre.n58
 
 /-- The window `calloc` and the frame use. -/
-theorem awin (hpre : Pre m) : AllocWin m 96 0 :=
+theorem awin (hpre : PreH m) : AllocWin m 96 0 :=
   ⟨hpre.stk.sp, hpre.stk.wMap.mono (by omega), hpre.stk.wNw, hpre.stk.wG, hpre.stk.df⟩
 
 /-- **The entry**: the frame, the output's header, `r` a heap range. -/
-theorem entry0 (hpre : Pre m) :
+theorem entry0 (hpre : PreH m) :
     At2H k m 96 (allocO m 96 0 ++ []) cE (fun _ _ => True) (entryG m 96 []) ⟨m, Host.addrOf k⟩ := by
   have hw := awin hpre
   have hsp : stack + 0 + 96 ≤ (rspOf m).toNat := hw.sp
@@ -55,7 +55,7 @@ theorem entry0 (hpre : Pre m) :
   · have hr := hpre.rNw
     unfold NoWrap at hr
     refine at2H_cut rfl (At2H.addHeap h0 rfl (P' := fun _ _ => True) (e := (.var 4, x16 (.var 3)))
-      (x := rP m) (l := 16 * nOf m) ?_ hpre.rNw hpre.rMap (fun _ o ho => ?_) (fun _ h => nomatch h) ?_ trivial)
+      (x := rP m) (l := 16 * nOf m) ?_ hpre.rNw hpre.rMap (fun hl o ho => ?_) (fun _ h => nomatch h) ?_ trivial)
     · have hn := hpre.n58
       refine Prod.ext ?_ ?_
       · simp only [ev_var, vars_envAt]
@@ -70,6 +70,7 @@ theorem entry0 (hpre : Pre m) :
       rcases ho with rfl | rfl
       · have h := hpre.rW
         show Apart (rP m) (16 * nOf m) (MallocKit.W 96 m) (stack + 0)
+        unfold SepH at h
         unfold Apart at h ⊢
         omega
       · exact hpre.rG
@@ -77,9 +78,8 @@ theorem entry0 (hpre : Pre m) :
       have hb'' : [(rspOf m - BitVec.ofNat 64 96, 96 + 8), (outOf m, 24)][r]? = some (b, n) := hb'
       have hrW := hpre.rW
       have hrO := hpre.rO
-      unfold Apart at hrW hrO
-      refine .inr (.inr ?_)
-      unfold Apart
+      unfold SepH Apart at hrW hrO
+      unfold SepH Apart
       rcases r with _ | _ | r <;> simp at hb'' <;> obtain ⟨rfl, rfl⟩ := hb'' <;> (try dsimp only) <;> omega
   · have hi' : i < 96 + 8 := hi
     show (m.dmem.get? (rspOf m - BitVec.ofNat 64 96 + BitVec.ofNat 64 i)).isSome
@@ -140,7 +140,7 @@ theorem tbl_zero {d : DataMem} {q : BitVec 64} (h : ∀ i < szOf m, d.get? (q + 
     exact h _ (by unfold szOf; omega)
 
 /-- **The entry**: the size check, `calloc(16 << n, 1)`; back at `cA`. -/
-theorem entry (hp : Placed code k) (hlibc : Alloc.Libc) (hpre : Pre m) :
+theorem entry (hp : Placed code k) (hlibc : Alloc.Libc) (hpre : PreH m) :
     Eventually (stepX) (fun st => ∃ g, At2H k m 96 (allocO m 96 0 ++ []) cA (InvA m) g st) ⟨m, Host.addrOf k⟩ := by
   have hE := entry0 (k := k) hpre
   have hn := hpre.n58
@@ -214,6 +214,7 @@ theorem entry (hp : Placed code k) (hlibc : Alloc.Libc) (hpre : Pre m) :
        have hrn := hpre.rNw
        have hW : (MallocKit.W 96 m).toNat = (rspOf m).toNat - (stack + 96) := toNat_below (by omega)
        have hf : (rspOf m - BitVec.ofNat 64 96).toNat = (rspOf m).toNat - 96 := toNat_below (by omega)
+       unfold SepH at hrW
        unfold Apart at hrW hrG
        unfold NoWrap at hrn
        have h1 : st1.data.dmem.get? a = m.dmem.get? a :=
@@ -225,8 +226,7 @@ theorem entry (hp : Placed code k) (hlibc : Alloc.Libc) (hpre : Pre m) :
            have hb' : (cE.regions (entryG m 96 []))[0]? = some (entryG m 96 [] 17, 104) := hb0
            rw [hb'] at hb
            obtain ⟨rfl, rfl⟩ := Option.some.inj hb |> Prod.mk.inj
-           refine .inr (.inr ?_)
-           unfold Apart
+           unfold SepH Apart
            rw [g17, hf]
            omega) a ha
        refine (hfr a fun h => ?_).trans h1

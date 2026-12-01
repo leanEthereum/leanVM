@@ -56,7 +56,7 @@ variable [AllocModel]
 abbrev O0 (m : MachineData) : List (BitVec 64 × Nat) := allocO m 96 0 ++ []
 
 /-- The heap ranges of a cut after `calloc`: `r`, the table. -/
-theorem heapAt (hpre : Pre m) {c : Cut2H} (hc : c.heap = [rH, tH]) {g : Nat → BitVec 64} (hN : Nm m g)
+theorem heapAt (hpre : PreH m) {c : Cut2H} (hc : c.heap = [rH, tH]) {g : Nat → BitVec 64} (hN : Nm m g)
     (d : MachineData) : c.H k g d = [(rP m, 16 * nOf m), (g 23, szOf m)] := by
   obtain ⟨-, h19, h20, h21, -⟩ := hN
   have hn := hpre.n58
@@ -158,7 +158,7 @@ theorem lp_keep (hA : At2H k m0 fsz (O0 m) A P g st) (hm : Match (A.envAt k g st
       exact (hT j hj).2
 
 /-- **A leaf storing into table elements only** (and the frame) keeps `Lp`. -/
-theorem lp_store (hpre : Pre m) (hA : At2H k m0 fsz (O0 m) A P g st) (hm : Match (A.envAt k g st.data) S st'.data)
+theorem lp_store (hpre : PreH m) (hA : At2H k m0 fsz (O0 m) A P g st) (hm : Match (A.envAt k g st.data) S st'.data)
     (hH : A.H k g st.data = [(rP m, 16 * nOf m), (g 23, szOf m)])
     (hb1 : (A.regions g)[1]? = some (outOf m, 24)) (hh : ∀ q ∈ A.hregs, q.2 = 1)
     (hn1 : notIn A 1 S = true) (hL : Lp m g st.data) {g' : Nat → BitVec 64}
@@ -215,7 +215,7 @@ theorem tbl_store (hA : At2H k m0 fsz O A P g st) (hm : Match (A.envAt k g st.da
 
 /-- **The contract's postcondition** at a return: the block, the header, the table at level `n`, the leaf's frame
 (the window, the registry, the heap ranges, the header) with `r` kept, `Saved`. -/
-theorem post_of (hpre : Pre m) {g : Nat → BitVec 64} {d : MachineData} (hB : Blk m g d) (hH : Hdr m g d)
+theorem post_of (hpre : PreH m) {g : Nat → BitVec 64} {d : MachineData} (hB : Blk m g d) (hH : Hdr m g d)
     (hT : TblAt d.dmem (g 23) (eqT (rV m) (nOf m)) (lenOf m))
     (hf : SameOutside m.dmem d.dmem (fun a => Foot m 96 (allocO m 96 0 ++ [])
       [(rP m, 16 * nOf m), (g 23, szOf m)] a ∨ InRange (outOf m) 24 a)) (hs : Saved m d) : Post m d := by

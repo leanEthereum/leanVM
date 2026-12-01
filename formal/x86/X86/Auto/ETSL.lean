@@ -92,7 +92,7 @@ theorem tbl_ext {d : DataMem} {q : BitVec 64} {f f' : Nat → El} {N : Nat} (h :
     (he : ∀ j < N, f j = f' j) : TblAt d q f' N := fun j hj => by rw [← he j hj]; exact h j hj
 
 /-- **The XOR into `eq[t]`**: the table `midT r i (t + 1)`. -/
-theorem tblL (hpre : Pre m) {G : Nat → BitVec 64} {st st' : MachineState}
+theorem tblL (hpre : PreH m) {G : Nat → BitVec 64} {st st' : MachineState}
     (hC : At2H k m 96 (O0 m) cL (InvL m) G st) {S : SState} (hm : Match (cL.envAt k G st.data) S st'.data)
     (hs : stL S = true) (hsz : (limOf S).all (fun q => decide (q.2.2 ≤ sizeAt cL.toCut q.1)) = true) :
     TblAt st'.data.dmem (G 23) (midT (rV m) (iN G) (tN G + 1)) (lenOf m) := by
@@ -125,7 +125,7 @@ theorem tblL (hpre : Pre m) {G : Nat → BitVec 64} {st st' : MachineState}
     · simp only [hj2, ↓reduceIte]
       exact (EqTableSerial.midT_other _ hj hj2).symm
 
-theorem lStep (hp : Placed code k) (hpre : Pre m) {g : Nat → BitVec 64} {st : MachineState}
+theorem lStep (hp : Placed code k) (hpre : PreH m) {g : Nat → BitVec 64} {st : MachineState}
     (hX : At2H k m 96 (O0 m) cX (InvX m) g st) : Eventually (stepX) (NextL k m (iN g) (tN g)) st := by
   obtain ⟨hL, hi, ht, -, -, -, -, -, -⟩ := id hX.p
   have hH := heapAt (k := k) hpre (c := cX) rfl hL.1.1 st.data

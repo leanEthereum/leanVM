@@ -212,7 +212,7 @@ theorem shM : mallocShape c4 cM1 wC4.S0 128 4 25 96 = true ∧ mallocShape cGA c
 theorem gaRegs : wM1.S1.reg .rdi = some (.ptr 0 24) ∧ wM1.S1.reg .rsi = some (.lit 3) ∧
     wM1.S1.reg .rdx = some (.lit 13) ∧ wM1.S1.reg .rcx = some (.lit 8) ∧ wM1.S1.reg .r8 = some (.lit 32) ∧
     loadSym wM1.S1.mem 0 24 8 = .lit 3 ∧ loadSym wM1.S1.mem 0 32 8 = .ptr 4 0 ∧
-    wM1.S1.regions = [136, 24, 32, 4, 96] ∧ ptrAt cM1.toCut wM1.S1 .rdi 0 24 16 = true := by decide +kernel
+    wM1.S1.regions = [136, 24, 32, 4, 96] ∧ ptrIn cM1.toCut wM1.S1 .rdi 0 24 16 = true := by decide +kernel
 
 end
 

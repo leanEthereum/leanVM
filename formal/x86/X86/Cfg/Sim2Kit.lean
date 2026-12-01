@@ -7,7 +7,7 @@ public import X86.Cfg.Sim2Call
 
 - `Cut2.entry`, `entryG`, `At2.entry2`: the entry, label regions placed at their labels.
 - `fresh2_alloc`: a region a callee allocated or moved, new at the call.
-- `ptrAt`, `At2.arg`, `At2.argsApart`, `apart_sub`: a callee's precondition over the caller's regions.
+- `ptrIn`, `At2.arg`, `At2.argsApart`, `apart_sub`: a callee's precondition over the caller's regions.
 - `Cfg.spec`: a function as a table of cuts and a measure.
 -/
 
@@ -191,15 +191,15 @@ theorem fresh2_alloc (hA : At2 k m0 fsz O A P g st) (hm : Match (A.envAt k g st.
 /-! ## A callee's precondition -/
 
 /-- Register `r` of the leaf points at bytes `[o, o + len)` of region `j`. -/
-def ptrAt (A : Cut) (S : SState) (r : Reg64) (j o len : Nat) : Bool :=
+def ptrIn (A : Cut) (S : SState) (r : Reg64) (j o len : Nat) : Bool :=
   S.reg r == some (.ptr j o) && decide (o + len ≤ sizeAt A j) && decide (0 < len)
 
 /-- **A pointer argument**: its value, data memory, not wrapping, apart from the outer ranges. -/
 theorem At2.arg (hA : At2 k m0 fsz O A P g st) {d1 : MachineData} (hm : Match (A.envAt k g st.data) S d1) {r : Reg64}
-    {j o len : Nat} (h : ptrAt A.toCut S r j o len = true) :
+    {j o len : Nat} (h : ptrIn A.toCut S r j o len = true) :
     d1.regs.get64 r = (A.envAt k g st.data).base j + BitVec.ofNat 64 o ∧ Mapped d1.dmem (d1.regs.get64 r) len ∧
       NoWrap (d1.regs.get64 r) len ∧ ∀ q ∈ O, Apart (d1.regs.get64 r) len q.1 q.2 := by
-  simp only [ptrAt, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
+  simp only [ptrIn, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
   obtain ⟨⟨hs, hsz⟩, hl⟩ := h
   obtain ⟨⟨b, n⟩, hb⟩ : ∃ q, (A.regions g)[j]? = some q := by
     cases h : (A.regions g)[j]? with
@@ -229,13 +229,13 @@ theorem At2.arg (hA : At2 k m0 fsz O A P g st) {d1 : MachineData} (hm : Match (A
 
 /-- **Two pointer arguments apart**: in different regions, or apart in one. -/
 theorem At2.argsApart (hA : At2 k m0 fsz O A P g st) {d1 : MachineData} (hm : Match (A.envAt k g st.data) S d1)
-    {r1 r2 : Reg64} {j1 o1 n1 j2 o2 n2 : Nat} (h1 : ptrAt A.toCut S r1 j1 o1 n1 = true)
-    (h2 : ptrAt A.toCut S r2 j2 o2 n2 = true)
+    {r1 r2 : Reg64} {j1 o1 n1 j2 o2 n2 : Nat} (h1 : ptrIn A.toCut S r1 j1 o1 n1 = true)
+    (h2 : ptrIn A.toCut S r2 j2 o2 n2 = true)
     (hd : (j1 != j2 || decide (o1 + n1 ≤ o2) || decide (o2 + n2 ≤ o1)) = true) :
     Apart (d1.regs.get64 r1) n1 (d1.regs.get64 r2) n2 := by
   obtain ⟨hv1, -, hn1, -⟩ := hA.arg hm h1
   obtain ⟨hv2, -, hn2, -⟩ := hA.arg hm h2
-  simp only [ptrAt, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h1 h2
+  simp only [ptrIn, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h1 h2
   have s1 : ∃ b n, (A.regions g)[j1]? = some (b, n) ∧ o1 + n1 ≤ n := by
     cases h : (A.regions g)[j1]? with
     | none =>
