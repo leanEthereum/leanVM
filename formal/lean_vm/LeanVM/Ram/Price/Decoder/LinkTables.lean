@@ -9,8 +9,7 @@ public import LeanVM.Ram.Price.Extractor.LinkAsmRunner
 * **the pc table's fill** (`fillPcs_c0_le`): `14900` a function, each function's word read at most
   `nFns` as filled so far (`PcsUpTo`: at most one function at a pc);
 * **the tables** (`tablesRC_le`): the lane table of `2^max(κ, ℓ)` powers (`698` a power,
-  `powTableD_price_le`) and the pc table;
-* the powers table (`genPows_c0_le`): `34` squarings and `128` products.
+  `powTableD_price_le`) and the pc table.
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -30,7 +29,7 @@ theorem pow_max_le (a b : ℕ) : 2 ^ max a b ≤ 2 ^ a + 2 ^ b := by
 /-- **The pc table filled with the functions below `j`.** -/
 def PcsUpTo (j : ℕ) (d : Dict) : Prop :=
   ∀ l < 2 ^ 64, unpackFns (d.get (pcKey l)) =
-    ((List.range j).foldl Guest.DecoderTables.addEntry .empty).getD l []
+    ((List.range j).foldl addEntry .empty).getD l []
 
 /-- A function more filed. -/
 theorem PcsUpTo.succ {j : ℕ} {d : Dict} (h : PcsUpTo j d) (hj : j < LeanVM.Guest.nFns) :
