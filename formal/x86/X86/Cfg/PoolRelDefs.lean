@@ -32,11 +32,13 @@ open Std X86.End X86.Conc.Pool X86.Conc.SitesW
 
 @[expose] public section
 
-/-- **A pending local run**: a thread's local state, the predicate of the site it runs to, the bytes it may write. -/
+/-- **A pending local run**: a thread's local state, the predicate of the site it runs to, the bytes it may write,
+the frame every state of the run keeps (`fr`: a worker's RSP and `%fs` against its stack and TLS, `wFr`). -/
 structure Run where
   s : MachineState
   goal : MachineState → Prop
   W : BitVec 64 → Prop
+  fr : MachineState → Prop
 
 /-- The run is at its site. -/
 def Run.at (a : Run) : Prop := a.goal a.s
@@ -52,20 +54,21 @@ structure Env where
   kw : Nat
   ks : Nat
 
+/-- **A worker**: its thread, its RSP at `start` and its `%fs` base. -/
+structure WkD where
+  tid : Nat
+  sp : BitVec 64
+  fs : BitVec 64
+
 /-- **A dispatch's context**: the family, the dispatcher's entry state `m0` and registry `L0`, `NUM_THREADS`, the stack
-bound of `DispatchPre`. -/
+bound of `DispatchPre`, the workers at the entry (`ws0`). -/
 structure Ctx extends Env where
   F : TaskFamily
   m0 : MachineData
   L0 : BitVec 64 → Option Nat
   T : Nat
   D : Nat
-
-/-- **A worker**: its thread, its RSP at `start` and its `%fs` base. -/
-structure WkD where
-  tid : Nat
-  sp : BitVec 64
-  fs : BitVec 64
+  ws0 : List WkD
 
 /-- A worker's bytes: the stack block and the TLS block `pthread_create` made. -/
 def wRegion (e : Env) (d : WkD) (p : BitVec 64) : Prop :=
@@ -88,13 +91,17 @@ def poolPc (e : Env) (pc : Int64) : Prop :=
   (∃ q, q < 211 ∧ pc = Host.addrOf (e.kd + q)) ∨ (∃ q, q < 105 ∧ pc = Host.addrOf (e.kw + q)) ∨
     ∃ q, q < 4 ∧ pc = Host.addrOf (e.ks + q)
 
-/-- **A local step of a run**: at the pool's code, not locked; Kraken's step writing only the run's bytes `W`, the
-site carried. An external entry is a trap (`ExtTraps`), so a step that has an outcome is no call of the oracle. -/
+/-- **A local step of a run**: at the pool's code, not locked; Kraken's step writing only the run's bytes `W`, its
+outcome in the run's frame `fr`, the site carried. An external entry is a trap (`ExtTraps`), so a step that has an
+outcome is no call of the oracle. -/
 def lstep (e : Env) (a : Run) (M : Run → Prop) : Prop :=
   poolPc e a.s.pc ∧ lockedAt a.s.pc = false ∧
-    step1 Host.exe a.s fun s' ↦ SameOutside a.s.data.dmem s'.data.dmem a.W ∧ M ⟨s', a.goal, a.W⟩
+    step1 Host.exe a.s fun s' ↦ SameOutside a.s.data.dmem s'.data.dmem a.W ∧ a.fr s' ∧ M ⟨s', a.goal, a.W, a.fr⟩
 
 /-! ## Addresses and words -/
+
+/-- `worker_main`'s entry. -/
+def wmL : Label := "_RNvCs6Asrera4wPK_15stable_parallel11worker_main"
 
 /-- `worker_main`'s directive `q`. -/
 def wA (e : Env) (q : Nat) : Int64 := Host.addrOf (e.kw + q)
@@ -128,6 +135,26 @@ def inTaskIs (s : MachineState) (v : UInt8) : Prop :=
 /-- A trap's address by label. -/
 def lab (l : Label) : Int64 := Labels.label l
 
+/-! ## A worker's frame -/
+
+/-- How far RSP is below the worker's initial RSP at `worker_main`'s directive `q`: 16 at the entry (`start`'s push
+and call), 8 more per push of the prologue, then 72. -/
+def wDepthQ (q : Nat) : Nat := if q = 0 then 16 else if q ≤ 8 then 8 + 8 * q else 72
+
+/-- **RSP's depth `o` below a worker's initial RSP at `pc`**: `start` (0, 8 after its push), `worker_main` (`wDepthQ`),
+an external entry or a task's entry, called from the loop (80). A static function of the pc for the binary's
+placement, where the cases' addresses are distinct. -/
+def wDepth (e : Env) (pc : Int64) (o : Nat) : Prop :=
+  (pc = lab startL ∧ o = 0) ∨ (∃ q, q ≤ 1 ∧ pc = Host.addrOf (e.ks + q) ∧ o = 0) ∨
+    (pc = Host.addrOf (e.ks + 2) ∧ o = 8) ∨ (pc = lab wmL ∧ o = 16) ∨
+    (∃ q, q < 105 ∧ pc = Host.addrOf (e.kw + q) ∧ o = wDepthQ q) ∨ (pc = lab "syscall" ∧ o = 80) ∨
+    (¬ poolPc e pc ∧ o = 80)
+
+/-- **A worker's frame**: `%fs` its own, RSP its initial RSP less the depth at the pc. Every state of a worker's run
+keeps it, so the worker's stack is a function of its registers (`PoolRelCtx.usesFn`). -/
+def wFr (e : Env) (d : WkD) (s : MachineState) : Prop :=
+  s.data.regs.fsBase.toBitVec = d.fs ∧ ∃ o, wDepth e s.pc o ∧ rq s .rsp = d.sp - BitVec.ofNat 64 o
+
 /-! ## A worker's sites -/
 
 /-- **What a worker keeps at every site**: RSP its frame's, `%fs` its own, DF clear, `IN_TASK` set, `r15 = 1`, `rbx`
@@ -158,7 +185,7 @@ the first load of `counter`, 55 the drain's), `seen` its `seen`. -/
 def wGoal (c : Ctx) (d : WkD) (seen : Nat) (ph : WPh) (q : Nat) (s : MachineState) : Prop :=
   match ph with
   | .boot => s.pc = lab startL ∧ rq s .rsp = d.sp ∧ s.data.regs.fsBase.toBitVec = d.fs ∧ s.data.df = false
-  | .spin b => s.pc = wA c.toEnv 16 ∧ WBase d seen 0 s ∧ rq s .rax = BitVec.ofNat 64 b
+  | .spin b => s.pc = wA c.toEnv 16 ∧ WBase d seen 0 s ∧ rq s .rax = BitVec.ofNat 64 b ∧ b ≤ spinLimit
   | .check => s.pc = wA c.toEnv 35 ∧ WBase d seen 0 s
   | .inc => s.pc = wA c.toEnv 25 ∧ WBase d seen 0 s
   | .wait => callAt "syscall" (wA c.toEnv 33) s ∧ WBase d seen 8 s ∧
@@ -254,7 +281,7 @@ def dGoal (c : Ctx) (d : DPh) (q : Nat) (s : MachineState) : Prop :=
       rq s .rsi = BitVec.ofNat 64 b ∧ rq s .rax = BitVec.ofNat 64 b
   | .task a e => s.pc = c.F.fn ∧ retOf s.data = dA c.toEnv 121 ∧ DBase c 8 1 s ∧ dJob c true s ∧
       rq s .r12 = 1#64 ∧ rq s .rdi = c.F.data ∧ rq s .rsi = BitVec.ofNat 64 a ∧ rq s .rdx = BitVec.ofNat 64 e
-  | .spinR b => s.pc = dA c.toEnv 162 ∧ DBase c 0 1 s ∧ rq s .rax = BitVec.ofNat 64 b
+  | .spinR b => s.pc = dA c.toEnv 162 ∧ DBase c 0 1 s ∧ rq s .rax = BitVec.ofNat 64 b ∧ b ≤ spinLimit
   | .checkR => s.pc = dA c.toEnv 178 ∧ DBase c 0 1 s
   | .waitR r => callAt "syscall" (dA c.toEnv 177) s ∧ DBase c 8 1 s ∧
       futexRegs s (poolA 60) futexWaitOp (BitVec.ofNat 64 r) true

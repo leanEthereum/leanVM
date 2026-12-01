@@ -49,7 +49,7 @@ theorem RelP.local {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Optio
     (hmem : ∀ p, σ'.mem[p]? ≠ x.1.1.mem[p]? → x.1.2.own p = .thread j ∧ Wj p)
     (hdom : ∀ p, (σ'.mem.get? p).isSome = (x.1.1.mem.get? p).isSome)
     {r r' : Run} (hr : f j = some r) (hr' : r'.s = locOf σ' x.1.2 j t') (hg : r'.goal = r.goal) (hW : r'.W = r.W)
-    (hev : Eventually (lstep c.toEnv) Run.at r') :
+    (hfr : r'.fr = r.fr) (hfrs : r'.fr r'.s) (hev : Eventually (lstep c.toEnv) Run.at r') :
     RelP c ((σ', x.1.2), x.2) ps a (upd f j (some r')) := by
   have hsame : ∀ p, x.1.2.own p ≠ .thread j → σ'.mem[p]? = x.1.1.mem[p]? :=
     fun p hp ↦ Classical.byContradiction fun hne ↦ hp (hmem p hne).1
@@ -65,24 +65,24 @@ theorem RelP.local {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Optio
   have hthr' : ∀ k, k ≠ j → σ'.threads k = x.1.1.threads k := fun k hk ↦ by
     rw [hthr]; simp [setThread, hk]
   have hthrj : σ'.threads j = some t' := by rw [hthr]; simp [setThread]
-  have hrun : ∀ k tk goal W, k ≠ j → RunOk c.toEnv x.1.1 x.1.2 x.2 f k tk goal W →
-      RunOk c.toEnv σ' x.1.2 x.2 (upd f j (some r')) k tk goal W := by
-    intro k tk goal W hk ⟨h1, h2⟩
+  have hrun : ∀ k tk goal W fr, k ≠ j → RunOk c.toEnv x.1.1 x.1.2 x.2 f k tk goal W fr →
+      RunOk c.toEnv σ' x.1.2 x.2 (upd f j (some r')) k tk goal W fr := by
+    intro k tk goal W fr hk ⟨h1, h2⟩
     have hl : locOf σ' x.1.2 k tk = locOf x.1.1 x.1.2 k tk :=
       locOf_congr tk (fun p hp ↦ hsame p (by rw [hp]; intro e; cases e; exact hk rfl)) fun _ ↦ Iff.rfl
     have hu : upd f j (some r') k = f k := by simp [upd, hk]
     refine ⟨fun hb ↦ ?_, fun hb ↦ ?_⟩
-    · obtain ⟨r0, hr0, hs, hgl, hw, hev0⟩ := h1 hb
-      exact ⟨r0, hu ▸ hr0, hl ▸ hs, hgl, hw, hev0⟩
+    · obtain ⟨r0, hr0, hs, hgl, hw, hf0, hfs0, hev0⟩ := h1 hb
+      exact ⟨r0, hu ▸ hr0, hl ▸ hs, hgl, hw, hf0, hfs0, hev0⟩
     · obtain ⟨hn, hgl⟩ := h2 hb
       exact ⟨hu ▸ hn, hl ▸ hgl⟩
-  have hself : ∀ goal W, RunOk c.toEnv x.1.1 x.1.2 x.2 f j t goal W →
-      RunOk c.toEnv σ' x.1.2 x.2 (upd f j (some r')) j t' goal W := by
-    intro goal W ⟨h1, _⟩
-    obtain ⟨r0, hr0, -, hgl, hw, -⟩ := h1 hbj
+  have hself : ∀ goal W fr, RunOk c.toEnv x.1.1 x.1.2 x.2 f j t goal W fr →
+      RunOk c.toEnv σ' x.1.2 x.2 (upd f j (some r')) j t' goal W fr := by
+    intro goal W fr ⟨h1, _⟩
+    obtain ⟨r0, hr0, -, hgl, hw, hf0, -⟩ := h1 hbj
     rw [hr] at hr0
     cases hr0
-    exact ⟨fun _ ↦ ⟨r', by simp [upd], hr', hg.trans hgl, hW.trans hw, hev⟩,
+    exact ⟨fun _ ↦ ⟨r', by simp [upd], hr', hg.trans hgl, hW.trans hw, hfr.trans hf0, hfr.trans hf0 ▸ hfrs, hev⟩,
       fun hb ↦ absurd (hbj.symm.trans hb) (by decide)⟩
   have hjne : ∀ k, k ≠ c.i0 → (∀ d ∈ a.ws, d.tid ≠ k) → k ≠ j := by
     intro k h0 hd e
@@ -93,7 +93,7 @@ theorem RelP.local {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Optio
   refine
     { words := ?_, len := h.len, nodup := h.nodup, disp := ?_, wk := ?_, none := ?_, budget := ?_,
       busyD := h.busyD, busyW := h.busyW, ghost := ?_, hold := h.hold, join := ?_, claimB := h.claimB,
-      ctrLt := h.ctrLt, ctr := h.ctr, mapped := ?_, frame := ?_, apartW := h.apartW }
+      ctrLt := h.ctrLt, ctr := h.ctr, mapped := ?_, frame := ?_, apartW := h.apartW, newW := h.newW }
   · have hw := h.words
     exact
       { lock := hpool _ _ _ (by decide) (by decide) hw.lock
@@ -116,16 +116,16 @@ theorem RelP.local {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Optio
     · subst hj
       rw [ht] at ht0
       cases ht0
-      exact ⟨t', hthrj, hst.trans hs0, hself _ _ hr0⟩
-    · exact ⟨t0, (hthr' _ (Ne.symm hj)).trans ht0, hs0, hrun _ _ _ _ (Ne.symm hj) hr0⟩
+      exact ⟨t', hthrj, hst.trans hs0, hself _ _ _ hr0⟩
+    · exact ⟨t0, (hthr' _ (Ne.symm hj)).trans ht0, hs0, hrun _ _ _ _ _ (Ne.symm hj) hr0⟩
   · intro k d w hd hw
     obtain ⟨t0, ht0, hs0, hr0⟩ := h.wk k d w hd hw
     by_cases hj : d.tid = j
     · rw [hj] at ht0 ⊢
       rw [ht] at ht0
       cases ht0
-      exact ⟨t', hthrj, hst.trans hs0, hself _ _ (hj ▸ hr0)⟩
-    · exact ⟨t0, (hthr' _ hj).trans ht0, hs0, hrun _ _ _ _ hj hr0⟩
+      exact ⟨t', hthrj, hst.trans hs0, hself _ _ _ (hj ▸ hr0)⟩
+    · exact ⟨t0, (hthr' _ hj).trans ht0, hs0, hrun _ _ _ _ _ hj hr0⟩
   · intro k h0 hd
     obtain ⟨h1, h2, h3⟩ := h.none k h0 hd
     have hk := hjne k h0 hd

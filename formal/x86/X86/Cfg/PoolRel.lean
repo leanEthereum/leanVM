@@ -143,8 +143,8 @@ structure JoinOk (c : Ctx) (ps : PS) (a : Aux) (σ : CState) : Prop where
 /-- **A thread's pending run**, `goal` the site of its control point and position: not busy, a run from its local
 state reaching the site; busy (inside a task), no run, at the site (the task's entry). -/
 def RunOk (e : Env) (σ : CState) (g : Ghost) (busy : Nat → Bool) (f : Nat → Option Run) (j : Nat) (t : Thread)
-    (goal : MachineState → Prop) (W : BitVec 64 → Prop) : Prop :=
-  (busy j = false → ∃ r, f j = some r ∧ r.s = locOf σ g j t ∧ r.goal = goal ∧ r.W = W ∧
+    (goal : MachineState → Prop) (W : BitVec 64 → Prop) (fr : MachineState → Prop) : Prop :=
+  (busy j = false → ∃ r, f j = some r ∧ r.s = locOf σ g j t ∧ r.goal = goal ∧ r.W = W ∧ r.fr = fr ∧ fr r.s ∧
     Eventually (lstep e) Run.at r) ∧
   (busy j = true → f j = none ∧ goal (locOf σ g j t))
 
@@ -154,10 +154,10 @@ structure RelP (c : Ctx) (x : DState) (ps : PS) (a : Aux) (f : Nat → Option Ru
   len : a.ws.length = ps.ws.length
   nodup : (c.i0 :: a.ws.map WkD.tid).Nodup
   disp : ∃ t, x.1.1.threads c.i0 = some t ∧ t.status = dStatus ps.d ∧
-    RunOk c.toEnv x.1.1 x.1.2 x.2 f c.i0 t (dGoal c ps.d a.qd) (dW c)
+    RunOk c.toEnv x.1.1 x.1.2 x.2 f c.i0 t (dGoal c ps.d a.qd) (dW c) fun _ ↦ True
   wk : ∀ (k : Nat) (d : WkD) (w : Wk), a.ws[k]? = some d → ps.ws[k]? = some w → ∃ t, x.1.1.threads d.tid = some t ∧
     t.status = wStatus w.ph ∧ RunOk c.toEnv x.1.1 x.1.2 x.2 f d.tid t (wGoal c d (seenOf a.pub w) w.ph (a.qw k))
-      (wW c.toEnv d)
+      (wW c.toEnv d) (wFr c.toEnv d)
   none : ∀ j, j ≠ c.i0 → (∀ d ∈ a.ws, d.tid ≠ j) → x.1.1.threads j = none ∧ f j = none ∧ x.2 j = false
   budget : ps.budget = spurSum x.1.1 (c.i0 :: a.ws.map WkD.tid)
   busyD : x.2 c.i0 = true → (∃ s e, ps.d = .task s e) ∨ (ps.d = .inlineTask ∧ 0 < c.F.n)
@@ -174,6 +174,7 @@ structure RelP (c : Ctx) (x : DState) (ps : PS) (a : Aux) (f : Nat → Option Ru
     ¬ usesOf c.toEnv c.m0.regs.fsBase.toBitVec a.ws p → x.1.1.mem.get? p = c.m0.dmem.get? p
   apartW : ∀ p, (dW c p ∨ ∃ d ∈ a.ws, wW c.toEnv d p) → ∀ r ∈ ps.done, ¬ (c.F.out r.1 r.2 c.m0 p ∨
     ((a.runs r).1.dmem.get? p = Option.none ∧ ((a.runs r).2.dmem.get? p).isSome))
+  newW : ∀ d ∈ a.ws, d ∈ c.ws0 ∨ ∀ p, wRegion c.toEnv d p → c.m0.dmem.get? p = Option.none
 
 /-! ## The measure -/
 
@@ -217,13 +218,21 @@ structure IdleP (e : Env) (σ : CState) (ws : List WkD) (wk : List Wk) (pub : Na
   wks : ∀ (k : Nat) (d : WkD) (w : Wk), ws[k]? = some d → wk[k]? = some w → w.cur = true ∧ w.ph.idle = true ∧
     (∀ b, w.ph = .spin b → 1 ≤ b) ∧ ∃ t, σ.threads d.tid = some t ∧ t.status = wStatus w.ph ∧
       ∃ c : Ctx, c.toEnv = e ∧ ∃ r, r.s = t.view (restrictTo σ.mem (wRegion e d)) ∧
-        r.goal = wGoal c d (seenOf pub w) w.ph (qw k) ∧ r.W = wW e d ∧ Eventually (lstep e) Run.at r
+        r.goal = wGoal c d (seenOf pub w) w.ph (qw k) ∧ r.W = wW e d ∧ r.fr = wFr e d ∧ wFr e d r.s ∧
+        Eventually (lstep e) Run.at r
   none : ∀ j, j ≠ e.i0 → (∀ d ∈ ws, d.tid ≠ j) → σ.threads j = none
 
-/-- **The pool's model**: idle, and the bytes of an idle shape. -/
+/-- **The pool's bytes, read from the machine**: the pool's words, the main thread's `IN_TASK` and `errno`, and each
+other thread's stack and TLS, its initial RSP its RSP plus the depth at its pc (`wFr`). -/
+def usesFn (e : Env) (σ : CState) (p : BitVec 64) : Prop :=
+  poolB p ∨ (∃ t, σ.threads e.i0 = some t ∧ (p = inTaskOf t.fs ∨ e.errno t.fs p)) ∨
+    ∃ j t o, j ≠ e.i0 ∧ σ.threads j = some t ∧ wDepth e t.pc o ∧
+      wRegion e ⟨j, rspOf t.cpu + BitVec.ofNat 64 o, t.fs⟩ p
+
+/-- **The pool's model**: idle, and its bytes (`usesFn`). -/
 def poolM (e : Env) : PoolModel where
   Inv σ := ∃ ws wk pub qw, IdleP e σ ws wk pub qw
-  uses σ p := ∃ t, σ.threads e.i0 = some t ∧ ∃ ws wk pub qw, IdleP e σ ws wk pub qw ∧ usesOf e t.fs ws p
+  uses := usesFn e
 
 /-- **The entry ghost** for the family `F` and the entry registry `R0`: an idle shape whose workers own exactly their
 mapped bytes, the pool's bytes `shared`, `NUM_THREADS` and the inputs `ro`, every other mapped byte the caller's,

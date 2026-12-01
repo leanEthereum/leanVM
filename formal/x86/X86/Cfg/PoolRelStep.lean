@@ -37,7 +37,7 @@ theorem step_local {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ctx}
     · subst hj0
       obtain ⟨t, ht, -, h1, h2⟩ := h.disp
       cases hb : x.2 c.i0
-      · obtain ⟨r0, hr0, hs, -, hw, -⟩ := h1 hb
+      · obtain ⟨r0, hr0, hs, -, hw, -, -, -⟩ := h1 hb
         rw [hr] at hr0
         cases hr0
         exact ⟨t, dW c, ht, rfl, hs, hw, .inl ⟨rfl, rfl⟩⟩
@@ -48,7 +48,7 @@ theorem step_local {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ctx}
         obtain ⟨k, w, hdk, hwk⟩ := h.wkAt hd
         obtain ⟨t, ht, -, h1, h2⟩ := h.wk k d w hdk hwk
         cases hb : x.2 d.tid
-        · obtain ⟨r0, hr0, hs, -, hW, -⟩ := h1 hb
+        · obtain ⟨r0, hr0, hs, -, hW, -, -, -⟩ := h1 hb
           rw [hr] at hr0
           cases hr0
           exact ⟨t, wW c.toEnv d, ht, rfl, hs, hW, .inr ⟨d, hd, rfl, rfl⟩⟩
@@ -67,7 +67,7 @@ theorem step_local {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ctx}
     fun _ _ ↦ ⟨fun hx' ↦ absurd hx' hx, ?_⟩⟩
   rw [hrs] at hstep
   refine dexec_local krakenFrame krakenSameDom (krakenStores hok) ht hx (hpc' ▸ hlk) hstep ?_
-  rintro s0 ⟨hso, hm⟩ hdom
+  rintro s0 ⟨hso, hfr0, hm⟩ hdom
   have hs0n : ∀ p, ¬ ownOf x.1.2 j p → s0.data.dmem.get? p = Option.none := fun p ho ↦ by
     have := hdom p
     rw [rget_not ho] at this
@@ -95,7 +95,7 @@ theorem step_local {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ctx}
   have hrel := h.local ht hbj hWj (t' := { t with
       cpu := { s0.data with dmem := liftView x.1.1.mem (ownOf x.1.2 j) s0.data.dmem }, pc := s0.pc })
     (σ' := x.1.1.after j t ⟨{ s0.data with dmem := liftView x.1.1.mem (ownOf x.1.2 j) s0.data.dmem }, s0.pc⟩)
-    rfl rfl rfl rfl hmem hdom' hr (r' := ⟨s0, r.goal, r.W⟩) (locOf_after hdom).symm rfl rfl (hMev _ hm)
+    rfl rfl rfl rfl hmem hdom' hr (r' := ⟨s0, r.goal, r.W, r.fr⟩) (locOf_after hdom).symm rfl rfl rfl hfr0 (hMev _ hm)
   refine ⟨⟨fun p hp ↦ ?_, h.ghost.ro, rfl, fun p k hp hk ↦ ⟨?_, hk⟩⟩,
     _, _, ⟨ps, a, hinv, hrel, rfl⟩, .inr ⟨rfl, j, r, _, hr, hn, hm, rfl⟩⟩
   · refine Classical.byContradiction fun hne ↦ hp ?_

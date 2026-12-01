@@ -110,7 +110,7 @@ theorem RelP.runs {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Option
     · subst hk0
       obtain ⟨t, -, -, h1, h2⟩ := h.disp
       cases hb : x.2 c.i0
-      · obtain ⟨r', hr', -, -, -, hev⟩ := h1 hb
+      · obtain ⟨r', hr', -, -, -, -, -, hev⟩ := h1 hb
         rw [hk] at hr'
         cases hr'
         exact hev
@@ -121,7 +121,7 @@ theorem RelP.runs {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Option
         obtain ⟨i, w, hdi, hwi⟩ := h.wkAt hd
         obtain ⟨t, -, -, h1, h2⟩ := h.wk i d w hdi hwi
         cases hb : x.2 d.tid
-        · obtain ⟨r', hr', -, -, -, hev⟩ := h1 hb
+        · obtain ⟨r', hr', -, -, -, -, -, hev⟩ := h1 hb
           rw [hk] at hr'
           cases hr'
           exact hev
