@@ -30,10 +30,10 @@ theorem bufRun_setMemBuf {τ : TState} (hbr : BufRun τ) {i : Nat} (hne : τ.buf
 variable [Host]
 
 /-- **One step of the simulation, `BufRun` carried.** -/
-def OneStepSimB (O : Oracle) (Q : CState → Prop) : Prop :=
-  ∀ x mid, dstep3 O x mid → (∀ m, mid m → DEventually3 O (QG Q) m) →
-    ∀ τ l y N, BufRun τ → Coupled3 O τ x l y → BufBelow τ N → ¬ TsoGoal3 O Q τ →
-      tstep O τ fun τ' ↦ BufRun τ' ∧ Next O Q x y τ N mid τ'
+def OneStepSimB (O : Oracle) (Q : CState × Ghost → Prop) (Qd : CState → Prop) (G : CState × Ghost → Prop) : Prop :=
+  ∀ x mid, dstep3 O x mid → (∀ m, mid m → G m) →
+    ∀ τ l y N, BufRun τ → Coupled3 O τ x l y → BufBelow τ N → NoQX O Q τ x →
+      tstep O τ fun τ' ↦ BufRun τ' ∧ Next O Q Qd x y τ N mid τ'
 
 /-- **Every enabled move keeps `BufRun`** when external calls leave other running threads. -/
 theorem move_bufRun {O : Oracle} (hkr : KeepsRunning O) {τ : TState} (hbr : BufRun τ) {mv : Move}
@@ -82,7 +82,9 @@ theorem move_bufRun {O : Oracle} (hkr : KeepsRunning O) {τ : TState} (hbr : Buf
 
 /-- **The simulation's step.** -/
 theorem oneStepB (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduction.KrakenKeeps) (hS : KrakenStores)
-    {O : Oracle} (hkr : KeepsRunning O) (Q : CState → Prop) : OneStepSimB O Q := by
+    {O : Oracle} (hkr : KeepsRunning O) {Q : CState × Ghost → Prop} {Qd : CState → Prop} {G : CState × Ghost → Prop}
+    (hQ : ∀ z, Qd z.1 → Q z) (hG : ClosedOut O (QG Qd) G) :
+    OneStepSimB O Q Qd G := by
   intro x mid ht hm τ l y N hbr hc hb hg
   refine ⟨hc.enabled_exists ht.1, fun mv hmv ↦ move_bufRun hkr hbr hmv ?_⟩
   cases mv with
@@ -92,7 +94,7 @@ theorem oneStepB (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduction.Kr
       | nil => exact absurd h hmv
       | cons e es => exact ⟨e, es, rfl⟩
     by_cases hop : ownedPrefix x.2 i (τ.buf i) = []
-    · exact flushLagCase hK hS x mid ht hm τ l y N hc hb hg i e es hi hop
+    · exact flushLagCase hK hS hQ hG x mid ht hm τ l y N hc hb hg i e es hi hop
     · rw [hi] at hop
       refine tflush_imp (hc.flush_owned hb hi (ownedEntry_of_ownedPrefix_ne hop)) fun τ' ⟨hc', hb', hlt⟩ ↦ ?_
       exact .inr ⟨x, l, y, hc', .inl ⟨rfl, .inr ⟨rfl, hb', hlt⟩⟩⟩
@@ -102,9 +104,10 @@ theorem oneStepB (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduction.Kr
       obtain ⟨t1, ht1, _, hor⟩ := hmv
       rw [ht'] at ht1
       cases ht1
-      refine ⟨fun hx ↦ ?_, fun hx hlk ↦ ?_, fun hx hlk ↦ inStep_unlocked hF hC hK hS ht hm hc hb hg hj ht' hs hx hlk⟩
-      · exact inStep_ext hF hC hK hS hkr ht hm hc hb hg hbr (hor.resolve_right fun h ↦ h.1 hx) ht' hs hx
-      · refine inStep_locked hF hC hK hS ht hm hc hb hg (hor.resolve_right fun h ↦ ?_) ht' hs hx hlk
+      refine ⟨fun hx ↦ ?_, fun hx hlk ↦ ?_,
+        fun hx hlk ↦ inStep_unlocked hF hC hK hS hQ hG ht hm hc hb hg hj ht' hs hx hlk⟩
+      · exact inStep_ext hF hC hK hS hkr hQ hG ht hm hc hb hg hbr (hor.resolve_right fun h ↦ h.1 hx) ht' hs hx
+      · refine inStep_locked hF hC hK hS hQ hG ht hm hc hb hg (hor.resolve_right fun h ↦ ?_) ht' hs hx hlk
         rw [hlk] at h
         exact Bool.noConfusion h.2
     · obtain ⟨t, ht', hs, hor⟩ := hmv
@@ -117,17 +120,23 @@ theorem oneStepB (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduction.Kr
       rw [ht'] at ht1
       cases ht1
       refine ⟨fun h ↦ absurd h hx, fun _ h ↦ ?_,
-        fun _ _ ↦ execLagCase hF hK hS x mid ht hm τ l y N hc hb hg j hj t ht' hs hx hlk⟩
+        fun _ _ ↦ execLagCase hF hK hS hQ hG x mid ht hm τ l y N hc hb hg j hj t ht' hs hx hlk⟩
       rw [hlk] at h
       cases h
 
+/-- **The tracked goal**: a coupling from a state of the derivation whose replay passes through `Q`. -/
+def TsoGoalT (O : Oracle) (Q : CState × Ghost → Prop) (τ : TState) : Prop :=
+  ∃ x l y, Coupled3 O τ x l y ∧ DEventually3 O Q x ∧ ¬ NoQ O Q x l y
+
 /-- The inner induction, at a fixed SC state, `BufRun` carried. -/
-theorem reductionB_inner {O : Oracle} {Q : CState → Prop} (hstep : OneStepSimB O Q) {x : CState × Ghost}
-    {mid : CState × Ghost → Prop} (ht : dstep3 O x mid) (hm : ∀ m, mid m → DEventually3 O (QG Q) m)
-    (ih : ∀ m, mid m → ∀ x', (x' = m ∨ Relation.TransGen (Succ (dstep3 O) (QG Q)) x' m) → ∀ τ l y N,
-      BufRun τ → Coupled3 O τ x' l y → BufBelow τ N → TEventually O (TsoGoal3 O Q) τ) :
-    ∀ y, Acc (Succ (dstep3 O) (QG Q)) y → ∀ n τ l N, BufRun τ → Coupled3 O τ x l y → BufBelow τ N →
-      bufTotal τ N = n → TEventually O (TsoGoal3 O Q) τ := by
+theorem reductionB_inner {O : Oracle} {Q : CState × Ghost → Prop} {Qd : CState → Prop} {G : CState × Ghost → Prop}
+    (hstep : OneStepSimB O Q Qd G) (hEG : ∀ x, DEventually3 O Q x → G x) {x : CState × Ghost}
+    {mid : CState × Ghost → Prop} (ht : dstep3 O x mid) (hm : ∀ m, mid m → DEventually3 O Q m)
+    (ih : ∀ m, mid m → ∀ x', (x' = m ∨ Relation.TransGen (Succ (dstep3 O) Q) x' m) → ∀ τ l y N,
+      BufRun τ → Coupled3 O τ x' l y → BufBelow τ N →
+        TEventually O (fun τ ↦ TsoGoal3 O Qd τ ∨ TsoGoalT O Q τ) τ) :
+    ∀ y, Acc (Succ (dstep3 O) Q) y → ∀ n τ l N, BufRun τ → Coupled3 O τ x l y → BufBelow τ N →
+      bufTotal τ N = n → TEventually O (fun τ ↦ TsoGoal3 O Qd τ ∨ TsoGoalT O Q τ) τ := by
   intro y hy
   induction hy with
   | intro y _ ihy =>
@@ -135,45 +144,70 @@ theorem reductionB_inner {O : Oracle} {Q : CState → Prop} (hstep : OneStepSimB
     induction n using Nat.strongRecOn with
     | _ n ihn =>
       intro τ l N hbr hc hb hn
-      by_cases hg : TsoGoal3 O Q τ
-      · exact .done _ hg
-      refine .step τ _ (hstep x mid ht hm τ l y N hbr hc hb hg) fun τ' ⟨hbr', hn'⟩ ↦ ?_
-      rcases hn' with hg' | ⟨x', l', y', hc', ⟨rfl, ⟨⟨N', hb'⟩, hs⟩ | ⟨rfl, hb', hlt⟩⟩ | ⟨⟨N', hb'⟩, htg | hmid⟩⟩
-      · exact .done _ hg'
-      · exact ihy y' hs _ τ' l' N' hbr' hc' hb' rfl
-      · exact ihn _ (hn ▸ hlt) τ' l' N hbr' hc' hb' rfl
-      · cases htg with
-        | single h => exact ih x' (h.2 mid ht) x' (.inl rfl) τ' l' y' N' hbr' hc' hb'
-        | tail hrc hsc => exact ih _ (hsc.2 mid ht) x' (.inr hrc) τ' l' y' N' hbr' hc' hb'
-      · exact ih x' hmid x' (.inl rfl) τ' l' y' N' hbr' hc' hb'
+      by_cases hg : NoQX O Q τ x
+      · refine .step τ _ (hstep x mid ht (fun m h ↦ hEG m (hm m h)) τ l y N hbr hc hb hg) fun τ' ⟨hbr', hn'⟩ ↦ ?_
+        rcases hn' with hg' | ⟨x', l', y', hc', ⟨rfl, ⟨⟨N', hb'⟩, hs⟩ | ⟨rfl, hb', hlt⟩⟩ | ⟨⟨N', hb'⟩, htg | hmid⟩⟩
+        · exact .done _ (.inl hg')
+        · exact ihy y' hs _ τ' l' N' hbr' hc' hb' rfl
+        · exact ihn _ (hn ▸ hlt) τ' l' N hbr' hc' hb' rfl
+        · cases htg with
+          | single h => exact ih x' (h.2 mid ht) x' (.inl rfl) τ' l' y' N' hbr' hc' hb'
+          | tail hrc hsc => exact ih _ (hsc.2 mid ht) x' (.inr hrc) τ' l' y' N' hbr' hc' hb'
+        · exact ih x' hmid x' (.inl rfl) τ' l' y' N' hbr' hc' hb'
+      · refine .done _ (.inr ?_)
+        obtain ⟨l1, y1, hc1, hn1⟩ : ∃ l1 y1, Coupled3 O τ x l1 y1 ∧ ¬ NoQ O Q x l1 y1 :=
+          Classical.byContradiction fun h ↦ hg fun l1 y1 hc1 ↦ Classical.byContradiction fun hn ↦ h ⟨l1, y1, hc1, hn⟩
+        exact ⟨x, l1, y1, hc1, .step _ mid ht hm, hn1⟩
 
 /-- The outer induction, on the derivation at the SC state, `BufRun` carried. -/
-theorem reductionB_outer {O : Oracle} {Q : CState → Prop} (hstep : OneStepSimB O Q) {x : CState × Ghost}
-    (he : DEventually3 O (QG Q) x) :
-    ∀ x', (x' = x ∨ Relation.TransGen (Succ (dstep3 O) (QG Q)) x' x) → ∀ τ l y N,
-      BufRun τ → Coupled3 O τ x' l y → BufBelow τ N → TEventually O (TsoGoal3 O Q) τ := by
+theorem reductionB_outer {O : Oracle} {Q : CState × Ghost → Prop} {Qd : CState → Prop} {G : CState × Ghost → Prop}
+    (hstep : OneStepSimB O Q Qd G) (hEG : ∀ x, DEventually3 O Q x → G x) {x : CState × Ghost}
+    (he : DEventually3 O Q x) :
+    ∀ x', (x' = x ∨ Relation.TransGen (Succ (dstep3 O) Q) x' x) → ∀ τ l y N,
+      BufRun τ → Coupled3 O τ x' l y → BufBelow τ N →
+        TEventually O (fun τ ↦ TsoGoal3 O Qd τ ∨ TsoGoalT O Q τ) τ := by
   induction he with
   | done x hq =>
     intro x' hr τ l y N _ hc _
     rcases hr with rfl | htg
-    · exact .done _ (tsoGoal3_of_q hc hq)
+    · exact .done _ (.inr ⟨x', l, y, hc, .done _ hq, fun h ↦ h [] l x' rfl (.nil _) hc.replay hq⟩)
     · cases htg with
       | single h => exact (h.1 hq).elim
       | tail _ hsc => exact (hsc.1 hq).elim
   | step x mid ht hm ih =>
     intro x' hr τ l y N hbr hc hb
     rcases hr with rfl | htg
-    · by_cases hg : TsoGoal3 O Q τ
-      · exact .done _ hg
-      exact reductionB_inner hstep ht hm ih y (hc.acc_end hg (.step _ mid ht hm)) _ τ l N hbr hc hb rfl
+    · by_cases hg : NoQX O Q τ x'
+      · exact reductionB_inner hstep hEG ht hm ih y (hc.acc_end (hc.noQ hg) (.step _ mid ht hm)) _ τ l N hbr hc hb
+          rfl
+      · refine .done _ (.inr ?_)
+        obtain ⟨l1, y1, hc1, hn1⟩ : ∃ l1 y1, Coupled3 O τ x' l1 y1 ∧ ¬ NoQ O Q x' l1 y1 :=
+          Classical.byContradiction fun h ↦ hg fun l1 y1 hc1 ↦ Classical.byContradiction fun hn ↦ h ⟨l1, y1, hc1, hn⟩
+        exact ⟨x', l1, y1, hc1, .step _ mid ht hm, hn1⟩
     · cases htg with
       | single h => exact ih x' (h.2 mid ht) x' (.inl rfl) τ l y N hbr hc hb
       | tail hrc hsc => exact ih _ (hsc.2 mid ht) x' (.inr hrc) τ l y N hbr hc hb
 
+/-- **The tracked reduction**: what the disciplined SC machine inevitably reaches (`Q`, on SC states with a ghost),
+the x86-TSO machine inevitably reaches on a coupling from a state of the derivation, or a coupling passes through
+`Qd`. The re-replays after a locked or external step are disciplined in `G`, which steps on outside `Qd`
+(`ClosedOut`) and holds the derivation's states. -/
+theorem tsoReductionT {O : Oracle} (hkr : KeepsRunning O) (hF : KrakenFrame) (hC : KrakenFrameConv)
+    (hK : TsoReduction.KrakenKeeps) (hS : KrakenStores) {Q : CState × Ghost → Prop} {Qd : CState → Prop}
+    {G : CState × Ghost → Prop} (hQ : ∀ z, Qd z.1 → Q z) (hG : ClosedOut O (QG Qd) G)
+    (hEG : ∀ x, DEventually3 O Q x → G x) {σ : CState} {g : Ghost} (h : DEventually3 O Q (σ, g)) :
+    TEventually O (fun τ ↦ TsoGoal3 O Qd τ ∨ TsoGoalT O Q τ) σ.toT :=
+  reductionB_outer (oneStepB hF hC hK hS hkr hQ hG) hEG h _ (.inl rfl) σ.toT [] (σ, g) 0 (bufRun_toT σ)
+    (coupled3_toT O σ g) fun _ _ ↦ rfl
+
 /-- **The reduction theorem** for an oracle whose calls leave other running threads. -/
 theorem tsoReduction3 {O : Oracle} (hkr : KeepsRunning O) : TsoReduction3 O :=
-  fun hF hC hK hS Q σ g h ↦ reductionB_outer (oneStepB hF hC hK hS hkr Q) h _ (.inl rfl) σ.toT [] (σ, g) 0
-    (bufRun_toT σ) (coupled3_toT O σ g) fun _ _ ↦ rfl
+  fun hF hC hK hS Q σ g h ↦ eventually_weaken _ _ _ _ (fun τ hτ ↦ by
+      rcases hτ with hτ | ⟨x, l, y, hc, -, hn⟩
+      · exact hτ
+      · exact Classical.byContradiction fun hno ↦ hn fun l1 l2 z h1 h2 h3 hq ↦
+          hno ⟨x, l, y, hc, l1, l2, z, h1, h2, h3, hq⟩)
+    (tsoReductionT hkr hF hC hK hS (Q := QG Q) (Qd := Q) (fun _ h ↦ h) (closedOut_eventually O _) (fun _ h ↦ h) h)
 
 end
 

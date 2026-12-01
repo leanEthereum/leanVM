@@ -94,16 +94,13 @@ theorem OkEntry.bytes {g : Ghost} {i : Nat} {e : Entry} (h : OkEntry g i e) {p :
 
 /-- **A replay outside `Q` from a derivation's state is disciplined.** -/
 theorem Replay.ok {O : Oracle} {Q : CState × Ghost → Prop} {x y : CState × Ghost} {l : List (Nat × Entry)}
-    (h : Replay O x l y) (hq : ∀ l1 l2 z, l = l1 ++ l2 → Replay O x l1 z → Replay O z l2 y → ¬ Q z)
-    (he : Eventually (dstep3 O) Q x) : ∀ i e, (i, e) ∈ l → OkEntry x.2 i e := by
+    (h : Replay O x l y) (hq : NoQ O Q x l y) {G : CState × Ghost → Prop} (hG : ClosedOut O Q G)
+    (he : ¬ Q x → StepsIn O G x) : ∀ i e, (i, e) ∈ l → OkEntry x.2 i e := by
   induction h with
   | nil => intro _ _ h; cases h
   | cons x x1 y i e l hs hr ih =>
     have hq0 := hq [] _ x rfl (.nil _) (.cons _ _ _ _ _ _ hs hr)
-    obtain ⟨mid, ht, hm⟩ : ∃ mid, dstep3 O x mid ∧ ∀ m, mid m → Eventually (dstep3 O) Q m := by
-      cases he with
-      | done _ h => exact absurd h hq0
-      | step _ mid ht hm => exact ⟨mid, ht, hm⟩
+    obtain ⟨mid, ht, hm⟩ := he hq0
     have hown : x1.2.own = x.2.own := hs.own
     intro i' e' hm'
     rcases List.mem_cons.mp hm' with heq | hm'
@@ -114,7 +111,7 @@ theorem Replay.ok {O : Oracle} {Q : CState × Ghost → Prop} {x y : CState × G
       · exact .inl h1
       · exact .inr ⟨h2, h3⟩
     · have := ih (fun l1 l2 z he' h1 h2 ↦ hq ((i, e) :: l1) l2 z (by rw [he']; rfl) (.cons _ _ _ _ _ _ hs h1) h2)
-        (hm x1 (rstep_succ3 hq0 hs |>.2 mid ht)) i' e' hm'
+        (fun hq1 ↦ hG _ (hm x1 (rstep_succ3 hq0 hs |>.2 mid ht)) hq1) i' e' hm'
       unfold OkEntry OwnedEntry at this ⊢
       rw [hown] at this
       exact this

@@ -32,8 +32,9 @@ theorem armOf_setBuf_ne {g : Ghost} {b : Nat → List Entry} {i : Nat} {b' : Lis
 variable [Host]
 
 /-- **Case 5**: a flush of a lagging thread's first entry. -/
-theorem flushLagCase (hK : TsoReduction.KrakenKeeps) (hS : KrakenStores) {O : Oracle} {Q : CState → Prop} :
-    FlushLagCase O Q := by
+theorem flushLagCase (hK : TsoReduction.KrakenKeeps) (hS : KrakenStores) {O : Oracle}
+    {Q : CState × Ghost → Prop} {Qd : CState → Prop} {G : CState × Ghost → Prop}
+    (hQ : ∀ z, Qd z.1 → Q z) (hG : ClosedOut O (QG Qd) G) : FlushLagCase O Q Qd G := by
   intro x mid ht hm τ l y N hc hb hg i e es hbi hop
   have hiN : i < N := Classical.byContradiction fun h ↦ by rw [hb i (by omega)] at hbi; cases hbi
   have hlag : τ.buf i = lagOf i l := by
@@ -43,7 +44,7 @@ theorem flushLagCase (hK : TsoReduction.KrakenKeeps) (hS : KrakenStores) {O : Or
   obtain ⟨e0, he0⟩ := exists_mem_of_lagOf_ne (by rw [← hlag, hbi]; exact List.cons_ne_nil _ _)
   obtain ⟨l1, e1, l2, hl, hl1⟩ := exists_first he0
   have hn1 : ¬ OwnedEntry x.2 i e1 := hc.first i e1 l1 l2 hl hl1
-  have hok := hc.replay.ok (hc.not_q hg) (.step _ mid ht hm)
+  have hok := hc.replay.ok ((hc.noQ hg).mono hQ) hG (fun _ ↦ ⟨mid, ht, hm⟩)
   have hat : e1.atomic := ((hok i e1 (by rw [hl]; simp)).resolve_left hn1).1
   have hne1 : e1.bytes.isEmpty = false := not_isEmpty_of_not_owned hn1
   have hfi := filter_split hl hl1
@@ -52,7 +53,7 @@ theorem flushLagCase (hK : TsoReduction.KrakenKeeps) (hS : KrakenStores) {O : Or
     rw [← hbi, hlag, lagOf_eq_pushes, hfi, List.map_cons, hL2, pushes_cons hne1]
   obtain ⟨he, hes⟩ := List.cons.inj hbuf
   subst he hes
-  have hdr := hc.replay.disc (hc.not_q hg) (.step _ mid ht hm) hc.firstOk
+  have hdr := hc.replay.disc ((hc.noQ hg).mono hQ) hG (fun _ ↦ ⟨mid, ht, hm⟩) hc.firstOk
   have hTD : ownedPrefix x.2 i L2 ++ L2.dropWhile (fun e ↦ @decide (OwnedEntry x.2 i e) (Classical.propDecidable _))
       = L2 := List.takeWhile_append_dropWhile
   have hle : (ownedPrefix x.2 i L2).length + 1 ≤ (l.filter fun ie ↦ ie.1 == i).length := by
@@ -101,7 +102,7 @@ theorem flushLagCase (hK : TsoReduction.KrakenKeeps) (hS : KrakenStores) {O : Or
         obtain ⟨f, -, rfl⟩ := List.mem_map.mp hie
         simpa using Ne.symm hk]
       rfl
-  have htrans := hP.replay.transGen3 (Q := QG Q) (fun l1 l2 z h r1 r2 ↦ hc2.not_q hg l1 (l2 ++ l') z
+  have htrans := hP.replay.transGen3 (Q := Q) (fun l1 l2 z h r1 r2 ↦ hc2.noQ hg l1 (l2 ++ l') z
     (by rw [h, List.append_assoc]) r1 (r2.append hl'.replay)) (by simp)
   have hc' : Coupled3 O (τ.setMemBuf (τ.c.mem ∪ e.bytes) i (pushes L2)) x1 l' y' := by
     refine ⟨hl'.replay, hP.replay.live.trans hc.live, fun p ↦ ?_, ha.2.2.2.1.trans hc.threads, fun k p ho ↦ ?_,

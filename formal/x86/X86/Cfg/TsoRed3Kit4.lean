@@ -84,16 +84,13 @@ theorem OkEntry.shared_of_not_owned {g : Ghost} {i : Nat} {e : Entry} (h : OkEnt
 
 /-- **Outside the goal a replay from a derivation's state is disciplined.** -/
 theorem Replay.disc {O : Oracle} {Q : CState × Ghost → Prop} {x y : CState × Ghost} {l : List (Nat × Entry)}
-    (h : Replay O x l y) (hq : ∀ l1 l2 z, l = l1 ++ l2 → Replay O x l1 z → Replay O z l2 y → ¬ Q z)
-    (he : Eventually (dstep3 O) Q x) (hf : FirstOk x.2 l) : DReplay O x l y := by
+    (h : Replay O x l y) (hq : NoQ O Q x l y) {G : CState × Ghost → Prop} (hG : ClosedOut O Q G)
+    (he : ¬ Q x → StepsIn O G x) (hf : FirstOk x.2 l) : DReplay O x l y := by
   induction h with
   | nil => exact .nil _
   | cons x x1 y i e l hs hr ih =>
     have hq0 := hq [] _ x rfl (.nil _) (.cons _ _ _ _ _ _ hs hr)
-    obtain ⟨mid, ht, hm⟩ : ∃ mid, dstep3 O x mid ∧ ∀ m, mid m → Eventually (dstep3 O) Q m := by
-      cases he with
-      | done _ h => exact absurd h hq0
-      | step _ mid ht hm => exact ⟨mid, ht, hm⟩
+    obtain ⟨mid, ht, hm⟩ := he hq0
     obtain ⟨t, ht0, hok, hmid⟩ := hs.unlockedOk ht
     have hf0 := hf i e [] l rfl (by simp)
     have hds : DStep O i e x x1 := by
@@ -106,7 +103,7 @@ theorem Replay.disc {O : Oracle} {Q : CState × Ghost → Prop} {x y : CState ×
         · exact .inl hmv
       · exact .inr hd
     refine .cons _ _ _ _ _ _ hds (ih (fun l1 l2 z he' h1 h2 ↦ hq ((i, e) :: l1) l2 z (by rw [he']; rfl)
-      (.cons _ _ _ _ _ _ hs h1) h2) (hm x1 hmid) fun k e' l1 l2 hl hl1 ↦ ?_)
+      (.cons _ _ _ _ _ _ hs h1) h2) (fun hq1 ↦ hG _ (hm x1 hmid) hq1) fun k e' l1 l2 hl hl1 ↦ ?_)
     by_cases hk : k = i
     · subst hk
       refine .inr (hs.dirty_self_of ?_)

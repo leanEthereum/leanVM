@@ -75,12 +75,14 @@ def ErrnoApart (T : Target) (errno : BitVec 64 → BitVec 64 → Prop) (σ : CSt
 
 /-- **The precondition** on thread `t` of `σ` at the entry: `EndStatement`'s `Pre` on its registers over the memory,
 a thread count of at most `2^32` (`dispatch` stores the count less one as a `u32`, `running`), the registry the one the
-allocator model encodes, thread 0's `errno` apart. -/
+allocator model encodes, thread 0's `errno` apart, and the return address outside the program (`leanvm_fv_prove` is
+called from outside the verified code: no directive is there, so a step there changes nothing). -/
 structure PreMT (T : Target) (errno : BitVec 64 → BitVec 64 → Prop) (σ : CState) (t : Thread) : Prop where
   pre : Pre T stackBytes (tdata t σ.mem)
   threads : numThreads (tdata t σ.mem) ≤ 2 ^ 32
   live : ∀ q, AllocModel.live σ.mem q = σ.live q
   errno : ErrnoApart T errno σ (tdata t σ.mem)
+  ret : Host.exe.directivesAtAddress (retOf (tdata t σ.mem)) = []
 
 /-- **The postcondition**, from the entry `m` to thread 0's view `m'` at its return: `EndStatement`'s result, the
 callee-saved registers and DF kept, every byte of data memory unchanged outside the output buffer, the stack window,

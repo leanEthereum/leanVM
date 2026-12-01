@@ -23,12 +23,13 @@ variable [Host]
 
 /-- **Case 2**: an external call of a thread whose buffer is empty. -/
 theorem inStep_ext (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduction.KrakenKeeps)
-    (hS : KrakenStores) {O : Oracle} (hkr : KeepsRunning O) {Q : CState → Prop} {x : CState × Ghost}
-    {mid : CState × Ghost → Prop} (ht : dstep3 O x mid) (hm : ∀ m, mid m → DEventually3 O (QG Q) m) {τ : TState}
+    (hS : KrakenStores) {O : Oracle} (hkr : KeepsRunning O) {Q : CState × Ghost → Prop} {Qd : CState → Prop}
+    {G : CState × Ghost → Prop} (hQ : ∀ z, Qd z.1 → Q z) (hG : ClosedOut O (QG Qd) G) {x : CState × Ghost}
+    {mid : CState × Ghost → Prop} (ht : dstep3 O x mid) (hm : ∀ m, mid m → G m) {τ : TState}
     {l : List (Nat × Entry)} {y : CState × Ghost} {N : Nat} (hc : Coupled3 O τ x l y) (hb : BufBelow τ N)
-    (hg : ¬ TsoGoal3 O Q τ) (hbr : BufRun τ) {j : Nat} (hbj : τ.buf j = []) {t : Thread}
+    (hg : NoQX O Q τ x) (hbr : BufRun τ) {j : Nat} (hbj : τ.buf j = []) {t : Thread}
     (htj : τ.c.threads j = some t) (hs : t.status = .run) (hx : O.isExt t.pc) :
-    (∃ σ2', O.call t.pc j τ.c σ2') ∧ ∀ σ2', O.call t.pc j τ.c σ2' → Next O Q x y τ N mid (τ.ext σ2') := by
+    (∃ σ2', O.call t.pc j τ.c σ2') ∧ ∀ σ2', O.call t.pc j τ.c σ2' → Next O Q Qd x y τ N mid (τ.ext σ2') := by
   have hj : lagOf j l = [] := by
     have h := hc.buf j
     rw [hbj] at h
@@ -39,7 +40,7 @@ theorem inStep_ext (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduction.
   generalize t'.cpu.dmem = d at ht'
   subst ht'
   have hxt : x.1.threads j = some (t.withDmem d) := hxy ▸ hyt
-  have hok : ∀ k e, (k, e) ∈ l → OkEntry x.2 k e := hc.replay.ok (hc.not_q hg) (.step _ mid ht hm)
+  have hok : ∀ k e, (k, e) ∈ l → OkEntry x.2 k e := hc.replay.ok ((hc.noQ hg).mono hQ) hG (fun _ ↦ ⟨mid, ht, hm⟩)
   have hd3 := ht.2 j ⟨_, hxt, hs⟩
   have hlc : LocalCall3 O t.pc x.1 x.2 j := hd3.2 (t.withDmem d) hxt hs hx
   have hext := (hd3.1 _ hxt hs).1 hx
@@ -77,7 +78,7 @@ theorem inStep_ext (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduction.
       rw [ht1] at h
       exact h rfl
   rw [TState.eq_of (τ1 := τ.ext σ2') (τ2 := ⟨σ2', τ.buf⟩) rfl hbuf]
-  have hdr := hc.replay.disc (hc.not_q hg) (.step _ mid ht hm) hc.firstOk
+  have hdr := hc.replay.disc ((hc.noQ hg).mono hQ) hG (fun _ ↦ ⟨mid, ht, hm⟩) hc.firstOk
   obtain ⟨uN, hrN, -, hdN, -, hthN, htjN, -, hmemN⟩ := DReplay.transport hF hC hK hS
     (R := fun k ↦ ∃ e, (k, e) ∈ l) (u0 := (σ', x.2)) (w0 := x)
     (fun p hp ↦ by
@@ -212,7 +213,7 @@ theorem inStep_ext (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduction.
     have := congrFun hc.threads k
     simp only [normThreads, hy, hn, ht1, Option.map_none, Option.map_some] at this
     cases this
-  rcases Replay.reghost hF hC hK hS (Q := Q) hrN (σ', g') rfl (hm _ hmid) (fun k e l1 l2 hl hl1 ↦ by
+  rcases Replay.reghost hF hC hK hS hG hrN (σ', g') rfl (hm _ hmid) (fun k e l1 l2 hl hl1 ↦ by
       have hk : k ≠ j := fun h ↦ hnj e (by rw [hl, ← h]; simp)
       have hn := hexist k e (by rw [hl]; simp)
       exact .inl (by rw [OwnedEntry.congr' (hown' · k hk hn)]; exact hc.first k e l1 l2 hl hl1))

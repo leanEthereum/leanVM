@@ -3,13 +3,14 @@ module
 public import X86.Cfg.TsoRed3
 
 /-!
-# The reduction's induction (`reduction3_of_oneStep`)
+# The simulation's step, stated (`Next`, `ClosedOut`, `NoQ`)
 
-`TsoReduction3` follows from one step of the simulation (`OneStepSim`): from a TSO state outside the goal, coupled
-with `(x, l, y)`, every move reaches the goal or a coupling smaller in the lexicographic measure. The measure: the SC
-state `x` by the derivation (an outer induction on `DEventually3` at `x`, carrying every forced descendant of `x`, so
-that one TSO move may run several SC steps), the replay's end `y` by `Succ` (accessible since the replay avoids `Q`),
-and the total size of the buffers, below a bound past which every buffer is empty.
+From a TSO state coupled with `(x, l, y)`, every move reaches a coupling smaller in the lexicographic measure: the SC
+state `x` (later in a derivation or a forced descendant of it), the replay's end `y` by `Succ`, and the total size of
+the buffers, below a bound past which every buffer is empty. Two goals: `Q` on SC states with a ghost, the one the
+measure avoids (no node of the tracked replay is in it, `NoQ`), and `Qd` on SC states, where a re-replay after an
+external or locked step may stop (`Next`'s first case). The SC states the coupling starts from are in a set `G` that
+steps on outside `Qd` (`ClosedOut`): the derivation's states (`DEventually3`), or an invariant.
 -/
 
 namespace X86.Conc
@@ -31,19 +32,62 @@ abbrev QG (Q : CState → Prop) : CState × Ghost → Prop := fun x ↦ Q x.1
 
 variable [Host]
 
-/-- **What a TSO move from `τ` must reach**, `τ` coupled with `(x, l, y)` and its buffers below `N`, `mid` the
-derivation's next states at `x`: the goal, or a coupling smaller in the lexicographic measure. -/
-def Next (O : Oracle) (Q : CState → Prop) (x y : CState × Ghost) (τ : TState) (N : Nat)
-    (mid : CState × Ghost → Prop) (τ' : TState) : Prop :=
-  TsoGoal3 O Q τ' ∨ ∃ x' l' y', Coupled3 O τ' x' l' y' ∧
-    ((x' = x ∧ ((∃ N', BufBelow τ' N') ∧ Succ (dstep3 O) (QG Q) y' y ∨
-        y' = y ∧ BufBelow τ' N ∧ bufTotal τ' N < bufTotal τ N)) ∨
-      (∃ N', BufBelow τ' N') ∧ (Relation.TransGen (Succ (dstep3 O) (QG Q)) x' x ∨ mid x'))
+/-- No node of the replay from `x` to `y` along `l` is in `Q`. -/
+def NoQ (O : Oracle) (Q : CState × Ghost → Prop) (x : CState × Ghost) (l : List (Nat × Entry))
+    (y : CState × Ghost) : Prop :=
+  ∀ l1 l2 z, l = l1 ++ l2 → Replay O x l1 z → Replay O z l2 y → ¬ Q z
 
-/-- **One step of the simulation**: from a coupled TSO state outside the goal, every move reaches `Next`. -/
-def OneStepSim (O : Oracle) (Q : CState → Prop) : Prop :=
-  ∀ x mid, dstep3 O x mid → (∀ m, mid m → DEventually3 O (QG Q) m) →
-    ∀ τ l y N, Coupled3 O τ x l y → BufBelow τ N → ¬ TsoGoal3 O Q τ → tstep O τ (Next O Q x y τ N mid)
+theorem NoQ.mono {O : Oracle} {Q Q' : CState × Ghost → Prop} {x y : CState × Ghost} {l : List (Nat × Entry)}
+    (h : NoQ O Q x l y) (hQ : ∀ z, Q' z → Q z) : NoQ O Q' x l y :=
+  fun l1 l2 z h1 h2 h3 hq ↦ h l1 l2 z h1 h2 h3 (hQ z hq)
+
+/-- No coupling of `τ` from `x` has a node of its replay in `Q`. -/
+def NoQX (O : Oracle) (Q : CState × Ghost → Prop) (τ : TState) (x : CState × Ghost) : Prop :=
+  ∀ l y, Coupled3 O τ x l y → NoQ O Q x l y
+
+theorem Coupled3.noQ {O : Oracle} {Q : CState × Ghost → Prop} {τ : TState} {x y : CState × Ghost}
+    {l : List (Nat × Entry)} (hc : Coupled3 O τ x l y) (hg : NoQX O Q τ x) : NoQ O Q x l y :=
+  hg l y hc
+
+/-- `x` takes a step of the disciplined machine into `G`. -/
+def StepsIn (O : Oracle) (G : CState × Ghost → Prop) (x : CState × Ghost) : Prop :=
+  ∃ mid, dstep3 O x mid ∧ ∀ m, mid m → G m
+
+/-- **`G` steps on outside `Q`**: each state of `G` outside `Q` takes a step into `G`. The states from which every
+schedule reaches `Q` are such a set (`closedOut_eventually`), an invariant with `Q` empty another. -/
+def ClosedOut (O : Oracle) (Q G : CState × Ghost → Prop) : Prop := ∀ x, G x → ¬ Q x → StepsIn O G x
+
+theorem closedOut_eventually (O : Oracle) (Q : CState × Ghost → Prop) : ClosedOut O Q (DEventually3 O Q) :=
+  fun _ he hq ↦ by
+    cases he with
+    | done _ h => exact absurd h hq
+    | step _ mid ht hm => exact ⟨mid, ht, hm⟩
+
+/-- A forced descendant (outside `Q`) of a state stepping into `G` is in `G`. -/
+theorem StepsIn.transGen {O : Oracle} {Q Q' G : CState × Ghost → Prop} (hG : ClosedOut O Q' G)
+    (hQ : ∀ z, Q' z → Q z) {x y : CState × Ghost} (hx : StepsIn O G x)
+    (h : Relation.TransGen (Succ (dstep3 O) Q) y x) : G y := by
+  induction h with
+  | single h =>
+    obtain ⟨mid, ht, hm⟩ := hx
+    exact hm _ (h.2 mid ht)
+  | @tail b _ h1 hs ih =>
+    obtain ⟨mid, ht, hm⟩ := hx
+    have hnq : ¬ Q b := by
+      cases h1 with
+      | single h => exact h.1
+      | tail _ h => exact h.1
+    exact ih (hG _ (hm _ (hs.2 mid ht)) fun h ↦ hnq (hQ _ h))
+
+/-- **What a TSO move from `τ` must reach**, `τ` coupled with `(x, l, y)` and its buffers below `N`, `mid` the
+next states at `x`: a coupling whose replay passes through `Qd`, or a coupling smaller in the lexicographic
+measure. -/
+def Next (O : Oracle) (Q : CState × Ghost → Prop) (Qd : CState → Prop) (x y : CState × Ghost) (τ : TState) (N : Nat)
+    (mid : CState × Ghost → Prop) (τ' : TState) : Prop :=
+  TsoGoal3 O Qd τ' ∨ ∃ x' l' y', Coupled3 O τ' x' l' y' ∧
+    ((x' = x ∧ ((∃ N', BufBelow τ' N') ∧ Succ (dstep3 O) Q y' y ∨
+        y' = y ∧ BufBelow τ' N ∧ bufTotal τ' N < bufTotal τ N)) ∨
+      (∃ N', BufBelow τ' N') ∧ (Relation.TransGen (Succ (dstep3 O) Q) x' x ∨ mid x'))
 
 theorem Replay.nil_eq {O : Oracle} {x y : CState × Ghost} (h : Replay O x [] y) : y = x := by
   cases h
@@ -54,88 +98,27 @@ theorem tsoGoal3_of_q {O : Oracle} {Q : CState → Prop} {τ : TState} {x y : CS
     {l : List (Nat × Entry)} (hc : Coupled3 O τ x l y) (hq : Q x.1) : TsoGoal3 O Q τ :=
   ⟨x, l, y, hc, [], l, x, rfl, .nil _, hc.replay, hq⟩
 
-/-- Outside the goal no node of the replay is in `Q`. -/
-theorem Coupled3.not_q {O : Oracle} {Q : CState → Prop} {τ : TState} {x y : CState × Ghost}
-    {l : List (Nat × Entry)} (hc : Coupled3 O τ x l y) (hg : ¬ TsoGoal3 O Q τ) :
-    ∀ l1 l2 z, l = l1 ++ l2 → Replay O x l1 z → Replay O z l2 y → ¬ QG Q z :=
-  fun l1 l2 z h1 h2 h3 hq ↦ hg ⟨x, l, y, hc, l1, l2, z, h1, h2, h3, hq⟩
+/-- Outside the goal no node of a coupling's replay is in `Q`. -/
+theorem noQX_of_not {O : Oracle} {Q : CState → Prop} {τ : TState} (hg : ¬ TsoGoal3 O Q τ) (x : CState × Ghost) :
+    NoQX O (QG Q) τ x :=
+  fun l y hc l1 l2 z h1 h2 h3 hq ↦ hg ⟨x, l, y, hc, l1, l2, z, h1, h2, h3, hq⟩
 
-/-- Outside the goal the replay's end is the derivation's state or a forced descendant of it. -/
-theorem Coupled3.end_desc {O : Oracle} {Q : CState → Prop} {τ : TState} {x y : CState × Ghost}
-    {l : List (Nat × Entry)} (hc : Coupled3 O τ x l y) (hg : ¬ TsoGoal3 O Q τ) :
-    y = x ∨ Relation.TransGen (Succ (dstep3 O) (QG Q)) y x := by
+/-- Outside `Q` the replay's end is its start or a forced descendant of it. -/
+theorem Coupled3.end_desc {O : Oracle} {Q : CState × Ghost → Prop} {τ : TState} {x y : CState × Ghost}
+    {l : List (Nat × Entry)} (hc : Coupled3 O τ x l y) (hg : NoQ O Q x l y) :
+    y = x ∨ Relation.TransGen (Succ (dstep3 O) Q) y x := by
   by_cases hl : l = []
   · subst hl
     exact .inl hc.replay.nil_eq
-  · exact .inr (hc.replay.transGen3 (hc.not_q hg) hl)
+  · exact .inr (hc.replay.transGen3 hg hl)
 
-/-- Outside the goal the replay's end is accessible. -/
-theorem Coupled3.acc_end {O : Oracle} {Q : CState → Prop} {τ : TState} {x y : CState × Ghost}
-    {l : List (Nat × Entry)} (hc : Coupled3 O τ x l y) (hg : ¬ TsoGoal3 O Q τ) (he : DEventually3 O (QG Q) x) :
-    Acc (Succ (dstep3 O) (QG Q)) y := by
+/-- Outside `Q` the replay's end is accessible. -/
+theorem Coupled3.acc_end {O : Oracle} {Q : CState × Ghost → Prop} {τ : TState} {x y : CState × Ghost}
+    {l : List (Nat × Entry)} (hc : Coupled3 O τ x l y) (hg : NoQ O Q x l y) (he : DEventually3 O Q x) :
+    Acc (Succ (dstep3 O) Q) y := by
   rcases hc.end_desc hg with rfl | h
   · exact acc_of_eventually he
   · exact acc_of_eventually (eventually_transGen he h)
-
-/-- The inner induction, at a fixed SC state: the replay's end, then the buffers' size. -/
-theorem reduction3_inner {O : Oracle} {Q : CState → Prop} (hstep : OneStepSim O Q) {x : CState × Ghost}
-    {mid : CState × Ghost → Prop} (ht : dstep3 O x mid) (hm : ∀ m, mid m → DEventually3 O (QG Q) m)
-    (ih : ∀ m, mid m → ∀ x', (x' = m ∨ Relation.TransGen (Succ (dstep3 O) (QG Q)) x' m) → ∀ τ l y N,
-      Coupled3 O τ x' l y → BufBelow τ N → TEventually O (TsoGoal3 O Q) τ) :
-    ∀ y, Acc (Succ (dstep3 O) (QG Q)) y → ∀ n τ l N, Coupled3 O τ x l y → BufBelow τ N → bufTotal τ N = n →
-      TEventually O (TsoGoal3 O Q) τ := by
-  intro y hy
-  induction hy with
-  | intro y _ ihy =>
-    intro n
-    induction n using Nat.strongRecOn with
-    | _ n ihn =>
-      intro τ l N hc hb hn
-      by_cases hg : TsoGoal3 O Q τ
-      · exact .done _ hg
-      refine .step τ _ (hstep x mid ht hm τ l y N hc hb hg) fun τ' hn' ↦ ?_
-      rcases hn' with hg' | ⟨x', l', y', hc', ⟨rfl, ⟨⟨N', hb'⟩, hs⟩ | ⟨rfl, hb', hlt⟩⟩ | ⟨⟨N', hb'⟩, htg | hmid⟩⟩
-      · exact .done _ hg'
-      · exact ihy y' hs _ τ' l' N' hc' hb' rfl
-      · exact ihn _ (hn ▸ hlt) τ' l' N hc' hb' rfl
-      · cases htg with
-        | single h => exact ih x' (h.2 mid ht) x' (.inl rfl) τ' l' y' N' hc' hb'
-        | tail hrc hsc => exact ih _ (hsc.2 mid ht) x' (.inr hrc) τ' l' y' N' hc' hb'
-      · exact ih x' hmid x' (.inl rfl) τ' l' y' N' hc' hb'
-
-/-- The outer induction, on the derivation at the SC state, over its forced descendants. -/
-theorem reduction3_outer {O : Oracle} {Q : CState → Prop} (hstep : OneStepSim O Q) {x : CState × Ghost}
-    (he : DEventually3 O (QG Q) x) :
-    ∀ x', (x' = x ∨ Relation.TransGen (Succ (dstep3 O) (QG Q)) x' x) → ∀ τ l y N,
-      Coupled3 O τ x' l y → BufBelow τ N → TEventually O (TsoGoal3 O Q) τ := by
-  induction he with
-  | done x hq =>
-    intro x' hr τ l y N hc _
-    rcases hr with rfl | htg
-    · exact .done _ (tsoGoal3_of_q hc hq)
-    · cases htg with
-      | single h => exact (h.1 hq).elim
-      | tail _ hsc => exact (hsc.1 hq).elim
-  | step x mid ht hm ih =>
-    intro x' hr τ l y N hc hb
-    rcases hr with rfl | htg
-    · by_cases hg : TsoGoal3 O Q τ
-      · exact .done _ hg
-      exact reduction3_inner hstep ht hm ih y (hc.acc_end hg (.step _ mid ht hm)) _ τ l N hc hb rfl
-    · cases htg with
-      | single h => exact ih x' (h.2 mid ht) x' (.inl rfl) τ l y N hc hb
-      | tail hrc hsc => exact ih _ (hsc.2 mid ht) x' (.inr hrc) τ l y N hc hb
-
-/-- **The reduction from one step of the simulation.** -/
-theorem reduction3_of_oneStep {O : Oracle} {Q : CState → Prop} (hstep : OneStepSim O Q) {σ : CState} {g : Ghost}
-    (h : DEventually3 O (QG Q) (σ, g)) : TEventually O (TsoGoal3 O Q) σ.toT :=
-  reduction3_outer hstep h _ (.inl rfl) σ.toT [] (σ, g) 0 (coupled3_toT O σ g) fun _ _ ↦ rfl
-
-/-- **`TsoReduction3` from the simulation's step**, under the Kraken obligations. -/
-theorem tsoReduction3_of_oneStep {O : Oracle}
-    (hstep : KrakenFrame → KrakenFrameConv → TsoReduction.KrakenKeeps → KrakenStores → ∀ Q, OneStepSim O Q) :
-    TsoReduction3 O :=
-  fun hF hC hK hS Q _ _ h ↦ reduction3_of_oneStep (hstep hF hC hK hS Q) h
 
 end
 

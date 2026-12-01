@@ -5,10 +5,9 @@ public import X86.Cfg.TsoRed3Flush
 /-!
 # The reduction, the simulation's step split into its cases
 
-`oneStep_of_cases`: `OneStepSim` from the cases still open, each a `Prop` stating what one kind of move must reach
-(`FlushLagCase`, `ExecInStepCase`, `ExecLagCase`). Proved here: some move is enabled (`Coupled3.enabled_exists`: with
-every buffer empty nothing lags, so the SC state's enabled thread is enabled on TSO), and the flush of an owned entry
-(`Coupled3.flush_owned`).
+The cases each a `Prop` stating what one kind of move must reach (`FlushLagCase`, `ExecLagCase`), and what all cases
+share: some move is enabled (`Coupled3.enabled_exists`: with every buffer empty nothing lags, so the SC state's
+enabled thread is enabled on TSO).
 -/
 
 namespace X86.Conc
@@ -109,60 +108,19 @@ theorem Coupled3.enabled_exists {O : Oracle} {τ : TState} {x y : CState × Ghos
       have hs' : t'.status = .run := by rw [← hs]; exact (congrArg Thread.status h).symm
       exact ⟨.exec i, t', ht', hs', .inl (hb i)⟩
 
-/-- **Case 5** (open): a flush of thread `i`'s first replayed entry. -/
-def FlushLagCase (O : Oracle) (Q : CState → Prop) : Prop :=
-  ∀ x mid, dstep3 O x mid → (∀ m, mid m → DEventually3 O (QG Q) m) →
-    ∀ τ l y N, Coupled3 O τ x l y → BufBelow τ N → ¬ TsoGoal3 O Q τ →
-      ∀ i e es, τ.buf i = e :: es → ownedPrefix x.2 i (τ.buf i) = [] → tflush τ i (Next O Q x y τ N mid)
+/-- **Case 5**: a flush of thread `i`'s first replayed entry. -/
+def FlushLagCase (O : Oracle) (Q : CState × Ghost → Prop) (Qd : CState → Prop) (G : CState × Ghost → Prop) : Prop :=
+  ∀ x mid, dstep3 O x mid → (∀ m, mid m → G m) →
+    ∀ τ l y N, Coupled3 O τ x l y → BufBelow τ N → NoQX O Q τ x →
+      ∀ i e es, τ.buf i = e :: es → ownedPrefix x.2 i (τ.buf i) = [] → tflush τ i (Next O Q Qd x y τ N mid)
 
-/-- SUPERSEDED, unprovable as stated (it demands locked and external moves the scheduler cannot make, and needs
-the invariant `BufRun`): `TsoRed3Final.tsoReduction3` proves the reduction through `OneStepSimB` instead.
-
-**Cases 1, 2 and 6**: a step of a thread with no replayed entry. -/
-def ExecInStepCase (O : Oracle) (Q : CState → Prop) : Prop :=
-  ∀ x mid, dstep3 O x mid → (∀ m, mid m → DEventually3 O (QG Q) m) →
-    ∀ τ l y N, Coupled3 O τ x l y → BufBelow τ N → ¬ TsoGoal3 O Q τ →
-      ∀ j, lagOf j l = [] → texec O τ j (Next O Q x y τ N mid)
-
-/-- **Case 3** (open): a step of a lagging thread, which is an unlocked instruction. -/
-def ExecLagCase (O : Oracle) (Q : CState → Prop) : Prop :=
-  ∀ x mid, dstep3 O x mid → (∀ m, mid m → DEventually3 O (QG Q) m) →
-    ∀ τ l y N, Coupled3 O τ x l y → BufBelow τ N → ¬ TsoGoal3 O Q τ →
+/-- **Case 3**: a step of a lagging thread, which is an unlocked instruction. -/
+def ExecLagCase (O : Oracle) (Q : CState × Ghost → Prop) (Qd : CState → Prop) (G : CState × Ghost → Prop) : Prop :=
+  ∀ x mid, dstep3 O x mid → (∀ m, mid m → G m) →
+    ∀ τ l y N, Coupled3 O τ x l y → BufBelow τ N → NoQX O Q τ x →
       ∀ j, lagOf j l ≠ [] → ∀ t, τ.c.threads j = some t → t.status = .run → ¬ O.isExt t.pc →
         lockedAt t.pc = false → step1 Host.exe (t.view (τ.view j)) fun s' ↦ Kept (τ.view j) s'.data.dmem ∧
-          Next O Q x y τ N mid (τ.exec j t s' (entryOf t (τ.view j) s'.data.dmem))
-
-/-- **The simulation's step from its open cases.** -/
-theorem oneStep_of_cases {O : Oracle} {Q : CState → Prop} (h5 : FlushLagCase O Q) (hin : ExecInStepCase O Q)
-    (hlag : ExecLagCase O Q) : OneStepSim O Q := by
-  intro x mid ht hm τ l y N hc hb hg
-  refine ⟨hc.enabled_exists ht.1, fun mv hmv ↦ ?_⟩
-  cases mv with
-  | flush i =>
-    obtain ⟨e, es, hi⟩ : ∃ e es, τ.buf i = e :: es := by
-      cases h : τ.buf i with
-      | nil => exact absurd h hmv
-      | cons e es => exact ⟨e, es, rfl⟩
-    by_cases hop : ownedPrefix x.2 i (τ.buf i) = []
-    · exact h5 x mid ht hm τ l y N hc hb hg i e es hi hop
-    · rw [hi] at hop
-      refine tflush_imp (hc.flush_owned hb hi (ownedEntry_of_ownedPrefix_ne hop)) fun τ' ⟨hc', hb', hlt⟩ ↦ ?_
-      exact .inr ⟨x, l, y, hc', .inl ⟨rfl, .inr ⟨rfl, hb', hlt⟩⟩⟩
-  | exec j =>
-    by_cases hj : lagOf j l = []
-    · exact hin x mid ht hm τ l y N hc hb hg j hj
-    · obtain ⟨t, ht', hs, hor⟩ := hmv
-      have hne : τ.buf j ≠ [] := fun h ↦ by
-        have h' := hc.buf j
-        rw [h] at h'
-        exact hj (List.append_eq_nil_iff.mp h'.symm).2
-      obtain ⟨hx, hlk⟩ := hor.resolve_left hne
-      intro t1 ht1 _
-      rw [ht'] at ht1
-      cases ht1
-      refine ⟨fun h ↦ absurd h hx, fun _ h ↦ ?_, fun _ _ ↦ hlag x mid ht hm τ l y N hc hb hg j hj t ht' hs hx hlk⟩
-      rw [hlk] at h
-      cases h
+          Next O Q Qd x y τ N mid (τ.exec j t s' (entryOf t (τ.view j) s'.data.dmem))
 
 end
 

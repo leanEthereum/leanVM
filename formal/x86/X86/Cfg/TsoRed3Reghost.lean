@@ -74,9 +74,9 @@ theorem Replay.dirty_mono {O : Oracle} {x y : CState × Ghost} {l : List (Nat ×
 
 /-- **A replay replayed again under another ghost**, on the same machine states, until a state in `Q`. -/
 theorem Replay.reghost (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduction.KrakenKeeps)
-    (hS : KrakenStores) {O : Oracle} {Q : CState → Prop} :
+    (hS : KrakenStores) {O : Oracle} {Q : CState → Prop} {G : CState × Ghost → Prop} (hG : ClosedOut O (QG Q) G) :
     ∀ {u uN : CState × Ghost} {l : List (Nat × Entry)}, Replay O u l uN → ∀ v : CState × Ghost, v.1 = u.1 →
-      DEventually3 O (QG Q) v → FirstOk v.2 l →
+      G v → FirstOk v.2 l →
       (∃ l1 l2 z, l = l1 ++ l2 ∧ Replay O u l1 z ∧ Replay O z l2 uN ∧ Q z.1) ∨
       (∃ vN, Replay O v l vN ∧ vN.1 = uN.1 ∧ ∀ k e, (k, e) ∈ l → OkEntry v.2 k e ∧ vN.2.dirty k = true) := by
   intro u uN l h
@@ -86,10 +86,7 @@ theorem Replay.reghost (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduct
     intro v hv hev hf
     by_cases hq : Q v.1
     · exact .inl ⟨[], _, u, rfl, .nil u, .cons _ _ _ _ _ _ hs hr, hv ▸ hq⟩
-    obtain ⟨midv, htv, hmv⟩ : ∃ mid, dstep3 O v mid ∧ ∀ m, mid m → DEventually3 O (QG Q) m := by
-      cases hev with
-      | done _ h => exact absurd h hq
-      | step _ mid ht hm => exact ⟨mid, ht, hm⟩
+    obtain ⟨midv, htv, hmv⟩ := hG v hev hq
     have hsu := hs
     obtain ⟨t, s0, ht, hst, hx, hl, ho, rfl, rfl⟩ := hs
     have ht' : v.1.threads i = some t := hv ▸ ht

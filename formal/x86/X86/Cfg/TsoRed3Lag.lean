@@ -49,20 +49,18 @@ theorem RStep.live {O : Oracle} {i : Nat} {e : Entry} {x x' : CState × Ghost} (
   obtain ⟨t, s0, _, _, _, _, _, _, rfl⟩ := h
   rfl
 
-/-- Outside the goal the replay's end is outside `Q` and takes a step of the derivation. -/
-theorem Coupled3.end_step {O : Oracle} {Q : CState → Prop} {τ : TState} {x y : CState × Ghost}
-    {l : List (Nat × Entry)} (hc : Coupled3 O τ x l y) (hg : ¬ TsoGoal3 O Q τ) {mid : CState × Ghost → Prop}
-    (ht : dstep3 O x mid) (hm : ∀ m, mid m → DEventually3 O (QG Q) m) :
-    ¬ QG Q y ∧ ∃ mid', dstep3 O y mid' := by
-  have hqy : ¬ QG Q y := hc.not_q hg l [] y (List.append_nil l).symm hc.replay (.nil y)
-  have hey : DEventually3 O (QG Q) y := by
-    rcases hc.end_desc hg with rfl | h
-    · exact .step _ mid ht hm
-    · exact eventually_transGen (.step _ mid ht hm) h
+/-- Outside `Q` the replay's end is outside `Q` and takes a step. -/
+theorem Coupled3.end_step {O : Oracle} {Q : CState × Ghost → Prop} {Qd : CState → Prop} {G : CState × Ghost → Prop}
+    (hQ : ∀ z, Qd z.1 → Q z) (hG : ClosedOut O (QG Qd) G) {τ : TState}
+    {x y : CState × Ghost} {l : List (Nat × Entry)} (hc : Coupled3 O τ x l y) (hg : NoQX O Q τ x)
+    {mid : CState × Ghost → Prop} (ht : dstep3 O x mid) (hm : ∀ m, mid m → G m) :
+    ¬ Q y ∧ ∃ mid', dstep3 O y mid' := by
+  have hqy : ¬ Q y := hc.noQ hg l [] y (List.append_nil l).symm hc.replay (.nil y)
   refine ⟨hqy, ?_⟩
-  cases hey with
-  | done _ h => exact absurd h hqy
-  | step _ mid' ht' _ => exact ⟨mid', ht'⟩
+  rcases hc.end_desc (hc.noQ hg) with rfl | h
+  · exact ⟨mid, ht⟩
+  · obtain ⟨mid', ht', -⟩ := hG _ (StepsIn.transGen hG hQ ⟨mid, ht, hm⟩ h) fun h' ↦ hqy (hQ _ h')
+    exact ⟨mid', ht'⟩
 
 /-- **The coupling grows by a replayed step of thread `j`** at the replay's end, appending the entry its TSO step
 buffered. -/
@@ -159,16 +157,17 @@ theorem Coupled3.ownedPrefix_ne {O : Oracle} {τ : TState} {x y : CState × Ghos
 
 /-- **Case 3**: a step of a lagging thread. -/
 theorem execLagCase (hF : KrakenFrame) (hK : TsoReduction.KrakenKeeps) (hS : KrakenStores) {O : Oracle}
-    {Q : CState → Prop} : ExecLagCase O Q := by
+    {Q : CState × Ghost → Prop} {Qd : CState → Prop} {G : CState × Ghost → Prop}
+    (hQ : ∀ z, Qd z.1 → Q z) (hG : ClosedOut O (QG Qd) G) : ExecLagCase O Q Qd G := by
   intro x mid ht hm τ l y N hc hb hg j hj t htj hs hx hlk
   obtain ⟨e0, he0⟩ := exists_mem_of_lagOf_ne hj
   have hdj : y.2.dirty j = true := hc.dirty j e0 he0
-  obtain ⟨hqy, mid', hty⟩ := hc.end_step hg ht hm
+  obtain ⟨hqy, mid', hty⟩ := hc.end_step hQ hG hg ht hm
   obtain ⟨t', hyt, ht'⟩ := normThreads_some_at (congrFun hc.threads j) htj
   generalize t'.cpu.dmem = d at ht'
   subst ht'
   have hown : y.2.own = x.2.own := hc.replay.own
-  have hok : ∀ i e, (i, e) ∈ l → OkEntry x.2 i e := hc.replay.ok (hc.not_q hg) (.step _ mid ht hm)
+  have hok : ∀ i e, (i, e) ∈ l → OkEntry x.2 i e := hc.replay.ok ((hc.noQ hg).mono hQ) hG (fun _ ↦ ⟨mid, ht, hm⟩)
   have hsc : step1 Host.exe (t.view (restrictTo y.1.mem (accOf y.2 j t))) fun s ↦
       UnlockedOk y.2 j t (entryOf t (restrictTo y.1.mem (accOf y.2 j t)) s.data.dmem) ∧ True :=
     step1_imp (((hty.2 j ⟨_, hyt, hs⟩).1 _ hyt hs).2.2 hx hlk) fun s h ↦ ⟨h.1, trivial⟩

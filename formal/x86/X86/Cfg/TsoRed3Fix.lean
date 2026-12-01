@@ -5,8 +5,8 @@ public import X86.Cfg.TsoRed3Cases
 /-!
 # The reduction's correction: external calls leave running threads
 
-`ExecInStepCase` (`TsoRed3Cases`) is false as stated: it asks every arm of `texec` of a thread that does not lag, also
-its locked and external arms when its buffer holds owned entries; those arms run on memory without them, a move the
+A case asking every arm of `texec` of a thread that does not lag is false: also its locked and external arms when
+its buffer holds owned entries; those arms run on memory without them, a move the
 scheduler cannot make (`enabled` requires the buffer empty) and whose outcomes need not couple. Its external arm also
 needs every nonempty buffer to belong to a running thread (`BufRun`), else `TState.ext` drops buffered own stores that
 SC memory holds. `TsoRed3Final` proves the simulation's step with both.

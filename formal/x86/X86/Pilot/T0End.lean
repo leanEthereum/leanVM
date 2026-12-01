@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.T0Full
-public import X86.Pilot.T0Goal
+public import X86.Pilot.T0Tso
 public import X86.Pilot.PoolEndStores
 public import X86.Pilot.PoolEndU
 public import X86.Cfg.TsoRed3Final
@@ -21,29 +21,25 @@ public import X86.Cfg.PoolEndDepth
   return with `End.Post` (`T0Goal.GoalV`);
 * `hXc`, each dispatch call site's facts (`CallOkR`), and `Fits T`;
 * the registry's named facts (`RegEnc`, the registry above user space);
-* `htr`, the goal's transfer from the reduction's (`TsoGoal3` of the SC goal `QSC`: thread 0 returned with `PostMT`
-  on SC memory, still related to its view) to `GoalMT` on the TSO state (thread 0's TSO view, `Quiet`).
+* `htr`, the goal's transfer from a parked coupling (`T0Tso.ParkedT`: a coupling of the TSO state whose replay ends
+  with thread 0 parked at its return, every replayed entry disciplined) to `GoalMT` on the TSO state (thread 0's TSO
+  view, `Quiet`).
 
 The rest is proved: `rel0_entry` (the entry), `t0_full` (the lift, the pool's facts discharged for the binary at
-`endOracle`), `goal_sc` (S5 on SC), `tsoReduction3`.
+`endOracle`), the tracked reduction (`tsoReductionT`, the parked states stepping on: `T0Tso.closedOut_park`) and its
+goal parked (`T0Tso.parkedT_of`).
 -/
 
 namespace X86.Pilot.T0End
 
 open Std X86 X86.End X86.EndMT X86.Conc X86.Conc.Rel X86.Pilot.PoolEnd X86.Pilot.T0Rel X86.Pilot.T0Entry
   X86.Pilot.T0Goal X86.Pilot.T0Full X86.Pilot.T0LiftMain X86.Pilot.T0Disp X86.Pilot.T0DispRel X86.Pilot.T0AllocViews
-  X86.Pilot.DispatchKit
+  X86.Pilot.DispatchKit X86.Pilot.T0Tso
 
 @[expose] public section
 
 section
 variable [XHostV] [AllocModel]
-
-/-- **The SC goal** handed to the reduction: Abort, or thread 0 returned with `PostMT` on SC memory and related to
-its view with the entry's memory kept. -/
-def QSC (T : Target) (errno : BitVec 64 → BitVec 64 → Prop) (e : Env) (σ0 : CState) (t0 : Thread)
-    (σ : CState) : Prop :=
-  Aborted σ ∨ GoalSC T errno σ0 t0 σ ∧ ∃ g s' V, Rel0 e t0.fs σ0.mem V s' (σ, g)
 
 /-- **The multithreaded end statement** from the program side's run in the view host, the call sites' facts, the
 registry's named facts and the goal's transfer from x86-TSO's reduction. -/
@@ -60,8 +56,7 @@ theorem endMT_of {T : Target} {entry : Int64} (h : Host.prog = X86.Code.prog)
           (t.view (d0 (endEnv stk img errno AllocModel.stack) σ)))
     (htr : ∀ (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop), ConcEnv stk img errno →
       ∀ σ t, Single σ t → t.pc = entry → PreMT T errno σ t → ∀ τ,
-        TsoGoal3 (endOracle stk img errno AllocModel.stack)
-          (QSC T errno (endEnv stk img errno AllocModel.stack) σ t) τ →
+        ParkedT (endOracle stk img errno AllocModel.stack) T (endEnv stk img errno AllocModel.stack) σ t τ →
         GoalMT T (endOracle stk img errno AllocModel.stack) errno σ t τ) :
     EndStatementMT T entry := by
   intro hA stk img errno hce σ t hs hpc hpre
@@ -74,21 +69,28 @@ theorem endMT_of {T : Target} {entry : Int64} (h : Host.prog = X86.Code.prog)
   obtain ⟨g, hR0⟩ := rel0_entry (stk := stk) (img := img) (stack := AllocModel.stack) hpre hs
   have hstk : poolStackBytes ≤ stk := hce.stk
   have hal := hA.allocStack
-  have hrun := t0_full hok hlibc hRE hreg (O2 := allocO errno AllocModel.stack) (e := e) (envOk_end h hst hce _)
-    (extTraps_end h stk img errno _) (keepsRunning_endOracle stk img errno _) (wDepthFun_bin h rfl rfl)
-    (by show 80 ≤ stk; unfold poolStackBytes at hstk; omega)
-    (by show AllocModel.stack + 88 ≤ stk; unfold poolStackBytes allocStackBytes at *; omega)
-    (segImg_bin h hst hlow) (allocInA_endOracle (allocPoolApart_bin h) stk img errno _) rfl
+  have h80 : 80 ≤ e.stk := by show 80 ≤ stk; unfold poolStackBytes at hstk; omega
+  have h88 : e.ostack + 88 ≤ e.stk := by
+    show AllocModel.stack + 88 ≤ stk; unfold poolStackBytes allocStackBytes at *; omega
+  have hE := envOk_end h hst hce AllocModel.stack
+  have hX := extTraps_end h stk img errno AllocModel.stack
+  have hKR := keepsRunning_endOracle stk img errno AllocModel.stack
+  have hseg := segImg_bin h hst hlow
+  have hrun := t0_full hok hlibc hRE hreg (O2 := allocO errno AllocModel.stack) (e := e) hE hX hKR
+    (wDepthFun_bin h rfl rfl) h80 h88 hseg (allocInA_endOracle (allocPoolApart_bin h) stk img errno _) rfl
     (fun p hp ↦ (hpre.errno p hp).2.2.1) (fun p hp ↦ hce.errnoInTask _ p hp) hS (hXc stk img errno) hc hdom
     (hx stk img errno hce σ t hs hpc hpre) (σ, g) ⟨_, hR0⟩
-  have hQ : DEventually3 (endOracle stk img errno AllocModel.stack) (fun y ↦ QSC T errno e σ t y.1) (σ, g) :=
+  have hQ : DEventually3 (endOracle stk img errno AllocModel.stack) (QSCG T e σ t) (σ, g) :=
     eventually_weaken _ _ _ _ (fun y hy ↦ by
       rcases hy with ⟨s', hG, V, hR⟩ | hab
-      · exact .inr ⟨goal_sc hpre hs rfl rfl hfit hG hR, y.2, s', V, hR⟩
+      · exact .inr ⟨s', V, hG, hR⟩
       · exact .inl hab) hrun
-  exact eventually_weaken _ _ _ _ (fun τ hτ ↦ htr stk img errno hce σ t hs hpc hpre τ hτ)
-    (tsoReduction3 (keepsRunning_endOracle stk img errno _) krakenFrame krakenFrameConv krakenKeeps
-      (krakenStores hok) _ σ g hQ)
+  have hG := closedOut_park hE hX hKR hok (wDepthFun_bin h rfl rfl) h80 h88 hseg hpre hs rfl rfl hfit
+  exact eventually_weaken _ _ _ _
+    (fun τ hτ ↦ (parkedT_of hE hX hKR hok (wDepthFun_bin h rfl rfl) h80 h88 hseg hpre hs rfl rfl hfit hτ).elim
+      .inl (htr stk img errno hce σ t hs hpc hpre τ))
+    (tsoReductionT hKR krakenFrame krakenFrameConv krakenKeeps (krakenStores hok) (Qd := Aborted)
+      (fun _ h ↦ .inl h) hG (fun _ h ↦ .inl h) hQ)
 
 end
 

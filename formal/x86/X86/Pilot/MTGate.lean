@@ -219,6 +219,75 @@ theorem gate_two : letI := codeXHost;
 
 end
 
+/-- The 8 bytes at the gate's RSP are zero. -/
+theorem gate_retByte (gb input : List UInt8) (cap : Nat) (hg : gb.length ≤ 2 ^ 32) (hi : input.length ≤ 2 ^ 32)
+    (hc : cap ≤ 2 ^ 32) (i : Nat) (hi8 : i < 8) : letI := codeXHost;
+    (gateMem2 gb input cap).get? (BitVec.ofNat 64 1099511627784 + BitVec.ofNat 64 i) = some 0 := by
+  letI := codeXHost
+  obtain ⟨-, -, n1, n2, -⟩ := statics_low
+  have hq : (BitVec.ofNat 64 1099511627784 + BitVec.ofNat 64 i).toNat = 1099511627784 + i := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
+  have a0 : errA ≠ BitVec.ofNat 64 1099511627784 + BitVec.ofNat 64 i := fun e ↦ by
+    have := congrArg BitVec.toNat e
+    rw [hq] at this
+    unfold errA at this
+    simp only [BitVec.toNat_ofNat] at this
+    omega
+  have a1 : numThreadsAddr ≠ BitVec.ofNat 64 1099511627784 + BitVec.ofNat 64 i := fun e ↦ by
+    have := congrArg BitVec.toNat e
+    omega
+  unfold gateMem2
+  rw [EndGate.get?_insert_ne a0, EndGate.get?_insert_ne a1]
+  show (statW (imgW (mem0 gb input cap))).get? _ = _
+  rw [statW_keep _ (.inr ⟨by rw [hq]; omega, by rw [hq, tlsA_eq]; omega⟩), imgW_get _ (by rw [hq]; omega)]
+  unfold mem0 memB memA
+  rw [writeBytes_out input _ _ _ (by omega) (by unfold InRange; bv_omega),
+    writeBytes_out gb _ _ _ (by omega) (by unfold InRange; bv_omega),
+    fill_get _ _ _ cap (by omega), ite_eq_right (by unfold InRange; bv_omega), fill_get _ _ _ 4194312 (by omega),
+    ite_eq_left (by unfold InRange stkA; bv_omega)]
+
+/-- The gate's return address is 0. -/
+theorem gate_retOf (gb input : List UInt8) (cap : Nat) (hg : gb.length ≤ 2 ^ 32) (hi : input.length ≤ 2 ^ 32)
+    (hc : cap ≤ 2 ^ 32) :
+    letI := codeXHost; retOf { gateState gb input cap with dmem := gateMem2 gb input cap } = 0 := by
+  letI := codeXHost
+  refine (retOf_of_loadInt (x := 0#64) ?_).trans rfl
+  show Mem.loadInt (gateMem2 gb input cap) (BitVec.ofNat 64 1099511627784) 8 = _
+  rw [X86.Sym.loadInt_of_get? _ _ 8 (fun _ ↦ 0) (gate_retByte gb input cap hg hi hc)]
+  decide
+
+theorem dropWhile_nil {α : Type} {p : α → Bool} : ∀ l : List α, (∀ x ∈ l, p x) → l.dropWhile p = []
+  | [], _ => rfl
+  | a :: l, h => by
+    simp only [List.dropWhile_cons, h a List.mem_cons_self, ↓reduceIte]
+    exact dropWhile_nil l fun x hx ↦ h x (List.mem_cons_of_mem a hx)
+
+/-- No directive of the program is at address 0: the program lies from `dataBase - codeBytes` on. -/
+theorem gate_ret_outside : letI := codeXHost; Host.exe.directivesAtAddress 0 = [] := by
+  letI := codeXHost
+  have hall : ∀ x ∈ Host.exe.withAddresses, x.addr ≠ 0 := by
+    intro x hx
+    obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp hx
+    rw [Kraken.Executable.getElem?_withAddresses_eq] at hk
+    obtain ⟨c, -, rfl⟩ := Option.map_eq_some_iff.mp hk
+    have hsb := sizeBefore_le_length ((unitLayout 0).apply prog) k
+    rw [apply_length, prog_length, u_end] at hsb
+    change Host.addrOf k ≠ 0
+    rw [show Host.addrOf k = _ from unitHost_addrOf (h := unit_lt) k, u_data]
+    have e : (Int64.ofNat dataBase - Int64.ofNat codeBytes : Int64) = Int64.ofNat (dataBase - codeBytes) := by
+      decide
+    have hc : 0 < dataBase - codeBytes ∧ dataBase + dataBytes < 2 ^ 32 := by decide
+    rw [e]
+    intro h
+    have h' := congrArg (fun v : Int64 ↦ v.toBitVec.toNat) h
+    simp only [Int64.toBitVec_add, Int64.toBitVec_ofNat', BitVec.toNat_add, BitVec.toNat_ofNat] at h'
+    simp only [Nat.reducePow] at hc h' ⊢
+    rw [show (0 : Int64).toBitVec.toNat = 0 from rfl] at h'
+    omega
+  unfold Kraken.Executable.directivesAtAddress
+  rw [dropWhile_nil _ fun x hx ↦ by simpa using hall x hx]
+  rfl
+
 /-- **Every hypothesis of the multithreaded end statement holds together**, on the multithreaded path: in a host of
 the program, the assumptions, the oracle's parameters, and a machine with thread 0 alone at `entry` meeting the
 precondition with a thread count of 2 and a nonempty `errno`, on every such input where the specification does not
@@ -268,7 +337,8 @@ theorem mt_hyps (T : Target) (hT : T.image = image) (hTs : T.statics = statics)
   refine ⟨inferInstance, pool, rfl, assumptionsMT_hold, _, _, _, concEnv_gate,
     gateMachine T.guestBytes input cap entry b, gateThread T.guestBytes input cap entry b,
     ⟨rfl, rfl, fun j hj ↦ by simp [gateMachine, hj]⟩, rfl, rfl,
-    ⟨⟨by rw [hm]; exact ha2, by rw [hin3, hcap3]; exact hne⟩, by rw [htwo]; decide, fun _ ↦ rfl, ?_⟩,
+    ⟨⟨by rw [hm]; exact ha2, by rw [hin3, hcap3]; exact hne⟩, by rw [htwo]; decide, fun _ ↦ rfl, ?_,
+      by rw [hm, gate_retOf _ _ _ hg hi hc]; exact gate_ret_outside⟩,
     hin3, hcap3, htwo, errA, herr⟩
   -- `errno` apart
   intro p ⟨_, hp⟩
