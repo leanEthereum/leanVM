@@ -4,18 +4,22 @@ public import X86.Auto.PoolFam
 public import X86.Auto.Leaf
 public import X86.Sym.Copy
 public import X86.Cfg.Sim2HeapLib
+public meta import Lean.Elab.Command
+public meta import X86.Sym
 
 /-!
 # A `map_collect` wrapper, once for all
 
 `map_collect(n, f)` (`crates/stable_prover/parallel/src/lib.rs`) compiles, for every element type and closure, to
-the same shape: the `n = 0` test, the buffer's allocation (`malloc(es n)` or `__rust_alloc(es n, 8)`, a null-check
-trap), the closure's `cb` bytes copied from the caller's RDX to the frame with the buffer's pointer after them
-(`cb = 0`: the pointer alone), `dispatch(n, call, &data)`, the header written. `MCW` is one wrapper's code: its
-frame, its allocator, the dangling pointer `al`, and the templates `auto_cuts` infers (back from the allocator `cA`,
-back from `dispatch` `cD`, the `n = 0` path `cZ`); `MCW.ok` decides every leaf of the four walks by its kind of stop
-(`walkAll`), so an instance is its skeleton, `decide +kernel` of `W.ok es cb task` (the family's element size,
-closure bytes and task: code facts only), and its `SlotsFam` (`PoolFam.lean`).
+the same shape: an overflow test (`es n` against Rust's `isize` bound: a trap leaf, unreachable below `nlim`), the
+zero test (on `n`, or on the byte size `es n`), the buffer's allocation (`malloc(es n)` or `__rust_alloc(es n, aln)`,
+a null-check trap), the closure (`cb` bytes copied from the caller's RDX to the frame, or the word RDX itself, `cp`)
+with the buffer's pointer after it (`cb = 0`: the pointer alone), `dispatch(n, call, &data)`, the header written.
+`MCW` is one wrapper's code: its frame, its allocator, the dangling pointer `al`, and the templates `auto_cuts`
+infers (back from the allocator `cA`, back from `dispatch` `cD`, the `n = 0` path `cZ`); `MCW.ok` decides every leaf
+of the four walks by its kind of stop (`walkAll`), so an instance is its skeleton, `decide +kernel` of
+`W.ok es cb task` (the family's element size, closure bytes and task: code facts only), and its `SlotsFam`
+(`PoolFam.lean`).
 
 `MCW.spec` proves `Spec (Host.addrOf k) Pw (MCPostL …)` from `MCPre`, the family's obligations `Q.Ok`, the
 allocator's contract and `dispatch`'s (`DispSpecX D X`, `X` given at the call: `MCW.specI` on one thread, from `Amb`).
@@ -26,7 +30,49 @@ namespace X86.Auto
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.DispatchKit X86.Pilot.MallocKit
 open X86.End (dispatchLabel stackWin)
 
+open Lean Elab Command in
+/-- Adds `name : List (SBool × Bool)`, the conditions of the one stuck leaf of the walk `v` (an untrusted oracle: the
+wrapper's decision `MCW.ok` checks the leaf's conditions are these). -/
+public meta def addTrapConds (name : Name) (v : Option (List Leaf)) : CommandElabM Unit := do
+  let declName := (← getCurrNamespace) ++ name
+  let some lv := v | throwError "trap_conds {declName}: the walk fails"
+  let conds := match lv.filter (fun lf => match lf.stop with | .stuck _ => true | _ => false) with
+    | [lf] => lf.conds
+    | _ => []
+  liftCoreM <| withExporting <| addAndCompile (.defnDecl {
+    name := declName, levelParams := [], type := toTypeExpr (List (SBool × Bool)), value := toExpr conds,
+    hints := .abbrev, safety := .safe })
+
+/-- `trap_conds name := t`, `t` a walk: the conditions of its one stuck leaf as the definition `name`. -/
+syntax (name := trapConds) "trap_conds " ident " := " term : command
+
+macro_rules
+  | `(trap_conds $n := $t) =>
+    `(#eval show Lean.Elab.Command.CommandElabM Unit from X86.Auto.addTrapConds $(Lean.quote n.getId) ($t))
+
 @[expose] public section
+
+/-! ## The overflow test's trap
+
+A wrapper's size check (`Layout::array`) is a conditional jump to `ud2`: a stuck leaf of the entry's walk, whose
+conditions `ov_tac` refutes from a bound on `n` (the conditions' shifts, products and comparisons of `n` become linear
+arithmetic over `n.toNat`). -/
+
+theorem ov_low8_merge (x y : BitVec 64) : low .W8 (x.replaceLow (low .W8 y)) = low .W8 y := Gf2.low8_replaceLow _ _
+
+/-- `h : (cond).eval env = b` and a bound on `env.vars 4` (`n`) make a contradiction: the evaluation unfolded to
+bit-vector facts about `n`, the `if`s split, `bv_omega`. -/
+macro "ov_tac" env:ident h:ident : tactic => `(tactic| (
+  simp only [SBool.eval, Sym.eval, ap_add, ap_mul, cmp_eq, cmp_ult] at $h:ident
+  try simp only [BinOp.apply, CmpOp.apply, low_W64, ext_W64, ov_low8_merge, shiftCount, shiftMask, Width.bits]
+    at $h:ident
+  try simp only [low, ext, Width.bits, BitVec.msb_eq_decide] at $h:ident
+  generalize (Env.vars $env 4) = n at *
+  try simp at $h:ident
+  all_goals (try split at $h:ident)
+  all_goals (try split at $h:ident)
+  all_goals (try simp_all)
+  all_goals bv_omega))
 
 /-! ## Walks decided leaf by leaf -/
 
@@ -94,6 +140,21 @@ structure MCW where
   cZ : Cut2H
   /-- The code tests `n = 0` (else `n > 0` is the caller's, `MCPre.npos`, and `cZ` is unused). -/
   zt : Bool := true
+  /-- The closure is the word RDX itself (`cb = 8`), not `cb` bytes copied from its target. -/
+  cp : Bool := false
+  /-- The zero test is on the byte size `es n`, not on `n`. -/
+  zs : Bool := false
+  /-- `__rust_alloc`'s alignment argument. -/
+  aln : Nat := 8
+  /-- The overflow test's bound: the code traps unless `es n < nb`. -/
+  nb : Nat := 2 ^ 64
+  /-- `nb ≤ es nlim` (when `trap` is set): `es n < nb` gives `n < nlim`. -/
+  nlim : Nat := 0
+  /-- The overflow test's trap leaf's conditions (none: no overflow test). -/
+  trap : List (SBool × Bool) := []
+  /-- The trap leaf is unreachable below `nlim`. -/
+  trapRef : ∀ [Labels] (env : Env), (env.vars 4).toNat < nlim → ¬ CondsOk env trap := by
+    intro _ env h; exact absurd h (by omega)
 
 namespace MCW
 
@@ -101,9 +162,10 @@ namespace MCW
 def rustAllocL : Label := "_RNvCseLJZi906U4A_7___rustc12___rust_alloc"
 
 /-- The entry's regions after the frame: the header, the caller's closure. -/
-def rest (cb : Nat) : List (Nat × Nat) := (5, 24) :: (if cb = 0 then [] else [(3, cb)])
+def rest (cb : Nat) (cp : Bool := false) : List (Nat × Nat) :=
+  (5, 24) :: (if cb = 0 ∨ cp = true then [] else [(3, cb)])
 /-- The entry. -/
-def cE (W : MCW) (cb : Nat) : Cut2H := { toCut2 := Cut2.entry W.fsz (rest cb) [] [] W.ret0 }
+def cE (W : MCW) (cb : Nat) : Cut2H := { toCut2 := Cut2.entry W.fsz (rest cb W.cp) [] [] W.ret0 }
 /-- The buffer given back to the outer bytes (`.heapDrop`). -/
 def cB (W : MCW) : Cut2H := { W.cA with heap := [], hregs := [] }
 /-- `n` (18), the entry's RSI. -/
@@ -119,23 +181,35 @@ def linReg (S : SState) (r : Reg64) (t : Sym) : Bool := match S.reg r with
 
 variable (W : MCW) (es cb : Nat) (task : Label)
 
+/-- The zero test among a leaf's conditions with the value `b`: `n = 0`, or on the byte size `es n` (`zs`). -/
+def zcOk (es : Nat) (b : Bool) (cs : List (SBool × Bool)) : Bool :=
+  if W.zs then cs.any fun c => c.2 == b && match c.1 with
+    | .cmp .eq .W64 (.bin .and .W64 t t') (.lit 0) => t == t' && linEq t (.bin .mul .W64 (.var 4) (.lit es))
+    | _ => false
+  else cs.contains (zC (.var 4), b)
+
 /-- **The entry's leaves**: to `cZ` (`n = 0`), or the allocator (`n > 0`, its size `es n`, `cA`'s result the
-buffer). -/
+buffer), or the overflow test's trap. -/
 def eLeaf (lf : Leaf) : Bool := (limOf lf.S).all (fun q => decide (q.1 < 2 ∧ q.2.2 ≤ sizeAt (W.cE cb).toCut q.1)) &&
   match lf.stop with
-  | .at i => W.zt && i == W.cZ.i && nextOkH named (W.cE cb) W.cZ lf.S && lf.conds.contains (zC (.var 4), true) &&
+  | .at i => W.zt && i == W.cZ.i && nextOkH named (W.cE cb) W.cZ lf.S && W.zcOk es true lf.conds &&
       W.cZ.hregs.isEmpty && linEq (sv (infer (solveσ named (W.cE cb).toCut W.cZ.toCut lf.S) []
         (W.cE cb).toCut W.cZ.toCut (relinE (solveσ named (W.cE cb).toCut W.cZ.toCut lf.S) (W.cE cb).toCut
           W.cZ.toCut lf.S)) 18) (.var 4)
-  | .call l i => l == W.alloc && i == W.cA.i && (!W.zt || lf.conds.contains (zC (.var 4), false)) &&
+  | .call l i => l == W.alloc && i == W.cA.i && (!W.zt || W.zcOk es false lf.conds) &&
       callOk2H named [(.rax, 19)] [] (W.cE cb) W.cA (relinE named (W.cE cb).toCut W.cA.toCut lf.S) (limOf lf.S)
         [] &&
       frameCall (W.cE cb).toCut (relinE named (W.cE cb).toCut W.cA.toCut lf.S) W.fsz &&
       linReg (relinE named (W.cE cb).toCut W.cA.toCut lf.S) .rdi (.bin .mul .W64 (.var 4) (.lit es)) &&
-      (!W.rust || linReg (relinE named (W.cE cb).toCut W.cA.toCut lf.S) .rsi (.lit 8)) && aliasVarOk W.cA &&
+      (!W.rust || linReg (relinE named (W.cE cb).toCut W.cA.toCut lf.S) .rsi (.lit W.aln)) && aliasVarOk W.cA &&
       linEq (sv (infer named (exOf [(.rax, 19)] []) (W.cE cb).toCut W.cA.toCut
         (relinE named (W.cE cb).toCut W.cA.toCut lf.S)) 18) (.var 4)
+  | .stuck _ => !W.trap.isEmpty && lf.conds == W.trap
   | _ => false
+
+/-- The closure written to the data: `cb` bytes copied from the caller's RDX's target, or the word RDX (`cp`). -/
+def cloOk (cp : Bool) (cb : Nat) (mem : List Write) : Bool :=
+  cb == 0 || (bif cp then linEq (loadSym mem 0 8 8) (.var 3) else copyOk mem 0 8 2 0 cb)
 
 /-- **A leaf calling `dispatch`** from `A` (`cB` or `cZ`), back at `cD`: its arguments, the buffer's word `Gt` at
 the data's end, the header's capacity `capt` and pointer `Gt`, the closure copied; or a trap after a null buffer
@@ -146,7 +220,7 @@ def dLeaf (A : Cut2H) (σ0 : List (Nat × Sym)) (Gt capt : Sym) (trap : Bool) (l
       lf.S.reg .rsi == some (.un .trunc .W32 (.label task)) && lf.S.reg .rdx == some (.ptr 0 8) &&
       lf.S.regions[0]? == some (W.fsz + 8) && lf.S.regions[1]? == some 24 && linReg lf.S .rdi (.var 18) &&
       linEq (loadSym lf.S.mem 0 (8 + cb) 8) Gt && linEq (loadSym lf.S.mem 1 0 8) capt &&
-      linEq (loadSym lf.S.mem 1 8 8) Gt && (cb == 0 || copyOk lf.S.mem 0 8 2 0 cb) &&
+      linEq (loadSym lf.S.mem 1 8 8) Gt && cloOk W.cp cb lf.S.mem &&
       linEq (sv (infer σ0 (exOf [] []) A.toCut W.cD.toCut (relinE σ0 A.toCut W.cD.toCut lf.S)) 18) (.var 18)
   | .stuck _ => trap && (lf.conds.contains (zC (.var 19), true) || lf.conds.contains (.not (zC (.var 19)), false))
   | _ => false
@@ -161,11 +235,13 @@ def rLeaf (lf : Leaf) : Bool := match lf.stop with
 
 /-- **The wrapper's code facts**, decided: the templates' regions and heap ranges, every leaf of the four walks. -/
 def ok : Bool :=
-  W.cA.rs == (17, W.fsz + 8) :: rest cb && W.cA.hregs.isEmpty && W.cA.heap == [blk es] &&
+  W.cA.rs == (17, W.fsz + 8) :: rest cb W.cp && W.cA.hregs.isEmpty && W.cA.heap == [blk es] &&
     W.cA.rs.all (fun q => decide (0 < q.2)) &&
-    W.cD.rs == (17, W.fsz + 8) :: rest cb && W.cD.heap.isEmpty && W.cD.hregs.isEmpty &&
-    (!W.zt || W.cZ.rs == (17, W.fsz + 8) :: rest cb && W.cZ.heap.isEmpty) &&
+    W.cD.rs == (17, W.fsz + 8) :: rest cb W.cp && W.cD.heap.isEmpty && W.cD.hregs.isEmpty &&
+    (!W.zt || W.cZ.rs == (17, W.fsz + 8) :: rest cb W.cp && W.cZ.heap.isEmpty) &&
     decide (cb + 16 ≤ W.fsz + 8) && decide (W.fsz % 16 = 0) && decide (0 < es) && (W.rust || W.alloc == "malloc") &&
+    decide (W.nb ≤ 2 ^ 64) && (W.trap.isEmpty || decide (W.nb ≤ es * W.nlim)) &&
+    decide (W.aln = 2 ^ W.aln.log2) && decide (W.aln < 2 ^ 64) && (!W.cp || decide (cb = 8)) &&
     walkAll W.code W.jumps W.stops (W.cE cb) (eLeaf W es cb) &&
     walkAll W.code W.jumps W.stops W.cB (dLeaf W cb task W.cB [] (.var 19) (.var 18) true) &&
     (!W.zt || walkAll W.code W.jumps W.stops W.cZ
@@ -179,29 +255,37 @@ end MCW
 
 /-- `MCW.ok`'s conjuncts. -/
 structure MCW.Facts (W : MCW) (Q : SlotsFam) : Prop where
-  rsA : W.cA.rs = (17, W.fsz + 8) :: MCW.rest Q.cb
+  rsA : W.cA.rs = (17, W.fsz + 8) :: MCW.rest Q.cb W.cp
   hrA : W.cA.hregs = []
   hpA : W.cA.heap = [MCW.blk Q.es]
   posA : W.cA.rs.all (fun q => decide (0 < q.2)) = true
-  rsD : W.cD.rs = (17, W.fsz + 8) :: MCW.rest Q.cb
+  rsD : W.cD.rs = (17, W.fsz + 8) :: MCW.rest Q.cb W.cp
   hpD : W.cD.heap = []
   hrD : W.cD.hregs = []
-  rsZ : W.zt = true → W.cZ.rs = (17, W.fsz + 8) :: MCW.rest Q.cb ∧ W.cZ.heap = []
+  rsZ : W.zt = true → W.cZ.rs = (17, W.fsz + 8) :: MCW.rest Q.cb W.cp ∧ W.cZ.heap = []
   cbf : Q.cb + 16 ≤ W.fsz + 8
   f16 : W.fsz % 16 = 0
   esPos : 0 < Q.es
   mal : W.rust = true ∨ W.alloc = "malloc"
+  nbLe : W.nb ≤ 2 ^ 64
+  nlimOk : W.trap = [] ∨ W.nb ≤ Q.es * W.nlim
+  alnP : W.aln = 2 ^ W.aln.log2
+  alnL : W.aln < 2 ^ 64
+  cb8 : W.cp = true → Q.cb = 8
+  cpq : W.cp = Q.cp
   wE : walkAll W.code W.jumps W.stops (W.cE Q.cb) (MCW.eLeaf W Q.es Q.cb) = true
   wB : walkAll W.code W.jumps W.stops W.cB (MCW.dLeaf W Q.cb Q.task W.cB [] (.var 19) (.var 18) true) = true
   wZ : W.zt = true → walkAll W.code W.jumps W.stops W.cZ
     (MCW.dLeaf W Q.cb Q.task W.cZ [(19, .lit W.al)] (.lit W.al) (.lit 0) false) = true
   wD : walkAll W.code W.jumps W.stops W.cD (MCW.rLeaf W) = true
 
-theorem MCW.facts {W : MCW} {Q : SlotsFam} (h : W.ok Q.es Q.cb Q.task = true) : W.Facts Q := by
+theorem MCW.facts {W : MCW} {Q : SlotsFam} (h : W.ok Q.es Q.cb Q.task = true) (hcp : W.cp = Q.cp := by rfl) :
+    W.Facts Q := by
   simp only [MCW.ok, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.isEmpty_iff, Bool.or_eq_true,
     Bool.not_eq_true', and_assoc] at h
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h10, h11, h9, h12, h13, h14, h15, h16⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, fun hz => h8.resolve_left (by rw [hz]; decide), h10, h11, h9, h12, h13, h14,
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h10, h11, h9, h12, hnb, hnl, hap, hal, hc8, h13, h14, h15, h16⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, fun hz => h8.resolve_left (by rw [hz]; decide), h10, h11, h9, h12, hnb, hnl,
+    hap, hal, fun hc => hc8.resolve_left (by rw [hc]; decide), hcp, h13, h14,
     fun hz => h15.resolve_left (by rw [hz]; decide), h16⟩
 
 /-! ## Evaluation helpers -/
@@ -242,6 +326,47 @@ theorem At2H.nIn_of (hA : At2H k m fsz O A P g st) {cs : List (SBool × Bool)}
     rw [hb, beq_iff_eq] at h
     rw [h]
     rfl
+
+/-- **The zero test, on `n` or on the byte size**: `n = 0` as the conditions say, given `es n < 2^64`, `es > 0`. -/
+theorem At2H.nIn_ofZ {W : MCW} {es : Nat} (hes : 0 < es) (hlt : es * nIn m < 2 ^ 64) (hA : At2H k m fsz O A P g st)
+    {cs : List (SBool × Bool)} (hc : CondsOk (A.envAt k g st.data) cs) {b : Bool} (hz : W.zcOk es b cs = true) :
+    (nIn m = 0 ↔ b = true) := by
+  unfold MCW.zcOk at hz
+  split at hz
+  · obtain ⟨⟨c1, c2⟩, hcm, hh⟩ := List.any_eq_true.mp hz
+    simp only [Bool.and_eq_true, beq_iff_eq] at hh
+    obtain ⟨rfl, hh⟩ := hh
+    split at hh
+    · rename_i t t'
+      simp only [Bool.and_eq_true, beq_iff_eq] at hh
+      obtain ⟨rfl, hl⟩ := hh
+      have h := hc.of_mem hcm
+      change (MCW.zC t).eval _ = _ at h
+      rw [MCW.zC_eval, linEq_eval _ hl, ev_bin, ev_var, vars_envAt, Fixed.rsi hA.fixed, ev_lit, ap_mul] at h
+      subst h
+      rw [beq_iff_eq]
+      constructor
+      · intro h0
+        have hr : m.regs.get64 Reg64.rsi = 0 := BitVec.eq_of_toNat_eq (by simpa [nIn, reg] using h0)
+        rw [hr]
+        simp
+      · intro h0
+        have h1 : (reg m .rsi).toNat * (es % 2 ^ 64) % 2 ^ 64 = 0 := by
+          have := congrArg BitVec.toNat h0
+          rw [BitVec.toNat_mul, BitVec.toNat_ofNat] at this
+          exact this
+        refine Classical.byContradiction fun hn => ?_
+        have hn' : 0 < nIn m := Nat.pos_of_ne_zero hn
+        have hes' : es < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right _ hn') hlt
+        rw [Nat.mod_eq_of_lt hes'] at h1
+        rw [Nat.mul_comm] at hlt
+        have h2 : (reg m .rsi).toNat * es < 2 ^ 64 := hlt
+        rw [Nat.mod_eq_of_lt h2] at h1
+        have h3 : (reg m .rsi).toNat * es = 0 := by simpa using h1
+        have h4 : 0 < (reg m .rsi).toNat := hn'
+        exact absurd h3 (Nat.pos_iff_ne_zero.mp (Nat.mul_pos h4 hes))
+    · cases hh
+  · exact At2H.nIn_of hA hc hz
 
 end
 
@@ -310,16 +435,20 @@ section
 variable [XHost] [AllocModel]
 
 /-- **The wrapper's precondition**: its frame and header (`MCWin`, the window `D + S` for `dispatch` and the task),
-the read-only ranges (`ROk`, the closure's source among them), the buffer's size not wrapping, the task's code below
-`2^32` (`movl $call, %esi`), the window large enough for the allocator. -/
+the read-only ranges (`ROk`, the closure's source among them unless the closure is RDX itself), the buffer's size
+below the wrapper's bound `W.nb` (`2^64`, or the overflow test's), the task's code below `2^32` (`movl $call, %esi`),
+the window large enough for the allocator. -/
 structure MCPre (W : MCW) (Q : SlotsFam) (D : Nat) (m : MachineData) : Prop where
   w : MCWin W.fsz (D + Q.S) m
   ro : ROk W.fsz (D + Q.S) m (Q.ro m)
-  clo : 0 < Q.cb → (reg m .rdx, Q.cb) ∈ Q.ro m
-  nes : Q.es * nIn m < 2 ^ 64
+  clo : 0 < Q.cb → Q.cp = false → (reg m .rdx, Q.cb) ∈ Q.ro m
+  nes : Q.es * nIn m < W.nb
   lab : (Labels.label Q.task).toBitVec.toNat < 2 ^ 32
   c32 : 32 ≤ D + Q.S
   npos : W.zt = false → 0 < nIn m
+
+theorem MCPre.nes64 {W : MCW} {Q : SlotsFam} {D : Nat} {m : MachineData} (hpre : MCPre W Q D m) (hF : W.Facts Q) :
+    Q.es * nIn m < 2 ^ 64 := Nat.lt_of_lt_of_le hpre.nes hF.nbLe
 
 /-- Back from the allocator: `n`, the buffer fresh at the entry. -/
 def MCW.InvA (es : Nat) (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -398,16 +527,17 @@ section
 variable [XHost] [AllocModel] {W : MCW} {Q : SlotsFam} {k D : Nat} {m : MachineData}
 
 /-- **The entry's template holds at the entry.** -/
-theorem MCW.entryAt (hpre : MCPre W Q D m) :
+theorem MCW.entryAt (hpre : MCPre W Q D m) (hcp : W.cp = Q.cp) :
     At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ []) (W.cE Q.cb) (fun _ _ => True) (entryG m W.fsz [])
       ⟨m, Host.addrOf k⟩ := by
-  by_cases h0 : Q.cb = 0
-  · have hr : MCW.rest Q.cb = [(5, 24)] := by simp [MCW.rest, h0]
+  by_cases h0 : Q.cb = 0 ∨ W.cp = true
+  · have hr : MCW.rest Q.cb W.cp = [(5, 24)] := by simp [MCW.rest, h0]
     unfold MCW.cE
     rw [hr]
     exact mcEntry hpre.w
-  · have hr : MCW.rest Q.cb = [(5, 24), (3, Q.cb)] := by simp [MCW.rest, h0]
-    have hx := hpre.clo (by omega)
+  · have hr : MCW.rest Q.cb W.cp = [(5, 24), (3, Q.cb)] := by simp [MCW.rest, h0]
+    have hx := hpre.clo (Nat.pos_of_ne_zero fun h => h0 (.inl h)) (by
+      rw [← hcp]; exact Bool.eq_false_iff.mpr fun h => h0 (.inr h))
     unfold MCW.cE
     rw [hr]
     exact mcEntryC hpre.w (hpre.ro.map _ hx) (hpre.ro.nw _ hx) (hpre.ro.out _ hx) (hpre.ro.win _ hx)
@@ -420,7 +550,7 @@ theorem MCW.entry (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : M
     Eventually (stepX) (fun st =>
       (∃ g, At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ []) W.cA (MCW.InvA Q.es m) g st) ∨
       ∃ g, At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ []) W.cZ (MCW.InvZ W m) g st) ⟨m, Host.addrOf k⟩ := by
-  have hE := MCW.entryAt (k := k) hpre
+  have hE := MCW.entryAt (k := k) hpre hF.cpq
   have hr0 : (W.cE Q.cb).rs[0]? = some (17, W.fsz + 8) := rfl
   have hr1 : (W.cE Q.cb).rs[1]? = some (5, 24) := by
     unfold MCW.cE MCW.rest
@@ -432,7 +562,7 @@ theorem MCW.entry (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : M
     obtain ⟨hlim, hzt, rfl, hnx, hz, hzr, h18⟩ := hf
     exact leafToH hE (σ0 := MCW.named) (B := W.cZ) (P' := MCW.InvZ W m) hnx (fun st' hm hc =>
       ⟨fun q hq => absurd (hzr ▸ hq) List.not_mem_nil,
-        ⟨(g'_lin h18).trans (At2H.ev_rsi hE), (At2H.nIn_of hE hc hz).mpr rfl, hzt,
+        ⟨(g'_lin h18).trans (At2H.ev_rsi hE), (At2H.nIn_ofZ hF.esPos (hpre.nes64 hF) hE hc hz).mpr rfl, hzt,
           fun h => absurd h (Nat.lt_irrefl 0), fun q _ => by rw [leafReg hpre.w hE hr0 hr1 hlim hm],
           fun q h0 _ _ => by rw [leaf_fresh hpre.w hE hr0 hr1 hlim hm h0]; exact h0⟩,
         fun hB => .inr ⟨_, hB⟩⟩) st1 hl
@@ -442,17 +572,18 @@ theorem MCW.entry (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : M
     have hn0 : 0 < nIn m := by
       cases hzt : W.zt
       · exact hpre.npos hzt
-      · have := At2H.nIn_of hE hl.2.1 (hz.resolve_left (by rw [hzt]; decide))
+      · have := At2H.nIn_ofZ hF.esPos (hpre.nes64 hF) hE hl.2.1 (hz.resolve_left (by rw [hzt]; decide))
         simp only [Bool.false_eq_true, iff_false] at this
         omega
     have hm := relinE_match MCW.named (W.cE Q.cb).toCut W.cA.toCut hl.1
     have hk1 := hE.kept.trans (hl.1.kept hE.wf)
-    have hes : Q.es < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right _ hn0) hpre.nes
+    have hnes := hpre.nes64 hF
+    have hes : Q.es < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right _ hn0) hnes
     have hdiv : reg st1.data .rdi = reg m .rsi * BitVec.ofNat 64 Q.es := by
       rw [MCW.linReg_eval hm hdi, ev_bin, At2H.ev_rsi hE, ev_lit, ap_mul]
     have hsz : (reg st1.data .rdi).toNat = Q.es * nIn m := by
       rw [hdiv, BitVec.toNat_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hes, Nat.mul_comm]
-      exact Nat.mod_eq_of_lt hpre.nes
+      exact Nat.mod_eq_of_lt hnes
     have hreg1 : live st1.data.dmem = live m.dmem := leafReg hpre.w hE hr0 hr1 hlim hl.1
     have hrsp := hE.rsp_call hm hfc
     -- what both allocators give back
@@ -518,17 +649,29 @@ theorem MCW.entry (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : M
       rw [List.append_nil] at hE'
       have hal2 : RustAlloc.alignOf st1.data = 2 ^ (RustAlloc.alignOf st1.data).log2 := by
         unfold RustAlloc.alignOf
-        rw [MCW.linReg_eval hm hsi', ev_lit]
-        decide
+        rw [MCW.linReg_eval hm hsi', ev_lit, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hF.alnL]
+        exact hF.alnP
       refine (At2H.rustAlloc hE' hpre.w.win hpre.c32 hm hl.2.2 (hra hr) rfl (σ0 := MCW.named) (res := [(.rax, 19)])
         (resM := []) (lim := limOf S) hc2 hfc hal2 fun st2 hq => ?_).mono fun _ h => .inl ⟨_, by
           rw [List.append_nil]; exact h⟩
       obtain ⟨hfr, -, had, hf⟩ := hq.1.2.1 hq.2
       exact hB st2 hq.2 hfr had fun q h0 h1 h2 => hf q fun h => h.elim h1 fun h => h.elim h2 fun h =>
         below_frame hpre.w hrsp (K := stack + 32) (by have := hpre.c32; omega) h0 h
+  | stuck i =>
+    simp only [MCW.eLeaf, Bool.and_eq_true, beq_iff_eq] at hf
+    obtain ⟨-, hne, rfl⟩ := hf
+    have hn : nIn m < W.nlim := by
+      refine Classical.byContradiction fun hn => ?_
+      rcases hF.nlimOk with h | h
+      · simp [h] at hne
+      · exact absurd (Nat.lt_of_lt_of_le hpre.nes h) (Nat.not_lt.mpr (Nat.mul_le_mul_left Q.es (Nat.not_lt.mp hn)))
+    refine absurd hl.2.1 (W.trapRef _ ?_)
+    have := At2H.ev_rsi hE
+    rw [ev_var] at this
+    rw [this]
+    exact hn
   | ret a => simp [MCW.eLeaf] at hf
   | out l => simp [MCW.eLeaf] at hf
-  | stuck i => simp [MCW.eLeaf] at hf
 
 end
 
@@ -570,13 +713,14 @@ theorem At2H.keptOut {J : List (BitVec 64 × Nat)} {A : Cut2H} {P : (Nat → Bit
 
 /-- **A leaf calling `dispatch`**, the registry carried: `MCW.dispLeaf`'s steps, the registry at the cut kept by the
 leaf (`leafReg`) and by `dispatch` (`post_reg`). -/
-theorem MCW.dispLeaf (hcbf : Q.cb + 16 ≤ W.fsz + 8) (hf16 : W.fsz % 16 = 0) (hpre : MCPre W Q D m) (hL : Q.Laws)
+theorem MCW.dispLeaf (hcbf : Q.cb + 16 ≤ W.fsz + 8) (hf16 : W.fsz % 16 = 0) (hcp : W.cp = Q.cp)
+    (hcb8 : W.cp = true → Q.cb = 8) (hpre : MCPre W Q D m) (hL : Q.Laws)
     (hQ : Q.Ok W.fsz (D + Q.S) m)
     {X : Family → MachineData → Prop} (hd : DispSpecX D X)
     (hX : ∀ d G, SD Q W.fsz (D + Q.S) m d G → X (Q.F m) d)
     {J : List (BitVec 64 × Nat)} {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ J) A P g st) (hJ : J1 m J)
-    (hrs : A.rs = (17, W.fsz + 8) :: MCW.rest Q.cb) (hH : A.heap = []) {σ0 : List (Nat × Sym)} {S : SState}
+    (hrs : A.rs = (17, W.fsz + 8) :: MCW.rest Q.cb W.cp) (hH : A.heap = []) {σ0 : List (Nat × Sym)} {S : SState}
     {cs : List (SBool × Bool)} {Gt capt : Sym} {trap : Bool}
     (hf : MCW.dLeaf W Q.cb Q.task A σ0 Gt capt trap ⟨cs, S, .call dispatchLabel W.cD.i⟩ = true) {G : BitVec 64}
     (hGv : Gt.eval (A.envAt k g st.data) = G) (hcapv : capt.eval (A.envAt k g st.data) = reg m .rsi)
@@ -587,8 +731,10 @@ theorem MCW.dispLeaf (hcbf : Q.cb + 16 ≤ W.fsz + 8) (hf16 : W.fsz % 16 = 0) (h
     (hfs : st1.data.regs.fsBase = m.regs.fsBase) :
     Eventually (stepX) (fun st2 => ∃ J', J1 m J' ∧ ∃ g', At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ J') W.cD
       (InvDL Q W.al m) g' st2) st1 := by
-  simp only [MCW.dLeaf, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, true_and, and_assoc] at hf
+  simp only [MCW.dLeaf, Bool.and_eq_true, beq_iff_eq, true_and, and_assoc] at hf
   obtain ⟨hok, hlim, hsi, hdx, hS0, hS1, hdi, hG, hcap, hptr, hcopy, h18⟩ := hf
+  unfold MCW.cloOk at hcopy
+  simp only [Bool.or_eq_true, beq_iff_eq] at hcopy
   have hm := hl.1
   have hfc : frameCall A.toCut S W.fsz = true := by
     simp only [callOkO, Bool.and_eq_true] at hok
@@ -619,16 +765,19 @@ theorem MCW.dispLeaf (hcbf : Q.cb + 16 ≤ W.fsz + 8) (hf16 : W.fsz % 16 = 0) (h
     unfold ptrOf
     rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, hdrWord hA hr1 hm hS1 (by omega), linEq_eval _ hptr, hGv]
   have hE := dispEntry_of hA hJ hpre.w.win hr0 hr1 hH hlim hk (At2H.leafFoot hA hm) hr hfs
-  have hcl : ∀ i < Q.cb, st1.data.dmem.get? (dataOf st1.data + BitVec.ofNat 64 i) =
+  have hcl : ∀ i < Q.cb, W.cp = false → st1.data.dmem.get? (dataOf st1.data + BitVec.ofNat 64 i) =
       m.dmem.get? (reg m .rdx + BitVec.ofNat 64 i) := by
-    intro i hi
+    intro i hi hwc
     have hcb : Q.cb ≠ 0 := by omega
-    have hcp : copyOk S.mem 0 8 2 0 Q.cb = true := hcopy.resolve_left hcb
-    have hx := hpre.clo (by omega)
-    have hr2 : A.rs[2]? = some (3, Q.cb) := by rw [hrs]; simp [MCW.rest, hcb]
+    have hcp' : copyOk S.mem 0 8 2 0 Q.cb = true := by
+      rcases hcopy with h | h
+      · exact absurd h hcb
+      · simpa [hwc] using h
+    have hx := hpre.clo (by omega) (by rw [← hcp]; exact hwc)
+    have hr2 : A.rs[2]? = some (3, Q.cb) := by rw [hrs]; simp [MCW.rest, hcb, hwc]
     have hb0 : (A.regions g)[0]? = some (g 17, W.fsz + 8) := by rw [Cut.regions_get, hr0]; rfl
     have hb2 : (A.regions g)[2]? = some (g 3, Q.cb) := by rw [Cut.regions_get, hr2]; rfl
-    have hc := Match.copy hm hcp hb0 (by omega) hb2 hi
+    have hc := Match.copy hm hcp' hb0 (by omega) hb2 hi
     have hst := At2H.keptOut hA hJ hpre.w hr0 hr1 hH hlimD (hpre.ro.map _ hx) (hpre.ro.nw _ hx) (hpre.ro.out _ hx)
       (hpre.ro.win _ hx) (hpre.ro.reg _ hx) i hi
     obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (hpre.ro.map _ hx i hi)
@@ -639,8 +788,23 @@ theorem MCW.dispLeaf (hcbf : Q.cb + 16 ≤ W.fsz + 8) (hf16 : W.fsz % 16 = 0) (h
     show some ((st.data.dmem.get? (g 3 + BitVec.ofNat 64 i)).getD 0) = _
     rw [g3, hst, hv]
     rfl
+  have hclo : if Q.cp = true then word st1.data.dmem (dataOf st1.data) = reg m .rdx else
+      ∀ i < Q.cb, st1.data.dmem.get? (dataOf st1.data + BitVec.ofNat 64 i) =
+        m.dmem.get? (reg m .rdx + BitVec.ofNat 64 i) := by
+    by_cases hq : Q.cp = true
+    · have hw : W.cp = true := hcp.trans hq
+      simp only [hq, ↓reduceIte]
+      have hl1 : linEq (loadSym S.mem 0 8 8) (.var 3) = true := by
+        rcases hcopy with h | h
+        · exact absurd (hcb8 hw) (by omega)
+        · simpa [hw] using h
+      have g3 : g 3 = reg m .rdx := hA.fixed.regs .rdx
+      rw [show dataOf st1.data = rspOf st1.data + BitVec.ofNat 64 8 from hdxv,
+        frameWord hA hr0 hm hr hS0 (by omega), linEq_eval _ hl1, ev_var, vars_envAt, g3]
+    · simp only [hq]
+      exact fun i hi => hcl i hi (by rw [hcp]; exact Bool.eq_false_iff.mpr hq)
   have hD : SD Q W.fsz (D + Q.S) m st1.data G :=
-    ⟨hE, hdxv, by unfold nOf nIn; rw [hn], hsiv, hcl,
+    ⟨hE, hdxv, by unfold nOf nIn; rw [hn], hsiv, hclo,
       by rw [show dataOf st1.data = rspOf st1.data + BitVec.ofNat 64 8 from hdxv, BitVec.add_assoc,
         ← BitVec.ofNat_add]; exact hGw, hbd⟩
   have h18' : ∀ d2, gCH σ0 [] [] A W.cD (relinE σ0 A.toCut W.cD.toCut S) (A.envAt k g st.data) d2 18 =
@@ -681,7 +845,7 @@ theorem MCW.zStep (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : M
     have hf' := hf
     simp only [MCW.dLeaf, Bool.and_eq_true, beq_iff_eq, and_assoc] at hf'
     obtain ⟨rfl, rfl, -⟩ := hf'
-    exact MCW.dispLeaf hF.cbf hF.f16 hpre hL hQ hd hX hA J1.nil (hF.rsZ hzt).1 (hF.rsZ hzt).2 hf
+    exact MCW.dispLeaf hF.cbf hF.f16 hF.cpq hF.cb8 hpre hL hQ hd hX hA J1.nil (hF.rsZ hzt).1 (hF.rsZ hzt).2 hf
       (G := BitVec.ofNat 64 W.al) (ev_lit _ _)
       (by rw [ev_lit]; apply BitVec.eq_of_toNat_eq; rw [show (reg m .rsi).toNat = nIn m from rfl, hn0]; rfl) h18
       (fun _ _ => .inl hn0) (fun _ => rfl)
@@ -701,7 +865,7 @@ theorem MCW.bStep (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : M
     Eventually (stepX) (fun st2 => ∃ J, J1 m J ∧ ∃ g, At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ J) W.cD
       (InvDL Q W.al m) g st2) st := by
   obtain ⟨h18, hn0, h19, hnw, hmap, hreg, hfr0, hRB⟩ := hA.p
-  have hes := hpre.nes
+  have hes := hpre.nes64 hF
   have hB0 := At2H.heapToOut hA hF.hrA (T := []) (e := MCW.blk Q.es) hF.hpA (x := g 19) (l := Q.es * nIn m) (by
     simp only [MCW.blk, ev_var, ev_bin, ev_lit, vars_envAt, ap_mul, h18, Prod.mk.injEq, true_and]
     unfold nIn at hes ⊢
@@ -719,7 +883,7 @@ theorem MCW.bStep (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : M
     have hf' := hf
     simp only [MCW.dLeaf, Bool.and_eq_true, beq_iff_eq, and_assoc] at hf'
     obtain ⟨rfl, rfl, -⟩ := hf'
-    exact MCW.dispLeaf hF.cbf hF.f16 hpre hL hQ hd hX hB (J1.bytes hfr0) hF.rsA rfl hf h19' h18' h18
+    exact MCW.dispLeaf hF.cbf hF.f16 hF.cpq hF.cb8 hpre hL hQ hd hX hB (J1.bytes hfr0) hF.rsA rfl hf h19' h18' h18
       (fun _ hk => .inr ⟨hnw, hmap.of_kept hk, hreg, hfr0⟩) (fun h => absurd h (by omega))
       (fun a ha => inOuter_bytesJ hnw ha) hRB hl (hfs1.trans hfs)
   | stuck i =>
@@ -793,10 +957,11 @@ theorem MCW.spec (hp : Placed W.code k) (hx : ExtFs) (hok : W.ok Q.es Q.cb Q.tas
     (hP : ∀ m, Pw m → MCPre W Q D m) (hQ : ∀ m, Pw m → Q.Ok W.fsz (D + Q.S) m)
     (hX : ∀ m, Pw m → ∀ d G, SD Q W.fsz (D + Q.S) m d G → X (Q.F m) d)
     (hmal : W.rust = false → Spec (Labels.label "malloc") MallocPre (Success MallocPost))
-    (hra : W.rust = true → Spec (Labels.label W.alloc) RustAlloc.Pre (NonNull RustAlloc.Post)) :
+    (hra : W.rust = true → Spec (Labels.label W.alloc) RustAlloc.Pre (NonNull RustAlloc.Post))
+    (hcp : W.cp = Q.cp := by rfl) :
     Spec (Host.addrOf k) Pw (MCPostL Q.es W.al W.fsz (D + Q.S) Q.R) :=
   fun m hw => have hpre := hP m hw
-  have hF := MCW.facts hok
+  have hF := MCW.facts hok hcp
   bindFs hx (MCW.entry hp hx hF hpre hmal hra) fun _ h hfs => h.elim
     (fun ⟨_, hA⟩ => (MCW.bStep hp hx hF hpre hL (hQ m hw) hd (hX m hw) hA hfs).bind
       fun _ ⟨_, hJ, _, hD⟩ => MCW.retStep hp hx hF hpre hL hJ hD)
@@ -818,12 +983,13 @@ theorem MCW.specI (hp : Placed W.code k) (hx : ExtFs) (hok : W.ok Q.es Q.cb Q.ta
     (hd : DispatchKit.DispatchSpecI D) {Pw : MachineData → Prop} (hP : ∀ m, Pw m → MCPreI W Q D m)
     (hQ : ∀ m, Pw m → Q.Ok W.fsz (D + Q.S) m)
     (hmal : W.rust = false → Spec (Labels.label "malloc") MallocPre (Success MallocPost))
-    (hra : W.rust = true → Spec (Labels.label W.alloc) RustAlloc.Pre (NonNull RustAlloc.Post)) :
+    (hra : W.rust = true → Spec (Labels.label W.alloc) RustAlloc.Pre (NonNull RustAlloc.Post))
+    (hcp : W.cp = Q.cp := by rfl) :
     Spec (Host.addrOf k) Pw (MCPostL Q.es W.al W.fsz (D + Q.S) Q.R) :=
   MCW.spec hp hx hok hL (DispSpecX.ofI hd) (fun m h => (hP m h).toPre) hQ
     (fun m h d G hD => inline_ofQ hL (hQ m h) (hP m h).toPre.w (hP m h).amb (hP m h).no (hP m h).io (hP m h).it hD
-      (MCW.facts hok).cbf (by omega))
-    hmal hra
+      (MCW.facts hok hcp).cbf (by omega))
+    hmal hra hcp
 
 end
 
@@ -843,18 +1009,18 @@ structure MCW.StdFam (W : MCW) (es cb : Nat) (task : Label) (D S : Nat) (ro : Ma
     (∀ j < es, d'.get? (a + BitVec.ofNat 64 j) = d.get? (a + BitVec.ofNat 64 j)) → R m i d a → R m i d' a
   hloc : ∀ d i (dd dd' : DataMem) a,
     (∀ j < es, dd'.get? (a + BitVec.ofNat 64 j) = dd.get? (a + BitVec.ofNat 64 j)) → Rd d i dd a → Rd d i dd' a
-  hT : ∀ m, MCPreI W (SlotsFam.std S es cb task ro Rd R) D m →
-    ∀ d G, SD (SlotsFam.std S es cb task ro Rd R) W.fsz (D + S) m d G → Tasks (slotsF S es cb (ro m) Rd) d
-  hRd : ∀ m, MCPreI W (SlotsFam.std S es cb task ro Rd R) D m →
-    ∀ d G, SD (SlotsFam.std S es cb task ro Rd R) W.fsz (D + S) m d G → ∀ i dd a, Rd d i dd a → R m i dd a
+  hT : ∀ m, MCPreI W (SlotsFam.std S es cb task ro Rd R W.cp) D m →
+    ∀ d G, SD (SlotsFam.std S es cb task ro Rd R W.cp) W.fsz (D + S) m d G → Tasks (slotsF S es cb (ro m) Rd) d
+  hRd : ∀ m, MCPreI W (SlotsFam.std S es cb task ro Rd R W.cp) D m →
+    ∀ d G, SD (SlotsFam.std S es cb task ro Rd R W.cp) W.fsz (D + S) m d G → ∀ i dd a, Rd d i dd a → R m i dd a
 
 /-- **A wrapper over a standard family, on one thread.** -/
 theorem MCW.specStdI (hp : Placed W.code k) (hx : ExtFs) (hok : W.ok es cb task = true)
     (hd : DispatchKit.DispatchSpecI D) (hF : W.StdFam es cb task D S ro Rd R)
     (hmal : W.rust = false → Spec (Labels.label "malloc") MallocPre (Success MallocPost))
     (hra : W.rust = true → Spec (Labels.label W.alloc) RustAlloc.Pre (NonNull RustAlloc.Post)) :
-    Spec (Host.addrOf k) (MCPreI W (SlotsFam.std S es cb task ro Rd R) D) (MCPostL es W.al W.fsz (D + S) R) :=
-  MCW.specI (Q := SlotsFam.std S es cb task ro Rd R) hp hx hok (SlotsFam.std_laws hF.hR) hd (fun _ h => h)
+    Spec (Host.addrOf k) (MCPreI W (SlotsFam.std S es cb task ro Rd R W.cp) D) (MCPostL es W.al W.fsz (D + S) R) :=
+  MCW.specI (Q := SlotsFam.std S es cb task ro Rd R W.cp) hp hx hok (SlotsFam.std_laws hF.hR) hd (fun _ h => h)
     (fun m h => SlotsFam.std_ok (hF.hT m h) hF.hloc (hF.hRd m h)) hmal hra
 
 end

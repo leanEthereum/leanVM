@@ -31,6 +31,8 @@ structure SlotsFam where
   task : Label
   ro : MachineData → List (BitVec 64 × Nat)
   R : MachineData → Nat → DataMem → BitVec 64 → Prop
+  /-- The closure is the caller's RDX itself (`cb = 8`: the data's first word), not `cb` bytes copied from RDX. -/
+  cp : Bool := false
 
 /-- **The family's shape**: its stack, its outputs the slots of the buffer word after the closure, items local to
 their slot. -/
@@ -54,7 +56,8 @@ structure SD [XHost] [AllocModel] (Q : SlotsFam) (fsz c : Nat) (m d : MachineDat
   data : dataOf d = rspOf d + 8#64
   n : nOf d = nIn m
   call : reg d .rsi = (Labels.label Q.task).toBitVec
-  clo : ∀ i < Q.cb, d.dmem.get? (dataOf d + BitVec.ofNat 64 i) = m.dmem.get? (reg m .rdx + BitVec.ofNat 64 i)
+  clo : if Q.cp = true then word d.dmem (dataOf d) = reg m .rdx else
+    ∀ i < Q.cb, d.dmem.get? (dataOf d + BitVec.ofNat 64 i) = m.dmem.get? (reg m .rdx + BitVec.ofNat 64 i)
   buf : word d.dmem (dataOf d + BitVec.ofNat 64 Q.cb) = G
   bf : BufE Q.es m d G
 
@@ -227,14 +230,14 @@ def slotsF (S es cb : Nat) (ro : List (BitVec 64 × Nat)) (Rd : MachineData → 
 
 /-- **A standard slots family**: `slotsF` at every entry, the wrapper's item `R`. -/
 def SlotsFam.std (S es cb : Nat) (task : Label) (ro : MachineData → List (BitVec 64 × Nat))
-    (Rd R : MachineData → Nat → DataMem → BitVec 64 → Prop) : SlotsFam :=
-  { F := fun m => slotsF S es cb (ro m) Rd, S := S, es := es, cb := cb, task := task, ro := ro, R := R }
+    (Rd R : MachineData → Nat → DataMem → BitVec 64 → Prop) (cp : Bool := false) : SlotsFam :=
+  { F := fun m => slotsF S es cb (ro m) Rd, S := S, es := es, cb := cb, task := task, ro := ro, R := R, cp := cp }
 
 omit [XHost] [AllocModel] in
 theorem SlotsFam.std_laws {S es cb : Nat} {task : Label} {ro : MachineData → List (BitVec 64 × Nat)}
-    {Rd R : MachineData → Nat → DataMem → BitVec 64 → Prop}
+    {Rd R : MachineData → Nat → DataMem → BitVec 64 → Prop} {cp : Bool}
     (hR : ∀ m i (d d' : DataMem) a, (∀ j < es, d'.get? (a + BitVec.ofNat 64 j) = d.get? (a + BitVec.ofNat 64 j)) →
-      R m i d a → R m i d' a) : (SlotsFam.std S es cb task ro Rd R).Laws :=
+      R m i d a → R m i d' a) : (SlotsFam.std S es cb task ro Rd R cp).Laws :=
   ⟨fun _ => rfl, fun _ _ _ _ _ => Iff.rfl, hR⟩
 
 omit [XHost] [AllocModel] in
@@ -248,12 +251,12 @@ theorem inOffS {B : BitVec 64} {a b n : Nat} (ha : a ≤ b) (hb : b < a + n) :
 /-- **A standard family's obligations** from the tasks' contracts (`hT`, the task's semantics) and its items: local to
 their slot (`hloc`), the wrapper's `R` (`hRd`, e.g. the tables read the same). -/
 theorem SlotsFam.std_ok {S es cb : Nat} {task : Label} {ro : MachineData → List (BitVec 64 × Nat)}
-    {Rd R : MachineData → Nat → DataMem → BitVec 64 → Prop}
-    (hT : ∀ d G, SD (SlotsFam.std S es cb task ro Rd R) fsz c m d G → Tasks (slotsF S es cb (ro m) Rd) d)
+    {Rd R : MachineData → Nat → DataMem → BitVec 64 → Prop} {cp : Bool}
+    (hT : ∀ d G, SD (SlotsFam.std S es cb task ro Rd R cp) fsz c m d G → Tasks (slotsF S es cb (ro m) Rd) d)
     (hloc : ∀ d i (dd dd' : DataMem) a,
       (∀ j < es, dd'.get? (a + BitVec.ofNat 64 j) = dd.get? (a + BitVec.ofNat 64 j)) → Rd d i dd a → Rd d i dd' a)
-    (hRd : ∀ d G, SD (SlotsFam.std S es cb task ro Rd R) fsz c m d G → ∀ i dd a, Rd d i dd a → R m i dd a) :
-    (SlotsFam.std S es cb task ro Rd R).Ok fsz c m where
+    (hRd : ∀ d G, SD (SlotsFam.std S es cb task ro Rd R cp) fsz c m d G → ∀ i dd a, Rd d i dd a → R m i dd a) :
+    (SlotsFam.std S es cb task ro Rd R cp).Ok fsz c m where
   ro _ _ _ _ h := h
   tasks := hT
   join d d' G hD hj i hi := by

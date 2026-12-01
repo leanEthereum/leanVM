@@ -32,8 +32,9 @@ def slotsT (S es cb : Nat) (ro : List (BitVec 64 × Nat)) (TQ : MachineData → 
 
 /-- The slots family of a task contract, the wrapper's item `R`. -/
 def SlotsFam.ofTask (S es cb : Nat) (task : Label) (ro : MachineData → List (BitVec 64 × Nat))
-    (TQ : MachineData → MachineData → Prop) (R : MachineData → Nat → DataMem → BitVec 64 → Prop) : SlotsFam :=
-  { F := fun m => slotsT S es cb (ro m) TQ, S := S, es := es, cb := cb, task := task, ro := ro, R := R }
+    (TQ : MachineData → MachineData → Prop) (R : MachineData → Nat → DataMem → BitVec 64 → Prop) (cp : Bool := false) :
+    SlotsFam :=
+  { F := fun m => slotsT S es cb (ro m) TQ, S := S, es := es, cb := cb, task := task, ro := ro, R := R, cp := cp }
 
 /-- Range `s..e`'s slots, from the buffer `G`. -/
 abbrev slotsAt (es : Nat) (G : BitVec 64) (s e : Nat) (p : BitVec 64) : Prop :=
@@ -43,7 +44,7 @@ abbrev slotsAt (es : Nat) (G : BitVec 64) (s e : Nat) (p : BitVec 64) : Prop :=
 data at RDI (the closure's `cb` bytes as at `m`'s RDX, the buffer `G` after them), the buffer's bytes not data
 memory at `m` nor the registry's, range `s..e`'s slots data memory, the read-only ranges `ro` as at `m`, the stack
 apart from the data, `ro` and the slots, the data apart from `ro` and the buffer. -/
-structure TaskEntry [AllocModel] (S es cb : Nat) (ro : List (BitVec 64 × Nat)) (m : MachineData) (s e : Nat)
+structure TaskEntry [AllocModel] (cp : Bool) (S es cb : Nat) (ro : List (BitVec 64 × Nat)) (m : MachineData) (s e : Nat)
     (G : BitVec 64) (m1 : MachineData) : Prop where
   lt : s < e
   le : e ≤ nIn m
@@ -54,7 +55,8 @@ structure TaskEntry [AllocModel] (S es cb : Nat) (ro : List (BitVec 64 × Nat)) 
   df : m1.df = false
   dMap : Mapped m1.dmem (reg m1 .rdi) (cb + 8)
   dNw : NoWrap (reg m1 .rdi) (cb + 8)
-  clo : ∀ i < cb, m1.dmem.get? (reg m1 .rdi + BitVec.ofNat 64 i) = m.dmem.get? (reg m .rdx + BitVec.ofNat 64 i)
+  clo : if cp = true then word m1.dmem (reg m1 .rdi) = reg m .rdx else
+    ∀ i < cb, m1.dmem.get? (reg m1 .rdi + BitVec.ofNat 64 i) = m.dmem.get? (reg m .rdx + BitVec.ofNat 64 i)
   buf : word m1.dmem (reg m1 .rdi + BitVec.ofNat 64 cb) = G
   bNw : NoWrap G (es * nIn m)
   bNone : ∀ p, InRange G (es * nIn m) p → m.dmem.get? p = none ∧ ¬ InRange base size p
@@ -67,23 +69,24 @@ structure TaskEntry [AllocModel] (S es cb : Nat) (ro : List (BitVec 64 × Nat)) 
 
 /-- **The wrapper caller's facts about its tasks**: the task's precondition `TP` at every task entry; its
 postcondition `TQ` writing only the range's slots and its stack, `Saved`, each slot's item `R`. -/
-structure TaskOk [AllocModel] (S es cb : Nat) (ro : List (BitVec 64 × Nat)) (TP : MachineData → Prop)
+structure TaskOk [AllocModel] (cp : Bool) (S es cb : Nat) (ro : List (BitVec 64 × Nat)) (TP : MachineData → Prop)
     (TQ : MachineData → MachineData → Prop) (R : MachineData → Nat → DataMem → BitVec 64 → Prop)
     (m : MachineData) : Prop where
-  pre : ∀ s e G m1, TaskEntry S es cb ro m s e G m1 → TP m1
-  post : ∀ s e G m1 m1', TaskEntry S es cb ro m s e G m1 → TQ m1 m1' →
+  pre : ∀ s e G m1, TaskEntry cp S es cb ro m s e G m1 → TP m1
+  post : ∀ s e G m1 m1', TaskEntry cp S es cb ro m s e G m1 → TQ m1 m1' →
     SameOutside m1.dmem m1'.dmem (fun p => slotsAt es G s e p ∨ InRange (stackWin S m1) S p) ∧ Saved m1 m1' ∧
       ∀ t, s ≤ t → t < e → R m t m1'.dmem (G + BitVec.ofNat 64 (es * t))
 
 section
-variable [XHost] [AllocModel] {S es cb fsz c : Nat} {task : Label} {ro : MachineData → List (BitVec 64 × Nat)}
+variable [XHost] [AllocModel] {cp : Bool} {S es cb fsz c : Nat} {task : Label}
+  {ro : MachineData → List (BitVec 64 × Nat)}
   {TP : MachineData → Prop} {TQ : MachineData → MachineData → Prop}
   {R : MachineData → Nat → DataMem → BitVec 64 → Prop} {m d m1 : MachineData} {G : BitVec 64} {s e : Nat}
 
 /-- **A task's entry is a `TaskEntry`**: from what `dispatch`'s entry knows (`SD`) and the task's `TaskIn`. -/
 theorem taskEntry_of (hW : MCWin fsz c m) (hro : ROk fsz c m (ro m)) (hf : cb + 16 ≤ fsz + 8)
-    (hD : SD (SlotsFam.ofTask S es cb task ro TQ R) fsz c m d G) (hs : s < e) (he : e ≤ nOf d)
-    (hi : TaskIn (slotsT S es cb (ro m) TQ) d s e m1) : TaskEntry S es cb (ro m) m s e G m1 := by
+    (hD : SD (SlotsFam.ofTask S es cb task ro TQ R cp) fsz c m d G) (hs : s < e) (he : e ≤ nOf d)
+    (hi : TaskIn (slotsT S es cb (ro m) TQ) d s e m1) : TaskEntry cp S es cb (ro m) m s e G m1 := by
   have hdi : reg m1 .rdi = dataOf d := hi.data
   have hda : dataOf d = rspOf d + BitVec.ofNat 64 8 := hD.data
   obtain ⟨fm, fn, fw⟩ := frame_at hW hD.ent (o := 8) (n := cb + 8) (by omega) (by omega)
@@ -101,9 +104,16 @@ theorem taskEntry_of (hW : MCWin fsz c m) (hro : ROk fsz c m (ro m)) (hf : cb + 
   · intro i hi'
     rw [hdi, hsh _ (DispatchKit.inRange_self fn hi')]
     exact fm i hi'
-  · intro i hi'
-    rw [hdi, hsh _ (DispatchKit.inRange_self fn (by omega))]
-    exact hD.clo i hi'
+  · have hclo : if cp = true then word d.dmem (dataOf d) = reg m .rdx else
+        ∀ i < cb, d.dmem.get? (dataOf d + BitVec.ofNat 64 i) = m.dmem.get? (reg m .rdx + BitVec.ofNat 64 i) := hD.clo
+    by_cases hcp : cp = true
+    · simp only [hcp, ↓reduceIte] at hclo ⊢
+      rw [hdi, ← hclo]
+      exact word_congr fun i hi' => hsh _ (DispatchKit.inRange_self fn (by omega))
+    · simp only [hcp] at hclo ⊢
+      intro i hi'
+      rw [hdi, hsh _ (DispatchKit.inRange_self fn (by omega))]
+      exact hclo i hi'
   · rw [hdi, ← hb]
     exact word_congr fun i hi' => hsh _ (inRange_off fn (by omega))
   · intro i hi'
@@ -134,10 +144,10 @@ theorem taskEntry_of (hW : MCWin fsz c m) (hro : ROk fsz c m (ro m)) (hf : cb + 
 
 /-- **A task family's obligations** from the task's program theorem and the caller's `TaskOk`. -/
 theorem SlotsFam.ofTask_ok (hW : MCWin fsz c m) (hro : ROk fsz c m (ro m)) (hf : cb + 16 ≤ fsz + 8)
-    (ht : Spec (Labels.label task) TP TQ) (hT : TaskOk S es cb (ro m) TP TQ R m)
+    (ht : Spec (Labels.label task) TP TQ) (hT : TaskOk cp S es cb (ro m) TP TQ R m)
     (hR : ∀ m i (d d' : DataMem) a, (∀ j < es, d'.get? (a + BitVec.ofNat 64 j) = d.get? (a + BitVec.ofNat 64 j)) →
       R m i d a → R m i d' a) :
-    (SlotsFam.ofTask S es cb task ro TQ R).Ok fsz c m where
+    (SlotsFam.ofTask S es cb task ro TQ R cp).Ok fsz c m where
   ro _ _ _ _ h := h
   tasks d G hD := by
     have hc : callOf d = Labels.label task := by
@@ -175,8 +185,8 @@ end
 structure MCPreT [XHost] [AllocModel] (W : MCW) (S es cb : Nat) (task : Label)
     (ro : MachineData → List (BitVec 64 × Nat)) (TP : MachineData → Prop) (TQ : MachineData → MachineData → Prop)
     (R : MachineData → Nat → DataMem → BitVec 64 → Prop) (D : Nat) (m : MachineData) : Prop where
-  toPre : MCPreI W (SlotsFam.ofTask S es cb task ro TQ R) D m
-  tasks : TaskOk S es cb (ro m) TP TQ R m
+  toPre : MCPreI W (SlotsFam.ofTask S es cb task ro TQ R W.cp) D m
+  tasks : TaskOk W.cp S es cb (ro m) TP TQ R m
 
 section
 variable [XHost] [AllocModel] {W : MCW} {k D S es cb : Nat} {task : Label}
@@ -192,9 +202,9 @@ theorem MCW.specT (hp : Placed W.code k) (hx : ExtFs) (hok : W.ok es cb task = t
     (hmal : W.rust = false → Spec (Labels.label "malloc") MallocPre (Success MallocPost))
     (hra : W.rust = true → Spec (Labels.label W.alloc) RustAlloc.Pre (NonNull RustAlloc.Post)) :
     Spec (Host.addrOf k) (MCPreT W S es cb task ro TP TQ R D) (MCPostL es W.al W.fsz (D + S) R) :=
-  MCW.specI (Q := SlotsFam.ofTask S es cb task ro TQ R) hp hx hok ⟨fun _ => rfl, fun _ _ _ _ _ => Iff.rfl, hR⟩ hd
-    (fun _ h => h.toPre) (fun _ h => SlotsFam.ofTask_ok h.toPre.toPre.w h.toPre.toPre.ro
-      (MCW.facts (Q := SlotsFam.ofTask S es cb task ro TQ R) hok).cbf ht h.tasks hR) hmal hra
+  MCW.specI (Q := SlotsFam.ofTask S es cb task ro TQ R W.cp) hp hx hok ⟨fun _ => rfl, fun _ _ _ _ _ => Iff.rfl, hR⟩
+    hd (fun _ h => h.toPre) (fun _ h => SlotsFam.ofTask_ok h.toPre.toPre.w h.toPre.toPre.ro
+      (MCW.facts (Q := SlotsFam.ofTask S es cb task ro TQ R W.cp) hok).cbf ht h.tasks hR) hmal hra
 
 end
 
