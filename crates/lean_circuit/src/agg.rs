@@ -258,6 +258,41 @@ fn prove_universal_node(
     })
 }
 
+fn prepare_rec_pair(
+    key: &UniversalKey,
+    a: OwnedRecNode,
+    b: OwnedRecNode,
+) -> Result<(OwnedRecNode, OwnedRecNode), AggregateError> {
+    let rec1_rate = key.profile.rec1_rate;
+    if b.log_inv_rate == rec1_rate {
+        return Ok((a, b));
+    }
+    if a.log_inv_rate == rec1_rate {
+        return Ok((b, a));
+    }
+    let da_pick = if b.claims.da_commitment.is_some() {
+        DaPick::Rec0
+    } else {
+        DaPick::None
+    };
+    let wrapped_b = prove_universal_node(
+        key,
+        &UniversalNodeInput {
+            rec0: Some(b.as_input()),
+            rec1: None,
+            xmss_leaf: None,
+            sphincs_leaf: None,
+            da_leaf: None,
+            parent_xmss: &b.xmss_lanes,
+            parent_sphincs: &b.sphincs_lanes,
+            da_pick,
+        },
+        b.claims.clone(),
+        rec1_rate,
+    )?;
+    Ok((a, wrapped_b))
+}
+
 fn merge_claims(a: &AggregateClaims, b: &AggregateClaims, da_commitment: Option<[u8; 32]>) -> AggregateClaims {
     let mut xmss: BTreeSet<LeanXmssClaim> = a.lean_xmss.iter().cloned().collect();
     xmss.extend(b.lean_xmss.iter().cloned());
@@ -304,7 +339,7 @@ pub fn aggregate(
         let Some(rate) = child_rate_of(&c_proof.proof) else {
             return Err(AggregateError::InvalidChild);
         };
-        let defer = DeferredWiringClaim::recompute(&key.reg_stack, &key.circuit, c_proof.w_point.clone());
+        let defer = key.recompute_defer(c_proof.w_point.clone());
         rec_nodes.push(OwnedRecNode {
             claims: c_claims.clone(),
             xmss_lanes: xmss_claims_to_lanes(&c_claims.lean_xmss),
@@ -388,6 +423,7 @@ pub fn aggregate(
 
     let _guard = PROVING.lock().unwrap_or_else(|e| e.into_inner());
     let leaf_rate = key.profile.leaf_rate;
+    let rec1_rate = key.profile.rec1_rate;
 
     // 1] Prove fixed-key XMSS leaf chunks.
     let mut xmss_leaves: Vec<(Vec<LeanXmssClaim>, Vec<[u64; CLAIM_LANES]>, Proof)> = Vec::new();
@@ -476,7 +512,7 @@ pub fn aggregate(
                 lean_sphincs: Vec::new(),
                 da_commitment: None,
             },
-            leaf_rate,
+            rec1_rate,
         )?;
         rec_nodes.push(node);
     }
@@ -509,7 +545,7 @@ pub fn aggregate(
                 lean_sphincs: claims_set,
                 da_commitment: None,
             },
-            leaf_rate,
+            rec1_rate,
         )?;
         rec_nodes.push(node);
     }
@@ -530,10 +566,24 @@ pub fn aggregate(
         OutputClaims::Only(d) => Some(d.lean_sphincs.iter().cloned().collect()),
     };
     while rec_nodes.len() > 2 {
-        let mut next_round = Vec::with_capacity(rec_nodes.len().div_ceil(2));
-        let mut iter = rec_nodes.into_iter();
-        while let Some(a) = iter.next() {
-            if let Some(b_node) = iter.next() {
+        // Pair non-`rec1_rate` children with `rec1_rate` children when possible to avoid extra re-wraps.
+        let (mut at_rec1, mut other): (Vec<_>, Vec<_>) =
+            rec_nodes.into_iter().partition(|n| n.log_inv_rate == rec1_rate);
+        let mut pairs = Vec::with_capacity((at_rec1.len() + other.len()).div_ceil(2));
+        while !other.is_empty() && !at_rec1.is_empty() {
+            pairs.push((other.pop().unwrap(), Some(at_rec1.pop().unwrap())));
+        }
+        let mut rem = at_rec1;
+        rem.extend(other);
+        let mut rem_iter = rem.into_iter();
+        while let Some(a) = rem_iter.next() {
+            pairs.push((a, rem_iter.next()));
+        }
+
+        let mut next_round = Vec::with_capacity(pairs.len());
+        for (a, b_opt) in pairs {
+            if let Some(b_node) = b_opt {
+                let (a, b_node) = prepare_rec_pair(key, a, b_node)?;
                 let (da_pick, da_comm) = if wanted_da.is_some() && a.claims.da_commitment == wanted_da {
                     (DaPick::Rec0, a.claims.da_commitment)
                 } else if wanted_da.is_some() && b_node.claims.da_commitment == wanted_da {
@@ -567,7 +617,7 @@ pub fn aggregate(
                         da_pick,
                     },
                     merged,
-                    leaf_rate,
+                    rec1_rate,
                 )?;
                 next_round.push(folded);
             } else {
@@ -578,6 +628,13 @@ pub fn aggregate(
     }
 
     // 6] Prove the root `R` node at the caller's requested `log_inv_rate`.
+    if rec_nodes.len() == 2 {
+        let b_node = rec_nodes.pop().unwrap();
+        let a_node = rec_nodes.pop().unwrap();
+        let (a_node, b_node) = prepare_rec_pair(key, a_node, b_node)?;
+        rec_nodes.push(a_node);
+        rec_nodes.push(b_node);
+    }
     let rec0 = rec_nodes.first().map(OwnedRecNode::as_input);
     let rec1 = rec_nodes.get(1).map(OwnedRecNode::as_input);
     let da_pick = match out_claims.da_commitment {

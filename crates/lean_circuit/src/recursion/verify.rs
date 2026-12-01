@@ -847,21 +847,16 @@ fn evaluate_basis(b: &mut Builder, claims: &[StackWeight], scales: &[Var], x: &[
     total
 }
 
-/// WHIR, the stacked commitment's opening, its terminal weight `evaluate_basis`.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the opening's inputs, as the native verifier takes them"
-)]
-fn verify_whir(
+/// Core WHIR verifier returning `(rotated_terminal_point, glued_weight, folded_at_tail, claim)` without evaluating
+/// `evaluate_basis` or asserting the final terminal, allowing multi-rate callers to share a single `evaluate_basis`.
+fn verify_whir_core(
     b: &mut Builder,
     tx: &mut Transcript,
     log_n: usize,
     log_inv_rate: usize,
     target: Var,
     root: [Var; 2],
-    claims: &[StackWeight],
-    scales: &[Var],
-) {
+) -> (Vec<Var>, Var, Var, Var) {
     let config = derive_config(log_n, log_inv_rate).expect("a child's opening shape");
     let levels = config.folds.len();
     let mut claim = target;
@@ -920,14 +915,13 @@ fn verify_whir(
             let point = [&alphas[..], &tail[..]].concat();
             let lane_folds = config.folds[0];
             let rotated = [&point[lane_folds..], &point[..lane_folds]].concat();
-            b.scope("stacked claims");
-            let mut weight = evaluate_basis(b, claims, scales, &rotated);
             b.scope("whir glued");
+            let mut glued_weight = Var::zero();
             for g in &glued {
                 match g {
                     Glued::Ood { scalar, start, z } => {
                         let w = eq_eval(b, z, &point[*start..]);
-                        weight = b.mul_add(scalar, &w, &weight);
+                        glued_weight = b.mul_add(scalar, &w, &glued_weight);
                     }
                     Glued::Queries {
                         scalar,
@@ -946,14 +940,12 @@ fn verify_whir(
                             }
                             sum += &prod;
                         }
-                        weight = b.mul_add(scalar, &sum, &weight);
+                        glued_weight = b.mul_add(scalar, &sum, &glued_weight);
                     }
                 }
             }
             let at = ml_eval(b, &folded[..1 << mu], &tail);
-            let terminal = b.mul(&weight, &at);
-            tx.assert_eq(b, &terminal, &claim, "the WHIR terminal");
-            return;
+            return (rotated, glued_weight, at, claim);
         }
         let halves = tx.next_scalars(b, 2);
         let high = tx.next_scalars(b, fold_count);
@@ -993,6 +985,28 @@ fn verify_whir(
         root = [halves[0].clone(), halves[1].clone()];
     }
     unreachable!("the opening ends at its final level");
+}
+
+/// WHIR, the stacked commitment's opening, its terminal weight `evaluate_basis`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the opening's inputs, as the native verifier takes them"
+)]
+fn verify_whir(
+    b: &mut Builder,
+    tx: &mut Transcript,
+    log_n: usize,
+    log_inv_rate: usize,
+    target: Var,
+    root: [Var; 2],
+    claims: &[StackWeight],
+    scales: &[Var],
+) {
+    let (rotated, glued_weight, at, claim) = verify_whir_core(b, tx, log_n, log_inv_rate, target, root);
+    b.scope("stacked claims");
+    let basis = evaluate_basis(b, claims, scales, &rotated);
+    let terminal = b.mul(&(basis + glued_weight), &at);
+    tx.assert_eq(b, &terminal, &claim, "the WHIR terminal");
 }
 
 /// The value of a degree-two polynomial of a table's columns at their evaluations, products shared.
@@ -1127,6 +1141,10 @@ pub fn verify_child_any_rate(
 
     let (fresh, root, target, claims, scales) = verify_pre_whir(b, circuit, &layout, &mut tx, public);
     let forked = tx.fork_cap_for_rates(b);
+    let mut mux_rotated = vec![Var::zero(); layout.stack_log];
+    let mut mux_glued = Var::zero();
+    let mut mux_at = Var::zero();
+    let mut mux_claim = Var::zero();
     for (idx, prev_call) in forked.into_iter().enumerate() {
         let rate_num = idx + 1;
         let mut dummy = ShapeSource;
@@ -1136,19 +1154,47 @@ pub fn verify_child_any_rate(
             &mut dummy
         };
         let mut branch_tx = Transcript::resume(branch_source, prev_call, Some(r_sel[idx].clone()));
-        verify_whir(
+        let (rotated, glued_weight, at, claim) = verify_whir_core(
             b,
             &mut branch_tx,
             layout.stack_log,
             rate_num,
             target.clone(),
             root.clone(),
-            &claims,
-            &scales,
         );
         branch_tx.finish(b);
+        for (dst, coord) in mux_rotated.iter_mut().zip(&rotated) {
+            *dst = b.mul_add(&r_sel[idx], coord, dst);
+        }
+        mux_glued = b.mul_add(&r_sel[idx], &glued_weight, &mux_glued);
+        mux_at = b.mul_add(&r_sel[idx], &at, &mux_at);
+        mux_claim = b.mul_add(&r_sel[idx], &claim, &mux_claim);
     }
+    b.scope("stacked claims");
+    let basis = evaluate_basis(b, &claims, &scales, &mux_rotated);
+    let terminal = b.mul(&(basis + mux_glued), &mux_at);
+    b.assert_eq_if(&active, &terminal, &mux_claim, "the WHIR terminal");
     fresh
+}
+
+/// Verify a child proof of `circuit` at a single fixed `log_inv_rate`, gated by boolean wire `active`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "matches verify_child_any_rate without the rate-branching overhead"
+)]
+pub fn verify_child_fixed_rate(
+    b: &mut Builder,
+    circuit: &Circuit,
+    iv: [Var; 2],
+    pi: [Var; 2],
+    public: [Var; 4],
+    active: Var,
+    log_inv_rate: usize,
+    source: &mut dyn Source,
+) -> FreshRegistered {
+    let mut tx = Transcript::from_wires(b, source, iv, pi);
+    tx.set_active(active);
+    verify_child_with_tx(b, circuit, log_inv_rate, &mut tx, public)
 }
 
 /// Everything in `verify_child` after reading the rate and before `verify_whir` (100% rate-independent).

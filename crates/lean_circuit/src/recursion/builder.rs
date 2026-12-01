@@ -772,14 +772,9 @@ impl Builder {
         c.full = true;
     }
 
-    /// Pad arithmetic/hint/dup table counts up to `targets` (used by the fixed-point solver for universal `R`) and
-    /// finish building all tables and witnesses.
-    pub fn finish_padded(
-        mut self,
-        extra: Vec<(Table, TableWitness)>,
-        targets: &[(Kind, usize)],
-    ) -> (Vec<Table>, usize, CircuitWitness, Profile, Vec<(Kind, usize)>) {
-        // Reserve one zero wire for arithmetic padding and one unread zero wire whose sink `DUP` row can be chained.
+    fn pad_and_resolve(&mut self, targets: &[(Kind, usize)]) -> Vec<(Kind, usize)> {
+        // Reserve one zero wire for padding arithmetic rows and one unused zero wire whose sink `DUP` row can be
+        // extended into a chain if `Dup` needs padding rows.
         let pad_zero = self.hint(ZERO);
         let pad_dup_seed = self.hint(ZERO);
         let pad_dup_wire = pad_dup_seed.as_wire().expect("hint produces a wire");
@@ -794,7 +789,7 @@ impl Builder {
 
         for kind in [Kind::Mul, Kind::Sqr, Kind::MulZ, Kind::Lin, Kind::LinZ, Kind::Hint] {
             if let Some(target) = target_of(kind) {
-                let cur = current_of(&self, kind);
+                let cur = current_of(self, kind);
                 for _ in cur..target {
                     match kind {
                         Kind::Mul => {
@@ -845,14 +840,74 @@ impl Builder {
             }
         }
 
-        let counts: Vec<(Kind, usize)> = self
-            .kinds
+        self.kinds
             .iter()
             .zip(&self.recs)
             .map(|(&kind, rec)| (kind, rec.rows as usize))
-            .collect();
+            .collect()
+    }
+
+    /// Like [`Self::finish`], but pads each recorded arithmetic/wiring table kind up to `targets` so that a fixed-point
+    /// recursion circuit produces the exact same table shapes across different witness runs.
+    ///
+    /// Returns `(tables, keccak_idx, witness, profile, row_counts)`.
+    pub fn finish_padded(
+        mut self,
+        extra: Vec<(Table, TableWitness)>,
+        targets: &[(Kind, usize)],
+    ) -> (Vec<Table>, usize, CircuitWitness, Profile, Vec<(Kind, usize)>) {
+        let counts = self.pad_and_resolve(targets);
         let (tables, keccak, witness, profile) = self.finish_resolved(extra);
         (tables, keccak, witness, profile, counts)
+    }
+
+    /// Fast witness-only counterpart to [`Self::finish_padded`]: skips rebuilding `Table`s and `Structure::registered`
+    /// columns, populating only the committed columns of `circuit` directly.
+    pub fn finish_padded_witness_only(
+        mut self,
+        extra_witnesses: Vec<TableWitness>,
+        targets: &[(Kind, usize)],
+        circuit: &verifier::circuit::Circuit,
+    ) -> CircuitWitness {
+        let _ = self.pad_and_resolve(targets);
+        let mut witnesses = Vec::with_capacity(circuit.tables.len());
+        let mut t_idx = 0usize;
+        for (k, kind) in self.kinds.iter().enumerate() {
+            let rec = &self.recs[k];
+            if rec.rows == 0 {
+                continue;
+            }
+            let (n_committed, _) = kind.widths();
+            let parts = pieces(rec.rows as usize);
+            for &(start, len, _) in &parts {
+                let table = &circuit.tables[t_idx];
+                t_idx += 1;
+                debug_assert_eq!(table.rows as usize, len);
+                let mut columns: Vec<Vec<u64>> = vec![Vec::new(); table.columns.len()];
+                for (c, column) in columns.iter_mut().enumerate().take(n_committed) {
+                    let mut vals = Vec::with_capacity(len);
+                    for row in start..start + len {
+                        vals.push(rec.committed[row * n_committed + c]);
+                    }
+                    *column = vals;
+                }
+                witnesses.push(TableWitness { columns });
+            }
+        }
+        witnesses.extend(extra_witnesses);
+        let keccak_table = &circuit.tables[circuit.keccak.table];
+        let mut keccak_witness = TableWitness::zeros(keccak_table);
+        for (row, call) in self.calls.iter().enumerate() {
+            keccak_witness.columns[crate::KECCAK_REQ][row] = call.req;
+            keccak_witness.columns[crate::KECCAK_WIDE][row] = u64::from(call.wide);
+            keccak_witness.columns[crate::KECCAK_FULL][row] = u64::from(call.full);
+        }
+        witnesses.push(keccak_witness);
+        debug_assert_eq!(witnesses.len(), circuit.tables.len());
+        CircuitWitness {
+            tables: witnesses,
+            keccak: self.calls,
+        }
     }
 
     /// Append a call made by a gadget that fills a table of its own.

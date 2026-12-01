@@ -25,13 +25,13 @@ use super::builder::{Builder, Call, ONE, Var, ZERO};
 use super::claim_pool::{ClaimBlock, ClaimPoolChannels, ClaimStreamSpec, blocks_for_claims, plan_emissions};
 use super::deferred::{
     CarriedWiringInput, CarriedWiringVars, DeferredWiringClaim, FreshWiringInput, FreshWiringVars, digest_to_scalars,
-    prove_deferred_batch, verify_deferred_batch,
+    evaluate_w_parallel, prove_deferred_batch_with_w, verify_deferred_batch,
 };
 use super::tables::{
     Kind, SB_DIGEST, SB_DONE_CH, SB_EMIT, SB_EMIT_ID, SB_IS_PARENT, SB_PUSH, SB_SCHEME, SB_START_CH, SB_STREAM,
 };
 use super::transcript::{ProofSource, ShapeSource, Source, StreamSource, Transcript, digest_of_call, hash_leaf};
-use super::verify::{FreshRegistered, verify_child_any_rate, verify_child_with_tx};
+use super::verify::{FreshRegistered, verify_child_any_rate, verify_child_fixed_rate, verify_child_with_tx};
 use crate::programs::common::{CLAIM_LANES, empty_list_digest, statement_seed};
 use crate::programs::da::FixedDaCircuit;
 use crate::programs::sphincs::SphincsCircuit;
@@ -57,6 +57,10 @@ pub struct UniversalProfile {
     pub claim_cap_blocks: usize,
     /// PCS `log_inv_rate` used for internal leaf proofs (`xmss_leaf`, `sphincs_leaf`, `da_leaf`).
     pub leaf_rate: usize,
+    /// Fixed PCS `log_inv_rate` verified by `R`'s second recursive child slot (`rec1`).
+    ///
+    /// `rec0` verifies any rate in `MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE`, while `rec1` verifies this single fixed rate.
+    pub rec1_rate: usize,
 }
 
 impl Default for UniversalProfile {
@@ -65,7 +69,8 @@ impl Default for UniversalProfile {
             xmss_cap: 16,
             sphincs_cap: 4,
             claim_cap_blocks: 256,
-            leaf_rate: 1,
+            leaf_rate: 3,
+            rec1_rate: 2,
         }
     }
 }
@@ -117,6 +122,14 @@ pub struct UniversalKey {
     pub iv: Digest,
     /// Stacked registered structure layout of `R` (`W`).
     pub reg_stack: RegisteredStack,
+    /// Materialized base-field evaluation table of `W` (`2^reg_stack.vars` entries), cached across proofs.
+    w_base: Vec<K>,
+    /// Cached `ClaimBlock` column handles for witness-only runs.
+    claim_block: ClaimBlock,
+    /// Index of `ClaimBlock` in `circuit.tables`.
+    cb_table_idx: usize,
+    /// Index of `PublicPull` in `circuit.tables`.
+    pub_table_idx: usize,
     /// Converged per-`Kind` row targets guaranteeing identical skeleton across every run.
     targets: Vec<(Kind, usize)>,
 }
@@ -373,9 +386,19 @@ fn build_public_pull(
     (table, w, pi)
 }
 
+/// Cached metadata from a converged [`UniversalKey`] used to skip rebuilding `Circuit` / `Table` / `W` on witness runs.
+struct KeyCache<'a> {
+    reg_stack: &'a RegisteredStack,
+    w_base: &'a [K],
+    claim_block: &'a ClaimBlock,
+    cb_table_idx: usize,
+    pub_table_idx: usize,
+}
+
 /// Output of one build pass of `R`.
 struct BuiltR {
-    circuit: Circuit,
+    circuit: Option<Circuit>,
+    claim_block: Option<ClaimBlock>,
     witness: CircuitWitness,
     public_input: [u8; 32],
     deferred: DeferredWiringClaim,
@@ -383,7 +406,8 @@ struct BuiltR {
     failures: Vec<String>,
 }
 
-/// Core builder for both fixed-point key generation (`input == None`) and real witness generation (`input == Some`).
+/// Core builder for both fixed-point key generation (`input == None`, `key_cache == None`) and fast witness generation
+/// (`input == Some`, `key_cache == Some`).
 fn build_r_instance(
     profile: UniversalProfile,
     leaves: &UniversalLeaves,
@@ -391,15 +415,39 @@ fn build_r_instance(
     targets: &[(Kind, usize)],
     iv_words: [u64; 4],
     input: Option<&UniversalNodeInput>,
+    key_cache: Option<&KeyCache<'_>>,
 ) -> BuiltR {
-    let reg_stack = RegisteredStack::of_circuit(r_skeleton);
+    let owned_reg_stack;
+    let reg_stack: &RegisteredStack = if let Some(cache) = key_cache {
+        cache.reg_stack
+    } else {
+        owned_reg_stack = RegisteredStack::of_circuit(r_skeleton);
+        &owned_reg_stack
+    };
     let k_reg = reg_stack.vars;
     let mut b = Builder::new();
     let cp = ClaimPoolChannels::new(&mut b.channels);
     let stream_ids: [K; NUM_STREAMS] = std::array::from_fn(|i| gpow(100 + i as u64));
 
-    // 1] Allocate and fill the fixed-capacity `ClaimBlock` table.
-    let (cb_table, cb) = ClaimBlock::build(profile.claim_cap_blocks, cp, &b.shared.keccak, &mut b.requests);
+    // 1] Allocate (key build) or reuse (witness build) the fixed-capacity `ClaimBlock` table.
+    let (cb_table_opt, cb_owned_opt) = if let Some(cache) = key_cache {
+        let req_base = b.requests.take(profile.claim_cap_blocks as u64);
+        debug_assert_eq!(req_base, cache.claim_block.req_base);
+        debug_assert_eq!(cp.start, cache.claim_block.channels.start);
+        debug_assert_eq!(cp.carry, cache.claim_block.channels.carry);
+        debug_assert_eq!(cp.done, cache.claim_block.channels.done);
+        debug_assert_eq!(cp.pool, cache.claim_block.channels.pool);
+        (None, None)
+    } else {
+        let (cb_table, cb) = ClaimBlock::build(profile.claim_cap_blocks, cp, &b.shared.keccak, &mut b.requests);
+        (Some(cb_table), Some(cb))
+    };
+    let cb_ref: &ClaimBlock = key_cache
+        .map(|c| c.claim_block)
+        .unwrap_or_else(|| cb_owned_opt.as_ref().expect("key build creates ClaimBlock"));
+    let cb_table_ref: &Table = key_cache
+        .map(|c| &r_skeleton.tables[c.cb_table_idx])
+        .unwrap_or_else(|| cb_table_opt.as_ref().expect("key build creates ClaimBlock table"));
 
     let empty_claims: &[[u64; CLAIM_LANES]] = &[];
     let (cb_w, cb_calls, stream_digests) = if let Some(inp) = input {
@@ -489,7 +537,7 @@ fn build_r_instance(
                 emit: &[],
             },
         ];
-        cb.fill(&cb_table, &streams)
+        cb_ref.fill(cb_table_ref, &streams)
     } else {
         let streams: Vec<ClaimStreamSpec> = (0..NUM_STREAMS)
             .map(|i| ClaimStreamSpec {
@@ -501,7 +549,7 @@ fn build_r_instance(
                 emit: &[],
             })
             .collect();
-        cb.fill(&cb_table, &streams)
+        cb_ref.fill(cb_table_ref, &streams)
     };
 
     // 2] Witness slot active flags and parent's own IV wire.
@@ -568,7 +616,7 @@ fn build_r_instance(
         b.mul_add(&pick_da, &leaf_da[l], &t1)
     });
 
-    // 5] Verify the two recursive `R` children (supporting rates 1..=4, with deferred wiring).
+    // 5] Verify the two recursive `R` children: `rec0` accepts any rate `1..=4`, `rec1` verifies `profile.rec1_rate`.
     let mut fresh_vars = Vec::with_capacity(2);
     let mut carried_vars = Vec::with_capacity(2);
     let mut fresh_inputs = Vec::with_capacity(2);
@@ -578,6 +626,7 @@ fn build_r_instance(
     let rec_specs = [
         (
             "rec0",
+            true,
             input.and_then(|i| i.rec0.as_ref()),
             &act_r0,
             &r0_xmss,
@@ -586,6 +635,7 @@ fn build_r_instance(
         ),
         (
             "rec1",
+            false,
             input.and_then(|i| i.rec1.as_ref()),
             &act_r1,
             &r1_xmss,
@@ -593,7 +643,7 @@ fn build_r_instance(
             &r1_da,
         ),
     ];
-    for (slot_name, rec_opt, act, cx, cs, cda) in rec_specs {
+    for (slot_name, any_rate, rec_opt, act, cx, cs, cda) in rec_specs {
         let carried_point: Vec<Var> = (0..k_reg)
             .map(|j| {
                 let v = rec_opt.map_or(ZERO, |c| c.carried_defer.point[j]);
@@ -616,8 +666,8 @@ fn build_r_instance(
             child_pi_lanes[2].clone() + child_pi_lanes[3].scale(Y),
         ];
 
-        let fresh: FreshRegistered = match rec_opt {
-            Some(c) => {
+        let fresh: FreshRegistered = match (any_rate, rec_opt) {
+            (true, Some(c)) => {
                 let mut proof_source = ProofSource::new(c.proof);
                 let fresh = verify_child_any_rate(
                     &mut b,
@@ -634,7 +684,7 @@ fn build_r_instance(
                 }
                 fresh
             }
-            None => {
+            (true, None) => {
                 let mut shape_source = ShapeSource;
                 verify_child_any_rate(
                     &mut b,
@@ -644,6 +694,41 @@ fn build_r_instance(
                     child_pi_lanes,
                     act.clone(),
                     None,
+                    &mut shape_source,
+                )
+            }
+            (false, Some(c)) => {
+                assert_eq!(
+                    c.log_inv_rate, profile.rec1_rate,
+                    "rec1 child rate {} must match profile.rec1_rate {}",
+                    c.log_inv_rate, profile.rec1_rate
+                );
+                let mut proof_source = ProofSource::new(c.proof);
+                let fresh = verify_child_fixed_rate(
+                    &mut b,
+                    r_skeleton,
+                    parent_iv_e.clone(),
+                    child_pi_e,
+                    child_pi_lanes,
+                    act.clone(),
+                    profile.rec1_rate,
+                    &mut proof_source,
+                );
+                if !proof_source.framed() {
+                    framing_failures.push(format!("{slot_name} proof framing mismatch"));
+                }
+                fresh
+            }
+            (false, None) => {
+                let mut shape_source = ShapeSource;
+                verify_child_fixed_rate(
+                    &mut b,
+                    r_skeleton,
+                    parent_iv_e.clone(),
+                    child_pi_e,
+                    child_pi_lanes,
+                    act.clone(),
+                    profile.rec1_rate,
                     &mut shape_source,
                 )
             }
@@ -747,14 +832,26 @@ fn build_r_instance(
 
     // 7] Batch all recursive deferred wiring claims over `W = RegisteredStack(r_skeleton)`.
     let (batch_point, batch_val, reduced_defer) = if input.is_some() {
-        let (stream, reduced) = prove_deferred_batch(&reg_stack, r_skeleton, &fresh_inputs, &carried_inputs);
+        let (stream, reduced) = if let Some(cache) = key_cache {
+            prove_deferred_batch_with_w(reg_stack, cache.w_base, &fresh_inputs, &carried_inputs)
+        } else {
+            let w_base = reg_stack.materialize(r_skeleton);
+            prove_deferred_batch_with_w(reg_stack, &w_base, &fresh_inputs, &carried_inputs)
+        };
         let mut d_source = StreamSource::new(&stream);
-        let (pts, w_star) = verify_deferred_batch(&mut b, &reg_stack, &fresh_vars, &carried_vars, &mut d_source);
+        let (pts, w_star) = verify_deferred_batch(&mut b, reg_stack, &fresh_vars, &carried_vars, &mut d_source);
         (pts, w_star, reduced)
     } else {
         let mut d_shape = ShapeSource;
-        let (pts, w_star) = verify_deferred_batch(&mut b, &reg_stack, &fresh_vars, &carried_vars, &mut d_shape);
-        (pts, w_star, DeferredWiringClaim::leaf(&reg_stack, r_skeleton))
+        let (pts, w_star) = verify_deferred_batch(&mut b, reg_stack, &fresh_vars, &carried_vars, &mut d_shape);
+        (
+            pts,
+            w_star,
+            DeferredWiringClaim {
+                point: vec![ZERO; k_reg],
+                value: ZERO,
+            },
+        )
     };
 
     // 8] Hash parent's own statement and bind it to the public tuple via `PublicPull`.
@@ -767,7 +864,6 @@ fn build_r_instance(
     parent_e_scalars.push(batch_val);
     let parent_call = hash_statement_call(&mut b, &parent_k_lanes, &parent_e_scalars);
     b.read_wide(&parent_call);
-    let (pub_table, pub_w, public_input) = build_public_pull(&b.shared, &parent_call);
 
     // 9] Append `ClaimBlock`'s Keccak calls and finish with fixed row padding.
     let mut failures = b.failures().to_vec();
@@ -775,29 +871,54 @@ fn build_r_instance(
     for call in cb_calls {
         b.record_call(call);
     }
-    let shared = b.shared;
-    let extra = vec![(cb_table, cb_w), (pub_table, pub_w)];
-    let (tables, keccak, witness, _profile, counts) = b.finish_padded(extra, targets);
-    let circuit = Circuit {
-        name: format!(
-            "universal recursion (xmss={}, sphincs={}, claims={})",
-            profile.xmss_cap, profile.sphincs_cap, profile.claim_cap_blocks
-        ),
-        tables,
-        keccak: KeccakSpec {
-            table: keccak,
-            channels: shared.keccak,
-        },
-        public_channel: shared.public,
-    };
 
-    BuiltR {
-        circuit,
-        witness,
-        public_input,
-        deferred: reduced_defer,
-        counts,
-        failures,
+    if let Some(cache) = key_cache {
+        let pub_table = &r_skeleton.tables[cache.pub_table_idx];
+        let mut pub_w = TableWitness::zeros(pub_table);
+        for l in 0..16 {
+            pub_w.columns[l][0] = parent_call.output[l];
+        }
+        let mut public_input = [0u8; 32];
+        for l in 0..4 {
+            public_input[l * 8..(l + 1) * 8].copy_from_slice(&parent_call.output[l].to_le_bytes());
+        }
+        let witness = b.finish_padded_witness_only(vec![cb_w, pub_w], targets, r_skeleton);
+        BuiltR {
+            circuit: None,
+            claim_block: None,
+            witness,
+            public_input,
+            deferred: reduced_defer,
+            counts: Vec::new(),
+            failures,
+        }
+    } else {
+        let (pub_table, pub_w, public_input) = build_public_pull(&b.shared, &parent_call);
+        let shared = b.shared;
+        let cb_table = cb_table_opt.expect("key build creates ClaimBlock table");
+        let extra = vec![(cb_table, cb_w), (pub_table, pub_w)];
+        let (tables, keccak, witness, _profile, counts) = b.finish_padded(extra, targets);
+        let circuit = Circuit {
+            name: format!(
+                "universal recursion (xmss={}, sphincs={}, claims={})",
+                profile.xmss_cap, profile.sphincs_cap, profile.claim_cap_blocks
+            ),
+            tables,
+            keccak: KeccakSpec {
+                table: keccak,
+                channels: shared.keccak,
+            },
+            public_channel: shared.public,
+        };
+        BuiltR {
+            circuit: Some(circuit),
+            claim_block: cb_owned_opt,
+            witness,
+            public_input,
+            deferred: reduced_defer,
+            counts,
+            failures,
+        }
     }
 }
 
@@ -807,6 +928,10 @@ impl UniversalKey {
         assert!(
             (MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE).contains(&profile.leaf_rate),
             "invalid leaf rate"
+        );
+        assert!(
+            (MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE).contains(&profile.rec1_rate),
+            "invalid rec1 rate"
         );
         let leaves = UniversalLeaves::build(profile);
         let mut skeleton = bootstrap_skeleton();
@@ -822,7 +947,8 @@ impl UniversalKey {
         ];
 
         for iter in 0..8 {
-            let built = build_r_instance(profile, &leaves, &skeleton, &targets, [0; 4], None);
+            let built = build_r_instance(profile, &leaves, &skeleton, &targets, [0; 4], None, None);
+            let circuit = built.circuit.expect("key build returns Circuit");
             let mut next_targets: Vec<(Kind, usize)> = Vec::new();
             let mut grew = false;
             for &kind in &pad_kinds {
@@ -837,24 +963,41 @@ impl UniversalKey {
                 };
                 next_targets.push((kind, want));
             }
-            if !grew && iter > 0 && skeleton_eq(&built.circuit, &skeleton) {
-                built.circuit.validate().expect("converged universal R is valid");
-                let _ = CircuitLayout::new(&built.circuit).expect("converged universal R fits commitment");
-                let iv = built.circuit.fiat_shamir_iv();
-                let reg_stack = RegisteredStack::of_circuit(&built.circuit);
+            if !grew && iter > 0 && skeleton_eq(&circuit, &skeleton) {
+                circuit.validate().expect("converged universal R is valid");
+                let _ = CircuitLayout::new(&circuit).expect("converged universal R fits commitment");
+                let iv = circuit.fiat_shamir_iv();
+                let reg_stack = RegisteredStack::of_circuit(&circuit);
+                let w_base = reg_stack.materialize(&circuit);
+                let n_tables = circuit.tables.len();
+                let cb_table_idx = n_tables - 3;
+                let pub_table_idx = n_tables - 2;
+                assert_eq!(circuit.tables[cb_table_idx].name, "claim block");
+                assert_eq!(circuit.tables[pub_table_idx].name, "public pull");
+                let claim_block = built.claim_block.expect("key build returns ClaimBlock");
                 return Self {
                     profile,
                     leaves,
-                    circuit: built.circuit,
+                    circuit,
                     iv,
                     reg_stack,
+                    w_base,
+                    claim_block,
+                    cb_table_idx,
+                    pub_table_idx,
                     targets,
                 };
             }
             targets = next_targets;
-            skeleton = built.circuit;
+            skeleton = circuit;
         }
         panic!("universal recursion fixed point did not converge within 8 iterations");
+    }
+
+    /// Recompute `W(point)` against the cached materialized `RegisteredStack` in parallel.
+    pub fn recompute_defer(&self, point: Vec<E>) -> DeferredWiringClaim {
+        let value = evaluate_w_parallel(&self.w_base, &point);
+        DeferredWiringClaim { point, value }
     }
 
     /// Build a witness for `self.circuit` from concrete child/leaf proofs and parent output claims.
@@ -880,6 +1023,13 @@ impl UniversalKey {
             self.profile.claim_cap_blocks
         );
 
+        let cache = KeyCache {
+            reg_stack: &self.reg_stack,
+            w_base: &self.w_base,
+            claim_block: &self.claim_block,
+            cb_table_idx: self.cb_table_idx,
+            pub_table_idx: self.pub_table_idx,
+        };
         let built = build_r_instance(
             self.profile,
             &self.leaves,
@@ -887,11 +1037,7 @@ impl UniversalKey {
             &self.targets,
             self.iv.words(),
             Some(input),
-        );
-        debug_assert_eq!(
-            built.circuit.fiat_shamir_iv(),
-            self.iv,
-            "universal R circuit is invariant across witnesses"
+            Some(&cache),
         );
         UniversalNodeWitness {
             witness: built.witness,
@@ -914,7 +1060,7 @@ impl UniversalKey {
         if w_point.len() != self.reg_stack.vars {
             return false;
         }
-        let defer = DeferredWiringClaim::recompute(&self.reg_stack, &self.circuit, w_point);
+        let defer = self.recompute_defer(w_point);
         let pi = universal_statement_digest(self.iv, xmss_digest, sphincs_digest, da_digest, &defer);
         verify_circuit_with_iv(&self.circuit, self.iv, &pi, proof).is_ok()
     }
@@ -1030,23 +1176,23 @@ mod tests {
             &p2
         ));
 
-        // 4] Depth 3: R verifying TWO R children at different rates (rate 2 + rate 1 -> proved at rate 3!).
+        // 4] Depth 3: R verifying TWO R children at different rates (rate 1 in rec0 + rate 2 in rec1 -> rate 3).
         let n3 = key.build_witness(&UniversalNodeInput {
             rec0: Some(RecChildInput {
-                proof: &p1,
-                log_inv_rate: 2,
-                xmss_claims: &dedup_claims,
-                sphincs_claims: &[],
-                da_digest: [0; 4],
-                carried_defer: n1.deferred,
-            }),
-            rec1: Some(RecChildInput {
                 proof: &p2,
                 log_inv_rate: 1,
                 xmss_claims: &narrowed,
                 sphincs_claims: &[],
                 da_digest: [0; 4],
                 carried_defer: n2.deferred,
+            }),
+            rec1: Some(RecChildInput {
+                proof: &p1,
+                log_inv_rate: key.profile.rec1_rate,
+                xmss_claims: &dedup_claims,
+                sphincs_claims: &[],
+                da_digest: [0; 4],
+                carried_defer: n1.deferred,
             }),
             xmss_leaf: None,
             sphincs_leaf: None,

@@ -297,7 +297,7 @@ fn dropin_api_multichunk_and_three_child_binary_tree_folding() {
         da_commitment: Some(comm_c),
     };
     let (folded_claims, folded_proof) = aggregate(
-        &[child0, child1, child2],
+        &[child0.clone(), child1, child2.clone()],
         vec![],
         vec![],
         None,
@@ -308,4 +308,10 @@ fn dropin_api_multichunk_and_three_child_binary_tree_folding() {
     assert_eq!(folded_claims, wanted);
     let rt = AggregateProof::from_bytes(&folded_proof.to_bytes()).unwrap();
     assert!(rt.verify(&folded_claims));
+
+    // Two children where neither is at `rec1_rate` (rate 1 + rate 3) transparently re-wraps one via `rec0`.
+    let (rewrap_claims, rewrap_proof) =
+        aggregate(&[child0, child2], vec![], vec![], None, OutputClaims::Only(&wanted), 1).unwrap();
+    assert_eq!(rewrap_claims, wanted);
+    assert!(rewrap_proof.verify(&rewrap_claims));
 }

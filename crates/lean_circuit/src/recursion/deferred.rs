@@ -124,6 +124,48 @@ pub struct CarriedWiringVars {
     pub value: Var,
 }
 
+/// Parallel evaluation of `W(point)` from a pre-materialized `w_base` slice (`w_base.len() == 1 << point.len()`).
+pub fn evaluate_w_parallel(w_base: &[K], point: &[E]) -> E {
+    let n = point.len();
+    assert_eq!(w_base.len(), 1usize << n, "w_base length matches 2^point.len()");
+    if n == 0 {
+        return E::from(w_base[0]);
+    }
+    if point.iter().all(|&x| x == ZERO) {
+        return E::from(w_base[0]);
+    }
+    let mid = n / 2;
+    let lo_len = 1usize << mid;
+    let hi_len = 1usize << (n - mid);
+    let eq_lo = native_eq_kernel(&point[..mid]);
+    let eq_hi = native_eq_kernel(&point[mid..]);
+    if hi_len < 16 {
+        let mut total = ZERO;
+        for (hi, &eh) in eq_hi.iter().enumerate() {
+            let slice = &w_base[hi * lo_len..(hi + 1) * lo_len];
+            let mut inner = ZERO;
+            for (&w, &el) in slice.iter().zip(&eq_lo) {
+                inner += el * w;
+            }
+            total += eh * inner;
+        }
+        return total;
+    }
+    parallel::fold_reduce(
+        hi_len,
+        || ZERO,
+        |acc, hi| {
+            let slice = &w_base[hi * lo_len..(hi + 1) * lo_len];
+            let mut inner = ZERO;
+            for (&w, &el) in slice.iter().zip(&eq_lo) {
+                inner += el * w;
+            }
+            *acc += eq_hi[hi] * inner;
+        },
+        |a, b| a + b,
+    )
+}
+
 /// Prove the batching sumcheck over `W = stack.materialize(circuit)` combining `fresh` and `carried` into one reduced
 /// [`DeferredWiringClaim`].
 ///
@@ -134,11 +176,24 @@ pub fn prove_deferred_batch(
     fresh: &[FreshWiringInput],
     carried: &[CarriedWiringInput],
 ) -> (Vec<E>, DeferredWiringClaim) {
+    let w_base = stack.materialize(circuit);
+    prove_deferred_batch_with_w(stack, &w_base, fresh, carried)
+}
+
+/// Prove the batching sumcheck over a pre-materialized `w_base` slice (`stack.materialize(circuit)`), parallelized
+/// across the thread pool.
+pub fn prove_deferred_batch_with_w(
+    stack: &RegisteredStack,
+    w_base: &[K],
+    fresh: &[FreshWiringInput],
+    carried: &[CarriedWiringInput],
+) -> (Vec<E>, DeferredWiringClaim) {
     let k_reg = stack.vars;
     let n_slots = stack.slots.len();
     let n_terms = fresh.len() + carried.len();
     assert!(n_terms > 0, "deferred batch requires at least one claim");
     assert!(n_slots > 0, "deferred batch requires registered columns");
+    assert_eq!(w_base.len(), 1usize << k_reg, "w_base length matches RegisteredStack");
 
     let mut prover: ProverState<E, Sequential> = ProverState::new(deferred_wiring_iv().words(), [0u64; 4]);
 
@@ -183,12 +238,48 @@ pub fn prove_deferred_batch(
     };
     let lam_pows = native_powers(lam, n_terms);
 
-    // 3] Materialize `W` and build the combined weight table `Q` over `{0, 1}^{k_reg}`.
-    let w_base: Vec<K> = stack.materialize(circuit);
-    let mut q = vec![ZERO; 1usize << k_reg];
+    let fresh_weights: Vec<E> = fresh
+        .iter()
+        .enumerate()
+        .map(|(i, f)| f.active.map_or(lam_pows[i], |a| a * lam_pows[i]))
+        .collect();
+    let carried_weights: Vec<E> = carried
+        .iter()
+        .enumerate()
+        .map(|(j, c)| {
+            c.active
+                .map_or(lam_pows[fresh.len() + j], |a| a * lam_pows[fresh.len() + j])
+        })
+        .collect();
 
-    for (i, f) in fresh.iter().enumerate() {
-        let weight = f.active.map_or(lam_pows[i], |a| a * lam_pows[i]);
+    // Fast path: when no claim is active (`Q == 0` identically), every round polynomial is `(0, 0)` and we only need
+    // `W(challenges)` at the end without allocating `Q` or folding `W`.
+    let any_active = fresh_weights.iter().any(|&w| w != ZERO) || carried_weights.iter().any(|&w| w != ZERO);
+    if !any_active {
+        let mut challenges = Vec::with_capacity(k_reg);
+        for _ in 0..k_reg {
+            prover.add_scalar(ZERO);
+            prover.add_scalar(ZERO);
+            prover.grind(grinding_bits(2));
+            challenges.push(prover.sample());
+        }
+        let w_star = evaluate_w_parallel(w_base, &challenges);
+        let mut stream = prover.into_proof().stream;
+        stream.push(w_star);
+        return (
+            stream,
+            DeferredWiringClaim {
+                point: challenges,
+                value: w_star,
+            },
+        );
+    }
+
+    // 3] Build the combined weight table `Q` over `{0, 1}^{k_reg}` in parallel.
+    let q_len = 1usize << k_reg;
+    let mut q = parallel::filled(q_len, ZERO);
+
+    for (f, &weight) in fresh.iter().zip(&fresh_weights) {
         if weight == ZERO {
             continue;
         }
@@ -207,39 +298,98 @@ pub fn prove_deferred_batch(
             let h = slot.placement.variables;
             let start = slot.placement.index as usize;
             let kernel = &kernels[&h];
-            for (row, &eq_val) in kernel.iter().enumerate() {
-                q[start + row] += scale * eq_val;
+            let dst = &mut q[start..start + kernel.len()];
+            if kernel.len() >= 1 << 13 {
+                parallel::chunks_mut(dst, 1 << 12, |chunk_idx, chunk| {
+                    let base = chunk_idx << 12;
+                    for (k, slot_q) in chunk.iter_mut().enumerate() {
+                        *slot_q += scale * kernel[base + k];
+                    }
+                });
+            } else {
+                for (slot_q, &eq_val) in dst.iter_mut().zip(kernel) {
+                    *slot_q += scale * eq_val;
+                }
             }
         }
     }
-    for (j, c) in carried.iter().enumerate() {
-        let weight = c
-            .active
-            .map_or(lam_pows[fresh.len() + j], |a| a * lam_pows[fresh.len() + j]);
+    for (c, &weight) in carried.iter().zip(&carried_weights) {
         if weight == ZERO {
             continue;
         }
-        let kernel = native_eq_kernel(&c.claim.point);
-        for (x, &eq_val) in kernel.iter().enumerate() {
-            q[x] += weight * eq_val;
+        let mid = k_reg / 2;
+        let lo_len = 1usize << mid;
+        let eq_lo = native_eq_kernel(&c.claim.point[..mid]);
+        let eq_hi = native_eq_kernel(&c.claim.point[mid..]);
+        if q_len >= 1 << 13 {
+            parallel::chunks_mut(&mut q, lo_len, |hi, chunk| {
+                let scale = weight * eq_hi[hi];
+                for (slot_q, &el) in chunk.iter_mut().zip(&eq_lo) {
+                    *slot_q += scale * el;
+                }
+            });
+        } else {
+            for (hi, &eh) in eq_hi.iter().enumerate() {
+                let scale = weight * eh;
+                let dst = &mut q[hi * lo_len..(hi + 1) * lo_len];
+                for (slot_q, &el) in dst.iter_mut().zip(&eq_lo) {
+                    *slot_q += scale * el;
+                }
+            }
         }
     }
 
     // 4] Degree-2 product sumcheck over `k_reg` LSB-first rounds: `sum_x W(x) * Q(x)`.
+    const PAR_MIN_HALF: usize = 1 << 13;
+    const CHUNK: usize = 1 << 12;
     let mut challenges = Vec::with_capacity(k_reg);
     let mut w_e: Vec<E> = Vec::new();
     for round in 0..k_reg {
         let half = 1usize << (k_reg - 1 - round);
         let (c0, c2) = if round == 0 {
-            let mut c0 = ZERO;
-            let mut c2 = ZERO;
-            for j in 0..half {
-                let (w0, w1) = (w_base[2 * j], w_base[2 * j + 1]);
-                let (q0, q1) = (q[2 * j], q[2 * j + 1]);
-                c0 += q0 * w0;
-                c2 += (q0 + q1) * (w0 + w1);
+            if half >= PAR_MIN_HALF {
+                let n_chunks = half / CHUNK;
+                parallel::fold_reduce(
+                    n_chunks,
+                    || (ZERO, ZERO),
+                    |(s0, s2), ci| {
+                        let start = ci * CHUNK;
+                        for j in start..start + CHUNK {
+                            let (w0, w1) = (w_base[2 * j], w_base[2 * j + 1]);
+                            let (q0, q1) = (q[2 * j], q[2 * j + 1]);
+                            *s0 += q0 * w0;
+                            *s2 += (q0 + q1) * (w0 + w1);
+                        }
+                    },
+                    |(a0, a2), (b0, b2)| (a0 + b0, a2 + b2),
+                )
+            } else {
+                let mut c0 = ZERO;
+                let mut c2 = ZERO;
+                for j in 0..half {
+                    let (w0, w1) = (w_base[2 * j], w_base[2 * j + 1]);
+                    let (q0, q1) = (q[2 * j], q[2 * j + 1]);
+                    c0 += q0 * w0;
+                    c2 += (q0 + q1) * (w0 + w1);
+                }
+                (c0, c2)
             }
-            (c0, c2)
+        } else if half >= PAR_MIN_HALF {
+            let n_chunks = half / CHUNK;
+            parallel::fold_reduce(
+                n_chunks,
+                || (ZERO, ZERO),
+                |(s0, s2), ci| {
+                    let start = ci * CHUNK;
+                    for j in start..start + CHUNK {
+                        let (w0, w1) = (w_e[2 * j], w_e[2 * j + 1]);
+                        let (q0, q1) = (q[2 * j], q[2 * j + 1]);
+                        *s0 += w0 * q0;
+                        *s2 += (w0 + w1) * (q0 + q1);
+                    }
+                },
+                |(a0, a2), (b0, b2)| (a0 + b0, a2 + b2),
+            )
         } else {
             let mut c0 = ZERO;
             let mut c2 = ZERO;
@@ -258,12 +408,36 @@ pub fn prove_deferred_batch(
         challenges.push(r);
 
         if round == 0 {
-            w_e = (0..half)
-                .map(|j| {
-                    let (w0, w1) = (w_base[2 * j], w_base[2 * j + 1]);
-                    E::from(w0) + r * (w0 + w1)
-                })
-                .collect();
+            if half >= PAR_MIN_HALF {
+                let mut next_w = parallel::filled(half, ZERO);
+                parallel::chunks_mut(&mut next_w, CHUNK, |ci, chunk| {
+                    let start = ci * CHUNK;
+                    for (k, dst) in chunk.iter_mut().enumerate() {
+                        let j = start + k;
+                        let (w0, w1) = (w_base[2 * j], w_base[2 * j + 1]);
+                        *dst = E::from(w0) + r * (w0 + w1);
+                    }
+                });
+                w_e = next_w;
+            } else {
+                w_e = (0..half)
+                    .map(|j| {
+                        let (w0, w1) = (w_base[2 * j], w_base[2 * j + 1]);
+                        E::from(w0) + r * (w0 + w1)
+                    })
+                    .collect();
+            }
+        } else if half >= PAR_MIN_HALF {
+            let mut next_w = parallel::filled(half, ZERO);
+            parallel::chunks_mut(&mut next_w, CHUNK, |ci, chunk| {
+                let start = ci * CHUNK;
+                for (k, dst) in chunk.iter_mut().enumerate() {
+                    let j = start + k;
+                    let (w0, w1) = (w_e[2 * j], w_e[2 * j + 1]);
+                    *dst = w0 + r * (w0 + w1);
+                }
+            });
+            w_e = next_w;
         } else {
             for j in 0..half {
                 let (w0, w1) = (w_e[2 * j], w_e[2 * j + 1]);
@@ -271,11 +445,25 @@ pub fn prove_deferred_batch(
             }
             w_e.truncate(half);
         }
-        for j in 0..half {
-            let (q0, q1) = (q[2 * j], q[2 * j + 1]);
-            q[j] = q0 + r * (q0 + q1);
+
+        if half >= PAR_MIN_HALF {
+            let mut next_q = parallel::filled(half, ZERO);
+            parallel::chunks_mut(&mut next_q, CHUNK, |ci, chunk| {
+                let start = ci * CHUNK;
+                for (k, dst) in chunk.iter_mut().enumerate() {
+                    let j = start + k;
+                    let (q0, q1) = (q[2 * j], q[2 * j + 1]);
+                    *dst = q0 + r * (q0 + q1);
+                }
+            });
+            q = next_q;
+        } else {
+            for j in 0..half {
+                let (q0, q1) = (q[2 * j], q[2 * j + 1]);
+                q[j] = q0 + r * (q0 + q1);
+            }
+            q.truncate(half);
         }
-        q.truncate(half);
     }
 
     let w_star = if k_reg == 0 { E::from(w_base[0]) } else { w_e[0] };
