@@ -137,3 +137,23 @@ srcDir = "cli"
 name = "print-rustc-code-x64"
 root = "PrintRustcCodeX64"
 srcDir = "cli"
+
+[[lean_exe]]
+name = "check-sphincs-bytes-kat"
+root = "CheckSphincsBytesKat"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "run-elf-x64"
+root = "RunElfX64"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "run-elf-arm"
+root = "RunElfArm"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "fuzz-kraken-x64"
+root = "FuzzKrakenX64"
+srcDir = "cli"
