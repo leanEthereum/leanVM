@@ -141,7 +141,8 @@ cap_threads=$(( (${LEAN_VMEM_KB:-40000000} / 1000000 - 6) * 3 / 4 ))
 # function's choices and its kernel check in its pack (`Pack/*/Emit*`), its `EmitAt` (`Emit/Glue/Fn*`), every function's
 # `RunSound` (`Emit/All`), after every function's conformance (the verified emitter, as `scripts/emit/emit.py`
 # transcribes it, at the choices `scripts/emit/gen.py` reads off the code, gives every function's code, `Emit.emitOk`,
-# `scripts/emit/conform.py`: a change to the compiler fails here). One run of guest-cert, part `cert_local`; part `cert` ends once the first set is written, so that what reads only it starts then.
+# `scripts/emit/conform.py`: a change to the compiler fails here). One run of guest-cert, part `cert_local`; part `cert`
+# ends once the first set is written, so that what reads only it starts then.
 part_cert() {
   step "cert: the certificates (guest-cert's first set)"
   # `cert_local.failed` too: a part it waits on that failed leaves guest-cert unrun

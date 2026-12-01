@@ -3,7 +3,7 @@
 
   The checks `child_claim_list_mono`'s proof evaluates (TRIAGE #89): a claim of the
   gap walk (`child_claims_mono`), the walk's records, the frame loops' bodies, the specializations
-  `child_claim_list_mono_last__L{k}`, and the windows of the 64-block frame loop
+  `child_claim_list_mono_last__L{k}`, and the atoms and index of the 64-block frame loop
   `child_claim_list_mono_loop0`.
 -/
 
@@ -238,8 +238,7 @@ theorem mlOk_eq (k : ℕ) (f : Fn) : mlOk k f = mlOkK k f := by
   simp only [ChainSpec.checkK_eq, retOkK_eq, stLoadsOkK_eq, any_isLoadAt, any_isConstAt, mulOf_cands,
     endOf_cands, rcOf_cands]
 
-/-! ## The big frame loop `child_claim_list_mono_loop0` (136 claims, 64 blocks), in sixteen windows
--/
+/-! ## The big frame loop `child_claim_list_mono_loop0` (136 claims, 64 blocks) -/
 
 /-- `child_claim_list_mono_loop0`'s atoms, a literal (`loop_atoms%`). -/
 noncomputable def mono136Atoms : List Atom := loop_atoms% «child_claim_list_mono_loop0»
@@ -253,7 +252,6 @@ noncomputable def mono136Idx : Exec.Trie (List Atom) := atom_idx% «child_claim_
 
 /-- `child_claim_list_mono_loop0`'s index is the literal. -/
 kernel_rfl mono136Idx_eq : atomIdx mono136Atoms = mono136Idx
-
 
 end
 end LeanVM.Guest.B1.Digest

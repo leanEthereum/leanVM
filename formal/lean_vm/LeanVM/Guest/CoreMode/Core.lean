@@ -913,7 +913,7 @@ translated in order from its mode signature's). -/
 def allAnyPos {α β : Type} (p : α → β → Bool) (gs : List α) (hs : List β) : Bool :=
   go gs hs
 where
-  /-- From the cursor `cur`, the entries of `gs` from the position of `hs`'s head on. -/
+  /-- `cur` is the rest of `gs` from the position of `hs`'s head; check against it. -/
   go (cur : List α) : List β → Bool
     | [] => true
     | q :: qs => ((cur.head?).any (p · q) || gs.any (p · q)) && go cur.tail qs

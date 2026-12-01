@@ -1376,8 +1376,8 @@ structure G where
 /-- **The branch conditions at a position**: the root's, then the frames'. -/
 def pathG (g : G) (fs : List Fr) : List CCond := g.root ++ pathOf fs
 
-/-- **Residual `i`** of the walk's certificate, from a trie of them (`G.resT`), where `nth` would walk the list at every
-item. -/
+/-- **Residual `i`** of the walk's certificate, read from a trie (`G.resT`) because `nth` would walk the list at
+every item. -/
 def resAt (g : G) (i : ℕ) : Option CRes := Check.getF g.resT i
 
 /-- **Frame run cell `i` guaranteed at return** (`fas[i]`), from a trie of them, as `resAt`. -/

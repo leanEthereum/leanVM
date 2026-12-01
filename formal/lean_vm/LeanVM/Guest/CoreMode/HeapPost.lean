@@ -1,7 +1,9 @@
 /-
   LeanVM.Guest.CoreMode.HeapPost
 
-  The heap check of a function with no call and no loop from its guarantees' check, which runs the same pass.
+  The heap check of a function from its guarantees' check, which runs the same pass. A call, a conditional call or a
+  dispatch fails `postGo`, so only a function without them takes this route; the core route's generator
+  (`scripts/core-mode/route.py`) selects straight-line functions only.
 -/
 
 module

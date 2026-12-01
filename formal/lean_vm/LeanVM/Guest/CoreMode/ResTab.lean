@@ -188,8 +188,8 @@ noncomputable def rcBndT (R : Trie V) (C : Trie E) (x : ℕ) : Option ℕ :=
     | none => none
   else none
 
-/-- **A trie of each key's first atom of `l`** (`f`), for the keys below the tries' depth: `firstGo`'s from the empty
-trie (`tabOk_firstGo`), or one a check builds otherwise. -/
+/-- **Each entry of `t` at a key `x` below the trie's depth comes from the first atom of `l` that `f` maps to `x`.**
+`firstGo` from the empty trie gives one (`tabOk_firstGo`); a check may build another. -/
 def TabOk {β : Type} (f : Atom → Option (ℕ × β)) (l : List Atom) (t : Trie β) : Prop :=
   ∀ x b, x + 1 < 2 ^ Exec.indexDepth → getF t x = some b → FirstIn f x b l
 

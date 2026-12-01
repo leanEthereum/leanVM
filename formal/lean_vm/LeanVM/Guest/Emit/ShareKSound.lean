@@ -17,8 +17,8 @@ public import LeanVM.Guest.B2C.ShareWSound
 Along a path, `Ψ` gives the words of the cells claimed so far (`Cl`), and the walk's pair (the emitter's
 state, the companion) says what holds of them (`Inv`): a value named on every path holds its cell's
 word; a claimed cell is in `pend`; a fixed cell holds its constant; every instruction the emitter's
-scope files holds of the words of its cells (`AOk`: a `SET` of a literal its constant, an `XOR` a sum, a
-`MUL` not of a frame address a product), and every core load the companion files holds (`LkOk`).
+scope files holds of the words of its cells (`AOk`: a `SET` of a literal holds that constant, an `XOR` a
+sum, a `MUL` not of a frame address a product), and every core load the companion files holds (`LkOk`).
 
 Naming a value keeps `Inv` (`nm_spec`): in an unclaimed cell it claims the cell with its own word;
 in a claimed one its justification gives the cell's word. The emitter files an instruction only

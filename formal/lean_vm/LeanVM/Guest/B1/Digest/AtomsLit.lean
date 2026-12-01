@@ -21,7 +21,7 @@ recursion each, again in every declaration that reads them. `loop_atoms% s` writ
 elaboration, as one list of the core data's own atom terms, read off the definition (the generated
 lists, appends and the definitions they name, `Ref.Elab.decList`). Nothing here is trusted: a
 module states `loopAtoms (coreProgram.getD (idx% s) default)` equal to it once, by `kernel_rfl`,
-and its windows read the literal. `atom_idx% s` writes out the index of those atoms by their keys
+and the later checks read the literal. `atom_idx% s` writes out the index of those atoms by their keys
 (`AtomIdx.lean`), the trie the kernel would build, which a module states equal to `atomIdx` of the
 atoms once, by `kernel_rfl`.
 -/
@@ -84,7 +84,7 @@ partial def trieE (bs : List (Nat × List Expr)) : Expr :=
   let r := rest.filterMap fun (k, as) => if (k - 1) % 2 == 1 then some ((k - 1) / 2, as) else none
   mkApp4 (mkConst ``Exec.Trie.node) ty v (trieE l) (trieE r)
 
-/-- `atom_idx% s`: the index of the atoms of the loop helper of stable name `s`, a trie literal. -/
+/-- `atom_idx% s`: the index of the atoms of loop helper `s` (a stable name), a trie literal. -/
 elab:max "atom_idx% " s:ident : term => do
   let l ← loopAtomsE s
   let as ← Ref.Elab.decList pure l

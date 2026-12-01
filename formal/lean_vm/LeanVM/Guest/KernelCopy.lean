@@ -24,9 +24,9 @@ definition the roots `rᵢ` reach whose name starts with a prefix `pᵢ` (but th
 with: the matchers and sparse `casesOn`s (but those of the `mᵢ`), the `casesOn`s, `cond`, `and`, `or`, `not`
 and the `uᵢ` unfolded, the results beta-reduced; the projection functions as projections; a structure `sᵢ`
 built from fields of one value, some of them kept, as that value's recursor binding all its fields at once;
-and references to copied definitions to their copies. A matcher kept is one whose unfolding would make the
-kernel's lazy evaluation of a long walk recurse deeper, each statement's state demanded by the next. Each copy is definitionally its original; the kernel checks each root's
-equation `rᵢ.kc_eq : @rᵢ.kc = @rᵢ` when it is added.
+and references to copied definitions to their copies. A matcher is kept when unfolding it would make the kernel's
+lazy evaluation of a long walk recurse deeper, each statement's state being demanded by the next. Each copy is
+definitionally its original; the kernel checks each root's equation `rᵢ.kc_eq : @rᵢ.kc = @rᵢ` when it is added.
 -/
 
 public meta section

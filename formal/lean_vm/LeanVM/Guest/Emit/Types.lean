@@ -156,8 +156,8 @@ the return pc, never plumbing); the instructions every path here ran, by the cel
 (pooled constants, interned products, `FnLower::pure`); the `DEREF`s of mode `cell`, by their
 frame cell, as `(pointer cell, offset)` (`Scope::load_cells`); the frame addresses, by cell,
 as `(base, e, written)`: the value `base·g^e` of an `addr()` (`Binding::Gaddr`), and whether its
-product is written (`Scope::mat_cells`); the bounds known on cells (`bnd`). Reverts at a join (`FnLower::scoped`). A cell holding
-`1` or `0` is named where it is used and checked against `avail`. -/
+product is written (`Scope::mat_cells`); the bounds known on cells (`bnd`). Reverts at a join (`FnLower::scoped`).
+A cell holding `1` or `0` is named where it is used and checked against `avail`. -/
 structure Scope where
   fp : ℕ := 0
   avail : Trie EInstr := .nil

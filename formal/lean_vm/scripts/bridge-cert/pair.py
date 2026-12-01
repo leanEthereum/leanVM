@@ -100,8 +100,8 @@ def gen():
         by_mod.setdefault(ctxs[k][2], []).append(k)
     for cm, ks in sorted(by_mod.items()):
         mod = check_module(cm)
-        # a function of many cell lookups runs the check over its cells packed in a trie (`Bridge.pairChk_of_fast`); both
-        # read the atoms by the recursor (`Bridge.pairAtomK`)
+        # a function of many cell lookups runs the check over its cells packed in a trie (`Bridge.pairChk_of_fast`);
+        # both read the atoms by the recursor (`Bridge.pairAtomK`)
         body = data.fn_thms((k, 'pairOk', f'Bridge.pairChk {ctxs[k][0]} cert.locs fs core.body = true',
                              ':= Bridge.pairChk_of_fast (by decide +kernel)' if by_trie(k, cores, bund) else
                              ':= Bridge.pairChk_of_K (by decide +kernel)') for k in ks)

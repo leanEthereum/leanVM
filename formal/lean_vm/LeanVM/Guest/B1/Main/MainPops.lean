@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Main.MainPops
 
-  `main`'s own entries: its node pops `meta`, `fiat_shamir_iv`, its callees' entries in call order, `da_pick`, and a leaf's `leaf_defer`.
+  `main`'s own entries: its node pops `meta`, `fiat_shamir_iv`, its callees' entries in call order, `da_pick`, and a
+  leaf's `leaf_defer`.
 -/
 
 module

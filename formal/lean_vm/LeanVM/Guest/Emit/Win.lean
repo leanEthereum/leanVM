@@ -445,7 +445,8 @@ theorem sAtom_app (o : List EInstr) (t : List (ℕ × Imm)) (X : Ctx) (cl : Core
   dsimp only
   rw [plumbs_app, emitAtomK_eq, emitAtomK_eq, emitAtom_app]
 
-/-- A `match`'s arm and the next arms, the arm's walk `ra` and the next arms' (`ras`, `ras'` on the two sides) never reading the additions. -/
+/-- A `match`'s arm and the next arms, the arm's walk `ra` and the next arms' (`ras`, `ras'` on the two sides)
+never read the additions. -/
 theorem aCons_app (o : List EInstr) (t : List (ℕ × Imm)) (X : Ctx) (cl : Core.V → ℕ) (fs np first jn one fpc : ℕ) (nx : List ℕ)
     (sc0 : Scope) (ent : St) (o' : List EInstr) (t' : List (ℕ × Imm)) (j : ℕ) (a : List Core.Stmt) (as : List (List Core.Stmt))
     (ra : St → St) (ras ras' : ℕ → St → St) (h1 : ∀ st, ra (st.app o t) = (ra st).app o t)

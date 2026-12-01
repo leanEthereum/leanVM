@@ -257,8 +257,8 @@ end ShareK
 
 open CplK in
 /-- **The emitter's check, completeness's and sharing's in one run**: `emitOkK2CL`'s walk with the
-sharing companion beside the completeness one, its verdict and the static lists (`staticsK`); `main` whether it is `main`, `mc` `main`'s bound on its cells, `lkc`
-the core loads to file. -/
+sharing companion beside the completeness one, its verdict and the static lists (`staticsK`); `main` whether it is
+`main`, `mc` `main`'s bound on its cells, `lkc` the core loads to file. -/
 noncomputable def emitOkK2CLS (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
     (fresh : Bool) (C : Cert) (ss : List Sig) (P : B2C.Plumb) (acs : List (ℕ × List (List ℕ)))
     (selfs : List (FnId × List ℕ)) (T : Trie ℕ) (main : Bool) (mc lkc : ℕ) : Bool :=

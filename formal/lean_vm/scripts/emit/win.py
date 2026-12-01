@@ -27,7 +27,7 @@ WIN = 3000
 # the code's chunks' size (`Compiled.chunkSize`)
 CHUNK = 2048
 PER_MODULE = 6000
-# the long functions checked by windows: those whose windows cost less than the local checks they replace
+# the functions longer than `packs.MAX_FN` that are checked by windows
 WINDOWED = ('sp_wots', 'main_loop2')
 
 
@@ -248,7 +248,8 @@ def texts(P, k, header, guest, sig_imports, site):
         d += ''.join('/-- `%s`: the named values at window %d. -/\n' % (k, i) +
                      'noncomputable def emitN%d : ℕ := Emit.CplK.nmTop emitQ (Emit.seg core.body %d %d) emitN%d\n\n'
                      % (i, ws[i - 1][0], ws[i][0], i - 1) for i in range(1, len(ws)))
-        # sharing's companion at each window (`WinEqCS`): the entry's from `ShareK.c0Of`, the others read off `sharek.py`
+        # sharing's companion at each window (`WinEqCS`): the entry's from `ShareK.c0Of`, the others read off
+        # `sharek.py`
         lkc = P.lkc(k)
         D = P.prog.D
         params, body = D['core'][k]

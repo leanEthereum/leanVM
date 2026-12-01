@@ -15,9 +15,10 @@ public import LeanVM.Guest.CoreMode.ResTab
 `rcT` and `constT` store each key's first atom of `Res.topAtoms body` (`firstGo`), both by structural recursion: the
 kernel goes through their `brecOn` encodings and `match`es at every atom, and through the instances of `+` and `^` at
 every key. `firstK` is the same walk over the body's statements by `List.rec`, `Stmt.casesOn` and `Option.casesOn`, the
-key bound a literal (`firstK_eq`). `rcTK` builds the range checks' trie by it, and `constTS` the constants' at the keys of
-a bitset only (`keyIn`): the range checks' bounds a function's residuals read, which the generator names, not the
-body's every constant. Both are first-atom tries (`TabOk`), which is all `resFamT`'s soundness asks (`all_of_TK`).
+key bound a literal (`firstK_eq`). `rcTK` builds the range checks' trie by it, and `constTS` the constants' at the
+keys of a bitset only (`keyIn`): the range checks' bounds a function's residuals read, which the generator names,
+not every constant of the body. Both are first-atom tries (`TabOk`), which is all `resFamT`'s soundness asks
+(`all_of_TK`).
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -29,19 +30,24 @@ open LeanVM.Guest.Check (getF setF)
 @[expose] public section
 
 /-- `firstGo`'s step at atom `a`, the rest `k`. -/
-noncomputable def firstStep {β : Type} (f : Atom → Option (ℕ × β)) (a : Atom) (k : Trie β → Trie β) (t : Trie β) :
-    Trie β :=
-  Option.casesOn (motive := fun _ ↦ Trie β) (f a) (k t) fun p ↦ Prod.casesOn (motive := fun _ ↦ Trie β) p fun i b ↦
-    Bool.rec (motive := fun _ ↦ Trie β) (k t) (Option.casesOn (motive := fun _ ↦ Trie β) (getF t i) ((setF b Exec.indexDepth t i).seq k)
+noncomputable def firstStep {β : Type} (f : Atom → Option (ℕ × β)) (a : Atom) (k : Trie β → Trie β)
+    (t : Trie β) : Trie β :=
+  Option.casesOn (motive := fun _ ↦ Trie β) (f a) (k t) fun p ↦
+    Prod.casesOn (motive := fun _ ↦ Trie β) p fun i b ↦
+    Bool.rec (motive := fun _ ↦ Trie β) (k t)
+      (Option.casesOn (motive := fun _ ↦ Trie β) (getF t i) ((setF b Exec.indexDepth t i).seq k)
       fun _ ↦ k t) (Nat.blt (Nat.succ i) 1048576)
 
 /-- **`firstGo f (Res.topAtoms body)`, by the recursors** (`firstK_eq`). -/
 noncomputable def firstK {β : Type} (f : Atom → Option (ℕ × β)) (body : List Stmt) : Trie β → Trie β :=
   List.rec (motive := fun _ ↦ Trie β → Trie β) (fun t ↦ t)
     (fun s _ ih t ↦ Stmt.casesOn (motive_1 := fun _ ↦ Trie β) s (fun a ↦ firstStep f a ih t)
-      (fun _ _ _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s)) (fun _ _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s))
-      (fun _ _ _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s)) (fun _ _ _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s))
-      (fun _ _ _ _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s)) (fun _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s))) body
+      (fun _ _ _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s))
+      (fun _ _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s))
+      (fun _ _ _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s))
+      (fun _ _ _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s))
+      (fun _ _ _ _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s))
+      (fun _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s))) body
 
 theorem firstStep_eq {β : Type} (f : Atom → Option (ℕ × β)) (a : Atom) (l : List Atom) (t : Trie β) :
     firstStep f a (firstGo f l) t = firstGo f (a :: l) t := by
@@ -98,8 +104,8 @@ theorem FirstIn.of_keyIn {β : Type} {S x : ℕ} {f : Atom → Option (ℕ × β
 /-- **The body's range checks' trie, by the recursors** (`tabOk_rcTK`). -/
 noncomputable def rcTK (body : List Stmt) : Trie V := firstK rcKey body .nil
 
-/-- **The body's constants' trie at the values of the bitset `S`**, by the recursors (`tabOk_constTS`): the bounds of the
-range checks a check reads, not every constant of the body. -/
+/-- **The body's constants' trie at the values of the bitset `S`**, by the recursors (`tabOk_constTS`): the bounds
+of the range checks a check reads, not every constant of the body. -/
 noncomputable def constTS (S : ℕ) (body : List Stmt) : Trie E := firstK (keyIn S constKey) body .nil
 
 theorem tabOk_rcTK (body : List Stmt) : TabOk rcKey (Res.topAtoms body) (rcTK body) := by

@@ -59,9 +59,9 @@ def appK (a b : List (Trie ℕ)) : List (Trie ℕ) := List.rec (motive := fun _ 
 /-- The next level, in key order: the left children, then the right ones. -/
 def nextK (ts : List (Trie ℕ)) : List (Trie ℕ) := appK (mapK lftK ts) (mapK rgtK ts)
 
-/-- A level `ts` against the next entries of `l`: each trie's root holding its entry, the tries past
-`l`'s end empty; then `k` of the rest of `l`. The recursive call is the right operand of `andK`, so
-the kernel walks a level element by element. -/
+/-- Check a level `ts` against the next entries of `l`: each trie's root holds its entry, and the tries past the end of
+`l` are empty; then run `k` on the rest of `l`. The recursive call is the right operand of `andK`, so the kernel walks a
+level element by element. -/
 def zipK (k : List ℕ → Bool) (ts : List (Trie ℕ)) : List ℕ → Bool :=
   List.rec (motive := fun _ ↦ List ℕ → Bool) k
     (fun t _ r l ↦ List.casesOn (motive := fun _ ↦ Bool) l (andK (isNilK t) (r [])) fun c cs ↦ andK (rootIsK t c) (r cs)) ts
@@ -71,9 +71,8 @@ def leafK (ts : List (Trie ℕ)) : Bool :=
   List.rec (motive := fun _ ↦ Bool) true
     (fun t _ r ↦ Trie.casesOn (motive := fun _ ↦ Bool) t r fun _ a b ↦ andK (isNilK a) (andK (isNilK b) r)) ts
 
-/-- The levels from `ts` against `l`, within `f` more levels after `ts`'s: a level holding the
-next entries, then the next level (`nextK`) against the rest, or, the entries ending in this level,
-no children. -/
+/-- Check the levels from `ts` against `l`, within `f` more levels after `ts`'s. A level holds the next entries and
+the next level (`nextK`) is checked against the rest; or, if the entries end in this level, it has no children. -/
 def lvlOk (f : ℕ) : List (Trie ℕ) → List ℕ → Bool :=
   Nat.rec (motive := fun _ ↦ List (Trie ℕ) → List ℕ → Bool)
     (fun ts l ↦ List.casesOn (motive := fun _ ↦ Bool) l (zipK (fun _ ↦ true) ts []) fun _ _ ↦ false)

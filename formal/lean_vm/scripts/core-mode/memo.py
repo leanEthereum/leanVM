@@ -124,8 +124,9 @@ def _relevant(rec):
 
 
 # What guest-cert writes into `Pack/` after its first set, while the core route's generators run (regen-guest.sh's part
-# `cert_local`): the verified emitter's modules (`scripts/emit/packs.py`). No computation reads them, nor the core IR's parse (`coreir._inputs`), and a listing (a
-# directory's, a glob's) leaves them out; were they inputs, writing them would make every one stale.
+# `cert_local`): the verified emitter's modules (`scripts/emit/packs.py`). No computation reads them, nor the core IR's
+# parse (`coreir._inputs`), and a listing (a directory's, a glob's) leaves them out; were they inputs, writing them
+# would make every one stale.
 LATE = re.compile(r'/Pack/[^/]+/Emit\w*\.lean$')
 
 

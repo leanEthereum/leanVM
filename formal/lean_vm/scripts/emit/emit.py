@@ -85,7 +85,7 @@ class St:
         self.pc, self.out, self.sites, self.sc, self.tbl = 0, [], sites, Scope(), []
         # the chain a `match` chained into the next one leaves for it (`ChainIn`)
         self.chain = None
-        # selectors whose bound `selOk` does not cover, under `Emitter.soft`: the function stays on the local pass
+        # selectors whose bound `selOk` does not cover, under `Emitter.soft`: the function is counted as uncovered
         self.local = 0
         # a tail call was emitted: the next statement must be `ret []` (`St.tail`)
         self.tail = False
@@ -396,8 +396,8 @@ class Emitter:
 
     def sel_ok(self, sc, xc, n, w, st, mem=True):
         """`selOk`: a precondition bound `(xc, m)`, `m <= n`, a dominating range check, a known memory bound, or a
-        bound the scope gives (`bndOf`). Under `soft` (`conform.py`) a selector the test does not cover is recorded as
-        on the local pass instead of failing."""
+        bound the scope gives (`bndOf`). Under `soft` (`conform.py`) a selector the test does not cover is counted
+        as uncovered instead of failing."""
         b = self.bnd_of(sc, st.pc, BND_FUEL, xc) if mem else None
         ok = (any(p == xc and m <= n for p, m in self.X.pre) or self.sel_range(sc, xc, n, w) or
               (mem and self.sel_mem(sc, st.pc, xc, n)) or (b is not None and b <= n))
@@ -620,7 +620,7 @@ class Emitter:
 
     def sem_call_ok(self, sc, pc, oc, sel, f, args):
         """`Emit.semCallOk`: the callee's bounds (`preCallOk`) and tuples. Under `soft` a callee bound the test does
-        not cover is counted (`pre_soft`, the function stays on the local pass) instead of failing."""
+        not cover is counted (`pre_soft`, the function is uncovered) instead of failing."""
         if not self.pre_call_ok(sc, f, args):
             if not self.soft:
                 return False
@@ -630,9 +630,9 @@ class Emitter:
     pre_soft = 0
 
     def sem_tup_ok(self, sc, pc, oc, sel, f, args):
-        """`Emit.semCallOk`'s tuples: each tagged tuple the callee `f` assumes, on the argument cells, is known at `pc` (with its
-        tag, or conditional on a cell a dominating `SET` holds the immediate of), or a pair the condition `oc`'s `XOR`
-        makes differ, or at a dispatch's arm `(xc, e)` known with the selector appended."""
+        """`Emit.semCallOk`'s tuples: each tagged tuple the callee `f` assumes, on the argument cells, is known at `pc`
+        (with its tag, or conditional on a cell a dominating `SET` holds the immediate of), or a pair the condition
+        `oc`'s `XOR` makes differ, or at a dispatch's arm `(xc, e)` known with the selector appended."""
         known = self.X.sems_at(pc)
         for t, os_ in self.X.csem.get(f, []):
             if not all(2 <= o < 2 + len(args) for o in os_):

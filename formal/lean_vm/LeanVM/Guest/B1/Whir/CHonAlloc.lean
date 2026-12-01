@@ -166,7 +166,6 @@ instance (c : OsCfg) : Decidable (BodySizes c) := by
 theorem bodyStatic_of {c : OsCfg} (ha : BodyAllocs c) (hs : BodySizes c) : BodyStatic c :=
   ⟨ha.1, ha.2.1, ha.2.2, hs⟩
 
-
 /-! ## The levels' allocations, by the templates -/
 
 theorem allocSz_rename_none (r : V → V) {s : Stmt} (h : Stmt.allocSz s = none) :

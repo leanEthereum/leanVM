@@ -5,14 +5,14 @@
   `emit_ok`, `emitOk` and `tablesOk` decided together by the kernel, in modules of about `PER_MODULE` instructions;
 * `Emit/Glue/Fn{b}.lean`: each such function's `EmitAt j`, through its links to the program (`Checked/Link*`);
 * `Emit/All.lean`: every function's `RunSound` from `EmitSound`, its windows' static checks and its completeness, from
-  the emitter's modules. It fails if a function is off the emitter: the local checks are gone.
+  the emitter's modules. It fails if a function is off the emitter: no other check covers it.
 
 A function is on the emitter when it conforms (`conform.check`) with its selectors bounded (`Emit.selOk`), its code
-is at most `MAX_FN` instructions (the larger ones are off it) and its callees' contracts are ones its calls
-establish (`Emit.calleesOk`: no memory, bounds and tagged tuples its calls test, bounds after its calls file, a loop
-callee's own pointer); `main`'s
-context names the halting pc (`final_halt`). Nothing here is trusted: a wrong choice fails the kernel's check. Callees are written by their
-index (`Core.FnId`, `data.fn_id` of the compiler's name).
+is at most `MAX_FN` instructions (a longer one must be checked by windows, `win.py`) and its callees' contracts are
+ones its calls establish (`Emit.calleesOk`: no memory, bounds and tagged tuples its calls test, bounds after its calls
+file, a loop callee's own pointer); `main`'s context names the halting pc (`final_halt`). Nothing here is trusted: a
+wrong choice fails the kernel's check. Callees are written by their index (`Core.FnId`, `data.fn_id` of the compiler's
+name).
 
 It reports the conformance of every function first (`conform.report`), and fails if one does not conform.
 

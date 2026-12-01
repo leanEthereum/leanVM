@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Digest.ClaimListDefs
 
   The checks `claim_list_digest`'s proof evaluates (TRIAGE #88): `claim_list_last__L{k}`'s chain,
-  the frame loops' bodies, and the windows of the 64-block frame loop `claim_list_chain_loop0`.
+  the frame loops' bodies, and the atoms and index of the 64-block frame loop `claim_list_chain_loop0`.
 -/
 
 module
@@ -132,7 +132,6 @@ noncomputable def bigIdx : Exec.Trie (List Atom) := atom_idx% «claim_list_chain
 
 /-- `claim_list_chain_loop0`'s index is the literal. -/
 kernel_rfl bigIdx_eq : atomIdx bigAtoms = bigIdx
-
 
 end
 end LeanVM.Guest.B1.Digest

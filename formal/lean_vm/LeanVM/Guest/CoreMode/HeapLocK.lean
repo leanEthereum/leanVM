@@ -95,23 +95,23 @@ def defItemK (T : Tabs) (x k p r1 c : ℕ) : Bool :=
 
 /-- `witItem`'s kinds 2 to 6 past the run row's lanes `rb`, `rS`, `rlo`, `rhi`. -/
 def witRunGo (T : Tabs) (x k p r1 c r2 : ℕ) (q : Bool) (i rb rS rlo rhi : ℕ) : Bool :=
-   Nat.blt r1 (kif q T.nQ T.nR) && live (runLane T q (kif q (i + 5) (i + 4))) p &&
-   kif (Nat.beq k 2) (Nat.blt rlo 4294967296 && Nat.blt rhi 4294967296 && inRun c rb rS rlo rhi)
-   (kif (Nat.beq k 3)
-     (natSeq (lane T.F (4 * r2)) fun fa =>
-       ltF T (fld x 305 18446744073709551616) r2 p && Nat.blt rlo 4294967296 && Nat.blt fa 4294967296 &&
-       Nat.beq (lane T.F (4 * r2 + 1)) rhi &&
-       kif (Nat.beq (fld x 297 16) 0) (inRun c rb rS rlo (Nat.add fa 1))
-         (natSeq (fld x 169 18446744073709551616) fun k =>
-           Nat.beq (fld x 297 16) 1 && Nat.ble 1 k && Nat.ble (Nat.add (Nat.sub k 1) rlo) fa &&
-             isM T (fld x 129 1048576) c rb rhi rS &&
-             Nat.beq (Nat.add (Nat.mod c 4294967296) (Nat.mul rS k))
-               (Nat.add (Nat.mod rb 4294967296) (Nat.mul rS (Nat.mod rhi 4294967296)))))
-   (kif (Nat.beq k 4)
-     (natSeq (fld x 305 18446744073709551616) fun Y =>
-       sideR T p (fld x 129 1048576) (Nat.mod Y 2097152) rlo &&
-         sideR T p (fld x 149 1048576) (Nat.mod (Nat.div Y 2097152) 2097152) rhi)
-     (runItem T x k p r2 c rb rS rlo rhi)))
+  Nat.blt r1 (kif q T.nQ T.nR) && live (runLane T q (kif q (i + 5) (i + 4))) p &&
+  kif (Nat.beq k 2) (Nat.blt rlo 4294967296 && Nat.blt rhi 4294967296 && inRun c rb rS rlo rhi)
+  (kif (Nat.beq k 3)
+    (natSeq (lane T.F (4 * r2)) fun fa =>
+      ltF T (fld x 305 18446744073709551616) r2 p && Nat.blt rlo 4294967296 && Nat.blt fa 4294967296 &&
+      Nat.beq (lane T.F (4 * r2 + 1)) rhi &&
+      kif (Nat.beq (fld x 297 16) 0) (inRun c rb rS rlo (Nat.add fa 1))
+        (natSeq (fld x 169 18446744073709551616) fun k =>
+          Nat.beq (fld x 297 16) 1 && Nat.ble 1 k && Nat.ble (Nat.add (Nat.sub k 1) rlo) fa &&
+            isM T (fld x 129 1048576) c rb rhi rS &&
+            Nat.beq (Nat.add (Nat.mod c 4294967296) (Nat.mul rS k))
+              (Nat.add (Nat.mod rb 4294967296) (Nat.mul rS (Nat.mod rhi 4294967296)))))
+  (kif (Nat.beq k 4)
+    (natSeq (fld x 305 18446744073709551616) fun Y =>
+      sideR T p (fld x 129 1048576) (Nat.mod Y 2097152) rlo &&
+        sideR T p (fld x 149 1048576) (Nat.mod (Nat.div Y 2097152) 2097152) rhi)
+    (runItem T x k p r2 c rb rS rlo rhi)))
 
 /-- `witItem`'s kinds 2 to 6 from the run row's first lane `i`. -/
 def witRuns (T : Tabs) (x k p r1 c r2 : ℕ) (q : Bool) (i : ℕ) : Bool :=
@@ -171,8 +171,8 @@ def exNoneB (ex : Ex) : Bool :=
     (fun _ _ _ _ _ => false) (fun _ _ _ _ => false) (fun _ _ _ => false) (fun _ _ _ _ => false)
     (fun _ _ _ _ _ _ _ _ => false) ex
 
-/-- `witAt`'s cases past a read's witness: a cell among cells (kind 18), past the word at a pointer run's cell (30), of a
-run extended by the points before it (31), of a run witnessed next (3). -/
+/-- `witAt`'s cases past a read's witness: a cell among cells (kind 18), past the word at a pointer run's cell (30),
+of a run extended by the points before it (31), of a run witnessed next (3). -/
 def witAtRest (g : G) (fs : List Fr) (x : ℕ) (nx : Ex) : Option Ex :=
   kif (Nat.beq (Nat.mod x 32) 18) ((permJ g (pathG g fs) x).map fun l => cellsEx l nx)
     (kif (Nat.beq (Nat.mod x 32) 30)
@@ -234,7 +234,8 @@ def exWit (g : G) (fs : List Fr) (cn : Cn) (cu : Cur) (x cw : ℕ) : Out :=
 
 /-- The next of `n` runs expected (`oneEx`'s `runs`). -/
 def exRuns (g : G) (q : ℕ) (fs : List Fr) (cn : Cn) (cu : Cur) (x c0 S lo hi d n : ℕ) (nx : Ex) : Out :=
-  Option.rec (motive := fun _ => Out) none (fun nx' => witROneK g q fs cn cu x c0 S lo hi nx') (runsNext c0 S lo hi d n nx)
+  Option.rec (motive := fun _ => Out) none (fun nx' => witROneK g q fs cn cu x c0 S lo hi nx')
+    (runsNext c0 S lo hi d n nx)
 
 /-- The next of `n` cells expected (`oneEx`'s `pts`). -/
 def exPts (g : G) (fs : List Fr) (cn : Cn) (cu : Cur) (x c0 S n : ℕ) (nx : Ex) : Out :=
@@ -484,8 +485,8 @@ theorem stepAtomK_eq : stepAtomK = stepAtom := by
   funext g st q a c; simp only [stepAtomK, stepAtom, stepWithK_eq, atomItemsK_eq, atomFinK_eq]
 
 /-- A call's items past its preconditions, its lists used up (`callItem`'s guarantees and equations). -/
-def callPostK (q : ℕ) (c : Local.Ctx) (args rets : List V) (retM : List (ℕ × CCell)) (retEq : List (CCell × CCell))
-    (cn : Cn) (cu : Cur) (x k : ℕ) : Out :=
+def callPostK (q : ℕ) (c : Local.Ctx) (args rets : List V) (retM : List (ℕ × CCell))
+    (retEq : List (CCell × CCell)) (cn : Cn) (cu : Cur) (x k : ℕ) : Out :=
     (kif (Nat.beq k 7)
       (match skipTo cu.pb cu.ib (fld x 369 1048576) with
       | some (s, pb) =>
@@ -584,8 +585,8 @@ theorem preItemK_eq : preItemK = preItem := by
   cases pa <;> rfl
 
 /-- **A call's items** (`callItem`). -/
-def callItemK (q : ℕ) (c : Local.Ctx) (args rets : List V) (retM : List (ℕ × CCell)) (retEq : List (CCell × CCell))
-    (ga : List CCell) (cn : Cn) (cu : Cur) (x k : ℕ) : Out :=
+def callItemK (q : ℕ) (c : Local.Ctx) (args rets : List V) (retM : List (ℕ × CCell))
+    (retEq : List (CCell × CCell)) (ga : List CCell) (cn : Cn) (cu : Cur) (x k : ℕ) : Out :=
   kif (Nat.beq k 18 && Nat.beq (fld x 297 16) 7) (deadItem q c cn cu x) <|
   kif (Nat.beq k 21) (drunItem q c cn cu x) <|
   kif cu.done (callPostK q c args rets retM retEq cn cu x k) (preItemK (gSlot args ga) cn cu x k)
@@ -675,8 +676,8 @@ theorem walkOk_of_K {g : G} {ss : List Stmt} {exit p : ℕ} {st : WS} {es : List
 
 /-! ## The certificate's tries as literals
 
-A check of a function with several pieces reads its residuals and frame run cells from literals of their tries stated
-once (`gOfL`), not from tries each piece's check would build again. -/
+A check of a function with several pieces reads its residuals and frame run cells from trie literals stated once
+(`gOfL`), so that no piece's check builds the tries again. -/
 
 section
 variable {T : Tabs} {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {RT : Exec.Trie CRes}

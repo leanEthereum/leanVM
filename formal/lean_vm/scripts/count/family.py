@@ -183,7 +183,8 @@ def cut_walk(pre, j, cut, RB, MB, ss, walk, tag, sel=''):
 def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
     """Function `j`'s check by ranges of its walk, or of each arm's walk for a check split at a selector (`cut.split`,
     `selSplit`, then `*_of_split`): the ranges, every walk's together, packed into modules of cost at most `MB`, the
-    last of them `<fam>/Fn{j}.lean`, which also chains them into the function's check, the others `<fam>/Cut{j}_*.lean`."""
+    last of them `<fam>/Fn{j}.lean`, which also chains them into the function's check, the others
+    `<fam>/Cut{j}_*.lean`."""
     sp = cut.split(j)
     if sp is None:
         thms, steps = cut_walk(pre, j, cut, RB, MB, cut.walk(j), '((%s %d).walk Data.core%d)' % (cut.cert, j, j), '')

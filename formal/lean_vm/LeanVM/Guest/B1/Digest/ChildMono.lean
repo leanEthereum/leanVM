@@ -370,8 +370,7 @@ theorem monoFrames_of_loop {rd : Reader} (hm : MemOk rd) {f : FnId} {j m p0 st0 
 
 /-! ## The loops, checked -/
 
--- `child_claim_list_mono_loop0`: 136 claims a frame, 64 blocks; its head here, its sixteen windows
--- in `Mono{q}`.
+-- `child_claim_list_mono_loop0`: 136 claims a frame, 64 blocks.
 set_option maxRecDepth 100000 in
 theorem mono136_idx : coreProgram.find? fn_idx% «child_claim_list_mono_loop0» = some
     (coreProgram.getD idx% «child_claim_list_mono_loop0» default) :=

@@ -1,7 +1,9 @@
 /-
   LeanVM.Guest.B1.VerifySub.NodeShapes
 
-  Where `verify_sub`, `certify_placement` and `verify_tables` pop: their bodies' witness hints and noisy calls by position, every block between them free of witness hints, its callees in the bit set of functions passing `noWitJ` (kernel evaluation).
+  Where `verify_sub`, `certify_placement` and `verify_tables` pop: their bodies' witness hints and noisy calls by
+  position, every block between them free of witness hints, its callees in the bit set of functions passing `noWitJ`
+  (kernel evaluation).
 -/
 
 module
@@ -20,7 +22,9 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # The bodies' shapes
 
-`segOk j G l a n`: the block of `n` statements from position `a` of `l`, a body of function `j`, cannot return and passes `Arm.noWitBlockG j G`, `G` the bit set `Arm.nwBits` of the body's callees (but `verify_sub`'s three whose pops are read), each subtree's function checked once. `stmtAt l a s`: statement `a` of `l` is `s`.
+`segOk j G l a n`: the block of `n` statements from position `a` of `l`, a body of function `j`, cannot return and
+passes `Arm.noWitBlockG j G`, `G` the bit set `Arm.nwBits` of the body's callees (but `verify_sub`'s three whose pops
+are read), each subtree's function checked once. `stmtAt l a s`: statement `a` of `l` is `s`.
 
 * `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `55`, `certify_placement` at `243`, `verify_tables` at `355`, the `open_stacked` dispatch at `1588`;
 * `certify_placement` (`cpShape_ok`): the group order's hint at `135`;

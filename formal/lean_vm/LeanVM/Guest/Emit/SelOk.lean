@@ -16,8 +16,8 @@ public import LeanVM.Guest.Local.Step
 
 A `match` or a dispatch on the cell `xc` reads slot `first + e` of the jump tables, `fp[xc] = g^e`.
 The core relation holds only for `e` below the arms' number `n`, so each needs a bound on its
-selector. Today's local pass checks it with `Check.boundOk` on facts its certificate names at the
-anchor. The emitter tests the three kinds most of the guest's selectors take (`selOk`, `Emit.lean`):
+selector. The window checks use `Check.boundOk` on facts the certificate names at the anchor. The emitter tests
+the three kinds most of the guest's selectors take (`selOk`, `Emit.lean`):
 
 * **a precondition bound**: `(xc, m)` among the function's bounds `X.pre`, `m ≤ n`. The function's
   precondition holds of the final memory (`BndHolds`), on every path.

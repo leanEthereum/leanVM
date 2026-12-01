@@ -17,35 +17,36 @@ public import LeanVM.Guest.B2C.ShareOk
 public import LeanVM.Guest.CheckStatic
 
 /-!
-# The emitter's targets
+# What the emitter's checks give
 
 A glue module, not a check: it reads the program (`Glob`), so no per-function check imports it.
 
-**The premise.** `EmitAt j X A`: function `j`'s context is `X` (`CtxOf`), its code is the
-emitted code at choices `A` (`emitOk`), the jump-table slots it reads hold what it assumes
-(`tablesOk`), its choices' cells are its certificate's (`A.locs = (certOf j).locs`, the
-certificate's cuts and contracts kept as they are), and the certificate's windows pass their static
-checks (`staticFast`: cells consecutive, insertions, the parameters at cells `2, 3, …`), and
-every `ret` returns the certificate's number of words, with no bounds after (`retOk`), and every
-call names one of its certificate's callees of its arity (`arityOk`), and its entry's cells are the
-certificate's (`entryOk`: the parameters, a loop helper's own frame pointer), and its callees are
-functions the program checks, with contracts the emitter's calls establish (`calleesOk`), and
-each cut's statements before it end at most at its offset (`cutsOk`).
-`FreshAt j X A` adds the freshness walk and the frame size, for completeness and sharing.
+**The premise.** `EmitAt j X A` says that:
 
-**The targets**, each implying an interface a consumer reads today:
+* function `j`'s context is `X` (`CtxOf`);
+* its code is the emitted code at choices `A` (`emitOk`);
+* the jump-table slots it reads hold what it assumes (`tablesOk`);
+* its choices' cells are its certificate's (`A.locs = (certOf j).locs`, the certificate's cuts and contracts kept as
+  they are);
+* the certificate's windows pass their static checks (`staticFast`: cells consecutive, insertions, the parameters at
+  cells `2, 3, …`);
+* every `ret` returns the certificate's number of words, with no bounds after (`retOk`);
+* every call names one of its certificate's callees of its arity (`arityOk`);
+* its entry's cells are the certificate's (`entryOk`: the parameters, a loop helper's own frame pointer);
+* its callees are functions the program checks, with contracts the emitter's calls establish (`calleesOk`);
+* each cut's statements before it end at most at its offset (`cutsOk`).
 
-* `EmitSound`: `EmitAt j X A → RunSound j`. `RunSound j` is a function's run from its body's
-  semantics (`Local.run_of_body`'s conclusion) under the window checker's hypotheses, at function
-  `j` (`Sound.lean`'s `b2_step` and `b2_mainL` read exactly that).
-* `EmitCpl`: `EmitAt j X A → FreshAt j X A → B2C.CplOk j` (`B2C/CplAll.lean`'s `cplOk_all`).
-* `EmitShare`: `EmitAt j X A → FreshAt j X A → B2C.ShareOk j` (`B2C/KFacts.lean`'s `shareOk_of`).
-* `EmitStatic`: `EmitAt j X A → StaticOk (coreOf j) (certOf j)` (`SoundFacts.staticOk_of`, read by
-  `B2C/Frame*`, `B2C/Chain`), from `EmitAt`'s `staticFast` (`Emit/EmitStatic.lean`).
+**The targets**, each implying an interface a consumer reads:
 
-The plan (`notes/emit-plan.md`) says which track proves which, the side conditions a track may
-add to `EmitAt` (the selectors' bounds at a `match`, the callees' contracts at a call), and the
-route's `PairSpec`/`FrameSpec` targets.
+* `EmitSound`: `EmitAt j X A → RunSound j`, proved by `emit_sound`. `RunSound j` is a function's run from its body's
+  semantics (`Local.run_of_body`'s conclusion) under the window checker's hypotheses, at function `j` (`Sound.lean`'s
+  `b2_step` and `b2_mainL` read exactly that).
+* `EmitStatic`: `EmitAt j X A → StaticOk (coreOf j) (certOf j)`, proved by `emit_static` from `EmitAt`'s `staticFast`
+  (`SoundFacts.staticOk_of`, read by `B2C/Frame*`, `B2C/Chain`).
+* `EmitCpl`: `EmitAt j X A → FreshAt j X A → B2C.CplOk j` (`B2C/CplAll.lean`'s `cplOk_all`), and `EmitShare`: the same
+  for `B2C.ShareOk j` (`B2C/RunsFit.lean`'s `shareOk_of`). `FreshAt j X A` adds the freshness walk and the frame size.
+  Completeness and sharing are proved from the combined check `emitOkK2CLS` (`Emit/CplGlue.lean`,
+  `Emit/ShareKLink.lean`), not through these two statements.
 -/
 
 namespace LeanVM.Guest.Emit

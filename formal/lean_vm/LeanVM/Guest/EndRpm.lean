@@ -43,9 +43,9 @@ composed with the protocol's theorems in the random-permutation model (`Statemen
   `knowledgeSoundnessBound Q` for `Q` queries: `KnowledgeSoundness`
   (`knowledgeSoundness_holds`) and `guest_knowledge`.
 * `aggregate_sound_outer : MemoryAggregateSound decode`: with `decode_binds`, an accepted
-  aggregate's statement `s`, under the deployed IV and of the guest's shape, is the one the extracted execution decodes, with a witness holding it, or that
-  execution's decoding and `s` give an explicit Keccak-256 collision, except with the same
-  probability.
+  aggregate's statement `s`, under the deployed IV and of the guest's shape, is the one the extracted execution
+  decodes, with a witness holding it, or that execution's decoding and `s` give an explicit Keccak-256 collision,
+  except with the same probability.
 * `aggregate_complete_of`: a node within the budget has an execution of the guest whose honest
   proof the verifier rejects, in the random-permutation model, with probability at most
   `completenessError fuel + rpmError (completenessPermCalls fuel)` (`Rpm.completenessRpm`).

@@ -2,7 +2,8 @@
 checks, run on the Python emitter's states. `kc_ok(prog, k)` is true only when every check the kernel decides holds:
 the body returning only at its end (`lastOkC`), a loop helper's own frame pointer a fixed cell, and the companion's
 verdict (`finalC`): each statement's checks at its site, each separately counted arm (`Data.cplArms`) within its
-counts, and every path's other counts within `pmax`. The plumbing data (`B2C.Plumb`) and the self cells are read off the packs' `Bundle.lean`.
+counts, and every path's other counts within `pmax`. The plumbing data (`B2C.Plumb`) and the self cells are read off the packs'
+`Bundle.lean`.
 
 Usage: python3 -I scripts/emit/cplk.py [--only F ...]  (prints the functions that fail and why)"""
 import ast

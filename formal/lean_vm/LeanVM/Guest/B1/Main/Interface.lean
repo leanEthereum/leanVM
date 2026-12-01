@@ -116,9 +116,9 @@ def ChildWordsAt (rd : Reader) (cpi cfresh ccarried : E) (c : ℕ) (cc : ChildCl
 
 /-! ## What `main` asks of its callees with a witness -/
 
-/-- **What a `verify_sub` call establishes for the proof `π`** (B1-d's `verify_sub`): its first four cells hold a public input and an IV, its sixth
-argument the child proof's claim on the bytecode (`23` coordinates, then the value), and the
-deferring verifier accepts `π` for the public input under the iv. -/
+/-- **What a `verify_sub` call establishes for the proof `π`** (B1-d's `verify_sub`): its first four cells hold
+a public input and an IV, its sixth argument the child proof's claim on the bytecode (`23` coordinates, then the
+value), and the deferring verifier accepts `π` for the public input under the iv. -/
 def VerifySubOut (bytecode : List K) (rd : Reader) (args : List E) (π : Proof) : Prop :=
   ∃ pi0 pi1 s0 s1 gsq out, args = [pi0, pi1, s0, s1, gsq, out] ∧
     ∃ (iv pi : Digest256) (fresh : BytecodeClaim), (s0, s1) = digestHalves iv ∧

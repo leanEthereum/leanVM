@@ -31,7 +31,6 @@ def vtSelKP (i : ℕ) : ℕ := vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSe
 def vtSelKC (i : ℕ) : ℕ :=
   vtSelE (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).2.2.2.1
 
-
 /-- `l.idxOf x` by the recursor, comparing by `Nat.beq`: what the kernel evaluates fast. -/
 noncomputable def idxOfR (l : List ℕ) (x : ℕ) : ℕ :=
   List.rec (motive := fun _ ↦ ℕ) 0 (fun y _ r ↦ Bool.rec (Nat.succ r) 0 (Nat.beq y x)) l

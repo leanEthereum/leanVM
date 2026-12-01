@@ -18,11 +18,10 @@ The six opcode components of the leanISA instance (`opcodeComponent`, `opcodeTab
 `LeanIsa.lean`), and what the kernel decides of them: their constraints' and messages' degrees,
 their messages' widths, their count columns against their push flushes and as numbers
 (`countCols`), and their flushes in the canonical form of `Complete/Flushes.lean` (`clNF`) against
-the verifier's (`refNF`). The kernel
-shares nothing between declarations, and a component's expressions cost it most of each
-decision (Clean builds them through its vectors), so every fact is one evaluation of the six
-components (`opcodeOk`), from which `LeanIsa.lean`, `LeanIsa/Bus.lean` and `Complete/Flushes.lean`
-read theirs.
+the verifier's (`refNF`). The kernel shares nothing between declarations, and a component's
+expressions cost it most of each decision (Clean builds them through its vectors), so every fact
+is one evaluation of the six components (`opcodeOk`), from which `LeanIsa.lean`,
+`LeanIsa/Bus.lean` and `Complete/Flushes.lean` read theirs.
 -/
 
 namespace LeanVM.Protocol

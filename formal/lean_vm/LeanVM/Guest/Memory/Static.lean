@@ -464,8 +464,8 @@ end
 /-! ### Sums on the recursors
 
 The walks below add and join a bound per statement. `+`, `max` and `++` reach the kernel's native operations and
-`List.rec` through several instances and the equation compiler at each; these forms (and `Core.appR`) do not (`Option.addAccK_eq`,
-`Option.maxAccK_eq`). -/
+`List.rec` through several instances and the equation compiler at each; these forms (and `Core.appR`) do not
+(`Option.addAccK_eq`, `Option.maxAccK_eq`). -/
 
 /-- `Nat.max` by `Nat.ble`. -/
 noncomputable def maxK (a b : ℕ) : ℕ := Bool.rec a b (Nat.ble a b)
