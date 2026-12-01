@@ -36,6 +36,7 @@ public import X86.Auto.ApMSq
 public import X86.Auto.ApMWalks
 public import X86.Auto.BornHint
 public import X86.Auto.BornInfer
+public import X86.Auto.BumpV
 public import X86.Auto.BytesOp
 public import X86.Auto.BytesOpCuts
 public import X86.Auto.BytesOpDefs
@@ -288,6 +289,7 @@ public import X86.Auto.MlFInv
 public import X86.Auto.MlFMacros
 public import X86.Auto.MlFWalks
 public import X86.Auto.MlFWalks2
+public import X86.Auto.MulV
 public import X86.Auto.Outer
 public import X86.Auto.PE
 public import X86.Auto.PECuts
