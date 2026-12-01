@@ -42,7 +42,7 @@ theorem registered_iff_info {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
     (guestW L).registered j ↔ ((coreOf j).loop && (infoOf j).2.2.2.1.1) = true := by
   have h := registered_iff guestTraced_nodup (getElem_mem_guestTraced h1 h2)
   rw [show (tfOf j).core.id = j from coreOf_id h1 h2] at h
-  show ((LeanVM.Compiler.loopTable guestTraced)[j]?).any (·.registered) = true ↔ _
+  show ((LeanVM.Compiler.loopTable Compiled.guestTraced)[j]?).any (·.registered) = true ↔ _
   rw [h]
 
 /-- **The decided test is the back end's self pointer**, for a function `1 ≤ j < nFns`. -/
@@ -53,14 +53,17 @@ theorem selfTest_iff {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
   unfold selfTest
   rw [guestSelfCells_eq j h1 h2]
   by_cases hc : ((coreOf j).loop && (infoOf j).2.2.2.1.1) = true
-  · rw [if_pos hc]
+  · simp only [hc, ↓reduceIte]
     have hne : (2 + (coreOf j).params.length == 0) = false := by
       rw [beq_eq_false_iff_ne]; omega
     simp only [hne, Bool.false_or, Bool.and_eq_true, decide_eq_true_eq]
     exact ⟨fun ⟨⟨a, _⟩, b⟩ => ⟨a, fun _ => b⟩, fun ⟨a, b⟩ => ⟨⟨a, h2⟩, b (hr.mpr hc)⟩⟩
-  · rw [if_neg hc]
-    simp only [beq_self_eq_true, Bool.true_or, Bool.and_true, Bool.and_eq_true, decide_eq_true_eq]
-    exact ⟨fun ⟨a, _⟩ => ⟨a, fun h => absurd (hr.mp h) hc⟩, fun ⟨a, _⟩ => ⟨a, h2⟩⟩
+  · constructor
+    · intro h
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+      exact ⟨h.1.1, fun hreg => absurd (hr.mp hreg) hc⟩
+    · rintro ⟨a, -⟩
+      simp [hc, a, h2]
 
 end Tests
 
@@ -98,8 +101,9 @@ theorem unfoldsV_replay (hpa : PlacesAgree) {input : PublicInput} {t : Execution
   rw [RLg_eq] at h
   obtain ⟨-, fp, -, ⟨-, hpre, ⟨n, hn⟩, tf, htf, hid, hw1, hw2⟩, -, -⟩ :=
     (relL_iff coreProgram f args rets).mp h
-  obtain ⟨j, hj1, hj2, rfl⟩ := mem_guestTraced htf
-  have hf : f = j := hid.symm.trans (coreOf_id hj1 hj2)
+  obtain ⟨j, hj1, hj2, htfj⟩ := mem_guestTraced htf
+  subst htfj
+  have hf : j = f := (coreOf_id hj1 hj2).symm.trans hid
   subst hf
   have hj2' : 2 ≤ j := by
     by_contra hlt
@@ -135,7 +139,8 @@ theorem unfoldsV_replay (hpa : PlacesAgree) {input : PublicInput} {t : Execution
     obtain rfl := Option.some.inj hsome
     obtain ⟨j', -, htest'⟩ := List.any_eq_true.mp hany
     simp only [enteredTest, Bool.and_eq_true, decide_eq_true_eq] at htest'
-    obtain ⟨⟨⟨⟨hpc, rfl⟩, hself'⟩, hw1'⟩, hw2'⟩ := htest'
+    obtain ⟨⟨⟨⟨hpc, hjj⟩, hself'⟩, hw1'⟩, hw2'⟩ := htest'
+    subst j'
     rw [hargs] at hw1'
     rw [hargs, hrets] at hw2'
     have hself := ((selfTest_iff hj1 hj2).mp hself').2
@@ -157,6 +162,7 @@ theorem unfoldsV_replay (hpa : PlacesAgree) {input : PublicInput} {t : Execution
     have hrow : frameVWith states L.read j args rets = fun v ↦ placeWith L.read r.fp (Sites.cellOf j v.idx) := by
       simp only [frameVWith, hfirst]
     have hagree := hpa j hj1 hj2 L r.fp
+    unfold LeanVM.Compiler.World.BodyHolds at hbody
     rw [show (tfOf j).core.id = j from coreOf_id hj1 hj2] at hbody
     refine ⟨coreOf j, coreOf_find hj1 hj2, ?_, ?_⟩
     · rw [hrow, ← hw1', List.map_congr_left fun v hv => hagree v (List.mem_append_left _ hv)]
