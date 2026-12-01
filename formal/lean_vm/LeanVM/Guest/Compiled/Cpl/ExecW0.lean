@@ -46,7 +46,7 @@ namespace LeanVM.Guest.Compiled.Cpl
 
 open LeanVM.Compiler LeanVM.Compiler.Complete LeanVM.Parameters LeanVM.Semantics LeanVM.Core
   LeanVM.Core.Memory
-open LeanVM.Guest.Memory (atomHeapDest? hintDest? destHeap? hints_insts heapHintAddrs ExactAt)
+open LeanVM.Guest.Memory (ExactAt)
 open LeanVM.Guest.EndExec (Ref)
 open LeanVM.Node
 open LeanVM.Guest.End (bytecode work hdrOf)
@@ -65,7 +65,7 @@ another call gets its caller's frame as second word. -/
 noncomputable def refHdr (P : Core.Program) (I : Memory.Inst) (i : ℕ) : E × E :=
   if ClosingT P I.t i then I.hdr else (0, ofK (addressOfIndex I.fp))
 
-theorem events_retempT {P : Core.Program} {fs : String → ℕ} {ν : ℕ → String → Val → V → E}
+theorem events_retempT {P : Core.Program} {fs : FnId → ℕ} {ν : ℕ → FnId → Val → V → E}
     (hF : P.Fresh) (pos : ℕ × ℕ) : ∀ t : Tree, (t.retemp P fs ν pos).events P = t.events P
   | .node .. => by rw [retemp_node]; exact events_retemp hF
   | .phantom .. => by rw [retemp_phantom]
@@ -85,7 +85,7 @@ theorem refHdr_keeps {κ₀ : ℕ} {W : World κ₀} (hF : W.core.Fresh) : HdrKe
 /-! ## The reference run -/
 
 /-- **The reference run of a core run at `W0`**, its temporaries re-chosen at `ν`. -/
-noncomputable def refOf (hdr : E × E) (T : Tree) (ν : ℕ → String → Val → V → E) : Ref :=
+noncomputable def refOf (hdr : E × E) (T : Tree) (ν : ℕ → FnId → Val → V → E) : Ref :=
   ⟨W0.fsB, refHdr coreProgram, W0.cellsB, W0.cellB, hdr,
     T.retemp coreProgram W0.fsB ν (0, T.block W0.fsB coreProgram.loop),
     logMem ((T.retemp coreProgram W0.fsB ν (0, T.block W0.fsB coreProgram.loop)).total W0.fsB),
@@ -107,7 +107,7 @@ theorem ref_of_run {hdr : E × E} {T : Tree} {M : MemoryImage (logMem (T.total W
       show logMem ((T.retemp coreProgram W0.fsB ν _).total W0.fsB) ≤ 28
       rw [total_retemp]; exact hR.log28
     name := by
-      show (T.retemp coreProgram W0.fsB ν _).name = "main"
+      show (T.retemp coreProgram W0.fsB ν _).name = fn_idx% «main»
       rw [name_retemp]; exact hR.main
     honest := ⟨rd, by convert hH using 1⟩
     covers := by convert hH.toHonest.covers using 1
@@ -173,7 +173,7 @@ theorem ref_steps {r : Ref} (hr : r.Ok) {R : Val → Ev → Prop}
 /-- A path event of an honest instance holds on the reference memory. -/
 theorem ref_holds {r : Ref} (hr : r.Ok) {I : Memory.Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs) :
     ∀ e ∈ es, e.Holds r.img.read σ := by
   rcases insts_good r.T _ r.hdr hr.valid I hI with ⟨_, _, hv⟩ | ⟨_, _, hph⟩
@@ -258,14 +258,14 @@ theorem ptrOk_path {σ : Val} {body : List Stmt} {p : V} (hp : Res.ptrOk (Res.sp
 
 section Heap
 
-variable {hdr : E × E} {T : Tree} {M : MemoryImage (logMem (T.total W0.fsB))} {ν : ℕ → String → Val → V → E}
+variable {hdr : E × E} {T : Tree} {M : MemoryImage (logMem (T.total W0.fsB))} {ν : ℕ → FnId → Val → V → E}
 
 /-- **Each word a heap hint of the reference run writes is a word of the core run's data or
 header**, below its words. -/
 theorem ref_word (hR : RunHyps W0 hdr T M)
     (hhint : T.HintsIn coreProgram W0.fsB W0.cellB (fun i => i < 2) (0, T.block W0.fsB coreProgram.loop))
     {I : Memory.Inst} (hI : I ∈ honestInsts coreProgram W0.fsB (refHdr coreProgram) hdr (refOf hdr T ν).T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {a : Atom}
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {a : Atom}
     (ha : Ev.atom a ∈ I.t.events coreProgram) {p : V} {off len : ℕ} (hd : atomHeapDest? a = some (p, off, len))
     {k : ℕ} (hk : k < len) :
     ∃ i < T.total W0.fsB, (σ p).limb 0 * addressOfIndex (off + k) = addressOfIndex i := by
@@ -395,13 +395,13 @@ def ModedGuest : Prop := ∀ r : Ref, r.Ok → r.T.Moded coreProgram
 
 /-- **The executor's hypotheses at `W0`** for a core run with its run hypotheses, exact, popping the
 honest pushes, its heap hints in its data, within a budget of committed size at most `2^30`. -/
-theorem execHyps_W0 (hM : ModedGuest) {seed : LeanVM.Protocol.Digest} {s : NodeStatement} {w : NodeWitness}
-    {T : Tree} {M : MemoryImage (logMem (T.total W0.fsB))} (hR : RunHyps W0 (hdrOf (statementDigest seed s)) T M)
+theorem execHyps_W0 (hM : ModedGuest) {iv : LeanVM.Protocol.Digest256} {s : NodeStatement} {w : NodeWitness}
+    {T : Tree} {M : MemoryImage (logMem (T.total W0.fsB))} (hR : RunHyps W0 (hdrOf (statementDigest iv s)) T M)
     (hhint : T.HintsIn W0.core W0.fsB W0.cellB (fun i => i < 2) (0, T.block W0.fsB W0.core.loop))
     (hex : T.Every (ExactAt coreProgram M.read))
-    (hss : SameStreams (T.pops coreProgram M.read) (Hints.honestPushes bytecode seed s w))
+    (hss : SameStreams (T.pops coreProgram M.read) (Hints.honestPushes bytecode iv s w))
     {b : End.Budget} {u : End.Work} (hb : b.size u ≤ 2 ^ 30) (hc : ∀ op, Deployed.cnt T op ≤ (b.instrs op).eval u) :
-    ExecHyps W0 keyedG (hdrOf (statementDigest seed s)) T M (guestStreams bytecode seed s w) := by
+    ExecHyps W0 keyedG (hdrOf (statementDigest iv s)) T M (guestStreams bytecode iv s w) := by
   obtain ⟨ν0, hr⟩ := ref_of_run hR
   have hh : T.HintsIn coreProgram W0.fsB W0.cellB (fun i => i < 2) (0, T.block W0.fsB coreProgram.loop) := by
     rw [← W0_core]; exact hhint
@@ -422,8 +422,8 @@ theorem execHyps_W0 (hM : ModedGuest) {seed : LeanVM.Protocol.Digest} {s : NodeS
 
 /-- **The core runs of the guest's nodes at `W0`**, given that every reference run is moded. -/
 theorem runOk_W0 (hM : ModedGuest) : EndExec.RunOk W0 keyedG := by
-  intro seed s w hrel hlim hok hbs
-  obtain ⟨T, M, hR, hw, hc, hss, hex, hhint⟩ := guest_run_hyps_W0 seed s w hrel hlim hok hbs
+  intro iv s w hrel hlim hok hbs
+  obtain ⟨T, M, hR, hw, hc, hss, hex, hhint⟩ := guest_run_hyps_W0 iv s w hrel hlim hok hbs
   refine ⟨T, M, hR, execHyps_W0 hM hR hhint hex hss hbs hc, hw, fun ν op => ?_⟩
   rw [progCost_reT_W0]
   exact hc op

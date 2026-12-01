@@ -29,7 +29,7 @@ public import LeanVM.Guest.CoreMode.Gen.All
   `guestExecution_complete_on_verified_honest_children`.
 * `Budget.guest_complete`: the guest is complete within the deployed budget; `guest_complete_numeric`
   at `deployedBvAt`; `guest_complete_on_acceptable_children : GuestCompleteOnAcceptableChildren`,
-  at any seed.
+  at any iv.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -60,11 +60,11 @@ theorem guestExecution_complete_holds : GuestExecutionComplete :=
 children**, with no collision alternative: a node within the deployed limits whose children carry
 honest proofs (`HonestChild`) has acceptable children (`acceptableChildren_of_honest`). -/
 theorem guestExecution_complete_on_honest_children (s : NodeStatement) (w : NodeWitness)
-    (hrel : NodeRelation (bytecodeWords guestProgram) (deployedSeed guestProgram) s w)
+    (hrel : NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) s w)
     (hlim : DeployedLimits s w) (hon : ∀ child ∈ w.children, HonestChild child) :
     ∃ execution, guestExecution guestProgram s w = .ok execution ∧
       ValidExecution guestProgram
-        (PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) s)) execution ∧
+        (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) s)) execution ∧
       execution.committedSize ≤ 2 ^ 30 :=
   guestExecution_complete_on_honest_children_of backendOk_W0 (Compiled.Cpl.runOk_W0 moded_guest)
     s w hrel hlim hon
@@ -74,17 +74,17 @@ carrying the honest prover's proofs that the deployed verifier accepts**, with n
 alternative: each child's fresh claim is true (`freshClaim_holds_of_leanVmVerifier`), so it is a
 `HonestChild`. -/
 theorem guestExecution_complete_on_verified_honest_children (s : NodeStatement) (w : NodeWitness)
-    (hrel : NodeRelation (bytecodeWords guestProgram) (deployedSeed guestProgram) s w)
+    (hrel : NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) s w)
     (hlim : DeployedLimits s w)
     (hon : ∀ child ∈ w.children,
-      let input := PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) child.statement)
+      let input := PublicInput.ofDigest (statementDigest (deployedIv guestProgram) child.statement)
       (∃ (execution : Execution guestProgram) (ρ : ℕ),
         LeanVM.Prover.prove (m := Id) keccakF1600 guestProgram input execution ρ (2 ^ 35) =
           some child.proof) ∧
       leanVmVerifier (m := Id) keccakF1600 guestProgram input child.proof = true) :
     ∃ execution, guestExecution guestProgram s w = .ok execution ∧
       ValidExecution guestProgram
-        (PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) s)) execution ∧
+        (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) s)) execution ∧
       execution.committedSize ≤ 2 ^ 30 :=
   guestExecution_complete_on_verified_honest_children_of backendOk_W0
     (Compiled.Cpl.runOk_W0 moded_guest) s w hrel hlim hon
@@ -101,7 +101,7 @@ open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 
 @[expose] public section
 
-/-- **The aggregation guest is complete within the deployed budget**: for every seed, statement
+/-- **The aggregation guest is complete within the deployed budget**: for every iv, statement
 and witness with `NodeRelation`, within `GuestLimits`, its children accepted, and the node's
 committed size at the budget at most `2^30`, there is a valid execution of the guest on the
 statement's digest within the verifier's size cap; each child's `verify_sub` charged
@@ -121,11 +121,11 @@ theorem guest_complete_numeric : GuestCompleteWithin (deployedBudget deployedBvA
       obtain ⟨h1, h2, h3, h4⟩ := B1.Main.childShape_bounds End.bytecode_length hok hch
       exact (vsBoundAt_eq_deployedBvAt h1 h2 h3 h4).le
 
-/-- **Every node within the deployed limits has a valid execution of the guest**, at any seed
+/-- **Every node within the deployed limits has a valid execution of the guest**, at any iv
 (`GuestCompleteOnAcceptableChildren`). -/
 theorem guest_complete_on_acceptable_children : GuestCompleteOnAcceptableChildren :=
-  fun seed s w hrel hlim hok ↦
-    guest_complete_numeric seed s w hrel (GuestLimits.of_limits (hlim.toB hrel) hrel.1) hok
+  fun iv s w hrel hlim hok ↦
+    guest_complete_numeric iv s w hrel (GuestLimits.of_limits (hlim.toB hrel) hrel.1) hok
       (size_le (hlim.toB hrel) hrel.1)
 
 end

@@ -164,16 +164,16 @@ theorem guest_ext {κ₀ : ℕ} {W : World κ₀} (hW : W.Compiled) (hC : ∀ tf
     (hcore : W.core = coreProgram) {hdr : E × E} {T : Memory.Tree} {M : MemoryImage (logMem (T.total W.fsB))}
     (hR : RunHyps W hdr T M)
     (hhint : T.HintsIn W.core W.fsB W.cellB (fun i => i < 2) (0, T.block W.fsB W.core.loop))
-    (hex : T.Every (ExactAt coreProgram M.read)) {bytecode : List K} {seed : LeanVM.Protocol.Digest}
+    (hex : T.Every (ExactAt coreProgram M.read)) {bytecode : List K} {iv : LeanVM.Protocol.Digest256}
     {s : LeanVM.Node.NodeStatement} {w : LeanVM.Node.NodeWitness}
-    (hss : SameStreams (T.pops coreProgram M.read) (Hints.honestPushes bytecode seed s w)) :
+    (hss : SameStreams (T.pops coreProgram M.read) (Hints.honestPushes bytecode iv s w)) :
     ∃ X : List Write, (∀ q ∈ X, (∃ i, q.1 = addressOfIndex i ∧
       (T.Data W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop) i ∨ i < 2)) ∧ M.read q.1 = some q.2) ∧
-    ∀ ν (rd : Reader), LeanVM.Guest.Memory.HonestX W.core W.fsB W.hdrB W.cellsB hdr (reT W T ν) rd [] [] X →
+    ∀ ν (rd : Reader), HonestX W.core W.fsB W.hdrB W.cellsB hdr (reT W T ν) rd [] [] X →
       (reT W T ν).Exact W.core (honestXT W hdr T ν X).read ∧
-      StreamsOf ((reT W T ν).pops W.core (honestXT W hdr T ν X).read) (guestStreams bytecode seed s w) := by
+      StreamsOf ((reT W T ν).pops W.core (honestXT W hdr T ν X).read) (guestStreams bytecode iv s w) := by
   have hx : T.Exact W.core M.read := by rw [hcore]; exact exact_of_every T hex
-  have hst : StreamsOf (T.pops W.core M.read) (guestStreams bytecode seed s w) := by
+  have hst : StreamsOf (T.pops W.core M.read) (guestStreams bytecode iv s w) := by
     rw [hcore, guestStreams, ProverGuest.honestPushes_eq]
     exact streamsOf_group hss
   exact ext_of_run hW hC hR hhint

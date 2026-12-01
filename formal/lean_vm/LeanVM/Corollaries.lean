@@ -3,7 +3,7 @@ module
 public import Statement.Theorems
 public import Statement.Corollaries
 public import LeanVM.Guest.Batch.Node
-public import LeanVM.Guest.EndExecFinal
+public import LeanVM.Guest.ExecBackend
 
 public section
 

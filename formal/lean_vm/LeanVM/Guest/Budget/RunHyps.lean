@@ -47,7 +47,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Gu
 
 @[expose] public section
 
-variable {P : Core.Program} {rd : Reader} {fs fs' : String → ℕ} {cert cert' : String → V → ℕ}
+variable {P : Core.Program} {rd : Reader} {fs fs' : FnId → ℕ} {cert cert' : FnId → V → ℕ}
 
 mutual
 /-- **A valid tree's heap hints are in a region** at two agreeing layouts alike. -/
@@ -102,12 +102,12 @@ open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 /-- **A compiled world of the guest at the cells `cert`**: it runs the guest's core IR, its layout
 agrees with the deployed frame sizes and the cells `cert` on every function, the cells fit the frame
 runs in their frames consecutively, and `main`'s frame is below `2^23` words. -/
-structure GuestWorld {κ₀ : ℕ} (W : World κ₀) (cert : String → V → ℕ) : Prop where
+structure GuestWorld {κ₀ : ℕ} (W : World κ₀) (cert : FnId → V → ℕ) : Prop where
   core : W.core = coreProgram
   agree : AgreeOn coreProgram Deployed.fs W.fsB cert W.cellB
   fit : Lift.RunsFit Deployed.fs cert
   consec : B1.RunsConsec cert
-  frame : W.fsB "main" < 2 ^ 23
+  frame : W.fsB 1 < 2 ^ 23
 
 /-! ## The words -/
 
@@ -121,8 +121,8 @@ theorem deployedBudget_words_mono {Bvf Bvf' : ℕ → ℕ → ℕ} (u : End.Work
   omega
 
 /-- **The deployed budget's words at a node within the deployed limits** are at most `2^26`. -/
-theorem deployed_words_le {seed : Digest} {s : NodeStatement} {w : NodeWitness}
-    (hlim : GuestLimits s w) (hok : ChildrenOk bytecode seed w) :
+theorem deployed_words_le {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
+    (hlim : GuestLimits s w) (hok : ChildrenOk bytecode iv w) :
     (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).words.eval (work s w) ≤ 2 ^ 26 := by
   refine (deployedBudget_words_mono (Bvf' := deployedBvAt) (work s w) fun (p : ℕ × ℕ) hp ↦ ?_).trans ?_
   · obtain ⟨ch, hch, rfl⟩ :=
@@ -139,7 +139,7 @@ theorem logMem_le_of_le {n m : ℕ} (h : n ≤ 2 ^ m) (hm : 23 ≤ m) : logMem n
 
 /-- **A frame run's cells are in the memory**: an instance's frame run, at cells that fit the frame
 runs, is within the run's words. -/
-theorem run_lt {cert : String → V → ℕ} (hrf : Lift.RunsFit Deployed.fs cert) {κ : ℕ}
+theorem run_lt {cert : FnId → V → ℕ} (hrf : Lift.RunsFit Deployed.fs cert) {κ : ℕ}
     {H : LeanVM.Core.Memory.Inst → ℕ → E × E} {hdr : E × E} {T : Tree} (hT : T.total Deployed.fs ≤ 2 ^ κ) :
     ∀ I ∈ honestInsts coreProgram Deployed.fs H hdr T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
       ∀ p r rs, Ev.atom (.frameAddr p (r :: rs)) ∈ I.t.events coreProgram →
@@ -167,23 +167,23 @@ limits and the deployed budget within `2^30` committed words, B1's tree of `main
 `cert`, on the memory image of its layout and the statement's public input, has the executor's run
 hypotheses at `W`, is within the deployed budget's words and instructions, pops the honest pushes,
 is exact at every node, and has its heap hints in its data or the public input. -/
-theorem guest_run_hyps {κ₀ : ℕ} {W : World κ₀} {cert : String → V → ℕ} (hW : GuestWorld W cert) :
-    ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
+theorem guest_run_hyps {κ₀ : ℕ} {W : World κ₀} {cert : FnId → V → ℕ} (hW : GuestWorld W cert) :
+    ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
       (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).size (work s w) ≤ 2 ^ 30 →
       ∃ (T : Tree) (M : MemoryImage (logMem (T.total W.fsB))),
-        RunHyps W (hdrOf (statementDigest seed s)) T M ∧
+        RunHyps W (hdrOf (statementDigest iv s)) T M ∧
         T.total W.fsB ≤ (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).words.eval (work s w) ∧
         (∀ op, Deployed.cnt T op ≤
           ((deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).instrs op).eval (work s w)) ∧
-        SameStreams (T.pops coreProgram M.read) (Hints.honestPushes bytecode seed s w) ∧
+        SameStreams (T.pops coreProgram M.read) (Hints.honestPushes bytecode iv s w) ∧
         T.Every (ExactAt coreProgram M.read) ∧
         T.HintsIn W.core W.fsB W.cellB (fun i => i < 2) (0, T.block W.fsB W.core.loop) := by
-  intro seed s w hrel hlim hok hbs
+  intro iv s w hrel hlim hok hbs
   have hA := hW.agree
   obtain ⟨N, L, hcons, hin, hN, hNb, hrelL⟩ :=
-    mainCompletePE_deployed hW.fit (mainExactHyp hW.fit hW.consec) seed s w hrel hlim hok hbs
+    mainCompletePE_deployed hW.fit (mainExactHyp hW.fit hW.consec) iv s w hrel hlim hok hbs
   have h26 : N ≤ 2 ^ 26 := hNb.trans (deployed_words_le hlim hok)
-  set hdr := hdrOf (statementDigest seed s) with hhdr
+  set hdr := hdrOf (statementDigest iv s) with hhdr
   have h64 : logMem N < 64 := by have := logMem_le_maxLogMem hN; unfold maxLogMem at this; omega
   have hlow : B1.LowDef (logMem N) (B1.Main.imageOf (logMem N) L hdr).read := fun i hi => by
     rw [MemoryImage.read_gpow h64 _ ⟨i, hi⟩]; rfl
@@ -223,13 +223,13 @@ theorem guest_run_hyps {κ₀ : ℕ} {W : World κ₀} {cert : String → V → 
 /-! ## The budget -/
 
 mutual
-theorem treeCost_eq_weightV (ω : String → Val → ℕ) :
+theorem treeCost_eq_weightV (ω : FnId → Val → ℕ) :
     ∀ t : Tree, treeCost ω t = Deployed.weightV ω t
   | .node f σ bufs kids => by
       rw [treeCost, Deployed.weightV, treeCostKids_eq_weightVKids ω kids]
   | .phantom .. => by rw [treeCost, Deployed.weightV]
 
-theorem treeCostKids_eq_weightVKids (ω : String → Val → ℕ) :
+theorem treeCostKids_eq_weightVKids (ω : FnId → Val → ℕ) :
     ∀ ks : List Tree, treeCostKids ω ks = Deployed.weightVKids ω ks
   | [] => by rw [treeCostKids, Deployed.weightVKids]
   | k :: ks => by
@@ -240,7 +240,7 @@ end
 /-- **The world's budget is the deployed count**: when each function costs the deployed count of
 its path and the jump tables have `Data.jtSlots` slots, the budget of a run and the jump tables'
 `SET`s is `Deployed.cnt`. -/
-theorem progCost_eq {κ₀ : ℕ} {W : World κ₀} {keyed : String → Bool}
+theorem progCost_eq {κ₀ : ℕ} {W : World κ₀} {keyed : FnId → Bool}
     (hcost : ∀ f σ op, W.fnCost keyed f σ op = Deployed.pathCountN f σ op)
     (hsl : W.slots.size = Deployed.Data.jtSlots) (T : Tree) (op : Opcode) :
     W.progCost keyed T op + prologueOps W op = Deployed.cnt T op := by
@@ -249,9 +249,9 @@ theorem progCost_eq {κ₀ : ℕ} {W : World κ₀} {keyed : String → Bool}
   rw [World.progCost, hω, treeCost_eq_weightV, Deployed.cnt, prologueOps, Deployed.jtSets, hsl]
 
 /-- **The world's budget of the re-chosen run is the deployed count of the run.** -/
-theorem progCost_reT {κ₀ : ℕ} {W : World κ₀} {keyed : String → Bool} (hcore : W.core = coreProgram)
+theorem progCost_reT {κ₀ : ℕ} {W : World κ₀} {keyed : FnId → Bool} (hcore : W.core = coreProgram)
     (hcost : ∀ f σ op, W.fnCost keyed f σ op = Deployed.pathCountN f σ op)
-    (hsl : W.slots.size = Deployed.Data.jtSlots) (T : Tree) (ν : ℕ → String → Val → V → E)
+    (hsl : W.slots.size = Deployed.Data.jtSlots) (T : Tree) (ν : ℕ → FnId → Val → V → E)
     (op : Opcode) :
     W.progCost keyed (reT W T ν) op + prologueOps W op = Deployed.cnt T op := by
   rw [progCost_eq hcost hsl, reT, hcore, Deployed.cnt_retemp coreProgram_fresh]
@@ -274,12 +274,12 @@ theorem instrs_le_maxSteps {words : ℕ} {c : Opcode → ℕ} (h : End.sizeOf wo
 
 /-- **The world's budget of the re-chosen run, with the jump tables' `SET`s, is within `maxSteps`**
 when the deployed count of the run is within a budget of committed size at most `2^30`. -/
-theorem steps_le_maxSteps {κ₀ : ℕ} {W : World κ₀} {keyed : String → Bool}
+theorem steps_le_maxSteps {κ₀ : ℕ} {W : World κ₀} {keyed : FnId → Bool}
     (hcore : W.core = coreProgram)
     (hcost : ∀ f σ op, W.fnCost keyed f σ op = Deployed.pathCountN f σ op)
     (hsl : W.slots.size = Deployed.Data.jtSlots) {b : End.Budget} {u : End.Work} {T : Tree}
     (hb : b.size u ≤ 2 ^ 30) (hc : ∀ op, Deployed.cnt T op ≤ (b.instrs op).eval u)
-    (ν : ℕ → String → Val → V → E) :
+    (ν : ℕ → FnId → Val → V → E) :
     W.progCost keyed (reT W T ν) .xor + W.progCost keyed (reT W T ν) .mulNative +
       W.progCost keyed (reT W T ν) .setConstant + W.progCost keyed (reT W T ν) .deref +
       W.progCost keyed (reT W T ν) .jump + W.progCost keyed (reT W T ν) .keccak + W.slots.size ≤
