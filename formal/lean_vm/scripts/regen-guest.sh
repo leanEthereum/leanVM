@@ -314,9 +314,9 @@ done
 # first (`exes`), together. A part's output is printed when it ends; a part whose inputs failed does not run.
 after_exes=(export) after_programs=(export) after_core_ir=(exes)
 after_core_names=(core_ir) after_core_vsat=(core_ir) after_core_valnames=(core_ir) after_changes=(core_ir)
-after_core_mode_fnreg=(core_ir) after_core_mode_anylink=(core_ir) after_core_mode_sigc=(core_ir)
+after_core_mode_fnreg=(core_ir) after_core_mode_anylink=(core_valnames) after_core_mode_sigc=(core_valnames)
 after_core_mode_pows=(core_ir) after_core_mode_term=(core_ir) after_core_mode_mono=(core_ir)
-after_core_mode_carry=(core_ir) after_core_mode=(core_names core_mode_anylink)
+after_core_mode_carry=(core_ir) after_core_mode=(core_names core_valnames core_mode_anylink)
 after_vt=(core_names core_vsat core_valnames changes) after_count_callees=(vt) after_memory=(count_callees)
 after_deployed=(memory) after_whir_data=(deployed) after_whir_mat_plan=(whir_data) after_whir_queries=(whir_mat_plan)
 after_count_gen=(whir_queries) after_count_vsos=(count_gen) after_count_loops=(count_gen) after_tables=(count_vsos)
