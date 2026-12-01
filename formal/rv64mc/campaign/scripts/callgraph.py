@@ -1,6 +1,9 @@
+# callgraph.py ROOT OUT.json [GEN]: the call graph of the image whose Lean is Rv64mc/GEN (default Gen; GenF for the
+# faithful image), from its link modules, with each function's height, size and back-edges.
 import re, sys, os, glob, json, collections
 root = sys.argv[1]
-gen = os.path.join(root, 'Rv64mc/Gen')
+GEN = sys.argv[3] if len(sys.argv) > 3 else 'Gen'
+gen = os.path.join(root, 'Rv64mc', GEN)
 idx = {}  # module -> (index, instrs, key)
 for line in open(os.path.join(gen,'index.tsv')).read().splitlines()[1:]:
     mod, i, addr, n, sym, key, link = line.split('\t')
@@ -11,7 +14,7 @@ calls = collections.defaultdict(set)
 for f in glob.glob(os.path.join(gen,'Link','**','*.lean'), recursive=True):
     cur = None
     for line in open(f):
-        m = re.match(r'namespace Rv64mc\.Gen\.(\S+)', line)
+        m = re.match(rf'namespace Rv64mc\.{GEN}\.(\S+)', line)
         if m: cur = m.group(1); continue
         m = re.search(r'«\w+» := ⟨Idx\.(\S+?),', line)
         if m and cur: calls[cur].add(m.group(1))
