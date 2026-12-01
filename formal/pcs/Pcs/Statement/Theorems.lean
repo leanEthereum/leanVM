@@ -1,20 +1,22 @@
 module
 
 public import Pcs.Statement.StackedWhir
+public import Pcs.Statement.RingReduction
 
 /-!
 # The theorems of `pcs`
 
 The end statements of the polynomial commitment scheme, one field of `Theorems` each, defined in
-`Scheme.lean` and `StackedWhir.lean`. `pcs/Pcs.lean` proves `Theorems` (`Pcs.theorems_hold`) with
-Lean's three axioms.
+`Scheme.lean`, `StackedWhir.lean` and `RingReduction.lean`. `pcs/Pcs.lean` proves `Theorems`
+(`Pcs.theorems_hold`) with Lean's three axioms.
 -/
 
 @[expose] public section
 
 namespace Pcs.Statement
 
-/-- **The end theorems of the polynomial commitment scheme**, the stacked WHIR opening. -/
+/-- **The end theorems of the polynomial commitment scheme**, the stacked WHIR opening and ring
+switching. -/
 structure Theorems : Prop where
   /-- The stacked opening is knowledge sound, round by round, by list decoding (`Scheme.lean`). -/
   stackedOpeningSound : Pcs.StackedOpeningSound
@@ -29,6 +31,12 @@ structure Theorems : Prop where
   /-- Stacked WHIR is complete (`PolyCommitment.Complete`) at every level-0 threshold, list bound
   and opening extractor (`StackedWhir.lean`). -/
   stackedWhirComplete : Pcs.StackedWhirComplete
+  /-- Ring switching is a sound claim reduction from 64 slice claims on a column to one weighted
+  claim, with error `2^-13 · (2/|E| + τ)` for the follower's allowance `τ` (`RingReduction.lean`). -/
+  ringSwitchSound : Pcs.RingSwitchSound
+  /-- Ring switching is complete: the honest script reaches a weighted claim that holds wherever
+  the slice claims hold (`RingReduction.lean`). -/
+  ringSwitchComplete : Pcs.RingSwitchComplete
 
 end Pcs.Statement
 

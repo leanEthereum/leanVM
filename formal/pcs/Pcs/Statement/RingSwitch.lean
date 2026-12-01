@@ -7,9 +7,9 @@ public import Iop.Statement.Verifier.Program
 /-!
 # Ring switching
 
-The 64 claims `s[i] = z(i, point)` on `q_keccak`'s bit slices become one dense claim
-`Σ_u W(u) q_keccak(u) = target` on the committed column. The map is `Φ(v) = Σ_p f_p Ψ(v)^(2^(8p))`
-of the inner stage `Ψ(v) = Σ_b g_b v^(2^b)`, sixteen challenges, `f` then `g` (Annex A).
+The 64 claims `s[i] = z(i, point)` on a column's bit slices become one dense claim
+`Σ_u W(u) col(u) = target` on the column. The map is `Φ(v) = Σ_p f_p Ψ(v)^(2^(8p))` of the inner
+stage `Ψ(v) = Σ_b g_b v^(2^b)`, sixteen challenges, `f` then `g` (Annex A).
 -/
 
 @[expose] public section
