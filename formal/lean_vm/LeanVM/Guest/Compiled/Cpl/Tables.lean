@@ -74,7 +74,7 @@ theorem fsB_eq {i : ℕ} (hi : i < coreProgram.length) :
   have hframe := (factsG hi).sfacts.frame
   have hid : (guestTraced.getD i default).core.id = i + 1 := by
     rw [traced_core hi, coreProgram_getElem_id hi]
-  rw [← hid]
+  conv_lhs => rw [← hid]
   by_cases h0 : i = 0
   · subst h0
     rw [(Complete.fsB_main W0_compiled hpa hid).2, hframe, show W0.slots = slotsG from rfl,
@@ -150,7 +150,7 @@ theorem placeWith_code {κ : ℕ} (L : MemoryImage κ) (fp : K) {l : Loc} {c : �
     · cases h
 
 /-- The place codes of function `j`. -/
-noncomputable abbrev rowOf (j : ℕ) : List ℕ := Deployed.Places.rows.getD j []
+noncomputable def rowOf (j : ℕ) : List ℕ := Deployed.Places.rows.getD j []
 
 theorem core_places {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
     PlacesAre (coreOf j) (gLocs j) (rowOf j) := by
