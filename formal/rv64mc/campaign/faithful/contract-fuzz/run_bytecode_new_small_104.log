@@ -1,0 +1,8 @@
+new 3000 seed 104 kmax 6 [('abort (no Room, model none)', 145), ('err', 654), ('ok room', 2052), ('ok tight', 149)] 628s
+  k=0 cases=297 bound=37232 max-peak-above-tau=2736 min-slack=34496 (92.7% of the bound) max-run=0.1s
+  k=1 cases=337 bound=39536 max-peak-above-tau=3040 min-slack=36496 (92.3% of the bound) max-run=0.1s
+  k=2 cases=295 bound=44144 max-peak-above-tau=4064 min-slack=40080 (90.8% of the bound) max-run=0.1s
+  k=3 cases=300 bound=53264 max-peak-above-tau=7872 min-slack=45392 (85.2% of the bound) max-run=0.2s
+  k=4 cases=333 bound=71320 max-peak-above-tau=13320 min-slack=58000 (81.3% of the bound) max-run=0.4s
+  k=5 cases=336 bound=109464 max-peak-above-tau=24680 min-slack=84784 (77.5% of the bound) max-run=0.8s
+  k=6 cases=303 bound=194928 max-peak-above-tau=51720 min-slack=143208 (73.5% of the bound) max-run=1.5s

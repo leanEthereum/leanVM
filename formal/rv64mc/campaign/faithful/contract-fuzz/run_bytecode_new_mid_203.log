@@ -1,0 +1,5 @@
+new 40 seed 203 kmax 10 [('abort (no Room, model none)', 2), ('err', 6), ('ok room', 32)] 275s
+  k=7 cases=8 bound=387440 max-peak-above-tau=51568 min-slack=335872 (86.7% of the bound) max-run=2.5s
+  k=8 cases=6 bound=772464 max-peak-above-tau=131032 min-slack=641432 (83.0% of the bound) max-run=6.0s
+  k=9 cases=6 bound=1542512 max-peak-above-tau=202800 min-slack=1339712 (86.9% of the bound) max-run=10.9s
+  k=10 cases=12 bound=3082608 max-peak-above-tau=524248 min-slack=2558360 (83.0% of the bound) max-run=21.9s

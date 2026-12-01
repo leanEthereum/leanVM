@@ -1,0 +1,2 @@
+new 4 seed 401 kmax 12 [('abort (no Room, model none)', 1), ('err', 1), ('ok room', 1), ('ok tight', 1)] 117s
+  k=12 cases=2 bound=9282528 max-peak-above-tau=1000280 min-slack=8282248 (89.2% of the bound) max-run=59.1s
