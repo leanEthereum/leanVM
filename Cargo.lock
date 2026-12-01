@@ -786,6 +786,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bbd2bcb4c963f2ddae06a2efc7e9f3591312473c50c6685e1f298068316e66fe"
 
 [[package]]
+name = "lean_circuit"
+version = "0.1.0"
+dependencies = [
+ "aggregation",
+ "fiat_shamir_prover",
+ "keccak256",
+ "lean_da",
+ "lean_sphincs",
+ "lean_xmss",
+ "rand",
+ "smallvec",
+ "stable_keccak_gkr",
+ "stable_lean_vm_core",
+ "stable_parallel",
+ "stable_pcs",
+ "stable_primitives",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
 name = "lean_da"
 version = "0.1.0"
 dependencies = [
@@ -845,6 +866,8 @@ dependencies = [
  "clap",
  "experimental_dispatch",
  "isa",
+ "keccak256",
+ "lean_circuit",
  "lean_da",
  "lean_sphincs",
  "lean_xmss",

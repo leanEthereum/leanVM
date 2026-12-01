@@ -47,10 +47,14 @@ pub(crate) fn prove_products(
     ones: [Ones; N_BUS_TREES],
     ps: &mut ProverState,
 ) -> (Vec<F128>, [F128; N_BUS_TREES]) {
-    let mu = crate::log2_ceil_usize(leaves[0].len());
+    let mu = leaves
+        .iter()
+        .map(|tree| crate::log2_ceil_usize(tree.len()))
+        .max()
+        .unwrap_or(0);
     assert!(
-        leaves.iter().all(|tree| !tree.is_empty() && tree.len() <= 1 << mu),
-        "batched trees must be nonempty prefixes of the first tree's logical tree"
+        leaves.iter().all(|tree| !tree.is_empty()),
+        "batched trees are nonempty prefixes of one logical tree"
     );
     // Levels `0, 2, 4, …` of each tree, read as rows of four, up to the top, which has one node, or two when `μ` is
     // odd. A level's rows known to be the identity are the nodes two levels up made of identity leaves only.

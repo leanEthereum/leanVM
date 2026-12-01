@@ -30,7 +30,10 @@ const _: () = assert!(KECCAK_MIN_STEPS_LOG >= 2);
 /// then each layer from the root down: a grind and the combiner, the sumcheck rounds (each its coefficients, its grind
 /// and its challenge), every tree's children, a grind and `y`. Returns the count root, the point zeta and the trees'
 /// leaf values there.
-fn verify_gkr_grand_products(depth: usize, transcript: &mut Transcript) -> Result<(E, Vec<E>, Vec<E>), VerifierError> {
+pub(crate) fn verify_gkr_grand_products(
+    depth: usize,
+    transcript: &mut Transcript,
+) -> Result<(E, Vec<E>, Vec<E>), VerifierError> {
     let (shared, count) = (transcript.next_scalar()?, transcript.next_scalar()?);
     let mut values = vec![shared, shared, count];
     let mut point: Vec<E> = Vec::new();
@@ -261,6 +264,19 @@ pub type TableEvaluations = (Vec<E>, Vec<E>);
 /// table's point, at which the Keccak reduction pins the committed middle states, adds one: four, as many bits.
 const _: () = assert!(grinding_bits(3 + 1) == grinding_bits(3));
 
+/// Each table's factor in the batched table sumcheck's terminal: `eq(zeta, chi)` on the variables it uses, and the
+/// challenge on each variable it waited before joining, the tables lifted by `prod_{k >= tau_j} X_k`.
+pub(crate) fn table_weights(table_log_heights: &[usize], point: &[E], equality_point: &[E]) -> Vec<E> {
+    let mut weights = vec![ONE; table_log_heights.len()];
+    for (variable, &challenge) in point.iter().enumerate() {
+        let equality = ONE + equality_point[variable] + challenge;
+        for (index, &height) in table_log_heights.iter().enumerate() {
+            weights[index] *= if height > variable { equality } else { challenge };
+        }
+    }
+    weights
+}
+
 pub fn table_sumcheck(
     tables: &[Table],
     table_log_heights: &[usize],
@@ -274,13 +290,7 @@ pub fn table_sumcheck(
     let n_rounds = table_log_heights.iter().copied().max().unwrap_or(0);
     let (challenges, claim) = sumcheck(transcript, target, 4, &vec![None; n_rounds])?;
     let point: Vec<E> = challenges.into_iter().rev().collect();
-    let mut weights = vec![ONE; tables.len()];
-    for (variable, &challenge) in point.iter().enumerate() {
-        let equality = ONE + equality_point[variable] + challenge;
-        for (index, &height) in table_log_heights.iter().enumerate() {
-            weights[index] *= if height > variable { equality } else { challenge };
-        }
-    }
+    let weights = table_weights(table_log_heights, &point, equality_point);
 
     let mut rows = Vec::with_capacity(tables.len());
     for (table, &height) in tables.iter().zip(table_log_heights) {

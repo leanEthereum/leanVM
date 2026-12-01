@@ -181,6 +181,16 @@ Fibonacci (in the exponent, i.e. modulo 2^64 - 1), N = 2,000,000
   verifying                   : 3.215 ms
 ```
 
+## leanCircuit (research)
+
+`crates/lean_circuit` proves the same statements without the VM: each program is a fixed circuit, a few fixed-function tables whose wires are tuples on the bus, proved by the same proof system and checked by `verifier::circuit`. The prover then commits the computation alone, without the VM's memory, bytecode and instruction rows. A recursion circuit verifies child proofs in-circuit; its key depends on its children's shapes.
+
+```bash
+cargo leanvm-bench --prover stable --log-inv-rate 2 circuit --xmss 1400
+cargo leanvm-bench --prover stable circuit-recursion --n 2 --xmss-per-leaf 1400 --leaf-log-inv-rate 2
+bench/compare.py    # against leanVM's main, on the same inputs
+```
+
 ## SNARK machinery
 
 - 128-bit binary field (degree-2 tower over the 64-bit field)

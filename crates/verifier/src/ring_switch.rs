@@ -72,18 +72,48 @@ fn ring_weight(r: &[E], r_prime: &[E], coefficients: &[E]) -> E {
 /// Draw Phi once they are fixed, then take the target `T = sum_i x^i Phi(s_i)` against the
 /// MLE-friendly weight `W(u) = Phi(eq(point, u))`. Returns the target and W as a closure.
 ///
-/// One grind covers the map's challenges and the stacked opening's batching challenge, drawn next.
+/// One grind of `batch_bits` covers the map's challenges and the stacked opening's batching challenge, drawn next: a
+/// leanVM proof's is `BATCH_GRINDING_BITS`.
+/// Returns the grind as a token the stacked opening checks against its claims.
+#[expect(
+    clippy::type_complexity,
+    reason = "an opaque weight closure cannot be named in a type alias"
+)]
 pub fn ring_switch(
     point: Vec<E>,
     s: &[E],
+    batch_bits: u32,
     transcript: &mut Transcript,
-) -> Result<(E, impl Fn(&[E]) -> E + use<>), VerifierError> {
-    transcript.grind_check(BATCH_GRINDING_BITS)?;
+) -> Result<(E, impl Fn(&[E]) -> E + use<>, BatchGrind), VerifierError> {
+    debug_assert!(batch_bits >= BATCH_GRINDING_BITS);
+    transcript.grind_check(batch_bits)?;
     let challenges = transcript.samples(2 * RING_MAP_WIDTH);
     let (f, g) = challenges.split_at(RING_MAP_WIDTH);
     let coefficients = ring_coefficients(f, g);
     let target = ring_target(s, f, g);
-    Ok((target, move |r_prime: &[E]| ring_weight(&point, r_prime, &coefficients)))
+    Ok((
+        target,
+        move |r_prime: &[E]| ring_weight(&point, r_prime, &coefficients),
+        BatchGrind(batch_bits),
+    ))
+}
+
+/// The bits a ring switch ground before the map's challenges, which the stacked opening's batching challenge shares:
+/// only a ring switch makes one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BatchGrind(u32);
+
+impl BatchGrind {
+    /// A grind of `bits`, for the stacked opening's tests.
+    #[cfg(test)]
+    pub(crate) fn of(bits: u32) -> Self {
+        Self(bits)
+    }
+
+    /// The bits ground.
+    pub fn bits(self) -> u32 {
+        self.0
+    }
 }
 
 #[cfg(test)]
