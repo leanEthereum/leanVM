@@ -38,9 +38,9 @@ challenge binding the low bit:
 `n = m + κ'` bits (`sum_joinMsg`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Finset
+open LeanVM.Parameters Iop Finset
 
 @[expose] public section
 
@@ -247,4 +247,4 @@ theorem claimSum_zero {κ : ℕ} (Φ : List E → E) (g : (Fin 0 → Bool) → (
   simp only [bitsL_zero, List.nil_append]
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound

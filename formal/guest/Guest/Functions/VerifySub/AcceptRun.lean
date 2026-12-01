@@ -29,7 +29,7 @@ claims' check, the batching challenge, then `Whir.whirOpen`, then the terminal's
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier Pcs.Verifier
 open LeanVM.Protocol.Verifier.Claims
 
 @[expose] public section
@@ -89,7 +89,7 @@ theorem runProof_accepts {P : VerifierProgram Bool} {seed : KeccakState} {π : P
       some (true, t) ∧ t.stream = [] ∧ t.openings = [] := by
   unfold runProofWithHash at h
   revert h
-  match hr : Compile.runWithHash (m := Id) keccak256 keccakF1600 P
+  match hr : Snark.runWithHash (m := Id) keccak256 keccakF1600 P
       ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ with
   | some (true, s) =>
     intro h

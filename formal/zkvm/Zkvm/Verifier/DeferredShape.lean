@@ -33,16 +33,18 @@ program may return `true`), and every phase on the way is walked with
 
 namespace LeanVM.Protocol.Compile
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop Snark
 
 @[expose] public section
 
-namespace VerifierProgram
+section
+
+open Iop.VerifierProgram
 
 variable {α : Type}
 
 /-- A program's successful run returns what the program may return. -/
-theorem returns_of_run (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) {p :
+theorem _root_.Iop.VerifierProgram.returns_of_run (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) {p :
     VerifierProgram α} :
     ∀ {s : VerifierProgramState} {a : α} {s' : VerifierProgramState}, runWithHash H F p s = some (a, s') → Returns p a := by
   induction p with
@@ -90,7 +92,7 @@ theorem returns_of_run (H : Bytes → Id Digest256) (F : KeccakState → Id Kecc
     exact .query i ps rows (ih rows hk)
 
 /-- An accepted proof's program may return `true`. -/
-theorem returns_of_runProof (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) {P : VerifierProgram Bool}
+theorem _root_.Iop.VerifierProgram.returns_of_runProof (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) {P : VerifierProgram Bool}
     {seed : KeccakState} {π : Proof} (h : runProofWithHash H F P seed π = true) : Returns P true := by
   unfold runProofWithHash at h
   revert h
@@ -100,29 +102,29 @@ theorem returns_of_runProof (H : Bytes → Id Digest256) (F : KeccakState → Id
   | none => intro h; simp at h
 
 /-- `sampleN n` returns `n` challenges. -/
-theorem returns_sampleN : ∀ {n : ℕ} {xs : List E}, Returns (sampleChallenges n) xs → xs.length = n
+theorem _root_.Iop.VerifierProgram.returns_sampleN : ∀ {n : ℕ} {xs : List E}, Returns (sampleChallenges n) xs → xs.length = n
   | 0, xs, h => by rw [returns_ret h]; rfl
   | n + 1, xs, h => by
     unfold sampleChallenges at h
     obtain ⟨_, -, h⟩ := returns_bind h
     obtain ⟨ys, hys, h⟩ := returns_bind h
-    rw [returns_ret h, List.length_cons, returns_sampleN hys]
+    rw [returns_ret h, List.length_cons, Iop.VerifierProgram.returns_sampleN hys]
 
 /-- A requirement that may return holds. -/
-theorem returns_require {c : Prop} [Decidable c] {u : Unit} (h : Returns (require c) u) : c := by
+theorem _root_.Iop.VerifierProgram.returns_require {c : Prop} [Decidable c] {u : Unit} (h : Returns (require c) u) : c := by
   unfold require at h
   split at h
   · assumption
   · cases h
 
-end VerifierProgram
+end
 
 end
 end LeanVM.Protocol.Compile
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

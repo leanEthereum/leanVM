@@ -19,7 +19,7 @@ after, each step with its grinds.
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.Compile Iop.Prover Pcs.Prover
 
 /-! ## Coefficient lists -/
 

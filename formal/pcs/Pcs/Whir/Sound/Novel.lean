@@ -12,6 +12,8 @@ import Iop.ToMathlib.List
 import Pcs.ToMathlib.Nat
 
 -- LeanVM/Protocol/Whir/Sound/Escape.lean
+open Iop Iop.Whir
+
 section
 
 /-!
@@ -42,9 +44,9 @@ messages make the same claims.
   the glued claim.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Finset Polynomial CompPoly
+open LeanVM.Parameters Finset Polynomial CompPoly
   CMlPolynomialEval
 
 @[expose] public section
@@ -343,7 +345,7 @@ theorem card_lambda_bad_le (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ)
   linear_combination hlam
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end
 
@@ -354,7 +356,7 @@ section
 # The novel basis in the verifier
 
 `novel_basis` and `novel_eval` (`crates/verifier/src/whir.rs`,
-`LeanVM.Protocol.Verifier.novelBasis`, `novelEval`) evaluate a polynomial given by its
+`Pcs.Verifier.novelBasis`, `novelEval`) evaluate a polynomial given by its
 novel-basis coefficients at a domain point from the values `Ŵ_i(x)` (`subspaceAt`):
 
 * `novel_add_two_pow`: `X_(c + 2^k) = X_c Ŵ_k` for `c < 2^k`;
@@ -365,9 +367,9 @@ novel-basis coefficients at a domain point from the values `Ŵ_i(x)` (`subspaceA
   `P_low + Ŵ_μ · polyOf(high)`, `P_low` the message polynomial of the first `2^μ`.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Finset Polynomial
+open LeanVM.Parameters Pcs.Verifier Finset Polynomial
 
 @[expose] public section
 
@@ -508,6 +510,6 @@ theorem natDegree_polyOf_le (cs : List E) (hcs : cs.length ≤ 2 ^ 64) :
   omega
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end

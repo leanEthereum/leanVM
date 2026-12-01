@@ -17,7 +17,7 @@ weight `2^e` holds `700·(B − e)`, each level `1000`, so `n` insertions cost `
 namespace LeanVM.Ram.Price.Dec
 
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Extraction.Fast
+open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Extraction.Fast
 open LeanVM.CostMachine (Op limbs)
 
 @[expose] public section

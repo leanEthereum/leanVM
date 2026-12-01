@@ -32,7 +32,7 @@ Coordinate `k` is bit `k` of the index, low bit first, so the order of the coord
 of every statement.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
 open CompPoly CMlPolynomialEval
 
@@ -134,4 +134,4 @@ theorem eval₂Mle_powersTable (φ : R →+* S) (a : R) (n : ℕ) (x : Vector S 
   simp only [map_pow]
 
 end
-end LeanVM.Protocol
+end Snark

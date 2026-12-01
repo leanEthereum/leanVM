@@ -24,7 +24,7 @@ public import Zkvm.FiatShamir.WithHash
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.Value.Keccak
 
 @[expose] public section
@@ -71,7 +71,7 @@ theorem climbD_cons (x : Digest256) (q : ℕ) (s : Digest256) (ss : List Digest2
     climbD x q (s :: ss) =
       climbD (if q % 2 = 0 then hashPair x s else hashPair s x) (q / 2) ss := by
   unfold climbD
-  simp only [Compile.climbWithHash]
+  simp only [Snark.climbWithHash]
   split <;> rfl
 
 theorem climbD_append (ss ts : List Digest256) (x : Digest256) (q : ℕ) :

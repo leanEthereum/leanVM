@@ -19,7 +19,7 @@ a product by a `K` element (`decode1K`). Each is the decoder over `E` on the nod
 (`nEvalK_eq`, `nFormK_eq`, `decode1K_eq`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound.Newton
+namespace Pcs.Whir.Sound.Newton
 
 open LeanVM.Parameters
 
@@ -148,4 +148,4 @@ theorem decode1K_eq (d : ℕ) (pts : List (K × E)) :
       rfl
 
 end
-end LeanVM.Protocol.Whir.Sound.Newton
+end Pcs.Whir.Sound.Newton

@@ -35,14 +35,14 @@ random oracle `KState →ₒ KState` (`HashSpec`); the verifier is the generic `
   (`Snark.FiatShamir.Compile.Rom.Final`).
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop LeanVM.Protocol LeanVM.Protocol.Compile
 open OracleComp OracleSpec
 
 @[expose] public section
 
-export LeanVM (KeccakCalls callKeccak256 callKeccakF1600)
+export Snark (KeccakCalls callKeccak256 callKeccakF1600)
 
 /-- The seeded verifier as an oracle computation. -/
 def verifierComp (σ : Seed) (P : VerifierProgram Bool) (π : Proof) : OracleComp KeccakCalls Bool :=
@@ -279,4 +279,4 @@ theorem verifyFam_of_mem_support_logExperiment {X : Type} {σ : Seeds X} {P : Ve
   exact hb
 
 end
-end LeanVM.Protocol.Compile.Rom
+end Snark.Rom

@@ -18,6 +18,8 @@ import VCVio.OracleComp.QueryTracking.QueryBound.Simulation
   on accepted proofs of at most `2^128` permutation queries.
 -/
 
+open Snark
+
 @[expose] public section
 
 open OracleComp OracleSpec

@@ -366,7 +366,7 @@ theorem osRound_completeA (rd0 : Reader) (hl0 : LowDef 11 rd0) {cp last : Bool} 
   -- the grind
   have hlow : ((rdCell S3 1).limb 0).lane.toNat % 2 ^ foldGrind = 0 := by
     have hg' : (rdS2 fsv [u0, w, c0, c1]).GrindOk foldGrind n2 := by
-      simpa [RoundGrinds, show _root_.LeanVM.Parameters.Whir.foldGrindingBits = foldGrind from rfl] using hg
+      simpa [RoundGrinds, show Pcs.Parameters.Whir.foldGrindingBits = foldGrind from rfl] using hg
     have := grindOk_low (by decide) hg'
     rw [hN] at this
     rwa [show rdCell S3 1 = cellsOfState S3 false 1 from rdCell_eq S3 1]

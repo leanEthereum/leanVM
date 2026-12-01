@@ -34,7 +34,7 @@ It prints the first divergence of each check and exits with `1` if any check fai
 -/
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest
 open LeanVM.Guest.Hints LeanVM.Guest.Coverage LeanVM.Guest.Interp LeanVM.Cli LeanVM.Cli.GuestCase
 
 namespace GuestDiff

@@ -29,8 +29,8 @@ Regression and negative tests for `Snark.FiatShamir.Compile.Cost` and
 
 namespace LeanVMTests.Protocol.Verifier.Cost
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
-open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakHash LeanVM.Semantics
+open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile Iop Snark
+open Snark.Rom LeanVM.Protocol.KeccakHash LeanVM.Semantics
 
 /-! ## The calculus -/
 
@@ -151,7 +151,7 @@ section
 
 namespace LeanVMTests.Protocol.Verifier.Deferred
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 
 /-- info: 'LeanVM.Protocol.Verifier.verify_of_verifyDeferred' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -222,7 +222,7 @@ same inputs.
 
 namespace LeanVMTests.Protocol.Verifier.Helpers
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop Pcs.Verifier
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 /-! ## Inputs, as the driver draws them -/
@@ -407,10 +407,10 @@ On each input the driver ran `build_layout` and recorded whether it rejected. -/
 #guard (polyEval [fe 40, fe 41, fe 42, fe 43, fe 44] (fe 45)) =
     (e 0x9ad61792f8d1c662 0xe7ba24ba7baefa70)
 
-#guard (Verifier.gpow 5) =
+#guard (Iop.gpow 5) =
     (e 0x20 0x0)
 
-#guard (Verifier.gpow (2 ^ 32 - 1)) =
+#guard (Iop.gpow (2 ^ 32 - 1)) =
     (e 0xae3111b3bb81428f 0x0)
 
 #guard ([0, 5, 11, 16].map (paddingWeight (fes 120 4))) =

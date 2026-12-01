@@ -29,11 +29,13 @@ numbered step of `verifyExecution`. The seed and the check that the proof is con
 compiled verifier's (`verifyWith`, `runProof`).
 -/
 
+open Iop Pcs.Verifier
+
 @[expose] public section
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters
+open LeanVM.Parameters Pcs.Parameters
 open LeanVM.Semantics
 open LeanVM.Protocol.Compile
 open LeanVM.Semantics LeanVM.Protocol.KeccakHash
@@ -47,7 +49,7 @@ def readAnnouncedSizes (bytecode : List K) : VerifierProgram (Layout × ℕ) := 
   let tableRows := ((announced.drop 1).take tables.length).map fun value ↦ kToNat (value.limb 0)
   let logInverseRate := kToNat ((announced.getLastD 0).limb 0)
   VerifierProgram.require (1 ≤ logInverseRate ∧ logInverseRate ≤ 4)
-  let layout ← liftOption (buildLayout bytecode logMemory tableRows)
+  let layout ← Iop.liftOption (buildLayout bytecode logMemory tableRows)
   VerifierProgram.require (Whir.minLogStack ≤ layout.stackLog ∧ layout.stackLog ≤ Whir.maxLogStack)
   return (layout, logInverseRate)
 

@@ -21,7 +21,7 @@ of stack size and rate the ladder exists (`ladder_isSome`), has one level per ta
 count, and leaves a residual of at most `residualMaxLog` variables.
 -/
 
-namespace LeanVM.Parameters.Whir
+namespace Pcs.Parameters.Whir
 
 @[expose] public section
 
@@ -45,4 +45,4 @@ theorem ladder_isSome {μ logInvRate : ℕ} (h : Admissible μ logInvRate) :
   exact key μ h1 logInvRate h2 h
 
 end
-end LeanVM.Parameters.Whir
+end Pcs.Parameters.Whir

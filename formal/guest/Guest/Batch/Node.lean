@@ -28,7 +28,7 @@ hints have rounds.
 namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier LeanVM.Node
 
 @[expose] public section
 
@@ -50,10 +50,10 @@ theorem runD_roundsProg_bind {β : Type} (f : List E × E → VerifierProgram β
     swap
     · exfalso
       revert h
-      rcases zs with _ | ⟨_, _⟩ <;> simp [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, Compile.runWithHash]
+      rcases zs with _ | ⟨_, _⟩ <;> simp [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, Snark.runWithHash]
     rcases zs with _ | ⟨g1, _ | ⟨gInf, zs⟩⟩
-    · exact absurd h (by simp [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, Compile.runWithHash])
-    · exact absurd h (by simp [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, Compile.runWithHash])
+    · exact absurd h (by simp [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, Snark.runWithHash])
+    · exact absurd h (by simp [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, Snark.runWithHash])
     · simp only [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.sampleChallenge, VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc,
         VerifierProgram.ret_bind] at h
       have h' : runD ((sumcheckRoundsProgram (sumcheckRoundPolynomial claim (g1, gInf)
@@ -103,9 +103,9 @@ theorem runD_tail_accepts {c : E → Prop} {dc : DecidablePred c} {sp : Sponge} 
   swap
   · exfalso
     revert h
-    rcases zs with _ | ⟨_, _⟩ <;> simp [VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, Compile.runWithHash]
+    rcases zs with _ | ⟨_, _⟩ <;> simp [VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, Snark.runWithHash]
   rcases zs with _ | ⟨v, ws⟩
-  · exact absurd h (by simp [VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, Compile.runWithHash])
+  · exact absurd h (by simp [VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, Snark.runWithHash])
   · have e := runD_bind_of_runsTo (f := fun bv ↦ @VerifierProgram.require (c bv) (dc bv) >>= fun _ ↦
       (pure true : VerifierProgram Bool)) (runsTo_readE (sp := ⟨st, pe, none⟩) rfl v) ws [] []
     simp only [List.singleton_append] at e

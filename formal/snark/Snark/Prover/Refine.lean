@@ -32,10 +32,10 @@ Along a history whose walk ends at the runner's node (`Hs.walk h = S`), they are
   is running with it.
 -/
 
-namespace LeanVM.Prover
+namespace Snark.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Whir.Complete LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Iop.Prover
+open Snark.Rom Iop.Whir.Complete LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 
@@ -43,47 +43,49 @@ open OracleComp OracleSpec
 
 /-! ## The runner's node is the replay's -/
 
-namespace Script
+section
+
+open Iop.Prover.Script
 
 variable {β : Type}
 
-theorem msgAt_eq (Hs : Script β) (l : List Ev) : Hs.msgAt l = msgOf (Hs.walk l) := by
+theorem _root_.Iop.Prover.Script.msgAt_eq (Hs : Script β) (l : List Ev) : Hs.msgAt l = msgOf (Hs.walk l) := by
   unfold msgAt
   generalize Hs.walk l = o
   rcases o with _ | (_ | _ | _ | _ | _ | _) <;> rfl
 
-theorem wordAt_eq (Hs : Script β) (l : List Ev) : Hs.wordAt l = wordOf (Hs.walk l) := by
+theorem _root_.Iop.Prover.Script.wordAt_eq (Hs : Script β) (l : List Ev) : Hs.wordAt l = wordOf (Hs.walk l) := by
   unfold wordAt
   generalize Hs.walk l = o
   rcases o with _ | (_ | _ | _ | _ | _ | _) <;> rfl
 
-theorem outsideKAt_eq (Hs : Script β) (l : List Ev) :
+theorem _root_.Iop.Prover.Script.outsideKAt_eq (Hs : Script β) (l : List Ev) :
     Hs.outsideKAt l = outsideKOf (Hs.walk l) := by
   unfold outsideKAt
   generalize Hs.walk l = o
   rcases o with _ | (_ | _ | _ | _ | _ | _) <;> rfl
 
-theorem afterSend_eq (S : Option (Script β)) (x : E) :
+theorem _root_.Iop.Prover.Script.afterSend_eq (S : Option (Script β)) (x : E) :
     afterSend S = S.bind fun H ↦ H.step (Ev.read x) := by
   rcases S with _ | (_ | _ | _ | _ | _ | _) <;> rfl
 
-theorem afterSample_eq (S : Option (Script β)) (c : E) :
+theorem _root_.Iop.Prover.Script.afterSample_eq (S : Option (Script β)) (c : E) :
     afterSample c S = S.bind fun H ↦ H.step (Ev.sample c) := by
   rcases S with _ | (_ | _ | _ | _ | _ | _) <;> rfl
 
-theorem afterGrind_eq (S : Option (Script β)) (b : ℕ) :
+theorem _root_.Iop.Prover.Script.afterGrind_eq (S : Option (Script β)) (b : ℕ) :
     afterGrind S = S.bind fun H ↦ H.step (Ev.grind b) := by
   rcases S with _ | (_ | _ | _ | _ | _ | _) <;> rfl
 
-theorem afterCommit_eq (S : Option (Script β)) (ht w : ℕ) (W : Word) :
+theorem _root_.Iop.Prover.Script.afterCommit_eq (S : Option (Script β)) (ht w : ℕ) (W : Word) :
     afterCommit S = S.bind fun H ↦ H.step (Ev.commit ht w W) := by
   rcases S with _ | (_ | _ | _ | _ | _ | _) <;> rfl
 
-theorem afterQuery_eq (S : Option (Script β)) (rows : List (List K)) :
+theorem _root_.Iop.Prover.Script.afterQuery_eq (S : Option (Script β)) (rows : List (List K)) :
     afterQuery rows S = S.bind fun H ↦ H.step (Ev.query rows) := by
   rcases S with _ | (_ | _ | _ | _ | _ | _) <;> rfl
 
-end Script
+end
 
 /-- The replay's scalar at a history is the runner's at the walk's node. -/
 theorem ofScript_msg {β : Type} (Hs : Script β) (h : List Ev) :
@@ -194,4 +196,4 @@ end Commute
 
 end
 
-end LeanVM.Prover
+end Snark.Prover

@@ -21,9 +21,9 @@ transform of the first limb of lane `i / 2^κ`'s values on the first `2^κ` colu
 it is `stackV` on the tuple the array holds (`stackA_eq`).
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+namespace Pcs.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound LeanVM.Protocol.Whir.Params
+open LeanVM.Parameters Pcs.Whir Pcs.Whir.Sound Iop
 open Polynomial
 
 @[expose] public section
@@ -50,11 +50,11 @@ theorem stackV_valsT {μ : ℕ} (hμ : laneBits ≤ μ) (P : LevelCode) (hn : 2 
   rw [lowMsg_eq_novelInvE h64]
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
+end Pcs.EndToEnd.Sound
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound
+open LeanVM.Parameters Pcs.EndToEnd Pcs.EndToEnd.Sound
 
 @[expose] public section
 
@@ -102,4 +102,4 @@ theorem stackA_eq {μ : ℕ} (hμ : laneBits ≤ μ) {n : ℕ} (hn : 2 ^ (μ - l
   rw [hl, hr, harr, novelInvE_limb0 _ _ hx]
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound

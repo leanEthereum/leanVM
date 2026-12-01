@@ -63,7 +63,7 @@ empty history (a state function for the empty language), which implies WHIR's re
 state on the empty history to the language's membership); `RbrSound` keeps the equivalence.
 -/
 
-namespace LeanVM.Protocol.Compile
+namespace Iop
 
 open LeanVM.Parameters
 
@@ -136,4 +136,4 @@ def RbrSound (p : VerifierProgram α) (h₀ : List Ev) (Lang : Prop) (ε : List 
     ε l < grindDiscount l * VerifierProgram.flipProb S.St h₀ q l → Lang
 
 end
-end LeanVM.Protocol.Compile
+end Iop

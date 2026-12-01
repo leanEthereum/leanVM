@@ -30,7 +30,7 @@ claims' points (`bytecode_cubeSum`), and it is quadratic along each coordinate
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Parameters LeanVM.Protocol Iop LeanVM.Protocol.Verifier LeanVM.Node
 
 @[expose] public section
 

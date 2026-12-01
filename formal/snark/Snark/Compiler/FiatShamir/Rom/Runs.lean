@@ -37,9 +37,9 @@ public import Snark.Extraction.Merkle
 * `logged2`: the logged experiment in two stages, the adversary's log then the verifier's.
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop LeanVM.Protocol LeanVM.Protocol.Compile
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -327,7 +327,7 @@ variable {P p : VerifierProgram Bool} {h₀ : List Ev}
 
 theorem answer_append (hc : commits h₀ = []) (h : List Ev) (i : ℕ) (ps : List ℕ) :
     answer (h₀ ++ h) i ps = answer h i ps := by
-  simp [answer, Compile.commits_append, hc]
+  simp [answer, Iop.commits_append, hc]
 
 /-- A history one event past a split one splits at the same place. -/
 private theorem split_concat {h₀ h h' : List Ev} {a b : Ev} (he : h ++ [a] = h₀ ++ h'.concat b) :
@@ -561,9 +561,9 @@ noncomputable def logged2 {α : Type} (A : OracleComp KeccakCalls α)
 theorem logExperiment_eq_logged2 {α : Type} (A : OracleComp KeccakCalls α)
     (V : α → OracleComp KeccakCalls Bool) :
     logExperiment A V = (fun w ↦ ((w.1.1, w.2.1), w.2.2)) <$> logged2 A V := by
-  rw [logExperiment, LeanVM.Protocol.Rom.run_simulateQ_bind, logged2, map_bind]
+  rw [logExperiment, Snark.Rom.run_simulateQ_bind, logged2, map_bind]
   refine bind_congr fun p ↦ ?_
   rw [simulateQ_map, StateT.run_map, Functor.map_map]
 
 end
-end LeanVM.Protocol.Compile.Rom
+end Snark.Rom

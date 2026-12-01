@@ -21,9 +21,9 @@ coefficients from those values. Over `E` it runs on each limb, the basis values 
 (`novelInvE`, `lowMsg_eq_novelInvE`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Whir Polynomial
+open LeanVM.Parameters Polynomial
 
 @[expose] public section
 
@@ -104,7 +104,7 @@ theorem lowMsg_eq_novelInvE {κ : ℕ} (hκ : κ ≤ 64) (P : E[X]) (u : Fin κ 
   rw [ofLimbs_limb, coeffOf_bitsToNat]
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end
 
@@ -125,9 +125,9 @@ is the descent with the decoder, evaluated (`descendRoundsV_eq`,
 `descendTraceV_eq`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Polynomial
+open LeanVM.Parameters Iop Pcs.Verifier Polynomial
 
 @[expose] public section
 
@@ -315,6 +315,6 @@ theorem descendTraceV_eq (codes : ℕ → LevelCode) (cs : List (ℕ × ℕ × W
         simp only [h, ↓reduceDIte, Option.map_none]
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end

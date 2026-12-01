@@ -12,7 +12,7 @@ with the wire format and the grinds of the deployed transcript.
 
 @[expose] public section
 
-namespace LeanVM.Prover
+namespace Iop.Prover
 
 open LeanVM.Parameters LeanVM.Protocol.Compile
 
@@ -38,6 +38,6 @@ def sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) :
     (Script.grindBits (roundGrind mode (round st))).bind fun _ ↦ Script.sampleE.bind fun c ↦
       (sumcheckBy round fold modes (fold st c)).bind fun r ↦ .ret (c :: r.1, r.2)
 
-end LeanVM.Prover
+end Iop.Prover
 
 end

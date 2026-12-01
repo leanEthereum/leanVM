@@ -25,9 +25,9 @@ Compiled checks (`#guard`) at `κ = 3`, `R = 1` (a 16-point domain):
   `p = [E(5, 7), E(0x1234, 0), E(3, 1)]`.
 -/
 
-namespace LeanVMTests.Protocol.Whir
+namespace PcsTests.Whir
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Whir CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Protocol Pcs.Whir CompPoly CMlPolynomialEval
 
 @[expose] public section
 
@@ -218,4 +218,4 @@ def refInduced : E :=
 #guard inducedWeight 3 queries weights point.toList = some refInduced
 
 end
-end LeanVMTests.Protocol.Whir
+end PcsTests.Whir

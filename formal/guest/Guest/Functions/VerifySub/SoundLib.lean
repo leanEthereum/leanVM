@@ -27,7 +27,7 @@ public import Guest.Functions.Tables.InterfaceP
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -141,7 +141,7 @@ theorem vs_gen_pow_ne_one {n : ℕ} (h0 : 0 < n) (h : n < 2 ^ 64 - 1) : gen ^ n 
 theorem bytecodeAt_claimed (bytecode : List K) (pt : List E) (v : E) :
     Tables.BytecodeAt (claimedBytecodeValue ⟨pt, v⟩) bytecode pt v := by
   intro s
-  simp [claimedBytecodeValue, Tables.tbRun, VerifierProgram.require, Compile.runWithHash]
+  simp [claimedBytecodeValue, Tables.tbRun, VerifierProgram.require, Snark.runWithHash]
   rfl
 
 end

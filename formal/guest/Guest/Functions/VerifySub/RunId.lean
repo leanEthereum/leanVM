@@ -25,7 +25,7 @@ public import Zkvm.FiatShamir.WithHashBridge
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol Snark LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -49,7 +49,7 @@ theorem runId_query (i : ℕ) (ps : List ℕ) (k : List (List K) → VerifierPro
       match Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps phase) with
       | some rows => runId (k rows) ⟨sp, stream, rest, R⟩
       | none => none := by
-  simp only [runId, Compile.runWithHash, hR]
+  simp only [runId, Snark.runWithHash, hR]
   rfl
 
 /-- A query's run fails without its root or a phase. -/
@@ -60,9 +60,9 @@ theorem runId_query_none (i : ℕ) (ps : List ℕ) (k : List (List K) → Verifi
   obtain ⟨sp, stream, os, R⟩ := st
   simp only at h
   rcases h with h | rfl
-  · simp only [runId, Compile.runWithHash, h]
+  · simp only [runId, Snark.runWithHash, h]
     rfl
-  · simp only [runId, Compile.runWithHash]
+  · simp only [runId, Snark.runWithHash]
     rcases R[i]? with _ | ⟨root, height, width⟩ <;> rfl
 
 /-- The query steps' openings are the deployed run's. -/
@@ -104,7 +104,7 @@ theorem queryStepsOf_bind (f : α → VerifierProgram β) : ∀ (p : VerifierPro
     | [], _, h => exact absurd h (by rintro ⟨⟩)
     | _ :: _, some _, h => exact absurd h (by rintro ⟨⟩)
     | n :: xs, none, h =>
-      simp only [runId, Compile.runWithHash] at h
+      simp only [runId, Snark.runWithHash] at h
       simp only [VerifierProgram.bind, Limits.queryStepsOf]
       generalize absorbNonce (m := Id) keccakF1600 ⟨S0, P0, none⟩ n = N at h ⊢
       obtain ⟨pw, sp'⟩ := N

@@ -24,8 +24,8 @@ glued state.
 
 namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
 
 @[expose] public section
 
@@ -125,7 +125,7 @@ theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirStat
           level.queries - 1)).2)
     (os : List Opening) (hl : os.length = qs.length)
     (hopen : ∀ k (hk : k < qs.length) (ho : k < os.length),
-      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width qs[k] os[k]) = true)
+      Id.run (Snark.openOneWithHash (m := Id) keccak256 root height width qs[k] os[k]) = true)
     (hidx : os.map Opening.leafIndex = qs) :
     RunsWith (levelNext logN index level next s rounds) F
       (x0 :: x1 :: high ++ [n1, y0, nn]) [os] R

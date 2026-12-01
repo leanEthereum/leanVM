@@ -24,7 +24,7 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 namespace LeanVM.Extraction.AgreementSet.Direct
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Whir.Sound
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Pcs.Whir.Sound Snark.Extraction
 open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AgreementSet LeanVM.Ram Common
 
 @[expose] public section

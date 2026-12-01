@@ -32,9 +32,9 @@ import Snark.FiatShamir.Rpm.RpmRelabel
   the random-oracle experiment's plus `rpmError N`.
 -/
 
-namespace LeanVM.Rpm
+namespace Snark.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Iop LeanVM LeanVM.Rpm
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -151,7 +151,7 @@ theorem isWeightBound_hfEmbed_toRHF {β : Type} {V : OracleComp KeccakCalls β} 
 
 /-! ## A computation then a verifier -/
 
-open LeanVM.Protocol.Rom (romExperiment)
+open Snark.Rom (romExperiment)
 
 /-- The verdict of a prover then a verifier against the random oracles is the random-oracle
 experiment's. -/
@@ -185,6 +185,6 @@ theorem rpm_le_of_rom (X : OracleComp KeccakCalls Proof) (V : Proof → OracleCo
     simp [Common.romRun2, Common.advS2]
   rw [e1, (run'_toRHF _ _).prEvent_eq, cmap_empty, run'_bind_eq, prEvent_map]
 
-end LeanVM.Rpm
+end Snark.Rpm
 
 end

@@ -19,9 +19,9 @@ with a gap does not, and the decomposition is evaluated on both sides at a point
 field, with the pad term dropped as the mutation.
 -/
 
-namespace LeanVMTests.Protocol
+namespace IopTests
 
-open LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
+open LeanVM.Parameters Iop CompPoly CMlPolynomialEval
 
 @[expose] public section
 
@@ -92,4 +92,4 @@ def uncoveredWeight : E :=
   eval₂Mle (blocks.stackAt tables 3 0) (algebraMap K E) offCube
 
 end
-end LeanVMTests.Protocol
+end IopTests

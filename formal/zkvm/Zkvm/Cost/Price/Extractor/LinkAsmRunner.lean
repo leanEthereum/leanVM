@@ -25,8 +25,8 @@ tables hold small values (`TableBelow`): from an empty table, `powTableD` writes
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Extractor LeanVM.Ram
-open LeanVM.Extraction.AgreementSet.Direct LeanVM.Extraction.Fast LeanVM.Semantics LeanVM.Parameters
+open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Extractor _root_.LeanVM.Ram LeanVM.Ram.Auto.LeanVM.Ram
+open LeanVM.Extraction.AgreementSet.Direct LeanVM.Extraction.Fast LeanVM.Semantics _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters
 open LeanVM.CostMachine (Op limbs)
 
 @[expose] public section

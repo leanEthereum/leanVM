@@ -42,13 +42,15 @@ leanVM): sample `r`, and claim of memory column `ℓ` at
   claims those values, so they are true claims (`TrueClaim`).
 -/
 
+open Iop Snark
+
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Prover (Script)
+open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.PublicInput CompPoly CMlPolynomialEval
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop.Whir.Complete
+open LeanVM.Protocol.KeccakHash Snark.PublicInput CompPoly CMlPolynomialEval
 
 @[expose] public section
 

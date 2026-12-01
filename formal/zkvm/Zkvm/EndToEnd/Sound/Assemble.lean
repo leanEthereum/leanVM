@@ -70,8 +70,8 @@ specifications as `FrontIface`, in the shape W3 delivers; the assembly is proved
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop _root_.Pcs Iop.EndToEnd Iop.EndToEnd.Sound Pcs.EndToEnd Pcs.EndToEnd.Sound Snark Snark.EndToEnd.Sound
+open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop.EndToEnd.Front Snark.EndToEnd.Front
 open scoped ENNReal
 
 @[expose] public section
@@ -92,7 +92,7 @@ structure OpeningIface : Type where
 
 /-- **The opening as the compiler's polynomial commitment scheme**: stacked WHIR at the
 interface's threshold, list bound and extractor. -/
-noncomputable abbrev OpeningIface.pcs (O : OpeningIface) : Compiler.PolyCommitment :=
+noncomputable abbrev OpeningIface.pcs (O : OpeningIface) : Iop.PolyCommitment :=
   Pcs.stackedWhir O.thr₀ O.listMax₀ O.ext
 
 /-- The opening's scheme is sound, by the statement's contract. -/
@@ -327,7 +327,7 @@ theorem moves_leanVmReduce
 
 /-- **leanVM's reduction**, scalar-only as it touches no commitment (`Moves.scalarOnly`). -/
 def leanVmReduction (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
-    (layout : Verifier.Layout) (publicInput : Digest256) : Compiler.Reduction where
+    (layout : Verifier.Layout) (publicInput : Digest256) : Iop.Reduction where
   prog := leanVmReduce ev layout publicInput
   scalarOnly := (moves_leanVmReduce hev layout publicInput).scalarOnly
 
@@ -395,7 +395,7 @@ noncomputable def ringClaimsPart (hadm : Whir.Admissible (μs prog s) ρ)
           r.1.map (·.stackClaim (verifierLayout prog s))))
       (FrontPost prog s S r)
       (fun cs _ ↦ cs.length < maxStackedClaims ∧ (∀ c ∈ cs, IsMultiaffine (μs prog s) c.1) ∧
-        Compiler.Refutes (μs prog s) S cs) εmsg 0 T :=
+        Iop.Refutes (μs prog s) S cs) εmsg 0 T :=
   if hr : r.2.1.length = s.τ 5 + 6 ∧ r.2.2.length = 64 ∧ r.1.length ≤ maxStackedClaims - 2 then
     have hsv : List.ofFn (fun i : Fin 64 ↦ r.2.2.getD i 0) = r.2.2 := by
       apply List.ext_getElem (by simp [hr.2.1])
@@ -414,7 +414,7 @@ noncomputable def ringClaimsPart (hadm : Whir.Admissible (μs prog s) ρ)
       (fun _ hp q hq hG ↦ hp.2.2.2 q hq ⟨hG.1, fun i ↦ congrFun hG.2 i⟩)
       (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind fun y ↦
       (Spec.ret (Post := fun cs _ ↦ cs.length < maxStackedClaims ∧
-          (∀ c ∈ cs, IsMultiaffine (μs prog s) c.1) ∧ Compiler.Refutes (μs prog s) S cs)
+          (∀ c ∈ cs, IsMultiaffine (μs prog s) c.1) ∧ Iop.Refutes (μs prog s) S cs)
         (εmax := εmsg) (T := T) _).mono
         (fun _ hp ↦ by
           obtain ⟨hring, hml⟩ := hp
@@ -444,7 +444,7 @@ noncomputable def leanVmReduceSpec (hs : s.Admissible prog)
     (hT : T ≤ eBatchOf maxStackedClaims (O.listMax₀ (μs prog s) ρ)) :
     Spec (leanVmReduce ev (verifierLayout prog s) pd) (fun h ↦ commits h ≠ [])
       (fun cs _ ↦ cs.length < maxStackedClaims ∧ (∀ c ∈ cs, IsMultiaffine (μs prog s) c.1) ∧
-        Compiler.Refutes (μs prog s) S cs) εmsg εmsg T :=
+        Iop.Refutes (μs prog s) S cs) εmsg εmsg T :=
   ((F.frontSpec s ρ hs hadm S hS hS1 0 zero_le).mono (Pre' := fun h ↦ commits h ≠ [])
       (fun h hp ↦ ⟨by
         rcases hc : commits h with _ | ⟨c, cs⟩
@@ -467,10 +467,10 @@ theorem leanVmReduction_sound
 stacked WHIR at any threshold, list bound and extractor (the program reads none of them). -/
 theorem veBodyG_eq (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
     (thr listMax : ℕ → ℕ → ℕ) (ext : Pcs.OpeningExtractor) (layout : Verifier.Layout) (ρ : ℕ) :
-    veBodyG ev pd layout ρ = Compiler.openingClaims (Pcs.stackedWhir thr listMax ext)
+    veBodyG ev pd layout ρ = Snark.openingClaims (Pcs.stackedWhir thr listMax ext)
       (leanVmReduction hev layout pd) layout.stackLog ρ >>=
         Whir.Sound.verifyStackedOpeningG layout.stackLog ρ := by
-  simp only [veBodyG, Compiler.openingClaims, Pcs.stackedWhir, ← Pcs.readOod_eq_oodSample,
+  simp only [veBodyG, Snark.openingClaims, Pcs.stackedWhir, ← Pcs.readOod_eq_oodSample,
     leanVmReduction, leanVmReduce, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
     VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
 
@@ -479,10 +479,10 @@ WHIR (`Compiler.compile`), at any threshold, list bound and extractor. -/
 theorem veBody_eq_compile
     (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
     (thr listMax : ℕ → ℕ → ℕ) (ext : Pcs.OpeningExtractor) (layout : Verifier.Layout) (ρ : ℕ) :
-    veBody ev pd layout ρ = Compiler.compile (Pcs.stackedWhir thr listMax ext)
+    veBody ev pd layout ρ = Snark.compile (Pcs.stackedWhir thr listMax ext)
       (leanVmReduction hev layout pd) layout.stackLog ρ := by
   rw [← veBodyG_unit, veBodyG_eq hev thr listMax ext]
-  simp only [Compiler.compile, VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
+  simp only [Snark.compile, VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
   exact congrArg (VerifierProgram.bind _)
     (funext fun _ ↦ Whir.Sound.verifyStackedOpeningG_unit _ _ _)
 
@@ -494,9 +494,9 @@ noncomputable def realSpec
     (hs : s.Admissible prog) (hadm : Whir.Admissible (μs prog s) ρ) :
     Spec (veBodyG ev pd (verifierLayout prog s) ρ) (fun _ ↦ False) (goodTr O prog input s ρ) εmsg
       0 0 :=
-  (Compiler.appendOpening O.pcs_sound (X := fun _ _ ↦ True)
+  (Snark.appendOpening O.pcs_sound (X := fun _ _ ↦ True)
     (Whir.Sound.verifyStackedOpeningG (μs prog s) ρ)
-    ((Compiler.prefixSpec O.pcs_sound hadm (leanVmReduction hev (verifierLayout prog s) pd)
+    ((Snark.prefixSpec O.pcs_sound hadm (leanVmReduction hev (verifierLayout prog s) pd)
       (leanVmReduction_sound O F hev hs hadm) le_rfl le_rfl).mono (fun _ h ↦ h)
       (fun _ _ h ↦ ⟨h, trivial⟩) le_rfl le_rfl le_rfl)
     (fun cs hf ↦ (O.stackedSpec hadm cs hf.1 hf.2 (badOf prog input s)).mono (fun _ hp ↦ hp.1)
@@ -511,11 +511,11 @@ of the root's word satisfying the leanISA relation (`Compiler.compiledKnowledgeS
 theorem veBody_rootedKnowledgeSound
     (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
     (hs : s.Admissible prog) (hadm : Whir.Admissible (μs prog s) ρ) :
-    Compiler.RootedKnowledgeSound O.pcs (veBody ev pd (verifierLayout prog s) ρ) (μs prog s) ρ
-      (Compiler.ExtractsValid O.pcs (leanVmReduction hev (verifierLayout prog s) pd) (μs prog s) ρ
+    Snark.RootedKnowledgeSound O.pcs (veBody ev pd (verifierLayout prog s) ρ) (μs prog s) ρ
+      (Snark.ExtractsValid O.pcs (leanVmReduction hev (verifierLayout prog s) pd) (μs prog s) ρ
         (validOf prog input s)) εmsg := by
   rw [veBody_eq_compile hev O.thr₀ O.listMax₀ O.ext]
-  exact Compiler.compiledKnowledgeSound_holds O.pcs O.pcs_sound hadm _ _ εmsg εmsg
+  exact Snark.compiledKnowledgeSound_holds O.pcs O.pcs_sound hadm _ _ εmsg εmsg
     (leanVmReduction_sound O F hev hs hadm) le_rfl le_rfl
 
 end Phases

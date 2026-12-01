@@ -16,6 +16,8 @@ public import Guest.Statement.LeanVmGuestCompleteness
 public import Guest.Batch.Bounded
 public import Common.DigestBytes
 
+open Snark
+
 @[expose] public section
 
 open scoped ENNReal
@@ -45,7 +47,7 @@ end LeanVM.Node
 namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node
 
 /-- **The batching transcript run**, for a hash function `H` and a permutation `F` in any monad:
 from the seed `F(H(label) ‖ 0)` (`FiatShamirState::from_label`; the guest program bakes its
@@ -60,7 +62,7 @@ end LeanVM.Guest.Batch
 namespace LeanVM.Guest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node
 
 namespace Budget
 
@@ -81,7 +83,7 @@ end Budget
 
 namespace Batch
 
-open LeanVM.Rpm OracleComp OracleSpec in
+open Snark.Rpm OracleComp OracleSpec in
 /-- **The batching in the random-permutation model.** For a bytecode of power-of-two length and
 a bound `M ≤ 2^64 - 1` on the children's count: an adversary of `QA` queries to `π` and `π⁻¹`
 outputs a proof; the probability that the batching's verifier, Keccak-256 the sponge over `π` and

@@ -27,7 +27,7 @@ on the arguments `extractFD` passes from the empty dictionary (`N` queries, `N �
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Extractor LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Whir.Fast
+open LeanVM.Ram.Extractor LeanVM.Semantics LeanVM.Protocol _root_.Pcs Pcs.Whir.Fast
 open LeanVM.Extraction.AgreementSet.Direct Common
 
 @[expose] public section
@@ -62,13 +62,13 @@ structure LinkParts (cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack₀ c
   /-- The descent with erasure decoding, on an admissible shape, a trace and words of its
   shape. -/
   desc : ∀ (μ ρ : ℕ) (words : List Whir.Sound.AV) (tr : Whir.Sound.WhirTrace),
-    LeanVM.Parameters.Whir.Admissible μ ρ → TraceShaped μ ρ tr 0 → WordsShaped μ ρ words →
+    Pcs.Parameters.Whir.Admissible μ ρ → TraceShaped μ ρ tr 0 → WordsShaped μ ρ words →
     descTraceFC.price (erasureDecWith Prover.hatTable derivConsts)
         (fun n d m a a₁ ↦
           finishFC.lam0.price Prover.hatTable derivConsts n d m a a₁ + Price.capture 2)
         Prover.hatTable μ ρ words tr 0 ≤ cDesc * μ ^ 2 * 2 ^ μ + cDesc₀
   /-- The stack, on an admissible shape. -/
-  stack : ∀ (μ ρ : ℕ) (v : Whir.Sound.AV), LeanVM.Parameters.Whir.Admissible μ ρ →
+  stack : ∀ (μ ρ : ℕ) (v : Whir.Sound.AV), Pcs.Parameters.Whir.Admissible μ ρ →
     stackAC.price μ v ≤ cStack * μ * 2 ^ μ + cStack₀
   /-- The constant tables. -/
   tables : hatTableC.price + derivConstsC.price ≤ cTables

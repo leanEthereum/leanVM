@@ -8,6 +8,8 @@ public import Snark.FiatShamir.WithHash
 public import Snark.FiatShamir.Rpm.Paths
 
 -- LeanVM/Protocol/Rpm/Extract.lean
+open LeanVM LeanVM.Rpm
+
 section
 
 @[expose] public section
@@ -29,7 +31,7 @@ the Keccak-256 evaluations of its transcript (`lookupEvaluation (keccakEvaluatio
 * `transcriptHashes_eq_of_mem_support`: hence the two agree.
 -/
 
-namespace LeanVM.Rpm
+namespace Snark.Rpm
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
@@ -270,7 +272,7 @@ theorem transcriptHashes_eq_of_mem_support {α : Type}
     rw [hp, h']
     rfl
 
-end LeanVM.Rpm
+end Snark.Rpm
 
 end
 
@@ -293,7 +295,7 @@ extractor in the random-permutation model reads the permutation's answers there
 (`firstForward`), where the extractor of the random-oracle model reads the cache.
 -/
 
-namespace LeanVM.Rpm
+namespace Snark.Rpm
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
@@ -520,7 +522,7 @@ theorem cacheF_firstForward {α : Type}
   rw [he]
   rfl
 
-end LeanVM.Rpm
+end Snark.Rpm
 
 end
 

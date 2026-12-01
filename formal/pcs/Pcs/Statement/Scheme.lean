@@ -80,11 +80,13 @@ with multilinear weights (`IsMultilinearFn`) that hold of `q`, the honest prover
 `snark`, `Snark/Statement/Compiler/Iop.lean`, of which the scheme is an instance).
 -/
 
+open Iop
+
 @[expose] public section
 
 /-! ## The encoding -/
 
-namespace LeanVM.Protocol.Whir
+namespace Pcs.Whir
 
 open LeanVM.Parameters Polynomial
 
@@ -116,13 +118,13 @@ def enc (κ R : ℕ) : ((Fin κ → Bool) → E) →ₗ[E] (Fin (2 ^ (κ + R)) �
     funext v
     simp only [Pi.smul_apply, smul_eq_mul, RingHom.id_apply, Finset.mul_sum, mul_assoc]
 
-end LeanVM.Protocol.Whir
+end Pcs.Whir
 
 /-! ## The candidates of a commitment -/
 
-namespace LeanVM.Protocol.EndToEnd
+namespace Pcs.EndToEnd
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile LeanVM.Protocol.Whir
+open LeanVM.Parameters LeanVM.Protocol.Verifier
   Polynomial
 
 /-- The number of lanes of the level-0 commitment: `2^6`. -/
@@ -137,14 +139,14 @@ def laneOf (W : Word) (u : Fin (2 ^ laneBits)) (v : ℕ) : E :=
 `μ − 6` low bits `x` (bit `0` first). -/
 def blockOf {μ : ℕ} (q : Column μ) (u : Fin (2 ^ laneBits)) :
     (Fin (μ - laneBits) → Bool) → E :=
-  fun x ↦ ofK (q.values.getD (bitsToNat x + 2 ^ (μ - laneBits) * u) 0)
+  fun x ↦ ofK (q.values.getD (Whir.bitsToNat x + 2 ^ (μ - laneBits) * u) 0)
 
 /-- Lane `u` at column `v` of the level-0 polynomial with low part block `u` of `q` and high part
 `W_κ·H`: `enc(block u)(x_v) + W_κ(x_v)·H(x_v)`, `κ = μ − 6`. -/
 def laneValue (μ R : ℕ) (q : Column μ) (H : K[X]) (u : Fin (2 ^ laneBits))
     (v : Fin (2 ^ (μ - laneBits + R))) : E :=
-  enc (μ - laneBits) R (blockOf q u) v +
-    ofK (vanishingAt (μ - laneBits) (K.ofBits v) * H.eval (K.ofBits v))
+  Whir.enc (μ - laneBits) R (blockOf q u) v +
+    ofK (Whir.vanishingAt (μ - laneBits) (K.ofBits v) * H.eval (K.ofBits v))
 
 /-- For some high parts `H_u` of degree below `6`, the lanes `enc(block u) + W_κ·H_u` of the stack
 `q` agree with the word `W` at every lane of every column of `S`. -/
@@ -158,38 +160,38 @@ on at least `A` columns. -/
 def Candidates (μ R A : ℕ) (W : Word) : Set (Column μ) :=
   {q | ∃ S, A ≤ S.card ∧ Agrees μ R W q S}
 
-end LeanVM.Protocol.EndToEnd
+end Pcs.EndToEnd
 
 /-! ## The root -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.EndToEnd
+open LeanVM.Parameters
 
 /-- The level-0 commitment is the history's only one: `2^(μ−6+R)` leaves of `2^6` words. -/
 def ShapeOK₀ (μ R : ℕ) (cs : List (ℕ × ℕ × Word)) : Prop :=
-  cs.length = 1 ∧ ∃ W, cs[0]? = some (μ - laneBits + R, 2 ^ laneBits, W) ∧
-    WellShaped (2 ^ laneBits) W
+  cs.length = 1 ∧ ∃ W, cs[0]? = some (μ - EndToEnd.laneBits + R, 2 ^ EndToEnd.laneBits, W) ∧
+    WellShaped (2 ^ EndToEnd.laneBits) W
 
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+namespace Pcs.EndToEnd.Sound
 
 open LeanVM.Parameters
 
 /-- The batching challenge's error, `(J − 1)·L/|E|`. -/
 noncomputable def eBatchOf (J L : ℕ) : ENNReal := (((J - 1) * L : ℕ) : ENNReal) / Fintype.card E
 
-end LeanVM.Protocol.EndToEnd.Sound
+end Pcs.EndToEnd.Sound
 
 /-! ## Soundness of the opening -/
 
-namespace LeanVM.Protocol.Pcs
+namespace Pcs
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.Whir.Sound (ShapeOK₀)
-open LeanVM.Protocol.EndToEnd.Front (firstWordC)
-open LeanVM.Protocol.EndToEnd.Sound (eBatchOf)
+open LeanVM.Parameters Pcs.Parameters Pcs.Verifier Iop.EndToEnd
+open Pcs.Whir.Sound (ShapeOK₀)
+open Iop.EndToEnd.Front (firstWordC)
+open Pcs.EndToEnd.Sound (eBatchOf)
 
 /-- An **opening extractor**: from the stack's variable count `μ`, the rate `R`, the claims, the
 history `h₀` before the opening and the opening's transcript `l` (the local history of its run
@@ -203,7 +205,7 @@ the threshold `A` violates one of the claims. -/
 def Pooled (μ R A : ℕ) (claims : List StackClaim) (Bad : Column μ → Prop)
     (cs : List (ℕ × ℕ × Word)) : Prop :=
   ShapeOK₀ μ R cs ∧ ∀ W, firstWordC cs = some W →
-    ∀ q ∈ Candidates μ R A W, Bad q → ∃ c ∈ claims, ¬ StackClaim.Holds μ c q
+    ∀ q ∈ EndToEnd.Candidates μ R A W, Bad q → ∃ c ∈ claims, ¬ StackClaim.Holds μ c q
 
 /-- **The extractor finds a good stack** on the history `h`: `h` is `h₀` followed by the opening's
 transcript `l`, and `ext` reads from them a candidate of the root's word at the threshold `A` that
@@ -211,7 +213,7 @@ is not bad. -/
 def ExtractsGood (ext : OpeningExtractor) (μ R A : ℕ) (claims : List StackClaim)
     (Bad : Column μ → Prop) (h₀ h : List Ev) : Prop :=
   ∃ l, h = h₀ ++ l ∧ ∃ W, firstWordC (commits h) = some W ∧
-    ∃ q, ext μ R claims h₀ l = some q ∧ q ∈ Candidates μ R A W ∧ ¬ Bad q
+    ∃ q, ext μ R claims h₀ l = some q ∧ q ∈ EndToEnd.Candidates μ R A W ∧ ¬ Bad q
 
 /-- **The stacked opening is sound by list decoding**, at the level-0 agreement threshold
 `thr μ R`, with the list bound `listMax μ R` and the extractor `ext`: the commitment
@@ -221,11 +223,11 @@ def ExtractsGood (ext : OpeningExtractor) (μ R A : ℕ) (claims : List StackCla
 structure StackedOpeningSoundWith (thr listMax : ℕ → ℕ → ℕ) (ext : OpeningExtractor) : Prop where
   /-- Finitely many stacks are candidates of a word at the threshold. -/
   candidates_finite : ∀ {μ R : ℕ} (W : Word), Whir.Admissible μ R →
-    (Candidates μ R (thr μ R) W).Finite
+    (EndToEnd.Candidates μ R (thr μ R) W).Finite
   /-- **The list bound**: at most `listMax μ R` stacks are candidates of a word at the
   threshold. -/
   card_candidates_le : ∀ {μ R : ℕ} (W : Word), Whir.Admissible μ R →
-    (Candidates μ R (thr μ R) W).ncard ≤ listMax μ R
+    (EndToEnd.Candidates μ R (thr μ R) W).ncard ≤ listMax μ R
   /-- **The OOD row**: the root's out-of-domain sample (`readOod`, outside the opening) separates
   the list except with probability `C(L, 2)·μ/|E|`, within `2^-125` after its grind:
   `C(L, 2)·μ ≤ 2^(g + 3)`, `g = Whir.oodGrindingBits`. -/
@@ -256,7 +258,8 @@ def StackedOpeningSound : Prop :=
 
 /-! ## Completeness -/
 
-open LeanVM.Prover (Script stackWordFast openingByWeights)
+open Iop.Prover (Script)
+open Pcs.Prover (stackWordFast openingByWeights)
 
 /-- **The honest prover of the scheme** on the stack `q`: commit the stack's level-0 word
 (`stackWordFast`, the statement prover's), then open the claims (`openingByWeights`). -/
@@ -267,7 +270,7 @@ def honestStackedProver (μ R : ℕ) (q : Column μ) (claims : List StackClaim) 
 /-- **The honest root** of the stack `q`, as `commits` lists it: level 0's shape, `2^(μ−6+R)`
 leaves of `2^6` words, and the word `stackWordFast`. -/
 def honestRoot (μ R : ℕ) (q : Column μ) : ℕ × ℕ × Word :=
-  (μ - laneBits + R, 2 ^ laneBits, stackWordFast μ R q.values.toArray)
+  (μ - EndToEnd.laneBits + R, 2 ^ EndToEnd.laneBits, stackWordFast μ R q.values.toArray)
 
 /-- **The stacked opening is complete**: for admissible sizes `μ R`, a stack `q` and at most
 `maxStackedClaims` claims with multilinear weights that all hold of `q`, whatever the challenges,
@@ -286,6 +289,6 @@ def StackedOpeningComplete : Prop :=
       (verifyStackedOpening μ R claims).interact chal
         (openingByWeights μ R q.values.toArray claims) h = some ()
 
-end LeanVM.Protocol.Pcs
+end Pcs
 
 end

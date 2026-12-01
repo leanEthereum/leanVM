@@ -28,9 +28,9 @@ counts as constants (`tableWidthsL`, `pushCountsL`). `extractL` is `extractP` on
 
 namespace LeanVM.Extraction.AgreementSet
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol Iop LeanVM.Protocol.Compile Snark Snark.Extraction
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Pcs.Whir.Sound
+open LeanVM.Protocol.EndToEnd Pcs.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
 open LeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest refNConstraints)
 

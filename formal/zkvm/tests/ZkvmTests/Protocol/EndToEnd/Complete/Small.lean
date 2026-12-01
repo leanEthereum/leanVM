@@ -18,7 +18,7 @@ applies to it (`longTrace_complete`). The negative case: a `KECCAK` table of mor
 namespace LeanVMTests.Protocol.EndToEnd.Complete.Small
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
-open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile
+open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile Iop Snark
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
 open LeanVMTests.Arithmetization.Completeness.Fixture
 
@@ -266,7 +266,7 @@ theorem longTrace_complete {ρ fuel : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hfuel 
     Pr{let v ← LeanVM.verifierCompletenessExperimentWithHash
         (fun prog input t ρ fuel ↦ some <$> honestComp prog input t ρ fuel)
         loopProg loopInput longTrace ρ fuel}[v = false] ≤
-      LeanVM.completenessError fuel + LeanVM.rpmError (LeanVM.completenessPermCalls fuel) :=
+      LeanVM.completenessError fuel + Snark.rpmError (LeanVM.completenessPermCalls fuel) :=
   LeanVM.Rpm.completenessRpm longTrace_valid ⟨by decide, by decide⟩ longTrace_budget hρ hfuel
 
 /-! ## The negative case -/

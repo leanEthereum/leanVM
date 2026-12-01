@@ -32,7 +32,7 @@ A run of `p.bind f` is a run of `p` until `p` returns a value `a`, then a run of
   boundary.
 -/
 
-namespace LeanVM.Protocol.Compile
+namespace Iop
 
 open LeanVM.Parameters
 
@@ -397,4 +397,4 @@ theorem grindBits_append {l₁ l₂ : List Ev} (h : l₂ ≠ []) : grindBits (l�
   rw [List.getLast?_append_of_ne_nil _ h]
 
 end
-end LeanVM.Protocol.Compile
+end Iop

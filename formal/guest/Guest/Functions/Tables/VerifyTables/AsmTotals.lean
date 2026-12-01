@@ -24,7 +24,7 @@ row counts, `kappa_base`, the exponent tables, the sixteen slot weights), `bus_t
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol Iop LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (blockSel)
 
 @[expose] public section
@@ -39,8 +39,8 @@ theorem vt_take5 (W : List E) (h : 5 ≤ W.length) :
   match W, h with
   | a :: b :: c :: d :: e :: _, _ => rfl
 
-theorem vtWFinalPc_eq : vtWFinalPc = Verifier.gpow (2 ^ 19 - 1) := by
-  rw [vtWFinalPc, vt_word_ofK, Verifier.gpow, gen_pow_eq_ofK,
+theorem vtWFinalPc_eq : vtWFinalPc = Iop.gpow (2 ^ 19 - 1) := by
+  rw [vtWFinalPc, vt_word_ofK, Iop.gpow, gen_pow_eq_ofK,
     show K.ofBits 12261764870545049476 = Parameters.addressOfIndex (2 ^ 19 - 1) by decide +kernel]
 
 theorem vt_beta1 {rd : Reader} {σ : Val} (h : VtH rd σ) : σ (.n (val% «verify_tables» "beta_1")) = σ (.n (val% «verify_tables» "beta")) + 1 := by
@@ -137,7 +137,7 @@ theorem vt_asm_totals {σ : Val} (h : VtH Lm.read σ) {bc : List K} (hbc : bc.le
     simp only [vtFpPush, vtFpPull, fingerprints, hL1, hL2, vt_take3 weights (by omega),
       vt_take5 weights (by omega), ← i1, ← i2, vtWFinalPc_eq, dot, List.zipWith_cons_cons,
       List.zipWith_nil_left, List.foldl_cons, List.foldl_nil, List.cons_append, List.nil_append,
-      sepState, sepMem, sepBytecode, Verifier.gpow, pow_zero, hWd]
+      sepState, sepMem, sepBytecode, Iop.gpow, pow_zero, hWd]
     refine ⟨?_, ?_⟩ <;> simp only [List.cons.injEq, and_true] <;> refine ⟨?_, ?_, ?_⟩ <;> ring
   obtain ⟨fP, fQ⟩ := hfp (layoutOf bc lm rows) (vt_layout_logMemory bc lm rows)
     (vt_layout_logBytecode bc lm rows hbc)

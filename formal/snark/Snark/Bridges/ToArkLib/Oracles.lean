@@ -18,7 +18,7 @@ exactly one oracle, of type `M` (index `Fin 1`). A protocol that commits to one 
 with the first and continues with the second.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
 @[expose] public section
 
@@ -29,4 +29,4 @@ abbrev NoOracle : Fin 0 → Type := fun i ↦ i.elim0
 abbrev OneOracle (M : Type) : Fin 1 → Type := fun _ ↦ M
 
 end
-end LeanVM.Protocol
+end Snark

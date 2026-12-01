@@ -21,7 +21,7 @@ public import Guest.Hints
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol Snark LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 open LeanVM.Guest.Functions.VerifySub (runId_query runId_query_none queryStepsOf_query)
 open LeanVM.Node
 
@@ -62,9 +62,9 @@ theorem runId_recordQueries : ∀ (p : VerifierProgram α) (st : VerifierProgram
     | [], _, h => exact absurd h (by rintro ⟨⟩)
     | _ :: _, some _, h => exact absurd h (by rintro ⟨⟩)
     | n :: xs, none, h =>
-      simp only [runId, Compile.runWithHash] at h
+      simp only [runId, Snark.runWithHash] at h
       unfold RecOk
-      simp only [Hints.recordQueries, runId, Compile.runWithHash, Limits.queryStepsOf]
+      simp only [Hints.recordQueries, runId, Snark.runWithHash, Limits.queryStepsOf]
       generalize absorbNonce (m := Id) keccakF1600 ⟨S0, P0, none⟩ n = N at h ⊢
       obtain ⟨pw, sp'⟩ := N
       change (if powOk bits pw = true then _ else _) = _ at h
@@ -131,8 +131,8 @@ theorem childQueries_eq {bytecode : List K} {seed : Digest256} {c : Child} {a : 
       (statementDigest seed c.statement)) (Coverage.childVerifierStart seed c)).map stepQ := by
   obtain ⟨Q, h1, -, h3, -⟩ := runId_recordQueries _ _ _ _ h
   unfold Hints.childQueries
-  rw [Compile.run_eq_withHash, keccak256With_keccakF1600]
-  have h1' : Id.run (Compile.runWithHash (m := Id) keccak256 keccakF1600 (Hints.recordQueries
+  rw [Snark.run_eq_withHash, keccak256With_keccakF1600]
+  have h1' : Id.run (Snark.runWithHash (m := Id) keccak256 keccakF1600 (Hints.recordQueries
       (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed c.statement)))
       (Coverage.childVerifierStart seed c)) = some ((a, Q), st') := h1
   rw [h1']

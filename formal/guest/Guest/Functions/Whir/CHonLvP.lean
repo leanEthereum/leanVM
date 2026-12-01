@@ -30,7 +30,7 @@ calls (`tailC_of`).
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop Pcs.Verifier
 open LeanVM.Guest.Value
 
 @[expose] public section

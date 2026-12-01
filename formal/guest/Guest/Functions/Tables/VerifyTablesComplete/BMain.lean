@@ -26,7 +26,7 @@ the share's last capacity and cursor are the honest ones (`vtBcR3`), the selecto
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol Iop LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 open LeanVM.Protocol.EndToEnd.Complete (blockSel)
 
 @[expose] public section
@@ -309,7 +309,7 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     simp only [vtFpPush, vtFpPull, fingerprints, hL1, hL2, vt_take3 D.weights (by omega),
       vt_take5 D.weights (by omega), ← i1, ← i2, vtWFinalPc_eq, dot, List.zipWith_cons_cons,
       List.zipWith_nil_left, List.foldl_cons, List.foldl_nil, List.cons_append, List.nil_append,
-      sepState, sepMem, sepBytecode, Verifier.gpow, pow_zero, hWd]
+      sepState, sepMem, sepBytecode, Iop.gpow, pow_zero, hWd]
     refine ⟨?_, ?_⟩ <;> simp only [List.cons.injEq, and_true] <;> refine ⟨?_, ?_, ?_⟩ <;> ring
   obtain ⟨fP, fQ⟩ := hfp (layoutOf D.bc D.lm D.rows) (vt_layout_logMemory D.bc D.lm D.rows)
     (vt_layout_logBytecode D.bc D.lm D.rows hbc)

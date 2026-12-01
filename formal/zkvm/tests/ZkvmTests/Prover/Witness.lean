@@ -9,7 +9,7 @@ section
 
 namespace LeanVMTests.Prover.Bus
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Prover Iop.Prover Pcs.Prover
 
 /-- Run a verifier program against a prover script, the `i`-th challenge `eOfNat (7·i + 3)`: the
 program's result, or `none` when it fails or the two disagree on the move. -/
@@ -52,7 +52,7 @@ def gkrOk (D : ℕ) (a c : List ℕ) : Bool :=
 #guard (eqTable [eOfNat 3, eOfNat 5, eOfNat 9]).toList == eqKernel [eOfNat 3, eOfNat 5, eOfNat 9]
 #guard mleA (leaves [3, 5, 6, 11, 13, 17, 19, 23]) [eOfNat 4, eOfNat 6, eOfNat 8] ==
   multilinearEval ([3, 5, 6, 11, 13, 17, 19, 23].map eOfNat) [eOfNat 4, eOfNat 6, eOfNat 8]
-#guard (powsA gen 5).toList == (List.range 5).map (LeanVM.Protocol.Verifier.gpow ·)
+#guard (powsA gen 5).toList == (List.range 5).map (Iop.gpow ·)
 
 end LeanVMTests.Prover.Bus
 
@@ -73,7 +73,7 @@ final evaluations, and the evaluations sent are the `153` columns'.
 
 namespace LeanVMTests.Prover.Table
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Prover
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Prover
 
 /-- The tables' log-heights. -/
 def logs : List ℕ := [2, 1, 0, 3, 2, 1]

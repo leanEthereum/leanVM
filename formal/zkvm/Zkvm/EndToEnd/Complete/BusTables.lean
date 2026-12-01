@@ -38,8 +38,8 @@ and `1` on a padding row.
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Iop LeanVM.Protocol.LeanIsa Snark
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front Iop.Whir.Complete
 open Finset
 
 @[expose] public section
@@ -366,7 +366,7 @@ theorem zero_not_mem_countTab (hcnt : (inst prog s).CountsNonzero q) (t : Fin 6)
   have hx' : x < 2 ^ s.τ t := by simpa using hx
   split_ifs at hx0 with hr
   · rw [rowAt_eq prog s q t ⟨x, hx'⟩] at hx0
-    simp [blockVal, Form.col, evaluate_eq_sum, rowVal, Verifier.gpow] at hx0
+    simp [blockVal, Form.col, evaluate_eq_sum, rowVal, Iop.gpow] at hx0
     have hne := hcnt (opIdx t) i hi ⟨x, hx'⟩ hr
     exact hne (ofK_injective (hx0.trans (map_zero (algebraMap K E)).symm))
   · exact one_ne_zero hx0

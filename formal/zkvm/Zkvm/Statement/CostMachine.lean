@@ -21,7 +21,7 @@ namespace LeanVM.CostMachine
 
 @[expose] public section
 
-open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile Iop Snark
 
 variable {α : Type} [Encode α]
 
@@ -76,7 +76,7 @@ def leanVmKnowledgeExtractorBudget (stackLog permutationQueryCount : ℕ) : ℕ 
 
 /-- The stack log-size a proof of `program` announces (`Verifier.announcedLayoutAndRate`), `0` if
 it announces none. -/
-def announcedStackLog (program : Semantics.LeanIsaProgram) (proof : Protocol.Compile.Proof) : ℕ :=
+def announcedStackLog (program : Semantics.LeanIsaProgram) (proof : Iop.Proof) : ℕ :=
   ((Protocol.Verifier.announcedLayoutAndRate (bytecodeWords program) proof.stream).map
     (·.1.stackLog)).getD 0
 
@@ -108,7 +108,7 @@ def extractorComputedBy (knowledgeExtractorProgram : CostMachine.Program) : Stra
   fun program input transcript proof ↦
     (CostMachine.outputWithin knowledgeExtractorProgram leanVmKnowledgeExtractorSizeBound
         (CostMachine.leanVmKnowledgeExtractorBudget (CostMachine.announcedStackLog program proof)
-          (permutationQueries transcript).length)
+          (Snark.permutationQueries transcript).length)
         (CostMachine.encodeLeanVmKnowledgeExtractorInput program input transcript proof)).bind
           (CostMachine.decodeExecution program)
 

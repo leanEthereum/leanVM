@@ -23,7 +23,7 @@ dictionary, on an encoded input, the entry's output is the extraction's encoding
 
 namespace LeanVM.Ram.Extractor
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark
 open LeanVM.Extraction.AgreementSet LeanVM.Extraction.AgreementSet.Direct LeanVM.Ram.Lang.Flat Common
 
 @[expose] public section

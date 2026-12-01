@@ -45,9 +45,9 @@ not bad (`descend_cand`). `stackedOpeningSound_holds` is the statement.
 
 /-! ## Level 0's stack -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+namespace Pcs.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound Polynomial
+open LeanVM.Parameters Pcs.Whir Pcs.Whir.Sound Polynomial Iop
 
 @[expose] public section
 
@@ -69,13 +69,13 @@ theorem tupleStack_eq {μ : ℕ} (hμ : laneBits ≤ μ) {U : (Fin laneBits → 
   simp [EndToEnd.blockOf, limb_ofK]
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
+end Pcs.EndToEnd.Sound
 
-namespace LeanVM.Protocol.Whir.Params
+namespace Pcs.Whir.Params
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
-  LeanVM.Protocol.Whir.Sound LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
-open LeanVM.Protocol.EndToEnd.Sound (tupleStack tupleStack_eq)
+open LeanVM.Parameters Pcs.Parameters Iop Pcs.Verifier
+  Pcs.Whir.Sound Pcs.EndToEnd Iop.EndToEnd.Front
+open Pcs.EndToEnd.Sound (tupleStack tupleStack_eq)
 open Polynomial
 
 @[expose] public section
@@ -236,4 +236,4 @@ theorem stackedOpeningSound_holds : Pcs.StackedOpeningSound :=
   ⟨thr0Of, listMax₀, descentExt newtonNearDecoder, stackedOpeningSoundWith_descent _⟩
 
 end
-end LeanVM.Protocol.Whir.Params
+end Pcs.Whir.Params

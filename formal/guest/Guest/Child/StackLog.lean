@@ -27,11 +27,11 @@ committed size (`announced_honest`, `muMin_le_announced`).
 
 namespace LeanVM.Guest.Child
 
-open LeanVM.Prover (Script)
+open Iop.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Whir.Complete
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop
+open LeanVM.Protocol.Compile Snark LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Iop.Whir.Complete
 open LeanVM.Protocol.KeccakHash
 open Air.Flat (EnsembleWitness)
 
@@ -131,7 +131,7 @@ theorem run_of_follows_sendList {β : Type} {R : Commits → Unit → β → Pro
     (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) :
     ∀ (l : List E) (p : VerifierProgram β) (cs : Commits), Follows R (Script.sendList l) p cs →
       ∀ (sp : Sponge), sp.ground = none → ∀ (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)),
-        ∃ b sp', Compile.runWithHash H F p ⟨sp, l ++ rest, os, roots⟩ = some (b, ⟨sp', rest, os, roots⟩) ∧
+        ∃ b sp', Snark.runWithHash H F p ⟨sp, l ++ rest, os, roots⟩ = some (b, ⟨sp', rest, os, roots⟩) ∧
           R cs () b
   | [], p, cs, hf, sp, _, rest, os, roots => by
     cases p with
@@ -145,7 +145,7 @@ theorem run_of_follows_sendList {β : Type} {R : Commits → Unit → β → Pro
         (Id.run (Compile.absorb F sp x dsObserve)) ((absorbI_ground F sp x dsObserve).trans hg) rest
         os roots
       refine ⟨b, sp', ?_, hR⟩
-      simp only [Compile.runWithHash, List.cons_append, hg]
+      simp only [Snark.runWithHash, List.cons_append, hg]
       exact e
     | _ => simp [Script.sendList, Follows] at hf
 

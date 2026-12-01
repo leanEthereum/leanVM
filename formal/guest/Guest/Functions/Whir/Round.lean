@@ -28,7 +28,7 @@ four scalars `u0, w, c0, c1`, a grind and `α`, then `β`; `α` stored for the p
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
 
 @[expose] public section
 
@@ -39,7 +39,7 @@ def rdS2 (fs : List E) (m : List E) : Fs := (⟨fs, []⟩ : Fs).absorbAll m dsOb
 
 /-- `α` and the sponge after it. -/
 def rdG2 (fs : List E) (m : List E) (n2 : E) : E × Fs :=
-  (rdS2 fs m).grindSqueeze _root_.LeanVM.Parameters.Whir.foldGrindingBits n2
+  (rdS2 fs m).grindSqueeze Pcs.Parameters.Whir.foldGrindingBits n2
 
 /-- The fold round's claim: `u0 + β c0 + α (u0 + claim + α w + β (c0 + c1))`. -/
 def roundClaim (claim alpha beta u0 w c0 c1 : E) : E :=
@@ -57,7 +57,7 @@ def MeaningOpeningRound (rd : Reader) : List E → List E → Prop
       let m := [u0, w, c0, c1]
       let ga := rdG2 fs m n2
       let gb := ga.2.squeeze
-      (rdS2 fs m).GrindOk _root_.LeanVM.Parameters.Whir.foldGrindingBits n2 ∧
+      (rdS2 fs m).GrindOk Pcs.Parameters.Whir.foldGrindingBits n2 ∧
         LoadHolds rd gp 0 ga.1 ∧ LoadHolds rd cp 0 ga.1 ∧ LoadHolds rd cp 1 gb.1 ∧
         rets = gb.2.cap ++ [cur * gen ^ 5, roundClaim claim ga.1 gb.1 u0 w c0 c1]
   | _, _ => False
@@ -78,7 +78,7 @@ nothing waiting, the five words read, the grind passing, `foldRound st` returns 
 claim folded at `α` and `α` appended, and the round's `α, β`; the sponge left is the one after
 `β`. -/
 theorem opening_round_run (st : WhirState) (fs : List E) (u0 w c0 c1 n2 : E)
-    (h2 : (rdS2 fs [u0, w, c0, c1]).GrindOk _root_.LeanVM.Parameters.Whir.foldGrindingBits n2) :
+    (h2 : (rdS2 fs [u0, w, c0, c1]).GrindOk Pcs.Parameters.Whir.foldGrindingBits n2) :
     RunsTo (foldRound st) ⟨fs, []⟩ [u0, w, c0, c1, n2]
       ({ st with
           claim := roundClaim st.claim (rdG2 fs [u0, w, c0, c1] n2).1
@@ -86,7 +86,7 @@ theorem opening_round_run (st : WhirState) (fs : List E) (u0 w c0 c1 n2 : E)
           alphas := st.alphas ++ [(rdG2 fs [u0, w, c0, c1] n2).1] },
         ⟨(rdG2 fs [u0, w, c0, c1] n2).1, (rdG2 fs [u0, w, c0, c1] n2).2.squeeze.1⟩)
       (rdG2 fs [u0, w, c0, c1] n2).2.squeeze.2 := by
-  have hb : _root_.LeanVM.Parameters.Whir.foldGrindingBits ≠ 0 := by decide
+  have hb : Pcs.Parameters.Whir.foldGrindingBits ≠ 0 := by decide
   have g2 := runsToG_grind hb (rdS2 fs [u0, w, c0, c1]) n2 (h2.resolve_left hb)
   have e2 : rdG2 fs [u0, w, c0, c1] n2 =
       (challengeOf ((rdS2 fs [u0, w, c0, c1]).nonceState n2),
@@ -100,7 +100,7 @@ theorem opening_round_run (st : WhirState) (fs : List E) (u0 w c0 c1 n2 : E)
       let w ← VerifierProgram.readScalar
       let c0 ← VerifierProgram.readScalar
       let c1 ← VerifierProgram.readScalar
-      VerifierProgram.grindProofOfWork _root_.LeanVM.Parameters.Whir.foldGrindingBits
+      VerifierProgram.grindProofOfWork Pcs.Parameters.Whir.foldGrindingBits
       let alpha ← VerifierProgram.sampleChallenge
       let beta ← VerifierProgram.sampleChallenge
       let claim := u0 + alpha * (u0 + st.claim) + alpha * alpha * w + beta * c0 +

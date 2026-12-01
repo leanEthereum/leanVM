@@ -14,7 +14,7 @@ public import Iop.Statement.Sumcheck
 `VerifierProgram.Returns p a`: `p` returns `a` along some run. A bound program returns only through a value of its first part (`returns_bind`), and a lifted option only its value (`returns_liftOption`).
 -/
 
-namespace LeanVM.Protocol.Compile
+namespace Iop
 
 open LeanVM.Parameters
 
@@ -70,11 +70,11 @@ theorem returns_ret {a b : α} (h : Returns (ret a : VerifierProgram α) b) : b 
 end VerifierProgram
 
 end
-end LeanVM.Protocol.Compile
+end Iop
 
-namespace LeanVM.Protocol.Verifier
+namespace Iop
 
-open LeanVM.Parameters LeanVM.Protocol.Compile
+open LeanVM.Parameters
 
 @[expose] public section
 
@@ -88,4 +88,4 @@ theorem returns_liftOption {α : Type} {o : Option α} {a : α} (h : VerifierPro
   · rw [VerifierProgram.returns_ret h]
 
 end
-end LeanVM.Protocol.Verifier
+end Iop

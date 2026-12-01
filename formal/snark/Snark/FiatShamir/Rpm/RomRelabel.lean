@@ -30,9 +30,9 @@ public import Snark.FiatShamir.WithHash
   one oracle query per query of the adversary to `π` or `π⁻¹`.
 -/
 
-namespace LeanVM.Rpm
+namespace Snark.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM LeanVM.Rpm
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 
@@ -269,6 +269,6 @@ theorem isWeightBound_romAdv {α : Type}
   exact Common.isWeightBound_map _ (Common.isWeightBound_run_simulateQ _ wR wHF
     isWeightBound_advImpl2 (isWeightBound_advR hA) _)
 
-end LeanVM.Rpm
+end Snark.Rpm
 
 end

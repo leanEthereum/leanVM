@@ -15,7 +15,7 @@ frames, the odd query, the loop's `N` iterations, the openings. **`levelR_le`**:
 namespace LeanVM.Ram.Price.Dec
 
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR
+open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR
 open LeanVM.CostMachine (Op limbs)
 
 @[expose] public section

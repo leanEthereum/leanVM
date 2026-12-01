@@ -23,6 +23,8 @@ public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 -- LeanVM/Protocol/Extraction/AgreementSet/Forward.lean
+open Snark Snark.Extraction
+
 section
 
 /-!
@@ -112,7 +114,7 @@ first forward answers gives the same digest (`keccak256_of_lookupEvaluation`).
 namespace LeanVM.Extraction.AgreementSet
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.KeccakHash Common
+open LeanVM.Protocol.KeccakHash Snark.KeccakHash Common
 
 @[expose] public section
 
@@ -382,9 +384,9 @@ Wherever the skeleton's extractor returns an execution, it returns it (`extractM
 
 namespace LeanVM.Extraction.AgreementSet
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Pcs.Whir.Sound
+open LeanVM.Protocol.EndToEnd Pcs.EndToEnd LeanVM.Protocol.EndToEnd.Sound Pcs.EndToEnd.Sound LeanVM.Protocol.Whir.Params Pcs.Whir.Params
 open LeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
@@ -496,9 +498,9 @@ It is `extractM newtonValsDecoder` (`extractA_eq`).
 
 namespace LeanVM.Extraction.AgreementSet
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Pcs.Whir.Sound
+open LeanVM.Protocol.EndToEnd Pcs.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params Pcs.Whir.Params
 open LeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
@@ -611,9 +613,9 @@ shapes as numbers (`lvC`). It is `extractA` (`extractC_eq`).
 
 namespace LeanVM.Extraction.AgreementSet
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Pcs.Whir.Sound
+open LeanVM.Protocol.EndToEnd Pcs.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
 open LeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 

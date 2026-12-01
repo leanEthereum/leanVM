@@ -35,8 +35,8 @@ encoding (`extractorProgram_spec`, by `extractorFlatD_encode`) at `extractorPric
 
 namespace LeanVM.Ram.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Sound
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark
+open LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound
 open LeanVM.Extraction.Fast LeanVM.Extraction.AgreementSet LeanVM.Ram.Extractor
 open LeanVM.Ram.Lang (encodeValue)
 open Common OracleComp
@@ -84,9 +84,9 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMon
 /-- A run of `n` reads then `f` reads the stream's first `n` scalars. -/
 theorem run_readScalars_bind {β : Type} : ∀ (n : ℕ) (s : VerifierProgramState)
     (f : List E → VerifierProgram β) {b : β} {s' : VerifierProgramState},
-    some (b, s') ∈ support (Compile.run π ((VerifierProgram.readScalars n).bind f) s) →
+    some (b, s') ∈ support (Iop.run π ((VerifierProgram.readScalars n).bind f) s) →
     n ≤ s.stream.length ∧
-      ∃ s₁, some (b, s') ∈ support (Compile.run π (f (s.stream.take n)) s₁)
+      ∃ s₁, some (b, s') ∈ support (Iop.run π (f (s.stream.take n)) s₁)
   | 0, s, _, _, _, h => ⟨Nat.zero_le _, s, h⟩
   | n + 1, s, f, _, _, h => by
     have e : (VerifierProgram.readScalars (n + 1)).bind f = .read fun x ↦
@@ -94,7 +94,7 @@ theorem run_readScalars_bind {β : Type} : ∀ (n : ℕ) (s : VerifierProgramSta
       simp only [VerifierProgram.readScalars, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
         VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
       rfl
-    rw [e, Compile.run] at h
+    rw [e, Iop.run] at h
     split at h
     · next x xs hst _ =>
       rw [mem_support_bind_iff] at h
@@ -108,7 +108,7 @@ theorem run_readScalars_bind {β : Type} : ∀ (n : ℕ) (s : VerifierProgramSta
 /-- A run past `readAnnouncedSizes` read sizes `sizesOf` admits off the stream's head. -/
 theorem sizes_of_run {bc : List K} {β : Type} {k : Verifier.Layout × ℕ → VerifierProgram β}
     {s : VerifierProgramState} {b : β} {s' : VerifierProgramState}
-    (h : some (b, s') ∈ support (Compile.run π ((readAnnouncedSizes bc).bind k) s)) :
+    (h : some (b, s') ∈ support (Iop.run π ((readAnnouncedSizes bc).bind k) s)) :
     2 + tables.length ≤ s.stream.length ∧
       ∃ x, sizesOf bc (s.stream.take (2 + tables.length)) = some x := by
   rw [readAnnouncedSizes_eq, VerifierProgram.bind_eq, VerifierProgram.bind_assoc] at h
@@ -119,7 +119,7 @@ theorem sizes_of_run {bc : List K} {β : Type} {k : Verifier.Layout × ℕ → V
   | none =>
     simp only [hx] at h
     rw [show (liftOption (none : Option (Verifier.Layout × ℕ))).bind k = .fail from rfl,
-      Compile.run, mem_support_pure_iff] at h
+      Iop.run, mem_support_pure_iff] at h
     cases h
 
 end Run

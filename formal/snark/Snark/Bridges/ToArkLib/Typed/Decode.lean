@@ -22,7 +22,7 @@ reads it, and the honest prover encodes its message with `enc`.
 the decoded component at the same errors, with `D`'s extractor read on the decoded message.
 -/
 
-namespace LeanVM.Protocol.Typed
+namespace Snark.Typed
 
 open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
 
@@ -60,4 +60,4 @@ def Security.decode {D : Def O S W T W (sendFirst M rest r ors smp)}
       knowledge_iff := fun path w ↦ (Sec.terminal s o).knowledge_iff ⟨dec s path.1, path.2⟩ w }
 
 end
-end LeanVM.Protocol.Typed
+end Snark.Typed

@@ -10,6 +10,8 @@ public import Zkvm.Extraction.Fast.SortedMap
 public import Zkvm.FiatShamir.WithHash
 
 -- LeanVM/Protocol/Extraction/Fast/Unpad.lean
+open Snark
+
 section
 
 /-!

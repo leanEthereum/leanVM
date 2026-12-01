@@ -29,9 +29,9 @@ erasureDecWithM N d m |cols|` where at most four subsets are tried.
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Protocol.Whir.Fast LeanVM.Parameters
+open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Auto.Pcs.Whir.Fast _root_.Pcs.Whir.Fast LeanVM.Parameters
 open LeanVM.Ram.Lang.Rewrite (ofFnFrom)
-open LeanVM.Protocol.Whir.Sound (AV)
+open _root_.Pcs.Whir.Sound (AV)
 
 public section
 
@@ -54,7 +54,7 @@ theorem sumTo_ite_card (q : ℕ → Prop) [DecidablePred q] (c : ℕ) : ∀ n,
 theorem card_locVals_zero (dc : Array K) {N : ℕ} (hN : N ≤ 64) (T : List ℕ)
     (hT : T.length < 2 ^ 63) :
     ((Finset.range (2 ^ N)).filter fun p ↦
-      (locVals LeanVM.Prover.hatTable dc N T).1.getD p 0 = 0).card ≤ T.length := by
+      (locVals Pcs.Prover.hatTable dc N T).1.getD p 0 = 0).card ≤ T.length := by
   classical
   set ℓ := T.length.log2 + 1
   have hℓT : T.length < 2 ^ ℓ := Nat.lt_log2_self
@@ -69,10 +69,10 @@ theorem card_locVals_zero (dc : Array K) {N : ℕ} (hN : N ≤ 64) (T : List ℕ
   have hdeg : P.natDegree = T.length := by
     rw [Polynomial.natDegree_prod_of_monic _ _ fun i _ ↦ Polynomial.monic_X_sub_C _]
     simp [pts]
-  have hloc : novelPoly (locator LeanVM.Prover.hatTable ℓ pts) = P :=
+  have hloc : novelPoly (locator Pcs.Prover.hatTable ℓ pts) = P :=
     novelPoly_locator hℓ (by simpa [pts] using hℓT.le)
   have hc : novelPoly (Array.ofFn (n := 2 ^ ℓ) fun j ↦
-      (locator LeanVM.Prover.hatTable ℓ pts).getD j 0) = P := by
+      (locator Pcs.Prover.hatTable ℓ pts).getD j 0) = P := by
     rw [← hloc]
     refine novelPoly_congr fun j ↦ ?_
     rcases lt_or_ge j (2 ^ ℓ) with hj | hj
@@ -82,7 +82,7 @@ theorem card_locVals_zero (dc : Array K) {N : ℕ} (hN : N ≤ 64) (T : List ℕ
         (Nat.pow_le_pow_right (by norm_num) (by omega))) ?_ hj).symm
       rw [hloc, Polynomial.degree_eq_natDegree hmon.ne_zero, hdeg]
       exact_mod_cast hℓT
-  have hv : ∀ p < 2 ^ N, (locVals LeanVM.Prover.hatTable dc N T).1.getD p 0 =
+  have hv : ∀ p < 2 ^ N, (locVals Pcs.Prover.hatTable dc N T).1.getD p 0 =
       P.eval (K.ofBits p) := fun p hp ↦ by
     simp only [locVals]
     rw [evalOn_getD (by omega) (by simp) (hp.trans_le (Nat.pow_le_pow_right two_pos (by omega))),
@@ -196,7 +196,7 @@ theorem locVals_le (ht : Array (Array K)) (dc : Array K) {N : ℕ} (hN : N < 61)
 
 theorem erasureInterp_le (dc : Array K) {N m : ℕ} (hN : N < 61) (hm : m < 61) (QA : AV)
     (T : List (Fin (2 ^ N))) (hl : T.length < 2 ^ 59) :
-    erasureInterp.c0.price LeanVM.Prover.hatTable dc (2 ^ N) N m QA T ≤
+    erasureInterp.c0.price Pcs.Prover.hatTable dc (2 ^ N) N m QA T ≤
       erasureInterpM N (T.length.log2 + 1) m T.length := by
   have : 2 ^ N ≤ 2 ^ 61 := Nat.pow_le_pow_right (by omega) (by omega)
   have : 2 ^ (m + 1) ≤ 2 ^ 62 := Nat.pow_le_pow_right (by omega) (by omega)
@@ -210,8 +210,8 @@ theorem erasureInterp_le (dc : Array K) {N m : ℕ} (hN : N < 61) (hm : m < 61) 
       rw [erasureInterp.c0.lam1.price_eq, length_ofFnFrom]
       grw [Sharp.ofFnFrom_le_const (n := 2 ^ N) (c := 2 * arrGet + ctor 2)
           (by omega) _ _ (fun p ↦ by
-        rw [LeanVM.Protocol.Whir.Sound.novelInvE.c0.lam2.price_eq]; link_norm; link_omega)]
-      bound_by [laneLimb_le hN, limbInterp_le (z := T.length) LeanVM.Prover.hatTable dc hN _ _ _ hz]
+        rw [Auto.Pcs.Whir.Sound.novelInvE.c0.lam2.price_eq]; link_norm; link_omega)]
+      bound_by [laneLimb_le hN, limbInterp_le (z := T.length) Pcs.Prover.hatTable dc hN _ _ _ hz]
       rw [Fin.ofNat.c1.price_eq, Fin.ofNat.c1.price_eq]
       bound_ops
       unfold interpLaneM
@@ -225,7 +225,7 @@ theorem erasureInterp_le (dc : Array K) {N m : ℕ} (hN : N < 61) (hm : m < 61) 
         bound_ops
         link_norm
         link_omega)]
-  have := locVals_le LeanVM.Prover.hatTable dc hN (T.map (·.val)) (fun t ht ↦ by
+  have := locVals_le Pcs.Prover.hatTable dc hN (T.map (·.val)) (fun t ht ↦ by
     obtain ⟨x, -, rfl⟩ := List.mem_map.mp ht; omega) (by simpa using hl)
   rw [List.length_map] at this
   bound_ops
@@ -235,16 +235,16 @@ theorem erasureInterp_le (dc : Array K) {N m : ℕ} (hN : N < 61) (hm : m < 61) 
 /-! ## The check and the subsets -/
 
 theorem badCols_le {n m : ℕ} (hm : m < 61) (QA V : AV) (cols : List (Fin n)) :
-    LeanVM.Protocol.Whir.Sound.badCols.c0.price m QA cols V ≤ badColsM m cols.length := by
+    Auto.Pcs.Whir.Sound.badCols.c0.price m QA cols V ≤ badColsM m cols.length := by
   have : 2 ^ (m + 1) ≤ 2 ^ 62 := Nat.pow_le_pow_right (by omega) (by omega)
-  rw [LeanVM.Protocol.Whir.Sound.badCols.c0.price_eq, badColsM]
+  rw [Auto.Pcs.Whir.Sound.badCols.c0.price_eq, badColsM]
   grw [filter_le (c := 2 * arrOfList 0 + 2 * arrGet + 2 * letIn + 2 * word + 2 * call 2 +
       closure 3 + loop (2 ^ (m + 1)) 0 + loop (2 ^ (m + 1)) (2 * arrGet + eEq + 2 * case)) _ _ _
       (fun x _ ↦ by
-    rw [LeanVM.Protocol.Whir.Sound.badCols.c0.lam0.price_eq]
+    rw [Auto.Pcs.Whir.Sound.badCols.c0.lam0.price_eq]
     grw [finRangeFrom_le (n := 2 ^ (m + 1)) (by omega) _ 0 (Nat.sub_zero _),
       any_le (c := 2 * arrGet + eEq + 2 * case) _ _ _ (fun k _ ↦ by
-        rw [LeanVM.Protocol.Whir.Sound.badCols.c0.lam0.lam0.price_eq]
+        rw [Auto.Pcs.Whir.Sound.badCols.c0.lam0.lam0.price_eq]
         split <;> link_norm <;> link_omega)]
     rw [List.length_finRange]
     bound_ops
@@ -253,12 +253,12 @@ theorem badCols_le {n m : ℕ} (hm : m < 61) (QA V : AV) (cols : List (Fin n)) :
 
 theorem checkStage_le {n m : ℕ} (hm : m < 61) (QA V : AV) (cols : List (Fin n))
     (hs : cols.length < 2 ^ 62) :
-    LeanVM.Protocol.Whir.Sound.checkStage.c0.price m QA cols V ≤ checkStageM m cols.length := by
-  have hl : (LeanVM.Protocol.Whir.Sound.badCols m QA cols V).length ≤ cols.length := by
-    unfold LeanVM.Protocol.Whir.Sound.badCols
+    Auto.Pcs.Whir.Sound.checkStage.c0.price m QA cols V ≤ checkStageM m cols.length := by
+  have hl : (Pcs.Whir.Sound.badCols m QA cols V).length ≤ cols.length := by
+    unfold Pcs.Whir.Sound.badCols
     exact List.length_filter_le _ _
-  have := length_le (LeanVM.Protocol.Whir.Sound.badCols m QA cols V) (by omega)
-  rw [LeanVM.Protocol.Whir.Sound.checkStage.c0.price_eq, checkStageM]
+  have := length_le (Pcs.Whir.Sound.badCols m QA cols V) (by omega)
+  rw [Auto.Pcs.Whir.Sound.checkStage.c0.price_eq, checkStageM]
   grw [badCols_le hm QA V cols]
   bound_ops
   split <;> link_norm <;> link_omega
@@ -296,7 +296,7 @@ theorem firstNear_le {n N L m z : ℕ} (interp : List (Fin n) → AV) (pinterp :
     bound_by [checkStage_le hm QA]
     bound_ops
     unfold nearE
-    generalize LeanVM.Protocol.Whir.Sound.checkStage m QA cols (interp (subsetAt cols c i)) = o
+    generalize Pcs.Whir.Sound.checkStage m QA cols (interp (subsetAt cols c i)) = o
     cases o <;> (dsimp only; link_norm; link_omega)
 
 theorem subsetDec_le {n N L d m : ℕ} (interp : List (Fin n) → AV) (pinterp : List (Fin n) → ℕ)
@@ -327,7 +327,7 @@ theorem subsetDec_le {n N L d m : ℕ} (interp : List (Fin n) → AV) (pinterp :
 theorem erasureDecWith_le (dc : Array K) {N d m : ℕ} (hN : N < 61) (hm : m < 61) (QA : AV)
     (cols : List (Fin (2 ^ N))) (hs : cols.length < 2 ^ 62) (hd : d < 2 ^ 58)
     (hr : numSubsets cols.length d ≤ 4) :
-    LeanVM.Ram.Extractor.erasureDecWithC.price LeanVM.Prover.hatTable dc (2 ^ N) d m QA cols ≤
+    LeanVM.Ram.Extractor.erasureDecWithC.price Pcs.Prover.hatTable dc (2 ^ N) d m QA cols ≤
       erasureDecWithM N d m cols.length := by
   have : 2 ^ N < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) (by omega)
   rw [LeanVM.Ram.Extractor.erasureDecWithC.price_eq, Nat.log2_two_pow, erasureDecWithM]

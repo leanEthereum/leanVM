@@ -35,11 +35,11 @@ The extracted runs of the compiled verifier are `Snark/Compiler/FiatShamir/Rom/R
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Whir LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 

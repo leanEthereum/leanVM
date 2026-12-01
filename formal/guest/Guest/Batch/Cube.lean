@@ -35,7 +35,7 @@ polynomial has degree at most two, and a nonzero one has at most two roots
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd Iop.EndToEnd Finset
 
 @[expose] public section
 
@@ -54,7 +54,7 @@ theorem cubeSum_split {n : ℕ} {f : List E → E} {pre : List E} (h : pre.lengt
   rw [cubeSum, cubeSum, cubeSum, hk, hk', hk'', pow_succ', Finset.sum_range_two_mul,
     ← sum_add_distrib]
   refine sum_congr rfl fun y _ ↦ ?_
-  rw [Protocol.Whir.Complete.boolPoint_two_mul, Protocol.Whir.Complete.boolPoint_two_mul_add_one]
+  rw [Iop.Whir.Complete.boolPoint_two_mul, Iop.Whir.Complete.boolPoint_two_mul_add_one]
   simp
 
 /-- At a full point, the cube sum is the value. -/
@@ -113,19 +113,19 @@ theorem multilinear_eqEval {n : ℕ} {p : List E} (hp : p.length = n) :
     | cons z p₂ => exact ⟨z, p₂, rfl⟩
   have hl : (p.take pre.length).length = pre.length := by simp; omega
   rw [hp', hz]
-  simp only [Protocol.Whir.Complete.eqEval_append _ _ _ _ hl, Protocol.Whir.Complete.eqEval_cons]
+  simp only [Iop.Whir.Complete.eqEval_append _ _ _ _ hl, Iop.Whir.Complete.eqEval_cons]
   linear_combination (-(x * (1 + z)) * eqEval (List.take pre.length p) pre * eqEval p₂ post) *
-    Protocol.Whir.Complete.two_eq_zero_E
+    Iop.Whir.Complete.two_eq_zero_E
 
 /-- The multilinear extension of a table of `2^n` entries is multilinear. -/
 theorem multilinear_multilinearEval {n : ℕ} {t : List E} (ht : t.length = 2 ^ n) :
     Multilinear n (multilinearEval t) := by
   intro pre post hlen x
   have hl : ∀ y : E, (pre ++ y :: post).length = n := fun y ↦ by simp; omega
-  simp only [Protocol.Whir.Complete.multilinearEval_eq_sum n t _ ht (hl _), mul_sum,
+  simp only [Iop.Whir.Complete.multilinearEval_eq_sum n t _ ht (hl _), mul_sum,
     ← sum_add_distrib]
   refine sum_congr rfl fun i _ ↦ ?_
-  rw [multilinear_eqEval (Protocol.Whir.Complete.length_boolPoint n i) pre post hlen x]
+  rw [multilinear_eqEval (Iop.Whir.Complete.length_boolPoint n i) pre post hlen x]
   ring
 
 theorem Multilinear.add {n : ℕ} {f g : List E → E} (hf : Multilinear n f) (hg : Multilinear n g) :
@@ -149,7 +149,7 @@ theorem multilinear_sumE {α : Type} {n : ℕ} (l : List α) {g : α → List E 
   | cons a l ih =>
     have h := (hg a List.mem_cons_self).add (ih fun b hb ↦ hg b (List.mem_cons_of_mem a hb))
     intro pre post hlen x
-    simp only [List.map_cons, Protocol.Whir.Complete.sumE_eq, List.sum_cons] at h ⊢
+    simp only [List.map_cons, Iop.Whir.Complete.sumE_eq, List.sum_cons] at h ⊢
     exact h pre post hlen x
 
 /-- A product of two multilinear functions is quadratic along each coordinate. -/
@@ -189,7 +189,7 @@ theorem quadratic_cubeSum {n : ℕ} {f : List E → E} (hf : QuadraticIn n f) {p
   have hk : ∀ x : E, n - (pre ++ [x]).length = n - pre.length - 1 := fun x ↦ by simp; omega
   simp only [cubeSum, hk, List.append_assoc, List.singleton_append]
   refine quadratic_sum _ fun y _ ↦ hf pre _ ?_
-  rw [Protocol.Whir.Complete.length_boolPoint]
+  rw [Iop.Whir.Complete.length_boolPoint]
   omega
 
 end

@@ -11,14 +11,16 @@ target `securityBits` as a probability: the bound the round-by-round specificati
 (`Iop.Statement.Verifier.RoundByRound`) of the scheme and of leanVM's verifier are stated with.
 -/
 
+open LeanVM.Protocol.Compile
+
 @[expose] public section
 
-namespace LeanVM.Protocol.Compile
+namespace Pcs
 
 /-- The round-by-round error every verifier message is held to after its grind,
 `2^-securityBits = 2^-125`. -/
 noncomputable def εmsg : ENNReal := 2⁻¹ ^ securityBits
 
-end LeanVM.Protocol.Compile
+end Pcs
 
 end

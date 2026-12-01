@@ -30,10 +30,10 @@ import Pcs.ToMathlib.Array
   `levelWord κ k R g` at every position.
 -/
 
-namespace LeanVM.Prover.Enc
+namespace Pcs.Prover.Enc
 
-open LeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete LeanVM.Protocol
-open LeanVM.Protocol.EndToEnd Finset
+open LeanVM.Parameters Pcs.Whir Pcs.Whir.Complete Iop
+open Pcs.EndToEnd Finset
 
 @[expose] public section
 
@@ -406,4 +406,4 @@ theorem levelWordFast_eq {κ : ℕ} (hκ : κ ≤ 64) (k R : ℕ) (g : Array E) 
   rfl
 
 end
-end LeanVM.Prover.Enc
+end Pcs.Prover.Enc

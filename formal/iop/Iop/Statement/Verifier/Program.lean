@@ -12,9 +12,9 @@ The proof is `Proof`; its openings are grouped in phases, which its wire encodin
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Compile
+namespace Iop
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol LeanVM.Protocol.Compile
 
 /-- The verifier language: a program returns a value of type `α` after reading scalars,
 sampling challenges, checking proofs of work, reading commitments and opening rows, or fails. -/
@@ -166,6 +166,6 @@ def runProof (program : VerifierProgram Bool) (seed : KeccakState) (proof : Proo
 
 end Run
 
-end LeanVM.Protocol.Compile
+end Iop
 
 end

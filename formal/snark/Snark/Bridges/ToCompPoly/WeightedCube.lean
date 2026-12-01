@@ -32,9 +32,9 @@ summed against weights `(0, 1)` on every coordinate from `k` on, is its weighted
 source.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
-open CompPoly CMlPolynomialEval
+open CompPoly CMlPolynomialEval Iop
 
 @[expose] public section
 
@@ -172,4 +172,4 @@ theorem weightedCubeSum_lowCoords {k n : ℕ} (h : k ≤ n) (w : Fin n → R × 
     exact ih (Nat.le_add_right k m) _ (fun b hb ↦ hw _ hb)
 
 end
-end LeanVM.Protocol
+end Snark

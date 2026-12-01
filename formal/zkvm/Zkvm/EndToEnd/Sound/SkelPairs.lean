@@ -19,8 +19,7 @@ decoders on the events (`skelReplayP_eq`, `decSizes_eq`, `decBody_eq`).
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-  LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Sound
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier Pcs.Whir.Sound
 
 @[expose] public section
 

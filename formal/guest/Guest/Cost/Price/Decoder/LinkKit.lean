@@ -22,7 +22,7 @@ The tactics and the small bounds every link of the decoder's prices uses:
 namespace LeanVM.Ram.Price.Dec
 
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR
+open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR
 open LeanVM.Ram.Lang (PrimitiveOperation)
 open LeanVM.CostMachine (Op limbs)
 
@@ -323,10 +323,10 @@ theorem cellNat_le (x : E) : Auto.LeanVM.Guest.Functions.Sig.cellNat.c0.price x 
   have h0 := Guest.Value.kToNat_lt (x.limb 0)
   have h1 := Guest.Value.kToNat_lt (x.limb 1)
   have := op_shl_le_128 (a := 1) (b := 64) (by norm_num) (by norm_num) (by norm_num)
-  have := op_mul_le_128 (a := 2 ^ 64) (b := Protocol.Verifier.kToNat (x.limb 1)) (by norm_num)
+  have := op_mul_le_128 (a := 2 ^ 64) (b := Iop.kToNat (x.limb 1)) (by norm_num)
     (by omega) (by omega)
-  have := op_add_le_128 (a := Protocol.Verifier.kToNat (x.limb 0))
-    (b := 2 ^ 64 * Protocol.Verifier.kToNat (x.limb 1)) (by omega)
+  have := op_add_le_128 (a := Iop.kToNat (x.limb 0))
+    (b := 2 ^ 64 * Iop.kToNat (x.limb 1)) (by omega)
   rw [Auto.LeanVM.Guest.Functions.Sig.cellNat.c0.price_eq]
   link_norm
   omega

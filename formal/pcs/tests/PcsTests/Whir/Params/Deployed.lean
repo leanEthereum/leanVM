@@ -18,9 +18,9 @@ import Pcs.Whir.Params.Opening
   that `openingIface D` fills leanVM's soundness assembly's interface is tested in leanVM's project.
 -/
 
-namespace LeanVMTests.Protocol.Whir.Params
+namespace PcsTests.Whir.Params
 
-open LeanVM.Parameters LeanVM.Protocol.Whir.Params
+open Pcs.Parameters Pcs.Whir.Params
 
 #guard listMax₀ 18 4 = 127
 #guard (List.range 15).all fun i ↦ (List.range 4).all fun r ↦ listMax₀ (16 + i) (r + 1) ≤ 127
@@ -39,6 +39,6 @@ def dropOne (μ R : ℕ) : Bool :=
   | some (c :: _), lv :: _ => levelChecks 16 lv c
   | _, _ => false
 
-example : LeanVM.Protocol.Pcs.StackedOpeningSound := stackedOpeningSound_holds
+example : Pcs.StackedOpeningSound := stackedOpeningSound_holds
 
-end LeanVMTests.Protocol.Whir.Params
+end PcsTests.Whir.Params

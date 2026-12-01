@@ -31,7 +31,7 @@ layouts, within the stack's bounds (`built_of_decSizesL`).
 
 namespace LeanVM.Extraction.Fast
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop
 
 public section
 
@@ -296,8 +296,8 @@ end
 public theorem built_of_decSizesL {bc : List K} {h : List LeanVM.Protocol.EndToEnd.Sound.EvP}
     {lay : LayoutLite} {ρ : ℕ} (ha : LeanVM.Extraction.AgreementSet.decSizesL bc h = some (lay, ρ)) :
     ∃ lm rows, buildLayoutLite bc lm rows = some lay ∧
-      LeanVM.Parameters.Whir.minLogStack ≤ lay.stackLog ∧
-      lay.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack := by
+      Pcs.Parameters.Whir.minLogStack ≤ lay.stackLog ∧
+      lay.stackLog ≤ Pcs.Parameters.Whir.maxLogStack := by
   unfold LeanVM.Extraction.AgreementSet.decSizesL at ha
   obtain ⟨ann, -, ha⟩ := Option.bind_eq_some_iff.mp ha
   unfold LeanVM.Extraction.AgreementSet.sizesOfL at ha

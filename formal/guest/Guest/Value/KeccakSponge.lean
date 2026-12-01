@@ -38,7 +38,7 @@ zero-extended to whole blocks.
 
 namespace LeanVM.Guest.Value.Keccak
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash
 open LeanVM.Guest.Value.KeccakEval
 
 @[expose] public section

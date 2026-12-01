@@ -41,7 +41,7 @@ open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Auto LeanVM.Ram
 open LeanVM.Ram.Auto.LeanVM.Extraction.AgreementSet.Direct LeanVM.Ram.Extractor
 open LeanVM.Ram.Lang (PrimitiveOperation)
 open LeanVM.CostMachine (Op limbs)
-open LeanVM.Semantics LeanVM.Protocol LeanVM.Extraction.AgreementSet.Direct Common
+open LeanVM.Semantics _root_.LeanVM.Protocol LeanVM.Ram.Auto.LeanVM.Protocol LeanVM.Extraction.AgreementSet.Direct Common
 open LeanVM.Protocol.KeccakHash (rate)
 open LeanVM.Protocol.Compile (Bytes)
 

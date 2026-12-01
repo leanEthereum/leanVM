@@ -139,7 +139,7 @@ def roundChs (fs xs : List E) : E × E × E :=
 /-- The round's grind passes. -/
 def RoundGrinds (fs xs : List E) : Prop :=
   (rdS2 fs [xs.getD 0 0, xs.getD 1 0, xs.getD 2 0, xs.getD 3 0]).GrindOk
-    _root_.LeanVM.Parameters.Whir.foldGrindingBits (xs.getD 4 0)
+    Pcs.Parameters.Whir.foldGrindingBits (xs.getD 4 0)
 
 theorem osMat_ptr_lt (base off k : ℕ) (hb : base < k) : (osMat base off k).2.1 < (osMat base off k).2.2 := by
   unfold osMat; split_ifs <;> dsimp only <;> omega

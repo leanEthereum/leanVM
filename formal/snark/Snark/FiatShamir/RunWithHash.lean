@@ -23,9 +23,11 @@ Each definition here is the statement's with a hash `H : Bytes → m Digest256` 
 (`verifyWithHash`, `verifyDeferredWithHash`, `seedWithHash`) are in leanVM's project.
 -/
 
+open Iop LeanVM.Protocol LeanVM.Protocol.Compile
+
 @[expose] public section
 
-namespace LeanVM.Protocol.Compile
+namespace Snark
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
@@ -194,12 +196,12 @@ theorem runWithHash_query_eq_some_iff {α : Type} (i : ℕ) (ps : List ℕ)
 
 end RunId
 
-end LeanVM.Protocol.Compile
+end Snark
 
-namespace LeanVM.Protocol.Verifier
+namespace Snark
 
 open LeanVM.Parameters
-open LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 section Hash
 
@@ -207,6 +209,6 @@ variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakSt
 
 end Hash
 
-end LeanVM.Protocol.Verifier
+end Snark
 
 end

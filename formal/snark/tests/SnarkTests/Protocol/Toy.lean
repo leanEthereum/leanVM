@@ -27,9 +27,9 @@ the degree bound is 2.
 (leanVM's project tests it).
 -/
 
-namespace LeanVMTests.Protocol.Toy
+namespace SnarkTests.Toy
 
-open LeanVM.Parameters LeanVM.Protocol CompPoly CPoly CMlPolynomialEval
+open LeanVM.Parameters Iop Snark CompPoly CPoly CMlPolynomialEval
 
 @[expose] public section
 
@@ -126,4 +126,4 @@ abbrev toy : M3Instance where
 def honest : Column 3 := ⟨#v[1, 1, 1, 1, 1, 0, 0, 0]⟩
 
 end
-end LeanVMTests.Protocol.Toy
+end SnarkTests.Toy

@@ -17,12 +17,12 @@ public import Snark.Statement.Compiler.Iop
 
 namespace LeanVM.Protocol.Pcs
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol.Verifier Pcs.Verifier
 
 @[expose] public section
 
 /-- The verifier's OOD sample is the compiler's at the WHIR grind. -/
-theorem readOod_eq_oodSample (μ : ℕ) : readOod μ = Compiler.oodSample Whir.oodGrindingBits μ := rfl
+theorem readOod_eq_oodSample (μ : ℕ) : readOod μ = Snark.oodSample Whir.oodGrindingBits μ := rfl
 
 end
 end LeanVM.Protocol.Pcs

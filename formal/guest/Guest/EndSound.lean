@@ -71,7 +71,7 @@ theorem bytecodeSoundL_of (hvd : VsDimsKnown) (hvs : VsKnown) (hwalk : WalkKnown
 /-- **The bytecode level, proved**, given `verify_sub`'s obligations. -/
 theorem bytecodeSoundL (h : EndPending) : BytecodeSoundL := bytecodeSoundL_of vsDimsKnown_proved vsKnown_proved h.walk
 
-variable {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof}
+variable {piOf : Reader → Val → FrameMap → Iop.Proof}
 
 end
 end LeanVM.Guest.End

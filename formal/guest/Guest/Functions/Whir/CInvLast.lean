@@ -23,8 +23,8 @@ read a `FinW` with `FinOk`, and returns `levelLast_run`'s.
 
 namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop Pcs.Verifier
 open LeanVM.Guest.Functions.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none)
 
 @[expose] public section
@@ -133,7 +133,7 @@ structure FinOk (logN index : ℕ) (level : Whir.Level) (s : WhirState) (rounds 
   root : ∃ root height width, R[index]? = some (root, height, width) ∧
     (∀ k (hk : k < (W.qs F (logN - s.alphas.length + level.logInvRate) level.queries).length)
         (ho : k < W.phase.length),
-      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width
+      Id.run (Snark.openOneWithHash (m := Id) keccak256 root height width
         (W.qs F (logN - s.alphas.length + level.logInvRate) level.queries)[k] W.phase[k]) = true)
   flen : W.fold.length = 2 ^ (logN - s.alphas.length) + level.fold
   ok1 : powOk Whir.queryGrindingBits (Keccak.lane (W.qS F) 2) = true

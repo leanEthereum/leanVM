@@ -21,10 +21,10 @@ The oracle is one stack `q : Column μ`, the values of a multilinear on the cube
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Compiler
+namespace Iop
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Prover (Script)
+open LeanVM.Parameters Iop.EndToEnd
+open Iop.Prover (Script)
 
 /-- **A scalar-only program**: every node is a return, a rejection, a prover's scalar, a challenge
 or a proof of work; it commits nothing and opens nothing. -/
@@ -65,6 +65,6 @@ def Reduction.Complete (P : Reduction) (J μ : ℕ) (q : Column μ) (S : Script 
   ∀ (chal : List Ev → E) (h : List Ev), ∃ cs, P.prog.interact chal S h = some cs ∧
     cs.length < J ∧ ∀ c ∈ cs, IsMultilinearFn μ c.1 ∧ StackClaim.Holds μ c q
 
-end LeanVM.Protocol.Compiler
+end Iop
 
 end

@@ -23,9 +23,9 @@ proofs use: a digest and its two field elements
 injectivity of the byte encodings.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -99,4 +99,4 @@ theorem digestScalars_digestOfScalars (s : E × E) : digestHalves (digestFromHal
 end KeccakHash
 
 end
-end LeanVM.Protocol
+end Snark

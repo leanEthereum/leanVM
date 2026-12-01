@@ -59,7 +59,7 @@ rate exponent of level 1 under a wrong domain reduction.
 
 namespace LeanVMTests.Parameters.Whir
 
-open LeanVM.Parameters.Whir
+open Pcs.Parameters.Whir
 
 /-- `(55, 32, 23, 18, 15, 14)` at `μ = 28`, rate 1/16: six levels, the exponent rising by three
 once and then by one per level, and two variables remain. -/

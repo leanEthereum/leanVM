@@ -28,9 +28,9 @@ public import Iop.Statement.Verifier.Knowledge
   probability of the round in progress.
 -/
 
-namespace LeanVM.Protocol.Compile
+namespace Iop
 
-open LeanVM.Parameters VerifierProgram
+open LeanVM.Parameters Iop.VerifierProgram
 open scoped ENNReal
 
 @[expose] public section
@@ -459,4 +459,4 @@ noncomputable def Spec.ofRbrSound {p : VerifierProgram α} {Good Lang : List Ev 
       (hε l hne)
 
 end
-end LeanVM.Protocol.Compile
+end Iop

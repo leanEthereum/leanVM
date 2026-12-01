@@ -33,9 +33,9 @@ A plain file, so `#guard` evaluates the compiled definitions. Values of `E` writ
 are named as definitions before a guard uses them.
 -/
 
-namespace LeanVMTests.Protocol.GrandProduct
+namespace SnarkTests.GrandProduct
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Gkr LeanVMTests.Protocol.Toy CompPoly
+open LeanVM.Parameters Snark Snark.Gkr SnarkTests.Toy CompPoly
   CMlPolynomialEval
 open scoped NNReal
 
@@ -353,4 +353,4 @@ example : Typed.Complete (gkr 1 2 four) (relIn 1 2 four zeroRider)
     (relOut 1 2 four zeroRider) :=
   gkrComplete 1 2 four zeroRider
 
-end LeanVMTests.Protocol.GrandProduct
+end SnarkTests.GrandProduct

@@ -26,7 +26,7 @@ import Iop.ToMathlib.List
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters
+open LeanVM.Parameters Pcs.Parameters Iop
 
 public section
 

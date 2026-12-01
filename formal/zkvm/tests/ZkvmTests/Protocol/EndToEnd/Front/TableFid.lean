@@ -22,8 +22,8 @@ section
 
 namespace LeanVMTests.Protocol.EndToEnd.Front.BusPadding
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Protocol Snark LeanVM.Protocol.Verifier Iop
+open LeanVM.Protocol.EndToEnd Iop.EndToEnd LeanVM.Protocol.EndToEnd.Front Snark.EndToEnd.Front
 
 #guard (List.range 8).all fun x ↦ (List.range 9).all fun n ↦
   decide (paddingWeight (boolPoint 3 x) n = if n ≤ x then 1 else 0)
@@ -143,9 +143,9 @@ section
 
 namespace LeanVMTests.Protocol.EndToEnd.Front.TableFid
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Snark
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.TableSumcheck
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front Snark.EndToEnd.Front Snark.TableSumcheck
 open CompPoly CPoly
 
 /-- Four `XOR` instructions. -/
@@ -226,7 +226,7 @@ def bndPushAgrees (w : BusWit) : Bool :=
       arkB prog4 sTiny (toAlpha w.alphas) w.beta
         (w.vals _) w.point (.boundary b)) ==
     (fingerprints w.alphas w.memory (w.point.take sTiny.logMem)
-      (w.point.take prog4.logSize) w.share (Verifier.gpow 0) 1 1).map (w.beta + ·)
+      (w.point.take prog4.logSize) w.share (Iop.gpow 0) 1 1).map (w.beta + ·)
 
 /-- A read whose share is the bytecode's. -/
 def r₁₆ : BusWit :=

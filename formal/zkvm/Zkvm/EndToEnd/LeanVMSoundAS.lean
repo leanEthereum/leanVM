@@ -24,7 +24,7 @@ model, it fits the end statement's bound up to `2^128` queries.
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Snark
 open LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.EndToEnd
 open scoped ENNReal

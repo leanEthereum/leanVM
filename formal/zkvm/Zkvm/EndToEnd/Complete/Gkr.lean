@@ -59,12 +59,14 @@ new values are the children's extensions at the fresh `y`, which are `C̃_t(y, x
 No `require` of the GKR fails on the honest prover.
 -/
 
+open Iop.EndToEnd Snark.EndToEnd.Complete
+
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Prover (Script)
+open Iop.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd Finset
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open Iop.Whir.Complete LeanVM.Protocol.EndToEnd Finset
 
 @[expose] public section
 
@@ -155,11 +157,11 @@ theorem polyLE_multilinearEval {t : List E} (u v : List E)
   rw [multilinearEval_eq_sum _ t _ ht (by simp; omega)]
 
 /-- A product of polynomial functions, along a list. -/
-theorem PolyLE.listProd {ι : Type} {d : ℕ} (F : ι → E → E) :
+theorem _root_.Snark.EndToEnd.Complete.PolyLE.listProd {ι : Type} {d : ℕ} (F : ι → E → E) :
     ∀ l : List ι, (∀ i ∈ l, PolyLE d (F i)) → PolyLE (l.length * d) fun x ↦ (l.map (F · x)).prod
   | [], _ => (PolyLE.const _ 1).congr fun x ↦ by simp
   | i :: l, h =>
-    ((PolyLE.mul (h i (by simp)) (PolyLE.listProd F l fun j hj ↦ h j (by simp [hj]))).mono
+    ((PolyLE.mul (h i (by simp)) (Snark.EndToEnd.Complete.PolyLE.listProd F l fun j hj ↦ h j (by simp [hj]))).mono
       (by rw [List.length_cons]; nlinarith)).congr fun x ↦ by simp
 
 /-! ## The trees -/

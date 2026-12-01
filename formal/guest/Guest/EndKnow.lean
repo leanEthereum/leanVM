@@ -143,24 +143,24 @@ theorem guest_sound_of (h : SoundHyps W) (input : PublicInput) (t : Execution gu
 /-- **The guest's decoder, for the child proof `piOf`**: the seed and the statement off `main`'s
 frame, the witness `Functions.Main.decWitV` off `main`'s valuation, the memory and the memory's frame
 map. -/
-noncomputable def decodeV (piOf : Reader → Val → FrameMap → Protocol.Compile.Proof) :
+noncomputable def decodeV (piOf : Reader → Val → FrameMap → Iop.Proof) :
     MemoryDecoder :=
   decodeWith fun σ rd V ↦ Functions.Main.decWitV σ rd V piOf
 
 /-- **What the theorems rest on, with the function level's witnesses**: the bytecode level, and `verify_sub`'s statement with its
 proof named by `piOf`. -/
-theorem soundHyps_of_sub {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof} (hb2 : BytecodeSoundL)
+theorem soundHyps_of_sub {piOf : Reader → Val → FrameMap → Iop.Proof} (hb2 : BytecodeSoundL)
     (hv : Functions.Main.SubSoundW bytecode piOf) :
     SoundHyps fun σ rd V ↦ Functions.Main.decWitV σ rd V piOf :=
   ⟨hb2, Functions.Main.main_sound_V_of_sub hv⟩
 
 /-- **Soundness of the deployed guest, its witness named**, from the bytecode level and `verify_sub`'s statement. -/
-theorem guest_knowledge_V {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof} (hb2 : BytecodeSoundL)
+theorem guest_knowledge_V {piOf : Reader → Val → FrameMap → Iop.Proof} (hb2 : BytecodeSoundL)
     (hv : Functions.Main.SubSoundW bytecode piOf) : MemoryGuestKnowledge (decodeV piOf) :=
   guest_knowledge_of (soundHyps_of_sub hb2 hv)
 
 /-- **What a consumer learns**, from the bytecode level and `verify_sub`'s statement. -/
-theorem decode_binds_V {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof} (hb2 : BytecodeSoundL)
+theorem decode_binds_V {piOf : Reader → Val → FrameMap → Iop.Proof} (hb2 : BytecodeSoundL)
     (hv : Functions.Main.SubSoundW bytecode piOf) {input : PublicInput} {t : Execution guestProgram}
     (hvt : ValidExecution guestProgram input t) (hl : WithinLimits t) {iv : Digest256} {s₀ : NodeStatement}
     (hs₀ : s₀.deferredClaim.HasBytecodeShape bytecode) (hpub : publicInputDigest input = statementDigest iv s₀) :

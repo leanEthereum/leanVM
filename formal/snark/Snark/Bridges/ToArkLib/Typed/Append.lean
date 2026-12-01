@@ -31,7 +31,7 @@ verdict followed by `D₂`'s on it, a rejection of either rejecting.
   ArkLib's own composition of knowledge, proved at the pin.
 -/
 
-namespace LeanVM.Protocol.Typed
+namespace Snark.Typed
 
 open Interaction Interaction.TwoParty Interaction.Oracle Interaction.Oracle.Security
 open Interaction.Oracle.TypeTree OracleComp OracleSpec
@@ -401,4 +401,4 @@ def Security.append (S₁' : Security D₁ rel₁ rel₂ e₁) (S₂' : Security
 end SecurityAppend
 
 end
-end LeanVM.Protocol.Typed
+end Snark.Typed

@@ -20,10 +20,10 @@ reversal (`descRevC`). Each is the array descent's (`newtonDecC_eq`, `descRevC_e
 `descendTraceC_eq`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
-open LeanVM.Protocol.Whir.Params Newton
+open LeanVM.Parameters LeanVM.Protocol.Compile Pcs.Verifier
+open Pcs.Whir.Params Pcs.Whir.Sound.Newton
 
 @[expose] public section
 
@@ -210,4 +210,4 @@ theorem descendTraceC_eq (μ R : ℕ) (OAs : List AV) : ∀ (tr : WhirTrace) (i 
     · rfl
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound

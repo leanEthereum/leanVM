@@ -17,7 +17,7 @@ extractor run (`extractFD`: the parts' links, `LinkAsm*.lean`), the execution fl
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto.LeanVM.Ram.Lang.Flat LeanVM.Ram.Extractor
+open LeanVM.Ram.Price LeanVM.Ram.Auto.LeanVM.Ram.Lang.Flat LeanVM.Ram.Extractor Snark
 open LeanVM.Ram.Lang (PrimitiveOperation)
 open LeanVM.Parameters LeanVM.Semantics
 
@@ -58,7 +58,7 @@ theorem flatExecution_price_le {prog : LeanIsaProgram} (t : Execution prog)
 
 /-! ## The entry -/
 
-open LeanVM.Protocol.Compile LeanVM.Extraction.AgreementSet.Direct Common in
+open LeanVM.Protocol.Compile Iop LeanVM.Extraction.AgreementSet.Direct Common in
 /-- **The entry**, from the extractor's price `X`: the input read, the extractor, the execution
 flattened on a memory of at most `2^μ` words. -/
 theorem extractorFlatD_price_le_of (prog : LeanIsaProgram) (input : PublicInput)

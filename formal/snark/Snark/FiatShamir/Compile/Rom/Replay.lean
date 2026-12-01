@@ -24,9 +24,9 @@ which the sponge never absorbs, are returned as the proof's leaves unverified.
 * `replayU_congr`: answers that agree on the replay's inputs give the same replay.
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop LeanVM.Protocol LeanVM.Protocol.Compile
 
 @[expose] public section
 
@@ -427,4 +427,4 @@ theorem absorb_mono {F' : KeccakState → Option KeccakState} {sp sp' : Sponge} 
 end Replay
 
 end
-end LeanVM.Protocol.Compile.Rom
+end Snark.Rom

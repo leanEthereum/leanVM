@@ -19,7 +19,7 @@ statement output when it passes. `Question.rel relOut` is what the component bef
 must reach: the check passes and the output is in `relOut`.
 -/
 
-namespace LeanVM.Protocol.Typed
+namespace Snark.Typed
 
 open Interaction Interaction.Oracle
 
@@ -47,4 +47,4 @@ def Question.rel (Q : Question M T U) (relOut : Set ((U × ∀ i, OneOracle M i)
     ((Q.out p.1.1, p.1.2), p.2) ∈ relOut}
 
 end
-end LeanVM.Protocol.Typed
+end Snark.Typed

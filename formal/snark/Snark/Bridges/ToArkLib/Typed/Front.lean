@@ -30,7 +30,7 @@ opening has this shape.
 The ambient oracle is `unifSpec`, so the verifier's effects are probabilistic computations.
 -/
 
-namespace LeanVM.Protocol.Typed
+namespace Snark.Typed
 
 open Interaction Interaction.TwoParty Interaction.Oracle Interaction.Oracle.Security
 open OracleComp OracleSpec
@@ -335,4 +335,4 @@ theorem runs_of_mem_support (tree : Oracle.TypeTree.{0}) (roles : tree.RoleDecor
   exact ⟨hruns, hleaf⟩
 
 end
-end LeanVM.Protocol.Typed
+end Snark.Typed

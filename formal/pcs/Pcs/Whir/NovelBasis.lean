@@ -52,7 +52,7 @@ of the statements here needs.
 * The domain is the subspace `U_{κ+R}` itself, not a coset of it and not a multiplicative group.
 -/
 
-namespace LeanVM.Protocol.Whir
+namespace Pcs.Whir
 
 open LeanVM.Parameters Polynomial
 
@@ -325,4 +325,4 @@ theorem enc_injective {κ R : ℕ} (h : κ + R ≤ 64) : Function.Injective (enc
     exact lt_of_lt_of_le hlt (Nat.pow_le_pow_right (by norm_num) (by omega))
 
 end
-end LeanVM.Protocol.Whir
+end Pcs.Whir

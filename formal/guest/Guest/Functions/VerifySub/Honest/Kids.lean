@@ -49,7 +49,7 @@ On the own buffers' first words `bs` (allocation order, `vb bs i`: `claim_pool`,
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol Snark LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop Pcs.Verifier
 open LeanVM.Node LeanVM.Guest.Memory
 
 @[expose] public section

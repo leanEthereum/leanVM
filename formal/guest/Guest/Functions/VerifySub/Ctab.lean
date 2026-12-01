@@ -28,7 +28,7 @@ public import Guest.Data.NameStrings
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
 
 @[expose] public section
 
@@ -143,8 +143,8 @@ theorem vsMapsT_holds {κ : ℕ} (hκ : κ ≤ 32) (hκw : winTabBits ≤ κ) (L
   have hc0 : σ (.n (val% «verify_sub» "nxt[0]@20")) = cellsOfState S false 0 := hc 0
   have hc1 : σ (.n (val% «verify_sub» "nxt[1]@20")) = cellsOfState S false 1 := hc 1
   -- the grind
-  have hb : _root_.LeanVM.Parameters.Whir.batchGrindingBits ≠ 0 := by decide
-  have hok : s.GrindOk _root_.LeanVM.Parameters.Whir.batchGrindingBits (σ (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))) := by
+  have hb : Pcs.Parameters.Whir.batchGrindingBits ≠ 0 := by decide
+  have hok : s.GrindOk Pcs.Parameters.Whir.batchGrindingBits (σ (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))) := by
     refine (grindOk_iff hb _).2 ?_
     rw [← hS, ← hc1]
     exact hpow

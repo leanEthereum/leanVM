@@ -29,7 +29,7 @@ Where `batchWith`'s checks fail it defers nothing; so `BatchingSound` follows fr
 namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node OracleComp OracleSpec
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node OracleComp OracleSpec
 open scoped ENNReal
 
 @[expose] public section
@@ -116,8 +116,8 @@ theorem forIn_children (cs : List ChildClaims) (sp : Sponge) :
 /-- **The program's reads absorb the scalars read.** -/
 theorem run_reads {α : Type} : ∀ (xs : List E) (k : List E → VerifierProgram α) (sp : Sponge)
     (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)), sp.ground = none →
-    Compile.run F ((VerifierProgram.readScalars xs.length).bind k) ⟨sp, xs ++ rest, os, roots⟩ =
-      absorbAll F sp xs >>= fun sp' ↦ Compile.run F (k xs) ⟨sp', rest, os, roots⟩
+    Iop.run F ((VerifierProgram.readScalars xs.length).bind k) ⟨sp, xs ++ rest, os, roots⟩ =
+      absorbAll F sp xs >>= fun sp' ↦ Iop.run F (k xs) ⟨sp', rest, os, roots⟩
   | [], k, sp, rest, os, roots, _ => by
     simp [VerifierProgram.readScalars, absorbAll]
   | x :: xs, k, ⟨st, pe, g⟩, rest, os, roots, hg => by
@@ -128,7 +128,7 @@ theorem run_reads {α : Type} : ∀ (xs : List E) (k : List E → VerifierProgra
         VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind,
         VerifierProgram.bind_assoc]
     rw [e, List.cons_append]
-    simp only [Compile.run, absorbAll, bind_assoc]
+    simp only [Iop.run, absorbAll, bind_assoc]
     rw [absorb_eq_map_ground F ⟨st, pe, none⟩ x, bind_map_left, bind_map_left]
     exact bind_congr fun sp1 ↦ run_reads xs (fun ys ↦ k (x :: ys)) _ rest os roots rfl
 
@@ -136,10 +136,10 @@ theorem run_reads {α : Type} : ∀ (xs : List E) (k : List E → VerifierProgra
 theorem run_rounds {α : Type} :
     ∀ (K : List E × E → VerifierProgram α) (msgs : List (E × E)) (claim : E) (st : KeccakState)
       (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)),
-      Compile.run F ((sumcheckRoundsProgram claim msgs.length).bind K)
+      Iop.run F ((sumcheckRoundsProgram claim msgs.length).bind K)
           ⟨⟨st, [], none⟩, msgs.flatMap (fun g ↦ [g.1, g.2]) ++ rest, os, roots⟩ =
         (batchRounds F claim msgs).run ⟨st, [], none⟩ >>= fun p ↦
-          Compile.run F (K p.1) ⟨⟨p.2.state, [], none⟩, rest, os, roots⟩
+          Iop.run F (K p.1) ⟨⟨p.2.state, [], none⟩, rest, os, roots⟩
   | K, [], claim, st, rest, os, roots => by
     simp [sumcheckRoundsProgram, batchRounds]
   | K, (g1, gInf) :: msgs, claim, st, rest, os, roots => by
@@ -147,7 +147,7 @@ theorem run_rounds {α : Type} :
     simp only [VerifierProgram.readScalar, VerifierProgram.sampleChallenge, VerifierProgram.bind_eq,
       VerifierProgram.pure_eq, VerifierProgram.bind, VerifierProgram.bind_assoc, List.flatMap_cons,
       List.cons_append, List.nil_append]
-    simp only [Compile.run, batchRounds, StateT.run_bind, observe_run, sample_run', absorb_nil,
+    simp only [Iop.run, batchRounds, StateT.run_bind, observe_run, sample_run', absorb_nil,
       absorb_single, map_pure, pure_bind, Compile.squeeze, Compile.duplex, bind_assoc]
     refine bind_congr fun st' ↦ ?_
     rw [run_rounds _ msgs _ st' rest os roots]
@@ -187,16 +187,16 @@ theorem batchWith_go_eq (seed : KeccakState) {bytecode : List K} (cs : List Chil
     VerifierProgram.grindProofOfWork, show batchLambdaGrindBits ≠ 0 by decide, ↓reduceIte,
     VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind,
     VerifierProgram.sampleChallenge, VerifierProgram.readScalar]
-  simp only [Compile.run, grind_run', Compile.absorbNonce, Compile.duplex, bind_assoc, map_bind,
+  simp only [Iop.run, grind_run', Compile.absorbNonce, Compile.duplex, bind_assoc, map_bind,
     pure_bind, bind_map_left]
   refine bind_congr fun sp ↦ bind_congr fun state ↦ ?_
   split
   · simp only [sample_run', Compile.squeeze, StateT.run_bind, pure_bind, map_bind]
     rw [← hr, run_rounds F _ h.sumcheckMessages _ state _ [] [], bind_assoc]
     refine bind_congr fun p ↦ ?_
-    simp only [Compile.run, Compile.absorb, rateScalars, List.length_nil,
+    simp only [Iop.run, Compile.absorb, rateScalars, List.length_nil,
       show ¬ (0 = 4) by decide, ↓reduceIte, pure_bind]
-    split_ifs with h1 h2 h2 <;> simp_all [Compile.run]
+    split_ifs with h1 h2 h2 <;> simp_all [Iop.run]
   · simp
 
 open Classical in

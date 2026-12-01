@@ -60,9 +60,9 @@ protocol is a family over admissible instances.
 Written from the specification; nothing here transcribes Rust.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics CompPoly CPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Semantics CompPoly CPoly CMlPolynomialEval Iop
 
 @[expose] public section
 
@@ -401,4 +401,4 @@ def M3HonestRel (I : M3Instance) : Set ((I.Stmt × (∀ i, NoOracle i)) × Colum
   {p | M3Honest I p.1.1 p.2}
 
 end
-end LeanVM.Protocol
+end Snark

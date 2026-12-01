@@ -21,9 +21,9 @@ into the rate, then Keccak-f[1600]) and `absorb` (whole blocks, then the padded 
 `keccak256_eq_absorb`.
 -/
 
-namespace LeanVM.Protocol.KeccakHash
+namespace Snark.KeccakHash
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -55,4 +55,4 @@ theorem keccak256_eq_absorb (data : List UInt8) :
 
 end
 
-end LeanVM.Protocol.KeccakHash
+end Snark.KeccakHash

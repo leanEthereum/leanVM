@@ -19,7 +19,7 @@ sends every witness valid for `R` to one valid for `S`. Knowledge of `R` then yi
 extractor's output slot (a witness, or a failure).
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
 @[expose] public section
 
@@ -58,4 +58,4 @@ theorem map_option_valid {R : Set (Stmt × W₁)} {S : Set (Stmt × W₂)} (f : 
 end Refinement
 
 end
-end LeanVM.Protocol
+end Snark

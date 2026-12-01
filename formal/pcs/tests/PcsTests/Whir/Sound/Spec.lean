@@ -29,11 +29,10 @@ import Pcs.Whir.Sound.Spec
   `card_lambda_bad_le` are load-bearing.
 -/
 
-namespace LeanVMTests.Protocol.Whir.Sound
+namespace PcsTests.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-  LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound ReedSolomon.HiddenDerivative
-open LeanVM.Protocol (IsMultiaffine)
+open LeanVM.Parameters Pcs.Parameters Iop Pcs.Whir.Sound ReedSolomon.HiddenDerivative
+open Iop (IsMultiaffine)
 
 /-! ## A concrete level code -/
 
@@ -104,14 +103,14 @@ private def lams : List E := [E.ofLimbs (K.ofBits 2) 0, E.ofLimbs (K.ofBits 3) (
 noncomputable example {μ R : ℕ} {codes : ℕ → LevelCode} {εmax : ENNReal} {t : E} {w : List E → E}
     {level : Whir.Level} {rest : List Whir.Level}
     (hc : Whir.ladder μ R = some (level :: rest))
-    (hℓ : level.fold = LeanVM.Protocol.EndToEnd.laneBits)
-    (hμ : LeanVM.Protocol.EndToEnd.laneBits ≤ μ)
-    (hκ₀ : (codes 0).κ = μ - LeanVM.Protocol.EndToEnd.laneBits) (hR₀ : (codes 0).R = R)
+    (hℓ : level.fold = Pcs.EndToEnd.laneBits)
+    (hμ : Pcs.EndToEnd.laneBits ≤ μ)
+    (hκ₀ : (codes 0).κ = μ - Pcs.EndToEnd.laneBits) (hR₀ : (codes 0).R = R)
     (hthr : (codes 0).deg < (codes 0).thr 0) (hw : IsMultiaffine μ w)
     (B : ∀ j, RoundBounds (codes j) εmax) (hA : LadderOK codes εmax 0 (level :: rest))
-    (Bad : LeanVM.Protocol.Column μ → Prop) :
+    (Bad : Iop.Column μ → Prop) :
     Spec (verifyWhirG μ R t w) (fun h ↦ WhirPre μ R (codes 0) w t Bad (commits h))
       (fun tr h ↦ traceGood codes 0 (lvl0Pred μ Bad) tr (commits h)) εmax 0 0 :=
   whirSpec hc hℓ hμ hκ₀ hR₀ hthr hw B hA Bad
 
-end LeanVMTests.Protocol.Whir.Sound
+end PcsTests.Whir.Sound

@@ -30,9 +30,9 @@ that passes the deployed check `foldRoundOK` (the Rust's `combiner_within` at th
 level's degree with `N = budget · |E|`.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Protocol.Whir.AffineCombiner Polynomial
+open LeanVM.Parameters Pcs.Whir.AffineCombiner Polynomial
   Finset
 
 @[expose] public section
@@ -94,4 +94,4 @@ theorem foldRoundBound_of_ok {κ R k Aend j m D B budget : ℕ} (h64 : κ + R �
     _ = (qE : ℚ) * (budget * (qE : ℚ)) := by ring
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound

@@ -37,7 +37,7 @@ public import Mathlib.Tactic
 
 namespace LeanVM.Protocol.Halting
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Snark
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Extraction
 
@@ -111,7 +111,7 @@ theorem tables_eq_ofFn {κ : ℕ} (w : Air.Flat.EnsembleWitness (leanIsaEnsemble
 
 /-- The tables of the witness read off a stack have the announced row counts, when they fit
 Clean's `2^64` rows (`Sizes.Admissible.logMem_lt`, `rows_le_size`). -/
-theorem table_length_witnessOf' (s : Sizes) (q : Column (leanIsaμ prog s)) (hκ : s.logMem < 64)
+theorem table_length_witnessOf' (s : Sizes) (q : Iop.Column (leanIsaμ prog s)) (hκ : s.logMem < 64)
     (hr : ∀ j, s.rows j ≤ UInt64.size) (j : Fin 8) :
     (tableAt (witnessOf prog s q) j).table.length =
       ![s.rows 0, s.rows 1, s.rows 2, s.rows 3, s.rows 4, s.rows 5, 2 ^ s.logMem,
@@ -126,7 +126,7 @@ theorem table_length_witnessOf' (s : Sizes) (q : Column (leanIsaμ prog s)) (hκ
 
 /-- **The rows of the witness read off a stack**: the announced opcode rows, the memory's words
 and the bytecode's slots. -/
-theorem rows_witnessOf (s : Sizes) (q : Column (leanIsaμ prog s)) (hκ : s.logMem < 64)
+theorem rows_witnessOf (s : Sizes) (q : Iop.Column (leanIsaμ prog s)) (hκ : s.logMem < 64)
     (hr : ∀ j, s.rows j ≤ UInt64.size) :
     ((witnessOf prog s q).tables.map fun tb ↦ tb.table.length).sum =
       (∑ j, s.rows j) + 2 ^ s.logMem + 2 ^ prog.logSize := by
@@ -143,7 +143,7 @@ theorem stepCap_verifierLayout (s : Sizes) :
   rfl
 
 /-- **The rows of the witness read off a stack are at most the layout's step cap.** -/
-theorem rows_le_stepCap (s : Sizes) (q : Column (leanIsaμ prog s)) (hκ : s.logMem < 64)
+theorem rows_le_stepCap (s : Sizes) (q : Iop.Column (leanIsaμ prog s)) (hκ : s.logMem < 64)
     (hr : ∀ j, s.rows j ≤ UInt64.size) :
     ((witnessOf prog s q).tables.map fun tb ↦ tb.table.length).sum ≤
       stepCap (verifierLayout prog s) := by
@@ -177,7 +177,7 @@ theorem haltingRun_of_represents {κ : ℕ} {w : Air.Flat.EnsembleWitness (leanI
 memory image is `haltingRun`**: the valid execution the stack represents takes at most the
 witness's rows, at most the layout's cap, and every halting run of the image takes as many
 steps. -/
-theorem haltingRunC_eq_of_extracted {s : Sizes} {q : Column (leanIsaμ prog s)}
+theorem haltingRunC_eq_of_extracted {s : Sizes} {q : Iop.Column (leanIsaμ prog s)}
     (hs : s.Admissible prog) (h : M3Holds (leanIsaInstance prog s) input q) :
     haltingRunC prog (memoryImage (verifierLayout prog s) (q.values : Vector K (2 ^ _)))
         (stepCap (verifierLayout prog s)) =
@@ -198,7 +198,7 @@ theorem haltingRunC_eq_of_extracted {s : Sizes} {q : Column (leanIsaμ prog s)}
 
 /-- **A stack satisfying the leanISA relation at admissible sizes has a valid execution**, the one
 `candidateExecution` returns, within leanVM's limits. -/
-theorem candidateExecution_of_extracted {s : Sizes} {q : Column (leanIsaμ prog s)}
+theorem candidateExecution_of_extracted {s : Sizes} {q : Iop.Column (leanIsaμ prog s)}
     (hs : s.Admissible prog) (h : M3Holds (leanIsaInstance prog s) input q) :
     ∃ t, candidateExecution prog input (verifierLayout prog s) (q.values : Vector K (2 ^ _)) =
         some t ∧ ValidExecution prog input t ∧ WithinLimits t := by

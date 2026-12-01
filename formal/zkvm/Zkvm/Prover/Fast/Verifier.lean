@@ -16,6 +16,8 @@ verifier `LeanVM.Protocol.Verifier.verify` (`Zkvm/Facts/Verifier.lean`) restated
 its program compiles as the copies. Each is `@[csimp]`; `leanvm-verify` runs them.
 -/
 
+open Iop
+
 namespace LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile
@@ -92,7 +94,7 @@ fast_copy_modules_final Pcs.Statement.Parameters Common.Statement.Grinding Iop.S
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash LeanVM.Semantics
+open LeanVM.Protocol.Compile Snark LeanVM.Protocol.KeccakHash LeanVM.Semantics
 
 /-- `verify`, restated to compile with the copies. -/
 def verify.fast (bytecode : List K) (publicInput : Digest256) (π : Proof) : Bool :=

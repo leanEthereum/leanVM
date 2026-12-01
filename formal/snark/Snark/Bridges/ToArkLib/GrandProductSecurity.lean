@@ -53,9 +53,9 @@ nothing to the bound each challenge is charged (`(nside − 1)/|F|` at the combi
 A step uses the progressive tracker at the last layer and the constant one otherwise.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
-open CompPoly CMlPolynomialEval OracleComp OracleSpec
+open CompPoly CMlPolynomialEval OracleComp OracleSpec Iop
 open scoped NNReal ENNReal
 
 @[expose] public section
@@ -404,4 +404,4 @@ end Layer
 end Gkr
 
 end
-end LeanVM.Protocol
+end Snark

@@ -79,7 +79,7 @@ statements take a measurable-space instance on the outcome type together with
 statements need none.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
@@ -500,4 +500,4 @@ end Cache
 end Rom
 
 end
-end LeanVM.Protocol
+end Snark

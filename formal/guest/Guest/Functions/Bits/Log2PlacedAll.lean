@@ -22,7 +22,8 @@ For `6 ≤ κ`, `N < 2^34` and `L = max fl (log2Ceil N) < 34`: on `g^N` and the 
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen log2Ceil)
+open LeanVM.Protocol.Verifier (gen)
+open Iop (log2Ceil)
 
 @[expose] public section
 

@@ -31,12 +31,12 @@ compiles, `Zkvm/Cost/Extractor/CompiledEntry.lean`); `extractF` is it from `Dict
 
 namespace LeanVM.Extraction.AgreementSet.Direct
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Fast
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier Pcs.Whir.Sound
+open LeanVM.Protocol.EndToEnd.Sound Pcs.Whir.Fast
 open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AgreementSet LeanVM.Ram Common
-open LeanVM.Protocol.EndToEnd (laneBits)
-open LeanVM.Prover (hatTable)
+open Pcs.EndToEnd (laneBits)
+open Pcs.Prover (hatTable)
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
 @[expose] public section
@@ -117,7 +117,7 @@ theorem finishF_eq (prog : LeanIsaProgram) (input : PublicInput)
   dsimp only
   split_ifs
   · rw [wordsGoD_transcriptIndexD qs hfi,
-      descTraceF_eq (decSpec_erasureDecWith rfl rfl) (LeanVM.Protocol.Whir.Params.lvC_lt64 hadm)]
+      descTraceF_eq (decSpec_erasureDecWith rfl rfl) (Pcs.Whir.Params.lvC_lt64 hadm)]
     cases descendTraceC lay.stackLog ρ _ tr 0 with
     | none => rfl
     | some T =>

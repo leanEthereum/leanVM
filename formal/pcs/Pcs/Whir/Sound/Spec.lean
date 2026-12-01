@@ -28,6 +28,8 @@ public import Pcs.Whir.NovelBasis
 import Pcs.Verifier.WhirTarget
 
 -- LeanVM/Protocol/Whir/Sound/Candidates.lean
+open Iop Iop.Whir.Sound LeanVM.Protocol
+
 section
 
 /-!
@@ -49,10 +51,10 @@ The candidates are `Pcs.Statement.Scheme`: the stack's block `u` (cells
 `x + 2^(μ−6)·u`) is the message of lane `u`, `f(u, x) = q(x, u)` of Annex B "Optimizations".
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Whir
-  LeanVM.Protocol.EndToEnd
+open LeanVM.Parameters
+  Pcs.EndToEnd
 
 @[expose] public section
 
@@ -224,7 +226,7 @@ theorem exists_map_of_isInK {P : E[X]} {d : ℕ} (hP : P.natDegree ≤ d) (S : F
   exact ⟨L 0, by rw [hsplit, h1, Polynomial.map_zero, mul_zero, add_zero]⟩
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end
 
@@ -235,7 +237,7 @@ section
 # Uniformity of the query positions
 
 `sample_queries(transcript, 2^depth, t)` (`crates/verifier/src/whir.rs`,
-`LeanVM.Protocol.Verifier.sampleQueries`) draws samples `c ∈ E` and reads `int(c)` (`eToNat`,
+`Pcs.Verifier.sampleQueries`) draws samples `c ∈ E` and reads `int(c)` (`eToNat`,
 the two limbs as one 128-bit integer); the chunks
 `(int(c) >> (k·depth)) mod 2^depth`, `k < min(128/depth, remaining)`, are the positions.
 
@@ -246,10 +248,9 @@ the two limbs as one 128-bit integer); the chunks
   `(a / 2^depth)^t`, for `1 ≤ depth ≤ 128`.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier VerifierProgram Finset
-  LeanVM.Protocol.Whir
+open LeanVM.Parameters Pcs.Verifier Iop.VerifierProgram Finset
 
 @[expose] public section
 
@@ -444,7 +445,7 @@ theorem retExp_sampleQueries_le (depth t : ℕ) (h1 : 1 ≤ depth) (h128 : depth
   retExp_sampleQueriesAux_le depth h1 h128 S t t le_rfl h₀ l
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end
 
@@ -465,9 +466,9 @@ The calculus bounds a move-free fragment jointly (`Spec.ofNoMove`). This module 
   fragment returning `(positions, λ, rows)`.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier VerifierProgram Finset
+open LeanVM.Parameters Pcs.Verifier Iop.VerifierProgram Finset
 
 @[expose] public section
 
@@ -591,7 +592,7 @@ def queryFrag (depth t i : ℕ) : VerifierProgram (List ℕ × E × List (List K
     VerifierProgram.ret (qs, lam, words)
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end
 
@@ -601,7 +602,7 @@ section
 /-!
 # The running state of `verify_whir`
 
-`LeanVM.Protocol.Verifier.WhirState` (`verify_whir`'s locals, `crates/verifier/src/whir.rs`)
+`Pcs.Verifier.WhirState` (`verify_whir`'s locals, `crates/verifier/src/whir.rs`)
 holds the running claim, every fold round's `α`, and the glued claims, whose weights are only
 evaluated at the terminal point. This module reads it as a weighted claim:
 
@@ -622,10 +623,9 @@ evaluated at the terminal point. This module reads it as a weighted claim:
   row's column.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-  LeanVM.Protocol.Whir Finset
+open LeanVM.Parameters Pcs.Verifier Finset
 
 @[expose] public section
 
@@ -847,7 +847,7 @@ theorem foldRow_eq (x : K) : ∀ (rounds : List FoldRound) (vals : List E),
     rfl
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end
 
@@ -869,9 +869,9 @@ predicate is kept by every move but a commitment, where the new word is appended
 * `commitInv`: a commitment appends its word.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier VerifierProgram
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop.VerifierProgram
 
 @[expose] public section
 
@@ -959,7 +959,7 @@ noncomputable def commitInv (I I' : CInv) (ht wd : ℕ)
   Spec.commitP ht wd (fun h₀ W hI0 hW ↦ by simpa using hI _ W hI0 hW) hT
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end
 
@@ -969,7 +969,7 @@ section
 /-!
 # The fold rounds
 
-`foldRounds ℓ s` (`LeanVM.Protocol.Verifier.foldRounds`, `crates/verifier/src/whir.rs`)
+`foldRounds ℓ s` (`Pcs.Verifier.foldRounds`, `crates/verifier/src/whir.rs`)
 runs the level's affine fold rounds (`foldRound`): four scalars, a grind and `(α, β)`, the claim
 folded at `α` (`foldClaim`).
 
@@ -985,10 +985,9 @@ folded at `α` (`foldClaim`).
   rounds, the commitments' extra invariant `X` untouched.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-  LeanVM.Protocol.Whir VerifierProgram Finset
+open LeanVM.Parameters Pcs.Parameters Pcs.Verifier Iop.VerifierProgram Finset
 
 @[expose] public section
 
@@ -1215,7 +1214,7 @@ noncomputable def foldRoundsSpec {εmax : ENNReal} (X : CInv) (hw : IsMultiaffin
           (fun _ h ↦ ⟨by simpa using h.1, by simp [h.2]⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end
 
@@ -1237,10 +1236,9 @@ For a level `i` with code `P` and the next level's code `P'` (`P.κ = P'.ℓ + P
   its bad points, the query positions escape `QDoom` with probability at most `((A − 1)/n)^t`.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-  LeanVM.Protocol.Whir VerifierProgram Finset Polynomial
+open LeanVM.Parameters Pcs.Verifier Iop.VerifierProgram Finset Polynomial
 
 @[expose] public section
 
@@ -1431,7 +1429,7 @@ theorem escRet_queries_le (Q : List ℕ → List (ℕ × ℕ × Word) → Prop) 
     · exact absurd (hS qs hr.1 hr.2 hQ) hall
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end
 
@@ -1451,10 +1449,9 @@ and the level's commitment is the last, of the level's shape. `MidOK P P' t εma
 code relations and its groups' escapes within `εmax` after their grinds.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-  LeanVM.Protocol.Whir VerifierProgram Finset
+open LeanVM.Parameters Pcs.Parameters Pcs.Verifier Iop.VerifierProgram Finset
 
 @[expose] public section
 
@@ -1780,7 +1777,7 @@ noncomputable def midTailSpec {α : Type} {Post : α → List Ev → Prop} {εma
 end Spec
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end
 
@@ -1806,10 +1803,9 @@ sumcheck on it, each round's degree-two polynomial with a `0`-bit grind.
   `TailDone`.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-  LeanVM.Protocol.Whir VerifierProgram Finset
+open LeanVM.Parameters Iop.VerifierProgram Finset
 
 @[expose] public section
 
@@ -1910,7 +1906,7 @@ theorem tailDone_ne {τ : List E} {t : E} (h : TailDone Φ res τ t) :
   exact heq
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end
 
@@ -1930,10 +1926,9 @@ word on at least `A` columns it violates the running claim, and so does its low 
 position off their agreement set fails the check.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-  LeanVM.Protocol.Whir VerifierProgram Finset Polynomial
+open LeanVM.Parameters Pcs.Parameters Pcs.Verifier Iop.VerifierProgram Finset Polynomial
 
 @[expose] public section
 
@@ -2300,7 +2295,7 @@ noncomputable def finalTailSpec {εmax : ENNReal} (level : Whir.Level) (hw : IsM
 end Spec
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end
 
@@ -2333,10 +2328,9 @@ the lanes, which are the stack's six high bits, and its weight at a point `p` is
   the claims weigh only the low parts.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-  LeanVM.Protocol.Whir LeanVM.Protocol.EndToEnd Finset Polynomial
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop.EndToEnd Pcs.EndToEnd Finset Polynomial
 
 @[expose] public section
 
@@ -2611,7 +2605,7 @@ theorem levelPre_zero {μ R : ℕ} (P₀ : LevelCode) (hκ : P₀.κ = μ - lane
   exact heq
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end
 
@@ -2621,7 +2615,7 @@ section
 /-!
 # The specification of the WHIR opening
 
-For the ladder of levels `config = derive_config(μ, R)` (`LeanVM.Parameters.Whir.ladder`) and a
+For the ladder of levels `config = derive_config(μ, R)` (`Pcs.Parameters.Whir.ladder`) and a
 code per level (`codes i`: message variables `κ_i` after its folds, rate, folds, last threshold):
 
 * `LadderOK μ codes εmax i levels`: the levels match the codes, and each level's groups escape
@@ -2635,10 +2629,9 @@ code per level (`codes i`: message variables `κ_i` after its folds, rate, folds
   `eBatch J L₀ = (J − 1)·L₀/|E|` as lead, `L₀` a bound on the candidates.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-  LeanVM.Protocol.Whir LeanVM.Protocol.EndToEnd Finset
+open LeanVM.Parameters Pcs.Parameters Pcs.Verifier Iop.EndToEnd Pcs.EndToEnd Finset
 
 @[expose] public section
 
@@ -2782,7 +2775,7 @@ theorem verifyWhirG_unit (logN logInvRate : ℕ) (target : E) (evaluateBasis : L
   unfold verifyWhirG verifyWhir
   rcases Whir.ladder logN logInvRate with _ | config
   · rfl
-  · simp only [Verifier.liftOption, VerifierProgram.bind_eq, VerifierProgram.ret_bind]
+  · simp only [Iop.liftOption, VerifierProgram.bind_eq, VerifierProgram.ret_bind]
     exact whirLevelsG_unit _ _ _ _ _ _
 
 /-- WHIR's starting relation, relativised to the bad stacks `Bad`: the level-0 commitment is the
@@ -2975,6 +2968,6 @@ noncomputable def stackedSpec {R : ℕ} {level : Whir.Level} {rest : List Whir.L
   exact S3.mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (by simp) le_rfl
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end

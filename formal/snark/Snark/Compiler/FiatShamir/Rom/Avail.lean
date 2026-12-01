@@ -28,9 +28,9 @@ The final proof of work's permutation input, read off the log before it (`grindD
 the log grows (`grindData_append`).
 -/
 
-namespace LeanVM.Protocol.Compiler
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop Snark.Rom Iop.OpensFirstAt LeanVM.Protocol
 open LeanVM.Protocol.KeccakHash
 open scoped ENNReal
 
@@ -86,7 +86,7 @@ abbrev startState (π : Proof) (seed : KeccakState) : VerifierProgramState :=
 /-- **The first opening is the next phase's**: where the run of a program opening first at
 positions beginning with `T`, followed by anything, returns, the next phase of openings has leaf
 indices beginning with `T`. -/
-theorem OpensFirstAt.xrun_openings {T : List ℕ} {α β : Type} {H : Bytes → Option Digest256}
+theorem _root_.Iop.OpensFirstAt.xrun_openings {T : List ℕ} {α β : Type} {H : Bytes → Option Digest256}
     {F : KeccakState → Option KeccakState} {p : VerifierProgram α} (hT : OpensFirstAt T p)
     (f : α → VerifierProgram β) {s : VerifierProgramState} {h : List Ev}
     {r : β × VerifierProgramState × List Ev} (hx : xrun H F (p.bind f) s h = some r) :
@@ -285,4 +285,4 @@ theorem CutContract.avail_or_hit (K : CutContract A Relation ε δ) {Y : Type} {
   simp only [grindData, hseedj, Option.bind_some, hrepj, hop, hst, hg, habsj, Option.map_some]
 
 end
-end LeanVM.Protocol.Compiler
+end Snark

@@ -49,7 +49,7 @@ equal sizes come, is the instance's to say, not this module's.
   not the constant `1`; it vanishes when the blocks fill the stack.
 -/
 
-namespace LeanVM.Protocol
+namespace Iop
 
 open LeanVM.Parameters CompPoly CMlPolynomialEval
 
@@ -276,4 +276,4 @@ theorem stack_eval_ambient_one (B : Blocks) (t : B.Tables E) {μ : ℕ} (hμ : B
 end Blocks
 
 end
-end LeanVM.Protocol
+end Iop

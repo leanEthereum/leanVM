@@ -25,7 +25,7 @@ needs it.
 
 namespace LeanVM.Protocol.EndToEnd
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.LeanIsa
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.LeanIsa Iop Snark
 
 @[expose] public section
 

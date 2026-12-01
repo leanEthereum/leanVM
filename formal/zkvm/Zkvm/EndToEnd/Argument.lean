@@ -34,8 +34,8 @@ The argument's verifier, seeding and completeness experiment are the statement's
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.Compiler LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 
 /-- **The seeding of leanVM's sponge**: the IV's preimage is the version tag then the bytecode's
 words, the public digest the public input's. -/

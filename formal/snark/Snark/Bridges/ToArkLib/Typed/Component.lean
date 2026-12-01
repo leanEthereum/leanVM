@@ -41,7 +41,7 @@ A security holds no real number: the errors are in its type and its propositions
 its extractor included, computes.
 -/
 
-namespace LeanVM.Protocol.Typed
+namespace Snark.Typed
 
 open Interaction Interaction.TwoParty Interaction.Oracle Interaction.Oracle.Security
 open OracleComp OracleSpec
@@ -52,7 +52,7 @@ open scoped NNReal ENNReal
 /-- The values satisfying `p`, counted as a subtype, are those of the filtered universe: errors
 count bad challenges with `Nat.card`, which needs no `Fintype` instance, and proofs count them
 with `Finset`. -/
-theorem _root_.LeanVM.Protocol.natCard_subtype_eq_card_filter {α : Type} [Fintype α]
+theorem _root_.Snark.natCard_subtype_eq_card_filter {α : Type} [Fintype α]
     (p : α → Prop) [DecidablePred p] : Nat.card {a // p a} = (Finset.univ.filter p).card := by
   rw [Nat.card_eq_fintype_card, Fintype.card_subtype]
 
@@ -271,4 +271,4 @@ theorem Security.one_le_of_escape {Ch : Type} {rest : Oracle.TypeTree.{0}}
   exact_mod_cast h
 
 end
-end LeanVM.Protocol.Typed
+end Snark.Typed

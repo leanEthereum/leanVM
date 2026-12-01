@@ -24,8 +24,8 @@ and openings.
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
 open LeanVM.Guest.Functions.Whir
 
 @[expose] public section
@@ -90,7 +90,7 @@ theorem deferred_accepts {bytecode : List K} {seed pi : Digest256} {c : Bytecode
   simp only [List.append_nil] at hsp
   rw [← deferred_eq] at hsp
   rw [verifyDeferred_eq_withHash]
-  simp only [verifyDeferredWithHash, Compile.runProofWithHash]
+  simp only [verifyDeferredWithHash, Snark.runProofWithHash]
   simp only [runId] at hsp
   exact congrArg (fun o : Option (Bool × VerifierProgramState) ↦ match o with
     | some (true, s) => (s.stream.isEmpty && s.openings.isEmpty : Bool)

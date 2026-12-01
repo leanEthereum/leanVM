@@ -38,9 +38,9 @@ Regrouped by the index of the result, this is the rule of `mul_x` (`crates/pcs/s
 `Σ_c (X h)[c] X_c(x) = x Σ_d h[d] X_d(x)`.
 -/
 
-namespace LeanVM.Protocol.Whir.Complete
+namespace Pcs.Whir.Complete
 
-open LeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Prover Finset
+open LeanVM.Parameters Pcs.Prover Finset
 
 @[expose] public section
 
@@ -400,7 +400,7 @@ theorem sum_mxE (h : ℕ → E) (N : ℕ) (hN : N ≤ 2 ^ 62) (hz : ∀ c, N ≤
     ring
 
 end
-end LeanVM.Protocol.Whir.Complete
+end Pcs.Whir.Complete
 
 end
 
@@ -424,10 +424,9 @@ halves, every read is at an adjacent pair: the half `H[i] = f[2i]` (`getD_halfA`
   `u₀ + α (u₀ + claim) + α² w + β c₀ + α β (c₀ + c₁)`, is `Σ w'·f'` for the tables folded at `α`.
 -/
 
-namespace LeanVM.Protocol.Whir.Complete
+namespace Pcs.Whir.Complete
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
-  LeanVM.Protocol.Whir LeanVM.Prover LeanVM.Prover.Enc Finset
+open LeanVM.Parameters LeanVM.Protocol Pcs.Verifier LeanVM.Protocol.Compile Pcs.Prover Finset
 
 @[expose] public section
 
@@ -626,6 +625,6 @@ theorem claim_fold (f w : Array E) {m cols k : ℕ} (hf : f.size = cols * 2 ^ (m
   simp only [sum_add_distrib, ← mul_sum]
 
 end
-end LeanVM.Protocol.Whir.Complete
+end Pcs.Whir.Complete
 
 end

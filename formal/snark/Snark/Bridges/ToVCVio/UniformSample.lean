@@ -21,7 +21,7 @@ the type, and its right-hand side is a non-negative real coerced to an extended 
 of a round-by-round error.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
 open OracleComp
 open scoped NNReal ENNReal
@@ -44,4 +44,4 @@ theorem prEvent_uniformSample_le_of_subsingleton (p : α → Prop)
     ENNReal.coe_natCast, ← Nat.cast_one (R := ℝ≥0∞)]
 
 end
-end LeanVM.Protocol
+end Snark

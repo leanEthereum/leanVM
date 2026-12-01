@@ -10,6 +10,8 @@ public import Snark.Bridges.ToArkLib.Typed.Commit
 public import Snark.Bridges.ToArkLib.Typed.Schedule
 
 -- LeanVM/Protocol/Spine/Errors.lean
+open Iop
+
 section
 
 /-!
@@ -20,7 +22,7 @@ field `E`: `overE c = c / |E|`, with the arithmetic the slots' bounds use. The s
 schedules and the errors charged to each challenge are in `Snark.M3.Slots`.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
 open LeanVM.Parameters
 open scoped NNReal
@@ -45,7 +47,7 @@ theorem natCast_div_card_eq_overE (k : ℕ) : ((k : ℝ≥0) / Nat.card E) = ove
   rw [overE, Nat.card_eq_fintype_card]
 
 end
-end LeanVM.Protocol
+end Snark
 
 end
 
@@ -67,16 +69,16 @@ same challenges:
   the lines marked `sent`.
 
 The Keccak reduction and the stacked opening are specified directly on the verifier program
-(`LeanVM.Protocol.Keccak`, `LeanVM.Protocol.Whir`), not as typed components.
+(`LeanVM.Protocol.Keccak`, `Pcs.Whir`), not as typed components.
 
 The protocol ends with one question to the stack (`stackQuestion`): the final weighted claim's
 weight, accepted when the answer is the claim's value. `Seam.opened` is what the opening must
 reach for the question to pass: the final claim holds of the stack.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
-open LeanVM.Parameters Interaction Interaction.Oracle Typed
+open LeanVM.Parameters Interaction Interaction.Oracle Snark.Typed
 open scoped NNReal
 
 @[expose] public section
@@ -158,6 +160,6 @@ theorem Seam.opened_iff (c : WeightedClaim I) (o : ∀ i, TheOracle I i) (w : Un
   ⟨fun h ↦ (stackCheck_iff I c _).mp h.1, fun h ↦ ⟨(stackCheck_iff I c _).mpr h, trivial⟩⟩
 
 end
-end LeanVM.Protocol
+end Snark
 
 end

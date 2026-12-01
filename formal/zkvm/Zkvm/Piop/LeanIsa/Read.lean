@@ -25,7 +25,7 @@ is lane `l` of Keccak-f[1600] of the state the region's slots `0 … 24` hold at
 
 namespace LeanVM.Protocol.LeanIsa
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization CompPoly CMlPolynomialEval Iop Snark
 
 @[expose] public section
 

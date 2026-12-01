@@ -26,10 +26,10 @@ limbs and every primitive costs at most `num` (`op_le_three`).
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto.LeanVM.Ram.Lang.Flat
+open LeanVM.Ram.Price LeanVM.Ram.Auto.LeanVM.Ram.Lang.Flat Snark
 open LeanVM.Ram.Lang (PrimitiveOperation)
 open LeanVM.Ram.Lang.Flat LeanVM.Ram.Lang.Parse LeanVM.Parameters LeanVM.Semantics
-open LeanVM.Protocol LeanVM.Protocol.Compile Common
+open LeanVM.Protocol LeanVM.Protocol.Compile Iop Common
 open LeanVM.CostMachine (Op limbs)
 
 @[expose] public section

@@ -20,7 +20,7 @@ wins for every choice of the remaining challenges. The compiled honest prover th
 strategy through the Fiat-Shamir sponge is `Snark/FiatShamir/Compile/Prover.lean`'s.
 -/
 
-namespace LeanVM.Protocol.Compile
+namespace Iop
 
 open LeanVM.Parameters
 
@@ -94,4 +94,4 @@ def shapedI {α : Type} (P : VerifierProgram α) (S : Strategy) (chal : List Ev 
   S.ShapedFrom chal P []
 
 end
-end LeanVM.Protocol.Compile
+end Iop

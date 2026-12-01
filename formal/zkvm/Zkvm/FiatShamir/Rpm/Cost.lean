@@ -35,13 +35,13 @@ permutation calls (`isWeightBound_romHonest`, `isWeightBound_proverVerifier`).
 
 namespace LeanVM.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark Snark.Rpm
 
-open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open Snark.Rom LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.KeccakHash
 
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound Pcs.EndToEnd.Sound
 
-open LeanVM.Prover (Tree buildTreeWithHash leafDigestsWithHash parentsWithHash levelsWithHash searchM findNonceM)
+open Snark.Prover (Tree buildTreeWithHash leafDigestsWithHash parentsWithHash levelsWithHash searchM findNonceM)
 
 open OracleComp OracleSpec
 
@@ -59,12 +59,14 @@ theorem bytecode_length (prog : LeanIsaProgram) :
   rw [this]
   exact Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ h1)
 
-namespace WidthsLE
+section
+
+open Snark.Rpm.WidthsLE
 
 variable {W : ℕ} {α β : Type}
 
 /-- A program without commitments. -/
-theorem of_moves {g : ℕ → Prop} {Q G : α → Prop} {p : VerifierProgram α}
+theorem _root_.Snark.Rpm.WidthsLE.of_moves {g : ℕ → Prop} {Q G : α → Prop} {p : VerifierProgram α}
     (h : Moves g False Q G p) : WidthsLE W p := by
   induction p with
   | ret a => trivial
@@ -75,7 +77,7 @@ theorem of_moves {g : ℕ → Prop} {Q G : α → Prop} {p : VerifierProgram α}
   | commit ht w k ih => exact h.1.elim
   | query i ps k ih => exact h.1.elim
 
-end WidthsLE
+end
 
 /-- Every level of an admissible ladder folds at most `6` variables; decided over the 60
 admissible pairs. -/

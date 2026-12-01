@@ -36,11 +36,11 @@ are the extracted history's, and on a good run the contract's extractor returns 
 (`CutContract.cutExtract_valid`).
 -/
 
-namespace LeanVM.Protocol.Compiler
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop Snark.Rom
 open LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Rom (cacheOf map_run_simulateQ_loggedRO_nil map_run_simulateQ_loggedRO)
+open Snark.Rom (cacheOf map_run_simulateQ_loggedRO_nil map_run_simulateQ_loggedRO)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -203,4 +203,4 @@ theorem Argument.romKnowledgeSound (A : Argument) {W : A.Statement → Type}
     rfl
 
 end
-end LeanVM.Protocol.Compiler
+end Snark

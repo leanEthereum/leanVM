@@ -35,9 +35,9 @@ addition a point (`spanArr`, `nttTwiddlesF`, `nttTwiddlesF_eq`). The theorems ar
 `ht = hatTable`.
 -/
 
-namespace LeanVM.Protocol.Whir.Fast
+namespace Pcs.Whir.Fast
 
-open LeanVM.Parameters LeanVM.Prover Polynomial Finset
+open LeanVM.Parameters Pcs.Prover Polynomial Finset
 
 @[expose] public section
 
@@ -283,10 +283,10 @@ theorem evalOn_getD {m R : ℕ} (hm : m + R ≤ 64) {c : Array K} (hc : c.size �
 /-! ## Interpolation -/
 
 /-- The coefficients of the polynomial with values `y` on `U_m` (the inverse NTT). -/
-def interp (m : ℕ) (y : Array K) : Array K := LeanVM.Extraction.novelInv m y
+def interp (m : ℕ) (y : Array K) : Array K := Pcs.Extraction.novelInv m y
 
 theorem size_interp {m : ℕ} {y : Array K} (hy : y.size = 2 ^ m) : (interp m y).size = 2 ^ m :=
-  LeanVM.Extraction.NovelProofs.size_novelInv y hy
+  Pcs.Extraction.NovelProofs.size_novelInv y hy
 
 /-- **The inverse transform interpolates**: from the values on `U_m` of a polynomial of degree
 `< 2^m`, its coefficients. -/
@@ -294,7 +294,7 @@ theorem novelPoly_interp {m : ℕ} (hm : m ≤ 64) {y : Array K} (hy : y.size = 
     (hP : P.degree < 2 ^ m) (hv : ∀ v < 2 ^ m, y.getD v 0 = P.eval (K.ofBits v)) :
     novelPoly (interp m y) = P := by
   obtain ⟨c, hc, rfl⟩ := exists_novelPoly hm hP
-  have h := LeanVM.Extraction.NovelProofs.novelInv_eval hm (fun j ↦ c.getD j 0) y hy
+  have h := Pcs.Extraction.NovelProofs.novelInv_eval hm (fun j ↦ c.getD j 0) y hy
     fun v hv' ↦ by
       rw [hv v hv', eval_novelPoly, hc]
       rfl
@@ -350,4 +350,4 @@ theorem novelPoly_mulOn {k : ℕ} (hk : k ≤ 64) {a b : Array K} (ha : a.size �
   rw [Array.getD_ofFn _ hv, evalOn_getD (by omega) ha hv, evalOn_getD (by omega) hb hv, eval_mul]
 
 end
-end LeanVM.Protocol.Whir.Fast
+end Pcs.Whir.Fast

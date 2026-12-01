@@ -36,7 +36,7 @@ bus point (`g_bus_mu`) or of the tables' point (`g_zc_n`), at most `40` long.
 namespace LeanVM.Guest.Res
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol Iop Snark LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 

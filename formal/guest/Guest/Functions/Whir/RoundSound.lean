@@ -144,7 +144,7 @@ theorem osRoundCore_mean (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs))
       cellsOfState ((rdS2 [f0, f1, f2, f3, f4] [u0, w, x0, x1]).nonceState n2) false ⟨k, hk⟩ := fun k hk ↦ by
     simpa [osRun] using outs_eq oB ⟨k, hk⟩ (by simp [osRun, hk])
   have hb7 : foldGrind ≠ 0 := by decide
-  have hfg : _root_.LeanVM.Parameters.Whir.foldGrindingBits = foldGrind := rfl
+  have hfg : Pcs.Parameters.Whir.foldGrindingBits = foldGrind := rfl
   obtain ⟨gok, hα, hs3⟩ := grindSqueeze_cells hb7 n2 _ _ (oB' 0 (by decide)) (oB' 1 (by decide)) G
   -- the squeeze of `β`
   have oC := (keccakA_perm kC).2.2

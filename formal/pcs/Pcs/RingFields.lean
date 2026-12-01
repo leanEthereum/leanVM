@@ -38,10 +38,10 @@ soundness rests on facts about `K = GF(2^64)` and `E = K[y]/(y^2 + x·y + 1)`
   `2/|E|` (`ringSwitch_zero_ratio_le`). Injectivity gives a nonzero `π_k`, `k = 8p + b < 64`,
   and each stage is linear in its own challenges.
 
-The declarations live in `LeanVM.Protocol.Ring`.
+The declarations live in `Pcs.Ring`.
 -/
 
-namespace LeanVM.Protocol.Ring
+namespace Pcs.Ring
 
 open LeanVM.Parameters CompPoly.Extension Finset
 open scoped ENNReal
@@ -250,4 +250,4 @@ theorem ringSwitch_zero_ratio_le {δ : Fin 64 → E} (hδ : δ ≠ 0) :
         rw [Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat, ENNReal.mul_div_mul_right _ _ hE' hT]
 
 end
-end LeanVM.Protocol.Ring
+end Pcs.Ring

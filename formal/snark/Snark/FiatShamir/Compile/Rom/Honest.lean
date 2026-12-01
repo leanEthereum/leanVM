@@ -15,15 +15,15 @@ public import Snark.FiatShamir.Compile.Rom.Complete
 of work fails; `Rom.honestComp` is it with the empty proof for `none` (`honestComp_eq_getD`).
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Complete
+namespace Snark.EndToEnd.Complete
 
-open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
+open Iop Snark.Rom LeanVM.Protocol.Verifier
 
 @[expose] public section
 
 /-- **The specification's honest prover, `none` where it makes no proof**: `Rom.honestComp`
 before it stands the empty proof in for `none` (`honestComp_eq_getD`). -/
-def _root_.LeanVM.Protocol.Compile.Rom.honestComp? (σ : Seed) (P : VerifierProgram Bool) (S :
+def _root_.Snark.Rom.honestComp? (σ : Seed) (P : VerifierProgram Bool) (S :
     Strategy)
     (fuel : ℕ) : OracleComp KeccakCalls (Option Proof) := do
   let seed ← σ.run callKeccak256 callKeccakF1600
@@ -38,4 +38,4 @@ theorem honestComp_eq_getD (σ : Seed) (P : VerifierProgram Bool) (S : Strategy)
 
 end
 
-end LeanVM.Protocol.EndToEnd.Complete
+end Snark.EndToEnd.Complete

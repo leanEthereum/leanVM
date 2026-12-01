@@ -24,7 +24,7 @@ the kit's loop bounds).
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Protocol.Whir.Fast LeanVM.Parameters
+open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Auto.Pcs.Whir.Fast _root_.Pcs.Whir.Fast LeanVM.Parameters
 open LeanVM.Ram.Lang (PrimitiveOperation)
 open LeanVM.Ram.Lang.Rewrite (ofFnFrom)
 
@@ -52,13 +52,13 @@ theorem invItohTsujii_le (a : K) : BF64.invItohTsujii.c0.price a ≤ kInv := by
 
 /-! ## The tables -/
 
-theorem vanRow_le : ∀ c, c < 64 → LeanVM.Prover.vanRow.c0.price c ≤ vanRowM c
+theorem vanRow_le : ∀ c, c < 64 → Pcs.Prover.vanRow.c0.price c ≤ vanRowM c
   | 0, _ => by
-    rw [LeanVM.Prover.vanRow.c0.price_zero, vanRowM, length_ofFnFrom]
+    rw [Pcs.Prover.vanRow.c0.price_zero, vanRowM, length_ofFnFrom]
     grw [Sharp.ofFnFrom_le_const (n := 64) (c := 2 * word) (by link_omega) _ _ fun m ↦ by
       have := m.isLt
       have : 2 ^ (m : ℕ) < 2 ^ 64 := Nat.pow_lt_pow_right (by link_omega) m.isLt
-      rw [LeanVM.Prover.vanRow.c0.lam0.price_eq]
+      rw [Pcs.Prover.vanRow.c0.lam0.price_eq]
       bound_ops
       link_norm
       link_omega]
@@ -67,23 +67,23 @@ theorem vanRow_le : ∀ c, c < 64 → LeanVM.Prover.vanRow.c0.price c ≤ vanRow
     link_omega
   | c + 1, hc => by
     have ih := vanRow_le c (by link_omega)
-    rw [LeanVM.Prover.vanRow.c0.price_succ, vanRowM, List.length_map, Array.length_toList,
-      LeanVM.Prover.Enc.size_vanRow]
+    rw [Pcs.Prover.vanRow.c0.price_succ, vanRowM, List.length_map, Array.length_toList,
+      Pcs.Prover.Enc.size_vanRow]
     grw [Sharp.map_le (c := 2 * kmul + word) _ _ _ (fun v _ ↦ by
-      rw [LeanVM.Prover.vanRow.c0.lam1.price_eq]; link_norm; link_omega), ih]
-    rw [Array.length_toList, LeanVM.Prover.Enc.size_vanRow]
+      rw [Pcs.Prover.vanRow.c0.lam1.price_eq]; link_norm; link_omega), ih]
+    rw [Array.length_toList, Pcs.Prover.Enc.size_vanRow]
     bound_ops
     link_norm
     link_omega
 
-theorem hatRow_le {c : ℕ} (hc : c < 64) : LeanVM.Prover.hatRow.c0.price c + call 1 ≤
+theorem hatRow_le {c : ℕ} (hc : c < 64) : Pcs.Prover.hatRow.c0.price c + call 1 ≤
     hatRowM c := by
-  rw [LeanVM.Prover.hatRow.c0.price_eq, hatRowM, List.length_map, Array.length_toList,
-    LeanVM.Prover.Enc.size_vanRow]
+  rw [Pcs.Prover.hatRow.c0.price_eq, hatRowM, List.length_map, Array.length_toList,
+    Pcs.Prover.Enc.size_vanRow]
   grw [Sharp.map_le (c := kmul) _ _ _ (fun v _ ↦ by
-    rw [LeanVM.Prover.hatRow.c0.lam0.price_eq]; link_norm; link_omega), vanRow_le c hc,
+    rw [Pcs.Prover.hatRow.c0.lam0.price_eq]; link_norm; link_omega), vanRow_le c hc,
     invItohTsujii_le]
-  rw [Array.length_toList, LeanVM.Prover.Enc.size_vanRow]
+  rw [Array.length_toList, Pcs.Prover.Enc.size_vanRow]
   link_norm
   link_omega
 
@@ -172,12 +172,12 @@ theorem nttTwiddlesF_le (ht : Array (Array K)) {N κ : ℕ} (hN : N < 63) (hκ :
   link_omega
 
 theorem nttStage_le {N i : ℕ} (hN : N < 63) (hi : i < N) (tw a : Array K) :
-    LeanVM.Prover.nttStage.c0.price N i tw a ≤ nttStageM N := by
+    Pcs.Prover.nttStage.c0.price N i tw a ≤ nttStageM N := by
   have hp : 2 ^ (i + 1) ≤ 2 ^ 62 := Nat.pow_le_pow_right (by link_omega) (by link_omega)
   have hP : 2 ^ N ≤ 2 ^ 62 := Nat.pow_le_pow_right (by link_omega) (by link_omega)
   have hpi : 2 ^ (i + 1) = 2 * 2 ^ i := Nat.pow_succ'
   have h2 := two_pow_pred N
-  rw [LeanVM.Prover.nttStage.c0.price_eq, LeanVM.Prover.nttStage.nttStageAt.c0.price_eq,
+  rw [Pcs.Prover.nttStage.c0.price_eq, Pcs.Prover.nttStage.nttStageAt.c0.price_eq,
     nttStageM, length_ofFnFrom, length_ofFnFrom]
   grw [Sharp.ofFnFrom_le_const (n := 2 ^ (N - 1)) (c := halfE) (by link_omega) _ _ (fun q ↦ by
       have := q.isLt
@@ -186,7 +186,7 @@ theorem nttStage_le {N i : ℕ} (hN : N < 63) (hi : i < N) (tw a : Array K) :
       have h4 : (q : ℕ) / 2 ^ i * 2 ^ (i + 1) ≤ 2 * (q : ℕ) := by
         rw [hpi, Nat.mul_left_comm]
         exact Nat.mul_le_mul_left 2 (Nat.div_mul_le_self _ _)
-      rw [LeanVM.Prover.nttStage.nttStageAt.c0.lam0.price_eq]
+      rw [Pcs.Prover.nttStage.nttStageAt.c0.lam0.price_eq]
       bound_ops
       unfold halfE
       link_norm
@@ -199,7 +199,7 @@ theorem nttStage_le {N i : ℕ} (hN : N < 63) (hi : i < N) (tw a : Array K) :
       have h4 := Nat.div_mul_le_self (↑p) (2 ^ (i + 1))
       have h6 : (p : ℕ) / 2 ^ (i + 1) * 2 ^ i ≤ (p : ℕ) / 2 ^ (i + 1) * 2 ^ (i + 1) :=
         Nat.mul_le_mul_left _ (by link_omega)
-      rw [LeanVM.Prover.nttStage.nttStageAt.c0.lam1.price_eq]
+      rw [Pcs.Prover.nttStage.nttStageAt.c0.lam1.price_eq]
       bound_ops
       unfold mainE
       split <;> link_norm <;> link_omega)]
@@ -208,11 +208,11 @@ theorem nttStage_le {N i : ℕ} (hN : N < 63) (hi : i < N) (tw a : Array K) :
   link_omega
 
 theorem nttGo_le (tws : Array (Array K)) {κ R : ℕ} (hN : κ + R < 63) :
-    ∀ k, k ≤ κ → ∀ a, LeanVM.Prover.ntt.go.c0.price tws κ R k a ≤ nttGoM (κ + R) k
+    ∀ k, k ≤ κ → ∀ a, Pcs.Prover.ntt.go.c0.price tws κ R k a ≤ nttGoM (κ + R) k
   | 0, _, a => by
-    rw [LeanVM.Prover.ntt.go.c0.price_zero, nttGoM]; bound_ops; link_norm; link_omega
+    rw [Pcs.Prover.ntt.go.c0.price_zero, nttGoM]; bound_ops; link_norm; link_omega
   | k + 1, hk, a => by
-    rw [LeanVM.Prover.ntt.go.c0.price_succ, nttGoM]
+    rw [Pcs.Prover.ntt.go.c0.price_succ, nttGoM]
     bound_by [nttGo_le tws hN k (by link_omega),
       nttStage_le (N := κ + R) (i := k) hN (by link_omega)]
     bound_ops
@@ -220,15 +220,15 @@ theorem nttGo_le (tws : Array (Array K)) {κ R : ℕ} (hN : κ + R < 63) :
     link_omega
 
 theorem ntt_le (tws : Array (Array K)) {κ R : ℕ} (hN : κ + R < 63) (msg : Array K) :
-    LeanVM.Prover.ntt.c0.price tws κ R msg ≤ nttM κ R := by
+    Pcs.Prover.ntt.c0.price tws κ R msg ≤ nttM κ R := by
   have hP : 2 ^ (κ + R) ≤ 2 ^ 62 := Nat.pow_le_pow_right (by link_omega) (by link_omega)
-  rw [LeanVM.Prover.ntt.c0.price_eq, nttM, length_ofFnFrom]
+  rw [Pcs.Prover.ntt.c0.price_eq, nttM, length_ofFnFrom]
   grw [Sharp.ofFnFrom_le_const (n := 2 ^ (κ + R)) (c := 2 * word + arrGet)
       (by link_omega) _ _ (fun p ↦ by
     have := p.isLt
     have := Nat.mod_le (↑p) (2 ^ κ)
     have : 2 ^ κ ≤ 2 ^ 62 := Nat.pow_le_pow_right (by link_omega) (by link_omega)
-    rw [LeanVM.Prover.ntt.c0.lam0.price_eq]
+    rw [Pcs.Prover.ntt.c0.lam0.price_eq]
     bound_ops
     link_norm
     link_omega), nttGo_le tws hN κ le_rfl]
@@ -249,39 +249,39 @@ theorem evalOn_le (ht : Array (Array K)) {m R : ℕ} (hN : m + R < 63) (c : Arra
 
 theorem prodRange_le (a : K) : ∀ n, n < 2 ^ 63 →
     LeanVM.Ram.Lang.Rewrite.prodRange.c0.price (fun v ↦ a + K.ofBits v)
-      (fun v ↦ LeanVM.Extraction.subspacePoly.c0.lam0.price a v + capture 1) n ≤ prodRangeM n
+      (fun v ↦ Pcs.Extraction.subspacePoly.c0.lam0.price a v + capture 1) n ≤ prodRangeM n
   | 0, _ => by
     rw [LeanVM.Ram.Lang.Rewrite.prodRange.c0.price_zero, prodRangeM]
     bound_ops; link_norm; link_omega
   | n + 1, hn => by
     have := prodRange_le a n (by link_omega)
     rw [LeanVM.Ram.Lang.Rewrite.prodRange.c0.price_succ, prodRangeM,
-      LeanVM.Extraction.subspacePoly.c0.lam0.price_eq]
+      Pcs.Extraction.subspacePoly.c0.lam0.price_eq]
     bound_ops
     link_norm
     link_omega
 
 theorem subspacePoly_le {i : ℕ} (hi : i < 63) (a : K) :
-    LeanVM.Extraction.subspacePoly.c0.price i a ≤ subspacePolyM i := by
+    Pcs.Extraction.subspacePoly.c0.price i a ≤ subspacePolyM i := by
   have : 2 ^ i ≤ 2 ^ 62 := Nat.pow_le_pow_right (by link_omega) (by link_omega)
-  rw [LeanVM.Extraction.subspacePoly.c0.price_eq, subspacePolyM]
+  rw [Pcs.Extraction.subspacePoly.c0.price_eq, subspacePolyM]
   grw [prodRange_le a (2 ^ i) (by link_omega)]
   bound_ops
   link_norm
   link_omega
 
 theorem novelTwiddles_le {m i : ℕ} (hm : m < 63) (hi : i < m) :
-    LeanVM.Extraction.novelTwiddles.c0.price m i ≤ novelTwiddlesM m i := by
+    Pcs.Extraction.novelTwiddles.c0.price m i ≤ novelTwiddlesM m i := by
   have h1 : 2 ^ (i + 1) ≤ 2 ^ 62 := Nat.pow_le_pow_right (by link_omega) (by link_omega)
   have h2 : 2 ^ (m - (i + 1)) ≤ 2 ^ 62 := Nat.pow_le_pow_right (by link_omega) (by link_omega)
-  rw [LeanVM.Extraction.novelTwiddles.c0.price_eq, novelTwiddlesM, length_ofFnFrom]
+  rw [Pcs.Extraction.novelTwiddles.c0.price_eq, novelTwiddlesM, length_ofFnFrom]
   grw [Sharp.ofFnFrom_le_const (n := 2 ^ (m - (i + 1))) (c := twE i) (by link_omega) _ _ (fun w ↦ by
     have hw : (w : ℕ) * 2 ^ (i + 1) < 2 ^ 62 := by
       calc (w : ℕ) * 2 ^ (i + 1) < 2 ^ (m - (i + 1)) * 2 ^ (i + 1) :=
             Nat.mul_lt_mul_of_pos_right w.isLt (by positivity)
         _ = 2 ^ m := by rw [← Nat.pow_add]; congr 1; link_omega
         _ ≤ 2 ^ 62 := Nat.pow_le_pow_right (by link_omega) (by link_omega)
-    rw [LeanVM.Extraction.novelTwiddles.c0.lam0.price_eq]
+    rw [Pcs.Extraction.novelTwiddles.c0.lam0.price_eq]
     bound_by [subspacePoly_le (i := i) (by link_omega)]
     bound_ops
     unfold twE
@@ -292,15 +292,15 @@ theorem novelTwiddles_le {m i : ℕ} (hm : m < 63) (hi : i < m) :
   link_omega
 
 theorem novelInvStage_le {m i : ℕ} (hm : m < 63) (hi : i < m) (b : Array K) :
-    LeanVM.Extraction.novelInvStage.c0.price m i b ≤ novelInvStageM m i := by
+    Pcs.Extraction.novelInvStage.c0.price m i b ≤ novelInvStageM m i := by
   have h1 : 2 ^ (i + 1) ≤ 2 ^ 62 := Nat.pow_le_pow_right (by link_omega) (by link_omega)
   have h2 : 2 ^ m ≤ 2 ^ 62 := Nat.pow_le_pow_right (by link_omega) (by link_omega)
   have h3 : 2 ^ i ≤ 2 ^ 62 := Nat.pow_le_pow_right (by link_omega) (by link_omega)
-  rw [LeanVM.Extraction.novelInvStage.c0.price_eq, novelInvStageM, length_ofFnFrom]
+  rw [Pcs.Extraction.novelInvStage.c0.price_eq, novelInvStageM, length_ofFnFrom]
   grw [Sharp.ofFnFrom_le_const (n := 2 ^ m) (c := invE) (by link_omega) _ _ (fun p ↦ by
     have := p.isLt
     have := Nat.div_le_self (↑p) (2 ^ (i + 1))
-    rw [LeanVM.Extraction.novelInvStage.c0.lam0.price_eq, Nat.testBit.c0.price_eq]
+    rw [Pcs.Extraction.novelInvStage.c0.lam0.price_eq, Nat.testBit.c0.price_eq]
     have := Nat.shiftRight_le (↑p) i
     have : 1 &&& ↑p >>> i ≤ 1 := Nat.and_le_left
     bound_ops

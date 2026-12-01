@@ -30,7 +30,7 @@ accepts (`AcceptableChild`) wherever its openings agree at every query step of i
 
 namespace LeanVM.Guest.Child
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Node
 open LeanVM.Guest.Completeness LeanVM.Protocol.Verifier.Claims
 
@@ -42,11 +42,11 @@ open LeanVM.Guest.Completeness LeanVM.Protocol.Verifier.Claims
 theorem run_of_allRet {α : Type} {P : α → Prop} (π : KeccakState → Id KeccakState)
     {p : VerifierProgram α} (hp : AllRet p P) :
     ∀ {s : VerifierProgramState} {a : α} {s' : VerifierProgramState},
-      Compile.run (m := Id) π p s = some (a, s') → P a := by
+      Iop.run (m := Id) π p s = some (a, s') → P a := by
   induction hp with
   | ret h =>
     intro s a s' e
-    simp only [Compile.run, pure] at e
+    simp only [Iop.run, pure] at e
     cases e
     exact h
   | fail =>
@@ -54,20 +54,20 @@ theorem run_of_allRet {α : Type} {P : α → Prop} (π : KeccakState → Id Kec
     cases e
   | read _ ih =>
     intro s a s' e
-    simp only [Compile.run] at e
+    simp only [Iop.run] at e
     split at e
     · exact ih _ e
     · cases e
   | @sample k _ ih =>
     intro s a s' e
-    have e2 : Compile.run (m := Id) π (VerifierProgram.sample k) s =
-        Compile.run π (k (Id.run (squeeze π s.sponge)).1)
+    have e2 : Iop.run (m := Id) π (VerifierProgram.sample k) s =
+        Iop.run π (k (Id.run (squeeze π s.sponge)).1)
           { s with sponge := (Id.run (squeeze π s.sponge)).2 } := rfl
     rw [e2] at e
     exact ih _ e
   | grind _ ih =>
     intro s a s' e
-    simp only [Compile.run] at e
+    simp only [Iop.run] at e
     split at e
     · rename_i _ _ n _ _ _
       generalize absorbNonce π s.sponge n = N at e
@@ -79,13 +79,13 @@ theorem run_of_allRet {α : Type} {P : α → Prop} (π : KeccakState → Id Kec
     · cases e
   | commit _ ih =>
     intro s a s' e
-    simp only [Compile.run] at e
+    simp only [Iop.run] at e
     split at e
     · exact ih e
     · cases e
   | query _ ih =>
     intro s a s' e
-    simp only [Compile.run] at e
+    simp only [Iop.run] at e
     split at e
     · rename_i root height width phase rest _ _
       generalize openPhase π root height width _ phase = O at e

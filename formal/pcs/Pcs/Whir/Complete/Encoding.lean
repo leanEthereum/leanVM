@@ -28,7 +28,7 @@ cut into `2^k` *lanes* along its first `k` variables, lane `j` being the message
 (`Pcs.Whir.NovelBasis`). Leaf `p` of the word holds the `2^k` lanes' codeword
 entries at the domain point `x_p = K.ofBits p`, for `p < 2^(κ+R)`. A run reads no leaf off the
 domain; there the words hold zeros, as the executable prover's arrays read past their end, so
-that the two words are equal (`LeanVM.Prover.Enc.stackWordFast_eq`).
+that the two words are equal (`Pcs.Prover.Enc.stackWordFast_eq`).
 
 * `stackWord μ R q`: the stack's level-0 word (`verify_execution` step 2, `commitStack`): the
   lanes are the stack's `64` blocks (`blockOf`, `Pcs.Statement.Scheme`), the
@@ -51,10 +51,10 @@ What the verifier computes from an honest opening:
   extension of that table.
 -/
 
-namespace LeanVM.Protocol.Whir.Complete
+namespace Pcs.Whir.Complete
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-  LeanVM.Protocol.Compile LeanVM.Protocol.Whir Finset
+open LeanVM.Parameters LeanVM.Protocol Pcs.Verifier Iop.EndToEnd Pcs.EndToEnd
+  Iop Finset Iop.Whir.Complete
 
 @[expose] public section
 
@@ -292,4 +292,4 @@ theorem queryTable_eq {κ : ℕ} (hκ : κ ≤ 64) (queries : List ℕ) (queryWe
     (inducedWeight_boolPoint hκ queries queryWeights i (List.mem_range.mp hi)).symm
 
 end
-end LeanVM.Protocol.Whir.Complete
+end Pcs.Whir.Complete

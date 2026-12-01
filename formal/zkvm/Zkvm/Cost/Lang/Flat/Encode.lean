@@ -19,7 +19,7 @@ limbs, the steps. A decoding's encoders are `Guest/Cost/Lang/Flat/Encode.lean`'s
 namespace LeanVM.Ram.Lang.Flat
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.CostMachine
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.CostMachine
 
 @[expose] public section
 

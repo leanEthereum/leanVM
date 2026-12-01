@@ -39,8 +39,8 @@ carried run. On an honest child's segments `S`:
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
 open LeanVM.Node
 
 @[expose] public section
@@ -130,7 +130,7 @@ theorem s1_eq : S.s1 = (seedFs seed (Node.statementDigest seed c.statement)).abs
   cases ho : buildLayout bytecode (kToNat (((sizeWords S.logMem S.rowsN S.rate).headD 0).limb 0))
       ((((sizeWords S.logMem S.rowsN S.rate).drop 1).take tables.length).map
         fun value ↦ kToNat (value.limb 0)) with
-  | none => rw [ho] at h7; exact absurd h7 (by simp [Verifier.liftOption, Tables.runT])
+  | none => rw [ho] at h7; exact absurd h7 (by simp [Iop.liftOption, Tables.runT])
   | some L' =>
     rw [ho] at h7
     obtain ⟨-, rfl⟩ := Tables.runT_pure_some h7

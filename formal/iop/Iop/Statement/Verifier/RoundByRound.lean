@@ -49,7 +49,7 @@ taken together. The error a protocol holds its messages to is its own (leanVM's,
 `Pcs.Statement.Parameters`').
 -/
 
-namespace LeanVM.Protocol.Compile
+namespace Iop
 
 open LeanVM.Parameters
 
@@ -143,7 +143,7 @@ commitment, an opening the rows `answer` reads from the history. The program's r
 where the moves differ, a committed word is not well shaped, an opening reads no commitment, or
 `p` fails. -/
 noncomputable def interact {β : Type} (chal : List Ev → E) :
-    VerifierProgram α → LeanVM.Prover.Script β → List Ev → Option α
+    VerifierProgram α → Iop.Prover.Script β → List Ev → Option α
   | ret a, _, _ => some a
   | read k, .send x S, h => interact chal (k x) S (h ++ [Ev.read x])
   | sample k, .sample S, h =>
@@ -160,7 +160,7 @@ noncomputable def interact {β : Type} (chal : List Ev → E) :
 /-- **The script `S` always wins against `p`**: the interactive run of `p` against `S` from the
 empty history accepts for every choice of the verifier's challenges, perfect interactive
 completeness. -/
-def AlwaysAccepts {β : Type} (p : VerifierProgram Bool) (S : LeanVM.Prover.Script β) : Prop :=
+def AlwaysAccepts {β : Type} (p : VerifierProgram Bool) (S : Iop.Prover.Script β) : Prop :=
   ∀ chal : List Ev → E, p.interact chal S [] = some true
 
 end VerifierProgram
@@ -208,4 +208,4 @@ structure Spec (p : VerifierProgram α) (Pre : List Ev → Prop) (Post : α → 
     (2 : ENNReal)⁻¹ ^ grindBits l * V h₀ l ≤ εmax
 
 end
-end LeanVM.Protocol.Compile
+end Iop

@@ -38,9 +38,9 @@ point off the cube, one affine factor per coordinate, has degree `1` in each (`p
 an arbitrary commutative ring; nothing here transcribes a source.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
-open CompPoly CMlPolynomialEval Polynomial
+open CompPoly CMlPolynomialEval Polynomial Iop
 
 @[expose] public section
 
@@ -182,7 +182,7 @@ theorem cmvPolynomial_eval₂ {S : Type*} [CommRing S] {m : ℕ} (φ : S →+* R
 
 /-- The weight off the cube, a product of factors each affine in its own coordinate, has degree
 at most `1` in each coordinate. -/
-theorem prodWeight (w : Fin n → R × R) : DegreeLEAt (LeanVM.Protocol.prodWeight w) k 1 := by
+theorem prodWeight (w : Fin n → R × R) : DegreeLEAt (Snark.prodWeight w) k 1 := by
   intro z hk
   have hfac : ∀ a : Fin n, DegreeLEAt (fun z : Vector R n ↦ (1 - z[a]) * (w a).1 + z[a] * (w a).2)
       k (if a.val = k then 1 else 0) := fun a ↦ by
@@ -202,4 +202,4 @@ theorem prodWeight (w : Fin n → R × R) : DegreeLEAt (LeanVM.Protocol.prodWeig
 end DegreeLEAt
 
 end
-end LeanVM.Protocol
+end Snark

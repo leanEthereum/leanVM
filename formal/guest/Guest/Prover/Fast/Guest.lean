@@ -11,7 +11,7 @@ calls `guestProve` and runs this.
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Node LeanVM.Prover
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Node LeanVM.Prover
 
 /-- `guestProve`, copied. -/
 def guestProve.fast {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)

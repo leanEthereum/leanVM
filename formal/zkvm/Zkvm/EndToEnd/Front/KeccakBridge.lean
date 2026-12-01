@@ -46,10 +46,10 @@ ring switching starts from (`KeccakOut`).
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Iop.EndToEnd Snark Snark.EndToEnd.Front
 open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa CompPoly CMlPolynomialEval
 open LeanVM.Protocol.EndToEnd.Sound (RetOK RetOK.ret RetOK.bind RetOK.bind_true)
-open LeanVM.Protocol.TableSumcheck (Data tableOut)
+open Snark.TableSumcheck (Data tableOut)
 open Finset
 open scoped NNReal ENNReal
 
@@ -59,7 +59,7 @@ open scoped NNReal ENNReal
 
 /-- A sumcheck returns one challenge per round. -/
 theorem retOK_sumcheck (count : ℕ) : ∀ (eqs : List (Option E)) (claim : E),
-    RetOK (fun r : List E × E ↦ r.1.length = eqs.length) (Verifier.sumcheck claim count eqs)
+    RetOK (fun r : List E × E ↦ r.1.length = eqs.length) (Iop.sumcheck claim count eqs)
   | [], _ => RetOK.ret rfl
   | _ :: eqs, _ => RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
       (retOK_sumcheck count eqs _).bind fun r hr ↦ RetOK.ret (by simp [hr])

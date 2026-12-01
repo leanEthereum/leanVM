@@ -62,7 +62,7 @@ oracle reduction; this round sends coefficients, as a verifier reading them off 
 weights the domain.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
 open CompPoly OracleComp OracleSpec
 open scoped NNReal
@@ -398,4 +398,4 @@ end Data
 end SumcheckRound
 
 end
-end LeanVM.Protocol
+end Snark

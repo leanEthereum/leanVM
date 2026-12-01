@@ -16,6 +16,8 @@ import Zkvm.Verifier.Phases
 public import Zkvm.EndToEnd.Sound.Assemble
 
 -- LeanVM/Protocol/EndToEnd/Sound/Skeleton.lean
+open Iop.EndToEnd.Sound Pcs.EndToEnd.Sound
+
 section
 
 /-!
@@ -35,8 +37,7 @@ The calculus: `Skel.ret`, `Skel.fail`, a step before a continuation of one skele
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-  LeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -250,8 +251,7 @@ calculus's does. Sequencing (`SkelP.bind`) gives the continuation the first part
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-  LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
 
 @[expose] public section
 
@@ -447,8 +447,7 @@ a transcript operation (`computedBytecodeValue`).
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-  LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -586,8 +585,7 @@ length (`skel_verifyKeccak`), so the front program's is fixed by the layout (`sk
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-  LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
 
 @[expose] public section
 
@@ -883,8 +881,7 @@ and the cut verifier's body's by the layout and the rate (`skel_veBodyCut`).
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-  LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Sound
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier Pcs.Whir.Sound
 
 @[expose] public section
 
@@ -1065,8 +1062,7 @@ polynomial; the running claims, the verifier's arithmetic, are never computed.
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-  LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Sound
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier Pcs.Whir.Sound
 
 @[expose] public section
 
@@ -1212,12 +1208,12 @@ theorem dec_foldRounds : ∀ (n : ℕ) (s : WhirState),
     · rcases decRounds n (h.take (skFoldRounds n).length) <;> rfl
     · rfl
 
-theorem dec_liftOption {α : Type} (o : Option α) : DecP (Verifier.liftOption o) id fun _ ↦ o := by
+theorem dec_liftOption {α : Type} (o : Option α) : DecP (Iop.liftOption o) id fun _ ↦ o := by
   intro h a ha
   cases o with
   | none =>
     exfalso
-    rcases h with _ | ⟨e, h⟩ <;> simp [Verifier.liftOption, VerifierProgram.after] at ha
+    rcases h with _ | ⟨e, h⟩ <;> simp [Iop.liftOption, VerifierProgram.after] at ha
   | some b =>
     have hb : (VerifierProgram.ret b : VerifierProgram α).after h = some (.ret a) := ha
     obtain ⟨-, rfl⟩ := after_ret_eq hb

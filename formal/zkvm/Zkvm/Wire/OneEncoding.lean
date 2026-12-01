@@ -169,7 +169,7 @@ The pruning idea is scaraven's (https://github.com/scaraven).
 namespace LeanVM.Wire
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Wire.PruneList
+open LeanVM.Protocol.Compile Iop LeanVM.Wire.PruneList
 
 namespace Prune
 
@@ -1883,7 +1883,7 @@ public section
 namespace LeanVM.Wire
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile
+open LeanVM.Protocol.Compile Iop
 
 /-! ## The transcribed decoding is the one with a hash -/
 
@@ -2004,7 +2004,7 @@ public section
 namespace LeanVM.Wire
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile
+open LeanVM.Protocol.Compile Iop
 
 /-- **One encoding from the siblings' step**: for a phase `readPhase` accepted, the siblings
 written for the paths it unprunes to are the ones it carries. -/

@@ -35,7 +35,7 @@ terms; the opening's bridge starts from it.
 
 namespace LeanVM.Protocol.EndToEnd
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Iop.EndToEnd
 
 @[expose] public section
 

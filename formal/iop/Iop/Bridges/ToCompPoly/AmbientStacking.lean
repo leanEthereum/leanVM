@@ -40,7 +40,7 @@ Stefano Rocca and Elias Judin. The source statement, for pad zero, is extended t
 to a point of another ring.
 -/
 
-namespace LeanVM.Protocol
+namespace Iop
 
 open CompPoly CMlPolynomialEval
 
@@ -163,4 +163,4 @@ theorem sum_selectorWeight_of_total_eq {μ : ℕ} (h : B.total = 2 ^ μ) (z : Ve
 end Blocks
 
 end
-end LeanVM.Protocol
+end Iop

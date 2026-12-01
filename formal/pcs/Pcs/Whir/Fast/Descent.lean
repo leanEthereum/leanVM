@@ -28,9 +28,9 @@ import Pcs.ToMathlib.Array
 `descendTraceF_eq`: `descendTraceF dec = descendTraceC` for such a decoder.
 -/
 
-namespace LeanVM.Protocol.Whir.Fast
+namespace Pcs.Whir.Fast
 
-open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Sound
+open LeanVM.Parameters Pcs.Prover Pcs.Verifier Pcs.Whir.Sound
 
 @[expose] public section
 
@@ -187,4 +187,4 @@ theorem descendTraceF_eq {dec : Decoder} (hdec : DecSpec dec) {μ R : ℕ}
 
 end
 
-end LeanVM.Protocol.Whir.Fast
+end Pcs.Whir.Fast

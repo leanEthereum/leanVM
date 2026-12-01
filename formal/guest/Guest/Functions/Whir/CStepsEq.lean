@@ -17,8 +17,8 @@ public import Guest.Child.Range
 
 namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
 open LeanVM.Guest.Functions.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none
   runT_bind)
 open LeanVM.Guest.Functions.VerifySub (NoCommitA NoCommit noCommit_iff)
@@ -146,7 +146,7 @@ theorem rqe_queryB {i : ℕ} {ps : List ℕ} {f : List (List K) → VerifierProg
     (hq : qstT ((VerifierProgram.queryOpenings i ps).bind f) st = T) :
     ∃ root height width phase rest rows, st.roots[i]? = some (root, height, width) ∧
       st.openings = phase :: rest ∧
-      Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows ∧
+      Id.run (Snark.openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows ∧
       runT (f rows) ⟨st.sponge, st.ground, st.stream, rest, st.roots⟩ = some r ∧
       T = (height, ps.zip phase) :: qstT (f rows) ⟨st.sponge, st.ground, st.stream, rest, st.roots⟩ := by
   obtain ⟨s, g, stream, os, R⟩ := st
@@ -159,7 +159,7 @@ theorem rqe_queryB {i : ℕ} {ps : List ℕ} {f : List (List K) → VerifierProg
     | cons phase rest =>
       simp only [VerifierProgram.queryOpenings, VerifierProgram.bind, runT, hR] at h
       simp only [VerifierProgram.queryOpenings, VerifierProgram.bind, qstT, hR] at hq
-      cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+      cases hop : Id.run (Snark.openPhaseWithHash (m := Id) keccak256 root height width ps
           phase) with
       | none => simp [hop] at h
       | some rows =>

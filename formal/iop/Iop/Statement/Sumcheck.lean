@@ -18,7 +18,7 @@ round the verifier runs (`count ≤ 5`).
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Verifier
+namespace Iop
 
 open LeanVM.Parameters
 open LeanVM.Semantics
@@ -53,6 +53,6 @@ def sumcheck (claim : E) (count : ℕ) : List (Option E) → VerifierProgram (Li
     let (point, final) ← sumcheck (polyEval message challenge) count equalities
     return (challenge :: point, final)
 
-end LeanVM.Protocol.Verifier
+end Iop
 
 end

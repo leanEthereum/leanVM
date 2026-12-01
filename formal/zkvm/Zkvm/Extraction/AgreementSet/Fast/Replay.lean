@@ -28,7 +28,7 @@ length is kept, so its cut is a length test.
 
 namespace LeanVM.Extraction.AgreementSet.Direct
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Ram LeanVM.Extraction.Fast Common
 
 @[expose] public section

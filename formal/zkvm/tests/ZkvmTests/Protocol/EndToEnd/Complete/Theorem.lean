@@ -25,12 +25,12 @@ section
 
 namespace LeanVMTests.Protocol.EndToEnd.Complete.Basic
 
-open LeanVM.Prover (Script)
+open Iop.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Iop Snark LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
-open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Snark.EndToEnd.Complete
+open Iop.Whir.Complete LeanVM.Protocol.KeccakHash
 
 /-! ## Statement locks -/
 
@@ -164,8 +164,8 @@ section
 
 namespace LeanVMTests.Protocol.EndToEnd.Complete.Gkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
-open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Whir.Complete
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.Compile
+open LeanVM.Protocol.EndToEnd.Complete Iop.Whir.Complete
 
 /-! ## Statement lock -/
 
@@ -248,10 +248,10 @@ verifier's tables' bus and constraints the instance's.
 
 namespace LeanVMTests.Protocol.EndToEnd.Complete.Theorem
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
-open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Snark
+open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile
+open LeanVM.Protocol.EndToEnd Iop.EndToEnd LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
+open Iop.Whir.Complete LeanVM.Protocol.KeccakHash
 open Air.Flat (EnsembleWitness)
 
 -- Matching a statement against a theorem must not unfold the simulation into the scripts.

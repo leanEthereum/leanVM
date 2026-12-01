@@ -24,9 +24,9 @@ import Pcs.Parameters.Whir
 /-!
 # Completeness of the WHIR opening
 
-The verifier is `LeanVM.Protocol.Verifier.verifyStackedOpening` / `verifyWhir`
+The verifier is `Pcs.Verifier.verifyStackedOpening` / `verifyWhir`
 (`crates/verifier/src/lib.rs`, `whir.rs`), with the commitment `commitStack`.
-The honest prover is the statement's (`LeanVM.Prover.levelsA`, `Pcs/Statement/Prover/Whir.lean`) run
+The honest prover is the statement's (`Pcs.Prover.levelsA`, `Pcs/Statement/Prover/Whir.lean`) run
 on the stack's table and the batched claims' weight table in the WHIR variable order
 (`stackTable`, `basisTable`): the affine fold rounds on novel-basis coefficient tables, the next
 level's word, the out-of-domain values, the final level's folded lane and the tail sumcheck.
@@ -45,12 +45,14 @@ level's word, the out-of-domain values, the final level's folded lane and the ta
   interactive run it gives against every challenge function.
 -/
 
-namespace LeanVM.Protocol.Whir.Complete
+open Iop Iop.Whir.Complete
 
-open LeanVM.Prover (Script levelsA)
+namespace Pcs.Whir.Complete
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-  LeanVM.Protocol.Compile LeanVM.Protocol.Whir Finset
+open Iop.Prover (Script)
+open Pcs.Prover (levelsA)
+
+open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol Pcs.Verifier Iop.EndToEnd Pcs.EndToEnd Finset
 
 @[expose] public section
 
@@ -182,7 +184,7 @@ theorem follows_commitStack {μ R : ℕ} (hadm : Whir.Admissible μ R) (q : Colu
     Follows (fun cs' _ _ ↦ cs' = cs ++ [stackCommit μ R q]) (Script.commitS (stackWord μ R q))
       (commitStack μ R) cs := by
   obtain ⟨q₀, rest, hc, _⟩ := exists_ladder hadm
-  simp only [commitStack, hc, Verifier.liftOption, VerifierProgram.bind_eq,
+  simp only [commitStack, hc, Iop.liftOption, VerifierProgram.bind_eq,
       VerifierProgram.ret_bind, levelShape]
   exact Follows.commitS_commitP (wellShaped_stackWord μ R q) cs
 
@@ -220,4 +222,4 @@ theorem runFrom_verifyStackedOpening (hW : OpeningComplete) {μ R : ℕ}
   exact ⟨hb, hsh⟩
 
 end
-end LeanVM.Protocol.Whir.Complete
+end Pcs.Whir.Complete

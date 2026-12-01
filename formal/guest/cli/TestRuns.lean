@@ -13,7 +13,7 @@ Run it under `lake env` (as `lake exe` does): the core data is read from its `.o
 code is `0` when every run passes.
 -/
 
-open Lean LeanVMTests
+open Lean LeanVMTests SnarkTests
 
 /-- Every module's runs, by module. -/
 def modules : List (String × Runs) := [

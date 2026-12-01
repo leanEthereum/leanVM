@@ -27,7 +27,7 @@ The Spec's side of `open_stacked`, no guest value in it.
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -91,14 +91,14 @@ theorem runsWith_queryP (s : Fs) (roots : List (Digest256 × ℕ × ℕ)) {i : �
     {height width : ℕ} (hi : roots[i]? = some (root, height, width)) (ps : List ℕ)
     (os : List Opening) (hl : os.length = ps.length)
     (hok : ∀ k (hk : k < ps.length) (ho : k < os.length),
-      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width ps[k] os[k]) = true)
+      Id.run (Snark.openOneWithHash (m := Id) keccak256 root height width ps[k] os[k]) = true)
     (hidx : os.map Opening.leafIndex = ps) :
     RunsWith (VerifierProgram.queryOpenings i ps) s [] [os] roots (os.map (·.leaf)) s roots := by
   intro sp hs rest orest
   refine ⟨sp, hs, ?_⟩
   have := openPhase_eq_leaves keccak256 hl hok hidx
   simp only [Id.run] at this
-  simp only [runId, VerifierProgram.queryOpenings, Compile.runWithHash, hi, List.nil_append,
+  simp only [runId, VerifierProgram.queryOpenings, Snark.runWithHash, hi, List.nil_append,
       List.cons_append, bind, this]
   rfl
 

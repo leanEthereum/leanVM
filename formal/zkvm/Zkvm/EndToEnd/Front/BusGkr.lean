@@ -50,7 +50,7 @@ is the interpolated value (`multilinearEval_eq_evalMle`).
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop Pcs LeanVM.Protocol.Verifier Snark Snark.EndToEnd.Front
 open CompPoly CMlPolynomialEval OracleComp OracleSpec
 open scoped NNReal ENNReal
 

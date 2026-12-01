@@ -38,8 +38,8 @@ leaves of these blocks are, row by row, `β` plus the fingerprint of the row's t
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Iop LeanVM.Protocol.LeanIsa Iop.EndToEnd
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front Snark.EndToEnd.Front Iop.Whir.Complete
 open LeanVM.Arithmetization Finset CompPoly CMlPolynomialEval
 
 @[expose] public section
@@ -150,7 +150,7 @@ theorem indexMleFrom_eq : ∀ (p : List E) (a acc : E),
 
 /-- `index_mle(z)` is the extension of `[1, g, g², …]` at `z`. -/
 theorem indexMle_eq (z : List E) :
-    indexMle z = ∑ y ∈ range (2 ^ z.length), Verifier.gpow y * eqEval (boolPoint z.length y) z := by
+    indexMle z = ∑ y ∈ range (2 ^ z.length), Iop.gpow y * eqEval (boolPoint z.length y) z := by
   rw [indexMle, indexMleFrom_eq, one_mul, powList, multilinearEval_range _ _ z rfl]
   rfl
 
@@ -192,14 +192,14 @@ def stateTab (β : E) (w : List E) (pc : E) : List E := [β + dot (w.take 3) [se
 word `m_i` its two limbs. -/
 def memTab (β : E) (w : List E) (cnt : List E) : List E :=
   (List.range (2 ^ s.logMem)).map fun y ↦ β + dot (w.take 5)
-    ([sepMem, Verifier.gpow y, cnt.getD y 0] ++
+    ([sepMem, Iop.gpow y, cnt.getD y 0] ++
       [(colList prog s q (memCol 0)).getD y 0, (colList prog s q (memCol 1)).getD y 0])
 
 /-- The bytecode block's leaves: `β` plus the fingerprint of `(SEP_BYTECODE, gⁱ, count_i)` and
 of the instruction's sixteen slots. -/
 def bcTab (β : E) (w : List E) (cnt : List E) : List E :=
   (List.range (2 ^ prog.logSize)).map fun y ↦
-    β + (dot (w.take 3) [sepBytecode, Verifier.gpow y, cnt.getD y 0] +
+    β + (dot (w.take 3) [sepBytecode, Iop.gpow y, cnt.getD y 0] +
       ((List.range 16).map fun k ↦
         w.getD k 0 * ((bytecodeWords prog).map ofK).getD (y + 2 ^ prog.logSize * k) 0).sum)
 
@@ -218,7 +218,7 @@ theorem multilinearEval_memTab (β : E) (w : List E) (hw : 5 ≤ w.length) (cnt 
         [multilinearEval (colList prog s q (memCol 0)) z,
           multilinearEval (colList prog s q (memCol 1)) z]) := by
   have h := multilinearEval_fingerprint s.logMem β w
-    [fun _ ↦ sepMem, Verifier.gpow, fun y ↦ cnt.getD y 0,
+    [fun _ ↦ sepMem, Iop.gpow, fun y ↦ cnt.getD y 0,
       fun y ↦ (colList prog s q (memCol 0)).getD y 0,
       fun y ↦ (colList prog s q (memCol 1)).getD y 0] (by simpa using hw) (fun _ ↦ 0) z hz
   have hm : ∀ i : Fin 3, (colList prog s q (memCol i)).length = 2 ^ s.logMem := fun i ↦
@@ -227,7 +227,7 @@ theorem multilinearEval_memTab (β : E) (w : List E) (hw : 5 ≤ w.length) (cnt 
     sum_const_zero, add_zero, sum_const_eqEval s.logMem _ z hz,
     sum_getD_eqEval s.logMem _ hcnt z hz, sum_getD_eqEval s.logMem _ (hm 0) z hz,
     sum_getD_eqEval s.logMem _ (hm 1) z hz] at h
-  rw [show ∑ y ∈ range (2 ^ s.logMem), Verifier.gpow y * eqEval (boolPoint s.logMem y) z =
+  rw [show ∑ y ∈ range (2 ^ s.logMem), Iop.gpow y * eqEval (boolPoint s.logMem y) z =
     indexMle z by rw [indexMle_eq, hz]] at h
   exact h
 
@@ -260,13 +260,13 @@ theorem multilinearEval_bcTab (β : E) (w : List E) (hw : 3 ≤ w.length)
       β + (dot (w.take 3) [sepBytecode, indexMle z, multilinearEval cnt z] +
         bcShare prog w z) := by
   have h := multilinearEval_fingerprint prog.logSize β w
-    [fun _ ↦ sepBytecode, Verifier.gpow, fun y ↦ cnt.getD y 0] (by simpa using hw)
+    [fun _ ↦ sepBytecode, Iop.gpow, fun y ↦ cnt.getD y 0] (by simpa using hw)
     (fun y ↦ ((List.range 16).map fun k ↦
         w.getD k 0 * ((bytecodeWords prog).map ofK).getD (y + 2 ^ prog.logSize * k) 0).sum) z hz
   simp only [List.length_cons, List.length_nil, List.map_cons, List.map_nil,
     sum_const_eqEval prog.logSize _ z hz, sum_getD_eqEval prog.logSize _ hcnt z hz,
     sum_bytecode_eqEval prog w z] at h
-  rw [show ∑ y ∈ range (2 ^ prog.logSize), Verifier.gpow y * eqEval (boolPoint prog.logSize y) z =
+  rw [show ∑ y ∈ range (2 ^ prog.logSize), Iop.gpow y * eqEval (boolPoint prog.logSize y) z =
     indexMle z by rw [indexMle_eq, hz]] at h
   rw [← add_assoc, ← h, bcTab]
   congr 1
@@ -332,7 +332,7 @@ theorem getD_bytecodeWords (i : Fin (2 ^ prog.logSize)) (k : ℕ) (hk : k < 16) 
   rfl
 
 /-- `ofK` of a power of the generator. -/
-theorem ofK_gpow (n : ℕ) : ofK (Parameters.addressOfIndex n) = Verifier.gpow n := by
+theorem ofK_gpow (n : ℕ) : ofK (Parameters.addressOfIndex n) = Iop.gpow n := by
   show algebraMap K E (g ^ n) = gen ^ n
   rw [map_pow]
   rfl
@@ -358,8 +358,8 @@ theorem memTab_getD (β : E) (w : List E) (hw : w.length = 16) (cnt : List E)
     List.getD_cons_succ, List.cons_append, List.nil_append]
   rw [hc, getD_colList_mem prog s q 0 x, getD_colList_mem prog s q 1 x]
   simp only [ofK_gpow, sepMem, Fin.isValue, Array.getElem?_append, List.getElem?_toArray]
-  simp [gen, Verifier.gpow]
-  simp only [ofK_gpow, Verifier.gpow, gen]
+  simp [gen, Iop.gpow]
+  simp only [ofK_gpow, Iop.gpow, gen]
   ring
 
 /-- The thirteen entry coordinates of an instruction, listed. -/
@@ -393,23 +393,23 @@ theorem bcTab_getD (β : E) (w : List E) (hw : w.length = 16) (cnt : List E)
   simp only [entryList_eq, List.length_cons, List.length_nil, Array.size_append, List.size_toArray]
   simp only [sum_range_succ, sum_range_zero, zero_add, List.getD_cons_zero,
     List.getD_cons_succ, hc]
-  simp [instructionSlots, ofK_gpow, sepBytecode, Verifier.gpow, gen]
+  simp [instructionSlots, ofK_gpow, sepBytecode, Iop.gpow, gen]
   ring
 
 /-- The state block's leaf on the push side is the initial state's fingerprint. -/
 theorem stateTab_push (β : E) (w : List E) (hw : w.length = 16) :
-    stateTab β w (Verifier.gpow 0) = [fpV β w (tupleOf (Parameters.addressOfIndex 0) #[1, 1])] := by
+    stateTab β w (Iop.gpow 0) = [fpV β w (tupleOf (Parameters.addressOfIndex 0) #[1, 1])] := by
   rw [stateTab, fpV_tupleOf β w hw _ _ (by simp), dot_take_eq w _ 3 rfl (by omega)]
-  simp [sum_range_succ, sepState, Verifier.gpow, Parameters.addressOfIndex]
+  simp [sum_range_succ, sepState, Iop.gpow, Parameters.addressOfIndex]
   ring
 
 /-- The state block's leaf on the pull side is the final state's fingerprint. -/
 theorem stateTab_pull (β : E) (w : List E) (hw : w.length = 16) :
-    stateTab β w (Verifier.gpow (2 ^ prog.logSize - 1)) =
+    stateTab β w (Iop.gpow (2 ^ prog.logSize - 1)) =
       [fpV β w (tupleOf (Parameters.addressOfIndex 0) #[prog.pcFinal, 1])] := by
   rw [stateTab, fpV_tupleOf β w hw _ _ (by simp), dot_take_eq w _ 3 rfl (by omega)]
   simp [sum_range_succ, sepState, LeanIsaProgram.pcFinal, ofK_gpow]
-  simp [Verifier.gpow]
+  simp [Iop.gpow]
   ring
 
 /-- A list read entry by entry from a function of the indices. -/
@@ -430,7 +430,7 @@ theorem getD_onesList (n x : ℕ) (hx : x < 2 ^ n) : (onesList n).getD x 0 = ofK
 
 /-- **The push side's framework product** is the push boundary tuples' fingerprint product. -/
 theorem prod_framework_push (β : E) (w : List E) (hw : w.length = 16) :
-    (stateTab β w (Verifier.gpow 0)).prod * (memTab prog s q β w (onesList s.logMem)).prod *
+    (stateTab β w (Iop.gpow 0)).prod * (memTab prog s q β w (onesList s.logMem)).prod *
         (bcTab prog β w (onesList prog.logSize)).prod =
       (((inst prog s).boundaryTuples q .push).map (fpV β w)).prod := by
   rw [boundaryTuples_push s q, stateTab_push β w hw]
@@ -444,7 +444,7 @@ theorem prod_framework_push (β : E) (w : List E) (hw : w.length = 16) :
 
 /-- **The pull side's framework product** is the pull boundary tuples' fingerprint product. -/
 theorem prod_framework_pull (β : E) (w : List E) (hw : w.length = 16) :
-    (stateTab β w (Verifier.gpow (2 ^ prog.logSize - 1))).prod *
+    (stateTab β w (Iop.gpow (2 ^ prog.logSize - 1))).prod *
         (memTab prog s q β w (colList prog s q (memCol 2))).prod *
         (bcTab prog β w (colList prog s q bfcntCol)).prod =
       (((inst prog s).boundaryTuples q .pull).map (fpV β w)).prod := by

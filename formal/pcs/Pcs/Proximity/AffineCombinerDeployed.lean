@@ -29,7 +29,7 @@ final degree `d = 2^κ - 1 + k` and threshold `A = Aend - (k - j)` (`roundN`, `r
 `budget · q`, a probability of `budget / q`.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Finset
 
@@ -170,4 +170,4 @@ theorem foldRoundOK_sound {κ R k Aend j m D B budget : ℕ}
 
 end
 
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner

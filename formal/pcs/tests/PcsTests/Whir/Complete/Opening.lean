@@ -12,12 +12,11 @@ import Pcs.Whir.Complete.OpeningProof
   multilinear extension against their sums.
 -/
 
-namespace LeanVMTests.Protocol.Whir.Complete.Opening
+namespace PcsTests.Whir.Complete.Opening
 
-open LeanVM.Prover (Script)
+open Iop.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-  LeanVM.Protocol.Compile LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete
+open LeanVM.Parameters Pcs.Parameters Iop Pcs.Verifier Iop.EndToEnd Iop.Whir.Complete Pcs.Whir.Complete
 
 /-! ## Statement locks -/
 
@@ -34,7 +33,7 @@ example : OpeningComplete → ∀ {μ R : ℕ}, Whir.Admissible μ R → ∀ (q 
 
 example : OpeningComplete := openingComplete
 
-/-- info: 'LeanVM.Protocol.Whir.Complete.openingComplete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Pcs.Whir.Complete.openingComplete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms openingComplete
 
 /-- The stack's commitment is opened at level `0` with the shape `commitStack` announces. -/
@@ -96,4 +95,4 @@ def tbl (seed n : ℕ) : List E :=
     decide ((foldAll t r).getD x 0 =
       ((List.range 4).map fun j ↦ eqEval (boolPoint 2 j) r * t.getD (j + 4 * x) 0).sum)
 
-end LeanVMTests.Protocol.Whir.Complete.Opening
+end PcsTests.Whir.Complete.Opening

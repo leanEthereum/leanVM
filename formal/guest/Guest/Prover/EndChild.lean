@@ -11,6 +11,8 @@ public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 -- Guest/Prover/EndChild.lean
+open Snark
+
 section
 
 @[expose] public section

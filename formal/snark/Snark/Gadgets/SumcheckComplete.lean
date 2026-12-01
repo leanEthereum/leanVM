@@ -19,7 +19,7 @@ public import Snark.FiatShamir.Compile.Prover
 /-!
 # Honest sumcheck rounds on the wire
 
-The verifier program's `sumcheck claim count modes` (`LeanVM.Protocol.Verifier.sumcheck`,
+The verifier program's `sumcheck claim count modes` (`Iop.sumcheck`,
 `crates/verifier/src/transcript.rs`) reads,
 per round, a polynomial of `count` coefficients with one coefficient left out: in plain mode
 (`none`) the linear one, in equality mode (`some r`) the constant one, which it derives from the
@@ -43,12 +43,12 @@ Nothing here is specific to a phase: the bus's GKR layers (equality mode), the t
 and the Keccak reduction's sumchecks all instantiate it.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Complete
+namespace Snark.EndToEnd.Complete
 
-open LeanVM.Prover (Script)
+open Iop.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.Whir.Complete Polynomial
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop
+open Iop.Whir.Complete Polynomial
 
 @[expose] public section
 
@@ -292,4 +292,4 @@ theorem follows_sumcheck (count : ℕ) (hcount : 2 ≤ count) (claimOf : List E 
     simpa using hf
 
 end
-end LeanVM.Protocol.EndToEnd.Complete
+end Snark.EndToEnd.Complete

@@ -37,10 +37,10 @@ recorded (`Rpm.runAdversaryThen`).
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace LeanVM
+namespace Snark
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Compile.Rom
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open Common (RandomPermutationOracles OracleQueryLog PermutationEdges queryPermutation
   loggedOracles lazyRandomPermutationOracles runWithRandomPermutation)
 
@@ -115,6 +115,6 @@ theorem logged_run {α : Type} (A : OracleComp RandomPermutationOracles α) :
     · simp [loggedOracles, loggedRandomPermutationOracles, lazyRandomPermutationOracles,
         permutationQueries_append_query, ih]
 
-end LeanVM
+end Snark
 
 end

@@ -28,7 +28,7 @@ any security of the challenge by `Typed.sample_escape`): the count of bad challe
 `Spec.sampleE` asks for.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Front
+namespace Snark.EndToEnd.Front
 
 open LeanVM.Parameters LeanVM.Protocol OracleComp OracleSpec
 open scoped NNReal ENNReal
@@ -125,4 +125,4 @@ theorem draw_escape_le
 end Draw
 
 end
-end LeanVM.Protocol.EndToEnd.Front
+end Snark.EndToEnd.Front

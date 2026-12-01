@@ -27,7 +27,7 @@ so they build beside the instance.
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Verifier Iop Snark
 open CompPoly CPoly
 
 @[expose] public section
@@ -230,7 +230,7 @@ def Coef.ev : Coef → E
   | .zero => 0
   | .one => 1
   | .gen => Verifier.gen
-  | .gpow e => Verifier.gpow e
+  | .gpow e => Iop.gpow e
   | .genPow e => Verifier.gen ^ e
   | .add a b => a.ev + b.ev
   | .mul a b => a.ev * b.ev
@@ -268,7 +268,7 @@ theorem Coef.ev_eq : ∀ c : Coef, c.ev = ofK c.evK
   | .zero => by simp [Coef.ev, Coef.evK]
   | .one => by simp [Coef.ev, Coef.evK]
   | .gen => rfl
-  | .gpow e => by simp [Coef.ev, Coef.evK, Verifier.gpow, gen_eq_ofK, ofK_pow]
+  | .gpow e => by simp [Coef.ev, Coef.evK, Iop.gpow, gen_eq_ofK, ofK_pow]
   | .genPow e => by simp [Coef.ev, Coef.evK, gen_eq_ofK, ofK_pow]
   | .add a b => by simp [Coef.ev, Coef.evK, Coef.ev_eq a, Coef.ev_eq b, ofK_add]
   | .mul a b => by simp [Coef.ev, Coef.evK, Coef.ev_eq a, Coef.ev_eq b, ofK_mul]

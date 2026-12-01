@@ -16,14 +16,16 @@ equal by induction and marked `@[csimp]`; the last round fails if a recursive de
 `LeanVM.Prover.prove.fast`, which is `prove` (`prove.fast_eq`, by `rfl`).
 -/
 
-open LeanVM.Parameters LeanVM.Prover.Fast
+open Iop.Prover Pcs.Prover Snark.Prover
+
+open LeanVM.Parameters Pcs.Parameters LeanVM.Prover.Fast
 
 fast_copy_modules Pcs.Statement.Prover Iop.Statement.Prover Snark.Statement.Prover
   Zkvm.Statement.Prover
 
 namespace LeanVM.Prover
 
-open LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier Iop LeanVM.Protocol.Compile
 
 /-- `addSlice`, copied. -/
 def addSlice.fast (off : ℕ) (vals : Array E) (s : E) : ℕ → Array E → Array E
@@ -59,20 +61,20 @@ def treeLayers.fast : ℕ → Array E → List (Array E)
   | succ n ih => simp only [treeLayers, treeLayers.fast, ih]
 
 /-- `foldRoundsA`, copied. -/
-def foldRoundsA.fast : ℕ → ℕ → Array E → Array E → Script (Array E × Array E)
+def _root_.Pcs.Prover.foldRoundsA.fast : ℕ → ℕ → Array E → Array E → Script (Array E × Array E)
   | 0, _, f, w => return (f, w)
   | n + 1, s, f, w => do
     let (f, w) ← foldRoundA f w s
-    foldRoundsA.fast n (s / 2) f w
+    Pcs.Prover.foldRoundsA.fast n (s / 2) f w
 
-@[csimp] theorem foldRoundsA.fast_eq : @foldRoundsA = @foldRoundsA.fast := by
+@[csimp] theorem _root_.Pcs.Prover.foldRoundsA.fast_eq : @foldRoundsA = @foldRoundsA.fast := by
   funext n s f w
   induction n generalizing s f w with
   | zero => rfl
   | succ n ih => simp only [foldRoundsA, foldRoundsA.fast, ih]
 
 /-- `levelsA`, copied. -/
-def levelsA.fast : ℕ → List Whir.Level → Array E → Array E → Script Unit
+def _root_.Pcs.Prover.levelsA.fast : ℕ → List Whir.Level → Array E → Array E → Script Unit
   | _, [], _, _ => return ()
   | mu, level :: rest, f, w => do
     let (p, w) ← foldRoundsA level.fold (2 ^ level.fold) f w
@@ -97,10 +99,10 @@ def levelsA.fast : ℕ → List Whir.Level → Array E → Array E → Script Un
       let queries ← sampleQueriesS depth level.queries level.queries
       let lam ← Script.sampleE
       let _ ← Script.queryS
-      levelsA.fast mu rest low
+      Pcs.Prover.levelsA.fast mu rest low
         (glueTablesA lam w [e, queryTableA mu queries (powers lam queries.length)])
 
-@[csimp] theorem levelsA.fast_eq : @levelsA = @levelsA.fast := by
+@[csimp] theorem _root_.Pcs.Prover.levelsA.fast_eq : @levelsA = @levelsA.fast := by
   funext mu levels f w
   induction levels generalizing mu f w with
   | nil => rfl
@@ -178,14 +180,14 @@ section Run
 variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
 
 /-- `searchM`, copied. -/
-def searchM.fast (bits : ℕ) (outsideK : Bool) (sp : Sponge) : ℕ → ℕ → m (Option E)
+def _root_.Snark.Prover.searchM.fast (bits : ℕ) (outsideK : Bool) (sp : Sponge) : ℕ → ℕ → m (Option E)
   | _, 0 => pure none
   | n, count + 1 => do
     let r ← absorbNonce F sp (nonceOf n)
     if powOk bits r.1 && nonceUsable outsideK (challengeOf r.2.state) then pure (some (nonceOf n))
-    else searchM.fast bits outsideK sp (n + 1) count
+    else Snark.Prover.searchM.fast bits outsideK sp (n + 1) count
 
-@[csimp] theorem searchM.fast_eq : @searchM = @searchM.fast := by
+@[csimp] theorem _root_.Snark.Prover.searchM.fast_eq : @searchM = @searchM.fast := by
   funext m _ F bits outsideK sp n count
   induction count generalizing n with
   | zero => rfl
@@ -200,46 +202,46 @@ fast_copy_modules Pcs.Statement.Prover Iop.Statement.Prover Snark.Statement.Prov
 
 namespace LeanVM.Prover
 
-open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop
 
 section Run
 
 variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
 
 /-- `runFrom`, copied. -/
-def runFrom.fast (fuel : ℕ) {α β : Type} :
-    VerifierProgram α → Option (Script β) → Sponge → List Tree →
+def _root_.Snark.Prover.runFrom.fast (fuel : ℕ) {α β : Type} :
+    VerifierProgram α → Option (Script β) → Sponge → List Snark.Prover.Tree →
       m (Option (List E × List (List Opening)))
   | .ret _, _, _, _ => pure (some ([], []))
   | .fail, _, _, _ => pure (some ([], []))
   | .read k, S, sp, cs => do
     let sp' ← absorb F sp (Script.msgOf S) dsObserve
-    let r ← runFrom.fast fuel (k (Script.msgOf S)) (Script.afterSend S) sp' cs
+    let r ← Snark.Prover.runFrom.fast fuel (k (Script.msgOf S)) (Script.afterSend S) sp' cs
     pure (r.map fun t ↦ (Script.msgOf S :: t.1, t.2))
   | .sample k, S, sp, cs => do
     let r ← squeeze F sp
-    runFrom.fast fuel (k r.1) (Script.afterSample r.1 S) r.2 cs
+    Snark.Prover.runFrom.fast fuel (k r.1) (Script.afterSample r.1 S) r.2 cs
   | .grind bits k, S, sp, cs => do
     match ← findNonceM F bits (Script.outsideKOf S) sp fuel with
     | none => pure none
     | some n => do
       let r ← absorbNonce F sp n
-      let t ← runFrom.fast fuel k (Script.afterGrind S) r.2 cs
+      let t ← Snark.Prover.runFrom.fast fuel k (Script.afterGrind S) r.2 cs
       pure (t.map fun t ↦ (n :: t.1, t.2))
   | .commit ht _ k, S, sp, cs => do
     let tree ← buildTreeM F ht (Script.wordOf S)
     let sp0 ← absorb F sp (digestHalves tree.root).1 dsObserve
     let sp1 ← absorb F sp0 (digestHalves tree.root).2 dsObserve
-    let r ← runFrom.fast fuel k (Script.afterCommit S) sp1 (cs ++ [tree])
+    let r ← Snark.Prover.runFrom.fast fuel k (Script.afterCommit S) sp1 (cs ++ [tree])
     pure (r.map fun t ↦ ((digestHalves tree.root).1 :: (digestHalves tree.root).2 :: t.1, t.2))
   | .query i ps k, S, sp, cs => match cs[i]? with
     | none => pure (some ([], []))
     | some tree => do
       let rows := ps.map fun q ↦ tree.word (q % 2 ^ tree.height)
-      let r ← runFrom.fast fuel (k rows) (Script.afterQuery rows S) sp cs
+      let r ← Snark.Prover.runFrom.fast fuel (k rows) (Script.afterQuery rows S) sp cs
       pure (r.map fun t ↦ (t.1, ps.map tree.opening :: t.2))
 
-@[csimp] theorem runFrom.fast_eq : @runFrom = @runFrom.fast := by
+@[csimp] theorem _root_.Snark.Prover.runFrom.fast_eq : @runFrom = @runFrom.fast := by
   funext m _ F fuel α β P S sp cs
   induction P generalizing S sp cs with
   | ret => rfl

@@ -54,12 +54,12 @@ agreement-set extractor over every near-tuple decoder.
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Sound LeanVM.Protocol.Whir.Params
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Snark
+open LeanVM.Protocol.Compile Iop _root_.Pcs LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+open LeanVM.Protocol.EndToEnd.Front Pcs.Whir.Sound LeanVM.Protocol.Whir.Params Pcs.Whir.Params
 open LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.EndToEnd (laneBits)
-open LeanVM.Protocol.EndToEnd.Sound (tupleStack)
+open Pcs.EndToEnd (laneBits)
+open Pcs.EndToEnd.Sound (tupleStack)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -68,7 +68,7 @@ open scoped ENNReal
 /-- **leanVM's polynomial IOP made a SNARK's**: the announced layout and rate, leanVM's reduction
 on the layout's stack, the stacks satisfying the leanISA relation at sizes of the announced
 layout, decoded by their halting run. -/
-noncomputable abbrev leanVmPiop : Compiler.SnarkPiop where
+noncomputable abbrev leanVmPiop : Snark.SnarkPiop where
   Statement := ProgramAndInput
   Witness x := Execution x.1
   Relation x t := ValidExecution x.1 x.2 t ∧ WithinLimits t
@@ -87,11 +87,11 @@ noncomputable abbrev leanVmPiop : Compiler.SnarkPiop where
 
 /-- **Stacked WHIR with the descent extractor** over the near-tuple decoder `D`, at level 0's
 deployed threshold and list bound. -/
-noncomputable abbrev leanVmPcs (D : NearDecoder) : Compiler.PolyCommitment :=
+noncomputable abbrev leanVmPcs (D : NearDecoder) : Iop.PolyCommitment :=
   Pcs.stackedWhir thr0Of listMax₀ (descentExt D)
 
 /-- **Stacked WHIR's cut** before its final query, over `D`. -/
-noncomputable abbrev leanVmCut (D : NearDecoder) : Compiler.OpeningCut (leanVmPcs D) :=
+noncomputable abbrev leanVmCut (D : NearDecoder) : Iop.OpeningCut (leanVmPcs D) :=
   Pcs.stackedWhirCut thr0Of listMax₀ D
 
 /-- The scheme is sound. -/
@@ -106,7 +106,7 @@ theorem leanVmPiop_sound (D : NearDecoder) : leanVmPiop.Sound (leanVmPcs D) εms
     exact hg.2.2
   commits_nil h := by
     obtain ⟨s, -, rfl⟩ := EndToEnd.Sound.good_of_readSizes h
-    exact Compile.Rom.commits_map_read _
+    exact Snark.Rom.commits_map_read _
   reduction {x l a} h := by
     obtain ⟨s, ⟨hlay, hs, hadm⟩, -⟩ := EndToEnd.Sound.good_of_readSizes h
     obtain ⟨layout, ρ⟩ := a
@@ -129,7 +129,7 @@ theorem leanVmPiop_sound (D : NearDecoder) : leanVmPiop.Sound (leanVmPcs D) εms
 theorem leanVmPiop_program (D : NearDecoder) (x : ProgramAndInput) :
     leanVmPiop.program (leanVmPcs D) x =
       leanVmVerifierProgram (bytecodeWords x.1) (publicInputDigest x.2) := by
-  rw [Compiler.SnarkPiop.program_eq_bind, leanVmProgram_eq,
+  rw [Snark.SnarkPiop.program_eq_bind, leanVmProgram_eq,
     EndToEnd.Sound.verifyExecutionClaims_eq, VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
   refine congrArg (VerifierProgram.bind _) (funext fun a ↦ ?_)
   obtain ⟨layout, ρ⟩ := a
@@ -140,7 +140,7 @@ theorem leanVmPiop_program (D : NearDecoder) (x : ProgramAndInput) :
 /-- **The program's resources**: leanVM's verifier program's, its proofs of work of at most `27`
 bits. -/
 theorem leanVmPiop_resources (D : NearDecoder) (x : ProgramAndInput) :
-    Compiler.Resources (leanVmPiop.program (leanVmPcs D) x) costHeight leanVmCost 64 := by
+    Snark.Resources (leanVmPiop.program (leanVmPcs D) x) costHeight leanVmCost 64 := by
   rw [leanVmPiop_program]
   have h := Prover.resources_leanVmProgram x.1 (publicInputDigest x.2)
   exact ⟨h.cost, h.widths, h.grindThenSample, fun h' b k hg ↦ (h.grindBits h' b k hg).trans
@@ -185,10 +185,10 @@ theorem replayU_bind_ret (F : KeccakState → Option KeccakState) {α β : Type}
 then the cut opening. -/
 theorem veBodyCut_eq (D : NearDecoder) (pd : Digest256) (layout : Verifier.Layout) (ρ : ℕ) :
     EndToEnd.Sound.veBodyCut computedBytecodeValue pd layout ρ =
-      (Compiler.openingClaims (leanVmPcs D)
+      (Snark.openingClaims (leanVmPcs D)
         (EndToEnd.Sound.leanVmReduction EndToEnd.Sound.moves_computedBytecodeValue layout pd)
         layout.stackLog ρ).bind fun claims ↦ verifyStackedOpeningCut layout.stackLog ρ claims := by
-  simp only [EndToEnd.Sound.veBodyCut, Compiler.openingClaims, Pcs.stackedWhir,
+  simp only [EndToEnd.Sound.veBodyCut, Snark.openingClaims, Pcs.stackedWhir,
     ← Pcs.readOod_eq_oodSample, EndToEnd.Sound.leanVmReduction, EndToEnd.Sound.leanVmReduce,
     VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc,
     VerifierProgram.ret_bind]
@@ -197,7 +197,7 @@ theorem veBodyCut_eq (D : NearDecoder) (pd : Digest256) (layout : Verifier.Layou
 theorem leanVmProgramCut_eq (D : NearDecoder) (x : ProgramAndInput) :
     EndToEnd.Sound.leanVmProgramCut (bytecodeWords x.1) (publicInputDigest x.2) =
       (leanVmPiop.cut (leanVmCut D) x).bind fun r ↦ .ret (true, r.1) := by
-  rw [Compiler.SnarkPiop.cut_eq]
+  rw [Snark.SnarkPiop.cut_eq]
   simp only [EndToEnd.Sound.leanVmProgramCut, EndToEnd.Sound.verifyExecutionClaimsCut,
     veBodyCut_eq D, verifyStackedOpeningCut_eq_K, VerifierProgram.bind_assoc,
     VerifierProgram.ret_bind]
@@ -228,11 +228,11 @@ theorem leanVmCut_extract_bind (D : NearDecoder) (x : ProgramAndInput)
 theorem cutExtractOn_eq_extractAS (D : NearDecoder) (prog : LeanIsaProgram) (input : PublicInput)
     (H : Bytes → Option Digest256) (keys : List Bytes) (F : KeccakState → Option KeccakState)
     (proof : Proof) :
-    Compiler.cutExtractOn leanVmSeeding (leanVmPiop.cut (leanVmCut D))
+    Snark.cutExtractOn leanVmSeeding (leanVmPiop.cut (leanVmCut D))
         (fun x d words ↦ ((leanVmCut D).extract (leanVmPiop.stackLog x d.1) (leanVmPiop.rate x d.1)
           d.2 words).bind (leanVmPiop.decode x d.1)) (prog, input) H keys F proof =
       EndToEnd.Sound.extractAS D prog input H keys F proof := by
-  unfold Compiler.cutExtractOn EndToEnd.Sound.extractAS
+  unfold Snark.cutExtractOn EndToEnd.Sound.extractAS
   rw [EndToEnd.Sound.leanVmSeed_run_option]
   refine congrArg (Option.bind _) (funext fun seed ↦ ?_)
   have hr : replayU F (EndToEnd.Sound.leanVmProgramCut (bytecodeWords prog)
@@ -256,7 +256,7 @@ theorem leanVmPiop_extractor (D : NearDecoder) (prog : LeanIsaProgram) (input : 
 /-! ## The experiment -/
 
 /-- The argument's verifier is leanVM's, wherever the program is. -/
-theorem leanVmPiop_verifier {C : Compiler.PolyCommitment}
+theorem leanVmPiop_verifier {C : Iop.PolyCommitment}
     (hprog : ∀ x, leanVmPiop.program C x =
       leanVmVerifierProgram (bytecodeWords x.1) (publicInputDigest x.2))
     {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) (x : ProgramAndInput)
@@ -269,7 +269,7 @@ theorem leanVmPiop_verifier {C : Compiler.PolyCommitment}
   rfl
 
 /-- The same, on the argument's statements. -/
-theorem argument_verifier {C : Compiler.PolyCommitment}
+theorem argument_verifier {C : Iop.PolyCommitment}
     (hprog : ∀ x, leanVmPiop.program C x =
       leanVmVerifierProgram (bytecodeWords x.1) (publicInputDigest x.2))
     {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
@@ -278,8 +278,8 @@ theorem argument_verifier {C : Compiler.PolyCommitment}
   leanVmPiop_verifier hprog π x proof
 
 /-- An outcome of the argument's experiment as one of the statement's. -/
-def toExperimentOutcome (C : Compiler.PolyCommitment)
-    (o : Compiler.Outcome (leanVmPiop.argument C).Statement) : ExperimentOutcome :=
+def toExperimentOutcome (C : Iop.PolyCommitment)
+    (o : Snark.Outcome (leanVmPiop.argument C).Statement) : ExperimentOutcome :=
   ⟨o.statement.1, o.statement.2, o.proof, o.accepted, o.transcript⟩
 
 /-- The lazy permutation's run of a mapped game is the mapped run. -/
@@ -290,13 +290,13 @@ theorem runWithRandomPermutation_map {α β : Type} (f : α → β)
     Functor.map_map]
 
 /-- **The statement's experiment is the argument's**, wherever the program is leanVM's. -/
-theorem knowledgeSoundnessExperiment_eq {C : Compiler.PolyCommitment}
+theorem knowledgeSoundnessExperiment_eq {C : Iop.PolyCommitment}
     (hprog : ∀ x, leanVmPiop.program C x =
       leanVmVerifierProgram (bytecodeWords x.1) (publicInputDigest x.2))
     (adversary : RandomPermutationAdversary) :
     knowledgeSoundnessExperiment adversary =
       toExperimentOutcome C <$> (leanVmPiop.argument C).knowledgeExperiment adversary := by
-  unfold knowledgeSoundnessExperiment Compiler.Argument.knowledgeExperiment
+  unfold knowledgeSoundnessExperiment Snark.Argument.knowledgeExperiment
   rw [runWithRandomPermutation_map]
   refine congrArg _ ?_
   simp only [map_bind, map_pure, argument_verifier hprog, toExperimentOutcome]
@@ -305,10 +305,10 @@ theorem knowledgeSoundnessExperiment_eq {C : Compiler.PolyCommitment}
 /-- **Knowledge soundness of the argument gives the statement's**: for an extractor whose
 witnesses another returns, and a bound within the statement's up to `2^128` queries (past them
 the statement's bound exceeds one). -/
-theorem knowledgeSoundness_of_argument {C : Compiler.PolyCommitment}
+theorem knowledgeSoundness_of_argument {C : Iop.PolyCommitment}
     (hprog : ∀ x, leanVmPiop.program C x =
       leanVmVerifierProgram (bytecodeWords x.1) (publicInputDigest x.2))
-    {E : Compiler.StraightLineExtractor ProgramAndInput fun x ↦ Execution x.1}
+    {E : Snark.StraightLineExtractor ProgramAndInput fun x ↦ Execution x.1}
     {E' : LeanVM.StraightLineExtractor} {bound : ℕ → ℝ≥0∞}
     (h : (leanVmPiop.argument C).KnowledgeSound leanVmPiop.Relation E bound)
     (hE : ∀ x T proof t, E x T proof = some t → E' x.1 x.2 T proof = some t)
@@ -326,24 +326,24 @@ theorem knowledgeSoundness_of_argument {C : Compiler.PolyCommitment}
 /-! ## The numbers -/
 
 /-- The verifier's calls at leanVM's cost are its queries. -/
-theorem fsVerifierCalls_leanVmCost : Compiler.fsVerifierCalls leanVmCost = verifierQueries := by
+theorem fsVerifierCalls_leanVmCost : Snark.fsVerifierCalls leanVmCost = verifierQueries := by
   have hc : leanVmCost = 54825 := by decide
-  rw [Compiler.fsVerifierCalls, hc]
+  rw [Snark.fsVerifierCalls, hc]
   rfl
 
 /-- **The generic error at leanVM's parameters** is the agreement-set extractor's random-oracle
 error and the transfer's. -/
 theorem fsKnowledgeError_leanVm (Q : ℕ) :
-    Compiler.fsKnowledgeError εmsg ((2 : ℝ≥0∞)⁻¹ ^ 127) leanVmCost Q =
+    Snark.fsKnowledgeError εmsg ((2 : ℝ≥0∞)⁻¹ ^ 127) leanVmCost Q =
       soundnessErrorAS Q + rpmError (Q + verifierPermCalls) := by
-  rw [Compiler.fsKnowledgeError, fsVerifierCalls_leanVmCost]
+  rw [Snark.fsKnowledgeError, fsVerifierCalls_leanVmCost]
   rfl
 
 /-! ## Knowledge soundness -/
 
 /-- **The generic theorem gives leanVM's knowledge soundness** for the agreement-set extractor over
 every near-tuple decoder. -/
-theorem knowledgeSoundnessAS_of_generic (h : Compiler.GenericKnowledgeSound) (D : NearDecoder) :
+theorem knowledgeSoundnessAS_of_generic (h : Snark.GenericKnowledgeSound) (D : NearDecoder) :
     KnowledgeSoundness (transcriptExtractorAS D) :=
   knowledgeSoundness_of_argument (leanVmPiop_program D)
     (h (leanVmPcs D) (leanVmCut D) leanVmPiop εmsg ((2 : ℝ≥0∞)⁻¹ ^ 127) costHeight leanVmCost

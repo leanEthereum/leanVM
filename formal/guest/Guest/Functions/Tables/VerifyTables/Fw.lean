@@ -25,7 +25,7 @@ pull side reloads the index values and the memory values from where the push sid
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.Verifier Iop
 
 @[expose] public section
 

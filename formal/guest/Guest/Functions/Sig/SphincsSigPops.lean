@@ -30,7 +30,8 @@ namespace LeanVM.Guest.Functions.Sig
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (eOfNat kToNat)
+open LeanVM.Protocol.Verifier (eOfNat)
+open Iop (kToNat)
 open HashSig HashSig.OverPermutation
 
 @[expose] public section
@@ -50,7 +51,7 @@ theorem spCell128_eq (v : BitVec 128) : Hints.cell128 v = cellOf128 v := by
   rw [Hints.cell128, bytesLE_cellVal, spCellOfBytes_cellBytes]
 
 theorem spCount_eq {n : Nat} (_h : n < 2 ^ 64) : Hints.count n = ofK (addressOfIndex n) := by
-  rw [Hints.count, LeanVM.Protocol.Verifier.gpow, gen_pow_eq_ofK]
+  rw [Hints.count, Iop.gpow, gen_pow_eq_ofK]
 
 /-! ## The digest -/
 

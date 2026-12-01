@@ -27,7 +27,7 @@ It depends on Mathlib and one Mathlib-only ArkLib file, so that the affine-combi
 real and interleaved forms are in `Pcs.Proximity.Johnson`.
 -/
 
-namespace LeanVM.Protocol.Whir
+namespace Pcs.Whir
 
 open Finset
 
@@ -56,4 +56,4 @@ theorem card_le_jl (L : Finset β) (T : β → Finset ι) (a r : ℕ)
 end SetSystem
 
 end
-end LeanVM.Protocol.Whir
+end Pcs.Whir

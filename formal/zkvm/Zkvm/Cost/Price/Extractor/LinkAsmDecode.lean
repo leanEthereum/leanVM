@@ -37,11 +37,11 @@ theorem dec_atoms : field = 18 ∧ ctor 0 = 13 ∧ ctor 3 = 49 ∧ ctor 4 = 61 �
 
 /-- `bitLength n`, `n < 2^64`. -/
 theorem bitLength_le {n : ℕ} (hn : n < 2 ^ 64) :
-    LeanVM.Protocol.Verifier.bitLength.c0.price n ≤ 12000 := by
+    Ram.Auto.Iop.bitLength.c0.price n ≤ 12000 := by
   have := op_eq0_le_word hn
   have := log2Rec_le 64 n le_rfl hn
   have := op_le_word (o := .add) ((Nat.log2_le_self n).trans_lt hn) (b := 1) (by decide)
-  rw [LeanVM.Protocol.Verifier.bitLength.c0.price_eq]
+  rw [Ram.Auto.Iop.bitLength.c0.price_eq]
   split <;> kit_omega [dec_atoms]
 
 /-- `grindingBits n`, `n < 2^64`. -/
@@ -66,25 +66,25 @@ theorem grindingBits_le {n : ℕ} (hn : n < 2 ^ 64) :
     simp only [h1, ↓reduceIte]
     kit_omega [dec_atoms]
 
-open LeanVM.Protocol.EndToEnd.Sound in
+open _root_.LeanVM.Protocol.EndToEnd.Sound LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound in
 /-- A grind's skeleton. -/
 theorem skGrind_le {b : ℕ} (hb : b < 2 ^ 64) : skGrind.c0.price b ≤ 140 := by
   have := op_eq0_le_word hb
   rw [skGrind.c0.price_eq]
   split <;> kit_omega [dec_atoms]
 
-open LeanVM.Protocol.EndToEnd.Sound in
+open _root_.LeanVM.Protocol.EndToEnd.Sound LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound in
 theorem skGrind_length (b : ℕ) : (skGrind b).length ≤ 1 := by
   unfold skGrind; split <;> simp
 
-open LeanVM.Protocol.EndToEnd.Sound in
+open _root_.LeanVM.Protocol.EndToEnd.Sound LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound in
 theorem skRound_length (c : ℕ) (e : Bool) : (skRound c e).length ≤ c + 2 := by
   have := skGrind_length (LeanVM.Protocol.Compile.grindingBits (c - 1))
   have := skGrind_length (LeanVM.Protocol.Compile.grindingBits (c - 1 + 1))
   cases e <;> simp only [skRound, List.length_append, List.length_cons, List.length_replicate] <;>
     omega
 
-open LeanVM.Protocol.EndToEnd.Sound in
+open _root_.LeanVM.Protocol.EndToEnd.Sound LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound in
 theorem skSum_length (c : ℕ) : ∀ eqs : List Bool, (skSum c eqs).length ≤ eqs.length * (c + 3)
   | [] => by simp [skSum]
   | e :: eqs => by
@@ -95,7 +95,7 @@ theorem skSum_length (c : ℕ) : ∀ eqs : List Bool, (skSum c eqs).length ≤ e
     rw [Nat.succ_mul]
     omega
 
-open LeanVM.Protocol.EndToEnd.Sound in
+open _root_.LeanVM.Protocol.EndToEnd.Sound LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound in
 /-- A sumcheck round's skeleton, `c ≤ 5` coefficients. -/
 theorem skRound_le {c : ℕ} (hc : c ≤ 5) (e : Bool) : skRound.c0.price c e ≤ 17000 := by
   have := grindingBits_le (n := c - 1) (by omega)
@@ -116,7 +116,7 @@ theorem skRound_le {c : ℕ} (hc : c ≤ 5) (e : Bool) : skRound.c0.price c e �
   cases e <;> simp only [Closed.append_eq, List.length_cons, List.length_replicate] <;>
     kit_omega [dec_atoms]
 
-open LeanVM.Protocol.EndToEnd.Sound in
+open _root_.LeanVM.Protocol.EndToEnd.Sound LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound in
 /-- A sumcheck's skeleton, `c ≤ 5` coefficients a round. -/
 theorem skSum_le {c : ℕ} (hc : c ≤ 5) (eqs : List Bool) :
     skSum.c0.price c eqs ≤ 27000 * eqs.length + 1000 := by
@@ -382,7 +382,7 @@ theorem zipWith_le_mem {α β γ : Type} (f : α → β → γ) (pf : α → β 
 
 section Leaves
 
-open LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Verifier LeanVM.Parameters
+open _root_.LeanVM.Protocol.EndToEnd.Sound LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound _root_.LeanVM.Protocol.Verifier LeanVM.Ram.Auto.LeanVM.Protocol.Verifier LeanVM.Ram.Auto.Pcs.Verifier _root_.Pcs.Verifier LeanVM.Parameters LeanVM.Ram.Auto.Pcs.Parameters _root_.Pcs.Parameters
 
 /-- The simp set turning appends' and replicas' prices and lengths into arithmetic. -/
 macro "len_simp" : tactic => `(tactic| simp only [Closed.append_eq, List.length_append,
@@ -880,8 +880,8 @@ theorem skGkrLayers_le : ∀ (n L : ℕ), L + n ≤ 64 →
       show n < n + 2 by omega, ↓reduceIte]
     split <;> kit_omega [dec_atoms]
 
-theorem log2Ceil_le_pow {v k : ℕ} (h : v ≤ 2 ^ k) : LeanVM.Protocol.Verifier.log2Ceil v ≤ k := by
-  unfold LeanVM.Protocol.Verifier.log2Ceil LeanVM.Protocol.Verifier.bitLength
+theorem log2Ceil_le_pow {v k : ℕ} (h : v ≤ 2 ^ k) : Iop.log2Ceil v ≤ k := by
+  unfold Iop.log2Ceil Iop.bitLength
   split
   · exact Nat.zero_le _
   · rename_i hv
@@ -1217,7 +1217,7 @@ end Leaves
 /-- The shapes the sizes' check admits: a stack of `2^16` to `2^30`, a rate exponent of `1` to
 `4`, a memory, a program and six tables of at most `2^30`. -/
 structure LayOK (lay : LeanVM.Extraction.Fast.LayoutLite) (ρ : ℕ) : Prop where
-  adm : LeanVM.Parameters.Whir.Admissible lay.stackLog ρ
+  adm : Pcs.Parameters.Whir.Admissible lay.stackLog ρ
   mem : lay.logMemory ≤ 30
   code : lay.logBytecode ≤ 30
   len : lay.tableLogHeights.length = 6
@@ -1261,7 +1261,7 @@ theorem layOK_of_decSizesL {bc : List LeanVM.Parameters.K}
 
 section Body
 
-open LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Verifier LeanVM.Parameters
+open _root_.LeanVM.Protocol.EndToEnd.Sound LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound _root_.LeanVM.Protocol.Verifier LeanVM.Ram.Auto.LeanVM.Protocol.Verifier _root_.Pcs.Verifier LeanVM.Parameters _root_.Pcs.Parameters
 open LeanVM.Extraction.AgreementSet LeanVM.Extraction.Fast
 
 /-- The body's skeleton's parts' prices and lengths, on an admitted shape. -/
@@ -1523,7 +1523,7 @@ theorem decLevelsP_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (A : ℕ) (levels : 
     have hb := optionBind_le (decRoundsP l.fold (h.take (skFoldRounds l.fold).length))
       (fun rounds ↦ (((h.drop (skFoldRounds l.fold).length).take
         (2 ^ (logN - (A + l.fold)) + l.fold)).mapM (fun p : EvP ↦ p.1)).map
-          (LeanVM.Protocol.Whir.Sound.WhirTrace.final rounds))
+          (Pcs.Whir.Sound.WhirTrace.final rounds))
       (fun rounds ↦ decLevelsP.c0.lam0.price l logN A h rounds + capture 4) (c := 300000)
       fun rounds ↦ by
         have := op_le_word (o := .add) (a := A) (b := l.fold) (by omega) (by omega)
@@ -1539,7 +1539,7 @@ theorem decLevelsP_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (A : ℕ) (levels : 
           (loop_mono (n' := 40) (by omega) le_rfl)
         have := readScalars_le ((h.drop (skFoldRounds l.fold).length).take
           (2 ^ (logN - (A + l.fold)) + l.fold)) (k := 40) (by simp; omega)
-        have := optionMap_le (LeanVM.Protocol.Whir.Sound.WhirTrace.final rounds)
+        have := optionMap_le (Pcs.Whir.Sound.WhirTrace.final rounds)
           (fun folded ↦ decLevelsP.c0.lam0.lam0.price rounds folded + capture 1) (c := 100)
           (((h.drop (skFoldRounds l.fold).length).take
             (2 ^ (logN - (A + l.fold)) + l.fold)).mapM (fun p : EvP ↦ p.1))
@@ -1606,7 +1606,7 @@ theorem decLevelsP_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (A : ℕ) (levels : 
       cases hi with
       | none => simp only []; kit_omega [dec_atoms]
       | some high =>
-        have := optionMap_le (fun tr ↦ LeanVM.Protocol.Whir.Sound.WhirTrace.mid rounds high tr)
+        have := optionMap_le (fun tr ↦ Pcs.Whir.Sound.WhirTrace.mid rounds high tr)
           (fun tr ↦ decLevelsP.c0.lam1.price high rounds tr + capture 2) (c := 200)
           (decLevelsP logN (A + l.fold) (n :: rest)
             (((h.drop (skFoldRounds l.fold).length).drop
@@ -1647,7 +1647,7 @@ end Body
 
 section Layout
 
-open LeanVM.Protocol.Verifier
+open _root_.LeanVM.Protocol.Verifier LeanVM.Ram.Auto.LeanVM.Protocol.Verifier _root_.Iop LeanVM.Ram.Auto.Iop
 open LeanVM.Extraction.Fast (keccakSlot_lt columnKappas_facts)
 
 /-- A column's `q_keccak` slot. -/
@@ -1857,7 +1857,7 @@ theorem placementsOf_le {kappas : List ℕ} (hl : kappas.length = 158)
       (fun o ho ↦ (hfst o ho).trans (by omega))
     kit_omega [dec_atoms]
   rw [List.length_zipIdx, hl] at hm2
-  have := op_lt_le_word (a := snd) (b := LeanVM.Parameters.Whir.minLogStack) (by decide)
+  have := op_lt_le_word (a := snd) (b := Pcs.Parameters.Whir.minLogStack) (by decide)
   simp only [hl, loop_eq] at *
   split <;> kit_omega [dec_atoms]
 
@@ -2008,14 +2008,14 @@ theorem sizesOfL_le {bc : List LeanVM.Parameters.K} {ann : List LeanVM.Parameter
   have hb := optionBind_le (LeanVM.Extraction.Fast.buildLayoutLite bc
       (kToNat ((ann.headD 0).limb 0))
       (((ann.drop 1).take tables.length).map fun value ↦ kToNat (value.limb 0)))
-    (fun layout ↦ if LeanVM.Parameters.Whir.minLogStack ≤ layout.stackLog ∧
-        layout.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack then
+    (fun layout ↦ if Pcs.Parameters.Whir.minLogStack ≤ layout.stackLog ∧
+        layout.stackLog ≤ Pcs.Parameters.Whir.maxLogStack then
       some (layout, kToNat ((ann.getLastD 0).limb 0)) else none)
     (fun layout ↦ LeanVM.Extraction.AgreementSet.sizesOfL.c0.lam2.price (kToNat ((ann.getLastD 0).limb 0))
       layout + capture 1) (c := 1000) fun layout ↦ by
-      have := op_lt_le_word (a := layout.stackLog) (b := LeanVM.Parameters.Whir.minLogStack)
+      have := op_lt_le_word (a := layout.stackLog) (b := Pcs.Parameters.Whir.minLogStack)
         (by decide)
-      have := op_lt_le_word_left (a := LeanVM.Parameters.Whir.maxLogStack) (b := layout.stackLog)
+      have := op_lt_le_word_left (a := Pcs.Parameters.Whir.maxLogStack) (b := layout.stackLog)
         (by decide)
       rw [LeanVM.Extraction.AgreementSet.sizesOfL.c0.lam2.price_eq]
       repeat' split

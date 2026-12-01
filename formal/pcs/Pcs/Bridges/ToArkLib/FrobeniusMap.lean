@@ -46,7 +46,7 @@ So `Σ_i w_i Φ(δ_i) = 0` at no more than `2·|F|^(n+m-1)` of the `|F|^(n+m)` c
 `2^(s·(n-1))`: each stage is linear in its own challenges. Nothing here transcribes a source.
 -/
 
-namespace LeanVM.Protocol.Ring
+namespace Pcs.Ring
 
 open Finset
 
@@ -235,4 +235,4 @@ theorem card_frobPhi_zero_le [CharP F 2] {ι : Type*} (S : Finset ι) (w δ : ι
 end Count
 
 end
-end LeanVM.Protocol.Ring
+end Pcs.Ring

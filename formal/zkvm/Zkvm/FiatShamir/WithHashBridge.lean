@@ -11,6 +11,8 @@ leanVM's verifier, deferring verifier, seeding and prover are their forms with t
 `Snark/FiatShamir/WithHashBridge.lean`.
 -/
 
+open Iop Snark Snark.Prover
+
 @[expose] public section
 
 namespace LeanVM.Protocol

@@ -18,6 +18,8 @@ import Pcs.Statement.Scheme
 import Zkvm.Facts.Verifier
 
 -- tests/LeanVMTests/Protocol/PublicInput.lean
+open IopTests SnarkTests
+
 section
 
 /-!
@@ -62,7 +64,7 @@ them.
 
 namespace LeanVMTests.Protocol.PublicInput
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.PublicInput LeanVMTests.Protocol.Toy
+open LeanVM.Parameters LeanVM.Protocol Iop Snark Snark.PublicInput SnarkTests.Toy
   CompPoly OracleComp
 
 /-- A column claim is decided by evaluating the column's extension. Spelled with
@@ -679,8 +681,8 @@ procedures and the kernel computes degrees.
 
 namespace LeanVMTests.Protocol.Spine
 
-open LeanVM.Parameters LeanVM.Protocol LeanVMTests.Protocol.Toy CompPoly CPoly OracleComp
-  Interaction Interaction.Oracle Interaction.Oracle.Security Typed
+open LeanVM.Parameters LeanVM.Protocol Iop Snark SnarkTests.Toy CompPoly CPoly OracleComp
+  Interaction Interaction.Oracle Interaction.Oracle.Security Snark.Typed
 open scoped NNReal
 
 /-! ## The toy instance is honest -/
@@ -871,7 +873,7 @@ evaluates the compiled definitions.
 
 namespace LeanVMTests.Protocol.Stack
 
-open LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Protocol Iop Snark CompPoly CMlPolynomialEval
 
 /-! ## The honest stack -/
 
@@ -1122,7 +1124,7 @@ are named as definitions before a guard uses them.
 
 namespace LeanVMTests.Protocol.Sumcheck
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Sumcheck CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Protocol Snark Snark.Sumcheck CompPoly CMlPolynomialEval
   OracleComp OracleSpec
 
 /-- No oracle. -/
@@ -1316,9 +1318,9 @@ def tableShape : Typed.Def (TheOracle Toy.toy) (Toy.toy.Stmt × BusOut Toy.toy) 
 
 /-! ## Completeness -/
 
-theorem y_ne_zero : y ≠ 0 := by simpa using LeanVM.Protocol.Ring.y_ne_ofK 0
+theorem y_ne_zero : y ≠ 0 := by simpa using Pcs.Ring.y_ne_ofK 0
 
-theorem y_ne_one : y ≠ 1 := by simpa using LeanVM.Protocol.Ring.y_ne_ofK 1
+theorem y_ne_one : y ≠ 1 := by simpa using Pcs.Ring.y_ne_ofK 1
 
 theorem nodes_injective : Function.Injective nodes := by
   intro i j h
@@ -1540,7 +1542,7 @@ are named as definitions before a guard uses them.
 
 namespace LeanVMTests.Protocol.TableSumcheck
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.TableSumcheck CompPoly CPoly
+open LeanVM.Parameters LeanVM.Protocol Iop Snark Snark.TableSumcheck CompPoly CPoly
   CMlPolynomialEval
 
 /-! ## A two-table instance -/

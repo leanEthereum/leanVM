@@ -23,14 +23,14 @@ the verifier `run` is. Its `Id` instance is `prove` (`proveM_id`); at `H = callK
 `F = callKeccakF1600` it is an oracle computation, the honest prover of the random-oracle model.
 
 It is written with the statement's pieces (`Snark/Statement/Prover/Run.lean`), so that it makes the
-moves of the statement's runner `LeanVM.Prover.runFrom` (`Snark/Prover/Refine.lean`):
+moves of the statement's runner `Snark.Prover.runFrom` (`Snark/Prover/Refine.lean`):
 
-* a commitment builds its Merkle tree once, every level stored (`LeanVM.Prover.buildTreeM`), and
+* a commitment builds its Merkle tree once, every level stored (`Snark.Prover.buildTreeM`), and
   the trees committed so far are carried along; an opening reads the stored tree
-  (`LeanVM.Prover.Tree.opening`) and queries nothing;
+  (`Snark.Prover.Tree.opening`) and queries nothing;
 * the proof-of-work search tries the nonces `0, 1, …, fuel - 1` in order, each absorbed into the
   sponge with tag `4` and permuted, the permutation's third lane checked and, where the strategy
-  asks it (`outsideK`), its challenge (`absorbNonce`, `LeanVM.Prover.searchM`).
+  asks it (`outsideK`), its challenge (`absorbNonce`, `Snark.Prover.searchM`).
 
 * `simulateQ_proveM`: interpreting the queries of `proveM callKeccak256 callKeccakF1600` by any implementation is
   running `proveM` with that implementation as the hash and the permutation.
@@ -41,11 +41,11 @@ moves of the statement's runner `LeanVM.Prover.runFrom` (`Snark/Prover/Refine.le
   the seed.
 -/
 
-namespace LeanVM.Protocol.Compile
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol
-open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Rom
-open LeanVM.Prover (Tree buildTreeWithHash leafDigestsWithHash parentsWithHash levelsWithHash searchM findNonceM)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol Iop LeanVM.Protocol.Compile
+open Snark.Rom
+open Snark.Prover (Tree buildTreeWithHash leafDigestsWithHash parentsWithHash levelsWithHash searchM findNonceM)
 open OracleComp OracleSpec
 
 @[expose] public section
@@ -148,7 +148,7 @@ theorem levelsM_id_root : ∀ (k : ℕ) (level : Vector Digest256 (2 ^ k)),
 /-- The siblings read off the levels are the authentication path. -/
 theorem levelsM_id_path : ∀ (k : ℕ) (level : Vector Digest256 (2 ^ k)) (i : Fin (2 ^ k)),
     (List.range k).map (fun l ↦ ((levelsWithHash (m := Id) H k level.toArray).getD l #[]).getD
-      (LeanVM.Prover.sibling (i.val / 2 ^ l)) default) =
+      (Snark.Prover.sibling (i.val / 2 ^ l)) default) =
       MerkleTree.pathOfLevel (nodeHash H) k level i
   | 0, _, _ => rfl
   | k + 1, level, i => by
@@ -186,7 +186,7 @@ theorem opening_buildTreeM_id (height : ℕ) (word : Word) (q : ℕ) :
     ⟨q % 2 ^ height, Nat.mod_lt _ (Nat.two_pow_pos height)⟩
   show (⟨q, word (q % 2 ^ height), (List.range height).map fun l ↦
     ((levelsWithHash (m := Id) H height (leafDigestsWithHash (m := Id) H height word)).toArray.getD l #[]).getD
-      (LeanVM.Prover.sibling (q % 2 ^ height / 2 ^ l)) default⟩ : Opening) =
+      (Snark.Prover.sibling (q % 2 ^ height / 2 ^ l)) default⟩ : Opening) =
     ⟨q, word (q % 2 ^ height), _⟩
   simp only [List.getD_toArray, leafDigestsM_id]
   exact congrArg _ e
@@ -606,4 +606,4 @@ theorem isTotalQueryBound_proveM {P : VerifierProgram Bool} {height n : ℕ} (hP
 end Queries
 
 end
-end LeanVM.Protocol.Compile
+end Snark

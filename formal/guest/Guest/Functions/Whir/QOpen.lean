@@ -29,7 +29,7 @@ namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Verifier Pcs.Verifier
 
 @[expose] public section
 
@@ -172,7 +172,7 @@ theorem query_openOne_w {D depth width : ℕ} (hD : 2 ≤ D) (hDd : D ≤ depth)
     (h1 : LoadHolds rd cap (2 * (2 ^ D + q / 2 ^ (depth - D)) + 1)
       (digestHalves (climbD (merkleLeafDigest row) q sibs)).2)
     (hfl : LoadHolds rd flags (2 ^ (D - 1) + q / 2 ^ (depth - D + 1)) 1) :
-    Id.run (Compile.openOneWithHash (m := Id) keccak256 root depth width q
+    Id.run (Snark.openOneWithHash (m := Id) keccak256 root depth width q
       (toOpening rd cap D depth (q, row, sibs))) = true := by
   have hp : q / 2 ^ (depth - D) < 2 ^ D := by
     rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), ← pow_add, Nat.add_sub_cancel' hDd]
@@ -181,7 +181,7 @@ theorem query_openOne_w {D depth width : ℕ} (hD : 2 ≤ D) (hDd : D ≤ depth)
     rw [Nat.div_div_eq_div_mul, pow_succ]
   rw [hf2] at hfl
   have hc := cap_climb_w hD hcap hroot hp h0 h1 hfl
-  unfold Compile.openOneWithHash toOpening
+  unfold Snark.openOneWithHash toOpening
   rw [ite_pos' ⟨hw, by simp [hsl, capSibsOf_length]; omega⟩]
   show decide ((climbD (merkleLeafDigest row) q (sibs ++ capSibsOf rd cap D (q / 2 ^ (depth - D)))).toList =
     root.toList) = true
@@ -224,7 +224,7 @@ theorem queries_open {sh : OqShape} {cd : ℕ}
       RoundsAt rd coefs rounds ∧ (sh.final = 1 → WordsAt rd hs hsv) ∧
       (ws.map (toOpening rd cap cd (sh.pd + cd))).length = Q ∧
       (∀ k (hk : k < qs.length) (ho : k < (ws.map (toOpening rd cap cd (sh.pd + cd))).length),
-        Id.run (Compile.openOneWithHash (m := Id) keccak256 root (sh.pd + cd) (rowLen sh.base sh.folds)
+        Id.run (Snark.openOneWithHash (m := Id) keccak256 root (sh.pd + cd) (rowLen sh.base sh.folds)
           qs[k] (ws.map (toOpening rd cap cd (sh.pd + cd)))[k]) = true) ∧
       (ws.map (toOpening rd cap cd (sh.pd + cd))).map Opening.leafIndex = qs ∧
       (∀ k < Q, (ws.getD k default).1 = qs.getD k 0) ∧

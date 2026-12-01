@@ -78,9 +78,9 @@ transcript passes the checks of the program itself (`traceOk_of_acceptsFrom`), w
 reduces the position to its low `height` bits.
 -/
 
-namespace LeanVM.Protocol.Compile
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Snark.KeccakHash LeanVM.Protocol Iop LeanVM.Protocol.Compile
 
 @[expose] public section
 
@@ -108,7 +108,7 @@ def powStep (sp : Sponge) (n : E) : UInt64 × Sponge := Id.run (absorbNonce (m :
 (`nonceUsable`). -/
 def nonceOk (bits : ℕ) (outsideK : Bool) (sp : Sponge) (n : E) : Bool :=
   powOk bits (powStep F sp n).1 &&
-    LeanVM.Prover.nonceUsable outsideK (challengeOf (powStep F sp n).2.state)
+    Snark.Prover.nonceUsable outsideK (challengeOf (powStep F sp n).2.state)
 
 /-- The proof-of-work search (`grind`, `grind_sample` with `outsideK`): the smallest `n < fuel`
 whose proof of work passes `powOk` and whose challenge is usable, if any. -/
@@ -179,10 +179,12 @@ end Prover
 
 /-! ## From the interactive run to `AcceptsFrom` -/
 
-namespace Strategy
+section
+
+open Iop.Strategy
 
 /-- The run from `h` reads the challenges only at histories at least as long as `h`. -/
-theorem runFrom_congr (S : Strategy) {α : Type} :
+theorem _root_.Iop.Strategy.runFrom_congr (S : Strategy) {α : Type} :
     ∀ (p : VerifierProgram α) (h : List Ev) (chal chal' : List Ev → E),
       (∀ h', h.length ≤ h'.length → chal h' = chal' h') →
         S.runFrom chal p h = S.runFrom chal' p h := by
@@ -213,7 +215,7 @@ theorem runFrom_congr (S : Strategy) {α : Type} :
 
 /-- The shape condition from `h` reads the challenges only at histories at least as long as
 `h`. -/
-theorem shapedFrom_congr (S : Strategy) {α : Type} :
+theorem _root_.Iop.Strategy.shapedFrom_congr (S : Strategy) {α : Type} :
     ∀ (p : VerifierProgram α) (h : List Ev) (chal chal' : List Ev → E),
       (∀ h', h.length ≤ h'.length → chal h' = chal' h') →
         S.ShapedFrom chal p h = S.ShapedFrom chal' p h := by
@@ -244,10 +246,10 @@ theorem shapedFrom_congr (S : Strategy) {α : Type} :
     · rfl
 
 /-- The challenges `chal` with the one at the histories of length `h.length` replaced by `c`. -/
-private def setChal (chal : List Ev → E) (h : List Ev) (c : E) : List Ev → E :=
+private def _root_.Iop.Strategy.setChal (chal : List Ev → E) (h : List Ev) (c : E) : List Ev → E :=
   fun h' ↦ if h'.length = h.length then c else chal h'
 
-private theorem setChal_agree (chal : List Ev → E) (h : List Ev) (c : E) (e : Ev) :
+private theorem _root_.Iop.Strategy.setChal_agree (chal : List Ev → E) (h : List Ev) (c : E) (e : Ev) :
     ∀ h', (h ++ [e]).length ≤ h'.length → setChal chal h c h' = chal h' := by
   intro h' hl
   simp only [List.length_append, List.length_singleton] at hl
@@ -255,7 +257,7 @@ private theorem setChal_agree (chal : List Ev → E) (h : List Ev) (c : E) (e : 
 
 /-- A strategy that wins every interactive run from a history and commits well-shaped words
 along it wins from that history for every choice of the remaining challenges. -/
-theorem acceptsFrom_of_runFrom {S : Strategy} :
+theorem _root_.Iop.Strategy.acceptsFrom_of_runFrom {S : Strategy} :
     ∀ (p : VerifierProgram Bool) (h : List Ev), (∀ chal, S.runFrom chal p h = some true) →
       (∀ chal, S.ShapedFrom chal p h) → S.AcceptsFrom p h := by
   intro p
@@ -296,7 +298,7 @@ theorem acceptsFrom_of_runFrom {S : Strategy} :
       · simpa only [ShapedFrom, hans] using hsh chal
     · exact absurd h0 (by simp)
 
-end Strategy
+end
 
 /-! ## The Merkle openings -/
 
@@ -742,4 +744,4 @@ theorem exists_prove_runProof (H : Bytes → Digest256) (F : KeccakState → Kec
   exact ⟨π, hπ, runProof_prove H F P S seed fuel hP hc hs hπ⟩
 
 end
-end LeanVM.Protocol.Compile
+end Snark

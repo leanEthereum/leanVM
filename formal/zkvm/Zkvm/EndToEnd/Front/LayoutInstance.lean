@@ -51,7 +51,7 @@ vector:
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Verifier Iop Iop.EndToEnd Snark.EndToEnd.Front
 open LeanVM.Protocol.LeanIsa CompPoly CMlPolynomialEval
 
 @[expose] public section
@@ -535,14 +535,14 @@ theorem placement_slot (prog : LeanIsaProgram) (s : Sizes) (c : Col) (h : IsVirt
 
 /-- A union of layouts lifts a left column through the left layout. -/
 theorem piecewise_extend_inl {μ : ℕ} {ι₁ ι₂ : Type} {κ₁ : ι₁ → ℕ} {κ₂ : ι₂ → ℕ}
-    (L₁ : LeanVM.Protocol.Layout μ ι₁ κ₁) (L₂ : LeanVM.Protocol.Layout μ ι₂ κ₂)
+    (L₁ : Iop.Layout μ ι₁ κ₁) (L₂ : Iop.Layout μ ι₂ κ₂)
     (r : ι₁ ⊕ ι₂) (b : ι₁) (hr : r = .inl b) (v : Vector E (Sum.elim κ₁ κ₂ r)) :
     (L₁.piecewise L₂).extend r v = L₁.extend b (Vector.cast (by subst hr; rfl) v) := by
   subst hr; rfl
 
 /-- A union of layouts lifts a right column through the right layout. -/
 theorem piecewise_extend_inr {μ : ℕ} {ι₁ ι₂ : Type} {κ₁ : ι₁ → ℕ} {κ₂ : ι₂ → ℕ}
-    (L₁ : LeanVM.Protocol.Layout μ ι₁ κ₁) (L₂ : LeanVM.Protocol.Layout μ ι₂ κ₂)
+    (L₁ : Iop.Layout μ ι₁ κ₁) (L₂ : Iop.Layout μ ι₂ κ₂)
     (r : ι₁ ⊕ ι₂) (b : ι₂) (hr : r = .inr b) (v : Vector E (Sum.elim κ₁ κ₂ r)) :
     (L₁.piecewise L₂).extend r v = L₂.extend b (Vector.cast (by subst hr; rfl) v) := by
   subst hr; rfl
@@ -614,7 +614,7 @@ theorem onStack_holds_iff (prog : LeanIsaProgram) (s : Sizes) (c : Col) (hc : ¬
     (z : Vector E (kappa prog s c)) (v : E) (q : Column (leanIsaμ prog s)) :
     StackClaim.Holds (leanIsaμ prog s)
         ((⟨refCol c, z.toList, v⟩ : Verifier.ColumnClaim).stackClaim (verifierLayout prog s)) q ↔
-      (⟨c, z, v⟩ : LeanVM.Protocol.ColumnClaim (leanIsaInstance prog s)).Holds q := by
+      (⟨c, z, v⟩ : Snark.ColumnClaim (leanIsaInstance prog s)).Holds q := by
   unfold Verifier.ColumnClaim.stackClaim
   simp only
   rw [stackPoint_eq_extend prog s c hc z, stackClaim_holds_eqEval_iff]

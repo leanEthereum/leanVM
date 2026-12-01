@@ -42,7 +42,7 @@ claim on the stack, `Front.ringClaim_holds_iff`):
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Ring VerifierProgram
+open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol.Compile Iop Pcs.Ring Iop.VerifierProgram Pcs Snark.EndToEnd.Front
 open scoped ENNReal
 
 @[expose] public section

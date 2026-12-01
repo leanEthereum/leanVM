@@ -22,8 +22,8 @@ section
 
 namespace LeanVMTests.Protocol.EndToEnd.Sound.Moves
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Sound
+open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
+open LeanVM.Protocol.EndToEnd.Sound Pcs.EndToEnd.Sound
 
 /-! ## Statement locks -/
 
@@ -106,7 +106,7 @@ section
 
 namespace LeanVMTests.Protocol.EndToEnd.Sound.Returns
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop
 open LeanVM.Protocol.EndToEnd.Sound
 
 /-! ## Statement locks -/
@@ -177,10 +177,10 @@ section
 
 namespace LeanVMTests.Protocol.EndToEnd.Sound.Theorem
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop
+open LeanVM.Protocol.Compile _root_.Pcs Snark Snark.Rom LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.EndToEnd.Front
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Protocol.KeccakHash
 open LeanVM (publicInputDigest)
 open OracleComp OracleSpec
 open scoped ENNReal

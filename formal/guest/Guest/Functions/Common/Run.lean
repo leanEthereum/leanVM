@@ -30,7 +30,7 @@ import Zkvm.FiatShamir.WithHash
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -135,7 +135,7 @@ theorem runsTo_sampleE (s : Fs) : RunsTo VerifierProgram.sampleChallenge s [] s.
   intro sp hs rest os roots
   obtain ⟨e1, e2⟩ := carries_squeeze hs
   refine ⟨_, e2, ?_⟩
-  simp only [runId, VerifierProgram.sampleChallenge, Compile.runWithHash, List.nil_append]
+  simp only [runId, VerifierProgram.sampleChallenge, Snark.runWithHash, List.nil_append]
   rw [← e1]
   rfl
 
@@ -189,10 +189,10 @@ Keccak-f). -/
 theorem runWithHash_grind (H : List UInt8 → Digest256) (F : KeccakState → KeccakState) (bits : ℕ)
     {α : Type} (k : VerifierProgram α) (st : KeccakState) (p : List (E × ℕ)) (n : E)
     (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)) :
-    Compile.runWithHash (m := Id) H F (.grind bits k) ⟨⟨st, p, none⟩, n :: rest, os, roots⟩ =
+    Snark.runWithHash (m := Id) H F (.grind bits k) ⟨⟨st, p, none⟩, n :: rest, os, roots⟩ =
       if powOk bits (Keccak.lane (F (duplexInput
           (Id.run (Compile.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce)))) 2) = true then
-        Compile.runWithHash (m := Id) H F k ⟨⟨F (duplexInput
+        Snark.runWithHash (m := Id) H F k ⟨⟨F (duplexInput
           (Id.run (Compile.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce))), [],
           some (challengeOf (F (duplexInput
             (Id.run (Compile.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce)))))⟩, rest, os, roots⟩

@@ -27,7 +27,7 @@ clears every denominator: a root `E(W) = Σ e_i W^i` of `Rs(W, E(W)) = 0` gives
   `deg N_n ≤ 1 + (2n - 1)(h - 1)`, the bound of Lemma 3.11.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Finset Polynomial Polynomial.UniversalHenselNumerator
 
@@ -258,7 +258,7 @@ theorem totalDegree_numerators_le (Rs : Polynomial (Polynomial (MvPolynomial σ 
 end Degrees
 
 end
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner
 
 end
 
@@ -283,7 +283,7 @@ variables `0, 1, 2`). The shifted polynomial `chartRs R = R(T₀ + W, Y + V W, Z
   so does the separant.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Finset Polynomial
 
@@ -572,6 +572,6 @@ theorem chartA_zero_one_eq_zero (R : MvPolynomial (Fin 3) L) (h : chartA R 0 0 =
 end Specialization
 
 end
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner
 
 end

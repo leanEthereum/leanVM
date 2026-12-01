@@ -30,12 +30,12 @@ specification (leanVM `127510d1`, `doc/leanvm/body/b-polynomial-commitment-schem
 * `card_polyEval_eq_le`, `card_quadratic_eq_le`: the fold step's sumcheck part. Two distinct
   coefficient vectors of length `d + 1` agree as polynomials at at most `d` points; for degree
   `2` in Horner form `c₀ + x (c₁ + x c₂)`, at at most `2` points. The sumcheck round's message
-  form is `LeanVM.Protocol.SumcheckRound.card_filter_evaluate_eq_le`.
+  form is `Snark.SumcheckRound.card_filter_evaluate_eq_le`.
 -/
 
-namespace LeanVM.Protocol.Whir
+namespace Pcs.Whir
 
-open Finset
+open Finset Iop
 
 @[expose] public section
 
@@ -115,4 +115,4 @@ theorem card_quadratic_eq_le (c c' : Fin 3 → F) (hne : c ≠ c') :
 end Field
 
 end
-end LeanVM.Protocol.Whir
+end Pcs.Whir

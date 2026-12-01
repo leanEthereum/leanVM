@@ -28,27 +28,27 @@ so a change to a phase's checks or returned value changes its `xOf`, here, and n
   (`verifyStackedOpening_nf`).
 -/
 
-namespace LeanVM.Protocol.Verifier
+namespace Pcs.Verifier
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics Iop
 
 @[expose] public section
 
 /-! ## Collapsing pure steps -/
 
-theorem ret_eq_liftOption {α : Type} (a : α) : VerifierProgram.ret a = liftOption (some a) := rfl
+theorem ret_eq_liftOption {α : Type} (a : α) : VerifierProgram.ret a = Iop.liftOption (some a) := rfl
 
 theorem require_eq_liftOption (c : Prop) [Decidable c] :
-    VerifierProgram.require c = liftOption (if c then some () else none) := by
+    VerifierProgram.require c = Iop.liftOption (if c then some () else none) := by
   by_cases h : c <;> simp only [VerifierProgram.require, h, ↓reduceIte] <;> rfl
 
 theorem liftOption_bind_liftOption {α β : Type} (o : Option α) (g : α → Option β) :
-    (liftOption o).bind (fun a ↦ liftOption (g a)) = liftOption (o.bind g) := by
+    (Iop.liftOption o).bind (fun a ↦ Iop.liftOption (g a)) = Iop.liftOption (o.bind g) := by
   cases o <;> rfl
 
 theorem liftOption_bind_liftOption_bind {α β γ : Type} (o : Option α) (g : α → Option β)
     (k : β → VerifierProgram γ) :
-    (liftOption o).bind (fun a ↦ (liftOption (g a)).bind k) = (liftOption (o.bind g)).bind k := by
+    (Iop.liftOption o).bind (fun a ↦ (Iop.liftOption (g a)).bind k) = (Iop.liftOption (o.bind g)).bind k := by
   cases o <;> rfl
 
 theorem guard_bind {β : Type} (c : Prop) [Decidable c] (f : Unit → Option β) :
@@ -81,7 +81,7 @@ theorem commitShapeOf_spec {logN logInvRate : ℕ} {shape : ℕ × ℕ}
 
 /-- **`commitStack`, normal form**: the root's shape (`commitShapeOf`), then the root. -/
 theorem commitStack_eq (logN logInvRate : ℕ) :
-    commitStack logN logInvRate = liftOption (commitShapeOf logN logInvRate) >>= fun shape ↦
+    commitStack logN logInvRate = Iop.liftOption (commitShapeOf logN logInvRate) >>= fun shape ↦
       VerifierProgram.readCommitment shape.1 shape.2 := by
   unfold commitStack commitShapeOf
   simp only [VerifierProgram.bind_eq]
@@ -156,4 +156,4 @@ theorem verifyStackedOpening_nf (stackLog logInvRate : ℕ) (claims : List Stack
   require_nf
 
 end
-end LeanVM.Protocol.Verifier
+end Pcs.Verifier

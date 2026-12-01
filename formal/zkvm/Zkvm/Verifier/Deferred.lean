@@ -42,44 +42,46 @@ program it runs is the same on both sides.
 
 namespace LeanVM.Protocol.Compile
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop Snark
 
 @[expose] public section
 
-namespace VerifierProgram
+section
+
+open Iop.VerifierProgram
 
 variable {α β : Type}
 
 /-- **`p` refines `q`**: `p` makes the same moves as `q` and returns what `q` returns, or fails
 earlier. -/
-inductive Le : VerifierProgram α → VerifierProgram α → Prop where
+inductive _root_.Iop.VerifierProgram.Le : VerifierProgram α → VerifierProgram α → Prop where
   /-- Failing refines anything. -/
-  | fail (q : VerifierProgram α) : Le fail q
+  | fail (q : VerifierProgram α) : Iop.VerifierProgram.Le fail q
   /-- A return refines itself. -/
-  | ret (a : α) : Le (ret a) (ret a)
+  | ret (a : α) : Iop.VerifierProgram.Le (ret a) (ret a)
   /-- Reading a scalar. -/
-  | read {k k' : E → VerifierProgram α} : (∀ x, Le (k x) (k' x)) → Le (read k) (read k')
+  | read {k k' : E → VerifierProgram α} : (∀ x, Iop.VerifierProgram.Le (k x) (k' x)) → Iop.VerifierProgram.Le (VerifierProgram.read k) (VerifierProgram.read k')
   /-- Sampling a challenge. -/
-  | sample {k k' : E → VerifierProgram α} : (∀ x, Le (k x) (k' x)) → Le (sample k) (sample k')
+  | sample {k k' : E → VerifierProgram α} : (∀ x, Iop.VerifierProgram.Le (k x) (k' x)) → Iop.VerifierProgram.Le (sample k) (sample k')
   /-- A proof of work. -/
-  | grind (bits : ℕ) {k k' : VerifierProgram α} : Le k k' → Le (grind bits k) (grind bits k')
+  | grind (bits : ℕ) {k k' : VerifierProgram α} : Iop.VerifierProgram.Le k k' → Iop.VerifierProgram.Le (grind bits k) (grind bits k')
   /-- A commitment. -/
-  | commit (height width : ℕ) {k k' : VerifierProgram α} : Le k k' → Le (commit height width k) (commit height width k')
+  | commit (height width : ℕ) {k k' : VerifierProgram α} : Iop.VerifierProgram.Le k k' → Iop.VerifierProgram.Le (commit height width k) (commit height width k')
   /-- An opening. -/
   | query (i : ℕ) (positions : List ℕ) {k k' : List (List K) → VerifierProgram α} :
-      (∀ rows, Le (k rows) (k' rows)) → Le (query i positions k) (query i positions k')
+      (∀ rows, Iop.VerifierProgram.Le (k rows) (k' rows)) → Iop.VerifierProgram.Le (VerifierProgram.query i positions k) (VerifierProgram.query i positions k')
 
-theorem Le.refl : ∀ p : VerifierProgram α, Le p p
+theorem _root_.Iop.VerifierProgram.Le.refl : ∀ p : VerifierProgram α, Le p p
   | .ret a => .ret a
   | .fail => .fail _
-  | .read k => .read fun x ↦ Le.refl (k x)
-  | .sample k => .sample fun x ↦ Le.refl (k x)
-  | .grind b k => .grind b (Le.refl k)
-  | .commit h w k => .commit h w (Le.refl k)
-  | .query i ps k => .query i ps fun r ↦ Le.refl (k r)
+  | .read k => .read fun x ↦ Iop.VerifierProgram.Le.refl (k x)
+  | .sample k => .sample fun x ↦ Iop.VerifierProgram.Le.refl (k x)
+  | .grind b k => .grind b (Iop.VerifierProgram.Le.refl k)
+  | .commit h w k => .commit h w (Iop.VerifierProgram.Le.refl k)
+  | .query i ps k => .query i ps fun r ↦ Iop.VerifierProgram.Le.refl (k r)
 
 /-- Sequencing refines, the continuation at every value the first program may return. -/
-theorem Le.bind_of {p p' : VerifierProgram α} {f g : α → VerifierProgram β} (hp : Le p p')
+theorem _root_.Iop.VerifierProgram.Le.bind_of {p p' : VerifierProgram α} {f g : α → VerifierProgram β} (hp : Le p p')
     (hf : ∀ a, Returns p a → Le (f a) (g a)) : Le (p >>= f) (p' >>= g) := by
   induction hp with
   | fail q => exact .fail _
@@ -90,12 +92,12 @@ theorem Le.bind_of {p p' : VerifierProgram α} {f g : α → VerifierProgram β}
   | commit h w _ ih => exact .commit h w (ih fun a h' ↦ hf a (.commit h w h'))
   | query i ps _ ih => exact .query i ps fun r ↦ ih r fun a h ↦ hf a (.query i ps r h)
 
-theorem Le.bind {p p' : VerifierProgram α} {f g : α → VerifierProgram β} (hp : Le p p') (hf : ∀ a,
+theorem _root_.Iop.VerifierProgram.Le.bind {p p' : VerifierProgram α} {f g : α → VerifierProgram β} (hp : Le p p') (hf : ∀ a,
     Le (f a) (g a)) :
     Le (p >>= f) (p' >>= g) :=
   hp.bind_of fun a _ ↦ hf a
 
-end VerifierProgram
+end
 
 section Run
 
@@ -165,7 +167,7 @@ end LeanVM.Protocol.Compile
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -193,7 +195,7 @@ theorem readSizes_bytecode {bytecode : List K} {x : Layout × ℕ}
     (h : VerifierProgram.Returns (readAnnouncedSizes bytecode) x) : x.1.bytecode = bytecode := by
   rw [readAnnouncedSizes_eq] at h
   obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  unfold liftOption at h
+  unfold Iop.liftOption at h
   split at h
   · cases h
   · next o ho =>

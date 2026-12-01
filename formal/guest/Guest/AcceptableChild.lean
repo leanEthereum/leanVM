@@ -39,7 +39,7 @@ collision (`Child.acceptableChildren_or_collide`). A child carrying the honest p
 namespace LeanVM.Guest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node
 
 namespace Coverage
 

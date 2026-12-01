@@ -35,8 +35,8 @@ The run's algebra: `runPure_bind` (a sequence runs as its first program, then th
 
 namespace LeanVM.Extraction.Fast
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Parameters.Whir LeanVM.Protocol.KeccakHash LeanVM.Extraction
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.KeccakHash LeanVM.Extraction
 
 public section
 
@@ -45,7 +45,7 @@ public section
 /-- `runPure` without `Id.run`: the run with every permutation answered by `default`. -/
 abbrev runDefault {α : Type} (p : VerifierProgram α) (s : VerifierProgramState) : Option (α ×
     VerifierProgramState) :=
-  Compile.run (m := Id) (fun _ ↦ default) p s
+  Iop.run (m := Id) (fun _ ↦ default) p s
 
 /-- A sequence runs as its first program, then the continuation on the first's value. -/
 theorem runDefault_bind {α β : Type} (p : VerifierProgram α) (f : α → VerifierProgram β) (s :
@@ -55,13 +55,13 @@ theorem runDefault_bind {α β : Type} (p : VerifierProgram α) (f : α → Veri
   | ret a => rfl
   | fail => rfl
   | read k ih =>
-    simp only [runDefault, VerifierProgram.bind, Compile.run]
+    simp only [runDefault, VerifierProgram.bind, Iop.run]
     split
     · exact ih _ _
     · rfl
   | sample k ih => exact ih _ _
   | grind b k ih =>
-    simp only [runDefault, VerifierProgram.bind, Compile.run]
+    simp only [runDefault, VerifierProgram.bind, Iop.run]
     split
     · show (if powOk b _ = true then _ else none) = Option.bind (if powOk b _ = true then _ else none) _
       split
@@ -69,12 +69,12 @@ theorem runDefault_bind {α β : Type} (p : VerifierProgram α) (f : α → Veri
       · rfl
     · rfl
   | commit h w k ih =>
-    simp only [runDefault, VerifierProgram.bind, Compile.run]
+    simp only [runDefault, VerifierProgram.bind, Iop.run]
     split
     · exact ih _
     · rfl
   | query i ps k ih =>
-    simp only [runDefault, VerifierProgram.bind, Compile.run]
+    simp only [runDefault, VerifierProgram.bind, Iop.run]
     split
     · simp only [bind]
       split
@@ -130,7 +130,7 @@ theorem runPure_readScalars (n : ℕ) (s : VerifierProgramState) :
       | none =>
         have h1 : runPure VerifierProgram.readScalar ⟨⟨st0, pend, none⟩, x :: xs, os, roots⟩ =
             some (x, ⟨absorbPure ⟨st0, pend, none⟩ x dsObserve, xs, os, roots⟩) := by
-          simp only [runPure, VerifierProgram.readScalar, Compile.run, Compile.absorb,
+          simp only [runPure, VerifierProgram.readScalar, Iop.run, Compile.absorb,
             Compile.duplex, absorbPure]
           split <;> rfl
         show runPure (VerifierProgram.readScalar >>= fun y ↦ VerifierProgram.readScalars n >>= fun ys
@@ -161,12 +161,12 @@ digest; the root is recorded with its shape. -/
 theorem runPure_readCommitment (height width : ℕ) (s : VerifierProgramState) :
     runPure (VerifierProgram.readCommitment height width) s = commitPure height width s := by
   rcases s with ⟨⟨st0, pend, gr⟩, _ | ⟨x0, _ | ⟨x1, xs⟩⟩, os, roots⟩
-  · simp only [runPure, VerifierProgram.readCommitment, Compile.run, commitPure]; rfl
-  · simp only [runPure, VerifierProgram.readCommitment, Compile.run, commitPure]; rfl
+  · simp only [runPure, VerifierProgram.readCommitment, Iop.run, commitPure]; rfl
+  · simp only [runPure, VerifierProgram.readCommitment, Iop.run, commitPure]; rfl
   · cases gr with
-    | some c => simp only [runPure, VerifierProgram.readCommitment, Compile.run, commitPure]; rfl
+    | some c => simp only [runPure, VerifierProgram.readCommitment, Iop.run, commitPure]; rfl
     | none =>
-      simp only [runPure, VerifierProgram.readCommitment, Compile.run, commitPure, Compile.absorb,
+      simp only [runPure, VerifierProgram.readCommitment, Iop.run, commitPure, Compile.absorb,
         Compile.duplex, absorbPure]
       simp [Id.run, bind, pure]
       split_ifs <;> simp_all

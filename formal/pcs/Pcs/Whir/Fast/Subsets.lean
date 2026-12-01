@@ -23,9 +23,9 @@ turn (`subsetDec`) is one-error decoding (`subsetDec_eq_newtonDecC`), whatever t
 Over the deployed table at most four subsets are tried (`SubsetsCheck`).
 -/
 
-namespace LeanVM.Protocol.Whir.Fast
+namespace Pcs.Whir.Fast
 
-open LeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound Polynomial
+open LeanVM.Parameters Pcs.Whir.Sound Polynomial
 
 @[expose] public section
 
@@ -301,4 +301,4 @@ theorem subsetDec_eq_newtonDecC {κ R : ℕ} (h : κ + R ≤ 64) (interp : List 
   rfl
 
 end
-end LeanVM.Protocol.Whir.Fast
+end Pcs.Whir.Fast

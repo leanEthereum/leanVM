@@ -31,7 +31,7 @@ The memory columns are committed columns.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Iop LeanVM.Protocol.LeanIsa Iop.EndToEnd Snark Snark.EndToEnd.Front
 open CompPoly CMlPolynomialEval
 
 @[expose] public section
@@ -105,7 +105,7 @@ claim on global column `refCol col` at `z` holds of a candidate exactly when the
 theorem wireHolds_iff (col : Col) (z : Vector E (kappa prog s col)) (v : E)
     (q : Column (verifierLayout prog s).stackLog) :
     WireHolds prog s ⟨refCol col, z.toList, v⟩ q ↔
-      (⟨col, z, v⟩ : LeanVM.Protocol.ColumnClaim (leanIsaInstance prog s)).Holds (toI prog s q) := by
+      (⟨col, z, v⟩ : Snark.ColumnClaim (leanIsaInstance prog s)).Holds (toI prog s q) := by
   by_cases ho : IsOut col
   · have hm : refCol col ∈ keccakOutputColumns := (mem_keccakOutputColumns_pyCol col).mpr ho
     have he := eq_outCol_of_isOut ho
@@ -114,7 +114,7 @@ theorem wireHolds_iff (col : Col) (z : Vector E (kappa prog s col)) (v : E)
     simp only
     generalize hl : (⟨(refCol col - 106) % 25, Nat.mod_lt _ (by norm_num)⟩ : Fin 25) = l at he ⊢
     subst he
-    unfold LeanVM.Protocol.ColumnClaim.Holds
+    unfold Snark.ColumnClaim.Holds
     constructor
     · rintro ⟨hl, h⟩
       exact h

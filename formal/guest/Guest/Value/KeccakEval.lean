@@ -32,7 +32,7 @@ A constant is then checked as `keccakF1600 a = b ↔ keccakFN (toNats a) = toNat
 
 namespace LeanVM.Guest.Value.KeccakEval
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash
 
 @[expose] public section
 

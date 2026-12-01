@@ -21,7 +21,7 @@ near-tuple decoder `D`, and the statement's contract for them (`stackedOpeningSo
 
 namespace LeanVM.Protocol.Whir.Params
 
-open LeanVM.Protocol.Whir.Sound
+open Pcs.Whir.Sound Pcs.Whir.Params
 
 @[expose] public section
 

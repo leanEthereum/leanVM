@@ -15,7 +15,7 @@ namespace LeanVM.Ram.Lang
 
 @[expose] public section
 
-open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile Iop Snark
 
 instance {S : Type} [MachineEncoding S] : MachineEncoding (PermutationQuery S) where
   encodeValue

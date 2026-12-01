@@ -16,7 +16,7 @@ public import Mathlib.Tactic.Ring
 it has `2^|point|` entries (`eqKernel_length`).
 -/
 
-namespace LeanVM.Protocol.Verifier
+namespace Iop
 
 open LeanVM.Parameters
 
@@ -38,4 +38,4 @@ theorem eqKernel_length (pt : List E) : (eqKernel pt).length = 2 ^ pt.length := 
 
 end
 
-end LeanVM.Protocol.Verifier
+end Iop

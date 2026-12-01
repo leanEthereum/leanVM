@@ -31,12 +31,14 @@ the WHIR rate, each the scalar `E::new(n, 0)`), then the stack's level-0 word.
   the verifier's layout.
 -/
 
+open Iop Iop.EndToEnd
+
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Prover (Script)
+open Iop.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop.Whir.Complete
 
 @[expose] public section
 
@@ -99,7 +101,7 @@ theorem follows_readSizes (prog : LeanIsaProgram) {s : Sizes} (hs : s.Admissible
     exact ⟨le_max_right _ _, h5⟩
   simp only [VerifierProgram.require, hlimbs, ↓reduceIte, VerifierProgram.ret_bind, hlast, hhead,
       htab, hb,
-    Verifier.liftOption, hwin, and_self, VerifierProgram.pure_eq]
+    Iop.liftOption, hwin, and_self, VerifierProgram.pure_eq]
   simp only [show 1 ≤ ρ ∧ ρ ≤ 4 from hρ, and_self, ↓reduceIte, VerifierProgram.ret_bind]
   exact ⟨rfl, rfl⟩
 

@@ -22,7 +22,7 @@ namespace LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters
 
-open LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop Snark
 
 section Hash
 

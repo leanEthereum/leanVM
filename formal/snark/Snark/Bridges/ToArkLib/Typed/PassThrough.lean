@@ -22,7 +22,7 @@ at `f` of a statement is the input relation at it. A tree with no move has its i
 terminal state, so the typed framework asks the two relations to agree there.
 -/
 
-namespace LeanVM.Protocol.Typed
+namespace Snark.Typed
 
 open Interaction Interaction.Oracle Interaction.Oracle.Security
 
@@ -64,4 +64,4 @@ def passThroughSecurity (h : ∀ s o w, ((f s, o), w) ∈ relOut ↔ ((s, o), w)
           exact (h s o w).mp hw⟩ }
 
 end
-end LeanVM.Protocol.Typed
+end Snark.Typed

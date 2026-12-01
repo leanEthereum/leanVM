@@ -46,7 +46,7 @@ level's queries of the stacked WHIR opening (`whirLevels`, `Pcs/Statement/Whir.l
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
 
 @[expose] public section
 
@@ -54,7 +54,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- `climb` at the deployed hash: the node a path reaches. -/
 def climbD (leaf : Digest256) (q : ℕ) (sibs : List Digest256) : Digest256 :=
-  Id.run (Compile.climbWithHash (m := Id) keccak256 leaf q sibs)
+  Id.run (Snark.climbWithHash (m := Id) keccak256 leaf q sibs)
 
 /-- The node a path reaches after its first `l` levels. -/
 def climbNode (leaf : Digest256) (q : ℕ) (sibs : List Digest256) (l : ℕ) : Digest256 :=

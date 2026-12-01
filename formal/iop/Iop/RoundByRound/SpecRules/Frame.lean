@@ -23,9 +23,9 @@ public import Iop.RoundByRound.SpecRules.Leaves
   has not returned before, and a return of a sequence splits at a return of its first part.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+namespace Iop.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -146,4 +146,4 @@ theorem after_ret_eq {α : Type} {a b : α} {l : List Ev}
   · simp [VerifierProgram.after] at h
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
+end Iop.EndToEnd.Sound

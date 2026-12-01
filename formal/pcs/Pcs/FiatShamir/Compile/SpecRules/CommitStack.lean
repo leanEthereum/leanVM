@@ -23,9 +23,9 @@ public import VCVio.OracleComp.QueryTracking.WriterCost
 * `commitStack_after_ret`: its runs that return are one commitment of level 0's shape.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+namespace Pcs.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open Pcs.Parameters Iop Pcs.Verifier Iop.EndToEnd.Sound
 
 @[expose] public section
 
@@ -66,14 +66,14 @@ theorem commitStack_after_ret {logN logInvRate : ℕ} {m : List Ev}
   rcases hc : Whir.ladder logN logInvRate with _ | c
   · rw [hc] at h1
     cases l₁ with
-    | nil => simp [Verifier.liftOption, VerifierProgram.after] at h1
-    | cons e es => cases e <;> simp [Verifier.liftOption, VerifierProgram.after] at h1
+    | nil => simp [Iop.liftOption, VerifierProgram.after] at h1
+    | cons e es => cases e <;> simp [Iop.liftOption, VerifierProgram.after] at h1
   · rw [hc] at h1
     obtain rfl : l₁ = [] := by
       cases l₁ with
       | nil => rfl
-      | cons e es => cases e <;> simp [Verifier.liftOption, VerifierProgram.after] at h1
-    simp only [Verifier.liftOption, VerifierProgram.after, Option.some.injEq,
+      | cons e es => cases e <;> simp [Iop.liftOption, VerifierProgram.after] at h1
+    simp only [Iop.liftOption, VerifierProgram.after, Option.some.injEq,
         VerifierProgram.ret.injEq] at h1
     subst h1
     rcases c with _ | ⟨level, rest⟩
@@ -94,4 +94,4 @@ theorem commitStack_after_ret {logN logInvRate : ℕ} {m : List Ev}
         | _ => simp [VerifierProgram.after, VerifierProgram.readCommitment] at h2
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
+end Pcs.EndToEnd.Sound

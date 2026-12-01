@@ -32,9 +32,9 @@ keep it. This module specifies, in the calculus of `Iop.Statement.Verifier.Round
   protocol's message, which passes the protocol's check by construction.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Front
+namespace Snark.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop
 open OracleComp OracleSpec
 open scoped NNReal ENNReal
 
@@ -346,4 +346,4 @@ noncomputable def wireSumcheckSpec {m : ℕ} (H : Φ.Consistent m) (S : Φ.Sound
 end Sumcheck
 
 end
-end LeanVM.Protocol.EndToEnd.Front
+end Snark.EndToEnd.Front

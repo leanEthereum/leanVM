@@ -37,7 +37,7 @@ statement's digest under the deployed seed, which the deferring verifier accepts
 namespace LeanVM.Guest.Child
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+open LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
 open LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest.End
 open Air.Flat (EnsembleWitness)

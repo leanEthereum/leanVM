@@ -38,8 +38,8 @@ runs only after the sizes' check, so on an admissible shape whose stack is the a
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Extractor LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.EndToEnd.Sound LeanVM.Extraction.Fast
+open LeanVM.Ram.Extractor LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol _root_.Pcs Snark
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.EndToEnd.Sound LeanVM.Extraction.Fast
 open LeanVM.Extraction.AgreementSet LeanVM.Extraction.AgreementSet.Direct Common
 
 @[expose] public section
@@ -99,7 +99,7 @@ theorem length_flatMap_queries (qs : List (PermutationQuery KeccakState × Kecca
 
 /-! ## The descent's level -/
 
-open LeanVM.Protocol.Whir.Fast in
+open Pcs.Whir.Fast in
 theorem descRevF_fst_le {dec : Decoder} {n d A ℓ : ℕ} :
     ∀ (Ps : List Whir.Sound.AV) (m : ℕ) (VA : Whir.Sound.AV) {k : ℕ} {v : Whir.Sound.AV},
       descRevF dec n d A ℓ Ps m VA = some (k, v) → k ≤ m + Ps.length
@@ -119,16 +119,16 @@ theorem descRevF_fst_le {dec : Decoder} {n d A ℓ : ℕ} :
     omega
 
 /-- A trace's first level's rounds. -/
-def topRounds : Whir.Sound.WhirTrace → List LeanVM.Protocol.Verifier.FoldRound
+def topRounds : Whir.Sound.WhirTrace → List Pcs.Verifier.FoldRound
   | .final rounds _ => rounds
   | .mid rounds _ _ => rounds
 
-open LeanVM.Protocol.Whir.Fast in
+open Pcs.Whir.Fast in
 /-- The descent's level is at most its first level's rounds and one. -/
 theorem descTraceF_fst_le {dec : Decoder} {ht : Array (Array K)} {μ R : ℕ}
     {OAs : List Whir.Sound.AV} {tr : Whir.Sound.WhirTrace} {i k : ℕ} {v : Whir.Sound.AV}
     (h : descTraceF dec ht μ R OAs tr i = some (k, v)) : k ≤ (topRounds tr).length + 1 := by
-  have hl (n : ℕ) (OA : Whir.Sound.AV) (rr : List LeanVM.Protocol.Verifier.FoldRound) :
+  have hl (n : ℕ) (OA : Whir.Sound.AV) (rr : List Pcs.Verifier.FoldRound) :
       (foldsRev n OA rr.reverse).length = rr.length + 1 := by
     obtain ⟨Ps, hP, hlen⟩ := foldsRev_eq n OA rr.reverse
     rw [hP, List.length_cons, hlen, List.length_reverse]
@@ -145,7 +145,7 @@ theorem descTraceF_fst_le {dec : Decoder} {ht : Array (Array K)} {μ R : ℕ}
     rw [hl] at this
     simpa [topRounds] using this
 
-theorem decRoundsP_length : ∀ (n : ℕ) (h : List EvP) {rs : List LeanVM.Protocol.Verifier.FoldRound},
+theorem decRoundsP_length : ∀ (n : ℕ) (h : List EvP) {rs : List Pcs.Verifier.FoldRound},
     decRoundsP n h = some rs → rs.length = n
   | 0, h, rs, hr => by simp only [decRoundsP, Option.some.injEq] at hr; subst hr; rfl
   | n + 1, h, rs, hr => by
@@ -156,7 +156,7 @@ theorem decRoundsP_length : ∀ (n : ℕ) (h : List EvP) {rs : List LeanVM.Proto
 
 /-- **The body's trace's first level folds fewer than `32` rounds.** -/
 theorem decBodyL_topRounds {lay : LayoutLite} {ρ : ℕ} {h : List EvP} {tr : Whir.Sound.WhirTrace}
-    (hadm : LeanVM.Parameters.Whir.Admissible lay.stackLog ρ) (hb : decBodyL lay ρ h = some tr) :
+    (hadm : Pcs.Parameters.Whir.Admissible lay.stackLog ρ) (hb : decBodyL lay ρ h = some tr) :
     (topRounds tr).length < 32 := by
   unfold decBodyL decWhirCutP at hb
   obtain ⟨cfg, hc, hb⟩ := Option.bind_eq_some_iff.mp hb
@@ -188,12 +188,12 @@ theorem finishF_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack
     {cLv cCap cW cW₀ cRun cRun₀ : ℕ} (prog : LeanIsaProgram) (input : PublicInput)
     (qs : List (PermutationQuery KeccakState × KeccakState)) (hN : qs.length ≤ 2 ^ 128)
     (lay : LayoutLite) (ρ : ℕ) (tr : Whir.Sound.WhirTrace) (roots : List (Digest256 × ℕ × ℕ))
-    (hadm : LeanVM.Parameters.Whir.Admissible lay.stackLog ρ) (htr : (topRounds tr).length < 32)
+    (hadm : Pcs.Parameters.Whir.Admissible lay.stackLog ρ) (htr : (topRounds tr).length < 32)
     (hts : TraceShaped lay.stackLog ρ tr 0)
     (hws : WordsShaped lay.stackLog ρ
       (wordsGoD (transcriptIndexD qs (capOf roots) (fwdIndexD qs Ram.Dict.empty)) lay.stackLog ρ 0
         roots))
-    (hLv : LeanVM.Ram.Auto.LeanVM.Protocol.Whir.Sound.lvC.c0.price lay.stackLog ρ 0 ≤ cLv)
+    (hLv : LeanVM.Ram.Auto.Pcs.Whir.Sound.lvC.c0.price lay.stackLog ρ 0 ≤ cLv)
     (hCap : LeanVM.Ram.Auto.LeanVM.Extraction.AgreementSet.capOf.c0.price roots ≤ cCap)
     (hL : capOf roots ≤ 512)
     (hW : wordsGoDC.price (transcriptIndexD qs (capOf roots) (fwdIndexD qs Ram.Dict.empty))
@@ -206,12 +206,12 @@ theorem finishF_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack
         cDesc * lay.stackLog ^ 2 * 2 ^ lay.stackLog + cDesc₀ +
         cStack * lay.stackLog * 2 ^ lay.stackLog + cStack₀ + 2 ^ lay.stackLog * cRun + cRun₀ +
         2000 := by
-  have hl64 := LeanVM.Protocol.Whir.Params.lvC_lt64 hadm 0
+  have hl64 := Pcs.Whir.Params.lvC_lt64 hadm 0
   obtain ⟨h16, h30, hr1, hr4⟩ := hadm
   have hI := P.index qs (capOf roots) hN hL
   have hlb : EndToEnd.laneBits = 6 := rfl
-  unfold LeanVM.Parameters.Whir.minLogStack at h16
-  unfold LeanVM.Parameters.Whir.maxLogStack at h30
+  unfold Pcs.Parameters.Whir.minLogStack at h16
+  unfold Pcs.Parameters.Whir.maxLogStack at h30
   generalize hs : (Whir.Sound.lvC lay.stackLog ρ 0).1 + (Whir.Sound.lvC lay.stackLog ρ 0).2.1 = s
     at hl64
   have hps : 2 ^ s < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) hl64

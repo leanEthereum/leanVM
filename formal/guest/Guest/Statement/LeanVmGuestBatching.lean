@@ -56,7 +56,7 @@ end LeanVM.Node
 namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Node
 
 /-- The most children a node has. -/
 def maxRecursions : ℕ := 16

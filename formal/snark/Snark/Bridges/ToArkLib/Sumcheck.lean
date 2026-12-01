@@ -68,9 +68,9 @@ drops `c_1` (the weight of `c_0` is `1 + 1`, zero in characteristic two) and a n
 decoded message (`Typed.Security.decode`).
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
-open CompPoly CMlPolynomialEval OracleComp OracleSpec
+open CompPoly CMlPolynomialEval OracleComp OracleSpec Iop
 open scoped NNReal Polynomial
 
 @[expose] public section
@@ -622,4 +622,4 @@ end Wire
 end Sumcheck
 
 end
-end LeanVM.Protocol
+end Snark

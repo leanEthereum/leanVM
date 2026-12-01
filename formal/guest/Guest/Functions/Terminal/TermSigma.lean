@@ -27,9 +27,11 @@ so the honest terminal equation passes it.
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol
-open LeanVM.Protocol.Verifier hiding gpow
+open LeanVM.Protocol.Verifier
+open Iop hiding gpow
+open Pcs.Verifier
 open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Functions.Main (MemL RegionL)
 open Finset

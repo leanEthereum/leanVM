@@ -40,9 +40,9 @@ as random oracles.
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Rom LeanVM.Node OracleComp OracleSpec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark
+open LeanVM.Protocol.Compile Iop Snark.Rom LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd.Sound Pcs.EndToEnd.Sound LeanVM.Node OracleComp OracleSpec
 open scoped ENNReal
 
 @[expose] public section
@@ -129,7 +129,7 @@ theorem after_readCount {M n : ℕ} (hM : M ≤ 2 ^ 64 - 1) (hn : n < M) :
   simp only [readChildCount, VerifierProgram.bind_eq]
   rw [VerifierProgram.after_bind_of_after _ _ _ (after_readN' (n := rateScalars) (childCountCells
       n) rfl)]
-  simp [VerifierProgram.require, headCells_eq, countOf_gpow hM hn, Verifier.liftOption, rateScalars]
+  simp [VerifierProgram.require, headCells_eq, countOf_gpow hM hn, Iop.liftOption, rateScalars]
 
 /-- **Past the count's and the children's cells, the batching is `batchingAfterChildren`.** -/
 theorem after_batchAny {M : ℕ} (hM : M ≤ 2 ^ 64 - 1) {bytecode : List K} {cs : List ChildClaims}
@@ -369,7 +369,7 @@ end Cert
 
 section Costs
 
-open VerifierProgram
+open Iop.VerifierProgram
 
 theorem costs_require (q : Prop) (inst : Decidable q) {n : ℕ} :
     Costs 0 (@VerifierProgram.require q inst) n fun _ ↦ q :=

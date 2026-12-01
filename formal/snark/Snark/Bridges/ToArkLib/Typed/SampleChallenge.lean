@@ -28,7 +28,7 @@ below error one from a statement with no witness that every challenge carries in
 (`sampleChallenge_one_le`).
 -/
 
-namespace LeanVM.Protocol.Typed
+namespace Snark.Typed
 
 open Interaction Interaction.TwoParty Interaction.Oracle Interaction.Oracle.Security
 open OracleComp OracleSpec
@@ -197,4 +197,4 @@ theorem sampleChallenge_one_le {e : ℝ≥0}
   exact_mod_cast h
 
 end
-end LeanVM.Protocol.Typed
+end Snark.Typed

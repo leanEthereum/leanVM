@@ -13,6 +13,8 @@ public import Pcs.Statement.Scheme
 public import Zkvm.FiatShamir.WithHash
 
 -- LeanVM/Prover/Keccak/Tables.lean
+open Iop.Prover Pcs.Prover Snark.Prover
+
 section
 
 /-!
@@ -31,7 +33,7 @@ section
 
 namespace LeanVM.Prover.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 
@@ -351,8 +353,8 @@ section
 
 namespace LeanVM.Prover.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
-open LeanVM.Protocol.EndToEnd.Complete (coeffsOf hSumcheck)
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.KeccakGkr Finset
+open Snark.EndToEnd.Complete (coeffsOf hSumcheck)
 
 @[expose] public section
 
@@ -586,8 +588,8 @@ section
 
 namespace LeanVM.Prover.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
-open LeanVM.Protocol.EndToEnd.Complete (hSumcheck)
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.KeccakGkr Finset
+open Snark.EndToEnd.Complete (hSumcheck)
 
 @[expose] public section
 
@@ -797,8 +799,8 @@ at `s` extended multilinearly, its first coordinates bound to `acc`:
 
 namespace LeanVM.Prover.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
-open LeanVM.Protocol.EndToEnd.Complete (coeffsOf)
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.KeccakGkr Finset
+open Snark.EndToEnd.Complete (coeffsOf)
 
 @[expose] public section
 
@@ -952,8 +954,8 @@ weights (`Wt w`) over the `11` position bits, at the challenges `pre`.
 
 namespace LeanVM.Prover.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
-open LeanVM.Protocol.EndToEnd.Complete (hSumcheck)
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.KeccakGkr Finset
+open Snark.EndToEnd.Complete (hSumcheck)
 
 @[expose] public section
 
@@ -1398,7 +1400,7 @@ inputs' opening (`corr_input`).
 
 namespace LeanVM.Prover.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 

@@ -26,7 +26,7 @@ open scoped ENNReal
 namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node
 
 /-- The words of a child at `bytecodeVariableCount` bytecode coordinates: its public input's two,
 its proof's claim, its statement's claim. -/
@@ -65,7 +65,7 @@ noncomputable def batchingProgram (deferredClaimCheck : BytecodeClaim → Prop) 
 open Classical in
 /-- The count below `childCountBound` whose power of the generator is `x`, if any. -/
 noncomputable def childCountOfGeneratorPower (childCountBound : ℕ) (x : E) : Option ℕ :=
-  if h : ∃ n, n < childCountBound ∧ Verifier.gpow n = x then some (Nat.find h) else none
+  if h : ∃ n, n < childCountBound ∧ Iop.gpow n = x then some (Nat.find h) else none
 
 /-- Read the count: `g^n`, then three zeros. -/
 noncomputable def readChildCount (childCountBound : ℕ) : VerifierProgram ℕ := do

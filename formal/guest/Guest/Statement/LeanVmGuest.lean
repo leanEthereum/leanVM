@@ -140,7 +140,7 @@ end LeanVM.Da
 namespace LeanVM.Node
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 
 /-- A child of a node: its statement, its proof, and what the proof claims of the bytecode. -/
 structure Child where

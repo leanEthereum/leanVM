@@ -37,7 +37,7 @@ below `k`) that agree on `k` coordinates are equal, since a nonzero polynomial o
 of distinct interleaved codewords that the Johnson bound consumes.
 -/
 
-namespace LeanVM.Protocol.Whir
+namespace Pcs.Whir
 
 open Finset
 
@@ -177,4 +177,4 @@ theorem card_agreeSet_lt [Fintype ι] [Fintype ρ] [DecidableEq F] (domain : ι 
 end Uniqueness
 
 end
-end LeanVM.Protocol.Whir
+end Pcs.Whir

@@ -13,7 +13,7 @@ sees no hash or permutation answer but the challenges and its own matrices' rows
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Compile
+namespace Iop
 
 open LeanVM.Parameters
 
@@ -21,11 +21,11 @@ open LeanVM.Parameters
 `2^height` positions. -/
 abbrev Word : Type := ℕ → List K
 
-end LeanVM.Protocol.Compile
+end Iop
 
-namespace LeanVM.Prover
+namespace Iop.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Compile
+open LeanVM.Parameters
 
 /-- An honest prover as a program of its own moves. -/
 inductive Script (α : Type) : Type where
@@ -111,6 +111,6 @@ def alongside {α : Type} [Inhabited α] : VerifierProgram α → Script β → 
 
 end Script
 
-end LeanVM.Prover
+end Iop.Prover
 
 end

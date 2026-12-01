@@ -50,9 +50,9 @@ verifier.
   verifier's program the challenge after it is drawn by its own permutation (`GrindThenSample`).
 -/
 
-namespace LeanVM.Protocol.Compile
+namespace Iop
 
-open LeanVM.Parameters
+open LeanVM.Parameters LeanVM.Protocol
 
 @[expose] public section
 
@@ -230,4 +230,4 @@ structure CertG (P : VerifierProgram Bool) (G : List Ev → Prop) where
 abbrev Cert (P : VerifierProgram Bool) := CertG P fun _ ↦ False
 
 end
-end LeanVM.Protocol.Compile
+end Iop

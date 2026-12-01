@@ -33,7 +33,7 @@ normalized `Ŵ_i(x) = W_i(x)/W_i(β_i)`. The guest folds them over the unnormali
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
+open LeanVM.Parameters LeanVM.Protocol Pcs Pcs.Whir Pcs.Whir.Sound
 
 @[expose] public section
 

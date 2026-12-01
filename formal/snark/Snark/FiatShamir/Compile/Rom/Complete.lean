@@ -56,11 +56,11 @@ potential engine of `LeanVM.Protocol.ToVCVio.Rom` turns this into the bound. No 
 is needed: a position's term counts the nonce inputs in the log, whoever queried them.
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol
-open LeanVM.Protocol.Rom OracleComp OracleSpec
-open LeanVM.Prover (Tree buildTreeWithHash searchM findNonceM)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol Iop LeanVM.Protocol.Compile
+open OracleComp OracleSpec
+open Snark.Prover (Tree buildTreeWithHash searchM findNonceM)
 open scoped ENNReal
 
 @[expose] public section
@@ -78,15 +78,15 @@ noncomputable def qK : ℝ≥0∞ := 1 - 2⁻¹ ^ 64
 
 /-- **A uniform challenge lies outside `K` with probability `1 - 2^-64`.** -/
 theorem sum_usable_div :
-    (∑ c : E, ind (LeanVM.Prover.nonceUsable true c = true)) / Fintype.card E = qK := by
+    (∑ c : E, ind (Snark.Prover.nonceUsable true c = true)) / Fintype.card E = qK := by
   have hc : (Fintype.card E : ℝ≥0∞) ≠ 0 := by exact_mod_cast Fintype.card_ne_zero
   have hct : (Fintype.card E : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
-  have hadd : (∑ c : E, ind (LeanVM.Prover.nonceUsable true c = true)) +
+  have hadd : (∑ c : E, ind (Snark.Prover.nonceUsable true c = true)) +
       (∑ c : E, ind (c.limb 1 = 0)) = Fintype.card E := by
     rw [← Finset.sum_add_distrib]
-    calc ∑ c : E, (ind (LeanVM.Prover.nonceUsable true c = true) + ind (c.limb 1 = 0))
+    calc ∑ c : E, (ind (Snark.Prover.nonceUsable true c = true) + ind (c.limb 1 = 0))
         = ∑ _c : E, (1 : ℝ≥0∞) := Finset.sum_congr rfl fun c _ ↦ by
-          by_cases h : c.limb 1 = 0 <;> simp [ind, LeanVM.Prover.nonceUsable, h]
+          by_cases h : c.limb 1 = 0 <;> simp [ind, Snark.Prover.nonceUsable, h]
       _ = _ := by rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_one]
   have hdiv := congrArg (· / (Fintype.card E : ℝ≥0∞)) hadd
   simp only [ENNReal.add_div, ENNReal.div_self hc hct, sum_limb_one_eq_zero_div] at hdiv
@@ -99,7 +99,7 @@ noncomputable def missK (b : ℕ) : ℝ≥0∞ := 1 - 2⁻¹ ^ b * qK
 /-- A nonce's permutation answer passes a `bits`-bit proof of work and draws a challenge outside
 `K`. -/
 def passK (bits : ℕ) (u : KeccakState) : Bool :=
-  powOk bits (Keccak.lane u 2) && LeanVM.Prover.nonceUsable true (challengeOf u)
+  powOk bits (Keccak.lane u 2) && Snark.Prover.nonceUsable true (challengeOf u)
 
 /-- **A nonce fails `passK` with probability exactly `1 - 2^-b (1 - 2^-64)`.** -/
 theorem avg_missK_eq {b : ℕ} (hb : b ≤ 64) :
@@ -109,7 +109,7 @@ theorem avg_missK_eq {b : ℕ} (hb : b ≤ 64) :
   have hpass : (∑ u : KeccakState, ind (passK b u = true)) / Fintype.card KeccakState =
       2⁻¹ ^ b * qK := by
     have h := sum_powOk_mul_challengeOf_div b
-      fun c ↦ ind (LeanVM.Prover.nonceUsable true c = true)
+      fun c ↦ ind (Snark.Prover.nonceUsable true c = true)
     rw [sum_powOk_lane_div_eq hb, sum_usable_div] at h
     rw [← h]
     congr 1
@@ -188,11 +188,11 @@ theorem powOk_mono {b B : ℕ} (hbB : b ≤ B) {w : UInt64} (h : powOk B w = tru
 challenge usable whatever the strategy asks. -/
 theorem nonceOk_of_passK {b bits : ℕ} (hb : b ≤ bits) (o : Bool) {u : KeccakState}
     (h : passK bits u = true) :
-    (powOk b (Keccak.lane u 2) && LeanVM.Prover.nonceUsable o (challengeOf u)) = true := by
+    (powOk b (Keccak.lane u 2) && Snark.Prover.nonceUsable o (challengeOf u)) = true := by
   simp only [passK, Bool.and_eq_true] at h ⊢
   refine ⟨powOk_mono hb h.1, ?_⟩
   have := h.2
-  cases o <;> simp_all [LeanVM.Prover.nonceUsable]
+  cases o <;> simp_all [Snark.Prover.nonceUsable]
 
 /-! ## Proof-of-work positions -/
 
@@ -507,10 +507,10 @@ theorem searchM_eq_some_none {bits : ℕ} {o : Bool} {sp : Sponge} :
     ∀ (count n : ℕ), searchM F bits o sp n count = some none →
       ∀ j, n ≤ j → j < n + count →
         ∃ r, absorbNonce F sp (nonceOf j) = some r ∧
-          (powOk bits r.1 && LeanVM.Prover.nonceUsable o (challengeOf r.2.state)) = false
+          (powOk bits r.1 && Snark.Prover.nonceUsable o (challengeOf r.2.state)) = false
   | 0, _, _ => fun _ h1 h2 ↦ by omega
   | count + 1, n, h => by
-    change (absorbNonce F sp (LeanVM.Prover.nonceOf n)).bind _ = _ at h
+    change (absorbNonce F sp (Snark.Prover.nonceOf n)).bind _ = _ at h
     obtain ⟨r, hr, h⟩ := Option.bind_eq_some_iff.mp h
     split at h
     · cases h
@@ -523,7 +523,7 @@ theorem searchM_eq_some_none {bits : ℕ} {o : Bool} {sp : Sponge} :
 theorem findNonceM_eq_some_none {bits : ℕ} {o : Bool} {sp : Sponge} {fuel : ℕ}
     (h : findNonceM F bits o sp fuel = some none) :
     ∀ n < fuel, ∃ r, absorbNonce F sp (nonceOf n) = some r ∧
-      (powOk bits r.1 && LeanVM.Prover.nonceUsable o (challengeOf r.2.state)) = false := by
+      (powOk bits r.1 && Snark.Prover.nonceUsable o (challengeOf r.2.state)) = false := by
   unfold findNonceM at h
   exact fun n hn ↦ searchM_eq_some_none fuel 0 h n (Nat.zero_le n) (by omega)
 
@@ -557,17 +557,17 @@ theorem proverSp_absorb {sp sp' : Sponge} (hsp : ProverSp sp) {x : E}
 /-- The honest strategy's moves along a history: every scalar the history reads is the one `S`
 sends at the history before it, and every word it commits the one `S` commits there. The
 challenges and the openings' rows are anything. -/
-def _root_.LeanVM.Protocol.Compile.Strategy.Follows (S : Strategy) (h : List Ev) : Prop :=
+def _root_.Iop.Strategy.Follows (S : Strategy) (h : List Ev) : Prop :=
   ∀ l e, l ++ [e] <+: h → (∀ x, e = .read x → x = S.msg l) ∧
     (∀ ht w W, e = .commit ht w W → W = S.word l)
 
-theorem _root_.LeanVM.Protocol.Compile.Strategy.follows_nil (S : Strategy) : S.Follows [] := by
+theorem _root_.Iop.Strategy.follows_nil (S : Strategy) : S.Follows [] := by
   intro l e he
   have := he.length_le
   simp at this
 
 /-- One more event that is `S`'s move at the history, or no move of the prover's. -/
-theorem _root_.LeanVM.Protocol.Compile.Strategy.Follows.snoc {S : Strategy} {h : List Ev}
+theorem _root_.Iop.Strategy.Follows.snoc {S : Strategy} {h : List Ev}
     (hf : S.Follows h) {e : Ev}
     (hread : ∀ x, e = .read x → x = S.msg h)
     (hcommit : ∀ ht w W, e = .commit ht w W → W = S.word h) : S.Follows (h ++ [e]) := by
@@ -829,4 +829,4 @@ theorem romComplete (P : VerifierProgram Bool) (S : Strategy) (σ : Seed) {bits 
   exact h
 
 end
-end LeanVM.Protocol.Compile.Rom
+end Snark.Rom

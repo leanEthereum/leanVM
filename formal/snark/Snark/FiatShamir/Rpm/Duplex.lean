@@ -32,11 +32,11 @@ The proofs carry a postcondition (`DuplexP`): a computation follows the discipli
 answers `hist`, and each of its outcomes satisfies `Q` with the answers at its end.
 -/
 
-namespace LeanVM.Rpm
+namespace Snark.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-open LeanVM.Prover (Tree buildTreeWithHash parentsWithHash levelsWithHash searchM findNonceM)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open Snark.Prover (Tree buildTreeWithHash parentsWithHash levelsWithHash searchM findNonceM)
 open OracleComp OracleSpec
 
 /-! ## The discipline -/
@@ -298,23 +298,23 @@ theorem hOnly_openPhase (root : Digest256) (height width : ℕ) (ps : List ℕ) 
 /-- **The compiled run keeps the discipline**, from a sponge whose state is an earlier answer. -/
 theorem duplexP_run {α : Type} (P : VerifierProgram α) :
     ∀ (s : VerifierProgramState) (h : List KeccakState), s.sponge.state ∈ h →
-      DuplexP (Compile.runWithHash callKeccak256 callKeccakF1600 P s) h fun _ _ ↦ True := by
+      DuplexP (Snark.runWithHash callKeccak256 callKeccakF1600 P s) h fun _ _ ↦ True := by
   induction P with
   | ret a => intro s h _; trivial
   | fail => intro s h _; trivial
   | read k ih =>
     intro s h hs
-    simp only [Compile.runWithHash]
+    simp only [Snark.runWithHash]
     split
     · exact (duplexP_absorb hs _ _).bind fun sp h' hsp ↦ ih _ _ _ hsp
     · trivial
   | sample k ih =>
     intro s h hs
-    simp only [Compile.runWithHash]
+    simp only [Snark.runWithHash]
     exact (duplexP_squeeze hs).bind fun r h' hr ↦ ih _ _ _ hr
   | grind bits k ih =>
     intro s h hs
-    simp only [Compile.runWithHash]
+    simp only [Snark.runWithHash]
     split
     · refine (duplexP_absorbNonce hs _).bind fun r h' hr ↦ ?_
       split
@@ -323,14 +323,14 @@ theorem duplexP_run {α : Type} (P : VerifierProgram α) :
     · trivial
   | commit height width k ih =>
     intro s h hs
-    simp only [Compile.runWithHash]
+    simp only [Snark.runWithHash]
     split
     · refine (duplexP_absorb hs _ _).bind fun sp h' hsp ↦ ?_
       exact (duplexP_absorb hsp _ _).bind fun sp' h'' hsp' ↦ ih _ _ hsp'
     · trivial
   | query i ps k ih =>
     intro s h hs
-    simp only [Compile.runWithHash]
+    simp only [Snark.runWithHash]
     split
     · refine ((hOnly_openPhase _ _ _ _ _).duplexP h).bind fun r h' hh ↦ ?_
       subst hh
@@ -428,6 +428,6 @@ theorem duplexP_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} (P : Verifier
     · trivial
     · exact (ih _ _ _ _ _ hs).bind fun _ _ _ ↦ trivial
 
-end LeanVM.Rpm
+end Snark.Rpm
 
 end

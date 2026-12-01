@@ -26,9 +26,9 @@ public import Iop.RoundByRound.SpecRules.Basic
   start history `h₀`, the postcondition also gets the run after `h₀` that returned.
 -/
 
-namespace LeanVM.Protocol.Compile
+namespace Iop
 
-open LeanVM.Parameters VerifierProgram
+open LeanVM.Parameters Iop.VerifierProgram
 
 @[expose] public section
 
@@ -537,4 +537,4 @@ noncomputable def atStart (h₀ : List Ev) (S : Spec p (fun h ↦ h = h₀ ∧ P
 end Spec
 
 end
-end LeanVM.Protocol.Compile
+end Iop

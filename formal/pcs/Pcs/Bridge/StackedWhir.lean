@@ -28,9 +28,9 @@ public import Pcs.Statement.Scheme
   honest word well shaped (`wellShaped_stackWord`).
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+namespace Pcs.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Iop.EndToEnd.Front LeanVM
 open scoped ENNReal
 
 @[expose] public section
@@ -72,14 +72,14 @@ theorem firstWordC_of_shape {μ R : ℕ} {cs : List (ℕ × ℕ × Word)}
   exact ⟨W, by rw [firstWordC, List.head?_eq_getElem?, hW]; rfl⟩
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
+end Pcs.EndToEnd.Sound
 
-namespace LeanVM.Protocol.Pcs
+namespace Pcs
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.EndToEnd.Front (oodError)
-open LeanVM.Protocol.EndToEnd.Sound (eBatchOf discount_le div_card_lt_one eBatchOf_mono)
-open LeanVM.Prover (stackWordFast openingByWeights)
+open Pcs.Parameters Iop Pcs.Verifier Pcs.EndToEnd
+open Iop.EndToEnd.Front (oodError)
+open Pcs.EndToEnd.Sound (eBatchOf discount_le div_card_lt_one eBatchOf_mono)
+open Pcs.Prover (stackWordFast openingByWeights)
 
 @[expose] public section
 
@@ -87,7 +87,7 @@ open LeanVM.Prover (stackWordFast openingByWeights)
 theorem commitStack_eq {μ R : ℕ} (hadm : Whir.Admissible μ R) :
     commitStack μ R = VerifierProgram.readCommitment (μ - laneBits + R) (2 ^ laneBits) := by
   obtain ⟨q₀, rest, hc, -⟩ := Whir.Complete.exists_ladder hadm
-  simp only [commitStack, hc, Verifier.liftOption, VerifierProgram.bind_eq,
+  simp only [commitStack, hc, Iop.liftOption, VerifierProgram.bind_eq,
     VerifierProgram.ret_bind, levelShape]
 
 variable {thr listMax : ℕ → ℕ → ℕ} {ext : OpeningExtractor}
@@ -113,9 +113,9 @@ theorem stackedWhir_complete (hc : StackedOpeningComplete) :
   commit_eq := commitStack_eq
   word_wellShaped {μ R} hadm q := by
     change WellShaped (2 ^ laneBits) (stackWordFast μ R q.values.toArray)
-    rw [LeanVM.Prover.Enc.stackWordFast_eq (hadm.2.1.trans (by decide)) R q]
+    rw [Pcs.Prover.Enc.stackWordFast_eq (hadm.2.1.trans (by decide)) R q]
     exact Whir.Complete.wellShaped_stackWord μ R q
   opening hadm q claims hl hh hm chal h hroot := (hc hadm q claims hl hh hm chal).2 h hroot
 
 end
-end LeanVM.Protocol.Pcs
+end Pcs

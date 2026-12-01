@@ -17,9 +17,9 @@ public import Iop.Statement.Interface.PolyCommitment
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Compiler
+namespace Iop
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters
 
 /-- **The first opening of a program is at positions beginning with `T`**, on every path: before
 it the program reads, draws challenges and checks proofs of work, but neither returns nor
@@ -72,6 +72,6 @@ structure OpeningCut.Sound {C : PolyCommitment} (K : OpeningCut C) (δ : ENNReal
     (K.cut μ R claims).after l₁ = some (.ret d) → d.2.after l₂ = some (.ret ()) →
     C.ext μ R claims h₀ (l₁ ++ l₂) = K.extract μ R d.1 (commits (h₀ ++ l₁))
 
-end LeanVM.Protocol.Compiler
+end Iop
 
 end

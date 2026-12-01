@@ -44,7 +44,7 @@ the stack drops: the read-back is cell for cell within the width.
 
 namespace LeanVM.Protocol.LeanIsa
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization CompPoly CMlPolynomialEval Snark
 open Air.Flat (Component EnsembleWitness)
 
 @[expose] public section

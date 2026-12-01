@@ -36,7 +36,7 @@ window
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa
 
 @[expose] public section
@@ -94,7 +94,7 @@ theorem IsPure.bind {α β : Type} {p : VerifierProgram α} {f : α → Verifier
   · exact .inr rfl
 
 /-- `liftOption` has no event. -/
-theorem isPure_liftOption {α : Type} (o : Option α) : IsPure (Verifier.liftOption o) := by
+theorem isPure_liftOption {α : Type} (o : Option α) : IsPure (Iop.liftOption o) := by
   cases o
   · exact .inr rfl
   · exact .inl ⟨_, rfl⟩
@@ -133,7 +133,7 @@ theorem readSizes_ret {bytecode : List K} {l : List Ev} {a : Verifier.Layout × 
     exact ⟨xs, rfl, by simpa [tables] using hlen, s.limbs, s.rate_ge, s.rate_le, s.rate, s.layout,
       s.stack_ge, s.stack_le⟩
   · exfalso
-    have hpure : IsPure ((fun announced : List E ↦ Verifier.liftOption (sizesOf bytecode announced)) xs) :=
+    have hpure : IsPure ((fun announced : List E ↦ Iop.liftOption (sizesOf bytecode announced)) xs) :=
       isPure_liftOption _
     cases l₂ with
     | nil => exact h2 rfl

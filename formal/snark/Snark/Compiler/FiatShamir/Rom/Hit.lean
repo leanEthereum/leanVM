@@ -31,10 +31,10 @@ the verifier's fresh hash answers are with probability at most `QV · cap · 2^-
 (`prEvent_logged2_roots_le`).
 -/
 
-namespace LeanVM.Protocol.Compiler
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop Snark.Rom LeanVM.Protocol
+open LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -187,7 +187,7 @@ theorem prEvent_logged2_hit_le (B : OracleComp KeccakCalls (X × Proof))
               gcongr with u
               exact hstep u
           _ = (∑ u, ind (FinalHit σ cut δ x π ℓ s u)) / Fintype.card KeccakState +
-                ind (HitPast σ cut δ x π p.2.length ℓ) := Compile.Rom.avg_add_const _ _
+                ind (HitPast σ cut δ x π p.2.length ℓ) := Snark.Rom.avg_add_const _ _
           _ ≤ δ + ind (HitPast σ cut δ x π p.2.length ℓ) := by
               gcongr
               exact sum_FinalHit_div_le σ cut δ x π ℓ s
@@ -278,7 +278,7 @@ theorem prEvent_logged2_roots_le (cap : ℕ) (B : OracleComp KeccakCalls (X × P
           ≤ (∑ u, (ind (u ∈ R) + Φ ℓ)) / Fintype.card Digest256 := by
             gcongr with u
             exact hstep u
-        _ = (∑ u, ind (u ∈ R)) / Fintype.card Digest256 + Φ ℓ := Compile.Rom.avg_add_const _ _
+        _ = (∑ u, ind (u ∈ R)) / Fintype.card Digest256 + Φ ℓ := Snark.Rom.avg_add_const _ _
         _ ≤ cap * (2 ^ 256 : ℝ≥0∞)⁻¹ + Φ ℓ := by
             gcongr
             rw [card_digest, Nat.cast_pow, Nat.cast_ofNat, div_eq_mul_inv]
@@ -302,4 +302,4 @@ theorem prEvent_logged2_roots_le (cap : ℕ) (B : OracleComp KeccakCalls (X × P
   · simp [Φ, ind]
 
 end
-end LeanVM.Protocol.Compiler
+end Snark

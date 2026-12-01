@@ -30,8 +30,8 @@ namespace LeanVM.Ram.Price.Ext
 open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Extractor
 open LeanVM.Ram.Lang (PrimitiveOperation)
 open LeanVM.CostMachine (limbs)
-open LeanVM.Extraction.AgreementSet.Direct LeanVM.Semantics LeanVM.Parameters LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound
+open LeanVM.Extraction.AgreementSet.Direct LeanVM.Semantics _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters _root_.LeanVM.Protocol LeanVM.Ram.Auto.LeanVM.Protocol
+open _root_.LeanVM.Protocol.Compile LeanVM.Ram.Auto.LeanVM.Protocol.Compile _root_.Iop _root_.LeanVM.Protocol.Verifier LeanVM.Ram.Auto.LeanVM.Protocol.Verifier _root_.LeanVM.Protocol.EndToEnd.Sound LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound
 
 @[expose] public section
 

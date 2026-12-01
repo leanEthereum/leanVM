@@ -25,6 +25,7 @@ open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 open LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
+open Pcs.Verifier
 
 @[expose] public section
 

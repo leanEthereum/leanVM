@@ -30,9 +30,9 @@ public import Pcs.Statement.Scheme
 The instances here are the sumcheck's, ring switching's and the stacked WHIR opening's: the sumcheck rounds' grinds are followed by the round's challenge, ring switching's by its map, WHIR's fold grinds by `(α, β)`, its query grinds by the first query sample (every deployed level queries, `ladder_queries_pos`; a non-final level's `λ` follows its positions), and a later level's OOD grind by its point (a non-final level leaves it a variable, `ladder_oodVarsPos`). They hold at every bound `B ≥ grindCap` (`moves_*_le`); the `G64` forms are those at `B = 64`.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+namespace Pcs.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier VerifierProgram
+open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol.Compile Iop Pcs.Verifier Iop.VerifierProgram
 
 @[expose] public section
 
@@ -137,13 +137,13 @@ theorem require (q : Prop) [Decidable q] :
 
 /-- A pure step that may fail returns the option's value. -/
 theorem liftOption (o : Option α) : Moves g c (fun a ↦ o = some a) (fun _ ↦ False)
-    (Verifier.liftOption o) := by
+    (Iop.liftOption o) := by
   cases o
   · trivial
   · rfl
 
 /-- A pure step that may fail, its value unconstrained. -/
-theorem liftAny (o : Option α) : Moves g c (fun _ ↦ True) G (Verifier.liftOption o) :=
+theorem liftAny (o : Option α) : Moves g c (fun _ ↦ True) G (Iop.liftOption o) :=
   (liftOption o).mono (fun _ h ↦ h) id (fun _ _ ↦ trivial) (fun _ h ↦ h.elim)
 
 /-- A proof of work. -/
@@ -254,7 +254,7 @@ theorem reach_commits {p : VerifierProgram α} (hp : Moves g False Q G p) {h₀ 
 
 /-- **A program that touches no commitment is scalar-only**: it commits nothing and opens
 nothing (`Compiler.ScalarOnly`). -/
-theorem scalarOnly {p : VerifierProgram α} (hp : Moves g False Q G p) : Compiler.ScalarOnly p := by
+theorem scalarOnly {p : VerifierProgram α} (hp : Moves g False Q G p) : Iop.ScalarOnly p := by
   induction p with
   | ret a => exact .ret a
   | fail => exact .fail
@@ -578,4 +578,4 @@ theorem moves_sampleQueriesAux (depth fuel remaining : ℕ) :
 end Phases
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
+end Pcs.EndToEnd.Sound

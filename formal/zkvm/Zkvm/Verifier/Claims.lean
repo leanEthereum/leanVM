@@ -29,7 +29,7 @@ takes out are the `KECCAK` row's, and the claims it keeps are those with a place
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters
+open LeanVM.Parameters Iop Pcs.Verifier
 open LeanVM.Semantics LeanVM.Protocol.Compile
 
 @[expose] public section
@@ -191,7 +191,7 @@ theorem allRet_readN : ∀ n : ℕ, AllRet (VerifierProgram.readScalars n) fun x
     AllRet.bind (fun xs hxs ↦ .ret (by show (x :: xs).length = n + 1; simp [hxs])) _
       (allRet_readN n)
 
-theorem allRet_liftOption {α : Type} (o : Option α) : AllRet (liftOption o) fun a ↦ o = some a := by
+theorem allRet_liftOption {α : Type} (o : Option α) : AllRet (Iop.liftOption o) fun a ↦ o = some a := by
   cases o with
   | none => exact .fail
   | some a => exact .ret rfl

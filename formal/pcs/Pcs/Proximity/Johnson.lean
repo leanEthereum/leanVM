@@ -43,7 +43,7 @@ the rate `k / n` is a weakening. The reduced rate must be positive (`0 < D`) for
 covers `r = 0` with the bound `|L| η² ≤ 1`.
 -/
 
-namespace LeanVM.Protocol.Whir
+namespace Pcs.Whir
 
 open Finset ReedSolomon.HiddenDerivative
 
@@ -209,4 +209,4 @@ theorem card_iList_johnsonAgreement_le {n : ℕ} (domain : Fin n ↪ F) {D : ℕ
 end List
 
 end
-end LeanVM.Protocol.Whir
+end Pcs.Whir

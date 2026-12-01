@@ -38,7 +38,7 @@ proof of work before it:
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol Iop LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node
 open scoped ENNReal
 
@@ -146,8 +146,8 @@ theorem flat2_lambdaPowers (lam : E) : ∀ n, flat2 (lambdaPowers lam n) =
 /-- The gaps combined by the powers of `λ` are the gaps' power batch at `λ`. -/
 theorem dot_powers_eq {G : List E} {n : ℕ} (hG : G.length = 2 * n) (lam : E) :
     dot (flat2 (lambdaPowers lam n)) G =
-      LeanVM.Protocol.powerBatch (fun j : Fin (2 * n) ↦ G.getD j 0) lam := by
-  rw [flat2_lambdaPowers, Whir.Complete.dot_eq_sum _ _ (by simp [hG]), LeanVM.Protocol.powerBatch,
+      Iop.powerBatch (fun j : Fin (2 * n) ↦ G.getD j 0) lam := by
+  rw [flat2_lambdaPowers, Whir.Complete.dot_eq_sum _ _ (by simp [hG]), Iop.powerBatch,
     Fin.sum_univ_eq_sum_range (fun j ↦ G.getD j 0 * lam ^ j), List.length_map, List.length_range]
   refine Finset.sum_congr rfl fun j hj ↦ ?_
   rw [List.getD_eq_getElem _ _ (by simpa using hj), List.getElem_map, List.getElem_range,
@@ -165,11 +165,11 @@ theorem lam_bad_card {G : List E} {n : ℕ} (hG : G.length = 2 * n) (hg : ∃ g 
     show G.getD i 0 ≠ 0
     rw [List.getD_eq_getElem _ _ hi]
     exact hne
-  have h := LeanVM.Protocol.card_false_batch_le _ _ ha
+  have h := Iop.card_false_batch_le _ _ ha
   rw [← Set.ncard_coe_finset] at h
   refine le_of_eq_of_le (congrArg Set.ncard ?_) h
   ext c
-  simp [dot_powers_eq hG, LeanVM.Protocol.powerBatch]
+  simp [dot_powers_eq hG, Iop.powerBatch]
 
 /-- **The challenge `λ`**, for `n < M` children whose `2n` gaps are not all zero: doom kept, the
 gaps' combination by `λ`'s powers nonzero, but for a fraction `(2M - 3)/|E|` of its values. -/

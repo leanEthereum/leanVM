@@ -31,8 +31,8 @@ to each other: the bus's `BusResult` to the table sumcheck. Against the honest p
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Iop LeanVM.Protocol.LeanIsa Iop.EndToEnd
+open LeanVM.Protocol.EndToEnd.Front
 
 @[expose] public section
 

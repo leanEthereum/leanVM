@@ -25,31 +25,33 @@ and permutation. `Corr.bind` composes the relation along `bind`, which is how th
 prover is related to the specification phase by phase.
 -/
 
-namespace LeanVM.Prover
+namespace Snark.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Iop.Prover
 
 @[expose] public section
 
-namespace Script
+section
+
+open Iop.Prover.Script
 
 variable {α β γ : Type}
 
-theorem bind_assoc' (p : Script α) (f : α → Script β) (g : β → Script γ) :
+theorem _root_.Iop.Prover.Script.bind_assoc' (p : Script α) (f : α → Script β) (g : β → Script γ) :
     (p.bind f).bind g = p.bind fun a ↦ (f a).bind g := by
   induction p with
   | ret a => rfl
-  | send x k ih => simp only [bind, ih]
-  | sample k ih => simp only [bind, ih]
-  | grind o k ih => simp only [bind, ih]
-  | commit w k ih => simp only [bind, ih]
-  | query k ih => simp only [bind, ih]
+  | send x k ih => simp only [Script.bind, ih]
+  | sample k ih => simp only [Script.bind, ih]
+  | grind o k ih => simp only [Script.bind, ih]
+  | commit w k ih => simp only [Script.bind, ih]
+  | query k ih => simp only [Script.bind, ih]
 
-end Script
+end
 
 /-- The statement's round grind is the specification's, for a round of `count` coefficients. -/
 theorem roundGrind_eq {count : ℕ} {c : List E} (hc : c.length = count) (mode : Option E) :
-    roundGrind mode c = LeanVM.Protocol.EndToEnd.Complete.roundBits count mode := by
+    roundGrind mode c = Snark.EndToEnd.Complete.roundBits count mode := by
   subst hc; rfl
 
 /-- **The scripts make the same moves**, and end in results related by `R`. -/
@@ -325,4 +327,4 @@ theorem interact_corr (chal : List Ev → E) {γ : Type} :
 end Run
 
 end
-end LeanVM.Prover
+end Snark.Prover

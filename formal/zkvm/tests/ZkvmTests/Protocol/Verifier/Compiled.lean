@@ -26,8 +26,8 @@ sizes (memory `2^16`, the row counts `4, 2, 2, 4, 4, 8`, the rate exponent), two
 
 namespace LeanVMTests.Protocol.Verifier.Compiled
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Snark LeanVM.Protocol.Verifier Pcs.Verifier
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.KeccakHash
 
 /-- The driver's 64-bit word generator. -/
 def fw (k lane : ℕ) : ℕ :=
@@ -62,7 +62,7 @@ def prefixProgram : VerifierProgram (List E) := do
 
 /-- The compiled reading of `prefixProgram` on a stream, from the deployed seed. -/
 def prefixRun (s : List E) : Option (List E × VerifierProgramState) :=
-  Id.run (Compile.run (m := Id) keccakF1600 prefixProgram
+  Id.run (Iop.run (m := Id) keccakF1600 prefixProgram
     ⟨⟨seed sampleBytecode samplePublicInput, [], none⟩, s, [], []⟩)
 
 /-! ## The sponge agrees with the pinned verifier's -/

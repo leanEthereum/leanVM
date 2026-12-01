@@ -27,7 +27,7 @@ value (`BytecodeAt`), and the run ends on a squeeze, nothing waiting.
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol Snark LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -176,7 +176,7 @@ theorem bytecodeAt_claimed' (bytecode : List K) (cl : BytecodeClaim) (pt : List 
     (h : pt = cl.bytecodePoint ∧ v = cl.bytecodeValue) :
     BytecodeAt (claimedBytecodeValue cl) bytecode pt v := by
   intro s
-  simp [claimedBytecodeValue, tbRun, VerifierProgram.require, h, Compile.runWithHash]
+  simp [claimedBytecodeValue, tbRun, VerifierProgram.require, h, Snark.runWithHash]
   rfl
 
 /-- **An accepting run of `tablesSeg` on a claimed evaluator, read back.** -/

@@ -35,9 +35,9 @@ the cube, the layer identity a grand-product argument runs sumcheck on,
   identity about it takes `m ≤ μ`.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
-open CompPoly CMlPolynomialEval
+open CompPoly CMlPolynomialEval Iop
 
 @[expose] public section
 
@@ -212,4 +212,4 @@ theorem layerTable_zero_getElem {μ : ℕ} (t : CMlPolynomialEval R μ) :
   exact getElem_congr_idx (by simp [childIndex_val])
 
 end
-end LeanVM.Protocol
+end Snark

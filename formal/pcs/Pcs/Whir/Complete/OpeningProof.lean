@@ -34,10 +34,9 @@ the invariant at level `0`: the claims' batched value is the pairing of the basi
 (`readRow_stackWord`).
 -/
 
-namespace LeanVM.Protocol.Whir.Complete
+namespace Pcs.Whir.Complete
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
-  LeanVM.Protocol.Whir LeanVM.Protocol.EndToEnd LeanVM.Prover LeanVM.Prover.Enc Finset
+open LeanVM.Parameters LeanVM.Protocol Iop Pcs.Verifier Pcs.EndToEnd Iop.Prover Finset Iop.Whir.Complete
 
 @[expose] public section
 
@@ -52,7 +51,7 @@ theorem openingComplete : OpeningComplete := by
   simp only [Script.bind_eq]
   refine Follows.bind (fun cs c c' h ↦ ?_) _ _ _ (Follows.sampleE_sampleE _)
   obtain ⟨rfl, rfl⟩ := h
-  simp only [verifyWhir, hc, Verifier.liftOption, VerifierProgram.bind_eq, VerifierProgram.ret_bind,
+  simp only [verifyWhir, hc, Iop.liftOption, VerifierProgram.bind_eq, VerifierProgram.ret_bind,
     List.head?_cons, Option.map_some, Option.getD_some]
   set scales := powers c claims.length
   have hst : (stackTable μ q).toArray.size = (2 ^ (μ - laneBits) + 0) * 2 ^ laneBits := by
@@ -87,4 +86,4 @@ theorem openingComplete : OpeningComplete := by
     exact h
 
 end
-end LeanVM.Protocol.Whir.Complete
+end Pcs.Whir.Complete

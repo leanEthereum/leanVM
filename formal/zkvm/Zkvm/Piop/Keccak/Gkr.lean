@@ -37,8 +37,8 @@ equality weights of `(r_low, r_pack)`, the reading of every claim on the committ
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Front Finset
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open Finset
 open scoped ENNReal
 
 @[expose] public section
@@ -288,8 +288,8 @@ doom of the claim at depth `12`, on the committed inputs.
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open Snark.EndToEnd.Front
 open scoped ENNReal
 
 @[expose] public section
@@ -355,8 +355,8 @@ ending at the slot point `ρ` on `W̃(ρ)·Q̃(ρ)`; the verifier computes `W̃(
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Finset
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open Snark.EndToEnd.Complete Finset
 open scoped ENNReal
 
 @[expose] public section
@@ -527,8 +527,8 @@ The claim at depth `12` is on the committed inputs, slot `25m + ℓ` of `q_kecca
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Finset
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open Snark.EndToEnd.Complete Finset
 open scoped ENNReal
 
 @[expose] public section
@@ -716,8 +716,8 @@ challenges escaping at `L₀·2/|E|`; the carried predicate `R` rides along.
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Finset
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open Snark.EndToEnd.Front Finset
 open scoped ENNReal
 
 @[expose] public section
@@ -847,8 +847,8 @@ input at `inst` passes every check here (the phase drawing `inst` charges that, 
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Finset
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop Pcs LeanVM.Protocol.Verifier
+open Snark.EndToEnd.Front Finset
 open scoped ENNReal
 
 @[expose] public section

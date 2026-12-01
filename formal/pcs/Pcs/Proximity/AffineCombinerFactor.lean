@@ -51,7 +51,7 @@ The proof is the paper's, in the coordinates `(Y, V, Z)` of its Claim 4.9, over
   `deg(surface) · (n · deg(cut) / (A - B))²`.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Finset Polynomial Polynomial.UniversalHenselNumerator
 
@@ -403,4 +403,4 @@ theorem hatP_eq {p κ : ℕ} [hp : Fact p.Prime] [CharP k p] (he : e = p ^ κ)
 end Taylor
 end
 
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner

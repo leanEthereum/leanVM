@@ -33,7 +33,7 @@ booleanity (`b * b == b`, or the write-once `bits[i] = b * b`) and a reconstruct
 
 namespace LeanVM.Guest.Value
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop
 
 @[expose] public section
 

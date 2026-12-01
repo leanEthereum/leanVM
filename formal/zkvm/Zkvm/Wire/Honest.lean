@@ -35,8 +35,8 @@ The pruning idea and its formalization on leanerVM's main branch are scaraven's
 
 namespace LeanVM.Wire
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol Iop Snark LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.KeccakHash
 
 variable {α β : Type}
 
@@ -624,7 +624,7 @@ theorem wired_commitStack (μ r : ℕ) (shapes : List (ℕ × ℕ)) (n : ℕ) :
   rw [commitStack_eq]
   refine Wired.no_bind (noOpen_liftOption _) fun shape hc ↦ ?_
   have hs : commitShapeOf μ r = some shape := by
-    unfold Verifier.liftOption at hc
+    unfold Iop.liftOption at hc
     split at hc
     · cases hc
     · next a ha => rw [VerifierProgram.returns_ret hc]; exact ha
@@ -649,7 +649,7 @@ theorem wired_leanVmProgram (bytecode : List K) (publicInput : Digest256) :
   unfold verifyWhir
   refine Wired.no_bind (noOpen_liftOption _) fun config hc ↦ ?_
   have hc' : Whir.ladder ls.1.stackLog ls.2 = some config := by
-    unfold Verifier.liftOption at hc
+    unfold Iop.liftOption at hc
     split at hc
     · cases hc
     · next a ha => rw [VerifierProgram.returns_ret hc]; exact ha
@@ -674,7 +674,7 @@ section
 # One tree's openings are decodable
 
 The honest prover opens a committed word's tree at the queried positions,
-`ps.map (openingAt h ht word)` (`LeanVM.Protocol.Compile.openingAt`). The tree's node at level `l`
+`ps.map (openingAt h ht word)` (`Snark.openingAt`). The tree's node at level `l`
 and position `j` is `honestNode h word l j` (the leaves at level `0`). Climbing an opening at
 `q < 2^ht` for `l` levels reaches `honestNode h word l (q / 2^l)` (`climbTo_openingAt`), and its
 `l`-th sibling is `honestNode h word l (sibling (q / 2^l))` (`getD_openingAt`); so two openings
@@ -691,7 +691,7 @@ The pruning idea and its formalization on leanerVM's main branch are scaraven's
 namespace LeanVM.Wire
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.MerkleTree
+open LeanVM.Protocol.Compile Iop Snark Snark.MerkleTree
 
 section Generic
 
@@ -844,9 +844,8 @@ The pruning idea and its formalization on leanerVM's main branch are scaraven's
 namespace LeanVM.Wire
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.MerkleTree
-open LeanVM.Prover (Tree buildTreeWithHash leafDigestsWithHash parentsWithHash levelsWithHash
-  searchM findNonceM)
+open LeanVM.Protocol.Compile Iop Snark
+open Snark.Prover (Tree buildTreeWithHash leafDigestsWithHash parentsWithHash levelsWithHash searchM findNonceM)
 
 /-- The shapes (height, width) of a list of commitments. -/
 def shapesOf (cs : List (ℕ × ℕ × Word)) : List (ℕ × ℕ) := cs.map fun c ↦ (c.1, c.2.1)
@@ -1059,10 +1058,10 @@ The pruning idea and its formalization on leanerVM's main branch are scaraven's
 namespace LeanVM.Wire
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+open LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
 open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.KeccakHash
-open LeanVM.Prover (proveWithHash witness? witness?_spec isSome_witness?_iff corr_honestScript
-  runScript_corr runScript_eq_proveM traceSizes traceWitness childFor_trace)
+open LeanVM.Prover (proveWithHash witness? witness?_spec isSome_witness?_iff corr_honestScript traceSizes traceWitness childFor_trace)
+open Snark.Prover (runScript_corr runScript_eq_proveM)
 
 section Monadic
 

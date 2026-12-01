@@ -21,10 +21,10 @@ public import Iop.Verifier.Tables
 * `getD_toList`: arrays read as lists.
 -/
 
-namespace LeanVM.Prover
+namespace Pcs.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Complete
-open LeanVM.Protocol.EndToEnd
+open LeanVM.Parameters Iop Iop.Whir.Complete
+open Iop.EndToEnd
 
 @[expose] public section
 
@@ -100,4 +100,4 @@ theorem sumRange_eq (n : ℕ) (f : ℕ → E) : sumRange n f = ∑ i ∈ Finset.
     rw [Nat.fold_succ, ih, Finset.sum_range_succ]
 
 end
-end LeanVM.Prover
+end Pcs.Prover

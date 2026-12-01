@@ -40,7 +40,7 @@ is (`Gpoly`, eq. `keccak:eq:product`)
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Complete Finset Polynomial
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Snark.EndToEnd.Complete Finset Polynomial
 
 @[expose] public section
 
@@ -311,8 +311,8 @@ sumcheck family when, for each `acc`, `x ↦ F q (acc ++ [x])` is a polynomial o
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Polynomial
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open Snark.EndToEnd.Front Snark.EndToEnd.Complete Polynomial
 open scoped ENNReal
 
 @[expose] public section
@@ -635,7 +635,7 @@ is the summand of the pack rounds (eq. `keccak:eq:after-packs`):
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Complete Finset Polynomial
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Snark.EndToEnd.Complete Finset Polynomial
 
 @[expose] public section
 

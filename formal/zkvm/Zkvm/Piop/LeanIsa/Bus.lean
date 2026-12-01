@@ -30,7 +30,7 @@ ensemble.
 
 namespace LeanVM.Protocol.LeanIsa
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Iop Snark
 open Air.Flat (Component EnsembleWitness Ensemble)
 
 @[expose] public section

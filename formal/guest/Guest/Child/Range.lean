@@ -32,8 +32,8 @@ program it refines, so the deferring program's are among the verifier's.
 
 namespace LeanVM.Guest.Child
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Guest.Functions.VerifySub
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.KeccakHash LeanVM.Guest.Functions.VerifySub
 
 @[expose] public section
 
@@ -339,7 +339,7 @@ theorem inRange_commitStack (μ r : ℕ) (hs : List ℕ) :
   rw [commitStack_eq]
   refine InRange.nc_bind (noCommit_liftOption _) fun shape hc ↦ ?_
   have hs' : commitShapeOf μ r = some shape := by
-    unfold Verifier.liftOption at hc
+    unfold Iop.liftOption at hc
     split at hc
     · cases hc
     · next a ha => rw [VerifierProgram.returns_ret hc]; exact ha
@@ -357,7 +357,7 @@ theorem inRange_verifyStackedOpening {μ r : ℕ} {level : Whir.Level} {rest : L
   refine InRange.nc_bind noCommit_sampleE fun _ _ ↦ ?_
   refine InRange.nc_bind (noCommit_liftOption _) fun config hc ↦ ?_
   have hc' : Whir.ladder μ r = some config := by
-    unfold Verifier.liftOption at hc
+    unfold Iop.liftOption at hc
     split at hc
     · cases hc
     · next a ha => rw [VerifierProgram.returns_ret hc]; exact ha

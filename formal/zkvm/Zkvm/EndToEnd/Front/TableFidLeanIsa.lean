@@ -49,8 +49,8 @@ instance's, at `fl = none` the reduction-blind instance's.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.TableSumcheck CompPoly CPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop Snark Snark.EndToEnd.Front
+open LeanVM.Protocol.LeanIsa Snark.TableSumcheck CompPoly CPoly CMlPolynomialEval
 open Finset
 open scoped NNReal ENNReal
 
@@ -487,7 +487,7 @@ theorem busWit_layer_point (I : M3Instance) (input : I.Stmt) (w : BusWit) :
 /-- **The protocol's bus claims are the program's.** -/
 theorem busOut_columns_mem (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl).μBus)
     (hm : w.memory.length = 2)
-    (c : ColumnClaim (leanIsaWith prog s fl))
+    (c : Snark.ColumnClaim (leanIsaWith prog s fl))
     (hc : c ∈ (Bus.busOut (leanIsaWith_conditions prog s fl)
       (w.layer (leanIsaWith prog s fl) input)
       (w.vals (leanIsaWith prog s fl))).columns.toList) :
@@ -528,7 +528,7 @@ theorem finalClaims_mem (ξ : E) (w : BusWit) (ch : List E) (evs : List (List E)
     (hch : ch.length = (leanIsaWith prog s fl).τmax)
     (hs : ReadShape (rowsOf (verifierLayout prog s) (w.result (verifierLayout prog s)) ch.reverse)
       evs)
-    (c : ColumnClaim (leanIsaWith prog s fl))
+    (c : Snark.ColumnClaim (leanIsaWith prog s fl))
     (hc : c ∈ (finalClaims (leanIsaWith prog s fl) (vecOf _ ch).reverse
       (vecOf (leanIsaWith prog s fl).tableColumns evs.flatten)).toList) :
     (⟨refCol c.col, c.point.toList, c.value⟩ : Verifier.ColumnClaim) ∈

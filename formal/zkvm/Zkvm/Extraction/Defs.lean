@@ -33,8 +33,8 @@ not part of the statement:
 
 namespace LeanVM.Extraction
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Parameters.Whir
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Pcs.Extraction
+open LeanVM.Protocol.Verifier Pcs.Parameters.Whir
 
 @[expose] public section
 

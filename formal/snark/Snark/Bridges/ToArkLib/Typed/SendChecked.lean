@@ -27,7 +27,7 @@ check carries a statement with no witness into the output relation
 (`sendChecked_no_security`).
 -/
 
-namespace LeanVM.Protocol.Typed
+namespace Snark.Typed
 
 open Interaction Interaction.TwoParty Interaction.Oracle Interaction.Oracle.Security
 open OracleComp OracleSpec
@@ -139,4 +139,4 @@ theorem sendChecked_no_security {err : Errors (sayTree M) (sayRoles M)}
   hin w' hw'
 
 end
-end LeanVM.Protocol.Typed
+end Snark.Typed

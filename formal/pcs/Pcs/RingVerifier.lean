@@ -16,7 +16,7 @@ public import Pcs.Statement.RingSwitch
 /-!
 # The verifier's ring switching
 
-`LeanVM.Protocol.Verifier.ringSwitch point s` (`crates/verifier/src/ring_switch.rs` at
+`Pcs.Verifier.ringSwitch point s` (`crates/verifier/src/ring_switch.rs` at
 leanVM) grinds `batchGrindingBits`, draws sixteen challenges, `f` the first eight and `g`
 the last eight, and returns the target and the weight. Its helpers transcribe the Rust as
 `RingMap`'s do, `frobenius8` by a power rather than by squarings:
@@ -34,9 +34,9 @@ the last eight, and returns the target and the weight. Its helpers transcribe th
   so the specification charges them as one group.
 -/
 
-namespace LeanVM.Protocol.Ring
+namespace Pcs.Ring
 
-open LeanVM.Parameters Finset
+open LeanVM.Parameters Pcs.Parameters Finset LeanVM.Protocol
 open scoped ENNReal
 
 @[expose] public section
@@ -52,7 +52,7 @@ theorem verifier_frobenius8 : (Verifier.frobenius8 : E → ℕ → E) = frobeniu
 
 theorem verifier_ringPsi : (Verifier.ringPsi : E → List E → E) = ringPsi := rfl
 
-theorem verifier_polyEval : (Verifier.polyEval : List E → E → E) = hornerEval := rfl
+theorem verifier_polyEval : (Iop.polyEval : List E → E → E) = hornerEval := rfl
 
 theorem verifier_gen : Verifier.gen = genE := rfl
 
@@ -74,12 +74,12 @@ theorem verifier_ringCoefficients :
 
 /-- `eq_eval` is the product of the zipped factors. -/
 theorem eqEval_eq_prod (l r : List E) :
-    Verifier.eqEval l r = (List.zipWith (fun x z ↦ 1 + x + z) l r).prod := by
-  rw [Verifier.eqEval, List.prod_eq_foldl]
+    Iop.eqEval l r = (List.zipWith (fun x z ↦ 1 + x + z) l r).prod := by
+  rw [Iop.eqEval, List.prod_eq_foldl]
 
 /-- `eq_eval` at two points of `μ` coordinates is `eqP`. -/
 theorem eqEval_ofFn {μ : ℕ} (a b : Fin μ → E) :
-    Verifier.eqEval (List.ofFn a) (List.ofFn b) = eqP a b := by
+    Iop.eqEval (List.ofFn a) (List.ofFn b) = eqP a b := by
   rw [eqEval_eq_prod, eqP, ← List.prod_ofFn]
   congr 1
   apply List.ext_getElem (by simp)
@@ -89,7 +89,7 @@ theorem eqEval_ofFn {μ : ℕ} (a b : Fin μ → E) :
 /-- The weight's inner fold is `eq_eval` times its start. -/
 theorem foldl_zip_eqEval (c : E) : ∀ (r y : List E),
     (List.zip r y).foldl (fun product (p : E × E) ↦ product * (1 + p.1 + p.2)) c =
-      c * Verifier.eqEval r y
+      c * Iop.eqEval r y
   | [], _ => by simp [eqEval_eq_prod]
   | _ :: _, [] => by simp [eqEval_eq_prod]
   | a :: r, b :: y => by
@@ -103,7 +103,7 @@ theorem ringWeight_fold (y : List E) :
       (cs.foldl (fun (acc : E × List E) c ↦
         ((acc.1 + (List.zip acc.2 y).foldl (fun product (p : E × E) ↦
           product * (1 + p.1 + p.2)) c), acc.2.map fun value ↦ value * value)) (a, r)).1 =
-        a + idxSum cs fun k ↦ Verifier.eqEval (r.map (· ^ 2 ^ k)) y
+        a + idxSum cs fun k ↦ Iop.eqEval (r.map (· ^ 2 ^ k)) y
   | [], a, r => by simp [idxSum]
   | c :: cs, a, r => by
     rw [List.foldl_cons]
@@ -134,9 +134,9 @@ theorem verifier_ringWeight {μ : ℕ} (r r' : Fin μ → E) (cs : List E) :
 target and coefficients at their two halves. -/
 theorem ringSwitch_eq (point s : List E) :
     Verifier.ringSwitch point s =
-      (Compile.VerifierProgram.grindProofOfWork Whir.batchGrindingBits).bind fun _ ↦
-        (Compile.VerifierProgram.sampleChallenges 16).bind fun ch ↦
-          Compile.VerifierProgram.ret (ringTarget s (ch.take 8) (ch.drop 8),
+      (Iop.VerifierProgram.grindProofOfWork Whir.batchGrindingBits).bind fun _ ↦
+        (Iop.VerifierProgram.sampleChallenges 16).bind fun ch ↦
+          Iop.VerifierProgram.ret (ringTarget s (ch.take 8) (ch.drop 8),
             fun r' ↦ Verifier.ringWeight point r' (ringCoefficients (ch.take 8) (ch.drop 8))) := by
   rw [Verifier.ringSwitch, ← verifier_ringTarget, ← verifier_ringCoefficients]
   rfl
@@ -228,4 +228,4 @@ theorem ringBad_ratio_le {s z : Fin 64 → E} (h : s ≠ z) :
   exact_mod_cast card_ringBad_le h
 
 end
-end LeanVM.Protocol.Ring
+end Pcs.Ring

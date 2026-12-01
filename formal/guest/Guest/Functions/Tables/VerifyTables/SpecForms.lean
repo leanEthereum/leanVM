@@ -119,7 +119,7 @@ theorem vt_count_sum (h n o : ℕ) (col : ℕ → E) :
       List.zipWith_cons_cons] at ih ⊢
     rw [ih]
     simp [blockVal, vtBlockVal_eq, vtSlots, vtCoordVal_cons, vtCoordVal_nil, evaluate_eq_sum,
-      Form.col, Verifier.gpow, vt_ofK_ofBits_one]
+      Form.col, Iop.gpow, vt_ofK_ofBits_one]
   | [], _ :: _, hl => absurd hl (by simp)
   | _ :: _, [], hl => absurd hl (by simp)
 

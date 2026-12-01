@@ -51,9 +51,9 @@ not compute.
 Written from the specification and the protocol's relations; nothing is transcribed.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
-open LeanVM.Parameters CompPoly CMlPolynomialEval OracleComp OracleSpec
+open LeanVM.Parameters CompPoly CMlPolynomialEval OracleComp OracleSpec LeanVM.Protocol
 open scoped NNReal
 
 @[expose] public section
@@ -177,4 +177,4 @@ def valuesSecurity (h : Conditions I) :
 end Bus
 
 end
-end LeanVM.Protocol
+end Snark

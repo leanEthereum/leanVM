@@ -40,8 +40,8 @@ check, implies it (`product_check`, `final_check`). The carried predicate `R` ri
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Finset Polynomial
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open Snark.EndToEnd.Front Finset Polynomial
 open scoped ENNReal
 
 @[expose] public section

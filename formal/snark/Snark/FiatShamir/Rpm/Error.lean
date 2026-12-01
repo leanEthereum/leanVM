@@ -10,7 +10,7 @@ rather than taking them independent random functions, for an experiment of `q` p
 (`Common.keccak256_transfer2`).
 -/
 
-namespace LeanVM
+namespace Snark
 
 open scoped ENNReal
 
@@ -23,4 +23,4 @@ noncomputable def rpmError (q : ℕ) : ℝ≥0∞ := (q ^ 2 : ℝ≥0∞) / 2 ^ 
 
 end
 
-end LeanVM
+end Snark

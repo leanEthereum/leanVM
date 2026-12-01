@@ -51,12 +51,14 @@ the opening no phase commits, so the opening runs from the commitments `[stackCo
 needs.
 -/
 
+open Iop Iop.EndToEnd Pcs Snark
+
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Prover (Script)
+open Iop.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop.Whir.Complete Pcs.Whir.Complete
 
 @[expose] public section
 

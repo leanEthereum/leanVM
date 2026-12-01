@@ -30,9 +30,9 @@ public import Snark.FiatShamir.WithHashBridge
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Compiler
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Protocol
 open LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open Common (queryPermutation)
@@ -62,7 +62,7 @@ theorem Seeding.seedWith_eq {X : Type} (σ : Seeding X) {m : Type → Type} [Mon
 over `π`. -/
 theorem Argument.verifier_queryPermutation (A : Argument) (x : A.Statement) (proof : Proof) :
     A.verifier queryPermutation x proof =
-      simulateQ LeanVM.keccakCallsOverQueryPermutation
+      simulateQ Snark.keccakCallsOverQueryPermutation
         (Rom.verifierComp (A.seeding.toSeed x) (A.program x) proof) := by
   rw [Rom.simulateQ_verify]
   simp only [Argument.verifier, Rom.verify, Seeding.seedWith_eq, runProof_eq_withHash]
@@ -112,6 +112,6 @@ theorem allQ_seedRun_toSeed {X : Type} (σ : Seeding X) (x : X) :
     subst hf
     exact σ.short x) fun _ ↦ Rpm.allQ_queryF _
 
-end LeanVM.Protocol.Compiler
+end Snark
 
 end

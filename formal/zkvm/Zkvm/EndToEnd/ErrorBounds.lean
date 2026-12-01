@@ -20,6 +20,8 @@ With `V = verifierQueries = 13708`:
   completeness transfer's error is at most `2^-257`.
 -/
 
+open Snark
+
 namespace LeanVM
 
 open scoped ENNReal

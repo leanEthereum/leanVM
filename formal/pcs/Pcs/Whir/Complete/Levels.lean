@@ -13,10 +13,9 @@ public import Pcs.Whir.Complete.Encoding
 public import Pcs.Prover.WhirTables
 import Pcs.Whir.SubspaceAt
 
-namespace LeanVM.Protocol.Whir.Complete
+namespace Pcs.Whir.Complete
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
-  LeanVM.Protocol.Whir LeanVM.Prover LeanVM.Prover.Enc Finset
+open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol Iop Pcs.Verifier LeanVM.Protocol.Compile Iop.Prover Pcs.Prover Pcs.Prover.Enc Finset Iop.Whir.Complete
 
 @[expose] public section
 
@@ -697,4 +696,4 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
         rw [hwf, extRow_levelWord _ _ _ _ hq']
 
 end
-end LeanVM.Protocol.Whir.Complete
+end Pcs.Whir.Complete

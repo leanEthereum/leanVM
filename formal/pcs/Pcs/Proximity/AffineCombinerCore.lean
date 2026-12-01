@@ -47,7 +47,7 @@ line), and for at most `|F|` otherwise (`card_le_of_not_polyPair`: the admissibl
 proper `F`-affine subspace of `F²`).
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Finset Polynomial
 
@@ -438,4 +438,4 @@ theorem card_persSet_le [Fintype F] (dom : ι ↪ F) (f g : ι → L) {d A B : �
     _ ≤ _ := Nat.mul_le_mul_right _ hK
 
 end
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner

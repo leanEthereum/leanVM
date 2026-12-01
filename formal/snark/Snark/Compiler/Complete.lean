@@ -33,11 +33,11 @@ scheme's completeness (`PolyCommitment.Complete`) runs the opening of the reduct
 which hold of the stack, with the OOD claim, which holds of it by definition.
 -/
 
-namespace LeanVM.Protocol.Compiler
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.EndToEnd.Front (stackAt oodClaim)
-open LeanVM.Prover
+open LeanVM.Parameters Iop LeanVM.Protocol.Verifier
+open Snark.EndToEnd.Front (stackAt oodClaim)
+open Iop.Prover
 
 @[expose] public section
 
@@ -303,4 +303,4 @@ theorem compiledComplete_holds : CompiledComplete := by
     rfl
 
 end
-end LeanVM.Protocol.Compiler
+end Snark

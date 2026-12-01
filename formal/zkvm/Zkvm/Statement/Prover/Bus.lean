@@ -18,7 +18,7 @@ columns' extensions at the point (`mleK`); the bytecode's share and its sumcheck
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.Compile Iop.Prover Pcs.Prover
 
 /-! ## Stacking -/
 
@@ -61,7 +61,7 @@ def tableTabA (cols : Array (Array K)) (β : E) (w : List E) (b : BusBlock) : Ar
 
 /-- The state block's one leaf: `β` plus the fingerprint of `(sepState, pc, g⁰)`. -/
 def stateTabA (β : E) (w : List E) (pc : E) : Array E :=
-  #[β + dot (w.take 3) [sepState, pc, Protocol.Verifier.gpow 0]]
+  #[β + dot (w.take 3) [sepState, pc, Iop.gpow 0]]
 
 /-- The memory block's leaves: `β` plus the fingerprint of `(sepMem, gʸ, count_y, m_y)`, the
 word `m_y` its two limbs, the powers of `g` read off `pows`. -/
@@ -87,7 +87,7 @@ def bcTabA (bc : Array K) (logBc : ℕ) (pows : Array E) (β : E) (w : List E) (
 /-- The push side's blocks: the framework (counts one), then the tables'. -/
 def pushTabA (cols : Array (Array K)) (layout : Layout) (pows : Array E) (β : E) (w : List E) :
     ℕ → Array E
-  | 0 => stateTabA β w (Protocol.Verifier.gpow 0)
+  | 0 => stateTabA β w (Iop.gpow 0)
   | 1 => memTabA cols layout.logMemory pows β w fun _ ↦ 1
   | 2 => bcTabA layout.bytecode.toArray layout.logBytecode pows β w fun _ ↦ 1
   | b + 3 => tableTabA cols β w (layout.push.getD b default)
@@ -95,7 +95,7 @@ def pushTabA (cols : Array (Array K)) (layout : Layout) (pows : Array E) (β : E
 /-- The pull side's blocks: the framework (the final counts), then the tables'. -/
 def pullTabA (cols : Array (Array K)) (layout : Layout) (pows : Array E) (β : E) (w : List E) :
     ℕ → Array E
-  | 0 => stateTabA β w (Protocol.Verifier.gpow (2 ^ layout.logBytecode - 1))
+  | 0 => stateTabA β w (Iop.gpow (2 ^ layout.logBytecode - 1))
   | 1 => memTabA cols layout.logMemory pows β w fun y ↦
       ofK ((cols.getD memoryFinalCounters #[]).getD y 0)
   | 2 => bcTabA layout.bytecode.toArray layout.logBytecode pows β w fun y ↦

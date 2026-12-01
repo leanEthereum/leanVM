@@ -33,9 +33,11 @@ any permutation function in `Id`, and `LeanVM.verifyDeferred_of_leanVmVerifier` 
 Keccak-f[1600]. The converse, under a true claim, is `verify_of_verifyDeferred`.
 -/
 
+open Iop Pcs.Verifier
+
 namespace LeanVM.Protocol.Verifier.Defers
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Snark
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 
 @[expose] public section
@@ -91,9 +93,9 @@ def busOf (y : Pre) : BusResult :=
     [⟨memoryFinalCounters, memoryLow, y.memoryFinal⟩, ⟨bytecodeFinalCounters, bytecodeLow,
       y.bytecodeFinal⟩]
   let fp := fingerprints y.weights y.memory memoryLow bytecodeLow y.share
-  let pcFinal := Verifier.gpow (2 ^ layout.logBytecode - 1)
+  let pcFinal := Iop.gpow (2 ^ layout.logBytecode - 1)
   let forms0 : List (List Form) := tables.map fun _ ↦ [{}, {}, {}]
-  let (forms1, total0) := accumulateSide forms0 0 layout.push pushLayout (fp (Verifier.gpow 0) 1 1)
+  let (forms1, total0) := accumulateSide forms0 0 layout.push pushLayout (fp (Iop.gpow 0) 1 1)
     y.weights y.beta y.point (y.treeValues.getD 0 0)
   let (forms2, total1) := accumulateSide forms1 1 layout.pull pullLayout
     (fp pcFinal y.memoryFinal y.bytecodeFinal) y.weights y.beta y.point (y.treeValues.getD 1 0)
@@ -158,13 +160,13 @@ variable (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) (byte
 value at the point the run evaluates. -/
 theorem run_claimed_of_computed (k : Unit → VerifierProgram Bool) {st : VerifierProgramState}
     {r : Bool × VerifierProgramState}
-    (h : Compile.runWithHash H F ((verifyExecution computedBytecodeValue bytecode
+    (h : Snark.runWithHash H F ((verifyExecution computedBytecodeValue bytecode
       publicInput).bind k) st = some r) :
     ∃ c : BytecodeClaim, c.Holds bytecode ∧
-      Compile.runWithHash H F ((verifyExecution (claimedBytecodeValue c) bytecode
+      Snark.runWithHash H F ((verifyExecution (claimedBytecodeValue c) bytecode
         publicInput).bind k) st = some r := by
   rw [execSplit, VerifierProgram.bind_assoc, runWithHash_bind] at h
-  rcases hp : Compile.runWithHash H F (prefixProg bytecode) st with _ | ⟨y, s1⟩
+  rcases hp : Snark.runWithHash H F (prefixProg bytecode) st with _ | ⟨y, s1⟩
   · rw [hp] at h; simp at h
   rw [hp] at h
   have hy : y.layout.bytecode = bytecode :=
@@ -181,17 +183,17 @@ theorem run_claimed_of_computed (k : Unit → VerifierProgram Bool) {st : Verifi
   · exfalso
     simp only [computedBytecodeValue, VerifierProgram.require, hv, ↓reduceIte,
       VerifierProgram.bind] at h
-    simp [Compile.runWithHash] at h
+    simp [Snark.runWithHash] at h
 
 /-- **A run with a claim that returns has the prefix's point and value as its claim.** -/
 theorem claim_of_run_claimed {c : BytecodeClaim} (k : Unit → VerifierProgram Bool)
     {st : VerifierProgramState} {r : Bool × VerifierProgramState}
-    (h : Compile.runWithHash H F ((verifyExecution (claimedBytecodeValue c) bytecode
+    (h : Snark.runWithHash H F ((verifyExecution (claimedBytecodeValue c) bytecode
       publicInput).bind k) st = some r) :
-    ∃ y s1, Compile.runWithHash H F (prefixProg bytecode) st = some (y, s1) ∧
+    ∃ y s1, Snark.runWithHash H F (prefixProg bytecode) st = some (y, s1) ∧
       c = ⟨y.bytecodePoint, y.value⟩ := by
   rw [execSplit, VerifierProgram.bind_assoc, runWithHash_bind] at h
-  rcases hp : Compile.runWithHash H F (prefixProg bytecode) st with _ | ⟨y, s1⟩
+  rcases hp : Snark.runWithHash H F (prefixProg bytecode) st with _ | ⟨y, s1⟩
   · rw [hp] at h; simp at h
   rw [hp] at h
   refine ⟨y, s1, rfl, ?_⟩
@@ -203,7 +205,7 @@ theorem claim_of_run_claimed {c : BytecodeClaim} (k : Unit → VerifierProgram B
   · exfalso
     simp only [claimedBytecodeValue, VerifierProgram.require, hv, ↓reduceIte,
       VerifierProgram.bind] at h
-    simp [Compile.runWithHash] at h
+    simp [Snark.runWithHash] at h
 
 /-- **An accepted proof with the computed value is accepted with a true claim.** -/
 theorem runProof_claimed_of_computed {sd : KeccakState} {π : Proof}
@@ -214,7 +216,7 @@ theorem runProof_claimed_of_computed {sd : KeccakState} {π : Proof}
           publicInput).bind fun _ ↦ VerifierProgram.ret true) sd π) = true := by
   unfold runProofWithHash at h ⊢
   revert h
-  match hr : Compile.runWithHash H F ((verifyExecution computedBytecodeValue bytecode
+  match hr : Snark.runWithHash H F ((verifyExecution computedBytecodeValue bytecode
       publicInput).bind fun _ ↦ VerifierProgram.ret true)
         ⟨⟨sd, [], none⟩, π.stream, π.openings, []⟩ with
   | some (true, s) =>
@@ -230,11 +232,11 @@ theorem runProof_claimed_of_computed {sd : KeccakState} {π : Proof}
 theorem claim_of_runProof_claimed {c : BytecodeClaim} {sd : KeccakState} {π : Proof}
     (h : Id.run (runProofWithHash H F ((verifyExecution (claimedBytecodeValue c) bytecode
         publicInput).bind fun _ ↦ VerifierProgram.ret true) sd π) = true) :
-    ∃ y s1, Compile.runWithHash H F (prefixProg bytecode)
+    ∃ y s1, Snark.runWithHash H F (prefixProg bytecode)
         ⟨⟨sd, [], none⟩, π.stream, π.openings, []⟩ = some (y, s1) ∧
       c = ⟨y.bytecodePoint, y.value⟩ := by
   unfold runProofWithHash at h
-  generalize hr : Compile.runWithHash H F ((verifyExecution (claimedBytecodeValue c) bytecode
+  generalize hr : Snark.runWithHash H F ((verifyExecution (claimedBytecodeValue c) bytecode
       publicInput).bind fun _ ↦ VerifierProgram.ret true)
         ⟨⟨sd, [], none⟩, π.stream, π.openings, []⟩ = o at h
   rcases o with _ | ⟨_ | _, _⟩
@@ -249,7 +251,7 @@ end LeanVM.Protocol.Verifier.Defers
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Snark
 open LeanVM.Protocol.KeccakHash Defers
 
 @[expose] public section

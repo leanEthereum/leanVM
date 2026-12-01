@@ -17,7 +17,7 @@ public import Snark.Statement.Compiler.Cost
 
 The random-oracle theorem (`Snark.FiatShamir.Compile.Rom.Sound`, `romSound`) needs a bound `QV`
 on the number of oracle queries the compiled verifier makes on *every* proof
-(`IsTotalQueryBound (verifierComp σ P π) QV`). The compiled run (`LeanVM.Protocol.Compile.run`)
+(`IsTotalQueryBound (verifierComp σ P π) QV`). The compiled run (`Iop.run`)
 makes, per node of the program,
 
 * `read`: one absorption, which permutes the sponge (one query) when four scalars wait;
@@ -50,30 +50,34 @@ postcondition.
   program).
 -/
 
-namespace LeanVM.Protocol.Compile
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop LeanVM.Protocol LeanVM.Protocol.Compile
+open Snark.Rom
 open OracleComp OracleSpec
 
 @[expose] public section
 
 /-! ## The cost calculus -/
 
-namespace VerifierProgram
+section
+
+open Iop.VerifierProgram
 
 variable {α β : Type}
 
-namespace Costs
+section
+
+open Iop.VerifierProgram.Costs
 
 variable {height : ℕ}
 
-theorem ret' {a : α} {n : ℕ} {Q : α → Prop} (h : Q a) : Costs height (ret a) n Q := h
+theorem _root_.Iop.VerifierProgram.Costs.ret' {a : α} {n : ℕ} {Q : α → Prop} (h : Q a) : Costs height (ret a) n Q := h
 
-theorem fail' {n : ℕ} {Q : α → Prop} : Costs height (fail : VerifierProgram α) n Q := trivial
+theorem _root_.Iop.VerifierProgram.Costs.fail' {n : ℕ} {Q : α → Prop} : Costs height (fail : VerifierProgram α) n Q := trivial
 
 /-- Monotonicity in the budget and the postcondition. -/
-theorem mono {p : VerifierProgram α} {n m : ℕ} {Q R : α → Prop} (h : Costs height p n Q) (hnm
+theorem _root_.Iop.VerifierProgram.Costs.mono {p : VerifierProgram α} {n m : ℕ} {Q R : α → Prop} (h : Costs height p n Q) (hnm
     : n ≤ m)
     (hQR : ∀ a, Q a → R a) : Costs height p m R := by
   induction p generalizing n m with
@@ -86,7 +90,7 @@ theorem mono {p : VerifierProgram α} {n m : ℕ} {Q R : α → Prop} (h : Costs
   | query i ps k ih => exact ⟨by have := h.1; omega, fun r ↦ ih r (h.2 r) (by omega)⟩
 
 /-- Two postconditions at one budget. -/
-theorem and {p : VerifierProgram α} {n : ℕ} {Q R : α → Prop} (hQ : Costs height p n Q)
+theorem _root_.Iop.VerifierProgram.Costs.and {p : VerifierProgram α} {n : ℕ} {Q R : α → Prop} (hQ : Costs height p n Q)
     (hR : Costs height p n R) : Costs height p n fun a ↦ Q a ∧ R a := by
   induction p generalizing n with
   | ret a => exact ⟨hQ, hR⟩
@@ -99,7 +103,7 @@ theorem and {p : VerifierProgram α} {n : ℕ} {Q R : α → Prop} (hQ : Costs h
 
 /-- **Sequencing**: the costs add, the continuation charged only at the values the first part
 returns. -/
-theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} {n m : ℕ} {Q : α → Prop} {R : β
+theorem _root_.Iop.VerifierProgram.Costs.bind {p : VerifierProgram α} {f : α → VerifierProgram β} {n m : ℕ} {Q : α → Prop} {R : β
     → Prop}
     (hp : Costs height p n Q) (hf : ∀ a, Q a → Costs height (f a) m R) :
     Costs height (p.bind f) (n + m) R := by
@@ -129,107 +133,107 @@ theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} {n m : ℕ
       have := hp.1; omega] at this
 
 /-- Sequencing in `do` notation. -/
-theorem bind' {p : VerifierProgram α} {f : α → VerifierProgram β} {n m : ℕ} {Q : α → Prop} {R : β
+theorem _root_.Iop.VerifierProgram.Costs.bind' {p : VerifierProgram α} {f : α → VerifierProgram β} {n m : ℕ} {Q : α → Prop} {R : β
     → Prop}
     (hp : Costs height p n Q) (hf : ∀ a, Q a → Costs height (f a) m R) :
-    Costs height (p >>= f) (n + m) R := bind hp hf
+    Costs height (p >>= f) (n + m) R := Costs.bind hp hf
 
 /-- Sequencing against a fixed budget: the first part spends `a` of `n`, the continuation the
 rest. -/
-theorem seq {p : VerifierProgram α} {f : α → VerifierProgram β} {a n : ℕ} {Q : α → Prop} {R : β
+theorem _root_.Iop.VerifierProgram.Costs.seq {p : VerifierProgram α} {f : α → VerifierProgram β} {a n : ℕ} {Q : α → Prop} {R : β
     → Prop}
     (hp : Costs height p a Q) (hf : ∀ x, Q x → Costs height (f x) (n - a) R) (ha : a ≤ n) :
     Costs height (p >>= f) n R :=
-  (bind hp hf).mono (by omega) fun _ h ↦ h
+  (Costs.bind hp hf).mono (by omega) fun _ h ↦ h
 
 /-- A conditional costs the larger of its branches. -/
-theorem ite {c : Prop} [Decidable c] {p q : VerifierProgram α} {n : ℕ} {Q : α → Prop}
+theorem _root_.Iop.VerifierProgram.Costs.ite {c : Prop} [Decidable c] {p q : VerifierProgram α} {n : ℕ} {Q : α → Prop}
     (hp : c → Costs height p n Q) (hq : ¬ c → Costs height q n Q) :
     Costs height (if c then p else q) n Q := by
   split
   · exact hp ‹_›
   · exact hq ‹_›
 
-theorem pure0 (a : α) : Costs height (pure a : VerifierProgram α) 0 fun _ ↦ True := trivial
+theorem _root_.Iop.VerifierProgram.Costs.pure0 (a : α) : Costs height (pure a : VerifierProgram α) 0 fun _ ↦ True := trivial
 
-theorem readE : Costs height VerifierProgram.readScalar 1 fun _ ↦ True := ⟨le_rfl, fun _ ↦ trivial⟩
+theorem _root_.Iop.VerifierProgram.Costs.readE : Costs height VerifierProgram.readScalar 1 fun _ ↦ True := ⟨le_rfl, fun _ ↦ trivial⟩
 
-theorem sampleE : Costs height VerifierProgram.sampleChallenge 4 fun _ ↦ True := ⟨le_rfl, fun _ ↦
+theorem _root_.Iop.VerifierProgram.Costs.sampleE : Costs height VerifierProgram.sampleChallenge 4 fun _ ↦ True := ⟨le_rfl, fun _ ↦
     trivial⟩
 
 /-- `n` reads cost `n`, and return `n` scalars. -/
-theorem readN : ∀ n, Costs height (VerifierProgram.readScalars n) n fun xs ↦ xs.length = n
+theorem _root_.Iop.VerifierProgram.Costs.readN : ∀ n, Costs height (VerifierProgram.readScalars n) n fun xs ↦ xs.length = n
   | 0 => rfl
   | n + 1 => by
-    have h := bind (height := height) readE fun x (_ : True) ↦
-      bind (m := 0) (readN n) fun xs (hxs : xs.length = n) ↦
+    have h := Costs.bind (height := height) readE fun x (_ : True) ↦
+      bind (m := 0) (Iop.VerifierProgram.Costs.readN n) fun xs (hxs : xs.length = n) ↦
         (show Costs height (ret (x :: xs)) 0 fun ys ↦ ys.length = n + 1 by
           show (x :: xs).length = n + 1
           simp [hxs])
     exact h.mono (by omega) fun _ h ↦ h
 
 /-- `n` samples cost `4n`, and return `n` challenges. -/
-theorem sampleN : ∀ n, Costs height (VerifierProgram.sampleChallenges n) (4 * n) fun xs ↦
+theorem _root_.Iop.VerifierProgram.Costs.sampleN : ∀ n, Costs height (VerifierProgram.sampleChallenges n) (4 * n) fun xs ↦
     xs.length = n
   | 0 => rfl
   | n + 1 => by
-    have h := bind (height := height) sampleE fun x (_ : True) ↦
-      bind (m := 0) (sampleN n) fun xs (hxs : xs.length = n) ↦
+    have h := Costs.bind (height := height) sampleE fun x (_ : True) ↦
+      bind (m := 0) (Iop.VerifierProgram.Costs.sampleN n) fun xs (hxs : xs.length = n) ↦
         (show Costs height (ret (x :: xs)) 0 fun ys ↦ ys.length = n + 1 by
           show (x :: xs).length = n + 1
           simp [hxs])
     exact h.mono (by omega) fun _ h ↦ h
 
-theorem grindP (bits : ℕ) : Costs height (VerifierProgram.grindProofOfWork bits) 5 fun _ ↦ True := by
+theorem _root_.Iop.VerifierProgram.Costs.grindP (bits : ℕ) : Costs height (VerifierProgram.grindProofOfWork bits) 5 fun _ ↦ True := by
   unfold VerifierProgram.grindProofOfWork
   split
   · trivial
   · exact ⟨le_rfl, trivial⟩
 
-theorem commitP {ht : ℕ} (w : ℕ) (hht : ht ≤ height) :
+theorem _root_.Iop.VerifierProgram.Costs.commitP {ht : ℕ} (w : ℕ) (hht : ht ≤ height) :
     Costs height (VerifierProgram.readCommitment ht w) 2 fun _ ↦ True := ⟨hht, le_rfl, trivial⟩
 
-theorem queryP (i : ℕ) (ps : List ℕ) :
+theorem _root_.Iop.VerifierProgram.Costs.queryP (i : ℕ) (ps : List ℕ) :
     Costs height (VerifierProgram.queryOpenings i ps) (openCost height ps.length) fun _ ↦ True :=
   ⟨le_rfl, fun _ ↦ trivial⟩
 
-theorem require (c : Prop) [Decidable c] {n : ℕ} :
+theorem _root_.Iop.VerifierProgram.Costs.require (c : Prop) [Decidable c] {n : ℕ} :
     Costs height (VerifierProgram.require c) n fun _ ↦ c := by
   unfold VerifierProgram.require
   split
   · exact ‹c›
   · trivial
 
-end Costs
+end
 
-namespace CostLE
+section
 
 variable {height : ℕ}
 
-theorem ret' (a : α) (n : ℕ) : CostLE height (ret a) n := trivial
+theorem _root_.Iop.VerifierProgram.CostLE.ret' (a : α) (n : ℕ) : CostLE height (ret a) n := trivial
 
-theorem fail' (n : ℕ) : CostLE height (fail : VerifierProgram α) n := trivial
+theorem _root_.Iop.VerifierProgram.CostLE.fail' (n : ℕ) : CostLE height (fail : VerifierProgram α) n := trivial
 
-theorem read {k : E → VerifierProgram α} {n : ℕ} (h : ∀ x, CostLE height (k x) n) :
+theorem _root_.Iop.VerifierProgram.CostLE.read {k : E → VerifierProgram α} {n : ℕ} (h : ∀ x, CostLE height (k x) n) :
     CostLE height (VerifierProgram.read k) (n + 1) :=
   ⟨by omega, fun x ↦ by rw [Nat.add_sub_cancel]; exact h x⟩
 
-theorem sample {k : E → VerifierProgram α} {n : ℕ} (h : ∀ c, CostLE height (k c) n) :
+theorem _root_.Iop.VerifierProgram.CostLE.sample {k : E → VerifierProgram α} {n : ℕ} (h : ∀ c, CostLE height (k c) n) :
     CostLE height (VerifierProgram.sample k) (n + 4) :=
   ⟨by omega, fun x ↦ by rw [Nat.add_sub_cancel]; exact h x⟩
 
-theorem commit {ht : ℕ} (w : ℕ) {k : VerifierProgram α} {n : ℕ} (hht : ht ≤ height)
+theorem _root_.Iop.VerifierProgram.CostLE.commit {ht : ℕ} (w : ℕ) {k : VerifierProgram α} {n : ℕ} (hht : ht ≤ height)
     (h : CostLE height k n) : CostLE height (VerifierProgram.commit ht w k) (n + 2) :=
   ⟨hht, by omega, by rw [Nat.add_sub_cancel]; exact h⟩
 
-theorem query (i : ℕ) (ps : List ℕ) {k : List (List K) → VerifierProgram α} {n : ℕ}
+theorem _root_.Iop.VerifierProgram.CostLE.query (i : ℕ) (ps : List ℕ) {k : List (List K) → VerifierProgram α} {n : ℕ}
     (h : ∀ rows, CostLE height (k rows) n) :
     CostLE height (VerifierProgram.query i ps k) (n + openCost height ps.length) :=
   ⟨by omega, fun r ↦ by rw [Nat.add_sub_cancel]; exact h r⟩
 
-end CostLE
+end
 
-end VerifierProgram
+end
 
 /-! ## The compiled run's queries -/
 
@@ -475,4 +479,4 @@ theorem isTotalQueryBound_verifierComp {P : VerifierProgram Bool} {height n : �
 end Run
 
 end
-end LeanVM.Protocol.Compile
+end Snark

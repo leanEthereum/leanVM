@@ -41,12 +41,14 @@ follows the program, and the claim it returns holds of the stack with a multilin
 mismatch.
 -/
 
+open Iop Iop.EndToEnd Pcs
+
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Prover (Script)
+open Iop.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Whir.Complete LeanVM.Protocol.KeccakGkr
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+open LeanVM.Protocol.LeanIsa Iop.Whir.Complete LeanVM.Protocol.KeccakGkr
 
 @[expose] public section
 

@@ -19,9 +19,9 @@ word on an agreement set of at least the round's threshold; near tuples are uniq
 admissible shape passes. `codesOf_thr` reads it on the codes.
 -/
 
-namespace LeanVM.Protocol.Whir.Params
+namespace Pcs.Whir.Params
 
-open LeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
+open Pcs.Parameters Pcs.Whir.Sound
 
 @[expose] public section
 
@@ -58,4 +58,4 @@ theorem codesOf_thr {μ R : ℕ} (h : Whir.Admissible μ R) (i j : ℕ) (h1 : 1 
     omega
 
 end
-end LeanVM.Protocol.Whir.Params
+end Pcs.Whir.Params

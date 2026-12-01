@@ -34,7 +34,7 @@ At a phase accepted at the positions `ps`: `capCellH`, `capFlH`, `capH_meaning`,
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol Snark LeanVM.Protocol.KeccakHash Snark.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.Value.Keccak
 
 @[expose] public section
@@ -44,9 +44,9 @@ open LeanVM.Guest.Value.Keccak
 /-- **An opening that passes `openOne`** has its shape and climbs from its leaf's digest to the
 root. -/
 theorem openOne_facts {root : Digest256} {height width q : ℕ} {o : Opening}
-    (h : Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width q o) = true) :
+    (h : Id.run (Snark.openOneWithHash (m := Id) keccak256 root height width q o) = true) :
     o.leaf.length = width ∧ o.path.length = height ∧ climbD (merkleLeafDigest o.leaf) q o.path = root := by
-  unfold Compile.openOneWithHash at h
+  unfold Snark.openOneWithHash at h
   split at h
   · rename_i hs
     refine ⟨hs.1, hs.2, ?_⟩
@@ -315,7 +315,7 @@ noncomputable def capFlH (height cd : ℕ) (ps : List ℕ) (phase : List Opening
 theorem batchOpens_of {root : Digest256} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
     (hlen : phase.length = ps.length)
     (hok : ∀ k (hk : k < ps.length) (ho : k < phase.length),
-      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width ps[k] phase[k]) = true)
+      Id.run (Snark.openOneWithHash (m := Id) keccak256 root height width ps[k] phase[k]) = true)
     (hps : ∀ q ∈ ps, q < 2 ^ height) :
     BatchOpens height root (ps.zip phase) := by
   intro a ha
@@ -330,7 +330,7 @@ theorem batchOpens_of {root : Digest256} {height width : ℕ} {ps : List ℕ} {p
 theorem capH_meaning {root : Digest256} {height width cd : ℕ} {ps : List ℕ} {phase : List Opening}
     (hlen : phase.length = ps.length)
     (hok : ∀ k (hk : k < ps.length) (ho : k < phase.length),
-      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width ps[k] phase[k]) = true)
+      Id.run (Snark.openOneWithHash (m := Id) keccak256 root height width ps[k] phase[k]) = true)
     (hps : ∀ q ∈ ps, q < 2 ^ height) (hag : Guest.Limits.OpeningsAgree height (ps.zip phase))
     (hcd : 2 ≤ cd) (hcdd : cd ≤ height) (hne : 0 < ps.length) {rd : Reader} {cp fp : E}
     (hc : ∀ k, 2 ≤ k → k < 2 ^ (cd + 2) → LoadHolds rd cp k (capCellH height ps phase k))
@@ -343,7 +343,7 @@ theorem capH_meaning {root : Digest256} {height width cd : ℕ} {ps : List ℕ} 
 theorem capH_query {root : Digest256} {height width cd : ℕ} {ps : List ℕ} {phase : List Opening}
     (hlen : phase.length = ps.length)
     (hok : ∀ k (hk : k < ps.length) (ho : k < phase.length),
-      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width ps[k] phase[k]) = true)
+      Id.run (Snark.openOneWithHash (m := Id) keccak256 root height width ps[k] phase[k]) = true)
     (hps : ∀ q ∈ ps, q < 2 ^ height) (hag : Guest.Limits.OpeningsAgree height (ps.zip phase))
     (hcd : 2 ≤ cd) (hcdd : cd ≤ height) (k : ℕ) (hk : k < ps.length) :
     capCellH height ps phase (2 * (2 ^ cd + ps[k] / 2 ^ (height - cd))) =

@@ -3,6 +3,8 @@ module
 public import Snark.FiatShamir.Compile.Rom.Extract
 
 -- LeanVM/Protocol/Compile/Rom/Decode.lean
+open Iop LeanVM.Protocol LeanVM.Protocol.Compile
+
 section
 
 /-!
@@ -61,9 +63,9 @@ agreement with the compiled verifier's run is proved, under no failure, in
 `Snark.FiatShamir.Compile.Rom.Final` and `Snark.FiatShamir.Compile.Rom.Final`.
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -578,7 +580,7 @@ theorem stepF_shapeOk (ℓ : Log) (t : KeccakState) : ShapeOk P (stepF σ P ℓ 
 end Invariants
 
 end
-end LeanVM.Protocol.Compile.Rom
+end Snark.Rom
 
 end
 
@@ -615,9 +617,9 @@ challenge of `esc` after it, and the challenge of a uniform state is uniform (`g
 record's average and the failure terms are in `Snark.FiatShamir.Compile.Rom.Step`.
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 open scoped ENNReal
 
 @[expose] public section
@@ -1034,6 +1036,6 @@ theorem term_step_old (D : List Ev → Prop) {ℓ : Log} {t : KeccakState} (ht :
     exact gv1_step D ht d h p
 
 end
-end LeanVM.Protocol.Compile.Rom
+end Snark.Rom
 
 end

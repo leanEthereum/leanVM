@@ -63,7 +63,7 @@ predicate holds of every stack (`aux_none`).
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Snark Snark.EndToEnd.Front
 open LeanVM.Protocol.KeccakHash OracleComp CompPoly CMlPolynomialEval
 open scoped ENNReal NNReal
 
@@ -165,9 +165,9 @@ column `j < 2` at the public point holds of a candidate only if the instance's c
 def pubLayoutHypWith : Prop :=
   ∀ (j : Fin 2) (r v : E) (q : Column layout.stackLog),
     H ⟨j.val, pubPoint layout r, v⟩ q →
-      Protocol.ColumnClaim.Holds (toI q)
+      Snark.ColumnClaim.Holds (toI q)
         (⟨LeanIsa.memCol j.castSucc, PublicInput.linePoint s.logMem_pos r, v⟩ :
-          Protocol.ColumnClaim (leanIsaWith prog s fl))
+          Snark.ColumnClaim (leanIsaWith prog s fl))
 
 /-- A good challenge of the program: some candidate satisfies the earlier claims, the public
 claims and the Keccak predicate at `pt`. -/
@@ -179,7 +179,7 @@ def PubGoodWith (publicInput : Digest256) (h₀ : List Ev) (r : E) : Prop :=
 
 /-- A claim true of a stack: `MEMORY_0` at the origin, at its value there. -/
 def trueClaimWith (q : Column (leanIsaWith prog s fl).μ) :
-    Protocol.ColumnClaim (leanIsaWith prog s fl) :=
+    Snark.ColumnClaim (leanIsaWith prog s fl) :=
   ⟨LeanIsa.memCol 0, Vector.replicate _ 0,
     eval₂Mle ((leanIsaWith prog s fl).column q (LeanIsa.memCol 0)).values (algebraMap K E)
       (Vector.replicate _ 0)⟩

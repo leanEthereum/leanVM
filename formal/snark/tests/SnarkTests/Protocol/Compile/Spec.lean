@@ -24,9 +24,9 @@ interactively; a fuel too small for the proof-of-work search makes the prover fa
 zero-bit proof of work passes at the first nonce; the nonce found is the smallest that passes.
 -/
 
-namespace LeanVMTests.Protocol.Compile.Prover
+namespace SnarkTests.Compile.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark
   LeanVM.Protocol.KeccakHash
 
 /-- The word `n`. -/
@@ -220,7 +220,7 @@ def badStrat : Strategy where
 example (o : Bool) (sp : Sponge) : findNonce keccakF1600 3 o sp 0 = none :=
   (findNonce_eq_none_iff keccakF1600 3 o sp 0).mpr fun _ h ↦ absurd h (by omega)
 
-end LeanVMTests.Protocol.Compile.Prover
+end SnarkTests.Compile.Prover
 
 end
 
@@ -249,10 +249,10 @@ why the discount is `2^-min(b, 64)` and not `2^-b`; extraction from no answers g
 rows.
 -/
 
-namespace LeanVMTests.Protocol.Compile.RomSound
+namespace SnarkTests.Compile.RomSound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-  LeanVM.Protocol.Rom LeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark
+  Snark.Rom LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -472,7 +472,7 @@ example (r : Digest256) (ht w p : ℕ) : extract (lookH []) r ht w p = List.repl
     simp at hld
   simp [extract, pickLeaf, this]
 
-end LeanVMTests.Protocol.Compile.RomSound
+end SnarkTests.Compile.RomSound
 
 end
 
@@ -499,9 +499,9 @@ Then the load-bearing checks:
   composite with `εmax = |E|⁻¹`; `Spec.bind` gives one.
 -/
 
-namespace LeanVMTests.Protocol.Compile.Spec
+namespace SnarkTests.Compile.Spec
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile VerifierProgram
+open LeanVM.Parameters LeanVM.Protocol Iop Iop.VerifierProgram
 
 noncomputable section
 
@@ -678,6 +678,6 @@ def specPF : Spec (p.bind f) (fun _ ↦ True) (fun _ _ ↦ False) ε0 0 1 :=
 
 end
 
-end LeanVMTests.Protocol.Compile.Spec
+end SnarkTests.Compile.Spec
 
 end

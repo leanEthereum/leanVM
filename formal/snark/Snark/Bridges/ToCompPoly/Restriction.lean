@@ -29,9 +29,9 @@ one more coordinate fixed for at most one value of that coordinate
 vanishing at two values is vanishing at every value, the cube's included.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
-open CompPoly CMlPolynomialEval
+open CompPoly CMlPolynomialEval Iop
 
 @[expose] public section
 
@@ -212,4 +212,4 @@ theorem card_filter_restrictedZero_update_le [IsDomain R] [Fintype R] {n : ℕ}
     rwa [Partial.point_update_of_le σ k (by omega) c₁ b] at this
 
 end
-end LeanVM.Protocol
+end Snark

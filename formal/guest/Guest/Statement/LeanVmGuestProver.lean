@@ -30,7 +30,7 @@ Keccak-f[1600].
 namespace LeanVM.Guest.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node
 
 /-! ## Streams -/
 
@@ -301,7 +301,7 @@ def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × Li
 `bytecode` and the seed `seed`), each with the height of the commitment it opens; none if it
 rejects the proof or its fresh claim. -/
 def childQueries (bytecode : List K) (seed : Digest256) (c : Child) : List (ℕ × List ℕ) :=
-  match Id.run (Compile.run (m := Id) keccakF1600
+  match Id.run (Iop.run (m := Id) keccakF1600
       (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed
           c.statement)))
       ⟨⟨keccakF1600 (seedInput seed (statementDigest seed c.statement)), [], none⟩,
@@ -507,7 +507,7 @@ end LeanVM.Guest.Prover
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Prover
 
 /-- **The witness streams** on the statement `s`, from the witness `w`, under the seed `seed`: the

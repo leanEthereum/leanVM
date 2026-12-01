@@ -17,7 +17,7 @@ namespace LeanVMTests.Protocol.PcsBridge
 
 open LeanVM.Protocol.Whir.Params
 
-noncomputable example (D : LeanVM.Protocol.Whir.Sound.NearDecoder) :
+noncomputable example (D : Pcs.Whir.Sound.NearDecoder) :
     LeanVM.Protocol.EndToEnd.Sound.OpeningIface := openingIface D
 
 end LeanVMTests.Protocol.PcsBridge

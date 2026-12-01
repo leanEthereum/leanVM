@@ -27,6 +27,8 @@ The pruning idea, and its formalization on leanerVM's main branch, are scaraven'
 (https://github.com/scaraven).
 -/
 
+open Iop Iop.Proof
+
 @[expose] public section
 
 namespace LeanVM.Protocol.Compile
@@ -250,7 +252,7 @@ def unprunePhase (phase : PrunedPhase) : m (List Opening) := do
 /-- **The proof the bytes encode** (`Proof::from_bytes`, `wire.rs`), over the permutation `π`:
 the bytes read (`readProof`), then each phase unpruned, in order; `none` unless the bytes are
 exactly one proof's encoding within the bounds. Nothing is verified. -/
-def Proof.fromBytes (bytes : Bytes) : m (Option Proof) :=
+def _root_.Iop.Proof.fromBytes (bytes : Bytes) : m (Option Proof) :=
   match readProof bytes with
   | none => pure none
   | some (stream, phases) => do
@@ -303,7 +305,7 @@ def phaseToBytes (paths : List Opening) : List UInt8 :=
 
 /-- **The proof's one encoding** (`Proof::to_bytes`, `wire.rs`): the stream's length, then
 each element as its two words; the number of phases, then each phase pruned (`phaseToBytes`). -/
-def _root_.LeanVM.Protocol.Compile.Proof.toBytes (proof : Proof) : List UInt8 :=
+def _root_.Iop.Proof.toBytes (proof : Proof) : List UInt8 :=
   u32Bytes proof.stream.length ++ proof.stream.flatMap E.toBytes ++
     u32Bytes proof.openings.length ++ proof.openings.flatMap phaseToBytes
 

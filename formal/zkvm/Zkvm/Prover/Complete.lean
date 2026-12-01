@@ -11,6 +11,8 @@ public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 -- LeanVM/Prover/Complete.lean
+open Snark Snark.Prover
+
 section
 
 @[expose] public section
@@ -31,8 +33,8 @@ which is `completenessError fuel + rpmError (completenessPermCalls fuel)`
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compiler
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.KeccakHash
 open scoped ENNReal
 
 /-- The verifier's program reads first. -/
@@ -131,7 +133,7 @@ honest prover at the execution's witness (`prove_eq_honestComp`), which the gues
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
 open OracleComp
@@ -192,7 +194,7 @@ end LeanVM.Prover
 
 namespace LeanVM
 
-open LeanVM.Prover LeanVM.Protocol.Verifier LeanVM.Protocol.Compiler
+open LeanVM.Prover LeanVM.Protocol.Verifier
 
 /-- **Completeness holds** (in the random-permutation model), for every honest prover: its
 experiment is leanVM's argument's (`leanVmArgument_completenessExperiment`), whose program reads

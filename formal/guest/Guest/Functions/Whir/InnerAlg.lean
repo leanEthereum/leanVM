@@ -29,7 +29,7 @@ public import Pcs.Whir.SubspaceAt
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Guest.Value LeanVM.Protocol.Verifier Iop Pcs.Verifier
 
 @[expose] public section
 
@@ -58,7 +58,7 @@ theorem foldl_zip_sum {α β : Type} (g : α → β → E) :
     ring
 
 theorem length_subspaceAt (mu : ℕ) (x : K) : (subspaceAt mu x).length = mu + 1 := by
-  rw [LeanVM.Protocol.Whir.subspaceAt_eq]; simp
+  rw [Pcs.Whir.subspaceAt_eq]; simp
 
 /-- **`inducedWeight` at the weights `powers λ Q`.** -/
 theorem inducedWeight_sum (mu : ℕ) (qs : List ℕ) (lam : E) (x : List E) :
@@ -81,9 +81,9 @@ theorem what_factor {mu t : ℕ} (ht : t ≤ mu) (x : K) (vals : List E)
     (hinv : inv = ofK ((subspaceRoots mu).getD t 0)⁻¹) :
     ofK (1 + (subspaceAt mu x).getD t 0) = 1 + residualChain vals (ofK x) t * inv := by
   rw [residualChain_vanishing x vals hv t ht, hinv, subspaceRoots_getD ht,
-    LeanVM.Protocol.Whir.subspaceAt_eq,
+    Pcs.Whir.subspaceAt_eq,
     List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega), Option.map_some,
-    Option.getD_some, LeanVM.Protocol.Whir.normVanishingAt, ofK_add, ofK_mul, ofK_one]
+    Option.getD_some, Pcs.Whir.normVanishingAt, ofK_add, ofK_mul, ofK_one]
 
 theorem getD_map_eOfNat (qs : List ℕ) (k : ℕ) (hk : k < qs.length) :
     (qs.map eOfNat).getD k 0 = ofK (K.ofBits (qs.getD k 0)) := by

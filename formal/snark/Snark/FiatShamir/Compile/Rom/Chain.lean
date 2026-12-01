@@ -26,9 +26,9 @@ the log, so is every later one, and the state the replay ends with is a verifier
   `i'`.
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop LeanVM.Protocol.Compile
 
 @[expose] public section
 
@@ -197,4 +197,4 @@ theorem replay_chain (hf : ¬ Fail σ ℓ) {α : Type} :
     · simp at h
 
 end
-end LeanVM.Protocol.Compile.Rom
+end Snark.Rom

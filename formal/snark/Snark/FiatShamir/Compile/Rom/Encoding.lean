@@ -21,7 +21,7 @@ import Snark.Piop.Field
 
 The random-oracle theorem of the compiled verifier (`Snark.FiatShamir.Compile.Rom.Sound`) reads
 the oracles' log back into the verifier's operations, and averages over one fresh answer at a
-time. Both rest on facts about the encodings of `LeanVM.Protocol.Compile.run`, collected here.
+time. Both rest on facts about the encodings of `Iop.run`, collected here.
 
 * **Injectivity.** A `K` word is its 8 bytes (`kBytes_injective`), a list of words of a given
   length its bytes (`flatMap_kBytes_inj`), a Merkle node's input its two children
@@ -39,9 +39,9 @@ time. Both rest on facts about the encodings of `LeanVM.Protocol.Compile.run`, c
   `b ≤ 64` (`sum_powOk_div_eq`).
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Snark.KeccakHash LeanVM.Protocol LeanVM.Protocol.Compile
 open scoped ENNReal
 
 @[expose] public section
@@ -304,7 +304,7 @@ theorem card_uint64 : Fintype.card UInt64 = 2 ^ 64 := by
   rw [Fintype.card_congr uint64FinEquiv, Fintype.card_fin]
 
 theorem card_K : Fintype.card K = 2 ^ 64 := by
-  rw [← Fintype.card_congr LeanVM.Protocol.finEquivK, Fintype.card_fin]
+  rw [← Fintype.card_congr Snark.finEquivK, Fintype.card_fin]
 
 /-- A vector of words as a function. -/
 def vecEquiv (n : ℕ) : Vector UInt64 n ≃ (Fin n → UInt64) where
@@ -585,4 +585,4 @@ theorem sum_powOk_div_eq {b : ℕ} (hb : b ≤ 64) :
 
 end
 
-end LeanVM.Protocol.Compile.Rom
+end Snark.Rom

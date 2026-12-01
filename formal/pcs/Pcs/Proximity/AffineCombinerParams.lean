@@ -30,7 +30,7 @@ deployed parameters (`crates/verifier/tests/whir_table/affine_mca.rs`: `interpol
   and `nAffRest` the other two.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Finset
 
@@ -79,4 +79,4 @@ example : Admissible (2 ^ 20) (2 ^ 18) 576717 3 49 567980 := by
   decide +kernel
 
 end
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner

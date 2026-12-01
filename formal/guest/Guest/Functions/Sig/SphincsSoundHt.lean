@@ -44,7 +44,8 @@ namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier (eOfNat kToNat)
+open LeanVM.Protocol.Verifier (eOfNat)
+open Iop (kToNat)
 open HashSig HashSig.OverPermutation
 open Sphincs Sphincs.Verification
 

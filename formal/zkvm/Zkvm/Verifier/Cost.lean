@@ -64,8 +64,8 @@ The bound is a statement on the program `leanVmVerifierProgram` as transcribed i
 
 namespace LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile
-open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop Snark Pcs.Verifier
+open Snark.Rom LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 
 @[expose] public section
@@ -189,7 +189,7 @@ variable {height : ℕ}
 
 /-- A pure step that may fail costs nothing, and returns what the option holds. -/
 theorem costs_liftOption {α : Type} (o : Option α) (n : ℕ) :
-    VerifierProgram.Costs height (liftOption o) n fun a ↦ o = some a := by
+    VerifierProgram.Costs height (Iop.liftOption o) n fun a ↦ o = some a := by
   cases o
   · trivial
   · rfl

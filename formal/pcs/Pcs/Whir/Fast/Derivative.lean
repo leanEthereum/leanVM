@@ -24,7 +24,7 @@ coefficients, `h'_k = Σ_{b<m, bit b of k clear} c_b·h_{k+2^b}` (`novelDeriv`, 
 `novelPoly_novelDeriv`), the constants `dc` an argument built once by the caller.
 -/
 
-namespace LeanVM.Protocol.Whir.Fast
+namespace Pcs.Whir.Fast
 
 open LeanVM.Parameters Polynomial Finset
 
@@ -44,7 +44,7 @@ theorem derivative_vanishing (i : ℕ) :
       (CharTwo.two_eq_zero : (2 : K[X]) = 0)
 
 /-- `W_l(e_l)` for `l < 64`, from the table of `W_c(e_m)` (`Prover.vanRow`). -/
-def vanRoots : Array K := Array.ofFn (n := 64) fun l ↦ (LeanVM.Prover.vanRow l.val).getD l.val 0
+def vanRoots : Array K := Array.ofFn (n := 64) fun l ↦ (Pcs.Prover.vanRow l.val).getD l.val 0
 
 /-- `∏_{l<b} r[l]`. -/
 def prefixProd (r : Array K) : ℕ → K
@@ -58,7 +58,7 @@ def derivConsts : Array K :=
 
 theorem vanRoots_getD {l : ℕ} (hl : l < 64) : vanRoots.getD l 0 = vanishingAt l (basisVec l) := by
   rw [vanRoots, Array.getD_ofFn _ hl]
-  exact LeanVM.Prover.Enc.vanRow_getD l hl l hl
+  exact Pcs.Prover.Enc.vanRow_getD l hl l hl
 
 theorem prefixProd_vanRoots : ∀ {b : ℕ}, b ≤ 64 →
     prefixProd vanRoots b = ∏ l ∈ range b, vanishingAt l (basisVec l)
@@ -116,7 +116,7 @@ theorem novelDeriv_getD (dc : Array K) (m : ℕ) (h : Array K) {k : ℕ} (hk : k
       if !k.testBit b then dc.getD b 0 * h.getD (k + 2 ^ b) 0 else 0 := by
   rw [novelDeriv, Array.getD_ofFn _ hk]
   simp only
-  rw [LeanVM.Prover.Enc.foldl_range_ite, zero_add]
+  rw [Pcs.Prover.Enc.foldl_range_ite, zero_add]
 
 /-- The bijection of the derivative's reindexing: `k ↦ k + 2^b` from the numbers below `2^m`
 with bit `b < m` clear onto those with bit `b` set. -/
@@ -170,4 +170,4 @@ theorem novelPoly_novelDeriv {m : ℕ} (hm : m ≤ 64) {h : Array K} (hh : h.siz
         simp
 
 end
-end LeanVM.Protocol.Whir.Fast
+end Pcs.Whir.Fast

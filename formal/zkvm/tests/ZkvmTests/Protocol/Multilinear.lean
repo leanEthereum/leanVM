@@ -29,7 +29,7 @@ geometric table is checked over `ℚ`, where no characteristic hides a sign, and
 
 namespace LeanVMTests.Protocol
 
-open LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Protocol Snark CompPoly CMlPolynomialEval
 
 @[expose] public section
 
@@ -98,7 +98,7 @@ field); that scalar messages have an oracle interface; and the cardinality of `E
 
 namespace LeanVMTests.Protocol
 
-open LeanVM.Parameters LeanVM.Protocol CompPoly OracleComp
+open LeanVM.Parameters LeanVM.Protocol Iop Snark CompPoly OracleComp
 
 public section
 
@@ -174,7 +174,7 @@ assumption. Evaluation weighs slot `i` by coordinate `i`.
 
 namespace LeanVMTests.Protocol
 
-open LeanVM.Protocol
+open LeanVM.Protocol Snark
 
 @[expose] public section
 
@@ -236,7 +236,7 @@ construct any of these columns.
 
 namespace LeanVMTests.Protocol
 
-open LeanVM.Protocol LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Protocol Iop LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open CompPoly CMlPolynomialEval
 
 @[expose] public section
@@ -446,7 +446,7 @@ included, so a padded product still determines its tuples.
 
 namespace LeanVMTests.Protocol
 
-open LeanVM.Protocol
+open LeanVM.Protocol Snark
 
 @[expose] public section
 
@@ -511,7 +511,7 @@ from the generic lemmas, to show they need no lemma of their own.
 
 namespace LeanVMTests.Protocol
 
-open LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Protocol Iop CompPoly CMlPolynomialEval
 
 @[expose] public section
 

@@ -15,11 +15,11 @@ import Iop.Proximity.Ood
 /-!
 # Expectations over a group of challenges
 
-`LeanVM.Protocol.Compile.VerifierProgram.retExp g h₀ l p` is the expectation, over the challenges
+`Iop.VerifierProgram.retExp g h₀ l p` is the expectation, over the challenges
 `p` draws
 before its first prover move, of `g` at the return. The joint bounds of `Spec.ofNoMove` are
 expectations of indicators. This module computes them for the move-free fragments of the WHIR
-verifier (`LeanVM.Protocol.Verifier.verifyWhir`, transcribing `verify_whir`):
+verifier (`Pcs.Verifier.verifyWhir`, transcribing `verify_whir`):
 
 * algebra: `retExp_bind` (sequencing is iterated expectation), `retExp_mono`, `retExp_le_add`,
   `retExp_const_mul`, `retExp_le_one`, and `retExp_commits` (a function of the commitments of the
@@ -31,9 +31,9 @@ verifier (`LeanVM.Protocol.Verifier.verifyWhir`, transcribing `verify_whir`):
   `depth` bits are independent and uniform (`card_chunks`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Iop.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier VerifierProgram Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop.VerifierProgram Finset
 
 @[expose] public section
 
@@ -195,4 +195,4 @@ theorem retExp_sampleN (G : List E → ENNReal) :
     exact Fintype.sum_congr _ _ fun cf ↦ by simp [Fin.consEquiv, List.ofFn_succ]
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Iop.Whir.Sound

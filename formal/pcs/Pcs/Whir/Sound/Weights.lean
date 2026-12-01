@@ -18,6 +18,8 @@ public import Mathlib.Tactic
 import Iop.ToMathlib.List
 
 -- LeanVM/Protocol/Whir/Sound/Code.lean
+open Iop Iop.Whir.Sound
+
 section
 
 /-!
@@ -36,9 +38,9 @@ thresholds `A_j = A − (ℓ − j)`, `0 ≤ j ≤ ℓ`, `A` the threshold of th
   lane bits by `rowsOf m O`: lane `⟨u⟩`, bit `0` of `u` lowest, which a fold binds first.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Whir Finset
+open LeanVM.Parameters Finset
 
 @[expose] public section
 
@@ -96,7 +98,7 @@ theorem bitsToNat_cons {m : ℕ} (b : Bool) (u : Fin m → Bool) :
   exact Finset.sum_congr rfl fun i _ ↦ by ring
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end
 
@@ -116,7 +118,7 @@ This module proves what the round-by-round analysis needs of each:
   inner product with a message is the message's multilinear extension at `z`
   (`sum_eqEval_vec`, `Sound/Novel.lean`);
 * the verifier's `inducedWeight` (`induced_weight`) is the column-weight sum of Annex D
-  `lem:colweight` (`inducedWeight_eq_sum`, through `LeanVM.Protocol.Whir.inducedWeight_eq`; the
+  `lem:colweight` (`inducedWeight_eq_sum`, through `Pcs.Whir.inducedWeight_eq`; the
   verifier's own `subspaceRoots` is the Annex's roots, `subspaceRoots_eq`), hence
   multiaffine (`isMultiaffine_inducedWeight`), and its inner product with a message is the batched
   codeword entries, `Σ_q w_q Enc(G)[x_q]` (`sum_inducedWeight_mul`);
@@ -130,10 +132,9 @@ cube, `sum_joinMsg` relating the two inner products: the level interface, where 
 oracle's lanes are the first variables of the current level's message.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
-  LeanVM.Protocol.EndToEnd Finset CompPoly CMlPolynomialEval
+open LeanVM.Parameters Finset CompPoly CMlPolynomialEval
 
 @[expose] public section
 
@@ -291,6 +292,6 @@ theorem sum_inducedWeight_mul {n : ℕ} (R : ℕ) (hn : n ≤ 64) (qs : List ℕ
   simp only [encAt, hlt, ↓reduceDIte, enc_eq_sum_colWeight R hn G ⟨wq.2, hlt⟩]
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end

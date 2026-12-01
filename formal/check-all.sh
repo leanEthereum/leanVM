@@ -241,8 +241,8 @@ iop() {
   no_escapes iop
   cache_get iop
   build iop 'Iop'
-  axioms iop Iop LeanVM.Protocol.Compile.rbrSound_of_spec \
-    LeanVM.Protocol.Compiler.PolyCommitment.paperSound_of_sound
+  axioms iop Iop Iop.rbrSound_of_spec \
+    Iop.PolyCommitment.paperSound_of_sound
 }
 
 # The polynomial commitment scheme: its end theorems (`Pcs.lean`). Built by guest's build of leanVM's
@@ -268,9 +268,9 @@ snark() {
   cache_get snark
   build snark 'Snark'
   axioms snark Snark Snark.theorems_hold \
-    LeanVM.Protocol.Compiler.compiledKnowledgeSound_holds LeanVM.Protocol.Compiler.compiledComplete_holds \
-    LeanVM.Protocol.Compiler.paperCompiledKnowledgeSound_holds LeanVM.Protocol.Compiler.extractorsAgree_holds \
-    LeanVM.Protocol.Compiler.genericKnowledgeSound_holds LeanVM.Protocol.Compiler.genericComplete_holds
+    Snark.compiledKnowledgeSound_holds Snark.compiledComplete_holds \
+    Snark.paperCompiledKnowledgeSound_holds Snark.extractorsAgree_holds \
+    Snark.genericKnowledgeSound_holds Snark.genericComplete_holds
 }
 
 # leanVM's proof system: its end theorems and the wire encoding's (`Zkvm.lean`). Built by guest's build of

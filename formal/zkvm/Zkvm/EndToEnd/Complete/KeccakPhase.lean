@@ -43,12 +43,14 @@ it returns are true claims on no output lane, its slices the true slices of `q_k
 honest stack is read on the verifier's layout by `fromI` (`toI_fromI`).
 -/
 
+open Iop Snark
+
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Prover (Script)
+open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop.Whir.Complete
 open LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section

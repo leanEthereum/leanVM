@@ -9,9 +9,9 @@ logged oracle `loggedRO` for two oracles; the inhabitants of `IsLazySampler` for
 implementations; first-match log lookup on concrete logs, each oracle reading its own entries.
 -/
 
-namespace LeanVMTests.Protocol.Rom
+namespace SnarkTests.Rom
 
-open OracleComp OracleSpec MeasureTheory LeanVM.Protocol LeanVM.Protocol.Rom
+open OracleComp OracleSpec MeasureTheory Snark.Rom
 open scoped ENNReal
 
 /-! ## Statement locks -/
@@ -87,4 +87,4 @@ def mixed : List (LogEntry ℕ ℕ ℕ ℕ) := [.inr (1, 9), .inl (1, 2), .inr (
 #guard lookR mixed 1 = some 9
 #guard lookL mixed 0 = none
 
-end LeanVMTests.Protocol.Rom
+end SnarkTests.Rom

@@ -24,9 +24,9 @@ claims by their descriptions.
 -/
 @[expose] public section
 
-namespace LeanVM.Prover
+namespace Pcs.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters Pcs.Parameters Iop Pcs.Verifier LeanVM.Protocol.Compile Iop.Prover
 
 /-! ## Ring switching -/
 
@@ -237,6 +237,6 @@ def openingByWeights (μ R : ℕ) (stack : Array K) (claims : List StackClaim) :
   | none => return ()
   | some config => levelsA μ config (stackTableA μ stack) (weightTableA μ scales claims)
 
-end LeanVM.Prover
+end Pcs.Prover
 
 end

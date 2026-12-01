@@ -23,10 +23,10 @@ points, `O(L²·s)` in all. The root is the locator (`novelPoly_locator`). The t
 the table `ht` (`Fast.NovelPoly`).
 -/
 
-namespace LeanVM.Protocol.Whir.Fast
+namespace Pcs.Whir.Fast
 
 open LeanVM.Parameters Polynomial Finset
-open LeanVM.Prover (hatTable)
+open Pcs.Prover (hatTable)
 
 @[expose] public section
 
@@ -118,4 +118,4 @@ theorem novelPoly_locator {L : ℕ} (hL : L < 64) {pts : Array K} (hs : pts.size
     simp [leafPoly, hl]
 
 end
-end LeanVM.Protocol.Whir.Fast
+end Pcs.Whir.Fast

@@ -17,7 +17,7 @@ openings (`OpeningsCollide`), its execution made from the statement and the witn
 namespace LeanVM.Guest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node
 
 /-! ## The deployed limits -/
 

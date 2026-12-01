@@ -56,9 +56,9 @@ queries costs at most `2^32` permutation calls (`isWeightBound_batch`).
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Sound LeanVM.Node LeanVM.Rpm OracleComp OracleSpec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark
+open LeanVM.Protocol.Compile Iop Snark.Rom LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd.Sound Pcs.EndToEnd.Sound LeanVM.Node LeanVM.Rpm Snark.Rpm OracleComp OracleSpec
 open scoped ENNReal
 
 /-! ## The program commits nothing -/
@@ -315,8 +315,8 @@ theorem run_eq_of_after {m : Type → Type} [Monad m] [LawfulMonad m]
       Q.after (xs.map Ev.read) = some p →
       ∀ (sp : Sponge) (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)),
         sp.ground = none →
-        LeanVM.Protocol.Compile.run π P ⟨sp, xs ++ rest, os, roots⟩ =
-          LeanVM.Protocol.Compile.run π Q ⟨sp, xs ++ rest, os, roots⟩ := by
+        Iop.run π P ⟨sp, xs ++ rest, os, roots⟩ =
+          Iop.run π Q ⟨sp, xs ++ rest, os, roots⟩ := by
   induction xs with
   | nil =>
     intro P Q p hP hQ sp rest os roots _
@@ -331,7 +331,7 @@ theorem run_eq_of_after {m : Type → Type} [Monad m] [LawfulMonad m]
       cases Q <;> simp only [List.map_cons, VerifierProgram.after, reduceCtorEq] at hQ
       exact ⟨_, rfl⟩
     simp only [List.map_cons, VerifierProgram.after] at hP hQ
-    simp only [List.cons_append, LeanVM.Protocol.Compile.run, hg]
+    simp only [List.cons_append, Iop.run, hg]
     rw [absorb_eq_map_ground π sp x, hg, bind_map_left, bind_map_left]
     exact bind_congr fun sp' ↦ ih hP hQ _ rest os roots rfl
 

@@ -36,10 +36,9 @@ import Snark.FiatShamir.WithHash
 (`mumbai`, `935b9d40`).
 -/
 
-namespace LeanVM.Extraction.MerkleProofs
+namespace Snark.Extraction.MerkleProofs
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
-open LeanVM.Extraction
 
 public section
 
@@ -538,4 +537,4 @@ theorem subtreeLeaves_congr {pairs pairs' : List (Bytes × Digest256)}
   | succ ht ih => simp only [subtreeLeaves, h, ih]
 
 end
-end LeanVM.Extraction.MerkleProofs
+end Snark.Extraction.MerkleProofs

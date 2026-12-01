@@ -27,7 +27,7 @@ the carried run on any rest, so a forward lemma fixes what an accepting run retu
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 open LeanVM.Guest.Functions.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none)
 
 @[expose] public section
@@ -60,7 +60,7 @@ def runTc {α : Type} : VerifierProgram α → TSt → Option (α × TSt)
     | _, _ => none
   | .query i ps k, s => match s.roots[i]?, s.openings with
     | some (root, height, width), phase :: rest =>
-      match Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps phase) with
+      match Id.run (Snark.openPhaseWithHash (m := Id) keccak256 root height width ps phase) with
       | some rows => runTc (k rows) { s with openings := rest }
       | none => none
     | _, _ => none
@@ -115,7 +115,7 @@ theorem runTc_eq_runT (p : VerifierProgram α) : ∀ st, runTc p st = runT p st 
       | nil => simp [runTc, runT, hR]
       | cons phase rest =>
         simp only [runTc, runT, hR]
-        cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+        cases hop : Id.run (Snark.openPhaseWithHash (m := Id) keccak256 root height width ps
             phase) with
         | none => simp only
         | some rows => simp only; exact ih rows _
@@ -171,7 +171,7 @@ theorem runTc_runT (p : VerifierProgram α) : ∀ st r, runTc p st = some r → 
       | cons phase rest =>
         simp only [runTc, hR] at h
         simp only [runT, hR]
-        cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+        cases hop : Id.run (Snark.openPhaseWithHash (m := Id) keccak256 root height width ps
             phase) with
         | none => simp [hop] at h
         | some rows =>
@@ -222,7 +222,7 @@ theorem runTc_bind (p : VerifierProgram α) (f : α → VerifierProgram β) (st 
       | nil => simp [VerifierProgram.bind, runTc, hR]
       | cons phase rest =>
         simp only [VerifierProgram.bind, runTc, hR]
-        cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+        cases hop : Id.run (Snark.openPhaseWithHash (m := Id) keccak256 root height width ps
             phase) with
         | none => simp only; rfl
         | some rows => simp only; exact ih rows _
@@ -287,7 +287,7 @@ theorem runTc_query {i : ℕ} {ps : List ℕ} {k : List (List K) → VerifierPro
     {r : α × TSt} (h : runTc (.query i ps k) st = some r) :
     ∃ root height width phase rest rows, st.roots[i]? = some (root, height, width) ∧
       st.openings = phase :: rest ∧
-      Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows ∧
+      Id.run (Snark.openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows ∧
       runTc (k rows) ⟨st.sponge, st.ground, st.stream, rest, st.roots⟩ = some r := by
   obtain ⟨s, g, stream, os, R⟩ := st
   cases hR : R[i]? with
@@ -298,7 +298,7 @@ theorem runTc_query {i : ℕ} {ps : List ℕ} {k : List (List K) → VerifierPro
     | nil => simp [runTc, hR] at h
     | cons phase rest =>
       simp only [runTc, hR] at h
-      cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+      cases hop : Id.run (Snark.openPhaseWithHash (m := Id) keccak256 root height width ps
           phase) with
       | none => simp [hop] at h
       | some rows =>

@@ -43,9 +43,9 @@ A plain file, so `#guard` evaluates the compiled definitions. Values of `E` writ
 are named as definitions before a guard uses them.
 -/
 
-namespace LeanVMTests.Protocol.Bus
+namespace SnarkTests.Bus
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Bus CompPoly CPoly
+open LeanVM.Parameters Iop Snark Snark.Bus CompPoly CPoly
   CMlPolynomialEval OracleComp OracleSpec
 
 /-! ## The instance -/
@@ -152,8 +152,8 @@ theorem conditions : Conditions busToy where
   count_fits := by rw [μBus_eq]; decide
   separator := separator_of_zero fun _ f ↦ by
     obtain ⟨_ | _, hf⟩ := f
-    · show (LeanVMTests.Protocol.Bus.flush.2)[0] = 0
-      simp [LeanVMTests.Protocol.Bus.flush]
+    · show (SnarkTests.Bus.flush.2)[0] = 0
+      simp [SnarkTests.Bus.flush]
     · simp at hf
 
 /-! ## The tie order -/
@@ -294,7 +294,7 @@ rows are honest: its parts' halves compose. -/
 theorem busComplete (I : M3Instance) (h : Bus.Conditions I) :
     Typed.Complete (busPhase I h) (Seam.commitHonest I) (Seam.bus I) :=
   (((Bus.challengeComplete h).append (Bus.rootsComplete h)).append
-    (LeanVMTests.Protocol.GrandProduct.gkrComplete 3 I.μBus (Bus.leaves I) (Bus.riders I))).append
+    (SnarkTests.GrandProduct.gkrComplete 3 I.μBus (Bus.leaves I) (Bus.riders I))).append
     (Bus.valuesComplete h)
 
 example : Typed.Complete (busPhase busToy conditions) (Seam.commitHonest busToy)
@@ -330,4 +330,4 @@ example : Typed.Complete (busPhase Toy.toy toyConditions) (Seam.commitHonest Toy
     (Seam.bus Toy.toy) :=
   busComplete Toy.toy toyConditions
 
-end LeanVMTests.Protocol.Bus
+end SnarkTests.Bus

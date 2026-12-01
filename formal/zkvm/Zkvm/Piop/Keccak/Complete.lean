@@ -28,10 +28,10 @@ returns holds of the states before the round (`batch_eq`).
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Prover (Script)
+open Iop.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Whir.Complete Finset
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open Snark.EndToEnd.Complete Iop.Whir.Complete Finset
 
 @[expose] public section
 
@@ -210,10 +210,10 @@ claims and `64` true slice claims (`Follows`, `Iop.RoundByRound.Script`).
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Prover (Script)
+open Iop.Prover (Script)
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Whir.Complete Finset
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open Snark.EndToEnd.Complete Iop.Whir.Complete Finset
 
 @[expose] public section
 

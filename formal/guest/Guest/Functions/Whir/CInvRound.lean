@@ -24,7 +24,7 @@ public import Guest.Functions.Whir.CRounds
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
 open LeanVM.Guest.Functions.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none)
 
 @[expose] public section
@@ -95,7 +95,7 @@ def roundSpec (s : WhirState) (fs : List E) (w : List E) : WhirState × FoldRoun
       alphas := s.alphas ++ [(rdG2 fs m n2).1] },
     ⟨(rdG2 fs m n2).1, (rdG2 fs m n2).2.squeeze.1⟩)
 
-theorem foldGrind_ne : _root_.LeanVM.Parameters.Whir.foldGrindingBits ≠ 0 := by decide
+theorem foldGrind_ne : Pcs.Parameters.Whir.foldGrindingBits ≠ 0 := by decide
 
 /-- **A fold round, backwards.** -/
 theorem foldRound_inv {s : WhirState} {fs xs : List E} {os : List (List Opening)}
@@ -119,7 +119,7 @@ theorem foldRound_inv {s : WhirState} {fs xs : List E} {os : List (List Opening)
       ((((⟨fs, []⟩ : Fs).absorb u0 dsObserve).absorb w dsObserve).absorb c0 dsObserve).absorb c1
         dsObserve := rfl
   have g2 : (rdS2 fs [u0, w, c0, c1]).GrindOk
-      _root_.LeanVM.Parameters.Whir.foldGrindingBits n2 := Or.inr (by rw [es]; exact hp2)
+      Pcs.Parameters.Whir.foldGrindingBits n2 := Or.inr (by rw [es]; exact hp2)
   have hf := opening_round_run s fs u0 w c0 c1 n2 g2
   rw [hxs] at h0
   obtain ⟨ea, est⟩ := runTc_detTo h0 hf hc

@@ -25,10 +25,10 @@ pull-backs gives the descent the agreement-set extractor computes:
   candidate of the committed word, and not bad.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
-  LeanVM.Protocol.EndToEnd Polynomial Finset
+open LeanVM.Parameters Iop Pcs.Verifier
+  Pcs.EndToEnd Polynomial Finset
 
 @[expose] public section
 
@@ -360,4 +360,4 @@ theorem descendTrace_of_traceGood (D : NearDecoder) (codes : ℕ → LevelCode)
       omega
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound

@@ -44,7 +44,7 @@ seed, while the guest's execution decodes a seed and a statement of that digest
 
 namespace LeanVM.Guest.Binding
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash LeanVM.Node
 open LeanVM.Protocol.Verifier
 
 @[expose] public section

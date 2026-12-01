@@ -124,7 +124,7 @@ The layout, the boundary blocks and the sizes are transcribed from `crates/leanv
 
 namespace LeanVM.Protocol
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization CompPoly CPoly
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization CompPoly CPoly Iop Snark
 open CMlPolynomialEval
 open Air.Flat (Component EnsembleWitness)
 

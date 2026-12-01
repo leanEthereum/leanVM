@@ -49,7 +49,7 @@ A plain file, so `#guard` evaluates the compiled definitions.
 
 namespace LeanVMTests.Protocol.Batch
 
-open LeanVM.Parameters LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Protocol Iop Snark
 open scoped NNReal
 
 /-! ## The component -/
@@ -271,7 +271,7 @@ state's permutation are also decided in the kernel, on the definitions themselve
 
 namespace LeanVMTests.Protocol.KeccakHash
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash
 
 /-- The bytes `0, 1, …, n - 1`, modulo `256`. -/
 def ramp (n : ℕ) : List UInt8 := (List.range n).map Nat.toUInt8
@@ -403,7 +403,7 @@ section
 
 namespace LeanVMTests.Protocol.LeanIsa
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Snark
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Front
 
 /-- Four `XOR` instructions: a bytecode of log-size `2`. -/
@@ -524,7 +524,7 @@ section
 
 namespace LeanVMTests.Protocol.LeanIsaSound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Snark
 open LeanVM.Protocol.LeanIsa
 open Air.Flat (EnsembleWitness)
 
@@ -603,7 +603,7 @@ random-permutation model (`Zkvm/Statement/LeanVm.lean`), the statements of the s
 numbers, with the axioms each depends on.
 -/
 
-open LeanVM.Semantics LeanVM
+open LeanVM.Semantics LeanVM Snark
 
 example {A : RandomPermutationAdversary} {Q : ℕ}
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
@@ -660,12 +660,12 @@ depends on.
 open LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.LeanIsa LeanVM
 open LeanVM.Protocol.KeccakHash
 
-example (prog : LeanIsaProgram) (input : PublicInput) (proof : LeanVM.Protocol.Compile.Proof) :
+example (prog : LeanIsaProgram) (input : PublicInput) (proof : Iop.Proof) :
     verify prog input proof = Id.run (verifierWithHash (m := Id) keccak256 keccakF1600 prog input proof) :=
   rfl
 
 /-- The query positions' proofs of work have `17` bits. -/
-example : LeanVM.Parameters.Whir.queryGrindingBits = 17 := rfl
+example : Pcs.Parameters.Whir.queryGrindingBits = 17 := rfl
 
 /--
 info: 'LeanVM.soundnessRpmAS_le_statement' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -686,7 +686,7 @@ while a singleton has no such challenge. Empty batching is the zero claim.
 
 namespace LeanVMTests.Protocol
 
-open LeanVM.Protocol
+open LeanVM.Protocol Iop
 
 #guard powerBatch (fun _ : Fin 1 ↦ (1 : ZMod 5)) 0 = 1
 #guard (∑ j : Fin 1, (1 : ZMod 5) * 0 ^ (j.val + 1)) = 0
@@ -779,7 +779,7 @@ A plain file, so `#guard` evaluates the compiled definitions.
 
 namespace LeanVMTests.Protocol.ProductTree
 
-open LeanVM.Protocol CompPoly CMlPolynomialEval
+open LeanVM.Protocol Iop Snark CompPoly CMlPolynomialEval
 
 /-! ## The tree -/
 
@@ -873,7 +873,7 @@ are named as definitions before a guard uses them.
 
 namespace LeanVMTests.Protocol.SideProduct
 
-open LeanVM.Parameters LeanVM.Protocol CompPoly.Extension
+open LeanVM.Parameters LeanVM.Protocol Snark CompPoly.Extension
 
 /-- A tuple with distinct coordinates: coordinate `i` is the polynomial whose bits are `i + 1`. -/
 def t : Vector K 16 := Vector.ofFn fun i ↦ K.ofBits (i.val + 1)
@@ -1006,7 +1006,7 @@ A plain file, so `#guard` evaluates the compiled definitions.
 
 namespace LeanVMTests.Protocol.Typed
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Typed
+open LeanVM.Parameters LeanVM.Protocol Snark.Typed
 open scoped NNReal
 
 /-- No oracles. -/

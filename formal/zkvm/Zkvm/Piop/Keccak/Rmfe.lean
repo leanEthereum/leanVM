@@ -47,7 +47,7 @@ vectors:
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Complete Finset Polynomial
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Finset Polynomial
 
 @[expose] public section
 

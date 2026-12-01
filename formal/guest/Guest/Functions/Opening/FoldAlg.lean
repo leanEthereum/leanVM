@@ -24,7 +24,7 @@ unnormalized subspace chain is `wsChain`.
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Verifier Pcs.Verifier
 
 @[expose] public section
 

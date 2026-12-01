@@ -13,6 +13,8 @@ import Zkvm.FiatShamir.WithHash
 public import Zkvm.Facts.Verifier
 
 -- LeanVM/Protocol/EndToEnd/Complete/BusDepth.lean
+open Iop Snark
+
 section
 
 /-!
@@ -145,7 +147,7 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
-open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.KeccakHash
+open Iop.Whir.Complete LeanVM.Protocol.KeccakHash
 open Air.Flat (EnsembleWitness)
 
 @[expose] public section

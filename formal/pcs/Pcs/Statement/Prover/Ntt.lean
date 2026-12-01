@@ -20,9 +20,9 @@ height `2^(κ+R)` only.
 
 @[expose] public section
 
-namespace LeanVM.Prover
+namespace Pcs.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Compile
+open LeanVM.Parameters Iop
 
 /-! ## The subspace polynomials on the basis -/
 
@@ -128,6 +128,6 @@ where
     (List.range (2 ^ k)).flatMap fun j ↦
       [(codes.getD (2 * j) #[]).getD p 0, (codes.getD (2 * j + 1) #[]).getD p 0]
 
-end LeanVM.Prover
+end Pcs.Prover
 
 end

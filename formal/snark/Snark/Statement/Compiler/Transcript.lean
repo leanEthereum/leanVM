@@ -33,11 +33,13 @@ computable and deterministic.
   hash.
 -/
 
+open Iop LeanVM.Protocol.Compile
+
 @[expose] public section
 
-namespace LeanVM
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open LeanVM.Protocol.KeccakHash
 open Common (OracleQueryLog PermutationQuery PermutationEdges)
 
@@ -104,9 +106,9 @@ def keccakEvaluationsOfTranscript (T : List (PermutationQuery KeccakState × Kec
 def lookupEvaluation (P : List (Bytes × Digest256)) (x : Bytes) : Option Digest256 :=
   (P.find? (·.1 = x)).map (·.2)
 
-end LeanVM
+end Snark
 
-namespace LeanVM.Rpm
+namespace Snark.Rpm
 
 open LeanVM.Semantics
 
@@ -115,11 +117,11 @@ def firstForward (T : List (Common.PermutationQuery KeccakState × KeccakState))
     Option KeccakState :=
   (T.find? fun e ↦ decide (e.1 = .forward x)).map (·.2)
 
-end LeanVM.Rpm
+end Snark.Rpm
 
-namespace LeanVM.Extraction
+namespace Snark.Extraction
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open LeanVM.Protocol.KeccakHash
 
 /-! ## The committed word -/
@@ -186,9 +188,9 @@ def committedWordC (answers : Bytes → Option Digest256) (keys : List Bytes) (r
     (height width : ℕ) : ℕ → List K :=
   leafAt (committedLeaves answers keys root height width) height width
 
-end LeanVM.Extraction
+end Snark.Extraction
 
-namespace LeanVM.Protocol.Compile
+namespace Snark
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
@@ -221,6 +223,6 @@ def replayU (F : KeccakState → Option KeccakState) {α : Type} :
     | some _, phase :: rest => replayU F (k (phase.map (·.leaf))) { s with openings := rest }
     | _, _ => none
 
-end LeanVM.Protocol.Compile
+end Snark
 
 end

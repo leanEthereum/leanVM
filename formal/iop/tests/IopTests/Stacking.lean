@@ -21,9 +21,9 @@ tables over another ring, the empty layout, a stack too small for its tables, an
 entries that is not injective.
 -/
 
-namespace LeanVMTests.Protocol
+namespace IopTests
 
-open LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
+open LeanVM.Parameters Iop CompPoly CMlPolynomialEval
 
 @[expose] public section
 
@@ -137,4 +137,4 @@ example (B : Blocks) (t : B.Tables ℤ) (μ : ℕ) :
   simpa only [hpad] using B.map_stackAt (Int.castRingHom (ZMod 5)) t μ 7
 
 end
-end LeanVMTests.Protocol
+end IopTests

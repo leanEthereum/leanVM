@@ -57,9 +57,9 @@ and their weights, which the Rust's `zip` would truncate (it never sees one: the
   over the domain.
 -/
 
-namespace LeanVM.Protocol.Whir
+namespace Pcs.Whir
 
-open LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval Iop
 
 @[expose] public section
 
@@ -305,4 +305,4 @@ theorem inducedWeight_eq (n : ℕ) (queries : List ℕ) (queryWeights : List E) 
     · rfl
 
 end
-end LeanVM.Protocol.Whir
+end Pcs.Whir

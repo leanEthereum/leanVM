@@ -24,8 +24,8 @@ vocabulary).
 
 namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
 open LeanVM.Guest.Functions.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none)
 
 @[expose] public section
@@ -45,7 +45,7 @@ theorem runTc_queryB {i : ℕ} {ps : List ℕ} {f : List (List K) → VerifierPr
     {r : α × TSt} (h : runTc ((VerifierProgram.queryOpenings i ps).bind f) st = some r) :
     ∃ root height width phase rest rows, st.roots[i]? = some (root, height, width) ∧
       st.openings = phase :: rest ∧
-      Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows ∧
+      Id.run (Snark.openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows ∧
       runTc (f rows) ⟨st.sponge, st.ground, st.stream, rest, st.roots⟩ = some r :=
   runTc_query (k := f) h
 
@@ -64,10 +64,10 @@ theorem runT_of_runsFromG {p : VerifierProgram α} {cap : List E} {c : E} {F' : 
 its leaves the rows. -/
 theorem phase_of_some {root : Digest256} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
     {rows : List (List K)}
-    (h : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows) :
+    (h : Id.run (Snark.openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows) :
     phase.length = ps.length ∧
       (∀ k (hk : k < ps.length) (ho : k < phase.length),
-        Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width ps[k] phase[k]) = true) ∧
+        Id.run (Snark.openOneWithHash (m := Id) keccak256 root height width ps[k] phase[k]) = true) ∧
       phase.map Opening.leafIndex = ps ∧ rows = phase.map (·.leaf) := by
   obtain ⟨-, hidx, hall⟩ := openPhase_some keccak256 h
   have hl := (openAll_length keccak256 ps phase rows [] hall)
@@ -138,7 +138,7 @@ structure NextOk (logN index : ℕ) (level : Whir.Level) (s : WhirState) (F : Fs
   root : ∃ root height width, R[index]? = some (root, height, width) ∧
     (∀ k (hk : k < (W.qs F (logN - s.alphas.length) (logN - s.alphas.length + level.logInvRate)
         level.queries).length) (ho : k < W.phase.length),
-      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width
+      Id.run (Snark.openOneWithHash (m := Id) keccak256 root height width
         (W.qs F (logN - s.alphas.length) (logN - s.alphas.length + level.logInvRate)
           level.queries)[k] W.phase[k]) = true)
   hlen : W.high.length = level.fold

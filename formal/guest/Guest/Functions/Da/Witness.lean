@@ -81,7 +81,7 @@ theorem witness_eq {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw 
 
 theorem toBytes_inj {d d' : Digest256}
     (h : LeanVM.Protocol.Digest256.toBytes d = LeanVM.Protocol.Digest256.toBytes d') : d = d' := by
-  apply LeanVM.Protocol.KeccakHash.digestBytes_injective
+  apply Snark.KeccakHash.digestBytes_injective
   have := congrArg (fun x : Common.DigestBytes => x.toList) h
   simpa [LeanVM.Protocol.Digest256.toBytes] using this
 

@@ -18,7 +18,7 @@ public import Snark.FiatShamir.Compile.Rom.Potential
 /-!
 # The random-oracle theorem of the compiled verifier
 
-Let `P : VerifierProgram Bool` be a verifier program (`LeanVM.Protocol.Compile.VerifierProgram`)
+Let `P : VerifierProgram Bool` be a verifier program (`Iop.VerifierProgram`)
 with a doom certificate `C : Cert P`, and `σ : Seeds X` a family of seedings of the Fiat-Shamir
 sponge, one per statement `x : X`, each with the root history `σ.root x` at which its seed puts `P`.
 The verifier of a statement and a proof (`verifierFam σ P`, `Snark.FiatShamir.Compile.Rom.Bridge`)
@@ -82,9 +82,9 @@ the bound. When `εmax ≥ 1` the bound exceeds one (the verifier queries at lea
   statement about VCVio's `randomOracle`; the order of the log is used only in the proof.
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -266,4 +266,4 @@ theorem romSound {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds 
   romSound_of_imp P C σ hroot εmax hε A QA hA QV hV (Doomed C σ) fun _ _ _ h ↦ h
 
 end
-end LeanVM.Protocol.Compile.Rom
+end Snark.Rom

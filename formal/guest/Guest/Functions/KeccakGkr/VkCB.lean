@@ -28,7 +28,7 @@ pointer, the claim's value) and the section holds once its stores do.
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
 open LeanVM.Protocol.KeccakGkr LeanVM.Guest.Functions.ForwardEval Finset
 
 @[expose] public section

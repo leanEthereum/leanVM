@@ -19,15 +19,15 @@ small (`levelsSmall_all`, a kernel check over the deployed table), the table's l
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Parameters
+open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Parameters _root_.Pcs.Parameters
 
 @[expose] public section
 
 /-- The levels of a shape: at most `16`, each on at most `2^40` points, of at most `40` rounds
 and a threshold below `2^40`. -/
 def levelsSmall (μ R : ℕ) : Bool :=
-  decide ((LeanVM.Protocol.Whir.Params.levelsOf μ R).length ≤ 16) &&
-    (LeanVM.Protocol.Whir.Params.levelsOf μ R).all fun lv ↦
+  decide ((Pcs.Whir.Params.levelsOf μ R).length ≤ 16) &&
+    (Pcs.Whir.Params.levelsOf μ R).all fun lv ↦
       decide (lv.1 + lv.2.1 ≤ 40) && decide (lv.2.2.1 ≤ 40) && decide (lv.2.2.2.1 < 2 ^ 40)
 
 /-- **Every admissible shape's levels are small.** -/
@@ -37,23 +37,23 @@ theorem levelsSmall_all : ∀ μ < Whir.maxLogStack + 1, ∀ R < 5, Whir.Admissi
 
 /-- The fold table's literal: `2496` cells of `ctor 2`. -/
 theorem foldTable_price_le :
-    LeanVM.Protocol.Whir.AffineCombiner.foldTable.c0.price ≤ 4 * 2496 * ctor 2 := by
+    Auto.Pcs.Whir.AffineCombiner.foldTable.c0.price ≤ 4 * 2496 * ctor 2 := by
   decide +kernel
 
 /-- A level's shape, as `lvC` reads it, at an admissible shape. -/
 theorem lvC_small {μ R : ℕ} (h : Whir.Admissible μ R) (i : ℕ) :
-    (LeanVM.Protocol.Whir.Params.levelsOf μ R).length ≤ 16 ∧
-    ((LeanVM.Protocol.Whir.Params.levelsOf μ R).getD i LeanVM.Protocol.Whir.Params.junkLv).1 +
-      ((LeanVM.Protocol.Whir.Params.levelsOf μ R).getD i
-        LeanVM.Protocol.Whir.Params.junkLv).2.1 ≤ 40 ∧
-    ((LeanVM.Protocol.Whir.Params.levelsOf μ R).getD i
-      LeanVM.Protocol.Whir.Params.junkLv).2.2.1 ≤ 40 ∧
-    ((LeanVM.Protocol.Whir.Params.levelsOf μ R).getD i
-      LeanVM.Protocol.Whir.Params.junkLv).2.2.2.1 < 2 ^ 40 := by
+    (Pcs.Whir.Params.levelsOf μ R).length ≤ 16 ∧
+    ((Pcs.Whir.Params.levelsOf μ R).getD i Pcs.Whir.Params.junkLv).1 +
+      ((Pcs.Whir.Params.levelsOf μ R).getD i
+        Pcs.Whir.Params.junkLv).2.1 ≤ 40 ∧
+    ((Pcs.Whir.Params.levelsOf μ R).getD i
+      Pcs.Whir.Params.junkLv).2.2.1 ≤ 40 ∧
+    ((Pcs.Whir.Params.levelsOf μ R).getD i
+      Pcs.Whir.Params.junkLv).2.2.2.1 < 2 ^ 40 := by
   have hok := levelsSmall_all μ (Nat.lt_succ_of_le h.2.1) R (Nat.lt_succ_of_le h.2.2.2) h
   simp only [levelsSmall, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hok
   refine ⟨hok.1, ?_⟩
-  rcases lt_or_ge i (LeanVM.Protocol.Whir.Params.levelsOf μ R).length with hi | hi
+  rcases lt_or_ge i (Pcs.Whir.Params.levelsOf μ R).length with hi | hi
   · rw [List.getD_eq_getElem _ _ hi]
     obtain ⟨⟨a, b⟩, c⟩ := hok.2 _ (List.getElem_mem hi)
     exact ⟨a, b, c⟩
@@ -64,17 +64,17 @@ theorem lvCM_eq : lvCM = 455177 := rfl
 
 /-- **`lvC μ R i`**: the fold table built, three walks, the tests. -/
 theorem lvC_price_le {μ R i : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30) (hR : 1 ≤ R ∧ R ≤ 4) (hi : i ≤ 63) :
-    LeanVM.Protocol.Whir.Sound.lvC.c0.price μ R i ≤ 455177 := by
+    Auto.Pcs.Whir.Sound.lvC.c0.price μ R i ≤ 455177 := by
   have h : Whir.Admissible μ R := ⟨hμ.1, hμ.2, hR.1, hR.2⟩
   obtain ⟨-, h1, h2, h3⟩ := lvC_small h i
   have := foldTable_price_le
-  rw [LeanVM.Protocol.Whir.Sound.lvC.c0.price_eq,
-    LeanVM.Protocol.Whir.Params.levelsOf.c0.price_eq,
-    LeanVM.Protocol.Whir.Params.junkLv.c0.price_eq]
-  have := Sharp.getD_le (LeanVM.Protocol.Whir.Params.levelsOf μ R) (i := i) (by omega)
-    LeanVM.Protocol.Whir.Params.junkLv
-  have := Sharp.getD_le LeanVM.Protocol.Whir.AffineCombiner.foldTable (i := R - 1) (by omega) []
-  have := Sharp.getD_le (LeanVM.Protocol.Whir.AffineCombiner.foldTable.getD (R - 1) [])
+  rw [Auto.Pcs.Whir.Sound.lvC.c0.price_eq,
+    Auto.Pcs.Whir.Params.levelsOf.c0.price_eq,
+    Auto.Pcs.Whir.Params.junkLv.c0.price_eq]
+  have := Sharp.getD_le (Pcs.Whir.Params.levelsOf μ R) (i := i) (by omega)
+    Pcs.Whir.Params.junkLv
+  have := Sharp.getD_le Pcs.Whir.AffineCombiner.foldTable (i := R - 1) (by omega) []
+  have := Sharp.getD_le (Pcs.Whir.AffineCombiner.foldTable.getD (R - 1) [])
     (i := μ - 16) (by omega) []
   bound_ops
   split <;> split <;> link_norm <;> link_omega

@@ -20,9 +20,9 @@ on all of `S` (`NearT`), it is the output. A near tuple disagrees with each lane
 column of the window, so one-error decoding returns it (`Newton.decode1_eq`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Polynomial Newton
+open LeanVM.Parameters Polynomial Pcs.Whir.Sound.Newton
 
 @[expose] public section
 
@@ -136,7 +136,7 @@ noncomputable def newtonNearDecoder : NearDecoder where
     rfl
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end
 
@@ -152,9 +152,9 @@ degree needs no check, one-error decoding returns degree at most `d` (`natDegree
 `newtonDec`, evaluated (`newtonDecV_eq`), so a decoder over values (`newtonValsDecoder`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Polynomial Newton
+open LeanVM.Parameters Polynomial Pcs.Whir.Sound.Newton
 
 @[expose] public section
 
@@ -213,7 +213,7 @@ theorem newtonDecV_eq (dom : Fin n ↪ E) (d : ℕ) (Q : (Fin (m + 1) → Bool) 
 def newtonValsDecoder : ValsDecoder newtonNearDecoder := ⟨newtonDecV, newtonDecV_eq⟩
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end
 
@@ -230,10 +230,10 @@ tuple (`newtonDecA`), each equal to the function's (`foldsCA_getD`, `agreeA_eq`,
 `newtonDecA_eq`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Polynomial
-open Newton
+open LeanVM.Parameters LeanVM.Protocol.Compile Pcs.Verifier Polynomial
+open Pcs.Whir.Sound.Newton
 
 @[expose] public section
 
@@ -545,7 +545,7 @@ theorem descendRoundsA_eq {n : ℕ} (dom : Fin n ↪ E) (d : ℕ) (thr : ℕ →
     · rfl
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end
 
@@ -564,10 +564,10 @@ table (`polyOfAtH`). So the descent across levels over arrays (`descendTraceA`) 
 values with one-error decoding (`descendTraceA_eq`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
-open LeanVM.Prover Polynomial Finset
+open LeanVM.Parameters Iop LeanVM.Protocol.Verifier
+open Pcs.Prover Polynomial Finset
 
 @[expose] public section
 
@@ -731,6 +731,6 @@ theorem descendTraceA_eq (codes : ℕ → LevelCode) (cs : List (ℕ × ℕ × W
         rfl
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
 end

@@ -57,13 +57,15 @@ layout, ending in `BusGood`, for a push tree of depth below `64`. No `require` o
 fails on the honest prover.
 -/
 
+open Iop Iop.EndToEnd Snark Snark.EndToEnd
+
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Prover (Script)
+open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
-open LeanVM.Protocol.Whir.Complete Finset
+open Iop.Whir.Complete Finset
 
 @[expose] public section
 
@@ -75,14 +77,14 @@ variable (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
 
 /-- The push side's leaf tables, in the side's block order: the framework, then the tables. -/
 def pushTabs (β : E) (w : List E) : ℕ → List E
-  | 0 => stateTab β w (Verifier.gpow 0)
+  | 0 => stateTab β w (Iop.gpow 0)
   | 1 => memTab prog s q β w (onesList s.logMem)
   | 2 => bcTab prog β w (onesList prog.logSize)
   | b + 3 => tableTab prog s q β w ((pushBlocks s).getD b default)
 
 /-- The pull side's leaf tables. -/
 def pullTabs (β : E) (w : List E) : ℕ → List E
-  | 0 => stateTab β w (Verifier.gpow (2 ^ prog.logSize - 1))
+  | 0 => stateTab β w (Iop.gpow (2 ^ prog.logSize - 1))
   | 1 => memTab prog s q β w (colList prog s q (memCol 2))
   | 2 => bcTab prog β w (colList prog s q bfcntCol)
   | b + 3 => tableTab prog s q β w ((pullBlocks s).getD b default)
@@ -369,7 +371,7 @@ theorem fw_push (w : List E) (hw : w.length = 16) (β : E) (p : List E)
       multilinearEval (pushTabs prog s q β w b)
           (p.take ((fwLogs prog s).getD b 0)) =
         β + (fingerprints w (memVals prog s q p) (p.take s.logMem)
-          (p.take prog.logSize) (bcShare prog w (p.take prog.logSize)) (Verifier.gpow 0) 1
+          (p.take prog.logSize) (bcShare prog w (p.take prog.logSize)) (Iop.gpow 0) 1
             1).getD b 0
   | 0, _ => rfl
   | 1, _ => by
@@ -392,7 +394,7 @@ theorem fw_pull (L : Verifier.Layout) (hlb : L.logBytecode = prog.logSize) (w : 
           (p.take ((fwLogs prog s).getD b 0)) =
         β + (fingerprints w (memVals prog s q p) (p.take s.logMem)
           (p.take prog.logSize) (bcShare prog w (p.take prog.logSize))
-          (Verifier.gpow (2 ^ L.logBytecode - 1)) (mfVal prog s q p) (bfVal prog s q p)).getD b 0
+          (Iop.gpow (2 ^ L.logBytecode - 1)) (mfVal prog s q p) (bfVal prog s q p)).getD b 0
   | 0, _ => by rw [hlb]; rfl
   | 1, _ => by
     have hz := length_take_of_le ((logMem_le_busDepth prog s).trans hp)

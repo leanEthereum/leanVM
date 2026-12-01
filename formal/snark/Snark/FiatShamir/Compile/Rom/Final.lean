@@ -4,6 +4,8 @@ public import Snark.FiatShamir.Compile.Rom.Potential
 public import Snark.FiatShamir.Compile.Rom.History
 
 -- LeanVM/Protocol/Compile/Rom/Known.lean
+open Iop LeanVM.Protocol LeanVM.Protocol.Compile
+
 section
 
 /-!
@@ -31,9 +33,9 @@ final inequality (`Snark.FiatShamir.Compile.Rom.Final`) uses.
   seeding's hash entries all come before it (`seed_order`, from `Seeds.refs`).
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -497,7 +499,7 @@ theorem seed_known {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {s₀ : KeccakState
     rw [hstep, setInfo_self]
 
 end
-end LeanVM.Protocol.Compile.Rom
+end Snark.Rom
 
 end
 
@@ -543,9 +545,9 @@ A nonce's permutation is the proof of work's, decoded as the record `st h p (som
 factor is the proof of work's result on its third lane, `1`.
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 open scoped ENNReal
 
 @[expose] public section
@@ -1309,6 +1311,6 @@ theorem final_ineq (hf : ¬ Fail σ ℓ) (hε1 : ∀ h, grindBits h = 0 → C.ε
 end Final
 
 end
-end LeanVM.Protocol.Compile.Rom
+end Snark.Rom
 
 end

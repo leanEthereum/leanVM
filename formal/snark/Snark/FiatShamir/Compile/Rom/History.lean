@@ -16,7 +16,7 @@ public import Snark.FiatShamir.RunWithHash
 
 The random-oracle theorem bounds the probability that the compiled verifier accepts a proof
 whose *extracted history* passes through a doomed boundary. The extracted history is the
-interactive history (`List Ev`, `LeanVM.Protocol.Compile.VerifierProgram`) of the compiled run, with
+interactive history (`List Ev`, `Iop.VerifierProgram`) of the compiled run, with
 every
 commitment's word read off the oracles' answers (`extract`): `xrun` is `run` with the hash and
 the permutation answered by partial functions `H : Bytes → Option Digest256` and
@@ -34,9 +34,9 @@ The verifier of the random-oracle theorem seeds its sponge by the seeding `σ` a
 `[]` if it does not run to a verdict.
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop LeanVM.Protocol LeanVM.Protocol.Compile
 
 @[expose] public section
 
@@ -326,4 +326,4 @@ theorem xrun_of_verify {H : Bytes → Option Digest256} {F : KeccakState → Opt
   xrun_of_verify_from [] hv
 
 end
-end LeanVM.Protocol.Compile.Rom
+end Snark.Rom

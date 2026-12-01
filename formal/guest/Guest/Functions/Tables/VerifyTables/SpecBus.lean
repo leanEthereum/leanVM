@@ -21,7 +21,7 @@ reads the four words and the bytecode share's, and returns `vtBus`.
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol Iop Snark LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -35,12 +35,12 @@ def vtBusClaims (layout : Layout) (point memory : List E) (mf bf : E) : List Col
 /-- The push side's fingerprints. -/
 def vtFpPush (layout : Layout) (weights point memory : List E) (share : E) : List E :=
   fingerprints weights memory (point.take layout.logMemory) (point.take layout.logBytecode) share
-    (Verifier.gpow 0) 1 1
+    (Iop.gpow 0) 1 1
 
 /-- The pull side's fingerprints. -/
 def vtFpPull (layout : Layout) (weights point memory : List E) (mf bf share : E) : List E :=
   fingerprints weights memory (point.take layout.logMemory) (point.take layout.logBytecode) share
-    (Verifier.gpow (2 ^ layout.logBytecode - 1)) mf bf
+    (Iop.gpow (2 ^ layout.logBytecode - 1)) mf bf
 
 /-- The forms and total after the push side. -/
 def vtAcc0 (layout : Layout) (weights : List E) (beta : E) (point memory : List E) (share tv : E) :

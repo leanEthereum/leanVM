@@ -11,7 +11,7 @@ A closed definition a run's module imports is evaluated when the executable star
 one `noncomputable` where nothing runs it.
 -/
 
-namespace LeanVMTests
+namespace SnarkTests
 
 @[expose] public section
 
@@ -20,7 +20,7 @@ abbrev Runs := List (String × (Unit → Bool))
 
 /-- `test_runs X := [(name, fun _ ↦ check), …]` defines the runs `X : Runs`. -/
 macro doc?:(docComment)? "test_runs " n:ident " := " v:term : command =>
-  `(set_option compiler.extract_closed false in $[$doc?]? def $n : LeanVMTests.Runs := $v)
+  `(set_option compiler.extract_closed false in $[$doc?]? def $n : SnarkTests.Runs := $v)
 
 end
-end LeanVMTests
+end SnarkTests

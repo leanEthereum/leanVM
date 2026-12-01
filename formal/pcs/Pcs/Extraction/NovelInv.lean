@@ -30,7 +30,7 @@ Dao); no code of it is copied.
 
 @[expose] public section
 
-namespace LeanVM.Extraction
+namespace Pcs.Extraction
 
 open LeanVM.Parameters
 
@@ -75,6 +75,6 @@ def novelInvStage (m i : ℕ) (b : Array K) : Array K :=
 def novelInv (κ : ℕ) (y : Array K) : Array K :=
   (List.range κ).foldl (fun b i ↦ novelInvStage κ i b) y
 
-end LeanVM.Extraction
+end Pcs.Extraction
 
 end

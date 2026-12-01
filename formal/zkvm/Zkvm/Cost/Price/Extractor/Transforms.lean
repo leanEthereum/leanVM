@@ -399,18 +399,18 @@ theorem locatorM_le (L s : ℕ) : locatorM L s ≤ locatorB L s := by
 
 /-! ## The models under the functions' names, for the link `f.price ≤ f.priceModel` -/
 
-abbrev _root_.LeanVM.Prover.vanRow.priceModel := @vanRowM
-abbrev _root_.LeanVM.Prover.hatTable.priceModel := @hatTableM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.derivConsts.priceModel := @derivConstsM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.spanArr.priceModel := @spanArrM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.nttTwiddlesF.priceModel := @nttTwiddlesFM
-abbrev _root_.LeanVM.Prover.ntt.priceModel := @nttM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.evalOn.priceModel := @evalOnM
-abbrev _root_.LeanVM.Extraction.novelInv.priceModel := @novelInvM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.interp.priceModel := @interpM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.mulOn.priceModel := @mulOnM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.novelDeriv.priceModel := @novelDerivM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.locator.priceModel := @locatorM
+abbrev _root_.Pcs.Prover.vanRow.priceModel := @vanRowM
+abbrev _root_.Pcs.Prover.hatTable.priceModel := @hatTableM
+abbrev _root_.Pcs.Whir.Fast.derivConsts.priceModel := @derivConstsM
+abbrev _root_.Pcs.Whir.Fast.spanArr.priceModel := @spanArrM
+abbrev _root_.Pcs.Whir.Fast.nttTwiddlesF.priceModel := @nttTwiddlesFM
+abbrev _root_.Pcs.Prover.ntt.priceModel := @nttM
+abbrev _root_.Pcs.Whir.Fast.evalOn.priceModel := @evalOnM
+abbrev _root_.Pcs.Extraction.novelInv.priceModel := @novelInvM
+abbrev _root_.Pcs.Whir.Fast.interp.priceModel := @interpM
+abbrev _root_.Pcs.Whir.Fast.mulOn.priceModel := @mulOnM
+abbrev _root_.Pcs.Whir.Fast.novelDeriv.priceModel := @novelDerivM
+abbrev _root_.Pcs.Whir.Fast.locator.priceModel := @locatorM
 
 end
 

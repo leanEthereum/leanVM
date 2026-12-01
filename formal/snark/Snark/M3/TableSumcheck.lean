@@ -74,9 +74,9 @@ the order of the final values are checked against `crates/lean_vm_core/src/cpu/m
 `crates/verifier/src/lib.rs` and `crates/verifier/src/bus.rs`.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
-open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval OracleComp OracleSpec
+open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval OracleComp OracleSpec Iop
 open scoped NNReal
 
 @[expose] public section
@@ -604,4 +604,4 @@ theorem relIn_inv :
 end TableSumcheck
 
 end
-end LeanVM.Protocol
+end Snark

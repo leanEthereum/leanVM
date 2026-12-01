@@ -39,10 +39,10 @@ words committed up to the cut (`descendTrace`) to level 0's stack (`tupleStack`)
   (`level0Facts`).
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+namespace Pcs.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-  LeanVM.Protocol.Verifier LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol Iop
+  Pcs.Verifier Pcs.Whir.Sound
 open scoped ENNReal
 
 @[expose] public section
@@ -207,8 +207,8 @@ theorem sampleQueriesAux_succ (depth fuel rem : ℕ) (hr : rem ≠ 0) :
 /-- The query positions, then a program opening first at positions beginning with `T` whatever
 they are, open first at positions beginning with `T`. -/
 theorem opensFirstAt_sampleQueriesAux_bind {α : Type} {T : List ℕ} (depth : ℕ)
-    {f : List ℕ → VerifierProgram α} (hf : ∀ qs, Compiler.OpensFirstAt T (f qs)) :
-    ∀ fuel rem, Compiler.OpensFirstAt T ((sampleQueriesAux depth fuel rem).bind f)
+    {f : List ℕ → VerifierProgram α} (hf : ∀ qs, Iop.OpensFirstAt T (f qs)) :
+    ∀ fuel rem, Iop.OpensFirstAt T ((sampleQueriesAux depth fuel rem).bind f)
   | 0, _ => hf []
   | fuel + 1, rem => by
     by_cases hr : rem = 0
@@ -228,7 +228,7 @@ theorem finalTailRest_shape (logN laneFolds : ℕ) (eb : List E → E) (index : 
     ∃ k : E → VerifierProgram Unit,
       finalTailRest logN laneFolds eb index level s rounds folded =
         .grind Whir.queryGrindingBits (.sample k) ∧
-      ∀ c, Compiler.OpensFirstAt (firstPositions (logN - s.alphas.length + level.logInvRate)
+      ∀ c, Iop.OpensFirstAt (firstPositions (logN - s.alphas.length + level.logInvRate)
         (min (128 / (logN - s.alphas.length + level.logInvRate)) level.queries) c) (k c) := by
   have hg : VerifierProgram.grindProofOfWork Whir.queryGrindingBits =
       .grind Whir.queryGrindingBits (.ret ()) := by
@@ -293,7 +293,7 @@ theorem returns_verifyStackedOpeningK {μ R : ℕ} {claims : List StackClaim}
 theorem finalQuery_of_returns {μ R : ℕ} (hadm : Whir.Admissible μ R)
     {claims : List StackClaim} {d : WhirTrace × VerifierProgram Unit}
     (h : VerifierProgram.Returns (verifyStackedOpeningK μ R claims) d) :
-    Compiler.FinalQuery ((2 : ℝ≥0∞)⁻¹ ^ 127) d.2 := by
+    Iop.FinalQuery ((2 : ℝ≥0∞)⁻¹ ^ 127) d.2 := by
   obtain ⟨config, hc, lf, eb, index, level, s, rounds, folded, hd, hdepth, hcount⟩ :=
     returns_verifyStackedOpeningK h
   obtain ⟨h110, h128⟩ := finalBits_of_admissible hadm hc
@@ -305,13 +305,13 @@ theorem finalQuery_of_returns {μ R : ℕ} (hadm : Whir.Admissible μ R)
   exact ⟨_, _, k, hd.trans hk, hopen, fun L ↦ finalQuery_bound _ _ h110 h128 L⟩
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
+end Pcs.EndToEnd.Sound
 
-namespace LeanVM.Protocol.Pcs
+namespace Pcs
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
-  LeanVM.Protocol.Whir.Sound LeanVM.Protocol.Whir.Params LeanVM.Protocol.EndToEnd
-  LeanVM.Protocol.EndToEnd.Sound
+open Pcs.Parameters Iop
+  Pcs.Whir.Sound Pcs.Whir.Params Pcs.EndToEnd
+  Pcs.EndToEnd.Sound
 open scoped ENNReal
 
 @[expose] public section
@@ -321,7 +321,7 @@ decoder `D`: the cut opening (`verifyStackedOpeningK`), its trace the data; the 
 the trace through the words committed up to the cut to level 0's stack, where the stack has at
 least `laneBits` variables and level 0's code at least as many points as a block. -/
 noncomputable def stackedWhirCut (thr listMax : ℕ → ℕ → ℕ) (D : NearDecoder) :
-    Compiler.OpeningCut (stackedWhir thr listMax (descentExt D)) where
+    Iop.OpeningCut (stackedWhir thr listMax (descentExt D)) where
   Data := WhirTrace
   cut := verifyStackedOpeningK
   extract μ R tr words :=
@@ -380,4 +380,4 @@ theorem stackedWhirCut_sound :
   extract_eq hadm h1 h2 := stackedWhirCut_extract_eq hadm h1 h2
 
 end
-end LeanVM.Protocol.Pcs
+end Pcs

@@ -23,7 +23,7 @@ over the deployed shapes:
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Extraction LeanVM.Extraction.AgreementSet.Direct
+open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol _root_.Pcs LeanVM.Extraction Snark.Extraction LeanVM.Extraction.AgreementSet.Direct
 open LeanVM.Protocol.EndToEnd.Sound
 
 @[expose] public section

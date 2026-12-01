@@ -21,9 +21,9 @@ tree's range); `subsetsOK_all` that every admissible shape passes. `numSubsets_l
 `lvC_lt64` read it on the codes.
 -/
 
-namespace LeanVM.Protocol.Whir.Params
+namespace Pcs.Whir.Params
 
-open LeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
+open Pcs.Parameters Pcs.Whir.Sound
 
 @[expose] public section
 
@@ -79,4 +79,4 @@ theorem lvC_lt64 {μ R : ℕ} (h : Whir.Admissible μ R) (i : ℕ) :
   · decide
 
 end
-end LeanVM.Protocol.Whir.Params
+end Pcs.Whir.Params

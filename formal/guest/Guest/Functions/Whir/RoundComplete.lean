@@ -56,7 +56,7 @@ theorem rd_sponges (f0 f1 f2 f3 f4 cur claim tabs gp cp u0 w c0 c1 n2 : E) :
       rdG2 fs m n2 = (challengeOf (rdS3 as xs), ⟨capOf (rdS3 as xs), []⟩) ∧
       (rdG2 fs m n2).2.squeeze = (challengeOf (rdS4 as xs), ⟨capOf (rdS4 as xs), []⟩) := by
   intro as xs fs m
-  have hb : _root_.LeanVM.Parameters.Whir.foldGrindingBits ≠ 0 := by decide
+  have hb : Pcs.Parameters.Whir.foldGrindingBits ≠ 0 := by decide
   have es : rdS2 fs m = ⟨fs, [(u0, dsObserve), (w, dsObserve), (c0, dsObserve), (c1, dsObserve)]⟩ := by
     rw [rdS2, absorbAll_four]
   have en : (rdS2 fs m).nonceState n2 = rdS3 as xs := by

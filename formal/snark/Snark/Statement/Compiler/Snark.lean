@@ -79,11 +79,11 @@ polynomial IOP with stacked WHIR, and its `KnowledgeSoundness` and `Completeness
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Compiler
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Protocol
 open LeanVM.Protocol.KeccakHash
-open LeanVM.Prover (Script)
+open Iop.Prover (Script)
 open OracleComp OracleSpec
 open Common (RandomPermutationOracles OracleQueryLog queryPermutation)
 
@@ -370,6 +370,6 @@ def GenericComplete : Prop :=
     Pr{let v ← A.completenessExperiment script x fuel}[v = false] ≤
       fsCompletenessError height n bits fuel
 
-end LeanVM.Protocol.Compiler
+end Snark
 
 end

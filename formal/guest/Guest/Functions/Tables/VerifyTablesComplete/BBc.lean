@@ -33,7 +33,7 @@ namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Verifier Iop
 open LeanVM.Protocol.EndToEnd.Complete (multilinearEval_eq_dot)
 
 @[expose] public section

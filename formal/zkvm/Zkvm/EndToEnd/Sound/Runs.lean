@@ -33,8 +33,8 @@ The extracted history of an accepted run (`xrun_after`, `after_extractedHistory`
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
-open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop.EndToEnd.Sound
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 

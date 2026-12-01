@@ -26,9 +26,9 @@ blocks' owners (`*_owned`).
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
-open LeanVM.Protocol.Whir.Complete Finset
+open Finset
 
 @[expose] public section
 
@@ -49,9 +49,9 @@ def busOut (layout : Verifier.Layout) (weights : List E) (beta : E)
     [⟨memoryFinalCounters, memoryLow, memoryFinal⟩, ⟨bytecodeFinalCounters, bytecodeLow,
       bytecodeFinal⟩]
   let fp := fingerprints weights memory memoryLow bytecodeLow share
-  let pcFinal := Verifier.gpow (2 ^ layout.logBytecode - 1)
+  let pcFinal := Iop.gpow (2 ^ layout.logBytecode - 1)
   let forms0 : List (List Form) := tables.map fun _ ↦ [{}, {}, {}]
-  let r1 := accumulateSide forms0 0 layout.push pushLayout (fp (Verifier.gpow 0) 1 1)
+  let r1 := accumulateSide forms0 0 layout.push pushLayout (fp (Iop.gpow 0) 1 1)
     weights beta point (treeValues.getD 0 0)
   let r2 := accumulateSide r1.1 1 layout.pull pullLayout
     (fp pcFinal memoryFinal bytecodeFinal) weights beta point (treeValues.getD 1 0)

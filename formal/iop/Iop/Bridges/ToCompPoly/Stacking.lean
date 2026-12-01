@@ -52,7 +52,7 @@ little-endian. The proofs are new.
   that needs the fit takes `B.total ≤ 2 ^ μ`.
 -/
 
-namespace LeanVM.Protocol
+namespace Iop
 
 open CompPoly CMlPolynomialEval
 
@@ -376,4 +376,4 @@ theorem prod_stackAt (t : B.Tables R) {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (pad
 end Blocks
 
 end
-end LeanVM.Protocol
+end Iop

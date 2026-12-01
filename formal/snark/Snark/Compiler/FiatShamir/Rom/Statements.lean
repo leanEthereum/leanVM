@@ -33,9 +33,9 @@ statement's node.
   certificate on the rest of the history.
 -/
 
-namespace LeanVM.Protocol.Compiler
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop Snark.Rom LeanVM.Protocol
 open LeanVM.Protocol.KeccakHash
 open scoped ENNReal
 
@@ -371,7 +371,7 @@ theorem Seeding.doomed_of {x : X} {π : Proof} {c : KeccakCalls.QueryCache}
     (hh₀ : h₀ <+: extractedHistory (fun y ↦ c (.inl y)) (fun t ↦ c (.inr t)) (σ.toSeed x)
       (program x) π)
     (hb : Boundary h₀) (hD : (C x).D h₀) :
-    Compile.Rom.Doomed (σ.anyCert program C) σ.toSeeds (x, π) c := by
+    Snark.Rom.Doomed (σ.anyCert program C) σ.toSeeds (x, π) c := by
   refine ⟨σ.stmtHistory x ++ h₀, ?_,
     by show (σ.stmtHistory x).length ≤ _; rw [List.length_append]; omega, ?_,
     (σ.anyD_iff program C x h₀).mpr hD⟩
@@ -400,4 +400,4 @@ theorem Seeding.not_anyG_of {x : X} {π : Proof} {c : KeccakCalls.QueryCache}
   exact hg hG
 
 end
-end LeanVM.Protocol.Compiler
+end Snark

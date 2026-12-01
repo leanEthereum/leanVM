@@ -13,17 +13,17 @@ public import Pcs.Whir.Subspace
 # The verifier's subspace polynomials
 
 `subspace_roots(n)` and `Subspace::at(x)` (`crates/verifier/src/whir.rs`,
-`LeanVM.Protocol.Verifier.subspaceRoots` and `subspaceAt`) compute the normalizers
+`Pcs.Verifier.subspaceRoots` and `subspaceAt`) compute the normalizers
 `W_i(β_i)` and the normalized subspace polynomials `Ŵ_i(x)` by the recursion
-`W_(i+1) = W_i^2 + W_i(β_i) W_i` (`LeanVM.Protocol.Whir.vanishingAt_succ`):
+`W_(i+1) = W_i^2 + W_i(β_i) W_i` (`Pcs.Whir.vanishingAt_succ`):
 
 * `verifier_subspaceRoots_eq`: `subspaceRoots n = [W_0(β_0), …, W_n(β_n)]`;
 * `subspaceAt_eq`: `subspaceAt n x = [Ŵ_0(x), …, Ŵ_n(x)]`.
 -/
 
-namespace LeanVM.Protocol.Whir
+namespace Pcs.Whir
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+open LeanVM.Parameters Pcs.Verifier
 
 @[expose] public section
 
@@ -79,4 +79,4 @@ theorem subspaceAt_eq (n : ℕ) (x : K) :
   exact this
 
 end
-end LeanVM.Protocol.Whir
+end Pcs.Whir

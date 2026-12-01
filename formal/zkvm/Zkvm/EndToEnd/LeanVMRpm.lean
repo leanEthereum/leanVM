@@ -25,6 +25,8 @@ public import Zkvm.EndToEnd.Errors
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
+open Snark Snark.Rpm
+
 @[expose] public section
 
 /-!
@@ -52,7 +54,7 @@ Every theorem depends only on `propext`, `Classical.choice` and `Quot.sound` (`L
 
 namespace LeanVM.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -78,7 +80,7 @@ theorem completenessRpm_of_wins {prog : LeanIsaProgram} {input : PublicInput} (S
   refine rpm_le_of_rom _ _ ((duplexVm_romHonestComp prog input S fuel).bind fun proof ↦
     duplexVm_verifier prog input proof) (isWeightBound_romHonest S (fun chal ↦ (hS chal).2) fuel) ?_
   have hV : verifierWithHash callKeccak256 callKeccakF1600 prog input =
-      LeanVM.Protocol.Compile.Rom.verifierComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
+      Snark.Rom.verifierComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
         (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) :=
     funext fun π ↦ (verifierComp_leanVm _ _ π).symm
   rw [hV, completenessError_eq]

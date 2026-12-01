@@ -29,7 +29,7 @@ values through `lambdaGrindNonceCells_eq`, `grindRound_eq`.
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Node
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Node
 
 theorem lambdaGrindNonceCells_eq (h : BatchingHints) : lambdaGrindNonceCells h = [h.lambdaGrindNonce] :=
   rfl

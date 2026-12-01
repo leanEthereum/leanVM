@@ -21,9 +21,9 @@ reason on directly; the threaded copy of the opening this module held for the pr
   has a round and `subspaceAt` a factor for the final level (checked on the 56 admissible pairs).
 -/
 
-namespace LeanVM.Protocol.Verifier
+namespace Pcs.Verifier
 
-open LeanVM.Parameters LeanVM.Protocol.Compile
+open Pcs.Parameters LeanVM.Protocol.Compile
 
 @[expose] public section
 
@@ -45,4 +45,4 @@ theorem ladder_sum_lt {μ r : ℕ} {levels : List Whir.Level} (h : Whir.ladder �
 
 end
 
-end LeanVM.Protocol.Verifier
+end Pcs.Verifier

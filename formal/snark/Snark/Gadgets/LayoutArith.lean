@@ -28,9 +28,9 @@ module proves the two agree where the verifier calls them:
   when the stack's extension at `point` is `v`.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Front
+namespace Snark.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier CompPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop CompPoly CMlPolynomialEval Iop.EndToEnd
 
 @[expose] public section
 
@@ -157,4 +157,4 @@ theorem stackClaim_holds_eqEval_iff {μ : ℕ} (z : Vector E μ) (v : E) (q : Co
   simp [CMlPolynomialEval.map, Vector.getD, x.isLt]
 
 end
-end LeanVM.Protocol.EndToEnd.Front
+end Snark.EndToEnd.Front

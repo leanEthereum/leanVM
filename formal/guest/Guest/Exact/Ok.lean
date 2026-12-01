@@ -26,7 +26,8 @@ are pinned by the next atom but a list of sites, each exact on every path that h
 namespace LeanVM.Guest.Memory
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Value
-open LeanVM.Protocol.Verifier (eOfNat kToNat gen)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open Iop (kToNat)
 
 @[expose] public section
 

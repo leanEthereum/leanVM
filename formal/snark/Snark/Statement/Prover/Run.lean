@@ -19,10 +19,10 @@ script nothing more; a script that follows the program never meets it.
 
 @[expose] public section
 
-namespace LeanVM.Prover
+namespace Snark.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Iop.Prover
+open LeanVM.Protocol.Compile Iop
 
 /-! ## Merkle trees -/
 
@@ -103,52 +103,54 @@ end Monadic
 
 /-! ## The script's moves -/
 
-namespace Script
+section
+
+open Iop.Prover.Script
 
 variable {β : Type}
 
 /-- The scalar a script sends, `0` if it does not send one. -/
-def msgOf : Option (Script β) → E
+def _root_.Iop.Prover.Script.msgOf : Option (Script β) → E
   | some (.send x _) => x
   | _ => 0
 
 /-- The script after sending. -/
-def afterSend : Option (Script β) → Option (Script β)
+def _root_.Iop.Prover.Script.afterSend : Option (Script β) → Option (Script β)
   | some (.send _ k) => some k
   | _ => none
 
 /-- The script after receiving the challenge `c`. -/
-def afterSample (c : E) : Option (Script β) → Option (Script β)
+def _root_.Iop.Prover.Script.afterSample (c : E) : Option (Script β) → Option (Script β)
   | some (.sample k) => some (k c)
   | _ => none
 
 /-- Whether a script's proof of work asks for a challenge outside `K`, `false` if it does not
 grind. -/
-def outsideKOf : Option (Script β) → Bool
+def _root_.Iop.Prover.Script.outsideKOf : Option (Script β) → Bool
   | some (.grind o _) => o
   | _ => false
 
 /-- The script after a proof of work. -/
-def afterGrind : Option (Script β) → Option (Script β)
+def _root_.Iop.Prover.Script.afterGrind : Option (Script β) → Option (Script β)
   | some (.grind _ k) => some k
   | _ => none
 
 /-- The matrix a script commits, the empty rows if it does not commit one. -/
-def wordOf : Option (Script β) → Word
+def _root_.Iop.Prover.Script.wordOf : Option (Script β) → Word
   | some (.commit w _) => w
   | _ => fun _ ↦ []
 
 /-- The script after committing. -/
-def afterCommit : Option (Script β) → Option (Script β)
+def _root_.Iop.Prover.Script.afterCommit : Option (Script β) → Option (Script β)
   | some (.commit _ k) => some k
   | _ => none
 
 /-- The script after receiving the rows `rows`. -/
-def afterQuery (rows : List (List K)) : Option (Script β) → Option (Script β)
+def _root_.Iop.Prover.Script.afterQuery (rows : List (List K)) : Option (Script β) → Option (Script β)
   | some (.query k) => some (k rows)
   | _ => none
 
-end Script
+end
 
 /-! ## The run -/
 
@@ -201,6 +203,6 @@ def runScript (P : VerifierProgram Bool) {β : Type} (S : Script β) (seed : Kec
 
 end Run
 
-end LeanVM.Prover
+end Snark.Prover
 
 end

@@ -28,7 +28,7 @@ that count (`limbInterp_eq`'s `L` vanishes exactly there).
 namespace LeanVM.Ram.Price.Ext
 
 open LeanVM.Ram.Price
-open LeanVM.Protocol.Whir.Fast (numSubsets)
+open Pcs.Whir.Fast (numSubsets)
 
 @[expose] public section
 
@@ -219,12 +219,12 @@ theorem erasureDecB_mono {N L m z s s' r r' : ℕ} (hs : s ≤ s') (hr : r ≤ r
 
 /-! ## The models under the functions' names, for the link `f.price ≤ f.priceModel` -/
 
-abbrev _root_.LeanVM.Protocol.Whir.Fast.scaledVals.priceModel := @scaledValsM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.limbInterp.priceModel := @limbInterpM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.locVals.priceModel := @locValsM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.erasureInterp.priceModel := @erasureInterpM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.subsetDec.priceModel := @subsetDecM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.erasureDecWith.priceModel := @erasureDecWithM
+abbrev _root_.Pcs.Whir.Fast.scaledVals.priceModel := @scaledValsM
+abbrev _root_.Pcs.Whir.Fast.limbInterp.priceModel := @limbInterpM
+abbrev _root_.Pcs.Whir.Fast.locVals.priceModel := @locValsM
+abbrev _root_.Pcs.Whir.Fast.erasureInterp.priceModel := @erasureInterpM
+abbrev _root_.Pcs.Whir.Fast.subsetDec.priceModel := @subsetDecM
+abbrev _root_.Pcs.Whir.Fast.erasureDecWith.priceModel := @erasureDecWithM
 
 end
 

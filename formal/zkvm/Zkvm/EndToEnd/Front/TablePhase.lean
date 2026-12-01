@@ -15,6 +15,8 @@ public import Zkvm.EndToEnd.Front.BusGkr
 public import Zkvm.EndToEnd.Front.CommitDoom
 
 -- LeanVM/Protocol/EndToEnd/Front/TableArk.lean
+open Iop Snark Snark.EndToEnd.Front
+
 section
 
 /-!
@@ -35,7 +37,7 @@ the rounds' family. This module reads them as doom transitions:
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.TableSumcheck
+open LeanVM.Parameters LeanVM.Protocol Snark.TableSumcheck
 open CompPoly CMlPolynomialEval OracleComp OracleSpec
 open scoped NNReal ENNReal
 
@@ -774,7 +776,7 @@ are statements about the instance and the layout only, discharged for leanISA se
 namespace LeanVM.Protocol.EndToEnd.Front
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.TableSumcheck
+open Snark.TableSumcheck
 open CompPoly CMlPolynomialEval OracleComp OracleSpec
 open scoped NNReal ENNReal
 

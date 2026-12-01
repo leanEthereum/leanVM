@@ -22,7 +22,7 @@ untrusted data; `foldTable_ok` checks every round with `foldRoundOK` at the fold
 and `levelOK_round` reads one round's check off a level's.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 @[expose] public section
 
@@ -511,4 +511,4 @@ theorem levelOK_round {budget κ R k Aend : ℕ} {rounds : List (ℕ × ℕ × �
 
 end
 
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner

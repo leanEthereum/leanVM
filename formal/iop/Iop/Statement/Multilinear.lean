@@ -19,9 +19,9 @@ excess entry is ignored, as `zip` ignores it.
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Verifier
+namespace Iop
 
-open LeanVM.Parameters
+open LeanVM.Parameters LeanVM.Protocol.Verifier
 open LeanVM.Semantics
 
 /-- The integer value of a `K` word: its bits as a natural number. -/
@@ -109,6 +109,6 @@ def polyEval (coefficients : List E) (point : E) : E :=
 def selectorPoint (selector length : ℕ) : List E :=
   (List.range length).map fun bit ↦ eOfNat ((selector >>> bit) % 2)
 
-end LeanVM.Protocol.Verifier
+end Iop
 
 end

@@ -32,11 +32,11 @@ public import Pcs.Whir.Sound.Weights
   round before the opening (`Whir.batchGrindingBits`), is within `εmsg` (pcs's `lambda_row`).
 -/
 
-namespace LeanVM.Protocol.Pcs
+namespace Pcs
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.EndToEnd.Sound (eBatchOf discount_le moves_verifyStackedOpening_le
-  after_bind_ret)
+open Pcs.Parameters Iop Pcs.Verifier
+open Pcs.EndToEnd.Sound (eBatchOf discount_le moves_verifyStackedOpening_le)
+open Iop.EndToEnd.Sound (after_bind_ret)
 open scoped ENNReal
 
 @[expose] public section
@@ -58,7 +58,7 @@ theorem verifyStackedOpening_samples {μ R : ℕ} {claims : List StackClaim} {l 
   rw [verifyStackedOpening_nf] at h
   obtain ⟨_, l₁, l₂, rfl, -, h2⟩ := after_bind_ret h
   obtain ⟨c, m₁, m₂, rfl, h3, -⟩ := after_bind_ret h2
-  obtain rfl := Compiler.sampleChallenge_after_ret h3
+  obtain rfl := Iop.sampleChallenge_after_ret h3
   exact ⟨c, by simp⟩
 
 /-- **The stacked opening grinds at most `64` bits.** -/
@@ -70,7 +70,7 @@ theorem verifyStackedOpening_grind_le {μ R : ℕ} {claims : List StackClaim} {l
 /-- **Stacked WHIR is a scheme in WHIR's sense** where pcs's soundness contract holds. -/
 theorem stackedWhir_paperSound (hs : StackedOpeningSoundWith thr listMax ext) :
     (stackedWhir thr listMax ext).PaperSound (stackedDecoder thr) :=
-  Compiler.PolyCommitment.paperSound_of_sound (stackedWhir_sound hs) (stackedDecoder_decodes hs)
+  Iop.PolyCommitment.paperSound_of_sound (stackedWhir_sound hs) (stackedDecoder_decodes hs)
     (fun _ _ _ h ↦ verifyStackedOpening_samples h) fun _ _ _ _ _ h ↦ verifyStackedOpening_grind_le h
 
 /-- **The batching challenge's error** for at most `maxStackedClaims` claims, discounted by the
@@ -81,4 +81,4 @@ theorem stackedWhir_batch_le (hs : StackedOpeningSoundWith thr listMax ext) {μ 
   discount_le _ _ (le_trans (Nat.mul_le_mul_right _ (by omega)) (hs.lambda_row hadm))
 
 end
-end LeanVM.Protocol.Pcs
+end Pcs

@@ -11,7 +11,7 @@ for every phase of the prover, and a sum as a loop.
 
 @[expose] public section
 
-namespace LeanVM.Prover
+namespace Pcs.Prover
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
@@ -35,6 +35,6 @@ def mleK (t : Array K) (point : List E) : E := mleA (t.map ofK) point
 /-- `Σ_{i < n} f i`, as a loop. -/
 def sumRange (n : ℕ) (f : ℕ → E) : E := Nat.fold n (fun i _ acc ↦ acc + f i) 0
 
-end LeanVM.Prover
+end Pcs.Prover
 
 end

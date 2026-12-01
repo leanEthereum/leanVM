@@ -6,6 +6,8 @@ import Snark.FiatShamir.KeccakHash
 public import Snark.FiatShamir.RunWithHash
 
 -- LeanVM/Protocol/Compile/Rom/Log.lean
+open Iop LeanVM.Protocol LeanVM.Protocol.Compile
+
 section
 
 /-!
@@ -13,7 +15,7 @@ section
 
 A log is the ordered list of the fresh queries to the two random oracles, the hash
 `H : Bytes → Digest256` and the permutation `F : KState → KState`, with their answers
-(`LeanVM.Protocol.Rom.loggedRO`). The random-oracle theorem reads the compiled verifier's
+(`Snark.Rom.loggedRO`). The random-oracle theorem reads the compiled verifier's
 computation back out of a log; that reading is sound only if no answer was guessed before it was
 drawn. This module defines that condition.
 
@@ -61,9 +63,9 @@ by a later step, at a byte offset among `σ.offs`, or by the permutation input's
 input names its statement for answers without collisions (`Seeds.inj`).
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Snark.KeccakHash
 open scoped ENNReal
 
 @[expose] public section
@@ -694,7 +696,7 @@ theorem lt_of_rootOf (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj 
 end Order
 
 end
-end LeanVM.Protocol.Compile.Rom
+end Snark.Rom
 
 end
 
@@ -705,7 +707,7 @@ section
 # Word extraction from the random oracle
 
 The compiled verifier authenticates a row by climbing a Merkle path to a root
-(`LeanVM.Protocol.Compile.run`, `openOne`). The random-oracle theorem replaces each commitment
+(`Iop.run`, `openOne`). The random-oracle theorem replaces each commitment
 of the interactive reading by the word the oracle's answers determine under the root
 (`extract`): at position `p`, an opening that climbs to the root at `p` through answered
 queries, if there is one, gives the row; otherwise the row is zero. Extracted words are well
@@ -724,9 +726,9 @@ climb runs in `Option`, a missing answer failing it.
   aligned chunk of its parent's input, so its entry comes before the parent's (`climb_take`).
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -951,6 +953,6 @@ theorem extract_take_eq {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ �
   rw [heq p]
 
 end
-end LeanVM.Protocol.Compile.Rom
+end Snark.Rom
 
 end

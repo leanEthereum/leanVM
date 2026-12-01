@@ -16,7 +16,7 @@ size checked on its array (`Array.size`, one step). Each reads back an encoding 
 
 namespace LeanVM.Ram.Lang.Flat
 
-open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Snark
 open LeanVM.Ram.Lang.Parse LeanVM.Protocol
 
 @[expose] public section

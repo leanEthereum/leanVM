@@ -48,7 +48,7 @@ lemma is its Lemma `lem:subspace`, parts (i) and (ii) proved here; its first sen
   convention `0⁻¹ = 0`.
 -/
 
-namespace LeanVM.Protocol.Whir
+namespace Pcs.Whir
 
 open LeanVM.Parameters Polynomial
 
@@ -212,4 +212,4 @@ theorem normVanishingAt_add (i : ℕ) (a b : K) :
   rw [normVanishingAt, normVanishingAt, normVanishingAt, vanishingAt_add, add_mul]
 
 end
-end LeanVM.Protocol.Whir
+end Pcs.Whir

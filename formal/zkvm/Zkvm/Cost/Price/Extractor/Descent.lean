@@ -28,9 +28,9 @@ locator's values (`locValsM`, per subset and round) are a tree on the subset's `
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.Whir.Fast (polyBits numSubsets)
-open LeanVM.Protocol.Whir.Params (levelsOf)
+open LeanVM.Ram.Price Pcs.Whir.Sound Pcs
+open Pcs.Whir.Fast (polyBits numSubsets)
+open Pcs.Whir.Params (levelsOf)
 
 @[expose] public section
 
@@ -415,13 +415,13 @@ theorem stackLanesM_le {μ : ℕ} (h : 16 ≤ μ) : stackLanesM μ ≤ 2500 * μ
 
 /-! ## The models under the functions' names, for the link `f.price ≤ f.priceModel` -/
 
-abbrev _root_.LeanVM.Protocol.Whir.Fast.polyDom.priceModel := @polyDomM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.foldsRev.priceModel := @foldsRevM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.agreeF.priceModel := @agreeFM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.descRevF.priceModel := @descRevFM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.upAtF.priceModel := @upAtFM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.descTraceF.priceModel := @descTraceFM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.descendTraceE.priceModel := @descendTraceEM
+abbrev _root_.Pcs.Whir.Fast.polyDom.priceModel := @polyDomM
+abbrev _root_.Pcs.Whir.Fast.foldsRev.priceModel := @foldsRevM
+abbrev _root_.Pcs.Whir.Fast.agreeF.priceModel := @agreeFM
+abbrev _root_.Pcs.Whir.Fast.descRevF.priceModel := @descRevFM
+abbrev _root_.Pcs.Whir.Fast.upAtF.priceModel := @upAtFM
+abbrev _root_.Pcs.Whir.Fast.descTraceF.priceModel := @descTraceFM
+abbrev _root_.Pcs.Whir.Fast.descendTraceE.priceModel := @descendTraceEM
 
 end
 

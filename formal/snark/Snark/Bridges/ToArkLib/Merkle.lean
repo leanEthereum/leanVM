@@ -26,7 +26,7 @@ Nothing here depends on the hash: `rootOfPath_path`, a leaf's path climbing to t
 identity of definitions.
 -/
 
-namespace LeanVM.Protocol.MerkleTree
+namespace Snark.MerkleTree
 
 @[expose] public section
 
@@ -134,4 +134,4 @@ theorem rootOfPath_path {k : ℕ} (leaves : Vector L (2 ^ k)) (i : Fin (2 ^ k)) 
   simpa [rootOfPath, path, root] using this
 
 end
-end LeanVM.Protocol.MerkleTree
+end Snark.MerkleTree

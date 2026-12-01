@@ -15,12 +15,14 @@ with Keccak-256 and Keccak-f[1600] passed as functions, and the completeness exp
 `Snark/FiatShamir/WithHash.lean`.
 -/
 
+open Snark Snark.Prover
+
 @[expose] public section
 
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-  LeanVM.Protocol.Compile
+  LeanVM.Protocol.Compile Iop
 
 open LeanVM.Protocol.Verifier
 
@@ -46,7 +48,7 @@ namespace LeanVM
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 
 open OracleComp OracleSpec
 

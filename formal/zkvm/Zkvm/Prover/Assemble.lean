@@ -32,6 +32,8 @@ public import Pcs.Prover.Ntt
 public import Zkvm.FiatShamir.WithHash
 
 -- LeanVM/Prover/BusLeaves.lean
+open Iop.Prover Pcs.Prover Pcs.Prover.Enc Snark.Prover
+
 section
 
 /-!
@@ -50,10 +52,10 @@ The instance's columns are given as arrays `cols`, indexed by the verifier's glo
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
-open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Complete
-open LeanVM.Protocol (Column)
+open LeanVM.Protocol.EndToEnd.Complete
+open Iop (Column)
 
 @[expose] public section
 
@@ -135,7 +137,7 @@ theorem getD_powsA (a : E) {n y : ℕ} (hy : y < n) : (powsA a n).getD y 0 = a ^
   simp
 
 /-- The running powers of `g`. -/
-theorem getD_powsA_gen {n y : ℕ} (hy : y < n) : (powsA gen n).getD y 0 = Protocol.Verifier.gpow y :=
+theorem getD_powsA_gen {n y : ℕ} (hy : y < n) : (powsA gen n).getD y 0 = Iop.gpow y :=
   getD_powsA gen hy
 
 /-! ## The columns -/
@@ -241,7 +243,7 @@ executable's result.
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Complete
+open LeanVM.Parameters LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.EndToEnd.Complete
 
 @[expose] public section
 
@@ -262,7 +264,7 @@ attribute [local irreducible] Corr in
 result is the target with the weight of the executable's point and challenges. -/
 theorem corr_ringFast (point slices : List E) :
     Corr (fun a b ↦ b = (a.target, fun rPrime ↦ ringWeight a.point rPrime
-        (Protocol.Ring.ringCoefficients a.f a.g)) ∧ a.point = point ∧ a.f.length = 8 ∧
+        (Pcs.Ring.ringCoefficients a.f a.g)) ∧ a.point = point ∧ a.f.length = 8 ∧
         a.g.length = 8)
       (ringFast point slices) (hRing point slices) := by
   simp only [ringFast, hRing, Script.bind_eq, Script.pure_eq, show ringMapWidth = 8 from rfl]
@@ -270,7 +272,7 @@ theorem corr_ringFast (point slices : List E) :
   refine Corr.bind (fun a b h ↦ ?_) _ _ (corr_sampleN _)
   obtain ⟨rfl, hl⟩ := h
   refine Corr.ret_ret ⟨?_, rfl, by simp [hl], by simp [hl]⟩
-  rw [Protocol.Ring.verifier_ringTarget]
+  rw [Pcs.Ring.verifier_ringTarget]
 
 end
 end LeanVM.Prover
@@ -298,31 +300,31 @@ section
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Complete Finset
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd Iop.EndToEnd
+open Iop.Whir.Complete LeanVM.Protocol.EndToEnd.Complete Snark.EndToEnd.Complete Finset
 
 @[expose] public section
 
 /-! ## Results of a script -/
 
 /-- Every result of the script satisfies `P`. -/
-def Script.AllRet {α : Type} (P : α → Prop) : Script α → Prop
+def _root_.Iop.Prover.Script.AllRet {α : Type} (P : α → Prop) : Script α → Prop
   | .ret a => P a
-  | .send _ k => Script.AllRet P k
-  | .sample k => ∀ c, Script.AllRet P (k c)
-  | .grind _ k => Script.AllRet P k
-  | .commit _ k => Script.AllRet P k
-  | .query k => ∀ rows, Script.AllRet P (k rows)
+  | .send _ k => Iop.Prover.Script.AllRet P k
+  | .sample k => ∀ c, Iop.Prover.Script.AllRet P (k c)
+  | .grind _ k => Iop.Prover.Script.AllRet P k
+  | .commit _ k => Iop.Prover.Script.AllRet P k
+  | .query k => ∀ rows, Iop.Prover.Script.AllRet P (k rows)
 
-theorem Script.AllRet.bind {α β : Type} {P : α → Prop} {Q : β → Prop} {f : α → Script β}
+theorem _root_.Iop.Prover.Script.AllRet.bind {α β : Type} {P : α → Prop} {Q : β → Prop} {f : α → Script β}
     (hk : ∀ a, P a → Script.AllRet Q (f a)) :
     ∀ H : Script α, Script.AllRet P H → Script.AllRet Q (H.bind f)
   | .ret a, h => hk a h
-  | .send _ k, h => Script.AllRet.bind hk k h
-  | .sample k, h => fun c ↦ Script.AllRet.bind hk (k c) (h c)
-  | .grind _ k, h => Script.AllRet.bind hk k h
-  | .commit _ k, h => Script.AllRet.bind hk k h
-  | .query k, h => fun rows ↦ Script.AllRet.bind hk (k rows) (h rows)
+  | .send _ k, h => Iop.Prover.Script.AllRet.bind hk k h
+  | .sample k, h => fun c ↦ Iop.Prover.Script.AllRet.bind hk (k c) (h c)
+  | .grind _ k, h => Iop.Prover.Script.AllRet.bind hk k h
+  | .commit _ k, h => Iop.Prover.Script.AllRet.bind hk k h
+  | .query k, h => fun rows ↦ Iop.Prover.Script.AllRet.bind hk (k rows) (h rows)
 
 /-- `n` challenges are `n`. -/
 theorem allRet_sampleN : ∀ n : ℕ, Script.AllRet (fun y : List E ↦ y.length = n) (Script.sampleN n)
@@ -336,15 +338,15 @@ theorem allRet_sampleN : ∀ n : ℕ, Script.AllRet (fun y : List E ↦ y.length
       (allRet_sampleN n)
 
 /-- The same script, then continuations related at every result it can return. -/
-theorem Corr.bind_allRet {α γ δ : Type} {P : α → Prop} {S : γ → δ → Prop} {f : α → Script γ}
+theorem _root_.Snark.Prover.Corr.bind_allRet {α γ δ : Type} {P : α → Prop} {S : γ → δ → Prop} {f : α → Script γ}
     {g : α → Script δ} (hk : ∀ a, P a → Corr S (f a) (g a)) :
     ∀ H : Script α, Script.AllRet P H → Corr S (H.bind f) (H.bind g)
   | .ret a, h => hk a h
-  | .send _ k, h => ⟨rfl, Corr.bind_allRet hk k h⟩
-  | .sample k, h => fun c ↦ Corr.bind_allRet hk (k c) (h c)
-  | .grind _ k, h => ⟨rfl, Corr.bind_allRet hk k h⟩
-  | .commit _ k, h => ⟨rfl, Corr.bind_allRet hk k h⟩
-  | .query k, h => fun rows ↦ Corr.bind_allRet hk (k rows) (h rows)
+  | .send _ k, h => ⟨rfl, Snark.Prover.Corr.bind_allRet hk k h⟩
+  | .sample k, h => fun c ↦ Snark.Prover.Corr.bind_allRet hk (k c) (h c)
+  | .grind _ k, h => ⟨rfl, Snark.Prover.Corr.bind_allRet hk k h⟩
+  | .commit _ k, h => ⟨rfl, Snark.Prover.Corr.bind_allRet hk k h⟩
+  | .query k, h => fun rows ↦ Snark.Prover.Corr.bind_allRet hk (k rows) (h rows)
 
 /-! ## The stateful sumcheck, while coordinates remain -/
 
@@ -660,8 +662,8 @@ section
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Complete Finset
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd
+open LeanVM.Protocol.EndToEnd.Complete Finset
 
 @[expose] public section
 
@@ -850,10 +852,10 @@ section
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
-open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Complete
-open LeanVM.Protocol (Column)
+open Iop.Whir.Complete LeanVM.Protocol.EndToEnd.Complete
+open Iop (Column)
 
 @[expose] public section
 
@@ -932,8 +934,8 @@ theorem toList_pullLeaves (hcols : ColsOk prog s q cols) (alphas : List E) (β :
   match b, hb with
   | 0, _ =>
     show (stateTabA β alphas
-      (Protocol.Verifier.gpow (2 ^ (verifierLayout prog s).logBytecode - 1))).toList =
-      stateTab β alphas (Protocol.Verifier.gpow (2 ^ prog.logSize - 1))
+      (Iop.gpow (2 ^ (verifierLayout prog s).logBytecode - 1))).toList =
+      stateTab β alphas (Iop.gpow (2 ^ prog.logSize - 1))
     rw [layout_logBytecode]
     rfl
   | 1, _ =>
@@ -1150,8 +1152,8 @@ section
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Complete Finset
-open LeanVM.Protocol.EndToEnd (boolPoint)
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Iop.Whir.Complete Finset
+open Iop.EndToEnd (boolPoint)
 open LeanVM.Protocol.EndToEnd.Complete (consPart formPart FormsDeg2
   multilinearEval_boolPoint_getD)
 
@@ -1446,14 +1448,14 @@ the table weight's factors at `pre` (`preWeight`):
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete Finset
-open LeanVM.Protocol.EndToEnd (boolPoint)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Finset
+open Iop.EndToEnd (boolPoint)
 open LeanVM.Protocol.EndToEnd.Complete
 
 @[expose] public section
 
-variable (prog : LeanIsaProgram) (s : Sizes) (q : LeanVM.Protocol.Column (leanIsaμ prog s))
+variable (prog : LeanIsaProgram) (s : Sizes) (q : Iop.Column (leanIsaμ prog s))
 
 /-- Table `t`'s constraints and forms at the evaluations `ev`. -/
 def rowPart (cp fp : List E) (bus : BusResult) (t : Fin 6) (ev : List E) : E :=
@@ -1483,7 +1485,7 @@ theorem weight_split (bus : BusResult) (t : Fin 6) (pre : List E) (hk : pre.leng
   rw [getD_tableWeights _ _ _ _ (by simp [tableLogs]), getD_tableLogs, preWeight]
   have hnk : nRounds s - pre.length = nRounds s - pre.length - 1 + 1 := by omega
   generalize hm : nRounds s - pre.length - 1 = m at hnk ⊢
-  have hb : (boolPoint m x).length = m := LeanVM.Protocol.Whir.Complete.length_boolPoint m x
+  have hb : (boolPoint m x).length = m := Iop.Whir.Complete.length_boolPoint m x
   have hlen : (boolPoint m x ++ X :: pre.reverse).length = m + (pre.length + 1) := by
     simp only [List.length_append, hb, List.length_cons, List.length_reverse]
   rw [hlen, prod_range_add, prod_range_succ']
@@ -1531,7 +1533,7 @@ theorem claimOf_snoc_split {bus : BusResult} (hb : BusGood prog s q bus) (cp fp 
     have hev : ∀ x, evalsAt prog s q t (boolPoint m x ++ X :: pre.reverse) =
         evalsAt prog s q t (boolPoint m x) := fun x ↦ by
       unfold evalsAt
-      rw [List.take_append_of_le_length (by rw [LeanVM.Protocol.Whir.Complete.length_boolPoint]; exact hτ)]
+      rw [List.take_append_of_le_length (by rw [Iop.Whir.Complete.length_boolPoint]; exact hτ)]
     simp only [hwf, hev]
     have hsum : ∑ x ∈ range (2 ^ m), (∏ v ∈ range m, weightFactor bus.point (s.τ t) v
         ((boolPoint m x).getD v 0)) * rowPart cp fp bus t (evalsAt prog s q t (boolPoint m x)) =
@@ -1554,7 +1556,7 @@ theorem claimOf_snoc_split {bus : BusResult} (hb : BusGood prog s q bus) (cp fp 
       simp [weightFactor, hmτ]
     have heq : ∀ x, ∏ v ∈ range m, weightFactor bus.point (s.τ t) v ((boolPoint m x).getD v 0) =
         eqEval (bus.point.take m) (boolPoint m x) := fun x ↦ by
-      rw [eqEval_eq_prod_range _ _ m hlen (LeanVM.Protocol.Whir.Complete.length_boolPoint m x)]
+      rw [eqEval_eq_prod_range _ _ m hlen (Iop.Whir.Complete.length_boolPoint m x)]
       refine prod_congr rfl fun v hv ↦ ?_
       have hv' := mem_range.mp hv
       simp only [weightFactor, show v < s.τ t by omega, ↓reduceIte, getD_take_of_lt _ hv']
@@ -1586,10 +1588,10 @@ section
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete Finset
-open LeanVM.Protocol.EndToEnd (boolPoint)
-open LeanVM.Protocol.EndToEnd.Complete (coeffsOf hSumcheck)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop.Whir.Complete Finset
+open Iop.EndToEnd (boolPoint)
+open Snark.EndToEnd.Complete (coeffsOf hSumcheck)
 open LeanVM.Protocol.EndToEnd.Complete
 
 @[expose] public section
@@ -1631,7 +1633,7 @@ theorem corr_sumcheckBy_le {σ : Type} (count : ℕ) (hc : 1 ≤ count) (hc' : c
 
 /-! ## The state's invariant -/
 
-variable (prog : LeanIsaProgram) (s : Sizes) (q : LeanVM.Protocol.Column (leanIsaμ prog s))
+variable (prog : LeanIsaProgram) (s : Sizes) (q : Iop.Column (leanIsaμ prog s))
 
 /-- **The state's invariant** after the challenges `pre`. -/
 def TInv (bus : BusResult) (pre : List E) (st : TableState) : Prop :=
@@ -1650,7 +1652,7 @@ theorem take_point (pre : List E) (m τ n x : ℕ) (X : E) (hm : m < τ) (hτ : 
     (hk : pre.length = n - m - 1) (hn : m < n) :
     (boolPoint m x ++ X :: pre.reverse).take τ =
       boolPoint m x ++ [X] ++ (pre.drop (n - τ)).reverse := by
-  have hb := LeanVM.Protocol.Whir.Complete.length_boolPoint m x
+  have hb := Iop.Whir.Complete.length_boolPoint m x
   rw [List.take_append, List.take_of_length_le (by omega), hb,
     show τ - m = (τ - m - 1) + 1 by omega, List.take_succ_cons, List.take_reverse,
     show pre.length - (τ - m - 1) = n - τ by omega, List.append_assoc, List.singleton_append]
@@ -1719,7 +1721,7 @@ theorem tableRound_eq {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : Lis
     · rw [getD_evalsAt prog s q t _ i hi,
         take_point pre m (s.τ t) (nRounds s) x X hmτ hτn (by omega) (by omega),
         ← (hcol ⟨i, hi⟩).2 (boolPoint m x ++ [X])
-          (by simp only [List.length_append, LeanVM.Protocol.Whir.Complete.length_boolPoint,
+          (by simp only [List.length_append, Iop.Whir.Complete.length_boolPoint,
             List.length_singleton]; omega)]
       have hsz : ((st.cols.getD t #[]).getD i #[]).size = 2 ^ (m + 1) := by
         rw [(hcol ⟨i, hi⟩).1]; congr 1; omega
@@ -2026,8 +2028,8 @@ equality kernel of its point on the whole stack. The scatter adds them in place
 
 namespace LeanVM.Prover.Enc
 
-open LeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete LeanVM.Protocol
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
+open LeanVM.Parameters Iop.Whir Iop.Whir.Complete Pcs.Whir.Complete LeanVM.Protocol Iop Pcs
+open LeanVM.Protocol.EndToEnd Iop.EndToEnd Snark.EndToEnd LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 
@@ -2339,8 +2341,8 @@ levels `levelsA`, from the same stack table (`toList_stackTableA`) and the same 
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
-open LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd
+open LeanVM.Parameters LeanVM.Protocol Iop LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open Pcs.Whir.Complete LeanVM.Protocol.EndToEnd
 open LeanVM.Prover.Enc
 
 @[expose] public section
@@ -2390,7 +2392,7 @@ The modules: `Keccak/Tables` (loops, equality tables, folded tables, coefficient
 namespace LeanVM.Prover.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr
-open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Protocol Iop LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete
 
 @[expose] public section
@@ -2466,46 +2468,48 @@ section
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
-open LeanVM.Protocol.Whir.Complete
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Snark.EndToEnd.Complete
+open Iop.Whir.Complete Pcs.Whir.Complete
 open Air.Flat (EnsembleWitness)
 open OracleComp
 
 /-! ## Scripts: associativity, results -/
 
-namespace Script
+section
+
+open Iop.Prover.Script
 
 variable {α β γ : Type}
 
-theorem AllRet.mono {P Q : α → Prop} (hPQ : ∀ a, P a → Q a) :
+theorem _root_.Iop.Prover.Script.AllRet.mono {P Q : α → Prop} (hPQ : ∀ a, P a → Q a) :
     ∀ H : Script α, Script.AllRet P H → Script.AllRet Q H
   | .ret a, h => hPQ a h
-  | .send _ k, h => AllRet.mono hPQ k h
-  | .sample k, h => fun c ↦ AllRet.mono hPQ (k c) (h c)
-  | .grind _ k, h => AllRet.mono hPQ k h
-  | .commit _ k, h => AllRet.mono hPQ k h
-  | .query k, h => fun rows ↦ AllRet.mono hPQ (k rows) (h rows)
+  | .send _ k, h => Iop.Prover.Script.AllRet.mono hPQ k h
+  | .sample k, h => fun c ↦ Iop.Prover.Script.AllRet.mono hPQ (k c) (h c)
+  | .grind _ k, h => Iop.Prover.Script.AllRet.mono hPQ k h
+  | .commit _ k, h => Iop.Prover.Script.AllRet.mono hPQ k h
+  | .query k, h => fun rows ↦ Iop.Prover.Script.AllRet.mono hPQ (k rows) (h rows)
 
-end Script
+end
 
 /-- A script with no opening. -/
-def Script.NoQuery {α : Type} : Script α → Prop
+def _root_.Iop.Prover.Script.NoQuery {α : Type} : Script α → Prop
   | .ret _ => True
-  | .send _ k => Script.NoQuery k
-  | .sample k => ∀ c, Script.NoQuery (k c)
-  | .grind _ k => Script.NoQuery k
-  | .commit _ k => Script.NoQuery k
+  | .send _ k => Iop.Prover.Script.NoQuery k
+  | .sample k => ∀ c, Iop.Prover.Script.NoQuery (k c)
+  | .grind _ k => Iop.Prover.Script.NoQuery k
+  | .commit _ k => Iop.Prover.Script.NoQuery k
   | .query _ => False
 
-theorem Script.NoQuery.bind {α β : Type} {f : α → Script β} (hk : ∀ a, Script.NoQuery (f a)) :
+theorem _root_.Iop.Prover.Script.NoQuery.bind {α β : Type} {f : α → Script β} (hk : ∀ a, Script.NoQuery (f a)) :
     ∀ H : Script α, Script.NoQuery H → Script.NoQuery (H.bind f)
   | .ret a, _ => hk a
-  | .send _ k, h => Script.NoQuery.bind hk k h
-  | .sample k, h => fun c ↦ Script.NoQuery.bind hk (k c) (h c)
-  | .grind _ k, h => Script.NoQuery.bind hk k h
-  | .commit _ k, h => Script.NoQuery.bind hk k h
+  | .send _ k, h => Iop.Prover.Script.NoQuery.bind hk k h
+  | .sample k, h => fun c ↦ Iop.Prover.Script.NoQuery.bind hk (k c) (h c)
+  | .grind _ k, h => Iop.Prover.Script.NoQuery.bind hk k h
+  | .commit _ k, h => Iop.Prover.Script.NoQuery.bind hk k h
   | .query _, h => h.elim
 
 theorem noQuery_sendList : ∀ xs : List E, Script.NoQuery (Script.sendList xs)
@@ -2887,10 +2891,10 @@ theorem corr_honestScript (hv : ValidExecution prog input t) (hcap : t.committed
       L.map (ClaimDesc.column (verifierLayout prog s)) ++ [ClaimDesc.ood ood.1 ood.2]).map
         ClaimDesc.denote =
       openingClaims prog s (r.target, fun rPrime ↦ ringWeight r.point rPrime
-        (Protocol.Ring.ringCoefficients r.f r.g)) L (fun x ↦ eqEval ood.1 x, ood.2) := by
+        (Pcs.Ring.ringCoefficients r.f r.g)) L (fun x ↦ eqEval ood.1 x, ood.2) := by
     intro L
     simp only [openingClaims, RingOut.claim, ClaimDesc.denote, List.map_cons, List.map_append,
-      List.map_map, Function.comp_def, Protocol.Ring.verifier_ringCoefficients, List.map_nil,
+      List.map_map, Function.comp_def, Pcs.Ring.verifier_ringCoefficients, List.map_nil,
       List.cons_append]
     rfl
   rw [← hcl, ← Script.bind_ret (openingFast _ _ _ _)]

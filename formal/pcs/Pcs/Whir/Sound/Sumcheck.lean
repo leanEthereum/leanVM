@@ -20,7 +20,7 @@ public import VCVio.OracleComp.Constructions.SampleableType
 /-!
 # Weighted claims and the sumcheck step
 
-The deployed verifier (`LeanVM.Protocol.Verifier.verifyWhir`, a transcription of
+The deployed verifier (`Pcs.Verifier.verifyWhir`, a transcription of
 `verify_whir`, `crates/verifier/src/whir.rs` at leanVM `40f877dc`) holds its weights as
 functions `List E → E`, evaluated at points of the remaining variables (`GluedClaim.weightAt`,
 `evaluate_basis`), and its running claim as a value. This module gives these the meaning of Annex B
@@ -44,7 +44,9 @@ polynomial `h = [c₀, c₁, c₂]` satisfies `h(0) + h(1) = σ`, then at most `
 and two distinct quadratics agree at at most two points.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+open Iop
+
+namespace Pcs.Whir.Sound
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Finset
 
@@ -78,11 +80,11 @@ def bitsL {n : ℕ} (p : Fin n → Bool) : List E := List.ofFn fun i ↦ bitE (p
 -- `Iop/Verifier/Multiaffine.lean`'s.
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Finset
+open LeanVM.Parameters Finset
 
 @[expose] public section
 
@@ -175,4 +177,4 @@ theorem card_sumcheck_bad_le {m κ : ℕ} (Φ : List E → E) (hΦ : IsMultiaffi
   simp
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound

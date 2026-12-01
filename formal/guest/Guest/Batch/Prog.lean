@@ -18,7 +18,7 @@ public import Guest.Facts.BytecodeShape
 
 `batch` runs on the duplex sponge of the verifier language: `observe` is a read's
 absorption (tag `1`) and `sample` a sample's squeeze. So the batching is a program
-`boundedBatchingProgram M bytecode` (`LeanVM.Protocol.Compile.VerifierProgram`; defined in `Bounded.lean`,
+`boundedBatchingProgram M bytecode` (`Iop.VerifierProgram`; defined in `Bounded.lean`,
 with `BatchingStreamSound`) whose prover sends the count `g^n` and
 three zeros, each child's words and the zeros to a whole rate (`childCells`), the sumcheck's
 messages and the final value, and whose challenges are the lambdas and the sumcheck's challenges.
@@ -36,8 +36,8 @@ challenge.
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark.KeccakHash
+open LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier LeanVM.Node
 
 @[expose] public section
 
@@ -92,19 +92,19 @@ theorem drop_childCells {bytecode : List K} {c : ChildClaims} (hc : ChildHasByte
 
 /-- The count's power is read back below `M ≤ 2^64 - 1`. -/
 theorem countOf_gpow {M n : ℕ} (hM : M ≤ 2 ^ 64 - 1) (hn : n < M) :
-    childCountOfGeneratorPower M (Verifier.gpow n) = some n := by
-  have hex : ∃ m, m < M ∧ Verifier.gpow m = Verifier.gpow n := ⟨n, hn, rfl⟩
+    childCountOfGeneratorPower M (Iop.gpow n) = some n := by
+  have hex : ∃ m, m < M ∧ Iop.gpow m = Iop.gpow n := ⟨n, hn, rfl⟩
   rw [childCountOfGeneratorPower, dite_eq_left hex, Option.some.injEq]
   generalize hk : Nat.find hex = k at *
-  obtain ⟨hlt, hs⟩ : k < M ∧ Verifier.gpow k = Verifier.gpow n := hk ▸ Nat.find_spec hex
-  have hK : ∀ m, Verifier.gpow m = ofK (Parameters.addressOfIndex m) := fun m ↦ by
+  obtain ⟨hlt, hs⟩ : k < M ∧ Iop.gpow k = Iop.gpow n := hk ▸ Nat.find_spec hex
+  have hK : ∀ m, Iop.gpow m = ofK (Parameters.addressOfIndex m) := fun m ↦ by
     show gen ^ m = algebraMap K E (g ^ m)
     rw [map_pow]
     rfl
   rw [hK k, hK n] at hs
   exact gpow_injOn (Set.mem_Iio.mpr (by omega)) (Set.mem_Iio.mpr (by omega)) (ofK_injective hs)
 
-theorem headCells_eq (n : ℕ) : childCountCells n = [Verifier.gpow n, 0, 0, 0] := rfl
+theorem headCells_eq (n : ℕ) : childCountCells n = [Iop.gpow n, 0, 0, 0] := rfl
 
 /-! ## The compiled run, piece by piece -/
 
@@ -154,13 +154,13 @@ theorem runD_bind {α β : Type} (f : α → VerifierProgram β) :
   | .query i ps k, s => by
     rcases h : s.roots[i]? with _ | ⟨root, height, width⟩ <;>
       rcases hs : s.openings with _ | ⟨phase, rest⟩
-    · simp only [runD, VerifierProgram.bind, Compile.runWithHash, h, hs]
+    · simp only [runD, VerifierProgram.bind, Snark.runWithHash, h, hs]
       rfl
-    · simp only [runD, VerifierProgram.bind, Compile.runWithHash, h, hs]
+    · simp only [runD, VerifierProgram.bind, Snark.runWithHash, h, hs]
       rfl
-    · simp only [runD, VerifierProgram.bind, Compile.runWithHash, h, hs]
+    · simp only [runD, VerifierProgram.bind, Snark.runWithHash, h, hs]
       rfl
-    · simp only [runD, VerifierProgram.bind, Compile.runWithHash, h, hs]
+    · simp only [runD, VerifierProgram.bind, Snark.runWithHash, h, hs]
       rcases ho : Id.run (openPhaseWithHash keccak256 root height width ps phase) with _ | rows
       · simp only [Id.run] at ho
         simp only [id_bind, ho]
@@ -314,7 +314,7 @@ theorem runsTo_readCount {M n : ℕ} (hM : M ≤ 2 ^ 64 - 1) (hn : n < M) {sp : 
       liftOption (childCountOfGeneratorPower M (xs.getD 0 0)))
     ((runsTo_require (show (childCountCells n).drop 1 = List.replicate (rateScalars - 1) 0 from rfl)
       _).bind (f := fun _ ↦ liftOption (childCountOfGeneratorPower M ((childCountCells n).getD 0 0)))
-      (by rw [show (childCountCells n).getD 0 0 = Verifier.gpow n from rfl, countOf_gpow hM hn]
+      (by rw [show (childCountCells n).getD 0 0 = Iop.gpow n from rfl, countOf_gpow hM hn]
           exact runsTo_liftOption n _))
   exact h.of_eq (by simp)
 

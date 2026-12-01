@@ -51,12 +51,11 @@ any strategy committing well-shaped words, then the verifier, make at most
 `completenessPermCalls fuel` permutation calls (`isWeightBound_romHonest`).
 -/
 
-namespace LeanVM.Rpm
+namespace Snark.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.EndToEnd
-open LeanVM.Prover (Tree buildTreeWithHash leafDigestsWithHash parentsWithHash levelsWithHash searchM findNonceM)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
+open Snark.Rom LeanVM.Protocol.KeccakHash Snark.KeccakHash
+open Snark.Prover (Tree buildTreeWithHash leafDigestsWithHash parentsWithHash levelsWithHash searchM findNonceM)
 open OracleComp OracleSpec
 
 /-- The permutation calls of a query: a Keccak-256 hash of `n` bytes costs `⌊n / 136⌋ + 1`
@@ -251,21 +250,21 @@ theorem allQ_openPhase (root : Digest256) (height width : ℕ) (hw : width ≤ m
 
 theorem allQ_run {α : Type} : ∀ (P : VerifierProgram α) (s : VerifierProgramState), WidthsLE
     maxWidth P →
-    (∀ r ∈ s.roots, r.2.2 ≤ maxWidth) → AllQueriesSatisfy (Compile.runWithHash callKeccak256 callKeccakF1600 P s) Short
+    (∀ r ∈ s.roots, r.2.2 ≤ maxWidth) → AllQueriesSatisfy (Snark.runWithHash callKeccak256 callKeccakF1600 P s) Short
   | .ret _, _, _, _ => allQueriesSatisfy_pure _ _
   | .fail, _, _, _ => allQueriesSatisfy_pure _ _
   | .read k, s, hP, hr => by
-    simp only [Compile.runWithHash]
+    simp only [Snark.runWithHash]
     split
     · exact allQueriesSatisfy_bind (allQ_absorb _ _ _) fun sp ↦ allQ_run _ _ (hP _) hr
     · exact allQueriesSatisfy_pure _ _
   | .sample k, s, hP, hr => by
-    simp only [Compile.runWithHash]
+    simp only [Snark.runWithHash]
     refine allQueriesSatisfy_bind (allQ_squeeze _) fun r ↦ ?_
     obtain ⟨c, sp⟩ := r
     exact allQ_run _ _ (hP _) hr
   | .grind bits k, s, hP, hr => by
-    simp only [Compile.runWithHash]
+    simp only [Snark.runWithHash]
     split
     · refine allQueriesSatisfy_bind (allQ_absorbNonce _ _) fun r ↦ ?_
       obtain ⟨c, sp'⟩ := r
@@ -274,7 +273,7 @@ theorem allQ_run {α : Type} : ∀ (P : VerifierProgram α) (s : VerifierProgram
       · exact allQueriesSatisfy_pure _ _
     · exact allQueriesSatisfy_pure _ _
   | .commit height width k, s, hP, hr => by
-    simp only [Compile.runWithHash]
+    simp only [Snark.runWithHash]
     split
     · refine allQueriesSatisfy_bind (allQ_absorb _ _ _) fun sp ↦
         allQueriesSatisfy_bind (allQ_absorb _ _ _) fun sp' ↦ ?_
@@ -286,7 +285,7 @@ theorem allQ_run {α : Type} : ∀ (P : VerifierProgram α) (s : VerifierProgram
         exact hP.1
     · exact allQueriesSatisfy_pure _ _
   | .query i ps k, s, hP, hr => by
-    simp only [Compile.runWithHash]
+    simp only [Snark.runWithHash]
     split
     · rename_i root height width phase rest hi _
       refine allQueriesSatisfy_bind (allQ_openPhase root height width
@@ -524,6 +523,6 @@ theorem allQ_proveM (P : VerifierProgram Bool) (S : Strategy) (seed : KeccakStat
 
 end Prover
 
-end LeanVM.Rpm
+end Snark.Rpm
 
 end

@@ -45,11 +45,11 @@ resources `(height, n, bits)` (`Resources`), and a script `H` that always wins `
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Compiler
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Complete
-open LeanVM.Prover (Script)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Protocol
+open LeanVM.Protocol.KeccakHash Iop.Whir.Complete
+open Iop.Prover (Script)
 open OracleComp OracleSpec
 open Common (queryPermutation)
 open scoped ENNReal
@@ -64,11 +64,11 @@ variable (A : Argument)
 two calls answered over `π`. -/
 theorem prover_queryPermutation (script : Script Unit) (x : A.Statement) (fuel : ℕ) :
     A.prover queryPermutation script x fuel =
-      simulateQ LeanVM.keccakCallsOverQueryPermutation
+      simulateQ Snark.keccakCallsOverQueryPermutation
         (Rom.honestComp? (A.seeding.toSeed x) (A.program x) (Strategy.ofScript script 0) fuel) := by
   simp only [Rom.honestComp?, simulateQ_bind, Rom.simulateQ_seedRun, simulateQ_proveM,
-    Argument.prover, Seeding.seedWith_eq, LeanVM.Prover.runScript_eq_withHash,
-    LeanVM.Prover.runScript_eq_proveM]
+    Argument.prover, Seeding.seedWith_eq, Snark.Prover.runScript_eq_withHash,
+    Snark.Prover.runScript_eq_proveM]
   rfl
 
 /-- **The completeness experiment is the one with the two calls**: the specification's honest
@@ -83,7 +83,7 @@ theorem completenessExperiment_eq (script : Script Unit) (x : A.Statement) (fuel
         | some proof => Rom.verifierComp (A.seeding.toSeed x) (A.program x) proof)).run' [] := by
   simp only [Argument.completenessExperiment, Common.runWithRandomPermutation,
     prover_queryPermutation, verifier_queryPermutation]
-  rw [← LeanVM.simulateQ_lazy_keccakCallsOverQueryPermutation, simulateQ_bind, simulateQ_bind]
+  rw [← Snark.simulateQ_lazy_keccakCallsOverQueryPermutation, simulateQ_bind, simulateQ_bind]
   simp only [simulateQ_bind]
   congr 2
   funext r
@@ -193,6 +193,6 @@ theorem genericComplete_holds : GenericComplete := by
     duplexVm_verifierComp _ x _ proof)
     (isWeightBound_honestVerifier _ x hres.cost hW _ (fun chal ↦ (hS chal).2) fuel) hrom
 
-end LeanVM.Protocol.Compiler
+end Snark
 
 end

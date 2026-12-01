@@ -16,7 +16,7 @@ whole folded lane, checks the queries against it, and closes with a sumcheck ove
 
 **Commitments.** A root is read as two scalars and opened a level later. The language's
 `commit height width` fixes the matrix shape when the root is read, so the shape is computed from
-the ladder (`LeanVM.Parameters.Whir.ladder`) there, level `i` folding `ℓ_i` variables at rate
+the ladder (`Pcs.Parameters.Whir.ladder`) there, level `i` folding `ℓ_i` variables at rate
 exponent `ν_i`:
 
 * the stack's root (commitment `0`, read before the bus phase, `commitStack`) is opened at level
@@ -40,11 +40,10 @@ asserts it, and here a missing element would leave its coefficient out.
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Verifier
+namespace Pcs.Verifier
 
-open LeanVM.Parameters
+open LeanVM.Parameters Pcs.Parameters Iop
 open LeanVM.Semantics
-open LeanVM.Protocol.Compile
 
 /-- The loop of `sampleQueries`: each sample yields up to `128 / depth` positions of `depth`
 bits, low bits first, from the 128-bit integer of its two limbs. -/
@@ -246,13 +245,13 @@ the root being commitment `0`; `evaluateBasis` is the claims' weight, read at th
 rotated left by level 0's fold. -/
 def verifyWhir (logN logInvRate : ℕ) (target : E) (evaluateBasis : List E → E) : VerifierProgram
     Unit := do
-  let config ← liftOption (Whir.ladder logN logInvRate)
+  let config ← Iop.liftOption (Whir.ladder logN logInvRate)
   whirLevels logN ((config.head?.map (·.fold)).getD 0) evaluateBasis 0 config ⟨target, [], []⟩
 
 /-- Read the stack's root (step 2 of `verifyExecution`): commitment `0`, the shape level `0`
 opens it at. -/
 def commitStack (logN logInvRate : ℕ) : VerifierProgram Unit := do
-  let config ← liftOption (Whir.ladder logN logInvRate)
+  let config ← Iop.liftOption (Whir.ladder logN logInvRate)
   match config with
   | [] => VerifierProgram.fail
   | level :: _ =>
@@ -279,6 +278,6 @@ def verifyStackedOpening (stackLog logInvRate : ℕ) (claims : List StackClaim) 
   verifyWhir stackLog logInvRate (dot scales (claims.map (·.2)))
     fun point ↦ dot scales (claims.map fun c ↦ c.1 point)
 
-end LeanVM.Protocol.Verifier
+end Pcs.Verifier
 
 end

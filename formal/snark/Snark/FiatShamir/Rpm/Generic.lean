@@ -36,9 +36,9 @@ oracles, of as many queries as `A`, whose experiment (`romStep`) has `E` with pr
 that of `detRun A V` less `rpmError (Q + QV)` (`detRun_le_rom`): coins do not help (`exists_det`).
 -/
 
-namespace LeanVM.Rpm
+namespace Snark.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Rpm
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -174,11 +174,11 @@ theorem detRun_le_rom (A : OracleComp (Common.permutationOracleSpec KeccakState)
 /-- The random-oracle experiment of `romStep` is `romExperiment`'s, without the final cache. -/
 theorem romStep_eq (A : OracleComp KeccakCalls α) (V : α → OracleComp KeccakCalls Bool) :
     (simulateQ KeccakCalls.randomOracle A).run ∅ >>= romStep V =
-      (fun w ↦ w.1) <$> LeanVM.Protocol.Rom.romExperiment A V := by
-  rw [LeanVM.Protocol.Rom.romExperiment_eq, map_bind]
+      (fun w ↦ w.1) <$> Snark.Rom.romExperiment A V := by
+  rw [Snark.Rom.romExperiment_eq, map_bind]
   refine bind_congr fun p ↦ ?_
   simp only [romStep, Functor.map_map]
 
-end LeanVM.Rpm
+end Snark.Rpm
 
 end

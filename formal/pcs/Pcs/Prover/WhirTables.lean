@@ -19,17 +19,17 @@ import Pcs.ToMathlib.Array
 # The opening's tables
 
 Each array computation of `Pcs/Statement/Prover/Whir.lean` is the list computation of the
-specification (`LeanVM.Protocol.Whir.Complete`): the round coefficients (`roundC0A_eq`,
+specification (`Pcs.Whir.Complete`): the round coefficients (`roundC0A_eq`,
 `roundC2A_eq`), the incremental fold (`toList_foldPairsA`; a fold, the multilinear
 extension and the equality table are `Pcs.Prover.Mle`'s), the out-of-domain claim's table
 (`eqKernel_eq_tableOf`), gluing (`toList_glueTablesA`), the query table by tensor products
 (`toList_queryTableA`) and the stack table (`toList_stackTableA`).
 -/
 
-namespace LeanVM.Prover.Enc
+namespace Pcs.Prover.Enc
 
-open LeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete LeanVM.Protocol
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.Verifier Finset
+open LeanVM.Parameters Pcs.Whir Iop.Whir.Complete Pcs.Whir.Complete Iop
+open Finset
 
 @[expose] public section
 
@@ -232,4 +232,4 @@ theorem toList_stackTableA {μ : ℕ} (q : Column μ) :
   rfl
 
 end
-end LeanVM.Prover.Enc
+end Pcs.Prover.Enc

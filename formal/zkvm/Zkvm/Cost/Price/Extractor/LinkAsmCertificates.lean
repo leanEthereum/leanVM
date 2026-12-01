@@ -28,8 +28,8 @@ decode:
 namespace LeanVM.Ram.Price.Ext
 
 open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Extractor
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Extraction LeanVM.Extraction.AgreementSet.Direct
-open LeanVM.Protocol.EndToEnd.Sound
+open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters _root_.Pcs.Parameters _root_.LeanVM.Protocol LeanVM.Ram.Auto.LeanVM.Protocol _root_.Pcs _root_.LeanVM.Extraction LeanVM.Ram.Auto.LeanVM.Extraction LeanVM.Extraction.AgreementSet.Direct
+open _root_.LeanVM.Protocol.EndToEnd.Sound LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound
 
 @[expose] public section
 

@@ -26,9 +26,9 @@ output relation makes the combined claim the combination of `a`, and `a` differs
 values, at most `k - 1` challenges are bad (`card_badBatch_le`, from `card_false_batch_le`).
 -/
 
-namespace LeanVM.Protocol.Typed
+namespace Snark.Typed
 
-open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp OracleSpec
+open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp OracleSpec Iop
 open scoped NNReal
 
 @[expose] public section
@@ -91,4 +91,4 @@ def batchSecurity
   sampleChallengeSecurity (k - 1) fun s o _ ↦ card_badBatch_le s o (h s o)
 
 end
-end LeanVM.Protocol.Typed
+end Snark.Typed

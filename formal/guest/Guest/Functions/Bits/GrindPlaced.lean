@@ -32,7 +32,8 @@ on these.
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen kToNat)
+open LeanVM.Protocol.Verifier (gen)
+open Iop (kToNat)
 open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section

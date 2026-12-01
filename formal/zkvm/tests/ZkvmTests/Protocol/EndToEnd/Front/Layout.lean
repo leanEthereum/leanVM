@@ -29,9 +29,9 @@ import SnarkTests.Runs
 
 namespace LeanVMTests.Protocol.EndToEnd.Front.Layout
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Protocol.EndToEnd Iop.EndToEnd Pcs.EndToEnd LeanVM.Protocol.EndToEnd.Front
 
 /-- Four `XOR` instructions. -/
 def prog4 : LeanIsaProgram := ⟨2, by decide, fun _ ↦ .xor 0 0 0⟩
@@ -97,7 +97,7 @@ example (c : Col) (hc : ¬ IsOut c) (z : Vector E (kappa prog4 s₁ c)) (v : E)
     (q : Column (leanIsaμ prog4 s₁)) :
     StackClaim.Holds (leanIsaμ prog4 s₁)
         ((⟨refCol c, z.toList, v⟩ : Verifier.ColumnClaim).stackClaim (verifierLayout prog4 s₁)) q ↔
-      (⟨c, z, v⟩ : LeanVM.Protocol.ColumnClaim (leanIsaInstance prog4 s₁)).Holds q :=
+      (⟨c, z, v⟩ : Snark.ColumnClaim (leanIsaInstance prog4 s₁)).Holds q :=
   onStack_holds_iff prog4 s₁ c hc z v q
 
 /-! ## The announced sizes -/

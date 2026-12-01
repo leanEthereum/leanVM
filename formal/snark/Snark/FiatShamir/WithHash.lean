@@ -32,12 +32,14 @@ replace the answers to the two calls; the statement's experiments are these, the
 in leanVM's project.
 -/
 
+open Iop.Prover
+
 @[expose] public section
 
-namespace LeanVM.Prover
+namespace Snark.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-  LeanVM.Protocol.Compile
+  LeanVM.Protocol.Compile Iop
 open LeanVM.Protocol.Verifier
 
 section Monadic
@@ -120,9 +122,9 @@ def runScriptWithHash (P : VerifierProgram Bool) {β : Type} (S : Script β) (se
 
 end Run
 
-end LeanVM.Prover
+end Snark.Prover
 
-namespace LeanVM
+namespace Snark
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
@@ -192,6 +194,6 @@ noncomputable def Rpm.runAdversaryThen {α β : Type}
 
 /-! ### Completeness -/
 
-end LeanVM
+end Snark
 
 end

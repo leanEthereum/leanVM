@@ -16,7 +16,7 @@ public import Snark.FiatShamir.RunWithHash
 Both are reference definitions, not computable, that the extractors' proofs compare with.
 -/
 
-namespace LeanVM.Extraction
+namespace Snark.Extraction
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
@@ -40,4 +40,4 @@ noncomputable def supportKeys (answers : Bytes → Option Digest256) : List Byte
 
 end
 
-end LeanVM.Extraction
+end Snark.Extraction

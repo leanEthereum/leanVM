@@ -89,9 +89,9 @@ the leaves, the decomposition), the verifier
 `crates/lean_vm_core/src/gkr.rs` and its verifier `crates/verifier/src/bus.rs`.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
-open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval OracleComp OracleSpec
+open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval OracleComp OracleSpec Iop
 open scoped NNReal
 
 @[expose] public section
@@ -1010,19 +1010,18 @@ def valuesStep (h : Conditions I) :
 
 end Bus
 
-open Bus in
 /-- **The leaves at a point** (§5.4, equation (2)): a side's leaf stack at `ζ` is the sum over
 its blocks of the selector weight `eq(sel_b, ζ_{≥κ_b})` times the block's leaf extension at
 `ζ_{<κ_b}`, plus the pad's weight `1 + Σ_b eq(sel_b, ζ_{≥κ_b})`. -/
-theorem leaf_decomposition {I : M3Instance} (h : Conditions I) (k : Fin 3) (α : Fin 16 → E)
+theorem leaf_decomposition {I : M3Instance} (h : Bus.Conditions I) (k : Fin 3) (α : Fin 16 → E)
     (β : E) (q : Column I.μ) (ζ : Vector E I.μBus) :
-    evalMle (sideLeaves I k α β q) ζ =
-      (∑ b, (blocks I k).selectorWeight (h.fits k) b ζ *
-        (src I k b).leafEval α β q ((blocks I k).lowPoint (h.fits k) b ζ)) +
-      (1 + ∑ b, (blocks I k).selectorWeight (h.fits k) b ζ) := by
-  rw [sideLeaves, Blocks.stack_eval_ambient_one]
+    evalMle (Bus.sideLeaves I k α β q) ζ =
+      (∑ b, (Bus.blocks I k).selectorWeight (h.fits k) b ζ *
+        (Bus.src I k b).leafEval α β q ((Bus.blocks I k).lowPoint (h.fits k) b ζ)) +
+      (1 + ∑ b, (Bus.blocks I k).selectorWeight (h.fits k) b ζ) := by
+  rw [Bus.sideLeaves, Blocks.stack_eval_ambient_one]
   refine congrArg (· + _) (Finset.sum_congr rfl fun b _ ↦ ?_)
-  exact congrArg _ (Source.evalMle_leaf α β q (src I k b) _)
+  exact congrArg _ (Bus.Source.evalMle_leaf α β q (Bus.src I k b) _)
 
 namespace Bus
 
@@ -1333,4 +1332,4 @@ def busPhase (I : M3Instance) (h : Bus.Conditions I) :
     (gkr 3 I.μBus (Bus.leaves I))).append (Bus.valuesStep I h)
 
 end
-end LeanVM.Protocol
+end Snark

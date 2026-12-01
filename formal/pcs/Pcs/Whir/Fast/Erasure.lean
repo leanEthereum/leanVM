@@ -31,10 +31,10 @@ meets the descent's contract (`decSpec_erasureDecWith`): it is one-error decodin
 `descendTraceE` is the descent with this decoder, both tables built once.
 -/
 
-namespace LeanVM.Protocol.Whir.Fast
+namespace Pcs.Whir.Fast
 
-open LeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound Polynomial
-open LeanVM.Prover (hatTable)
+open LeanVM.Parameters Pcs.Whir.Sound Polynomial
+open Pcs.Prover (hatTable)
 
 @[expose] public section
 
@@ -303,4 +303,4 @@ def descendTraceE (μ R : ℕ) (OAs : List AV) (tr : WhirTrace) (i : ℕ) : Opti
   descTraceF (erasureDecWith ht dc) ht μ R OAs tr i
 
 end
-end LeanVM.Protocol.Whir.Fast
+end Pcs.Whir.Fast

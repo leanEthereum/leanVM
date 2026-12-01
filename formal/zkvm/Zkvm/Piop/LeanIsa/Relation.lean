@@ -29,7 +29,7 @@ relation are three conjuncts of leanISA's, in both directions:
 
 namespace LeanVM.Protocol.LeanIsa
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Iop
 open Air.Flat (Component EnsembleWitness Ensemble)
 
 @[expose] public section

@@ -53,7 +53,7 @@ end LeanVM.Extraction
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
-open LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Verifier Iop
 
 /-! ## The run -/
 

@@ -19,7 +19,7 @@ leaves `200` a value: `price + 200·(n − i) + 600·|tail| ≤ 600·|out| + 76`
 namespace LeanVM.Ram.Price.Dec
 
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open LeanVM.Ram.Lang.Flat LeanVM.Parameters LeanVM.Node LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Ram.Lang.Flat _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Node _root_.LeanVM.Protocol LeanVM.Ram.Auto.LeanVM.Protocol _root_.LeanVM.Protocol.Compile LeanVM.Ram.Auto.LeanVM.Protocol.Compile _root_.Iop
 
 @[expose] public section
 

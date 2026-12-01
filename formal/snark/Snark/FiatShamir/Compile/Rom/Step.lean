@@ -40,9 +40,9 @@ The proof (see `Snark.FiatShamir.Compile.Rom.Potential` for the terms):
   (`sum_powOk_mul_challengeOf_div_le`), so the average is at most `2^-min(b, 64) · esc D h p`.
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+namespace Snark.Rom
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash Iop LeanVM.Protocol LeanVM.Protocol.Compile
 open scoped ENNReal
 
 @[expose] public section
@@ -236,4 +236,4 @@ theorem step_ineqF {G : List Ev → Prop} (C : CertG P G) {εmax : ℝ≥0∞}
   ring
 
 end
-end LeanVM.Protocol.Compile.Rom
+end Snark.Rom

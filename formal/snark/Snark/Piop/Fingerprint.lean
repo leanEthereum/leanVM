@@ -50,7 +50,7 @@ its padding leaves (`08-end-to-end-protocol.tex`, after Proposition `prop:pad`).
 Counts are `Nat.card`s, so no enumeration of `E` is assumed. Written from the specification.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
 open LeanVM.Parameters
 open scoped ENNReal
@@ -192,4 +192,4 @@ theorem sideProduct_collision_ratio_le {P Q : Multiset (Vector K 16)} (hne : P â
         rw [Nat.cast_mul, Nat.cast_pow, ENNReal.mul_div_mul_right _ _ hE' hT]
 
 end
-end LeanVM.Protocol
+end Snark

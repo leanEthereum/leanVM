@@ -32,7 +32,7 @@ map's).
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
 open LeanVM.Node LeanVM.Guest.Memory
 
 @[expose] public section
@@ -41,7 +41,7 @@ open LeanVM.Node LeanVM.Guest.Memory
 def zvW (op kpt : List E) : List E := op ++ List.replicate (qkeccakVarsCap - op.length) 0 ++ kpt
 
 theorem vs_count_eq_gen {n : ℕ} (_h : n < 2 ^ 64) : Hints.count n = gen ^ n := by
-  rw [Hints.count, LeanVM.Protocol.Verifier.gpow]
+  rw [Hints.count, Iop.gpow]
 
 namespace ChildSegs
 

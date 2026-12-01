@@ -24,10 +24,10 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Protocol.Whir.Fast LeanVM.Parameters
-open LeanVM.Protocol.Whir.Sound (AV WhirTrace lvC)
-open LeanVM.Protocol.Whir.Params (levelsOf codesOf)
-open LeanVM.Prover (hatTable)
+open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Auto.Pcs.Whir.Fast _root_.Pcs.Whir.Fast _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters _root_.Pcs.Parameters
+open _root_.Pcs.Whir.Sound (AV WhirTrace lvC)
+open _root_.Pcs.Whir.Params (levelsOf codesOf)
+open _root_.Pcs.Prover (hatTable)
 
 public section
 
@@ -58,11 +58,11 @@ theorem pdecE_le {μ R : ℕ} (h : Whir.Admissible μ R) (dc : Array K) (i : ℕ
   have h2κ : 2 ^ (lvC μ R i).1 ≤ 2 ^ 40 := Nat.pow_le_pow_right (by omega) (by omega)
   obtain ⟨eκ, eℓ, eA⟩ : (lvC μ R i).1 = (codesOf μ R i).κ ∧
       (lvC μ R i).2.2.1 = (codesOf μ R i).ℓ ∧ (lvC μ R i).2.2.2 = (codesOf μ R i).A := by
-    rw [LeanVM.Protocol.Whir.Sound.lvC_eq]; exact ⟨rfl, rfl, rfl⟩
+    rw [Pcs.Whir.Sound.lvC_eq]; exact ⟨rfl, rfl, rfl⟩
   have hr : numSubsets cols.length (2 ^ (lvC μ R i).1 - 1 + (lvC μ R i).2.2.1) ≤ 4 := by
     rw [eκ, eℓ]
-    exact LeanVM.Protocol.Whir.Params.numSubsets_le_four h i 1 le_rfl (by omega)
-      (s := cols.length) (by simp only [LeanVM.Protocol.Whir.Sound.LevelCode.thr]; omega)
+    exact Pcs.Whir.Params.numSubsets_le_four h i 1 le_rfl (by omega)
+      (s := cols.length) (by simp only [Pcs.Whir.Sound.LevelCode.thr]; omega)
   have := erasureDecWith_le dc (N := (lvC μ R i).1 + (lvC μ R i).2.1)
     (d := 2 ^ (lvC μ R i).1 - 1 + (lvC μ R i).2.2.1) (m := m) (by omega) hm QA cols (by omega)
     (by omega) hr
@@ -77,7 +77,7 @@ theorem pdecE_le {μ R : ℕ} (h : Whir.Admissible μ R) (dc : Array K) (i : ℕ
   link_omega
 
 theorem length_foldsRev (n : ℕ) (OA : AV) :
-    ∀ rs : List LeanVM.Protocol.Verifier.FoldRound, (foldsRev n OA rs).length = rs.length + 1
+    ∀ rs : List Pcs.Verifier.FoldRound, (foldsRev n OA rs).length = rs.length + 1
   | [] => rfl
   | r :: rs => by simp [foldsRev, length_foldsRev n OA rs]
 
@@ -226,7 +226,7 @@ theorem stackA_le {μ : ℕ} (h1 : 16 ≤ μ) (h2 : μ ≤ 40) (VA : AV) :
   have hk : 2 ^ k ≤ 2 ^ 40 := Nat.pow_le_pow_right (by omega) (by omega)
   have e : 2 ^ (k + 6) = 64 * 2 ^ k := by rw [Nat.pow_add]; ring
   rw [LeanVM.Ram.Extractor.stackAC.price_eq, stackLanesM, length_ofFnFrom, length_ofFnFrom]
-  simp only [LeanVM.Protocol.EndToEnd.laneBits, Nat.add_sub_cancel]
+  simp only [Pcs.EndToEnd.laneBits, Nat.add_sub_cancel]
   grw [Sharp.ofFnFrom_le_const (n := 2 ^ 6) (c := stackLaneM k) (by omega) _ _ (fun u ↦ by
       rw [LeanVM.Ram.Extractor.stackAC.lam0.price_eq, length_ofFnFrom]
       simp only [List.length_map, Array.length_toList, Array.size_ofFn]
@@ -236,7 +236,7 @@ theorem stackA_le {μ : ℕ} (h1 : 16 ≤ μ) (h2 : μ ≤ 40) (VA : AV) :
             rw [LeanVM.Ram.Extractor.stackAC.lam0.lam1.price_eq]; link_norm; link_omega),
         Sharp.map_le (c := field) _ _ _ (fun x _ ↦ by
           rw [LeanVM.Ram.Extractor.stackAC.lam0.lam0.price_eq]; link_norm; link_omega)]
-      have := invStages_le (m := k) (by omega) (LeanVM.Protocol.Whir.Sound.limbArr 0
+      have := invStages_le (m := k) (by omega) (Pcs.Whir.Sound.limbArr 0
         (Array.ofFn fun v : Fin (2 ^ k) ↦ (VA.getD v #[]).getD u 0))
       simp only [Array.length_toList, Array.size_ofFn]
       bound_ops

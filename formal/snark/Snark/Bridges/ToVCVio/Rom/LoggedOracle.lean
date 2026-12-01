@@ -35,7 +35,7 @@ order-aware potential on logs is a bound about `randomOracle`
 (`prEvent_romExperiment_le_of_logFreshStepBelow`).
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
@@ -423,4 +423,4 @@ theorem prEvent_romExperiment_le_of_logFreshStepBelow {α : Type}
 end Rom
 
 end
-end LeanVM.Protocol
+end Snark

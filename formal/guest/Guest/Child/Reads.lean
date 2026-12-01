@@ -33,8 +33,8 @@ and the claimed ones), so every proof the deferring verifier accepts has a strea
 
 namespace LeanVM.Guest.Child
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark
+open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -158,18 +158,18 @@ end Reads
 theorem run_reads (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) :
     ∀ {p : VerifierProgram α} {n : ℕ} {Q : α → Prop}, Reads p n Q → ∀ {s : VerifierProgramState} {r
         : α × VerifierProgramState},
-      Compile.runWithHash H F p s = some r → ∃ xs, s.stream = xs ++ r.2.stream ∧ xs.length ≤ n := by
+      Snark.runWithHash H F p s = some r → ∃ xs, s.stream = xs ++ r.2.stream ∧ xs.length ≤ n := by
   intro p
   induction p with
   | ret a =>
     intro n Q _ s r h
-    simp only [Compile.runWithHash] at h
+    simp only [Snark.runWithHash] at h
     cases h
     exact ⟨[], rfl, Nat.zero_le _⟩
-  | fail => intro n Q _ s r h; simp [Compile.runWithHash] at h
+  | fail => intro n Q _ s r h; simp [Snark.runWithHash] at h
   | read k ih =>
     intro n Q hp s r h
-    simp only [Compile.runWithHash] at h
+    simp only [Snark.runWithHash] at h
     split at h
     · next x xs hs _ =>
       obtain ⟨ys, hys, hl⟩ := ih x (hp.2 x) h
@@ -179,13 +179,13 @@ theorem run_reads (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakSta
     · simp at h
   | sample k ih =>
     intro n Q hp s r h
-    simp only [Compile.runWithHash] at h
+    simp only [Snark.runWithHash] at h
     obtain ⟨ys, hys, hl⟩ := ih (Id.run (squeeze F s.sponge)).1 (hp.2 _)
       (s := { s with sponge := (Id.run (squeeze F s.sponge)).2 }) h
     exact ⟨ys, hys, hl⟩
   | grind b k ih =>
     intro n Q hp s r h
-    simp only [Compile.runWithHash] at h
+    simp only [Snark.runWithHash] at h
     split at h
     · next x xs hs _ =>
       change (if _ then _ else _) = _ at h
@@ -198,7 +198,7 @@ theorem run_reads (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakSta
     · simp at h
   | commit ht w k ih =>
     intro n Q hp s r h
-    simp only [Compile.runWithHash] at h
+    simp only [Snark.runWithHash] at h
     split at h
     · next x0 x1 xs hs _ =>
       obtain ⟨ys, hys, hl⟩ := ih hp.2 h
@@ -209,7 +209,7 @@ theorem run_reads (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakSta
   | query i ps k ih =>
     intro n Q hp s r h
     obtain ⟨_, _, _, _, _, rows, _, _, _, h'⟩ :=
-      (Compile.runWithHash_query_eq_some_iff H F i ps k s r).mp h
+      (Snark.runWithHash_query_eq_some_iff H F i ps k s r).mp h
     obtain ⟨ys, hys, hl⟩ := ih rows (hp.2 rows) h'
     exact ⟨ys, hys, hl⟩
 
@@ -219,7 +219,7 @@ theorem stream_le_of_runProof (H : Bytes → Id Digest256) (F : KeccakState → 
     (h : runProofWithHash H F P seed π = true) : π.stream.length ≤ n := by
   unfold runProofWithHash at h
   revert h
-  match hr : Compile.runWithHash H F P ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ with
+  match hr : Snark.runWithHash H F P ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ with
   | some (true, s) =>
     intro h
     obtain ⟨xs, hxs, hl⟩ := run_reads H F hP hr

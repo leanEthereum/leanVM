@@ -27,9 +27,9 @@ are its calls in the model (`post_relabel`), and an honest computation in the mo
 world `Common.realGame2` of its game (`rpmHonest_evalDistEq`).
 -/
 
-namespace LeanVM.Rpm
+namespace Snark.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM LeanVM.Rpm
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -153,6 +153,6 @@ theorem rpmHonest_evalDistEq {β : Type} (X : OracleComp KeccakCalls β) :
   simp only [RR, QueryImpl.simulateQ_compose]
   exact EvalDistEq.rfl
 
-end LeanVM.Rpm
+end Snark.Rpm
 
 end

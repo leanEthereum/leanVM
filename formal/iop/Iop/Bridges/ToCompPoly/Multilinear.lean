@@ -58,7 +58,7 @@ they go through `eval_mle_eq_eval`, the dot product with `lagrangeBasis`, and on
   every slice multiplies the sum by `2 ^ m`.
 -/
 
-namespace LeanVM.Protocol
+namespace Iop
 
 open CompPoly CMlPolynomialEval
 
@@ -537,4 +537,4 @@ theorem evalMle_repeatHigh {k n : ℕ} (t : CMlPolynomialEval R k) (h : k ≤ n)
   rw [hs, one_mul]
 
 end
-end LeanVM.Protocol
+end Iop

@@ -44,9 +44,9 @@ bus's at the widest (`busGrindLE_twentySeven`), WHIR's at most `17`, and the Kec
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Compile
-open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Rom LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Compile Iop Snark Pcs.EndToEnd
+open Snark.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open Air.Flat (EnsembleWitness)
 open scoped ENNReal

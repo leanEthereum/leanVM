@@ -30,7 +30,7 @@ The errors summed along every path are bounded in closed form (`Errors.Bounded`)
 `((μ + 1)(nside − 1) + 2μ² + 3μ + 3) · u` (`gkrErrors_bounded`).
 -/
 
-namespace LeanVM.Protocol.Typed
+namespace Snark.Typed
 
 open Interaction Interaction.Oracle
 open scoped NNReal
@@ -217,4 +217,4 @@ theorem gkrErrors_bounded (u : ℝ≥0) (nside μ : ℕ) :
     _ ≤ _ := mul_le_mul_of_nonneg_right (Nat.cast_le.mpr hnat) zero_le
 
 end
-end LeanVM.Protocol.Typed
+end Snark.Typed

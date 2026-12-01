@@ -24,7 +24,7 @@ namespace LeanVM.Guest.DecodeR
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
 open LeanVM.Ram LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir LeanVM.Guest.Functions.VerifySub
-open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Guest.Located
+open LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Guest.Located
 
 @[expose] public section
 

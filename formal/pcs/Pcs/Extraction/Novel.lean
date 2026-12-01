@@ -25,9 +25,9 @@ Algorithm 2. Its correctness is CompPoly's `AdditiveNTT.Coset`
 `afb9b1363984a70f10e24bd597f6ff40ebc8afbb`, Apache-2.0, Thomas Coratger), used, not copied.
 -/
 
-namespace LeanVM.Extraction.NovelProofs
+namespace Pcs.Extraction.NovelProofs
 
-open LeanVM.Parameters LeanVM.Extraction AdditiveNTT.Coset
+open LeanVM.Parameters AdditiveNTT.Coset
 
 public section
 
@@ -136,4 +136,4 @@ theorem novelInv_eval {κ : ℕ} (hκ : κ ≤ 64) (c : ℕ → K) (y : Array K)
     rw [novel_wordBasis hκ (Finset.mem_range.mp hj), smul_eq_mul, mul_comm]
 
 end
-end LeanVM.Extraction.NovelProofs
+end Pcs.Extraction.NovelProofs

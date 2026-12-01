@@ -34,7 +34,7 @@ The instances bound the column claims the front phases of `verifyExecutionClaims
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -73,7 +73,7 @@ theorem RetOK.true (p : VerifierProgram α) : RetOK (fun _ ↦ True) p :=
   fun _ _ _ ↦ trivial
 
 /-- A pure step that may fail returns the option's value. -/
-theorem RetOK.liftOption (o : Option α) : RetOK (fun a ↦ o = some a) (Verifier.liftOption o) := by
+theorem RetOK.liftOption (o : Option α) : RetOK (fun a ↦ o = some a) (Iop.liftOption o) := by
   cases o with
   | none => exact RetOK.fail
   | some a => exact RetOK.ret rfl

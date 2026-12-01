@@ -24,10 +24,10 @@ the cut's value that commutes with the non-final levels' traces (`whirLevelsGF_e
 * `verifyStackedOpeningCut_eq_K`: the ghost cut returns the cut's trace.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
-  VerifierProgram
+open LeanVM.Parameters Pcs.Parameters Iop Pcs.Verifier
+  Iop.VerifierProgram
 
 @[expose] public section
 
@@ -154,4 +154,4 @@ theorem verifyStackedOpeningCut_eq_K (μ R : ℕ) (claims : List StackClaim) :
   exact whirLevelsGF_finCut_eq_K _ _ _ _ _ _
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound

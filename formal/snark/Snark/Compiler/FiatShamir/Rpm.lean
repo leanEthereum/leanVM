@@ -44,9 +44,9 @@ knowledge-soundness bound in the random-permutation model, plus
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Compiler
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Protocol
 open LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open Common (RandomPermutationOracles OracleQueryLog queryPermutation)
@@ -120,7 +120,7 @@ theorem cutExtractOn_mono {x : X} {H : Bytes → Option Digest256} {keys : List 
     obtain ⟨d, hd, ht⟩ := Option.bind_eq_some_iff.mp hseed
     rw [hd, Option.bind_some]
     exact hF _ _ ht
-  rw [hseed', Option.bind_some, LeanVM.Protocol.Compile.Rom.replayU_mono hr hF, Option.bind_some]
+  rw [hseed', Option.bind_some, Snark.Rom.replayU_mono hr hF, Option.bind_some]
   exact h
 
 /-- **The extractor does not depend on which covering keys it reads.** -/
@@ -239,6 +239,6 @@ theorem knowledgeSound_of_rom (A : Argument) {W : A.Statement → Type}
 
 end Argument
 
-end LeanVM.Protocol.Compiler
+end Snark
 
 end

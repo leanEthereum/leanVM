@@ -49,9 +49,9 @@ extensions.
 * `commitOodSpec`: `oodSpec` on the candidates of the first commitment (`firstCands`).
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Front
+namespace Snark.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier VerifierProgram
+open LeanVM.Parameters Iop Iop.VerifierProgram Iop.EndToEnd Iop.EndToEnd.Front
 open CompPoly CMlPolynomialEval
 open scoped ENNReal
 
@@ -77,7 +77,7 @@ theorem eqEval_eq_list_prod (left right : List E) :
 index `x`, is the Lagrange basis of `z` at `x`. -/
 theorem eqEval_boolPoint {n : ℕ} (z : Vector E n) (x : Fin (2 ^ n)) :
     eqEval z.toList (boolPoint n x) = (lagrangeBasis z)[x] := by
-  rw [eqEval_eq_list_prod, Fin.getElem_fin, LeanVM.Protocol.lagrangeBasis_getElem_nat]
+  rw [eqEval_eq_list_prod, Fin.getElem_fin, Iop.lagrangeBasis_getElem_nat]
   have hl : List.zipWith (fun x z ↦ 1 + x + z) z.toList (boolPoint n x) =
       List.ofFn fun b : Fin n ↦ if x.val.testBit b then z[b] else 1 - z[b] := by
     apply List.ext_getElem (by simp)
@@ -93,11 +93,11 @@ theorem eqEval_boolPoint {n : ℕ} (z : Vector E n) (x : Fin (2 ^ n)) :
 
 /-- `oodSample` is the grind, the point, the answer and the claim. -/
 theorem oodSample_eq (bits μ : ℕ) :
-    Compiler.oodSample bits μ = (grindProofOfWork bits).bind fun _ ↦
+    Snark.oodSample bits μ = (grindProofOfWork bits).bind fun _ ↦
       (sampleChallenges μ).bind fun z ↦ readScalar.bind fun y ↦ ret (oodClaim z y) := rfl
 
 /-- The OOD sample reads the prover's value: it does not return at once. -/
-theorem oodSample_ne_ret (bits μ : ℕ) (c : StackClaim) : Compiler.oodSample bits μ ≠ .ret c := by
+theorem oodSample_ne_ret (bits μ : ℕ) (c : StackClaim) : Snark.oodSample bits μ ≠ .ret c := by
   intro h
   rw [oodSample_eq] at h
   obtain ⟨_, -, h⟩ := Sound.bind_eq_ret_iff h
@@ -121,7 +121,7 @@ theorem tableE_injective : Function.Injective (tableE (μ := μ)) := by
 /-- The extension at a point is CompPoly's `evalMle` of the table. -/
 theorem stackAt_eq_evalMle (q : Column μ) (z : Vector E μ) :
     stackAt q z.toList = evalMle (tableE q) z := by
-  rw [stackAt, LeanVM.Protocol.evalMle_eq_sum]
+  rw [stackAt, Iop.evalMle_eq_sum]
   refine Finset.sum_congr rfl fun x _ ↦ ?_
   rw [eqEval_boolPoint, mul_comm]
   congr 1
@@ -344,7 +344,7 @@ noncomputable def oodSpec (bits : ℕ) {L : ℕ}
     (hfin : ∀ cs, D cs → (cands cs).Finite) (hcard : ∀ cs, D cs → (cands cs).ncard ≤ L)
     (he : oodError L μ < 1)
     (hε : (2 : ℝ≥0∞)⁻¹ ^ bits * (oodError L μ + 0) ≤ εmax) (hT : T ≤ εmax) :
-    Spec (Compiler.oodSample bits μ) (fun h ↦ D (commits h)) (OodPost cands D) εmax
+    Spec (Snark.oodSample bits μ) (fun h ↦ D (commits h)) (OodPost cands D) εmax
       (oodLead bits L μ) T :=
   Spec.congr (oodSample_eq bits μ).symm <|
     (Spec.grindP (Post := fun _ h ↦ D (commits h)) bits
@@ -408,10 +408,10 @@ noncomputable def commitOodSpec {εmax T : ENNReal} {μ L : ℕ} (bits : ℕ)
     (cands : Word → Set (Column μ)) (hL : ∀ W, (cands W).Finite ∧ (cands W).ncard ≤ L)
     (J : List (ℕ × ℕ × Word) → Prop) (he : oodError L μ < 1)
     (hε : (2 : ENNReal)⁻¹ ^ bits * (oodError L μ + 0) ≤ εmax) (hT : T ≤ εmax) :
-    Spec (Compiler.oodSample bits μ) (fun h ↦ J (commits h)) (OodPost (firstCands cands) J) εmax
+    Spec (Snark.oodSample bits μ) (fun h ↦ J (commits h)) (OodPost (firstCands cands) J) εmax
       (oodLead bits L μ) T :=
   oodSpec (firstCands cands) J bits (fun cs _ ↦ (firstCands_bound hL cs).1)
     (fun cs _ ↦ (firstCands_bound hL cs).2) he hε hT
 
 end
-end LeanVM.Protocol.EndToEnd.Front
+end Snark.EndToEnd.Front

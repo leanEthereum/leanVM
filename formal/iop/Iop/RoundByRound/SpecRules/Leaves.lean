@@ -33,9 +33,9 @@ program returns a value breaking `Post`; it is the expectation `VerifierProgram.
 indicator of a bad return.
 -/
 
-namespace LeanVM.Protocol.Compile
+namespace Iop
 
-open LeanVM.Parameters VerifierProgram
+open LeanVM.Parameters Iop.VerifierProgram
 
 @[expose] public section
 
@@ -730,4 +730,4 @@ noncomputable def ofNoMove {p : VerifierProgram α} {e : ENNReal}
 end Spec
 
 end
-end LeanVM.Protocol.Compile
+end Iop

@@ -67,8 +67,8 @@ deployed instance.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.TableSumcheck CompPoly CPoly CMlPolynomialEval
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop Snark Snark.EndToEnd.Front
+open LeanVM.Protocol.LeanIsa Snark.TableSumcheck CompPoly CPoly CMlPolynomialEval
 open Finset
 
 @[expose] public section
@@ -610,7 +610,7 @@ theorem countSrcs_map_arkG (α : Fin 16 → E) (t t₀ : Fin 6)
     simp only [arkG, Bus.Source.form, dite_true, Bus.countForm, formAt, List.map_cons,
       List.map_nil, List.sum_cons, List.sum_nil, add_zero, one_mul, evalRow]
     rw [eval₂_X']
-    simp [Complete.blockVal, Complete.evaluate_eq_sum, Form.col, Verifier.gpow, rowE, c.isLt]
+    simp [Complete.blockVal, Complete.evaluate_eq_sum, Form.col, Iop.gpow, rowE, c.isLt]
   · rw [ite_eq_right_iff.mpr fun h ↦ absurd (Fin.ext h) ht]
     have hne : opI prog s fl t ≠ opI prog s fl t₀ := fun h ↦ ht (opI_injective prog s h)
     simp [arkG, Bus.Source.form, hne, formAt]
@@ -1041,7 +1041,7 @@ theorem bnd_pushWith (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.len
         arkBWith prog s fl (toAlpha w.alphas) w.beta (w.vals _) w.point (.boundary b)) =
       (fingerprints w.alphas w.memory (w.point.take s.logMem)
         (w.point.take prog.logSize)
-        w.share (Verifier.gpow 0) 1 1).map
+        w.share (Iop.gpow 0) 1 1).map
           (w.beta + ·) := by
   obtain ⟨v0, v1, -, -⟩ := valueOf_leanIsa prog s (fl := fl) w hm
   obtain ⟨a, b, habc⟩ : ∃ a b, w.memory = [a, b] := by
@@ -1055,14 +1055,14 @@ theorem bnd_pushWith (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.len
     sum_coords_dot prog s (fl := fl) ha _ _ (by simp)]
   simp only [List.cons.injEq, and_true, CharTwo.sub_eq_add]
   refine ⟨congrArg (w.beta + ·) ?_, congrArg (w.beta + ·) ?_, congrArg (w.beta + ·) ?_⟩
-  · simp [Bus.coordValue, channelSep_state.1, sepState, Verifier.gpow]
+  · simp [Bus.coordValue, channelSep_state.1, sepState, Iop.gpow]
   · simp [Bus.coordValue, channelSep_mem.1, v0, v1, sepMem,
       ← indexMle_take w.point hlm, habc, ← Complete.gen_eq_ofK]
   · rw [dot_take_map_append _ _ _ _ (by simp [ha]),
       hsh, bytecode_entries prog s (fl := fl) w.point hls]
     refine congrArg₂ (· + ·) ?_ ?_
     · simp [Bus.coordValue, channelSep_bytecode.1, sepBytecode, ← indexMle_take w.point hls,
-        Complete.ofK_gpow, Verifier.gpow]
+        Complete.ofK_gpow, Iop.gpow]
     · simp only [List.length_map, List.length_finRange, List.length_cons, List.length_nil]
       refine Finset.sum_congr rfl fun k _ ↦ ?_
       simp only [List.map_map, Function.comp_def, Bus.coordValue]
@@ -1076,7 +1076,7 @@ theorem bnd_push (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length 
         arkB prog s (toAlpha w.alphas) w.beta (w.vals _) w.point (.boundary b)) =
       (fingerprints w.alphas w.memory (w.point.take s.logMem)
         (w.point.take prog.logSize)
-        w.share (Verifier.gpow 0) 1 1).map
+        w.share (Iop.gpow 0) 1 1).map
           (w.beta + ·) :=
   bnd_pushWith prog s w ha hm hsh hlm hls
 
@@ -1089,7 +1089,7 @@ theorem bnd_pull (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length 
         arkBWith prog s fl (toAlpha w.alphas) w.beta (w.vals _) w.point (.boundary b)) =
       (fingerprints w.alphas w.memory (w.point.take s.logMem)
         (w.point.take prog.logSize)
-        w.share (Verifier.gpow (2 ^ (verifierLayout prog s).logBytecode - 1)) w.mf w.bf).map
+        w.share (Iop.gpow (2 ^ (verifierLayout prog s).logBytecode - 1)) w.mf w.bf).map
           (w.beta + ·) := by
   obtain ⟨v0, v1, v3, v4⟩ := valueOf_leanIsa prog s (fl := fl) w hm
   obtain ⟨a, b, habc⟩ : ∃ a b, w.memory = [a, b] := by
@@ -1103,7 +1103,7 @@ theorem bnd_pull (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length 
     sum_coords_dot prog s (fl := fl) ha _ _ (by simp)]
   simp only [List.cons.injEq, and_true, CharTwo.sub_eq_add]
   refine ⟨congrArg (w.beta + ·) ?_, congrArg (w.beta + ·) ?_, congrArg (w.beta + ·) ?_⟩
-  · simp [Bus.coordValue, channelSep_state.2, sepState, Verifier.gpow, LeanIsaProgram.pcFinal,
+  · simp [Bus.coordValue, channelSep_state.2, sepState, Iop.gpow, LeanIsaProgram.pcFinal,
       Complete.ofK_gpow]
     rfl
   · simp [Bus.coordValue, channelSep_mem.2, v0, v1, v3, sepMem,
@@ -1112,7 +1112,7 @@ theorem bnd_pull (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length 
       hsh, bytecode_entries prog s (fl := fl) w.point hls]
     refine congrArg₂ (· + ·) ?_ ?_
     · simp [Bus.coordValue, channelSep_bytecode.2, sepBytecode, ← indexMle_take w.point hls,
-        Complete.ofK_gpow, Verifier.gpow, v4]
+        Complete.ofK_gpow, Iop.gpow, v4]
     · simp only [List.length_map, List.length_finRange, List.length_cons, List.length_nil]
       refine Finset.sum_congr rfl fun k _ ↦ ?_
       simp only [List.map_map, Function.comp_def, Bus.coordValue]
@@ -1245,7 +1245,7 @@ theorem countSources_map_arkB (α : Fin 16 → E) (β : E)
     exact h.symm
   have hbv : Complete.blockVal 0 [1] ⟨s.τ t, s.rows t, [Form.col c.val], t⟩
       ((tables.getD t default).padding.getD · 0) = (tables.getD t default).padding.getD c.val 0 := by
-    simp [Complete.blockVal, Complete.evaluate_eq_sum, Form.col, Verifier.gpow]
+    simp [Complete.blockVal, Complete.evaluate_eq_sum, Form.col, Iop.gpow]
   rw [refPad, hbv, hcol, padWeight_vecOf prog s t hp, CharTwo.sub_eq_add]
   ring
 
@@ -1430,7 +1430,7 @@ theorem busOut_totals (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl
         (arkBWith prog s fl (toAlpha w.alphas) w.beta (w.vals _) w.point) =
         (fingerprints w.alphas w.memory (w.point.take s.logMem)
           (w.point.take prog.logSize)
-          w.share (Verifier.gpow 0) 1 1).map
+          w.share (Iop.gpow 0) 1 1).map
             (w.beta + ·) ++ (Complete.pushBlocks s).map (refPad w.alphas w.beta w.point) := by
       rw [Bus.sources_zero, sideSources_leanIsa, List.map_append, List.map_map,
         flushSrcs_map_arkB prog s ha .push w.beta _ _ hp, ← pushBlocks_eq]
@@ -1446,7 +1446,7 @@ theorem busOut_totals (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl
         (arkBWith prog s fl (toAlpha w.alphas) w.beta (w.vals _) w.point) =
         (fingerprints w.alphas w.memory (w.point.take s.logMem)
           (w.point.take prog.logSize)
-          w.share (Verifier.gpow (2 ^ (verifierLayout prog s).logBytecode - 1)) w.mf w.bf).map
+          w.share (Iop.gpow (2 ^ (verifierLayout prog s).logBytecode - 1)) w.mf w.bf).map
             (w.beta + ·) ++ (Complete.pullBlocks s).map (refPad w.alphas w.beta w.point) := by
       rw [Bus.sources_one, sideSources_leanIsa, List.map_append, List.map_map,
         flushSrcs_map_arkB prog s ha .pull w.beta _ _ hp, ← pullBlocks_eq]

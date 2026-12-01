@@ -22,7 +22,7 @@ namespace LeanVM.Ram.Price.Ext
 open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Extractor
 open LeanVM.Ram.Lang (PrimitiveOperation)
 open LeanVM.CostMachine (Op limbs)
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Extraction LeanVM.Extraction.AgreementSet.Direct
+open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters _root_.LeanVM.Protocol LeanVM.Ram.Auto.LeanVM.Protocol _root_.Pcs _root_.LeanVM.Extraction LeanVM.Ram.Auto.LeanVM.Extraction LeanVM.Ram.Auto.Snark.Extraction _root_.Snark.Extraction LeanVM.Extraction.AgreementSet.Direct
 
 @[expose] public section
 
@@ -289,12 +289,12 @@ theorem leafAt_le (lv : Array (List K)) {h w v : ℕ} (hh : h < 64) (hw : w < 2 
 
 /-- `extRow l`: a round per pair. -/
 theorem extRow_le : ∀ l : List K,
-    LeanVM.Protocol.Verifier.extRow.c0.price l ≤ loop l.length 0
-  | [] => by rw [LeanVM.Protocol.Verifier.extRow.c0.price_eq]; words_omega
-  | [_] => by rw [LeanVM.Protocol.Verifier.extRow.c0.price_eq]; simp only []; words_omega
+    Auto.Pcs.Verifier.extRow.c0.price l ≤ loop l.length 0
+  | [] => by rw [Auto.Pcs.Verifier.extRow.c0.price_eq]; words_omega
+  | [_] => by rw [Auto.Pcs.Verifier.extRow.c0.price_eq]; simp only []; words_omega
   | a :: b :: l => by
     have := extRow_le l
-    rw [LeanVM.Protocol.Verifier.extRow.c0.price_eq]
+    rw [Auto.Pcs.Verifier.extRow.c0.price_eq]
     simp only [List.length_cons, show l.length < l.length + 1 + 1 by omega, ↓reduceIte]
     words_omega
 
@@ -308,14 +308,14 @@ theorem extRow_length_le : ∀ l : List K, (Verifier.extRow l).length ≤ l.leng
 
 /-- `lanesOf i row`: reversed and lifted, or paired. -/
 theorem lanesOf_le {i : ℕ} (hi : i < 2 ^ 64) (row : List K) :
-    LeanVM.Protocol.Whir.Sound.lanesOf.c0.price i row ≤ 878 * row.length + 684 := by
+    Auto.Pcs.Whir.Sound.lanesOf.c0.price i row ≤ 878 * row.length + 684 := by
   have := op_eq0_le_word hi
-  rw [LeanVM.Protocol.Whir.Sound.lanesOf.c0.price_eq]
+  rw [Auto.Pcs.Whir.Sound.lanesOf.c0.price_eq]
   split
   · have := reverseAux_le row []
-    have := map_le ofK (fun a ↦ LeanVM.Protocol.Whir.Sound.lanesOf.c0.lam0.price a + capture 0)
+    have := map_le ofK (fun a ↦ Auto.Pcs.Whir.Sound.lanesOf.c0.lam0.price a + capture 0)
       (c := 0) row.reverse fun y _ ↦ by
-        rw [LeanVM.Protocol.Whir.Sound.lanesOf.c0.lam0.price_eq]; words_omega
+        rw [Auto.Pcs.Whir.Sound.lanesOf.c0.lam0.price_eq]; words_omega
     rw [List.length_reverse] at this
     words_omega
   · have := extRow_le row
@@ -448,7 +448,7 @@ theorem capOf_le {w : ℕ} : ∀ roots : List (Digest256 × ℕ × ℕ), (∀ x 
 
 section Commits
 
-open LeanVM.Protocol.EndToEnd.Sound
+open _root_.LeanVM.Protocol.EndToEnd.Sound LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound
 
 /-- The skeletons' operations. -/
 local notation "SkOp" => LeanVM.Protocol.EndToEnd.Sound.Op

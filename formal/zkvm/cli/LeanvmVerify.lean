@@ -35,8 +35,8 @@ proofs.
   reported rather than silently mutating the wrong positions.
 -/
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop Pcs.Verifier
+open LeanVM.Protocol.Compile Snark
 open LeanVM.Protocol.KeccakHash
 
 namespace LeanvmVerify

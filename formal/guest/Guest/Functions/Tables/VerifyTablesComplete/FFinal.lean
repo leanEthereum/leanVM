@@ -32,7 +32,7 @@ batching challenge's powers (`vt_xi_pow`'s, statements `zc_xi_pows[0] ..< bus_ta
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.Verifier Iop
 open LeanVM.Protocol.EndToEnd.Complete (accFold_spec accumulateSide_fst blockSel termsPure
   length_tableWeights jumpConstraints_eq refNConstraints)
 

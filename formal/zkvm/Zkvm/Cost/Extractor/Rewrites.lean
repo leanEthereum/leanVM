@@ -64,7 +64,7 @@ theorem keccakOutputFlagsCases (outCells : KeccakOutputCells) :
   cases outCells <;> rfl
 
 /-- `kToNat`: the word's number. -/
-theorem kToNatLane (a : K) : LeanVM.Protocol.Verifier.kToNat a = (K.lane a).toNat := rfl
+theorem kToNatLane (a : K) : Iop.kToNat a = (K.lane a).toNat := rfl
 
 /-- The number of tables (their descriptors hold functions: not data). -/
 theorem tablesLength : LeanVM.Protocol.Verifier.tables.length = 6 := rfl

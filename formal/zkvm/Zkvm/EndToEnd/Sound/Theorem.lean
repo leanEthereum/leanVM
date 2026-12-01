@@ -18,6 +18,8 @@ import Zkvm.Extraction.Defs
 import Snark.FiatShamir.Compile.Prover
 
 -- LeanVM/Protocol/EndToEnd/Sound/BusDepth.lean
+open Iop Iop.EndToEnd.Sound Pcs Pcs.EndToEnd Pcs.EndToEnd.Sound Snark Snark.EndToEnd.Sound
+
 section
 
 /-!
@@ -124,7 +126,7 @@ the bus and table phases' follower lead alone. Every other group's error, at `L�
 namespace LeanVM.Protocol.EndToEnd.Sound
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Snark.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 open scoped ENNReal NNReal
 
@@ -385,10 +387,10 @@ built (`frontIface`).
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Protocol.Compile Snark.Rom LeanVM.Protocol.Verifier Pcs.Verifier
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Snark.EndToEnd.Front
+open LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -455,12 +457,12 @@ root's postcondition. -/
 theorem realSpec_D {s : Sizes} {ρ : ℕ} (hs : s.Admissible prog)
     (hadm : Whir.Admissible (μs prog s) ρ) {h₀ : List Ev} {e : Ev}
     (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
-    (hpost : Compiler.RootDoom O.pcs (μs prog s) ρ (commits (h₀ ++ [e]))) :
+    (hpost : Snark.RootDoom O.pcs (μs prog s) ρ (commits (h₀ ++ [e]))) :
     (realSpec O (frontIface prog input) moves_computedBytecodeValue hs hadm).D h₀ [e] := by
   rw [realSpec, Spec.congr_D]
-  refine (Spec.bindD_none (Compiler.openingClaims_retSplit_root (C := O.pcs) _ hce)).2 ?_
+  refine (Spec.bindD_none (Snark.openingClaims_retSplit_root (C := O.pcs) _ hce)).2 ?_
   rw [Spec.mono_D]
-  exact Compiler.prefixSpec_D O.pcs_sound hadm _ _ le_rfl le_rfl hce hpost
+  exact Snark.prefixSpec_D O.pcs_sound hadm _ _ le_rfl le_rfl hce hpost
 
 /-- **After the stack's root, the certificate's doom is the root's**: along a history where
 `readAnnouncedSizes` returned the layout of admissible sizes `s` and the root was committed by `e`,
@@ -470,7 +472,7 @@ theorem leanVmSpec_D_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
       some (.ret (verifierLayout prog s, ρ)))
     (hg : Good prog (verifierLayout prog s, ρ) s) {e : Ev}
     (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
-    (hpost : Compiler.RootDoom O.pcs (μs prog s) ρ (commits (l₁ ++ [e]))) :
+    (hpost : Snark.RootDoom O.pcs (μs prog s) ρ (commits (l₁ ++ [e]))) :
     (leanVmSpec O (frontIface prog input) (bytecodeWords prog)).D [] (l₁ ++ [e]) := by
   -- After the root, the ghost body is at its OOD sample, which does not return at once.
   set pd := publicInputDigest input
@@ -658,7 +660,7 @@ theorem doomedRun_of_verify {c : KeccakCalls.QueryCache} {π : Proof}
     exact ⟨r₂ ++ m', by simp⟩
   -- The root's shape and word.
   have hcomm : commits (l₁ ++ [e]) = commits [e] := by
-    rw [Compile.commits_append, hreads, commits_map_read, List.nil_append]
+    rw [Iop.commits_append, hreads, commits_map_read, List.nil_append]
   have hwell : ∀ ht w W, e = Ev.commit ht w W → WellShaped w W := by
     intro ht w W hw
     refine hws ht w W ?_
@@ -666,7 +668,7 @@ theorem doomedRun_of_verify {c : KeccakCalls.QueryCache} {π : Proof}
     simp
   have hshape : Whir.Sound.ShapeOK₀ (μs prog s) ρ (commits (l₁ ++ [e])) := by
     rw [hcomm]; exact Whir.Params.shape_commitStack hadm hwell hce'
-  have hdoom : Compiler.RootDoom O.pcs (μs prog s) ρ (commits (l₁ ++ [e])) :=
+  have hdoom : Snark.RootDoom O.pcs (μs prog s) ρ (commits (l₁ ++ [e])) :=
     ⟨hshape, firstWordC_of_shape hshape⟩
   exact ⟨l₁ ++ [e], hpre, by rw [he]; exact boundary_append_commit _ _ _ _,
     leanVmSpec_D_commit O prog input hl₁ ⟨rfl, hs, hadm⟩ hce' hdoom⟩

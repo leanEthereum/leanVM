@@ -22,9 +22,9 @@ import SnarkTests.Protocol.Bus
 The refutation of the check `R_c ≠ 0` is in the bus tests (`roots_unchecked_no_security`).
 -/
 
-namespace LeanVMTests.Protocol.BusSecurity
+namespace SnarkTests.BusSecurity
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Bus LeanVMTests.Protocol.Bus
+open LeanVM.Parameters Iop Snark Snark.Bus SnarkTests.Bus
   CompPoly CPoly CMlPolynomialEval
 open scoped NNReal
 
@@ -192,4 +192,4 @@ example : Typed.Security (challengeStep withSep) (Seam.commit withSep) (afterCha
 #guard (∏ x : Fin (2 ^ withSep.μBus), (pushLeaves withSep α β collide)[x]) ≠
   ∏ x : Fin (2 ^ withSep.μBus), (pullLeaves withSep α β collide)[x]
 
-end LeanVMTests.Protocol.BusSecurity
+end SnarkTests.BusSecurity

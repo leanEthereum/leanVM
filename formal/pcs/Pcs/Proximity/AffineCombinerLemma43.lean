@@ -35,7 +35,7 @@ to `C (C X)`, `C X` and `X`: `Z` is the outer variable, `Y` the middle one, `X` 
 * `trivEquiv_pderiv`: the `Z`-derivative is the outer derivative.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Polynomial
 
@@ -145,7 +145,7 @@ theorem trivEquiv_pderiv (Q : MvPolynomial (Fin 3) L) :
 
 end
 
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner
 
 end
 
@@ -161,7 +161,7 @@ coefficients), so it is additive over products of nonzero polynomials (`yzDeg_mu
 under divisibility (`yzDeg_le_of_dvd`).
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Polynomial
 
@@ -289,7 +289,7 @@ theorem yzDeg_prod {ι : Type*} (s : Finset ι) (f : ι → MvPolynomial (Fin 3)
 
 end
 
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner
 
 end
 
@@ -316,7 +316,7 @@ Let `L` be a perfect field of characteristic `p` and `q ∈ L[X, Y, Z]` irreduci
 (`natDegree_resultant_derivative_padded_le_of_coeff_add_le`).
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Polynomial
 
@@ -477,7 +477,7 @@ theorem exists_reducedFactor (q : MvPolynomial (Fin 3) L) (hq : Irreducible q)
 
 end
 
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner
 
 end
 
@@ -494,7 +494,7 @@ at most `h (h - 1)` pairs `(α, β) ∈ F²` have `e`-th roots `α'`, `β'` and 
 `Y`-degree at most `(2b - 1) h - b² ≤ h (h - 1)`, `b = deg_Z R ≤ h`.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Finset Polynomial
 
@@ -587,7 +587,7 @@ theorem card_excludedLines_le {F : Type*} [Field F] [Fintype F] [Algebra F L]
 
 end
 
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner
 
 end
 
@@ -609,7 +609,7 @@ See `AffineCombinerFactor` for the setting. This file adds:
 * `card_factorPairs_le`: the count.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Finset Polynomial Polynomial.UniversalHenselNumerator
 
@@ -959,7 +959,7 @@ end Count
 
 end
 
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner
 
 end
 
@@ -1003,7 +1003,7 @@ In characteristic `2` the claim is the Annex's `u₀ + α (u₀ + c) + α² w + 
 `mle W (α, ·)` of the Annex is `(1 - α) W₀ + α W₁`.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Finset Polynomial
 
@@ -1234,7 +1234,7 @@ theorem card_foldBadR_le (hgap : Fintype.card ι * d < (A - 1) * (A - 1))
     _ = _ := by ring
 
 end
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner
 
 end
 
@@ -1259,7 +1259,7 @@ along an `F`-linear left inverse `π` of `c ↦ Σ_r c_r b_r`, to witnesses of t
 algebraically closed field is infinite, so infinite-dimensional over a finite `F`).
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Finset Polynomial
 
@@ -1423,7 +1423,7 @@ theorem exists_packing {ρ : Type*} [Fintype ρ] [Finite F] :
   exact this
 
 end
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner
 
 end
 
@@ -1455,7 +1455,7 @@ binomial expansion of `X^i = ((X - x) + x)^i` and `P^j = ((P - w) + w)^j`
 (`evalSum_eq_sum_ePoly`).
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Finset Polynomial
 
@@ -1783,7 +1783,7 @@ theorem exists_interpolant (dom : ι ↪ F) (f g : ι → L) {d A m D : ℕ} (hm
   exact evalSum_eq_zero dom f g hm c hker ℓ P hℓ hP S hS hagree
 
 end
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner
 
 end
 
@@ -1811,7 +1811,7 @@ finite number of lanes.
   the Annex's `ε_aff + 2L/|E|` times `q²` (`card_foldBadR_le_nAff'`, `AffineCombinerLemma43.lean`).
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Finset Polynomial
 
@@ -1878,7 +1878,7 @@ theorem card_excSet_le_nAff (dom : ι ↪ F) {d A m D B : ℕ}
     _ ≤ _ := by gcongr; exact hN _ _
 
 end
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner
 
 end
 
@@ -1912,7 +1912,7 @@ each such pair lies on `C`, in an excluded set, or in `factorPairs` of some `R_i
 `InterpolantCount` holds.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Finset Polynomial
 
@@ -2110,7 +2110,7 @@ theorem card_excSet_le_nAff_of_lemma43 {p : ℕ} [Fact p.Prime] [CharP F p] {ρ 
 
 end
 
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner
 
 end
 
@@ -2132,7 +2132,7 @@ on at most `deg_Y C` lines, and each reduced factor has at most `h (h - 1)` excl
 relativised escape count (`card_foldBadR_le`), with no hypothesis beyond admissibility.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Finset Polynomial
 
@@ -2328,6 +2328,6 @@ end Final
 
 end
 
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner
 
 end

@@ -15,7 +15,7 @@ sorted by a merge sort).
 namespace LeanVM.Ram.Price.Dec
 
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open LeanVM.Parameters LeanVM.Extraction.Fast LeanVM.Guest.Fast
+open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Extraction.Fast LeanVM.Guest.Fast
 
 @[expose] public section
 

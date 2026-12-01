@@ -22,7 +22,7 @@ in memory, the template holds (`eqtreeT_complete` on the values the equations gi
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Protocol LeanVM.Protocol.Verifier Iop LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 

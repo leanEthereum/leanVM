@@ -34,6 +34,8 @@ the generic Fiat-Shamir theorem (`knowledgeSoundnessAS_of_generic`,
 `Compiler.genericKnowledgeSound_holds`).
 -/
 
+open Snark
+
 namespace LeanVM
 
 @[expose] public section
@@ -52,16 +54,16 @@ theorem KnowledgeSoundness.of_imp {E₁ E₂ : StraightLineExtractor}
 /-- **Knowledge soundness holds** (in the random-permutation model), for `transcriptExtractor`. -/
 theorem knowledgeSoundness_holds : KnowledgeSoundness transcriptExtractor :=
   KnowledgeSoundness.of_imp (fun prog input T π t h ↦ by
-    have h1 : transcriptExtractorASC Protocol.Whir.Sound.newtonValsDecoder prog input T π = some t := by
+    have h1 : transcriptExtractorASC Pcs.Whir.Sound.newtonValsDecoder prog input T π = some t := by
       rw [transcriptExtractorASC_eq]; exact h
-    have h2 := Protocol.EndToEnd.Sound.extractASF_of_extractASC Protocol.Whir.Sound.newtonValsDecoder h1
-    have h3 := Extraction.AgreementSet.extractM_of_ASF Protocol.Whir.Sound.newtonValsDecoder (T := T) h2
+    have h2 := Protocol.EndToEnd.Sound.extractASF_of_extractASC Pcs.Whir.Sound.newtonValsDecoder h1
+    have h3 := Extraction.AgreementSet.extractM_of_ASF Pcs.Whir.Sound.newtonValsDecoder (T := T) h2
     show Extraction.AgreementSet.extractL prog input (permutationQueries T) π = some t
     rw [Extraction.AgreementSet.extractL_eq, Extraction.AgreementSet.extractP_eq, Extraction.AgreementSet.extractC_eq,
       Extraction.AgreementSet.extractA_eq]
     exact h3)
-    (knowledgeSoundnessAS_of_generic Protocol.Compiler.genericKnowledgeSound_holds
-      Protocol.Whir.Sound.newtonNearDecoder)
+    (knowledgeSoundnessAS_of_generic Snark.genericKnowledgeSound_holds
+      Pcs.Whir.Sound.newtonNearDecoder)
 
 end
 

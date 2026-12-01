@@ -25,7 +25,7 @@ child's deferred claim is the bus point's first `19` coordinates and the slot po
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 open LeanVM.Node
 
 @[expose] public section
@@ -95,7 +95,7 @@ theorem fresh_eq (hbl : bytecode.length = 2 ^ 23) :
     have e1 : c.freshClaim.bytecodePoint = S.rG.2.1.take 19 ++ S.H.slots := h1.symm
     have e2 : c.freshClaim.bytecodeValue = S.H.bv := h2.symm
     rw [← e1, ← e2]
-  · simp [Tables.tbRun, Compile.runWithHash] at h
+  · simp [Tables.tbRun, Snark.runWithHash] at h
 
 end ChildSegs
 

@@ -25,10 +25,10 @@ import Snark.FiatShamir.WithHash
 * `keysCover_hashesOf`: the paths' byte strings cover their evaluations.
 -/
 
-namespace LeanVM.Extraction.ExtractProofs
+namespace Snark.Extraction.ExtractProofs
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Extraction LeanVM.Extraction.MerkleProofs
+open LeanVM.Protocol.Verifier Snark.Extraction.MerkleProofs
 
 @[expose] public section
 
@@ -57,13 +57,13 @@ theorem keysCover_supportKeys {answers : Bytes → Option Digest256}
 
 /-- The paths' byte strings cover their evaluations. -/
 theorem keysCover_hashesOf (P : List (Bytes × Digest256)) :
-    KeysCover (LeanVM.lookupEvaluation P) (P.map (·.1)) := by
+    KeysCover (Snark.lookupEvaluation P) (P.map (·.1)) := by
   intro x d h
-  simp only [LeanVM.lookupEvaluation, Option.map_eq_some_iff] at h
+  simp only [Snark.lookupEvaluation, Option.map_eq_some_iff] at h
   obtain ⟨p, hp, -⟩ := h
   have hpx := List.find?_some hp
   simp only [decide_eq_true_eq] at hpx
   exact List.mem_map.mpr ⟨p, List.mem_of_find?_eq_some hp, hpx⟩
 
 end
-end LeanVM.Extraction.ExtractProofs
+end Snark.Extraction.ExtractProofs

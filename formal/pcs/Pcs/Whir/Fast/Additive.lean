@@ -22,9 +22,9 @@ table is an argument `ht`, built once by the caller. From it, besides the transf
 (`upAtF`), each what `hatAt` gives (`hatDom_getD`, `polyDom_getD`, `upAtF_eq`).
 -/
 
-namespace LeanVM.Protocol.Whir.Fast
+namespace Pcs.Whir.Fast
 
-open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Whir.Sound Finset
+open LeanVM.Parameters Pcs.Prover Pcs.Whir.Sound Finset
 
 @[expose] public section
 
@@ -139,4 +139,4 @@ theorem upAtF_eq {κ R : ℕ} (h : κ + R ≤ 64) (κ' m : ℕ) (VA' : AV) (high
 
 end
 
-end LeanVM.Protocol.Whir.Fast
+end Pcs.Whir.Fast

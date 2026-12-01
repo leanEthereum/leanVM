@@ -28,6 +28,8 @@ public import Zkvm.FiatShamir.WithHash
 public import Guest.AcceptableChild
 public import Guest.Facts.BytecodeShape
 
+open Snark
+
 @[expose] public section
 
 /-!
@@ -138,7 +140,7 @@ theorem aggregate_sound_outer_of (h : SoundHyps W) :
 
 /-- **What the outer verifier's acceptance establishes**, from the bytecode level and `verify_sub`'s
 statement. -/
-theorem aggregate_sound_outer_V {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof} (hb2 : BytecodeSoundL)
+theorem aggregate_sound_outer_V {piOf : Reader → Val → FrameMap → Iop.Proof} (hb2 : BytecodeSoundL)
     (hv : Functions.Main.SubSoundW bytecode piOf) :
     MemoryAggregateSound (decodeV piOf) transcriptExtractor :=
   aggregate_sound_outer_of (soundHyps_of_sub hb2 hv)

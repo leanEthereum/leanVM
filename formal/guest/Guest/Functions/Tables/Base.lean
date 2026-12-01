@@ -31,14 +31,14 @@ These are local to `Functions/{Gkr, Tables, Selectors, Placement}`; memory runs 
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 
 @[expose] public section
 
 /-- `Compile.run` with the deployed hash and permutation. -/
 abbrev tbRun {α : Type} (p : VerifierProgram α) (s : VerifierProgramState) : Option (α ×
     VerifierProgramState) :=
-  Compile.runWithHash (m := Id) keccak256 keccakF1600 p s
+  Snark.runWithHash (m := Id) keccak256 keccakF1600 p s
 
 /-- The check `ev` of the fixed polynomial of `words` accepts `value` at `point`, consuming
 nothing (`computedBytecodeValue` where the value is the polynomial's, `claimedBytecodeValue` where

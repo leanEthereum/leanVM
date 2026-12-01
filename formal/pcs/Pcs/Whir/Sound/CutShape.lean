@@ -18,10 +18,10 @@ public import Pcs.Verifier.Moves
 * `firstPositions`, `finalDepth`, `finalCount`: the positions a challenge names first, and the final level's query depth and count of a ladder (`Pcs/Bridge/StackedWhirCut.lean`).
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+namespace Pcs.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-  LeanVM.Protocol.Verifier LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol Iop
+  Pcs.Verifier Pcs.Whir.Sound
 
 @[expose] public section
 
@@ -209,4 +209,4 @@ theorem finalCount_cons (level next : Whir.Level) (rest : List Whir.Level) :
   simp only [finalCount, List.getLast?_cons_cons]
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
+end Pcs.EndToEnd.Sound

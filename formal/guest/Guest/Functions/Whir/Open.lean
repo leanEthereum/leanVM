@@ -28,8 +28,8 @@ level `0` (`osHead_roots`, `LvIn`); the levels and the closing rounds run `whirL
 
 namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
+open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop
 open LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -41,7 +41,7 @@ variable {C : CallRel} {rd : Reader} {σ : Val}
 theorem whirOpen_eq {μ r : ℕ} {cfg : List Whir.Level} (hdc : Whir.ladder μ r = some cfg)
     (target : E) :
     whirOpen μ r target = whirLevelsOpen μ ((cfg.head?.map (·.fold)).getD 0) 0 cfg ⟨target, [], []⟩ := by
-  simp only [whirOpen, hdc, Verifier.liftOption, VerifierProgram.bind_eq, VerifierProgram.ret_bind]
+  simp only [whirOpen, hdc, Iop.liftOption, VerifierProgram.bind_eq, VerifierProgram.ret_bind]
 
 theorem zipIdx_words (c : OsCfg) : ∀ (lvs : List OsLv) (k : ℕ),
     ((lvs.zipIdx k).map fun (p : OsLv × ℕ) ↦ lvWords c p.2 p.1).sum = lvsWords c k lvs

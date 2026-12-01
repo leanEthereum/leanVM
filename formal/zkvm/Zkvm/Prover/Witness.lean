@@ -585,7 +585,7 @@ off `stackOf` is, cell by cell (`x < 2^τ`):
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
-open LeanVM.Protocol LeanVM.Protocol.LeanIsa
+open LeanVM.Protocol Snark LeanVM.Protocol.LeanIsa
 open Air.Flat (EnsembleWitness)
 
 @[expose] public section
@@ -1277,7 +1277,7 @@ the blocks' total lies in a committed column's block (`exists_inWindow`).
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
-open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Protocol Iop LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Verifier
 open Air.Flat (EnsembleWitness)
 
@@ -1547,7 +1547,7 @@ skeletons) and `traceSizes prog input t` (the sizes it carries, `witnessSizes`),
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
-open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Protocol Iop LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Halting LeanVM.Protocol.Verifier
 open Air.Flat (EnsembleWitness)
 

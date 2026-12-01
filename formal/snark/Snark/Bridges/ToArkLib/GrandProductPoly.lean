@@ -42,7 +42,7 @@ for the multilinear fingerprint it replaces, as
 [ArkLib #901](https://github.com/Verified-zkEVM/ArkLib/issues/901).
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
 @[expose] public section
 
@@ -249,4 +249,4 @@ theorem card_paddedProduct_collision_le {D D' M N : Multiset (Vector F m)} (hne 
 end FiniteField
 
 end
-end LeanVM.Protocol
+end Snark

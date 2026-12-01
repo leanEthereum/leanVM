@@ -31,13 +31,13 @@ whatever the computed extractor returns (`EndToEnd.Sound.extractASF_of_extractAS
 
 namespace LeanVM
 
-open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Whir.Sound
+open LeanVM.Semantics LeanVM.Protocol Pcs.Whir.Sound Snark
 
 variable {D : NearDecoder} (W : ValsDecoder D)
 
 /-- **The computable agreement-set extractor on a transcript of permutation queries.** -/
 def transcriptExtractorASCWithHash (prog : Semantics.LeanIsaProgram) (input : PublicInput)
-    (T : PermutationTranscript) (proof : Compile.Proof) : Option (Execution prog) :=
+    (T : PermutationTranscript) (proof : Iop.Proof) : Option (Execution prog) :=
   let paths := keccakEvaluationsOfTranscript T
   EndToEnd.Sound.extractASC W prog input (lookupEvaluation paths) (paths.map (·.1))
     (Rpm.firstForward T) proof

@@ -27,7 +27,7 @@ read theirs.
 
 namespace LeanVM.Protocol
 
-open LeanVM.Parameters LeanVM.Arithmetization CompPoly CPoly
+open LeanVM.Parameters LeanVM.Arithmetization CompPoly CPoly Snark
 open Air.Flat (Component)
 
 @[expose] public section

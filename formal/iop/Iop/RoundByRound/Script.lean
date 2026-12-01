@@ -16,7 +16,7 @@ public import Iop.Statement.Prover.Script
 /-!
 # Honest prover scripts
 
-An interactive prover (`LeanVM.Protocol.Compile.Strategy`) is a pair of functions of the
+An interactive prover (`Iop.Strategy`) is a pair of functions of the
 history. Writing one directly means recovering, at every `read` node, the prover's state from
 the events so far. A `Script` is the prover written the other way round, as a program of its own
 moves: it sends a scalar (`send`), receives a challenge (`sample`), passes a proof of work
@@ -46,12 +46,12 @@ verifier reads them, carrying whatever state it needs in ordinary bindings.
   (`VerifierProgram.AlwaysAccepts`) is a strategy that always wins.
 
 Nothing here is specific to WHIR: the module is generic over verifier programs and is a candidate
-for `LeanVM.Protocol.Compile`, next to `Strategy`, for the honest provers of the other phases.
+for `Iop`, next to `Strategy`, for the honest provers of the other phases.
 -/
 
-namespace LeanVM.Prover.Script
+namespace Iop.Prover.Script
 
-open LeanVM.Parameters LeanVM.Protocol.Compile
+open LeanVM.Parameters
 
 @[expose] public section
 
@@ -125,11 +125,11 @@ def outsideKAt (H : Script α) (l : List Ev) : Bool :=
 
 end
 
-end LeanVM.Prover.Script
+end Iop.Prover.Script
 
-namespace LeanVM.Protocol.Whir.Complete
+namespace Iop.Whir.Complete
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover
+open LeanVM.Parameters Iop.Prover
 
 @[expose] public section
 
@@ -558,4 +558,4 @@ theorem wins_of_alwaysAccepts {β : Type} {P : VerifierProgram Bool} {H : Script
   runFrom_of_interact chal H P H [] true rfl (hH chal)
 
 end
-end LeanVM.Protocol.Whir.Complete
+end Iop.Whir.Complete

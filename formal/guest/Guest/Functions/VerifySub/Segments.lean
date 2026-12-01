@@ -32,8 +32,8 @@ child with the per-child hypotheses has them.
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
 
 @[expose] public section
 
@@ -189,7 +189,7 @@ theorem readOnly_readN : ∀ n, ReadOnly (VerifierProgram.readScalars n)
     refine ReadOnly.bind ((readOnly_iff _).2 fun _ ↦ trivial) fun _ ↦ ?_
     exact ReadOnly.bind (readOnly_readN n) fun _ ↦ readOnly_ret _
 
-theorem readOnly_liftOption {α : Type} (o : Option α) : ReadOnly (Verifier.liftOption o) := by
+theorem readOnly_liftOption {α : Type} (o : Option α) : ReadOnly (Iop.liftOption o) := by
   cases o
   · exact readOnly_fail
   · exact readOnly_ret _
@@ -204,8 +204,8 @@ theorem ReadOnlyA.run_eq {α : Type} (p : VerifierProgram α) : ReadOnlyA p →
     ∀ (H H' : Bytes → Id Digest256) (F F' : KeccakState → Id KeccakState) (sp sp' : Sponge),
       sp.ground = none → sp'.ground = none → ∀ (T : List E)
       (O O' : List (List Opening)) (R R' : List (Digest256 × ℕ × ℕ)),
-      (Id.run (Compile.runWithHash (m := Id) H F p ⟨sp, T, O, R⟩)).map (·.1) =
-        (Id.run (Compile.runWithHash (m := Id) H' F' p ⟨sp', T, O', R'⟩)).map (·.1) := by
+      (Id.run (Snark.runWithHash (m := Id) H F p ⟨sp, T, O, R⟩)).map (·.1) =
+        (Id.run (Snark.runWithHash (m := Id) H' F' p ⟨sp', T, O', R'⟩)).map (·.1) := by
   induction p with
   | ret a => intros; rfl
   | fail => intros; rfl

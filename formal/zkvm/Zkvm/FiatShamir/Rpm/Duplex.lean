@@ -16,11 +16,11 @@ leanVM's seeding, verifier and honest run keep the duplex discipline of
 
 namespace LeanVM.Rpm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark Snark.Rpm
 
-open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 
-open LeanVM.Prover (Tree buildTreeWithHash parentsWithHash levelsWithHash searchM findNonceM)
+open Snark.Prover (Tree buildTreeWithHash parentsWithHash levelsWithHash searchM findNonceM)
 
 open OracleComp OracleSpec
 

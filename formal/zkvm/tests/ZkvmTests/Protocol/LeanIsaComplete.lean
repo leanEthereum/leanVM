@@ -18,7 +18,7 @@ import Pcs.Statement.Scheme
 
 namespace LeanVMTests.Protocol.LeanIsaComplete
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Snark
 open LeanVM.Protocol.LeanIsa
 open Air.Flat (EnsembleWitness)
 

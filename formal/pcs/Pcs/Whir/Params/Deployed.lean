@@ -17,6 +17,8 @@ public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
 public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
 
 -- LeanVM/Protocol/Whir/Params/Check.lean
+open Iop LeanVM.Protocol
+
 section
 
 /-!
@@ -46,9 +48,9 @@ fold rounds' own check (`AffineCombiner.levelOK`, which it includes):
 `shapeOK_all`: every admissible shape passes, by kernel evaluation.
 -/
 
-namespace LeanVM.Protocol.Whir.Params
+namespace Pcs.Whir.Params
 
-open LeanVM.Parameters LeanVM.Protocol.Whir.AffineCombiner
+open LeanVM.Parameters Pcs.Parameters Pcs.Whir.AffineCombiner
 
 @[expose] public section
 
@@ -112,7 +114,7 @@ def shapeOK (μ R : ℕ) : Bool :=
   | some cfg, lv :: rest =>
     chainChecks μ (lv :: rest) cfg && decide (lv.2.1 = R) && decide (lv.2.2.1 = 6) &&
       decide (degOf lv < lv.2.2.2.1 - lv.2.2.1) && decide (jlStart lv ≤ 166) &&
-      decide ((LeanVM.Protocol.Verifier.maxStackedClaims + 1) * jlStart lv ≤
+      decide ((Pcs.Verifier.maxStackedClaims + 1) * jlStart lv ≤
         2 ^ countBits Whir.batchGrindingBits) &&
       decide ((jlStart lv).choose 2 * μ ≤ 2 ^ countBits Whir.oodGrindingBits)
   | _, _ => false
@@ -123,7 +125,7 @@ theorem shapeOK_all : ∀ μ < Whir.maxLogStack + 1, ∀ R < 5, Whir.Admissible 
   decide +kernel
 
 end
-end LeanVM.Protocol.Whir.Params
+end Pcs.Whir.Params
 
 end
 
@@ -147,10 +149,10 @@ Level `i` of a shape's fold certificate `(κ, R, k, Aend, rounds)` is the code `
   threshold `thr0Of μ R`, with lead `eBatch J (listMax₀ μ R)`.
 -/
 
-namespace LeanVM.Protocol.Whir.Params
+namespace Pcs.Whir.Params
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
-  LeanVM.Protocol.Whir.Sound LeanVM.Protocol.EndToEnd
+open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol.Compile Pcs.Verifier
+  Pcs.Whir.Sound Pcs.EndToEnd
 
 @[expose] public section
 
@@ -641,6 +643,6 @@ noncomputable def deployedStackedSpec {μ R : ℕ} (h : Whir.Admissible μ R)
       simp at h')
 
 end
-end LeanVM.Protocol.Whir.Params
+end Pcs.Whir.Params
 
 end

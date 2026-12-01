@@ -22,7 +22,7 @@ them.
 
 /-! ## The committed stack -/
 
-namespace LeanVM.Protocol
+namespace Iop
 
 open LeanVM.Parameters CompPoly
 
@@ -33,20 +33,20 @@ structure Column (n : ℕ) where
   /-- The value table, CompPoly's hypercube representation. -/
   values : CMlPolynomialEval K n
 
-end LeanVM.Protocol
+end Iop
 
 /-! ## Claims -/
 
-namespace LeanVM.Protocol.Verifier
+namespace Iop
 
 open LeanVM.Parameters
 
 /-- A claim on the stack: the weight it puts on the stack, and the value it claims for it. -/
 abbrev StackClaim : Type := (List E → E) × E
 
-end LeanVM.Protocol.Verifier
+end Iop
 
-namespace LeanVM.Protocol
+namespace Iop
 
 open LeanVM.Parameters
 
@@ -55,11 +55,11 @@ def IsMultiaffine (n : ℕ) (Φ : List E → E) : Prop :=
   ∀ l : List E, l.length = n → ∀ k < n, ∀ X : E,
     Φ (l.set k X) = (1 - X) * Φ (l.set k 0) + X * Φ (l.set k 1)
 
-end LeanVM.Protocol
+end Iop
 
-namespace LeanVM.Protocol.EndToEnd
+namespace Iop.EndToEnd
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.Compile
 
 /-- The cube point of index `x` on `μ` coordinates, bit `0` first, with coordinates `0`/`1`
 in `E`. -/
@@ -77,15 +77,14 @@ def IsMultilinearFn (μ : ℕ) (w : List E → E) : Prop :=
   ∀ point : List E, point.length = μ →
     w point = ∑ x : Fin (2 ^ μ), w (boolPoint μ x) * eqEval (boolPoint μ x) point
 
-end LeanVM.Protocol.EndToEnd
+end Iop.EndToEnd
 
-namespace LeanVM.Protocol.EndToEnd.Front
+namespace Iop.EndToEnd.Front
 
-open LeanVM.Protocol.Compile
 
 /-- The first word of a list of commitments. -/
 def firstWordC (cs : List (ℕ × ℕ × Word)) : Option Word := cs.head?.map (·.2.2)
 
-end LeanVM.Protocol.EndToEnd.Front
+end Iop.EndToEnd.Front
 
 end

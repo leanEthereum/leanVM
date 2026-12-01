@@ -24,7 +24,7 @@ outputs' claim and the out-of-domain claim is the ring claim's weight, plus
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
+open LeanVM.Protocol LeanVM.Protocol.Verifier Iop Pcs.Verifier Finset
 
 @[expose] public section
 

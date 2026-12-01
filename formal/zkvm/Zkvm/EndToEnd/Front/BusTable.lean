@@ -24,7 +24,7 @@ identities (`TableFid`) for every read of the right shape.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark Snark.EndToEnd.Front
 open LeanVM.Protocol.Verifier
 open scoped NNReal ENNReal
 

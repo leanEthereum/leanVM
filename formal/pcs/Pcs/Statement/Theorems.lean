@@ -17,18 +17,18 @@ namespace Pcs.Statement
 /-- **The end theorems of the polynomial commitment scheme**, the stacked WHIR opening. -/
 structure Theorems : Prop where
   /-- The stacked opening is knowledge sound, round by round, by list decoding (`Scheme.lean`). -/
-  stackedOpeningSound : LeanVM.Protocol.Pcs.StackedOpeningSound
+  stackedOpeningSound : Pcs.StackedOpeningSound
   /-- The honest prover's commitment and opening are accepted whatever the challenges, and the
   honest opening after any history whose only commitment is the honest root (`Scheme.lean`). -/
-  stackedOpeningComplete : LeanVM.Protocol.Pcs.StackedOpeningComplete
+  stackedOpeningComplete : Pcs.StackedOpeningComplete
   /-- Stacked WHIR meets `iop`'s polynomial commitment interface: for some level-0 threshold, list
   bound and opening extractor it is sound (`PolyCommitment.Sound`), a scheme in WHIR's sense with
   its list decoder (`PolyCommitment.PaperSound`), and its opening is a cut before a final query of
   error `2^-127` (`OpeningCut.Sound`) (`StackedWhir.lean`). -/
-  stackedWhirSound : LeanVM.Protocol.Pcs.StackedWhirSound
+  stackedWhirSound : Pcs.StackedWhirSound
   /-- Stacked WHIR is complete (`PolyCommitment.Complete`) at every level-0 threshold, list bound
   and opening extractor (`StackedWhir.lean`). -/
-  stackedWhirComplete : LeanVM.Protocol.Pcs.StackedWhirComplete
+  stackedWhirComplete : Pcs.StackedWhirComplete
 
 end Pcs.Statement
 

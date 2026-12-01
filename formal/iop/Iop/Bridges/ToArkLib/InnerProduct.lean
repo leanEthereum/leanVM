@@ -26,7 +26,7 @@ the interface subsumes the evaluation interface; a weight that is no equality ke
 sum against the table, such as a batch of claims, asks for.
 -/
 
-namespace LeanVM.Protocol
+namespace Iop
 
 open CompPoly CMlPolynomialEval
 
@@ -65,4 +65,4 @@ theorem Weight.pair_eqWeight {n : ℕ} (φ : R →+* S) (p : Vector S n)
   exact Finset.sum_congr rfl fun i _ ↦ mul_comm _ _
 
 end
-end LeanVM.Protocol
+end Iop

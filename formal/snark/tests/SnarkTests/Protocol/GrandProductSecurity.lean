@@ -28,10 +28,10 @@ half's relations, `family` and `childRel`: with no riders these are the security
 equality, so the verifier refuted is the one the security halves are proved for.
 -/
 
-namespace LeanVMTests.Protocol.GrandProductSecurity
+namespace SnarkTests.GrandProductSecurity
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Gkr LeanVM.Protocol.SumcheckRound
-  LeanVMTests.Protocol.GrandProduct CompPoly CMlPolynomialEval
+open LeanVM.Parameters Snark Snark.Gkr Snark.SumcheckRound
+  SnarkTests.GrandProduct CompPoly CMlPolynomialEval
 open scoped NNReal
 
 /-! ## The riders are tracked -/
@@ -111,4 +111,4 @@ def u : Vector E 2 := #v[c, one]
 -- The descendants' coordinates, by the combination challenges alone.
 #guard (List.range 3).map (combPartial u) = [some c, some one, none]
 
-end LeanVMTests.Protocol.GrandProductSecurity
+end SnarkTests.GrandProductSecurity

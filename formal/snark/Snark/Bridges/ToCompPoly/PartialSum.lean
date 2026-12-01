@@ -27,9 +27,9 @@ Over an arbitrary commutative ring. Candidate for CompPoly, beside `CompPoly.Mul
 Nothing here transcribes a source.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
-open CompPoly CMlPolynomialEval
+open CompPoly CMlPolynomialEval Iop
 
 @[expose] public section
 
@@ -186,4 +186,4 @@ theorem partialSum_split {m : ℕ} (g : Vector R m → R) (r : Vector R m) {j : 
     ← eval_mle_eq_eval]
 
 end
-end LeanVM.Protocol
+end Snark

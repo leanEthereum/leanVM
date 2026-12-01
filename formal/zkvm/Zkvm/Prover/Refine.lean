@@ -16,9 +16,9 @@ calls simulated, are the runs over the simulated calls.
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Iop.Prover Snark Snark.Prover
 
-open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Whir.Complete LeanVM.Protocol.KeccakHash
+open Snark.Rom LeanVM.Protocol.KeccakHash
 
 open LeanVM.Protocol.Verifier
 
@@ -26,11 +26,13 @@ open OracleComp OracleSpec
 
 @[expose] public section
 
-namespace Script
+section
+
+open Iop.Prover.Script
 
 variable {β : Type}
 
-end Script
+end
 
 section Commute
 

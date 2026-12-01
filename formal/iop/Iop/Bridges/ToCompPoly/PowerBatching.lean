@@ -39,7 +39,7 @@ additional automatic root at zero and a `J` bound.
 
 -/
 
-namespace LeanVM.Protocol
+namespace Iop
 
 open CompPoly CMlPolynomialEval
 
@@ -131,4 +131,4 @@ theorem card_false_batch_le (a v : Fin J → F) (h : ∃ j, a j ≠ v j) :
 end FiniteField
 
 end
-end LeanVM.Protocol
+end Iop

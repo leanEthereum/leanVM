@@ -28,7 +28,7 @@ weights `eqEval_prod`) and the lane's low part at the tail challenges (`fold_fin
 namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier Iop Pcs.Verifier
 
 @[expose] public section
 
@@ -124,7 +124,7 @@ theorem invW_ne {lv : OsLv} (hmu : lv.logCols < 64) (hF : ∀ t ≤ lv.logCols,
   rw [invW, invW_ofK hF t ht]
   refine ofK_ne_zero (inv_ne_zero ?_)
   rw [subspaceRoots_getD (by omega)]
-  exact LeanVM.Protocol.Whir.vanishingAt_basisVec_ne_zero (by omega)
+  exact Pcs.Whir.vanishingAt_basisVec_ne_zero (by omega)
 
 theorem range_map_pos (qs : List ℕ) :
     (List.range qs.length).map (fun k ↦ eOfNat (qs.getD k 0)) = qs.map eOfNat := by

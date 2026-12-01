@@ -41,7 +41,7 @@ namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol
-open LeanVM.Protocol.Verifier hiding gpow
+open LeanVM.Protocol.Verifier
 open LeanVM.Guest.Memory
 open LeanVM.Guest.Functions.Main (MemL RegionL)
 

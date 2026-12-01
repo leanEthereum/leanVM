@@ -31,9 +31,9 @@ public import Snark.FiatShamir.Compile.Rom.Bridge
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Compiler
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -120,6 +120,6 @@ noncomputable def cutExtractRom {X : Type} {W : X → Type} {D : Type} (σ : See
   cutExtractOn σ cut extract x (fun b ↦ c (.inl b))
     (Extraction.supportKeys fun b ↦ c (.inl b)) (fun t ↦ c (.inr t)) proof
 
-end LeanVM.Protocol.Compiler
+end Snark
 
 end

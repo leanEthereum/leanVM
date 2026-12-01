@@ -56,11 +56,13 @@ first commitment (`OnlyRoot`), and each later oracle would need its own binding 
 polynomials committed at once are packed into one stack.
 -/
 
+open Iop Iop.EndToEnd
+
 @[expose] public section
 
-namespace LeanVM.Protocol.EndToEnd.Front
+namespace Snark.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+open LeanVM.Parameters
 
 /-- The stack's multilinear extension at `z`: `Σ_x eq(z, x)·q(x)` over the cube. -/
 def stackAt {μ : ℕ} (q : Column μ) (z : List E) : E :=
@@ -69,13 +71,14 @@ def stackAt {μ : ℕ} (q : Column μ) (z : List E) : E :=
 /-- The claim of the root's OOD sample: weight `eq(z, ·)`, value `y`. -/
 def oodClaim (z : List E) (y : E) : StackClaim := (fun x ↦ eqEval z x, y)
 
-end LeanVM.Protocol.EndToEnd.Front
+end Snark.EndToEnd.Front
 
-namespace LeanVM.Protocol.Compiler
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.EndToEnd.Front (firstWordC stackAt oodClaim)
-open LeanVM.Prover (Script)
+open LeanVM.Parameters
+open Iop.EndToEnd.Front (firstWordC)
+open Snark.EndToEnd.Front (stackAt oodClaim)
+open Iop.Prover (Script)
 
 /-! ## The compiled IOP -/
 
@@ -168,6 +171,6 @@ def CompiledComplete : Prop :=
     ∀ (P : Reduction) (q : Column μ) (S : Script Unit), P.Complete C.maxClaims μ q S →
     ∀ chal : List Ev → E, (compile C P μ R).interact chal (compiledProver C P μ R q S) [] = some ()
 
-end LeanVM.Protocol.Compiler
+end Snark
 
 end

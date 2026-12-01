@@ -28,7 +28,7 @@ draws a weight per slot (`doc/leanvm/body/05-arithmetization.tex`, §5.2). Nothi
 transcribes a source.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
 @[expose] public section
 
@@ -114,4 +114,4 @@ theorem totalDegree_fingerprintFactorPoly (t : Vector R m) :
   · exact (MvPolynomial.totalDegree_rename_le some _).trans (totalDegree_fingerprintPoly t)
 
 end
-end LeanVM.Protocol
+end Snark

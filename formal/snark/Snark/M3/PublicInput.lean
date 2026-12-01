@@ -57,9 +57,9 @@ lines.
 Written from the specification.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
-open LeanVM.Parameters CompPoly OracleComp OracleSpec
+open LeanVM.Parameters CompPoly OracleComp OracleSpec Iop
 open scoped NNReal ENNReal
 
 @[expose] public section
@@ -415,4 +415,4 @@ def security : Typed.Security (phase I) (Seam.table I) (Seam.pub I) pubErrors wh
 end PublicInput
 
 end
-end LeanVM.Protocol
+end Snark

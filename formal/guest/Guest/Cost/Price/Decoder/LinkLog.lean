@@ -21,7 +21,7 @@ The discrete logarithm in the baby-step tables built once (`discreteLogWith disc
 namespace LeanVM.Ram.Price.Dec
 
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open LeanVM.Parameters LeanVM.Extraction.Fast
+open _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters LeanVM.Extraction.Fast
 open LeanVM.CostMachine (limbs)
 
 @[expose] public section

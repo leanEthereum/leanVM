@@ -21,10 +21,10 @@ public import Iop.Statement.Verifier.Knowledge
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Compiler
+namespace Iop
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.EndToEnd.Front (firstWordC)
+open LeanVM.Parameters Iop.EndToEnd
+open Iop.EndToEnd.Front (firstWordC)
 
 /-- **A list decoder** of committed words: at sizes `(μ, R)`, the stacks a word decodes to. -/
 abbrev ListDecoder : Type := (μ R : ℕ) → Word → List (Column μ)
@@ -74,6 +74,6 @@ structure PaperSound (dec : ListDecoder) : Prop where
 
 end PolyCommitment
 
-end LeanVM.Protocol.Compiler
+end Iop
 
 end

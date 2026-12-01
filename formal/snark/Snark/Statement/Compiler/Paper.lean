@@ -64,10 +64,11 @@ extractor's stack.
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Compiler
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.EndToEnd.Front (firstWordC oodError oodClaim)
+open LeanVM.Parameters Iop Iop.EndToEnd
+open Iop.EndToEnd.Front (firstWordC oodError)
+open Snark.EndToEnd.Front (oodClaim)
 
 /-! ## WHIR's extractor -/
 
@@ -147,6 +148,6 @@ def ExtractorsAgree : Prop :=
         StackClaim.Holds μ ood q → StackClaim.Holds μ ood q' → q = q') →
       compiledExtractor C P μ R (h₀ ++ l) = paperExtractor C dec μ R (h₀ ++ l)
 
-end LeanVM.Protocol.Compiler
+end Snark
 
 end

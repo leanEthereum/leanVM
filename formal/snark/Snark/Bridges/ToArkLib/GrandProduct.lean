@@ -72,9 +72,9 @@ predicates, and Thaler's line restriction. It is another protocol, whose shapes 
 This module goes when ArkLib carries a product-tree GKR with round-by-round knowledge soundness.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
-open CompPoly CMlPolynomialEval OracleComp OracleSpec
+open CompPoly CMlPolynomialEval OracleComp OracleSpec Iop
 open scoped NNReal Polynomial
 
 @[expose] public section
@@ -584,4 +584,4 @@ def gkr : Typed.Def O (X × (Fin nside → F)) Unit (Gkr.LayerStmt X F nside μ)
     (Gkr.layerSteps nside μ leaves (μ / 2) (μ % 2) (Nat.mod_add_div μ 2))
 
 end
-end LeanVM.Protocol
+end Snark

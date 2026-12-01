@@ -48,9 +48,9 @@ schedule (`LeanVM.Protocol.ToArkLib.Schedule`) reads its message whole.
 * The `K` sampler is only the building block of the `E` sampler; no challenge is drawn in `K`.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
-open LeanVM.Parameters CompPoly OracleComp
+open LeanVM.Parameters CompPoly OracleComp Iop
 
 @[expose] public section
 
@@ -98,4 +98,4 @@ theorem answer_eqWeight {n : ℕ} (q : Column n) (p : Vector E n) :
   Weight.pair_eqWeight (algebraMap K E) p q.values
 
 end
-end LeanVM.Protocol
+end Snark

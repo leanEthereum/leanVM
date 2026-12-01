@@ -41,9 +41,9 @@ domain `D_{κ,R}` (`domain κ R`, `n = 2^(κ+R)` points of `K`), lanes indexed b
   `card_tlist_le_jl`: at most `jl n a d` of them when `a² > n d` (`thm:johnson-interleaved`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Whir Polynomial Finset
+open LeanVM.Parameters Polynomial Finset
 
 @[expose] public section
 
@@ -199,4 +199,4 @@ theorem card_tlist_le_jl (dom : Fin n ↪ E) (Q : ρ → Fin n → E) (a d : ℕ
   simpa using h
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound

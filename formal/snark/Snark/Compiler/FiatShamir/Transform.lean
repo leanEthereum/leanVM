@@ -40,10 +40,10 @@ The SNARK's extractor is the cut's extractor of the contract (`extractor_eq_cutE
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Compiler
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Sound
+open LeanVM.Parameters Iop
+open Iop.EndToEnd.Sound Snark.EndToEnd.Sound
 open scoped ENNReal
 
 variable {α β : Type}
@@ -85,7 +85,7 @@ open Classical in
 /-- **Restricting the start**: a specification from no doom, its doom kept to runs whose start
 history satisfies `P`, so that where the program returns in doom the history is such a start
 followed by a whole run of the program to that value. -/
-noncomputable def _root_.LeanVM.Protocol.Compile.Spec.restrictStart {p : VerifierProgram α}
+noncomputable def _root_.Iop.Spec.restrictStart {p : VerifierProgram α}
     {Post : α → List Ev → Prop} {εmax L T : ℝ≥0∞} (S : Spec p (fun _ ↦ False) Post εmax L T)
     (P : List Ev → Prop) :
     Spec p (fun _ ↦ False)
@@ -128,7 +128,7 @@ noncomputable def _root_.LeanVM.Protocol.Compile.Spec.restrictStart {p : Verifie
     exact S.bound hl hne hm hD.1
 
 /-- The restricted doom is the doom from a start satisfying `P`. -/
-theorem _root_.LeanVM.Protocol.Compile.Spec.restrictStart_D {p : VerifierProgram α}
+theorem _root_.Iop.Spec.restrictStart_D {p : VerifierProgram α}
     {Post : α → List Ev → Prop} {εmax L T : ℝ≥0∞} (S : Spec p (fun _ ↦ False) Post εmax L T)
     (P : List Ev → Prop) (h₀ l : List Ev) :
     (S.restrictStart P).D h₀ l ↔ S.D h₀ l ∧ P h₀ := Iff.rfl
@@ -397,6 +397,6 @@ theorem SnarkPiop.extractor_eq_cutExtractor (S : SnarkPiop) {C : PolyCommitment}
     S.extractor K = cutExtractor S.seeding (S.cutContract K hC hK hε hS).cut
       (S.cutContract K hC hK hε hS).extract := rfl
 
-end LeanVM.Protocol.Compiler
+end Snark
 
 end

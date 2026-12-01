@@ -16,11 +16,11 @@ public import Iop.Statement.Interface.PaperSound
 `PolyCommitment.paperSound_of_sound`: where the opening draws a challenge before it accepts (`sampleChallenge_after_ret` reads the challenge off a run) and grinds at most `64` bits, the opening's knowledge contract, for every candidate bad, is round-by-round soundness for the proximity claim (`rbrSound_of_spec`).
 -/
 
-namespace LeanVM.Protocol.Compiler
+namespace Iop
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open VerifierProgram
-open LeanVM.Protocol.EndToEnd.Sound (after_ret_eq)
+open LeanVM.Parameters
+open Iop.VerifierProgram
+open Iop.EndToEnd.Sound (after_ret_eq)
 
 @[expose] public section
 
@@ -57,4 +57,4 @@ theorem PolyCommitment.paperSound_of_sound {C : PolyCommitment} (hC : C.Sound) {
       (fun _ _ ⟨_, _, _, _, _, _, _, hb⟩ ↦ hb trivial) (hg hadm claims)
 
 end
-end LeanVM.Protocol.Compiler
+end Iop

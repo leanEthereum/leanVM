@@ -18,7 +18,7 @@ on its neighbours, a certified sorted order; then the axioms of the main lemmas.
 namespace LeanVMTests.Guest.Value
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Guest.Value
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Guest.Value
 
 /-! ## Bits -/
 
@@ -308,7 +308,7 @@ with a mutation the guest's constraint rejects: a wrong hinted limb, an overlapp
 namespace LeanVMTests.Guest.Value
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Guest.Value
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Guest.Value
 
 /-! ## The tower -/
 

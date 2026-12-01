@@ -21,7 +21,7 @@ namespace LeanVM.Ram.Price.Ext
 set_option exponentiation.threshold 2048
 
 open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Auto.LeanVM.Extraction.AgreementSet.Direct
-open LeanVM.Extraction.AgreementSet.Direct LeanVM.Protocol LeanVM.Semantics LeanVM.Parameters Common
+open LeanVM.Extraction.AgreementSet.Direct _root_.LeanVM.Protocol LeanVM.Ram.Auto.LeanVM.Protocol LeanVM.Semantics _root_.LeanVM.Parameters LeanVM.Ram.Auto.LeanVM.Parameters Common
 
 @[expose] public section
 

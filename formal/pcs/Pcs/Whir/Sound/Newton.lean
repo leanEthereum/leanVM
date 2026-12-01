@@ -24,7 +24,7 @@ coefficient and the one before less the last times the sum of the nodes before t
 otherwise the error's node is `x_{d+2} + a_{d+1}/a_{d+2}`.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound.Newton
+namespace Pcs.Whir.Sound.Newton
 
 open Polynomial Finset
 
@@ -452,4 +452,4 @@ theorem decode1_eq [DecidableEq F] {d : ℕ} {pts : List (F × F)} (hl : pts.len
 
 end
 
-end LeanVM.Protocol.Whir.Sound.Newton
+end Pcs.Whir.Sound.Newton

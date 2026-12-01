@@ -37,7 +37,7 @@ uses them in `thm:mca-affine` and `lem:fold-list`. Fix a field `F`, a domain `do
 `d` agree on at most `d` coordinates.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+namespace Pcs.Whir.AffineCombiner
 
 open Finset Polynomial
 
@@ -198,4 +198,4 @@ theorem card_pairList_le_jl (f g : ρ → ι → F) (A d : ℕ) (hgap : Fintype.
 end Lists
 
 end
-end LeanVM.Protocol.Whir.AffineCombiner
+end Pcs.Whir.AffineCombiner

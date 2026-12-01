@@ -46,12 +46,14 @@ over the free coordinates, the first challenge binding the highest one.
 * `follows_tablePhase`: the honest prover follows `tablePhase`, every claim it returns true.
 -/
 
+open Iop Iop.EndToEnd Snark Snark.EndToEnd Snark.EndToEnd.Complete
+
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Prover (Script)
+open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop.Whir.Complete
 open Finset
 
 @[expose] public section

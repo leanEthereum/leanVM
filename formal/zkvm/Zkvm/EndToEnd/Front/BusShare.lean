@@ -41,7 +41,7 @@ returns.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Iop.EndToEnd Snark Snark.EndToEnd.Front
 open CompPoly CMlPolynomialEval OracleComp OracleSpec
 open scoped NNReal ENNReal
 
@@ -57,7 +57,7 @@ variable {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop} {Post : �
 open Classical in
 /-- **The frame rule**: a property `Q` of the history before `p`, kept by every later event,
 holds wherever `p` returns. -/
-noncomputable def _root_.LeanVM.Protocol.Compile.Spec.frame (S : Spec p Pre Post εmax L T)
+noncomputable def _root_.Iop.Spec.frame (S : Spec p Pre Post εmax L T)
     (Q : List Ev → Prop) (hQ : ∀ h l, Q h → Q (h ++ l)) :
     Spec p (fun h ↦ Q h ∧ Pre h) (fun a h ↦ Q h ∧ Post a h) εmax L T where
   D h₀ l := Q h₀ ∧ S.D h₀ l

@@ -51,7 +51,7 @@ section
 
 * `rounds_sound`, `batch_sound`, `children_sound`, `runProof_batchAny`, `batch_rom`,
   `batch_rom_bits`, and in the random-permutation model `batch_rpm`, `batch_rpm_bits` and the
-  transfer they use, `LeanVM.Rpm.detRun_le_rom`, rest on Lean's three standard axioms.
+  transfer they use, `Snark.Rpm.detRun_le_rom`, rest on Lean's three standard axioms.
 * The random-oracle theorem's seeding is the batching's seed (`FiatShamirState::from_label`), and
   has no hash answer carried by a later hash step (so `failBound` is `5N / 2^256`).
 * The count is absorbed as `g^n` and three zeros, a whole rate.
@@ -65,7 +65,7 @@ section
 namespace LeanVMTests.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.Batch
 
 /-- info: 'LeanVM.Guest.Batch.rounds_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -100,9 +100,9 @@ open LeanVM.Guest.Batch
 #guard_msgs in
 #print axioms LeanVM.Guest.Batch.batch_rpm_bits
 
-/-- info: 'LeanVM.Rpm.detRun_le_rom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Snark.Rpm.detRun_le_rom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Rpm.detRun_le_rom
+#print axioms Snark.Rpm.detRun_le_rom
 
 /-- The seeding, deployed, is `batchSeed`; no hash answer is carried by a later step. -/
 example : Id.run (batchSeedOf.run keccak256 keccakF1600) = LeanVM.Guest.Batch.batchSeed ∧
@@ -110,7 +110,7 @@ example : Id.run (batchSeedOf.run keccak256 keccakF1600) = LeanVM.Guest.Batch.ba
   ⟨batchSeedOf_run, rfl⟩
 
 /-- The count is a whole rate: `g^n`, then three zeros. -/
-example (n : ℕ) : childCountCells n = [Verifier.gpow n, 0, 0, 0] ∧ (childCountCells n).length = rateScalars :=
+example (n : ℕ) : childCountCells n = [Iop.gpow n, 0, 0, 0] ∧ (childCountCells n).length = rateScalars :=
   ⟨rfl, rfl⟩
 
 /-- Without rounds, a false first claim leaves no bad round: the final check is what fails. -/
@@ -1363,7 +1363,7 @@ end Sponge
 namespace SpWots
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions.Sig
-open LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Verifier Iop
 
 example (rd : Reader) : ¬ MeaningSpWots rd [] [] := by
   rintro ⟨_, _, _, _, _, h, -⟩

@@ -39,9 +39,9 @@ Every round of a level is analysed at the level's one degree `d`.
   most `N` pairs after which `TViol` fails for the fold with `pullT B` (`foldEsc`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Whir Polynomial Finset
+open LeanVM.Parameters Polynomial Finset Iop
 
 @[expose] public section
 
@@ -210,4 +210,4 @@ theorem card_foldEsc_le {N : ℕ} (hB : FoldRoundBound dom d A N)
   rw [← tclaim_head κ Φ hΦ, hc, foldClaim_eq]
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound

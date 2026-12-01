@@ -26,9 +26,11 @@ Keccak-256 (`keccak256With_keccakF1600`), the forms with Keccak-256 and Keccak-f
 definitions.
 -/
 
+open Iop Iop.Prover LeanVM.Protocol LeanVM.Protocol.Compile
+
 @[expose] public section
 
-namespace LeanVM.Protocol
+namespace Snark
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
@@ -54,7 +56,7 @@ theorem keccak256With_default (data : List UInt8) :
   rw [h]
   rfl
 
-namespace Compile
+section
 
 section Run
 
@@ -105,9 +107,9 @@ theorem runProof_eq_withHash (P : VerifierProgram Bool) (seed : KeccakState) (π
 
 end Run
 
-end Compile
+end
 
-namespace Verifier
+section
 
 open Compile
 
@@ -117,14 +119,14 @@ variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
 
 end Hash
 
-end Verifier
+end
 
-end LeanVM.Protocol
+end Snark
 
-namespace LeanVM
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier
 
 namespace Prover
 
@@ -171,6 +173,6 @@ theorem runScript_eq_withHash {m : Type → Type} [Monad m] (F : KeccakState →
 
 end Prover
 
-end LeanVM
+end Snark
 
 end

@@ -25,6 +25,8 @@ import Common.Keccak
 public import Common.Lanes
 
 -- LeanVM/Protocol/Rpm/Coins.lean
+open LeanVM LeanVM.Rpm
+
 section
 
 @[expose] public section
@@ -51,7 +53,7 @@ the best continuation at each answer. Two instances:
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace LeanVM.Rpm
+namespace Snark.Rpm
 
 open LeanVM.Semantics LeanVM.Protocol.Compile
 
@@ -254,7 +256,7 @@ theorem rpmRun_le_det {α β : Type} {B : OracleComp (unifSpec + Common.permutat
   refine ⟨A, hA, hle.trans (le_of_eq ?_)⟩
   rw [detRun_eq_map, prEvent_map]
 
-end LeanVM.Rpm
+end Snark.Rpm
 
 end
 
@@ -281,7 +283,7 @@ section
 * `cmap`: a cache of the byte oracles read on lanes.
 -/
 
-namespace LeanVM.Rpm
+namespace Snark.Rpm
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
@@ -347,7 +349,7 @@ def cmap (c : HFS.QueryCache) :
     | .inl m => (c (.inl m)).map Digest256.ofRpm
     | .inr s => (c (.inr (KState.toRpm s))).map KState.ofRpm
 
-end LeanVM.Rpm
+end Snark.Rpm
 
 end
 

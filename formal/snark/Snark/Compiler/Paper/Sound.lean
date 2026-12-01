@@ -38,10 +38,10 @@ extractor is constant along a round past the answer (`rootOod` returns right aft
 `rootOod_ret`).
 -/
 
-namespace LeanVM.Protocol.Compiler
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Sound VerifierProgram
+open LeanVM.Parameters Iop Iop.EndToEnd
+open Iop.EndToEnd.Front Snark.EndToEnd.Front Iop.EndToEnd.Sound Snark.EndToEnd.Sound Iop.VerifierProgram
 open scoped ENNReal
 
 @[expose] public section
@@ -633,4 +633,4 @@ theorem extractorsAgree_holds : ExtractorsAgree := by
     fun q' hq' hh' ↦ huniq _ (hfw _ _ _ _) q' hq' q hqc hh' (not_not.1 hqh)).symm
 
 end
-end LeanVM.Protocol.Compiler
+end Snark

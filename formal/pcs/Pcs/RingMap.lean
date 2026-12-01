@@ -48,7 +48,7 @@ with `z_p = x^(2^(64 - 8p))`. The definitions below transcribe the Rust function
 Point coordinates are `Fin μ → E`, a cube point `bitV u` for `u : Fin μ → Bool`.
 -/
 
-namespace LeanVM.Protocol.Ring
+namespace Pcs.Ring
 
 open LeanVM.Parameters Finset
 open scoped ENNReal
@@ -427,4 +427,4 @@ theorem ringTarget_bad_ratio_le {s z : Fin 64 → E} (h : s ≠ z) :
   rw [← ringTarget_sub, fg.2, sub_self]
 
 end
-end LeanVM.Protocol.Ring
+end Pcs.Ring

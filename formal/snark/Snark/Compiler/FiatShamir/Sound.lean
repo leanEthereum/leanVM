@@ -24,7 +24,7 @@ extractor on the adversary's transcript, adds `(Q + V·2^30)²/2^508`
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Compiler
+namespace Snark
 
 /-- **The Fiat-Shamir SNARK of a polynomial IOP is knowledge sound**: `GenericKnowledgeSound`. -/
 theorem genericKnowledgeSound_holds : GenericKnowledgeSound := by
@@ -34,6 +34,6 @@ theorem genericKnowledgeSound_holds : GenericKnowledgeSound := by
     (S.cutContract K hC hK hε hS).extract hres (fsRomError ε δ n) fun B Q hB ↦
       (S.argument C).romKnowledgeSound (S.cutContract K hC hK hε hS) hres B Q hB
 
-end LeanVM.Protocol.Compiler
+end Snark
 
 end

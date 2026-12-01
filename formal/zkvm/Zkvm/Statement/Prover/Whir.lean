@@ -18,7 +18,7 @@ of the stack and the ring claim's `Φ` of the equality kernel on `q_keccak`'s bl
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol.Verifier Iop Pcs.Verifier LeanVM.Protocol.Compile Iop.Prover Pcs.Prover
 
 /-! ## The claims -/
 
@@ -43,7 +43,7 @@ def ClaimDesc.denote : ClaimDesc → StackClaim
   | .ood z value => (fun x ↦ eqEval z x, value)
 
 /-- The ring-switching claim of ring switching's result. -/
-def RingOut.claim (r : RingOut) (layout : Layout) : ClaimDesc :=
+def _root_.Pcs.Prover.RingOut.claim (r : RingOut) (layout : Layout) : ClaimDesc :=
   .ring layout r.target r.point r.f r.g
 
 /-- The block of `2^v` positions a placement at `index` selects on a cube of `2^μ` positions: its

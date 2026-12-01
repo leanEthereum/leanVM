@@ -14,7 +14,7 @@ public import Guest.Facts.BytecodeShape
 namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
+open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.Node
 
 @[expose] public section
 
@@ -95,7 +95,7 @@ noncomputable def batchingAfterChildren (deferredClaimCheck : BytecodeClaim → 
   return true
 
 /-- The count's cells: the generator's power, padded to a whole rate. -/
-def childCountCells (childCount : ℕ) : List E := padToRate [Verifier.gpow childCount]
+def childCountCells (childCount : ℕ) : List E := padToRate [Iop.gpow childCount]
 
 /-- A child's cells: its words, padded to a whole rate. -/
 def childCells (child : ChildClaims) : List E := padToRate child.words

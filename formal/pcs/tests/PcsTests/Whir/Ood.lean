@@ -20,9 +20,9 @@ section
 distinctness hypotheses carry the bounds.
 -/
 
-namespace LeanVMTests.Protocol.Whir
+namespace PcsTests.Whir
 
-open LeanVM.Protocol.Whir Finset
+open Pcs.Whir Finset
 
 private instance : Fact (Nat.Prime 5) := ⟨Nat.prime_five⟩
 
@@ -71,7 +71,7 @@ example (bad : Fin 2 → ZMod 5 → Prop) [∀ U, DecidablePred (bad U)]
     (univ.filter fun s ↦ ∃ U ∈ (univ : Finset (Fin 2)), bad U s).card ≤ 2 := by
   simpa using card_filter_exists_le univ bad h
 
-end LeanVMTests.Protocol.Whir
+end PcsTests.Whir
 
 end
 
@@ -90,9 +90,9 @@ agreeing at one point, so `eq_of_mem_code_of_agreeOn` fails with `k - 1 = 1` agr
 place of `k = 2`.
 -/
 
-namespace LeanVMTests.Protocol.Whir
+namespace PcsTests.Whir
 
-open LeanVM.Protocol.Whir Polynomial
+open Pcs.Whir Polynomial
 
 private instance : Fact (Nat.Prime 5) := ⟨Nat.prime_five⟩
 
@@ -149,7 +149,7 @@ example : ¬ ∀ u ∈ ReedSolomon.code dom3 2, ∀ v ∈ ReedSolomon.code dom3 
   revert this
   decide
 
-end LeanVMTests.Protocol.Whir
+end PcsTests.Whir
 
 end
 
@@ -168,9 +168,9 @@ section
   of the whole of `Fin 4` each have `(√(1/4) + 1/4) · 4 = 3` points, and `5 > 4`.
 -/
 
-namespace LeanVMTests.Protocol.Whir
+namespace PcsTests.Whir
 
-open LeanVM.Protocol.Whir Finset ReedSolomon.HiddenDerivative
+open Pcs.Whir Finset ReedSolomon.HiddenDerivative
 
 private instance : Fact (Nat.Prime 5) := ⟨Nat.prime_five⟩
 
@@ -216,7 +216,7 @@ example : ¬ ∀ (L : Finset (Fin 5)) (T : Fin 5 → Finset (Fin 4)),
   rw [sqrt_quarter] at this
   norm_num at this
 
-end LeanVMTests.Protocol.Whir
+end PcsTests.Whir
 
 end
 
@@ -235,9 +235,9 @@ A three-table list collides at at most `C(3, 2) · 10 = 30` of the `25` points.
 hypothesis of `card_evalMle_eq_le` is load-bearing.
 -/
 
-namespace LeanVMTests.Protocol.Whir
+namespace PcsTests.Whir
 
-open LeanVM.Protocol.Whir Finset CompPoly CMlPolynomialEval
+open Iop.Whir Finset CompPoly CMlPolynomialEval
 
 private instance : Fact (Nat.Prime 5) := ⟨Nat.prime_five⟩
 
@@ -278,6 +278,6 @@ example : ¬ ∀ g g' : CMlPolynomialEval (ZMod 5) 2,
   rw [hall, Finset.card_univ, card_vector_eq_pow, ZMod.card] at h1
   norm_num at h1
 
-end LeanVMTests.Protocol.Whir
+end PcsTests.Whir
 
 end

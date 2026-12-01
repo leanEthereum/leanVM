@@ -27,7 +27,7 @@ branches on a permutation answer except through the challenges the verifier's pr
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Iop.Prover Pcs.Prover Snark.Prover
 open LeanVM.Protocol.Verifier
 
 /-- **The honest prover of the commitment's out-of-domain sample** (`readOod`): a grind, the point

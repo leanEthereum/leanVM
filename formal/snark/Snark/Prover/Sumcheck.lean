@@ -22,10 +22,10 @@ import Mathlib.Algebra.Polynomial.BigOperators
   polynomials of degree at most `d < |E|` that agree everywhere are equal).
 -/
 
-namespace LeanVM.Prover
+namespace Snark.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Polynomial
-open LeanVM.Protocol.EndToEnd.Complete (coeffsOf PolyLE hSumcheck polyEval_eq_sum)
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop Polynomial Iop.Prover
+open Snark.EndToEnd.Complete (coeffsOf PolyLE hSumcheck polyEval_eq_sum)
 
 @[expose] public section
 
@@ -78,8 +78,8 @@ theorem coeffsOf_eq {d : ℕ} {l : List E} (hl : l.length = d + 1) (hd : d < 2 ^
 
 /-- The statement's wire form is the specification's. -/
 theorem wire_eq (mode : Option E) (c : List E) :
-    wire mode c = LeanVM.Protocol.EndToEnd.Complete.wire mode c := by
+    wire mode c = Snark.EndToEnd.Complete.wire mode c := by
   cases mode <;> rfl
 
 end
-end LeanVM.Prover
+end Snark.Prover

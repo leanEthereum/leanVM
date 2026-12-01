@@ -26,9 +26,11 @@ The bound holds for the verifier over any permutation in any monad whose support
 (`extractorInput_length_le`), so in the experiment (`extractorInput_length_le_of_mem_support`).
 -/
 
+open Snark
+
 namespace LeanVM.Ram
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
 open LeanVM.Protocol.Verifier
 open LeanVM.CostMachine (Encode encode)
 
@@ -69,7 +71,7 @@ theorem run_consumes {α : Type} {height : ℕ} :
     ∀ (p : VerifierProgram α) (s : VerifierProgramState) (n w : ℕ) {Q : α → Prop}
       {R : α → List (ℕ × ℕ) → ℕ → Prop} {a : α} {s' : VerifierProgramState},
       VerifierProgram.Costs height p n Q → Wire.Wired p (rootShapes s.roots) w R →
-      some (a, s') ∈ support (Compile.run π p s) →
+      some (a, s') ∈ support (Iop.run π p s) →
       s.stream.length ≤ n + s'.stream.length ∧
         ∃ os, s.openings = os ++ s'.openings ∧ os.length ≤ w ∧
           ∀ ph ∈ os, PhaseSmall ph := by
@@ -77,17 +79,17 @@ theorem run_consumes {α : Type} {height : ℕ} :
   induction p with
   | ret b =>
     intro s n w Q R a s' _ _ h
-    rw [Compile.run, mem_support_pure_iff] at h
+    rw [Iop.run, mem_support_pure_iff] at h
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     exact ⟨by omega, [], by simp, by simp, by simp⟩
   | fail =>
     intro s n w Q R a s' _ _ h
-    rw [Compile.run, mem_support_pure_iff] at h
+    rw [Iop.run, mem_support_pure_iff] at h
     cases h
   | read k ih =>
     intro s n w Q R a s' hc hw h
-    rw [Compile.run] at h
+    rw [Iop.run] at h
     split at h
     · next x xs hst _ =>
       rw [mem_support_bind_iff] at h
@@ -102,7 +104,7 @@ theorem run_consumes {α : Type} {height : ℕ} :
       cases h
   | sample k ih =>
     intro s n w Q R a s' hc hw h
-    rw [Compile.run, mem_support_bind_iff] at h
+    rw [Iop.run, mem_support_bind_iff] at h
     obtain ⟨⟨c, _⟩, -, h⟩ := h
     dsimp only at h
     obtain ⟨h1, h2⟩ := ih c _ (n - 4) w (hc.2 c) (by exact hw c) h
@@ -110,7 +112,7 @@ theorem run_consumes {α : Type} {height : ℕ} :
     exact ⟨by have := hc.1; omega, h2⟩
   | grind bits k ih =>
     intro s n w Q R a s' hc hw h
-    rw [Compile.run] at h
+    rw [Iop.run] at h
     split at h
     · next x xs hst _ =>
       rw [mem_support_bind_iff] at h
@@ -129,7 +131,7 @@ theorem run_consumes {α : Type} {height : ℕ} :
       cases h
   | commit ht wd k ih =>
     intro s n w Q R a s' hc hw h
-    rw [Compile.run] at h
+    rw [Iop.run] at h
     split at h
     · next x0 x1 xs hst _ =>
       rw [mem_support_bind_iff] at h
@@ -147,7 +149,7 @@ theorem run_consumes {α : Type} {height : ℕ} :
       cases h
   | query i ps k ih =>
     intro s n w Q R a s' hc hw h
-    rw [Compile.run] at h
+    rw [Iop.run] at h
     split at h
     · next root ht wd phase rest hri hso =>
       rw [mem_support_bind_iff] at h
@@ -193,7 +195,7 @@ theorem run_consumes {α : Type} {height : ℕ} :
 theorem consumed_of_runProof {P : VerifierProgram Bool} {seed : KeccakState} {proof : Proof}
     (h : true ∈ support (runProof π P seed proof)) :
     ∃ s', some (true, s') ∈
-        support (Compile.run π P ⟨⟨seed, [], none⟩, proof.stream, proof.openings, []⟩) ∧
+        support (Iop.run π P ⟨⟨seed, [], none⟩, proof.stream, proof.openings, []⟩) ∧
       s'.stream = [] ∧ s'.openings = [] := by
   unfold runProof at h
   rw [mem_support_bind_iff] at h

@@ -40,9 +40,11 @@ The multiaffine weights (`isMultiaffine_eqEval_any`, `isMultiaffine_of_multiline
 with leanVM's soundness assembly.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+open Iop Iop.EndToEnd Iop.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Front
+namespace Snark.EndToEnd.Sound
+
+open LeanVM.Parameters
 open scoped ENNReal
 
 @[expose] public section
@@ -112,12 +114,12 @@ theorem ret_prefix_unique {α : Type} {p : VerifierProgram α} {l l' hist : List
     rw [ht, List.append_nil]
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
+end Snark.EndToEnd.Sound
 
-namespace LeanVM.Protocol.Compiler
+namespace Snark
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Sound
+open LeanVM.Parameters
+open Iop.EndToEnd.Front Snark.EndToEnd.Front
 open scoped ENNReal
 
 @[expose] public section
@@ -127,7 +129,7 @@ variable {α β : Type}
 /-! ## Scalar-only programs -/
 
 /-- The program after a history of a scalar-only program is scalar-only. -/
-theorem ScalarOnly.after {p q : VerifierProgram α} (hp : ScalarOnly p) :
+theorem _root_.Iop.ScalarOnly.after {p q : VerifierProgram α} (hp : ScalarOnly p) :
     ∀ {l : List Ev}, p.after l = some q → ScalarOnly q := by
   intro l
   induction l generalizing p with
@@ -150,7 +152,7 @@ theorem ScalarOnly.after {p q : VerifierProgram α} (hp : ScalarOnly p) :
       · cases h
 
 /-- **A scalar-only program commits nothing** along a run. -/
-theorem ScalarOnly.reach_commits {p : VerifierProgram α} (hp : ScalarOnly p) {h₀ l : List Ev}
+theorem _root_.Iop.ScalarOnly.reach_commits {p : VerifierProgram α} (hp : ScalarOnly p) {h₀ l : List Ev}
     (hl : p.Reach h₀ l) : commits l = [] := by
   induction hl with
   | nil => rfl
@@ -161,7 +163,7 @@ theorem ScalarOnly.reach_commits {p : VerifierProgram α} (hp : ScalarOnly p) {h
   | query _ ha _ _ => cases hp.after ha
 
 /-- A scalar-only program keeps any property of the commitments. -/
-theorem ScalarOnly.keep {p : VerifierProgram α} (hp : ScalarOnly p)
+theorem _root_.Iop.ScalarOnly.keep {p : VerifierProgram α} (hp : ScalarOnly p)
     (J : List (ℕ × ℕ × Word) → Prop) :
     ∀ h₀ l, p.Reach h₀ l → J (commits h₀) → J (commits (h₀ ++ l)) := by
   intro h₀ l hl hJ
@@ -173,7 +175,7 @@ open Classical in
 /-- **Anchoring at the root**: a specification from no doom, its doom kept to runs from the empty
 history past their start, so that where the program returns in doom the history is a whole run
 of it to that value. -/
-noncomputable def _root_.LeanVM.Protocol.Compile.Spec.anchor {p : VerifierProgram α}
+noncomputable def _root_.Iop.Spec.anchor {p : VerifierProgram α}
     {Post : α → List Ev → Prop} {εmax L T : ℝ≥0∞} (S : Spec p (fun _ ↦ False) Post εmax L T) :
     Spec p (fun _ ↦ False) (fun a h ↦ Post a h ∧ p.after h = some (.ret a)) εmax L T where
   D h₀ l := S.D h₀ l ∧ h₀ = [] ∧ l ≠ []
@@ -225,7 +227,7 @@ noncomputable def _root_.LeanVM.Protocol.Compile.Spec.anchor {p : VerifierProgra
     exact S.bound hl hne hm hD.1
 
 /-- The anchored doom is the doom past the start of a run from the empty history. -/
-theorem _root_.LeanVM.Protocol.Compile.Spec.anchor_D {p : VerifierProgram α}
+theorem _root_.Iop.Spec.anchor_D {p : VerifierProgram α}
     {Post : α → List Ev → Prop} {εmax L T : ℝ≥0∞}
     (S : Spec p (fun _ ↦ False) Post εmax L T) (h₀ l : List Ev) :
     S.anchor.D h₀ l ↔ S.D h₀ l ∧ h₀ = [] ∧ l ≠ [] := Iff.rfl
@@ -233,7 +235,7 @@ theorem _root_.LeanVM.Protocol.Compile.Spec.anchor_D {p : VerifierProgram α}
 /-! ## The root -/
 
 /-- The root alone has a word. -/
-theorem OnlyRoot.firstWord {ht w : ℕ} {cs : List (ℕ × ℕ × Word)} (h : OnlyRoot ht w cs) :
+theorem _root_.Iop.OnlyRoot.firstWord {ht w : ℕ} {cs : List (ℕ × ℕ × Word)} (h : OnlyRoot ht w cs) :
     ∃ W, firstWordC cs = some W := by
   obtain ⟨-, W, hW, -⟩ := h
   exact ⟨W, by rw [firstWordC, List.head?_eq_getElem?, hW]; rfl⟩
@@ -251,27 +253,29 @@ theorem onlyRoot_readCommitment {ht w : ℕ} {e : Ev}
     exact ⟨rfl, W, rfl, hw _ _ _ rfl⟩
   | _ => simp [VerifierProgram.readCommitment, VerifierProgram.after] at ha
 
-namespace PolyCommitment
+section
+
+open Iop.PolyCommitment
 
 variable {C : PolyCommitment}
 
 /-- **The root with any postcondition**: from no doom, the doom after the root is `Post ()`,
 created by the commitment. The boundary after the root carries the follower's lead `T`. -/
-noncomputable def rootSpec (hC : C.Sound) {μ R : ℕ} (hadm : C.Admissible μ R)
+noncomputable def _root_.Iop.PolyCommitment.rootSpec (hC : C.Sound) {μ R : ℕ} (hadm : C.Admissible μ R)
     (Post : Unit → List Ev → Prop) {εmax T : ℝ≥0∞} (hT : T ≤ εmax) :
     Spec (C.commit μ R) (fun _ ↦ False) Post εmax 0 T :=
   Spec.congr (hC.commit_eq hadm).symm (Spec.commitP _ _ (fun _ _ h _ ↦ h.elim) hT)
 
 /-- The doom of the root, right after it: the postcondition. -/
-theorem rootSpec_D (hC : C.Sound) {μ R : ℕ} (hadm : C.Admissible μ R)
+theorem _root_.Iop.PolyCommitment.rootSpec_D (hC : C.Sound) {μ R : ℕ} (hadm : C.Admissible μ R)
     (Post : Unit → List Ev → Prop) {εmax T : ℝ≥0∞} (hT : T ≤ εmax) (h₀ : List Ev) (e : Ev) :
     (rootSpec hC hadm Post hT).D h₀ [e] ↔ Post () (h₀ ++ [e]) := by
   rw [rootSpec, Spec.congr_D]
   exact Iff.rfl
 
-end PolyCommitment
+end
 
-open PolyCommitment
+open Iop.PolyCommitment
 
 /-! ## The opening's start -/
 
@@ -378,7 +382,7 @@ noncomputable def afterOodSpec (ood : StackClaim) :
           · rcases List.mem_append.1 hc' with hc' | hc'
             · exact hma c hc'
             · rw [List.mem_singleton.1 hc', hc.1]
-              exact isMultiaffine_eqEval_any _ μ
+              exact EndToEnd.Sound.isMultiaffine_eqEval_any _ μ
           · obtain rfl : W' = i.1 := Option.some.inj (hW'.symm.trans hW)
             rw [hc.1]
             refine exists_violated_of_ood (hc.2.mono Set.inter_subset_left) cs
@@ -478,7 +482,7 @@ theorem compiledKnowledgeSound_holds : CompiledKnowledgeSound := by
     generalize hex.choose = s at he hs' ⊢
     obtain ⟨cs', h₀', l'⟩ := s
     dsimp only at he hs' ⊢
-    obtain rfl : h₀' = h₀ := ret_prefix_unique ⟨_, he.symm⟩ ⟨l, rfl⟩ hs' hh
+    obtain rfl : h₀' = h₀ := EndToEnd.Sound.ret_prefix_unique ⟨_, he.symm⟩ ⟨l, rfl⟩ hs' hh
     obtain rfl : l' = l := (List.append_cancel_left he).symm
     rw [hh, Option.some.injEq, VerifierProgram.ret.injEq] at hs'
     subst hs'
@@ -490,4 +494,4 @@ theorem compiledKnowledgeSound_holds : CompiledKnowledgeSound := by
       List.cons_ne_nil _ _⟩
 
 end
-end LeanVM.Protocol.Compiler
+end Snark

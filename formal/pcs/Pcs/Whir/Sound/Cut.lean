@@ -31,10 +31,9 @@ only up to the final polynomial.
   (leanVM's soundness proof relates its runs to the ghost opening's).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
-  LeanVM.Protocol.EndToEnd.Sound VerifierProgram
+open LeanVM.Parameters Pcs.Parameters Iop Pcs.Verifier Iop.VerifierProgram
 
 @[expose] public section
 
@@ -130,4 +129,4 @@ def verifyStackedOpeningCut (stackLog logInvRate : ℕ) (claims : List StackClai
     verifyWhirCut stackLog logInvRate (dot (powers c claims.length) (claims.map (·.2)))
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Pcs.Whir.Sound

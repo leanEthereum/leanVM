@@ -4,6 +4,8 @@ public import Snark.M3.Instance
 import Iop.ToMathlib.Finset
 
 -- LeanVM/Protocol/Spine/KeccakZero.lean
+open Iop
+
 section
 
 /-!
@@ -31,7 +33,7 @@ Written from the specification (the Keccak reduction's first claim, `verify_kecc
 `crates/verifier/src/keccak.rs` at leanVM `40f877dc`); nothing here transcribes Rust.
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
 open LeanVM.Parameters LeanVM.Semantics
 
@@ -162,7 +164,6 @@ theorem card_forall_zeroOnHi_cons_le {ι : Type} (δ : ι → ℕ → E) {n : �
 
 end KeccakZero
 
-open KeccakZero
 
 /-! ## The Keccak region along a point -/
 
@@ -180,12 +181,12 @@ def delta (c : Column (r.logSteps + 6)) (l : Fin 25) (x : ℕ) : E :=
 /-- The Keccak predicate along the bound coordinates `acc` (high first): every lane's difference
 passes the zero test. -/
 def HoldsOn (c : Column (r.logSteps + 6)) (acc : List E) : Prop :=
-  ∀ l : Fin 25, ZeroOnHi (r.delta c l) acc r.logSteps
+  ∀ l : Fin 25, KeccakZero.ZeroOnHi (r.delta c l) acc r.logSteps
 
 /-- With nothing bound, the Keccak predicate along a point is the Keccak predicate. -/
 theorem holdsOn_nil (c : Column (r.logSteps + 6)) : r.HoldsOn c [] ↔ r.Holds c := by
   unfold HoldsOn Holds
-  simp only [zeroOnHi_nil, delta]
+  simp only [KeccakZero.zeroOnHi_nil, delta]
   constructor
   · intro h x
     have hl : ∀ l : Fin 25, r.word c (25 + l) x = stateLanes (keccakSegment 0 (r.state c 0 x)) l :=
@@ -207,7 +208,7 @@ theorem holdsOn_nil (c : Column (r.logSteps + 6)) : r.HoldsOn c [] ↔ r.Holds c
 /-- The Keccak predicate passes the test at every point. -/
 theorem holdsOn_of_holds {c : Column (r.logSteps + 6)} (h : r.Holds c) (acc : List E)
     (hacc : acc.length ≤ r.logSteps) : r.HoldsOn c acc := fun l ↦
-  zeroOnHi_of_zero _ (((r.holdsOn_nil c).mpr h) l |> (zeroOnHi_nil _ _).mp) acc hacc
+  KeccakZero.zeroOnHi_of_zero _ (((r.holdsOn_nil c).mpr h) l |> (KeccakZero.zeroOnHi_nil _ _).mp) acc hacc
 
 end KeccakRegion
 
@@ -274,7 +275,7 @@ theorem card_auxStage_push_le (q : Column I.μ) {ch : List E} (hch : ch.length <
 end M3Instance
 
 end
-end LeanVM.Protocol
+end Snark
 
 end
 
@@ -326,7 +327,7 @@ Seams carry no challenge; the escape "violated on the cube, zero at `ζ`" is cha
 phase, where `ζ` is drawn (§5.5).
 -/
 
-namespace LeanVM.Protocol
+namespace Snark
 
 open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval
 
@@ -470,6 +471,6 @@ def done := of I fun (_ : Unit) _ ↦ True
 end Seam
 
 end
-end LeanVM.Protocol
+end Snark
 
 end

@@ -15,7 +15,7 @@ factors is multiaffine (`isMultiaffine_prod`), so the equality weight `eqEval z`
 (`isMultiaffine_eqEval`).
 -/
 
-namespace LeanVM.Protocol.IsMultiaffine
+namespace Iop.IsMultiaffine
 
 open LeanVM.Parameters
 
@@ -68,11 +68,11 @@ theorem sum {ι : Type*} (s : Finset ι) (Φs : ι → List E → E)
     exact (h a (Finset.mem_insert_self a s)).add (ih fun i hi ↦ h i (Finset.mem_insert_of_mem hi))
 
 end
-end LeanVM.Protocol.IsMultiaffine
+end Iop.IsMultiaffine
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace Iop.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Finset
+open LeanVM.Parameters Finset
 
 @[expose] public section
 
@@ -133,4 +133,4 @@ theorem isMultiaffine_eqEval (z : List E) : IsMultiaffine z.length (eqEval z) :=
   exact hp l hl k hk X
 
 end
-end LeanVM.Protocol.Whir.Sound
+end Iop.Whir.Sound

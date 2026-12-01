@@ -28,7 +28,7 @@ On a stack of `L` coordinates at `x`:
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
+open LeanVM.Protocol LeanVM.Protocol.Verifier Iop Pcs.Verifier Finset
 
 @[expose] public section
 

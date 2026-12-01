@@ -28,7 +28,7 @@ its top; `cprod[g^j]` is the product of the first `j`; `peq` holds the prefix eq
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
 
 @[expose] public section
 

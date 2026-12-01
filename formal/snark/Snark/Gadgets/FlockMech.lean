@@ -28,9 +28,9 @@ the candidates do not change (`Stable`).
   per-challenge bounds `e i`: lead `Σ_i L₀ · e i` plus the follower's.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Front
+namespace Snark.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol.Compile
+open LeanVM.Parameters Iop
 open scoped ENNReal
 
 @[expose] public section
@@ -131,4 +131,4 @@ noncomputable def doomSampleN (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L
       le_rfl
 
 end
-end LeanVM.Protocol.EndToEnd.Front
+end Snark.EndToEnd.Front

@@ -12,7 +12,7 @@ public import Iop.Statement.Verifier.Program
 /-!
 # The query cost of a verifier program
 
-The compiled run (`LeanVM.Protocol.Compile.run`) makes, per node of the program,
+The compiled run (`Iop.run`) makes, per node of the program,
 
 * `read`: one absorption, which permutes the sponge (one call) when four scalars wait;
 * `sample`: one permutation, none when a proof of work drew its challenge;
@@ -33,7 +33,7 @@ seeded by one hash and one permutation, makes at most `2 + n / 4` calls
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Compile.VerifierProgram
+namespace Iop.VerifierProgram
 
 variable {α : Type}
 
@@ -59,6 +59,6 @@ def Costs (height : ℕ) : VerifierProgram α → ℕ → (α → Prop) → Prop
 commitment having height at most `height`. -/
 def CostLE (height : ℕ) (p : VerifierProgram α) (n : ℕ) : Prop := Costs height p n fun _ ↦ True
 
-end LeanVM.Protocol.Compile.VerifierProgram
+end Iop.VerifierProgram
 
 end
