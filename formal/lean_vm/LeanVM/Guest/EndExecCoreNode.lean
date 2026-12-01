@@ -295,7 +295,7 @@ theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ} {mz : Lis
       rw [hsl, hev]
       exact rep_of (hcap _ hm2)
     · rw [decide_eq_true_eq] at hend
-      have he' : e' < 256 := endOfFn_lt he
+      have he' : e' < 256 := Res.endOfFn_lt he
       have h2 : CoreMode.rep (ofK (addressOfIndex e')) = some (e1 + m) := by
         have := hev; simp only [Res.endVal] at this; rw [this]; exact rep_of (hcap _ hm2)
       have h3 : CoreMode.rep (ofK (addressOfIndex e')) = some e' := rep_of (by unfold capE; omega)

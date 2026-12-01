@@ -35,7 +35,7 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Core.Memory LeanVM.Compiler
 def cnz (c : E) : Bool := !(c.limb 0 == 0) || !(c.limb 1 == 0)
 
 /-- The values known nonzero once an atom's equation holds. -/
-def nzAtom (K : VMap Unit) : Atom → VMap Unit
+def mnAtom (K : VMap Unit) : Atom → VMap Unit
   | .const d c => bif cnz c then K.insert d () else K
   | .mul d a b => bif K.contains d then (K.insert a ()).insert b ()
       else bif K.contains a && K.contains b then K.insert d () else K
@@ -55,7 +55,7 @@ mutual
 /-- A statement's pass from the named values `N` and the nonzero ones `K`: the check, the nonzero
 values after it, the values it names. -/
 def mnS (N K : VMap Unit) : Stmt → Bool × VMap Unit × List V
-  | .atom a => (mulOk N K a, nzAtom K a, atomNames a)
+  | .atom a => (mulOk N K a, mnAtom K a, atomNames a)
   | .ite c z n => match mnL (N.insert c ()) K z, mnL (N.insert c ()) K n with
     | (bz, _, az), (bn, _, an) => (bz && bn, K, c :: common (N.insert c ()) [az, an])
   | .match_ _ arms => match mnA N K arms with
@@ -169,24 +169,24 @@ theorem cnz_ne {c : E} (h : cnz c = true) : c ≠ 0 := by
   rintro rfl
   simp [cnz, limb_zero] at h
 
-theorem kInv_nzAtom {K : VMap Unit} (hK : KInv σ K) {a : Atom} (ha : a.Holds rd σ) : KInv σ (nzAtom K a) := by
+theorem kInv_mnAtom {K : VMap Unit} (hK : KInv σ K) {a : Atom} (ha : a.Holds rd σ) : KInv σ (mnAtom K a) := by
   cases a with
   | const d c =>
     cases hc : cnz c
-    · simp only [nzAtom, hc, Bool.cond_false]
+    · simp only [mnAtom, hc, Bool.cond_false]
       exact hK
-    · simp only [nzAtom, hc, Bool.cond_true]
+    · simp only [mnAtom, hc, Bool.cond_true]
       exact kInv_insert hK (by simp only [Atom.Holds] at ha; rw [ha]; exact cnz_ne hc)
   | mul d x y =>
     simp only [Atom.Holds] at ha
     cases hd : K.contains d
     · cases hxy : (K.contains x && K.contains y)
-      · simp only [nzAtom, hd, hxy, Bool.cond_false]
+      · simp only [mnAtom, hd, hxy, Bool.cond_false]
         exact hK
-      · simp only [nzAtom, hd, hxy, Bool.cond_false, Bool.cond_true]
+      · simp only [mnAtom, hd, hxy, Bool.cond_false, Bool.cond_true]
         simp only [Bool.and_eq_true] at hxy
         exact kInv_insert hK (by rw [ha]; exact mul_ne_zero (hK x hxy.1) (hK y hxy.2))
-    · simp only [nzAtom, hd, Bool.cond_true]
+    · simp only [mnAtom, hd, Bool.cond_true]
       have h0 : σ x * σ y ≠ 0 := by rw [← ha]; exact hK d hd
       exact kInv_insert (kInv_insert hK (left_ne_zero_of_mul h0)) (right_ne_zero_of_mul h0)
   | _ => exact hK
@@ -245,7 +245,7 @@ theorem walk1_mn : ∀ (s : Stmt) {N K : VMap Unit} {pre es : List Ev}, (mnS N K
       exact mulOk_sound hN hK hs ha
     · simp only [walk1, Out.fall.injEq] at h
       subst h
-      exact ⟨kInv_nzAtom hK ha, hN.nameAll fun v hv ↦ ⟨.atom a, List.mem_singleton_self _, hv⟩⟩
+      exact ⟨kInv_mnAtom hK ha, hN.nameAll fun v hv ↦ ⟨.atom a, List.mem_singleton_self _, hv⟩⟩
   | .ite c z n, N, K, pre, es, hs, hN, hK, he, hh => by
     have hNc : NInv (N.insert c ()) params (pre ++ [.inK c]) :=
       hN.insert ⟨.inK c, List.mem_singleton_self _, List.mem_singleton_self _⟩
