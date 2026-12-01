@@ -6,6 +6,9 @@ public import Snark.Compiler.Complete
 public import Snark.Compiler.Paper.Sound
 public import Snark.Compiler.FiatShamir.Sound
 public import Snark.Compiler.FiatShamir.Complete
+public import Snark.Piop.GkrSound
+public import Snark.Piop.GkrComplete
+public import Snark.M3.Generic.Instance
 
 public section
 
@@ -31,7 +34,9 @@ with no hypothesis:
 leanVM is an instance. The two-oracle random-oracle model the proofs pass
 through (`Snark/Compiler/FiatShamir/Rom/Sound.lean`:
 `Snark.Argument.romKnowledgeSound`) is a proof step: its theorems are not pinned
-here. The build fails if the axiom footprint ever grows beyond Lean's three standard axioms. -/
+here. The build fails if the axiom footprint ever grows beyond Lean's three standard axioms.
+
+The generic PIOP blocks' theorems are pinned here too: the grand-product GKR over `n` trees as a claim reduction, sound (`Snark.Piop.gkrReduction_sound`, `Snark/Piop/GkrSound.lean`) and complete (`Snark.Piop.gkrReduction_complete`, `Snark/Piop/GkrComplete.lean`); and M3 over a tuple of columns, of which today's stacked relation is the reading at the stack (`Snark.M3.Generic.m3Holds_iff`, `Snark/M3/Generic/Instance.lean`). -/
 
 /-- info: 'Snark.compiledKnowledgeSound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -69,6 +74,18 @@ theorem Snark.theorems_hold : Snark.Statement.Theorems where
 /-- info: 'Snark.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Snark.theorems_hold
+
+/-- info: 'Snark.Piop.gkrReduction_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.Piop.gkrReduction_sound
+
+/-- info: 'Snark.Piop.gkrReduction_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.Piop.gkrReduction_complete
+
+/-- info: 'Snark.M3.Generic.m3Holds_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.M3.Generic.m3Holds_iff
 
 /-- The end theorems' statement, pinned: no hypothesis. -/
 example : Snark.Statement.Theorems := Snark.theorems_hold
