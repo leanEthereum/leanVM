@@ -79,3 +79,42 @@ R=/tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc
 python3 -I $R/budget.py          # the table, the three block figures, monotonicity, f(c), the post-loop remainder
 ls $R/*.log $R/out/Rv64mc/Heap/  # the out-of-tree compiles (src/ holds the copies)
 ```
+
+# Round 2 (batch F1b)
+
+Reviewed: commits `67440963f`, `6bd7db844`, `1fba6c1a6`, `b52c14677` over `a3471c805`: `Rv64mc/Heap/{SortLoop,Budget,Frame}.lean`, `heap-framework.md` sections 3 to 5, `taskP0.md`, `campaign/faithful/f1-defence.md`. Nothing in the worktree was edited or built; `git status` there is clean. The six modules were compiled again out of tree from fresh copies (`scratchpad/review/f1/src2/`, logs `r2-*.log`): rc 0 each, empty logs, every `#guard_msgs` passing. No `sorry`, `admit`, `axiom`, `native_decide` or `maxHeartbeats`; no line over 120 characters. Nothing is left running.
+
+## Verdict
+
+**Clean enough to start the pilot.** All four majors are resolved. No new major. Five nits remain, of which R2-1 should go into the pilot's brief before it starts, because the pilot hits it at the first realloc followed by a call.
+
+## Dispositions
+
+| finding | status | note |
+| --- | --- | --- |
+| R1-1 `FrameH` | **resolved** | `MayWriteH` is the callee's stack, `out`, the allocator's static and the heap minus `Prot`. Outside the heap and the static it is `Env.MayWrite` without the `NEXT` clauses, so `FrameH` keeps there exactly what `Env.Frame` keeps: the caller's stack, the static data and the input region (`FrameH.keeps`). `FrameH.trans` is proved with `hout` in `Env.Frame.trans`'s form. Section 5.3 names the fields and lemmas that change, and I found none missing against `Core/{Env,Holds,HoldsT,HoldsB}.lean`. See R2-2 and R2-3. |
+| R1-2 sort loop | **resolved** | `sortLoop_some` is proved, and its room covers every step. Before `starts`, `hi ≤ max τ x.stop ≤ τ + 3S + 2072`, so `alloc_ok` needs `τ + 3S + 4144`. Before the copy, `l₁.hi ≤ hi + 2056`, so it needs `τ + 4S + 4144`. Both frees go by `deallocate_canon`, and `sort_pass` carries the invariant under `3S + 4200`. All are within `τ + 4S + 4200`. `P_block = blockBound + 16m + 2144` implies that room at the loop's entry without relying on the terms after the loop. `roomBound` charges the extra once; `room_le_heap` gives 49,061,136, which is 49,325,440 less 262,144 less 2,160. `Room` is in the no-abort contract's precondition. See R2-4. |
+| R1-3 live sets | **resolved** | `PostRel` names no witness lists, so the non-canonicity is gone. `PostRel.trans` and `HeapPost.trans` are proved, with `ghost_alloc` and `ghost_dealloc` as the one-step instances. Dropping exactness loses only leak-freedom, which nothing needs: `PostRel.hi_le` still bounds the top. The side condition is true at every legitimate call site, but discharging it needs a convention that is not written down: R2-1. |
+| R1-4 pilot scope | **resolved** | Deliverable 0 is the `Core` shape, 1 is `allocate_first_fit` against `AllocAt`, 3 states the room and `zeroPeak` and adds the classes from `validEncodingRust`, 5 is `main`'s decoding statement with the disjoint stop, 7 adds a loop-heavy region of `verify_stacked_opening`. |
+| N1 to N9 | **resolved** | `zeroPeak`; the `f(c)` text; the docstring; `preimage_le` now states `preimage k ≤ outerBound k + newBound k`; the two-sided trace check (`runH0/paramall.out`: 34 inputs within the bound, non-loop formula minus real allocations in `[0, 100,296]`, read from the file, not rerun); `alignSize` in 4.3 and 5.6; capacity overflow in 4.4 and the brief; `AllocAt.unique`, `first.size` and `pending_extend` pinned; the defence in `REVIEW.md`'s form. |
+
+## New findings (all nits)
+
+- **R2-1. `HeapPost.trans`'s side condition needs a provenance convention in `spec`.** Put this in the brief.
+  - The condition `b ∈ own ∨ b ∉ live` is always true of a block the caller may hand over. But `PostRel` cannot prove it for a buffer a callee returned: from "the buffer is `b' ∈ live₁`" alone, nothing excludes `b'` being an unowned entry block.
+  - So every contract that returns or regrows a buffer must say in its `spec` that the buffer is fresh or recycled: `b' ∉ live ∨ b' ∈ own`, in the callee's `live` and `own`. That clause is closed under composition: a block absent from the callee's entry set but present in the caller's was freed in between, so the caller owned it (`PostRel`'s first half).
+  - Three lemmas are missing and each is a few lines: `ghost_alloc` should export `⟨p, alignSize size⟩ ∉ live` (it follows from `Canon`'s `disj` on the result); `PostRel.fresh : PostRel live own τ D live₁ → b ∉ live₁ → b ∈ own ∨ b ∉ live`; and `grealloc` as a stated `PostRel` with the clause.
+  - Likewise `b ∈ live₁` for a caller-owned block not handed to the first callee is not given by `PostRel` at the caller's `own`. Keep the callee's `PostRel` at its own, smaller `own` inside `spec₁`. `PostRel.refl` and `PostRel.mono` (larger `own`, `D`) are also unstated.
+- **R2-2. `Env` cannot hold `AllocEnv.Ok env alloc` as a field.** `AllocEnv.Ok` takes the `Env` it would be a field of. Restate it over `stackLimit`, `staticLo`, `staticHi`. Whether the image's `ALLOCATOR` static really lies outside `Static`'s range and below `stackLimit` is deliverable 0's to check.
+- **R2-3. 5.3 says `Holds` gains `W` while "`HoldsT`'s statement form stays".** The signature changes, so every combinator over `HoldsT` (`call`, `mono_stop`, `budget`, `within`) is re-proved, not reused. "`HoldsT.within` restated over `Room`" is vague: with `τ` and `D` explicit in `HeapPost`, the `lowerHeap` trick is not needed at all.
+- **R2-4. The total contract with `HeapStop` and an unconditional `D_f` (5.4's last sentence) is still unprovable for `Bytecode::new`**, for R1-2's reason. It is also not needed there: `main` enters `Bytecode::new` on the fresh heap with fewer than `2^24` words, so `Room` holds whether or not the rest decodes. Say that sort-loop regions have only the `Room` contract. Deliverable 4's "total, no abort under `Room`" already reads that way.
+- **R2-5. Small gaps on the model.**
+  - `sortLoop_some` is in invariant form (`Window`, `x.stop ≤ τ + 3S + 2072`); it lacks the entry wrapper from `Canon` and `l.hi ≤ τ` that `sortLoop_hi` has.
+  - There is no progress statement for `S < 2056` (plain `alloc_ok`, trivial).
+  - `ghost_dealloc` is stated at the block's aligned size, while Rust passes the raw layout size; the bridging lemma `alignSize s₀ = b.size → h.dealloc b.addr s₀ = h.dealloc b.addr b.size` is absent.
+  - Deliverable 6's drop glue must say in `spec` that the owned blocks are gone, since `PostRel` at `D = 0` does not.
+
+## Unverified
+
+- The defence's evaluations of today's allowances (`blBud 6` and the others) and the build of 4,359 jobs: not rerun.
+- `paramall.sh`: output read, not rerun.

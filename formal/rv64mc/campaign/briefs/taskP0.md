@@ -120,3 +120,11 @@ Regenerate the call graph with `python3 -I campaign/scripts/callgraph.py . OUT.j
 - **Housekeeping:**
   - wait on PIDs, never `pgrep -f`; leave nothing running;
   - no em or en dashes; Lean lines at most 120 characters.
+
+## Added by the coordinator from review F1 round 2 (`campaign/faithful/review-f1.md`), part of deliverable 0
+
+- **R2-1, provenance**: every contract that returns or regrows a buffer states in its `spec` that the buffer is fresh or recycled (`b' ∉ live ∨ b' ∈ own`), so `HeapPost.trans`'s side condition is dischargeable after a callee returns a buffer. Prove first, on the model: `ghost_alloc` exporting `⟨p, alignSize size⟩ ∉ live`, `PostRel.fresh`, `grealloc` as a stated `PostRel`, `PostRel.refl`, `PostRel.mono`.
+- **R2-2**: restate `AllocEnv.Ok` over `stackLimit`, `staticLo`, `staticHi`, so that `Env` can carry it as a field.
+- **R2-3**: section 5.3 must say the `HoldsT` combinators are re-proved over `Holds`' new write-set parameter `W`, not reused; drop the `lowerHeap`/`within` device.
+- **R2-4**: sort-loop regions (`Bytecode::new`) get only the `Room` contract (no `HeapStop` total contract): `main` enters `Bytecode::new` on the fresh heap, where `Room` holds; say so in section 5.4.
+- **R2-5**: `sortLoop_some`'s entry wrapper from `Canon` and `l.hi ≤ τ`; progress for `S < 2056` by `alloc_ok`; `ghost_dealloc` bridged from the raw layout size to the aligned one; the drop-glue `spec` states that owned blocks are gone (`PostRel` at `D = 0` does not).
