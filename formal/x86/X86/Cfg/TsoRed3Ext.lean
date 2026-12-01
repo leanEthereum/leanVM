@@ -10,7 +10,7 @@ see (`Unseen3`: other threads' buffered own bytes, other running threads), so by
 outcome is the same move as an SC outcome `σ'`, which the derivation follows to `(σ', g')`. Replayed threads run, so
 the call leaves them (`KeepsRunning`), and it writes only the caller's bytes and bytes not mapped before: the replay
 is transported to `(σ', g)`, a coupling of the TSO state after the call, then replayed again under `g'` as for a
-locked step.
+locked step. The correspondence of outcomes is `Coupled3.ext_outcome`.
 -/
 
 namespace X86.Conc
@@ -21,15 +21,16 @@ open Std
 
 variable [Host]
 
-/-- **Case 2**: an external call of a thread whose buffer is empty. -/
-theorem inStep_ext (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduction.KrakenKeeps)
-    (hS : KrakenStores) {O : Oracle} (hkr : KeepsRunning O) {Q : CState × Ghost → Prop} {Qd : CState → Prop}
-    {G : CState × Ghost → Prop} (hQ : ∀ z, Qd z.1 → Q z) (hG : ClosedOut O (QG Qd) G) {x : CState × Ghost}
-    {mid : CState × Ghost → Prop} (ht : dstep3 O x mid) (hm : ∀ m, mid m → G m) {τ : TState}
-    {l : List (Nat × Entry)} {y : CState × Ghost} {N : Nat} (hc : Coupled3 O τ x l y) (hb : BufBelow τ N)
-    (hg : NoQX O Q τ x) (hbr : BufRun τ) {j : Nat} (hbj : τ.buf j = []) {t : Thread}
-    (htj : τ.c.threads j = some t) (hs : t.status = .run) (hx : O.isExt t.pc) :
-    (∃ σ2', O.call t.pc j τ.c σ2') ∧ ∀ σ2', O.call t.pc j τ.c σ2' → Next O Q Qd x y τ N mid (τ.ext σ2') := by
+/-- **An external call of a thread whose buffer is empty**, through locality (`LocalCall3`): the bytes no other
+thread owns the same in SC and TSO memory, and each TSO outcome the same move as an SC outcome `σ'`, which writes
+only the caller's bytes and bytes not mapped before, with its ghost in `mid`. -/
+theorem Coupled3.ext_outcome {O : Oracle} {x : CState × Ghost} {mid : CState × Ghost → Prop} (ht : dstep3 O x mid)
+    {τ : TState} {l : List (Nat × Entry)} {y : CState × Ghost} (hc : Coupled3 O τ x l y) {j : Nat}
+    (hbj : τ.buf j = []) {t : Thread} (htj : τ.c.threads j = some t) (hs : t.status = .run) (hx : O.isExt t.pc) :
+    lagOf j l = [] ∧ (∀ p, (∀ k, k ≠ j → x.2.own p ≠ .thread k) → x.1.mem[p]? = τ.c.mem[p]?) ∧
+      (∃ σ2', O.call t.pc j τ.c σ2') ∧ ∀ σ2', O.call t.pc j τ.c σ2' → ∃ σ', O.call t.pc j x.1 σ' ∧
+        SameMove3 x.1 σ' τ.c σ2' ∧ (∀ p, σ'.mem[p]? ≠ x.1.mem[p]? → x.2.own p = .thread j ∨ x.1.mem[p]? = none) ∧
+        ∃ g', ownFrame x.1 x.2 g' j ∧ mid (σ', g') := by
   have hj : lagOf j l = [] := by
     have h := hc.buf j
     rw [hbj] at h
@@ -40,7 +41,6 @@ theorem inStep_ext (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduction.
   generalize t'.cpu.dmem = d at ht'
   subst ht'
   have hxt : x.1.threads j = some (t.withDmem d) := hxy ▸ hyt
-  have hok : ∀ k e, (k, e) ∈ l → OkEntry x.2 k e := hc.replay.ok ((hc.noQ hg).mono hQ) hG (fun _ ↦ ⟨mid, ht, hm⟩)
   have hd3 := ht.2 j ⟨_, hxt, hs⟩
   have hlc : LocalCall3 O t.pc x.1 x.2 j := hd3.2 (t.withDmem d) hxt hs hx
   have hext := (hd3.1 _ hxt hs).1 hx
@@ -59,9 +59,24 @@ theorem inStep_ext (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduction.
     · by_cases ho : ∃ k, k ≠ j ∧ x.2.own p = .thread k
       · exact .inr ⟨ho, (hc.mem_iff p).symm⟩
       · exact .inl (harm0 p fun k hk h ↦ ho ⟨k, hk, h⟩).symm
-  refine ⟨(hlc τ.c hun).1, fun σ2' hcall ↦ ?_⟩
-  obtain ⟨σ', hcall', hlive', hthr', hmem'⟩ := (hlc τ.c hun).2 σ2' hcall
-  obtain ⟨hfr, g', hof, hmid⟩ := hext.2 σ' hcall'
+  refine ⟨hj, harm0, (hlc τ.c hun).1, fun σ2' hcall ↦ ?_⟩
+  obtain ⟨σ', hcall', hsm⟩ := (hlc τ.c hun).2 σ2' hcall
+  exact ⟨σ', hcall', hsm, hext.2 σ' hcall'⟩
+
+/-- **Case 2**: an external call of a thread whose buffer is empty. -/
+theorem inStep_ext (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduction.KrakenKeeps)
+    (hS : KrakenStores) {O : Oracle} (hkr : KeepsRunning O) {Q : CState × Ghost → Prop} {Qd : CState → Prop}
+    {G : CState × Ghost → Prop} (hQ : ∀ z, Qd z.1 → Q z) (hG : ClosedOut O (QG Qd) G) {x : CState × Ghost}
+    {mid : CState × Ghost → Prop} (ht : dstep3 O x mid) (hm : ∀ m, mid m → G m) {τ : TState}
+    {l : List (Nat × Entry)} {y : CState × Ghost} {N : Nat} (hc : Coupled3 O τ x l y) (hb : BufBelow τ N)
+    (hg : NoQX O Q τ x) (hbr : BufRun τ) {j : Nat} (hbj : τ.buf j = []) {t : Thread}
+    (htj : τ.c.threads j = some t) (hs : t.status = .run) (hx : O.isExt t.pc) :
+    (∃ σ2', O.call t.pc j τ.c σ2') ∧ ∀ σ2', O.call t.pc j τ.c σ2' → Next O Q Qd x y τ N mid (τ.ext σ2') := by
+  obtain ⟨hj, harm0, hex, hall⟩ := hc.ext_outcome ht hbj htj hs hx
+  have hnj := hc.not_mem_of_lagOf hj
+  have hok : ∀ k e, (k, e) ∈ l → OkEntry x.2 k e := hc.replay.ok ((hc.noQ hg).mono hQ) hG (fun _ ↦ ⟨mid, ht, hm⟩)
+  refine ⟨hex, fun σ2' hcall ↦ ?_⟩
+  obtain ⟨σ', hcall', ⟨hlive', hthr', hmem'⟩, hfr, g', hof, hmid⟩ := hall σ2' hcall
   have hσx : ∀ p, x.1.mem[p]? ≠ none → (∀ k, x.2.own p = .thread k → k ≠ j) → σ'.mem[p]? = x.1.mem[p]? :=
     fun p h1 h2 ↦ Classical.byContradiction fun hne ↦ by
       rcases hfr p hne with h | h

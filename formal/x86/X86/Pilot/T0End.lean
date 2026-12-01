@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.T0Full
 public import X86.Pilot.T0Post
+public import X86.Pilot.T0QuietInv
 public import X86.Pilot.PoolEndStores
 public import X86.Pilot.PoolEndU
 public import X86.Cfg.TsoRed3Final
@@ -20,13 +21,12 @@ public import X86.Cfg.PoolEndDepth
   `NUM_THREADS`, its `errno`) the view host's run, every Kraken step not reading the registry (`RegFree`), reaches the
   return with `End.Post` (`T0Goal.GoalV`);
 * `hXc`, each dispatch call site's facts (`CallOkR`), and `Fits T`;
-* the registry's named facts (`RegEnc`, the registry above user space);
-* `htr`, `Quiet` at a parked coupling (`T0Tso.ParkedT`: a coupling of the TSO state from the derivation whose replay
-  ends with thread 0 parked at its return, every replayed entry disciplined).
+* the registry's named facts (`RegEnc`, the registry above user space).
 
 The rest is proved: `rel0_entry` (the entry), `t0_full` (the lift, the pool's facts discharged for the binary at
 `endOracle`), the tracked reduction (`tsoReductionT`, the parked states stepping on: `T0Tso.closedOut_park`) and its
-goal parked (`T0Tso.parkedT_of`), thread 0's return with `PostMT` on its TSO view (`T0Post.parkedT_post`).
+goal parked (`T0Tso.parkedT_of`), thread 0's return with `PostMT` on its TSO view (`T0Post.parkedT_post`), the other
+threads done there (`T0QuietInv.quiet_of`).
 -/
 
 namespace X86.Pilot.T0End
@@ -40,8 +40,8 @@ open Std X86 X86.End X86.EndMT X86.Conc X86.Conc.Rel X86.Pilot.PoolEnd X86.Pilot
 section
 variable [XHostV] [AllocModel]
 
-/-- **The multithreaded end statement** from the program side's run in the view host, the call sites' facts, the
-registry's named facts and `Quiet` at a parked coupling from x86-TSO's reduction. -/
+/-- **The multithreaded end statement** from the program side's run in the view host, the call sites' facts and the
+registry's named facts. -/
 theorem endMT_of {T : Target} {entry : Int64} (h : Host.prog = X86.Code.prog)
     (hstT : T.statics = X86.Code.statics) (hlibc : Alloc.Libc) (hRE : RegEnc)
     (hreg : 2 ^ 47 ≤ AllocModel.base.toNat) (hfit : Fits T) {D : Nat} (hD : AllocModel.stack + 152 ≤ D)
@@ -52,12 +52,7 @@ theorem endMT_of {T : Target} {entry : Int64} (h : Host.prog = X86.Code.prog)
     (hx : ∀ (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop), ConcEnv stk img errno →
       ∀ σ t, Single σ t → t.pc = entry → PreMT T errno σ t →
         Eventually (stepG RegFree) (GoalV T (tdata t (d0 (endEnv stk img errno AllocModel.stack) σ)))
-          (t.view (d0 (endEnv stk img errno AllocModel.stack) σ)))
-    (htr : ∀ (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop), ConcEnv stk img errno →
-      ∀ σ t, Single σ t → t.pc = entry → PreMT T errno σ t → ∀ τ,
-        ParkedT (endOracle stk img errno AllocModel.stack) T (endEnv stk img errno AllocModel.stack) σ t τ →
-        Quiet (endOracle stk img errno AllocModel.stack)
-          (fun p ↦ (σ.mem[p]?).isSome ∧ ¬ InRange poolAddr 72 p) τ) :
+          (t.view (d0 (endEnv stk img errno AllocModel.stack) σ))) :
     EndStatementMT T entry := by
   intro hA stk img errno hce σ t hs hpc hpre
   let e := endEnv stk img errno AllocModel.stack
@@ -90,7 +85,9 @@ theorem endMT_of {T : Target} {entry : Int64} (h : Host.prog = X86.Code.prog)
     (fun τ hτ ↦ (parkedT_of hE hX hKR hok (wDepthFun_bin h rfl rfl) h80 h88 hseg hpre hs rfl rfl hfit hτ).elim
       .inl fun hP ↦ by
         obtain ⟨t', h1, h2, h3, h4⟩ := T0Post.parkedT_post krakenKeeps (krakenStores hok) hpre hs rfl rfl hfit hP
-        exact .inr ⟨t', h1, h2, h3, h4, htr stk img errno hce σ t hs hpc hpre τ hP⟩)
+        exact .inr ⟨t', h1, h2, h3, h4, T0QuietInv.quiet_of hE hX hKR hok (wDepthFun_bin h rfl rfl) h80 h88 hseg
+          krakenFrame krakenFrameConv krakenKeeps (krakenStores hok)
+          (T0QuietOracle.abortEverywhere_endOracle stk img errno AllocModel.stack) hpre hs rfl rfl hfit hP⟩)
     (tsoReductionT hKR krakenFrame krakenFrameConv krakenKeeps (krakenStores hok) (Qd := Aborted)
       (fun _ h ↦ .inl h) hG (fun _ h ↦ .inl h) hQ)
 

@@ -67,11 +67,12 @@ end
 section
 variable [Host] [AllocModel]
 
-/-- **The kept bytes at a parked state**: data memory at the entry outside `POOL` is thread 0's or read-only. -/
+/-- **The kept bytes at a parked state**: data memory at the entry outside `POOL` is data memory there, thread 0's or
+read-only. -/
 theorem parked_keep_own {T : Target} {e : Env} {errno : BitVec 64 → BitVec 64 → Prop} {σ0 : CState}
     {t0 : Thread} (hpre : PreMT T errno σ0 t0) (hs : Single σ0 t0) (h0 : e.i0 = 0)
     {y : CState × Ghost} (hy : Parked T e σ0 t0 y) {p : BitVec 64} (hp : (σ0.mem.get? p).isSome)
-    (hpool : ¬ InRange poolAddr 72 p) : y.2.own p = .thread 0 ∨ y.2.own p = .ro := by
+    (hpool : ¬ InRange poolAddr 72 p) : (y.1.mem.get? p).isSome ∧ (y.2.own p = .thread 0 ∨ y.2.own p = .ro) := by
   obtain ⟨s, V, hG, t, d, ht, -, rfl, hvw, hI⟩ := hy
   obtain ⟨ws, wk, pub, qw, hIP, hEO⟩ := hI.own
   have hown0 : ∀ q, (y.1.mem.get? q).isSome → ¬ poolB q → ¬ InRange numThreadsAddr 8 q →
@@ -86,18 +87,21 @@ theorem parked_keep_own {T : Target} {e : Env} {errno : BitVec 64 → BitVec 64 
     have hV : V p := Classical.byContradiction fun hn ↦ by
       rw [hvw.mem p hv.2.2.2, rget_not hn] at h2
       cases h2
-    exact .inl (h0 ▸ own_of_V hI.own hI.v hV)
+    exact ⟨(hI.v p hV).1, .inl (h0 ▸ own_of_V hI.own hI.v hV)⟩
   rcases v0_or hs h0 hp hv with hb | rfl | her | hn | hr
   · exact absurd (pool72 hb) hpool
   · obtain ⟨hpb, hpn⟩ := hI.mt.statics _ (.inl rfl)
-    exact .inl (hown0 _ (by rw [hz]; rfl) hpb hpn fun dw hd ↦ (hwr dw hd).1)
+    have hm : (y.1.mem.get? (inTaskOf t0.fs)).isSome := by rw [hz]; rfl
+    exact ⟨hm, .inl (hown0 _ hm hpb hpn fun dw hd ↦ (hwr dw hd).1)⟩
   · obtain ⟨hpb, hpn⟩ := hI.mt.statics p (.inr her)
-    exact .inl (hown0 p (hI.mt.errMapped p her) hpb hpn fun dw hd ↦ (hwr dw hd).2 p (hfs ▸ her))
-  · exact .inr ((hEO.1 p (by rw [(hI.fix.1 p hn).1]; exact (hI.fix.1 p hn).2)).2.1 hn)
+    have hm := hI.mt.errMapped p her
+    exact ⟨hm, .inl (hown0 p hm hpb hpn fun dw hd ↦ (hwr dw hd).2 p (hfs ▸ her))⟩
+  · have hm : (y.1.mem.get? p).isSome := by rw [(hI.fix.1 p hn).1]; exact (hI.fix.1 p hn).2
+    exact ⟨hm, .inr ((hEO.1 p hm).2.1 hn)⟩
   · have hnu := hI.reg p hr hp
     have hns := hpre.pre.1.statics numThreadsAddr 8 (by simp [staticsOf])
-    exact .inl (hown0 p (hI.fix.2 p hr hp) (fun h ↦ hnu (.inl h))
-      (fun h ↦ notReg hns.2.2.2.1 hns.2.1 h hr) fun dw hd hw ↦ hnu (usesFn_of_idle hIP hd hw))
+    exact ⟨hI.fix.2 p hr hp, .inl (hown0 p (hI.fix.2 p hr hp) (fun h ↦ hnu (.inl h))
+      (fun h ↦ notReg hns.2.2.2.1 hns.2.1 h hr) fun dw hd hw ↦ hnu (usesFn_of_idle hIP hd hw))⟩
 
 end
 

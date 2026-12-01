@@ -10,7 +10,8 @@ With its buffer empty the thread sees memory, so its locked TSO step has only it
 none of the bytes the step writes, its own and shared ones), is transported to `(σ', g)`: a coupling of the TSO
 state after the step (`Coupled3.locked_fallback`). Replayed again under `g'` (`Replay.reghost`), either a node is in
 `Q`, which is the goal by that coupling, or the coupling holds at `(σ', g')` (`Coupled3.reghost`), a state of the
-derivation.
+derivation. The step's outcomes through the SC step (`Coupled3.locked_outcome`) also give its frame on TSO memory:
+it changes only the thread's and shared bytes (`Coupled3.locked_frame`).
 -/
 
 namespace X86.Conc
@@ -38,26 +39,34 @@ theorem LockedGhost.own_iff {g g' : Ghost} {j : Nat} (h : LockedGhost g g' j) (p
 
 variable [Host]
 
-/-- **Case 6, locked**: a locked step of a thread whose buffer is empty. -/
-theorem inStep_locked (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduction.KrakenKeeps)
-    (hS : KrakenStores) {O : Oracle} {Q : CState × Ghost → Prop} {Qd : CState → Prop} {G : CState × Ghost → Prop}
-    (hQ : ∀ z, Qd z.1 → Q z) (hG : ClosedOut O (QG Qd) G) {x : CState × Ghost} {mid : CState × Ghost → Prop}
-    (ht : dstep3 O x mid) (hm : ∀ m, mid m → G m) {τ : TState} {l : List (Nat × Entry)}
-    {y : CState × Ghost} {N : Nat} (hc : Coupled3 O τ x l y) (hb : BufBelow τ N) (hg : NoQX O Q τ x) {j : Nat}
-    (hbj : τ.buf j = []) {t : Thread} (htj : τ.c.threads j = some t) (hs : t.status = .run)
-    (hx : ¬ O.isExt t.pc) (hlk : lockedAt t.pc = true) :
-    step1 Host.exe (t.view τ.c.mem) fun s' ↦ Next O Q Qd x y τ N mid { τ with c := τ.c.after j t s' } := by
+/-- **A locked step of a thread whose buffer is empty**, through its disciplined SC step (`frame_outcome`): the SC
+thread, the bytes it accesses (`accOf`) the same in SC and TSO memory, and each TSO outcome `s'` from an SC outcome
+`s0` on those bytes, TSO memory elsewhere. -/
+theorem Coupled3.locked_outcome (hF : KrakenFrame) (hK : TsoReduction.KrakenKeeps) (hS : KrakenStores) {O : Oracle}
+    {x : CState × Ghost} {mid : CState × Ghost → Prop} (ht : dstep3 O x mid) {τ : TState} {l : List (Nat × Entry)}
+    {y : CState × Ghost} (hc : Coupled3 O τ x l y) {j : Nat} (hbj : τ.buf j = []) {t : Thread}
+    (htj : τ.c.threads j = some t) (hs : t.status = .run) (hx : ¬ O.isExt t.pc) (hlk : lockedAt t.pc = true) :
+    ∃ d, lagOf j l = [] ∧ x.1.threads j = some (t.withDmem d) ∧
+      (∀ p, accOf x.2 j t p → x.1.mem[p]? = τ.c.mem[p]?) ∧
+      step1 Host.exe (t.view τ.c.mem) fun s' ↦ Kept τ.c.mem s'.data.dmem ∧ ∃ s0,
+        Outcome (t.view (restrictTo x.1.mem (accOf x.2 j t))) s0 ∧
+        ((∀ p, s0.data.dmem[p]? ≠ (restrictTo x.1.mem (accOf x.2 j t))[p]? →
+          x.2.own p = .thread j ∨ x.2.own p = .shared) ∧
+        ∃ g', LockedGhost x.2 g' j ∧ mid (x.1.after j (t.withDmem d)
+          ⟨{ s0.data with dmem := liftView x.1.mem (accOf x.2 j t) s0.data.dmem }, s0.pc⟩, g')) ∧
+        s0.pc = s'.pc ∧ { s'.data with dmem := s0.data.dmem } = s0.data ∧
+        (∀ p, accOf x.2 j t p → s'.data.dmem[p]? = s0.data.dmem[p]?) ∧
+        (∀ p, ¬ accOf x.2 j t p → s'.data.dmem[p]? = τ.c.mem[p]?) ∧
+        ∀ p, ¬ accOf x.2 j t p → s0.data.dmem[p]? = none := by
   have hj : lagOf j l = [] := by
     have h := hc.buf j
     rw [hbj] at h
     exact (List.append_eq_nil_iff.mp h.symm).2
-  have hnj := hc.not_mem_of_lagOf hj
-  have hxy : y.1.threads j = x.1.threads j := hc.replay.threads_of_not_mem hnj
+  have hxy : y.1.threads j = x.1.threads j := hc.replay.threads_of_not_mem (hc.not_mem_of_lagOf hj)
   obtain ⟨t', hyt, ht'⟩ := normThreads_some_at (congrFun hc.threads j) htj
   generalize t'.cpu.dmem = d at ht'
   subst ht'
   have hxt : x.1.threads j = some (t.withDmem d) := hxy ▸ hyt
-  have hok : ∀ k e, (k, e) ∈ l → OkEntry x.2 k e := hc.replay.ok ((hc.noQ hg).mono hQ) hG (fun _ ↦ ⟨mid, ht, hm⟩)
   have hview : τ.view j = τ.c.mem := by rw [TState.view, hbj]; rfl
   have hsc : step1 Host.exe (t.view (restrictTo x.1.mem (accOf x.2 j t))) fun s ↦
       (∀ p, s.data.dmem[p]? ≠ (restrictTo x.1.mem (accOf x.2 j t))[p]? →
@@ -68,15 +77,51 @@ theorem inStep_locked (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReducti
     ((ht.2 j ⟨_, hxt, hs⟩).1 _ hxt hs).2.1 hx hlk
   have hag : ∀ p, accOf x.2 j t p → x.1.mem[p]? = τ.c.mem[p]? := fun p hp ↦
     hview ▸ hc.inStep_view hj t p hp
-  have h2 := hK _ _ (frame_outcome hF (combines_restrict hag) hsc)
-  refine step1_imp h2 fun s' ⟨hkept, s0, ho, ⟨hwr0, g', hlg, hmid⟩, hpc, hdat, hcb⟩ ↦ ?_
+  refine ⟨d, hj, hxt, hag, step1_imp (hK _ _ (frame_outcome hF (combines_restrict hag) hsc))
+    fun s' ⟨hkept, s0, ho, hP, hpc, hdat, hcb⟩ ↦ ⟨hkept, s0, ho, hP, hpc, hdat, fun p hp ↦ ?_, fun p hp ↦ ?_,
+      fun p hp ↦ ?_⟩⟩
+  · have h := hcb.2 p
+    change s'.data.dmem[p]? = s0.data.dmem[p]?.or (restrictTo τ.c.mem fun p ↦ ¬ accOf x.2 j t p)[p]? at h
+    rw [h, getElem?_restrictTo_of_not (A := fun p ↦ ¬ accOf x.2 j t p) fun h ↦ h hp, Option.or_none]
+  · have h := hcb.2 p
+    change s'.data.dmem[p]? = s0.data.dmem[p]?.or (restrictTo τ.c.mem fun p ↦ ¬ accOf x.2 j t p)[p]? at h
+    rw [h, ExtHashMap.getElem?_eq_none fun h ↦ hp (mem_restrictTo (ho.dom hS h)).1, Option.none_or,
+      getElem?_restrictTo_of (A := fun p ↦ ¬ accOf x.2 j t p) hp]
+  · exact ExtHashMap.getElem?_eq_none fun h ↦ hp (mem_restrictTo (ho.dom hS h)).1
+
+/-- **A locked step's frame**: a byte of TSO memory it changes is the thread's or shared. -/
+theorem Coupled3.locked_frame (hF : KrakenFrame) (hK : TsoReduction.KrakenKeeps) (hS : KrakenStores)
+    {O : Oracle} {x : CState × Ghost} {mid : CState × Ghost → Prop} (ht : dstep3 O x mid) {τ : TState}
+    {l : List (Nat × Entry)} {y : CState × Ghost} (hc : Coupled3 O τ x l y) {j : Nat} (hbj : τ.buf j = [])
+    {t : Thread} (htj : τ.c.threads j = some t) (hs : t.status = .run) (hx : ¬ O.isExt t.pc)
+    (hlk : lockedAt t.pc = true) :
+    step1 Host.exe (t.view τ.c.mem) fun s' ↦
+      ∀ p, s'.data.dmem[p]? ≠ τ.c.mem[p]? → x.2.own p = .thread j ∨ x.2.own p = .shared := by
+  obtain ⟨d, -, -, hag, h2⟩ := hc.locked_outcome hF hK hS ht hbj htj hs hx hlk
+  refine step1_imp h2 fun s' ⟨_, s0, _, ⟨hwr0, _⟩, _, _, hsa, hsn, _⟩ p hne ↦ ?_
+  by_cases ha : accOf x.2 j t p
+  · refine hwr0 p fun h ↦ hne ?_
+    rw [hsa p ha, h, getElem?_restrictTo_of ha, hag p ha]
+  · exact absurd (hsn p ha) hne
+
+/-- **Case 6, locked**: a locked step of a thread whose buffer is empty. -/
+theorem inStep_locked (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduction.KrakenKeeps)
+    (hS : KrakenStores) {O : Oracle} {Q : CState × Ghost → Prop} {Qd : CState → Prop} {G : CState × Ghost → Prop}
+    (hQ : ∀ z, Qd z.1 → Q z) (hG : ClosedOut O (QG Qd) G) {x : CState × Ghost} {mid : CState × Ghost → Prop}
+    (ht : dstep3 O x mid) (hm : ∀ m, mid m → G m) {τ : TState} {l : List (Nat × Entry)}
+    {y : CState × Ghost} {N : Nat} (hc : Coupled3 O τ x l y) (hb : BufBelow τ N) (hg : NoQX O Q τ x) {j : Nat}
+    (hbj : τ.buf j = []) {t : Thread} (htj : τ.c.threads j = some t) (hs : t.status = .run)
+    (hx : ¬ O.isExt t.pc) (hlk : lockedAt t.pc = true) :
+    step1 Host.exe (t.view τ.c.mem) fun s' ↦ Next O Q Qd x y τ N mid { τ with c := τ.c.after j t s' } := by
+  obtain ⟨d, hj, -, -, h2⟩ := hc.locked_outcome hF hK hS ht hbj htj hs hx hlk
+  have hnj := hc.not_mem_of_lagOf hj
+  have hok : ∀ k e, (k, e) ∈ l → OkEntry x.2 k e := hc.replay.ok ((hc.noQ hg).mono hQ) hG (fun _ ↦ ⟨mid, ht, hm⟩)
+  refine step1_imp h2 fun s' ⟨hkept, s0, ho, ⟨hwr0, g', hlg, hmid⟩, hpc, hdat, hsa, hsn, hs0n⟩ ↦ ?_
   have hacc : ∀ p, x.2.own p = .thread j ∨ x.2.own p = .ro ∨ x.2.own p = .shared → accOf x.2 j t p := by
     rintro p (h | h | h)
     · exact .inl h
     · exact .inr (.inl h)
     · exact .inr (.inr ⟨h, .inl hlk⟩)
-  have hs0n : ∀ p, ¬ accOf x.2 j t p → s0.data.dmem[p]? = none := fun p hp ↦
-    ExtHashMap.getElem?_eq_none fun h ↦ hp (mem_restrictTo (ho.dom hS h)).1
   have hLa : ∀ p, accOf x.2 j t p → (liftView x.1.mem (accOf x.2 j t) s0.data.dmem)[p]? = s0.data.dmem[p]? :=
     fun p hp ↦ by
       rw [liftView, ExtHashMap.getElem?_union,
@@ -85,14 +130,6 @@ theorem inStep_locked (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReducti
     fun p hp ↦ by
       rw [liftView, ExtHashMap.getElem?_union, hs0n p hp, Option.none_or,
         getElem?_restrictTo_of (A := fun p ↦ ¬ accOf x.2 j t p) hp]
-  have hsa : ∀ p, accOf x.2 j t p → s'.data.dmem[p]? = s0.data.dmem[p]? := fun p hp ↦ by
-    have h := hcb.2 p
-    change s'.data.dmem[p]? = s0.data.dmem[p]?.or (restrictTo τ.c.mem fun p ↦ ¬ accOf x.2 j t p)[p]? at h
-    rw [h, getElem?_restrictTo_of_not (A := fun p ↦ ¬ accOf x.2 j t p) fun h ↦ h hp, Option.or_none]
-  have hsn : ∀ p, ¬ accOf x.2 j t p → s'.data.dmem[p]? = τ.c.mem[p]? := fun p hp ↦ by
-    have h := hcb.2 p
-    change s'.data.dmem[p]? = s0.data.dmem[p]?.or (restrictTo τ.c.mem fun p ↦ ¬ accOf x.2 j t p)[p]? at h
-    rw [h, hs0n p hp, Option.none_or, getElem?_restrictTo_of (A := fun p ↦ ¬ accOf x.2 j t p) hp]
   have hkept0 : Kept (restrictTo x.1.mem (accOf x.2 j t)) s0.data.dmem := (ho.2 _ (hK _ _ ho.1)).1
   -- the replay transported to the SC state after the step, under the old ghost
   have hdr := hc.replay.disc ((hc.noQ hg).mono hQ) hG (fun _ ↦ ⟨mid, ht, hm⟩) hc.firstOk
