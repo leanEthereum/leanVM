@@ -14,6 +14,7 @@ public import Zkvm.Wire.OneEncoding
 public import Zkvm.Wire.Honest
 public import Pcs.Bridge.StackedWhirPaper
 public import Zkvm.EndToEnd.SecurityLevel
+public import Zkvm.EndToEnd.BatchSoundness
 
 public section
 
@@ -30,6 +31,10 @@ for the compiled extractor `LeanVM.CostMachine.knowledgeExtractorProgram`, with 
   `knowledgeSoundnessBound` is at most `2^-4`, respectively below `1/2`
   (`LeanVM.knowledgeSoundnessBound_le`, `LeanVM.knowledgeSoundnessBound_lt_half`,
   `Zkvm/EndToEnd/SecurityLevel.lean`);
+* batch knowledge soundness at the same bound, for many statements and proofs against one
+  permutation, the bound at the calls of the adversary and the verifications together
+  (`LeanVM.batchKnowledgeSoundness_of_knowledgeSoundness`, `LeanVM.batchKnowledgeSoundness_pairs`,
+  `Zkvm/EndToEnd/BatchSoundness.lean`): one error term for a recursion tree, not one per node;
 * `LeanVM.completeness_holds : Completeness` (`Zkvm/EndToEnd/Instance.lean`): every honest prover,
   a script the verifier program accepts against every choice of challenges, compiled by the
   Fiat-Shamir runner, is complete;
@@ -95,6 +100,10 @@ example : LeanVM.ProveRunsExecutableScript := LeanVM.Prover.proveRunsExecutableS
 /-- info: 'LeanVM.knowledgeSoundnessBound_lt_half' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.knowledgeSoundnessBound_lt_half
+
+/-- info: 'LeanVM.batchKnowledgeSoundness_pairs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.batchKnowledgeSoundness_pairs
 
 /-- info: 'LeanVM.completenessError_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -179,6 +188,11 @@ theorem Zkvm.theorems_hold :
         (LeanVM.knowledgeSoundnessBound_le le_rfl),
       fun adversary h ↦ (LeanVM.CostMachine.knowledgeExtractorProgram_sound adversary _ h).trans_lt
         (LeanVM.knowledgeSoundnessBound_lt_half le_rfl)⟩
+  leanVmBatchKnowledgeSoundness :=
+    ⟨LeanVM.batchKnowledgeSoundness_of_knowledgeSoundness
+        LeanVM.CostMachine.knowledgeExtractorProgram_sound,
+      fun adversary _ _ hA hk ↦ LeanVM.batchKnowledgeSoundness_pairs
+        LeanVM.CostMachine.knowledgeExtractorProgram_sound adversary hA hk⟩
   leanVmCompleteness := LeanVM.completeness_holds
   executableProverHonest := LeanVM.Prover.executableScript_isHonest
   proveRunsExecutableScript := LeanVM.Prover.proveRunsExecutableScript_holds
