@@ -41,9 +41,10 @@ and witness and the claims it publishes. The witness streams `aggregate` pushes 
 **Where this is not the Rust's.** The fresh point is read by the verifier's own walk up to its bus
 phase (`replayBytecodePoint`), its checks included, where the Rust walks the whole proof with no
 check (`verifier::replay_unchecked`), and a child is `invalidChild` unless the deferring verifier
-accepts it (`verifyDeferred`), where the Rust verifies no child and the guest's run rejects it
-(`ProvingFailed`, or an error of a later check first). The two agree on every child the deferring
-verifier accepts, and on any other both end in an error (`Error::Prove` for the binary). A carried
+accepts it (`verifyDeferred`), where the Rust verifies no child and the guest's run rejects what
+its checks catch (`ProvingFailed`, or an error of a later check first). The two agree on every child
+the deferring verifier accepts; on another, the Rust can aggregate a child whose proof bytes were
+altered where the guest's checks do not read them (a malleable child), which this rejects. A carried
 claim's point of another length than the bytecode's variable count is `invalidChild` here in the
 child's turn, where the Rust checks it before the request's other checks: the two differ only in
 which error they return.
