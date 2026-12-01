@@ -55,6 +55,10 @@ inductive CutKind where
   `g2` at `x1` and `x2`, of `n1` and `n2` bytes, apart; the template keeps both carves' aliases and element regions.
   Walks start here. -/
   | carve2 (src : Nat) (g1 : Nat) (x1 : Sym) (n1 : Nat) (g2 : Nat) (x2 : Sym) (n2 : Nat) (h : Nat)
+  /-- Back from the `nth` call leaf of cut `src`'s walk that returns to directive `i`: one template per source (a
+  callee reached from several states, each its own cut), results and heap ranges as `.call`. -/
+  | callFrom (src : Nat) (i : Nat) (res : List (Reg64 × Nat)) (heap : Option (List (Sym × Sym)) := none)
+      (born : List (Nat × Sym) := []) (resM : List (Nat × Nat × Nat) := []) (nth : Nat := 0)
 
 /-- A function's skeleton: its code, the entry's cut, the named values with their values at the entry, the heap
 ranges over the named values (from the first loop head on), the cuts. -/
@@ -109,6 +113,19 @@ structure Skel where
   /-- Stack arguments `(a, n)`: `n` words above the return address, the entry region whose base ghost is `a`
   (`entryCutS`); every walk reaches them through the frame's pointer (`stkS`, `stackAl`). -/
   stack : Option (Nat × Nat) := none
+  /-- Label regions `(g, label)`: the kept region of base ghost `g` (in `regions`) is the static data at `label`
+  (`.rodata`, `entryCutL`); every template places it (`Cut2.labels`). -/
+  labels : List (Nat × Label) := []
+  /-- Words `(g, off, n, v)` of the kept region of base ghost `g` that every template knows: a static table's bytes,
+  or a named value's definition as a load (`defsOf`: `20 := load 1 24 8` is the word at offset 24 of the region of
+  ghost `5`, `.var 20`). -/
+  known : List (Nat × Nat × Nat × Sym) := []
+  /-- Alignments `(g, a)`: walks from a cut keeping the region of base ghost `g` start with its base a multiple of
+  `2 ^ a` (a static table read by aligned vector moves). -/
+  aligns : List (Nat × Nat) := []
+  /-- `Skel.autoBorn` also names a join's path-dependent registers (a head or `.stop` whose sources give a register in
+  different forms: a fresh ghost, `init` and `locs`). `false` keeps the hints of skeletons written before. -/
+  joins : Bool := false
   cuts : List CutKind
 
 /-- `x` in an increasing list without repetition. -/
@@ -218,6 +235,47 @@ def entryCutS (code : List Directive) (jumps : List (Nat × Nat)) (fsz : Nat) (r
   { toCut2 := { Cut2.entry fsz rs [] [] (retOf code jumps (stops.getD (stopsOf code jumps extra))
       { toCut2 := { Cut2.entry fsz rs [] [] with aliases := al } } align) with aliases := al } }
 
+/-- The entry's template with label regions `labs` at base ghosts `a + j` (`entryGL`) and known words `lw`. -/
+def Cut2.entryL (fsz : Nat) (rest : List (Nat × Nat)) (labs : List (Label × Nat)) (a : Nat) (lw : List Write)
+    (ret : Nat := 0) : Cut2 :=
+  { Cut.entry fsz (rest ++ labs.mapIdx fun j q => (a + j, q.2)) ret with
+    words := ⟨0, fsz, 8, .var 16⟩ :: lw
+    labels := labs.mapIdx fun j q => (q.1, 1 + rest.length + j) }
+
+/-- **The entry cut with label regions** (`.rodata` tables the function reads): `entryCut`, then label `j` of `labs`
+a region of base ghost `a + j` (any ghosts no named value uses), its words `lw` known (a table's bytes, by region
+index: the labels' regions follow `rs`'s). -/
+def entryCutL (code : List Directive) (jumps : List (Nat × Nat)) (fsz : Nat) (rs : List (Nat × Nat))
+    (labs : List (Label × Nat)) (a : Nat) (lw : List Write := []) (extra : List Nat := [])
+    (stops : Option (List Nat) := none) (align : Nat := 0) : Cut2H :=
+  { toCut2 := Cut2.entryL fsz rs labs a lw
+      (retOf code jumps (stops.getD (stopsOf code jumps extra)) { toCut2 := Cut2.entryL fsz rs labs a lw } align) }
+
+/-- The words `(g, off, 8, .var j)` of the named values defined as 8-byte loads from a region of the entry `c`
+(`j := load r off 8`, region `r` of base ghost `g`), outside the ranges `dirty` (`(r, lo, hi)` by region index):
+`Skel.known`. -/
+def defsOf (c : Cut2H) (named : List (Nat × Sym)) (dirty : List (Nat × Nat × Nat) := []) :
+    List (Nat × Nat × Nat × Sym) :=
+  named.filterMap fun p => match p.2 with
+    | .load r o 8 => if r == 0 || dirty.any (fun d => d.1 == r && decide (d.2.1 < o + 8) && decide (o < d.2.2))
+        then none else (c.rs[r]?).map fun q => (q.1, o, 8, .var p.1)
+    | _ => none
+
+/-- The named values' definitions as the entry's known words: `⟨r, off, 8, load r off 8⟩` for `j := load r off 8` (a
+word read back as itself, `selfLoadOk`). -/
+def selfLoads (named : List (Nat × Sym)) : List Write :=
+  (named.filterMap fun p => match p.2 with
+    | .load r o 8 => if r == 0 then none else some (⟨r, o, 8, .load r o 8⟩ : Write)
+    | _ => none).eraseDups
+
+/-- **The entry cut with definitions** (`entryCut` with `selfLoads named` known, `V.At2H.entryVD`): an edge from it
+decides a template word `.var j` of a named value `j := load r off 8` (`defsOf`, `Skel.known`). -/
+def entryCutD (code : List Directive) (jumps : List (Nat × Nat)) (fsz : Nat) (rs : List (Nat × Nat))
+    (named : List (Nat × Sym)) (extra : List Nat := []) (stops : Option (List Nat) := none) (align : Nat := 0) :
+    Cut2H :=
+  { toCut2 := Cut2.entry fsz rs [] (selfLoads named)
+      (retOf code jumps (stops.getD (stopsOf code jumps extra)) { toCut2 := Cut2.entry fsz rs [] [] } align) }
+
 /-- The bounds a walk from a cut at directive `i` starts with (`Skel.bounds`). -/
 def bndS (l : List (Nat × Sym × Nat)) (i : Nat) (S : SState) : SState :=
   l.foldl (fun S q => if q.1 == i then S.withBound q.2.1 q.2.2 else S) S
@@ -229,7 +287,12 @@ def carveTemplate (A : Cut2H) (g : Nat) (x : Sym) (sz h : Nat) : Cut2H :=
   let al : List (Sym × Nat × Int) := (List.range (sz / 8 + 1)).flatMap fun i =>
     (aliasCands A.toCut2.S (if i == 0 then x else .bin .add .W64 x (.lit (8 * i)))).map
       fun t => (t, r, ((8 * i : Nat) : Int))
-  { A with rs := A.rs ++ [(g, sz)], hregs := [(r, h)], aliases := al.eraseDups }
+  -- elements of other heap ranges stay placed, with their aliases (`carveOkD`)
+  let keep := !A.hregs.isEmpty && A.hregs.all (·.2 != h)
+  { A with
+    rs := A.rs ++ [(g, sz)]
+    hregs := (if keep then A.hregs else []) ++ [(r, h)]
+    aliases := ((if keep then A.aliases else []) ++ al).eraseDups }
 
 /-- Two carves' template (`.carve2`): `A` with regions `(g1, n1)` at `x1` and `(g2, n2)` at `x2` from heap range `h`,
 both element regions, both carves' aliases (`carveOk2S`). -/
@@ -255,9 +318,16 @@ def walked (j : Nat) : Bool := !(sk.cuts.any fun c => match c with
   | .heapDrop src => src == j
   | _ => false)
 
-/-- A walk's start at cut `c`: aligned (`align`), the stack arguments reachable (`stack`), the bounds (`bounds`). The
-walk files run `sk.startS c`. -/
-def startS (c : Cut2H) : SState := bndS sk.bounds c.i (stkS sk.stack sk.fsz c (alS sk.align c.toCut2.S))
+/-- The alignments `al` (by base ghost) of the regions `c` keeps. -/
+def alR (al : List (Nat × Nat)) (c : Cut2H) (S : SState) : SState :=
+  al.foldl (fun S q => match c.rs.findIdx? (·.1 == q.1) with
+    | some r => S.withAlign r q.2
+    | none => S) S
+
+/-- A walk's start at cut `c`: aligned (`align`, `aligns`), the stack arguments reachable (`stack`), the bounds
+(`bounds`). The walk files run `sk.startS c`. -/
+def startS (c : Cut2H) : SState :=
+  bndS sk.bounds c.i (stkS sk.stack sk.fsz c (alR sk.aligns c (alS sk.align c.toCut2.S)))
 
 /-- The leaves of the walk from a cut. -/
 def leaves (c : Cut2H) : List Leaf :=
@@ -271,6 +341,7 @@ def heaps : List (Sym × Sym) := sk.heap ++ sk.cuts.flatMap fun c => match c wit
   | .heapAdd _ e => [e]
   | .call _ _ (some h) _ _ => h
   | .callRet _ _ (some h) _ _ => h
+  | .callFrom _ _ _ (some h) _ _ _ => h
   | _ => []
 
 /-- The named values that are locations' candidates: not a heap range's ghost whose entry value is a compound
@@ -283,7 +354,7 @@ def kept : List (Nat × Sym) := keepNamed (sk.live ++ sk.cuts.flatMap fun c => m
   | .head _ _ init _ _ _ _ => init
   | .stop _ _ init _ _ _ _ => init
   | .call _ res _ born resM => res.map (fun q => (q.2, Sym.var q.2)) ++ born ++ resM.map fun q => (q.2.2, .var q.2.2)
-  | .callRet _ res _ born resM =>
+  | .callRet _ res _ born resM | .callFrom _ _ res _ born resM _ =>
     res.map (fun q => (q.2, Sym.var q.2)) ++ born ++ resM.map fun q => (q.2.2, .var q.2.2)
   | .carve _ g x _ _ => [(g, x)]
   | .carve2 _ g1 x1 _ g2 x2 _ _ => [(g1, x1), (g2, x2)]
@@ -296,7 +367,17 @@ def withRegions (c : Cut2H) (elems : List (Nat × Nat × Nat)) : Cut2H :=
   let hregs := elems.zipIdx.map fun q => (r0 + q.2, q.1.2.2)
   let al : List (Sym × Nat × Int) :=
     (sk.regions ++ elems.map fun e => (e.1, e.2.1)).zipIdx.map fun q => (.var q.1.1, c.rs.length + q.2, 0)
-  { c with rs, hregs, aliases := al, dirty := c.dirty ++ sk.dirty.filter fun d => !c.dirty.contains d }
+  let labels := (rs.zipIdx.filterMap fun q => (sk.labels.lookup q.1.1).map (·, q.2))
+  let has := fun (w : Write) => c.words.any fun w' => w'.r == w.r && decide (w'.off < w.off + w.n) &&
+    decide (w.off < w'.off + w'.n)
+  let kn : List Write := sk.known.filterMap fun q => (rs.findIdx? (·.1 == q.1)).bind fun r =>
+    let w : Write := ⟨r, q.2.1, q.2.2.1, q.2.2.2⟩
+    if has w then none else some w
+  { c with
+    rs, hregs, aliases := al
+    dirty := c.dirty ++ sk.dirty.filter fun d => !c.dirty.contains d
+    labels := c.labels ++ labels.filter fun l => !c.labels.contains l
+    words := c.words ++ kn }
 
 /-- The identity substitution of the named values `l`. -/
 def idσ (l : List Nat) : List (Nat × Sym) := l.map fun v => (v, .var v)
@@ -424,14 +505,35 @@ def inferRet (src : Nat) (A : Cut2H) (lf : Leaf) (res : List (Reg64 × Nat)) (he
     (resM.map fun (q : Nat × Nat × Nat) => (⟨q.1, q.2.1, 8, .var q.2.2⟩ : Write)) }
   some { c with ret := retOf sk.code sk.jumps sk.stops c sk.align }
 
+/-- The forms of element regions placed at a head (`elems`): a carve's address `x` for its ghost, so a register
+holding it (`rsi` after `addq %r8, %rsi`) locates the ghost. -/
+def elemForms (elems : List (Nat × Nat × Nat)) : List (Nat × Sym) :=
+  elems.filterMap fun e => sk.cuts.findSome? fun c => match c with
+    | .carve _ g x _ _ => if g == e.1 then some (g, x) else none
+    | .carve2 _ g1 x1 _ g2 x2 _ _ => if g1 == e.1 then some (g1, x1) else if g2 == e.1 then some (g2, x2) else none
+    | _ => none
+
+/-- `c` with each placed element's aliases from its form (`elemForms`): the register forms of `x + 8 i` (`40(%rsi,%r8)`
+with `rsi + r8` the element's address), as a carve's. -/
+def elemAliases (elems : List (Nat × Nat × Nat)) (c : Cut2H) : Cut2H :=
+  let S := c.toCut2.S
+  let al : List (Sym × Nat × Int) := (sk.elemForms elems).flatMap fun p =>
+    match c.rs.findIdx? (·.1 == p.1), elems.find? (·.1 == p.1) with
+    | some r, some e => (List.range (e.2.1 / 8 + 1)).flatMap fun i =>
+        (aliasCands S (if i == 0 then p.2 else .bin .add .W64 p.2 (.lit (8 * i)))).filterMap fun t =>
+          if t == .var p.1 then none else some (t, r, ((8 * i : Nat) : Int))
+    | _, _ => []
+  { c with aliases := (c.aliases ++ al).eraseDups }
+
 /-- A head's (or `.stop`'s) template at directive `hd`, from its defining edge. -/
 def inferHead (cs : List Cut2H) (j hd : Nat) (heap : Option (List (Sym × Sym))) (init : List (Nat × Sym))
     (elems : List (Nat × Nat × Nat)) (forms : List Sym) (srcs : List Nat) : Option Cut2H := do
   let cand := (srcs ++ List.range (j + 1)).filterMap fun s =>
     if !sk.walked s || !(srcs.isEmpty || srcs.contains s) then none else
     (cs[s]?.bind fun c => (sk.leaves c).find? (·.stop == .at hd)).map fun lf =>
-      let nm := init ++ (if sk.isEntry s then sk.live else sk.kept)
+      let nm := init ++ sk.elemForms elems ++ (if sk.isEntry s then sk.live else sk.kept)
       let c := sk.withRegions (inferAt hd sk.fsz nm lf.S (heap := heap.getD sk.heap)) elems
+      let c := sk.elemAliases elems c
       let c := match cs[s]? with
         | some A => unPtrs nm forms A lf.S (fixPtrs A lf.S c)
         | none => c
@@ -463,6 +565,12 @@ def infer1 (cs : List Cut2H) (j : Nat) : CutKind → Option Cut2H
     let lf ← (sk.leaves A).find? fun lf => match lf.stop with
       | .call _ i' => i' == i
       | _ => false
+    sk.inferRet src A lf res heap born resM
+  | .callFrom src i res heap born resM nth => do
+    let A ← cs[src]?
+    let lf ← ((sk.leaves A).filter fun lf => match lf.stop with
+      | .call _ i' => i' == i
+      | _ => false)[nth]?
     sk.inferRet src A lf res heap born resM
   | .heapAdd src e => do
     let A ← cs[src]?
@@ -559,6 +667,19 @@ def Skel.ambiguous (sk : Skel) (cs : List Cut2H) : List Nat :=
       | none => false
     | _ => false).map (·.2 + 1)
 
+/-- A term reads memory. -/
+def hasLoad : Sym → Bool
+  | .load .. | .loadx .. => true
+  | .bin _ _ a b => hasLoad a || hasLoad b
+  | .un _ _ a => hasLoad a
+  | .tern _ _ a b c => hasLoad a || hasLoad b || hasLoad c
+  | .ite _ a b => hasLoad a || hasLoad b
+  | _ => false
+
+/-- The skeleton's cuts (by index in `cuts`) whose location hints hold a load (`addAutoCuts` rejects them). -/
+def Skel.loadHints (sk : Skel) : List Nat :=
+  (sk.locs.filter fun q => q.2.1.any (hasLoad ·.2) || q.2.2.any (hasLoad ·.v)).map (·.1)
+
 /-- **The cuts of a skeleton**, the entry's excluded. -/
 def autoCuts (sk : Skel) : List Cut2H :=
   (sk.fix 8 (sk.entry :: sk.cuts.map fun _ => sk.entry)).drop 1
@@ -585,11 +706,16 @@ macro_rules
 syntax (name := autoCutsCmd) "auto_cuts " "[" ident,* "]" " := " term : command
 
 /-- Adds the templates `cs`, after checking no call cut is ambiguous (`amb`, `Skel.ambiguous`). -/
-public meta def addAutoCuts (names : List Name) (cs : List Cut2H) (amb : List Nat) : CommandElabM Unit := do
+public meta def addAutoCuts (names : List Name) (cs : List Cut2H) (amb : List Nat) (lds : List Nat := []) :
+    CommandElabM Unit := do
+  unless lds.isEmpty do
+    throwError "auto_cuts: the location hints (`locs`) of cuts {lds} hold a load, which no edge can check (it is \
+      pruned): name the value (`init := [(g, .load r o 8)]` with `locs` `(reg, .var g)`, or `born` on a call), or \
+      give its definition as a known word (`Skel.known`, `defsOf`)"
   unless amb.isEmpty do
     throwError "auto_cuts: call cuts {amb} are reached by leaves whose templates differ (a callee-saved register or \
-      word set differently on two paths); split the paths (`.callRet` by source line, a `.stop` before the call) or \
-      name the value (`born`)"
+      word set differently on two paths); split the paths (`.callFrom src i` per source, `.callRet` by source \
+      line, a `.stop` before the call) or name the value (`born`)"
   addCuts names cs
 
 macro_rules
@@ -598,6 +724,6 @@ macro_rules
     `(#eval show Lean.Elab.Command.CommandElabM Unit from
       let sk := $t
       let cs := X86.Auto.autoCuts sk
-      X86.Auto.addAutoCuts $(quote names) cs (sk.ambiguous (sk.entry :: cs)))
+      X86.Auto.addAutoCuts $(quote names) cs (sk.ambiguous (sk.entry :: cs)) sk.loadHints)
 
 end X86.Auto

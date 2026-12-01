@@ -110,8 +110,8 @@ def targets (cs : List Cut2H) (lf : Leaf) : List Nat :=
     let c : Option CutKind := sk.cuts[q]?
     let ok : Bool := match lf.stop, c with
       | .at i, some (CutKind.head ..) | .at i, some (CutKind.stop ..) => (cs[q + 1]?.map (·.i == i)).getD false
-      | .call _ i, some (CutKind.call ..) | .call _ i, some (CutKind.callRet ..) =>
-        (cs[q + 1]?.map (·.i == i)).getD false
+      | .call _ i, some (CutKind.call ..) | .call _ i, some (CutKind.callRet ..)
+      | .call _ i, some (CutKind.callFrom ..) => (cs[q + 1]?.map (·.i == i)).getD false
       | _, _ => false
     if ok then some (q + 1) else none
 
@@ -171,31 +171,61 @@ def srcLeaf (cs : List Cut2H) (j : Nat) : Option (Nat × Leaf) := do
       ((cs[s]?.map fun c => (sk.leaves c).any fun lf => match lf.stop with
         | .call _ i' => i' == i
         | _ => false).getD false)
+    | .callFrom src .. => some src
     | .head .. | .stop .. => sk.defSrc cs j B.i
     | _ => none
   let A ← cs[s]?
-  let lf ← (sk.leaves A).find? fun lf => match c, lf.stop with
-    | .call .., .call .. => true
-    | .callRet i .., .call _ i' => i == i'
-    | .head .., .at i | .stop .., .at i => i == B.i
-    | _, _ => false
+  let lf ← match c with
+    | .callFrom _ i _ _ _ _ nth => ((sk.leaves A).filter fun lf => match lf.stop with
+      | .call _ i' => i == i'
+      | _ => false)[nth]?
+    | _ => (sk.leaves A).find? fun lf => match c, lf.stop with
+      | .call .., .call .. => true
+      | .callRet i .., .call _ i' => i == i'
+      | .head .., .at i | .stop .., .at i => i == B.i
+      | _, _ => false
   some (s, lf)
 
-/-- The values cut `j + 1`'s source leaf holds, its template drops and a later walk reads: `(location, term)`. -/
+/-- At a head or `.stop` reached from several cuts (`Skel.joins`): the registers the sources' leaves give in different
+forms (a join after a conditional assignment: `rbx` is `1` on one path, a block's pointer on the other), with the
+defining source's value. The template holds the defining edge's form there; the others' edges would fail. -/
+def joinRegs (cs : List Cut2H) (j : Nat) : List (BLoc × Sym) := Id.run do
+  let some B := cs[j + 1]? | return []
+  let isJoin := match sk.cuts[j]? with
+    | some (.head ..) | some (.stop ..) => true
+    | _ => false
+  if !isJoin then return []
+  let some (d, lfd) := sk.srcLeaf cs j | return []
+  let some Ad := cs[d]? | return []
+  let srcs := sk.reaching cs j B.i
+  let un : List Reg64 := sk.unlocs.flatMap fun q => if q.1 == j then q.2 else []
+  let nmOf := fun (s : Nat) => sk.initOf j ++ (if sk.isEntry s then sk.live else sk.kept)
+  let form := fun (s : Nat) (r : Reg64) => (cs[s]?.bind fun A => ((sk.leaves A).find? (·.stop == .at B.i)).bind
+    fun lf => (lf.S.reg r).bind (nameLin (nmOf s) (keptOf (nmOf s))))
+  let rs := (regOrder.filter (· != .rsp)).filter (!un.contains ·)
+  return rs.filterMap fun r =>
+    let fd := form d r
+    if fd.isNone || srcs.all (fun s => form s r == fd) then none else
+    (lfd.S.reg r).bind fun v => if nameOk v then some (.reg r, toNamed Ad v) else none
+
+/-- The values cut `j + 1`'s source leaf holds, its template drops and a later walk reads: `(location, term)`; with
+`Skel.joins`, also a join's path-dependent registers (`joinRegs`). -/
 def dropsAt (cs : List Cut2H) (lvs : List (List Leaf)) (j : Nat) : List (BLoc × Sym) := Id.run do
   let some B := cs[j + 1]? | return []
   let some (s, lf) := sk.srcLeaf cs j | return []
   let some A := cs[s]? | return []
   let call := match sk.cuts[j]? with
-    | some (.call ..) | some (.callRet ..) => true
+    | some (.call ..) | some (.callRet ..) | some (.callFrom ..) => true
     | _ => false
   let un : List Reg64 := sk.unlocs.flatMap fun q => if q.1 == j then q.2 else []
   let rs : List Reg64 := if call then savedRegs else (regOrder.filter (· != .rsp)).filter (!un.contains ·)
   let cands : List (BLoc × Sym) :=
     (rs.filterMap fun r => (lf.S.reg r).map (.reg r, ·)) ++ (leafWords lf.S).map fun q => (.word q.1, q.2)
   let fuel := 4 * cs.length + 4
-  return (cands.filter fun q => !q.1.kept B && nameOk q.2 &&
-    sk.liveFrom cs lvs q.1 fuel [j + 1] [j + 1]).map fun q => (q.1, toNamed A q.2)
+  let js := if sk.joins then sk.joinRegs cs j else []
+  return ((cands.filter fun q => !q.1.kept B && nameOk q.2 &&
+    sk.liveFrom cs lvs q.1 fuel [j + 1] [j + 1]).map fun q => (q.1, toNamed A q.2)) ++
+    js.filter fun q => !cands.any fun c => c.1 == q.1 && !c.1.kept B
 
 end Skel
 
@@ -239,9 +269,11 @@ def addHints (j : Nat) (hs : List BHint) : Skel :=
     | some (.stop k h i e f s st) => some (.stop k h (i ++ nm) e f s st)
     | some (.call s r h b m) => some (.call s r h (b ++ nm) m)
     | some (.callRet s r h b m) => some (.callRet s r h (b ++ nm) m)
+    | some (.callFrom s i r h b m n) => some (.callFrom s i r h (b ++ nm) m n)
     | _ => none
   match c', sk.cuts[j]? with
-  | some c, some (.call ..) | some c, some (.callRet ..) => { sk with cuts := sk.cuts.set j c }
+  | some c, some (.call ..) | some c, some (.callRet ..) | some c, some (.callFrom ..) =>
+    { sk with cuts := sk.cuts.set j c }
   | some c, _ => { sk with cuts := sk.cuts.set j c, locs := sk.locs ++ [(j, regs, words)] }
   | none, _ => sk
 
@@ -273,7 +305,7 @@ def autoBornAt (sk : Skel) (j g : Nat) : Skel × Nat × List BHint := Id.run do
   let ds := sk.dropsAt cs (cs.map sk.leaves) j
   if ds.isEmpty then return (sk, g, [])
   let call := match sk.cuts[j]? with
-    | some (.call ..) | some (.callRet ..) => true
+    | some (.call ..) | some (.callRet ..) | some (.callFrom ..) => true
     | _ => false
   let mut sk := sk
   let mut done : List BHint := []

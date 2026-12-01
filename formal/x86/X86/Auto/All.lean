@@ -202,6 +202,8 @@ public import X86.Auto.LMAEntry
 public import X86.Auto.LMALoop
 public import X86.Auto.LMAStore
 public import X86.Auto.LMAWalks
+public import X86.Auto.LSizesCuts
+public import X86.Auto.LSizesWalks
 public import X86.Auto.Leaf
 public import X86.Auto.Lin
 public import X86.Auto.LinkCall
@@ -283,6 +285,10 @@ public import X86.Auto.MCTranspose
 public import X86.Auto.MCTransposeCuts
 public import X86.Auto.MCWritten
 public import X86.Auto.MCWrittenCuts
+public import X86.Auto.MisfitCuts
+public import X86.Auto.MisfitDefs
+public import X86.Auto.MisfitEdges
+public import X86.Auto.MisfitWalks
 public import X86.Auto.MlFAlloc
 public import X86.Auto.MlFCuts
 public import X86.Auto.MlFDefs
@@ -292,6 +298,7 @@ public import X86.Auto.MlFInv
 public import X86.Auto.MlFMacros
 public import X86.Auto.MlFWalks
 public import X86.Auto.MlFWalks2
+public import X86.Auto.MulLCuts
 public import X86.Auto.MulV
 public import X86.Auto.Outer
 public import X86.Auto.PE
@@ -348,7 +355,6 @@ public import X86.Auto.ProjNewJoin
 public import X86.Auto.ProjNewLoop
 public import X86.Auto.ProjNewMs
 public import X86.Auto.ProjNewPm
-public import X86.Auto.ProjNewPmJ
 public import X86.Auto.ProjNewRet
 public import X86.Auto.ProjNewRet2
 public import X86.Auto.ProjNewSpec
@@ -397,6 +403,7 @@ public import X86.Auto.RulesCallW
 public import X86.Auto.RulesE
 public import X86.Auto.RulesH
 public import X86.Auto.RulesHD
+public import X86.Auto.RulesK
 public import X86.Auto.SBlockCuts
 public import X86.Auto.SBlockDefs
 public import X86.Auto.SBlockInv
