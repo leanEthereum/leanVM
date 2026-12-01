@@ -10,6 +10,7 @@ public import X86.Auto.BytesOpDefs
 public import X86.Auto.BytesOpKit
 public import X86.Auto.BytesOpWalks
 public import X86.Auto.CallKit
+public import X86.Auto.CalleeKits
 public import X86.Auto.CalleesV
 public import X86.Auto.CarveOff
 public import X86.Auto.Cases
@@ -123,6 +124,7 @@ public import X86.Auto.JumpBytesOp
 public import X86.Auto.JumpHintDemo
 public import X86.Auto.KOf
 public import X86.Auto.KOfWalks
+public import X86.Auto.KeepFr
 public import X86.Auto.Kit
 public import X86.Auto.LMA
 public import X86.Auto.LMACuts
@@ -168,6 +170,7 @@ public import X86.Auto.LinkT1e
 public import X86.Auto.LinkT1f
 public import X86.Auto.LinkTCuts
 public import X86.Auto.LinkTWalks
+public import X86.Auto.LinkTurn
 public import X86.Auto.LinkV
 public import X86.Auto.MCBuildLeaves
 public import X86.Auto.MCBuildLeavesCuts
@@ -233,6 +236,7 @@ public import X86.Auto.PECuts
 public import X86.Auto.PEDefs
 public import X86.Auto.PEWalks
 public import X86.Auto.PVDefs
+public import X86.Auto.PerTurn
 public import X86.Auto.PfFCalls
 public import X86.Auto.PfFCuts
 public import X86.Auto.PfFDefs
@@ -305,6 +309,7 @@ public import X86.Auto.ViewMatch
 public import X86.Auto.ViewMem
 public import X86.Auto.ViewPieces
 public import X86.Auto.ViewSlice
+public import X86.Auto.ViewSlots
 public import X86.Auto.ViewSpec
 public import X86.Auto.ViewVec
 public import X86.Auto.WPCuts

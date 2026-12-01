@@ -3,6 +3,7 @@ module
 public import X86.Auto.GrindFromDefs
 public import X86.Auto.GrindFromWalks
 public import X86.Auto.CalleesV
+public import X86.Auto.CalleeKits
 public import X86.Auto.EvArith
 public import X86.Auto.ViewLoop
 public import X86.Pilot.GFrSearch
@@ -48,8 +49,10 @@ def Tpl (m : MachineData) (d : DataMem) : Prop := lanesAt d (S m + BitVec.ofNat 
 def I1 (m : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop := Wr m d.dmem ∧ SK m d.dmem ∧ Cp m d.dmem
 def I2 (m : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
   Wr m d.dmem ∧ SK m d.dmem ∧ TAt d.dmem (S m + BitVec.ofNat 64 3008) (tA (tIn m))
-def I3 (m : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Wr m d.dmem ∧ SK m d.dmem ∧ TAt d.dmem (S m + BitVec.ofNat 64 3008) (tA (tIn m)) ∧ Tpl m d.dmem
+/-- What the search keeps: writes only in the frame and `self`, `self` as at the entry, the copy and the template. -/
+def Kp (m : MachineData) (d : DataMem) : Prop :=
+  Wr m d ∧ SK m d ∧ TAt d (S m + BitVec.ofNat 64 3008) (tA (tIn m)) ∧ Tpl m d
+def I3 (m : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop := Kp m d.dmem
 
 /-! ## The views kit -/
 
@@ -230,27 +233,25 @@ theorem fnPre (hpre : PreV m) {d : MachineData} (hk : Kept m.dmem d.dmem) (hw : 
   · rw [hsp, toNat_add_ofNat _ _ (by omega)]
     omega
 
-/-- **Back from `first_nonce`** (its window at 96): `Wr`, `self`, the copy and the template kept. -/
-theorem fnAfter (hpre : PreV m) {d1 d2 : MachineData} (hw : Wr m d1.dmem) (hs : SK m d1.dmem)
-    (hT : TAt d1.dmem (S m + BitVec.ofNat 64 3008) (tA (tIn m))) (hTp : Tpl m d1.dmem)
-    (hsp : rspOf d1 = S m + BitVec.ofNat 64 2928) (hq : FirstNonce.Post d1 d2) :
-    Wr m d2.dmem ∧ SK m d2.dmem ∧ TAt d2.dmem (S m + BitVec.ofNat 64 3008) (tA (tIn m)) ∧ Tpl m d2.dmem := by
-  have hF : SameOutside d1.dmem d2.dmem fun a => ∃ p ∈ [(96, 2832)], In (S m + BitVec.ofNat 64 p.1, p.2) a :=
-    hq.2.1.mono fun a h => ⟨_, List.mem_singleton_self _, by
-      unfold FirstNonce.TOf at h; rw [hsp, sub_off _ (by decide)] at h; exact h⟩
-  have hW2 := frStepO hpre (by decide) hw hs hF
-  have hct := keepCT hpre hT hTp (keepFr hpre hF (o := 3008) (l := 432) (by decide) (by decide))
-  exact ⟨hW2.1, hW2.2, hct.1, hct.2⟩
+/-- The copy and the template read only frame bytes 3008 to 3440. -/
+theorem ctLoc (hpre : PreV m) : FrLocal (S m) [(3008, 432)] fun d =>
+    TAt d (S m + BitVec.ofNat 64 3008) (tA (tIn m)) ∧ Tpl m d := fun _ _ h hc =>
+  keepCT hpre hc.1 hc.2 fun a ha => h a ⟨_, List.mem_singleton_self _, ha⟩
 
-/-- The copy and the template at a leaf that misses them (frame bytes 3008 to 3440, decided). -/
-theorem leafCT (hpre : PreV m) {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+/-- **A leaf writing only the frame and missing the copy and the template** keeps `Kp` (decided). -/
+theorem kpLeaf (hpre : PreV m) {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st' : MachineState} {S' : SState} (hA : At2H k m 3488 [] A P g st) (hr : A.rs[0]? = some (17, 3496))
-    (hm : Match (A.envAt k g st.data) S' st'.data) (hav : avoid A.toCut 0 3008 3440 (limOf S') = true)
-    (hT : TAt st.data.dmem (S m + BitVec.ofNat 64 3008) (tA (tIn m))) (hTp : Tpl m st.data.dmem) :
-    TAt st'.data.dmem (S m + BitVec.ofNat 64 3008) (tA (tIn m)) ∧ Tpl m st'.data.dmem := by
-  have hk := At2H.leafKeep hA hm hr (by decide) hav
-  rw [← gS hA] at hk
-  exact keepCT hpre hT hTp hk
+    (hm : Match (A.envAt k g st.data) S' st'.data) (hw : wrOkR 3488 [] S' = true)
+    (hav : [(3008, 432)].all (fun p => decide (p.1 + p.2 ≤ 3488 + 8) && avoid A.toCut 0 p.1 (p.1 + p.2) (limOf S'))
+      = true) (h : Kp m st.data.dmem) : Kp m st'.data.dmem := by
+  have hfr := frLeaf hpre h.1 h.2.1 (At2H.leafFr hA hr hm hw)
+  exact ⟨hfr.1, hfr.2, FrLocal.leaf hA hm hr (ctLoc hpre) hav h.2.2⟩
+
+/-- **An effect inside frame pieces `L`** apart from the copy and the template (decided) keeps `Kp`. -/
+theorem kpEff (hpre : PreV m) {d d' : DataMem} {L : List (Nat × Nat)} (hL : frOk L = true)
+    (hd : frApart 3496 [(3008, 432)] L = true) (hF : SameOutside d d' (FrP (S m) L)) (h : Kp m d) : Kp m d' := by
+  have h2 := frStepO hpre hL h.1 h.2.1 hF
+  exact ⟨h2.1, h2.2, FrLocal.eff (ctLoc hpre) (nwS hpre) hd hF h.2.2⟩
 
 /-! ## The entry -/
 

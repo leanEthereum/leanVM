@@ -28,8 +28,7 @@ section
 variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
 
 def Srch (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Wr m d.dmem ∧ SK m d.dmem ∧ TAt d.dmem (S m + BitVec.ofNat 64 3008) (tA (tIn m)) ∧ Tpl m d.dmem ∧
-    g 21 = BitVec.ofNat 64 (laneN (tIn m))
+  Kp m d.dmem ∧ g 21 = BitVec.ofNat 64 (laneN (tIn m))
 abbrev bN (g : Nat → BitVec 64) : Nat := (g 22).toNat / 64
 def I4 (m : MachineData) (n0 : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Srch m g d ∧ g 22 = BitVec.ofNat 64 (64 * bN g) ∧ bN g ≤ n0 / 64
@@ -56,6 +55,32 @@ def I11 (m : MachineData) (n0 : Nat) (g : Nat → BitVec 64) (d : MachineData) :
 structure N0 (m : MachineData) (n0 : Nat) : Prop where
   is : IsNonce (tIn m) (bitsOf m) 0 n0
   lt : n0 + 1 < 2 ^ 64
+
+/-- **`first_nonce`'s precondition** at a call from the frame, lane in RSI. -/
+theorem fnPreS (hpre : PreV m) {d : MachineData} (hk : Kept m.dmem d.dmem) (hK : Kp m d.dmem)
+    (hdi : d.regs.get64 .rdi = S m + BitVec.ofNat 64 3032) (hsp : rspOf d = S m + BitVec.ofNat 64 2928)
+    (hsi : d.regs.get64 .rsi = BitVec.ofNat 64 (laneN (tIn m))) (hdf : d.df = false) : FirstNonce.Pre d := by
+  have := laneN_lt hpre.n4
+  exact fnPre hpre hk hK.1 hdi hsp (by simp only [FirstNonce.atOf, hsi, BitVec.toNat_ofNat, Width.bits]; omega) hdf
+
+/-- **Back from `first_nonce` on batch `b`** (its window at 96, the template the copy's lanes, lane in RSI): `Kp`
+kept, the least nonce if `b` is its batch. -/
+theorem fnPost (hpre : PreV m) {n0 b : Nat} (hN : N0 m n0) (hb : b ≤ n0 / 64) {d1 d2 : MachineData}
+    (hK : Kp m d1.dmem) (hdi : d1.regs.get64 .rdi = S m + BitVec.ofNat 64 3032)
+    (hsp : rspOf d1 = S m + BitVec.ofNat 64 2928) (hsi : d1.regs.get64 .rsi = BitVec.ofNat 64 (laneN (tIn m)))
+    {env : Env} (h8 : d1.regs.get64 .r8 = maskT.eval env) (hv4 : (env.vars 4).toNat % 2 ^ 32 = bitsOf m)
+    (hdx : d1.regs.get64 .rdx = BitVec.ofNat 64 (64 * b)) (hcx : d1.regs.get64 .rcx = enB (BitVec.ofNat 64 (64 * b)))
+    (hq : FirstNonce.Post d1 d2) :
+    Kp m d2.dmem ∧ ((d2.regs.get64 .rax = 1 ∧ d2.regs.get64 .rdx = BitVec.ofNat 64 n0 ∧ b = n0 / 64) ∨
+      (d2.regs.get64 .rax = 0 ∧ b < n0 / 64)) := by
+  refine ⟨kpEff hpre (by decide) (by decide) (firstNoncePostFr hsp (by decide) hq).1 hK, ?_⟩
+  have h6 : 64 * b < 2 ^ 64 := by have := hN.lt; omega
+  have := laneN_lt hpre.n4
+  exact fnRes hN.is hN.lt hpre.n4 hpre.bits hb (by
+    unfold FirstNonce.tplState; rw [FirstNonce.tplOf, hdi, show (3032 : Nat) = 3008 + 24 from rfl, add_ofNat_add]
+    exact tAt_lanes hK.2.2.1) (by simp only [FirstNonce.atOf, hsi, BitVec.toNat_ofNat, Width.bits]; omega)
+    (by rw [FirstNonce.maskOf, h8, maskT_eval _ hv4 hpre.bits])
+    (by rw [FirstNonce.sOf, hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h6]) (by rw [FirstNonce.eOf, hcx]) hq
 
 /-- **`find_first`'s precondition** at a call from the frame: its window the frame's first 2936 bytes, the captures
 at 2968 pointing to the template (3240), the lane (3000), `from` (2960) and `bits` (2948). -/
@@ -96,11 +121,11 @@ theorem step3 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2H k m 3488 [] c3 (I3 m) g st) :
     Eventually stepX (fun st' => (∃ g', At2H k m 3488 [] c4 (I4 m n0) g' st') ∨
       ∃ g', At2H k m 3488 [] c6 (I6 m n0) g' st') st := by
-  obtain ⟨hW, hSK, hT, hTp⟩ := hA.p
+  have hK : Kp m st.data.dmem := hA.p
   have hb : (m.regs.get64 .rsi).toNat % 4294967296 < 64 := hpre.bits
   have hcnt : (c3.envAt k g st.data).load 0 3232 8 = BitVec.ofNat 64 (tA (tIn m)).n := by
     rw [← ev_ldS, ldFr hpre hA rfl (by decide), show (3232 : Nat) = 3008 + 224 from rfl, add_ofNat_add]
-    exact hT.2
+    exact hK.2.2.1.2
   have hlane := laneT_eval _ hpre.n4 hcnt
   have hn := nwS hpre
   unfold NoWrap at hn
@@ -109,8 +134,7 @@ theorem step3 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
   refine hA.walk hp w3 (by walk_ret) ?_
   auto_leaves cut (
     auto_toL hA c4 (I4 m n0) [I4, Srch, bN, laneT] with [(22, .lit 0), (21, laneT)] pre (
-      have hfr := frLeaf hpre hW hSK (At2H.leafFr hA rfl hm (by decide +kernel))
-      have hct := leafCT hpre hA rfl hm (by decide +kernel) hT hTp))
+      have hK1 := kpLeaf hpre hA rfl hm (by decide +kernel) (by decide +kernel) hK))
     call (
     auto_callW hA hff ok36 (I6 m n0)
     all_goals
@@ -121,7 +145,6 @@ theorem step3 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
       fr_word hA hm 2992 as w3 with (S m)
       fr_word hA hm 3000 : laneT as wl with (S m)
       obtain ⟨htp, hlp, hfp, hbp⟩ := ffCaps hsi w0 w1 w2 w3
-      have hfr := frLeaf hpre hW hSK (At2H.leafFr hA rfl hm (by decide +kernel))
       have h10 := b_ge10 _ hv4 hl.2.1.2.1
       have hl25 : FindFirst.lane st1.data = laneN (tIn m) := by
         rw [FindFirst.lane, hlp, wl, hlane, BitVec.toNat_ofNat,
@@ -129,27 +152,22 @@ theorem step3 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
       have hbits : FindFirst.bits st1.data = bitsOf m := by
         rw [FindFirst.bits, hbp]
         exact knownBits hpre hA rfl hm (by decide +kernel) (by decide +kernel)
-      have hT1 := leafCT hpre hA rfl hm (by decide +kernel) hT hTp
-    case pre => exact ffPreV hpre hk hfr.1 hsp hsi hfp hlp hbp htp hl25 hbits (hdf.trans hpre.df)
+      have hK1 := kpLeaf hpre hA rfl hm (by decide +kernel) (by decide +kernel) hK
+    case pre => exact ffPreV hpre hk hK1.1 hsp hsi hfp hlp hbp htp hl25 hbits (hdf.trans hpre.df)
     case foot =>
       exact ⟨hq.1.same.mono fun a ⟨c, hc, h⟩ => .inl (by rw [List.mem_singleton.mp hc] at h; exact h), hq.1.saved⟩
     case post =>
-      have hW0 : FindFirst.W st1.data = S m + BitVec.ofNat 64 0 := by
-        unfold FindFirst.W; rw [show rspOf st1.data = _ from hsp, sub_off _ (by decide)]
-      have hF : SameOutside st1.data.dmem st2.data.dmem fun a =>
-          ∃ p ∈ [(0, 2928)], In (S m + BitVec.ofNat 64 p.1, p.2) a := hq.1.same.mono fun a ⟨c, hc, h⟩ =>
-        ⟨_, List.mem_singleton_self _, by rw [List.mem_singleton.mp hc, hW0] at h; exact h⟩
-      have hW2 := frStepO hpre (by decide) hfr.1 hfr.2 hF
-      have hct := keepCT hpre hT1.1 hT1.2 (keepFr hpre hF (o := 3008) (l := 432) (by decide) (by decide))
+      have hq' := findFirstPostFr hsp (by decide) hq
+      have hK2 := kpEff hpre (by decide) (by decide) hq'.1 hK1
       reg_is hm .rdi winT as hdi
       auto_args hA hm [.rdx] with (S m)
       fr_word hA hm 2960 as wf with (S m)
       have hwin := winT_eval _ hv4 h10 hpre.bits
       have hres := ffRes hN.is hN.lt hpre.n4 hpre.bits (w := 0) (W := Wb m) (Nat.zero_le _) (d := st1.data)
-        (by rw [htp]; exact hT1.2) hl25 (by simp only [FindFirst.wOf, reg, hdx]) (by rw [FindFirst.frm, hfp, wf]; rfl)
-        hbits (by rw [FindFirst.nOf, reg, hdi, hwin, BitVec.toNat_ofNat,
+        (by rw [htp]; exact hK1.2.2.2) hl25 (by simp only [FindFirst.wOf, reg, hdx])
+        (by rw [FindFirst.frm, hfp, wf]; rfl) hbits (by rw [FindFirst.nOf, reg, hdi, hwin, BitVec.toNat_ofNat,
           Nat.mod_eq_of_lt (by have := (win_tab ⟨_, hpre.bits⟩ h10).2.2.2.2; dsimp only at this; omega)])
-      have hE := hq.2
+      have hE := hq'.2.2
       rw [hres] at hE
       auto_vcl [I6, Hi, Srch, laneT, winT, eT, b32])
     trap (

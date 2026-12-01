@@ -28,7 +28,7 @@ theorem step8 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
     (hff : Spec (Labels.label X86.Code.F.Find_first_c2cd4347.sym) FindFirst.PreV FindFirst.PostV)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2H k m 3488 [] c8 (I8 m n0) g st) :
     Eventually stepX (fun st' => ∃ g', At2H k m 3488 [] c9 (fun g' d => I9 m n0 g' d ∧ wN g' = wN g) g' st') st := by
-  obtain ⟨⟨⟨hW, hSK, hT, hTp, h21⟩, h20, h10⟩, hw⟩ := hA.p
+  obtain ⟨⟨⟨hK, h21⟩, h20, h10⟩, hw⟩ := hA.p
   have hn := nwS hpre
   unfold NoWrap at hn
   have hwb : Wb m ≤ 2 ^ 18 := (win_tab ⟨_, hpre.bits⟩ h10).2.2.2.2
@@ -49,26 +49,20 @@ theorem step8 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
       have hbits : FindFirst.bits st1.data = bitsOf m := by
         rw [FindFirst.bits, hbp]
         exact knownBits hpre hA rfl hm (by decide +kernel) (by decide +kernel)
-      have hfr := frLeaf hpre hW hSK (At2H.leafFr hA rfl hm (by decide +kernel))
-      have hT1 := leafCT hpre hA rfl hm (by decide +kernel) hT hTp
-    case pre => exact ffPreV hpre hk hfr.1 hsp hsi hfp hlp hbp htp hl25 hbits (hdf.trans hpre.df)
+      have hK1 := kpLeaf hpre hA rfl hm (by decide +kernel) (by decide +kernel) hK
+    case pre => exact ffPreV hpre hk hK1.1 hsp hsi hfp hlp hbp htp hl25 hbits (hdf.trans hpre.df)
     case foot =>
       exact ⟨hq.1.same.mono fun a ⟨c, hc, h⟩ => .inl (by rw [List.mem_singleton.mp hc] at h; exact h), hq.1.saved⟩
     case post =>
-      have hW0 : FindFirst.W st1.data = S m + BitVec.ofNat 64 0 := by
-        unfold FindFirst.W; rw [show rspOf st1.data = _ from hsp, sub_off _ (by decide)]
-      have hF : SameOutside st1.data.dmem st2.data.dmem fun a =>
-          ∃ p ∈ [(0, 2928)], In (S m + BitVec.ofNat 64 p.1, p.2) a := hq.1.same.mono fun a ⟨c, hc, h⟩ =>
-        ⟨_, List.mem_singleton_self _, by rw [List.mem_singleton.mp hc, hW0] at h; exact h⟩
-      have hW2 := frStepO hpre (by decide) hfr.1 hfr.2 hF
-      have hct := keepCT hpre hT1.1 hT1.2 (keepFr hpre hF (o := 3008) (l := 432) (by decide) (by decide))
+      have hq' := findFirstPostFr hsp (by decide) hq
+      have hK2 := kpEff hpre (by decide) (by decide) hq'.1 hK1
       auto_args hA hm [.rdi, .rdx] with (S m)
       fr_word hA hm 2960 as wf with (S m)
       have hres := ffRes hN.is hN.lt hpre.n4 hpre.bits (w := wN g) (W := Wb m) hw (d := st1.data)
-        (by rw [htp]; exact hT1.2) hl25 (by simp only [FindFirst.wOf, reg, hdx, wN, BitVec.ofNat_toNat,
+        (by rw [htp]; exact hK1.2.2.2) hl25 (by simp only [FindFirst.wOf, reg, hdx, wN, BitVec.ofNat_toNat,
           BitVec.setWidth_eq]) (by rw [FindFirst.frm, hfp, wf]; rfl) hbits
         (by rw [FindFirst.nOf, reg, hdi, h20, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])
-      have hE := hq.2
+      have hE := hq'.2.2
       rw [hres] at hE
       auto_vcl [I9, I8, Hi, Srch, wN])
 
@@ -92,7 +86,7 @@ theorem step6 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2H k m 3488 [] c6 (I6 m n0) g st) :
     Eventually stepX (fun st' => (∃ g', At2H k m 3488 [] c8 (I8 m n0) g' st' ∧ wN g' = Wb m) ∨
       ∃ g', At2H k m 3488 [] c7 (I7 m n0) g' st') st := by
-  obtain ⟨⟨⟨hW, hSK, hT, hTp, h21⟩, h20, h10⟩, henc⟩ := hA.p
+  obtain ⟨⟨⟨hK, h21⟩, h20, h10⟩, henc⟩ := hA.p
   have hn := nwS hpre
   unfold NoWrap at hn
   have hwb : Wb m ≤ 2 ^ 18 := (win_tab ⟨_, hpre.bits⟩ h10).2.2.2.2
@@ -107,8 +101,7 @@ theorem step6 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
         refine Nat.le_of_not_lt fun hc' => ?_
         have := (enc_tag henc).1 (by simp only [show n0 / 64 < 0 + Wb m by omega, ite_true]; rfl)
         exact absurd (hc.1.symm.trans (tag1 (env := c6.envAt k g st.data) this)) (by decide)
-      have hfr := frLeaf hpre hW hSK (At2H.leafFr hA rfl hm (by decide +kernel))
-      have hct := leafCT hpre hA rfl hm (by decide +kernel) hT hTp))
+      have hK1 := kpLeaf hpre hA rfl hm (by decide +kernel) (by decide +kernel) hK))
     call (
     auto_callW hA hfn ok67 (I7 m n0) pre (
       have hhit : n0 / 64 < Wb m ∧ g 26 = BitVec.ofNat 64 (n0 / 64) := by
@@ -120,23 +113,16 @@ theorem step6 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
           exact absurd (hl.2.1.1.symm.trans (tag0 (env := c6.envAt k g st.data) this)) (by decide))
     all_goals
       auto_args hA hm [.rdi, .rsi, .rsp] with (S m)
-      have hfr := frLeaf hpre hW hSK (At2H.leafFr hA rfl hm (by decide +kernel))
-      have ha : FirstNonce.atOf st1.data = laneN (tIn m) := by
-        rw [FirstNonce.atOf, hsi, h21, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show laneN (tIn m) < 2 ^ 64 by omega)]
-    case pre => exact fnPre hpre hk hfr.1 hdi hsp (by omega) (hdf.trans hpre.df)
+      rw [h21] at hsi
+      have hK1 := kpLeaf hpre hA rfl hm (by decide +kernel) (by decide +kernel) hK
+    case pre => exact fnPreS hpre hk hK1 hdi hsp hsi (hdf.trans hpre.df)
     case foot => exact ⟨hq.2.1.mono fun _ h => .inl h, hq.2.2⟩
     case post =>
-      have hT1 := leafCT hpre hA rfl hm (by decide +kernel) hT hTp
-      obtain ⟨hW2, hS2, hct⟩ := fnAfter hpre hfr.1 hfr.2 hT1.1 hT1.2 hsp hq
       reg_is hm .r8 maskT as h8
       auto_args hA hm [.rdx, .rcx] with (S m)
       rw [hhit.2, shl6] at hdx hcx
-      have hres := fnRes hN.is hN.lt hpre.n4 hpre.bits (b := n0 / 64) (Nat.le_refl _) (d := st1.data)
-        (d' := st2.data) (by unfold FirstNonce.tplState; rw [FirstNonce.tplOf, hdi, show (3032 : Nat) = 3008 + 24
-          from rfl, add_ofNat_add]; exact tAt_lanes hT1.1) ha
-        (by rw [FirstNonce.maskOf, h8, maskT_eval _ hv4 hpre.bits])
-        (by rw [FirstNonce.sOf, hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by simp only [Width.bits]; omega)])
-        (by rw [FirstNonce.eOf, hcx, enB_eq]) hq
+      rw [enB_eq] at hcx
+      obtain ⟨hK2, hres⟩ := fnPost hpre hN (Nat.le_refl _) hK1 hdi hsp hsi h8 hv4 hdx hcx hq
       rcases hres with ⟨h1, h2, -⟩ | ⟨-, h⟩
       · auto_vcl [I7, Hi, Srch]
       · omega)
@@ -145,7 +131,7 @@ theorem step6 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
 theorem step7 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2H k m 3488 [] c7 (I7 m n0) g st) :
     Eventually stepX (fun st' => ∃ g', At2H k m 3488 [] c11 (I11 m n0) g' st') st := by
-  obtain ⟨⟨⟨hW, hSK, -, -, -⟩, -, -⟩, h27, h28⟩ := hA.p
+  obtain ⟨⟨⟨⟨hW, hSK, -⟩, -⟩, -, -⟩, h27, h28⟩ := hA.p
   refine hA.walk hp w7 (by walk_ret) ?_
   auto_leaves cut (
     cut_to [c8 => (
@@ -163,7 +149,7 @@ theorem step9 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2H k m 3488 [] c9 (I9 m n0) g st) :
     Eventually stepX (fun st' => (∃ g', At2H k m 3488 [] c8 (I8 m n0) g' st' ∧ wN g' = wN g + Wb m) ∨
       ∃ g', At2H k m 3488 [] c10 (fun g' d => I10 m n0 g' d ∧ wN g' = wN g) g' st') st := by
-  obtain ⟨⟨⟨⟨hW, hSK, hT, hTp, h21⟩, h20, h10⟩, hw⟩, henc⟩ := hA.p
+  obtain ⟨⟨⟨⟨hK, h21⟩, h20, h10⟩, hw⟩, henc⟩ := hA.p
   have hn := nwS hpre
   unfold NoWrap at hn
   have hwb : Wb m ≤ 2 ^ 18 := (win_tab ⟨_, hpre.bits⟩ h10).2.2.2.2
@@ -179,8 +165,7 @@ theorem step9 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
         refine Nat.le_of_not_lt fun hc' => ?_
         have := (enc_tag henc).1 (by simp only [hc', ite_true]; rfl)
         exact absurd (hc.1.symm.trans (tag1 (env := c9.envAt k g st.data) this)) (by decide)
-      have hfr := frLeaf hpre hW hSK (At2H.leafFr hA rfl hm (by decide +kernel))
-      have hct := leafCT hpre hA rfl hm (by decide +kernel) hT hTp))
+      have hK1 := kpLeaf hpre hA rfl hm (by decide +kernel) (by decide +kernel) hK))
     call (
     auto_callW hA hfn ok910 (fun g' d => I10 m n0 g' d ∧ wN g' = wN g) pre (
       have hhit : n0 / 64 < wN g + Wb m ∧ g 31 = BitVec.ofNat 64 (n0 / 64 - wN g) := by
@@ -192,23 +177,16 @@ theorem step9 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
         rw [hg29, hhit.2, ← BitVec.ofNat_add, show wN g + (n0 / 64 - wN g) = n0 / 64 by omega])
     all_goals
       auto_args hA hm [.rdi, .rsi, .rsp] with (S m)
-      have hfr := frLeaf hpre hW hSK (At2H.leafFr hA rfl hm (by decide +kernel))
-      have ha : FirstNonce.atOf st1.data = laneN (tIn m) := by
-        rw [FirstNonce.atOf, hsi, h21, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show laneN (tIn m) < 2 ^ 64 by omega)]
-    case pre => exact fnPre hpre hk hfr.1 hdi hsp (by omega) (hdf.trans hpre.df)
+      rw [h21] at hsi
+      have hK1 := kpLeaf hpre hA rfl hm (by decide +kernel) (by decide +kernel) hK
+    case pre => exact fnPreS hpre hk hK1 hdi hsp hsi (hdf.trans hpre.df)
     case foot => exact ⟨hq.2.1.mono fun _ h => .inl h, hq.2.2⟩
     case post =>
-      have hT1 := leafCT hpre hA rfl hm (by decide +kernel) hT hTp
-      obtain ⟨hW2, hS2, hct⟩ := fnAfter hpre hfr.1 hfr.2 hT1.1 hT1.2 hsp hq
       reg_is hm .r8 maskT as h8
       auto_args hA hm [.rdx, .rcx] with (S m)
       rw [hsum, shl6] at hdx hcx
-      have hres := fnRes hN.is hN.lt hpre.n4 hpre.bits (b := n0 / 64) (Nat.le_refl _) (d := st1.data)
-        (d' := st2.data) (by unfold FirstNonce.tplState; rw [FirstNonce.tplOf, hdi, show (3032 : Nat) = 3008 + 24
-          from rfl, add_ofNat_add]; exact tAt_lanes hT1.1) ha
-        (by rw [FirstNonce.maskOf, h8, maskT_eval _ hv4 hpre.bits])
-        (by rw [FirstNonce.sOf, hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by simp only [Width.bits]; omega)])
-        (by rw [FirstNonce.eOf, hcx, enB_eq]) hq
+      rw [enB_eq] at hcx
+      obtain ⟨hK2, hres⟩ := fnPost hpre hN (Nat.le_refl _) hK1 hdi hsp hsi h8 hv4 hdx hcx hq
       rcases hres with ⟨h1, h2, -⟩ | ⟨-, h⟩
       · auto_vcl [I10, I8, Hi, Srch, wN]
       · omega)
@@ -217,7 +195,7 @@ theorem step9 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
 theorem step10 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2H k m 3488 [] c10 (I10 m n0) g st) :
     Eventually stepX (fun st' => ∃ g', At2H k m 3488 [] c11 (I11 m n0) g' st') st := by
-  obtain ⟨⟨⟨⟨hW, hSK, -, -, -⟩, -, -⟩, -⟩, h32, h33⟩ := hA.p
+  obtain ⟨⟨⟨⟨⟨hW, hSK, -⟩, -⟩, -, -⟩, -⟩, h32, h33⟩ := hA.p
   refine hA.walk hp w10 (by walk_ret) ?_
   auto_leaves cut (
     cut_to [c8 => (

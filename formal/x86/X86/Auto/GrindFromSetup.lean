@@ -33,30 +33,24 @@ theorem step0 (hp : Placed code k) (hpre : PreV m)
   auto_leaves ret (auto_no [bitsOf]) call (
     auto_callW hE hmc okE1 (I1 m)
     all_goals
-      have hdi := At2H.argFr hE hm (sz := 3496) rfl .rdi 3032 (by decide +kernel)
       have hsi := At2H.argP hm (r := 1) (j := 5) (sz := 232) rfl .rsi 24 (by decide +kernel)
-      auto_args hE hm [.rsp, .rdx] with (S m)
-      rw [show fb m 3488 = S m from rfl] at hdi
+      auto_args hE hm [.rdi, .rsp, .rdx] with (S m)
       have hl : Memcpy.len st1.data = 200 := by simp [Memcpy.len, hdx]
-      have hz : Memcpy.zone st1.data = S m + BitVec.ofNat 64 2888 := by
-        unfold Memcpy.zone; rw [show rspOf st1.data = _ from hsp, sub_off _ (by decide)]
+      have hz := memcpyZone hsp (by decide)
       have hs5 : (entryG m 3488 []) 5 = selfOf m := rfl
     · refine memcpyPreV (((sepAt hpre hk).pieces (ns := [3496, 232, 192, 32, 32]) (no := 2) rfl rfl
         (P := [(0, 3032, 200), (0, 2888, 48)]) (Q := [(1, 24, 200)]) (by decide +kernel)).congr ?_ ?_)
         (by omega) (by omega) (hdf.trans hpre.df)
       · simp [pc, own, ro, Memcpy.dst, hdi, hl, hz, S]
       · simp [pc, own, ro, Memcpy.src, hsi, hl, hs5]
-    · obtain ⟨-, -, hf, hs⟩ := hq
-      refine ⟨hf.mono fun a h => h.elim (fun h => .inr (At2H.inLim0 hE rfl (List.mem_singleton_self _) (by decide)
-        (by rw [Memcpy.dst, hdi, hl] at h; exact h))) .inl, hs⟩
-    · obtain ⟨hby, -, hf, hs⟩ := hq
+    · have hq' := memcpyPostFr hdi hl hsp (by decide) hq
+      exact ⟨At2H.footFr hE rfl hsp (by decide) hq'.1, hq'.2.2⟩
+    · obtain ⟨hf, hby, hs⟩ := memcpyPostFr hdi hl hsp (by decide) hq
       have hk1 := hE.kept.trans (hm.kept hE.wf)
       have h1 := frLeaf hpre (SameOutside.refl _ _) (fun _ _ => rfl) (At2H.leafFr hE rfl hm (by decide +kernel))
-      have h2 := frStepO hpre (L := [(3032, 200), (2888, 40)]) (by decide) h1.1 h1.2 (hf.mono fun a h => h.elim
-        (fun h => ⟨_, List.mem_cons_self, by rw [Memcpy.dst, hdi, hl] at h; exact h⟩)
-        fun h => ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, by rw [hz] at h; exact h⟩)
+      have h2 := frStepO hpre (by decide) h1.1 h1.2 hf
       refine ⟨h2.1, h2.2, fun j hj => ?_⟩
-      rw [Memcpy.dst, Memcpy.src, hdi, hsi, hl, hs5] at hby
+      rw [Memcpy.src, hsi, hs5] at hby
       rw [add_ofNat_add, word_of_bytesOf hby (mapSelf hpre hk1 (by decide) (by decide))
         (mapFr hpre (hk1.trans hs.2.1) (by decide) (by decide)) (o := 8 * j) (by omega), ← add_ofNat_add]
       exact h1.2.word hpre (by omega))
@@ -139,13 +133,9 @@ theorem step2 (hp : Placed code k) (hpre : PreV m) (hmc : Spec (Labels.label "me
   auto_leaves call (
     auto_callW hA hmc ok23 (I3 m)
     all_goals
-      have hdi := At2H.argFr hA hm (sz := 3496) rfl .rdi 3240 (by decide +kernel)
-      have hsi := At2H.argFr hA hm (sz := 3496) rfl .rsi 3032 (by decide +kernel)
-      auto_args hA hm [.rsp, .rdx] with (S m)
-      rw [show fb m 3488 = S m from rfl] at hdi hsi
+      auto_args hA hm [.rdi, .rsi, .rsp, .rdx] with (S m)
       have hl : Memcpy.len st1.data = 200 := by simp [Memcpy.len, hdx]
-      have hz : Memcpy.zone st1.data = S m + BitVec.ofNat 64 2888 := by
-        unfold Memcpy.zone; rw [show rspOf st1.data = _ from hsp, sub_off _ (by decide)]
+      have hz := memcpyZone hsp (by decide)
       have hk1 := At2H.leafKeep hA hm (r := 0) (j := 17) (sz := 3496) rfl (lo := 3008) (hi := 3240) (by decide)
         (by decide +kernel)
       rw [← gS hA] at hk1
@@ -155,16 +145,11 @@ theorem step2 (hp : Placed code k) (hpre : PreV m) (hmc : Spec (Labels.label "me
         (by omega) (by omega) (hdf.trans hpre.df)
       · simp [pc, own, ro, Memcpy.dst, hdi, hl, hz, S]
       · simp [pc, own, ro, Memcpy.src, hsi, hl, S]
-    · obtain ⟨-, -, hf, hs⟩ := hq
-      refine ⟨hf.mono fun a h => h.elim (fun h => .inr (At2H.inLim0 hA rfl (List.mem_singleton_self _) (by decide)
-        (by rw [Memcpy.dst, hdi, hl] at h; exact h))) .inl, hs⟩
-    · obtain ⟨hby, -, hf, hs⟩ := hq
+    · have hq' := memcpyPostFr hdi hl hsp (by decide) hq
+      exact ⟨At2H.footFr hA rfl hsp (by decide) hq'.1, hq'.2.2⟩
+    · obtain ⟨hF, hby, hs⟩ := memcpyPostFr hdi hl hsp (by decide) hq
       have hk2 := hA.kept.trans (hm.kept hA.wf)
       have hfr := frLeaf hpre hW hSK (At2H.leafFr hA rfl hm (by decide +kernel))
-      have hF : SameOutside st1.data.dmem st2.data.dmem fun a =>
-          ∃ p ∈ [(3240, 200), (2888, 40)], In (S m + BitVec.ofNat 64 p.1, p.2) a := hf.mono fun a h => h.elim
-        (fun h => ⟨_, List.mem_cons_self, by rw [Memcpy.dst, hdi, hl] at h; exact h⟩)
-        fun h => ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, by rw [hz] at h; exact h⟩
       have h2 := frStepO hpre (by decide) hfr.1 hfr.2 hF
       have hk3 := keepFr hpre hF (o := 3008) (l := 232) (by decide) (by decide)
       have hw : ∀ o, o + 8 ≤ 232 → X86.word st2.data.dmem (S m + BitVec.ofNat 64 3008 + BitVec.ofNat 64 o) =
@@ -174,7 +159,7 @@ theorem step2 (hp : Placed code k) (hpre : PreV m) (hmc : Spec (Labels.label "me
       refine ⟨h2.1, h2.2, ⟨fun j hj => (hw _ (by omega)).trans (hT.1 j hj), (hw 224 (by decide)).trans hT.2⟩, ?_⟩
       unfold Tpl lanesAt stT
       refine congrArg Vector.ofFn (funext fun j => congrArg UInt64.ofBitVec ?_)
-      rw [Memcpy.dst, Memcpy.src, hdi, hsi, hl] at hby
+      rw [show Memcpy.src st1.data = _ from hsi] at hby
       have hj := j.isLt
       rw [word_of_bytesOf hby (mapFr hpre hk2 (by decide) (by decide)) (mapFr hpre (hk2.trans hs.2.1) (by decide)
         (by decide)) (o := 8 * j.val) (by omega), ← add_ofNat_add, show 3032 + 8 * j.val = 3008 + (24 + 8 * j.val)
