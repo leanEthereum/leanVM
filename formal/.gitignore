@@ -18,9 +18,7 @@ __pycache__/
 
 # What `lean_vm/scripts/regen-guest.sh` writes from the guest: never committed, regenerated before a build
 /Statement/Data/
-/lean_vm/LeanVM/Guest/DecoderTables/Firewall.lean
 /lean_vm/LeanVM/Guest/DecoderTables/GuestTables.lean
-/lean_vm/LeanVM/Guest/DecoderTables/Locs.lean
 /lean_vm/LeanVM/Guest/Data/
 /lean_vm/LeanVM/Guest/Pack/
 /lean_vm/LeanVM/Guest/VsAt.lean
@@ -78,6 +76,8 @@ __pycache__/
 /lean_vm/tests/LeanVMTests/Spec/NodeVectors.lean
 # ... and what the Lean back end's generators write from the guest (also `regen-guest.sh`'s steps)
 /lean_vm/LeanVM/Guest/Deployed/Data.lean
+/lean_vm/LeanVM/Guest/Deployed/Places.lean
+/lean_vm/LeanVM/Guest/Deployed/Places/
 /lean_vm/LeanVM/Guest/Compiled/Obl/GuestXTab.lean
 /lean_vm/LeanVM/Guest/Compiled/Obl/Eval/
 /lean_vm/LeanVM/Guest/Compiled/Trace/
@@ -94,7 +94,6 @@ __pycache__/
 # `decoder` steps): never committed either. Not the core route's contracts (`scripts/core-mode/contracts.tsv`,
 # which `sigc.py` checks): they are its input.
 /lean_vm/LeanVM/Guest/B1/Tables/VtC/FDataD.lean
-/lean_vm/LeanVM/Guest/DecoderTables/GuestLanes.lean
 /lean_vm/LeanVM/Guest/Sites/Cells.lean
 /lean_vm/LeanVM/Guest/CoreMode/Gen/
 /lean_vm/LeanVM/Guest/CoreMode/GenHL/

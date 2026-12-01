@@ -7,7 +7,7 @@ public import LeanVM.Guest.Located.ReplayFast
 # The replayed frame map, keyed by index
 
 `Located.frameVFast` (`Located/ReplayFast.lean`) looks a call up in the entry table at its
-callee's index and reads the frame through that function's certificate.
+callee's index and reads the frame by that function's place codes.
 
 * `frameVFastN pre states rd j`: the same lookup at `canonIndex j`; `frameVFastN_eq`: it is
   `frameVFast` at `canonIndex j`, for every `j`.
@@ -19,7 +19,7 @@ Apart from `Fast/Decode.lean` (the deployed decoder through it), so that the com
 namespace LeanVM.Guest.Fast
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1 LeanVM.Node
-open LeanVM.Guest.Located LeanVM.Extraction.Fast LeanVM.Cost.Decoder
+open LeanVM.Guest.Located LeanVM.Extraction.Fast
 
 attribute [local instance] lexOrd
 
@@ -31,7 +31,7 @@ noncomputable def frameVFastN (pre : ℕ → K → Bool) (states : List (Registe
     NFrames :=
   let table := entryTable pre states rd
   fun j args rets ↦ match table.get? (callKey (canonIndex j) args rets) with
-    | some fp => fun v ↦ placeWith rd fp ((guestPlaces.getD (canonIndex j) #[]).getD v.idx 0)
+    | some fp => fun v ↦ placeWith rd fp (Sites.cellOf (canonIndex j) v.idx)
     | none => fun _ ↦ 0
 
 /-- **Through `canonIndex`, the replayed frame map is `frameVFast`.** -/

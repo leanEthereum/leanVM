@@ -87,8 +87,7 @@ parts_whir=(whir_data whir_mat_plan whir_queries) targets_whir=(guest-core)
 parts_count=(count_gen count_vsos count_loops) targets_count=()
 parts_tables=(tables) targets_tables=(LeanVM.Guest.Fast.WhirTemplate LeanVM.Guest.B1.Opening.QueriesT
   LeanVM.Guest.Memory.GuestCallees LeanVM.Generated)
-parts_decoder=(decoder) targets_decoder=(LeanVM.Guest.CoreData LeanVM.Guest.DecoderTables.GuestTables
-  LeanVM.Guest.Sites.Inventory)
+parts_decoder=(decoder) targets_decoder=(LeanVM.Guest.Sites.Inventory)
 parts_backend=(backend_obl) targets_backend=(guest-oblgen LeanVM.Guest.CoreData LeanVM.Guest.B1.Opening.QueriesLoops)
 parts_traced=(traced) targets_traced=(guest-traced)
 parts_pieces=(pieces pieces_test) targets_pieces=(guest-pieces)
@@ -245,20 +244,17 @@ part_tables() {
 }
 
 part_decoder() {
-  # The tables are written from the guest's entries, and their chunks from the tables just written.
-  step "decoder tables and their chunks"
+  # The decoder's tables and the table of places, from the back end's placement; the sites' codes off them.
+  step "decoder tables, the table of places and the sites' place codes"
   local d=$tmp/decoder
   mkdir -p "$d"
-  lakebuild LeanVM.Guest.CoreData
-  leanrun scripts/decoder-tables-entries.lean | sed -n "s/^entries: //p" > "$d/entries.txt"
-  python3 -I scripts/decoder-tables --entries "$d/entries.txt" ${check[@]+"${check[@]}"}
-  lakebuild LeanVM.Guest.DecoderTables.GuestTables LeanVM.Guest.Sites.Inventory
+  gen guest-tables --decoder
+  lakebuild LeanVM.Guest.Sites.Inventory
   leanrun scripts/decoder-tables-inputs.lean > "$d/in.txt"
-  sed -n "s/^rows: //p" "$d/in.txt" > "$d/rows.txt"
   sed -n "s/^sites: //p" "$d/in.txt" > "$d/sites.txt"
   sed -n "s/^splits: //p" "$d/in.txt" > "$d/splits.txt"
-  python3 -I scripts/decoder-table-chunks --row-lengths "$d/rows.txt" --site-cells "$d/sites.txt" \
-    --site-splits "$d/splits.txt" ${check[@]+"${check[@]}"}
+  python3 -I scripts/decoder-table-chunks --site-cells "$d/sites.txt" --site-splits "$d/splits.txt" \
+    ${check[@]+"${check[@]}"}
 }
 
 part_backend_obl() {
@@ -318,8 +314,13 @@ after_count_gen=(whir_queries memory deployed) after_count_vsos=(count_gen) afte
 after_tables=(count_vsos core_gtab)
 # `Sites/Inventory.lean`, which the decoder builds, imports the fast path: the tables and the matrices' plan.
 after_decoder=(deployed tables)
-after_backend_obl=(decoder) after_traced=(backend_obl) after_pieces=(traced) after_pieces_test=(pieces)
-after_cpleval=(pieces_test) after_kernel=(pieces_test)
+# `guest-oblgen` reads the core data and B1's `openingQueriesLoops` (written by `whir-queries`).
+after_backend_obl=(core_ir whir_queries)
+# `guest-traced` and `guest-pieces` read the expanded guest and the exported functions; the pieces' modules
+# import `Traced.lean`, which `guest-cpleval` and `guest-kernel` import with the pieces' layout and the
+# back end's tables (`deployed`) and table of places (`decoder`).
+after_traced=(export) after_pieces=(export) after_pieces_test=(pieces)
+after_cpleval=(traced pieces deployed decoder) after_kernel=(traced pieces deployed decoder)
 # `tools/early.py`'s modules of the targets given, then nothing written yet (`--before-export`) or the export only.
 early_build() {
   local mods

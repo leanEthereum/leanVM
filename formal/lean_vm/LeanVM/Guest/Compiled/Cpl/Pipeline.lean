@@ -50,7 +50,7 @@ noncomputable def guestAssembled : Assembled := Compiler.assemble guestHoisted g
 
 /-! ## Placement -/
 
-theorem placeFns_length {loops : Loops} {sigs : SMap (ℕ × ℕ)} :
+theorem placeFns_length {loops : Loops} {sigs : FMap (ℕ × ℕ)} :
     ∀ (tfs : List TracedFn) (t : Tables) (placed : List Placed) (t' : Tables),
       placeFns loops sigs tfs t = .ok (placed, t') → placed.length = tfs.length
   | [], t, placed, t', h => by
@@ -135,8 +135,8 @@ theorem guestPlaced_mem {pf : Placed} (h : pf ∈ guestPlaced) :
 
 /-! ## Hoisting and streams -/
 
-theorem hoistFns_map {sigs : SMap (ℕ × ℕ)} {f : PFn → Lowered} :
-    ∀ pfs : List PFn, (∀ pf ∈ pfs, hoistFn (((sigs[pf.name]?).map (·.1)).getD 0) pf = .ok (f pf)) →
+theorem hoistFns_map {sigs : FMap (ℕ × ℕ)} {f : PFn → Lowered} :
+    ∀ pfs : List PFn, (∀ pf ∈ pfs, hoistFn (((sigs[pf.id]?).map (·.1)).getD 0) pf = .ok (f pf)) →
       hoistFns sigs pfs = .ok (pfs.map f)
   | [], _ => rfl
   | pf :: pfs, h => by
@@ -184,8 +184,8 @@ theorem rangesFrom_flatten (l : Layout) (C : Array OffsetInstruction) :
         resolvedFrom l fs pc
   | [], _, _, _, _ => rfl
   | f :: fs, pc, X, hC, hX => by
-      have hlen := resolvedFn_length l (l.entry.getD f.name pc) f
-      have hrest := rangesFrom_flatten l C fs (pc + f.code.size) (X ++ resolvedFn l (l.entry.getD f.name pc) f)
+      have hlen := resolvedFn_length l (l.entry.getD f.id pc) f
+      have hrest := rangesFrom_flatten l C fs (pc + f.code.size) (X ++ resolvedFn l (l.entry.getD f.id pc) f)
         (by rw [hC, resolvedFrom, List.append_assoc]) (by rw [List.length_append, hX, hlen])
       rw [rangesFrom, List.flatMap_cons, hrest]
       dsimp only

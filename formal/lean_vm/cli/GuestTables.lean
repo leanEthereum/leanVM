@@ -2,6 +2,8 @@ import LeanVM.Guest.Compiled.Input
 import LeanVM.Compiler.Complete.Count
 import LeanVM.Guest.CoreRef
 import LeanVM.Guest.Data.Names
+import LeanVM.Guest.Data.Functions
+import LeanVM.Guest.PlaceCode
 
 /-!
 # `guest-tables`: the back end's tables of the guest
@@ -16,11 +18,14 @@ writes, by compiled function index `j` (`j = i + 1` for entry `i` of the input, 
   (`Complete.ofCnt (Complete.pmaxP keyed pf)`), the function whose `match`es count their arms
   separately (`armFn`, `main_loop2`'s index), its arms (`Complete.armsP true`) and the most a path
   through its body passes of them (`armMax`);
-* with `--decoder-inputs FILE`, the input of `scripts/decoder-tables`: each function's return words,
-  whether it is a registered loop helper, and its place codes, one per value index (`placeCode`).
+* with `--decoder`, the decoder's tables: `LeanVM/Guest/DecoderTables/GuestTables.lean`, each
+  function's entry pc (`Data.functions`), number of arguments and of return words, and self cell (past
+  the arguments for a registered loop helper, `0` else), literals of the decoder program; and `LeanVM/Guest/Deployed/Places.lean`
+  with `Deployed/Places/Rows{k}.lean`, each function's place codes, one per value index
+  (`PlaceCode.codeOf`), the specification the decoder's frame reads are checked against.
 
-`lake exe guest-tables [--check]` writes `Deployed/Data.lean`, or with `--check` writes nothing and
-fails when it differs.
+`lake exe guest-tables [--decoder] [--check]` writes them, or with `--check` writes nothing and
+fails when a file differs.
 -/
 
 open LeanVM.Guest LeanVM.Core LeanVM.Compiler LeanVM.Guest.Compiled LeanVM.Guest.Compiled.GuestInput
@@ -32,21 +37,13 @@ def outPath : System.FilePath := "LeanVM/Guest/Deployed/Data.lean"
 /-- The function whose `match`es count their arms separately. -/
 def armedId : FnId := fn_idx% «main_loop2»
 
-/-- A place as one natural: the cell `n` as `n`, the cell `n` shifted by `g^e` as
-`n + 2^20 * (e + 1)`; `none` past the cells a code holds. -/
-def placeCode : Loc → Option Nat
-  | .cell n => if n < 2 ^ 20 then some n else none
-  | .shifted n e => if n < 2 ^ 20 then some (n + 2 ^ 20 * (e + 1)) else none
-
 /-- Entry `tf`'s place codes, one per value of its core function (`V.n k` for `k` below their
-number, `Fn.numbering`), `none` for a value of no place. Fails on a place past the codes. -/
-def placeRow (tf : TracedFn) (pf : Placed) : Except String (List (Option Nat)) :=
+number, `Fn.numbering`), `0` for a value of no place. Fails on a place no code holds. -/
+def placeRow (tf : TracedFn) (pf : Placed) : Except String (List Nat) :=
   (List.range tf.core.numbering.2.size).mapM fun k =>
-    match pf.locs[V.n k]? with
-    | none => pure none
-    | some l => match placeCode l with
-      | some c => pure (some c)
-      | none => throw s!"{pf.fn.name}: value {k}'s place has no code"
+    match codeOf pf.locs[V.n k]? with
+    | some c => pure c
+    | none => throw s!"{pf.fn.name}: value {k}'s place has no code"
 
 /-- The most a path through `ss` passes of the separately counted arms `acs`, at opcode `k`
 (`Deployed.costMaxW`). -/
@@ -69,10 +66,12 @@ structure Out where
   armFn : Nat
   armMax : List Nat
   arms : List (List (Nat × List (List Nat)))
+  args : List Nat
   rets : List Nat
-  registered : List Bool
-  /-- The place codes, `none` for a value of no place (`0` in the table). -/
-  places : List (List (Option Nat))
+  /-- Each function's self cell: `2 + ` its number of arguments for a registered loop helper, `0` else. -/
+  selfCells : List Nat
+  /-- The place codes, `0` for a value of no place. -/
+  places : List (List Nat)
 
 def tablesOf (P : List TracedFn) : Except String Out := do
   let (pls, tables) ← placeProgram P
@@ -99,12 +98,11 @@ def tablesOf (P : List TracedFn) : Except String Out := do
       Complete.ofCnt (Complete.pmaxP (i + 1 == armFn) pf)
     armFn, armMax
     arms := arms.take (if armFn == 0 then 0 else armFn + 1)
+    args := 0 :: P.map (·.core.params.length)
     rets := 0 :: P.map (·.rets)
-    registered := false :: P.map fun tf => ((loops[tf.core.id]?).any (·.registered))
+    selfCells := 0 :: P.map fun tf =>
+      if (loops[tf.core.id]?).any (·.registered) then 2 + tf.core.params.length else 0
     places := [] :: places }
-
-/-- The place codes as the table holds them. -/
-def Out.placeCodes (o : Out) : List (List Nat) := o.places.map (·.map (·.getD 0))
 
 /-! ## The module -/
 
@@ -148,11 +146,127 @@ def dataText (o : Out) : String :=
     "[\n  " ++ ",\n  ".intercalate (o.arms.zipIdx.map fun (r, j) => armRow r j) ++ "]") ++
   "\n\nend\nend LeanVM.Guest.Deployed.Data\n"
 
-def decoderText (o : Out) : String :=
-  "rets " ++ " ".intercalate (o.rets.map toString) ++ "\n" ++
-  "registered " ++ " ".intercalate (o.registered.map fun b => if b then "1" else "0") ++ "\n" ++
-  String.join (o.placeCodes.zipIdx.map fun (r, j) =>
-    s!"row {j}" ++ String.join (r.map (s!" {·}")) ++ "\n")
+/-- A long definition of data is split once its text is longer than this. -/
+def maxDef : Nat := 24000
+
+/-- A module of rows is closed once longer than this. -/
+def maxFile : Nat := 400000
+
+/-- A list literal, as a chain of `::` when long (the elaborator's depth). -/
+def natList (l : List Nat) : String :=
+  if l.length < 32 then natsText l else "(" ++ " :: ".intercalate (l.map toString) ++ " :: [])"
+
+/-- `def name : List Nat`, in parts `name_c{i}` once longer than `maxDef`. -/
+def natDefs (doc name : String) (l : List Nat) : String := Id.run do
+  let mut parts : Array (List Nat) := #[]
+  let mut cur : Array Nat := #[]
+  let mut size := 0
+  for x in l do
+    let w := (toString x).length + 4
+    if size + w > maxDef && !cur.isEmpty then
+      parts := parts.push cur.toList
+      cur := #[]
+      size := 0
+    cur := cur.push x
+    size := size + w
+  parts := parts.push cur.toList
+  if parts.size == 1 then
+    return s!"/-- {doc} -/\ndef {name} : List Nat := {natList l}\n\n"
+  let names := (List.range parts.size).map (s!"{name}_c{·}")
+  return String.join ((parts.toList.zip names).map fun (p, n) =>
+      s!"/-- Part of `{name}`. -/\ndef {n} : List Nat := {natList p}\n\n") ++
+    s!"/-- {doc} -/\ndef {name} : List Nat :=\n  List.flatten {listText names}\n\n"
+
+def genHeader (mod what : String) : String :=
+  s!"/-\n  {mod}\n\n  Generated by `lake exe guest-tables --decoder` (lean_vm/cli/GuestTables.lean); do not edit.\n  {what}\n-/\n\nmodule\n\n"
+
+/-- `LeanVM/Guest/DecoderTables/GuestTables.lean`: the decoder's literal tables. -/
+def tablesText (entries : List Nat) (o : Out) : String :=
+  let arr (name doc : String) (l : List Nat) : String :=
+    natDefs doc s!"{name}List" l ++
+      s!"/-- {doc} An array (reducible: the compiler's literal rule reads its list). -/\n" ++
+      s!"abbrev {name} : Array Nat := {name}List.toArray\n\n"
+  genHeader "LeanVM.Guest.DecoderTables.GuestTables" "The guest decoder's literal tables." ++
+  "/-!\n# The guest decoder's tables\n\n" ++
+  s!"For each of the guest's {entries.length} compiled functions `j`: its entry pc, its number of arguments and of\n" ++
+  "return words, and its self cell (a registered loop helper's frame holds its own pointer past its\n" ++
+  "arguments, `0` for another function). Literals of the decoder\n" ++
+  "program (`Rule.literalNats`); `GuestTablesCheck.lean` proves the entries and the argument counts\n" ++
+  "`(fnOf j).entryPc` and `(coreOf j).params.length`, `Guest/Compiled/DecoderTables.lean` the return\n" ++
+  "counts and the self cells the back end's input's.\n-/\n\n" ++
+  "namespace LeanVM.Guest.DecoderTables\n\nset_option maxRecDepth 100000\n\n@[expose] public section\n\n" ++
+  arr "guestEntries" "Each function's entry pc (`(fnOf j).entryPc`)." entries ++
+  arr "guestArgCounts" "Each function's number of arguments (`(coreOf j).params.length`)." o.args ++
+  arr "guestRetCounts" "Each function's number of return words (the back end's input's)." o.rets ++
+  arr "guestSelfCells" "Each function's self cell: past its arguments for a registered loop helper, `0` else (the back end's input's)." o.selfCells ++
+  "end\n\nend LeanVM.Guest.DecoderTables\n"
+
+/-- The modules of the place codes, by path: `Deployed/Places/Rows{k}.lean` each `rows{k}`, a run
+of rows (a `data%` literal), and `Deployed/Places.lean` their concatenation `rows`. -/
+def placesFiles (o : Out) : List (String × String) := Id.run do
+  let rowsHead (k : Nat) : String :=
+    genHeader s!"LeanVM.Guest.Deployed.Places.Rows{k}" "Some of the guest's functions' place codes." ++
+    "public meta import LeanVM.Compiler.DataLit\nmeta import LeanVM.Guest.DataLit\n\n" ++
+    "namespace LeanVM.Guest.Deployed.Places\n\nset_option maxRecDepth 100000\n\n@[expose] public section\n\n"
+  let rowsTail := "end\n\nend LeanVM.Guest.Deployed.Places\n"
+  let mut files : Array (String × String) := #[]
+  let mut items : Array String := #[]
+  let mut size := 0
+  let mut first := 0
+  for (r, j) in o.places.zipIdx do
+    let item := natsText r
+    items := items.push item
+    size := size + item.length
+    if size > maxFile || j + 1 == o.places.length then
+      let k := files.size
+      files := files.push (s!"Places/Rows{k}.lean", rowsHead k ++
+        s!"/-- Functions {first} to {j}'s place codes. -/\ndata_lit rows{k} : List (List Nat) :=\n  data% [" ++
+        ",\n   ".intercalate items.toList ++ "]\n\n" ++ rowsTail)
+      items := #[]
+      size := 0
+      first := j + 1
+  let n := files.size
+  let imports := String.join ((List.range n).map (s!"public import LeanVM.Guest.Deployed.Places.Rows{·}\n"))
+  files := files.push ("Places.lean",
+    genHeader "LeanVM.Guest.Deployed.Places" "The guest's functions' place codes." ++ imports ++
+    "public meta import LeanVM.Compiler.DataLit\n" ++
+    "\n/-!\nThe guest placed by the back end (`placeProgram guestTraced`), by compiled function index `j`:\n" ++
+    "row `j` holds function `j`'s place codes (`PlaceCode.codeOf`), one per value index, `0` for a value\n" ++
+    "of no place; row `0` (`__jump_tables`) is empty. `Cpl.placesOk` checks them against the placement.\n-/\n\n" ++
+    "namespace LeanVM.Guest.Deployed.Places\n\n@[expose] public section\n\n" ++
+    "/-- Each function's place codes, by compiled function index. -/\ndata_lit rows : List (List Nat) :=\n  " ++
+    " ++ ".intercalate ((List.range n).map (s!"rows{·}")) ++ "\n\nend\n\nend LeanVM.Guest.Deployed.Places\n")
+  return files.toList
+
+def placesDir : System.FilePath := "LeanVM/Guest/Deployed"
+
+def guestTablesPath : System.FilePath := "LeanVM/Guest/DecoderTables/GuestTables.lean"
+
+/-- Write or check the decoder's files, the stale `Places/Rows{k}.lean` removed. -/
+def decoderFiles (o : Out) (check : Bool) : IO Bool := do
+  let entries := Data.functions.map (·.entryPc)
+  let files := (guestTablesPath, tablesText entries o) :: (placesFiles o).map fun (p, t) => (placesDir / p, t)
+  let rowsDir := placesDir / "Places"
+  let existing ← if ← rowsDir.isDir then
+      pure <| (← rowsDir.readDir).toList.filterMap fun e =>
+        if e.fileName.endsWith ".lean" then some (rowsDir / e.fileName) else none
+    else pure []
+  let mut ok := true
+  for (path, text) in files do
+    let old ← if ← path.pathExists then IO.FS.readFile path else pure ""
+    if old != text then
+      if check then
+        IO.eprintln s!"{path} is stale: run lake exe guest-tables --decoder"
+        ok := false
+      else
+        if let some d := path.parent then IO.FS.createDirAll d
+        IO.FS.writeFile path text
+  for p in existing.filter fun p => !files.any (·.1 == p) do
+    if check then
+      IO.eprintln s!"{p} is not generated"
+      ok := false
+    else IO.FS.removeFile p
+  return ok
 
 end GuestTables
 
@@ -161,10 +275,10 @@ def main (args : List String) : IO UInt32 := do
   let P ← input
   let o ← IO.ofExcept (tablesOf P)
   match args with
-  | ["--decoder-inputs", path] =>
-      IO.FS.writeFile path (decoderText o)
-      IO.println s!"{o.places.length} functions -> {path}"
-      return 0
+  | ["--decoder"] | ["--decoder", "--check"] =>
+      let ok ← decoderFiles o (args.contains "--check")
+      IO.println s!"the decoder's tables: {o.places.length} functions, {(o.places.map (·.length)).sum} place codes, {(o.selfCells.filter (· != 0)).length} registered helpers"
+      return if ok then 0 else 1
   | [] | ["--check"] =>
       let text := dataText o
       if args.contains "--check" then
@@ -177,5 +291,5 @@ def main (args : List String) : IO UInt32 := do
       IO.println s!"{outPath}: {o.frameSizes.length} functions, main's cells {o.mainCells}, {o.jtSlots} slots, arms of function {o.armFn}"
       return 0
   | _ =>
-      IO.eprintln "usage: guest-tables [--check] | --decoder-inputs FILE"
+      IO.eprintln "usage: guest-tables [--decoder] [--check]"
       return 2

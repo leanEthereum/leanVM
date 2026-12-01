@@ -137,8 +137,8 @@ def pTrie {α : Type} (pa : α → String) : Trie α → String
 
 /-- A table of constant parameters as a term. -/
 def pConsts (T : Consts) : String :=
-  let pEntry (q : String × List (Nat × E)) : String :=
-    s!"({q.1.quote}, {GuestKernelM.pList (q.2.map fun (k, c) => s!"({k}, {GuestKernelM.pE c})")})"
+  let pEntry (q : FnId × List (Nat × E)) : String :=
+    s!"({q.1}, {GuestKernelM.pList (q.2.map fun (k, c) => s!"({k}, {GuestKernelM.pE c})")})"
   s!"⟨{pTrie (fun b => GuestKernelM.pList (b.map pEntry)) T.t}⟩"
 
 /-- The proof of `foldIn F coreProgram 0 b acc = acc'` (or `constsIn`'s, `glue` its lemma) from the

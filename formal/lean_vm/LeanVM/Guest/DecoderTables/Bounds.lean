@@ -1,17 +1,15 @@
 module
 
-public import LeanVM.Guest.DecoderTables.Entries
-public import LeanVM.Guest.Fast.PreSig
+public import LeanVM.Guest.Located.ReplayFast
 import all LeanVM.Protocol.Extraction.Fast.SortedMap
 
 /-!
 # The guest's tables, their largest entries, by evaluation
 
-The largest entry pc (below `2^19`), argument count (`56`, `main_loop2`'s) and return count (`10`)
-of the guest's tables (`GuestTables.lean`, literals of the decoder program), and how often an entry
-pc repeats (never: they increase, a linear check); the frame cells' bound is
-`guestLocsList_lt` (`Locs.lean`). From them, read at any index: `entry_lt`, `argCount_le`,
-`retCount_le`. And the pc table's functions at a pc code (`pcFold_getD`, `pcCode`).
+The largest entry pc (below `2^19`), argument count (`56`) and return count (`10`) of the guest's
+tables (`GuestTables.lean`, literals of the decoder program), and how often an entry pc repeats
+(never: they increase, a linear check), and the self cells below `2^14`. From them, read at any
+index: `entry_lt`, `argCount_le`, `retCount_le`, `selfCell_lt`. And the pc table's functions at a pc code (`pcFold_getD`, `pcCode`).
 -/
 
 namespace LeanVM.Guest.DecoderTables
@@ -29,6 +27,9 @@ theorem guestArgCountsList_le : guestArgCountsList.all (· ≤ 56) = true := by 
 
 /-- Every return count is at most `10`. -/
 theorem guestRetCountsList_le : guestRetCountsList.all (· ≤ 10) = true := by decide +kernel
+
+/-- Every self cell is below `2^14`. -/
+theorem guestSelfCellsList_lt : guestSelfCellsList.all (· < 2 ^ 14) = true := by decide +kernel
 
 /-- The entry pcs increase, a linear check. -/
 theorem guestEntriesList_chain : guestEntriesList.IsChain (· < ·) := by decide +kernel
@@ -56,6 +57,16 @@ theorem entry_lt (j : ℕ) : guestEntries.getD j 0 < 2 ^ 19 := by
   rw [List.all_eq_true] at h
   rw [Array.getD_eq_getD_getElem?, List.getElem?_toArray]
   cases hj : guestEntriesList[j]? with
+  | none => simp
+  | some x =>
+    simp only [Option.getD_some]
+    exact of_decide_eq_true (h x (List.mem_of_getElem? hj))
+
+theorem selfCell_lt (j : ℕ) : guestSelfCells.getD j 0 < 2 ^ 14 := by
+  have h := guestSelfCellsList_lt
+  rw [List.all_eq_true] at h
+  rw [Array.getD_eq_getD_getElem?, List.getElem?_toArray]
+  cases hj : guestSelfCellsList[j]? with
   | none => simp
   | some x =>
     simp only [Option.getD_some]
@@ -94,15 +105,6 @@ theorem pcFold_getD : ∀ (l : List ℕ) (m : SortedMap ℕ (List ℕ)) (k : ℕ
     · subst h
       simp
     · simp [h]
-
-/-! ## The preconditions' known words -/
-
-open LeanVM.Guest.Exec LeanVM.Guest.Fast in
-/-- The exponent of a known word (`Sym`): `0` for `zero`. -/
-@[expose] def symExp : Sym → ℕ
-  | .zero => 0
-  | .gp e => e
-  | .fpg e => e
 
 end
 

@@ -6,7 +6,7 @@ import LeanVM.Guest.Compiled.Input
 
 Run from `lean_vm`.
 
-`lake exe guest-traced` expands the guest with its allocation trace (`GuestInput.input`: `Frontend.loadGuest`) and writes, for each function `j`, its trace with every value renamed as `coreProgram` names it: a value of the core function becomes its number in `Fn.renumber` (`V.n i`), and a value only the trace names (a cell no statement reads) the next number past them, in the order the trace makes it. The core functions themselves are not written: `Guest/Compiled/World.lean` pairs `coreProgram`'s function `j`, which `lake exe guest-core` wrote as `Fn.renumber` of the same expansion, with entry `j` of `guestInfo`. So the back end's input for the guest, `guestTraced`, has `coreProgram`'s functions by construction. Each entry also holds the function's constant parameters as `withConstTable` finds them (`TracedFn.consts`), which the kernel checks (`ConstsOk`) rather than computes.
+`lake exe guest-traced` expands the guest with its allocation trace (`GuestInput.input`: `Frontend.loadGuest`) and writes, for each function `j`, its name and its trace with every value renamed as `coreProgram` names it: a value of the core function becomes its number in `Fn.renumber` (`V.n i`), and a value only the trace names (a cell no statement reads) the next number past them, in the order the trace makes it. The core functions themselves are not written: `Guest/Compiled/World.lean` pairs `coreProgram`'s function `j`, which `lake exe guest-core` wrote as `Fn.renumber` of the same expansion, with entry `j` of `guestInfo`. So the back end's input for the guest, `guestTraced`, has `coreProgram`'s functions by construction. Each entry also holds the function's constant parameters as `withConstTable` finds them (`TracedFn.consts`), which the kernel checks (`ConstsOk`) rather than computes.
 
 The traces are in `Guest/Compiled/Trace/T{k}.lean` (`traceOf{j}`, a long one in parts
 `traceOf{j}_c{i}`), the list `guestInfo` in `Guest/Compiled/Traced.lean`.
@@ -107,7 +107,7 @@ def files (P : List TracedFn) : List (String × String) := Id.run do
   let mut assembled := ""
   let mut k := 0
   for (tf, j) in P.zipIdx do
-    let (parts, whole) := traceDefs j tf.core.name tf.trace
+    let (parts, whole) := traceDefs j tf.name tf.trace
     for d in parts do
       if body.length + d.length > maxFile && !body.isEmpty then
         out := out.push (s!"Trace/T{k}.lean", traceFile k body)
@@ -118,7 +118,7 @@ def files (P : List TracedFn) : List (String × String) := Id.run do
   out := out.push (s!"Trace/T{k}.lean", traceFile k body)
   let imports := (List.range (k + 1)).map fun i => s!"public import LeanVM.Guest.Compiled.Trace.T{i}\n"
   let entries := P.zipIdx.map fun (tf, j) =>
-    s!"(traceOf{j}, {tf.rets}, {pLoop tf.loop}, {pConsts tf.consts})"
+    s!"({tf.name.quote}, traceOf{j}, {tf.rets}, {pLoop tf.loop}, {pConsts tf.consts})"
   let list := header "Traced" "The guest as the back end's input: the traces of `coreProgram`'s functions." ++
     "public import LeanVM.Compiler.Trace\n" ++ String.join imports ++
     "public meta import LeanVM.Compiler.DataLit\n" ++
@@ -126,8 +126,9 @@ def files (P : List TracedFn) : List (String × String) := Id.run do
     "namespace LeanVM.Guest.Compiled.GuestData\n\nopen LeanVM.Core\n\nopen LeanVM.Compiler LeanVM.Parameters\n\n@[expose] public section\n\n" ++
     assembled ++
     "/-- What the back end takes of each of the guest's functions besides its core function, in the\n" ++
-    "compiler's order: its trace, its return cells, its loop entry (`TracedFn.loop`) and its constant parameters. -/\n" ++
-    "data_lit guestInfo : List (Array Event × Nat × (Bool × Option Nat) × List (Nat × E)) :=\n  " ++ pList entries ++
+    "compiler's order: its name, its trace, its return cells, its loop entry (`TracedFn.loop`) and its constant\n" ++
+    "parameters. -/\n" ++
+    "data_lit guestInfo : List (String × Array Event × Nat × (Bool × Option Nat) × List (Nat × E)) :=\n  " ++ pList entries ++
     s!"\n\ntheorem guestInfo_length : guestInfo.length = {P.length} := by decide +kernel\n" ++
     "\nend\nend LeanVM.Guest.Compiled.GuestData\n"
   out := out.push ("Traced.lean", list)

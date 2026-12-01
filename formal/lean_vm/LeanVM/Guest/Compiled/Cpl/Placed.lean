@@ -36,7 +36,7 @@ theorem W0_compiled : W0.Compiled := guestWorld_compiled guest_compiles
 theorem W0_p : W0.p = guestTraced := guestWorld_p
 
 /-- A placed function of no instruction. -/
-def noPlaced : Placed := ⟨⟨"", [], 0⟩, {}⟩
+def noPlaced : Placed := ⟨⟨0, "", [], 0⟩, {}⟩
 
 /-- **Entry `i` placed.** -/
 noncomputable def placedG (i : ℕ) : Placed := (placedAt i).getD noPlaced
@@ -44,7 +44,7 @@ noncomputable def placedG (i : ℕ) : Placed := (placedAt i).getD noPlaced
 /-- The placement of a program compiled from its pieces lists, at `j`, function `j` placed from
 the jump tables the functions before it leave (`placed_locs_of_pieces`). -/
 theorem placed_of_pieces {p : List TracedFn} {os : List FnOut} {cfs : List CompiledFunction}
-    {loops : Loops} {sigs : SMap (ℕ × ℕ)} {l : Layout}
+    {loops : Loops} {sigs : FMap (ℕ × ℕ)} {l : Layout}
     (hloops : loopTable p = loops) (hsigs : sigTable p = sigs) (hchecks : progChecks p loops = true)
     (hos : os.length = p.length) (hcfs : cfs.length = p.length)
     (hpieces : ∀ j < p.length, pieceAt loops sigs l p os cfs j = true) {j : ℕ} (hj : j < p.length) :
@@ -56,12 +56,11 @@ theorem placed_of_pieces {p : List TracedFn} {os : List FnOut} {cfs : List Compi
   have hchain : Chain loops sigs l {} n p os (framesOf n os) cfs :=
     chain_of_forall p os _ cfs {} n hos hfrs hcfs fun j hj => hpieces j hj
   obtain ⟨placed, hplace, -⟩ := placeFns_of_chain _ _ _ _ _ _ hchain
-  simp only [progChecks, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_eq_eq_not, Bool.not_true] at hchecks
-  obtain ⟨⟨⟨hmain, hjtn⟩, hdist⟩, hloopm⟩ := hchecks
+  simp only [progChecks, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hchecks
+  obtain ⟨⟨hne0, hids⟩, hloopm⟩ := hchecks
   have hpp : placeProgram p = .ok (placed, tablesEnd os) := by
     unfold placeProgram
-    simp only [hmain, hjtn, hdist, hloopm, bne_self_eq_false, Bool.not_true, Bool.false_eq_true,
-      ↓reduceIte, hloops, hsigs]
+    simp only [hne0, hids, hloops, hloopm, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hsigs]
     exact hplace
   have hall : ∀ j < p.length, ∃ pf, placeFn loops sigs ((os.take j).foldl Tables.after {})
       (p.getD j default) = .ok (pf, (os.take (j + 1)).foldl Tables.after {}) := by
@@ -79,7 +78,7 @@ theorem placed_of_pieces {p : List TracedFn} {os : List FnOut} {cfs : List Compi
 /-- **Function `j` of a world compiled from its pieces lists** is placed as the world places it,
 from the jump tables the functions before it leave. -/
 theorem placedAs_of_pieces {κ : ℕ} (W : World κ) {p : List TracedFn} {os : List FnOut}
-    {cfs : List CompiledFunction} {loops : Loops} {sigs : SMap (ℕ × ℕ)} {l : Layout} (hp : W.p = p)
+    {cfs : List CompiledFunction} {loops : Loops} {sigs : FMap (ℕ × ℕ)} {l : Layout} (hp : W.p = p)
     (hloops : loopTable p = loops) (hsigs : sigTable p = sigs) (hchecks : progChecks p loops = true)
     (hos : os.length = p.length) (hcfs : cfs.length = p.length)
     (hpieces : ∀ j < p.length, pieceAt loops sigs l p os cfs j = true) {j : ℕ} (hj : j < p.length) :

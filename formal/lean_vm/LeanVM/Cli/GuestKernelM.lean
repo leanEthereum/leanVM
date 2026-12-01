@@ -82,8 +82,6 @@ def pList (items : List String) : String :=
   if items.length < 32 then s!"[{", ".intercalate items}]"
   else s!"({" :: ".intercalate items} :: [])"
 
-def pStrs (ss : List String) : String := pList (ss.map String.quote)
-
 def pSeg : Seg → String
   | .s i => s!".s {i}"
   | .u j => s!".u {j}"

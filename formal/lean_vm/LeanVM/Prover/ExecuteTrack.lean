@@ -788,7 +788,7 @@ theorem keccak_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF
     Keeps (2 ^ κ) (a.add fun c ↦ ∃ k < outCells.cellCount, c = s.fp + (out + k)) s' := by
   simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
   obtain ⟨inp, hinp, f, hf, -⟩ := hex
-  rw [readCells_eq_some_iff] at hinp
+  rw [readAllCells_eq_some_iff] at hinp
   rw [readFirstCells_eq_some_iff] at hf
   simp only [runOp, bind_ok] at e
   obtain ⟨cells, hcells, input, -, outs, houts, s1, hs1, e⟩ := e

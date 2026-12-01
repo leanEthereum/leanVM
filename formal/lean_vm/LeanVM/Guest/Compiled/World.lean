@@ -16,7 +16,7 @@ import LeanVM.Guest.Bytecode
 # The guest's world
 
 The back end's input for the guest, `guestTraced` (`Guest/Compiled/Program.lean`), is `coreProgram`'s
-function `j` with entry `j` of `GuestData.guestInfo`: the allocation trace of its expansion, every
+function `j` with entry `j` of `GuestData.guestInfo`: its name, the allocation trace of its expansion, every
 value renamed as `coreProgram` names it, its return cells and its loop entry (`TracedFn.loop`). So the core program
 of the guest's world is `coreProgram` by construction (`guestWorld_core`), and no theorem about
 renumbering is needed: the back end's correctness holds for any traced program it accepts, whatever
@@ -43,7 +43,7 @@ open LeanVM.Compiler LeanVM.Parameters LeanVM.Semantics LeanVM.Core GuestData
 output `fns` and `slots`, padded to `2^19` slots, a memory `L` and the preconditions `U` its
 callers are asked for. -/
 noncomputable def guestWorld {κ : ℕ} (fns : List Lowered) (slots : Array KVal) (L : MemoryImage κ)
-    (U : String → List E → Prop) : World κ :=
+    (U : FnId → List E → Prop) : World κ :=
   ⟨guestTraced, fns, slots, 19, by decide, L, U⟩
 
 /-- **The back end compiles the guest to the statement's bytecode.** -/
@@ -52,7 +52,7 @@ def GuestCompiles (fns : List Lowered) (slots : Array KVal) : Prop :=
     (Compiler.assemble fns slots).size = 2 ^ 19
 
 variable {κ : ℕ} {fns : List Lowered} {slots : Array KVal} {L : MemoryImage κ}
-  {U : String → List E → Prop}
+  {U : FnId → List E → Prop}
 
 theorem guestWorld_p : (guestWorld fns slots L U).p = guestTraced := rfl
 
@@ -71,7 +71,7 @@ theorem guestWorld_prog (h : GuestCompiles fns slots) :
 statement's `guestProgram` from `(g^0, 1)` makes `main`'s core body hold at frame `1`. -/
 theorem guest_program_sound (h : GuestCompiles fns slots) (hκ : κ < 64)
     (hobl : ∀ tf ∈ guestTraced, (guestWorld fns slots L U).Obligations tf)
-    (hU : ∀ tf ∈ guestTraced, tf.core.name = "main" → U "main" (frameWords L 1 2 (sigOf tf).1))
+    (hU : ∀ tf ∈ guestTraced, tf.core.id = 1 → U 1 (frameWords L 1 2 (sigOf tf).1))
     {k : ℕ} (hs : Safe guestProgram L k ⟨addressOfIndex 0, 1⟩) :
     (guestWorld fns slots L U).MainHolds :=
   program_sound (W := guestWorld fns slots L U) (guestWorld_compiled h) hκ hobl hU

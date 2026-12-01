@@ -298,8 +298,8 @@ theorem nmap_eta {α : Type} (m : NMap α) : (⟨m.t⟩ : NMap α) = m := rfl
 
 /-- **The static test from its parts**, the temporaries' cells written out as `Ts`. -/
 theorem staticOk_of {loops : Loops} {tf : TracedFn} {pf : Placed} {n : ℕ} {Ts : NMap Unit}
-    (hhead : (pf.fn.frameSize == n && isLoopName tf.core.name == tf.core.loop &&
-      (!(loops[tf.core.name]?).any (·.registered) || Nat.blt (2 + tf.core.params.length) n) &&
+    (hhead : (pf.fn.frameSize == n &&
+      (!(loops[tf.core.id]?).any (·.registered) || Nat.blt (2 + tf.core.params.length) n) &&
       Nat.ble (2 + tf.core.params.length) n) = true)
     (hpar : consecFrom pf.locs tf.core.params 2 = true)
     (hret : (retL tf.core.body).all (fun vs => consecFrom pf.locs vs (2 + tf.core.params.length)) = true)
@@ -307,7 +307,7 @@ theorem staticOk_of {loops : Loops} {tf : TracedFn} {pf : Placed} {n : ℕ} {Ts 
     (hnd : natsDistinct ((Stmt.tmpsList tf.core.body).map fun t => (cellP pf.locs t).getD 0) = true)
     (hfun : (runVals (Lift.blockAtoms (tf.core.body.drop 0))).all (fun _ => false) = true)
     (hset : cellSet pf.locs (Stmt.tmpsList tf.core.body) = Ts)
-    (hself : (!(loops[tf.core.name]?).any (·.registered) || !Ts.contains (2 + tf.core.params.length)) = true)
+    (hself : (!(loops[tf.core.id]?).any (·.registered) || !Ts.contains (2 + tf.core.params.length)) = true)
     (hruns : (Lift.blockAtoms (tf.core.body.drop 0)).all (runOk pf.locs Ts n) = true) :
     staticOk loops tf pf n = true := by
   rw [List.drop_zero] at hfun hruns
@@ -318,8 +318,8 @@ theorem staticOk_of {loops : Loops} {tf : TracedFn} {pf : Placed} {n : ℕ} {Ts 
   unfold staticOk
   simp only [withLocs_eq, Trie.seq_eq, hset, hfun', nmap_eta]
   simp only [Bool.and_eq_true] at hhead
-  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hhead
-  simp only [h1, h2, h3, h4, hpar, hret, hin, hnd, hself, hruns, cellFun, Bool.and_self]
+  obtain ⟨⟨h1, h3⟩, h4⟩ := hhead
+  simp only [h1, h3, h4, hpar, hret, hin, hnd, hself, hruns, cellFun, Bool.and_self]
 
 theorem mem_of_testBit_idxMask {i : ℕ} : ∀ {l : List V}, (idxMask l).testBit i = true → ∃ v ∈ l, v.idx = i
   | [], h => by simp [idxMask] at h
@@ -396,10 +396,10 @@ theorem tmpsApartB_of {tf : TracedFn} {pf : Placed} {T Ts : NMap Unit} {C : NMap
 
 /-! ## The largest functions: one test per run of statements -/
 
-/-- What the test of a large function reads besides its body: its name, its places, its
+/-- What the test of a large function reads besides its body: its index, its places, its
 temporaries `TL` (written out), its frame size and its number of parameters. -/
 structure BigC where
-  name : String
+  id : FnId
   locs : VMap Loc
   TL : List V
   n : ℕ
@@ -425,13 +425,13 @@ def useOk (c : BigC) (v : V) : Bool :=
 def segOk (c : BigC) (seg : List Stmt) (L : List V) : Bool :=
   decide (Stmt.tmpsList seg = L) && (Stmt.usesList seg).all (useOk c) &&
     (runVals (Lift.blockAtoms seg)).isEmpty && (Lift.blockAtoms seg).all (runOk c.locs c.Ts c.n) &&
-    (retL seg).all (fun vs => consecFrom c.locs vs (2 + c.np)) && !callsL c.name seg
+    (retL seg).all (fun vs => consecFrom c.locs vs (2 + c.np)) && !callsL c.id seg
 
 theorem retL_append : ∀ (a b : List Stmt), retL (a ++ b) = retL a ++ retL b
   | [], _ => by simp [retL]
   | s :: ss, b => by simp [retL, retL_append ss b, List.append_assoc]
 
-theorem callsL_append (f : String) : ∀ (a b : List Stmt), callsL f (a ++ b) = (callsL f a || callsL f b)
+theorem callsL_append (f : FnId) : ∀ (a b : List Stmt), callsL f (a ++ b) = (callsL f a || callsL f b)
   | [], _ => by simp [callsL]
   | s :: ss, b => by simp [callsL, callsL_append f ss b, Bool.or_assoc]
 
@@ -483,13 +483,13 @@ theorem opsAll_end {p : LOp → Bool} {b : List PStmt} {k : ℕ} (hk : blockSize
 its temporaries' cells. -/
 noncomputable def smallOk (j : ℕ) (pf : Placed) (TL : List V) (C : NMap ℕ) : Bool :=
   let tf := guestTraced.getD j default
-  let c : BigC := ⟨tf.core.name, pf.locs, TL, fsWant j, tf.core.params.length⟩
-  (pf.fn.frameSize == fsWant j && isLoopName tf.core.name == tf.core.loop &&
-      (!(loopsG[tf.core.name]?).any (·.registered) || Nat.blt (2 + tf.core.params.length) (fsWant j)) &&
+  let c : BigC := ⟨tf.core.id, pf.locs, TL, fsWant j, tf.core.params.length⟩
+  (pf.fn.frameSize == fsWant j &&
+      (!(loopsG[tf.core.id]?).any (·.registered) || Nat.blt (2 + tf.core.params.length) (fsWant j)) &&
       Nat.ble (2 + tf.core.params.length) (fsWant j)) &&
     consecFrom pf.locs tf.core.params 2 && cellsIn pf.locs TL (fsWant j) &&
     natsDistinct (TL.map fun t => (cellP pf.locs t).getD 0) &&
-    (!(loopsG[tf.core.name]?).any (·.registered) || !c.Ts.contains (2 + tf.core.params.length)) &&
+    (!(loopsG[tf.core.id]?).any (·.registered) || !c.Ts.contains (2 + tf.core.params.length)) &&
     idxNodup TL 0 && TL.all (fun t => c.T.contains t.idx) && tf.core.params.all (useOk c) &&
     TL.all (fun t => (cellP pf.locs t).isSome) &&
     TL.all (fun t => match cellP pf.locs t with
@@ -502,7 +502,7 @@ temporaries and frame (`hsmall`), the counts of its temporaries' cells, the fram
 scope walk by runs (`hscope`, `hfin`) and the remaining conjuncts on the placed body (`hrest`). -/
 theorem cplOk_big {j : ℕ} {pf : Placed} {TL : List V} {C : NMap ℕ} {S : SSt}
     (hp : placedAt j = some pf)
-    (hseg : segOk ⟨(guestTraced.getD j default).core.name, pf.locs, TL, fsWant j,
+    (hseg : segOk ⟨(guestTraced.getD j default).core.id, pf.locs, TL, fsWant j,
       (guestTraced.getD j default).core.params.length⟩ ((guestTraced.getD j default).core.body.drop 0) TL = true)
     (hsmall : smallOk j pf TL C = true)
     (hcnt : ((blockOps pf.fn.body 0).drop 0).foldl (cntStep (tmpCellSet pf.locs TL)) {} = C)
@@ -524,7 +524,7 @@ theorem cplOk_big {j : ℕ} {pf : Placed} {TL : List V} {C : NMap ℕ} {S : SSt}
     List.getD_cons_succ, Bool.and_true, Bool.and_eq_true] at hrest'
   obtain ⟨r4, r5, r6, r7, r8⟩ := hrest'
   rw [htf] at r4 r5 r7
-  set c : BigC := ⟨tf.core.name, pf.locs, TL, fsWant j, tf.core.params.length⟩ with hc
+  set c : BigC := ⟨tf.core.id, pf.locs, TL, fsWant j, tf.core.params.length⟩ with hc
   rw [List.drop_zero] at hseg
   have hseg' := hseg
   simp only [segOk, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_eq_eq_not, Bool.not_true,
@@ -560,7 +560,7 @@ theorem take_one_match {b : List Stmt} {p : ℕ} (hm : isMatchAt b p = true) :
 def armsOk (c : BigC) (as : List (List Stmt)) (L : List V) : Bool :=
   decide (Stmt.tmpsArms as = L) && (Stmt.usesArms as).all (useOk c) &&
     (runVals (Lift.armsAtoms as)).isEmpty && (Lift.armsAtoms as).all (runOk c.locs c.Ts c.n) &&
-    (retA as).all (fun vs => consecFrom c.locs vs (2 + c.np)) && !callsA c.name as
+    (retA as).all (fun vs => consecFrom c.locs vs (2 + c.np)) && !callsA c.id as
 
 theorem tmpsArms_append : ∀ (a b : List (List Stmt)), Stmt.tmpsArms (a ++ b) = Stmt.tmpsArms a ++ Stmt.tmpsArms b
   | [], _ => by simp [Stmt.tmpsArms]
@@ -578,7 +578,7 @@ theorem retA_append : ∀ (a b : List (List Stmt)), retA (a ++ b) = retA a ++ re
   | [], _ => by simp [retA]
   | s :: ss, b => by simp [retA, retA_append ss b, List.append_assoc]
 
-theorem callsA_append (f : String) : ∀ (a b : List (List Stmt)), callsA f (a ++ b) = (callsA f a || callsA f b)
+theorem callsA_append (f : FnId) : ∀ (a b : List (List Stmt)), callsA f (a ++ b) = (callsA f a || callsA f b)
   | [], _ => by simp [callsA]
   | s :: ss, b => by simp [callsA, callsA_append f ss b, Bool.or_assoc]
 

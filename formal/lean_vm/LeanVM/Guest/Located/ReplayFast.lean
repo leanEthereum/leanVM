@@ -38,7 +38,7 @@ function (`firstEntered`), and B1's `gLog` searches the `2^34` powers. Here:
 namespace LeanVM.Guest.Located
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
-open LeanVM.Guest.B1 LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Cost.Decoder
+open LeanVM.Guest.B1 LeanVM.Guest.DecoderTables LeanVM.Extraction LeanVM.Extraction.Fast
 
 @[expose] public section
 
@@ -165,10 +165,12 @@ theorem callKey_eq_iff {j j' : ℕ} {args args' rets rets' : List E} :
 /-- `m` with `j` added to the functions at key `k`. -/
 def addAt (m : SortedMap ℕ (List ℕ)) (k j : ℕ) : SortedMap ℕ (List ℕ) := m.insert k (j :: m.getD k [])
 
+/-- Function `j`'s entry filed at its entry pc's code. -/
+def addEntry (m : SortedMap ℕ (List ℕ)) (j : ℕ) : SortedMap ℕ (List ℕ) :=
+  addAt m (laneCode (addressOfIndex (guestEntries.getD j 0))) j
+
 /-- **The functions entered at each pc**: the code of function `j`'s entry to `j`, `j < nFns`. -/
-def pcTable : SortedMap ℕ (List ℕ) :=
-  (List.range nFns).foldl (fun m j ↦ addAt m (laneCode (addressOfIndex (guestEntries.getD j 0))) j)
-    .empty
+def pcTable : SortedMap ℕ (List ℕ) := (List.range nFns).foldl addEntry .empty
 
 theorem mem_foldl_addAt (c : ℕ → ℕ) (k j : ℕ) :
     ∀ (js : List ℕ) (m : SortedMap ℕ (List ℕ)),
@@ -203,7 +205,8 @@ theorem mem_foldl_addAt (c : ℕ → ℕ) (k j : ℕ) :
 /-- The functions the table gives at a pc are those entered there. -/
 theorem mem_pcTable {pc : K} {j : ℕ} :
     j ∈ pcTable.getD (laneCode pc) [] ↔ j < nFns ∧ pc = addressOfIndex (guestEntries.getD j 0) := by
-  rw [pcTable, mem_foldl_addAt, SortedMap.getD_empty, List.mem_range]
+  rw [pcTable, show addEntry = fun m j ↦ addAt m (laneCode (addressOfIndex (guestEntries.getD j 0))) j
+    from rfl, mem_foldl_addAt, SortedMap.getD_empty, List.mem_range]
   simp only [List.not_mem_nil, false_or]
   exact and_congr_right fun _ ↦ ⟨fun h ↦ (laneCode_injective h).symm, fun h ↦ h ▸ rfl⟩
 
@@ -284,7 +287,7 @@ theorem get?_entryTable_foldl (pre : ℕ → K → Bool) (rd : Reader) (k : Call
 
 theorem any_entry_eq (rd : Reader) (r : Registers K) (f : FnId) (args rets : List E) :
     ((pcTable.getD (laneCode r.pc) []).any fun j ↦
-        preTest rd j r.fp && decide (entryKey rd r j = callKey f args rets)) =
+        selfTest rd j r.fp && decide (entryKey rd r j = callKey f args rets)) =
       (List.range nFns).any (enteredTest rd f args rets r) := by
   apply Bool.eq_iff_iff.mpr
   rw [List.any_eq_true, List.any_eq_true]
@@ -295,24 +298,24 @@ theorem any_entry_eq (rd : Reader) (r : Registers K) (f : FnId) (args rets : Lis
     obtain ⟨hp, hn, ha, hr⟩ := h
     refine ⟨j, List.mem_range.mpr hj, ?_⟩
     simp only [enteredTest, Bool.and_eq_true]
-    exact ⟨⟨⟨⟨decide_eq_true hpc, decide_eq_true (show (glob.sig j).id = f from hn)⟩, hp⟩,
+    exact ⟨⟨⟨⟨decide_eq_true hpc, decide_eq_true hn⟩, hp⟩,
       decide_eq_true ha⟩, decide_eq_true hr⟩
   · rintro ⟨j, hj, h⟩
     simp only [enteredTest, Bool.and_eq_true] at h
     obtain ⟨⟨⟨⟨hpc, hn⟩, hp⟩, ha⟩, hr⟩ := h
     refine ⟨j, mem_pcTable.mpr ⟨List.mem_range.mp hj, of_decide_eq_true hpc⟩, ?_⟩
     rw [Bool.and_eq_true, decide_eq_true_iff, entryKey, callKey_eq_iff]
-    exact ⟨hp, (of_decide_eq_true hn : (glob.sig j).id = f), of_decide_eq_true ha,
+    exact ⟨hp, of_decide_eq_true hn, of_decide_eq_true ha,
       of_decide_eq_true hr⟩
 
-/-- **The table answers as `firstEntered`**, its test the precondition's. -/
+/-- **The table answers as `firstEntered`**, its test the self test. -/
 theorem entryTable_get? (states : List (Registers K)) (rd : Reader) (f : FnId) (args rets : List E) :
-    (entryTable (preTest rd) states rd).get? (callKey f args rets) =
+    (entryTable (selfTest rd) states rd).get? (callKey f args rets) =
       firstEntered states rd f args rets := by
   unfold entryTable firstEntered
   rw [get?_entryTable_foldl, SortedMap.get?_empty, Option.none_or]
   refine congrArg (fun F ↦ List.findSome? F states) (funext fun r ↦ ?_)
-  show stateHit (preTest rd) rd r (callKey f args rets) = _
+  show stateHit (selfTest rd) rd r (callKey f args rets) = _
   unfold stateHit
   rw [any_entry_eq]
 
@@ -322,7 +325,7 @@ noncomputable def frameVFast (pre : ℕ → K → Bool) (states : List (Register
     FrameMap :=
   let table := entryTable pre states rd
   fun f args rets ↦ match table.get? (callKey f args rets) with
-    | some fp => fun v ↦ wordWith rd fp ((certOf f).locs.getD v.idx 0)
+    | some fp => fun v ↦ placeWith rd fp (Sites.cellOf f v.idx)
     | none => fun _ ↦ 0
 
 /-- **The frame map reads the table**, built once from the states. -/

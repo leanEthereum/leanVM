@@ -24,9 +24,9 @@ guest's `guestU L.read` (`Obl/GuestU.lean`) and its loop helpers' constant param
   body holds at frame `1` (`guest_program_sound`, its obligations from `guest_obligations`);
 * `guest_main_body`: the same as `main`'s body `Data.core0.body` under the valuation by places at
   frame `1`, returning nothing, its calls located (`World.C`);
-* `guest_main_rel`: `coreProgram.Rel L.read "main" [] []`;
+* `guest_main_rel`: `coreProgram.Rel L.read 1 [] []`;
 * `registered_tfOf`: function `j` is a registered loop helper of the guest's world exactly when
-  its name is a loop helper's and its loop entry (`TracedFn.loop`) says so.
+  it is a loop helper (`Fn.loop`) and its loop entry (`TracedFn.loop`) says so.
 -/
 
 namespace LeanVM.Guest.Compiled
@@ -37,7 +37,7 @@ open LeanVM.Compiler LeanVM.Parameters LeanVM.Semantics LeanVM.Core GuestData Le
 
 /-- **What the guest's callers are asked for**: the guest's preconditions (`guestU`), and the
 arguments its loop helpers' constant parameters name holding their words (`withConsts`). -/
-noncomputable abbrev guestUc (rd : Reader) : String → List E → Prop :=
+noncomputable abbrev guestUc (rd : Reader) : FnId → List E → Prop :=
   withConsts (guestU rd) (constsOf (loopTable guestTraced))
 
 /-- **The guest's world on `L`**, its preconditions `guestUc`. -/
@@ -45,15 +45,10 @@ noncomputable abbrev guestEnd {κ : ℕ} (fns : List Lowered) (slots : Array KVa
     World κ :=
   guestWorld fns slots L (guestUc L.read)
 
-theorem guestTraced_head : ∃ t, guestTraced = ⟨Data.core0, traceOf0, 0, (false, none), []⟩ :: t :=
-  ⟨_, rfl⟩
-
-theorem core0_name : Data.core0.name = "main" ∧ Data.core0.params = [] := by decide +kernel
-
 /-- `main` has no precondition in the guest's table. -/
-theorem guestTab_main : guestTab.sig "main" = {} := by decide +kernel
+theorem guestTab_main : guestTab.sig 1 = {} := by decide +kernel
 
-theorem guestU_main {rd : Reader} {a : List E} : guestU rd "main" a := by
+theorem guestU_main {rd : Reader} {a : List E} : guestU rd 1 a := by
   refine ⟨⟨fun p hp => ?_, fun m hm => ?_, fun p hp => ?_⟩, fun h => ?_⟩
   all_goals rw [guestTab_main] at *
   all_goals simp at *
@@ -61,18 +56,8 @@ theorem guestU_main {rd : Reader} {a : List E} : guestU rd "main" a := by
 variable {κ : ℕ} {fns : List Lowered} {slots : Array KVal} {L : MemoryImage κ}
 
 /-- `main`'s traced function is the head of `guestTraced`. -/
-theorem guestTraced_main (L : MemoryImage κ) {tf : TracedFn} (h : GuestCompiles fns slots) (htf : tf ∈ guestTraced)
-    (hn : tf.core.name = "main") :
-    tf = ⟨Data.core0, traceOf0, 0, (false, none), []⟩ := by
-  obtain ⟨t, ht⟩ := guestTraced_head
-  have hnd := (World.names (guestWorld_compiled (L := L) (U := guestU L.read) h)).2.1
-  rw [guestWorld_p, ht] at hnd
-  rw [ht] at htf
-  rcases List.mem_cons.mp htf with rfl | htf
-  · rfl
-  · rw [List.map_cons, List.nodup_cons] at hnd
-    exact absurd (List.mem_map_of_mem (f := fun x : TracedFn => x.core.name) htf)
-      (by rw [hn, ← core0_name.1]; exact hnd.1)
+theorem guestTraced_main {tf : TracedFn} (htf : tf ∈ guestTraced) (hn : tf.core.id = 1) : tf = tfOf 1 :=
+  tf_eq htf le_rfl (by decide) hn
 
 theorem maxLogMem_lt : maxLogMem < 64 := by decide
 
@@ -101,28 +86,29 @@ the valuation by places, returning nothing, its calls located. -/
 theorem guest_main_body (h : GuestCompiles fns slots) :
     ∀ κ (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ k,
       Safe guestProgram L k ⟨addressOfIndex 0, 1⟩ →
-      Stmt.HoldsList (guestEnd fns slots L).C L.read ((guestEnd fns slots L).vf "main" 1)
+      Stmt.HoldsList (guestEnd fns slots L).C L.read ((guestEnd fns slots L).vf 1 1)
         Data.core0.body False (fun rs => rs = []) := by
   intro κ L h1 h2 k hs
   obtain ⟨tf, htf, hn, -, hb⟩ := guest_main_holds h ⟨h1, h2⟩ hs
-  obtain rfl := guestTraced_main L h htf hn
+  obtain rfl := guestTraced_main htf hn
   exact hb
 
-/-- **`main`'s relation**: `coreProgram.Rel L.read "main" [] []`. -/
+/-- **`main`'s relation**: `coreProgram.Rel L.read 1 [] []`. -/
 theorem guest_main_rel (h : GuestCompiles fns slots) (hκ : minLogMem ≤ κ ∧ κ ≤ maxLogMem) {k : ℕ}
-    (hs : Safe guestProgram L k ⟨addressOfIndex 0, 1⟩) : coreProgram.Rel L.read "main" [] [] := by
+    (hs : Safe guestProgram L k ⟨addressOfIndex 0, 1⟩) : coreProgram.Rel L.read 1 [] [] := by
   obtain ⟨tf, htf, hn, hr⟩ := program_rel (guestWorld_compiled h) (guest_main_holds h hκ hs)
-  obtain rfl := guestTraced_main L h htf hn
+  obtain rfl := guestTraced_main htf hn
   rw [guestWorld_core] at hr
-  simp only [sigOf, core0_name.2, List.length_nil, frameWords, List.range_zero, List.map_nil] at hr
+  simp only [sigOf, coreOf_one, core0_main.2, List.length_nil, frameWords, List.range_zero,
+    List.map_nil] at hr
   exact hr
 
-theorem registered_tfOf (h : GuestCompiles fns slots) {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
-    (guestEnd fns slots L).registered (coreOf j).name ↔
-      (isLoopName (coreOf j).name && (infoOf j).2.2.1.1) = true := by
-  have := registered_iff (guestTraced_nodup L h) (getElem_mem_guestTraced h1 h2)
+theorem registered_tfOf {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
+    (guestEnd fns slots L).registered j ↔ ((coreOf j).loop && (infoOf j).2.2.2.1.1) = true := by
+  have := registered_iff guestTraced_nodup (getElem_mem_guestTraced h1 h2)
   dsimp only [tfOf] at this
-  show ((loopTable guestTraced)[(coreOf j).name]?).any (·.registered) = true ↔ _
+  rw [coreOf_id h1 h2] at this
+  show ((loopTable guestTraced)[j]?).any (·.registered) = true ↔ _
   rw [this]
 
 end

@@ -45,7 +45,7 @@ open LeanVM.Compiler LeanVM.Compiler.Obl LeanVM.Parameters LeanVM.Semantics Lean
 /-- **`exponent_tables` returns the exponent table and its window section** (B1-a's
 `exponent_tables_holds`). -/
 def ExpPost : Prop :=
-  ∀ (rd : Reader) (a r : List E), coreProgram.Rel rd "exponent_tables" a r →
+  ∀ (rd : Reader) (a r : List E), coreProgram.Rel rd fn_idx% «exponent_tables» a r →
     B1.ExpTables rd ((a ++ r).getD 0 0) ∧ B1.ExpWinTab rd ((a ++ r).getD 0 0)
 
 /-- **`verify_sub`'s facts** (B1-d's `vsDimsKnown0_holds`, `vsKnown_holds`, `vsTabsT_holds`): on a
@@ -86,10 +86,10 @@ theorem guestX_obl : ∀ j ∈ guestXIdx, OblFn (coreProgram.getD j default) := 
 /-! ## The table's postconditions and relations -/
 
 /-- A signature with an `xpost` is `exponent_tables`'. -/
-theorem sig_xpost {f : String} (h : (guestTab.sig f).xpost ≠ []) :
-    f = "exponent_tables" ∧ (guestTab.sig f).xpost = [(0, 0)] := by
+theorem sig_xpost {f : FnId} (h : (guestTab.sig f).xpost ≠ []) :
+    f = fn_idx% «exponent_tables» ∧ (guestTab.sig f).xpost = [(0, 0)] := by
   unfold Tab.sig at h ⊢
-  cases hf : guestTab.sigs.find? (fun p => Obl.nameKey p.1 == Obl.nameKey f) with
+  cases hf : guestTab.sigs.find? (·.1 == f) with
   | none =>
     simp only [hf] at h
     exact absurd rfl h
@@ -98,12 +98,12 @@ theorem sig_xpost {f : String} (h : (guestTab.sig f).xpost ≠ []) :
     have hk := List.find?_some hf
     rw [beq_iff_eq] at hk
     obtain ⟨he, hx⟩ := guestTab_xpost p (List.mem_of_find?_eq_some hf) h
-    exact ⟨(nameKey_inj hk).symm.trans he, hx⟩
+    exact ⟨hk.symm.trans he, hx⟩
 
-/-- A signature with a postcondition is one of `postNames`'. -/
-theorem sig_post {f : String} (h : (guestTab.sig f).post ≠ []) : f ∈ postNames := by
+/-- A signature with a postcondition is one of `postIds`'. -/
+theorem sig_post {f : FnId} (h : (guestTab.sig f).post ≠ []) : f ∈ postIds := by
   unfold Tab.sig at h
-  cases hf : guestTab.sigs.find? (fun p => Obl.nameKey p.1 == Obl.nameKey f) with
+  cases hf : guestTab.sigs.find? (·.1 == f) with
   | none =>
     simp only [hf] at h
     exact absurd rfl h
@@ -111,11 +111,11 @@ theorem sig_post {f : String} (h : (guestTab.sig f).post ≠ []) : f ∈ postNam
     simp only [hf] at h
     have hk := List.find?_some hf
     rw [beq_iff_eq] at hk
-    rw [← nameKey_inj hk]
+    rw [← hk]
     exact guestTab_post p (List.mem_of_find?_eq_some hf) h
 
 theorem skip_post {j : Nat} (hs : guestSkip j = true) :
-    (coreProgram.getD j default).name ∉ postNames := by
+    (coreProgram.getD j default).id ∉ postIds := by
   have hm : j ∈ vsIdx :: guestXIdx := by
     simp only [guestSkip, Bool.or_eq_true, beq_iff_eq, List.contains_iff_mem] at hs
     rcases hs with rfl | hs
@@ -123,7 +123,7 @@ theorem skip_post {j : Nat} (hs : guestSkip j = true) :
     · exact List.mem_cons_of_mem _ hs
   have := List.all_eq_true.mp skip_names j hm
   intro h
-  have hc : postNames.contains (coreProgram.getD j default).name = true := List.contains_iff_mem.mpr h
+  have hc : postIds.contains (coreProgram.getD j default).id = true := List.contains_iff_mem.mpr h
   rw [show coreProgram.getD j default = Data.coreFunctions.getD j default from rfl] at hc
   rw [hc] at this
   exact absurd this (by decide)
@@ -159,7 +159,7 @@ theorem guest_obligations_of (hW : W.Compiled) (hcore : W.p.map (·.core) = core
     subst hp
     rw [hW'] at h
     exact ⟨fun _ => hexp _ a r h, fun h1 => absurd h1 (by decide), fun h1 => absurd h1 (by decide)⟩
-  have hP : ∀ fn ∈ W.core, (guestTab.sig fn.name).post ≠ [] → chkFn guestTab fn = true := by
+  have hP : ∀ fn ∈ W.core, (guestTab.sig fn.id).post ≠ [] → chkFn guestTab fn = true := by
     intro fn hfn hpost
     rw [hW'] at hfn
     obtain ⟨j, hj, rfl⟩ := getD_of_mem hfn
@@ -177,7 +177,7 @@ theorem guest_obligations_of (hW : W.Compiled) (hcore : W.p.map (·.core) = core
   by_cases hr : j ∈ guestXIdx
   · intro fp _ hpre
     rw [← World.params_vf hW htf fp, hU] at hpre
-    have h := guestX_obl j hr κ W.L hκ.1 hκ.2 W.C (W.vf tf.core.name fp) hC
+    have h := guestX_obl j hr κ W.L hκ.1 hκ.2 W.C (W.vf tf.core.id fp) hC
     rw [hjeq] at h
     rw [hU]
     exact h hpre

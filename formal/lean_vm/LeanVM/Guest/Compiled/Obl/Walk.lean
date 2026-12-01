@@ -65,7 +65,7 @@ theorem winFacts_holds {pd i w : ℕ} {rd : Reader} {σ : Val} {p : ℕ × Hyp}
 
 section Pieces
 
-variable {C : CallRel} {U : String → List E → Prop} {rd : Reader} {σ : Val}
+variable {C : CallRel} {U : FnId → List E → Prop} {rd : Reader} {σ : Val}
 
 /-- **The obligations of `A ++ B`** are `A`'s, then `B`'s. -/
 theorem oblList_append : ∀ (A B : List Stmt) (N : Prop),
@@ -121,22 +121,22 @@ def loopFacts (s : Oq) : List (ℕ × Hyp) :=
 /-- A loop helper's tail call: its `ext` site. -/
 def loopSite (s : Oq) : ℕ := if s.base = 1 then (oqLoop1A s).length else (oqLoop0A s).length
 
-/-- A loop helper's body. -/
-def loopT (s : Oq) (name : String) : List Stmt :=
-  if s.base = 1 then oqLoop1T s name else oqLoop0T s name
+/-- A loop helper's body, `f` its index. -/
+def loopT (s : Oq) (f : FnId) : List Stmt :=
+  if s.base = 1 then oqLoop1T s f else oqLoop0T s f
 
-/-- **A loop helper's decided check**: function `g` is named `name`, has ten parameters, its body
-is the template, its table entry the walk at its path depth, and the analysis accepts it with its
-facts and its tail call as a site. -/
-def loopOkF (g : Fn) (name : String) (sh : OqShape) : Bool :=
-  decide (g.name = name) && decide (g.params = (List.range 10).map V.n) &&
-    decide (xSpecOf name = some (.loop sh.oq.pd sh.oq.base)) && (guestTab.sig name).ext &&
-    stmtsEqb g.body (loopT sh.oq name) &&
+/-- **A loop helper's decided check**: function `g` has ten parameters, its body is the template,
+its table entry the walk at its path depth, and the analysis accepts it with its facts and its tail
+call as a site. -/
+def loopOkF (g : Fn) (sh : OqShape) : Bool :=
+  decide (g.params = (List.range 10).map V.n) &&
+    decide (xSpecOf g.id = some (.loop sh.oq.pd sh.oq.base)) && (guestTab.sig g.id).ext &&
+    stmtsEqb g.body (loopT sh.oq g.id) &&
     chkFnX guestTab (loopFacts sh.oq) [loopSite sh.oq] g
 
 /-- `loopOkF` of function `j`. -/
-noncomputable def loopOk (j : ℕ) (name : String) (sh : OqShape) : Bool :=
-  loopOkF (coreProgram.getD j default) name sh
+noncomputable def loopOk (j : ℕ) (sh : OqShape) : Bool :=
+  loopOkF (coreProgram.getD j default) sh
 
 theorem guard_ne {C : CallRel} {rd : Reader} {σ : Val} {A : List Stmt} {g : ℕ}
     (hb : BlockOkC C rd σ A) (hsub : ∀ a, Stmt.atom a ∈ oqGuardA g → Stmt.atom a ∈ A)
@@ -153,7 +153,7 @@ theorem guard_ne {C : CallRel} {rd : Reader} {σ : Val} {A : List Stmt} {g : ℕ
   apply hc
   rw [c2, c1, c0, ← c3, ← c4, he, e_add_self]
 
-theorem oqNextT_eq (g : ℕ) (name : String) : oqNextT g name =
+theorem oqNextT_eq (g : ℕ) (name : FnId) : oqNextT g name =
     [.callIf (.n (g + 2)) name [.n (g + 4), .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9],
       .ret []] := rfl
 
@@ -166,17 +166,17 @@ theorem loop_tail_args {σ : Val} (g : ℕ) :
       σ (.n 1) := ⟨rfl, rfl, rfl⟩
 
 /-- **A loop helper's obligations**, from its decided check. -/
-theorem loop_obl {j : ℕ} {name : String} {sh : OqShape} (hok : loopOk j name sh = true) :
+theorem loop_obl {j : ℕ} {sh : OqShape} (hok : loopOk j sh = true) :
     OblFn (coreProgram.getD j default) := by
   simp only [loopOk, loopOkF, Bool.and_eq_true, decide_eq_true_eq] at hok
-  obtain ⟨⟨⟨⟨⟨hn, hp⟩, hx⟩, he⟩, hb⟩, hc⟩ := hok
+  obtain ⟨⟨⟨⟨hp, hx⟩, he⟩, hb⟩, hc⟩ := hok
   have hb := stmtsEqb_sound hb
   set s := sh.oq
-  have own : ∀ {rd : Reader} {σ : Val}, guestU rd (coreProgram.getD j default).name
+  have own : ∀ {rd : Reader} {σ : Val}, guestU rd (coreProgram.getD j default).id
       ((coreProgram.getD j default).params.map σ) →
       LoopWalk rd s.pd s.base (σ (.n 3)) (σ (.n 0)) (σ (.n 1)) ∧ σ (.n 0) ≠ σ (.n 1) := by
     intro rd σ h
-    have := own_spec h (by rw [hn]; exact he) (by rw [hn]; exact hx)
+    have := own_spec h he hx
     rw [hp] at this
     simpa only [XSpec.Holds, getD_range_map (by norm_num : 3 < 10),
       getD_range_map (by norm_num : 0 < 10), getD_range_map (by norm_num : 1 < 10)] using this
@@ -235,7 +235,7 @@ theorem loop_obl {j : ℕ} {name : String} {sh : OqShape} (hok : loopOk j name s
 /-! ## The specializations -/
 
 /-- A specialization's statements after its start: the loop call, the chain's end or `0`. -/
-def oqMainTl (s : Oq) (loop : String) : List Stmt :=
+def oqMainTl (s : Oq) (loop : FnId) : List Stmt :=
   let k := oqMK s
   let pos := if s.base = 1 then k - 2 else oqMPos
   let qp := if s.base = 1 then k - 1 else oqMQp
@@ -245,10 +245,10 @@ def oqMainTl (s : Oq) (loop : String) : List Stmt :=
    else [.atom (.mul (.n (k + 3)) (.n 11) (.n oqMN)), .atom (.load (.n (k + 4)) (.n (k + 3)) 0),
      .atom (.copy (.n (k + 5)) (.n (k + 4))), .ret [.n (k + 5)]])
 
-theorem oqMainT_eq (s : Oq) (loop : String) : oqMainT s loop = oqMainA s ++ oqMainTl s loop := by
+theorem oqMainT_eq (s : Oq) (loop : FnId) : oqMainT s loop = oqMainA s ++ oqMainTl s loop := by
   simp only [oqMainT, oqMainTl, List.append_assoc]
 
-theorem oqMainT_one {s : Oq} (hb : s.base = 1) (loop : String) :
+theorem oqMainT_one {s : Oq} (hb : s.base = 1) (loop : FnId) :
     oqMainT s loop =
       oqMainPre ++ .ite (.n 13) oqEvenT (oqOddT s) :: (oqMainPost s ++ oqMainTl s loop) := by
   rw [oqMainT_eq, oqMainA_one hb, List.append_assoc, List.cons_append]
@@ -258,26 +258,26 @@ def mainW : Want := ⟨(List.range 9).map V.n, []⟩
 
 /-- **The level-0 specialization's pieces, analysed**: its start, the even branch, the odd
 branch with the facts of its first window pointer, and the rest with the loop call as a site. -/
-def main1Ok (s : Oq) (loop : String) : Bool :=
+def main1Ok (s : Oq) (loop : FnId) : Bool :=
   chkT guestTab mainW [] 0 [] oqMainPre && chkT guestTab mainW [] 0 [] oqEvenT &&
     chkT guestTab mainW (winFacts s.pd 2 16) 0 [] (oqOddT s) &&
     chkTX guestTab mainW [] [(oqMainPost s).length] 0 [] (oqMainPost s ++ oqMainTl s loop)
 
-/-- **A specialization's decided check**: function `g` is named `name`, has nine parameters, its
-body is the template calling the loop helper `loop`, its and its loop's table entries the walk at
-its path depth, and the analysis accepts it: deeper with its loop call as a site, at level `0` in
-pieces (`main1Ok`). -/
-def mainOkF (g : Fn) (name : String) (sh : OqShape) (loop : String) : Bool :=
-  decide (g.name = name) && decide (g.params = (List.range 9).map V.n) &&
-    decide (xSpecOf name = some (.main sh.oq.pd sh.oq.base)) && (guestTab.sig name).ext &&
+/-- **A specialization's decided check**: function `g` has nine parameters, its body is the
+template calling the loop helper `loop`, its and its loop's table entries the walk at its path
+depth, and the analysis accepts it: deeper with its loop call as a site, at level `0` in pieces
+(`main1Ok`). -/
+def mainOkF (g : Fn) (sh : OqShape) (loop : FnId) : Bool :=
+  decide (g.params = (List.range 9).map V.n) &&
+    decide (xSpecOf g.id = some (.main sh.oq.pd sh.oq.base)) && (guestTab.sig g.id).ext &&
     decide (xSpecOf loop = some (.loop sh.oq.pd sh.oq.base)) &&
     stmtsEqb g.body (oqMainT sh.oq loop) &&
     (if sh.oq.base = 1 then main1Ok sh.oq loop
      else chkFnX guestTab [] [(oqMainA sh.oq).length] g)
 
 /-- `mainOkF` of function `j`. -/
-noncomputable def mainOk (j : ℕ) (name : String) (sh : OqShape) (loop : String) : Bool :=
-  mainOkF (coreProgram.getD j default) name sh loop
+noncomputable def mainOk (j : ℕ) (sh : OqShape) (loop : FnId) : Bool :=
+  mainOkF (coreProgram.getD j default) sh loop
 
 theorem main_call_args {σ : Val} (k pos qp : ℕ) :
     (([.n (k + 2), .n oqMN, .n pos, .n qp, .n oqMCap, .n oqMFlags, .n oqMCoefs, .n oqMHs, .n 11,
@@ -306,17 +306,17 @@ theorem oqOddT_wins {C : CallRel} {rd : Reader} {σ : Val} {s : Oq} {odd : ℕ}
   exact hw.1 _ p16
 
 /-- **A specialization's obligations**, from its decided check. -/
-theorem main_obl {j : ℕ} {name : String} {sh : OqShape} {loop : String}
-    (hok : mainOk j name sh loop = true) : OblFn (coreProgram.getD j default) := by
+theorem main_obl {j : ℕ} {sh : OqShape} {loop : FnId}
+    (hok : mainOk j sh loop = true) : OblFn (coreProgram.getD j default) := by
   simp only [mainOk, mainOkF, Bool.and_eq_true, decide_eq_true_eq] at hok
-  obtain ⟨⟨⟨⟨⟨⟨hn, hp⟩, hx⟩, he⟩, hxl⟩, hb⟩, hc⟩ := hok
+  obtain ⟨⟨⟨⟨⟨hp, hx⟩, he⟩, hxl⟩, hb⟩, hc⟩ := hok
   have hb := stmtsEqb_sound hb
   set s := sh.oq
-  have own : ∀ {rd : Reader} {σ : Val}, guestU rd (coreProgram.getD j default).name
+  have own : ∀ {rd : Reader} {σ : Val}, guestU rd (coreProgram.getD j default).id
       ((coreProgram.getD j default).params.map σ) →
       MainWalk rd s.pd s.base (σ (.n 6)) (σ (.n 7)) (σ (.n 8)) := by
     intro rd σ h
-    have := own_spec h (by rw [hn]; exact he) (by rw [hn]; exact hx)
+    have := own_spec h he hx
     rw [hp] at this
     simpa only [XSpec.Holds, getD_range_map (by norm_num : 6 < 9),
       getD_range_map (by norm_num : 7 < 9), getD_range_map (by norm_num : 8 < 9)] using this
@@ -366,7 +366,7 @@ theorem main_obl {j : ℕ} {name : String} {sh : OqShape} {loop : String}
           exact winFacts_holds (oqOddT_wins hw hl) hp) hodd hQ⟩
     exact oblBlock h2 hC mainW [] _ (fun _ h => absurd h List.not_mem_nil) hpre hI
   · simp only [hbase, ↓reduceIte] at hc
-    have own0 : ∀ {rd : Reader} {σ : Val}, guestU rd (coreProgram.getD j default).name
+    have own0 : ∀ {rd : Reader} {σ : Val}, guestU rd (coreProgram.getD j default).id
         ((coreProgram.getD j default).params.map σ) → WinWalkP rd s.pd (σ (.n 6)) 1 (σ (.n 7)) := by
       intro rd σ h
       have := own h

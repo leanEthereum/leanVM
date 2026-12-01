@@ -1,15 +1,14 @@
 /-
   LeanVM.Guest.Compiled.Facts
 
-  The guest's world by function index: halting runs along a reach, function `j` of the bytecode as
-  the back end lays it out, the back end's input by index, and its loop table.
+  The guest's world by function index: function `j` of the bytecode as the back end lays it out,
+  the back end's input by index, and its loop table.
 -/
 
 module
 
 public import LeanVM.Core.Logic
-public import LeanVM.Guest.NameIndex
-public import LeanVM.Guest.CoreNames
+public import LeanVM.Guest.CoreIds
 public import LeanVM.Guest.Compiled.World
 public import Mathlib.Data.List.GetD
 import all LeanVM.Guest.Data.Functions
@@ -17,14 +16,15 @@ import all LeanVM.Guest.Data.Functions
 /-!
 # The guest's world, by function index
 
-* `safe_of_reach`, `safe_of_reach_back`: the run is deterministic, so a state reached from one
-  where the run halts halts, and so does one that reaches it.
-* `ent_eq`: given `GuestCompiles`, the back end's entry of function `j`'s name is the entry pc of
-  `fnOf j` (`Data.functions`), and `fnOf j` is named as `coreOf j` (`fn_names`, decided).
+Function `j ≥ 1` of the bytecode is `coreProgram`'s function of index `j` (`coreOf_id`), so the
+back end's tables, keyed by `FnId`, read it at `j`:
+
+* `ent_eq`: given `GuestCompiles`, the back end's entry of function `j` is the entry pc of
+  `fnOf j` (`Data.functions`);
 * `guestTraced_getElem`, `mem_guestTraced`: entry `j - 1` of the back end's input is `coreOf j`
-  with `infoOf j` (`tfOf j`, `tf_eq`).
-* `registered_iff`: a function is a registered loop helper exactly when its name is a loop
-  helper's and its loop entry (`TracedFn.loop`) says so.
+  with `infoOf j` (`tfOf j`, `tf_eq`);
+* `registered_iff`: a function is a registered loop helper exactly when it is a loop helper and its
+  loop entry (`TracedFn.loop`) says so.
 
 The names live in `LeanVM.Guest`, beside `fnOf` and `coreOf`: `LeanVM.Compiler.infoOf` is the
 placement's (`Compiler/Piece.lean`).
@@ -37,38 +37,12 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Compiler LeanVM.Guest
 @[expose] public section
 
 /-- What the back end's input holds of function `j ≥ 1` besides its core function. -/
-noncomputable def infoOf (j : ℕ) : Array Event × Nat × (Bool × Option Nat) × List (Nat × E) :=
+noncomputable def infoOf (j : ℕ) : String × Array Event × Nat × (Bool × Option Nat) × List (Nat × E) :=
   GuestData.guestInfo.getD (j - 1) default
 
-/-! ## Halting runs -/
-
-section Run
-
-variable {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
-
-/-- **A state reached from one where the run halts halts.** -/
-theorem safe_of_reach {k : ℕ} {s t : Registers K} (hs : Safe prog L k s) (hr : Reach prog L s t) :
-    ∃ k', Safe prog L k' t := by
-  obtain ⟨n, hn⟩ := hr
-  unfold Safe at hs ⊢
-  rcases Nat.lt_or_ge k n with h | h
-  · obtain ⟨m, rfl⟩ : ∃ m, n = k + (m + 1) := ⟨n - k - 1, by omega⟩
-    rw [run_add, hs] at hn
-    simp [run_succ_of_eq rfl] at hn
-  · obtain ⟨m, rfl⟩ : ∃ m, k = n + m := ⟨k - n, by omega⟩
-    rw [run_add, hn] at hs
-    exact ⟨m, hs⟩
-
-/-- **A state that reaches one where the run halts halts.** -/
-theorem safe_of_reach_back {k : ℕ} {s t : Registers K} (hr : Reach prog L s t) (hs : Safe prog L k t) :
-    ∃ k', Safe prog L k' s := by
-  obtain ⟨n, hn⟩ := hr
-  refine ⟨n + k, ?_⟩
-  unfold Safe at hs ⊢
-  rw [run_add, hn]
-  exact hs
-
-end Run
+/-- Function `j` as the back end's input holds it. -/
+noncomputable abbrev tfOf (j : ℕ) : TracedFn :=
+  ⟨coreOf j, (infoOf j).1, (infoOf j).2.1, (infoOf j).2.2.1, (infoOf j).2.2.2.1, (infoOf j).2.2.2.2⟩
 
 /-! ## Function `j` -/
 
@@ -87,49 +61,18 @@ theorem coreOf_eq {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
   unfold coreOf
   exact nth_eq _
 
-theorem coreOf_find {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
-    coreProgram.find? (coreOf j).name = some (coreOf j) := by
-  rw [coreOf_eq h1 h2]
-  exact coreProgram_find_getElem _
-
-theorem nameIndex_coreOf {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : nameIndex (coreOf j).name = j := by
-  have hl : j - 1 < coreProgram.length := by have := coreProgram_length_succ; omega
-  unfold nameIndex
-  rw [coreOf_eq h1 h2, findIdx_name_of_nodup coreProgram_names_nodup hl]
+/-- **Function `j` has the index `j`.** -/
+theorem coreOf_id {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : (coreOf j).id = j := by
+  rw [coreOf_eq h1 h2, coreProgram_getElem_id]
   omega
 
-/-- The bytecode's functions after `__jump_tables` are named as the core program's. -/
-theorem fn_names_all : Data.functions.tail.map (·.name) = coreProgram.map (·.name) := by
-  decide +kernel
-
-/-- The core program's functions have fewer than `2^12` parameters. -/
-theorem params_small_all : coreProgram.all (fun f => decide (f.params.length < 2 ^ 12)) = true := by
-  decide +kernel
-
-theorem fn_names {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
-    (fnOf j).name = (coreOf j).name ∧ (coreOf j).params.length < 2 ^ 12 := by
-  have hl : j - 1 < coreProgram.length := by have := coreProgram_length_succ; omega
-  have hF : j < Data.functions.length := by rw [functions_length]; exact h2
-  refine ⟨?_, ?_⟩
-  · have e := congrArg (·[j - 1]?) fn_names_all
-    simp only [List.getElem?_map, List.getElem?_tail, Nat.sub_add_cancel h1,
-      List.getElem?_eq_getElem hF, List.getElem?_eq_getElem hl, Option.map_some,
-      Option.some.injEq] at e
-    unfold fnOf
-    rw [nth_eq hF, coreOf_eq h1 h2]
-    exact e
-  · have := List.all_eq_true.mp params_small_all _ (List.getElem_mem hl)
-    rw [coreOf_eq h1 h2]
-    exact of_decide_eq_true this
-
-/-- Two functions of one name are one. -/
-theorem coreOf_name_inj {j j' : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) (h1' : 1 ≤ j') (h2' : j' < nFns)
-    (h : (coreOf j).name = (coreOf j').name) : j = j' := by
-  rw [← nameIndex_coreOf h1 h2, ← nameIndex_coreOf h1' h2', h]
+theorem coreOf_find {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : coreProgram.find? j = some (coreOf j) := by
+  have := coreProgram_find_getElem (j := j - 1) (by have := coreProgram_length_succ; omega)
+  rwa [coreProgram_getElem_id, Nat.sub_add_cancel h1, ← coreOf_eq h1 h2] at this
 
 theorem coreOf_one : coreOf 1 = Data.core0 := rfl
 
-theorem core0_main : Data.core0.name = "main" ∧ Data.core0.params = [] := by decide +kernel
+theorem core0_main : Data.core0.id = 1 ∧ Data.core0.params = [] := by decide +kernel
 
 /-! ## The back end's input -/
 
@@ -148,8 +91,7 @@ theorem guestTraced_length : guestTraced.length = coreProgram.length := by
 
 /-- **Entry `j - 1` of the back end's input** is `coreOf j` with `infoOf j`. -/
 theorem guestTraced_getElem {i : ℕ} (hi : i < guestTraced.length) :
-    guestTraced[i] = ⟨coreOf (i + 1), (infoOf (i + 1)).1, (infoOf (i + 1)).2.1, (infoOf (i + 1)).2.2.1,
-      (infoOf (i + 1)).2.2.2⟩ := by
+    guestTraced[i] = tfOf (i + 1) := by
   have hc : i < coreProgram.length := by rw [← guestTraced_length]; exact hi
   have hg : i < GuestData.guestInfo.length := by
     rw [GuestData.guestInfo_length]; rw [coreProgram_length] at hc; exact hc
@@ -159,6 +101,7 @@ theorem guestTraced_getElem {i : ℕ} (hi : i < guestTraced.length) :
   have e2 : infoOf (i + 1) = GuestData.guestInfo[i]'hg := by
     unfold infoOf
     rw [Nat.add_sub_cancel, List.getD_eq_getElem _ _ hg]
+  unfold tfOf
   rw [e1, e2]
   unfold guestTraced at hi ⊢
   exact zip_map_getElem _ _ _ hc hg hi
@@ -166,7 +109,7 @@ theorem guestTraced_getElem {i : ℕ} (hi : i < guestTraced.length) :
 /-- **A function of the back end's input** is `coreOf j` with `infoOf j`, `1 ≤ j < nFns`. -/
 theorem mem_guestTraced {tf : TracedFn} (h : tf ∈ guestTraced) :
     ∃ j, 1 ≤ j ∧ j < nFns ∧
-      tf = ⟨coreOf j, (infoOf j).1, (infoOf j).2.1, (infoOf j).2.2.1, (infoOf j).2.2.2⟩ := by
+      tf = tfOf j := by
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp h
   refine ⟨i + 1, by omega, ?_, guestTraced_getElem hi⟩
   have := coreProgram_length_succ
@@ -174,7 +117,7 @@ theorem mem_guestTraced {tf : TracedFn} (h : tf ∈ guestTraced) :
   omega
 
 theorem getElem_mem_guestTraced {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
-    (⟨coreOf j, (infoOf j).1, (infoOf j).2.1, (infoOf j).2.2.1, (infoOf j).2.2.2⟩ : TracedFn) ∈ guestTraced := by
+    tfOf j ∈ guestTraced := by
   have hi : j - 1 < guestTraced.length := by
     rw [guestTraced_length]; have := coreProgram_length_succ; omega
   have := guestTraced_getElem hi
@@ -183,44 +126,13 @@ theorem getElem_mem_guestTraced {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
 
 /-! ## The loop table -/
 
-theorem loopTable_fold_other {g : String} :
-    ∀ (l : List TracedFn) (t : Loops), (∀ x ∈ l, x.core.name ≠ g) →
-      (l.foldl (fun table tf => if isLoopName tf.core.name then
-        table.insert tf.core.name ⟨tf.loop.1, tf.loop.2, tf.consts⟩ else table) t)[g]? = t[g]?
-  | [], _, _ => rfl
-  | x :: l, t, h => by
-      rw [List.foldl_cons, loopTable_fold_other l _ (fun y hy => h y (List.mem_cons_of_mem _ hy))]
-      split
-      · rw [KMap.getElem?_insert, ite_eq_right (Ne.symm (h x List.mem_cons_self))]
-      · rfl
-
-/-- **A function's entry in the loop table**: it is a loop helper's name, with its loop entry (`TracedFn.loop`)
-and its constant parameters. -/
-theorem loopTable_get {p : List TracedFn} (hnd : (p.map (·.core.name)).Nodup) {tf : TracedFn}
+/-- **A registered loop helper** is a loop helper whose loop entry (`TracedFn.loop`) says its frames
+are reserved in one run. -/
+theorem registered_iff {p : List TracedFn} (hnd : (p.map (·.core.id)).Nodup) {tf : TracedFn}
     (htf : tf ∈ p) :
-    (loopTable p)[tf.core.name]? =
-      if isLoopName tf.core.name then some ⟨tf.loop.1, tf.loop.2, tf.consts⟩ else none := by
-  obtain ⟨s, t, rfl⟩ := List.append_of_mem htf
-  have hnd' := hnd
-  simp only [List.map_append, List.map_cons] at hnd'
-  have hs : ∀ x ∈ s, x.core.name ≠ tf.core.name := fun x hx he =>
-    (List.nodup_append.mp hnd').2.2 _ (List.mem_map_of_mem hx) _ List.mem_cons_self he
-  have ht : ∀ x ∈ t, x.core.name ≠ tf.core.name := fun x hx he =>
-    (List.nodup_cons.mp (List.nodup_append.mp hnd').2.1).1 (he ▸ List.mem_map_of_mem hx)
-  unfold loopTable
-  rw [List.foldl_append, List.foldl_cons, loopTable_fold_other t _ ht]
-  split
-  · rw [KMap.getElem?_insert, ite_eq_left rfl]
-  · rw [loopTable_fold_other s _ hs]
-    rfl
-
-/-- **A registered loop helper** is one whose name is a loop helper's and whose loop entry (`TracedFn.loop`) says
-its frames are reserved in one run. -/
-theorem registered_iff {p : List TracedFn} (hnd : (p.map (·.core.name)).Nodup) {tf : TracedFn}
-    (htf : tf ∈ p) :
-    ((loopTable p)[tf.core.name]?).any (·.registered) = (isLoopName tf.core.name && tf.loop.1) := by
-  rw [loopTable_get hnd htf]
-  split <;> simp [*]
+    ((loopTable p)[tf.core.id]?).any (·.registered) = (tf.core.loop && tf.loop.1) := by
+  rw [loopTable_get hnd, find?_of_nodup (fun x : TracedFn => x.core.id) p tf hnd htf, Option.bind_some]
+  cases h : tf.core.loop <;> simp
 
 /-! ## Entries -/
 
@@ -238,66 +150,86 @@ theorem rangesFrom_length : ∀ (fs : List Lowered) (pc : ℕ), (rangesFrom fs p
   | f :: fs, pc => by simp [rangesFrom, rangesFrom_length fs]
 
 variable {κ : ℕ} {fns : List Lowered} {slots : Array KVal} {L : MemoryImage κ}
-  {U : String → List E → Prop}
+  {U : FnId → List E → Prop}
 
-/-- **The back end's entry of function `j`'s name is `fnOf j`'s entry pc.** -/
-theorem ent_fnOf (h : GuestCompiles fns slots) {j : ℕ} (hj : j < nFns) :
-    (guestWorld fns slots L U).ent (fnOf j).name = (fnOf j).entryPc := by
+/-- The back end's input has `coreProgram`'s indices. -/
+theorem guestTraced_ids : guestTraced.map (·.core.id) = List.range' 1 core_count% := by
+  rw [← coreProgram_ids, ← guestTraced_core, List.map_map]
+  rfl
+
+/-- The guest's functions have distinct indices. -/
+theorem guestTraced_nodup : (guestTraced.map (·.core.id)).Nodup := by
+  rw [guestTraced_ids]
+  exact List.nodup_range' (s := 1) (n := core_count%) (step := 1) (by decide)
+
+/-- The bytecode's functions, `__jump_tables` first, have the indices `0, 1, …`. -/
+theorem withTables_ids (h : GuestCompiles fns slots) :
+    (withTables fns slots).1.map (·.id) = List.range nFns := by
+  have hn : fns.map (·.id) = List.range' 1 core_count% := by
+    have := (World.names (guestWorld_compiled (L := (fun _ => 0 : MemoryImage 0)) (U := fun _ _ => True) h)).1
+    rw [guestWorld_p, guestTraced_ids] at this
+    exact this
+  have hlen : (withTables fns slots).1.length = nFns := by
+    have := congrArg List.length h.2.1
+    rw [toFunctions_eq, List.length_map, assemble_def, assembleAt_fns, rangesFrom_length,
+      functions_length] at this
+    exact this
+  have hc : nFns = core_count% + 1 := by rw [← coreProgram_length_succ, coreProgram_length]
+  have hl := congrArg List.length hn
+  rw [List.length_map, List.length_range'] at hl
+  rw [hc, List.range_eq_range', List.range'_succ]
+  cases fns with
+  | nil => simp only [List.length_nil] at hl; rw [← hl] at hc; simp [withTables] at hlen; omega
+  | cons m rest =>
+    simp only [withTables] at hlen ⊢
+    split at hlen
+    · rename_i he
+      simp only [List.length_cons] at hlen hl
+      omega
+    · rename_i he
+      simp only [he, Bool.false_eq_true, ite_false, List.map_cons] at hn ⊢
+      rw [hn]
+
+/-- **The back end's entry of function `j` is `fnOf j`'s entry pc.** -/
+theorem ent_eq (h : GuestCompiles fns slots) {j : ℕ} (hj : j < nFns) :
+    (guestWorld fns slots L U).ent j = (fnOf j).entryPc := by
   have hW := guestWorld_compiled (L := L) (U := U) h
-  have hnd := World.nodup hW
-  simp only [guestWorld] at hnd
-  generalize hwt : (withTables fns slots).1 = wt at hnd
+  have hnd : ((withTables fns slots).1.map (·.id)).Nodup := World.nodup hW
+  have hids := withTables_ids h
+  generalize hwt : (withTables fns slots).1 = wt at hnd hids
   have hr : (Compiler.assemble fns slots).fns.toList = rangesFrom wt 0 := by
     rw [← hwt, assemble_def, assembleAt_fns]
   have hfun : Data.functions = (rangesFrom wt 0).map (Compiler.assemble fns slots).fnOf := by
     rw [← h.2.1, toFunctions_eq, hr]
   have hlen : j < wt.length := by
-    have := congrArg List.length hfun
-    rw [List.length_map, rangesFrom_length, functions_length] at this
+    have := congrArg List.length hids
+    rw [List.length_map, List.length_range] at this
     omega
+  have hid : wt[j].id = j := by
+    have := congrArg (·[j]?) hids
+    simp only [List.getElem?_map, List.getElem?_eq_getElem hlen, List.getElem?_range hj,
+      Option.map_some, Option.some.injEq] at this
+    exact this
   have hf : fnOf j = (Compiler.assemble fns slots).fnOf
       (wt[j].name, 0 + totalSize (wt.take j), wt[j].code.size) := by
     unfold fnOf
     rw [nth_eq (functions_length ▸ hj)]
-    have hj' : j < ((rangesFrom wt 0).map (Compiler.assemble fns slots).fnOf).length := by
-      rw [List.length_map, rangesFrom_length]; exact hlen
     simp only [hfun, List.getElem_map]
     congr 1
     exact Option.some.inj ((List.getElem?_eq_getElem _).symm.trans (rangesFrom_getElem? wt 0 j hlen))
   have hsplit : wt = wt.take j ++ wt[j] :: wt.drop (j + 1) := by
     rw [← List.drop_eq_getElem_cons hlen, List.take_append_drop]
   have he := layout_entry (withTables fns slots).2 hnd hsplit
-  rw [hf]
-  show (layoutOf fns slots).entry.getD wt[j].name 0 = 0 + totalSize (wt.take j)
+  rw [hf, hid] at *
+  show (layoutOf fns slots).entry.getD j 0 = 0 + totalSize (wt.take j)
   rw [KMap.getD_eq_getD_getElem?, layoutOf, hwt, he, Nat.zero_add]
   rfl
 
-/-- **The back end's entry of `coreOf j` is `fnOf j`'s entry pc**, `1 ≤ j < nFns`. -/
-theorem ent_eq (h : GuestCompiles fns slots) {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
-    (guestWorld fns slots L U).ent (coreOf j).name = (fnOf j).entryPc := by
-  rw [← (fn_names h1 h2).1]
-  exact ent_fnOf h h2
-
-/-- The guest's function names are distinct. -/
-theorem guestTraced_nodup (L : MemoryImage κ) (h : GuestCompiles fns slots) :
-    (guestTraced.map (·.core.name)).Nodup :=
-  (World.names (guestWorld_compiled (L := L) (U := fun _ _ => True) h)).2.1
-
 /-! ## The functions of the back end's input -/
 
-/-- Function `j` as the back end's input holds it. -/
-noncomputable abbrev tfOf (j : ℕ) : TracedFn :=
-  ⟨coreOf j, (infoOf j).1, (infoOf j).2.1, (infoOf j).2.2.1, (infoOf j).2.2.2⟩
-
-theorem tf_eq (L : MemoryImage κ) (h : GuestCompiles fns slots) {tf : TracedFn}
-    (htf : tf ∈ guestTraced) {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns)
-    (hn : tf.core.name = (coreOf j).name) : tf = tfOf j :=
-  eq_of_name (guestTraced_nodup L h) htf (getElem_mem_guestTraced h1 h2) hn
-
-theorem name_ne_main {j : ℕ} (h2 : 2 ≤ j) (hj : j < nFns) : (coreOf j).name ≠ "main" := by
-  intro he
-  have := coreOf_name_inj (j' := 1) (by omega) hj le_rfl (by decide) (he.trans core0_main.1.symm)
-  omega
+theorem tf_eq {tf : TracedFn} (htf : tf ∈ guestTraced) {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns)
+    (hn : tf.core.id = j) : tf = tfOf j :=
+  eq_of_name guestTraced_nodup htf (getElem_mem_guestTraced h1 h2) (hn.trans (coreOf_id h1 h2).symm)
 
 end
 end LeanVM.Guest
