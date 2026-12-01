@@ -26,7 +26,7 @@ section
 variable [XHost] [AllocModel] {k D : Nat} {m : MachineData}
 
 /-- **The recursive call**, `IA` to `IB`. -/
-theorem recE (hp : Placed code k) (hx : ExtFs) (hpre : Pre D m) (ha : Amb (Z D (nOf m)) m) (ih : IH D m)
+theorem recE (hp : Placed code k) (hx : ExtFs) (hpre : Pre D m) (ha : Amb (Z D (nOf m)) m) (ih : IHV D m)
     {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState} (hJ : J1 m J)
     (hA : At2H k m 96 (Ow D m ++ J) cA (IA D m) g st) (hfs : st.data.regs.fsBase = m.regs.fsBase) :
     Eventually (stepX) (Nx k D m cB (IB D m)) st := by
@@ -52,19 +52,17 @@ theorem recE (hp : Placed code k) (hx : ExtFs) (hpre : Pre D m) (ha : Amb (Z D (
     (J := [6, 7, 8, 9, 10, 11, 12]) (by decide) (by cells [hdi]; exact winW hpre hrs hK)
     (by cells [hia]; rw [hrP, hn1]; exact wi_off h.rNw (by omega) (by omega)) (by decide)
   refine At2H.callV hA hJ (win hpre) ih recOk rfl (K := Z D (nOf st1.data)) (by omega) hl
-    (fun hdf => ⟨⟨preE hS (by rw [hrs, hF, hn1]; omega) (by rw [hrs, hF]; have := h.al; omega)
-      (by omega) (by omega) (twV hpre hV1) (hdf.trans h.df) h.z32
-      (by rw [hia]; exact hpre.ti), ambV ha (hfs1.trans hfs) hV1 hS⟩, by omega⟩) (fun _ hq => postE hq)
+    (fun hdf => ⟨⟨⟨hS, by rw [hrs, hF, hn1]; omega, by rw [hrs, hF]; have := h.al; omega, by omega, by omega,
+      twV hpre hV1, hdf.trans h.df, h.z32, by rw [hia]; exact hpre.ti⟩, ambV ha (hfs1.trans hfs) hV1 hS⟩, by omega⟩)
+    (fun _ hq => ⟨hq.1.eff, hq.1.saved⟩)
     (fun c hc a ha => by
       rw [List.mem_singleton.mp hc, hdi] at ha
       exact At2H.inLim0 hA rfl (lo := 32) (hi := 56) (List.mem_singleton_self _) (by decide) ha) fun st2 hq => ?_
-  obtain ⟨hV2, hk2⟩ := hV1.call (postE hq).1 (I := [0, 2]) (by cells [hdi]; exact winW0 hpre hrs hK)
-    hq.1.2.2.2.2.1 hq.2 (Nat.mul_pos (by decide) (Nat.two_pow_pos _))
-  have hH := High.ofPost hpre hq hdi hn1 hrP h16 hV1.kept (fun c hc => hV1.ro c (List.mem_append_left _ hc))
-    (hV1.liveNew hq.2.was)
+  obtain ⟨hV2, hk2⟩ := hV1.callB hq.1 (I := [0, 2]) (by cells [hdi]; exact winW0 hpre hrs hK)
+    (Nat.mul_pos (by decide) (Nat.two_pow_pos _))
   rw [show szOf st1.data = 16 * hn m by unfold szOf lenOf hn; rw [hn1]] at hV2
   exact ⟨⟨by auto_ghosts; exact h18, by auto_ghosts; exact h19, h16⟩, q, _, hV2,
-    (hc.keepV hV.sep hk1 1 5).keepV hV1.sep hk2 1 5, ofHd hH.b.ne hH.hd (hnB hpre) hH.t⟩
+    (hc.keepV hV.sep hk1 1 5).keepV hV1.sep hk2 1 5, High.ofPostV hpre hq hdi hn1 hrP h16 hV1.ro⟩
 
 end
 

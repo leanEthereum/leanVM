@@ -2,13 +2,15 @@ module
 
 public import X86.Auto.KOf
 public import X86.Auto.ViewEntry
+public import X86.Auto.ViewSpec
 public meta import X86.Auto.KOfWalks
 public meta import X86.Sym
 
 /-!
 # `KeccakOp::of` from a view-stated precondition
 
-`KOf.spec` again, its precondition the three cells separated (`PreV`): the entry is one `At2H.entryV`, the leaf reads
+`KOf.spec` again as views: its precondition the three cells separated (`PreV`), its postcondition `PostN` over the
+record's slot (`PostV`): the entry is one `At2H.entryV`, the leaf reads
 the generic `V.copy_wordN`/`V.ev_loadN`.
 -/
 
@@ -27,7 +29,11 @@ structure PreV (m : MachineData) : Prop where
   tag : (wordN m.dmem (opOf m) 1).toNat = 5
   sep : V.Sep m.dmem [(B m, 8), (opOf m, 40), (outOf m, 36)] []
 
-theorem specV (hp : Placed code k) : Spec (Host.addrOf k) PreV Post := fun m hpre => by
+/-- **The postcondition as views**: the record holds `kopOf` of the `Op`; only its 36 bytes written; `Saved`. -/
+def PostV (m m' : MachineData) : Prop :=
+  KRec m'.dmem (outOf m) (kopOf m.dmem (opOf m)) ∧ V.PostN m m' [(outOf m, 36)]
+
+theorem specV (hp : Placed code k) : Spec (Host.addrOf k) PreV PostV := fun m hpre => by
   have hE : At2H k m 0 [] cE (fun _ _ => True) (entryG m 0 []) ⟨m, Host.addrOf k⟩ :=
     V.At2H.entryV hpre.sep (by decide) (fun _ _ _ h => nomatch h) (fun _ h => nomatch h)
   have hom : Mapped m.dmem (opOf m) 40 := hpre.sep.map (opOf m, 40) (by simp)
@@ -55,7 +61,7 @@ theorem specV (hp : Placed code k) : Spec (Host.addrOf k) PreV Post := fun m hpr
          subst hr
          have hb' : some (outOf m, 36) = some (b, n) := hb
          obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
-         exact h)
+         exact ⟨_, List.mem_singleton_self _, h⟩)
     trap
     (have ht : (Sym.load 1 0 1).eval (cE.envAt k (entryG m 0 []) m) = 5#64 := by
        rw [V.ev_loadN (b := opOf m) rfl hom (by omega), BitVec.add_zero]

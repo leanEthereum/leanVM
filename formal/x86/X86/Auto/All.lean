@@ -136,6 +136,11 @@ public import X86.Auto.ViewETabFreeV
 public import X86.Auto.ViewETabV
 public import X86.Auto.ViewVec
 public import X86.Auto.ViewFree
+public import X86.Auto.ViewSpec
+public import X86.Auto.ETSV
+public import X86.Auto.ETWV
+public import X86.Auto.ETabVDefs
+public import X86.Auto.ViewMem
 
 /-! Words that tactic syntax must not reserve as tokens (`walk_open … stops […]`, `auto_to … pre (…)`): user files
 name walks' stop lists and definitions so. -/

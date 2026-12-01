@@ -30,7 +30,7 @@ theorem elV {d : DataMem} {h p : BitVec 64} {c l : Nat} {f : Nat → El} (hv : V
     (hi : i < l) : ETW.elV d p i = f i := hv.get i hi
 
 /-- **`map_collect`**, `IB` to `IC`. -/
-theorem mcE (hp : Placed code k) (hx : ExtFs) (hpre : Pre D m) (ha : Amb (Z D (nOf m)) m) (hmc : MCSpec D)
+theorem mcE (hp : Placed code k) (hx : ExtFs) (hpre : Pre D m) (ha : Amb (Z D (nOf m)) m) (hmc : MCSpecV D)
     {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState} (hJ : J1 m J)
     (hA : At2H k m 96 (Ow D m ++ J) cB (IB D m) g st) (hfs : st.data.regs.fsBase = m.regs.fsBase) :
     Eventually (stepX) (Nx k D m cC (IC D m)) st := by
@@ -74,24 +74,24 @@ theorem mcE (hp : Placed code k) (hx : ExtFs) (hpre : Pre D m) (ha : Amb (Z D (n
       cases hc
       exact hpre.ti
   refine At2H.callV hA hJ (win hpre) hmc mcOk rfl (K := stack + ETW.Kw D) (by omega) hl
-    (fun hdf => ⟨preW hS (by rw [hrs, hF]; omega) (hdf.trans h.df) (by rw [hrs, hF]; have := h.al; omega)
-      (by rw [hn1]; exact Nat.two_pow_pos _) (by rw [hn1]; exact EqTableSerial.pow_lt hn58)
-      (by
+    (fun hdf => ⟨⟨hS, by rw [hrs, hF]; omega, hdf.trans h.df, by rw [hrs, hF]; have := h.al; omega,
+      by rw [hn1]; exact Nat.two_pow_pos _, by rw [hn1]; exact EqTableSerial.pow_lt hn58,
+      by
         rw [hn1, hhL, hpw]; unfold hn; have := Nat.two_pow_pos (nOf m - 10)
-        generalize 2 ^ (nOf m - 10) = A at *; omega)
-      (by rw [hlL]; decide) htA ht0 ht1 h.z32 hit, ambV ha (hfs1.trans hfs) hV1 hS⟩) (fun _ hq => postW hq)
+        generalize 2 ^ (nOf m - 10) = A at *; omega,
+      by rw [hlL]; decide, htA, ht0, ht1, h.z32, hit⟩, ambV ha (hfs1.trans hfs) hV1 hS⟩)
+    (fun _ hq => ⟨hq.1.eff, hq.1.saved⟩)
     (fun c hc a ha => by
       rw [List.mem_singleton.mp hc, hdi] at ha
       exact At2H.inLimR hA (r := 1) rfl (List.mem_singleton_self _) (Nat.le_refl _)
         (by rw [Fixed.rdi hA.fixed, BitVec.add_zero]; exact ha)) fun st2 hq => ?_
-  obtain ⟨hV2, hk2⟩ := hV1.call (postW hq).1 (I := [0, 4]) (by cells [hdi]; exact winW0 hpre hrs (by omega))
-    hq.2.2.2.2.1 hq.2.2.2.2.2.1 (by rw [hn1]; exact Nat.mul_pos (by decide) (Nat.two_pow_pos _))
-  obtain ⟨p1, p2, p3, p4, -, -, p7, -, -⟩ := hq
-  rw [hn1] at hV2 p7
-  rw [hdi, hn1] at p1 p2
+  obtain ⟨hV2, hk2⟩ := hV1.callB hq.1 (I := [0, 4]) (by cells [hdi]; exact winW0 hpre hrs (by omega))
+    (by rw [hn1]; exact Nat.mul_pos (by decide) (Nat.two_pow_pos _))
+  obtain ⟨-, p4, hv⟩ := hq
+  rw [hn1] at hV2
+  rw [hdi, hn1] at hv
   refine ⟨⟨by auto_ghosts; exact h18, by auto_ghosts; exact h19, h16⟩, q, hh, _, hV2, hL1.keepV hV1.sep hk2 1 5,
-    hH1.keepV hV1.sep hk2 2 6, p4, VecV.ofWords p3 p1 (by unfold ETW.blk; rw [hdi]) p2 (lenB hpre) (Nat.le_refl _)
-      fun j hj => (tblV p7 j hj).trans ?_⟩
+    hH1.keepV hV1.sep hk2 2 6, p4, hv.congrF fun j hj => ?_⟩
   have hj' : j < 2 ^ nOf m := hj
   rw [EqTab.eqTab_ge _ (by omega)]
   unfold ETW.val
