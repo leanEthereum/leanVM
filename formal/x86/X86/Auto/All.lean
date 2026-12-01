@@ -2,6 +2,7 @@ module
 
 -- Every X86/Auto module, so that a name clash between two of them fails the build.
 public import X86.Auto.Align
+public import X86.Auto.AlignJ
 public import X86.Auto.BytesOp
 public import X86.Auto.BytesOpCuts
 public import X86.Auto.BytesOpDefs
@@ -99,6 +100,12 @@ public import X86.Auto.HintLeaf
 public import X86.Auto.HintSem
 public import X86.Auto.HintSpec
 public import X86.Auto.HintSym
+public import X86.Auto.HintsPackedV
+public import X86.Auto.HintsPushV
+public import X86.Auto.HintsV
+public import X86.Auto.HintsVEff
+public import X86.Auto.HintsVMov
+public import X86.Auto.HintsVTest
 public import X86.Auto.Infer
 public import X86.Auto.Jump
 public import X86.Auto.JumpBytesOp
@@ -195,6 +202,11 @@ public import X86.Auto.PECuts
 public import X86.Auto.PEDefs
 public import X86.Auto.PEWalks
 public import X86.Auto.PVDefs
+public import X86.Auto.PfFCalls
+public import X86.Auto.PfFCuts
+public import X86.Auto.PfFDefs
+public import X86.Auto.PfFEntry
+public import X86.Auto.PfFInv
 public import X86.Auto.Pfx
 public import X86.Auto.PfxCuts
 public import X86.Auto.PfxDefs
@@ -231,6 +243,7 @@ public import X86.Auto.StdGrow
 public import X86.Auto.StdPush
 public import X86.Auto.StdVec
 public import X86.Auto.Tac
+public import X86.Auto.ThSV
 public import X86.Auto.ThV
 public import X86.Auto.TransportGrow
 public import X86.Auto.TransportHost
