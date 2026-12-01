@@ -19,6 +19,15 @@ section
 variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn} {F : TaskFamily} {m0 : MachineData}
   {R0 : MachineData → Reg} {x : DState} {σr : CState} {gr : Ghost} {pf : Nat → Option PendRun} {N : Nat}
 
+/-- A thread the two-phase machine does not have, the real one does not have. -/
+theorem RelR.none_thr (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (h : x.1.1.threads k = none) :
+    σr.threads k = none := by
+  cases hk : pf k with
+  | none => exact normT_eq_none (hrel.thr k hk) h
+  | some q =>
+    obtain ⟨_, _, hp⟩ := hrel.pend k q hk
+    rw [hp.hta] at h; cases h
+
 /-- A byte of a pool thread's view is one the ghosts agree on. -/
 theorem RelR.own_view (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} {ta : Thread} {p : BitVec 64}
     (h : ((restrictTo x.1.1.mem (accOf x.1.2 k ta)).get? p).isSome) : gr.own p = x.1.2.own p := by
@@ -66,7 +75,8 @@ theorem poolLockedR (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk 
       (liftView x.1.1.mem (accOf x.1.2 k ta) s'.data.dmem).get? p = none := fun p h ↦ liftView_none hdom h
   refine ⟨fun p hne ↦ ?_, realG x gr g' fun p ↦ (liftView x.1.1.mem (accOf x.1.2 k ta) s'.data.dmem).get? p = none,
     ⟨fun p hne ↦ ?_, hLG.2.1, fun j hjk ↦ ?_⟩,
-    hQ _ hP _ _ (hrel.instrR (d := d) hk hU hdom hPS (fun j p hjk ↦ hLG.own_iff p hjk) fun j hjk ↦ hLG.2.2 j hjk)⟩
+    hQ _ hP _ _ (hrel.instrR (d := d) hk hU hdom hPS (fun j p hjk ↦ (hLG.own_iff p hjk).mpr)
+      fun j hjk ↦ hLG.2.2 j hjk)⟩
   · rw [hrel.own_view (hchg p hne)]; exact hw p hne
   · by_cases hK : (x.1.1.mem.get? p = none ∧ gr.own p ≠ x.1.2.own p) ∧
         (liftView x.1.1.mem (accOf x.1.2 k ta) s'.data.dmem).get? p = none
@@ -154,7 +164,7 @@ theorem poolUnlockedR (hS : KrakenStores) (hrel : RelR stack ext F m0 R0 x σr g
     · exact .inl fun p hp ↦ by rw [hin p hp]; exact hw p hp
     · exact .inr ⟨hm, ha, fun p hp ↦ by rw [hin p hp]; exact hb p hp⟩
   · rw [hG]
-    exact hQ _ hP _ _ (hrel.instrR (d := d) hk hU hdom hPS (fun _ _ _ ↦ Iff.rfl) fun j hjk ↦ by
+    exact hQ _ hP _ _ (hrel.instrR (d := d) hk hU hdom hPS (fun _ _ _ h ↦ h) fun j hjk ↦ by
       simp [dexec.setDirty, hjk])
 
 /-- **A pool thread's external call**: `dexec`'s external arm and the call's locality on the real machine, from the
@@ -192,7 +202,7 @@ theorem poolExtR {O : Oracle} (hKR : KeepsRunning O) (hrel : RelR stack ext F m0
     · exact absurd e hg
     · exact h3
     · exact absurd hj (hrel.ufree p j (by rw [G]; exact hσ))
-  obtain ⟨hown, hownr⟩ := hrel.ghost_after (σa' := σ') (g' := g') hPS.2.2.2 (fun j p hjk ↦ hof.own_iff p hjk)
+  obtain ⟨hown, hownr⟩ := hrel.ghost_after (σa' := σ') (g' := g') hPS.2.2.2 (fun j p hjk ↦ hof.own_of p hjk)
     (fun p hx hg hs ↦ (hfree p hx hg hs).2)
   refine ⟨fun p hne ↦ ?_, realG x gr g' (fun p ↦ σ'.mem.get? p = none), ⟨fun p hne ↦ ?_, hof.2.1, fun j hjk ↦ ?_⟩,
     hQ _ hP σr' _ (hrel.poolR hk (fun j hj ↦ (hsm.2.1 j).1 (hrel.thr j hj)) (fun j q hq ↦ ?_) (fun p hno ↦ ?_)
@@ -214,7 +224,8 @@ theorem poolExtR {O : Oracle} (hKR : KeepsRunning O) (hrel : RelR stack ext F m0
       by_cases hg : gr.own p = x.1.2.own p
       · rw [hg] at hne ⊢
         obtain ⟨h1, h2⟩ := hof.1 p hne
-        refine ⟨h1.imp id fun ⟨hf, hn⟩ ↦ ⟨hf, ?_⟩, h2⟩
+        refine ⟨h1.imp id fun ⟨hf, hn⟩ ↦ ⟨hf, ?_⟩,
+          h2.imp_right (Or.imp_right fun ⟨k', h1, h2⟩ ↦ ⟨k', h1, hrel.none_thr h2⟩)⟩
         cases hs : σr.mem[p]? with
         | none => rfl
         | some v =>
@@ -239,8 +250,8 @@ theorem poolExtR {O : Oracle} (hKR : KeepsRunning O) (hrel : RelR stack ext F m0
             | thread j => exact absurd ho (hnt j)
             | shared => exact .inl (.inr (.inl rfl))
             | ro => exact .inl (.inr (.inr rfl))
-            | free => exact .inr rfl
-          · exact (hof.1 p hg').2
+            | free => exact .inr (.inl rfl)
+          · exact (hof.1 p hg').2.imp_right (Or.imp_right fun ⟨k', h1, h2⟩ ↦ ⟨k', h1, hrel.none_thr h2⟩)
   · show g'.dirty j = gr.dirty j
     rw [hof.2.2 j hjk, hrel.dirty]
   · obtain ⟨ta, tr, hp⟩ := hrel.pend j q hq

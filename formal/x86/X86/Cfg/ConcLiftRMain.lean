@@ -1,6 +1,6 @@
 module
 
-public import X86.Cfg.ConcLiftRPool2
+public import X86.Cfg.ConcLiftRPoolIdle
 
 /-!
 # The lifting theorem for allocating families (`dispatchLiftR`), and `dispatch` on x86-TSO
@@ -186,13 +186,23 @@ theorem lift_mainR {P : PoolModel} {O : Oracle} {D : Nat} (hK : KrakenFrame) (hD
     have hQ : ∀ x', mid x' → ∀ σr' gr', RelR stack ext F (dstate σ t) R0 x' σr' gr' pf N →
         DEventually3 O (fun y ↦ DispatchPostA P F D σ i t y.1 ∨ Aborted y.1) (σr', gr') :=
       fun x' hx' σr' gr' hr ↦ ih x' hx' pf N σr' gr' hr
+    have hidle : (∀ j, x.2 j = false) → ∀ j, pf j = none := fun h j ↦ by
+      have := hrel.busy j
+      rw [h j] at this
+      cases hp : pf j with
+      | none => rfl
+      | some _ => rw [hp] at this; cases this
     refine ⟨fun tr htr _ ↦ ?_, fun tr htr _ hext ↦ ?_⟩
     · rw [hd'] at htr; cases htr
-      exact ⟨fun he ↦ (poolExtR hKR hrel hpk hU hQ (hloc he) (hdE he).2).1,
-        fun hne hlk ↦ poolLockedR (d := d) hrel hpk hU hQ (hdL hne hlk),
+      refine ⟨fun he ↦ ?_, fun hne hlk ↦ poolLockedR (d := d) hrel hpk hU hQ (hdL hne hlk),
         fun hne hlk ↦ poolUnlockedR (d := d) hS hrel hpk hU hQ (hdU hne hlk)⟩
+      rcases hloc he with hl | ⟨hid, hl⟩
+      · exact (poolExtR hKR hrel hpk hU hQ hl (hdE he).2).1
+      · exact (poolExtR0 hrel (hidle hid) hU hQ hl (hdE he).2).1
     · rw [hd'] at htr; cases htr
-      exact (poolExtR hKR hrel hpk hU hQ (hloc hext) (hdE hext).2).2
+      rcases hloc hext with hl | ⟨hid, hl⟩
+      · exact (poolExtR hKR hrel hpk hU hQ hl (hdE hext).2).2
+      · exact (poolExtR0 hrel (hidle hid) hU hQ hl (hdE hext).2).2
 
 end
 

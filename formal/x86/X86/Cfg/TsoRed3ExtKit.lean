@@ -7,7 +7,8 @@ public import X86.Cfg.TsoRed3Locked
 
 * `Replay.running_start`, `Replay.running_end`: a replayed thread runs before and after the replay.
 * `armOf_some`, `bufGet_ownedPrefix_none`: the coupling's buffered value at a byte.
-* `ownFrame.own_iff`: an external call's ghost keeps every other thread's bytes.
+* `ownFrame.own_of`, `ownFrame.own_iff`, `ownFrame.new_src`: an external call's ghost keeps every other thread's
+  bytes, and gives bytes only to new threads.
 * `BufRun`: every nonempty buffer belongs to a running thread (an invariant of the TSO machine under
   `KeepsRunning`).
 -/
@@ -63,19 +64,32 @@ theorem bufGet_ownedPrefix_none {g : Ghost} {k : Nat} {b : List Entry} {p : BitV
     exact absurd h (bufGet_some_of_mem (mem_ownedPrefix he) hp)
 
 /-- An external call's ghost keeps every other thread's bytes. -/
-theorem ownFrame.own_iff {σ : CState} {g g' : Ghost} {j : Nat} (h : ownFrame σ g g' j) (p : BitVec 64) {k : Nat}
-    (hk : k ≠ j) : g'.own p = .thread k ↔ g.own p = .thread k := by
-  constructor
-  · intro h'
-    refine Classical.byContradiction fun hn ↦ ?_
-    rcases (h.1 p (by rw [h']; exact fun e ↦ hn e.symm)).2 with hm | hf
-    · exact not_movable_thread hk (h' ▸ hm)
+theorem ownFrame.own_of {σ : CState} {g g' : Ghost} {j : Nat} (h : ownFrame σ g g' j) (p : BitVec 64) {k : Nat}
+    (hk : k ≠ j) (h0 : g.own p = .thread k) : g'.own p = .thread k := by
+  refine Classical.byContradiction fun hn ↦ ?_
+  rcases (h.1 p (by rw [h0]; exact hn)).1 with hm | ⟨hf, _⟩
+  · exact not_movable_thread hk (h0 ▸ hm)
+  · rw [h0] at hf; cases hf
+
+/-- A byte an external call gives thread `k ≠ j` it did not have: `k` did not exist, and no thread but the caller had
+it. -/
+theorem ownFrame.new_src {σ : CState} {g g' : Ghost} {j : Nat} (h : ownFrame σ g g' j) {p : BitVec 64} {k : Nat}
+    (hk : k ≠ j) (h' : g'.own p = .thread k) (h0 : g.own p ≠ .thread k) :
+    σ.threads k = none ∧ ∀ k', k' ≠ j → g.own p ≠ .thread k' := by
+  have hne : g'.own p ≠ g.own p := by rw [h']; exact fun e ↦ h0 e.symm
+  refine ⟨?_, fun k' hk' e ↦ ?_⟩
+  · rcases (h.1 p hne).2 with hm | hf | ⟨k'', h1, h2⟩
+    · exact absurd (h' ▸ hm) (not_movable_thread hk)
     · rw [h'] at hf; cases hf
-  · intro h0
-    refine Classical.byContradiction fun hn ↦ ?_
-    rcases (h.1 p (by rw [h0]; exact hn)).1 with hm | ⟨hf, _⟩
-    · exact not_movable_thread hk (h0 ▸ hm)
-    · rw [h0] at hf; cases hf
+    · rw [h'] at h1; rw [Owner.thread.inj h1]; exact h2
+  · rcases (h.1 p hne).1 with hm | ⟨hf, _⟩
+    · exact not_movable_thread hk' (e ▸ hm)
+    · rw [e] at hf; cases hf
+
+/-- An external call's ghost keeps every other existing thread's bytes. -/
+theorem ownFrame.own_iff {σ : CState} {g g' : Ghost} {j : Nat} (h : ownFrame σ g g' j) (p : BitVec 64) {k : Nat}
+    (hk : k ≠ j) (hn : σ.threads k ≠ none) : g'.own p = .thread k ↔ g.own p = .thread k := by
+  refine ⟨fun h' ↦ Classical.byContradiction fun h0 ↦ hn (h.new_src hk h' h0).1, h.own_of p hk⟩
 
 variable [Host]
 

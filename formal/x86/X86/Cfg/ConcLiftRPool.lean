@@ -42,13 +42,13 @@ theorem realG_not {x : DState} {gr g' : Ghost} {K : BitVec 64 → Prop} {p : Bit
 theorem RelR.ghost_after (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} {σa' : CState} {g' : Ghost}
     (hcl : ∀ p k', σa'.mem.get? p = none → g'.own p = .thread k' →
       x.1.1.mem.get? p = none ∧ x.1.2.own p = .thread k')
-    (hoi : ∀ j p, j ≠ k → (g'.own p = .thread j ↔ x.1.2.own p = .thread j))
+    (hoi : ∀ j p, j ≠ k → x.1.2.own p = .thread j → g'.own p = .thread j)
     (hfree : ∀ p, x.1.1.mem.get? p = none → gr.own p ≠ x.1.2.own p → (σa'.mem.get? p).isSome →
       gr.own p = .free) :
     (∀ p, (realG x gr g' fun p ↦ σa'.mem.get? p = none).own p = g'.own p ∨ (σa'.mem.get? p = none ∧
       (∀ k', g'.own p ≠ .thread k') ∧ ((realG x gr g' fun p ↦ σa'.mem.get? p = none).own p = .free ∨
         ∃ j q, pf j = some q ∧ (realG x gr g' fun p ↦ σa'.mem.get? p = none).own p = .thread j))) ∧
-    ∀ j p, j ≠ k → ((realG x gr g' fun p ↦ σa'.mem.get? p = none).own p = .thread j ↔ gr.own p = .thread j) := by
+    ∀ j p, j ≠ k → gr.own p = .thread j → (realG x gr g' fun p ↦ σa'.mem.get? p = none).own p = .thread j := by
   refine ⟨fun p ↦ ?_, fun j p hjk ↦ ?_⟩
   · by_cases hK : (x.1.1.mem.get? p = none ∧ gr.own p ≠ x.1.2.own p) ∧ σa'.mem.get? p = none
     · rw [realG_of hK]
@@ -56,19 +56,19 @@ theorem RelR.ghost_after (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat}
       · exact absurd e' hK.1.2
       · exact .inr ⟨hK.2, fun k' h ↦ hnt k' (hcl p k' hK.2 h).2, h3⟩
     · exact .inl (realG_not hK)
-  · by_cases hK : (x.1.1.mem.get? p = none ∧ gr.own p ≠ x.1.2.own p) ∧ σa'.mem.get? p = none
-    · rw [realG_of hK]
-    · rw [realG_not hK, hoi j p hjk]
+  · intro hg0
+    by_cases hK : (x.1.1.mem.get? p = none ∧ gr.own p ≠ x.1.2.own p) ∧ σa'.mem.get? p = none
+    · rw [realG_of hK]; exact hg0
+    · rw [realG_not hK]
       by_cases hg : gr.own p = x.1.2.own p
-      · rw [hg]
-      · rcases hrel.own p with e' | ⟨hx, hnt, _⟩
+      · exact hoi j p hjk (hg ▸ hg0)
+      · rcases hrel.own p with e' | ⟨hx, _, _⟩
         · exact absurd e' hg
         · have hs : (σa'.mem.get? p).isSome := by
             cases hs : σa'.mem.get? p with
             | none => exact absurd ⟨⟨hx, hg⟩, hs⟩ hK
             | some _ => rfl
-          rw [hfree p hx hg hs]
-          exact ⟨fun h ↦ absurd h (hnt j), fun h ↦ by cases h⟩
+          rw [hfree p hx hg hs] at hg0; cases hg0
 
 omit [Host] in
 /-- After an instruction on the view `A` of `M`, a byte `M` does not have is still not data memory. -/
@@ -94,7 +94,7 @@ theorem RelR.instrR (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk 
     (hdom : ∀ p, p ∈ s'.data.dmem ↔ p ∈ restrictTo x.1.1.mem (accOf x.1.2 k ta)) {g' : Ghost}
     (hPS : PoolStepA F m0 U x.1 (x.1.1.after k ta
       ⟨{ s'.data with dmem := liftView x.1.1.mem (accOf x.1.2 k ta) s'.data.dmem }, s'.pc⟩, g'))
-    (hoi : ∀ j p, j ≠ k → (g'.own p = .thread j ↔ x.1.2.own p = .thread j))
+    (hoi : ∀ j p, j ≠ k → x.1.2.own p = .thread j → g'.own p = .thread j)
     (hda : ∀ j, j ≠ k → g'.dirty j = x.1.2.dirty j) :
     RelR stack ext F m0 R0 ((x.1.1.after k ta
         ⟨{ s'.data with dmem := liftView x.1.1.mem (accOf x.1.2 k ta) s'.data.dmem }, s'.pc⟩, g'), x.2)

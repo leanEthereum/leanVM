@@ -195,7 +195,7 @@ theorem RelD.pool (hrel : RelD F m0 x σr pf N) {k : Nat} (hk : pf k = none) {σ
     (hout : ∀ p, (∀ j q, pf j = some q → ¬ privD F m0 q p) → σr'.mem.get? p = σa'.mem.get? p)
     (hpriv : ∀ j q p, pf j = some q → privD F m0 q p →
       σr'.mem.get? p = σr.mem.get? p ∧ σa'.mem.get? p = x.1.1.mem.get? p)
-    (hown : ∀ j p, j ≠ k → (g'.own p = .thread j ↔ x.1.2.own p = .thread j))
+    (hown : ∀ j p, j ≠ k → x.1.2.own p = .thread j → g'.own p = .thread j)
     (hdirty : ∀ j, j ≠ k → g'.dirty j = x.1.2.dirty j) (hro : RoOwn F m0 g')
     (hin : ∀ p, F.ro m0 p → (m0.dmem.get? p).isSome → σa'.mem.get? p = x.1.1.mem.get? p) :
     RelD F m0 ((σa', g'), x.2) σr' pf N := by
@@ -208,7 +208,7 @@ theorem RelD.pool (hrel : RelD F m0 x σr pf N) {k : Nat} (hk : pf k = none) {σ
       priv := fun p hpd ↦ ?_ }⟩
     obtain ⟨h1, h2, h3⟩ := hp.priv p hpd
     obtain ⟨e1, e2⟩ := hpriv j q p hq hpd
-    exact ⟨e1.trans h1, by rw [e2]; exact h2, (hown j p (hne j q hq)).mpr h3⟩
+    exact ⟨e1.trans h1, by rw [e2]; exact h2, hown j p (hne j q hq) h3⟩
   · rw [hin p hr hm]; exact hrel.ro p hr hm
   · rw [hdirty j (hne j q hq)]; exact hrel.clean j q hq
 

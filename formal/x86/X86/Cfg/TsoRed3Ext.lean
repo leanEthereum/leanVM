@@ -200,19 +200,47 @@ theorem inStep_ext (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduction.
         exact ExtHashMap.mem_iff_isSome_getElem?.mp hp0
       · rw [ExtHashMap.mem_iff_isSome_getElem?, ((hmem' p).2 hτx).1]
         exact ExtHashMap.mem_iff_isSome_getElem?.mp hp0
-  have hown' : ∀ p k, k ≠ j → (g'.own p = .thread k ↔ x.2.own p = .thread k) := fun p _ hk ↦ hof.own_iff p hk
+  have hexist : ∀ k e, (k, e) ∈ l → x.1.threads k ≠ none := fun k e he h ↦ by
+    obtain ⟨t, ht, _⟩ := hc.replay.running_start he
+    rw [h] at ht; cases ht
+  have hown' : ∀ p k, k ≠ j → x.1.threads k ≠ none → (g'.own p = .thread k ↔ x.2.own p = .thread k) :=
+    fun p _ hk hn ↦ hof.own_iff p hk hn
+  have hnew : ∀ k, k ≠ j → x.1.threads k = none → τ.buf k = [] := fun k _ hn ↦ by
+    refine Classical.byContradiction fun hb ↦ ?_
+    obtain ⟨t1, ht1, _⟩ := hbr k hb
+    have hy : y.1.threads k = x.1.threads k := hc.replay.threads_of_not_mem fun e he ↦ hexist k e he hn
+    have := congrFun hc.threads k
+    simp only [normThreads, hy, hn, ht1, Option.map_none, Option.map_some] at this
+    cases this
   rcases Replay.reghost hF hC hK hS (Q := Q) hrN (σ', g') rfl (hm _ hmid) (fun k e l1 l2 hl hl1 ↦ by
       have hk : k ≠ j := fun h ↦ hnj e (by rw [hl, ← h]; simp)
-      exact .inl (by rw [OwnedEntry.congr' (hown' · k hk)]; exact hc.first k e l1 l2 hl hl1))
+      have hn := hexist k e (by rw [hl]; simp)
+      exact .inl (by rw [OwnedEntry.congr' (hown' · k hk hn)]; exact hc.first k e l1 l2 hl hl1))
     with ⟨l1, l2, z, hl, r1, r2, hz⟩ | ⟨vN, rv, hvN, hall⟩
   · exact .inl ⟨_, l, uN, hc0, l1, l2, z, hl, r1, r2, hz⟩
-  · refine .inr ⟨(σ', g'), l, vN, hc0.reghost hK hS hbj (x' := (σ', g')) rfl hown' rv hvN
+  · have hreg : ∀ k, k ≠ j → (∀ p, g'.own p = .thread k ↔ x.2.own p = .thread k) ∨
+        (τ.buf k = [] ∧ (∀ e, (k, e) ∉ l) ∧ ∀ p, (x.2.own p = .thread k → g'.own p = .thread k) ∧
+          (g'.own p = .thread k → x.2.own p = .thread k ∨
+            σ'.mem[p]? = (TState.view ⟨σ2', τ.buf⟩ k)[p]?)) := by
+      intro k hk
+      by_cases hn : x.1.threads k = none
+      · refine .inr ⟨hnew k hk hn, fun e he ↦ hexist k e he hn, fun p ↦ ⟨hof.own_of p hk, fun h' ↦ ?_⟩⟩
+        by_cases h0 : x.2.own p = .thread k
+        · exact .inl h0
+        · right
+          obtain ⟨-, hno⟩ := hof.new_src hk h' h0
+          show σ'.mem[p]? = (bufMem (τ.buf k) σ2'.mem)[p]?
+          rw [hnew k hk hn]
+          show σ'.mem[p]? = σ2'.mem[p]?
+          exact ((hmem' p).1 (harm0 p hno).symm).symm
+      · exact .inl fun p ↦ hown' p k hk hn
+    refine .inr ⟨(σ', g'), l, vN, hc0.reghost hK hS hbj (x' := (σ', g')) rfl hreg rv hvN
       (fun k e h ↦ (hall k e h).1) (fun k e h ↦ (hall k e h).2) hnj fun p hp ↦ ?_, .inr ⟨⟨N, hb⟩, .inr hmid⟩⟩
     show σ'.mem[p]? = (bufMem (τ.buf j) σ2'.mem)[p]?
     rw [hbj]
     show σ'.mem[p]? = σ2'.mem[p]?
     have hxj : ∀ k, k ≠ j → x.2.own p ≠ .thread k := fun k hk h ↦ by
-      have := (hown' p k hk).mpr h
+      have := hof.own_of p hk h
       rw [hp] at this
       exact hk (Owner.thread.inj this).symm
     exact ((hmem' p).1 (harm0 p hxj).symm).symm

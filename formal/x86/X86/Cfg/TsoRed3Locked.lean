@@ -178,8 +178,8 @@ theorem inStep_locked (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReducti
       exact .inl (by rw [OwnedEntry.congr' (hown' · k hk)]; exact hc.first k e l1 l2 hl hl1))
     with ⟨l1, l2, z, hl, r1, r2, hz⟩ | ⟨vN, rv, hvN, hall⟩
   · exact .inl ⟨_, l, uN, hc0, l1, l2, z, hl, r1, r2, hz⟩
-  · refine .inr ⟨_, l, vN, hc0.reghost hK hS hbj (x' := (_, g')) rfl hown' rv hvN (fun k e h ↦ (hall k e h).1)
-      (fun k e h ↦ (hall k e h).2) hnj fun p hp ↦ ?_, .inr ⟨⟨N, hb⟩, .inr hmid⟩⟩
+  · refine .inr ⟨_, l, vN, hc0.reghost hK hS hbj (x' := (_, g')) rfl (fun k hk ↦ .inl (hown' · k hk)) rv hvN
+      (fun k e h ↦ (hall k e h).1) (fun k e h ↦ (hall k e h).2) hnj fun p hp ↦ ?_, .inr ⟨⟨N, hb⟩, .inr hmid⟩⟩
     show (liftView x.1.mem (accOf x.2 j t) s0.data.dmem)[p]? = (bufMem (τ.buf j) s'.data.dmem)[p]?
     rw [hbj]
     show _ = s'.data.dmem[p]?

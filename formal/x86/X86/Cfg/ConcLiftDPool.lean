@@ -23,6 +23,20 @@ section
 variable [Host] {F : TaskFamily} {m0 : MachineData} {x : DState} {σr : CState} {pf : Nat → Option Pend} {N : Nat}
 
 omit [Host] in
+theorem normT_eq_none {a b : Option Thread} (h : normT a = normT b) (hb : b = none) : a = none := by
+  cases a with
+  | none => rfl
+  | some _ => rw [hb] at h; cases h
+
+/-- A thread the two-phase machine does not have, the real one does not have. -/
+theorem RelD.none_thr (hrel : RelD F m0 x σr pf N) {k : Nat} (h : x.1.1.threads k = none) : σr.threads k = none := by
+  cases hk : pf k with
+  | none => exact normT_eq_none (hrel.thr k hk) h
+  | some q =>
+    obtain ⟨_, _, hp⟩ := hrel.pend k q hk
+    rw [hp.hta] at h; cases h
+
+omit [Host] in
 /-- Outside the view a step ran on, its outcome has no byte. -/
 theorem out_none {d M : DataMem} {A : BitVec 64 → Prop} (hdom : ∀ p, p ∈ d ↔ p ∈ restrictTo M A) {p : BitVec 64}
     (h : ¬ A p) : d.get? p = none := by
@@ -36,7 +50,7 @@ machines are related. -/
 theorem RelD.after (hrel : RelD F m0 x σr pf N) {k : Nat} (hk : pf k = none) {ta : Thread} {d : DataMem}
     {U : BitVec 64 → Prop} (hU : ∀ p, F.ro m0 p → (m0.dmem.get? p).isSome → ¬ U p) {s' : MachineState}
     (hdom : ∀ p, p ∈ s'.data.dmem ↔ p ∈ restrictTo x.1.1.mem (accOf x.1.2 k ta)) {g' : Ghost}
-    (hown : ∀ j p, j ≠ k → (g'.own p = .thread j ↔ x.1.2.own p = .thread j))
+    (hown : ∀ j p, j ≠ k → x.1.2.own p = .thread j → g'.own p = .thread j)
     (hdirty : ∀ j, j ≠ k → g'.dirty j = x.1.2.dirty j) (hro : RoOwn F m0 g')
     (hSO : SameOutside x.1.1.mem
       (x.1.1.after k ta ⟨{ s'.data with dmem := liftView x.1.1.mem (accOf x.1.2 k ta) s'.data.dmem }, s'.pc⟩).mem U) :
@@ -82,7 +96,7 @@ theorem poolLockedD (hrel : RelD F m0 x σr pf N) {k : Nat} (hk : pf k = none) {
   rw [hrel.restrict_acc hk (ta.withDmem d)]
   refine step1_imp (krakenSameDom _ _ h) ?_
   rintro s' ⟨hdom, hw, g', hLG, hSO, hRO, hP⟩
-  refine ⟨hw, g', hLG, hQ _ hP _ (hrel.after hk hU hdom (fun j p hjk ↦ hLG.own_iff p hjk)
+  refine ⟨hw, g', hLG, hQ _ hP _ (hrel.after hk hU hdom (fun j p hjk ↦ (hLG.own_iff p hjk).mpr)
     (fun j hjk ↦ hLG.2.2 j hjk) hRO hSO)⟩
 
 /-- **An unlocked pool instruction**: `dexec`'s unlocked arm on the real machine from the two-phase machine's. -/
@@ -108,7 +122,7 @@ theorem poolUnlockedD (hrel : RelD F m0 x σr pf N) {k : Nat} (hk : pf k = none)
   rw [hrel.restrict_acc hk (ta.withDmem d)]
   refine step1_imp (krakenSameDom _ _ h) ?_
   rintro s' ⟨hdom, hw, hSO, hRO, hP⟩
-  refine ⟨hw, hQ _ hP _ (hrel.after hk hU hdom (fun _ _ _ ↦ Iff.rfl) (fun j hjk ↦ ?_) hRO hSO)⟩
+  refine ⟨hw, hQ _ hP _ (hrel.after hk hU hdom (fun _ _ _ h ↦ h) (fun j hjk ↦ ?_) hRO hSO)⟩
   simp [dexec.setDirty, hjk]
 
 /-- **A pool thread's external call**: `dexec`'s external arm and the call's locality on the real machine, from the
@@ -147,7 +161,7 @@ theorem poolExtD {O : Oracle} (hKR : KeepsRunning O) (hrel : RelD F m0 x σr pf 
       · exact .inr (he.trans h)
     · rw [((hsm.2.2 p).2 he).1] at hne; exact absurd rfl hne
   · obtain ⟨h1, h2⟩ := hof.1 p hne
-    refine ⟨?_, h2⟩
+    refine ⟨?_, h2.imp_right (Or.imp_right fun ⟨k', h1, h2⟩ ↦ ⟨k', h1, hrel.none_thr h2⟩)⟩
     rcases h1 with h | ⟨hf, hn⟩
     · exact .inl h
     · refine .inr ⟨hf, ?_⟩
@@ -155,7 +169,7 @@ theorem poolExtD {O : Oracle} (hKR : KeepsRunning O) (hrel : RelD F m0 x σr pf 
       · exact he.trans hn
       · exact absurd hf (hfree p he)
   · refine hrel.pool hk hsm.1 (fun j hj ↦ (hsm.2.1 j).1 (hrel.thr j hj)) (fun j q hq ↦ ?_) (fun p hno ↦ ?_)
-      (fun j q p hq hpd ↦ ?_) (fun j p hjk ↦ hof.own_iff p hjk) (fun j hjk ↦ hof.2.2 j hjk) hRO
+      (fun j q p hq hpd ↦ ?_) (fun j p hjk ↦ hof.own_of p hjk) (fun j hjk ↦ hof.2.2 j hjk) hRO
       (fun p hr hm ↦ hSO p (hU p hr hm))
     · obtain ⟨ta, tr, hp⟩ := hrel.pend j q hq
       exact ⟨by rw [hp.htr]; exact hKR a k σr σr' hc j (hne_k j q hq) tr hp.htr hp.status_eq,

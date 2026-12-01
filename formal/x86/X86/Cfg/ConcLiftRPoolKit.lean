@@ -113,7 +113,7 @@ theorem RelR.poolR (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk :
     (hlive : σr'.live = σr.live ∧ σa'.live = x.1.1.live)
     (hown : ∀ p, gr'.own p = ga'.own p ∨ (σa'.mem.get? p = none ∧ (∀ k', ga'.own p ≠ .thread k') ∧
       (gr'.own p = .free ∨ ∃ j q, pf j = some q ∧ gr'.own p = .thread j)))
-    (hownr : ∀ j p, j ≠ k → (gr'.own p = .thread j ↔ gr.own p = .thread j))
+    (hownr : ∀ j p, j ≠ k → gr.own p = .thread j → gr'.own p = .thread j)
     (hdirty : gr'.dirty = ga'.dirty) (hdirtya : ∀ j, j ≠ k → ga'.dirty j = x.1.2.dirty j)
     (hro : RoOwn F m0 ga') (hin : ∀ p, F.ro m0 p → (m0.dmem.get? p).isSome → σa'.mem.get? p = x.1.1.mem.get? p)
     (hufree : ∀ p k', σr'.mem.get? p = none → gr'.own p ≠ .thread k')
@@ -134,10 +134,10 @@ theorem RelR.poolR (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk :
       rx := fun r hr ↦ ?_ }⟩
     · obtain ⟨e1, e2⟩ := hheld j q p hq (.inl hpd)
       obtain ⟨h1, h2, h3⟩ := hp.priv p hpd
-      exact ⟨e1.trans h1, by rw [e2]; exact h2, (hownr j p hjk).mpr h3⟩
+      exact ⟨e1.trans h1, by rw [e2]; exact h2, hownr j p hjk h3⟩
     · obtain ⟨e1, e2⟩ := hheld j q p hq (.inr hf)
       obtain ⟨h1, h2, h3⟩ := hp.fresh p hf
-      exact ⟨e1.trans h1, by rw [e2]; exact h2, (hownr j p hjk).mpr h3⟩
+      exact ⟨e1.trans h1, by rw [e2]; exact h2, hownr j p hjk h3⟩
     · refine hp.rns r n p hr ?_
       rcases hrel.run_cases hp (hp.rdom r (by rw [hr]; simp)) with h | ⟨hro, hm0, hx0⟩
       · rw [← (hheld j q r hq h).2]; exact hx

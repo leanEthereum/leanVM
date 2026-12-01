@@ -26,7 +26,9 @@ bytes stay data memory to its end), an allocation returning only on success or e
 On the pool's side (`PoolCode2R`): a pool step (`PoolStepA`) writes neither inputs nor outputs, keeps the registry and
 gives a thread no byte that is not data memory after it; a pool call is local on every state a task's allocations
 leave unseen (`LocalCallR`: other threads' bytes and bytes that are not data memory may differ, registry included, and
-the outcomes correspond both ways); a task's end (`TileEndR`) takes the task's fresh bytes into memory and the ghost.
+the outcomes correspond both ways), or, with no task in progress (the real state is then the two-phase one), local
+at every state the caller does not see (`Unseen3`; `pthread_create`, whose fresh bytes must be fresh on both sides);
+a task's end (`TileEndR`) takes the task's fresh bytes into memory and the ghost.
 The two-phase machine's ghost does not follow a task's allocations while it runs (the real one does): they are bytes
 the two-phase machine does not have. The entry ghost owns no unmapped byte by a thread, the registry has no
 zero-sized block and holds `R0` at the inputs and outputs (`EntryR`).
@@ -164,7 +166,8 @@ def athreadStepR (O : Oracle) (F : TaskFamily) (m0 : MachineData) (U : BitVec 64
     (x.2 i = true → TileEndR F m0 x i t P) ∧
     (x.2 i = false → t.pc = F.fn → TileStartD F m0 x i t P) ∧
     (x.2 i = false → t.pc ≠ F.fn →
-      (O.isExt t.pc → LocalCallR O t.pc x.1.1 x.1.2 i) ∧
+      (O.isExt t.pc → LocalCallR O t.pc x.1.1 x.1.2 i ∨
+        ((∀ j, x.2 j = false) ∧ ∀ σ2, Unseen3 x.1.2 i x.1.1 σ2 → LocalCall3 O t.pc σ2 x.1.2 i)) ∧
       dexec O x.1.1 x.1.2 i fun y ↦ PoolStepA F m0 U x.1 y ∧ P (y, x.2))
 
 /-- The two-phase machine's step, tasks allocating with their registry. -/

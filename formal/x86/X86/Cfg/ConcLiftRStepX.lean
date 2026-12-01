@@ -178,7 +178,7 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
       | ro => exact .inl (.inr (.inr rfl))
       | free => exact .inr ⟨rfl, h1⟩
     · rw [e, hrel.held_own hk (.inr (hunm p h1 h2))]
-      exact ⟨.inl (.inl rfl), .inr rfl⟩
+      exact ⟨.inl (.inl rfl), .inr (.inl rfl)⟩
   -- the relation after the call
   let q' : PendRun := (q.1, y)
   have hfr' : ∀ p, freshR q' p ↔ q.1.dmem.get? p = none ∧ (mv'.get? p).isSome := fun _ ↦ Iff.rfl

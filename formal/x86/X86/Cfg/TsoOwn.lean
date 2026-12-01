@@ -28,8 +28,9 @@ restricted to `accOf` (a byte outside it is a fault, as Kraken faults on bytes t
 An unlocked instruction writes only its own bytes, or a shared word by a `mov` whose entry is atomic (one aligned
 store of at most 8 bytes); a locked instruction writes its own and shared bytes. Ownership moves only at locked
 instructions and external functions, between the thread, `shared` and `ro` (`Movable`; `ownFrame` adds the bytes a
-call maps or unmaps). An external call may change only the caller's bytes and bytes that were not data memory: the
-check is on the call's actual outcome and the actual ownership (a frame rule, not a quantification over views).
+call maps or unmaps, and a new thread's bytes). An external call may change only the caller's bytes and bytes that
+were not data memory: the check is on the call's actual outcome and the actual ownership (a frame rule, not a
+quantification over views).
 
 **The coupling** (`Coupled`, Cohen and Schirmer's simulation): a TSO state and an SC state agree but for each
 thread's buffer. Entries on the thread's own bytes are already in SC memory (no other thread can tell). A thread whose
@@ -121,10 +122,11 @@ def LockedGhost (g g' : Ghost) (i : Nat) : Prop :=
   g'.dirty i = false ∧ ∀ j, j ≠ i → g'.dirty j = g.dirty j
 
 /-- Ownership after an external call of thread `i` from `σ`: as at a locked instruction, and bytes that were not data
-memory may become the thread's, and the thread's or movable bytes `free`. -/
+memory may become the thread's, the thread's or movable bytes `free`, and either kind a thread's that did not exist
+(`pthread_create` gives the new thread its stack and TLS). -/
 def ownFrame (σ : CState) (g g' : Ghost) (i : Nat) : Prop :=
   (∀ p, g'.own p ≠ g.own p → (Movable i (g.own p) ∨ (g.own p = .free ∧ σ.mem[p]? = none)) ∧
-    (Movable i (g'.own p) ∨ g'.own p = .free)) ∧
+    (Movable i (g'.own p) ∨ g'.own p = .free ∨ ∃ k, g'.own p = .thread k ∧ σ.threads k = none)) ∧
   g'.dirty i = false ∧ ∀ j, j ≠ i → g'.dirty j = g.dirty j
 
 /-- **A disciplined step of thread `i`**, every outcome in `P` with a ghost update the proof picks: at an external

@@ -142,12 +142,15 @@ theorem Replay.reghost (hF : KrakenFrame) (hC : KrakenFrameConv) (hK : TsoReduct
         exact ⟨(OkEntry.congr hrv.own).mp h1, h2⟩
 
 /-- **The coupling under the new ghost**: the coupling at `x0` with the `g`-replay, and the same machine state
-`x'` with a ghost that keeps every other thread's bytes, a `g'`-replay ending where the `g`-replay ends, its entries
-disciplined under `g'` and its threads dirty, and `j`'s new bytes as `j`'s TSO view holds them. -/
+`x'` with a ghost that keeps every other thread's bytes (or, for a thread with no buffer and no replayed step, gives it
+bytes its TSO view holds as `x'` does), a `g'`-replay ending where the `g`-replay ends, its entries disciplined under
+`g'` and its threads dirty, and `j`'s new bytes as `j`'s TSO view holds them. -/
 theorem Coupled3.reghost (hK : TsoReduction.KrakenKeeps) (hS : KrakenStores) {O : Oracle} {τ : TState}
     {x0 x' uN vN : CState × Ghost} {l : List (Nat × Entry)} (hc0 : Coupled3 O τ x0 l uN) {j : Nat}
     (hbj : τ.buf j = []) (hx : x'.1 = x0.1)
-    (hown : ∀ p k, k ≠ j → (x'.2.own p = .thread k ↔ x0.2.own p = .thread k))
+    (hown : ∀ k, k ≠ j → (∀ p, x'.2.own p = .thread k ↔ x0.2.own p = .thread k) ∨
+      (τ.buf k = [] ∧ (∀ e, (k, e) ∉ l) ∧ ∀ p, (x0.2.own p = .thread k → x'.2.own p = .thread k) ∧
+        (x'.2.own p = .thread k → x0.2.own p = .thread k ∨ x'.1.mem[p]? = (τ.view k)[p]?)))
     (hrv : Replay O x' l vN) (hv : vN.1 = uN.1) (hok : ∀ k e, (k, e) ∈ l → OkEntry x'.2 k e)
     (hd : ∀ k e, (k, e) ∈ l → vN.2.dirty k = true) (hnj : ∀ e, (j, e) ∉ l)
     (hviewj : ∀ p, x'.2.own p = .thread j → x'.1.mem[p]? = (τ.view j)[p]?) :
@@ -157,35 +160,61 @@ theorem Coupled3.reghost (hK : TsoReduction.KrakenKeeps) (hS : KrakenStores) {O 
   mem p := by
     rw [hx, hc0.mem p]
     show (armOf x0.2 τ.buf p).or _ = (armOf x'.2 τ.buf p).or _
+    have hnone : ∀ (g : Ghost) k, k ≠ j → τ.buf k = [] → g.own p = .thread k → armOf g τ.buf p = none :=
+      fun g k _ hb ho ↦ by rw [armOf_of_thread ho, hb, ownedPrefix_nil]; rfl
     by_cases hp : ∃ k, k ≠ j ∧ x0.2.own p = .thread k
     · obtain ⟨k, hk, h0⟩ := hp
-      rw [armOf_of_thread ((hown p k hk).mpr h0), armOf_of_thread h0, ownedPrefix_congr' (hown · k hk)]
-    · rw [armOf_of_not hbj (fun k hk h ↦ hp ⟨k, hk, (hown p k hk).mp h⟩),
-        armOf_of_not hbj fun k hk h ↦ hp ⟨k, hk, h⟩]
+      rcases hown k hk with hi | ⟨hb, -, hk'⟩
+      · rw [armOf_of_thread ((hi p).mpr h0), armOf_of_thread h0, ownedPrefix_congr' hi]
+      · rw [hnone _ k hk hb h0, hnone _ k hk hb ((hk' p).1 h0)]
+    · rw [armOf_of_not hbj fun k hk h ↦ hp ⟨k, hk, h⟩]
+      cases ho : x'.2.own p with
+      | thread k =>
+        by_cases hk : k = j
+        · rw [armOf_of_thread ho, hk, hbj, ownedPrefix_nil]; rfl
+        · rcases hown k hk with hi | ⟨hb, -, -⟩
+          · exact absurd ⟨k, hk, (hi p).mp ho⟩ hp
+          · rw [hnone _ k hk hb ho]
+      | shared => unfold armOf; rw [ho]
+      | ro => unfold armOf; rw [ho]
+      | free => unfold armOf; rw [ho]
   threads := by rw [hv]; exact hc0.threads
   view i p ho := by
+    have hnl : ∀ i', (∀ e, (i', e) ∉ l) → x'.2.own p = .thread i' → ∀ ie ∈ l, p ∉ ie.2.bytes :=
+      fun i' hn' ho' ie hie hp ↦ by
+        rcases (hok ie.1 ie.2 hie).bytes hp with h | h <;> rw [ho'] at h
+        · exact hn' ie.2 (by rw [Owner.thread.inj h]; exact hie)
+        · cases h
     by_cases hi : i = j
     · subst hi
-      have hnl : ∀ ie ∈ l, p ∉ ie.2.bytes := fun ie hie hp ↦ by
-        rcases (hok ie.1 ie.2 hie).bytes hp with h | h <;> rw [ho] at h
-        · exact hnj ie.2 (by rw [Owner.thread.inj h]; exact hie)
-        · cases h
-      rw [hrv.getElem?_of_not_mem hK hS hnl]
+      rw [hrv.getElem?_of_not_mem hK hS (hnl i hnj ho)]
       exact hviewj p ho
-    · rw [show vN.1.mem = uN.1.mem by rw [hv]]
-      exact hc0.view i p ((hown p i hi).mp ho)
+    · rcases hown i hi with h | ⟨-, hn', hk'⟩
+      · rw [show vN.1.mem = uN.1.mem by rw [hv]]
+        exact hc0.view i p ((h p).mp ho)
+      · rcases (hk' p).2 ho with h0 | hm
+        · rw [show vN.1.mem = uN.1.mem by rw [hv]]
+          exact hc0.view i p h0
+        · rw [hrv.getElem?_of_not_mem hK hS (hnl i hn' ho)]
+          exact hm
   buf k := by
     by_cases hk : k = j
     · subst hk
       have h := hc0.buf k
       rw [hbj, ownedPrefix_nil] at h ⊢
       exact h
-    · rw [ownedPrefix_congr' (hown · k hk)]
-      exact hc0.buf k
+    · rcases hown k hk with hi | ⟨hb, -, -⟩
+      · rw [ownedPrefix_congr' hi]
+        exact hc0.buf k
+      · have h := hc0.buf k
+        rw [hb, ownedPrefix_nil] at h ⊢
+        exact h
   first k e l1 l2 hl hl1 := by
     have hk : k ≠ j := fun h ↦ hnj e (by rw [hl, ← h]; simp)
-    rw [OwnedEntry.congr' (hown · k hk)]
-    exact hc0.first k e l1 l2 hl hl1
+    rcases hown k hk with hi | ⟨-, hn', -⟩
+    · rw [OwnedEntry.congr' hi]
+      exact hc0.first k e l1 l2 hl hl1
+    · exact absurd (by rw [hl]; simp) (hn' e)
   dirty := hd
   mapped := hc0.mapped
 
