@@ -66,6 +66,17 @@ pub const IN_PI: usize = 0;
 /// Its own output lanes 0 and 1.
 pub const IN_OUT: usize = 16;
 
+/// `INIT_WIRE`: its call, then four wire identifiers `(iv0, iv1, pi0, pi1)`.
+pub const IW_REQ: usize = 0;
+/// First wire identifier of `INIT_WIRE`.
+pub const IW_ID: usize = 1;
+/// `INIT_WIRE` committed: IV's four lanes (two E wires), PI's four lanes (two E wires), then output lanes 0 and 1.
+pub const IW_IV: usize = 0;
+/// PI's four lanes.
+pub const IW_PI: usize = 4;
+/// Its own output lanes 0 and 1.
+pub const IW_OUT: usize = 8;
+
 /// `LEAF`: its call, the previous block's call and whether there is one.
 pub const LF_REQ: usize = 0;
 /// The previous block's call.
@@ -137,6 +148,8 @@ pub enum Kind {
     Hint,
     /// A transcript's first permutation: the child's IV and public input.
     Init,
+    /// A transcript's first permutation whose IV and public input arrive as wires.
+    InitWire,
     /// One duplex of a transcript: up to four absorbed values, a challenge squeezed.
     Sponge,
     /// A duplex that absorbs a proof-of-work nonce, and checks the low bits of output lane 2.
@@ -368,6 +381,23 @@ impl Def<'_> {
         }
     }
 
+    fn init_wire(&mut self) {
+        let input: [Expr; STATE_LANES] = std::array::from_fn(|l| match l {
+            0..4 => self.c[IW_IV + l].clone(),
+            4..8 => self.c[IW_PI + l - 4].clone(),
+            _ => Expr::zero(),
+        });
+        let req = self.r[IW_REQ].clone();
+        keccak_inputs(&mut self.t, self.keccak, "init_wire", &req, &input, None);
+        let out: Vec<Expr> = self.c[IW_OUT..IW_OUT + 2].to_vec();
+        keccak_output_part(&mut self.t, self.keccak, "init_wire", &req, 0, &out, None);
+        for s in 0..4 {
+            let id = self.r[IW_ID + s].clone();
+            let v = self.e(2 * s);
+            self.pull_wire("init_wire: input", &id, v, None);
+        }
+    }
+
     fn leaf(&mut self) {
         let has_prev = self.r[LF_HAS_PREV].clone();
         for l in 0..STATE_LANES {
@@ -527,6 +557,7 @@ impl Kind {
             Self::Dup => "dup",
             Self::Hint => "hint",
             Self::Init => "init",
+            Self::InitWire => "init_wire",
             Self::Sponge => "sponge",
             Self::Grind => "grind",
             Self::Leaf => "leaf",
@@ -549,6 +580,7 @@ impl Kind {
             Self::Dup => (2, 5),
             Self::Hint => (2, 0),
             Self::Init => (18, 10),
+            Self::InitWire => (10, 5),
             Self::Sponge => (SP_OUT + 2, 15),
             Self::Grind => (GR_BITS + 64, GR_MASK + 64),
             Self::Leaf => (LF_STATE + STATE_LANES, LF_PAD + RATE_LANES),
@@ -587,6 +619,7 @@ impl Kind {
                 def.push_wire("hint", &id, v, None);
             }
             Self::Init => def.init(),
+            Self::InitWire => def.init_wire(),
             Self::Sponge => def.duplex(false),
             Self::Grind => def.duplex(true),
             Self::Leaf => def.leaf(),

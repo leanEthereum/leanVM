@@ -191,3 +191,33 @@ fn a_proof_of_the_wrong_shape_is_reported() {
     p.merkle_openings[2][0].leaf.push(verifier::K(0));
     assert_reported(&leaves, &p, "an extra leaf word");
 }
+
+#[test]
+fn node_verifies_recursion_child_with_deferred_wiring() {
+    let leaves = leaves();
+    let lvl1 = node(&children(&leaves));
+    assert!(lvl1.failures.is_empty(), "{:?}", lvl1.failures);
+    let (lvl1_proof, _) = prove(&lvl1.circuit, &lvl1.witness, &lvl1.public, 1).expect("level 1 proves");
+    verify_circuit(&lvl1.circuit, &lvl1.public, &lvl1_proof).expect("level 1 verifies");
+
+    let all_claims: Vec<_> = leaves.iter().flat_map(|l| l.claims.iter().copied()).collect();
+    let child1 = Child {
+        circuit: &lvl1.circuit,
+        log_inv_rate: 1,
+        claims: &all_claims,
+        proof: Some(&lvl1_proof),
+    };
+    let lvl2 = node(&[child1]);
+    assert!(lvl2.failures.is_empty(), "level 2 failures: {:?}", lvl2.failures);
+    assert_eq!(lvl2.deferred.len(), 1);
+    let stack = verifier::circuit::RegisteredStack::of_circuit(&lvl1.circuit);
+    assert!(!stack.is_empty());
+    assert_eq!(
+        stack.evaluate(&lvl1.circuit, &lvl2.deferred[0].point),
+        lvl2.deferred[0].value,
+        "deferred wiring claim matches W(point)"
+    );
+    check(&lvl2.circuit, &lvl2.witness, &lvl2.public).expect("level 2 checks");
+    let (lvl2_proof, _) = prove(&lvl2.circuit, &lvl2.witness, &lvl2.public, 1).expect("level 2 proves");
+    verify_circuit(&lvl2.circuit, &lvl2.public, &lvl2_proof).expect("level 2 verifies");
+}

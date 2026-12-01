@@ -33,7 +33,7 @@ const RING_MAP_WIDTH: usize = 8;
 const Y: E = E::new(0, 1);
 
 /// A sumcheck: each round's message (its coefficients after the derived one), its grind and its challenge.
-fn sumcheck(
+pub(super) fn sumcheck(
     b: &mut Builder,
     tx: &mut Transcript,
     mut claim: Var,
@@ -1012,20 +1012,48 @@ fn expr_at(b: &mut Builder, e: &Expr, evals: &[Var], products: &mut HashMap<(usi
     out
 }
 
+/// The registered structure column evaluations claimed by a child proof at its table sumcheck point, deferred out of
+/// the child verifier to be batched against the child circuit's [`verifier::circuit::RegisteredStack`].
+#[derive(Clone, Debug)]
+pub struct FreshRegistered {
+    /// The child's table sumcheck evaluation point `point` (LSB-first, length `max_table_log`).
+    pub table_point: Vec<Var>,
+    /// Claimed evaluation of each `Structure::registered` column of the child circuit, in canonical `(table, column)`
+    /// order matching `RegisteredStack::slots`.
+    pub evals: Vec<Var>,
+}
+
 /// Verify a child's proof of `circuit` at rate `2^-log_inv_rate`, its public input the first four output lanes of
 /// `statement`, inside the recursion circuit.
 ///
+/// Any `Structure::registered` columns of `circuit` are not evaluated in-circuit; their claimed table-sumcheck
+/// evaluations are returned in [`FreshRegistered`] for deferred batching.
+///
 /// # Panics
 ///
-/// If the child circuit is not one the native verifier accepts proofs of (malformed, too large, an unsupported rate),
-/// or has registered structure, which a leaf child does not.
+/// If the child circuit is not one the native verifier accepts proofs of (malformed, too large, an unsupported rate).
 pub fn verify_child(
     b: &mut Builder,
     circuit: &Circuit,
     log_inv_rate: usize,
     statement: &Call,
     source: &mut dyn Source,
-) {
+) -> FreshRegistered {
+    assert!(circuit.validate().is_ok(), "a child circuit is well formed");
+    let iv = circuit.fiat_shamir_iv().words();
+    let (mut tx, public) = Transcript::new(b, source, iv, statement);
+    verify_child_with_tx(b, circuit, log_inv_rate, &mut tx, public)
+}
+
+/// Verify a child's proof of `circuit` at rate `2^-log_inv_rate` on an already-initialized transcript `tx` whose
+/// public input lanes are `public` (four `K`-embedded wires).
+pub fn verify_child_with_tx(
+    b: &mut Builder,
+    circuit: &Circuit,
+    log_inv_rate: usize,
+    tx: &mut Transcript,
+    public: [Var; 4],
+) -> FreshRegistered {
     // What the native verifier checks of the circuit alone: none of it costs a row.
     assert!(circuit.validate().is_ok(), "a child circuit is well formed");
     let layout = CircuitLayout::new(circuit).expect("a child circuit fits the commitment");
@@ -1033,9 +1061,6 @@ pub fn verify_child(
         verifier::circuit::stacked_claims(&layout) <= MAX_BATCHED_CLAIMS,
         "a child's opening batches at most the claims the grind covers"
     );
-    let iv = circuit.fiat_shamir_iv().words();
-    let (mut tx, public) = Transcript::new(b, source, iv, statement);
-    let tx = &mut tx;
 
     // 1] The rate, then the commitment's root and its OOD sample.
     b.scope("commitment");
@@ -1132,14 +1157,19 @@ pub fn verify_child(
             .collect()
     });
     let mut terminal = Var::zero();
+    let mut fresh_reg_evals = Vec::new();
     let mut cursor = 0;
     for (t, table) in circuit.tables.iter().enumerate() {
         let evals = &evaluations[t];
         let table_point = &point[..table.log_height];
         for (c, column) in table.columns.iter().enumerate() {
             if let Column::Structure(s) = column {
-                let mle = structure_mle(b, s, table_point);
-                b.assert_eq(&mle, &evals[c], "a structure column's evaluation");
+                if s.registered.is_some() {
+                    fresh_reg_evals.push(evals[c].clone());
+                } else {
+                    let mle = structure_mle(b, s, table_point);
+                    b.assert_eq(&mle, &evals[c], "a structure column's evaluation");
+                }
             }
         }
         let mut products = HashMap::new();
@@ -1236,4 +1266,8 @@ pub fn verify_child(
     let target = dot(b, &scales, &values);
     verify_whir(b, tx, layout.stack_log, log_inv_rate, target, root, &claims, &scales);
     tx.finish(b);
+    FreshRegistered {
+        table_point: point,
+        evals: fresh_reg_evals,
+    }
 }

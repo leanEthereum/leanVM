@@ -18,6 +18,7 @@
 mod expr;
 mod keccak;
 mod layout;
+mod registered;
 mod structure;
 mod verify;
 
@@ -27,6 +28,7 @@ pub use keccak::{
     keccak_output_part, keccak_outputs,
 };
 pub use layout::CircuitLayout;
+pub use registered::{RegisteredSlot, RegisteredStack};
 pub use structure::{G, Separable, Structure, gpow};
 pub use verify::{bus_depth, stacked_claims, verify_circuit, verify_circuit_with_iv};
 

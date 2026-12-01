@@ -14,11 +14,12 @@
 
 mod arith;
 mod builder;
+pub mod deferred;
 mod tables;
 mod transcript;
 mod verify;
 
-use verifier::circuit::{Circuit, KeccakSpec};
+use verifier::circuit::{Circuit, KeccakSpec, RegisteredStack};
 use verifier::{K, Proof};
 
 use crate::programs::common::{
@@ -26,8 +27,9 @@ use crate::programs::common::{
 };
 use crate::witness::{CircuitWitness, TableWitness};
 use builder::{Builder, Call};
+use deferred::{DeferredWiringClaim, FreshWiringInput, FreshWiringVars, prove_deferred_batch, verify_deferred_batch};
 use tables::{CC_CHAN, CC_ID, CC_MCHAN, CC_MID, Kind, ST_LIST, ST_PARTS, ST_REQ};
-use transcript::{ProofSource, ShapeSource, Source};
+use transcript::{ProofSource, ShapeSource, Source, StreamSource};
 
 /// A child of a node: a leanXMSS leaf, its circuit, its rate, and the claims it publishes.
 #[derive(Clone, Copy, Debug)]
@@ -58,6 +60,8 @@ pub struct Node {
     /// leftover scalar, an opening's stated position), so an invalid proof's witness fails the circuit, or the bytes
     /// it read form a valid proof.
     pub failures: Vec<String>,
+    /// Deferred registered-structure claims raised by child circuits that contain `Structure::registered` columns.
+    pub deferred: Vec<DeferredWiringClaim>,
 }
 
 /// The node over `children`.
@@ -140,6 +144,7 @@ pub fn node(children: &[Child]) -> Node {
     }
 
     // Each child: its statement from its list's digest, then its verifier.
+    let mut deferred_claims = Vec::new();
     for ((child, list), digest) in children.iter().zip(&lists).zip(&digests) {
         let last = scratch
             .keccak
@@ -172,7 +177,45 @@ pub fn node(children: &[Child]) -> Node {
             None => &mut shape_source,
         };
         let _span = tracing::info_span!("Verify child").entered();
-        verify::verify_child(&mut b, child.circuit, child.log_inv_rate, &call, source);
+        let fresh = verify::verify_child(&mut b, child.circuit, child.log_inv_rate, &call, source);
+        let reg_stack = RegisteredStack::of_circuit(child.circuit);
+        if !reg_stack.is_empty() {
+            let mut stream_source;
+            let mut deferred_shape = ShapeSource;
+            let (d_source, reduced): (&mut dyn Source, DeferredWiringClaim) = if child.proof.is_some() {
+                let input = FreshWiringInput {
+                    active: None,
+                    table_point: fresh.table_point.iter().map(|v| v.value()).collect(),
+                    evals: fresh.evals.iter().map(|v| v.value()).collect(),
+                };
+                let (stream, reduced) = prove_deferred_batch(&reg_stack, child.circuit, &[input], &[]);
+                stream_source = StreamSource::new(&stream);
+                // Keep `stream` alive via local binding below.
+                let (pts, w_star) = verify_deferred_batch(
+                    &mut b,
+                    &reg_stack,
+                    &[FreshWiringVars { active: None, fresh }],
+                    &[],
+                    &mut stream_source,
+                );
+                let _ = (pts, w_star);
+                deferred_claims.push(reduced);
+                continue;
+            } else {
+                (
+                    &mut deferred_shape,
+                    DeferredWiringClaim::leaf(&reg_stack, child.circuit),
+                )
+            };
+            let _ = verify_deferred_batch(
+                &mut b,
+                &reg_stack,
+                &[FreshWiringVars { active: None, fresh }],
+                &[],
+                d_source,
+            );
+            deferred_claims.push(reduced);
+        }
     }
 
     let failures = b.failures().to_vec();
@@ -197,5 +240,6 @@ pub fn node(children: &[Child]) -> Node {
         witness,
         public,
         failures,
+        deferred: deferred_claims,
     }
 }

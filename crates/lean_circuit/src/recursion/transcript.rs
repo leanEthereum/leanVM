@@ -14,9 +14,9 @@ use verifier::{E, K, MerklePath, Proof, RATE_SCALARS};
 
 use super::builder::{Builder, Call, Var};
 use super::tables::{
-    BT_CHUNK, BT_ID, GR_BITS, GR_MASK, IN_IV, IN_OUT, IN_PI, IN_PUSH, IN_REQ, IN_STMT, Kind, LF_HAS_PREV, LF_IS_PAD,
-    LF_PAD, LF_PREV, LF_PUSH, LF_REQ, LF_STATE, MK_B, MK_BIT, MK_CHILD, MK_REQ, MK_SIB, MR_CHILD, MR_ID, SP_CAP,
-    SP_OUT, SP_PREV, SP_PUSH, SP_PUSH_OUT, SP_REQ, SP_SLOTS, SP_TAG, SP_USED,
+    BT_CHUNK, BT_ID, GR_BITS, GR_MASK, IN_IV, IN_OUT, IN_PI, IN_PUSH, IN_REQ, IN_STMT, IW_ID, IW_IV, IW_OUT, IW_PI,
+    IW_REQ, Kind, LF_HAS_PREV, LF_IS_PAD, LF_PAD, LF_PREV, LF_PUSH, LF_REQ, LF_STATE, MK_B, MK_BIT, MK_CHILD, MK_REQ,
+    MK_SIB, MR_CHILD, MR_ID, SP_CAP, SP_OUT, SP_PREV, SP_PUSH, SP_PUSH_OUT, SP_REQ, SP_SLOTS, SP_TAG, SP_USED,
 };
 use crate::programs::common::{PAD_FIRST, PAD_LAST, RATE_LANES};
 
@@ -112,6 +112,35 @@ impl Source for ShapeSource {
     }
 }
 
+/// A flat scalar stream with no Merkle openings, used for standalone Fiat-Shamir sumchecks such as deferred wiring.
+pub struct StreamSource<'a> {
+    scalars: &'a [E],
+    pos: usize,
+}
+
+impl<'a> StreamSource<'a> {
+    /// Start reading from `scalars`.
+    pub fn new(scalars: &'a [E]) -> Self {
+        Self { scalars, pos: 0 }
+    }
+}
+
+impl Source for StreamSource<'_> {
+    fn next(&mut self) -> E {
+        let v = self.scalars.get(self.pos).copied().unwrap_or(E::new(0, 0));
+        self.pos += 1;
+        v
+    }
+
+    fn paths(&mut self, count: usize, height: usize, words: usize) -> Vec<MerklePath> {
+        vec![zero_path(height, words); count]
+    }
+
+    fn framed(&self) -> bool {
+        self.pos == self.scalars.len()
+    }
+}
+
 /// A scalar waiting in the sponge's rate: an absorbed wire, or a nonce no row reads.
 enum Pending {
     Value(Var),
@@ -165,6 +194,45 @@ impl<'s> Transcript<'s> {
             ground: None,
         };
         (tx, public)
+    }
+
+    /// Start a sponge whose 32-byte IV and 32-byte public input arrive as pairs of `E` wires: the `INIT_WIRE` row.
+    pub fn from_wires(b: &mut Builder, source: &'s mut dyn Source, iv: [Var; 2], pi: [Var; 2]) -> Self {
+        let k = b.kind(Kind::InitWire);
+        let row = b.row(k);
+        let inputs = [iv[0].clone(), iv[1].clone(), pi[0].clone(), pi[1].clone()];
+        let mut keccak_in = [0u64; STATE_LANES];
+        for (s, v) in inputs.iter().enumerate() {
+            let val = v.value();
+            keccak_in[2 * s] = val.c0;
+            keccak_in[2 * s + 1] = val.c1;
+            b.set_e(k, row, IW_IV + 2 * s, val);
+            let w = b.wire_of(v);
+            b.read(w, k, row, IW_ID + s);
+        }
+        let call = b.keccak(keccak_in);
+        b.set(k, row, IW_OUT, call.output[0]);
+        b.set(k, row, IW_OUT + 1, call.output[1]);
+        b.set_reg(k, row, IW_REQ, super::builder::id(call.exponent).0);
+        let _ = IW_PI;
+        Self {
+            source,
+            pending: Vec::new(),
+            prev: call,
+            ground: None,
+        }
+    }
+
+    /// Read a free witness scalar from the source as a `HINT` wire without absorbing it into the sponge.
+    pub fn hint_scalar(&mut self, b: &mut Builder) -> Var {
+        b.hint(self.source.next())
+    }
+
+    /// Absorb an already-computed wire/variable into the transcript by reading it from the source and constraining
+    /// equality.
+    pub fn observe_var(&mut self, b: &mut Builder, var: &Var) {
+        let absorbed = self.next_scalar(b);
+        b.assert_eq(&absorbed, var, "observe wire in transcript");
     }
 
     /// The next scalar of the proof, observed: a wire its duplex will push.

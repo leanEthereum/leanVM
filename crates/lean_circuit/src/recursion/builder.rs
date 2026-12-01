@@ -685,6 +685,23 @@ impl Builder {
         self.assert_zero(&(a + b), what);
     }
 
+    /// `active * (a + b) == 0`: enforces `a == b` when `active == 1`.
+    pub fn assert_eq_if(&mut self, active: &Var, a: &Var, b: &Var, what: &str) {
+        self.assert_mul_add_zero(active, &(a + b), &Var::zero(), what);
+    }
+
+    /// `v in {0, 1}`: `v * v + v == 0` in characteristic two.
+    pub fn assert_bool(&mut self, v: &Var, what: &str) {
+        self.assert_mul_add_zero(v, v, v, what);
+    }
+
+    /// `v != 0` when `active == 1`: `active * (v * h + 1) == 0` -> `v * (active * h) + active == 0`.
+    pub fn assert_nonzero_if(&mut self, active: &Var, v: &Var, what: &str) {
+        let inverse = self.hint(if active.value() == ZERO { ZERO } else { v.value().inv() });
+        let prod = self.mul(v, &inverse);
+        self.assert_mul_add_zero(active, &(prod + ONE), &Var::zero(), what);
+    }
+
     /// `v != 0`, by the inverse it has: `v * h + 1 == 0` for a hinted `h`.
     pub fn assert_nonzero(&mut self, v: &Var, what: &str) {
         let inverse = self.hint(v.value().inv());
