@@ -14,8 +14,9 @@ use std::sync::LazyLock;
 pub(super) const GUEST_SOURCE: &str = include_str!("../../../guests/lean_ethereum.py");
 
 /// The guest compiled by the back end written in Lean (`formal/lean_vm/LeanVM/Compiler`), at the fixed point on
-/// its own size: an `input` line (the [`input_digest`] it was compiled from), an `iv` line (its Fiat-Shamir IV), then
-/// the program in `isa`'s line format, source lines included, which a failure report names.
+/// its own size: a `compiler` line (the digest of the Lean sources that compiled it, which `build.rs` checks), an
+/// `input` line (the [`input_digest`] it was compiled from), an `iv` line (its Fiat-Shamir IV), then the program in
+/// `isa`'s line format, source lines included, which a failure report names.
 /// `formal/lean_vm/scripts/guest-artifact` writes it (`build.rs` runs it), and it is not committed.
 pub(super) const ARTIFACT: &str = include_str!(env!("LEANVM_GUEST_ARTIFACT_PATH"));
 
@@ -64,7 +65,7 @@ pub(super) fn hex(bytes: &[u8]) -> String {
 /// The program an artefact describes, once its `input` line is the guest's at the program's size and its `iv` line
 /// is its bytecode's.
 pub(super) fn load(text: &str) -> Result<Program, String> {
-    let mut lines = text.splitn(3, '\n');
+    let mut lines = text.splitn(4, '\n');
     let mut header = |tag: &str| {
         lines
             .next()
@@ -72,7 +73,7 @@ pub(super) fn load(text: &str) -> Result<Program, String> {
             .map(str::to_string)
             .ok_or_else(|| format!("no `{tag}` line"))
     };
-    let (input, iv) = (header("input")?, header("iv")?);
+    let (_compiler, input, iv) = (header("compiler")?, header("input")?, header("iv")?);
     let program = Program::__from_text(lines.next().unwrap_or(""))?;
     let kbc = program.prog.len().trailing_zeros() as usize;
     let replacements = placeholder_map(kbc);

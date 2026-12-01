@@ -28,5 +28,8 @@ tracing.workspace = true
 # `signers_cache`: cached benchmark signers, for tests and the CLI.
 signers-cache = ["dep:rand"]
 
+[build-dependencies]
+keccak256.workspace = true
+
 [dev-dependencies]
 rand.workspace = true

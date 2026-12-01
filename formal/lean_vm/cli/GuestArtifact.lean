@@ -9,23 +9,25 @@ import Statement.Verifier.Lib
 
 Run from `lean_vm`.
 
-* `lake exe guest-artifact FILE` reads and expands the guest (`Frontend.loadGuest`,
-  `guests/lean_ethereum.py` at the placeholders `guest-export --placeholders K` wrote,
+* `lake exe guest-artifact FILE --compiler DIGEST` reads and expands the guest
+  (`guests/lean_ethereum.py` at the placeholders `guest-export --placeholders K` wrote,
   `Frontend.guestPlaceholders`), compiles it with
-  `Compiler.compileTraced` and writes `FILE`, the repository's `guests/lean_ethereum.compiled`: an
-  `input` line, the digest of what it was compiled from (`inputDigest`); an `iv` line, the
-  program's Fiat-Shamir IV (`fiatShamirIv` of its `bytecodeWords`, the statement's
+  `Compiler.compileTraced` and writes `FILE`, the repository's `guests/lean_ethereum.compiled`: a
+  `compiler` line, `DIGEST`; an `input` line, the digest of what it was compiled from (`inputDigest`);
+  an `iv` line, the program's Fiat-Shamir IV (`fiatShamirIv` of its `bytecodeWords`, the statement's
   `deployedIv`); then the program in the line format of `crates/isa/src/text.rs`
   (`Compiler.render`), and the guest's file and line of each instruction (`P` and `L` lines,
   `Compiler.renderLines`, from the line pass `Compiler.Lines.compileLines`).
-  `crates/aggregation/src/guest.rs` loads it and checks both header lines against what it
+  `crates/aggregation/src/guest.rs` loads it and checks the `input` and `iv` lines against what it
   compiles and proves.
 * With `--check` it writes nothing and fails when `FILE` differs.
 
-The input digest is Keccak-256 of the digests of the guest's source and of the placeholders' text,
-as `guest.rs`'s `input_digest` computes it from the source it includes and
-its own placeholders: so the prover refuses an artefact compiled from another source, or at other
-placeholders.
+The compiler digest is that of the Lean sources compiling the guest (`crates/aggregation/inputs.rs`), which
+`scripts/guest-artifact` computes (`guest-export --compiler-digest`) and `crates/aggregation/build.rs` checks: so a
+build refuses an artefact another front end or back end wrote. The input digest is Keccak-256 of the digests of the
+guest's source, the text parsed, and of the placeholders' text, as `guest.rs`'s `input_digest` computes it from the
+source it includes and its own placeholders: so the prover refuses an artefact compiled from another source, or at
+other placeholders.
 
 The guest is compiled at the fixed point on its own size: its placeholders are computed for a log
 size, and the program must have that many slots. When it does not, nothing is written or checked,
@@ -44,9 +46,9 @@ def hex (bytes : List UInt8) : String :=
   String.ofList (bytes.flatMap fun b => [digit (b.toNat / 16), digit (b.toNat % 16)])
 
 /-- The input digest of the guest's source `src` at the placeholders `p`: Keccak-256 of the two texts' digests. -/
-def inputDigest (src : ByteArray) (p : Frontend.Placeholders) : String :=
+def inputDigest (src : String) (p : Frontend.Placeholders) : String :=
   let digest (bytes : List UInt8) := KeccakHash.digestBytes (KeccakHash.keccak256 bytes)
-  hex (digest (digest src.toList ++ digest p.text.toUTF8.toList))
+  hex (digest (digest src.toUTF8.toList ++ digest p.text.toUTF8.toList))
 
 /-- The Fiat-Shamir IV of the program of `2^logSize` slots holding `c`'s code, padded. -/
 def iv (c : Assembled) (logSize : Nat) (h : logSize ≤ maxLogBytecode) : Digest256 :=
@@ -58,9 +60,11 @@ def iv (c : Assembled) (logSize : Nat) (h : logSize ≤ maxLogBytecode) : Digest
 def readOr (file : String) : IO String := do
   if ← System.FilePath.pathExists file then IO.FS.readFile file else pure ""
 
-def run (file : String) (checkOnly : Bool) : IO UInt32 := do
+def run (file compiler : String) (checkOnly : Bool) : IO UInt32 := do
   let placeholders ← Frontend.guestPlaceholders
-  let fns ← Frontend.loadGuest
+  let input := Frontend.guestInput placeholders
+  let parsed ← Frontend.load input
+  let fns := (← IO.ofExcept (Frontend.expand input parsed)).map (·.elab)
   let (c, lines) ← match Lines.compileLines fns with
     | .ok r => pure r
     | .error e => throw (IO.userError s!"the guest does not compile: {e}")
@@ -73,8 +77,7 @@ def run (file : String) (checkOnly : Bool) : IO UInt32 := do
   if h : logSize > maxLogBytecode then
     throw (IO.userError s!"the guest's {c.size} slots exceed the ISA's")
   else
-  let src ← IO.FS.readBinFile (Frontend.repoPath Frontend.guestFile)
-  let text := s!"input {inputDigest src placeholders}\n\
+  let text := s!"compiler {compiler}\ninput {inputDigest parsed.source placeholders}\n\
     iv {hex (KeccakHash.digestBytes (iv c logSize (Nat.le_of_not_gt h)))}\n" ++ render c ++ renderLines lines
   if checkOnly then
     if (← readOr file) == text then
@@ -92,8 +95,8 @@ end GuestArtifact
 
 def main (args : List String) : IO UInt32 := do
   match args with
-  | [file] => GuestArtifact.run file false
-  | [file, "--check"] => GuestArtifact.run file true
+  | [file, "--compiler", compiler] => GuestArtifact.run file compiler false
+  | [file, "--compiler", compiler, "--check"] => GuestArtifact.run file compiler true
   | _ =>
-      IO.eprintln "usage: guest-artifact FILE [--check]"
+      IO.eprintln "usage: guest-artifact FILE --compiler DIGEST [--check]"
       return 2
