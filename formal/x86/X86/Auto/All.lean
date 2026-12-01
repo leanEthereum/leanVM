@@ -126,6 +126,15 @@ public import X86.Auto.View
 public import X86.Auto.ViewAt
 public import X86.Auto.ViewETab
 public import X86.Auto.ViewETabRec
+public import X86.Auto.ViewInv
+public import X86.Auto.ViewCall
+public import X86.Auto.ViewEntry
+public import X86.Auto.ViewKOf
+public import X86.Auto.ViewETabKit
+public import X86.Auto.ViewETabRecV
+public import X86.Auto.ViewETabMCV
+public import X86.Auto.ViewETabFreeV
+public import X86.Auto.ViewETabV
 
 /-! Words that tactic syntax must not reserve as tokens (`walk_open … stops […]`, `auto_to … pre (…)`): user files
 name walks' stop lists and definitions so. -/
