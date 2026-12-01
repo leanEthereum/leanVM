@@ -14,9 +14,9 @@ these, applied in full, a list of them by recursion.
 * `wordsFromR d L a n`: the `n` words from `a` on (`wordR`, `DecodeR/Tables.lean`), each address
   the last's times `g` (`wordsFrom`);
 * `frR d j args rets`: the frame the entry map holds for function `j`'s call (`framesR`'s
-  lookup); `fwR d L fo c`: the word in cell `c` of the frame `fo`, `0` with none; `fwList`, a list
-  of cells' words. **`framesR_n`**: `framesR`'s value `v` is the word at the function's cell of
-  `v` (`Sites.cellOf`);
+  lookup); `fwR d L fo c`: the word place code `c` names in the frame `fo` (`placeWith`), `0` with
+  none; `fwList`, a list of codes' words. **`framesR_n`**: `framesR`'s value `v` is the word at the
+  function's place code of `v` (`Sites.cellOf`);
 * `gLogR d dl₀`: `B1.Main.gLog` off the table's logarithm (`gLogWith (dlR d dl₀)`), `gLogList`;
   `cursorLenR` (`cursorLenWith (dlR d dl₀)`).
 -/
@@ -48,13 +48,19 @@ theorem wordsFromR_eq (d : Dict) (L : MemoryImage κ) :
 def frR (d : Dict) (j : ℕ) (args rets : List E) : Option K :=
   emGet d (callKey (canonIndex j) args rets)
 
-/-- The word in cell `c` of the frame `fo`, `0` with no frame. -/
+/-- The word place code `c` names in the frame `fo` (`placeWith`), `0` with no frame. -/
 def fwR (d : Dict) (L : MemoryImage κ) (fo : Option K) (c : ℕ) : E :=
   match fo with
-  | some fp => wordR d L (fp * addressOfIndex c)
+  | some fp =>
+    if c = 0 then 0
+    else if c < 2 ^ 15 then wordR d L (fp * addressOfIndex c)
+    else wordR d L (fp * addressOfIndex (c % 2 ^ 11)) * ofK (addressOfIndex (c / 2 ^ 11 - 16))
   | none => 0
 
-/-- **The frame map's value `v` is the word at the function's cell of `v`.** -/
+theorem fwR_some (d : Dict) (L : MemoryImage κ) (fp : K) (c : ℕ) :
+    fwR d L (some fp) c = placeWith (rdR d L) fp c := rfl
+
+/-- **The frame map's value `v` is the word at the function's place code of `v`.** -/
 theorem framesR_n (d : Dict) (L : MemoryImage κ) (j : ℕ) (args rets : List E) (v : ℕ) :
     framesR d L j args rets (.n v) =
       fwR d L (frR d j args rets) (Sites.cellOf (canonIndex j) v) := by

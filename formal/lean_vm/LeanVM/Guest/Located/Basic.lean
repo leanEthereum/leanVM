@@ -7,20 +7,20 @@
 
 module
 
-public import LeanVM.Guest.Glob
-public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.CoreIds
+public import LeanVM.Guest.Compiled.End
+public import LeanVM.Guest.Compiled.Compiled
 
 /-!
 # Frames
 
-A located call (`Check.RL coreProgram L certOf (Check.EnteredAt glob L)`, `RLg L` here) runs
-at a frame `g^a` of the memory, `a < 2^κ` (`Check.InMem`), entered on the run from `(g^0, 1)`,
-under its certificate's valuation there (`valAt`). A witness is read off the first frame passing
-a Boolean test (`firstFrame`). The frame of a call (`frameOf`) is the first at which the callee's
-code holds on the call's words (`BodyAt`), a classical test of the guest's own semantics (the
-callee's core IR body under the located relation, its in-circuit checks such as `KECCAK`'s
-`KeccakCellsRelation` included). The decoder computes no hash and runs no verifier of its own.
+A located call (`RLg L`, the back end's located relation `World.C` of the guest's world
+`guestW L`) runs at a frame `g^a` of the memory, `a < 2^κ` (`Compiler.InMem`), entered on the run
+from `(g^0, 1)`, under the valuation by the back end's places there (`valAt`, `World.vf`). A
+witness is read off the first frame passing a Boolean test (`firstFrame`). The frame of a call
+(`frameOf`) is the first at which the callee's code holds on the call's words (`BodyAt`), a
+classical test of the guest's own semantics (the callee's core IR body under the located
+relation, its in-circuit checks such as `KECCAK`'s `KeccakCellsRelation` included). The decoder
+computes no hash and runs no verifier of its own.
 
 * `RLg_eq`: the located relation is `coreProgram`'s, located by the world's valuation and entries.
 * `rlg_le_rel`: the located relation lies below `coreProgram.Rel`; it unfolds along the memory's
@@ -40,12 +40,14 @@ noncomputable abbrev guestW {κ : ℕ} (L : MemoryImage κ) : Compiler.World κ 
   Compiled.guestEnd Compiled.guestFns Compiled.guestSlots L
 
 /-- **The guest's located call relation** on the memory `L`. -/
-noncomputable abbrev RLg {κ : ℕ} (L : MemoryImage κ) : CallRel :=
-  RL coreProgram L certOf (EnteredAt glob L)
+noncomputable abbrev RLg {κ : ℕ} (L : MemoryImage κ) : CallRel := (guestW L).C
 
 /-- The valuation of the guest function `f` with the memory's word `a` as its frame. -/
 noncomputable def valAt {κ : ℕ} (L : MemoryImage κ) (f : FnId) (a : ℕ) : Val :=
-  frameVal L certOf f (addressOfIndex a)
+  (guestW L).vf f (addressOfIndex a)
+
+/-- `main`'s valuation at its frame `fp = 1`. -/
+noncomputable def mainVal {κ : ℕ} (L : MemoryImage κ) : Val := (guestW L).vf 1 1
 
 /-- The first frame `a < 2^κ` passing the test `t`. -/
 def firstFrame (κ : ℕ) (t : ℕ → Bool) : Option ℕ := (List.range (2 ^ κ)).find? t
