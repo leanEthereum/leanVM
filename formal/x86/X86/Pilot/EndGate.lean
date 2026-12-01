@@ -489,6 +489,7 @@ theorem args_gate (T : Target) (hT : T.image = image) (hg : T.guestBytes.length 
     fun h => h
   refine ⟨⟨?_, hrsi, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, ?_, ?_, ?_, ?_, ?_,
     labels_low, by simp only [Nat.reducePow]; omega, by rw [hrcx]; simp only [Nat.reducePow]; omega,
+    by rw [hrcx]; simp only [maxInputBytes, Nat.reducePow]; omega,
     by rw [hr9]; simp only [Nat.reducePow]; omega, ?_, by rw [hwin, tS]; omega,
     fun q hq => gate_low _ _ _ hg hi hc q (by omega), ?_, ?_, ?_, ?_, ?_⟩, ?_, hr9⟩
   · rw [hrdi]; exact hgu

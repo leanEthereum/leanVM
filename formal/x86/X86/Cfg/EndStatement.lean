@@ -13,10 +13,11 @@ is proved; the statement is a `Prop` (`EndStatement`), and the theorem that prov
 that imports both this project and `formal/lean_vm` (see `end-design.md`).
 
 **The statement.** Run from `leanvm_fv_prove`'s entry, with the canonical guest's bytes as its guest argument, any input
-bytes and any output capacity, `stackBytes` of stack below the return address, the program's data loaded at its
-addresses in the binary, and the pool idle with a thread count of at most 1, on every input where the specification does
-not answer `Error::Prove` (which covers every input it proves), the machine returns, or an allocation request failed
-(Abort, `X86.Contract.aborts`: the binary's immediate-abort handling ends the process), and on return:
+of at most `maxInputBytes` bytes (the deployed limit) and any output capacity, `stackBytes` of stack below the return
+address, the program's data loaded at its addresses in the binary, and the pool idle with a thread count of at most 1,
+on every input where the specification does not answer `Error::Prove` (which covers every input it proves), the machine
+returns, or an allocation request failed (Abort, `X86.Contract.aborts`: the binary's immediate-abort handling ends the
+process), and on return:
 
 * if the specification writes `out`, RAX is `out`'s length and the output buffer starts with `out`;
 * if it answers another error (`Decode`, `OutputTooSmall`, `Guest`), RAX is that error's code;
@@ -106,6 +107,11 @@ def allocStackBytes : Nat := 2 ^ 16
 worker's stack (`stable_parallel`'s `STACK`, 2 MiB). -/
 def poolStackBytes : Nat := 2 ^ 20
 
+/-- **The deployed input limit**: `leanvm_fv_prove` is called with at most `2^32` bytes of input. The decoder bounds no
+total length (each count it reads is a `u32`, their sum is not bounded), so the statement is about the deployed inputs
+only, and the node's counts fit `u32` on them. -/
+def maxInputBytes : Nat := 2 ^ 32
+
 /-- The input bytes: `input_len` (RCX) bytes from `input` (RDX). -/
 def inputOf (m : MachineData) : List UInt8 := bytesOf m.dmem (reg m .rdx) (reg m .rcx).toNat
 
@@ -178,17 +184,17 @@ variable [AllocModel]
 
 /-- **The entry's arguments**: the guest's bytes the canonical ones, the input and output buffers data memory, none
 wrapping, the output apart from the inputs, all three apart from the stack window and the allocator's registry, the
-stack (`S` bytes below the return address) data memory and apart from the registry, RSP as the ABI has it at an
-entry, DF clear, and the program's image loaded: every data item at its address in the binary (`AtBinary`, which
-the loader gives and `link_check.py` checks), its bytes there (`X86.Code.ImageLoaded` for
-`T.image := X86.Code.image`), and apart from the stack window, the allocator's registry and the output buffer, the
-bytes the binary writes; every label of the program below `2^32` (the binary is linked to load below 4 GiB, which
-`link_check.py` checks of its symbols, so a label fits a `movl` immediate); each buffer's length below `2^63`, as a
-Rust slice's (`slice::from_raw_parts`); the registry's invariant (`Alloc.RegInv`: each live block's bytes data
-memory, no entry inside another block); the null page (addresses below 4096) neither stack nor data memory; the
+stack (`S` bytes below the return address) data memory and apart from the registry, RSP as the ABI has it at an entry,
+DF clear, and the program's image loaded: every data item at its address in the binary (`AtBinary`, which the loader
+gives and `link_check.py` checks), its bytes there (`X86.Code.ImageLoaded` for `T.image := X86.Code.image`), and apart
+from the stack window, the allocator's registry and the output buffer, the bytes the binary writes; every label of the
+program below `2^32` (the binary is linked to load below 4 GiB, which `link_check.py` checks of its symbols, so a label
+fits a `movl` immediate); each buffer's length below `2^63`, as a Rust slice's (`slice::from_raw_parts`), and the
+input's at most `maxInputBytes` (the deployed limit); the registry's invariant (`Alloc.RegInv`: each live block's bytes
+data memory, no entry inside another block); the null page (addresses below 4096) neither stack nor data memory; the
 pool's statics (`staticsOf`: `POOL`, `NUM_THREADS`, the thread's `IN_TASK` byte) data memory, not wrapping, pairwise
-apart and apart from the stack window, the registry, the three buffers and the image, the pool idle (`poolIdleOff`)
-and `IN_TASK` clear, and apart from every block the allocator has live (`staticsLive`). -/
+apart and apart from the stack window, the registry, the three buffers and the image, the pool idle (`poolIdleOff`) and
+`IN_TASK` clear, and apart from every block the allocator has live (`staticsLive`). -/
 structure Args [Host] (T : Target) (S : Nat) (m : MachineData) : Prop where
   guest : BytesAt m.dmem (reg m .rdi) T.guestBytes
   guestLen : (reg m .rsi).toNat = T.guestBytes.length
@@ -217,6 +223,7 @@ structure Args [Host] (T : Target) (S : Nat) (m : MachineData) : Prop where
   labelsLow : ∀ (l : Label) (k : Nat), Host.prog[k]? = some (.label l) → (Labels.label l).toBitVec.toNat < 2 ^ 32
   guestLt : T.guestBytes.length < 2 ^ 63
   inputLt : (reg m .rcx).toNat < 2 ^ 63
+  inputMax : (reg m .rcx).toNat ≤ maxInputBytes
   outLt : capOf m < 2 ^ 63
   reg : Alloc.RegInv m.dmem
   stackLo : 4096 ≤ (stackWin S m).toNat
@@ -287,8 +294,8 @@ X86.Code.F.Leanvm_fv_prove.offset` under `Host.prog = X86.Code.prog`, for the ta
 (`X86Open`, assumed: no contract of `leanvm_fv_prove` is proved on the x86 side yet), the node model's agreement with
 `formal/`'s aggregation (`NodeRel`, open) and the model's `count` being the image's `g_pow` (`CountOk`). The pool is
 the program's own code (`stable_parallel::dispatch`, ingested), its single-thread path proved, not assumed. `NodeRel`
-and a model faithful to the binary agree only if no decoded child root's DA digest is zeros (`X86Bridge.Wit.daPick_of`'s
-`hnz`, a Keccak-256 non-preimage fact no theorem proves or the end theorems state). -/
+and a model faithful to the binary agree only where `formal/`'s `daPick` and the binary's `da_pick` do, which the
+bridge's end theorem (`X86Bridge.EndSpec.fvEndStatementP`) takes as its hypothesis `X86Bridge.Wit.NoZeroDa`. -/
 def EndStatement (T : Target) (entry : Int64) : Prop :=
   Assumptions → Spec entry (PreS T stackBytes) (Post T stackBytes)
 
