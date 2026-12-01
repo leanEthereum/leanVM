@@ -11,7 +11,7 @@ public import LeanVM.Guest.CoreMode.HeapCSound
 public import LeanVM.Guest.CoreMode.WalkS
 public import LeanVM.Core.Memory.ModedCompose
 public import LeanVM.Core.Memory.Retemp
-public import LeanVM.Compiler.StoresNamed
+public import LeanVM.Guest.CoreMode.Fam.Named
 
 /-!
 # Modedness from the heap certificates
@@ -19,7 +19,7 @@ public import LeanVM.Compiler.StoresNamed
 Each function `f` has a heap certificate `hc f` (`HCert`), its heap check (`HeapCSpec`, decided by the lean heap
 items or `heapOkC`) at the program's heap signatures (each function's own: a caller's view of a callee is the
 callee's signature), with no frame run cell guaranteed (`fas = []`) and no word at a cell (`ders = []`), no ghost
-value named (`noGhost`), its loads not named reads storing named values (`Compiler.storesNamedB`), its heap
+value named (`noGhost`), its loads not named reads storing named values (`Res.storeChk`'s pass), its heap
 hints' destinations within their counts (`hintsLenB`): `CertOk`.
 
 The heap specification of the certificates (`certSpec`): a node needs its signature's
@@ -127,14 +127,16 @@ def sigL (cs : List (FnId × HSig)) (g : FnId) : HSig := (cs.find? (·.1 == g)).
 /-- `g` is the callee of a call, a conditional call or a dispatch of the body, nested ones included. -/
 def CalledIn (g : FnId) (body : List Stmt) : Prop := ∃ t ∈ stmtsOf body, ∃ a r, Bridge.CallS g a r t
 
+/-- A statement's callees each have an entry in `cs`. -/
+def callIn (cs : List (FnId × HSig)) : Stmt → Bool
+  | .call g _ _ => cs.any (·.1 == g)
+  | .callIf _ g _ => cs.any (·.1 == g)
+  | .dispatch _ fs _ _ => fs.all fun g ↦ cs.any (·.1 == g)
+  | _ => true
+
 /-- Every callee of a call, a conditional call or a dispatch of the body (nested ones included) has
 an entry in `cs`. -/
-def calledInB (cs : List (FnId × HSig)) (body : List Stmt) : Bool :=
-  (stmtsOf body).all fun s ↦ match s with
-    | .call g _ _ => cs.any (·.1 == g)
-    | .callIf _ g _ => cs.any (·.1 == g)
-    | .dispatch _ fs _ _ => fs.all fun g ↦ cs.any (·.1 == g)
-    | _ => true
+def calledInB (cs : List (FnId × HSig)) (body : List Stmt) : Bool := (stmtsOf body).all (callIn cs)
 
 theorem sigL_of_any {hc : FnId → HCert} {cs : List (FnId × HSig)} (hL : ∀ p ∈ cs, (hc p.1).sig = p.2)
     {g : FnId} (h : cs.any (·.1 == g) = true) : sigL cs g = (hc g).sig := by
@@ -176,7 +178,8 @@ structure CertOk (pows : PowTree) (hc : FnId → HCert) (cs : List (FnId × HSig
   /-- Every callee has an entry. -/
   called : calledInB cs fn.body = true
   powsOk : pows.Ok
-  stores : Compiler.storesNamedB (fun d p off ↦ ((hc f).readWit d p off).isSome) fn = true
+  /-- Its loads not designated reads store named values, by runs of its body. -/
+  stores : ∃ runs, Res.namedC (Res.storeChk fun d p off ↦ ((hc f).readWit d p off).isSome) [] fn runs = true
   hints : hintsLenB fn = true
   fasIn : fasInRunB (hc f) fn = true
   ders : (hc f).ders = []
@@ -411,7 +414,8 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc (c
     intro pre d p off rest hes hn
     have hsome : ((hc f).readWit d p off).isSome = true := by
       by_contra h0
-      exact hn (Compiler.storesNamedB_sound hC.stores hw pre d p off rest hes (by simpa using h0))
+      obtain ⟨runs, hst⟩ := hC.stores
+      exact hn (Res.stores_sound hst (by simp) hw hh pre d p off rest hes (by simpa using h0))
     have hr := hreads' pre _ rest hes
     simp only [ReqOk] at hr
     have := hconv pre _ ⟨_, hes⟩ (hr _ (by simp only [Reads]; exact ⟨hsome, rfl⟩))
