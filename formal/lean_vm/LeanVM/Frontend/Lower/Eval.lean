@@ -43,9 +43,6 @@ def Known.ofInt (n : Nat) : Known := { int := some n, field := some (W.ofNat n) 
 /-- The constant `g^exp`: its field element and its address. -/
 def Known.ofGpow (exp : Nat) : Known := { field := some (gPow exp), addr := some { base := none, exp } }
 
-/-- `checked_pow` in `u128`. -/
-def checkedPowU128 (b e : Nat) : Option Nat := checkedPow128 b e
-
 /-- The `k ≤ FOLD_MAX` with `g^k = c`, by its low limb, built once. -/
 def smallGpowTable : Std.HashMap UInt64 Nat := Id.run do
   let mut m : Std.HashMap UInt64 Nat := {}
@@ -130,7 +127,7 @@ partial def eval (e : Expr) : M Known := do
       let base ← eval b
       let exp := (← eval x).int.bind fun n => if n < u32Bound then some n else none
       return {
-        int := do let n ← base.int; let k ← exp; checkedPowU128 n k
+        int := do let n ← base.int; let k ← exp; checkedPow128 n k
         field := do let f ← base.field; let k ← exp; some (fieldPow f k) }
   | .index .. =>
       match ← constArrayElem tryConstIndex e with

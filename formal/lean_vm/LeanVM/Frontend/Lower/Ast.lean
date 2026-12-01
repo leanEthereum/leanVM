@@ -14,9 +14,6 @@ namespace LeanVM.Frontend.Source
 
 @[expose] public section
 
-/-- A string as Rust's `Debug` writes it (`Str.debug`, the parser's). -/
-def debugStr (s : String) : String := LeanVM.Frontend.Str.debug s
-
 /-- The physical shapes of a function's parameters (`Func::param_shapes`). -/
 def Func.paramShapes (f : Func) : List Shape := f.params.map (·.shape)
 

@@ -30,7 +30,7 @@ def run (file : String) (replacements : List (String × String)) (out : Option S
     | none => IO.print text
   let source ← readSource file
   match parse file source replacements with
-  | .error e => write s!"PARSE: {e}\n"; return 2
+  | .error e => write s!"PARSE: {if e.line == 0 then e.msg else s!"line {e.line}: {e.msg}"}\n"; return 2
   | .ok program =>
       let start ← IO.monoMsNow
       match compile program with

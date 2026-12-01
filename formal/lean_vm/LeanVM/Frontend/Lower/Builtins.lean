@@ -198,7 +198,7 @@ def keccakLen (kwargs : List (String × Expr)) (n : Nat) : M Nat := do
   return len
 
 /-- Rust's `{:?}` of a list of strings. -/
-def debugStrs (xs : List String) : String := "[" ++ ", ".intercalate (xs.map debugStr) ++ "]"
+def debugStrs (xs : List String) : String := "[" ++ ", ".intercalate (xs.map Str.debug) ++ "]"
 
 /-- The keywords after the positional arguments, checked against `allowed` (`keccak_kwargs`). -/
 def keccakKwargs (args : List Expr) (f : String) (positional allowed : List String) :
