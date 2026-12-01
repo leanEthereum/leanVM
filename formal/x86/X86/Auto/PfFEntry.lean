@@ -78,7 +78,8 @@ theorem sepE (hp : PreV hs m) :
   refine hc.sub (I := [1, 2, 3, 5, 6, 7, 8, 9])
     (J := [0, 4] ++ (List.range (hintsCells m.dmem (hOf m) hs).length).map (L10 m).length.add ++
       (List.range (ro m).length).map (L10 m ++ hintsCells m.dmem (hOf m) hs).length.add) (by decide) ?_ ?_ ?_
-  · refine .cons ⟨_, rfl, wi_refl _⟩ (.cons ⟨_, rfl, wi_refl _⟩ (.cons ⟨_, rfl, wi_refl _⟩ (.cons ⟨_, rfl, wi_refl _⟩
+  · refine .cons ⟨_, rfl, wi_refl _⟩ (.cons ⟨_, rfl, wi_refl _⟩ (.cons ⟨_, rfl, wi_refl _⟩
+      (.cons ⟨_, rfl, wi_refl _⟩
       (.cons ⟨_, rfl, wi_refl _⟩ (.cons ⟨_, rfl, wi_refl _⟩ (.cons ⟨_, rfl, wi_refl _⟩
       (.cons ⟨_, rfl, wi_refl _⟩ .nil)))))))
   · refine All2.append (All2.append (.cons ⟨_, rfl, wi_refl _⟩ (.cons ⟨_, rfl, wi_refl _⟩ .nil))
@@ -137,7 +138,8 @@ theorem frame_wi (hp : PreV hs m) : Wi (rspOf m - BitVec.ofNat 64 232, 240) (W F
 
 /-- Each entry region and heap range inside an owned cell other than the hints' header. -/
 theorem entry_sub (hp : PreV hs m) :
-    ∀ c ∈ entryCells m 232 [(4, 16), (5, 16), (9, 24)] ++ heapE m, ∃ i c', (own m)[i]? = some c' ∧ i ≠ 3 ∧ Wi c c' := by
+    ∀ c ∈ entryCells m 232 [(4, 16), (5, 16), (9, 24)] ++ heapE m,
+      ∃ i c', (own m)[i]? = some c' ∧ i ≠ 3 ∧ Wi c c' := by
   intro c hc
   rw [entryCells_eq] at hc
   simp only [heapE, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hc

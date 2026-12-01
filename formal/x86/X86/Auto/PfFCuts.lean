@@ -38,7 +38,7 @@ def bitC : SBool :=
 /-- The children's words kept in callee-saved registers across `malloc` (R13, R12, RBP, R15). -/
 def bornC : List (Nat × Sym) :=
   [(28, .ite bitC (.load 1 0 8) (.load 4 0 8)), (29, .ite bitC (.load 1 8 8) (.load 4 8 8)),
-    (30, .ite bitC (.load 4 0 8) (.load 1 0 8)), (31, .ite bitC (.load 4 8 8) (.load 1 8 8))]
+    (30, .ite bitC (.load 4 0 8) (.load 1 0 8)), (31, .ite bitC (.load 4 8 8) (.load 1 8 8)), (34, .var 19)]
 
 def named : List (Nat × Sym) := [(21, .load 3 0 8), (22, .load 3 8 8), (23, .load 3 16 8)]
 
@@ -59,16 +59,17 @@ def sk : Skel where
   dirty := [(1, 0, 16)]
   align := 4
   locs := [(0, [(.rbx, .bin .add .W64 (.var 18) (.lit 1)), (.rcx, .var 19),
-    (.r14, .bin .sub .W64 (.lit 9) (.var 18))], [])]
+    (.r14, .var 32)], [])]
   unlocs := [(0, [.rax, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r13])]
-  cuts := [.head 0 none [(18, .lit 0)] [(19, 16, 0), (22, 8, 2), (23, 8, 3)] [pathX],
+  cuts := [.head 0 none [(18, .lit 0), (32, .lit 9)] [(19, 16, 0), (22, 8, 2), (23, 8, 3)] [pathX],
     .callRet (callAt code locFiles locs "malloc") [(.rax, 26)] (some (heapN ++ [(.var 26, .lit 32)])) bornC,
     .carve 2 27 (.var 26) 32 4,
-    .callRet (callAt code locFiles locs X86.Code.F.Push_e369d0fd.sym) [],
-    .stop 64, .carve 5 24 (.var 23) 8 3, .stop 67, .carve 7 25 (.var 22) 8 2,
+    .callRet (callAt code locFiles locs X86.Code.F.Push_e369d0fd.sym) [], .heapDrop 4,
+    .stop 64, .carve 6 24 (.var 23) 8 3,
+    .stop 67 none [(35, .bin .shl .W64 (.load 4 0 8) (.var 32))], .carve 8 25 (.var 22) 8 2,
     .callRet (callAt code locFiles locs X86.Code.F.Hash_th_f887c0e6.sym) []]
 
-auto_cuts [cH, cM, cB, cP, cR, cC, cR2, cI, cT] := sk
+auto_cuts [cH, cM, cB, cP, cD, cR, cC, cR2, cI, cT] := sk
 
 end
 

@@ -3,6 +3,7 @@ module
 public import X86.Auto.HintsPushV
 public import X86.Auto.ThSV
 public import X86.Pilot.NewCall0XPacked
+public import X86.Pilot.NewCall0SBytes
 
 /-!
 # `keccak256::path_fold` of leanSPHINCS's `fors_recover` with the hint pusher: the contract
@@ -31,14 +32,10 @@ open X86.Pilot.MallocKit (W)
 /-- The stream's name, `sp_fors_nodes`. -/
 def spNodes : List UInt8 := [115, 112, 95, 102, 111, 114, 115, 95, 110, 111, 100, 101, 115]
 
-/-- `x`'s `n` big-endian bytes. -/
-def be (n x : Nat) : List UInt8 := (leBytesOf n (BitVec.ofNat 64 x)).reverse
-
 /-- `fors_node_adrs(idx, c, z, j)`: layer 0, tree `idx >> 8`, type `FORS_TREE` (3), key pair `idx & 255`, height
 `z`, index `(c << (10 - z)) + j` as a `u32`. -/
 def adrsF (idx c z j : Nat) : List UInt8 :=
-  List.replicate 8 0 ++ be 8 (idx / 256) ++ be 4 3 ++ be 4 (idx % 256) ++ be 4 z ++
-    be 4 ((c * 2 ^ (10 - z) + j) % 2 ^ 32)
+  X86.Pilot.NewCall0SModel.adrs 0 (idx / 256) 3 (idx % 256) z (c * 2 ^ (10 - z) + j)
 
 /-- `fors_node`: `th(pk_seed, fors_node_adrs(idx, c, z, j), l | r)`. -/
 def nodeF (pk : List UInt8) (idx c z j : Nat) (p : Dg × Dg) : Dg := thS pk (adrsF idx c z j) (dgB p.1 ++ dgB p.2)
@@ -74,7 +71,8 @@ theorem fit_hintsF {hs : List Strm} (h : NewCall0XPacked.Fit 10 hs) (pk : List U
 /-- `Hints::push`'s bounds at turn `z < 10`. -/
 theorem push_fit {hs : List Strm} (h : NewCall0XPacked.Fit 10 hs) (pk : List UInt8) (idx c s : Nat)
     (sib : Nat → Dg) (leaf : Dg) {z : Nat} (hz : z < 10) :
-    (hintsF hs pk idx c s sib leaf z).length < 2 ^ 32 ∧ ∀ t ∈ hintsF hs pk idx c s sib leaf z, t.2.length < 2 ^ 32 :=
+    (hintsF hs pk idx c s sib leaf z).length < 2 ^ 32 ∧
+      ∀ t ∈ hintsF hs pk idx c s sib leaf z, t.2.length < 2 ^ 32 :=
   let f := fit_hintsF h pk idx c s sib leaf z (by omega)
   ⟨by have := f.1; omega, fun t ht => by have := f.2 t ht; omega⟩
 
@@ -118,7 +116,8 @@ def hintsOf (hs : List Strm) (m : MachineData) : List Strm :=
   hintsF hs (pkB m) (idxOf m) (cOf m) (sOf m) (sibOf m) (leafOf m) 10
 
 /-- **The precondition**: the hints at R8 hold `hs`, as views over the cells; the stack and ABI; the name's bytes
-and the round constants; the seed's end an address; the streams far from overflow. -/
+and the round constants; the name's address below `2 ^ 32` (`movl $label`); the seed's end an address; the
+streams far from overflow. -/
 structure PreV (hs : List Strm) (m : MachineData) : Prop where
   hv : HintsV m.dmem (own m) (ro m) (hOf m) hs
   sp : stack + FR ≤ (rspOf m).toNat
@@ -127,6 +126,7 @@ structure PreV (hs : List Strm) (m : MachineData) : Prop where
   nm : bytesOf m.dmem nmA 13 = spNodes
   rcAt : BytesAt m.dmem (tbl rcL) rcBytes
   pkLt : (pkP m).toNat + 16 < 2 ^ 64
+  nmLt : nmA.toNat < 2 ^ 32
   fit : NewCall0XPacked.Fit 10 hs
 
 /-- **The postcondition**: the output is the root; the hints hold the ten entries pushed, moved as `HintsEff` says
