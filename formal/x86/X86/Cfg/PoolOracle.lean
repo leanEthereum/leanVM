@@ -4,27 +4,12 @@ public import X86.Cfg.TsoOracle
 public import X86.Cfg.TsoRed3Fix
 
 /-!
-# The pool's external functions as an oracle
+# The pool's external functions as an oracle: lemmas
 
-`stable_parallel`'s pool (commit 3d9e9a750d) reaches the operating system through five functions: libc's `syscall`
-for the futex calls (`syscall(202, word, 0x80, expected, NULL)`, wait; `syscall(202, word, 0x81, INT_MAX)`, wake
-every waiter) and `pthread_attr_init`, `pthread_attr_setstacksize`, `pthread_create`, `pthread_attr_destroy`.
-`poolOracle` is their semantics on the machine of `ConcState`, each call one atomic step:
-
-* **futex wait**: the word at RSI (4 bytes, mapped) is compared with ECX; if equal the caller blocks
-  (`futexWait`), its return already taken (RAX 0), else it returns at once (RAX `-1`). A blocked thread runs again
-  only when a wake on its word wakes it: no spurious wake-up, no signal (the assumption that lets every schedule
-  terminate, `pool-proof-plan.md`).
-* **futex wake** with `INT_MAX`: every thread blocked on the word runs again; the caller returns.
-* **the attr calls**: write only the 56-byte `pthread_attr_t` at RDI and return 0 (`setstacksize` for a size of at
-  least `PTHREAD_STACK_MIN`).
-* **`pthread_create(id, attr, start, arg)`**: a new thread at an index with no thread: pc `start`, RDI `arg`, DF
-  clear, RSP ABI-aligned and 8 below the top of a fresh stack of `stk` bytes (the usable part of the 2 MiB stack the
-  pool asks for, a parameter), a fresh TLS block holding the TLS image `img` just below its `%fs`; the 8-byte id
-  written at RDI; returns 0. It never fails (a failure would reach the pool's `assert!`, a fault: `ConcState` has
-  no Abort).
-* Any other request has no outcome (a fault). Each call may also write the caller's `scratch` bytes (libc's
-  per-thread state: `errno`).
+`poolOracle` (`EndConc`, trusted) is the semantics of the pool's five external functions (libc's `syscall` for the
+futex calls, `pthread_attr_init`, `pthread_attr_setstacksize`, `pthread_create`, `pthread_attr_destroy`) on the machine
+of `ConcState`, each call one atomic step; `EndConc`'s module doc describes it (spurious futex wake-ups within each
+thread's budget, `pthread_create` failing into Abort).
 
 **Proved**: every call changes no other running thread (`keepsRunning_poolOracle`, the hypothesis of
 `tsoReduction3`), also with the allocator (`keepsRunning_allocOracle`, `KeepsRunning.join`); every call writes only
@@ -37,118 +22,6 @@ namespace X86.Conc
 open Std
 
 @[expose] public section
-
-/-- The pool's external functions. -/
-inductive PoolFn where
-  | syscall
-  | attrInit
-  | attrSetStack
-  | attrDestroy
-  | create
-
-/-- `SYS_futex`. -/
-def sysFutex : BitVec 64 := 202
-/-- `FUTEX_WAIT | FUTEX_PRIVATE_FLAG`. -/
-def futexWaitOp : BitVec 64 := 0x80
-/-- `FUTEX_WAKE | FUTEX_PRIVATE_FLAG`. -/
-def futexWakeOp : BitVec 64 := 0x81
-/-- `INT_MAX`: wake every waiter. -/
-def wakeAll : BitVec 64 := 0x7fffffff
-/-- `sizeof(pthread_attr_t)`. -/
-def attrSize : Nat := 56
-/-- `PTHREAD_STACK_MIN`. -/
-def stackMin : Nat := 16384
-
-/-- The futex word at `a`, unsigned, if its 4 bytes are data memory. -/
-def futexWord (m : DataMem) (a : BitVec 64) : Option Int := Mem.loadInt m a 4
-
-/-- The value a futex wait expects: ECX. -/
-def futexVal (t : Thread) : Int := ((reg t.cpu .rcx).toNat % 2 ^ 32 : Nat)
-
-/-- A wake on `a`: a thread blocked on `a` runs again. -/
-def wakeStatus (a : BitVec 64) : Status → Status
-  | .futexWait b => if b = a then .run else .futexWait b
-  | s => s
-
-/-- Every thread blocked on `a` runs again. -/
-def wakeThreads (a : BitVec 64) (ts : Nat → Option Thread) : Nat → Option Thread :=
-  fun j ↦ (ts j).map fun u ↦ { u with status := wakeStatus a u.status }
-
-/-- **A call's footprint**: the caller's scratch bytes, and the attr or the id slot at RDI. -/
-def poolFp (scratch : Thread → BitVec 64 → Prop) (f : PoolFn) (t : Thread) (p : BitVec 64) : Prop :=
-  scratch t p ∨ match f with
-    | .attrInit | .attrSetStack | .attrDestroy => InRange (reg t.cpu .rdi) attrSize p
-    | .create => InRange (reg t.cpu .rdi) 8 p
-    | .syscall => False
-
-/-- The caller `t` after its call returned from `σ` (its return address read there), in run state `st`: pc at the
-return address, `%fs` kept, RSP 8 above, callee-saved registers and DF kept. -/
-def RetThread (σ : CState) (t t' : Thread) (st : Status) : Prop :=
-  t'.pc = retOf (tdata t σ.mem) ∧ t'.fs = t.fs ∧ t'.status = st ∧ rspOf t'.cpu = rspOf t.cpu + 8#64 ∧
-    (∀ r, calleeSaved r = true → t'.cpu.regs.get64 r = t.cpu.regs.get64 r) ∧ t'.cpu.df = t.cpu.df
-
-/-- The memory after a call that writes only `fp` (keeping its bytes data memory) and makes no byte data memory. -/
-def WritesIn (fp : BitVec 64 → Prop) (σ σ' : CState) : Prop :=
-  σ'.live = σ.live ∧ (∀ p, ¬ fp p → σ'.mem[p]? = σ.mem[p]?) ∧
-    ∀ p, fp p → ((σ'.mem[p]?).isSome ↔ (σ.mem[p]?).isSome)
-
-/-- **A new thread** `u` made by `pthread_create` from the caller `t` in `σ` to `σ'`: at `start` (RDX) with `arg`
-(RCX), DF clear, running, a fresh stack of `stk` bytes below its RSP plus the return address, a fresh TLS block
-holding `img` just below its `%fs`, the two apart. -/
-structure NewThread (stk : Nat) (img : List UInt8) (σ σ' : CState) (t u : Thread) : Prop where
-  pc : u.pc = Int64.ofBitVec (reg t.cpu .rdx)
-  arg : reg u.cpu .rdi = reg t.cpu .rcx
-  run : u.status = .run
-  df : u.cpu.df = false
-  align : (rspOf u.cpu).toNat % 16 = 8
-  stackNw : stk ≤ (rspOf u.cpu).toNat ∧ (rspOf u.cpu).toNat + 8 ≤ 2 ^ 64
-  tlsNw : img.length ≤ u.fs.toNat
-  apart : Apart (rspOf u.cpu - BitVec.ofNat 64 stk) (stk + 8) (u.fs - BitVec.ofNat 64 img.length) img.length
-  stack : ∀ p, InRange (rspOf u.cpu - BitVec.ofNat 64 stk) (stk + 8) p →
-    σ.mem[p]? = none ∧ (σ'.mem[p]?).isSome
-  tlsFresh : ∀ p, InRange (u.fs - BitVec.ofNat 64 img.length) img.length p → σ.mem[p]? = none
-  tls : BytesAt σ'.mem (u.fs - BitVec.ofNat 64 img.length) img
-
-/-- The new thread's bytes. -/
-def newBytes (stk : Nat) (img : List UInt8) (u : Thread) (p : BitVec 64) : Prop :=
-  InRange (rspOf u.cpu - BitVec.ofNat 64 stk) (stk + 8) p ∨ InRange (u.fs - BitVec.ofNat 64 img.length) img.length p
-
-/-- **What thread `i`, which is `t`, does by calling `f`** from `σ` to `σ'`. -/
-def PoolEffect (stk : Nat) (img : List UInt8) (scratch : Thread → BitVec 64 → Prop) (f : PoolFn) (i : Nat)
-    (σ : CState) (t : Thread) (σ' : CState) : Prop :=
-  match f with
-  | .syscall =>
-    reg t.cpu .rdi = sysFutex ∧ WritesIn (scratch t) σ σ' ∧
-    ((reg t.cpu .rdx = futexWaitOp ∧ reg t.cpu .r8 = 0 ∧ ∃ v, futexWord σ.mem (reg t.cpu .rsi) = some v ∧
-        ∃ t', σ'.threads = setThread σ.threads i t' ∧
-          (v = futexVal t → RetThread σ t t' (.futexWait (reg t.cpu .rsi)) ∧ reg t'.cpu .rax = 0) ∧
-          (v ≠ futexVal t → RetThread σ t t' .run ∧ reg t'.cpu .rax = -1#64)) ∨
-      (reg t.cpu .rdx = futexWakeOp ∧ reg t.cpu .rcx = wakeAll ∧
-        ∃ t', σ'.threads = setThread (wakeThreads (reg t.cpu .rsi) σ.threads) i t' ∧ RetThread σ t t' .run))
-  | .attrInit | .attrDestroy =>
-    Mapped σ.mem (reg t.cpu .rdi) attrSize ∧ WritesIn (poolFp scratch f t) σ σ' ∧
-      ∃ t', σ'.threads = setThread σ.threads i t' ∧ RetThread σ t t' .run ∧ reg t'.cpu .rax = 0
-  | .attrSetStack =>
-    stackMin ≤ (reg t.cpu .rsi).toNat ∧ Mapped σ.mem (reg t.cpu .rdi) attrSize ∧
-      WritesIn (poolFp scratch f t) σ σ' ∧
-      ∃ t', σ'.threads = setThread σ.threads i t' ∧ RetThread σ t t' .run ∧ reg t'.cpu .rax = 0
-  | .create =>
-    Mapped σ.mem (reg t.cpu .rdi) 8 ∧ σ'.live = σ.live ∧
-      ∃ k t' u, k ≠ i ∧ σ.threads k = none ∧ σ'.threads = setThread (setThread σ.threads i t') k u ∧
-        RetThread σ t t' .run ∧ reg t'.cpu .rax = 0 ∧ NewThread stk img σ σ' t u ∧
-        (∀ p, poolFp scratch f t p → ((σ'.mem[p]?).isSome ↔ (σ.mem[p]?).isSome)) ∧
-        ∀ p, ¬ poolFp scratch f t p → ¬ newBytes stk img u p → σ'.mem[p]? = σ.mem[p]?
-
-/-- **The pool's oracle**: `ext a` names the function at `a`. -/
-def poolOracle (stk : Nat) (img : List UInt8) (scratch : Thread → BitVec 64 → Prop) (ext : Int64 → Option PoolFn) :
-    Oracle where
-  isExt a := (ext a).isSome
-  call a i σ σ' := ∃ f t, ext a = some f ∧ σ.threads i = some t ∧ PoolEffect stk img scratch f i σ t σ'
-
-/-- Two oracles over disjoint names: the first's functions, then the second's. -/
-def Oracle.join (O1 O2 : Oracle) : Oracle where
-  isExt a := O1.isExt a ∨ O2.isExt a
-  call a i σ σ' := (O1.isExt a → O1.call a i σ σ') ∧ (¬ O1.isExt a → O2.call a i σ σ')
 
 /-! ## Other running threads are kept -/
 
@@ -176,9 +49,11 @@ theorem keepsRunning_poolOracle (stk : Nat) (img : List UInt8) (scratch : Thread
     obtain ⟨-, -, -, t', hth, -⟩ := he
     rw [hth, setThread_ne hk, hu]
   | create =>
-    obtain ⟨-, -, k', t', u', hk', hnone, hth, -⟩ := he
-    have : k ≠ k' := fun h ↦ by subst h; rw [hu] at hnone; cases hnone
-    rw [hth, setThread_ne this, setThread_ne hk, hu]
+    obtain ⟨-, ⟨-, k', t', u', hk', hnone, hth, -⟩ | rfl⟩ := he
+    · have : k ≠ k' := fun h ↦ by subst h; rw [hu] at hnone; cases hnone
+      rw [hth, setThread_ne this, setThread_ne hk, hu]
+    · show setThread σ.threads i _ k = _
+      rw [setThread_ne hk, hu]
 
 /-- **The allocator's calls leave every other thread as it was.** -/
 theorem keepsRunning_allocOracle (stack : Nat) (ext : Int64 → Option AllocFn) :
@@ -216,13 +91,14 @@ theorem poolOracle_frame {stk : Nat} {img : List UInt8} {scratch : Thread → Bi
     obtain ⟨-, -, ⟨hl, hw, -⟩, -⟩ := he
     exact ⟨hl, fun p _ hp ↦ hw p hp⟩
   | create =>
-    obtain ⟨-, hl, k, t', u, -, -, -, -, -, hnew, -, hw⟩ := he
-    refine ⟨hl, fun p hm hp ↦ hw p hp fun hn ↦ ?_⟩
-    rcases hn with hn | hn
-    · rw [(hnew.stack p hn).1] at hm
-      cases hm
-    · rw [hnew.tlsFresh p hn] at hm
-      cases hm
+    obtain ⟨-, ⟨hl, k, t', u, -, -, -, -, -, hnew, -, hw⟩ | rfl⟩ := he
+    · refine ⟨hl, fun p hm hp ↦ hw p hp fun hn ↦ ?_⟩
+      rcases hn with hn | hn
+      · rw [(hnew.stack p hn).1] at hm
+        cases hm
+      · rw [hnew.tlsFresh p hn] at hm
+        cases hm
+    · exact ⟨rfl, fun _ _ _ ↦ rfl⟩
 
 /-- **A call keeps every byte of data memory.** -/
 theorem poolOracle_kept {stk : Nat} {img : List UInt8} {scratch : Thread → BitVec 64 → Prop}
@@ -247,8 +123,9 @@ theorem poolOracle_kept {stk : Nat} {img : List UInt8} {scratch : Thread → Bit
       obtain ⟨-, -, ⟨-, -, hd⟩, -⟩ := he
       exact (hd p hfp).2 hp'
     | create =>
-      obtain ⟨-, -, k, t', u, -, -, -, -, -, -, hd, -⟩ := he
-      exact (hd p hfp).2 hp'
+      obtain ⟨-, ⟨-, k, t', u, -, -, -, -, -, -, hd, -⟩ | rfl⟩ := he
+      · exact (hd p hfp).2 hp'
+      · exact hp'
   · rw [hfr p hp' hfp]
     exact hp'
 

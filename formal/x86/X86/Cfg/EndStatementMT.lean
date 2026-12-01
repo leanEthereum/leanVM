@@ -1,103 +1,110 @@
 module
 
 public import X86.Cfg.EndStatement
-public import X86.Cfg.SpecWX
-public import X86.Pilot.DispatchAlloc
+public import X86.Cfg.EndConc
+public import X86.Cfg.TsoState
 
 /-!
-# The end statement over the multithreaded binary (proposal)
+# The end statement over the multithreaded binary
 
-`X86.End.EndStatement` with a pool assumption added: `PoolContractMT` states `stable_parallel::dispatch` on any
-number of threads, where `EndStatement` (a thread count of at most 1) assumes nothing of it, its code's inline path
-being proved. Nothing else changes: the target, the arguments, the precondition, the postcondition and the other
-assumptions are `EndStatement`'s. Since `dispatch` is the program's code, `PoolContractMT` as a `Spec` on the
-single-thread machine is false of it (several threads reach `pthread_create`, which has no contract there): this
-statement is to be restated over the concurrent machine (`X86.Cfg.ConcState`).
+What the proofs about `fv_entry` are to conclude for every thread count: `X86.End.EndStatement`'s target, arguments,
+result and allocator, run on the x86-TSO machine (`TsoState`: threads with store buffers over one memory, the
+scheduler and the flushes adversarial) with the C library and the kernel as the oracle `endOracle` (`EndConc`). Its
+trusted text is this file, `EndStatement`'s, `ConcState`, `TsoState` and `EndConc`.
 
-**What `dispatch(n_tasks, call, data)` does on `threads` threads.** With `threads <= 1` or `n_tasks <= 1` it runs
-`call(data, 0, n_tasks)` inline (none with no task). Otherwise the dispatcher publishes the job to the pool's workers
-(spawned on the first such dispatch, each on a 2 MiB stack) and all of them, the dispatcher as worker 0, claim ranges
-`start..min(start + batch, n_tasks)` from one counter by `fetch_add` and run `call(data, start, end)` on each; the
-claims tile `0..n_tasks`, each range run once. The dispatcher returns when every worker is done (the `running`
-counter's Acquire load makes their stores visible). Between dispatches the workers wait on a futex word and touch only
-the pool's bytes (`POOL`, their stacks and thread-local storage), none of them data memory of the model.
+**The statement** (`EndStatementMT`). From every machine whose only thread, thread 0, is at `leanvm_fv_prove`'s entry
+with no buffered store, whose registers over the memory (`tdata`) satisfy `EndStatement`'s precondition (`Pre`, any
+thread count below `2^62`, as `main` sets it), whose allocator registry is the one the allocator model encodes, and
+whose `errno` bytes are apart from everything the program uses (`ErrnoApart`), under every schedule and every order of
+flushes, the machine reaches a state where a thread has aborted (an allocation request or a thread's creation failed:
+the binary's abort ends the process), or thread 0 has returned (pc at the return address, RSP 8 above) and its view of
+memory (memory with its own store buffer applied) satisfies `PostMT`: `EndStatement`'s result, the callee-saved
+registers and DF kept, every byte of data memory unchanged outside the output buffer, the stack window, the registry,
+the pool's state (`POOL`, which a multithreaded dispatch writes) and thread 0's `errno`.
 
-**The contract** (`PoolContractMT D`), for every task family a caller describes at `dispatch`'s entry
-(`DispatchKit.Family`: each task's stack, the inputs, range `s..e`'s outputs, its result): if `DispatchKit.Pre` holds
-(the `D + S` bytes of stack, the outputs within the whole range's, apart from the inputs and pairwise), a task's stack
-fits a worker beside the pool's frames (`F.S ≤ D`), and each range's task meets its contract **with every step's
-writes confined** to its outputs and its stack (`TasksW`, by `SpecW`) from every entry where only the footprint's bytes
-are fixed (`TaskIn`), then `dispatch` returns with `DispatchKit.Post`: the join over some tiling of one run per range,
-nothing else written outside the outputs and its window, `Saved`. For a family whose tasks allocate the same holds
-with `DispatchAlloc`'s `APre`, `TasksWA` (`SpecWX` over the registry, writes confined to `TaskWA`) and `APost` (the
-join with each range's fresh blocks, pairwise apart, and the registry's entries).
+**Its parameters**, any values meeting `ConcEnv`: a new thread's usable stack `stk` (at least `poolStackBytes`; glibc
+gives the pool's threads 2 MiB, less the guard page and the thread's descriptor and TLS), the static TLS image `img` a
+new thread's block holds (`IN_TASK`'s byte inside it), and `errno`'s place in a thread's TLS block (`errno fs`: bytes
+below the `%fs` base `fs`, not `IN_TASK`'s). Each thread's budget of spurious futex wake-ups is any (thread 0's by the
+quantifier over its state, a new thread's by the oracle): the statement covers every run in which each thread sees
+finitely many, the pool's wait loops re-checking their condition after each.
 
-**Why the contract should be the binary's** (argued, not proved). The hypotheses are what the reduction of the
-multithreaded run to one atomic step per range needs: from the entry where nothing but the footprint and the stack is
-data memory, a task that returns reads nothing else (a read outside traps), so its run commutes with the other ranges';
-its writes, confined at every step, are invisible to them (a temporary write to an input another range reads at the same
-time would be observable, which `Spec` alone does not exclude); disjoint outputs make the order of the ranges' effects
-irrelevant. `X86.Pilot.MTBridge.taskSpecs_of_tasksW` and `X86.Pilot.MTLiftS.taskSpecsS_of_tasksWS` derive the
-concurrency layer's task obligations from these hypotheses. The proved lifts (`X86.Conc.dispatchLift2`, `dispatchLiftD`,
-`dispatchLiftR`) are conditional on a pool obligation (`PoolCode2*`) for the pool's ingested code (`dispatch`, its
-drain, the worker loop), not proved yet; no theorem derives `PoolContractMT` from them. As a `Spec` on the single-thread
-machine, `PoolContractMT` asks of `dispatch`'s code what it does only on several threads, whose `pthread_create` is a
-trap there: its proof is to come from the multithreaded machine. Allocation is one atomic step of glibc's thread-safe
-allocator, its blocks fresh across threads (`DispatchAllocConc`). A failed spawn or a nested dispatch panics, which the
-binary turns into Abort.
+**The assumptions** (`AssumptionsMT`, hypotheses): `EndStatement.Assumptions` without `Alloc.Libc`, which the oracle
+replaces: the allocator model's stack within `allocStackBytes`, its blocks below `2^47` and above the null page, its
+registry nonempty and above the null page. The oracle's own terms are assumptions about glibc and Linux, stated in
+`EndConc`: atomic calls, the frame of each call, fresh stacks and TLS blocks for new threads, the futex semantics with
+spurious wake-ups.
 
-**Satisfiable?** No longer shown: `X86.Pilot.MTGate` gave `dispatch` an external contract, which a host of the
-program, where `dispatch` is code, cannot.
+**Satisfiable**: `X86.Pilot.MTGate.mt_hyps` builds, in a host of the program, the assumptions, the parameters and a
+machine meeting every hypothesis, for any input of at most `2^32` bytes and capacity up to `2^32`.
+
+**Not proved.** The statement is a `Prop`. Its proof is to compose the single-thread program theorems (on thread 0's
+view, the workers parked) with the pool's concurrent proof (`ConcLiftR.dispatchLiftR` at each `dispatch` call, its
+obligation for the ingested pool code) and the reduction from x86-TSO (`TsoRed3.tsoReduction3`), then carry the
+reduction's goal (a coupled SC replay through `GoalMT`) to `GoalMT` on the TSO state.
 -/
 
 namespace X86.EndMT
 
-open X86 X86.Pilot.DispatchKit X86.Pilot.DispatchAlloc
-open X86.End (dispatchLabel)
+open X86 X86.Conc X86.End X86.AllocModel
 
 @[expose] public section
 
 section
 
-variable [XHost]
+variable [Host] [AllocModel]
 
-/-- **Each range's task, every step's writes confined** (a family that does not allocate): from every range's entry,
-the task's return over the range, each step writing only the range's outputs and the task's stack below its return
-address. -/
-def TasksW (F : Family) (m : MachineData) : Prop :=
-  ∀ s e, s < e → e ≤ nOf m → SpecW (callOf m) (TaskIn F m s e) (TaskW F m s e) (TaskOut F m s e)
+/-- **The oracle's parameters**: a new thread's usable stack at least `poolStackBytes`; `IN_TASK`'s byte inside the TLS
+image, below the `%fs` base; `errno` inside a thread's TLS block, apart from `IN_TASK`'s byte. -/
+structure ConcEnv (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop) : Prop where
+  stk : poolStackBytes ≤ stk
+  inTask : -(img.length : Int) ≤ (Labels.tpoff inTaskLabel).toInt ∧ (Labels.tpoff inTaskLabel).toInt < 0
+  errnoTls : ∀ fs p, errno fs p → InRange (fs - BitVec.ofNat 64 img.length) img.length p ∧ img.length ≤ fs.toNat
+  errnoInTask : ∀ fs p, errno fs p → p ≠ fs + (Labels.tpoff inTaskLabel).toBitVec
 
-variable [AllocModel]
+/-- **Thread 0's `errno` bytes** at the entry `m` (machine `σ`): data memory, apart from the stack window, the
+registry, the three buffers, the image, the pool's statics and every live block. -/
+def ErrnoApart (T : Target) (errno : BitVec 64 → BitVec 64 → Prop) (σ : CState) (m : MachineData) : Prop :=
+  ∀ p, errno m.regs.fsBase.toBitVec p → (σ.mem[p]?).isSome ∧ ¬ InRange (stackWin stackBytes m) (stackBytes + 8) p ∧
+    ¬ InRange base size p ∧ ¬ InRange (outOf m) (capOf m) p ∧ ¬ InRange (reg m .rdi) T.guestBytes.length p ∧
+    ¬ InRange (reg m .rdx) (reg m .rcx).toNat p ∧ T.image.All (fun l ds _ => ¬ InRange (Labels.label l).toBitVec
+      (usizes ds) p) ∧ (∀ a k, (a, k) ∈ staticsOf m → ¬ InRange a k p) ∧ ∀ q n, σ.live q = some n → ¬ InRange q n p
 
-/-- **Each range's task, every step's writes confined** (a family that allocates): as `TasksW` over the machine's step
-with the allocator, each step writing only `TaskWA` (the outputs, the stack with the return address, the registry,
-bytes that were not data memory at the task's entry), the registry, and bytes that were not data memory before it. -/
-def TasksWA (F : Family) (m : MachineData) : Prop :=
-  ∀ s e, s < e → e ≤ nOf m →
-    SpecWX Alloc.Reg (callOf m) (TaskInA F m s e) (TaskWA F m s e) (TaskOutA F m s e)
+/-- **The precondition** on thread `t` of `σ` at the entry: `EndStatement`'s `Pre` on its registers over the memory,
+a thread count below `2^62`, the registry the one the allocator model encodes, thread 0's `errno` apart. -/
+structure PreMT (T : Target) (errno : BitVec 64 → BitVec 64 → Prop) (σ : CState) (t : Thread) : Prop where
+  pre : Pre T stackBytes (tdata t σ.mem)
+  threads : numThreads (tdata t σ.mem) < 2 ^ 62
+  live : ∀ q, AllocModel.live σ.mem q = σ.live q
+  errno : ErrnoApart T errno σ (tdata t σ.mem)
 
-/-- **The pool's contract on any number of threads** (`stable_parallel::dispatch` with `D` bytes of stack for its own
-frames): for every family whose tasks confine their writes at every step and fit a worker's stack, `dispatch` returns
-with the join over some tiling of `0..n_tasks`. -/
-def PoolContractMT (D : Nat) : Prop :=
-  (∀ F : Family, Spec (Labels.label dispatchLabel)
-    (fun m ↦ Pilot.DispatchKit.Pre D F m ∧ F.S ≤ D ∧ TasksW F m) (Pilot.DispatchKit.Post D F)) ∧
-    ∀ F : Family, Spec (Labels.label dispatchLabel) (fun m ↦ APre D F m ∧ F.S ≤ D ∧ TasksWA F m) (APost D F)
+/-- **The postcondition**, from the entry `m` to thread 0's view `m'` at its return: `EndStatement`'s result, the
+callee-saved registers and DF kept, every byte of data memory unchanged outside the output buffer, the stack window,
+the registry, `POOL` and thread 0's `errno`. -/
+def PostMT (T : Target) (errno : BitVec 64 → BitVec 64 → Prop) (m m' : MachineData) : Prop :=
+  Result T m m' ∧ Saved m m' ∧ KeptOutside m.dmem m'.dmem
+    (fun p ↦ Changes stackBytes m p ∨ InRange poolAddr 72 p ∨ errno m.regs.fsBase.toBitVec p)
 
-/-- **Everything the end statement assumes**, the pool on any number of threads: `X86.End.Assumptions` with
-`PoolContractMT`. -/
+/-- **The goal** from the entry `σ`, thread 0 `t`: a thread aborted, or thread 0 returned with `PostMT` on its view. -/
+def GoalMT (T : Target) (errno : BitVec 64 → BitVec 64 → Prop) (σ : CState) (t : Thread) (τ : TState) : Prop :=
+  Aborted τ.c ∨ ∃ t', τ.c.threads 0 = some t' ∧ t'.pc = retOf (tdata t σ.mem) ∧ rspOf t'.cpu = rspOf t.cpu + 8#64 ∧
+    PostMT T errno (tdata t σ.mem) (tdata t' (τ.view 0))
+
+/-- **What the multithreaded statement assumes**: `X86.End.Assumptions` without libc's single-thread contracts. -/
 structure AssumptionsMT : Prop where
-  libc : Alloc.Libc
-  allocStack : AllocModel.stack ≤ X86.End.allocStackBytes
+  allocStack : AllocModel.stack ≤ allocStackBytes
   liveLow : ∀ d p n, AllocModel.live d p = some n → p.toNat + n < 2 ^ 47
   liveHi : ∀ d p n, AllocModel.live d p = some n → 4096 ≤ p.toNat
   regSize : 0 < AllocModel.size
   baseLo : 4096 ≤ AllocModel.base.toNat
-  pool : PoolContractMT X86.End.poolStackBytes
 
-/-- **The end statement over the multithreaded binary**: `X86.End.EndStatement` under `AssumptionsMT`. -/
-def EndStatementMT (T : X86.End.Target) (entry : Int64) : Prop :=
-  AssumptionsMT → Spec entry (X86.End.Pre T X86.End.stackBytes) (X86.End.Post T X86.End.stackBytes)
+/-- **The end statement over the multithreaded binary**: under the assumptions, for every value of the oracle's
+parameters and every machine with thread 0 alone at `entry` meeting the precondition, every schedule of the x86-TSO
+machine with the binary's oracle reaches the goal. -/
+def EndStatementMT (T : Target) (entry : Int64) : Prop :=
+  AssumptionsMT → ∀ (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop), ConcEnv stk img errno →
+    ∀ (σ : CState) (t : Thread), Single σ t → t.pc = entry → PreMT T errno σ t →
+      TEventually (endOracle stk img errno AllocModel.stack) (GoalMT T errno σ t) σ.toT
 
 end
 

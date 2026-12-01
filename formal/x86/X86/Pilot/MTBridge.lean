@@ -1,17 +1,15 @@
 module
 
-public import X86.Cfg.EndStatementMT
+public import X86.Pilot.MTTasks
 
 /-!
-# From the multithreaded pool contract to `dispatch`'s contract per family
+# Tasks' confined contracts at a dispatch
 
-`X86.EndMT.PoolContractMT D` gives, for a family whose tasks' confined contracts the caller has, `dispatch`'s
-contract over that family: `dispatchOn_of_mt` (`DispatchKit.Pre` to `Post`) and `adispatchOn_of_mt` (`APre` to
-`APost`), the family-indexed `DispatchSpec` and `ADispatchSpec`; `dispatch_stepF` and `adispatch_stepF` apply them at a
-call as `dispatch_step` and `adispatch_step` do. `tasksW_of` and `tasksWA_of` build `TasksW` and `TasksWA` from a
-task's `SpecW` or `SpecWX` theorem, as `tasks_of` and `tasksA_of` build `Tasks` and `TasksA` from its `Spec`.
+`tasksW_of` and `tasksWA_of` build `TasksW` and `TasksWA` from a task's `SpecW` or `SpecWX` theorem, as `tasks_of` and
+`tasksA_of` build `Tasks` and `TasksA` from its `Spec`; `dispatch_stepF` and `adispatch_stepF` apply a contract of
+`dispatch` over one family at a call as `dispatch_step` and `adispatch_step` do.
 
-`taskSpecs_of_tasksW` links the contract to the concurrency layer: `TasksW` gives the layer's task obligation
+`taskSpecs_of_tasksW` links the tasks to the concurrency layer: `TasksW` gives the layer's task obligation
 (`TaskSpecs`) for `toConc F m`. The lifts that take it (`MTLift*`) are conditional on the pool's obligation for its
 ingested code, not proved yet.
 -/
@@ -67,24 +65,6 @@ theorem taskSpecs_of_tasksW {F : Family} {m : MachineData} (h : TasksW F m) :
 /-! ## Families that allocate -/
 
 variable [AllocModel]
-
-/-- **`dispatch`'s contract over one family**, at the entries `G` selects, from the pool's contract and the tasks'
-confined contracts there. -/
-theorem dispatchOn_of_mt {D : Nat} (hmt : PoolContractMT D) {F : Family} (hS : F.S ≤ D) {G : MachineData → Prop}
-    (hW : ∀ m, Pre D F m → G m → TasksW F m) :
-    Spec (Labels.label dispatchLabel) (fun m ↦ Pre D F m ∧ G m) (Post D F) :=
-  Spec.pre (hmt.1 F) fun m hm ↦ ⟨hm.1, hS, hW m hm.1 hm.2⟩
-
-/-- **`dispatch`'s contract over one family** at every entry. -/
-theorem dispatch_of_mt {D : Nat} (hmt : PoolContractMT D) {F : Family} (hS : F.S ≤ D)
-    (hW : ∀ m, Pre D F m → TasksW F m) : Spec (Labels.label dispatchLabel) (Pre D F) (Post D F) :=
-  Spec.pre (dispatchOn_of_mt hmt hS (G := fun _ ↦ True) fun m hm _ ↦ hW m hm) fun _ hm ↦ ⟨hm, trivial⟩
-
-/-- **`dispatch`'s contract over one allocating family**, at the entries `G` selects. -/
-theorem adispatchOn_of_mt {D : Nat} (hmt : PoolContractMT D) {F : Family} (hS : F.S ≤ D) {G : MachineData → Prop}
-    (hW : ∀ m, APre D F m → G m → TasksWA F m) :
-    Spec (Labels.label dispatchLabel) (fun m ↦ APre D F m ∧ G m) (APost D F) :=
-  Spec.pre (hmt.2 F) fun m hm ↦ ⟨hm.1, hS, hW m hm.1 hm.2⟩
 
 /-- **`TasksWA` from the task's confined contract** at `call`. -/
 theorem tasksWA_of {F : Family} {m : MachineData} {TP : MachineData → Prop} {TW : MachineData → BitVec 64 → Prop}

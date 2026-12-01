@@ -11,10 +11,10 @@ the state and the step relation the multithreaded end statement is to be about.
 **The state** (`CState`): one shared data memory, threads by number, and the C library's allocator state (the live
 blocks, which only the C library reads or writes). A thread (`Thread`) is Kraken's `MachineData` for its registers,
 flags and DF (the `dmem` it carries is ignored: memory is shared; its `%fs` base, `Thread.fs`, is the register file's
-`fsBase`, which Kraken's `%fs:` addresses add and no instruction writes), its program counter and its run state:
-running, blocked in `FUTEX_WAIT` on a word, exited, or aborted: the thread ended the process because an allocation
-request failed (**Abort**, an outcome of the allocator's oracle). As in the single-thread machine, Abort satisfies
-every goal: a goal `Q` is read `Q σ ∨ Aborted σ`.
+`fsBase`, which Kraken's `%fs:` addresses add and no instruction writes), its program counter, its run state (running,
+blocked in `FUTEX_WAIT` on a word, exited, or aborted: the thread ended the process because an allocation request or
+a thread's creation failed, **Abort**, an outcome of the oracle), and its budget of spurious futex wake-ups. As in the
+single-thread machine, Abort satisfies every goal: a goal `Q` is read `Q σ ∨ Aborted σ`.
 
 **The step** (`cstep`): the scheduler is adversarial. Some thread must be able to run (a state where every thread is
 blocked is a deadlock, a fault), and whichever running thread runs, every outcome of its step must satisfy the goal.
@@ -43,16 +43,19 @@ inductive Status where
   /-- Blocked in `FUTEX_WAIT` on the 4-byte word at the address. -/
   | futexWait (addr : BitVec 64)
   | exited
-  /-- The thread ended the process in **Abort**: an allocation request failed (the binary's immediate-abort handling).
-  A state with an aborted thread satisfies every goal (`Aborted`), as Abort does in the single-thread machine. -/
+  /-- The thread ended the process in **Abort**: an allocation request or a thread's creation failed (the binary's
+  immediate-abort handling, or its panic, which aborts). A state with an aborted thread satisfies every goal
+  (`Aborted`), as Abort does in the single-thread machine. -/
   | aborted
 
 /-- A thread: its registers (the `%fs` base among them), flags and DF (Kraken's; the `dmem` field is ignored), its
-program counter and its run state. -/
+program counter, its run state, and how many spurious futex wake-ups it may still see (`spur`: the kernel's, which only
+the oracle reads or changes; a statement quantifying over it covers every run with finitely many per thread). -/
 structure Thread where
   cpu : MachineData
   pc : Int64
   status : Status
+  spur : Nat
 
 /-- A thread's `%fs` base: its register file's, which Kraken's `%fs:` addresses use. -/
 def Thread.fs (t : Thread) : BitVec 64 := t.cpu.regs.fsBase.toBitVec
@@ -87,8 +90,8 @@ structure Oracle where
 /-- Thread `i` can run. -/
 def Enabled (σ : CState) (i : Nat) : Prop := ∃ t, σ.threads i = some t ∧ t.status = .run
 
-/-- **Abort**: a thread ended the process, an allocation request failed. A goal `Q` is read `Q σ ∨ Aborted σ`, as
-`Eventually stepX p s` reads "every run reaches `p` or aborts" in the single-thread machine. -/
+/-- **Abort**: a thread ended the process, an allocation request or a thread's creation failed. A goal `Q` is read
+`Q σ ∨ Aborted σ`, as `Eventually stepX p s` reads "every run reaches `p` or aborts" in the single-thread machine. -/
 def Aborted (σ : CState) : Prop := ∃ i t, σ.threads i = some t ∧ t.status = .aborted
 
 /-! ## Steps -/

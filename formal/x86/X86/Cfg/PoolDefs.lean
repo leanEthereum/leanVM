@@ -3,10 +3,12 @@ module
 public import X86.Cfg.EndStatement
 
 /-!
-# The pool's vocabulary (trusted)
+# The pool's vocabulary
 
-The definitions the multithreaded pool assumption (`X86.EndMT.PoolContractMT`) names, and nothing else: they are part
-of the end statement's trusted text. Definitions only; their lemmas stay where they were (`X86.Cfg.SpecW`,
+The definitions of `dispatch`'s contracts over task families (`DispatchKit`, `DispatchAlloc`), of tilings and of
+confined contracts, gathered in one file. No end statement names them (the multithreaded one, `X86.EndMT`, is about
+the concurrent machine), so they are not trusted: a wrong one makes a program theorem unusable, not a statement
+false. Definitions only; their lemmas stay where they were (`X86.Cfg.SpecW`,
 `X86.Cfg.SpecWX`, `X86.Cfg.ConcPool`, `X86.Pilot.DispatchKit`, `X86.Pilot.DispatchAlloc`), which import this file.
 Names and namespaces are the ones those files used.
 

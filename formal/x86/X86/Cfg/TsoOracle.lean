@@ -2,6 +2,7 @@ module
 
 public import X86.Cfg.TsoOwn
 public import X86.Cfg.ConcPool
+public import X86.Cfg.EndConc
 
 /-!
 # The allocator as an oracle with a frame rule, and constraints on the pool's model
@@ -13,9 +14,9 @@ Corrects two problems of the prototype (`ConcPool`), superseding its `OracleLoca
   allocator's locality is a **frame rule on the call's footprint** (`AllocFrame`): a call changes only its footprint
   (`allocFp`: its stack window and return address, the block it frees or moves, the word `posix_memalign` writes) and
   bytes that were not data memory. In the multithreaded machine the registry of live blocks is `CState.live`, not
-  ghost bytes in data memory, so another thread's allocation leaves a thread's bytes alone. `allocOracle` is a
-  concrete oracle meeting the frame rule by construction (`allocOracle_frame`), and `free` of a live block, the case
-  the old rule made impossible, has an outcome (`allocOracle_free_total`).
+  ghost bytes in data memory, so another thread's allocation leaves a thread's bytes alone. `allocOracle` (`EndConc`)
+  is a concrete oracle meeting the frame rule by construction (`allocOracle_frame`), and `free` of a live block, the
+  case the old rule made impossible, has an outcome (`allocOracle_free_total`).
 * `PoolModel` was a free parameter (`Inv := False` made `dispatch`'s contract hold for every oracle). `PoolModelOk`
   pins it: its invariant holds at the start (`TsoPool.PoolInit`) and its bytes lie within a given bound (the pool's
   static, the workers' stacks and thread-local storage, the threads' `IN_TASK` bytes).
@@ -26,65 +27,6 @@ namespace X86.Conc
 open Std
 
 @[expose] public section
-
-/-- The C library's allocator functions. -/
-inductive AllocFn where
-  | malloc
-  | calloc
-  | posixMemalign
-  | realloc
-  | free
-
-/-- Thread `t`'s registers over memory `m`. -/
-def tdata (t : Thread) (m : DataMem) : MachineData := { t.cpu with dmem := m }
-
-/-- **A call's footprint** in state `m` with live blocks `live`, `stack` bytes of stack allowed: its stack window and
-return address; for `free` and `realloc` the block at RDI; for `posix_memalign` the 8-byte word at RDI. -/
-def allocFp (stack : Nat) (live : BitVec 64 → Option Nat) (f : AllocFn) (m : MachineData) (p : BitVec 64) : Prop :=
-  InRange (rspOf m - BitVec.ofNat 64 stack) (stack + 8) p ∨
-    match f with
-    | .free | .realloc => ∃ n, live (reg m .rdi) = some n ∧ InRange (reg m .rdi) n p
-    | .posixMemalign => InRange (reg m .rdi) 8 p
-    | .malloc | .calloc => False
-
-/-- A call returned: the program counter at the return address, RSP 8 above, callee-saved registers and DF kept. -/
-def Returned (m m' : MachineData) (t' : Thread) : Prop :=
-  t'.status = .run ∧ t'.pc = retOf m ∧ rspOf m' = rspOf m + 8#64 ∧
-    (∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r) ∧ m'.df = m.df
-
-/-- A fresh block of `n` bytes at `a`: not data memory nor live before, data memory and live after. -/
-def FreshBlock (σ σ' : CState) (a : BitVec 64) (n : Nat) : Prop :=
-  NoWrap a n ∧ (∀ p, InRange a n p → σ.mem[p]? = none ∧ (σ'.mem[p]?).isSome) ∧
-    (∀ q, σ.live q = some 0 ∨ σ.live q = none ∨ ¬ InRange q (σ.live q).get! a) ∧ σ'.live a = some n
-
-/-- **What each function does** to the machine (registers `m` before, `m'` after), registry `σ.live`. A failed
-allocation returns null and changes no block. -/
-def AllocEffect (f : AllocFn) (σ σ' : CState) (m m' : MachineData) : Prop :=
-  match f with
-  | .malloc | .calloc =>
-    (reg m' .rax = 0 ∧ σ'.live = σ.live) ∨
-    (FreshBlock σ σ' (reg m' .rax) (reg m .rdi).toNat ∧ ∀ q, q ≠ reg m' .rax → σ'.live q = σ.live q)
-  | .posixMemalign => (reg m' .rax).toNat % 2 ^ 32 ≠ 0 ∧ σ'.live = σ.live ∨
-    ∃ a, (reg m' .rax).toNat % 2 ^ 32 = 0 ∧ FreshBlock σ σ' a (reg m .rdx).toNat ∧
-      (∀ q, q ≠ a → σ'.live q = σ.live q) ∧ BytesAt σ'.mem (reg m .rdi) (Int.toBytes 8 (a.toNat : Int))
-  | .realloc => (reg m' .rax = 0 ∧ σ'.live = σ.live) ∨
-    (FreshBlock σ σ' (reg m' .rax) (reg m .rsi).toNat ∧ σ'.live (reg m .rdi) = none ∧
-      ∀ q, q ≠ reg m' .rax → q ≠ reg m .rdi → σ'.live q = σ.live q)
-  | .free =>
-    (reg m .rdi = 0 ∧ σ'.live = σ.live) ∨
-    ∃ n, σ.live (reg m .rdi) = some n ∧ (∀ p, InRange (reg m .rdi) n p → σ'.mem[p]? = none) ∧
-      σ'.live = fun q ↦ if q = reg m .rdi then none else σ.live q
-
-/-- **The allocator oracle**: `ext a` names the allocator function at `a`. A call by thread `i` returns at once with
-the function's effect, writing nothing outside its footprint but fresh bytes, every other thread as it was. Its
-preconditions (null or a live block for `free`, ...) are those of `AllocEffect`: a call outside them has no outcome
-and faults. -/
-def allocOracle (stack : Nat) (ext : Int64 → Option AllocFn) : Oracle where
-  isExt a := (ext a).isSome
-  call a i σ σ' := ∃ f t t', ext a = some f ∧ σ.threads i = some t ∧
-    σ'.threads = setThread σ.threads i t' ∧
-    Returned (tdata t σ.mem) (tdata t' σ'.mem) t' ∧ AllocEffect f σ σ' (tdata t σ.mem) (tdata t' σ'.mem) ∧
-    ∀ p, ¬ allocFp stack σ.live f (tdata t σ.mem) p → (σ.mem[p]?).isSome → σ'.mem[p]? = σ.mem[p]?
 
 /-- **The allocator's frame rule**: a call by thread `i` writes only its footprint and bytes that were not data
 memory, and changes no other thread. -/
@@ -117,7 +59,7 @@ theorem allocOracle_free_total (stack : Nat) (ext : Int64 → Option AllocFn) {a
     (hl : σ.live (reg t.cpu .rdi) = some n) :
     ∃ σ', (allocOracle stack ext).call a i σ σ' := by
   let b := reg t.cpu .rdi
-  let t' : Thread := ⟨{ t.cpu with regs := retRegs t.cpu }, retOf (tdata t σ.mem), .run⟩
+  let t' : Thread := ⟨{ t.cpu with regs := retRegs t.cpu }, retOf (tdata t σ.mem), .run, t.spur⟩
   let σ' : CState := ⟨restrictTo σ.mem (fun p ↦ ¬ InRange b n p), setThread σ.threads i t',
     fun q ↦ if q = b then none else σ.live q⟩
   have hfp : ∀ p, InRange b n p → allocFp stack σ.live .free (tdata t σ.mem) p :=

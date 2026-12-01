@@ -40,7 +40,7 @@ theorem failRegs_ne (m : MachineData) (v : BitVec 64) {r : Reg64} (h1 : r ≠ .r
 
 /-- The thread after a failed allocation. -/
 def failT (σ : CState) (t : Thread) (v : BitVec 64) : Thread :=
-  ⟨{ t.cpu with regs := failRegs t.cpu v }, retOf (tdata t σ.mem), .run⟩
+  ⟨{ t.cpu with regs := failRegs t.cpu v }, retOf (tdata t σ.mem), .run, t.spur⟩
 
 theorem allocOracleD_fail (stack : Nat) (ext : Int64 → Option AllocFn) {a : Int64} {f : AllocFn}
     (ha : ext a = some f) {σ : CState} {i : Nat} {t : Thread} (ht : σ.threads i = some t) (v : BitVec 64)
@@ -57,7 +57,7 @@ theorem allocOracleD_fail (stack : Nat) (ext : Int64 → Option AllocFn) {a : In
   · rw [ht] at h0; cases h0
     change setThread σ.threads i (failT σ t v) i = some t1 at h1
     simp only [setThread, ↓reduceIte, Option.some.injEq] at h1
-    rw [← h1]; rfl
+    rw [← h1]; exact ⟨rfl, rfl⟩
 
 /-- **Every allocator call has an outcome**, `free` of a live block. -/
 theorem allocOracleD_total (stack : Nat) (ext : Int64 → Option AllocFn) {a : Int64} {f : AllocFn}
@@ -74,7 +74,7 @@ theorem allocOracleD_total (stack : Nat) (ext : Int64 → Option AllocFn) {a : I
   | free =>
     obtain ⟨n, hl⟩ := hfree rfl
     let b := reg t.cpu .rdi
-    let t' : Thread := ⟨{ t.cpu with regs := retRegs t.cpu }, retOf (tdata t σ.mem), .run⟩
+    let t' : Thread := ⟨{ t.cpu with regs := retRegs t.cpu }, retOf (tdata t σ.mem), .run, t.spur⟩
     let σ' : CState := ⟨restrictTo σ.mem (fun p ↦ ¬ InRange b n p), setThread σ.threads i t',
       fun q ↦ if q = b then none else σ.live q⟩
     have hfp : ∀ p, InRange b n p → allocFp stack σ.live .free (tdata t σ.mem) p :=
@@ -95,7 +95,7 @@ theorem allocOracleD_total (stack : Nat) (ext : Int64 → Option AllocFn) {a : I
       change setThread σ.threads i t' i = some t1 at h1
       simp only [setThread, ↓reduceIte, Option.some.injEq] at h1
       rw [← h1]
-      rfl
+      exact ⟨rfl, rfl⟩
 
 /-! ## Locality -/
 
@@ -125,12 +125,12 @@ theorem keepDom_transfer {stack : Nat} {ext : Int64 → Option AllocFn} {a : Int
     exact ⟨(freedFp_regs rfl).mp h.1, h.2⟩
   · rw [((hsm.2.2 p).2 he).1] at hn; rw [hn] at hs; cases hs
 
-/-- That a call keeps the caller's `%fs` moves with the outcome to an agreeing state. -/
+/-- That a call keeps the caller's `%fs` and budget moves with the outcome to an agreeing state. -/
 theorem fs_transfer {stack : Nat} {f : AllocFn} {i : Nat} {σ σ' σ2 σ2' : CState}
     (hag : AllocAgree stack f i σ σ2)
-    (hk : ∀ t t', σ.threads i = some t → σ'.threads i = some t' → t'.fs = t.fs)
+    (hk : ∀ t t', σ.threads i = some t → σ'.threads i = some t' → t'.fs = t.fs ∧ t'.spur = t.spur)
     (hsm : SameMove3 σ σ' σ2 σ2') (hi : ∃ t', σ'.threads i = some t') :
-    ∀ t t', σ2.threads i = some t → σ2'.threads i = some t' → t'.fs = t.fs := by
+    ∀ t t', σ2.threads i = some t → σ2'.threads i = some t' → t'.fs = t.fs ∧ t'.spur = t.spur := by
   intro t2 t2' ht2 ht2'
   obtain ⟨t, ht, htn⟩ := thread_of_norm hag.thr.symm ht2
   obtain ⟨t', ht'⟩ := hi
@@ -140,7 +140,9 @@ theorem fs_transfer {stack : Nat} {f : AllocFn} {i : Nat} {σ σ' σ2 σ2' : CSt
   have e' := Option.some.inj e
   have h1 : t2'.fs = t'.fs := by have := congrArg Thread.fs e'; exact this
   have h2 : t.fs = t2.fs := by have := congrArg Thread.fs htn; exact this
-  rw [h1, hk t t' ht ht', ← h2]
+  have s1 : t2'.spur = t'.spur := by have := congrArg Thread.spur e'; exact this
+  have s2 : t.spur = t2.spur := by have := congrArg Thread.spur htn; exact this
+  exact ⟨by rw [h1, (hk t t' ht ht').1, ← h2], by rw [s1, (hk t t' ht ht').2, ← s2]⟩
 
 theorem call_thread {stack : Nat} {ext : Int64 → Option AllocFn} {a : Int64} {i : Nat} {σ σ' : CState}
     (h : (allocOracle stack ext).call a i σ σ') : ∃ t', σ'.threads i = some t' := by

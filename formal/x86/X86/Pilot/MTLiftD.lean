@@ -4,7 +4,7 @@ public import X86.Pilot.MTLiftI
 public import X86.Cfg.ConcLiftDMain
 
 /-!
-# `PoolContractMT`'s family vocabulary on the disciplined machine and x86-TSO
+# `DispatchKit`'s families on the disciplined machine and x86-TSO
 
 `ConcLiftDMain.dispatchLiftD` for a family of `DispatchKit` (`toConc F m`): its `TileDisjoint` from `Pre`
 (`tileDisjoint_of_pre`), the tasks' contracts with their stores named (`TaskSpecsS`) and the pool's code on the

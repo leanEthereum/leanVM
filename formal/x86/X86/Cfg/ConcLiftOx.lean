@@ -2,6 +2,7 @@ module
 
 public import X86.Cfg.ConcLiftKit
 public import X86.Cfg.PoolOracleTotal
+public import X86.Cfg.EndConc
 
 /-!
 # The lifting theorem's oracle hypothesis, restated so that the pool's oracle meets it
@@ -60,14 +61,6 @@ def OracleExtendI (O : Oracle) (idle : Int64 → Prop) : Prop :=
 
 theorem OracleExtend.toI {O : Oracle} (h : OracleExtend O) (idle : Int64 → Prop) : OracleExtendI O idle :=
   fun a k σ σr X hl hk hj hX hnX _ _ hex ↦ h a k σ σr X hl hk hj hX hnX hex
-
-/-- **The pool's oracle as the binary calls it**: `poolOracle` with the caller's `errno` bytes as its scratch, a call
-needing its return address and `errno` mapped. -/
-def poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop)
-    (ext : Int64 → Option PoolFn) : Oracle where
-  isExt a := (ext a).isSome
-  call a i σ σ' := (poolOracle stk img (fun t ↦ errno t.fs) ext).call a i σ σ' ∧
-    ∃ t, σ.threads i = some t ∧ Mapped σ.mem (rspOf t.cpu) 8 ∧ ∀ p, errno t.fs p → (σ.mem.get? p).isSome
 
 theorem keepsRunning_poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop)
     (ext : Int64 → Option PoolFn) : KeepsRunning (poolOracleR stk img errno ext) :=

@@ -33,11 +33,11 @@ theorem retRax_saved (m : MachineData) (v : BitVec 64) {r : Reg64} (h : calleeSa
 
 /-- The caller returned, RAX `v`, in run state `st`. -/
 def retThread (σ : CState) (t : Thread) (v : BitVec 64) (st : Status) : Thread :=
-  ⟨{ t.cpu with regs := retRax t.cpu v }, retOf (tdata t σ.mem), st⟩
+  ⟨{ t.cpu with regs := retRax t.cpu v }, retOf (tdata t σ.mem), st, t.spur⟩
 
 theorem retThread_ret (σ : CState) (t : Thread) (v : BitVec 64) (st : Status) :
     RetThread σ t (retThread σ t v st) st :=
-  ⟨rfl, rfl, rfl, retRax_rsp t.cpu v, fun _ h ↦ retRax_saved t.cpu v h, rfl⟩
+  ⟨rfl, rfl, rfl, retRax_rsp t.cpu v, fun _ h ↦ retRax_saved t.cpu v h, rfl, rfl⟩
 
 theorem writesIn_threads (fp : BitVec 64 → Prop) (σ : CState) (ts : Nat → Option Thread) :
     WritesIn fp σ { σ with threads := ts } :=
@@ -53,7 +53,7 @@ theorem futexWait_total {a : Int64} (ha : ext a = some .syscall) {σ : CState} {
   by_cases he : v = futexVal t
   · let t' := retThread σ t 0 (.futexWait (reg t.cpu .rsi))
     refine ⟨{ σ with threads := setThread σ.threads i t' }, .syscall, t, ha, ht, h0,
-      writesIn_threads _ _ _, .inl ⟨h1, h2, v, hv, t', rfl, fun _ ↦ ⟨retThread_ret _ _ _ _, retRax_rax _ _⟩,
+      writesIn_threads _ _ _, .inl ⟨h1, h2, v, hv, t', rfl, fun _ ↦ .inl ⟨retThread_ret _ _ _ _, retRax_rax _ _⟩,
         fun hne ↦ (hne he).elim⟩⟩
   · let t' := retThread σ t (-1#64) .run
     refine ⟨{ σ with threads := setThread σ.threads i t' }, .syscall, t, ha, ht, h0,

@@ -4,7 +4,7 @@ public import X86.Pilot.MTLift
 public import X86.Cfg.ConcLiftBin
 
 /-!
-# `PoolContractMT`'s hypotheses give `ConcDispatch` over `OracleExtendI` and `PoolCode2I`
+# A family's tasks give `ConcDispatch` over `OracleExtendI` and `PoolCode2I`
 
 `MTLift.concDispatch_of_tasksW2` with the lifting theorem over the restated oracle hypothesis (`dispatchLift2I`), and
 for the binary's oracle (`binOracle`), whose allocator facts are proved.

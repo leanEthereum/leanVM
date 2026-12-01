@@ -69,7 +69,7 @@ theorem startR (hT : TaskSpecsSR stack ext R0 F) (hTD : TileDisjoint F) (hd : F.
   | none => rw [htr] at hn; cases hn
   | some tr =>
   rw [htr] at hn
-  obtain ⟨_, hpc', hst', -⟩ := normT_eq hn σr.mem
+  obtain ⟨_, hpc', hst', -, hsp'⟩ := normT_eq hn σr.mem
   let m1 : MachineData := { ta.cpu with dmem := restrictTo x.1.1.mem (viewOf F m0 ta.cpu) }
   let y : PendRun := (m1, (⟨m1, F.fn⟩, regStart F m0 R0 m1))
   have hkey : ∀ j a, upd pf k (some y) j = some a → j ≠ k → pf j = some a := fun j a ha hjk ↦ by
@@ -105,7 +105,7 @@ theorem startR (hT : TaskSpecsSR stack ext R0 F) (hTD : TileDisjoint F) (hd : F.
     exact hrel.thr j hj
   · by_cases hjk : j = k
     · subst hjk; rw [upd_self] at ha; cases ha
-      refine ⟨ta, tr, ⟨hta, hrun, hpc, rfl, hlt, hle, hview, htr, thread_upd_eq hst'.symm _ _,
+      refine ⟨ta, tr, ⟨hta, hrun, hpc, rfl, hlt, hle, hview, htr, thread_upd_eq hst'.symm hsp'.symm _ _,
         hpc'.trans hpc, (normT_eq hn _).1, pend_evR (hT m0 hd _ _ hlt hle m1 hview), fun _ h ↦ h,
         fun _ _ _ ↦ rfl, hpriv, fun p h ↦ absurd h (hnf p), fun r hr ↦ ?_, fun r n hr ↦ ?_,
         fun r n p hr hx ↦ ?_, fun r hr ↦ absurd rfl hr⟩⟩

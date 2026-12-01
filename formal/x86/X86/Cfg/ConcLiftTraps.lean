@@ -3,6 +3,7 @@ module
 public import X86.Cfg.ConcLift
 public import X86.Cfg.ConcVacuity
 public import X86.Cfg.PoolOracle
+public import X86.Cfg.EndConc
 
 /-!
 # The lifting theorem's oracle facts for the binary: external entries are traps, the pool's model normalized
@@ -38,15 +39,6 @@ theorem extTraps_of_traps {O : Oracle}
 
 theorem ExtTraps.join {O1 O2 : Oracle} (h1 : ExtTraps O1) (h2 : ExtTraps O2) : ExtTraps (O1.join O2) :=
   fun s P hx ↦ hx.elim (h1 s P) (h2 s P)
-
-/-- **The binary's allocator functions** by label. -/
-def binAllocExt (a : Int64) : Option AllocFn :=
-  if a = Labels.label "malloc" then some .malloc
-  else if a = Labels.label "calloc" then some .calloc
-  else if a = Labels.label "posix_memalign" then some .posixMemalign
-  else if a = Labels.label "realloc" then some .realloc
-  else if a = Labels.label "free" then some .free
-  else none
 
 theorem binAllocExt_isSome {a : Int64} (h : (binAllocExt a).isSome) :
     a = Labels.label "malloc" ∨ a = Labels.label "calloc" ∨ a = Labels.label "posix_memalign" ∨

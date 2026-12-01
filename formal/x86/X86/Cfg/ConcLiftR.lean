@@ -1,6 +1,7 @@
 module
 
 public import X86.Cfg.ConcLiftDA
+public import X86.Cfg.EndConc
 
 /-!
 # The lifting theorem for allocating families, the registry carried: the definitions
@@ -42,42 +43,6 @@ open Std X86.End
 
 /-- A registry: the live blocks and their sizes. -/
 abbrev Reg := BitVec 64 → Option Nat
-
-/-- The block a call of `f` frees or moves, under `live`. -/
-def freedFp (live : Reg) (f : AllocFn) (m : MachineData) (p : BitVec 64) : Prop :=
-  match f with
-  | .free | .realloc => ∃ n, live (reg m .rdi) = some n ∧ InRange (reg m .rdi) n p
-  | .malloc | .calloc | .posixMemalign => False
-
-/-- **The allocator, keeping the domain**: `allocOracle`, a call unmapping only the block it frees or moves (and then
-dropping its entry) and keeping the caller's `%fs` base. -/
-def allocOracleD (stack : Nat) (ext : Int64 → Option AllocFn) : Oracle where
-  isExt a := (ext a).isSome
-  call a i σ σ' := (allocOracle stack ext).call a i σ σ' ∧ (∀ f t, ext a = some f → σ.threads i = some t →
-    ∀ p, (σ.mem[p]?).isSome → σ'.mem[p]? = none → freedFp σ.live f (tdata t σ.mem) p ∧
-      σ'.live (reg t.cpu .rdi) = none) ∧
-    ∀ t t', σ.threads i = some t → σ'.threads i = some t' → t'.fs = t.fs
-
-/-- An allocator call's success, on the registers it returns with: a nonnull result (`malloc`, `calloc`, `realloc`),
-EAX zero (`posix_memalign`); `free` always. -/
-def AllocOk (f : AllocFn) (m : MachineData) : Prop :=
-  match f with
-  | .malloc | .calloc | .realloc => reg m .rax ≠ 0
-  | .posixMemalign => (reg m .rax).toNat % 2 ^ 32 = 0
-  | .free => True
-
-/-- Thread `i`, which is `t`, ends the process: Abort. -/
-def abortAt (σ : CState) (i : Nat) (t : Thread) : CState :=
-  { σ with threads := setThread σ.threads i { t with status := .aborted } }
-
-/-- **The allocator with Abort**, as libc's in the single-thread machine (`Alloc.Libc`): an allocation returns only on
-success (`allocOracleD`'s outcomes with `AllocOk`) or ends the process (Abort: the allocation request failed, and the
-binary's immediate-abort handling ends the process); `free` returns. -/
-def allocOracleA (stack : Nat) (ext : Int64 → Option AllocFn) : Oracle where
-  isExt a := (ext a).isSome
-  call a i σ σ' := ((allocOracleD stack ext).call a i σ σ' ∧
-      ∀ f t', ext a = some f → σ'.threads i = some t' → AllocOk f t'.cpu) ∨
-    ∃ f t, ext a = some f ∧ f ≠ .free ∧ σ.threads i = some t ∧ σ' = abortAt σ i t
 
 /-- The machine's oracle is `allocOracleA` at the allocator's entries. -/
 def AllocInA (O : Oracle) (stack : Nat) (ext : Int64 → Option AllocFn) : Prop :=

@@ -22,10 +22,10 @@ open Std
 def Thread.withDmem (t : Thread) (d : DataMem) : Thread := { t with cpu := { t.cpu with dmem := d } }
 
 theorem Thread.eq_of_norm {t t' : Thread} (h : t.norm = t'.norm) : t = t'.withDmem t.cpu.dmem := by
-  obtain ⟨⟨r, z, s, df, d⟩, pc, st⟩ := t
-  obtain ⟨⟨r', z', s', df', d'⟩, pc', st'⟩ := t'
+  obtain ⟨⟨r, z, s, df, d⟩, pc, st, sp⟩ := t
+  obtain ⟨⟨r', z', s', df', d'⟩, pc', st', sp'⟩ := t'
   simp only [Thread.norm, Thread.mk.injEq, MachineData.mk.injEq] at h
-  obtain ⟨⟨rfl, rfl, rfl, rfl, -⟩, rfl, rfl⟩ := h
+  obtain ⟨⟨rfl, rfl, rfl, rfl, -⟩, rfl, rfl, rfl⟩ := h
   rfl
 
 /-- Equal threads up to carried memory, from equal normalized thread maps. -/

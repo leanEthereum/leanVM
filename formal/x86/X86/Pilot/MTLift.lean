@@ -4,7 +4,7 @@ public import X86.Pilot.MTBridge
 public import X86.Cfg.ConcLiftMain
 
 /-!
-# `PoolContractMT`'s hypotheses give `ConcDispatch` through the proved lifting theorem
+# A family's tasks give `ConcDispatch` through the proved lifting theorem
 
 The lifting theorem `X86.Conc.dispatchLift2` (proved) for a `DispatchKit` family: for a family that does not
 allocate, `Pre` and `TasksW` at the dispatch entry, the pool's code on the two-phase machine (`PoolCode2`) and three

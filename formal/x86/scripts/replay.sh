@@ -4,7 +4,8 @@
 # or a theorem added by meta code without it, fails here though `#print axioms` lists nothing. Run after the build,
 # in formal/x86 (the bridge's modules from ../x86_bridge). Without `leanchecker` it says so and exits 0.
 #
-#   scripts/replay.sh            the end statement's modules: X86.Cfg.EndStatement, X86.Pilot.EndAssume and EndGate*,
+#   scripts/replay.sh            the end statements' modules: X86.Cfg.EndStatement, X86.Pilot.EndAssume and EndGate*,
+#                                X86.Cfg.EndConc, EndStatementMT and X86.Pilot.MTGate,
 #                                the bridge's X86Bridge.EndSpec and EndGuest (each module's own declarations)
 #   scripts/replay.sh --all      every module under X86 (outside the generated X86/Code), one process each
 #   REPLAY_FRESH=1 scripts/replay.sh   also replays each module's whole import closure (`leanchecker --fresh`)
@@ -21,7 +22,7 @@ if [ "${1:-}" = --all ]; then
   mods=$(find X86 -name '*.lean' -not -path 'X86/Code/*' -not -name Code.lean | sed 's/\.lean$//; s|/|.|g' | sort)
 else
   mods="X86.Cfg.EndStatement X86.Pilot.EndAssume X86.Pilot.EndGate X86.Pilot.EndGateAssume X86.Pilot.EndGateImage
-        X86.Pilot.EndGateMem"
+        X86.Pilot.EndGateMem X86.Cfg.EndConc X86.Cfg.EndStatementMT X86.Pilot.MTGate"
 fi
 fail=0
 for m in $mods; do

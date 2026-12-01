@@ -19,20 +19,21 @@ open Std X86.End
 /-- Threads equal up to their memory field agree on everything a step reads. -/
 theorem normT_eq {a b : Thread} (h : normT (some a) = normT (some b)) (D : DataMem) :
     ({ a.cpu with dmem := D } : MachineData) = { b.cpu with dmem := D } ∧ a.pc = b.pc ∧ a.status = b.status ∧
-      a.fs = b.fs := by
+      a.fs = b.fs ∧ a.spur = b.spur := by
   have h' := Option.some.inj h
   have e1 := congrArg (fun t : Thread ↦ ({ t.cpu with dmem := D } : MachineData)) h'
   have e2 := congrArg Thread.pc h'
   have e3 := congrArg Thread.status h'
   have e4 := congrArg Thread.fs h'
-  exact ⟨e1, e2, e3, e4⟩
+  have e5 := congrArg Thread.spur h'
+  exact ⟨e1, e2, e3, e4, e5⟩
 
-theorem thread_upd_eq {a b : Thread} (h2 : a.status = b.status) (c : MachineData) (pc : Int64) :
-    ({ a with cpu := c, pc := pc } : Thread) = { b with cpu := c, pc := pc } := by
-  obtain ⟨_, _, _⟩ := a
-  obtain ⟨_, _, _⟩ := b
-  simp only at h2
-  subst h2
+theorem thread_upd_eq {a b : Thread} (h2 : a.status = b.status) (h3 : a.spur = b.spur) (c : MachineData)
+    (pc : Int64) : ({ a with cpu := c, pc := pc } : Thread) = { b with cpu := c, pc := pc } := by
+  obtain ⟨_, _, _, _⟩ := a
+  obtain ⟨_, _, _, _⟩ := b
+  simp only at h2 h3
+  subst h2 h3
   rfl
 
 theorem ne_add8 (a : BitVec 64) : a ≠ a + 8#64 := by
@@ -86,7 +87,7 @@ theorem start {O : Oracle} (hK : KrakenFrame) (hD : KrakenSameDom) (hX : ExtTrap
   obtain ⟨hlt, hle, hview, hP⟩ := hst
   have hn := hrel.thr k hk
   rw [htr, hta] at hn
-  obtain ⟨hcpu, hpc', hst', -⟩ := normT_eq hn σr.mem
+  obtain ⟨hcpu, hpc', hst', -, hsp'⟩ := normT_eq hn σr.mem
   let m1 : MachineData := { ta.cpu with dmem := restrictTo x.1.mem (viewOf F m0 ta.cpu) }
   have hev0 : Eventually (pstep F m0) (pQ F) (m1, ⟨m1, F.fn⟩) :=
     pend_ev (hT m0 hd (sOf ta.cpu) (eOf ta.cpu) hlt hle m1 hview)
@@ -153,7 +154,7 @@ theorem start {O : Oracle} (hK : KrakenFrame) (hD : KrakenSameDom) (hX : ExtTrap
   · by_cases hjk : j = k
     · subst hjk; rw [upd_self] at ha; cases ha
       refine ⟨ta, { tr with cpu := s'.data, pc := s'.pc }, ⟨hta, by rw [← hst']; exact hrun,
-        by rw [← hpc', hpc], rfl, hlt, hle, hview, threads_after_self, thread_upd_eq hst'.symm _ _,
+        by rw [← hpc', hpc], rfl, hlt, hle, hview, threads_after_self, thread_upd_eq hst'.symm hsp'.symm _ _,
         hpcs.symm, hdata, hrest _ hmid, hdom, hkeep, fun p hpd ↦ ⟨?_, ?_⟩⟩⟩
       · show s'.data.dmem.get? p = s0.data.dmem.get? p
         rw [hmem p]; simp only [hpd.2, ↓reduceIte]

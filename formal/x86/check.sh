@@ -7,9 +7,8 @@
 # when a contract's stack window is smaller than its function's frame (`scripts/frame-guard.py`) and replays the end
 # statement's modules through the kernel again (`scripts/replay.sh`, skipped without `leanchecker`).
 #
-# Skipped, known broken since the pool's code was ingested: the multithreaded statement's gate `X86.Pilot.MTGate`
-# (its single-thread `PoolContractMT` is false of `dispatch`'s code; `EndStatementMT` is to be restated over the
-# concurrent machine) and `X86.Cfg.SpecWFoldState` with the `SpecWFoldState2` and `SpecWProgram5` to `12` chain on it.
+# Skipped, known broken since the pool's code was ingested: `X86.Cfg.SpecWFoldState` with the `SpecWFoldState2` and
+# `SpecWProgram5` to `12` chain on it.
 set -euo pipefail
 cd "$(dirname "$0")"
 python3 -I scripts/lint.py
@@ -19,7 +18,7 @@ lake exe print-code ../../target/fv/printed.s
 ./asm-object.sh ../../target/fv/printed.s ../../target/fv/printed.o
 python3 -I link_check.py ../../target/fv/printed.o ../../target/fv/fv_entry
 python3 -I scripts/frame-guard.py
-broken='^X86\.(Cfg\.SpecWFoldState2?|Cfg\.SpecWProgram([5-9]|1[0-2])|Pilot\.MTGate)$'
+broken='^X86\.(Cfg\.SpecWFoldState2?|Cfg\.SpecWProgram([5-9]|1[0-2]))$'
 pilot=$(find X86/Pilot X86/Cfg X86/Auto X86/Std -name '*.lean' | sed 's/\.lean$//; s|/|.|g' | grep -Ev "$broken" | sort)
 lake build X86Sym X86Code $pilot
 (cd ../x86_bridge && lake build X86Bridge)

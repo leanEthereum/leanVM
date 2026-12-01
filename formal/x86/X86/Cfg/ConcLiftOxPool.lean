@@ -26,12 +26,13 @@ theorem normT_some {o : Option Thread} {t : Thread} (h : normT o = normT (some t
   | none => cases h
   | some tr =>
     refine ⟨tr.cpu.dmem, ?_⟩
-    obtain ⟨hc, hpc, hst, -⟩ := normT_eq h tr.cpu.dmem
+    obtain ⟨hc, hpc, hst, -, hsp⟩ := normT_eq h tr.cpu.dmem
     have hc' : tr.cpu = { t.cpu with dmem := tr.cpu.dmem } := hc
-    obtain ⟨c, pc, st⟩ := tr
+    obtain ⟨c, pc, st, sp⟩ := tr
     obtain rfl : pc = t.pc := hpc
     obtain rfl : st = t.status := hst
-    exact congrArg (fun c' ↦ some (⟨c', t.pc, t.status⟩ : Thread)) hc'
+    obtain rfl : sp = t.spur := hsp
+    exact congrArg (fun c' ↦ some (⟨c', t.pc, t.status, t.spur⟩ : Thread)) hc'
 
 theorem isSome_of_mapped {d : DataMem} {a p : BitVec 64} {n : Nat} (h : Mapped d a n) (hp : InRange a n p) :
     (d.get? p).isSome := by
@@ -129,27 +130,36 @@ theorem oracleExtendI_poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec
     obtain ⟨mr, thr, lr⟩ := σr
     obtain rfl : mr = σ.mem := hm
     obtain rfl : lr = σ.live := hl
-    obtain ⟨hmp, hlv, kk, t', u, hkk, hnone, hth, hrt, hrax, hnew, hfp, hfr⟩ := he
-    refine ⟨⟨⟨σ0.mem, setThread (setThread thr k t') kk u, σ0.live⟩, ⟨.create, _, hf, htr, hmp, hlv, kk, t', u,
-      hkk, hn1 kk hkk hnone, rfl, hrt, hrax, ⟨hnew.pc, hnew.arg, hnew.run, hnew.df, hnew.align, hnew.stackNw,
-      hnew.tlsNw, hnew.apart, hnew.stack, hnew.tlsFresh, hnew.tls⟩, hfp, hfr⟩, hR⟩, ?_⟩
+    obtain ⟨hmp, hcr⟩ := he
+    refine ⟨?_, ?_⟩
+    · rcases hcr with ⟨hlv, kk, t', u, hkk, hnone, hth, hrt, hrax, hnew, hfp, hfr⟩ | rfl
+      · exact ⟨⟨σ0.mem, setThread (setThread thr k t') kk u, σ0.live⟩, ⟨.create, _, hf, htr, hmp, .inl ⟨hlv, kk,
+          t', u, hkk, hn1 kk hkk hnone, rfl, hrt, hrax, ⟨hnew.pc, hnew.arg, hnew.run, hnew.df, hnew.align,
+          hnew.stackNw, hnew.tlsNw, hnew.apart, hnew.stack, hnew.tlsFresh, hnew.tls⟩, hfp, hfr⟩⟩, hR⟩
+      · exact ⟨abortAt ⟨σ.mem, thr, σ.live⟩ k _, ⟨.create, _, hf, htr, hmp, .inr rfl⟩, hR⟩
     rintro σr' ⟨⟨f', tr', hf', htr', he'⟩, -⟩
     rw [hf] at hf'; cases hf'
     rw [htr] at htr'; cases htr'
-    obtain ⟨hmp', hlv', kk, t', u, hkk, hnone', hth', hrt', hrax', hnew', hfp', hfr'⟩ := he'
-    refine ⟨⟨σr'.mem, setThread (setThread σ.threads k t') kk u, σr'.live⟩, ⟨⟨.create, t, hf, ht, hmp', hlv', kk,
-      t', u, hkk, hn2 kk hkk hnone', rfl, hrt', hrax', ⟨hnew'.pc, hnew'.arg, hnew'.run, hnew'.df, hnew'.align,
-      hnew'.stackNw, hnew'.tlsNw, hnew'.apart, hnew'.stack, hnew'.tlsFresh, hnew'.tls⟩, hfp', hfr'⟩, t, ht, hret,
-      herr⟩, rfl, ?_, fun j hjk hn ↦ ?_, fun p hx ↦ absurd hx (hX0 p), fun _ _ ↦ rfl⟩
-    · rw [hth']
-      show normT (setThread (setThread thr k t') kk u k) = normT (setThread (setThread σ.threads k t') kk u k)
-      rw [setThread_ne (Ne.symm hkk), setThread_ne (Ne.symm hkk)]
-      simp [setThread]
-    · rw [hth']
-      show normT (setThread (setThread thr k t') kk u j) = normT (setThread (setThread σ.threads k t') kk u j)
-      by_cases hjkk : j = kk
-      · subst hjkk; simp [setThread]
-      · rw [setThread_ne hjkk, setThread_ne hjkk, setThread_ne hjk, setThread_ne hjk]; exact hn
+    obtain ⟨hmp', hcr'⟩ := he'
+    rcases hcr' with ⟨hlv', kk, t', u, hkk, hnone', hth', hrt', hrax', hnew', hfp', hfr'⟩ | rfl
+    · refine ⟨⟨σr'.mem, setThread (setThread σ.threads k t') kk u, σr'.live⟩, ⟨⟨.create, t, hf, ht, hmp', .inl ⟨hlv',
+        kk, t', u, hkk, hn2 kk hkk hnone', rfl, hrt', hrax', ⟨hnew'.pc, hnew'.arg, hnew'.run, hnew'.df, hnew'.align,
+        hnew'.stackNw, hnew'.tlsNw, hnew'.apart, hnew'.stack, hnew'.tlsFresh, hnew'.tls⟩, hfp', hfr'⟩⟩, t, ht, hret,
+        herr⟩, rfl, ?_, fun j hjk hn ↦ ?_, fun p hx ↦ absurd hx (hX0 p), fun _ _ ↦ rfl⟩
+      · rw [hth']
+        show normT (setThread (setThread thr k t') kk u k) = normT (setThread (setThread σ.threads k t') kk u k)
+        rw [setThread_ne (Ne.symm hkk), setThread_ne (Ne.symm hkk)]
+        simp [setThread]
+      · rw [hth']
+        show normT (setThread (setThread thr k t') kk u j) = normT (setThread (setThread σ.threads k t') kk u j)
+        by_cases hjkk : j = kk
+        · subst hjkk; simp [setThread]
+        · rw [setThread_ne hjkk, setThread_ne hjkk, setThread_ne hjk, setThread_ne hjk]; exact hn
+    · refine ⟨abortAt σ k t, ⟨⟨.create, t, hf, ht, hmp', .inr rfl⟩, t, ht, hret, herr⟩, rfl, ?_,
+        fun j hjk hn ↦ ?_, fun p hx ↦ absurd hx (hX0 p), fun _ _ ↦ rfl⟩
+      · simp [abortAt, setThread, normT]
+      · dsimp only [abortAt]
+        rw [setThread_ne hjk, setThread_ne hjk]; exact hn
   | syscall =>
     obtain ⟨h0, -, hbr⟩ := he
     refine ⟨?_, ?_⟩
@@ -171,7 +181,8 @@ theorem oracleExtendI_poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec
       obtain rfl : v = v' := Option.some.inj ((futexWord_tr hv hsame).symm.trans hv')
       obtain ⟨hW, hX1, hX2⟩ := back_mem (T := setThread σ.threads k t') hl hXn hnX herr hw'
       refine ⟨_, ⟨⟨.syscall, t, hf, ht, h0, hW, .inl ⟨h1, h2, v, hv, t', rfl,
-        fun he ↦ ⟨retThread_tr hretr.symm (hc1 he).1, (hc1 he).2⟩,
+        fun he ↦ (hc1 he).imp (fun h ↦ ⟨retThread_tr hretr.symm h.1, h.2⟩)
+          fun h ↦ ⟨h.1, retThread_tr hretr.symm h.2.1, h.2.2⟩,
         fun he ↦ ⟨retThread_tr hretr.symm (hc2 he).1, (hc2 he).2⟩⟩⟩, t, ht, hret, herr⟩,
         rfl, ?_, fun j hjk hn ↦ ?_, hX1, hX2⟩
       · rw [hth']; simp [setThread]
