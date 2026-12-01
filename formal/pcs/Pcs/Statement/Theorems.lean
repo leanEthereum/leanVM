@@ -2,13 +2,14 @@ module
 
 public import Pcs.Statement.StackedWhir
 public import Pcs.Statement.RingReduction
+public import Pcs.Statement.StackedWhirAgrees
 
 /-!
 # The theorems of `pcs`
 
 The end statements of the polynomial commitment scheme, one field of `Theorems` each, defined in
-`Scheme.lean`, `StackedWhir.lean` and `RingReduction.lean`. `pcs/Pcs.lean` proves `Theorems`
-(`Pcs.theorems_hold`) with Lean's three axioms.
+`Scheme.lean`, `StackedWhir.lean`, `StackedWhirAgrees.lean` and `RingReduction.lean`. `pcs/Pcs.lean`
+proves `Theorems` (`Pcs.theorems_hold`) with Lean's three axioms.
 -/
 
 @[expose] public section
@@ -37,6 +38,10 @@ structure Theorems : Prop where
   /-- Ring switching is complete: the honest script reaches a weighted claim that holds wherever
   the slice claims hold (`RingReduction.lean`). -/
   ringSwitchComplete : Pcs.RingSwitchComplete
+  /-- Stacked WHIR's extractor agrees with its list decoder on the opening's good runs, at every
+  threshold, list bound and extractor meeting pcs's contract: the form the transfer of knowledge
+  soundness from WHIR's extractor consumes (`StackedWhirAgrees.lean`). -/
+  stackedWhirAgrees : Pcs.StackedWhirAgrees
 
 end Pcs.Statement
 

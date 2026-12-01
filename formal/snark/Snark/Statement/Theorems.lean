@@ -2,6 +2,8 @@ module
 
 public import Snark.Statement.Compiler.Snark
 public import Snark.Statement.Compiler.Paper
+public import Snark.Statement.Compiler.PaperIop
+public import Snark.Statement.Compiler.Bcs
 
 /-!
 # The theorems of `snark`
@@ -42,6 +44,22 @@ structure Theorems : Prop where
   genericKnowledgeSound : Snark.GenericKnowledgeSound
   /-- Fiat-Shamir compilation keeps perfect interactive completeness (`Compiler/Snark.lean`). -/
   genericComplete : Snark.GenericComplete
+  /-- WHIR's compiler returning an IOP (Theorem 7.5): a linear Σ-IOP sound as a claim reduction
+  compiles with any scheme in WHIR's sense to an IOP round-by-round knowledge sound for WHIR's
+  extractor (`Compiler/PaperIop.lean`). -/
+  compiledIopKnowledgeSound : Snark.CompiledIopKnowledgeSound
+  /-- A complete linear Σ-IOP compiles with any complete scheme to a complete IOP
+  (`Compiler/PaperIop.lean`). -/
+  compiledIopComplete : Snark.CompiledIopComplete
+  /-- The BCS transformation of a round-by-round knowledge-sound IOP with a final cut is knowledge
+  sound in the random-permutation model for the paper's straight-line extractor
+  (`Compiler/Bcs.lean`). -/
+  bcsKnowledgeSound : Snark.BcsKnowledgeSound
+  /-- Knowledge soundness of the BCS transformation transfers, with the same bound, to any
+  extractor of a cut that agrees with the paper's on good runs (`Compiler/Bcs.lean`). -/
+  extractorTransfer : Snark.ExtractorTransfer
+  /-- The BCS transformation of a complete IOP is complete (`Compiler/Bcs.lean`). -/
+  bcsComplete : Snark.BcsComplete
 
 end Snark.Statement
 

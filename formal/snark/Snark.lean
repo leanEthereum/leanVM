@@ -11,6 +11,8 @@ public import Snark.Piop.GkrComplete
 public import Snark.M3.Generic.Instance
 public import Snark.Piop.Stacking
 public import Snark.Piop.Sumcheck
+public import Snark.Compiler.PaperIop
+public import Snark.Compiler.Bcs.Sound
 
 public section
 
@@ -31,7 +33,14 @@ with no hypothesis:
   and `Snark.genericComplete_holds` (`Snark/Compiler/FiatShamir/Complete.lean`):
   the Fiat-Shamir SNARK of a polynomial IOP and a polynomial commitment scheme is knowledge sound
   in the random-permutation model, for the straight-line extractor that reads the adversary's
-  transcript, and every script that always wins its interactive run is complete.
+  transcript, and every script that always wins its interactive run is complete;
+* `Snark.compiledIopKnowledgeSound_holds` and `Snark.compiledIopComplete_holds`
+  (`Snark/Compiler/PaperIop.lean`): WHIR's compiler returning an IOP (`Iop`), from a linear
+  Σ-IOP sound (complete) as a claim reduction;
+* `Snark.extractorTransfer_holds`, `Snark.bcsKnowledgeSound_holds` and `Snark.bcsComplete_holds`
+  (`Snark/Compiler/Bcs/Sound.lean`): the BCS transformation of a round-by-round knowledge-sound
+  IOP with a final cut is knowledge sound for the paper's extractor and for any extractor of a
+  cut that agrees with it on good runs, with the same bound, and keeps completeness.
 
 leanVM is an instance. The two-oracle random-oracle model the proofs pass
 through (`Snark/Compiler/FiatShamir/Rom/Sound.lean`:
@@ -88,6 +97,26 @@ The generic PIOP blocks' theorems are pinned here too: stacking through a layout
 #guard_msgs in
 #print axioms Snark.Piop.sumcheck_complete
 
+/-- info: 'Snark.compiledIopKnowledgeSound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.compiledIopKnowledgeSound_holds
+
+/-- info: 'Snark.compiledIopComplete_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.compiledIopComplete_holds
+
+/-- info: 'Snark.bcsKnowledgeSound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.bcsKnowledgeSound_holds
+
+/-- info: 'Snark.extractorTransfer_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.extractorTransfer_holds
+
+/-- info: 'Snark.bcsComplete_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.bcsComplete_holds
+
 /-- **The end theorems of the generic SNARK**, `Snark/Statement/Theorems.lean`. -/
 theorem Snark.theorems_hold : Snark.Statement.Theorems where
   compiledKnowledgeSound := Snark.compiledKnowledgeSound_holds
@@ -96,6 +125,11 @@ theorem Snark.theorems_hold : Snark.Statement.Theorems where
   extractorsAgree := Snark.extractorsAgree_holds
   genericKnowledgeSound := Snark.genericKnowledgeSound_holds
   genericComplete := Snark.genericComplete_holds
+  compiledIopKnowledgeSound := Snark.compiledIopKnowledgeSound_holds
+  compiledIopComplete := Snark.compiledIopComplete_holds
+  bcsKnowledgeSound := Snark.bcsKnowledgeSound_holds
+  extractorTransfer := Snark.extractorTransfer_holds
+  bcsComplete := Snark.bcsComplete_holds
 
 /-- info: 'Snark.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

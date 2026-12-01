@@ -5,6 +5,7 @@ public import Pcs.Whir.Params.Opening
 public import Pcs.Whir.Complete.Scheme
 public import Pcs.Bridge.StackedWhirCut
 public import Pcs.Bridge.StackedWhirPaper
+public import Pcs.Bridge.StackedWhirAgrees
 public import Pcs.Whir.Sound.DescentT
 public import Pcs.Ring.Reduction
 
@@ -18,7 +19,9 @@ opening is sound, by the deployed WHIR opening (`Pcs.Whir.Params.stackedOpeningS
 (`Pcs.Whir.Complete.stackedOpeningComplete_holds`, `Pcs/Whir/Complete/Scheme.lean`);
 stacked WHIR meets `iop`'s polynomial commitment interface at the deployed threshold, list bound
 and descent extractor (`Pcs/Bridge/`: `stackedWhir_sound`, `stackedWhir_paperSound`,
-`stackedWhirCut_sound`, `stackedWhir_complete`); ring switching is a sound and complete claim
+`stackedWhirCut_sound`, `stackedWhir_complete`), and its extractor agrees with its list decoder
+on the opening's good runs at every threshold, list bound and extractor meeting pcs's contract
+(`stackedWhirAgrees_holds`); ring switching is a sound and complete claim
 reduction (`Pcs.Ring.ringSwitchSound_holds`, `Pcs.Ring.ringSwitchComplete_holds`,
 `Pcs/Ring/Reduction.lean`).
 The build fails if its axiom footprint ever grows beyond Lean's three standard axioms. -/
@@ -37,6 +40,7 @@ theorem Pcs.theorems_hold : Pcs.Statement.Theorems where
     stackedWhir_complete Pcs.Whir.Complete.stackedOpeningComplete_holds
   ringSwitchSound := Pcs.Ring.ringSwitchSound_holds
   ringSwitchComplete := Pcs.Ring.ringSwitchComplete_holds
+  stackedWhirAgrees := Pcs.stackedWhirAgrees_holds
 
 /-- info: 'Pcs.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -3,12 +3,14 @@ module
 public import Iop.Interface.PaperSound
 public import Iop.Interface.ClaimReduction.Comp
 public import Iop.Interface.ClaimReduction.ToReduction
+public import Iop.Interface.ExtractorAgrees
+public import Iop.Statement.Interface.Iop
 
 public section
 
 /-! # The interactive oracle proof toolkit
 
-The verifier language and its run on a proof (`Iop/Statement/Verifier/`), its round-by-round reading and specifications, the prover's scripts, the stack claims and the sumcheck and multilinear verifier blocks (`Iop/Statement/`), and the interfaces a polynomial commitment scheme, a polynomial IOP and a claim reduction meet (`Iop/Statement/Interface/`: `PolyCommitment`, `Reduction`, `PolyCommitment.PaperSound`, `OpeningCut`, `ClaimReduction`). The proofs are the round-by-round calculus (`Iop/RoundByRound/`), the stacking identities and the bridges to CompPoly, a sound scheme as a scheme in WHIR's sense (`Iop/Interface/PaperSound.lean`), and claim reductions' rules, composition and reading as polynomial IOPs (`Iop/Interface/ClaimReduction/`). `pcs` and `snark` build on it; neither sees the other. The build fails if the axiom footprint of the theorems below ever grows beyond Lean's three standard axioms. -/
+The verifier language and its run on a proof (`Iop/Statement/Verifier/`), its round-by-round reading and specifications, the prover's scripts, the stack claims and the sumcheck and multilinear verifier blocks (`Iop/Statement/`), and the interfaces an interactive oracle proof, a polynomial commitment scheme, a polynomial IOP and a claim reduction meet (`Iop/Statement/Interface/`: `Iop`, `PolyCommitment`, `Reduction`, `PolyCommitment.PaperSound`, `PolyCommitment.ExtractorAgrees`, `OpeningCut`, `ClaimReduction`). The proofs are the round-by-round calculus (`Iop/RoundByRound/`), the stacking identities and the bridges to CompPoly, a sound scheme as a scheme in WHIR's sense whose extractor agrees with any list decoder of its words (`Iop/Interface/PaperSound.lean`, `Iop/Interface/ExtractorAgrees.lean`), and claim reductions' rules, composition and reading as polynomial IOPs (`Iop/Interface/ClaimReduction/`). `pcs` and `snark` build on it; neither sees the other. The build fails if the axiom footprint of the theorems below ever grows beyond Lean's three standard axioms. -/
 
 /-- info: 'Iop.rbrSound_of_spec' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
@@ -64,5 +66,10 @@ The verifier language and its run on a proof (`Iop/Statement/Verifier/`), its ro
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Iop.ClaimReduction.Complete.toReduction
+
+/-- info: 'Iop.PolyCommitment.extractorAgrees_of_sound' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Iop.PolyCommitment.extractorAgrees_of_sound
 
 end
