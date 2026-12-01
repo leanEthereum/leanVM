@@ -38,8 +38,9 @@
   Model's `newRust`, `Err(BytecodeShape)` where it is `none`), the exact heap (`newFullT`), room `newP` and drift
   `newD`. The room is `outerBound k + newBound k + 16 blockLen k + 2144`, not the brief's `outerBound k + newBound k`:
   the sort loop's progress (`sortLoop_some`, through `newT_spec` and `blocksT_spec`) asks `16 blockLen k + 2144`
-  more than the bound (`Budget.roomBound`'s surplus). The fuzzer never saw an allocation fail without it, so it is
-  the proof's, but the contract must carry it; `Budget.room_le_heap` budgets it at every `k ≤ 19`. The room is also
+  more than the bound (`Budget.roomBound`'s surplus). The surplus is what the proof route's `sortLoop_some` needs;
+  the fuzzer did not separate the two rooms (its Room bucket includes the surplus), so it does not show whether the
+  code needs it. The contract carries it; `Budget.room_le_heap` budgets it at every `k ≤ 19`. The room is also
   at least the IV preimage's (`preimage k`), which `newBound` covers only for `k < 20` (`Budget.preimage_le`).
 
   ## Main definitions
@@ -55,6 +56,7 @@
   * `AllocAt.perm`, `WrN.mono`, `InputAt.keep`, `Saved.keep`, `Fr.keep`, `MemberAtH.keep`, `ResultAt.keep`
   * `HoldsTH.mono_pre'`, `newFullT_some`: the model's trace succeeds under `Room` for `newP`
   * `newContract_of_exact`: `NewContractT` gives `NewContract`
+  * `newContractTH_of_exact`: `NewContractT` gives the total form `ContractTH`, stopping with `HeapStop` at `newP`
 -/
 
 import Rv64mc.CoreH.Contract
@@ -640,6 +642,20 @@ theorem newContract_of_exact {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat
         · exact absurd h hbl
       exact hst₀ b (hp'.mem_iff.2 hbb)
 
+/-- **The total contract follows from the exact-stop form** (by `newFullT_spec`): `ContractTH` with peak `newP`, so
+the run stops (`a0 = 2`) only without `Room` for `newP`, since under it the model's trace succeeds. Its drift is the
+heap's end, as `NewContractT`'s: the bound `τ + newD` on the new blocks is proved under `Room` only
+(`newContract_of_exact`). -/
+theorem newContractTH_of_exact {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} (h : NewContractT env p i need) :
+    ∀ ws, ContractTH env p i need (NewPre env ws) (NewPost env ws) (fun regs _ a => NewOut regs a)
+      (fun _ _ => newP ws) (fun _ _ => env.alloc.top) := by
+  intro ws live own τ
+  refine (h ws live own τ).mono_stop ?_
+  rintro regs m r' m' ⟨-, ⟨g, hA, -, hτ⟩⟩ ⟨h2, hnone⟩
+  refine ⟨h2, fun hroom => ?_⟩
+  obtain ⟨l', bufs, pk, hr, -⟩ := newFullT_some hA hτ hroom
+  rw [hnone g hA] at hr; cases hr
+
 end Rv64mc.ProofF.BytecodeNew
 
 /-! ## Axioms -/
@@ -666,3 +682,8 @@ end Rv64mc.ProofF.BytecodeNew
 info: 'Rv64mc.ProofF.BytecodeNew.newContract_of_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms Rv64mc.ProofF.BytecodeNew.newContract_of_exact
+
+/--
+info: 'Rv64mc.ProofF.BytecodeNew.newContractTH_of_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Rv64mc.ProofF.BytecodeNew.newContractTH_of_exact
