@@ -1,5 +1,6 @@
 import LeanVMTests.Guest.CoreDataCheck
 import LeanVM.Compiler.Sound.Obl.Check
+import LeanVM.Core.Memory.Callees
 
 /-!
 # `guest-oblgen`: the guest's data of the soundness obligations
@@ -165,19 +166,6 @@ def readGuest (env : Environment) : Except String Guest := do
 
 /-! ## The families -/
 
-/-- The functions a block calls, every branch and arm. -/
-partial def calls : List Stmt → List FnId
-  | [] => []
-  | s :: ss =>
-    let here := match s with
-      | .call f _ _ => [f]
-      | .callIf _ f _ => [f]
-      | .dispatch _ fs _ _ => fs
-      | .ite _ z e => calls z ++ calls e
-      | .match_ _ arms => arms.flatMap calls
-      | .atom _ | .ret _ => []
-    here ++ calls ss
-
 /-- The numbers of a specialization's name `{pre}__L{a}_L{b}…`. -/
 def nums (pre name : String) : Option (List Nat) :=
   if name.startsWith (pre ++ "__L") then
@@ -245,7 +233,7 @@ def tables (G : Guest) : Except String Tables := do
     return (l, s)
   let mains ← (named "opening_queries").mapM fun (j, f) => do
     let (l, s) ← entryOf j
-    unless (calls f.body).contains l do throw s!"{G.names[j]!} does not call its loop helper {nameOf l}"
+    unless (Memory.Stmt.blockCallees f.body).contains l do throw s!"{G.names[j]!} does not call its loop helper {nameOf l}"
     unless 1 ≤ l && l ≤ G.fns.size do throw s!"{G.names[j]!}'s loop helper {l} is not a core function"
     return { idx := j, shape := s, loopIdx := l - 1 : Main }
   unless mains.length == G.loops.length do
