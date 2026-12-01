@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Core.Memory.Size
+public import LeanVM.Core.Memory.Callees
 
 /-!
 # The words of a path, the callees of a block
@@ -76,27 +77,6 @@ def Stmt.blockWords : List Stmt → Option (ℕ × List FnId)
 def Stmt.armsWords : List (List Stmt) → Option (ℕ × List FnId)
   | [] => some (0, [])
   | a :: as => Option.addW (Stmt.blockWords a) (Stmt.armsWords as)
-end
-
-mutual
-/-- The functions a statement can call. -/
-def Stmt.callees : Stmt → List FnId
-  | .ite _ z n => Stmt.blockCallees z ++ Stmt.blockCallees n
-  | .match_ _ arms => Stmt.armsCallees arms
-  | .call f _ _ => [f]
-  | .callIf _ f _ => [f]
-  | .dispatch _ fs _ _ => fs
-  | _ => []
-
-/-- The functions a block can call. -/
-def Stmt.blockCallees : List Stmt → List FnId
-  | [] => []
-  | s :: ss => Stmt.callees s ++ Stmt.blockCallees ss
-
-/-- The functions any arm can call. -/
-def Stmt.armsCallees : List (List Stmt) → List FnId
-  | [] => []
-  | a :: as => Stmt.blockCallees a ++ Stmt.armsCallees as
 end
 
 section Syntax

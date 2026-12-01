@@ -412,27 +412,14 @@ A proof names a core function by its name, not by its index, which an added func
 loop helper (`__loop{k}_f`, the `k`-th loop the compiler lowers in `f`) by its caller and its
 place among the caller's loops: `{caller}_loop{k}`, the `k`-th loop the caller's body names. -/
 
-/-- The functions a block names, in order, by index. -/
-partial def callees : List Stmt → List FnId
-  | [] => []
-  | s :: ss =>
-    let here := match s with
-      | .call f _ _ => [f]
-      | .callIf _ f _ => [f]
-      | .dispatch _ fs _ _ => fs
-      | .ite _ z e => callees z ++ callees e
-      | .match_ _ arms => arms.flatMap callees
-      | .atom _ | .ret _ => []
-    here ++ callees ss
-
- (name : String) : Bool := name.startsWith "__loop"
+def isLoop (name : String) : Bool := name.startsWith "__loop"
 
 /-- Each function's stable name: its own, a loop's from its first caller (`{caller}_loop{k}`). -/
 partial def stableNames (names : Array String) (P : LeanVM.Core.Program) : Array String := Id.run do
   -- a loop's first caller other than itself, and its place among that caller's loops
   let mut parent : Std.HashMap String (Nat × Nat) := {}
   for (f, j) in P.zipIdx do
-    let loops := (((callees f.body).map fun g => names.getD (g - 1) "").filter fun g =>
+    let loops := (((Memory.Stmt.blockCallees f.body).map fun g => names.getD (g - 1) "").filter fun g =>
       isLoop g && g != names.getD j "").eraseDups
     for (g, k) in loops.zipIdx do
       if !parent.contains g then parent := parent.insert g (j, k)

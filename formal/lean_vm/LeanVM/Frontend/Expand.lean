@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Frontend.Source
 public import LeanVM.Core
+public import LeanVM.Core.Memory.Callees
 public import LeanVM.Compiler.Trace
 public import LeanVM.Compiler.Unnamed
 public import LeanVM.Compiler.Pooled
@@ -2195,33 +2196,23 @@ def NStmt.resolveA (ns : List String) : List (List NStmt) → Except Error (List
   | a :: as => return (← NStmt.resolveL ns a) :: (← NStmt.resolveA ns as)
 end
 
-/-- The functions statements call, in order: a branch's zero block before its other one, a `match`'s arms in order. -/
-partial def NStmt.callees : List NStmt → List String
-  | [] => []
-  | s :: ss => (match s with
-      | .call f _ _ => [f]
-      | .callIf _ f _ => [f]
-      | .dispatch _ fs _ _ => fs
-      | .ite _ z nz => NStmt.callees z ++ NStmt.callees nz
-      | .match_ _ arms => arms.flatMap NStmt.callees
-      | _ => []) ++ NStmt.callees ss
-
 /-- What `main` (the first function) reaches of `fns`, in the order of a walk from it: each function's callees in
-the order its body names them, each the first time it is named (a snippet's program over the guest's functions). -/
-def reached (fns : Array Pending) : List Pending := Id.run do
-  let byName : Std.HashMap String Pending := fns.foldl (init := {}) fun m e => m.insert e.fn.name e
-  let some root := fns[0]? | return []
-  let mut order : Array String := #[root.fn.name]
-  let mut seen : Std.HashSet String := {root.fn.name}
+the order its body names them (`Core.Memory.Stmt.blockCallees`), each the first time it is named (a snippet's
+program over the guest's functions). -/
+def reached (fns : Array Pending) : Except Error (List Pending) := do
+  let ns := fns.toList.map (·.fn.name)
+  let bodies ← fns.mapM fun e => NStmt.resolveL ns e.fn.body
+  let mut order : Array FnId := #[1]
+  let mut seen : Std.HashSet FnId := {1}
   let mut i := 0
   for _ in fns do
     let some f := order[i]? | break
-    for c in NStmt.callees ((byName[f]?.map (·.fn.body)).getD []) do
+    for c in Core.Memory.Stmt.blockCallees (bodies[f - 1]?.getD []) do
       unless seen.contains c do
         order := order.push c
         seen := seen.insert c
     i := i + 1
-  return order.toList.filterMap (byName[·]?)
+  return order.toList.filterMap (fns[· - 1]?)
 
 /-- A function the compiler lowers, expanded: its core function, its calls by index, with its name, its trace and
 what the back end reads of its source as queued (`Compiler.TracedFn`), its source lines, and the source name of each
@@ -2250,7 +2241,7 @@ def expandAll (p : Source.Program) (snippet : Bool := false) : Except Error (Lis
   if main.inline then throw { msg := "main cannot be `@inline`" }
   let queue := #[main] ++ (p.funcs.filter (·.name != "main")).toArray
   let fns ← expandQueue p 1000000 0 queue #[]
-  let fns := if snippet then reached fns else fns.toList
+  let fns ← if snippet then reached fns else pure fns.toList
   let ns := fns.map (·.fn.name)
   fns.zipIdx.mapM fun (e, i) => finish ns e i
 
