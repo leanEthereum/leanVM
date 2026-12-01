@@ -365,7 +365,7 @@ QKECCAK_VARS_CAP = QKECCAK_VARS_CAP_PLACEHOLDER
 # A node defers one claim on the stacked bytecode. DEFER_SIZE is the region one
 # sub-proof's verification exports (the claim's point, then its value);
 # DEFER_STMT_* index the batched claim a node's OWN statement carries, laid out the
-# same way. The Fiat-Shamir seed rides the public input rather than being baked,
+# same way. The Fiat-Shamir IV rides the public input rather than being baked,
 # so one compiled guest verifies proofs of any inner program.
 BYTECODE_LOG = BYTECODE_LOG_PLACEHOLDER  # log rows of the bytecode blocks
 DEFER_SIZE = DEFER_SIZE_PLACEHOLDER
@@ -382,9 +382,9 @@ AGG_SEED_3 = AGG_SEED_3_PLACEHOLDER
 AGG_SEED_4 = AGG_SEED_4_PLACEHOLDER
 AGG_CHILD_PAD = AGG_CHILD_PAD_PLACEHOLDER
 AGG_CHILD_WORDS = 2 + DEFER_SIZE + DEFER_STMT_CELLS
-# The statement digest's preimage: the STMT_HEADER header cells (the seed, then the
+# The statement digest's preimage: the STMT_HEADER header cells (the IV, then the
 # leanXMSS and leanSPHINCS claim-list digests and the DA one), then the deferred
-# cells. No domain tag: every field has a fixed width, and the seed leads, binding
+# cells. No domain tag: every field has a fixed width, and the IV leads, binding
 # this bytecode and the proof system's version.
 STMT_HEADER = STMT_HEADER_PLACEHOLDER
 STMT_DEFER_OFF = STMT_HEADER
@@ -3662,7 +3662,7 @@ def bus_grind_check(word, tabs, d: Const):
     return 0
 
 
-def verify_sub(pi_0, pi_1, seed_0, seed_1, g_squares, defer_out):
+def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
     # In-circuit verification of ONE inner proof for the statement (pi_0, pi_1),
     # mirroring `crates/verifier` step for step; the `# ---- ... ----` headers below run
     # in that order. All proof data is hinted HERE, so each call pops the next
@@ -3675,11 +3675,11 @@ def verify_sub(pi_0, pi_1, seed_0, seed_1, g_squares, defer_out):
     claim_pool = HeapBuf(N_CLAIMS)
     tabs = g_squares * GEN ** WIN_TAB_AT
 
-    # ---- seed (statement pre-bound: hinted sub pi + baked program digest) ----
+    # ---- sponge seed (statement pre-bound: hinted sub pi + baked program digest) ----
     # The sponge's first permutation takes the program digest and the statement as
     # its rate, from the zero state.
     sp = StackBuf(KECCAK_STATE)
-    keccak_cells([seed_0, seed_1, pi_0, pi_1], sp, final=0)
+    keccak_cells([iv_0, iv_1, pi_0, pi_1], sp, final=0)
     stream = HeapBuf(STREAM_CAP)
     hint_witness(stream[0:STREAM_CAP], "stream")
     cursor = stream  # the proof stream, replayed word by word (advance = * g)
@@ -4407,9 +4407,9 @@ def verify_sig_lean_sphincs(signer, byte_bits):
 # ========================== statements and the claim lists ==========================
 
 
-def statement_digest(seed_0, seed_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer):
+def statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer):
     # A node's statement, hashed to the two words the VM publishes, over the
-    # proving environment's Fiat-Shamir seed (the proof system's version and this
+    # proving environment's Fiat-Shamir IV (the proof system's version and this
     # bytecode), the leanXMSS and leanSPHINCS claim-list digests, its DA digest (zeros
     # without a root), and the DEFER_STMT_CELLS deferred-claim cells. A
     # parent rebuilds a child's statement with this same call, over list digests it
@@ -4419,8 +4419,8 @@ def statement_digest(seed_0, seed_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer):
     # The preimage is fixed-length, so a plain hash beats the Fiat-Shamir chain.
     # Every value is one cell, hashed as its two lanes.
     cells = StackBuf(STMT_CELLS)
-    cells[0] = seed_0  # the STMT_HEADER header cells
-    cells[1] = seed_1
+    cells[0] = iv_0  # the STMT_HEADER header cells
+    cells[1] = iv_1
     cells[2] = xd_0
     cells[3] = xd_1
     cells[4] = sd_0
@@ -4905,10 +4905,10 @@ def main():
     # digest. It rides the statement rather than the bytecode, so nothing here has to
     # know its own hash; the outer verifier pins it, and every child statement rebuilt
     # below copies it, which is what keeps a whole tree on one bytecode.
-    fs_seed = StackBuf(2)
-    hint_witness(fs_seed, "fs_seed")
-    seed_0 = fs_seed[0]
-    seed_1 = fs_seed[1]
+    fiat_shamir_iv = StackBuf(2)
+    hint_witness(fiat_shamir_iv, "fiat_shamir_iv")
+    iv_0 = fiat_shamir_iv[0]
+    iv_1 = fiat_shamir_iv[1]
 
     # Every HeapBuf's size is computed before the first call (zkDSL.md, where a buffer is reserved).
     lx_table_size = lx_slots_g ** 4
@@ -5011,11 +5011,11 @@ def main():
         hint_witness(carried[0:DEFER_STMT_CELLS], "child_defer")
         child_da = da_digests * xc ** 2
         hint_witness(child_da[0:2], "child_da")
-        pi_0, pi_1 = statement_digest(seed_0, seed_1, cx_0, cx_1, cs_0, cs_1, child_da[1], child_da[GEN], carried)
+        pi_0, pi_1 = statement_digest(iv_0, iv_1, cx_0, cx_1, cs_0, cs_1, child_da[1], child_da[GEN], carried)
         pi = xc * xc
         child_pi[pi] = pi_0
         child_pi[pi * GEN] = pi_1
-        verify_sub(pi_0, pi_1, seed_0, seed_1, g_squares, child_fresh * xc ** DEFER_SIZE)
+        verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, child_fresh * xc ** DEFER_SIZE)
         written[xc * GEN] = base * nsub_g
     assert written[n_children_g] == n_total_g
 
@@ -5039,7 +5039,7 @@ def main():
     else:
         aggregate_claims(n_children_g, child_pi, child_fresh, child_carried, defer_stmt, g_squares * GEN ** WIN_TAB_AT)
 
-    own_0, own_1 = statement_digest(seed_0, seed_1, xd_0, xd_1, sd_0, sd_1, da[1], da[GEN], defer_stmt)
+    own_0, own_1 = statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da[1], da[GEN], defer_stmt)
     pub_ptr = GEN ** 0
     assert pub_ptr[1] == own_0
     assert GEN[1] == own_1

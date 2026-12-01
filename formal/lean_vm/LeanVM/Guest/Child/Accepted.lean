@@ -162,15 +162,15 @@ theorem stackLog_ge_of_buildLayout {bytecode : List K} (hbl : bytecode.length = 
 /-- **A child the deferring verifier accepts, its openings agreeing at every query step, is one the
 guest program accepts**, for a bytecode of `2^23` words. -/
 theorem acceptableChild_of_accepted {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)
-    {seed : Digest256} {child : Child}
+    {iv : Digest256} {child : Child}
     (hshape : child.statement.deferredClaim.HasBytecodeShape bytecode)
-    (hv : verifyDeferred bytecode seed (statementDigest seed child.statement) child.freshClaim
+    (hv : verifyDeferred bytecode iv (statementDigest iv child.statement) child.freshClaim
       child.proof = true)
     (hcaps : ∀ step ∈ Limits.queryStepsOf
-      (deferringVerifierProgram child.freshClaim bytecode (statementDigest seed child.statement))
-        (Coverage.childVerifierStart seed child),
+      (deferringVerifierProgram child.freshClaim bytecode (statementDigest iv child.statement))
+        (Coverage.childVerifierStart iv child),
       Limits.OpeningsAgree step.1 step.2) :
-    AcceptableChild bytecode seed child where
+    AcceptableChild bytecode iv child where
   deferredClaimShaped := hshape
   verifies := hv
   stackLogAtLeastMinimum _ _ h :=

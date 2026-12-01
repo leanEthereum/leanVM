@@ -38,25 +38,25 @@ theorem mem_bufL {b : ℕ} {sizes : List ℕ} {cs : List (List E)} {i : ℕ} (h1
   rw [List.getD_eq_getElem _ _ h1', List.getD_eq_getElem _ _ h2, ← he]
   exact List.getElem_mem hl
 
-variable (fs : FnId → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
+variable (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
 
 /-- **Buffer `i` of `main`'s honest words** sits at its base. -/
 theorem mem_hLmain {i : ℕ} (hi : i < 10) :
-    ((mPos (hData seed s w) (fp + fs fn_idx% «main»)).getD i 0, (hOwn seed s w).getD i []) ∈
-      hLmain fs fp seed s w :=
+    ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0, (hOwn iv s w).getD i []) ∈
+      hLmain fs fp iv s w :=
   List.mem_append_left _ (mem_bufL (by simp [mSizes]; omega) (by simp [hOwn]; omega))
 
 /-- `main`'s words read buffer `i` at `g` to its base. -/
-theorem reads_hLmain {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp seed s w)) {i : ℕ}
-    (hi : i < 10) : ReadsAt rd (gen ^ (mPos (hData seed s w) (fp + fs fn_idx% «main»)).getD i 0)
-      ((hOwn seed s w).getD i []) :=
-  B1.Da.reads_of_memL hM (mem_hLmain fs fp seed s w hi)
+theorem reads_hLmain {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp iv s w)) {i : ℕ}
+    (hi : i < 10) : ReadsAt rd (gen ^ (mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0)
+      ((hOwn iv s w).getD i []) :=
+  B1.Da.reads_of_memL hM (mem_hLmain fs fp iv s w hi)
 
-variable {seed s w}
+variable {iv s w}
 
 /-- **The children's claims' shapes**: `bytecodeVars` coordinates each. -/
 theorem kid_shapes {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVars)
-    (hrel : NodeRelation bytecode seed s w) : ∀ c ∈ w.children,
+    (hrel : NodeRelation bytecode iv s w) : ∀ c ∈ w.children,
       c.freshClaim.bytecodePoint.length = bytecodeVars ∧
         c.statement.deferredClaim.bytecodePoint.length = bytecodeVars := by
   have hlog : Nat.log2 bytecode.length = bytecodeVars := by rw [hbl, Nat.log2_two_pow]

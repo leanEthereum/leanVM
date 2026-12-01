@@ -95,15 +95,15 @@ theorem open_stacked_completeAtBPE : open_stacked_completeAtBPE_Spec := by
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **`verify_sub_completeBTPE`'s `hos`**, from `open_stacked_completeAtBPE_Spec`. -/
-theorem vs_hos_ofE (hP : open_stacked_completeAtBPE_Spec) {bytecode : List K} {seed : Digest256} {c : Child}
-    (S : ChildSegs bytecode seed c) (hS : SegSteps S)
-    (hvd : verifyDeferred bytecode seed (Node.statementDigest seed c.statement)
+theorem vs_hos_ofE (hP : open_stacked_completeAtBPE_Spec) {bytecode : List K} {iv : Digest256} {c : Child}
+    (S : ChildSegs bytecode iv c) (hS : SegSteps S)
+    (hvd : verifyDeferred bytecode iv (Node.statementDigest iv c.statement)
       c.freshClaim c.proof = true)
     {κ : ℕ} (hκ : 11 ≤ κ) (hrf : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (W : VsWordsOs fs)
     (bs : List ℕ) (sqE : ℕ) (pv : List (List E × Main.Layout)) :
     CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.kids bs sqE).getD 12 noKid pv).Lin
       ((S.kids bs sqE).getD 12 noKid pv).args ((S.kids bs sqE).getD 12 noKid pv).Out
-      (fun rd t => vsPos bytecode seed c rd t ∧ t.Every (ExactAt coreProgram rd)) (osBosAt fs W.Bnd S.μs) := by
+      (fun rd t => vsPos bytecode iv c rd t ∧ t.Every (ExactAt coreProgram rd)) (osBosAt fs W.Bnd S.μs) := by
   have h : CompleteAtDTBR fs cert κ (B1.Whir.openName S.μs) [(S.cW bs, S.xsW), (sqE, expTabAllWords)]
       (B1.Whir.rateSel S.rate :: capOf S.s7.perm ++ [S.target, (digestHalves S.root).1,
         (digestHalves S.root).2, ptr (S.cW bs), ptr sqE * gen ^ winTabAt]) (vsOsOut S.μs S.w)
@@ -135,16 +135,16 @@ theorem vs_kids_exact_of_vk {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ 
 every node**, given its `open_stacked` callee's trees popping the child's Merkle hints and
 its other callees with computed hints exact. -/
 theorem verify_sub_completeBTPE {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (W : VsWordsOs fs) {Bvk κ : ℕ}
-    (hκ : 16 ≤ κ) (hK : VsKidsExact fs cert κ W Bvk) {seed : Digest256} {c : Child}
-    (S : ChildSegs bytecode seed c) (sqE outE : ℕ) (Lin : Main.Layout)
+    (hκ : 16 ≤ κ) (hK : VsKidsExact fs cert κ W Bvk) {iv : Digest256} {c : Child}
+    (S : ChildSegs bytecode iv c) (sqE outE : ℕ) (Lin : Main.Layout)
     (hst : c.proof.stream.length ≤ Coverage.childStreamCap)
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.cells c.freshClaim) ∈ Lin)
     (hos : ∀ bs pv, CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.kids bs sqE).getD 12 noKid pv).Lin
       ((S.kids bs sqE).getD 12 noKid pv).args ((S.kids bs sqE).getD 12 noKid pv).Out
-      (fun rd t => vsPos bytecode seed c rd t ∧ t.Every (ExactAt coreProgram rd)) (osBosAt fs W.Bnd S.μs)) :
-    CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin (vsArgs seed c sqE outE) (Returns [])
+      (fun rd t => vsPos bytecode iv c rd t ∧ t.Every (ExactAt coreProgram rd)) (osBosAt fs W.Bnd S.μs)) :
+    CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin (vsArgs iv c sqE outE) (Returns [])
       (fun rd t ↦ (vsTsAny fs W Bvk S.μs S.rate t ∧
-        SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode seed c)) ∧
+        SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode iv c)) ∧
         t.Every (ExactAt coreProgram rd))
       (vsBoundAt W Bvk S.μs S.rate) := by
   refine CompleteAtDTBR.monoV (verify_sub_completeBTGE hbl W hκ hK.vk S sqE outE Lin hst hexp hout
@@ -153,9 +153,9 @@ theorem verify_sub_completeBTPE {bytecode : List K} (hbl : bytecode.length = 2 ^
   subst e
   obtain ⟨b, outs, rfl, hB⟩ := hQn
   obtain ⟨tcp, tvt, tos, ncp, nvt, nos, hmem, himpl⟩ :=
-    vs_hon_child_pops S (args := vsArgs seed c sqE outE) rfl b outs hB hst hv
+    vs_hon_child_pops S (args := vsArgs iv c sqE outE) rfl b outs hB hst hv
   have hQ : ∀ t ∈ [tcp, tvt, tos],
-      VsKidQ (vsPcp S.logMem S.hs) (fun rd t ↦ vsPvt S.logMem S.rowsN S.H.n rd t) (vsPos bytecode seed c) rd t := by
+      VsKidQ (vsPcp S.logMem S.hs) (fun rd t ↦ vsPvt S.logMem S.rowsN S.H.n rd t) (vsPos bytecode iv c) rd t := by
     intro t ht
     obtain ⟨hm, a, r, hvt'⟩ := hmem t ht
     exact hKq t hm ⟨a, r, hvt'⟩
@@ -176,15 +176,15 @@ theorem verify_sub_completeBTPE {bytecode : List K} (hbl : bytecode.length = 2 ^
 every node**, on segments whose query steps are the child's. -/
 theorem verify_sub_completeBTSE {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)
     (hrf : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (W : VsWordsOs fs) {Bvk κ : ℕ}
-    (hκ : 16 ≤ κ) (hK : VsKidsExact fs cert κ W Bvk) {seed : Digest256} {c : Child}
-    (S : ChildSegs bytecode seed c) (hS : SegSteps S)
-    (hvd : verifyDeferred bytecode seed (Node.statementDigest seed c.statement)
+    (hκ : 16 ≤ κ) (hK : VsKidsExact fs cert κ W Bvk) {iv : Digest256} {c : Child}
+    (S : ChildSegs bytecode iv c) (hS : SegSteps S)
+    (hvd : verifyDeferred bytecode iv (Node.statementDigest iv c.statement)
       c.freshClaim c.proof = true) (sqE outE : ℕ) (Lin : Main.Layout)
     (hst : c.proof.stream.length ≤ Coverage.childStreamCap)
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.cells c.freshClaim) ∈ Lin) :
-    CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin (vsArgs seed c sqE outE) (Returns [])
+    CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin (vsArgs iv c sqE outE) (Returns [])
       (fun rd t ↦ (vsTsAny fs W Bvk S.μs S.rate t ∧
-        SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode seed c)) ∧
+        SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode iv c)) ∧
         t.Every (ExactAt coreProgram rd))
       (vsBoundAt W Bvk S.μs S.rate) :=
   verify_sub_completeBTPE hbl W hκ hK S sqE outE Lin hst hexp hout

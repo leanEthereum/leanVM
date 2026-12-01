@@ -298,13 +298,13 @@ def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × Li
       (recordQueries (k rows)).bind fun r ↦ .ret (r.1, (i, ps) :: r.2)
 
 /-- The queries the deferring verifier makes on a child's proof (`verifyDeferred` over the bytecode
-`bytecode` and the seed `seed`), each with the height of the commitment it opens; none if it
+`bytecode` and the IV `iv`), each with the height of the commitment it opens; none if it
 rejects the proof or its fresh claim. -/
-def childQueries (bytecode : List K) (seed : Digest256) (c : Child) : List (ℕ × List ℕ) :=
+def childQueries (bytecode : List K) (iv : Digest256) (c : Child) : List (ℕ × List ℕ) :=
   match Id.run (Compile.run (m := Id) keccakF1600
-      (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed
+      (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest iv
           c.statement)))
-      ⟨⟨keccakF1600 (seedInput seed (statementDigest seed c.statement)), [], none⟩,
+      ⟨⟨keccakF1600 (seedInput iv (statementDigest iv c.statement)), [], none⟩,
         c.proof.stream, c.proof.openings, []⟩) with
   | some ((_, queries), st) => queries.map fun (i, ps) ↦ ((st.roots[i]?.map (·.2.1)).getD 0, ps)
   | none => []
@@ -421,11 +421,11 @@ def colGroupOrder (layout : Layout) : Entry :=
 /-- A child's hints: its proof stream zero-padded to `streamCap` (`stream`); the
 tables' rounds (`zc_tau_max`) and log heights (`table_logs`); the two layout orders; and every
 query's leaf and path. Nothing for a proof whose sizes do not read. -/
-def childHints (bytecode : List K) (seed : Digest256) (c : Child) : List (String × Entry) :=
+def childHints (bytecode : List K) (iv : Digest256) (c : Child) : List (String × Entry) :=
   match announcedLayoutAndRate bytecode c.proof.stream with
   | none => []
   | some (layout, _) =>
-    let queries := merkleHints true (childQueries bytecode seed c) c.proof.openings
+    let queries := merkleHints true (childQueries bytecode iv c) c.proof.openings
     let rounds := layout.tableLogHeights.foldl max 0
     [("stream", c.proof.stream ++ List.replicate (streamCap - c.proof.stream.length) 0),
       ("zc_tau_max", [count rounds]),
@@ -470,12 +470,12 @@ def daPick (s : NodeStatement) (w : NodeWitness) : ℕ :=
   else (w.children.findIdx? fun c ↦ c.statement.claims.daDigest == s.claims.daDigest).getD w.children.length
 
 /-- **Every push of an honest run**, in the order an honest aggregation makes them: the node's
-sizes (`meta`) and seed (`fs_seed`), the claim lists (`claims`) and the
+sizes (`meta`) and IV (`fiat_shamir_iv`), the claim lists (`claims`) and the
 duplicates (`dup_claims`), each raw signature's slot (`raw_index`, `sp_raw_index`) and hints, each
 child's sizes (`child_meta`), slots, carried claim (`child_defer`), DA digest (`child_da`) and
 hints, the batching's hints or a leaf's deferred value (`leaf_defer`), the blob matrix's hints and
 the DA digest's pick. -/
-def honestPushes (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
+def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :
     List (String × Entry) :=
   let rawX := w.xmssSignatures
   let rawS := w.sphincsSignatures
@@ -487,7 +487,7 @@ def honestPushes (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w :
   [("meta", [count s.claims.xmss.length, count xr.duplicates.length, count rawX.length,
       count s.claims.sphincs.length, count sr.duplicates.length, count rawS.length,
       count w.children.length, count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
-    ("fs_seed", digestCells seed)] ++
+    ("fiat_shamir_iv", digestCells iv)] ++
   listPushes "claims" (s.claims.xmss.map xCells) ++
   listPushes "claims" (s.claims.sphincs.map sCells) ++
   (xr.duplicates.map xCells ++ sr.duplicates.map sCells).map ("dup_claims", ·) ++
@@ -498,7 +498,7 @@ def honestPushes (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w :
     ("child_meta", [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length]) ::
       childSlotPushes xs ++ childSlotPushes ss ++
       [("child_defer", c.statement.deferredClaim.cells), ("child_da", digestCells c.statement.claims.daDigest)] ++
-      childHints bytecode seed c) ++
+      childHints bytecode iv c) ++
   (if w.children = [] then [("leaf_defer", [s.deferredClaim.bytecodeValue])] else batchPushes w.batchingHints) ++
   (w.daMatrix.map (fun c ↦ daHints c.1 c.2)).getD [] ++
   [("da_pick", [count (daPick s w)])]
@@ -510,27 +510,27 @@ namespace LeanVM.Guest
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Prover
 
-/-- **The witness streams** on the statement `s`, from the witness `w`, under the seed `seed`: the
+/-- **The witness streams** on the statement `s`, from the witness `w`, under the IV `iv`: the
 honest pushes, by stream. Of the bytecode `bytecode`, the deferring verifier reads only the length. -/
-def guestStreams (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
+def guestStreams (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :
     Prover.Streams :=
-  Prover.group (Prover.honestPushes bytecode seed s w)
+  Prover.group (Prover.honestPushes bytecode iv s w)
 
 /-- **The guest's advice** on a node: `main`'s frame size and the compiler's hints by `pc`,
 generated (`Statement/Data/AdviceHints*.lean`), and the witness streams. -/
-def guestAdvice (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
+def guestAdvice (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :
     Exec.Advice :=
-  ⟨Data.adviceMainFrame, Data.adviceHints, guestStreams bytecode seed s w⟩
+  ⟨Data.adviceMainFrame, Data.adviceHints, guestStreams bytecode iv s w⟩
 
 /-- **The guest's execution on a node**: the executor's run of the guest program `guest` on the
-statement's digest under `guest`'s seed, with the guest's advice; the execution, or the `pc` and
+statement's digest under `guest`'s iv, with the guest's advice; the execution, or the `pc` and
 fault it stops at. `guest` is `guestProgram`, an argument so that a run may pass an equal program
 whose instructions read faster. -/
 def guestExecution (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) :
     Except (ℕ × Exec.Fault) (Execution guest) :=
-  let seed := deployedSeed guest
-  Exec.execute guest (PublicInput.ofDigest (statementDigest seed s))
-    (guestAdvice (bytecodeWords guest) seed s w)
+  let iv := deployedIv guest
+  Exec.execute guest (PublicInput.ofDigest (statementDigest iv s))
+    (guestAdvice (bytecodeWords guest) iv s w)
 
 /-- **The guest's prover**: the honest prover's (`prove`, over `π`, at the rate `2^-ρ`, `fuel`
 nonces per proof of work) proof of the guest's execution on the node; `none` if the executor
@@ -539,7 +539,7 @@ def guestProve {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState
     (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) (ρ fuel : ℕ) :
     m (Option Proof) :=
   match guestExecution guest s w with
-  | .ok t => prove π guest (PublicInput.ofDigest (statementDigest (deployedSeed guest) s)) t ρ fuel
+  | .ok t => prove π guest (PublicInput.ofDigest (statementDigest (deployedIv guest) s)) t ρ fuel
   | .error _ => pure none
 
 end LeanVM.Guest

@@ -75,44 +75,44 @@ theorem mainCompletePE_deployed (hE : MainExactHyp) :
 
 /-- **The children's loop, every node exact**: `MainExactHyp`'s field still open, at the deployed instance. -/
 def MainExactHypL5 : Prop :=
-  ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
-    (B1.Main.hm B2C.fs 0 seed s w).nc ≠ 0 →
-    B1.CompleteAtDTBR B2C.fs B2C.cert 23 fn_idx% «main_loop4» (B1.Main.hLmain B2C.fs 0 seed s w)
-      [1, gen ^ (B1.Main.hm B2C.fs 0 seed s w).nc, (B1.Main.hm B2C.fs 0 seed s w).a409,
-        (B1.Main.hm B2C.fs 0 seed s w).a77, (B1.Main.hm B2C.fs 0 seed s w).a117,
-        gen ^ ((B1.Main.hm B2C.fs 0 seed s w).nlx + (B1.Main.hm B2C.fs 0 seed s w).nxd),
-        (B1.Main.hm B2C.fs 0 seed s w).a80,
-        (B1.Main.hm B2C.fs 0 seed s w).a117 *
-          gen ^ ((B1.Main.hm B2C.fs 0 seed s w).nlx + (B1.Main.hm B2C.fs 0 seed s w).nxd),
-        gen ^ ((B1.Main.hm B2C.fs 0 seed s w).nls + (B1.Main.hm B2C.fs 0 seed s w).nsd),
-        (B1.Main.hm B2C.fs 0 seed s w).a406, (B1.Main.hm B2C.fs 0 seed s w).aDa,
-        (digestHalves (B1.Main.hm B2C.fs 0 seed s w).seed).1, (digestHalves (B1.Main.hm B2C.fs 0 seed s w).seed).2,
-        (B1.Main.hm B2C.fs 0 seed s w).a394, (B1.Main.hm B2C.fs 0 seed s w).et,
-        (B1.Main.hm B2C.fs 0 seed s w).a400] (B1.Returns [])
+  ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
+    (B1.Main.hm B2C.fs 0 iv s w).nc ≠ 0 →
+    B1.CompleteAtDTBR B2C.fs B2C.cert 23 fn_idx% «main_loop4» (B1.Main.hLmain B2C.fs 0 iv s w)
+      [1, gen ^ (B1.Main.hm B2C.fs 0 iv s w).nc, (B1.Main.hm B2C.fs 0 iv s w).a409,
+        (B1.Main.hm B2C.fs 0 iv s w).a77, (B1.Main.hm B2C.fs 0 iv s w).a117,
+        gen ^ ((B1.Main.hm B2C.fs 0 iv s w).nlx + (B1.Main.hm B2C.fs 0 iv s w).nxd),
+        (B1.Main.hm B2C.fs 0 iv s w).a80,
+        (B1.Main.hm B2C.fs 0 iv s w).a117 *
+          gen ^ ((B1.Main.hm B2C.fs 0 iv s w).nlx + (B1.Main.hm B2C.fs 0 iv s w).nxd),
+        gen ^ ((B1.Main.hm B2C.fs 0 iv s w).nls + (B1.Main.hm B2C.fs 0 iv s w).nsd),
+        (B1.Main.hm B2C.fs 0 iv s w).a406, (B1.Main.hm B2C.fs 0 iv s w).aDa,
+        (digestHalves (B1.Main.hm B2C.fs 0 iv s w).iv).1, (digestHalves (B1.Main.hm B2C.fs 0 iv s w).iv).2,
+        (B1.Main.hm B2C.fs 0 iv s w).a394, (B1.Main.hm B2C.fs 0 iv s w).et,
+        (B1.Main.hm B2C.fs 0 iv s w).a400] (B1.Returns [])
       (B1.Main.mainPredsHP B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
-        (deployedVsT w) s w (mainPopsD seed s w)).withExact.P5
+        (deployedVsT w) s w (mainPopsD iv s w)).withExact.P5
       (B1.Main.mainBsH B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w).B5
 
 /-- **`MainExactHyp` from the children's loop alone**: `main_loop2` exact for free, `main_loop3` by
 `mainGoalsRE_l4`. -/
-theorem mainExactHyp_of_l5 (h : MainExactHypL5) : MainExactHyp := fun seed s w hr hl hok =>
+theorem mainExactHyp_of_l5 (h : MainExactHypL5) : MainExactHyp := fun iv s w hr hl hok =>
   { l3 := fun h0 => (B1.Main.mainGoalsRR_l3 hr hl Count.mainStatics.main (fun _ => rfl) h0).andEvery
       (B1.everyOn_exact main_loop2_exactFree)
     l4 := B1.Main.mainGoalsRE_l4 hr hl Count.mainStatics.main fun _ => rfl
-    l5 := h seed s w hr hl hok }
+    l5 := h iv s w hr hl hok }
 
 /-- **Each child's `verify_sub` call at the deployed instance, every node exact**: `verifySubGoalsTBR_deployedE`'s trees
 also exact on the memory. -/
 def VsExactHyp : Prop :=
-  ∀ seed s w, NodeRelation bytecode seed s w → ChildrenOk bytecode seed w →
-    VerifySubGoalsTBR B2C.fs B2C.cert 0 seed s w
-      (fun rd c t ↦ (deployedVsT w c t ∧ SameStreams (t.pops coreProgram rd) (pvH bytecode seed w c)) ∧
+  ∀ iv s w, NodeRelation bytecode iv s w → ChildrenOk bytecode iv w →
+    VerifySubGoalsTBR B2C.fs B2C.cert 0 iv s w
+      (fun rd c t ↦ (deployedVsT w c t ∧ SameStreams (t.pops coreProgram rd) (pvH bytecode iv w c)) ∧
         t.Every (ExactAt coreProgram rd))
       (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
 
 /-- **The children's loop, every node exact**, given each child's `verify_sub` call's trees exact. -/
-theorem mainExactHypL5_of_vs (h : VsExactHyp) : MainExactHypL5 := fun seed s w hr hl hok =>
-  B1.Main.mainGoalsRR_l5E bytecode_length hr hl Count.mainStatics (h seed s w hr hok)
+theorem mainExactHypL5_of_vs (h : VsExactHyp) : MainExactHypL5 := fun iv s w hr hl hok =>
+  B1.Main.mainGoalsRR_l5E bytecode_length hr hl Count.mainStatics (h iv s w hr hok)
     (childListPopsHyp _ _ _ hr hl) fun _ => rfl
 
 /-- **`VsExactHyp` from `verify_sub`'s callees with computed hints exact** at `B2C.fs`. -/

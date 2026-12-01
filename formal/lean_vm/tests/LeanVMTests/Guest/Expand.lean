@@ -19,7 +19,7 @@ of the deployed guest (`Manifest.lean`). Recomputed here from the Lean data: the
 length, the function count, the instructions of each opcode, the source's functions and constant
 arrays, the source's placeholders' log size.
 That `guestProgram` is the bytecode the Rust proves, every instruction, is
-`lake exe node-vectors` (its Fiat-Shamir IV against `Manifest.fsSeed`).
+`lake exe node-vectors` (its Fiat-Shamir IV against `Manifest.fiatShamirIv`).
 -/
 
 namespace LeanVMTests.Guest.Data

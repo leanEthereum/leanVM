@@ -18,7 +18,7 @@ public import LeanVM.Guest.AcceptableChild
 /-!
 # The limits of the guest's completeness
 
-`NodeRelation bytecode seed s w` (`Statement/LeanVmGuest.lean`) admits witnesses on which the
+`NodeRelation bytecode iv s w` (`Statement/LeanVmGuest.lean`) admits witnesses on which the
 deployed guest (`guests/lean_ethereum.py`) does not run to completion.
 Completeness assumes two hypotheses beside `NodeRelation`, each a precise predicate on the witness:
 
@@ -29,7 +29,7 @@ Completeness assumes two hypotheses beside `NodeRelation`, each a precise predic
   completeness does not cover it. An honest prover within them is never refused. The guest's proofs
   take them with `NodeRelation`'s signature claims held and the coverage table below `2^23`
   (`GuestLimits`), which their caps give.
-* **`ChildrenOk bytecode seed w`, every child one the guest accepts** (`AcceptableChild`,
+* **`ChildrenOk bytecode iv w`, every child one the guest accepts** (`AcceptableChild`,
   `LeanVM/Guest/AcceptableChild.lean`): besides `NodeRelation`'s conditions, a child's stack log at
   least `20` and its proof stream at most `8192` scalars, both of which `NodeRelation`'s acceptance
   gives (`Child/Accepted.lean`); its openings agree in the guest's Merkle caps (the guest writes
@@ -66,9 +66,9 @@ structure DeployedLimitsB (statement : NodeStatement) (witness : NodeWitness) : 
   atMostMaxRows : ∀ p ∈ witness.daMatrix, p.2.rows.length ≤ LeanDa.maxRows
 
 /-- The deployed limits of a node `NodeRelation` admits. -/
-theorem DeployedLimits.toB {bytecode : List K} {seed : Digest256} {statement : NodeStatement}
+theorem DeployedLimits.toB {bytecode : List K} {iv : Digest256} {statement : NodeStatement}
     {witness : NodeWitness} (hl : DeployedLimits statement witness)
-    (hN : NodeRelation bytecode seed statement witness) : DeployedLimitsB statement witness where
+    (hN : NodeRelation bytecode iv statement witness) : DeployedLimitsB statement witness where
   toDeployedLimits := hl
   atMostSixteenChildren := by
     have hb := hN.2.2.2
@@ -113,8 +113,8 @@ theorem GuestLimits.childClaimListsBelow2Pow23 {statement : NodeStatement} {witn
 /-! ## The children's hypotheses -/
 
 /-- **Every child is one the guest accepts.** -/
-abbrev ChildrenOk (bytecode : List K) (seed : Digest256) (w : NodeWitness) : Prop :=
-  ∀ c ∈ w.children, AcceptableChild bytecode seed c
+abbrev ChildrenOk (bytecode : List K) (iv : Digest256) (w : NodeWitness) : Prop :=
+  ∀ c ∈ w.children, AcceptableChild bytecode iv c
 
 end
 end LeanVM.Guest

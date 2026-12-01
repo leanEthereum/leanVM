@@ -16,7 +16,7 @@ Lake (`ModuleImportInfo.addImport`) puts into a module's trace each import's pub
 
 ## What stays global
 
-The statement keeps its meaning. Global by nature: the bytecode and its layout (`Statement/Data/`), facts about the bytecode as a whole (`deployedSeed`, the decoder tables), the jump table, `main`'s entry, the halting pc, and the table of `g^pc` for the pcs used. Only late glue modules import them; every per-function and generic module is data-free (checked in the build, like `B2C/CertFirewall.lean`), and the glue imports per-function modules privately. One statement change is for the user to decide: moving `guestProgram` and its import of `Statement.Data.Bytecode` out of `Statement/LeanVmGuest.lean`, with no definition changed.
+The statement keeps its meaning. Global by nature: the bytecode and its layout (`Statement/Data/`), facts about the bytecode as a whole (`deployedIv`, the decoder tables), the jump table, `main`'s entry, the halting pc, and the table of `g^pc` for the pcs used. Only late glue modules import them; every per-function and generic module is data-free (checked in the build, like `B2C/CertFirewall.lean`), and the glue imports per-function modules privately. One statement change is for the user to decide: moving `guestProgram` and its import of `Statement.Data.Bytecode` out of `Statement/LeanVmGuest.lean`, with no definition changed.
 
 ## The layout
 

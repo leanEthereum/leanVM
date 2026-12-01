@@ -41,12 +41,12 @@ abbrev vsBackT : List Stmt := vsMapsT ++ (vsCtabT ++ (vsLamT ++ vsTailT))
 
 /-- **What `verify_sub`'s front establishes.** -/
 structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : Type where
-  seed : Digest256
+  iv : Digest256
   pi : Digest256
-  hseed : (σ (.n (val% «verify_sub» "seed_0")), σ (.n (val% «verify_sub» "seed_1"))) = digestHalves seed
+  hiv : (σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1"))) = digestHalves iv
   hpi : (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))) = digestHalves pi
   hcap0 : [σ (.n (val% «verify_sub» "sp[8]")), σ (.n (val% «verify_sub» "sp[9]")), σ (.n (val% «verify_sub» "sp[10]")), σ (.n (val% «verify_sub» "sp[11]")), σ (.n (val% «verify_sub» "sp[12]"))] =
-    capOf (keccakF1600 (seedInput seed pi))
+    capOf (keccakF1600 (seedInput iv pi))
   h8 : σ (.n (val% «verify_sub» "s3#0[1]")) = 0
   h9 : σ (.n (val% «verify_sub» "s3#0[2]")) = 0
   h10 : σ (.n (val% «verify_sub» "s3#0[3]")) = 0
@@ -203,7 +203,7 @@ theorem vs_front {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {C : CallRel}
   simp only [holdsList_append] at hb
   -- the head, the words, the sizes
   obtain ⟨h8, h9, h10, h11, hk, hb⟩ := vsHeadT_holds hb
-  obtain ⟨seed, pi, hseed, hpi, hcap0⟩ := vs_seed hk h8 h9 h10 h11
+  obtain ⟨iv, pi, hiv, hpi, hcap0⟩ := vs_seed hk h8 h9 h10 h11
   obtain ⟨hw, hrw, hk39, hb⟩ := vsReadsT_holds hb
   obtain ⟨lir, logMem, hl1, hl4, h61, h66, hm1, hm30, h27, h72, ds, hdsL, hdims, hkb, hkbv, hb⟩ :=
     vsSizesT_holds hκ L hC hb
@@ -290,9 +290,9 @@ theorem vs_front {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {C : CallRel}
     rw [List.getD_eq_getElem _ _ (show 5 < (Tables.tableHeightsOf rowsN).length by omega)]
     simpa using h6
   refine ⟨⟨{
-      seed := seed,
+      iv := iv,
       pi := pi,
-      hseed := hseed,
+      hiv := hiv,
       hpi := hpi,
       hcap0 := hcap0,
       h8 := h8,

@@ -146,7 +146,7 @@ theorem RunsWith.always {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : L
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- **The honest opening's terminal point has the stack's log of coordinates.** -/
 theorem w_point_length : S.w.point.length = S.μs :=

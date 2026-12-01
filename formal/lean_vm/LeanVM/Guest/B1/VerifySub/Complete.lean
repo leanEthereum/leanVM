@@ -34,18 +34,18 @@ open LeanVM.Node LeanVM.Guest.Memory
 @[expose] public section
 
 /-- **The frames match the callees** on an honest child, with the own buffers at `b`. -/
-def VsCallsMatch {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+def VsCallsMatch {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
     (sqE outE : ℕ) (Lin : Main.Layout) : Prop :=
   ∀ (b : ℕ) (outs : List (List E × Main.Layout)), VsOuts S (bases b (vsSizes)) sqE outs →
     ∀ rd : Reader, Main.MemL rd (bufL b (vsSizes) S.ownW) → Main.MemL rd Lin →
-      CallsMatch (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs seed c sqE outE))
+      CallsMatch (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE))
         ((vsCPre.filterMap (Stmt.callSF (vsσ rd (vsW S.gw (bases b (vsSizes)) outs)
-          (vsArgs seed c sqE outE)))).map
-          (Main.mkCall (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs seed c sqE outE))))
+          (vsArgs iv c sqE outE)))).map
+          (Main.mkCall (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE))))
         (kidsAt (S.kids (bases b (vsSizes)) sqE) [] outs) outs
 
-theorem vs_w253 {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest256} {c : Child}
-    (S : ChildSegs bytecode seed c) {bs : List ℕ} {sqE : ℕ} {outs : List (List E × Main.Layout)}
+theorem vs_w253 {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256} {c : Child}
+    (S : ChildSegs bytecode iv c) {bs : List ℕ} {sqE : ℕ} {outs : List (List E × Main.Layout)}
     (O : VsOuts S bs sqE outs) : vsW S.gw bs outs 253 = gen ^ S.d := by
   rw [vsW_r (j := 2) (k := 0) (a := 253) (by norm_num) (by decide) rfl, O.o2, S.d_eq hbl]; simp
 
@@ -54,13 +54,13 @@ theorem vs_kidsAt_getD (ks : List KidD) (outs : List (List E × Main.Layout)) (j
   simp [kidAt]
 
 /-- **`verify_sub`'s lift obligations on an honest child.** -/
-theorem vs_obligations {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest256}
-    {c : Child} (S : ChildSegs bytecode seed c) (fs : FnId → ℕ) {sqE outE : ℕ}
+theorem vs_obligations {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256}
+    {c : Child} (S : ChildSegs bytecode iv c) (fs : FnId → ℕ) {sqE outE : ℕ}
     {Lin : Main.Layout} {κ : ℕ} (hκ : 14 ≤ κ) (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin)
     (hout : (outE, BytecodeClaim.cells c.freshClaim) ∈ Lin) (hcm : VsCallsMatch S sqE outE Lin) :
     let K := fun fp ↦ S.kids (bases (fp + fs fn_idx% «verify_sub») (vsSizes)) sqE
     let own := fun fp ↦ bufL (fp + fs fn_idx% «verify_sub») (vsSizes) S.ownW
-    let args := vsArgs seed c sqE outE
+    let args := vsArgs iv c sqE outE
     (∀ fp outs, OutsOk (kidsAt (K fp) [] outs) outs →
       RegionsOk (fun i ↦ Main.RegionL Lin i ∨ Main.RegionL (own fp) i) (fun _ ↦ False)
         (kidsAt (K fp) [] outs) outs) ∧

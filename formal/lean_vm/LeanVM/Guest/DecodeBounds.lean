@@ -25,10 +25,10 @@ import LeanVM.ToMathlib.List
 
 The output's length does not grow with the steps: every list the decoder builds is counted by a
 word of `main`'s frame that `main`'s checks bound (`MainFacts`, `validCounts_of`), or has a fixed
-length. Through `decode_eq_numbered` the decoding is the seed, the statement `decStmt` and the
+length. Through `decode_eq_numbered` the decoding is the IV, the statement `decStmt` and the
 witness `decWitN`, so its length is a sum of:
 
-* the seed, `4`; the statement, `57 + 3·(x + s)` at most, its `x` leanXMSS and `s` leanSPHINCS
+* the IV, `4`; the statement, `57 + 3·(x + s)` at most, its `x` leanXMSS and `s` leanSPHINCS
   claims (`3` numbers each) at most `2^κ` each, its deferred claim `24` cells at most;
 * the children, at most `16`, each a statement whose claims lie in the two regions of the coverage
   table (`kidSlots`, at most `2^κ` slots together), a claim, and a proof: its stream the cursor's
@@ -478,8 +478,8 @@ end Witness
 the input (so each child's cursor at most `8192`). -/
 theorem length_decoding_le {input : PublicInput} (rd : Reader) (σ : Val) (Vn : NFrames)
     (cl : E → E → ℕ) {M : ℕ} (hc : ValidCounts σ M)
-    (hk : ExplainsPublicInput input ⟨decSeed σ, decStmt σ rd, decWitN σ rd Vn cl⟩) :
-    (encode (⟨decSeed σ, decStmt σ rd, decWitN σ rd Vn cl⟩ : Decoding)).length ≤
+    (hk : ExplainsPublicInput input ⟨decIv σ, decStmt σ rd, decWitN σ rd Vn cl⟩) :
+    (encode (⟨decIv σ, decStmt σ rd, decWitN σ rd Vn cl⟩ : Decoding)).length ≤
       2189305 + 697 * M := by
   have hcl : ∀ c < nKids σ,
       cl (Vn (fn_idx% verify_sub) (subArgs rd σ c) [] (.n (val% «verify_sub» "stream")))

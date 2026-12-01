@@ -10,7 +10,7 @@ public import LeanVM.Guest.Child.Reads
 /-!
 # The decoder's readers within their bounds
 
-The fast decoder's readers, compiled (the seed `decSeedRC`, the statement `decStmtRC`, the witness
+The fast decoder's readers, compiled (the IV `decIvRC`, the statement `decStmtRC`, the witness
 `decWitRC`), on the dictionary the replay of a valid execution of the guest leaves
 (`replayDict`), the fallback logarithm priced at most `Dl`. **`readers_le`**: together at most
 `readersConst + 58·Dl + readersWord·2^κ`, `2^κ` the memory's words:
@@ -205,7 +205,7 @@ theorem stream_le_replayDict (hv : ValidExecution guestProgram input t) {c : ℕ
       End.decode t.memory :=
     decodeSites_eq (fresh_empty tagLanes) (fresh_empty tagEntries)
       Fast.discreteLog_discreteLogSpec hv
-  have hk : Node.ChildrenProven (bytecodeWords guestProgram) (End.decode t.memory).seed
+  have hk : Node.ChildrenProven (bytecodeWords guestProgram) (End.decode t.memory).iv
       (End.decode t.memory).witness := (End.guest_knowledge input t hv).2.2.2.1
   rw [← hD] at hk
   have hmem : decKidR cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback
@@ -226,7 +226,7 @@ abbrev readersConst : ℕ := 7970000000
 /-- **The readers' prices on a valid execution**, the fallback logarithm priced at most `Dl`. -/
 theorem readers_le (hv : ValidExecution guestProgram input t) (pdl₀ : K → ℕ) {Dl : ℕ}
     (hdl : ∀ x, pdl₀ x ≤ Dl) :
-    decSeedRC.price cellTabs (replayDict t) t.memory +
+    decIvRC.price cellTabs (replayDict t) t.memory +
         decStmtRC.price cellTabs (replayDict t) t.memory dlFallback pdl₀ +
         decWitRC.price cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback pdl₀ ≤
       readersConst + 58 * Dl + readersWord * 2 ^ t.logMemorySize := by
@@ -243,8 +243,8 @@ theorem readers_le (hv : ValidExecution guestProgram input t) (pdl₀ : K → �
   rw [← gLogR_replayDict hv 22, ← gLogR_replayDict hv 23, ← gLogR_replayDict hv 2,
     ← gLogR_replayDict hv 5] at hraw
   obtain ⟨hs03, hs2223, hs2, hs5, hs6⟩ := hc
-  -- the seed, the statement
-  have e1 := decSeedR_le (hR t.memory) hT.main
+  -- the IV, the statement
+  have e1 := decIvR_le (hR t.memory) hT.main
   have e2 := decStmtR_le (hR t.memory) hT.main
   -- the regions, every mark off the lane table
   have hrg := regionsR_le (hR t.memory) hT.main (cM := 306) fun x hx ↦ by
