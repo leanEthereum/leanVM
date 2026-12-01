@@ -17,6 +17,141 @@ namespace LeanVM.Ram.Compiler
 open Lean Meta Elab
 open LeanVM.Ram.Lang (MachineValue MachineProgram MachineEncoding Term Includes)
 
+/-- The unfolding equation of `f`: a specialization's own (`f.ram_unfold`), else Lean's. -/
+def unfoldEqnFor? (f : Name) : MetaM (Option Name) := do
+  if (← getEnv).contains (f ++ `ram_unfold) then return some (f ++ `ram_unfold)
+  getUnfoldEqnFor? f
+
+/-- Whether `x` reads a dictionary outside the values of the environment that are not
+dictionaries: a closure capturing such a value (a `let` before it) holds the value, not the
+dictionary. -/
+def touchesDictOutside (ctx : Ctx) (x : Expr) : MetaM Bool := do
+  unless ← touchesDict x do return false
+  let held ← ctx.vals.filterMapM fun en ↦ do
+    let .enc y := en | return none
+    if !y.hasFVar || !(← touchesDict y) || (← dictOf? y).isSome then return none
+    return some y
+  if held.isEmpty then return true
+  touchesDict (x.replace fun s ↦ if held.contains s then some (mkConst ``Unit.unit) else none)
+
+/-- Whether an argument of `e` holds a closure over the dictionary: a function (a `fun` or a
+partial application) mentioning it outside the values of the environment, not a branch of a
+match or an `if`. -/
+partial def closesOverDict (ctx : Ctx) (e : Expr) : MetaM Bool := do
+  let found ← IO.mkRef false
+  let rec go (x : Expr) : MetaM Unit := do
+    if (← found.get) || x.hasLooseBVars || ctx.holds x || !(← touchesDictOutside ctx x) then
+      return
+    match x with
+    | .lam .. => found.set true
+    | .app .. =>
+      if (← whnfR (← inferType x)).isForall then found.set true; return
+      let env ← getEnv
+      let elim := match x.getAppFn with
+        | .const f _ => isCasesOnRecursor env f || (Meta.isMatcherCore env f) ||
+            f == ``ite || f == ``dite || f == ``cond || f == ``Bool.rec
+        | _ => false
+      for y in x.getAppArgs do
+        unless elim && y.isLambda do go y
+    | .letE _ _ v _ _ => go v
+    | .mdata _ b => go b
+    | .proj _ _ b => go b
+    | _ => pure ()
+  for a in e.getAppArgs do go a
+  found.get
+
+/-- **A recursive callee specialized at a closure reading the dictionary.** In the call `e` of
+the recursive `f`, the function arguments that mention the dictionary `d` (`fun x ↦ h d x`, `h`
+reading it) are fixed in a new definition `f.ramSpecD<k>`, of `d` and of `f`'s other arguments
+that are not closed types or instances. Its unfolding equation `f.ramSpecD<k>.ram_unfold` is
+`f`'s, its recursive calls at the same closures replaced by calls of it, so it compiles as a
+function of the dictionary threading it; the call becomes `f.ramSpecD<k> d …` (definitionally
+`e`). None when no function argument mentions `d`. The new definition has no universe
+parameters: `f` is taken at the call's universe levels, so a call at universe variables (a
+universe-polymorphic caller) is not specialized, none. -/
+def specializeDict? (ctx : Ctx) (d e : Expr) : MetaM (Option Expr) := do
+  let .const f lvls := e.getAppFn | return none
+  -- a call at universe variables (a universe-polymorphic caller) is not specialized
+  if lvls.any (·.hasParam) then return none
+  let args := e.getAppArgs
+  let fixedAt ← args.mapM fun a ↦ do
+    if !(← touchesDictOutside ctx a) then return false
+    return (← whnfR (← inferType a)).isForall
+  unless fixedAt.any id do return none
+  -- a closure that captures more than the dictionary is not specialized: the call compiles as
+  -- any other
+  if (args.zip fixedAt).any fun (a, fx) ↦ fx && a.hasAnyFVar (· != d.fvarId!) then return none
+  let some eqn ← unfoldEqnFor? f | return none
+  let info ← getConstInfo f
+  let bis ← forallTelescopeReducing (info.type.instantiateLevelParams info.levelParams lvls)
+    fun xs _ ↦ xs.mapM fun x ↦ x.fvarId!.getBinderInfo
+  -- the closed types, type formers, instances and proofs stay fixed too
+  let fixedAt ← (args.zip fixedAt).mapIdxM fun j (a, fx) ↦ do
+    if fx then return true
+    if a.hasFVar then return false
+    let ty ← inferType a
+    return (bis[j]?.map (·.isInstImplicit)).getD false || (← isTypeFormerType ty) || (← isProp ty)
+  withLocalDeclD `d (mkConst ``Dict) fun dl ↦ do
+  let rec withParams (j : Nat) (xs : Array Expr) (k : Array Expr → MetaM Expr) : MetaM Expr := do
+    if h : j < args.size then
+      if fixedAt[j]! then withParams (j + 1) xs k
+      else withLocalDeclD ((`x).appendIndexAfter j) (← inferType args[j]) fun x ↦
+        withParams (j + 1) (xs.push x) k
+    else k xs
+  withParams 0 #[] fun xs ↦ do
+    -- `f`'s arguments: the fixed ones (at `dl`), then the parameters in order
+    let mut gArgs := #[]
+    let mut i := 0
+    for h : j in [0:args.size] do
+      if fixedAt[j]! then
+        let a := args[j].replace fun y ↦ if y == d then some dl else none
+        let others := (← getLCtx).foldl (init := false) fun acc decl ↦
+          acc || (decl.fvarId != dl.fvarId! && a.containsFVar decl.fvarId &&
+            !xs.contains (mkFVar decl.fvarId))
+        if others then throwError "specialize {f}: a closure mentions more than the dictionary"
+        gArgs := gArgs.push a
+      else
+        gArgs := gArgs.push xs[i]!
+        i := i + 1
+    let body := mkAppN (mkConst f lvls) gArgs
+    let val ← mkLambdaFVars (#[dl] ++ xs) body
+    let ty ← inferType val
+    -- the same specialization made before, else a new one
+    let base := f.str "ramSpecD"
+    let env ← getEnv
+    let mut k := 0
+    let mut found : Option Name := none
+    while env.contains (base.appendIndexAfter k) do
+      if let some (.defnInfo di) := env.find? (base.appendIndexAfter k) then
+        if di.value == val then found := some (base.appendIndexAfter k)
+      k := k + 1
+    let spec ← match found with
+      | some n => pure n
+      | none => do
+        let n := base.appendIndexAfter k
+        addExposedDef n ty val
+        -- its unfolding: `f`'s, the recursive calls at the same fixed arguments its own
+        let pf := mkAppN (mkConst eqn lvls) gArgs
+        let some (_, _, rhs) := (← inferType pf).eq? | throwError "{eqn} is not an equation"
+        let rhs' := rhs.replace fun sub ↦
+          if sub.isAppOfArity f args.size then
+            let sa := sub.getAppArgs
+            let same := (Array.range args.size).all fun j ↦ !fixedAt[j]! || sa[j]! == gArgs[j]!
+            if same then
+              some (mkAppN (mkConst n) (#[dl] ++ (Array.range args.size).filterMap fun j ↦
+                if fixedAt[j]! then none else some sa[j]!))
+            else none
+          else none
+        let lhs := mkAppN (mkConst n) (#[dl] ++ xs)
+        let stmt ← mkEq lhs rhs'
+        let eqTy ← mkForallFVars (#[dl] ++ xs) stmt
+        let prf ← mkLambdaFVars (#[dl] ++ xs) (← mkExpectedTypeHint pf stmt)
+        addDecl <| .thmDecl
+          { name := n ++ `ram_unfold, levelParams := [], type := eqTy, value := prf }
+        pure n
+    return mkAppN (mkConst spec) (#[d] ++ (Array.range args.size).filterMap fun j ↦
+      if fixedAt[j]! then none else some args[j]!)
+
 mutual
 
 /-- **The translation** of `e`: its code, its price, and a proof of
@@ -73,6 +208,19 @@ partial def translate (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr) := d
         lit ``Rule.u8Lit (← mkAppM ``UInt8.toNat #[e])
       else pure none
     if let some r := r? then return r
+  -- a sum or difference of two numerals of words (`64 - n` in EthLib's `rotl` at a numeral `n`):
+  -- its value, a literal
+  let numeral (x : Expr) : Bool :=
+    x.isAppOfArity ``OfNat.ofNat 3 && (x.getArg! 1).rawNatLit?.isSome
+  if (e.isAppOfArity ``HSub.hSub 6 || e.isAppOfArity ``HAdd.hAdd 6) && !e.hasFVar &&
+      !e.hasMVar && numeral (e.getArg! 4) && numeral (e.getArg! 5) then
+    if ← isDefEq (← inferType e) (mkConst ``UInt64) then
+      let num ← mkAppM ``UInt64.toNat #[e]
+      let r ← withTransparency .all <| reduce num
+      if let some k := r.rawNatLit? <|> r.nat? then
+        let n := mkNatLit k
+        let hn ← mkExpectedTypeHint (← mkEqRefl n) (← mkEq num n)
+        return ← parts (← mkAppOptM ``Rule.wordLit #[ctx.P, ctx.env, e, n, hn])
   -- `let`: the body with the value itself, read from the environment where it occurs
   if let .letE _ ty v b _ := e then
     -- a function, a type, a proof, an instance: substituted
@@ -80,10 +228,19 @@ partial def translate (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr) := d
       return ← translate ctx (b.instantiate1 v)
     let (tv, _, pv) ← translate ctx v
     let ctx' ← ctx.push v
-    let (tb, cb, pb) ← translate ctx' (b.instantiate1 v)
+    let eb := b.instantiate1 v
+    let (tb, cb, pb) ← translate ctx' eb
     if tb.hasFVar then throwError "translate: the code of a `let` body depends on its variable"
-    let pb ← mkExpectedTypeHint pb (runsAt ctx' tb encE cb)
-    return ← parts (← mkAppM ``Runs.letIn #[pv, pb])
+    let pb ← mkExpectedTypeHint pb
+      (runsAt ctx' tb (← mkAppM ``MachineEncoding.encodeValue #[eb]) cb)
+    let r ← mkAppM ``Runs.letIn #[pv, pb]
+    let (t, c, _) ← parts r
+    -- stated at `e` through the equation `eb = e` (`rfl`, a `zeta`): the kernel compares the two
+    -- values themselves, never through their encodings, whose unfolding would evaluate the body
+    let heq ← mkExpectedTypeHint (← mkEqRefl eb) (← mkEq eb e)
+    let motive ← withLocalDeclD `z (← inferType e) fun z ↦ do
+      mkLambdaFVars #[z] (runsAt ctx t (← mkAppM ``MachineEncoding.encodeValue #[z]) c)
+    return (t, c, ← mkEqMP (← mkCongrArg motive heq) r)
   -- a function of a finite domain held as data (not a closure of the environment), at an index
   if let .app g i := e then
     let isClosure := ctx.vals.any fun en ↦ match en with
@@ -137,6 +294,9 @@ partial def translate (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr) := d
     if isCasesOnRecursor env f then
       if let some (t, c, p, _) ← translateCases { ctx with dict := none } f e then
         return (t, c, p)
+      if let some e' ← iotaCtor? e then
+        let (t, c, p) ← translate ctx (← unfoldMatchers e'.headBeta)
+        return (t, c, ← mkExpectedTypeHint p (runsAt ctx t encE c))
     if isSparseCasesOn env f then
       if let some (t, c, p, _) ← translateSparse { ctx with dict := none } f e then
         return (t, c, p)
@@ -638,7 +798,7 @@ where
 
 /-- Whether `f`'s unfolding mentions `f`. -/
 partial def isRecursive (f : Name) : MetaM Bool := do
-  let some eqn ← getUnfoldEqnFor? f | return false
+  let some eqn ← unfoldEqnFor? f | return false
   let ty := (← getConstInfo eqn).type
   return (ty.getForallBody.eq?.map fun (_, _, r) ↦ r.containsConst (· == f)).getD false
 
@@ -676,8 +836,15 @@ partial def compileOnDemand (ctx : Ctx) (f : Name) (e : Expr) : MetaM (Option Co
     -- an outlined definition whose instances mention its arguments: unfolded instead
     unless recursive do return none
     throwError "compile {f}: its types or instances are not closed"
-  let term := mkAppN e.getAppFn static
+  return some (← compileChain f (mkAppN e.getAppFn static) recursive ctx.reserved)
+
+/-- Compile `term` (`f` at its static arguments) as `f`'s next chain (`chainName`), at the next
+free index past `reserved`: a recursive `f` with the first measure its recursive calls decrease
+(the registered one, else the sizes of its encoded parameters). -/
+partial def compileChain (f : Name) (term : Expr) (recursive : Bool) (reserved : Array Nat) :
+    MetaM CompiledFn := do
   let ty ← inferType term
+  let static := term.getAppArgs
   let measures ← forallTelescopeReducing ty fun xs _ ↦ do
     let mut out := #[]
     for x in xs do
@@ -698,14 +865,14 @@ partial def compileOnDemand (ctx : Ctx) (f : Name) (e : Expr) : MetaM (Option Co
     | none => pure measures
   let name ← chainName f
   unless recursive do
-    let idx ← nextIndex ctx.reserved
-    return some (← withLCtx {} {} (compileFn name term idx none ctx.reserved))
+    let idx ← nextIndex reserved
+    return ← withLCtx {} {} (compileFn name term idx none reserved)
   let mut errs : Array MessageData := #[]
   for m in measures do
     let st ← saveState
     try
-      let idx ← nextIndex ctx.reserved
-      return some (← withLCtx {} {} (compileFn name term idx (some m) ctx.reserved))
+      let idx ← nextIndex reserved
+      return ← withLCtx {} {} (compileFn name term idx (some m) reserved)
     catch ex =>
       st.restore
       errs := errs.push ex.toMessageData
@@ -1119,9 +1286,10 @@ partial def translateM (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr × O
 /-- **The translation threading the dictionary**, in a function of a dictionary: code, price, a
 proof of `RunsS P env d t (encodeValue e) d' c` from the context's dictionary `d`, and `d'`. A value
 of the environment, or one that does not touch a dictionary, by `translate` (`Runs.toS`); a `let`,
-a call of a function of a dictionary, a match, a rule of `rulesS`, a definition taking a
-dictionary (compiled or unfolded) threading it; any other expression with a part that touches it
-(`hoistable?`) with that part bound first. -/
+a call of a function of a dictionary, a match (a `casesOn` on a constructor reduced), a rule of
+`rulesS`, a definition taking a dictionary (compiled or unfolded), a method of an instance (its
+field) threading it; any other expression with a part that touches it (`hoistable?`) with that
+part bound first. -/
 partial def translateS (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr × Expr) := do
   let some d := ctx.dict | throwError "translateS: no dictionary"
   let e := (← instantiateMVars e).consumeMData.headBeta
@@ -1144,8 +1312,19 @@ partial def translateS (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr × E
         e.getAppNumArgs == self.term.getAppNumArgs + self.args.size then
       if let (t, c, p, some d') ← translateSelfCall ctx self e then return (t, c, p, d')
   let inlined ← givenSelfLambda ctx e
+  -- a call whose dictionary argument is computed here (a branch, a `let`, a call): bound first
+  let dictArgFirst (cf : CompiledFn) (args : Array Expr) :
+      MetaM (Option (Expr × Expr × Expr × Expr)) := do
+    let some j := cf.params.idxOf? .dict | return none
+    let some a := args[j]? | return none
+    if a.isFVar || ctx.holds a then return none
+    trace[ram.compile] "dictionary argument {a}"
+    let some s ← hoistable? ctx a true | return none
+    return some (← bindS ctx s e e)
   if let some (cf, args) ← findCompiled? e then
-    if cf.params.contains .dict && !inlined then return ← translateCallS ctx cf args
+    if cf.params.contains .dict && !inlined then
+      if let some r ← dictArgFirst cf args then return r
+      return ← translateCallS ctx cf args
   if let .const f _ := e.getAppFn then
     let env ← getEnv
     if ← Meta.isMatcher f then
@@ -1153,6 +1332,8 @@ partial def translateS (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr × E
         return ← restate (← translateS ctx (← Core.betaReduce e'))
     if isCasesOnRecursor env f then
       if let some (t, c, p, some d') ← translateCases ctx f e then return (t, c, p, d')
+      if let some e' ← iotaCtor? e then
+        return ← restate (← translateS ctx (← unfoldMatchers e'.headBeta))
     if isSparseCasesOn env f then
       if let some (t, c, p, some d') ← translateSparse ctx f e then return (t, c, p, d')
     -- `Nat.casesOn` runs its scrutinee's code twice: one touching the dictionary bound first
@@ -1167,12 +1348,33 @@ partial def translateS (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr × E
       -- the dictionary read or written computed here: bound first
       if let some s ← hoistable? ctx e false then return ← bindS ctx s e e
       throwError "translate: {e} is not on the current dictionary {d}"
+    -- a callee given a closure reading the dictionary: a recursive one specialized at it, a
+    -- non-recursive one unfolded, the closure applied in place (`isRecursive` only then)
+    if ← closesOverDict ctx e then
+      if ← isRecursive f then
+        if let some e' ← specializeDict? ctx d e then
+          return ← restate (← translateS ctx e')
+      else
+        trace[ram.compile] "unfold at a closure of the dictionary: {f}"
+        if let some e' ← unfoldApp? e then
+          return ← restate (← translateS ctx (← unfoldMatchers e'.headBeta))
     -- a definition taking a dictionary: compiled (recursive or large), or unfolded
     if ← takesDict e then
       if !inlined && (← compileOnDemand ctx f e).isSome then
-        if let some (cf, args) ← findCompiled? e then return ← translateCallS ctx cf args
+        if let some (cf, args) ← findCompiled? e then
+          if let some r ← dictArgFirst cf args then return r
+          return ← translateCallS ctx cf args
       if let some e' ← unfoldApp? e then
         return ← restate (← translateS ctx (← unfoldMatchers e'.headBeta))
+  -- a method of an instance (a projection of a constructor): the constructor's field, threading
+  -- the dictionary
+  if let .proj _ i s := e.getAppFn then
+    let s' ← whnf s
+    if let .const c _ := s'.getAppFn then
+      if let some (.ctorInfo ci) := (← getEnv).find? c then
+        let field := s'.getArg! (ci.numParams + i)
+        return ← restate
+          (← translateS ctx (← unfoldMatchers (mkAppN field e.getAppArgs).headBeta))
   -- a part touching the dictionary, bound first
   if let some s ← hoistable? ctx e false then return ← bindS ctx s e e
   let (t, c, p) ← translate ctx e
@@ -1314,7 +1516,7 @@ partial def compileFn (name : Name) (term : Expr) (idx : Nat) (measure? : Option
         let head := lhs.getAppFn
         let some headName := head.constName? | throwError "compile: {lhs} has no head constant"
         let lvls := head.constLevels!
-        match ← getUnfoldEqnFor? headName with
+        match ← unfoldEqnFor? headName with
         | some eqn =>
           let pf := mkAppN (mkConst eqn lvls) lhs.getAppArgs
           let some (_, l, r) := (← inferType pf).eq? | throwError "{eqn} is not an equation"

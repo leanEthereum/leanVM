@@ -1,4 +1,5 @@
 import LeanVM.Ram.Compiler
+import EthLib.Base.DMap
 import LeanVMTests.Ram.Shape
 
 /-!
@@ -8,8 +9,9 @@ import LeanVMTests.Ram.Shape
 `twice`): the same code, prices and statements (`#same_as`, the names of `Gen` mapped to
 `Shape`'s), and compiles a list function, a match on a structure, a recursive function with a
 measure, an array function, library functions with function arguments, words, products in `K`,
-and functions of a dictionary: recursive, calling each other, through pairs and branches, and
-the fast extractor's and decoder's tables.
+and functions of a dictionary: recursive, calling each other, through pairs and branches,
+generic over a lawful map at an instance on the dictionary, and the fast extractor's and
+decoder's tables.
 -/
 
 namespace LeanVMTests.Ram.Gen
@@ -436,6 +438,113 @@ ram_compile staleResult := fun (d : Dict) (k : ℕ) ↦ (d, (d.set k 1).get k)
 #check @countNew.price_cons
 #check @countNew.costSpec
 
+/-! ## A lawful map at the dictionary
+
+A function generic over EthLib's lawful maps (`EthLib.Base.DMap`) compiles at an instance on
+`Dict`: a method of the instance is its field, a match on a value it returns reduces when the
+value is a constructor, and the dictionary it returns is the current one. The instance's methods
+are reducible, the run is structural recursion, and the entry takes the starting map (a map
+built inside the entry, such as `DMap.empty`, is not a dictionary the entry threads). -/
+
+open EthLib.Base (DMap)
+
+/-- The keys of a map of two tables: a count and numbered slots. -/
+inductive Slot where
+  | count
+  | slot (n : ℕ)
+
+ram_enc Slot
+
+/-- The type of the value at each key. -/
+abbrev SlotVal : Slot → Type
+  | .count => ℕ
+  | .slot _ => ℕ
+
+/-- The number of a key. -/
+def Slot.enc : Slot → ℕ
+  | .count => 0
+  | .slot n => n + 1
+
+theorem Slot.enc_inj {a b : Slot} (h : a.enc = b.enc) : a = b := by
+  cases a <;> cases b <;> simp_all [Slot.enc]
+
+/-- A value as a number. -/
+def SlotVal.enc : (k : Slot) → SlotVal k → ℕ
+  | .count, v => v
+  | .slot _, v => v
+
+/-- The value of a number. -/
+def SlotVal.dec : (k : Slot) → ℕ → SlotVal k
+  | .count, w => w
+  | .slot _, w => w
+
+theorem SlotVal.dec_enc (k : Slot) (v : SlotVal k) : SlotVal.dec k (SlotVal.enc k v) = v := by
+  cases k <;> rfl
+
+/-- The value at a key, stored as `v + 1`. -/
+abbrev slotGet? (d : Dict) (k : Slot) : Option (SlotVal k) :=
+  let w := d.get k.enc
+  if w = 0 then none else some (SlotVal.dec k (w - 1))
+
+/-- The dictionary with a key set. -/
+abbrev slotInsert (d : Dict) (k : Slot) (v : SlotVal k) : Dict :=
+  d.set k.enc (SlotVal.enc k v + 1)
+
+instance : DMap Dict Slot SlotVal where
+  empty := Dict.empty
+  get? := slotGet?
+  insert := slotInsert
+  get?_empty k := by simp [slotGet?, Dict.empty]
+  get?_insert_self m k v := by simp [slotGet?, slotInsert, SlotVal.dec_enc]
+  get?_insert_of_ne m k k' v h := by
+    have h' : k'.enc ≠ k.enc := fun e ↦ h (Slot.enc_inj e).symm
+    simp only [slotGet?, slotInsert, Dict.get_set_of_ne _ _ h']
+
+/-- A slot numbered by the count, unless it has a number. -/
+def numberSlot {M : Type} [DMap M Slot SlotVal] (m : M) (x : ℕ) : M :=
+  match DMap.get? m (Slot.slot x) with
+  | some _ => m
+  | none =>
+    let c : ℕ := match DMap.get? m Slot.count with
+      | some c => c
+      | none => 0
+    let m := DMap.insert m (Slot.slot x) (c : ℕ)
+    DMap.insert m Slot.count (c + 1 : ℕ)
+ram_compile numberSlot := numberSlot (M := Dict)
+
+/-- The derived operations. -/
+def countOnce {M : Type} [DMap M Slot SlotVal] (m : M) (x : ℕ) : M :=
+  if DMap.contains m (Slot.slot x) then m else DMap.insertIfNew m Slot.count (x : ℕ)
+ram_compile countOnce := countOnce (M := Dict)
+
+/-- The slots numbered along a list, by structural recursion. -/
+def numberSlots {M : Type} [DMap M Slot SlotVal] : List ℕ → M → M
+  | [], m => m
+  | x :: xs, m => numberSlots xs (numberSlot m x)
+ram_compile numberSlots measure fun xs _ ↦ xs.length := numberSlots (M := Dict)
+
+/-! A generic callee given a closure that reads the dictionary (`fun x ↦ DMap.get? m …`): a
+recursive one is specialized at it (`sumWith.ramSpecD_0`), a non-recursive one unfolded. -/
+
+/-- The sum of the values `f` gives along a list, if it gives them all. -/
+def sumWith (f : ℕ → Option ℕ) : List ℕ → Option ℕ
+  | [] => some 0
+  | x :: xs =>
+    match f x, sumWith f xs with
+    | some y, some z => some (y + z)
+    | _, _ => none
+
+/-- `sumWith` twice the same closure, not recursive. -/
+def sumTwice (f : ℕ → Option ℕ) (xs : List ℕ) : Option ℕ :=
+  match sumWith f xs with
+  | some a => some (a + a)
+  | none => none
+
+/-- The sum of the slots of a list, read from the map. -/
+def sumSlots {M : Type} [DMap M Slot SlotVal] (m : M) (xs : List ℕ) : Option ℕ :=
+  sumTwice (fun x ↦ DMap.get? m (Slot.slot x)) xs
+ram_compile sumSlots := sumSlots (M := Dict)
+
 /-! ## The fast extractor's and decoder's tables
 
 Faithful copies: `AS/Fast/Forward.lean`'s `fwdStepD`, `fwdIndexD` and `AS/Fast/Replay.lean`'s
@@ -582,5 +691,8 @@ ram_compile embed := embed
 #check @rows.costSpec
 #check @useDep.costSpec
 #check @embed.costSpec
+#check @numberSlot.costSpec
+#check @countOnce.costSpec
+#check @numberSlots.costSpec
 
 end LeanVMTests.Ram.Gen

@@ -29,7 +29,13 @@ Its reads and writes, `if`s and matches on numbers are rules (`rulesS`); a `let`
 in order, each branch ending with its own dictionary, the match's the match of theirs; a match of
 a `Dict × β` rebinds the dictionary to its first field; a call of a function of a dictionary
 (itself included, by induction on its measure) is its spec; a read, a write, a call or a match
-inside an expression that does not thread the dictionary is bound by a `let` before it. Its spec:
+inside an expression that does not thread the dictionary is bound by a `let` before it.
+
+A function generic over a class of maps compiles at an instance on `Dict`: a method of the
+instance (a projection of its constructor) is its field, unfolded; a match on the value a method
+returns reduces statically when the value is a constructor (`iotaCtor?`); dictionaries are the
+same up to instances (`sameDict`). The instance's methods must be reducible, and a run over a
+list structural recursion (a `foldl` would capture the dictionary in a closure). Its spec:
 
   `RunsBodyS P f.costIdx d [args, dictToken at d's place] (encodeValue (f args)) d' (f.price args)`
 
@@ -37,6 +43,20 @@ inside an expression that does not thread the dictionary is bound by a `let` bef
 dictionary is stale once a run threaded it on: no rule applies to it, so a read, a write, a call
 or a match of a stale dictionary, or a result holding one, does not compile. A dictionary is never
 captured by a closure.
+
+A function argument that reads the dictionary, `fun x ↦ h d x` (EthLib's Keccak-256 over the
+store's first forward answers, `keccak256ToLanesWith (forward256 d)`), is specialized instead: a
+non-recursive callee is unfolded with the function applied in place; a recursive callee `f` gets
+a definition `f.ramSpecD<k>` of the dictionary and its other arguments, `f` at that function
+argument, and the unfolding equation `f.ramSpecD<k>.ram_unfold`, which is `f`'s with the recursive
+calls at the same argument its own. It compiles as a function of the dictionary threading it; the
+call is stated at the original (definitionally equal). A dictionary argument computed in place (a
+branch, a `let`, a call) is bound before the call.
+
+Bit vectors are their numbers: `++` a shift and an or, `extractLsb'` a shift and a mask, `^^^`
+the numbers' (`Rule.bvAppend`, `Rule.bvExtractLsb'`, `Rule.bvXor`); a Keccak state is the array
+of its lanes, its constructor and fields entries of it (`Rewrite.stateMk`, `Rewrite.stateA0`…);
+`Nat.log2` halves the width, logarithmically many steps (`Rewrite.natLog2`).
 
 Around it: `ram_measure` (a recursion's measure), `ram_rewrite` (a definition compiled through an
 equal form), `ram_enc` (a type encoded by its constructors), `ram_literal` (a constant compiled as
@@ -101,6 +121,38 @@ syntax (name := ramCompile) "ram_compile " ident (" at " num)? (&" measure " ter
     catch ex =>
       st.restore
       throw ex
+
+/-- `ram_auto f…`: compile each `f` (a constant applied to its fixed arguments, its universes at
+`0`) as a call would compile it on demand, to its next chain `LeanVM.Ram.Auto.f.c<k>`. Two chains
+of programs that import one module both find the functions compiled there, so they never compile
+them twice under one name. -/
+syntax (name := ramAuto) "ram_auto " (colGt term:max)+ : command
+
+@[command_elab ramAuto] def elabRamAuto : Command.CommandElab := fun stx ↦
+  Command.liftTermElabM do
+    for t in stx[1].getArgs do
+      let term ← Term.elabTerm t none
+      Term.synthesizeSyntheticMVarsNoPostponing
+      let term ← instantiateMVars term
+      let term := term.replace fun s ↦ match s with
+        | .const n ls => some (.const n (ls.map fun l ↦ l.replace fun l' ↦
+            if l'.isMVar then some Level.zero else none))
+        | _ => none
+      let .const f _ := term.getAppFn | throwError "ram_auto: {term} is not a constant applied"
+      if term.hasMVar || term.hasFVar then throwError "ram_auto: {term} is not closed"
+      let args := term.getAppArgs
+      for cf in ((compiledExt.getState (← getEnv)).find? f).getD #[] do
+        if cf.static.size == args.size && cf.lam?.isNone then
+          if ← (args.zip cf.static).allM fun (a, b) ↦ isDefEq a b then
+            throwError "ram_auto: {term} is compiled already"
+      let st ← saveState
+      try
+        discard <| (withTheReader Core.Context
+          (fun c ↦ { c with maxRecDepth := max c.maxRecDepth 100000 })
+          (do compileChain f term (← isRecursive f) #[]) : MetaM CompiledFn)
+      catch ex =>
+        st.restore
+        throw ex
 
 /-- `ram_measure f := m`: the measure (of all `f`'s parameters) that `f`'s recursive calls
 decrease, used when `f` is compiled on demand. -/

@@ -34,7 +34,8 @@ def rules : List (Name × Name) := [
   (``Nat.casesOn, ``Rule.caseNat), (``ite, ``Rule.ite), (``dite, ``Rule.dite),
   (``cond, ``Rule.cond), (``Bool.or, ``Rule.boolOr), (``Bool.and, ``Rule.boolAnd),
   (``Bool.not, ``Rule.boolNot), (``HAdd.hAdd, ``Rule.natAdd), (``HAdd.hAdd, ``Rule.kAdd),
-  (``HSub.hSub, ``Rule.natSub), (``HMul.hMul, ``Rule.natMul), (``HMul.hMul, ``Rule.kMul),
+  (``HSub.hSub, ``Rule.natSub), (``HSub.hSub, ``Rule.wSub), (``HMul.hMul, ``Rule.natMul),
+  (``HMul.hMul, ``Rule.kMul),
   (``HDiv.hDiv, ``Rule.natDiv), (``HMod.hMod, ``Rule.natMod), (``Decidable.decide, ``Rule.natLt),
   (``Decidable.decide, ``Rule.natLe), (``Decidable.decide, ``Rule.natEq),
   (``Decidable.decide, ``Rule.wordLt), (``Decidable.decide, ``Rule.wordEq),
@@ -71,6 +72,9 @@ def rules : List (Name × Name) := [
   (``UInt32.ofNatLT, ``Rule.uint32OfNatLT), (``UInt32.toNat, ``Rule.uint32ToNat),
   (``UInt32.ofBitVec, ``Rule.uint32OfBitVec), (`LeanVM.Ram.Lang.bytesOfFin, ``Rule.bytesOfFin),
   (`LeanVM.Ram.Lang.bytesNat, ``Rule.bytesNat),
+  (``UInt64.toBitVec, ``Rule.uint64ToBitVec), (``UInt64.ofBitVec, ``Rule.uint64OfBitVec),
+  (``HAppend.hAppend, ``Rule.bvAppend), (``BitVec.extractLsb', ``Rule.bvExtractLsb'),
+  (``HXor.hXor, ``Rule.bvXor),
   -- the guest decoder's tables (`Guest/DecoderTables/GuestTables.lean`), as literals
   (`LeanVM.Guest.DecoderTables.guestEntries, ``Rule.literalNats),
   (`LeanVM.Guest.DecoderTables.guestArgCounts, ``Rule.literalNats),
@@ -111,6 +115,34 @@ def rewrites : List (Name × Name) := [
   (``EthLib.Cryptography.Hash.Keccak.State.get, ``Rewrite.stateGet),
   (``EthLib.Cryptography.Hash.Keccak.State.get, ``Rewrite.stateGetApp),
   (``EthLib.Cryptography.Hash.Keccak.State.getD, ``Rewrite.stateGetD),
+  (``EthLib.Cryptography.Hash.Keccak.State.mk, ``Rewrite.stateMk),
+  (``EthLib.Cryptography.Hash.Keccak.State.xorLane, ``Rewrite.stateXorLane),
+  (``EthLib.Base.byteAtOrZero, ``Rewrite.byteAtOrZero),
+  (``EthLib.Cryptography.Hash.Keccak.State.a0, ``Rewrite.stateA0),
+  (``EthLib.Cryptography.Hash.Keccak.State.a1, ``Rewrite.stateA1),
+  (``EthLib.Cryptography.Hash.Keccak.State.a2, ``Rewrite.stateA2),
+  (``EthLib.Cryptography.Hash.Keccak.State.a3, ``Rewrite.stateA3),
+  (``EthLib.Cryptography.Hash.Keccak.State.a4, ``Rewrite.stateA4),
+  (``EthLib.Cryptography.Hash.Keccak.State.a5, ``Rewrite.stateA5),
+  (``EthLib.Cryptography.Hash.Keccak.State.a6, ``Rewrite.stateA6),
+  (``EthLib.Cryptography.Hash.Keccak.State.a7, ``Rewrite.stateA7),
+  (``EthLib.Cryptography.Hash.Keccak.State.a8, ``Rewrite.stateA8),
+  (``EthLib.Cryptography.Hash.Keccak.State.a9, ``Rewrite.stateA9),
+  (``EthLib.Cryptography.Hash.Keccak.State.a10, ``Rewrite.stateA10),
+  (``EthLib.Cryptography.Hash.Keccak.State.a11, ``Rewrite.stateA11),
+  (``EthLib.Cryptography.Hash.Keccak.State.a12, ``Rewrite.stateA12),
+  (``EthLib.Cryptography.Hash.Keccak.State.a13, ``Rewrite.stateA13),
+  (``EthLib.Cryptography.Hash.Keccak.State.a14, ``Rewrite.stateA14),
+  (``EthLib.Cryptography.Hash.Keccak.State.a15, ``Rewrite.stateA15),
+  (``EthLib.Cryptography.Hash.Keccak.State.a16, ``Rewrite.stateA16),
+  (``EthLib.Cryptography.Hash.Keccak.State.a17, ``Rewrite.stateA17),
+  (``EthLib.Cryptography.Hash.Keccak.State.a18, ``Rewrite.stateA18),
+  (``EthLib.Cryptography.Hash.Keccak.State.a19, ``Rewrite.stateA19),
+  (``EthLib.Cryptography.Hash.Keccak.State.a20, ``Rewrite.stateA20),
+  (``EthLib.Cryptography.Hash.Keccak.State.a21, ``Rewrite.stateA21),
+  (``EthLib.Cryptography.Hash.Keccak.State.a22, ``Rewrite.stateA22),
+  (``EthLib.Cryptography.Hash.Keccak.State.a23, ``Rewrite.stateA23),
+  (``EthLib.Cryptography.Hash.Keccak.State.a24, ``Rewrite.stateA24),
   (``Array.foldl, ``Rewrite.arrFoldl), (``Array.foldr, ``Rewrite.arrFoldr),
   (``Array.zipIdx, ``Rewrite.arrZipIdx), (``Array.filter, ``Rewrite.arrFilter),
   (``Array.any, ``Rewrite.arrAny), (``Array.isEqv, ``Rewrite.arrIsEqv),
@@ -463,8 +495,33 @@ def dictOf? (x : Expr) : MetaM (Option Expr) := do
   unless (← whnfR ty.appFn!.appArg!).isConstOf ``Dict do return none
   return some (← mkAppM ``Prod.fst #[x])
 
-/-- The same dictionary, up to reducible unfolding (a pair's projection). -/
-def sameDict (a b : Expr) : MetaM Bool := withReducible (isDefEq a b)
+/-- The same dictionary, up to reducible unfolding (a pair's projection) and instances (the
+dictionary a method of an instance returns), else up to unfolding (a field of a structure of
+functions, such as EthLib's sponge graph, read through its definition). -/
+def sameDict (a b : Expr) : MetaM Bool := do
+  if ← withReducibleAndInstances (isDefEq a b) then return true
+  withNewMCtxDepth (withTransparency .default (isDefEq a b))
+
+/-- A `casesOn` on a constructor, reduced statically by one iota step: the constructor's branch
+at its fields, applied to the arguments after the branches. A match on the value of a method of
+an instance leaves one. -/
+def iotaCtor? (e : Expr) : MetaM (Option Expr) := do
+  let .const f _ := e.getAppFn | return none
+  unless isCasesOnRecursor (← getEnv) f do return none
+  let .str indName _ := f | return none
+  let some (.inductInfo iv) := (← getEnv).find? indName | return none
+  let args := e.getAppArgs
+  let majorIdx := iv.numParams + 1 + iv.numIndices
+  let nAlts := iv.ctors.length
+  unless args.size ≥ majorIdx + 1 + nAlts do return none
+  let major ← whnfR args[majorIdx]!
+  let .const c _ := major.getAppFn | return none
+  let some j := iv.ctors.idxOf? c | return none
+  let some (.ctorInfo ci) := (← getEnv).find? c | return none
+  let fields := major.getAppArgs.extract ci.numParams major.getAppNumArgs
+  let alt := args[majorIdx + 1 + j]!
+  let rest := args.extract (majorIdx + 1 + nAlts) args.size
+  return some (mkAppN (mkAppN alt fields) rest).headBeta
 
 /-- Whether `e` is a branching form: an `if`, a match, a `casesOn`. -/
 def isBranch (e : Expr) : MetaM Bool := do

@@ -157,18 +157,71 @@ theorem arrOfFn {α : Type} {n : ℕ} (f : Fin n → α) : Array.ofFn f = (ofFnF
   apply Array.ext'
   rw [Array.toList_ofFn, List.toList_toArray, ofFnFrom_eq f n 0 (by omega), List.drop_zero]
 
-/-- `Nat.log2` by halving. -/
-def log2Rec (n : ℕ) : ℕ := if 2 ≤ n then log2Rec (n / 2) + 1 else 0
-termination_by n
-decreasing_by omega
+/-- `Nat.log2` of a number below `2 ^ 2 ^ k`, the width halved `k` times. -/
+def log2Below : ℕ → ℕ → ℕ
+  | 0, _ => 0
+  | k + 1, n => if n >>> 2 ^ k = 0 then log2Below k n else 2 ^ k + log2Below k (n >>> 2 ^ k)
 
-theorem natLog2 (n : ℕ) : Nat.log2 n = log2Rec n := by
-  induction n using Nat.strongRecOn with
-  | ind n ih =>
-    rw [Nat.log2_def, log2Rec]
+theorem lt_of_shiftRight_eq_zero {n m : ℕ} (h : n >>> m = 0) : n < 2 ^ m := by
+  rw [Nat.shiftRight_eq_div_pow, Nat.div_eq_zero_iff] at h
+  rcases h with h | h
+  · exact absurd h (by positivity)
+  · exact h
+
+theorem le_of_shiftRight_ne_zero {n m : ℕ} (h : n >>> m ≠ 0) : 2 ^ m ≤ n := by
+  by_contra h'
+  exact h (by rw [Nat.shiftRight_eq_div_pow]; exact Nat.div_eq_of_lt (by omega))
+
+/-- The number of halvings for `n`, from `k`: the least `k' ≥ k` with `n < 2 ^ 2 ^ k'`, searched at
+most `fuel` steps. -/
+def log2Width (n : ℕ) : ℕ → ℕ → ℕ
+  | k, 0 => k
+  | k, fuel + 1 => if n >>> 2 ^ k = 0 then k else log2Width n (k + 1) fuel
+
+/-- `Nat.log2` in logarithmically many steps: `n < 2 ^ 2 ^ n`, so `n` steps of search suffice. -/
+def log2Fast (n : ℕ) : ℕ := log2Below (log2Width n 0 n) n
+
+theorem lt_log2Width (n : ℕ) : ∀ k fuel, n < 2 ^ 2 ^ (k + fuel) → n < 2 ^ 2 ^ log2Width n k fuel
+  | k, 0, h => h
+  | k, fuel + 1, h => by
+    rw [log2Width]
     split
-    · rw [ih (n / 2) (by omega)]
-    · rfl
+    · exact lt_of_shiftRight_eq_zero (by assumption)
+    · exact lt_log2Width n (k + 1) fuel (by rwa [Nat.add_right_comm, Nat.add_assoc])
+
+theorem log2Below_eq : ∀ k n, n < 2 ^ 2 ^ k → log2Below k n = Nat.log2 n
+  | 0, n, h => by
+    simp only [pow_zero, pow_one] at h
+    rw [log2Below]; interval_cases n <;> decide
+  | k + 1, n, h => by
+    rw [log2Below]
+    split
+    · exact log2Below_eq k n (lt_of_shiftRight_eq_zero (by assumption))
+    · rename_i hs
+      have hm := le_of_shiftRight_ne_zero hs
+      have hlt : n >>> 2 ^ k < 2 ^ 2 ^ k := by
+        rw [Nat.shiftRight_eq_div_pow, Nat.div_lt_iff_lt_mul (by positivity), ← pow_add, ← two_mul,
+          ← pow_succ']
+        exact h
+      rw [log2Below_eq k _ hlt]
+      have hn : n ≠ 0 := by have := Nat.one_le_two_pow (n := 2 ^ k); omega
+      have hq : n >>> 2 ^ k ≠ 0 := hs
+      have hd : ∀ a, n >>> 2 ^ k < a ↔ n < a * 2 ^ 2 ^ k := fun a ↦ by
+        rw [Nat.shiftRight_eq_div_pow, Nat.div_lt_iff_lt_mul (by positivity)]
+      have hd' : ∀ a, a ≤ n >>> 2 ^ k ↔ a * 2 ^ 2 ^ k ≤ n := fun a ↦ by
+        rw [Nat.shiftRight_eq_div_pow, Nat.le_div_iff_mul_le (by positivity)]
+      apply le_antisymm
+      · rw [Nat.le_log2 hn, pow_add, mul_comm, ← hd']
+        exact (Nat.le_log2 hq).mp le_rfl
+      · rw [← Nat.lt_succ_iff, Nat.log2_lt hn, Nat.succ_eq_add_one, add_assoc, pow_add,
+          mul_comm, ← hd]
+        exact Nat.lt_log2_self
+
+theorem natLog2 (n : ℕ) : Nat.log2 n = log2Fast n :=
+  (log2Below_eq _ n (lt_log2Width n 0 n (by
+    rw [Nat.zero_add]
+    exact Nat.lt_two_pow_self.trans_le
+      (Nat.pow_le_pow_right (by omega) Nat.lt_two_pow_self.le)))).symm
 
 /-- The product `f 0 * … * f (n - 1)`, from the left. -/
 def prodRange {M : Type} [CommMonoid M] (f : ℕ → M) : ℕ → M
@@ -226,6 +279,216 @@ theorem stateGetD (s : State) (n : ℕ) : s.getD n = (lanesVector s).toArray.get
   · rw [State.getD_of_le s h]
     have : (lanesVector s).toArray.size ≤ n := by simpa using h
     simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none this]
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- A Keccak state of its `25` lanes: the vector of them. -/
+theorem stateMk (a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22
+    a23 a24 : UInt64) :
+    State.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23
+        a24 =
+      ofLanesVector ⟨#[a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16,
+        a17, a18, a19, a20, a21, a22, a23, a24], rfl⟩ := rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `0` of a Keccak state: entry `0` of its vector. -/
+theorem stateA0 (s : State) : s.a0 = (lanesVector s)[0] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `1` of a Keccak state: entry `1` of its vector. -/
+theorem stateA1 (s : State) : s.a1 = (lanesVector s)[1] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `2` of a Keccak state: entry `2` of its vector. -/
+theorem stateA2 (s : State) : s.a2 = (lanesVector s)[2] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `3` of a Keccak state: entry `3` of its vector. -/
+theorem stateA3 (s : State) : s.a3 = (lanesVector s)[3] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `4` of a Keccak state: entry `4` of its vector. -/
+theorem stateA4 (s : State) : s.a4 = (lanesVector s)[4] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `5` of a Keccak state: entry `5` of its vector. -/
+theorem stateA5 (s : State) : s.a5 = (lanesVector s)[5] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `6` of a Keccak state: entry `6` of its vector. -/
+theorem stateA6 (s : State) : s.a6 = (lanesVector s)[6] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `7` of a Keccak state: entry `7` of its vector. -/
+theorem stateA7 (s : State) : s.a7 = (lanesVector s)[7] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `8` of a Keccak state: entry `8` of its vector. -/
+theorem stateA8 (s : State) : s.a8 = (lanesVector s)[8] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `9` of a Keccak state: entry `9` of its vector. -/
+theorem stateA9 (s : State) : s.a9 = (lanesVector s)[9] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `10` of a Keccak state: entry `10` of its vector. -/
+theorem stateA10 (s : State) : s.a10 = (lanesVector s)[10] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `11` of a Keccak state: entry `11` of its vector. -/
+theorem stateA11 (s : State) : s.a11 = (lanesVector s)[11] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `12` of a Keccak state: entry `12` of its vector. -/
+theorem stateA12 (s : State) : s.a12 = (lanesVector s)[12] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `13` of a Keccak state: entry `13` of its vector. -/
+theorem stateA13 (s : State) : s.a13 = (lanesVector s)[13] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `14` of a Keccak state: entry `14` of its vector. -/
+theorem stateA14 (s : State) : s.a14 = (lanesVector s)[14] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `15` of a Keccak state: entry `15` of its vector. -/
+theorem stateA15 (s : State) : s.a15 = (lanesVector s)[15] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `16` of a Keccak state: entry `16` of its vector. -/
+theorem stateA16 (s : State) : s.a16 = (lanesVector s)[16] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `17` of a Keccak state: entry `17` of its vector. -/
+theorem stateA17 (s : State) : s.a17 = (lanesVector s)[17] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `18` of a Keccak state: entry `18` of its vector. -/
+theorem stateA18 (s : State) : s.a18 = (lanesVector s)[18] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `19` of a Keccak state: entry `19` of its vector. -/
+theorem stateA19 (s : State) : s.a19 = (lanesVector s)[19] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `20` of a Keccak state: entry `20` of its vector. -/
+theorem stateA20 (s : State) : s.a20 = (lanesVector s)[20] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `21` of a Keccak state: entry `21` of its vector. -/
+theorem stateA21 (s : State) : s.a21 = (lanesVector s)[21] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `22` of a Keccak state: entry `22` of its vector. -/
+theorem stateA22 (s : State) : s.a22 = (lanesVector s)[22] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `23` of a Keccak state: entry `23` of its vector. -/
+theorem stateA23 (s : State) : s.a23 = (lanesVector s)[23] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `24` of a Keccak state: entry `24` of its vector. -/
+theorem stateA24 (s : State) : s.a24 = (lanesVector s)[24] := by
+  rw [lanesVector, Vector.getElem_ofFn]; rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- A word XORed into lane `i` of a Keccak state: the vector of its lanes, each lane tested against
+`i`, so that the state is built once and not once per lane. The index and the word are bound
+once, so that the code computes them once. -/
+theorem stateXorLane (A : State) (i : ℕ) (v : UInt64) :
+    A.xorLane i v = let j := i; let w := v; ofLanesVector ⟨#[
+      if j = 0 then (lanesVector A)[0] ^^^ w else (lanesVector A)[0],
+      if j = 1 then (lanesVector A)[1] ^^^ w else (lanesVector A)[1],
+      if j = 2 then (lanesVector A)[2] ^^^ w else (lanesVector A)[2],
+      if j = 3 then (lanesVector A)[3] ^^^ w else (lanesVector A)[3],
+      if j = 4 then (lanesVector A)[4] ^^^ w else (lanesVector A)[4],
+      if j = 5 then (lanesVector A)[5] ^^^ w else (lanesVector A)[5],
+      if j = 6 then (lanesVector A)[6] ^^^ w else (lanesVector A)[6],
+      if j = 7 then (lanesVector A)[7] ^^^ w else (lanesVector A)[7],
+      if j = 8 then (lanesVector A)[8] ^^^ w else (lanesVector A)[8],
+      if j = 9 then (lanesVector A)[9] ^^^ w else (lanesVector A)[9],
+      if j = 10 then (lanesVector A)[10] ^^^ w else (lanesVector A)[10],
+      if j = 11 then (lanesVector A)[11] ^^^ w else (lanesVector A)[11],
+      if j = 12 then (lanesVector A)[12] ^^^ w else (lanesVector A)[12],
+      if j = 13 then (lanesVector A)[13] ^^^ w else (lanesVector A)[13],
+      if j = 14 then (lanesVector A)[14] ^^^ w else (lanesVector A)[14],
+      if j = 15 then (lanesVector A)[15] ^^^ w else (lanesVector A)[15],
+      if j = 16 then (lanesVector A)[16] ^^^ w else (lanesVector A)[16],
+      if j = 17 then (lanesVector A)[17] ^^^ w else (lanesVector A)[17],
+      if j = 18 then (lanesVector A)[18] ^^^ w else (lanesVector A)[18],
+      if j = 19 then (lanesVector A)[19] ^^^ w else (lanesVector A)[19],
+      if j = 20 then (lanesVector A)[20] ^^^ w else (lanesVector A)[20],
+      if j = 21 then (lanesVector A)[21] ^^^ w else (lanesVector A)[21],
+      if j = 22 then (lanesVector A)[22] ^^^ w else (lanesVector A)[22],
+      if j = 23 then (lanesVector A)[23] ^^^ w else (lanesVector A)[23],
+      if j = 24 then (lanesVector A)[24] ^^^ w else (lanesVector A)[24]], rfl⟩ := by
+  dsimp only
+  rw [← stateMk]
+  simp only [← stateA0, ← stateA1, ← stateA2, ← stateA3, ← stateA4, ← stateA5, ← stateA6,
+    ← stateA7, ← stateA8, ← stateA9, ← stateA10, ← stateA11, ← stateA12, ← stateA13, ← stateA14,
+    ← stateA15, ← stateA16, ← stateA17, ← stateA18, ← stateA19, ← stateA20, ← stateA21,
+    ← stateA22, ← stateA23, ← stateA24]
+  rcases Nat.lt_or_ge i 25 with h | h
+  · interval_cases i <;> rfl
+  · -- past the last lane every lane's test fails, and the state is unchanged (EthLib)
+    simp only [show i ≠ 0 by omega, show i ≠ 1 by omega, show i ≠ 2 by omega, show i ≠ 3 by omega,
+      show i ≠ 4 by omega, show i ≠ 5 by omega, show i ≠ 6 by omega, show i ≠ 7 by omega,
+      show i ≠ 8 by omega, show i ≠ 9 by omega, show i ≠ 10 by omega, show i ≠ 11 by omega,
+      show i ≠ 12 by omega, show i ≠ 13 by omega, show i ≠ 14 by omega, show i ≠ 15 by omega,
+      show i ≠ 16 by omega, show i ≠ 17 by omega, show i ≠ 18 by omega, show i ≠ 19 by omega,
+      show i ≠ 20 by omega, show i ≠ 21 by omega, show i ≠ 22 by omega, show i ≠ 23 by omega,
+      show i ≠ 24 by omega, ite_false]
+    exact State.xorLane_of_le A h v
+
+/-- Byte `i` of a byte string, `0` past its end: entry `i` of its array. -/
+theorem byteAtOrZero (data : ByteArray) (i : ℕ) :
+    EthLib.Base.byteAtOrZero data i = data.data.getD i 0 := by
+  unfold EthLib.Base.byteAtOrZero
+  rw [Array.getD_eq_getD_getElem?]
+  split
+  · rename_i h
+    rw [Array.getElem?_eq_getElem h]
+    rfl
+  · rename_i h
+    rw [Array.getElem?_eq_none (Nat.le_of_not_lt h)]
+    rfl
+
+/-- A byte string's slice: through its list. -/
+theorem byteArrayExtract (a : ByteArray) (b e : ℕ) :
+    a.extract b e = ⟨((a.data.toList.drop b).take (e - b)).toArray⟩ := by
+  apply ByteArray.ext
+  rw [ByteArray.data_extract]
+  apply Array.ext'
+  simp [Array.toList_extract, List.extract]
+
+/-- Two byte strings joined: through their lists. -/
+theorem byteArrayAppend (a b : ByteArray) :
+    a ++ b = ⟨(a.data.toList ++ b.data.toList).toArray⟩ := by
+  apply ByteArray.ext
+  simp [ByteArray.data_append]
 
 theorem arrMap {α β : Type} (f : α → β) (a : Array α) : a.map f = (a.toList.map f).toArray := by
   apply Array.ext'; simp
