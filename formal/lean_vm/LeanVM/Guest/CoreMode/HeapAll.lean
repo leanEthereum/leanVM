@@ -38,7 +38,7 @@ structure LocalOk (pows : PowTree) (H : HCert) (cs : List (FnId × HSig)) (fn : 
   noGhost : noGhost fn = true
   called : calledInB ((fn.id, H.sig) :: cs) fn.body = true
   powsOk : pows.Ok
-  stores : Compiler.storesNamedB (fun d p off ↦ (H.readWit d p off).isSome) fn = true
+  stores : ∃ runs, Res.namedC (Res.storeChk fun d p off ↦ (H.readWit d p off).isSome) [] fn runs = true
   hints : hintsLenB fn = true
   fasIn : fasInRunB H fn = true
   ders : H.ders = []
@@ -100,7 +100,7 @@ theorem certOk_of_local {hc : FnId → HCert} {P pows : PowTree} {C cs : List (F
 /-! ## Lookups by index -/
 
 /-- **A function's entry**: its certificate, its powers of `g`, its view of its callees (without
-itself), the runs its back-solved products' check is split into (`Res.mulNzC`, `[]` for one run). -/
+itself), the runs its passes over named values are split into (`Res.namedC`, `[]` for one run). -/
 structure HcEnt where
   hcert : HCert
   pows : PowTree

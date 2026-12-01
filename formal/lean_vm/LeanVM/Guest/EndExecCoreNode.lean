@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.CoreMode.HeapModed
 public import LeanVM.Guest.CoreMode.Fam.Nodes
-public import LeanVM.Guest.CoreMode.Fam.MulNzC
+public import LeanVM.Guest.CoreMode.Fam.Named
 public import LeanVM.Guest.CoreMode.Fam.LoopCtr
 public import LeanVM.Guest.CoreMode.Fam.ResExpC
 public import LeanVM.Guest.EndExecCoreResAll
@@ -30,7 +30,7 @@ The certificate data: the heap certificates `hc`, and for each function the fram
 entry knows to hold powers of `g`. `famB hc xc f fn`, per function: its residuals of families
 (`resOk`), `xc` among its parameters whose bounds every call site carries (`xcB`), its parameters
 `V.n 0, V.n 1, …`, its ghost kind (`kindB`), its termination facts its loop counter's (`termB`),
-its back-solved products' other factors nonzero (`Res.mulNzB` from `nzOf`), and each call site's
+its back-solved products' other factors nonzero (`Res.mulChk`'s pass from `nzOf`), and each call site's
 ghost monomials (`linkB`: a loop's tail call its own ghosts, another call its parameter `d - 2` for
 the callee's caller cell `d`).
 
@@ -206,16 +206,16 @@ noncomputable def linkB (hc : FnId → HCert) (f : FnId) (fn : Fn) : Bool :=
       ((hc g).sig.gw.zip (gargsOf (hc f).gargs g args)).all fun p ↦ gwArgB (hc f) fn args p.1.1 p.2) fn.body
 
 /-- **A function's checks against the certificate data** (`hc`, its frame cells `xc`, the runs `mz` its back-solved
-products' check goes by, `Res.mulNzC`). -/
+products' check goes by, `Res.namedC`). -/
 noncomputable def famB (hc : FnId → HCert) (xc : List ℕ) (mz : List (ℕ × List V × List V)) (f : FnId) (fn : Fn) :
     Bool :=
   resOk ⟨fn, hc f, xc, []⟩ && xcB f fn.params.length xc && paramsN fn.params 0 && kindB (hc f) f fn &&
-    termB (hc f) fn && Res.mulNzC (nzOf f) fn mz && linkB hc f fn
+    termB (hc f) fn && Res.namedC Res.mulChk (nzOf f) fn mz && linkB hc f fn
 
 /-- **`famB` from its checks**, each decided apart. -/
 theorem famB_of {hc : FnId → HCert} {xc : List ℕ} {mz : List (ℕ × List V × List V)} {f : FnId} {fn : Fn}
     (h1 : resOk ⟨fn, hc f, xc, []⟩ = true) (h2 : xcB f fn.params.length xc = true) (h3 : paramsN fn.params 0 = true)
-    (h4 : kindB (hc f) f fn = true) (h5 : termB (hc f) fn = true) (h6 : Res.mulNzC (nzOf f) fn mz = true)
+    (h4 : kindB (hc f) f fn = true) (h5 : termB (hc f) fn = true) (h6 : Res.namedC Res.mulChk (nzOf f) fn mz = true)
     (h7 : linkB hc f fn = true) : famB hc xc mz f fn = true := by
   simp only [famB, h1, h2, h3, h4, h5, h6, h7, Bool.and_self]
 
@@ -304,7 +304,7 @@ theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ} {mz : Lis
       rw [hend]
       exact rep_const (by unfold capE; omega)
   -- the back-solved products
-  have hmulF := Res.mulNzC_sound hmul (fun v hv ↦ nzOf_ok hv r hr I hI σ bufs kids ht) hw hh
+  have hmulF := Res.mulNz_sound hmul (fun v hv ↦ nzOf_ok hv r hr I hI σ bufs kids ht) hw hh
   have hmulL : ∀ pre d a b rest, pathEvs σ fn.body = pre ++ .atom (.mul d a b) :: rest → ¬ NamedBy fn.params pre a →
       σ b ≠ 0 := fun pre d a b rest he hn ↦ (hmulF pre d a b rest (hpe ▸ he)).1 hn
   have hmulR : ∀ pre d a b rest, pathEvs σ fn.body = pre ++ .atom (.mul d a b) :: rest → ¬ NamedBy fn.params pre b →

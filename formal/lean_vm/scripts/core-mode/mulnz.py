@@ -1,6 +1,7 @@
-"""The runs a long body's back-solved products' check goes by (`Res.mulNzC`, `EndExec.famB`'s `mz`, `Gen/Hc.lean`'s
-`mzOf`): its top-level statements cut into runs of at most `RUN` atoms, each but the last with the values `Res.mnL`'s
-pass has named (`N`) and known nonzero (`K`) after it, mirrored here (`mn_l`), as index ranges (`Res.vsOf`). A body of
+"""The runs a long body's passes over named values go by (`Res.namedC`, `EndExec.famB`'s `mz`, `Gen/Hc.lean`'s
+`mzOf`): its top-level statements cut into runs of at most `RUN` atoms, each but the last with the values `Res.walkL`'s
+pass has named (`N`) and known nonzero (`K`) after it among the values the rest of the body names (`vals`), the only
+ones the rest of the pass reads, mirrored here (`mn_l`), as index ranges (`Res.vsOf`). A body of
 more than `HEAVY` atoms goes by runs; any other by one pass (`mz = []`).
 Usage: python3 -I scripts/core-mode/mulnz.py [NAME...] (each named function's runs, by stable name; none: every
 function's atom count above `HEAVY`)"""
@@ -65,7 +66,7 @@ def atom_names(a):
     raise ValueError(a)
 
 
-# ---- the pass (`Res.mnS`, `mnL`, `mnA`)
+# ---- the pass (`Res.walkS`, `walkL`, `walkA`)
 
 def nz_atom(K, a):
     if a[0] == 'const':
@@ -127,6 +128,24 @@ def mn_l(N, K, ss):
 
 # ---- the runs
 
+def vals(ss):
+    """The values the statements `ss` name, at any depth: every value the pass reads after a run."""
+    out = set()
+    for s in ss:
+        k = s[0]
+        if k == 'a':
+            out.update(atom_names(s[1]))
+        elif k == 'ite':
+            out.add(s[1])
+            out |= vals(s[2]) | vals(s[3])
+        elif k == 'match':
+            for a in s[2]:
+                out |= vals(a)
+        else:
+            out.update(mn_s(set(), set(), s)[2])
+    return out
+
+
 def atoms(ss):
     n = 0
     for s in ss:
@@ -186,7 +205,9 @@ def runs(key):
             return out
         ok, K, a = mn_l(N, K, body[i:j])
         assert ok, (key, i, j)
-        N = N | set(a)
+        # only the values the rest of the body reads matter to its pass
+        U = vals(body[j:])
+        N, K = (N | set(a)) & U, K & U
         out.append((j - i, ranges(N), ranges(K)))
         i = j
 
