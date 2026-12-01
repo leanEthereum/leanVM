@@ -267,14 +267,14 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
   rw [h0, hxs1, hsB, hxsO, hxsB, hxsG, hxsT, hxsK, hxsR]
   simp only [List.append_assoc, List.cons_append, List.nil_append, sizeWords]
 
-/-- A child the deferring verifier accepts has an accepting run. -/
+/-- A child the deferring verifier accepts has an accepting run, which consumes every opening. -/
 theorem deferring_run {bytecode : List K} {seed : Digest} {c : Node.Child}
     (hvd : verifyDeferred bytecode seed (Node.statementDigest seed c.statement)
       c.freshClaim c.proof = true) :
     ∃ st', runId (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest seed c.statement))
-      (Coverage.childVerifierStart seed c) = some (true, st') := by
-  obtain ⟨q, stq, t, hpre, hvs, -, -⟩ := accept_deferred hvd
-  refine ⟨t, ?_⟩
+      (Coverage.childVerifierStart seed c) = some (true, st') ∧ st'.openings = [] := by
+  obtain ⟨q, stq, t, hpre, hvs, -, ho⟩ := accept_deferred hvd
+  refine ⟨t, ?_, ho⟩
   have e0 : Coverage.childVerifierStart seed c =
       deferStart seed (Node.statementDigest seed c.statement) c.proof := rfl
   rw [e0, deferred_pre, run_bind, hpre]
@@ -296,10 +296,21 @@ theorem child_merkle_sameStreams {bytecode : List K} {seed : Digest} {c : Node.C
         Whir.lvSteps S.layout.stackLog 0 Ls) :
     SameStreams ((List.range (Whir.osCfgR (S.layout.stackLog - Whir.minOpenLog) (S.rate - 1)).levels.length).flatMap
         (Whir.lvPops Ls S.layout.stackLog S.rate))
-      (Hints.merkleHints true (Hints.childQueries bytecode seed c) c.proof.openings) := by
-  obtain ⟨st', hrun⟩ := deferring_run hvd
+      (Hints.merkleHints true (Hints.childQueries c) c.proof.openings) := by
+  obtain ⟨st', hrun, ho⟩ := deferring_run hvd
   subst ht
-  rw [Whir.childMerkleHints_eq hrun, hS, hst]
+  have hne : ∀ s ∈ Limits.queryStepsOf (deferringVerifierProgram c.freshClaim bytecode
+      (Node.statementDigest seed c.statement)) (Coverage.childVerifierStart seed c), s.2 ≠ [] := by
+    rw [hS, hst, Whir.lvSteps_eq_range, hR.len]
+    intro s hs
+    obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hs
+    have hl' := List.mem_range.mp hl
+    have hq := hR.br_q0 l hl'
+    have hplen : (Ls.getD l default).phase.length = ((Ls.getD l default).qs S.layout.stackLog).length := by
+      rw [← hR.idx hl', List.length_map]
+    rw [← List.length_pos_iff_ne_nil, List.length_zip]
+    omega
+  rw [Whir.childMerkleHints_eq hrun ho hne, hS, hst]
   exact hR.steps_sameStreams
 
 end

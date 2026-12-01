@@ -17,9 +17,8 @@ run may pass an equal program whose instructions read faster.
 It is the Rust's `aggregate` (`crates/aggregation/src/node.rs`) on its normal form, not all of it.
 What `aggregate` computes from its inputs is given here: the statement `s` (the claims it publishes
 and its deferred claim), the children's fresh claims (`c.freshClaim`, which `aggregate` reads off
-its replay of the child's proof, `verifier::replay_unchecked`, and which this checks in its own
-replay, `childQueries`: a child whose fresh claim or proof the deferring verifier rejects gets no
-query hints), each child's carried claim (`child_defer`: `c.statement.deferredClaim`, which
+its replay of the child's proof, `verifier::replay_unchecked`, which checks nothing), each child's
+carried claim (`child_defer`: `c.statement.deferredClaim`, which
 `aggregate` rebuilds from the child proof's `bytecode_point` and its `bytecode_sums`), the
 batching's hints (`w.batchingHints`, `aggregate_deferred_claims`), a leaf's deferred value
 (`DeferredBytecodeClaim::leaf`), a blob matrix's membership challenge (`da_challenge`: the
@@ -29,19 +28,18 @@ which children carry a DA root, `Child.daRooted`, as `aggregate` picks it with n
 requested root). The raw
 signatures are taken in the witness's order, repeats included, where `aggregate` sorts them on their
 claims and keeps the first of each (`sorted_claims`). On the statement and witness an `aggregate`
-run builds, its raw signatures so sorted and deduplicated, and of children whose proofs the
-deferring verifier accepts (the Rust's replay checks nothing), the streams are the Rust's, entry for
-entry (`guest-diff` checks it on real aggregations).
+run builds, its raw signatures so sorted and deduplicated, and of children the Rust's replay
+(`verifier::replay_unchecked`) walks, the streams are the Rust's, entry for entry (`guest-diff` checks
+it on real aggregations).
 
 The advice is `main`'s frame size and the compiler's hints by `pc`, generated data
 (`Statement/Data/AdviceHints*.lean`, the compiler's `CompiledProgram::export_hints`,
 `crates/isa/src/export_hints.rs`), and the witness streams (`guestStreams`): what the guest pops
 with `hint_witness`, each stream's entries in the order it pops them. They are the pushes of
 `aggregate` (`crates/aggregation/src/`: `node.rs`, `hints.rs`, `child.rs`, `deferred.rs`), grouped
-by stream as `Hints::push` does (`honestPushes`, in the order the Rust makes them). Where the Rust
-replays a child's proof (`verifier::replay_unchecked`), this runs the deferring verifier
-(`deferringVerifierProgram`) and records its queries. A signature's hints are its scheme's own
-definitions over Keccak-f[1600].
+by stream as `Hints::push` does (`honestPushes`, in the order the Rust makes them). Each child's
+queries are read off its proof's openings, as `gen_verify` reads them (`childQueries`). A signature's
+hints are its scheme's own definitions over Keccak-f[1600].
 
 Nothing about the advice is trusted: an execution the executor returns is valid whatever the
 advice. Choices the witness does not fix are made as the Rust makes them:
@@ -315,28 +313,11 @@ def daHints (c : DaClaim) (w : Da.MatrixWitness) : List (String × Entry) :=
 
 /-! ## A child (`gen_verify`, `child.rs`) -/
 
-/-- The program returning, beside its value, every query it makes: the commitment opened and the
-positions, in order. -/
-def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × List (ℕ × List ℕ))
-  | .ret a => .ret (a, [])
-  | .fail => .fail
-  | .read k => .read fun x ↦ recordQueries (k x)
-  | .sample k => .sample fun x ↦ recordQueries (k x)
-  | .grind b k => .grind b (recordQueries k)
-  | .commit h w k => .commit h w (recordQueries k)
-  | .query i ps k => .query i ps fun rows ↦
-      (recordQueries (k rows)).bind fun r ↦ .ret (r.1, (i, ps) :: r.2)
-
-/-- The queries the deferring verifier makes on a child's proof (`verifyDeferred` over the bytecode
-`bytecode` and the seed `seed`), each with the height of the commitment it opens. -/
-def childQueries (bytecode : List K) (seed : Digest) (c : Child) : List (ℕ × List ℕ) :=
-  match Id.run (Compile.run (m := Id) keccakF1600
-      (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed
-          c.statement)))
-      ⟨⟨keccakF1600 (seedInput seed (statementDigest seed c.statement)), [], none⟩,
-        c.proof.stream, c.proof.openings, []⟩) with
-  | some ((_, queries), st) => queries.map fun (i, ps) ↦ ((st.roots[i]?.map (·.2.1)).getD 0, ps)
-  | none => []
+/-- The queries a child's proof answers, as `gen_verify` reads them (`merkle_hints`, `child.rs`): per
+phase of its openings, the height of the commitment it opens (its first path's length) and the
+positions (its openings' leaf indices), which the Rust's replay pinned. -/
+def childQueries (c : Child) : List (ℕ × List ℕ) :=
+  c.proof.openings.map fun phase ↦ ((phase.head?.map (·.path.length)).getD 0, phase.map (·.leafIndex))
 
 /-- An opening's climb from tree index `index` (the root `1`, a leaf of a depth-`d` tree at
 `2^d` plus its position): per level, the node's index, the node and its sibling; and the root. -/
@@ -451,11 +432,11 @@ def colGroupOrder (layout : Layout) : Entry :=
 /-- A child's hints (`gen_verify`): its proof stream zero-padded to `streamCap` (`stream`); the
 tables' rounds (`zc_tau_max`) and log heights (`table_logs`); the two layout orders; and every
 query's leaf and path. Nothing for a proof whose sizes do not read. -/
-def childHints (bytecode : List K) (seed : Digest) (c : Child) : List (String × Entry) :=
+def childHints (bytecode : List K) (c : Child) : List (String × Entry) :=
   match announcedLayoutAndRate bytecode c.proof.stream with
   | none => []
   | some (layout, _) =>
-    let queries := merkleHints true (childQueries bytecode seed c) c.proof.openings
+    let queries := merkleHints true (childQueries c) c.proof.openings
     let rounds := layout.tableLogHeights.foldl max 0
     [("stream", c.proof.stream ++ List.replicate (streamCap - c.proof.stream.length) 0),
       ("zc_tau_max", [count rounds]),
@@ -535,7 +516,7 @@ def honestPushes (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : No
     ("child_meta", [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length]) ::
       childSlotPushes xs ++ childSlotPushes ss ++
       [("child_defer", c.statement.deferredClaim.cells), ("child_da", digestCells c.statement.claims.daDigest)] ++
-      childHints bytecode seed c) ++
+      childHints bytecode c) ++
   (if w.children = [] then [("leaf_defer", [s.deferredClaim.bytecodeValue])] else batchPushes w.batchingHints) ++
   (w.daMatrix.map (fun c ↦ daHints c.1 c.2)).getD [] ++
   [("da_pick", [count (daPick s w)])]
@@ -548,7 +529,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile 
 open LeanVM.Node LeanVM.Prover
 
 /-- **The witness streams** on the statement `s`, from the witness `w`, under the seed `seed`: the
-honest pushes, by stream. Of the bytecode `bytecode`, the deferring verifier reads only the length. -/
+honest pushes, by stream. Of the bytecode `bytecode`, only the length is read. -/
 def guestStreams (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : NodeWitness) :
     Prover.Streams :=
   Prover.group (Prover.honestPushes bytecode seed s w)

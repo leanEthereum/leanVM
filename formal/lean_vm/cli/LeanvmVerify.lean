@@ -1,6 +1,7 @@
 import LeanVM.Protocol.Verifier
 import LeanVM.Wire.Encoding
 import LeanVM.Cli.Common
+import LeanVM.FvEntry.Replay
 
 /-!
 # `leanvm-verify`: the deployed verifier on a proof's files
@@ -29,6 +30,11 @@ proofs.
   reading (`runLog`), run both on that copy and on `leanVmVerifierProgram` itself, and the two
   logs must agree, so a change to the verifier's sequencing that the copy does not follow is
   reported rather than silently mutating the wrong positions.
+* `lake exe leanvm-verify --replay-batch`: per line of standard input, three or four tab-separated
+  paths as above, the unchecked replay (`LeanVM.FvEntry.Replay.replayUnchecked`, the transcription of
+  `verifier::replay_unchecked`) in place of the verifier, one line printed per case as the Rust CLI's
+  `--replay-batch` prints it: `replay <log_memory> <table rows> <log_inv_rate> <keccak start>..<keccak
+  end> <bytecode point>`, `reject <error>` or `reject Decode`.
 -/
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -58,6 +64,49 @@ def verifyWire (bytecode publicInput proof : List UInt8) : Bool :=
       Id.run (Proof.fromBytes (m := Id) keccakF1600 proof) with
   | some words, some digest, some π => verify words digest π
   | _, _, _ => false
+
+/-! ## The unchecked replay (`--replay-batch`) -/
+
+/-- A word as sixteen lowercase hex digits. -/
+def hex16 (n : ℕ) : String :=
+  let digits := String.ofList (Nat.toDigits 16 n)
+  "".pushn '0' (16 - digits.length) ++ digits
+
+/-- The replay's line for one case, on the files' bytes: the structured form (four files) or the
+wire (three). -/
+def replayLine (files : List (List UInt8)) (phases : ByteArray) : String :=
+  let proof : Option Proof := match files with
+    | [_, _, wire] => Id.run (Proof.fromBytes (m := Id) keccakF1600 wire)
+    | [_, _, stream, _] => do
+      let scalars ← decodeScalars stream
+      let openings ← readPhasesFile phases
+      pure ⟨scalars, openings⟩
+    | _ => none
+  match decodeWords (files.headD []), decodeDigest ((files.drop 1).headD []), proof with
+  | some words, some digest, some π =>
+    match LeanVM.FvEntry.Replay.replayUnchecked words.length (fiatShamirIv words) digest π with
+    | .ok s =>
+      let list (xs : List String) := ",".intercalate xs
+      s!"replay {s.logMemory} {list (s.tableRows.map toString)} {s.logInvRate} \
+        {s.keccakScalars.1}..{s.keccakScalars.2} \
+        {list (s.bytecodePoint.map fun x ↦ hex16 (kToNat (x.limb 0)) ++ ":" ++ hex16 (kToNat (x.limb 1)))}"
+    | .error e => s!"reject {e.name}"
+  | _, _, _ => "reject Decode"
+
+/-- `--replay-batch`: a line per case of standard input. -/
+partial def replayBatch (stdin : IO.FS.Stream) : IO Unit := do
+  let line ← stdin.getLine
+  if line.isEmpty then return
+  let line : String := String.ofList (line.toList.filter (· ≠ '\n'))
+  unless line.isEmpty do
+    let paths := line.splitOn "\t"
+    if paths.length = 3 || paths.length = 4 then
+      let files ← paths.mapM fun p ↦ do return (← IO.FS.readBinFile p).toList
+      let phases ← if paths.length = 4 then IO.FS.readBinFile (paths.getD 3 "") else pure ByteArray.empty
+      IO.println (replayLine files phases)
+    else IO.println s!"reject expected three or four tab-separated paths: {line}"
+    (← IO.getStdout).flush
+  replayBatch stdin
 
 /-! ## The mutation positions of an honest proof (`--events`) -/
 
@@ -215,6 +264,9 @@ def main (args : List String) : IO UInt32 := do
       IO.println "verification failed"
       return 1
   match args with
+  | ["--replay-batch"] =>
+    replayBatch (← IO.getStdin)
+    return 0
   | ["--events", bytecode, publicInput, stream, phases] =>
     match events (← read bytecode) (← read publicInput) (← read stream)
         (← IO.FS.readBinFile phases) with
@@ -231,7 +283,7 @@ def main (args : List String) : IO UInt32 := do
     verdict (verifyWire (← read bytecode) (← read publicInput) (← read proof))
   | _ =>
     IO.eprintln "usage: leanvm-verify <bytecode> <public input> (<stream> <merkle phases> | \
-      <proof wire>) | --events <bytecode> <public input> <stream> <merkle phases>"
+      <proof wire>) | --events <bytecode> <public input> <stream> <merkle phases> | --replay-batch"
     return 2
 
 end LeanvmVerify

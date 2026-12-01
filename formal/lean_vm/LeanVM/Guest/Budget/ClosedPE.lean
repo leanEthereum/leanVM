@@ -49,14 +49,14 @@ def MainExactHyp : Prop :=
   ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
     B1.Main.MainGoalsRE B2C.fs B2C.cert 0 seed s w Count.wSK
       (B1.Main.mainPredsHP B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
-        (deployedVsT w) s w (mainPopsD seed s w))
+        (deployedVsT w) s w (mainPopsD s w))
       (B1.Main.mainBsH B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w)
 
 /-- **`main` is complete within the deployed budget with its pops, every node exact**, given the E forms of
 `main_loop2`, `main_loop3` and the children's loop (`MainExactHyp`). -/
 theorem mainCompletePE_deployed (hE : MainExactHyp) :
     MainCompletePE B2C.fs B2C.cert B2C.cnt (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)) :=
-  mainComplete_budgetPE B2C.fs B2C.cert B2C.cnt (Pvs := deployedVsT) (Q := mainPopsD)
+  mainComplete_budgetPE B2C.fs B2C.cert B2C.cnt (Pvs := deployedVsT) (Q := fun _ => mainPopsD)
     (B2C.ωArm B2C.xmssArmC) B2C.jtSets Count.mainCounts (B2C.two_le_fs _)
     B1.Sig.verify_lean_xmss_complete_holds B1.Sig.sphincs_complete Count.mainStatics
     (fun _ _ _ _ hl _ => ⟨B1.Main.mainPopsS_l1 hl fun _ => rfl, B1.Main.mainPopsS_l2 hl fun _ => rfl⟩)
@@ -98,7 +98,7 @@ def MainExactHypL5 : Prop :=
         (B1.Main.hm B2C.fs 0 seed s w).a394, (B1.Main.hm B2C.fs 0 seed s w).et,
         (B1.Main.hm B2C.fs 0 seed s w).a400] (B1.Returns [])
       (B1.Main.mainPredsHP B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
-        (deployedVsT w) s w (mainPopsD seed s w)).withExact.P5
+        (deployedVsT w) s w (mainPopsD s w)).withExact.P5
       (B1.Main.mainBsH B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w).B5
 
 /-- **`MainExactHyp` from the children's loop alone**: `main_loop2` exact for free, `main_loop3` by
@@ -114,7 +114,7 @@ also exact on the memory. -/
 def VsExactHyp : Prop :=
   ∀ seed s w, NodeRelation bytecode seed s w → ChildrenOk bytecode seed w →
     VerifySubGoalsTBR B2C.fs B2C.cert 0 seed s w
-      (fun rd c t ↦ (deployedVsT w c t ∧ SameStreams (t.pops coreProgram rd) (pvH bytecode seed w c)) ∧
+      (fun rd c t ↦ (deployedVsT w c t ∧ SameStreams (t.pops coreProgram rd) (pvH bytecode w c)) ∧
         t.Every (ExactAt coreProgram rd))
       (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
 

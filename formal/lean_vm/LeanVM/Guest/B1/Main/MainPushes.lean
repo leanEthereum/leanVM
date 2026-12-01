@@ -66,13 +66,13 @@ theorem merkleHints_names : ∀ (first : Bool) (qs : List (ℕ × List ℕ)) (ph
   | _, [], _, p, hp => by unfold Hints.merkleHints at hp; simp at hp
   | _, _ :: _, [], p, hp => by unfold Hints.merkleHints at hp; simp at hp
 
-theorem childHints_names (bytecode : List K) (seed : Digest) (c : Child) :
-    ∀ p ∈ Hints.childHints bytecode seed c, p.1 ∈ childNames := by
+theorem childHints_names (bytecode : List K) (c : Child) :
+    ∀ p ∈ Hints.childHints bytecode c, p.1 ∈ childNames := by
   intro p hp
   unfold Hints.childHints at hp
   split at hp
   · simp at hp
-  · have hq := merkleHints_names true (Hints.childQueries bytecode seed c) c.proof.openings
+  · have hq := merkleHints_names true (Hints.childQueries c) c.proof.openings
     dsimp only at hp
     rcases List.mem_append.mp hp with hp | hp
     · revert hp
@@ -95,15 +95,15 @@ theorem childSlotPushes_names (offsets : List ℕ) : ∀ p ∈ Hints.childSlotPu
       rcases hp with rfl | ⟨_, _, rfl⟩ <;> simp [childNames]
 
 /-- **The children's segment of `honestPushes`.** -/
-def childSeg (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : NodeWitness) : List Pop :=
+def childSeg (bytecode : List K) (s : NodeStatement) (w : NodeWitness) : List Pop :=
   ((w.children.zip (xPlan s w).childSlots).zip (sPlan s w).childSlots).flatMap (fun ((c, xs), ss) ↦
     ("child_meta", [Hints.count c.statement.claims.xmss.length, Hints.count c.statement.claims.sphincs.length]) ::
       Hints.childSlotPushes xs ++ Hints.childSlotPushes ss ++
       [("child_defer", c.statement.deferredClaim.cells), ("child_da", Hints.digestCells c.statement.claims.daDigest)] ++
-      Hints.childHints bytecode seed c)
+      Hints.childHints bytecode c)
 
-theorem childSeg_names (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : NodeWitness) :
-    ∀ p ∈ childSeg bytecode seed s w, p.1 ∈ childNames := by
+theorem childSeg_names (bytecode : List K) (s : NodeStatement) (w : NodeWitness) :
+    ∀ p ∈ childSeg bytecode s w, p.1 ∈ childNames := by
   intro p hp
   obtain ⟨⟨⟨c, xs⟩, ss⟩, -, hp⟩ := List.mem_flatMap.mp hp
   rcases List.mem_append.mp hp with hp | hp
@@ -115,7 +115,7 @@ theorem childSeg_names (bytecode : List K) (seed : Digest) (s : NodeStatement) (
       · exact childSlotPushes_names ss p hp
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl <;> simp [childNames]
-  · exact childHints_names bytecode seed c p hp
+  · exact childHints_names bytecode c p hp
 
 theorem not_da_of_child {x : String} (h : x ∈ childNames) : x ∉ daNames := by
   simp only [childNames, List.mem_cons, List.not_mem_nil, or_false] at h
@@ -153,14 +153,14 @@ theorem daSeg_names : ∀ p ∈ daSeg w, p.1 ∈ daNames := by
 
 /-- **The LeanDA segment and `da_pick` move past the children's and the batching's**, stream by stream. -/
 theorem tail_sameStreams :
-    SameStreams (daSeg w ++ (childSeg bytecode seed s w ++ (("da_pick", [Hints.count (Hints.daPick s w)]) :: leafSeg s w)))
-      (childSeg bytecode seed s w ++ (leafSeg s w ++ (daSeg w ++ [("da_pick", [Hints.count (Hints.daPick s w)])]))) := by
+    SameStreams (daSeg w ++ (childSeg bytecode s w ++ (("da_pick", [Hints.count (Hints.daPick s w)]) :: leafSeg s w)))
+      (childSeg bytecode s w ++ (leafSeg s w ++ (daSeg w ++ [("da_pick", [Hints.count (Hints.daPick s w)])]))) := by
   have hda : ∀ p ∈ daSeg w, p.1 ≠ "da_pick" := fun p hp h => by
     have := daSeg_names p hp; rw [h] at this; simp [daNames] at this
   refine (sameStreams_append_comm fun p hp q hq => ?_).trans ?_
   · have hp' := daSeg_names p hp
     rcases List.mem_append.mp hq with hq | hq
-    · exact fun e => not_da_of_child (childSeg_names bytecode seed s w q hq) (e ▸ hp')
+    · exact fun e => not_da_of_child (childSeg_names bytecode s w q hq) (e ▸ hp')
     · rcases List.mem_cons.mp hq with rfl | hq
       · exact hda p hp
       · exact fun e => (leafSeg_names q hq).1 (e ▸ hp')
@@ -191,7 +191,7 @@ theorem main_pops_honest (fs : String → ℕ) (fp : ℕ) (hl : GuestLimits s w)
     (h3 : SameStreams p3 ((w.sphincsSignatures.zip (sPlan s w).directSlots).flatMap
       (fun (c, slot) ↦ ("sp_raw_index", [Hints.count slot]) :: Hints.sphincsHints c.1.1 c.1.2 c.2)))
     (hd : w.daMatrix.isSome → SameStreams pd (daSeg w))
-    (h5 : SameStreams p5 (childSeg bytecode seed s w))
+    (h5 : SameStreams p5 (childSeg bytecode s w))
     (ha : w.children ≠ [] → SameStreams pa (Hints.batchPushes w.batchingHints)) :
     SameStreams (mainOwnPops (hm fs fp seed s w) pe px ps p0 p1 p2 p3 pd p5 pa pst)
       (Hints.honestPushes bytecode seed s w) := by
@@ -242,7 +242,7 @@ theorem main_pops_honest (fs : String → ℕ) (fp : ℕ) (hl : GuestLimits s w)
       (fun (c, slot) ↦ ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1 c.1.2 c.2) ++
     (w.sphincsSignatures.zip (sPlan s w).directSlots).flatMap
       (fun (c, slot) ↦ ("sp_raw_index", [Hints.count slot]) :: Hints.sphincsHints c.1.1 c.1.2 c.2) ++
-    childSeg bytecode seed s w ++ leafSeg s w ++ daSeg w ++ [("da_pick", [Hints.count (Hints.daPick s w)])] := by
+    childSeg bytecode s w ++ leafSeg s w ++ daSeg w ++ [("da_pick", [Hints.count (Hints.daPick s w)])] := by
     rfl
   rw [hH, mainOwnPops, he, hst, List.nil_append, List.append_nil, hmeta, hpick]
   simp only [List.map_append, List.map_map, List.append_assoc, List.cons_append, List.nil_append]

@@ -59,6 +59,11 @@ Usage (from lean_vm; the two verifiers built first, see below):
 
 The Rust verifier is this repository's (`crates/verifier`).
 
+`--replay` runs, on the same cases, the unchecked replay in place of the verifiers: the Lean
+transcription (`leanvm-verify --replay-batch`, `LeanVM.FvEntry.Replay.replayUnchecked`) against the
+Rust's `verifier::replay_unchecked` (`leanvm-rust-verify --replay-batch`), each case's summary or error
+compared line for line, in one process each.
+
 `--mutations` is the number of cases per fixture, structured ones first, then random ones up to
 it. Every child process runs under an address-space limit (`--memory-gb`, default 40). The
 mutated files of every case on which the verifiers disagree are kept under `--keep` (default: a
@@ -402,6 +407,28 @@ def run_lean(exe: Path, paths: list, memory: int, timeout: int) -> tuple:
     return verdict, message, elapsed
 
 
+def compare_replays(arguments, cases: list) -> int:
+    """The unchecked replays on every case, Lean against Rust: the number of cases whose lines differ."""
+    commands = [case["paths"] for case in cases]
+    rust = batch(arguments.rust_exe, commands, arguments.memory_gb, strict=True, flag="--replay-batch")
+    lean = batch(arguments.lean_exe, commands, arguments.memory_gb, flag="--replay-batch")
+    table = defaultdict(Counter)
+    differ = 0
+    for case, r, l in zip(cases, rust, lean):
+        row = table[(case["fixture"], case["category"])]
+        row["cases"] += 1
+        row["replayed"] += r.startswith("replay ")
+        if r != l:
+            differ += 1
+            print(f"DIFFER {case['fixture']} #{case['index']} {case['label']}: Rust {r[:200]} | Lean {l[:200]}")
+    for (fixture, category), row in sorted(table.items()):
+        print(f"  {fixture}  {category}: {row['cases']} cases, {row['replayed']} replayed")
+    reasons = Counter(r.split(" ")[1] if r.startswith("reject ") else r.split(" ")[0] for r in rust)
+    print("Rust replay outcomes: " + ", ".join(f"{k} {v}" for k, v in reasons.most_common()))
+    print(f"\n{differ} Lean/Rust replay difference(s) in {len(cases)} cases")
+    return 1 if differ else 0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("fixtures", type=Path, help="directory of fixtures (tests/fixtures/verifier)")
@@ -415,6 +442,7 @@ def main() -> None:
     parser.add_argument("--timeout", type=int, default=900, help="seconds per Lean run")
     parser.add_argument("--keep", type=Path, help="where to keep the files of disagreeing cases")
     parser.add_argument("--log", type=Path, help="write one line per case here")
+    parser.add_argument("--replay", action="store_true", help="compare the unchecked replays instead")
     arguments = parser.parse_args()
     fixtures = arguments.fixtures.resolve()
     for exe in (arguments.lean_exe, arguments.rust_exe):
@@ -458,6 +486,8 @@ def main() -> None:
                         paths.append(directory / file)
                 cases.append({"fixture": name, "index": index, "category": category, "label": label,
                               "edits": edits, "paths": paths, "dir": case_dir})
+        if arguments.replay:
+            sys.exit(compare_replays(arguments, cases))
         print(f"{len(cases)} cases; Rust verifier ...", file=sys.stderr)
         start = time.monotonic()
         verdicts = batch(arguments.rust_exe, [case["paths"] for case in cases], arguments.memory_gb, strict=True)

@@ -51,11 +51,11 @@ def xCellsF (c : LeanXmssClaim) : Entry := cellsOfBytes (claimBytes xmssPublicKe
 def sCellsF (c : LeanSphincsClaim) : Entry := cellsOfBytes (claimBytes Sphincs.PublicKey.toBytes c)
 
 /-- A child's pushes in `honestPushes`. -/
-def childF (bytecode : List K) (seed : Digest) (p : (Child × List ℕ) × List ℕ) : List (String × Entry) :=
+def childF (bytecode : List K) (p : (Child × List ℕ) × List ℕ) : List (String × Entry) :=
   ("child_meta", [count p.1.1.statement.claims.xmss.length, count p.1.1.statement.claims.sphincs.length]) ::
     childSlotPushes p.1.2 ++ childSlotPushes p.2 ++
     [("child_defer", p.1.1.statement.deferredClaim.cells),
-      ("child_da", digestCells p.1.1.statement.claims.daDigest)] ++ childHints bytecode seed p.1.1
+      ("child_da", digestCells p.1.1.statement.claims.daDigest)] ++ childHints bytecode p.1.1
 
 theorem honest_split (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : NodeWitness) :
     honestPushes bytecode seed s w =
@@ -70,7 +70,7 @@ theorem honest_split (bytecode : List K) (seed : Digest) (s : NodeStatement) (w 
         ("raw_index", [count slot]) :: xmssHints c.1.1 c.1.2 c.2) ++
       (w.sphincsSignatures.zip (sPlan s w).directSlots).flatMap (fun (c, slot) ↦
         ("sp_raw_index", [count slot]) :: sphincsHints c.1.1 c.1.2 c.2) ++
-      ((w.children.zip (xPlan s w).childSlots).zip (sPlan s w).childSlots).flatMap (childF bytecode seed) ++
+      ((w.children.zip (xPlan s w).childSlots).zip (sPlan s w).childSlots).flatMap (childF bytecode) ++
       (if w.children = [] then [("leaf_defer", [s.deferredClaim.bytecodeValue])]
         else batchPushes w.batchingHints) ++
       (w.daMatrix.map (fun c ↦ daHints c.1 c.2)).getD [] ++
@@ -115,7 +115,7 @@ structure Match (F : Fns) (I : In) (rx rs : Region) (sigPs : List (List (String 
   defer : ∀ i (hi : i < w.children.length),
     eV (F.dcells (carried.getD i ([], 0))) = w.children[i].statement.deferredClaim.cells
   da : ∀ i (hi : i < w.children.length), eV (h2s (das.getD i [])) = digestCells w.children[i].statement.claims.daDigest
-  child : ∀ i (hi : i < w.children.length), vps.getD i [] = childHints bytecode seed w.children[i]
+  child : ∀ i (hi : i < w.children.length), vps.getD i [] = childHints bytecode w.children[i]
   noMatrix : w.daMatrix = none
   leaf : w.children = [] → vE (leafOf I).2 = s.deferredClaim.bytecodeValue
   batch : w.children ≠ [] → bps = batchPushes w.batchingHints

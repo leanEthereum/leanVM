@@ -40,7 +40,7 @@ theorem vs_completeRE {bc : List K} (hbl : bc.length = 2 ^ 23) {fs : String → 
     CompleteAtDTBR fs cert κ "verify_sub" Lin (vsArgs seed c sqE outE) (Returns [])
       (fun rd t ↦ ((20 ≤ (childShape bc c).1 ∧ (childShape bc c).1 ≤ 30 ∧
         vsTsAny fs W Bvk (childShape bc c).1 (childShape bc c).2 t) ∧
-        SameStreams (t.pops coreProgram rd) (Hints.childHints bc seed c)) ∧
+        SameStreams (t.pops coreProgram rd) (Hints.childHints bc c)) ∧
         t.Every (ExactAt coreProgram rd))
       (vsBoundAt W Bvk (childShape bc c).1 (childShape bc c).2) := by
   obtain ⟨S, hS⟩ := B1.VerifySub.child_segments_steps hbl seed c hok.1 hok.2.2.1 hok.2.2.2
@@ -55,7 +55,7 @@ theorem verifySubGoalsTBR_deployedE {seed : Digest} {s : NodeStatement} {w : Nod
     (hK : VsKidsExact LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 LeanVM.Guest.Count.vsWordsOs vkBound)
     (hr : NodeRelation bytecode seed s w) (hok : ChildrenOk bytecode seed w) :
     VerifySubGoalsTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 0 seed s w
-      (fun rd c t ↦ (deployedVsT w c t ∧ SameStreams (t.pops coreProgram rd) (pvH bytecode seed w c)) ∧
+      (fun rd c t ↦ (deployedVsT w c t ∧ SameStreams (t.pops coreProgram rd) (pvH bytecode w c)) ∧
         t.Every (ExactAt coreProgram rd))
       (childBv (vsBoundAt LeanVM.Guest.Count.vsWordsOs vkBound) w) := by
   intro c hc
@@ -74,7 +74,7 @@ theorem verifySubGoalsTBR_deployedE {seed : Digest} {s : NodeStatement} {w : Nod
       Option.getD_some]
   rw [hB] at h
   replace h := h.mono (T' := fun rd t ↦ (deployedVsT w c t ∧ SameStreams (t.pops coreProgram rd)
-      (pvH bytecode seed w c)) ∧ t.Every (ExactAt coreProgram rd)) le_rfl fun rd t ht ↦ ⟨⟨fun _ ↦ ⟨by
+      (pvH bytecode w c)) ∧ t.Every (ExactAt coreProgram rd)) le_rfl fun rd t ht ↦ ⟨⟨fun _ ↦ ⟨by
         have := ht.1.1.1; have := ht.1.1.2.1; unfold B1.Whir.minOpenLog B1.Whir.openArms; omega, ht.1.1⟩, by
       rw [pvH, List.getElem?_eq_getElem hc, Option.map_some, Option.getD_some]; exact ht.1.2⟩, ht.2⟩
   have hbc := bytecode_length

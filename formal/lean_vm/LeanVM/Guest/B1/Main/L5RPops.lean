@@ -187,14 +187,14 @@ variable {fs : String → ℕ} {cert : String → V → ℕ} {fp : ℕ} {seed : 
 theorem mainSegs_kids (hl : GuestLimits s w) {q : MainPops}
     (hq : ∀ rd, q.p5 rd = l5PopsH (fun c => Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
       (fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c []))
-      (fun c => (w.children[c]?.map fun ch => Hints.childHints bytecode seed ch).getD []) s w)
+      (fun c => (w.children[c]?.map fun ch => Hints.childHints bytecode ch).getD []) s w)
     (rd : Reader) :
     SameStreams (if (hm fs 0 seed s w).nc = 0 then [] else q.p5 rd)
-      (childSeg bytecode seed s w) := by
-  have h := l5Segs_honest (bytecode := bytecode) (seed := seed) (s := s) (w := w) (ex := hEx w) (es := hEs w)
+      (childSeg bytecode s w) := by
+  have h := l5Segs_honest (bytecode := bytecode) (s := s) (w := w) (ex := hEx w) (es := hEs w)
     (px := fun c => Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
     (ps := fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c []))
-    (pv := fun c => (w.children[c]?.map fun ch => Hints.childHints bytecode seed ch).getD [])
+    (pv := fun c => (w.children[c]?.map fun ch => Hints.childHints bytecode ch).getD [])
     (defer := fun c => (hKid s w c).defer) (da := fun c => (hKid s w c).da) fun c hc => by
       have hmem := List.getElem_mem hc
       have h1 := (hl.childClaimListsBelow2Pow23 _ hmem).1

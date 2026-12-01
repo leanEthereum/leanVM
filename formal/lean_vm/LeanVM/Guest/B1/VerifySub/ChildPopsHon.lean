@@ -56,9 +56,9 @@ theorem vs_hon_child_pops {bytecode : List K} {seed : Digest} {c : Child} (S : C
         tvt.pops coreProgram rd = [("block_group_order", Hints.blockGroupOrder S.layout),
           ("zc_tau_max", [Hints.count (S.layout.tableLogHeights.foldl max 0)])] →
         SameStreams (tos.pops coreProgram rd)
-          (Hints.merkleHints true (Hints.childQueries bytecode seed c) c.proof.openings) →
+          (Hints.merkleHints true (Hints.childQueries c) c.proof.openings) →
         SameStreams ((Memory.Tree.node "verify_sub" (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) args) bufs
-          kids).pops coreProgram rd) (Hints.childHints bytecode seed c)) := by
+          kids).pops coreProgram rd) (Hints.childHints bytecode c)) := by
   have hbl : (bases b (vsSizes)).length = 15 := by rw [bases_length]; rfl
   obtain ⟨p1, p3⟩ := vs_hon_ptrs (rd := rd) hl _ _ outs hbl
   have hm1 := hB _ (vs_own_mem S b (i := 1) (by norm_num))

@@ -62,7 +62,7 @@ structure MainSegs (fs : String → ℕ) (seed : Digest) (s : NodeStatement) (w 
       (fun (c, slot) ↦ ("sp_raw_index", [Hints.count slot]) :: Hints.sphincsHints c.1.1 c.1.2 c.2))
   da : w.daMatrix.isSome → SameStreams (q.pd rd) (daSeg w)
   kids : SameStreams (if (hm fs 0 seed s w).nc = 0 then [] else q.p5 rd)
-    (childSeg bytecode seed s w)
+    (childSeg bytecode s w)
   agg : w.children ≠ [] → SameStreams (q.pa rd) (Hints.batchPushes w.batchingHints)
 
 /-- `MainCompleteP` without the pops. -/

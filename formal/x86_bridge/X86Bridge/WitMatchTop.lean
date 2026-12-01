@@ -108,7 +108,7 @@ theorem hints_honest {hHost : XHost} {F : Fns} {c : X86.Pilot.FvPModel.CompiledV
   have hm : Match F I rx rs
       (node.witness.xmssSignatures.map (fun c => xmssHints c.1.1 c.1.2 c.2) ++
         node.witness.sphincsSignatures.map (fun c => sphincsHints c.1.1 c.1.2 c.2)) carried das
-      (node.witness.children.map (LeanVM.Guest.Prover.childHints table.toList seed))
+      (node.witness.children.map (LeanVM.Guest.Prover.childHints table.toList))
       (if node.witness.children = [] then [] else batchPushes node.witness.batchingHints) pick' table.toList seed
       node.statement node.witness :=
     { count := P.count
@@ -180,7 +180,7 @@ theorem hints_honest {hHost : XHost} {F : Fns} {c : X86.Pilot.FvPModel.CompiledV
     have := (mapM_forall₂ ht.wsEq).length_eq
     simpa using this.symm
   have hv : ∀ k, strmE (((ws.take I.children.length).map (·.2)).getD k []) =
-      pushStrm ((node.witness.children.map (LeanVM.Guest.Prover.childHints table.toList seed)).getD k []) := by
+      pushStrm ((node.witness.children.map (LeanVM.Guest.Prover.childHints table.toList)).getD k []) := by
     intro k
     by_cases hk : k < chs.length
     · have hkn : k < I.children.length := by omega

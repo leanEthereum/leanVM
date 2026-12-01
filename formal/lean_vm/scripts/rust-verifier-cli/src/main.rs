@@ -25,6 +25,12 @@
 //! (exit 3): it is a rejection, but one the caller should see. In `--batch` mode every line of
 //! standard input names four files (structured) or three (wire), separated by tabs, and one
 //! verdict line is printed for it (`accept`, `reject <reason>` or `panic <message>`), in order.
+//!
+//! `--replay-batch` reads the same lines and runs the unchecked replay (`verifier::replay_unchecked`, which reads the
+//! bytecode's length and its IV, `fiat_shamir_iv`) in place of the verifier, printing per line
+//! `replay <log_memory> <table rows> <log_inv_rate> <keccak start>..<keccak end> <bytecode point>` (lists
+//! comma-separated, a point's coordinate `c0:c1` in hex), `reject <VerifierError>` (its `Debug` name), `reject Decode`
+//! for files that do not decode, or `panic <message>`: what `lake exe leanvm-verify --replay-batch` prints.
 
 use std::io::{BufRead, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -90,6 +96,64 @@ fn verify_bytes(files: &[Vec<u8>]) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+/// The replay's line for one case (`--replay-batch`).
+fn replay_bytes(files: &[Vec<u8>]) -> String {
+    let (bytecode, public_input) = (&files[0], &files[1]);
+    let proof = match files {
+        [_, _, proof] => wire(proof),
+        [_, _, scalars, phases] => stream(scalars)
+            .and_then(|stream| Ok(verifier::Proof { stream, merkle_openings: merkle_phases(phases)? })),
+        _ => unreachable!("three or four files"),
+    };
+    let (Ok(proof), true, Ok(public_input)) =
+        (proof, bytecode.len() % 8 == 0, <&[u8; 32]>::try_from(&public_input[..]))
+    else {
+        return "reject Decode".into();
+    };
+    let words: Vec<u64> = bytecode
+        .chunks_exact(8)
+        .map(|word| u64::from_le_bytes(word.try_into().expect("eight bytes")))
+        .collect();
+    let iv = verifier::fiat_shamir_iv(&words);
+    match verifier::replay_unchecked(words.len(), iv, public_input, &proof) {
+        Ok(summary) => {
+            let list = |values: Vec<String>| values.join(",");
+            format!(
+                "replay {} {} {} {}..{} {}",
+                summary.log_memory,
+                list(summary.table_rows.iter().map(u64::to_string).collect()),
+                summary.log_inv_rate,
+                summary.keccak_scalars.start,
+                summary.keccak_scalars.end,
+                list(summary.bytecode_point.iter().map(|x| format!("{:016x}:{:016x}", x.c0, x.c1)).collect()),
+            )
+        }
+        Err(error) => format!("reject {error:?}"),
+    }
+}
+
+fn replay_files(paths: &[&str]) -> String {
+    let mut files = Vec::new();
+    for path in paths {
+        match std::fs::read(path) {
+            Ok(bytes) => files.push(bytes),
+            Err(_) => return "reject Decode".into(),
+        }
+    }
+    match catch_unwind(AssertUnwindSafe(|| replay_bytes(&files))) {
+        Ok(line) => line,
+        Err(payload) => format!(
+            "panic {}",
+            payload
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| payload.downcast_ref::<&str>().map(|s| s.to_string()))
+                .unwrap_or_else(|| "a panic without a message".into())
+                .replace('\n', " ")
+        ),
+    }
+}
+
 fn verify_files(paths: &[&str]) -> Verdict {
     let mut files = Vec::new();
     for path in paths {
@@ -114,6 +178,25 @@ fn verify_files(paths: &[&str]) -> Verdict {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.as_slice() {
+        [flag] if flag == "--replay-batch" => {
+            std::panic::set_hook(Box::new(|_| {}));
+            let stdout = std::io::stdout();
+            let mut out = stdout.lock();
+            for line in std::io::stdin().lock().lines() {
+                let line = line.expect("read standard input");
+                if line.is_empty() {
+                    continue;
+                }
+                let paths: Vec<&str> = line.split('\t').collect();
+                let text = if paths.len() == 3 || paths.len() == 4 {
+                    replay_files(&paths)
+                } else {
+                    format!("reject expected three or four tab-separated paths: {line}")
+                };
+                writeln!(out, "{text}").expect("write standard output");
+                out.flush().expect("flush standard output");
+            }
+        }
         [flag] if flag == "--batch" => {
             // Panics are reported on the verdict line, not on standard error.
             std::panic::set_hook(Box::new(|_| {}));
@@ -158,6 +241,7 @@ fn main() {
             eprintln!("usage: leanvm-rust-verify <bytecode> <public input> <stream> <merkle phases>");
             eprintln!("       leanvm-rust-verify <bytecode> <public input> <proof.wire>");
             eprintln!("       leanvm-rust-verify --batch < lines of four or three tab-separated paths");
+            eprintln!("       leanvm-rust-verify --replay-batch < the same lines");
             std::process::exit(2);
         }
     }

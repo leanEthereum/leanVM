@@ -56,7 +56,7 @@ theorem len_at {f : ChildV → ℕ} {g : Child → ℕ} (hfg : I.children.map f 
 
 /-- **The children's pushes** are `honestPushes`'. -/
 theorem children_eq : childrenPs F I rx rs carried das vps =
-    ((w.children.zip (xPlan s w).childSlots).zip (sPlan s w).childSlots).flatMap (childF bytecode seed) := by
+    ((w.children.zip (xPlan s w).childSlots).zip (sPlan s w).childSlots).flatMap (childF bytecode) := by
   unfold childrenPs
   rw [children_foldl, List.nil_append, n_eq h]
   dsimp only

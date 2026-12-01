@@ -20,13 +20,13 @@ open X86Bridge.BatchAD (vE)
 
 /-- **`NodeRel` from the model's pins**: the node model on a decoded input within the deployed limit and `formal/`'s
 `aggregate` and prove fail together or agree, given the pins on the callees, the deployed limits,
-and the prover's obligations. -/
+and the prover's obligations; where the model returns, `childOf` accepts every child (`childrenVerified_of`). -/
 theorem nodeRel_of {hHost : XHost} {F : Fns} {c : CompiledV}
     (gf : GFacts c gTable (deployedSeed guestProgram))
     (P : NodePins hHost F gTable (deployedSeed guestProgram) (progOf c).nTable (progOf c).iv
       (X86.Pilot.NodeAggModel.tz (progOf c).nOps))
-    (Lm : NodeDeployed (hHost := hHost) c) (PO : ProveObl F (guestOfC c))
-    (CV : ChildrenVerified F c) : NodeRel F c := by
+    (Lm : NodeDeployed (hHost := hHost) c) (PO : ProveObl F (guestOfC c)) : NodeRel F c := by
+  have CV : ChildrenVerified F c := childrenVerified_of gf P.sums P.digest P.da P.witC
   intro input i hdec hlen
   have hD : Decode.decodeW (varsOf c) input = some (EndDecode.inputOf i) := by
     rw [EndDecode.decodeW_eq, hdec]

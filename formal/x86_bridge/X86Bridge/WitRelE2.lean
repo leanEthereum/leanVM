@@ -100,7 +100,7 @@ theorem item_child {hHost : XHost} {F : Fns} {c : X86.Pilot.FvPModel.CompiledV} 
   have hpr : (nodeIn (progOf c) i).proofs.getD k ⟨[], []⟩ = proofV i.children[k].2 := by
     simp [nodeIn, List.getD_eq_getElem?_getD, hki]
   rw [hpr]
-  obtain ⟨pt, hs, hw, -, -, -⟩ := P.witC _ _ _ _ hco hp
+  obtain ⟨pt, hs, hw, -, -, -⟩ := P.witC.ret _ _ _ _ hco hp
   show (F.witC (progOf c).nTable (progOf c).iv (kbc (nodeIn (progOf c) i)) (pis.getD k [])
     (proofV i.children[k].2)).isSome = true
   rw [hw]

@@ -39,14 +39,10 @@ grouped by stream as `Hints::push` does, `aggregation/hints.rs`): the node's str
 (`gen_verify`, `aggregation/child.rs`), the batching's (`aggregate_deferred_claims`,
 `aggregation/deferred.rs`) and LeanDA's.
 
-Where the Rust reads a child's proof (`verifier::replay_unchecked`), this replays the Spec's
-deferring verifier (`verifyDeferredWith` over Keccak-f[1600], from
-`keccakF (seedInput seed publicInput)`): the layout is `readAnnouncedSizes`'s
-(`Verifier.announcedLayoutAndRate`), and the query positions are those of the compiled run itself,
-recorded by `recordQueries`, which rewrites a program to return its queries and changes nothing
-else. The bytecode enters only through its length, as in `verifyDeferred`. A signature's hints are
-its scheme's own definitions, over Keccak-f[1600] (as `LeanXmss.verifyWithKeccak` and
-`Sphincs.verifyWithKeccak` take them).
+A child's layout is `readAnnouncedSizes`'s (`Verifier.announcedLayoutAndRate`), and its queries are
+read off its proof's openings, as `gen_verify` reads them (`childQueries`). The bytecode enters only
+through its length. A signature's hints are its scheme's own definitions, over Keccak-f[1600] (as
+`LeanXmss.verifyWithKeccak` and `Sphincs.verifyWithKeccak` take them).
 
 Choices the witness does not fix, made as the Rust makes them:
 
@@ -289,27 +285,10 @@ def daHints (c : DaClaim) (w : Da.MatrixWitness) : List (String × Entry) :=
 
 /-! ## A child (`gen_verify`) -/
 
-/-- The program returning, beside its value, every query it makes: the commitment opened and the
-positions, in order. -/
-def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × List (ℕ × List ℕ))
-  | .ret a => .ret (a, [])
-  | .fail => .fail
-  | .read k => .read fun x ↦ recordQueries (k x)
-  | .sample k => .sample fun x ↦ recordQueries (k x)
-  | .grind b k => .grind b (recordQueries k)
-  | .commit h w k => .commit h w (recordQueries k)
-  | .query i ps k => .query i ps fun rows ↦
-      (recordQueries (k rows)).bind fun r ↦ .ret (r.1, (i, ps) :: r.2)
-
-/-- The queries the deferring verifier makes on a child's proof (`verifyDeferredWith`), each with
-the height of the commitment it opens. -/
-def childQueries (bytecode : List K) (seed : Digest) (c : Child) : List (ℕ × List ℕ) :=
-  match Id.run (Compile.run (m := Id) keccakF1600
-      (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed
-          c.statement)))
-      (childVerifierStart seed c)) with
-  | some ((_, queries), st) => queries.map fun (i, ps) ↦ ((st.roots[i]?.map (·.2.1)).getD 0, ps)
-  | none => []
+/-- The queries a child's proof answers, as `gen_verify` reads them (`merkle_hints`): per phase of
+its openings, its first path's length and its openings' leaf indices. -/
+def childQueries (c : Child) : List (ℕ × List ℕ) :=
+  c.proof.openings.map fun phase ↦ ((phase.head?.map (·.path.length)).getD 0, phase.map (·.leafIndex))
 
 /-- An opening's climb from tree index `index` (the root `1`, a leaf of a depth-`d` tree at
 `2^d` plus its position): per level, the node's index, the node and its sibling; and the root. -/
@@ -427,11 +406,11 @@ def colGroupOrder (layout : Layout) : Entry :=
 
 /-- A child's hints (`gen_verify`, `aggregation/child.rs`): its proof stream, padded; the Merkle
 caps; the tables' log heights; the two layout orders; and every query's leaf and path. -/
-def childHints (bytecode : List K) (seed : Digest) (c : Child) : List (String × Entry) :=
+def childHints (bytecode : List K) (c : Child) : List (String × Entry) :=
   match announcedLayoutAndRate bytecode c.proof.stream with
   | none => []
   | some (layout, _) =>
-    let queries := merkleHints true (childQueries bytecode seed c) c.proof.openings
+    let queries := merkleHints true (childQueries c) c.proof.openings
     let rounds := layout.tableLogHeights.foldl max 0
     [("stream", c.proof.stream ++ List.replicate (childStreamCap - c.proof.stream.length) 0),
       ("zc_tau_max", [count rounds]),
@@ -504,7 +483,7 @@ def honestPushes (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : No
     ("child_meta", [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length]) ::
       slots xs ++ slots ss ++
       [("child_defer", c.statement.deferredClaim.cells), ("child_da", digestCells c.statement.claims.daDigest)] ++
-      childHints bytecode seed c) ++
+      childHints bytecode c) ++
   (if w.children = [] then [("leaf_defer", [s.deferredClaim.bytecodeValue])] else batchPushes w.batchingHints) ++
   (w.daMatrix.map (fun c ↦ daHints c.1 c.2)).getD [] ++
   [("da_pick", [count (daPick s w)])]

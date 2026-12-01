@@ -75,8 +75,8 @@ theorem completeAtDTBR_lin_mono {fs : String → ℕ} {cert : String → V → �
   exact ⟨t, ⟨hn', hv, hb, hp, ht, loadsIn_mono t _ hr hlo, hdd⟩, hT⟩
 
 /-- `verify_sub`'s honest entries for child `c`: its hints. -/
-def pvH (bc : List K) (seed : Digest) (w : NodeWitness) (c : ℕ) : List Pop :=
-  (w.children[c]?.map fun ch => Hints.childHints bc seed ch).getD []
+def pvH (bc : List K) (w : NodeWitness) (c : ℕ) : List Pop :=
+  (w.children[c]?.map fun ch => Hints.childHints bc ch).getD []
 
 end
 end LeanVM.Guest.B1.Main
@@ -93,13 +93,13 @@ open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 
 /-- **`main`'s callees' honest entries**: the claim lists', the duplicates', the raw signatures', the DA check's,
 the children's (their claim lists' slots' pushes, `verify_sub`'s hints), the batching's. -/
-noncomputable def mainPopsD (seed : Digest) (s : NodeStatement) (w : NodeWitness) : MainPops :=
+noncomputable def mainPopsD (s : NodeStatement) (w : NodeWitness) : MainPops :=
   B1.Main.mainPopsH
     (fun _ => Hints.listPushes "claims" (s.claims.xmss.map fun c ↦ Hints.claimCells c.1.root c.1.parameter c.2))
     (fun _ => Hints.listPushes "claims"
       (s.claims.sphincs.map fun c ↦ Hints.claimCells c.1.publicSeed c.1.root c.2))
     (fun _ => B1.Main.l5PopsH (fun c => Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
-      (fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c [])) (pvH bytecode seed w) s w) s w
+      (fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c [])) (pvH bytecode w) s w) s w
 
 /-- **Each child's claim lists' digests within `ccBM`, by trees of honest shape popping their slots' pushes**, at
 the deployed frame sizes. -/

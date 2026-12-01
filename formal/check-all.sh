@@ -276,6 +276,7 @@ guest_diff() {
 fuzz_verifier() {
   cargo build --release --manifest-path lean_vm/scripts/rust-verifier-cli/Cargo.toml
   (cd lean_vm && python3 -I scripts/fuzz-verifier.py tests/fixtures/verifier --jobs "$par")
+  (cd lean_vm && python3 -I scripts/fuzz-verifier.py tests/fixtures/verifier --replay)
 }
 wire_diff() {
   cargo build --release --manifest-path lean_vm/scripts/wire-diff/Cargo.toml

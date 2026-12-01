@@ -178,11 +178,12 @@ def limit(gigabytes: int, unlimited_stack: bool = False):
     return apply
 
 
-def batch(exe: Path, commands: list, memory_gb: int, strict: bool = False) -> list:
-    """Run `exe --batch` on the commands, each a line of tab-separated words: one result line each.
-    Lines a crash leaves out are `crash (exit <code>) <stderr>`; with `strict` a crash raises."""
+def batch(exe: Path, commands: list, memory_gb: int, strict: bool = False, flag: str = "--batch") -> list:
+    """Run `exe --batch` (or `flag`) on the commands, each a line of tab-separated words: one result
+    line each. Lines a crash leaves out are `crash (exit <code>) <stderr>`; with `strict` a crash
+    raises."""
     text = "".join("\t".join(map(str, c)) + "\n" for c in commands)
-    done = subprocess.run([str(exe), "--batch"], input=text, capture_output=True, text=True,
+    done = subprocess.run([str(exe), flag], input=text, capture_output=True, text=True,
                           preexec_fn=limit(memory_gb), check=strict)
     lines = done.stdout.splitlines()
     if strict:

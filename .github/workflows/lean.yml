@@ -493,11 +493,13 @@ jobs:
       - name: Write the verifier fixtures (export-verifier-fixtures-rust.sh)
         run: scripts/export-verifier-fixtures-rust.sh tests/fixtures/verifier
       # The Lean verifier and the Rust verifier must agree on the fixtures and on mutations of
-      # them, so a bump to a protocol change fails here until the Lean one follows.
+      # them, so a bump to a protocol change fails here until the Lean one follows; so must the
+      # unchecked replays (`replay_unchecked`, `LeanVM.FvEntry.Replay`), summary for summary.
       - name: Rust-vs-Lean differential
         run: |
           cargo build --release --manifest-path scripts/rust-verifier-cli/Cargo.toml
           python3 -I scripts/fuzz-verifier.py tests/fixtures/verifier --jobs 4
+          python3 -I scripts/fuzz-verifier.py tests/fixtures/verifier --replay
       # The statement's wire encoding (`Proof.fromBytes`, `Proof.toBytes`) and the Rust's
       # (`Proof::from_bytes`, `Proof::to_bytes`) must agree on every fixture's wire proof, the Rust
       # test's vector and mutations of them: the same verdicts and decoded proofs, and the round trip.

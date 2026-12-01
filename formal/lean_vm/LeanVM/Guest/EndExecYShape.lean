@@ -74,13 +74,10 @@ theorem deferring_len (h : b.length = b'.length) (claim : BytecodeClaim) (pi : D
     VerifierProgram.ret_bind]
   congr 1
 
-theorem childHints_len (h : b.length = b'.length) (seed : Digest) (c : Node.Child) :
-    Hints.childHints b seed c = Hints.childHints b' seed c := by
-  have hq : Hints.childQueries b seed c = Hints.childQueries b' seed c := by
-    unfold Hints.childQueries
-    rw [deferring_len h]
+theorem childHints_len (h : b.length = b'.length) (c : Node.Child) :
+    Hints.childHints b c = Hints.childHints b' c := by
   unfold Hints.childHints
-  rw [announced_len h, hq]
+  rw [announced_len h]
   cases announcedLayoutAndRate b' c.proof.stream with
   | none => rfl
   | some x => obtain ⟨L, r⟩ := x; rfl

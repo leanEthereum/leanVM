@@ -6,7 +6,7 @@ public import X86Bridge.WitRelAggOf
 # `run` returning gives `aggregate` returning
 
 `agg_of_trace`: given a trace of the node model's values with its checks, and that the children are accepted by
-`formal/`'s `childOf` (the guest's verification of them, `ChildrenVerified`), `aggregate` returns a node: the model's
+`formal/`'s `childOf` (`ChildrenVerified`), `aggregate` returns a node: the model's
 checks are `aggregate`'s (`sorted_children_iff`, the plan's signers), the signer tasks that returned built their hints
 (`builds_x`, `builds_s`), and the batching that returned has the shape, so `formal/`'s returns too.
 -/

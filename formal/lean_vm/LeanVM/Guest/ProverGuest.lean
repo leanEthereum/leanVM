@@ -115,21 +115,7 @@ theorem sphincsHints_eq : Prover.sphincsHints = Hints.sphincsHints := by
 
 /-! ## Children -/
 
-theorem recordQueries_eq : @Prover.recordQueries = @Hints.recordQueries := by
-  funext α p
-  induction p with
-  | ret => rfl
-  | fail => rfl
-  | read k ih => simp only [Prover.recordQueries, Hints.recordQueries, ih]
-  | sample k ih => simp only [Prover.recordQueries, Hints.recordQueries, ih]
-  | grind b k ih => simp only [Prover.recordQueries, Hints.recordQueries, ih]
-  | commit h w k ih => simp only [Prover.recordQueries, Hints.recordQueries, ih]
-  | query i ps k ih => simp only [Prover.recordQueries, Hints.recordQueries, ih]
-
-theorem childQueries_eq : Prover.childQueries = Hints.childQueries := by
-  funext b seed c
-  simp only [Prover.childQueries, Hints.childQueries, recordQueries_eq]
-  rfl
+theorem childQueries_eq : Prover.childQueries = Hints.childQueries := rfl
 
 theorem climbSteps_eq : Prover.climbSteps = Hints.climbSteps := by
   funext i n ss
@@ -177,7 +163,7 @@ theorem colGroupOrder_eq : Prover.colGroupOrder = Hints.colGroupOrder := by
   rfl
 
 theorem childHints_eq : Prover.childHints = Hints.childHints := by
-  funext b seed c
+  funext b c
   simp only [Prover.childHints, Hints.childHints, merkleHints_eq, childQueries_eq,
     colGroupOrder_eq, blockGroupOrder_eq]
   rfl
