@@ -1,0 +1,246 @@
+module
+
+public import X86.Cfg.PoolRelDefs
+public import X86.Cfg.PoolCompose
+
+/-!
+# The pool's refinement relation
+
+`RelP c x ps a f`: the two-phase machine's state `x` (machine, ghost, busy flags) runs the pool's protocol state `ps`
+(`PoolProto.PS`) for the dispatch `c`, with the dispatch's extra state `a` (`Aux`: the workers, `published`'s value,
+each thread's position, the ranges each thread holds, the run of each range done) and the pending local runs `f`
+(by thread).
+
+* **Words** (`Words`): the pool's words are the protocol's (`counter`, the lock, `sleeping`, `running`, `started`,
+  `published`, the job when current), except inside `publish`, where the dispatcher's position says which of its
+  stores (the job, `counter = 0`, `running = T - 1`) are done; the panic slot null; `NUM_THREADS` is `T`.
+* **Ghost** (`GhostOk`): the pool's bytes `shared`, `NUM_THREADS` and the inputs `ro`, the outputs the dispatcher's
+  outside `publish`..`release` and else `shared` or held by the thread that claimed their range (`hold`); each
+  worker's stack and TLS its own, the dispatcher's window, `IN_TASK` and `errno` its own; unmapped bytes `free`; only
+  the dispatcher dirty, inside `publish`.
+* **Threads**: the dispatcher and the workers in spawn order, no other; each running, or blocked in the futex wait
+  its control point is; the budget the sum of their spurious wake-ups; per thread a pending run (`RunOk`: its local
+  state, the site of its control point and position, a derivation reaching it) unless it is inside a task (busy).
+* **The join** (`JoinOk`): each range done has a run, its outputs and new blocks in memory, its new bytes fresh at the
+  dispatch entry and apart from other ranges'; the inputs and the registry as at the entry.
+* **Local writes**: the bytes the threads' local steps write (`dW`, `wW`) are no range's output or new byte.
+* **Counts**: a claimed batch is at most 4096, and `counter` plus 4096 per pending claim stays within `n + 4096 T`.
+
+`PoolModel` (`poolM`): the idle pool (`IdleP`, ghost-free: each worker current, idle, at a site or on a run over its
+own bytes), its bytes (`usesOf`). The entry ghost (`entryG`). The measure (`stut`, `ltM`) and the invariant
+`eventually_runs` takes (`I`).
+-/
+
+namespace X86.Conc.Rel
+
+open Std X86.End X86.Conc.Pool X86.Conc.SitesW
+
+@[expose] public section
+
+/-- **A dispatch's extra state**: the workers in spawn order, `published`'s value, the dispatcher's position and each
+worker's (by index), the ranges each thread holds (by thread), each range's run. -/
+structure Aux where
+  ws : List WkD
+  pub : Nat
+  qd : Nat
+  qw : Nat → Nat
+  hold : Nat → List (Nat × Nat)
+  runs : Nat × Nat → MachineData × MachineData
+
+/-- A worker's control point is `claim`. -/
+def wClaim : WPh → Bool
+  | .claim _ => true
+  | _ => false
+
+/-- The dispatcher's control point is `claim`. -/
+def dClaim : DPh → Bool
+  | .claim _ => true
+  | _ => false
+
+/-- Threads whose next action is a claim. -/
+def claimers (ps : PS) : Nat := (if dClaim ps.d then 1 else 0) + ps.ws.countP fun w ↦ wClaim w.ph
+
+/-- The spurious wake-ups the threads `l` have left. -/
+def spurSum (σ : CState) (l : List Nat) : Nat := (l.map fun j ↦ ((σ.threads j).map Thread.spur).getD 0).sum
+
+section
+
+variable [Host]
+
+/-- The dispatcher's bytes: its stack window, its `IN_TASK` byte and `errno`. -/
+def dRegion (c : Ctx) (p : BitVec 64) : Prop :=
+  InRange (stackWin c.D c.m0) (c.D + 8) p ∨ p = inTaskOf c.m0.regs.fsBase.toBitVec ∨
+    c.errno c.m0.regs.fsBase.toBitVec p
+
+/-- What the dispatcher's local steps write: its window below the return address, its `IN_TASK` byte. -/
+def dW (c : Ctx) (p : BitVec 64) : Prop :=
+  InRange (stackWin c.D c.m0) c.D p ∨ p = inTaskOf c.m0.regs.fsBase.toBitVec
+
+/-- The dispatcher's run state: blocked in the wait on `running` at `blockedR`. -/
+def dStatus (d : DPh) : Status := if d = .blockedR then .futexWait (poolA 60) else .run
+
+/-- A worker's run state: blocked in the wait on `published` at `blocked`. -/
+def wStatus (ph : WPh) : Status := if ph = .blocked then .futexWait (poolA 52) else .run
+
+/-- The pool's bytes for the main thread's `%fs` base `fs0` and the workers `ws`: the pool's words, the main thread's
+`IN_TASK` and `errno`, each worker's stack and TLS. -/
+def usesOf (e : Env) (fs0 : BitVec 64) (ws : List WkD) (p : BitVec 64) : Prop :=
+  poolB p ∨ p = inTaskOf fs0 ∨ e.errno fs0 p ∨ ∃ d ∈ ws, wRegion e d p
+
+/-- **The pool's words.** -/
+structure Words (c : Ctx) (ps : PS) (a : Aux) (m : DataMem) : Prop where
+  lock : wordIs m 48 4 ps.lock
+  pub : wordIs m 52 4 (a.pub % 2 ^ 32)
+  sleeping : wordIs m 56 4 ps.sleeping
+  started : wordIs m 64 1 (if ps.started then 1 else 0)
+  panic : wordIs m 40 8 0
+  counter : wordIs m 32 8 (if ps.d = .publish ∧ 94 < a.qd then 0 else ps.counter)
+  running : wordIs m 60 4 (if ps.d = .publish ∧ 96 < a.qd then c.T - 1 else ps.running)
+  fn : ps.jobCur = true ∨ (ps.d = .publish ∧ 90 < a.qd) → wordIs m 0 8 c.F.fn.toBitVec.toNat
+  data : ps.jobCur = true ∨ (ps.d = .publish ∧ 91 < a.qd) → wordIs m 8 8 c.F.data.toNat
+  n : ps.jobCur = true ∨ (ps.d = .publish ∧ 92 < a.qd) → wordIs m 16 8 c.F.n
+  thr : ps.jobCur = true ∨ (ps.d = .publish ∧ 93 < a.qd) → wordIs m 24 8 c.T
+  num : Mem.loadInt m numThreadsAddr 8 = some (c.T : Int)
+  unpub : ps.started = false → a.pub % 2 ^ 32 = 0
+
+/-- **The ownership ghost.** -/
+structure GhostOk (c : Ctx) (ps : PS) (a : Aux) (σ : CState) (g : Ghost) : Prop where
+  pool : ∀ p, poolB p → g.own p = .shared
+  num : ∀ p, InRange numThreadsAddr 8 p → g.own p = .ro
+  ro : RoOwn c.F c.m0 g
+  out : ∀ p, c.F.out 0 c.F.n c.m0 p → (σ.mem.get? p).isSome →
+    (ps.d.post = true → g.own p = .shared ∨ ∃ j r, r ∈ a.hold j ∧ c.F.out r.1 r.2 c.m0 p ∧ g.own p = .thread j) ∧
+    (ps.d.post = false → g.own p = .thread c.i0)
+  held : ∀ j r p, r ∈ a.hold j → c.F.out r.1 r.2 c.m0 p → (σ.mem.get? p).isSome → g.own p = .thread j
+  wk : ∀ d ∈ a.ws, ∀ p, wRegion c.toEnv d p → g.own p = .thread d.tid
+  disp : ∀ p, dRegion c p → g.own p = .thread c.i0
+  free : ∀ p, σ.mem.get? p = none → g.own p = .free
+  dirty : ∀ j, g.dirty j = true → j = c.i0 ∧ ps.d = .publish
+
+/-- **The ranges the threads hold**: claimed and not yet given back; a pending task's among its thread's. -/
+structure HoldOk (c : Ctx) (ps : PS) (a : Aux) : Prop where
+  sub : ∀ j r, r ∈ a.hold j → r ∈ ps.done ++ Pool.pend ps
+  pre : ps.d.post = false → ∀ j, a.hold j = []
+  wk : ∀ (k : Nat) (d : WkD) (w : Wk), a.ws[k]? = some d → ps.ws[k]? = some w → a.hold d.tid ≠ [] → w.ph.work = true
+  task : ∀ (k : Nat) (d : WkD) (w : Wk) s e, a.ws[k]? = some d → ps.ws[k]? = some w → w.ph = .task s e →
+    (s, e) ∈ a.hold d.tid
+  dtask : ∀ s e, ps.d = .task s e → (s, e) ∈ a.hold c.i0
+  other : ∀ j, j ≠ c.i0 → (∀ d ∈ a.ws, d.tid ≠ j) → a.hold j = []
+
+/-- **The join so far**: each range done has a run in memory, its new bytes fresh and apart from other ranges'; the
+inputs and the registry as at the entry. -/
+structure JoinOk (c : Ctx) (ps : PS) (a : Aux) (σ : CState) : Prop where
+  run : ∀ r ∈ ps.done, TaskView c.F r.1 r.2 c.m0 (a.runs r).1 ∧ c.F.post r.1 r.2 (a.runs r).1 (a.runs r).2 ∧
+    ∀ p, c.F.out r.1 r.2 c.m0 p ∨ ((a.runs r).1.dmem.get? p = none ∧ ((a.runs r).2.dmem.get? p).isSome) →
+      σ.mem.get? p = (a.runs r).2.dmem.get? p
+  fresh : ∀ r ∈ ps.done, ∀ p, (a.runs r).1.dmem.get? p = none → ((a.runs r).2.dmem.get? p).isSome →
+    c.m0.dmem.get? p = none
+  apart : ∀ r ∈ ps.done, ∀ r' ∈ ps.done, r ≠ r' → ∀ p, (a.runs r).1.dmem.get? p = none →
+    ((a.runs r).2.dmem.get? p).isSome → ¬ ((a.runs r').1.dmem.get? p = none ∧ ((a.runs r').2.dmem.get? p).isSome)
+  ro : ∀ p, c.F.ro c.m0 p → σ.mem.get? p = c.m0.dmem.get? p
+  live : ∀ q, σ.live q ≠ c.L0 q → c.m0.dmem.get? q = none
+
+/-- **A thread's pending run**, `goal` the site of its control point and position: not busy, a run from its local
+state reaching the site; busy (inside a task), no run, at the site (the task's entry). -/
+def RunOk (e : Env) (σ : CState) (g : Ghost) (busy : Nat → Bool) (f : Nat → Option Run) (j : Nat) (t : Thread)
+    (goal : MachineState → Prop) (W : BitVec 64 → Prop) : Prop :=
+  (busy j = false → ∃ r, f j = some r ∧ r.s = locOf σ g j t ∧ r.goal = goal ∧ r.W = W ∧
+    Eventually (lstep e) Run.at r) ∧
+  (busy j = true → f j = none ∧ goal (locOf σ g j t))
+
+/-- **The refinement relation.** -/
+structure RelP (c : Ctx) (x : DState) (ps : PS) (a : Aux) (f : Nat → Option Run) : Prop where
+  words : Words c ps a x.1.1.mem
+  len : a.ws.length = ps.ws.length
+  nodup : (c.i0 :: a.ws.map WkD.tid).Nodup
+  disp : ∃ t, x.1.1.threads c.i0 = some t ∧ t.status = dStatus ps.d ∧
+    RunOk c.toEnv x.1.1 x.1.2 x.2 f c.i0 t (dGoal c ps.d a.qd) (dW c)
+  wk : ∀ (k : Nat) (d : WkD) (w : Wk), a.ws[k]? = some d → ps.ws[k]? = some w → ∃ t, x.1.1.threads d.tid = some t ∧
+    t.status = wStatus w.ph ∧ RunOk c.toEnv x.1.1 x.1.2 x.2 f d.tid t (wGoal c d (seenOf a.pub w) w.ph (a.qw k))
+      (wW c.toEnv d)
+  none : ∀ j, j ≠ c.i0 → (∀ d ∈ a.ws, d.tid ≠ j) → x.1.1.threads j = none ∧ f j = none ∧ x.2 j = false
+  budget : ps.budget = spurSum x.1.1 (c.i0 :: a.ws.map WkD.tid)
+  busyD : x.2 c.i0 = true → (∃ s e, ps.d = .task s e) ∨ (ps.d = .inlineTask ∧ 0 < c.F.n)
+  busyW : ∀ (k : Nat) (d : WkD) (w : Wk), a.ws[k]? = some d → ps.ws[k]? = some w → x.2 d.tid = true →
+    ∃ s e, w.ph = .task s e
+  ghost : GhostOk c ps a x.1.1 x.1.2
+  hold : HoldOk c ps a
+  join : JoinOk c ps a x.1.1
+  claimB : ∀ b, (ps.d = .claim b ∨ ∃ w ∈ ps.ws, w.ph = .claim b) → b ≤ 4096
+  ctrLt : ps.counter < 2 ^ 64
+  ctr : ps.d.post = true → ps.counter + 4096 * claimers ps ≤ c.F.n + 4096 * c.T
+  mapped : ∀ p, (c.m0.dmem.get? p).isSome → (x.1.1.mem.get? p).isSome
+  frame : ∀ p, (c.m0.dmem.get? p).isSome → ¬ c.F.out 0 c.F.n c.m0 p → ¬ InRange (stackWin c.D c.m0) c.D p →
+    ¬ usesOf c.toEnv c.m0.regs.fsBase.toBitVec a.ws p → x.1.1.mem.get? p = c.m0.dmem.get? p
+  apartW : ∀ p, (dW c p ∨ ∃ d ∈ a.ws, wW c.toEnv d p) → ∀ r ∈ ps.done, ¬ (c.F.out r.1 r.2 c.m0 p ∨
+    ((a.runs r).1.dmem.get? p = Option.none ∧ ((a.runs r).2.dmem.get? p).isSome))
+
+/-! ## The measure -/
+
+/-- **Stuttering sites left**, over the dispatcher and the workers; a busy thread's task entry is done. -/
+def stut (c : Ctx) (ps : PS) (a : Aux) (busy : Nat → Bool) : Nat :=
+  (if busy c.i0 then 0 else stutD ps.d a.qd) +
+    ((List.range ps.ws.length).map fun k ↦ match a.ws[k]?, ps.ws[k]? with
+      | some d, some w => if busy d.tid then 0 else stutW w.ph (a.qw k)
+      | _, _ => 0).sum
+
+/-- The measure's order: the protocol's (`Lt3`), then the stuttering sites left. -/
+def ltM (p q : (Nat × Nat × Nat) × Nat) : Prop := Lt3 p.1 q.1 ∨ (p.1 = q.1 ∧ p.2 < q.2)
+
+omit [Host] in
+theorem ltM_wf : WellFounded ltM :=
+  Subrelation.wf (fun h ↦ Prod.lex_def.2 h) (Prod.lex ⟨Lt3, lt3_wf⟩ Nat.lt_wfRel).wf
+
+/-- **The invariant `eventually_runs` takes**: a protocol state with the pool's invariant, related, measured. -/
+def I (c : Ctx) (x : DState) (m : (Nat × Nat × Nat) × Nat) (f : Nat → Option Run) : Prop :=
+  ∃ ps a, Inv c.F.n c.T ps ∧ RelP c x ps a f ∧ m = (μ c.F.n c.T ps, stut c ps a x.2)
+
+/-! ## The idle pool -/
+
+/-- **The idle pool**, ghost-free: the words (unlocked, `published` `pub`, `sleeping` the sleepers, `running` 0, the
+panic slot null, `started` iff a worker exists, then `NUM_THREADS` the worker count plus one), the main thread
+running with `IN_TASK` clear, each worker current and idle on a run over its bytes (`wRegion`) to its site (a
+context `c` with this environment: idle sites read none of the job), no other thread. -/
+structure IdleP (e : Env) (σ : CState) (ws : List WkD) (wk : List Wk) (pub : Nat) (qw : Nat → Nat) : Prop where
+  len : ws.length = wk.length
+  nodup : (e.i0 :: ws.map WkD.tid).Nodup
+  lock : wordIs σ.mem 48 4 0
+  pubW : wordIs σ.mem 52 4 (pub % 2 ^ 32)
+  sleeping : wordIs σ.mem 56 4 (wk.countP fun w ↦ w.ph.sleep)
+  running : wordIs σ.mem 60 4 0
+  panic : wordIs σ.mem 40 8 0
+  started : wordIs σ.mem 64 1 (if ws = [] then 0 else 1)
+  counter : ∃ v, v < 2 ^ 64 ∧ wordIs σ.mem 32 8 v
+  num : ws ≠ [] → Mem.loadInt σ.mem numThreadsAddr 8 = some ((ws.length + 1 : Nat) : Int)
+  unpub : ws = [] → pub % 2 ^ 32 = 0
+  main : ∃ t, σ.threads e.i0 = some t ∧ t.status = .run ∧ σ.mem.get? (inTaskOf t.fs) = some 0
+  wks : ∀ (k : Nat) (d : WkD) (w : Wk), ws[k]? = some d → wk[k]? = some w → w.cur = true ∧ w.ph.idle = true ∧
+    (∀ b, w.ph = .spin b → 1 ≤ b) ∧ ∃ t, σ.threads d.tid = some t ∧ t.status = wStatus w.ph ∧
+      ∃ c : Ctx, c.toEnv = e ∧ ∃ r, r.s = t.view (restrictTo σ.mem (wRegion e d)) ∧
+        r.goal = wGoal c d (seenOf pub w) w.ph (qw k) ∧ r.W = wW e d ∧ Eventually (lstep e) Run.at r
+  none : ∀ j, j ≠ e.i0 → (∀ d ∈ ws, d.tid ≠ j) → σ.threads j = none
+
+/-- **The pool's model**: idle, and the bytes of an idle shape. -/
+def poolM (e : Env) : PoolModel where
+  Inv σ := ∃ ws wk pub qw, IdleP e σ ws wk pub qw
+  uses σ p := ∃ t, σ.threads e.i0 = some t ∧ ∃ ws wk pub qw, IdleP e σ ws wk pub qw ∧ usesOf e t.fs ws p
+
+/-- **The entry ghost** for the family `F` and the entry registry `R0`: an idle shape whose workers own exactly their
+mapped bytes, the pool's bytes `shared`, `NUM_THREADS` and the inputs `ro`, every other mapped byte the caller's,
+unmapped bytes `free`, no thread dirty; no zero-sized block, the registry `R0` at the footprint. -/
+def entryG (e : Env) (F : TaskFamily) (R0 : MachineData → BitVec 64 → Option Nat) (σ : CState) (t : Thread)
+    (g : Ghost) : Prop :=
+  ∃ ws wk pub qw, IdleP e σ ws wk pub qw ∧
+    (∀ p, (σ.mem.get? p).isSome → (poolB p → g.own p = .shared) ∧ (InRange numThreadsAddr 8 p → g.own p = .ro) ∧
+      (F.ro (dstate σ t) p → g.own p = .ro) ∧ (∀ d ∈ ws, wRegion e d p → g.own p = .thread d.tid) ∧
+      (¬ poolB p → ¬ InRange numThreadsAddr 8 p → ¬ F.ro (dstate σ t) p → (∀ d ∈ ws, ¬ wRegion e d p) →
+        g.own p = .thread e.i0)) ∧
+    (∀ p, σ.mem.get? p = none → g.own p = .free) ∧ (∀ j, g.dirty j = false) ∧
+    (∀ q, σ.live q ≠ some 0) ∧
+    ∀ q, (F.ro (dstate σ t) q ∨ F.out 0 F.n (dstate σ t) q) → (σ.mem.get? q).isSome → σ.live q = R0 (dstate σ t) q
+
+end
+
+end
+
+end X86.Conc.Rel
