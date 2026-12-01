@@ -51,7 +51,7 @@ theorem cnt_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : 
     {P S : Word} {ps : List (Word × BitVec 16)} {j : Nat} {R0 : Reg → Word} {Me : MachineState}
     (hA : ArrayAt 16 PairAt Me P ps) (hP : InHeap env P.toNat (16 * ps.length))
     (hS : InHeap env S.toNat 2056) (hd : P.toNat + 16 * ps.length ≤ S.toNat ∨ S.toNat + 2056 ≤ P.toNat)
-    (hw : WindowsH env top Me)
+    {tw : Word} (hw : WindowsH env tw Me)
     (hx : ∀ R M, CntOut env P S ps j R0 Me R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 860, ret, top⟩ :: rest, R, M⟩) :
     ∀ k R M, CntInv env P S ps j R0 Me k R M →

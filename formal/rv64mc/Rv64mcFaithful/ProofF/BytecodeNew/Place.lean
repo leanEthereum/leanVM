@@ -157,7 +157,7 @@ theorem plc_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : 
     (hPS : P.toNat + 16 * ps.length ≤ S.toNat ∨ S.toNat + 2056 ≤ P.toNat)
     (hPN : P.toNat + 16 * ps.length ≤ N.toNat ∨ N.toNat + 16 * ps.length ≤ P.toNat)
     (hSN : N.toNat + 16 * ps.length ≤ S.toNat ∨ S.toNat + 2056 ≤ N.toNat)
-    (hw : WindowsH env top Me) (h21 : R0 .x21 = BitVec.ofNat 64 ps.length)
+    {tw : Word} (hw : WindowsH env tw Me) (h21 : R0 .x21 = BitVec.ofNat 64 ps.length)
     (hx : ∀ R M, PlcOut env P S N ps j R0 Me R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 956, ret, top⟩ :: rest, R, M⟩) :
     ∀ k R M, PlcInv env P S N ps j R0 Me k R M →

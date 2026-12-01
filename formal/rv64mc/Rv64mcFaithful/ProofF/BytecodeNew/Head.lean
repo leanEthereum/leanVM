@@ -11,8 +11,7 @@
   pairs' count and size, `starts`' size, the pass counter `j`, the old copy's capacity `c`), the allocator in memory
   with the current copy `x` and the caller's blocks `E` in use, the copy holding the pairs `ps`, and the memory kept
   since the region's entry outside `Wr` (the stack below `sp`, the result slots, the allocator's static, the heap
-  outside `E`). `Hd` asks `used < 2^63`, which `GhostOk` implies (the blocks in use are disjoint inside the heap) but
-  which is not derived here.
+  outside `E`). The bound on `used` the store `used += size` needs comes from `GhostOk` (`GhostOk.used_lt`).
 
   ## Main definitions
 
@@ -24,6 +23,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.BytecodeNew.Heap
+import Rv64mcFaithful.ProofF.BytecodeNew.Used
 
 namespace Rv64mc.ProofF.BytecodeNew
 
@@ -65,7 +65,7 @@ def Hd (env : EnvH) (sp : Word) (M0 : MachineState) (E : List Hole) (ps : List (
     R .x18 = BitVec.ofNat 64 ps.length <<< 4 ∧ R .x19 = 2056#64 ∧ R .x21 = BitVec.ofNat 64 ps.length ∧
     R .x26 = BitVec.ofNat 64 j ∧ R .x27 = BitVec.ofNat 64 c ∧
     AllocAt env.alloc M h (⟨(R .x22).toNat, alignSize (16 * c)⟩ :: E) ∧ ArrayAt 16 PairAt M (R .x22) ps ∧
-    0 < ps.length ∧ ps.length ≤ c ∧ 16 * c < 2 ^ 32 ∧ j < 8 ∧ h.used < 2 ^ 63 ∧
+    0 < ps.length ∧ ps.length ≤ c ∧ 16 * c < 2 ^ 32 ∧ j < 8 ∧
     FrameW (Wr env sp E) M0 M ∧ env.Static M ∧ M.code = M0.code
 
 /-- The image's allocator's numbers. -/
@@ -90,8 +90,8 @@ theorem img_of {ae : AllocEnv} (h : ae = AllocEnv.image) : Img ae := by
 allocation `h.list.allocate 2056 8 = some (q, 2056, l₁)`, `used` raised, `starts` at `q` in use, zero, the pairs
 kept. -/
 def HdOut (env : EnvH) (sp : Word) (M0 : MachineState) (E : List Hole) (ps : List (Word × BitVec 16)) (j c : Nat)
-    (h : LHeap) (R : Reg → Word) (M : MachineState) : Prop :=
-  R .x2 = sp ∧ R .x9 = BitVec.ofNat 64 env.alloc.heap ∧ R .x8 = BitVec.ofNat 64 env.alloc.heap + 8#64 ∧
+    (h : LHeap) (P : Word) (R : Reg → Word) (M : MachineState) : Prop :=
+  R .x22 = P ∧ R .x2 = sp ∧ R .x9 = BitVec.ofNat 64 env.alloc.heap ∧ R .x8 = BitVec.ofNat 64 env.alloc.heap + 8#64 ∧
     R .x18 = BitVec.ofNat 64 ps.length <<< 4 ∧ R .x19 = 2056#64 ∧ R .x21 = BitVec.ofNat 64 ps.length ∧
     R .x26 = BitVec.ofNat 64 j ∧ R .x27 = BitVec.ofNat 64 c ∧ R .x25 = BitVec.ofNat 64 j <<< 3 ∧
     R .x10 = R .x22 ∧ (R .x20).toNat = (R .x22).toNat + 16 * ps.length ∧
@@ -171,11 +171,11 @@ theorem head_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need
     {E : List Hole} {ps : List (Word × BitVec 16)} {j c : Nat} {h : LHeap}
     (hstop : ∀ fr st r' m', r' .x10 = 2 → h.list.allocate 2056 8 = none →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    (hx : ∀ R M, HdOut env sp M0 E ps j c h R M →
+    {P : Word} (hx : ∀ R M, HdOut env sp M0 E ps j c h P R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 840, ret, top⟩ :: rest, R, M⟩) :
-    ∀ R M, Hd env sp M0 E ps j c h R M →
+    ∀ R M, Hd env sp M0 E ps j c h R M → R .x22 = P →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 796, ret, top⟩ :: rest, R, M⟩ := by
-  intro R M hI
+  intro R M hI hPx
   have hp := F.hp
   have hL := F.hL
   have hlay := env.layout
@@ -188,7 +188,8 @@ theorem head_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need
   have hsl := hw.stackLimit_ge
   have hss := env.stat_le_stack
   have hok := env.alloc_ok
-  obtain ⟨h2, h9, h8, h18, h19, h21, h26, h27, hA, hArr, hm, hmc, hc32, hj, hu63, hF, hSt, hcode⟩ := id hI
+  obtain ⟨h2, h9, h8, h18, h19, h21, h26, h27, hA, hArr, hm, hmc, hc32, hj, hF, hSt, hcode⟩ := id hI
+  have hu63 := GhostOk.used_lt hA.1 hle
   have hA' := hA
   obtain ⟨⟨hbot, htp, hcan, hused⟩, hfs, hpo, hbo, hto, huo, hHA0⟩ := hA'
   have e8 : (BitVec.ofNat 64 env.alloc.heap + 8#64).toNat = env.alloc.heap + 8 := by rw [I.heap]; rfl
@@ -301,7 +302,8 @@ theorem head_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need
     rintro a (⟨h1, -⟩ | ⟨h1, h2⟩)
     · omega
     · rw [hq] at h1 h2; omega
-  refine hx _ _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, { h.list with holes := hs' }, ?_, ?_, ?_, ?_,
+  refine hx _ _ ⟨hPx, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, { h.list with holes := hs' },
+    ?_, ?_, ?_, ?_,
     hm, hmc, hc32, hj, ?_, hret3_15, ?_⟩
   · simp only [Tactic.rf]
     rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]

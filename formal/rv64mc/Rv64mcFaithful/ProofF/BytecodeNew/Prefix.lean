@@ -52,7 +52,7 @@ set_option rv_sym.heap true in
 theorem pre_loop {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
     (_hL : L.WF p) {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame}
     {P S : Word} {ps : List (Word × BitVec 16)} {j : Nat} {R0 : Reg → Word} {Me : MachineState}
-    (hS : InHeap env S.toNat 2056) (hw : WindowsH env top Me)
+    (hS : InHeap env S.toNat 2056) {tw : Word} (hw : WindowsH env tw Me)
     (hx : ∀ R M, PreOut env P S ps j R0 Me R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 880, ret, top⟩ :: rest, R, M⟩) :
     ∀ k R M, PreInv env P S ps j R0 Me k R M →
@@ -97,7 +97,7 @@ set_option rv_sym.heap true in
 theorem pre_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
     (_hL : L.WF p) {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame}
     {P S : Word} {ps : List (Word × BitVec 16)} {j : Nat} {R0 : Reg → Word} {Me : MachineState}
-    (hS : InHeap env S.toNat 2056) (hw : WindowsH env top Me)
+    (hS : InHeap env S.toNat 2056) {tw : Word} (hw : WindowsH env tw Me)
     (hx : ∀ R M, PreOut env P S ps j R0 Me R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 880, ret, top⟩ :: rest, R, M⟩) :
     ∀ R M, CntOut env P S ps j R0 Me R M →
