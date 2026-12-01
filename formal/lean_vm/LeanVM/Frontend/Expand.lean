@@ -2,8 +2,8 @@
   LeanVM.Frontend.Expand
 
   The zkDSL front end in Lean: a source function and its `Const` arguments to the core IR function
-  the compiler lowers, by the compiler's own rules (`crates/lean_compiler/src/lower.rs` and
-  `lower/*.rs`, leanVM main `40f877dc`).
+  the back end compiles, by the rules of the Rust lowering it replaces
+  (`crates/zkdsl_compiler/src/lower.rs` and `lower/*.rs`, leanVM `bf12670566`).
 -/
 
 module
@@ -56,22 +56,14 @@ same way, from the same readings:
   atom's `outs`, whose length is the instruction's `out_cells`), a heap destination's through a
   stack run of its size, copied out afterwards.
 
-What the compiler shares (pure results, pooled constants, repeated loads) is not shared here: a
-second occurrence is a second atom with a fresh name, on the same relation. A value's name is its
-position (`Core.Seg`): statement index, `unroll` counter, branch, arm, inline call site.
+Nothing is shared here: a second occurrence is a second atom with a fresh name, on the same
+relation (the back end pools constants and joins copies: `Compiler.markPooled`,
+`Compiler.markJoined`). A value's name is its position (`Core.Seg`): statement index, `unroll`
+counter, branch, arm, inline call site.
 
 A loop helper is named by the loops lowered before it in the function it is lowered in, and that
-function: `__loopN_f`, as the compiler names it.
-
-Three places do not reproduce the compiler exactly; none changes a relation. An `addr` pointer
-is a value of its own (`Atom.frameAddr`), where the compiler folds the frame offset into it, so
-the compiler's `FOLD_MAX` test on such a pointer counts that offset and this one does not; a
-hint left pending at the end of a branch gets the compiler's anchor (`SET 0`) when no atom
-followed it, which may differ where the compiler's sharing emitted nothing; and four `keccak`
-message cells are used in place (`sponge_run`) only when they are one run of the expansion
-(`V.adjacent`), where the compiler also uses four cells that its allocator happened to place one
-after another (the guest's `fs_perm_pending`, four loads in a row): there the expansion copies
-them into a fresh run, and the placement puts each copy in the cell it copies.
+function: `__loopN_f`, as the Rust lowering named it; the names it binds are `__loopN_f__bound`,
+`__loopN_f__next` and `__loopN_f__entry`.
 
 The expansion also records what the back end needs and the core IR does not keep: the allocation
 trace (`Compiler.Event`, `Compiler/Trace.lean`), each value made with its `Kind`, each statement

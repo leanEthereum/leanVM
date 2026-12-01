@@ -1,7 +1,7 @@
-//! Main's front-end fixes since the Lean DSL branch left it (`crates/zkdsl_compiler/tests/suite/{miscompiles,layout}.rs`
-//! at leanVM `a60d88cadb`), on their programs as the Lean back end compiles them
-//! (`tests/fixes/*.py`, `tests/compiled/<name>.txt`, written by
-//! `lake exe guest-backend export programs`): each runs, or is refused, on the Rust executor.
+//! The fixes of the Rust compiler the Lean one replaces (`crates/zkdsl_compiler/tests/suite/{miscompiles,layout}.rs`
+//! at leanVM `a60d88cadb`), on their programs as the Lean compiler compiles them (`tests/fixes/*.py`,
+//! `tests/compiled/<name>.txt`, written by `lake exe guest-backend export programs`): each runs, or fails, on the Rust
+//! executor. The programs the Lean compiler refuses are checked there (`LeanVMTests.Programs.FixesRun`).
 
 use crate::common::compiled;
 use isa::RHint;

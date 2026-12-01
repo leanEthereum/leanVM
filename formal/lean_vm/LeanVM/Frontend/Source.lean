@@ -13,10 +13,10 @@ public import Init
 /-!
 # The zkDSL source AST
 
-What `LeanVM.Frontend.parse` returns, after `crates/zkdsl_compiler/src/ast.rs`. Placeholders and
-scalar global constants are already substituted textually, `match` arms are already expanded per
-integer, and `x OP= e` is already `x = x OP (e)`; constant arrays stay named
-(`Program.constArrays`). A keyword argument `key=value` is the call `__kw_key(value)`, as the parser
+What `LeanVM.Frontend.parse` returns, after `crates/zkdsl_compiler/src/ast.rs` (leanVM
+`bf12670566`). Placeholders and scalar global constants are already substituted textually, `match`
+arms are already expanded per integer, and `x OP= e` is already `x = x OP (e)`; constant arrays stay
+named (`Program.constArrays`). A keyword argument `key=value` is the call `__kw_key(value)`, as the parser
 writes it.
 
 The passes below are those of `ast.rs`, `parser/subst.rs` and `parser/consts.rs`, used by the
