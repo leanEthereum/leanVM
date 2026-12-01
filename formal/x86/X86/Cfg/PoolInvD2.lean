@@ -181,7 +181,12 @@ theorem inv_checkR {n T : Nat} {s : PS} (h : Inv n T s) (hd : s.d = .checkR) :
   next hz =>
     exact inv_post_g (c' := s.counter) (dn := s.done) h hp rfl (fun w hw hb hc ↦ (ns w hw hb hc).elim)
       (fun h ↦ nomatch h) (by rw [pend_d rfl hn]; exact h.cover hp) (fun _ ↦ hdr)
-      (fun r hr ↦ by injection hr with e; rw [← e]; omega) (fun _ h ↦ nomatch h) (fun _ h ↦ nomatch h)
+      (fun r hr ↦ by
+        injection hr with e
+        have h1 := List.countP_le_length (p := Wk.owes) (l := s.ws)
+        have h2 := h.started (h.stPost (.inr hp))
+        unfold PS.running at hz
+        rw [← e]; unfold PS.running; omega) (fun _ h ↦ nomatch h) (fun _ h ↦ nomatch h)
       (fun h ↦ nomatch h)
 
 theorem inv_waitR {n T r : Nat} {s : PS} (h : Inv n T s) (hd : s.d = .waitR r) :

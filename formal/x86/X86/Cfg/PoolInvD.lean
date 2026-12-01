@@ -37,7 +37,7 @@ theorem inv_post_g {n T : Nat} {s : PS} {c' : Nat} {d' : DPh} {dn : List (Nat ×
     (hdblk : d' = .blockedR → s.running = 0 → ∃ w ∈ s.ws, w.ph = .wakeR ∧ w.cur = true)
     (hcov : Tiling (min c' n) (dn ++ pend { s with counter := c', d := d', done := dn }))
     (hdr : d'.drained = true → n ≤ c')
-    (hw : ∀ r, d' = .waitR r → s.running ≤ r ∧ 0 < r)
+    (hw : ∀ r, d' = .waitR r → s.running ≤ r ∧ 0 < r ∧ r < T)
     (hs : ∀ b, d' = .spinR b → 1 ≤ b) (hc : ∀ b, d' = .claim b → 1 ≤ b)
     (hr : d' = .release → s.running = 0) : Inv n T { s with counter := c', d := d', done := dn } where
   lock := by rw [h.lock]; simp [DPh.locked_of_post hp, DPh.locked_of_post hp']

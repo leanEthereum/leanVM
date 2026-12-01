@@ -58,17 +58,36 @@ theorem runOk_self {e : Env} {σ' : CState} {g' : Ghost} {busy : Nat → Bool} {
     RunOk e σ' g' busy (upd f j (some r')) j t' goal W fr :=
   ⟨fun _ ↦ ⟨r', by simp [upd], hr', hg, hW, hf, hf ▸ hfrs, hev⟩, fun hb ↦ absurd (hbj.symm.trans hb) (by decide)⟩
 
-/-- **A site step keeps the relation.** -/
-theorem RelP.site {c : Ctx} (hc : CtxOk c) {x : DState} {ps ps' : PS} {a a' : Aux} {f : Nat → Option Run}
+omit [Host] in
+/-- A sum over a list without repeats, one term changed. -/
+theorem sum_map_set {l : List Nat} (hl : l.Nodup) {j : Nat} (hj : j ∈ l) {g g' : Nat → Nat}
+    (hg : ∀ k, k ≠ j → g' k = g k) : (l.map g').sum + g j = (l.map g).sum + g' j := by
+  induction l with
+  | nil => cases hj
+  | cons k l ih =>
+    rw [List.nodup_cons] at hl
+    simp only [List.map_cons, List.sum_cons]
+    by_cases hk : k = j
+    · subst hk
+      have : l.map g' = l.map g := List.map_congr_left fun k' hk' ↦ hg k' fun e ↦ hl.1 (e ▸ hk')
+      rw [this]
+      omega
+    · have := ih hl.2 ((List.mem_cons.1 hj).resolve_left (Ne.symm hk))
+      rw [hg k hk]
+      omega
+
+/-- **A site step keeps the relation**, the stepping thread's spurious-wake-up budget moved with the protocol's. -/
+theorem RelP.siteS {c : Ctx} (hc : CtxOk c) {x : DState} {ps ps' : PS} {a a' : Aux} {f : Nat → Option Run}
     (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {j : Nat} {t t' : Thread} (ht : x.1.1.threads j = some t)
     (hbj : x.2 j = false) {Wj : BitVec 64 → Prop}
     (hWj : (j = c.i0 ∧ Wj = dW c) ∨ ∃ d ∈ a.ws, d.tid = j ∧ Wj = wW c.toEnv d) {σ' : CState} {g' : Ghost}
-    (hthr : σ'.threads = setThread x.1.1.threads j t') (hlive : σ'.live = x.1.1.live) (hspur : t'.spur = t.spur)
+    (hthr : σ'.threads = setThread x.1.1.threads j t') (hlive : σ'.live = x.1.1.live)
     (hmem : ∀ p, σ'.mem[p]? ≠ x.1.1.mem[p]? → poolB p ∨ (x.1.2.own p = .thread j ∧ Wj p))
     (hdom : ∀ p, (σ'.mem.get? p).isSome = (x.1.1.mem.get? p).isSome)
     (hown : ∀ p k, k ≠ j → (g'.own p = .thread k ↔ x.1.2.own p = .thread k))
     (hws : a'.ws = a.ws) (hlen : ps'.ws.length = ps.ws.length) (hdone : ps'.done = ps.done)
-    (hruns : a'.runs = a.runs) (hbud : ps'.budget = ps.budget) (hD : j ≠ c.i0 → ps'.d = ps.d ∧ a'.qd = a.qd)
+    (hruns : a'.runs = a.runs) (hbud : ps'.budget + t.spur = ps.budget + t'.spur)
+    (hD : j ≠ c.i0 → ps'.d = ps.d ∧ a'.qd = a.qd)
     (hW : ∀ k d w', a.ws[k]? = some d → d.tid ≠ j → ps'.ws[k]? = some w' →
       ∃ w, ps.ws[k]? = some w ∧ w'.ph = w.ph ∧ seenOf a'.pub w' = seenOf a.pub w ∧ a'.qw k = a.qw k)
     (words : Words c ps' a' σ'.mem) (ghost : GhostOk c ps' a' σ' g') (hold : HoldOk c ps' a')
@@ -135,15 +154,18 @@ theorem RelP.site {c : Ctx} (hc : CtxOk c) {x : DState} {ps ps' : PS} {a a' : Au
     obtain ⟨h1, h2, h3⟩ := h.none k h0 hd
     have hk := hjne k h0 hd
     exact ⟨(hthr' k hk).trans h1, by simp [upd, hk, h2], h3⟩
-  · rw [hbud, h.budget, hws]
-    unfold spurSum
-    congr 1
-    refine List.map_congr_left fun k _ ↦ ?_
-    by_cases hk : k = j
-    · subst hk
-      rw [hthrj, ht]
-      simp [hspur]
-    · rw [hthr' k hk]
+  · have hjL : j ∈ c.i0 :: a.ws.map WkD.tid := by
+      rcases hWj with ⟨e, -⟩ | ⟨d, hd, e, -⟩
+      · exact e ▸ List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (List.mem_map.2 ⟨d, hd, e⟩)
+    have e := sum_map_set h.nodup hjL (g := fun k ↦ ((x.1.1.threads k).map Thread.spur).getD 0)
+      (g' := fun k ↦ ((σ'.threads k).map Thread.spur).getD 0) fun k hk ↦ by simp only [hthr' k hk]
+    simp only [hthrj, ht, Option.map_some, Option.getD_some] at e
+    have hb := h.budget
+    show ps'.budget = spurSum σ' (c.i0 :: a'.ws.map WkD.tid)
+    rw [hws]
+    unfold spurSum at hb ⊢
+    omega
   · intro hb
     by_cases hj : j = c.i0
     · subst hj
@@ -206,6 +228,31 @@ theorem RelP.site {c : Ctx} (hc : CtxOk c) {x : DState} {ps ps' : PS} {a a' : Au
     rcases hmem p (hne' p hne) with hb | ⟨-, hW'⟩
     · exact (hc.poolApart p hb).1 (.inr ho)
     · exact (h.wOut p (hWj' p hW')).2 ho
+
+/-- **A site step keeps the relation.** -/
+theorem RelP.site {c : Ctx} (hc : CtxOk c) {x : DState} {ps ps' : PS} {a a' : Aux} {f : Nat → Option Run}
+    (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {j : Nat} {t t' : Thread} (ht : x.1.1.threads j = some t)
+    (hbj : x.2 j = false) {Wj : BitVec 64 → Prop}
+    (hWj : (j = c.i0 ∧ Wj = dW c) ∨ ∃ d ∈ a.ws, d.tid = j ∧ Wj = wW c.toEnv d) {σ' : CState} {g' : Ghost}
+    (hthr : σ'.threads = setThread x.1.1.threads j t') (hlive : σ'.live = x.1.1.live) (hspur : t'.spur = t.spur)
+    (hmem : ∀ p, σ'.mem[p]? ≠ x.1.1.mem[p]? → poolB p ∨ (x.1.2.own p = .thread j ∧ Wj p))
+    (hdom : ∀ p, (σ'.mem.get? p).isSome = (x.1.1.mem.get? p).isSome)
+    (hown : ∀ p k, k ≠ j → (g'.own p = .thread k ↔ x.1.2.own p = .thread k))
+    (hws : a'.ws = a.ws) (hlen : ps'.ws.length = ps.ws.length) (hdone : ps'.done = ps.done)
+    (hruns : a'.runs = a.runs) (hbud : ps'.budget = ps.budget) (hD : j ≠ c.i0 → ps'.d = ps.d ∧ a'.qd = a.qd)
+    (hW : ∀ k d w', a.ws[k]? = some d → d.tid ≠ j → ps'.ws[k]? = some w' →
+      ∃ w, ps.ws[k]? = some w ∧ w'.ph = w.ph ∧ seenOf a'.pub w' = seenOf a.pub w ∧ a'.qw k = a.qw k)
+    (words : Words c ps' a' σ'.mem) (ghost : GhostOk c ps' a' σ' g') (hold : HoldOk c ps' a')
+    (claimB : ∀ b, (ps'.d = .claim b ∨ ∃ w ∈ ps'.ws, w.ph = .claim b) → b ≤ 4096) (ctrLt : ps'.counter < 2 ^ 64)
+    (ctr : ps'.d.post = true → ps'.counter + 4096 * claimers ps' ≤ c.F.n + 4096 * c.T)
+    {r' : Run} (hr' : r'.s = locOf σ' g' j t') (hfrs : r'.fr r'.s) (hev : Eventually (lstep c.toEnv) Run.at r')
+    (hjD : j = c.i0 → t'.status = dStatus ps'.d ∧ r'.goal = dGoal c ps'.d a'.qd ∧ r'.W = dW c ∧
+      r'.fr = fun _ ↦ True)
+    (hjW : ∀ k d w', a.ws[k]? = some d → d.tid = j → ps'.ws[k]? = some w' → t'.status = wStatus w'.ph ∧
+      r'.goal = wGoal c d (seenOf a'.pub w') w'.ph (a'.qw k) ∧ r'.W = wW c.toEnv d ∧ r'.fr = wFr c.toEnv d) :
+    RelP c ((σ', g'), x.2) ps' a' (upd f j (some r')) :=
+  h.siteS hc hinv ht hbj hWj hthr hlive hmem hdom hown hws hlen hdone hruns (by rw [hbud, hspur]) hD hW words ghost
+    hold claimB ctrLt ctr hr' hfrs hev hjD hjW
 
 end
 

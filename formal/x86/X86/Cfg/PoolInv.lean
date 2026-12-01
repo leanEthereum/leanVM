@@ -52,7 +52,7 @@ structure Inv (n T : Nat) (s : PS) : Prop where
   pre : s.d.post = false → s.d ≠ .done → s.done = []
   cover : s.d.post = true → Tiling (min s.counter n) (s.done ++ pend s)
   drained : s.d.drained = true → n ≤ s.counter
-  waitR : ∀ r, s.d = .waitR r → s.running ≤ r ∧ 0 < r
+  waitR : ∀ r, s.d = .waitR r → s.running ≤ r ∧ 0 < r ∧ r < T
   spinR : ∀ b, s.d = .spinR b → 1 ≤ b
   claimD : ∀ b, s.d = .claim b → 1 ≤ b
   rel : s.d = .release → s.running = 0

@@ -50,6 +50,12 @@ structure EnvOk (e : Env) (O : Oracle) : Prop where
   poolAl : (Labels.label poolL).toBitVec.toNat % 8 = 0
   /-- `errno` lies in the TLS block (`ConcEnv`: errno in the TLS image's block). -/
   errIn : ∀ fs p, e.errno fs p → InRange (fs - BitVec.ofNat 64 e.img.length) e.img.length p
+  /-- `errno` misses `IN_TASK` (`ConcEnv.errnoInTask`). -/
+  errIT : ∀ fs p, e.errno fs p → p ≠ inTaskOf fs
+  /-- The pool's `pthread_*` entries by label (the labels distinct). -/
+  exts : binPoolExt (lab "pthread_attr_init") = some .attrInit ∧
+    binPoolExt (lab "pthread_attr_setstacksize") = some .attrSetStack ∧
+    binPoolExt (lab "pthread_attr_destroy") = some .attrDestroy ∧ binPoolExt (lab "pthread_create") = some .create
 
 /-- **A dispatch's context.** Where each is discharged: `fn` from the placement (the task is the program's code,
 outside the pool's); `nT`, `T32` from the bridge's input-length bound and `NUM_THREADS`; `D` from the caller's stack
@@ -58,10 +64,12 @@ bound,
 `winApart` from `DispatchKit.Pre` (`sub`, `apart`, the footprint read by the caller at the entry); `poolApart` from
 `DispatchPre.apart` (the pool's words are `usesFn`'s) and the idle pool's words (data memory); `fam` from
 `PoolFamOk`; `disj`, `nro` from `TileDisjoint`; `dstk` from `DispatchPre.stack`; `winIT`, `errOut` from
-`DispatchPre.apart` (`IN_TASK` and `errno` are `usesFn`'s); `dal` from `DispatchPre.align`; `errMapped` from
+`DispatchPre.apart` (`IN_TASK` and `errno` are `usesFn`'s), as `winErr`; `dal` from `DispatchPre.align`;
+`errMapped` from
 `PreMT`'s errno (data memory at the entry: `ConcEnv`/`ErrnoApart`, kept up to the dispatch by the single-thread run);
 `ostkW` from the oracle's `stack` (`AllocModel.stack`) against `pthread_attr_setstacksize`'s 2 MiB, `ostkD` from the
-caller's stack bound `D` (chosen at the dispatch's call site, as `D`'s other conditions). -/
+caller's stack bound `D` (chosen at the dispatch's call site, as `D`'s other conditions); `extFn` from the placement
+(the task is the program's code, the pool's external entries are traps). -/
 structure CtxOk (c : Ctx) : Prop where
   fn : ∀ pc, poolPc c.toEnv pc → pc ≠ c.F.fn
   nT : c.F.n + 4096 * c.T < 2 ^ 64
@@ -79,10 +87,12 @@ structure CtxOk (c : Ctx) : Prop where
   dstk : StackOk c.m0 c.D
   dal : (rspOf c.m0).toNat % 16 = 8
   winIT : ¬ InRange (stackWin c.D c.m0) (c.D + 8) (inTaskOf c.m0.regs.fsBase.toBitVec)
+  winErr : ∀ p, c.errno c.m0.regs.fsBase.toBitVec p → ¬ InRange (stackWin c.D c.m0) (c.D + 8) p
   errOut : ∀ p, c.errno c.m0.regs.fsBase.toBitVec p → ¬ c.F.out 0 c.F.n c.m0 p
   errMapped : ∀ p, c.errno c.m0.regs.fsBase.toBitVec p → (c.m0.dmem.get? p).isSome
   ostkW : c.ostack + 88 ≤ c.stk
   ostkD : c.ostack + 152 ≤ c.D
+  extFn : ∀ pc, binPoolExt pc ≠ none → pc ≠ c.F.fn
 
 /-! ## The pool's bytes -/
 
