@@ -14,6 +14,7 @@ public import Snark.Piop.Sumcheck
 public import Snark.Compiler.PaperIop
 public import Snark.Compiler.Bcs.Sound
 public import Snark.Compiler.Bcs.PaperSnark
+public import Snark.Compiler.Bcs.Batch
 
 public section
 
@@ -48,6 +49,14 @@ with no hypothesis:
   sound with WHIR's extractor, any scheme ready for WHIR's compiler has its extractor agree with
   WHIR's on good runs, and so the SNARK's argument is knowledge sound for any extractor of a cut
   that returns a witness where the scheme's does.
+* `Snark.bcsBatchKnowledgeSound_holds` and `Snark.paperSnarkBatchArgument_holds`
+  (`Snark/Compiler/Bcs/Batch.lean`): both arguments are batch knowledge sound, an adversary
+  outputting many proofs against one permutation and paying for their verification, at the single
+  proof's bound at the calls of the adversary and its verifications; generically, any
+  knowledge-soundness bound for a straight-line extractor is a batch one
+  (`Snark.Argument.batchKnowledgeSound_of_knowledgeSound`), at `Q + k·V·2^30` calls for an
+  adversary of `Q` calls of its own and at most `k` pairs
+  (`Snark.Argument.BatchKnowledgeSound.le_of_pairs`).
 
 leanVM is an instance. The two-oracle random-oracle model the proofs pass
 through (`Snark/Compiler/FiatShamir/Rom/Sound.lean`:
@@ -136,6 +145,22 @@ The generic PIOP blocks' theorems are pinned here too: stacking through a layout
 #guard_msgs in
 #print axioms Snark.paperSnarkArgument_holds
 
+/-- info: 'Snark.bcsBatchKnowledgeSound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.bcsBatchKnowledgeSound_holds
+
+/-- info: 'Snark.paperSnarkBatchArgument_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.paperSnarkBatchArgument_holds
+
+/-- info: 'Snark.Argument.batchKnowledgeSound_of_knowledgeSound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.Argument.batchKnowledgeSound_of_knowledgeSound
+
+/-- info: 'Snark.Argument.BatchKnowledgeSound.le_of_pairs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.Argument.BatchKnowledgeSound.le_of_pairs
+
 /-- **The end theorems of the generic SNARK**, `Snark/Statement/Theorems.lean`. -/
 theorem Snark.theorems_hold : Snark.Statement.Theorems where
   compiledKnowledgeSound := Snark.compiledKnowledgeSound_holds
@@ -152,6 +177,8 @@ theorem Snark.theorems_hold : Snark.Statement.Theorems where
   paperSnarkKnowledgeSound := Snark.paperSnarkKnowledgeSound_holds
   paperSnarkAgrees := Snark.paperSnarkAgrees_holds
   paperSnarkArgument := Snark.paperSnarkArgument_holds
+  bcsBatchKnowledgeSound := Snark.bcsBatchKnowledgeSound_holds
+  paperSnarkBatchArgument := Snark.paperSnarkBatchArgument_holds
 
 /-- info: 'Snark.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

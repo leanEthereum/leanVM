@@ -5,6 +5,7 @@ public import Snark.Statement.Compiler.Paper
 public import Snark.Statement.Compiler.PaperIop
 public import Snark.Statement.Compiler.Bcs
 public import Snark.Statement.Compiler.PaperSnark
+public import Snark.Statement.Compiler.BcsBatch
 
 /-!
 # The theorems of `snark`
@@ -71,6 +72,14 @@ structure Theorems : Prop where
   /-- The SNARK's argument is knowledge sound for an extractor of its cut that returns a witness
   where the scheme's extractor does, at `fsKnowledgeError ε δ n` (`Compiler/PaperSnark.lean`). -/
   paperSnarkArgument : Snark.PaperSnarkArgument
+  /-- The BCS transformation is batch knowledge sound for the paper's extractor, at the single
+  proof's bound at the permutation calls of the adversary and its verifications
+  (`Compiler/BcsBatch.lean`). -/
+  bcsBatchKnowledgeSound : Snark.BcsBatchKnowledgeSound
+  /-- The SNARK's argument is batch knowledge sound for an extractor of its cut that returns a
+  witness where the scheme's extractor does, at the single proof's bound at the permutation calls of
+  the adversary and its verifications (`Compiler/BcsBatch.lean`). -/
+  paperSnarkBatchArgument : Snark.PaperSnarkBatchArgument
 
 end Snark.Statement
 

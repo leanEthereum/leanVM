@@ -288,7 +288,9 @@ snark() {
     Snark.Piop.stacking_complete Snark.Piop.sumcheck_sound Snark.Piop.sumcheck_complete \
     Snark.compiledIopKnowledgeSound_holds Snark.compiledIopComplete_holds \
     Snark.bcsKnowledgeSound_holds Snark.extractorTransfer_holds Snark.bcsComplete_holds \
-    Snark.paperSnarkKnowledgeSound_holds Snark.paperSnarkAgrees_holds Snark.paperSnarkArgument_holds
+    Snark.paperSnarkKnowledgeSound_holds Snark.paperSnarkAgrees_holds Snark.paperSnarkArgument_holds \
+    Snark.bcsBatchKnowledgeSound_holds Snark.paperSnarkBatchArgument_holds \
+    Snark.Argument.batchKnowledgeSound_of_knowledgeSound Snark.Argument.BatchKnowledgeSound.le_of_pairs
 }
 
 # leanVM's proof system: its end theorems and the wire encoding's (`Zkvm.lean`). Built by guest's build of
