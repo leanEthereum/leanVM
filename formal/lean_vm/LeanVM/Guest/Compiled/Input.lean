@@ -54,11 +54,6 @@ def renamed (P : List TracedFn) : List TracedFn :=
     let r : V → V := fun v => V.n (m.getD v 0)
     { tf with core := tf.core.renumber, trace := tf.trace.map (renameEvent r) }
 
-/-- A result, or the error thrown. -/
-def orThrow {α : Type} : Except String α → IO α
-  | .ok a => pure a
-  | .error e => throw (IO.userError e)
-
 /-- The traced input: the expanded guest renamed, with its constant parameters. Its core functions are those `guest-core` writes, the same expansion, renumbered. -/
 def input : IO (List TracedFn) := do
   return withConstTable (renamed ((← LeanVM.Frontend.loadGuest).map (·.1)))

@@ -37,7 +37,7 @@ structure TestProgram where
 /-- The program expanded: every function the compiler lowers, in its order, with its trace and its
 source lines. -/
 def TestProgram.expand (t : TestProgram) : IO (List Expand.Elab) := do
-  orThrow t.input.file (LeanVM.Frontend.expand t.input (← load t.input) t.snippet)
+  return (← IO.ofExcept (LeanVM.Frontend.expand t.input (← load t.input) t.snippet)).map (·.elab)
 
 /-- What a run of a test program reads: its public input and its witness streams, each a list of
 entries popped in order. -/
@@ -45,35 +45,22 @@ structure Inputs where
   publicInput : List E := [0, 0]
   streams : List (String × List (List E)) := []
 
-/-- `s` without its leading and trailing whitespace. -/
-def strip (s : String) : String :=
-  String.ofList ((s.toList.dropWhile Char.isWhitespace).reverse.dropWhile Char.isWhitespace).reverse
-
-/-- `s` past its prefix `p`, if it starts with it. -/
-def after (p s : String) : Option String :=
-  if s.startsWith p then some (String.ofList (s.toList.drop p.length)) else none
-
-/-- A constant of an annotation: `GEN ** k`, or an integer below `2^128`. -/
-def constWord (s : String) : Option E :=
-  match (strip s).splitOn "**" with
-  | [b, k] => if strip b == "GEN" then (strip k).toNat?.map gpowE else none
-  | _ => (strip s).toNat?.map litField
-
 /-- The inputs a test program's annotations declare: `# public_input: A, B` and, per entry of a
-stream in order, `# witness NAME: W, ...`; the streams in the order they first appear. -/
+stream in order, `# witness NAME: W, ...`, each word a field constant (`Frontend.parseConst`); the
+streams in the order they first appear. -/
 def TestProgram.inputs (t : TestProgram) : IO Inputs := do
   let words (s : String) : IO (List E) := (s.splitOn ",").mapM fun w =>
-    match constWord w with
-    | some x => pure x
-    | none => throw (IO.userError s!"{t.input.file}: `{w}` is no constant")
+    match parseConst w with
+    | .ok x => pure x
+    | .error e => throw (IO.userError s!"{t.input.file}: `{w}`: {e}")
   let mut out : Inputs := {}
-  for line in (← IO.FS.readFile (repoPath t.input.file)).splitOn "\n" do
-    let line := strip line
-    if let some rest := after "# public_input:" line then
+  for line in (← readSource t.input.file).splitOn "\n" do
+    let line := Str.trim line
+    if let some rest := Str.stripPrefix? line "# public_input:" then
       out := { out with publicInput := ← words rest }
-    if let some rest := after "# witness " line then
+    if let some rest := Str.stripPrefix? line "# witness " then
       let [name, vals] := rest.splitOn ":" | throw (IO.userError s!"{t.input.file}: `{line}`")
-      let name := strip name
+      let name := Str.trim name
       let e ← words vals
       out := { out with streams :=
         if out.streams.any (·.1 == name) then out.streams.map fun (n, es) => (n, if n == name then es ++ [e] else es)

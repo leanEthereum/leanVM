@@ -159,7 +159,7 @@ end GuestTables
 open GuestTables in
 def main (args : List String) : IO UInt32 := do
   let P ← input
-  let o ← orThrow (tablesOf P)
+  let o ← IO.ofExcept (tablesOf P)
   match args with
   | ["--decoder-inputs", path] =>
       IO.FS.writeFile path (decoderText o)

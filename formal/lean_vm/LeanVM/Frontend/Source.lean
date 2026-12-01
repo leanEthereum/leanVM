@@ -13,10 +13,10 @@ public import Init
 /-!
 # The zkDSL source AST
 
-What `LeanVM.Frontend.parse` returns, after `crates/zkdsl_compiler/src/ast.rs`. Placeholders and
-scalar global constants are already substituted textually, `match` arms are already expanded per
-integer, and `x OP= e` is already `x = x OP (e)`; constant arrays stay named
-(`Program.constArrays`). A keyword argument `key=value` is the call `__kw_key(value)`, as the parser
+What `LeanVM.Frontend.parse` returns, after `crates/zkdsl_compiler/src/ast.rs` (leanVM
+`bf12670566`). Placeholders and scalar global constants are already substituted textually, `match`
+arms are already expanded per integer, and `x OP= e` is already `x = x OP (e)`; constant arrays stay
+named (`Program.constArrays`). A keyword argument `key=value` is the call `__kw_key(value)`, as the parser
 writes it.
 
 The passes below are those of `ast.rs`, `parser/subst.rs` and `parser/consts.rs`, used by the
@@ -140,6 +140,24 @@ def Stmt.line : Stmt → Nat
 /-- The kind of a statement. -/
 def Stmt.kind : Stmt → StmtKind
   | .mk _ k => k
+
+mutual
+/-- `s` with its line and those of the blocks in it `k` further. -/
+def Stmt.shift (k : Nat) : Stmt → Stmt
+  | .mk l s => .mk (l + k) (StmtKind.shift k s)
+
+/-- `Stmt.shift` of a statement's blocks. -/
+def StmtKind.shift (k : Nat) : StmtKind → StmtKind
+  | .ite eq lhs rhs thn els fc => .ite eq lhs rhs (Stmt.shiftList k thn) (Stmt.shiftList k els) fc
+  | .for_ v lo hi body => .for_ v lo hi (Stmt.shiftList k body)
+  | .unroll v lo hi body => .unroll v lo hi (Stmt.shiftList k body)
+  | s => s
+
+/-- `Stmt.shift` over a block. -/
+def Stmt.shiftList (k : Nat) : List Stmt → List Stmt
+  | [] => []
+  | s :: ss => Stmt.shift k s :: Stmt.shiftList k ss
+end
 
 /-- The compile-time shape of a runtime value (`Shape`). -/
 inductive Shape where

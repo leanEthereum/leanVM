@@ -25,11 +25,13 @@ def placed (fns : List LeanVM.Frontend.Expand.Elab) : List (TracedFn × Placed) 
 def programs : IO (List (List LeanVM.Frontend.Expand.Elab)) := do
   ((← basic) ++ (← vm) ++ (← fixes)).mapM TestProgram.expand
 
-#eval do
-  let ps ← programs
-  check "every program places" (ps.all fun t => !(placed t).isEmpty)
-  check "every function is moded" (ps.all fun t => (placed t).all fun (tf, pf) => modedB tf pf)
-  check "an unwritten read is not moded" (ps.all fun t => (placed t).all fun (tf, pf) =>
-    !modedB tf { pf with fn := { pf.fn with body := .op [] (.xor 4096 4097 4098) :: pf.fn.body } })
+/-- The modedness check, on the programs. -/
+def fileRuns : FileRuns := [
+  ("every function is moded, and not with an unwritten read", do
+    let ps ← programs
+    check "every program places" (ps.all fun t => !(placed t).isEmpty)
+    check "every function is moded" (ps.all fun t => (placed t).all fun (tf, pf) => modedB tf pf)
+    check "an unwritten read is not moded" (ps.all fun t => (placed t).all fun (tf, pf) =>
+      !modedB tf { pf with fn := { pf.fn with body := .op [] (.xor 4096 4097 4098) :: pf.fn.body } }))]
 
 end LeanVMTests.Compiler.Moded

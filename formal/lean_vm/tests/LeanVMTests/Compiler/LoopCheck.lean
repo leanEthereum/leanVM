@@ -30,19 +30,21 @@ def badSkips (pf : Placed) : List Stmt :=
   (Complete.callSites pf.fn.body).filterMap fun cs =>
     cs.loop.map fun _ => .callIf (V.param 0) cs.callee [V.param 0, V.param 1]
 
-#eval do
-  let ps ← programs
-  check "every function has the loop shape" (ps.all fun t => (placed t).all fun (tf, pf) =>
-    Complete.loopFnB (loops t) tf && Complete.loopB (loops t) tf pf)
-  check "some program has a loop helper" (ps.any fun t => (placed t).any fun (tf, _) => tf.core.loop)
-  -- The check meets both kinds of loop count.
-  check "a constant count" (ps.any fun t => (counts t).any fun | .constant _ => true | .bound .. => false)
-  check "a bound count" (ps.any fun t => (counts t).any fun | .constant _ => false | .bound .. => true)
-  check "a loop count at no loop helper is rejected" (ps.all fun t => (placed t).all fun (tf, pf) =>
-    !Complete.loopB (loops t) tf { pf with fn := { pf.fn with body := loopCall 1 :: pf.fn.body } })
-  -- An untaken loop call the check cannot bound is rejected.
-  check "some loop call to skip" (ps.any fun t => (placed t).any fun (_, pf) => !(badSkips pf).isEmpty)
-  check "an unbounded skip is rejected" (ps.all fun t => (placed t).all fun (tf, pf) => (badSkips pf).isEmpty ||
-    !Complete.loopB (loops t) { tf with core := { tf.core with body := badSkips pf ++ tf.core.body } } pf)
+/-- The loop-shape check, on the programs. -/
+def fileRuns : FileRuns := [
+  ("every function has the loop shape, and not with a bad loop count", do
+    let ps ← programs
+    check "every function has the loop shape" (ps.all fun t => (placed t).all fun (tf, pf) =>
+      Complete.loopFnB (loops t) tf && Complete.loopB (loops t) tf pf)
+    check "some program has a loop helper" (ps.any fun t => (placed t).any fun (tf, _) => tf.core.loop)
+    -- The check meets both kinds of loop count.
+    check "a constant count" (ps.any fun t => (counts t).any fun | .constant _ => true | .bound .. => false)
+    check "a bound count" (ps.any fun t => (counts t).any fun | .constant _ => false | .bound .. => true)
+    check "a loop count at no loop helper is rejected" (ps.all fun t => (placed t).all fun (tf, pf) =>
+      !Complete.loopB (loops t) tf { pf with fn := { pf.fn with body := loopCall 1 :: pf.fn.body } })
+    -- An untaken loop call the check cannot bound is rejected.
+    check "some loop call to skip" (ps.any fun t => (placed t).any fun (_, pf) => !(badSkips pf).isEmpty)
+    check "an unbounded skip is rejected" (ps.all fun t => (placed t).all fun (tf, pf) => (badSkips pf).isEmpty ||
+      !Complete.loopB (loops t) { tf with core := { tf.core with body := badSkips pf ++ tf.core.body } } pf))]
 
 end LeanVMTests.Compiler.LoopCheck

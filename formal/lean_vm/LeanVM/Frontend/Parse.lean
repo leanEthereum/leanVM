@@ -143,11 +143,11 @@ def significantLines (src : String) : Except Err (Array Line) := do
 
 /-! ## Global constants -/
 
-/-- The top level's global constants: the scalar ones' literals by name and in declaration
-order, the constant arrays, and the index of the first function line. -/
+/-- The top level's global constants: the scalar ones' decimal literals by name, their values in
+declaration order, the constant arrays, and the index of the first function line. -/
 structure Globals where
   consts : Std.HashMap String String := {}
-  order : Array (String × String) := #[]
+  order : Array (String × Nat) := #[]
   arrays : Array (String × List (Nat × Nat)) := #[]
   start : Nat := 0
 
@@ -187,16 +187,16 @@ def globals (lines : Array Line) : Except Err Globals := do
           | .error e => throw (arrayErr e)
       g := { g with arrays := g.arrays.push (name, elems.toList) }
     else
-      let lit ← match evalConstInt rhs with
-        | .ok v => pure (toString v)
+      let v ← match evalConstInt rhs with
+        | .ok v => pure v
         | .error _ =>
           if (parseExpr rhs).toOption.any Expr.isIntArith then
             throw (err s!"global constant `{name}`: `{rhs}` overflows a u128, goes negative or \
                 divides by zero")
           match parseConst rhs with
-          | .ok v => pure (f128Literal v)
+          | .ok v => pure (f128Value v)
           | .error e => throw (err s!"global constant `{name}`: {e}")
-      g := { g with consts := g.consts.insert name lit, order := g.order.push (name, lit) }
+      g := { g with consts := g.consts.insert name (toString v), order := g.order.push (name, v) }
     g := { g with start := g.start + 1 }
   return g
 
@@ -584,24 +584,27 @@ def inferReturnShapes (fs : List Func) : List Func := Id.run do
 
 /-! ## The program -/
 
-/-- The program, and its scalar global constants in declaration order, each with the decimal
-literal substituted for it. -/
-def parseProgram (text : String) (replacements : List (String × String)) :
-    Except Err (Program × List (String × String)) := do
+/-- The program, after the functions and constant arrays of `lib` (empty, or another file's program, its
+`main` dropped, whose scalar global constants are among `replacements`), and its scalar global constants
+in declaration order, each with its value. Every function's return shapes are inferred over both. -/
+def parseProgram (text : String) (replacements : List (String × String)) (lib : Program := ⟨[], []⟩) :
+    Except Err (Program × List (String × Nat)) := do
   let reshapes (v : String) := ["\n", "#", "\""].any fun c => (find? v c).isSome
-  let bad := (replacements.filter (reshapes ·.2)).map (·.1)
-  if let some k := bad.foldl (fun m k => some ((m.filter (· < k)).getD k)) none then
+  if let some k := (((replacements.filter (reshapes ·.2)).map (·.1)).mergeSort (· ≤ ·)).head? then
     throw { msg := s!"placeholder `{k}` contains a newline, `#` or `\"`, which would reshape the \
         line" }
   let lines ← significantLines (applyReplacements text (Std.HashMap.ofList replacements))
   let g ← globals lines
+  let arrays := lib.constArrays ++ g.arrays.toList
+  if let some (a, _) := g.arrays.find? fun (a, _) => lib.constArrays.any (·.1 == a) then
+    throw { msg := s!"global constant `{a}` is declared twice" }
   let funcLines := (lines.extract g.start lines.size).map fun l =>
     { l with text := applyReplacements l.text g.consts }
   let (fs, _) ← (funcs.run funcLines).run 0
   for h : k in [0:fs.size] do
     let (f, line) := fs[k]
     let err (msg : String) : Err := { line := some line, msg }
-    if (fs.extract 0 k).any (·.1.name == f.name) then
+    if lib.funcs.any (·.name == f.name) || (fs.extract 0 k).any (·.1.name == f.name) then
       throw (err s!"function `{f.name}` is defined twice")
     if (find? f.name "__").isSome then
       throw (err s!"function name `{f.name}` may not contain `__`, which is reserved for the names \
@@ -609,26 +612,35 @@ def parseProgram (text : String) (replacements : List (String × String)) :
     if builtins.contains f.name then
       throw (err s!"`{f.name}` is a builtin, so a function of that name could never be called: the \
           builtin takes every call site. Rename it")
-    if g.arrays.any (·.1 == f.name) then
+    if arrays.any (·.1 == f.name) then
       throw (err s!"`{f.name}` is a top-level constant array, so the name is reserved: rename the \
           function")
-  let program := {
-    funcs := inferReturnShapes (fs.map (·.1)).toList, constArrays := g.arrays.toList }
+  let program := { funcs := inferReturnShapes (lib.funcs ++ (fs.map (·.1)).toList), constArrays := arrays }
   return (program, g.order.toList)
 
 public section
 
 /-- Parse the zkDSL program `text` of the file `file`, with the host's placeholders
 `replacements` substituted first; also the scalar global constants in declaration order, each
-with the decimal literal substituted for it. -/
+with its value. -/
 def parseWithConstants (file text : String) (replacements : List (String × String)) :
-    Except Error (Program × List (String × String)) :=
+    Except Error (Program × List (String × Nat)) :=
   (parseProgram text replacements).mapError fun e => { file, line := e.line.getD 0, msg := e.msg }
 
 /-- Parse the zkDSL program `text` of the file `file`, with the host's placeholders
 `replacements` substituted first. -/
 def parse (file text : String) (replacements : List (String × String)) : Except Error Program :=
   (parseWithConstants file text replacements).map (·.1)
+
+/-- Parse the zkDSL program `text` of the file `file` over a library: `lib`, another file's program, and its scalar
+global constants `libConsts`. The library's functions but its `main` come first, and its constants and constant
+arrays are the program's, as if `text` followed its functions; its line numbers stay its own. -/
+def parseOver (lib : Program × List (String × Nat)) (file text : String) (replacements : List (String × String)) :
+    Except Error (Program × List (String × Nat)) :=
+  let (lp, lc) := lib
+  let lp := { lp with funcs := lp.funcs.filter (·.name != "main") }
+  (parseProgram text (replacements ++ lc.map fun (n, v) => (n, toString v)) lp).mapError
+    fun e => { file, line := e.line.getD 0, msg := e.msg }
 
 end
 end LeanVM.Frontend

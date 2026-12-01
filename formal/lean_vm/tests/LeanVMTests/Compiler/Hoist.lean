@@ -40,18 +40,22 @@ def allocSizes (fns : List LeanVM.Frontend.Expand.Elab) : List Nat :=
               | .alloc _ n => some n
               | _ => none
 
-#eval do
-  let fs : List TestProgram ← fixes
-  for t in fs do check s!"{t.name} compiles" (errorOf (← t.expand) == "")
-  for k in List.range 2 do
-    let some t := fs.find? (fun t : TestProgram => t.name == s!"heap_bufs_keep_their_order_{k}")
-      | check "no such program" false
-    check s!"the order {k}" (match allocSizes (← t.expand) with
-      | [11, 13, frame] => frame != 11 && frame != 13
-      | _ => false)
-  let rs : List TestProgram ← rejected
-  for t in rs.take 3 do check s!"{t.name} is rejected" (has (errorOf (← t.expand)) "ahead of the HeapBuf")
-  for t in rs.drop 3 do check s!"{t.name} is rejected" (has (errorOf (← t.expand)) "its size computed before that call")
+/-- The reservations and the rejections, on the fixes. -/
+def fileRuns : FileRuns := [
+  ("the fixes compile, their HeapBufs in order, and the rejected are rejected", do
+    let fs : List TestProgram ← fixes
+    for t in fs do check s!"{t.name} compiles" (errorOf (← t.expand) == "")
+    for k in List.range 2 do
+      let some t := fs.find? (fun t : TestProgram => t.name == s!"heap_bufs_keep_their_order_{k}")
+        | check "no such program" false
+      check s!"the order {k}" (match allocSizes (← t.expand) with
+        | [11, 13, frame] => frame != 11 && frame != 13
+        | _ => false)
+    let rs : List TestProgram ← rejected
+    check "every rejected program is there" (rs.length == rejectedNames.length)
+    for t in rs.take 3 do check s!"{t.name} is rejected" (has (errorOf (← t.expand)) "ahead of the HeapBuf")
+    for t in rs.drop 3 do
+      check s!"{t.name} is rejected" (has (errorOf (← t.expand)) "its size computed before that call"))]
 
 /-- `main` popping one entry of the stream `s`. -/
 def poppingMain (s : String) : Func where
@@ -62,8 +66,8 @@ def poppingMain (s : String) : Func where
   inline := false
 
 /-- `main` popping one entry of the stream `s`, expanded. -/
-def popping (s : String) : Except String (List LeanVM.Frontend.Expand.Elab) :=
-  (LeanVM.Frontend.Expand.expandAll ⟨[poppingMain s], []⟩).map (·.map fun e => (e.fn, #[]))
+def popping (s : String) : Except LeanVM.Frontend.Expand.Error (List LeanVM.Frontend.Expand.Elab) :=
+  (LeanVM.Frontend.Expand.expandAll ⟨[poppingMain s], []⟩).map (·.map (·.elab))
 
 #guard (popping "ab").toOption.map errorOf == some "" &&
   ((popping "a b").toOption.map fun fns => has (errorOf fns) "no whitespace") == some true &&

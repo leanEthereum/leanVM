@@ -15,10 +15,11 @@ public import LeanVM.Frontend.Parse
 
 Every tool that reads a zkDSL program (the guest, `guests/lean_ethereum.py`, its snippets and the
 test programs) reads it through `load`, which parses it when it runs (`Frontend.parseWithConstants`),
-and expands it through `expand`. A program is a file of this repository, read after the functions
-another file defines before its `main` when it names one (a snippet over the guest's functions),
-with the placeholders it names substituted (`Input`). Its source lines are its own file's
-(`Parsed.srcLine`). The guest's placeholders are those `guest-export --placeholders K` wrote
+and expands it through `expand`. A program is a file of this repository, with the placeholders it
+names substituted (`Input`), possibly over a library: another file, parsed on its own, whose functions
+but its `main` and whose constants are the program's (`Frontend.parseOver`; a snippet over the guest's
+functions). A statement's file and line are those it was read at (`Parsed.srcLine`), and so are an
+error's. The guest's placeholders are those `guest-export --placeholders K` wrote
 (`guestPlaceholders`), so neither an edit of the guest nor another log size rebuilds a module.
 -/
 
@@ -34,27 +35,27 @@ def guestFile : String := "guests/lean_ethereum.py"
 /-- A path from the repository's root, from `lean_vm`, where the tools run. -/
 def repoPath (file : String) : System.FilePath := "../.." / file
 
-/-- What a program is read from: `file` (a path from the repository's root), after the functions
-`library` defines before its `main` if it names a file, with the placeholders `replacements`
-substituted. -/
+/-- What a program is read from: `file` (a path from the repository's root), over the file
+`library` if it names one, with the placeholders `replacements` substituted. -/
 structure Input where
   file : String
   library : Option String := none
   replacements : List (String × String) := []
   deriving BEq, Repr
 
-/-- A program read: its AST, its global constants in source order, and the number of lines its
-library takes before the file's own (their statements' lines count from the library's first). -/
+/-- A program read: its file's text, its AST, its own global constants in source order with their
+values, and, over a library, its file's number of lines: the library's statements' lines are that
+many further than their own (`Parsed.srcLine`). -/
 structure Parsed where
+  source : String
   program : Program
   consts : List (String × Nat)
-  libraryLines : Nat
+  ownLines : Nat := 0
 
-/-- The file and line of a statement at line `l` of the text `p` is read from, `i`. -/
+/-- The file and line of a statement at line `l` of the program `p` read from `i`. -/
 def Parsed.srcLine (i : Input) (p : Parsed) (l : Nat) : Compiler.SrcLine :=
   match i.library with
-  | some lib =>
-      if l ≤ p.libraryLines then { file := lib, line := l } else { file := i.file, line := l - p.libraryLines }
+  | some lib => if l ≤ p.ownLines then { file := i.file, line := l } else { file := lib, line := l - p.ownLines }
   | none => { file := i.file, line := l }
 
 /-- A file of this repository, read. -/
@@ -62,15 +63,17 @@ def readSource (file : String) : IO String := IO.FS.readFile (repoPath file)
 
 /-- The program `i` names, read and parsed. -/
 def load (i : Input) : IO Parsed := do
-  let own ← readSource i.file
-  let (text, libraryLines) ← match i.library with
-    | some lib =>
-        let helpers := ((← readSource lib).splitOn "\ndef main():").headD ""
-        pure (helpers ++ "\n" ++ own, (helpers.splitOn "\n").length)
-    | none => pure (own, 0)
-  match parseWithConstants i.file text i.replacements with
-  | .ok (program, consts) => pure { program, consts := consts.map fun (n, v) => (n, v.toNat!), libraryLines }
-  | .error e => throw (IO.userError (toString e))
+  let source ← readSource i.file
+  match i.library with
+  | none =>
+      let (program, consts) ← IO.ofExcept (parseWithConstants i.file source i.replacements)
+      return { source, program, consts }
+  | some lib =>
+      let (lp, lc) ← IO.ofExcept (parseWithConstants lib (← readSource lib) i.replacements)
+      let ownLines := (source.splitOn "\n").length
+      let lp := { lp with funcs := lp.funcs.map fun f => { f with body := Stmt.shiftList ownLines f.body } }
+      let (program, consts) ← IO.ofExcept (parseOver (lp, lc) i.file source i.replacements)
+      return { source, program, consts, ownLines }
 
 /-- The guest's placeholders as `guest-export --placeholders K` writes them (`Guest/Data/Placeholders.txt`, from
 `lean_vm`): the log size `K` they are computed for, their text (`NAME_PLACEHOLDER = value`, a line each, whose
@@ -98,22 +101,20 @@ def guestInput (p : Placeholders) : Input := { file := guestFile, replacements :
 def snippetInput (p : Placeholders) (file : String) : Input :=
   { file, library := some guestFile, replacements := p.replacements }
 
-/-- Every function the compiler lowers of the program `p` read from `i`, in its order, with its
-trace and its source lines; with `snippet`, only what its `main` reaches (`Expand.expandAll`). -/
-def expand (i : Input) (p : Parsed) (snippet : Bool := false) : Except String (List Expand.Elab) :=
-  (Expand.expandAll p.program snippet).map
-    (·.map fun e => (e.fn, e.lines.map fun (n, l) => (n, p.srcLine i l.line)))
-
-/-- A result, or its error thrown, naming the program. -/
-def orThrow {α : Type} (file : String) : Except String α → IO α
-  | .ok a => pure a
-  | .error e => throw (IO.userError s!"{file}: {e}")
+/-- Every function the compiler lowers of the program `p` read from `i`, in its order (`Expand.expandAll`), its
+source lines and an error's at their files; with `snippet`, only what its `main` reaches. -/
+def expand (i : Input) (p : Parsed) (snippet : Bool := false) : Except Error (List Expand.Expanded) :=
+  match Expand.expandAll p.program snippet with
+  | .ok es => .ok (es.map fun e => { e with lines := e.lines.map fun (n, l) => (n, p.srcLine i l.line) })
+  | .error e =>
+      let l := p.srcLine i e.line
+      .error { file := l.file, line := l.line, msg := e.msg }
 
 /-- The guest read and expanded: every function the compiler lowers, in its order, with its trace
 and its source lines. -/
 def loadGuest : IO (List Expand.Elab) := do
   let i := guestInput (← guestPlaceholders)
-  orThrow guestFile (expand i (← load i))
+  return (← IO.ofExcept (expand i (← load i))).map (·.elab)
 
 end
 end LeanVM.Frontend
