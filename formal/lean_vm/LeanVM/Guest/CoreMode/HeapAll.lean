@@ -114,6 +114,28 @@ theorem hintsLenB_eq (fn : Fn) : hintsLenB fn = HLoc.atomsAllL hintAtom fn.body 
     | atom a => exact absurd rfl (hs a)
     | _ => rfl) fn.body).symm
 
+/-- `fasInRunB`'s test of an atom, the frame run cells `fas`, by the recursor. -/
+def fasAtom (fas : List (ℕ × ℕ)) (a : Atom) : Bool := Atom.casesOn (motive := fun _ ↦ Bool) a
+  (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true)
+  (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ _ ↦ true)
+  (fun p run ↦ fas.all fun q ↦ !(decide (p = V.n q.1)) || Nat.blt q.2 run.length) (fun _ ↦ true) (fun _ _ ↦ true)
+
+/-- **`fasInRunB` by the recursor** over the atoms, each frame run's atom tested against every cell. -/
+theorem fasInRunB_eq (H : HCert) (fn : Fn) : fasInRunB H fn = HLoc.atomsAllL (fasAtom H.fas) fn.body := by
+  have hc : fasInRunB H fn = (stmtsOf fn.body).all fun s ↦ H.fas.all fun q ↦ match s with
+      | .atom (.frameAddr p run) => !(decide (p = V.n q.1)) || Nat.blt q.2 run.length
+      | _ => true := by
+    unfold fasInRunB
+    rw [Bool.eq_iff_iff]
+    simp only [List.all_eq_true]
+    exact ⟨fun h s hs q hq ↦ h q hq s hs, fun h q hq s hs ↦ h s hs q hq⟩
+  rw [hc]
+  refine (HLoc.atomsAllL_eq (fun a ↦ ?_) (fun s hs ↦ ?_) fn.body).symm
+  · cases a <;> simp [fasAtom]
+  · cases s with
+    | atom a => exact absurd rfl (hs a)
+    | _ => simp
+
 /-- **`calledInB` by the recursor** over the call sites (`Res.sitesB`). -/
 theorem calledInB_eq (cs : List (FnId × HSig)) (ss : List Stmt) :
     calledInB cs ss = Res.sitesB (fun g _ _ ↦ cs.any (·.1 == g)) ss :=

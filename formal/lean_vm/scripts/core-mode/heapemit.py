@@ -330,7 +330,8 @@ def ok_text(k):
             f'  {{stores}}\n'
             f'theorem {f}.hints_ok : HeapModed.hintsLenB {f}.core = true := by\n'
             f'  rw [HeapAll.hintsLenB_eq]; decide +kernel\n'
-            f'theorem {f}.fasIn_ok : HeapModed.fasInRunB {f}.hcert {f}.core = true := by decide +kernel\n'
+            f'theorem {f}.fasIn_ok : HeapModed.fasInRunB {f}.hcert {f}.core = true := by\n'
+            f'  rw [HeapAll.fasInRunB_eq]; decide +kernel\n'
             f'theorem {f}.localOk : HeapAll.LocalOk {f}.pows {f}.hcert {f}.csigs {f}.core :=\n'
             f'  ⟨{f}.heap_ok, {f}.noGhost_ok, {f}.called_ok, Exec.PowTree.ok_of_okW {f}.pows_ok, {f}.stores_ok, '
             f'{f}.hints_ok, {f}.fasIn_ok, rfl⟩\n\n')
