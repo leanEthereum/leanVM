@@ -50,17 +50,10 @@ theorem step11 (hp : Placed code k) (hpre : PreV m) {n0 : Nat}
   have h4 := hpre.n4
   refine hA.walk hp w11 (by walk_ret) ?_
   auto_leaves call (
-    refine fun st1 hl => (At2H.callStackW hA hab ok1112 rfl (P' := I12 m n0)
-      (fun st1 hm hk hdf _ _ _ => ?_) (fun st1 st2 hm hq => ?_) (fun st1 st2 hm hq _ => ?_) st1 hl).mono
-      fun _ h => ⟨_, h⟩
+    auto_callW hA hab ok1112 (I12 m n0)
     all_goals
-      have hdi : st1.data.regs.get64 .rdi = selfOf m := by
-        have := At2H.argP hm (r := 1) (j := 5) (sz := 232) rfl .rdi 0 (by decide +kernel)
-        rw [BitVec.add_zero, Fixed.rdi hA.fixed] at this
-        exact this
-      have hsp := At2H.argFr hA hm (sz := 3496) rfl .rsp 2928 (by decide +kernel)
-      rw [show fb m 3488 = S m from rfl] at hsp
-      dsimp only [reg] at hsp
+      auto_args hA hm [.rdi, .rsp] with (S m)
+      change _ = selfOf m at hdi
       have hF : FsAbsorb.F st1.data = S m + BitVec.ofNat 64 2592 := by
         unfold FsAbsorb.F; rw [show rspOf st1.data = _ from hsp, sub_off _ (by decide)]
       have hfr := frLeaf hpre hW hSK (At2H.leafFr hA rfl hm (by decide +kernel))
@@ -85,9 +78,7 @@ theorem step11 (hp : Placed code k) (hpre : PreV m) {n0 : Nat}
         rw [tCut_congr fun o ho => hfr.2.word hpre ho] at this
         rw [FsAbsorb.selfOf, hdi]
         exact this
-      reg_of hm .rsi as hsi
-      reg_of hm .rdx as hdx
-      reg_of hm .rcx as hcx
+      auto_args hA hm [.rsi, .rdx, .rcx] with (S m)
       have h2 := fsAbsorb_tAt ht h4 hq
       simp only [FsAbsorb.selfOf, FsAbsorb.c0Of, FsAbsorb.c1Of, FsAbsorb.tagOf, hdi, hsi, hdx, hcx] at h2
       have hw2 := wrStep hpre hfr.1 (F := [(selfOf m + BitVec.ofNat 64 24, 208), (S m + BitVec.ofNat 64 2592, 336)])
@@ -135,17 +126,10 @@ theorem step12 (hp : Placed code k) (hpre : PreV m) {n0 : Nat}
   unfold NoWrap at hn
   refine hA.walk hp w12 (by walk_ret) ?_
   auto_leaves call (
-    refine fun st1 hl => (At2H.callStackW hA hkf ok1213 rfl (P' := I13 m n0)
-      (fun st1 hm hk hdf _ _ _ => ?_) (fun st1 st2 hm hq => ?_) (fun st1 st2 hm hq _ => ?_) st1 hl).mono
-      fun _ h => ⟨_, h⟩
+    auto_callW hA hkf ok1213 (I13 m n0)
     all_goals
-      have hdi : st1.data.regs.get64 .rdi = selfOf m + BitVec.ofNat 64 24 := by
-        have := At2H.argP hm (r := 1) (j := 5) (sz := 232) rfl .rdi 24 (by decide +kernel)
-        rw [Fixed.rdi hA.fixed] at this
-        exact this
-      have hsp := At2H.argFr hA hm (sz := 3496) rfl .rsp 2928 (by decide +kernel)
-      rw [show fb m 3488 = S m from rfl] at hsp
-      dsimp only [reg] at hsp
+      auto_args hA hm [.rdi, .rsp] with (S m)
+      change _ = selfOf m + _ at hdi
       have hG : Permute.G st1.data = S m + BitVec.ofNat 64 2640 := by
         unfold Permute.G; rw [show rspOf st1.data = _ from hsp, sub_off _ (by decide)]
       have hw1 := wrStep hpre hW (F := [(fb m 3488, 3488)]) (At2H.leafFr hA rfl hm (by decide +kernel))

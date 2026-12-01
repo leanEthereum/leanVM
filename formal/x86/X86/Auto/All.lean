@@ -9,6 +9,7 @@ public import X86.Auto.BytesOpCuts
 public import X86.Auto.BytesOpDefs
 public import X86.Auto.BytesOpKit
 public import X86.Auto.BytesOpWalks
+public import X86.Auto.CallKit
 public import X86.Auto.CalleesV
 public import X86.Auto.CarveOff
 public import X86.Auto.Cases
@@ -261,6 +262,7 @@ public import X86.Auto.TransportHost
 public import X86.Auto.TransportRen
 public import X86.Auto.TransportReserve
 public import X86.Auto.Vc
+public import X86.Auto.VcL
 public import X86.Auto.View
 public import X86.Auto.ViewAt
 public import X86.Auto.ViewBytes

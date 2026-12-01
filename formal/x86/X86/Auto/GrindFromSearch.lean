@@ -2,6 +2,7 @@ module
 
 public import X86.Auto.GrindFromVals
 public import X86.Auto.GrindFromSetup
+public import X86.Auto.CallKit
 
 /-!
 # `grind_from`: the search's invariants, the choice of loop (`step3`)
@@ -77,6 +78,18 @@ theorem ffPreV (hpre : PreV m) {d : MachineData} (hk : Kept m.dmem d.dmem) (hw :
   · rw [hsp, toNat_add_ofNat _ _ (by omega)]
     omega
 
+omit [XHost] [AllocModel] in
+/-- `find_first`'s captures (at `b + o`) from the four words they are read from. -/
+theorem ffCaps {d : MachineData} {b : BitVec 64} {o : Nat} (hbc : FindFirst.bc d = b + BitVec.ofNat 64 o)
+    {t l f p : BitVec 64} (h0 : word d.dmem (b + BitVec.ofNat 64 o) = t)
+    (h1 : word d.dmem (b + BitVec.ofNat 64 (o + 8)) = l) (h2 : word d.dmem (b + BitVec.ofNat 64 (o + 16)) = f)
+    (h3 : word d.dmem (b + BitVec.ofNat 64 (o + 24)) = p) :
+    FindFirst.tplP d = t ∧ FindFirst.laneP d = l ∧ FindFirst.fromP d = f ∧ FindFirst.bitsP d = p := by
+  refine ⟨by rw [FindFirst.tplP, hbc, h0], ?_, ?_, ?_⟩
+  · rw [FindFirst.laneP, hbc, ← add_ofNat_add, h1]
+  · rw [FindFirst.fromP, hbc, ← add_ofNat_add, h2]
+  · rw [FindFirst.bitsP, hbc, ← add_ofNat_add, h3]
+
 /-- **The choice of loop**: below ten bits the batch loop's head, else `find_first` on window 0. -/
 theorem step3 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
     (hff : Spec (Labels.label X86.Code.F.Find_first_c2cd4347.sym) FindFirst.PreV FindFirst.PostV)
@@ -95,71 +108,50 @@ theorem step3 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
     rw [vars_envAt, Fixed.rsi hA.fixed]; rfl
   refine hA.walk hp w3 (by walk_ret) ?_
   auto_leaves cut (
-    refine leafToH hA (σ0 := [(22, .lit 0), (21, laneT)]) (B := c4) (P' := I4 m n0) (by decide +kernel)
-      fun st' hm hc => ⟨fun _ h => (nomatch h), ?_, fun hB => .inl ⟨_, hB⟩⟩
-    have e21 : edgeG [(22, .lit 0), (21, laneT)] c3 c4 w3.S2 (c3.envAt k g st.data) 21 =
-        laneT.eval (c3.envAt k g st.data) := by apply At2H.g'_eq; decide +kernel
-    have e22 : edgeG [(22, .lit 0), (21, laneT)] c3 c4 w3.S2 (c3.envAt k g st.data) 22 = (Sym.lit 0).eval
-        (c3.envAt k g st.data) := by apply At2H.g'_eq; decide +kernel
-    have hfr := frLeaf hpre hW hSK (At2H.leafFr hA rfl hm (by decide +kernel))
-    have hct := leafCT hpre hA rfl hm (by decide +kernel) hT hTp
-    exact ⟨⟨hfr.1, hfr.2, hct.1, hct.2, by rw [e21, hlane]⟩, by simp only [bN, e22, ev_lit]; rfl,
-      by simp [bN, e22, ev_lit]⟩)
+    auto_toL hA c4 (I4 m n0) [I4, Srch, bN, laneT] with [(22, .lit 0), (21, laneT)] pre (
+      have hfr := frLeaf hpre hW hSK (At2H.leafFr hA rfl hm (by decide +kernel))
+      have hct := leafCT hpre hA rfl hm (by decide +kernel) hT hTp))
     call (
-    refine fun st1 hl => (At2H.callStackW hA hff ok36 rfl (P' := I6 m n0)
-      (fun st1 hm hk hdf _ _ _ => ?_) (fun st1 st2 hm hq => ?_) (fun st1 st2 hm hq _ => ?_) st1 hl).mono
-      fun _ h => .inr ⟨_, h⟩
+    auto_callW hA hff ok36 (I6 m n0)
     all_goals
-      have hsi := At2H.argFr hA hm (sz := 3496) rfl .rsi 2968 (by decide +kernel)
-      have hsp := At2H.argFr hA hm (sz := 3496) rfl .rsp 2928 (by decide +kernel)
-      rw [show fb m 3488 = S m from rfl] at hsi hsp
-      dsimp only [reg] at hsi hsp
-      have hW0 : FindFirst.W st1.data = S m + BitVec.ofNat 64 0 := by
-        unfold FindFirst.W; rw [show rspOf st1.data = _ from hsp, sub_off _ (by decide)]
-      have hbc : FindFirst.bc st1.data = S m + BitVec.ofNat 64 2968 := hsi
-      have hfp : FindFirst.fromP st1.data = S m + BitVec.ofNat 64 2960 := by
-        rw [FindFirst.fromP, hbc, ← add_ofNat_add]; exact frPtr hA rfl hm (by decide) (by decide +kernel)
-      have hlp : FindFirst.laneP st1.data = S m + BitVec.ofNat 64 3000 := by
-        rw [FindFirst.laneP, hbc, ← add_ofNat_add]; exact frPtr hA rfl hm (by decide) (by decide +kernel)
-      have hbp : FindFirst.bitsP st1.data = S m + BitVec.ofNat 64 2948 := by
-        rw [FindFirst.bitsP, hbc, ← add_ofNat_add]; exact frPtr hA rfl hm (by decide) (by decide +kernel)
-      have htp : FindFirst.tplP st1.data = S m + BitVec.ofNat 64 3240 := by
-        rw [FindFirst.tplP, hbc]; exact frPtr hA rfl hm (by decide) (by decide +kernel)
+      auto_args hA hm [.rsi, .rsp] with (S m)
+      fr_word hA hm 2968 as w0 with (S m)
+      fr_word hA hm 2976 as w1 with (S m)
+      fr_word hA hm 2984 as w2 with (S m)
+      fr_word hA hm 2992 as w3 with (S m)
+      fr_word hA hm 3000 : laneT as wl with (S m)
+      obtain ⟨htp, hlp, hfp, hbp⟩ := ffCaps hsi w0 w1 w2 w3
       have hfr := frLeaf hpre hW hSK (At2H.leafFr hA rfl hm (by decide +kernel))
       have h10 := b_ge10 _ hv4 hl.2.1.2.1
       have hl25 : FindFirst.lane st1.data = laneN (tIn m) := by
-        rw [FindFirst.lane, hlp, gS hA, At2H.leafWord hA hm (r := 0) rfl (o := 3000) (t := laneT) (by decide)
-          (by decide +kernel), hlane, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := laneN_lt hpre.n4; omega)]
+        rw [FindFirst.lane, hlp, wl, hlane, BitVec.toNat_ofNat,
+          Nat.mod_eq_of_lt (by have := laneN_lt hpre.n4; omega)]
       have hbits : FindFirst.bits st1.data = bitsOf m := by
         rw [FindFirst.bits, hbp]
         exact knownBits hpre hA rfl hm (by decide +kernel) (by decide +kernel)
       have hT1 := leafCT hpre hA rfl hm (by decide +kernel) hT hTp
-    · exact ffPreV hpre hk hfr.1 hsp hbc hfp hlp hbp htp hl25 hbits (hdf.trans hpre.df)
-    · exact ⟨hq.1.same.mono fun a ⟨c, hc, h⟩ => .inl (by rw [List.mem_singleton.mp hc] at h; exact h), hq.1.saved⟩
-    · have hF : SameOutside st1.data.dmem st2.data.dmem fun a =>
+    case pre => exact ffPreV hpre hk hfr.1 hsp hsi hfp hlp hbp htp hl25 hbits (hdf.trans hpre.df)
+    case foot =>
+      exact ⟨hq.1.same.mono fun a ⟨c, hc, h⟩ => .inl (by rw [List.mem_singleton.mp hc] at h; exact h), hq.1.saved⟩
+    case post =>
+      have hW0 : FindFirst.W st1.data = S m + BitVec.ofNat 64 0 := by
+        unfold FindFirst.W; rw [show rspOf st1.data = _ from hsp, sub_off _ (by decide)]
+      have hF : SameOutside st1.data.dmem st2.data.dmem fun a =>
           ∃ p ∈ [(0, 2928)], In (S m + BitVec.ofNat 64 p.1, p.2) a := hq.1.same.mono fun a ⟨c, hc, h⟩ =>
         ⟨_, List.mem_singleton_self _, by rw [List.mem_singleton.mp hc, hW0] at h; exact h⟩
       have hW2 := frStepO hpre (by decide) hfr.1 hfr.2 hF
       have hct := keepCT hpre hT1.1 hT1.2 (keepFr hpre hF (o := 3008) (l := 432) (by decide) (by decide))
-      have e20 : gCH [(20, winT), (21, laneT)] [(.rax, 25), (.rdx, 26)] [] c3 c6
-          (relinE [(20, winT), (21, laneT)] c3.toCut c6.toCut w3.S1) (c3.envAt k g st.data) st2.data 20 =
-          winT.eval (c3.envAt k g st.data) := by apply gC_eq_sv <;> first | rfl | decide +kernel
-      have e21 : gCH [(20, winT), (21, laneT)] [(.rax, 25), (.rdx, 26)] [] c3 c6
-          (relinE [(20, winT), (21, laneT)] c3.toCut c6.toCut w3.S1) (c3.envAt k g st.data) st2.data 21 =
-          laneT.eval (c3.envAt k g st.data) := by apply gC_eq_sv <;> first | rfl | decide +kernel
       reg_is hm .rdi winT as hdi
-      reg_of hm .rdx as hdx
+      auto_args hA hm [.rdx] with (S m)
+      fr_word hA hm 2960 as wf with (S m)
+      have hwin := winT_eval _ hv4 h10 hpre.bits
       have hres := ffRes hN.is hN.lt hpre.n4 hpre.bits (w := 0) (W := Wb m) (Nat.zero_le _) (d := st1.data)
-        (by rw [htp]; exact hT1.2) hl25 (by simp only [FindFirst.wOf, reg, hdx])
-        (by rw [FindFirst.frm, hfp, knownFr hA rfl hm (o := 2960) (t := .lit 0) (by decide +kernel)
-          (by decide +kernel) (by decide), ev_lit]; rfl) hbits
-        (by rw [FindFirst.nOf, reg, hdi, winT_eval _ hv4 h10 hpre.bits, BitVec.toNat_ofNat,
-            Nat.mod_eq_of_lt (by have := (win_tab ⟨_, hpre.bits⟩ h10).2.2.2.2; dsimp only at this; omega)])
-      refine ⟨⟨⟨hW2.1, hW2.2, hct.1, hct.2, by rw [e21, hlane]⟩, by rw [e20, winT_eval _ hv4 h10 hpre.bits], h10⟩,
-        ?_⟩
-      have := hq.2
-      rw [hres] at this
-      exact this)
+        (by rw [htp]; exact hT1.2) hl25 (by simp only [FindFirst.wOf, reg, hdx]) (by rw [FindFirst.frm, hfp, wf]; rfl)
+        hbits (by rw [FindFirst.nOf, reg, hdi, hwin, BitVec.toNat_ofNat,
+          Nat.mod_eq_of_lt (by have := (win_tab ⟨_, hpre.bits⟩ h10).2.2.2.2; dsimp only at this; omega)])
+      have hE := hq.2
+      rw [hres] at hE
+      auto_vcl [I6, Hi, Srch, laneT, winT, eT, b32])
     trap (
       refine leafNo fun hc => ?_
       have h10 := b_ge10 _ hv4 hc.2.1

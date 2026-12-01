@@ -1,6 +1,7 @@
 module
 
 public import X86.Auto.GrindFromInv
+public import X86.Auto.CallKit
 
 /-!
 # `grind_from`: the setup (`memcpy` of `self`'s lanes, `absorb` of `(0, 0)` on the copy, `memcpy` of the template)
@@ -30,15 +31,12 @@ theorem step0 (hp : Placed code k) (hpre : PreV m)
   unfold NoWrap at hn
   refine hE.walk hp wE (by walk_ret) ?_
   auto_leaves ret (auto_no [bitsOf]) call (
-    refine fun st1 hl => (At2H.callStackW hE hmc okE1 rfl (P' := I1 m)
-      (fun st1 hm hk hdf _ _ hal => ?_) (fun st1 st2 hm hq => ?_) (fun st1 st2 hm hq _ => ?_) st1 hl).mono
-      fun _ h => ⟨_, h⟩
+    auto_callW hE hmc okE1 (I1 m)
     all_goals
       have hdi := At2H.argFr hE hm (sz := 3496) rfl .rdi 3032 (by decide +kernel)
       have hsi := At2H.argP hm (r := 1) (j := 5) (sz := 232) rfl .rsi 24 (by decide +kernel)
-      have hsp := At2H.argFr hE hm (sz := 3496) rfl .rsp 2928 (by decide +kernel)
-      rw [show fb m 3488 = S m from rfl] at hdi hsp
-      reg_of hm .rdx as hdx
+      auto_args hE hm [.rsp, .rdx] with (S m)
+      rw [show fb m 3488 = S m from rfl] at hdi
       have hl : Memcpy.len st1.data = 200 := by simp [Memcpy.len, hdx]
       have hz : Memcpy.zone st1.data = S m + BitVec.ofNat 64 2888 := by
         unfold Memcpy.zone; rw [show rspOf st1.data = _ from hsp, sub_off _ (by decide)]
@@ -85,14 +83,9 @@ theorem step1 (hp : Placed code k) (hpre : PreV m)
   have h4 := hpre.n4
   refine hA.walk hp w1 (by walk_ret) ?_
   auto_leaves call (
-    refine fun st1 hl => (At2H.callStackW hA hab ok12 rfl (P' := I2 m)
-      (fun st1 hm hk hdf _ _ _ => ?_) (fun st1 st2 hm hq => ?_) (fun st1 st2 hm hq _ => ?_) st1 hl).mono
-      fun _ h => ⟨_, h⟩
+    auto_callW hA hab ok12 (I2 m)
     all_goals
-      have hdi := At2H.argFr hA hm (sz := 3496) rfl .rdi 3008 (by decide +kernel)
-      have hsp := At2H.argFr hA hm (sz := 3496) rfl .rsp 2928 (by decide +kernel)
-      rw [show fb m 3488 = S m from rfl] at hdi hsp
-      dsimp only [reg] at hdi hsp
+      auto_args hA hm [.rdi, .rsp] with (S m)
       have hF : FsAbsorb.F st1.data = S m + BitVec.ofNat 64 2592 := by
         unfold FsAbsorb.F; rw [show rspOf st1.data = _ from hsp, sub_off _ (by decide)]
       have hfr := frLeaf hpre hW hSK (At2H.leafFr hA rfl hm (by decide +kernel))
@@ -127,9 +120,7 @@ theorem step1 (hp : Placed code k) (hpre : PreV m)
             hCp j hj, tIn_ln m hj]
         · rw [FsAbsorb.selfOf, hdi, ← add_ofNat_add]
           exact hcnt
-      reg_of hm .rsi as hsi
-      reg_of hm .rdx as hdx
-      reg_of hm .rcx as hcx
+      auto_args hA hm [.rsi, .rdx, .rcx] with (S m)
       have h2 := fsAbsorb_tAt ht h4 hq
       simp only [FsAbsorb.selfOf, FsAbsorb.c0Of, FsAbsorb.c1Of, FsAbsorb.tagOf, hdi, hsi, hdx, hcx] at h2
       have h3 := frStepO hpre (L := [(3032, 208), (2592, 336)]) (by decide) hfr.1 hfr.2 (hq.2.2.1.mono fun a h =>
@@ -146,15 +137,12 @@ theorem step2 (hp : Placed code k) (hpre : PreV m) (hmc : Spec (Labels.label "me
   have hal0 := hpre.al
   refine hA.walk hp w2 (by walk_ret) ?_
   auto_leaves call (
-    refine fun st1 hl => (At2H.callStackW hA hmc ok23 rfl (P' := I3 m)
-      (fun st1 hm hk hdf _ _ hal => ?_) (fun st1 st2 hm hq => ?_) (fun st1 st2 hm hq _ => ?_) st1 hl).mono
-      fun _ h => ⟨_, h⟩
+    auto_callW hA hmc ok23 (I3 m)
     all_goals
       have hdi := At2H.argFr hA hm (sz := 3496) rfl .rdi 3240 (by decide +kernel)
       have hsi := At2H.argFr hA hm (sz := 3496) rfl .rsi 3032 (by decide +kernel)
-      have hsp := At2H.argFr hA hm (sz := 3496) rfl .rsp 2928 (by decide +kernel)
-      rw [show fb m 3488 = S m from rfl] at hdi hsi hsp
-      reg_of hm .rdx as hdx
+      auto_args hA hm [.rsp, .rdx] with (S m)
+      rw [show fb m 3488 = S m from rfl] at hdi hsi
       have hl : Memcpy.len st1.data = 200 := by simp [Memcpy.len, hdx]
       have hz : Memcpy.zone st1.data = S m + BitVec.ofNat 64 2888 := by
         unfold Memcpy.zone; rw [show rspOf st1.data = _ from hsp, sub_off _ (by decide)]

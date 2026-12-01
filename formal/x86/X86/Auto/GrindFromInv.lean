@@ -161,36 +161,6 @@ theorem gS {O : List (BitVec 64 × Nat)} {A : Cut2H} {P : (Nat → BitVec 64) �
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2H k m 3488 O A P g st) : S m = g 17 :=
   (At2H.frameBase hA).symm
 
-omit [AllocModel] in
-/-- A frame pointer a leaf stored. -/
-theorem frPtr {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {S' : SState} (hA : At2H k m 3488 [] A P g st) (hr : A.rs[0]? = some (17, 3496))
-    (hm : Match (A.envAt k g st.data) S' st'.data) {o o' : Nat} (hle : o + 8 ≤ 3496)
-    (h : loadSym S'.mem 0 o 8 = .ptr 0 (o' : Nat)) :
-    X86.word st'.data.dmem (S m + BitVec.ofNat 64 o) = S m + BitVec.ofNat 64 o' := by
-  rw [gS hA, At2H.leafWord hA hm hr hle h]
-  exact eval_ptr (by show (A.regions g)[0]? = _; rw [Cut.regions_get, hr]; rfl) o'
-
-omit [AllocModel] in
-/-- A frame word the cut's template knows and the leaf misses, as its value at the leaf. -/
-theorem knownFr {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st' : MachineState} {S' : SState} (hA : At2H k m 3488 [] A P g st) (hr : A.rs[0]? = some (17, 3496))
-    (hm : Match (A.envAt k g st.data) S' st'.data) {o : Nat} {t : Sym} (hw : (⟨0, o, 8, t⟩ : Write) ∈ A.words)
-    (hav : avoid A.toCut 0 o (o + 8) (limOf S') = true) (ho : o + 8 ≤ 3496) :
-    X86.word st'.data.dmem (S m + BitVec.ofNat 64 o) = t.eval (A.envAt k g st.data) := by
-  have hk := At2H.leafKeep hA hm hr ho hav
-  rw [gS hA, ← At2H.knownW hA hw hr rfl]
-  exact word_congr fun i hi => hk _ (by rw [show o + 8 - o = 8 by omega]; exact in_off _ hi)
-
-omit [AllocModel] in
-/-- A frame pointer the cut's template knows and the leaf misses. -/
-theorem knownFrPtr {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st' : MachineState} {S' : SState} (hA : At2H k m 3488 [] A P g st) (hr : A.rs[0]? = some (17, 3496))
-    (hm : Match (A.envAt k g st.data) S' st'.data) {o o' : Nat} (hw : (⟨0, o, 8, .ptr 0 (o' : Nat)⟩ : Write) ∈ A.words)
-    (hav : avoid A.toCut 0 o (o + 8) (limOf S') = true) (ho : o + 8 ≤ 3496) :
-    X86.word st'.data.dmem (S m + BitVec.ofNat 64 o) = S m + BitVec.ofNat 64 o' := by
-  rw [knownFr hA hr hm hw hav ho, eval_ptr (by show (A.regions g)[0]? = _; rw [Cut.regions_get, hr]; rfl) o', ← gS hA]
-
 /-- `bits`' byte (frame 2948) the cut's template knows and the leaf misses. -/
 theorem knownBits (hpre : PreV m) {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st' : MachineState} {S' : SState} (hA : At2H k m 3488 [] A P g st) (hr : A.rs[0]? = some (17, 3496))
