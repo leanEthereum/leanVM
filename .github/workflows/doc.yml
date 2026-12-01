@@ -98,3 +98,10 @@ jobs:
             leanVM.pdf
             leanXMSS.pdf
             leanSPHINCS.pdf
+      - name: Remove release assets the workflow no longer publishes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view doc-latest --json assets --jq '.assets[].name' |
+            grep -vxF -e leanVM.pdf -e leanXMSS.pdf -e leanSPHINCS.pdf |
+            xargs -r -n1 gh release delete-asset doc-latest --yes
