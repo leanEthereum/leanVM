@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Writes Rv64mc/Gen/Layouts.lean: the layouts rustc gives the types layouts.txt names, for the guest as regen.sh builds
-# it (the guest's sources and rustflags, the no_std copy of $VERIFIER_SRC, default crates/verifier, a fresh directory).
+# Writes Rv64mc/Gen/Layouts.lean: the layouts rustc gives the types layouts.txt names, for the legacy guest as
+# `regen.sh --legacy` builds it (guest-legacy/'s sources and rustflags, the no_std copy of $VERIFIER_SRC, default
+# crates/verifier, a fresh directory).
 #
 #   scripts/type-layouts.sh [--check]
 #
@@ -25,7 +26,7 @@ b=$tmp/guest
 fresh() {
   rm -rf "$b/src" "$b/verifier-nostd"
   mkdir -p "$b"
-  (cd "$here/guest" && cp -r .cargo Cargo.toml Cargo.lock build.rs link.x rust-toolchain.toml src "$b/")
+  (cd "$here/guest-legacy" && cp -r .cargo Cargo.toml Cargo.lock build.rs link.x rust-toolchain.toml src "$b/")
   "$here/scripts/nostd-verifier.sh" "$b/verifier-nostd" >/dev/null
 }
 flags() {

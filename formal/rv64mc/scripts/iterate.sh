@@ -63,7 +63,7 @@ if [ "${1:-}" = --init ]; then
   echo "$sha" > "$base/meta/sha"
   t=$base/formal/rv64mc
   (cd "$t" && VERIFIER_SRC=$base/crates/verifier /usr/bin/time -f "$TIMEFMT" -o "$base/meta/regen.time" \
-    scripts/regen.sh > "$base/meta/regen.txt" 2>&1)
+    scripts/regen.sh --legacy > "$base/meta/regen.txt" 2>&1)
   (cd "$t" && VERIFIER_SRC=$base/crates/verifier /usr/bin/time -f "$TIMEFMT" -o "$base/meta/layouts.time" \
     scripts/type-layouts.sh > "$base/meta/layouts.txt" 2>&1)
   grep -E '^(changed|added|removed)	|^templates:' "$base/meta/regen.txt" > "$base/meta/templates.txt" || true
@@ -122,7 +122,7 @@ else
 fi
 echo "$lsdiff_files" > "$meta/patch-files"
 (cd "$t" && VERIFIER_SRC=$run/crates/verifier /usr/bin/time -f "$TIMEFMT" -o "$meta/regen.time" \
-  scripts/regen.sh > "$meta/regen.txt" 2>&1)
+  scripts/regen.sh --legacy > "$meta/regen.txt" 2>&1)
 grep -E '^(changed|added|removed)	|^templates:' "$meta/regen.txt" > "$meta/templates.txt" || true
 (cd "$t" && VERIFIER_SRC=$run/crates/verifier /usr/bin/time -f "$TIMEFMT" -o "$meta/layouts.time" \
   scripts/type-layouts.sh > "$meta/layouts.txt" 2>&1)

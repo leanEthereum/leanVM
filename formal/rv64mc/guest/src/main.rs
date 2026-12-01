@@ -21,6 +21,8 @@ extern crate alloc;
 use alloc::vec::Vec;
 use core::alloc::{GlobalAlloc, Layout};
 use core::arch::{asm, global_asm};
+use core::cell::UnsafeCell;
+use core::ptr::NonNull;
 use verifier::{Bytecode, E, K, MerklePath, Proof, verify_execution};
 
 const INPUT: usize = 0x1000_0000;
@@ -56,30 +58,27 @@ fn halt(verdict: u64) -> ! {
     loop {}
 }
 
-/// Never frees: the program runs once. Every block starts at a multiple of 8 (or of a larger alignment), so no two
-/// blocks share a doubleword's first byte: a store into a new block never writes a doubleword that starts below it.
-struct Bump;
-static mut NEXT: usize = HEAP_START;
+/// `linked_list_allocator`'s `Heap` over `HEAP_START..HEAP_END`, unlocked: one hart, no interrupts. Running out of
+/// memory halts with `ABORT`.
+struct Heap(UnsafeCell<linked_list_allocator::Heap>);
 
-unsafe impl GlobalAlloc for Bump {
+unsafe impl Sync for Heap {}
+
+#[global_allocator]
+static ALLOCATOR: Heap = Heap(UnsafeCell::new(linked_list_allocator::Heap::empty()));
+
+unsafe impl GlobalAlloc for Heap {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        unsafe {
-            let start = NEXT.next_multiple_of(layout.align().max(8));
-            match start.checked_add(layout.size()) {
-                Some(end) if end <= HEAP_END => {
-                    NEXT = end;
-                    start as *mut u8
-                }
-                _ => halt(ABORT),
-            }
+        match unsafe { (*self.0.get()).allocate_first_fit(layout) } {
+            Ok(p) => p.as_ptr(),
+            Err(()) => halt(ABORT),
         }
     }
 
-    unsafe fn dealloc(&self, _: *mut u8, _: Layout) {}
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        unsafe { (*self.0.get()).deallocate(NonNull::new_unchecked(ptr), layout) }
+    }
 }
-
-#[global_allocator]
-static ALLOCATOR: Bump = Bump;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -123,6 +122,7 @@ impl Input<'_> {
 
 #[unsafe(no_mangle)]
 extern "C" fn main(len: u64) -> u64 {
+    unsafe { (*ALLOCATOR.0.get()).init(HEAP_START as *mut u8, HEAP_END - HEAP_START) }
     let mut input = Input(unsafe { core::slice::from_raw_parts(INPUT as *const u64, len as usize) });
     let n = input.word();
     let Ok(bytecode) = Bytecode::new(input.words(n)) else {

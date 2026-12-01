@@ -1,7 +1,10 @@
 guest/target/
-guest/verifier-nostd/
+guest-legacy/target/
+guest-legacy/verifier-nostd/
 out/
 Rv64mc/Gen/
 Rv64mc/Gen.lean
+Rv64mc/GenF/
+Rv64mc/GenF.lean
 # Lean language server scratch files
 _mcp_serial_*.lean

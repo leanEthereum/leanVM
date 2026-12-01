@@ -1,6 +1,12 @@
-# The RV64IM image of the verifier: `crates/verifier` behind an entry that reads its inputs from memory and halts with
-# the verdict. Its own workspace: it builds for bare-metal RV64IM only.
+# The RV64IM image of the verifier: `crates/verifier` itself behind an entry that reads its inputs from memory and halts
+# with the verdict. Its own workspace: it builds for bare-metal RV64IM only (ADAPTATIONS.md).
+cargo-features = ["trim-paths"]
+
+# `verifier` is a link to crates/verifier, so the crate is inside this workspace's root: Cargo then hashes its path
+# relative to the root into the crate's symbol disambiguator, not where the checkout sits. Excluded, so that it is not a
+# member here and inherits the repository's workspace settings, as it does there.
 [workspace]
+exclude = ["verifier"]
 
 [package]
 name = "verifier-rv64"
@@ -9,15 +15,15 @@ edition = "2024"
 publish = false
 
 [dependencies]
-# A `no_std` copy of `crates/verifier`, written by `../scripts/nostd-verifier.sh`.
-verifier = { path = "verifier-nostd" }
+verifier = { path = "verifier" }
+# The heap: first fit over an address-ordered list of holes, merged on free. Its `LockedHeap` needs a compare-and-swap
+# the target does not have, so `src/main.rs` wraps the unlocked `Heap`.
+linked_list_allocator = { version = "0.10.6", default-features = false }
 
+# The repository's release profile (the root Cargo.toml's), and paths trimmed in the image (`object`, the release
+# default RFC 3127 plans): the panic locations name `verifier/src/...`, `/cargo/registry/...` and `/rustc/<commit>/...`,
+# not where the checkout, the registry or the toolchain sit, so the image does not depend on where they are.
 [profile.release]
-opt-level = 2
-# Whole-program, so that `dealloc`, a no-op here, is seen to be one and the loops that only drop disappear.
-lto = "fat"
+lto = "thin"
 codegen-units = 1
-# A panic calls the panic handler, which halts with 2. With "immediate-abort" every panic site is an `unimp`, which
-# machine-checked's proved lift cannot take.
-panic = "abort"
-debug = false
+trim-paths = "object"

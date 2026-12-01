@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Writes a `no_std` + `alloc` copy of crates/verifier to $1 (default: formal/rv64mc/guest/verifier-nostd), for the RV64IM
-# guest. The rewrite is mechanical: `std::` becomes `core::` (`alloc::` for collections), every module imports the
-# alloc items the std prelude gave it, and every function is `#[inline(always)]` or `#[inline(never)]` as
-# ../boundaries.txt says (inline-attrs.py). crates/verifier itself is not touched. Idempotent on a crate that is
-# already `no_std`: `#![no_std]` and `extern crate alloc;` are added only where the source lacks them.
+# Writes a `no_std` + `alloc` copy of crates/verifier to $1 (default: formal/rv64mc/guest-legacy/verifier-nostd), for
+# the legacy RV64IM guest. The rewrite is mechanical: `std::` becomes `core::` (`alloc::` for collections), every
+# module imports the alloc items the std prelude gave it, and every function is `#[inline(always)]` or
+# `#[inline(never)]` as ../boundaries.txt says (inline-attrs.py). crates/verifier itself is not touched. Idempotent on
+# a crate that is already `no_std`: `#![no_std]` and `extern crate alloc;` are added only where the source lacks them.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
 src=${VERIFIER_SRC:-$root/crates/verifier}
-out=${1:-$here/../guest/verifier-nostd}
+out=${1:-$here/../guest-legacy/verifier-nostd}
 rm -rf "$out"
 mkdir -p "$out/src"
 cp "$src"/src/*.rs "$out/src/"
