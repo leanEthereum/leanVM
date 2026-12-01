@@ -2,6 +2,7 @@ module
 
 public import Statement.LeanVm
 import Common.Linear
+import Common.QueryCost
 
 @[expose] public section
 
@@ -11,7 +12,9 @@ import Common.Linear
 `LeanVM.completeness_fixed`: `Completeness` at the adversary that outputs the statement, the
 execution and the rate without a query, at `Q = 0`, where `completenessBound` is at most `2^-256`
 (`Rpm.completenessBound_zero_le`). The bound is below `1` for `Q ≤ 2^252`
-(`Rpm.completenessBound_lt_one`).
+(`Rpm.completenessBound_lt_one`). `LeanVM.completeness_of_choice`: `Completeness` for an
+adversary whose output a map turns into a choice, its prover the honest one where the output is in
+scope, as the guest's adversary's (`Statement/Corollaries.lean`).
 -/
 
 open OracleComp OracleSpec
@@ -75,9 +78,56 @@ end LeanVM.Rpm
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open Common (RandomPermutationOracles queryPermutation lazyRandomPermutationOracles
   runWithRandomPermutation)
+
+/-- A game run against the lazy permutation is its first part's run, then the rest's from the
+edges the first part left. -/
+private theorem runWithRandomPermutation_bind {α β : Type}
+    (oa : OracleComp RandomPermutationOracles α) (f : α → OracleComp RandomPermutationOracles β) :
+    runWithRandomPermutation (oa >>= f) =
+      (simulateQ lazyRandomPermutationOracles oa).run [] >>= fun p ↦
+        (simulateQ lazyRandomPermutationOracles (f p.1)).run' p.2 := by
+  simp only [runWithRandomPermutation, simulateQ_bind, StateT.run'_eq, StateT.run_bind, map_bind]
+
+/-- The event of a pair `(a, v)` after the verdict `v`, from the edges `e`, is the event of `v`. -/
+private theorem prEvent_pair {α : Type} (a : α) (X : OracleComp RandomPermutationOracles Bool)
+    (e : Common.PermutationEdges KeccakState) (E : α × Bool → Prop) :
+    Pr{let outcome ← (simulateQ lazyRandomPermutationOracles (do
+        let v ← X
+        return (a, v))).run' e}[E outcome] =
+      Pr{let v ← (simulateQ lazyRandomPermutationOracles X).run' e}[E (a, v)] := by
+  rw [bind_pure_comp, simulateQ_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map,
+    Functor.map_map, Functor.map_map, Functor.map_map]
+
+/-- **Completeness through a choice map**: an adversary of at most `Q` queries outputs `a`, which
+`choice` maps to a completeness choice; where `V a` holds, `choice a` is in scope and `prover a` is
+the honest prover on it. Then `V a` holds and yet `prover a` makes no proof, or the verifier rejects
+it, with probability at most `completenessBound Q`: `Completeness` at `choice <$> adversary`. -/
+theorem completeness_of_choice (h : Completeness) {α : Type}
+    {adversary : OracleComp RandomPermutationOracles α} {Q : ℕ}
+    (hQ : Common.QueryCostAtMost adversary Common.permutationCallCost Q)
+    (choice : α → CompletenessChoice)
+    (prover : α → OracleComp RandomPermutationOracles (Option Proof)) (V : α → Prop)
+    (hV : ∀ a, V a → (choice a).Valid ∧ prover a = Prover.prove queryPermutation (choice a).program
+      (choice a).input (choice a).execution (choice a).ρ (2 ^ 35)) :
+    Pr{let outcome ← runWithRandomPermutation do
+        let a ← adversary
+        let accepted ← proveAndVerify (choice a).program (choice a).input (prover a)
+        return (a, accepted)}[V outcome.1 ∧ outcome.2 = false] ≤ completenessBound Q := by
+  refine le_trans ?_ (h (choice <$> adversary) Q (Common.isWeightBound_map choice hQ))
+  rw [completenessExperiment, bind_map_left, runWithRandomPermutation_bind,
+    runWithRandomPermutation_bind]
+  refine prEvent_bind_mono_of_forall_le _ _ _ _ _ fun ⟨a, e⟩ ↦ ?_
+  rw [prEvent_pair, prEvent_pair]
+  by_cases hv : V a
+  · obtain ⟨hc, hp⟩ := hV a hv
+    rw [hp]
+    exact prEvent_mono _ _ _ fun _ h ↦ ⟨hc, h.2⟩
+  · refine le_trans (prEvent_mono _ _ (fun _ ↦ False) fun _ h ↦ hv h.1) ?_
+    rw [prEvent_false]
+    exact bot_le
 
 /-- **Completeness on a fixed statement**: the adversary that outputs the statement, the execution
 and the rate without a query, at `Q = 0`, where the bound is at most `2^-256`. -/
