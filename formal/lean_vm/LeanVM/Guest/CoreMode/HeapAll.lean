@@ -8,6 +8,8 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapModed
+public import LeanVM.Guest.CoreMode.HeapLocPre
+public import LeanVM.Guest.CoreMode.Fam.Down
 
 /-!
 # Every function's heap certificate
@@ -96,6 +98,49 @@ theorem certOk_of_local {hc : FnId → HCert} {P pows : PowTree} {C cs : List (F
   subst hH hP hC hn
   exact { heap := hl.heap, noGhost := hl.noGhost, self := sigL_cons_self _ _ _, agreeL := agree_cons rfl hag, called := hl.called,
           powsOk := hl.powsOk, stores := hl.stores, hints := hl.hints, fasIn := hl.fasIn, ders := hl.ders }
+
+/-! ## The walks of `LocalOk`'s checks, for the kernel -/
+
+/-- `hintsLenB`'s test of an atom, by the recursor. -/
+def hintAtom (a : Atom) : Bool := Atom.casesOn (motive := fun _ ↦ Bool) a
+  (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true)
+  (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ ↦ true) hintLenOk
+  (fun _ _ ↦ true)
+
+/-- **`hintsLenB` by the recursor** over the atoms (`HLoc.atomsAllL`). -/
+theorem hintsLenB_eq (fn : Fn) : hintsLenB fn = HLoc.atomsAllL hintAtom fn.body :=
+  (HLoc.atomsAllL_eq (fun a ↦ by cases a <;> rfl) (fun s hs ↦ by
+    cases s with
+    | atom a => exact absurd rfl (hs a)
+    | _ => rfl) fn.body).symm
+
+/-- **`calledInB` by the recursor** over the call sites (`Res.sitesB`). -/
+theorem calledInB_eq (cs : List (FnId × HSig)) (ss : List Stmt) :
+    calledInB cs ss = Res.sitesB (fun g _ _ ↦ cs.any (·.1 == g)) ss :=
+  (Stmt.rec_1 (motive_1 := fun s ↦ Res.sitesS (fun g _ _ ↦ cs.any (·.1 == g)) s =
+      (callIn cs s && (Bridge.stmtsSub s).all (callIn cs)))
+    (motive_2 := fun ss ↦ Res.sitesB (fun g _ _ ↦ cs.any (·.1 == g)) ss = (stmtsOf ss).all (callIn cs))
+    (motive_3 := fun as ↦ Res.sitesA (fun g _ _ ↦ cs.any (·.1 == g)) as = (Bridge.stmtsArms as).all (callIn cs))
+    (fun _ ↦ by simp [callIn, Bridge.stmtsSub]; rfl)
+    (fun _ z n hz hn ↦ by
+      show (Res.sitesB _ z && Res.sitesB _ n) = _
+      rw [hz, hn]; simp [callIn, Bridge.stmtsSub, List.all_append])
+    (fun _ arms ha ↦ by
+      show Res.sitesA _ arms = _
+      rw [ha]; simp [callIn, Bridge.stmtsSub])
+    (fun _ _ _ ↦ by simp [callIn, Bridge.stmtsSub]; rfl)
+    (fun _ _ _ ↦ by simp [callIn, Bridge.stmtsSub]; rfl)
+    (fun _ _ _ _ ↦ by simp [callIn, Bridge.stmtsSub]; rfl)
+    (fun _ ↦ by simp [callIn, Bridge.stmtsSub]; rfl)
+    (by simp [Bridge.stmtsOf]; rfl)
+    (fun s ss hs hss ↦ by
+      show (Res.sitesS _ s && Res.sitesB _ ss) = _
+      rw [hs, hss]; simp [Bridge.stmtsOf, List.all_append, Bool.and_assoc])
+    (by simp [Bridge.stmtsArms]; rfl)
+    (fun a as ha has ↦ by
+      show (Res.sitesB _ a && Res.sitesA _ as) = _
+      rw [ha, has]; simp [Bridge.stmtsArms, List.all_append])
+    ss).symm
 
 /-! ## Lookups by index -/
 

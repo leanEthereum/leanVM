@@ -127,14 +127,16 @@ def sigL (cs : List (FnId × HSig)) (g : FnId) : HSig := (cs.find? (·.1 == g)).
 /-- `g` is the callee of a call, a conditional call or a dispatch of the body, nested ones included. -/
 def CalledIn (g : FnId) (body : List Stmt) : Prop := ∃ t ∈ stmtsOf body, ∃ a r, Bridge.CallS g a r t
 
+/-- A statement's callees each have an entry in `cs`. -/
+def callIn (cs : List (FnId × HSig)) : Stmt → Bool
+  | .call g _ _ => cs.any (·.1 == g)
+  | .callIf _ g _ => cs.any (·.1 == g)
+  | .dispatch _ fs _ _ => fs.all fun g ↦ cs.any (·.1 == g)
+  | _ => true
+
 /-- Every callee of a call, a conditional call or a dispatch of the body (nested ones included) has
 an entry in `cs`. -/
-def calledInB (cs : List (FnId × HSig)) (body : List Stmt) : Bool :=
-  (stmtsOf body).all fun s ↦ match s with
-    | .call g _ _ => cs.any (·.1 == g)
-    | .callIf _ g _ => cs.any (·.1 == g)
-    | .dispatch _ fs _ _ => fs.all fun g ↦ cs.any (·.1 == g)
-    | _ => true
+def calledInB (cs : List (FnId × HSig)) (body : List Stmt) : Bool := (stmtsOf body).all (callIn cs)
 
 theorem sigL_of_any {hc : FnId → HCert} {cs : List (FnId × HSig)} (hL : ∀ p ∈ cs, (hc p.1).sig = p.2)
     {g : FnId} (h : cs.any (·.1 == g) = true) : sigL cs g = (hc g).sig := by
