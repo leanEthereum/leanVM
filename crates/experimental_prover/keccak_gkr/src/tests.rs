@@ -8,6 +8,7 @@ use verifier::keccak::{BITS, LANE_BITS, LOCAL_BITS};
 use verifier::{MIN_LOG_INV_RATE, VerifierError};
 
 use crate::batch_bench::{batch_instance, batch_transcript, commit_stack, open_commitment};
+use crate::kernels::SKIP;
 use crate::open::state_words;
 use crate::protocol::{Claim, first_claim};
 use crate::prover::prove_layer;
@@ -47,8 +48,8 @@ fn evaluate(shape: Shape, states: &[Vec<u64>], claim: &Claim) -> F128 {
     acc
 }
 
-/// The prover's layers end on a claim the committed inputs satisfy.
-fn layers_round_trip(n_instances: usize, depth: usize) {
+/// The prover's layers end on a claim the committed inputs satisfy, the first claim's coordinates `zeros` set to zero.
+fn layers_round_trip(n_instances: usize, depth: usize, zeros: &[usize]) {
     let mut rng = Rng::new(21 + depth as u64);
     let inputs: Vec<[u64; STATE_LANES]> = (0..n_instances)
         .map(|_| std::array::from_fn(|_| rng.next_u64()))
@@ -64,7 +65,10 @@ fn layers_round_trip(n_instances: usize, depth: usize) {
         .collect();
 
     let mut ps = ProverState::from_label(b"keccak-gkr-test");
-    let (r_low, point, r_lane) = (ps.sample_vec(4), ps.sample_vec(shape.y_vars()), ps.sample_vec(5));
+    let (r_low, mut point, r_lane) = (ps.sample_vec(4), ps.sample_vec(shape.y_vars()), ps.sample_vec(5));
+    for &i in zeros {
+        point[i] = F128::ZERO;
+    }
     let mut claim = first_claim(shape, &r_low, point, &r_lane);
     claim.value = evaluate(shape, &outputs, &claim);
     let mut scratch = crate::prover::Scratch::new(shape);
@@ -80,7 +84,15 @@ fn layers_round_trip(n_instances: usize, depth: usize) {
 
 #[test]
 fn layers_reduce_outputs_to_inputs() {
-    layers_round_trip(700, 8);
+    layers_round_trip(700, 8, &[]);
+}
+
+#[test]
+fn layers_reduce_at_zero_coordinates() {
+    for i in SKIP..Shape::new(1500, 2).y_vars() {
+        layers_round_trip(1500, 2, &[i]);
+    }
+    layers_round_trip(1500, 2, &[SKIP, SKIP + 1]);
 }
 
 const LABEL: &[u8] = b"keccak-gkr-test";
