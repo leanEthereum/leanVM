@@ -4,8 +4,9 @@
 # `run/check.sh` links the output, byte for byte the same in every checkout.
 #
 # Usage, from anywhere:
-#   rustc/build.sh            # full asm/*.s, vm/asm/*.s and one SHA256SUMS
-#   rustc/build.sh --check    # rebuilds twice and checks hashes and committed assembly
+#   rustc/build.sh            # writes asm/*.s, and fails if it is not the assembly SHA256SUMS pins
+#   rustc/build.sh --check    # rebuilds in two fresh trees and checks against SHA256SUMS (and asm/, if present)
+#   rustc/build.sh --pin      # writes asm/*.s and SHA256SUMS: after a change that moves the assembly, with the proofs
 #
 # Needs rustup with the toolchain of `rust-toolchain.toml` and the four targets below (`rustup target add`).
 #
@@ -83,9 +84,29 @@ build() {
   ) >"$out/SHA256SUMS"
 }
 
+# matches_pin OUT WHAT: OUT's hashes are SHA256SUMS'.
+matches_pin() {
+  if diff "$here/SHA256SUMS" "$1/SHA256SUMS" >&2; then
+    return 0
+  fi
+  echo "$2: the assembly is not the one SHA256SUMS pins (above: pinned <, built >)." >&2
+  echo "The proofs are about the pinned assembly. After an intentional change, run build.sh --pin" >&2
+  echo "and update the proofs and wrappers together." >&2
+  return 1
+}
+
 case ${1:-} in
-  "")
-    build "$root" "$here"
+  "" | --pin)
+    scratch=$(mktemp -d)
+    trap 'rm -rf "$scratch"' EXIT
+    build "$root" "$scratch"
+    if [ "${1:-}" = --pin ]; then
+      cp "$scratch/SHA256SUMS" "$here/SHA256SUMS"
+    else
+      matches_pin "$scratch" "$root"
+    fi
+    mkdir -p "$here/asm"
+    cp "$scratch"/asm/*.s "$here/asm/"
     cat "$here/SHA256SUMS"
     ;;
   --check)
@@ -99,23 +120,22 @@ case ${1:-} in
         cp -R "$root/$path" "$tree/$path"
       done
       build "$tree" "$tree.artifacts"
-      if diff "$here/SHA256SUMS" "$tree.artifacts/SHA256SUMS"; then
+      if matches_pin "$tree.artifacts" "$tree"; then
         echo "$tree: identical to SHA256SUMS"
       else
-        echo "$tree: DIFFERS from SHA256SUMS" >&2
         status=1
       fi
-      for asm in asm; do
-        if ! diff -r "$here/$asm" "$tree.artifacts/$asm"; then
-          echo "$tree/$asm: DIFFERS from committed assembly" >&2
+      if [ -d "$here/asm" ]; then
+        if ! diff -r "$here/asm" "$tree.artifacts/asm"; then
+          echo "$tree/asm: DIFFERS from committed assembly" >&2
           status=1
         fi
-      done
+      fi
     done
     exit $status
     ;;
   *)
-    echo "usage: $0 [--check]" >&2
+    echo "usage: $0 [--check | --pin]" >&2
     exit 2
     ;;
 esac

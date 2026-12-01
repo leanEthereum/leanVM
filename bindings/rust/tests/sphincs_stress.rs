@@ -65,6 +65,40 @@ fn unaligned_buffers_match_reference() {
 }
 
 #[test]
+fn aliased_input_buffers_match_reference() {
+    let pk_bytes = KEY.public_key().to_bytes();
+    // Valid signature over `msg == pk`, passed with `pk` and `msg` pointing to the exact same address.
+    let self_sig = KEY.sign(&pk_bytes).to_bytes();
+    assert!(proved_sphincs::verify_bytes(
+        &pk_bytes, &pk_bytes, &self_sig
+    ));
+    assert!(reference_verify(&pk_bytes, &pk_bytes, &self_sig));
+
+    let mut bad_self_sig = self_sig;
+    bad_self_sig[0] ^= 0x80;
+    assert!(!proved_sphincs::verify_bytes(
+        &pk_bytes,
+        &pk_bytes,
+        &bad_self_sig
+    ));
+    assert!(!reference_verify(&pk_bytes, &pk_bytes, &bad_self_sig));
+
+    // `pk` and `msg` aliased directly to sub-slices inside `sig`.
+    for (pk_off, msg_off) in [(0usize, 0usize), (16, 48), (4240, 6552)] {
+        let pk_alias: &[u8; PUBLIC_KEY_LEN] = (&self_sig[pk_off..pk_off + PUBLIC_KEY_LEN])
+            .try_into()
+            .unwrap();
+        let msg_alias: &[u8; MESSAGE_LEN] = (&self_sig[msg_off..msg_off + MESSAGE_LEN])
+            .try_into()
+            .unwrap();
+        assert_eq!(
+            proved_sphincs::verify_bytes(pk_alias, msg_alias, &self_sig),
+            reference_verify(pk_alias, msg_alias, &self_sig)
+        );
+    }
+}
+
+#[test]
 fn single_bit_flips_across_all_regions_rejected() {
     let pk_bytes = KEY.public_key().to_bytes();
     let sig_bytes = VALID_SIG.to_bytes();
@@ -198,5 +232,61 @@ proptest! {
         let got = proved_sphincs::verify_bytes(&pk, &msg, &sig);
         let want = reference_verify(&pk, &msg, &sig);
         prop_assert_eq!(got, want);
+    }
+
+    #[test]
+    fn canonical_byte_encoding_roundtrip_identity(
+        pk in any::<[u8; PUBLIC_KEY_LEN]>(),
+        seed in any::<u64>(),
+    ) {
+        let parsed_pk = lean_sphincs::LeanSphincsPublicKey::from_bytes(&pk);
+        prop_assert_eq!(parsed_pk.to_bytes(), pk);
+
+        let mut sig = [0u8; SIGNATURE_LEN];
+        let mut x = seed ^ 0xd1b5_4a32_d192_ed03;
+        for chunk in sig.chunks_mut(8) {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            let bytes = x.to_le_bytes();
+            chunk.copy_from_slice(&bytes[..chunk.len()]);
+        }
+        let parsed_sig = lean_sphincs::LeanSphincsSignature::from_bytes(&sig);
+        prop_assert_eq!(parsed_sig.to_bytes(), sig);
+    }
+}
+
+#[test]
+fn canonical_byte_encoding_extremes_identity() {
+    for fill in [0x00u8, 0xffu8, 0x55u8, 0xaau8] {
+        let pk = [fill; PUBLIC_KEY_LEN];
+        assert_eq!(
+            lean_sphincs::LeanSphincsPublicKey::from_bytes(&pk).to_bytes(),
+            pk
+        );
+
+        let sig = [fill; SIGNATURE_LEN];
+        assert_eq!(
+            lean_sphincs::LeanSphincsSignature::from_bytes(&sig).to_bytes(),
+            sig
+        );
+    }
+
+    // Single-bit flips at every field boundary of a 7740-byte signature round-trip unchanged.
+    let mut sig = [0u8; SIGNATURE_LEN];
+    for boundary in [
+        0usize, 15, 16, 31, 32, 4239, 4240, 4243, 4244, 5267, 5268, 5395, 5396, 6551, 6552, 7739,
+    ] {
+        sig[boundary] ^= 0x80;
+        assert_eq!(
+            lean_sphincs::LeanSphincsSignature::from_bytes(&sig).to_bytes(),
+            sig
+        );
+        sig[boundary] ^= 0x81;
+        assert_eq!(
+            lean_sphincs::LeanSphincsSignature::from_bytes(&sig).to_bytes(),
+            sig
+        );
+        sig[boundary] = 0;
     }
 }

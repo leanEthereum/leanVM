@@ -1,4 +1,11 @@
 //! Build script that verifies, assembles, and localizes the proved leanSPHINCS assembly on Linux.
+//!
+//! Platform notes for Linux `AArch64` consumers:
+//! - `signatures-aarch64.s` does not emit `bti c` landing pads or `GNU_PROPERTY_AARCH64_FEATURE_1_BTI`
+//!   notes. Direct `bl` calls from Rust wrappers work; indirect calls under enforced BTI require care.
+//! - Statically linked `AArch64` executables whose `.text` exceeds 128 MiB may cause the linker to
+//!   insert branch veneers (clobbering `x16`/`x17`). Run `formal/native/run/check-linked-elf.py` on
+//!   final statically linked binaries to verify exact proved bytes and relocations.
 
 use std::env;
 use std::fs;
@@ -29,9 +36,27 @@ fn main() {
     let rustc_dir = manifest_dir.join("../../formal/native/rustc");
     let sha_path = rustc_dir.join("SHA256SUMS");
     let asm_path = rustc_dir.join(asm_rel);
+    let build_sh = rustc_dir.join("build.sh");
+    let toolchain_path = rustc_dir.join("rust-toolchain.toml");
 
     println!("cargo:rerun-if-changed={}", sha_path.display());
     println!("cargo:rerun-if-changed={}", asm_path.display());
+    println!("cargo:rerun-if-changed={}", build_sh.display());
+    println!("cargo:rerun-if-changed={}", toolchain_path.display());
+
+    // Hybrid mode: assemble committed `asm/*.s` when present, or generate it on demand via
+    // `build.sh` when absent. Either way, `verify_sha256` pins the file to `SHA256SUMS`.
+    if !asm_path.exists() {
+        let generated = Command::new("bash").arg(&build_sh).status();
+        assert!(
+            matches!(generated, Ok(status) if status.success()),
+            "{} is absent and {} failed ({generated:?}). Install the rustup toolchain in {} \
+             with targets x86_64-unknown-linux-musl and aarch64-unknown-linux-musl.",
+            asm_path.display(),
+            build_sh.display(),
+            toolchain_path.display(),
+        );
+    }
 
     verify_sha256(&sha_path, asm_rel, &asm_path);
 

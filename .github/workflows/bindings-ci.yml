@@ -14,9 +14,9 @@ on:
       - .cargo/config.toml
       - scripts/tier-rustc
       - scripts/check-tiers
-      - formal/native/rustc/asm/**
-      - formal/native/rustc/SHA256SUMS
+      - formal/native/rustc/**
       - formal/native/run/check-linked-elf.py
+      - .github/actions/proved-assembly/**
       - .github/workflows/bindings-ci.yml
   pull_request:
     paths:
@@ -28,9 +28,9 @@ on:
       - .cargo/config.toml
       - scripts/tier-rustc
       - scripts/check-tiers
-      - formal/native/rustc/asm/**
-      - formal/native/rustc/SHA256SUMS
+      - formal/native/rustc/**
       - formal/native/run/check-linked-elf.py
+      - .github/actions/proved-assembly/**
       - .github/workflows/bindings-ci.yml
   # bindings-release-please.yml dispatches it on the release pull request, which GITHUB_TOKEN made.
   workflow_dispatch:
@@ -73,6 +73,11 @@ jobs:
       - name: Check Cargo.lock is up to date
         run: cargo metadata --locked --format-version 1 > /dev/null
         working-directory: bindings
+
+      - name: Check proved assembly reproducibility
+        uses: ./.github/actions/proved-assembly
+        with:
+          check: "true"
 
       - name: Test Rust bindings
         run: cargo test --release -p lean-pq
