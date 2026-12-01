@@ -790,6 +790,7 @@ name = "lean_circuit"
 version = "0.1.0"
 dependencies = [
  "aggregation",
+ "claims",
  "fiat_shamir_prover",
  "keccak256",
  "lean_da",

@@ -9,6 +9,7 @@ description = "leanCircuit: fixed circuits proved over leanVM's proof system, wi
 workspace = true
 
 [dependencies]
+claims.workspace = true
 verifier.workspace = true
 keccak256.workspace = true
 lean_xmss.workspace = true

@@ -1,5 +1,6 @@
 //! The crate's integration tests, one binary.
 
+mod agg;
 mod clean;
 mod da;
 mod negative;
