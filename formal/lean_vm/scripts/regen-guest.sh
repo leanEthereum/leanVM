@@ -6,6 +6,7 @@
 #   scripts/regen-guest.sh --check         # write nothing, fail if any file is stale
 #   scripts/regen-guest.sh --from STEP     # resume at STEP: export programs core changes vt core-mode memory res deployed whir count tables decoder backend traced pieces cpleval kernel
 #   scripts/regen-guest.sh --jobs N        # the Lean builds' job cap (lake-build.py's --jobs)
+#   scripts/regen-guest.sh --mem GB        # the Lean builds' memory budget (lake-build.py's --mem)
 #   scripts/regen-guest.sh --lean-done F   # touch F once no Lean build of this run is left (check-all.sh's `early`)
 #   scripts/regen-guest.sh --early 'T ...' # build the early part of targets T too (`tools/early.py`, with `pre2`)
 #
@@ -32,10 +33,11 @@ while [ $# -gt 0 ]; do
   case $1 in
     --check) check=(--check) ;;
     --from) from=$2; shift ;;
-    --jobs) jobs=(--jobs "$2"); shift ;;
+    --jobs) jobs+=(--jobs "$2"); shift ;;
+    --mem) jobs+=(--mem "$2"); shift ;;
     --lean-done) lean_done=$2; shift ;;
     --early) read -ra early_of <<< "$2"; shift ;;
-    *) echo "usage: scripts/regen-guest.sh [--check] [--from STEP] [--jobs N] [--lean-done FILE] [--early TARGETS]" >&2; exit 2 ;;
+    *) echo "usage: scripts/regen-guest.sh [--check] [--from STEP] [--jobs N] [--mem GB] [--lean-done FILE] [--early TARGETS]" >&2; exit 2 ;;
   esac
   shift
 done
