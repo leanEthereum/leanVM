@@ -1,6 +1,6 @@
 module
 
-public import X86.Cfg.PoolRelWkEnd2
+public import X86.Cfg.PoolRelEndKit
 
 /-!
 # A task's end, generic in the thread
@@ -308,9 +308,10 @@ theorem apartW (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {ps' : PS} {a' : 
     · exact (h.wOut p hp).2 (T.ctx.sub _ _ p T.se T.en ho)
     · have hx := T.frx h1 h2
       have hm : (x.1.1.mem.get? p).isSome := by
-        rcases hp with (hp | hp) | ⟨d', hd', hp⟩
+        rcases hp with (hp | hp | hp) | ⟨d', hd', hp⟩
         · exact T.ownM (h.ghost.disp p (.inl (hp.mono (Nat.le_add_right _ _))))
         · exact T.ownM (h.ghost.disp p (.inr (.inl hp)))
+        · exact T.ownM (h.ghost.disp p (.inr (.inr hp)))
         · exact T.ownM (h.ghost.wk d' hd' p hp)
       rw [hx] at hm; cases hm
 

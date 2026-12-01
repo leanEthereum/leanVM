@@ -1,6 +1,6 @@
 module
 
-public import X86.Cfg.PoolRelTEnd
+public import X86.Cfg.PoolRelWkEnd2
 
 /-!
 # The dispatcher's task end: the relation after it
@@ -128,7 +128,7 @@ theorem dEnd_base {c : Ctx} {x : DState} {ps : PS} {a : Aux} {s e : Nat} {t : Th
   · show t'.cpu.df = false
     rw [ht', hc'd, hdf, hm1d]; exact hB.df
   · have hfs0 : t.cpu.regs.fsBase = c.m0.regs.fsBase := hB.fs
-    have hIT : dW c (inTaskOf c.m0.regs.fsBase.toBitVec) := .inr rfl
+    have hIT : dW c (inTaskOf c.m0.regs.fsBase.toBitVec) := .inr (.inl rfl)
     have hITo : x.1.2.own (inTaskOf c.m0.regs.fsBase.toBitVec) = .thread c.i0 := h.ghost.disp _ (.inr (.inl rfl))
     have hITm := T.ownM hITo
     have hITp : ¬ privOf c.F c.m0 t.cpu (inTaskOf c.m0.regs.fsBase.toBitVec) := fun hp ↦ by

@@ -48,6 +48,8 @@ structure EnvOk (e : Env) (O : Oracle) : Prop where
   itIn : ∀ fs, InRange (fs - BitVec.ofNat 64 e.img.length) e.img.length (inTaskOf fs)
   /-- `POOL` is 8-aligned. -/
   poolAl : (Labels.label poolL).toBitVec.toNat % 8 = 0
+  /-- `errno` lies in the TLS block (`ConcEnv`: errno in the TLS image's block). -/
+  errIn : ∀ fs p, e.errno fs p → InRange (fs - BitVec.ofNat 64 e.img.length) e.img.length p
 
 /-- **A dispatch's context.** Where each is discharged: `fn` from the placement (the task is the program's code,
 outside the pool's); `nT`, `T32` from the bridge's input-length bound and `NUM_THREADS`; `D` from the caller's stack
@@ -56,7 +58,10 @@ bound,
 `winApart` from `DispatchKit.Pre` (`sub`, `apart`, the footprint read by the caller at the entry); `poolApart` from
 `DispatchPre.apart` (the pool's words are `usesFn`'s) and the idle pool's words (data memory); `fam` from
 `PoolFamOk`; `disj`, `nro` from `TileDisjoint`; `dstk` from `DispatchPre.stack`; `winIT`, `errOut` from
-`DispatchPre.apart` (`IN_TASK` and `errno` are `usesFn`'s); `dal` from the caller's ABI (not yet in `DispatchPre`). -/
+`DispatchPre.apart` (`IN_TASK` and `errno` are `usesFn`'s); `dal` from `DispatchPre.align`; `errMapped` from
+`PreMT`'s errno (data memory at the entry: `ConcEnv`/`ErrnoApart`, kept up to the dispatch by the single-thread run);
+`ostkW` from the oracle's `stack` (`AllocModel.stack`) against `pthread_attr_setstacksize`'s 2 MiB, `ostkD` from the
+caller's stack bound `D` (chosen at the dispatch's call site, as `D`'s other conditions). -/
 structure CtxOk (c : Ctx) : Prop where
   fn : ∀ pc, poolPc c.toEnv pc → pc ≠ c.F.fn
   nT : c.F.n + 4096 * c.T < 2 ^ 64
@@ -75,6 +80,9 @@ structure CtxOk (c : Ctx) : Prop where
   dal : (rspOf c.m0).toNat % 16 = 8
   winIT : ¬ InRange (stackWin c.D c.m0) (c.D + 8) (inTaskOf c.m0.regs.fsBase.toBitVec)
   errOut : ∀ p, c.errno c.m0.regs.fsBase.toBitVec p → ¬ c.F.out 0 c.F.n c.m0 p
+  errMapped : ∀ p, c.errno c.m0.regs.fsBase.toBitVec p → (c.m0.dmem.get? p).isSome
+  ostkW : c.ostack + 88 ≤ c.stk
+  ostkD : c.ostack + 152 ≤ c.D
 
 /-! ## The pool's bytes -/
 
@@ -185,11 +193,12 @@ theorem local_writes {c : Ctx} (hc : CtxOk c) {σ0 : CState} {t0 : Thread} (hm0 
   rw [← hm0] at hap
   have hU : ∀ p, usesFn c.toEnv σ0 p → poolU (poolM c.toEnv) c.F c.D σ0 t0 p ∧ ¬ c.F.out 0 c.F.n c.m0 p :=
     fun p hp ↦ ⟨⟨.inl hp, fun hr ↦ hap p (.inl (hm0 ▸ hr)) hp⟩, fun ho ↦ hap p (.inr (.inl ho)) hp⟩
-  rintro p ((hw | hit) | ⟨d, hd, hw⟩)
+  rintro p ((hw | hit | her) | ⟨d, hd, hw⟩)
   · refine ⟨⟨.inr (.inl (hm0 ▸ hw)), fun hr ↦ ?_⟩, fun ho ↦ hc.winApart p ?_ (.inr ho)⟩
     · exact hc.winApart p (hw.mono (Nat.le_add_right _ _)) (.inl (hm0 ▸ hr))
     · exact hw.mono (Nat.le_add_right _ _)
   · exact hU p (.inr (.inl ⟨t0, hpre.thread, .inl (by rw [hit, hm0]; rfl)⟩))
+  · exact hU p (.inr (.inl ⟨t0, hpre.thread, .inr (by rw [hm0] at her; exact her)⟩))
   · rcases h.newW d hd with h0 | hn
     · exact hU p (usesFn_of_idle hI0 h0 hw)
     · have hn' := hn p hw

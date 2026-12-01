@@ -109,8 +109,8 @@ def dstate (σ : CState) (t : Thread) : MachineData := { t.cpu with dmem := σ.m
 variable [Host]
 
 /-- **At `dispatch`'s entry**: thread `i`, running, at `dispatch` with the family's arguments, the dispatcher's
-precondition, the pool's invariant, `D` bytes of stack, DF clear, and the family's footprint and the stack apart from
-the pool's bytes. -/
+precondition, the pool's invariant, `D` bytes of stack, RSP 8 modulo 16 (the call's ABI), DF clear, and the family's
+footprint and the stack apart from the pool's bytes. -/
 structure DispatchPre (P : PoolModel) (F : TaskFamily) (D : Nat) (σ : CState) (i : Nat) (t : Thread) : Prop where
   thread : σ.threads i = some t
   run : t.status = .run
@@ -121,6 +121,7 @@ structure DispatchPre (P : PoolModel) (F : TaskFamily) (D : Nat) (σ : CState) (
   dpre : F.dpre (dstate σ t)
   inv : P.Inv σ
   stack : StackOk (dstate σ t) D
+  align : (rspOf (dstate σ t)).toNat % 16 = 8
   df : t.cpu.df = false
   apart : ∀ p, F.ro (dstate σ t) p ∨ F.out 0 F.n (dstate σ t) p ∨ InRange (stackWin D (dstate σ t)) (D + 8) p →
     ¬ P.uses σ p
