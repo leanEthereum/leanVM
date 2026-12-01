@@ -107,6 +107,31 @@ noncomputable def gwArgB (H : HCert) (fn : Fn) (args : List V) (c m : CCell) : B
   | [(pp, 1)] => (args[pp]?).any fun a ↦ gwArgN fn a c.off m
   | _ => false
 
+/-- **The callees of a block** pass `q` (`Stmt.blockCallees`), by the recursor over its call sites. -/
+theorem sitesB_callees (q : FnId → Bool) (ss : List Stmt) :
+    Res.sitesB (fun g _ _ ↦ q g) ss = (Stmt.blockCallees ss).all q :=
+  Stmt.rec_1 (motive_1 := fun s ↦ Res.sitesS (fun g _ _ ↦ q g) s = (Stmt.callees s).all q)
+    (motive_2 := fun ss ↦ Res.sitesB (fun g _ _ ↦ q g) ss = (Stmt.blockCallees ss).all q)
+    (motive_3 := fun as ↦ Res.sitesA (fun g _ _ ↦ q g) as = (Stmt.armsCallees as).all q)
+    (fun _ ↦ by simp [Res.sitesS, Stmt.callees])
+    (fun _ z n hz hn ↦ by
+      show (Res.sitesB _ z && Res.sitesB _ n) = _
+      rw [hz, hn]; simp [Stmt.callees, List.all_append])
+    (fun _ arms ha ↦ by show Res.sitesA _ arms = _; rw [ha]; simp [Stmt.callees])
+    (fun _ _ _ ↦ by simp [Res.sitesS, Stmt.callees])
+    (fun _ _ _ ↦ by simp [Res.sitesS, Stmt.callees])
+    (fun _ _ _ _ ↦ by simp [Res.sitesS, Stmt.callees])
+    (fun _ ↦ by simp [Res.sitesS, Stmt.callees])
+    (by simp [Res.sitesB, Stmt.blockCallees])
+    (fun s ss hs hss ↦ by
+      show (Res.sitesS _ s && Res.sitesB _ ss) = _
+      rw [hs, hss]; simp [Stmt.blockCallees, List.all_append])
+    (by simp [Res.sitesA, Stmt.armsCallees])
+    (fun a as ha has ↦ by
+      show (Res.sitesB _ a && Res.sitesA _ as) = _
+      rw [ha, has]; simp [Stmt.armsCallees, List.all_append])
+    ss
+
 /-- **Each call site's ghost monomials**, `H` the function's certificate and `cs` its view of its callees' signatures
 (`HeapModed.sigL`): a call of `f` itself is a loop's tail call passing its ghost values, `f` naming no own parameter
 word; a callee of caller cells (`ghostDs`) gets the parameter `d - 2` for each cell `d`; a callee of own parameter words
@@ -114,7 +139,7 @@ word; a callee of caller cells (`ghostDs`) gets the parameter `d - 2` for each c
 noncomputable def linkB (H : HCert) (cs : List (FnId × HSig)) (f : FnId) (fn : Fn) : Bool :=
   Res.sitesB (fun g args _ ↦
     bif g == f then decide (gargsOf H.gargs g args = (List.range H.sig.ghosts).map fun j ↦ ⟨[(GB + j, 1)], 0⟩) &&
-      fn.loop && H.sig.gw.isEmpty && !(Stmt.blockCallees (loopBody fn)).contains f
+      fn.loop && H.sig.gw.isEmpty && Res.sitesB (fun g _ _ ↦ !(g == f)) (loopBody fn)
     else bif (HeapModed.sigL cs g).gw.isEmpty then
       decide (gargsOf H.gargs g args = (ghostDs g).map fun d ↦ ⟨[(d - 2, 1)], 0⟩) &&
         (ghostDs g).all fun d ↦ Nat.ble 2 d && Nat.blt (d - 2) fn.params.length && Nat.blt (d - 2) GB
