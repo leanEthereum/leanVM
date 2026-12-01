@@ -2,7 +2,7 @@
   Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm
 
   **`drop_glue::<Vec<Vec<Form>>>` is total** (`DropSpecT`, `DropGlueVecVecFormDefs.lean`) over any program holding
-  its template, from `HoleList::deallocate`'s contract (`DeallocSpecT`) as a hypothesis.
+  its template, from `HoleList::deallocate`'s contract (`DeallocSpecTC`) as a hypothesis.
 
   The proof: the prologue (labels 0 to 23) into the outer loop (`outer_loop`, `Outer.lean`) or, for an empty vector,
   straight to the outer buffer's free (label 93, `hfin`); then the epilogue (label 107, `hepi`), whose return gives
@@ -24,7 +24,7 @@ import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm.Outer
 namespace Rv64mc.ProofF.Drop.VecVecForm
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.ProofF.Alloc.Hyps
+open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate
 open Rv64mc.GenF.Core.Ptr.DropGlueVecVecForm (Link tmpl)
 
 /-- A load or store of a word in the drop's frame, below the stack top: in a window. -/
@@ -156,7 +156,7 @@ set_option rv_sym.heap true in
 /-- **`drop_glue::<Vec<Vec<Form>>>` is total**, over any program holding its template, on the image's allocator,
 from `deallocate`'s contract with `needD` bytes of stack. -/
 theorem total (hae : env.alloc = AllocEnv.image) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
-    (hA : L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo = 0xa0002008#64) (hD : DeallocSpecT env p L.deallocate.idx needD) :
+    (hA : L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo = 0xa0002008#64) (hD : DeallocSpecTC env p L.deallocate.idx needD) :
     DropSpecT env p i (128 + needD) := by
   intro live own τ Q ret top rest regs m hpre hstop hk
   obtain ⟨⟨⟨hra, hsp⟩, hstk, hst, ⟨hP, hH⟩, hal⟩, hW⟩ := hpre

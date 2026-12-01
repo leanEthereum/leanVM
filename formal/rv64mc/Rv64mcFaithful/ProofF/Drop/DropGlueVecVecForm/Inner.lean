@@ -23,7 +23,7 @@ import Rv64mc.GenF.Tmpl.Core.Ptr.DropGlueVecVecForm
 namespace Rv64mc.ProofF.Drop.VecVecForm
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.ProofF.Alloc.Hyps
+open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate
 open Rv64mc.GenF.Core.Ptr.DropGlueVecVecForm (Link tmpl)
 
 /-- The drop's fixed facts: the template, its links, `deallocate`'s contract, the image's allocator, the stack. -/
@@ -31,7 +31,7 @@ structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (needD :
     (m0 : MachineState) : Prop where
   hp : p[i]? = some (tmpl L)
   hL : L.WF p
-  hD : DeallocSpecT env p L.deallocate.idx needD
+  hD : DeallocSpecTC env p L.deallocate.idx needD
   hae : env.alloc = AllocEnv.image
   room : env.stackLimit.toNat + 128 + needD ≤ top.toNat
   al : top.toNat % 16 = 0

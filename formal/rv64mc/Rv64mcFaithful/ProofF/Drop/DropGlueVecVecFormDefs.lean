@@ -28,7 +28,7 @@
   * `formOk`, `formsOk`, `vvOk`, `HdrAt`, `DropPre`, `DropPost`, `DropSpecT`
 -/
 
-import Rv64mcFaithful.ProofF.Alloc.Hyps
+import Rv64mcFaithful.ProofF.Alloc.DeallocateDefs
 
 namespace Rv64mc.ProofF.Drop.VecVecForm
 

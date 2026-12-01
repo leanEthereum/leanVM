@@ -24,7 +24,7 @@ import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm.Free
 namespace Rv64mc.ProofF.Drop.VecVecForm
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.ProofF.Alloc.Hyps
+open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate
 
 /-- The contract's write set, from the entry's stack top `top`. -/
 def Wr (env : EnvH) (top : Word) (live own : List Hole) : Word → Prop :=
@@ -116,15 +116,15 @@ theorem freePre_intro {h : LHeap} {lv : List Hole} {b : Hole} {regs : Reg → Wo
     FreePre env h lv b regs m := by
   unfold FreePre; exact ⟨hat, hb, h10, h11, h12, h13⟩
 
-/-- **`deallocate` at a free of a block in use never stops** (`ghost_dealloc_raw`): `DeallocSpecT` with
+/-- **`deallocate` at a free of a block in use never stops** (`ghost_dealloc_raw`): `DeallocSpecTC` with
 `FreePre`. -/
 theorem free_contract {p : Lprog (Op Reg) Reg} {f needD : Nat} (hae : env.alloc = AllocEnv.image)
-    (hD : DeallocSpecT env p f needD) (h : LHeap) (lv : List Hole) (b : Hole) :
+    (hD : DeallocSpecTC env p f needD) (h : LHeap) (lv : List Hole) (b : Hole) :
     HoldsTH env p f needD (FreePre env h lv b) (DeallocPost h.list) (DeallocW env h.list) := by
   refine HoldsTH.of_forall (X := Unit) (fun _ => hD h.list) fun _ regs m _ hP => ?_
   unfold FreePre at hP
   obtain ⟨hat, hb, h10, h11, h12, h13⟩ := hP
-  refine ⟨(), deallocPre_of_allocAt hae hat hb (by rw [h10, hae]; rfl) h11 h13 (by rw [h12]; decide),
+  refine ⟨(), deallocPreC_of_allocAt hae hat hb (by rw [h10, hae]; rfl) h11 h13 (by rw [h12]; decide),
     fun _ _ h => h, fun _ h => h, fun r' m' hs => ?_⟩
   obtain ⟨_, hd, -⟩ := ghost_dealloc_raw (τ := 0) (own := [b]) (s₀ := (regs .x13).toNat) hat.1
     (List.mem_singleton_self b) (fun c hc => (List.mem_singleton.1 hc) ▸ hb) h13

@@ -15,12 +15,12 @@ import Rv64mc.GenF.Link.Core
 
 namespace Rv64mc.ProofF.Drop.VecVecForm
 
-open MachineChecked.RiscV.Lift Rv64mc.ProofF.Alloc.Hyps
+open MachineChecked.RiscV.Lift Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate
 
 /-- **`drop_glue::<Vec<Vec<Form>>>` of the faithful image is total**, on the image's allocator, from
 `deallocate`'s contract at the image. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {needD : Nat}
-    (hD : DeallocSpecT env (liftProg GenF.fns) GenF.Idx.LinkedListAllocator.Hole.HoleList.Deallocate needD) :
+    (hD : DeallocSpecTC env (liftProg GenF.fns) GenF.Idx.LinkedListAllocator.Hole.HoleList.Deallocate needD) :
     DropSpecT env (liftProg GenF.fns) GenF.Idx.Core.Ptr.DropGlueVecVecForm (128 + needD) :=
   total hae GenF.Core.Ptr.DropGlueVecVecForm.tmpl_eq GenF.Core.Ptr.DropGlueVecVecForm.wf
     (GenF.Core.Ptr.DropGlueVecVecForm.wf.d_ALLOCATOR.trans rfl) hD

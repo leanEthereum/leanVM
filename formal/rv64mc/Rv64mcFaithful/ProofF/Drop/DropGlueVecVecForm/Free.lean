@@ -2,9 +2,9 @@
   Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm.Free
 
   **A drop site's free**, on the image's allocator (`env.alloc = AllocEnv.image`): the call
-  `deallocate(ALLOCATOR + 8, ptr, 8, size)` of a block `b` in use, through `DeallocSpecT`, then the inlined
+  `deallocate(ALLOCATOR + 8, ptr, 8, size)` of a block `b` in use, through `DeallocSpecTC`, then the inlined
   `used -= a1`. From the ghost allocator `h` in memory with the blocks `lv` in use, the call's precondition holds
-  (`deallocPre_of_allocAt`), and after the call and the store the allocator is in memory with `lv.erase b` in use
+  (`deallocPreC_of_allocAt`), and after the call and the store the allocator is in memory with `lv.erase b` in use
   (`free_step`): `deallocate`'s `none` (its panics) is ruled out by `b ∈ lv`. Every word the two change is on the
   stack below the call, in the allocator's static, or in the heap outside every block still in use.
 
