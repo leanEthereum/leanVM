@@ -432,7 +432,7 @@ theorem getD_onesList (n x : ℕ) (hx : x < 2 ^ n) : (onesList n).getD x 0 = ofK
 theorem prod_framework_push (β : E) (w : List E) (hw : w.length = 16) :
     (stateTab β w (Iop.gpow 0)).prod * (memTab prog s q β w (onesList s.logMem)).prod *
         (bcTab prog β w (onesList prog.logSize)).prod =
-      (((inst prog s).boundaryTuples q .push).map (fpV β w)).prod := by
+      (((inst prog s).toOracle.boundaryTuples q .push).map (fpV β w)).prod := by
   rw [boundaryTuples_push s q, stateTab_push β w hw]
   simp only [List.map_append, List.prod_append, List.map_cons, List.map_nil, List.prod_cons,
     List.prod_nil, List.map_map]
@@ -447,7 +447,7 @@ theorem prod_framework_pull (β : E) (w : List E) (hw : w.length = 16) :
     (stateTab β w (Iop.gpow (2 ^ prog.logSize - 1))).prod *
         (memTab prog s q β w (colList prog s q (memCol 2))).prod *
         (bcTab prog β w (colList prog s q bfcntCol)).prod =
-      (((inst prog s).boundaryTuples q .pull).map (fpV β w)).prod := by
+      (((inst prog s).toOracle.boundaryTuples q .pull).map (fpV β w)).prod := by
   rw [boundaryTuples_pull s q, stateTab_pull prog β w hw]
   simp only [List.map_append, List.prod_append, List.map_cons, List.map_nil, List.prod_cons,
     List.prod_nil, List.map_map]

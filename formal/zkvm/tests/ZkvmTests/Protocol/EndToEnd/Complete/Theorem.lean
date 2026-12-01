@@ -53,14 +53,14 @@ example : ∀ (prog : LeanIsaProgram) {s : Sizes}, s.Admissible prog → ∀ {ρ
 
 example : ∀ {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput} {q : Column (leanIsaμ
     prog s)},
-    M3Holds (inst prog s) input q → ∀ (cs : Commits),
+    (inst prog s).toOracle.Holds input q → ∀ (cs : Commits),
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ TrueClaims prog s q b ∧ b.length = 2) (hPub prog s q)
       (Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input)) cs :=
   follows_publicInputPhase
 
 example : ∀ {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput} {ρ : ℕ}
     {q : Column (leanIsaμ prog s)}, s.Admissible prog → validRate ρ →
-    M3Holds (inst prog s) input q → ∀ (P : Phases), P.Honest prog s q →
+    (inst prog s).toOracle.Holds input q → ∀ (P : Phases), P.Honest prog s q →
     ∀ (chal : List Ev → E),
       runI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
           (honestStrategy prog s ρ q P) chal = some true ∧
@@ -271,14 +271,14 @@ attribute [local irreducible] Follows
 
 example : ∀ {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput} {q : Column (leanIsaμ
     prog s)},
-    busDepth prog s < 64 → M3Honest (inst prog s) input q → ∀ (cs : Commits),
+    busDepth prog s < 64 → (inst prog s).toOracle.Honest input q → ∀ (cs : Commits),
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ BusGood prog s q b) (hBus prog s q)
       (verifyBusBalance computedBytecodeValue (verifierLayout prog s)) cs :=
   follows_verifyBusBalance
 
 example : ∀ {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ prog s)} {input :
     PublicInput},
-    M3Holds (inst prog s) input q → ∀ (bus : BusResult), BusGood prog s q bus → ∀ (cs : Commits),
+    (inst prog s).toOracle.Holds input q → ∀ (bus : BusResult), BusGood prog s q bus → ∀ (cs : Commits),
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ TrueClaims prog s q b ∧
         ∃ tc, b = bus.claims ++ tc ∧ tc.length = 153 ∧ ∃ z : Vector E (s.τ 5),
           tc.filter (fun c ↦ c.column ∈ keccakOutputColumns) = honestLanes prog s q z)
@@ -287,7 +287,7 @@ example : ∀ {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ prog s)
 
 example : ∀ (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) {input :
     PublicInput},
-    M3Holds (inst prog s) input q → ∀ {claims : List ColumnClaim}, TrueClaims prog s q claims →
+    (inst prog s).toOracle.Holds input q → ∀ {claims : List ColumnClaim}, TrueClaims prog s q claims →
     ∀ (z : Vector E (s.τ 5)), lanesOf claims = honestLanes prog s q z → ∀ (cs : Commits),
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧
         (∀ c ∈ b.1, TrueClaim prog s q c ∧ c.column ∉ keccakOutputColumns) ∧

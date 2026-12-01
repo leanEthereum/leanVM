@@ -236,12 +236,12 @@ abbrev μs (prog : LeanIsaProgram) (s : Sizes) : ℕ := (verifierLayout prog s).
 /-- **The valid stacks**: those satisfying the leanISA relation at sizes `s`. -/
 abbrev validOf (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes)
     (q : Column (μs prog s)) : Prop :=
-  M3Holds (leanIsaInstance prog s) input (toI prog s q)
+  (leanIsaInstance prog s).toOracle.Holds input (toI prog s q)
 
 /-- **The bad stacks**: those not satisfying the leanISA relation. -/
 def badOf (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes) (q : Column (μs prog s)) :
     Prop :=
-  ¬ M3Holds (leanIsaInstance prog s) input (toI prog s q)
+  ¬ (leanIsaInstance prog s).toOracle.Holds input (toI prog s q)
 
 /-- **leanVM's polynomial IOP, as a reduction**: the front phases (`frontProg`) and ring
 switching, returning the ring claim and the column claims on the stack. -/

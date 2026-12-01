@@ -15,7 +15,7 @@ public import Pcs.Statement.Scheme
 /-!
 # The extracted stack has an execution
 
-`execution_of_extracted`: a stack `q` satisfying `M3Holds` of the
+`execution_of_extracted`: a stack `q` satisfying `Holds` of the
 leanISA instance at admissible sizes, for well-formed bytecode, carries a witness
 (`witnessOf`, the adaptor's read-back) that represents a valid execution of the program on the
 input. It composes `satisfiedBy_witnessOf` (the adaptor's soundness) with `constraintSoundness`
@@ -33,7 +33,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.L
 stack satisfying the leanISA instance's relation reads back to a witness that represents a valid
 execution of the program on the input, within leanVM's limits. -/
 theorem execution_of_extracted {prog : LeanIsaProgram} {input : PublicInput}
-    {s : Sizes} {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog) (h : M3Holds (leanIsaInstance prog s) input q) :
+    {s : Sizes} {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog) (h : (leanIsaInstance prog s).toOracle.Holds input q) :
     ∃ t, AssignmentRepresents (witnessOf prog s q) t ∧ ValidExecution prog input t ∧ WithinLimits t :=
   constraintSoundness (satisfiedBy_witnessOf prog s q hs h)
 

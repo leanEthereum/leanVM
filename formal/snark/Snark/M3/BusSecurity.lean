@@ -14,7 +14,7 @@ public import Snark.Bridges.ToArkLib.GrandProductSecurity
 # Knowledge soundness of the bus phase
 
 The soundness of the bus phase's parts besides the grand-product argument (whose parts are in `Snark.Bridges.ToArkLib.GrandProductSecurity`), from `Seam.commit` to `Seam.bus`, between the same intermediate relations as the honest prover's (`Bus.challenge_honest`, `Bus.roots_honest`, `Bus.values_honest`). The stack is the
-oracle and every witness is trivial, so it is round-by-round soundness: a stack outside `M3Holds`
+oracle and every witness is trivial, so it is round-by-round soundness: a stack outside `Holds`
 reaches `Seam.bus` only through a bad challenge. The verifier program's doom reads them
 (`EndToEnd.Front.BusPhase`):
 

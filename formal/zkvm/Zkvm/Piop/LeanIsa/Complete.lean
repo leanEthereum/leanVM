@@ -19,7 +19,7 @@ public import Pcs.Statement.Scheme
 
 `m3Holds_stackOf`: a witness `w` satisfying `SatisfiedBy prog input w` stacks, at the sizes it
 carries (`Sizes.ofWitness`, which `sizes_of_satisfiedBy` shows it has), into a column satisfying
-`M3Holds` of the leanISA instance; `m3Honest_stackOf` adds that every padding row of the stack
+`Holds` of the leanISA instance; `m3Honest_stackOf` adds that every padding row of the stack
 holds its table's public padding row (`paddingHonest_stackOf`), the relation the protocol's
 completeness starts from. `witnessOf_stackOf`: reading a witness back off that stack
 gives `w`'s opcode tables within their widths, its two blocks, its public input and its image.
@@ -226,7 +226,7 @@ private theorem cells_stackOf {input : PublicInput} (h : SatisfiedBy prog input 
     (hp : 0 < (imageOf w.data).1) (j : Fin 6) (x : Fin ((witnessSizes w hp).rows j))
     (i : Fin (opcodeComponent j).width) :
     cellOf (opTable w j) x i =
-      (leanIsaInstance prog (witnessSizes w hp)).row
+      (leanIsaInstance prog (witnessSizes w hp)).toOracle.row
         (stackOf prog (witnessSizes w hp) w) (opIdx j)
           (Fin.castLE ((witnessSizes w hp).rows_le j) x) i := by
   have hs : Sizes.ofWitness w = some (witnessSizes w hp) := by
@@ -369,7 +369,7 @@ private theorem image_words {input : PublicInput} (h : SatisfiedBy prog input w)
 columns' first two cells are the public words' limbs. -/
 private theorem publicLinesHold_stackOf {input : PublicInput} (h : SatisfiedBy prog input w)
     (hs : Sizes.ofWitness w = some s) :
-    (leanIsaInstance prog s).PublicLinesHold input (stackOf prog s w) := by
+    (leanIsaInstance prog s).toOracle.PublicLinesHold input (stackOf prog s w) := by
   obtain ⟨hp, rfl⟩ := eq_of_ofWitness hs
   have h0 : 0 < 2 ^ (imageOf w.data).1 := Nat.two_pow_pos _
   have h1 : 1 < 2 ^ (imageOf w.data).1 := Nat.one_lt_two_pow hp.ne'
@@ -419,7 +419,7 @@ theorem padRow_outCol (l : Fin 25) :
 padding row holds its table's public padding row: the committed cells and the input lanes are
 zero past the table's rows, and the output lanes are then Keccak-f[1600] of the zero state. -/
 theorem paddingHonest_stackOf (hs : Sizes.ofWitness w = some s) :
-    (leanIsaInstance prog s).PaddingHonest (stackOf prog s w) := by
+    (leanIsaInstance prog s).toOracle.PaddingHonest (stackOf prog s w) := by
   obtain ⟨hp, rfl⟩ := eq_of_ofWitness hs
   rintro ⟨j, hj⟩ x hx
   funext i
@@ -526,7 +526,7 @@ stacks, at the sizes it carries, into a column satisfying the leanISA instance's
 executed rows are the witness's, the padding rows its tables' padding rows. -/
 theorem m3Holds_stackOf {input : PublicInput} (h : SatisfiedBy prog input w)
     (hs : Sizes.ofWitness w = some s) :
-    M3Holds (leanIsaInstance prog s) input (stackOf prog s w) := by
+    (leanIsaInstance prog s).toOracle.Holds input (stackOf prog s w) := by
   have hA := agrees_stackOf h hs
   have hP := paddingHonest_stackOf hs
   refine ⟨?_, (balanced_iff_pairs hA).mpr fun k ↦ ?_, (countsNonzero_iff hA).mp h.counts_nonzero,
@@ -536,7 +536,7 @@ theorem m3Holds_stackOf {input : PublicInput} (h : SatisfiedBy prog input w)
     · exact absurd hC List.not_mem_nil
     · exact absurd hC List.not_mem_nil
     · exact absurd hC List.not_mem_nil
-    · have h9 : (leanIsaInstance prog s).ntab = 9 := rfl
+    · have h9 : (leanIsaInstance prog s).toOracle.ntab = 9 := rfl
       by_cases hx : x.val < s.rows ⟨j, by omega⟩
       · have hmem : opTable w ⟨j, by omega⟩ ∈ w.tables := mem_tables_iff.mpr ⟨⟨j, by omega⟩, rfl⟩
         exact (opcode_constraints_iff hA ⟨j, by omega⟩).mp (h.constraints _ hmem) ⟨x.val, hx⟩ C hC
@@ -555,7 +555,7 @@ whose padding rows hold the public padding row, the relation the protocol's comp
 from. -/
 theorem m3Honest_stackOf {input : PublicInput} (h : SatisfiedBy prog input w)
     (hs : Sizes.ofWitness w = some s) :
-    M3Honest (leanIsaInstance prog s) input (stackOf prog s w) :=
+    (leanIsaInstance prog s).toOracle.Honest input (stackOf prog s w) :=
   ⟨m3Holds_stackOf h hs, paddingHonest_stackOf hs⟩
 
 /-- **The witness read back.** Reading a witness back off the stack of a witness satisfying the

@@ -455,7 +455,7 @@ structure Agrees (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Prop where
   /-- Its cells within its width are the stack's executed row. -/
   cells : ∀ (j : Fin 6) (x : Fin (s.rows j)) (i : Fin (opcodeComponent j).width),
     cellOf (opTable w j) x i =
-      (leanIsaInstance prog s).row q (opIdx j) (Fin.castLE (s.rows_le j) x) i
+      (leanIsaInstance prog s).toOracle.row q (opIdx j) (Fin.castLE (s.rows_le j) x) i
   /-- The memory block's rows are the stack's. -/
   memRows : memBlockRows w = memBlockRowsOf prog s q
   /-- The bytecode block's rows are the stack's. -/
@@ -470,12 +470,12 @@ theorem tuplesOn_opTable {w : EnsembleWitness (leanIsaEnsemble prog κ)} (h : Ag
     tuplesOn (opTable w j).interactions side =
       (List.finRange (s.rows j)).flatMap fun x ↦
         ((opcodeTable j).flushes.filter fun f ↦ decide (sideOf f.1 = side)).map fun f ↦
-          f.2.map (·.eval ((leanIsaInstance prog s).row q (opIdx j) (Fin.castLE (s.rows_le j) x))) := by
+          f.2.map (·.eval ((leanIsaInstance prog s).toOracle.row q (opIdx j) (Fin.castLE (s.rows_le j) x))) := by
   rw [Air.Flat.Table.interactions, tuplesOn_flatMap, flatMap_eq_finRange _ (h.length j)]
   refine List.flatMap_congr fun x _ ↦ ?_
   rw [Air.Flat.Table.environment, opTable_component]
   refine (tuplesOn_truncate (opcodeComponent j) (opcode_withinWidth j) _
-    ((leanIsaInstance prog s).row q (opIdx j) (Fin.castLE (s.rows_le j) x)) (fun i ↦ ?_) _
+    ((leanIsaInstance prog s).toOracle.row q (opIdx j) (Fin.castLE (s.rows_le j) x)) (fun i ↦ ?_) _
       side).trans
     (tuplesOn_opcode_row j _ _ side)
   rw [← h.cells j x i, cellOf, List.getElem?_eq_getElem]
@@ -484,8 +484,8 @@ theorem tuplesOn_opTable {w : EnsembleWitness (leanIsaEnsemble prog κ)} (h : Ag
 /-! ## The boundary blocks -/
 
 /-- A boundary block's coordinates, the separator first, are the tuple of the rest. -/
-private theorem coords_coordCell (I : M3Instance) {κ : ℕ} (σ : K) (rest : List (Coord I.toShape κ))
-    (q : Column I.μ) (x : Fin (2 ^ κ)) :
+private theorem coords_coordCell (I : M3.Generic.OracleInstance) {κ : ℕ} (σ : K)
+    (rest : List (Coord I.toShape κ)) (q : I.O) (x : Fin (2 ^ κ)) :
     (coords (.const σ :: rest)).map (fun co ↦ I.coordCell q co x) =
       tupleOf σ (rest.map fun co ↦ I.coordCell q co x).toArray := by
   apply Vector.ext
@@ -513,7 +513,7 @@ abbrev entryList (i : Fin (2 ^ prog.logSize)) : List K :=
 
 /-- The push side's boundary tuples: the initial state, the memory seed, the bytecode seed. -/
 theorem boundaryTuples_push :
-    (leanIsaInstance prog s).boundaryTuples q .push =
+    (leanIsaInstance prog s).toOracle.boundaryTuples q .push =
       [tupleOf (addressOfIndex 0) #[1, 1]] ++
       ((List.finRange (2 ^ s.logMem)).map fun x : Fin (2 ^ s.logMem) ↦
         tupleOf (addressOfIndex 1) (#[addressOfIndex x, 1] ++ (memLimbs s q x).toArray)) ++
@@ -537,7 +537,7 @@ theorem boundaryTuples_push :
     have hl : ((Coord.known (idxColumn prog.logSize) :: Coord.const 1 ::
         (List.finRange 13).map fun k ↦ (Coord.known (entryColumn prog k) :
           Coord (shape prog s) prog.logSize)).map
-        fun co ↦ (leanIsaInstance prog s).coordCell q co i) = addressOfIndex i :: 1 :: entryList
+        fun co ↦ (leanIsaInstance prog s).toOracle.coordCell q co i) = addressOfIndex i :: 1 :: entryList
             i := by
       simp only [List.map_cons, List.map_map]
       refine congrArg₂ _ (Vector.get_ofFn _ _) (congrArg _ (List.map_congr_left fun k _ ↦ ?_))
@@ -546,7 +546,7 @@ theorem boundaryTuples_push :
 
 /-- The pull side's boundary tuples: the final state, the memory finalize, the bytecode finalize. -/
 theorem boundaryTuples_pull :
-    (leanIsaInstance prog s).boundaryTuples q .pull =
+    (leanIsaInstance prog s).toOracle.boundaryTuples q .pull =
       [tupleOf (addressOfIndex 0) #[prog.pcFinal, 1]] ++
       ((List.finRange (2 ^ s.logMem)).map fun x : Fin (2 ^ s.logMem) ↦
         tupleOf (addressOfIndex 1) (#[addressOfIndex x, cell prog s q (memCol 2) x] ++ (memLimbs s q
@@ -572,7 +572,7 @@ theorem boundaryTuples_pull :
     have hl : ((Coord.known (idxColumn prog.logSize) :: Coord.committed bfcntCol rfl ::
         (List.finRange 13).map fun k ↦ (Coord.known (entryColumn prog k) :
           Coord (shape prog s) prog.logSize)).map
-        fun co ↦ (leanIsaInstance prog s).coordCell q co i) =
+        fun co ↦ (leanIsaInstance prog s).toOracle.coordCell q co i) =
           addressOfIndex i :: cell prog s q bfcntCol i :: entryList i := by
       simp only [List.map_cons, List.map_map]
       refine congrArg₂ _ (Vector.get_ofFn _ _) (congrArg₂ _ rfl (List.map_congr_left fun k _ ↦ ?_))
@@ -663,10 +663,10 @@ private theorem filter_map_flatMap {α β γ : Type} (l : List α) (f : α → �
 
 /-- The instance's flush tuples, table by table. -/
 private theorem flushTuples_eq (side : Side) :
-    (leanIsaInstance prog s).flushTuples q side =
+    (leanIsaInstance prog s).toOracle.flushTuples q side =
       (List.finRange 9).flatMap fun j ↦ ((flushes j).filter fun f ↦ decide (f.1 = side)).flatMap
         fun f ↦ ((leanIsaInstance prog s).executed j).map fun x ↦
-          f.2.map fun P ↦ P.eval ((leanIsaInstance prog s).row q j x) := rfl
+          f.2.map fun P ↦ P.eval ((leanIsaInstance prog s).toOracle.row q j x) := rfl
 
 /-- The flushes of opcode table `j`, on one side: a permutation of what the table's rows emit
 there. -/
@@ -675,7 +675,7 @@ private theorem flushTuples_opIdx_perm {w : EnsembleWitness (leanIsaEnsemble pro
     (j : Fin 6) (side : Side) :
     (((flushes (opIdx j)).filter fun f ↦ decide (f.1 = side)).flatMap
         fun f ↦ ((leanIsaInstance prog s).executed (opIdx j)).map fun x ↦
-          f.2.map fun P ↦ P.eval ((leanIsaInstance prog s).row q (opIdx j) x)).Perm
+          f.2.map fun P ↦ P.eval ((leanIsaInstance prog s).toOracle.row q (opIdx j) x)).Perm
       (tuplesOn (opTable w j).interactions side) := by
   have he : (leanIsaInstance prog s).executed (opIdx j) =
       (List.finRange (s.rows j)).map (Fin.castLE (s.rows_le j)) :=
@@ -690,8 +690,8 @@ private theorem flushTuples_opIdx_perm {w : EnsembleWitness (leanIsaEnsemble pro
 instance's tuples (the opcode tables' flushes and the six boundary blocks) are a permutation of
 the tuples the witness's interactions flush. -/
 theorem tuples_perm {w : EnsembleWitness (leanIsaEnsemble prog κ)} (h : Agrees s q w)
-    (side : Side) : ((leanIsaInstance prog s).tuples q side).Perm (sideTuples w side) := by
-  have hb : (leanIsaInstance prog s).boundaryTuples q side =
+    (side : Side) : ((leanIsaInstance prog s).toOracle.tuples q side).Perm (sideTuples w side) := by
+  have hb : (leanIsaInstance prog s).toOracle.boundaryTuples q side =
       tuplesOn ((leanIsaEnsemble prog κ).verifierOperations.interactionValues
           (.fromInput w.publicInput w.data)) side ++ tuplesOn (tableAt w 6).interactions side ++
         tuplesOn (tableAt w 7).interactions side := by
@@ -701,16 +701,16 @@ theorem tuples_perm {w : EnsembleWitness (leanIsaEnsemble prog κ)} (h : Agrees 
       simp
     · rw [boundaryTuples_pull]
       simp
-  have hf : ((leanIsaInstance prog s).flushTuples q side).Perm
+  have hf : ((leanIsaInstance prog s).toOracle.flushTuples q side).Perm
       ((List.finRange 6).flatMap fun j ↦ tuplesOn (opTable w j).interactions side) := by
     rw [flushTuples_eq, finRange_nine, List.flatMap_append, List.flatMap_map]
     have h0 : ([0, 1, 2] : List (Fin 9)).flatMap (fun j ↦
         ((flushes j).filter fun f ↦ decide (f.1 = side)).flatMap fun f ↦
           ((leanIsaInstance prog s).executed j).map fun x ↦
-            f.2.map fun P ↦ P.eval ((leanIsaInstance prog s).row q j x)) = [] := rfl
+            f.2.map fun P ↦ P.eval ((leanIsaInstance prog s).toOracle.row q j x)) = [] := rfl
     rw [h0, List.nil_append]
     exact List.Perm.flatMap_left _ fun j _ ↦ flushTuples_opIdx_perm h j side
-  rw [M3Instance.tuples_eq, hb, sideTuples, EnsembleWitness.interactions, tuplesOn_append,
+  rw [M3.Generic.OracleInstance.tuples_eq, hb, sideTuples, EnsembleWitness.interactions, tuplesOn_append,
     tables_eq, List.flatMap_map,
     show List.finRange 8 = (List.finRange 6).map (fun j : Fin 6 ↦ (⟨j, by omega⟩ : Fin 8)) ++
       [6, 7] by decide, List.flatMap_append, List.flatMap_map, tuplesOn_append, tuplesOn_flatMap,

@@ -69,7 +69,7 @@ last twelve rounds of Keccak-f[1600] (`keccakSegment 1`) of the state after twel
 the Rust commits none. This is what the Keccak reduction proves of the claims on them: its first
 claim checks the output against the second segment of the committed middle state and the middle
 state against the first segment of the input, at the point the table sumcheck drew. With the
-Keccak predicate of `M3Holds` (every step's middle state is the first segment of its input), an
+Keccak predicate of `Holds` (every step's middle state is the first segment of its input), an
 output lane is the lane of Keccak-f[1600] of the row's input lanes (`keccakF_eq_segments`). The layout is `Layout.piecewise` of the blocks and the
 slices, renamed to the instance's columns; an output lane is routed to its input lane's slice,
 a reading no one makes, since the instance reads a derived column through `derived`.
@@ -78,7 +78,7 @@ a reading no one makes, since the instance reads a derived column through `deriv
 `MEMORY_1` are `input₁, input₃`. None is sent: the verifier computes every limb's value on its line
 itself (`publicInputPhase`).
 
-**The Keccak region** is `QKECCAK`, with `2^τ_KECCAK` steps: `M3Holds` asks of it that every
+**The Keccak region** is `QKECCAK`, with `2^τ_KECCAK` steps: `Holds` asks of it that every
 step's slots `25 … 49` hold the first twelve rounds of its slots `0 … 24`. Its slots `50 … 63`
 are bound only by the table's claims on the columns they carry: the Keccak reduction weighs them
 nothing.
@@ -636,7 +636,7 @@ abbrev cell (c : Col) (x : Fin (2 ^ kappa prog s c)) : K :=
 witness's. -/
 def opcodeRows (j : Fin 6) : List (Array K) :=
   List.ofFn fun x : Fin (s.rows j) ↦
-    Array.ofFn ((leanIsaInstance prog s).row q (opIdx j) (Fin.castLE (s.rows_le j) x))
+    Array.ofFn ((leanIsaInstance prog s).toOracle.row q (opIdx j) (Fin.castLE (s.rows_le j) x))
 
 /-- The memory block's rows: the two limbs, the index `g^x`, the finalize count `MEMORY_FINAL_COUNTERS`. -/
 def memBlockRowsOf : List (Array K) :=

@@ -17,8 +17,8 @@ public import Pcs.Statement.Scheme
 # The adaptor, soundness
 
 `satisfiedBy_witnessOf`: if the announced sizes are admissible and the stack `q` satisfies
-`M3Holds` of the leanISA instance on the input, then the witness read off `q` (`witnessOf`)
-satisfies `SatisfiedBy` on it. Every conjunct of `SatisfiedBy` comes from one clause of `M3Holds`,
+`Holds` of the leanISA instance on the input, then the witness read off `q` (`witnessOf`)
+satisfies `SatisfiedBy` on it. Every conjunct of `SatisfiedBy` comes from one clause of `Holds`,
 from admissibility, or from how the witness is read:
 
 * the Clean constraints, the three channel pairs' balances and the nonzero read counts from the
@@ -41,7 +41,7 @@ from admissibility, or from how the witness is read:
 `satisfiedByB_witnessOf` gives every conjunct but the `KECCAK` validity; `satisfiedBy_witnessOf`
 adds it.
 
-Admissibility is a hypothesis because `Caps` does not follow from `M3Holds`: the compiled
+Admissibility is a hypothesis because `Caps` does not follow from `Holds`: the compiled
 verifier checks the announced sizes before the protocol starts. It also keeps every table within
 Clean's `2^64` rows, which `witnessOf` needs to hold the stack's rows (`Sizes.Admissible.logMem_lt`,
 `Sizes.Admissible.rows_le_size`).
@@ -122,13 +122,13 @@ theorem keccakRowsValid_witnessOf (h : (leanIsaInstance prog s).aux q) :
   rw [keccakRows, show tableAt (witnessOf prog s q) 5 = opTable (witnessOf prog s q) 5 from rfl,
     opTable_witnessOf prog s q 5 hr, opcodeRows, List.mem_ofFn] at hrow
   obtain ⟨x, rfl⟩ := hrow
-  have hw : (92 : ℕ) ≤ (leanIsaInstance prog s).width (opIdx 5) := width_keccak.ge
+  have hw : (92 : ℕ) ≤ (leanIsaInstance prog s).toOracle.width (opIdx 5) := width_keccak.ge
   unfold KeccakRelation KeccakRow.outLanes KeccakRow.inLanes
   funext l
   rw [keccakRowAt_lout, getElem?_pos _ _ (by rw [Array.size_ofFn]; omega), Array.getElem_ofFn,
     Option.getD_some]
   have hin : (fun l' : Fin 25 ↦ (keccakRowAt (witnessOf prog s q) (Array.ofFn
-      ((leanIsaInstance prog s).row q (opIdx 5) (Fin.castLE (s.rows_le 5) x)))).lin[l']) =
+      ((leanIsaInstance prog s).toOracle.row q (opIdx 5) (Fin.castLE (s.rows_le 5) x)))).lin[l']) =
       fun l' ↦ ((leanIsaInstance prog s).column q (inCol l')).values.get
         (Fin.castLE (s.rows_le 5) x) := by
     funext l'
@@ -187,7 +187,7 @@ theorem imageOf_witnessOf (h : s.logMem ≤ maxLogMem) :
 
 /-- The two public lines fix the first two cells of the two limb columns. -/
 theorem publicLines_cells {input : PublicInput}
-    (hp : (leanIsaInstance prog s).PublicLinesHold input q) :
+    (hp : (leanIsaInstance prog s).toOracle.PublicLinesHold input q) :
     cell0 prog s q 0 = input.lanes 0 ∧ cell1 prog s q 0 = input.lanes 2 ∧
       cell0 prog s q 1 = input.lanes 1 ∧ cell1 prog s q 1 = input.lanes 3 := by
   have h0 := hp _ (List.mem_cons_self (l := [_]))
@@ -206,7 +206,7 @@ private theorem constraintsHold_of_nil (c : Component K) (h₁ : c.rowOperations
 /-- On a stack whose constraint polynomials vanish, every table of the witness read off it
 satisfies its Clean constraints. -/
 theorem constraints_witnessOf (hκ : s.logMem < 64) (hr : ∀ j, s.rows j ≤ UInt64.size)
-    (hcv : (leanIsaInstance prog s).ConstraintsVanish q) :
+    (hcv : (leanIsaInstance prog s).toOracle.ConstraintsVanish q) :
     (witnessOf prog s q).Constraints := by
   intro t ht
   obtain ⟨⟨j, hj⟩, rfl⟩ := mem_tables_iff.mp ht
@@ -264,10 +264,10 @@ and the stack `q` satisfies the leanISA instance's constraints, bus, counts and 
 the input, then the witness read off `q` satisfies leanISA's constraint system on it but for the
 `KECCAK` validity (`SatisfiedByB`). -/
 theorem satisfiedByB_witnessOf {input : PublicInput} (hs : s.Admissible prog)
-    (hcv : (leanIsaInstance prog s).ConstraintsVanish q)
-    (hbal : (leanIsaInstance prog s).Balanced q)
-    (hcnt : (leanIsaInstance prog s).CountsNonzero q)
-    (hpl : (leanIsaInstance prog s).PublicLinesHold input q) :
+    (hcv : (leanIsaInstance prog s).toOracle.ConstraintsVanish q)
+    (hbal : (leanIsaInstance prog s).toOracle.Balanced q)
+    (hcnt : (leanIsaInstance prog s).toOracle.CountsNonzero q)
+    (hpl : (leanIsaInstance prog s).toOracle.PublicLinesHold input q) :
     SatisfiedByB prog input (witnessOf prog s q) := by
   have hmax : s.logMem ≤ maxLogMem := hs.2.1
   have hκ := hs.logMem_lt
@@ -298,7 +298,7 @@ theorem satisfiedByB_witnessOf {input : PublicInput} (hs : s.Admissible prog)
 satisfies the leanISA instance's relation on the input, then the witness read off `q` satisfies
 leanISA's constraint system on it. -/
 theorem satisfiedBy_witnessOf {input : PublicInput} (hs : s.Admissible prog)
-    (h : M3Holds (leanIsaInstance prog s) input q) :
+    (h : (leanIsaInstance prog s).toOracle.Holds input q) :
     SatisfiedBy prog input (witnessOf prog s q) :=
   (satisfiedByB_witnessOf prog s q hs h.1 h.2.1 h.2.2.1 h.2.2.2.1).toSatisfiedBy
     (keccakRowsValid_witnessOf prog s q h.2.2.2.2)

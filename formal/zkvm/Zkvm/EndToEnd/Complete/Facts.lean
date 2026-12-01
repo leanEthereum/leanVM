@@ -42,7 +42,7 @@ open LeanVM.Protocol.EndToEnd.Front
 verifier's `evaluations.getD · 0`): cell `i` lifted to `E`, `0` past the width. -/
 def rowVal (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) (t : Fin 6)
     (x : Fin (2 ^ s.τ t)) : ℕ → E :=
-  fun i ↦ if h : i < width (opIdx t) then ofK ((inst prog s).row q (opIdx t) x ⟨i, h⟩) else 0
+  fun i ↦ if h : i < width (opIdx t) then ofK ((inst prog s).toOracle.row q (opIdx t) x ⟨i, h⟩) else 0
 
 /-! ## The bus's result -/
 

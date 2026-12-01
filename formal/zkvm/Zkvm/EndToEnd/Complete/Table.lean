@@ -41,7 +41,7 @@ over the free coordinates, the first challenge binding the highest one.
 * `sum_summand`: over the cube the summand sums to the target: a table's weight on the cube is the
   equality weight of its rows against the bus point times the product of the high coordinates,
   which only the all-ones corner survives (`sum_prod_bits`); on a row the extensions are the cells
-  (`multilinearEval_boolPoint_getD`), the constraints vanish (`M3Holds`), and the forms sum to the
+  (`multilinearEval_boolPoint_getD`), the constraints vanish (`Holds`), and the forms sum to the
   true totals, which `BusGood.totals` makes the bus's.
 * `follows_tablePhase`: the honest prover follows `tablePhase`, every claim it returns true.
 -/
@@ -618,9 +618,9 @@ theorem claimOf_split (cp fp : List E) (bus : BusResult) (ext : List E)
   · rw [h1 y hy 0]; simp [boolPoint]
   · rw [h1 y hy 1]; simp [boolPoint]
 
-/-- On a stack satisfying `M3Holds`, `JUMP`'s constraints vanish on every row (the verifier's
+/-- On a stack satisfying `Holds`, `JUMP`'s constraints vanish on every row (the verifier's
 constraints are the instance's, `refConstraints_eval`). -/
-theorem consPart_rowEvals {input : PublicInput} (hq : M3Holds (inst prog s) input q)
+theorem consPart_rowEvals {input : PublicInput} (hq : (inst prog s).toOracle.Holds input q)
     (cp : List E) (y : Fin (2 ^ s.τ 4)) : consPart cp 4 (rowEvals prog s q 4 y) = 0 := by
   have h := refConstraints_eval 4 (rowCell prog s q 4 y)
   have hz : ∀ x ∈ (LeanIsa.constraints (opIdx 4)).map
@@ -722,9 +722,9 @@ theorem lanes_termsPure (bus : BusResult) (cp fp pt : List E) (hpt : s.τ 5 ≤ 
   omega
 
 variable {prog s q} in
-/-- **The honest prover follows the table phase.** On a stack satisfying `M3Holds`, from a true
+/-- **The honest prover follows the table phase.** On a stack satisfying `Holds`, from a true
 bus result, every check of `tablePhase` passes and every claim it returns is true. -/
-theorem follows_tablePhase {input : PublicInput} (hq : M3Holds (inst prog s) input q)
+theorem follows_tablePhase {input : PublicInput} (hq : (inst prog s).toOracle.Holds input q)
     (bus : BusResult) (hb : BusGood prog s q bus) (cs : Commits) :
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ TrueClaims prog s q b ∧
         ∃ tc, b = bus.claims ++ tc ∧ tc.length = 153 ∧ ∃ z : Vector E (s.τ 5),

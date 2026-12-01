@@ -33,7 +33,7 @@ Against the honest prover the claims on the output lanes are the table phase's h
   an output lane is derived, the second segment of the committed middle state
   (`Front.laneHolds_iff`);
 * the middle state agrees with twelve rounds of the input at the lanes' point
-  (`midAgree_honest`): the honest stack satisfies the instance's Keccak predicate (`M3Holds`), and
+  (`midAgree_honest`): the honest stack satisfies the instance's Keccak predicate (`Holds`), and
   `Front.auxAt_iff_midAgree` reads it at any point;
 * the reduction's column claims (`colTrue`) are true claims on `QKECCAK`
   (`trueClaim_of_colTrue`).
@@ -181,9 +181,9 @@ theorem outClaimsTrueMid_honest (z : Vector E (s.τ 5)) :
   have h := (laneHolds_iff prog s (fromI prog s q) ⟨l, hl⟩ z.toList (by simp) _).mp hw
   rwa [qkOf_fromI] at h
 
-/-- **On a stack satisfying `M3Holds`, the middle state agrees** with twelve rounds of the input,
+/-- **On a stack satisfying `Holds`, the middle state agrees** with twelve rounds of the input,
 at every point of the `KECCAK` table's coordinates. -/
-theorem midAgree_honest {input : PublicInput} (hq : M3Holds (inst prog s) input q)
+theorem midAgree_honest {input : PublicInput} (hq : (inst prog s).toOracle.Holds input q)
     (z : Vector E (s.τ 5)) : midAgree (s.τ 5) (qkH prog s q) z.toList := by
   have hτ : s.τ 5 ≤ (leanIsaInstance prog s).τmax :=
     (leanIsaInstance prog s).τ_le_τmax ⟨opIdx 5, keccak_sumcheckTable prog s⟩
@@ -260,11 +260,11 @@ noncomputable def hKeccakPhase (claims : List Verifier.ColumnClaim) :
         ((lanesOf claims).map (·.value))).bind fun r ↦
       Script.ret (claims.filter (fun c ↦ c.column ∉ keccakOutputColumns) ++ r.1, r.2.1, r.2.2)
 
-/-- **Completeness of the Keccak phase.** On a stack satisfying `M3Holds`, from true claims whose
+/-- **Completeness of the Keccak phase.** On a stack satisfying `Holds`, from true claims whose
 output lanes are the honest table lanes, the honest prover follows `keccakPhase` at the verifier's
 layout: the check passes, the claims returned are true and on no output lane, and the slices are
 the true slices of the honest stack's `q_keccak`. -/
-theorem follows_keccakPhase {input : PublicInput} (hq : M3Holds (inst prog s) input q)
+theorem follows_keccakPhase {input : PublicInput} (hq : (inst prog s).toOracle.Holds input q)
     {claims : List Verifier.ColumnClaim} (htrue : TrueClaims prog s q claims)
     (z : Vector E (s.τ 5)) (hl : lanesOf claims = honestLanes prog s q z) (cs : Commits) :
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧

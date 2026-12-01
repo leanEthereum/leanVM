@@ -124,7 +124,7 @@ out-of-domain sample (`Complete.Sizes`), the bus (`Complete.Bus`, its depth belo
 prover `KeccakGkr.hKeccak`), ring switching (`Complete.Ring`) and the WHIR opening
 (`Whir.Complete.Opening`, its completeness `Whir.Complete.openingComplete`).
 
-* `runI_leanVmProgram`: from a stack satisfying `M3Honest` of the leanISA instance (`M3Holds`,
+* `runI_leanVmProgram`: from a stack satisfying `Honest` of the leanISA instance (`Holds`,
   and every padding row holds its table's public padding row) at admissible sizes, for a valid
   rate, the honest strategy wins every interactive run with well-shaped words.
 * `leanVm_complete`: from a witness `w` satisfying leanISA's constraint system (`SatisfiedBy`) at
@@ -158,9 +158,9 @@ noncomputable def leanVmPhases (prog : LeanIsaProgram) (s : Sizes) (q : Column (
   ⟨hBus prog s q, hTable prog s q, hKeccakPhase prog s q, hRing⟩
 
 attribute [local irreducible] Follows in
-/-- The phases are honest for a stack satisfying `M3Honest` at admissible sizes. -/
+/-- The phases are honest for a stack satisfying `Honest` at admissible sizes. -/
 theorem leanVmPhases_honest {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput}
-    {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog) (hq : M3Honest (inst prog s) input q) :
+    {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog) (hq : (inst prog s).toOracle.Honest input q) :
     (leanVmPhases prog s q).Honest prog s q := by
   have hD : busDepth prog s < 64 := by have := busDepth_le hs; omega
   refine ⟨fun cs ↦ ?_, fun bus hb cs ↦ ?_, fun _ htrue z hl cs ↦ ?_, fun r hr cs ↦ ?_⟩
@@ -176,13 +176,13 @@ noncomputable def leanVmProver (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
   honestStrategy prog s ρ q (leanVmPhases prog s q)
 
 /-- **Interactive perfect completeness from the relation.** For sizes admissible for the program,
-a valid rate and a stack satisfying `M3Honest` of the leanISA instance on the input, the honest
+a valid rate and a stack satisfying `Honest` of the leanISA instance on the input, the honest
 strategy makes the verifier program accept against every challenge function, committing
 well-shaped words. -/
 theorem runI_leanVmProgram {prog : LeanIsaProgram} {s : Sizes}
     {input : PublicInput} {ρ : ℕ}
     {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog) (hρ : validRate ρ)
-    (hq : M3Honest (inst prog s) input q) (chal : List Ev → E) :
+    (hq : (inst prog s).toOracle.Honest input q) (chal : List Ev → E) :
     runI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) (leanVmProver
         prog s ρ q)
         chal = some true ∧

@@ -419,7 +419,7 @@ theorem not_anyG_of {x : Statement} {π : Proof} {c : KeccakCalls.QueryCache}
 that outputs a statement and a proof makes the deployed verifier, with Keccak-256 and Keccak-f
 random oracles,
 accept while `extractStack` does not extract admissible sizes `s` and a stack satisfying
-`M3Holds (leanIsaInstance prog s) input` for the adversary's statement with
+`(leanIsaInstance prog s).toOracle.Holds input` for the adversary's statement with
 probability at most `(QA + 13708) · (2^-125 + failBound leanVmSeeds (QA + 13708))`. -/
 theorem leanVm_knowledge (A : OracleComp KeccakCalls (Statement × Proof)) (QA : ℕ)
     (hA : IsTotalQueryBound A QA) :

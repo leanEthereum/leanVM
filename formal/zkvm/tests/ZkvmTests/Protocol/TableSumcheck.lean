@@ -601,7 +601,7 @@ section
 /-!
 # Protocol spine tests
 
-`M3Holds` on the toy: the honest stack passes, each of the four checkable clauses fails alone on
+`Holds` on the toy: the honest stack passes, each of the four checkable clauses fails alone on
 a stack with one cell changed (the public line on either of its two cells), and balance is a
 multiset equality (a stack a field-summed balance would accept is rejected). The instance's
 closed forms on the toy: one sumcheck table of height 2 and width 3, one constraint, two push
@@ -617,8 +617,8 @@ open scoped NNReal
 
 -- The honest stack satisfies the relation at statement `1` (cell 0 of column 2 is `1`). The toy
 -- has no padding row (its row count is its height), so its padding rows are honest vacuously.
-#guard M3Holds toy (1: K) honest
-#guard toy.PaddingHonest honest
+#guard toy.toOracle.Holds (1: K) honest
+#guard toy.toOracle.PaddingHonest honest
 
 -- Each clause can fail alone.
 
@@ -626,58 +626,58 @@ open scoped NNReal
 `2`, so that the public line still holds, only the constraint clause fails. -/
 def badConstraint : Column 3 := ⟨#v[1, 1, 1, 1, K.ofBits 2, 0, 0, 0]⟩
 
-#guard ¬ toy.ConstraintsVanish badConstraint
-#guard toy.Balanced badConstraint
-#guard toy.CountsNonzero badConstraint
-#guard toy.PublicLinesHold (K.ofBits 2 : K) badConstraint
-#guard ¬ M3Holds toy (K.ofBits 2 : K) badConstraint
+#guard ¬ toy.toOracle.ConstraintsVanish badConstraint
+#guard toy.toOracle.Balanced badConstraint
+#guard toy.toOracle.CountsNonzero badConstraint
+#guard toy.toOracle.PublicLinesHold (K.ofBits 2 : K) badConstraint
+#guard ¬ toy.toOracle.Holds (K.ofBits 2 : K) badConstraint
 
 /-- Column 0 changed to `[1, 0]`: pushed `{1, 0}` against pulled `{1, 1}`, only balance fails. -/
 def badBalance : Column 3 := ⟨#v[1, 0, 1, 1, 1, 0, 0, 0]⟩
 
-#guard toy.ConstraintsVanish badBalance
-#guard ¬ toy.Balanced badBalance
-#guard toy.CountsNonzero badBalance
-#guard toy.PublicLinesHold (1: K) badBalance
-#guard ¬ M3Holds toy (1: K) badBalance
+#guard toy.toOracle.ConstraintsVanish badBalance
+#guard ¬ toy.toOracle.Balanced badBalance
+#guard toy.toOracle.CountsNonzero badBalance
+#guard toy.toOracle.PublicLinesHold (1: K) badBalance
+#guard ¬ toy.toOracle.Holds (1: K) badBalance
 
 /-- Column 1 changed to `[1, 0]`: only the count clause fails. -/
 def badCount : Column 3 := ⟨#v[1, 1, 1, 0, 1, 0, 0, 0]⟩
 
-#guard toy.ConstraintsVanish badCount
-#guard toy.Balanced badCount
-#guard ¬ toy.CountsNonzero badCount
-#guard toy.PublicLinesHold (1: K) badCount
-#guard ¬ M3Holds toy (1: K) badCount
+#guard toy.toOracle.ConstraintsVanish badCount
+#guard toy.toOracle.Balanced badCount
+#guard ¬ toy.toOracle.CountsNonzero badCount
+#guard toy.toOracle.PublicLinesHold (1: K) badCount
+#guard ¬ toy.toOracle.Holds (1: K) badCount
 
 -- The honest stack at the wrong statement: only the public clause fails.
-#guard toy.PublicLinesHold (1: K) honest
-#guard ¬ toy.PublicLinesHold (0: K) honest
-#guard ¬ M3Holds toy (0: K) honest
+#guard toy.toOracle.PublicLinesHold (1: K) honest
+#guard ¬ toy.toOracle.PublicLinesHold (0: K) honest
+#guard ¬ toy.toOracle.Holds (0: K) honest
 
 /-- Column 2 changed to `[1, 1]`: still Boolean, so the constraint holds, and balance and counts
 are untouched; cell 1 of the public line is not `0`, so only the line clause fails. -/
 def badLine : Column 3 := ⟨#v[1, 1, 1, 1, 1, 1, 0, 0]⟩
 
-#guard toy.ConstraintsVanish badLine
-#guard toy.Balanced badLine
-#guard toy.CountsNonzero badLine
-#guard ¬ toy.PublicLinesHold (1: K) badLine
-#guard ¬ M3Holds toy (1: K) badLine
+#guard toy.toOracle.ConstraintsVanish badLine
+#guard toy.toOracle.Balanced badLine
+#guard toy.toOracle.CountsNonzero badLine
+#guard ¬ toy.toOracle.PublicLinesHold (1: K) badLine
+#guard ¬ toy.toOracle.Holds (1: K) badLine
 
 /-- Column 0 changed to `[0, 0]`: the pushed values `0, 0` against the pulled `1, 1`. Their
 sum in `K` is `0` on both sides, so a field-summed balance (Clean's, over characteristic two)
 would accept it; the multiset balance rejects it, and only it fails. -/
 def badBalanceSum : Column 3 := ⟨#v[0, 0, 1, 1, 1, 0, 0, 0]⟩
 
-#guard toy.ConstraintsVanish badBalanceSum
-#guard ¬ toy.Balanced badBalanceSum
-#guard toy.CountsNonzero badBalanceSum
-#guard toy.PublicLinesHold (1: K) badBalanceSum
-#guard ¬ M3Holds toy (1: K) badBalanceSum
+#guard toy.toOracle.ConstraintsVanish badBalanceSum
+#guard ¬ toy.toOracle.Balanced badBalanceSum
+#guard toy.toOracle.CountsNonzero badBalanceSum
+#guard toy.toOracle.PublicLinesHold (1: K) badBalanceSum
+#guard ¬ toy.toOracle.Holds (1: K) badBalanceSum
 -- The value coordinates of both sides sum to zero: the sum does not see the imbalance.
-#guard ((toy.tuples badBalanceSum .push).map fun t ↦ t.get 1).sum =
-  ((toy.tuples badBalanceSum .pull).map fun t ↦ t.get 1).sum
+#guard ((toy.toOracle.tuples badBalanceSum .push).map fun t ↦ t.get 1).sum =
+  ((toy.toOracle.tuples badBalanceSum .pull).map fun t ↦ t.get 1).sum
 
 -- The toy has no Keccak region, so its Keccak predicate holds of every stack.
 #guard toy.aux badBalanceSum
@@ -685,17 +685,17 @@ def badBalanceSum : Column 3 := ⟨#v[0, 0, 1, 1, 1, 0, 0, 0]⟩
 -- The layout reads the three slices, through the lift alone.
 #guard (toy.column honest ⟨0, 0⟩).values = #v[1, 1]
 #guard (toy.column honest ⟨0, 2⟩).values = #v[1, 0]
-#guard toy.row honest 0 1 = ![1, 1, 0]
+#guard toy.toOracle.row honest 0 1 = ![1, 1, 0]
 #guard boolIndex (toy.layout.extend ⟨0, 2⟩ (boolVec (1 : Fin 2))) = (5 : Fin 8)
 
 -- One pushed tuple per row of the table, one pulled tuple per row of the boundary block; the
 -- separator slot is `0`, slot 1 carries column 0, the other slots are zero.
-#guard (toy.tuples honest .push).length = 2
-#guard (toy.tuples honest .pull).length = 2
-#guard toy.tuples honest .push = toy.tuples honest .pull
-#guard (toy.tuples honest .push).map (fun t ↦ t.get 0) = [0, 0]
-#guard (toy.tuples honest .push).map (fun t ↦ t.get 1) = [1, 1]
-#guard (toy.tuples honest .push).map (fun t ↦ t.get 2) = [0, 0]
+#guard (toy.toOracle.tuples honest .push).length = 2
+#guard (toy.toOracle.tuples honest .pull).length = 2
+#guard toy.toOracle.tuples honest .push = toy.toOracle.tuples honest .pull
+#guard (toy.toOracle.tuples honest .push).map (fun t ↦ t.get 0) = [0, 0]
+#guard (toy.toOracle.tuples honest .push).map (fun t ↦ t.get 1) = [1, 1]
+#guard (toy.toOracle.tuples honest .push).map (fun t ↦ t.get 2) = [0, 0]
 
 /-! ## What the schedule reads off the toy -/
 
@@ -713,21 +713,13 @@ example : toy.pubClaims = 4 := by decide
 
 /-! ## The seams -/
 
-/-- The relation the protocol starts from is `M3Holds`, in ArkLib's shape. -/
-example (input : K) (q : Column 3) :
-    ((input, fun i : Fin 0 ↦ i.elim0), q) ∈ M3Rel toy ↔ M3Holds toy input q := Iff.rfl
-
 /-- The commit seam pins the oracle to the witness of record. -/
 example (input : K) (q : Column 3) :
-    ((input, fun _ : Fin 1 ↦ q), ()) ∈ Seam.commit toy ↔ M3Holds toy input q := Iff.rfl
+    ((input, fun _ : Fin 1 ↦ q), ()) ∈ Seam.commit toy ↔ toy.toOracle.Holds input q := Iff.rfl
 
-/-- Completeness starts from `M3Honest`: `M3Holds`, and every padding row holds its public row. -/
+/-- Completeness starts from `Honest`: `Holds`, and every padding row holds its public row. -/
 example (input : K) (q : Column 3) :
-    ((input, fun i : Fin 0 ↦ i.elim0), q) ∈ M3HonestRel toy ↔
-      M3Holds toy input q ∧ toy.PaddingHonest q := Iff.rfl
-
-example (input : K) (q : Column 3) :
-    ((input, fun _ : Fin 1 ↦ q), ()) ∈ Seam.commitHonest toy ↔ M3Honest toy input q := Iff.rfl
+    ((input, fun _ : Fin 1 ↦ q), ()) ∈ Seam.commitHonest toy ↔ toy.toOracle.Honest input q := Iff.rfl
 
 /-! ## The bus seam bounds the degree of its row polynomials -/
 
@@ -874,9 +866,9 @@ abbrev toyAligned : M3Instance := { Toy.toy with layout := toyLayout }
 
 -- The relation decides the same: the honest stack passes, and a stack with one cell of the
 -- constrained column changed fails.
-#guard M3Holds toyAligned (1: K) Toy.honest
-#guard ¬ M3Holds toyAligned (1: K) ⟨#v[1, 1, 1, 1, K.ofBits 2, 0, 0, 0]⟩
-#guard ¬ M3Holds toyAligned (0: K) Toy.honest
+#guard toyAligned.toOracle.Holds (1: K) Toy.honest
+#guard ¬ toyAligned.toOracle.Holds (1: K) ⟨#v[1, 1, 1, 1, K.ofBits 2, 0, 0, 0]⟩
+#guard ¬ toyAligned.toOracle.Holds (0: K) Toy.honest
 
 /-! ## Evaluation at an arbitrary point -/
 
@@ -1727,7 +1719,7 @@ def TToy : E := powerBatch (claimed Toy.toy xToy.1) ξ
 def s0Toy : SumcheckRound.Stmt (Data Toy.toy) E 0 := start Toy.toy xToy.1 ξ TToy
 
 #guard Toy.toy.τmax = 1 ∧ Toy.toy.B = 1 ∧ Toy.toy.tableColumns = 3 ∧ Toy.toy.busClaims = 0
-#guard M3Holds Toy.toy (1 : K) Toy.honest
+#guard Toy.toy.toOracle.Holds (1 : K) Toy.honest
 -- The sum over the cube is the target, which every side's total enters.
 #guard Sumcheck.weightedSum (tableSummand Toy.toy) Sumcheck.unitWeights ctxToy = TToy
 #guard ∀ s : Fin 3, outToy.totals s ≠ 0

@@ -304,16 +304,16 @@ where
 /-- The instance's flush tuples of a side, fingerprinted, table by table and executed row by
 executed row. -/
 theorem prod_flushTuples (β : E) (w : List E) (side : Side) :
-    (((inst prog s).flushTuples q side).map (fpV β w)).prod =
+    (((inst prog s).toOracle.flushTuples q side).map (fpV β w)).prod =
       ∏ t : Fin 6, ∏ x : Fin (s.rows t),
         (((LeanIsa.flushes (opIdx t)).filter fun f ↦ decide (f.1 = side)).map fun f ↦
           β + dot w (f.2.toList.map fun P ↦
-            ofK (P.eval ((inst prog s).row q (opIdx t) (Fin.castLE (s.rows_le t) x))))).prod := by
-  rw [M3Instance.flushTuples, M3.Generic.Instance.flushTuples, List.map_flatMap, prod_flatMap_E, ← Fin.prod_univ_def]
+            ofK (P.eval ((inst prog s).toOracle.row q (opIdx t) (Fin.castLE (s.rows_le t) x))))).prod := by
+  rw [M3.Generic.OracleInstance.flushTuples, M3.Generic.Instance.flushTuples, List.map_flatMap, prod_flatMap_E, ← Fin.prod_univ_def]
   set G : Fin 9 → E := fun j ↦
     ((((inst prog s).flushes j).filter fun f ↦ decide (f.1 = side)).flatMap
     fun f ↦ ((inst prog s).executed j).map fun x ↦
-      f.2.map fun P ↦ P.eval ((inst prog s).row q j x)).map (fpV β w) |>.prod with hG
+      f.2.map fun P ↦ P.eval ((inst prog s).toOracle.row q j x)).map (fpV β w) |>.prod with hG
   show ∏ j : Fin 9, G j = _
   rw [Fin.prod_univ_succ, Fin.prod_univ_succ, Fin.prod_univ_succ]
   have e0 : G 0 = 1 := rfl
@@ -337,7 +337,7 @@ theorem prod_tables (β : E) (w : List E) (hw : w.length = 16) (side : Side) :
     (((List.ofFn fun t : Fin 6 ↦
         (refSide t side).map fun c ↦ (⟨s.τ t, s.rows t, c, t⟩ : BusBlock)).flatten).map
         fun b ↦ (tableTab prog s q β w b).prod).prod =
-      (((inst prog s).flushTuples q side).map (fpV β w)).prod := by
+      (((inst prog s).toOracle.flushTuples q side).map (fpV β w)).prod := by
   rw [prod_flatten_ofFn, prod_flushTuples]
   refine Finset.prod_congr rfl fun t _ ↦ ?_
   have hc : ∀ c ∈ refSide t side, c.length ≤ 16 := by
@@ -350,13 +350,13 @@ theorem prod_tables (β : E) (w : List E) (hw : w.length = 16) (side : Side) :
   rw [prod_map_prod_comm]
   refine Finset.prod_congr rfl fun x _ ↦ ?_
   have h := congrArg (List.map fun l ↦ β + dot w l)
-    (refFlush_eval t side ((inst prog s).row q (opIdx t) (Fin.castLE (s.rows_le t) x)))
+    (refFlush_eval t side ((inst prog s).toOracle.row q (opIdx t) (Fin.castLE (s.rows_le t) x)))
   simp only [List.map_map] at h
   exact congrArg List.prod h
 
 /-- **No count leaf is zero**: a count block's leaves are its count column's executed cells and
 ones. -/
-theorem zero_not_mem_countTab (hcnt : (inst prog s).CountsNonzero q) (t : Fin 6) (l : ℕ)
+theorem zero_not_mem_countTab (hcnt : (inst prog s).toOracle.CountsNonzero q) (t : Fin 6) (l : ℕ)
     (hl : l ∈ (tables.getD t default).countColumns) :
     (0 : E) ∉ tableTab prog s q 0 [1] ⟨s.τ t, s.rows t, [Form.col l], t⟩ := by
   rw [refCountColumns t] at hl
@@ -372,7 +372,7 @@ theorem zero_not_mem_countTab (hcnt : (inst prog s).CountsNonzero q) (t : Fin 6)
   · exact one_ne_zero hx0
 
 /-- The count side's leaves multiply to a nonzero root. -/
-theorem prod_countTabs_ne_zero (hcnt : (inst prog s).CountsNonzero q) (sizes : List ℕ)
+theorem prod_countTabs_ne_zero (hcnt : (inst prog s).toOracle.CountsNonzero q) (sizes : List ℕ)
     (blocks : List BusBlock) (hsz : sizes.length = blocks.length)
     (hb : ∀ b ∈ blocks, ∃ t : Fin 6, ∃ l ∈ (tables.getD t default).countColumns,
       b = ⟨s.τ t, s.rows t, [Form.col l], t⟩) (D : ℕ) :

@@ -710,7 +710,7 @@ noncomputable def busTailSpec {β : Type} {k : BusWit → VerifierProgram β}
   else specOfFalse fun _ hp ↦ hl hp.1
 
 /-- **The bus phase, then a continuation** (`verify_bus_balance`, `bus.rs`): from the
-commitment's doom (no candidate satisfies `M3Holds`, `Seam.commit`) to the bus seam at what was
+commitment's doom (no candidate satisfies `Holds`, `Seam.commit`) to the bus seam at what was
 read, then `f` of the result, specified from there by `K`, at the depth `μ_bus` of the push side.
 The fingerprint challenges are charged `L₀ · 2^{μ_bus} / |E|`, after the grind of
 `busGrindingBits μ_bus` bits (`hab`, the discounted bound); every later group of challenges (a

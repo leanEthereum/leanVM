@@ -178,7 +178,7 @@ memory image is `haltingRun`**: the valid execution the stack represents takes a
 witness's rows, at most the layout's cap, and every halting run of the image takes as many
 steps. -/
 theorem haltingRunC_eq_of_extracted {s : Sizes} {q : Iop.Column (leanIsaμ prog s)}
-    (hs : s.Admissible prog) (h : M3Holds (leanIsaInstance prog s) input q) :
+    (hs : s.Admissible prog) (h : (leanIsaInstance prog s).toOracle.Holds input q) :
     haltingRunC prog (memoryImage (verifierLayout prog s) (q.values : Vector K (2 ^ _)))
         (stepCap (verifierLayout prog s)) =
       haltingRun prog (memoryImage (verifierLayout prog s) (q.values : Vector K (2 ^ _))) := by
@@ -199,7 +199,7 @@ theorem haltingRunC_eq_of_extracted {s : Sizes} {q : Iop.Column (leanIsaμ prog 
 /-- **A stack satisfying the leanISA relation at admissible sizes has a valid execution**, the one
 `candidateExecution` returns, within leanVM's limits. -/
 theorem candidateExecution_of_extracted {s : Sizes} {q : Iop.Column (leanIsaμ prog s)}
-    (hs : s.Admissible prog) (h : M3Holds (leanIsaInstance prog s) input q) :
+    (hs : s.Admissible prog) (h : (leanIsaInstance prog s).toOracle.Holds input q) :
     ∃ t, candidateExecution prog input (verifierLayout prog s) (q.values : Vector K (2 ^ _)) =
         some t ∧ ValidExecution prog input t ∧ WithinLimits t := by
   obtain ⟨t, hrep, hv, hl⟩ := execution_of_extracted hs h

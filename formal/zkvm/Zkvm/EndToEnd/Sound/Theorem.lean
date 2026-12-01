@@ -274,7 +274,7 @@ the composed linear Σ-IOP (`leanVmLsi`).
   the cache `c`, the announced sizes `(s, ρ)` (the value `readAnnouncedSizes` returned along it; a
   classical choice, unique by `announced_eq`) and the stack's committed word `W₀` (the first
   commitment), and returns a candidate of `W₀` at level 0's threshold `O.thr₀` satisfying
-  `M3Holds (leanIsaInstance prog s) input`, if one exists (a classical choice; the extractor is a
+  `(leanIsaInstance prog s).toOracle.Holds input`, if one exists (a classical choice; the extractor is a
   specification of what is extracted, not an algorithm).
 * `doomed_of_not_extracted`: a proof accepted while the extractor finds no good candidate has a
   doomed boundary prefix: right after the stack's root the certificate's doom is
@@ -448,7 +448,7 @@ open Classical in
 /-- **The extractor.** From the cache `c` and the proof `π`: the extracted history of the
 verifier's run, the sizes `s` and rate `ρ` it announced, and the stack's committed word `W₀`
 (its first commitment); a candidate of `W₀` at level 0's threshold satisfying
-`M3Holds (leanIsaInstance prog s) input`, if one exists. The candidate is a classical choice:
+`(leanIsaInstance prog s).toOracle.Holds input`, if one exists. The candidate is a classical choice:
 the extractor specifies what is extracted, with no claim of efficiency. -/
 noncomputable def extractStack (c : KeccakCalls.QueryCache) (π : Proof) :
     Option (Σ s : Sizes, Column (leanIsaμ prog s)) :=
@@ -458,7 +458,7 @@ noncomputable def extractStack (c : KeccakCalls.QueryCache) (π : Proof) :
   match announced prog hist, firstWord hist with
   | some (s, ρ), some W =>
     if hq : ∃ q ∈ Candidates (leanIsaμ prog s) ρ (O.thr₀ (leanIsaμ prog s) ρ) W,
-        M3Holds (leanIsaInstance prog s) input q then
+        (leanIsaInstance prog s).toOracle.Holds input q then
       some ⟨s, hq.choose⟩
     else none
   | _, _ => none
@@ -467,7 +467,7 @@ noncomputable def extractStack (c : KeccakCalls.QueryCache) (π : Proof) :
 relation. -/
 def Extracted (c : KeccakCalls.QueryCache) (π : Proof) : Prop :=
   ∃ (s : Sizes) (q : Column (leanIsaμ prog s)), extractStack O prog input c π = some ⟨s, q⟩ ∧
-    s.Admissible prog ∧ M3Holds (leanIsaInstance prog s) input q
+    s.Admissible prog ∧ (leanIsaInstance prog s).toOracle.Holds input q
 
 /-! ## Accepted without extraction is doomed -/
 
@@ -486,7 +486,7 @@ theorem goodRun_cand {hist : List Ev}
     (hG : stmtG O prog input hist) :
     ∃ s ρ W, s.Admissible prog ∧ announced prog hist = some (s, ρ) ∧ firstWord hist = some W ∧
       ∃ q ∈ Candidates (leanIsaμ prog s) ρ (O.thr₀ (leanIsaμ prog s) ρ) W,
-        M3Holds (leanIsaInstance prog s) input q := by
+        (leanIsaInstance prog s).toOracle.Holds input q := by
   rw [← leanVmProgramG_eq] at hafter
   obtain ⟨r, m, m', rfl, hg, hret⟩ := after_bind_ret hafter
   obtain ⟨rfl, hr1⟩ := after_ret_eq hret

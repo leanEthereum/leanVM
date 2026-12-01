@@ -458,7 +458,7 @@ example (prog : LeanIsaProgram) (s : Sizes) :
 /-- The relation is decidable, by instance search. -/
 example (prog : LeanIsaProgram) (s : Sizes) (input : PublicInput)
     (q : Column (leanIsaInstance prog s).μ) :
-    Decidable (M3Holds (leanIsaInstance prog s) input q) :=
+    Decidable ((leanIsaInstance prog s).toOracle.Holds input q) :=
   inferInstance
 
 end LeanVMTests.Protocol.LeanIsa
@@ -471,7 +471,7 @@ section
 /-!
 # Tests: the adaptor, soundness
 
-* **The statement, by type**: admissible sizes and `M3Holds` of the leanISA instance give
+* **The statement, by type**: admissible sizes and `Holds` of the leanISA instance give
   `SatisfiedBy` of the witness read off the stack, with no other hypothesis. Its `KECCAK` conjunct
   alone needs only the Keccak clause (the output lanes, derived as the second twelve rounds of the
   committed middle state, are Keccak-f[1600] of the input lanes when the middle state is the first
@@ -497,7 +497,7 @@ open Air.Flat (EnsembleWitness)
 
 /-- The adaptor's soundness. -/
 example (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) (input : PublicInput)
-    (hs : s.Admissible prog) (h : M3Holds (leanIsaInstance prog s) input q) :
+    (hs : s.Admissible prog) (h : (leanIsaInstance prog s).toOracle.Holds input q) :
     SatisfiedBy prog input (witnessOf prog s q) :=
   satisfiedBy_witnessOf prog s q hs h
 
@@ -517,7 +517,7 @@ example (prog : LeanIsaProgram) (κ : ℕ) (w : EnsembleWitness (leanIsaEnsemble
 /-- The counts, both ways, on a stack and a witness that agree. -/
 example (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) (κ : ℕ)
     (w : EnsembleWitness (leanIsaEnsemble prog κ)) (h : Agrees s q w) :
-    CountsNonzero w ↔ (leanIsaInstance prog s).CountsNonzero q :=
+    CountsNonzero w ↔ (leanIsaInstance prog s).toOracle.CountsNonzero q :=
   countsNonzero_iff h
 
 /-! ## The input lanes' cells -/

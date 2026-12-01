@@ -319,7 +319,7 @@ noncomputable def m3FrontSpecAt (hs : s.Admissible prog) (hS : S.Finite) (hS1 : 
           (Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input)).bind
             fun pc ↦ .ret (cl ++ pc))
       (fun h ↦ (∃ W, firstWord h = some W) ∧
-        ∀ q ∈ S, ¬ M3Holds (leanIsaInstance prog s) input (toI prog s q))
+        ∀ q ∈ S, ¬ (leanIsaInstance prog s).toOracle.Holds input (toI prog s q))
       (fun cl h ↦ cl.length ≤ 159 ∧ KeccakPre prog s (CS prog s S) cl h) εmsg εmsg keccakLead :=
   have he := frontErrors (prog := prog) (s := s) hs
   ((Spec.retInv (busTableSpec_leanIsa prog s input (fl := some (keccakRegion prog s))
@@ -328,7 +328,7 @@ noncomputable def m3FrontSpecAt (hs : s.Admissible prog) (hS : S.Finite) (hS1 : 
       he.2.2.2.2.2.2.2.2)
     (fun cl ↦ cl.length ≤ 157) (retOK_busTable _ _)).mono
     (Pre' := fun h ↦ (∃ W, firstWord h = some W) ∧
-      ∀ q ∈ S, ¬ M3Holds (leanIsaInstance prog s) input (toI prog s q))
+      ∀ q ∈ S, ¬ (leanIsaInstance prog s).toOracle.Holds input (toI prog s q))
     (fun _ hp ↦ by
       obtain ⟨⟨W, hW⟩, hd⟩ := hp
       exact ⟨W, hW, by rintro _ ⟨q, hq, rfl⟩ hin; exact hd q hq hin⟩)

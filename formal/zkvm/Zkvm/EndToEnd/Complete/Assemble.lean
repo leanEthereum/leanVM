@@ -127,12 +127,12 @@ noncomputable def honestRun (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (q : 
   honestOpening (leanIsaμ prog s) ρ q (openingClaims prog s rs kr.1 ood)
 
 /-- **The honest run follows `verify_execution`.** For sizes admissible for the program, a valid
-rate, a stack satisfying `M3Holds` of the leanISA instance, honest phases and the stacked opening's
+rate, a stack satisfying `Holds` of the leanISA instance, honest phases and the stacked opening's
 completeness, the honest run follows the verifier program from no commitment: every `require`
 passes, whatever the challenges. -/
 theorem follows_verifyExecution {prog : LeanIsaProgram} {s : Sizes}
     {input : PublicInput} {ρ : ℕ} {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog)
-    (hρ : validRate ρ) (hq : M3Holds (inst prog s) input q) (P : Phases) (hP : P.Honest prog s q) :
+    (hρ : validRate ρ) (hq : (inst prog s).toOracle.Holds input q) (P : Phases) (hP : P.Honest prog s q) :
     Follows (fun _ _ _ ↦ True) (honestRun prog s ρ q P)
       (verifyExecutionClaims computedBytecodeValue (bytecodeWords prog) (publicInputDigest input))
           [] := by
@@ -201,7 +201,7 @@ noncomputable def honestStrategy (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
 theorem follows_leanVmProgram {prog : LeanIsaProgram} {s : Sizes}
     {input : PublicInput} {ρ : ℕ}
     {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog) (hρ : validRate ρ)
-    (hq : M3Holds (inst prog s) input q) (P : Phases) (hP : P.Honest prog s q) :
+    (hq : (inst prog s).toOracle.Holds input q) (P : Phases) (hP : P.Honest prog s q) :
     Follows (fun _ _ b ↦ b = true) (honestProver prog s ρ q P)
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) [] := by
   rw [leanVmProgram_eq]
@@ -212,7 +212,7 @@ well-shaped words, from honest phases. -/
 theorem runI_leanVmProgram_of {prog : LeanIsaProgram} {s : Sizes}
     {input : PublicInput} {ρ : ℕ}
     {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog) (hρ : validRate ρ)
-    (hq : M3Holds (inst prog s) input q) (P : Phases) (hP : P.Honest prog s q)
+    (hq : (inst prog s).toOracle.Holds input q) (P : Phases) (hP : P.Honest prog s q)
     (chal : List Ev → E) :
     runI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
         (honestStrategy prog s ρ q P) chal = some true ∧

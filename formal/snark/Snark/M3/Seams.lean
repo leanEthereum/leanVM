@@ -17,7 +17,7 @@ The typed M3 is stated of an oracle `o : O` and a reading of it into the instanc
 
 An oracle may also owe an *auxiliary predicate* that no challenge of the front checks but a later reduction consumes at the table sumcheck's point (leanVM's Keccak region, `Snark.M3Instance.keccakStaged`). It is carried along the table sumcheck's challenges as a staged predicate (`Staged`): `full` before the first challenge, `stage ch` after the challenges `ch`, `atPoint pt` at the final point (the challenges reversed), holding at every point when it holds in full, and kept broken by a fresh challenge except at one value at most. The trivial one is `Staged.trivial`.
 
-The relation of an oracle (`OracleInstance.Holds`) is the tuple relation `M3Holds` of its columns and the auxiliary predicate (`holds_iff`).
+The relation of an oracle (`OracleInstance.Holds`) is the tuple relation `Holds` of its columns and the auxiliary predicate (`holds_iff`).
 -/
 
 namespace Snark.M3.Generic

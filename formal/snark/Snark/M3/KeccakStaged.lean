@@ -17,7 +17,7 @@ section
 /-!
 # The Keccak predicate along a point
 
-`M3Holds` asks of the Keccak region (`KeccakRegion.Holds`) that at every step `x` the state in
+`Holds` asks of the Keccak region (`KeccakRegion.Holds`) that at every step `x` the state in
 slots `25 … 49` is the first twelve rounds of the state in slots `0 … 24`. The protocol does not
 check this with challenges of its own: the Keccak reduction's first claim compares the two at the
 point `inst` of the `KECCAK` table's claims, which the table sumcheck draws. So the predicate is

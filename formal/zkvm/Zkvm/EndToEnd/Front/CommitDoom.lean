@@ -22,7 +22,7 @@ Steps 1 and 2 of the verifier program (`readAnnouncedSizes`, `commitStack`; `ver
 the announced sizes and the stack's root. Before the root, nothing is at stake: the doom is
 false, so no group of challenges is charged. The root creates the doom `CommitDoom`: for the sizes
 `s` the layout was built from, no candidate of the committed word `W₀` (`Candidates`, at the
-Johnson threshold `A μ R`, a parameter) satisfies `M3Holds` of the leanISA instance at `s` for the
+Johnson threshold `A μ R`, a parameter) satisfies `Holds` of the leanISA instance at `s` for the
 public input `input`.
 
 * `CommitDoom prog input A (layout, ρ) h`: the doom after the root, for the value
@@ -56,7 +56,7 @@ def CommitDoom (prog : LeanIsaProgram) (input : PublicInput) (A : ℕ → ℕ �
     (a : Verifier.Layout × ℕ) (h : List Ev) : Prop :=
   ∃ s W₀, a.1 = verifierLayout prog s ∧ firstWord h = some W₀ ∧
     ∀ q ∈ Candidates (leanIsaμ prog s) a.2 (A (leanIsaμ prog s) a.2) W₀,
-      ¬ M3Holds (leanIsaInstance prog s) input q
+      ¬ (leanIsaInstance prog s).toOracle.Holds input q
 
 /-- The commitment's doom is a property of the stack's root: later events keep it. -/
 theorem CommitDoom.append {prog : LeanIsaProgram} {input : PublicInput}

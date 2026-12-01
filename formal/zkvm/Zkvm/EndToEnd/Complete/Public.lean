@@ -37,7 +37,7 @@ leanVM): sample `r`, and claim of memory column `ℓ` at
 * `hPub`: the honest prover receives `r` and sends nothing; it returns the claims at the
   extensions of the two memory limbs at `(r, 0, …, 0)`, the lines through their cells `0, 1`
   (`PublicInput.eval₂Mle_linePoint`).
-* `follows_publicInputPhase`: on a stack satisfying `M3Holds`, its public lines (`MEMORY_0` holds
+* `follows_publicInputPhase`: on a stack satisfying `Holds`, its public lines (`MEMORY_0` holds
   `input₀, input₂`, `MEMORY_1` holds `input₁, input₃`) make the verifier's
   claims those values, so they are true claims (`TrueClaim`).
 -/
@@ -132,10 +132,10 @@ theorem trueClaim_memLine (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanI
     TrueClaim prog s q ⟨i, publicPoint (verifierLayout prog s) r, v⟩ :=
   ⟨memCol i, linePoint s.logMem_pos r, by rw [refCol_memCol, publicPoint_eq, hv]; rfl⟩
 
-/-- **The honest public-input step.** On a stack satisfying `M3Holds`, the verifier's claims,
+/-- **The honest public-input step.** On a stack satisfying `Holds`, the verifier's claims,
 computed from the public input's digest, are the honest ones, and they are true. -/
 theorem follows_publicInputPhase {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput}
-    {q : Column (leanIsaμ prog s)} (hq : M3Holds (inst prog s) input q) (cs : Commits) :
+    {q : Column (leanIsaμ prog s)} (hq : (inst prog s).toOracle.Holds input q) (cs : Commits) :
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ TrueClaims prog s q b ∧ b.length = 2) (hPub prog s q)
       (Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input)) cs := by
   have hlines := hq.2.2.2.1

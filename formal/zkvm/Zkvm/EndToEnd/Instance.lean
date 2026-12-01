@@ -78,7 +78,7 @@ noncomputable abbrev leanVmPiop : Snark.SnarkPiop where
   reduction x a := (EndToEnd.Sound.leanVmLsi a.1 (publicInputDigest x.2)).toReduction
   Valid x a q := ∃ (s : Sizes) (h : a.1.stackLog = leanIsaμ x.1 s),
     a.1 = verifierLayout x.1 s ∧ s.Admissible x.1 ∧
-      M3Holds (leanIsaInstance x.1 s) x.2 (castColumn h q)
+      (leanIsaInstance x.1 s).toOracle.Holds x.2 (castColumn h q)
   decode x a q := Extraction.candidateExecution x.1 x.2 a.1 q.values
 
 /-- **Stacked WHIR with the descent extractor** over the near-tuple decoder `D`, at level 0's

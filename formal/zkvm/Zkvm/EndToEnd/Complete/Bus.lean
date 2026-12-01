@@ -23,7 +23,7 @@ public import Zkvm.FiatShamir.RunWithHash
 
 The verifier program's bus phase (`verifyBusBalance`, `crates/verifier/src/bus.rs` at
 leanVM), against the honest prover of a stack `q`
-satisfying the leanISA instance's relation with honest padding (`M3Honest`). The prover passes
+satisfying the leanISA instance's relation with honest padding (`Honest`). The prover passes
 the grind for the push tree's depth, then receives the fingerprint: sixteen slot weights `w` and
 `β`.
 
@@ -179,13 +179,13 @@ theorem prod_split (tabs : ℕ → List E) (m : ℕ) :
 /-- **The push leaves' product** is the push tuples' fingerprint product. -/
 theorem prod_pushLeaves (alphas : List E) (hw : alphas.length = 16) (beta : E) :
     (pushLeaves prog s q alphas beta).prod =
-      (((inst prog s).tuples q .push).map (fpV beta alphas)).prod := by
+      (((inst prog s).toOracle.tuples q .push).map (fpV beta alphas)).prod := by
   rw [pushLeaves, prod_stackLeaves, show (sideSizes (fwLogs prog s) (pushBlocks s)).length =
     3 + (pushBlocks s).length by simp [sideSizes, fwLogs]; omega, prod_split]
   simp only [pushTabs_add_three]
   rw [List.map_range_getD (pushBlocks s) default
     fun b ↦ (tableTab prog s q beta alphas b).prod]
-  rw [M3Instance.tuples_eq, List.map_append, List.prod_append]
+  rw [M3.Generic.OracleInstance.tuples_eq, List.map_append, List.prod_append]
   simp only [pushTabs]
   rw [prod_framework_push prog s q beta _ hw,
     show ((pushBlocks s).map fun b ↦
@@ -195,13 +195,13 @@ theorem prod_pushLeaves (alphas : List E) (hw : alphas.length = 16) (beta : E) :
 /-- **The pull leaves' product** is the pull tuples' fingerprint product. -/
 theorem prod_pullLeaves (alphas : List E) (hw : alphas.length = 16) (beta : E) :
     (pullLeaves prog s q alphas beta).prod =
-      (((inst prog s).tuples q .pull).map (fpV beta alphas)).prod := by
+      (((inst prog s).toOracle.tuples q .pull).map (fpV beta alphas)).prod := by
   rw [pullLeaves, prod_stackLeaves, show (sideSizes (fwLogs prog s) (pullBlocks s)).length =
     3 + (pullBlocks s).length by simp [sideSizes, fwLogs]; omega, prod_split]
   simp only [pullTabs_add_three]
   rw [List.map_range_getD (pullBlocks s) default
     fun b ↦ (tableTab prog s q beta alphas b).prod]
-  rw [M3Instance.tuples_eq, List.map_append, List.prod_append]
+  rw [M3.Generic.OracleInstance.tuples_eq, List.map_append, List.prod_append]
   simp only [pullTabs]
   rw [prod_framework_pull prog s q beta _ hw,
     show ((pullBlocks s).map fun b ↦
@@ -209,14 +209,14 @@ theorem prod_pullLeaves (alphas : List E) (hw : alphas.length = 16) (beta : E) :
       prod_tables prog s q beta _ hw .pull, mul_comm]
 
 /-- **The shared root**: a balanced bus makes the push and pull leaves' products equal. -/
-theorem prod_push_eq_pull (hbal : (inst prog s).Balanced q) (alphas : List E)
+theorem prod_push_eq_pull (hbal : (inst prog s).toOracle.Balanced q) (alphas : List E)
     (halpha : alphas.length = 16) (beta : E) :
     (pushLeaves prog s q alphas beta).prod = (pullLeaves prog s q alphas beta).prod := by
   rw [prod_pushLeaves prog s q alphas halpha, prod_pullLeaves prog s q alphas halpha]
   exact (hbal.map _).prod_eq
 
 /-- **The count root is nonzero** when every count cell is. -/
-theorem prod_countLeaves_ne_zero (hcnt : (inst prog s).CountsNonzero q) :
+theorem prod_countLeaves_ne_zero (hcnt : (inst prog s).toOracle.CountsNonzero q) :
     (countLeaves prog s q).prod ≠ 0 := by
   refine prod_countTabs_ne_zero prog s q hcnt _ (countBlocks s) (by simp [sideSizes]) ?_ _
   intro b hb
@@ -254,13 +254,13 @@ theorem paddingWeight_eq_sum (z : List E) (n : ℕ) (hn : n ≤ 2 ^ z.length) :
   rw [h1, h2, multilinearEval_range _ _ _ rfl]
 
 /-- A padding row of an honest stack reads, column by column, as the verifier's padding row. -/
-theorem rowVal_padding (hP : (inst prog s).PaddingHonest q) (t : Fin 6) (x : Fin (2 ^ s.τ t))
+theorem rowVal_padding (hP : (inst prog s).toOracle.PaddingHonest q) (t : Fin 6) (x : Fin (2 ^ s.τ t))
     (hx : s.rows t ≤ x.val) :
     rowVal prog s q t x = fun i ↦ (tables.getD t default).padding.getD i 0 := by
   funext i
   rw [rowVal, padding_eq_map_ofK]
   split_ifs with hi
-  · rw [show (inst prog s).row q (opIdx t) x = _ from hP (opIdx t) x hx]
+  · rw [show (inst prog s).toOracle.row q (opIdx t) x = _ from hP (opIdx t) x hx]
     show ofK (padRow (opIdx t) ⟨i, hi⟩) = _
     simp only [padRow, opIdx, show 3 ≤ t.val + 3 by omega, ↓reduceIte, Nat.add_sub_cancel,
       List.getD_eq_getElem?_getD, List.getElem?_map]
@@ -274,7 +274,7 @@ theorem rowVal_padding (hP : (inst prog s).PaddingHonest q) (t : Fin 6) (x : Fin
 /-- **One block's contribution to the true total**: its selector times its extension, and the
 padding term the verifier adds, `pad_n · (φ(p) + 1)`: in characteristic two, the honest leaves `1`
 of the padding rows and that term add up to the padding rows' fingerprints. -/
-theorem sum_block_true (hP : (inst prog s).PaddingHonest q) (β : E) (w : List E) (p : List E)
+theorem sum_block_true (hP : (inst prog s).toOracle.PaddingHonest q) (β : E) (w : List E) (p : List E)
     (sel : E) (t : Fin 6) (coords : List Form) (hp : s.τ t ≤ p.length) :
     ∑ x : Fin (2 ^ s.τ t), eqEval (p.take (s.τ t)) (boolPoint (s.τ t) x) *
         (sel * blockVal β w ⟨s.τ t, s.rows t, coords, t⟩ (rowVal prog s q t x)) =
@@ -308,7 +308,7 @@ theorem padSum_cons (w : List E) (β : E) (p : List E) (sel : E) (b : BusBlock)
 /-- **The true total of a fold**: the forms a side's blocks accumulate, summed over every table's
 rows against the point, are the blocks' selector-weighted extensions plus the padding terms, on an
 honest stack. -/
-theorem sum_owner_tables (hP : (inst prog s).PaddingHonest q) (β : E) (w : List E) (p : List E)
+theorem sum_owner_tables (hP : (inst prog s).toOracle.PaddingHonest q) (β : E) (w : List E) (p : List E)
     (hp : ∀ t, s.τ t ≤ p.length) :
     ∀ l : List (E × BusBlock),
       (∀ y ∈ l, ∃ t : Fin 6, y.2 = ⟨s.τ t, s.rows t, y.2.coordinates, t⟩) →
@@ -478,7 +478,7 @@ theorem trueTotal_congr (p : List E) {F G : List (List Form)} (side : ℕ)
 
 /-- **The true total of a side's fold** is the side's total with its padding terms, when the forms
 start empty and the stack is honest. -/
-theorem fold_trueTotal (hP : (inst prog s).PaddingHonest q) (side : ℕ) (hside : side < 3)
+theorem fold_trueTotal (hP : (inst prog s).toOracle.PaddingHonest q) (side : ℕ) (hside : side < 3)
     (w : List E) (β : E) (blocks : List BusBlock)
     (hown : ∀ b ∈ blocks, ∃ t : Fin 6, b = ⟨s.τ t, s.rows t, b.coordinates, t⟩) (fw : List ℕ)
     (tabs : ℕ → List E)
@@ -561,7 +561,7 @@ theorem countBlocks_deg2 (sels : List E) :
   rw [hterm]; simp
 
 /-- **The honest bus result is true.** -/
-theorem busGood_honestBus (hP : (inst prog s).PaddingHonest q) (alphas : List E)
+theorem busGood_honestBus (hP : (inst prog s).toOracle.PaddingHonest q) (alphas : List E)
     (halpha : alphas.length = 16) (β : E) (p bp : List E) (hp : p.length = busDepth prog s) :
     BusGood prog s q (honestBus prog s q alphas β p bp) := by
   set w := alphas
@@ -636,7 +636,7 @@ count root, the bytecode share's last round and its value), and the result is tr
 true framework claims, and totals that are the true totals of the forms. -/
 theorem follows_verifyBusBalance {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput}
     {q : Column (leanIsaμ prog s)} (hD : busDepth prog s < 64)
-    (hq : M3Honest (inst prog s) input q) (cs : Commits) :
+    (hq : (inst prog s).toOracle.Honest input q) (cs : Commits) :
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ BusGood prog s q b) (hBus prog s q)
       (verifyBusBalance computedBytecodeValue (verifierLayout prog s)) cs := by
   obtain ⟨⟨-, hbal, hcnt, -, -⟩, hP⟩ := hq
