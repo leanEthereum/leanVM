@@ -2,6 +2,7 @@ module
 
 public import X86.Cfg.PoolRunD
 public import X86.Cfg.PoolRunW
+public import X86.Cfg.UntilKit
 
 /-!
 # The pool's composition: the two-phase machine reaches the goal
@@ -10,7 +11,8 @@ public import X86.Cfg.PoolRunW
 its local runs from `PoolSegs` inevitably reaches any goal `Q` that holds at Abort and when the dispatcher's run is at
 its return (`hdone`). The step obligation of `eventually_runsE`: some thread runs (`enabled_of_inv`; the dispatcher
 before its return), and every running thread takes its pending run's chosen step (`step_local`), or its site's step
-(`disp_at`, `wk_at`), or ends its task (`disp_busy`, `wk_busy`).
+(`disp_at`, `wk_at`), or ends its task (`disp_busy`, `wk_busy`); `pool_step` states it. `pool_runsU`: the same in Until
+form (`eventually_runsU`), every step from a state of `IA` outside the goal.
 -/
 
 namespace X86.Conc.Rel
@@ -21,8 +23,8 @@ open Std X86.End X86.Conc.Pool
 
 variable [Host]
 
-/-- **The pool's code reaches the goal.** -/
-theorem pool_runs {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
+/-- **The pool's step obligation** (`eventually_runsE`'s, for `IA`). -/
+theorem pool_step {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
     (he : EnvOk c.toEnv ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2)) (hc : CtxOk c)
     (hX : ExtTraps ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2)) (hok : ProgStoresOk)
     {U : BitVec 64 → Prop} (hUp : ∀ p, (poolB p ∨ c.m0.dmem.get? p = Option.none) → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p)
@@ -30,9 +32,12 @@ theorem pool_runs {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
       U p ∧ ¬ c.F.out 0 c.F.n c.m0 p)
     {Q : DState → Prop} (hQa : ∀ x, Aborted x.1.1 → Q x)
     (hdone : ∀ x ps a f r, Inv c.F.n c.T ps → RelP c x ps a f → ps.d = .done → f c.i0 = some r → r.at → Q x) :
-    ∀ x m f, IA c x m f →
-      Eventually (astepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.errno c.F c.m0 U) Q x := by
-  refine eventually_runsE ltM_wf (IA c) IA_runs fun x m f hI hnQ M hM ↦ ?_
+    ∀ x m f, IA c x m f → ¬ Q x → ∀ M : Nat → Run → Prop,
+      (∀ k a, f k = some a → ¬ a.at → lstep c.toEnv a (M k) ∧ ∀ b, M k b → Eventually (lstep c.toEnv) Run.at b) →
+      astepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.errno c.F c.m0 U x fun y ↦
+        ∃ m' f', IA c y m' f' ∧
+          (ltM m' m ∨ m' = m ∧ ∃ k a b, f k = some a ∧ ¬ a.at ∧ M k b ∧ f' = upd f k (some b)) := by
+  intro x m f hI hnQ M hM
   obtain ⟨ps, a, hinv, h, rfl⟩ : I c x m f := hI.resolve_right fun ⟨hab, _⟩ ↦ hnQ (hQa x hab)
   refine ⟨?_, fun j hen ↦ ?_⟩
   · by_cases hdn : ps.d = .done
@@ -78,6 +83,33 @@ theorem pool_runs {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
     · obtain ⟨t, ht, -⟩ := hen
       rw [(h.none j hj0 fun d hd e ↦ hw ⟨d, hd, e⟩).1] at ht
       cases ht
+
+/-- **The pool's code reaches the goal.** -/
+theorem pool_runs {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
+    (he : EnvOk c.toEnv ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2)) (hc : CtxOk c)
+    (hX : ExtTraps ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2)) (hok : ProgStoresOk)
+    {U : BitVec 64 → Prop} (hUp : ∀ p, (poolB p ∨ c.m0.dmem.get? p = Option.none) → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p)
+    (hUw : ∀ x ps a f, RelP c x ps a f → ∀ p, (dW c p ∨ ∃ d ∈ a.ws, wW c.toEnv d p) →
+      U p ∧ ¬ c.F.out 0 c.F.n c.m0 p)
+    {Q : DState → Prop} (hQa : ∀ x, Aborted x.1.1 → Q x)
+    (hdone : ∀ x ps a f r, Inv c.F.n c.T ps → RelP c x ps a f → ps.d = .done → f c.i0 = some r → r.at → Q x) :
+    ∀ x m f, IA c x m f →
+      Eventually (astepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.errno c.F c.m0 U) Q x :=
+  eventually_runsE ltM_wf (IA c) IA_runs (pool_step hs he hc hX hok hUp hUw hQa hdone)
+
+/-- **The pool's code reaches the goal, in Until form**: every step from a state of `IA` outside the goal. -/
+theorem pool_runsU {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
+    (he : EnvOk c.toEnv ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2)) (hc : CtxOk c)
+    (hX : ExtTraps ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2)) (hok : ProgStoresOk)
+    {U : BitVec 64 → Prop} (hUp : ∀ p, (poolB p ∨ c.m0.dmem.get? p = Option.none) → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p)
+    (hUw : ∀ x ps a f, RelP c x ps a f → ∀ p, (dW c p ∨ ∃ d ∈ a.ws, wW c.toEnv d p) →
+      U p ∧ ¬ c.F.out 0 c.F.n c.m0 p)
+    {Q : DState → Prop} (hQa : ∀ x, Aborted x.1.1 → Q x)
+    (hdone : ∀ x ps a f r, Inv c.F.n c.T ps → RelP c x ps a f → ps.d = .done → f c.i0 = some r → r.at → Q x) :
+    ∀ x m f, IA c x m f →
+      EventuallyU (astepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.errno c.F c.m0 U)
+        (fun x ↦ (∃ m f, IA c x m f) ∧ ¬ Q x) Q x :=
+  eventually_runsU ltM_wf (IA c) IA_runs (pool_step hs he hc hX hok hUp hUw hQa hdone)
 
 end
 
