@@ -17,7 +17,7 @@ soundness by `soundnessErrorAS Q` (`LeanVM.Protocol.LeanVMSoundAS`) and complete
 functions from one random permutation costs `rpmError q` more, `q` the experiment's permutation
 calls (at most `verifierPermCalls` for the verifier, `completenessPermCalls fuel` for the honest
 prover and the verifier). The end statements bound the sums in bits:
-`LeanVM.soundnessRpmAS_le_statement` (`LeanVM.Protocol.LeanVMSoundAS`), `LeanVM.Rpm.completenessRpm_le`.
+`LeanVM.soundnessRpmAS_le_statement` (`LeanVM.Protocol.LeanVMSoundAS`), `LeanVM.Rpm.completenessErrors_le`.
 -/
 
 namespace LeanVM

@@ -676,7 +676,7 @@ theorem isTotalQueryBound_honestComp {σ : Seed} {P : VerifierProgram Bool} {hei
 /-- A run of an adversary then a computation against the logged oracles, from any log: with every
 query answered from the final log, the adversary outputs its output and the computation its
 verdict. -/
-theorem look_of_mem_support {α : Type} {A : OracleComp KeccakCalls α}
+private theorem look_of_mem_support {α : Type} {A : OracleComp KeccakCalls α}
     {V : α → OracleComp KeccakCalls Bool} {ℓ₀ : Log} {z : (α × Bool) × Log}
     (hz : z ∈ support ((simulateQ loggedRO (A >>= fun a ↦ (a, ·) <$> V a)).run ℓ₀)) :
     simulateQ (lookImpl z.2) A = some z.1.1 ∧ simulateQ (lookImpl z.2) (V z.1.1) = some z.1.2 := by
@@ -801,19 +801,6 @@ theorem one_le_powPot_of_look {σ : Seed} {P : VerifierProgram Bool} {S : Strate
         keyOf_nonceInput hfuel hκ (Nat.pos_of_ne_zero hfuel0)⟩)
     rw [← hterm]
     exact Finset.single_le_sum (fun _ _ ↦ bot_le) hmem
-
-/-- **The final inequality.** On every reachable outcome of the logged experiment in which the
-verifier rejects the honest prover's proof, the potential of the final log is at least `1`. -/
-theorem one_le_powPot {σ : Seed} {P : VerifierProgram Bool} {S : Strategy} {bits fuel : ℕ}
-    (hfuel : fuel ≤ 2 ^ 64) (hfuel0 : fuel ≠ 0)
-    (hP : GrindThenSample P)
-    (hc : ∀ chal, runI P S chal = some true) (hs : ∀ chal, shapedI P S chal)
-    (hg : ∀ h b k, P.after h = some (.grind b k) → S.Follows h → b ≤ bits)
-    {z : (Proof × Bool) × Log} (hz : z ∈ support (logExperiment (honestComp σ P S fuel)
-      (verifierComp σ P))) (hrej : z.1.2 = false) :
-    1 ≤ powPot bits fuel z.2 := by
-  obtain ⟨hA, hV⟩ := look_of_mem_support hz
-  exact one_le_powPot_of_look hfuel hfuel0 hP hc hs hg hA (hrej ▸ hV)
 
 /-- **The potential bound, for an adversary then a computation.** For `bits ≤ 64`, a fuel of at
 most `2^64` and an event `E` of the adversary's output: if on every log on which the adversary `A`

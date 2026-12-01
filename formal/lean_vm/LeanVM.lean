@@ -8,7 +8,6 @@ public import LeanVM.Guest.Batch.Transcript
 public import LeanVM.Guest.EndRpm
 public import LeanVM.Guest.Budget.Closed
 public import LeanVM.Prover.EndChild
-public import LeanVM.Protocol.EndToEnd.Complete.Adaptive
 public import LeanVM.Protocol.Verifier.Defers
 public import LeanVM.Prover.ExecuteSound
 public import LeanVM.Prover.ExecuteComplete

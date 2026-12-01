@@ -28,8 +28,7 @@ recorded (`Rpm.runAdversaryThen`).
 * `logged_run`: the adversary run with its queries recorded (`Common.loggedOracles`), then against
   the lazy permutation, is its run with its permutation queries recorded, the coins left out.
 * `map_soundnessExperiment`: so the statement's soundness experiment, its transcript's coins left
-  out, is the two-call experiment; `completeness_of_withHash` gives completeness on a fixed
-  statement (`FixedCompleteness`) from the two-call one.
+  out, is the two-call experiment.
 -/
 
 open OracleComp OracleSpec
@@ -168,39 +167,6 @@ theorem map_soundnessExperiment (A : RandomPermutationAdversary) :
   simp only [knowledgeSoundnessExperiment, soundnessExperimentWithHash, Rpm.runAdversaryThen,
     runWithRandomPermutation, simulateQ_bind, simulateQ_pure, StateT.run'_eq, StateT.run_bind,
     StateT.run_pure, map_bind, map_pure, hA, bind_map_left, hV]
-
-/-! ## Completeness -/
-
-/-- **Completeness on a fixed statement**: the statement's `Completeness` at the adversary that
-outputs the statement, the execution and the rate without a query
-(`fixedCompleteness_of_completeness`, `Complete/Adaptive.lean`). Trying `2^35` nonces per proof of
-work, the honest prover's proof of an execution within the verifier's size cap is rejected with
-probability at most `2^-256`. -/
-def FixedCompleteness : Prop :=
-  ∀ (program : LeanIsaProgram) (input : PublicInput) (execution : Execution program) (ρ : ℕ),
-    ValidExecution program input execution → execution.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 →
-    Pr{let v ← runWithRandomPermutation (proveAndVerify program input
-        (Prover.prove queryPermutation program input execution ρ (2 ^ 35)))}[v = false] ≤
-      (2 : ℝ≥0∞)⁻¹ ^ 256
-
-theorem verifierCompletenessExperiment_eq_withHash (prog : LeanIsaProgram) (input : PublicInput)
-    (t : Execution prog) (ρ fuel : ℕ) :
-    runWithRandomPermutation (proveAndVerify prog input
-        (Prover.prove queryPermutation prog input t ρ fuel)) =
-      verifierCompletenessExperimentWithHash proverWithHash prog input t ρ fuel := by
-  simp only [proveAndVerify, verifierCompletenessExperimentWithHash,
-    runWithRandomPermutation, prover_queryPermutation, verifier_queryPermutation]
-  rw [← simulateQ_lazy_keccakCallsOverQueryPermutation, simulateQ_bind, simulateQ_bind]
-  simp only [simulateQ_bind]
-  congr 2
-  funext x
-  cases x <;> simp only [simulateQ_pure]
-
-/-- **Completeness, from the two-call experiment.** -/
-theorem completeness_of_withHash (h : CompletenessWithHash) : FixedCompleteness := by
-  intro prog input t ρ hv hs hρ
-  rw [verifierCompletenessExperiment_eq_withHash]
-  exact h prog input t ρ hv hs hρ
 
 end LeanVM
 

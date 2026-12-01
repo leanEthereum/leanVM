@@ -55,8 +55,8 @@ placed at the certificates' cells `cert` (`Memory.HonestAt`):
 `CompletePiecesWithin` splits the size at a call tree's instruction counts `cnt T op`, and
 `guest_complete_within` gives `GuestCompleteWithin b`. `aggregate_complete_of`
 (`LeanVM/Guest/EndRpm.lean`) composes with the protocol's completeness in the random-permutation
-model: the honest prover's proof of that execution is rejected with probability at most the bound
-of `Completeness`.
+model: the honest prover's proof of that execution is rejected with probability at most
+`completenessError fuel + rpmError (completenessPermCalls fuel)` (`Rpm.completenessRpm`).
 -/
 
 namespace LeanVM.Guest.End

@@ -191,19 +191,16 @@ adversary and each of the at most `2^52` calls of the honest prover and the veri
 and Keccak-f[1600] (each may complete a proof of work whose `2^35` nonces all failed), and `2^-508`
 for each ordered pair among the adversary's queries and the at most `2^82` permutation calls of the
 honest prover and the verifier (Keccak-256 and Keccak-f[1600] built from one permutation). It is at
-most `2^-256` at `Q = 0`, below `1` for every `Q ≤ 2^252`, and at least `1` for every
-`Q ≥ 2^254`. -/
+most `2^-256` at `Q = 0` and below `1` for every `Q ≤ 2^252`. -/
 noncomputable def completenessBound (Q : ℕ) : ℝ≥0∞ :=
   (Q + 2 ^ 52 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 320 + (Q + 2 ^ 82 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 508
 
 /-- **Completeness in the random-permutation model**: an adversary of at most `Q` queries to `π`
-and `π⁻¹` (its coins free) chooses a program, a public input, an execution and a rate; the honest
-prover then proves it. The choice is in scope (`CompletenessChoice.Valid`) and yet the verifier
-rejects the proof, or the prover makes none, with probability at most `completenessBound Q`. An
-adversary that outputs a fixed choice without a query (`Q = 0`) gives the bound `2^-256` for every
-statement fixed in advance. Within the cap the widest grind is the bus's, `busGrindingBits` of a
-push tree of depth at most `30`, `27` bits, and `2^35 = 2^27 · 2^8` nonces miss a `27`-bit proof of
-work with probability at most `2^-320`. -/
+and `π⁻¹` (its coins free) chooses a program, a public input, an execution and a rate; the choice
+is in scope and yet the honest prover's proof is rejected, or none is made, with probability at
+most `completenessBound Q` (`2^-256` for a statement fixed in advance, `Q = 0`). The `2^35` nonces
+per proof of work cover the widest grind within the cap, the bus's `27` bits (`busGrindingBits` at
+depth `30`), and miss it with probability at most `2^-320`. -/
 def Completeness : Prop :=
   ∀ (adversary : CompletenessAdversary) (Q : ℕ),
     Common.QueryCostAtMost adversary Common.permutationCallCost Q →

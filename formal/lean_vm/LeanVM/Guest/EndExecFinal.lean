@@ -24,6 +24,7 @@ public import LeanVM.Guest.EndExecCAlign
 public import LeanVM.Guest.Budget.MainExact
 public import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.CoreMode.Fam.ResGaps
+public import LeanVM.Protocol.EndToEnd.Complete.Rpm
 
 @[expose] public section
 
@@ -170,11 +171,11 @@ theorem guestExecution_complete_on_verified_honest_children (s : NodeStatement) 
 open OracleComp OracleSpec in
 /-- **The guest's prover makes the honest prover's proof of its execution**: where `guestExecution`
 returns `t`, `guestProve`'s proof is rejected or not made exactly as the honest prover's proof of
-`t` (`FixedCompleteness`), for any program `guest`. -/
+`t` (`LeanVM.completeness_fixed`), for any program `guest`. -/
 theorem guestProve_complete {guest : LeanIsaProgram} {s : NodeStatement} {w : NodeWitness}
     {t : Execution guest} (he : guestExecution guest s w = .ok t)
     (hv : ValidExecution guest (PublicInput.ofDigest (statementDigest (deployedIv guest) s)) t)
-    (hsz : t.committedSize ≤ 2 ^ 30) {ρ : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hC : LeanVM.FixedCompleteness) :
+    (hsz : t.committedSize ≤ 2 ^ 30) {ρ : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hC : LeanVM.Completeness) :
     let input := PublicInput.ofDigest (statementDigest (deployedIv guest) s)
     Pr{let accepted ← Common.runWithRandomPermutation (proveAndVerify guest input
         (guestProve Common.queryPermutation guest s w ρ (2 ^ 35)))}[accepted = false] ≤
@@ -185,7 +186,7 @@ theorem guestProve_complete {guest : LeanIsaProgram} {s : NodeStatement} {w : No
     simp only [guestProve, he]
   intro input
   rw [hp]
-  exact hC _ _ t ρ hv hsz hρ
+  exact LeanVM.completeness_fixed hC hv hsz hρ
 
 end LeanVM.Guest.EndExec
 
