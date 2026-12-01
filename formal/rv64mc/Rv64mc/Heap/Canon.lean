@@ -16,7 +16,7 @@
 
   ## Main results
 
-  * `canon_init`: `Heap::init` gives the canonical form with nothing in use
+  * `canon_init`, `canon_init_guest`: `Heap::init` gives the canonical form with nothing in use (at the guest's heap)
   * `firstFit_spec`: for alignment dividing 8, the first suitable hole's front
   * `allocate_canon`, `allocate_of_suits`: allocation keeps the form; it fails only where no hole suits
   * `deallocate_canon`, `deallocate_free`: freeing a block in use never panics, keeps the form, and frees exactly
@@ -164,7 +164,8 @@ theorem splitHole_small (h : Hole) (s align : Nat) (hal : align ∣ 8) (ha : 8 �
 
 theorem firstFit_split {hs : List Hole} {s align p : Nat} {hs' : List Hole}
     (h : firstFit hs s align = some (p, hs')) :
-    ∃ pre g post pieces, hs = pre ++ g :: post ∧ hs' = pre ++ pieces ++ post ∧ splitHole g s align = some (p, pieces) := by
+    ∃ pre g post pieces, hs = pre ++ g :: post ∧ hs' = pre ++ pieces ++ post ∧
+      splitHole g s align = some (p, pieces) := by
   induction hs generalizing hs' with
   | nil => simp [firstFit] at h
   | cons g t ih =>
@@ -303,14 +304,21 @@ theorem canon_init (bottom size : Nat) (hb : 8 ∣ bottom) (hs : minSize ≤ siz
 #guard_msgs in
 #print axioms canon_init
 
+/-- `canon_init` at the guest's heap, `0x20000000..0x78000000`. -/
+theorem canon_init_guest : Canon (LHeap.init 0x20000000 (0x78000000 - 0x20000000)).list [] :=
+  canon_init _ _ (by decide) (by decide)
+
+/-- info: 'Rv64mc.Heap.Llff.canon_init_guest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms canon_init_guest
+
 /-- For alignment dividing 8 and an 8-aligned request on 8-aligned holes, first fit takes the front of the first
 suitable hole. -/
-theorem firstFit_spec (hs : List Hole) (s align : Nat) (hal : align ∣ 8) (h8 : 8 ∣ s) (hmin : minSize ≤ s)
+theorem firstFit_spec (hs : List Hole) (s align : Nat) (hal : align ∣ 8) (h8 : 8 ∣ s)
     (ha : ∀ h ∈ hs, 8 ∣ h.addr ∧ 8 ∣ h.size) (p : Nat) (hs' : List Hole) :
     firstFit hs s align = some (p, hs') ↔
       ∃ pre h post, hs = pre ++ h :: post ∧ (∀ g ∈ pre, ¬ suits g.size s) ∧ suits h.size s ∧ p = h.addr ∧
         hs' = pre ++ (if h.size = s then [] else [⟨h.addr + s, h.size - s⟩]) ++ post := by
-  have _ := hmin  -- not needed by the proof
   induction hs generalizing hs' with
   | nil => simp [firstFit]
   | cons g t ih =>

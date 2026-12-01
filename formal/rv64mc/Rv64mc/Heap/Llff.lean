@@ -21,7 +21,8 @@
   * `LHeap.init`, `LHeap.alloc`, `LHeap.dealloc` (`Heap::init`, `Heap::allocate_first_fit`, `Heap::deallocate`); the
     guest's `galloc`, `gdealloc`, `grealloc` (`GlobalAlloc`'s `alloc`, `dealloc` and default `realloc`)
   * `topOf`: the end of the highest block in use, read off the holes
-  * `HolesAt`: the hole list's headers in memory
+  * `HolesAt`: the hole list's headers in memory (used by `Rv64mc.Heap.Frame.AllocAt`; F2 proves the image's
+    `allocate_first_fit` and `deallocate` take it to the model's result)
 -/
 
 import Mathlib.Data.List.Basic

@@ -127,7 +127,7 @@ theorem Canon.alloc_spec {l l' : HoleList} {live : List Hole} (hc : Canon l live
   have h8 := (alignSize_spec size).2
   have hm := (alignSize_spec size).1
   obtain ⟨pre, h, post, hsplit, hpre, hsu, hp, -⟩ :=
-    (firstFit_spec _ _ _ hal h8 hm (fun g hg => ⟨(hc.hole g hg).2.1, (hc.hole g hg).2.2.1⟩) _ _).1 hf
+    (firstFit_spec _ _ _ hal h8 (fun g hg => ⟨(hc.hole g hg).2.1, (hc.hole g hg).2.2.1⟩) _ _).1 hf
   refine ⟨rfl, rfl, rfl, h, by rw [hsplit]; simp, hp, hsu, fun g hg hgs => ?_⟩
   rw [hsplit] at hg
   have hs := hc.sorted; rw [hsplit] at hs
@@ -356,6 +356,25 @@ theorem copyLoop_hi {S align : Nat} (hal : align ∣ 8) (hS : alignSize S = S) {
     exact ⟨max_le hU hm, hx', hc'⟩
 
 /-! ## Axioms -/
+
+/-- info: 'Rv64mc.Heap.Llff.Canon.alloc_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Canon.alloc_spec
+
+/-- info: 'Rv64mc.Heap.Llff.Canon.copy_pass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Canon.copy_pass
+
+/-- info: 'Rv64mc.Heap.Llff.copyLoop_inv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms copyLoop_inv
+
+/-- info: 'Rv64mc.Heap.Llff.Canon.addr_le_hi' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Canon.addr_le_hi
+
+/-- info: 'Rv64mc.Heap.Llff.Canon.hi_le_top' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Canon.hi_le_top
+
+/-- info: 'Rv64mc.Heap.Llff.Canon.hole_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Canon.hole_eq
+
 
 /-- info: 'Rv64mc.Heap.Llff.Canon.hi_le' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Canon.hi_le

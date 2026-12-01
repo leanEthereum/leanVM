@@ -65,7 +65,7 @@ theorem Canon.alloc_free {l l' : HoleList} {live : List Hole} (hc : Canon l live
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl, rfl⟩ := he
   obtain ⟨pre, h, post, hsplit, -, hsu, hp, hl'⟩ :=
-    (firstFit_spec _ _ _ hal (alignSize_spec size).2 (alignSize_spec size).1
+    (firstFit_spec _ _ _ hal (alignSize_spec size).2
       (fun g hg => ⟨(hc.hole g hg).2.1, (hc.hole g hg).2.2.1⟩) _ _).1 hf
   have hs := hc.sorted; rw [hsplit] at hs
   have hpre : ∀ g ∈ pre, g.stop < h.addr := fun g hg => (List.pairwise_append.1 hs).2.2 g hg h (by simp)
