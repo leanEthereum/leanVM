@@ -5,14 +5,19 @@
 //! `guest-export <lean_vm dir> --placeholders K [--check]` writes only the placeholders the Lean tools parse the guest
 //! with, `Placeholders.txt` (`placeholder_map` at the log size `K`, as text), reading nothing of the compiled guest:
 //! `scripts/guest-artifact` runs it on the way to the fixed point, before the artefact exists at that size.
+//! `guest-export <lean_vm dir> --compiler-digest` prints the digest of the guest's compiler, the Lean sources
+//! `crates/aggregation/inputs.rs` lists, which `scripts/guest-artifact` writes in the artefact's `compiler` line.
 //! `LEANVM_GUEST_DIFF=<dir> [LEANVM_GUEST_EXEC=<dir>] guest-export --guest-diff`: the guest-diff cases instead
 //! (`lean_export::guest_diff`).
+
+#[path = "../../../../../crates/aggregation/inputs.rs"]
+mod inputs;
 
 use leanvm_guest_export::lean_export;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-const USAGE: &str = "usage: guest-export <lean_vm dir> [--placeholders K] [--check]";
+const USAGE: &str = "usage: guest-export <lean_vm dir> [--placeholders K | --compiler-digest] [--check]";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -32,6 +37,10 @@ fn main() {
         .map(|(_, a)| a)
         .expect(USAGE);
     let root = Path::new(root);
+    if args.iter().any(|a| a == "--compiler-digest") {
+        println!("{}", inputs::compiler_digest(&root.join("../..")));
+        return;
+    }
 
     let mut stale = Vec::new();
     let files = if let Some(kbc) = placeholders {

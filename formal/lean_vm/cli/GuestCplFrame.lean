@@ -108,7 +108,7 @@ def main (args : List String) : IO UInt32 := do
   let shown := if detail then bad else bad.extract 0 40
   for b in shown do IO.println s!"  {b}"
   if bad.size > shown.size then IO.println s!"  ... {bad.size - shown.size} more (--detail)"
-  let (pls, _) ← orThrow (placeProgram P)
+  let (pls, _) ← IO.ofExcept (placeProgram P)
   let mut okT := 0
   let mut badT : Array String := #[]
   let mut ntmps := 0

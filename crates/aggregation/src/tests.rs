@@ -806,10 +806,11 @@ fn malformed_raw_signatures_are_errors() {
 /// An artefact compiled from other placeholders than its own size's, or whose IV is not its bytecode's, is refused.
 #[test]
 fn a_stale_or_altered_artefact_is_refused() {
-    let (input, rest) = ARTIFACT.split_once('\n').unwrap();
-    let stale = format!("input {}\n{rest}", "0".repeat(64));
+    let (compiler, rest) = ARTIFACT.split_once('\n').unwrap();
+    let (input, rest) = rest.split_once('\n').unwrap();
+    let stale = format!("{compiler}\ninput {}\n{rest}", "0".repeat(64));
     assert!(load(&stale).unwrap_err().starts_with("stale"));
     let (iv, rest) = rest.split_once('\n').unwrap();
-    let altered = format!("{input}\n{iv}\n{}", rest.replacen("\nX ", "\nM ", 1));
+    let altered = format!("{compiler}\n{input}\n{iv}\n{}", rest.replacen("\nX ", "\nM ", 1));
     assert!(load(&altered).unwrap_err().contains("`iv`"));
 }

@@ -558,7 +558,7 @@ open GuestCplEval in
 def main (args : List String) : IO UInt32 := do
   let check := args.contains "--check"
   let P ← input
-  let (pls, _) ← orThrow (placeProgram P)
+  let (pls, _) ← IO.ofExcept (placeProgram P)
   let sizes := (pls.map fun pf => blockSize pf.fn.body).toArray
   let names := (P.map (·.name)).toArray
   let cutEntries := entriesOf names cutNames

@@ -412,19 +412,6 @@ A proof names a core function by its name, not by its index, which an added func
 loop helper (`__loop{k}_f`, the `k`-th loop the compiler lowers in `f`) by its caller and its
 place among the caller's loops: `{caller}_loop{k}`, the `k`-th loop the caller's body names. -/
 
-/-- The functions a block names, in order, by index. -/
-partial def callees : List Stmt → List FnId
-  | [] => []
-  | s :: ss =>
-    let here := match s with
-      | .call f _ _ => [f]
-      | .callIf _ f _ => [f]
-      | .dispatch _ fs _ _ => fs
-      | .ite _ z e => callees z ++ callees e
-      | .match_ _ arms => arms.flatMap callees
-      | .atom _ | .ret _ => []
-    here ++ callees ss
-
 def isLoop (name : String) : Bool := name.startsWith "__loop"
 
 /-- Each function's stable name: its own, a loop's from its first caller (`{caller}_loop{k}`). -/
@@ -432,7 +419,7 @@ partial def stableNames (names : Array String) (P : LeanVM.Core.Program) : Array
   -- a loop's first caller other than itself, and its place among that caller's loops
   let mut parent : Std.HashMap String (Nat × Nat) := {}
   for (f, j) in P.zipIdx do
-    let loops := (((callees f.body).map fun g => names.getD (g - 1) "").filter fun g =>
+    let loops := (((Memory.Stmt.blockCallees f.body).map fun g => names.getD (g - 1) "").filter fun g =>
       isLoop g && g != names.getD j "").eraseDups
     for (g, k) in loops.zipIdx do
       if !parent.contains g then parent := parent.insert g (j, k)
@@ -623,8 +610,9 @@ end GuestCore
 open GuestCore in
 def main (args : List String) : IO UInt32 := do
   let placeholders ← LeanVM.Frontend.guestPlaceholders
-  let parsed ← LeanVM.Frontend.load (LeanVM.Frontend.guestInput placeholders)
-  let expanded ← LeanVM.Frontend.orThrow LeanVM.Frontend.guestFile (LeanVM.Frontend.Expand.expandAll parsed.program)
+  let input := LeanVM.Frontend.guestInput placeholders
+  let parsed ← LeanVM.Frontend.load input
+  let expanded ← IO.ofExcept (LeanVM.Frontend.expand input parsed)
   let P : LeanVM.Core.Program := expanded.map (·.fn.core)
   let names : Array String := (expanded.map (·.fn.name)).toArray
   -- the function of a name
@@ -648,9 +636,13 @@ def main (args : List String) : IO UInt32 := do
       -- its innermost inlined callee (`g.x`) when that is unique, else by order (`x@k`, the `k`-th
       -- value named `x` first)
       let (m, _) := f.numbering
-      -- a loop's bound, which the compiler names after the loop (`__loop0_f__bound`): `bound`
+      -- a loop's bound and entry bound, which the expansion names after the loop (`__loop0_f__bound`): `bound`,
+      -- `entry`
       let plain (n : String) : String :=
-        if n.startsWith "__loop" && n.endsWith "__bound" then "bound" else n
+        if !n.startsWith "__loop" then n
+        else if n.endsWith "__bound" then "bound"
+        else if n.endsWith "__entry" then "entry"
+        else n
       let binds := e.binds.toList.filterMap fun (n, v) => m[v]?.map (plain n, v, ·)
       let callee (v : V) : String := (v.path.findSome? fun | .i g _ => some g | _ => none).getD ""
       -- each value's first name; per name, its values in order and how many have each callee

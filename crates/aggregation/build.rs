@@ -1,18 +1,20 @@
 //! The guest the prover loads, `guests/lean_ethereum.compiled`, is the Lean back end's compilation of
 //! `guests/lean_ethereum.py` at the fixed point on its own size, and it is not committed: this script writes it with
 //! `formal/lean_vm/scripts/guest-artifact` when a file it is compiled from changed since the last build, or takes the
-//! file `LEANVM_GUEST_ARTIFACT` names, written by that script from the same tree. A source package without the Lean
-//! tree (the Python sdist, `bindings/python/scripts/complete-sdist.sh`) ships the artefact in `guests/`, and it is taken
-//! as is.
+//! file `LEANVM_GUEST_ARTIFACT` names, written by that script from the same tree: with the Lean tree, an artefact
+//! whose `compiler` line is not the digest of this tree's compiler ([`inputs::compiler_digest`]) is refused. A source
+//! package without the Lean tree (the Python sdist, `bindings/python/scripts/complete-sdist.sh`) ships the artefact in
+//! `guests/`, and it is taken as is.
 
+mod inputs;
+
+use std::io::BufRead;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// What the artefact is compiled from: the guest, the placeholders (this crate's sources) and their export
-/// (`guest-export --placeholders`), and the Lean front and back ends with their driver
-/// (`cli/GuestArtifact.lean` and the modules it imports). Directories holding a `.lake` are not listed, since a Lean
-/// build writes there.
-const INPUTS: &[&str] = &[
+/// What the artefact is compiled from besides its compiler ([`inputs::COMPILER`]): the guest, the placeholders (this
+/// crate's sources), their export (`guest-export --placeholders`) and the script that drives both.
+const SOURCES: &[&str] = &[
     "guests/lean_ethereum.py",
     "crates/aggregation/src",
     "formal/lean_vm/scripts/guest-artifact",
@@ -20,23 +22,6 @@ const INPUTS: &[&str] = &[
     "formal/lean_vm/scripts/guest-export/build.rs",
     "formal/lean_vm/scripts/guest-export/Cargo.toml",
     "formal/lean_vm/scripts/Cargo.toml",
-    "formal/lean_vm/cli/GuestArtifact.lean",
-    "formal/lean_vm/LeanVM/Frontend",
-    "formal/lean_vm/LeanVM/Compiler",
-    "formal/lean_vm/LeanVM/Core",
-    "formal/lean_vm/LeanVM/Parameters",
-    "formal/lean_vm/LeanVM/Semantics/Lemmas.lean",
-    "formal/lean_vm/lakefile.toml",
-    "formal/lean_vm/lake-manifest.json",
-    "formal/lean_vm/lean-toolchain",
-    "formal/Statement/Fast",
-    "formal/Statement/Field.lean",
-    "formal/Statement/Keccak.lean",
-    "formal/Statement/LeanIsa.lean",
-    "formal/Statement/LeanVmVerifier.lean",
-    "formal/Statement/Lemmas/FieldModulus.lean",
-    "formal/fast_fields/FastFields",
-    "guests/lean_ethereum.compiled",
 ];
 
 /// The variables a build script inherits that would retarget the nested cargo build of `guest-export` (a wrapper such
@@ -56,26 +41,26 @@ const NESTED_CARGO_UNSET: &[&str] = &[
 
 fn main() {
     let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../..");
+    let lean = root.join("formal/lean_vm/scripts/guest-artifact").exists();
     println!("cargo:rerun-if-env-changed=LEANVM_GUEST_ARTIFACT");
     let artifact = match std::env::var_os("LEANVM_GUEST_ARTIFACT") {
-        Some(path) => {
-            let path = PathBuf::from(path);
-            println!("cargo:rerun-if-changed={}", path.display());
-            path
-        }
-        None if !root.join("formal/lean_vm/scripts/guest-artifact").exists() => {
-            let path = root.join("guests/lean_ethereum.compiled");
-            println!("cargo:rerun-if-changed={}", path.display());
-            path
-        }
+        Some(path) => PathBuf::from(path),
+        None if !lean => root.join("guests/lean_ethereum.compiled"),
         None => {
-            for input in INPUTS {
+            for input in SOURCES {
                 println!("cargo:rerun-if-changed={}", root.join(input).display());
             }
             write_artifact(&root);
             root.join("guests/lean_ethereum.compiled")
         }
     };
+    println!("cargo:rerun-if-changed={}", artifact.display());
+    if lean {
+        for input in inputs::COMPILER {
+            println!("cargo:rerun-if-changed={}", root.join(input).display());
+        }
+        check_compiler(&root, &artifact);
+    }
     let artifact = artifact
         .canonicalize()
         .unwrap_or_else(|e| panic!("the guest's artefact {}: {e}", artifact.display()));
@@ -123,5 +108,23 @@ fn write_artifact(root: &Path) {
     assert!(
         status.success(),
         "formal/lean_vm/scripts/guest-artifact failed ({status}): the guest does not compile, or its Lean build failed"
+    );
+}
+
+/// Refuses an artefact another compiler wrote: its `compiler` line is not the digest of this tree's.
+fn check_compiler(root: &Path, artifact: &Path) {
+    let file =
+        std::fs::File::open(artifact).unwrap_or_else(|e| panic!("the guest's artefact {}: {e}", artifact.display()));
+    let first = std::io::BufReader::new(file)
+        .lines()
+        .next()
+        .and_then(Result::ok)
+        .unwrap_or_default();
+    let ours = inputs::compiler_digest(root);
+    assert!(
+        first.strip_prefix("compiler ") == Some(ours.as_str()),
+        "the guest's artefact {} was not compiled by this tree's Lean front and back ends (its `compiler` line is not \
+         `compiler {ours}`, crates/aggregation/inputs.rs): write it with formal/lean_vm/scripts/guest-artifact",
+        artifact.display()
     );
 }

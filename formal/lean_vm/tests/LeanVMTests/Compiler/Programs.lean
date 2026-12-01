@@ -26,11 +26,13 @@ def shape (fns : List LeanVM.Frontend.Expand.Elab) : Option (Nat × Nat × Nat) 
   | .ok a => some (a.code.size, a.size, a.mainFrame)
   | .error _ => none
 
-#eval do
-  let fns ← (← basic).mapM TestProgram.expand
-  check "the invariants" (fns.all checksPass)
-  check "the shapes" (fns.map shape ==
-    [(64, 128, 27), (58, 64, 24), (42, 64, 14), (1048, 2048, 20), (49, 64, 13), (25, 32, 23),
-     (16, 32, 17), (18, 32, 17), (69, 128, 27), (134, 256, 33), (68, 128, 24), (118, 128, 36)].map some)
+/-- The invariants and the shapes, on the test programs. -/
+def fileRuns : FileRuns := [
+  ("the invariants and the shapes", do
+    let fns ← (← basic).mapM TestProgram.expand
+    check "the invariants" (fns.all checksPass)
+    check "the shapes" (fns.map shape ==
+      [(64, 128, 27), (58, 64, 24), (42, 64, 14), (1048, 2048, 20), (49, 64, 13), (25, 32, 23),
+       (16, 32, 17), (18, 32, 17), (69, 128, 27), (134, 256, 33), (68, 128, 24), (118, 128, 36)].map some))]
 
 end LeanVMTests.Compiler.Programs

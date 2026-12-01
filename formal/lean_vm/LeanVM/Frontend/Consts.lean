@@ -21,7 +21,7 @@ than bound.
 
 A global constant is read as an integer first (`evalConstInt`, by `Expr.constInt`), which makes a
 derived size right; one that is no integer expression is read in the field (`parseConst`: literals,
-`GEN`, `GEN ** k`, `+` and `*`) and substituted as the decimal its limbs spell (`f128Literal`).
+`GEN`, `GEN ** k`, `+` and `*`) and substituted as the decimal its limbs spell (`f128Value`).
 -/
 
 namespace LeanVM.Frontend
@@ -58,10 +58,10 @@ def Source.Expr.evalField : Expr → Except String E
 def parseConst (s : String) : Except String E := do
   (← parseExpr s).evalField
 
-/-- The decimal integer literal whose bits spell a word's limbs (`f128_literal`). -/
-def f128Literal (v : E) : String :=
+/-- The integer whose bits spell a word's limbs, substituted as its decimal literal (`f128_literal`). -/
+def f128Value (v : E) : Nat :=
   let (c0, c1) := limbsOf v
-  toString (c0 + 2 ^ 64 * c1)
+  c0 + 2 ^ 64 * c1
 
 /-- A range bound's exponent: a compile-time power of `GEN`, `1`, a literal `2^k` (`g` is `x`),
 `GEN` or `GEN ** k` (`gpow_bound`). -/
