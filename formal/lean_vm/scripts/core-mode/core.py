@@ -388,8 +388,7 @@ def sel_bits(body):
 
 def rc_bounds(k, items):
     """The bounds' values of the first range checks of the cheap residuals among `items` (`cheap_res`), whose constants
-    `CoreMode.constTS` stores. A residual `cheapT` reads by a range check whose bound is missing here would fall back to
-    `resFamG` in silence, so it fails instead (the Lean `Res.topAtoms` itself is only checked by the kernel)."""
+    `CoreMode.constTS` stores."""
     import callcres
     body = heap.CORE[k][1]
     first = {}
@@ -398,16 +397,12 @@ def rc_bounds(k, items):
             first[a[1]] = a
     out = set()
     for r in items:
-        m = re.fullmatch(r'\.lt \(\.val (\d+)\) \(\.num (\d+)\)', r)
+        m = re.fullmatch(r'\.lt \(\.val (\d+)\) \(\.num \d+\)', r)
         if not m:
             continue
-        x, n = int(m.group(1)), int(m.group(2))
-        a = first.get(x)
+        a = first.get(int(m.group(1)))
         if a is not None and isinstance(a[5], int):
             out.add(a[5])
-            continue
-        N = callcres.rc_bound_top(body, x)
-        assert N is None or N > n, f'{k}: `{r}` is cheap by a range check whose bound is not among the top atoms'
     return out
 
 

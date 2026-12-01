@@ -266,9 +266,8 @@ def texts(P, k, header, guest, sig_imports, site):
                  for i in range(1, len(ws)))
     out[os.path.join(guest, 'Pack', pack, 'EmitD.lean')] = (
         header(base + 'EmitD', 'The verified emitter\'s choices, context and windows of `%s`.' % k) +
-        'public import LeanVM.Guest.Emit.%s\npublic import LeanVM.Guest.Emit.Fast\npublic import '
-        'LeanVM.Guest.Data.Pows\n'
-        % 'WinC' +
+        'public import LeanVM.Guest.Emit.WinC\npublic import LeanVM.Guest.Emit.Fast\n'
+        'public import LeanVM.Guest.Data.Pows\n' +
         'public import LeanVM.Guest.Data.CplArms\npublic import LeanVM.Guest.Emit.WinS\n' +
         'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + 'public import %s\n' % P.core[k] +
         'meta import LeanVM.Guest.DataLit\nmeta import LeanVM.Guest.Packed.NatLit\n' +
@@ -296,9 +295,8 @@ def texts(P, k, header, guest, sig_imports, site):
             '/-- `%s`: its window %d, statements %d to %d, offsets %d to %d. -/\n'
             % (k, i, ws[i][0], ws[i + 1][0], ws[i][1], ws[i + 1][1]) +
             ('theorem emit_w%d : Emit.WinEqCS emitCtx (%s) emitChoices.fs core.params.length emitQ emitSQ\n'
-             '    (Emit.seg core.body %d %d) %s emitK%d emitN%d emitS%d emitSitesC%d\n    (List.flatten %s) emitL%d '
-             'emitK%d '
-             'emitN%d emitS%d emitW%d emitT%d := by\n  unfold Emit.WinEqCS\n'
+             '    (Emit.seg core.body %d %d) %s emitK%d emitN%d emitS%d emitSitesC%d\n    (List.flatten %s)\n'
+             '    emitL%d emitK%d emitN%d emitS%d emitW%d emitT%d := by\n  unfold Emit.WinEqCS\n'
              '  rw [← Emit.walkPH.kc_eq, ← Emit.CplK.hooks.kc_eq, ← Emit.ShareK.hooks.kc_eq]\n  kernel_rfl\n\n'
              % (i, cl, ws[i][0], ws[i + 1][0], st(i), i, i, i, i, rest(i), i + 1, i + 1, i + 1, i + 1, i, i)) +
             '/-- `%s`: window %d\'s output is the code, its table obligations hold. -/\n' % (k, i) +

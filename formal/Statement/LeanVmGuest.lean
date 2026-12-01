@@ -283,7 +283,7 @@ def Collides (input input' : List UInt8) : Prop := input ≠ input' ∧ keccak25
 
 /-- **The statement's digest binds the IV and the statement**: two statements whose deferred
 claims' points have the same length and whose digests (under two IVs) are equal are the same
-statement under the same iv, or one of the candidate pairs is a Keccak-256 collision. The
+statement under the same IV, or one of the candidate pairs is a Keccak-256 collision. The
 digest does not record the point's length. Proved by `LeanVM.Guest.Binding.digest_binds`. -/
 def StatementDigestBinds : Prop :=
   ∀ (iv iv' : Digest256) (statement statement' : NodeStatement),
@@ -292,7 +292,7 @@ def StatementDigestBinds : Prop :=
     (iv = iv' ∧ statement = statement') ∨
       ∃ p ∈ collisionCandidates iv statement iv' statement', Collides p.1 p.2
 
-/-- The guest program's deployed IV: its Fiat-Shamir IV. -/
+/-- The Fiat-Shamir IV of the guest's bytecode, under which its proofs are made. -/
 abbrev deployedIv (guest : LeanIsaProgram) : Digest256 := fiatShamirIv (bytecodeWords guest)
 
 end LeanVM.Node

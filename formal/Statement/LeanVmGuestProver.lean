@@ -523,7 +523,7 @@ def guestAdvice (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : No
   ⟨Data.adviceMainFrame, Data.adviceHints, guestStreams bytecode iv s w⟩
 
 /-- **The guest's execution on a node**: the executor's run of the guest program `guest` on the
-statement's digest under `guest`'s iv, with the guest's advice; the execution, or the `pc` and
+statement's digest under `guest`'s IV, with the guest's advice; the execution, or the `pc` and
 fault it stops at. `guest` is `guestProgram`, an argument so that a run may pass an equal program
 whose instructions read faster. -/
 def guestExecution (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) :

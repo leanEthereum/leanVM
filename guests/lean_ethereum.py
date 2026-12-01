@@ -3675,9 +3675,9 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
     claim_pool = HeapBuf(N_CLAIMS)
     tabs = g_squares * GEN ** WIN_TAB_AT
 
-    # ---- sponge seed (statement pre-bound: hinted sub pi + baked program digest) ----
-    # The sponge's first permutation takes the program digest and the statement as
-    # its rate, from the zero state.
+    # ---- sponge seed (statement pre-bound: the hinted IV and public input) ----
+    # The sponge's first permutation takes the IV and the public input as its rate,
+    # from the zero state.
     sp = StackBuf(KECCAK_STATE)
     keccak_cells([iv_0, iv_1, pi_0, pi_1], sp, final=0)
     stream = HeapBuf(STREAM_CAP)

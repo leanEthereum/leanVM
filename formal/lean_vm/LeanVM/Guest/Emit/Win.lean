@@ -18,7 +18,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Gu
 /-!
 # Windows
 
-A long function's `emitOkK2` (`EmitK2.lean`) is one evaluation of the whole walk, past what one module can hold.
+A long function's emitter check (`emitOkK2CLS`) is one evaluation of the whole walk, past what one module can hold.
 `finalOk_of_winsR` gives its final check from windows: the body cut at top-level statements, each window's walk an
 equation from a named state to the next (`WinEq`), checked by `kernel_rfl` in its own module.
 
@@ -30,9 +30,9 @@ equation from a named state to the next (`WinEq`), checked by `kernel_rfl` in it
 * **Each window pops only its own sites**: its state carries its sites `ch` before the closed rest `R` of the later
   windows' (`St.setSites`); the equation ends with the rest `R`, so the kernel never walks it.
 
-Each emitter function has its `_app` lemma below, by cases on the tests it makes, none of which reads the output or
-the obligations; a new emitter step needs one in the same form. The `generator` is `scripts/emit/win.py`, and a
-failing window names its statement and code offsets in its docstring.
+Each emitter step has an `_app` lemma below (`wrt` through `freshW_app`), by cases on the tests it makes, none of
+which reads the output or the obligations; a new emitter step needs one in the same form. The `generator` is
+`scripts/emit/win.py`, and a failing window names its statement and code offsets in its docstring.
 -/
 
 @[expose] public section

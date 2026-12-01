@@ -15,7 +15,7 @@ import LeanVM.Guest.Memory.FamilySound
 The generated certificates (`Pack/*/Emit*`, `Checked`, `Memory/GuestCnt`) are most of
 `lean_vm`'s kernel evaluation, and a module is rebuilt whenever what a module it
 imports exports changes. The bases imported here (`Emit.EmitK2`, `Emit.CplK`, `Emit.PackOk`, `Emit.ShareK`,
-`CheckView`, `CheckWinC`, `B2C.Defs`, `Pow`, `Bridge.Idx`, the program's lists by index, `Frames`, `Memory.Family`,
+`CheckView`, `CheckWinC`, `B2C.Defs`, `Pow`, `Bridge.Idx` (the program's lists by index), `Frames`, `Memory.Family`,
 `Memory.FamilySound`) import the guest program's code, its compiled form and the functions the checks evaluate (of
 the statement: the ISA, the field, the verifier's definitions and the bytecode), not the guest's statement, the
 program logic, B1's proofs, the protocol's, the verifier's facts, the schemes, LeanDA or `common`: an edit there

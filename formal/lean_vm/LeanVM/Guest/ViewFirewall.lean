@@ -9,9 +9,9 @@ import LeanVM.Guest.B2C.ChainCheck
 /-! **A function's checks over its view import no other function's data.** A function's emitter checks
 (`Pack/*/Emit*`) import its own code, core IR and certificate, its callees' signatures, the jump table and the powers
 of `g` (`Data.Pows`), and the checks' definitions (`CheckView`, `Emit.EmitK2`, `Emit.CplK`, `Emit.ShareK`,
-`Emit.PackOk`, `Emit.Win`, `ChainCheck`), so that an edit of another function rebuilds none of them. This module fails
-to build if what an importer of those definitions sees (by Lake's rule: the module and its public imports,
-transitively) reaches the guest's data.
+`Emit.PackOk`, `Emit.Win`, `ChainCheck`). Through these bases, an edit of another function's data rebuilds none of
+them: this module fails to build if what an importer of those definitions sees (by Lake's rule: the module and its
+public imports, transitively) reaches the guest's data.
 
 The emitter checks also import `Emit.Fast`, `Emit.WinC`, `Emit.WinS` and `CheckStatic`, which this module does not
 guard: they see the program's data, through `Emit.Cpl.Plumbs`' `B2C.Defs` (`Glob`, `Frames`) and `CheckSound`'s
