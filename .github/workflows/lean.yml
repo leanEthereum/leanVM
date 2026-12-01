@@ -50,6 +50,8 @@ jobs:
         run: |
           bash formal/tools/test-lakefile-scan.sh
           python3 -I formal/tools/lakefile-scan.py formal
+      - name: Enforce project layering and statement-only import boundaries
+        run: python3 -I formal/tools/statement-scan.py formal
       # The statement imports Mathlib, VCVio, CompPoly, `fast_fields` and itself, nothing of the proofs (and `fast_fields` only Mathlib, CompPoly and itself), and
       # `import all` only of its own generated data (`Statement.Data`); an indented import line counts too.
       - name: Keep the statement apart from the proofs
@@ -459,7 +461,7 @@ jobs:
             scripts/target/release/guest-export --guest-diff
           .lake/build/bin/guest-run --rust "$RUNNER_TEMP/guest-exec" --prove "$RUNNER_TEMP"/guest-diff/node.txt
 
-  native-sphincs-formalization:
+  lean-sphincs-asm-formalization:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -471,67 +473,74 @@ jobs:
           go-version: "1.24"
       - name: Install native ELF and trace tools
         run: sudo apt-get update && sudo apt-get install -y clang llvm gdb
-      - name: Forbid proof escapes
-        run: python3 -I formal/tools/escape-scan.py formal/native
+      - name: Forbid proof escapes and enforce statement/layering boundaries
+        run: |
+          python3 -I formal/tools/escape-scan.py formal/elf formal/lean_sphincs_asm
+          python3 -I formal/tools/lakefile-scan.py formal
+          python3 -I formal/tools/statement-scan.py formal
       - name: Restore the Lake build
         id: lake-cache
         uses: actions/cache/restore@v4
         with:
           path: |
-            formal/native/.lake
-            !formal/native/.lake/packages/mathlib/.lake
+            formal/elf/.lake
+            formal/lean_sphincs_asm/.lake
+            !formal/lean_sphincs_asm/.lake/packages/mathlib/.lake
             formal/Statement/.lake/build
             formal/fast_fields/.lake/build
-          key: lake-native-sphincs-${{ runner.os }}-${{ hashFiles('formal/native/lean-toolchain', 'formal/native/lake-manifest.json', 'formal/native/lakefile.toml') }}-${{ hashFiles('formal/native/**/*.lean', 'formal/native/rustc/asm/**', 'formal/Statement/**/*.lean') }}
-          restore-keys: lake-native-sphincs-${{ runner.os }}-${{ hashFiles('formal/native/lean-toolchain', 'formal/native/lake-manifest.json', 'formal/native/lakefile.toml') }}-
+          key: lake-lean-sphincs-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sphincs_asm/lean-toolchain', 'formal/lean_sphincs_asm/lake-manifest.json', 'formal/lean_sphincs_asm/lakefile.toml') }}-${{ hashFiles('formal/elf/**/*.lean', 'formal/lean_sphincs_asm/**/*.lean', 'formal/lean_sphincs_asm/rustc/asm/**', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-lean-sphincs-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sphincs_asm/lean-toolchain', 'formal/lean_sphincs_asm/lake-manifest.json', 'formal/lean_sphincs_asm/lakefile.toml') }}-
       - uses: leanprover/lean-action@v1
         with:
-          lake-package-directory: formal/native
+          lake-package-directory: formal/lean_sphincs_asm
           use-github-cache: false
           build: false
-      - name: Build native leanSPHINCS proofs and empirical runners
-        working-directory: formal/native
+      - name: Build reusable ELF package and leanSPHINCS assembly proofs
         run: |
-          lake build
-          lake build NativeRustcArm.SphincsVerify.Axioms
-          lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64
+          (cd formal/elf && lake build)
+          (cd formal/lean_sphincs_asm && lake build)
+          (cd formal/lean_sphincs_asm && lake build NativeRustcArm.SphincsVerify.Axioms)
+          (cd formal/lean_sphincs_asm && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64)
       - name: Check ingestion wrappers and assembly faithfulness
-        working-directory: formal/native
+        working-directory: formal/lean_sphincs_asm
         run: |
           ./rustc/ingest/wrappers.sh --check
           ./rustc/ingest/faithful.sh
       - name: Check the axiom footprint
-        working-directory: formal/native
+        working-directory: formal/lean_sphincs_asm
         run: |
           {
-            echo 'import NativeRustcX64.Sphincs'
+            echo 'import SphincsAsm.X64'
+            echo '#print axioms SphincsAsm.X64.theorems_hold'
             echo '#print axioms NativeRustcX64.SphincsVerifier.verify_correct'
             echo '#print axioms NativeRustcX64.SphincsVerifier.verify_confined'
           } > "$RUNNER_TEMP/axioms_x64.lean"
           lake env lean "$RUNNER_TEMP/axioms_x64.lean" | tee "$RUNNER_TEMP/axioms_x64.txt"
-          for t in verify_correct verify_confined; do
-            grep -qF "'NativeRustcX64.SphincsVerifier.$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/axioms_x64.txt"
+          for t in SphincsAsm.X64.theorems_hold NativeRustcX64.SphincsVerifier.verify_correct NativeRustcX64.SphincsVerifier.verify_confined; do
+            grep -qF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/axioms_x64.txt"
           done
           {
-            echo 'import NativeRustcArm.Sphincs'
+            echo 'import SphincsAsm.Arm'
+            echo '#print axioms SphincsAsm.Arm.theorems_hold'
             echo '#print axioms NativeRustcArm.SphincsVerifier.verify_correct'
             echo '#print axioms NativeRustcArm.SphincsVerifier.verify_confined'
           } > "$RUNNER_TEMP/axioms_arm.lean"
           lake env lean "$RUNNER_TEMP/axioms_arm.lean" | tee "$RUNNER_TEMP/axioms_arm.txt"
-          for t in verify_correct verify_confined; do
-            grep -qF "'NativeRustcArm.SphincsVerifier.$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/axioms_arm.txt"
+          for t in SphincsAsm.Arm.theorems_hold NativeRustcArm.SphincsVerifier.verify_correct NativeRustcArm.SphincsVerifier.verify_confined; do
+            grep -qF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/axioms_arm.txt"
           done
       - name: Build native Rust bindings and run empirical validation suite
         run: |
           (cd bindings && cargo build --release -p lean-pq-native)
-          formal/native/run/empirical-check.sh --callers native,go
+          formal/lean_sphincs_asm/run/empirical-check.sh --callers native,go
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
-            formal/native/.lake
-            !formal/native/.lake/packages/mathlib/.lake
+            formal/elf/.lake
+            formal/lean_sphincs_asm/.lake
+            !formal/lean_sphincs_asm/.lake/packages/mathlib/.lake
             formal/Statement/.lake/build
             formal/fast_fields/.lake/build
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}

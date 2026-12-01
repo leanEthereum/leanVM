@@ -52,8 +52,8 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git", features = ["exp
 
 ## Verified leanSPHINCS notes (Linux)
 
-- Linux `x86_64` and `aarch64` bindings execute the proved `leanSPHINCS` machine code (`formal/native/rustc/asm/signatures-{x86_64,aarch64}.s`).
-- On Linux AArch64, the proved assembly does not emit `bti c` landing pads or `GNU_PROPERTY_AARCH64_FEATURE_1_BTI` notes (direct calls work; indirect calls under enforced BTI require care), and statically linked binaries with `.text` larger than 128 MiB may introduce linker branch veneers. Gate final statically linked client binaries with `formal/native/run/check-linked-elf.py`.
+- Linux `x86_64` and `aarch64` bindings execute the proved `leanSPHINCS` machine code (`formal/lean_sphincs_asm/rustc/asm/signatures-{x86_64,aarch64}.s`).
+- On Linux AArch64, the proved assembly does not emit `bti c` landing pads or `GNU_PROPERTY_AARCH64_FEATURE_1_BTI` notes (direct calls work; indirect calls under enforced BTI require care), and statically linked binaries with `.text` larger than 128 MiB may introduce linker branch veneers. Gate final statically linked client binaries with `formal/lean_sphincs_asm/run/check-linked-elf.py`.
 
 ## Build and test
 

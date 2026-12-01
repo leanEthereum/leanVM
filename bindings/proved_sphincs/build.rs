@@ -4,7 +4,7 @@
 //! - `signatures-aarch64.s` does not emit `bti c` landing pads or `GNU_PROPERTY_AARCH64_FEATURE_1_BTI`
 //!   notes. Direct `bl` calls from Rust wrappers work; indirect calls under enforced BTI require care.
 //! - Statically linked `AArch64` executables whose `.text` exceeds 128 MiB may cause the linker to
-//!   insert branch veneers (clobbering `x16`/`x17`). Run `formal/native/run/check-linked-elf.py` on
+//!   insert branch veneers (clobbering `x16`/`x17`). Run `formal/lean_sphincs_asm/run/check-linked-elf.py` on
 //!   final statically linked binaries to verify exact proved bytes and relocations.
 
 use std::env;
@@ -33,7 +33,7 @@ fn main() {
     };
 
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
-    let rustc_dir = manifest_dir.join("../../formal/native/rustc");
+    let rustc_dir = manifest_dir.join("../../formal/lean_sphincs_asm/rustc");
     let sha_path = rustc_dir.join("SHA256SUMS");
     let asm_path = rustc_dir.join(asm_rel);
 

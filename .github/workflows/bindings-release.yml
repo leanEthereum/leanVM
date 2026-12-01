@@ -73,7 +73,7 @@ jobs:
           for whl in dist/*.whl; do
             rm -rf "$tmp"/*
             unzip -q "$whl" 'py_lean_pq/*.so' -d "$tmp"
-            python3 formal/native/run/check-linked-elf.py --arch "${{ matrix.platform.target }}" --allow-stripped "$tmp"/py_lean_pq/*.so
+            python3 formal/lean_sphincs_asm/run/check-linked-elf.py --arch "${{ matrix.platform.target }}" --allow-stripped "$tmp"/py_lean_pq/*.so
           done
           rm -rf "$tmp"
       - uses: actions/upload-artifact@v4
@@ -122,7 +122,7 @@ jobs:
           for whl in dist/*.whl; do
             rm -rf "$tmp"/*
             unzip -q "$whl" 'py_lean_pq/*.so' -d "$tmp"
-            python3 formal/native/run/check-linked-elf.py --arch "${{ matrix.platform.target }}" --allow-stripped "$tmp"/py_lean_pq/*.so
+            python3 formal/lean_sphincs_asm/run/check-linked-elf.py --arch "${{ matrix.platform.target }}" --allow-stripped "$tmp"/py_lean_pq/*.so
           done
           rm -rf "$tmp"
       - uses: actions/upload-artifact@v4
@@ -643,7 +643,7 @@ jobs:
           if [ "${{ matrix.platform.target }}" = "aarch64-unknown-linux-musl" ]; then
             extra="--allow-aarch64-adrp-relax"
           fi
-          python3 formal/native/run/check-linked-elf.py --arch "$arch" --allow-stripped $extra bindings/node/lean_pq_node.*.node
+          python3 formal/lean_sphincs_asm/run/check-linked-elf.py --arch "$arch" --allow-stripped $extra bindings/node/lean_pq_node.*.node
       - uses: actions/upload-artifact@v4
         with:
           name: node-binding-${{ matrix.platform.target }}
@@ -891,7 +891,7 @@ jobs:
           if [ "$arch" = "aarch64" ]; then
             extra="--allow-aarch64-adrp-relax"
           fi
-          python3 formal/native/run/check-linked-elf.py --arch "$arch" --allow-stripped $extra "native/${{ matrix.platform.name }}/liblean_pq_native.so"
+          python3 formal/lean_sphincs_asm/run/check-linked-elf.py --arch "$arch" --allow-stripped $extra "native/${{ matrix.platform.name }}/liblean_pq_native.so"
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

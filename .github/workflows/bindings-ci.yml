@@ -14,9 +14,9 @@ on:
       - .cargo/config.toml
       - scripts/tier-rustc
       - scripts/check-tiers
-      - formal/native/rustc/asm/**
-      - formal/native/rustc/SHA256SUMS
-      - formal/native/run/check-linked-elf.py
+      - formal/lean_sphincs_asm/rustc/asm/**
+      - formal/lean_sphincs_asm/rustc/SHA256SUMS
+      - formal/lean_sphincs_asm/run/check-linked-elf.py
       - .github/workflows/bindings-ci.yml
   pull_request:
     paths:
@@ -28,9 +28,9 @@ on:
       - .cargo/config.toml
       - scripts/tier-rustc
       - scripts/check-tiers
-      - formal/native/rustc/asm/**
-      - formal/native/rustc/SHA256SUMS
-      - formal/native/run/check-linked-elf.py
+      - formal/lean_sphincs_asm/rustc/asm/**
+      - formal/lean_sphincs_asm/rustc/SHA256SUMS
+      - formal/lean_sphincs_asm/run/check-linked-elf.py
       - .github/workflows/bindings-ci.yml
   # bindings-release-please.yml dispatches it on the release pull request, which GITHUB_TOKEN made.
   workflow_dispatch:
@@ -81,7 +81,7 @@ jobs:
       - name: Check verified leanSPHINCS ELF (native .so)
         run: |
           cargo build --release -p lean-pq-native
-          python3 ../formal/native/run/check-linked-elf.py --arch x86_64 target/release/liblean_pq_native.so
+          python3 ../formal/lean_sphincs_asm/run/check-linked-elf.py --arch x86_64 target/release/liblean_pq_native.so
         working-directory: bindings
 
       - name: Lint Rust bindings
@@ -141,7 +141,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           so=$(uv run --extra dev python -c "import py_lean_pq.py_lean_pq as m; print(m.__file__)")
-          python3 ../../formal/native/run/check-linked-elf.py --arch x86_64 "$so"
+          python3 ../../formal/lean_sphincs_asm/run/check-linked-elf.py --arch x86_64 "$so"
         working-directory: bindings/python
 
       - name: Check type stubs match runtime
@@ -308,7 +308,7 @@ jobs:
         working-directory: bindings/node
 
       - name: Check verified leanSPHINCS ELF (Node .node)
-        run: python3 ../../formal/native/run/check-linked-elf.py --arch x86_64 lean_pq_node.linux-x64-gnu.node
+        run: python3 ../../formal/lean_sphincs_asm/run/check-linked-elf.py --arch x86_64 lean_pq_node.linux-x64-gnu.node
         working-directory: bindings/node
 
       # napi generates index.js, index.d.ts and the per-platform npm/ packages; they must be committed.
@@ -550,7 +550,7 @@ jobs:
         if: matrix.platform.go_dir == 'linux_amd64'
         run: |
           go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-amd64.test .
-          python3 ../../formal/native/run/check-linked-elf.py --arch x86_64 /tmp/leanpq-amd64.test
+          python3 ../../formal/lean_sphincs_asm/run/check-linked-elf.py --arch x86_64 /tmp/leanpq-amd64.test
         working-directory: bindings/go
 
       - name: Check verified leanSPHINCS ELF (Linux arm64)
@@ -558,5 +558,5 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross
           CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-arm64-gnu.test .
-          python3 ../../formal/native/run/check-linked-elf.py --arch aarch64 /tmp/leanpq-arm64-gnu.test
+          python3 ../../formal/lean_sphincs_asm/run/check-linked-elf.py --arch aarch64 /tmp/leanpq-arm64-gnu.test
         working-directory: bindings/go
