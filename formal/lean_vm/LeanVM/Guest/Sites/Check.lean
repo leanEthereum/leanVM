@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Guest.Deployed.Places
-public import LeanVM.Compiler.Complete.Cells
+public import LeanVM.Guest.CoreMode.HeapBase
 
 /-!
 # The readers' frame reads, resolved to place codes
@@ -32,7 +32,7 @@ last read first, every `256`th suffix before the next (`dropB`), so that no read
 namespace LeanVM.Guest.Sites
 
 open LeanVM.Core
-open LeanVM.Compiler.Complete (natSeq natSeq_eq)
+open LeanVM.Guest.Exec (natSeq natSeq_eq)
 
 @[expose] public section
 
@@ -111,6 +111,14 @@ theorem dropB_eq (l : List α) (o : ℕ) : dropB l o = l.drop o := by
   rw [dropB, lseq_eq, dropN_eq]
 
 end Lists
+
+/-- `natSeq` in compiled code (`natSeq_csimp`): a compiled `Nat.rec` calls `k` at every number
+below `n`. -/
+def natSeqC {β : Type} (n : ℕ) (k : ℕ → β) : β := k n
+
+@[csimp] theorem natSeq_csimp : @natSeq = @natSeqC := by
+  funext β n k
+  exact natSeq_eq n k
 
 /-- **Code `i` of the packed codes `cs`**: four 16-bit codes a number, the first in its low bits. -/
 def cell (cs : List ℕ) (i : ℕ) : ℕ := cs.getD (i / 4) 0 >>> (16 * (i % 4)) &&& 65535
@@ -273,22 +281,24 @@ theorem getD_tail (l : List ℕ) (i : ℕ) : l.tail.getD i 0 = l.getD (i + 1) 0 
   cases l <;> simp
 
 /-- `n` reads of function `j`'s values `b + o`, at the offsets `os` (then `0`), at the codes `es`
-(then `0`) in order, each a lookup of the row's suffix. -/
+(then `0`) in order, each the head of the row's suffix (`dropN`, whose suffixes the kernel caches). -/
 noncomputable def readsK (j b : ℕ) : ℕ → List ℕ → List ℕ → Bool :=
   Nat.rec (motive := fun _ ↦ List ℕ → List ℕ → Bool) (fun _ _ ↦ true)
     (fun _ ih os es ↦ hdTl os fun a t ↦ hdTl es fun x xs ↦
-      andK (Nat.beq (getN (rowOf j) (Nat.add b a) 0) x) (ih t xs))
+      hdTl (dropN (rowOf j) (Nat.add b a)) fun c _ ↦ andK (Nat.beq c x) (ih t xs))
 
 theorem readsK_spec {j b : ℕ} : ∀ n os es, readsK j b n os es = true →
     ∀ i < n, cellOf j (b + os.getD i 0) = es.getD i 0
   | 0, _, _, _, _, hi => absurd hi (Nat.not_lt_zero _)
   | n + 1, os, es, h, i, hi => by
-    replace h : andK (Nat.beq (getN (rowOf j) (Nat.add b (os.getD 0 0)) 0) (es.getD 0 0))
+    replace h : andK (Nat.beq ((dropN (rowOf j) (Nat.add b (os.getD 0 0))).getD 0 0) (es.getD 0 0))
         (readsK j b n os.tail es.tail) = true := by
       simpa only [readsK, hdTl_eq] using h
     obtain ⟨he, hn⟩ := andK_true h
     rcases i with _ | i
-    · exact Nat.eq_of_beq_eq_true he
+    · rw [← Nat.eq_of_beq_eq_true he]
+      simp only [cellOf, getN_eq, dropN_eq, Nat.add_eq, List.getD_eq_getElem?_getD, List.getElem?_drop,
+        Nat.add_zero]
     · rw [← getD_tail, ← getD_tail]
       exact readsK_spec n os.tail es.tail hn i (by omega)
 
@@ -418,12 +428,13 @@ theorem memChk_spec {s L : ℕ} : ∀ n os es, memChk s L n os es = true →
       exact memChk_spec n os.tail es.tail hn i (by omega)
 
 /-- The window's drop `D` from a group's base, its offsets mapped by `L`: each mapped offset's
-cell its class's in `C` (the class's lane less one), every mapped offset in `D`. -/
+cell its class's in `C` (the class's lane less one), every mapped offset in `D`; the walk stops
+past the last mapped offset, not at the end of the function's row. -/
 def walkL (C : List ℕ) : List ℕ → ℕ → Bool :=
   List.rec (motive := fun _ ↦ ℕ → Bool) (fun L ↦ Nat.beq L 0)
-    (fun x _ ih L ↦ natSeq (Nat.land L 15) fun c ↦
+    (fun x _ ih L ↦ Bool.rec (natSeq (Nat.land L 15) fun c ↦
       Bool.rec (andK (Nat.beq x (getN C (Nat.pred c) 0)) (ih (Nat.shiftRight L 4)))
-        (ih (Nat.shiftRight L 4)) (Nat.beq c 0))
+        (ih (Nat.shiftRight L 4)) (Nat.beq c 0)) true (Nat.beq L 0))
 
 theorem walkL_spec {C : List ℕ} : ∀ (D : List ℕ) (L : ℕ), walkL C D L = true →
     ∀ o, lane L o ≠ 0 → D[o]? = some (C.getD (lane L o - 1) 0)
@@ -432,10 +443,15 @@ theorem walkL_spec {C : List ℕ} : ∀ (D : List ℕ) (L : ℕ), walkL C D L = 
     subst this
     simp [lane] at ho
   | x :: D, L, h, o, ho => by
+    cases hL : Nat.beq L 0
+    case true =>
+      have : L = 0 := Nat.eq_of_beq_eq_true hL
+      subst this
+      simp [lane] at ho
     replace h : Bool.rec (andK (Nat.beq x (getN C (Nat.pred (Nat.land L 15)) 0))
         (walkL C D (Nat.shiftRight L 4))) (walkL C D (Nat.shiftRight L 4))
         (Nat.beq (Nat.land L 15) 0) = true := by
-      simpa only [walkL, natSeq_eq] using h
+      simpa only [walkL, natSeq_eq, hL] using h
     have hrest : walkL C D (L >>> 4) = true := by
       cases hc : Nat.beq (Nat.land L 15) 0
       · rw [hc] at h; exact (andK_true h).2
