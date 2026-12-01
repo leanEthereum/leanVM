@@ -24,6 +24,7 @@
 
 import Rv64mcFaithful.ProofF.BytecodeNew.Heap
 import Rv64mcFaithful.ProofF.BytecodeNew.Used
+import Rv64mcFaithful.ProofF.Alloc.DeallocateDefs
 
 namespace Rv64mc.ProofF.BytecodeNew
 
@@ -43,7 +44,7 @@ structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (needS n
   haff : AffSpecT env p L.allocateFirstFit.idx
   hset : MemsetH env p L.memset.idx needS
   hcpy : MemcpyH env p L.memcpy.idx needC
-  hdea : Rv64mc.ProofF.Alloc.Hyps.DeallocSpecT env p L.deallocate.idx needD
+  hdea : Rv64mc.ProofF.Alloc.Deallocate.DeallocSpecTC env p L.deallocate.idx needD
   hhalt : HaltH env p L.halt.idx
   stk : env.stackLimit.toNat + max needS (max needC needD) ≤ sp.toNat
   al : sp.toNat % 16 = 0

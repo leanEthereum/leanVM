@@ -8,7 +8,7 @@
 
   **The callees** (`memset`, `memcpy`, `halt`) are taken as hypotheses (`MemsetH`, `MemcpyH`, `HaltH`), never
   axioms: the bytes written or copied, a frame (their stack and the destination's bytes), never stopping; `halt` never
-  returns and stops with `a0 = 2`. `allocate_first_fit` is `AffSpecT` and `deallocate` `DeallocSpecT`
+  returns and stops with `a0 = 2`. `allocate_first_fit` is `AffSpecT` and `deallocate` `DeallocSpecTC`
   (`ProofF/Alloc`).
 
   **A pass's blocks**: `starts` (`S`, 2056 bytes) and the copies (`P`, `16 m` bytes), 8-aligned inside the heap

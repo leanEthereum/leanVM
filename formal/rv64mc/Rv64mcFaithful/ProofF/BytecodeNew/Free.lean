@@ -3,8 +3,9 @@
 
   **A pass's frees** in `Bytecode::new`'s sort loop: `counting_sort` drops `starts` (labels 478 to 486, `free_ok`),
   then the caller's assignment `pairs = ...` drops the old copy `x` (labels 488 to 497, `free2_ok`), each by
-  `HoleList::deallocate` (`Alloc.Hyps.DeallocSpecT`) and the inlined `used -= size`, back to the loop's head (label
-  394). The heap's posts are exact: the model's `deallocate` of `starts` (the third step of `Heap.countingSortT`), then
+  `HoleList::deallocate` (`Alloc.Deallocate.DeallocSpecTC`, the corrected contract) and the inlined `used -= size`,
+  back to the loop's head (label 394). The heap's posts are exact: the model's `deallocate` of `starts` (the third
+  step of `Heap.countingSortT`), then
   `deallocate x.addr x.size` (`Heap.countingSortT_sortLoop`), the blocks in use going from `N :: starts :: x :: E` to
   `N :: E`. `deallocate`'s stop is ruled out: freeing a block in use never fails on the model (`deallocate_canon`).
 
@@ -25,7 +26,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
 open Rv64mc.Proof.Bytecode.StartsB Rv64mc.Proof.Bytecode.CountingSortW
 open Rv64mc.Spec.Transcript (ArrayAt)
 open Rv64mc.Proof.Bytecode.CountingSortPairsW (PairAt)
-open Rv64mc.ProofF.Alloc.Hyps (DeallocSpecT DeallocPre DeallocPost DeallocW DeallocStop)
+open Rv64mc.ProofF.Alloc.Hyps (DeallocPre DeallocPost DeallocW DeallocStop)
 open Rv64mc.GenF.Verifier.Bytecode.Bytecode.New (Link tmpl)
 
 /-- After `starts` is freed (label 488): `used` lowered, the blocks in use `N :: x :: E`. -/
@@ -137,6 +138,9 @@ theorem free_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need
   rw [List.erase_cons_tail (by simpa using hNS0), List.erase_cons_head] at hc3
   rw [hbot0] at hb3
   rw [htp0] at ht3
+  have hSne := hcan0.addr_ne (List.mem_append_right _ hSmem)
+  have hSc : S.toNat = l₂.bottom ∨ l₂.bottom + 16 ≤ S.toNat := by
+    have := hcan0.align.1; have := hbS.2.1; simp only at hSne; omega
   have hd := F.hdea l₂
   rv_introT hI
   rv_symT hp stop [788, 976] with [hL] using [hd]
@@ -349,6 +353,12 @@ theorem free2_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
   rw [htp] at ht4
   have hd4' : l₃.deallocate P.toNat (alignSize (BitVec.ofNat 64 c <<< 4).toNat) = some l₄ := by
     rw [hsz]; exact hd4
+  have hPne := hcan.addr_ne (List.mem_append_right _ hXmem)
+  have hPc : P.toNat = l₃.bottom ∨ l₃.bottom + 16 ≤ P.toNat := by
+    have hb8 := hcan.align.1
+    have hbx' := hbx
+    dsimp only at hb8 hbx' hPne
+    omega
   have hd := F.hdea l₃
   rv_introT hI
   rv_symT hp stop [788] with [hL] using [hd]
