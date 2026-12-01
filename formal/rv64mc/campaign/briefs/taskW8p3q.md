@@ -1,0 +1,11 @@
+# Wave 8, track P3q: error payloads and evaluate_basis, two-sided
+
+Worktree `/home/devops/leanEthereum/leanVM-t9`, branch `formal/rv64mc-partial-p3q`, base `ffbcd4875` on `formal/rv64mc-safety`. Defence: `/tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/runW8p3q/DEFENCE.md`. Read `W8common.md` (all of it, with its rules at the end, above all the two-sided contract rule), then the P7 defence `/tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/runW8p7/DEFENCE.md` (findings F1 and D1, the open obligations `DcPay` and `NsPay` in `Proof/Whir/VerifyWhirW/Defs.lean` on branch `formal/rv64mc-partial-p7`), the precedent `Proof/Transcript/NextScalarsPE.lean` (P6 batch 5: an error's payload word is not `usize::MAX`), and `campaign/scope-completeness.md` Section 2. Build before each commit and check its exit status.
+
+**F1.** When a callee that returns `Result` in a slot fails, its caller (`verify_whir` 74, and likewise 66 and `walk`) returns the callee's error code, the word after the `Err` tag, as its own result. No callee contract says that word is not `Ok`'s niche (`usize::MAX`, `-1`), so the caller's post cannot tell its own failure from success: a soundness gap in the proofs, not in the binary (the codes are constant stores).
+
+## List, in order
+
+1. Second partial contracts (beside the existing ones, by `Holds.mono_pre`/`HoldsT.of_holds_post` from the functional ones where possible) adding "on `Err`, the payload word is not `usize::MAX`" (or its exact constant) for: `derive_config` 75 (`DcPay`), `read_ood` 47, `sample_queries` 77, `merkle` 78, `sumcheck` 85, `Subspace::new` 126, `GluedWeight::evaluate` 89, `multilinear_eval` (both monomorphs), and any other callee whose code 74, 66 or `walk` returns (list them with `sites2.py`); `next_scalars` 44 is done (`NextScalarsPE`). Each with its `Table` theorem.
+2. `evaluate_basis` (closure 88) two-sided (D1): its result equals the Model's on success and the Model fails exactly where it fails, so 74's `BasisOk` precondition can be dropped or discharged.
+3. A short note in `campaign/scope-completeness.md` Section 2 recording F1 and D1 (both contradict its "exact" and "sufficient" claims for callers that return a callee's code in a register).

@@ -1,0 +1,8 @@
+# Wave 8, track P10: separations and FormsIdxOk for walk's S4 and S5
+
+Worktree `/home/devops/leanEthereum/leanVM-t4`, branch `formal/rv64mc-partial-p10`, base `0c83deea8` on `formal/rv64mc-safety`. Defence: `/tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/runW8p10/DEFENCE.md`. Read `W8common.md` (all of it, with its rules at the end), the P8 defence `/tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/runW8p8/DEFENCE.md` (findings F2 and the `S4W` gap; the proposed join `F285s` in `Proof/WalkW/S5WDefs.lean` on branch `formal/rv64mc-partial-p8`, readable by `git show`), the functional contracts of 48 (`Table/BusP8P6g`, `BusBalW.FnTB`) and 54 (`Table/BusP8P6f`, `TableSumcheckW.FDefs.FnTB`), and the pitfalls in `campaign/PROVING.md`. Build before each commit and check its exit status.
+
+## List
+
+1. `FormsIdxOk`: a Model lemma that `verify_bus_balance`'s mirror returns forms whose monomial indices are below `2^64` (from `LayoutOkI.idx` and `blockFormRust`/`addScaledRust` keeping only the coordinates' monomials), as `walk`'s `S4W` needs for 54's `Bounds`.
+2. Second functional contracts (beside the existing ones; no statement change) of 48 and 54 whose posts add the separations `walk`'s `S5` needs: the bus claims' point buffers (48), and `table_sumcheck`'s rows' inner buffers (54), apart from any buffer allocated after the call (fresh above the entry's `NEXT`, so apart from the claims buffer the loop grows); derived from the existing posts plus freshness where possible (`Fresh`/`FreshUp`-style facts), else by re-running the return part.

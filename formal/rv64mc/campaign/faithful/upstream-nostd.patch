@@ -1,0 +1,278 @@
+diff --git a/crates/verifier/src/bus.rs b/crates/verifier/src/bus.rs
+index a666d9082..9db7cadc6 100644
+--- a/crates/verifier/src/bus.rs
++++ b/crates/verifier/src/bus.rs
+@@ -1,5 +1,6 @@
+ //! Bus balance and decomposition, then the table sumcheck.
+ 
++use alloc::{vec, vec::Vec};
+ use crate::field::{E, ONE, ZERO};
+ use crate::layout::{
+     BUS_BITS, BYTECODE_FINAL_COUNTERS, BusBlock, Form, KECCAK_MIN_STEPS_LOG, Layout, MEMORY_0, MEMORY_1,
+diff --git a/crates/verifier/src/bytecode.rs b/crates/verifier/src/bytecode.rs
+index 4d4ace2e8..61993e6cc 100644
+--- a/crates/verifier/src/bytecode.rs
++++ b/crates/verifier/src/bytecode.rs
+@@ -1,5 +1,6 @@
+ //! The program a proof is about, prepared once so that verifying many proofs of it hashes its bytecode once.
+ 
++use alloc::{vec, vec::Vec};
+ use crate::field::{E, K};
+ use crate::hash::{Digest, keccak_hash};
+ use crate::layout::{BUS_BITS, MAX_LOG_BYTECODE, OP_DEREF, OP_KECCAK, TAG};
+@@ -96,7 +97,7 @@ fn block_members(block: &[u64]) -> Vec<(K, Vec<u16>)> {
+     let order = counting_sort(&order, block.len() + 1, |&index| members[index].1.len());
+     order
+         .into_iter()
+-        .map(|index| (members[index].0, std::mem::take(&mut members[index].1)))
++        .map(|index| (members[index].0, core::mem::take(&mut members[index].1)))
+         .collect()
+ }
+ 
+diff --git a/crates/verifier/src/field.rs b/crates/verifier/src/field.rs
+index be27bdb19..809931fd7 100644
+--- a/crates/verifier/src/field.rs
++++ b/crates/verifier/src/field.rs
+@@ -1,6 +1,7 @@
+ //! Field arithmetic: `K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)` and `E = K[y]/(y^2 + x y + 1)`, on plain integers.
+ 
+-use std::ops::{Add, AddAssign, Mul, MulAssign};
++use alloc::{vec, vec::Vec};
++use core::ops::{Add, AddAssign, Mul, MulAssign};
+ 
+ /// The low 64 bits of a 64x64 carry-less product, by integer multiplication: with both operands split into the four
+ /// classes of their bit positions mod 4, a coefficient below bit 60 sums at most 15 bits, so its carries stay below
+@@ -324,7 +325,7 @@ mod tests {
+             assert_eq!(K(a) * K(b), K(c));
+         }
+         let mut state = 0x9E37_79B9_7F4A_7C15u64;
+-        let random = std::iter::repeat_with(move || {
++        let random = core::iter::repeat_with(move || {
+             state ^= state << 13;
+             state ^= state >> 7;
+             state ^= state << 17;
+diff --git a/crates/verifier/src/hash.rs b/crates/verifier/src/hash.rs
+index ede515873..b502f19eb 100644
+--- a/crates/verifier/src/hash.rs
++++ b/crates/verifier/src/hash.rs
+@@ -49,8 +49,8 @@ pub const KECCAK_PI: [usize; STATE_LANES] = {
+ pub fn keccak_f(a: &mut [u64; STATE_LANES]) {
+     for rc in KECCAK_RC {
+         // Row by row, so every index is a constant: an index computed per lane vectorizes to gathers.
+-        let c: [u64; 5] = std::array::from_fn(|x| a[x] ^ a[x + 5] ^ a[x + 10] ^ a[x + 15] ^ a[x + 20]);
+-        let d: [u64; 5] = std::array::from_fn(|x| c[(x + 4) % 5] ^ c[(x + 1) % 5].rotate_left(1));
++        let c: [u64; 5] = core::array::from_fn(|x| a[x] ^ a[x + 5] ^ a[x + 10] ^ a[x + 15] ^ a[x + 20]);
++        let d: [u64; 5] = core::array::from_fn(|x| c[(x + 4) % 5] ^ c[(x + 1) % 5].rotate_left(1));
+         for row in a.as_chunks_mut::<5>().0 {
+             for (lane, d) in row.iter_mut().zip(d) {
+                 *lane ^= d;
+@@ -61,7 +61,7 @@ pub fn keccak_f(a: &mut [u64; STATE_LANES]) {
+             b[KECCAK_PI[i]] = a[i].rotate_left(KECCAK_RHO[i]);
+         }
+         for (row, b) in a.as_chunks_mut::<5>().0.iter_mut().zip(b.as_chunks::<5>().0) {
+-            *row = std::array::from_fn(|x| b[x] ^ (!b[(x + 1) % 5] & b[(x + 2) % 5]));
++            *row = core::array::from_fn(|x| b[x] ^ (!b[(x + 1) % 5] & b[(x + 2) % 5]));
+         }
+         a[0] ^= rc;
+     }
+@@ -102,7 +102,7 @@ pub struct Digest(pub [u8; 32]);
+ impl Digest {
+     /// Its four 64-bit words, the form a seed takes in the sponge's lanes.
+     pub fn words(&self) -> [u64; 4] {
+-        std::array::from_fn(|i| u64::from_le_bytes(self.0.as_chunks().0[i]))
++        core::array::from_fn(|i| u64::from_le_bytes(self.0.as_chunks().0[i]))
+     }
+ 
+     /// Its two 128-bit halves, the one form a digest travels in.
+@@ -128,6 +128,7 @@ impl Digest {
+ #[cfg(test)]
+ mod tests {
+     use super::*;
++    use alloc::{format, string::String, vec::Vec};
+ 
+     /// Keccak-256 of the bytes `00 01 ..` (mod 256), from the `sha3` crate's `Keccak256`, on each side of a block
+     /// boundary.
+diff --git a/crates/verifier/src/keccak.rs b/crates/verifier/src/keccak.rs
+index 0bd19f380..af42de21d 100644
+--- a/crates/verifier/src/keccak.rs
++++ b/crates/verifier/src/keccak.rs
+@@ -4,7 +4,8 @@
+ //! A claim is a weighted sum of the bits of one state per segment: the weight of bit `j` of instance `i` of pack `y`
+ //! in segment `m` is `eq(point, (y, m)) * weights[j] * mu[i]`. A pack is sixteen consecutive steps.
+ 
+-use std::ops::{Add, AddAssign};
++use alloc::{vec, vec::Vec};
++use core::ops::{Add, AddAssign};
+ 
+ use crate::field::{E, K, ONE, ZERO};
+ use crate::hash::{KECCAK_PI, KECCAK_RC, KECCAK_RHO, ROUNDS, STATE_LANES};
+@@ -189,7 +190,7 @@ fn verify_layer(
+     // quadratic in beta.
+     transcript.grind_check(grinding_bits(2))?;
+     let beta = transcript.sample();
+-    let lane_weights: [E; STATE_LANES] = std::array::from_fn(|lane| {
++    let lane_weights: [E; STATE_LANES] = core::array::from_fn(|lane| {
+         let shifted = |k| eq_lane[along(64 * lane, k) / 64];
+         eq_lane[lane] + beta * (shifted(4) + beta * shifted(3))
+     });
+diff --git a/crates/verifier/src/layout.rs b/crates/verifier/src/layout.rs
+index acb758fcf..50b00e413 100644
+--- a/crates/verifier/src/layout.rs
++++ b/crates/verifier/src/layout.rs
+@@ -1,12 +1,13 @@
+ //! The instruction tables, their bus flushes, and where every committed column sits in the stack.
+ 
++use alloc::{vec, vec::Vec};
+ use crate::bytecode::Bytecode;
+ use crate::field::{E, GEN, ONE, ZERO};
+ use crate::hash::{STATE_LANES, keccak_f};
+ use crate::keccak::KeccakShape;
+ use crate::multilinear::{Placement, log2_ceil, log2_strict, stack_offsets};
+ use crate::{VerifierError, require};
+-use std::ops::Add;
++use core::ops::Add;
+ 
+ pub const BUS_BITS: usize = 4; // bus communicates tuples of 2^BUS_BITS field elements
+ 
+@@ -189,7 +190,7 @@ impl Flushes {
+ 
+     /// The cell's limbs are the named columns, a missing high one zero.
+     fn memory_cols(&mut self, address: Form, count: usize, columns: &[usize]) {
+-        let values = std::array::from_fn(|limb| columns.get(limb).map_or(constant(ZERO), |&column| col(column, 0)));
++        let values = core::array::from_fn(|limb| columns.get(limb).map_or(constant(ZERO), |&column| col(column, 0)));
+         self.memory(address, count, &values);
+     }
+ }
+@@ -240,7 +241,7 @@ fn flushes_arith(opcode: usize, multiply: bool) -> Flushes {
+     let result = if multiply {
+         TOWER_LANES.map(|lane| Form::sum(lane.iter().map(|&(j, k, e)| prod(VA[j], VB[k], e))))
+     } else {
+-        std::array::from_fn(|i| col(VA[i], 0) + col(VB[i], 0))
++        core::array::from_fn(|i| col(VA[i], 0) + col(VB[i], 0))
+     };
+     flushes.memory(prod(FP, O_C, 0), CNT_C, &result);
+     flushes
+diff --git a/crates/verifier/src/lib.rs b/crates/verifier/src/lib.rs
+index e666aac5c..8e9206f5a 100644
+--- a/crates/verifier/src/lib.rs
++++ b/crates/verifier/src/lib.rs
+@@ -6,8 +6,13 @@
+ //!
+ //! One walk of the protocol serves two entry points. [`verify_execution`] checks the proof. [`replay_unchecked`] reads the same [`Summary`] out of it and checks nothing: every check it leaves out is behind `Transcript::checked`.
+ 
++#![no_std]
+ #![forbid(unsafe_code)]
+ 
++extern crate alloc;
++
++use alloc::{vec, vec::Vec};
++
+ mod bus;
+ mod bytecode;
+ pub mod da;
+@@ -50,7 +55,7 @@ use keccak::{KeccakShape, verify_keccak};
+ use layout::{GLOBAL_COLUMN_BASES, KECCAK_OUT, MEMORY_0, MEMORY_1, N_TABLES, OP_KECCAK, QKECCAK, build_layout};
+ use multilinear::{Placement, dot, eq_eval, multilinear_eval};
+ use ring_switch::{RingWeight, ring_switch};
+-use std::ops::Range;
++use core::ops::Range;
+ use transcript::Transcript;
+ use whir::verify_whir;
+ 
+@@ -91,8 +96,8 @@ pub enum VerifierError {
+     BytecodeShape,
+ }
+ 
+-impl std::fmt::Display for VerifierError {
+-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++impl core::fmt::Display for VerifierError {
++    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+         let message = match self {
+             Self::MultilinearSize => "multilinear table has the wrong size",
+             Self::NotPowerOfTwo => "expected a power of two",
+@@ -130,7 +135,7 @@ impl std::fmt::Display for VerifierError {
+     }
+ }
+ 
+-impl std::error::Error for VerifierError {}
++impl core::error::Error for VerifierError {}
+ 
+ fn require(condition: bool, error: VerifierError) -> Result<(), VerifierError> {
+     if condition { Ok(()) } else { Err(error) }
+diff --git a/crates/verifier/src/merkle.rs b/crates/verifier/src/merkle.rs
+index aab59d3ba..3fb68206a 100644
+--- a/crates/verifier/src/merkle.rs
++++ b/crates/verifier/src/merkle.rs
+@@ -1,5 +1,6 @@
+ //! Merkle openings: one full path per query.
+ 
++use alloc::vec::Vec;
+ use crate::field::K;
+ use crate::hash::{Digest, keccak_hash};
+ 
+diff --git a/crates/verifier/src/multilinear.rs b/crates/verifier/src/multilinear.rs
+index 5577c1b50..170f3927a 100644
+--- a/crates/verifier/src/multilinear.rs
++++ b/crates/verifier/src/multilinear.rs
+@@ -1,5 +1,6 @@
+ //! Multilinear and stacking helpers.
+ 
++use alloc::{vec, vec::Vec};
+ use crate::field::{E, GEN, ONE, Scaled, ZERO};
+ use crate::{VerifierError, require};
+ 
+@@ -159,7 +160,7 @@ mod tests {
+     fn stack_offsets_place_largest_first_ties_by_index() {
+         for sizes in [vec![], vec![0], vec![3, 5, 3, 0, 5, 1, 7, 1], vec![2, 2, 2]] {
+             let mut order: Vec<usize> = (0..sizes.len()).collect();
+-            order.sort_by_key(|&index| (std::cmp::Reverse(sizes[index]), index));
++            order.sort_by_key(|&index| (core::cmp::Reverse(sizes[index]), index));
+             let mut expected = vec![0; sizes.len()];
+             let mut total = 0;
+             for index in order {
+diff --git a/crates/verifier/src/ring_switch.rs b/crates/verifier/src/ring_switch.rs
+index efa97bc51..7c2e9ef5b 100644
+--- a/crates/verifier/src/ring_switch.rs
++++ b/crates/verifier/src/ring_switch.rs
+@@ -1,5 +1,6 @@
+ //! Ring switching: the 64 slice claims a reduction leaves become one claim on the committed column.
+ 
++use alloc::vec::Vec;
+ use crate::VerifierError;
+ use crate::field::{E, GEN, ONE, ZERO};
+ use crate::layout::K_BITS;
+diff --git a/crates/verifier/src/transcript.rs b/crates/verifier/src/transcript.rs
+index 872512b18..f5ab1d657 100644
+--- a/crates/verifier/src/transcript.rs
++++ b/crates/verifier/src/transcript.rs
+@@ -1,5 +1,6 @@
+ //! Proof transport and Fiat-Shamir.
+ 
++use alloc::{vec, vec::Vec};
+ use crate::field::{E, K, ZERO};
+ use crate::hash::{Digest, STATE_LANES, keccak_f};
+ use crate::merkle::MerklePath;
+diff --git a/crates/verifier/src/whir.rs b/crates/verifier/src/whir.rs
+index fae0b89ec..5fb13f7fe 100644
+--- a/crates/verifier/src/whir.rs
++++ b/crates/verifier/src/whir.rs
+@@ -1,5 +1,6 @@
+ //! WHIR opening.
+ 
++use alloc::{vec, vec::Vec};
+ use crate::field::{E, K, ONE, ZERO, powers};
+ use crate::hash::Digest;
+ use crate::layout::{MAX_STACKED_LOG, MIN_STACKED_LOG};
+diff --git a/crates/verifier/src/wire.rs b/crates/verifier/src/wire.rs
+index f1f964f93..ba25cf7e1 100644
+--- a/crates/verifier/src/wire.rs
++++ b/crates/verifier/src/wire.rs
+@@ -1,6 +1,7 @@
+ //! The proof's one encoding, [`Proof::to_bytes`], and its decoding, which unprunes each Merkle phase.
+ 
+-use std::collections::BTreeMap;
++use alloc::{vec, vec::Vec};
++use alloc::collections::BTreeMap;
+ 
+ use crate::field::{E, K};
+ use crate::merkle::{MerklePath, hash_leaf, hash_pair};

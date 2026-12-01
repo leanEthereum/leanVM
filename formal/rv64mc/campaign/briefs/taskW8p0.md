@@ -1,0 +1,12 @@
+# Wave 8, track P0 (infrastructure for the hybrid route), one batch
+
+Worktree `/home/devops/leanEthereum/leanVM-t1`, branch `formal/rv64mc-partial-p0`. Defence: `/tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/runW8p0/DEFENCE.md`. Read `W8common.md` first, then `scope-mainspec.md` sections 2 and 5, `Core/HoldsOfHoldsT.lean`, `Core/HoldsTOfHolds.lean`, `Core/Holds.lean`, `Final/End.lean`, `Final/EndT.lean`, `Final/Start.lean`, `Final/StartT.lean`, `Final/Transfer.lean`, `Final/Headline.lean`.
+
+The goal is that the end of the chain is known to close before anyone proves a function against it.
+
+## List, in order
+
+1. **Bridge lemmas** (new modules, `Core/` or `Proof/Bridge/`): (a) `HoldsT.holds` for a contract with a stop set, at least `AbortStop` (an abort halts with `a0 = 2`, which no accepting run reaches): state precisely what the partial contract then says about a run that halts inside the call, matching how `Holds` and `rv64_sound` treat halts; (b) a variant keeping the code map (or what re-establishes `Windows`) in the postcondition, so a caller can re-establish `Windows` after a call; (c) a conjunction lemma: a callee's partial functional contract and its total contract give one `Holds` with both posts. Check each on one real callee (e.g. `powers` 53).
+2. **`MainSpecW`** (new `Final/MainSpecW.lean`): `MainSpec` with `Windows env (regs .x2) m` added to the precondition (and whatever else `_start` provably gives, e.g. the input length bound `MainSpecT` has, if it simplifies the campaign: say why). Prove `MainSpec → MainSpecW`.
+3. **`rv64_sound_w : MainSpecW env (liftProg Gen.fns) Gen.Start.link.main.idx need → AllDecode image ∧ Sound image`** and the headline theorems `rv64_safeVerdict_w` (from `MainSpecW` alone, with `rv64_haltsSafely_image`) and `rv64_boolVerdict_w` (from `MainSpecW` and `MainSpecB`), in new `Final/` files, concluding exactly `SafeVerdict image` and `BoolVerdict image`. Through `_start`: the loaded state gives `Windows` at `stackTop` as `Final/EndT.lean` shows for `HoldsT`. If `Sound`'s proof path needs more of `_start` than `Final/Start.lean` has, prove it beside.
+4. **`powers` (53) and `eq_above` (101) to class A** under the windowed form, from their total contracts that already carry the partial post (`PowersT`, `EqAboveT`), with `Table` theorems, as the worked example for later tracks. Write in the defence the recipe a later worker follows to state and prove a windowed partial contract that uses total callees.
