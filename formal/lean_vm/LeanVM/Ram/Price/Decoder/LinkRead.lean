@@ -17,7 +17,7 @@ hypotheses (`ReadOK`, at the core's numbers `Reads`). On them, every read is bou
   `cW + 1000`; a list of them (`fwList_le`), `main`'s (`mw_le`, `mwList_le`);
 * `n` words from an address (`wordsFromR_le`): `cW + 600` a word;
 * the logarithms (`gLogR_le`, `gLogList_le`, `cursorLenR_le`);
-* the seed (`decSeedR_le`), a frame's lookup on a key of `w` words (`frR_le`, `fr_le`).
+* the IV (`decIvR_le`), a frame's lookup on a key of `w` words (`frR_le`, `fr_le`).
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -217,13 +217,13 @@ theorem mwList_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small
   link_norm
   link_omega
 
-/-- **The seed**: two of `main`'s words. -/
-theorem decSeedR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.main) :
-    decSeedRC.price T d L ≤ 2 * cW + 4000 := by
+/-- **The IV**: two of `main`'s words. -/
+theorem decIvR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.main) :
+    decIvRC.price T d L ≤ 2 * cW + 4000 := by
   have h1 := mw_le h hT (k := 26) (by omega)
   have h2 := mw_le h hT (k := 27) (by omega)
   have h3 := digestOfCells_le (mw T d L 26) (mw T d L 27)
-  rw [decSeedRC.price_eq]
+  rw [decIvRC.price_eq]
   link_norm
   link_omega
 

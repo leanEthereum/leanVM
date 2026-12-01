@@ -89,7 +89,7 @@ theorem mainc_ok : mainCOk = true := by decide +kernel
 /-- The statements defining `main`'s oracle values: hints, `HeapBuf`s, calls' returns. -/
 def mOrcStmts : List Stmt :=
   [.atom (.hint (.witness "meta" (.stack [.n (val% «main» "meta[0]"), .n (val% «main» "meta[1]"), .n (val% «main» "meta[2]"), .n (val% «main» "meta[3]"), .n (val% «main» "meta[4]"), .n (val% «main» "meta[5]"), .n (val% «main» "meta[6]"), .n (val% «main» "meta[7]")]))),
-    .atom (.hint (.witness "fs_seed" (.stack [.n (val% «main» "fs_seed[0]"), .n (val% «main» "fs_seed[1]")]))),
+    .atom (.hint (.witness "fiat_shamir_iv" (.stack [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]")]))),
     .call fn_idx% «exponent_tables» [] [.n (val% «main» "g_squares")], .atom (.hint (.allocDyn (.n (val% «main» "lx_table")) (.n (val% «main» "lx_table_size")))),
     .atom (.hint (.allocDyn (.n (val% «main» "lean_sphincs_table")) (.n (val% «main» "lean_sphincs_table_size")))),
     .call fn_idx% «claim_list_digest» [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")] [.n (val% «main» "xd_0"), .n (val% «main» "xd_1")],
@@ -101,7 +101,7 @@ def mOrcStmts : List Stmt :=
     .atom (.hint (.allocDyn (.n (val% «main» "child_carried")) (.n (val% «main» "child_carried_size")))), .atom (.hint (.allocDyn (.n (val% «main» "written")) (.n (val% «main» "written~1")))),
     .atom (.hint (.witness "da_pick" (.stack [.n (val% «main» "da_pick")]))),
     .atom (.hint (.alloc (.n (val% «main» "defer_stmt")) 24)), .atom (.hint (.witness "leaf_defer" (.stack [.n (val% «main» "leaf_value")]))),
-    .call fn_idx% «statement_digest» [.n (val% «main» "fs_seed[0]"), .n (val% «main» "fs_seed[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")]
+    .call fn_idx% «statement_digest» [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")]
       [.n (val% «main» "own_0"), .n (val% «main» "own_1")]]
 
 /-- The atoms defining `main`'s words the proof reads. -/

@@ -100,8 +100,6 @@ HL_KINDS = {0: 'ev (a write event W[r1] witnesses c)', 1: 'pre (P[r1] = c)', 2: 
             19: 'callee run', 20: 'returned word', 21: 'guarantee run', 23: 'product word', 24: 'add',
             26: 'pointer run cover', 27: 'points', 28: 'callee fact', 29: 'callee pointer run', 30: 'pointer offset',
             31: 'run prefix or append'}
-# `Local/Tables.lean`'s offset lane
-PC_LANE = fields('bid:0:16 tag:16:6 r1:22:21 r2:43:21')
 INT = re.compile(r'\b(\d{3,})\b|0x([0-9a-f]+)')
 
 
@@ -156,25 +154,10 @@ def heap_walk(lines, ctx):
     return out + heap_items(lines, ctx)
 
 
-def cplc(lines, ctx):
-    out = []
-    w = with_after(lines, r'\blaneOk\b')
-    if w and len(w) >= 4:
-        pc, jn, b, lane = w[:4]
-        out.append(f'offset {pc} (block {b}, jump ordinal {jn}): its lane {decode(lane, PC_LANE)}'
-                   ' (`Local.PcLane`; the rules by tag in `B2C/Cplc/Check.lean`, `instrOk`, `jumpOk`)')
-    for l in lines:
-        if l.strip().startswith('ELEM'):
-            e = l.split()
-            out.append(f'element {e[2]} of a walk in {e[1]}')
-    return out
-
-
 FAMILIES = [
     # (name, regex on the statement, decoder)
     ('heap items', re.compile(r'HLoc\.items\b'), heap_items),
     ('heap walk', re.compile(r'HLoc\.(walkOk|okBody|okLoop|okArm|okSel|preBody|entryOk|tabsOk|prodsOk)\b'), heap_walk),
-    ('completeness', re.compile(r'B2C\.Cplc\.|Local\.Layout\.ok\b'), cplc),
 ]
 
 

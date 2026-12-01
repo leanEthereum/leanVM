@@ -11,6 +11,7 @@ module
 
 public import LeanVM.Guest.B1.Tables.Vt.ZcRun
 public import LeanVM.Guest.B1.Gkr.Layer
+public import LeanVM.Guest.Compiled
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 import LeanVM.Guest.StmtsAppend
@@ -69,8 +70,10 @@ def vtPermData : List (ℕ × ℕ) :=
     (3827, 4156), (3844, 4185), (3861, 4214), (3878, 4243), (3895, 4272), (3912, 4301),
     (3929, 4330), (3946, 4359)]
 
-/-- Evaluation `k`'s value. -/
-def vtEvB (k : ℕ) : ℕ := (vtEvalData.getD k (0, 0)).2
+/-- Evaluation `k`'s value, read by the recursors (`vtEvB_eq`). -/
+def vtEvB (k : ℕ) : ℕ := (elemR vtEvalData k (0, 0)).2
+
+theorem vtEvB_eq (k : ℕ) : vtEvB k = (vtEvalData.getD k (0, 0)).2 := by rw [vtEvB, elemR_getD]
 
 /-- An evaluation's statements. -/
 def vtEvalT (b off : ℕ) : List Stmt :=

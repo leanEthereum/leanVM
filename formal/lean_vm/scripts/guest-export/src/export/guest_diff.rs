@@ -1,5 +1,5 @@
 //! Real aggregations for the Lean differential check of the guest (`lean_vm/cli/GuestDiff.lean`): per case,
-//! the node's statement, its seed and witness (`LeanVM.Node.NodeWitness`: every child's statement, fresh claim and
+//! the node's statement, its IV and witness (`LeanVM.Node.NodeWitness`: every child's statement, fresh claim and
 //! raw proof, the raw signatures with their claims, the batching's hints), the streams `aggregate` installed, the public input and the
 //! run's memory size, as whitespace-separated tokens. Ported from the BLAKE2s-era `guest_diff`: Flock's claims are
 //! gone (a deferred and a fresh claim are a point and a value), and the installed streams are read through
@@ -174,9 +174,9 @@ fn export(
     let stream = |name: &str| streams.iter().find(|(n, _)| n == name).map(|(_, e)| e.as_slice());
 
     let mut out = Out(format!("leanvm-guest-diff 5\ncase {name}"));
-    out.tag("seed");
-    let seed = fs_seed();
-    out.bytes(&cell_bytes(seed));
+    out.tag("iv");
+    let iv = fiat_shamir_iv_scalars();
+    out.bytes(&cell_bytes(iv));
     out.tag("log_memory");
     out.n(node.proof.stream[0].c0 as usize);
     out.tag("public_input");

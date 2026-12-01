@@ -83,10 +83,14 @@ noncomputable def l25DOk : Bool :=
   monoIs P (.n (val% «aggregate_claims_loop0» "carried")) (.n (val% «aggregate_claims_loop0» "child_carried")) (.n (val% «aggregate_claims_loop0» "xc")) 24 && isMul P (.n (val% «aggregate_claims_loop0» "s6#0")) (.n (val% «aggregate_claims_loop0» "fresh_row")) (.n (val% «aggregate_claims_loop0» "xc")) && isMul P (.n (val% «aggregate_claims_loop0» "s8#0")) (.n (val% «aggregate_claims_loop0» "carried_row")) (.n (val% «aggregate_claims_loop0» "xc"))
 
 set_option maxRecDepth 100000 in
-theorem l25c_ok : l25COk = true := by decide +kernel
+theorem l25c_ok : l25COk = true := by
+  simp only [l25COk, l25A, decide_not, Digest.decide_mem_eq]
+  decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem l25d_ok : l25DOk = true := by decide +kernel
+theorem l25d_ok : l25DOk = true := by
+  simp only [l25DOk, l25A, decide_not, Digest.decide_mem_eq]
+  decide +kernel
 
 end
 end LeanVM.Guest.B1.Main

@@ -186,6 +186,13 @@ def noPost (h : HSig) : Bool :=
 (`HCert.fas`); then the walk's facts at the returns write them (`faRetOk`). -/
 noncomputable def faNeed (Cf : CFun) : Bool := !(noFA Cf.fn.body || noPost Cf.H.sig || Cf.H.fas.isEmpty)
 
+/-- `faNeed` with the walk of the body last, for the kernel (`faNeedK_eq`). -/
+noncomputable def faNeedK (Cf : CFun) : Bool := !(Cf.H.fas.isEmpty || noPost Cf.H.sig || noFA Cf.fn.body)
+
+theorem faNeedK_eq (Cf : CFun) : faNeedK Cf = faNeed Cf := by
+  unfold faNeedK faNeed
+  cases noFA Cf.fn.body <;> cases noPost Cf.H.sig <;> cases Cf.H.fas.isEmpty <;> rfl
+
 /-- **An honest valuation's path, cells and jumps** of `Cf.fn` in frame `fp` of the reference image (`HonF` but its
 residuals and linked cells: what does not depend on its ghost words). -/
 structure HonB (img : MemoryImage κ) (Cf : CFun) (fp : ℕ) (σ : Val) : Prop where
@@ -350,7 +357,15 @@ def monoOkP (G : Mode.Sig) (np : ℕ) (m : Mode.Mono) : Bool :=
     | .hp q _ => G.entry.contains q && decide (2 ≤ q) && decide (q - 2 < np) && decide (q < 2 ^ 28)
 
 /-- A cell among cells. -/
-def cellIn (c : CCell) (l : List CCell) : Bool := l.any fun c' ↦ c'.beq c
+def cellIn (c : CCell) (l : List CCell) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) false (fun c' _ r ↦ c'.beq c || r) l
+
+theorem cellIn_eq (c : CCell) : ∀ l : List CCell, cellIn c l = l.any fun c' ↦ c'.beq c
+  | [] => rfl
+  | c' :: l => by show (c'.beq c || cellIn c l) = _; rw [cellIn_eq c l]; rfl
+
+theorem cellIn_mem {c : CCell} {l : List CCell} (h : cellIn c l = true) : ∃ c' ∈ l, c'.beq c = true :=
+  List.any_eq_true.mp ((cellIn_eq c l) ▸ h)
 
 /-- A run's points, its bounds constants. -/
 def runPts (c : CCell) (r : Mode.Rng) : Option (List CCell) :=
@@ -892,23 +907,23 @@ def hpRunIn (G : Mode.Sig) (n : ℕ) (p : CCell × List ℕ) : Bool :=
         p.2.all fun o ↦ (List.range (hi - lo)).any fun t ↦ Nat.beq o (r.q.k + r.d + r.S * (lo + t))
     | none => false
 
-/-- **Each of `hs` satisfies `p` with some element of `gs`**, the element at its own position tried first: linear in
-the lists' lengths when they correspond position by position (a callee's heap guarantees, translated in order from its
-mode signature's). -/
+/-- **Each of `hs` satisfies `p` with some element of `gs`**, the element at its own position tried first, read at a
+cursor down `gs`: linear in the lists' lengths when they correspond position by position (a callee's heap guarantees,
+translated in order from its mode signature's). -/
 def allAnyPos {α β : Type} (p : α → β → Bool) (gs : List α) (hs : List β) : Bool :=
-  go 0 hs
+  go gs hs
 where
-  /-- From position `i`. -/
-  go (i : ℕ) : List β → Bool
+  /-- `cur` is the rest of `gs` from the position of `hs`'s head; check against it. -/
+  go (cur : List α) : List β → Bool
     | [] => true
-    | q :: qs => ((gs[i]?).any (p · q) || gs.any (p · q)) && go (i + 1) qs
+    | q :: qs => ((cur.head?).any (p · q) || gs.any (p · q)) && go cur.tail qs
 
 theorem allAnyPos_all {α β : Type} {p : α → β → Bool} {gs : List α} {hs : List β} (h : allAnyPos p gs hs = true) :
     ∀ q ∈ hs, gs.any (p · q) = true := by
-  suffices ∀ (i : ℕ) (hs : List β), allAnyPos.go p gs i hs = true → ∀ q ∈ hs, gs.any (p · q) = true from
-    this 0 hs h
-  intro i hs
-  induction hs generalizing i with
+  suffices ∀ (cur : List α) (hs : List β), (∀ r ∈ cur, r ∈ gs) → allAnyPos.go p gs cur hs = true →
+      ∀ q ∈ hs, gs.any (p · q) = true from this gs hs (fun _ h ↦ h) h
+  intro cur hs hc
+  induction hs generalizing cur with
   | nil => simp
   | cons q qs ih =>
     intro h x hx
@@ -916,13 +931,13 @@ theorem allAnyPos_all {α β : Type} {p : α → β → Bool} {gs : List α} {hs
     obtain ⟨h1, h2⟩ := h
     rcases List.mem_cons.mp hx with rfl | hx
     · rcases h1 with h1 | h1
-      · cases hg : gs[i]? with
-        | none => simp [hg] at h1
-        | some r =>
-          simp only [hg, Option.any_some] at h1
-          exact List.any_eq_true.mpr ⟨r, List.mem_of_getElem? hg, h1⟩
+      · cases cur with
+        | nil => simp at h1
+        | cons r _ =>
+          simp only [List.head?_cons, Option.any_some] at h1
+          exact List.any_eq_true.mpr ⟨r, hc r List.mem_cons_self, h1⟩
       · exact h1
-    · exact ih (i + 1) h2 x hx
+    · exact ih cur.tail (fun r hr ↦ hc r (List.mem_of_mem_tail hr)) h2 x hx
 
 /-- **A callee's preconditions `ms` over the `na` arguments**: each product's cell (`monoC`) one of `cs` (a heap
 signature's preconditions), else `alt` of it; `cs` read first at the cursor `cur`, the cell after the last one

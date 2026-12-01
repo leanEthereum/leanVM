@@ -754,11 +754,11 @@ theorem vt_rel_completeF {H : VtHonest} (h : H.Ok) (hs : VtShape H) (B : VtBases
     rfl
   · -- the allocations' pointers
     rw [show (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map Prod.fst =
-      vtAllocVars.map V.n from vt_allocs, List.map_map]
+      vtAllocVars.map V.n from vt_allocs]
     apply List.ext_getElem (by simp [vtAllocVars_length, ownB_length])
     intro j h1 h2
     have hj : j < 122 := by simpa [vtAllocVars_length] using h1
-    simp only [List.getElem_map, Function.comp]
+    simp only [List.getElem_map]
     rw [vt_alloc_var hl (List.getElem_mem _), ← List.getD_eq_getElem _ 0 (by
       simpa [vtAllocVars_length] using h1), hw.alloc j hj, List.getD_eq_getElem _ _ (by
       rw [ownB_length]; exact hj)]

@@ -127,7 +127,7 @@ theorem encode_nodeWitness (w : NodeWitness) :
       (encode w.daMatrix ++ encode w.batchingHints))) := rfl
 
 theorem encode_decoding (d : Decoding) :
-    encode d = encode d.seed ++ (encode d.statement ++ encode d.witness) := rfl
+    encode d = encode d.iv ++ (encode d.statement ++ encode d.witness) := rfl
 
 end
 

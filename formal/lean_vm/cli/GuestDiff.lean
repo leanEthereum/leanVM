@@ -16,7 +16,7 @@ import LeanVM.Cli.GuestCase
 
 `lake exe guest-diff <case>...` reads cases written by the exporter's ignored test `guest_diff`
 (`scripts/guest-export/src/export/guest_diff.rs`, format `leanvm-guest-diff 5`): a real
-aggregation's statement `s`, seed, node witness `w`, the streams `aggregate` installed (captured
+aggregation's statement `s`, iv, node witness `w`, the streams `aggregate` installed (captured
 through the test-only `FORGE` hook, `crates/aggregation/src/hints.rs`) and its public input. For
 each case it checks
 
@@ -25,7 +25,7 @@ each case it checks
   a child's, the batching closes, the shapes) and within the deployed limits (`Limits`' parts);
 * (i) that the statement's witness streams (`LeanVM.Guest.guestStreams`, `Statement/LeanVmGuestProver.lean`)
   are the Rust streams, stream by stream and entry by entry;
-* (iii) that the public input is `statementDigest seed s`;
+* (iii) that the public input is `statementDigest iv s`;
 * (ii) that the interpreter accepts the guest's core IR (`coreProgram`: the renumbered expansion
   of the source, which `guest-core --check` keeps equal to the data) on `main`, with the honest
   streams and that public input, and consumes every stream.
@@ -75,7 +75,7 @@ def nodeRel (c : Case) : List (String × Bool) :=
   [("the statement's deferred claim is shaped", shaped s.deferredClaim)] ++
   w.children.zipIdx.flatMap (fun (ch, i) =>
     [(s!"child {i}'s deferred claim is shaped", shaped ch.statement.deferredClaim),
-      (s!"child {i}'s proof verifies", verifyDeferred bytecode c.seed (statementDigest c.seed ch.statement)
+      (s!"child {i}'s proof verifies", verifyDeferred bytecode c.iv (statementDigest c.iv ch.statement)
         ch.freshClaim ch.proof)]) ++
   held w.children "leanXMSS" s.claims.xmss w.xmssSignatures (fun cl σ
       => LeanXmss.verifyWithKeccak cl.1 cl.2 σ)
@@ -94,7 +94,7 @@ def nodeRel (c : Case) : List (String × Bool) :=
   [if w.children = [] then
       ("the leaf defers the bytecode at zero", s.deferredClaim.bytecodePoint.all (· == 0))
     else ("the batching defers the statement's claim",
-      (Batch.batch (Nat.log2 bytecode.length) (w.childClaims c.seed) w.batchingHints).map
+      (Batch.batch (Nat.log2 bytecode.length) (w.childClaims c.iv) w.batchingHints).map
         BytecodeClaim.cells == some s.deferredClaim.cells)]
 
 /-- `Limits`' parts, each by name. -/
@@ -208,10 +208,10 @@ def main (args : List String) : IO UInt32 := do
       failed := (← report "the witness holds the statement" bad time) || failed
       let (badL, timeL) ← timed fun _ => ((limits c).find? (!·.2)).map (·.1 ++ " fails")
       failed := (← report "the witness is within the limits" badL timeL) || failed
-    let (streams, time) ← timed fun _ => LeanVM.Guest.guestStreams bytecode c.seed c.statement c.witness
+    let (streams, time) ← timed fun _ => LeanVM.Guest.guestStreams bytecode c.iv c.statement c.witness
     let (diff, time') ← timed fun _ => (streamDiffs streams c.streams).head?
     failed := (← report "(i) the honest streams are Rust's" diff (time + time')) || failed
-    let pi := publicInput c.seed c.statement
+    let pi := publicInput c.iv c.statement
     failed := (← report "(iii) the public input is the statement's digest"
       (if pi == c.publicInput then none
         else some s!"{pi.map showLimbs}, Rust {c.publicInput.map showLimbs}") 0) || failed

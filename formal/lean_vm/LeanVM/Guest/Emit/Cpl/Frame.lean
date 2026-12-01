@@ -43,10 +43,12 @@ structure SEnv (j : ℕ) (X : Ctx) (cl : V → ℕ) (q : Q) (fin : St) (σ : Val
   stat : q.stat = (plumbOf j).stat.foldl (fun t p ↦ setF p.2 indexDepth t p.1) .nil
   sites : q.sites = (plumbOf j).sites
   arms : q.arms = (plumbOf j).arms
+  chains : q.chains = (plumbOf j).chains
   nx : q.nx = nextCells (certOf j).locs (fsN j) (tailArgsL (coreOf j))
   loop : q.loop = (coreOf j).loop
   name : q.name = (coreOf j).id
   selfs : ∀ f o, o ∈ selfsOf q.selfs f → o ∈ selfCells f
+  acs : q.acs = listElementOrDefault Data.cplArms j []
   walk : walk σ (coreOf j).body = .ret es vs
   last : lastOkC (coreOf j).body = true
   j1 : 1 ≤ j

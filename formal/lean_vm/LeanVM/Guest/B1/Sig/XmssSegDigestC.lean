@@ -40,7 +40,7 @@ theorem sPrologue_split : sPrologue = loadS sLxPP sSigner 1 :: ([hintW "lx_index
 theorem sPrologue_seq : SeqOK 75 ((List.range 13).map (fun s => cst (75 + s) (word (2 ^ s) 0))) 88 :=
   seqB_ok (by decide +kernel)
 
-theorem sPrologue_nb : NumBelow 88 (Stmt.valsList sPrologue) := numBelow_of_all (by decide +kernel)
+theorem sPrologue_nb : NumBelow 88 (Stmt.valsList sPrologue) := numBelow_of_nb (by decide +kernel)
 
 /-- **The prologue completes**: `P` loaded, the shifts `his` and the windows' selectors `win`
 hinted, the powers set. -/
@@ -61,7 +61,7 @@ theorem sPrologue_complete (σ : Val) {P : E} (hld : LoadHolds rd (σ sSigner) 1
   have hPr : σr (.n (val% «main_loop2» "pp")) = P := by rw [hext.apply (Or.inl (by norm_num))]; exact e1
   refine Completes.reload (hext.mono le_rfl (by norm_num)) ?_
   refine Completes.append (m := (val% «main_loop2» "powers[0]")) (by norm_num) (by norm_num)
-    (numBelow_of_all (by decide +kernel))
+    (numBelow_of_nb (by decide +kernel))
     (completes_atoms (Post := fun σ' => σ' = σr) rfl (Ext.refl _ _ _) rfl (fun a ha => by
       simp only [hintW, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
       rcases ha with rfl | rfl <;> trivial)) (fun σ2 _ e2 => ?_)
@@ -89,7 +89,7 @@ theorem sDigest0_split : sDigest0 88 = [hintW "randomizer" [.n (val% «main_loop
         [kecS [sLxPP, .n (val% «main_loop2» "s3.i3:verify_lean_xmss.s7.u0.s3.t.s0#1"), .n (val% «main_loop2» "s3.i3:verify_lean_xmss.s7.u0.s3.t.s0#2"), .n (val% «main_loop2» "s3.i3:verify_lean_xmss.s7.u0.s3.t.s0#3"), .n (val% «main_loop2» "s3.i3:verify_lean_xmss.s7.u0.s3.t.s0#4"), .n (val% «main_loop2» "s3.i3:verify_lean_xmss.s7.u0.s3.t.s0#4[1]"), .n (val% «main_loop2» "s3.i3:verify_lean_xmss.s7.u0.s3.t.s0#4[2]"), .n (val% «main_loop2» "s3.i3:verify_lean_xmss.s7.u0.s3.t.s0#4[3]"), .n (val% «main_loop2» "s3.i3:verify_lean_xmss.s7.u0.s3.t.s0#5"), .n (val% «main_loop2» "s3.i3:verify_lean_xmss.s7.u0.s3.t.s0#6[1]"), .n (val% «main_loop2» "s3.i3:verify_lean_xmss.s7.u0.s3.t.s0#6[2]"),
           .n (val% «main_loop2» "s3.i3:verify_lean_xmss.s7.u0.s3.t.s0#6[3]"), .n (val% «main_loop2» "s3.i3:verify_lean_xmss.s7.u0.s3.t.s0#6[4]")] (runV 103 1) false false]))) := rfl
 
-theorem sDigest0_nb : NumBelow 104 (Stmt.valsList (sDigest0 88)) := numBelow_of_all (by decide +kernel)
+theorem sDigest0_nb : NumBelow 104 (Stmt.valsList (sDigest0 88)) := numBelow_of_nb (by decide +kernel)
 
 /-- **The bottom layer's digest completes**, its randomizer `rho` hinted, the message's cells `c`,
 `d` loaded. -/

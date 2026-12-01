@@ -165,7 +165,7 @@ def render():
         if ns is None and not heavy:
             t.append('/-- Every family\'s check, one walk of each function\'s body. -/\n'
                      'theorem down_%d : RangeOk (fun j fn ↦ downH downT fn %s) %d %d := by\n'
-                     '  unfold RangeOk; decide +kernel\n\n' % (a, hints, a, m))
+                     '  unfold RangeOk; simp only [downH_eq_K]; decide +kernel\n\n' % (a, hints, a, m))
         elif ns is None:
             # the range's walk by pieces of `PIECE` functions, each its own kernel check, chained
             cuts = list(range(a, a + m, PIECE))
@@ -173,7 +173,8 @@ def render():
                 n = min(PIECE, a + m - b)
                 t.append('/-- Every family\'s check, one walk of each function\'s body, functions %d to %d. -/\n'
                          'theorem down_%d_%d : RangeOk (fun j fn ↦ downH downT fn %s) %d %d := by\n'
-                         '  unfold RangeOk; decide +kernel\n\n' % (b, b + n - 1, a, b, hints, b, n))
+                         '  unfold RangeOk; simp only [downH_eq_K]; decide +kernel\n\n'
+                         % (b, b + n - 1, a, b, hints, b, n))
             chain = 'down_%d_%d' % (a, a)
             for b in cuts[1:]:
                 chain = '(%s.append (m := %d) down_%d_%d)' % (chain, min(PIECE, a + m - b), a, b)
@@ -187,7 +188,8 @@ def render():
             for i, n in enumerate(ns):
                 t.append('/-- Every family\'s check, window %d of the walk. -/\n'
                          'theorem down_%d_w%d : RangeOk (fun j fn ↦ downWalk downT fn %s (%s.take %d)) %d 1 := by\n'
-                         '  unfold RangeOk; decide +kernel\n\n' % (i, a, i, hints, rest, n, a))
+                         '  unfold RangeOk; simp only [← downWalkK_eq]; decide +kernel\n\n'
+                         % (i, a, i, hints, rest, n, a))
                 rest = '(%s.drop %d)' % (rest, n)
             t.append('/-- Every family\'s check, the walk\'s windows covering the body, the other checks. -/\n'
                      'theorem down_%d_w%d : RangeOk (fun j fn ↦ %s.isEmpty && downRest downT fn %s) %d 1 := by\n'

@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Digest.Interface
 /-!
 # `statement_digest`, from its source
 
-`sdRef` is `statement_digest(seed_0, …, da_1, defer)` of `guests/lean_ethereum.py` read line by
+`sdRef` is `statement_digest(iv_0, …, da_1, defer)` of `guests/lean_ethereum.py` read line by
 line (`LeanVM.Guest.Ref.Lang`): the header cells are the first eight parameters' names (a store of
 a parameter into a cell is that parameter's word), the deferred cells are read at `defer`, and
 `keccak_cells(cells, st)` into the two cells of `st` is `sponge`. `sdRef_sem` is its meaning;
@@ -29,7 +29,7 @@ open LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak
 
 /-- The names of `statement_digest`. -/
 inductive SdName where
-  /-- Parameter `i`: `seed_0, seed_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer`. -/
+  /-- Parameter `i`: `iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer`. -/
   | arg (i : ℕ)
   /-- `defer[GEN ** i]`. -/
   | cell (i : ℕ)
@@ -50,7 +50,7 @@ instance : Coded SdName where
 def sdMsg : List (Tm SdName) :=
   (List.range 8).map (Tm.v <| .arg ·) ++ (List.range deferStmtCells).map (Tm.v <| .cell ·)
 
-/-- **`statement_digest(seed_0, …, da_1, defer)`.** -/
+/-- **`statement_digest(iv_0, …, da_1, defer)`.** -/
 def sdRef : Func SdName where
   params := [.arg 0, .arg 1, .arg 2, .arg 3, .arg 4, .arg 5, .arg 6, .arg 7, .arg 8]
   body := unroll 0 deferStmtCells (fun i => [.load (.v (.cell i)) (.v (.arg 8)) i]) ++

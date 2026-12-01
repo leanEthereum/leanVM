@@ -3,11 +3,11 @@ module
 public import LeanVM.Ram.Decoder.CompiledReplay
 
 /-!
-# The fast decoder compiled: the reads, the seed and the statement
+# The fast decoder compiled: the reads, the IV and the statement
 
 `Guest/DecodeR/Read.lean`, `Main.lean`: the memory's words (`wordsFromR`), a frame's (`frR`,
-`fwR`, `fwList`), the logarithms (`gLogR`, `cursorLenR`), `main`'s words (`mw`), the seed and
-the statement (`decSeedR`, `decStmtR`), the coverage table's regions (`regionsR`).
+`fwR`, `fwList`), the logarithms (`gLogR`, `cursorLenR`), `main`'s words (`mw`), the IV and
+the statement (`decIvR`, `decStmtR`), the coverage table's regions (`regionsR`).
 -/
 
 namespace LeanVM.Ram.Decoder
@@ -30,7 +30,7 @@ ram_compile cursorLenRC := cursorLenR
 
 ram_compile mwC := @mw
 
-ram_compile decSeedRC := @decSeedR
+ram_compile decIvRC := @decIvR
 
 ram_compile decStmtRC := @decStmtR
 

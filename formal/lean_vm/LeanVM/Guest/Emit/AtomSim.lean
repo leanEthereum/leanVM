@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.Emit.RunSim
 public import LeanVM.Guest.TrieFacts
+public import LeanVM.Guest.Emit.SelOk
 
 /-!
 # Straight-line code
@@ -249,7 +250,7 @@ theorem ScopeHolds.put {E : Env} {st : Emit.St} (h : ScopeHolds E st.sc) {i : EI
   cases i with
   | deref o1 o2 o3 m =>
     cases m
-    · refine ⟨h'.fp, h'.avail, fun d l hl q hq ↦ ?_, h'.fa⟩
+    · refine ⟨h'.fp, h'.avail, fun d l hl q hq ↦ ?_, h'.fa, h'.bnd⟩
       have hl' : getF (setF ((o1, o2) :: (getF (push (EInstr.deref o1 o2 o3 .cell)
           (eff (EInstr.deref o1 o2 o3 .cell) st)).sc.loads o3).getD []) indexDepth
           (push (EInstr.deref o1 o2 o3 .cell) (eff (EInstr.deref o1 o2 o3 .cell) st)).sc.loads o3) d = some l := hl
@@ -267,7 +268,7 @@ theorem ScopeHolds.put {E : Env} {st : Emit.St} (h : ScopeHolds E st.sc) {i : EI
 /-- Filing an instruction that held keeps the scope holding. -/
 theorem ScopeHolds.file {E : Env} {sc : Scope} (h : ScopeHolds E sc) {c : ℕ} {i : EInstr}
     (hi : ∃ pc, ESem E pc i) : ScopeHolds E { sc with avail := setF i indexDepth sc.avail c } := by
-  refine ⟨h.fp, fun c' e he ↦ ?_, h.loads, h.fa⟩
+  refine ⟨h.fp, fun c' e he ↦ ?_, h.loads, h.fa, h.bnd⟩
   have he' : getF (setF i indexDepth sc.avail c) c' = some e := he
   rcases getF_setF_cases he' with ⟨-, rfl⟩ | he
   · exact hi
@@ -339,6 +340,41 @@ theorem ScopeHolds.holdsGp {E : Env} (hE : EnvOk E) {sc : Scope} (h : ScopeHolds
     show _ = some (Sym.val _ _)
     rw [hr, show w = _ from hw, Sym.val, imm_of_ofBits (gpOk_spec hE.pows hg)]
   · exact absurd hc Bool.false_ne_true
+
+/-- **A cell the scope knows a `SET` of `g^e` in** (`gpOf`). -/
+theorem ScopeHolds.gpOf {E : Env} (hp : E.X.pows.Ok) {sc : Scope} (h : ScopeHolds E sc) {c e : ℕ}
+    (hc : gpOf E.X sc c = some e) : CellIs E.L E.fp c (.gp e) := by
+  unfold Emit.gpOf at hc
+  split at hc
+  · rename_i o e' he
+    cases ho : Nat.beq o c <;> simp only [ho, Bool.cond_true, Bool.cond_false, Option.some.injEq, reduceCtorEq] at hc
+    obtain rfl := Nat.eq_of_beq_eq_true ho
+    subst hc
+    obtain ⟨pc, w, hr, hw⟩ := h.avail _ _ he
+    show _ = some (Sym.val _ _)
+    rw [hr, show w = _ from hw, Sym.val]
+  · rename_i o k0 k1 he
+    cases ho : (Nat.beq o c && Nat.beq k1 0) <;> simp only [ho, Bool.cond_true, Bool.cond_false, reduceCtorEq] at hc
+    simp only [Bool.and_eq_true, Nat.beq_eq] at ho
+    obtain ⟨rfl, rfl⟩ := ho
+    have hg : gpOk E.X k0 e = true := by
+      unfold gpOk
+      cases h1 : Nat.beq k0 1 <;> simp only [h1, Bool.cond_true, Bool.cond_false, Option.some.injEq] at hc ⊢
+      · rw [hc]; exact Nat.beq_refl e
+      · subst hc; rfl
+    obtain ⟨pc, w, hr, hw⟩ := h.avail _ _ he
+    show _ = some (Sym.val _ _)
+    rw [hr, show w = _ from hw, Sym.val, imm_of_ofBits (gpOk_spec hp hg)]
+  · cases hc
+
+/-- Filing a bound that holds keeps the scope holding. -/
+theorem ScopeHolds.fileBnd {E : Env} {sc : Scope} (h : ScopeHolds E sc) {c n : ℕ}
+    (hb : ∃ e < n, CellIs E.L E.fp c (.gp e)) : ScopeHolds E { sc with bnd := setF n indexDepth sc.bnd c } := by
+  refine ⟨h.fp, h.avail, h.loads, h.fa, fun c' n' h' ↦ ?_⟩
+  have h'' : getF (setF n indexDepth sc.bnd c) c' = some n' := h'
+  rcases getF_setF_cases h'' with ⟨rfl, rfl⟩ | h''
+  · exact hb
+  · exact h.bnd c' n' h''
 
 /-! ## The simulation through plain steps -/
 
@@ -445,7 +481,7 @@ theorem sim_plumb1 {E : Env} (hE : EnvOk E) (p : Plumb) {st fin : Emit.St} {k : 
       rw [put_chain, hc1]
     refine ⟨k2, by omega, ?_, hc2⟩
     have ho := cellIs_selfFp he1 he2
-    exact hs2.withSc ⟨fun _ ↦ ho, hs2.scope.avail, hs2.scope.loads, hs2.scope.fa⟩
+    exact hs2.withSc ⟨fun _ ↦ ho, hs2.scope.avail, hs2.scope.loads, hs2.scope.fa, hs2.scope.bnd⟩
   | fa src kc p =>
     have hp1 : plumb1 E.X (.fa src kc p) st = emitFa E.X src kc p st := rfl
     rw [hp1] at hg ⊢
@@ -479,7 +515,7 @@ theorem sim_plumb1 {E : Env} (hE : EnvOk E) (p : Plumb) {st fin : Emit.St} {k : 
           · exact absurd hb (by simp)
       refine ⟨k', by omega, ?_, by show (put _ (need true 19 st)).chain = []; rw [put_chain]; exact hc⟩
       have hsc := hs'.scope.file (c := p) ⟨_, he⟩
-      refine hs'.withSc ⟨hsc.fp, hsc.avail, hsc.loads, fun p' b2 e2 w2 h2 ↦ ?_⟩
+      refine hs'.withSc ⟨hsc.fp, hsc.avail, hsc.loads, fun p' b2 e2 w2 h2 ↦ ?_, hsc.bnd⟩
       have h2' : getF (setF (base, e, true) indexDepth (put (.mul src kc p) (need true 19 st)).sc.fa p) p' =
           some (b2, e2, w2) := h2
       rcases getF_setF_cases h2' with ⟨rfl, he2⟩ | h2
@@ -732,7 +768,7 @@ theorem keeps_sc_hintW (loc : Trie ℕ) (h : Core.Hint) (st : Emit.St) : (hintW 
 theorem ScopeHolds.fileNew {E : Env} {sc : Scope} (h : ScopeHolds E sc) {p fpc r0 : ℕ}
     (hb : CellIs E.L E.fp fpc (.fpg 0)) (hP : E.Q → CellIs E.L E.fp p (.fpg r0)) :
     ScopeHolds E { sc with fa := setF (fpc, r0, false) indexDepth sc.fa p } := by
-  refine ⟨h.fp, h.avail, h.loads, fun p' b e w h2 ↦ ?_⟩
+  refine ⟨h.fp, h.avail, h.loads, fun p' b e w h2 ↦ ?_, h.bnd⟩
   have h2' : getF (setF (fpc, r0, false) indexDepth sc.fa p) p' = some (b, e, w) := h2
   rcases getF_setF_cases h2' with ⟨rfl, he⟩ | h2
   · cases he
@@ -756,6 +792,38 @@ def AtomStep (E : Env) (a : Core.Atom) (t : Emit.St) (k : ℕ) : Prop :=
 theorem AtomStep.of_put {E : Env} {a : Core.Atom} {i : EInstr} {st : Emit.St} {k k' : ℕ} (hk : k = k' + 1)
     (ha : a.Holds E.L.read E.σ) (hs : Sim E (put i st) k') (hc : st.chain = []) : AtomStep E a (put i st) k :=
   ⟨atomQ_of_holds ha, k', by omega, hs, by rw [put_chain, hc]⟩
+
+/-- Filing a bound that holds keeps an atom's step. -/
+theorem AtomStep.fileBnd {E : Env} {a : Core.Atom} {st : Emit.St} {k : ℕ} (h : AtomStep E a st k) {c n : ℕ}
+    (hb : ∃ e < n, CellIs E.L E.fp c (.gp e)) : AtomStep E a (fileBnd c n st) k := by
+  obtain ⟨hq, k', hk, hs, hc⟩ := h
+  exact ⟨hq, k', hk, hs.withSc (hs.scope.fileBnd hb), hc⟩
+
+/-- **A range check's bound, filed** (`fileRange`): the check's word bounded whenever its bound cell
+holds a power of `g` the scope knows. -/
+theorem AtomStep.fileRange {E : Env} {a : Core.Atom} {st : Emit.St} {k : ℕ} (h : AtomStep E a st k) {x c : ℕ}
+    (hr : ∀ K, gpOf E.X st.sc c = some K → K < 2 ^ 32 → ∃ e < Nat.succ K, CellIs E.L E.fp x (.gp e)) :
+    AtomStep E a (fileRange E.X x c st) k := by
+  unfold Emit.fileRange
+  split
+  · rename_i K hK
+    cases hb : Nat.blt K (2 ^ 32)
+    · exact h
+    · exact h.fileBnd (hr K hK (Nat.blt_eq.mp hb))
+  · exact h
+
+/-- **A copy's bound, filed** (`copyBnd`): `d` holding `s`'s word. -/
+theorem AtomStep.copyBnd {E : Env} {a : Core.Atom} {st : Emit.St} {k : ℕ} (h : AtomStep E a st k) {d s : ℕ}
+    (hw : wd E.L E.fp d = wd E.L E.fp s) : AtomStep E a (copyBnd d s st) k := by
+  unfold Emit.copyBnd
+  split
+  · rename_i n hn
+    obtain ⟨-, k', -, hs, -⟩ := id h
+    obtain ⟨e, he, hc⟩ := hs.scope.bnd s n hn
+    refine h.fileBnd ⟨e, he, cellIs_of_wd ?_⟩
+    rw [hw]
+    exact wd_cellIs hc
+  · exact h
 
 theorem perm3_refl (a b c : ℕ) : perm3 a b c a b c = true := by simp [perm3]
 
@@ -801,7 +869,9 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
     simp only [emitAtom] at hg ⊢
     cases hf : Nat.beq s.form 1 <;> simp only [hf, Bool.cond_true, Bool.cond_false] at hg ⊢
     · unfold putArith at hg ⊢
-      cases hm : bit st.must (cellOf E.loc d) <;> simp only [hm, Bool.cond_true, Bool.cond_false] at hg ⊢
+      cases hm : (bit st.must (cellOf E.loc d) &&
+          !idemNew st.sc (cellOf E.loc d) (.xor (cellOf E.loc a) (cellOf E.loc b) (cellOf E.loc d))) <;>
+        simp only [hm, Bool.cond_true, Bool.cond_false] at hg ⊢
       · have hg' := (keeps_setAvail _ _ _).grows.trans hg
         obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg' hs hc
         exact ⟨holds_add (perm3_refl _ _ _) he, k', by omega, hs'.withSc (hs'.scope.file ⟨_, he⟩),
@@ -821,7 +891,9 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
     simp only [emitAtom] at hg ⊢
     cases hf : Nat.beq s.form 1 <;> simp only [hf, Bool.cond_true, Bool.cond_false] at hg ⊢
     · unfold putArith at hg ⊢
-      cases hm : bit st.must (cellOf E.loc d) <;> simp only [hm, Bool.cond_true, Bool.cond_false] at hg ⊢
+      cases hm : (bit st.must (cellOf E.loc d) &&
+          !idemNew st.sc (cellOf E.loc d) (.mul (cellOf E.loc a) (cellOf E.loc b) (cellOf E.loc d))) <;>
+        simp only [hm, Bool.cond_true, Bool.cond_false] at hg ⊢
       · have hg' := (keeps_setAvail _ _ _).grows.trans hg
         obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg' hs hc
         exact ⟨holds_mul (Or.inl ⟨rfl, rfl⟩) he, k', by omega, hs'.withSc (hs'.scope.file ⟨_, he⟩),
@@ -842,10 +914,12 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
   | copy d s' =>
     simp only [emitAtom] at hg ⊢
     cases hq : Nat.beq (cellOf E.loc d) (cellOf E.loc s') <;> simp only [hq, Bool.cond_true, Bool.cond_false] at hg ⊢
-    · have hb := need_true hag ((grows_put _ _).trans hg)
-      rw [hb] at hg ⊢
-      obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg hs hc
-      exact AtomStep.of_put rfl (holds_copy (hs.scope.one hb) he) hs' hc
+    · have hg0 := (keeps_copyBnd _ _ _).grows.trans hg
+      have hb := need_true hag ((grows_put _ _).trans hg0)
+      rw [hb] at hg0 ⊢
+      obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg0 hs hc
+      have hcp := holds_copy (hs.scope.one hb) he
+      exact (AtomStep.of_put rfl hcp hs' hc).copyBnd hcp
     · exact ⟨holds_copy_same (Nat.eq_of_beq_eq_true hq), k, le_rfl, hs, hc⟩
   | load d p off =>
     simp only [emitAtom] at hg ⊢
@@ -911,7 +985,7 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
         hs2.withSc (hs2.scope.file ⟨_, hse⟩), (put_chain _ _).trans ((put_chain _ st).trans hc)⟩
   | rangeCheck x y t1 t2 kk =>
     simp only [emitAtom] at hg ⊢
-    have hg3 := (keeps_setAvail _ _ _).grows.trans hg
+    have hg3 := (keeps_setAvail _ _ _).grows.trans ((keeps_fileRange _ _ _ _).grows.trans hg)
     have hg2 := (grows_put _ _).trans hg3
     have hg1 := (grows_put _ _).trans hg2
     obtain ⟨k1, rfl, h1, hs1⟩ := sim_put hE rfl hag hg1 hs hc
@@ -920,8 +994,14 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
     have hc2 : (put (.mul (cellOf E.loc y) (cellOf E.loc x) (cellOf E.loc kk))
         (put (.deref (cellOf E.loc x) 0 (cellOf E.loc t1) .cell) st)).chain = [] := (put_chain _ _).trans hc1
     obtain ⟨k3, rfl, h2, hs3⟩ := sim_put hE rfl hag hg3 hs2 hc2
-    exact ⟨holds_rangeCheck (Or.inr ⟨rfl, rfl⟩) h1 hm h2, k3, by omega, hs3.withSc (hs3.scope.file ⟨_, hm⟩),
-      (put_chain _ _).trans hc2⟩
+    refine AtomStep.fileRange ⟨atomQ_of_holds (holds_rangeCheck (Or.inr ⟨rfl, rfl⟩) h1 hm h2), k3, by omega,
+      hs3.withSc (hs3.scope.file (c := cellOf E.loc t2) ⟨_, hm⟩), (put_chain _ _).trans hc2⟩ fun K hK hK32 ↦ ?_
+    have hkc : wd E.L E.fp (cellOf E.loc kk) = ofK (addressOfIndex K) :=
+      wd_cellIs ((hs3.scope.file ⟨_, hm⟩).gpOf hE.pows hK)
+    obtain ⟨e, he, hx⟩ := range_bound hE.le hK32 (load_deref h1)
+      (by rw [← hkc, wd_mul (pc := E.X.entry + (put (.deref (cellOf E.loc x) 0 (cellOf E.loc t1) .cell) st).pc) hm,
+        mul_comm]) (load_deref h2)
+    exact ⟨e, by omega, cellIs_of_wd hx⟩
   | assertInK a b =>
     simp only [emitAtom] at hg ⊢
     have hb := need_true hag ((grows_put _ _).trans hg)
@@ -938,7 +1018,7 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
       have hb := cond_of_agrees hag hg
       rw [hb] at hg ⊢
       simp only [Bool.cond_true] at hg ⊢
-      simp only [Bool.and_eq_true, beq_iff_eq] at hb
+      simp only [Bool.and_eq_true, beqN_eq, beq_iff_eq, kIns_eq, kOuts_eq] at hb
       split at hg
       · rename_i oc hoc
         obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg hs hc

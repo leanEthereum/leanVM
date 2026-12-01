@@ -74,9 +74,9 @@ theorem deferring_len (h : b.length = b'.length) (claim : BytecodeClaim) (pi : D
     VerifierProgram.ret_bind]
   congr 1
 
-theorem childHints_len (h : b.length = b'.length) (seed : Digest256) (c : Node.Child) :
-    Hints.childHints b seed c = Hints.childHints b' seed c := by
-  have hq : Hints.childQueries b seed c = Hints.childQueries b' seed c := by
+theorem childHints_len (h : b.length = b'.length) (iv : Digest256) (c : Node.Child) :
+    Hints.childHints b iv c = Hints.childHints b' iv c := by
+  have hq : Hints.childQueries b iv c = Hints.childQueries b' iv c := by
     unfold Hints.childQueries
     rw [deferring_len h]
   unfold Hints.childHints
@@ -86,14 +86,14 @@ theorem childHints_len (h : b.length = b'.length) (seed : Digest256) (c : Node.C
   | some x => obtain ⟨L, r⟩ := x; rfl
 
 /-- **The honest pushes on a bytecode of the same length.** -/
-theorem honestPushes_len (h : b.length = b'.length) (seed : Digest256) (s : Node.NodeStatement)
-    (w : Node.NodeWitness) : Hints.honestPushes b seed s w = Hints.honestPushes b' seed s w := by
+theorem honestPushes_len (h : b.length = b'.length) (iv : Digest256) (s : Node.NodeStatement)
+    (w : Node.NodeWitness) : Hints.honestPushes b iv s w = Hints.honestPushes b' iv s w := by
   unfold Hints.honestPushes
   simp only [childHints_len h]
 
 /-- **The honest pushes read the bytecode only through its length.** -/
-theorem pushShape : PushShape := fun seed s w ↦
-  honestPushes_len (by rw [End.bytecode_length, bytecodeShape, List.length_replicate]) seed s w
+theorem pushShape : PushShape := fun iv s w ↦
+  honestPushes_len (by rw [End.bytecode_length, bytecodeShape, List.length_replicate]) iv s w
 
 end
 

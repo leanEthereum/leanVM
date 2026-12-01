@@ -161,6 +161,16 @@ theorem keepFa_need (b : Bool) (w : ℕ) (st : Emit.St) : KeepFa st (need b w st
 
 theorem keepFa_setAvail (c : ℕ) (i : EInstr) (st : Emit.St) : KeepFa st (setAvail c i st) := ⟨rfl, rfl⟩
 
+theorem keepFa_fileRange (X : Emit.Ctx) (x k : ℕ) (st : Emit.St) : KeepFa st (fileRange X x k st) := by
+  unfold fileRange
+  split
+  · cases Nat.blt _ (2 ^ 32) <;> exact ⟨rfl, rfl⟩
+  · exact ⟨rfl, rfl⟩
+
+theorem keepFa_copyBnd (d s : ℕ) (st : Emit.St) : KeepFa st (copyBnd d s st) := by
+  unfold copyBnd
+  split <;> exact ⟨rfl, rfl⟩
+
 theorem keepFa_cond {st a b : Emit.St} {c : Bool} (ha : KeepFa st a) (hb : KeepFa st b) :
     KeepFa st (bif c then a else b) := by
   cases c
@@ -272,7 +282,7 @@ theorem faInv_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
   | copy d s' =>
     simp only [emitAtom]
     cases Nat.beq (cellOf loc d) (cellOf loc s')
-    · exact ((keepFa_need _ _ _).trans (keepFa_put _ _)).inv hi
+    · exact (((keepFa_need _ _ _).trans (keepFa_put _ _)).trans (keepFa_copyBnd _ _ _)).inv hi
     · exact hi
   | load d p off =>
     simp only [emitAtom]
@@ -288,8 +298,8 @@ theorem faInv_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
     simp only [emitAtom]
     exact ((keepFa_cond ((keepFa_put _ _).trans (keepFa_put _ _)) ((keepFa_put _ _).trans (keepFa_push _ _))).trans
       (keepFa_setAvail _ _ _)).inv hi
-  | rangeCheck => exact ((((keepFa_put _ _).trans (keepFa_put _ _)).trans (keepFa_put _ _)).trans
-      (keepFa_setAvail _ _ _)).inv hi
+  | rangeCheck => exact (((((keepFa_put _ _).trans (keepFa_put _ _)).trans (keepFa_put _ _)).trans
+      (keepFa_setAvail _ _ _)).trans (keepFa_fileRange _ _ _ _)).inv hi
   | assertInK => exact ((keepFa_need _ _ _).trans (keepFa_put _ _)).inv hi
   | keccak => exact (keepFa_emitKeccak _ _ _ _ _).inv hi
   | frameAddr p run =>
@@ -378,7 +388,7 @@ theorem grows_preS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
               (match st1.chain with
                 | [jn, fp, one, tJ, xc, nf] =>
                     some (jn, fp, one, tJ,
-                      need (selOk X st1.sc xc arms.length s.sel) 46 (need s.pre.isEmpty 47
+                      need (selBase X st1.sc xc arms.length s.sel) 46 (need s.pre.isEmpty 47
                         (need (Nat.beq (cellOf loc x) xc && Nat.beq s.tbl nf) 43 { st1 with chain := [] })))
                 | _ => none)
             else
@@ -386,7 +396,7 @@ theorem grows_preS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
                 | jn :: en :: fp :: one :: _, tJ :: _ =>
                     some (jn, fp, one, tJ, put (.jump one en fp) (put (.slot (cellOf loc x) s.tbl en)
                       (put (.set jn (.pc tJ))
-                        (need (selOk X st1.sc (cellOf loc x) arms.length s.sel) 46
+                        (need (selOk X st1.sc st1.pc (cellOf loc x) arms.length s.sel) 46
                           (need (fpOk X st1.sc fp && holds st1.sc one 1 && st1.chain.isEmpty) 40 st1)))))
                 | _, _ => none)) = some v → Grows st1 v.2.2.2.2 := by
       intro v hv
@@ -427,7 +437,9 @@ theorem grows_preS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
       | cons en cs' =>
         cases cs' with
         | nil => dsimp only; exact h1.push _
-        | cons one cs'' => dsimp only; exact (h1.need _ _).trans (grows_emitCall _ _ _ _ _ _ _ _)
+        | cons one cs'' =>
+          dsimp only
+          exact ((h1.need _ _).trans (grows_emitCall _ _ _ _ _ _ _ _)).trans (keeps_filePost _ _ _ _).grows
   | .callIf c f args, _, st => by
     simp only [emitS]
     generalize hp : pop st = p
@@ -502,8 +514,8 @@ theorem grows_preS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
         | cons one cs' => dsimp only; exact ((h1.need _ _).put _).put _
     | false =>
       dsimp only
-      have h2 := (h1.trans (grows_retCopies (cell0 s) (Nat.add 2 np) (cellsOf loc vs) st1)).trans
-        (grows_plumbs X s.mid _)
+      have h2 := ((h1.trans (grows_need (postOk X st1.sc np (cellsOf loc vs)) 84 st1)).trans
+        (grows_retCopies (cell0 s) (Nat.add 2 np) (cellsOf loc vs) _)).trans (grows_plumbs X s.mid _)
       exact (h2.need _ _).put _
 
 
@@ -516,7 +528,8 @@ theorem EnvOk.pass1 {E : Env} (h : EnvOk E) : EnvOk E.pass1 := ⟨h.pows, h.main
 
 theorem Sim.pass1 {E : Env} {st : Emit.St} {k : ℕ} (h : Sim E st k) : Sim E.pass1 st k :=
   ⟨h.le, h.run, ⟨h.scope.fp, h.scope.avail, h.scope.loads, fun p b e w hf ↦
-    ⟨(h.scope.fa p b e w hf).1, fun hw ↦ (h.scope.fa p b e w hf).2 (Or.inl (hw.resolve_right id))⟩⟩, h.pc⟩
+    ⟨(h.scope.fa p b e w hf).1, fun hw ↦ (h.scope.fa p b e w hf).2 (Or.inl (hw.resolve_right id))⟩,
+    h.scope.bnd⟩, h.pc⟩
 
 /-- The frame addresses `fas` written, read off the scope: the tracked one's word. -/
 theorem cellIs_of_fasOk {E : Env} {st : Emit.St} (hsc : ScopeHolds E st.sc) {cp fpc r0 : ℕ}

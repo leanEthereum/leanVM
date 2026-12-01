@@ -27,7 +27,8 @@ theorem expFam_holds (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.H
   unfold expFam at h
   split at h
   · simp only [Bool.and_eq_true, Nat.blt_eq] at h
-    obtain ⟨e, -, he, hσ⟩ := valExpB_sound hw hh h.2
+    obtain ⟨e, -, he, hσ⟩ := valExpB_sound hw hh
+      ((Bool.or_eq_true_iff.mp h.2).elim (fun h2 ↦ by rw [valExpB, h2, Bool.or_true]) id)
     exact ltF_of_pow h.1 he hσ
   · cases h
 

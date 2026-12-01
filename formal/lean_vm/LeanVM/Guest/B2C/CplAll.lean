@@ -11,9 +11,8 @@ public import LeanVM.Guest.Emit.All
 /-!
 # Every function's completeness
 
-`cplOk_all`: each compiled function's `CplOk`, from the verified emitter's check where it passes
-(`Emit.cplOk_all`, by `Emit.cplOk_of_emitOkK2C`), from its pack's completeness certificate elsewhere (`B2C/CplcFn`, the
-generated glue over `Cplc.cplcOk_mk` and `Cplc.cplOk_of`). It is where the completeness checks
+`cplOk_all`: each compiled function's `CplOk`, from the verified emitter's check (`Emit.cplOk_all`,
+by `Emit.cplOk_of_emitOkK2C`). It is where the completeness checks
 enter: the proofs that use them read `CplOk` alone.
 -/
 

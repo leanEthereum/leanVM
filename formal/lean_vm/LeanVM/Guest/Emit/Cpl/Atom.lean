@@ -63,7 +63,7 @@ theorem seg_putArith (hc : CodeOk X E code) {d : ℕ} {i : EInstr} {st : St} (hs
     (hj : ∀ a b c, i ≠ .jump a b c) (hi : ∀ o k, i ≠ .set o k)
     (he : ScOk X L fp st.sc → EHolds X L st.pc (addressOfIndex fp) i) : Seg X L fp st (putArith d i st) 0 := by
   unfold putArith at hs ⊢
-  cases hb : bit st.must d <;> simp only [hb, Bool.cond_true, Bool.cond_false] at hs ⊢
+  cases hb : (bit st.must d && !idemNew st.sc d i) <;> simp only [hb, Bool.cond_true, Bool.cond_false] at hs ⊢
   · exact seg_setAvail (seg_put hc (Sfx.of_grows (keeps_setAvail _ _ _).grows hs) hj he)
       fun _ o k h ↦ absurd h (hi o k)
   · exact seg_put hc hs hj he
@@ -148,11 +148,12 @@ theorem seg_atom (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoF
         have hd := env.hv d (by simp [atomUses]) (vsOk_mem hpk (by simp))
         have hs' := env.hv s' (by simp [atomUses]) (vsOk_mem hpk (by simp))
         have hr : σ d = σ s' := env.rel
+        have hg := (keeps_copyBnd _ _ _).grows.trans hg
         have hn := need_true ((grows_put _ _).trans hg) hnf
         have hq := need_eq ((grows_put _ _).trans hg) hnf
         rw [hq] at hg ⊢
-        exact seg_put hc (Sfx.of_grows hg hfin) noJump_mul fun hsc ↦
-          ⟨_, _, hs', by rw [rd_add]; exact holds_sound hsc hn, by rw [hd, hr, imm_one, mul_one]⟩
+        exact seg_copyBnd (seg_put hc (Sfx.of_grows hg hfin) noJump_mul fun hsc ↦
+          ⟨_, _, hs', by rw [rd_add]; exact holds_sound hsc hn, by rw [hd, hr, imm_one, mul_one]⟩)
       · exact Seg.refl st
   | load d p off =>
       simp only [emitAtomK, atLoad] at hg ⊢
@@ -220,14 +221,14 @@ theorem seg_atom (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoF
       have ht1 := env.ht t1 (by simp [atomTmps]) h1
       have ht2 := env.ht t2 (by simp [atomTmps]) h2
       have hr : LoadHolds L.read (σ x) 0 (σ t1) ∧ σ k = σ x * σ y ∧ LoadHolds L.read (σ y) 0 (σ t2) := env.rel
-      have hg' := (keeps_setAvail _ _ _).grows.trans hg
-      refine seg_setAvail (seg_trans0 ((grows_put _ _).trans (grows_put _ _)) (grows_put _ _) (seg_trans0 (grows_put _ _)
+      have hg' := (keeps_setAvail _ _ _).grows.trans ((keeps_fileRange _ _ _ _).grows.trans hg)
+      refine seg_fileRange (seg_setAvail (seg_trans0 ((grows_put _ _).trans (grows_put _ _)) (grows_put _ _) (seg_trans0 (grows_put _ _)
         (grows_put _ _) (seg_put hc (sfx_of ((grows_put _ _).trans (grows_put _ _)) hg' hfin) noJump_deref fun _ ↦
           ⟨_, _, hx, hr.1.1, ht1, hr.1.2⟩)
         (seg_put hc (sfx_of (grows_put _ _) hg' hfin) noJump_mul fun _ ↦
           ⟨_, _, hy, hx, by rw [hk, hr.2.1, mul_comm]⟩))
         (seg_put hc (Sfx.of_grows hg' hfin) noJump_deref fun _ ↦ ⟨_, _, hy, hr.2.2.1, ht2, hr.2.2.2⟩))
-        fun _ o k h ↦ by cases h
+        fun _ o k h ↦ by cases h)
   | assertInK a b =>
       simp only [emitAtomK, atAssertInK] at hg ⊢
       simp only [CplK.atomOk] at hpk
@@ -262,12 +263,13 @@ theorem seg_atom (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoF
       split
       · rename_i m0 m1 m2 m3 t q1 q2 q3 b8 c q4 q5 q6 o os
         intro hlenI hgetI hg hlenO hgetO
-        cases hb : (([m0, m1, m2, m3, t, q1, q2, q3, b8, c, q4, q5, q6] == keccakIns m0 m1 m2 m3 t b8 c) &&
-            ((o :: os) == keccakOuts o (Nat.succ os.length))) <;>
+        cases hb : (beqN [m0, m1, m2, m3, t, q1, q2, q3, b8, c, q4, q5, q6] (kIns m0 m1 m2 m3 t b8 c) &&
+            beqN (o :: os) (kOuts o (Nat.succ os.length))) <;>
           simp only [Bool.cond_false, Bool.cond_true] at ⊢ <;> simp only [hb, Bool.cond_false, Bool.cond_true] at hg
         · exact (push_fail_false hg hnf).elim
         · obtain ⟨hI, hO⟩ := Bool.and_eq_true _ _ |>.mp hb
-          rw [beq_iff_eq] at hI hO
+          rw [beqN_eq, beq_iff_eq, kIns_eq] at hI
+          rw [beqN_eq, beq_iff_eq, kOuts_eq] at hO
           rcases hoc : outCellsOf (Nat.succ os.length) with _ | oc <;> simp only [hoc] at hg ⊢
           · exact (push_fail_false hg hnf).elim
           · have hn : Nat.succ os.length = oc'.cellCount := by

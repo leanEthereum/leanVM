@@ -132,7 +132,8 @@ theorem limbInterpM_le (N z : ℕ) : limbInterpM N z ≤
   unfold limbInterpM
   rw [scaledValsM_eq]
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 theorem laneLimbM_eq (N : ℕ) : laneLimbM N = 1783 * 2 ^ N + 308 := by
   unfold laneLimbM
@@ -164,7 +165,8 @@ theorem interpLaneM_le (N z : ℕ) : interpLaneM N z ≤
   unfold interpLaneM
   rw [laneLimbM_eq]
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 /-- `erasureInterp`'s bound. -/
 def erasureInterpB (N L m z : ℕ) : ℕ :=
@@ -177,7 +179,8 @@ theorem erasureInterpM_le (N L m z : ℕ) : erasureInterpM N L m z ≤ erasureIn
   have h2 := Nat.mul_le_mul_left (2 ^ (m + 1)) (Nat.add_le_add_right (interpLaneM_le N z) 464)
   unfold erasureInterpM erasureInterpB
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 /-- A round of `firstNear`'s bound, on `s` columns. -/
 def nearB (N L m s z : ℕ) : ℕ :=
@@ -187,7 +190,8 @@ theorem nearE_le (N L m s z : ℕ) : nearE N L m s z ≤ nearB N L m s z := by
   have := erasureInterpM_le N L m z
   unfold nearE nearB checkStageM badColsM subsetAtM
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 theorem firstNearM_le (N L m s z : ℕ) :
     ∀ r, firstNearM N L m s z r ≤ r * nearB N L m s z + 110

@@ -285,7 +285,7 @@ theorem dot_eqKernel_eq_evalMle {weights slot : List E} (hs : slot.length = 4) :
     ← Fin.sum_univ_eq_sum_range]
   refine Finset.sum_congr rfl fun i _ ↦ ?_
   rw [mul_comm]
-  congr 1
+  refine congrArg₂ (· * ·) ?_ ?_
   · simp [vecOf]
   · rw [show (vecOf 4 slot : Vector E 4) = Vector.ofFn fun j : Fin 4 ↦ slot.getD j 0 from rfl,
       lagrangeBasis_ofFn_getD hs, List.getD_eq_getElem _ _ (by

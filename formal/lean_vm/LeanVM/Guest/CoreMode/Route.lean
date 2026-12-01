@@ -75,7 +75,7 @@ noncomputable def faCellB (j : ℕ) : Stmt → Bool
   | _ => true
 
 /-- Where frame run cells are guaranteed (`faNeed`), the frame runs' first values at their cells (`HonB.fa`). -/
-noncomputable def faOkB (j : ℕ) (Cf : CFun) : Bool := !faNeed Cf || stmtsAll (faCellB j) Cf.fn.body
+noncomputable def faOkB (j : ℕ) (Cf : CFun) : Bool := !faNeedK Cf || stmtsAll (faCellB j) Cf.fn.body
 
 /-- Not a `match`. -/
 def notMatch : Stmt → Bool

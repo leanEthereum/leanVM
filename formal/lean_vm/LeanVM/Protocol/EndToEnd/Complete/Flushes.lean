@@ -116,7 +116,7 @@ theorem instSide_eval (t : Fin 6) (side : Side) (row : Fin (width (opIdx t)) →
 evaluation over `K`, `LeanIsa.opcodeOk`). -/
 theorem refNF_eq_clNF : ∀ (t : Fin 6) (side : Side), refNF t side = clNF t side
   | t, .push => (opcodeOk t).2.2.2.2.1
-  | t, .pull => (opcodeOk t).2.2.2.2.2
+  | t, .pull => (opcodeOk t).2.2.2.2.2.1
 
 /-- **The verifier's flushes are the instance's.** On every row of opcode table `t`, the verifier
 table's flushes of a side, each coordinate evaluated on the row and padded to sixteen slots, are

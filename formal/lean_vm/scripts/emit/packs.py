@@ -4,14 +4,15 @@
 * `Pack/<pack>/Emit{m}.lean`: each function's choices (`emitSites`, `emitChoices`), its context (`emitCtx`) and
   `emit_ok`, `emitOk` and `tablesOk` decided together by the kernel, in modules of about `PER_MODULE` instructions;
 * `Emit/Glue/Fn{b}.lean`: each such function's `EmitAt j`, through its links to the program (`Checked/Link*`);
-* `Emit/All.lean`: every function's `RunSound`, from `EmitSound` where the emitter's modules check it, from its local
-  check elsewhere (`runSound_of_localPass`), and the list of functions on the emitter.
+* `Emit/All.lean`: every function's `RunSound` from `EmitSound`, its windows' static checks and its completeness, from
+  the emitter's modules. It fails if a function is off the emitter: no other check covers it.
 
-A function is on the emitter when it conforms (`conform.check`) with its selectors bounded (`Emit.selOk`), it is not `main` (whose `CtxOf` names the halting
-pc), its code is at most `MAX_FN` instructions (the larger ones stay on the local pass) and its callees'
-contracts are ones its calls establish (`Emit.calleesOk`: no bounds, memory or tagged tuples, a loop callee's own
-pointer). Nothing here is trusted: a wrong choice fails the kernel's check. Callees are written by their
-index (`Core.FnId`, `data.fn_id` of the compiler's name).
+A function is on the emitter when it conforms (`conform.check`) with its selectors bounded (`Emit.selOk`), its code
+is at most `MAX_FN` instructions (a longer one must be checked by windows, `win.py`) and its callees' contracts are
+ones its calls establish (`Emit.calleesOk`: no memory, bounds and tagged tuples its calls test, bounds after its calls
+file, a loop callee's own pointer); `main`'s context names the halting pc (`final_halt`). Nothing here is trusted: a
+wrong choice fails the kernel's check. Callees are written by their index (`Core.FnId`, `data.fn_id` of the compiler's
+name).
 
 It reports the conformance of every function first (`conform.report`), and fails if one does not conform.
 
@@ -26,6 +27,7 @@ import conform as C  # noqa: E402
 import cplk as K  # noqa: E402
 import emit as E  # noqa: E402
 import gen as G  # noqa: E402
+import win as W  # noqa: E402
 
 sys.path.append(os.path.join(HERE, '..'))
 import genfiles  # noqa: E402
@@ -58,6 +60,32 @@ def site(s):
         lst(str(x) for x in s.get('chain', [])), lst(str(x) for x in s.get('sel', [])))
 
 
+def trie(d):
+    """`d` (key to number) as an `Exec.Trie` literal: key `0` at the root, `m + 1` at key `m / 2` of the left child for
+    `m` even, of the right one otherwise (`Trie.get`'s keys); a node a line, written without recursion (the tries are
+    deep)."""
+    root = [None, None, None]
+    for key in sorted(d):
+        node, n = root, key
+        while n:
+            m = n - 1
+            j = 1 if m % 2 == 0 else 2
+            node[j] = node[j] or [None, None, None]
+            node, n = node[j], m // 2
+        node[0] = d[key]
+    out, todo = [], [root if d else None]
+    while todo:
+        x = todo.pop()
+        if isinstance(x, str):
+            out.append(x)
+        elif x is None:
+            out.append('.nil')
+        else:
+            out.append('\n  (.node %s ' % ('.none' if x[0] is None else '(.some %d)' % x[0]))
+            todo += [')', x[2], ' ', x[1]]
+    return ''.join(out).lstrip()
+
+
 def header(mod, what):
     return '/-\n  %s\n\n  %s\n  %s\n-/\n\nmodule\n\n' % (mod, GEN, what)
 
@@ -77,17 +105,13 @@ class Packs:
         self.j = {k: i + 1 for i, k in enumerate(self.order)}
         self.n = len(self.order)
         # the functions whose `match`es count arms apart (`Data.cplArms`), by index; completeness's checks, by function
-        self.arms = K.arms_of()
+        self.arms = K.cpl_arms()
         self.kcs = {}
-        # the functions whose certificate has bounds after (`Cert.post`), which `Emit.retOk` rejects
         import data as BD
-        self.post = set()
         # each function's certificate's callees, by index (`Cert.callees`), and the module of each `sig`
         self.cidx = {}
         for key, (_, blk) in BD.bundle_blocks().items():
             m = re.search(r'noncomputable def cert : Check\.Cert where\n(.*?)\n(?:/--|\Z)', blk, re.S)
-            if m and re.search(r'^  post := (?!\[\])', m.group(1), re.M):
-                self.post.add(key)
             c = re.search(r'^  callees := \[([^\]]*)\]', m.group(1), re.M) if m else None
             self.cidx[key] = [int(x) for x in re.findall(r'\d+', c.group(1))] if c else []
         self.sigmod = {}
@@ -110,7 +134,7 @@ class Packs:
         """Function `k` passes completeness's checks (`Emit.emitOkK2C`): its `emit_cpl` decides them with the
         emitter's."""
         if k not in self.kcs:
-            self.kcs[k] = K.kc_ok(self.prog, k, self.j[k] in self.arms)
+            self.kcs[k] = K.kc_ok(self.prog, k, self.arms.get(self.j[k]))
         return self.kcs[k]
 
     def selfs_of(self, k):
@@ -146,18 +170,22 @@ class Packs:
         return sorted(G.callees(self.prog.D['core'][k][1]))
 
     def on(self, k):
-        if k == 'main' or self.prog.D['comp'][k]['count'] > MAX_FN:
+        if self.prog.D['comp'][k]['count'] > MAX_FN and not self.windowed(k):
             return False
         ok, _, det = C.check(self.prog, k)
-        # a selector `selOk` does not bound, or bounds after (`retOk`): the local pass
-        on = ok and not det[1] and k not in self.post
-        if on != (self.strict(k) and k not in self.post):
+        # a selector `selOk` does not bound: off the emitter
+        on = ok and not det[1]
+        if on != self.strict(k):
             raise SystemExit('packs.py: %s: conform.py and the strict emitter disagree' % k)
         return on and self.callees_ok(k)
 
+    def windowed(self, k):
+        """Function `k` is checked by windows (`win.py`)."""
+        return W.windowed(self.prog, k, MAX_FN)
+
     def callees_ok(self, k):
         """`Emit.calleesOk` of function `k`'s certificate's callees: their contracts ones the emitter's calls establish
-        (a callee with bounds, memory or tagged tuples keeps the caller on the local pass)."""
+        (a callee with memory keeps the caller off the emitter)."""
         D = self.prog.D
         byns = {s['ns']: s for s in D['sig'].values()}
         loops = self.prog.ctx(k).loops
@@ -180,14 +208,26 @@ class Packs:
         X = self.prog.ctx(k)
         sites, fp0 = G.choices(self.prog, k)
         ents = lst('(%d, %d)' % (G.BD.fn_id(f), X.entries[f]) for f in self.callees(k))
+        csem = lst('(%d, %s)' % (G.BD.fn_id(f), lst('(%d, %s)' % (t, lst(str(o) for o in os_)) for t, os_ in X.csem[f]))
+                   for f in self.callees(k) if X.csem.get(f))
+        cbnd = lambda d: lst('(%d, %s)' % (G.BD.fn_id(f), lst('(%d, %d)' % b for b in d[f]))
+                             for f in self.callees(k) if d.get(f))
+        cmem = lst('(%d, %s)' % (G.BD.fn_id(f), lst('(%d, %d, %d)' % b for b in X.cmem[f])) for f in self.callees(k)
+                   if X.cmem.get(f))
         return ('/-- `%s`: the emitter\'s choices at its statements, in pre-order. -/\n' % k +
                 'noncomputable def emitSites : List Emit.Site := data% [\n  ' +
                 ',\n  '.join(site(s) for s in sites) + ']\n\n' +
                 '/-- `%s`: the emitter\'s choices. -/\n' % k +
-                'noncomputable def emitChoices : Emit.Choices := ⟨cert.locs, emitSites, %d, %d⟩\n\n' % (D['fs'][k], fp0) +
+                'noncomputable def emitChoices : Emit.Choices := ⟨cert.locs, emitSites, fs, %d⟩\n\n' % fp0 +
+                '/-- `%s`: its values\' cells as a trie (`Emit.locOk`). -/\n' % k +
+                'noncomputable def emitLocT : Exec.Trie ℕ := data%% %s\n\n'
+                % trie(dict(enumerate(D['comp'][k]['locs']))) +
                 '/-- `%s`: its context. -/\n' % k +
-                'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d, cert.pre, %s⟩\n\n' % (
-                    X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base, lst(str(G.BD.fn_id(f)) for f in X.loops)))
+                'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d, cert.pre, %s, '
+                'cert.sem, cert.mem,\n'
+                '    cert.cuts.filter Emit.cutKnows, data%% %s, cert.post, data%% %s, data%% %s, data%% %s⟩\n\n' % (
+                    X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base,
+                    lst(str(G.BD.fn_id(f)) for f in X.loops), csem, cbnd(X.cpre), cbnd(X.cpost), cmem))
 
     def sigs(self, k):
         """Function `k`'s certificate's callees' signatures, as the packs name them."""
@@ -197,44 +237,112 @@ class Packs:
         return ''.join('public import %s\n' % m for m in sorted(set(
             self.sigmod[self.order[i - 1]] for k in ks for i in self.cidx.get(k, []))))
 
-    def cpl_text(self, k):
-        """Function `k`'s `emit_cpl`: `emitOkK2`'s checks and completeness's, from one run."""
-        return ('/-- `%s`: its callees\' self cells, by name. -/\n' % k +
-                'def emitSelfs : List (FnId × List ℕ) := %s\n\n' % self.selfs(k) +
-                ('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
-                '/-- `%s`: its code is the emitted code, and completeness\'s checks of its choices pass. -/\n' % k +
+    # sharing on the emitter (`Emit.emitOkK2CLS`, `Emit/ShareKLink.lean`): every function decides sharing in the same
+    # run as completeness, a windowed one in its windows (`win.py`)
+    def lkc(self, k):
+        """The cells whose core loads the sharing companion files (`ShareK.SQ.lkc`): the output cells of the loads the
+        emitter elides (site form 1) that a load it emits has with the same cells and offset, the only ones a filed
+        load can justify."""
+        D = self.prog.D
+        locs = D['comp'][k]['locs']
+        sites = iter(G.choices(self.prog, k)[0])
+        elided, emitted = set(), set()
+        cell = lambda v: locs[v] if 0 <= v < len(locs) else 0
+
+        def walk(ss):
+            for t in ss:
+                s = next(sites, None)
+                if t[0] == 'a' and t[1][0] == 'load' and s is not None:
+                    _, d, p, off = t[1]
+                    (elided if s['form'] == 1 else emitted).add((cell(d), cell(p), off))
+                elif t[0] == 'ite':
+                    walk(t[2])
+                    walk(t[3])
+                elif t[0] == 'match':
+                    for a in t[2]:
+                        walk(a)
+        walk(D['core'][k][1])
+        return sum(1 << c for c in set(d for d, _, _ in elided & emitted))
+
+    def share_text(self, k):
+        """Function `k`'s `emit_cplLS`: completeness's and sharing's checks in one run."""
+        main = k == 'main'
+        return (('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
+                '/-- `%s`: its code is the emitted code, and completeness\'s and sharing\'s checks pass. -/\n' % k +
+                'theorem emit_cplLS : Emit.emitOkK2CLS emitCtx Data.jtTrie core emitChoices code.code true\n'
+                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs '
+                'emitLocT\n'
+                '    %s %s %d = true := by\n'
+                '  rw [← Emit.emitOkK2CLS.kc_eq]\n  decide +kernel\n\n'
+                % (self.sigs(k), self.j[k], 'true' if main else 'false', 'Data.mainCells' if main else '0',
+                   self.lkc(k)))
+
+    def cpl_tail(self, k):
+        """Function `k`'s `emit_cplL`, `emit_cpl` and `emit_k2` from its `emit_cplLS`."""
+        sigs, j = self.sigs(k), self.j[k]
+        return ('/-- `%s`: completeness\'s checks, from `emit_cplLS`. -/\n' % k +
+                'theorem emit_cplL : Emit.emitOkK2CL emitCtx Data.jtTrie core emitChoices code.code true\n'
+                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs '
+                'emitLocT = true :=\n'
+                '  Emit.ShareK.emitOkK2CL_of_CLS emit_cplLS\n\n' % (sigs, j) +
+                '/-- `%s`: `emit_cplL` on the cells\' trie `mkT` builds. -/\n' % k +
                 'theorem emit_cpl : Emit.emitOkK2C emitCtx Data.jtTrie core emitChoices code.code true\n'
-                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs = true := by\n'
-                '  decide +kernel\n\n' % (self.sigs(k), self.j[k]))
+                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs = '
+                'true :=\n'
+                '  Emit.emitOkK2C_of_L rfl emit_cplL\n\n' % (sigs, j) +
+                '/-- `%s`: the pack\'s check, from completeness\'s run. -/\n' % k +
+                'theorem emit_k2 : Emit.emitOkK2 emitCtx Data.jtTrie core emitChoices code.code true\n'
+                '    (cert.withPows Data.powTree) %s = true := (Emit.emitOkK2C_spec emit_cpl).1\n\n' % sigs)
+
+    def share_glue(self, k):
+        """Function `k`'s sharing facts from its pack's `emit_cplLS` (`ShareK.shareOk_of_emitOkK2CLS`)."""
+        j = self.j[k]
+        main = k == 'main'
+        return ('theorem shareOk%d : B2C.ShareOk %d :=\n' % (j, j) +
+                '  ShareK.shareOk_of_emitOkK2CLS (main := %s) (mc := %s) emitAt%d.2.2.2.1 (by rw [fsEq%d]; rfl)\n'
+                % ('true' if main else 'false', 'Data.mainCells' if main else '0', j, j) +
+                '    (by rw [cert%d]; try rfl) rfl\n' % j +
+                '    %s\n' % ('(fun _ ↦ rfl)' if main else '(fun h ↦ nomatch h)') +
+                '    (by rw [core%d, plumbEq%d]; exact Fn.«%s».emit_cplLS)\n\n' % (j, j, k))
 
     def fn_text(self, k):
-        kc = self.kc(k)
         return ('namespace LeanVM.Guest.Fn.«%s»\n\n@[expose] public section\n\n' % k + self.data_text(k) +
-                (self.cpl_text(k) if kc else '') +
-                ('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
+                '/-- `%s`: its callees\' self cells, by name. -/\n' % k +
+                'def emitSelfs : List (FnId × List ℕ) := %s\n\n' % self.selfs(k) +
+                self.share_text(k) + self.cpl_tail(k) + self.ok_text(k) + 'end\nend LeanVM.Guest.Fn.«%s»\n\n' % k)
+
+    def ok_text(self, k):
+        """Function `k`'s `emit_ok` and `emit_cuts`, from its `emit_k2`."""
+        return (('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
                 '/-- `%s`: its code is the emitted code, and the jump-table slots it reads hold what it assumes. -/\n' % k +
                 'theorem emit_ok :\n    (Emit.emitOk emitCtx core emitChoices code.code &&\n'
                 '      Emit.tablesOk emitCtx Data.jtTrie core emitChoices &&\n'
                 '      Check.staticFast core (cert.withPows Data.powTree) && Emit.retOk core (cert.withPows Data.powTree) &&\n'
                 '      (Emit.arityOk core %s && Emit.entryOk core (cert.withPows Data.powTree) emitChoices)) = true := by\n'
                 % self.sigs(k) +
-                ('  have h := Emit.emitOkK2_spec (Emit.emitOkK2C_spec emit_cpl).1 rfl\n' if kc else
-                 '  have h := Emit.emitOkK2_spec (X := emitCtx) (jt := Data.jtTrie) (cf := core) (A := emitChoices)\n'
-                 '    (code := code.code) (fresh := false) (C := cert.withPows Data.powTree) (ss := %s) (by decide +kernel) rfl\n'
-                 % self.sigs(k)) +
+                '  have h := Emit.emitOkK2_spec emit_k2 rfl\n'
                 '  exact Emit.emitOk_and_of h.1\n'
                 '    (by simp only [h.2.1, h.2.2.1, h.2.2.2, Bool.and_true]; decide +kernel)\n\n' +
-                'end\nend LeanVM.Guest.Fn.«%s»\n\n' % k)
+                '/-- `%s`: each cut\'s statements before it end at most at its offset. -/\n' % k +
+                'theorem emit_cuts : Emit.cutsOk emitCtx core emitChoices = true := Emit.emitOkK2_cuts emit_k2\n\n')
 
     def files(self):
         D = self.prog.D
         on = [k for k in self.order if self.on(k)]
         onset = set(on)
+        # every function is checked on the verified emitter, completeness and sharing included
+        off = [k for k in self.order if k not in onset or not self.kc(k)]
+        if off:
+            raise SystemExit('packs.py: off the verified emitter (soundness or completeness): %s' % ', '.join(off))
         out = {}
         mod_of = {}
         bypack = {}
         for k in on:
-            bypack.setdefault(self.pack[k], []).append(k)
+            if self.windowed(k):
+                ts, mod_of[k] = W.texts(self, k, header, GUEST, self.sig_imports, site)
+                out.update(ts)
+            else:
+                bypack.setdefault(self.pack[k], []).append(k)
         for pack in sorted(bypack):
             groups, cur, size = [], [], 0
             for k in bypack[pack]:
@@ -249,9 +357,11 @@ class Packs:
             for m, ks in enumerate(groups):
                 mod = 'LeanVM.Guest.Pack.«%s».Emit%d' % (pack, m)
                 text = (header(mod, 'The verified emitter\'s choices and checks of compiled functions %s.' % names(ks)) +
-                        'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.Emit.EmitK2\npublic import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\npublic import LeanVM.Guest.Data.Pows\n' +
-                        ('public import LeanVM.Guest.Emit.CplK\npublic import LeanVM.Guest.Data.CplArms\n'
-                         if any(self.kc(k) for k in ks) else '') +
+                        'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.Emit.Fast\n'
+                        'public import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\n'
+                        'public import LeanVM.Guest.Data.Pows\n' +
+                        'public import LeanVM.Guest.Emit.CplK\npublic import LeanVM.Guest.Data.CplArms\n'
+                        'public import LeanVM.Guest.Emit.ShareK\npublic import LeanVM.Guest.Data.FrameSizes\n' +
                         'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + self.sig_imports(ks) +
                         ''.join('public import %s\n' % m for m in sorted(set(self.core[k] for k in ks))) +
                         'meta import LeanVM.Guest.DataLit\n\n'
@@ -282,14 +392,20 @@ class Packs:
                       % (j, lst(str(i) for i in cs), sigs, ''.join(', sig%d' % i for i in cs)))
                 body += ('theorem emitAt%d : EmitAt %d Fn.«%s».emitCtx Fn.«%s».emitChoices :=\n' % (j, j, k, k) +
                          '  emitAt_of (ss := %s)\n' % sigs +
-                         '    (ctxOf_of (by rw [code%d]; try rfl) rfl rfl %s (.inl rfl) (by rw [cert%d]; try rfl))\n' % (j, ents, j) +
+                         '    (ctxOf_of (by rw [code%d]; try rfl) rfl rfl %s %s (by rw [cert%d]; try rfl)\n'
+                         '      (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl) (cuts_filter (by rw [cert%d]; '
+                         'try rfl))\n'
+                         '      (by rw [cert%d]; try rfl))\n'
+                         % (j, ents, '(.inr final_halt)' if k == 'main' else '(.inl rfl)', j, j, j, j, j) +
                          '    (by rw [code%d, core%d, cert%d]; exact Fn.«%s».emit_ok)\n    %s\n' % (j, j, j, k, hs) +
                          '    (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl)\n' % (j, j) +
-                         '    (by decide +kernel) (by rw [cert%d]; decide +kernel)\n\n' % j +
-                         (self.cpl_glue(k) if self.kc(k) else ''))
+                         '    (by decide +kernel) (by rw [cert%d]; decide +kernel)\n' % j +
+                         '    (by rw [core%d]; exact Fn.«%s».emit_cuts)\n\n' % (j, k) +
+                         self.cpl_glue(k) + self.share_glue(k))
             text = (header(mod, 'Compiled functions on the verified emitter: their checks for the program\'s code, core IR '
                             'and certificate.') +
                     'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.CplGlue\n' +
+                    'public import LeanVM.Guest.Emit.ShareKLink\n' +
                     ''.join('import LeanVM.Guest.Checked.%s\n' % l for l in links) +
                     ''.join('public import %s\n' % m for m in sorted(set(mod_of[k] for k in ks))) +
                     '\nset_option maxRecDepth 100000\n\nnamespace LeanVM.Guest.Emit.Glue\n\n'
@@ -326,48 +442,41 @@ class Packs:
             return blocks, '  have h2 : j < %d := h2\n  %s' % (n + 1, top(0, nb))
 
         def sound(j):
-            if self.order[j - 1] in onset:
-                return '(fun hS ↦ hS %d (by decide) (by decide) _ _ Glue.emitAt%d)' % (j, j)
-            return '(fun _ ↦ runSound_of_localPass (by decide) Checked.localPass%d)' % j
+            return '(fun hS ↦ hS %d (by decide) (by decide) _ _ Glue.emitAt%d)' % (j, j)
 
         def static(j):
-            if self.order[j - 1] in onset:
-                return '(emit_static %d (by decide) (by decide) _ _ Glue.emitAt%d)' % (j, j)
-            return 'Checked.static%d' % j
-
-        cpl = set(k for k in on if self.kc(k))
+            return '(emit_static %d (by decide) (by decide) _ _ Glue.emitAt%d)' % (j, j)
 
         def complete(j):
-            return 'Glue.cplOk%d' % j if self.order[j - 1] in cpl else 'B2C.CplcFn.ok%d' % j
+            return 'Glue.cplOk%d' % j
 
         sb, st = split('runSoundOf', 'RunSound', sound, 'EmitSound → ', ' hS')
         cb, ct = split('cplOf', 'B2C.CplOk', complete, '', '')
+        def share(j):
+            return 'Glue.shareOk%d' % j
+        hb, ht = split('shareOf', 'B2C.ShareOk', share, '', '')
         tb, tt = split('staticOf', 'StaticAt', static, '', '')
-        return (header('LeanVM.Guest.Emit.All', '`RunSound`, the windows\' static checks and the completeness of every compiled function: '
-                       'the verified emitter\'s where its checks pass, the local checks\' elsewhere.') +
-                'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.EmitStatic\n'
-                'import LeanVM.Guest.Checked.LocalPass\nimport LeanVM.Guest.Checked.Static\nimport LeanVM.Guest.B2C.CplcFn\n' +
+        return (header('LeanVM.Guest.Emit.All',
+                       '`RunSound`, the windows\' static checks, the completeness and the sharing facts of '
+                       'every compiled function, from the verified emitter\'s checks.') +
+                'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.EmitStatic\n' +
                 ''.join('import %s\n' % m for m in glue_mods) +
                 '\nnamespace LeanVM.Guest.Emit\n\nopen LeanVM.Guest.Check\n\n'
-                '@[expose] public section\n\n'
-                '/-- The functions on the verified emitter, by index: %d of %d. -/\n' % (len(on), n) +
-                'def onEmitter : List ℕ := %s\n\n' % lst(str(self.j[k]) for k in on) +
-                '/-- The functions whose completeness is the verified emitter\'s, by index: %d. -/\n' % len(cpl) +
-                'def onCpl : List ℕ := %s\n\n' % lst(str(self.j[k]) for k in on if k in cpl) + sb +
-                '/-- **Every function\'s `RunSound`**, given the emitter\'s soundness: the emitter\'s checks where they '
-                'pass, the local check elsewhere. -/\n'
+                '@[expose] public section\n\n' + sb +
+                '/-- **Every function\'s `RunSound`**, given the emitter\'s soundness. -/\n'
                 'theorem runSound_all (hS : EmitSound) : ∀ j, 1 ≤ j → j < nFns → RunSound j := fun j h1 h2 ↦\n' +
                 st + '\n\n'
                 '/-- Function `j`\'s windows pass their static checks. -/\n'
                 'def StaticAt (j : ℕ) : Prop := StaticOk (coreOf j) (certOf j)\n\n' + tb +
-                '/-- **Every function\'s windows pass their static checks**: the emitter\'s where its checks pass '
-                '(`emit_static`), their own elsewhere. -/\n'
+                '/-- **Every function\'s windows pass their static checks** (`emit_static`). -/\n'
                 'theorem staticOk_all : ∀ j, 1 ≤ j → j < nFns → StaticAt j := fun j h1 h2 ↦\n' +
                 tt + '\n\n' + cb +
-                '/-- **Every compiled function is complete**: by the emitter\'s check where it passes '
-                '(`cplOk_of_emitOkK2C`), by its completeness certificate elsewhere (`B2C/CplcFn`). -/\n'
+                '/-- **Every compiled function is complete** (`cplOk_of_emitOkK2C`). -/\n'
                 'theorem cplOk_all : ∀ j, 1 ≤ j → j < nFns → B2C.CplOk j := fun j h1 h2 ↦\n' +
-                ct + '\n\nend\nend LeanVM.Guest.Emit\n')
+                ct + '\n\n' + hb +
+                '/-- **Every compiled function\'s sharing facts** (`ShareK.shareOk_of_emitOkK2CLS`). -/\n' +
+                'theorem shareOk_all : ∀ j, 1 ≤ j → j < nFns → B2C.ShareOk j := fun j h1 h2 ↦\n' +
+                ht + '\n\nend\nend LeanVM.Guest.Emit\n')
 
 def existing():
     """The files this writes, as the tree has them."""

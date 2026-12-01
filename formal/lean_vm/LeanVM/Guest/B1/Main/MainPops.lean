@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Main.MainPops
 
-  `main`'s own entries: its node pops `meta`, `fs_seed`, its callees' entries in call order, `da_pick`, and a leaf's `leaf_defer`.
+  `main`'s own entries: its node pops `meta`, `fiat_shamir_iv`, its callees' entries in call order, `da_pick`, and a
+  leaf's `leaf_defer`.
 -/
 
 module
@@ -109,7 +110,7 @@ theorem splice_mEvs (ks : List (List Pop)) :
 
 /-- **`main`'s blocks' skeletons.** -/
 theorem mBlocks_popS : mPre.filterMap Stmt.popS = [some ("meta", .stack ((List.range 8).map V.n)),
-      some ("fs_seed", .stack [.n (val% «main» "fs_seed[0]"), .n (val% «main» "fs_seed[1]")]), none, none, none, none, none, none, none] ∧
+      some ("fiat_shamir_iv", .stack [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]")]), none, none, none, none, none, none, none] ∧
     mDa.filterMap Stmt.popS = [none] ∧ mDaZ.filterMap Stmt.popS = [] ∧
     mMid.filterMap Stmt.popS = [none, some ("da_pick", .stack [.n (val% «main» "da_pick")])] ∧
     mLeaf.filterMap Stmt.popS = [some ("leaf_defer", .stack [.n (val% «main» "leaf_value")])] ∧
@@ -118,7 +119,7 @@ theorem mBlocks_popS : mPre.filterMap Stmt.popS = [some ("meta", .stack ((List.r
 
 /-- **`main`'s entries**, its callees' given in call order: `exponent_tables`', the two claim lists' digests', the four signature loops', the direct DA check's when it runs, the children's loop's, the batching's when it runs, the statement digest's. -/
 def mainOwnPops (m : MainIn) (pe px ps p0 p1 p2 p3 pd p5 pa pst : List Pop) : List Pop :=
-  ("meta", m.cnt.map (gen ^ ·)) :: ("fs_seed", [(digestHalves m.seed).1, (digestHalves m.seed).2]) ::
+  ("meta", m.cnt.map (gen ^ ·)) :: ("fiat_shamir_iv", [(digestHalves m.iv).1, (digestHalves m.iv).2]) ::
     (pe ++ (px ++ (ps ++ (p0 ++ (p1 ++ (p2 ++ (p3 ++ ((if m.nd = 1 then pd else []) ++ (p5 ++
       (("da_pick", [gen ^ m.pick]) :: ((if m.nc = 0 then [("leaf_defer", [m.leaf])] else pa) ++ pst)))))))))))
 
@@ -129,7 +130,7 @@ def mainKidPops (m : MainIn) (pe px ps p0 p1 p2 p3 pd p5 pa pst : List Pop) : Li
 
 theorem mPath_popS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 16) (hv : MVals rd σ m) :
     (mPath σ).filterMap Stmt.popS = [some ("meta", .stack ((List.range 8).map V.n)),
-      some ("fs_seed", .stack [.n (val% «main» "fs_seed[0]"), .n (val% «main» "fs_seed[1]")]), none, none, none, none, none, none, none] ++
+      some ("fiat_shamir_iv", .stack [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]")]), none, none, none, none, none, none, none] ++
       (if m.nd = 1 then [none] else []) ++ [none, some ("da_pick", .stack [.n (val% «main» "da_pick")])] ++
       (if m.nc = 0 then [some ("leaf_defer", .stack [.n (val% «main» "leaf_value")])] else [none]) ++ [none] := by
   have h368 : σ (.n (val% «main» "s50#1")) = 0 ↔ m.nd = 1 := by
@@ -164,8 +165,8 @@ theorem main_spliceS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 16) (hv : M
     rw [hO (by decide), hO (by decide), hO (by decide), hO (by decide), hO (by decide), hO (by decide),
       hO (by decide), hO (by decide)]
     rfl
-  have w2 : Dest.words rd σ (.stack [.n (val% «main» "fs_seed[0]"), .n (val% «main» "fs_seed[1]")]) = [(digestHalves m.seed).1, (digestHalves m.seed).2] := by
-    show [σ (.n (val% «main» "fs_seed[0]")), σ (.n (val% «main» "fs_seed[1]"))] = _
+  have w2 : Dest.words rd σ (.stack [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]")]) = [(digestHalves m.iv).1, (digestHalves m.iv).2] := by
+    show [σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]"))] = _
     rw [hO (by decide), hO (by decide)]
     rfl
   have w3 : Dest.words rd σ (.stack [.n (val% «main» "da_pick")]) = [gen ^ m.pick] := by

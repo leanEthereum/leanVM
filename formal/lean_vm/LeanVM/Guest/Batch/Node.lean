@@ -210,25 +210,25 @@ theorem batchRun_batchOf_iff {bytecode : List K} {cs : List ChildClaims} {h : Ba
 
 /-- `NodeRelation` with the batching as its checks and the guest program's transcript
 (`batchCore`), and the deferred claim's shape. -/
-def _root_.LeanVM.Node.NodeRelB (bytecode : List K) (seed : Digest256) (s : NodeStatement)
+def _root_.LeanVM.Node.NodeRelB (bytecode : List K) (iv : Digest256) (s : NodeStatement)
     (w : NodeWitness) : Prop :=
   s.deferredClaim.HasBytecodeShape bytecode ∧
-  ChildrenProven bytecode seed w ∧
+  ChildrenProven bytecode iv w ∧
   SignatureClaimsHeld s w ∧
   (match w.daMatrix with
     | some (c, m) => s.claims.daDigest = daClaimDigest c ∧ m.Opens c.daRoot c.membershipChallenge
     | none => s.claims.daDigest = zeroDigest ∨ ∃ c ∈ w.children, c.statement.claims.daDigest = s.claims.daDigest) ∧
   if w.children = [] then s.deferredClaim.HasZeroPoint bytecode
-  else BatchChecks (Nat.log2 bytecode.length) (w.childClaims seed) w.batchingHints ∧
-    batchCore (w.childClaims seed) w.batchingHints = some s.deferredClaim
+  else BatchChecks (Nat.log2 bytecode.length) (w.childClaims iv) w.batchingHints ∧
+    batchCore (w.childClaims iv) w.batchingHints = some s.deferredClaim
 
 /-- `DeferredClaimBatched` with `batch`'s checks and transcript apart. -/
-theorem _root_.LeanVM.Node.deferredClaimBatched_iff {bytecode : List K} {seed : Digest256}
+theorem _root_.LeanVM.Node.deferredClaimBatched_iff {bytecode : List K} {iv : Digest256}
     {s : NodeStatement} {w : NodeWitness} :
-    DeferredClaimBatched bytecode seed s w ↔
+    DeferredClaimBatched bytecode iv s w ↔
       if w.children = [] then s.deferredClaim.HasZeroPoint bytecode
-      else BatchChecks (Nat.log2 bytecode.length) (w.childClaims seed) w.batchingHints ∧
-        batchCore (w.childClaims seed) w.batchingHints = some s.deferredClaim := by
+      else BatchChecks (Nat.log2 bytecode.length) (w.childClaims iv) w.batchingHints ∧
+        batchCore (w.childClaims iv) w.batchingHints = some s.deferredClaim := by
   unfold DeferredClaimBatched
   split
   · exact Iff.rfl
@@ -237,16 +237,16 @@ theorem _root_.LeanVM.Node.deferredClaimBatched_iff {bytecode : List K} {seed : 
 /-- **The batched deferred claim has the bytecode's shape**: the zero point's, or the batching
 sumcheck's `log₂ |bytecode|` challenges. -/
 theorem _root_.LeanVM.Node.DeferredClaimBatched.hasBytecodeShape {bytecode : List K}
-    {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
-    (hb : DeferredClaimBatched bytecode seed s w) : s.deferredClaim.HasBytecodeShape bytecode := by
+    {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
+    (hb : DeferredClaimBatched bytecode iv s w) : s.deferredClaim.HasBytecodeShape bytecode := by
   rw [deferredClaimBatched_iff] at hb
   split at hb
   · rw [BytecodeClaim.HasBytecodeShape, hb, List.length_replicate]
   · rw [BytecodeClaim.HasBytecodeShape, batch_point_length hb.2, hb.1.2.1]
 
 /-- **A node's deferred claim has the bytecode's shape**, under `NodeRelation`. -/
-theorem _root_.LeanVM.Node.NodeRelation.hasBytecodeShape {bytecode : List K} {seed : Digest256}
-    {s : NodeStatement} {w : NodeWitness} (h : NodeRelation bytecode seed s w) :
+theorem _root_.LeanVM.Node.NodeRelation.hasBytecodeShape {bytecode : List K} {iv : Digest256}
+    {s : NodeStatement} {w : NodeWitness} (h : NodeRelation bytecode iv s w) :
     s.deferredClaim.HasBytecodeShape bytecode :=
   DeferredClaimBatched.hasBytecodeShape h.2.2.2
 
@@ -257,8 +257,8 @@ theorem _root_.LeanVM.Protocol.Verifier.BytecodeClaim.HoldsWithShape.hasBytecode
   rw [BytecodeClaim.HasBytecodeShape, ← h.1, Nat.log2_two_pow]
 
 /-- **`NodeRelation` is `NodeRelB`**, its conditions reordered. -/
-theorem _root_.LeanVM.Node.nodeRel_iff {bytecode : List K} {seed : Digest256} {s : NodeStatement}
-    {w : NodeWitness} : NodeRelation bytecode seed s w ↔ NodeRelB bytecode seed s w := by
+theorem _root_.LeanVM.Node.nodeRel_iff {bytecode : List K} {iv : Digest256} {s : NodeStatement}
+    {w : NodeWitness} : NodeRelation bytecode iv s w ↔ NodeRelB bytecode iv s w := by
   constructor
   · intro h
     have h1 := h.hasBytecodeShape

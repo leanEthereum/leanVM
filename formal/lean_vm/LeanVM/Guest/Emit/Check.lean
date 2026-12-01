@@ -22,7 +22,7 @@ public import LeanVM.Guest.Emit.Emit
 * `tablesOk X jt cf A`: the jump-table slots the emitted code reads hold the targets it assumes
   (`St.tbl`), against the program's table `Glob.jt`.
 * `retOk cf C`: the body ends in a `ret`, every `ret` returns `C.nret` words (none in `main`), and
-  `C.post` is empty.
+  `C.post` is empty if it returns none (the bounds after on return cells each `ret` tests, `postOk`).
 * `entryOk cf C A`: the parameters at the cells from `2`, a loop helper's own frame pointer cell in
   its entry environment.
 * `arityOk cf ss`: every call names a callee of `ss` of its arity.
@@ -137,10 +137,11 @@ def lastRet : List Core.Stmt → Bool
   | _ :: s :: ss => lastRet (s :: ss)
 
 /-- **The returns' check**: the body ends in a `ret`, every `ret` returns the certificate's number of
-words (none in `main`), and the function has no bounds after (`Cert.post`), which the emitter does
-not discharge: a function with them takes the local check (`runSound_of_localPass`). -/
+words (none in `main`), and a function returning none has no bounds after (`Cert.post`): those of
+one returning words each `ret` tests (`postOk`). -/
 def retOk (cf : Core.Fn) (C : Cert) : Bool :=
-  lastRet cf.body && retsL C.nret cf.body && C.post.isEmpty && (!C.facts.fpOne || Nat.beq C.nret 0)
+  lastRet cf.body && retsL C.nret cf.body && (Nat.blt 0 C.nret || C.post.isEmpty) &&
+    (!C.facts.fpOne || Nat.beq C.nret 0)
 
 /-- **The entry's check**: the cells within the cells' tree (`indexDepth`), the parameters in the
 cells from `2` (`runAt`), and a loop helper's own
@@ -183,15 +184,66 @@ end
 as the statement, which the emitter does not test and the callee's contract reads. -/
 def arityOk (cf : Core.Fn) (ss : List Sig) : Bool := aritiesL ss cf.body
 
-/-- A callee's contract that the emitter's calls establish: no bounds, memory or tagged tuples,
-and no entry environment but a loop callee's own pointer at `2 + n`, the callee among `loops`
-(whose calls store it, `loopOk`). -/
-def calleeOk (loops : List FnId) (s : Sig) : Bool :=
-  s.pre.isEmpty && s.mem.isEmpty && s.sem.isEmpty &&
-    (s.env.isEmpty || (s.env == [(2 + s.nargs, .fpg 0)] && loops.contains s.id))
+/-- A callee's contract that the emitter's calls establish: its bounds, bounds on memory and tagged
+tuples the context's (`preOf`, `memOf`, `semOf`, which every call tests, `semCallOk`), its bounds after the
+context's (`postOf`, which every call files, `filePost`), and no entry environment but a loop
+callee's own pointer at `2 + n`, the callee among the loop callees (whose calls store it,
+`loopOk`). -/
+def calleeOk (X : Ctx) (s : Sig) : Bool :=
+  preOf X s.id == s.pre && postOf X s.id == s.post && memOf X s.id == s.mem && semOf X s.id == s.sem &&
+    (s.env.isEmpty || (s.env == [(2 + s.nargs, .fpg 0)] && X.loops.contains s.id))
 
 /-- **The callees' contracts**: each of the signatures `ss` one the emitter's calls establish. -/
-def calleesOk (X : Ctx) (ss : List Sig) : Bool := ss.all (calleeOk X.loops)
+def calleesOk (X : Ctx) (ss : List Sig) : Bool := ss.all (calleeOk X)
+
+/-- A cut that knows something the emitter's tests read: bounds on memory or tagged tuples. The
+context lists only these (`Ctx.cuts`), so that `cutsOk` walks no other cut's statements. -/
+def cutKnows (c : Check.Cut) : Bool := !(c.known.isEmpty && c.knownIf.isEmpty && c.sems.isEmpty)
+
+/-- The emitter's state where a cut starts: no chain or tail call pending, the block's frame
+addresses written, at most at the cut's offset `J`. -/
+noncomputable def cutEnd (J : ℕ) (st : St) : Bool :=
+  st.chain.isEmpty && !st.tail && fasOk st st.fas && Nat.ble st.pc J
+
+/-- **The cuts' offsets**: each cut's statements before it (`start`) end, run from the entry, at
+most at its offset `J`, nothing pending, so that the code from `J` on is past them, where the
+emitter's tests read the cut's facts (`cutsAt`). -/
+noncomputable def cutsOk (X : Ctx) (cf : Core.Fn) (A : Choices) : Bool :=
+  X.cuts.all fun c ↦ cutEnd c.J
+    (emitL X (locTrieFrom A.locs 0 .nil) A.fs cf.params.length (cf.body.take c.start)
+      (init cf.params.length X.main A.fp0 A.sites))
+
+theorem need_cutEnd {J : ℕ} {b : Bool} {w : ℕ} {st : St} : cutEnd J (need b w st) = true →
+    st.chain.isEmpty = true ∧ (!st.tail) = true ∧ fasOk st st.fas = true := by
+  cases b <;> exact fun h ↦ by
+    simp only [cutEnd, Bool.and_eq_true] at h
+    exact ⟨h.1.1.1, h.1.1.2, h.1.2⟩
+
+theorem need_chain {b : Bool} {w : ℕ} {st : St} : (need b w st).chain = st.chain := by cases b <;> rfl
+theorem need_tail {b : Bool} {w : ℕ} {st : St} : (need b w st).tail = st.tail := by cases b <;> rfl
+theorem need_fasOk {b : Bool} {w : ℕ} {st : St} : fasOk (need b w st) (need b w st).fas = fasOk st st.fas := by
+  cases b <;> rfl
+
+theorem emitL_nil' {X : Ctx} {loc : Trie ℕ} {fs np : ℕ} (st : St) :
+    emitL X loc fs np [] st = need (fasOk st st.fas) 48 (need (st.chain.isEmpty && !st.tail) 45 st) := by
+  simp only [emitL]
+
+/-- **A block's run ending with nothing pending is a prefix of any longer block's run**: its end
+tests pass (`cutEnd`), so the block's statements are walked as the longer block's first. -/
+theorem emitL_append {X : Ctx} {loc : Trie ℕ} {fs np J : ℕ} : ∀ (a b : List Core.Stmt) (st : St),
+    cutEnd J (emitL X loc fs np a st) = true → emitL X loc fs np (a ++ b) st = emitL X loc fs np b (emitL X loc fs np a st)
+  | [], b, st, h => by
+    rw [emitL_nil'] at h ⊢
+    obtain ⟨h1, h2, h3⟩ := need_cutEnd h
+    rw [need_chain] at h1
+    rw [need_tail] at h2
+    rw [need_fasOk] at h3
+    have h12 : (st.chain.isEmpty && !st.tail) = true := by rw [h1, h2]; rfl
+    rw [h12, h3]
+    rfl
+  | s :: a, b, st, h => by
+    simp only [List.cons_append, emitL] at h ⊢
+    exact emitL_append a b _ h
 
 /-- **Freshness** of the emitted code on every path (completeness's and sharing's). -/
 noncomputable def freshOk (X : Ctx) (cf : Core.Fn) (A : Choices) : Bool := Nat.beq (run X cf A).bad 0

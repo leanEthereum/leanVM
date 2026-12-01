@@ -175,7 +175,8 @@ theorem novelDomM_le (N : ℕ) : ∀ t,
     have := hatDomM_le N
     rw [novelDomM, Nat.pow_succ]
     price_norm
-    nlinarith
+    ring_nf at *
+    omega
 
 /-- `polyDom`'s bound at `t = polyBits L`. -/
 def polyDomB (N L t : ℕ) : ℕ :=
@@ -186,7 +187,8 @@ theorem polyDomM_le (N L : ℕ) : polyDomM N L ≤ polyDomB N L (polyBits L) := 
   have := novelDomM_le N (polyBits L)
   unfold polyDomM polyDomB polyE
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 theorem polyBits_le {L : ℕ} (hL : L ≤ 64) : polyBits L ≤ 7 := by
   unfold polyBits
@@ -219,7 +221,8 @@ theorem foldsRevM_le (n w : ℕ) : ∀ K,
   | 0 => by
     simp only [foldsRevM, pow_zero, Nat.div_one]
     price_norm
-    nlinarith
+    ring_nf at *
+    omega
   | K + 1 => by
     have ih := foldsRevM_le n w K
     have e : (w / 2 ^ K + 2) / 2 = w / 2 ^ (K + 1) + 1 := by
@@ -229,7 +232,8 @@ theorem foldsRevM_le (n w : ℕ) : ∀ K,
     have h3 := Nat.mul_le_mul_left (n * 2106) h2
     rw [foldsRevM, foldStepM_eq, e]
     price_norm
-    nlinarith
+    ring_nf at *
+    omega
 
 /-- `descRevF`'s bound over `k` rounds from `m` lanes. -/
 def descRevB (pd : ℕ → ℕ) (n k m : ℕ) : ℕ :=
@@ -249,14 +253,16 @@ theorem descRevFM_le (pd : ℕ → ℕ) (n : ℕ) : ∀ k m, descRevFM pd n k m 
     unfold descRevB at ih ⊢
     rw [descRevFM, ← e]
     price_norm
-    nlinarith
+    ring_nf at *
+    omega
 
 theorem novelInvEM_le (κ : ℕ) :
     novelInvEM κ ≤ 1611 * 2 ^ κ + κ * (4792 * 2 ^ κ + 98372) + 2320 := by
   have := novelInvM_le κ
   unfold novelInvEM
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 /-- `msgA`'s bound. -/
 def msgAB (κ κ' m : ℕ) : ℕ :=
@@ -266,7 +272,8 @@ theorem msgAM_le (κ κ' m : ℕ) : msgAM κ κ' m ≤ msgAB κ κ' m := by
   have := Nat.mul_le_mul_left (2 ^ m) (novelInvEM_le κ')
   unfold msgAM msgAB
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 /-- `upAtF`'s bound, `t ≥ polyBits L`. -/
 def upAtFB (κ κ' m R L t : ℕ) : ℕ :=
@@ -281,7 +288,8 @@ theorem upAtFM_le (κ κ' m R L : ℕ) : upAtFM κ κ' m R L ≤ upAtFB κ κ' m
   have h5 := polyDomM_le (κ + R) L
   unfold upAtFM upAtFB upE
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 /-- `foldsRev`'s bound. -/
 def foldsRevB (n w K : ℕ) : ℕ := n * (2106 * w + 4612 * K + 505) + 624 * K + 411
