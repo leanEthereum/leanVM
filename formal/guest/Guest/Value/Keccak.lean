@@ -28,7 +28,7 @@ generic in their cells. Namespace `Guest.Value.Keccak` (`KeccakEval` for the eva
 **Bytes and layouts** (`KeccakLayout`)
 * `cellBytes c`, `cellsBytes cs`: a cell's sixteen bytes, limb `0` then limb `1`, little-endian.
 * `leLane_cellsBytes : littleEndianLane (cellsBytes cs) l = ((cs.getD (l / 2) 0).limb ⟨l % 2, _⟩).lane`.
-* `laneCell odd l`, `laneLimb odd l`, `lane_stateOfCells`, `limb_cellsOfState`: where lane `l`
+* `laneCell odd l`, `laneLimb odd l`, `lane_stateOfCells`, `limb_cellsOfState` (`Isa.Semantics.KeccakLanes`): where lane `l`
   sits; `stateOfCells_cellsOfState : stateOfCells (cellsOfState S odd) odd = S`;
   `cellsOfState_zero : cellsOfState zeroState odd c = 0`.
 * `keccak_block` (one block XORed into a state):

@@ -84,13 +84,16 @@ wants() { case " ${projects[*]} " in *" $1 "*) ;; *) return 1 ;; esac; }
 done_once=" "  # what already ran: `together` runs every project's scan and cache first
 once() { case $done_once in *" $1 "*) return 1 ;; esac; done_once+="$1 "; }
 
+# With it, no import of a project the scanned one does not require by the lakefiles (`tools/layering-scan.py`),
+# which Lake builds in a workspace that holds both (guest's) but not in the project's own.
 no_escapes() {
   docpaths
   once "escapes:$1" || return 0
-  step "$1: forbid proof escapes"
+  step "$1: forbid proof escapes, and imports of projects it does not require"
   if ! python3 -I tools/escape-scan.py "$1"; then
     fail "$1: proof escape"
   fi
+  python3 -I tools/layering-scan.py . "$1" || fail "$1: imports a project it does not require"
 }
 
 # Every repository path the comments and `formal/*.md` cite exists (`tools/docnames.py --paths`), once per run,
@@ -436,7 +439,7 @@ vectors() {
     cargo test --release -p verifier --test whir_table
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted (guest-diff, leanvm-execute, guest-run)" guest_diff
   # verification only; key generation and signing are run by hand (`scheme-vectors --xmss-sign`,
-  # lean_sphincs' `lake exe signature-kat`)
+  # lean_sphincs' `lake exe sphincs-kat`, lean_xmss' `lake exe xmss-kat`)
   bg "leanvm: EthLib's vectors on the statement's verifiers, compiled (scheme-vectors)" \
     after exes in_guest .lake/build/bin/scheme-vectors
   bg "leanvm: Rust-vs-Lean differential" fuzz_verifier

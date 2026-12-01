@@ -18,12 +18,6 @@ weak.linter.concreteInstances = false
 name = "common"
 path = "../common"
 
-# leanXMSS's statement, for the known-answer executable, which tests both schemes
-# (cli/SignatureKat.lean); the libraries import none of it.
-[[require]]
-name = "lean-xmss-security"
-path = "../lean_xmss"
-
 # Pinned as the statement pins it, ahead of VCVio's inherited one.
 [[require]]
 name = "CompPoly"
@@ -60,9 +54,9 @@ name = "FORS"
 # `FORS.lean` imports every module; `FORS/Axioms.lean` checks their axioms.
 roots = ["FORS", "FORS.Axioms"]
 
-# The crates' known answers (EthLib vectors, leanSPHINCS's KAT) against the statement's key
-# generation, signer and verifier, compiled (cli/SignatureKat.lean); not a default target.
+# The crate's known answers (EthLib vectors, leanSPHINCS's KAT) against the statement's key
+# generation, signer and verifier, compiled (cli/SphincsKat.lean); not a default target.
 [[lean_exe]]
-name = "signature-kat"
-root = "SignatureKat"
+name = "sphincs-kat"
+root = "SphincsKat"
 srcDir = "cli"

@@ -45,3 +45,10 @@ name = "LeanXmss"
 
 [[lean_lib]]
 name = "XmssSecurity"
+
+# The crate's known answers (EthLib vectors) against the statement's key generation, signer and
+# verifier, compiled (cli/XmssKat.lean); not a default target.
+[[lean_exe]]
+name = "xmss-kat"
+root = "XmssKat"
+srcDir = "cli"

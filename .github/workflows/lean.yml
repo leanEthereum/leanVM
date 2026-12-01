@@ -51,6 +51,10 @@ jobs:
         run: |
           bash formal/tools/test-lakefile-scan.sh
           python3 -I formal/tools/lakefile-scan.py formal
+      # No project imports a module of a project it does not require by the lakefiles (`layering-scan.py`):
+      # Lake would build it only in a workspace that holds both, guest's, not in the project's own.
+      - name: Keep each project to the projects it requires
+        run: python3 -I formal/tools/layering-scan.py formal
       # The statements import Mathlib, VCVio, CompPoly, `fast_fields` and statements, nothing of the proofs (and `fast_fields` only Mathlib, CompPoly and
       # itself), and `import all` only of the guest's generated data (`Guest.Statement.Data`); an indented import line counts too.
       - name: Keep the statement apart from the proofs

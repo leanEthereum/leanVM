@@ -9,6 +9,7 @@ module
 
 public import Snark.FiatShamir.KeccakAbsorb
 public import Isa.Statement.LeanIsa
+public import Isa.Semantics.KeccakLanes
 import Guest.Value.KeccakEval
 import Guest.Value.Tower
 import Guest.Word
@@ -30,7 +31,7 @@ that same layout, XORs its seventeen lanes into the rate (`stateOfCells_xor`), a
 is `absorbBlock` (`keccak_block`).
 
 * `leLane_cellsBytes`: lane `l` of the bytes of cells is limb `l % 2` of cell `l / 2`;
-* `lane_stateOfCells`, `limb_cellsOfState`: where each lane sits;
+* `lane_stateOfCells`, `limb_cellsOfState` (`Isa.Semantics.KeccakLanes`): where each lane sits;
 * `keccak_block`: a `KECCAK` whose inputs are a state's cells plus a block's is `absorbBlock`.
 -/
 
@@ -166,52 +167,6 @@ theorem leLane_cellsBytes (cs : List E) (l : ℕ) :
         Option.getD_some, List.drop_left' (length_wordBytes _)]
     · rfl
     · rfl
-
-/-! ## Lanes in the two layouts -/
-
-/-- The cell holding lane `l` in the layout `odd` (`cellLanes`). -/
-def laneCellIdx (odd : Bool) (l : ℕ) : ℕ := if odd ∨ 17 ≤ l then (l + 1) / 2 else l / 2
-
-/-- The limb of `laneCellIdx odd l` holding lane `l`. -/
-def laneLimbIdx (odd : Bool) (l : ℕ) : ℕ := if odd ∨ 17 ≤ l then (l + 1) % 2 else l % 2
-
-theorem laneCellIdx_lt (odd : Bool) {l : ℕ} (hl : l < 25) : laneCellIdx odd l < 13 := by
-  unfold laneCellIdx; split <;> omega
-
-theorem laneLimbIdx_lt (odd : Bool) (l : ℕ) : laneLimbIdx odd l < 2 := by
-  unfold laneLimbIdx; split <;> omega
-
-/-- The cell holding lane `l < 25`. -/
-def laneCell (odd : Bool) (l : Fin 25) : Fin 13 := ⟨laneCellIdx odd l, laneCellIdx_lt odd l.isLt⟩
-
-/-- The limb holding lane `l`. -/
-def laneLimb (odd : Bool) (l : ℕ) : Fin 2 := ⟨laneLimbIdx odd l, laneLimbIdx_lt odd l⟩
-
-private theorem lane_stateOfCells_nat (cells : Fin 13 → E) (odd : Bool) (l : ℕ) (hl : l < 25) :
-    Keccak.lane (stateOfCells cells odd) l =
-      ((cells ⟨laneCellIdx odd l, laneCellIdx_lt odd hl⟩).limb (laneLimb odd l)).lane := by
-  cases odd <;>
-  · simp only [stateOfCells, List.finRange, List.ofFn, Fin.foldr, Fin.foldr.loop, List.foldl,
-      cellLanes]
-    interval_cases l <;> simp [Keccak.lane, laneCellIdx, laneLimbIdx, laneLimb]
-
-/-- **Where the cells hold each lane**: lane `l` of the state thirteen cells hold is limb
-`laneLimb odd l` of cell `laneCell odd l`. -/
-theorem lane_stateOfCells (cells : Fin 13 → E) (odd : Bool) (l : Fin 25) :
-    Keccak.lane (stateOfCells cells odd) l =
-      ((cells (laneCell odd l)).limb (laneLimb odd l)).lane :=
-  lane_stateOfCells_nat cells odd l l.isLt
-
-/-- The cells `KECCAK` writes hold lane `l` where `lane_stateOfCells` reads it. -/
-theorem limb_cellsOfState (S : KeccakState) (odd : Bool) (l : Fin 25) :
-    (cellsOfState S odd (laneCell odd l)).limb (laneLimb odd l) = K.ofLane (Keccak.lane S l) := by
-  cases odd <;> fin_cases l <;> rfl
-
-theorem laneCellIdx_lt_nine (odd : Bool) {l : ℕ} (hl : l < 17) : laneCellIdx odd l < 9 := by
-  unfold laneCellIdx; split <;> omega
-
-theorem nine_le_laneCellIdx (odd : Bool) {l : ℕ} (hl : 17 ≤ l) : 9 ≤ laneCellIdx odd l := by
-  unfold laneCellIdx; split <;> omega
 
 /-! ## A block XORed into a state -/
 

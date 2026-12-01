@@ -20,7 +20,7 @@ argument overrides it) and on leanSPHINCS's known answer (`lean_sphincs/tests/le
   `2^16` one-time keys), so run by hand.
 
 leanSPHINCS's key generation and signing (its EthLib `key_gen` and `sign` cases, and the known
-answer) are `lean_sphincs`'s `signature-kat`, which compiles the statement's signer with the
+answer) are `lean_sphincs`'s `sphincs-kat`, which compiles the statement's signer with the
 `@[csimp]` restatements it needs.
 
 A case whose output is `null` is an input the crate rejects for its length: the statement's

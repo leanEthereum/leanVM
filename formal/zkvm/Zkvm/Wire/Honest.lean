@@ -4,7 +4,6 @@ public import Zkvm.Verifier.Cost
 public import Zkvm.Verifier.Deferred
 public import Zkvm.Wire.Spec
 public import Snark.FiatShamir.Compile.Prover
-public import Guest.Facts.MerkleLeaf
 public import Snark.FiatShamir.Compile.Rom.Prover
 public import Zkvm.Prover.Assemble
 

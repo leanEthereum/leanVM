@@ -2,7 +2,7 @@ module
 
 public import Isa.Statement.LeanIsa
 public import Zkvm.Piop.Keccak.Bits
-public import Guest.Value.KeccakLayout
+public import Isa.Semantics.KeccakLanes
 import Common.Lanes
 import Pcs.ToMathlib.Array
 
