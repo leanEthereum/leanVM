@@ -267,7 +267,7 @@ pub fn aggregate(
         return Err(AggregateError::InvalidInput("log_inv_rate out of range"));
     }
     if children.len() > MAX_RECURSIONS {
-        return Err(AggregateError::InvalidInput("too many children"));
+        return Err(AggregateError::InvalidInput("more than MAX_RECURSIONS children"));
     }
 
     let key = default_universal_key();
@@ -333,12 +333,16 @@ pub fn aggregate(
         }
         OutputClaims::Only(declare) => {
             if !is_sorted(declare) {
-                return Err(AggregateError::InvalidInput("declared claims not strictly sorted"));
+                return Err(AggregateError::InvalidInput(
+                    "the requested claim lists are not strictly sorted",
+                ));
             }
             if declare.lean_xmss.iter().any(|c| !covered_xmss.contains(c))
                 || declare.lean_sphincs.iter().any(|c| !covered_sphincs.contains(c))
             {
-                return Err(AggregateError::InvalidInput("declared claim not covered"));
+                return Err(AggregateError::InvalidInput(
+                    "a requested claim is not covered by the inputs",
+                ));
             }
             if let Some(root) = blobs_root {
                 if declare.da_commitment != Some(root) {
@@ -347,7 +351,7 @@ pub fn aggregate(
             } else if let Some(root) = declare.da_commitment
                 && !rec_nodes.iter().any(|n| n.claims.da_commitment == Some(root))
             {
-                return Err(AggregateError::InvalidInput("declared DA commitment not covered"));
+                return Err(AggregateError::InvalidInput("the requested DA root is not a child's"));
             }
             declare.clone()
         }
@@ -549,7 +553,7 @@ pub fn aggregate(
             } else if rec_nodes.get(1).is_some_and(|n| n.claims.da_commitment == Some(target)) {
                 DaPick::Rec1
             } else {
-                return Err(AggregateError::InvalidInput("declared DA commitment not covered"));
+                return Err(AggregateError::InvalidInput("the requested DA root is not a child's"));
             }
         }
     };
