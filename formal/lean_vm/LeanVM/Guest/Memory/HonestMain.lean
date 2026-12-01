@@ -2,8 +2,7 @@
   LeanVM.Guest.Memory.HonestMain
 
   From `main`'s uniform placed relation at `0` to an honest tree (`HonestAt`): the memory image of
-  a consistent layout and the header, the certificate's facts the discharge takes (`KFacts`), the
-  discharge's address field, and `honestAt_retemp`. Ported from leanVM `3f7dc219`'s
+  a consistent layout and the header, and the discharge's address field. Ported from leanVM `3f7dc219`'s
   `B1/Main/HonestImage.lean` and `B1/Main/HonestPiece.lean`.
 -/
 
@@ -19,12 +18,8 @@ public import LeanVM.Core.Memory.Discharge
 holds `hdr` at words `0`, `1` and each entry's words elsewhere (`memL_imageOf`, `imageOf_hdr`),
 when the entries lie in `[2, 2^κ)`.
 
-`KFacts`: the certificate's facts the discharge takes of a tree (the checker's). `dischargeAddr`:
-every equation of a tree valid on a memory image and placed at `0` names a word of it, its loads
-and range checks by validity, its `frameAddr` runs by their certificate cells in their frames.
-With them `End.honest_of_main` (`EndComplete.lean`): if `main` holds by a tree placed at `0` of
-`N ≤ 2^30` words on every memory holding a consistent layout `L` in `[2, N)` and the header, an
-honest tree of `N` words exists.
+`dischargeAddr`: every equation of a tree valid on a memory image and placed at `0` names a word of it, its loads
+and range checks by validity, its `frameAddr` runs by their cells in their frames.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -111,24 +106,6 @@ open LeanVM.Guest.B1 (LowDef)
 
 variable {P : Core.Program} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {H : Inst → ℕ → E × E}
   {C : Inst → List (ℕ × E)} {hdr : E × E}
-
-variable (P fs cert H C hdr) in
-/-- **The certificate's facts about a tree** (group K): `DischargeHyps`' fields on the cells. -/
-structure KFacts (T : Tree) : Prop where
-  cells : CellsOk fs C (honestInsts P fs H hdr T)
-  cells' : ∀ ν, CellsOk fs C (honestInsts P fs H hdr (T.retemp P fs ν (0, T.block fs P.loop)))
-  cert_lt : ∀ f, ∀ t ∈ P.temps f, 2 ≤ cert f t ∧ cert f t < fs f
-  cert_inj : ∀ f, ∀ t ∈ P.temps f, ∀ t' ∈ P.temps f, cert f t = cert f t' → t = t'
-  run : ∀ I ∈ honestInsts P fs H hdr T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
-    ∀ p r rs, Ev.atom (.frameAddr p (r :: rs)) ∈ I.t.events P →
-      ∀ (k : ℕ) (hk : k < (r :: rs).length), (cert f r + k, σ (r :: rs)[k]) ∈ C I ∧
-        ∀ t ∈ P.temps f, cert f r + k ≠ cert f t
-  tmp : ∀ ν, ∀ I' ∈ honestInsts P fs H hdr (T.retemp P fs ν (0, T.block fs P.loop)), ∀ f σ bufs kids,
-    I'.t = .node f σ bufs kids → ∀ t ∈ P.temps f, ∀ q ∈ C I', q.1 = cert f t → q.2 = σ t
-  keep : ∀ ν, ∀ I ∈ honestInsts P fs H hdr T, ∀ I' ∈ honestInsts P fs H hdr (T.retemp P fs ν (0, T.block fs P.loop)),
-    I'.fp = I.fp → I'.t = I.t.retemp P fs ν (I.fp, I.cur) → ∀ q ∈ I'.cells C,
-      ¬ TmpOff P cert I.t q.1 →
-      q ∈ I.cells C
 
 theorem read_some_gpow {κ : ℕ} (hκ : κ < 64) {M : MemoryImage κ} {a : K} {v : E} (h : M.read a = some v) :
     ∃ i : Fin (2 ^ κ), a = Parameters.addressOfIndex i :=

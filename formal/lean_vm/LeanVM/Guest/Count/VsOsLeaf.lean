@@ -73,7 +73,7 @@ theorem osAsgs_sound {m : ℕ} {f : FnId} {args : List E} (h : B1.osArgsOk m f a
 
 /-- **An arm's checked callee within `wSBos`** on the arguments the arm passes it. -/
 theorem leafOkB_sound {m : ℕ} {f : FnId} (h : leafOkB m f = true) :
-    TotalLeOn coreProgram B2C.fs f (B1.osArgsOk m f) (fun _ => wSBos f) := by
+    TotalLeOn coreProgram Deployed.fs f (B1.osArgsOk m f) (fun _ => wSBos f) := by
   intro rd t args rets hn hpre hv hb
   simp only [leafOkB, Bool.and_eq_true] at h
   obtain ⟨hnm, hk⟩ := h

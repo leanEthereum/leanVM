@@ -36,9 +36,9 @@ kernel_lit fsRst : ℕ := fsFast fn_idx% «ring_switch_target»
 kernel_lit fsCp : ℕ := fsFast fn_idx% «certify_placement»
 kernel_lit fsL16 : ℕ := fsFast fn_idx% «log2_ceil_in_the_exponent__L16_L34»
 
-theorem vs_frames : B2C.fs fn_idx% «verify_sub» = fsVs ∧ B2C.fs fn_idx% «log2_ceil_in_the_exponent__L0_L34» = fsL0 ∧
-    B2C.fs fn_idx% «assert_small_g_power» = fsAsg ∧ B2C.fs fn_idx% «ring_switch_target» = fsRst ∧
-    B2C.fs fn_idx% «certify_placement» = fsCp ∧ B2C.fs fn_idx% «log2_ceil_in_the_exponent__L16_L34» = fsL16 := by
+theorem vs_frames : Deployed.fs fn_idx% «verify_sub» = fsVs ∧ Deployed.fs fn_idx% «log2_ceil_in_the_exponent__L0_L34» = fsL0 ∧
+    Deployed.fs fn_idx% «assert_small_g_power» = fsAsg ∧ Deployed.fs fn_idx% «ring_switch_target» = fsRst ∧
+    Deployed.fs fn_idx% «certify_placement» = fsCp ∧ Deployed.fs fn_idx% «log2_ceil_in_the_exponent__L16_L34» = fsL16 := by
   rw [← fsVs_eq, ← fsL0_eq, ← fsAsg_eq, ← fsRst_eq, ← fsCp_eq, ← fsL16_eq, fsFast_eq]
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 

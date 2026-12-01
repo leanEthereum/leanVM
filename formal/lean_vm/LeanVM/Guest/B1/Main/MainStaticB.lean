@@ -29,8 +29,6 @@ a call site charges it once, `iterK fs SK g` words per iteration and `fs g` for 
 
 namespace LeanVM.Guest.B1.Main
 
-
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd

@@ -75,7 +75,7 @@ in_place() {
 # Each step's parts, and the Lean targets they run.
 parts_export=(export) targets_export=()
 parts_programs=(programs) targets_programs=(guest-backend)
-parts_core=(core_ir core_vsat core_valnames) targets_core=(guest-core)
+parts_core=(core_ir core_vsat core_valnames core_gtab) targets_core=(guest-core)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
 parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode)
@@ -130,6 +130,11 @@ part_core_valnames() {
   python3 -I scripts/val-names/gen.py ${check[@]+"${check[@]}"}
 }
 
+part_core_gtab() {
+  step "core: the tables of powers of g (scripts/gtab)"
+  python3 -I scripts/gtab ${check[@]+"${check[@]}"}
+}
+
 part_core_vsat() {
   step "core: where verify_sub's obligations sit (VsAt)"
   python3 -I scripts/vs-at ${check[@]+"${check[@]}"}
@@ -177,7 +182,6 @@ part_core_mode() {
 }
 
 part_count_callees() {
-  # Before the back end's tables: `guest-tables` imports the callees' check.
   step "memory: every function's callees (scripts/count/gen.py callees)"
   in_place count/gen.py python3 -I scripts/count/gen.py . callees
 }
@@ -302,16 +306,16 @@ done
 # what the tables' and the decoder's builds import of no file the regeneration writes after the export (`pre2`).
 # A part's output is printed when it ends; a part whose inputs failed does not run.
 after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2) after_programs=(export)
-after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(core_ir)
+after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(core_ir) after_core_gtab=()
 after_changes=(core_ir) after_vt=(core_ir)
 after_core_mode_fnreg=(core_ir) after_core_mode_anylink=(core_valnames) after_core_mode_sigc=(core_valnames)
 after_core_mode_pows=(core_ir)
 after_core_mode=(core_valnames core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows)
 after_count_callees=(vt) after_memory=(exes2 count_callees core_valnames)
-after_res=(core_mode_fnreg) after_deployed=(memory)
-after_whir_data=(deployed) after_whir_mat_plan=(whir_data) after_whir_queries=(whir_mat_plan)
+after_res=(core_mode_fnreg) after_deployed=(core_ir)
+after_whir_data=(core_ir) after_whir_mat_plan=(whir_data) after_whir_queries=(whir_mat_plan)
 after_count_gen=(whir_queries memory deployed) after_count_vsos=(count_gen) after_count_loops=(count_vsos)
-after_tables=(count_vsos)
+after_tables=(count_vsos core_gtab)
 # `Sites/Inventory.lean`, which the decoder builds, imports the fast path: the tables and the matrices' plan.
 after_decoder=(deployed tables)
 after_backend_obl=(decoder) after_traced=(backend_obl) after_pieces=(traced) after_pieces_test=(pieces)

@@ -18,7 +18,7 @@ open LeanVM.Core LeanVM.Guest.B1.Whir
 
 /-- `open_stacked`'s words at the arm `m`, the largest over the rates. -/
 noncomputable def osC (m : ℕ) : ℕ :=
-  ((List.range ligNRates).map fun ri ↦ B1.osBos B2C.fs wSBos (B1.openStackedName m) (osCfgR m ri)).foldl
+  ((List.range ligNRates).map fun ri ↦ B1.osBos Deployed.fs wSBos (B1.openStackedName m) (osCfgR m ri)).foldl
     max 0
 
 theorem foldl_max_map_add {α : Type} (f : α → ℕ) (a b : ℕ) :
@@ -47,7 +47,7 @@ theorem osC_eq_fast (m : ℕ) : osC m = osCF m := by
 
 /-- `osBosAt` at an arm is `osC`. -/
 theorem osBosAt_eq (μ : ℕ) :
-    B1.osBosAt B2C.fs wSBos μ = osC (μ - minOpenLog) := by
+    B1.osBosAt Deployed.fs wSBos μ = osC (μ - minOpenLog) := by
   unfold B1.osBosAt osC openName
   rfl
 

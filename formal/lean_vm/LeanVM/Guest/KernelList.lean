@@ -22,7 +22,7 @@ them in its hot steps, and an equation lemma states the step in the structural f
 read.
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.KernelList
 
 @[expose] public section
 
@@ -83,4 +83,4 @@ theorem getD_dropR (l : List α) (a c : Nat) (d : α) : (dropR l a).getD c d = l
   rw [dropR_eq, List.getD_eq_getElem?_getD, List.getElem?_drop, ← List.getD_eq_getElem?_getD]
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.KernelList

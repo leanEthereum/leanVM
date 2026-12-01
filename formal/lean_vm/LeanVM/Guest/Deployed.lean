@@ -12,8 +12,8 @@ public import LeanVM.Core.Memory
 public import LeanVM.Core.Memory.Size
 public import LeanVM.Core.Memory.Fresh
 public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.CoreNames
-public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreIds
+public import LeanVM.Guest.CoreRef
 public import LeanVM.Compiler.Complete.Count
 
 /-!
@@ -31,11 +31,10 @@ numbers by compiled function index `j` (`Deployed.Data`). From them:
   instance of `T` that runs, its path's count (`pathCount`: `pathMax` and the counted arms its
   valuation picks), plus the jump table's `SET`s (`jtSets`).
 * `ωArm C op f`: the weight `B1` takes, `pathMax` and, for `main_loop2`, the arms' bound `C`;
-  `cnt_le_weight_arm` bounds `cnt` by it on valid trees, and `xmssArmC_spec` gives `C := xmssArmC`
-  (`Data.armMax`, by the kernel).
+  `cnt_le_weight_arm` bounds `cnt` by it on valid trees, and `Deployed/ArmBound.lean`'s
+  `xmssArmC_spec` gives `C := xmssArmC` (`Data.armMax`, by the kernel).
 
-The frames' cells `frameE` keep one candidate per cell, within the frame (`dedupC`); `walk_blockAtoms`:
-a path's atoms are its function's block's (`Lift.blockAtoms`). `cntRetemp`: the counts do not see
+`walk_blockAtoms`: a path's atoms are its function's block's (`Lift.blockAtoms`). `cntRetemp`: the counts do not see
 the temporaries' values.
 -/
 
@@ -45,10 +44,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
-/-! ## Functions by name -/
+/-! ## Functions by index -/
 
-/-- The compiled index of a core function. -/
-noncomputable def idxOf (f : String) : Option ℕ := (coreProgram.indexOf? f).map (· + 1)
+/-- The compiled index of a core function: its own, if it is one. -/
+def idxOf (f : FnId) : Option ℕ := if 1 ≤ f ∧ f < nFns then some f else none
 
 /-- The back end's frame size of compiled function `j` (`main`'s without the jump table). -/
 def fsAt (j : ℕ) : ℕ := Data.frameSizes.getD j 0
@@ -58,46 +57,28 @@ theorem frameSizes_length : Data.frameSizes.length = fn_count% := by decide +ker
 /-- `main`'s frame: its cells and the jump table after them. -/
 def mainFrame : ℕ := Data.mainCells + Data.jtSlots
 
+/-- The frame size of compiled function `j`: the back end's, `main`'s holding the jump table, at
+least the header. -/
+def fsN (j : ℕ) : ℕ := bif Nat.beq j 1 then mainFrame else max 2 (fsAt j)
+
 /-- **The words a skipped call of compiled function `j` reserves**: the back end's
 (`Compiler.World.tailB`, `emitCall`'s `allocLoopFrames` tail), its header, its arguments and a
 loop helper's own pointer. -/
 noncomputable def tailN (j : ℕ) : ℕ := 2 + (coreOf j).params.length + 1
 
-/-- **A phantom's frame** at a name: at the tail key of a function (`Memory.tailKey`), the words
-its skipped call reserves (`tailN`); `2` at any other name. -/
-noncomputable def tailFs (f : String) : ℕ :=
-  match coreProgram.findIdx? (fun g => tailKey g.name == f) with
-  | some i => tailN (i + 1)
+/-- **A phantom's frame** at its tail key (`Memory.tailKey`): the words its function's skipped
+call reserves (`tailN`); `2` at any other index. -/
+noncomputable def tailFs (f : FnId) : ℕ :=
+  match idxOf (f - 2048) with
+  | some j => tailN j
   | none => 2
 
-/-- **The frame sizes**: the back end's, `main`'s holding the jump table, at least the header; at
-the tail key of a function, the words its skipped call reserves, as the back end's
-(`Compiler.World.fsB`). -/
-noncomputable def fs (f : String) : ℕ :=
-  match coreProgram.indexOf? f with
-  | some 0 => mainFrame
-  | some i => max 2 (fsAt (i + 1))
-  | none => tailFs f
-
-/-- The frame size of compiled function `j`, `fs` by index. -/
-def fsN (j : ℕ) : ℕ := bif Nat.beq j 1 then mainFrame else max 2 (fsAt j)
-
-/-- The entry pc of a function, by name. -/
-noncomputable def entryOf (f : String) : ℕ :=
+/-- **The frame sizes**: `fsN` at a function's index, a phantom's (`tailFs`) at any other, as the
+back end's (`Compiler.World.fsB`). -/
+noncomputable def fs (f : FnId) : ℕ :=
   match idxOf f with
-  | some j => (fnOf j).entryPc
-  | none => 0
-
-/-! ## The cells of a frame -/
-
-/-- One cell per offset, the first, within `[2, n)`. -/
-def dedupC : List (ℕ × E) → List (ℕ × E)
-  | [] => []
-  | q :: qs => q :: (dedupC qs).filter fun q' => !(q'.1 == q.1)
-
-/-- A frame's cells from a list of candidates. -/
-def frameE (n : ℕ) (L : List (ℕ × E)) : List (ℕ × E) :=
-  dedupC (L.filter fun q => Nat.ble 2 q.1 && Nat.blt q.1 n)
+  | some j => fsN j
+  | none => tailFs f
 
 /-! ## Instruction counts -/
 
@@ -115,7 +96,7 @@ def pmaxOf (j : ℕ) : List ℕ := Data.pmax.getD j []
 
 /-- The most instructions of opcode `op` one path through function `f`'s code runs (the back
 end's, `Complete.pmaxP`). -/
-noncomputable def pathMax (f : String) (op : Opcode) : ℕ :=
+noncomputable def pathMax (f : FnId) (op : Opcode) : ℕ :=
   match idxOf f with
   | some j => (pmaxOf j).getD (opIdx op) 0
   | none => 0
@@ -154,19 +135,19 @@ noncomputable def pathCount (j : ℕ) (σ : Val) (op : Opcode) : ℕ :=
   (pmaxOf j).getD (opIdx op) 0 + costW (listElementOrDefault Data.arms j []) σ (coreOf j).body op
 
 /-- `pathCount`, by function name. -/
-noncomputable def pathCountN (f : String) (σ : Val) (op : Opcode) : ℕ :=
+noncomputable def pathCountN (f : FnId) (σ : Val) (op : Opcode) : ℕ :=
   match idxOf f with
   | some j => pathCount j σ op
   | none => 0
 
 mutual
 /-- The weight of a call tree, each instance weighing `ω f σ` by its function and valuation. -/
-def weightV (ω : String → Val → ℕ) : Tree → ℕ
+def weightV (ω : FnId → Val → ℕ) : Tree → ℕ
   | .node f σ _ kids => ω f σ + weightVKids ω kids
   | .phantom .. => 0
 
 /-- The weight of a list of call trees. -/
-def weightVKids (ω : String → Val → ℕ) : List Tree → ℕ
+def weightVKids (ω : FnId → Val → ℕ) : List Tree → ℕ
   | [] => 0
   | k :: ks => weightV ω k + weightVKids ω ks
 end
@@ -178,226 +159,166 @@ def jtSets (op : Opcode) : ℕ := if op = .setConstant then Data.jtSlots else 0
 path's count, per instance that runs, and the jump table. -/
 noncomputable def cnt (T : Tree) (op : Opcode) : ℕ := weightV (fun f σ ↦ pathCountN f σ op) T + jtSets op
 
-/-! ## One candidate per cell -/
-
-section Dedup
-
-theorem mem_dedupC : ∀ {L : List (ℕ × E)} {q : ℕ × E}, q ∈ dedupC L → q ∈ L
-  | [], _, h => by simp [dedupC] at h
-  | x :: L, q, h => by
-    simp only [dedupC, List.mem_cons, List.mem_filter] at h
-    rcases h with rfl | ⟨h, -⟩
-    · exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ (mem_dedupC h)
-
-theorem dedupC_key : ∀ {L : List (ℕ × E)} {q q' : ℕ × E}, q ∈ dedupC L → q' ∈ dedupC L →
-    q.1 = q'.1 → q = q'
-  | [], _, _, h, _, _ => by simp [dedupC] at h
-  | x :: L, q, q', h, h', he => by
-    simp only [dedupC, List.mem_cons, List.mem_filter, Bool.not_eq_true', beq_eq_false_iff_ne,
-      ne_eq] at h h'
-    rcases h with rfl | ⟨h, hx⟩ <;> rcases h' with rfl | ⟨h', hx'⟩
-    · rfl
-    · exact absurd he.symm hx'
-    · exact absurd he hx
-    · exact dedupC_key h h' he
-
-/-- The candidate kept at a cell is the first at that cell. -/
-theorem dedupC_first : ∀ {L1 L2 : List (ℕ × E)} {q : ℕ × E}, q ∈ dedupC (L1 ++ L2) →
-    (∃ x ∈ L1, x.1 = q.1) → q ∈ L1
-  | [], _, _, _, ⟨_, h, _⟩ => by simp at h
-  | x :: L1, L2, q, h, ⟨y, hy, he⟩ => by
-    simp only [List.cons_append, dedupC, List.mem_cons, List.mem_filter, Bool.not_eq_true',
-      beq_eq_false_iff_ne, ne_eq] at h
-    rcases h with rfl | ⟨h, hx⟩
-    · exact List.mem_cons_self
-    · rcases List.mem_cons.mp hy with rfl | hy
-      · exact absurd he.symm hx
-      · exact List.mem_cons_of_mem _ (dedupC_first h ⟨y, hy, he⟩)
-
-/-- A candidate before which every candidate at its cell is itself is kept. -/
-theorem dedupC_mem : ∀ {L1 L2 : List (ℕ × E)} {q : ℕ × E}, q ∈ L1 → (∀ x ∈ L1, x.1 = q.1 → x = q) →
-    q ∈ dedupC (L1 ++ L2)
-  | [], _, _, h, _ => by simp at h
-  | x :: L1, L2, q, h, hx => by
-    simp only [List.cons_append, dedupC, List.mem_cons, List.mem_filter, Bool.not_eq_true',
-      beq_eq_false_iff_ne, ne_eq]
-    by_cases hxq : x = q
-    · exact Or.inl hxq.symm
-    · right
-      rcases List.mem_cons.mp h with rfl | h
-      · exact absurd rfl hxq
-      · refine ⟨dedupC_mem h fun y hy ↦ hx y (List.mem_cons_of_mem _ hy), fun he ↦ hxq ?_⟩
-        exact hx x List.mem_cons_self he.symm
-
-/-- Candidates with the same cells first keep the same candidates at the other cells. -/
-theorem dedupC_swap : ∀ {A A' R : List (ℕ × E)} {q : ℕ × E}, A.map Prod.fst = A'.map Prod.fst →
-    q ∈ dedupC (A' ++ R) → q.1 ∉ A'.map Prod.fst → q ∈ dedupC (A ++ R)
-  | [], [], _, _, _, h, _ => h
-  | [], _ :: _, _, _, he, _, _ => by simp at he
-  | _ :: _, [], _, _, he, _, _ => by simp at he
-  | a :: A, a' :: A', R, q, he, h, hn => by
-    simp only [List.map_cons, List.cons.injEq] at he
-    simp only [List.cons_append, dedupC, List.mem_cons, List.mem_filter, Bool.not_eq_true',
-      beq_eq_false_iff_ne, ne_eq] at h ⊢
-    simp only [List.map_cons, List.mem_cons, not_or] at hn
-    rcases h with rfl | ⟨h, hx⟩
-    · exact absurd rfl hn.1
-    · exact Or.inr ⟨dedupC_swap he.2 h hn.2, by rw [he.1]; exact hx⟩
-
-theorem frameE_append (n : ℕ) (L1 L2 : List (ℕ × E)) :
-    frameE n (L1 ++ L2) = dedupC ((L1.filter fun q ↦ Nat.ble 2 q.1 && Nat.blt q.1 n) ++
-      (L2.filter fun q ↦ Nat.ble 2 q.1 && Nat.blt q.1 n)) := by
-  rw [frameE, List.filter_append]
-
-theorem mem_frameE {n : ℕ} {L : List (ℕ × E)} {q : ℕ × E} (h : q ∈ frameE n L) :
-    q ∈ L ∧ 2 ≤ q.1 ∧ q.1 < n := by
-  have := mem_dedupC h
-  simp only [List.mem_filter, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at this
-  exact ⟨this.1, this.2⟩
-
-end Dedup
-
-/-! ## Functions by name -/
+/-! ## Functions by index -/
 
 section Lookup
 
-theorem indexOf?_spec {f : String} {i : ℕ} (h : coreProgram.indexOf? f = some i) :
-    ∃ hi : i < coreProgram.length, coreProgram[i].name = f := by
-  unfold Program.indexOf? at h
-  rw [List.findIdx?_eq_some_iff_getElem] at h
-  obtain ⟨hi, he, -⟩ := h
-  exact ⟨hi, by simpa using he⟩
+theorem coreProgram_length_succ : coreProgram.length + 1 = nFns := by rw [coreProgram_length]; rfl
 
-/-- Core function `j` is the first of its name. -/
-theorem indexOf?_getElem {j : ℕ} (h : j < coreProgram.length) :
-    coreProgram.indexOf? coreProgram[j].name = some j := by
-  unfold Program.indexOf?
-  rw [List.findIdx?_eq_some_iff_getElem]
-  refine ⟨h, by simp, fun i hij ↦ ?_⟩
-  simp only [beq_iff_eq]
-  intro he
-  have := (List.Nodup.getElem_inj_iff coreProgram_names_nodup (i := i) (j := j)
-    (hi := by simp; omega) (hj := by simp; omega)).mp (by simpa using he)
-  omega
+theorem idxOf_eq_some {f : FnId} {j : ℕ} (h : idxOf f = some j) : j = f ∧ 1 ≤ f ∧ f < nFns := by
+  unfold idxOf at h
+  split at h
+  · exact ⟨(Option.some.inj h).symm, ‹_›⟩
+  · cases h
 
-theorem find?_none {f : String} (h : coreProgram.indexOf? f = none) : coreProgram.find? f = none := by
-  unfold Program.indexOf? at h
+theorem idxOf_eq_none {f : FnId} (h : idxOf f = none) : f = 0 ∨ nFns ≤ f := by
+  unfold idxOf at h
+  split at h
+  · cases h
+  · omega
+
+theorem idxOf_of_lt {f : FnId} (h1 : 1 ≤ f) (h2 : f < nFns) : idxOf f = some f := by
+  simp only [idxOf, h1, h2, and_self, ↓reduceIte]
+
+theorem find?_none {f : FnId} (h : idxOf f = none) : coreProgram.find? f = none := by
   unfold Program.find?
-  rw [List.findIdx?_eq_none_iff] at h
   rw [List.find?_eq_none]
-  exact fun x hx ↦ by simpa using h x hx
+  intro g hg
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hg
+  rw [coreProgram_getElem_id hi]
+  have := coreProgram_length_succ
+  have := idxOf_eq_none h
+  simp only [beq_iff_eq]; omega
 
-/-- What the name of core function `i` gives: its compiled function `i + 1` and its frame size. -/
-theorem fn_of_idx {f : String} {j : ℕ} (h : idxOf f = some j) :
-    ∃ i, j = i + 1 ∧ ∃ hi : i < coreProgram.length, coreProgram[i].name = f ∧
+/-- What the index of core function `i` gives: its compiled function `i + 1` and its frame size. -/
+theorem fn_of_idx {f : FnId} {j : ℕ} (h : idxOf f = some j) :
+    ∃ i, j = i + 1 ∧ ∃ hi : i < coreProgram.length, coreProgram[i].id = f ∧
       coreProgram.find? f = some coreProgram[i] ∧ coreOf j = coreProgram[i] ∧ fs f = fsN j ∧
       1 ≤ j ∧ j < nFns := by
-  unfold idxOf at h
-  obtain ⟨i, hi, rfl⟩ := Option.map_eq_some_iff.mp h
-  obtain ⟨hlt, hn⟩ := indexOf?_spec hi
-  refine ⟨i, rfl, hlt, hn, by rw [← hn]; exact coreProgram_find_getElem hlt, ?_, ?_,
-    by omega, by have : coreProgram.length + 1 = nFns := (by rw [coreProgram_length]; rfl); omega⟩
-  · unfold coreOf; simp only [Nat.add_sub_cancel]; exact nth_eq hlt
-  · unfold fs fsN
-    rw [hi]
-    cases i with
-    | zero => rfl
-    | succ i => simp
+  obtain ⟨hjf, h1, h2⟩ := idxOf_eq_some h
+  rw [hjf] at h ⊢
+  have hlt : f - 1 < coreProgram.length := by have := coreProgram_length_succ; omega
+  have hf : f - 1 + 1 = f := by omega
+  refine ⟨f - 1, hf.symm, hlt, by rw [coreProgram_getElem_id hlt, hf], ?_, ?_, by unfold fs; rw [h], h1, h2⟩
+  · rw [← coreProgram_find_succ hlt, hf]
+  · unfold coreOf; exact nth_eq hlt
 
-theorem two_le_tailFs (f : String) : 2 ≤ tailFs f := by
+theorem tailKey_sub (f : FnId) : tailKey f - 2048 = f := by unfold tailKey; omega
+
+/-- No function's index is a tail key. -/
+theorem idxOf_tailKey (f : FnId) : idxOf (tailKey f) = none := by
+  have : nFns ≤ 2048 := by decide
+  have : 2048 ≤ tailKey f := by unfold tailKey; omega
+  unfold idxOf
+  split
+  · omega
+  · rfl
+
+/-- **A skipped call's phantom frame** is the words the back end's skipped call reserves. -/
+theorem fs_tailKey {f : FnId} {j : ℕ} (hj : idxOf f = some j) : fs (tailKey f) = tailN j := by
+  unfold fs
+  rw [idxOf_tailKey]
+  unfold tailFs
+  rw [tailKey_sub, hj]
+
+theorem two_le_mainFrame : 2 ≤ mainFrame := by decide
+
+theorem two_le_fsN (j : ℕ) : 2 ≤ fsN j := by
+  unfold fsN
+  cases Nat.beq j 1
+  · exact le_max_left _ _
+  · exact two_le_mainFrame
+
+theorem two_le_tailFs (f : FnId) : 2 ≤ tailFs f := by
   unfold tailFs tailN
   split <;> omega
 
-theorem two_le_fs (f : String) : 2 ≤ fs f := by
+theorem two_le_fs (f : FnId) : 2 ≤ fs f := by
   unfold fs
   split
-  · decide
-  · omega
+  · exact two_le_fsN _
   · exact two_le_tailFs f
 
-/-- Every function's name is shorter than a tail key, in bytes (the kernel reads a string's bytes
-fast, its characters slowly). -/
-theorem coreProgram_names_short : coreProgram.all (fun g ↦ Nat.blt g.name.utf8ByteSize 256) = true := by
+/-- Every function's skipped call reserves at most its frame, in one walk of the program and the frame sizes
+(`fsAt`, by index from `1`). -/
+theorem tails_le : (coreProgram.zip (Data.frameSizes.drop 1)).all
+    (fun p => Nat.ble (2 + p.1.params.length + 1) (max 2 p.2)) = true := by
   decide +kernel
 
-theorem tailKey_size (f : String) : (tailKey f).utf8ByteSize = 256 + f.utf8ByteSize := by
-  unfold tailKey
-  rw [String.utf8ByteSize_append,
-    show (String.ofList (List.replicate 256 '#')).utf8ByteSize = 256 by decide +kernel]
+theorem fsAt_le_fsN (j : ℕ) : max 2 (fsAt j) ≤ fsN j := by
+  unfold fsN
+  cases h : Nat.beq j 1
+  · exact le_rfl
+  · rw [Nat.eq_of_beq_eq_true h]
+    decide +kernel
 
-/-- No function is named a tail key. -/
-theorem indexOf_tailKey (f : String) : coreProgram.indexOf? (tailKey f) = none := by
-  unfold Program.indexOf?
-  rw [List.findIdx?_eq_none_iff]
-  intro g hg
-  have hs := List.all_eq_true.mp coreProgram_names_short g hg
-  rw [Nat.blt_eq] at hs
-  apply beq_false_of_ne
-  intro h
-  rw [h, tailKey_size] at hs
-  omega
+theorem tailN_le_fsN {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : tailN j ≤ fsN j := by
+  have hn : Data.frameSizes.length = nFns := frameSizes_length
+  have hc := coreProgram_length_succ
+  have hlt : j - 1 < coreProgram.length := by omega
+  have hz : j - 1 < (coreProgram.zip (Data.frameSizes.drop 1)).length := by
+    rw [List.length_zip, List.length_drop]; omega
+  have h := List.all_eq_true.mp tails_le _ (List.getElem_mem hz)
+  rw [List.getElem_zip, Nat.ble_eq, List.getElem_drop] at h
+  refine le_trans ?_ (fsAt_le_fsN j)
+  unfold tailN coreOf fsAt
+  rw [nth_eq hlt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
+  simpa only [show 1 + (j - 1) = j by omega] using h
 
-theorem tailKey_inj {a b : String} : tailKey a = tailKey b ↔ a = b := by
-  unfold tailKey; exact String.append_right_inj _
-
-theorem tailKey_pred (f : String) :
-    (fun g : Fn ↦ tailKey g.name == tailKey f) = (fun g ↦ g.name == f) := by
-  funext g
-  exact Bool.eq_iff_iff.mpr (by rw [beq_iff_eq, beq_iff_eq]; exact tailKey_inj)
-
-/-- **A skipped call's phantom frame** is the words the back end's skipped call of `f` reserves. -/
-theorem fs_tailKey {f : String} {i : ℕ} (hi : coreProgram.indexOf? f = some i) :
-    fs (tailKey f) = tailN (i + 1) := by
-  unfold fs tailFs
-  rw [indexOf_tailKey, tailKey_pred]
-  unfold Program.indexOf? at hi
-  rw [hi]
-
-/-- At the tail key of a name of no function, a phantom's frame is the header. -/
-theorem fs_tailKey_none {f : String} (hi : coreProgram.indexOf? f = none) : fs (tailKey f) = 2 := by
-  unfold fs tailFs
-  rw [indexOf_tailKey, tailKey_pred]
-  unfold Program.indexOf? at hi
-  rw [hi]
-
-/-- Every function's skipped call reserves at most its frame. -/
-theorem tailN_le_all :
-    (List.range coreProgram.length).all (fun i => decide (tailN (i + 1) ≤ fsN (i + 1))) = true := by
-  decide +kernel
-
-/-- A phantom's frame at a name: the header, or within some function's frame. -/
-theorem tailFs_le (f : String) : tailFs f = 2 ∨ ∃ i < coreProgram.length, tailFs f ≤ fsN (i + 1) := by
+/-- A phantom's frame: the header, or within its function's frame. -/
+theorem tailFs_le (f : FnId) : tailFs f = 2 ∨ ∃ j, idxOf (f - 2048) = some j ∧ tailFs f ≤ fsN j := by
   unfold tailFs
   split
-  · next i hi =>
-    have hlt : i < coreProgram.length := (List.findIdx?_eq_some_iff_getElem.mp hi).1
-    exact Or.inr ⟨i, hlt, of_decide_eq_true (List.all_eq_true.mp tailN_le_all i (List.mem_range.mpr hlt))⟩
+  · next j hj =>
+    obtain ⟨he, h1, h2⟩ := idxOf_eq_some hj
+    rw [← he] at h1 h2
+    exact Or.inr ⟨j, hj, tailN_le_fsN h1 h2⟩
   · exact Or.inl rfl
 
 /-- **A skipped call's phantom frame is within its function's frame.** -/
-theorem fs_tailKey_le (f : String) : fs (tailKey f) ≤ fs f := by
-  cases hi : coreProgram.indexOf? f with
-  | none => rw [fs_tailKey_none hi]; exact two_le_fs f
-  | some i =>
-    rw [fs_tailKey hi]
-    obtain ⟨hlt, -⟩ := indexOf?_spec hi
-    have h := List.all_eq_true.mp tailN_le_all i (List.mem_range.mpr hlt)
-    have hfs : fs f = fsN (i + 1) := by
-      unfold fs fsN
-      rw [hi]
-      cases i with
-      | zero => rfl
-      | succ i => simp
-    rw [hfs]
-    exact of_decide_eq_true h
+theorem fs_tailKey_le (f : FnId) : fs (tailKey f) ≤ fs f := by
+  rcases hj : idxOf f with _ | j
+  · have h2 : fs (tailKey f) = 2 := by
+      unfold fs tailFs
+      rw [idxOf_tailKey, tailKey_sub, hj]
+    rw [h2]
+    exact two_le_fs f
+  · rw [fs_tailKey hj]
+    obtain ⟨rfl, h1, h2⟩ := idxOf_eq_some hj
+    rw [show fs j = fsN j by unfold fs; rw [hj]]
+    exact tailN_le_fsN h1 h2
 
-theorem main_idx : idxOf "main" = some 1 := by decide +kernel
+/-- Every compiled frame is below `2^30`, by the kernel. -/
+theorem fsAt_lt (j : ℕ) : fsAt j < 2 ^ 30 := by
+  have hall : Data.frameSizes.all (fun x ↦ decide (x < 2 ^ 30)) = true := by decide +kernel
+  unfold fsAt
+  rw [List.getD_eq_getElem?_getD]
+  cases hj : Data.frameSizes[j]? with
+  | none => simp
+  | some x => simpa using of_decide_eq_true (List.all_eq_true.mp hall x (List.mem_of_getElem? hj))
 
-theorem fs_main : fs "main" = mainFrame := by decide +kernel
+theorem fsN_lt (j : ℕ) : fsN j < 2 ^ 30 := by
+  unfold fsN
+  cases Nat.beq j 1
+  · exact max_lt (by norm_num) (fsAt_lt j)
+  · show mainFrame < 2 ^ 30
+    unfold mainFrame; decide +kernel
 
-theorem find_main : coreProgram.find? "main" = some Data.core0 :=
-  Program.find?_of_indexOf? (j := 0) (by decide +kernel) rfl
+theorem fs_lt (f : FnId) : fs f < 2 ^ 30 := by
+  unfold fs
+  split
+  · exact fsN_lt _
+  · rcases tailFs_le f with h | ⟨j, -, h⟩
+    · rw [h]; norm_num
+    · exact lt_of_le_of_lt h (fsN_lt j)
+
+theorem main_idx : idxOf fn_idx% «main» = some 1 := by decide +kernel
+
+theorem fs_main : fs fn_idx% «main» = mainFrame := by decide +kernel
+
+theorem find_main : coreProgram.find? fn_idx% «main» = some Data.core0 := by
+  rw [show fn_idx% «main» = 0 + 1 from rfl, coreProgram_find_succ (by rw [coreProgram_length]; decide)]
+  rfl
 
 end Lookup
 
@@ -414,7 +335,7 @@ theorem evs_seq_mem {o k : Out} {e : Ev} (h : e ∈ (o.seq k).evs) : e ∈ o.evs
 theorem evs_pre_mem {o : Out} {es : List Ev} {e : Ev} (h : e ∈ (o.pre es).evs) : e ∈ es ∨ e ∈ o.evs := by
   rcases o with es' | ⟨es', vs⟩ | _ <;> simp_all [Out.pre, Out.evs]
 
-theorem pick_noAtom {x : V} {args rets : List V} : ∀ (gs : List String) (j : ℕ) {a : Atom},
+theorem pick_noAtom {x : V} {args rets : List V} : ∀ (gs : List FnId) (j : ℕ) {a : Atom},
     Ev.atom a ∉ (pick σ x args rets j gs).evs
   | [], _, a => by simp [pick, Out.evs]
   | g :: gs, j, a => by
@@ -480,14 +401,14 @@ end Atoms
 within its function's weight `ω op f`. -/
 
 mutual
-theorem weightV_le (ω : String → Val → ℕ) (ω' : String → ℕ) (h : ∀ f σ, ω f σ ≤ ω' f) :
+theorem weightV_le (ω : FnId → Val → ℕ) (ω' : FnId → ℕ) (h : ∀ f σ, ω f σ ≤ ω' f) :
     ∀ t : Tree, weightV ω t ≤ t.weight ω'
   | .node f σ _ kids => by
     rw [weightV, Tree.weight]
     exact Nat.add_le_add (h f σ) (weightVKids_le ω ω' h kids)
   | .phantom .. => by rw [weightV, Tree.weight]
 
-theorem weightVKids_le (ω : String → Val → ℕ) (ω' : String → ℕ) (h : ∀ f σ, ω f σ ≤ ω' f) :
+theorem weightVKids_le (ω : FnId → Val → ℕ) (ω' : FnId → ℕ) (h : ∀ f σ, ω f σ ≤ ω' f) :
     ∀ ks : List Tree, weightVKids ω ks ≤ Tree.weightKids ω' ks
   | [] => by rw [weightVKids, Tree.weightKids]
   | k :: ks => by
@@ -497,7 +418,7 @@ end
 
 section Valid
 
-variable {P : Core.Program} {rd : Reader} (ω : String → Val → ℕ) (ω' : String → ℕ)
+variable {P : Core.Program} {rd : Reader} (ω : FnId → Val → ℕ) (ω' : FnId → ℕ)
 
 mutual
 theorem weightV_le_valid
@@ -531,7 +452,7 @@ end Valid
 
 /-- **The counts within the weights** of a valid tree, each valid instance's path count within
 its function's weight. -/
-theorem cnt_le_weight_valid (ω : Opcode → String → ℕ)
+theorem cnt_le_weight_valid (ω : Opcode → FnId → ℕ)
     (h : ∀ op f σ bufs kids rd args rets, (Memory.Tree.node f σ bufs kids).Valid coreProgram rd args rets →
       pathCountN f σ op ≤ ω op f) :
     ∀ (rd : Reader) (t : Tree), t.Valid coreProgram rd [] [] → ∀ op, cnt t op ≤ t.weight (ω op) + jtSets op :=
@@ -571,8 +492,8 @@ end
 /-! ## The separately counted arms -/
 
 /-- The weights: the most a path runs, and for `main_loop2` its arms' counts `C`. -/
-noncomputable def ωArm (C : Opcode → ℕ) (op : Opcode) (f : String) : ℕ :=
-  pathMax f op + if f = name% «main_loop2» then C op else 0
+noncomputable def ωArm (C : Opcode → ℕ) (op : Opcode) (f : FnId) : ℕ :=
+  pathMax f op + if f = fn_idx% «main_loop2» then C op else 0
 
 private theorem listElementOrDefault_of_le {α : Type} :
     ∀ {l : List α} {n : ℕ} {d : α}, l.length ≤ n → listElementOrDefault l n d = d
@@ -594,15 +515,15 @@ theorem arms_only : ∀ j, j ≠ Data.armFn → listElementOrDefault Data.arms j
     · exact h1
   · exact listElementOrDefault_of_le (by omega)
 
-theorem coreOf_armFn_name : (coreOf Data.armFn).name = name% «main_loop2» := by decide +kernel
+theorem coreOf_armFn_id : (coreOf Data.armFn).id = fn_idx% «main_loop2» := by decide +kernel
 
 /-- **A valid instance's path count within its weight**, given `main_loop2`'s arms within
 `C` on its valid instances. -/
 theorem pathCountN_le_arm (C : Opcode → ℕ)
     (hC : ∀ op σ bufs kids rd args rets,
-      (Memory.Tree.node name% «main_loop2» σ bufs kids).Valid coreProgram rd args rets →
+      (Memory.Tree.node fn_idx% «main_loop2» σ bufs kids).Valid coreProgram rd args rets →
         costW (listElementOrDefault Data.arms Data.armFn []) σ (coreOf Data.armFn).body op ≤ C op)
-    (op : Opcode) (f : String) (σ : Val) (bufs : List ℕ) (kids : List Tree) (rd : Reader)
+    (op : Opcode) (f : FnId) (σ : Val) (bufs : List ℕ) (kids : List Tree) (rd : Reader)
     (args rets : List E) (hv : (Memory.Tree.node f σ bufs kids).Valid coreProgram rd args rets) :
     pathCountN f σ op ≤ ωArm C op f := by
   unfold ωArm pathCountN pathMax
@@ -612,7 +533,7 @@ theorem pathCountN_le_arm (C : Opcode → ℕ)
     by_cases h37 : j = Data.armFn
     · subst h37
       obtain ⟨i, hi1, hi, hn, -, hcore, -⟩ := fn_of_idx hj
-      have hf : f = name% «main_loop2» := by rw [← hn, ← hcore, coreOf_armFn_name]
+      have hf : f = fn_idx% «main_loop2» := by rw [← hn, ← hcore, coreOf_armFn_id]
       subst hf
       simp only [↓reduceIte]
       have := hC op σ bufs kids rd args rets hv
@@ -624,224 +545,16 @@ theorem pathCountN_le_arm (C : Opcode → ℕ)
 /-- **The counts within the weights `ωArm C`** on valid trees. -/
 theorem cnt_le_weight_arm (C : Opcode → ℕ)
     (hC : ∀ op σ bufs kids rd args rets,
-      (Memory.Tree.node name% «main_loop2» σ bufs kids).Valid coreProgram rd args rets →
+      (Memory.Tree.node fn_idx% «main_loop2» σ bufs kids).Valid coreProgram rd args rets →
         costW (listElementOrDefault Data.arms Data.armFn []) σ (coreOf Data.armFn).body op ≤ C op) :
     ∀ (rd : Reader) (t : Tree), t.Valid coreProgram rd [] [] → ∀ op,
       cnt t op ≤ t.weight (ωArm C op) + jtSets op :=
   cnt_le_weight_valid (ωArm C) fun op f σ bufs kids rd args rets hv ↦
     pathCountN_le_arm C hC op f σ bufs kids rd args rets hv
 
-/-! ## `main_loop2`'s arms, bounded
-
-`costW acs σ ss op` adds, along the path `σ` takes through `ss`, the count of each separately
-counted arm it passes. Whatever the path, it is at most `costMaxW acs op ss`: an `ite` its larger
-side, a `match` its table's largest arm and its larger arm's own (`costMaxArms`). On
-`main_loop2`'s body (`Data.armFn`) this is `xmssArmC op`, the values `guest-tables` computes
-(`Data.armMax`; by `decide +kernel`, every opcode in one walk), so `cnt_le_weight_arm` holds at
-`C := xmssArmC`. -/
-
-/-- A counted `match`'s largest arm at `op`, `0` if not counted. -/
-def keyMax (key : Option (List (List ℕ))) (op : Opcode) : ℕ :=
-  match key with
-  | some cs => (cs.map fun l => l.getD (opIdx op) 0).foldr max 0
-  | none => 0
-
-mutual
-/-- The separately counted arms a statement can pass, at most. -/
-def costMax1 (acs : List (ℕ × List (List ℕ))) (op : Opcode) : Stmt → ℕ
-  | .ite _ z n => max (costMaxW acs op z) (costMaxW acs op n)
-  | .match_ x arms => keyMax (Compiler.Complete.armRaw acs x.idx) op + costMaxArms acs op arms
-  | _ => 0
-
-/-- The separately counted arms a block can pass, at most. -/
-def costMaxW (acs : List (ℕ × List (List ℕ))) (op : Opcode) : List Stmt → ℕ
-  | [] => 0
-  | s :: ss => costMax1 acs op s + costMaxW acs op ss
-
-/-- The separately counted arms an arm of a `match` can pass, at most. -/
-def costMaxArms (acs : List (ℕ × List (List ℕ))) (op : Opcode) : List (List Stmt) → ℕ
-  | [] => 0
-  | a :: as => max (costMaxW acs op a) (costMaxArms acs op as)
-end
-
-theorem nth_getD_le_foldr (i : ℕ) : ∀ (cs : List (List ℕ)) (k : ℕ),
-    (listElementOrDefault cs k []).getD i 0 ≤ (cs.map fun l => l.getD i 0).foldr max 0
-  | [], _ => by simp [listElementOrDefault]
-  | c :: cs, 0 => by simp [listElementOrDefault]
-  | c :: cs, k + 1 => by
-    simp only [listElementOrDefault, List.map_cons, List.foldr_cons]
-    exact (nth_getD_le_foldr i cs k).trans (le_max_right _ _)
-
-section Le
-
-variable (acs : List (ℕ × List (List ℕ))) (σ : Val) (op : Opcode)
-
-mutual
-theorem cost1_le_max : ∀ s : Stmt, cost1 acs σ s op ≤ costMax1 acs op s
-  | .atom _ => Nat.zero_le _
-  | .ite c z n => by
-    rw [cost1, costMax1]
-    split
-    · exact (costW_le_max z).trans (le_max_left _ _)
-    · exact (costW_le_max n).trans (le_max_right _ _)
-  | .match_ x arms => by
-    rw [cost1, costMax1]
-    exact costArms_le_max x arms 0 (Compiler.Complete.armRaw acs x.idx)
-  | .call .. => Nat.zero_le _
-  | .callIf .. => Nat.zero_le _
-  | .dispatch .. => Nat.zero_le _
-  | .ret _ => Nat.zero_le _
-
-theorem costW_le_max : ∀ ss : List Stmt, costW acs σ ss op ≤ costMaxW acs op ss
-  | [] => by rw [costW, costMaxW]; exact Nat.zero_le _
-  | s :: ss => by
-    rw [costW, costMaxW, Pi.add_apply]
-    exact Nat.add_le_add (cost1_le_max s) (costW_le_max ss)
-
-theorem costArms_le_max (x : V) : ∀ (arms : List (List Stmt)) (k : ℕ) (key : Option (List (List ℕ))),
-    costArms acs σ x key k arms op ≤ keyMax key op + costMaxArms acs op arms
-  | [], _, _ => by rw [costArms]; exact Nat.zero_le _
-  | a :: as, k, key => by
-    rw [costArms, costMaxArms]
-    split
-    · rw [Pi.add_apply]
-      refine Nat.add_le_add ?_ ((costW_le_max a).trans (le_max_left _ _))
-      cases key with
-      | none => exact Nat.zero_le _
-      | some cs => exact nth_getD_le_foldr _ cs k
-    · exact (costArms_le_max x as (k + 1) key).trans
-        (Nat.add_le_add_left (le_max_right _ _) _)
-end
-
-end Le
-
-/-! ### Every opcode at once
-
-`costMaxW` at each opcode is one walk of the block; `costMaxCW` takes the six in one walk (`C6`),
-and agrees with it at each (`costMaxCW_at`). -/
-
-/-- A count per opcode, in `opIdx`'s order. -/
-structure C6 where
-  c0 : ℕ
-  c1 : ℕ
-  c2 : ℕ
-  c3 : ℕ
-  c4 : ℕ
-  c5 : ℕ
-  deriving DecidableEq
-
-/-- The count at an opcode. -/
-def C6.at (c : C6) : Opcode → ℕ
-  | .xor => c.c0
-  | .mulNative => c.c1
-  | .setConstant => c.c2
-  | .deref => c.c3
-  | .jump => c.c4
-  | .keccak => c.c5
-
-def C6.zero : C6 := ⟨0, 0, 0, 0, 0, 0⟩
-
-def C6.max (a b : C6) : C6 :=
-  ⟨Nat.max a.c0 b.c0, Nat.max a.c1 b.c1, Nat.max a.c2 b.c2, Nat.max a.c3 b.c3, Nat.max a.c4 b.c4,
-    Nat.max a.c5 b.c5⟩
-
-def C6.add (a b : C6) : C6 :=
-  ⟨a.c0 + b.c0, a.c1 + b.c1, a.c2 + b.c2, a.c3 + b.c3, a.c4 + b.c4, a.c5 + b.c5⟩
-
-/-- The counts of a list in `opIdx`'s order. -/
-def C6.ofList (l : List ℕ) : C6 := ⟨l.getD 0 0, l.getD 1 0, l.getD 2 0, l.getD 3 0, l.getD 4 0, l.getD 5 0⟩
-
-theorem C6.at_zero (op : Opcode) : C6.zero.at op = 0 := by cases op <;> rfl
-
-theorem C6.at_max (a b : C6) (op : Opcode) : (a.max b).at op = Max.max (a.at op) (b.at op) := by
-  cases op <;> rfl
-
-theorem C6.at_add (a b : C6) (op : Opcode) : (a.add b).at op = a.at op + b.at op := by
-  cases op <;> rfl
-
-theorem C6.at_ofList (l : List ℕ) (op : Opcode) : (C6.ofList l).at op = l.getD (opIdx op) 0 := by
-  cases op <;> rfl
-
-/-- `keyMax` at every opcode. -/
-def keyMaxC (key : Option (List (List ℕ))) : C6 :=
-  match key with
-  | some cs => cs.foldr (fun l acc ↦ (C6.ofList l).max acc) C6.zero
-  | none => C6.zero
-
-theorem keyMaxC_at (key : Option (List (List ℕ))) (op : Opcode) : (keyMaxC key).at op = keyMax key op := by
-  rcases key with _ | cs
-  · exact C6.at_zero op
-  · induction cs with
-    | nil => exact C6.at_zero op
-    | cons l cs ih =>
-      simp only [keyMaxC, keyMax, List.foldr_cons, List.map_cons] at ih ⊢
-      rw [C6.at_max, C6.at_ofList, ih]
-
-mutual
-/-- `costMax1` at every opcode. -/
-def costMaxC1 (acs : List (ℕ × List (List ℕ))) : Stmt → C6
-  | .ite _ z n => (costMaxCW acs z).max (costMaxCW acs n)
-  | .match_ x arms => (keyMaxC (Compiler.Complete.armRaw acs x.idx)).add (costMaxCArms acs arms)
-  | _ => C6.zero
-
-/-- `costMaxW` at every opcode. -/
-def costMaxCW (acs : List (ℕ × List (List ℕ))) : List Stmt → C6
-  | [] => C6.zero
-  | s :: ss => (costMaxC1 acs s).add (costMaxCW acs ss)
-
-/-- `costMaxArms` at every opcode. -/
-def costMaxCArms (acs : List (ℕ × List (List ℕ))) : List (List Stmt) → C6
-  | [] => C6.zero
-  | a :: as => (costMaxCW acs a).max (costMaxCArms acs as)
-end
-
-section At
-
-variable (acs : List (ℕ × List (List ℕ))) (op : Opcode)
-
-mutual
-theorem costMaxC1_at : ∀ s : Stmt, (costMaxC1 acs s).at op = costMax1 acs op s
-  | .atom _ => C6.at_zero op
-  | .ite _ z n => by rw [costMaxC1, costMax1, C6.at_max, costMaxCW_at z, costMaxCW_at n]
-  | .match_ x arms => by rw [costMaxC1, costMax1, C6.at_add, keyMaxC_at, costMaxCArms_at arms]
-  | .call .. => C6.at_zero op
-  | .callIf .. => C6.at_zero op
-  | .dispatch .. => C6.at_zero op
-  | .ret _ => C6.at_zero op
-
-theorem costMaxCW_at : ∀ ss : List Stmt, (costMaxCW acs ss).at op = costMaxW acs op ss
-  | [] => C6.at_zero op
-  | s :: ss => by rw [costMaxCW, costMaxW, C6.at_add, costMaxC1_at s, costMaxCW_at ss]
-
-theorem costMaxCArms_at : ∀ arms : List (List Stmt), (costMaxCArms acs arms).at op = costMaxArms acs op arms
-  | [] => C6.at_zero op
-  | a :: as => by rw [costMaxCArms, costMaxArms, C6.at_max, costMaxCW_at a, costMaxCArms_at as]
-end
-
-end At
-
 /-- **`main_loop2`'s separately counted arms, per opcode** (leanXMSS's check, inline in it): the sum
 of its counted `match`es' largest arms, as `guest-tables` computes them (`Data.armMax`). -/
 def xmssArmC (op : Opcode) : ℕ := Data.armMax.getD (opIdx op) 0
-
--- a kernel evaluation over the body of the function with counted arms (`Data.armFn`)
-set_option maxRecDepth 100000 in
-theorem costMaxCW_arm :
-    costMaxCW (listElementOrDefault Data.arms Data.armFn []) (coreOf Data.armFn).body =
-      C6.ofList Data.armMax := by
-  decide +kernel
-
-theorem costMaxW_xmss (op : Opcode) :
-    costMaxW (listElementOrDefault Data.arms Data.armFn []) op (coreOf Data.armFn).body = xmssArmC op := by
-  rw [← costMaxCW_at, costMaxCW_arm, C6.at_ofList]
-  rfl
-
-/-- **`cnt_le_weight_arm`'s `hC` at `xmssArmC`**: `main_loop2`'s arms within `xmssArmC`, on
-every valuation. -/
-theorem xmssArmC_spec : ∀ op σ bufs kids rd args rets,
-    (Memory.Tree.node name% «main_loop2» σ bufs kids).Valid coreProgram rd args rets →
-      costW (listElementOrDefault Data.arms Data.armFn []) σ (coreOf Data.armFn).body op ≤ xmssArmC op :=
-  fun op σ _ _ _ _ _ _ => (costW_le_max _ σ op _).trans (costMaxW_xmss op).le
 
 /-! ## The counts do not see the temporaries -/
 
@@ -881,7 +594,7 @@ theorem costArms_congr (acs : List (ℕ × List (List ℕ))) {σ σ' : Val} (x :
 end
 
 /-- A path's count does not see the temporaries' values. -/
-theorem pathCountN_retemp (hfr : coreProgram.Fresh) (ν : ℕ → String → Val → V → E) (fp : ℕ) (f : String)
+theorem pathCountN_retemp (hfr : coreProgram.Fresh) (ν : ℕ → FnId → Val → V → E) (fp : ℕ) (f : FnId)
     (σ : Val) (op : Opcode) :
     pathCountN f (retempVal coreProgram ν fp f σ) op = pathCountN f σ op := by
   unfold pathCountN
@@ -893,7 +606,7 @@ theorem pathCountN_retemp (hfr : coreProgram.Fresh) (ν : ℕ → String → Val
   · rfl
 
 mutual
-theorem weightV_retemp {fs₀ : String → ℕ} (hfr : coreProgram.Fresh) (ν : ℕ → String → Val → V → E)
+theorem weightV_retemp {fs₀ : FnId → ℕ} (hfr : coreProgram.Fresh) (ν : ℕ → FnId → Val → V → E)
     (op : Opcode) :
     ∀ (t : Tree) (pos : ℕ × ℕ), weightV (fun f σ ↦ pathCountN f σ op) (t.retemp coreProgram fs₀ ν pos) =
       weightV (fun f σ ↦ pathCountN f σ op) t
@@ -902,7 +615,7 @@ theorem weightV_retemp {fs₀ : String → ℕ} (hfr : coreProgram.Fresh) (ν : 
         (by rw [length_kidPos, List.length_map])]
   | .phantom .., pos => by rw [retemp_phantom]
 
-theorem weightVKids_retempKids {fs₀ : String → ℕ} (hfr : coreProgram.Fresh) (ν : ℕ → String → Val → V → E)
+theorem weightVKids_retempKids {fs₀ : FnId → ℕ} (hfr : coreProgram.Fresh) (ν : ℕ → FnId → Val → V → E)
     (op : Opcode) :
     ∀ (ks : List Tree) (ps : List (ℕ × ℕ)), ps.length = ks.length →
       weightVKids (fun f σ ↦ pathCountN f σ op) (Tree.retempKids coreProgram fs₀ ν ps ks) =
@@ -916,14 +629,14 @@ end
 
 /-- **The instruction counts do not see the temporaries' values**, whatever the frame sizes and the
 position the re-chosen tree is placed from. -/
-theorem cnt_retemp (hfr : coreProgram.Fresh) (fs₀ : String → ℕ) (ν : ℕ → String → Val → V → E)
+theorem cnt_retemp (hfr : coreProgram.Fresh) (fs₀ : FnId → ℕ) (ν : ℕ → FnId → Val → V → E)
     (t : Tree) (pos : ℕ × ℕ) : cnt (t.retemp coreProgram fs₀ ν pos) = cnt t := by
   funext op
   simp only [cnt, weightV_retemp hfr]
 
-/-- **The instruction counts do not see the temporaries' values** (`End.CntRetemp`). -/
+/-- **The instruction counts do not see the temporaries' values**, the tree placed from `0`. -/
 theorem cntRetemp (hfr : coreProgram.Fresh) :
-    ∀ (ν : ℕ → String → Val → V → E) (t : Tree),
+    ∀ (ν : ℕ → FnId → Val → V → E) (t : Tree),
       cnt (t.retemp coreProgram fs ν (0, t.block fs coreProgram.loop)) = cnt t :=
   fun ν t => cnt_retemp hfr fs ν t _
 

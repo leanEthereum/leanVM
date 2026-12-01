@@ -67,9 +67,9 @@ open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 
 /-- **Each child's claim lists' digests within `ccBM`, by trees of honest shape popping their slots' pushes**, at
 the deployed frame sizes. -/
-def ChildListPopsHyp : Prop :=
+def ChildListPopsHyp (cert : FnId → V → ℕ) : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w →
-    ChildListGoalsTBR B2C.fs B2C.cert 0 iv s w
+    ChildListGoalsTBR Deployed.fs cert 0 iv s w
       (fun rd c t => B1.Main.ccHonest (hKid s w c).ex (hMonoX s w c) t ∧
         t.pops coreProgram rd = Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
       (fun rd c t => B1.Main.ccHonest (hKid s w c).es (hMonoS s w c) t ∧
@@ -78,7 +78,7 @@ def ChildListPopsHyp : Prop :=
       (fun c => B1.Digest.ccBM Deployed.fs Count.wSB (hMonoS s w c) (hKid s w c).es)
 
 /-- **`ChildListPopsHyp` holds** (`childListGoalsTBR_honest`). -/
-theorem childListPopsHyp (cert : String → V → ℕ) : ChildListPopsHyp cert := fun _ _ _ _ hl =>
+theorem childListPopsHyp (cert : FnId → V → ℕ) : ChildListPopsHyp cert := fun _ _ _ _ hl =>
   B1.Main.childListGoalsTBR_honest cert hl Count.mainStatics.ls
 
 end

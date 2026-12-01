@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Write `LeanVM/Guest/Data/GTab.lean`: the tables of `Guest/Pow.lean`'s `gpowM`, the words of `g^d` (`gtabLo`) and
+`g^(1024·d)` (`gtabHi`) for `d < 1024`, in rows of 32. They are constants of the field, the same for every program;
+`Pow.tabs_ok` checks them in the kernel. Run from `lean_vm` (`scripts/regen-guest.sh` does):
+
+    python3 -I scripts/gtab [--check]
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import genfiles  # noqa: E402
+
+OUT = 'LeanVM/Guest/Data/GTab.lean'
+MASK = (1 << 64) - 1
+
+
+def mul(a, b):
+    """The product of `K = GF(2)[X]/(X^64 + X^4 + X^3 + X + 1)` on words."""
+    r = 0
+    while a:
+        if a & 1:
+            r ^= b
+        a >>= 1
+        b = ((b << 1) & MASK) ^ (27 if b >> 63 else 0)
+    return r
+
+
+def table(s):
+    """`s^0, s^1, ..., s^1023`, in rows of 32."""
+    out, x = [], 1
+    for _ in range(1024):
+        out.append(x)
+        x = mul(s, x)
+    return '[' + ',\n  '.join('[' + ', '.join(map(str, out[i:i + 32])) + ']' for i in range(0, 1024, 32)) + ']'
+
+
+def text():
+    g1024 = 1
+    for _ in range(1024):
+        g1024 = mul(2, g1024)
+    return (genfiles.header('gtab')('LeanVM.Guest.Data.GTab', 'The tables of powers of `g` of `Guest/Pow.lean`, the '
+                                    'same for every program.') +
+            'namespace LeanVM.Guest.Data\n\nset_option maxRecDepth 100000\n\n@[expose] public section\n\n'
+            '/-- `g^d`, `d < 1024`, as bits, in rows of 32. -/\n'
+            f'def gtabLo : List (List Nat) := {table(2)}\n\n'
+            '/-- `g^(1024·d)`, `d < 1024`, as bits, in rows of 32. -/\n'
+            f'def gtabHi : List (List Nat) := {table(g1024)}\n\n'
+            'end\nend LeanVM.Guest.Data\n')
+
+
+if __name__ == '__main__':
+    check = sys.argv[1:] == ['--check']
+    stale = genfiles.sync({OUT: text()}, [OUT] if Path(OUT).exists() else [], check)
+    genfiles.fail_if_stale(stale, check, '.')

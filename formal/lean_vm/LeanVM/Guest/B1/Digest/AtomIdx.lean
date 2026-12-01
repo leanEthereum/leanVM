@@ -222,7 +222,7 @@ theorem blockOkK_eq (k : ℕ) : s.blockOkK (atomIdx atoms) k = s.blockOk atoms k
 
 /-- `rateAt`, searching the index. -/
 noncomputable def rateAtK (T : Exec.Trie (List Atom)) (k c : ℕ) : Bool :=
-  rateOkK T (s.inV k c) (s.prevV k c) ((B2C.dropR s.msg (17 * k / 2)).getD c none)
+  rateOkK T (s.inV k c) (s.prevV k c) ((KernelList.dropR s.msg (17 * k / 2)).getD c none)
     (s.pad (17 * k / 2 + c)).1 (s.pad (17 * k / 2 + c)).2
 
 /-- `capAt`, searching the index. -/
@@ -260,10 +260,10 @@ theorem stLoadsOkK_eq (p : V) (vs : List V) (off : ℕ) :
   simp only [stLoadsOkK, stLoadsOk, any_isLoadAt]
 
 /-- Message cell `i`, read by `dropR`: cells read in order share their suffixes. -/
-noncomputable def msgAt (msg : List (Option V)) (i : ℕ) : Option V := (B2C.dropR msg i).headD none
+noncomputable def msgAt (msg : List (Option V)) (i : ℕ) : Option V := (KernelList.dropR msg i).headD none
 
 theorem msgAt_eq (msg : List (Option V)) (i : ℕ) : msgAt msg i = msg.getD i none := by
-  rw [msgAt, B2C.dropR_eq, List.getD_eq_getElem?_getD, List.headD_eq_head?_getD, List.head?_drop]
+  rw [msgAt, KernelList.dropR_eq, List.getD_eq_getElem?_getD, List.headD_eq_head?_getD, List.head?_drop]
 
 /-- `loadsOk`, searching the index. -/
 noncomputable def loadsOkK (T : Exec.Trie (List Atom)) (p : V) (msg : List (Option V)) : Bool :=

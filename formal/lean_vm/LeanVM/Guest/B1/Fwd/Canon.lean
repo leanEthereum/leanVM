@@ -22,8 +22,6 @@ import LeanVM.Core.StmtsAppend
 
 namespace LeanVM.Guest.B1.Fwd
 
-
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Core.Value.Keccak
 

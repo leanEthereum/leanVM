@@ -25,7 +25,7 @@ public import LeanVM.Guest.B1.Sig.Merkle
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -56,17 +56,15 @@ theorem spN_le (p : Nat) : spN p ≤ 3 := by unfold spN; split <;> omega
 
 /-! ## The digits and the starts -/
 
-/-- **The arm group `p`'s dispatch takes**: its selector's exponent. -/
-noncomputable def spArmAt (σ : Val) (p : Nat) : Nat := logG (σ (.n (spDg + p))) 64
-
-/-- **The digits group `p` walks**: its arm's own `spN p` digits. -/
-noncomputable def spDigitWord (σ : Val) (p : Nat) : Nat := spArmAt σ p % 4 ^ spN p
+/-- **The digit word group `p`'s dispatch takes**: its selector's exponent. -/
+noncomputable def spDigitWord (σ : Val) (p : Nat) : Nat :=
+  logG (σ (.n (spState p).2.2)) (4 ^ spN p)
 
 /-- **The digit of chain `i`.** -/
 noncomputable def spDigit (σ : Val) (i : Nat) : Nat := spDigitWord σ (i / 3) / 4 ^ (i % 3) % 4
 
 /-- **Chain `i`'s start**: the value its walk hints, in the arm its group's dispatch takes. -/
-noncomputable def spStart (σ : Val) (i : Nat) : V := spStartAt (spArmAt σ) i
+noncomputable def spStart (σ : Val) (i : Nat) : V := spStartAt (spDigitWord σ) i
 
 /-! ## The values -/
 

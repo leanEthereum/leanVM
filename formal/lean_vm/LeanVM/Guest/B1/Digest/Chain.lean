@@ -287,10 +287,10 @@ def nb : ℕ := s.blocks.length
 
 /-- Block `k`'s input and output values, read by `dropR`: a window's blocks cost a step each beyond
 the first. -/
-noncomputable def blk (k : ℕ) : List V × List V := (B2C.dropR s.blocks k).headD ([], [])
+noncomputable def blk (k : ℕ) : List V × List V := (KernelList.dropR s.blocks k).headD ([], [])
 
 theorem blk_eq (k : ℕ) : s.blk k = s.blocks.getD k ([], []) := by
-  rw [blk, B2C.dropR_eq, List.getD_eq_getElem?_getD, List.headD_eq_head?_getD, List.head?_drop]
+  rw [blk, KernelList.dropR_eq, List.getD_eq_getElem?_getD, List.headD_eq_head?_getD, List.head?_drop]
 
 /-- Input value `c` of block `k`. -/
 noncomputable def inV (k c : ℕ) : V := (s.blk k).1.getD c default
@@ -314,7 +314,7 @@ noncomputable def blockOk (atoms : List Atom) (k : ℕ) : Bool :=
 
 /-- Rate cell `c < 9` of block `k`, its message cell read past the block's first by `dropR`. -/
 noncomputable def rateAt (atoms : List Atom) (k c : ℕ) : Bool :=
-  rateOk atoms (s.inV k c) (s.prevV k c) ((B2C.dropR s.msg (17 * k / 2)).getD c none)
+  rateOk atoms (s.inV k c) (s.prevV k c) ((KernelList.dropR s.msg (17 * k / 2)).getD c none)
     (s.pad (17 * k / 2 + c)).1 (s.pad (17 * k / 2 + c)).2
 
 /-- Capacity cell `c ≥ 9` of block `k`. -/
@@ -468,7 +468,7 @@ theorem rate_of_check (h : s.check atoms = true) (hat : ∀ a ∈ atoms, a.Holds
   obtain ⟨hs, hb⟩ := check_parts h
   obtain ⟨-, hr, -⟩ := hb k hk
   have := rateOk_sound (hr c hc) hat
-  rw [prevV_val h hat hk c c.isLt, B2C.getD_dropR] at this
+  rw [prevV_val h hat hk c c.isLt, KernelList.getD_dropR] at this
   exact this
 
 theorem cap_of_check (h : s.check atoms = true) (hat : ∀ a ∈ atoms, a.Holds rd σ)

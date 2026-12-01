@@ -25,8 +25,6 @@ query is (its walk inline).
 -/
 namespace LeanVM.Guest.B1
 
-
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 
 @[expose] public section

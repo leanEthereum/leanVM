@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SpWotsPops
 
-  The witness-stream entries `sp_wots` (`lean_ethereum.py`) pops on its completing valuation: the digit groups' words (`"digits"`), then the starts of the chains each group's arm walks (`"chain_starts"`).
+  The witness-stream entries `sp_wots` (`lean_ethereum.py:4072-4102`) pops on its completing valuation: each digit group's word (`"digits"`), then the starts of the chains its arm walks (`"chain_starts"`).
 -/
 
 module
@@ -18,7 +18,7 @@ import LeanVM.Core.StmtsAppend
 # `sp_wots`'s pops
 
 * `stackHints`, `fallPops_stackHints`: a block of atoms pops what its witness hints write into frame cells, read off the block;
-* the body's pieces (`spP`, `SpWotsLinks`), checked by the kernel: the first hints the 22 digit words at `spDg + p` before its `match`; piece `p`'s `match` on group `p`'s word, of `64` arms, arm `k` hinting its chains' starts where the decoder reads them; the last piece hints nothing and returns;
+* the body's pieces (`spP`, `SpWotsLinks`), checked by the kernel: group `p`'s digit word hinted at `spSel p`, then its `match` on it, arm `k` hinting its chains' starts where the decoder reads them; the last piece hints nothing and returns;
 * `sp_wots_complete_cells_pops`, `sp_wots_complete_pops`: `sp_wots` completes on a valuation whose path pops `spWotsPops digest values`: the honest valuation of its reference function (`spWotsRef_honest`) carried to the body (`sp_wots_bwd`) holds each group's word and its arm's starts where those pieces hint them.
 -/
 
@@ -67,13 +67,9 @@ theorem fallPops_stackHints (σ : Val) : ∀ {ss : List Stmt} {hs : List (String
 
 /-! ## The body's pieces -/
 
-/-- The digit words' hints, before the dispatches: `"digits"` into `spDg + p`, group by group. -/
-private def spDigitHints : List (String × List V) :=
-  (List.range 22).map fun p => ("digits", [V.n (spDg + p)])
-
 /-- The starts arm `k` of group `p` hints, where the decoder reads them. -/
 private def spStartHints (p k : Nat) : List (String × List V) :=
-  (List.range (spN p)).map fun r => ("chain_starts", [V.n (spBase.getD p 0 + spOff p r k)])
+  (List.range (spN p)).map fun r => ("chain_starts", [V.n (spSel.getD p 0 + offAt (spTabOf p) r k)])
 
 /-- The starts an arm hints, the table's rows `rows` read past the arm: each row's head. -/
 private def startsAt (p : Nat) (rows : List (List Nat)) : List (String × List V) :=
@@ -131,33 +127,18 @@ private theorem sp_shapes :
 
 /-! ## The pops -/
 
-/-- The digit words' entries. -/
-def spDigitPops (d : Nat → Nat) : List Pop :=
-  (List.range 22).map fun q => ("digits", [ofK (addressOfIndex (spK d q))])
-
-/-- Group `q`'s chains' starts' entries. -/
-def spStartPops (vals : Nat → E) (q : Nat) : List Pop :=
-  (List.range (spN q)).map fun t => startPop (vals (3 * q + t))
-
-/-- Piece `q`'s entries: the digit words' in the first, then group `q`'s starts. -/
+/-- Group `q`'s entries: its digit word, then its chains' starts. -/
 def spGroupPops (d : Nat → Nat) (vals : Nat → E) (q : Nat) : List Pop :=
-  (if q = 0 then spDigitPops d else []) ++ spStartPops vals q
+  ("digits", [ofK (addressOfIndex (spK d q))]) :: (List.range (spN q)).map fun t => startPop (vals (3 * q + t))
 
-/-- The body's entries: the digit words', then each group's starts. -/
-def spPopsT (d : Nat → Nat) (vals : Nat → E) : List Pop :=
-  spDigitPops d ++ (List.range 22).flatMap (spStartPops vals)
+/-- The body's entries: its 22 groups'. -/
+def spPopsT (d : Nat → Nat) (vals : Nat → E) : List Pop := (List.range 22).flatMap (spGroupPops d vals)
 
-theorem spPopsT_eq (d : Nat → Nat) (vals : Nat → E) :
-    (List.range 22).flatMap (spGroupPops d vals) = spPopsT d vals := by
-  rw [spPopsT, show List.range 22 = 0 :: (List.range 21).map (· + 1) from rfl]
-  simp only [List.flatMap_cons, List.flatMap_map, spGroupPops, ↓reduceIte, Nat.add_one_ne_zero,
-    List.nil_append, List.append_assoc]
-
-/-- **Piece `p` pops its entries** on a valuation holding the digit words and its arm's starts
+/-- **Group `p`'s piece pops its entries** on a valuation holding its digit word and its arm's starts
 where it hints them. -/
 private theorem spGroup_pops {d : Nat → Nat} {vals : Nat → E} {σ : Val} {p : Nat} (hp : p < 22)
-    (hx : ∀ q < 22, σ (.n (spDg + q)) = ofK (addressOfIndex (spK d q)))
-    (hs : ∀ r < spN p, σ (.n (spBase.getD p 0 + spOff p r (spK d p))) = vals (3 * p + r)) :
+    (hx : σ (.n (spSel.getD p 0)) = ofK (addressOfIndex (spK d p)))
+    (hs : ∀ r < spN p, σ (.n (spSel.getD p 0 + offAt (spTabOf p) r (spK d p))) = vals (3 * p + r)) :
     FallPops rd σ (spP p) (spGroupPops d vals p) := by
   have h : spGroupShape p (spP p) = true := by
     have := sp_shapes
@@ -175,15 +156,10 @@ private theorem spGroup_pops {d : Nat → Nat} {vals : Nat → E} {σ : Val} {p 
       have := spK_lt d p
       omega
     rw [← List.dropLast_append_getLast? _ hl]
-    refine FallPops.congr_pops
-      ((fallPops_stackHints σ hpre).append (FallPops.match_ hk h64 (hx p hp) ha)) ?_
-    simp only [spGroupPops, spStartHints, spStartPops, List.map_map, Function.comp_def]
-    congr 1
-    · split_ifs
-      · simp only [spDigitHints, spDigitPops, List.map_map, Function.comp_def]
-        exact List.map_congr_left fun q hq => by simp [hx q (List.mem_range.mp hq)]
-      · rfl
-    · exact List.map_congr_left fun r hr => by simpa using hs r (List.mem_range.mp hr)
+    refine FallPops.congr_pops ((fallPops_stackHints σ hpre).append (FallPops.match_ hk h64 hx ha)) ?_
+    simp only [spGroupPops, spStartHints, List.map_cons, List.map_nil, List.map_map, hx,
+      List.singleton_append, Function.comp_def]
+    exact congrArg _ (List.map_congr_left fun r hr => by rw [hs r (List.mem_range.mp hr)])
   · cases h
 
 private theorem fallPops_range {σ : Val} (P : Nat → List Stmt) (f : Nat → List Pop) :
@@ -197,9 +173,9 @@ private theorem fallPops_range {σ : Val} (P : Nat → List Stmt) (f : Nat → L
 /-- **The body returns popping its groups' entries** on a valuation holding each group's digit word
 and its arm's starts where it hints them. -/
 private theorem sp_body_pops {d : Nat → Nat} {vals : Nat → E} {σ : Val}
-    (hx : ∀ p < 22, σ (.n (spDg + p)) = ofK (addressOfIndex (spK d p)))
+    (hx : ∀ p < 22, σ (.n (spSel.getD p 0)) = ofK (addressOfIndex (spK d p)))
     (hs : ∀ p < 22, ∀ r < spN p,
-      σ (.n (spBase.getD p 0 + spOff p r (spK d p))) = vals (3 * p + r)) :
+      σ (.n (spSel.getD p 0 + offAt (spTabOf p) r (spK d p))) = vals (3 * p + r)) :
     ∃ es vs, walk σ (Fn.«sp_wots».core).body = .ret es vs ∧ calls es = [] ∧
       evPops rd σ es = spPopsT d vals := by
   have h : spLastShape (spP 22) = true := ((Bool.and_eq_true _ _).mp sp_shapes).2
@@ -217,11 +193,9 @@ private theorem sp_body_pops {d : Nat → Nat} {vals : Nat → E} {σ : Val}
         List.flatten_append]
       simp
     obtain ⟨es, hw, hc, hp⟩ := retPops_of_fallPops (vs := vs)
-      ((fallPops_range spP _ 22 fun p hp => spGroup_pops (rd := rd) hp hx (hs p hp)).append
+      ((fallPops_range spP _ 22 fun p hp => spGroup_pops (rd := rd) hp (hx p hp) (hs p hp)).append
         (fallPops_stackHints σ (beq_iff_eq.mp h)))
-    exact ⟨es, vs, (congrArg (walk σ) hb).trans hw, hc, by
-      rw [← spPopsT_eq]
-      simpa using hp⟩
+    exact ⟨es, vs, (congrArg (walk σ) hb).trans hw, hc, by simpa [spPopsT] using hp⟩
   · cases h
 
 /-! ## Complete, popping -/
@@ -242,10 +216,9 @@ theorem sp_wots_complete_cells_pops {pp a0 a1 : E} {d : Nat → Nat} (hd : ∀ i
     fun q hq t ht => ?_⟩
   · exact (hpos _ (List.mem_flatMap.mpr ⟨q, List.mem_range.mpr hq, List.mem_cons_self ..⟩)).trans
       (hg q hq)
-  · have hk64 : spK d q < 64 := lt_of_lt_of_le (spK_lt d q) (by unfold spN; split <;> norm_num)
-    have ht3 : t < 3 := by unfold spN at ht; split at ht <;> omega
+  · have h3 : t < 3 := by unfold spN at ht; split at ht <;> omega
     rw [hpos _ (List.mem_flatMap.mpr ⟨q, List.mem_range.mpr hq, List.mem_cons_of_mem _
-      (List.mem_flatMap.mpr ⟨_, List.mem_range.mpr hk64, List.mem_map.mpr ⟨t,
+      (List.mem_flatMap.mpr ⟨_, List.mem_range.mpr (spK_lt d q), List.mem_map.mpr ⟨t,
         List.mem_range.mpr ht, rfl⟩⟩)⟩), ← hst _ (by unfold spN at ht; split at ht <;> omega),
       show (3 * q + t) / 3 = q by omega]
 

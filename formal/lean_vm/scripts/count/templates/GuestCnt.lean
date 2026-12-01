@@ -23,8 +23,8 @@ open LeanVM.Parameters LeanVM.Semantics Core Memory Core.Memory
 /-- `Deployed.xmssArmC` at function `j`, by `Opcode`'s index. -/
 def cntArmJ (j : ℕ) : Vec := if j = @XJ@ then @ARMS@ else []
 
-/-- Function `j`'s frame weights, if certified, are its `pathMax` and arms, `pl` its plumbing. -/
-noncomputable def cntOmOk (j : ℕ) (pl : B2C.Plumb) : Bool :=
+/-- Function `j`'s frame weights, if certified, are its `pathMax` and arms, `pm` its path maxima. -/
+noncomputable def cntOmOk (j : ℕ) (pm : List ℕ) : Bool :=
   match Data.cntT.find j with
   | some q => Vec.le q.2 (Vec.add pm (cntArmJ j)) && Vec.le (Vec.add pm (cntArmJ j)) q.2
   | none => true
@@ -40,17 +40,17 @@ theorem cnt_name_xmss {j : ℕ} (hj : j < coreProgram.length) :
   omega
 
 theorem cnt_idxOf {j : ℕ} (hj : j < coreProgram.length) :
-    B2C.idxOf coreProgram[j].id = some (j + 1) := by
+    Deployed.idxOf coreProgram[j].id = some (j + 1) := by
   rw [coreProgram_getElem_id hj]
-  exact B2C.idxOf_of_lt (by omega) (by have := B2C.coreProgram_length_succ; omega)
+  exact Deployed.idxOf_of_lt (by omega) (by have := Deployed.coreProgram_length_succ; omega)
 
 /-- **The family's frame weights are `Deployed.ωArm Deployed.xmssArmC`** where it certifies. -/
 theorem cntOm_eq {j : ℕ} (hj : j < coreProgram.length) (hc : Data.cntJ j ≠ .none) (op : Opcode) :
-    B2C.ωArm B2C.xmssArmC op coreProgram[j].id = (Data.cntOmJ j).getD (B2C.opIdx op) 0 := by
-  have hl : 1 + j < Data.plumbs.length := by rw [cnt_plumbs_length]; omega
-  have hp : (Data.plumbs.drop 1)[j]? = some (B2C.plumbOf (j + 1)) := by
-    rw [List.getElem?_drop, B2C.plumbOf, cnt_nth, Nat.add_comm 1 j,
-      List.getElem?_eq_getElem (by omega : j + 1 < Data.plumbs.length)]
+    Deployed.ωArm Deployed.xmssArmC op coreProgram[j].id = (Data.cntOmJ j).getD (Deployed.opIdx op) 0 := by
+  have hl : 1 + j < Deployed.Data.pmax.length := by rw [cnt_pmax_length]; omega
+  have hp : (Deployed.Data.pmax.drop 1)[j]? = some (Deployed.pmaxOf (j + 1)) := by
+    rw [List.getElem?_drop, Deployed.pmaxOf, List.getD_eq_getElem?_getD, Nat.add_comm 1 j,
+      List.getElem?_eq_getElem (by omega : j + 1 < Deployed.Data.pmax.length)]
     rfl
   have hw := walkOk_get cntOm_walk hp
   rw [Nat.zero_add] at hw
@@ -71,7 +71,7 @@ theorem cntOm_eq {j : ℕ} (hj : j < coreProgram.length) (hc : Data.cntJ j ≠ .
       simp [hn, cntArmJ, hx]
 
 /-- The certificates counting `op`'s instructions, by function. -/
-noncomputable def cntCert (op : Opcode) (g : FnId) : Cert := (Data.cntJ (coreIdx g)).proj (B2C.opIdx op)
+noncomputable def cntCert (op : Opcode) (g : FnId) : Cert := (Data.cntJ (coreIdx g)).proj (Deployed.opIdx op)
 
 /-- The certificates counting `op`'s instructions, by core index. -/
 noncomputable def cntCertJ (op : Opcode) (j : ℕ) : Cert := (Data.cntJ j).proj (Deployed.opIdx op)

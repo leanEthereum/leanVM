@@ -24,7 +24,7 @@ public import LeanVM.Guest.KernelList
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Value
-open LeanVM.Guest.B2C (allR)
+open LeanVM.Guest.KernelList (allR)
 
 @[expose] public section
 
@@ -185,7 +185,7 @@ theorem nbK_eq (hi : Nat) (v : V) : nbK hi v = nbB hi v := by
       simp [nbB, ht]
 
 theorem allR_nbK (hi : Nat) (vs : List V) : allR (nbK hi) vs = vs.all (nbB hi) := by
-  rw [B2C.allR_eq, show nbK hi = nbB hi from funext (nbK_eq hi)]
+  rw [KernelList.allR_eq, show nbK hi = nbB hi from funext (nbK_eq hi)]
 
 /-- `(Stmt.valsList ss).all (nbB hi)` by `Stmt`'s recursor, each statement's values tested in place:
 `numBelow_of_nb`. -/

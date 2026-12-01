@@ -129,7 +129,7 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
     (hag : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → (hm fs 0 iv s w).nc ≠ 0 →
       CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (B1.Main.hLmain fs 0 iv s w)
         [gen ^ (hm fs 0 iv s w).nc, (hm fs 0 iv s w).a394, (hm fs 0 iv s w).a400,
-          (hm fs 0 iv s w).a406, (hm fs 0 iv s w).a417, (hm fs 0 iv s w).et * LeanVM.Guest.word 133823759239872512 0]
+          (hm fs 0 iv s w).a406, (hm fs 0 iv s w).a417, (hm fs 0 iv s w).et * LeanVM.Core.word 133823759239872512 0]
         (B1.Returns []) (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) s w (Q iv s w)).withExact.Pa
         (mainBsH fs SB SK (childBv Bvf w) s w).Ba)
     (hseg : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ rd, MainSegs fs iv s w (Q iv s w) rd)
@@ -208,7 +208,7 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
     (hag : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → (hm fs 0 iv s w).nc ≠ 0 →
       CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (B1.Main.hLmain fs 0 iv s w)
         [gen ^ (hm fs 0 iv s w).nc, (hm fs 0 iv s w).a394, (hm fs 0 iv s w).a400,
-          (hm fs 0 iv s w).a406, (hm fs 0 iv s w).a417, (hm fs 0 iv s w).et * LeanVM.Guest.word 133823759239872512 0]
+          (hm fs 0 iv s w).a406, (hm fs 0 iv s w).a417, (hm fs 0 iv s w).et * LeanVM.Core.word 133823759239872512 0]
         (B1.Returns []) (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) s w (Q iv s w)).withExact.Pa
         (mainBsH fs SB SK (childBv Bvf w) s w).Ba)
     (hseg : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ rd, MainSegs fs iv s w (Q iv s w) rd)

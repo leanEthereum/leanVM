@@ -76,11 +76,11 @@ def sideW (F : List Atom) (P : ClaimVs) (o0 j : ℕ) : Atom → Bool
 
 /-- Claim `j`'s own atoms: from its hint, eleven for the first claim, thirteen for each other. -/
 noncomputable def ccOwn (A : List Atom) (p0 j : ℕ) : List Atom :=
-  (B2C.dropR A (ccPos p0 j)).take (ccPos p0 (j + 1) - ccPos p0 j)
+  (KernelList.dropR A (ccPos p0 j)).take (ccPos p0 (j + 1) - ccPos p0 j)
 
 theorem ccOwn_eq (A : List Atom) (p0 j : ℕ) :
     ccOwn A p0 j = (A.drop (ccPos p0 j)).take (ccPos p0 (j + 1) - ccPos p0 j) := by
-  rw [ccOwn, B2C.dropR_eq]
+  rw [ccOwn, KernelList.dropR_eq]
 
 /-- **Claim `j`'s record, evaluated on its own atoms `W`**: its slot hinted, its mark, its cells
 read, its side atoms. -/

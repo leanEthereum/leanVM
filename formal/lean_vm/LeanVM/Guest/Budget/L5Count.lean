@@ -77,7 +77,7 @@ theorem any_weight_le (op : Opcode) {n : ℕ} (hn : n / 136 < 2 ^ 64 - 1) {rd : 
   let W : Call → ℕ := fun c =>
     if c.f = (fn_idx% child_claim_list_any_loop0) then n / 136 * kcL17 op
     else if c.f = (fn_idx% child_claim_list_any_loop1) then n % 136 / 17 * kcL18 op else (kcCclT op).getD (n % 17) 0
-  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (B2C.ωArm B2C.xmssArmC op) (fun _ => W) h hv hb
+  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (Deployed.ωArm Deployed.xmssArmC op) (fun _ => W) h hv hb
     (by
       intro σ hQ c T hmem ht t' rets' hn' hv' hb' _
       obtain ⟨h4, h5, -, -, h33, h51⟩ := hQ
@@ -179,7 +179,7 @@ theorem mono_weight_le (op : Opcode) {n : ℕ} (hn : n / 136 < 2 ^ 64 - 1) {rd :
 walk `mono`). -/
 theorem ccl_weight_le (op : Opcode) {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {mono : Bool} {rd : Reader}
     {t : Tree} {args rets : List E} (h : ccHonest n mono t) (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) : t.weight (B2C.ωArm B2C.xmssArmC op) ≤ ccW op n mono := by
+    (hb : t.BufsOk coreProgram) : t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ ccW op n mono := by
   let W : Call → ℕ := fun c => if c.f = fn_idx% «list_split» then kcLs op else
     if mono then monoW op n else anyW op n
   obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (Deployed.ωArm Deployed.xmssArmC op) (fun _ => W) h hv hb
@@ -359,7 +359,7 @@ def vsCnt (op : Opcode) (μ _r : ℕ) : ℕ := (vsCountT op).getD (μ - 20) 0
 theorem vs_weight_le_deployed (op : Opcode) {μ r d : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ ≤ 30)
     (hd : d < 14) {rd : Reader} {t : Tree} {args rets : List E}
     (h : FlatShape coreProgram fn_idx% «verify_sub»
-      (B1.VerifySub.vsTs B2C.fs Count.vsWordsOs B1.VerifySub.vkBound μ r d) t)
+      (B1.VerifySub.vsTs Deployed.fs Count.vsWordsOs B1.VerifySub.vkBound μ r d) t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
     t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ vsCnt op μ r :=
   vs_weight_le_vsTs op hμ1 hμ2 hd (vbgMax_eq.trans_le (by decide)) (vkBound_eq.trans_le (by decide))

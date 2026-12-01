@@ -753,7 +753,7 @@ theorem vt_rel_completeF {H : VtHonest} (h : H.Ok) (hs : VtShape H) (B : VtBases
     rw [logG_gen_pow (e := H.μ) (by unfold VtHonest.μ; omega)]
     rfl
   · -- the allocations' pointers
-    rw [show (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map Prod.fst =
+    rw [show (vtPre.filterMap LeanVM.Core.Memory.Stmt.allocSz).map Prod.fst =
       vtAllocVars.map V.n from vt_allocs]
     apply List.ext_getElem (by simp [vtAllocVars_length, ownB_length])
     intro j h1 h2

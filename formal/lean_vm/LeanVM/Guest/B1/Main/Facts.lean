@@ -246,8 +246,8 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     rwa [this]
   · intro v hv
     obtain ⟨hcv, hlv⟩ := pbytes v hv
-    have := load_sound hlv fun a ha => atP a (B2C.mem_of_mem_dropR ha)
-    rwa [const_sound hcv fun a ha => atP a (B2C.mem_of_mem_dropR ha)] at this
+    have := load_sound hlv fun a ha => atP a (KernelList.mem_of_mem_dropR ha)
+    rwa [const_sound hcv fun a ha => atP a (KernelList.mem_of_mem_dropR ha)] at this
   · -- raw leanXMSS
     refine loop_soundC (f := fn_idx% «main_loop2») (ps := l2Args σ)
       (N := σ (.n (val% «main» "meta[2]"))) (B := fun x => C fn_idx% «main_loop2» (x :: l2Args σ) [] ∧
@@ -263,7 +263,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     obtain ⟨h1, h2⟩ := Sig.lxTagSlot_spec i hi hc
     have pt := ptags i hi
     simp only [hc, Bool.not_true, Bool.false_or] at pt
-    have e := const_sound pt fun a ha => atP a (B2C.mem_of_mem_dropR ha)
+    have e := const_sound pt fun a ha => atP a (KernelList.mem_of_mem_dropR ha)
     rw [word_eOfNat] at e
     show (l2Args σ).getD (4 + (Sig.lxTagSlot i - 1)) 0 = _
     rw [← e, l2Args, List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp)]

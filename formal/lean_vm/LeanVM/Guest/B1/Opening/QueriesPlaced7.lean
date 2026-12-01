@@ -22,8 +22,6 @@ start's `0`, the odd first query (its point, its window pointer, the query `D`, 
 
 namespace LeanVM.Guest.B1
 
-
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 

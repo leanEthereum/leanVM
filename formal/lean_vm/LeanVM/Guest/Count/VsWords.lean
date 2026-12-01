@@ -36,8 +36,8 @@ theorem st_ok : (B1.VerifySub.vsStaticS.all fun g => wOkB (wIdx g) g) = true := 
 theorem st_totalLe : ∀ g ∈ B1.VerifySub.vsStaticS, TotalLe coreProgram Deployed.fs g (fun _ => wSB g) :=
   fun g hg => wSB_totalLe (List.all_eq_true.mp st_ok g hg)
 
-/-- **`verify_sub`'s callees' words at `B2C.fs`.** -/
-noncomputable def vsWords : B1.VerifySub.VsWords B2C.fs where
+/-- **`verify_sub`'s callees' words at `Deployed.fs`.** -/
+noncomputable def vsWords : B1.VerifySub.VsWords Deployed.fs where
   Bg := wSB fn_idx% «g_power_of_word»
   hg := wSB_totalLe (j := wIdx fn_idx% «g_power_of_word») (by decide +kernel)
   Kst := wSB

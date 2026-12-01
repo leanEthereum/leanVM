@@ -22,10 +22,6 @@ values `A` computes.
 
 namespace LeanVM.Guest.B1
 
-
-
-open LeanVM.Core
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol.Verifier
 
