@@ -26,16 +26,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open Common (RandomPermutationOracles queryPermutation two_pow_mul_inv_pow inv_two_pow_le_of_le
   inv_two_pow_add_self)
 
-/-- The experiment's body on a choice `c` is `(c, ·)` mapped over the verdict. -/
-theorem bind_return_choice_eq (c : CompletenessChoice) :
-    (do
-      let accepted ← proveAndVerify c.program c.input
-        (Prover.prove queryPermutation c.program c.input c.execution c.ρ (2 ^ 35))
-      return (c, accepted) : OracleComp RandomPermutationOracles (CompletenessChoice × Bool)) =
-    (fun v ↦ (c, v)) <$> proveAndVerify c.program c.input
-      (Prover.prove queryPermutation c.program c.input c.execution c.ρ (2 ^ 35)) :=
-  bind_pure_comp _ _
-
 /-- The bound where `Q + 2^52 ≤ 2^a` and `Q + 2^82 ≤ 2^b`: at most
 `2^-(320 - a) + 2^-(508 - 2b)`. -/
 private theorem completenessBound_le_of {Q a b : ℕ} (ha : Q + 2 ^ 52 ≤ 2 ^ a)
@@ -142,10 +132,8 @@ theorem completeness_fixed (h : Completeness) {program : LeanIsaProgram} {input 
         (proveAndVerify program input
           (Prover.prove queryPermutation program input execution ρ (2 ^ 35))) := by
     unfold completenessExperiment runWithRandomPermutation
-    rw [pure_bind, StateT.run'_eq, StateT.run'_eq, Functor.map_map]
-    refine (congrArg (fun X ↦ (fun x ↦ x.1) <$> (simulateQ lazyRandomPermutationOracles X).run [])
-      (Rpm.bind_return_choice_eq ⟨program, input, execution, ρ⟩)).trans ?_
-    rw [simulateQ_map, StateT.run_map, Functor.map_map]
+    rw [pure_bind, bind_pure_comp, simulateQ_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map,
+      Functor.map_map, Functor.map_map]
   have h0 := h (pure ⟨program, input, execution, ρ⟩) 0 trivial
   rw [hexp, prEvent_map] at h0
   refine le_trans (le_of_eq ?_) (h0.trans Rpm.completenessBound_zero_le)

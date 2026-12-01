@@ -191,8 +191,7 @@ adversary and each of the at most `2^52` calls of the honest prover and the veri
 and Keccak-f[1600] (each may complete a proof of work whose `2^35` nonces all failed), and
 `(Q + 2^82)^2 · 2^-508` for building Keccak-256 and Keccak-f[1600] from one permutation, over the
 adversary's queries and the at most `2^82` permutation calls of the honest prover and the
-verifier. It is at
-most `2^-256` at `Q = 0` and below `1` for every `Q ≤ 2^252`. -/
+verifier. It is at most `2^-256` at `Q = 0` and below `1` for every `Q ≤ 2^252`. -/
 noncomputable def completenessBound (Q : ℕ) : ℝ≥0∞ :=
   (Q + 2 ^ 52 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 320 + (Q + 2 ^ 82 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 508
 

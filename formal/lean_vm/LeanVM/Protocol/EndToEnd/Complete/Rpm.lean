@@ -4,7 +4,6 @@ public import Statement.LeanVm
 public import LeanVM.Prover.EndChild
 public import LeanVM.Protocol.Rpm.Generic
 import Common.Linear
-import LeanVM.Protocol.EndToEnd.Complete.Fixed
 import LeanVM.Protocol.EndToEnd.Complete.Theorem
 import LeanVM.Protocol.LeanIsa.Complete
 
@@ -185,10 +184,8 @@ private theorem completenessExperiment_eq (B : CompletenessAdversary) :
     ← logged_run_forget B [] [], bind_map_left]
   refine bind_congr fun p ↦ ?_
   dsimp only
-  refine (congrArg (fun X ↦ (simulateQ lazyRandomPermutationOracles X).run' p.2.1)
-    (bind_return_choice_eq p.1)).trans ?_
-  rw [simulateQ_map, lazy_proveThenVerify, StateT.run'_eq, StateT.run'_eq, StateT.run_map,
-    Functor.map_map, Functor.map_map]
+  rw [bind_pure_comp, simulateQ_map, lazy_proveThenVerify, StateT.run'_eq, StateT.run'_eq,
+    StateT.run_map, Functor.map_map, Functor.map_map]
 
 /-- **The experiment over `π` is, in distribution, the adversary then `proveThenVerify`**: no
 proof is a rejection, as the empty proof's is (`noProof_evalDistEq`). -/

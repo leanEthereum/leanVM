@@ -92,7 +92,7 @@ section
 @[expose] public section
 
 /-!
-# The completeness end theorem
+# The executable prover is the specification
 
 `LeanVM.Prover.prove`, the statement's executable honest prover with the oracle calls, is the
 specification's honest prover at the execution's witness (`prove_eq_honestComp`, from

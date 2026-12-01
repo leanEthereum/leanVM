@@ -48,7 +48,7 @@ and whose `fuel` nonces all fail. A potential on the log (`powPot`) sums, over t
 `missK bits ^ untried` that the nonces not yet in the log all fail `passK` (a `bits`-bit proof of
 work with a challenge outside `K`), or `0` once one passed (`powTerm`); a nonce that fails the
 prover's search, of a narrower grind, outside `K` or not, fails `passK` too (`nonceOk_of_passK`).
-It is `1` on a log from which the prover's proof is rejected (`one_le_powPot_of_look`). A fresh
+It is at least `1` on a log from which the prover's proof is rejected (`one_le_powPot_of_look`). A fresh
 permutation query keeps a position's term a martingale (a nonce fails with probability exactly
 `missK bits`, `avg_missK_eq`), and a position new to the log starts with its first nonce, its
 term averaging to `missK bits ^ fuel` (`powPot_stepF`); hash queries change nothing. The
