@@ -108,7 +108,7 @@ The lead wrote the briefs, built and committed every piece and wrote this defenc
 
 **Evidence.** `lake build` of every `Rv64mcFaithful` module but P-B's in-progress ones: `Build completed successfully (5580 jobs)`, rc 0. Fuzz (new seeds, 40,000 each): `rust_alloc` 7101 (11,636 none, 28,364 some), `finish_grow` 7102, `grow_one` 7103, `do_reserve` 7104, `aborts` 7105 (3,000): no failure; logs `contract-fuzz/run_p1b2_*.log`. Raises (bisected, not `#count_heartbeats`: importing it made files run over 15 minutes): `FinishGrow.total` 2M to 3M (raise 4.5M), `DoReserve.total` 600k to 800k (1.2M), `GrowOne.total` 300k to 400k (600k). `FinishGrow` checks in 1:52 at 8.9 GB.
 
-**Not done.** `FinishGrow.lean` (784 lines) repeats a 25-line block eight times: a golf target. `toNat_neg` exists twice. `FinishGrow` imports the legacy `Proof.Runtime.FinishGrow` for three arithmetic lemmas.
+**Not done.** `FinishGrow.lean` (784 lines) repeats a 25-line block eight times: a golf target. `toNat_neg` exists three times. `FinishGrow` imports the legacy `Proof.Runtime.FinishGrow` for three arithmetic lemmas.
 
 ### P1-C1. `Bytecode::new`'s interface and model side (step 0, P-M)
 
@@ -198,7 +198,7 @@ Two reviews: tracks A and B (`runP1/review-AB-r1.md`, verdict clean, nine nits) 
 - R1-5 (`Fx`'s `hae` field undisclosed): **fixed** in P1-B2 above.
 - R1-6 (`toNat_neg` thrice; `holdsTH_of_forall_frame` in a pilot module): **deferred** to golf.
 - R1-7 (`HaltH` is `AbortsH` at need 0): **deferred** to golf (both names are used by proofs).
-- R1-8 (Python lines over 120): **rebutted**: the 120-character rule is for Lean (`taskP1.md`, Rules); the fuzzer is a test script.
+- R1-8 (Python lines over 120): **deferred** (see Round 2, R2-4).
 - R1-9 (posts not sealed): noted in P1-A.
 
 **Review C.**
@@ -208,8 +208,10 @@ Two reviews: tracks A and B (`runP1/review-AB-r1.md`, verdict clean, nine nits) 
 - R1-4 (fuzz totals): **fixed** in P1-C0.
 - R1-5 (`MemcpyH` beside `MemcpyGH`): **fixed**, `memcpyH_of_G`, `a36135c70`.
 - R1-6 (`needM` with two meanings): **fixed**, `a36135c70`.
-- R1-7 (Python line lengths): **rebutted**, as AB R1-8.
+- R1-7 (Python line lengths): **deferred**, as AB R1-8.
 - R1-8 (the `ContractTH`/`HeapStop` form not derived): **fixed**, `newContractTH_of_exact`, `newContractTH_image`, `a36135c70`.
 - R1-9 (the measurements uncommitted): **fixed**, `53d7aad4c`.
 
-No round 2 was run: round 1 of A and B was clean, and track C's one important finding was about the defence, not the Lean.
+## Round 2
+
+`runP1/review-r2.md`: verdict clean, seven nits. Every round-1 disposition marked fixed was confirmed (`memcpyH_of_G` sound with a minimal premise; `envT`'s tables matched against `out/genF.elf`; `newContractTH_of_exact` correct). Close-out, in this text and `pilot-costs.md`: R2-1 (the class estimate's loop count recalibrated to `Bytecode::new`'s ratio; the projection is now 400 to 700 agent-hours; throughput given as the measured 19 to 24 lines a minute; the composition's share 8%, not 13%; the fix-round figure marked a guess), R2-3, R2-5 (38 to 46 s; `emptyT`'s 173k is P0's figure, not re-measured), R2-6 (the caveat on the three callee hypotheses added; the map's references to `scratchpad/runP1/` files are working material outside the repository). R2-4: `taskP1.md`'s line-length rule is not limited to Lean, so the rebuttal of AB R1-8 and C R1-7 was wrong in its reason; the Python stays as it is because the pilot's committed fuzz scripts already exceed the limit and the scripts are a test harness (deferred). R2-7: the open items are under "Not done" and in the report.

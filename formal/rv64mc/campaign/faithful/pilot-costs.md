@@ -87,7 +87,7 @@ As above: agent wall time is the harness's duration of each agent run; lines are
 | composition and image theorem (C-Z) | | | `Block`, `Total` | 59 + 140 | 11 min | 7k | 3.3 s |
 | the pilot's sort passes, reused | R9 | 104 | | about 2,090 | (pilot: about 60 min) | `copy_ok` 235k | 12 s |
 
-**Totals for `Bytecode::new`:** about 14,570 lines (12,480 new in P1, 2,090 reused from the pilot) for 951 instructions: **15.3 lines an instruction**, against the previous campaign's 24.5 (`Rv64mc/Proof`: 511,678 lines for 20,888 instructions) and the pilot's composed 3.9. Agent time: 485 measured minutes in P1, plus P-B's forks (est. 60 to 180) and the pilot's 60 minutes on the reused sort: **about 10 to 12 agent-hours, 38 to 45 s an instruction** (the pilot's uniform rate was 26). Throughput: about 23 lines an agent-minute (the pilot's 27).
+**Totals for `Bytecode::new`:** about 14,570 lines (12,480 new in P1, 2,090 reused from the pilot) for 951 instructions: **15.3 lines an instruction**, against the previous campaign's 24.5 (`Rv64mc/Proof`: 511,678 lines for 20,888 instructions) and the pilot's composed 3.9. Agent time: 485 measured minutes in P1, plus P-B's forks (est. 60 to 180) and the pilot's 60 minutes on the reused sort: **about 10 to 12 agent-hours, 38 to 46 s an instruction** (the pilot's uniform rate was 26). Throughput: 19 to 24 lines an agent-minute, depending on the forks' estimate (the pilot's 27). Agent times are the harness's durations (P-A's 137 minutes; the lead's own log rounds it to 131).
 
 ### Per region class (from the packages' measurements)
 
@@ -114,16 +114,16 @@ R1-3's critique, point by point:
 
 - **The previous campaign's rate.** `Bytecode::new` end to end came to 15.3 lines an instruction, 0.62 times the previous campaign's 24.5, with functional posts and exact stops included. The pilot's 3.9 was an artifact of safety-only parts.
 - **Functional posts.** Measured here, not guessed: every region states its Model value. Straight code with computed values cost 2 to 5 lines an instruction; the expensive classes are allocator sites and functional loops, as above.
-- **A function over 900 instructions composed from its parts.** Done: the cut invariants (`Cut.lean`, 668 lines) and the composition (`Whole`, `Block`, `Total`, about 540 lines) cost about 13% of the function.
-- **Review rounds and exact stops.** Exact stops are in the figures. Review: about 10 minutes a round for the reviewer and 5% of agent time with its fixes in this batch; earlier waves' fix rounds suggest 10 to 25% when a review finds a wrong contract (estimate from `REVIEW.md`'s record).
+- **A function over 900 instructions composed from its parts.** Done: the cut invariants (`Cut.lean`, 668 lines) and the composition (`Whole`, `Block`, `Total`, about 540 lines) cost about 8% of the function's lines.
+- **Review rounds and exact stops.** Exact stops are in the figures. Review: about 10 minutes a round for the reviewer and 5% of agent time with its fixes in this batch. When a review finds a wrong contract, as in earlier waves, a fix round costs more: 10 to 25% is a guess, not a measurement (`REVIEW.md` records the defects, not their cost).
 - **`backT` and the allowance re-derivation.** `backT` is resolved (Track B1). The `verify_execution` allowance re-derivation (`heap-framework.md` 4.2) is not measured here and is not in the figures below.
 
 **Bytecode::new is denser than the image.** It has 2.3% allocator sites (22 of 951) against the image's 1.3% (598 of 44,997), and 2.6% back-edges (25) against 1.3% (587). So the uniform rate overstates the image; the class rates give a lower figure.
 
-| method | lines | agent-hours (at 23 lines a minute) |
+| method | lines | agent-hours (at 21 lines a minute, the middle of the measured 19 to 24) |
 | --- | --- | --- |
-| uniform, `Bytecode::new`'s 15.3 lines and 40 s an instruction | 690,000 | 500 |
-| by class: straight code 44,997 × 3.5; 598 allocator sites × 150; about 180 natural loops × 300; per-function interface and model 2.7 an instruction | 157,000 + 90,000 + 54,000 + 121,000 = about 420,000 | 305 |
-| previous campaign's rate, for comparison | 1,100,000 | 800 |
+| uniform, `Bytecode::new`'s 15.3 lines an instruction | 690,000 | 550 |
+| by class: straight code 44,997 × 3.5; 598 allocator sites × 150; about 350 natural loops × 300 (587 back-edges at `Bytecode::new`'s 15 loops in 25 back-edges; `verify_stacked_opening`'s ratio, 9 in 29, would give 180 and makes the method predict 21% under `Bytecode::new`'s own lines); per-function interface and model 2.7 an instruction | 157,000 + 90,000 + 105,000 + 121,000 = about 470,000 | 375 |
+| previous campaign's rate, for comparison | 1,100,000 | 870 |
 
-**Projection: 350 to 650 agent-hours** for phase P's proofs (the class estimate plus 10 to 25% for fix rounds at the low end, the uniform rate plus fix rounds at the high end), inside the review's 300 to 700 and two to three times the pilot's 150 to 250. With four to six agents in parallel and at most three heavy builds at once, 70 to 160 hours of wall time. Unmeasured and outside this range: the `verify_execution` allowance re-derivation, and long field-arithmetic kernels (`ring_switch`'s 17 chunks) whose functional values may cost more than the straight code measured here.
+**Projection: 400 to 700 agent-hours** for phase P's proofs (the class estimate plus 5 to 25% for review and fix rounds at the low end, the uniform rate plus the same at the high end), at the top of the review's 300 to 700 and about three times the pilot's 150 to 250. It rests on one measured function of 951 instructions. With four to six agents in parallel and at most three heavy builds at once, 70 to 175 hours of wall time. The figures prove `Bytecode::new` from three callee hypotheses (`MemcpyGH`, `MemsetH`, `KeccakH`), each fuzzed, whose proofs belong to the waves' count. Unmeasured and outside this range: the `verify_execution` allowance re-derivation, and long field-arithmetic kernels (`ring_switch`'s 17 chunks) whose functional values may cost more than the straight code measured here.
