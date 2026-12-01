@@ -187,7 +187,6 @@ part_core_mode() {
 }
 
 part_count_callees() {
-  # Before the back end's tables: `guest-tables` imports the callees' check.
   step "memory: every function's callees (scripts/count/gen.py callees)"
   in_place count/gen.py python3 -I scripts/count/gen.py . callees
 }
@@ -319,8 +318,8 @@ after_core_mode_pows=(core_ir)
 after_core_mode_heaploc=(core_mode_fnreg core_mode_anylink core_mode_sigc)
 after_core_mode=(core_valnames core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows)
 after_count_callees=(vt) after_memory=(exes2 count_callees core_valnames)
-after_res=(core_mode_fnreg) after_deployed=(memory)
-after_whir_data=(deployed) after_whir_mat_plan=(whir_data) after_whir_queries=(whir_mat_plan)
+after_res=(core_mode_fnreg) after_deployed=(core_ir)
+after_whir_data=(core_ir) after_whir_mat_plan=(whir_data) after_whir_queries=(whir_mat_plan)
 after_count_gen=(whir_queries memory deployed) after_count_vsos=(count_gen) after_count_loops=(count_vsos)
 after_tables=(count_vsos core_gtab)
 # `Sites/Inventory.lean`, which the decoder builds, imports the fast path: the tables and the matrices' plan.
