@@ -53,8 +53,8 @@ def fwR (d : Dict) (L : MemoryImage κ) (fo : Option K) (c : ℕ) : E :=
   match fo with
   | some fp =>
     if c = 0 then 0
-    else if c < 2 ^ 15 then wordR d L (fp * addressOfIndex c)
-    else wordR d L (fp * addressOfIndex (c % 2 ^ 11)) * ofK (addressOfIndex (c / 2 ^ 11 - 16))
+    else if c < 32768 then wordR d L (fp * addressOfIndex c)
+    else wordR d L (fp * addressOfIndex (c % 2048)) * ofK (addressOfIndex (c / 2048 - 16))
   | none => 0
 
 theorem fwR_some (d : Dict) (L : MemoryImage κ) (fp : K) (c : ℕ) :
