@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.CoreMode.Fam.RefAll
 public import LeanVM.Guest.CoreMode.Fam.CarryDefs
 public import LeanVM.Guest.CoreMode.Fam.ResT
+public import LeanVM.Guest.ExecHeapCheck.Check
 public import LeanVM.Guest.CoreMode.Gen.CarryOk
 public import LeanVM.Guest.B1.Bits.Log2
 public import LeanVM.Guest.B1.Bits.Tables
@@ -264,63 +265,6 @@ end
 
 /-! ## The heap witness pointers -/
 
-mutual
-/-- **Every atom of a block passes `p`** when `blockAll p` accepts it. -/
-theorem blockAll_atoms (p : Atom → Bool) : ∀ (ss : List Stmt), Res.blockAll p ss = true →
-    ∀ a ∈ Compiler.atomsOfL ss, p a = true
-  | [], _, a, ha => by simp [Compiler.atomsOfL] at ha
-  | .atom b :: ss, h, a, ha => by
-    have h' : (p b && Res.blockAll p ss) = true := h
-    rw [Bool.and_eq_true] at h'
-    simp only [Compiler.atomsOfL, Compiler.atomsOfS, List.mem_append, List.mem_singleton] at ha
-    rcases ha with rfl | ha
-    · exact h'.1
-    · exact blockAll_atoms p ss h'.2 a ha
-  | .ite _ z n :: ss, h, a, ha => by
-    have h' : ((Res.blockAll p z && Res.blockAll p n) && Res.blockAll p ss) = true := h
-    simp only [Bool.and_eq_true] at h'
-    simp only [Compiler.atomsOfL, Compiler.atomsOfS, List.mem_append] at ha
-    rcases ha with (ha | ha) | ha
-    · exact blockAll_atoms p z h'.1.1 a ha
-    · exact blockAll_atoms p n h'.1.2 a ha
-    · exact blockAll_atoms p ss h'.2 a ha
-  | .match_ _ arms :: ss, h, a, ha => by
-    have h' : (Res.armsAll p arms && Res.blockAll p ss) = true := h
-    rw [Bool.and_eq_true] at h'
-    simp only [Compiler.atomsOfL, Compiler.atomsOfS, List.mem_append] at ha
-    rcases ha with ha | ha
-    · exact armsAll_atoms p arms h'.1 a ha
-    · exact blockAll_atoms p ss h'.2 a ha
-  | .call .. :: ss, h, a, ha => by
-    have h' : (true && Res.blockAll p ss) = true := h
-    simp only [Compiler.atomsOfL, Compiler.atomsOfS, List.nil_append] at ha
-    exact blockAll_atoms p ss (by simpa using h') a ha
-  | .callIf .. :: ss, h, a, ha => by
-    have h' : (true && Res.blockAll p ss) = true := h
-    simp only [Compiler.atomsOfL, Compiler.atomsOfS, List.nil_append] at ha
-    exact blockAll_atoms p ss (by simpa using h') a ha
-  | .dispatch .. :: ss, h, a, ha => by
-    have h' : (true && Res.blockAll p ss) = true := h
-    simp only [Compiler.atomsOfL, Compiler.atomsOfS, List.nil_append] at ha
-    exact blockAll_atoms p ss (by simpa using h') a ha
-  | .ret _ :: ss, h, a, ha => by
-    have h' : (true && Res.blockAll p ss) = true := h
-    simp only [Compiler.atomsOfL, Compiler.atomsOfS, List.nil_append] at ha
-    exact blockAll_atoms p ss (by simpa using h') a ha
-
-/-- **Every atom of arms passes `p`** when `armsAll p` accepts them. -/
-theorem armsAll_atoms (p : Atom → Bool) : ∀ (arms : List (List Stmt)), Res.armsAll p arms = true →
-    ∀ a ∈ Compiler.atomsOfA arms, p a = true
-  | [], _, a, ha => by simp [Compiler.atomsOfA] at ha
-  | b :: as, h, a, ha => by
-    have h' : (Res.blockAll p b && Res.armsAll p as) = true := h
-    rw [Bool.and_eq_true] at h'
-    simp only [Compiler.atomsOfA, List.mem_append] at ha
-    rcases ha with ha | ha
-    · exact blockAll_atoms p b h'.1 a ha
-    · exact armsAll_atoms p as h'.2 a ha
-end
-
 /-- **A heap witness pointer its spine does not pin** writes from offset `0`, at least one word, and
 is in `K` by the carried values (`Res.witAtomC`), at an honest instance. -/
 theorem witPtr_unpinned {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
@@ -335,7 +279,7 @@ theorem witPtr_unpinned {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts
   rw [hev] at hatom
   have hG := carry_all fn (List.mem_of_find?_eq_some hfn)
   simp only [carryG, Bool.and_eq_true] at hG
-  have hA := blockAll_atoms _ fn.body hG.2 _
+  have hA := Res.blockAll_atoms _ fn.body hG.2 _
     (Compiler.Complete.walk_atomsK (σ := σ) fn.body (by rw [hw]; exact hatom))
   simp only [Res.witAtomC, hpk, Bool.false_or, Bool.and_eq_true, beq_iff_eq, Nat.blt_eq] at hA
   obtain ⟨⟨hk, rfl⟩, hlen⟩ := hA

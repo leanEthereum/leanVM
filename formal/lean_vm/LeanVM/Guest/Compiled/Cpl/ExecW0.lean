@@ -12,7 +12,6 @@ module
 public import LeanVM.Guest.Compiled.Cpl.RunW0
 public import LeanVM.Guest.ExecBackend
 public import LeanVM.Guest.ExecExt
-public import LeanVM.Guest.ExecExtCheck
 public import LeanVM.Guest.ExecHeapCheck
 public import LeanVM.Guest.EndExecADyn
 public import LeanVM.Guest.CoreMode.Fam.Nodes

@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Compiler.Complete.ExecExt
-public import LeanVM.Guest.ExecExtCheck
+public import LeanVM.Guest.ExecHeapCheck
 public import LeanVM.Guest.Exact.Every
 public import LeanVM.Guest.ProverGuest
 
@@ -26,7 +26,7 @@ streams `guestStreams`. The pieces:
 * `streamsOf_group`: pops with the pushes' entries stream by stream are the grouped pushes
   (`Prover.group`, `StreamsOf`); `ProverGuest.honestPushes_eq` makes the statement's pushes the
   proofs'.
-* `noHeapLog2_core` (`ExecExtCheck.lean`): no atom of the guest's core IR is a `log2Ceil` over heap
+* `noHeapLog2_core` (`ExecHeapCheck.lean`): no atom of the guest's core IR is a `log2Ceil` over heap
   bits (a kernel check), so none is on a path (`events_noHeapLog2`).
 -/
 
