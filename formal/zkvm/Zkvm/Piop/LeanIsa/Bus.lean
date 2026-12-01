@@ -16,7 +16,7 @@ public import Pcs.Statement.Scheme
 
 leanISA's constraint system has six channels, three pairs, and balances each pair as a multiset
 of messages (`BalancedPair`). The M3 model has one bus of sixteen-slot tuples, the separator first,
-pushes against pulls (`M3Instance.Balanced`). This module relates the two on any witness of the
+pushes against pulls (`M3.Generic.Instance.Balanced`). This module relates the two on any witness of the
 ensemble.
 
 * `interaction_channel`: every interaction of a witness is on one of the six channels, with that
@@ -519,7 +519,7 @@ theorem boundaryTuples_push :
         tupleOf (addressOfIndex 1) (#[addressOfIndex x, 1] ++ (memLimbs s q x).toArray)) ++
       ((List.finRange (2 ^ prog.logSize)).map fun i : Fin (2 ^ prog.logSize) ↦
         tupleOf (addressOfIndex 2) (#[addressOfIndex i, 1] ++ (entryList i).toArray)) := by
-  simp only [M3Instance.boundaryTuples, boundary, List.filter_cons, List.filter_nil,
+  simp only [M3.Generic.Instance.boundaryTuples, boundary, List.filter_cons, List.filter_nil,
     reduceCtorEq, decide_true, decide_false, ite_true, Bool.false_eq_true, ite_false,
     List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
   refine congrArg₂ (fun a b : List (Vector K 16) ↦ a ++ b) ?_
@@ -529,7 +529,7 @@ theorem boundaryTuples_push :
     rfl
   · refine List.map_congr_left fun x _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ q
         x).trans ?_
-    simp [M3Instance.coordCell, idxColumn, powersTable, Vector.get_ofFn]
+    simp [M3.Generic.Instance.coordCell, idxColumn, powersTable, Vector.get_ofFn]
     rw [show channelSep MemPush.toRaw = g by decide +kernel]
     rfl
   · refine List.map_congr_left fun i _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ q
@@ -554,7 +554,7 @@ theorem boundaryTuples_pull :
       ((List.finRange (2 ^ prog.logSize)).map fun i : Fin (2 ^ prog.logSize) ↦
         tupleOf (addressOfIndex 2) (#[addressOfIndex i, cell prog s q bfcntCol i] ++ (entryList
             i).toArray)) := by
-  simp only [M3Instance.boundaryTuples, boundary, List.filter_cons, List.filter_nil,
+  simp only [M3.Generic.Instance.boundaryTuples, boundary, List.filter_cons, List.filter_nil,
     reduceCtorEq, decide_true, decide_false, ite_true, Bool.false_eq_true, ite_false,
     List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
   refine congrArg₂ (fun a b : List (Vector K 16) ↦ a ++ b) ?_
@@ -564,7 +564,7 @@ theorem boundaryTuples_pull :
     rfl
   · refine List.map_congr_left fun x _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ q
         x).trans ?_
-    simp [M3Instance.coordCell, idxColumn, powersTable, Vector.get_ofFn]
+    simp [M3.Generic.Instance.coordCell, idxColumn, powersTable, Vector.get_ofFn]
     rw [show channelSep MemPull.toRaw = g by decide +kernel]
     rfl
   · refine List.map_congr_left fun i _ ↦ (coords_coordCell (leanIsaInstance prog s) _ _ q
@@ -679,7 +679,7 @@ private theorem flushTuples_opIdx_perm {w : EnsembleWitness (leanIsaEnsemble pro
       (tuplesOn (opTable w j).interactions side) := by
   have he : (leanIsaInstance prog s).executed (opIdx j) =
       (List.finRange (s.rows j)).map (Fin.castLE (s.rows_le j)) :=
-    M3Instance.executed_eq _ _
+    M3.Generic.Instance.executed_eq _ _
   rw [tuplesOn_opTable h]
   refine List.Perm.trans (List.Perm.of_eq ?_) (perm_flatMap_swap _ _ _)
   show (((opcodeTable j).flushes.map fun f ↦ (sideOf f.1, f.2)).filter _).flatMap _ = _
@@ -710,7 +710,7 @@ theorem tuples_perm {w : EnsembleWitness (leanIsaEnsemble prog κ)} (h : Agrees 
             f.2.map fun P ↦ P.eval ((leanIsaInstance prog s).row q j x)) = [] := rfl
     rw [h0, List.nil_append]
     exact List.Perm.flatMap_left _ fun j _ ↦ flushTuples_opIdx_perm h j side
-  rw [M3Instance.tuples, hb, sideTuples, EnsembleWitness.interactions, tuplesOn_append,
+  rw [M3Instance.tuples_eq, hb, sideTuples, EnsembleWitness.interactions, tuplesOn_append,
     tables_eq, List.flatMap_map,
     show List.finRange 8 = (List.finRange 6).map (fun j : Fin 6 ↦ (⟨j, by omega⟩ : Fin 8)) ++
       [6, 7] by decide, List.flatMap_append, List.flatMap_map, tuplesOn_append, tuplesOn_flatMap,

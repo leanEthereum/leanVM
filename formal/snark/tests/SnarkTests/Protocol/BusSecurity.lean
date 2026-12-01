@@ -61,6 +61,7 @@ abbrev padInst (fl : List (Side × Vector (CMvPolynomial 2 K) 16))
     (hfl : ∀ f ∈ fl, ∀ k, (f.2.get k).totalDegree ≤ 2) : M3Instance where
   toShape := shape
   Stmt := Unit
+  w := 16
   constraints := fun _ ↦ []
   flushes := fun _ ↦ fl
   d := 2
@@ -140,10 +141,10 @@ def countNoSep : CMlPolynomialEval E noSep.μBus := Bus.sideLeaves noSep 2 α β
   ∏ x : Fin (2 ^ noSep.μBus), (pullLeaves noSep α β honestPad)[x]
 
 /-- `noSep` fails the separator condition: slot 0 of its push flush is `X₀`. -/
-theorem noSep_separator_fails : ¬ ∀ j (f : Fin (noSep.flushes j).length)
+theorem noSep_separator_fails : ¬ ∀ (hw : 0 < noSep.w) j (f : Fin (noSep.flushes j).length)
     (r r' : Fin (noSep.width j) → K),
-      ((flushPolys j f)[0]).eval r = ((flushPolys j f)[0]).eval r' := fun h ↦ by
-  have h0 := h 0 ⟨0, by decide⟩ (fun _ ↦ 0) (fun _ ↦ 1)
+      ((flushPolys j f)[0]'hw).eval r = ((flushPolys j f)[0]'hw).eval r' := fun h ↦ by
+  have h0 := h (by decide) 0 ⟨0, by decide⟩ (fun _ ↦ 0) (fun _ ↦ 1)
   change (pushAll.2[0]).eval (fun _ ↦ (0 : K)) = (pushAll.2[0]).eval (fun _ ↦ 1) at h0
   simp [pushAll, CMvPolynomial.eval_X] at h0
 
@@ -171,7 +172,7 @@ theorem withSep_conditions : Conditions withSep where
   constrained := fun _ h ↦ absurd rfl h
   pull_fits := by rw [withSep_μBus_eq]; decide
   count_fits := by rw [withSep_μBus_eq]; decide
-  separator := separator_of_zero fun _ f ↦ by
+  separator := separator_of_zero fun _ _ f ↦ by
     obtain ⟨_ | _ | _, hf⟩ := f
     · show (pushSep.2)[0] = 0
       simp [pushSep]

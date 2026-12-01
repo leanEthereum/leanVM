@@ -1421,6 +1421,7 @@ theorem zero_totalDegree : (0 : CMvPolynomial 1 K).totalDegree ≤ 2 := by
 abbrev twoTab : M3Instance where
   toShape := shape
   Stmt := Unit
+  w := 16
   constraints := fun j ↦ if j.val = 0 then [bool, 0] else [bool]
   flushes := fun _ ↦ []
   d := 2
@@ -1669,6 +1670,7 @@ theorem groupBlocks_total : groupBlocks.total ≤ 2 ^ 4 := by
 abbrev withGroup : M3Instance where
   toShape := groupShape
   Stmt := Unit
+  w := 16
   constraints := fun j ↦ if j.val = 0 then [] else [bool]
   flushes := fun _ ↦ []
   d := 2

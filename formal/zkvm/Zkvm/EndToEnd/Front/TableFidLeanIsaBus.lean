@@ -127,16 +127,15 @@ theorem τmax_leanIsa : (leanIsaWith prog s fl).τmax = (tableLogs s).foldl max 
 
 /-- **The number of constraints** of the sumcheck tables is two, `JUMP`'s. -/
 theorem sumcheckB_leanIsa : (leanIsaWith prog s fl).B = 2 := by
-  unfold M3Instance.B
+  unfold M3.Generic.Instance.B
   rw [← (stEquiv prog s fl).sum_comp]
-  simp only [stEquiv_apply_val]
   change ∑ t : Fin 6, (LeanIsa.constraints (opIdx t)).length = 2
   simp [constraints_opIdx_length]
 
 /-- **The boundary columns**: the memory columns, then `BYTECODE_FINAL_COUNTERS`. -/
 theorem boundaryColumns_leanIsa : (leanIsaWith prog s fl).boundaryColumns =
     [memCol 0, memCol 1, memCol 2, bfcntCol] := by
-  simp [M3Instance.boundaryColumns, LeanIsa.boundary, LeanIsa.coords, Vector.toList_ofFn,
+  simp [M3.Generic.Instance.boundaryColumns, LeanIsa.boundary, LeanIsa.coords, Vector.toList_ofFn,
     List.ofFn_succ, Coord.committed?]
   rfl
 
@@ -202,7 +201,7 @@ theorem evalRow_oneRow (j : Fin I.ntab) (e : Fin (I.width j) → E) :
   eval₂_one' _ e
 
 /-- **A block's form is linear in its weight.** -/
-theorem formAt_form (src : Bus.Source I) (hd : 1 ≤ I.d) (w : E) (α : Fin 16 → E) (β : E)
+theorem formAt_form (src : Bus.Source I) (hd : 1 ≤ I.d) (w : E) (α : Fin I.w → E) (β : E)
     (j : Fin I.ntab) (e : Fin (I.width j) → E) :
     formAt (src.form hd w α β j) e = w * formAt (src.form hd 1 α β j) e := by
   cases src with
@@ -225,7 +224,7 @@ theorem formAt_form (src : Bus.Source I) (hd : 1 ≤ I.d) (w : E) (α : Fin 16 �
 
 /-- **The protocol's form of a side and a sumcheck table**, evaluated, is the sum over the side's
 blocks in order of the verifier's selector times the block's form at weight `1`. -/
-theorem formAt_forms (k : Fin 3) (x₀ : Bus.Source I) (α : Fin 16 → E) (β : E)
+theorem formAt_forms (k : Fin 3) (x₀ : Bus.Source I) (α : Fin I.w → E) (β : E)
     (ζ : Vector E I.μBus) (j : I.SumcheckTables) (e : Fin (I.width j.1) → E) :
     formAt (Bus.forms h k α β ζ j) e =
       ∑ i ∈ range (Bus.sources I k).length,
@@ -397,7 +396,7 @@ end Sides
 
 /-- The wire's slot weights are the protocol's fingerprint weights. -/
 theorem fingerprintWeights_toAlpha {alphas : List E} (_ : alphas.length = 16) (k : Fin 16) :
-    (fingerprintWeights (toAlpha alphas))[k.val] = alphas.getD k 0 := by
+    (fingerprintWeights (toAlpha (n := 16) alphas))[k.val] = alphas.getD k 0 := by
   simp [fingerprintWeights, toAlpha]
 
 /-! ## The forms, block by block -/
@@ -481,7 +480,7 @@ theorem flushValue_eq_wsum {alphas : List E} (ha : alphas.length = 16) (t₀ : F
     (e : Fin ((leanIsaWith prog s fl).width (opI prog s fl t₀)) → E)
     (fu : Side × Vector (CMvPolynomial ((leanIsaWith prog s fl).width (opI prog s fl t₀)) K)
       16) :
-    β - ∑ i : Fin 16, (fingerprintWeights (toAlpha alphas))[i.val] * evalRow fu.2[i] e =
+    β - ∑ i : Fin 16, (fingerprintWeights (toAlpha (n := 16) alphas))[i.val] * evalRow fu.2[i] e =
       β + wsum alphas (fu.2.toList.map fun P ↦ P.eval₂ (algebraMap K E) e) := by
   rw [CharTwo.sub_eq_add, wsum, ← Fin.sum_univ_eq_sum_range]
   refine congrArg (β + ·) ?_
@@ -897,7 +896,7 @@ abbrev arkB (α : Fin 16 → E) (β : E) (vals : Vector E (leanIsaInstance prog 
 theorem sum_coords {alphas : List E} (ha : alphas.length = 16) {κ : ℕ}
     (vals : Vector E (leanIsaWith prog s fl).busClaims)
     (cs : List (Coord (shape prog s) κ)) (z : Vector E κ) :
-    ∑ i : Fin 16, (fingerprintWeights (toAlpha alphas))[i.val] *
+    ∑ i : Fin 16, (fingerprintWeights (toAlpha (n := 16) alphas))[i.val] *
         Bus.coordValue (I := leanIsaWith prog s fl) vals (LeanIsa.coords cs)[i] z =
       ∑ k ∈ range 16, alphas.getD k 0 *
         Bus.coordValue (I := leanIsaWith prog s fl) vals (cs.getD k (.const 0)) z := by
@@ -911,7 +910,7 @@ theorem sum_coords {alphas : List E} (ha : alphas.length = 16) {κ : ℕ}
 theorem sum_coords_dot {alphas : List E} (ha : alphas.length = 16) {κ : ℕ}
     (vals : Vector E (leanIsaWith prog s fl).busClaims)
     (cs : List (Coord (shape prog s) κ)) (hcs : cs.length ≤ 16) (z : Vector E κ) :
-    ∑ i : Fin 16, (fingerprintWeights (toAlpha alphas))[i.val] *
+    ∑ i : Fin 16, (fingerprintWeights (toAlpha (n := 16) alphas))[i.val] *
         Bus.coordValue (I := leanIsaWith prog s fl) vals (LeanIsa.coords cs)[i] z =
       dot (alphas.take cs.length)
         (cs.map fun c ↦ Bus.coordValue (I := leanIsaWith prog s fl) vals c z) := by

@@ -335,8 +335,8 @@ def abProg : VerifierProgram (List E × E) :=
   (VerifierProgram.sampleChallenges (2 ^ busBits)).bind fun as ↦
     VerifierProgram.sampleChallenge.bind fun b ↦ VerifierProgram.ret (as, b)
 
-/-- The wire's sixteen weights as the protocol's. -/
-def toAlpha (as : List E) : Fin 16 → E := fun i ↦ as.getD i 0
+/-- The wire's slot weights as the protocol's. -/
+def toAlpha {n : ℕ} (as : List E) : Fin n → E := fun i ↦ as.getD i 0
 
 /-- Challenges, then a program of challenges, make a program of challenges. -/
 theorem sampleOnly_sampleN_bind {β : Type} :
@@ -351,9 +351,9 @@ theorem sampleOnly_sampleN_bind {β : Type} :
 theorem sampleOnly_abProg : SampleOnly abProg :=
   sampleOnly_sampleN_bind _ _ fun _ ↦ .sample fun _ ↦ .ret _
 
-theorem toAlpha_ofFn (v : Fin 16 → E) : toAlpha (List.ofFn v) = v := by
+theorem toAlpha_ofFn {n : ℕ} (v : Fin n → E) : toAlpha (List.ofFn v) = v := by
   funext i
-  fin_cases i <;> rfl
+  simp [toAlpha, List.getD_eq_getElem?_getD]
 
 /-! ## The fingerprint challenges -/
 
@@ -371,17 +371,19 @@ open Classical in
 /-- **The fingerprint challenges** (`weights = samples(2^BUS_BITS)`, `beta = sample()`,
 `bus.rs`): one group of seventeen challenges, the protocol's one challenge `(α, β)`,
 escaping the commitment's doom with probability at most `L₀ · 2^{μ_bus} / |E|`. -/
-noncomputable def abSpec (hI : Bus.Conditions I) {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
+noncomputable def abSpec (hI : Bus.Conditions I) (hw : 2 ^ busBits = I.w) {L₀ : ℕ}
+    (hfin : ∀ W, (cands W).Finite)
     (hcard : ∀ W, (cands W).ncard ≤ L₀) (hlt : abError I L₀ < 1) {T : ℝ≥0∞} :
     Spec abProg (HDoom cands (Seam.commit I) input)
       (fun ab h ↦ HDoom cands (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h) εmax
       (abError I L₀ + T) T :=
   Spec.ofNoMove (fun _ ha ↦ (sampleOnly_abProg.after ha).not_isMove) hlt fun h₀ hp ↦ by
     obtain ⟨W, hW, hR⟩ := hp
-    let bad : (Fin 16 → E) × E → Prop := fun ab ↦
+    let bad : (Fin I.w → E) × E → Prop := fun ab ↦
       ∃ o ∈ cands W, (((input, ab), o), ()) ∈ Bus.afterChallenge I
     unfold VerifierProgram.escRet abProg
-    refine le_trans (retExp_sampleN_bind_le _ h₀ 16 _
+    rw [hw]
+    refine le_trans (retExp_sampleN_bind_le _ h₀ I.w _
       (fun as ↦ (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ b : E, if bad (toAlpha as, b) then 1 else 0)
       (fun as l ↦ ?_) []) ?_
     · show (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ b : E, (if HDoom cands (Bus.afterChallenge I)
@@ -395,14 +397,14 @@ noncomputable def abSpec (hI : Bus.Conditions I) {L₀ : ℕ} (hfin : ∀ W, (ca
           exact h1 ⟨W, firstWord_append hW _, fun o ho hin ↦ h2 ⟨o, ho, hin⟩⟩
         simp [h1, h2]
     · simp only [toAlpha_ofFn]
-      have hcardT : (Fintype.card ((Fin 16 → E) × E) : ℝ≥0∞) =
-          (Fintype.card E : ℝ≥0∞) ^ 16 * Fintype.card E := by
+      have hcardT : (Fintype.card ((Fin I.w → E) × E) : ℝ≥0∞) =
+          (Fintype.card E : ℝ≥0∞) ^ I.w * Fintype.card E := by
         rw [Fintype.card_prod, Fintype.card_fun, Fintype.card_fin]
         push_cast
         ring
-      calc ((Fintype.card E : ℝ≥0∞) ^ 16)⁻¹ * ∑ v : Fin 16 → E, (Fintype.card E : ℝ≥0∞)⁻¹ *
+      calc ((Fintype.card E : ℝ≥0∞) ^ I.w)⁻¹ * ∑ v : Fin I.w → E, (Fintype.card E : ℝ≥0∞)⁻¹ *
             ∑ b : E, (if bad (v, b) then 1 else 0)
-          = (Fintype.card ((Fin 16 → E) × E) : ℝ≥0∞)⁻¹ *
+          = (Fintype.card ((Fin I.w → E) × E) : ℝ≥0∞)⁻¹ *
               ((Finset.univ.filter fun ab ↦ bad ab).card : ℝ≥0∞) := by
             rw [← Finset.mul_sum, ← mul_assoc, ← ENNReal.mul_inv (by simp) (by simp), ← hcardT,
               ← Fintype.sum_prod_type', Finset.sum_boole]
@@ -602,7 +604,7 @@ theorem abProg_bind_guard : abProg.bind abGuard = abProg := by
 
 /-- **The fingerprint challenges, with the slot weights' count**: `abSpec` with the length of the
 weights recorded. -/
-noncomputable def abSpec16 {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
+noncomputable def abSpec16 (hw : 2 ^ busBits = I.w) {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
     (hcard : ∀ W, (cands W).ncard ≤ L₀) (hlt : abError I L₀ < 1) :
     Spec abProg (HDoom cands (Seam.commit I) input)
       (fun ab h ↦ ab.1.length = 2 ^ busBits ∧
@@ -617,7 +619,7 @@ noncomputable def abSpec16 {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
         ((Spec.ret (Post := P) ab).mono (fun _ hp ↦ ⟨h, hp⟩) (fun _ _ hq ↦ hq) le_rfl le_rfl
           le_rfl)
     else Spec.congr (p := VerifierProgram.fail) (by simp [abGuard, h]) Spec.fail
-  Spec.congr abProg_bind_guard ((abSpec I cands input hI hfin hcard hlt (T := 0)).bind' G)
+  Spec.congr abProg_bind_guard ((abSpec I cands input hI hw hfin hcard hlt (T := 0)).bind' G)
 
 /-- The boundary values keep doom: from doom on the grand product's output relation, the values
 sent make doom on the bus seam at the protocol's output. -/
@@ -715,7 +717,7 @@ The fingerprint challenges are charged `L₀ · 2^{μ_bus} / |E|`, after the gri
 sumcheck round's, the descendants' combination challenges with the next combiner, the bytecode
 share's rounds) at most `L₀ · 4 / |E|`. -/
 noncomputable def busThenSpec {β : Type} {f : BusResult → VerifierProgram β}
-    {Q : β → List Ev → Prop} {Lk T : ℝ≥0∞} (hLk : Lk ≤ εmax)
+    {Q : β → List Ev → Prop} {Lk T : ℝ≥0∞} (hw : 2 ^ busBits = I.w) (hLk : Lk ≤ εmax)
     (K : ∀ w : BusWit, w.alphas.length = 2 ^ busBits →
       Spec (f (w.result layout)) (BusAt I hI cands input layout w) Q εmax Lk T)
     {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
@@ -735,7 +737,7 @@ noncomputable def busThenSpec {β : Type} {f : BusResult → VerifierProgram β}
       fun _ hp _ ↦ hp).bind' fun _ ↦
     (Spec.grindP (Post := fun _ h ↦ HDoom cands (Seam.commit I) input h)
       (busGrindingBits I.μBus) (fun _ hp ↦ hp.append _) hab).bind' fun _ ↦
-    (abSpec16 I hI cands input hfin hcard hlt).bind' fun ab ↦
+    (abSpec16 I hI cands input hw hfin hcard hlt).bind' fun ab ↦
       if h : ab.1.length = 2 ^ busBits then
         ((gkrSpec I cands (input, (toAlpha ab.1, ab.2)) hI hfin hcard hμ he hT hlam).bind'
           fun r ↦ busTailSpec I hI cands input layout hLk o₀ hs hbc hlb K ab.1 h ab.2 r).mono

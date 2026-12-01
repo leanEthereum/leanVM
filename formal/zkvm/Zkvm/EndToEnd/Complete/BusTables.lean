@@ -30,7 +30,7 @@ and `1` on a padding row.
 
 * `busBlocks_eq`: the blocks, table by table;
 * `prod_tables`: the product of a side's table leaves is the product of the fingerprints of the
-  instance's flush tuples of that side (its executed rows') (`M3Instance.flushTuples`), by the flush fidelity
+  instance's flush tuples of that side (its executed rows') (`M3.Generic.Instance.flushTuples`), by the flush fidelity
   `refFlush_eval`;
 * `zero_not_mem_countTab`: no count leaf is zero, when the instance's count cells are nonzero
   (`CountsNonzero`), by `refCountColumns`.
@@ -309,7 +309,7 @@ theorem prod_flushTuples (β : E) (w : List E) (side : Side) :
         (((LeanIsa.flushes (opIdx t)).filter fun f ↦ decide (f.1 = side)).map fun f ↦
           β + dot w (f.2.toList.map fun P ↦
             ofK (P.eval ((inst prog s).row q (opIdx t) (Fin.castLE (s.rows_le t) x))))).prod := by
-  rw [M3Instance.flushTuples, List.map_flatMap, prod_flatMap_E, ← Fin.prod_univ_def]
+  rw [M3Instance.flushTuples, M3.Generic.Instance.flushTuples, List.map_flatMap, prod_flatMap_E, ← Fin.prod_univ_def]
   set G : Fin 9 → E := fun j ↦
     ((((inst prog s).flushes j).filter fun f ↦ decide (f.1 = side)).flatMap
     fun f ↦ ((inst prog s).executed j).map fun x ↦
@@ -324,7 +324,7 @@ theorem prod_flushTuples (β : E) (w : List E) (side : Side) :
   have ht : t.succ.succ.succ = opIdx t := Fin.ext (by simp [opIdx])
   rw [ht]
   have he : (inst prog s).executed (opIdx t) =
-      (List.finRange (s.rows t)).map (Fin.castLE (s.rows_le t)) := M3Instance.executed_eq _ _
+      (List.finRange (s.rows t)).map (Fin.castLE (s.rows_le t)) := M3.Generic.Instance.executed_eq _ _
   simp only [hG]
   rw [prod_flatMap_rows, he, Fin.prod_univ_def]
   refine congrArg List.prod ((List.map_map ..).trans (List.map_congr_left fun x _ ↦

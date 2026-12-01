@@ -267,7 +267,7 @@ private theorem bad_challenge_unique (s : I.Stmt × TableOut I) (o : ∀ i, TheO
   have hold : ∀ c ∈ s.2.columns.toList, c.Holds (theStack o) := fun c hc ↦
     hcols₁ c ((mem_pooled I s r₁ c).mpr (Or.inl hc))
   have hlines : ¬ I.PublicLinesHold s.1 (theStack o) := fun hl ↦ hin ⟨hold, hl, haux⟩
-  simp only [M3Instance.PublicLinesHold, not_forall] at hlines
+  simp only [M3.Generic.Instance.PublicLinesHold, not_forall] at hlines
   obtain ⟨l, hl, hne⟩ := hlines
   have hc₁ := hcols₁ _ ((mem_pooled I s r₁ _).mpr (Or.inr ⟨l, hl, rfl⟩))
   have hc₂ := hcols₂ _ ((mem_pooled I s r₂ _).mpr (Or.inr ⟨l, hl, rfl⟩))

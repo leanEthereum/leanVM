@@ -53,7 +53,7 @@ theorem grindLead_le_of_discount {b : ℕ} {X : ℝ≥0∞} (h : (2 : ℝ≥0∞
 the wire. The side conditions are the bus phase's (`busThenSpec`: the fingerprint challenges'
 discounted error `hab`, the GKR's, the bytecode share's `hs`) and the table phase's
 (`tablePhaseSpec`: `ξ`'s discounted error `hxi`, the rounds' `he3`). -/
-noncomputable def busTableSpec (colOf : I.ColumnId → ℕ)
+noncomputable def busTableSpec (colOf : I.ColumnId → ℕ) (hw : 2 ^ busBits = I.w)
     (fid : ∀ w : BusWit, w.Shaped I layout → w.alphas.length = 2 ^ busBits →
       TableFid I hI input layout colOf w) (hd : I.d ≤ 2)
     {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀)
@@ -72,10 +72,10 @@ noncomputable def busTableSpec (colOf : I.ColumnId → ℕ)
     Spec ((verifyBusBalance computedBytecodeValue layout).bind (tablePhaseClaims layout))
       (HDoom cands (Seam.commit I) input) (TablePost I cands input colOf) εmax
       (if busGrindingBits I.μBus = 0 then abError I L₀ + 0 else 0) T :=
-  busThenSpec I hI cands input layout (grindLead_le_of_discount hxi)
-    (fun w h16 ↦ if hw : w.Shaped I layout then
-      tablePhaseSpec I hI cands input layout colOf w (fid w hw h16) hd hfin hcard he3 hTf hxi
-    else specOfFalse fun _ hp ↦ hw ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1⟩)
+  busThenSpec I hI cands input layout hw (grindLead_le_of_discount hxi)
+    (fun w h16 ↦ if hs : w.Shaped I layout then
+      tablePhaseSpec I hI cands input layout colOf w (fid w hs h16) hd hfin hcard he3 hTf hxi
+    else specOfFalse fun _ hp ↦ hs ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1⟩)
     hfin hcard hμ hdepth hbc hlb o₀ hlt hab he4 hT hlam hs
 
 /-! ## The commitment's doom at the leanISA instance -/

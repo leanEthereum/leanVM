@@ -103,7 +103,7 @@ theorem target_leanIsa (w : BusWit) (hp : w.point.length = (leanIsaWith prog s f
   rw [powerBatch, claimed, Fin.sum_univ_add]
   simp only [Fin.append_left, zero_mul, Finset.sum_const_zero, zero_add, Fin.append_right,
     Fin.val_natAdd]
-  rw [sumcheckB_leanIsa prog s, Whir.Complete.dot_eq_sum _ _ (by rw [fpsOf_eq]; rfl), fpsOf_eq,
+  rw [sumcheckB_leanIsa prog s (fl := fl), Whir.Complete.dot_eq_sum _ _ (by rw [fpsOf_eq]; rfl), fpsOf_eq,
     ← Fin.sum_univ_eq_sum_range]
   refine Finset.sum_congr rfl fun i _ ↦ ?_
   rw [busStmt, busOut_totals prog s input w hp ha hm hsh i, mul_comm]
@@ -228,6 +228,7 @@ theorem prodWeight_eq (w : BusWit) (ch : List E)
         (busStmt (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) input w).2.point
         (stEquiv prog s fl t)) (vecOf _ ch).reverse =
       (Verifier.tableWeights (tableLogs s) w.point ch.reverse).getD t 0 := by
+  have hch' : ch.length = (leanIsaGeneric prog s).τmax := hch
   rw [Complete.getD_tableWeights _ _ _ _ (by simp [tableLogs]), List.length_reverse, hch,
     prodWeight, ← Fin.prod_univ_eq_prod_range]
   refine Finset.prod_congr rfl fun a _ ↦ ?_
@@ -280,7 +281,8 @@ theorem prefix_onSumcheck (f : Fin (leanIsaWith prog s fl).ntab → ℕ) (t : Fi
   have hL : ∑ j : Fin (stEquiv prog s fl t).1.val,
       onSumcheck (leanIsaWith prog s fl) f (Fin.castLE (stEquiv prog s fl t).1.isLt.le j) =
         ∑ k ∈ range (3 + t), G k := by
-    rw [show 3 + t.val = (stEquiv prog s fl t).1.val by simp [opIdx]; omega,
+    rw [show 3 + t.val = (stEquiv prog s fl t).1.val from
+        (by simp [opIdx]; omega : 3 + t.val = (opIdx t).val),
       ← Fin.sum_univ_eq_sum_range]
     refine Finset.sum_congr rfl fun j _ ↦ ?_
     have hj : j.val < 9 := lt_trans j.isLt (stEquiv prog s fl t).1.isLt
@@ -290,8 +292,9 @@ theorem prefix_onSumcheck (f : Fin (leanIsaWith prog s fl).ntab → ℕ) (t : Fi
   have h0 : ∑ k ∈ range 3, G k = 0 := Finset.sum_eq_zero fun k hk ↦ by
     have hk' := Finset.mem_range.mp hk
     simp only [G, show k < 9 by omega, dite_true, onSumcheck]
-    exact ite_eq_right_iff.mpr fun hs ↦
-      absurd (three_le_of_sumcheckTable prog s _ hs) (by simp; omega)
+    split_ifs with hs
+    · exact absurd (three_le_of_sumcheckTable prog s (fl := fl) _ hs) (by simp; omega)
+    · rfl
   rw [h0, zero_add]
   refine Finset.sum_congr rfl fun u hu ↦ ?_
   have hu' : u < 6 := lt_of_lt_of_le (Finset.mem_range.mp hu) (by omega)
@@ -507,8 +510,8 @@ theorem busOut_columns_mem (w : BusWit) (hp : w.point.length = (leanIsaWith prog
   -- The type inferred: stated, it makes the elaborator unfold the instance's columns.
   have hκ := (leanIsaWith_conditions prog s fl).κ_le_of_boundaryColumn (List.getElem_mem hiL)
   rw [result_claims prog s w hm]
-  simp only [Bus.columnPoint, Gkr.lowPoint, Vector.toList_ofFn, Fin.getElem_fin,
-    busWit_vals_getElem]
+  simp only [Bus.columnPoint, Gkr.lowPoint, Vector.toList_ofFn, Fin.getElem_fin, BusWit.vals,
+    vecOf, Vector.getElem_ofFn]
   simp only [busWit_layer_point]
   rw [ofFn_vecOf w.point hκ hp]
   simp only [hbc]
@@ -608,7 +611,7 @@ theorem sum_flatMap_replicate' {α : Type} (l : List α) (a f : α → ℕ) (g :
 
 /-- The push side's leaves are its blocks' sizes summed. -/
 theorem pushLeaves_eq_leafCount (I : M3Instance) : I.pushLeaves = Bus.leafCount I 0 := by
-  rw [Bus.leafCount, M3Instance.pushLeaves]
+  rw [Bus.leafCount, M3.Generic.Instance.pushLeaves]
   change _ = ((Bus.sideSources I .push).map fun src ↦ 2 ^ src.κ).sum
   rw [show (fun src : Bus.Source I ↦ 2 ^ src.κ) = (2 ^ ·) ∘ Bus.Source.κ from rfl,
     ← List.map_map, Bus.sideSources_map_κ, List.map_append,
@@ -627,12 +630,12 @@ theorem pushLeaves_eq_pushTotal : (leanIsaWith prog s fl).pushLeaves =
 theorem busDepth_leanIsa :
     (busLayout [0, (verifierLayout prog s).logMemory, (verifierLayout prog s).logBytecode]
       (verifierLayout prog s).push).depth = (leanIsaWith prog s fl).μBus := by
-  rw [Complete.busLayout_depth_verifier, Complete.busDepth, log2Ceil_eq_clog, M3Instance.μBus,
+  rw [Complete.busLayout_depth_verifier, Complete.busDepth, log2Ceil_eq_clog, M3.Generic.Instance.μBus,
     pushLeaves_eq_pushTotal]
 
 /-- **The leaf stacks have a variable**: `μ_bus ≠ 0` at leanISA. -/
 theorem μBus_ne_zero : (leanIsaWith prog s fl).μBus ≠ 0 := by
-  rw [M3Instance.μBus, pushLeaves_eq_pushTotal, Complete.blockTotal_eq]
+  rw [M3.Generic.Instance.μBus, pushLeaves_eq_pushTotal, Complete.blockTotal_eq]
   refine (Nat.clog_pos (by norm_num) ?_).ne'
   simp only [Complete.sideSizes, Complete.fwLogs, List.map_append, List.sum_append, List.map_cons,
     List.sum_cons, pow_zero]
@@ -685,7 +688,7 @@ noncomputable def busTableSpec_leanIsa {L₀ : ℕ} (hfin : ∀ W, (cands W).Fin
       (if busGrindingBits (leanIsaWith prog s fl).μBus = 0 then
         abError (leanIsaWith prog s fl) L₀ + 0 else 0) T :=
   busTableSpec (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) cands input
-    (verifierLayout prog s) refCol
+    (verifierLayout prog s) refCol rfl
     (fun w hw h16 ↦ tableFid_leanIsa prog s input (leanIsaWith_conditions prog s fl) w hw h16)
     le_rfl hfin hcard (μBus_ne_zero prog s) (busDepth_leanIsa prog s)
     (bytecode_length_leanIsa prog s) (logBytecode_le_μBus prog s) (zeroOracle prog s) hlt hab

@@ -2,35 +2,99 @@
   Snark.M3.Generic.Instance
 
   M3 over a tuple of columns: an arithmetization's tables, constraints, flushes of any tuple
-  width, count columns, rows, boundary blocks and public lines, and the relation it states of a
-  tuple of columns, with no stack, layout, derived column or Keccak region; and today's stacked
-  M3 relation read through it.
+  width, count columns, rows, boundary blocks and public lines, the quantities the protocol's
+  schedule reads off it, and the relation it states of a tuple of columns, with no stack,
+  layout, derived column or Keccak region.
 -/
 
 module
 
-public import Snark.M3.Instance
+public import Snark.Piop.Field
+public import Iop.Bridges.ToCompPoly.Multilinear
+public import CompPoly.Multivariate.Basic
 
 /-!
 # M3 over a tuple of columns
 
-`Snark.M3Instance` (`Snark/M3/Instance.lean`) states its relation of one committed stack, read
-through a layout, with derived columns, flush tuples of width `16` and an optional Keccak region.
-Here the relation is stated of a tuple of columns, one per column of the tables
-(`Instance.Cols`), and the instance is only what the relation reads:
+The relation is stated of a tuple of columns, one per column of the tables (`Instance.Cols`), and the instance is only what the relation reads:
 
-* **the data** (`Instance`): tables (`Shape`), constraint polynomials of degree at most `d`, flushes
-  of tuple width `w`, count columns, executed rows and the honest padding rows, boundary blocks of
-  width `w` (`BoundaryBlock`), and the public lines;
-* **the relation** (`M3Holds I input cols`): every constraint vanishes on every row, the pushed
-  tuples are a permutation of the pulled ones, every executed cell of a count column is nonzero,
-  and the public lines hold; `M3Honest` adds the honest padding rows.
+* **the data** (`Instance`): tables (`Shape`), constraint polynomials of degree at most `d`, flushes of tuple width `w`, count columns, executed rows and the honest padding rows, boundary blocks of width `w` (`BoundaryBlock`), and the public lines;
+* **the schedule**: the *sumcheck tables* are those with a constraint, a flush or a count column; `τmax` is the largest log-height among them, `B` the number of their constraints, `μBus` the log-height of the bus's leaf stacks, and the claim counts (`busClaims`, `tableClaims`, `pubClaims`) are how many claims the phases pool;
+* **the relation** (`M3Holds I input cols`): every constraint vanishes on every row, the pushed tuples are a permutation of the pulled ones, every executed cell of a count column is nonzero, and the public lines hold; `M3Honest` adds the honest padding rows.
 
-A single stack is a reading of the stack into the tuple (`Snark.M3Instance.column`, through the
-layout and the derived columns), and an auxiliary predicate of the stack (the Keccak region's) is a
-separate conjunct: today's relation is this one at the stack's reading, with the auxiliary
-predicate (`m3Holds_iff`, at `toGeneric`).
+A single stack is a reading of the stack into the tuple (`Snark.M3Instance.column`, through the layout and the derived columns), and an auxiliary predicate of the stack (the Keccak region's) is a separate conjunct (`m3Holds_iff`).
 -/
+
+namespace Snark
+
+open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval Iop
+
+@[expose] public section
+
+/-! ## Columns of an instance -/
+
+/-- A side of the bus: a tuple is provided (`push`) or consumed (`pull`). -/
+inductive Side
+  | push
+  | pull
+  deriving DecidableEq, Repr
+
+/-- The tables of an instance: how many, and each one's log-height and width. -/
+structure Shape where
+  /-- Number of tables. -/
+  ntab : ℕ
+  /-- Log-height of each table: the announced sizes. -/
+  τ : Fin ntab → ℕ
+  /-- Width of each table. -/
+  width : Fin ntab → ℕ
+
+/-- A column: table `j`, column `i`. -/
+abbrev Shape.ColumnId (S : Shape) : Type := Σ j : Fin S.ntab, Fin (S.width j)
+
+/-! ## Boundary blocks and public lines -/
+
+/-- One coordinate of a boundary tuple on a block of height `2 ^ κ`: a constant, a column both
+parties know (the index column `g^i`, the bytecode column), or a committed column of the same
+height. -/
+inductive Coord (S : Shape) (κ : ℕ)
+  | const (c : K)
+  | known (col : Column κ)
+  | committed (c : S.ColumnId) (h : S.τ c.1 = κ)
+
+/-- The committed column a coordinate names, if it names one. -/
+def Coord.committed? {S : Shape} {κ : ℕ} : Coord S κ → Option S.ColumnId
+  | .committed c _ => some c
+  | _ => none
+
+/-- A boundary block (§5.4): `2 ^ κ` tuples of width `w` on one side of the bus, coordinate by
+coordinate. -/
+structure BoundaryBlock (S : Shape) (w : ℕ) where
+  /-- Log-height of the block. -/
+  κ : ℕ
+  /-- The side its tuples are on. -/
+  side : Side
+  /-- The `w` coordinates, the separator first. -/
+  coords : Vector (Coord S κ) w
+
+/-- A column whose first two cells the public statement fixes (§8.2: the two public words are
+the first two memory cells). -/
+structure PublicLine (S : Shape) where
+  /-- The column. -/
+  col : S.ColumnId
+  /-- The value cell 0 must hold. -/
+  cell0 : K
+  /-- The value cell 1 must hold. -/
+  cell1 : K
+  /-- Whether the proof carries the value claimed for this column on the line through its two
+  cells (§8.2: it does for the two low limbs of the memory, and not for the top limb, whose
+  value is known to be zero). It fixes the transcript, not the relation. -/
+  sent : Bool
+  /-- The column has a cell 1. -/
+  pos : 0 < S.τ col.1
+
+end
+
+end Snark
 
 namespace Snark.M3.Generic
 
@@ -39,16 +103,6 @@ open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval Iop
 @[expose] public section
 
 /-! ## The instance -/
-
-/-- A boundary block: `2 ^ κ` tuples of width `w` on one side of the bus, coordinate by
-coordinate. -/
-structure BoundaryBlock (S : Shape) (w : ℕ) where
-  /-- Log-height of the block. -/
-  κ : ℕ
-  /-- The side its tuples are on. -/
-  side : Side
-  /-- The `w` coordinates. -/
-  coords : Vector (Coord S κ) w
 
 /-- **An arithmetization over a tuple of columns**: everything its relation reads. -/
 structure Instance extends Shape where
@@ -108,6 +162,31 @@ variable (I) in
 def executed (j : Fin I.ntab) : List (Fin (2 ^ I.τ j)) :=
   (List.finRange (2 ^ I.τ j)).filter fun x ↦ decide (x.val < I.rows j)
 
+/-- The first `m` of `N` indices, by filtering or by casting. -/
+theorem filter_finRange_lt : ∀ {N m : ℕ} (h : m ≤ N),
+    (List.finRange N).filter (fun x ↦ decide (x.val < m)) = (List.finRange m).map (Fin.castLE h)
+  | 0, 0, _ => rfl
+  | N + 1, m, h => by
+    rw [List.finRange_succ_last, List.filter_append, List.filter_map]
+    by_cases hm : m ≤ N
+    · have hl : ¬ (Fin.last N).val < m := by simp; omega
+      rw [List.filter_cons_of_neg (by simpa using hl), List.filter_nil, List.append_nil]
+      have ih := filter_finRange_lt hm
+      rw [show (fun x : Fin (N + 1) ↦ decide (x.val < m)) ∘ Fin.castSucc =
+        fun x : Fin N ↦ decide (x.val < m) from rfl, ih, List.map_map]
+      rfl
+    · have hmN : m = N + 1 := by omega
+      subst hmN
+      rw [List.filter_cons_of_pos (by simp), List.filter_eq_self.mpr (fun x _ ↦ by simp),
+        List.finRange_succ_last, List.map_append, List.map_map, List.map_cons, List.map_nil]
+      rfl
+
+/-- The executed rows of table `j` are its first `rows j` rows. -/
+theorem executed_eq (I : Instance) (j : Fin I.ntab) :
+    I.executed j = (List.finRange (I.rows j)).map (Fin.castLE (I.rows_le j)) :=
+  filter_finRange_lt (I.rows_le j)
+
+
 /-- The tuples of one side flushed by the tables: every table, every flush of that side, every
 executed row. -/
 def flushTuples (s : Side) : List (Vector K I.w) :=
@@ -122,6 +201,73 @@ def boundaryTuples (s : Side) : List (Vector K I.w) :=
 
 /-- Every tuple of one side of the bus. -/
 def tuples (s : Side) : List (Vector K I.w) := flushTuples cols s ++ boundaryTuples cols s
+
+/-! ## What the schedule reads off the instance -/
+
+variable (I : Instance)
+
+
+/-- A table the table sumcheck visits: one with a constraint, a flush or a count column. The
+others are column groups the sumcheck never sees. -/
+def SumcheckTable (j : Fin I.ntab) : Prop :=
+  I.constraints j ≠ [] ∨ I.flushes j ≠ [] ∨ I.counts j ≠ []
+
+instance instDecidableSumcheckTable (j : Fin I.ntab) : Decidable (I.SumcheckTable j) :=
+  decidable_of_iff ((I.constraints j).isEmpty = false ∨ (I.flushes j).isEmpty = false ∨
+    (I.counts j).isEmpty = false) (by simp [SumcheckTable])
+
+/-- The sumcheck tables, as a type. -/
+abbrev SumcheckTables : Type := {j : Fin I.ntab // I.SumcheckTable j}
+
+/-- The largest log-height among the sumcheck tables: the number of rounds of the table
+sumcheck. -/
+def τmax : ℕ := Finset.univ.sup fun j : I.SumcheckTables ↦ I.τ j.1
+
+/-- Every sumcheck table's log-height is at most `τmax`. -/
+theorem τ_le_τmax (j : I.SumcheckTables) : I.τ j.1 ≤ I.τmax :=
+  Finset.le_sup (f := fun j : I.SumcheckTables ↦ I.τ j.1) (Finset.mem_univ j)
+
+/-- The number of constraints of the sumcheck tables: the batching challenge of the table
+sumcheck takes one power per constraint, then three for the bus sides. -/
+def B : ℕ := ∑ j : I.SumcheckTables, (I.constraints j.1).length
+
+/-- The number of leaves of the push side of the bus: one per row of every pushing boundary
+block and of every push flush of every table. -/
+def pushLeaves : ℕ :=
+  ((I.boundary.filter fun b ↦ decide (b.side = .push)).map fun b ↦ 2 ^ b.κ).sum +
+    ((List.finRange I.ntab).map fun j ↦
+      ((I.flushes j).filter fun f ↦ decide (f.1 = .push)).length * 2 ^ I.τ j).sum
+
+/-- The log-height of the bus's leaf stacks: the push side's leaves, stacked largest first at
+aligned offsets with no floor on the depth (`leaf.rs`). The pull and count trees take
+the same depth, which the deployed prover asserts of its layouts (`leaf.rs`, the count
+tree padded to it; the verifier's own check, `leaf.rs` at `a386121f`, is removed
+at `127510d1`, whose verifier walks the three trees at the push side's depth,
+`crates/verifier/src/bus.rs`) and an instance does not guarantee: the bus phase assumes it of
+the instance. -/
+def μBus : ℕ := Nat.clog 2 I.pushLeaves
+
+/-- The committed columns the boundary blocks name, each once, in the order in which the sides,
+their blocks and their coordinates first name it: the columns the bus phase pools a claim on. -/
+def boundaryColumns : List I.ColumnId :=
+  (([Side.push, Side.pull].flatMap fun s ↦
+    (I.boundary.filter fun b ↦ decide (b.side = s)).flatMap fun b ↦
+      b.coords.toList.filterMap Coord.committed?)).eraseDups
+
+/-- The number of columns of the sumcheck tables: one claim each after the table sumcheck. -/
+def tableColumns : ℕ := ∑ j : I.SumcheckTables, I.width j.1
+
+/-- The claims pooled after the bus phase: one per boundary column. -/
+abbrev busClaims : ℕ := I.boundaryColumns.length
+
+/-- The claims pooled after the table sumcheck: the bus phase's and one per column of each
+sumcheck table. -/
+abbrev tableClaims : ℕ := I.busClaims + I.tableColumns
+
+/-- The claims pooled after the public-input phase: one more per public line. -/
+abbrev pubClaims : ℕ := I.tableClaims + I.nLines
+
+variable {I} (cols : I.Cols)
 
 /-! ## The relation, clause by clause -/
 
@@ -157,62 +303,9 @@ row. -/
 def M3Honest (I : Instance) (input : I.Stmt) (cols : I.Cols) : Prop :=
   M3Holds I input cols ∧ Instance.PaddingHonest cols
 
-/-! ## Today's stacked instance -/
-
-/-- A boundary block of width `16` as a generic one. -/
-def ofBlock {S : Shape} (b : Snark.BoundaryBlock S) : BoundaryBlock S 16 := ⟨b.κ, b.side, b.coords⟩
-
-/-- **The data of a stacked instance**: its tables, constraints, flushes of width `16`, counts,
-rows, boundary blocks and public lines, without the stack, the layout, the derived columns and
-the Keccak region. -/
-def toGeneric (I : M3Instance) : Instance where
-  toShape := I.toShape
-  Stmt := I.Stmt
-  w := 16
-  constraints := I.constraints
-  flushes := I.flushes
-  d := I.d
-  constraints_degree := I.constraints_degree
-  flushes_degree := I.flushes_degree
-  counts := I.counts
-  rows := I.rows
-  rows_le := I.rows_le
-  padRow := I.padRow
-  boundary := I.boundary.map ofBlock
-  nLines := I.nLines
-  publicLines := I.publicLines
-
-/-- The tuples of a stacked instance are its generic data's at the stack's columns. -/
-theorem tuples_toGeneric (I : M3Instance) (q : Column I.μ) (s : Side) :
-    Instance.tuples (I := toGeneric I) (I.column q) s = I.tuples q s := by
-  simp only [Instance.tuples, M3Instance.tuples, Instance.flushTuples, M3Instance.flushTuples,
-    Instance.boundaryTuples, M3Instance.boundaryTuples, toGeneric, List.filter_map,
-    List.flatMap_map, Function.comp_def, ofBlock]
-  congr 1
-  refine List.flatMap_congr fun b _ ↦ List.map_congr_left fun x _ ↦ ?_
-  congr 1
-  funext co
-  cases co <;> rfl
-
-/-- **Today's stacked relation is the tuple relation at the stack's columns**, with the Keccak
-region's predicate. -/
-theorem m3Holds_iff (I : M3Instance) (input : I.Stmt) (q : Column I.μ) :
-    Snark.M3Holds I input q ↔ M3Holds (toGeneric I) input (I.column q) ∧ I.aux q := by
-  unfold Snark.M3Holds M3Holds M3Instance.Balanced Instance.Balanced
-  rw [tuples_toGeneric, tuples_toGeneric]
-  simp only [and_assoc]
-  rfl
-
-/-- The honest relations agree likewise. -/
-theorem m3Honest_iff (I : M3Instance) (input : I.Stmt) (q : Column I.μ) :
-    Snark.M3Honest I input q ↔ (M3Honest (toGeneric I) input (I.column q) ∧ I.aux q) := by
-  unfold Snark.M3Honest M3Honest
-  rw [m3Holds_iff]
-  constructor
-  · rintro ⟨⟨h, ha⟩, hp⟩
-    exact ⟨⟨h, hp⟩, ha⟩
-  · rintro ⟨⟨h, hp⟩, ha⟩
-    exact ⟨⟨h, ha⟩, hp⟩
+-- Every clause is a finite check over computable data.
+deriving instance Decidable for Instance.ConstraintsVanish, Instance.Balanced,
+  Instance.CountsNonzero, Instance.PaddingHonest, Instance.PublicLinesHold, M3Holds, M3Honest
 
 end
 end Snark.M3.Generic

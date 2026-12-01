@@ -474,7 +474,7 @@ def entryColumn (k : Fin 13) : Column prog.logSize :=
 
 /-- The six boundary blocks (`layout.rs`): the state boundary, the memory seed and
 finalize, the bytecode seed and finalize. -/
-def boundary : List (BoundaryBlock (shape prog s)) :=
+def boundary : List (BoundaryBlock (shape prog s) 16) :=
   let entries : List (Coord (shape prog s) prog.logSize) :=
     (List.finRange 13).map fun k ↦ .known (entryColumn prog k)
   [⟨0, .push, coords [.const (channelSep StatePush.toRaw), .const 1, .const 1]⟩,
@@ -565,10 +565,12 @@ end LeanIsa
 
 open LeanIsa
 
-/-- The leanISA instance of the public program `prog` at the announced sizes `s`. -/
-abbrev leanIsaInstance (prog : LeanIsaProgram) (s : Sizes) : M3Instance where
+/-- The leanISA arithmetization of the public program `prog` at the announced sizes `s`, over a
+tuple of columns. -/
+abbrev leanIsaGeneric (prog : LeanIsaProgram) (s : Sizes) : M3.Generic.Instance where
   toShape := shape prog s
   Stmt := PublicInput
+  w := 16
   constraints := constraints
   flushes := flushes
   d := 2
@@ -579,11 +581,15 @@ abbrev leanIsaInstance (prog : LeanIsaProgram) (s : Sizes) : M3Instance where
   rows_le := rows_le prog s
   padRow := padRow
   boundary := boundary prog s
+  nLines := 2
+  publicLines := publicLines prog s
+
+/-- The leanISA instance of the public program `prog` at the announced sizes `s`. -/
+abbrev leanIsaInstance (prog : LeanIsaProgram) (s : Sizes) : M3Instance where
+  toInstance := leanIsaGeneric prog s
   μ := leanIsaμ prog s
   layout := layout prog s
   derived := derived prog s
-  nLines := 2
-  publicLines := publicLines prog s
   keccak := some (keccakRegion prog s)
 
 namespace LeanIsa
@@ -1018,7 +1024,7 @@ theorem leanIsa_conditions : Bus.Conditions (leanIsaInstance prog s) where
     exact Bus.push_fits _
   count_fits := (leafCount_count_le prog s).trans
     ((Bus.blocks_total _ 0).symm.trans_le (Bus.push_fits _))
-  separator j f r r' := flushes_separator j _ (List.getElem_mem f.isLt) r r'
+  separator _ j f r r' := flushes_separator j _ (List.getElem_mem f.isLt) r r'
 
 end LeanIsa
 

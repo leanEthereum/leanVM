@@ -36,23 +36,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.LeanIsa Snark
 region. -/
 abbrev leanIsaWith (prog : LeanIsaProgram) (s : Sizes)
     (fl : Option (KeccakRegion (shape prog s))) : M3Instance where
-  toShape := shape prog s
-  Stmt := PublicInput
-  constraints := constraints
-  flushes := flushes
-  d := 2
-  constraints_degree := constraints_degree
-  flushes_degree := flushes_degree
-  counts := counts
-  rows := rows prog s
-  rows_le := rows_le prog s
-  padRow := padRow
-  boundary := boundary prog s
+  toInstance := leanIsaGeneric prog s
   μ := leanIsaμ prog s
   layout := layout prog s
   derived := derived prog s
-  nLines := 2
-  publicLines := publicLines prog s
   keccak := fl
 
 variable (prog : LeanIsaProgram) (s : Sizes)

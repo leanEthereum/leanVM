@@ -185,7 +185,7 @@ theorem prod_pushLeaves (alphas : List E) (hw : alphas.length = 16) (beta : E) :
   simp only [pushTabs_add_three]
   rw [List.map_range_getD (pushBlocks s) default
     fun b ↦ (tableTab prog s q beta alphas b).prod]
-  rw [M3Instance.tuples, List.map_append, List.prod_append]
+  rw [M3Instance.tuples_eq, List.map_append, List.prod_append]
   simp only [pushTabs]
   rw [prod_framework_push prog s q beta _ hw,
     show ((pushBlocks s).map fun b ↦
@@ -201,7 +201,7 @@ theorem prod_pullLeaves (alphas : List E) (hw : alphas.length = 16) (beta : E) :
   simp only [pullTabs_add_three]
   rw [List.map_range_getD (pullBlocks s) default
     fun b ↦ (tableTab prog s q beta alphas b).prod]
-  rw [M3Instance.tuples, List.map_append, List.prod_append]
+  rw [M3Instance.tuples_eq, List.map_append, List.prod_append]
   simp only [pullTabs]
   rw [prod_framework_pull prog s q beta _ hw,
     show ((pullBlocks s).map fun b ↦
@@ -260,7 +260,7 @@ theorem rowVal_padding (hP : (inst prog s).PaddingHonest q) (t : Fin 6) (x : Fin
   funext i
   rw [rowVal, padding_eq_map_ofK]
   split_ifs with hi
-  · rw [hP (opIdx t) x hx]
+  · rw [show (inst prog s).row q (opIdx t) x = _ from hP (opIdx t) x hx]
     show ofK (padRow (opIdx t) ⟨i, hi⟩) = _
     simp only [padRow, opIdx, show 3 ≤ t.val + 3 by omega, ↓reduceIte, Nat.add_sub_cancel,
       List.getD_eq_getElem?_getD, List.getElem?_map]

@@ -27,7 +27,7 @@ reaches `Seam.bus` only through a bad challenge. The verifier program's doom rea
   cells are nonzero and that meets the clauses no challenge touches is unbalanced: its executed
   rows' two multisets differ. Each side's product is then its executed tuples' product times its
   padding leaves `1 − π_α(d)`, nonzero polynomials whatever the padding rows hold, so the two
-  sides of at most `2^{μ_bus}` leaves collide at no more than `2^{μ_bus}·|E|^16` of the `|E|^17`
+  sides of at most `2^{μ_bus}` leaves collide at no more than `2^{μ_bus}·|E|^w` of the `|E|^{w+1}`
   challenges (`card_paddedSideProduct_collision_le`). A zero executed count cell makes the count
   product zero at every challenge (`countsNonzero_of_prod`).
 * **The roots** (`roots_reflect`), at no error: a root that passes the check `R_c ≠ 0` and is
@@ -58,28 +58,28 @@ variable {I : M3Instance}
 
 /-! ## The challenges -/
 
-/-- From a stack outside `M3Holds`, at most `2^{μ_bus}·|E|^16` challenges `(α, β)` lead into
+/-- From a stack outside `M3Holds`, at most `2^{μ_bus}·|E|^w` challenges `(α, β)` lead into
 `afterChallenge`: none if an executed count cell is zero (the count product is then zero) or a
 clause no challenge touches fails, a collision of the two products otherwise, whatever the padding
 rows hold (Proposition `prop:pad`). -/
 theorem card_afterChallenge_le (h : Conditions I) (s : I.Stmt) (o : ∀ i, TheOracle I i)
     (hs : ¬ M3Holds I s (theStack o)) :
-    Nat.card {ab : (Fin 16 → E) × E // (((s, ab), o), ()) ∈ afterChallenge I} ≤
-      2 ^ I.μBus * (2 ^ 128) ^ 16 := by
+    Nat.card {ab : (Fin I.w → E) × E // (((s, ab), o), ()) ∈ afterChallenge I} ≤
+      2 ^ I.μBus * (2 ^ 128) ^ I.w := by
   rw [← card_E, ← Nat.card_eq_fintype_card]
   by_cases hrest : I.CountsNonzero (theStack o) ∧ I.ConstraintsVanish (theStack o) ∧
       I.PublicLinesHold s (theStack o) ∧ I.aux (theStack o)
   · have hb : ¬ I.Balanced (theStack o) := fun hb ↦
       hs ⟨hrest.2.1, hb, hrest.1, hrest.2.2.1, hrest.2.2.2⟩
-    have hne : (I.tuples (theStack o) .push : Multiset (Vector K 16)) ≠
-        (I.tuples (theStack o) .pull : Multiset (Vector K 16)) :=
+    have hne : (I.tuples (theStack o) .push : Multiset (Vector K I.w)) ≠
+        (I.tuples (theStack o) .pull : Multiset (Vector K I.w)) :=
       fun he ↦ hb (Multiset.coe_eq_coe.mp he)
-    have hP : (sidePadTuples I (theStack o) .push : Multiset (Vector K 16)).card +
-        (I.tuples (theStack o) .push : Multiset (Vector K 16)).card ≤ 2 ^ I.μBus := by
+    have hP : (sidePadTuples I (theStack o) .push : Multiset (Vector K I.w)).card +
+        (I.tuples (theStack o) .push : Multiset (Vector K I.w)).card ≤ 2 ^ I.μBus := by
       rw [Multiset.coe_card, Multiset.coe_card, length_side (k := 0) rfl, ← blocks_total]
       exact push_fits I
-    have hQ : (sidePadTuples I (theStack o) .pull : Multiset (Vector K 16)).card +
-        (I.tuples (theStack o) .pull : Multiset (Vector K 16)).card ≤ 2 ^ I.μBus := by
+    have hQ : (sidePadTuples I (theStack o) .pull : Multiset (Vector K I.w)).card +
+        (I.tuples (theStack o) .pull : Multiset (Vector K I.w)).card ≤ 2 ^ I.μBus := by
       rw [Multiset.coe_card, Multiset.coe_card, length_side (k := 1) rfl]
       exact h.pull_fits
     refine (Finite.card_le_of_embedding (Subtype.impEmbedding _ _ fun ab hab ↦ ?_)).trans
@@ -89,14 +89,14 @@ theorem card_afterChallenge_le (h : Conditions I) (s : I.Stmt) (o : ∀ i, TheOr
       ∏ x : Fin (2 ^ I.μBus), (pullLeaves I ab.1 ab.2 (theStack o))[x] at hprod
     rw [prod_pushLeaves, prod_pullLeaves h] at hprod
     exact hprod
-  · have : IsEmpty {ab : (Fin 16 → E) × E // (((s, ab), o), ()) ∈ afterChallenge I} :=
+  · have : IsEmpty {ab : (Fin I.w → E) × E // (((s, ab), o), ()) ∈ afterChallenge I} :=
       ⟨fun ab ↦ hrest ⟨countsNonzero_of_prod h _ _ _ ab.2.2.1, ab.2.2.2⟩⟩
     rw [Nat.card_of_isEmpty]
     exact Nat.zero_le _
 
 /-- The challenges' count over their number is the slot's error, `2^{μ_bus}/|E|`. -/
 private theorem challenge_error_eq :
-    ((2 ^ I.μBus * (2 ^ 128) ^ 16 : ℕ) : ℝ≥0) / (Nat.card ((Fin 16 → E) × E) : ℝ≥0) =
+    ((2 ^ I.μBus * (2 ^ 128) ^ I.w : ℕ) : ℝ≥0) / (Nat.card ((Fin I.w → E) × E) : ℝ≥0) =
       overE (2 ^ I.μBus) := by
   rw [← card_E, ← Nat.card_eq_fintype_card]
   have hE : (Nat.card E : ℝ≥0) ≠ 0 := by
@@ -104,18 +104,18 @@ private theorem challenge_error_eq :
     exact_mod_cast Fintype.card_ne_zero
   rw [overE, ← Nat.card_eq_fintype_card, Nat.card_prod, Nat.card_fun, Nat.card_fin]
   push_cast
-  rw [mul_comm ((Nat.card E : ℝ≥0) ^ 16) (Nat.card E : ℝ≥0),
-    mul_div_mul_right _ _ (pow_ne_zero 16 hE)]
+  rw [mul_comm ((Nat.card E : ℝ≥0) ^ I.w) (Nat.card E : ℝ≥0),
+    mul_div_mul_right _ _ (pow_ne_zero I.w hE)]
 
 open Classical in
 /-- From a stack outside `M3Holds`, the challenges `(α, β)` that lead into `afterChallenge` are
 at most a fraction `2^{μ_bus}/|E|` of them (Theorem 5.1). -/
 theorem challenge_card_le (h : Conditions I) (s : I.Stmt) (o : ∀ i, TheOracle I i)
     (hs : ((s, o), ()) ∉ Seam.commit I) :
-    (Fintype.card ((Fin 16 → E) × E) : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun ab ↦
+    (Fintype.card ((Fin I.w → E) × E) : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun ab ↦
       (((s, ab), o), ()) ∈ afterChallenge I).card : ℝ≥0∞) ≤ (overE (2 ^ I.μBus) : ℝ≥0∞) := by
-  have hle : (Finset.univ.filter fun ab : (Fin 16 → E) × E ↦
-      (((s, ab), o), ()) ∈ afterChallenge I).card ≤ 2 ^ I.μBus * (2 ^ 128) ^ 16 := by
+  have hle : (Finset.univ.filter fun ab : (Fin I.w → E) × E ↦
+      (((s, ab), o), ()) ∈ afterChallenge I).card ≤ 2 ^ I.μBus * (2 ^ 128) ^ I.w := by
     rw [← Fintype.card_subtype, ← Nat.card_eq_fintype_card]
     exact card_afterChallenge_le h s o hs
   rw [← challenge_error_eq, ENNReal.coe_div (by

@@ -67,7 +67,7 @@ theorem pushLeaves_leanIsa (prog : LeanIsaProgram) (s : Sizes) :
     (leanIsaInstance prog s).pushLeaves = (1 + 2 ^ s.logMem + 2 ^ prog.logSize) +
       ∑ t : Fin 6, ((LeanIsa.flushes (opIdx t)).filter fun f ↦ decide (f.1 = Side.push)).length *
         2 ^ s.τ t := by
-  rw [M3Instance.pushLeaves, ← List.ofFn_eq_map, List.sum_ofFn]
+  rw [M3.Generic.Instance.pushLeaves, ← List.ofFn_eq_map, List.sum_ofFn]
   congr 1
   · show (((boundary prog s).filter fun b ↦ decide (b.side = .push)).map fun b ↦ 2 ^ b.κ).sum = _
     simp only [boundary, List.filter_cons, List.filter_nil, decide_true, decide_false,

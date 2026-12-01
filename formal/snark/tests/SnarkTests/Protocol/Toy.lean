@@ -94,7 +94,7 @@ private theorem flush_totalDegree (k : Fin 16) : (flush.2.get k).totalDegree ≤
   · simp
 
 /-- The one boundary block: pulls `(0, [1, 1], 0, …)`. -/
-def boundary : BoundaryBlock shape where
+def boundary : BoundaryBlock shape 16 where
   κ := 1
   side := .pull
   coords := Vector.ofFn fun k ↦ if k.val = 1 then .known ⟨#v[1, 1]⟩ else .const 0
@@ -103,6 +103,7 @@ def boundary : BoundaryBlock shape where
 abbrev toy : M3Instance where
   toShape := shape
   Stmt := K
+  w := 16
   constraints := fun _ ↦ [constraint]
   flushes := fun _ ↦ [flush]
   d := 2

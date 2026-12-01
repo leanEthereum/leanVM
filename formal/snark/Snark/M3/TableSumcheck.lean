@@ -315,7 +315,7 @@ private theorem weightedCubeSum_table (x : Data I) (o : ∀ i, TheOracle I i) (t
       eval₂Mle (I.column (theStack o) ⟨t.1, i⟩).values (algebraMap K E) (boolVec y) =
         ofK (I.row (theStack o) t.1 y i) := fun y i ↦ by
     rw [eval₂Mle, evalMle_boolVec]
-    simp [CMlPolynomialEval.map, M3Instance.row, Vector.get_eq_getElem]
+    simp [CMlPolynomialEval.map, M3.Generic.Instance.row, Vector.get_eq_getElem]
   simp only [hrow, rowValue, mul_add, Finset.sum_add_distrib, Finset.mul_sum]
   congr 1
   · rw [Finset.sum_comm]

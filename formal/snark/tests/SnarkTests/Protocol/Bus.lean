@@ -89,14 +89,14 @@ private theorem flush_totalDegree (k : Fin 16) : (flush.2.get k).totalDegree ≤
     · simp
 
 /-- Two constant tuples `(7, 0, …)` on a side. -/
-def constBlock (s : Side) : BoundaryBlock shape where
+def constBlock (s : Side) : BoundaryBlock shape 16 where
   κ := 1
   side := s
   coords := Vector.ofFn fun k ↦ if k.val = 0 then .const (K.ofBits 7) else .const 0
 
 /-- The pull block `(0, 1, c, 0, …)`: the flush's separator, a known column of ones and the
 committed count column. -/
-def countPull : BoundaryBlock shape where
+def countPull : BoundaryBlock shape 16 where
   κ := 1
   side := .pull
   coords := Vector.ofFn fun k ↦
@@ -106,6 +106,7 @@ def countPull : BoundaryBlock shape where
 abbrev busToy : M3Instance where
   toShape := shape
   Stmt := Unit
+  w := 16
   constraints := fun _ ↦ [constraint]
   flushes := fun _ ↦ [flush]
   d := 2
@@ -139,10 +140,10 @@ theorem μBus_eq : busToy.μBus = 2 := by
 
 /-- A flush whose slot 0 is the zero polynomial meets the separator condition. -/
 theorem separator_of_zero {I : M3Instance}
-    (h0 : ∀ j (f : Fin (I.flushes j).length), (flushPolys j f)[0] = 0) :
-    ∀ j (f : Fin (I.flushes j).length) (r r' : Fin (I.width j) → K),
-      ((flushPolys j f)[0]).eval r = ((flushPolys j f)[0]).eval r' := fun j f r r' ↦ by
-  rw [h0 j f, CMvPolynomial.eval_zero, CMvPolynomial.eval_zero]
+    (h0 : ∀ (hw : 0 < I.w) j (f : Fin (I.flushes j).length), (flushPolys j f)[0]'hw = 0) :
+    ∀ (hw : 0 < I.w) j (f : Fin (I.flushes j).length) (r r' : Fin (I.width j) → K),
+      ((flushPolys j f)[0]'hw).eval r = ((flushPolys j f)[0]'hw).eval r' := fun hw j f r r' ↦ by
+  rw [h0 hw j f, CMvPolynomial.eval_zero, CMvPolynomial.eval_zero]
 
 /-- The side conditions hold. -/
 theorem conditions : Conditions busToy where
@@ -150,7 +151,7 @@ theorem conditions : Conditions busToy where
   constrained := fun j _ ↦ by rw [μBus_eq]; fin_cases j; decide
   pull_fits := by rw [μBus_eq]; decide
   count_fits := by rw [μBus_eq]; decide
-  separator := separator_of_zero fun _ f ↦ by
+  separator := separator_of_zero fun _ _ f ↦ by
     obtain ⟨_ | _, hf⟩ := f
     · show (SnarkTests.Bus.flush.2)[0] = 0
       simp [SnarkTests.Bus.flush]
@@ -260,7 +261,7 @@ bus's permutation on a concrete stack, so the facts are hypotheses here. -/
 theorem roots_unchecked_escape {I : M3Instance} (h : Conditions I) (s : I.Stmt)
     (q : Column I.μ) (hb : I.Balanced q) (hc : I.ConstraintsVanish q)
     (hl : I.PublicLinesHold s q) (ha : I.aux q) (hpad : I.PaddingHonest q)
-    (hz : ¬ I.CountsNonzero q) (α : Fin 16 → E) (β : E) :
+    (hz : ¬ I.CountsNonzero q) (α : Fin I.w → E) (β : E) :
     let o : ∀ i, TheOracle I i := fun _ ↦ q
     let r := rootsHonest I (((s, (α, β)), o), ())
     (((s, (α, β)), o), ()) ∉ afterChallenge I ∧
@@ -292,7 +293,7 @@ theorem toyConditions : Conditions Toy.toy where
   constrained := fun _ _ ↦ by rw [toy_μBus_eq]
   pull_fits := by rw [toy_μBus_eq]; decide
   count_fits := by rw [toy_μBus_eq]; decide
-  separator := separator_of_zero fun _ f ↦ by
+  separator := separator_of_zero fun _ _ f ↦ by
     obtain ⟨_ | _, hf⟩ := f
     · show (Toy.flush.2)[0] = 0
       simp [Toy.flush]
