@@ -32,7 +32,7 @@ The bus phase (`verifyBusBalance`) and the table phase (`tablePhaseClaims`) are 
 namespace LeanVM.Protocol.EndToEnd.Front
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
-open Snark Snark.EndToEnd.Front
+open Snark Snark.Gadgets
 open Snark.M3.Generic (OracleInstance HookFid HookSpec toAlpha values_keep)
 open CompPoly CMlPolynomialEval
 open scoped NNReal ENNReal
@@ -226,7 +226,7 @@ protocol's last message, `values_keep`), then the bytecode's share (`shareCheckS
 candidate oracle `o₀`; each of its rounds' challenges at `2/|E|`). The bytecode has
 `2 ^ (logBytecode + busBits)` words and its log-size is within the push side's depth, as
 `build_layout` makes them. -/
-noncomputable def leanVmHookSpec (pd : Digest256) (hs : Snark.EndToEnd.Front.CandsStable cands)
+noncomputable def leanVmHookSpec (pd : Digest256) (hs : Snark.Gadgets.CandsStable cands)
     (o₀ : ∀ i, TheOracle I i) (he : roundError 1 2 + 0 ≤ εmax)
     (hbc : layout.bytecode.length = 2 ^ (layout.logBytecode + busBits))
     (hlb : layout.logBytecode ≤ I.μBus) :

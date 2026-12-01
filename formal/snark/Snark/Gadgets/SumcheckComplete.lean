@@ -43,7 +43,7 @@ Nothing here is specific to a phase: the bus's GKR layers (equality mode), the t
 and the Keccak reduction's sumchecks all instantiate it.
 -/
 
-namespace Snark.EndToEnd.Complete
+namespace Snark.SumcheckComplete
 
 open Iop.Prover (Script)
 
@@ -293,4 +293,4 @@ theorem follows_sumcheck (count : ℕ) (hcount : 2 ≤ count) (claimOf : List E 
     simpa using hf
 
 end
-end Snark.EndToEnd.Complete
+end Snark.SumcheckComplete

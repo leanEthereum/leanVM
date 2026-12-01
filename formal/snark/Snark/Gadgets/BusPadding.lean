@@ -26,7 +26,7 @@ from the low bit (`paddingWeight`); the bus phase writes it as the extension of 
   executed and `pad_{2^m} = 0`.
 -/
 
-namespace Snark.EndToEnd.Front
+namespace Snark.Gadgets
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol CompPoly CMlPolynomialEval
 
@@ -164,4 +164,4 @@ theorem padWeight_ofFn_take (p : List E) {m : ℕ} (n : ℕ) (hm : m ≤ p.lengt
 
 end
 
-end Snark.EndToEnd.Front
+end Snark.Gadgets

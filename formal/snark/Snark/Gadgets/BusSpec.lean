@@ -42,7 +42,7 @@ This module specifies, in the calculus of `Iop.Statement.Verifier.RoundByRound`:
   one value at most) and `interpLead` (a group of such challenges before a follower).
 -/
 
-namespace Snark.EndToEnd.Front
+namespace Snark.Gadgets
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop
 open OracleComp OracleSpec
@@ -480,4 +480,4 @@ noncomputable def wireSumcheckSpec {m : ℕ} (H : Φ.Consistent m) (S : Φ.Sound
 end FirstWord
 
 end
-end Snark.EndToEnd.Front
+end Snark.Gadgets

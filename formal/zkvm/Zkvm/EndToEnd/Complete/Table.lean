@@ -46,7 +46,7 @@ over the free coordinates, the first challenge binding the highest one.
 * `follows_tablePhase`: the honest prover follows `tablePhase`, every claim it returns true.
 -/
 
-open Iop Snark Snark.EndToEnd Snark.EndToEnd.Complete
+open Iop Snark Snark.SumcheckComplete
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
@@ -468,7 +468,7 @@ noncomputable def hTable (bus : BusResult) : Script (List Verifier.ColumnClaim) 
 theorem colEval_opIdx (t : Fin 6) (i : Fin (width (opIdx t))) (z : Vector E (s.τ t)) :
     colEval prog s q ⟨opIdx t, i⟩ z = multilinearEval (tableColList prog s q t i) z.toList := by
   unfold colEval CompPoly.CMlPolynomialEval.eval₂Mle
-  refine (Front.multilinearEval_eq_evalMle (CompPoly.CMlPolynomialEval.map (algebraMap K E)
+  refine (Gadgets.multilinearEval_eq_evalMle (CompPoly.CMlPolynomialEval.map (algebraMap K E)
     ((inst prog s).column q ⟨opIdx t, i⟩).values) z).symm.trans ?_
   congr 1
   simp [CompPoly.CMlPolynomialEval.map, tableColList, Vector.toList_map]

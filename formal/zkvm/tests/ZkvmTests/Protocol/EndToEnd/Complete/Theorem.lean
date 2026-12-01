@@ -29,7 +29,7 @@ open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Iop Snark LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Snark.EndToEnd.Complete
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Snark.SumcheckComplete
 open LeanVM.Protocol.KeccakHash
 open Iop.Prover (Commits Follows)
 

@@ -38,7 +38,7 @@ words is pcs's (`Pcs.RingClaimHolds`, `Pcs/Ring/Reduction.lean`):
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Pcs.Verifier Pcs.Ring LeanVM.Protocol.KeccakGkr Pcs Snark.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Pcs.Verifier Pcs.Ring LeanVM.Protocol.KeccakGkr Pcs Snark.Gadgets
 open LeanVM.Semantics LeanVM.Protocol.LeanIsa
 
 @[expose] public section

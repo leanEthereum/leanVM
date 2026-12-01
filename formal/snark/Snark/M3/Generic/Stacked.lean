@@ -26,7 +26,7 @@ The M3 core (`core W lay`) returns claims on the instance's columns, some of the
 
 namespace Snark.M3.Generic
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop Snark.Piop Snark.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop Snark.Piop Snark.Gadgets
 open scoped NNReal ENNReal
 
 @[expose] public section

@@ -27,7 +27,7 @@ A polynomial IOP on one committed stack makes its claims on columns; the stack i
 namespace Snark.Piop
 
 open LeanVM.Parameters Iop CompPoly CMlPolynomialEval
-open Snark.EndToEnd.Front (stackClaim_holds_eqEval_iff)
+open Snark.Gadgets (stackClaim_holds_eqEval_iff)
 open Iop.Prover (Script)
 open scoped ENNReal
 

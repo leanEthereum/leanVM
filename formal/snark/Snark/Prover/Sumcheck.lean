@@ -25,7 +25,7 @@ import Mathlib.Algebra.Polynomial.BigOperators
 namespace Snark.Prover
 
 open LeanVM.Parameters LeanVM.Protocol.Compile Iop Polynomial Iop.Prover
-open Snark.EndToEnd.Complete (coeffsOf PolyLE hSumcheck polyEval_eq_sum)
+open Snark.SumcheckComplete (coeffsOf PolyLE hSumcheck polyEval_eq_sum)
 
 @[expose] public section
 
@@ -78,7 +78,7 @@ theorem coeffsOf_eq {d : ℕ} {l : List E} (hl : l.length = d + 1) (hd : d < 2 ^
 
 /-- The statement's wire form is the specification's. -/
 theorem wire_eq (mode : Option E) (c : List E) :
-    wire mode c = Snark.EndToEnd.Complete.wire mode c := by
+    wire mode c = Snark.SumcheckComplete.wire mode c := by
   cases mode <;> rfl
 
 end

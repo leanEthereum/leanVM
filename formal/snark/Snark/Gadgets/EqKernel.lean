@@ -26,7 +26,7 @@ CompPoly's `lagrangeBasis` (`fingerprintWeights`).
   characteristic two.
 -/
 
-namespace Snark.EndToEnd.Front
+namespace Snark.Gadgets
 
 open LeanVM.Parameters Iop CompPoly CMlPolynomialEval
 
@@ -82,4 +82,4 @@ theorem lagrangeBasis_ofFn_getD {n : ℕ} {l : List E} (hl : l.length = n) (x : 
     Vector.getElem_ofFn, CharTwo.sub_eq_add]
 
 end
-end Snark.EndToEnd.Front
+end Snark.Gadgets

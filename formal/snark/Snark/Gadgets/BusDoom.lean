@@ -18,7 +18,7 @@ public import Snark.Piop.Field
 A front phase's steps are a checked message or a checked challenge, each between two relations on `(statement, oracles)`. The verifier program carries the statement in its variables (the GKR state, the sumcheck's claim and point), so its doom after a sub-program can be stated on the step's relation: `RelDoom C R x`, no oracle `o` of the candidate set `C` has `((x, o), ()) ∈ R`. A prover message that passes its check keeps it when the check reflects the output relation (`say_keep`), and a challenge escapes it, over the candidates, with probability at most `|C|` times the fraction of bad challenges (`draw_escape_le`; for batching by powers, `batch_escape_le` from `card_badBatch_le`): the count of bad challenges that `Spec.sampleE` asks for.
 -/
 
-namespace Snark.EndToEnd.Front
+namespace Snark.Gadgets
 
 open LeanVM.Parameters LeanVM.Protocol OracleComp OracleSpec Iop
 open scoped NNReal ENNReal
@@ -159,4 +159,4 @@ theorem batch_escape_le {k : ℕ} (value : S → Fin k → E) (out : S → E →
 end Draw
 
 end
-end Snark.EndToEnd.Front
+end Snark.Gadgets

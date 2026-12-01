@@ -23,7 +23,7 @@ section
 namespace LeanVMTests.Protocol.EndToEnd.Front.BusPadding
 
 open LeanVM.Parameters LeanVM.Protocol Snark LeanVM.Protocol.Verifier Iop
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front Snark.EndToEnd.Front
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front Snark.Gadgets
 
 #guard (List.range 8).all fun x ↦ (List.range 9).all fun n ↦
   decide (paddingWeight (boolPoint 3 x) n = if n ≤ x then 1 else 0)
@@ -145,7 +145,7 @@ namespace LeanVMTests.Protocol.EndToEnd.Front.TableFid
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Snark
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front Snark.EndToEnd.Front Snark.TableSumcheck
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front Snark.Gadgets Snark.TableSumcheck
 open CompPoly CPoly
 open Snark.M3.Generic (toAlpha)
 

@@ -51,7 +51,7 @@ end
 
 /-- The statement's round grind is the specification's, for a round of `count` coefficients. -/
 theorem roundGrind_eq {count : ℕ} {c : List E} (hc : c.length = count) (mode : Option E) :
-    roundGrind mode c = Snark.EndToEnd.Complete.roundBits count mode := by
+    roundGrind mode c = Snark.SumcheckComplete.roundBits count mode := by
   subst hc; rfl
 
 /-- **The scripts make the same moves**, and end in results related by `R`. -/

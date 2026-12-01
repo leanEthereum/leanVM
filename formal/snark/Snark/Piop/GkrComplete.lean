@@ -41,7 +41,7 @@ products close the step; the new values are the children's extensions at the fre
 
 namespace Snark.Piop
 
-open Iop Snark.EndToEnd.Complete
+open Iop Snark.SumcheckComplete
 open Iop.Prover (Script)
 open LeanVM.Parameters LeanVM.Protocol.Compile Iop
 open Finset CompPoly CMlPolynomialEval
@@ -530,7 +530,7 @@ theorem gkrReduction_complete :
     show List.ofFn x.2 = _
     congr 1
     funext t
-    rw [multilinearEval_up_root (hL t), hin.2 t, prod_eq_prod_vecOf _ (hL t), Snark.EndToEnd.Front.vecOf_toList]
+    rw [multilinearEval_up_root (hL t), hin.2 t, prod_eq_prod_vecOf _ (hL t), Snark.Gadgets.vecOf_toList]
   have hk : ∀ cs' (a b : GkrState), (cs' = commits h ∧ a = b ∧
       GkrInv (fun t ↦ (leaves x.1 o t).toList) μ 0 b) →
       Follows (fun _ _ y ↦ y.2.1.length = μ ∧ y.2.2.length = n ∧ GkrOut leaves riders y o)
@@ -538,9 +538,9 @@ theorem gkrReduction_complete :
     rintro cs' a b ⟨-, -, -, hpl, hv⟩
     have hpl' : b.point.length = μ := by simpa using hpl
     refine ⟨hpl', by simp [hv], fun t ↦ ?_, fun r hr ↦ ?_⟩
-    · show evalMle (leaves x.1 o t) (Snark.EndToEnd.Front.vecOf μ b.point) = b.values.getD t 0
-      rw [hv, ← Snark.EndToEnd.Front.multilinearEval_eq_evalMle,
-        Snark.EndToEnd.Front.toList_vecOf _ hpl']
+    · show evalMle (leaves x.1 o t) (Snark.Gadgets.vecOf μ b.point) = b.values.getD t 0
+      rw [hv, ← Snark.Gadgets.multilinearEval_eq_evalMle,
+        Snark.Gadgets.toList_vecOf _ hpl']
       simp [List.getD_eq_getElem?_getD, up]
     · rw [evalMle_eq_sum]
       exact Finset.sum_eq_zero fun i _ ↦ by rw [hin.1 r hr i, zero_mul]

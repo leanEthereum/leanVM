@@ -131,7 +131,7 @@ the bus and table phases' follower lead alone. Every other group's error, at `Lâ
 namespace LeanVM.Protocol.EndToEnd.Sound
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Snark.EndToEnd.Front
+open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Snark.Gadgets
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 open Snark.M3.Generic (abError xiError)
 open scoped ENNReal NNReal

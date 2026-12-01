@@ -354,7 +354,7 @@ section
 namespace LeanVM.Prover.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.KeccakGkr Finset
-open Snark.EndToEnd.Complete (coeffsOf hSumcheck)
+open Snark.SumcheckComplete (coeffsOf hSumcheck)
 
 @[expose] public section
 
@@ -589,7 +589,7 @@ section
 namespace LeanVM.Prover.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.KeccakGkr Finset
-open Snark.EndToEnd.Complete (hSumcheck)
+open Snark.SumcheckComplete (hSumcheck)
 
 @[expose] public section
 
@@ -800,7 +800,7 @@ at `s` extended multilinearly, its first coordinates bound to `acc`:
 namespace LeanVM.Prover.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.KeccakGkr Finset
-open Snark.EndToEnd.Complete (coeffsOf)
+open Snark.SumcheckComplete (coeffsOf)
 
 @[expose] public section
 
@@ -955,7 +955,7 @@ weights (`Wt w`) over the `11` position bits, at the challenges `pre`.
 namespace LeanVM.Prover.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.KeccakGkr Finset
-open Snark.EndToEnd.Complete (hSumcheck)
+open Snark.SumcheckComplete (hSumcheck)
 
 @[expose] public section
 

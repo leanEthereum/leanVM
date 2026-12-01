@@ -289,7 +289,7 @@ doom of the claim at depth `12`, on the committed inputs.
 namespace LeanVM.Protocol.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
-open Snark.EndToEnd.Front
+open Snark.Gadgets
 open scoped ENNReal
 
 @[expose] public section
@@ -356,7 +356,7 @@ ending at the slot point `ρ` on `W̃(ρ)·Q̃(ρ)`; the verifier computes `W̃(
 namespace LeanVM.Protocol.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
-open Snark.EndToEnd.Complete Finset
+open Snark.SumcheckComplete Finset
 open scoped ENNReal
 
 @[expose] public section
@@ -528,7 +528,7 @@ The claim at depth `12` is on the committed inputs, slot `25m + ℓ` of `q_kecca
 namespace LeanVM.Protocol.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
-open Snark.EndToEnd.Complete Finset
+open Snark.SumcheckComplete Finset
 open scoped ENNReal
 
 @[expose] public section
@@ -717,7 +717,7 @@ challenges escaping at `L₀·2/|E|`; the carried predicate `R` rides along.
 namespace LeanVM.Protocol.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
-open Snark.EndToEnd.Front Finset
+open Snark.Gadgets Finset
 open scoped ENNReal
 
 @[expose] public section
@@ -848,7 +848,7 @@ input at `inst` passes every check here (the phase drawing `inst` charges that, 
 namespace LeanVM.Protocol.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop Pcs LeanVM.Protocol.Verifier
-open Snark.EndToEnd.Front Finset
+open Snark.Gadgets Finset
 open scoped ENNReal
 
 @[expose] public section

@@ -301,7 +301,7 @@ section
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd
-open Iop.Prover LeanVM.Protocol.EndToEnd.Complete Snark.EndToEnd.Complete Finset
+open Iop.Prover LeanVM.Protocol.EndToEnd.Complete Snark.SumcheckComplete Finset
 open Snark.Piop (multilinearEval_boolPoint child)
 
 @[expose] public section
@@ -1609,7 +1609,7 @@ namespace LeanVM.Prover
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop.Prover Finset
 open Iop (boolPoint)
-open Snark.EndToEnd.Complete (coeffsOf hSumcheck)
+open Snark.SumcheckComplete (coeffsOf hSumcheck)
 open LeanVM.Protocol.EndToEnd.Complete
 
 @[expose] public section
@@ -2047,7 +2047,7 @@ equality kernel of its point on the whole stack. The scatter adds them in place
 namespace LeanVM.Prover.Enc
 
 open LeanVM.Parameters Iop.Prover Iop Pcs.Whir.Complete LeanVM.Protocol Pcs
-open LeanVM.Protocol.EndToEnd Snark.EndToEnd LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.KeccakGkr Finset
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 
@@ -2157,7 +2157,7 @@ theorem onStack_boolPoint {layout : Layout} {c : ColumnClaim} {μ y : ℕ}
   set pl := layout.placement c.column with hpl
   rw [← block_ite pl.index (fun j ↦ (eqKernel c.point).getD j 0)]
   simp only [ColumnClaim.stackClaim, Placement.stackPoint_eq_drop, ← hpl, hμ,
-    Front.selectorPoint_eq_boolPoint, Front.drop_boolPoint]
+    Snark.Gadgets.selectorPoint_eq_boolPoint, Front.drop_boolPoint]
   rw [boolPoint_split hv y, eqEval_append _ _ _ _ (by rw [hlen, length_boolPoint]),
     eqEval_selector hv hy, eqKernel_getD_eqAt _ (by rw [hlen]; exact Nat.mod_lt _ (by positivity)),
     ← Front.eqEval_boolPoint_eqAt, hlen]
@@ -2228,7 +2228,7 @@ theorem ringSwitchClaim_boolPoint {layout : Layout} {target : E} {point f g : Li
   set pl := layout.placement qkeccak with hpl
   rw [← block_ite pl.index (fun j ↦ ringPhi f g ((eqKernel point).getD j 0))]
   simp only [ringSwitchClaim, Placement.eqAbove, ← hpl, length_boolPoint,
-    Front.selectorPoint_eq_boolPoint, Nat.shiftRight_eq_div_pow, Front.drop_boolPoint]
+    Snark.Gadgets.selectorPoint_eq_boolPoint, Nat.shiftRight_eq_div_pow, Front.drop_boolPoint]
   rw [eqEval_selector hv hy, Front.take_boolPoint μ _ y hv, ← Front.boolPoint_mod,
     ringWeight_boolPoint hlen hf hg (Nat.mod_lt _ (by positivity))]
   split <;> simp
@@ -2488,7 +2488,7 @@ namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Snark.EndToEnd.Complete
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Snark.SumcheckComplete
 open Iop.Prover Pcs.Whir.Complete
 open Air.Flat (EnsembleWitness)
 open OracleComp

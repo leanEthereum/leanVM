@@ -28,10 +28,10 @@ The verifier program's sumcheck (`Iop.sumcheck`, `crates/verifier/src/transcript
 namespace Snark.Piop
 
 open LeanVM.Parameters LeanVM.Protocol.Compile Iop Iop.VerifierProgram
-open Snark.EndToEnd.Front (roundError sumcheckLead sumcheckLead_le sumcheckSpecC candsOne
+open Snark.Gadgets (roundError sumcheckLead sumcheckLead_le sumcheckSpecC candsOne
   cDoom_one_iff candsStable_const candsBounded_one vecOf toList_vecOf toMessage wireDomain
   evaluate_toMessage)
-open Snark.EndToEnd.Complete (PolyLE hSumcheck follows_sumcheck RoundSplit coeffsOf
+open Snark.SumcheckComplete (PolyLE hSumcheck follows_sumcheck RoundSplit coeffsOf
   length_coeffsOf polyEval_coeffsOf)
 open Iop.Prover (Follows interact_of_follows)
 open Iop.Prover (Script)

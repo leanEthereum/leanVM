@@ -36,7 +36,7 @@ it is the product the verifier checks (`shareClaim_full`, `multilinearEval_eq_do
   extension there, so `computedBytecodeValue` accepts it (`follows_bytecodeShare`).
 -/
 
-open Snark.EndToEnd.Complete
+open Snark.SumcheckComplete
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 

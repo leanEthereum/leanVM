@@ -21,7 +21,7 @@ What a read of the bus phase of the right shape is (`BusWit.Shaped`), and the ve
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark Snark.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark Snark.Gadgets
 open Snark.M3.Generic (OracleInstance)
 open LeanVM.Protocol.Verifier
 open scoped NNReal ENNReal

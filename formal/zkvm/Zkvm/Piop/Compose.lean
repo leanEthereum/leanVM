@@ -29,7 +29,7 @@ namespace LeanVM.Protocol.EndToEnd.Sound
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
 open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
-open _root_.Pcs Pcs.Parameters Snark.EndToEnd.Front
+open _root_.Pcs Pcs.Parameters Snark.Gadgets
 open _root_.Pcs (eBatchOf)
 open Snark (isMultiaffine_eqEval_any isMultiaffine_of_multilinear)
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)

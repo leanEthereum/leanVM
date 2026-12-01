@@ -17,7 +17,7 @@ public import Snark.M3.Generic.TablePhase
 
 namespace Snark.M3.Generic
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark.Piop Snark.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark.Piop Snark.Gadgets
 open scoped NNReal ENNReal
 
 @[expose] public section

@@ -28,7 +28,7 @@ escapes it when it escapes for one candidate:
 * `avgE_le_one`, `avgE_indE_le_one`: an average of probabilities is one.
 -/
 
-namespace Snark.EndToEnd.Front
+namespace Snark.Gadgets
 
 open LeanVM.Parameters OracleComp Iop
 open scoped ENNReal NNReal
@@ -137,4 +137,4 @@ theorem avgE_indE_exists_le {β : Type} {C : Set β} (hfin : C.Finite) {L₀ : �
       exact_mod_cast hcard
 
 end
-end Snark.EndToEnd.Front
+end Snark.Gadgets

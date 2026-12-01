@@ -57,7 +57,7 @@ layout, ending in `BusGood`, for a push tree of depth below `64`. No `require` o
 fails on the honest prover.
 -/
 
-open Iop Snark Snark.EndToEnd
+open Iop Snark
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
@@ -242,8 +242,8 @@ theorem columns_length : ∀ t : Fin 6, (tables.getD t default).columns.length =
 theorem paddingWeight_eq_sum (z : List E) (n : ℕ) (hn : n ≤ 2 ^ z.length) :
     paddingWeight z n =
       ∑ y ∈ range (2 ^ z.length), (if n ≤ y then 1 else 0) * eqEval (boolPoint z.length y) z := by
-  rw [Front.paddingWeight_eq_padWeight z n hn, Bus.padWeight, ← Front.multilinearEval_eq_evalMle]
-  have h1 : (Front.vecList z).toList = z := by
+  rw [Gadgets.paddingWeight_eq_padWeight z n hn, Bus.padWeight, ← Gadgets.multilinearEval_eq_evalMle]
+  have h1 : (Gadgets.vecList z).toList = z := by
     apply List.ext_getElem (by simp)
     intro i h1 h2
     simp [List.getElem?_eq_getElem h2]
