@@ -207,7 +207,8 @@ theorem idle_move {e : Env} (hf : WDepthFun e) {fs : BitVec 64} {N : DataMem} {V
       ⟨u, by rw [← hth e.i0 (fun he ↦ hne (he ▸ hi0))]; exact hu, rfl⟩
     refine ⟨hi0, ⟨⟨ws, wk.set k w', pub, qw', hI'⟩, fun p hb ↦ by rw [hdom]; exact hI0.mt.poolMapped p hb,
       hI0.mt.poolNum, fun u hu ↦ ?_, hI0.mt.statics, fun p hp ↦ by rw [hdom]; exact hI0.mt.errMapped p hp⟩,
-      ⟨ws, wk.set k w', pub, qw', hI', hO'⟩, fun p hv ↦ ?_, fun p hp ↦ ?_, fun p hr hN ↦ ?_⟩
+      ⟨ws, wk.set k w', pub, qw', hI', hO'⟩, fun p hv ↦ ?_, ⟨fun p hp ↦ ?_, fun p hr hN ↦ ?_⟩,
+      fun p hr hN hu' ↦ ?_⟩
     · rw [hth e.i0 (fun he ↦ hne (he ▸ hi0))] at hu
       exact hI0.mt.fsEq u hu
     · obtain ⟨hm, hu, hn, hr⟩ := hI0.v p hv
@@ -222,6 +223,11 @@ theorem idle_move {e : Env} (hf : WDepthFun e) {fs : BitVec 64} {N : DataMem} {V
       exact hI0.fix.1 p hp
     · rw [hdom]
       exact hI0.fix.2 p hr hN
+    · rcases usesFn_done hf hI hI' (fun d'' hd'' ↦ .inl hd'') hfsK hu' with h | h
+      · exact hI0.reg p hr hN h
+      · have hm := hI0.fix.2 p hr hN
+        rw [h] at hm
+        cases hm
 
 end
 

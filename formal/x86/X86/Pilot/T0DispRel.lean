@@ -110,7 +110,7 @@ theorem ext_dispRel0 {O : Oracle} {e : Env} (hf : WDepthFun e) {D : Nat} (hS : D
   refine ⟨t, V, Alloc.Reg, d, fs, by rw [hI.i0]; exact ht, hrun, hpc, rfl, hvw.mem, hVr, hI.mt, hI.own,
     by rw [← hret0]; exact hC0.ret, fun p hv ↦ ⟨(hI.v p hv).1, (hI.v p hv).2.1⟩, hret0,
     fun p hp ↦ ⟨by rw [(hI.fix.1 p hp).1]; exact (hI.fix.1 p hp).2, num_not_uses hf hI hp⟩,
-    fun F hP hXF ↦ ?_, fun y t' ht' hst _ _ hI' hG' hl hVy hNy hmk _ ↦ ?_⟩
+    fun F hP hXF ↦ ?_, fun y t' ht' hst _ _ hI' hG' hl hVy hNy hmk hUy _ ↦ ?_⟩
   · obtain ⟨h1, h2, h3, h4, h5, -⟩ := callIn hvw hI hP (hX F _ hXF)
     exact ⟨h1, h2, h3, h4, h5⟩
   have hdQ : ∀ p, Alloc.Reg p → (restrictTo y.1.mem V ∪ restrictTo d Alloc.Reg).get? p = d.get? p := fun p hr ↦ by
@@ -118,7 +118,8 @@ theorem ext_dispRel0 {O : Oracle} {e : Env} (hf : WDepthFun e) {D : Nat} (hS : D
     cases d.get? p <;> rfl
   refine ⟨t', _, by rw [← hI.i0]; exact ht', hst, rfl, ⟨fun p hr ↦ ?_, fun q ↦ ?_⟩,
     ⟨hI.i0, hI', hG', fun p hv ↦ ⟨(hVy p hv).1, (hVy p hv).2, (hI.v p hv).2.2⟩,
-      fun p hp ↦ by rw [hNy p hp]; exact hI.fix.1 p hp, fun p hr hN ↦ hmk p (hI.fix.2 p hr hN)⟩⟩
+      ⟨fun p hp ↦ by rw [hNy p hp]; exact hI.fix.1 p hp, fun p hr hN ↦ hmk p (hI.fix.2 p hr hN)⟩,
+      fun p hr hN ↦ hUy p (hI.fix.2 p hr hN) (hI.reg p hr hN)⟩⟩
   · rw [get_union, rget_not hr, Option.none_or]
   · show AllocModel.live _ q = y.1.live q
     rw [AllocModel.live_congr fun i _ ↦ hdQ _ (DispatchKit.inRange_self AllocModel.base_nw ‹_›), hvw.live, hl]

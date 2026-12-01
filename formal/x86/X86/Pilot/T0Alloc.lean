@@ -275,7 +275,8 @@ theorem alloc_dexec (hlibc : Alloc.Libc) (hRE : RegEnc) (hreg : 2 ^ 47 ≤ Alloc
         fun hv ↦ (hI.v p hv).2.2.2 hr
   refine ⟨hwr, entryGhost e σE ws, hOF, .inl ⟨_, hmid, ?_⟩⟩
   refine ⟨vAfter σ σE V, t', dv', htE, hst', ?_, ⟨fun p hr ↦ ?_, hd3⟩,
-    ⟨h0, hMT, idleOwn_ghost hIPE hI.mt.poolNum, fun p hp ↦ ?_, hFix⟩⟩
+    ⟨h0, hMT, idleOwn_ghost hIPE hI.mt.poolNum, fun p hp ↦ ?_, hFix,
+      fun p hr hN hu ↦ hI.reg p hr hN ((usesFn_after h0 hthE' ht htE hfs' p).mp hu)⟩⟩
   · show _ = (⟨_, t'.pc⟩ : MachineState)
     rw [hretE]
   · rw [hd1 p hr, get_union, rget_not hr, Option.none_or]

@@ -11,9 +11,9 @@ related to the SC state (`Rel0`): `Parked`. Parked states step on under every th
 stays, at a return address outside the program, `PreMT.ret`), so the derivation's states with the parked ones step
 on outside Abort (`closedOut_park`), as `TsoRed3Final.tsoReductionT` asks with `Qd := Aborted`.
 
-`parkedT_of`: the reduction's goal gives Abort on TSO, or a coupling whose replay ends parked with every replayed
-entry disciplined (`ParkedT`): the replay after the goal's node stays parked (`T0Park.Replay.inv`), and no node is
-aborted, so the derivation's state and the parked ones discipline the whole replay (`Replay.ok`).
+`parkedT_of`: the reduction's goal gives Abort on TSO, or a coupling from the derivation whose replay ends parked
+with every replayed entry disciplined (`ParkedT`): the replay after the goal's node stays parked (`T0Park.Replay.inv`),
+and no node is aborted, so the derivation's state and the parked ones discipline the whole replay (`Replay.ok`).
 -/
 
 namespace X86.Pilot.T0Tso
@@ -103,9 +103,11 @@ theorem closedOut_park {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hX 
     exact ⟨mid, ht, fun m h ↦ .inr (hm m h)⟩
 
 /-- **The reduction's goal, parked**: a coupling of `τ` whose replay ends parked, every replayed entry disciplined
-at its start. -/
+at its start, the start a state of the derivation or parked (`closedOut_park`'s set), the buffers as the reduction
+keeps them. -/
 def ParkedT (O : Oracle) (T : Target) (e : Env) (σ0 : CState) (t0 : Thread) (τ : TState) : Prop :=
-  ∃ x l y, Coupled3 O τ x l y ∧ (∀ i en, (i, en) ∈ l → OkEntry x.2 i en) ∧ Parked T e σ0 t0 y
+  ∃ x l y, Coupled3 O τ x l y ∧ (∀ i en, (i, en) ∈ l → OkEntry x.2 i en) ∧ Parked T e σ0 t0 y ∧
+    (DEventually3 O (QSCG T e σ0 t0) x ∨ Parked T e σ0 t0 x) ∧ BufRun τ ∧ ∃ N, BufBelow τ N
 
 /-- **From the tracked reduction's goal**: Abort on TSO, or a parked coupling. -/
 theorem parkedT_of {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hX : ExtTraps (poolOE e O2))
@@ -117,7 +119,7 @@ theorem parkedT_of {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hX : Ex
     Aborted τ.c ∨ ParkedT (poolOE e O2) T e σ0 t0 τ := by
   have hp := parked_steps he hX hKR hok hf hstk hostk hi hpre hs h0 herr hfit
   have hG := closedOut_park he hX hKR hok hf hstk hostk hi hpre hs h0 herr hfit
-  rcases hτ with ⟨x, l, y, hc, l1, l2, z, -, -, r2, hz⟩ | ⟨x, l, y, hc, hDE, hn⟩
+  rcases hτ with ⟨x, l, y, hc, l1, l2, z, -, -, r2, hz⟩ | ⟨x, l, y, hc, hDE, hn, hbr, hbN⟩
   · exact .inl (T0Park.Coupled3.aborted hc (Replay.aborted r2 hz))
   obtain ⟨l1, l2, z, -, -, r2, hq⟩ : ∃ l1 l2 z, l = l1 ++ l2 ∧ Replay (poolOE e O2) x l1 z ∧
       Replay (poolOE e O2) z l2 y ∧ QSCG T e σ0 t0 z :=
@@ -130,7 +132,7 @@ theorem parkedT_of {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hX : Ex
     exact rel0_not_aborted hR
   have hok' := hc.replay.ok (Q := QG Aborted) (fun _ _ w _ _ h3 hw ↦ hna (Replay.aborted h3 hw)) hG
     fun h ↦ hG x (.inl hDE) h
-  exact .inr ⟨x, l, y, hc, hok', hy⟩
+  exact .inr ⟨x, l, y, hc, hok', hy, .inl hDE, hbr, hbN⟩
 
 end
 

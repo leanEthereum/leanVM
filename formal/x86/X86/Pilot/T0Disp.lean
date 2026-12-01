@@ -114,6 +114,7 @@ theorem ext_dispC {O : Oracle} {e : Env} {D : Nat} (hS : DispatchSpecMTU O e D) 
         (∀ p, V p → (y.1.mem.get? p).isSome ∧ ¬ usesFn e y.1 p) →
         (∀ p, InRange X86.End.numThreadsAddr 8 p → y.1.mem.get? p = x.1.mem.get? p) →
         (∀ p, (x.1.mem.get? p).isSome → (y.1.mem.get? p).isSome) →
+        (∀ p, (x.1.mem.get? p).isSome → ¬ usesFn e x.1 p → ¬ usesFn e y.1 p) →
         (∀ F, Pre D F s.data → X F s.data →
           Post D F (tdata t d) (tdata t' (restrictTo y.1.mem V ∪ restrictTo d W))) →
         R ⟨tdata t' (restrictTo y.1.mem V ∪ restrictTo d W), t'.pc⟩ y)
@@ -163,7 +164,7 @@ theorem ext_dispC {O : Oracle} {e : Env} {D : Nat} (hS : DispatchSpecMTU O e D) 
     · exact hu h
     · exact (hInv.2.2.2 p h).elim hu fun h' ↦ h' hm
   refine ⟨_, ?_, hout y t' ht' hst hpc' hrsp hI' hG' hl hVy hNy (fun p hp ↦ hInv.2.1 p hp)
-    fun F hP hX ↦ hpo F hP hX⟩
+    (fun p hm hn hu ↦ (hInv.2.2.2 p hu).elim hn fun h ↦ h hm) fun F hP hX ↦ hpo F hP hX⟩
   have hr : t'.pc = retOf s.data := by rw [hpc', hsd, hretE]
   rw [hr]
   refine hpost _ (fun F hP hX ↦ by rw [hsd]; exact hpo F hP hX) ?_

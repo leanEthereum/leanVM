@@ -48,13 +48,14 @@ def Fix0 (N : DataMem) (σ : CState) : Prop :=
     ∀ p, Alloc.Reg p → (N.get? p).isSome → (σ.mem.get? p).isSome
 
 /-- **Between dispatches**: thread 0 the main thread, the idle pool with thread 0's `%fs` base `fs`, the owners
-between dispatches, the bytes `V`, the entry's memory `N` kept (`Fix0`). -/
+between dispatches, the bytes `V`, the entry's memory `N` kept (`Fix0`), its registry bytes not the pool's. -/
 structure Inv0 (e : Env) (fs : BitVec 64) (N : DataMem) (V : BitVec 64 → Prop) (σ : CState) (g : Ghost) : Prop where
   i0 : e.i0 = 0
   mt : MTInv e fs σ
   own : IdleOwn e σ g
   v : VOk e σ V
   fix : Fix0 N σ
+  reg : ∀ p, Alloc.Reg p → (N.get? p).isSome → ¬ usesFn e σ p
 
 /-- **Thread 0's view `s` of the disciplined state `x`** on the bytes `V`. -/
 def Rel0 (e : Env) (fs : BitVec 64) (N : DataMem) (V : BitVec 64 → Prop) (s : MachineState)
@@ -182,7 +183,7 @@ theorem inv0_after {e : Env} {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → P
       fun p hp ↦ hA p (by rw [← hdom]; exact hp), fun p hp ↦ hB p (none_of_dom (hdom p) hp), hC⟩,
     fun p hp ↦ ⟨by rw [hdom]; exact (h.v p hp).1, fun hu' ↦ (h.v p hp).2.1 ((hu p).mp hu'), (h.v p hp).2.2⟩,
     fix0_frame h.fix (fun p hn hv ↦ (h.v p hv).2.2.1 hn) hm
-      fun p hp ↦ by rw [hdom]; exact hp⟩
+      fun p hp ↦ by rw [hdom]; exact hp, fun p hr hN hu' ↦ h.reg p hr hN ((hu p).mp hu')⟩
   rw [h.i0, ht'] at hu'
   cases hu'
   rw [hfs]

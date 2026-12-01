@@ -39,17 +39,6 @@ theorem viewOf_entry {e : Env} {σ : CState} (hlive : ∀ q, AllocModel.live σ.
     rw [AllocModel.live_congr fun i hi ↦ ?_, hlive]
     exact rget_of (.inr (DispatchKit.inRange_self AllocModel.base_nw hi))
 
-/-- **`Rel0` at the entry**: thread 0 alone at its view of `V0`, `%fs` base its own. -/
-theorem rel0_entry {T : Target} {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop}
-    {stack : Nat} {σ : CState} {t : Thread} (hpre : PreMT T errno σ t) (hs : Single σ t) :
-    ∃ g, Rel0 (endEnv stk img errno stack) t.fs σ.mem (V0 (endEnv stk img errno stack) σ)
-      (t.view (d0 (endEnv stk img errno stack) σ)) (σ, g) := by
-  have hmt := mtInv_entry (stk := stk) (img := img) (stack := stack) hpre hs
-  obtain ⟨g, hg⟩ := mtInv_idleOwn hmt
-  have hnm := (hpre.pre.1.statics numThreadsAddr 8 (by simp [staticsOf])).1
-  exact ⟨g, t, _, hs.1, hs.2.1, rfl, viewOf_entry hpre.live,
-    ⟨rfl, hmt, hg, fun _ hp ↦ hp, fun p hp ↦ ⟨rfl, mapped_inR hnm hp⟩, fun _ _ h ↦ h⟩⟩
-
 omit [AllocModel] in
 /-- The pool's bytes with thread 0 alone. -/
 theorem usesFn_single {e : Env} {σ : CState} {t : Thread} (hs : Single σ t) (h0 : e.i0 = 0) {p : BitVec 64}
@@ -70,6 +59,24 @@ theorem inTask1 {t : Thread} {m : DataMem} : InRange (inTaskAddr (tdata t m)) 1 
   show (inTaskOf t.fs - inTaskOf t.fs).toNat < 1
   rw [BitVec.sub_self]
   decide
+
+/-- **`Rel0` at the entry**: thread 0 alone at its view of `V0`, `%fs` base its own. -/
+theorem rel0_entry {T : Target} {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop}
+    {stack : Nat} {σ : CState} {t : Thread} (hpre : PreMT T errno σ t) (hs : Single σ t) :
+    ∃ g, Rel0 (endEnv stk img errno stack) t.fs σ.mem (V0 (endEnv stk img errno stack) σ)
+      (t.view (d0 (endEnv stk img errno stack) σ)) (σ, g) := by
+  have hmt := mtInv_entry (stk := stk) (img := img) (stack := stack) hpre hs
+  obtain ⟨g, hg⟩ := mtInv_idleOwn hmt
+  have hnm := (hpre.pre.1.statics numThreadsAddr 8 (by simp [staticsOf])).1
+  have ha := hpre.pre.1
+  have hst : ∀ b k, (b, k) ∈ staticsOf (tdata t σ.mem) → ∀ p, InRange b k p → ¬ Alloc.Reg p := fun b k h p hp ↦
+    notReg (ha.statics b k h).2.2.2.1 (ha.statics b k h).2.1 hp
+  refine ⟨g, t, _, hs.1, hs.2.1, rfl, viewOf_entry hpre.live,
+    ⟨rfl, hmt, hg, fun _ hp ↦ hp, ⟨fun p hp ↦ ⟨rfl, mapped_inR hnm hp⟩, fun _ _ h ↦ h⟩, fun p hr _ hu ↦ ?_⟩⟩
+  rcases usesFn_single hs rfl hu with h | h | h
+  · exact hst _ _ (by simp [staticsOf]) p (pool72 h) hr
+  · exact hst _ _ (by simp [staticsOf]) p (h ▸ inTask1 (m := σ.mem)) hr
+  · exact (hpre.errno p h).2.2.1 hr
 
 /-- **A byte of data memory at the entry outside `V0`**: `POOL`'s, `IN_TASK`'s, `errno`'s, `NUM_THREADS`' or the
 registry's. -/
