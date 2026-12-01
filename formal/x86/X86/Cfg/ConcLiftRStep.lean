@@ -1,6 +1,7 @@
 module
 
 public import X86.Cfg.ConcLiftRKit
+public import X86.Sym.FsBase
 
 /-!
 # The lifting theorem for allocating families: a task's instruction
@@ -55,14 +56,14 @@ theorem stutterR {O : Oracle} (hK : KrakenFrame) (hD : KrakenSameDom) (hS : Krak
   have hq2 : tr'.view q.2.1.data.dmem = q.2.1 := by
     show (⟨{ tr'.cpu with dmem := q.2.1.data.dmem }, tr'.pc⟩ : MachineState) = q.2.1
     rw [hp.rcpu, hp.rpc]
-  have h2 := (hS tr' q.2.1.data.dmem _ (by rw [hq2]; exact h1)).1
+  have h2 := (hS tr' q.2.1.data.dmem _ (by rw [hq2]; exact X86.Sym.step1_fs Host.exe h1)).1
   have hvw := hrel.view hTD hd hp
   have hsub : ∀ p, (q.2.1.data.dmem.get? p).isSome →
       (restrictTo σr.mem (accOf gr k tr')).get? p = q.2.1.data.dmem.get? p := fun p hp' ↦ by
     obtain ⟨e1, e2⟩ := hvw p hp'
     rw [rget_of e2]; exact e1
   refine step1_imp (view_step hK hD (s := tr'.view q.2.1.data.dmem) hsub h2) ?_
-  rintro s' ⟨s0, ⟨⟨hso, hmid⟩, hwr⟩, hdom, hpcs, hdata, hmem0⟩
+  rintro s' ⟨s0, ⟨⟨⟨hso, hmid⟩, hfs0⟩, hwr⟩, hdom, hpcs, hdata, hmem0⟩
   have hmem : ∀ p, s'.data.dmem.get? p = if (q.2.1.data.dmem.get? p).isSome then s0.data.dmem.get? p
       else (restrictTo σr.mem (accOf gr k tr')).get? p := hmem0
   have hA : ∀ p, (q.2.1.data.dmem.get? p).isSome → accOf gr k tr' p := fun p h ↦ (hvw p h).2
@@ -128,7 +129,8 @@ theorem stutterR {O : Oracle} (hK : KrakenFrame) (hD : KrakenSameDom) (hS : Krak
     · exact ⟨a', by rw [upd_ne _ _ hjk]; exact ha', rfl, rfl, fun _ ↦ Iff.rfl⟩
   refine ⟨fun j hj ↦ ?_, fun j ↦ ?_, fun j hj ↦ ?_, fun j a ha ↦ ?_, fun p hno ↦ ?_, fun r ↦ ?_, fun p ↦ ?_,
     hrel.dirty, hrel.ro, hrel.roOwn, fun j a ha ↦ ?_, fun p k' hn ↦ ?_, hrel.nozero, fun j a p k' ha hf ↦ ?_,
-    hrel.entry, fun j a ha p hp ↦ ?_⟩
+    hrel.entry, fun j a ha p hp ↦ ?_,
+    fun j a ha ↦ ?_⟩
   · have hjk : j ≠ k := fun h ↦ by subst h; rw [hrel.bound _ hj] at hk; cases hk
     rw [upd_ne _ _ hjk]; exact hrel.bound j hj
   · by_cases hjk : j = k
@@ -195,6 +197,10 @@ theorem stutterR {O : Oracle} (hK : KrakenFrame) (hD : KrakenSameDom) (hS : Krak
     rw [h1]
     exact hrel.vmem j a' ha' p (by unfold privR at hp ⊢; rw [← h1]; exact hp)
 
+  · by_cases hjk : j = k
+    · subst hjk; rw [upd_self] at ha; cases ha
+      exact hfs0.trans (hrel.vfs j q hk)
+    · rw [upd_ne _ _ hjk] at ha; exact hrel.vfs j a ha
 end
 
 end

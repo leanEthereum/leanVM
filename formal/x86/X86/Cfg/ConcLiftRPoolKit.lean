@@ -122,7 +122,7 @@ theorem RelR.poolR (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk :
     RelR stack ext F m0 R0 ((σa', ga'), x.2) σr' gr' pf N := by
   refine ⟨hrel.bound, hrel.busy, hthr, fun j q hq ↦ ?_, hout, fun r ↦ ?_, hown, hdirty, fun p hr hm ↦ ?_, hro,
     fun j q hq ↦ ?_, hufree, fun r ↦ by rw [hlive.1]; exact hrel.nozero r, hfown, fun r h1 h2 ↦ ?_,
-    fun j q hq p hpd ↦ (hheld j q p hq (.inl hpd)).2.trans (hrel.vmem j q hq p hpd)⟩
+    fun j q hq p hpd ↦ (hheld j q p hq (.inl hpd)).2.trans (hrel.vmem j q hq p hpd), hrel.vfs⟩
   · obtain ⟨ta, tr, hp⟩ := hrel.pend j q hq
     have hjk := busy_ne hk hq
     refine ⟨ta, tr, { hp with

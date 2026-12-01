@@ -64,6 +64,15 @@ def callR (stack : Nat) (ext : Int64 → Option AllocFn) (x y : RState) : Prop :
     (allocOracleD stack ext).call x.1.pc 0 ⟨x.1.data.dmem, single t, x.2⟩ ⟨y.1.data.dmem, single t', y.2⟩ ∧
     ∀ f, ext x.1.pc = some f → AllocOk f y.1.data
 
+/-- An allocator call of a task's run keeps its FS base. -/
+theorem callR_fs {stack : Nat} {ext : Int64 → Option AllocFn} {x y : RState} (h : callR stack ext x y) :
+    y.1.data.regs.fsBase = x.1.data.regs.fsBase := by
+  obtain ⟨t, t', ht, ht', -, hc, -⟩ := h
+  have := (hc.2.2 t t' rfl rfl).1
+  unfold Thread.fs at this
+  rw [ht, ht'] at this
+  exact UInt64.toBitVec_inj.mp this
+
 /-- **What a task's allocator call needs**, `W` the task's write set, `Fr` the bytes not data memory at its entry:
 its stack window and return address written by it and data memory; nonzero sizes; `posix_memalign`'s word written by
 it and data memory; a block freed or moved one the registry holds, nonzero, made by the task and data memory. -/
@@ -141,7 +150,7 @@ def PoolStepA (F : TaskFamily) (m0 : MachineData) (U : BitVec 64 → Prop) (x y 
     ∀ p k, y.1.mem.get? p = none → y.2.own p = .thread k → x.1.mem.get? p = none ∧ x.2.own p = .thread k
 
 /-- **A task's end by the busy thread `i` at `t`, its allocations taken in**: as `TileEnd` (the entry `m1` the
-two-phase memory on its private bytes of data memory), but the result may hold
+two-phase memory on its private bytes of data memory, the result's FS base the entry's), but the result may hold
 bytes that were not data memory at the task's entry, which are not data memory of the machine; they become data
 memory with the result's values, and the ghost gives them to the thread. The registry changes only at addresses that
 are not data memory, the ghost only at the result's new bytes, to the thread. -/
@@ -152,7 +161,7 @@ def TileEndR (F : TaskFamily) (m0 : MachineData) (x : DState) (i : Nat) (t : Thr
     (∀ p, (m1.dmem.get? p).isSome → (m1'.dmem.get? p).isSome) →
     (∀ p, (m1'.dmem.get? p).isSome → (m1.dmem.get? p).isSome ∨ x.1.1.mem.get? p = none) →
     (∀ p, ¬ privOf F m0 t.cpu p → (m1.dmem.get? p).isSome → m1'.dmem.get? p = m1.dmem.get? p) →
-    { c' with dmem := m1'.dmem } = m1' →
+    { c' with dmem := m1'.dmem } = m1' → c'.regs.fsBase = t.cpu.regs.fsBase →
     ∀ (σ' : CState) (g' : Ghost), σ'.threads = setThread x.1.1.threads i { t with cpu := c', pc := retOf m1 } →
       (∀ q, σ'.live q ≠ x.1.1.live q → x.1.1.mem.get? q = none) →
       (∀ p, (privOf F m0 t.cpu p ∧ (m1.dmem.get? p).isSome) ∨ (m1.dmem.get? p = none ∧ (m1'.dmem.get? p).isSome) →

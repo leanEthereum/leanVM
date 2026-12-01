@@ -94,7 +94,8 @@ theorem startR (hT : TaskSpecsSR stack ext R0 F) (hTD : TileDisjoint F) (hd : F.
   have hheld : ∀ p, heldR F m0 y p → privR F m0 y p := fun p h ↦ h.resolve_right (hnf p)
   refine ⟨(x.1, setB x.2 k true), y, hP, ⟨fun j hj ↦ ?_, fun j ↦ ?_, fun j hj ↦ ?_, fun j a ha ↦ ?_,
     fun p hno ↦ ?_, fun r ↦ ?_, fun p ↦ ?_, hrel.dirty, hrel.ro, hrel.roOwn, fun j a ha ↦ ?_, hrel.ufree,
-    hrel.nozero, fun j a p k' ha hf ↦ ?_, hrel.entry, fun j a ha p hp ↦ ?_⟩, rfl⟩
+    hrel.nozero, fun j a p k' ha hf ↦ ?_, hrel.entry, fun j a ha p hp ↦ ?_,
+    fun j a ha ↦ ?_⟩, rfl⟩
   · have hjk : j ≠ k := by omega
     rw [upd_ne _ _ hjk]; exact hrel.bound j (by omega)
   · by_cases hjk : j = k
@@ -148,6 +149,9 @@ theorem startR (hT : TaskSpecsSR stack ext R0 F) (hTD : TileDisjoint F) (hd : F.
     · subst hjk; rw [upd_self] at ha; cases ha
       exact (rget_of (show viewOf F m0 ta.cpu p from .inr hp.1)).symm
     · exact hrel.vmem j a (hkey j a ha hjk) p hp
+  · by_cases hjk : j = k
+    · subst hjk; rw [upd_self] at ha; cases ha; rfl
+    · exact hrel.vfs j a (hkey j a ha hjk)
 
 end
 
