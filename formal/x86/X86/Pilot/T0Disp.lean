@@ -3,6 +3,7 @@ module
 public import X86.Pilot.T0Lift
 public import X86.Pilot.PoolEndU
 public import X86.Cfg.UntilExit
+public import X86.Pilot.T0Bridge
 
 /-!
 # `dispatch` in the view host for every family
@@ -21,7 +22,7 @@ steps from a returned state, as thread 0 is inside `dispatch` there (`InR`), the
 
 namespace X86.Pilot.T0Disp
 
-open Std X86 X86.Conc X86.Conc.Rel X86.Pilot.DispatchKit X86.Pilot.PoolEnd
+open Std X86 X86.Conc X86.Conc.Rel X86.Pilot.DispatchKit X86.Pilot.PoolEnd X86.Pilot.T0Rel X86.Pilot.T0Bridge
 
 @[expose] public section
 
@@ -90,31 +91,36 @@ theorem dispC_spec {D : Nat} {X : Family → MachineData → Prop}
   exact ⟨⟨F, hm⟩, fun hb ↦ Bool.noConfusion hb, fun d hd hsp ↦ ⟨rfl, hsp, hd F hm.1 hm.2⟩⟩
 
 /-- **A call of `dispC`, lifted** (`lift_step`'s `hext` at `dispatch`), the relation `R` bridged to the machine at the
-call (`hin`: thread 0 at `dispatch` with view `V`, `MTInv`, the owners, the return address not the pool's code and
-read the same, and for each family whose precondition holds on the view: its precondition, `MTEntry`, the footprint
-in `V`, the family reading the same) and back at the return (thread 0 returned with `MTInv`, the owners, the registry,
-and `Post` for each such family on the view). -/
+call (`hin`: thread 0 at `dispatch`, its view `d` the machine's memory on the bytes `V` and anything on the bytes `W`
+apart from `V` (the registry), `MTInv`, the owners, the return address not the pool's code and read the same, and for
+each family whose precondition holds on the view: its precondition, `MTEntry`, the footprint in `V`, the family reading
+the same) and back at the return (thread 0 returned with `MTInv`, the owners, the registry, `V` still data memory apart
+from the pool's bytes, and `Post` for each such family from the view to the view on `V` and `d` on `W`). -/
 theorem ext_dispC {O : Oracle} {e : Env} {D : Nat} (hS : DispatchSpecMTU O e D) {X : Family → MachineData → Prop}
     {R : MachineState → CState × Ghost → Prop}
-    (hin : ∀ s x, R s x → (∃ F, Pre D F s.data ∧ X F s.data) → ∃ t V fs, x.1.threads e.i0 = some t ∧
-      t.status = .run ∧ t.pc = Labels.label X86.End.dispatchLabel ∧ s.data = tdata t (restrictTo x.1.mem V) ∧
+    (hin : ∀ s x, R s x → s.pc = Labels.label X86.End.dispatchLabel → (∃ F, Pre D F s.data ∧ X F s.data) →
+      ∃ t V W d fs, x.1.threads e.i0 = some t ∧
+      t.status = .run ∧ t.pc = Labels.label X86.End.dispatchLabel ∧ s.data = tdata t d ∧
+      (∀ p, ¬ W p → d.get? p = (restrictTo x.1.mem V).get? p) ∧ (∀ p, V p → ¬ W p) ∧
       MTInv e fs x.1 ∧ IdleOwn e x.1 x.2 ∧ ¬ poolPc e (retOf (dstate x.1 t)) ∧
-      (∀ p, V p → (x.1.mem.get? p).isSome ∧ ¬ usesFn e x.1 p) ∧
-      retOf (tdata t (restrictTo x.1.mem V)) = retOf (dstate x.1 t) ∧
+      (∀ p, V p → (x.1.mem.get? p).isSome ∧ ¬ usesFn e x.1 p) ∧ retOf (tdata t d) = retOf (dstate x.1 t) ∧
       (∀ F, Pre D F s.data → X F s.data → Pre D F (dstate x.1 t) ∧ MTEntry e D F x.1 t ∧
         (∀ p, F.ro (dstate x.1 t) p ∨ F.out (dstate x.1 t) 0 (nOf (dstate x.1 t)) p → V p) ∧
-        SameFam F (dstate x.1 t) (tdata t (restrictTo x.1.mem V))) ∧
+        SameFam F (dstate x.1 t) (tdata t (restrictTo x.1.mem V)) ∧
+        SameFam F (tdata t (restrictTo x.1.mem V)) (tdata t d)) ∧
       ∀ y t', y.1.threads e.i0 = some t' → t'.status = .run → t'.pc = retOf (dstate x.1 t) →
         rspOf t'.cpu = rspOf t.cpu + 8#64 → MTInv e fs y.1 → IdleOwn e y.1 y.2 → y.1.live = x.1.live →
+        (∀ p, V p → (y.1.mem.get? p).isSome ∧ ¬ usesFn e y.1 p) →
         (∀ F, Pre D F s.data → X F s.data →
-          Post D F (tdata t (restrictTo x.1.mem V)) (tdata t' (restrictTo y.1.mem V))) →
-        R ⟨tdata t' (restrictTo y.1.mem V), t'.pc⟩ y)
+          Post D F (tdata t d) (tdata t' (restrictTo y.1.mem V ∪ restrictTo d W))) →
+        R ⟨tdata t' (restrictTo y.1.mem V ∪ restrictTo d W), t'.pc⟩ y)
     (s : MachineState) (x : CState × Ghost) (mid : MachineState → Prop) (hR : R s x)
-    (hc : extCall (dispC D X) s mid) :
+    (hpcs : s.pc = Labels.label X86.End.dispatchLabel) (hc : extCall (dispC D X) s mid) :
     DEventually3 O (fun y ↦ (∃ s', mid s' ∧ R s' y) ∨ Aborted y.1) x := by
   obtain ⟨σ, g⟩ := x
   obtain ⟨⟨F0, hP0, hX0⟩, -, hpost⟩ := hc
-  obtain ⟨t, V, fs, ht, hrun, hpc, hsd, hI, hG, hret, hV, hretE, hF, hout⟩ := hin s (σ, g) hR ⟨F0, hP0, hX0⟩
+  obtain ⟨t, V, W, d, fs, ht, hrun, hpc, hsd, hdW, hVW, hI, hG, hret, hV, hretE, hF, hout⟩ :=
+    hin s (σ, g) hR hpcs ⟨F0, hP0, hX0⟩
   obtain ⟨hPm0, hE0, -, -⟩ := hF F0 hP0 hX0
   refine eventually_weaken _ _ _ _ (fun y h ↦ ?_) (liveRet hS ht hrun hpc hPm0 hE0 hI hG hret)
   rcases h with ⟨hx, hG'⟩ | ha
@@ -127,15 +133,25 @@ theorem ext_dispC {O : Oracle} {e : Env} {D : Nat} (hS : DispatchSpecMTU O e D) 
   refine .inl ?_
   obtain ⟨hp0, hl⟩ := (hsafe F0 hP0 hX0).resolve_right ha
   have hI' := hI.post hp0
-  obtain ⟨t', ht', hst, hpc', hrsp, -⟩ := hp0
-  have hpo : ∀ F, Pre D F s.data → X F s.data →
-      Post D F (tdata t (restrictTo σ.mem V)) (tdata t' (restrictTo y.1.mem V)) := fun F hP hX ↦ by
-    obtain ⟨hPm, -, hfp, hSF⟩ := hF F hP hX
+  obtain ⟨t', ht', hst, hpc', hrsp, -, -, hInv, -⟩ := hp0
+  let d' := restrictTo y.1.mem V ∪ restrictTo d W
+  have hd' : ∀ p, d'.get? p = ((restrictTo d W).get? p).or ((restrictTo y.1.mem V).get? p) := fun _ ↦ get_union
+  have hVy : ∀ p, V p → (y.1.mem.get? p).isSome ∧ ¬ usesFn e y.1 p := fun p hv ↦
+    ⟨hInv.2.1 p (hV p hv).1, fun hu ↦ (hInv.2.2.2 p hu).elim (hV p hv).2 fun h ↦ h (hV p hv).1⟩
+  have hpo : ∀ F, Pre D F s.data → X F s.data → Post D F (tdata t d) (tdata t' d') := fun F hP hX ↦ by
+    obtain ⟨hPm, -, hfp, hSF, hSV⟩ := hF F hP hX
     obtain ⟨t'', ht'', hq⟩ := ((hsafe F hP hX).resolve_right ha).1.view hPm hV hfp hSF
     rw [ht'] at ht''
     obtain rfl := Option.some.inj ht''
-    exact hq
-  refine ⟨_, ?_, hout y t' ht' hst hpc' hrsp hI' hG' hl hpo⟩
+    refine post_frame (Q := fun p ↦ ¬ W p) hq hSV (fun s e p hs he ho ↦ ?_) (fun p hp ↦ ?_)
+      (fun p hw ↦ ⟨hdW p hw, by rw [hd', rget_not hw, Option.none_or]⟩) fun p hw ↦ ?_
+    · exact (congrFun (congrFun (congrFun hSF.out 0) _) p).mpr
+        (hPm.sub s e p hs he ((congrFun (congrFun (congrFun hSF.out s) e) p).mp ho)).1
+    · exact hVW p (hfp p (hp.imp (congrFun hSF.ro p).mp (congrFun (congrFun (congrFun hSF.out 0) _) p).mp))
+    · have hw' : W p := Classical.not_not.mp hw
+      rw [hd', rget_of hw', rget_not fun hv ↦ hVW p hv hw']
+      cases d.get? p <;> rfl
+  refine ⟨_, ?_, hout y t' ht' hst hpc' hrsp hI' hG' hl hVy fun F hP hX ↦ hpo F hP hX⟩
   have hr : t'.pc = retOf s.data := by rw [hpc', hsd, hretE]
   rw [hr]
   refine hpost _ (fun F hP hX ↦ by rw [hsd]; exact hpo F hP hX) ?_
