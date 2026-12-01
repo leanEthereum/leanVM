@@ -115,7 +115,7 @@ Other platforms stage `aarch64-unknown-linux-gnu`, `universal2-apple-darwin` (on
 
 Then pass that directory as `-Dnative-dir`, or as an absolute `.@"native-dir"` to `b.dependency`.
 
-On Linux `aarch64`, Zig's bundled `lld` relaxes adjacent `adrp + add` pairs into `nop + adr` (`zig cc` does not currently forward `-Wl,--no-relax`). On Linux `x86_64`, `proved_sphincs` disables relaxable GOT relocations at assembly time so all proved bytes remain exact; use `formal/native/run/check-linked-elf.py` (with `--allow-aarch64-adrp-relax` on `lld`-linked `aarch64` binaries) to verify linked outputs.
+On Linux `aarch64`, Zig's bundled `lld` relaxes adjacent `adrp + add` pairs into `nop + adr` (`zig cc` does not currently forward `-Wl,--no-relax`). On Linux `x86_64`, `proved_sphincs` disables relaxable GOT relocations at assembly time so all proved bytes remain exact; use `formal/lean_sphincs_asm/run/check-linked-elf.py` (with `--allow-aarch64-adrp-relax` on `lld`-linked `aarch64` binaries) to verify linked outputs.
 
 ## License
 

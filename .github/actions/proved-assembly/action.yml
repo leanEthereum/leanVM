@@ -6,7 +6,7 @@ description: >
 inputs:
   rustc-dir:
     description: Path to the directory containing build.sh, rust-toolchain.toml, and SHA256SUMS.
-    default: formal/native/rustc
+    default: formal/lean_sphincs_asm/rustc
   check:
     description: Also rebuild in two fresh trees and compare with SHA256SUMS and committed assembly.
     default: "false"

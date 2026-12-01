@@ -5,7 +5,7 @@
 
 Fails, listing each hit as `file:line: text`, on any of these outside comments:
 
-* `sorry`, `sorryAx`, `admit`, `admitGoal`, `native_decide`, `decide +native` (`+native`), `unsafe`,
+* `sorry`, `sorryAx`, `admit`, `admitGoal`, `native_decide`, `bv_decide`, `decide +native` (`+native`), `unsafe`,
   `implemented_by`, `@[extern]` and `#exit`;
 * the keyword `axiom` anywhere, so an `axiom` declaration whatever comes before it (`private axiom`,
   `meta axiom`, `@[simp] axiom`, `open Nat in axiom`, ...);
@@ -31,7 +31,7 @@ import re
 import subprocess
 import sys
 
-WORDS = ("sorry|sorryAx|admit|admitGoal|native_decide|unsafe|implemented_by|skipKernelTC|addDeclCore|"
+WORDS = ("sorry|sorryAx|admit|admitGoal|native_decide|bv_decide|unsafe|implemented_by|skipKernelTC|addDeclCore|"
          "addDeclWithoutChecking|doCheck|ofReduceBool|trustCompiler|addConstAsync|commitConst|"
          "Environment\\.add|setEnv|axiomDecl")
 PATTERN = re.compile(
