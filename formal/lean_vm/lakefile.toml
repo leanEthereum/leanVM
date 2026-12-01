@@ -1,7 +1,8 @@
 name = "lean-vm"
 version = "0.1.0"
 defaultTargets = ["LeanVM"]
-# Tests are `#guard`s and `example`s checked while the test library compiles.
+# Tests are `#guard`s and `example`s checked while the test library compiles; the checks too slow for
+# the interpreter, or reading the test programs, are `test-runs` (`tests/LeanVMTests/Runs.lean`).
 testDriver = "LeanVMTests"
 
 [leanOptions]
@@ -170,9 +171,9 @@ name = "wire-diff"
 root = "WireDiff"
 srcDir = "cli"
 
-# The tests' runs too slow for the interpreter, compiled (cli/TestRuns.lean, `LeanVMTests/Runs.lean`):
-# check-all runs it, under `lake env` (it reads the guest's core data from its `.olean`), after
-# `lake test`.
+# The tests' runs too slow for the interpreter or reading the test programs, compiled (cli/TestRuns.lean,
+# `LeanVMTests/Runs.lean`): check-all runs it from `lean_vm`, under `lake env` (it reads the guest's core
+# data from its `.olean`), after `lake test`.
 [[lean_exe]]
 name = "test-runs"
 root = "TestRuns"
