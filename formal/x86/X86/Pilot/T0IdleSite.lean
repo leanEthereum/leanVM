@@ -25,21 +25,22 @@ section
 variable [Host] [AllocModel]
 
 /-- What thread 0's relation and the measured idle workers ask of the other threads' steps. -/
-abbrev Goal0 (e : Env) (fs : BitVec 64) (V : BitVec 64 → Prop) (s : MachineState) (c : Nat)
+abbrev Goal0 (e : Env) (fs : BitVec 64) (N : DataMem) (V : BitVec 64 → Prop) (s : MachineState) (c : Nat)
     (f : Nat → Option Run) (M : Nat → Run → Prop) : CState × Ghost → Prop :=
-  Lower Run.at (fun y c f ↦ Rel0 e fs V s y ∧ IdleW e y c f) c f M
+  Lower Run.at (fun y c f ↦ Rel0 e fs N V s y ∧ IdleW e y c f) c f M
 
 /-- `POOL` is `shared`. -/
-theorem pool_shared {e : Env} {fs : BitVec 64} {V : BitVec 64 → Prop} {s : MachineState} {σ : CState} {g : Ghost}
-    (hR : Rel0 e fs V s (σ, g)) {ws : List WkD} (hO : EntryOwn e σ g ws) (q : BitVec 64) (hb : poolB q) :
+theorem pool_shared {e : Env} {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop} {s : MachineState} {σ : CState}
+    {g : Ghost}
+    (hR : Rel0 e fs N V s (σ, g)) {ws : List WkD} (hO : EntryOwn e σ g ws) (q : BitVec 64) (hb : poolB q) :
     g.own q = .shared := by
   obtain ⟨-, -, -, -, -, -, hI0⟩ := hR
   exact (hO.1 q (hI0.mt.poolMapped q hb)).1 hb
 
 /-- **The end of a site's step**: the worker's step to `s1`, the ghost `g'`, the worker at `w'` with the segment's
 run, its rank lower. -/
-theorem idle_after {e : Env} (hf : WDepthFun e) {fs : BitVec 64} {V : BitVec 64 → Prop} {s : MachineState}
-    {σ : CState} {g g' : Ghost} (hR : Rel0 e fs V s (σ, g)) {ws : List WkD} {wk : List Wk} {pub : Nat}
+theorem idle_after {e : Env} (hf : WDepthFun e) {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop} {s : MachineState}
+    {σ : CState} {g g' : Ghost} (hR : Rel0 e fs N V s (σ, g)) {ws : List WkD} {wk : List Wk} {pub : Nat}
     {qw : Nat → Nat} {f : Nat → Option Run} (hI : IdleP e σ ws wk pub qw) (hO : EntryOwn e σ g ws)
     (hRu : Runs e σ ws wk pub qw f) {k : Nat} {d : WkD} {w w' : Wk} (hd : ws[k]? = some d) (hw : wk[k]? = some w)
     {t : Thread} (ht : σ.threads d.tid = some t) {s1 : MachineState}
@@ -53,7 +54,7 @@ theorem idle_after {e : Env} (hf : WDepthFun e) {fs : BitVec 64} {V : BitVec 64 
     (hev : Eventually (lstep e) Run.at ⟨locOf (σ.after d.tid t s1) g' d.tid { t with cpu := s1.data, pc := s1.pc },
       wGoal c d (seenOf pub w') w'.ph q', wW e d, wFr e d⟩)
     (hlt : phRank w'.ph < phRank w.ph) (M : Nat → Run → Prop) :
-    Goal0 e fs V s (measOf σ ws wk) f M (σ.after d.tid t s1, g') := by
+    Goal0 e fs N V s (measOf σ ws wk) f M (σ.after d.tid t s1, g') := by
   have hdm : d ∈ ws := List.mem_of_getElem? hd
   have hreg : ownOf g' d.tid = wRegion e d :=
     funext fun p ↦ propext (by unfold ownOf; rw [hown]; exact own_iff hI hO hdm p)
@@ -118,12 +119,13 @@ variable [Host] [AllocModel]
 
 /-- **`spin`'s load of `published`** (directive 16): `published` is the worker's `seen`, so the spin counts down. -/
 theorem idle_spin {O : Oracle} {e : Env} (he : EnvOk e O) (hstk : 80 ≤ e.stk) (hf : WDepthFun e) {fs : BitVec 64}
-    {V : BitVec 64 → Prop} {s : MachineState} {σ : CState} {g : Ghost} (hR : Rel0 e fs V s (σ, g))
+    {N : DataMem}
+    {V : BitVec 64 → Prop} {s : MachineState} {σ : CState} {g : Ghost} (hR : Rel0 e fs N V s (σ, g))
     {ws : List WkD} {wk : List Wk} {pub : Nat} {qw : Nat → Nat} {f : Nat → Option Run}
     (hI : IdleP e σ ws wk pub qw) (hO : EntryOwn e σ g ws) (hRu : Runs e σ ws wk pub qw f) {k : Nat} {d : WkD}
     {w : Wk} (hd : ws[k]? = some d) (hw : wk[k]? = some w) {b : Nat} (hph : w.ph = .spin b) {r : Run}
     (hir : IRun e σ pub (qw k) d w r) (hat : r.at) (M : Nat → Run → Prop) :
-    dexec3 O σ g d.tid (Goal0 e fs V s (measOf σ ws wk) f M) := by
+    dexec3 O σ g d.tid (Goal0 e fs N V s (measOf σ ws wk) f M) := by
   have hdm : d ∈ ws := List.mem_of_getElem? hd
   obtain ⟨t, c, ht, hc, hg⟩ := site_of hI hO hdm hir hat
   rw [hph] at hg
@@ -171,12 +173,13 @@ theorem idle_spin {O : Oracle} {e : Env} (he : EnvOk e O) (hstk : 80 ≤ e.stk) 
 
 /-- **`check`'s load of `published`** (directive 35): `published` is the worker's `seen`, so it goes to sleep. -/
 theorem idle_check {O : Oracle} {e : Env} (he : EnvOk e O) (hstk : 80 ≤ e.stk) (hf : WDepthFun e)
-    {fs : BitVec 64} {V : BitVec 64 → Prop} {s : MachineState} {σ : CState} {g : Ghost} (hR : Rel0 e fs V s (σ, g))
+    {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop} {s : MachineState} {σ : CState} {g : Ghost}
+        (hR : Rel0 e fs N V s (σ, g))
     {ws : List WkD} {wk : List Wk} {pub : Nat} {qw : Nat → Nat} {f : Nat → Option Run}
     (hI : IdleP e σ ws wk pub qw) (hO : EntryOwn e σ g ws) (hRu : Runs e σ ws wk pub qw f) {k : Nat} {d : WkD}
     {w : Wk} (hd : ws[k]? = some d) (hw : wk[k]? = some w) (hph : w.ph = .check) {r : Run}
     (hir : IRun e σ pub (qw k) d w r) (hat : r.at) (M : Nat → Run → Prop) :
-    dexec3 O σ g d.tid (Goal0 e fs V s (measOf σ ws wk) f M) := by
+    dexec3 O σ g d.tid (Goal0 e fs N V s (measOf σ ws wk) f M) := by
   have hdm : d ∈ ws := List.mem_of_getElem? hd
   obtain ⟨t, c, ht, hc, hg⟩ := site_of hI hO hdm hir hat
   rw [hph] at hg

@@ -104,6 +104,7 @@ theorem ext_dispC {O : Oracle} {e : Env} {D : Nat} (hS : DispatchSpecMTU O e D) 
       (∀ p, ¬ W p → d.get? p = (restrictTo x.1.mem V).get? p) ∧ (∀ p, V p → ¬ W p) ∧
       MTInv e fs x.1 ∧ IdleOwn e x.1 x.2 ∧ ¬ poolPc e (retOf (dstate x.1 t)) ∧
       (∀ p, V p → (x.1.mem.get? p).isSome ∧ ¬ usesFn e x.1 p) ∧ retOf (tdata t d) = retOf (dstate x.1 t) ∧
+      (∀ p, InRange X86.End.numThreadsAddr 8 p → (x.1.mem.get? p).isSome ∧ ¬ usesFn e x.1 p) ∧
       (∀ F, Pre D F s.data → X F s.data → Pre D F (dstate x.1 t) ∧ MTEntry e D F x.1 t ∧
         (∀ p, F.ro (dstate x.1 t) p ∨ F.out (dstate x.1 t) 0 (nOf (dstate x.1 t)) p → V p) ∧
         SameFam F (dstate x.1 t) (tdata t (restrictTo x.1.mem V)) ∧
@@ -111,6 +112,8 @@ theorem ext_dispC {O : Oracle} {e : Env} {D : Nat} (hS : DispatchSpecMTU O e D) 
       ∀ y t', y.1.threads e.i0 = some t' → t'.status = .run → t'.pc = retOf (dstate x.1 t) →
         rspOf t'.cpu = rspOf t.cpu + 8#64 → MTInv e fs y.1 → IdleOwn e y.1 y.2 → y.1.live = x.1.live →
         (∀ p, V p → (y.1.mem.get? p).isSome ∧ ¬ usesFn e y.1 p) →
+        (∀ p, InRange X86.End.numThreadsAddr 8 p → y.1.mem.get? p = x.1.mem.get? p) →
+        (∀ p, (x.1.mem.get? p).isSome → (y.1.mem.get? p).isSome) →
         (∀ F, Pre D F s.data → X F s.data →
           Post D F (tdata t d) (tdata t' (restrictTo y.1.mem V ∪ restrictTo d W))) →
         R ⟨tdata t' (restrictTo y.1.mem V ∪ restrictTo d W), t'.pc⟩ y)
@@ -119,7 +122,7 @@ theorem ext_dispC {O : Oracle} {e : Env} {D : Nat} (hS : DispatchSpecMTU O e D) 
     DEventually3 O (fun y ↦ (∃ s', mid s' ∧ R s' y) ∨ Aborted y.1) x := by
   obtain ⟨σ, g⟩ := x
   obtain ⟨⟨F0, hP0, hX0⟩, -, hpost⟩ := hc
-  obtain ⟨t, V, W, d, fs, ht, hrun, hpc, hsd, hdW, hVW, hI, hG, hret, hV, hretE, hF, hout⟩ :=
+  obtain ⟨t, V, W, d, fs, ht, hrun, hpc, hsd, hdW, hVW, hI, hG, hret, hV, hretE, hNum, hF, hout⟩ :=
     hin s (σ, g) hR hpcs ⟨F0, hP0, hX0⟩
   obtain ⟨hPm0, hE0, -, -⟩ := hF F0 hP0 hX0
   refine eventually_weaken _ _ _ _ (fun y h ↦ ?_) (liveRet hS ht hrun hpc hPm0 hE0 hI hG hret)
@@ -133,7 +136,7 @@ theorem ext_dispC {O : Oracle} {e : Env} {D : Nat} (hS : DispatchSpecMTU O e D) 
   refine .inl ?_
   obtain ⟨hp0, hl⟩ := (hsafe F0 hP0 hX0).resolve_right ha
   have hI' := hI.post hp0
-  obtain ⟨t', ht', hst, hpc', hrsp, -, -, hInv, -⟩ := hp0
+  obtain ⟨t', ht', hst, hpc', hrsp, -, -, hInv, -, -, hfr⟩ := hp0
   let d' := restrictTo y.1.mem V ∪ restrictTo d W
   have hd' : ∀ p, d'.get? p = ((restrictTo d W).get? p).or ((restrictTo y.1.mem V).get? p) := fun _ ↦ get_union
   have hVy : ∀ p, V p → (y.1.mem.get? p).isSome ∧ ¬ usesFn e y.1 p := fun p hv ↦
@@ -151,7 +154,16 @@ theorem ext_dispC {O : Oracle} {e : Env} {D : Nat} (hS : DispatchSpecMTU O e D) 
     · have hw' : W p := Classical.not_not.mp hw
       rw [hd', rget_of hw', rget_not fun hv ↦ hVW p hv hw']
       cases d.get? p <;> rfl
-  refine ⟨_, ?_, hout y t' ht' hst hpc' hrsp hI' hG' hl hVy fun F hP hX ↦ hpo F hP hX⟩
+  have hNy : ∀ p, InRange X86.End.numThreadsAddr 8 p → y.1.mem.get? p = σ.mem.get? p := fun p hp ↦ by
+    obtain ⟨hm, hu⟩ := hNum p hp
+    refine hfr p hm fun h ↦ ?_
+    rcases h with h | h | h | h
+    · exact hE0.numOut p hp h
+    · exact hE0.numWin p hp (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))
+    · exact hu h
+    · exact (hInv.2.2.2 p h).elim hu fun h' ↦ h' hm
+  refine ⟨_, ?_, hout y t' ht' hst hpc' hrsp hI' hG' hl hVy hNy (fun p hp ↦ hInv.2.1 p hp)
+    fun F hP hX ↦ hpo F hP hX⟩
   have hr : t'.pc = retOf s.data := by rw [hpc', hsd, hretE]
   rw [hr]
   refine hpost _ (fun F hP hX ↦ by rw [hsd]; exact hpo F hP hX) ?_

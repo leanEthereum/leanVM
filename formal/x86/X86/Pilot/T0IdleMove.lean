@@ -86,8 +86,8 @@ section
 variable [Host] [AllocModel]
 
 /-- **A worker's move from an idle state.** -/
-theorem idle_move {e : Env} (hf : WDepthFun e) {fs : BitVec 64} {V : BitVec 64 → Prop} {s : MachineState}
-    {σ σ' : CState} {g g' : Ghost} (hR : Rel0 e fs V s (σ, g)) {ws : List WkD} {wk : List Wk} {pub : Nat}
+theorem idle_move {e : Env} (hf : WDepthFun e) {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop} {s : MachineState}
+    {σ σ' : CState} {g g' : Ghost} (hR : Rel0 e fs N V s (σ, g)) {ws : List WkD} {wk : List Wk} {pub : Nat}
     {qw : Nat → Nat} {f : Nat → Option Run} (hI : IdleP e σ ws wk pub qw) (hO : EntryOwn e σ g ws)
     (hRu : Runs e σ ws wk pub qw f) {k : Nat} {d : WkD} {w w' : Wk} (hd : ws[k]? = some d) (hw : wk[k]? = some w)
     {t' : Thread} (hthr : σ'.threads = setThread σ.threads d.tid t') (hlive : σ'.live = σ.live)
@@ -97,7 +97,7 @@ theorem idle_move {e : Env} (hf : WDepthFun e) {fs : BitVec 64} {V : BitVec 64 �
     (hsl : wordIs σ'.mem 56 4 ((wk.set k w').countP fun w ↦ w.ph.sleep))
     (hcur : w'.cur = true) (hidle : w'.ph.idle = true) (hspin : ∀ b, w'.ph = .spin b → 1 ≤ b)
     (hst : t'.status = wStatus w'.ph) {q' : Nat} {r' : Run} (hr' : IRun e σ' pub q' d w' r') :
-    Rel0 e fs V s (σ', g') ∧ IdleW e (σ', g') (measOf σ' ws (wk.set k w')) (upd f d.tid (some r')) := by
+    Rel0 e fs N V s (σ', g') ∧ IdleW e (σ', g') (measOf σ' ws (wk.set k w')) (upd f d.tid (some r')) := by
   have hdm : d ∈ ws := List.mem_of_getElem? hd
   obtain ⟨t0, d0, ht0, hrun0, hs, hvw, hI0⟩ := hR
   have hi0 : e.i0 = 0 := hI0.i0
@@ -207,7 +207,7 @@ theorem idle_move {e : Env} (hf : WDepthFun e) {fs : BitVec 64} {V : BitVec 64 �
       ⟨u, by rw [← hth e.i0 (fun he ↦ hne (he ▸ hi0))]; exact hu, rfl⟩
     refine ⟨hi0, ⟨⟨ws, wk.set k w', pub, qw', hI'⟩, fun p hb ↦ by rw [hdom]; exact hI0.mt.poolMapped p hb,
       hI0.mt.poolNum, fun u hu ↦ ?_, hI0.mt.statics, fun p hp ↦ by rw [hdom]; exact hI0.mt.errMapped p hp⟩,
-      ⟨ws, wk.set k w', pub, qw', hI', hO'⟩, fun p hv ↦ ?_⟩
+      ⟨ws, wk.set k w', pub, qw', hI', hO'⟩, fun p hv ↦ ?_, fun p hp ↦ ?_, fun p hr hN ↦ ?_⟩
     · rw [hth e.i0 (fun he ↦ hne (he ▸ hi0))] at hu
       exact hI0.mt.fsEq u hu
     · obtain ⟨hm, hu, hn, hr⟩ := hI0.v p hv
@@ -216,6 +216,12 @@ theorem idle_move {e : Env} (hf : WDepthFun e) {fs : BitVec 64} {V : BitVec 64 �
       · exact hu h
       · rw [h] at hm
         cases hm
+    · have := hnum p hp
+      rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?] at this
+      rw [this]
+      exact hI0.fix.1 p hp
+    · rw [hdom]
+      exact hI0.fix.2 p hr hN
 
 end
 

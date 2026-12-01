@@ -22,17 +22,17 @@ variable [Host] [AllocModel]
 
 /-- **An idle worker's local step.** -/
 theorem idle_lstep {O : Oracle} {e : Env} (hX : ExtTraps O) (hok : ProgStoresOk)
-    (hf : WDepthFun e) {fs : BitVec 64} {V : BitVec 64 → Prop} {s : MachineState} {σ : CState} {g : Ghost}
-    (hR : Rel0 e fs V s (σ, g)) {ws : List WkD} {wk : List Wk} {pub : Nat} {qw : Nat → Nat}
+    (hf : WDepthFun e) {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop} {s : MachineState} {σ : CState} {g : Ghost}
+    (hR : Rel0 e fs N V s (σ, g)) {ws : List WkD} {wk : List Wk} {pub : Nat} {qw : Nat → Nat}
     {f : Nat → Option Run} (hI : IdleP e σ ws wk pub qw) (hO : EntryOwn e σ g ws) (hRu : Runs e σ ws wk pub qw f)
     {k : Nat} {d : WkD} {w w' : Wk} (hd : ws[k]? = some d) (hw : wk[k]? = some w) {t : Thread}
-    (ht : σ.threads d.tid = some t) (hst : t.status = .run) {G : MachineState → Prop} {N : Run → Prop}
-    (hl : lstep e ⟨t.view (restrictTo σ.mem (wRegion e d)), G, wW e d, wFr e d⟩ N)
-    (hN : ∀ b, N b → Eventually (lstep e) Run.at b) {q' : Nat}
+    (ht : σ.threads d.tid = some t) (hst : t.status = .run) {G : MachineState → Prop} {Nr : Run → Prop}
+    (hl : lstep e ⟨t.view (restrictTo σ.mem (wRegion e d)), G, wW e d, wFr e d⟩ Nr)
+    (hN : ∀ b, Nr b → Eventually (lstep e) Run.at b) {q' : Nat}
     (hG : ∃ c : Ctx, c.toEnv = e ∧ G = wGoal c d (seenOf pub w') w'.ph q')
     (hcur : w'.cur = true) (hidle : w'.ph.idle = true) (hspin : ∀ b, w'.ph = .spin b → 1 ≤ b)
     (hst' : wStatus w'.ph = .run) (hsl : w'.ph.sleep = w.ph.sleep) :
-    dexec3 O σ g d.tid fun y ↦ ∃ b, N b ∧ Rel0 e fs V s y ∧
+    dexec3 O σ g d.tid fun y ↦ ∃ b, Nr b ∧ Rel0 e fs N V s y ∧
       IdleW e y (measOf y.1 ws (wk.set k w')) (upd f d.tid (some b)) ∧
       (phRank w'.ph < phRank w.ph → measOf y.1 ws (wk.set k w') < measOf σ ws wk) ∧
       (w' = w → measOf y.1 ws (wk.set k w') = measOf σ ws wk) := by

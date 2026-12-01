@@ -3,11 +3,11 @@ module
 public import X86.Pilot.T0Rel
 
 /-!
-# A dispatch call of thread 0's view, lifted (gap G5)
+# A dispatch call of thread 0's view: the transport (gap G5)
 
-At a call of `dispatch` in thread 0's view (`Rel0`), the view host's one-family contract `T0Lift.singleC D F X` is met
-by the disciplined machine: `ext_singleR` lifts the call to a run that reaches a state related to an outcome of the
-call, or Abort, from `DispatchSpecMTL` (`DispatchSpecMT` whose return also keeps the live blocks).
+The facts `T0DispRel.ext_dispRel0` takes of a family and a call of `dispatch` in thread 0's view (`Rel0`), and the
+transport of a family between the view and the machine. `DispatchSpecMTL`: `DispatchSpecMT` whose return also keeps
+the live blocks.
 
 What it takes of the family and the call:
 
@@ -210,101 +210,10 @@ theorem retOf_agree {c : MachineData} {d d' : DataMem} {S : Nat} (h : StackOk { 
   unfold retOf
   exact congrArg (fun o ↦ Int64.ofBitVec (BitVec.ofInt 64 (o.getD 0))) e
 
-/-- **A call of the one-family contract from thread 0's view, lifted**: from `DispatchSpecMTL`, the family reading
-only its closure `K`, and the call site's `CallOk` from the contract's `X`, the run reaches a state related to an
-outcome of the call, or Abort. -/
-theorem ext_singleR {O : Oracle} {e : Env} {D : Nat} (hS : DispatchSpecMTL O e D) {F : Family}
-    {K : MachineData → BitVec 64 → Prop} (hK : Reads F K) {X : MachineData → Prop}
-    (hX : ∀ m, X m → CallOk e D F K m) {fs : BitVec 64} {V : BitVec 64 → Prop} {s : MachineState}
-    {x : CState × Ghost} {mid : MachineState → Prop} (hR : Rel0 e fs V s x)
-    (hpc : s.pc = Labels.label dispatchLabel) (hc : extCall (singleC D F X) s mid) :
-    DEventually3 O (fun y ↦ (∃ s', mid s' ∧ Rel0 e fs V s' y) ∨ Aborted y.1) x := by
-  obtain ⟨⟨hP, hXm⟩, -, hpost⟩ := hc
-  obtain ⟨σ, g⟩ := x
-  obtain ⟨t, d, ht, hrun, rfl, hvw, hI⟩ := hR
-  have hC := hX _ hXm
-  have h0 := hI.i0
-  -- a byte of the view off the registry is in `V`, and the machine's
-  have hin : ∀ p, (d.get? p).isSome → ¬ Alloc.Reg p → V p ∧ σ.mem.get? p = d.get? p := fun p hs hr ↦ by
-    rw [hvw.mem p hr] at hs ⊢
-    have hv : V p := Classical.byContradiction fun hv ↦ by rw [rget_not hv] at hs; cases hs
-    exact ⟨hv, (rget_of hv).symm⟩
-  have hinV : ∀ p, (d.get? p).isSome → ¬ Alloc.Reg p → (restrictTo σ.mem V).get? p = d.get? p :=
-    fun p hs hr ↦ (hvw.mem p hr).symm
-  have hwin : ∀ p, InRange (stackWin (D + F.S) (t.view d).data) (D + F.S + 8) p → (d.get? p).isSome :=
-    fun p hp ↦ mapped_inR hP.stack.2.2 hp
-  have hFσ : SameFam F (t.view d).data (dstate σ t) :=
-    hK t.cpu d σ.mem fun p hp ↦ (hin p (hC.clo p hp).1 (hC.clo p hp).2).2
-  have hFV : SameFam F (t.view d).data { t.cpu with dmem := restrictTo σ.mem V } :=
-    hK t.cpu d _ fun p hp ↦ hinV p (hC.clo p hp).1 (hC.clo p hp).2
-  have hfpσ := fun p hp ↦ (hin p (hC.fp p hp).1 (hC.fp p hp).2).2
-  have hwσ := fun p hp ↦ (hin p (hwin p hp) (hC.win p hp)).2
-  have hPσ : DispatchKit.Pre D F (dstate σ t) := pre_move hP hFσ hfpσ hwσ
-  -- the footprint and the window lie in `V`
-  have hfpV : ∀ p, F.ro (dstate σ t) p ∨ F.out (dstate σ t) 0 (nOf (dstate σ t)) p → V p := fun p hp ↦ by
-    rw [hFσ.ro, hFσ.out] at hp
-    exact (hin p (hC.fp p hp).1 (hC.fp p hp).2).1
-  have hwV : ∀ p, InRange (stackWin (D + F.S) (dstate σ t)) (D + F.S + 8) p → V p := fun p hp ↦
-    (hin p (hwin p hp) (hC.win p hp)).1
-  have hE : MTEntry e D F σ t :=
-    { tasks := tasksWS_move hP hC.tasks hFσ hfpσ
-      fn := hC.fn
-      n := hC.n
-      S := hC.S
-      mapped := fun p hp ↦ (hI.v p (hfpV p hp)).1
-      ro0 := fun hn p ho ↦ by
-        rw [hFσ.out] at ho
-        rw [hFσ.ro]
-        exact hC.ro0 hn p ho
-      numWin := fun p hn hw ↦ (hI.v p (hwV p hw)).2.2.1 hn
-      numOut := fun p hn ho ↦ (hI.v p (hfpV p (.inr ho))).2.2.1 hn
-      apart := fun p hp ↦ by
-        rcases hp with hp | hp | hp
-        · exact (hI.v p (hfpV p (.inl hp))).2.1
-        · exact (hI.v p (hfpV p (.inr hp))).2.1
-        · exact (hI.v p (hwV p hp)).2.1 }
-  have hσF : SameFam F (dstate σ t) (tdata t (restrictTo σ.mem V)) := sameFam_trans (sameFam_symm hFσ) hFV
-  have hVok : ∀ p, V p → (σ.mem.get? p).isSome ∧ ¬ usesFn e σ p := fun p hv ↦ ⟨(hI.v p hv).1, (hI.v p hv).2.1⟩
-  have hret : retOf (dstate σ t) = retOf (t.view d).data := retOf_agree hP.stack hwσ
-  refine eventually_weaken _ _ _ _ (fun y hy ↦ hy.imp_left fun ⟨hp, hG', hlive⟩ ↦ ?_)
-    (hS F σ t fs g (by rw [h0]; exact ht) hrun hpc hPσ hE hI.mt hI.own)
-  obtain ⟨t'', ht'', hpv⟩ := hp.view hPσ hVok hfpV hσF
-  have hI' := hI.mt.post hp
-  obtain ⟨t', ht', hst, hpc', hrsp, -, -, hInv, -, -, -⟩ := hp
-  rw [ht'] at ht''
-  obtain rfl := Option.some.inj ht''
-  let d' := restrictTo y.1.mem V ∪ restrictTo d Alloc.Reg
-  have hd' : ∀ p, d'.get? p = ((restrictTo d Alloc.Reg).get? p).or ((restrictTo y.1.mem V).get? p) :=
-    fun _ ↦ get_union
-  have hVr : ∀ p, V p → ¬ Alloc.Reg p := fun p hv ↦ (hI.v p hv).2.2.2
-  have hdR : ∀ p, ¬ Alloc.Reg p → d'.get? p = (restrictTo y.1.mem V).get? p := fun p hr ↦ by
-    rw [hd', rget_not hr, Option.none_or]
-  have hdQ : ∀ p, Alloc.Reg p → d'.get? p = d.get? p := fun p hr ↦ by
-    rw [hd', rget_of hr, rget_not fun hv ↦ hVr p hv hr]
-    cases d.get? p <;> rfl
-  have hPost : DispatchKit.Post D F (t.view d).data (tdata t' d') := by
-    refine post_frame (Q := fun p ↦ ¬ Alloc.Reg p) hpv (sameFam_symm hFV) (fun s e p hs he ho ↦ ?_) (fun p hp ↦ ?_)
-      (fun p hr ↦ ⟨hvw.mem p hr, hdR p hr⟩) fun p hr ↦ hdQ p (Classical.not_not.mp hr)
-    · rw [hFV.out] at ho ⊢
-      exact (hP.sub s e p hs he ho).1
-    · rw [hFV.ro, hFV.out] at hp
-      exact (hC.fp p hp).2
-  refine ⟨⟨tdata t' d', retOf (t.view d).data⟩, hpost _ hPost ?_, t', d', by rw [← h0]; exact ht', hst, ?_,
-    ⟨hdR, fun q ↦ ?_⟩, ⟨h0, hI', hG', fun p hv ↦ ⟨hInv.2.1 p (hI.v p hv).1, fun hu ↦ ?_, (hI.v p hv).2.2⟩⟩⟩
-  · show rspOf t'.cpu = rspOf t.cpu + 8#64
-    exact hrsp
-  · rw [← hret, ← hpc']
-    rfl
-  · show AllocModel.live d' q = y.1.live q
-    rw [AllocModel.live_congr fun i _ ↦ hdQ _ (DispatchKit.inRange_self AllocModel.base_nw ‹_›), hvw.live, hlive]
-  · rcases hInv.2.2.2 p hu with h | h
-    · exact (hI.v p hv).2.1 h
-    · exact h (hI.v p hv).1
-
 /-- **The call's return address at the machine** is the view's, so outside the pool's code (`DispatchSpecMTU`'s
 per-call hypothesis). -/
-theorem ret_machine {e : Env} {D : Nat} {F : Family} {K : MachineData → BitVec 64 → Prop} {fs : BitVec 64}
-    {V : BitVec 64 → Prop} {s : MachineState} {x : CState × Ghost} (hR : Rel0 e fs V s x)
+theorem ret_machine {e : Env} {D : Nat} {F : Family} {K : MachineData → BitVec 64 → Prop} {fs : BitVec 64} {N : DataMem}
+    {V : BitVec 64 → Prop} {s : MachineState} {x : CState × Ghost} (hR : Rel0 e fs N V s x)
     (hP : DispatchKit.Pre D F s.data) (hC : CallOk e D F K s.data) :
     ∃ t, x.1.threads e.i0 = some t ∧ retOf (dstate x.1 t) = retOf s.data ∧ ¬ poolPc e (retOf (dstate x.1 t)) := by
   obtain ⟨t, d, ht, -, rfl, hvw, hI⟩ := hR

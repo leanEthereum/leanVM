@@ -9,10 +9,11 @@ public import X86.Cfg.PoolLocalCall
 /-!
 # Thread 0's view of the disciplined machine between dispatches
 
-`Rel0 e fs V s x`: thread 0 runs in `x`, and `s` is its view `d`: the machine's memory on the bytes `V` off the
+`Rel0 e fs N V s x`: thread 0 runs in `x`, and `s` is its view `d`: the machine's memory on the bytes `V` off the
 allocator's registry (`ViewOf`), the registry's bytes encoding the machine's live blocks; `V` is data memory apart
 from the pool's bytes, `NUM_THREADS` and the registry (`VOk`); the pool is idle with the owners between dispatches,
-thread 0's `%fs` base `fs` (`Inv0`).
+thread 0's `%fs` base `fs`; `NUM_THREADS`' bytes are the entry's memory `N`'s and the registry's bytes data memory in
+`N` still are (`Fix0`) (`Inv0`).
 
 `rel0_step`: thread 0's instruction step keeps `Rel0` (`lift_step`'s `h0`), given `RegFree` (gap G2, a named
 hypothesis): the step does not fault on the view without the registry's bytes. `inv0_after`: the idle pool, `MTInv`
@@ -40,20 +41,29 @@ structure ViewOf (σ : CState) (V : BitVec 64 → Prop) (d : DataMem) : Prop whe
 def VOk (e : Env) (σ : CState) (V : BitVec 64 → Prop) : Prop :=
   ∀ p, V p → (σ.mem.get? p).isSome ∧ ¬ usesFn e σ p ∧ ¬ InRange numThreadsAddr 8 p ∧ ¬ Alloc.Reg p
 
+/-- **What the run keeps of the entry's memory `N`**: `NUM_THREADS`' bytes, data memory there, and the registry's
+bytes that were data memory. -/
+def Fix0 (N : DataMem) (σ : CState) : Prop :=
+  (∀ p, InRange numThreadsAddr 8 p → σ.mem.get? p = N.get? p ∧ (N.get? p).isSome) ∧
+    ∀ p, Alloc.Reg p → (N.get? p).isSome → (σ.mem.get? p).isSome
+
 /-- **Between dispatches**: thread 0 the main thread, the idle pool with thread 0's `%fs` base `fs`, the owners
-between dispatches, the bytes `V`. -/
-structure Inv0 (e : Env) (fs : BitVec 64) (V : BitVec 64 → Prop) (σ : CState) (g : Ghost) : Prop where
+between dispatches, the bytes `V`, the entry's memory `N` kept (`Fix0`). -/
+structure Inv0 (e : Env) (fs : BitVec 64) (N : DataMem) (V : BitVec 64 → Prop) (σ : CState) (g : Ghost) : Prop where
   i0 : e.i0 = 0
   mt : MTInv e fs σ
   own : IdleOwn e σ g
   v : VOk e σ V
+  fix : Fix0 N σ
 
 /-- **Thread 0's view `s` of the disciplined state `x`** on the bytes `V`. -/
-def Rel0 (e : Env) (fs : BitVec 64) (V : BitVec 64 → Prop) (s : MachineState) (x : CState × Ghost) : Prop :=
-  ∃ t d, x.1.threads 0 = some t ∧ t.status = .run ∧ s = t.view d ∧ ViewOf x.1 V d ∧ Inv0 e fs V x.1 x.2
+def Rel0 (e : Env) (fs : BitVec 64) (N : DataMem) (V : BitVec 64 → Prop) (s : MachineState)
+    (x : CState × Ghost) : Prop :=
+  ∃ t d, x.1.threads 0 = some t ∧ t.status = .run ∧ s = t.view d ∧ ViewOf x.1 V d ∧ Inv0 e fs N V x.1 x.2
 
-theorem rel0_enabled {e : Env} {fs : BitVec 64} {V : BitVec 64 → Prop} {s : MachineState} {x : CState × Ghost}
-    (h : Rel0 e fs V s x) : Enabled x.1 0 := by
+theorem rel0_enabled {e : Env} {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop} {s : MachineState}
+    {x : CState × Ghost}
+    (h : Rel0 e fs N V s x) : Enabled x.1 0 := by
   obtain ⟨t, -, ht, hrun, -⟩ := h
   exact ⟨t, ht, hrun⟩
 
@@ -146,13 +156,20 @@ theorem none_of_dom {m m' : DataMem} {p : BitVec 64} (hdom : (m'.get? p).isSome 
   | none => rfl
   | some _ => rw [hm] at hdom; cases hdom
 
+/-- **`Fix0` after a move** keeping memory off `V` (apart from `NUM_THREADS`) and data memory. -/
+theorem fix0_frame {N : DataMem} {σ σ' : CState} {V : BitVec 64 → Prop} (h : Fix0 N σ)
+    (hn : ∀ p, InRange numThreadsAddr 8 p → ¬ V p)
+    (hm : ∀ p, ¬ V p → σ'.mem.get? p = σ.mem.get? p)
+    (hdom : ∀ p, (σ.mem.get? p).isSome → (σ'.mem.get? p).isSome) : Fix0 N σ' :=
+  ⟨fun p hp ↦ by rw [hm p (hn p hp)]; exact h.1 p hp, fun p hp hN ↦ hdom p (h.2 p hp hN)⟩
+
 /-- **`Inv0` after a move of thread 0** writing only `V`, keeping the domain of memory, its run state and `%fs`
 base, and the other threads. -/
-theorem inv0_after {e : Env} {fs : BitVec 64} {V : BitVec 64 → Prop} {σ σ' : CState} {g : Ghost}
-    (h : Inv0 e fs V σ g) (hth : ∀ j, j ≠ 0 → σ'.threads j = σ.threads j) {t t' : Thread}
+theorem inv0_after {e : Env} {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop} {σ σ' : CState} {g : Ghost}
+    (h : Inv0 e fs N V σ g) (hth : ∀ j, j ≠ 0 → σ'.threads j = σ.threads j) {t t' : Thread}
     (ht : σ.threads 0 = some t) (ht' : σ'.threads 0 = some t') (hst : t'.status = t.status) (hfs : t'.fs = t.fs)
     (hdom : ∀ p, (σ'.mem.get? p).isSome = (σ.mem.get? p).isSome)
-    (hm : ∀ p, ¬ V p → σ'.mem.get? p = σ.mem.get? p) : Inv0 e fs V σ' g := by
+    (hm : ∀ p, ¬ V p → σ'.mem.get? p = σ.mem.get? p) : Inv0 e fs N V σ' g := by
   have hm' : ∀ p, usesFn e σ p ∨ InRange numThreadsAddr 8 p → σ'.mem.get? p = σ.mem.get? p := fun p hp ↦
     hm p fun hv ↦ hp.elim (h.v p hv).2.1 (h.v p hv).2.2.1
   have hu := usesFn_after (e := e) h.i0 hth ht ht' hfs
@@ -163,7 +180,9 @@ theorem inv0_after {e : Env} {fs : BitVec 64} {V : BitVec 64 → Prop} {σ σ' :
     fun p hp ↦ by rw [hdom]; exact h.mt.errMapped p hp⟩,
     ⟨ws', wk', pub', qw', idleP_after hI' h.i0 hth ht ht' hst hfs hdom hm',
       fun p hp ↦ hA p (by rw [← hdom]; exact hp), fun p hp ↦ hB p (none_of_dom (hdom p) hp), hC⟩,
-    fun p hp ↦ ⟨by rw [hdom]; exact (h.v p hp).1, fun hu' ↦ (h.v p hp).2.1 ((hu p).mp hu'), (h.v p hp).2.2⟩⟩
+    fun p hp ↦ ⟨by rw [hdom]; exact (h.v p hp).1, fun hu' ↦ (h.v p hp).2.1 ((hu p).mp hu'), (h.v p hp).2.2⟩,
+    fix0_frame h.fix (fun p hn hv ↦ (h.v p hv).2.2.1 hn) hm
+      fun p hp ↦ by rw [hdom]; exact hp⟩
   rw [h.i0, ht'] at hu'
   cases hu'
   rw [hfs]
@@ -181,10 +200,10 @@ theorem get_union {a b : DataMem} {p : BitVec 64} : (a ∪ b).get? p = (b.get? p
 
 /-- **Thread 0's instruction step keeps `Rel0`** (`lift_step`'s `h0`), the step not faulting without the
 registry's bytes. -/
-theorem rel0_step (hok : ProgStoresOk) {O : Oracle} (hX : ExtTraps O) {e : Env} {fs : BitVec 64}
+theorem rel0_step (hok : ProgStoresOk) {O : Oracle} (hX : ExtTraps O) {e : Env} {fs : BitVec 64} {N : DataMem}
     {V : BitVec 64 → Prop} {s : MachineState} {x : CState × Ghost} {mid : MachineState → Prop}
-    (hR : Rel0 e fs V s x) (hreg : RegFree s) (hs : step1 Host.exe s mid) :
-    dexec3 O x.1 x.2 0 fun y ↦ ∃ s', mid s' ∧ Rel0 e fs V s' y := by
+    (hR : Rel0 e fs N V s x) (hreg : RegFree s) (hs : step1 Host.exe s mid) :
+    dexec3 O x.1 x.2 0 fun y ↦ ∃ s', mid s' ∧ Rel0 e fs N V s' y := by
   obtain ⟨σ, g⟩ := x
   obtain ⟨t, d, ht, hrun, rfl, hvw, hI⟩ := hR
   have hVr : ∀ p, V p → ¬ Alloc.Reg p := fun p hv ↦ (hI.v p hv).2.2.2

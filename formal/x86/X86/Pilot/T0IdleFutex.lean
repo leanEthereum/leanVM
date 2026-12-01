@@ -87,8 +87,8 @@ variable [Host] [AllocModel]
 /-- **The end of a futex call**: the worker back at directive `q` at depth 0, its run from the return to the site of
 `w'` (`hseg`), its rank lower. -/
 theorem idle_callRet {O : Oracle} {e : Env} (he : EnvOk e O) (hostk : e.ostack + 88 ≤ e.stk) (hf : WDepthFun e)
-    {fs : BitVec 64} {V : BitVec 64 → Prop} {s : MachineState} {σ σ' : CState} {g : Ghost}
-    (hR : Rel0 e fs V s (σ, g)) {ws : List WkD} {wk : List Wk} {pub : Nat} {qw : Nat → Nat}
+    {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop} {s : MachineState} {σ σ' : CState} {g : Ghost}
+    (hR : Rel0 e fs N V s (σ, g)) {ws : List WkD} {wk : List Wk} {pub : Nat} {qw : Nat → Nat}
     {f : Nat → Option Run} (hI : IdleP e σ ws wk pub qw) (hO : EntryOwn e σ g ws) (hRu : Runs e σ ws wk pub qw f)
     {k : Nat} {d : WkD} {w w' : Wk} (hd : ws[k]? = some d) (hw : wk[k]? = some w) {t t0 t' : Thread}
     (ht : σ.threads d.tid = some t) (hB : WBase d (seenOf pub w) 8 (locOf σ g d.tid t)) (hcpu : t0.cpu = t.cpu)
@@ -101,7 +101,7 @@ theorem idle_callRet {O : Oracle} {e : Env} (he : EnvOk e O) (hostk : e.ostack +
     (hseg : ∀ s, wFr e d s → s.pc = wA c.toEnv q → WBase d (seenOf pub w) 0 s →
       Eventually (lstep e) Run.at ⟨s, wGoal c d (seenOf pub w) w'.ph q', wW e d, wFr e d⟩)
     (hlt : 5 * t'.spur + phRank w'.ph < 5 * t.spur + phRank w.ph) (M : Nat → Run → Prop) :
-    Goal0 e fs V s (measOf σ ws wk) f M (σ', moveG g d.tid (fun _ ↦ False) .shared) := by
+    Goal0 e fs N V s (measOf σ ws wk) f M (σ', moveG g d.tid (fun _ ↦ False) .shared) := by
   subst hc
   have hdm : d ∈ ws := List.mem_of_getElem? hd
   have hown : ∀ p, (moveG g d.tid (fun _ ↦ False) .shared).own p = g.own p := fun p ↦ by simp [moveG]
@@ -138,8 +138,9 @@ abbrev poolOE (e : Env) (O2 : Oracle) : Oracle := (poolOracleR e.stk e.img e.err
 
 /-- **A worker's futex call on a pool word**: its outcomes from `hw`, the call local. -/
 theorem idle_futex {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hKR : KeepsRunning (poolOE e O2))
-    (hostk : e.ostack + 88 ≤ e.stk) {fs : BitVec 64} {V : BitVec 64 → Prop} {s : MachineState} {σ : CState}
-    {g : Ghost} (hR : Rel0 e fs V s (σ, g)) {ws : List WkD} {wk : List Wk} {pub : Nat} {qw : Nat → Nat}
+    (hostk : e.ostack + 88 ≤ e.stk) {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop} {s : MachineState}
+        {σ : CState}
+    {g : Ghost} (hR : Rel0 e fs N V s (σ, g)) {ws : List WkD} {wk : List Wk} {pub : Nat} {qw : Nat → Nat}
     (hI : IdleP e σ ws wk pub qw) (hO : EntryOwn e σ g ws) {d : WkD} (hdm : d ∈ ws) {t : Thread}
     (ht : σ.threads d.tid = some t) {seen : Nat} (hB : WBase d seen 8 (locOf σ g d.tid t))
     (hpc : t.pc = lab "syscall") {off : Int64} (hrsi : reg t.cpu .rsi = poolA off)
@@ -178,12 +179,12 @@ theorem idle_futex {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hKR : K
 
 /-- **The futex wait on `published`** (directive 32): blocked, or back at once spending a spurious wake-up. -/
 theorem idle_wait {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hKR : KeepsRunning (poolOE e O2))
-    (hostk : e.ostack + 88 ≤ e.stk) (hf : WDepthFun e) {fs : BitVec 64} {V : BitVec 64 → Prop}
-    {s : MachineState} {σ : CState} {g : Ghost} (hR : Rel0 e fs V s (σ, g)) {ws : List WkD} {wk : List Wk}
+    (hostk : e.ostack + 88 ≤ e.stk) (hf : WDepthFun e) {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop}
+    {s : MachineState} {σ : CState} {g : Ghost} (hR : Rel0 e fs N V s (σ, g)) {ws : List WkD} {wk : List Wk}
     {pub : Nat} {qw : Nat → Nat} {f : Nat → Option Run} (hI : IdleP e σ ws wk pub qw) (hO : EntryOwn e σ g ws)
     (hRu : Runs e σ ws wk pub qw f) {k : Nat} {d : WkD} {w : Wk} (hd : ws[k]? = some d) (hw : wk[k]? = some w)
     (hph : w.ph = .wait) {r : Run} (hir : IRun e σ pub (qw k) d w r) (hat : r.at) (M : Nat → Run → Prop) :
-    dexec3 (poolOE e O2) σ g d.tid (Goal0 e fs V s (measOf σ ws wk) f M) := by
+    dexec3 (poolOE e O2) σ g d.tid (Goal0 e fs N V s (measOf σ ws wk) f M) := by
   have hdm : d ∈ ws := List.mem_of_getElem? hd
   obtain ⟨t, c, ht, hc, hg⟩ := site_of hI hO hdm hir hat
   rw [hph] at hg
@@ -260,13 +261,13 @@ theorem wake60_idle {e : Env} {σ : CState} {ws : List WkD} {wk : List Wk} {pub 
 
 /-- **The futex wake on `running`** (directive 101): only the caller moves, to its spin. -/
 theorem idle_wake {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hKR : KeepsRunning (poolOE e O2))
-    (hstk : 80 ≤ e.stk) (hostk : e.ostack + 88 ≤ e.stk) (hf : WDepthFun e) {fs : BitVec 64}
-    {V : BitVec 64 → Prop} {s : MachineState} {σ : CState} {g : Ghost} (hR : Rel0 e fs V s (σ, g))
+    (hstk : 80 ≤ e.stk) (hostk : e.ostack + 88 ≤ e.stk) (hf : WDepthFun e) {fs : BitVec 64} {N : DataMem}
+    {V : BitVec 64 → Prop} {s : MachineState} {σ : CState} {g : Ghost} (hR : Rel0 e fs N V s (σ, g))
     {ws : List WkD} {wk : List Wk} {pub : Nat} {qw : Nat → Nat} {f : Nat → Option Run}
     (hI : IdleP e σ ws wk pub qw) (hO : EntryOwn e σ g ws) (hRu : Runs e σ ws wk pub qw f) {k : Nat} {d : WkD}
     {w : Wk} (hd : ws[k]? = some d) (hw : wk[k]? = some w) (hph : w.ph = .wakeR) {r : Run}
     (hir : IRun e σ pub (qw k) d w r) (hat : r.at) (M : Nat → Run → Prop) :
-    dexec3 (poolOE e O2) σ g d.tid (Goal0 e fs V s (measOf σ ws wk) f M) := by
+    dexec3 (poolOE e O2) σ g d.tid (Goal0 e fs N V s (measOf σ ws wk) f M) := by
   have hdm : d ∈ ws := List.mem_of_getElem? hd
   obtain ⟨t, c, ht, hc, hg⟩ := site_of hI hO hdm hir hat
   rw [hph] at hg

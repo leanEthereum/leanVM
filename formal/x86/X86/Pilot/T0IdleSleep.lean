@@ -39,8 +39,9 @@ theorem sleep_store {m : DataMem} {x : Int} {v : Nat} (hl : wordIs m 56 4 v) :
     dom_store hl⟩
 
 /-- A store to `sleeping` keeps a worker's local state. -/
-theorem sleep_loc {e : Env} {fs : BitVec 64} {V : BitVec 64 → Prop} {s : MachineState} {σ : CState} {g : Ghost}
-    [AllocModel] (hR : Rel0 e fs V s (σ, g)) {ws : List WkD} (hO : EntryOwn e σ g ws) {x : Int} {j : Nat}
+theorem sleep_loc {e : Env} {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop} {s : MachineState} {σ : CState}
+    {g : Ghost}
+    [AllocModel] (hR : Rel0 e fs N V s (σ, g)) {ws : List WkD} (hO : EntryOwn e σ g ws) {x : Int} {j : Nat}
     {t t1 : Thread} {s1 : MachineState} (hs1 : s1.data.dmem = Mem.storeInt σ.mem (poolA 56) 4 x) :
     locOf (σ.after j t s1) (moveG g j (fun _ ↦ False) .shared) j t1 = locOf σ g j t1 := by
   refine locOf_congr _ (fun p hp ↦ Classical.byContradiction fun hne ↦ ?_) (fun p ↦ by simp [moveG])
@@ -64,12 +65,13 @@ variable [Host] [AllocModel]
 
 /-- **`lock incl sleeping`** (directive 25): `inc` to `wait`. -/
 theorem idle_inc {O : Oracle} {e : Env} (he : EnvOk e O) (hstk : 80 ≤ e.stk) (hi : SegImg) (hf : WDepthFun e)
-    {fs : BitVec 64} {V : BitVec 64 → Prop} {s : MachineState} {σ : CState} {g : Ghost} (hR : Rel0 e fs V s (σ, g))
+    {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop} {s : MachineState} {σ : CState} {g : Ghost}
+        (hR : Rel0 e fs N V s (σ, g))
     {ws : List WkD} {wk : List Wk} {pub : Nat} {qw : Nat → Nat} {f : Nat → Option Run}
     (hI : IdleP e σ ws wk pub qw) (hO : EntryOwn e σ g ws) (hRu : Runs e σ ws wk pub qw f) {k : Nat} {d : WkD}
     {w : Wk} (hd : ws[k]? = some d) (hw : wk[k]? = some w) (hph : w.ph = .inc) {r : Run}
     (hir : IRun e σ pub (qw k) d w r) (hat : r.at) (M : Nat → Run → Prop) :
-    dexec3 O σ g d.tid (Goal0 e fs V s (measOf σ ws wk) f M) := by
+    dexec3 O σ g d.tid (Goal0 e fs N V s (measOf σ ws wk) f M) := by
   have hdm : d ∈ ws := List.mem_of_getElem? hd
   obtain ⟨t, c, ht, hc, hg⟩ := site_of hI hO hdm hir hat
   rw [hph] at hg
@@ -112,12 +114,13 @@ theorem idle_inc {O : Oracle} {e : Env} (he : EnvOk e O) (hstk : 80 ≤ e.stk) (
 
 /-- **`lock decl sleeping`** (directive 33): `dec` to `check`. -/
 theorem idle_dec {O : Oracle} {e : Env} (he : EnvOk e O) (hstk : 80 ≤ e.stk) (hf : WDepthFun e)
-    {fs : BitVec 64} {V : BitVec 64 → Prop} {s : MachineState} {σ : CState} {g : Ghost} (hR : Rel0 e fs V s (σ, g))
+    {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop} {s : MachineState} {σ : CState} {g : Ghost}
+        (hR : Rel0 e fs N V s (σ, g))
     {ws : List WkD} {wk : List Wk} {pub : Nat} {qw : Nat → Nat} {f : Nat → Option Run}
     (hI : IdleP e σ ws wk pub qw) (hO : EntryOwn e σ g ws) (hRu : Runs e σ ws wk pub qw f) {k : Nat} {d : WkD}
     {w : Wk} (hd : ws[k]? = some d) (hw : wk[k]? = some w) (hph : w.ph = .dec) {r : Run}
     (hir : IRun e σ pub (qw k) d w r) (hat : r.at) (M : Nat → Run → Prop) :
-    dexec3 O σ g d.tid (Goal0 e fs V s (measOf σ ws wk) f M) := by
+    dexec3 O σ g d.tid (Goal0 e fs N V s (measOf σ ws wk) f M) := by
   have hdm : d ∈ ws := List.mem_of_getElem? hd
   obtain ⟨t, c, ht, hc, hg⟩ := site_of hI hO hdm hir hat
   rw [hph] at hg

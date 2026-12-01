@@ -27,12 +27,12 @@ variable [Host] [AllocModel]
 
 /-- **`start`'s first step** (`boot` to `spin`), on its run to the first spin load. -/
 theorem idle_boot {O : Oracle} {e : Env} (he : EnvOk e O) (hX : ExtTraps O) (hok : ProgStoresOk)
-    (hstk : 80 ≤ e.stk) (hf : WDepthFun e) {fs : BitVec 64} {V : BitVec 64 → Prop} {s : MachineState}
-    {σ : CState} {g : Ghost} (hR : Rel0 e fs V s (σ, g)) {ws : List WkD} {wk : List Wk} {pub : Nat}
+    (hstk : 80 ≤ e.stk) (hf : WDepthFun e) {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop} {s : MachineState}
+    {σ : CState} {g : Ghost} (hR : Rel0 e fs N V s (σ, g)) {ws : List WkD} {wk : List Wk} {pub : Nat}
     {qw : Nat → Nat} {f : Nat → Option Run} (hI : IdleP e σ ws wk pub qw) (hO : EntryOwn e σ g ws)
     (hRu : Runs e σ ws wk pub qw f) {k : Nat} {d : WkD} {w : Wk} (hd : ws[k]? = some d) (hw : wk[k]? = some w)
     (hph : w.ph = .boot) {r : Run} (hir : IRun e σ pub (qw k) d w r) (hat : r.at) (M : Nat → Run → Prop) :
-    dexec3 O σ g d.tid (Goal0 e fs V s (measOf σ ws wk) f M) := by
+    dexec3 O σ g d.tid (Goal0 e fs N V s (measOf σ ws wk) f M) := by
   have hdm : d ∈ ws := List.mem_of_getElem? hd
   obtain ⟨t, c, ht, hc, hg⟩ := site_of hI hO hdm hir hat
   rw [hph] at hg
@@ -67,13 +67,13 @@ theorem idle_boot {O : Oracle} {e : Env} (he : EnvOk e O) (hX : ExtTraps O) (hok
 
 /-- **A pending run's step.** -/
 theorem idle_run {O : Oracle} {e : Env} (hX : ExtTraps O) (hok : ProgStoresOk) (hf : WDepthFun e)
-    {fs : BitVec 64} {V : BitVec 64 → Prop} {s : MachineState} {σ : CState} {g : Ghost}
-    (hR : Rel0 e fs V s (σ, g)) {ws : List WkD} {wk : List Wk} {pub : Nat} {qw : Nat → Nat}
+    {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop} {s : MachineState} {σ : CState} {g : Ghost}
+    (hR : Rel0 e fs N V s (σ, g)) {ws : List WkD} {wk : List Wk} {pub : Nat} {qw : Nat → Nat}
     {f : Nat → Option Run} (hI : IdleP e σ ws wk pub qw) (hO : EntryOwn e σ g ws) (hRu : Runs e σ ws wk pub qw f)
     {k : Nat} {d : WkD} {w : Wk} (hd : ws[k]? = some d) (hw : wk[k]? = some w) (hen : Enabled σ d.tid)
     {r : Run} (hr : f d.tid = some r) (hir : IRun e σ pub (qw k) d w r) (hat : ¬ r.at) {M : Nat → Run → Prop}
     (hl : lstep e r (M d.tid)) (hMe : ∀ b, M d.tid b → Eventually (lstep e) Run.at b) :
-    dexec3 O σ g d.tid (Goal0 e fs V s (measOf σ ws wk) f M) := by
+    dexec3 O σ g d.tid (Goal0 e fs N V s (measOf σ ws wk) f M) := by
   obtain ⟨t, ht, hrs, hG, hrW, hrf, -, -⟩ := hir
   obtain ⟨hcur, hidle, hspin, u, hu, hus, -⟩ := hI.wks k d w hd hw
   rw [ht] at hu
@@ -93,12 +93,13 @@ measured idle workers, keeps both with the same view state, the measure lower or
 step. -/
 theorem idle_hw {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hX : ExtTraps (poolOE e O2))
     (hKR : KeepsRunning (poolOE e O2)) (hok : ProgStoresOk) (hf : WDepthFun e) (hstk : 80 ≤ e.stk)
-    (hostk : e.ostack + 88 ≤ e.stk) (hi : SegImg) {fs : BitVec 64} {V : BitVec 64 → Prop} (s : MachineState)
-    (x : CState × Ghost) (c : Nat) (f : Nat → Option Run) (hR : Rel0 e fs V s x) (hW : IdleW e x c f)
+    (hostk : e.ostack + 88 ≤ e.stk) (hi : SegImg) {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop}
+        (s : MachineState)
+    (x : CState × Ghost) (c : Nat) (f : Nat → Option Run) (hR : Rel0 e fs N V s x) (hW : IdleW e x c f)
     (M : Nat → Run → Prop)
     (hM : ∀ k a, f k = some a → ¬ Run.at a → lstep e a (M k) ∧ ∀ b, M k b → Eventually (lstep e) Run.at b)
     (i : Nat) (hi0 : i ≠ 0) (hen : Enabled x.1 i) :
-    dexec3 (poolOE e O2) x.1 x.2 i (Goal0 e fs V s c f M) := by
+    dexec3 (poolOE e O2) x.1 x.2 i (Goal0 e fs N V s c f M) := by
   obtain ⟨σ, g⟩ := x
   obtain ⟨ws, wk, pub, qw, hI, hO, hRu, rfl⟩ := hW
   have he0 : e.i0 = 0 := by
@@ -137,8 +138,9 @@ theorem idle_hw {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hX : ExtTr
     exact idle_run hX hok hf hR hI hO hRu hd hw hen hr hir hat hl hMe
 
 /-- The measured idle workers exist at every related state. -/
-theorem rel0_idleW {e : Env} {fs : BitVec 64} {V : BitVec 64 → Prop} {s : MachineState} {x : CState × Ghost}
-    (h : Rel0 e fs V s x) : ∃ c f, IdleW e x c f := by
+theorem rel0_idleW {e : Env} {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop} {s : MachineState}
+    {x : CState × Ghost}
+    (h : Rel0 e fs N V s x) : ∃ c f, IdleW e x c f := by
   obtain ⟨-, -, -, -, -, -, hI0⟩ := h
   exact idleW_of hI0.own
 
@@ -151,11 +153,11 @@ variable [XHostV] [AllocModel]
 discharged (`rel0_enabled`, `idle_hw` with `idleW_fin`, `rel0_step`) but the external calls (`hext`). -/
 theorem lift_rel0 {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hX : ExtTraps (poolOE e O2))
     (hKR : KeepsRunning (poolOE e O2)) (hok : ProgStoresOk) (hf : WDepthFun e) (hstk : 80 ≤ e.stk)
-    (hostk : e.ostack + 88 ≤ e.stk) (hi : SegImg) {fs : BitVec 64} {V : BitVec 64 → Prop}
-    (hext : ∀ s x mid c, Rel0 e fs V s x → XHost0.ext s.pc = some c → extCall c s mid →
-      DEventually3 (poolOE e O2) (fun y ↦ (∃ s', mid s' ∧ Rel0 e fs V s' y) ∨ Aborted y.1) x) :
-    ∀ s x mid, Rel0 e fs V s x → stepG RegFree s mid →
-      DEventually3 (poolOE e O2) (fun y ↦ (∃ s', mid s' ∧ Rel0 e fs V s' y) ∨ Aborted y.1) x :=
+    (hostk : e.ostack + 88 ≤ e.stk) (hi : SegImg) {fs : BitVec 64} {N : DataMem} {V : BitVec 64 → Prop}
+    (hext : ∀ s x mid c, Rel0 e fs N V s x → XHost0.ext s.pc = some c → extCall c s mid →
+      DEventually3 (poolOE e O2) (fun y ↦ (∃ s', mid s' ∧ Rel0 e fs N V s' y) ∨ Aborted y.1) x) :
+    ∀ s x mid, Rel0 e fs N V s x → stepG RegFree s mid →
+      DEventually3 (poolOE e O2) (fun y ↦ (∃ s', mid s' ∧ Rel0 e fs N V s' y) ∨ Aborted y.1) x :=
   lift_stepGR (W := IdleW e) (lst := lstep e) (Lq := Run.at) (fun _ _ h ↦ rel0_enabled h) (fun _ _ h ↦ rel0_idleW h)
     (fun _ _ _ h ↦ idleW_fin h)
     (fun s x c f hR hW M hM i hi0 hen ↦ idle_hw he hX hKR hok hf hstk hostk hi s x c f hR hW M hM i hi0 hen)

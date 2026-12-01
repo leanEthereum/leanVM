@@ -82,11 +82,11 @@ variable [XHostV] [AllocModel]
 moves): a disciplined step of thread 0 reaching a related state of the call's outcome, or Abort. -/
 theorem alloc_dexec (hlibc : Alloc.Libc) (hRE : RegEnc) (hreg : 2 ^ 47 ≤ AllocModel.base.toNat) {O : Oracle}
     {errno : BitVec 64 → BitVec 64 → Prop} (hAI : AllocInA O AllocModel.stack binAllocExt errno) {e : Env}
-    (he : e.errno = errno) (hf : WDepthFun e) {fs : BitVec 64} (herrReg : ∀ p, errno fs p → ¬ Alloc.Reg p)
+    (he : e.errno = errno) (hf : WDepthFun e) {fs : BitVec 64} {N : DataMem} (herrReg : ∀ p, errno fs p → ¬ Alloc.Reg p)
     (herrIT : ∀ p, errno fs p → p ≠ inTaskOf fs) {V : BitVec 64 → Prop} {s : MachineState} {x : CState × Ghost}
-    {mid : MachineState → Prop} {c : Contract} (hR : Rel0 e fs V s x) (ha : (binAllocExt s.pc).isSome)
+    {mid : MachineState → Prop} {c : Contract} (hR : Rel0 e fs N V s x) (ha : (binAllocExt s.pc).isSome)
     (hc : XHost0.ext s.pc = some c) (hcall : extCall c s mid) :
-    dexec3 O x.1 x.2 0 fun y ↦ (∃ s', mid s' ∧ RelV e fs s' y) ∨ Aborted y.1 := by
+    dexec3 O x.1 x.2 0 fun y ↦ (∃ s', mid s' ∧ RelV e fs N s' y) ∨ Aborted y.1 := by
   obtain ⟨σ, g⟩ := x
   obtain ⟨t, d, ht, hrun, rfl, hvw, hI⟩ := hR
   obtain ⟨f, hfa⟩ := Option.isSome_iff_exists.mp ha
@@ -263,9 +263,19 @@ theorem alloc_dexec (hlibc : Alloc.Libc) (hRE : RegEnc) (hreg : 2 ^ 47 ≤ Alloc
     rw [hgs, hgs]
     show ExtHashMap.get? σ.mem p = ExtHashMap.get? d p
     rw [hvw.mem p (hI.v p hv).2.2.2, rget_of hv]
+  have hFix : Fix0 N σE := by
+    refine ⟨fun p hn ↦ by rw [hprot hIP p (.inr (.inr (.inr hn)))]; exact hI.fix.1 p hn, fun p hr hN' ↦ ?_⟩
+    have hs := hI.fix.2 p hr hN'
+    have hne : ¬ errno t.fs p := fun hp ↦ herrReg p (by rw [← hfs0]; exact hp) hr
+    cases hn : σE.mem.get? p with
+    | some _ => rfl
+    | none =>
+      rw [hE1 p hne] at hn
+      exact absurd (hfrV p (hkd f t hfa' ht p (by rw [hgs]; exact hs) (by rw [hgs]; exact hn)).1)
+        fun hv ↦ (hI.v p hv).2.2.2 hr
   refine ⟨hwr, entryGhost e σE ws, hOF, .inl ⟨_, hmid, ?_⟩⟩
   refine ⟨vAfter σ σE V, t', dv', htE, hst', ?_, ⟨fun p hr ↦ ?_, hd3⟩,
-    ⟨h0, hMT, idleOwn_ghost hIPE hI.mt.poolNum, fun p hp ↦ ?_⟩⟩
+    ⟨h0, hMT, idleOwn_ghost hIPE hI.mt.poolNum, fun p hp ↦ ?_, hFix⟩⟩
   · show _ = (⟨_, t'.pc⟩ : MachineState)
     rw [hretE]
   · rw [hd1 p hr, get_union, rget_not hr, Option.none_or]
@@ -283,39 +293,6 @@ theorem alloc_dexec (hlibc : Alloc.Libc) (hRE : RegEnc) (hreg : 2 ^ 47 ≤ Alloc
       · have := hprotM p (.inr hn)
         rw [hσn hv] at this
         cases this
-
-
-/-- **An allocator call of the view host, lifted** (`t0_lift`'s `halloc`): the other threads around thread 0's call
-(`around`, from `hw`), the call by `alloc_dexec`. -/
-theorem alloc_hext (hlibc : Alloc.Libc) (hRE : RegEnc) (hreg : 2 ^ 47 ≤ AllocModel.base.toNat) {O : Oracle}
-    {errno : BitVec 64 → BitVec 64 → Prop} (hAI : AllocInA O AllocModel.stack binAllocExt errno) {e : Env}
-    (he : e.errno = errno) (hf : WDepthFun e) {fs : BitVec 64} (herrReg : ∀ p, errno fs p → ¬ Alloc.Reg p)
-    (herrIT : ∀ p, errno fs p → p ≠ inTaskOf fs) {μ : CState × Ghost → Nat}
-    (hw : ∀ s x, RelV e fs s x → ∀ i, i ≠ 0 → Enabled x.1 i →
-      dexec3 O x.1 x.2 i fun y ↦ RelV e fs s y ∧ μ y < μ x)
-    (s : MachineState) (x : CState × Ghost) (mid : MachineState → Prop) (c : Contract) (hR : RelV e fs s x)
-    (ha : (binAllocExt s.pc).isSome) (hc : XHost0.ext s.pc = some c) (hcall : extCall c s mid) :
-    DEventually3 O (fun y ↦ (∃ s', mid s' ∧ RelV e fs s' y) ∨ Aborted y.1) x :=
-  around (S := RelV e fs s) (fun _ ⟨_, h⟩ ↦ rel0_enabled h) (hw s)
-    (fun _ ⟨_, hy⟩ ↦ alloc_dexec hlibc hRE hreg hAI he hf herrReg herrIT hy ha hc hcall) x hR
-
-/-- **Thread 0's lift with its allocator calls**: `t0_lift` with `halloc` discharged by `alloc_hext`; the idle
-workers' `hw` (gap G3) and the named hypotheses `RegFree` (in the run's guard), `RegEnc` and the registry above user
-space remain. -/
-theorem t0_lift_alloc (hok : ProgStoresOk) (hlibc : Alloc.Libc) (hRE : RegEnc)
-    (hreg : 2 ^ 47 ≤ AllocModel.base.toNat) {O : Oracle} (hX : ExtTraps O) {errno : BitVec 64 → BitVec 64 → Prop}
-    (hAI : AllocInA O AllocModel.stack binAllocExt errno) {e : Env} (he : e.errno = errno) (hf : WDepthFun e)
-    {fs : BitVec 64} (herrReg : ∀ p, errno fs p → ¬ Alloc.Reg p) (herrIT : ∀ p, errno fs p → p ≠ inTaskOf fs)
-    {D : Nat} {X : Family → MachineData → Prop} (hS : DispatchSpecMTU O e D)
-    (hXc : ∀ F m, X F m → T0DispRel.CallOkR e D F m)
-    (hc : XHost0.ext (Labels.label dispatchLabel) = some (T0Disp.dispC D X))
-    (hdom : ∀ a c, XHost0.ext a = some c → a = Labels.label dispatchLabel ∨ (binAllocExt a).isSome)
-    {μ : CState × Ghost → Nat}
-    (hw : ∀ s x, RelV e fs s x → ∀ i, i ≠ 0 → Enabled x.1 i →
-      dexec3 O x.1 x.2 i fun y ↦ RelV e fs s y ∧ μ y < μ x)
-    {G : MachineState → Prop} {s : MachineState} (h : Eventually (stepG RegFree) G s) (x : CState × Ghost)
-    (hR : RelV e fs s x) : DEventually3 O (fun y ↦ (∃ s', G s' ∧ RelV e fs s' y) ∨ Aborted y.1) x :=
-  t0_lift hok hX hS hXc hc hdom hw (alloc_hext hlibc hRE hreg hAI he hf herrReg herrIT hw) h x hR
 
 end
 
