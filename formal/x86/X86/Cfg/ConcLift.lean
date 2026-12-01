@@ -34,8 +34,8 @@ program (`ExtTraps`), an oracle call does on a memory extended by bytes it is no
 leaves other running threads alone (`OracleExtend`, `KeepsRunning`), and the pool's invariant and bytes do not depend
 on the memory field Kraken's threads carry (`InvNorm`).
 
-**Open.** The pool's obligation for the ingested pool code (`dispatch`, its drain, the worker loop) is not proved
-yet (`pool-ingest-notes.md`'s plan).
+The pool's obligation for the ingested pool code (`dispatch`, its drain, the worker loop) is proved for the binary at
+`endOracle`, for families that do not allocate (`PoolEnd.dispatchSpecMT_end`).
 -/
 
 namespace X86.Conc

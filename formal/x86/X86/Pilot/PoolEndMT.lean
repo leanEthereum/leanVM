@@ -265,7 +265,9 @@ theorem dispatchPre_mt {e : Env} {D : Nat} {F : Family} {σ : CState} {t : Threa
 variable [AllocModel]
 
 /-- **The binary meets `DispatchSpecMT` at `endOracle`**, `D` the stack the allocator's calls need above
-`dispatch`'s frames, given the statics at their addresses in the binary and the program's labels below `2^32`. -/
+`dispatch`'s frames, given the statics at their addresses in the binary and the program's labels below `2^32`. Its
+families do not allocate (`MTEntry`'s tasks, `MTLiftS.TasksWS`, have no allocator entry); allocating families need the
+lift with the allocator's oracle (`TasksWA`). -/
 theorem dispatchSpecMT_end (h : Host.prog = X86.Code.prog) (hst : X86.Code.statics.AtBinary)
     (hlow : ∀ (l : Label) (k : Nat), Host.prog[k]? = some (.label l) → (Labels.label l).toBitVec.toNat < 2 ^ 32)
     (hA : AssumptionsMT) {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop}

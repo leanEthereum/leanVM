@@ -13,7 +13,9 @@ and a machine whose only thread is at the given entry and meets the precondition
 registers, its memory with a thread count of 2 (`dispatch` then spawns a worker) and the `errno` byte mapped, the
 registry the allocator model's, any spurious-wake-up budget. So the statement is not vacuous by its hypotheses on the
 multithreaded path, for any input of at most `2^32` bytes and capacity up to `2^32` where the specification does not
-answer `Error::Prove`.
+answer `Error::Prove`. The `errno` byte exercises the parameter, not this binary's layout: here it is Rust's thread-id
+slot, glibc's `errno` lying in `libc.so`'s TLS block (the faithful instance is `errno := ∅`, `EndStatementMT`'s doc).
+`endMT_of`'s own hypotheses are witnessed by `EndMTGate.endMT_gate`, in another host and allocator model.
 
 `args_congr`: `EndStatement`'s arguments hold of a memory that differs from theirs only at bytes `X` which are data
 memory, outside the guest, the input, the image, the registry, `POOL`'s idle bytes and `IN_TASK`'s byte, and above

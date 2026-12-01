@@ -7,17 +7,17 @@ public import X86.Pilot.T0QuietOracle
 # `Quiet` at a parked coupling, proved
 
 The invariant (`QInv`): a coupling of the TSO state from `closedOut_park`'s set whose replay ends parked, the buffers
-as the reduction keeps them. A move of a worker is the reduction's step (`oneStepB`, with `Qd := Aborted`), so it
-reaches a coupling smaller in its measure or one whose replay passes through Abort, and three facts of the move
-itself close the invariant (`quiet_step`):
+as the reduction keeps them; no thread of it has aborted (`qinv_not_aborted`). A move of a worker, or a flush of
+thread 0, is the reduction's step (`oneStepB`, with `Qd := Aborted`), so it reaches a coupling smaller in its measure or
+one whose replay passes through Abort, and three facts of the move itself close the invariant (`quiet_step`):
 
 * it aborts no thread: only an external call can, and a worker's call aborts from no TSO state since its call from
   the parked state cannot (`T0QuietOracle.AbortEverywhere`, `parked_steps`);
 * it leaves thread 0 as it was (a worker's step, or an external call, `KeepsRunning`), frozen at its return, so a new
   replay end in `closedOut_park`'s set is parked (`parked_of_frozen`);
-* it changes no kept byte: those are thread 0's or read-only (`parked_keep_own`), a flush writes its thread's or
-  shared bytes (the coupling's buffers), a locked step its own or shared ones (`Coupled3.locked_frame`), an external
-  call its own or unmapped ones (`Coupled3.ext_outcome`).
+* a worker's move changes no kept byte (thread 0's flushes may): those are thread 0's or read-only
+  (`parked_keep_own`), a flush writes its thread's or shared bytes (the coupling's buffers), a locked step its own or
+  shared ones (`Coupled3.locked_frame`), an external call its own or unmapped ones (`Coupled3.ext_outcome`).
 -/
 
 namespace X86.Pilot.T0QuietInv
@@ -79,17 +79,24 @@ def QInv (O : Oracle) (T : Target) (e : Env) (σ0 : CState) (t0 : Thread) (τ : 
   BufRun τ ∧ ∃ x l y N, Coupled3 O τ x l y ∧ BufBelow τ N ∧ Parked T e σ0 t0 y ∧
     (DEventually3 O (QSCG T e σ0 t0) x ∨ Parked T e σ0 t0 x)
 
-/-- **A worker's move keeps the invariant and the kept bytes.** -/
+/-- No thread of a state of the invariant has aborted. -/
+theorem qinv_not_aborted {O : Oracle} {T : Target} {e : Env} {σ0 : CState} {t0 : Thread} {τ : TState}
+    (hI : QInv O T e σ0 t0 τ) : ¬ Aborted τ.c := by
+  obtain ⟨-, x, l, y, N, hc, -, hy, -⟩ := hI
+  obtain ⟨_, _, _, hR⟩ := hy
+  exact hc.not_aborted (rel0_not_aborted hR)
+
+/-- **A worker's move, or a flush of thread 0, keeps the invariant**; a worker's keeps the kept bytes. -/
 theorem quiet_step {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hX : ExtTraps (poolOE e O2))
     (hKR : KeepsRunning (poolOE e O2)) (hok : ProgStoresOk) (hf : WDepthFun e) (hstk : 80 ≤ e.stk)
     (hostk : e.ostack + 88 ≤ e.stk) (hi : SegImg) (hF : KrakenFrame) (hC : KrakenFrameConv)
     (hK : TsoReduction.KrakenKeeps) (hS : KrakenStores) (hA : AbortEverywhere (poolOE e O2)) {T : Target}
     {errno : BitVec 64 → BitVec 64 → Prop} {σ0 : CState} {t0 : Thread} (hpre : PreMT T errno σ0 t0)
     (hs : Single σ0 t0) (h0 : e.i0 = 0) (herr : e.errno = errno) (hfit : Fits T) {τ : TState}
-    (hI : QInv (poolOE e O2) T e σ0 t0 τ) {i : Nat} (hi0 : i ≠ 0) {mv : Move} (hmv : mv = .exec i ∨ mv = .flush i)
+    (hI : QInv (poolOE e O2) T e σ0 t0 τ) {i : Nat} {mv : Move} (hmv : (i ≠ 0 ∧ mv = .exec i) ∨ mv = .flush i)
     (hen : enabled (poolOE e O2) τ mv) :
     move (poolOE e O2) τ mv fun τ'' ↦ QInv (poolOE e O2) T e σ0 t0 τ'' ∧
-      ∀ p, (σ0.mem[p]?).isSome ∧ ¬ InRange poolAddr 72 p → τ''.c.mem[p]? = τ.c.mem[p]? := by
+      (i ≠ 0 → ∀ p, (σ0.mem[p]?).isSome ∧ ¬ InRange poolAddr 72 p → τ''.c.mem[p]? = τ.c.mem[p]?) := by
   obtain ⟨hbr, x, l, y, N, hc, hb, hy, hGx⟩ := hI
   have hG := closedOut_park he hX hKR hok hf hstk hostk hi hpre hs h0 herr hfit
   have hps := parked_steps he hX hKR hok hf hstk hostk hi hpre hs h0 herr hfit
@@ -104,9 +111,9 @@ theorem quiet_step {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hX : Ex
     (fun _ _ _ _ _ h3 hw ↦ hny (Replay.aborted h3 hw)) hG fun _ ↦ ⟨mid, ht, hm⟩
   have hfz : Frozen 0 y := parked_frozen hpre hs h0 herr hfit hy
   -- the kept bytes: thread 0's or read-only, data memory
-  have hkx : ∀ p, (σ0.mem[p]?).isSome ∧ ¬ InRange poolAddr 72 p →
+  have hkx : i ≠ 0 → ∀ p, (σ0.mem[p]?).isSome ∧ ¬ InRange poolAddr 72 p →
       (x.2.own p ≠ .thread i ∧ x.2.own p ≠ .shared) ∧ p ∈ x.1.mem := by
-    intro p ⟨hp, hpool⟩
+    intro hi0 p ⟨hp, hpool⟩
     rw [← ExtHashMap.get?_eq_getElem?] at hp
     obtain ⟨hm1, ho⟩ := parked_keep_own hpre hs h0 hy hp hpool
     rw [ExtHashMap.get?_eq_getElem?, ← ExtHashMap.mem_iff_isSome_getElem?] at hm1
@@ -144,7 +151,7 @@ theorem quiet_step {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hX : Ex
       exact ⟨hbr', x', l', y', N', hc', hb', parked_of_frozen hX hGy' hfz' hny', hGx'⟩
   have h1 := (oneStepB hF hC hK hS hKR (Q := QG Aborted) (Qd := Aborted) (fun _ h ↦ h) hG x mid ht hm τ l y N
     hbr hc hb hnoQ).2 mv hen
-  rcases hmv with rfl | rfl
+  rcases hmv with ⟨hi0, rfl⟩ | rfl
   · -- a worker's step
     simp only [move] at h1 ⊢
     intro t htj hst
@@ -157,7 +164,7 @@ theorem quiet_step {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hX : Ex
         ¬ Aborted { τ.c with threads := setThread τ.c.threads i t' } := fun t' h ↦
       not_aborted_setThread hnt rfl (by rw [h, hst]; exact fun h ↦ by cases h)
     refine ⟨fun hx ↦ ⟨(a1 hx).1, fun σ2' hcall ↦ ?_⟩, fun hx hlk ↦ ?_,
-      fun hx hlk ↦ step1_imp (c1 hx hlk) fun s' ⟨hk, hp⟩ ↦ ⟨hk, fin _ hp (hna _ rfl) (hth _), fun _ _ ↦ rfl⟩⟩
+      fun hx hlk ↦ step1_imp (c1 hx hlk) fun s' ⟨hk, hp⟩ ↦ ⟨hk, fin _ hp (hna _ rfl) (hth _), fun _ _ _ ↦ rfl⟩⟩
     · -- an external call
       have hbj : τ.buf i = [] := hor.resolve_right fun h ↦ h.1 hx
       obtain ⟨-, -, -, hall⟩ := hc.ext_outcome ht hbj htj hst hx
@@ -175,44 +182,45 @@ theorem quiet_step {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hX : Ex
         obtain ⟨_, _, _, hR⟩ := hmy _ hmid
         exact rel0_not_aborted hR (aborted_abortAt y.1 i u)
       refine ⟨fin _ ((a1 hx).2 σ2' hcall) hna2
-        ((hKR _ _ _ _ hcall 0 (Ne.symm hi0) tz' hz0' hzr').trans hz0'.symm), fun p hp ↦ ?_⟩
+        ((hKR _ _ _ _ hcall 0 (Ne.symm hi0) tz' hz0' hzr').trans hz0'.symm), fun _ p hp ↦ ?_⟩
       show σ2'.mem[p]? = τ.c.mem[p]?
       by_cases hpx : τ.c.mem[p]? = x.1.mem[p]?
       · rw [(hmem' p).1 hpx, hpx]
         refine Classical.byContradiction fun hne ↦ ?_
         rcases hfr p hne with h | h
-        · exact (hkx p hp).1.1 h
-        · have := (hkx p hp).2
+        · exact (hkx hi0 p hp).1.1 h
+        · have := (hkx hi0 p hp).2
           rw [ExtHashMap.mem_iff_isSome_getElem?, h] at this
           cases this
       · exact ((hmem' p).2 hpx).1
     · -- a locked step
       have hbj : τ.buf i = [] := hor.resolve_right fun h ↦ by rw [hlk] at h; exact Bool.noConfusion h.2
       refine step1_imp (step1_and (b1 hx hlk) (hc.locked_frame hF hK hS ht hbj htj hst hx hlk))
-        fun s' ⟨hp, hw⟩ ↦ ⟨fin _ hp (hna _ rfl) (hth _), fun p hk ↦ Classical.byContradiction fun hne ↦ ?_⟩
+        fun s' ⟨hp, hw⟩ ↦ ⟨fin _ hp (hna _ rfl) (hth _), fun _ p hk ↦ Classical.byContradiction fun hne ↦ ?_⟩
       rcases hw p hne with h | h
-      · exact (hkx p hk).1.1 h
-      · exact (hkx p hk).1.2 h
+      · exact (hkx hi0 p hk).1.1 h
+      · exact (hkx hi0 p hk).1.2 h
   · -- a flush
     simp only [move] at h1 ⊢
     obtain ⟨en, es, hbi⟩ : ∃ en es, τ.buf i = en :: es := by
       cases h : τ.buf i with
       | nil => exact absurd h hen
       | cons en es => exact ⟨en, es, rfl⟩
-    have hnb : ∀ p, (σ0.mem[p]?).isSome ∧ ¬ InRange poolAddr 72 p → p ∉ en.bytes := fun p hp hpe ↦ by
+    have hnb : i ≠ 0 → ∀ p, (σ0.mem[p]?).isSome ∧ ¬ InRange poolAddr 72 p → p ∉ en.bytes := fun hi0 p hp hpe ↦ by
       have hen' : en ∈ τ.buf i := by rw [hbi]; exact List.mem_cons_self
       rw [hc.buf i] at hen'
       rcases List.mem_append.mp hen' with h | h
-      · exact (hkx p hp).1.1 (ownedEntry_of_mem_ownedPrefix h p hpe)
+      · exact (hkx hi0 p hp).1.1 (ownedEntry_of_mem_ownedPrefix h p hpe)
       · rcases (hokl i en (mem_lagOf h)).bytes hpe with h' | h'
-        · exact (hkx p hp).1.1 h'
-        · exact (hkx p hp).1.2 h'
+        · exact (hkx hi0 p hp).1.1 h'
+        · exact (hkx hi0 p hp).1.2 h'
     unfold tflush at h1 ⊢
     rw [hbi] at h1 ⊢
-    refine ⟨fun ha ↦ ⟨(h1.1 ha).1, fin _ (h1.1 ha).2 hnt rfl, fun p hp ↦ getElem?_union_of_not_mem (hnb p hp)⟩,
-      fun hna ↦ ⟨fun hee ↦ ⟨fin _ ((h1.2 hna).1 hee) hnt rfl, fun _ _ ↦ rfl⟩, fun p b hpb ↦
-        ⟨((h1.2 hna).2 p b hpb).1, fin _ ((h1.2 hna).2 p b hpb).2 hnt rfl, fun q hq ↦ getElem?_insert_ne
-          fun h ↦ hnb q hq (h ▸ ExtHashMap.mem_iff_isSome_getElem?.mpr (by rw [hpb]; rfl))⟩⟩⟩
+    refine ⟨fun ha ↦ ⟨(h1.1 ha).1, fin _ (h1.1 ha).2 hnt rfl,
+        fun hi0 p hp ↦ getElem?_union_of_not_mem (hnb hi0 p hp)⟩,
+      fun hna ↦ ⟨fun hee ↦ ⟨fin _ ((h1.2 hna).1 hee) hnt rfl, fun _ _ _ ↦ rfl⟩, fun p b hpb ↦
+        ⟨((h1.2 hna).2 p b hpb).1, fin _ ((h1.2 hna).2 p b hpb).2 hnt rfl, fun hi0 q hq ↦ getElem?_insert_ne
+          fun h ↦ hnb hi0 q hq (h ▸ ExtHashMap.mem_iff_isSome_getElem?.mpr (by rw [hpb]; rfl))⟩⟩⟩
 
 /-- **`Quiet` at a parked coupling.** -/
 theorem quiet_of {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hX : ExtTraps (poolOE e O2))
@@ -224,9 +232,13 @@ theorem quiet_of {O2 : Oracle} {e : Env} (he : EnvOk e (poolOE e O2)) (hX : ExtT
     (hP : ParkedT (poolOE e O2) T e σ0 t0 τ) :
     Quiet (poolOE e O2) (fun p ↦ (σ0.mem[p]?).isSome ∧ ¬ InRange poolAddr 72 p) τ := by
   obtain ⟨x, l, y, hc, -, hy, hGx, hbr, N, hb⟩ := hP
-  refine ⟨QInv (poolOE e O2) T e σ0 t0, ⟨hbr, x, l, y, N, hc, hb, hy, hGx⟩, fun τ' hI i hi0 mv hmv hen ↦ ?_⟩
-  have hmv' : mv = .exec i ∨ mv = .flush i := by simpa using hmv
-  exact quiet_step he hX hKR hok hf hstk hostk hi hF hC hK hS hA hpre hs h0 herr hfit hI hi0 hmv' hen
+  refine ⟨QInv (poolOE e O2) T e σ0 t0, ⟨hbr, x, l, y, N, hc, hb, hy, hGx⟩, fun τ' hI ↦
+    ⟨qinv_not_aborted hI, fun hen ↦ ?_, fun i hi0 mv hmv hen ↦ ?_⟩⟩
+  · exact move_imp (quiet_step he hX hKR hok hf hstk hostk hi hF hC hK hS hA hpre hs h0 herr hfit hI (i := 0)
+      (.inr rfl) hen) fun _ h ↦ h.1
+  · have hmv' : mv = .exec i ∨ mv = .flush i := by simpa using hmv
+    exact move_imp (quiet_step he hX hKR hok hf hstk hostk hi hF hC hK hS hA hpre hs h0 herr hfit hI
+      (hmv'.imp_left fun h ↦ ⟨hi0, h⟩) hen) fun _ h ↦ ⟨h.1, h.2 hi0⟩
 
 end
 

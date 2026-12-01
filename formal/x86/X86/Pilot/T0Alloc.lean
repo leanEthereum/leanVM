@@ -12,8 +12,8 @@ related state (`RelV`: the bytes `vAfter`, grown by the new blocks) of the call'
 the outcome are its ghost update (`ownFrame_entry`). Its outcome is `Alloc.Libc`'s on the views (`views_of`,
 `allocOracle_libc`).
 
-Named hypotheses: `RegEnc` (the registry encodes any registry), the registry above user space, thread 0's `errno` off
-the registry and apart from its `IN_TASK` byte, `WDepthFun` (a program fact, `wDepthFun_bin`).
+Named hypotheses: `RegEnc` (the registry holds every registry an allocator call makes), the registry above user space,
+thread 0's `errno` off the registry and apart from its `IN_TASK` byte, `WDepthFun` (a program fact, `wDepthFun_bin`).
 -/
 
 namespace X86.Pilot.T0Alloc
@@ -242,7 +242,17 @@ theorem alloc_dexec (hlibc : Alloc.Libc) (hRE : RegEnc) (hreg : 2 ^ 47 ≤ Alloc
     rcases newIn_cases heff ⟨q, n, by rw [← hWl]; exact h1, h2, h3⟩ with h | h
     · rw [← hgs]; exact h
     · exact absurd (hfrV p h) hv
+  have hlu : ∀ q, AllocModel.live (restrictTo σE.mem (vAfter σ σE V) ∪ restrictTo d Alloc.Reg) q = σ.live q :=
+    fun q ↦ by
+      rw [AllocModel.live_congr (d := d) fun i _ ↦ ?_, hvw.live]
+      have hr : Alloc.Reg (AllocModel.base + BitVec.ofNat 64 i) := by
+        show InRange _ _ _
+        unfold InRange; rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+        exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) ‹_›
+      rw [get_union, rget_of hr, rget_not fun h ↦ h.1 hr]
+      cases d.get? _ <;> rfl
   obtain ⟨dv', hd1, hd2, hd3⟩ := hRE (restrictTo σE.mem (vAfter σ σE V) ∪ restrictTo d Alloc.Reg) σE.live
+    fun q n h1 h2 ↦ hg q n (by rw [← hWl]; exact h1) (by rw [← hlu q]; exact h2)
   have hviews : Views (xOut σ σE V) σ σE d dv' := views_of hvw (fun p hv ↦ (hI.v p hv).1) hN ⟨hd1, hd2, hd3⟩
     fun q n h1 h2 ↦ apart_of_guard hg hreg q n (by rw [← hWl]; exact h1) h2
   have hv1 : Views (xOut σ σE V) σ σ1 d dv' := hviews.congr hWl.symm fun p hx ↦ by

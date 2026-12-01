@@ -17,8 +17,8 @@ gives `TasksWS famB m` where `Transpose` calls `dispatch` (`At`, the code pointe
 obligation holds with no hypothesis (`taskSpecsS_transpose`). `tsoDispatch_transpose` gives `dispatch` over it on
 x86-TSO from the pool's obligations, `PoolCode2D` among them.
 
-**Open.** The pool's obligation for the ingested pool code (`dispatch`, its drain, the worker loop) is not proved
-yet (`pool-ingest-notes.md`'s plan).
+The pool's obligation for the ingested pool code (`dispatch`, its drain, the worker loop) is proved for the binary at
+`endOracle`, for families that do not allocate (`PoolEnd.dispatchSpecMT_end`).
 -/
 
 namespace X86.Pilot.MTLiftS

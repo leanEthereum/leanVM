@@ -17,11 +17,19 @@ public import X86.Cfg.PoolEndDepth
 `endMT_of`: `X86.EndMT.EndStatementMT T entry` in a view host of the program (`XHostV`: the allocator's labels with
 `Alloc.Libc`'s contracts, `dispatch` with `dispC D X`, nothing else), from:
 
-* `hx`, the program side: from thread 0's view at the entry (`T0Entry.d0`: memory off the pool's bytes,
+* `hx`, the program side, open: from thread 0's view at the entry (`T0Entry.d0`: memory off the pool's bytes,
   `NUM_THREADS`, its `errno`) the view host's run, every Kraken step not reading the registry (`RegFree`), reaches the
-  return with `End.Post` (`T0Goal.GoalV`);
-* `hXc`, each dispatch call site's facts (`CallOkR`), and `Fits T`;
-* the registry's named facts (`RegEnc`, the registry above user space).
+  return with `End.Post` (`T0Goal.GoalV`). It is a second whole-program obligation, not the single-thread one
+  (`X86Open` over trap hosts, from `Pre`): `d0` lacks the statics `Pre`'s `Args.statics` asks mapped, and its steps
+  are guarded;
+* `hXc`, each dispatch call site's facts (`CallOkR`), open with `hx`;
+* `Fits T`, `T.statics` the program's (the target's);
+* the host's shape: the program, `Alloc.Libc`, `dispC D X` at `dispatch` (`hc`), nothing but libc's contracts
+  elsewhere (`hdom`), `dispatch`'s own stack `hD`;
+* the allocator model's registry facts: `RegEnc` (it holds every registry an allocator call makes) and the registry
+  above user space.
+
+Every hypothesis but `hx` and `hXc` holds at once in one host and model (`EndMTGate.endMT_gate`).
 
 The rest is proved: `rel0_entry` (the entry), `t0_full` (the lift, the pool's facts discharged for the binary at
 `endOracle`), the tracked reduction (`tsoReductionT`, the parked states stepping on: `T0Tso.closedOut_park`) and its
@@ -92,6 +100,9 @@ theorem endMT_of {T : Target} {entry : Int64} (h : Host.prog = X86.Code.prog)
       (fun _ h ↦ .inl h) hG (fun _ h ↦ .inl h) hQ)
 
 end
+
+/-- The view host's exempt label is `dispatch`'s (`hc` and `XHostV` name the same function). -/
+theorem exemptL_eq : exemptL = dispatchLabel := rfl
 
 end
 

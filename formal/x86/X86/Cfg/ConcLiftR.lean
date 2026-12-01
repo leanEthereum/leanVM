@@ -41,8 +41,8 @@ The two-phase machine's ghost does not follow a task's allocations while it runs
 the two-phase machine does not have. The entry ghost owns no unmapped byte by a thread, the registry has no
 zero-sized block and holds `R0` at the inputs and outputs (`EntryR`).
 
-**Open.** The pool's obligation for the ingested pool code (`dispatch`, its drain, the worker loop) is not proved
-yet (`pool-ingest-notes.md`'s plan).
+The pool's obligation for the ingested pool code (`dispatch`, its drain, the worker loop) is proved for the binary at
+`endOracle`, for families that do not allocate (`PoolEnd.dispatchSpecMT_end`).
 -/
 
 namespace X86.Conc

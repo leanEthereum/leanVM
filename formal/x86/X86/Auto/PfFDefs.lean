@@ -98,7 +98,8 @@ abbrev FR : Nat := 1312
 
 /-- The owned cells: the stack with the return address, the leaf's block, the output, the hints' header; then the
 closure, the path, the seed, `idx` and `c`, which the function only reads but its cuts hold as regions and heap
-ranges (pairwise apart). -/
+ranges (pairwise apart); `PostV`'s frame keeps them. A caller holding one of them read-only (`fors_recover`'s shared
+`pk_seed`) must own it, apart from its other cells, to call this contract. -/
 def own (m : MachineData) : List Rng :=
   [(W FR m, stack + FR + 8), (curOf m, 16), (outOf m, 16), (hOf m, 24), (envOf m, 24), (pathOf m, 160),
     (pkP m, 16), (idxP m, 8), (cP m, 8)]

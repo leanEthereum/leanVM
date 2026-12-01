@@ -8,8 +8,10 @@ public import X86.Pilot.T0AllocKit
 Thread 0's view `d` of `σ` on the bytes `V` (`ViewOf`) and a view `d'` after a call to `σ'` on the bytes `vAfter`
 (`V` still data memory, and the blocks the call makes live), its registry's bytes encoding `σ'`'s live blocks, are
 `Views` of the call without the bytes `xOut` (outside `V`, the registry and the new blocks): `views_of`. The registry's
-encoding is `RegEnc` (a named hypothesis: a memory whose registry encodes any registry, the rest unchanged), new blocks
-apart from the registry come from `AllocGuard` with the registry above user space.
+encoding is `RegEnc`, a named hypothesis on the allocator model: from a memory, any registry whose new entries lie in
+user space (`AllocGuard`'s) is encoded by a memory equal off the registry, keeping the registry's data-memory bytes. It
+holds of `EndMTGateModel.slots` (one 8-byte slot per user-space address). New blocks apart from the registry come from
+`AllocGuard` with the registry above user space.
 -/
 
 namespace X86.Pilot.T0AllocViews
@@ -21,11 +23,14 @@ open Std X86 X86.End X86.Conc X86.Conc.Rel X86.Pilot.PoolEnd X86.Pilot.T0Lift X8
 section
 variable [Host] [AllocModel]
 
-/-- **The registry encodes any registry** in some memory that agrees with a given one off the registry and has the
-same data-memory bytes there (named hypothesis, gap G2/G4). -/
+/-- **The registry holds every registry an allocator call makes** (named hypothesis on the allocator model, gap G4):
+from a memory `d`, a registry `L` whose entries not in `d`'s lie in user space, above the null page (`AllocGuard`'s
+blocks), is encoded by a memory equal to `d` off the registry, whose registry keeps `d`'s data-memory bytes. -/
 def RegEnc : Prop :=
-  ∀ (d : DataMem) (L : BitVec 64 → Option Nat), ∃ d', (∀ p, ¬ Alloc.Reg p → d'.get? p = d.get? p) ∧
-    (∀ p, Alloc.Reg p → ((d'.get? p).isSome ↔ (d.get? p).isSome)) ∧ ∀ q, AllocModel.live d' q = L q
+  ∀ (d : DataMem) (L : BitVec 64 → Option Nat),
+    (∀ q n, L q = some n → AllocModel.live d q ≠ some n → 4096 ≤ q.toNat ∧ q.toNat + n < 2 ^ 47) →
+    ∃ d', (∀ p, ¬ Alloc.Reg p → d'.get? p = d.get? p) ∧
+      (∀ p, Alloc.Reg p → (d.get? p).isSome → (d'.get? p).isSome) ∧ ∀ q, AllocModel.live d' q = L q
 
 omit [Host] in
 /-- The bytes of thread 0's view after a call from `σ` to `σ'`: data memory off the registry, in `V` or new. -/
@@ -54,7 +59,7 @@ theorem views_of {σ σ' : CState} {V : BitVec 64 → Prop} {d d' : DataMem} (hv
     (hN : ∀ p, X86.Conc.NewIn σ σ' p → ¬ V p → σ.mem.get? p = none)
     (henc : (∀ p, ¬ Alloc.Reg p → d'.get? p = (restrictTo σ'.mem (vAfter σ σ' V) ∪ restrictTo d Alloc.Reg).get? p) ∧
       (∀ p, Alloc.Reg p →
-        ((d'.get? p).isSome ↔ ((restrictTo σ'.mem (vAfter σ σ' V) ∪ restrictTo d Alloc.Reg).get? p).isSome)) ∧
+        ((restrictTo σ'.mem (vAfter σ σ' V) ∪ restrictTo d Alloc.Reg).get? p).isSome → (d'.get? p).isSome) ∧
       ∀ q, AllocModel.live d' q = σ'.live q)
     (hap : ∀ q n, σ'.live q = some n → σ.live q ≠ some n → Apart q n AllocModel.base AllocModel.size) :
     Views (xOut σ σ' V) σ σ' d d' := by
@@ -83,8 +88,11 @@ theorem views_of {σ σ' : CState} {V : BitVec 64 → Prop} {d d' : DataMem} (hv
     cases this
   · obtain ⟨hv, hr, hn⟩ := hx
     exact ⟨by rw [hd p hr, rget_not hv], by rw [hoff p hr, rget_not fun h ↦ h.2.2.elim hv hn]⟩
-  · rw [henc.2.1 p hr, get_union, rget_of (A := Alloc.Reg) hr, rget_not fun h ↦ h.1 hr]
-    cases d.get? p <;> rfl
+  · intro hp
+    refine henc.2.1 p hr ?_
+    rw [get_union, rget_of (A := Alloc.Reg) hr]
+    revert hp
+    cases d.get? p <;> simp
 
 omit [Host] in
 /-- **New blocks apart from the registry**, the registry above user space. -/

@@ -9,8 +9,9 @@ public import X86.Pilot.T0Bridge
 # `dispatch` in the view host for every family
 
 The view host's contract at `dispatch` (`dispC D X`): its precondition some family's `Pre D F ∧ X F`, its
-postcondition `Post D F` for every family whose precondition holds, no return asked (`aborts`). It gives
-`DispSpecX D X` (`dispC_spec`, which is its statement unfolded).
+postcondition `Post D F` for every family whose precondition holds and the `%fs` base kept (as `Alloc.Libc.fsKept`
+asks of every contract), no return asked (`aborts`). It gives `DispSpecX D X` (`dispC_spec`, which is its statement
+unfolded).
 
 Its call lifts (`ext_dispC`, `lift_step`'s `hext`) by the first return of thread 0, ghost-free: the plain moves from
 the call through states where thread 0 has not returned and no thread aborted (`InD`) to the first that leaves them
@@ -74,9 +75,10 @@ theorem liveRet {O : Oracle} {e : Env} {D : Nat} (hS : DispatchSpecMTU O e D) {F
   · exact .inr (end_inR hret hx.last hi)
 
 /-- **`dispatch`'s contract in the view host** with entry condition `X`: some family's precondition, `Post` for every
-family whose precondition holds. -/
+family whose precondition holds, the `%fs` base kept. -/
 def dispC (D : Nat) (X : Family → MachineData → Prop) : Contract :=
-  ⟨fun m ↦ ∃ F, Pre D F m ∧ X F m, fun m m' ↦ ∀ F, Pre D F m → X F m → Post D F m m', true⟩
+  ⟨fun m ↦ ∃ F, Pre D F m ∧ X F m,
+    fun m m' ↦ (∀ F, Pre D F m → X F m → Post D F m m') ∧ m'.regs.fsBase = m.regs.fsBase, true⟩
 
 /-- **`DispSpecX D X` from `dispC`** (its statement unfolded). -/
 theorem dispC_spec {D : Nat} {X : Family → MachineData → Prop}
@@ -88,7 +90,7 @@ theorem dispC_spec {D : Nat} {X : Family → MachineData → Prop}
   unfold stepX
   dsimp only
   rw [hc]
-  exact ⟨⟨F, hm⟩, fun hb ↦ Bool.noConfusion hb, fun d hd hsp ↦ ⟨rfl, hsp, hd F hm.1 hm.2⟩⟩
+  exact ⟨⟨F, hm⟩, fun hb ↦ Bool.noConfusion hb, fun d hd hsp ↦ ⟨rfl, hsp, hd.1 F hm.1 hm.2⟩⟩
 
 /-- **A call of `dispC`, lifted** (`lift_step`'s `hext` at `dispatch`), the relation `R` bridged to the machine at the
 call (`hin`: thread 0 at `dispatch`, its view `d` the machine's memory on the bytes `V` and anything on the bytes `W`
@@ -167,7 +169,8 @@ theorem ext_dispC {O : Oracle} {e : Env} {D : Nat} (hS : DispatchSpecMTU O e D) 
     (fun p hm hn hu ↦ (hInv.2.2.2 p hu).elim hn fun h ↦ h hm) fun F hP hX ↦ hpo F hP hX⟩
   have hr : t'.pc = retOf s.data := by rw [hpc', hsd, hretE]
   rw [hr]
-  refine hpost _ (fun F hP hX ↦ by rw [hsd]; exact hpo F hP hX) ?_
+  have hfs : t'.fs = t.fs := by rw [hI'.fsEq t' ht', hI.fsEq t ht]
+  refine hpost _ ⟨fun F hP hX ↦ by rw [hsd]; exact hpo F hP hX, by rw [hsd]; exact UInt64.toBitVec_inj.mp hfs⟩ ?_
   show rspOf t'.cpu = rspOf s.data + 8#64
   rw [hsd, hrsp]
   rfl

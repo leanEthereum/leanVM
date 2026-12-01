@@ -9,7 +9,9 @@ public import X86.Pilot.RoundPolySpec
 # `ProverState::add_round_poly` (`Add_round_poly_7884dce4`): the contract as views
 
 `add_round_poly(&mut self, coeffs, eq)` (`crates/fiat_shamir_prover/src/transcript.rs:98`): `add_scalar(c)` for each
-coefficient but the fixed one (`!eq`), then `grind(0)`. `self` in RDI, `coeffs` at RSI, its length in RDX, `eq` in CL.
+coefficient but the fixed one (`!eq`), then `grind(grinding_bits(len - 1 + eq))`, which this binary's four callers
+(constant lengths 3 and 4) let LLVM fold to `grind(0)`, the `len >= 2` assert gone: the contract is the binary's, for
+any length, with no grind. `self` in RDI, `coeffs` at RSI, its length in RDX, `eq` in CL.
 `PreV`: `self` holding the transcript `t0` and the stream `ys0` as views (`PSV`) over the stack (`add_scalar`'s and
 `grind`'s windows with the allocator's, the return slot included) and `self`'s 256 bytes, `coeffs` and the round
 constants read-only; at most four scalars pending, the stream's length bound. `PostV`: `self` holding the transcript

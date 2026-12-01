@@ -8,8 +8,9 @@ public import X86.Code.F.Add_round_poly_7884dce4
 # `ProverState::add_round_poly`: the contract, the loop's head, the kit
 
 `add_round_poly(&mut self, coeffs, eq)` (`crates/fiat_shamir_prover/src/transcript.rs`): `add_scalar(c)` for each
-coefficient but the one at `fixed = !eq`, then `grind(0)`. `self` in RDI, `coeffs` at RSI, its length in RDX, `eq` in
-CL.
+coefficient but the one at `fixed = !eq`, then `grind(grinding_bits(len - 1 + eq))`, which this binary's callers
+(constant lengths 3 and 4) let LLVM fold to `grind(0)`, the `len >= 2` assert gone. `self` in RDI, `coeffs` at RSI,
+its length in RDX, `eq` in CL.
 The block and transcript facts are `AddScalars`'s (`Old`, `LiveKeep` over the same registers); `Tr m d ds`: the state
 `observeAll` of the scalars `ds` sent, the stream the entry's with them pushed.
 -/

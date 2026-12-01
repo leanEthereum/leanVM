@@ -46,7 +46,8 @@ KEEP = ['X86.Cfg.EndStatement', 'X86.Cfg.PoolSeg*', 'X86.Cfg.PoolRun*', 'X86.Cfg
         'X86.Pilot.SweepWPProgram', 'X86.Pilot.WhirCommitPDTLProgram',
         'X86.Pilot.AutoWCommitProgram']
 
-# Declarations of migrated files that stay on `[XHost]`: module, then the name as the file declares it.
+# Declarations of migrated files that take `[XHostV] [TrapHost]` (equivalent to `[XHost]`): module, then the name
+# as the file declares it.
 OVERRIDE = {
     'X86.Cfg.SpecW': ['SpecW.spec'],
     'X86.Cfg.SpecWGPowers': ["spec'"],

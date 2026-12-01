@@ -9,7 +9,8 @@ public import X86.Code.Placed
 # `ProverState::add_round_poly` in the program (X86/Auto)
 
 `Add_round_poly_7884dce4`, its contract as views (`Auto.ARP.PreV`/`PostV`); `add_scalar` at its label by its views
-contract (`addScalarV`, libc's allocator succeeding), `grind` at zero bits by `grindZeroV`.
+contract (`addScalarV`, libc's allocator succeeding), `grind` at zero bits by `grindZeroV` (the binary's: its callers'
+constant lengths fold `grinding_bits` to zero).
 -/
 
 namespace X86.Pilot

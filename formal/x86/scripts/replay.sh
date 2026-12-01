@@ -6,8 +6,9 @@
 #
 #   scripts/replay.sh            the end statements' modules, their own declarations (minutes):
 #                                X86.Cfg.EndStatement, X86.Pilot.EndAssume and EndGate*, X86.Cfg.EndConc,
-#                                EndStatementMT and X86.Pilot.MTGate, and the bridge's end modules (EndSpec, EndGuest,
-#                                EndGuestPins, EndGuestPinned with fvEndStatementP, EndPinnedGate)
+#                                EndStatementMT and X86.Pilot.MTGate, the multithreaded reduction (X86.Pilot.T0End with
+#                                endMT_of) and its gate (X86.Pilot.EndMTGate*), and the bridge's end modules (EndSpec,
+#                                EndGuest, EndGuestPins, EndGuestPinned with fvEndStatementP, EndPinnedGate)
 #   scripts/replay.sh --fresh    the same modules with their whole import closures (`leanchecker --fresh`), Mathlib
 #                                and lean_vm included; EndPinnedGate's closure holds the bridge's end theorems
 #                                (EndSpec, EndGuest, EndGuestPins and EndGuestPinned's fvEndStatementP); about an hour
@@ -27,7 +28,8 @@ if [ "${1:-}" = --all ]; then
   mods=$(find X86 -name '*.lean' -not -path 'X86/Code/*' -not -name Code.lean | sed 's/\.lean$//; s|/|.|g' | sort)
 else
   mods="X86.Cfg.EndStatement X86.Pilot.EndAssume X86.Pilot.EndGate X86.Pilot.EndGateAssume X86.Pilot.EndGateImage
-        X86.Pilot.EndGateMem X86.Cfg.EndConc X86.Cfg.EndStatementMT X86.Pilot.MTGate"
+        X86.Pilot.EndGateMem X86.Cfg.EndConc X86.Cfg.EndStatementMT X86.Pilot.MTGate X86.Pilot.T0End
+        X86.Pilot.EndMTGateModel X86.Pilot.EndMTGateHost X86.Pilot.EndMTGate"
 fi
 fail=0
 for m in $mods; do

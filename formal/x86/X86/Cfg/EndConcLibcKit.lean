@@ -64,7 +64,7 @@ variable [AllocModel]
 /-- **Single-thread views** `d`, `d'` of a call from `σ` to `σ'` without the bytes `X` (the caller's `errno`, libc's
 state outside the single-thread machine's data memory): outside the registry and `X`, `d` is `σ`'s memory and `d'` is
 `σ'`'s on the bytes that were data memory or are new, nothing elsewhere; neither view holds a byte of `X`, which lies
-in no new block; the registries they encode are `σ`'s and `σ'`'s, the registry's bytes keep their data-memory status,
+in no new block; the registries they encode are `σ`'s and `σ'`'s, the registry's data-memory bytes stay so,
 and new blocks lie apart from the registry. -/
 structure Views (X : BitVec 64 → Prop) (σ σ' : CState) (d d' : DataMem) : Prop where
   live : ∀ q, AllocModel.live d q = σ.live q
@@ -74,7 +74,7 @@ structure Views (X : BitVec 64 → Prop) (σ σ' : CState) (d d' : DataMem) : Pr
   memN : ∀ p, ¬ InRange base size p → σ.mem[p]? = none → ¬ NewIn σ σ' p → d'.get? p = none
   memX : ∀ p, X p → d.get? p = none ∧ d'.get? p = none
   xnew : ∀ p, X p → ¬ NewIn σ σ' p
-  reg : ∀ p, InRange base size p → ((d'.get? p).isSome ↔ (d.get? p).isSome)
+  reg : ∀ p, InRange base size p → (d.get? p).isSome → (d'.get? p).isSome
   apart : ∀ q n, σ'.live q = some n → σ.live q ≠ some n → Apart q n base size
 
 /-! ## Facts -/
@@ -143,7 +143,7 @@ theorem Ret.same (h : Ret stack ext a f i σ σ' t t') (hv : Views X σ σ' d d'
 theorem Ret.kept (h : Ret stack ext a f i σ σ' t t') (hv : Views X σ σ' d d') {p : BitVec 64}
     (hfr : ¬ freedFp σ.live f (tdata t σ.mem) p) (hp : (d.get? p).isSome) : (d'.get? p).isSome := by
   by_cases hg : InRange base size p
-  · exact (hv.reg p hg).mpr hp
+  · exact hv.reg p hg hp
   · have hX : ¬ X p := fun hX ↦ by rw [(hv.memX p hX).1] at hp; cases hp
     rw [hv.mem p hg hX] at hp
     rw [hv.mem' p hg hX (.inl hp)]

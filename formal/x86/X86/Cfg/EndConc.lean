@@ -22,11 +22,12 @@ or moved to a fresh one, holding the old block's first bytes, `free(p)` the bloc
 before, its address in no live block. It writes nothing outside its footprint (its stack window, the block it frees or
 moves, `posix_memalign`'s word) but bytes that were not data memory, keeps its return address (unless in the block it
 frees or moves), unmaps only the block it frees or moves, keeps the caller's `%fs` base and spurious-wake-up budget, and
-may write the caller's `errno` (`Oracle.errnoW`: glibc's allocator can set it and still succeed). An allocation returns
-only on success, or ends the process (Abort: the binary's immediate-abort handling of a failed request). A new block
-lies in user space, above the null page and below `2^47` (`AllocGuard`). Each outcome where the caller returns is one of
-`Alloc.Libc`'s contracts of the single-thread machine, on views of the caller without its `errno`, which is libc's state
-outside the single-thread machine's data memory (`EndOracleFacts.allocOracle_libc_end`).
+may write the caller's `errno` (`Oracle.errnoW`: glibc's allocator can set it and still succeed; for this binary
+the faithful `errno` is empty, glibc's lying in `libc.so`'s TLS block, libc's state outside data memory). An
+allocation returns only on success, or ends the process (Abort: the binary's immediate-abort handling of a failed
+request). A new block lies in user space, above the null page and below `2^47` (`AllocGuard`). Each outcome where the
+caller returns is one of `Alloc.Libc`'s contracts of the single-thread machine, on views of the caller without its
+`errno`, which is libc's state outside the single-thread machine's data memory (`EndOracleFacts.allocOracle_libc_end`).
 
 **The pool's functions** (libc's `syscall` for the futex and `pthread_attr_init`, `pthread_attr_setstacksize`,
 `pthread_create`, `pthread_attr_destroy`; `poolOracle`):
