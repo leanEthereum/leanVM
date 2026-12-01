@@ -15,6 +15,8 @@ public import X86.Auto.AddScalarV
 public import X86.Auto.AddScalarsV
 public import X86.Auto.Align
 public import X86.Auto.AlignJ
+public import X86.Auto.ApEncCuts
+public import X86.Auto.ApEncWalks
 public import X86.Auto.ApMC
 public import X86.Auto.ApMCuts
 public import X86.Auto.ApMDefs
@@ -145,6 +147,7 @@ public import X86.Auto.FindFirstWalks
 public import X86.Auto.FirstNonceV
 public import X86.Auto.Flags
 public import X86.Auto.Frame
+public import X86.Auto.FrameArr
 public import X86.Auto.GPow
 public import X86.Auto.GPowCuts
 public import X86.Auto.GPowV
@@ -402,6 +405,7 @@ public import X86.Auto.SBlockP1
 public import X86.Auto.SBlockP2
 public import X86.Auto.SBlockWalks
 public import X86.Auto.SampleV
+public import X86.Auto.StackArgs
 public import X86.Auto.StdAlloc
 public import X86.Auto.StdCall
 public import X86.Auto.StdGrow

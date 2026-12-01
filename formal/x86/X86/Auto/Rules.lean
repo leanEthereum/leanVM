@@ -322,13 +322,37 @@ structure StackSpec (l : Label) (Pc : MachineData → Prop) (Qc : MachineData �
   spec : Spec (Labels.label l) Pc Qc
   frame : ∀ d1 d2, Qc d1 d2 → SameOutside d1.dmem d2.dmem (InRange (rspOf d1 - BitVec.ofNat 64 K) K) ∧ Saved d1 d2
 
+/-- An alias of a region's base ghost (`var j` at offset 0 of region `r` whose base ghost is `j`): it holds at every
+environment of the cut (`baseAl_of`), so a rule need not prove it. -/
+def baseAl (B : Cut2H) (q : Sym × Nat × Int) : Bool :=
+  q.2.2 == 0 && match q.1 with
+    | .var j => (B.rs[q.2.1]?.map (·.1)) == some j
+    | _ => false
+
+theorem baseAl_of {B : Cut2H} {g' : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64} {q : Sym × Nat × Int}
+    (h : baseAl B q = true) : q.1.eval (B.env g' d ret) = (B.env g' d ret).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  obtain ⟨x, r, o⟩ := q
+  simp only [baseAl, Bool.and_eq_true, beq_iff_eq] at h
+  obtain ⟨rfl, h⟩ := h
+  cases x with
+  | var j =>
+    cases hr : B.rs[r]? with
+    | none => rw [hr] at h; cases h
+    | some p =>
+      rw [hr] at h
+      simp only [Option.map_some, beq_iff_eq, Option.some.injEq] at h
+      have hb : (B.regions g')[r]? = some (g' j, p.2) := by rw [Cut.regions_get, hr, ← h]; rfl
+      show g' j = Env.base _ r + BitVec.ofInt 64 0
+      rw [Env.base_eq (env := B.env g' d ret) hb, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  | _ => cases h
+
 /-- A call leaf of a `StackSpec` callee from the frame: the edge (the callee's window `K` bytes below the leaf's RSP,
 inside the frame), the ABI's alignment kept, no fresh block, the leaf's writes in the footprint and off the heap. -/
 def callOkS (fsz K : Nat) (res : List (Reg64 × Nat)) (A B : Cut2H) (S : SState) : Bool :=
   callOk2H [] res [] A B (relinE [] A.toCut B.toCut S) (limOf S) [(0, rspOff S - K, rspOff S)] &&
     S.reg .rsp == some (.ptr 0 (rspOff S : Int)) && decide (K ≤ rspOff S) && decide (rspOff S ≤ fsz) &&
     (fsz - rspOff S) % 16 == 0 && A.rs[0]? == some (17, fsz + 8) && decide (B.heap.length ≤ A.heap.length) &&
-    B.aliases.isEmpty && footIn A fsz A.dirty && footIn A fsz (limOf S) && offHeap A (limOf S) && !isH A 0
+    B.aliases.all (baseAl B) && footIn A fsz A.dirty && footIn A fsz (limOf S) && offHeap A (limOf S) && !isH A 0
 
 /-- **A call of a `StackSpec` callee**: its precondition from the caller's footprint, the window's place and the
 alignment; back at `B` with `P'`, given the heap ranges kept. -/
@@ -348,7 +372,7 @@ theorem At2H.callStack (hA : At2H k m0 fsz O A P g st) {l : Label} {Pc : Machine
     ∀ st1, Leaf.Holds (A.envAt k g st.data) k ⟨cs, S, .call l i⟩ st1 →
       Eventually (stepX) (fun st2 => At2H k m0 fsz O B P'
         (gCH [] res [] A B (relinE [] A.toCut B.toCut S) (A.envAt k g st.data) st2.data) st2) st1 := by
-  simp only [callOkS, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.isEmpty_iff, Bool.not_eq_true'] at hok
+  simp only [callOkS, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, Bool.not_eq_true'] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hcall, hsp⟩, hK⟩, hof⟩, hal⟩, hr0⟩, hhl⟩, hali⟩, hfd⟩, hfl⟩, hoh⟩, h0⟩ := hok
   intro st1 ⟨hm, _, hpc⟩
   have hb0 : (A.envAt k g st.data).regions[0]? = some (g 17, fsz + 8) := by
@@ -386,9 +410,7 @@ theorem At2H.callStack (hA : At2H k m0 fsz O A P g st) {l : Label} {Pc : Machine
     hm hfoot hq fun x hx a ha => ?_⟩
   · rw [List.drop_eq_nil_of_le hhl]
     exact CallEffH.nil ((hc.frame _ _ hq).1.mono fun a h => .inl (hwin a h)) (hc.frame _ _ hq).2
-  · intro q hq'
-    rw [hali] at hq'
-    cases hq'
+  · exact fun q hq' => baseAl_of (List.all_eq_true.mp hali q hq')
   · refine ((hc.frame _ _ hq).1 a fun h => At2H.offHeap_byte hA hoff hx ha (hwin a h)).trans ?_
     exact At2H.keepLeaf hA hm hoh (writesWithin_limOf S) x hx a ha
 

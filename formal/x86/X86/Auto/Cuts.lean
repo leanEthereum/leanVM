@@ -106,6 +106,9 @@ structure Skel where
   `At2H.walkB`), so the inference walks through an indexed loop (`movb (%r9,%r11), %bl` with `r11 < 64`) and infers
   the cuts reached only through it. -/
   bounds : List (Nat × Sym × Nat) := []
+  /-- Stack arguments `(a, n)`: `n` words above the return address, the entry region whose base ghost is `a`
+  (`entryCutS`); every walk reaches them through the frame's pointer (`stkS`, `stackAl`). -/
+  stack : Option (Nat × Nat) := none
   cuts : List CutKind
 
 /-- `x` in an increasing list without repetition. -/
@@ -196,6 +199,25 @@ def entryCut (code : List Directive) (jumps : List (Nat × Nat)) (fsz : Nat) (rs
   { toCut2 := Cut2.entry fsz rs [] []
       (retOf code jumps (stops.getD (stopsOf code jumps extra)) { toCut2 := Cut2.entry fsz rs [] [] } align) }
 
+/-- The aliases of the first `n` stack words above the return address, through the frame's pointer, into region `r`. -/
+def stackAl (fsz r n : Nat) : List (Sym × Nat × Int) :=
+  (List.range n).map fun i => (Sym.ptr 0 ((fsz + 8 + 8 * i : Nat) : Int), r, ((8 * i : Nat) : Int))
+
+/-- A walk's start with the stack arguments `(a, n)` reachable, if the cut has the region of base ghost `a`. -/
+def stkS (st : Option (Nat × Nat)) (fsz : Nat) (c : Cut2H) (S : SState) : SState := match st with
+  | some (a, n) => match c.rs.findIdx? (·.1 == a) with
+    | some r => { S with aliases := stackAl fsz r n ++ S.aliases }
+    | none => S
+  | none => S
+
+/-- **The entry cut with stack arguments**: `entryCut`, the region of base ghost `a` among `rs` holding the `n` words
+above the return address, reached through the frame's pointer (`stackAl`, also the entry walk's). -/
+def entryCutS (code : List Directive) (jumps : List (Nat × Nat)) (fsz : Nat) (rs : List (Nat × Nat)) (a n : Nat)
+    (extra : List Nat := []) (stops : Option (List Nat) := none) (align : Nat := 0) : Cut2H :=
+  let al := stackAl fsz ((rs.findIdx? (·.1 == a)).getD 0 + 1) n
+  { toCut2 := { Cut2.entry fsz rs [] [] (retOf code jumps (stops.getD (stopsOf code jumps extra))
+      { toCut2 := { Cut2.entry fsz rs [] [] with aliases := al } } align) with aliases := al } }
+
 /-- The bounds a walk from a cut at directive `i` starts with (`Skel.bounds`). -/
 def bndS (l : List (Nat × Sym × Nat)) (i : Nat) (S : SState) : SState :=
   l.foldl (fun S q => if q.1 == i then S.withBound q.2.1 q.2.2 else S) S
@@ -233,9 +255,13 @@ def walked (j : Nat) : Bool := !(sk.cuts.any fun c => match c with
   | .heapDrop src => src == j
   | _ => false)
 
+/-- A walk's start at cut `c`: aligned (`align`), the stack arguments reachable (`stack`), the bounds (`bounds`). The
+walk files run `sk.startS c`. -/
+def startS (c : Cut2H) : SState := bndS sk.bounds c.i (stkS sk.stack sk.fsz c (alS sk.align c.toCut2.S))
+
 /-- The leaves of the walk from a cut. -/
 def leaves (c : Cut2H) : List Leaf :=
-  ((runU sk.code sk.jumps sk.stops c.i (bndS sk.bounds c.i (alS sk.align c.toCut2.S))).getD []).map fun lf =>
+  ((runU sk.code sk.jumps sk.stops c.i (sk.startS c)).getD []).map fun lf =>
     { lf with S := alFold lf.S }
 
 /-- Every heap range the skeleton names. -/
