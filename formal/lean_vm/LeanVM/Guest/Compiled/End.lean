@@ -99,7 +99,7 @@ theorem guest_main_rel (h : GuestCompiles fns slots) (hκ : minLogMem ≤ κ ∧
   obtain ⟨tf, htf, hn, hr⟩ := program_rel (guestWorld_compiled h) (guest_main_holds h hκ hs)
   obtain rfl := guestTraced_main htf hn
   rw [guestWorld_core] at hr
-  simp only [sigOf, tfOf, coreOf_one, core0_main.2, List.length_nil, frameWords, List.range_zero,
+  simp only [sigOf, coreOf_one, core0_main.2, List.length_nil, frameWords, List.range_zero,
     List.map_nil] at hr
   exact hr
 
