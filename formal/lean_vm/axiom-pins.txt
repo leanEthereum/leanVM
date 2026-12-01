@@ -6,6 +6,8 @@ LeanVM.corollaries_of_theorems
 LeanVM.knowledgeSoundness_holds
 LeanVM.soundnessRpmAS_le_statement
 LeanVM.completeness_holds
+LeanVM.completeness_fixed
+LeanVM.completeness_of_choice
 LeanVM.CostMachine.knowledgeExtractorProgram_sound
 LeanVM.Ram.End.extractorComputedBy_eq
 LeanVM.Ram.End.extractor_price_le

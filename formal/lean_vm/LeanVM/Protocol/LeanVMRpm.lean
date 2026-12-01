@@ -1,15 +1,14 @@
 /-
   LeanVM.Protocol.LeanVMRpm
 
-  The random-permutation model's transfer from the two-oracle random-oracle model, and the proof
-  of `LeanVM.Completeness` (`Statement/LeanVm.lean`); knowledge soundness is assembled from it in
+  The random-permutation model's transfer from the two-oracle random-oracle model, and
+  completeness for the specification's honest prover; knowledge soundness is assembled from it in
   `LeanVM/Protocol/LeanVMRpmAS.lean`.
 -/
 
 module
 
 import LeanVM.Protocol.LeanVM
-import LeanVM.Protocol.ErrorBounds
 import Common.Linear
 public import LeanVM.Protocol.Rpm.Cost
 public import LeanVM.Protocol.Rpm.Duplex
@@ -46,8 +45,7 @@ transcript (`transcriptHashes_eq_of_mem_support`, `Extract.lean`) and the random
 prover of `CompletenessRom` followed by the verifier, both following the duplex discipline
 (`duplexVm_romHonestComp`, `duplexVm_verifier`), of at most `completenessPermCalls fuel`
 permutation calls (`isWeightBound_romHonest`): the rejection probability is at most
-`completenessError fuel + completenessPermCalls fuel² / 2^508`, below `2^-256` at a fuel of `2^35`
-(`completenessRpm_le`). -/
+`completenessError fuel + completenessPermCalls fuel² / 2^508`. -/
 
 namespace LeanVM.Rpm
 
@@ -272,29 +270,11 @@ theorem completenessRpm {prog : LeanIsaProgram} {input : PublicInput} {t : Execu
   simp only [hex, ↓reduceDIte]
   exact completenessRpm_at hex.choose_spec.choose_spec hfuel
 
-/-! ## The numbers -/
-
-/-- **The completeness bound in the random-permutation model**: at a fuel of `2^35` nonces per
-proof of work, at most `2^-256`: the random-oracle error and the transfer's are each below
-`2^-257`. -/
-theorem completenessRpm_le :
-    completenessError (2 ^ 35) + rpmError (completenessPermCalls (2 ^ 35)) ≤
-      (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-  calc completenessError (2 ^ 35) + rpmError (completenessPermCalls (2 ^ 35))
-      ≤ (2 : ℝ≥0∞)⁻¹ ^ 257 + (2 : ℝ≥0∞)⁻¹ ^ 257 :=
-        add_le_add completenessError_le rpmError_completenessPermCalls_le
-    _ = (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-        rw [← two_mul, pow_succ, ← mul_assoc, mul_comm 2, mul_assoc,
-          ENNReal.mul_inv_cancel (by norm_num) (by norm_num), mul_one]
-
 end LeanVM.Rpm
 
 namespace LeanVM
 
 /-! ## The statements of `Statement/LeanVm.lean` -/
-
--- `LeanVM.completeness_holds`, for the statement's prover `LeanVM.Prover.prove`, is proved in
--- `LeanVM/Prover/EndChild.lean` from `completeness_of_spec` (`LeanVM/Prover/EndChild.lean`).
 
 /-- Keccak-256 over the deployed Keccak-f[1600] is the deployed Keccak-256, and `common`'s
 Keccak-256 sponge over it, read on bytes. -/

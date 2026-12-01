@@ -643,17 +643,10 @@ example : verifierPermCalls = 13708 * 2 ^ 30 := rfl
 
 example : KnowledgeSoundness transcriptExtractor := knowledgeSoundness_holds
 
-example : Completeness := completeness_holds
-
 /--
 info: 'LeanVM.knowledgeSoundness_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms knowledgeSoundness_holds
-
-/--
-info: 'LeanVM.completeness_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms completeness_holds
 
 /--
 info: 'LeanVM.Guest.Budget.guest_child_complete' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -258,16 +258,6 @@ noncomputable def verifierCompletenessExperimentWithHash (proverWithHash : Hones
     | none => pure false
     | some proof => verifierWithHash callKeccak256 callKeccakF1600 prog input proof)).run' []
 
-/-- **Completeness in the random-permutation model**: trying `2^35` nonces per proof of work, the
-honest prover's (`prover`) proof of an execution within the verifier's size cap is rejected with
-probability at most `2^-256`. -/
-def CompletenessWithHash : Prop :=
-  ∀ (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ : ℕ),
-    ValidExecution prog input t → t.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 →
-    Pr{let v ← verifierCompletenessExperimentWithHash proverWithHash prog input t ρ
-          (2 ^ 35)}[v = false] ≤
-      (2 : ℝ≥0∞)⁻¹ ^ 256
-
 end LeanVM
 
 end

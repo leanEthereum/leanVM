@@ -48,12 +48,18 @@ and whose `fuel` nonces all fail. A potential on the log (`powPot`) sums, over t
 `missK bits ^ untried` that the nonces not yet in the log all fail `passK` (a `bits`-bit proof of
 work with a challenge outside `K`), or `0` once one passed (`powTerm`); a nonce that fails the
 prover's search, of a narrower grind, outside `K` or not, fails `passK` too (`nonceOk_of_passK`).
-It is `1` on a log in which the prover failed (`one_le_powPot`). A fresh permutation query keeps a
-position's term a martingale (a nonce fails with probability exactly `missK bits`,
-`avg_missK_eq`), and a position new to the log starts with its first nonce, its term averaging to
-`missK bits ^ fuel` (`powPot_stepF`); hash queries change nothing. The
+It is at least `1` on a log from which the prover's proof is rejected (`one_le_powPot_of_look`). A fresh
+permutation query keeps a position's term a martingale (a nonce fails with probability exactly
+`missK bits`, `avg_missK_eq`), and a position new to the log starts with its first nonce, its
+term averaging to `missK bits ^ fuel` (`powPot_stepF`); hash queries change nothing. The
 potential engine of `LeanVM.Protocol.ToVCVio.Rom` turns this into the bound. No collision term
 is needed: a position's term counts the nonce inputs in the log, whoever queried them.
+
+So the bound holds with any computation in front (`prEvent_romExperiment_le_powPot`): an
+adversary `A`, then a computation `V` on its output, of `Q` queries together, where every log on
+which `A`'s output meets an event `E` and `V` rejects has potential at least `1` (for the honest
+prover then the verifier, `one_le_powPot_of_look`); it bounds `E` and rejection together.
+`romComplete` is its instance with the honest prover as `A` and the verifier as `V`.
 -/
 
 namespace LeanVM.Protocol.Compile.Rom
@@ -667,24 +673,32 @@ theorem isTotalQueryBound_honestComp {σ : Seed} {P : VerifierProgram Bool} {hei
     exact isTotalQueryBound_bind (isTotalQueryBound_proveM hP S seed fuel) fun _ ↦
       isTotalQueryBound_pure' _ 0
 
-/-- **The final inequality.** On every reachable outcome of the logged experiment in which the
-verifier rejects the honest prover's proof, the potential of the final log is at least `1`. -/
-theorem one_le_powPot {σ : Seed} {P : VerifierProgram Bool} {S : Strategy} {bits fuel : ℕ}
+/-- A run of an adversary then a computation against the logged oracles, from any log: with every
+query answered from the final log, the adversary outputs its output and the computation its
+verdict. -/
+private theorem look_of_mem_support {α : Type} {A : OracleComp KeccakCalls α}
+    {V : α → OracleComp KeccakCalls Bool} {ℓ₀ : Log} {z : (α × Bool) × Log}
+    (hz : z ∈ support ((simulateQ loggedRO (A >>= fun a ↦ (a, ·) <$> V a)).run ℓ₀)) :
+    simulateQ (lookImpl z.2) A = some z.1.1 ∧ simulateQ (lookImpl z.2) (V z.1.1) = some z.1.2 := by
+  have h := (simulateQ_look_of_mem_support _ ℓ₀ z hz).2 z.2 (List.prefix_refl _)
+  rw [simulateQ_bind] at h
+  obtain ⟨a, hA, h⟩ := Option.bind_eq_some_iff.mp h
+  rw [simulateQ_map] at h
+  obtain ⟨b, hb, hab⟩ := Option.map_eq_some_iff.mp h
+  rw [← hab]
+  exact ⟨hA, hb⟩
+
+/-- **A rejection costs a whole proof of work.** If, with every query answered from the log `ℓ`,
+the honest prover outputs a proof that the verifier rejects, the potential of `ℓ` is at least
+`1`. -/
+theorem one_le_powPot_of_look {σ : Seed} {P : VerifierProgram Bool} {S : Strategy} {bits fuel : ℕ}
     (hfuel : fuel ≤ 2 ^ 64) (hfuel0 : fuel ≠ 0)
     (hP : GrindThenSample P)
     (hc : ∀ chal, runI P S chal = some true) (hs : ∀ chal, shapedI P S chal)
     (hg : ∀ h b k, P.after h = some (.grind b k) → S.Follows h → b ≤ bits)
-    {z : (Proof × Bool) × Log} (hz : z ∈ support (logExperiment (honestComp σ P S fuel)
-      (verifierComp σ P))) (hrej : z.1.2 = false) :
-    1 ≤ powPot bits fuel z.2 := by
-  set ℓ := z.2
-  have h := (simulateQ_look_of_mem_support _ [] z hz).2 ℓ (List.prefix_refl _)
-  rw [simulateQ_bind] at h
-  obtain ⟨π, hA, h⟩ := Option.bind_eq_some_iff.mp h
-  rw [simulateQ_map] at h
-  obtain ⟨b, hb, hπb⟩ := Option.map_eq_some_iff.mp h
-  have hzb : b = false := by rw [← hrej, ← hπb]
-  subst hzb
+    {ℓ : Log} {π : Proof} (hA : simulateQ (lookImpl ℓ) (honestComp σ P S fuel) = some π)
+    (hb : simulateQ (lookImpl ℓ) (verifierComp σ P π) = some false) :
+    1 ≤ powPot bits fuel ℓ := by
   -- The prover's run against the log.
   simp only [honestComp, simulateQ_bind, simulateQ_seedRun, simulateQ_proveM,
     simulateQ_pure] at hA
@@ -788,6 +802,34 @@ theorem one_le_powPot {σ : Seed} {P : VerifierProgram Bool} {S : Strategy} {bit
     rw [← hterm]
     exact Finset.single_le_sum (fun _ _ ↦ bot_le) hmem
 
+/-- **The potential bound, for an adversary then a computation.** For `bits ≤ 64`, a fuel of at
+most `2^64` and an event `E` of the adversary's output: if on every log on which the adversary `A`
+outputs `a` with `E a` and the computation `V a` rejects, the potential is at least `1`, then `V`
+rejects with `E` of `A`'s output with probability at most `Q · (1 - 2^-bits (1 - 2^-64))^fuel`,
+`Q` the queries of `A` and `V` together. -/
+theorem prEvent_romExperiment_le_powPot {α : Type} {bits fuel : ℕ} (hb : bits ≤ 64)
+    (hfuel : fuel ≤ 2 ^ 64) (A : OracleComp KeccakCalls α) (V : α → OracleComp KeccakCalls Bool)
+    {QA QV : ℕ} (hA : IsTotalQueryBound A QA) (hV : ∀ a, IsTotalQueryBound (V a) QV)
+    (E : α → Prop)
+    (hE : ∀ ℓ a, E a → simulateQ (lookImpl ℓ) A = some a →
+      simulateQ (lookImpl ℓ) (V a) = some false → 1 ≤ powPot bits fuel ℓ) :
+    Pr{let z ← romExperiment A V}[E z.1.1 ∧ z.1.2 = false] ≤
+      ((QA + QV : ℕ) : ℝ≥0∞) * missK bits ^ fuel := by
+  rw [prEvent_romExperiment_eq_logExperiment _ _ fun r _ ↦ E r.1 ∧ r.2 = false]
+  have hstep : LogFreshStepBound (powPot bits fuel) (missK bits ^ fuel) := by
+    rw [logFreshStepBound_iff]
+    refine ⟨fun ℓ x _ ↦ ?_, fun ℓ s hs' ↦ ?_⟩
+    · simp only [powPot_append_inl]
+      exact (avg_le_of_le fun _ ↦ le_rfl).trans le_self_add
+    · exact powPot_stepF hb hfuel ((lookR_eq_none_iff ℓ s).mpr hs')
+  have h := prEvent_run_loggedRO_le_of_freshStepBound hstep _ (QA + QV)
+    (isTotalQueryBound_bind hA fun a ↦ (isQueryBound_map_iff (V a) _ QV _ _).mpr (hV a)) []
+    (fun (r : α × Bool) _ ↦ E r.1 ∧ r.2 = false) fun z hz hev ↦ by
+      obtain ⟨hA', hV'⟩ := look_of_mem_support hz
+      exact hE _ _ hev.1 hA' (hev.2 ▸ hV')
+  rw [powPot_nil, zero_add] at h
+  exact h
+
 /-- **Completeness in the random-oracle model.** For a verifier program `P` whose proofs of work
 are each followed at once by a challenge and ask for at most `bits ≤ 64` bits wherever the prover
 has made the strategy's moves (`Strategy.Follows`), a strategy `S` that wins every interactive run of `P` with
@@ -811,22 +853,10 @@ theorem romComplete (P : VerifierProgram Bool) (S : Strategy) (σ : Seed) {bits 
     refine (prEvent_le_one _).trans ?_
     rw [pow_zero, mul_one]
     exact_mod_cast (show 1 ≤ QA + QV by omega)
-  have hA := isTotalQueryBound_honestComp (σ := σ) hP S fuel
-  have hV : ∀ π, IsTotalQueryBound (verifierComp σ P π) QV :=
-    isTotalQueryBound_verifierComp hP σ
-  rw [prEvent_romExperiment_eq_logExperiment _ _ fun r _ ↦ r.2 = false]
-  have hstep : LogFreshStepBound (powPot bits fuel) (missK bits ^ fuel) := by
-    rw [logFreshStepBound_iff]
-    refine ⟨fun ℓ x _ ↦ ?_, fun ℓ s hs' ↦ ?_⟩
-    · simp only [powPot_append_inl]
-      exact (avg_le_of_le fun _ ↦ le_rfl).trans le_self_add
-    · exact powPot_stepF hb hfuel ((lookR_eq_none_iff ℓ s).mpr hs')
-  have h := prEvent_run_loggedRO_le_of_freshStepBound hstep _ (QA + QV)
-    (isTotalQueryBound_bind hA fun a ↦ (isQueryBound_map_iff (verifierComp σ P a) _ QV _ _).mpr
-      (hV a)) [] (fun r _ ↦ r.2 = false)
-    (fun z hz hrej ↦ one_le_powPot hfuel hfuel0 hPg hc hs hg hz hrej)
-  rw [powPot_nil, zero_add] at h
-  exact h
+  have h := prEvent_romExperiment_le_powPot hb hfuel _ _
+    (isTotalQueryBound_honestComp (σ := σ) hP S fuel) (isTotalQueryBound_verifierComp hP σ)
+    (fun _ ↦ True) fun _ _ _ hA hV ↦ one_le_powPot_of_look hfuel hfuel0 hPg hc hs hg hA hV
+  simpa only [true_and] using h
 
 end
 end LeanVM.Protocol.Compile.Rom

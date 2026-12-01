@@ -3,7 +3,7 @@
 
   Completeness of the leanVM verifier in the random-oracle model: the honest prover of a valid
   execution within the budget, run against the random oracles, makes the verifier reject with
-  probability at most `completenessError fuel`, below `2^-257` at a fuel of `2^33` nonces per
+  probability at most `completenessError fuel`, below `2^-257` at a fuel of `2^35` nonces per
   proof of work.
 -/
 
@@ -171,6 +171,13 @@ theorem romComplete_leanVm {prog : LeanIsaProgram} {input : PublicInput} {t : Ex
   simp only [hex, ↓reduceDIte]
   exact romComplete_at hex.choose_spec.choose_spec hfuel
 
+/-- `(1 - 2^-27 (1 - 2^-64))^(2^35) ≤ 2^-320`: `missK 27 ≤ (1 - 2^-28)^2` and
+`(1 - 2^-28)^(2^36) ≤ 2^-320`. -/
+theorem missK_pow_le : missK 27 ^ (2 ^ 35) ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 := by
+  have h := missProb_pow_four_le 28 64
+  rw [show 2 ^ 28 * 4 * 64 = 2 * 2 ^ 35 by norm_num, pow_mul (missProb 28) 2 (2 ^ 35)] at h
+  exact (pow_le_pow_left₀ bot_le missK_le_sq _).trans h
+
 /-- **The numbers**: at a fuel of `2^35` nonces per proof of work, the completeness error is
 below `2^-257`: at most `2^52` queries, each missing a proof of work of at most `27` bits with
 probability `(1 - 2^-27 (1 - 2^-64))^(2^35) ≤ (1 - 2^-28)^(2^36) ≤ 2^-320` (`missK_le_sq`,
@@ -180,12 +187,8 @@ theorem completenessError_two_pow_35_le :
   have hQ : LeanVM.completenessQueries (2 ^ 35) ≤ 2 ^ 52 := by
     norm_num [LeanVM.completenessQueries]
   have hmiss : (1 - (2 : ℝ≥0∞)⁻¹ ^ 27 * (1 - (2 : ℝ≥0∞)⁻¹ ^ 64)) ^ (2 ^ 35) ≤
-      (2 : ℝ≥0∞)⁻¹ ^ (52 + 268) := by
-    have h := missProb_pow_four_le 28 64
-    rw [show 2 ^ 28 * 4 * 64 = 2 * 2 ^ 35 by norm_num, pow_mul (missProb 28) 2 (2 ^ 35)] at h
-    calc (1 - (2 : ℝ≥0∞)⁻¹ ^ 27 * (1 - (2 : ℝ≥0∞)⁻¹ ^ 64)) ^ (2 ^ 35) = missK 27 ^ (2 ^ 35) := rfl
-      _ ≤ (missProb 28 ^ 2) ^ (2 ^ 35) := pow_le_pow_left₀ bot_le missK_le_sq _
-      _ ≤ _ := h.trans_eq (by norm_num)
+      (2 : ℝ≥0∞)⁻¹ ^ (52 + 268) :=
+    missK_pow_le
   unfold LeanVM.completenessError
   calc (LeanVM.completenessQueries (2 ^ 35) : ℝ≥0∞) *
         (1 - (2 : ℝ≥0∞)⁻¹ ^ 27 * (1 - (2 : ℝ≥0∞)⁻¹ ^ 64)) ^ 2 ^ 35

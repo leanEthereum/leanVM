@@ -8,9 +8,10 @@ public import VCVio.EvalDist.ProbabilityNotation
 # leanVM: knowledge soundness and completeness
 
 A statement (a program and a public input), the verifier on it, and the end statements in the
-random-permutation model (`RandomPermutation.lean`),
-`LeanVM.KnowledgeSoundness` and `LeanVM.Completeness`, proved by `LeanVM.knowledgeSoundness_holds`
-and `completeness_holds`.
+random-permutation model (`RandomPermutation.lean`), `LeanVM.KnowledgeSoundness` and
+`LeanVM.Completeness`, proved by `LeanVM.knowledgeSoundness_holds` and `completeness_holds`.
+`Completeness` lets an adversary querying `π` and `π⁻¹` choose the statement, the execution and the
+rate.
 
 The verifier (`leanVmVerifier π`) and the honest prover (`LeanVM.Prover.prove`) are written over a
 permutation `π` in any monad: in the model `π` is `Common.queryPermutation`, and with
@@ -141,27 +142,70 @@ def KnowledgeSoundness (extractor : StraightLineExtractor) : Prop :=
 
 /-! ### Completeness -/
 
-/-- **The completeness experiment in the random-permutation model**: the prover `prover`, then the
-verifier's verdict on its proof of `program` on `input`, both over `π`, run against the lazily
-sampled permutation; no proof is a failure. -/
-noncomputable def completenessExperiment (program : LeanIsaProgram) (input : PublicInput)
-    (prover : OracleComp RandomPermutationOracles (Option Proof)) : ProbComp Bool :=
-  Common.runWithRandomPermutation do
-    match ← prover with
-    | none => pure false
-    | some proof => leanVmVerifier queryPermutation program input proof
+/-- **A completeness adversary's choice**: a program, a public input, an execution of the program,
+and the commitment's rate exponent `ρ`. -/
+structure CompletenessChoice where
+  /-- The program. -/
+  program : LeanIsaProgram
+  /-- Its public input. -/
+  input : PublicInput
+  /-- An execution of the program. -/
+  execution : Execution program
+  /-- The commitment's rate exponent. -/
+  ρ : ℕ
 
-/-- **Completeness in the random-permutation model**: trying `2^35` nonces per proof of work, the
-honest prover's (`LeanVM.Prover.prove`, `Statement/Prover/Prove.lean`) proof of an execution
-within the verifier's size cap is rejected with probability at most `2^-256`. Within that cap the
-widest grind is the bus's, `busGrindingBits` of a push tree of depth at most `30`, `27` bits, and
-`2^35 = 2^27 · 2^8` nonces miss a `27`-bit proof of work with probability at most `2^-320`. -/
+/-- **A choice in scope**: a valid execution within the verifier's size cap, at a valid rate. -/
+def CompletenessChoice.Valid (c : CompletenessChoice) : Prop :=
+  ValidExecution c.program c.input c.execution ∧ c.execution.committedSize ≤ 2 ^ 30 ∧
+    1 ≤ c.ρ ∧ c.ρ ≤ 4
+
+/-- A completeness adversary in the random-permutation model: a computation with private coins and
+oracle access to `π` and `π⁻¹` that outputs its choice. -/
+abbrev CompletenessAdversary : Type := OracleComp RandomPermutationOracles CompletenessChoice
+
+/-- **The prover, then the verifier**: the prover `prover`, then the verifier's verdict on its proof
+of `program` on `input`, both over `π`; no proof is a failure. -/
+def proveAndVerify (program : LeanIsaProgram) (input : PublicInput)
+    (prover : OracleComp RandomPermutationOracles (Option Proof)) :
+    OracleComp RandomPermutationOracles Bool := do
+  match ← prover with
+  | none => pure false
+  | some proof => leanVmVerifier queryPermutation program input proof
+
+/-- **The completeness experiment in the random-permutation model**: the adversary's choice, then
+the honest prover (`LeanVM.Prover.prove`, `Statement/Prover/Prove.lean`, trying `2^35` nonces per
+proof of work) on it and the verifier's verdict on its proof (`proveAndVerify`), all over the same
+`π`, the whole game run against the lazily sampled permutation. The outcome is the choice and the
+verdict. -/
+noncomputable def completenessExperiment (adversary : CompletenessAdversary) :
+    ProbComp (CompletenessChoice × Bool) :=
+  Common.runWithRandomPermutation do
+    let choice ← adversary
+    let accepted ← proveAndVerify choice.program choice.input
+      (Prover.prove queryPermutation choice.program choice.input choice.execution choice.ρ
+        (2 ^ 35))
+    return (choice, accepted)
+
+/-- **The completeness bound** for `Q` queries to `π` and `π⁻¹`: `2^-320` for each query of the
+adversary and each of the at most `2^52` calls of the honest prover and the verifier to Keccak-256
+and Keccak-f[1600] (each may complete a proof of work whose `2^35` nonces all failed), and
+`(Q + 2^82)^2 · 2^-508` for building Keccak-256 and Keccak-f[1600] from one permutation, over the
+adversary's queries and the at most `2^82` permutation calls of the honest prover and the
+verifier. It is at most `2^-256` at `Q = 0` and below `1` for every `Q ≤ 2^252`. -/
+noncomputable def completenessBound (Q : ℕ) : ℝ≥0∞ :=
+  (Q + 2 ^ 52 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 320 + (Q + 2 ^ 82 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 508
+
+/-- **Completeness in the random-permutation model**: an adversary of at most `Q` queries to `π`
+and `π⁻¹` (its coins free) chooses a program, a public input, an execution and a rate; the choice
+is in scope and yet the honest prover's proof is rejected, or none is made, with probability at
+most `completenessBound Q` (`2^-256` for a statement fixed in advance, `Q = 0`). The `2^35` nonces
+per proof of work cover the widest grind within the cap, the bus's `27` bits (`busGrindingBits` at
+depth `30`), and miss it with probability at most `2^-320`. -/
 def Completeness : Prop :=
-  ∀ (program : LeanIsaProgram) (input : PublicInput) (execution : Execution program) (ρ : ℕ),
-    ValidExecution program input execution → execution.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 →
-    Pr{let v ← completenessExperiment program input
-        (Prover.prove queryPermutation program input execution ρ (2 ^ 35))}[v = false] ≤
-      (2 : ℝ≥0∞)⁻¹ ^ 256
+  ∀ (adversary : CompletenessAdversary) (Q : ℕ),
+    Common.QueryCostAtMost adversary Common.permutationCallCost Q →
+    Pr{let outcome ← completenessExperiment adversary}[outcome.1.Valid ∧ outcome.2 = false] ≤
+      completenessBound Q
 
 end LeanVM
 
