@@ -132,3 +132,74 @@ The two levers, if more room is ever needed: proving the `2S` loop form gives ba
 - `main` builds the stream with `(0..n).map(..).collect()`, which allocates `16n` bytes for the announced `n` before reading any scalar. On a non-decodable input (`n` near `2^26`, a short input) the allocation fails and the guest halts with `ABORT` from the allocator. That is the specified outcome for malformed input, not a violation.
 - So the contracts allow `ABORT` from any allocation (section 5). The no-exhaustion claim is made only for decodable inputs: input lengths consistent with the counts, within `2^24` words.
 - Under decodability the budget of section 3 holds, and `Canon.alloc_ok` turns it into "every allocation succeeds".
+
+## 5. The contract shape (review M4)
+
+`Rv64mc/Heap/Frame.lean` states the definitions. Two lemmas show the pieces compose: `HeapPost.hi_le` and `FrameH.trans`. `countingSortT_sortLoop` ties `counting_sort`'s exact transition to the loop lemma.
+
+### 5.1 Ghost state
+
+- A contract quantifies over the ghost hole list `h : LHeap` and the blocks in use `live : List Hole`, outside `HoldsT`.
+- `AllocAt ae m h live` ties them to memory:
+  - the static `ALLOCATOR` holds `bottom`, `top` and `used`;
+  - `used` is the sum of the live sizes;
+  - the hole headers are where `HolesAt` says, at the image's offsets of `Hole`'s two fields (Rust may reorder them; `AllocEnv` records the layout F2 reads off the image);
+  - `Canon h.list live` holds.
+- The hole list is a function of memory; `live` is not, which is why it is a parameter.
+- `HolesAt` is used here and nowhere in the bound. F2 proves `HoleList::allocate_first_fit` and `deallocate` against it: their header writes take `HolesAt` of `h` to `HolesAt` of the model's result.
+
+### 5.2 A function's contract
+
+With `HoldsT` unchanged in form, a function `f` with peak `P_f` and drift `D_f` has the contract
+
+```
+∀ live own τ, HoldsT env p f need
+  (fun regs m => Pre regs m ∧ HeapPre ae live own τ m)
+  (fun regs m r' m' => Post regs m r' m' ∧ HeapPost ae live own τ D_f (Spec regs m r' m') m' ∧
+     FrameH env live own (regs .x2) (Out regs m) m m')
+  Out (HeapStop ae τ P_f)
+```
+
+- **`HeapPre`:** `AllocAt` with `live`, the owned blocks (`own`: the buffers of `&mut Vec` arguments, and values the call consumes and drops) among `live`, and the top at most `τ`.
+- **`HeapPost`:**
+  - The blocks in use on return are **exactly** `new ++ (live minus freed)`, up to permutation, with `freed ⊆ own`.
+  - A growing `&mut Vec` puts its old buffer in `freed` and its new one in `new`, so "entry blocks unchanged" is no longer claimed.
+  - Exactness means nothing leaks, which is what `HeapPost.hi_le` (top at most `τ + D_f`) needs.
+  - `Spec freed new` is the function's own relation to its result, for example "the returned `Vec`'s buffer is the one block of `new`".
+- **`FrameH`** replaces `Env.Frame`'s "everything below `NEXT` is kept, `NEXT` only grows" by per-block ownership.
+  - A call keeps every word of every block live at entry that it does not own (`Prot live own`), besides its stack and `Out`.
+  - Free bytes are no longer protected: headers move, and a callee may reuse a hole anywhere.
+  - Composition (`FrameH.trans`) needs the callee's protected set to include the caller's: every block the caller keeps must be live and unowned at the callee's entry. The caller proves this from its own `HeapPost` bookkeeping.
+- **`HeapStop`:** an `ABORT` (`a0 = 2`) only where `ae.top < τ + P_f + minSize`, as `BudgetStop` with `NEXT` replaced by the top bound.
+  - At `main`, the decodable-input hypothesis and `Budget.total_le_heap` exclude it; non-decodable inputs may abort (section 4.4).
+  - Inside, `Canon.alloc_ok` is the step that turns room into success.
+
+### 5.3 Exact transitions below `group_by_word`
+
+A `(P, D)` summary of `counting_sort` would lose the loop lemma: composed by vtop, eight summaries give `8 (2056 + S)`. So:
+
+- **Exact contracts.** The allocator calls and the small runtime functions inside `counting_sort` state their heap post as the model's exact step: `__rust_alloc`, `__rust_alloc_zeroed`, `__rust_dealloc`, `__rust_realloc`, `RawVec` growth, `to_vec`, and the drops. Each is `HoleList.allocate`, `HoleList.deallocate`, or `grealloc`'s composition, with `ABORT` where `allocate` returns `none`.
+- **`counting_sort`'s contract** is `countingSortT l keysBytes S 8`, exactly.
+- **`group_by_word`'s proof** iterates it with the caller's drop. `countingSortT_sortLoop` identifies the result with `sortLoop`, and `sortLoop_hi` bounds it.
+- **From `group_by_word` up**, contracts are the `(P, D)` summaries of 5.2:
+  - `group_by_word`: the first three lines of `blockBound` (pairs, loop, grouping);
+  - `block_members`: `blockBound m d L`;
+  - `Bytecode::new`: `newBound`.
+
+### 5.4 Relation to today's framework
+
+| today (bump allocator) | heap framework |
+| --- | --- |
+| the word `NEXT` in memory, read by `Env.next` | the ghost `(h, live)` with `AllocAt`; the bound is `h.list.hi` |
+| `Fits env B regs m`: `NEXT + B ≤ heapEnd` | `τ + P_f + minSize ≤ ae.top` with `HeapPre`'s `hi ≤ τ` |
+| `BudgetStop` | `HeapStop` |
+| `Env.Frame`: `NEXT` grows, every word outside the stack, `[NEXT, NEXT')`, `NEXT` and `Out` kept | `FrameH`: the protected blocks' words kept; `HeapPost` gives the exact live set |
+| `Env.MayWrite`'s `[NEXT before, NEXT after)` | the free bytes at entry, the owned blocks, the new blocks, the allocator's statics and headers |
+| allowance arithmetic (`NEXT` advances by at most the sum allocated) | unchanged: `Canon.alloc_hi` and `Canon.dealloc_hi` make every sum allowance a bound on `hi` |
+
+- **What changes in `Core`:**
+  - `Env` loses `nextAddr` and gains an `AllocEnv`.
+  - `Holds.post`'s frame becomes `FrameH` with the ghost `live`/`own`.
+  - `Windows` keeps its stack and code clauses.
+  - Its heap clause ("objects below `NEXT`") becomes "objects in `live`" (`Placed` and `VecT` gain the block they live in).
+- **What stays:** `HoldsT`'s statement form, `Frame.trans`'s shape (now `FrameH.trans`), and the `Stop` mechanism.
