@@ -5,12 +5,13 @@
 //! here into [`verifier::circuit::Circuit`] and [`CircuitWitness`].
 
 use std::fmt;
+use std::sync::OnceLock;
 
 use keccak256::STATE_LANES;
 use verifier::K;
 use verifier::circuit::{
     Circuit, Column, Direction, Expr, Flush, KeccakChannels, KeccakSpec, MalformedCircuit, Monomial, Separable,
-    Structure, Table, keccak_component,
+    Structure, Table, TableBuilder, keccak_component,
 };
 
 use crate::witness::{CircuitWitness, TableWitness};
@@ -20,6 +21,9 @@ pub const CIRCUIT_MAGIC: &[u8; 8] = b"LCIR1\0\0\0";
 
 /// Magic header for serialized Clean witnesses.
 pub const WITNESS_MAGIC: &[u8; 8] = b"LCWT1\0\0\0";
+
+/// Magic header for serialized Clean table blueprints (`TableBlueprint` bundles for parameterized tables).
+pub const BLUEPRINT_MAGIC: &[u8; 8] = b"LCTB1\0\0\0";
 
 /// Why decoding a Clean circuit or witness failed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -552,4 +556,254 @@ pub fn decode_witness(circuit: &Circuit, bytes: &[u8]) -> Result<(CircuitWitness
     r.finish()?;
     witness.finish_keccak(circuit);
     Ok((witness, public_input))
+}
+
+/// Symbolic bus channel tag in a Clean [`TableBlueprint`], resolved to live circuit channels at instantiation time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum ChannelTag {
+    /// No prepended constant channel: `coords[0]` already holds the dynamic channel expression.
+    Raw = 0,
+    /// Recursion wire bus channel.
+    Wire = 1,
+    /// Keccak input part 0 (`lanes 0..14`).
+    KeccakIn0 = 2,
+    /// Keccak input part 1 (`lanes 14..25`).
+    KeccakIn1 = 3,
+    /// Keccak output part 0 (`lanes 0..2`).
+    KeccakOut0 = 4,
+    /// Keccak output part 1 (`lanes 2..16`).
+    KeccakOut1 = 5,
+    /// Keccak output part 2 (`lanes 16..25`).
+    KeccakOut2 = 6,
+    /// `ClaimBlock` stream start channel.
+    ClaimStart = 7,
+    /// `ClaimBlock` carry chain channel.
+    ClaimCarry = 8,
+    /// `ClaimBlock` stream done channel.
+    ClaimDone = 9,
+    /// `ClaimBlock` shared claim pool channel.
+    ClaimPool = 10,
+}
+
+impl ChannelTag {
+    fn from_u8(tag: u8) -> Result<Self, CleanError> {
+        match tag {
+            0 => Ok(Self::Raw),
+            1 => Ok(Self::Wire),
+            2 => Ok(Self::KeccakIn0),
+            3 => Ok(Self::KeccakIn1),
+            4 => Ok(Self::KeccakOut0),
+            5 => Ok(Self::KeccakOut1),
+            6 => Ok(Self::KeccakOut2),
+            7 => Ok(Self::ClaimStart),
+            8 => Ok(Self::ClaimCarry),
+            9 => Ok(Self::ClaimDone),
+            10 => Ok(Self::ClaimPool),
+            other => Err(CleanError::InvalidTag("blueprint channel", other)),
+        }
+    }
+}
+
+/// One bus flush in a Clean [`TableBlueprint`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BlueprintFlush {
+    /// Push or pull.
+    pub direction: Direction,
+    /// Optional boolean gate column index.
+    pub gate: Option<usize>,
+    /// Diagnostic label.
+    pub label: String,
+    /// Symbolic channel tag prepended to `coords` (unless [`ChannelTag::Raw`]).
+    pub channel: ChannelTag,
+    /// Coordinate polynomials (without the constant channel coordinate when `channel != Raw`).
+    pub coords: Vec<Expr>,
+}
+
+/// Clean-compiled constraints and bus flushes for a parameterized table (recursion gadgets and `ClaimBlock`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TableBlueprint {
+    /// Unique blueprint name (e.g., `"mul"`, `"sponge"`, `"bits 8"`, `"claim block"`).
+    pub name: String,
+    /// Total expected table column width (`n_committed + n_registered + n_slots` or structure + committed).
+    pub width: usize,
+    /// Degree-at-most-two constraints compiled from Clean `assertZero`.
+    pub constraints: Vec<Expr>,
+    /// Bus flushes compiled from Clean `Channel.*` interactions.
+    pub flushes: Vec<BlueprintFlush>,
+}
+
+impl TableBlueprint {
+    /// Instantiate this Clean-compiled blueprint onto a [`TableBuilder`] whose columns have already been allocated.
+    ///
+    /// # Panics
+    ///
+    /// If `t.width()` does not match `self.width`.
+    pub fn apply_to_builder(&self, t: &mut TableBuilder, resolve_channel: impl Fn(ChannelTag) -> K) {
+        assert_eq!(
+            t.width(),
+            self.width,
+            "Clean blueprint '{}' width mismatch (expected {}, got {})",
+            self.name,
+            self.width,
+            t.width()
+        );
+        for c in &self.constraints {
+            t.constrain(c);
+        }
+        for fl in &self.flushes {
+            let mut coords = Vec::with_capacity(fl.coords.len() + usize::from(fl.channel != ChannelTag::Raw));
+            if fl.channel != ChannelTag::Raw {
+                coords.push(Expr::constant(resolve_channel(fl.channel)));
+            }
+            coords.extend(fl.coords.iter().cloned());
+            let gate_expr = fl.gate.map(Expr::col);
+            t.flush(fl.direction, fl.label.clone(), coords, gate_expr.as_ref());
+        }
+    }
+}
+
+/// A collection of Clean-compiled [`TableBlueprint`]s encoded in `LCTB1`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BlueprintBundle {
+    /// All blueprints in the bundle.
+    pub tables: Vec<TableBlueprint>,
+}
+
+impl BlueprintBundle {
+    /// Look up a blueprint by name.
+    pub fn get(&self, name: &str) -> Option<&TableBlueprint> {
+        self.tables.iter().find(|t| t.name == name)
+    }
+}
+
+/// Encode a [`BlueprintBundle`] into `LCTB1` bytes.
+pub fn encode_blueprints(bundle: &BlueprintBundle) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(BLUEPRINT_MAGIC);
+    out.extend_from_slice(&(bundle.tables.len() as u32).to_le_bytes());
+    for bp in &bundle.tables {
+        push_str(&mut out, &bp.name);
+        out.extend_from_slice(&(bp.width as u32).to_le_bytes());
+        out.extend_from_slice(&(bp.constraints.len() as u32).to_le_bytes());
+        for c in &bp.constraints {
+            push_expr(&mut out, c);
+        }
+        out.extend_from_slice(&(bp.flushes.len() as u32).to_le_bytes());
+        for fl in &bp.flushes {
+            out.push(match fl.direction {
+                Direction::Push => 0,
+                Direction::Pull => 1,
+            });
+            match fl.gate {
+                None => out.push(0),
+                Some(g) => {
+                    out.push(1);
+                    out.extend_from_slice(&(g as u32).to_le_bytes());
+                }
+            }
+            push_str(&mut out, &fl.label);
+            out.push(fl.channel as u8);
+            out.extend_from_slice(&(fl.coords.len() as u32).to_le_bytes());
+            for coord in &fl.coords {
+                push_expr(&mut out, coord);
+            }
+        }
+    }
+    out
+}
+
+/// Decode an `LCTB1` byte stream into a [`BlueprintBundle`].
+///
+/// # Errors
+///
+/// Returns [`CleanError`] on malformed header, invalid tags, truncated data, or trailing bytes.
+pub fn decode_blueprints(bytes: &[u8]) -> Result<BlueprintBundle, CleanError> {
+    let mut r = Reader::new(bytes);
+    if r.take(8)? != BLUEPRINT_MAGIC {
+        return Err(CleanError::BadMagic);
+    }
+    let n_tables = r.u32()? as usize;
+    let mut tables = Vec::with_capacity(n_tables);
+    for _ in 0..n_tables {
+        let name = r.string()?;
+        let width = r.u32()? as usize;
+        let n_constraints = r.u32()? as usize;
+        let mut constraints = Vec::with_capacity(n_constraints);
+        for _ in 0..n_constraints {
+            constraints.push(r.expr()?);
+        }
+        let n_flushes = r.u32()? as usize;
+        let mut flushes = Vec::with_capacity(n_flushes);
+        for _ in 0..n_flushes {
+            let direction = match r.u8()? {
+                0 => Direction::Push,
+                1 => Direction::Pull,
+                other => return Err(CleanError::InvalidTag("direction", other)),
+            };
+            let gate = match r.u8()? {
+                0 => None,
+                1 => Some(r.u32()? as usize),
+                other => return Err(CleanError::InvalidTag("gate flag", other)),
+            };
+            let label = r.string()?;
+            let channel = ChannelTag::from_u8(r.u8()?)?;
+            let n_coords = r.u32()? as usize;
+            let mut coords = Vec::with_capacity(n_coords);
+            for _ in 0..n_coords {
+                coords.push(r.expr()?);
+            }
+            flushes.push(BlueprintFlush {
+                direction,
+                gate,
+                label,
+                channel,
+                coords,
+            });
+        }
+        tables.push(TableBlueprint {
+            name,
+            width,
+            constraints,
+            flushes,
+        });
+    }
+    r.finish()?;
+    Ok(BlueprintBundle { tables })
+}
+
+/// Embedded `LCIR1` bytes for the Clean-compiled leanXMSS (16-signature) leaf circuit.
+pub const XMSS_16_LCIR: &[u8] = include_bytes!("../clean_artifacts/xmss_16.lcir");
+
+/// Embedded `LCIR1` bytes for the Clean-compiled leanSPHINCS (4-signature) leaf circuit.
+pub const SPHINCS_4_LCIR: &[u8] = include_bytes!("../clean_artifacts/sphincs_4.lcir");
+
+/// Embedded `LCIR1` bytes for the Clean-compiled fixed-key LeanDA (1..=32 blobs) leaf circuit.
+pub const FIXED_DA_LCIR: &[u8] = include_bytes!("../clean_artifacts/fixed_da.lcir");
+
+/// Embedded `LCTB1` bytes for all Clean-compiled recursion table blueprints (`tables.rs` + `ClaimBlock`).
+pub const RECURSION_TABLES_LCTB: &[u8] = include_bytes!("../clean_artifacts/recursion_tables.lctb");
+
+/// Decoded Clean-compiled leanXMSS (16-signature) leaf [`Circuit`].
+pub fn xmss_16_circuit() -> &'static Circuit {
+    static CELL: OnceLock<Circuit> = OnceLock::new();
+    CELL.get_or_init(|| decode_circuit(XMSS_16_LCIR).expect("valid Clean xmss_16.lcir"))
+}
+
+/// Decoded Clean-compiled leanSPHINCS (4-signature) leaf [`Circuit`].
+pub fn sphincs_4_circuit() -> &'static Circuit {
+    static CELL: OnceLock<Circuit> = OnceLock::new();
+    CELL.get_or_init(|| decode_circuit(SPHINCS_4_LCIR).expect("valid Clean sphincs_4.lcir"))
+}
+
+/// Decoded Clean-compiled fixed-key LeanDA leaf [`Circuit`].
+pub fn fixed_da_circuit() -> &'static Circuit {
+    static CELL: OnceLock<Circuit> = OnceLock::new();
+    CELL.get_or_init(|| decode_circuit(FIXED_DA_LCIR).expect("valid Clean fixed_da.lcir"))
+}
+
+/// Decoded Clean-compiled recursion table [`BlueprintBundle`] (`tables.rs` gadgets + `ClaimBlock`).
+pub fn recursion_blueprints() -> &'static BlueprintBundle {
+    static CELL: OnceLock<BlueprintBundle> = OnceLock::new();
+    CELL.get_or_init(|| decode_blueprints(RECURSION_TABLES_LCTB).expect("valid Clean recursion_tables.lctb"))
 }

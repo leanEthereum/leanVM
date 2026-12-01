@@ -383,10 +383,13 @@ impl XmssCircuit {
         ];
         let statement = Statement::build(&mut tables, &shared, &mut requests, parts);
         let calls = CALLS_PER_SIGNATURE as u64 * n as u64 + claims.blocks + 1;
-        let keccak = tables.len();
-        tables.push(keccak_component(k, calls));
-        Self {
-            circuit: Circuit {
+        let circuit = if n == 16 {
+            // Production 16-signature leaf circuit comes directly from Lean 4 Clean (`xmss_16.lcir`).
+            crate::clean::xmss_16_circuit().clone()
+        } else {
+            let keccak = tables.len();
+            tables.push(keccak_component(k, calls));
+            Circuit {
                 name: format!("leanXMSS aggregation, {n} signatures"),
                 tables,
                 keccak: verifier::circuit::KeccakSpec {
@@ -394,7 +397,10 @@ impl XmssCircuit {
                     channels: shared.keccak,
                 },
                 public_channel: shared.public,
-            },
+            }
+        };
+        Self {
+            circuit,
             signatures: n,
             sig_table,
             path_table,

@@ -97,6 +97,32 @@ structure Separable where
   factors : Array (UInt64 × UInt64)
 deriving Repr, DecidableEq, Inhabited
 
+def Separable.at (s : Separable) (z : UInt64) : UInt64 := Id.run do
+  let mut acc := s.coeff
+  for k in [:s.factors.size] do
+    let (a, b) := s.factors[k]!
+    acc := mulKWord acc (if (z >>> k.toUInt64) &&& 1 == 0 then a else b)
+  return acc
+
+def Separable.times (a b : Separable) : Separable := Id.run do
+  let n := max a.factors.size b.factors.size
+  let mut factors : Array (UInt64 × UInt64) := Array.mkEmpty n
+  for k in [:n] do
+    let (a0, a1) := if k < a.factors.size then a.factors[k]! else (1, 1)
+    let (b0, b1) := if k < b.factors.size then b.factors[k]! else (1, 1)
+    factors := factors.push (mulKWord a0 b0, mulKWord a1 b1)
+  return { coeff := mulKWord a.coeff b.coeff, factors }
+
+/-- Smallest `k` such that `2^k >= n` (matching `verifier::multilinear::log2_ceil`). -/
+def log2Ceil (n : UInt64) : Nat := Id.run do
+  if n <= 1 then return 0
+  let mut k := 0
+  let mut p : UInt64 := 1
+  while p < n do
+    p := p <<< 1
+    k := k + 1
+  return k
+
 /-- A structure column: either separable terms or registered values. -/
 inductive Structure where
   | separable (terms : Array Separable)
@@ -105,17 +131,74 @@ deriving Repr, DecidableEq, Inhabited
 
 namespace Structure
 
+def empty : Structure := .separable #[]
+
 def constant (c : UInt64) : Structure :=
-  .separable #[{ coeff := c, factors := #[] }]
+  if c == 0 then .separable #[] else .separable #[{ coeff := c, factors := #[] }]
+
+def add (a b : Structure) : Structure :=
+  match a, b with
+  | .separable ta, .separable tb => .separable (ta ++ tb)
+  | _, _ => panic! "Structure.add does not support registered columns"
+
+def scaled (s : Structure) (c : UInt64) : Structure :=
+  match s with
+  | .separable ts =>
+    if c == 0 then .separable #[]
+    else
+      let mapped := ts.filterMap fun t =>
+        let nc := mulKWord t.coeff c
+        if nc == 0 then none else some { t with coeff := nc }
+      .separable mapped
+  | .registered _ => panic! "Structure.scaled does not support registered columns"
+
+def times (a b : Structure) : Structure :=
+  match a, b with
+  | .separable ta, .separable tb => Id.run do
+    let mut out : Array Separable := #[]
+    for x in ta do
+      for y in tb do
+        let prod := Separable.times x y
+        if prod.coeff != 0 then
+          out := out.push prod
+    return .separable out
+  | _, _ => panic! "Structure.times does not support registered columns"
+
+/-- `g^(base + sum_k steps[k] * z_k)`. -/
+def gpowAffine (base : UInt64) (steps : Array UInt64) : Structure :=
+  let factors := steps.map fun s => ((1 : UInt64), gpowWord s)
+  .separable #[{ coeff := gpowWord base, factors }]
 
 /-- `g^(base + stride * row)` over `bits` row index bits. -/
 def gpowIndex (base stride : UInt64) (bits : Nat) : Structure :=
+  let steps : Array UInt64 := (Array.range bits).map fun k => stride * ((1 : UInt64) <<< k.toUInt64)
+  gpowAffine base steps
+
+/-- Indicator of the rows whose low `bits` bits equal `pat`. -/
+def pattern (pat : UInt64) (bits : Nat) : Structure :=
   let factors : Array (UInt64 × UInt64) := (Array.range bits).map fun k =>
-    ((1 : UInt64), gpowWord (stride * ((1 : UInt64) <<< k.toUInt64)))
-  .separable #[{ coeff := gpowWord base, factors }]
+    if (pat >>> k.toUInt64) &&& 1 == 0 then (1, 0) else (0, 1)
+  .separable #[{ coeff := 1, factors }]
+
+/-- Indicator of bit `bit` being 1 in the row index. -/
+def bitIndicator (bit : Nat) : Structure :=
+  let factors := (Array.replicate (bit + 1) ((1 : UInt64), (1 : UInt64))).set! bit (0, 1)
+  .separable #[{ coeff := 1, factors }]
+
+/-- `sum_v values[v] * [low bits of z == v]` (`values.size` a power of two). -/
+def byLowBits (values : Array UInt64) : Structure := Id.run do
+  let bits := log2Ceil values.size.toUInt64
+  let mut out := empty
+  for v in [:values.size] do
+    let val := values[v]!
+    if val != 0 then
+      out := add out (scaled (pattern v.toUInt64 bits) val)
+  return out
 
 /-- Indicator of `z < n` over `bits` row index bits, matching `verifier::circuit::Structure::less_than`. -/
 def lessThan (n : UInt64) (bits : Nat) : Structure := Id.run do
+  if n == ((1 : UInt64) <<< bits.toUInt64) then
+    return constant 1
   let mut terms : Array Separable := #[]
   for k in [:bits] do
     if (n >>> k.toUInt64) &&& 1 == 1 then
@@ -127,11 +210,34 @@ def lessThan (n : UInt64) (bits : Nat) : Structure := Id.run do
       terms := terms.push { coeff := 1, factors }
   return .separable terms
 
+/-- Indicator of rows other than row 0. -/
+def notFirst (bits : Nat) : Structure :=
+  add (constant 1) (pattern 0 bits)
+
 /-- Indicator of padding rows `z >= rows`: `1 + lessThan rows bits`. -/
 def paddingIndicator (rows : UInt64) (bits : Nat) : Structure :=
-  match lessThan rows bits with
-  | .separable ts => .separable (#[{ coeff := 1, factors := #[] }] ++ ts)
-  | s => s
+  add (constant 1) (lessThan rows bits)
+
+/-- Evaluate `s` on every row `0 .. 2^logHeight - 1`. -/
+def values (s : Structure) (logHeight : Nat) : Array UInt64 := Id.run do
+  let n := 1 <<< logHeight
+  match s with
+  | .registered vs =>
+    let mut out := Array.replicate n 0
+    for i in [:min n vs.size] do
+      out := out.set! i vs[i]!
+    return out
+  | .separable ts =>
+    let mut out := Array.replicate n 0
+    for z in [:n] do
+      let mut acc : UInt64 := 0
+      for t in ts do
+        acc := acc ^^^ t.at z.toUInt64
+      out := out.set! z acc
+    return out
+
+def allZero (s : Structure) (logHeight : Nat) : Bool :=
+  (s.values logHeight).all (· == 0)
 
 end Structure
 
@@ -180,8 +286,9 @@ structure Channels where
 deriving Repr, DecidableEq, Inhabited
 
 def Channels.fresh (c : Channels) : UInt64 × Channels :=
-  let id := gpowWord (((1 : UInt64) <<< 40) ||| c.next)
-  (id, { next := c.next + 1 })
+  let n := c.next + 1
+  let id := gpowWord (((1 : UInt64) <<< 40) ||| n)
+  (id, { next := n })
 
 def Channels.freshKeccak (c : Channels) : KeccakChannels × Channels :=
   let (i0, c) := c.fresh
@@ -322,6 +429,79 @@ def encodeWitness (w : Witness) : ByteArray := Id.run do
     out := pushU8 out flags
     for lane in call.input do
       out := pushU64LE out lane
+  return out
+
+/-! ## Table Blueprint IR (`LCTB1`) for parameterized recursion tables -/
+
+inductive ChannelTag where
+  | raw
+  | wire
+  | keccakIn0
+  | keccakIn1
+  | keccakOut0
+  | keccakOut1
+  | keccakOut2
+  | claimStart
+  | claimCarry
+  | claimDone
+  | claimPool
+deriving Repr, DecidableEq, Inhabited
+
+def ChannelTag.toU8 : ChannelTag → UInt8
+  | .raw => 0
+  | .wire => 1
+  | .keccakIn0 => 2
+  | .keccakIn1 => 3
+  | .keccakOut0 => 4
+  | .keccakOut1 => 5
+  | .keccakOut2 => 6
+  | .claimStart => 7
+  | .claimCarry => 8
+  | .claimDone => 9
+  | .claimPool => 10
+
+structure BlueprintFlush where
+  direction : Direction
+  gate : Option Nat
+  label : String
+  channel : ChannelTag
+  coords : Array Expr
+deriving Repr, DecidableEq, Inhabited
+
+structure TableBlueprint where
+  name : String
+  width : Nat
+  constraints : Array Expr
+  flushes : Array BlueprintFlush
+deriving Repr, DecidableEq, Inhabited
+
+structure BlueprintBundle where
+  tables : Array TableBlueprint
+deriving Repr, DecidableEq, Inhabited
+
+/-- Encode a `BlueprintBundle` in `LCTB1` binary format. -/
+def encodeBlueprints (bundle : BlueprintBundle) : ByteArray := Id.run do
+  let mut out := "LCTB1".toUTF8 ++ ByteArray.mk #[0, 0, 0]
+  out := pushU32LE out bundle.tables.size.toUInt32
+  for bp in bundle.tables do
+    out := pushStr out bp.name
+    out := pushU32LE out bp.width.toUInt32
+    out := pushU32LE out bp.constraints.size.toUInt32
+    for con in bp.constraints do
+      out := pushExpr out con
+    out := pushU32LE out bp.flushes.size.toUInt32
+    for fl in bp.flushes do
+      out := pushU8 out (match fl.direction with | .push => 0 | .pull => 1)
+      match fl.gate with
+      | none => out := pushU8 out 0
+      | some g =>
+        out := pushU8 out 1
+        out := pushU32LE out g.toUInt32
+      out := pushStr out fl.label
+      out := pushU8 out fl.channel.toU8
+      out := pushU32LE out fl.coords.size.toUInt32
+      for coord in fl.coords do
+        out := pushExpr out coord
   return out
 
 end LeanCircuit.Ir

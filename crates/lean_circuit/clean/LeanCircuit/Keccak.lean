@@ -66,6 +66,29 @@ def digestBytes (state : Array UInt64) : ByteArray := Id.run do
       out := out.push ((w >>> (b * 8).toUInt64) &&& 0xFF).toUInt8
   return out
 
+/-- Keccak-256 (Ethereum padding `0x01 .. 0x80`, rate 136 bytes) returning the four 64-bit LE digest lanes. -/
+def keccak256Lanes (bytes : ByteArray) : Array UInt64 := Id.run do
+  let rate := 136
+  let n := bytes.size
+  let blocks := n / rate + 1
+  let mut padded := ByteArray.emptyWithCapacity (blocks * rate)
+  padded := padded ++ bytes
+  for _ in [n : blocks * rate] do
+    padded := padded.push 0
+  padded := padded.set! n (padded.get! n ^^^ 0x01)
+  padded := padded.set! (blocks * rate - 1) (padded.get! (blocks * rate - 1) ^^^ 0x80)
+  let mut state : Array UInt64 := Array.replicate 25 0
+  for b in [:blocks] do
+    for l in [:17] do
+      let base := b * rate + 8 * l
+      let mut word : UInt64 := 0
+      for k in [:8] do
+        word := word ||| ((padded.get! (base + k)).toUInt64 <<< (8 * k).toUInt64)
+      state := state.set! l (state[l]! ^^^ word)
+    state := keccakF state
+  return state.extract 0 4
+
 #guard (keccakF (Array.replicate 25 0))[0]! == 0xf1258f7940e1dde7
+#guard (keccak256Lanes ByteArray.empty)[0]! == 0x3c23f7860146d2c5
 
 end LeanCircuit.Keccak

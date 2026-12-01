@@ -1,6 +1,13 @@
 //! Round-trip, prove, verify, and negative tests for the Clean circuit IR (`LCIR1` / `LCWT1`).
 
-use lean_circuit::clean::{CleanError, decode_circuit, decode_witness, encode_circuit, encode_witness};
+use lean_circuit::clean::{
+    CleanError, FIXED_DA_LCIR, RECURSION_TABLES_LCTB, SPHINCS_4_LCIR, XMSS_16_LCIR, decode_blueprints, decode_circuit,
+    decode_witness, encode_blueprints, encode_circuit, encode_witness, fixed_da_circuit, recursion_blueprints,
+    sphincs_4_circuit, xmss_16_circuit,
+};
+use lean_circuit::programs::da::FixedDaCircuit;
+use lean_circuit::programs::sphincs::SphincsCircuit;
+use lean_circuit::programs::xmss::XmssCircuit;
 use lean_circuit::{CircuitWitness, check, prove};
 use verifier::K;
 use verifier::circuit::{
@@ -182,4 +189,59 @@ fn lean_clean_exports_prove_and_verify() {
     }
 
     let _ = std::fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn clean_artifacts_match_circuits_and_fresh_export() {
+    // 1. Leaf circuits decoded from Lean 4 Clean artifacts match exact Fiat-Shamir IVs.
+    let xmss = XmssCircuit::new(16);
+    assert_eq!(
+        xmss_16_circuit().fiat_shamir_iv(),
+        xmss.circuit.fiat_shamir_iv(),
+        "Clean xmss_16.lcir IV mismatch"
+    );
+    let sphincs = SphincsCircuit::new(4);
+    assert_eq!(
+        sphincs_4_circuit().fiat_shamir_iv(),
+        sphincs.circuit.fiat_shamir_iv(),
+        "Clean sphincs_4.lcir IV mismatch"
+    );
+    let da = FixedDaCircuit::new();
+    assert_eq!(
+        fixed_da_circuit().fiat_shamir_iv(),
+        da.circuit.fiat_shamir_iv(),
+        "Clean fixed_da.lcir IV mismatch"
+    );
+
+    // 2. Recursion table blueprints round-trip through LCTB1 and contain all expected tables.
+    let bundle = recursion_blueprints();
+    assert_eq!(bundle.tables.len(), 53);
+    assert_eq!(decode_blueprints(&encode_blueprints(bundle)).unwrap(), *bundle);
+    assert!(bundle.get("claim block").is_some());
+    assert!(bundle.get("mul").is_some());
+    assert!(bundle.get("grind_gated").is_some());
+    assert!(bundle.get("cap_dup").is_some());
+    assert!(bundle.get("stream_bridge").is_some());
+    assert!(bundle.get("bits 8").is_some());
+
+    // 3. When the Lean `clean_circuit` executable is present, verify committed artifacts are up to date.
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let exe = manifest_dir.join("clean/.lake/build/bin/clean_circuit");
+    if exe.exists() {
+        let tmp = std::env::temp_dir().join(format!("lean_circuit_sync_{}", std::process::id()));
+        let status = std::process::Command::new(&exe)
+            .args(["export-all"])
+            .arg(&tmp)
+            .status()
+            .expect("run clean_circuit export-all");
+        assert!(status.success(), "clean_circuit export-all failed");
+        assert_eq!(std::fs::read(tmp.join("xmss_16.lcir")).unwrap(), XMSS_16_LCIR);
+        assert_eq!(std::fs::read(tmp.join("sphincs_4.lcir")).unwrap(), SPHINCS_4_LCIR);
+        assert_eq!(std::fs::read(tmp.join("fixed_da.lcir")).unwrap(), FIXED_DA_LCIR);
+        assert_eq!(
+            std::fs::read(tmp.join("recursion_tables.lctb")).unwrap(),
+            RECURSION_TABLES_LCTB
+        );
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 }

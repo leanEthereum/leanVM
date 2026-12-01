@@ -17,10 +17,9 @@ use std::collections::HashMap;
 
 use keccak256::STATE_LANES;
 use verifier::K;
-use verifier::circuit::{
-    Channels, Direction, Expr, G, KeccakChannels, Table, TableBuilder, gpow, keccak_inputs, keccak_output_part,
-};
+use verifier::circuit::{Channels, Expr, KeccakChannels, Table, TableBuilder, gpow};
 
+use crate::clean::{ChannelTag, recursion_blueprints};
 use crate::programs::common::{CLAIM_LANES, PAD_FIRST, PAD_LAST, RATE_LANES, Requests, empty_list_digest, row_ids};
 use crate::witness::{KeccakCall, TableWitness};
 
@@ -156,12 +155,8 @@ pub struct ClaimBlock {
     emit_c: Expr,
 }
 
-fn not(x: &Expr) -> Expr {
-    x.clone() + K(1)
-}
-
 impl ClaimBlock {
-    /// Build a fixed power-of-two `ClaimBlock` table of `cap_blocks` rows.
+    /// Build a fixed power-of-two `ClaimBlock` table of `cap_blocks` rows from its Clean-compiled blueprint.
     ///
     /// # Panics
     ///
@@ -177,318 +172,66 @@ impl ClaimBlock {
         let req_base = requests.take(cap_blocks as u64);
 
         let mut t = TableBuilder::with_height("claim block", cap_blocks as u64, log_height);
-        let req = t.structure("req", row_ids(req_base, 1, log_height));
+        let _req = t.structure("req", row_ids(req_base, 1, log_height));
 
-        let active = t.boolean("active");
-        let is_first = t.boolean("is_first");
-        let is_last = t.boolean("is_last");
-        let cont_in = t.boolean("cont_in");
-        let cont_out = t.boolean("cont_out");
-        let pull_part0_self = t.boolean("pull_part0_self");
-
-        // Control relations.
-        t.constrain(&(&not(&active) * &is_first));
-        t.constrain(&(&not(&active) * &is_last));
-        t.assert_eq(&cont_in, &(&active + &is_first));
-        t.assert_eq(&cont_out, &(&active + &is_last));
-        t.assert_eq(&pull_part0_self, &not(&cont_out));
-
-        let scheme = t.boolean("scheme");
-        let is_parent = t.boolean("is_parent");
-        let can_emit = t.boolean("can_emit");
-        t.constrain(&(&is_parent * &can_emit));
-
+        // Allocate the 133 committed columns in the exact layout compiled by Clean (`RecursionTables.claimBlockBody`).
+        let active = t.committed("active");
+        let is_first = t.committed("is_first");
+        let is_last = t.committed("is_last");
+        let cont_in = t.committed("cont_in");
+        let cont_out = t.committed("cont_out");
+        let pull_part0_self = t.committed("pull_part0_self");
+        let scheme = t.committed("scheme");
+        let is_parent = t.committed("is_parent");
+        let can_emit = t.committed("can_emit");
         let stream_id = t.committed("stream_id");
         let step_id = t.committed("step_id");
         let prev_req = t.committed("prev_req");
-
-        // Phase `p in 0..8` from 3 booleans `(b0, b1, b2)` gated by `active`, yielding exact 1-hot `ph[0..8]`.
-        let b0 = t.boolean("b0");
-        let b1 = t.boolean("b1");
-        let b2 = t.boolean("b2");
-        t.constrain(&(&not(&active) * &b0));
-        t.constrain(&(&not(&active) * &b1));
-        t.constrain(&(&not(&active) * &b2));
-        let b01 = t.boolean("b01");
-        let b02 = t.boolean("b02");
-        let b12 = t.boolean("b12");
-        let b012 = t.boolean("b012");
-        t.assert_eq(&b01, &(&b0 * &b1));
-        t.assert_eq(&b02, &(&b0 * &b2));
-        t.assert_eq(&b12, &(&b1 * &b2));
-        t.assert_eq(&b012, &(&b01 * &b2));
-
-        // Inclusion-exclusion linear expressions for 1-hot `ph[p]` when `active == 1` (and 0 when `active == 0`).
-        let ph: [Expr; 8] = [
-            // 000: active * (1+b0)(1+b1)(1+b2) = active + b0 + b1 + b2 + b01 + b02 + b12 + b012 (since b_i <= active).
-            &(&(&(&(&(&(&active + &b0) + &b1) + &b2) + &b01) + &b02) + &b12) + &b012,
-            // 001: b0 * (1+b1)(1+b2) = b0 + b01 + b02 + b012
-            &(&(&b0 + &b01) + &b02) + &b012,
-            // 010: b1 * (1+b0)(1+b2) = b1 + b01 + b12 + b012
-            &(&(&b1 + &b01) + &b12) + &b012,
-            // 011: b01 * (1+b2) = b01 + b012
-            &b01 + &b012,
-            // 100: b2 * (1+b0)(1+b1) = b2 + b02 + b12 + b012
-            &(&(&b2 + &b02) + &b12) + &b012,
-            // 101: b02 * (1+b1) = b02 + b012
-            &b02 + &b012,
-            // 110: b12 * (1+b0) = b12 + b012
-            &b12 + &b012,
-            // 111: b012
-            b012.clone(),
-        ];
-
-        // First block of a stream must start at step_id = 1 and phase 0 (`b0 = b1 = b2 = 0`).
-        t.constrain(&(&is_first * &(step_id.clone() + K(1))));
-        t.constrain(&(&is_first * &b0));
-        t.constrain(&(&is_first * &b1));
-        t.constrain(&(&is_first * &b2));
-
-        // Last-block claim count selector: 0, 1, or 2 complete claims in the final block.
-        let end0 = t.boolean("end0");
-        let end1 = t.boolean("end1");
-        let end2 = t.boolean("end2");
-        t.assert_eq(&(&(&end0 + &end1) + &end2), &is_last);
-        t.constrain(&(&end0 * &end1));
-        t.constrain(&(&end0 * &end2));
-        t.constrain(&(&end1 * &end2));
-        // An empty final block (0 claims) must have phase 0.
-        t.constrain(&(&end0 * &b0));
-        t.constrain(&(&end0 * &b1));
-        t.constrain(&(&end0 * &b2));
-
-        // Padding position indicators: `start_pad[l] == 1` iff `is_last == 1 && l == data_lanes`.
+        let b0 = t.committed("b0");
+        let b1 = t.committed("b1");
+        let b2 = t.committed("b2");
+        let b01 = t.committed("b01");
+        let b02 = t.committed("b02");
+        let b12 = t.committed("b12");
+        let b012 = t.committed("b012");
+        let end0 = t.committed("end0");
+        let end1 = t.committed("end1");
+        let end2 = t.committed("end2");
         let mut start_pad = Vec::with_capacity(RATE_LANES);
         start_pad.push(end0.clone());
-        for l in 1..=8 {
-            let sp = t.boolean(format!("start_pad {l}"));
-            t.assert_eq(&sp, &(&end1 * &ph[8 - l]));
-            start_pad.push(sp);
+        for l in 1..RATE_LANES {
+            start_pad.push(t.committed(format!("start_pad {l}")));
         }
-        for l in 9..RATE_LANES {
-            let sp = t.boolean(format!("start_pad {l}"));
-            t.assert_eq(&sp, &(&end2 * &ph[16 - l]));
-            start_pad.push(sp);
-        }
-
-        // `ge_pad[l] == sum_{k <= l} start_pad[k] == 1` iff `is_last == 1 && l >= data_lanes`.
-        let mut ge_pad = Vec::with_capacity(RATE_LANES);
-        let mut running = Expr::zero();
-        for sp in &start_pad {
-            running += sp.clone();
-            ge_pad.push(running.clone());
-        }
-
         let in_lanes: [Expr; RATE_LANES] = t.committed_array("in");
         let state: [Expr; STATE_LANES] = t.committed_array("state");
         let out: [Expr; 16] = t.committed_array("out");
-
-        // Inactive rows hold zero message lanes so Keccak runs on `[0; 25]`.
-        for lane in &in_lanes {
-            t.constrain(&(&not(&active) * lane));
-        }
-        // Keccak-256 domain padding on `is_last == 1` (all degree 2).
-        for l in 0..16 {
-            t.constrain(&(&(&ge_pad[l] * &in_lanes[l]) + &(start_pad[l].clone() * K(PAD_FIRST))));
-        }
-        t.constrain(
-            &(&(&(&ge_pad[16] * &in_lanes[16]) + &(start_pad[16].clone() * K(PAD_FIRST)))
-                + &(is_last.clone() * K(PAD_LAST))),
-        );
-
-        // Carried Keccak state vanishes when `cont_in == 0`.
-        for lane in &state {
-            t.constrain(&(&not(&cont_in) * lane));
-        }
-        let keccak_in: [Expr; STATE_LANES] = std::array::from_fn(|l| {
-            if l < RATE_LANES {
-                &state[l] + &in_lanes[l]
-            } else {
-                state[l].clone()
-            }
-        });
-        keccak_inputs(&mut t, keccak, "claim block: in", &req, &keccak_in, None);
-        keccak_output_part(
-            &mut t,
-            keccak,
-            "claim block: out 0",
-            &req,
-            0,
-            &out[..2],
-            Some(&pull_part0_self),
-        );
-        keccak_output_part(&mut t, keccak, "claim block: out 1", &req, 1, &out[2..], Some(&is_last));
-        keccak_output_part(
-            &mut t,
-            keccak,
-            "claim block: prev 0",
-            &prev_req,
-            0,
-            &state[..2],
-            Some(&cont_in),
-        );
-        keccak_output_part(
-            &mut t,
-            keccak,
-            "claim block: prev 1",
-            &prev_req,
-            1,
-            &state[2..16],
-            Some(&cont_in),
-        );
-        keccak_output_part(
-            &mut t,
-            keccak,
-            "claim block: prev 2",
-            &prev_req,
-            2,
-            &state[16..],
-            Some(&cont_in),
-        );
-
-        // Carry buffer `rem[0..7]` and `rem_next[0..7]`.
         let rem: [Expr; REM_LANES] = t.committed_array("rem");
         let rem_next: [Expr; REM_LANES] = t.committed_array("rem_next");
-        for r in &rem {
-            t.constrain(&(&not(&cont_in) * r));
-        }
-        for (k, rn) in rem_next.iter().enumerate() {
-            let mut sum = Expr::zero();
-            for p in k..7 {
-                sum += &ph[p] * &in_lanes[16 - p + k];
-            }
-            t.assert_eq(rn, &sum);
-        }
-
-        // Extracted 8-lane claims A, B, C.
         let claim_a: [Expr; CLAIM_LANES] = t.committed_array("claim_a");
         let claim_b: [Expr; CLAIM_LANES] = t.committed_array("claim_b");
-        for (k, ca) in claim_a.iter().enumerate() {
-            let mut sum = Expr::zero();
-            for p in 0..8 {
-                let src = if k < p { &rem[k] } else { &in_lanes[k - p] };
-                sum += &ph[p] * src;
-            }
-            t.assert_eq(ca, &sum);
-        }
-        for (k, cb) in claim_b.iter().enumerate() {
-            let mut sum = Expr::zero();
-            for p in 0..8 {
-                sum += &ph[p] * &in_lanes[8 - p + k];
-            }
-            t.assert_eq(cb, &sum);
-        }
-        let claim_c: [Expr; CLAIM_LANES] = std::array::from_fn(|k| in_lanes[9 + k].clone());
+        let has_c = t.committed("has_c");
+        let pull_a = t.committed("pull_a");
+        let pull_b = t.committed("pull_b");
+        let pull_c = t.committed("pull_c");
+        let emit_a = t.committed("emit_a");
+        let emit_b = t.committed("emit_b");
+        let emit_c = t.committed("emit_c");
 
-        // Claim presence indicators and pool gates.
-        let has_a = &(&cont_out + &end1) + &end2;
-        let has_b = &cont_out + &end2;
-        let has_c = t.boolean("has_c");
-        t.assert_eq(&has_c, &(&cont_out * &ph[7]));
-
-        let pull_a = t.boolean("pull_a");
-        let pull_b = t.boolean("pull_b");
-        let pull_c = t.boolean("pull_c");
-        t.assert_eq(&pull_a, &(&is_parent * &has_a));
-        t.assert_eq(&pull_b, &(&is_parent * &has_b));
-        t.assert_eq(&pull_c, &(&is_parent * &has_c));
-
-        let emit_a = t.boolean("emit_a");
-        let emit_b = t.boolean("emit_b");
-        let emit_c = t.boolean("emit_c");
-        for (emit, has) in [(&emit_a, &has_a), (&emit_b, &has_b), (&emit_c, &has_c)] {
-            t.constrain(&(emit * &not(&can_emit)));
-            t.constrain(&(emit * &not(has)));
-        }
-
-        // Pool flushes: child streams push (gated by `emit`), parent streams pull (gated by `pull`).
-        for (idx, (claim, pull_g, emit_g)) in [
-            (&claim_a, &pull_a, &emit_a),
-            (&claim_b, &pull_b, &emit_b),
-            (&claim_c, &pull_c, &emit_c),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let mut coords = Vec::with_capacity(2 + CLAIM_LANES);
-            coords.push(Expr::constant(channels.pool));
-            coords.push(scheme.clone());
-            coords.extend(claim.iter().cloned());
-            t.flush(
-                Direction::Pull,
-                format!("claim pool: pull {idx}"),
-                coords.clone(),
-                Some(pull_g),
-            );
-            t.flush(Direction::Push, format!("claim pool: push {idx}"), coords, Some(emit_g));
-        }
-
-        // Stream start, carry chain, and final digest flushes.
-        let ph_code = (0..8).fold(Expr::zero(), |acc, p| acc + ph[p].clone() * gpow(p as u64));
-        let ph_next_code = (0..8).fold(Expr::zero(), |acc, p| acc + ph[p].clone() * gpow(((p + 1) % 8) as u64));
-
-        t.flush(
-            Direction::Pull,
-            "claim stream: start".into(),
-            vec![
-                Expr::constant(channels.start),
-                stream_id.clone(),
-                scheme.clone(),
-                is_parent.clone(),
-                can_emit.clone(),
-            ],
-            Some(&is_first),
-        );
-
-        let mut carry_in = vec![
-            Expr::constant(channels.carry),
-            stream_id.clone(),
-            step_id.clone(),
-            scheme.clone(),
-            is_parent.clone(),
-            can_emit.clone(),
-            prev_req.clone(),
-            ph_code,
-        ];
-        carry_in.extend(rem.iter().cloned());
-        t.flush(
-            Direction::Pull,
-            "claim stream: carry in".into(),
-            carry_in,
-            Some(&cont_in),
-        );
-
-        let mut carry_out = vec![
-            Expr::constant(channels.carry),
-            stream_id.clone(),
-            step_id.clone() * G,
-            scheme.clone(),
-            is_parent.clone(),
-            can_emit.clone(),
-            req,
-            ph_next_code,
-        ];
-        carry_out.extend(rem_next.iter().cloned());
-        t.flush(
-            Direction::Push,
-            "claim stream: carry out".into(),
-            carry_out,
-            Some(&cont_out),
-        );
-
-        t.flush(
-            Direction::Push,
-            "claim stream: done".into(),
-            vec![
-                Expr::constant(channels.done),
-                stream_id.clone(),
-                out[0].clone(),
-                out[1].clone(),
-                out[2].clone(),
-                out[3].clone(),
-            ],
-            Some(&is_last),
-        );
+        let bp = recursion_blueprints()
+            .get("claim block")
+            .expect("missing Clean blueprint for claim block");
+        bp.apply_to_builder(&mut t, |tag| match tag {
+            ChannelTag::KeccakIn0 => keccak.inputs[0],
+            ChannelTag::KeccakIn1 => keccak.inputs[1],
+            ChannelTag::KeccakOut0 => keccak.outputs[0],
+            ChannelTag::KeccakOut1 => keccak.outputs[1],
+            ChannelTag::KeccakOut2 => keccak.outputs[2],
+            ChannelTag::ClaimStart => channels.start,
+            ChannelTag::ClaimCarry => channels.carry,
+            ChannelTag::ClaimDone => channels.done,
+            ChannelTag::ClaimPool => channels.pool,
+            other => panic!("unexpected channel tag {other:?} in claim block"),
+        });
 
         let table = t.build();
         let cb = Self {

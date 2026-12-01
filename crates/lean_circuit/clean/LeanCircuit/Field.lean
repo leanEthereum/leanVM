@@ -71,6 +71,22 @@ def gpowWord (e : UInt64) : UInt64 := Id.run do
     exp := exp >>> 1
   return result
 
+/-- `a^e` in `K` on `UInt64`. -/
+def powKWord (a e : UInt64) : UInt64 := Id.run do
+  let mut result : UInt64 := 1
+  let mut base := a
+  let mut exp := e
+  while exp > 0 do
+    if exp &&& 1 == 1 then
+      result := mulKWord result base
+    base := mulKWord base base
+    exp := exp >>> 1
+  return result
+
+/-- Multiplicative inverse `a^(2^64 - 2)` in `K` (`0` maps to `0`). -/
+def invKWord (a : UInt64) : UInt64 :=
+  powKWord a 0xFFFFFFFFFFFFFFFE
+
 /-- `g^e` as a `K` element. -/
 def gpow (e : UInt64) : K := K.ofUInt64 (gpowWord e)
 
@@ -94,5 +110,6 @@ instance instFiniteFieldK : FiniteField K where
 #guard gpowWord 0 == 1
 #guard gpowWord 1 == 2
 #guard gpowWord 64 == 0x1B
+#guard mulKWord 0x123456789abcdef1 (invKWord 0x123456789abcdef1) == 1
 
 end LeanCircuit

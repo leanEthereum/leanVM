@@ -784,19 +784,10 @@ impl FixedDaCircuit {
             Part::List(head_requests + 1),
         ];
         let statement = Statement::build(&mut tables, &shared, &mut requests, parts);
-        let calls = LEAVES as u64 * 2 * CELL_ROWS as u64 + (LEAVES as u64 - 1) + 2 + 1;
-        let keccak = tables.len();
-        tables.push(keccak_component(k, calls));
+        // The fixed-key LeanDA circuit comes directly from Lean 4 Clean (`fixed_da.lcir`).
+        let circuit = crate::clean::fixed_da_circuit().clone();
         Self {
-            circuit: Circuit {
-                name: "leanDA fixed".into(),
-                tables,
-                keccak: verifier::circuit::KeccakSpec {
-                    table: keccak,
-                    channels: shared.keccak,
-                },
-                public_channel: shared.public,
-            },
+            circuit,
             cells,
             cell_columns,
             weights_table,

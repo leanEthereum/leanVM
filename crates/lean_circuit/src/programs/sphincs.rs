@@ -685,10 +685,13 @@ impl SphincsCircuit {
         ];
         let statement = Statement::build(&mut tables, &shared, &mut requests, parts);
         let calls = CALLS_PER_SIGNATURE as u64 * n64 + claims.blocks + 1;
-        let keccak = tables.len();
-        tables.push(keccak_component(k, calls));
-        Self {
-            circuit: Circuit {
+        let circuit = if n == 4 {
+            // Production 4-signature leaf circuit comes directly from Lean 4 Clean (`sphincs_4.lcir`).
+            crate::clean::sphincs_4_circuit().clone()
+        } else {
+            let keccak = tables.len();
+            tables.push(keccak_component(k, calls));
+            Circuit {
                 name: format!("leanSPHINCS aggregation, {n} signatures"),
                 tables,
                 keccak: verifier::circuit::KeccakSpec {
@@ -696,7 +699,10 @@ impl SphincsCircuit {
                     channels: shared.keccak,
                 },
                 public_channel: shared.public,
-            },
+            }
+        };
+        Self {
+            circuit,
             signatures: n,
             slots: [
                 sig_slot,
