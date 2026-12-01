@@ -13,7 +13,7 @@
   * `Canon.region_in_hole`, `Canon.freed_suits`: a freed block's hole suits a request of its size
   * `Canon.alloc_ok`: an allocation cannot fail while the top plus the request plus `minSize` fits the heap
   * `copyLoop_hi`: the copy loop (allocate a copy, free the old block, repeated) never takes the top more than one
-    copy above its entry top, from any canonical state
+    copy above its entry top, from any canonical state, the input block of any size that suits the copy's
 -/
 
 import Rv64mc.Heap.Canon
@@ -295,6 +295,10 @@ theorem Canon.copy_pass {l l₁ l₂ : HoleList} {x : Hole} {E : List Hole} {S a
   · simp only [Hole.stop] at *; omega
   · simp only [Hole.stop] at *; omega
 
+/-- A hole that suits a block that suits `s` suits `s`. -/
+theorem suits_trans {a b c : Nat} (h₁ : suits a b) (h₂ : suits b c) : suits a c := by
+  unfold suits minSize at *; omega
+
 /-- The copy loop's later passes keep the top at most `U`. -/
 theorem copyLoop_inv {S align : Nat} (hal : align ∣ 8) (hS : alignSize S = S) (U : Nat) :
     ∀ (k : Nat) (l : HoleList) (x : Hole) (E : List Hole) (l' : HoleList) (x' : Hole) (m : Nat),
@@ -315,9 +319,10 @@ theorem copyLoop_inv {S align : Nat} (hal : align ∣ 8) (hS : alignSize S = S) 
 
 /-- **The copy loop** (`counting_sort`'s copies without its `starts` buffer: allocate a copy, free the old one,
 repeated): from any canonical state whose top is at most `τ`, the top never exceeds `τ + S`, and the final copy ends
-there too. The copies alternate between two slots; no hole below the entry top need be known. -/
+there too. The input block may be larger (the first pass's is a `Vec`'s capacity buffer), so long as its size
+suits `S`. The copies alternate between two slots; no hole below the entry top need be known. -/
 theorem copyLoop_hi {S align : Nat} (hal : align ∣ 8) (hS : alignSize S = S) {k : Nat} {l l' : HoleList}
-    {x x' : Hole} {E : List Hole} {m τ : Nat} (hc : Canon l (x :: E)) (hx : x.size = S) (hτ : l.hi ≤ τ)
+    {x x' : Hole} {E : List Hole} {m τ : Nat} (hc : Canon l (x :: E)) (hx : suits x.size S) (hτ : l.hi ≤ τ)
     (h : copyLoop S align k l x = some (l', x', m)) : m ≤ τ + S ∧ x'.stop ≤ τ + S ∧ Canon l' (x' :: E) := by
   have hxs := hc.stop_le_hi (List.mem_cons_self ..)
   cases k with
@@ -346,7 +351,8 @@ theorem copyLoop_hi {S align : Nat} (hal : align ∣ 8) (hS : alignSize S = S) {
     have h₂ := hc₁.dealloc_hi hxm hd
     have hU : l₁.hi ≤ τ + S := by omega
     obtain ⟨hm, hx', hc'⟩ := copyLoop_inv hal hS (τ + S) k l₂ ⟨p, S⟩ E l'' x'' m' hc₂ rfl (by omega)
-      (by simp only [Hole.stop]; omega) ⟨g', hg'm, by rw [← hx]; exact hg's, by simp only [Hole.stop] at *; omega⟩ hr
+      (by simp only [Hole.stop]; omega)
+      ⟨g', hg'm, suits_trans hg's hx, by simp only [Hole.stop, suits, minSize] at *; omega⟩ hr
     exact ⟨max_le hU hm, hx', hc'⟩
 
 /-! ## Axioms -/
