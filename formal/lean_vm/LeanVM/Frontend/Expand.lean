@@ -218,14 +218,21 @@ structure St where
   rebound : List String := []
   deriving Inhabited
 
+/-- An expansion error: its message, and the source line of the statement being lowered (`0` for none), which
+`Frontend.expand` reads in its file. -/
+structure Error where
+  line : Nat := 0
+  msg : String
+
 /-- The lowering monad. -/
-abbrev M := StateT St (Except String)
+abbrev M := StateT St (Except Error)
 
 /-! ## State -/
 
-/-- A compile error, naming the function. -/
+/-- A compile error at the statement being lowered, naming the function. -/
 def fail {α : Type} (msg : String) : M α := do
-  throw s!"in {(← get).ctx.fnName}: {msg}"
+  let st ← get
+  throw { line := (st.lines.back?.map (·.2)).getD 0, msg := s!"in {st.ctx.fnName}: {msg}" }
 
 /-- The context. -/
 def ctx : M Ctx := return (← get).ctx
@@ -2099,8 +2106,8 @@ def lowerFunc (f : Func) : M Unit := do
 for each capture its body turned out to bind in its own scope, from the same queue, so nothing of
 an abandoned pass remains; the state the last pass ends in. Its cell is still passed along, never
 read. -/
-def lowerFnOwn (p : Source.Program) (f : Func) (queue : Array Func) : Nat → List String → Except String St
-  | 0, _ => throw s!"in {f.name}: internal: the loop's captures do not settle"
+def lowerFnOwn (p : Source.Program) (f : Func) (queue : Array Func) : Nat → List String → Except Error St
+  | 0, _ => throw { msg := s!"in {f.name}: internal: the loop's captures do not settle" }
   | passes + 1, own => do
       let ((), st) ← (lowerFunc f).run (initState p f queue own)
       let new := st.rebound.filter fun x => !own.contains x
@@ -2136,9 +2143,9 @@ structure Pending where
 /-- The function `f` expanded, and the queue after it: `queue` is every function queued before (it
 decides which specializations are new). -/
 def expandFn (p : Source.Program) (f : Func) (queue : Array Func := #[]) :
-    Except String (Pending × Array Func) := do
+    Except Error (Pending × Array Func) := do
   if let some q := f.params.find? (fun q => p.constArrays.any (·.1 == q.name)) then
-    throw s!"`{f.name}`: parameter `{q.name}` collides with a top-level constant array"
+    throw { msg := s!"`{f.name}`: parameter `{q.name}` collides with a top-level constant array" }
   let st ← lowerFnOwn p f queue (f.params.length + 1) []
   let params := (paramBindings f).1.reverse.flatMap fun (n, b) => match b.val with
     | .scalar v => [(n, v)]
@@ -2149,8 +2156,8 @@ def expandFn (p : Source.Program) (f : Func) (queue : Array Func := #[]) :
 
 /-- The compiler's queue (`compile`), at most `fuel` functions. -/
 def expandQueue (p : Source.Program) : Nat → Nat → Array Func → Array Pending →
-    Except String (Array Pending)
-  | 0, _, _, _ => throw "too many functions"
+    Except Error (Array Pending)
+  | 0, _, _, _ => throw { msg := "too many functions" }
   | budget + 1, i, queue, out =>
       match queue[i]? with
       | none => return out
@@ -2161,14 +2168,14 @@ def expandQueue (p : Source.Program) : Nat → Nat → Array Func → Array Pend
             expandQueue p budget (i + 1) queue (out.push e)
 
 /-- The index of the function of name `f` among `ns` (`FnId`: one past its position). -/
-def idOf (ns : List String) (f : String) : Except String FnId :=
+def idOf (ns : List String) (f : String) : Except Error FnId :=
   match ns.idxOf? f with
   | some i => return i + 1
-  | none => throw s!"no function `{f}`"
+  | none => throw { msg := s!"no function `{f}`" }
 
 mutual
 /-- A statement with its callees by index (`idOf`). -/
-def NStmt.resolve (ns : List String) : NStmt → Except String Core.Stmt
+def NStmt.resolve (ns : List String) : NStmt → Except Error Core.Stmt
   | .atom a => return .atom a
   | .ite c z n => return .ite c (← NStmt.resolveL ns z) (← NStmt.resolveL ns n)
   | .match_ x arms => return .match_ x (← NStmt.resolveA ns arms)
@@ -2178,12 +2185,12 @@ def NStmt.resolve (ns : List String) : NStmt → Except String Core.Stmt
   | .ret vs => return .ret vs
 
 /-- A block with its callees by index. -/
-def NStmt.resolveL (ns : List String) : List NStmt → Except String (List Core.Stmt)
+def NStmt.resolveL (ns : List String) : List NStmt → Except Error (List Core.Stmt)
   | [] => return []
   | s :: ss => return (← NStmt.resolve ns s) :: (← NStmt.resolveL ns ss)
 
 /-- Arms with their callees by index. -/
-def NStmt.resolveA (ns : List String) : List (List NStmt) → Except String (List (List Core.Stmt))
+def NStmt.resolveA (ns : List String) : List (List NStmt) → Except Error (List (List Core.Stmt))
   | [] => return []
   | a :: as => return (← NStmt.resolveL ns a) :: (← NStmt.resolveA ns as)
 end
@@ -2227,7 +2234,7 @@ structure Expanded where
 /-- The function `e`, the `i`th (from `0`) of the program whose functions are named `ns`, with its calls by index
 (`FnId`: `i + 1`), every value its core function never names marked unnamed, its constants pooled and its copies
 joined in its trace, and, if it is a loop helper (`Core.Fn.loop`), its entry of `loop_bounds`. -/
-def finish (ns : List String) (e : Pending) (i : Nat) : Except String Expanded := do
+def finish (ns : List String) (e : Pending) (i : Nat) : Except Error Expanded := do
   let fn : Core.Fn := ⟨i + 1, e.fn.params, ← NStmt.resolveL ns e.fn.body⟩
   let (named, namedLines) := Compiler.markUnnamedLines fn e.trace e.lines
   let (pooled, pooledLines) := Compiler.markPooledLines fn named namedLines
@@ -2237,10 +2244,10 @@ def finish (ns : List String) (e : Pending) (i : Nat) : Except String Expanded :
 
 /-- Every function the compiler lowers, in its order, `main` first as function `1`, its calls by index (`resolve`
 in the Rust's queue order); with `snippet`, only what `main` reaches, in the order of a walk from it (`reached`). -/
-def expandAll (p : Source.Program) (snippet : Bool := false) : Except String (List Expanded) := do
-  let some main := p.funcs.find? (·.name == "main") | throw "program needs a `main`"
-  if main.hasConstParams then throw "main cannot take Const parameters"
-  if main.inline then throw "main cannot be `@inline`"
+def expandAll (p : Source.Program) (snippet : Bool := false) : Except Error (List Expanded) := do
+  let some main := p.funcs.find? (·.name == "main") | throw { msg := "program needs a `main`" }
+  if main.hasConstParams then throw { msg := "main cannot take Const parameters" }
+  if main.inline then throw { msg := "main cannot be `@inline`" }
   let queue := #[main] ++ (p.funcs.filter (·.name != "main")).toArray
   let fns ← expandQueue p 1000000 0 queue #[]
   let fns := if snippet then reached fns else fns.toList
@@ -2250,6 +2257,9 @@ def expandAll (p : Source.Program) (snippet : Bool := false) : Except String (Li
 /-- A function expanded with its trace, and the source line of each statement it begins, as
 `(n, line)` with `n` the events of the trace before it (`Compiler.Lines.compileLines`' input). -/
 abbrev Elab := Compiler.TracedFn × Array (Nat × Compiler.SrcLine)
+
+/-- A function expanded, as the line pass reads it. -/
+def Expanded.elab (e : Expanded) : Elab := (e.fn, e.lines)
 
 end
 end LeanVM.Frontend.Expand

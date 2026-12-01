@@ -425,7 +425,7 @@ partial def callees : List Stmt → List FnId
       | .atom _ | .ret _ => []
     here ++ callees ss
 
-def isLoop (name : String) : Bool := name.startsWith "__loop"
+ (name : String) : Bool := name.startsWith "__loop"
 
 /-- Each function's stable name: its own, a loop's from its first caller (`{caller}_loop{k}`). -/
 partial def stableNames (names : Array String) (P : LeanVM.Core.Program) : Array String := Id.run do
@@ -623,8 +623,9 @@ end GuestCore
 open GuestCore in
 def main (args : List String) : IO UInt32 := do
   let placeholders ← LeanVM.Frontend.guestPlaceholders
-  let parsed ← LeanVM.Frontend.load (LeanVM.Frontend.guestInput placeholders)
-  let expanded ← LeanVM.Frontend.orThrow LeanVM.Frontend.guestFile (LeanVM.Frontend.Expand.expandAll parsed.program)
+  let input := LeanVM.Frontend.guestInput placeholders
+  let parsed ← LeanVM.Frontend.load input
+  let expanded ← IO.ofExcept (LeanVM.Frontend.expand input parsed)
   let P : LeanVM.Core.Program := expanded.map (·.fn.core)
   let names : Array String := (expanded.map (·.fn.name)).toArray
   -- the function of a name

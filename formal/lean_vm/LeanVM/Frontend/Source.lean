@@ -141,6 +141,24 @@ def Stmt.line : Stmt → Nat
 def Stmt.kind : Stmt → StmtKind
   | .mk _ k => k
 
+mutual
+/-- `s` with its line and those of the blocks in it `k` further. -/
+def Stmt.shift (k : Nat) : Stmt → Stmt
+  | .mk l s => .mk (l + k) (StmtKind.shift k s)
+
+/-- `Stmt.shift` of a statement's blocks. -/
+def StmtKind.shift (k : Nat) : StmtKind → StmtKind
+  | .ite eq lhs rhs thn els fc => .ite eq lhs rhs (Stmt.shiftList k thn) (Stmt.shiftList k els) fc
+  | .for_ v lo hi body => .for_ v lo hi (Stmt.shiftList k body)
+  | .unroll v lo hi body => .unroll v lo hi (Stmt.shiftList k body)
+  | s => s
+
+/-- `Stmt.shift` over a block. -/
+def Stmt.shiftList (k : Nat) : List Stmt → List Stmt
+  | [] => []
+  | s :: ss => Stmt.shift k s :: Stmt.shiftList k ss
+end
+
 /-- The compile-time shape of a runtime value (`Shape`). -/
 inductive Shape where
   | scalar

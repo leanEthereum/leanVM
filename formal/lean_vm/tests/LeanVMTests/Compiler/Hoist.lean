@@ -62,8 +62,8 @@ def poppingMain (s : String) : Func where
   inline := false
 
 /-- `main` popping one entry of the stream `s`, expanded. -/
-def popping (s : String) : Except String (List LeanVM.Frontend.Expand.Elab) :=
-  (LeanVM.Frontend.Expand.expandAll ⟨[poppingMain s], []⟩).map (·.map fun e => (e.fn, #[]))
+def popping (s : String) : Except LeanVM.Frontend.Expand.Error (List LeanVM.Frontend.Expand.Elab) :=
+  (LeanVM.Frontend.Expand.expandAll ⟨[poppingMain s], []⟩).map (·.map (·.elab))
 
 #guard (popping "ab").toOption.map errorOf == some "" &&
   ((popping "a b").toOption.map fun fns => has (errorOf fns) "no whitespace") == some true &&
