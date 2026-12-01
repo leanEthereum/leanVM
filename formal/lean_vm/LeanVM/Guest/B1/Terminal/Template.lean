@@ -12,7 +12,7 @@ public import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `check_opening_terminal`, as a template
@@ -37,7 +37,7 @@ out-of-domain claim's chain seeded with the next power.
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 
 @[expose] public section
 

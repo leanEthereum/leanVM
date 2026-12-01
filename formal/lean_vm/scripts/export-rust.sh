@@ -29,16 +29,16 @@
 # The proof is the honest proof of the Rust `prove`, a `verifier::Proof`, its Merkle paths
 # unpruned. The guests (`fixed`) are the program of
 # crates/stable_prover/lean_vm_core/tests/verifiers/fixture.rs at 4, 300 and 1000 loop steps,
-# the test program fibonacci, and eight more programs of crates/zkdsl/tests/programs, three at each of the
-# four rates, as the Lean back end compiled them (`crates/zkdsl/tests/compiled/`). Every proof is verified by the Rust
+# crates/zkdsl_compiler/tests/programs/fibonacci.py, and eight more programs of that suite, three
+# at each of the four rates, read from the source tree. Every proof is verified by the Rust
 # `cpu::verify` before it is written, and `Proof::from_bytes` must give it back from `proof.wire`.
 # In `fixtures` mode `scripts/rust-verifier-cli` must also accept it from the written files before
 # the script returns; the fixtures are consumed by scripts/fuzz-verifier.py, which runs the Lean
 # and the Rust verifier on them and on mutations of them. In `traces` mode a program the Rust
 # interpreter or prover refuses is skipped.
 #
-# With `--corpus`, the cases are instead every compiled test program with inputs
-# (`crates/zkdsl/tests/compiled/*.inputs`), and the chain at 16, 1000 and
+# With `--corpus`, the cases are instead every program of crates/zkdsl_compiler/tests/programs
+# that declares its public input (with its `# witness` annotations), and the chain at 16, 1000 and
 # 5000 loop steps, each at the four rates: the differential fuzzing corpus (not committed).
 #
 # The prover and the verifiers are this repository's. Requires `cargo`.

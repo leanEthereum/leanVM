@@ -29,7 +29,7 @@ Written for the kernel: tries keyed by `ℕ` (`Check.getF`, `setF`), every state
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 open LeanVM.Guest.Exec (Trie PowTree natSeq)
 open LeanVM.Guest.Check (getF setF limbNat)
 

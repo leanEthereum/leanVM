@@ -12,6 +12,7 @@ public import LeanVM.Guest.Budget.ClosedDefs
 public import LeanVM.Guest.Budget.DeployedBudget
 public import LeanVM.Guest.Count.VsWordsOs
 public import LeanVM.Guest.B1.Main.VerifySubGoals
+public import LeanVM.Guest.B2C.RunsConsec
 public import LeanVM.Guest.B1.Whir.CRecHos
 public import LeanVM.Guest.B1.Place.ArmPops
 public import LeanVM.Guest.B1.Place.OsFinal
@@ -30,7 +31,7 @@ public import LeanVM.Guest.B1.Main.MainGoalsHClTBP
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest (DeployedLimits ChildrenOk)
 open LeanVM.Guest.B1 (CompleteAtDTBR Returns RunsConsec)
@@ -57,7 +58,7 @@ end LeanVM.Guest.B1.Main
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.End (bytecode bytecode_length)
 open LeanVM.Guest.B1.Main (VerifySubGoalsTBR ChildListGoalsTBR hKid hMonoX hMonoS xPlan sPlan MainPops pvH)
@@ -67,19 +68,19 @@ open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 
 /-- **Each child's claim lists' digests within `ccBM`, by trees of honest shape popping their slots' pushes**, at
 the deployed frame sizes. -/
-def ChildListPopsHyp (cert : FnId → V → ℕ) : Prop :=
+def ChildListPopsHyp : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w →
-    ChildListGoalsTBR Deployed.fs cert 0 iv s w
+    ChildListGoalsTBR B2C.fs B2C.cert 0 iv s w
       (fun rd c t => B1.Main.ccHonest (hKid s w c).ex (hMonoX s w c) t ∧
         t.pops coreProgram rd = Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
       (fun rd c t => B1.Main.ccHonest (hKid s w c).es (hMonoS s w c) t ∧
         t.pops coreProgram rd = Hints.childSlotPushes ((sPlan s w).childSlots.getD c []))
-      (fun c => B1.Digest.ccBM Deployed.fs Count.wSB (hMonoX s w c) (hKid s w c).ex)
-      (fun c => B1.Digest.ccBM Deployed.fs Count.wSB (hMonoS s w c) (hKid s w c).es)
+      (fun c => B1.Digest.ccBM B2C.fs Count.wSB (hMonoX s w c) (hKid s w c).ex)
+      (fun c => B1.Digest.ccBM B2C.fs Count.wSB (hMonoS s w c) (hKid s w c).es)
 
 /-- **`ChildListPopsHyp` holds** (`childListGoalsTBR_honest`). -/
-theorem childListPopsHyp (cert : FnId → V → ℕ) : ChildListPopsHyp cert := fun _ _ _ _ hl =>
-  B1.Main.childListGoalsTBR_honest cert hl Count.mainStatics.ls
+theorem childListPopsHyp : ChildListPopsHyp := fun _ _ _ _ hl =>
+  B1.Main.childListGoalsTBR_honest B2C.cert hl Count.mainStatics.ls
 
 end
 end LeanVM.Guest.Budget

@@ -19,9 +19,7 @@ calls are `cs σ` and its `HeapBuf`s `bs σ`. `RelAtInT.mono`, `RelAtInCT.mono`:
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Core.Memory
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Guest.Budget (NodeHonest)
 
 @[expose] public section
@@ -37,7 +35,7 @@ theorem RelAtInT.mono {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : 
 /-- **The tree a composition builds has its honest shape.** -/
 theorem relAtInT_nodeHonest {σ : Val} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId}
     {args rets : List E} {fn : Fn} {es : List Ev} {vs : List V} {Q : Val → Prop}
-    {cs : Val → List Call} {bs : Val → List ℕ} {Ts : List (Memory.Tree → Prop)}
+    {cs : Val → List Call} {bs : Val → List ℕ} {Ts : List (Tree → Prop)}
     (h : RelAtInT P fs cert rd R D fp n f args rets
       (fun t => ∃ ks, t = .node f σ (allocs σ es) ks ∧ KidsT (calls es) Ts ks))
     (hf : P.find? f = some fn) (hw : walk σ fn.body = .ret es vs) (hQ : Q σ)

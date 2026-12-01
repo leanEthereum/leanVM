@@ -52,7 +52,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 @[expose] public section
 
-open Protocol
+open Limits
 
 /-! ## The deployed limits and the coverage table -/
 

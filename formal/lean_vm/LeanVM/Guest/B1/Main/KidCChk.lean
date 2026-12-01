@@ -12,7 +12,7 @@ public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main_loop4»
-import LeanVM.Compiler.KernelLit
+import LeanVM.Guest.KernelLit
 
 /-!
 # A child's block, evaluated
@@ -26,7 +26,7 @@ child's DA digest's two hinted cells, a store, or a load through one of the chil
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

@@ -27,7 +27,7 @@ import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat)
 
 @[expose] public section

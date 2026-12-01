@@ -2,21 +2,21 @@
   LeanVM.Guest.CoreMode.Fn.check_opening_terminal.Data
 
   `check_opening_terminal`'s own routing data (`CoreMode/FnReg.lean`): its exponent and dimension
-  facts, which `verify_sub` hands it (`Res.TermFront`), its caller, and the exponent bound of `g_log_mem`, which `verify_sub` range checks (`CoreMode.carryExpB`).
+  facts, which `verify_sub` hands it (`Res.TermFront`), and its caller.
 -/
 
 module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Core.Renumber
-public import LeanVM.Guest.ValRef
+public import LeanVM.Guest.Renumber
+public import LeanVM.Guest.CoreMode.Fam.ParamRef
 public import LeanVM.Guest.B1.Tables.InterfaceP
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
+import LeanVM.Guest.Data.Source
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest LeanVM.Core LeanVM.Guest.B1
+open LeanVM.Guest LeanVM.Guest.B1
 
 @[expose] public section
 
@@ -36,7 +36,7 @@ end LeanVM.Guest.Res
 
 namespace LeanVM.Guest.CoreMode.Own.check_opening_terminal
 
-open LeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 
@@ -59,11 +59,6 @@ def dimFacts : List (FnId × ℕ × ℕ × List (ℕ × ℕ)) :=
 
 /-- **Its caller** (`Res.callersG`): `verify_sub`. -/
 def stCallers : List (FnId × FnId) := [(fn_idx% «check_opening_terminal», fn_idx% «verify_sub»)]
-
-/-- **Its carried exponent bound**: `g_log_mem = g^e`, `e < 31`, every call site passing a value its caller range checks so
-(`verify_sub`). -/
-def expCarry : List (FnId × ℕ × ℕ × ℕ) :=
-  [(fn_idx% «check_opening_terminal», param% check_opening_terminal "g_log_mem", 0, 31)]
 
 end
 

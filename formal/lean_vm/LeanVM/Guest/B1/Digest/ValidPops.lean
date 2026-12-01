@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.Digest.Steps
 public import LeanVM.Guest.Memory.PopsNil
 public import LeanVM.Guest.B1.Common.MutePops
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # Pops of valid trees
@@ -23,7 +23,7 @@ import LeanVM.Core.StmtsAppend
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

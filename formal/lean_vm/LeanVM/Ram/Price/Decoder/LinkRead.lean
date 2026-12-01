@@ -55,11 +55,9 @@ theorem fwR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K) {c : ℕ} (hc
   | some fp =>
     have h1 := cellPow_le_small (c := c) (by omega)
     have h2 := h.word (fp * addressOfIndex c)
-    have h3 : op .equal c 0 ≤ 30 := op_le_wide (by omega) (by omega) (by decide) (by decide) (by decide)
-    have h4 : op .lessThan c 32768 ≤ 30 := op_le_wide (by omega) (by omega) (by decide) (by decide) (by decide)
     simp only
     link_norm
-    split_ifs <;> link_omega
+    link_omega
 
 theorem length_wordsFromR {κ : ℕ} (d : Dict) (L : MemoryImage κ) :
     ∀ (a : K) (n : ℕ), (wordsFromR d L a n).length = n

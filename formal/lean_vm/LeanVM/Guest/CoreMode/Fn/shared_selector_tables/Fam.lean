@@ -14,7 +14,7 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 
@@ -30,7 +30,7 @@ end LeanVM.Guest.CoreMode
 
 namespace LeanVM.Guest.CoreMode.Own.shared_selector_tables
 
-open LeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 

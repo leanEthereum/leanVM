@@ -31,7 +31,7 @@ are `vtKidW`, the shared tables' within `Wss` on every run length `g^n`, `n < 64
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Protocol.Verifier (gen)
@@ -209,7 +209,7 @@ theorem verify_tables_completeAtTBWR {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest}
     refine ⟨fun s hs ↦ ?_, fp + fs fn_idx% «verify_tables», rfl, (Main.memL_append.mp hL).2, ?_, (hvals fp rd hlow hL).1⟩
     swap
     · have e := congrArg (fun l ↦ l[3]?) (hrun fp rd hlow hL).2.2.2.1
-      rw [show (vtPre.filterMap LeanVM.Core.Memory.Stmt.allocSz).map Prod.fst =
+      rw [show (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map Prod.fst =
         vtAllocVars.map V.n from vt_allocs] at e
       simp only [List.getElem?_map] at e
       rw [show vtAllocVars[3]? = some 37 from rfl,

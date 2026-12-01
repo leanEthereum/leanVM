@@ -12,7 +12,7 @@ public import LeanVM.Guest.CoreMode.Fn.verify_keccak.Fam
 
 namespace LeanVM.Guest.CoreMode.Own.verify_keccak
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
 open LeanVM.Protocol.Verifier (gen)
 
 public section

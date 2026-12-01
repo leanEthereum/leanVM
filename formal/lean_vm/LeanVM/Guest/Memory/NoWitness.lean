@@ -18,7 +18,7 @@ public import LeanVM.Guest.B1.Common.Find
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
 

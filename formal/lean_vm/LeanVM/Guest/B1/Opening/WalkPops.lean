@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Opening.QueriesComplete3
 public import LeanVM.Guest.B1.Sig.PopsKit
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `walk_path`'s pops
@@ -22,7 +22,7 @@ import LeanVM.Core.StmtsAppend
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 
 @[expose] public section
 

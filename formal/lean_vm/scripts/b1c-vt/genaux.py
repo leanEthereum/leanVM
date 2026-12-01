@@ -23,7 +23,7 @@ public import LeanVM.Guest.B1.Tables.VtC.Flat
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Core
+open LeanVM.Guest.Core
 
 @[expose] public section
 

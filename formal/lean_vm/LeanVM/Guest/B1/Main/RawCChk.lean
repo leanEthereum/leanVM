@@ -13,8 +13,8 @@ public import LeanVM.Guest.B1.Sig.Interface
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main_loop3»
-import LeanVM.Compiler.KernelLit
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.KernelLit
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `main_loop3`'s body
@@ -26,7 +26,7 @@ calls, places nothing (kernel evaluation). `pureOk`, `pureIn_of_ok`: a pure set 
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Digest
 
 @[expose] public section

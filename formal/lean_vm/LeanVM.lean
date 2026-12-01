@@ -6,13 +6,15 @@ public import LeanVM.Guest.Batch.Children
 public import LeanVM.Guest.Batch.Rpm
 public import LeanVM.Guest.Batch.Transcript
 public import LeanVM.Guest.EndRpm
+public import LeanVM.Guest.Budget.Closed
 public import LeanVM.Prover.EndChild
 public import LeanVM.Protocol.Verifier.Defers
 public import LeanVM.Prover.ExecuteSound
 public import LeanVM.Prover.ExecuteComplete
 public import LeanVM.Prover.ExecuteCompleteX
 public import LeanVM.Guest.HonestChildren
-public import LeanVM.Guest.ExecBackendGuest
+public import LeanVM.Guest.EndExecHonest
+public import LeanVM.Guest.EndExecFinal
 public import XmssSecurity.Rpm
 public import Sphincs.Security
 public import LeanDa.End

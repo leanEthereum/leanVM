@@ -28,7 +28,7 @@ found by index passes `chkH`. `coreProgram_hintsClosed`: the functions other tha
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest
+open LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
 

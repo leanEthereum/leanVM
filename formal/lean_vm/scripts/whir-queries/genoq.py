@@ -22,7 +22,7 @@ module
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -33,7 +33,7 @@ for k, part in enumerate(parts):
                    "The bodies of the `opening_queries` specializations in the core packs `P{j}`, `j %% 4 = %d`, and of\n  their loop helpers are the templates (definitional equalities the kernel checks, `kernel_rfl`)." % k,
                    'public import LeanVM.Guest.B1.Opening.QueriesT\npublic import LeanVM.Guest.Data.NameStrings\n'
                    + gen.pack_imports(x for d in part for x in (d['name'], d['loop'])).rstrip('\n')
-                   + '\nimport LeanVM.Compiler.KernelLit')]
+                   + '\nimport LeanVM.Guest.KernelLit')]
     for d in part:
         sh = shape(d)
         loop = gen.stable[d['loop']]

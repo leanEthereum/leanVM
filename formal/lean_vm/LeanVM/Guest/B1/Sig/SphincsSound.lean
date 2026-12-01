@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Sig.SphincsSoundHt
 public import LeanVM.Guest.B1.Sig.SphincsSoundKey
 public import LeanVM.Guest.B1.Sig.SphincsSoundAddrs
 public import LeanVM.Guest.B1.Sig.SphincsData
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -42,7 +42,7 @@ the middle layer's addresses, counter and encoding (`sBlockB`); the middle path 
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat)
 open HashSig HashSig.OverPermutation
 open Sphincs Sphincs.Verification

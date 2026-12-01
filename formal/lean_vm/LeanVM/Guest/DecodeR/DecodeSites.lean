@@ -3,7 +3,6 @@ module
 public import LeanVM.Guest.DecodeR.Main
 public import LeanVM.Guest.DecodeR.Whir
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Bytecode
 import LeanVM.Guest.Data.ValNames.«main»
 
 /-!
@@ -24,7 +23,7 @@ direct DA check, the batching's hints).
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
 open LeanVM.Ram LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.Located LeanVM.Node
 
@@ -158,7 +157,7 @@ end Witness
 the entries, then the readers, the dictionary an argument of each. -/
 noncomputable def decodeSites (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram)
     (L : MemoryImage κ) (S : ℕ) : Node.Decoding :=
-  let d := replayR prog L S (tablesR d κ prog) Registers.initial
+  let d := replayR dl₀ prog L genPows S (tablesR d κ prog) Registers.initial
   ⟨decIvR cellTabs d L, decStmtR cellTabs d L dl₀, decWitR cellTabs whirTabs d L dl₀⟩
 
 /-- **On a lane table of `2^8` to `2^63` powers, `decodeSites` is `decodeR`.** -/
@@ -170,7 +169,7 @@ theorem decodeSites_eq_decodeR {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d 
     have := Nat.pow_le_pow_right (show 0 < 2 by omega) (show max κ prog.logSize ≤ 63 by omega)
     omega
   obtain ⟨h0, hc0, -⟩ := tablesR_ok hl he hN
-  have hd := (tables_replayR prog L S Registers.initial h0 hc0).1
+  have hd := (tables_replayR dl₀ prog L genPows S Registers.initial h0 hc0).1
   unfold decodeSites decodeR
   dsimp only
   have h256 : 256 ≤ 2 ^ max κ prog.logSize :=

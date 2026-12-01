@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Digest.AtomIdx
 meta import LeanVM.Guest.B1.Digest.AtomsLit
-import LeanVM.Compiler.KernelLit
+import LeanVM.Guest.KernelLit
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«claim_list_chain_loop0»
 import LeanVM.Guest.Data.ValNames.«claim_list_last__L»
@@ -26,7 +26,7 @@ definitions: the kernel checks sit in their own modules.
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
 @[expose] public section
 

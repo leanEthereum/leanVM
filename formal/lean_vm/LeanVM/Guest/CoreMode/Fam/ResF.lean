@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.CoreMode.Fam.ResS
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
 public import LeanVM.Guest.B1.Placement.Common
+public import LeanVM.Guest.EndExecYPtr
 public import LeanVM.Guest.CoreMode.Fam.ResA
 public import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.B1.Tables.Basic
@@ -19,14 +20,16 @@ public import LeanVM.Guest.B1.Tables.Basic
 
 `topAtoms_on_path`, `topSels_sound`: a top-level atom or selector before any statement that may
 return is on every returning path. `powOf_sound`:
-`powOf w = some e` makes `w = g^e` (`CoreMode.powTree`, checked once). `rcBound_sound`: on a memory of at
+`powOf w = some e` makes `w = g^e` (`Data.powTree`, checked once). `rcBound_sound`: on a memory of at
 most `2^32` words, a range check against `g^(N - 1)` makes its value `g^e`, `e < N`
 (`B1.Tables.tb_rc_sound'`).
 -/
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Guest.B2C (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
+open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (Wit topAtoms topSels selOf powOf constOf rcBound)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
@@ -80,7 +83,7 @@ theorem topSels_sound {σ : Core.Val} : ∀ {ss : List Stmt} {es : List Ev} {vs 
 theorem powOf_sound {w : E} {e : ℕ} (h : powOf w = some e) : w = ofK (addressOfIndex e) := by
   unfold powOf at h
   split_ifs at h with h1
-  have hk := Exec.PowTree.find_ok (CoreMode.powTree_ok') h
+  have hk := Exec.PowTree.find_ok (Exec.PowTree.ok_of_okW Checked.powTree_ok) h
   rw [show K.ofBits (w.limb 0).toBitVec.toNat = w.limb 0 by
     simp [K.ofBits, BF64.ofBitVec, BitVec.ofNat_toNat]] at hk
   rw [eq_ofK_limb h1, hk]
@@ -125,6 +128,8 @@ theorem rcBound_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {σ : C
 
 section
 
+variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
+
 end
 
 /-! ## Products -/
@@ -137,17 +142,23 @@ end
 
 section
 
+variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
+
 end
 
 /-! ## A read guarded by the side section -/
 
 section
 
+variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
+
 end
 
 /-! ## A run inside the run up to a factor times a constant -/
 
 section
+
+variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
 
 end
 

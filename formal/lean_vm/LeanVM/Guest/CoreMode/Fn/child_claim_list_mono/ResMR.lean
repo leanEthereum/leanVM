@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.ResM
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # The gap walk's reads
@@ -27,8 +27,9 @@ their range check, so `o < L`, the exponent of the caller's `limit` (`mlOk_parts
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
-open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Guest.B2C (idxOf FrameHolds fsN fn_of_idx cellJ namedOf)
+open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.B1 (loadHolds_unique loadHolds_mul_gen_pow word_two_pow)
 open LeanVM.Guest.B1.Digest
 open LeanVM.Protocol.Verifier (gen)
@@ -144,7 +145,7 @@ theorem atoms_on_path' {σ : Core.Val} : ∀ (bs : List Atom) {ps : List Stmt} {
 
 section
 
-variable {r : Ref}
+variable {A : FnId → Bridge.FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
 
 /-- The parts of `mlOk` the reads use. -/
 theorem mlOk_parts {k : ℕ} (hk0 : k ≠ 0) {F : Fn} (h : mlOk k F = true) :

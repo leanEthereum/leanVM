@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
-public import LeanVM.Guest.ValRef
+public import LeanVM.Guest.CoreMode.Fam.ParamRef
 public import LeanVM.Guest.CoreMode.Gen.FnData
 public import LeanVM.Guest.B1.Terminal.InterfaceP
 public import LeanVM.Guest.B1.Selectors.ColumnSelector
@@ -24,8 +24,9 @@ data).
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Guest.B2C (cellJ fsN)
 
 @[expose] public section
 

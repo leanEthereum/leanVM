@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Tables.Vt.SelsAll
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Core.Value LeanVM.Protocol.Verifier LeanVM.Guest.B1.Tables
+open LeanVM.Parameters LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Guest.B1.Tables
 
 @[expose] public section
 

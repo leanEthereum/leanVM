@@ -136,7 +136,7 @@ def render():
     t = [header(m, 'Each function\'s own routing data, by kind.')]
     t += ['public import %s\n' % mod(f, 'Data') for f, got in fns.items() if 'Data' in got]
     t.append('public import LeanVM.Guest.CoreMode.FnReg\n\nnamespace LeanVM.Guest.CoreMode.FnReg\n\n'
-             'open LeanVM.Guest LeanVM.Core\n\n@[expose] public section\n\n')
+             'open LeanVM.Guest LeanVM.Guest.Core\n\n@[expose] public section\n\n')
     t += reg('Data')
     t.append('end\n\nend LeanVM.Guest.CoreMode.FnReg\n')
     files[os.path.join(OUT, 'FnData.lean')] = ''.join(t)
@@ -145,7 +145,7 @@ def render():
     t = [header(m, 'Each function\'s own residual families.')]
     t += ['public import %s\n' % mod(f, 'Fam') for f, got in fns.items() if 'Fam' in got]
     t.append('public import LeanVM.Guest.CoreMode.CoreRes\n\nnamespace LeanVM.Guest.CoreMode.FnReg\n\n'
-             'open LeanVM.Guest LeanVM.Core\n\n@[expose] public section\n\n')
+             'open LeanVM.Guest LeanVM.Guest.Core\n\n@[expose] public section\n\n')
     t += reg('Fam')
     t.append('end\n\nend LeanVM.Guest.CoreMode.FnReg\n')
     files[os.path.join(OUT, 'FnFams.lean')] = ''.join(t)
@@ -155,7 +155,7 @@ def render():
     t += ['public import %s\n' % mod(f, 'Sound') for f, got in fns.items() if 'Sound' in got]
     t.append('public import LeanVM.Guest.CoreMode.Gen.FnData\npublic import LeanVM.Guest.CoreMode.Gen.FnFams\n'
              'public import LeanVM.Guest.EndExecCoreFn\n\nnamespace LeanVM.Guest.CoreMode.FnReg\n\n'
-             'open LeanVM.Guest LeanVM.Core\n\npublic section\n\n')
+             'open LeanVM.Guest LeanVM.Guest.Core\n\npublic section\n\n')
     for k, (part, _, pred, what) in KINDS.items():
         if pred is None:
             continue

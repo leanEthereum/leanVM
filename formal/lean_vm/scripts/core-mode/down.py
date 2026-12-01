@@ -52,7 +52,7 @@ def tables(carried, up, own, kc, exp_by):
     files = {}
     mod = 'LeanVM.Guest.CoreMode.Gen.CarryNzList'
     t = [header(mod, 'The nonzero facts\' carried parameters, callee words and own values (`Res.carryNzG`).')]
-    t.append('public import LeanVM.Core\n\nnamespace LeanVM.Guest.Res\n\n@[expose] public section\n\n')
+    t.append('public import LeanVM.Guest.Core\n\nnamespace LeanVM.Guest.Res\n\n@[expose] public section\n\n')
     t.append('/-- **The parameters carried nonzero in `K`**: callee, parameter position. -/\n'
              'def carriedNz : List (FnId × Nat) := [\n%s]\n\n' % ',\n'.join(
                  '  (%d, %d)' % (BD.fn_id(f), p) for f in sorted(carried) for p in sorted(carried[f])))
@@ -142,7 +142,7 @@ def render():
     ok = [header('LeanVM.Guest.CoreMode.Gen.DownOk', 'Each family carried to callees, by range, from its walk.')]
     ok.append(''.join('public import LeanVM.Guest.CoreMode.Gen.Down%d\n' % k for k in range(len(resgen.DOWN_RANGES))))
     ok.append('public import LeanVM.Guest.CoreMode.Fam.ResDown\n\nnamespace LeanVM.Guest.Res\n\n'
-              'open LeanVM.Core.Memory LeanVM.Guest.Memory\n\npublic section\n\n'
+              'open LeanVM.Guest.Memory\n\npublic section\n\n'
               '/-! The callers\' tables hold their lists. -/\n\n'
               'theorem termT_ok : tabIn termCallers termT id = true := ofNamed_all _ _\n\n'
               'theorem glT_ok : tabIn glCallers glT id = true := ofNamed_all _ _\n\n'
@@ -152,8 +152,8 @@ def render():
         mod = 'LeanVM.Guest.CoreMode.Gen.Down%d' % k
         t = [header(mod, 'The facts carried to callees, every family, functions %d to %d.' % (a, a + m - 1))]
         t.append('public import LeanVM.Guest.CoreMode.Gen.DownTab\nmeta import LeanVM.Guest.Packed.NatLit\n\n'
-                 'namespace LeanVM.Guest.Res\n\nopen LeanVM.Core.Memory LeanVM.Guest.Memory\n\npublic section\n\n')
-        for w, bits, what in (('gW', lambda j: gbits[names[keys[j]]], '`Res.spine` the carried facts\''),
+                 'namespace LeanVM.Guest.Res\n\nopen LeanVM.Guest.Memory\n\npublic section\n\n')
+        for w, bits, what in (('gW', lambda j: gbits[names[keys[j]]], '`Bridge.spine` the carried facts\''),
                               ('nzW', lambda j: nzbits[names[keys[j]]], '`Memory.spineE` the nonzero facts\''),
                               ('expW', lambda j: expw[j], '`Memory.spineE` the exponent bounds\'')):
             items = [(j, bits(j)) for j in range(a, a + m) if bits(j)]

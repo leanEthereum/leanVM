@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Eq.RsEqRun
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«ring_switch_weight»
 meta import LeanVM.Guest.KernelRfl
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -28,7 +28,7 @@ With `p = 1 + r'` the factor is `1 + r_n^(2^k) + r'_n`, so the sum is
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

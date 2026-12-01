@@ -23,7 +23,7 @@ every `P` that finds them (`Finds`); `Whir/DataSpec.lean` states them for the gu
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Core
+open LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
 

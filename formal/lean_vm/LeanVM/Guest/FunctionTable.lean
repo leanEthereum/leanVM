@@ -8,19 +8,18 @@ module
 
 public import LeanVM.Guest.Data.Functions
 import all LeanVM.Guest.Data.Functions
-public import LeanVM.Core.Code
+public import LeanVM.Guest.Code
 
 /-!
 # The function table, chunked
 
 `functions_wellChunked`: every compiled function's chunks hold exactly its instructions, checked
 once by the kernel. Apart from `Bytecode.lean` (the program `guest`, which imports the statement
-of the guest).
+of the guest), so that the symbolic executor's fetch (`ExecC.lean`), and with it the kernel-checked
+certificates, do not import that statement.
 -/
 
 namespace LeanVM.Guest
-
-open LeanVM.Core
 
 open LeanVM.Parameters LeanVM.Semantics
 

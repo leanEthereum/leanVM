@@ -30,7 +30,7 @@ so every valid tree of one is exact on every reader (`every_exact_of_free`).
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
 
@@ -111,7 +111,7 @@ theorem exact_of_sites {rd : Reader} {σ : Val} {body : List Stmt} {es : List Ev
 theorem exactAt_of_walk {P : Core.Program} {rd : Reader} {σ : Val} {f : FnId} {fn : Fn} {es : List Ev}
     {vs : List V} (hf : P.find? f = some fn) (hw : walk σ fn.body = .ret es vs) (h : ∀ e ∈ es, e.Exact rd σ) :
     ExactAt P rd f σ := by
-  have hev : (Core.Memory.Tree.node f σ [] []).events P = es := by simp only [Tree.events, Tree.name, Tree.val, hf, hw]
+  have hev : (Tree.node f σ [] []).events P = es := by simp only [Tree.events, Tree.name, Tree.val, hf, hw]
   rw [ExactAt, hev]
   exact h
 
@@ -155,7 +155,7 @@ theorem coreProgram_exactIn (rd : Reader) :
       rcases hks k (List.mem_of_find?_eq_some hk) with rfl | h
       · exact ⟨d + 1, k, hs, hj⟩
       · exact ⟨d, k, hs, h⟩
-    · have hev : (Core.Memory.Tree.node fn.id σ [] []).events coreProgram = es := by
+    · have hev : (Tree.node fn.id σ [] []).events coreProgram = es := by
         simp only [Tree.events, Tree.name, Tree.val, hf, hw]
       rw [hev] at he
       exact exact_of_pinned hb hw hes rd' e he

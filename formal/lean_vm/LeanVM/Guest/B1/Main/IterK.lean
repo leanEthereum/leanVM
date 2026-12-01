@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Core
+public import LeanVM.Guest.Core
 
 namespace LeanVM.Guest.B1.Main
 

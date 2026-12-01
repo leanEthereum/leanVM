@@ -16,14 +16,14 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC baseC vw csSub)
 
 public section
 
 /-- **`certify_placement`'s cell `[137]·g^k`, `k < 9`, is one of `[137]·[v]` over its ranks' groups** (`cpPerm`): the
 ranks' groups are onto (`cp_onto`). -/
-theorem cpPerm_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
+theorem cpPerm_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CRes} (h : CoreMode.cpPerm fn x = true) : x.Holds σ := by
   match x, h with
@@ -36,12 +36,12 @@ theorem cpPerm_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     obtain ⟨args0, rets0, hv⟩ := inst_valid' hr hI ht
     obtain ⟨fn0, hfn, hps, hbody⟩ := B1.Tables.cpFound
     obtain rfl : fn = fn0 := Option.some.inj (hf.symm.trans hfn)
-    obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid hr.fs_pos hv hfn
+    obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid LeanVM.Guest.Res.fs_pos hv hfn
     rw [hbody, holdsList_append, holdsList_noRet _ B1.Tables.cpPre_noRet] at hb
     have htab : B1.ExpTables r.img.read (σ (.n (val% «certify_placement» "g_squares"))) :=
       (carryQ_all hr I hI _ σ bufs kids ht fn hfn (fn_idx% «certify_placement», 1, .tab) (by decide) rfl (.n (val% «certify_placement» "g_squares"))
         (by rw [hps]; rfl)).1
-    have hκ : r.κ ≤ 28 := hr.log28
+    have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
     obtain ⟨hK, hfc, -⟩ := cp_keys (by omega) r.img hb.1 htab
     obtain ⟨π, hπ, hon⟩ := cp_onto hK hfc
     obtain ⟨r0, hr0, hπr⟩ := hon k hco
@@ -59,7 +59,7 @@ end LeanVM.Guest.EndExec
 
 namespace LeanVM.Guest.CoreMode.Own.certify_placement
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
 open LeanVM.Protocol.Verifier (gen)
 
 public section

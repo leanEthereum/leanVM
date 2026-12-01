@@ -21,7 +21,7 @@ are the guarded loops; the blocks' `HeapBuf` hints, frames and loads are the lis
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

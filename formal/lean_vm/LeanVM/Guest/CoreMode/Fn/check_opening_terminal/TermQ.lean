@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.CoreMode.Fn.check_opening_terminal.ResE
 public import LeanVM.Guest.CoreMode.Fam.MonoChain
 public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.B1.Terminal.TermFacts
 public import LeanVM.Guest.CoreMode.Gen.TermCallers
 public import LeanVM.Guest.B1.VerifySub.SoundOf
 import LeanVM.Guest.ValRef
@@ -34,7 +33,7 @@ exponent tables (`carryQ_all`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.Res (TermFront termCallers callersG)
 open LeanVM.Protocol.Verifier (gen)
 
@@ -76,7 +75,7 @@ variable {r : Ref}
 
 /-- **`TermFront` passes down a call.** -/
 theorem termQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (TermQ r) := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (TermQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     f σ bufs kids hJt hf fn hfn
   have hct : c.taken = true := by
@@ -93,7 +92,7 @@ theorem termQ_step (hr : r.Ok) :
   -- the caller is `verify_sub`
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI)) hw c hc)
     _ List.mem_cons_self
-  have hnI := fn_name_of_find hfI
+  have hnI := Da.fn_name_of_find hfI
   rw [hcf, hf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
   have hvs : fI = fn_idx% «verify_sub» := by
@@ -114,10 +113,10 @@ theorem termQ_step (hr : r.Ok) :
   simp only [bne_self_eq_false, Bool.false_or, beq_iff_eq] at hs
   -- its front
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-  have hfs := hr.fs_pos
+  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
   rw [VerifySub.vs_body] at hb
-  have hκ : r.κ ≤ 28 := hr.log28
+  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   have hQ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (fn_idx% «verify_sub», 4, .tab) (by decide) rfl
     (.n 4) (by rw [VerifySub.vs_params]; rfl)
   obtain ⟨hexp, hwin⟩ := hQ
@@ -127,7 +126,7 @@ theorem termQ_step (hr : r.Ok) :
   exact termFront_of_vs (by omega) r.img List.length_replicate hexp F
 
 /-- **`TermFront` at every honest instance of the terminal.** -/
-theorem termQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, TermQ r J := by
+theorem termQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, TermQ r J := by
   refine insts_all hr (termQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt hf
   have hn := hm _ _ _ _ hJt

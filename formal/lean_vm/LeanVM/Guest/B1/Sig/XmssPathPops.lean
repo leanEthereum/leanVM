@@ -22,8 +22,8 @@ import LeanVM.Protocol.Verifier.Load
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Value
-open LeanVM.Core.Memory LeanVM.Protocol.Verifier LeanVM.Core.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Guest.Memory LeanVM.Protocol.Verifier LeanVM.Guest.Value.Keccak
 
 @[expose] public section
 

@@ -12,7 +12,7 @@ import LeanVM.Guest.Data.ValNames.«eq_prefix_chain_rev»
 import LeanVM.Guest.Data.ValNames.«eq_prefix_run_rev__L»
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Family
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 meta import LeanVM.Guest.KernelRfl
 public import LeanVM.Guest.Data.NameStrings
 
@@ -30,7 +30,7 @@ folds: its block has no product.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

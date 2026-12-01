@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.Template
 public import LeanVM.Guest.B1.Whir.Vanish
-public import LeanVM.Core.Pow
+public import LeanVM.Guest.Pow
 public import LeanVM.Guest.B1.Opening.NovelEval
 
 /-!
@@ -32,8 +32,6 @@ With `NovelEval.residual_high_eq` and `NovelEval.novelSum_eq_novelEval` these tu
 -/
 
 namespace LeanVM.Guest.B1.Whir
-
-open LeanVM.Core
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Guest.B1
 

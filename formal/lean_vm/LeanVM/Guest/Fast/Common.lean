@@ -1,8 +1,7 @@
 module
 
 public import LeanVM.Guest.Fast.Numbers
-public import LeanVM.Core
-public import LeanVM.Core.Renumber
+public import LeanVM.Guest.Core
 import LeanVM.ToMathlib.List
 
 /-!
@@ -19,9 +18,7 @@ rows, read by `offAtA` in constant time (`offAtA_tabA`: it is `offAt`), and `l.t
 
 namespace LeanVM.Guest.Fast
 
-
-open LeanVM.Core
-open LeanVM.Parameters LeanVM.Core
+open LeanVM.Parameters LeanVM.Guest.Core
 
 @[expose] public section
 

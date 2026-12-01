@@ -7,9 +7,9 @@
 module
 
 public import LeanVM.Guest.B1.Common.Atoms
-public import LeanVM.Core.Renumber
+public import LeanVM.Guest.Renumber
 import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # Loops of atoms
@@ -22,7 +22,7 @@ values `A` computes.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier
 
 @[expose] public section

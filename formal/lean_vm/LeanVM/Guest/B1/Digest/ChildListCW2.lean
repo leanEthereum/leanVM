@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Digest.ChildListCChk
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Core
+open LeanVM.Guest.Core
 
 @[expose] public section
 

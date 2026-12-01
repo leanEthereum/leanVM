@@ -8,12 +8,11 @@ module
 
 public import LeanVM.Guest.CoreMode.Fn.verify_keccak.ResSt
 public import LeanVM.Guest.B1.KeccakGkr.LayerHolds
-public import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
 public import LeanVM.Guest.B1.KeccakGkr.VkChain
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
 public import LeanVM.Guest.Data.NameStrings
 
@@ -36,7 +35,7 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.VerifySub
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
@@ -386,7 +385,7 @@ variable {r : Ref}
 
 /-- **A layer's cursor passes down from `verify_keccak`.** -/
 theorem layQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) LayQ := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) LayQ := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     f σ bufs kids hJt first hf hfL
   have hct : c.taken = true := by
@@ -407,7 +406,7 @@ theorem layQ_step (hr : r.Ok) :
     interval_cases first <;> decide
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
     hw c hc) _ hmem
-  have hnI := fn_name_of_find hfI
+  have hnI := Da.fn_name_of_find hfI
   rw [hcf, hfL] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
   have hvk : fI = fn_idx% «verify_keccak» := by
@@ -441,7 +440,7 @@ theorem layQ_step (hr : r.Ok) :
   -- `verify_keccak`'s cursors
   obtain ⟨p, τ, e5, e6, hτ9, hτ28, hroom⟩ := vkQ_all hr I hI σI bufsI kidsI hIt
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-  have hfs := hr.fs_pos
+  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
   obtain ⟨h35, h49, hcur⟩ := vk_curs (fun _ _ _ h ↦ Res.KidRel.rel h) hτ9 hτ28 e6 vk_body hb
   have hL : (s + 1) * (84 + 2 * (τ - 3)) ≤ 12 * (84 + 2 * (τ - 3)) := Nat.mul_le_mul_right _ (by omega)
@@ -454,7 +453,7 @@ theorem layQ_step (hr : r.Ok) :
     omega
 
 /-- **A layer's cursor at every honest instance.** -/
-theorem layQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, LayQ J := by
+theorem layQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, LayQ J := by
   refine insts_all hr (layQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt first hf hfL
   have hn := hm _ _ _ _ hJt

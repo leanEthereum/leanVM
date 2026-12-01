@@ -15,11 +15,11 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_pad_loop0»
 import LeanVM.Guest.Data.ValNames.«da_verify_blob_loop0»
 import LeanVM.Guest.Data.ValNames.«da_verify_loop0»
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Core LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Core LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

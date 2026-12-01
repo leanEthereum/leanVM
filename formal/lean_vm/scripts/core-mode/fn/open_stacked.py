@@ -132,9 +132,15 @@ def split(k):
     return s[0] if s else None
 
 
+_SIGS = {}
+
+
 def res_filter(k, r):
     """The residuals the solver states at it are of a family (the pool's facts the solver may use there)."""
     if not _os(k):
         return True
     import callcres
-    return callcres.res_ok(k, [r])
+    if not _SIGS:
+        import route
+        _SIGS.update(route.sigs())
+    return callcres.res_ok(k, [r], _SIGS)

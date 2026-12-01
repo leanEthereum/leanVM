@@ -9,8 +9,8 @@ module
 
 public meta import LeanVM.Guest.Ref.Elab
 public meta import LeanVM.Guest.CoreRef
-public import LeanVM.Core
-public import LeanVM.Guest.CoreMode.HeapBase
+public import LeanVM.Guest.Core
+public import LeanVM.Guest.ExecCore
 
 /-!
 # A loop helper's atoms, as a literal
@@ -30,7 +30,7 @@ public meta section
 
 namespace LeanVM.Guest.B1.Digest
 
-open Lean Elab Term Meta LeanVM.Core
+open Lean Elab Term Meta LeanVM.Guest.Core
 
 /-- The atoms of the loop helper of stable name `s`: its body but the last two statements. -/
 def loopAtomsE (s : Ident) : TermElabM Expr := do

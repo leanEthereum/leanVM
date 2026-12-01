@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Whir.Split
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 public import LeanVM.Guest.B1.Tables.InterfaceP
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -47,7 +47,7 @@ The sections, in order (G = `lean_ethereum.py`):
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

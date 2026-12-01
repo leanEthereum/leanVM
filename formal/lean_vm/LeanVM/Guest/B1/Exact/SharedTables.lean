@@ -13,7 +13,7 @@ public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
-import LeanVM.Core.Value.FieldBits
+import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -27,7 +27,7 @@ holds, the product of the six factors is the `g`-power (`bitFactor_pow4`): its o
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

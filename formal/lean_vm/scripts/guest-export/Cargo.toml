@@ -18,7 +18,7 @@ build = "build.rs"
 # The overlay's sources (`build.rs` copies `aggregation` into `OUT_DIR`) use these, which
 # cargo-machete, reading this crate's own sources, cannot see.
 [package.metadata.cargo-machete]
-ignored = ["claims", "fiat_shamir_prover", "isa", "keccak256", "parallel", "pcs", "primitives", "tracing", "zkdsl"]
+ignored = ["claims", "fiat_shamir_prover", "isa", "keccak256", "parallel", "pcs", "primitives", "tracing"]
 
 [lib]
 path = "src/lib.rs"
@@ -33,7 +33,7 @@ isa = { path = "../../../../crates/isa" }
 verifier = { path = "../../../../crates/verifier" }
 keccak256 = { path = "../../../../crates/keccak256" }
 fiat_shamir_prover = { path = "../../../../crates/fiat_shamir_prover" }
-zkdsl = { path = "../../../../crates/zkdsl" }
+zkdsl_compiler = { path = "../../../../crates/zkdsl_compiler" }
 claims = { path = "../../../../crates/claims" }
 lean_xmss = { path = "../../../../crates/lean_xmss" }
 lean_sphincs = { path = "../../../../crates/lean_sphincs" }

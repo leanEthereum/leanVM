@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Da.CellLAt
 public import LeanVM.Guest.B1.Da.PadAt
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_verify_blob»
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -26,8 +26,8 @@ callees' static bounds, returning the blob's root.
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
-open LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen eOfNat)
 open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 open LeanVM.Guest.B1 (CompleteAtDTB Kid KidD kidsAt outsL KidsDepBP OutsOk RegionsOk CallsMatch

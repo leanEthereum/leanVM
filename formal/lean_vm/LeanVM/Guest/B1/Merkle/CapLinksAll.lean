@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Common.Family
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Core
+open LeanVM.Guest.Core
 
 @[expose] public section
 

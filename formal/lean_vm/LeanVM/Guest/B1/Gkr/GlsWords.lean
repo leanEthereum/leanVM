@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Gkr.GlCLayers
 public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.B1.Tables.FlatAtT
 public import LeanVM.Guest.Budget.Chain
-public import LeanVM.Core.Memory.LoopPre
+public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«gkr_last_layers__L»
@@ -19,7 +19,7 @@ import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
 import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
 import LeanVM.ToMathlib.List
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # The radix-four layers' words
@@ -39,7 +39,7 @@ frame, as `Count.wSKt_totalLeOn` gives them):
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

@@ -391,7 +391,7 @@ def render():
     t = [header(mod, 'The carried and nonzero facts\' checks, every function.')]
     t.append(''.join('public import %s\n' % m for m in resgen.down_mods()))
     t.append('public import LeanVM.Guest.CoreMode.Fam.LinkDefs\n')
-    t.append('\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory\n\npublic section\n\n')
+    t.append('\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Guest.Memory\n\npublic section\n\n')
     for name, chk, what in (('carry', 'carryG', 'carried'), ('carryNz', 'carryNzG', 'nonzero')):
         app = '%s_0' % name
         for a, m in ranges[1:]: app = '(%s.append %s_%d)' % (app, name, a)

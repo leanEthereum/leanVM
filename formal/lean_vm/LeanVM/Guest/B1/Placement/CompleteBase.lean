@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Core
+public import LeanVM.Guest.Core
 
 /-!
 # Memories defined below `2^k`
@@ -18,7 +18,7 @@ public import LeanVM.Core
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 

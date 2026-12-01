@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Main.RelAtInE
 public import LeanVM.Guest.Exact.Free
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `decode_query_windows`, placed (`guests/lean_ethereum.py`)
@@ -39,7 +39,7 @@ the memory, its windows the executor's of the word (`QwEnv.Ok`'s hint case).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Protocol.Verifier hiding Layout
 
@@ -78,7 +78,7 @@ def QwDecodeAtDE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (d cd
           (RegionL (qwRunL cert name fp d cd w)) fp (fs name) name [w, pos, ptrs, tabs] [] []
 
 /-- **Every frame run's cells are consecutive**: value `k` of a `frameAddr` run of a function's
-body sits `k` cells past the run's first. A fact of the placement (`Compiled.Cpl.runsConsecG`), as
+body sits `k` cells past the run's first. The certificates' fact (`B2C.FnStatic.run`), as
 `Lift.RunsFit` is. -/
 def RunsConsec (cert : FnId → V → ℕ) : Prop :=
   ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs,

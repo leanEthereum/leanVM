@@ -99,8 +99,7 @@ cache_get() {
 cache_get_in() { (cd "$1" && lake exe cache get); }
 
 # The files derived from the guest (`.gitignore`), once per run, before the first build that reads
-# them: every one (`regen-guest.sh`), or the bytecode alone for the statement (`guest-export`, from the compiled
-# guest `guest-artifact` writes, which needs Lean). The
+# them: every one (`regen-guest.sh`), or the bytecode alone for the statement (`guest-export`). The
 # projects they are written into are scanned for escapes again, the written files included.
 # Once the regeneration builds with Lake no more, the early build starts (`early`).
 regen() {
@@ -124,8 +123,7 @@ regen() {
 export_guest() {
   once export || return 0
   command -v cargo > /dev/null || fail "the guest's bytecode needs cargo (guest-export)"
-  step "the guest's bytecode (guest-artifact, then guest-export)"
-  lean_vm/scripts/guest-artifact
+  step "the guest's bytecode (guest-export)"
   cargo build --release --manifest-path lean_vm/scripts/guest-export/Cargo.toml
   capped lean_vm/scripts/target/release/guest-export lean_vm
   rescan Statement
@@ -247,7 +245,7 @@ lean_da() {
 }
 
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
-EXES=(node-vectors guest-core guest-memory scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run test-runs)
+EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run test-runs)
 RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run)
 
 # The projects' targets (`fast_fields`' through the statement's) and lean_vm's executables in one build from

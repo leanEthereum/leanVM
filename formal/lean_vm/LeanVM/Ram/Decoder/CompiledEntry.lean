@@ -38,7 +38,7 @@ ram_compile decWitRC := @decWitR
 sites' cells built once. -/
 def decodeSitesD (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ}
     (L : MemoryImage κ) (S : ℕ) : Dict × Node.Decoding :=
-  let d := replayR prog L S (tablesR d κ prog) Registers.initial
+  let d := replayR dl₀ prog L Fast.genPows S (tablesR d κ prog) Registers.initial
   let T := cellTabs
   (d, ⟨decIvR T d L, decStmtR T d L dl₀, decWitR T Fast.whirTabs d L dl₀⟩)
 

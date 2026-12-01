@@ -15,15 +15,15 @@ import LeanVM.Guest.Check
 import LeanVM.Guest.Hints
 import LeanVM.Guest.AcceptableChild
 import LeanVM.Facts.BytecodeShape
-import LeanVM.Core.Logic
+import LeanVM.Guest.Logic
 import LeanVM.Guest.Packed.NatLit
 import LeanVM.Guest.Packed.PTree
 import LeanVM.Guest.Packed.Chunks
 import LeanVM.Guest.B1.Merkle.CapLinks
 import LeanVM.Guest.B1.Sig.SpWotsRef
 import LeanVM.Guest.B1.Sig.SpWotsCompleteStmt
-import LeanVM.Core.VcTactic
-import LeanVM.Core.Renumber
+import LeanVM.Guest.VcTactic
+import LeanVM.Guest.Renumber
 
 -- tests/LeanVMTests/Guest/AdviceData.lean
 section
@@ -304,7 +304,7 @@ schemes it imports (`LeanVM`, `LeanXmss`, `Sphincs`, `LeanDa`).
   and B1's exponent of a power of `g` by a search (`B1.Main.indexSearch`).
 * **Positive controls.** The traversal reaches the replay through the extractor's address tables
   (`Located.statesTable`, `Extraction.Fast.stepTable`, the machine's step `Semantics.executeWith`),
-  the entries' table (`Located.entryTable`), the decided self test `Located.selfTest`, and
+  the entries' table (`Located.entryTable`), the decided precondition `Located.preTest`, and
   B1-d's child proof `VerifySub.piOfW`, not the replay through the hash-map index
   (`Located.statesIn`, `Extraction.powIndex`), which the proofs use; and it flags a definition that does choose (`Semantics.addressIndex?`, the
   address index by `Classical.choose`, which `decode` does not use).
@@ -370,11 +370,11 @@ run_meta do
 
 /-! ## Positive controls -/
 
-/-- info: statesTable: true, stepTable: true, executeWith: true, entryTable: true, selfTest: true, piOfW: true, powIndex: false, statesIn: false -/
+/-- info: statesTable: true, stepTable: true, executeWith: true, entryTable: true, preTest: true, piOfW: true, powIndex: false, statesIn: false -/
 #guard_msgs in
 run_meta do
   let (seen, _) ← traverse ``LeanVM.Guest.End.decode classical.contains
-  logInfo s!"statesTable: {seen.contains ``LeanVM.Guest.Located.statesTable}, stepTable: {seen.contains ``LeanVM.Extraction.Fast.stepTable}, executeWith: {seen.contains ``LeanVM.Semantics.executeWith}, entryTable: {seen.contains ``LeanVM.Guest.Located.entryTable}, selfTest: {seen.contains ``LeanVM.Guest.Located.selfTest}, piOfW: {seen.contains ``LeanVM.Guest.B1.VerifySub.piOfW}, powIndex: {seen.contains ``LeanVM.Extraction.powIndex}, statesIn: {seen.contains ``LeanVM.Guest.Located.statesIn}"
+  logInfo s!"statesTable: {seen.contains ``LeanVM.Guest.Located.statesTable}, stepTable: {seen.contains ``LeanVM.Extraction.Fast.stepTable}, executeWith: {seen.contains ``LeanVM.Semantics.executeWith}, entryTable: {seen.contains ``LeanVM.Guest.Located.entryTable}, preTest: {seen.contains ``LeanVM.Guest.Located.preTest}, piOfW: {seen.contains ``LeanVM.Guest.B1.VerifySub.piOfW}, powIndex: {seen.contains ``LeanVM.Extraction.powIndex}, statesIn: {seen.contains ``LeanVM.Guest.Located.statesIn}"
 
 /-- info: [LeanVM.Semantics.addressIndex? uses Classical.choose] -/
 #guard_msgs in
@@ -677,7 +677,7 @@ section
   of it exists for almost every public input.
 -/
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Check
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
 open LeanVM.Guest.End LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier
 
@@ -1123,7 +1123,7 @@ example : Linked Fn.«verify_merkle_cap__L4».core (mutant (mapCmd fun
 
 namespace Mini
 
-open LeanVM.Core
+open LeanVM.Guest.Core
 
 /-- The names of a function `(a, b)`: a hinted `x` with `log x < 2`, `m` the argument it selects,
 `o` the first cell of a `KECCAK` of `m` and `a`, asserted to be `b`. -/
@@ -1311,7 +1311,7 @@ end Mini
 
 namespace Sponge
 
-open LeanVM.Core
+open LeanVM.Guest.Core
 
 /-- The names: the argument, nine message cells, the state before block `b`, the two outputs. -/
 inductive SN where
@@ -1362,7 +1362,7 @@ end Sponge
 
 namespace SpWots
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1.Sig
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1.Sig
 open LeanVM.Protocol.Verifier
 
 example (rd : Reader) : ¬ MeaningSpWots rd [] [] := by
@@ -1420,7 +1420,7 @@ the same condition as no cuts. Under `keccak_cells_all_fn`, chained thirteen-cel
 their written cells as words, each `KECCAK` one equation.
 -/
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 namespace LeanVMTests.Guest.Vc
 

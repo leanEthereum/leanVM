@@ -135,10 +135,10 @@ def deployed_parts(W):
     return [dict(mod='DeployedB', key=0, head=(2, '`da_verify`\'s words: its constant, per row and per padded row.',
                                                'public import LeanVM.Guest.Count.Fast\n'
                                                'public import LeanVM.Guest.B1.Main.WordsDefs\n'),
-                 items=['/-- **`da_verify`\'s constant words.** -/\n' + W.thm('dvC_eq', 'dvC Deployed.fs wSB', W.v('dvC')),
-                        '/-- **`da_verify`\'s words per row.** -/\n' + W.thm('dvS_eq', 'dvS Deployed.fs wSK', W.v('dvS')),
+                 items=['/-- **`da_verify`\'s constant words.** -/\n' + W.thm('dvC_eq', 'dvC B2C.fs wSB', W.v('dvC')),
+                        '/-- **`da_verify`\'s words per row.** -/\n' + W.thm('dvS_eq', 'dvS B2C.fs wSK', W.v('dvS')),
                         '/-- **`da_verify`\'s words per padded row.** -/\n'
-                        + W.thm('dvP_eq', 'dvP Deployed.fs wSB wSK', W.v('dvP'))])]
+                        + W.thm('dvP_eq', 'dvP B2C.fs wSB wSK', W.v('dvP'))])]
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

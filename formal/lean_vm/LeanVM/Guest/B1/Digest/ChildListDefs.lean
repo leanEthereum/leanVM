@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.B1.Digest.AtomIdx
 meta import LeanVM.Guest.B1.Digest.AtomsLit
-import LeanVM.Compiler.KernelLit
+import LeanVM.Guest.KernelLit
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_last__L»
 public import LeanVM.Guest.Data.NameStrings
@@ -27,7 +27,7 @@ definitions, and `rcOf_sound`, what one record's atoms give, which `main`'s proo
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
 @[expose] public section
 
@@ -93,11 +93,11 @@ def ccPos (p0 j : ℕ) : ℕ := if j = 0 then p0 else p0 + 11 + 13 * (j - 1)
 /-- Claim `j`'s atoms: a window of thirteen from its hint (the kernel checks a record against its
 window, not the whole body, reached by `dropR`). -/
 noncomputable def ccWin (atoms : List Atom) (p0 j : ℕ) : List Atom :=
-  (KernelList.dropR atoms (ccPos p0 j)).take 13
+  (B2C.dropR atoms (ccPos p0 j)).take 13
 
 theorem ccWin_eq (atoms : List Atom) (p0 j : ℕ) :
     ccWin atoms p0 j = (atoms.drop (ccPos p0 j)).take 13 := by
-  rw [ccWin, KernelList.dropR_eq]
+  rw [ccWin, B2C.dropR_eq]
 
 /-- The records of `n` claims, claim `j`'s atoms from `ccPos p0 j`. -/
 noncomputable def recordsOk (atoms : List Atom) (P : ClaimVs) (o0 p0 n : ℕ) : Bool :=

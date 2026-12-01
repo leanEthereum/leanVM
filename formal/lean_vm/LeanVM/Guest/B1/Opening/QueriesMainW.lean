@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Opening.QueriesW
-import LeanVM.Core.Value.FieldBits
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `opening_queries`, its queries named
@@ -25,7 +25,7 @@ queries read the same rounds (`roundsAt_unique`) and final coefficients (`wordsA
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

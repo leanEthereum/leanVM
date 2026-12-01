@@ -20,7 +20,7 @@ prefix, so the kernel reverses a body twice per evaluation, and `endOfFn` evalua
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 

@@ -16,9 +16,9 @@ import LeanVM.Guest.Data.ValNames.«claim_list_last__L»
 import LeanVM.Guest.Data.ValNames.«claim_list_tail»
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Core.Value.FieldBits
+import LeanVM.Guest.Value.FieldBits
 meta import LeanVM.Guest.KernelRfl
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `claim_list_digest`
@@ -35,11 +35,11 @@ frames (`groups_sound`), the digest is Keccak-256 of the `4n` cells' bytes
 (`claim_list_chain_sound`).
 -/
 
-open scoped LeanVM.Core
+open scoped LeanVM.Guest.Core
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -259,7 +259,7 @@ end LeanVM.Guest.B1.Digest
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

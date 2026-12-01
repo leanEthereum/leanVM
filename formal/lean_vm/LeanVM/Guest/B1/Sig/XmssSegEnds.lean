@@ -21,7 +21,7 @@ cites them.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Core
+open LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 

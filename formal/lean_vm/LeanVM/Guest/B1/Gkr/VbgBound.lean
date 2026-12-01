@@ -20,7 +20,7 @@ completeness chain so that the budget can cite them: `vbgSizes` (the buffers) an
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 

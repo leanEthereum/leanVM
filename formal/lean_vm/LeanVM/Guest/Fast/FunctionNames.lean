@@ -22,7 +22,7 @@ keyed by index too (`NFrames`), but through `canonIndex`: `j` on the indices, `m
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Core
+open LeanVM.Parameters LeanVM.Guest.Core
 
 @[expose] public section
 

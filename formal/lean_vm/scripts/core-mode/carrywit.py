@@ -179,7 +179,7 @@ class EvWit:
         return None
 
 
-# ---- over atoms (`Res.spine`, in the raw core IR) ----------------------------------------------------------------
+# ---- over atoms (`Bridge.spine`, in the raw core IR) ----------------------------------------------------------------
 
 def heap_dest(a):
     """`atomHeapDest?`: a hint's heap destination `(p, off, len)`."""
@@ -230,7 +230,7 @@ class AtomWit:
 
 
 def atom_spine(body, noret):
-    """`Res.spine` over the raw core IR: the top-level atoms before the first statement that may return."""
+    """`Bridge.spine` over the raw core IR: the top-level atoms before the first statement that may return."""
     out = []
     for s in body:
         if s[0] == 'a':
@@ -260,7 +260,7 @@ def raw_atoms(body):
 # ---- the hints -----------------------------------------------------------------------------------------------------
 
 def carry_hints(F, carried, up, own, kc):
-    """Each function's sub-spines, by name: of the carried facts' searches over `Res.spine`, of the nonzero facts'
+    """Each function's sub-spines, by name: of the carried facts' searches over `Bridge.spine`, of the nonzero facts'
     over `Memory.spineE`. A search with no derivation over the body's spine fails the generator."""
     ups = set(up)
     upf = lambda g, i: (g, i) in ups

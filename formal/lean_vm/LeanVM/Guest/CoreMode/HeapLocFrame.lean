@@ -33,7 +33,7 @@ body `ss` (root context `⟨sizeL ss, NONE, 0⟩`):
 
 namespace LeanVM.Guest.CoreMode.HLoc
 
-open LeanVM.Core LeanVM.Guest.Local
+open LeanVM.Guest.Core LeanVM.Guest.Local
 
 @[expose] public noncomputable section
 

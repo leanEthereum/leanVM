@@ -26,7 +26,7 @@ states `f q`, `f p = st`, `f p' = st'`, with `step (f q) q s c' = some (f (q + 1
 
 namespace LeanVM.Guest.Local
 
-open LeanVM.Core
+open LeanVM.Guest.Core
 
 @[expose] public section
 

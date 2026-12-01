@@ -68,7 +68,7 @@ module
 {imports}
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Core
+open LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
 """
@@ -98,7 +98,7 @@ def data(m):
     fn = f"(Fn.«{key}».core)"
     out = [HDR.format(mod=f"Data{m}", doc=f"`open_stacked__L{m}` is its template, by the kernel.",
                       imports="public import LeanVM.Guest.B1.Whir.DataSpecP\n" + fn_import(key)
-                      + "import LeanVM.Compiler.KernelLit\n")]
+                      + "import LeanVM.Guest.KernelLit\n")]
     out.append(f"""
 /-!
 # Size {m}
@@ -107,7 +107,7 @@ def data(m):
 (`kernel_rfl`).
 -/
 
-open LeanVM.Compiler.KernelLit in
+open LeanVM.Guest.KernelLit in
 private kernel_rfl os_body_{m} : {fn}.body = osBody (osCfg {m})
 
 theorem osData_{m} (P : Program) [Finds P {fid(name)} Fn.«{key}».core] : OsDataP P {m} :=
@@ -229,7 +229,7 @@ def helpers(idx):
             mod=f"HelperData{c}", doc="Specializations of `open_stacked`'s helpers are their templates, by the kernel.",
             imports="public import LeanVM.Guest.B1.Whir.HelperT\npublic import LeanVM.Guest.B1.Whir.SlowT\n"
             "public import LeanVM.Guest.B1.Whir.DataSpecP\n"
-            + "".join(dict.fromkeys(fn_import(KEY[f]) for f, _ in chunk)) + "meta import LeanVM.Compiler.KernelLit\n")
+            + "".join(dict.fromkeys(fn_import(KEY[f]) for f, _ in chunk)) + "meta import LeanVM.Guest.KernelLit\n")
             + "".join(x for _, (x, _) in chunk) + FTR)
     for c in finds:
         ks = [k for k in files if k % FIND_CHUNKS == c]

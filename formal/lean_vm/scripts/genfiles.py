@@ -1,4 +1,5 @@
-"""Writing a generator's files, or checking them: shared by the generators of `scripts/core-mode/`.
+"""Writing a generator's files, or checking them: shared by the generators of `scripts/core-mode/` and
+`scripts/bridge-cert/`.
 
 `sync(files, existing, check)`: `files` maps each path to its text; `existing` lists the paths the generator owns
 that are on disk (a glob of what it writes). Marks each Lean module generated (`mark`), writes each file whose text

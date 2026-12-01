@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Bits.MeaningP
 import LeanVM.Guest.B1.Common.Vc
 public import LeanVM.Guest.Pack.P41.Core
-import LeanVM.Core.Value.FieldBits
+import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -26,7 +26,7 @@ condition `vc` computes). `g_power_of_word_holdsP` holds for any program that fi
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

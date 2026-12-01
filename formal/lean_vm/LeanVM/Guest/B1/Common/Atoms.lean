@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Core
+public import LeanVM.Guest.Core
 import LeanVM.Guest.B1.Common.Basic
 
 /-!
@@ -19,7 +19,7 @@ atom by atom.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
 @[expose] public section
 

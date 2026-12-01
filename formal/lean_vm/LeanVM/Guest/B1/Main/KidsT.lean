@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Core.Memory.Regions
+public import LeanVM.Guest.Memory.Regions
 public import LeanVM.Guest.Memory.Uniform
 
 /-!
@@ -26,7 +26,7 @@ from an iteration on, its frames at any `fp` and the rest at any `c` past them, 
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
@@ -49,7 +49,7 @@ def RelAtInCT (rd : Reader) (R D : ℕ → Prop) (fp c B n : ℕ) (f : FnId) (ar
 
 /-- **`KidsFromIn`, the entered callees by trees satisfying `Ts`.** -/
 def KidsFromInT (rd : Reader) (σ : Val) (R : ℕ → Prop) :
-    (ℕ → Prop) → List Call → List (Memory.Tree → Prop) → ℕ → ℕ → (ℕ → Prop) → Prop
+    (ℕ → Prop) → List Call → List (Tree → Prop) → ℕ → ℕ → (ℕ → Prop) → Prop
   | Dacc, [], _, _, n, Dend => n = 0 ∧ ∀ i, Dend i → Dacc i
   | Dacc, c :: cs, Ts, b, n, Dend => ∃ (m n' : ℕ) (Rk Dk : ℕ → Prop), n = m + n' ∧
       (∀ i, Rk i → R i ∨ Dacc i) ∧
@@ -59,7 +59,7 @@ def KidsFromInT (rd : Reader) (σ : Val) (R : ℕ → Prop) :
       KidsFromInT rd σ R (fun i => Dacc i ∨ (c.taken = true ∧ Dk i)) cs Ts.tail (b + m) n' Dend
 
 /-- The entered callees' trees satisfy their predicates. -/
-def KidsT : List Call → List (Memory.Tree → Prop) → List Memory.Tree → Prop
+def KidsT : List Call → List (Tree → Prop) → List Tree → Prop
   | c :: cs, T :: Ts, k :: ks => (c.taken = true → T k) ∧ KidsT cs Ts ks
   | _, _, _ => True
 
@@ -71,7 +71,7 @@ theorem RelAtInT.relAtIn {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : Fn
   let ⟨t, ht, _⟩ := h
   ⟨t, ht⟩
 
-theorem _root_.LeanVM.Core.Memory.RelAtIn.relAtInT {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
+theorem RelAtIn.relAtInT {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
     (h : RelAtIn P fs cert rd R D fp n f args rets) :
     RelAtInT P fs cert rd R D fp n f args rets fun _ => True :=
   let ⟨t, ht⟩ := h
@@ -89,7 +89,7 @@ theorem RelAtInCT.relAtInT {rd : Reader} {R D : ℕ → Prop} {fp B n : ℕ} {f 
 variable {rd : Reader} {σ : Val}
 
 /-- The callee of one frame, by a tree satisfying `T`. -/
-theorem kid_ofInT {c : Call} {b m : ℕ} {Rk Dk : ℕ → Prop} {T : Memory.Tree → Prop}
+theorem kid_ofInT {c : Call} {b m : ℕ} {Rk Dk : ℕ → Prop} {T : Tree → Prop}
     (hc : c.taken = false → P.Takes c.f c.args.length = true)
     (h : if c.taken then RelAtInT P fs cert rd Rk Dk b m c.f (c.args.map σ) (c.rets.map σ) T
       else m = fs (tailKey c.f)) :
@@ -129,7 +129,7 @@ theorem kid_ofInCT {c : Call} {fp cur B m : ℕ} {Rk Dk : ℕ → Prop} {T : Tre
     exact ⟨k, hkv, hkb, hkp, hkB, hkt, hkl, hkd, fun h' => absurd h' ht⟩
 
 /-- The callees of `KidsFromIn`, placed one after another from `b`. -/
-theorem kids_of_kidsFromInT (R : ℕ → Prop) : ∀ (cs : List Call) (Ts : List (Memory.Tree → Prop)) (Dacc : ℕ → Prop) (b n : ℕ)
+theorem kids_of_kidsFromInT (R : ℕ → Prop) : ∀ (cs : List Call) (Ts : List (Tree → Prop)) (Dacc : ℕ → Prop) (b n : ℕ)
     (Dend : ℕ → Prop), (∀ c ∈ cs, c.taken = false → P.Takes c.f c.args.length = true) →
     KidsFromInT P fs cert rd σ R Dacc cs Ts b n Dend →
     ∃ ks : List Tree, Tree.KidsValid P rd σ cs ks ∧ KidsT cs Ts ks ∧ Tree.BufsOkKids P ks ∧
@@ -181,7 +181,7 @@ theorem relAtInWT_of_walk (hP : P.Wf) {R D Dk : ℕ → Prop} {fp N : ℕ} {f : 
     (hbuf : (allocDsts es).map σ = (bases (fp + fs f) (allocs σ es)).map fun b
         => ofK (addressOfIndex b))
     (haddr : ∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (fp + cert f q.2)))
-    (Ts : List (Memory.Tree → Prop))
+    (Ts : List (Tree → Prop))
     (hk : KidsFromInT P fs cert rd σ (fun i => R i ∨ ownData cert fp (fp + fs f) f (allocs σ es) es i)
       (fun _ => False) (calls es) Ts (fp + fs f + (allocs σ es).sum) N Dk)
     (hload : ∀ A ∈ loadAddrs σ es, ∃ i, A = addressOfIndex i ∧
@@ -202,8 +202,8 @@ theorem relAtInWT_of_walk (hP : P.Wf) {R D Dk : ℕ → Prop} {fp N : ℕ} {f : 
       | nil => exact Or.inr rfl
       | cons _ _ => exact hkv.elim
   obtain ⟨hbb, hkpos⟩ := kidPos_not_loop (fs := fs) (fp := fp) (bufs := allocs σ es) hl'
-  have hblk : (Core.Memory.Tree.node f σ (allocs σ es) ks).block fs P.loop = fs f := by rw [block_node, hbb]
-  have hdata : ∀ i, (Core.Memory.Tree.node f σ (allocs σ es) ks).Data P fs cert (fp, fp + fs f) i ↔
+  have hblk : (Tree.node f σ (allocs σ es) ks).block fs P.loop = fs f := by rw [block_node, hbb]
+  have hdata : ∀ i, (Tree.node f σ (allocs σ es) ks).Data P fs cert (fp, fp + fs f) i ↔
       ownData cert fp (fp + fs f) f (allocs σ es) es i ∨
         Tree.DataKids P fs cert (basesC (fp + fs f + (allocs σ es).sum) (ks.map (Tree.sz fs P.loop)))
           ks i := by
@@ -236,15 +236,15 @@ theorem relAtInWT_of_walk (hP : P.Wf) {R D Dk : ℕ → Prop} {fp N : ℕ} {f : 
     · exact Or.inl h
     · exact (hkd i h).elim (fun h => h.elim) fun h => Or.inr h
 
-theorem kidsValid_length : ∀ {cs : List Call} {ks : List Memory.Tree}, Tree.KidsValid P rd σ cs ks →
+theorem kidsValid_length : ∀ {cs : List Call} {ks : List Tree}, Tree.KidsValid P rd σ cs ks →
     ks.length = cs.length
   | [], [], _ => rfl
   | _ :: _, _ :: _, h => by rw [List.length_cons, List.length_cons, kidsValid_length h.2.2]
   | [], _ :: _, h => by simp [Tree.KidsValid] at h
   | _ :: _, [], h => by simp [Tree.KidsValid] at h
 
-theorem kidsT_snoc {c : Call} {T : Memory.Tree → Prop} {k : Memory.Tree} : ∀ {cs : List Call}
-    {Ts : List (Memory.Tree → Prop)} {ks : List Memory.Tree}, Ts.length = cs.length → ks.length = cs.length →
+theorem kidsT_snoc {c : Call} {T : Tree → Prop} {k : Tree} : ∀ {cs : List Call}
+    {Ts : List (Tree → Prop)} {ks : List Tree}, Ts.length = cs.length → ks.length = cs.length →
     KidsT cs Ts ks → (c.taken = true → T k) → KidsT (cs ++ [c]) (Ts ++ [T]) (ks ++ [k])
   | [], [], [], _, _, _, hc => ⟨hc, trivial⟩
   | [], [], _ :: _, _, h2, _, _ => by simp at h2
@@ -292,7 +292,7 @@ theorem relAtInWT_of_walk_loop (hP : P.Wf) {R D Dk Rt Dt : ℕ → Prop} {fp c B
     rw [hns, kidPos_loop hl, map_sz_fst, hks]
   have hlen : (basesC (c + (allocs σ es).sum) (ks.map (Tree.sz fs P.loop))).length = ks.length := by
     rw [length_basesC, List.length_map]
-  have hdata : ∀ i, (Core.Memory.Tree.node f σ (allocs σ es) (ks ++ [k])).Data P fs cert (fp, c) i ↔
+  have hdata : ∀ i, (Tree.node f σ (allocs σ es) (ks ++ [k])).Data P fs cert (fp, c) i ↔
       ownData cert fp c f (allocs σ es) es i ∨
         Tree.DataKids P fs cert (basesC (c + (allocs σ es).sum) (ks.map (Tree.sz fs P.loop))) ks i ∨
         k.Data P fs cert (fp + fs f, c + (allocs σ es).sum + N) i := by
@@ -315,13 +315,13 @@ theorem relAtInWT_of_walk_loop (hP : P.Wf) {R D Dk Rt Dt : ℕ → Prop} {fp c B
   · rw [total_node, totalKids_eq_sum, List.map_append, List.sum_append, hks]
     simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, hkt]
     omega
-  · have hDk : ∀ i, Dk i → (Core.Memory.Tree.node f σ (allocs σ es) (ks ++ [k])).Data P fs cert (fp, c) i :=
+  · have hDk : ∀ i, Dk i → (Tree.node f σ (allocs σ es) (ks ++ [k])).Data P fs cert (fp, c) i :=
       fun i h => (hkd i h).elim (fun h => h.elim) fun h => (hdata i).mpr (Or.inr (Or.inl h))
     have hDt : ∀ i, ct.taken = true ∧ Dt i →
-        (Core.Memory.Tree.node f σ (allocs σ es) (ks ++ [k])).Data P fs cert (fp, c) i :=
+        (Tree.node f σ (allocs σ es) (ks ++ [k])).Data P fs cert (fp, c) i :=
       fun i h => (hdata i).mpr (Or.inr (Or.inr (hkd' h.1 i h.2)))
     have hown : ∀ i, ownData cert fp c f (allocs σ es) es i →
-        (Core.Memory.Tree.node f σ (allocs σ es) (ks ++ [k])).Data P fs cert (fp, c) i :=
+        (Tree.node f σ (allocs σ es) (ks ++ [k])).Data P fs cert (fp, c) i :=
       fun i h => (hdata i).mpr (Or.inl h)
     rw [loadsIn_node, events_node hf hw, hkpos]
     refine ⟨fun A hA => ?_, loadsInKids_append hlen ?_ ?_⟩
@@ -351,7 +351,7 @@ end LeanVM.Guest.Memory
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

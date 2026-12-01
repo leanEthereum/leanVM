@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Bits.GrindFwd
 public import LeanVM.Guest.B1.Bits.GrindRc
 public import LeanVM.Guest.B1.Bits.GrindWin
 public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Core.Memory.Size
+public import LeanVM.Guest.Memory.Size
 public import LeanVM.Guest.Memory.PopsNil
 public import LeanVM.Guest.B1.Main.RelAtInE
 public import LeanVM.Guest.Exact.Free
@@ -31,7 +31,7 @@ on these.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen kToNat)
 open LeanVM.Guest.B1.Main (MemL RegionL)
 

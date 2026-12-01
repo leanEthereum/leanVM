@@ -19,7 +19,7 @@ thus runs `chain_final` on a block without its stores, whose relations it knows 
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Core
+open LeanVM.Guest.Core
 
 @[expose] public section
 

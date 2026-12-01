@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.Fs.MessageT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«opening_message__L»
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `opening_message`: groups and soundness
@@ -22,7 +22,7 @@ import LeanVM.Core.StmtsAppend
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

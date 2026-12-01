@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.VerifySub.Bus
 public import LeanVM.Guest.B1.VerifySub.Tail
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -38,7 +38,7 @@ arguments and the words read. In the carried sponge's terms (`Fs`):
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 

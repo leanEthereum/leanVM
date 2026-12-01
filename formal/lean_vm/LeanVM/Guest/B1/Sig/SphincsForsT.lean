@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.Shapes
 public import LeanVM.ToMathlib.Prod
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -42,7 +42,7 @@ type's low byte at bit `24` of limb `0`, the key pair's two low bytes at bits `4
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Core LeanVM.Parameters
+open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
 @[expose] public section
 

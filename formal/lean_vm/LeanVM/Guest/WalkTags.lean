@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.WalkTags
 
-  The tags of the guest's semantic relations, and the relations of the windowed
+  The tags of the guest's semantic relations (`Glob.sem`), and the relations of the windowed
   Merkle walk's tags.
 -/
 
@@ -12,10 +12,10 @@ public import LeanVM.Guest.WalkWindows
 /-!
 # The tags of the semantic relations
 
-A function's precondition names tuples of its frame cells in relations by tag:
+A function's precondition names tuples of its frame cells in relations by tag (`Check.Sig.sem`):
 
 * `0`: the exponent table (`B1.ExpTables`) at the tuple's one word (`verify_sub`, `main_loop4`);
-* `1`: the two words differ (a loop's `x ≠ N`);
+* `1` (`Check.tagNe`): the two words differ, the checker's own (a loop's `x ≠ N`);
 * `oqTag kind odd pd = walkTag kind odd pd 0`: the windows `opening_queries`' inline walk
   dispatches on, at path depth `pd` (`lean_ethereum.py`): `kind` `0` `WinWalkP` on `[t, x, N]` (a
   deeper loop), `1` `WinWalk2P` on `[t, x, N]` (a level-0 loop), `2` `WinWalkP` from `1` on
@@ -28,15 +28,15 @@ A function's precondition names tuples of its frame cells in relations by tag:
 
 * `lqTag n odd base d cd`, from `2^21`: `OqMainWins` on `[win_ptrs]` at `n_iters_g = g^n`, the
   windows `level_queries` hands `opening_queries` (`lean_ethereum.py`, `level_queries`), which
-  `open_stacked` assumes at the rate's arm of its dispatch (below `2^26`).
+  `open_stacked` assumes at the rate's arm of its dispatch (`Check.selTag`, below `2^26`).
 
 `walkSem t` is the relation of a walk tag `2 ≤ t < 2^21`, decoded by `walkKind`, `walkOdd`, `walkD`
-(`walkCd` too for `lqSem`).
+(`walkCd` too for `lqSem`). The certificates' generator (`cli/GuestCert.lean`) writes the tags.
 -/
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 

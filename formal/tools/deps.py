@@ -174,7 +174,7 @@ def read_times():
 
 
 def family(m):
-    """`LeanVM.Guest.Compiled.Cpl.Eval.R0` is `LeanVM.Guest.Compiled.Cpl.Eval`: a module's directory."""
+    """`LeanVM.Guest.Checked.F3` is `LeanVM.Guest.Checked`: a module's directory."""
     parts = m.split(".")
     return ".".join(parts[:-1]) or m
 

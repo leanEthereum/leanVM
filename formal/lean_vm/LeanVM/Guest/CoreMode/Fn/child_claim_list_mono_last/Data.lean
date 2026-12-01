@@ -9,7 +9,7 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Core.Renumber
+public import LeanVM.Guest.Renumber
 public import LeanVM.Guest.B1.Digest.MonoDefs
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
@@ -17,7 +17,7 @@ import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L1»
 
 namespace LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last
 
-open LeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 
@@ -25,8 +25,8 @@ open LeanVM.Guest LeanVM.Core
 def nzs : List (FnId × V) := [(fn_idx% «child_claim_list_mono_last__L0», .n (valf% «child_claim_list_mono_last» "region"))]
 
 /-- **Its ghost family's reads** (`CoreMode.mlSub`): claim `jj`'s entry `[ent]·Π_{i ≤ jj}[gap + 10i]^4`, below the
-exponent of `limit_g`, each specialization's values, named in `L1`; its caller's cell `2` (the entries)
-its one ghost slot, after its four parameters (`CoreMode.ghostDs`). -/
+exponent of `limit_g`, each specialization's values, named in `L1`; and its links (`CoreMode.mlGl`): its caller's
+cell `2` (the entries) its one ghost slot, after its four parameters, cell `5` its parameter `limit_g`. -/
 def mlShape : ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ) :=
   (val% «child_claim_list_mono_last__L1» "s1.e.s2#1",
     val% «child_claim_list_mono_last__L1» "s1.e.s2.i2:child_claims_mono.s0.u0.s0#0", 10,

@@ -9,12 +9,12 @@ module
 public import LeanVM.Guest.B1.Eq.RsEqRun
 public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.Budget.Kids
-public import LeanVM.Core.Memory.LoopPre
+public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«rs_eq_run»
-import LeanVM.Core.Value.FieldBits
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.Value.FieldBits
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `rs_eq_run`'s body
@@ -25,7 +25,7 @@ the remainder's `rs_eq_rows__L{r}` (`rs_callSF`, `rsCalls`); its one `HeapBuf` i
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

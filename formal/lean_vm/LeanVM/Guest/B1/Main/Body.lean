@@ -10,8 +10,8 @@ public import LeanVM.Guest.B1.Main.Loops
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Compiler.KernelLit
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.KernelLit
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `main`'s body
@@ -29,7 +29,7 @@ every fact the proof reads, by evaluation.
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Node
 
@@ -104,12 +104,12 @@ noncomputable def preOk : Bool :=
   hasCall P fn_idx% «claim_list_digest» [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")] [.n (val% «main» "xd_0"), .n (val% «main» "xd_1")] &&
   hasCall P fn_idx% «claim_list_digest» [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")] [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")] &&
   ((List.range 256).all fun v =>
-    (KernelList.dropR A (45 + 2 * v)).any (isConstAt (.n ((val% «main» "s43.u0.s0#0") + v)) v 0) &&
-    (KernelList.dropR A (46 + 2 * v)).any (isLoadAt (.n ((val% «main» "s43.u0.s0#0") + v)) (.n (val% «main» "byte_bits")) v)) &&
+    (B2C.dropR A (45 + 2 * v)).any (isConstAt (.n ((val% «main» "s43.u0.s0#0") + v)) v 0) &&
+    (B2C.dropR A (46 + 2 * v)).any (isLoadAt (.n ((val% «main» "s43.u0.s0#0") + v)) (.n (val% «main» "byte_bits")) v)) &&
   isMul A (.n (val% «main» "sp_cover")) (.n (val% «main» "cover")) (.n (val% «main» "lx_slots_g")) &&
   guardOk P (.n (val% «main» "s46#1")) fn_idx% «main_loop2» (.n (val% «main» "s46#2")) (.n (val% «main» "meta[2]")) ([.n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")] ++ lxTagsV) &&
   ((List.range 58).all fun i => !Sig.lxTagCarried i ||
-    (KernelList.dropR A (557 + (Sig.lxTagSlot i - 1))).any
+    (B2C.dropR A (557 + (Sig.lxTagSlot i - 1))).any
       (isConstAt (.n ((val% «main» "lx_tags[0]") + (Sig.lxTagSlot i - 1))) i 0)) &&
   guardOk P (.n (val% «main» "s47#1")) fn_idx% «main_loop3» (.n (val% «main» "s47#2")) (.n (val% «main» "meta[5]")) [.n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "byte_bits")] &&
   isMul A (.n (val% «main» "own_da~0")) (.n (val% «main» "meta[6]")) (.n (val% «main» "meta[6]")) && isMul A (.n (val% «main» "own_da")) (.n (val% «main» "da_digests")) (.n (val% «main» "own_da~0")) &&

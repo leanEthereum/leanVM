@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Prover.ExecuteCompleteHint
-public import LeanVM.Core.Memory.Tree
+public import LeanVM.Guest.Memory.Tree
 
 /-!
 # The bump pointer's moves
@@ -19,14 +19,12 @@ public import LeanVM.Core.Memory.Tree
 
 namespace LeanVM.Guest.Memory
 
-
-open LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec
 
 @[expose] public section
 
 /-- **The cells hint `h` reserves from `s`**, its sizes read off `M`. -/
-noncomputable def rsz (M : ℕ → E) (s : St) : Prover.Exec.Hint → ℕ
+noncomputable def rsz (M : ℕ → E) (s : St) : Hint → ℕ
   | .alloc _ n => n
   | .allocDyn _ c => logG (M (s.fp + c))
   | .allocArm _ sel sizes => sizes.getD (logG (M (s.fp + sel))) 0
@@ -124,7 +122,7 @@ theorem peek_pow {m : Mem} {M : ℕ → E} (hm : ∀ c v, m.get c = some v → M
 /-- **A hint moves `nextFree` by the cells it reserves**, from a state whose written cells hold
 `M`'s words. -/
 theorem runHint_nextFree {C : Ctx} {M : ℕ → E} {s s' : St} (hM : ∀ c v, s.mem.get c = some v → M c = v)
-    (hD : s.dl.Ok) {h : Prover.Exec.Hint} (e : runHint C s h = .ok s') : s'.nextFree = s.nextFree + rsz M s h := by
+    (hD : s.dl.Ok) {h : Hint} (e : runHint C s h = .ok s') : s'.nextFree = s.nextFree + rsz M s h := by
   cases h with
   | frameAddress offset =>
     simp only [runHint, bind_ok, pure_ok] at e
@@ -224,9 +222,9 @@ theorem runHint_nextFree {C : Ctx} {M : ℕ → E} {s s' : St} (hM : ∀ c v, s.
 from the state the hints before it reach, all from a state whose cells written by their end hold
 `M`'s words. -/
 theorem hints_nextFree {C : Ctx} {M : ℕ → E} :
-    ∀ (l : List Prover.Exec.Hint) (ns : List ℕ) (s s1 : St), s.Good → l.foldlM (runHint C) s = .ok s1 →
+    ∀ (l : List Hint) (ns : List ℕ) (s s1 : St), s.Good → l.foldlM (runHint C) s = .ok s1 →
       (∀ c v, s1.mem.get c = some v → M c = v) → l.length = ns.length →
-      (∀ (i : ℕ) (h : Prover.Exec.Hint) (sx : St), l[i]? = some h → (l.take i).foldlM (runHint C) s = .ok sx →
+      (∀ (i : ℕ) (h : Hint) (sx : St), l[i]? = some h → (l.take i).foldlM (runHint C) s = .ok sx →
         rsz M sx h = ns.getD i 0) →
       s1.nextFree = s.nextFree + ns.sum
   | [], ns, s, s1, _, e, _, hl, _ => by

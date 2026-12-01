@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.Bits.QueryWindowsLib
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
-import LeanVM.Core.Value.FieldBits
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `decode_query_windows` (`guests/lean_ethereum.py`)
@@ -33,7 +33,7 @@ the positions and the rest windows (`tS`), so each digit is the word's (`tS_get`
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

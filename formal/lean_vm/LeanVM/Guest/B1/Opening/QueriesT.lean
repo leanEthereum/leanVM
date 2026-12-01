@@ -10,8 +10,8 @@ module
 
 public import LeanVM.Guest.B1.Bits.QueryWindowsT
 public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Core.Value.KeccakSponge
-import LeanVM.Core.StmtsAppend
+public import LeanVM.Guest.Value.KeccakSponge
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # The templates of `opening_queries`
@@ -44,7 +44,7 @@ against the data by kernel evaluation.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

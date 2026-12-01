@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Core
+public import LeanVM.Guest.Core
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
 
@@ -24,7 +24,7 @@ a lookup by numbers.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Core
+open LeanVM.Guest.Core
 
 @[expose] public section
 

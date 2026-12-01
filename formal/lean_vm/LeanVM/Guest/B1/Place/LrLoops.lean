@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.Whir.CResLoop
 public import LeanVM.Guest.B1.Whir.LrSound
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.B1.Whir.DataSpec
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # The residual loops, honestly
@@ -30,8 +30,8 @@ the rest's (`resAt`, `ResPair`).
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
-open LeanVM.Core.Value LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 

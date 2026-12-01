@@ -197,7 +197,7 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
             &format!("LeanVM.Guest.Data.{module}"),
             &format!("The blocks of `Statement.Data.Bytecode{k:02}` in offset form."),
             &format!(
-                "public import LeanVM.Core.Offset\nimport all Statement.Data.Bytecode{k:02}\n\
+                "public import LeanVM.Guest.Offset\nimport all Statement.Data.Bytecode{k:02}\n\
                  meta import LeanVM.Guest.OffsetOf"
             ),
             "LeanVM.Guest.Data.Offsets",
@@ -232,7 +232,7 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
         "The function table of the aggregation guest, over the offset-form blocks of `Offsets*`.",
         &(offset_imports.join("\n")
             + "\npublic import Statement.Data.Bytecode\nimport all Statement.Data.Bytecode\n\
-               public import LeanVM.Core.Compiled"),
+               public import LeanVM.Guest.Compiled"),
     ) + &body
         + FOOTER;
     files.push(File {

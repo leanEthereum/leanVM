@@ -16,7 +16,7 @@ import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
 public import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # A radix-four layer's templates
@@ -49,7 +49,7 @@ their challenges at `nqrow·y^8`, then the record at `head·y^7·g^7`.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

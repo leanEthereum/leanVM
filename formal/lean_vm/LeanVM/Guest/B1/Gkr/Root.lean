@@ -11,7 +11,7 @@ public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.B1.Gkr.LayerTail
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Compiler.KernelLit
+import LeanVM.Guest.KernelLit
 
 /-!
 # The root-most layer
@@ -34,7 +34,7 @@ point rows at `σ 22` and the slot at `σ 139`, in the arms' numbering.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -53,11 +53,11 @@ noncomputable def rtTwo : List Stmt := Stmt.renameList rtUn (core% «verify_bus_
 /-- The radix-four root layer, the `ite`'s then arm, renumbered (`rtUn`). -/
 noncomputable def rtFour : List Stmt := Stmt.renameList rtUn (core% «verify_bus_gkr» s388_t)
 
-open LeanVM.Compiler.KernelLit in
+open LeanVM.Guest.KernelLit in
 /-- The else arm is `rtTwo` in the body's numbering. -/
 kernel_rfl rtTwo_eq : (core% «verify_bus_gkr» s388_e) = Stmt.renameList rtSh rtTwo
 
-open LeanVM.Compiler.KernelLit in
+open LeanVM.Guest.KernelLit in
 /-- The then arm is `rtFour` in the body's numbering. -/
 kernel_rfl rtFour_eq : (core% «verify_bus_gkr» s388_t) = Stmt.renameList rtSh rtFour
 

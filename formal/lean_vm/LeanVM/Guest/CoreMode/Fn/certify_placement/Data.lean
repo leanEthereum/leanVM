@@ -8,13 +8,13 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Core.Renumber
+public import LeanVM.Guest.Renumber
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«certify_placement»
 
 namespace LeanVM.Guest.CoreMode.Own.certify_placement
 
-open LeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 

@@ -2,7 +2,7 @@
 run past the default heartbeats or the memory a module may take. Only `heaploc.HEAPC`'s functions take `heapOkC`, none
 a loop helper.
 
-`heapemit.py` windows every certificate whose check `fn_cost` estimates above `BUDGET` thousand heartbeats
+`callc.py` windows every certificate whose check `fn_cost` estimates above `BUDGET` thousand heartbeats
 (`one`). The statements are cut between top-level statements, each window estimated at most `WIN` and at most `ATOMS`
 atoms.
 `heapc.py`'s pass (the check in Python, step for step) gives the state at each cut, written as data over the previous
@@ -20,8 +20,8 @@ windows cover a function's body before a last part that holds its first top-leve
 * `W<i>.lean`: `win<i> : winOkF Fn.«{k}».pows sigW core hcert ((core.body.drop a).take (b - a)) st<i> st<i+1> =
   true` (one `decide +kernel`: no top-level `ret`, no ghost value, the pass from one state to the next);
 * `Ok.lean`: `head_ok`, `last_ok` (the statements from the last cut on) and `Fn.«fn».heap_okW`, the check at
-  the callees' signatures, by `heapOkC_of_winsF`, which the function's `heap_ok` takes (`heapemit.py`,
-  `HeapAll.heap_of_sigW`).
+  the callees' signatures, by `heapOkC_of_winsF`, which
+  `core.py`'s `heap_okC` takes.
 """
 import sys, os, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -626,8 +626,7 @@ def emit(k, H, sts, cs, po, gen):
     one = '1' if gen.get('one') else ''
     if one:
         thm = thm.replace('heapOkC', 'heapOkC1')
-    ok += (f'set_option maxRecDepth 100000 in\n/-- `{k}`: the heap check, in {n} windows. -/\ntheorem {gen["final"]} : '
-           f'CoreMode.heapOkC{one} Fn.«{k}».pows\n'
+    ok += (f'/-- `{k}`: the heap check, in {n} windows. -/\ntheorem {gen["final"]} : CoreMode.heapOkC{one} Fn.«{k}».pows\n'
            f'    {SIGW}\n    core hcert = true :=\n'
            f'  CoreMode.{thm} (l := [{lst}]) {sub}.head_ok\n    {f"⟨{wins}trivial⟩" if n else "trivial"} rfl '
            f'{sub}.{last}\n')

@@ -9,13 +9,11 @@ module
 
 public import LeanVM.Guest.Memory.Family
 public import LeanVM.Guest.Memory.CalleeIdx
-public import LeanVM.Core.Memory.StaticVecSound
+public import LeanVM.Guest.Memory.StaticVecSound
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Core.Memory
-
-open LeanVM.Core LeanVM.Guest
+open LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
 

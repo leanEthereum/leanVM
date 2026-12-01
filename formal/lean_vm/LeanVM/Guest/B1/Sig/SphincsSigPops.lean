@@ -13,7 +13,7 @@ public import LeanVM.Guest.Hints
 import LeanVM.Protocol.Verifier.Load
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # A leanSPHINCS signature's pops are its hints
@@ -27,9 +27,9 @@ import LeanVM.Core.StmtsAppend
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Value
-open LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
-open LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (eOfNat kToNat)
 open HashSig HashSig.OverPermutation
 

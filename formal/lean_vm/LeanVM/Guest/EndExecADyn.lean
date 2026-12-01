@@ -8,10 +8,12 @@
 module
 
 public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.CoreMode.Fam.ResT
+public import LeanVM.Guest.EndExecAReady
 public import LeanVM.Guest.Memory.Scope
+public import LeanVM.Guest.Checked.PowTree
 public import LeanVM.Guest.B1.Placement.Common
 public import LeanVM.Guest.B1.Whir.Finish
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Dynamic sizes are powers of `g`
@@ -34,7 +36,7 @@ public import LeanVM.Guest.B1.Whir.Finish
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Res (veq kvNz pinIn kIn upAt pinNz nzOf nzDepth siteNz nzStmt retNz upChk carryNzG
   carriedNz nzUp carryNz_all tabAt tabNz armNzB topSelsC selTabAt selTabB ownChk ownNz)
 
@@ -90,7 +92,7 @@ theorem NZ.pow {x : E} (h : NZ x) : ∃ n, x = ofK (addressOfIndex n) := by
   exact ⟨n, by rw [Core.eq_ofK_limb h.1, hn]⟩
 
 theorem nz_gpow (n : ℕ) : NZ (ofK (addressOfIndex n)) :=
-  ⟨Value.ofK_isInK _, LeanVM.Guest.B1.Whir.ofK_ne_zero (gpow_ne_zero n)⟩
+  ⟨B2C.isInK_ofK _, LeanVM.Guest.B1.Whir.ofK_ne_zero (gpow_ne_zero n)⟩
 
 theorem NZ.mul {a b : E} (ha : NZ a) (hb : NZ b) : NZ (a * b) :=
   ⟨LeanVM.Guest.B1.isInK_mul ha.1 hb.1, mul_ne_zero ha.2 hb.2⟩
@@ -106,7 +108,7 @@ theorem NZ.of_mul {a b : E} (hd : NZ (a * b)) (ha : IsInK a) : NZ b := by
   have : b = ofK (x⁻¹ * y) := by
     rw [ofK_mul, ← hy, show ofK x⁻¹ = (ofK x)⁻¹ from map_inv₀ (algebraMap K E) x, inv_mul_cancel_left₀ ha0]
   rw [this]
-  exact Value.ofK_isInK _
+  exact B2C.isInK_ofK _
 
 /-! ## The checks' soundness -/
 
@@ -128,8 +130,8 @@ variable {rd : Reader} {σ : Val}
 theorem isInK_of_sq {x : E} (h : x = x * x) : IsInK x := by
   have h' : x * (x - 1) = 0 := by rw [mul_sub, mul_one, ← h, sub_self]
   rcases mul_eq_zero.mp h' with h0 | h1
-  · rw [h0, show (0 : E) = ofK 0 from (map_zero (algebraMap K E)).symm]; exact Value.ofK_isInK _
-  · rw [sub_eq_zero.mp h1, show (1 : E) = ofK 1 from (map_one (algebraMap K E)).symm]; exact Value.ofK_isInK _
+  · rw [h0, show (0 : E) = ofK 0 from (map_zero (algebraMap K E)).symm]; exact B2C.isInK_ofK _
+  · rw [sub_eq_zero.mp h1, show (1 : E) = ofK 1 from (map_one (algebraMap K E)).symm]; exact B2C.isInK_ofK _
 
 theorem pinIn_sound {v : V} {e : Ev} (hh : e.Holds rd σ) (hp : pinIn v e = true) : IsInK (σ v) := by
   rcases e with a | _ | _ | _
@@ -245,7 +247,7 @@ theorem pinNz_sound (hrd : ∀ a w, rd a = some w → a ≠ 0) {sp : List Ev} (h
 theorem tab_powOf {w : E} {e : ℕ} (h : Res.powOf w = some e) : w = ofK (addressOfIndex e) := by
   unfold Res.powOf at h
   split_ifs at h with h1
-  have hk := Exec.PowTree.find_ok (Exec.PowTree.ok_of_okW CoreMode.powTree_ok) h
+  have hk := Exec.PowTree.find_ok (Exec.PowTree.ok_of_okW Checked.powTree_ok) h
   rw [show K.ofBits (w.limb 0).toBitVec.toNat = w.limb 0 by
     simp [K.ofBits, BF64.ofBitVec, BitVec.ofNat_toNat]] at hk
   rw [eq_ofK_limb h1, hk]
@@ -385,7 +387,7 @@ theorem seq_ret_sub {o k : Out} {es : List Ev} {vs : List V} (h : o.seq k = .ret
   · simp [Out.evs] at hy
 
 /-- A statement free of `ret` on a returning path: its path falls through, the rest returns. -/
-theorem seq_ret_next {s : Stmt} {ss : List Stmt} {es : List Ev} {vs : List V} (hn : Res.noRet [s] = true)
+theorem seq_ret_next {s : Stmt} {ss : List Stmt} {es : List Ev} {vs : List V} (hn : Bridge.noRet [s] = true)
     (h : (walk1 σ s).seq (walk σ ss) = .ret es vs) : ∃ es1 es2, walk1 σ s = .fall es1 ∧ walk σ ss = .ret es2 vs ∧
       es = es1 ++ es2 := by
   rcases h1 : walk1 σ s with es1 | ⟨es1, vs1⟩ | _
@@ -394,7 +396,7 @@ theorem seq_ret_next {s : Stmt} {ss : List Stmt} {es : List Ev} {vs : List V} (h
       simp only [Out.seq, Out.pre, reduceCtorEq, Out.ret.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     exact ⟨es1, es2, rfl, rfl, rfl⟩
-  · exact absurd h1 (Res.walk1_noRet s hn es1 vs1)
+  · exact absurd h1 (Bridge.walk1_noRet s hn es1 vs1)
   · rw [h1] at h; simp [Out.seq] at h
 
 /-- The arm a `match` that does not get stuck takes: arm `i`, at `x = g^(j + i)`. -/
@@ -451,7 +453,7 @@ theorem topSelsC_sound : ∀ {ss : List Stmt} {es : List Ev} {vs : List V}, walk
       simp only [walk1] at hst
       obtain ⟨i, hi, hx, -⟩ := walkArms_arm arms 0 hst
       exact ⟨i, hi, by simpa using hx⟩
-    · cases hn : Res.noRet [s]
+    · cases hn : Bridge.noRet [s]
       · simp [hn] at h
       · simp only [hn, Bool.cond_true] at h
         obtain ⟨es1, es2, -, hw2, -⟩ := seq_ret_next hn hw
@@ -597,21 +599,20 @@ section
 variable {r : Ref}
 
 theorem ref_rd (hr : r.Ok) : ∀ a w, r.img.read a = some w → a ≠ 0 := fun a w h ↦ by
-  obtain ⟨i, hi, -⟩ := (MemoryImage.read_eq_some_iff (by have := hr.log28; omega) r.img).mp h
-  rw [hi]
+  obtain ⟨i, -, rfl⟩ := read_pow h (logMemorySize_le_28 (e := r.exec) hr.size)
   exact gpow_ne_zero i
 
 /-- **The reference memory is as the nonzero facts' check asks**: of at most `2^28` words, so a range
 check bounds an exponent (`B1.Tables.tb_rc_sound'`). -/
 theorem ref_memNz (hr : r.Ok) : MemNz r.img.read := by
   refine ⟨ref_rd hr, fun {x y t1 t2 m} hm h1 h2 h3 ↦ ?_⟩
-  have hκ : r.κ ≤ 28 := hr.log28
+  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   obtain ⟨e, he, hx⟩ := B1.Tables.tb_rc_sound' (by omega) r.img (K := m + 1) (k := ofK (addressOfIndex m))
     (by omega) (by omega) (by rw [Nat.add_sub_cancel]) h1 h2 h3
   exact ⟨e, by omega, by rw [hx, Value.gen_pow_eq_ofK]⟩
 
 /-- The values `kvNz` lists of an honest instance are `NZ`, given its carried parameters. -/
-theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
+theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hQ : CarryNzQ I) : ∀ u ∈ kvNz fn, NZ (σ u) := by
   have hname : fn.id = f := fn_name_of_find hf
@@ -649,7 +650,7 @@ theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.
 
 /-- **The carried parameters pass down a call.** -/
 theorem carryNzQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) CarryNzQ := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) CarryNzQ := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQI
     f σ bufs kids hJt fn hfn cc hcc hcf v hv
   have hct : c.taken = true := by
@@ -705,19 +706,13 @@ theorem carryNzQ_step (hr : r.Ok) :
 
 set_option maxRecDepth 4000 in
 /-- **The carried parameters at every honest instance.** -/
-theorem carryNzQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, CarryNzQ J := by
+theorem carryNzQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, CarryNzQ J := by
   refine insts_all hr (carryNzQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt fn _ c hc hcf
   have hn := hm _ _ _ _ hJt
   subst hn
   have : ∀ c ∈ carriedNz, c.1 ≠ fn_idx% «main» := by decide
   exact absurd hcf (this c hc)
-
-/-- **Every dynamic `HeapBuf`'s size is a power of `g`**, at each honest instance of every honest run. -/
-@[expose] def DynPow : Prop :=
-  ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ f σ bufs kids,
-    I.t = .node f σ bufs kids → ∀ d s,
-    Ev.atom (.hint (.allocDyn d s)) ∈ I.t.events coreProgram → I.t.val s = ofK (addressOfIndex (logG (I.t.val s)))
 
 end
 

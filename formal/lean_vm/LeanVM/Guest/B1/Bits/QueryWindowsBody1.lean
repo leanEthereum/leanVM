@@ -17,14 +17,14 @@ public import LeanVM.Guest.Pack.P3.Core
 public import LeanVM.Guest.Pack.P25.Core
 public import LeanVM.Guest.Pack.P55.Core
 public import LeanVM.Guest.Pack.P51.Core
-meta import LeanVM.Compiler.KernelLit
+meta import LeanVM.Guest.KernelLit
 meta import LeanVM.Generated
 
 generated_module
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Core LeanVM.Guest
+open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
 

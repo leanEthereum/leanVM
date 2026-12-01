@@ -12,12 +12,12 @@ public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.B1.Gkr.VbgWords
 public import LeanVM.Guest.B1.Gkr.GlsWords
-public import LeanVM.Compiler.KernelLit
+public import LeanVM.Guest.KernelLit
 public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
 
 @[expose] public section
 

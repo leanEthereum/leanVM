@@ -103,7 +103,7 @@ dependencies = [
  "stable_primitives",
  "tracing",
  "verifier",
- "zkdsl",
+ "zkdsl_compiler",
 ]
 
 [[package]]
@@ -341,9 +341,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "zkdsl"
+name = "zkdsl_compiler"
 version = "0.1.0"
 dependencies = [
  "isa",
+ "keccak256",
  "verifier",
 ]

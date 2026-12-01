@@ -8,8 +8,8 @@
 module
 
 public import LeanVM.Guest.CoreMode.Heap
-public import LeanVM.Guest.CoreMode.HeapBase
-public import LeanVM.Core.Value.Tower
+public import LeanVM.Guest.Exec
+public import LeanVM.Guest.Value.Tower
 public import LeanVM.Guest.TrieFacts
 
 /-!
@@ -22,10 +22,10 @@ The proof follows the pass along the path. Its environment is valid (`EnvOk`: ea
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (Trie PowTree natSeq natSeq_eq)
 open LeanVM.Guest.Check (getF setF limbNat getF_eq setF_eq)
-open LeanVM.Core.Value (eq_ofLimbs ofLimbs_mul_ofK ofLimbs_limb0)
+open LeanVM.Guest.Value (eq_ofLimbs ofLimbs_mul_ofK ofLimbs_limb0)
 
 public section
 

@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Core.Memory.Alloc
+public import LeanVM.Guest.Memory.Alloc
 
 /-!
 # The cursor along an instance
@@ -28,21 +28,21 @@ one.
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Guest.Core
 
 @[expose] public section
 
 variable (fs : FnId → ℕ) (lp : FnId → Bool)
 
 /-- The callees whose words an instance's cursor passes: a loop helper's tail call apart. -/
-def _root_.LeanVM.Core.Memory.Tree.kidsC (t : Tree) : List Tree := if lp t.name then t.kids.dropLast else t.kids
+def Tree.kidsC (t : Tree) : List Tree := if lp t.name then t.kids.dropLast else t.kids
 
 /-- **An instance's cursor** past its first `nb` `HeapBuf`s and `nc` callees. -/
-def _root_.LeanVM.Core.Memory.Inst.curAt (I : Inst) (nb nc : ℕ) : ℕ :=
+def Inst.curAt (I : Inst) (nb nc : ℕ) : ℕ :=
   I.cur + (I.t.bufs.take nb).sum + (((I.t.kidsC lp).take nc).map (Tree.total fs)).sum
 
 /-- **Where an instance's subtree ends**: its cursor past its words beyond its block. -/
-def _root_.LeanVM.Core.Memory.Inst.endCur (I : Inst) : ℕ := I.cur + (I.t.total fs - I.t.block fs lp)
+def Inst.endCur (I : Inst) : ℕ := I.cur + (I.t.total fs - I.t.block fs lp)
 
 variable {fs lp}
 

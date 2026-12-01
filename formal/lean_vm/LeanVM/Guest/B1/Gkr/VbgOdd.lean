@@ -14,8 +14,8 @@ public import LeanVM.Guest.B1.Gkr.Root
 public import LeanVM.Guest.B1.Gkr.LayerTail
 public import LeanVM.Guest.B1.Sumcheck.Gkr
 public import LeanVM.Guest.B1.Gkr.Holds
-import LeanVM.Compiler.KernelLit
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.KernelLit
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # The root-most layer, completely
@@ -37,7 +37,7 @@ Both start from the body's combiner `σ 59`, the claim `σ 63`, the capacity aft
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
 

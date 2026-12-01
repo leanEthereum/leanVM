@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Common.Find
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 

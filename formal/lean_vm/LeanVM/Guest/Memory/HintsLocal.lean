@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Core.Memory.HintsIn
-public import LeanVM.Core.Value.FieldBits
-public import LeanVM.Core.Memory.SizeTotal
+public import LeanVM.Guest.Memory.HintsIn
+public import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Guest.Memory.SizeTotal
 
 /-!
 # Heap hints resting on the path
@@ -27,7 +27,7 @@ the valid, placed trees of a closed set of functions passing the check (`HintsCl
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
 @[expose] public section
 
@@ -525,18 +525,6 @@ def NodeHints (Q : ℕ → Prop) (p : ℕ × ℕ) (f : FnId) (σ : Val) (bufs : 
   ∀ A ∈ heapHintAddrs σ es, A ∈ loadAddrs σ es ∨
     ∃ i, A = addressOfIndex i ∧ (ownData cert p.1 p.2 f bufs es i ∨ Q i)
 
-end Tree
-end
-end LeanVM.Guest.Memory
-
-namespace LeanVM.Core.Memory
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Memory
-
-@[expose] public section
-
-variable (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
-
 mutual
 /-- **Every node of `t` placed from `p` is `NodeHints Q`.** -/
 def Tree.HintsQ (Q : ℕ → Prop) : ℕ × ℕ → Tree → Prop
@@ -551,19 +539,6 @@ def Tree.HintsQKids (Q : ℕ → Prop) : List (ℕ × ℕ) → List Tree → Pro
   | p :: ps, k :: ks => k.HintsQ Q p ∧ Tree.HintsQKids Q ps ks
 end
 
-end
-end LeanVM.Core.Memory
-
-namespace LeanVM.Guest.Memory
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Core.Value
-
-@[expose] public section
-
-section Tree
-
-variable (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
-
 /-- **A set of functions passing the check, closed under calls.** -/
 def HintsClosed (S : FnId → Prop) : Prop :=
   ∀ g, S g → ∀ fn, P.find? g = some fn → hintsOkL [] fn.body = true ∧ ∀ c ∈ Stmt.blockCallees fn.body, S c
@@ -571,8 +546,8 @@ def HintsClosed (S : FnId → Prop) : Prop :=
 variable {P fs cert}
 
 theorem hintsQ_node {Q : ℕ → Prop} {p : ℕ × ℕ} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} :
-    (Core.Memory.Tree.node f σ bufs kids).HintsQ P fs cert Q p ↔
-      NodeHints cert Q p f σ bufs ((Core.Memory.Tree.node f σ bufs kids).events P) ∧
+    (Tree.node f σ bufs kids).HintsQ P fs cert Q p ↔
+      NodeHints cert Q p f σ bufs ((Tree.node f σ bufs kids).events P) ∧
         Tree.HintsQKids P fs cert Q (kidPos fs P.loop p f bufs (kids.map (Tree.sz fs P.loop))) kids := by
   rw [Tree.HintsQ]
 
@@ -621,10 +596,10 @@ variable {rd : Reader} {S : FnId → Prop}
 
 /-- **A node of a function passing the check is `NodeHints`.** -/
 theorem nodeHints_of_check {Q : ℕ → Prop} {p : ℕ × ℕ} {f : FnId} {σ : Val} {bufs : List ℕ}
-    {kids : List Tree} {args rets : List E} (hv : (Core.Memory.Tree.node f σ bufs kids).Valid P rd args rets)
-    (hb : (Core.Memory.Tree.node f σ bufs kids).BufsOk P) (hp : (Core.Memory.Tree.node f σ bufs kids).Placed P fs cert p)
+    {kids : List Tree} {args rets : List E} (hv : (Tree.node f σ bufs kids).Valid P rd args rets)
+    (hb : (Tree.node f σ bufs kids).BufsOk P) (hp : (Tree.node f σ bufs kids).Placed P fs cert p)
     (hck : ∀ fn, P.find? f = some fn → hintsOkL [] fn.body = true) :
-    NodeHints cert Q p f σ bufs ((Core.Memory.Tree.node f σ bufs kids).events P) := by
+    NodeHints cert Q p f σ bufs ((Tree.node f σ bufs kids).events P) := by
   obtain ⟨fn, hf, -, es, vs, hw, -, hes, -⟩ := hv
   rw [Tree.BufsOk, events_node hf hw] at hb
   rw [placed_node, events_node hf hw] at hp

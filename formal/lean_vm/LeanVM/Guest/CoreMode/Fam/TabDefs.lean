@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Core.Memory.Static
-public import LeanVM.Guest.CoreMode.HeapBase
+public import LeanVM.Guest.Memory.Static
+public import LeanVM.Guest.ExecCore
 
 /-!
 # Sub-spines and function tables
@@ -24,7 +24,7 @@ call site's callee with every entry of a list of functions. At the generator's h
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest LeanVM.Core.Memory
+open LeanVM.Guest LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (natSeq)
 
 @[expose] public section

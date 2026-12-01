@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsT
 public import LeanVM.Guest.B1.Sig.KeccakMsg
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -29,7 +29,7 @@ around the three calls, then `return`; each block is atoms only (`sBlockA_atoms`
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Core LeanVM.Parameters
+open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
 @[expose] public section
 

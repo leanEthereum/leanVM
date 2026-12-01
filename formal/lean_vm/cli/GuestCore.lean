@@ -1,14 +1,16 @@
-import LeanVM.Frontend.Load
+import LeanVM.Guest.Data.Source
 import LeanVM.Generated
-import LeanVM.Core.Interp
-import LeanVM.Core.Renumber
+import LeanVM.Guest.Expand
+import LeanVM.Guest.Interp
+import LeanVM.Guest.Renumber
 import LeanVM.Guest.PackHash
 
 /-!
 # `guest-core`: the guest's core IR as data
 
-`lake exe guest-core` reads and expands the guest (`Frontend.loadGuest`: the calls by index, `FnId`, the compiler's
-order), renumbers each function's values (`Fn.renumber`: value `n` is `V.n n = ⟨[], 0, n⟩`, written `.n n`) and writes
+`lake exe guest-core` expands the guest's source (`Expand.expandProgram Data.guest`: the calls by index, `FnId`, the
+compiler's order), renumbers
+each function's values (`Fn.renumber`: value `n` is `V.n n = ⟨[], 0, n⟩`, written `.n n`) and writes
 each function, keyed by its stable name (below), as `Fn.<key>.core`, its body `Fn.<key>.core.body`;
 the definitions a long body is split into live in the namespace `Fn.<key>.core`, named by position:
 `c3` is chunk 3 of the body, `s40_a3` arm 3 of statement 40 (`_t`, `_e` the branches of an `if`),
@@ -17,13 +19,13 @@ the definitions a long body is split into live in the namespace `Fn.<key>.core`,
 `LeanVM/Guest/Pack/<key>/Core.lean`, continued in `Core1.lean`, `Core2.lean`, … beside it. The glue
 `LeanVM/Guest/Data/Core.lean` lists the functions in the compiler's order (`coreFunctions`) and
 keeps `Data.core{j}` and `Data.core{j}.body` as abbreviations of function `j`. `lake exe guest-core --check` writes
-nothing and fails when the files differ. It also writes the guest's constants as data, `LeanVM/Guest/Data/Consts.lean` (`Data.const_NAME`, `Data.arr_NAME`: what the proofs and the generators in `scripts/` read); `lake exe guest-core --values f` prints the expansion's
+nothing and fails when the files differ; `lake exe guest-core --values f` prints the expansion's
 name of each value of the function `f`, `--show f` the function, renumbered, and `--names` every
 function's value names and its top-level statements by the first value each names
 (`scripts/val-names`). Run it from `lean_vm`.
 -/
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Core
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core
 
 namespace GuestCore
 
@@ -321,11 +323,11 @@ def fnFileName (n i : Nat) : String := if i + 1 = n then "Core" else s!"Core{i +
 /-- File `i` of the `n` files of the function of stable name `key`. -/
 def File.text (key : String) (n i : Nat) (f : File) : String :=
   header s!"Pack.{key}.{fnFileName n i}" s!"The core IR of `{key}`." ++
-  "public import LeanVM.Core.Renumber\nmeta import LeanVM.Guest.DataLit\n" ++
+  "public import LeanVM.Guest.Renumber\nmeta import LeanVM.Guest.DataLit\n" ++
   String.join (f.imports.map fun k => s!"public import LeanVM.Guest.Pack.{key}.{fnFileName n k}\n") ++ s!"
 namespace LeanVM.Guest.Fn.«{key}»
 
-open LeanVM.Core
+open LeanVM.Guest
 
 set_option maxRecDepth 20000
 
@@ -385,11 +387,11 @@ def indexFile (keys : List String) (mods : List String) : String :=
   let compat := keys.zipIdx.map fun (k, j) =>
     s!"noncomputable abbrev core{j} : Core.Fn := Fn.«{k}».core\n" ++
     s!"noncomputable abbrev core{j}.body : List Core.Stmt := Fn.«{k}».core.body\n"
-  header "Data.Core" "The core IR of the aggregation guest, `guests/lean_ethereum.py` expanded." ++
+  header "Data.Core" "The core IR of the aggregation guest, `Expand.expandProgram Data.guest`." ++
   String.join imports ++ "
 namespace LeanVM.Guest.Data
 
-open LeanVM.Core
+open LeanVM.Guest
 
 set_option maxRecDepth 20000
 
@@ -412,15 +414,28 @@ A proof names a core function by its name, not by its index, which an added func
 loop helper (`__loop{k}_f`, the `k`-th loop the compiler lowers in `f`) by its caller and its
 place among the caller's loops: `{caller}_loop{k}`, the `k`-th loop the caller's body names. -/
 
+/-- The functions a block names, in order. -/
+partial def callees : List Expand.NStmt → List String
+  | [] => []
+  | s :: ss =>
+    let here := match s with
+      | .call f _ _ => [f]
+      | .callIf _ f _ => [f]
+      | .dispatch _ fs _ _ => fs
+      | .ite _ z e => callees z ++ callees e
+      | .match_ _ arms => arms.flatMap callees
+      | .atom _ | .ret _ => []
+    here ++ callees ss
+
 def isLoop (name : String) : Bool := name.startsWith "__loop"
 
 /-- Each function's stable name: its own, a loop's from its first caller (`{caller}_loop{k}`). -/
-partial def stableNames (names : Array String) (P : LeanVM.Core.Program) : Array String := Id.run do
+partial def stableNames (P : List Expand.NFn) : Array String := Id.run do
+  let names := P.toArray.map (·.name)
   -- a loop's first caller other than itself, and its place among that caller's loops
   let mut parent : Std.HashMap String (Nat × Nat) := {}
   for (f, j) in P.zipIdx do
-    let loops := (((Memory.Stmt.blockCallees f.body).map fun g => names.getD (g - 1) "").filter fun g =>
-      isLoop g && g != names.getD j "").eraseDups
+    let loops := ((callees f.body).filter fun g => isLoop g && g != f.name).eraseDups
     for (g, k) in loops.zipIdx do
       if !parent.contains g then parent := parent.insert g (j, k)
   let rec go (fuel j : Nat) : String :=
@@ -429,8 +444,8 @@ partial def stableNames (names : Array String) (P : LeanVM.Core.Program) : Array
     | _, _ => names.getD j ""
   return (List.range names.size).toArray.map (go names.size)
 
-def namesFile (names : Array String) (P : LeanVM.Core.Program) : String :=
-  let st := stableNames names P
+def namesFile (P : List Expand.NFn) : String :=
+  let st := stableNames P
   let rows (f : String → Nat → String) : String :=
     String.join ((P.zipIdx.map fun (_, j) => f (st.getD j "") j))
   header "Data.Names" "The core functions by their stable names." ++ "public import LeanVM.Guest.Data.Core
@@ -457,8 +472,8 @@ end
 end LeanVM.Guest.Data
 "
 
-def nameStringsFile (names : Array String) (P : LeanVM.Core.Program) : String :=
-  let st := stableNames names P
+def nameStringsFile (P : List Expand.NFn) : String :=
+  let st := stableNames P
   header "Data.NameStrings" "The core functions' names by their stable names." ++ "public import LeanVM.Guest.CoreRef
 
 /-!
@@ -476,10 +491,10 @@ namespace LeanVM.Guest.Data
 abbrev coreCount : Nat := " ++ toString P.length ++ "
 
 /-- The loop helpers (`__loop…`), as a bit set over their indices (`FnId`): bit `f` set when function `f` is one. -/
-abbrev loopIds : Nat := " ++ toString ((P.zipIdx.filter fun (_, j) => isLoop (names.getD j "")).foldl (fun acc (_, j) => acc ||| (1 <<< (j + 1))) 0) ++ "
+abbrev loopIds : Nat := " ++ toString ((P.zipIdx.filter (isLoop ·.1.name)).foldl (fun acc (_, j) => acc ||| (1 <<< (j + 1))) 0) ++ "
 
 namespace N
-" ++ String.join (P.zipIdx.map fun (_, j) => s!"abbrev «{st.getD j ""}» : String := {(names.getD j "").quote}\n") ++ "end N
+" ++ String.join (P.zipIdx.map fun (fn, j) => s!"abbrev «{st.getD j ""}» : String := {fn.name.quote}\n") ++ "end N
 
 namespace I
 " ++ String.join (P.zipIdx.map fun (_, j) => s!"abbrev «{st.getD j ""}» : Nat := {j}\n") ++ "end I
@@ -503,12 +518,12 @@ def ownSize : Nat := 300000
 /-- A pack's file: its functions, in the order of their stable names, each in its namespace. -/
 def packText (i : Nat) (fs : List (String × String)) : String :=
   header s!"Pack.P{i}.Core" s!"The core IR of the functions of pack {i}." ++
-  "public import LeanVM.Core.Renumber\nmeta import LeanVM.Guest.DataLit\n\n" ++
+  "public import LeanVM.Guest.Renumber\nmeta import LeanVM.Guest.DataLit\n\n" ++
   "set_option maxRecDepth 20000\n" ++
   String.join (fs.map fun (key, body) => s!"
 namespace LeanVM.Guest.Fn.«{key}»
 
-open LeanVM.Core
+open LeanVM.Guest
 
 @[expose] public section
 
@@ -516,40 +531,6 @@ open LeanVM.Core
 end
 end LeanVM.Guest.Fn.«{key}»
 ")
-
-/-- The guest's global constants `cs` and constant arrays `arrs` (`guests/lean_ethereum.py`, in source order) as data,
-`Data/Consts.lean`: `Data.const_NAME` a number, `Data.arr_NAME` an array, what the proofs and the generators in
-`scripts/` read, at the placeholders of the log size `bytecodeLog`. -/
-def constsFile (bytecodeLog : Nat) (cs : List (String × Nat)) (arrs : List (String × List (Nat × Nat))) :
-    String :=
-  let pair (p : Nat × Nat) : String := s!"({p.1}, {p.2})"
-  let nums := cs.map fun (n, v) => s!"/-- The global constant `{n}`. -/\ndef const_{n} : Nat := {v}\n\n"
-  let arrs := arrs.map fun (n, l) => s!"/-- The constant array `{n}`. -/\ndef arr_{n} : List (Nat × Nat) :=\n  \
-      [{", ".intercalate (l.map pair)}]\n\n"
-  "/-
-  LeanVM.Guest.Data.Consts
-
-  Generated by `guest-core` (lean_vm/cli/GuestCore.lean); do not edit. The aggregation guest's constants at the
-  deployed placeholders.
--/
-
-module
-
-/-!
-# The aggregation guest's constants
-
-The guest's global constants (`guests/lean_ethereum.py`), `const_NAME`, at the deployed placeholders
-(`Data/Placeholders.txt`, at the bytecode's log size `bytecodeLog`), and its constant arrays, `arr_NAME`, as
-literals: what reads only constants does not see the guest's program.
--/
-
-namespace LeanVM.Guest.Data
-
-@[expose] public section
-
-/-- The log size of the bytecode the placeholders are computed for. -/
-" ++ s!"def bytecodeLog : Nat := {bytecodeLog}\n\n" ++
-  String.join nums ++ String.join arrs ++ "end\nend LeanVM.Guest.Data\n"
 
 /-- A text with each quoted callee name written as its index (`Ctx.names`): no other quoted word of the core IR (a
 hint's stream) is a function's name. -/
@@ -564,10 +545,11 @@ def toIds (ids : Std.HashMap String Nat) (t : String) : String := Id.run do
     else out := out ++ p
   return out
 
-/-- The files, by path below `LeanVM/Guest`: the own packs', the packs', then the glue's and the constants' (`consts`). -/
-def files (names : Array String) (P : LeanVM.Core.Program) (consts : String) : List (String × String) :=
-  let st := stableNames names P
+/-- The files, by path below `LeanVM/Guest`: the own packs', the packs', then the glue's. -/
+def files (PN : List Expand.NFn) (P : Core.Program) : List (String × String) :=
+  let st := stableNames PN
   let keys := (List.range P.length).map fun j => st.getD j ""
+  let names := PN.toArray.map (·.name)
   let defs := (P.zip keys).map fun (f, key) => (key, pack [pFn names key f])
   let text (fs : Array File) : String := "\n".intercalate (blocks fs[0]!.parts.toList)
   let own (fs : Array File) : Bool :=
@@ -584,8 +566,7 @@ def files (names : Array String) (P : LeanVM.Core.Program) (consts : String) : L
     if own fs then s!"Pack.{k}.Core" else s!"Pack.P{packOf packCount k}.Core").eraseDups
   let ids := Std.HashMap.ofList (names.toList.zipIdx.map fun (n, i) => (n, i + 1))
   (ownFiles ++ packFiles).map (fun (path, t) => (path, toIds ids t)) ++ [("Data/Core.lean", indexFile keys mods),
-    ("Data/Names.lean", namesFile names P), ("Data/NameStrings.lean", nameStringsFile names P),
-    ("Data/Consts.lean", consts)]
+    ("Data/Names.lean", namesFile PN), ("Data/NameStrings.lean", nameStringsFile PN)]
 
 /-- The generated files on disk, by path below `LeanVM/Guest`: the old `Data/Core{k}` and
 `Fn/<key>/Core*.lean`, and the packs' `Pack/*/Core*.lean`. -/
@@ -609,14 +590,14 @@ end GuestCore
 
 open GuestCore in
 def main (args : List String) : IO UInt32 := do
-  let placeholders ← LeanVM.Frontend.guestPlaceholders
-  let input := LeanVM.Frontend.guestInput placeholders
-  let parsed ← LeanVM.Frontend.load input
-  let expanded ← IO.ofExcept (LeanVM.Frontend.expand input parsed)
-  let P : LeanVM.Core.Program := expanded.map (·.fn.core)
-  let names : Array String := (expanded.map (·.fn.name)).toArray
-  -- the function of a name
-  let byName (name : String) : Option Fn := names.toList.idxOf? name |>.bind (P[·]?)
+  let PN ← match Expand.expandProgramN Data.guest with
+    | .ok P => pure P
+    | .error e => do IO.eprintln s!"expansion failed: {e}"; return 1
+  let P ← match Expand.resolve PN with
+    | .ok P => pure P
+    | .error e => do IO.eprintln s!"expansion failed: {e}"; return 1
+  -- the function of a name (`Expand.idOf`)
+  let byName (name : String) : Option Fn := (PN.map (·.name)).idxOf? name |>.bind (P[·]?)
   if let ["--values", name] := args then
     let some f := byName name | do IO.eprintln s!"no function {name}"; return 1
     for (v, n) in f.numbering.2.toList.zipIdx do
@@ -625,10 +606,15 @@ def main (args : List String) : IO UInt32 := do
   if args == ["--names"] then
     -- each function's values by number (`v`) and its top-level statements by the first value each
     -- names first, the final `ret` as `ret` (`s`), for `scripts/val-names`
-    let st := stableNames names P
-    for (e, j) in expanded.zipIdx do
-      let f := e.fn.core
+    let st := stableNames PN
+    let binds ← match Expand.expandProgramBinds Data.guest with
+      | .ok b => pure b
+      | .error e => do IO.eprintln s!"expansion failed: {e}"; return 1
+    for (f, j) in P.zipIdx do
       let key := st.getD j ""
+      let fname := (PN.getD j default).name
+      if (binds.getD j ("", #[])).1 != fname then
+        IO.eprintln s!"names out of order at {fname}"; return 1
       let (_, t) := f.numbering
       for (v, i) in t.toList.zipIdx do
         IO.println s!"{key}\tv\t{i}\t{(Interp.showV v).drop 1}"
@@ -636,14 +622,10 @@ def main (args : List String) : IO UInt32 := do
       -- its innermost inlined callee (`g.x`) when that is unique, else by order (`x@k`, the `k`-th
       -- value named `x` first)
       let (m, _) := f.numbering
-      -- a loop's bound and entry bound, which the expansion names after the loop (`__loop0_f__bound`): `bound`,
-      -- `entry`
+      -- a loop's bound, which the compiler names after the loop (`__loop0_f__bound`): `bound`
       let plain (n : String) : String :=
-        if !n.startsWith "__loop" then n
-        else if n.endsWith "__bound" then "bound"
-        else if n.endsWith "__entry" then "entry"
-        else n
-      let binds := e.binds.toList.filterMap fun (n, v) => m[v]?.map (plain n, v, ·)
+        if n.startsWith "__loop" && n.endsWith "__bound" then "bound" else n
+      let binds := ((binds.getD j ("", #[])).2).toList.filterMap fun (n, v) => m[v]?.map (plain n, v, ·)
       let callee (v : V) : String := (v.path.findSome? fun | .i g _ => some g | _ => none).getD ""
       -- each value's first name; per name, its values in order and how many have each callee
       let mut first : Std.HashMap Nat (String × V) := {}
@@ -695,8 +677,7 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln s!"{dataDir} not found: run from lean_vm"
     return 2
   let guest : System.FilePath := "LeanVM/Guest"
-  let fs := (files names P (constsFile placeholders.bytecodeLog parsed.consts parsed.program.constArrays)).map
-    fun (n, t) => (n, LeanVM.Generated.mark t)
+  let fs := (files PN P).map fun (n, t) => (n, LeanVM.Generated.mark t)
   let names := fs.map (·.1)
   let stale := (← existing).filter (!names.contains ·)
   let mut bad := false
@@ -720,5 +701,5 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln "regenerate with `lake exe guest-core`"
     return 1
   unless check do
-    IO.println s!"{P.length} functions in {fs.length - 4} files"
+    IO.println s!"{P.length} functions in {fs.length - 3} files"
   return 0

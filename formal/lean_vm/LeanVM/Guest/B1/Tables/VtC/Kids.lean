@@ -23,7 +23,7 @@ kernel), so each is placed anywhere from its relation (`completeAt_of_rel_pureD`
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 

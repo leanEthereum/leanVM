@@ -7,10 +7,10 @@
 module
 
 import LeanVM.Guest.Value.KeccakConst
-import LeanVM.Core.Value.KeccakDuplex
-public import LeanVM.Core.Value.KeccakSponge
-public import LeanVM.Core.Value.Tower
-public import LeanVM.Core.Value.FieldBits
+import LeanVM.Guest.Value.KeccakDuplex
+public import LeanVM.Guest.Value.KeccakSponge
+public import LeanVM.Guest.Value.Tower
+public import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.Batch.Def
 
 /-!

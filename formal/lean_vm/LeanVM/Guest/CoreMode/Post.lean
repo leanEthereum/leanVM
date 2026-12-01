@@ -8,8 +8,8 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapSound
-public import LeanVM.Guest.CoreMode.Track
-public import LeanVM.Core.Lemmas
+public import LeanVM.Guest.Bridge.Track
+public import LeanVM.Guest.CoreLemmas
 
 /-!
 # The heap guarantees at a return
@@ -24,7 +24,7 @@ used. `postOk_sound`: on the path, every event holding, each promised cell is wr
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (Trie PowTree natSeq natSeq_eq)
 open LeanVM.Guest.Check (getF)
 

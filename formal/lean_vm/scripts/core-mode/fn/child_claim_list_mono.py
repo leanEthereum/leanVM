@@ -28,11 +28,14 @@ def ghost(k, r):
 
 
 def gl(k, np):
-    """`CFun.gl` (`CoreMode.cmGl`, `loopGl`): its caller's cells its ghost slots, `{d: (slot, 0)}`, or None."""
+    """`CFun.gl` (`CoreMode.cmGl`, `loopGl`): its caller's cells its first ghost slots, the caller's frame address the
+    next, `{d: (slot, 0)}`, or None."""
     e = CM_LOOPS.get(I.callee(k))
     if e is None:
         return None
-    return {d: (np + j, 0) for j, d in enumerate(e[4])}
+    g = {d: (np + j, 0) for j, d in enumerate(e[4])}
+    g[0] = (np + len(e[4]), 0)
+    return g
 
 
 # ---- its counts (`scripts/count`)

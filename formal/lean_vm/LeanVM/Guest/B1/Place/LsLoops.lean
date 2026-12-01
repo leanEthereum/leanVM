@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Whir.SlowComplete
 public import LeanVM.Guest.B1.Place.LrPure
 public import LeanVM.Guest.B1.Place.LrLoops
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # The slow sum's loops
@@ -29,8 +29,8 @@ steps `acc ← acc + pw·w`, `pw ← pw·λ` (`lrsStep`), `w` the query weight `
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Core.Value LeanVM.Protocol.Verifier LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Guest.Memory
 
 @[expose] public section
 

@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.Packed.Lanes
-public import LeanVM.Guest.CoreMode.HeapBase
+public import LeanVM.Guest.ExecCore
 
 /-!
 # Range trees

@@ -8,8 +8,8 @@
 module
 
 public import LeanVM.Guest.B1.Fwd.Eval
-import LeanVM.Core.Value.KeccakLayout
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.Value.KeccakLayout
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # Holding an evaluated body
@@ -22,8 +22,8 @@ import LeanVM.Core.StmtsAppend
 
 namespace LeanVM.Guest.B1.Fwd
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
-open LeanVM.Core.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Guest.Value.Keccak
 
 @[expose] public section
 

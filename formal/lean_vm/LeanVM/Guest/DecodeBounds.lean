@@ -44,7 +44,7 @@ namespace LeanVM.Guest.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.CostMachine
-open LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Guest.Fast LeanVM.Ram.Lang.Flat
+open LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Guest.Fast LeanVM.Ram.Lang.Flat
 
 /-- **The bound on the decoder's output's length**, on a memory of `2^κ` words:
 `2189305 + 697 · 2^κ`. -/
@@ -312,7 +312,7 @@ structure ValidCounts (σ : Val) (M : ℕ) : Prop where
   rawS : nRawS σ ≤ M
   slots : lxSlots σ + lsSlots σ ≤ M
 
-open LeanVM.Core.Value in
+open LeanVM.Guest.Value in
 /-- The counts of `main`'s facts on a memory of `2^κ` words: each below `2^κ`. -/
 theorem validCounts_of {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryImage κ} {σ : Val}
     (MF : MainFacts C L.read σ) : ValidCounts σ (2 ^ κ) := by

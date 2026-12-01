@@ -42,8 +42,8 @@ noncomputable abbrev dlFallback : K → Option ℕ :=
 /-- **The dictionary the replay of `t` leaves**, from the empty one: the lane and pc tables, the
 entry map. -/
 noncomputable def replayDict (t : Execution guestProgram) : Dict :=
-  replayR guestProgram t.memory t.stepCount (tablesR Dict.empty t.logMemorySize guestProgram)
-    Registers.initial
+  replayR dlFallback guestProgram t.memory Fast.genPows t.stepCount
+    (tablesR Dict.empty t.logMemorySize guestProgram) Registers.initial
 
 /-- The tables the replay starts from hold its invariant. -/
 theorem replayOK_tablesR {κ : ℕ} {prog : LeanIsaProgram} (hm : max κ prog.logSize < 64) :
@@ -72,13 +72,14 @@ theorem powsOK_replayDict (hv : ValidExecution guestProgram input t) :
     (Nat.pow_le_pow_right (by omega) (show max t.logMemorySize guestProgram.logSize ≤ 63 by
       rw [guest_logSize]; omega)).trans (by norm_num)
   obtain ⟨h0, hc0, -⟩ := tablesR_ok (fresh_empty tagLanes) (fresh_empty tagEntries) hN
-  have := (tables_replayR guestProgram t.memory t.stepCount Registers.initial h0 hc0).1
+  have := (tables_replayR dlFallback guestProgram t.memory Fast.genPows t.stepCount
+    Registers.initial h0 hc0).1
   rwa [guest_logSize] at this
 
 theorem replayOK_replayDict (hv : ValidExecution guestProgram input t) :
     ReplayOK (replayDict t) := by
   have hκ := logMemorySize_le hv
-  exact ReplayOK.replay _ _ _ _ (replayOK_tablesR (by rw [guest_logSize]; omega))
+  exact ReplayOK.replay _ _ _ _ _ _ (replayOK_tablesR (by rw [guest_logSize]; omega))
 
 /-- **The reads on the replay's dictionary**: a word `1074`, a logarithm `306` and the
 fallback's price. -/

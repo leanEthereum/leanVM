@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Core
-public import LeanVM.Core.Value.Bits
+public import LeanVM.Guest.Core
+public import LeanVM.Guest.Value.Bits
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
@@ -26,7 +26,7 @@ end LeanVM.Guest.B1.Main
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
 @[expose] public section
 

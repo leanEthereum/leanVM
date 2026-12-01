@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Core.Find
+public import LeanVM.Guest.CoreFind
 public import LeanVM.Guest.Pack.P4.Core
 public import LeanVM.Guest.Pack.P6.Core
 public import LeanVM.Guest.Pack.P11.Core
@@ -18,14 +18,14 @@ public import LeanVM.Guest.Pack.P56.Core
 public import LeanVM.Guest.Pack.P61.Core
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_merkle_cap__L»
-import LeanVM.Compiler.KernelLit
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.KernelLit
+import LeanVM.Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Core.Value.Keccak
+open LeanVM.Guest.Value.Keccak
 
 @[expose] public section
 
@@ -75,25 +75,25 @@ def mcBody (L : ℕ) : List Stmt :=
   [.atom (.copy (.n (mcBase L L)) (.n (valf% «verify_merkle_cap» "runs[0]"))), .atom (.copy (.n (mcBase L L + 1)) (.n (valf% «verify_merkle_cap» "runs[1]"))),
     .ret [.n (mcBase L L), .n (mcBase L L + 1)]]
 
-open LeanVM.Compiler.KernelLit in
+open LeanVM.Guest.KernelLit in
 kernel_rfl verify_merkle_cap_L2_body : (Fn.«verify_merkle_cap__L2».core).body = mcBody (2 ^ 2)
 
-open LeanVM.Compiler.KernelLit in
+open LeanVM.Guest.KernelLit in
 kernel_rfl verify_merkle_cap_L3_body : (Fn.«verify_merkle_cap__L3».core).body = mcBody (2 ^ 3)
 
-open LeanVM.Compiler.KernelLit in
+open LeanVM.Guest.KernelLit in
 kernel_rfl verify_merkle_cap_L4_body : (Fn.«verify_merkle_cap__L4».core).body = mcBody (2 ^ 4)
 
-open LeanVM.Compiler.KernelLit in
+open LeanVM.Guest.KernelLit in
 kernel_rfl verify_merkle_cap_L5_body : (Fn.«verify_merkle_cap__L5».core).body = mcBody (2 ^ 5)
 
-open LeanVM.Compiler.KernelLit in
+open LeanVM.Guest.KernelLit in
 kernel_rfl verify_merkle_cap_L6_body : (Fn.«verify_merkle_cap__L6».core).body = mcBody (2 ^ 6)
 
-open LeanVM.Compiler.KernelLit in
+open LeanVM.Guest.KernelLit in
 kernel_rfl verify_merkle_cap_L7_body : (Fn.«verify_merkle_cap__L7».core).body = mcBody (2 ^ 7)
 
-open LeanVM.Compiler.KernelLit in
+open LeanVM.Guest.KernelLit in
 kernel_rfl verify_merkle_cap_L8_body : (Fn.«verify_merkle_cap__L8».core).body = mcBody (2 ^ 8)
 
 end

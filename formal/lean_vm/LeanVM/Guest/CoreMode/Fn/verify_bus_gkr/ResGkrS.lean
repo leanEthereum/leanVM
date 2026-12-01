@@ -21,7 +21,7 @@ import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
 import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
 import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -38,9 +38,10 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.Tables
-open LeanVM.Core.Value (gen_pow_eq_ofK e_add_eq_zero_iff e_add_self gen_pow_inj)
+open LeanVM.Guest.Value (gen_pow_eq_ofK e_add_eq_zero_iff e_add_self gen_pow_inj)
+open LeanVM.Guest.B2C (idxOf fsN cellJ siteOf)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
@@ -71,6 +72,17 @@ def glLoopArgs (p : ℕ) : List V :=
   if p = 0 then [.n 60, .n (valf% «gkr_layer» "x_m"), .n (valf% «gkr_layer» "head"), .n (valf% «gkr_layer» "point_row"), .n 62, .n (valf% «gkr_layer» "tabs")]
   else [.n (62 + 78 * p), .n (valf% «gkr_layer» "x_m"), .n (valf% «gkr_layer» "head"), .n (64 + 78 * p), .n (66 + 78 * p), .n (valf% «gkr_layer» "tabs")]
 
+/-- `gkr_layer__L{p}_L{o}`'s index. -/
+def glIdx : ℕ → ℕ → ℕ
+  | 0, 0 => fn_idx% «gkr_layer__L0_L0»
+  | 1, 0 => fn_idx% «gkr_layer__L1_L0»
+  | 2, 0 => fn_idx% «gkr_layer__L2_L0»
+  | 3, 0 => fn_idx% «gkr_layer__L3_L0»
+  | 0, _ => fn_idx% «gkr_layer__L0_L1»
+  | 1, _ => fn_idx% «gkr_layer__L1_L1»
+  | 2, _ => fn_idx% «gkr_layer__L2_L1»
+  | _, _ => fn_idx% «gkr_layer__L3_L1»
+
 end
 
 public section
@@ -81,6 +93,11 @@ theorem glLoopArgs_eq (p : ℕ) : ∃ rest, glLoopArgs p = .n (glA0 p) :: .n (va
   · exact ⟨[.n (64 + 78 * p), .n (66 + 78 * p), .n (valf% «gkr_layer» "tabs")], by simp [glLoopArgs, glA0, h]⟩
 
 theorem glLoopParams_eq : glLoopParams = [.n (valf% «gkr_layer» «_loop0» "y"), .n (valf% «gkr_layer» «_loop0» "bound"), .n (valf% «gkr_layer» «_loop0» "head"), .n (valf% «gkr_layer» «_loop0» "qrow"), .n (valf% «gkr_layer» «_loop0» "nqrow"), .n (valf% «gkr_layer» «_loop0» "tabs")] := rfl
+
+/-- **The layer's index, its stream's cell and its loop's site.** -/
+theorem gl_idx : ∀ p < 4, ∀ o < 2, idxOf (glName p o) = some (glIdx p o) ∧ cellJ (glIdx p o) (.n (valf% «gkr_layer» "stream")) = 10 ∧
+    10 < fsN (glIdx p o) ∧ (siteOf (glIdx p o) ⟨glLoopName p o, glLoopArgs p, [], true⟩).isSome = true := by
+  decide +kernel
 
 /-- **The layer calls its loop only at its site**, its counter the constant `1`. -/
 theorem gl_loop_sites : ∀ p < 4, ∀ o < 2,
@@ -206,7 +223,7 @@ theorem gl_caller {fI : FnId} {fnI : Fn} (hfI : coreProgram.find? fI = some fnI)
     fI ∈ L ∨ (fI = g ∧ fnI.loop = true) := by
   have h := List.all_eq_true.mp (Res.calls_sites (Res.glCallers_all fnI (List.mem_of_find?_eq_some hfI)) hw c hc)
     _ (lookup_mem' hL)
-  have hnI : fnI.id = fI := fn_name_of_find hfI
+  have hnI : fnI.id = fI := Da.fn_name_of_find hfI
   simp only [hcf, hnI, bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
     List.contains_iff_mem] at h
   exact h

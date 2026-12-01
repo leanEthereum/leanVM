@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.XmssWinPops
 
-  The pops of the leanXMSS path in `main_loop2` (`lx_levels`, `lean_ethereum.py`): a layer's two windows pop the sixteen `"lx_path"` entries of the siblings their arms hint, in level order.
+  The pops of the leanXMSS path in `main_loop2` (`lx_levels`, `lean_ethereum.py:3804-3828`): a layer's two windows pop the sixteen `"lx_path"` entries of the siblings their arms hint, in level order.
 -/
 
 module
@@ -18,8 +18,8 @@ public import LeanVM.Guest.B1.Sig.XmssSegWinSpec
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Value
-open LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Guest.Memory
 
 @[expose] public section
 

@@ -11,7 +11,7 @@ module
 
 public import LeanVM.Guest.B1.Digest.ChildListDefs
 import LeanVM.Guest.ValRef
-import LeanVM.Compiler.KernelLit
+import LeanVM.Guest.KernelLit
 meta import LeanVM.Guest.B1.Digest.AtomsLit
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_loop0»
@@ -33,7 +33,7 @@ table pointer to `ent · g^(4e)`, the mark is written at `cov · g^j` and the fo
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
 @[expose] public section
 
@@ -64,11 +64,11 @@ def monoClaimOk (atoms : List Atom) (j gap pc pe : ℕ) (mark : V) : Bool :=
 
 /-- Claim `j`'s eleven atoms, the first claim's at `p0`, reached by `dropR`. -/
 noncomputable def monoWin (atoms : List Atom) (p0 j : ℕ) : List Atom :=
-  (KernelList.dropR atoms (p0 + 11 * j)).take 11
+  (B2C.dropR atoms (p0 + 11 * j)).take 11
 
 theorem monoWin_eq (atoms : List Atom) (p0 j : ℕ) :
     monoWin atoms p0 j = (atoms.drop (p0 + 11 * j)).take 11 := by
-  rw [monoWin, KernelList.dropR_eq]
+  rw [monoWin, B2C.dropR_eq]
 
 /-- Claims `lo ≤ j < lo + w` of `n` (those from `n` on pass). -/
 noncomputable def monoRecs (atoms : List Atom) (p0 g0 cov0 ent0 : ℕ) (mark : V) (n lo w : ℕ) : Bool :=

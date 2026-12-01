@@ -11,7 +11,7 @@ public import LeanVM.Guest.Count.VsOsDefs
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest LeanVM.Guest.Data LeanVM.Guest.B1.Whir
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest LeanVM.Guest.Data LeanVM.Guest.B1.Whir
 
 @[expose] public section
 
@@ -28,7 +28,7 @@ theorem statAtB_sound {f : FnId} {pre : List (ℕ × ℕ)} {b : Aff} {ks : List 
     (hcf : wcertOf f = .stat pre b ks) {asg : List (ℕ × ℕ)} {B : ℕ} (h : statAtB pre b asg B = true)
     {rd : Reader} {t : Tree} {args rets : List E} (hn : t.name = f) (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) (ha : ∀ q ∈ asg, args.getD q.1 0 = ofK (addressOfIndex q.2)) :
-    t.total Deployed.fs ≤ B := by
+    t.total B2C.fs ≤ B := by
   simp only [statAtB, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨hord, hpre⟩, hcs⟩, hle⟩ := h
   have hexp : ∀ k e, alook k asg = some e → argExp args k = e := fun k e he => by
@@ -73,7 +73,7 @@ theorem osAsgs_sound {m : ℕ} {f : FnId} {args : List E} (h : B1.osArgsOk m f a
 
 /-- **An arm's checked callee within `wSBos`** on the arguments the arm passes it. -/
 theorem leafOkB_sound {m : ℕ} {f : FnId} (h : leafOkB m f = true) :
-    TotalLeOn coreProgram Deployed.fs f (B1.osArgsOk m f) (fun _ => wSBos f) := by
+    TotalLeOn coreProgram B2C.fs f (B1.osArgsOk m f) (fun _ => wSBos f) := by
   intro rd t args rets hn hpre hv hb
   simp only [leafOkB, Bool.and_eq_true] at h
   obtain ⟨hnm, hk⟩ := h

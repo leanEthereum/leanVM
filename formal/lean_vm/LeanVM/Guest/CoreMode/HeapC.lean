@@ -9,8 +9,8 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapCSig
-public import LeanVM.Guest.CoreMode.HeapBase
-public import LeanVM.Core.Memory.SelArm
+public import LeanVM.Guest.Bridge.JumpCellsDefs
+public import LeanVM.Guest.Memory.SelArm
 import LeanVM.Guest.TrieFacts
 
 /-!
@@ -57,7 +57,7 @@ Written for the kernel as `heapOk`: tries keyed by `ℕ`, states and cells hande
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (Trie PowTree natSeq)
 open LeanVM.Guest.Check (getF setF)
 

@@ -19,7 +19,7 @@ encodings and arm starts (`slotsT_weq`, `prodT_weq`, `encT_weq`, `armStart_weq`)
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 
 @[expose] public section
 

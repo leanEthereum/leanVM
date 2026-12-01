@@ -18,7 +18,7 @@ import LeanVM.Guest.Data.ValNames.«da_pad_loop0»
 import LeanVM.Guest.Data.ValNames.«da_verify»
 import LeanVM.Guest.Data.ValNames.«da_verify_loop0»
 import LeanVM.Guest.Data.ValNames.«da_weights»
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `da_verify`, checked
@@ -34,7 +34,7 @@ the count's word, read at `byte_bits·n_blob` (`pairHashVOk`).
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 

@@ -11,16 +11,17 @@ module
 
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.B1.Main.IterK
-public import LeanVM.Core.Memory.Alloc
+public import LeanVM.Guest.Memory.Alloc
 public import LeanVM.Guest.B1.Da.VerifyDefs
 public import LeanVM.Guest.B1.Digest.MonoDefs
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Core.Memory
+open LeanVM.Guest.Memory
 
 @[expose] public section
 

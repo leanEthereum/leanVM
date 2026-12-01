@@ -10,7 +10,7 @@ public import LeanVM.Guest.Ref.Link
 public import LeanVM.Guest.Ref.Keccak
 public import LeanVM.Guest.B1.Da.Interface
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.Data.Source
 
 /-!
 # `da_verify_cell`, from its source
@@ -24,8 +24,8 @@ honest run; `CellLink.lean` ties the compiled function to it.
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Ref
-open LeanVM.Protocol.KeccakHash LeanVM.Core.Value.Keccak LeanVM.Guest.B1.Digest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

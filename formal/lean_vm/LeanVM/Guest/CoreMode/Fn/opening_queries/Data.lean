@@ -8,23 +8,19 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Core.Renumber
-public import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«opening_queries»
+public import LeanVM.Guest.Renumber
+public import LeanVM.Guest.CoreMode.Fam.ParamRef
+import LeanVM.Guest.Data.Source
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
 
-open LeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 
 /-- Its specializations whose counts are carried. -/
 def fns : List FnId :=
-  [fn_idx% «opening_queries__L0_L4_L16_L6_L0_L0_L0_L0_L0»,
-    fn_idx% «opening_queries__L0_L4_L16_L12_L0_L0_L0_L0_L0»,
-    fn_idx% «opening_queries__L0_L4_L16_L18_L0_L0_L0_L0_L0»,
-    fn_idx% «opening_queries__L0_L4_L16_L24_L0_L0_L0_L0_L0»,
-    fn_idx% «opening_queries__L1_L6_L32_L12_L0_L0_L0_L0_L0»,
+  [fn_idx% «opening_queries__L1_L6_L32_L12_L0_L0_L0_L0_L0»,
     fn_idx% «opening_queries__L1_L6_L32_L18_L0_L0_L0_L0_L0»,
     fn_idx% «opening_queries__L1_L6_L32_L24_L0_L0_L0_L0_L0»]
 

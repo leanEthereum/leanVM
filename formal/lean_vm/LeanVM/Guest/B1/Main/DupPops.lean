@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Main.MainGoalsG
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main_loop0»
 import LeanVM.Guest.Data.ValNames.«main_loop1»
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -27,7 +27,7 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.Hints (claimCells)
 open LeanVM.Guest.B1 (LowDef)

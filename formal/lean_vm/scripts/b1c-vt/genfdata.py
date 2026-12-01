@@ -3,7 +3,6 @@
 # position, `x`) and `vtFTags` (the window's statements evaluation does not settle, besides the
 # reads of `fp_w`: evaluations (0, k), permutations (1, j), weight blocks (3, t)), from vt_ir.txt.
 import re, os, textwrap
-import sys
 here = os.path.dirname(os.path.abspath(__file__))
 import sys
 sys.path.insert(0, here)

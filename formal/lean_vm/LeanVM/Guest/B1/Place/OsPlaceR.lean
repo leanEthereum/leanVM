@@ -8,9 +8,9 @@
 module
 
 public import LeanVM.Guest.B1.Place.OsPlace
-public import LeanVM.Core.Memory.SelArm
+public import LeanVM.Guest.Memory.SelArm
 public import LeanVM.Guest.B1.Opening.WalkMatch
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # Bodies at an arm, a valuation per memory
@@ -31,7 +31,7 @@ its loads in the caller's words or the buffers, its callees `KidsFromInT`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

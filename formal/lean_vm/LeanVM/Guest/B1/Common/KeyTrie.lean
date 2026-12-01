@@ -8,7 +8,7 @@
 module
 
 public import Mathlib.Data.List.Basic
-public import LeanVM.Core
+public import LeanVM.Guest.Core
 
 /-!
 # Matching by key
@@ -23,7 +23,6 @@ whatever the keys: a wrong key can only make the check fail.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Core
 /-- A binary trie of values, branching on a key's bits from the low end. -/
 inductive KeyTrie (α : Type) where
   | leaf (vs : List α)

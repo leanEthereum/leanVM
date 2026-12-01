@@ -104,8 +104,8 @@ def write_callees(LD, fns):
     body = header('LeanVM.Guest.Memory.GuestCallees',
                   'The functions of the guest\'s core IR by index: their callees\' indices (`calleeT`), for the\n'
                   '  certificate families (`Memory/Family`).',
-                  'public import LeanVM.Core.Memory.Static\n')
-    body += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Core.Memory\n\n@[expose] public section\n\n'
+                  'public import LeanVM.Guest.Memory.Static\n')
+    body += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
     body += tree_defs('calleeT', 'List ℕ', cl, lambda l: '[' + ', '.join(map(str, l)) + ']',
                       'The functions\' callees\' indices, by index.') + '\n'
     body += ('/-- The indices of function `j`\'s callees. -/\n'
@@ -209,13 +209,13 @@ def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
     for nm, m in zip(names, mods):
         t = header('%s.%s' % (mod, nm), 'Ranges of the walk of function %d\'s check (`StaticCut`).' % j,
                    'public import %s.Data\npublic import LeanVM.Guest.Memory.StaticCut\n' % mod)
-        t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Core LeanVM.Core.Memory LeanVM.Guest\n\npublic section\n' + ''.join(m)
+        t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Guest\n\npublic section\n' + ''.join(m)
         t += '\nend\nend LeanVM.Guest.Memory\n'
         write(os.path.join(D, nm + '.lean'), t)
     t = header('%s.Fn%d' % (mod, j), 'Function %d passes `%s`, by ranges of its walk.' % (j, chk),
                'public import %s.Data\npublic import LeanVM.Guest.Memory.StaticCut\n' % mod +
                ''.join('public import %s.%s\n' % (mod, nm) for nm in names) + 'public import LeanVM.Guest.CoreMode.Fam.LoopIdx\n')
-    t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Core LeanVM.Core.Memory LeanVM.Guest\n\npublic section\n' + ''.join(mods[-1])
+    t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Guest\n\npublic section\n' + ''.join(mods[-1])
     t += ('\nset_option maxRecDepth 100000 in\ntheorem %sRange_%d : RangeOk (%s) %d 1 := by\n%s\n%s\n'
           % (pre, j, chk, j, '\n'.join(steps), proof))
     t += '\nend\nend LeanVM.Guest.Memory\n'
@@ -241,7 +241,7 @@ def write_family(LD, fns, fam, pre, data, chk, rng, cost, RB, MB, doc, cut=None,
     for k, m in enumerate(mods):
         t = header('%s.Part%02d' % (mod, k), 'Ranges of the core IR passing `%s`.' % chk,
                    'public import %s.Data\npublic import %s\n' % (mod, imp))
-        t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Core LeanVM.Core.Memory LeanVM.Guest\n\npublic section\n'
+        t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Guest\n\npublic section\n'
         for a, n, _ in m:
             t += ('\nset_option maxRecDepth 100000 in\ntheorem %sRange_%d : RangeOk (%s) %d %d :=%s\n'
                   % (pre, a, chk, a, n, ' by\n  unfold RangeOk; decide +kernel' if rng is None else
@@ -251,7 +251,7 @@ def write_family(LD, fns, fam, pre, data, chk, rng, cost, RB, MB, doc, cut=None,
     rs = sorted([(a, n) for m in mods for a, n, _ in m] + [(j, 1) for j in big])
     t = header('%s.All' % mod, doc, ''.join('public import %s.Part%02d\n' % (mod, k) for k in range(len(mods))) +
                ''.join('public import %s.Fn%d\n' % (mod, j) for j in big))
-    t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Core LeanVM.Core.Memory LeanVM.Guest\n\npublic section\n'
+    t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Guest\n\npublic section\n'
     t += ('\n/-- **Every function passes.** -/\ntheorem %s_all : RangeOk (%s) 0 coreProgram.length := by\n'
           '  rw [coreProgram_length]\n  have h := %s\n  exact h\n\nend\nend LeanVM.Guest.Memory\n'
           % (pre, chk, chain(rs, lambda a: '%sRange_%d' % (pre, a))))

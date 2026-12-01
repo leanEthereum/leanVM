@@ -11,10 +11,10 @@ public import LeanVM.Guest.B1.Bits.GPower
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«rs_eq_run»
-import LeanVM.Core.Value.FieldBits
+import LeanVM.Guest.Value.FieldBits
 import LeanVM.ToMathlib.List
 meta import LeanVM.Guest.KernelRfl
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `rs_eq_run` (lean_ethereum.py)
@@ -32,7 +32,7 @@ The rows from the chunks and back: `rows_of_chunks`, `chunks_of_rows` (chunk `t`
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

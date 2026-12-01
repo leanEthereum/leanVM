@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.Ref.Lang
-public import LeanVM.Core.Value.KeccakSponge
+public import LeanVM.Guest.Value.KeccakSponge
 public import LeanVM.Guest.B1.Common.Basic
 
 /-!
@@ -30,8 +30,8 @@ a literal zero, `addCell`), and its four capacity cells, the last block writing 
 
 namespace LeanVM.Guest.Ref
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-open LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

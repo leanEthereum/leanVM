@@ -17,9 +17,9 @@ an input of `n` numbers and an output of `o`, the decoder's function `0` costs a
 
   `1100·n + 600·o + 201000·S + (698 + readersWord)·2^κ + decConst`:
 
-the input read (`1100` a number), the baby-step tables (`2^33`, once), the lane table (`698` a
-power, `2^max(κ, 19)` of them) and the pc table, the replay (at most `201000` a step), the sites'
-place codes, the readers (`readers_le`, `58` fallback logarithms
+the input read (`1100` a number), the baby-step tables (`2^33`, once), the powers table, the lane
+table (`698` a power, `2^max(κ, 19)` of them) and the pc table, the replay (`201000` a step, every
+bound off the lane table), the sites' cells, the readers (`readers_le`, `58` fallback logarithms
 of `dlB` each), the decoding flattened (`600` a number, `flatDecodingC_le`).
 -/
 
@@ -48,9 +48,12 @@ theorem decoderPrice_le {input : PublicInput} {t : Execution guestProgram}
   have hp30 : 2 ^ t.logMemorySize ≤ 2 ^ 30 := Nat.pow_le_pow_right (by omega) hκ
   have c1 := readDecoderInputC_le guestProgram t (by omega) (by omega)
   have c2 := discreteLogTablesC_le
+  have c3 := genPows_c0_le
   have c4 := tablesRC_le (d := Dict.empty) (fresh_empty tagEntries) hm
-  have c5 := replayR_c0_le guestProgram (by omega) (by omega) t.memory t.stepCount Registers.initial hS
-    (replayOK_tablesR hm)
+  have c5 := replayR_c0_le guestProgram (by omega) (by omega) t.memory
+    (discreteLogWith discreteLogTables)
+    (pdl₀ := fun x ↦ decoderFlatDC.lam0.price discreteLogTables x + capture 1) Fast.genPows
+    t.stepCount Registers.initial hS (replayOK_tablesR hm)
   have c6 := cellTabs_c0_le
   have c7 := readers_le hv _ pdl_le
   have hD : (decodeSitesD Dict.empty (discreteLogWith discreteLogTables) guestProgram t.memory

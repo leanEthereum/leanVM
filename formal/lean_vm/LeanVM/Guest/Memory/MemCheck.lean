@@ -9,9 +9,9 @@
 module
 
 public import LeanVM.Guest.Memory.CalleeIdx
-public import LeanVM.Core.Memory.Fresh
-public import LeanVM.Core.Memory.Tree
-public import LeanVM.Core.Memory.SizeTotal
+public import LeanVM.Guest.Memory.Fresh
+public import LeanVM.Guest.Memory.Tree
+public import LeanVM.Guest.Memory.SizeTotal
 public import LeanVM.Guest.CoreIds
 public import LeanVM.Guest.Data.NameStrings
 
@@ -31,9 +31,7 @@ kernel check is checked by ranges of its statements (`memB_drop`, `memF_of`).
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Core.Memory
-
-open LeanVM.Core
+open LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
 

@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Place.ArmMuteDef
 
 namespace LeanVM.Guest.B1.Arm
 
-open LeanVM.Core LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Core LeanVM.Guest.B1.Whir
 
 @[expose] public section
 

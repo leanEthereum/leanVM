@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Main.KidCoverAt
 public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Core.Memory.Size
+public import LeanVM.Guest.Memory.Size
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -20,7 +20,7 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Digest
 open LeanVM.Guest.B1 (CompleteAtDTB Returns completeAt_of_rel_pureBat)
 

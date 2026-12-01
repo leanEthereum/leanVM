@@ -8,15 +8,16 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Core.Renumber
-public import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer»
+public import LeanVM.Guest.Renumber
+public import LeanVM.Guest.CoreMode.Fam.ParamRef
+import LeanVM.Guest.Data.Source
+import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
 
 namespace LeanVM.Guest.CoreMode.Own.gkr_layer
 
-open LeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 

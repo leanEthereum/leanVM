@@ -7,15 +7,15 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.VkT
-import LeanVM.Compiler.KernelLit
+import LeanVM.Guest.KernelLit
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Core LeanVM.Guest.B1
+open LeanVM.Guest.Core LeanVM.Guest.B1
 
 @[expose] public section
 
-open LeanVM.Compiler.KernelLit in
+open LeanVM.Guest.KernelLit in
 kernel_rfl vk_body : (fn% «verify_keccak»).body = vkT
 
 end

@@ -12,11 +12,11 @@ public import LeanVM.Guest.B1.Da.VecCChk
 public import LeanVM.Guest.B1.Tables.FlatAt
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_verify_cell»
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 

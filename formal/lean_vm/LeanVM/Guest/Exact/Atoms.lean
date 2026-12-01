@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Core.Exact
-public import LeanVM.Core.Memory.SizeTotal
+public import LeanVM.Guest.Exact.Defs
+public import LeanVM.Guest.Memory.SizeTotal
 
 /-!
 # Every atom
@@ -21,7 +21,7 @@ a kernel evaluation of its own. A block none of whose atoms satisfies `p` passes
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest.Core
 
 @[expose] public section
 
@@ -36,7 +36,7 @@ def isComputed : Atom → Bool
 end
 end LeanVM.Guest.Memory
 
-namespace LeanVM.Core
+namespace LeanVM.Guest.Core
 
 @[expose] public section
 
@@ -102,11 +102,11 @@ theorem armsNextOk_of_atomsAll : ∀ (as : List (List Stmt)), Stmt.armsAtomsAll 
 end
 
 end
-end LeanVM.Core
+end LeanVM.Guest.Core
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest.Core
 
 @[expose] public section
 

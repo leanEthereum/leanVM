@@ -7,8 +7,8 @@
 module
 
 public import LeanVM.Guest.CoreMode.Heap
-public import LeanVM.Core.Memory.Static
-public import LeanVM.Core.Memory.Fresh
+public import LeanVM.Guest.Memory.Static
+public import LeanVM.Guest.Memory.Fresh
 
 /-!
 # Heap signatures at a site
@@ -18,7 +18,7 @@ The definitions `heapOkC` (`HeapC.lean`) checks against: a signature's slots as 
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (Trie PowTree natSeq)
 open LeanVM.Guest.Check (getF setF)
 

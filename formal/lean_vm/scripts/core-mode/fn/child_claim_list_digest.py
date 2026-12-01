@@ -95,7 +95,7 @@ def deployed_value(W, name):
 
 def deployed_parts(W):
     """`DeployedC`'s `ccC_eq`."""
-    return [dict(mod='DeployedC', key=1, items=[W.thm('ccC_eq', 'ccC Deployed.fs wSB', W.v('ccC'))])]
+    return [dict(mod='DeployedC', key=1, items=[W.thm('ccC_eq', 'ccC B2C.fs wSB', W.v('ccC'))])]
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

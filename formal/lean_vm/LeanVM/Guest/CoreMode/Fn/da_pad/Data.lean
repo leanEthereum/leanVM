@@ -8,11 +8,11 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Core.Renumber
+public import LeanVM.Guest.Renumber
 
 namespace LeanVM.Guest.CoreMode.Own.da_pad
 
-open LeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 

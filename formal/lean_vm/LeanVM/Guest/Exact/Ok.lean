@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Guest.Exact.Free
-public import LeanVM.Core.Value.Bits
+public import LeanVM.Guest.Value.Bits
 
 /-!
 # Exact on every valid path
@@ -25,7 +25,7 @@ are pinned by the next atom but a list of sites, each exact on every path that h
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat kToNat gen)
 
 @[expose] public section

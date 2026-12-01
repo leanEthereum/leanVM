@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.Main.Body
 public import LeanVM.Guest.B1.Fwd.Canon
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -26,7 +26,7 @@ checks, the loads through `main`'s buffers and the header, the touches through t
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

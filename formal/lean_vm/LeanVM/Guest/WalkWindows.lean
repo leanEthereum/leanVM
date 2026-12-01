@@ -1,13 +1,13 @@
 /-
   LeanVM.Guest.WalkWindows
 
-  The windows `opening_queries`' Merkle walk dispatches on, for the guest's semantic relations
-  (`WalkTags.lean`): definitions only, apart from B1's proofs.
+  The windows `opening_queries`' Merkle walk dispatches on, for the checker's semantic relations
+  (`Glob.sem`, `WalkTags.lean`): definitions only, apart from B1's proofs.
 -/
 
 module
 
-public import LeanVM.Core
+public import LeanVM.Guest.Core
 public import Statement.Field
 
 /-!
@@ -24,15 +24,14 @@ obligations are: `WinsP` (a pointer's path windows), `WinWalkP` (a deeper loop's
 (a level-0 loop's, two pointers an iteration at offsets `0`, `1`), `OqStartP` (a level-0
 specialization's on its window pointers `t`, `n_iters_g` and `odd_g`).
 
-They are defined here apart from B1's proofs (`B1/Bits/QueryWindowsT.lean`,
+They are defined here so that the check context (`Glob`), and with it the kernel-checked
+certificates and the decoder's table checks, do not import B1 (`B1/Bits/QueryWindowsT.lean`,
 `B1/Opening/WalkDefs.lean` re-export them; their facts are `B1/Opening/QueriesWalk.lean`'s).
 -/
 
 namespace LeanVM.Guest.B1
 
-
-open LeanVM.Core
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 

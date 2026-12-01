@@ -14,7 +14,7 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode.Own.open_stacked
 
-open LeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 

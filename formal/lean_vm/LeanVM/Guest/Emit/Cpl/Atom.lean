@@ -1,0 +1,336 @@
+/-
+  LeanVM.Guest.Emit.Cpl.Atom
+
+  An atom's emitted code runs on the honest frame.
+-/
+
+module
+
+public import LeanVM.Guest.Emit.Cpl.Seg
+
+/-!
+# Atoms
+
+`seg_atom`: on a frame where each value the atom names holds its word at its cell (`hv`, for the
+values `plumbOk`'s `atomOk` places in the frame), each range check temporary too (`ht`), the
+atom's relation holds (`Atom.Holds`) and a frame address is its run's (`ha`), the atom's emitted
+code is a segment of the run. Its filed facts and frame addresses keep the scope's claims.
+-/
+
+namespace LeanVM.Guest.Emit
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Guest.B2C LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
+
+@[expose] public section
+
+section
+
+variable {κ : ℕ} {X : Ctx} {L : MemoryImage κ} {fp : ℕ} {E : List EInstr} {code : List OffsetInstruction}
+
+theorem sfx_of {st st' fin : St} (h : Grows st st') (hg : Grows st' fin) (hfin : Sfx E fin) : Sfx E st :=
+  Sfx.of_grows h (Sfx.of_grows hg hfin)
+
+theorem rd_add (fp o : ℕ) : L.read (addressOfIndex fp * addressOfIndex o) = L.read (addressOfIndex (fp + o)) := by
+  rw [gmul]
+
+/-- The words of an atom's frame: the values and temporaries at their cells, the relation, a frame
+address its run's. -/
+structure AtomEnv (cl : V → ℕ) (q : Q) (σ : Val) (a : Core.Atom) : Prop where
+  hv : ∀ v ∈ atomUses a, vOk cl q v = true → L.read (addressOfIndex fp * addressOfIndex (cl v)) = some (σ v)
+  ht : ∀ t ∈ atomTmps a, inF q (cl t) = true →
+    L.read (addressOfIndex fp * addressOfIndex (cl t)) = some (σ t)
+  rel : a.Holds L.read σ
+  addr : ∀ p r rs, a = .frameAddr p (r :: rs) → σ p = ofK (addressOfIndex (fp + cl r))
+
+theorem vsOk_mem {cl : V → ℕ} {q : Q} {vs : List V} (h : vsOk cl q vs = true) {v : V} (hv : v ∈ vs) :
+    vOk cl q v = true := by
+  induction vs with
+  | nil => cases hv
+  | cons w ws ih =>
+      simp only [CplK.vsOk, Bool.and_eq_true] at h
+      rcases List.mem_cons.mp hv with rfl | hv
+      · exact h.1
+      · exact ih h.2 hv
+
+theorem noJump_set {o : ℕ} {k : Imm} : ∀ a b c, EInstr.set o k ≠ .jump a b c := by intro _ _ _ h; cases h
+theorem noJump_xor {x y z : ℕ} : ∀ a b c, EInstr.xor x y z ≠ .jump a b c := by intro _ _ _ h; cases h
+theorem noJump_mul {x y z : ℕ} : ∀ a b c, EInstr.mul x y z ≠ .jump a b c := by intro _ _ _ h; cases h
+theorem noJump_deref {x y z : ℕ} {m : DerefMode} : ∀ a b c, EInstr.deref x y z m ≠ .jump a b c := by
+  intro _ _ _ h; cases h
+
+theorem seg_putArith (hc : CodeOk X E code) {d : ℕ} {i : EInstr} {st : St} (hs : Sfx E (putArith d i st))
+    (hj : ∀ a b c, i ≠ .jump a b c) (hi : ∀ o k, i ≠ .set o k)
+    (he : ScOk X L fp st.sc → EHolds X L st.pc (addressOfIndex fp) i) : Seg X L fp st (putArith d i st) 0 := by
+  unfold putArith at hs ⊢
+  cases hb : (bit st.must d && !idemNew st.sc d i) <;> simp only [hb, Bool.cond_true, Bool.cond_false] at hs ⊢
+  · exact seg_setAvail (seg_put hc (Sfx.of_grows (keeps_setAvail _ _ _).grows hs) hj he)
+      fun _ o k h ↦ absurd h (hi o k)
+  · exact seg_put hc hs hj he
+
+theorem hintW_keeps (cl : V → ℕ) (h : Hint) (st : St) : Keeps st (hintWK cl h st) ∧ (hintWK cl h st).sc = st.sc := by
+  have hd : ∀ (d : Dest) (st : St), Keeps st (destWK cl d st) ∧ (destWK cl d st).sc = st.sc := by
+    intro d st
+    cases d
+    · exact ⟨keeps_freshL _ _, freshL_sc _ _⟩
+    · exact ⟨Keeps.refl _, rfl⟩
+  cases h <;> simp only [hintWK] <;>
+    first | exact hd _ _ | exact ⟨keeps_freshL _ _, freshL_sc _ _⟩ | exact ⟨keeps_freshW _ _, freshW_sc _ _⟩
+
+/-- A `JUMP` on a cell holding `0` falls through, its other cells in `K`. -/
+theorem seg_jumpFall (hc : CodeOk X E code) {oc od of : ℕ} {st : St} (hs : Sfx E (put (.jump oc od of) st))
+    (he : ScOk X L fp st.sc → ∃ d f, L.read (addressOfIndex fp * addressOfIndex oc) = some 0 ∧
+      L.read (addressOfIndex fp * addressOfIndex od) = some d ∧ L.read (addressOfIndex fp * addressOfIndex of) = some f ∧
+      IsInK d ∧ IsInK f) :
+    Seg X L fp st (put (.jump oc od of) st) 0 := by
+  intro hsc
+  obtain ⟨hE, -⟩ := Sfx.of_put hs
+  refine ⟨?_, hsc.put _⟩
+  obtain ⟨d, f, h0, hd, hf, hdK, hfK⟩ := he hsc
+  have r := runC_emittedJump (L := L) hc.lock hc.fetch hE (fp := addressOfIndex fp)
+    (r := ⟨addressOfIndex (X.entry + st.pc + 1), addressOfIndex fp⟩)
+    ⟨0, d, f, h0, hd, hf, by rw [← ofK_zero]; exact inK_ofK 0, hdK, hfK, by simp⟩
+  unfold reg
+  rw [put_pc, ← Nat.add_assoc]
+  convert r using 1
+  funext op
+  rw [spanC_put, Pi.zero_apply, Nat.add_zero]
+
+theorem outCellsOf_eq {oc oc' : KeccakOutputCells} (h : outCellsOf oc'.cellCount = some oc) : oc = oc' := by
+  cases oc' <;> simp [outCellsOf, KeccakOutputCells.cellCount] at h <;> exact h.symm
+
+/-- **An atom's code runs.** -/
+theorem seg_atom (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoFail fin) (hm : X.main = true → fp = 0)
+    {cl : V → ℕ} {q : Q} {σ : Val} {s : Site} {a : Core.Atom} (hpk : atomOk cl q s a = true)
+    (env : AtomEnv (L := L) (fp := fp) cl q σ a) {st : St} (hg : Grows (emitAtomK X cl s a st) fin) :
+    Seg X L fp st (emitAtomK X cl s a st) 0 := by
+  cases a with
+  | const d x =>
+      simp only [emitAtomK, atConst] at hg ⊢
+      cases hf : Nat.beq s.form 1 <;> simp only [hf, Bool.cond_true, Bool.cond_false] at hg ⊢
+      · simp only [CplK.atomOk, hf, Bool.cond_false] at hpk
+        have hd := env.hv d (by simp [atomUses]) hpk
+        have hx : σ d = x := env.rel
+        have hval : L.read (addressOfIndex fp * addressOfIndex (cl d)) =
+            some (immVal X (.lit (limbNat x 0) (limbNat x 1))) := by
+          rw [hd, hx]; exact congrArg some (eq_imm_of_limbs rfl rfl)
+        refine seg_setAvail (seg_put hc (sfx_of (keeps_setAvail _ _ _).grows hg hfin) noJump_set fun _ ↦ hval) ?_
+        intro _ o k hi
+        cases hi
+        rw [← rd_add]; exact hval
+      · exact seg_need hg hnf
+  | add d a b =>
+      simp only [emitAtomK, atAdd] at hg ⊢
+      cases hf : Nat.beq s.form 1 <;> simp only [hf, Bool.cond_true, Bool.cond_false] at hg ⊢
+      · simp only [CplK.atomOk, hf, Bool.cond_false] at hpk
+        have hd := env.hv d (by simp [atomUses]) (vsOk_mem hpk (by simp))
+        have ha := env.hv a (by simp [atomUses]) (vsOk_mem hpk (by simp))
+        have hb := env.hv b (by simp [atomUses]) (vsOk_mem hpk (by simp))
+        have hr : σ d = σ a + σ b := env.rel
+        exact seg_putArith hc (Sfx.of_grows hg hfin) noJump_xor (by intro _ _ h; cases h)
+          fun _ ↦ ⟨_, _, ha, hb, by rw [hd, hr]⟩
+      · exact seg_need hg hnf
+  | mul d a b =>
+      simp only [emitAtomK, atMul] at hg ⊢
+      cases hf : Nat.beq s.form 1 <;> simp only [hf, Bool.cond_true, Bool.cond_false] at hg ⊢
+      · simp only [CplK.atomOk, hf, Bool.cond_false] at hpk
+        have hd := env.hv d (by simp [atomUses]) (vsOk_mem hpk (by simp))
+        have ha := env.hv a (by simp [atomUses]) (vsOk_mem hpk (by simp))
+        have hb := env.hv b (by simp [atomUses]) (vsOk_mem hpk (by simp))
+        have hr : σ d = σ a * σ b := env.rel
+        exact seg_putArith hc (Sfx.of_grows hg hfin) noJump_mul (by intro _ _ h; cases h)
+          fun _ ↦ ⟨_, _, ha, hb, by rw [hd, hr]⟩
+      · exact seg_need hg hnf
+  | copy d s' =>
+      simp only [emitAtomK, atCopy] at hg ⊢
+      cases hf : Nat.beq (cl d) (cl s') <;> simp only [hf, Bool.cond_true, Bool.cond_false] at hg ⊢
+      · simp only [CplK.atomOk, hf, Bool.cond_false] at hpk
+        have hd := env.hv d (by simp [atomUses]) (vsOk_mem hpk (by simp))
+        have hs' := env.hv s' (by simp [atomUses]) (vsOk_mem hpk (by simp))
+        have hr : σ d = σ s' := env.rel
+        have hg := (keeps_copyBnd _ _ _).grows.trans hg
+        have hn := need_true ((grows_put _ _).trans hg) hnf
+        have hq := need_eq ((grows_put _ _).trans hg) hnf
+        rw [hq] at hg ⊢
+        exact seg_copyBnd (seg_put hc (Sfx.of_grows hg hfin) noJump_mul fun hsc ↦
+          ⟨_, _, hs', by rw [rd_add]; exact holds_sound hsc hn, by rw [hd, hr, imm_one, mul_one]⟩)
+      · exact Seg.refl st
+  | load d p off =>
+      simp only [emitAtomK, atLoad] at hg ⊢
+      have hr : LoadHolds L.read (σ p) off (σ d) := env.rel
+      cases hf1 : Nat.beq s.form 1 <;> simp only [hf1, Bool.cond_true, Bool.cond_false] at hg ⊢
+      · simp only [CplK.atomOk, hf1, Bool.cond_false] at hpk
+        have hd := env.hv d (by simp [atomUses]) (vsOk_mem hpk (by simp))
+        have hp := env.hv p (by simp [atomUses]) (vsOk_mem hpk (by simp))
+        cases hf2 : Nat.beq s.form 2 <;> simp only [hf2, Bool.cond_true, Bool.cond_false] at hg ⊢
+        · exact seg_put hc (Sfx.of_grows hg hfin) noJump_deref fun _ ↦ ⟨_, _, hp, hr.1, hd, hr.2⟩
+        · rcases hfa : getF st.sc.fa (cl p) with _ | ⟨b, e, w⟩ <;> simp only [hfa] at hg ⊢
+          · exact (push_fail_false hg hnf).elim
+          · refine seg_put hc (Sfx.of_grows hg hfin) noJump_deref fun hsc ↦ ?_
+            obtain ⟨hpc, -, hb⟩ := hsc.addr _ b e w hfa
+            have hσp : σ p = ofK (addressOfIndex (fp + e)) := by
+              rw [← rd_add, hp] at hpc; exact Option.some.inj hpc
+            refine ⟨_, _, by rw [rd_add]; exact hb, inK_ofK _, hd, ?_⟩
+            have := hr.2
+            rw [hσp, limb_ofK0, ← gmul] at this
+            rw [limb_ofK0, show e.add off = e + off from rfl, ← gmul, ← mul_assoc]
+            exact this
+      · exact seg_need hg hnf
+  | assertEq a b =>
+      simp only [emitAtomK, atAssertEq] at hg ⊢
+      simp only [CplK.atomOk] at hpk
+      have ha := env.hv a (by simp [atomUses]) (vsOk_mem hpk (by simp))
+      have hb := env.hv b (by simp [atomUses]) (vsOk_mem hpk (by simp))
+      have hr : σ a + σ b = 0 := env.rel
+      have hn := need_true ((grows_put _ _).trans hg) hnf
+      have hq := need_eq ((grows_put _ _).trans hg) hnf
+      rw [hq] at hg ⊢
+      have hab : σ b = σ a := by
+        have := char2 (σ a) (σ b)
+        rw [hr, add_zero] at this
+        exact this.symm
+      exact seg_put hc (Sfx.of_grows hg hfin) noJump_mul fun hsc ↦
+        ⟨_, _, ha, by rw [rd_add]; exact holds_sound hsc hn, by rw [hb, imm_one, mul_one, hab]⟩
+  | assertNe x i p =>
+      simp only [emitAtomK, atAssertNe] at hg ⊢
+      simp only [CplK.atomOk] at hpk
+      have hx := env.hv x (by simp [atomUses]) (vsOk_mem hpk (by simp))
+      have hi := env.hv i (by simp [atomUses]) (vsOk_mem hpk (by simp))
+      have hp := env.hv p (by simp [atomUses]) (vsOk_mem hpk (by simp))
+      have hr : σ p = σ x * σ i ∧ σ p = 1 := env.rel
+      have hset : L.read (addressOfIndex fp * addressOfIndex (cl p)) = some (immVal X (.lit 1 0)) := by
+        rw [hp, hr.2]; exact congrArg some imm_one.symm
+      have hmul : EHolds X L 0 (addressOfIndex fp) (.mul (cl x) (cl i) (cl p)) :=
+        ⟨_, _, hx, hi, by rw [hp, hr.1]⟩
+      have hg' := (keeps_setAvail _ _ _).grows.trans hg
+      refine seg_setAvail ?_ fun _ o k h ↦ by cases h; rw [← rd_add]; exact hset
+      cases hf : Nat.beq s.form 1 <;> simp only [hf, Bool.cond_true, Bool.cond_false] at hg' ⊢
+      · exact seg_trans0 (grows_put _ _) (grows_push _ _)
+          (seg_put hc (sfx_of (grows_push _ _) hg' hfin) noJump_mul fun _ ↦ hmul)
+          (seg_push hc (Sfx.of_grows hg' hfin) noJump_set fun _ ↦ hset)
+      · exact seg_trans0 (grows_put _ _) (grows_put _ _)
+          (seg_put hc (sfx_of (grows_put _ _) hg' hfin) noJump_set fun _ ↦ hset)
+          (seg_put hc (Sfx.of_grows hg' hfin) noJump_mul fun _ ↦ hmul)
+  | rangeCheck x y t1 t2 k =>
+      simp only [emitAtomK, atRangeCheck] at hg ⊢
+      simp only [CplK.atomOk, Bool.and_eq_true] at hpk
+      obtain ⟨⟨hvs, h1⟩, h2⟩ := hpk
+      have hx := env.hv x (by simp [atomUses]) (vsOk_mem hvs (by simp))
+      have hy := env.hv y (by simp [atomUses]) (vsOk_mem hvs (by simp))
+      have hk := env.hv k (by simp [atomUses]) (vsOk_mem hvs (by simp))
+      have ht1 := env.ht t1 (by simp [atomTmps]) h1
+      have ht2 := env.ht t2 (by simp [atomTmps]) h2
+      have hr : LoadHolds L.read (σ x) 0 (σ t1) ∧ σ k = σ x * σ y ∧ LoadHolds L.read (σ y) 0 (σ t2) := env.rel
+      have hg' := (keeps_setAvail _ _ _).grows.trans ((keeps_fileRange _ _ _ _).grows.trans hg)
+      refine seg_fileRange (seg_setAvail (seg_trans0 ((grows_put _ _).trans (grows_put _ _)) (grows_put _ _) (seg_trans0 (grows_put _ _)
+        (grows_put _ _) (seg_put hc (sfx_of ((grows_put _ _).trans (grows_put _ _)) hg' hfin) noJump_deref fun _ ↦
+          ⟨_, _, hx, hr.1.1, ht1, hr.1.2⟩)
+        (seg_put hc (sfx_of (grows_put _ _) hg' hfin) noJump_mul fun _ ↦
+          ⟨_, _, hy, hx, by rw [hk, hr.2.1, mul_comm]⟩))
+        (seg_put hc (Sfx.of_grows hg' hfin) noJump_deref fun _ ↦ ⟨_, _, hy, hr.2.2.1, ht2, hr.2.2.2⟩))
+        fun _ o k h ↦ by cases h)
+  | assertInK a b =>
+      simp only [emitAtomK, atAssertInK] at hg ⊢
+      simp only [CplK.atomOk] at hpk
+      have ha := env.hv a (by simp [atomUses]) (vsOk_mem hpk (by simp))
+      have hb := env.hv b (by simp [atomUses]) (vsOk_mem hpk (by simp))
+      have hr : IsInK (σ a) ∧ IsInK (σ b) := env.rel
+      have hn := need_true ((grows_put _ _).trans hg) hnf
+      have hq := need_eq ((grows_put _ _).trans hg) hnf
+      rw [hq] at hg ⊢
+      exact seg_jumpFall hc (Sfx.of_grows hg hfin) fun hsc ↦
+        ⟨_, _, by rw [rd_add, holds_sound hsc hn, imm_zero], ha, hb, hr.1, hr.2⟩
+  | keccak ins outs iO oO =>
+      simp only [emitAtomK, atKeccak] at hg ⊢
+      simp only [CplK.atomOk, Bool.and_eq_true] at hpk
+      have hr : ins.length = 13 ∧ ∃ oc', outs.length = oc'.cellCount ∧
+          KeccakCellsRelation (cells13 (ins.map σ)) iO (cells13 (outs.map σ)) oO oc' := env.rel
+      obtain ⟨hl, oc', hol, hrel⟩ := hr
+      have hvi : ∀ v ∈ ins, L.read (addressOfIndex fp * addressOfIndex (cl v)) = some (σ v) :=
+        fun v hv ↦ env.hv v (by simp [atomUses, hv]) (vsOk_mem hpk.1 hv)
+      have hvo : ∀ v ∈ outs, L.read (addressOfIndex fp * addressOfIndex (cl v)) = some (σ v) :=
+        fun v hv ↦ env.hv v (by simp [atomUses, hv]) (vsOk_mem hpk.2 hv)
+      have hlenI : (cellsOfK cl ins).length = ins.length := List.length_map _
+      have hlenO : (cellsOfK cl outs).length = outs.length := List.length_map _
+      have hgetI : ∀ (k : ℕ) (hk : k < ins.length), (cellsOfK cl ins)[k]? = some (cl ins[k]) := by
+        intro k hk; simp [cellsOfK, hk]
+      have hgetO : ∀ (k : ℕ) (hk : k < outs.length), (cellsOfK cl outs)[k]? = some (cl outs[k]) := by
+        intro k hk; simp [cellsOfK, hk]
+      unfold emitKeccak at hg ⊢
+      generalize cellsOfK cl ins = I at hg hlenI hgetI ⊢
+      generalize cellsOfK cl outs = O at hg hlenO hgetO ⊢
+      revert hg hlenI hgetI hlenO hgetO
+      split
+      · rename_i m0 m1 m2 m3 t q1 q2 q3 b8 c q4 q5 q6 o os
+        intro hlenI hgetI hg hlenO hgetO
+        cases hb : (beqN [m0, m1, m2, m3, t, q1, q2, q3, b8, c, q4, q5, q6] (kIns m0 m1 m2 m3 t b8 c) &&
+            beqN (o :: os) (kOuts o (Nat.succ os.length))) <;>
+          simp only [Bool.cond_false, Bool.cond_true] at ⊢ <;> simp only [hb, Bool.cond_false, Bool.cond_true] at hg
+        · exact (push_fail_false hg hnf).elim
+        · obtain ⟨hI, hO⟩ := Bool.and_eq_true _ _ |>.mp hb
+          rw [beqN_eq, beq_iff_eq, kIns_eq] at hI
+          rw [beqN_eq, beq_iff_eq, kOuts_eq] at hO
+          rcases hoc : outCellsOf (Nat.succ os.length) with _ | oc <;> simp only [hoc] at hg ⊢
+          · exact (push_fail_false hg hnf).elim
+          · have hn : Nat.succ os.length = oc'.cellCount := by
+              rw [← hol, ← hlenO]; rfl
+            rw [hn] at hoc
+            have hoc' := outCellsOf_eq hoc
+            subst hoc'
+            refine seg_put hc (Sfx.of_grows hg hfin) (by intro _ _ _ h; cases h) fun _ ↦ ?_
+            refine ⟨cells13 (ins.map σ), cells13 (outs.map σ), fun k ↦ ?_, fun k hk ↦ ?_, hrel⟩
+            · have hk : k.val < ins.length := by rw [hl]; exact k.isLt
+              have h1 := hgetI k.val hk
+              rw [hI] at h1
+              simp only [keccakIns, List.getElem?_map, List.getElem?_range k.isLt, Option.map_some,
+                Option.some.injEq] at h1
+              rw [h1, hvi _ (List.getElem_mem hk)]
+              simp [cells13, hk]
+            · have hk' : k.val < outs.length := by rw [hol]; exact hk
+              have h1 := hgetO k.val hk'
+              rw [hO] at h1
+              have hk2 : k.val < Nat.succ os.length := by rw [hn]; exact hk
+              simp only [keccakOuts, List.getElem?_map, List.getElem?_range hk2, Option.map_some,
+                Option.some.injEq] at h1
+              rw [h1, hvo _ (List.getElem_mem hk')]
+              simp [cells13, hk']
+      · intro _ _ hg _ _
+        exact (push_fail_false hg hnf).elim
+  | frameAddr p run =>
+      simp only [emitAtomK, atFrameAddr] at hg ⊢
+      simp only [CplK.atomOk] at hpk
+      have hp := env.hv p (by simp [atomUses]) hpk
+      cases run with
+      | nil => simp only [cellsOfK, List.map_nil] at hg; exact (push_fail_false hg hnf).elim
+      | cons r rs =>
+          simp only [cellsOfK, List.map_cons] at hg ⊢
+          cases hb : (fpOk X st.sc (cell0 s) && runCells (cl r) (cl r :: List.map (cl) rs))
+          · simp only [hb, Bool.cond_false] at hg; exact (push_fail_false hg hnf).elim
+          · simp only [hb, Bool.cond_true] at hg ⊢
+            have hfp : fpOk X st.sc (cell0 s) = true := (Bool.and_eq_true _ _).mp hb |>.1
+            have hσ := env.addr p r rs rfl
+            unfold fileFa at hg ⊢
+            rcases hfa : getF st.sc.fa (cl p) with _ | ⟨b0, e0, w0⟩ <;> simp only [hfa] at hg ⊢
+            · refine Seg.keeps ⟨rfl, rfl⟩ fun hsc ↦ ⟨hsc.self, hsc.av, fun c b e w hc ↦ ?_⟩
+              rcases getF_setF_or (show getF (setF (cell0 s, cl r, false) indexDepth st.sc.fa (cl p)) c =
+                some (b, e, w) from hc) with ⟨rfl, he⟩ | hc
+              · cases he
+                refine ⟨by rw [← rd_add, hp, hσ], ?_, fpOk_sound hsc hm hfp⟩
+                simp only [fpOk, Bool.and_eq_true] at hfp; exact hfp.1
+              · exact hsc.addr c b e w hc
+            · exact seg_need hg hnf
+  | hint h =>
+      simp only [emitAtomK, atHint] at hg ⊢
+      exact Seg.keeps (hintW_keeps _ _ _).1 fun hsc ↦ by rw [(hintW_keeps _ _ _).2]; exact hsc
+  | touch t p =>
+      simp only [emitAtomK, atTouch] at hg ⊢
+      simp only [CplK.atomOk, Bool.and_eq_true] at hpk
+      have hp := env.hv p (by simp [atomUses]) hpk.1
+      have ht := env.ht t (by simp [atomTmps]) hpk.2
+      have hr : LoadHolds L.read (σ p) 0 (σ t) := env.rel
+      exact seg_put hc (Sfx.of_grows hg hfin) noJump_deref fun _ ↦ ⟨_, _, hp, hr.1, ht, hr.2⟩
+
+end
+
+end
+end LeanVM.Guest.Emit

@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Guest.Fast.GLanes
-public import LeanVM.Core.Word
+public import LeanVM.Guest.Word
 
 /-!
 # `gLanes` and `gHiLanes`, checked
@@ -12,8 +12,6 @@ This module imports the table and `Guest/Word.lean` alone (`Fast/Firewall.lean`)
 -/
 
 namespace LeanVM.Guest.Fast
-
-open LeanVM.Core
 
 open LeanVM.Parameters
 

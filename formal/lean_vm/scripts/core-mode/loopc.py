@@ -93,6 +93,12 @@ def run(G, np, r, ps=None, gl=None):
     return callc.norm_run(R, R[0][1])
 
 
+def addr_runs(np, gl):
+    """`CoreMode.addrRs`: for each linked caller's cell `d` (but the frame's address `0`), the one cell at the caller's
+    frame address (its slot `glFs`) times `g^d`."""
+    return [(I.mk(((callc.gslot(gl[0][0], np), 1),), d), 1, I.num(0), I.num(1)) for d in gl if d != 0]
+
+
 def own_sig(G, np, ps=None, gl=None):
     """The loop's heap signature, its mode signature's translated field by field (`CoreMode.sigOkLP`, its bounds
     with the cells `ps` the tail call passes on, if given)."""
@@ -110,17 +116,15 @@ def own_sig(G, np, ps=None, gl=None):
     h.ctr, h.bnd = 0, (('num', ei[1]) if not ei[0] else 1)
     h.pre = [mono(G, np, m) for m in G['pre']]
     post_ps = None if ps is None else exp_cells(G)
-    h.preR = [run(G, np, r, ps, gl) for r in G['preR']]
+    h.preR = [run(G, np, r, ps, gl) for r in G['preR']] + (addr_runs(np, gl) if gl else [])
     if gl:
         # the caller's cells linked to ghosts (`CoreMode.loopGl`) or to parameters the tail call passes on (`sigOkLP`),
-        # each cell a run's base or upper bound (`dsIn`); ghost `j` (slot `np + j`) the caller's parameter `d - 2`'s
-        # word, which its parent's call passes as its `gargs` and its tail call as its own ghost
-        links = sorted((b, d, kk) for d, (b, kk) in gl.items() if b >= np)
-        h.ghosts = [('link', d) for _, d, _ in links]
-        if [b for b, _, _ in links] != list(range(np, np + len(links))) or any(kk for _, _, kk in links):
-            raise No('ghost slot')
+        # the caller's frame address the last ghost; each cell a run's base or upper bound (`dsIn`)
+        h.ghosts = [('link', d) for d, (b, _) in gl.items() if d != 0 and b >= np] + [('fp',)]
+        if gl[0][0] != np + len(h.ghosts) - 1:
+            raise No('frame slot')
         if any(not any(r[0][2] == [(('hp', 1, d), 1)] or r[2] == ('ex', ('hp', 1, d), 0) for r in G['preR'])
-               for d in gl):
+               for d in gl if d != 0):
             raise No('link not a base')
         if any(b < np and (ps is None or 2 + b not in ps) for d, (b, _) in gl.items()):
             raise No('link not passed on')

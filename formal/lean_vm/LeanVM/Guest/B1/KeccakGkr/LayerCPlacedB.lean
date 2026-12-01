@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
 public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.Memory.UniformF
 public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Core.Memory.LoopPre
+public import LeanVM.Guest.Memory.LoopPre
 
 /-!
 # `keccak_layer`, complete and placed within a bound
@@ -36,8 +36,8 @@ phantom frame (`TotalLeOn … LoopPre`, the form of `Count.wSKt_totalLeOn`). The
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Lift LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Guest.Memory LeanVM.Guest.Lift LeanVM.Guest.B1.Fwd
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanVM.Protocol.KeccakGkr

@@ -13,7 +13,7 @@ import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop0»
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

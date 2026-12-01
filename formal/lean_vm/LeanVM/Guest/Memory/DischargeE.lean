@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Core.Memory.DischargeX
+public import LeanVM.Guest.Memory.DischargeX
 
 /-!
 # The hint-only cells
@@ -25,7 +25,7 @@ at its cell (`extra_read`).
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
@@ -34,7 +34,7 @@ variable (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ) (H :
 
 /-- An instance's words at its function's hint-only cells: for each `(i, c)` of `ex f`, the value
 of index `i` at frame cell `c`. -/
-def _root_.LeanVM.Core.Memory.Inst.extraW (I : Inst) : List Write :=
+def Inst.extraW (I : Inst) : List Write :=
   match I.t with
   | .node f σ _ _ => (ex f).map fun p => (addressOfIndex (I.fp + p.2), σ ⟨[], 0, p.1⟩)
   | .phantom .. => []
@@ -270,7 +270,7 @@ tree, for a value its path names (each such value being the one of its index). -
 theorem extra_read {ν : ℕ → FnId → Val → V → E} {rd : Reader} {Xr : List Write}
     (hX : HonestX P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop)) rd args rets
       (Xr ++ extraWrites P fs H hdr T ex))
-    (hn : ∀ f σ bufs kids, ∀ v ∈ ((Core.Memory.Tree.node f σ bufs kids).events P).flatMap Ev.uses, ∀ c,
+    (hn : ∀ f σ bufs kids, ∀ v ∈ ((Tree.node f σ bufs kids).events P).flatMap Ev.uses, ∀ c,
       (ex f).lookup v.idx = some c → v = ⟨[], 0, v.idx⟩) :
     ∀ I' ∈ honestInsts P fs H hdr (T.retemp P fs ν (0, T.block fs P.loop)), ∀ f σ' bufs kids,
       I'.t = .node f σ' bufs kids → ∀ v ∈ (I'.t.events P).flatMap Ev.uses, ∀ c,

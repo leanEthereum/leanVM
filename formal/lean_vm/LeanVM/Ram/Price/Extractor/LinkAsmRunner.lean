@@ -225,10 +225,10 @@ elab_rules : tactic
 
 /-- `laneCellIdx odd l` and `laneLimbIdx odd l`, `l < 25`. -/
 theorem laneIdx_price_le (odd : Bool) {l : ℕ} (hl : l < 25) :
-    Auto.LeanVM.Core.Value.Keccak.laneCellIdx.c0.price odd l ≤ 178 ∧
-      Auto.LeanVM.Core.Value.Keccak.laneLimbIdx.c0.price odd l ≤ 178 := by
-  rw [Auto.LeanVM.Core.Value.Keccak.laneCellIdx.c0.price_eq,
-    Auto.LeanVM.Core.Value.Keccak.laneLimbIdx.c0.price_eq]
+    Auto.LeanVM.Guest.Value.Keccak.laneCellIdx.c0.price odd l ≤ 178 ∧
+      Auto.LeanVM.Guest.Value.Keccak.laneLimbIdx.c0.price odd l ≤ 178 := by
+  rw [Auto.LeanVM.Guest.Value.Keccak.laneCellIdx.c0.price_eq,
+    Auto.LeanVM.Guest.Value.Keccak.laneLimbIdx.c0.price_eq]
   bound_ops
   constructor <;> split_ifs <;> kit_omega [run_atoms]
 
@@ -238,13 +238,13 @@ theorem stateOfCellsLam0_price_le (cells : Fin 13 → E) {pcells : Fin 13 → �
     stateOfCellsD.c0.lam0.price cells pcells odd l ≤ 2432 := by
   have hl := l.isLt
   have := laneIdx_price_le odd hl
-  have := hp (Core.Value.Keccak.laneCell odd l)
-  have hb := (Core.Value.Keccak.laneLimb odd l).isLt
-  have := (getD_le [(cells (Core.Value.Keccak.laneCell odd l)).limb 0,
-    (cells (Core.Value.Keccak.laneCell odd l)).limb 1]
-    (i := Core.Value.Keccak.laneLimb odd l) (by omega) 0).trans
-    (nth_mono (show (Core.Value.Keccak.laneLimb odd l : ℕ) ≤ 1 by omega))
-  rw [stateOfCellsD.c0.lam0.price_eq, Auto.LeanVM.Core.Value.Keccak.laneCell.c0.price_eq]
+  have := hp (Guest.Value.Keccak.laneCell odd l)
+  have hb := (Guest.Value.Keccak.laneLimb odd l).isLt
+  have := (getD_le [(cells (Guest.Value.Keccak.laneCell odd l)).limb 0,
+    (cells (Guest.Value.Keccak.laneCell odd l)).limb 1]
+    (i := Guest.Value.Keccak.laneLimb odd l) (by omega) 0).trans
+    (nth_mono (show (Guest.Value.Keccak.laneLimb odd l : ℕ) ≤ 1 by omega))
+  rw [stateOfCellsD.c0.lam0.price_eq, Auto.LeanVM.Guest.Value.Keccak.laneCell.c0.price_eq]
   simp only [nth_eq] at *
   kit_omega [run_atoms]
 

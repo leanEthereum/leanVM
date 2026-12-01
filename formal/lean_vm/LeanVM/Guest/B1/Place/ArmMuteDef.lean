@@ -24,7 +24,7 @@ public import LeanVM.Guest.B1.Place.ArmRoots
 
 namespace LeanVM.Guest.B1.Arm
 
-open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Whir
 
 @[expose] public section
 

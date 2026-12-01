@@ -7,11 +7,13 @@
 
 module
 
-public import LeanVM.Core.Memory.StaticSound
-public import LeanVM.Guest.CoreMode.HeapBase
-public import LeanVM.Guest.ValRef
+public import LeanVM.Guest.Memory.StaticSound
+public import LeanVM.Guest.B2C.Cells
+public import LeanVM.Guest.Mode.Step
+public import LeanVM.Guest.CoreMode.Fam.ParamRef
 public import LeanVM.Guest.CoreMode.Gen.FnData
 import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.ValRef
 
 /-!
 # The selectors' checks
@@ -28,8 +30,9 @@ returns passes every top-level statement once those before it have no `ret`.
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (Trie)
+open LeanVM.Guest.B2C (cellJ fsN)
 
 @[expose] public section
 
@@ -68,6 +71,9 @@ def selOf : Stmt → Option (V × ℕ)
   | .dispatch x fs _ _ => some (x, fs.length)
   | _ => none
 
+/-- A loop helper's counter, its first parameter. -/
+noncomputable def ctrOf (j : ℕ) : Option V := if (coreOf j).loop then (coreOf j).params.head? else none
+
 /-- **Value `v` is named before any `ret`**: a top-level atom of the block before its first
 statement that may return uses it. -/
 noncomputable def topUses (v : V) : List Stmt → Bool
@@ -75,6 +81,14 @@ noncomputable def topUses (v : V) : List Stmt → Bool
   | s :: ss => (match s with
       | .atom a => decide (v ∈ atomUses a)
       | _ => false) || (Memory.Stmt.noRet s && topUses v ss)
+
+/-- **A nonzero divisor at a parameter or a named value**: residual `nz o` is the cell, inside the
+frame, of a parameter `v` of function `j`, its loop counter or listed with the function's name in
+`nzs`, or of a value listed so that a top-level atom names (`topUses`). -/
+noncomputable def nzB (nzs : List (FnId × V)) (j o : ℕ) : Bool :=
+  decide (2 ≤ o) && decide (o < fsN j) && ((coreOf j).params.any (fun v ↦
+    cellJ j v == o && (ctrOf j == some v || decide (((coreOf j).id, v) ∈ nzs))) ||
+    nzs.any fun p ↦ p.1 == (coreOf j).id && cellJ j p.2 == o && topUses p.2 (coreOf j).body)
 
 /-- **Exponent facts at listed parameters**: function, parameter, offset (`none`: its word; `some k`: the word read at
 `[parameter]·g^k`), bound; each function's own (`FnReg.expFacts`, `CoreMode/Fn/<f>/Data.lean`). -/

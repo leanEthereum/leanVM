@@ -28,7 +28,7 @@ big-endian word's low byte is its last byte: `beWordAt k w` is the number the wo
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Core
+open LeanVM.Parameters LeanVM.Guest
 
 @[expose] public section
 

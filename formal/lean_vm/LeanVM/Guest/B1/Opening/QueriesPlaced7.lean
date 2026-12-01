@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Opening.QueriesPlaced6
-import LeanVM.Core.Value.FieldBits
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # The function's honest valuation
@@ -22,7 +22,7 @@ start's `0`, the odd first query (its point, its window pointer, the query `D`, 
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

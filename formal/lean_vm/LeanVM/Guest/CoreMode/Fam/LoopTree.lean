@@ -26,7 +26,7 @@ or `g^1` (`entL_sound`), and each tail call steps the counter once in a subtree 
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -82,15 +82,15 @@ variable {rd : Reader} {fs : FnId → ℕ} {P : Core.Program}
 
 /-- **A loop's run, its frames counted**: a valid tree of a loop helper of its shape at counter `i`
 makes `m` iterations, `1 ≤ m`, `m` frames within its words, `i·g^m` its end. -/
-theorem chainF (hfs : ∀ f fn, P.find? f = some fn → 1 ≤ fs f) : ∀ (n : ℕ) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem chainF (hfs : ∀ f, 1 ≤ fs f) : ∀ (n : ℕ) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     {args rets : List E} {fn : Fn} {e : Option ℕ}, (Memory.Tree.node f σ bufs kids).total fs ≤ n →
     (Memory.Tree.node f σ bufs kids).Valid P rd args rets → P.find? f = some fn →
     loopShape fn e = some (loopBody fn) →
     ∃ m p0 prest, fn.params = p0 :: prest ∧ 1 ≤ m ∧ m * fs f ≤ (Memory.Tree.node f σ bufs kids).total fs ∧
       σ p0 * ofK (addressOfIndex m) = endVal σ fn e
-  | 0, f, σ, bufs, kids, _, _, fn, _, htot, _, hf, _ => by
+  | 0, f, σ, bufs, kids, _, _, _, _, htot, _, _, _ => by
     have := le_total (fs := fs) (Memory.Tree.node f σ bufs kids)
-    have := hfs f fn hf
+    have := hfs f
     simp only [Tree.fsz] at *
     omega
   | n + 1, f, σ, bufs, kids, args, rets, fn, e, htot, hv, hf, hs => by
@@ -104,7 +104,7 @@ theorem chainF (hfs : ∀ f fn, P.find? f = some fn → 1 ≤ fs f) : ∀ (n : �
     have hname : fn.id = f := fn_name_of_find hf
     have htk : fs f + Tree.totalKids fs kids + bufs.sum = (Memory.Tree.node f σ bufs kids).total fs :=
       (total_node f σ bufs kids).symm
-    have h1 := hfs f fn hf
+    have h1 := hfs f
     by_cases h0 : σ c = 0
     · refine ⟨1, p0, prest, hps, le_rfl, by omega, ?_⟩
       rw [h0] at hc
@@ -139,14 +139,14 @@ theorem chainF (hfs : ∀ f fn, P.find? f = some fn → 1 ≤ fs f) : ∀ (n : �
       · exact hkv.elim
 
 /-- **A loop's run reaches its end**: as `chainF`, `m` at most the tree's words. -/
-theorem chain (hfs : ∀ f fn, P.find? f = some fn → 1 ≤ fs f) (n : ℕ) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem chain (hfs : ∀ f, 1 ≤ fs f) (n : ℕ) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     {args rets : List E} {fn : Fn} {e : Option ℕ} (htot : (Memory.Tree.node f σ bufs kids).total fs ≤ n)
     (hv : (Memory.Tree.node f σ bufs kids).Valid P rd args rets) (hf : P.find? f = some fn)
     (hs : loopShape fn e = some (loopBody fn)) :
     ∃ m p0 prest, fn.params = p0 :: prest ∧ 1 ≤ m ∧ m ≤ (Memory.Tree.node f σ bufs kids).total fs ∧
       σ p0 * ofK (addressOfIndex m) = endVal σ fn e := by
   obtain ⟨m, p0, prest, hps, hm1, hm2, hm⟩ := chainF hfs n htot hv hf hs
-  exact ⟨m, p0, prest, hps, hm1, (Nat.le_mul_of_pos_right m (hfs f fn hf)).trans hm2, hm⟩
+  exact ⟨m, p0, prest, hps, hm1, (Nat.le_mul_of_pos_right m (hfs f)).trans hm2, hm⟩
 
 /-- **A loop's counter fits**: a power `g^e`, `e` and the subtree's words at most `B`. -/
 def CtrOk (P : Core.Program) (fs : FnId → ℕ) (B : ℕ) (t : Tree) : Prop :=
@@ -193,19 +193,18 @@ theorem calls_ok (hP : ProgOk P) {f : FnId} {σ : Val} {bufs : List ℕ} {kids :
       obtain ⟨rfl, rfl⟩ := List.cons.inj hps'
       exact ⟨i', prest, e0 + 1, rfl, by rw [hi, h0, ofK_gpow_add], by omega⟩
 
-theorem kid_total_lt (hfs : ∀ f fn, P.find? f = some fn → 1 ≤ fs f) {f : FnId} {σ : Val} {bufs : List ℕ}
-    {kids : List Tree} {k : Tree} {fn : Fn} (hf : P.find? f = some fn)
+theorem kid_total_lt (hfs : ∀ f, 1 ≤ fs f) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {k : Tree}
     (hk : k ∈ kids) : k.total fs + 1 ≤ (Memory.Tree.node f σ bufs kids).total fs := by
   rw [total_node, totalKids_eq_sum]
   have := List.le_sum_of_mem (List.mem_map_of_mem (f := Tree.total fs) hk)
-  have := hfs f fn hf
+  have := hfs f
   omega
 
 variable {lp : FnId → Bool} {H : Inst → ℕ → E × E}
 
 mutual
 /-- **Every loop instance's counter fits**, on a valid tree whose functions pass the check. -/
-theorem insts_ctr (hfs : ∀ f fn, P.find? f = some fn → 1 ≤ fs f) (hP : ProgOk P) {B : ℕ} : ∀ (t : Tree) (p : ℕ × ℕ) (hdr : E × E)
+theorem insts_ctr (hfs : ∀ f, 1 ≤ fs f) (hP : ProgOk P) {B : ℕ} : ∀ (t : Tree) (p : ℕ × ℕ) (hdr : E × E)
     {args rets : List E}, t.Valid P rd args rets → t.total fs + 1 ≤ B → CtrOk P fs B t →
       ∀ J ∈ t.insts fs lp H p hdr, CtrOk P fs B J.t
   | .node f σ bufs kids, p, hdr, args, rets, hv, hB, hC, J, hJ => by
@@ -216,10 +215,10 @@ theorem insts_ctr (hfs : ∀ f fn, P.find? f = some fn → 1 ≤ fs f) (hP : Pro
       unfold Tree.Valid at hv'
       obtain ⟨fn, hf, -, es, vs, hw, -, hh, hk⟩ := hv'
       exact instsKids_ctr hfs hP kids σ (calls es) _ 0 _ hk (calls_ok hP hf hC hB hw hh)
-        (fun k hk' ↦ kid_total_lt hfs hf hk') hB J hJ
+        (fun k hk' ↦ kid_total_lt hfs hk') hB J hJ
   | .phantom .., _, _, _, _, hv, _, _, _, _ => hv.elim
 
-theorem instsKids_ctr (hfs : ∀ f fn, P.find? f = some fn → 1 ≤ fs f) (hP : ProgOk P) {B : ℕ} : ∀ (ks : List Tree) (σ : Val)
+theorem instsKids_ctr (hfs : ∀ f, 1 ≤ fs f) (hP : ProgOk P) {B : ℕ} : ∀ (ks : List Tree) (σ : Val)
     (cs : List Call) (I : Inst) (j : ℕ) (ps : List (ℕ × ℕ)) {T0 : ℕ}, Tree.KidsValid P rd σ cs ks →
       (∀ c ∈ cs, CallOk σ B T0 c) → (∀ k ∈ ks, k.total fs + 1 ≤ T0) → T0 + 1 ≤ B →
       ∀ J ∈ Tree.instsKids fs lp H I j ps ks, CtrOk P fs B J.t

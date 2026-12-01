@@ -26,10 +26,10 @@ return the honest call's (`LayerCallAt`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat)
 
-open LeanVM.Core.Memory (SplicePops)
+open LeanVM.Guest.Memory (SplicePops)
 
 @[expose] public section
 

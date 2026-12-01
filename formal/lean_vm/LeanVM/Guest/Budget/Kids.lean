@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Core.Memory.Size
+public import LeanVM.Guest.Memory.Size
 public import LeanVM.Guest.B1.Main.KidsT
 
 /-!
@@ -22,7 +22,7 @@ the entered calls and of the callee's tail over the others (a phantom allocates 
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 

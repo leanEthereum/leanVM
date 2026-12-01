@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.Digest.ChildListDefs
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Core
+open LeanVM.Guest.Core
 
 @[expose] public section
 

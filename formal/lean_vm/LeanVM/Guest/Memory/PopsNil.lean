@@ -6,8 +6,8 @@
 
 module
 
-public import LeanVM.Core.Pops
-public import LeanVM.Core.Memory.SizeTotal
+public import LeanVM.Guest.Pops
+public import LeanVM.Guest.Memory.SizeTotal
 
 /-!
 # Subtrees without witness hints
@@ -17,7 +17,7 @@ public import LeanVM.Core.Memory.SizeTotal
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
@@ -46,11 +46,11 @@ def Stmt.noWitArms : List (List Stmt) → Bool
 end
 
 /-- **A call-closed set of functions with no witness hint.** -/
-def _root_.LeanVM.Core.Program.NoWitIn (P : Core.Program) (S : FnId → Prop) : Prop :=
+def _root_.LeanVM.Guest.Core.Program.NoWitIn (P : Core.Program) (S : FnId → Prop) : Prop :=
   ∀ f, S f → ∀ fn, P.find? f = some fn → Stmt.noWitList fn.body = true ∧ ∀ g ∈ Stmt.blockCallees fn.body, S g
 
 /-- An event with no witness hint. -/
-def _root_.LeanVM.Core.Memory.Ev.noWit : Ev → Prop
+def Ev.noWit : Ev → Prop
   | .atom a => atomNoWit a = true
   | _ => True
 

@@ -26,7 +26,7 @@ the `K` forms (`pieceOk_of_K`, `walkOk_of_K`, `items_of_K`) and every proof read
 
 namespace LeanVM.Guest.CoreMode.HLoc
 
-open LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (natSeq PowTree)
 
 @[expose] public noncomputable section

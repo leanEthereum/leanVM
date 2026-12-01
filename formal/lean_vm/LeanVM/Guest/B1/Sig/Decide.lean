@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Core.Renumber
+public import LeanVM.Guest.Renumber
 import Mathlib.Data.List.GetD
 
 /-!
@@ -19,7 +19,7 @@ by their limbs (`eDecEq`, scoped to `Dec`) and `Atom`'s equality is derived agai
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Core LeanVM.Parameters
+open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
 @[expose] public section
 

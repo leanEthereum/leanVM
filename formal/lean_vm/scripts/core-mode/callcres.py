@@ -433,31 +433,16 @@ def neg_fam(k, conds, r):
                for c in conds)
 
 
-def xc_cells(k):
-    """`EndExec.xcOf` (`Fam/FamB.lean`): the frame cells `2 + p` of `k`'s parameters whose exponent bounds below
-    `2^62` every call site carries (`FnReg.expCarry`)."""
-    if not _XC:
-        import termcall
-        _XC[None] = set()
-        for f, p, _, hi in termcall.carry_list():
-            if hi <= 2 ** 62:
-                _XC.setdefault(f, set()).add(2 + p)
-    return _XC.get(k, set())
-
-
-_XC = {}
-
-
-def res_fam(k, r):
-    """`CoreMode.resFam` at the cells `xc_cells(k)`: an exponent bound of a range checked value (`rc`), of a parameter
-    whose bound its call sites carry and the quotient of two dereferenced addresses (`exp`), `column_selector`'s lowest
-    digit in its strided table (`cs`), an exponent bound `p·g` of a value range checked against `p` (`rcv`), a residual
-    of a family under branch conditions; a top-level selector's word times `g^c` below `n` (`sel`, the solver's run
-    bounds, `sel_facts`). (Top-level selectors' own `sel` residuals come from `callc`'s own guarantees only.)"""
+def res_fam(k, r, G):
+    """`CoreMode.resFam` at the mode signature `G`: an exponent bound of a range checked value (`rc`), of a parameter an
+    entry run bounds and the quotient of two dereferenced addresses (`exp`), `column_selector`'s lowest digit in its
+    strided table (`cs`), an exponent bound `p·g` of a value range checked against `p` (`rcv`), a residual of a family
+    under branch conditions; a top-level selector's word times `g^c` below `n` (`sel`, the solver's run bounds, `sel_facts`).
+    (Top-level selectors' own `sel` residuals come from `callc`'s own guarantees only.)"""
     import callc
     params, body = I.CORE[k]
     if r[0] == 'under':
-        return res_fam(k, r[2]) or neg_fam(k, r[1], r[2])
+        return res_fam(k, r[2], G) or neg_fam(k, r[1], r[2])
     if r[0] == 'lt' and r[1][0] == 'val' and r[2][0] == 'num':
         x, n = r[1][1], r[2][1]
         if not n < CAPE:
@@ -473,7 +458,7 @@ def res_fam(k, r):
         B = addr_bound(k, x)
         if B is not None and B <= n:
             return True
-        return 2 ** 28 <= n and x < len(params) and 2 + x in xc_cells(k) and exp_diff(top_atoms(body), x)
+        return 2 ** 28 <= n and x < len(params) and 2 + x in callc.exp_cells(G) and exp_diff(top_atoms(body), x)
     if r[0] == 'lt' and r[1][0] == 'val' and r[2][0] == 'mono':
         # `rcv`: `x` range checked against the value `p`, the bound `p·g`
         c = r[2][1]
@@ -618,10 +603,10 @@ def split_fam(k, r):
     return sp is not None and split_res(sp, [], r)
 
 
-def res_ok(k, res):
+def res_ok(k, res, S):
     """`CoreMode.resFamG`: a ghost-free residual of a family, generic or the function's own (`fam`), or of a ghost
     family, the stream-cursor loops' (`st_sub`) or the function's own (`ghost`)."""
-    return all(((res_fam(k, r) or split_fam(k, r) or rc_pts(k, r) or rc_tab(k, r) or R.some('fam', k, r)) and
+    return all(((res_fam(k, r, S[k]) or split_fam(k, r) or rc_pts(k, r) or rc_tab(k, r) or R.some('fam', k, r)) and
                 all(v < I.GB for v in vals(r))) or
                (r[0] == 'sub' and st_sub(k, r[1]) == r) or R.some('ghost', k, r) for r in res)
 
@@ -804,14 +789,6 @@ def arm_exp(v, lo, hi, ss):
     return False
 
 
-def rc_exp(body, v, lo, hi):
-    """`CoreMode.rcExpB`: `v` range checked at the top level against `g^(N - 1)`, `N <= hi`, `lo = 0` (`Res.rcBound`)."""
-    if lo != 0:
-        return False
-    N = rc_bound(spine_atoms(body), v)
-    return N is not None and N <= hi
-
-
 def val_exp(body, v, lo, hi):
     """`CoreMode.valExpB`: `v` is `g^e`, `lo <= e < hi`, on every returning path of `body`."""
     return const_exp(v, lo, hi, spine_atoms(body)) or arm_exp(v, lo, hi, body)
@@ -824,7 +801,7 @@ def param_exp(L, k, params, v, lo, hi):
 
 def carry_misses(L):
     """`CoreMode.carryExpB` over the whole program: the call sites of a listed `(callee, parameter, lo, hi)` whose argument
-    its caller neither pins so (`val_exp`, `rc_exp`) nor carries so from its own parameter (`param_exp`)."""
+    its caller neither pins so nor carries so from its own parameter."""
     out = []
     for k, (params, body) in sorted(I.CORE.items()):
         for s in I.stmts(body):
@@ -832,8 +809,8 @@ def carry_misses(L):
                 [(f, s[3]) for f in s[2]] if s[0] == 'dispatch' else []
             for f, args in sites:
                 for g, p, lo, hi in L:
-                    if g == f and not (p < len(args) and (val_exp(body, args[p], lo, hi) or rc_exp(body, args[p], lo, hi)
-                                                           or param_exp(L, k, params, args[p], lo, hi))):
+                    if g == f and not (p < len(args) and (val_exp(body, args[p], lo, hi) or
+                                                           param_exp(L, k, params, args[p], lo, hi))):
                         out.append((k, f, p))
     return out
 
@@ -858,8 +835,8 @@ def feature_sets(k, saved):
     (`saved`: `ptr`, `pfr`), then the arms' growing blocks (`armblock`, `ab`), each with residuals of families; `nohs`:
     no upper bound met by its next's fact, whose residual is of no family; a dispatch's returned pointer (`retP`,
     `retM`: `vp`) with a loop's runs at its conditional entry (`callIfR`); then its rule file's."""
-    return (FEATURES, saved, FEATURES | {'armblock'}, FEATURES | {'dup'}, FEATURES | {'dup', 'nohs'},
-            FEATURES | {'retP', 'retM', 'callIfR'}) + VT_FEATS.get(k, ())
+    return (FEATURES, saved, FEATURES | {'armblock'}, FEATURES | {'dup'}, FEATURES | {'jt'},
+            FEATURES | {'dup', 'nohs'}, FEATURES | {'retP', 'retM', 'callIfR'}) + VT_FEATS.get(k, ())
 
 
 @contextlib.contextmanager
@@ -926,15 +903,17 @@ def extend(out, why, S, verbose=False):
         I.F.clear()
         I.F.update(tries(k)[i])
         try:
-            r = callc.infer_one(k, S, allow=res_ok)
+            r = callc.infer_one(k, S, allow=lambda k, res: res_ok(k, res, S))
         except callc.No as e:
             return None, e, time.monotonic() - t
         finally:
             I.F.clear()
             I.F.update(FEATURES)
+        r['text'] = callc.ldata(k, r)
         return r, None, time.monotonic() - t
     try:
         cands = [k for k in callc.candidates() if k not in out] + [k for k in leaf_candidates() if k not in out]
+        callc.fa_past_all(cands)
         # each candidate at its first feature set, then each one left open at each of its others (the slowest
         # candidates' first, by their first attempt, so that the longest attempts do not start last), every attempt on
         # its own in a worker process (`pmap.py`); a candidate takes its first attempt that closes it, as if tried in turn

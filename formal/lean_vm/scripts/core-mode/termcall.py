@@ -33,7 +33,7 @@ def render():
         t = [header(mod, 'The callers\' check of `%s`, every function.' % lst)]
         t.append(''.join('public import %s\n' % m for m in resgen.down_mods()))
         t.append('public import LeanVM.Guest.CoreMode.Fam.LinkDefs\n\nnamespace LeanVM.Guest.Res\n\n'
-                 'open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory\n\npublic section\n\n')
+                 'open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory\n\npublic section\n\n')
         app = '%s_0' % lst
         for a, m in ranges[1:]: app = '(%s.append %s_%d)' % (app, lst, a)
         t.append('/-- **The callers\' check of `%s`, every function.** -/\n'

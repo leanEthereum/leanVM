@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.BatchPops
 
-  The witness-stream entries the batching of the deferred claims pops (`aggregate_claims`, `lean_ethereum.py`) are the honest hint generator's (`Hints.batchPushes`).
+  The witness-stream entries the batching of the deferred claims pops (`aggregate_claims`, `lean_ethereum.py:4855-4862`) are the honest hint generator's (`Hints.batchPushes`).
 -/
 
 module
@@ -26,7 +26,7 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
 
 @[expose] public section

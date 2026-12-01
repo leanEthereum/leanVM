@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Core.Exact
+public import LeanVM.Guest.Exact.Defs
 
 /-!
 # Window hints exact
@@ -20,12 +20,12 @@ exactness (`Arm.armExact_every`) takes them from the honest valuation: `WinEx ss
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
 /-- No `windowsExp` hint. -/
-def _root_.LeanVM.Core.Atom.noWin : Atom → Bool
+def _root_.LeanVM.Guest.Core.Atom.noWin : Atom → Bool
   | .hint (.windowsExp ..) => false
   | _ => true
 
@@ -33,7 +33,7 @@ def _root_.LeanVM.Core.Atom.noWin : Atom → Bool
 def WinA (σ : Val) (a : Atom) : Prop := a.noWin = false → ∀ rd, a.Exact rd σ
 
 /-- A statement's window hints, its `match` arms' atoms included, exact at `σ`. -/
-def _root_.LeanVM.Core.Stmt.WinOk (σ : Val) : Stmt → Prop
+def _root_.LeanVM.Guest.Core.Stmt.WinOk (σ : Val) : Stmt → Prop
   | .atom a => WinA σ a
   | .match_ _ arms => ∀ arm ∈ arms, ∀ a, Stmt.atom a ∈ arm → WinA σ a
   | _ => True
@@ -42,7 +42,7 @@ def _root_.LeanVM.Core.Stmt.WinOk (σ : Val) : Stmt → Prop
 def WinEx (ss : List Stmt) (σ : Val) : Prop := ∀ s ∈ ss, s.WinOk σ
 
 /-- A statement without window hints, its `match` arms' atoms included. -/
-def _root_.LeanVM.Core.Stmt.noWin : Stmt → Bool
+def _root_.LeanVM.Guest.Core.Stmt.noWin : Stmt → Bool
   | .atom a => a.noWin
   | .match_ _ arms => arms.all fun arm => arm.all fun s => match s with
     | .atom a => a.noWin

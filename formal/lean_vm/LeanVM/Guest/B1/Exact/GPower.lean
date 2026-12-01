@@ -10,7 +10,7 @@ public import LeanVM.Guest.Exact.Ok
 public import LeanVM.Guest.B1.Bits.GPower
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«g_power_of_word»
-import LeanVM.Core.Value.FieldBits
+import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -23,7 +23,7 @@ exact (`gpw_pathExact`), and `g_power_of_word` is in `ExactOk`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (eOfNat)
 
 @[expose] public section

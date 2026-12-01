@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.SelDefs
-public import LeanVM.Guest.CoreMode.Pows.Global
+public import LeanVM.Guest.Data.Pows
 public import LeanVM.Guest.CoreMode.Fam.CarryDefs
 public import LeanVM.Guest.ExpTables
 public import LeanVM.Guest.Memory.StaticRun
@@ -19,14 +19,15 @@ public import LeanVM.Guest.Memory.StaticRun
 
 `topAtoms ss`: the top-level atoms of a block before its first statement that may return; each is
 on every returning path of the block. `powOf w` (`CarryDefs.lean`): the exponent `e` of a word `w = g^e`
-the guest's table of powers names (`CoreMode.powTree`). `rcBound as v`: a range check of `as` on value `v` against
+the guest's table of powers names (`Data.powTree`). `rcBound as v`: a range check of `as` on value `v` against
 a constant of `as`, `g^(N - 1)`, bounds `v`'s exponent below `N`.
 -/
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (PowTree)
+open LeanVM.Guest.B2C (cellJ fsN)
 
 @[expose] public section
 

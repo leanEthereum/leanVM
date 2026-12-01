@@ -13,7 +13,7 @@ import LeanVM.ToMathlib.List
 # The fast decoder's library, for `ram_compile`
 
 The encodings of the fast decoder's types, its tables as literals of the program (`ram_literal`:
-`open_stacked`'s tables, the sites' place codes, the queries' shapes), the forms the
+the preconditions, `open_stacked`'s tables, the sites' cells, the queries' shapes), the forms the
 compiler reads (the entry map's constants and `osMaxCalls` as numbers, a query shape from its
 table, a cell's bits as their number), and the measures of the recursions the compiler cannot
 find. It extends the extractor's chain (`Ram/Extractor/CompiledEntry.lean`): the decoder's
@@ -23,10 +23,12 @@ names (`f.c<k>`) do not collide with its.
 
 namespace LeanVM.Ram.Decoder
 
-open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.DecodeR
+open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR
 
 @[expose] public section
 
+ram_enc LeanVM.Guest.Exec.Sym
+ram_enc LeanVM.Guest.Fast.FnPre
 ram_enc LeanVM.Guest.Fast.OsCall
 ram_enc LeanVM.Guest.Fast.WhirTabs
 ram_enc LeanVM.Guest.B1.Oq
@@ -37,7 +39,7 @@ ram_enc LeanVM.Guest.DecodeR.CellTabs
 
 Each table is a literal whose encoding the kernel evaluates structurally where it measures the
 program: a list's, an array's through its list (`encodeValue_array`; `Array.map` would unfold its
-well-founded loop). The sites' codes and `open_stacked`'s tables are records of such lists, built by
+well-founded loop). The sites' cells and `open_stacked`'s tables are records of such lists, built by
 the code. -/
 
 /-- An array's encoding, through its list. -/
@@ -46,8 +48,12 @@ theorem encodeValue_array {α : Type} [MachineEncoding α] (a : Array α) :
   show MachineValue.array (a.map encodeValue) = _
   rw [← Array.toList_map]
 
+theorem preTable_enc :
+    encodeValue Fast.preTable = .array (Fast.preTable.toList.map encodeValue).toArray :=
+  encodeValue_array _
+
 open Sites in
-ram_literal Fast.gLanes Fast.osWordsTab Fast.osCallsTab mainRowCells xmssWinsCells
+ram_literal preTable_enc Fast.gLanes Fast.osWordsTab Fast.osCallsTab mainRowCells xmssWinsCells
   xmssRhosCells xmssDigitsCells xmssStartsIds xmssStartsCls xmssSibsCells sphincsWordsCells
   forsSecretsCells forsBitsCells forsKidsCells forsKids1Cells pathBitsCells pathKidsCells
   pathKids1Cells wotsSelsCells wotsStartsCells daWordsCells aggWordsCells verifySubWordsCells
@@ -165,7 +171,7 @@ theorem cellPairVal_eq (lo hi : E) : B1.Sig.cellPairVal lo hi =
       have := B1.Sig.cellNat_lt lo; have := B1.Sig.cellNat_lt hi; omega⟩ := by
   apply BitVec.eq_of_toNat_eq
   rw [B1.Sig.cellPairVal, BitVec.toNat_append, B1.Sig.toNat_cellVal, B1.Sig.toNat_cellVal,
-    Nat.shiftLeft_eq, mul_comm, LeanVM.Core.Value.two_pow_mul_or (B1.Sig.cellNat_lt lo)]
+    Nat.shiftLeft_eq, mul_comm, Value.two_pow_mul_or (B1.Sig.cellNat_lt lo)]
   simp only [BitVec.toNat_ofFin]; omega
 
 ram_rewrite cellVal_eq

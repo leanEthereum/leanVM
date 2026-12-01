@@ -33,8 +33,10 @@ powers of `g`.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Tables
+open LeanVM.Guest.B2C (fsN cellJ namedOf)
+open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (Wit)
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Prover.Exec
@@ -228,18 +230,18 @@ end
 variable {r : Ref}
 
 /-- **`verify_tables`' body and precondition** at an honest instance. -/
-theorem vt_inst (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {σ : Core.Val}
-    {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node (fn_idx% «verify_tables») σ bufs kids) :
+theorem vt_inst (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Core.Val}
+    {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node fn_idx% «verify_tables» σ bufs kids) :
     VtH r.img.read σ ∧ ∃ pi lm weights point values,
       TablesPre pi lm weights point values r.img.read ((List.range 21).map fun k ↦ σ (.n k)) := by
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hJ hJt
-  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv VerifySub.find_vt
+  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv VerifySub.find_vt
   obtain ⟨hH, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) VerifySub.find_vt hb
   exact ⟨hH, vtPQ_all hr J hJ σ bufs kids hJt⟩
 
 /-- **`verify_tables`' groups at an honest instance.** -/
-theorem vt_groups_at (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node (fn_idx% «verify_tables») σ bufs kids) :
+theorem vt_groups_at (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node fn_idx% «verify_tables» σ bufs kids) :
     (∀ g < 9, ∃ r < 9, σ (.n (vtRv 112 r)) = gen ^ g) ∧
       (∀ g < 6, ∃ r < 6, σ (.n (vtRv 409 r)) = gen ^ (18 + g)) ∧ σ (.n (val% «verify_tables» "key@2")) ≠ 0 ∧ σ (.n (val% «verify_tables» "key@11")) ≠ 0 ∧
       (∀ r < 9, ∃ e < 9, σ (.n (vtRv 112 r)) = gen ^ e) ∧
@@ -249,7 +251,7 @@ theorem vt_groups_at (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram 
     σ (.n (val% «verify_tables» "cursor@1")), σ (.n (val% «verify_tables» "pi_0")), σ (.n (val% «verify_tables» "pi_1")), σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "dims_g")), σ (.n (val% «verify_tables» "table_rows")), σ (.n (val% «verify_tables» "g_squares")), σ (.n (val% «verify_tables» "fp_w")),
     σ (.n (val% «verify_tables» "beta")), σ (.n (val% «verify_tables» "claim_pool")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "gkr_leaves")), σ (.n (val% «verify_tables» "tabs")), σ (.n (val% «verify_tables» "bc_point")), σ (.n (val% «verify_tables» "stream"))] from rfl] at hP
   obtain ⟨-, -, -, -, -, hlm, ⟨ds, -, hds⟩, hE, -⟩ := hP
-  have hκ : r.κ ≤ 28 := hr.log28
+  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   exact vt_groups (by omega) r.img hH hlm hds hE
 
 /-- **Rank `1`'s push key is nonzero.** -/
@@ -263,7 +265,7 @@ theorem nzVal_vt430 : NzVal fn_idx% «verify_tables» (.n (val% «verify_tables�
 /-- **`kappa_base`'s table words `kb[2 + t] = g^τ` are nonzero** (`vt_kb`, `vt_pads`). -/
 theorem nzVal_vtKb {t : ℕ} (ht : t < 6) : NzVal fn_idx% «verify_tables» (.n (val% «verify_tables» "kb[2]" + t)) := by
   intro r hr J hJ σ bufs kids hJt
-  have hκ : r.κ ≤ 28 := hr.log28
+  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   obtain ⟨hH, -⟩ := vt_inst hr hJ hJt
   obtain ⟨τ, -, -, -, hτ, -⟩ := vt_pads (by omega) r.img σ hH t ht
   have hk := (vt_kb hH).2 (t + 1) (by omega)
@@ -274,6 +276,8 @@ theorem nzVal_vtKb {t : ℕ} (ht : t < 6) : NzVal fn_idx% «verify_tables» (.n 
 /-! ## The families at the honest frames -/
 
 section
+
+variable {A : FnId → FnAl} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
 
 end
 

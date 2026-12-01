@@ -1,14 +1,13 @@
 """The heap check's lean items (`LeanVM/Guest/CoreMode/HeapLoc.lean`, `HLoc`): each function's tables and stream
 of items, and the kernel's checks of them in pieces, from `heapc.py`'s pass.
 
-`heapc.py` runs `heapOkC` step for step on the certificates of `heapall.py` (every function, each caller's view of a
-callee that callee's own signature; each arm of a split). Here the same pass runs with the rows of its state's entries: each entry a check
+`heapc.py` runs `heapOkC` step for step on the certificates of `callc.py` (bodies with calls, each arm of a split)
+and `loopcc.py` (loop helpers). Here the same pass runs with the rows of its state's entries: each entry a check
 reads is a table row (`W`, `R`, `F`, `E`, `A`, `PF`, `Q`, `EQ`) live where the entry is, and each step's checks
 become items citing those rows, in walk order (HeapLoc's module doc gives the encoding). Where the item has a choice
 (a witness's kind, a coverage bound, a loop guarantee's slots), it is the one `heapc.py`'s model of the old checks
-accepts, which the item's check mirrors. The functions of `HEAPC` keep the old check, and so does a function the
-encoding does not cover (`heapemit.py` takes each covered one's `Fn.«f».heap_okL` as its `HeapCSpec`; `--scan`
-tallies why one is not covered).
+accepts, which the item's check mirrors. The functions of `HEAPC` keep the old check; every other function must be
+covered, the core route's modules (`core.py`) taking each one's `Fn.«f».heap_okL` (`--scan` tallies why one is not).
 
 Per certificate: the tables, the stream cut at top-level statements into pieces of about `UNIT` positions and items,
 each piece's items (`HLoc.items`) and walk (`HLoc.pieceOk`, the last `HLoc.walkOk`) checked by the kernel in their
@@ -21,8 +20,8 @@ function over `BUDGET` has its own,
 `GenHL/<pack>/<f>/Data.lean` (its data), `Pieces<i>.lean` (its pieces' checks, of about `PIECES` units) and `Ok.lean`
 (the smallest part of the pieces, the checks of its data alone and the chain).
 
-`heapall.py --emit` writes the modules (`collect`, `files_of`). Usage (from formal/lean_vm): python3 -I
-scripts/core-mode/heaploc.py --scan
+Usage (from formal/lean_vm): python3 -I scripts/core-mode/heaploc.py [--check] [--scan] [--fn NAME,...]
+[--pack PACK,...] (`--fn` and `--pack` write the modules of those functions' groups of packs only, removing none)
 """
 import bisect
 import collections
@@ -38,7 +37,6 @@ import genfiles  # noqa: E402
 import packed  # noqa: E402
 import infer as I  # noqa: E402
 import heapc as C  # noqa: E402
-import coreir  # noqa: E402
 
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
 GEN = os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'CoreMode', 'Gen')
@@ -46,7 +44,7 @@ OUT = os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'CoreMode', 'GenHL')
 HEADER = genfiles.header('core-mode/heaploc.py')
 
 # the functions whose heap check stays `heapOkC`'s (`CoreMode.heapOkC_spec`, in the core route's modules), each with
-# what the items would need to cover it; `heapemit.py`'s heap windows (`heapwin.py`, `GenW/`, `HeapCWin*.lean`) exist
+# what the items would need to cover it; `callc.py`'s heap windows (`heapwin.py`, `GenW/`, `HeapCWin*.lean`) exist
 # only for these, and go once the list is empty
 HEAPC = {
     'check_opening_terminal': "an arm reading the guarantees of an earlier dispatch's arm on its selector (`condSt`)",
@@ -1996,9 +1994,7 @@ def chunks_of(path, k, n):
     pack = os.path.basename(os.path.dirname(path))
     for m in re.findall(rf'^public import LeanVM\.Guest\.Pack\.«?{re.escape(pack)}»?\.(\w+)$', text, re.M):
         sec += section(os.path.join(os.path.dirname(path), m + '.lean'))[1]
-    # by their first statement: the pack's modules may define them in any order
-    cs = sorted(re.findall(r'statements (\d+) to (\d+) of the body\. -/\nnoncomputable def (c\d+) ', sec),
-                key=lambda c: int(c[0]))
+    cs = re.findall(r'statements (\d+) to (\d+) of the body\. -/\nnoncomputable def (c\d+) ', sec)
     assert [c for _, _, c in cs] == body.group(1).split(', '), k
     assert int(cs[-1][1]) + 1 == n, k
     return [(f'core.{c}', int(lo), int(hi) - int(lo) + 1) for lo, hi, c in cs]
@@ -2138,7 +2134,7 @@ class Cert:
         """The walk's statements of the statements `t`: at the arm (`selL`), or themselves."""
         if self.disp:
             return f'(HLoc.dispL ({t}))'
-        return f'(Core.Memory.selL {self.sel[0]} {self.sel[2]} ({t}))' if self.sel else f'({t})'
+        return f'(Memory.selL {self.sel[0]} {self.sel[2]} ({t}))' if self.sel else f'({t})'
 
     def slice(self, pc):
         """A piece's statements: from its chunk, the next ones up to the next piece's (the last, the rest), or from
@@ -2227,7 +2223,7 @@ class Cert:
         nm = 'okLoop' if self.loop else 'okArm' if self.arm else 'okBody'
         out = []
         steps = []
-        F = f'(F := Core.Memory.selL {self.sel[0]} {self.sel[2]})' if self.sel else '(F := fun l ↦ l)'
+        F = f'(F := Memory.selL {self.sel[0]} {self.sel[2]})' if self.sel else '(F := fun l ↦ l)'
         hF = f'(HLoc.selL_append {self.sel[0]} {self.sel[2]})' if self.sel else '(fun _ _ ↦ rfl)'
         if self.disp:
             F, hF = '(F := HLoc.dispL)', 'HLoc.dispL_append'
@@ -2451,10 +2447,9 @@ def strip(q, c):
     return ('under', g, strip(q[2], c)) if g else strip(q[2], c)
 
 
-def sel_certs(k, sel, H0, rk, owns):
+def sel_certs(k, sel, H0, rk):
     """Each arm `r`'s certificate of `k` at its selector `sel = (x, n)` (`HLoc.okArm`), solved at the root `arm x r`
-    (`callc.infer_one`) at `heapall.py`'s view `owns` of the callees and its own guarantees `rk`'s, under the feature
-    sets and hooks (`callcres.solve`), on the shared certificate `H0`:
+    (`callc.infer_one`) under the route's feature sets and hooks (`callcres.solve`), on the shared certificate `H0`:
     its residuals (an arm's is `H0`'s, up to the root's condition), signature, reads' keys and offsets, ghost words (an
     arm's among `H0`'s), frame run cells, words at cells and continuations."""
     import callc
@@ -2467,8 +2462,7 @@ def sel_certs(k, sel, H0, rk, owns):
 
     def arms():
         out = []
-        for r, A in enumerate(callc.infer_one(k, S, sel=sel, hcsig=owns, drop=frozenset(rk.get('dropped', ())),
-                                              extra=rk.get('extra', ()))['certs']):
+        for r, A in enumerate(callc.infer_one(k, S, sel=sel)['certs']):
             c = ('arm', sel[0], r)
             norm = [strip(q, c) for q in H0.res]
 
@@ -2498,39 +2492,34 @@ def sel_certs(k, sel, H0, rk, owns):
 
 
 def functions(only=None):
-    """`(k, arms, H, sigOf, params, body, loop, sel)` of each certificate the check reads (`heapall.results`, each
-    caller's view of a callee the callee's own signature): a body, each arm of a split or (`sel`, `HLoc.okSel`) of a
-    dispatch's selector, a loop helper (`arms` the arm's index, else `None`; `H` the reason the encoding does not cover
-    the function, if one)."""
+    """`(k, arms, H, sigOf, params, body, loop, sel)` of each certificate the check reads: a body with calls, each arm
+    of a split or (`sel`, `HLoc.okSel`) of a dispatch's selector, a loop helper (`arms` the arm's index, else `None`;
+    `H` the reason the encoding does not cover the function, if one)."""
     import callc
-    import heapall
-    R = heapall.results()[0]
-    owns = {k: r['own'] for k, r in R.items()}
-    for k in sorted(R):
-        if only and k not in only or k in HEAPC:
-            continue
-        loop = k in I.IS_LOOP
-        H = R[k]['cert']
-        sigs = {I.callee(f): h for f, h in R[k]['cs'].items()}
-        sigOf = (lambda g, sigs=sigs, k=k, G=H.sig: G if I.callee(g) == k else sigs.get(I.callee(g), C.EMPTY))
-        sel = None if loop or k in DISPL else sel_of(k, H)
-        if getattr(H, 'arms', None):
-            for r in range(len(H.arms)):
-                with I.at_arm(k, (H.sel, r)):
-                    yield k, r, callc.arm_cert(H, r), sigOf, I.CORE[k][0], I.arm_body(k), loop, None
-        elif sel:
-            try:
-                As = sel_certs(k, sel, H, R[k], owns)
-            except Unsup:
-                # the body as a whole, its top-level dispatches walked as matches (`HLoc.okDisp`)
-                DISPL.add(k)
-                yield k, None, H, sigOf, I.CORE[k][0], I.CORE[k][1], loop, None
+    import loopcc
+    for R, loop in ((callc.results()[0], False), (loopcc.results()[0], True)):
+        for k in sorted(R):
+            if only and k not in only or k in HEAPC:
                 continue
-            for r, A in enumerate(As):
-                with I.at_arm(k, (sel[0], r)):
-                    yield k, r, A, sigOf, I.CORE[k][0], I.arm_body(k), loop, sel
-        else:
-            yield k, None, H, sigOf, I.CORE[k][0], I.CORE[k][1], loop, None
+            H = R[k]['cert']
+            sigs = {I.callee(f): h for f, h in R[k]['cs'].items()}
+            sigOf = (lambda g, sigs=sigs, k=k, G=H.sig: G if I.callee(g) == k else sigs.get(I.callee(g), C.EMPTY))
+            sel = None if loop or k in DISPL else sel_of(k, H)
+            if getattr(H, 'arms', None):
+                for r in range(len(H.arms)):
+                    with I.at_arm(k, (H.sel, r)):
+                        yield k, r, callc.arm_cert(H, r), sigOf, I.CORE[k][0], I.arm_body(k), loop, None
+            elif sel:
+                try:
+                    As = sel_certs(k, sel, H, R[k])
+                except Unsup as e:
+                    yield k, None, e, sigOf, None, None, loop, sel
+                    continue
+                for r, A in enumerate(As):
+                    with I.at_arm(k, (sel[0], r)):
+                        yield k, r, A, sigOf, I.CORE[k][0], I.arm_body(k), loop, sel
+            else:
+                yield k, None, H, sigOf, I.CORE[k][0], I.CORE[k][1], loop, None
 
 
 # a certificate's tries are literals (`Cert.lit`) from this many pieces and entries
@@ -2588,10 +2577,9 @@ def walk(H, sigOf, params, body):
 
 def collect(only=None):
     """The functions every certificate of which the encoding covers, as `Function`s; the others' reasons."""
+    import heap
     import callc
-    import compiled
-    po = coreir.pack_of()
-    home = compiled.fn_pows()[1]
+    po = heap.pack_of()
     gens = collections.defaultdict(list)
     why = {}
     sels = {}
@@ -2620,8 +2608,10 @@ def collect(only=None):
             continue
         pack, mod = po[k]
         loop = gs[0][3]
-        imports = {'LeanVM.Guest.CoreMode.HeapLocPre', genfiles.pack_module('CoreMode.Pows', home[k]),
-                   f'LeanVM.Guest.Pack.«{pack}».{mod}', f'LeanVM.Guest.CoreMode.Gen.«{pack}».DataC'}
+        imports = {'LeanVM.Guest.CoreMode.HeapLocPre', genfiles.pack_module('CoreMode.Pows', pack),
+                   f'LeanVM.Guest.Pack.«{pack}».{mod}', genfiles.pack_module('CoreMode.GenDataLC' if loop else 'CoreMode.GenDataC', pack)}
+        if loop and os.path.exists(genfiles.pack_path(os.path.join(os.path.dirname(GEN), 'GenDataC'), pack)):
+            imports.add(genfiles.pack_module('CoreMode.GenDataC', pack))
         split = gs[0][0] is not None
         chunks = chunks_of(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', pack, mod + '.lean'), k, len(I.CORE[k][1]))
         certs = []
@@ -2651,9 +2641,31 @@ def scan():
 
 
 def main():
-    if '--scan' not in sys.argv:
-        sys.exit('heaploc: the modules are written by heapall.py --emit; usage: heaploc.py --scan')
-    scan()
+    check = '--check' in sys.argv
+    if '--scan' in sys.argv:
+        return scan()
+    only = set(sys.argv[sys.argv.index('--fn') + 1].split(',')) if '--fn' in sys.argv else None
+    if '--pack' in sys.argv:
+        import heap
+        packs = set(sys.argv[sys.argv.index('--pack') + 1].split(','))
+        only = (only or set()) | {k for k, (pack, _) in heap.pack_of().items() if pack in packs}
+    if only is not None:
+        # their groups' functions, which share their modules
+        import heap
+        po = heap.pack_of()
+        gs = {genfiles.pack_group(po[k][0]) for k in only if k in po}
+        only = {k for k, (pack, _) in po.items() if genfiles.pack_group(pack) in gs}
+    fns, why = collect(only)
+    if FALLBACKS:
+        print(f'heaploc: {len(FALLBACKS)} walks kept their unused rows ({", ".join(sorted(set(FALLBACKS)))})',
+              file=sys.stderr)
+    files = files_of(fns)
+    existing = [] if only else [os.path.join(dp, f) for dp, _, fs in os.walk(OUT) for f in fs]
+    stale = genfiles.sync(files, existing, check)
+    print(f'heaploc: {len(fns)} functions, {len(files)} modules, {len(stale)} stale', file=sys.stderr)
+    if why:
+        sys.exit('heaploc: not covered, outside HEAPC: ' + ', '.join(f'{k} ({w})' for k, w in sorted(why.items())))
+    genfiles.fail_if_stale(stale, check, LEAN_VM, 10)
 
 
 if __name__ == '__main__':

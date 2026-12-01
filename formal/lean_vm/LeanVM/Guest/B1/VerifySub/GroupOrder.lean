@@ -20,7 +20,7 @@ public import LeanVM.Guest.B1.Tables.GroupCert
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Core.Value LeanVM.Protocol.Verifier LeanVM.Guest.B1.Tables
+open LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Guest.B1.Tables
 
 @[expose] public section
 

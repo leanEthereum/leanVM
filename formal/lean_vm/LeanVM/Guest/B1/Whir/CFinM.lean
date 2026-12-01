@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.CFinA
 public import LeanVM.Guest.B1.Whir.CFinRes
-import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # The finish, honestly, assembled
@@ -21,8 +21,8 @@ sequence, with its returns and its dispatches into `level_residual` (`FinCallV`)
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
-open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 

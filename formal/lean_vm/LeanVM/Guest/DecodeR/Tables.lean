@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Guest.Located.ReplayFast
 public import LeanVM.Ram.Tables.Pow
+public import LeanVM.Guest.DecoderTables.Entries
 
 /-!
 # The fast decoder's tables, in the dictionary
@@ -365,7 +366,7 @@ theorem unpackFns_push {j : ℕ} (hj : j + 1 < 2 ^ 64) (v : ℕ) :
 def PcsOK (d : Dict) : Prop := ∀ l < 2 ^ 64, unpackFns (d.get (pcKey l)) = pcTable.getD l []
 
 /-- The pc table with functions `j, …, j + n − 1` filed, each at its entry's code
-(`Located.addEntry`). -/
+(`Guest.DecoderTables.addEntry`). -/
 def fillPcs : Dict → ℕ → ℕ → Dict
   | d, _, 0 => d
   | d, j, n + 1 =>
@@ -383,12 +384,12 @@ theorem get_fillPcs {x : ℕ} (hx : ∀ l < 2 ^ 64, x ≠ pcKey l) :
 theorem fillPcs_spec : ∀ (n j : ℕ) (d : Dict) (m : SortedMap ℕ (List ℕ)), j + n ≤ nFns →
     (∀ l < 2 ^ 64, unpackFns (d.get (pcKey l)) = m.getD l []) →
     ∀ l < 2 ^ 64, unpackFns ((fillPcs d j n).get (pcKey l)) =
-      ((List.range' j n).foldl addEntry m).getD l []
+      ((List.range' j n).foldl Guest.DecoderTables.addEntry m).getD l []
   | 0, _, _, _, _, hd => hd
   | n + 1, j, d, m, hn, hd => by
     rw [fillPcs, List.range'_succ, List.foldl_cons]
     refine fillPcs_spec n (j + 1) _ _ (by omega) fun l hl ↦ ?_
-    rw [addEntry, addAt, SortedMap.getD_insert, Dict.get_set]
+    rw [Guest.DecoderTables.addEntry, addAt, SortedMap.getD_insert, Dict.get_set]
     have hlt := nFns_lt
     by_cases he : laneCode (addressOfIndex (Guest.DecoderTables.guestEntries.getD j 0)) = l
     · rw [ite_eq_left (by rw [he]), ite_eq_left he, he, unpackFns_push (by omega), hd l hl]
@@ -401,7 +402,9 @@ theorem pcsOK_fillPcs {d : Dict} (hd : Fresh d tagEntries) : PcsOK (fillPcs d 0 
   intro l hl
   have h := fillPcs_spec nFns 0 d .empty (by omega)
     (fun l _ ↦ by rw [pcKey, hd, unpackFns_zero, SortedMap.getD_empty]) l hl
-  rwa [← List.range_eq_range'] at h
+  have hT := Guest.DecoderTables.pcTableT_eq
+  unfold Guest.DecoderTables.pcTableT at hT
+  rwa [← List.range_eq_range', hT] at h
 
 /-- A write at a call's key keeps the pc table. -/
 theorem PcsOK.set {d : Dict} (hd : PcsOK d) (k : CallKey) (v : ℕ) : PcsOK (d.set (callAddr k) v) :=

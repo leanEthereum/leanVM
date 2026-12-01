@@ -8,11 +8,11 @@ module
 
 public import LeanVM.Guest.CoreMode.CoreRes
 public import LeanVM.Guest.CoreMode.Fn.level_positions.Data
-import LeanVM.Guest.Data.ValNames.«level_positions»
+import LeanVM.Guest.Data.Source
 
 namespace LeanVM.Guest.CoreMode.Own.level_positions
 
-open LeanVM.Guest LeanVM.Core
+open LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 

@@ -20,8 +20,8 @@ run's, and the body returns the honest words.
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr Finset
 open LeanVM.Guest.B1.Main (MemL RegionL)
@@ -123,10 +123,10 @@ theorem in_on (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ : Va
     vkIn_complete hσ hg hv (I1_length h) hlow hT hmuL hmu h.2.2.2.2.2.2.2.2.2.1 hcur
       (by rw [h10]; exact msl')
   have gA : ∀ a, Stmt.atom a ∈ vkInT → Good rd vkSt (D.w B curE) σ a := fun a h ↦ hg _ h
-  have c4108 : σ (.n (val% «verify_keccak» "fs0@16~7")) = Core.word 0 0 :=
-    gA (.const (.n (val% «verify_keccak» "fs0@16~7")) (Core.word 0 0)) (by simp [vkInT])
-  have c4109 : σ (.n (val% «verify_keccak» "fs0@16~8")) = Core.word 0 0 :=
-    gA (.const (.n (val% «verify_keccak» "fs0@16~8")) (Core.word 0 0)) (by simp [vkInT])
+  have c4108 : σ (.n (val% «verify_keccak» "fs0@16~7")) = Guest.word 0 0 :=
+    gA (.const (.n (val% «verify_keccak» "fs0@16~7")) (Guest.word 0 0)) (by simp [vkInT])
+  have c4109 : σ (.n (val% «verify_keccak» "fs0@16~8")) = Guest.word 0 0 :=
+    gA (.const (.n (val% «verify_keccak» "fs0@16~8")) (Guest.word 0 0)) (by simp [vkInT])
   refine ⟨by rw [e3976, h3699], e3977, by rw [e3979, h9], fun j hj ↦ (e3980 j hj).trans (w_i hj),
     e4104, by rw [e4107, h9, h6], by rw [c4108, word_zero], by rw [c4109, word_zero],
     fun j hj ↦ (e4110 j hj).trans (hw j hj), ?_, ?_, H⟩

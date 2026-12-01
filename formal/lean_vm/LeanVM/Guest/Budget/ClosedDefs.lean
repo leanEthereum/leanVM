@@ -21,7 +21,7 @@ public import LeanVM.Guest.B1.Main.MainHonestE
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Node
+open LeanVM.Guest LeanVM.Guest.Memory LeanVM.Node
 open LeanVM.Guest.End (bytecode)
 open LeanVM.Guest.B1.VerifySub (vsTsAny vkBound)
 
@@ -34,7 +34,7 @@ def deployedVsT (w : NodeWitness) (c : ℕ) (t : Tree) : Prop :=
   ∀ hc : c < w.children.length,
     (childShape bytecode w.children[c]).1 - B1.Whir.minOpenLog < B1.Whir.openArms ∧
       (20 ≤ (childShape bytecode w.children[c]).1 ∧ (childShape bytecode w.children[c]).1 ≤ 30 ∧
-        vsTsAny Deployed.fs Count.vsWordsOs vkBound (childShape bytecode w.children[c]).1
+        vsTsAny B2C.fs Count.vsWordsOs vkBound (childShape bytecode w.children[c]).1
           (childShape bytecode w.children[c]).2 t)
 
 end
@@ -42,7 +42,7 @@ end LeanVM.Guest.Budget
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
 
 @[expose] public section
@@ -56,7 +56,7 @@ end LeanVM.Guest.B1.Main
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.End (bytecode)
 open LeanVM.Guest.B1.Main (xPlan sPlan MainPops pvH)
@@ -76,12 +76,12 @@ noncomputable def mainPopsD (iv : Digest256) (s : NodeStatement) (w : NodeWitnes
 
 /-- **The families still open, every node exact**: at the deployed instance, `main_loop2`, `main_loop3` and the children's loop
 complete by trees of their predicates whose every node is exact on the memory. -/
-def MainExactHyp (cert : FnId → V → ℕ) : Prop :=
+def MainExactHyp : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
-    B1.Main.MainGoalsRE Deployed.fs cert 0 iv s w Count.wSK
-      (B1.Main.mainPredsHP Deployed.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
+    B1.Main.MainGoalsRE B2C.fs B2C.cert 0 iv s w Count.wSK
+      (B1.Main.mainPredsHP B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
         (deployedVsT w) s w (mainPopsD iv s w))
-      (B1.Main.mainBsH Deployed.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w)
+      (B1.Main.mainBsH B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w)
 
 end
 end LeanVM.Guest.Budget
