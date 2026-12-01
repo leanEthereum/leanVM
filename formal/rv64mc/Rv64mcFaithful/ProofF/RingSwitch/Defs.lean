@@ -23,9 +23,14 @@
 
   * `trSize`, `TrLocal`, `TrPlaced`, `TrOut`, `VecBlk`, `RsPre`, `RsPost`, `RsOut`, `rsD`, `RsSpec`
   * callee hypotheses: `GrindH`, `DuplexH`, `DeallocH`, `HaltH`
+
+  ## Main results
+
+  * `deallocH_of_specTC`: `DeallocH` from `deallocate`'s corrected contract `DeallocSpecTC`
 -/
 
 import Rv64mcFaithful.ProofF.Alloc.AllocateFirstFitDefs
+import Rv64mcFaithful.ProofF.Alloc.DeallocateDefs
 import Rv64mc.Proof.Runtime.SavedT
 import Rv64mc.GenF.Link.Verifier.RingSwitch
 
@@ -67,12 +72,13 @@ def DuplexH (env : EnvH) (Tr : Word → MachineState → Prop) (p : Lprog (Op Re
   HoldsTH env p i need (fun r m => Tr (r .x10) m ∧ TrPlaced (r .x10) (r .x2)) (fun r _ _ m' => Tr (r .x10) m')
     (fun r _ => StackW env (r .x2) (TrOut (r .x10)))
 
-/-- `deallocate`'s precondition over the ghost hole list `l`: `self` the allocator's `HoleList`, its headers and ends
-in memory, the layout's alignment dividing 8 and its size below `2^63`. -/
-def DeallocPre (env : EnvH) (l : HoleList) (regs : Reg → Word) (m : MachineState) : Prop :=
-  (regs .x10).toNat = env.alloc.heap + 8 ∧ HolesAt (memNat m) 0 8 ((regs .x10).toNat + 8) l.holes ∧
-    memNat m ((regs .x10).toNat + 16) = l.bottom ∧ memNat m ((regs .x10).toNat + 24) = l.top ∧
-    (regs .x12).toNat ∣ 8 ∧ (regs .x13).toNat < 2 ^ 63
+/-- `deallocate`'s precondition over the ghost hole list `l` and the blocks `keep`: `self` the allocator's
+`HoleList`, the layout's alignment dividing 8, and the allocator in memory with `l` its hole list and the freed
+block in use, `keep` the other blocks in use. -/
+def DeallocPre (env : EnvH) (l : HoleList) (keep : List Hole) (regs : Reg → Word) (m : MachineState) : Prop :=
+  (regs .x10).toNat = env.alloc.heap + 8 ∧ (regs .x12).toNat ∣ 8 ∧
+    ∃ h live, h.list = l ∧ AllocAt env.alloc m h live ∧ Alloc.Hyps.freed regs ∈ live ∧
+      keep = live.erase (Alloc.Hyps.freed regs)
 
 /-- `deallocate`'s postcondition: the model's result's headers in memory, `a1` the aligned size. -/
 def DeallocPost (l : HoleList) (regs : Reg → Word) (_m : MachineState) (r' : Reg → Word) (m' : MachineState) :
@@ -87,10 +93,51 @@ def DeallocW (env : EnvH) (keep : List Hole) (regs : Reg → Word) (_m : Machine
     (env.alloc.bottom ≤ a.toNat ∧ a.toNat < env.alloc.top ∧ ∀ b ∈ keep, ¬ b.Mem a.toNat)
 
 /-- **`HoleList::deallocate`**, over the ghost hole list `l` and the blocks `keep` it must not touch: the model's
-step, or a panic (`a0 = 2`) only where the model fails. -/
+step, or a panic (`a0 = 2`) only where the model fails. It follows from `deallocate`'s contract on the image's
+allocator (`deallocH_of_specTC`). -/
 def DeallocH (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ l keep, HoldsTH env p i need (DeallocPre env l) (DeallocPost l) (DeallocW env keep)
+  ∀ l keep, HoldsTH env p i need (DeallocPre env l keep) (DeallocPost l) (DeallocW env keep)
     (Stop := fun regs _ r' _ => r' .x10 = 2 ∧ l.deallocate (regs .x11).toNat (alignSize (regs .x13).toNat) = none)
+
+/-- **`DeallocH` from `deallocate`'s corrected contract** on the image's allocator: `AllocAt` with the freed block in
+use gives `DeallocPreC` (`deallocPreC_of_allocAt`), and every heap word the contract writes is in a hole of the
+model's result, apart from the other blocks in use (`deallocate_canon`, `deallocate_free`). -/
+theorem deallocH_of_specTC {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} (hae : env.alloc = AllocEnv.image)
+    (hD : Alloc.Deallocate.DeallocSpecTC env p i need) : DeallocH env p i need := by
+  intro l keep
+  refine Alloc.Hyps.HoldsTH.of_forall (X := Unit) (fun _ => hD l) fun _ regs m _ hP => ?_
+  obtain ⟨h10, h12, h, live, rfl, hat, hb, rfl⟩ := hP
+  have hc := hat.1.2.2.1
+  obtain ⟨l', hd, hc', hbot, htop⟩ := deallocate_canon h.list live _ hc hb
+  have hfr := deallocate_free h.list l' live _ hc hb hd
+  simp only [Alloc.Hyps.freed] at hd
+  have hpre := Alloc.Deallocate.deallocPreC_of_allocAt hae hat hb h10 rfl rfl h12
+  have key : ∀ x, Free l'.holes x → env.alloc.bottom ≤ x ∧ x < env.alloc.top ∧
+      ∀ c ∈ live.erase (Alloc.Hyps.freed regs), ¬ c.Mem x := fun x ⟨g, hg, hm⟩ => by
+    have hk := hc'.hole g hg
+    have := hat.1.1
+    have := hat.1.2.1
+    simp only [Hole.Mem, Hole.stop] at hm hk
+    exact ⟨by omega, by omega, fun c hcm => (hc'.hole_live hg hcm).not_mem (by simp only [Hole.Mem, Hole.stop]; omega)⟩
+  refine ⟨(), hpre, fun r' m' hq => ?_, fun a ha => ?_, fun r' m' hs => hs⟩
+  · simp only [Alloc.Hyps.DeallocPost, hd] at hq
+    exact ⟨l', hd, hq.1, hq.2.2⟩
+  · obtain ⟨-, -, -, -, -, -, -, h32, -⟩ := hpre.1
+    have hsl := env.stat_le_stack
+    have hlt := env.stackLimit.isLt
+    simp only [Alloc.Hyps.DeallocW, hd, Option.some.injEq, exists_eq_left'] at ha
+    rcases ha with ha | ha | ⟨g, hg, hm⟩ | hm | ⟨g, hg, hm⟩
+    · exact .inl (.inl ha)
+    · subst ha
+      exact .inl (.inr (show (regs .x10 + 8).toNat = _ by
+        rw [BitVec.toNat_add, show (8 : Word).toNat = 8 from rfl]; omega))
+    · exact .inr (key _ ((hfr _).2 (.inl ⟨g, hg, hm⟩)))
+    · exact .inr (key _ ((hfr _).2 (.inr hm)))
+    · exact .inr (key _ ⟨g, hg, hm⟩)
+
+/-- info: 'Rv64mc.ProofF.RingSwitch.deallocH_of_specTC' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms deallocH_of_specTC
 
 /-- **`halt`**: it never returns, and ends the run with `a0 = 2`. -/
 def HaltH (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) : Prop :=

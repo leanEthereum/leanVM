@@ -3,7 +3,8 @@
 
   `ring_switch` on `grind_check`'s error (label 27, index 54): the error into the slot, the niche `-1` at its offset
   `16`, the point's buffer freed where it has one (`deallocate`, then `used` lowered: the inlined `dealloc`), the
-  epilogue and the return, with the contract's postcondition at drift `0`.
+  epilogue and the return, with the contract's postcondition at drift `0`. `deallocate` is taken at its corrected
+  contract (`DeallocSpecTC`) on the image's allocator, through `deallocH_of_specTC`.
 
   ## Main results
 
@@ -23,7 +24,8 @@ set_option rv_sym.heap true in
 theorem err (env : EnvH) (Tr : Word → MachineState → Prop) (hTL : TrLocal env Tr) (hO : Offs env.alloc)
     (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
     (hD : (L.d_ALLOCATOR.addr).toNat = env.alloc.heap) {need needD : Nat} (hnD : 656 + needD ≤ need)
-    (hdea : DeallocH env p L.deallocate.idx needD) {live own : List Hole} {τ : Nat}
+    (hae : env.alloc = AllocEnv.image) (hdea : Alloc.Deallocate.DeallocSpecTC env p L.deallocate.idx needD)
+    {live own : List Hole} {τ : Nat}
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
     (hpre : HoldsTH.pre env need (fun regs m => RsPre env Tr own regs m ∧ HeapPre env.alloc live own τ m) ret top
       regs m)
@@ -45,7 +47,7 @@ theorem err (env : EnvH) (Tr : Word → MachineState → Prop) (hTL : TrLocal en
   have hly := env.layout
   obtain ⟨hS, hF, hst', hc, hT⟩ := hK
   obtain ⟨hl, hA, ho, hτ⟩ := hH
-  have hdl := hdea hl.list
+  have hdl := deallocH_of_specTC hae hdea hl.list
   rv_introT hR
   rv_symT hp stop [4920] with [hL, hlim]
   all_goals try rs_nocode hW
@@ -128,17 +130,12 @@ theorem err (env : EnvH) (Tr : Word → MachineState → Prop) (hTL : TrLocal en
   rv_symT hp stop [4922] with [hL, hlim] using [hd]
   all_goals try (exact hstS)
   all_goals try omega
-  · have hH := hA'.2.2.2.2.2.2
-    rw [hOs, hOn, hOfn] at hH
-    rw [e8, show env.alloc.heap + 8 + 8 = env.alloc.heap + 16 by omega]; exact hH
-  · have hb := hA'.2.2.2.1
-    rw [hOb] at hb
-    rw [e8, show env.alloc.heap + 8 + 16 = env.alloc.heap + 24 by omega, hb, hA'.1.1]
-  · have hb := hA'.2.2.2.2.1
-    rw [hOt] at hb
-    rw [e8, show env.alloc.heap + 8 + 24 = env.alloc.heap + 32 by omega, hb, hA'.1.2.1]
   · exact ⟨1, rfl⟩
-  · rw [BitVec.toNat_shiftLeft, ← hm0]; simp only [Nat.shiftLeft_eq]; omega
+  · have hsh : (M.getMem (regs .x11) <<< 4).toNat = 16 * (M.getMem (regs .x11)).toNat := by
+      rw [BitVec.toNat_shiftLeft, ← hm0]; simp only [Nat.shiftLeft_eq]; omega
+    refine ⟨hl, live, rfl, hA', ?_⟩
+    simp only [Alloc.Hyps.freed, Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte, hsh]
+    exact ⟨ho b hbo, rfl⟩
   · refine (hW.callee ?_).after (by simp only [MachineState.code_setMem]; exact hc_1)
     show (regs .x2 + 18446744073709550960#64).toNat ≤ (regs .x2).toNat
     rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
