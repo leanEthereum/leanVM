@@ -1,6 +1,16 @@
 module
 
 -- Every X86/Auto module, so that a name clash between two of them fails the build.
+public import X86.Auto.ARPCall
+public import X86.Auto.ARPCuts
+public import X86.Auto.ARPDefs
+public import X86.Auto.ARPEntry
+public import X86.Auto.ARPInv
+public import X86.Auto.ARPJ
+public import X86.Auto.ARPLoop
+public import X86.Auto.ARPStep
+public import X86.Auto.ARPTail
+public import X86.Auto.ARPWalks
 public import X86.Auto.Align
 public import X86.Auto.AlignJ
 public import X86.Auto.BornHint
@@ -104,6 +114,10 @@ public import X86.Auto.GrindFromSetup
 public import X86.Auto.GrindFromTail
 public import X86.Auto.GrindFromVals
 public import X86.Auto.GrindFromWalks
+public import X86.Auto.GrindZ
+public import X86.Auto.GrindZCuts
+public import X86.Auto.GrindZDefs
+public import X86.Auto.GrindZWalks
 public import X86.Auto.HintCases
 public import X86.Auto.HintDefs
 public import X86.Auto.HintEntry
