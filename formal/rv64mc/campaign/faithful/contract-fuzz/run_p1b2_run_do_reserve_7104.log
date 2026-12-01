@@ -1,0 +1,2 @@
+do_reserve 40000 [('none', 12229), ('ovf stop', 11452), ('some', 6419), ('some cap=0', 9900)]
+rc=0

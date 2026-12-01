@@ -89,10 +89,10 @@ theorem GrowSummaryT.contractTH {env : EnvH} {al : Nat} {sz : (Reg → Word) →
 /-- **A grow's exact contract as a `ContractTH`** (`GrowSpecT.summary`, then `GrowSummaryT.contractTH`). -/
 theorem GrowSpecT.contractTH {env : EnvH} {al : Nat} {sz : (Reg → Word) → Nat}
     {nc : (Reg → Word) → MachineState → Nat} {p : Lprog (Op Reg) Reg} {i need : Nat}
-    (h : GrowSpecT env al sz nc p i need) :
+    (h : GrowSpecT env al sz nc p i need) (hae : env.alloc = AllocEnv.image) :
     ContractTH env p i need (GrowPreH al sz) (GrowPostH sz nc) (fun regs _ a => a = regs .x10 ∨ a = regs .x10 + 8)
       (fun regs m => alignSize (sz regs * nc regs m)) (fun regs m => alignSize (sz regs * nc regs m)) :=
-  h.summary.contractTH
+  (h.summary hae).contractTH
 
 /-- **`finish_grow`'s summary is a `ContractTH`**, peak the new block's aligned size, drift `fgD`. -/
 theorem FinishGrowSummaryT.contractTH {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat}
@@ -114,11 +114,11 @@ theorem FinishGrowSummaryT.contractTH {env : EnvH} {p : Lprog (Op Reg) Reg} {i n
 
 /-- **`finish_grow`'s exact contract as a `ContractTH`.** -/
 theorem FinishGrowSpecT.contractTH {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat}
-    (h : FinishGrowSpecT env p i need) :
+    (h : FinishGrowSpecT env p i need) (hae : env.alloc = AllocEnv.image) :
     ContractTH env p i need FgPreH FgPostH
       (fun regs _ a => a = regs .x10 ∨ a = regs .x10 + 8 ∨ a = regs .x10 + 16)
       (fun regs _ => alignSize ((regs .x15).toNat * (regs .x13).toNat)) fgD :=
-  h.summary.contractTH
+  (h.summary hae).contractTH
 
 end Rv64mc.ProofF.Alloc.Hyps
 
@@ -138,7 +138,7 @@ variable {env : EnvH} {p : Lprog (Op Reg) Reg} {f need : Nat} {live : List Hole}
 /-- **A call of `__rust_alloc`** (`RustAllocSpecT.contractTH`, then `ContractTH.call`): the continuation gets the
 allocator in memory with the new block `⟨a0', alignSize a0⟩` in use besides `live`, fresh, and the frame; the abort is
 the caller's `HeapStop` at a peak at least as high. -/
-theorem rustAlloc_call (hR : RustAllocSpecT env p f need) (hf : p[fn]? = some fd)
+theorem rustAlloc_call (hR : RustAllocSpecT env p f need) (hae : env.alloc = AllocEnv.image) (hf : p[fn]? = some fd)
     (hi : fd.body[pc]? = some (.Lcall ret tgt)) (hc : rvIsa.callee p regs tgt = some f)
     (hstack : env.stackLimit.toNat + need ≤ (regs .x2).toNat) (hst : env.Static m)
     (halign : (regs .x2).toNat % 16 = 0) (hwin : WindowsH env (regs .x2) m)
@@ -156,7 +156,7 @@ theorem rustAlloc_call (hR : RustAllocSpecT env p f need) (hf : p[fn]? = some fd
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ := by
   have e10 : (updReg regs .x1 ret) .x10 = regs .x10 := by simp [updReg_apply]
   have e11 : (updReg regs .x1 ret) .x11 = regs .x11 := by simp [updReg_apply]
-  refine ContractTH.call (own := []) hR.contractTH hf hi hc hstack hst halign hwin hA (by simp) hτ
+  refine ContractTH.call (own := []) (hR.contractTH hae) hf hi hc hstack hst halign hwin hA (by simp) hτ
     (by rw [e10, e11]; exact ⟨hal, hsz⟩) (fun fr st r' m' hs ha => hstop fr st r' m' (HeapStop.mono hs ?_) ha)
     fun r' m' g' live' hA' hr ⟨hl, hfr⟩ ha hfw hs hcd => ?_
   · rw [e10]; exact hP
@@ -168,7 +168,7 @@ theorem rustAlloc_call (hR : RustAllocSpecT env p f need) (hf : p[fn]? = some fd
 gets the allocator in memory with `growLive`'s live set, the new buffer fresh and at most `τ` plus its size, the
 header's new capacity and the old bytes copied. -/
 theorem grow_call {al : Nat} {sz : (Reg → Word) → Nat} {nc : (Reg → Word) → MachineState → Nat} {own : List Hole}
-    (hG : GrowSpecT env al sz nc p f need) (hf : p[fn]? = some fd)
+    (hG : GrowSpecT env al sz nc p f need) (hae : env.alloc = AllocEnv.image) (hf : p[fn]? = some fd)
     (hi : fd.body[pc]? = some (.Lcall ret tgt)) (hc : rvIsa.callee p regs tgt = some f)
     (hstack : env.stackLimit.toNat + need ≤ (regs .x2).toNat) (hst : env.Static m)
     (halign : (regs .x2).toNat % 16 = 0) (hwin : WindowsH env (regs .x2) m)
@@ -184,7 +184,7 @@ theorem grow_call {al : Nat} {sz : (Reg → Word) → Nat} {nc : (Reg → Word) 
       FrameW (HeapW env live own (fun regs _ a => a = regs .x10 ∨ a = regs .x10 + 8) (updReg regs .x1 ret) m) m m' →
       env.Static m' → m'.code = m.code → rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc + 1, rv, top⟩ :: rest, r', m'⟩) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
-  ContractTH.call hG.contractTH hf hi hc hstack hst halign hwin hA hown hτ hpre
+  ContractTH.call (hG.contractTH hae) hf hi hc hstack hst halign hwin hA hown hτ hpre
     (fun fr st r' m' hs ha => hstop fr st r' m' (HeapStop.mono hs hP) ha) hk
 
 end Calls

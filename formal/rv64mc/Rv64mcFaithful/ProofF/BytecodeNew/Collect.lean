@@ -392,7 +392,7 @@ theorem loop_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need
     by_contra hj
     exact hn (BitVec.eq_of_toNat_eq (by omega))
   have hwd : ∀ hj : j < ws.length, M.getMem (R .x11) = ws[j] := fun hj => by rw [hx11]; exact hb.get hF hj
-  have hd := hres h (⟨(R .x10).toNat, alignSize (16 * cap)⟩ :: E)
+  have hd := hres F.hae h (⟨(R .x10).toNat, alignSize (16 * cap)⟩ :: E)
   rv_introT hI
   rv_symT hp stop [720, 736, 796] with [hL] using [hd]
   all_goals try first
@@ -591,7 +591,7 @@ theorem first_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
   have I := img_of F.hae
   have hheap := I.heap
   have hstat := I.stat
-  have ha := hra h E
+  have ha := hra F.hae h E
   obtain ⟨⟨k2, k9, k19, k24, k25, k26⟩, f, hf, h8, hwf, h18, h20, hz⟩ := id hI
   have hR : R .x2 = sp ∧ R .x9 = BitVec.ofNat 64 env.alloc.heap ∧ R .x8 = ws[f] ∧ R .x20 = BitVec.ofNat 64 f :=
     ⟨k2.trans r2, k9.trans r9, h8, h20⟩

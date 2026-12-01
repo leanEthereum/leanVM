@@ -221,9 +221,10 @@ def RustAllocStop (h : LHeap) (regs : Reg → Word) (_m : MachineState) (r' : Re
   r' .x10 = 2 ∧ galloc h (regs .x10).toNat (regs .x11).toNat = none
 
 /-- **The total contract of `__rust_alloc`**, writing its stack, the allocator's static and the free heap (every
-block of `live` kept). -/
+block of `live` kept). It holds only on the image's allocator (the code loads `ALLOCATOR`'s address), hence the
+premise `env.alloc = AllocEnv.image` (review R1-6), as `MainDecodeSpecT` has. -/
 def RustAllocSpecT (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ h live, HoldsTH env p i need (RustAllocPre env h live) (RustAllocPost env h)
+  env.alloc = AllocEnv.image → ∀ h live, HoldsTH env p i need (RustAllocPre env h live) (RustAllocPost env h)
     (HeapW env live [] fun _ _ _ => False) (RustAllocStop h)
 
 /-- **`__rust_alloc`'s summary** (`ContractTH`): peak and drift the aligned size; the returned block is the new
@@ -245,9 +246,10 @@ theorem galloc_some {ae : AllocEnv} {h : LHeap} {live : List Hole} {τ size alig
 
 /-- **The exact contract gives the summary.** -/
 theorem RustAllocSpecT.contractTH {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat}
-    (h : RustAllocSpecT env p i need) : RustAllocContractTH env p i need := by
+    (h : RustAllocSpecT env p i need) (hae : env.alloc = AllocEnv.image) :
+    RustAllocContractTH env p i need := by
   intro live own τ
-  refine HoldsTH.of_forall (h · live) fun _ regs m _ ⟨⟨hal, hsz⟩, g, hat, _, hτ'⟩ => ?_
+  refine HoldsTH.of_forall (h hae · live) fun _ regs m _ ⟨⟨hal, hsz⟩, g, hat, _, hτ'⟩ => ?_
   refine ⟨g, ⟨hat, hal, hsz⟩, fun r' m' hpo => ?_, fun a ha => HeapW.mono_own (by simp) ha, fun r' m' hs => ?_⟩
   · unfold RustAllocPost at hpo
     rcases ha : galloc g (regs .x10).toNat (regs .x11).toNat with _ | ⟨q, g'⟩
@@ -314,10 +316,10 @@ def FinishGrowStop (h : LHeap) (regs : Reg → Word) (_m : MachineState) (r' : R
     Prop :=
   r' .x10 = 2 ∧ ¬ GrowOvf (regs .x13).toNat (regs .x14).toNat (regs .x15).toNat ∧ fgStep h regs = none
 
-/-- **The total contract of `finish_grow`.** -/
+/-- **The total contract of `finish_grow`**, on the image's allocator (review R1-6). -/
 def FinishGrowSpecT (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ h live, HoldsTH env p i need (FinishGrowPre env h live) (FinishGrowPost env h) (FinishGrowW env live)
-    (FinishGrowStop h)
+  env.alloc = AllocEnv.image → ∀ h live, HoldsTH env p i need (FinishGrowPre env h live) (FinishGrowPost env h)
+    (FinishGrowW env live) (FinishGrowStop h)
 
 /-! ## `grow_one` and `do_reserve_and_handle` -/
 
@@ -362,10 +364,12 @@ def GrowStop (al sz nc : Nat) (h : LHeap) (regs : Reg → Word) (m : MachineStat
   r' .x10 = 2 ∧ (GrowOvf nc al sz ∨ growStep h (hdrCap regs m) (hdrPtr regs m) nc al sz = none)
 
 /-- **The total contract of a grow** of the header at `a0`, for alignment `al`, element size `sz regs` and new
-capacity `nc regs m`, both computed in `Nat`. -/
+capacity `nc regs m`, both computed in `Nat`, on the image's allocator (review R1-6: `finish_grow` loads
+`ALLOCATOR`'s address). -/
 def GrowSpecT (env : EnvH) (al : Nat) (sz : (Reg → Word) → Nat) (nc : (Reg → Word) → MachineState → Nat)
     (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ h live, HoldsTH env p i need (fun regs m => AllocAt env.alloc m h live ∧ GrowArgs al (sz regs) live regs m)
+  env.alloc = AllocEnv.image → ∀ h live,
+    HoldsTH env p i need (fun regs m => AllocAt env.alloc m h live ∧ GrowArgs al (sz regs) live regs m)
     (fun regs m => GrowPost env al (sz regs) (nc regs m) h regs m)
     (fun regs m => GrowW env (sz regs) live regs m) (fun regs m => GrowStop al (sz regs) (nc regs m) h regs m)
 
@@ -458,9 +462,10 @@ theorem not_room_of_ovf {ae : AllocEnv} {τ nc al sz : Nat} (htop : ae.top ≤ 0
 /-- **The exact contract of a grow gives its summary.** -/
 theorem GrowSpecT.summary {env : EnvH} {al : Nat} {sz : (Reg → Word) → Nat}
     {nc : (Reg → Word) → MachineState → Nat} {p : Lprog (Op Reg) Reg} {i need : Nat}
-    (h : GrowSpecT env al sz nc p i need) : GrowSummaryT env al sz nc p i need := by
+    (h : GrowSpecT env al sz nc p i need) (hae : env.alloc = AllocEnv.image) :
+    GrowSummaryT env al sz nc p i need := by
   intro live own τ
-  refine HoldsTH.of_forall (h · live) fun top regs m hw ⟨hargs, ⟨g, hat, hown, hτ⟩, hold⟩ => ?_
+  refine HoldsTH.of_forall (h hae · live) fun top regs m hw ⟨hargs, ⟨g, hat, hown, hτ⟩, hold⟩ => ?_
   refine ⟨g, ⟨hat, hargs⟩, fun r' m' hpo => ?_, fun a ha => HeapW.mono_own hold ha, fun r' m' hs => ?_⟩
   · obtain ⟨-, hpo⟩ := hpo
     rcases hgs : growStep g (hdrCap regs m) (hdrPtr regs m) (nc regs m) al (sz regs) with _ | ⟨q, g'⟩
@@ -503,9 +508,10 @@ def FinishGrowSummaryT (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Pr
 
 /-- **The exact contract of `finish_grow` gives its summary.** -/
 theorem FinishGrowSpecT.summary {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat}
-    (h : FinishGrowSpecT env p i need) : FinishGrowSummaryT env p i need := by
+    (h : FinishGrowSpecT env p i need) (hae : env.alloc = AllocEnv.image) :
+    FinishGrowSummaryT env p i need := by
   intro live own τ
-  refine HoldsTH.of_forall (h · live) fun _ regs m _ ⟨hargs, ⟨g, hat, hown, hτ⟩, hold⟩ => ?_
+  refine HoldsTH.of_forall (h hae · live) fun _ regs m _ ⟨hargs, ⟨g, hat, hown, hτ⟩, hold⟩ => ?_
   have hal := hargs.2.2.2.1
   refine ⟨g, ⟨hat, hargs⟩, fun r' m' hpo => ?_, fun a ha => HeapW.mono_own hold ha, fun r' m' hs => ?_⟩
   · unfold FinishGrowPost at hpo

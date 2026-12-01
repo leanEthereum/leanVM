@@ -63,17 +63,24 @@ def elems (M : MachineState) : Word → Nat → List Hole
   | _, 0 => []
   | c, k + 1 => elemBlocks M c ++ elems M (c + 80#64) k
 
-/-- The region's fixed facts: the template, its links, `deallocate`'s contract, the stack and the allocator. -/
+/-- The region's fixed facts: the template, its links, `deallocate`'s proved contract (`DeallocSpecTC`) on the
+image's allocator, the stack and the allocator. -/
 structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (needD : Nat) (sp : Word)
     (M0 : MachineState) : Prop where
   hp : p[i]? = some (tmpl L)
   hL : L.WF p
-  hD : DeallocSpecT env p L.deallocate.idx needD
+  hTC : Alloc.Deallocate.DeallocSpecTC env p L.deallocate.idx needD
+  hae : env.alloc = AllocEnv.image
   room : env.stackLimit.toNat + needD ≤ sp.toNat
   al : sp.toNat % 16 = 0
   used : env.alloc.usedOff = 0
   win : WindowsH env sp M0
   frame : sp.toNat + 0x380 ≤ 0xc0000000
+
+/-- **The region's `deallocate` contract**, from the proved one (`deallocSpecT_of_specTC`). -/
+theorem Fx.hD {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needD : Nat} {sp : Word}
+    {M0 : MachineState} (F : Fx env p i L needD sp M0) : DeallocSpecT env p L.deallocate.idx needD :=
+  deallocSpecT_of_specTC F.hae F.hTC
 
 variable {env : EnvH}
 
