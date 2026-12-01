@@ -48,7 +48,7 @@ fn chained_digest(n: usize) -> [F128; 2] {
 
 /// A KECCAK table of any height proves and verifies: below the Keccak reduction's
 /// block of 512 steps, where padding fills the floor, at it, and one step past it.
-/// `keccak_steps` (`Programs/Vm.lean`) at each count, as the Lean back end compiled it.
+/// `keccak_steps` (`tests/vm/keccak_steps.py`) at each count, as the Lean back end compiled it.
 #[test]
 fn any_number_of_steps_proves() {
     for n in [0usize, 1, 3, 512, 513] {

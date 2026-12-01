@@ -1,13 +1,12 @@
 import LeanVMTests.Programs.Run
-import LeanVMTests.Programs.Fixes
 
 /-!
 # Main's front-end fixes, run on the interpreter
 
-Each program of `LeanVMTests.Programs.Fixes` that compiles runs in the interpreter on its core IR,
-with the inputs `crates/zkdsl/tests/suite/fixes.rs` gives it on the Rust executor, and the two that
-must fail fail: the fused `match` whose arguments run before its selector, and the assertion the
-copy removal must keep.
+Each program of `LeanVMTests.Programs.fixes` runs in the interpreter on its core IR, with the
+inputs `crates/zkdsl/tests/suite/fixes.rs` gives it on the Rust executor, and the two that must
+fail fail: the fused `match` whose arguments run before its selector, and the assertion the copy
+removal must keep.
 -/
 
 open LeanVM.Parameters LeanVM.Core LeanVMTests.Programs LeanVMTests.Programs.Run
@@ -15,29 +14,35 @@ open LeanVM.Parameters LeanVM.Core LeanVMTests.Programs LeanVMTests.Programs.Run
 namespace LeanVMTests.Programs.FixesRun
 
 /-- Whether the program `name` runs on the public input `pi` and the streams `streams`. -/
-def runs (name : String) (pi : List E := [0, 0]) (streams : List (String × List (List E)) := []) :
-    Bool :=
-  match Fixes.all.find? (·.name == name) with
-  | some t => isOk (runTest { t with streams } pi)
-  | none => false
+def runsOn (name : String) (pi : List E := [0, 0]) (streams : List (String × List (List E)) := []) :
+    IO Bool := do
+  match (← fixes).find? (·.name == name) with
+  | some t => runs t { publicInput := pi, streams }
+  | none => return false
 
-#guard runs "fused_match_selector_first" && !runs "fused_match_arguments_first" &&
-  runs "match_selector_first"
+#eval do
+  check "the selector first" ((← runsOn "fused_match_selector_first") && !(← runsOn "fused_match_arguments_first") &&
+    (← runsOn "match_selector_first"))
 
-#guard runs "heap_buf_after_empty_block" (streams := [("x", [[gpowE 2]])]) &&
-  runs "heap_buf_after_empty_arm" (streams := [("x", [[gpowE 1]])]) &&
-  runs "heap_buf_after_chain" (streams := [("x", [[gpowE 0]])]) &&
-  [0, 1].all fun e => runs "heap_buf_after_call_in_branch" (streams := [("a", [[gpowE e]])])
+#eval do
+  check "after a block, an arm, a chain" ((← runsOn "heap_buf_after_empty_block" (streams := [("x", [[gpowE 2]])])) &&
+    (← runsOn "heap_buf_after_empty_arm" (streams := [("x", [[gpowE 1]])])) &&
+    (← runsOn "heap_buf_after_chain" (streams := [("x", [[gpowE 0]])])))
+  for e in [0, 1] do
+    check "after a call in a branch" (← runsOn "heap_buf_after_call_in_branch" (streams := [("a", [[gpowE e]])]))
 
-#guard runs "heap_buf_after_a_call" [litField 3, litField 3 * litField 3]
+#eval do check "after a call" (← runsOn "heap_buf_after_a_call" [litField 3, litField 3 * litField 3])
 
-#guard (List.range 5).all fun k =>
-  [(1, 1), (3, 2)].all fun (a, s) => runs s!"heap_buf_around_a_call_{k}" [litField a, litField s]
+#eval do
+  for k in List.range 5 do
+    for (a, s) in [(1, 1), (3, 2)] do
+      check s!"around a call {k}" (← runsOn s!"heap_buf_around_a_call_{k}" [litField a, litField s])
+  for k in List.range 2 do
+    for a in [1, 3] do
+      check s!"keep their order {k}" (← runsOn s!"heap_bufs_keep_their_order_{k}" [litField a, 1])
 
-#guard (List.range 2).all fun k =>
-  [1, 3].all fun a => runs s!"heap_bufs_keep_their_order_{k}" [litField a, 1]
-
-#guard runs "copy_one_path" && runs "copy_arm_temporary" && runs "copy_assert_one_path" &&
-  runs "copy_join" && !runs "copy_failing_assert"
+#eval do
+  check "copies" ((← runsOn "copy_one_path") && (← runsOn "copy_arm_temporary") &&
+    (← runsOn "copy_assert_one_path") && (← runsOn "copy_join") && !(← runsOn "copy_failing_assert"))
 
 end LeanVMTests.Programs.FixesRun

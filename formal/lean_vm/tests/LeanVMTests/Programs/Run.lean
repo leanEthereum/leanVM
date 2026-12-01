@@ -1,12 +1,10 @@
 import LeanVM.Core.Interp
-import LeanVMTests.Programs.Basic
-import LeanVMTests.Programs.Chain
-import LeanVMTests.Programs.Vm
+import LeanVMTests.Programs.Sources
 
 /-!
 # The compiler's test programs, run
 
-Every program of `LeanVMTests.Programs.Basic`, which the Rust prover proves and verifies on the
+Every program of `LeanVMTests.Programs.basic`, which the Rust prover proves and verifies on the
 public input it declares, runs in the interpreter on its core IR with that public input and its
 streams; changing the first public word makes every program that publishes one fail.
 -/
@@ -24,26 +22,29 @@ def logs : Std.HashMap Nat Nat := Id.run do
     x := x * g
   return m
 
-/-- Run `t`'s `main` on the public input `pi` and its streams. -/
-def runTest (t : TestProgram) (pi : List E) : Except String Unit := do
-  let fns ← t.elab
+/-- Whether `t`'s `main` runs on the inputs `i`. -/
+def runs (t : TestProgram) (i : Inputs) : IO Bool := do
+  let fns ← t.expand
+  let pi := i.publicInput
   let cfg : Cfg := {
     program := fns.map (·.1.core),
     initMem := fun a => if a == gpowK 0 then pi[0]? else if a == gpowK 1 then pi[1]? else none,
     dlog := fun a => logs[keyOf a]?,
-    streams := t.streams }
-  discard <| run cfg "main" []
+    streams := i.streams }
+  return (run cfg "main" []).toBool
 
-def isOk {α : Type} : Except String α → Bool
-  | .ok _ => true
-  | .error _ => false
+/-- Fails, naming `what`, unless `b`: a check that an `#eval` runs. -/
+def check (what : String) (b : Bool) : IO Unit :=
+  unless b do throw (IO.userError s!"failed: {what}")
 
-/- The twelve test programs, the fixture program at six step counts, the VM's twenty-two programs, `keccak_steps` at five counts among them. -/
-#guard Basic.all.length = 12 && Chain.all.length = 6 && Vm.all.length = 26
+/- The twelve test programs, the fixture program at six step counts, the VM's twenty-six programs, `keccak_steps` at five counts among them. -/
+#eval do check "the counts" ((← basic).length = 12 && chain.length = 6 && (← vm).length = 26)
 
-#guard Basic.all.all fun t => isOk (runTest t t.publicInput)
-
-#guard Basic.all.all fun t =>
-  !isOk (runTest t [t.publicInput[0]! + 1, t.publicInput[1]!])
+#eval do
+  for t in ← basic do
+    let i ← t.inputs
+    check s!"{t.name} runs" (← runs t i)
+    check s!"{t.name} fails on another public input"
+      !(← runs t { i with publicInput := [i.publicInput[0]! + 1, i.publicInput[1]!] })
 
 end LeanVMTests.Programs.Run

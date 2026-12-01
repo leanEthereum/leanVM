@@ -1,5 +1,5 @@
 //! A bytecode disassembler ([`disassemble`]), and the integration tests of the programs the Lean back end compiles
-//! (`tests/compiled/`, written by `lake exe guest-backend export programs` from `formal/lean_vm/tests/LeanVMTests/Programs/`).
+//! (`tests/compiled/`, written by `lake exe guest-backend export programs` from `tests/programs/`, `tests/vm/`, `tests/fixes/`).
 
 use std::collections::HashMap;
 use std::fmt::Write;

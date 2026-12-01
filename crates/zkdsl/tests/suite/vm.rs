@@ -1,4 +1,4 @@
-//! The VM and the prover on programs the Lean back end compiled (`formal/lean_vm/tests/LeanVMTests/Programs/Vm.lean`, `tests/compiled/<name>.txt`, written
+//! The VM and the prover on programs the Lean back end compiled (`tests/vm/*.py`, `tests/compiled/<name>.txt`, written
 //! by `lake exe guest-backend export programs`): what a run computes, how much memory it announces, what it reports,
 //! and that its proof verifies.
 

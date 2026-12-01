@@ -1,4 +1,4 @@
-//! The compiler's test programs (`formal/lean_vm/tests/LeanVMTests/Programs/Basic.lean`) as the Lean back end
+//! The compiler's test programs (`tests/programs/*.py`) as the Lean back end
 //! compiled them: `tests/compiled/<name>.txt`, and beside it `tests/compiled/<name>.inputs`, the public input the
 //! program publishes and the witness streams its hints read, both written by `lake exe guest-backend export
 //! programs`. Every program is proven and verified on them.

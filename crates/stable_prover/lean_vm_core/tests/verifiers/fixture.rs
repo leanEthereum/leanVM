@@ -6,8 +6,8 @@ use lean_vm_core::cpu::{prove, public_input_bytes, verify};
 use primitives::field::{F128, g_pow};
 use std::sync::OnceLock;
 
-/// The program `chain` (`formal/lean_vm/tests/LeanVMTests/Programs/Chain.lean`) at `loop_steps` loop steps, as the
-/// Lean back end compiled it (`lake exe guest-backend export programs`, at each of `Chain.steps`).
+/// The program `chain.py` at `loop_steps` loop steps, as the Lean back end compiled it (`lake exe guest-backend export
+/// programs`, at each of the step counts `LeanVMTests.Programs.chain` lists).
 fn compiled(loop_steps: usize) -> &'static str {
     macro_rules! at {
         ($($n:literal),*) => {
