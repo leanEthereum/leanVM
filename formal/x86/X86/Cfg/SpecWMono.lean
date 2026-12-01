@@ -249,6 +249,13 @@ theorem walk_le (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Na
       · cases h
         exact single_le _ _ _
 
+/-- A write a state covers, a later one covers. -/
+theorem Written.of_le {env : Env} {S S' : SState} {a : BitVec 64} (h : Written env S a)
+    (hle : MemLe S.mem S'.mem) : Written env S' a := by
+  obtain ⟨w, hw, b, sz, hb, h1, h2⟩ := h
+  obtain ⟨w', hw', hr, h1', h2'⟩ := hle w hw (a.toNat - b.toNat) (by omega) (by omega)
+  exact ⟨w', hw', b, sz, by rw [hr]; exact hb, by omega, by omega⟩
+
 end
 
 end X86.Sym

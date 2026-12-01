@@ -19,14 +19,17 @@ variable [XHostV]
 /-- **A label falls through**, writing nothing. -/
 theorem label_okW {k : Nat} {l : Label} {p : Program} (hdp : ((.label l : Directive) :: p).IsInfixAt Host.prog k)
     (m : MachineData) {W : BitVec 64 → Prop} :
-    Eventually (wstep W) (fun st => st = ⟨m, Host.addrOf (k + 1)⟩) ⟨m, Host.addrOf k⟩ :=
-  eventually_of_interpW hdp rfl fun st h => by subst h; exact fun _ _ => rfl
+    Eventually (wstep W) (fun st => st = ⟨m, Host.addrOf (k + 1)⟩) ⟨m, Host.addrOf k⟩ := by
+  refine .done _ (congrArg _ ?_)
+  rw [Host.addrOf_succ hdp.cons.1]
+  show Host.addrOf k = Host.addrOf k + Int64.ofNat 0
+  simp
 
 /-- **A direct jump goes to its label**, writing nothing. -/
 theorem jmp_okW {k : Nat} {l : Label} {p : Program} (hdp : (jmpD l :: p).IsInfixAt Host.prog k) (m : MachineData)
     {W : BitVec 64 → Prop} :
     Eventually (wstep W) (fun st => st = ⟨m, Labels.label l⟩) ⟨m, Host.addrOf k⟩ := by
-  refine eventually_of_interpW hdp ?_ fun st h => by subst h; exact fun _ _ => rfl
+  refine eventually_of_interpW rfl hdp (nil_stores fun _ _ _ ↦ rfl) ?_ fun st h => by subst h; exact fun _ _ => rfl
   show (@Operation.interp _ ⟨.W64⟩ .W64 (.jmp (.rel (.sub (.label l) .after_current_instruction)))
     ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ m _ _).All _
   unfold Operation.interp

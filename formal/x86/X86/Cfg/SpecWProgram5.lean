@@ -106,13 +106,13 @@ theorem writtenTaskG [XHostV] (h : Host.prog = X86.Code.prog) :
 
 /-- **`fold_state`'s pool task** (`New_call_12`), confined to the chunks' `lo` elements and its stack. -/
 theorem foldStateTaskW [XHostV] (h : Host.prog = X86.Code.prog) :
-    SpecW (Host.addrOf X86.Code.F.New_call_f5c4ae36.offset) FoldStateTask.Pre FoldStateTask.Wt FoldStateTask.Post :=
+    SpecW (Host.addrOf X86.Code.F.New_call_f5c4ae36.offset) FoldStateTask.Pre FoldStateTask.WtR FoldStateTask.Post :=
   FoldStateTask.specW (X86.Code.F.New_call_f5c4ae36.placed h)
     (SpecW.at_entry (X86.Code.F.Mul_unreduced_f67eb49f.placed h) X86.Code.F.Mul_unreduced_f67eb49f.entry_at (mulUnreducedW h))
     (SpecW.at_entry (X86.Code.F.Reduce_52eedc55.placed h) X86.Code.F.Reduce_52eedc55.entry_at (accReduceW h))
 
 theorem foldStateTaskG [XHostV] (h : Host.prog = X86.Code.prog) :
-    Conc.SpecG Conc.Oracle1.none (Host.addrOf X86.Code.F.New_call_f5c4ae36.offset) FoldStateTask.Pre FoldStateTask.Wt
+    Conc.SpecG Conc.Oracle1.none (Host.addrOf X86.Code.F.New_call_f5c4ae36.offset) FoldStateTask.Pre FoldStateTask.WtR
       FoldStateTask.Post :=
   (foldStateTaskW h).specG
 

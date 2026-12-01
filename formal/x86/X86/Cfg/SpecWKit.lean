@@ -19,15 +19,30 @@ open Sym
 
 variable [XHostV]
 
-/-- **One directive, its step confined**: its interpretation's outcomes, each agreeing with the start outside `W`. -/
-theorem eventually_of_interpW {k : Nat} {d : Directive} {p : Program} (hdp : (d :: p).IsInfixAt Host.prog k)
-    {W : BitVec 64 → Prop} {post : MachineState → Prop} {s : MachineData}
+omit [XHostV] in
+/-- An instruction naming no store names none in any set. -/
+theorem nil_stores [Labels] {i : Instr} (hi : ∀ regs df q, Conc.instrStores i regs df q = []) {W : BitVec 64 → Prop}
+    {regs : Reg64s} {df : Bool} {q : Std.Rco Int64} :
+    ∀ r ∈ Conc.instrStores i regs df q, ∀ a, InRange r.1 r.2 a → W a := by
+  intro r hr
+  rw [hi] at hr
+  cases hr
+
+/-- **One instruction, its step confined**: the bytes it names as stored to in `W`, its interpretation's outcomes
+each agreeing with the start outside `W`. -/
+theorem eventually_of_interpW {k : Nat} {i : Instr} {d : Directive} (hd : d = .instr i) {p : Program}
+    (hdp : (d :: p).IsInfixAt Host.prog k) {W : BitVec 64 → Prop} {post : MachineState → Prop} {s : MachineData}
+    (hS : ∀ r ∈ Conc.instrStores i s.regs s.df
+      ⟨Host.addrOf k, Host.addrOf k + Int64.ofNat (Host.layout.size (.instr i) k)⟩, ∀ a, InRange r.1 r.2 a → W a)
     (h : (d.interp s ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
       (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All post)
     (hW : ∀ st, post st → SameOutside s.dmem st.data.dmem W) : Eventually (wstep W) post ⟨s, Host.addrOf k⟩ := by
   rcases interp_one hdp h with hq | hs
   · exact .done _ hq
-  · exact .step _ _ (Conc.step1_imp hs fun st hq => ⟨hW st hq, hq⟩) fun _ hq => .done _ hq
+  · refine .step _ _ ⟨fun q hq ↦ ?_, Conc.step1_imp hs fun st hq => ⟨hW st hq, hq⟩⟩ fun _ hq => .done _ hq
+    subst hd
+    obtain ⟨r, hr, hin⟩ := storesOf_at hdp hq
+    exact hS r hr q hin
 
 namespace Sym
 
@@ -52,7 +67,8 @@ theorem div_okW {env : Env} {k : Nat} {p : Program} {w : Width} (hw : (w == .W8)
     (hb : (m.regs.get (.low r w)).toNat ≠ 0) {W : BitVec 64 → Prop} (hS : ∀ a, Written env S a → W a) :
     Eventually (wstep W) (fun st => Match env S' st.data ∧ st.pc = Host.addrOf (k + 1)) ⟨m, Host.addrOf k⟩ := by
   have hS' : ∀ a, Written env S' a → W a := fun a ha => hS a (by unfold Written at ha ⊢; rwa [divState_mem h] at ha)
-  refine eventually_of_interpW hdp ?_ fun st hq => match_sameOutside hwf hm hq.1 hS hS'
+  refine eventually_of_interpW rfl hdp (nil_stores fun _ _ _ ↦ rfl) ?_
+    fun st hq => match_sameOutside hwf hm hq.1 hS hS'
   simp only [divState, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
   obtain ⟨a, ha, b, hb', S₁, hS₁, S₂, hS₂, rfl⟩ := h
   have hA := hm.getR ha

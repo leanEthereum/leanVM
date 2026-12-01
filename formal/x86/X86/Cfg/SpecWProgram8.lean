@@ -11,7 +11,7 @@ public import X86.Cfg.SpecWNC3BodyKit
 # Pool tasks, every step's writes confined (continued)
 
 `constraints::message_joined`'s pool task (`New_call_14`); `tables::keccak_outputs`' (`New_call_9`); `transpose_bytes`
-and `kernels::map_sums`; `product::polynomial`'s (`New_call_3`) item loop, given its fold's body confined.
+and `kernels::map_sums`.
 -/
 
 namespace X86.Pilot.ProgramW
@@ -65,18 +65,6 @@ theorem mapSumsW [XHostV] (h : Host.prog = X86.Code.prog) :
   MapSums.specW (X86.Code.F.Kernels_map_sums_ea3dd269.placed h) (memsetW h)
     (SpecW.at_entry (X86.Code.F.X86_transpose_bytes_83be3869.placed h) X86.Code.F.X86_transpose_bytes_83be3869.entry_at
       (transposeBytesW h))
-
-/-- **`product::polynomial`'s pool task** (`New_call_3`), every step's writes, the allocator's included, confined to
-the range's slots, its stack, the registry and the bytes not data memory at the entry, given its fold's body confined
-(`NC3Model.BodyOkW`); `posix_memalign`'s, `memset`'s and `block`'s confined contracts discharged, libc's allocator
-succeeding. -/
-theorem polynomialTaskWX [AllocModel] [XHostV] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {c : NC3Model.Cf}
-    {BP : MachineData → Prop} (hbody : NC3Model.BodyOkW X86.Code.F.New_call_b312df2e.offset c BP) :
-    SpecWX Alloc.Reg (Host.addrOf X86.Code.F.New_call_b312df2e.offset) (fun m => NC3Model.Pre m ∧ BP m) NC3Model.Wt
-      (NC3Model.Post c) :=
-  NC3Spec.specW (X86.Code.F.New_call_b312df2e.placed h) hbody hlibc.posixMemalignWX (memsetW h).toX
-    (SpecW.at_entry (X86.Code.F.Stable_parallel_block_433b8b13.placed h) X86.Code.F.Stable_parallel_block_433b8b13.entry_at
-      (blockW h)).toX
 
 end
 

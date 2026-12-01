@@ -46,11 +46,11 @@ theorem wstepX_mono (hW : ∀ p, W p → W' p) {s : MachineState} {P : MachineSt
 
 /-- **A step of Kraken's confined to `W`, where no contract replaces it, is a confined machine step.** -/
 theorem wstepX_of_wstepO {s : MachineState} {P : MachineState → Prop} (h : Sym.wstepO ExtOk W s P) : wstepX R W s P :=
-  stepX_of_step1L h.1 (Conc.step1_imp h.2 fun _ h ↦ ⟨SameOutside.mono h.1 fun _ hp ↦ .inl hp, h.2⟩)
+  stepX_of_step1L h.1 (Conc.step1_imp h.2.2 fun _ h ↦ ⟨SameOutside.mono h.1 fun _ hp ↦ .inl hp, h.2⟩)
 
 /-- **A step of Kraken's confined to `W` is a confined machine step**, in a host of traps. -/
 theorem wstepX_of_wstep [TrapHost] {s : MachineState} {P : MachineState → Prop} (h : wstep W s P) : wstepX R W s P :=
-  stepX_of_step1L (TrapHost.ext_ok _) (Conc.step1_imp h fun _ h ↦ ⟨SameOutside.mono h.1 fun _ hp ↦ .inl hp, h.2⟩)
+  stepX_of_step1L (TrapHost.ext_ok _) (Conc.step1_imp h.2 fun _ h ↦ ⟨SameOutside.mono h.1 fun _ hp ↦ .inl hp, h.2⟩)
 
 theorem Eventually.toX [TrapHost] {post : MachineState → Prop} {s : MachineState} (h : Eventually (wstep W) post s) :
     Eventually (wstepX R W) post s :=

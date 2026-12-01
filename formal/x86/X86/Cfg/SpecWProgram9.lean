@@ -37,9 +37,8 @@ public import X86.Cfg.SpecWLeavesD
 /-!
 # Pool tasks, every step's writes confined (continued)
 
-`product::polynomial`'s pool task (`New_call_3`) with its fold's body confined: no body hypothesis.
-`whir_induce::induce_basis`' pool task (`New_call_25`); `Terms::lift`'s (`New_call_31`); `field::g_pow` and
-`leaf::leaves`, the callee of `build_leaves`' pool task (`New_call_18`).
+`whir_induce::induce_basis`' pool task (`New_call_25`); `field::g_pow` and `leaf::leaves`, the callee of
+`build_leaves`' pool task (`New_call_18`).
 -/
 
 namespace X86.Pilot.ProgramW
@@ -47,37 +46,6 @@ namespace X86.Pilot.ProgramW
 open X86.Pilot
 
 @[expose] public section
-
-section
-variable [AllocModel] [XHostV]
-
-/-- **`product::polynomial`'s fold body's steps**, every step's writes confined, in the program: `calloc`, `memset`,
-`Layer::state`, `embed_run`, `map_sums` and `mul_unreduced` confined. -/
-theorem nc3StepsW (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    NC3BodyIface.StepsW X86.Code.F.New_call_b312df2e.offset NC3BP := by
-  have hp := X86.Code.F.New_call_b312df2e.placed h
-  exact ⟨NC3BodySteps3.s67W hp hlibc.callocWX, NC3BodySteps1.s87W hp (memsetW h).toX,
-    NC3BodyS93.s93W hp (SpecW.at_entry (X86.Code.F.State_81c6c04b.placed h) X86.Code.F.State_81c6c04b.entry_at (layerStateW h)).toX
-      fun _ hb => hb.1,
-    NC3BodySteps2.s127W hp (memsetW h).toX, NC3BodySteps4.s145W hp, NC3BodyS152.s152W hp,
-    NC3BodyS168.s168W hp (SpecW.at_entry (X86.Code.F.Kernels_embed_run_82bfd8a1.placed h)
-      X86.Code.F.Kernels_embed_run_82bfd8a1.entry_at (embedRunW h)).toX fun _ hb => hb.2.1,
-    NC3BodyS186.s186W hp, NC3BodyS218.s218W hp fun _ hb => hb.2.2.2,
-    NC3BodyS298.s298W hp (SpecW.at_entry (X86.Code.F.Kernels_map_sums_ea3dd269.placed h) X86.Code.F.Kernels_map_sums_ea3dd269.entry_at
-      (mapSumsW h)).toX fun _ hb => hb.2.2.1,
-    NC3BodyS327.s327W hp (SpecW.at_entry (X86.Code.F.Mul_unreduced_f67eb49f.placed h) X86.Code.F.Mul_unreduced_f67eb49f.entry_at
-      (mulUnreducedW h)).toX⟩
-
-/-- **`product::polynomial`'s pool task** (`New_call_3`), every step's writes, the allocator's included, confined to
-the range's slots, its stack, the registry and the bytes not data memory at the entry, each task's contribution the
-Rust's (`NC3BodyModel.cF`), under the item loop's precondition and the body's (`NC3BP`); every callee's confined
-contract discharged, libc's allocator succeeding. -/
-theorem polynomialTaskWX' (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    SpecWX Alloc.Reg (Host.addrOf X86.Code.F.New_call_b312df2e.offset) (fun m => NC3Model.Pre m ∧ NC3BP m) NC3Model.Wt
-      (NC3Model.Post NC3BodyModel.cF) :=
-  polynomialTaskWX h hlibc (NC3BodyIface.bodyW (nc3StepsW h hlibc))
-
-end
 
 /-- **`whir_induce::induce_basis`' pool task** (`New_call_25`), every step's writes confined to the range's chunks and
 the stack below the return address (`Post`'s frame); `field::axpy`'s, `mul_base_unreduced`'s and `reduce`'s confined
@@ -94,21 +62,6 @@ theorem induceBasisTaskG [XHostV] (h : Host.prog = X86.Code.prog) :
     Conc.SpecG Conc.Oracle1.none (Host.addrOf X86.Code.F.New_call_def13893.offset) InduceBasisTask.Pre InduceBasisTask.Wt
       InduceBasisTask.Post :=
   (induceBasisTaskW h).specG
-
-/-- **`stack_open::basis::Terms::lift`'s pool task** (`New_call_31`), every step's writes confined to the range's output
-blocks and the stack below the return address (`Post`'s frame); `memset`'s, `memcpy`'s, `field::mul`'s,
-`mul_unreduced`'s and `reduce`'s confined contracts discharged. -/
-theorem liftTaskW [XHostV] (h : Host.prog = X86.Code.prog) :
-    SpecW (Host.addrOf X86.Code.F.New_call_95ffed1d.offset) LiftModel.Pre LiftModel.Wt LiftModel.Post :=
-  LiftSpec.specW (X86.Code.F.New_call_95ffed1d.placed h) (memsetW h) (memcpyW h)
-    (SpecW.at_entry (X86.Code.F.Field_mul_34eb0621.placed h) X86.Code.F.Field_mul_34eb0621.entry_at (fieldMulW h))
-    (SpecW.at_entry (X86.Code.F.Mul_unreduced_f67eb49f.placed h) X86.Code.F.Mul_unreduced_f67eb49f.entry_at (mulUnreducedW h))
-    (SpecW.at_entry (X86.Code.F.Reduce_52eedc55.placed h) X86.Code.F.Reduce_52eedc55.entry_at (accReduceW h))
-
-theorem liftTaskG [XHostV] (h : Host.prog = X86.Code.prog) :
-    Conc.SpecG Conc.Oracle1.none (Host.addrOf X86.Code.F.New_call_95ffed1d.offset) LiftModel.Pre LiftModel.Wt
-      LiftModel.Post :=
-  (liftTaskW h).specG
 
 /-- `field::g_pow`, a tail jump to `isa::program::g_pow`: confined to that function's frame. -/
 theorem fieldGPowW [XHostV] (h : Host.prog = X86.Code.prog) :

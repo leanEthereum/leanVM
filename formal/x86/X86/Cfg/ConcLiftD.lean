@@ -73,11 +73,6 @@ def PoolCode2D (P : PoolModel) (O : Oracle) (D : Nat) (F : TaskFamily) (G : CSta
     Eventually (astepD O F (dstate σ t) (poolU P F D σ t))
       (fun x ↦ DispatchPost P F D σ i t x.1.1 ∧ ∀ j, x.2 j = false) ((σ, g), fun _ ↦ false)
 
-/-- The bytes the instruction at `s` names as stored to (`storesAt` of a thread at `s`). -/
-def storesOf (s : MachineState) (p : BitVec 64) : Prop := match instrAt s.pc with
-  | some (i, n) => ∃ r ∈ instrStores i s.data.regs s.data.df ⟨s.pc, s.pc + Int64.ofNat n⟩, InRange r.1 r.2 p
-  | none => False
-
 /-- A step writing only in `W` whose instruction names as stored to only bytes of `W`. -/
 def stepS (W : BitVec 64 → Prop) (s : MachineState) (P : MachineState → Prop) : Prop :=
   (∀ p, storesOf s p → W p) ∧ stepW Oracle1.none W s P

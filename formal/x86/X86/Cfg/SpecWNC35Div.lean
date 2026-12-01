@@ -30,7 +30,8 @@ theorem div_okRMW [XHostV] {env : Env} {k : Nat} {p : Program} {w : Width} (hw :
     (hS : ∀ a, Written env S a → W a) :
     Eventually (wstep W) (fun st => Match env S' st.data ∧ st.pc = Host.addrOf (k + 1)) ⟨m, Host.addrOf k⟩ := by
   have hS' : ∀ a, Written env S' a → W a := fun a ha => hS a (by unfold Written at ha ⊢; rwa [divStateRM_mem h] at ha)
-  refine eventually_of_interpW hdp ?_ fun st hq => match_sameOutside hwf hm hq.1 hS hS'
+  refine eventually_of_interpW rfl hdp (nil_stores fun _ _ _ ↦ rfl) ?_
+    fun st hq => match_sameOutside hwf hm hq.1 hS hS'
   simp only [divStateRM, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
   obtain ⟨a, ha, b', hb'', S₁, hS₁, S₂, hS₂, rfl⟩ := h
   rw [hb'] at hb''

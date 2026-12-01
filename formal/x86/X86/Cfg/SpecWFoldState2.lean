@@ -20,9 +20,10 @@ variable [XHostV]
 /-- **An element's second call**: `reduce` of the product. -/
 theorem mcallW {k : Nat} (hp : Placed code k)
   (hred : SpecW (Labels.label redL) AccReduce.Pre AccReduce.Wt AccReduce.Post)
-    {m : MachineData} (hpre : Pre m) {i j : Nat} (st : MachineState) (hA : AtM k m i j st) :
-    Eventually (wstep (Wt m)) (AtR k m i j) st := by
+    {m : MachineData} (hpre : PreR m) {i j : Nat} (st : MachineState) (hA : AtM k m i j st) :
+    Eventually (wstep (WtR m)) (AtR k m i j) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
+  obtain ⟨cr0, cr1⟩ := cnt_range hpre hA.ge hA.lt
   have hi1 := hA.ge
   have hi2 := hA.lt
   have hj := hA.jl
@@ -139,8 +140,8 @@ theorem mcallW {k : Nat} (hp : Placed code k)
     rfl
 
 /-- **An element's end**: `lo + reduce(...)` stored; the next element, or the task's end. -/
-theorem ibackW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (st : MachineState)
-    (hR : AtR k m i j st) : Eventually (wstep (Wt m)) (fun st' => IH k m i (j + 1) st' ∨ TE k m i st') st := by
+theorem ibackW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {i j : Nat} (st : MachineState)
+    (hR : AtR k m i j st) : Eventually (wstep (WtR m)) (fun st' => IH k m i (j + 1) st' ∨ TE k m i st') st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hi1 := hR.ge
   have hi2 := hR.lt
@@ -152,8 +153,8 @@ theorem ibackW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
   have lK := hpre.lK
   have l0 := hpre.lNw
   have la := hpre.lAl
-  unfold Apart at lK
   unfold NoWrap at l0
+  obtain ⟨b0, b1⟩ := el_range hpre hi1 hi2 hj
   have el := loE_nat hpre (x := Wn m * i + j) hx
   let E := Env.ofMachine st.data [(G m, 800), (loE m (Wn m * i + j), 128)] (fun _ => 0) 0
   have hn1 : NoWrap (loE m (Wn m * i + j)) 128 := by unfold NoWrap; rw [el]; omega
@@ -264,8 +265,8 @@ theorem ibackW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
       exact prog_step hpre hx hR.done hf (fun q hq => (hXl q hq).1) hnew
 
 /-- **The entry**: the prologue; no tasks and the exit, or the first task's head. -/
-theorem entryW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (wstep (Wt m)) (fun st => OH k m (sOf m) st ∨ EX k m st) ⟨m, Host.addrOf k⟩ := by
+theorem entryW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) :
+    Eventually (wstep (WtR m)) (fun st => OH k m (sOf m) st ∨ EX k m st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   obtain ⟨hsa, hg, ht⟩ := geo hpre.kLo
   have hmS : Mapped m.dmem (SA m) 56 := mapped_sub hpre.kMap hpre.kNw (b := SA m) (n' := 56) (by omega) (by omega)
@@ -481,14 +482,15 @@ theorem entryW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
       obtain rfl : i' = sOf m := by omega
       simp only [Nat.lt_irrefl, ↓reduceIte, Nat.not_lt_zero] at hj
 
-/-- **The contract**: placed anywhere, the task folds its chunks' elements, `lo + r * (lo + hi)`. -/
-theorem specW {k : Nat} (hp : Placed code k)
-  (hmul : SpecW (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Wt MulUnreduced.Post)
-    (hred : SpecW (Labels.label redL) AccReduce.Pre AccReduce.Wt AccReduce.Post) : SpecW (Host.addrOf k) Pre Wt Post :=
-      by
+/-- **The contract on the tasks' own elements**: placed anywhere, the task folds its chunks' elements,
+`lo + r * (lo + hi)`. -/
+theorem specWR {k : Nat} (hp : Placed code k)
+    (hmul : SpecW (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Wt MulUnreduced.Post)
+    (hred : SpecW (Labels.label redL) AccReduce.Pre AccReduce.Wt AccReduce.Post) :
+    SpecW (Host.addrOf k) PreR WtR PostR := by
   intro m hpre
   refine Eventually.bindW (entryW hp hpre) fun st h => h.elim (fun hO => ?_) fun hX => exitW hp hpre st hX
-  refine Sym.loop (tr := wstep (Wt m)) (Q := Ret m) (fun n st => (∃ i, OH k m i st ∧ n = Mo m i) ∨
+  refine Sym.loop (tr := wstep (WtR m)) (Q := Ret m) (fun n st => (∃ i, OH k m i st ∧ n = Mo m i) ∨
       (∃ i j, IH k m i j st ∧ n = Mo m i - 1 - j) ∨ (∃ i, TE k m i st ∧ n = Mo m i - (Wn m + 2)))
     (fun n st hI => ?_) (.inl ⟨_, hO, rfl⟩)
   rcases hI with ⟨i, hO, rfl⟩ | ⟨i, j, hI, rfl⟩ | ⟨i, hT, rfl⟩
@@ -506,6 +508,13 @@ theorem specW {k : Nat} (hp : Placed code k)
       (fun hO' => .done _ (.inr ⟨_, by omega, .inl ⟨i + 1, hO', rfl⟩⟩)) fun hX => Eventually.monoW
         (exitW hp hpre st' hX)
         fun _ h => .inl h
+
+/-- **The contract**: placed anywhere, the task folds its chunks' elements, `lo + r * (lo + hi)`. -/
+theorem specW {k : Nat} (hp : Placed code k)
+    (hmul : SpecW (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Wt MulUnreduced.Post)
+    (hred : SpecW (Labels.label redL) AccReduce.Pre AccReduce.Wt AccReduce.Post) :
+    SpecW (Host.addrOf k) Pre WtR Post :=
+  (specWR hp hmul hred).mono (fun _ h => h.toR) (fun _ _ h => h) fun _ _ h hq => hq.toPost h
 
 end
 

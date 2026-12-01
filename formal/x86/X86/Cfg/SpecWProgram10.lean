@@ -10,14 +10,11 @@ public import X86.Cfg.SpecWEndRun
 public import X86.Cfg.SpecWFieldDot
 
 /-!
-# Allocating pool tasks, every step's writes confined: `FillCtx::fill`
+# Callees of allocating pool tasks, every step's writes confined
 
 `F64::inv`; `spec_extend_with` for `F64` with room for its elements (no growth); `vec![F64::ZERO; n]` over the
-machine's step with libc's allocator; `FillCtx::fill`'s pool task (`New_call_10`), every row of its tasks' columns
-the Rust model's value, each step's writes confined to its frame and the callees' window below it, the bytes not data
-memory at the entry (`staged`'s buffer) and the tasks' columns. `Terms::project`'s (`New_call_35`) callees not
-confined before: `end_run`, `field::dot`, `vec![F128::ZERO; n]` with the registry (its `spec_extend_with` without
-growth).
+machine's step with libc's allocator; `end_run`, `field::dot`, `vec![F128::ZERO; n]` with the registry (its
+`spec_extend_with` without growth).
 -/
 
 namespace X86.Pilot.ProgramW
@@ -47,33 +44,6 @@ theorem fromElemF64WX [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hli
     (SpecWX.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at (rustAllocWX h hlibc))
     (SpecWX.at_entry (X86.Code.F.Spec_extend_with_e5b0e19e.placed h) X86.Code.F.Spec_extend_with_e5b0e19e.entry_at
       (specExtendWith2NG h))
-
-/-- **`FillCtx::fill`'s pool task** (`New_call_10`), every step's writes, the allocator's included, confined to its
-frame and the callees' window below the return address, the registry, the bytes not data memory at the entry and the
-tasks' columns; every row of its tasks' columns the Rust model `rcv`'s value; `from_elem`, `memcpy`, `F64::inv` and
-`free` taken by their confined contracts, the switch tables from the loaded image. -/
-theorem fillTaskWX [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    SpecWX Alloc.Reg (Host.addrOf X86.Code.F.New_call_f142c997.offset)
-      (fun m => NC10Model.Pre m ∧ BPc m ∧ BPr m ∧ X86.Code.ImageLoaded m ∧ (rspOf m).toNat % 16 = 8) NC10Model.Wt
-      (NC10Model.Post rcv) := fun m ⟨hpre, hc, hr, him, hal⟩ =>
-  have hp := X86.Code.F.New_call_f142c997.placed h
-  have hinv := (SpecW.at_entry (X86.Code.F.Inv_3a9d846e.placed h) X86.Code.F.Inv_3a9d846e.entry_at (f64InvW h)).toX (R := Alloc.Reg)
-  have hmc := (memcpyW h).toX (R := Alloc.Reg)
-  NC10Task.specW hp
-    (SpecWX.at_entry (X86.Code.F.From_elem_3d89b9f5.placed h) X86.Code.F.From_elem_3d89b9f5.entry_at (fromElemF64WX h hlibc))
-    hlibc.freeWX (fun _ hb => hb.2.2.2) (NC10Stage2.stageOkW hp (fun _ hb => hb.1) (NC10Row.rowOkW
-      ⟨row116W hp, pad116W hp hmc, op170W hp, cnt208W hp (fun _ hb => hb.1) (fun _ hb => hb.2.1), disp217W hp,
-        kec217W hp hmc, rd335W hp, jmp335W hp hinv, tail393W hp (fun _ hb => hb.1)⟩)) m
-    ⟨hpre, hc, hr, nc10Tables him, hal⟩
-
-/-- `FillCtx::fill`'s pool task's frame: at the return, memory as at the entry outside its window, the registry and
-the bytes not data memory at the entry. -/
-theorem fillTaskFrame [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    SpecWX Alloc.Reg (Host.addrOf X86.Code.F.New_call_f142c997.offset)
-      (fun m => NC10Model.Pre m ∧ BPc m ∧ BPr m ∧ X86.Code.ImageLoaded m ∧ (rspOf m).toNat % 16 = 8) NC10Model.Wt
-      fun m m' => NC10Model.Post rcv m m' ∧
-        SameOutside m.dmem m'.dmem (fun p => NC10Model.Wt m p ∨ Alloc.Reg p ∨ m.dmem.get? p = none) :=
-  (fillTaskWX h hlibc).frame
 
 /-- `end_run`, confined to the runs and its stack, `mul_unreduced`'s confined contract discharged. -/
 theorem endRunW [XHostV] (h : Host.prog = X86.Code.prog) :

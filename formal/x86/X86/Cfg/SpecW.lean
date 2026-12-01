@@ -9,9 +9,10 @@ public import X86.Cfg.PoolDefs
 # Contracts that confine every step's writes
 
 `Spec` constrains only the final state. `SpecW entry P W Q` is `Spec` with every step of the run, the callees' steps
-included, writing only in `W m`, `m` the entry state: each step's outcome agrees with the state before it outside
-`W m` (`wstep`). A pool task needs it, since a temporary write to the inputs other tasks read at the same time is
-observable. It gives `Spec` (`SpecW.spec`), the frame at the return for free (`SpecW.frame`), and the concurrency
+included, writing only in `W m`, `m` the entry state: each step's instruction names stores only in `W m`, and its
+outcome agrees with the state before it outside `W m` (`wstep`). A pool task needs it, since a temporary write to
+the inputs other tasks read at the same time is observable, and the TSO discipline counts a store of a byte's own
+value as a write. It gives `Spec` (`SpecW.spec`), the frame at the return for free (`SpecW.frame`), and the concurrency
 layer's `Conc.SpecG` with no external function (`SpecW.specG`).
 
 Its proofs are `Spec`'s with the step relation `wstep W`: walks by `walk_thenW` (`SpecWWalk`), whose steps a leaf's
@@ -37,12 +38,12 @@ variable [XHostV]
 
 theorem wstep_imp {W : BitVec 64 → Prop} {s : MachineState} {P Q : MachineState → Prop} (h : wstep W s P)
     (k : ∀ s, P s → Q s) : wstep W s Q :=
-  Conc.step1_imp h fun _ h ↦ ⟨h.1, k _ h.2⟩
+  ⟨h.1, Conc.step1_imp h.2 fun _ h ↦ ⟨h.1, k _ h.2⟩⟩
 
 /-- A step confined to `W` is confined to any set holding `W`. -/
 theorem wstep_mono {W W' : BitVec 64 → Prop} (hW : ∀ p, W p → W' p) {s : MachineState} {P : MachineState → Prop}
     (h : wstep W s P) : wstep W' s P :=
-  Conc.step1_imp h fun _ h ↦ ⟨SameOutside.mono h.1 hW, h.2⟩
+  ⟨fun p hp ↦ hW p (h.1 p hp), Conc.step1_imp h.2 fun _ h ↦ ⟨SameOutside.mono h.1 hW, h.2⟩⟩
 
 theorem eventually_wstep_mono {W W' : BitVec 64 → Prop} (hW : ∀ p, W p → W' p) {post : MachineState → Prop}
     {s : MachineState} (h : Eventually (wstep W) post s) : Eventually (wstep W') post s :=
@@ -51,7 +52,7 @@ theorem eventually_wstep_mono {W W' : BitVec 64 → Prop} (hW : ∀ p, W p → W
 /-- A confined run is a run. -/
 theorem eventually_of_wstep {W : BitVec 64 → Prop} {post : MachineState → Prop} {s : MachineState}
     (h : Eventually (wstep W) post s) : Eventually (step1 Host.exe) post s :=
-  eventually_imp (fun _ _ hs ↦ Conc.step1_imp hs fun _ h ↦ h.2) h
+  eventually_imp (fun _ _ hs ↦ Conc.step1_imp hs.2 fun _ h ↦ h.2) h
 
 /-- A confined run ends equal to its start outside `W`. -/
 theorem wstep_sameOutside {W : BitVec 64 → Prop} {post : MachineState → Prop} {s : MachineState}
@@ -60,8 +61,8 @@ theorem wstep_sameOutside {W : BitVec 64 → Prop} {post : MachineState → Prop
   induction h with
   | done s hp => exact .done s ⟨hp, fun _ _ ↦ rfl⟩
   | step s mid hstep _ ih =>
-    refine .step s (fun s' ↦ SameOutside s.data.dmem s'.data.dmem W ∧ mid s') (Conc.step1_imp hstep
-      fun _ h ↦ ⟨h.1, h.1, h.2⟩) ?_
+    refine .step s (fun s' ↦ SameOutside s.data.dmem s'.data.dmem W ∧ mid s') ⟨hstep.1, Conc.step1_imp hstep.2
+      fun _ h ↦ ⟨h.1, h.1, h.2⟩⟩ ?_
     rintro s' ⟨hw, hm⟩
     refine eventually_trans _ _ _ _ (ih s' hm) fun st ⟨hp, hs⟩ ↦ .done st ⟨hp, fun p hp' ↦ ?_⟩
     rw [hs p hp', hw p hp']
@@ -112,7 +113,7 @@ theorem SpecW.at_entry {F : List Directive} {k : Nat} {l : Label} (hp : Placed F
 
 /-- **The concurrency layer's contract** (`Conc.SpecG`), for the oracle with no external function. -/
 theorem SpecW.specG (h : SpecW entry P W Q) : Conc.SpecG Conc.Oracle1.none entry P W Q :=
-  fun m hm ↦ eventually_imp (fun _ _ hs ↦ ⟨fun he ↦ False.elim he, fun _ ↦ Conc.step1_imp hs fun _ h ↦
+  fun m hm ↦ eventually_imp (fun _ _ hs ↦ ⟨fun he ↦ False.elim he, fun _ ↦ Conc.step1_imp hs.2 fun _ h ↦
     ⟨SameOutside.mono h.1 fun _ hp ↦ .inl hp, h.2⟩⟩) (h m hm)
 
 end

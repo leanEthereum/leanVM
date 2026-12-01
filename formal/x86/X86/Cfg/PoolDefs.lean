@@ -1,6 +1,7 @@
 module
 
 public import X86.Cfg.EndStatement
+public import X86.Cfg.TsoState
 
 /-!
 # The pool's vocabulary
@@ -14,7 +15,8 @@ Names and namespaces are the ones those files used.
 
 * **Confined contracts** (`SpecW`, `SpecWX`): `Spec` with every step of the run, the callees' and external calls'
   included, writing only in a set fixed at the entry (`wstep`, `wstepX`), and for `SpecWX` in the allocator's
-  registry (`Alloc.Reg`) and bytes that were not data memory before the step.
+  registry (`Alloc.Reg`) and bytes that were not data memory before the step. A `wstep` also names stores
+  (`Conc.storesOf`) only in its set: the TSO discipline counts a store of a byte's own value as a write.
 * **Tilings** (`Conc.Tiling`): nonempty ranges within `0..n`, each index in exactly one.
 * **A dispatch's tasks** (`DispatchKit`): the family a caller describes at `dispatch`'s entry (`Family`: the task's
   stack, the inputs, a range's outputs, its result), a range's entry (`TaskIn`), writes (`TaskW`) and return
@@ -35,13 +37,19 @@ def Conc.Tiling (n : Nat) (ts : List (Nat × Nat)) : Prop :=
 
 /-! ## Contracts that confine every step's writes -/
 
+/-- The bytes the instruction at `s` names as stored to (`storesAt` of a thread at `s`). -/
+def Conc.storesOf [Host] (s : MachineState) (p : BitVec 64) : Prop := match Conc.instrAt s.pc with
+  | some (i, n) => ∃ r ∈ Conc.instrStores i s.data.regs s.data.df ⟨s.pc, s.pc + Int64.ofNat n⟩, InRange r.1 r.2 p
+  | none => False
+
 section
 
 variable [XHostV]
 
-/-- Kraken's step, its writes in `W`: every outcome agrees with the state before it outside `W`. -/
+/-- Kraken's step, its writes in `W`: its instruction names stores only in `W`, and every outcome agrees with the
+state before it outside `W`. -/
 def wstep (W : BitVec 64 → Prop) (s : MachineState) (P : MachineState → Prop) : Prop :=
-  step1 Host.exe s fun s' ↦ SameOutside s.data.dmem s'.data.dmem W ∧ P s'
+  (∀ p, Conc.storesOf s p → W p) ∧ step1 Host.exe s fun s' ↦ SameOutside s.data.dmem s'.data.dmem W ∧ P s'
 
 /-- **A contract that confines every step's writes**: as `Spec`, every step of the run writing only in `W m`. -/
 def SpecW (entry : Int64) (P : MachineData → Prop) (W : MachineData → BitVec 64 → Prop)

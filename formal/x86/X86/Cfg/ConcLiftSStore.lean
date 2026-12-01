@@ -1,6 +1,8 @@
 module
 
-public import X86.Cfg.SpecWWalk
+public import X86.Cfg.SpecWMono
+public import X86.Sym.Sound
+public import X86.Sym.Facts
 public import X86.Cfg.TsoState
 
 /-!

@@ -34,31 +34,56 @@ variable [XHostV]
 /-- What every step may write: the chunks' `lo` elements, the stack below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun p => InRange (loP m) (128 * Ln m) p ∨ InRange (T m) 880 p
 
-theorem covG {m : MachineData} (hpre : Pre m) :
-    ∀ q : BitVec 64, (G m).toNat + 0 ≤ q.toNat → q.toNat < (G m).toNat + 800 → Wt m q := by
+/-- What every step writes: the task's own `lo` elements, the stack below the return address (`PostR`'s frame). -/
+abbrev WtR (m : MachineData) : BitVec 64 → Prop := fun p =>
+  InRange (loE m (lo0 m)) (128 * (lo1 m - lo0 m)) p ∨ InRange (T m) 880 p
+
+/-- The task's own elements lie in `lows`. -/
+theorem wtR_wt {m : MachineData} (hpre : Pre m) {p : BitVec 64} (hp : WtR m p) : Wt m p := by
+  rcases hp with hp | hp
+  · refine .inl ?_
+    have l0 := hpre.lNw
+    unfold NoWrap at l0
+    have hL : lo1 m ≤ Ln m := Nat.min_le_right _ _
+    by_cases h0 : lo0 m < Ln m
+    · have hn := lo_nw hpre.toR
+      unfold NoWrap at hn
+      rw [inRange_iff hn, lo0_nat hpre.toR h0] at hp
+      rw [inRange_iff l0]
+      omega
+    · unfold InRange at hp
+      omega
+  · exact .inr hp
+
+theorem covG {m : MachineData} (hpre : PreR m) :
+    ∀ q : BitVec 64, (G m).toNat + 0 ≤ q.toNat → q.toNat < (G m).toNat + 800 → WtR m q := by
   obtain ⟨-, g1, g2, g3, g4, g5⟩ := gp hpre
   exact fun q h1 h2 => .inr (inRange_of_nat (by omega) (by omega) (by omega))
 
-theorem covSA {m : MachineData} (hpre : Pre m) :
-    ∀ q : BitVec 64, (SA m).toNat + 0 ≤ q.toNat → q.toNat < (SA m).toNat + 48 → Wt m q := by
+theorem covSA {m : MachineData} (hpre : PreR m) :
+    ∀ q : BitVec 64, (SA m).toNat + 0 ≤ q.toNat → q.toNat < (SA m).toNat + 48 → WtR m q := by
   obtain ⟨-, g1, g2, g3, g4, g5⟩ := gp hpre
   exact fun q h1 h2 => .inr (inRange_of_nat (by omega) (by omega) (by omega))
 
-theorem covL {m : MachineData} (hpre : Pre m) {q : BitVec 64} (h1 : (loP m).toNat ≤ q.toNat)
-    (h2 : q.toNat < (loP m).toNat + 128 * Ln m) : Wt m q :=
-  .inl (inRange_of_nat hpre.lNw h1 h2)
+theorem covL {m : MachineData} (hpre : PreR m) {q : BitVec 64} (h1 : (loP m).toNat + 128 * lo0 m ≤ q.toNat)
+    (h2 : q.toNat < (loP m).toNat + 128 * lo1 m) : WtR m q := by
+  have hL : lo1 m ≤ Ln m := Nat.min_le_right _ _
+  have hn := lo_nw hpre
+  unfold NoWrap at hn
+  have e := lo0_nat hpre (by omega)
+  exact .inl (inRange_of_nat (by omega) (by omega) (by omega))
 
 /-- Frame bytes `[o, o + n)` are in the window. -/
-theorem inG {m : MachineData} (hpre : Pre m) {o n : Nat} (h : o + n ≤ 800) :
-    ∀ p, InRange (G m + BitVec.ofNat 64 o) n p → Wt m p := by
+theorem inG {m : MachineData} (hpre : PreR m) {o n : Nat} (h : o + n ≤ 800) :
+    ∀ p, InRange (G m + BitVec.ofNat 64 o) n p → WtR m p := by
   obtain ⟨-, g1, g2, g3, g4, g5⟩ := gp hpre
   intro p hp
   rw [inRange_iff (by rw [g_add hpre.kLo (by omega)]; omega), g_add hpre.kLo (by omega)] at hp
   exact covG hpre p (by omega) (by omega)
 
 /-- **Past the last task**: the pops and the return. -/
-theorem exitW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hX : EX k m st) :
-    Eventually (wstep (Wt m)) (Ret m) st := by
+theorem exitW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) (st : MachineState) (hX : EX k m st) :
+    Eventually (wstep (WtR m)) (Ret m) st := by
   obtain ⟨_, h1, h2, h3, h4, h5⟩ := gp hpre
   have hmS : Mapped st.data.dmem (SA m) 56 :=
     (mapped_sub hpre.kMap hpre.kNw (by omega) (by omega)).of_kept hX.fix.kept
@@ -99,8 +124,8 @@ theorem exitW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (s
     · exact hreg 5 (by decide)
 
 /-- **A task's end**: the next task's head, or past the last. -/
-theorem tailW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hT : TE k m i st) : Eventually (wstep (Wt m)) (fun st' => OH k m (i + 1) st' ∨ EX k m st') st := by
+theorem tailW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {i : Nat} (st : MachineState)
+    (hT : TE k m i st) : Eventually (wstep (WtR m)) (fun st' => OH k m (i + 1) st' ∨ EX k m st') st := by
   obtain ⟨hga, h1, h2, h3, h4, h5⟩ := gp hpre
   have hi1 := hT.ge
   have hi2 := hT.lt
@@ -185,7 +210,9 @@ theorem tailW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
     · rw [hd]
       refine hT.frame.mono fun p hp => ?_
       rcases hp with h | h
-      · exact .inl ((inRange_iff hpre.lNw).mpr ⟨h.1, by omega⟩)
+      · obtain ⟨c0, c1⟩ := cnt_range hpre hT.ge hT.lt
+        have hL : lo1 m ≤ Ln m := Nat.min_le_right _ _
+        exact .inl ((inRange_iff (lo_nw hpre)).mpr (by rw [lo0_nat hpre (by omega)]; omega))
       · exact .inr ((inRange_iff (show NoWrap (T m) 880 by unfold NoWrap; omega)).mpr ⟨h.1, h.2⟩)
     · rw [hd]
       refine hT.done i' g1 (by omega) j' ?_ w hw
@@ -195,11 +222,12 @@ theorem tailW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
         exact hj
 
 /-- **A task's head**: its first element, or its end when it has none. -/
-theorem oheadW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hH : OH k m i st) : Eventually (wstep (Wt m)) (fun st' => IH k m i 0 st' ∨ TE k m i st') st := by
+theorem oheadW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {i : Nat} (st : MachineState)
+    (hH : OH k m i st) : Eventually (wstep (WtR m)) (fun st' => IH k m i 0 st' ∨ TE k m i st') st := by
   obtain ⟨hga, h1, h2, h3, h4, h5⟩ := gp hpre
   have hi1 := hH.ge
   have hi2 := hH.lt
+  obtain ⟨cr0, cr1⟩ := cnt_range hpre hi1 hi2
   obtain ⟨hwf, hm, hld⟩ := envG hpre hH.fix.kept hH.rsp 0
   obtain ⟨hF, hR, hhc⟩ := head_vals hpre hH
   have hcl := cnt_le hpre hi1 hi2
@@ -293,9 +321,10 @@ theorem oheadW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
 /-- **An element's first call**: `lo` saved, `lo + hi` stored, `mul_unreduced` of `r` and it. -/
 theorem icallW {k : Nat} (hp : Placed code k)
   (hmul : SpecW (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Wt MulUnreduced.Post)
-    {m : MachineData} (hpre : Pre m) {i j : Nat} (st : MachineState) (hH : IH k m i j st) :
-    Eventually (wstep (Wt m)) (AtM k m i j) st := by
+    {m : MachineData} (hpre : PreR m) {i j : Nat} (st : MachineState) (hH : IH k m i j st) :
+    Eventually (wstep (WtR m)) (AtM k m i j) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
+  obtain ⟨cr0, cr1⟩ := cnt_range hpre hH.ge hH.lt
   have hi1 := hH.ge
   have hi2 := hH.lt
   have hj := hH.jl

@@ -20,6 +20,19 @@ variable [XHostV]
 
 namespace Sym
 
+omit [XHostV] in
+/-- A `rep` string instruction's stores, DF clear: the `RCX` bytes at `RDI`. -/
+theorem rep_stores {m : MachineData} (hdf : m.df = false) {t : BitVec 64} {n : Nat} (ht : m.regs.get64 .rdi = t)
+    (hn : m.regs.get64 .rcx = BitVec.ofNat 64 n) (hn64 : n < 2 ^ 64) {W : BitVec 64 → Prop}
+    (hW : ∀ a, InRange t n a → W a) :
+    ∀ r ∈ [Conc.stringRange .W64 .W8 m.regs m.df true], ∀ a, InRange r.1 r.2 a → W a := by
+  intro r hr a ha
+  rw [List.mem_singleton] at hr
+  subst hr
+  simp only [Conc.stringRange, hdf, Bool.false_eq_true, ↓reduceIte, get_low64, hn, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt hn64, ht, Width.bytes, Nat.mul_one] at ha
+  exact hW a ha
+
 /-- **`rep movsb`, its step confined** to a set holding the destination. -/
 theorem rep_movsb_okW {k : Nat} {p : Program} (hdp : (movsbD :: p).IsInfixAt Host.prog k) {m : MachineData}
     (hdf : m.df = false) {s t : BitVec 64} {n : Nat} (hs : m.regs.get64 .rsi = s) (ht : m.regs.get64 .rdi = t)
@@ -28,7 +41,7 @@ theorem rep_movsb_okW {k : Nat} {p : Program} (hdp : (movsbD :: p).IsInfixAt Hos
     (hW : ∀ a, InRange t n a → W a) :
     Eventually (wstep W) (fun st => st.pc = Host.addrOf (k + 1) ∧ RepOut m s t n st.data)
       ⟨m, Host.addrOf k⟩ := by
-  refine eventually_of_interpW hdp ?_ fun st h => h.2.frame.mono hW
+  refine eventually_of_interpW rfl hdp (rep_stores hdf ht hn hn64 hW) ?_ fun st h => h.2.frame.mono hW
   show (@Operation.interp _ ⟨.W64⟩ .W8 (.movs true) ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ m
     (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All _
   unfold Operation.interp
@@ -51,7 +64,7 @@ theorem rep_stosb_okW {k : Nat} {p : Program} (hdp : (stosbD :: p).IsInfixAt Hos
     {W : BitVec 64 → Prop} (hW : ∀ a, InRange t n a → W a) :
     Eventually (wstep W) (fun st => st.pc = Host.addrOf (k + 1) ∧ StosOut m t n st.data)
       ⟨m, Host.addrOf k⟩ := by
-  refine eventually_of_interpW hdp ?_ fun st h => h.2.frame.mono hW
+  refine eventually_of_interpW rfl hdp (rep_stores hdf ht hn hn64 hW) ?_ fun st h => h.2.frame.mono hW
   show (@Operation.interp _ ⟨.W64⟩ .W8 (.stos true) ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ m
     (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All _
   unfold Operation.interp

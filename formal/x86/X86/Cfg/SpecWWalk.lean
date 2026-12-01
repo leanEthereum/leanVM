@@ -2,6 +2,7 @@ module
 
 public import X86.Cfg.SpecW
 public import X86.Cfg.SpecWMono
+public import X86.Cfg.ConcLiftSStore2
 public import X86.Sym.Sound
 public import X86.Sym.Facts
 public import X86.Spec.CallStep
@@ -60,6 +61,36 @@ theorem interp_one {k : Nat} {d : Directive} {p : Program} (hdp : (d :: p).IsInf
       exact ih (fun c' hc' => hpre c' (List.mem_cons_of_mem _ hc'))
         (fun c' hc' => hmem c' (List.mem_cons_of_mem _ hc'))
 
+/-- **The instruction at an index** is the one `Conc.instrAt` finds at its address. -/
+theorem instrAt_of_getElem {k : Nat} {i : Instr} {n : Nat}
+    (hk : Host.exe.program[k]? = some { directive := .instr i, size := n }) (hn : 0 < n) :
+    Conc.instrAt (Host.addrOf k) = some (i, n) := by
+  obtain ⟨pre, hat, hpre⟩ := Host.directivesAtAddress_addrOf hk hn
+  unfold Conc.instrAt
+  rw [hat, List.findSome?_append, List.findSome?_eq_none_iff.mpr]
+  · rfl
+  · intro c hc
+    have hz := hpre c hc
+    have hmem : c ∈ Host.exe.program :=
+      Kraken.Executable.mem_of_mem_directivesAtAddress (hat ▸ List.mem_append_left _ hc)
+    obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hmem
+    obtain ⟨d', _, rfl⟩ := Option.map_eq_some_iff.mp (Host.exe_getElem? j ▸ hj)
+    cases d' with
+    | instr i' => exact absurd hz (Nat.ne_of_gt (Host.layout.instrSize_pos j))
+    | _ => rfl
+
+/-- The bytes an instruction of the program names as stored to, at its address. -/
+theorem storesOf_at {k : Nat} {i : Instr} {p : Program} (hdp : (.instr i :: p).IsInfixAt Host.prog k)
+    {m : MachineData} {q : BitVec 64} (h : Conc.storesOf ⟨m, Host.addrOf k⟩ q) :
+    ∃ r ∈ Conc.instrStores i m.regs m.df ⟨Host.addrOf k, Host.addrOf k + Int64.ofNat (Host.layout.size (.instr i) k)⟩,
+      InRange r.1 r.2 q := by
+  have hk : Host.exe.program[k]? = some { directive := .instr i, size := Host.layout.size (.instr i) k } := by
+    rw [Host.exe_getElem?, hdp.cons.1]
+    rfl
+  unfold Conc.storesOf at h
+  rw [instrAt_of_getElem hk (Host.layout.instrSize_pos k)] at h
+  exact h
+
 namespace Sym
 
 section
@@ -105,19 +136,6 @@ theorem match_sameOutside {W : BitVec 64 → Prop} {S S' : SState} {m m' : Machi
     (hS' : ∀ a, Written env S' a → W a) : SameOutside m.dmem m'.dmem W := fun p hp =>
   (hm'.get?_mem0 hwf fun hw => hp (hS' p hw)).trans (hm.get?_mem0 hwf fun hw => hp (hS p hw)).symm
 
-/-- **One directive, its step confined.** -/
-theorem stepD_okW {W : BitVec 64 → Prop} {d : Directive} {p : Program} {k : Nat}
-    (hdp : (d :: p).IsInfixAt Host.prog k) {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WF)
-    (hm : Match env S m) (h : stepD d S = some (S', x))
-    (hret : ∀ l, x = .call l → env.ret = (Host.addrOf k.succ).toBitVec) (hS : ∀ a, Written env S a → W a)
-    (hS' : ∀ a, Written env S' a → W a) :
-    Eventually (wstep W) (fun st => Match env S' st.data ∧ PcOk env x (Host.addrOf k.succ) st)
-      ⟨m, Host.addrOf k⟩ := by
-  rcases stepD_one hdp hwf hm h hret with hq | hs
-  · exact .done _ hq
-  · exact .step _ _ (Conc.step1_imp hs fun st hq => ⟨match_sameOutside hwf hm hq.1 hS hS', hq⟩)
-      fun _ hq => .done _ hq
-
 /-- Kraken's step confined to `W`, from a state whose pc satisfies `ok`. -/
 def wstepO (ok : Int64 → Prop) (W : BitVec 64 → Prop) (s : MachineState) (P : MachineState → Prop) : Prop :=
   ok s.pc ∧ wstep W s P
@@ -130,18 +148,34 @@ theorem stepD_okWO {ok : Int64 → Prop} {W : BitVec 64 → Prop} {d : Directive
     (hS' : ∀ a, Written env S' a → W a) :
     Eventually (wstepO ok W) (fun st => Match env S' st.data ∧ PcOk env x (Host.addrOf k.succ) st)
       ⟨m, Host.addrOf k⟩ := by
-  rcases stepD_one' hdp hwf hm h hret with hq | ⟨hpos, hs⟩
-  · exact .done _ hq
-  · exact .step _ _ ⟨hok hpos, Conc.step1_imp hs fun st hq => ⟨match_sameOutside hwf hm hq.1 hS hS', hq⟩⟩
-      fun _ hq => .done _ hq
+  cases d with
+  | label l =>
+    simp only [stepD, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    refine .done _ ⟨hm, ?_⟩
+    show Host.addrOf k = Host.addrOf (k + 1)
+    rw [Host.addrOf_succ hdp.cons.1]
+    show Host.addrOf k = Host.addrOf k + Int64.ofNat 0
+    simp
+  | instr i =>
+    rcases stepD_one' hdp hwf hm h hret with hq | ⟨hpos, hs⟩
+    · exact .done _ hq
+    · refine .step _ _ ⟨hok hpos, fun q hq ↦ ?_, Conc.step1_imp hs fun st hq =>
+        ⟨match_sameOutside hwf hm hq.1 hS hS', hq⟩⟩ fun _ hq => .done _ hq
+      obtain ⟨r, hr, hin⟩ := storesOf_at hdp hq
+      exact hS' q (stepD_cov hm hwf h _ r hr q hin)
+  | byteArray _ => simp [stepD] at h
+  | word _ _ => simp [stepD] at h
 
-omit [XHostV] in
-/-- A write a state covers, a later one covers. -/
-theorem Written.of_le {S S' : SState} {a : BitVec 64} (h : Written env S a) (hle : MemLe S.mem S'.mem) :
-    Written env S' a := by
-  obtain ⟨w, hw, b, sz, hb, h1, h2⟩ := h
-  obtain ⟨w', hw', hr, h1', h2'⟩ := hle w hw (a.toNat - b.toNat) (by omega) (by omega)
-  exact ⟨w', hw', b, sz, by rw [hr]; exact hb, by omega, by omega⟩
+/-- **One directive, its step confined**: its named stores by `stepD_cov`. -/
+theorem stepD_okW {W : BitVec 64 → Prop} {d : Directive} {p : Program} {k : Nat}
+    (hdp : (d :: p).IsInfixAt Host.prog k) {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WF)
+    (hm : Match env S m) (h : stepD d S = some (S', x))
+    (hret : ∀ l, x = .call l → env.ret = (Host.addrOf k.succ).toBitVec) (hS : ∀ a, Written env S a → W a)
+    (hS' : ∀ a, Written env S' a → W a) :
+    Eventually (wstep W) (fun st => Match env S' st.data ∧ PcOk env x (Host.addrOf k.succ) st)
+      ⟨m, Host.addrOf k⟩ :=
+  eventually_imp (fun _ _ h => h.2) (stepD_okWO (ok := fun _ => True) hdp (fun _ => trivial) hwf hm h hret hS hS')
 
 /-- Leaves whose writes lie in `W`. -/
 abbrev CovL (env : Env) (W : BitVec 64 → Prop) (lv : List Leaf) : Prop := ∀ lf ∈ lv, ∀ a, Written env lf.S a → W a
