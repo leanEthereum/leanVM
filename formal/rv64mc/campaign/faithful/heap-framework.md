@@ -85,3 +85,50 @@ Evaluated by `decide +kernel`:
 - `total_le_heap`: every valid input fits with **49,325,440 bytes** (47 MiB) to spare.
 
 The two levers, if more room is ever needed: proving the `2S` loop form gives back 109 MB, and the verify allowance can come down from 64 MiB towards the audited 3 MB (section 4).
+
+## 4. `verify_execution`'s allowance (review M3)
+
+### 4.1 The target
+
+- **Allowance: `verifyBound = 64 MiB` (67,108,864), deliberately loose.**
+- **Audit** (H0, `runH0/verify/`): every allocation inside `verify_execution` is sized by the proof's announced shape. That shape is checked against constants before it sizes anything:
+  - `log_memory ≤ 30`;
+  - six table heights ≤ 30;
+  - `stack_log ∈ [16, 30]`;
+  - `log_inv_rate ∈ [1, 4]`;
+  - the bytecode length.
+- **No allocation scales with the stream or the openings.** The worst of 23,000 shapes sums to 2.54 MB of allocations; the arguable figure is 3 MB.
+- **What 64 MiB buys:** room for every allowance whose derivation is loose but harmless to keep, so the fewest sites change.
+
+### 4.2 Today's `wB` and what changes
+
+`wB = 973,907,216` is `WalkB/Defs.lean`'s sum of per-part allowances. Each allowance is a callee budget evaluated at the largest shape the walk checks before the call. The proposed allowances sum to 63.91 MB:
+
+| allowance (module) | today | value at today's shape | measured | proposed | change |
+| --- | --- | --- | --- | --- | --- |
+| `cS1`, `cS2`, `cS3`, `cS9` (`WalkB/Defs`) | 0.13 MB | | small | same | none |
+| `cP45`: `build_layout` (`Layout/BuildLayoutBudB`) | 60,000,000 | `blBud 6` = 59,210,530 | 200,032 | 4,000,000 | `plB` and `hB` charge a full regrowth per push (quadratic in `nK = 158`); charge geometric growth (capacity at most `2 nK`, so at most `2 × 24 × 2 nK` for placements) |
+| `cA`: `verify_gkr_grand_products` (`Bus/GkrB/Defs`) | 70,000,000 | `gk 63` = 60,311,593 | 52,352 | 4,000,000 | `bSe` charges two `scaledBudget`s (90,272 each) per 4-element `multilinear_eval`, which builds no `Scaled` table (`Scaler` builds one only at 256 uses or more): `bSe = 64 * 4 + 160`; then `gk 63` is below 1 MB. Keeping depth 63 (the check) avoids a new hypothesis |
+| `cB`: bytecode share and forms (`Bytecode/EvaluateB`) | 90,000,000 | `evBudget` at `k = 34` | 429,296 | 4,000,000 | add the hypothesis `k ≤ 23` (`Bytecode::new` at fewer than `2^24` input words); charge 16 bytes an `E` (today 64) and `Scaled` tables only at 256 uses or more. At `k = 23` that is `16 * 2^14 + 16 * 2^9 + 7 * 22,528 + 160` ≈ 0.43 MB |
+| `cS` × 3: one side of the side loop (`Layout/AddScaledBG`, `asB`) | 690,000,000 | `asB 81 5 2` and `asB 258 81 2` | about 60,000 each | 2,000,000 each | `asB` charges a full regrowth on every insert (quadratic); charge geometric growth of each `Form`'s monomial vector (at most twice the final size, 81 and 258 monomials) |
+| `cS4`, `cS5`, `cS6`, `cS7` (`table_sumcheck`, the claims, `verify_keccak`, `ring_switch`) | 27,000,000 | | 0.86 MB together | same | none: loose (25 to 400 times), but they fit |
+| `cS8`: `extend_desugared` (`Runtime/ExtendDesugaredB`) | 20,000,000 | `gSum` quadratic | 156,992 | 2,000,000 | `gSum` charges `240 i + 727` for every capacity `i < c`; charge geometric growth (`do_reserve_and_handle` doubles): at most `2 × 48 × c` bytes plus `osMax` per claim (`160 × 12,300`) |
+| `cP66`: `verify_stacked_opening` | 16,777,216 | | 630,000 | same | none |
+
+### 4.3 Scope of the re-derivation
+
+- **Allowance functions that change** (6 modules): `BuildLayoutBudB` (`plB`, `hB`), `GkrB/Defs` (`bSe`), `EvaluateB` (`evBudget` and a `k ≤ 23` precondition), `AddScaledBG` and `AddScaledBudgetB` (`asB`, `insCharge`), `ExtendDesugaredB/Defs` (`gSum`).
+- **Constants and joins that change:**
+  - `BusBalB/Defs` (`cA`, `cB`, `cS`, `bbB_lt`), `WalkB/Defs` (`cP45`, `cS8`, `k_vals`, `wB_lt`, `wB_room`, `wB_heap`);
+  - the 21 other `WalkB`/`WalkC` parts and `MainB/Budget`, `MainB/SFin`, `MainWR/Defs`, `MainWR/SFin`, which cite `k1`..`k9` and `wB` only through `omega` over the closed forms. In all, 28 files mention `wB` (`grep -rlw wB Rv64mc/Proof`).
+- **The one new hypothesis**, `k ≤ 23` for `evaluate`, comes from `main`: the bytecode's length is a power of two times 16 within an input below `2^24` words, so `16 * 2^k ≤ 2^23`.
+- **What carries over:**
+  - The allowance arithmetic carries over unchanged in form. A budget proof today shows `NEXT` advances by at most the sum of the sizes allocated at the checked shapes; under llff the same sum bounds `hi`, by `Canon.alloc_hi` and `Canon.dealloc_hi`. Every allowance function stays a valid vtop allowance, and tightening one is pure arithmetic.
+  - The machine proofs that discharge them do not carry over in any case. The faithful image changes the templates (S0: 8 of 230 survive), so every budget proof is redone in phase P against the new image. The tightened definitions above are what those proofs should target, at no extra cost.
+  - The per-site arguments in the audit table (`runH0/verify/` and H0's report) are the derivations each new proof follows.
+
+### 4.4 Decodability and the abort outcome
+
+- `main` builds the stream with `(0..n).map(..).collect()`, which allocates `16n` bytes for the announced `n` before reading any scalar. On a non-decodable input (`n` near `2^26`, a short input) the allocation fails and the guest halts with `ABORT` from the allocator. That is the specified outcome for malformed input, not a violation.
+- So the contracts allow `ABORT` from any allocation (section 5). The no-exhaustion claim is made only for decodable inputs: input lengths consistent with the counts, within `2^24` words.
+- Under decodability the budget of section 3 holds, and `Canon.alloc_ok` turns it into "every allocation succeeds".
