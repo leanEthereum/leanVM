@@ -261,7 +261,7 @@ def dGoal (c : Ctx) (d : DPh) (q : Nat) (s : MachineState) : Prop :=
   | .lockAcq => s.pc = dA c.toEnv 31 ∧ DBase c 0 1 s ∧ dJob c false s ∧ rq s .rcx = 1#64 ∧ rq s .rax = 0#64
   | .spawn k => (q = 34 ∧ k + 1 = c.T ∧ s.pc = dA c.toEnv 34 ∧ DBase c 0 1 s ∧ dJob c false s) ∨
       (q = 67 ∧ callAt "pthread_attr_destroy" (dA c.toEnv 68) s ∧ DBase c 8 1 s ∧ dSpawn c (k + 1) s ∧
-        rq s .rdi = dFrame c + 32#64) ∨
+        rq s .rdi = dFrame c + 32#64 ∧ rq s .rbp = 0#64) ∨
       (k = 0 ∧ q = 44 ∧ s.pc = dA c.toEnv 44 ∧ DBase c 0 1 s ∧ dSpawn c 1 s) ∨
       (0 < k ∧ q = 52 ∧ callAt "pthread_attr_init" (dA c.toEnv 53) s ∧ DBase c 8 1 s ∧ dSpawn c k s ∧
         rq s .rdi = dFrame c + 32#64) ∨

@@ -90,24 +90,28 @@ theorem site_dAttr {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     (hq3 : q = 52 ∨ q = 57 ∨ q = 67) {r : Run} (hr : f c.i0 = some r) (hat : r.at) {q' : Nat}
     (hst : stutD (.spawn k) q' < stutD (.spawn k) q)
     (hseg : ∀ s, s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s → dSpawn c (if q = 67 then k + 1 else k) s →
-      Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (.spawn k) q', dW c, fun _ ↦ True⟩) :
+      (q = 67 → rq s .rbp = 0#64) → Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (.spawn k) q', dW c, fun _ ↦ True⟩) :
     athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.F c.m0 U x c.i0
       fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
   obtain ⟨t, ht, -, hbj, hg⟩ := h.dSite hr hat
   rw [hph, hq] at hg
   obtain ⟨hi, hs, hd, -⟩ := he.exts
-  obtain ⟨l, fn, hl, hfn, hpc, hret, hB, hS, hrdi, hrsi⟩ : ∃ l fn, binPoolExt (lab l) = some fn ∧
+  obtain ⟨l, fn, hl, hfn, hpc, hret, hB, hS, hrdi, hrsi, hbp⟩ : ∃ l fn, binPoolExt (lab l) = some fn ∧
       (fn = .attrInit ∨ fn = .attrDestroy ∨ fn = .attrSetStack) ∧ t.pc = lab l ∧
       retOf (locOf x.1.1 x.1.2 c.i0 t).data = dA c.toEnv (q + 1) ∧ DBase c 8 1 (locOf x.1.1 x.1.2 c.i0 t) ∧
       dSpawn c (if q = 67 then k + 1 else k) (locOf x.1.1 x.1.2 c.i0 t) ∧ reg t.cpu .rdi = dFrame c + 32#64 ∧
-      (fn = .attrSetStack → reg t.cpu .rsi = 2097152#64) := by
+      (fn = .attrSetStack → reg t.cpu .rsi = 2097152#64) ∧ (q = 67 → reg t.cpu .rbp = 0#64) := by
     rcases hq3 with rfl | rfl | rfl
     · rcases hg with ⟨e, -⟩ | ⟨e, -⟩ | ⟨-, e, -⟩ | ⟨-, -, ⟨h1, h2⟩, h3, h4, h5⟩ | ⟨-, e, -⟩ | ⟨-, e, -⟩
-      all_goals first | exact absurd e (by decide) | exact ⟨_, _, hi, .inl rfl, h1, h2, h3, h4, h5, nofun⟩
+      all_goals first | exact absurd e (by decide) | exact ⟨_, _, hi, .inl rfl, h1, h2, h3, h4, h5, nofun, nofun⟩
     · rcases hg with ⟨e, -⟩ | ⟨e, -⟩ | ⟨-, e, -⟩ | ⟨-, e, -⟩ | ⟨-, -, ⟨h1, h2⟩, h3, h4, h5, h6⟩ | ⟨-, e, -⟩
-      all_goals first | exact absurd e (by decide) | exact ⟨_, _, hs, .inr (.inr rfl), h1, h2, h3, h4, h5, fun _ ↦ h6⟩
-    · rcases hg with ⟨e, -⟩ | ⟨-, ⟨h1, h2⟩, h3, h4, h5⟩ | ⟨-, e, -⟩ | ⟨-, e, -⟩ | ⟨-, e, -⟩ | ⟨-, e, -⟩
-      all_goals first | exact absurd e (by decide) | exact ⟨_, _, hd, .inr (.inl rfl), h1, h2, h3, h4, h5, nofun⟩
+      all_goals first
+        | exact absurd e (by decide)
+        | exact ⟨_, _, hs, .inr (.inr rfl), h1, h2, h3, h4, h5, fun _ ↦ h6, nofun⟩
+    · rcases hg with ⟨e, -⟩ | ⟨-, ⟨h1, h2⟩, h3, h4, h5, h6⟩ | ⟨-, e, -⟩ | ⟨-, e, -⟩ | ⟨-, e, -⟩ | ⟨-, e, -⟩
+      all_goals first
+        | exact absurd e (by decide)
+        | exact ⟨_, _, hd, .inr (.inl rfl), h1, h2, h3, h4, h5, nofun, fun _ ↦ h6⟩
   obtain ⟨hrsp0, hfs0, hf0, hown⟩ := h.dcallSite he hc hB hpc
   have hf : binPoolExt t.pc = some fn := hf0.trans hl
   have hmine : ∀ p, attrFp c.errno c.ostack t p → x.1.2.own p = .thread c.i0 := fun p hp ↦ by
@@ -141,7 +145,9 @@ theorem site_dAttr {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     (by rw [hph]; rfl) (by rw [hph]; rfl) (fun b hb ↦ by rw [hph] at hb; cases hb)
     (fun hp ↦ by rw [hph] at hp; cases hp) (by rw [hr'.2.2.2.2.2.2]) hr'
     (by rw [hr'.2.2.1, hph]; rfl) hthr hlive hmK hdom
-    (fun s hpc' hB' hk ↦ by rw [hph]; exact hseg s (hpc'.trans hret) hB' (dSpawn_keep hk hS))
+    (fun s hpc' hB' hk ↦ by
+      rw [hph]
+      exact hseg s (hpc'.trans hret) hB' (dSpawn_keep hk hS) fun e ↦ (hk.1 .rbp rfl).trans (hbp e))
     (.inr ⟨rfl, stut_qd hbj (by rw [hph, hq]; exact hst)⟩)
 
 end
