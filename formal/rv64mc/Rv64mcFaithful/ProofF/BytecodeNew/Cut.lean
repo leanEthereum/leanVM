@@ -30,12 +30,17 @@
   at labels 267, 273 and 810 are not), and `KeccakH`, `keccak_hash(out, data, n)`. Both were fuzzed against the image
   (`campaign/faithful/contract-fuzz/bytecode_new.py`, modes `memcpy_gen`, `keccak`).
 
+  **The model side is proved** (`Rv64mc.Heap.BlockMembers.NewTSpec`): `groupOpsP_eq` (`GroupOpsPEqStmt`),
+  `newFullT_spec` (`NewFullTSpecStmt`); no package needs them as hypotheses. `newContract_of_exact` derives the
+  contract from its exact-stop form.
+
   **The contract** (`NewContract`): `ContractH` owning nothing, with the exact result two-sided (`NewPost`: the
   Model's `newRust`, `Err(BytecodeShape)` where it is `none`), the exact heap (`newFullT`), room `newP` and drift
   `newD`. The room is `outerBound k + newBound k + 16 blockLen k + 2144`, not the brief's `outerBound k + newBound k`:
   the sort loop's progress (`sortLoop_some`, through `newT_spec` and `blocksT_spec`) asks `16 blockLen k + 2144`
   more than the bound (`Budget.roomBound`'s surplus). The fuzzer never saw an allocation fail without it, so it is
-  the proof's, but the contract must carry it; `Budget.room_le_heap` budgets it at every `k ≤ 19`.
+  the proof's, but the contract must carry it; `Budget.room_le_heap` budgets it at every `k ≤ 19`. The room is also
+  at least the IV preimage's (`preimage k`), which `newBound` covers only for `k < 20` (`Budget.preimage_le`).
 
   ## Main definitions
 
@@ -48,10 +53,12 @@
   ## Main results
 
   * `AllocAt.perm`, `WrN.mono`, `InputAt.keep`, `Saved.keep`, `Fr.keep`, `MemberAtH.keep`, `ResultAt.keep`
+  * `HoldsTH.mono_pre'`, `newFullT_some`: the model's trace succeeds under `Room` for `newP`
+  * `newContract_of_exact`: `NewContractT` gives `NewContract`
 -/
 
 import Rv64mc.CoreH.Contract
-import Rv64mc.Heap.BlockMembers.NewT
+import Rv64mc.Heap.BlockMembers.NewTSpec
 import Rv64mc.Spec.Walk.Repr
 import Rv64mc.Proof.Bytecode.CountingSortPairsW
 
@@ -418,10 +425,11 @@ def NewPost (env : EnvH) (ws : List Word) (live _own : List Hole) (_τ : Nat) (r
         bufs'.Perm bufs ∧ AllocAt env.alloc m' ⟨l', u⟩ live'
 
 /-- **The room**: on a valid bytecode of `16 * 2^k` words, `outerBound k + newBound k` and the sort loop's surplus
-`16 blockLen k + 2144` (`roomBound`'s); nothing on an invalid one. -/
+`16 blockLen k + 2144` (`roomBound`'s), or the IV preimage if larger (never for `k < 20`: `Budget.preimage_le`);
+nothing on an invalid one. -/
 def newP (ws : List Word) : Nat :=
   if validEncodingRust ws then
-    outerBound (logLen ws) + newBound (logLen ws) + 16 * blockLen (logLen ws) + 2144
+    max (outerBound (logLen ws) + newBound (logLen ws) + 16 * blockLen (logLen ws) + 2144) (preimage (logLen ws))
   else 0
 
 /-- **The drift**: `outerBound k + newBound k` on a valid bytecode, nothing on an invalid one. -/
@@ -562,6 +570,76 @@ theorem ResultAt.keep {M M' : MachineState} {q : Word} {ms : List (Word × List 
     · left; rw [toNat_add_ofNat (by omega)] at hy; omega
     · exact .inr ⟨_, List.getElem_mem hr', hy⟩
 
+
+/-! ## The contract from its exact-stop form -/
+
+/-- A stronger precondition. -/
+theorem HoldsTH.mono_pre' {env : EnvH} {p : Lprog (Op Reg) Reg} {f need : Nat}
+    {Pre Pre' : (Reg → Word) → MachineState → Prop}
+    {Post : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
+    {W : (Reg → Word) → MachineState → Word → Prop}
+    {Stop : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
+    (h : HoldsTH env p f need Pre Post W Stop) (hp : ∀ regs m, Pre' regs m → Pre regs m) :
+    HoldsTH env p f need Pre' Post W Stop :=
+  Isa.TContract.mono h
+    (fun _ _ _ _ ⟨⟨he, hs, hst, hpr, hal⟩, hw⟩ => ⟨⟨he, hs, hst, hp _ _ hpr, hal⟩, hw⟩)
+    (fun _ _ _ _ _ _ _ hq => hq) fun _ _ _ _ _ _ _ hs => hs
+
+/-- **`Bytecode::new`'s trace succeeds under the contract's room**, from any ghost allocator in memory. -/
+theorem newFullT_some {env : EnvH} {ws : List Word} {m : MachineState} {g : LHeap} {live : List Hole} {τ : Nat}
+    (hA : AllocAt env.alloc m g live) (hτ : g.list.hi ≤ τ) (hroom : Room env.alloc τ (newP ws)) :
+    ∃ l' bufs pk, newFullT ws g.list = some (l', bufs, pk) ∧
+      ∀ b ∈ bufs, b.stop ≤ τ + newD ws := by
+  by_cases hv : validEncodingRust ws = true
+  · obtain ⟨hlen, -⟩ := valid_length hv
+    obtain ⟨hb, ht, hc, -⟩ := hA.1
+    have hbt : g.list.bottom ≤ g.list.top := by rw [hb, ht]; exact env.alloc_ok.2.1
+    unfold Room newP at hroom
+    simp only [hv, ↓reduceIte] at hroom
+    have h1 := le_max_left (outerBound (logLen ws) + newBound (logLen ws) + 16 * blockLen (logLen ws) + 2144)
+      (preimage (logLen ws))
+    have h2 := le_max_right (outerBound (logLen ws) + newBound (logLen ws) + 16 * blockLen (logLen ws) + 2144)
+      (preimage (logLen ws))
+    obtain ⟨l', bufs, pk, hr, -, -, -, hst, -, -⟩ := newFullT_spec ws (logLen ws) hv hlen g.list live τ hc hbt hτ
+      (by rw [ht]; omega) (by rw [ht]; omega)
+    refine ⟨l', bufs, pk, hr, fun b hb => ?_⟩
+    unfold newD; simp only [hv, ↓reduceIte]
+    have := hst b hb; omega
+  · rw [Bool.not_eq_true] at hv
+    exact ⟨g.list, [], g.list.hi, newFullT_invalid hv _, by simp⟩
+
+/-- **The no-abort contract follows from the exact-stop form** (by `newFullT_spec`): under `Room` for `newP`, the
+model's trace succeeds, so the run never stops, and the result's buffers end at most `τ + newD`. -/
+theorem newContract_of_exact {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} (h : NewContractT env p i need) :
+    NewContract env p i need := by
+  intro ws live own τ
+  have h1 := HoldsTH.mono_pre' (h ws live own τ) (Pre' := fun regs m => NewPre env ws live own τ regs m ∧
+    HeapPre env.alloc live own τ m ∧ Room env.alloc τ (newP ws)) fun _ _ hp => ⟨hp.1, hp.2.1⟩
+  refine (h1.mono_stop (Stop' := fun _ _ _ _ => False) ?_).mono_post ?_ fun _ _ _ _ hw => hw
+  · rintro regs m r' m' ⟨-, ⟨g, hA, -, hτ⟩, hroom⟩ ⟨-, hnone⟩
+    obtain ⟨l', bufs, pk, hr, -⟩ := newFullT_some hA hτ hroom
+    rw [hnone g hA] at hr; cases hr
+  · rintro regs m r' m' ⟨-, ⟨g, hA, -, hτ⟩, hroom⟩ ⟨h', live', hA', ⟨hkeep, -⟩, hpost⟩
+    refine ⟨h', live', hA', ⟨hkeep, fun b hb hbl => ?_⟩, hpost⟩
+    obtain ⟨l₀, B, pk₀, hr₀, hst₀⟩ := newFullT_some (ws := ws) hA hτ hroom
+    unfold NewPost at hpost
+    cases hn : newRust ws with
+    | none =>
+      rw [hn] at hpost
+      obtain ⟨-, -, rfl, -⟩ := hpost
+      exact absurd hb hbl
+    | some bc =>
+      rw [hn] at hpost
+      obtain ⟨bufs, -, hperm, hex⟩ := hpost
+      obtain ⟨l', bufs', pk, u, hr, hp', -⟩ := hex g hA
+      rw [hr₀] at hr
+      cases hr
+      have hbb : b ∈ bufs := by
+        rcases List.mem_append.1 (hperm.mem_iff.1 hb) with h | h
+        · exact h
+        · exact absurd h hbl
+      exact hst₀ b (hp'.mem_iff.2 hbb)
+
 end Rv64mc.ProofF.BytecodeNew
 
 /-! ## Axioms -/
@@ -583,3 +661,8 @@ end Rv64mc.ProofF.BytecodeNew
 
 /-- info: 'Rv64mc.ProofF.BytecodeNew.ResultAt.keep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Rv64mc.ProofF.BytecodeNew.ResultAt.keep
+
+/--
+info: 'Rv64mc.ProofF.BytecodeNew.newContract_of_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Rv64mc.ProofF.BytecodeNew.newContract_of_exact

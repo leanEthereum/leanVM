@@ -29,7 +29,7 @@
   * `projR`, `keysOf`, `keptOf`, `sortedPairs`, `memCap`, `posCap`, `newMemberOps`, `groupOp1`, `groupOpsPAux`,
     `groupOpsP`, `opsC`, `opsS`, `opsF`, `opsO`, `opsK`, `opsR`, `opsD`
   * `blocksTE`, `newHeadT`, `newFullT`
-  * `GroupOpsPEqStmt`, `RunExactStmt`, `NewFullTSpecStmt`
+  * `AllocFresh`, `GroupOpsPEqStmt`, `RunExactStmt`, `NewFullTSpecStmt`
 
   ## Main results
 
@@ -305,26 +305,40 @@ theorem newFullT_valid {words : List (BitVec 64)} (h : validEncodingRust words =
 
 /-! ## Statements for package P-M -/
 
+/-- **Every `.alloc` finds its key empty**, the keys' occupancy `occ` tracked as `run` changes it (an allocation
+under a key in use would leave its old block in use under no key). -/
+def AllocFresh : (Nat → Bool) → List Op → Prop
+  | _, [] => True
+  | occ, .alloc k _ _ :: ops => occ k = false ∧ AllocFresh (Function.update occ k true) ops
+  | occ, .grow k _ _ :: ops => AllocFresh (Function.update occ k true) ops
+  | occ, .free k :: ops => AllocFresh (Function.update occ k false) ops
+  | occ, .sort _ _ :: ops => AllocFresh occ ops
+
 /-- **`run_spec` with the live set exact**: from `Inv` and a live set made of the entry's blocks and the keys'
-blocks only, a trace of well-formed operations with room succeeds within `U + cost`, and on return the live set is
-again the entry's blocks and the keys' blocks only. -/
+blocks only, a trace of well-formed operations whose allocations find their keys empty, with room, succeeds within
+`U + cost`, and on return the live set is again the entry's blocks and the keys' blocks only. -/
 def RunExactStmt : Prop :=
   ∀ (live₀ : List Hole) (T X : Nat) (ops : List Op) (l : HoleList) (live : List Hole) (env : Nat → Option Hole)
     (U : Nat), Inv live₀ T U l live env → (∀ b ∈ live, b ∈ live₀ ∨ ∃ k, env k = some b) →
-    (∀ o ∈ ops, o.Ok) → (∀ k S, Op.sort k S ∈ ops → S + 2128 ≤ X) → U + cost ops + X + minSize ≤ T →
+    AllocFresh (fun k => (env k).isSome) ops → (∀ o ∈ ops, o.Ok) →
+    (∀ k S, Op.sort k S ∈ ops → S + 2128 ≤ X) →
+    U + cost ops + X + minSize ≤ T →
     ∃ l' live' env' m, run ops l env = some (l', env', m) ∧ m ≤ U + cost ops ∧
       Inv live₀ T (U + cost ops) l' live' env' ∧ ∀ b ∈ live', b ∈ live₀ ∨ ∃ k, env' k = some b
 
 /-- **`Bytecode::new`'s trace succeeds within its bound, and its live set is exact** (map section 5, item 4): for a
 valid bytecode of `16 * 2^k` words, from a canonical list (`bottom ≤ top`) whose top is at most `τ`, with room for
-`τ + outerBound k + newBound k + 16 blockLen k + 2144` and a header: the trace succeeds, its peak and final top are
-at most `τ + D` (`D = outerBound k + newBound k`), the blocks in use on return are exactly the result's buffers and
-the entry's, each buffer ends at most `τ + D`, and the heap's ends are kept. -/
+`τ + outerBound k + newBound k + 16 blockLen k + 2144` and for the IV preimage (`preimage k`, below the former for
+`k < 20`: `Budget.preimage_le`), each with a header: the trace succeeds, its peak is at most `τ + D` or the
+preimage's, its final top at most `τ + D` (`D = outerBound k + newBound k`), the blocks in use on return are exactly
+the result's buffers and the entry's, each buffer ends at most `τ + D`, and the heap's ends are kept. -/
 def NewFullTSpecStmt : Prop :=
   ∀ (words : List (BitVec 64)) (k : Nat), validEncodingRust words = true → words.length = 16 * 2 ^ k →
     ∀ (l : HoleList) (live : List Hole) (τ : Nat), Canon l live → l.bottom ≤ l.top → l.hi ≤ τ →
       τ + outerBound k + newBound k + 16 * blockLen k + 2144 + minSize ≤ l.top →
-      ∃ l' bufs pk, newFullT words l = some (l', bufs, pk) ∧ pk ≤ τ + outerBound k + newBound k ∧
+      τ + preimage k + minSize ≤ l.top →
+      ∃ l' bufs pk, newFullT words l = some (l', bufs, pk) ∧
+        pk ≤ τ + max (outerBound k + newBound k) (preimage k) ∧
         l'.hi ≤ τ + outerBound k + newBound k ∧ Canon l' (bufs ++ live) ∧
         (∀ b ∈ bufs, b.stop ≤ τ + outerBound k + newBound k) ∧ l'.bottom = l.bottom ∧ l'.top = l.top
 
