@@ -97,9 +97,6 @@ __pycache__/
 /lean_vm/LeanVM/Guest/DecoderTables/GuestLanes.lean
 /lean_vm/LeanVM/Guest/Sites/Cells.lean
 /lean_vm/LeanVM/Guest/CoreMode/Gen/
-/lean_vm/LeanVM/Guest/CoreMode/GenDataC/
-/lean_vm/LeanVM/Guest/CoreMode/GenDataLC/
-/lean_vm/LeanVM/Guest/CoreMode/GenOk/
 /lean_vm/LeanVM/Guest/CoreMode/GenHL/
 /lean_vm/LeanVM/Guest/CoreMode/GenW/
 /lean_vm/LeanVM/Guest/CoreMode/GenWL/

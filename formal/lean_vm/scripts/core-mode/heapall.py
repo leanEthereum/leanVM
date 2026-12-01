@@ -237,16 +237,7 @@ VIEW = ('post', 'postR', 'postP', 'postPR', 'postQ', 'postV', 'retEq')
 
 def callees(k):
     """The functions `k` calls, by stable name, but itself (a loop's tail)."""
-    out = set()
-    for s in I.stmts(I.CORE[k][1]):
-        if s[0] == 'call':
-            out.add(I.callee(s[1]))
-        elif s[0] == 'callIf':
-            out.add(I.callee(s[2]))
-        elif s[0] == 'dispatch':
-            out.update(I.callee(f) for f in s[2])
-    out.discard(k)
-    return out
+    return I.callees(k) - {k}
 
 
 PRE = ('pre', 'preR', 'preP', 'prePR')

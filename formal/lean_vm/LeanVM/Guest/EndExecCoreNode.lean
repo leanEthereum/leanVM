@@ -740,7 +740,8 @@ theorem moded_of_ref {r : Ref} (hr : r.Ok) {hc : FnId → HCert} {pows : FnId �
     (hcert : ∀ f fn, coreProgram.find? f = some fn → HeapModed.CertOk (pows f) hc (csigs f) f fn)
     (hok : ∀ f fn, coreProgram.find? f = some fn → famB hc (xcOf f) (mzOf f) f fn = true)
     (hgw : (hc fn_idx% «main»).sig.gw = []) (h1 : ∀ c ∈ (hc fn_idx% «main»).sig.pre, c.bases = [] ∧ c.off < 2)
-    (h2 : (hc fn_idx% «main»).sig.preR = []) (h3 : (hc fn_idx% «main»).sig.preP = []) (h4 : (hc fn_idx% «main»).sig.prePR = []) :
+    (h2 : (hc fn_idx% «main»).sig.preR = []) (h3 : (hc fn_idx% «main»).sig.preP = [])
+    (h4 : (hc fn_idx% «main»).sig.prePR = []) :
     r.T.Moded coreProgram := by
   refine HeapModed.moded_of_certs hcert hr.valid (nodeFacts_allAt hr hok hgw) ?_
   have hn := hr.name

@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.HeapBase
 public import LeanVM.Core.Memory.Eval
-public import LeanVM.Guest.Bridge.Track
+public import LeanVM.Guest.CoreMode.Track
 public import LeanVM.Guest.CoreMode.Post
 
 namespace LeanVM.Guest.Bridge
