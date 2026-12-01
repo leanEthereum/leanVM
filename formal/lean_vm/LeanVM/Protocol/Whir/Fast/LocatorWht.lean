@@ -23,8 +23,8 @@ On `U_N` (`x_p = K.ofBits p`, `N < 64`) the sum of two points is a point, `x_p +
   `F(p) = ∏_{t ∈ T, t ≠ p} x_{p ⊕ t}`
 
 are a convolution over `⊕` in `K^×`: `F(p) = L(x_p)` off `T` and `F(p) = L'(x_p)` on `T`, for
-`L = ∏_{t ∈ T} (X − x_t)`. The transform of `Fast/Wht.lean` computes `F` without a discrete
-logarithm (`locWht`, `locWht_spec`):
+`L = ∏_{t ∈ T} (X − x_t)`, `T` read as a set. The transform of `Fast/Wht.lean` computes `F`
+without a discrete logarithm (`locWht`, `locWht_spec`):
 
 * `domPairs`: the roots `y_q = x_q^(2^(64−N))`, by doubling from the `N` basis words' (`rootRow`,
   `spanArr`; `q ↦ y_q` is additive, a power of the Frobenius);
