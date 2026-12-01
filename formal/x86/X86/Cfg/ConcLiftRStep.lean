@@ -19,7 +19,8 @@ open Std X86.End
 @[expose] public section
 
 section
-variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn} {F : TaskFamily} {m0 : MachineData}
+variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn}
+  {errno : BitVec 64 → BitVec 64 → Prop} {F : TaskFamily} {m0 : MachineData}
   {R0 : MachineData → Reg} {x : DState} {σr : CState} {gr : Ghost} {pf : Nat → Option PendRun} {N : Nat}
 
 omit [Host] in
@@ -37,7 +38,7 @@ theorem held_of_taskW {F : TaskFamily} {m0 : MachineData} {q : PendRun} {p : Bit
 
 /-- **A task's instruction**, on the disciplined machine. -/
 theorem stutterR {O : Oracle} (hK : KrakenFrame) (hD : KrakenSameDom) (hS : KrakenStores) (hX : ExtTraps O)
-    (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} {q : PendRun}
+    (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat} {q : PendRun}
     {tr : Thread} (hk : pf k = some q) (htr : σr.threads k = some tr) {mid : PendRun → Prop}
     (hst : ∀ p, storesOf q.2.1 p → taskW F m0 q.1 p)
     (hw : stepW Oracle1.none (taskW F m0 q.1) q.2.1 fun s' ↦ mid (q.1, (s', q.2.2))) :
@@ -46,7 +47,7 @@ theorem stutterR {O : Oracle} (hK : KrakenFrame) (hD : KrakenSameDom) (hS : Krak
       (∀ p, s'.data.dmem.get? p ≠ (restrictTo σr.mem (accOf gr k tr)).get? p → gr.own p = .thread k) ∧
       OwnedEntry gr k (entryOf tr (restrictTo σr.mem (accOf gr k tr)) s'.data.dmem) ∧
       ∃ y, mid y ∧ (Eventually (pstepR stack ext F m0) (pQR F) y →
-        RelR stack ext F m0 R0 x
+        RelR stack ext errno F m0 R0 x
           (σr.after k tr ⟨{ s'.data with dmem := liftView σr.mem (accOf gr k tr) s'.data.dmem }, s'.pc⟩) gr
           (upd pf k (some y)) N) := by
   obtain ⟨ta, tr', hp⟩ := hrel.pend k q hk
@@ -127,10 +128,10 @@ theorem stutterR {O : Oracle} (hK : KrakenFrame) (hD : KrakenSameDom) (hS : Krak
     by_cases hjk : j = k
     · subst hjk; rw [hk] at ha'; cases ha'; exact ⟨y, upd_self _ _ _, rfl, rfl, hheld⟩
     · exact ⟨a', by rw [upd_ne _ _ hjk]; exact ha', rfl, rfl, fun _ ↦ Iff.rfl⟩
-  refine ⟨fun j hj ↦ ?_, fun j ↦ ?_, fun j hj ↦ ?_, fun j a ha ↦ ?_, fun p hno ↦ ?_, fun r ↦ ?_, fun p ↦ ?_,
+  refine ⟨fun j hj ↦ ?_, fun j ↦ ?_, fun j hj ↦ ?_, fun j a ha ↦ ?_, fun p hno hne ↦ ?_, fun r ↦ ?_, fun p ↦ ?_,
     hrel.dirty, hrel.ro, hrel.roOwn, fun j a ha ↦ ?_, fun p k' hn ↦ ?_, hrel.nozero, fun j a p k' ha hf ↦ ?_,
     hrel.entry, fun j a ha p hp ↦ ?_,
-    fun j a ha ↦ ?_⟩
+    fun j a ha ↦ ?_, fun j a ha p he ↦ ?_⟩
   · have hjk : j ≠ k := fun h ↦ by subst h; rw [hrel.bound _ hj] at hk; cases hk
     rw [upd_ne _ _ hjk]; exact hrel.bound j hj
   · by_cases hjk : j = k
@@ -169,7 +170,9 @@ theorem stutterR {O : Oracle} (hK : KrakenFrame) (hD : KrakenSameDom) (hS : Krak
       obtain ⟨a, ha, -, -, hh⟩ := hkey' j a' ha'
       exact hno j a ha ((hh p).mpr h)
     rw [heq p (hn k q hk)]
-    exact hrel.out p hn
+    refine hrel.out p hn fun j a' ha' he ↦ ?_
+    obtain ⟨a, ha, h1, -, -⟩ := hkey' j a' ha'
+    exact hne j a ha (by unfold runFs; rw [h1]; exact he)
   · rcases hrel.live r with e | ⟨j, a', ha', hne⟩
     · exact .inl e
     · obtain ⟨a, ha, h1, h2, -⟩ := hkey' j a' ha'
@@ -201,6 +204,20 @@ theorem stutterR {O : Oracle} (hK : KrakenFrame) (hD : KrakenSameDom) (hS : Krak
     · subst hjk; rw [upd_self] at ha; cases ha
       exact hfs0.trans (hrel.vfs j q hk)
     · rw [upd_ne _ _ hjk] at ha; exact hrel.vfs j a ha
+  · obtain ⟨a', ha', h1, -, -⟩ := hkey j a ha
+    have he' : errno (runFs a') p := by unfold runFs; rw [← h1]; exact he
+    obtain ⟨e1, e2, e3, e4, e5⟩ := hrel.errB j a' ha' p he'
+    refine ⟨e1, ?_, e3, by rw [h1]; exact e4, ?_⟩
+    · show ((liftView σr.mem (accOf gr k tr') s'.data.dmem).get? p).isSome
+      rw [heq p (hrel.err_not_held ha' hk he')]; exact e2
+    · by_cases hjk : j = k
+      · subst hjk; rw [upd_self] at ha; cases ha; rw [hk] at ha'; cases ha'
+        cases h : s0.data.dmem.get? p with
+        | none => rfl
+        | some v =>
+          have h' : (q.2.1.data.dmem.get? p).isSome := (hdom p).mp (by rw [h]; rfl)
+          rw [e5] at h'; cases h'
+      · rw [upd_ne _ _ hjk] at ha; rw [ha] at ha'; cases ha'; exact e5
 end
 
 end

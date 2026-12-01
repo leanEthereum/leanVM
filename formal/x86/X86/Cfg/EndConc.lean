@@ -25,7 +25,8 @@ frees or moves), unmaps only the block it frees or moves, keeps the caller's `%f
 may write the caller's `errno` (`Oracle.errnoW`: glibc's allocator can set it and still succeed). An allocation returns
 only on success, or ends the process (Abort: the binary's immediate-abort handling of a failed request). A new block
 lies in user space, above the null page and below `2^47` (`AllocGuard`). Each outcome where the caller returns is one of
-`Alloc.Libc`'s contracts of the single-thread machine, on views of the caller (`EndConcLibc.allocOracle_libc`).
+`Alloc.Libc`'s contracts of the single-thread machine, on views of the caller without its `errno`, which is libc's state
+outside the single-thread machine's data memory (`EndOracleFacts.allocOracle_libc_end`).
 
 **The pool's functions** (libc's `syscall` for the futex and `pthread_attr_init`, `pthread_attr_setstacksize`,
 `pthread_create`, `pthread_attr_destroy`; `poolOracle`):

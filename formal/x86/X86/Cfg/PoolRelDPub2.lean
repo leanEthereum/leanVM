@@ -29,7 +29,8 @@ theorem site_dPubStore {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk
     (hqa : a.qd = q) {r : Run} (hr : f c.i0 = some r) (hat : r.at)
     (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s → dJob c false s →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .publish q', dW c, fun _ ↦ True⟩) :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0
+      fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.dSite hr hat
   rw [hph, hqa] at hg
   obtain ⟨hB, hJ, hg⟩ := hg
@@ -107,7 +108,7 @@ theorem site_dSetStarted {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : Ctx
     (hat : r.at)
     (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 87 → DBase c 0 1 s → dSpawn c 0 s →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .publish 90, dW c, fun _ ↦ True⟩) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.dSite hr hat
   rw [hph] at hg hst
   obtain ⟨hpc, hB, hS⟩ := hg

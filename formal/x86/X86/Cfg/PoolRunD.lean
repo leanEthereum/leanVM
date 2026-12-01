@@ -41,13 +41,13 @@ theorem disp_at {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
     {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f)
     (hUw : ∀ p, (dW c p ∨ ∃ d ∈ a.ws, wW c.toEnv d p) → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p)
     (hb : x.2 c.i0 = false) {r : Run} (hr : f c.i0 = some r) (hat : r.at) (hnd : ps.d ≠ .done) :
-    athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.F c.m0 U x c.i0
+    athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.errno c.F c.m0 U x c.i0
       fun y ↦ (∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2)) ∨
         (Aborted y.1.1 ∧ 0 < dM c.T ps.d) := by
   generalize hD0 : dM c.T ps.d = D0
   have L : ∀ {P : DState → Prop}, athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2)
-      c.F c.m0 U x c.i0 P → athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2)
-      c.F c.m0 U x c.i0 fun y ↦ P y ∨ (Aborted y.1.1 ∧ 0 < D0) :=
+      c.errno c.F c.m0 U x c.i0 P → athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2)
+      c.errno c.F c.m0 U x c.i0 fun y ↦ P y ∨ (Aborted y.1.1 ∧ 0 < D0) :=
     fun h ↦ athreadStepR_imp (fun _ hy ↦ .inl hy) h
   have hUP : ∀ p, poolB p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p := fun p hp ↦ hUp p (.inl hp)
   have hUD : ∀ p, dW c p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p := fun p hp ↦ hUw p (.inl hp)
@@ -139,13 +139,15 @@ theorem disp_at {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
     · exact L (site_dUnlock he hc hUP hinv h hd hq hr hat fun s hm h1 h2 h3 h4 ↦ hs.dUnlock s h1 h2 h3 h4 hm)
 
 /-- **The dispatcher inside a task**: its end. -/
-theorem disp_busy {O : Oracle} {c : Ctx} (hs : PoolSegs c) (hc : CtxOk c) {U : BitVec 64 → Prop} {x : DState}
+theorem disp_busy {O : Oracle} {c : Ctx} (hs : PoolSegs c) (hc : CtxOk c) (hIT : ∀ fs p, c.errno fs p → p ≠ inTaskOf fs)
+    {U : BitVec 64 → Prop} {x : DState}
     {ps : PS} {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f)
     (hb : x.2 c.i0 = true) :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0
+      fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
   rcases h.busyD hb with ⟨s, e, hd⟩ | ⟨hd, hn⟩
-  · exact site_dTaskEnd hc hinv h hb hd
-  · exact site_dInlineEnd hc hinv h hb hd hn fun s hm h1 h2 ↦ hs.dInlineEnd 0 s h1 h2 hm
+  · exact site_dTaskEnd hc hIT hinv h hb hd
+  · exact site_dInlineEnd hc hIT hinv h hb hd hn fun s hm h1 h2 ↦ hs.dInlineEnd 0 s h1 h2 hm
 
 end
 

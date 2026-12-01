@@ -10,7 +10,8 @@ window `win` among the thread's local bytes, owned by `j`). From it, for any nex
 the range done and its run recorded: the ghost (`TEnd.ghost`), the join (`TEnd.join`), and the relation's frame
 fields (`mapped`, `frame`, `apartW`, `outKeep`); the bytes other threads own and the pool's words kept
 (`TEnd.getk`, `TEnd.geq`, `TEnd.words`); the thread's own bytes outside the private ones kept (`TEnd.keepx`,
-`TEnd.gm`).
+`TEnd.gm`). The thread's `errno` bytes (`errno` at the `%fs` base of `cpu`) are its own local bytes, apart from
+`IN_TASK`; the end may leave any values there (`memE`), so `keepx` excludes them.
 -/
 
 namespace X86.Conc.Rel
@@ -44,7 +45,13 @@ structure TEnd (c : Ctx) (x : DState) (ps : PS) (a : Aux) (j s e : Nat) (cpu : M
   mem1 : ∀ p, (privOf c.F c.m0 cpu p ∧ (m1.dmem.get? p).isSome) ∨
     (m1.dmem.get? p = Option.none ∧ (m1'.dmem.get? p).isSome) → σ'.mem.get? p = m1'.dmem.get? p
   mem2 : ∀ p, ¬ ((privOf c.F c.m0 cpu p ∧ (m1.dmem.get? p).isSome) ∨
-    (m1.dmem.get? p = Option.none ∧ (m1'.dmem.get? p).isSome)) → σ'.mem.get? p = x.1.1.mem.get? p
+    (m1.dmem.get? p = Option.none ∧ (m1'.dmem.get? p).isSome)) → ¬ c.errno cpu.regs.fsBase.toBitVec p →
+    σ'.mem.get? p = x.1.1.mem.get? p
+  memE : ∀ p, c.errno cpu.regs.fsBase.toBitVec p → ((σ'.mem.get? p).isSome ↔ (x.1.1.mem.get? p).isSome)
+  errOwn : ∀ p, c.errno cpu.regs.fsBase.toBitVec p → x.1.2.own p = .thread j
+  errW : ∀ p, c.errno cpu.regs.fsBase.toBitVec p → dW c p ∨ ∃ d ∈ a.ws, wW c.toEnv d p
+  errU : ∀ p, c.errno cpu.regs.fsBase.toBitVec p → usesOf c.toEnv c.m0.regs.fsBase.toBitVec a.ws p
+  errIT : ∀ p, c.errno cpu.regs.fsBase.toBitVec p → p ≠ inTaskOf cpu.regs.fsBase.toBitVec
   dirty : g'.dirty = x.1.2.dirty
   own : ∀ p, g'.own p ≠ x.1.2.own p → m1.dmem.get? p = Option.none ∧ (m1'.dmem.get? p).isSome ∧
     x.1.1.mem.get? p = Option.none ∧ g'.own p = .thread j
@@ -76,17 +83,18 @@ theorem frx (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {p : BitVec 64} (h1 
   · rw [h1] at h3; cases h3
   · exact h3
 
-/-- A data byte outside the private ones keeps its value. -/
+/-- A data byte outside the private ones and the thread's `errno` keeps its value. -/
 theorem keepx (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {p : BitVec 64} (hm : (x.1.1.mem.get? p).isSome)
-    (hp : ¬ privOf c.F c.m0 cpu p) : σ'.mem.get? p = x.1.1.mem.get? p := by
-  refine T.mem2 p fun hc ↦ ?_
+    (hp : ¬ privOf c.F c.m0 cpu p) (he : ¬ c.errno cpu.regs.fsBase.toBitVec p) :
+    σ'.mem.get? p = x.1.1.mem.get? p := by
+  refine T.mem2 p (fun hc ↦ ?_) he
   rcases hc with ⟨h1, -⟩ | ⟨h1, h2⟩
   · exact hp h1
   · rw [T.frx h1 h2] at hm; cases hm
 
 theorem keepo (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {p : BitVec 64} (hm : (x.1.1.mem.get? p).isSome)
     (ho : x.1.2.own p ≠ .thread j) : σ'.mem.get? p = x.1.1.mem.get? p :=
-  T.keepx hm fun hp ↦ ho (T.privOwn p hp hm)
+  T.keepx hm (fun hp ↦ ho (T.privOwn p hp hm)) fun he ↦ ho (T.errOwn p he)
 
 /-- A data byte keeps its owner. -/
 theorem gm (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {p : BitVec 64} (hm : (x.1.1.mem.get? p).isSome) :
@@ -95,12 +103,14 @@ theorem gm (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {p : BitVec 64} (hm :
 
 theorem mapx (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {p : BitVec 64} (hm : (x.1.1.mem.get? p).isSome) :
     (σ'.mem.get? p).isSome := by
+  by_cases he : c.errno cpu.regs.fsBase.toBitVec p
+  · exact (T.memE p he).mpr hm
   by_cases hc : (privOf c.F c.m0 cpu p ∧ (m1.dmem.get? p).isSome) ∨
       (m1.dmem.get? p = Option.none ∧ (m1'.dmem.get? p).isSome)
   · rcases hc with ⟨hp, h1⟩ | ⟨h1, h2⟩
     · rw [T.mem1 p (.inl ⟨hp, h1⟩)]; exact T.domm p h1
     · rw [T.frx h1 h2] at hm; cases hm
-  · rw [T.mem2 p hc]; exact hm
+  · rw [T.mem2 p hc he]; exact hm
 
 /-- Another thread's bytes: the same owner. -/
 theorem geq (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {k : Nat} (p : BitVec 64) (hk : k ≠ j) :
@@ -213,7 +223,7 @@ theorem join (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {ps' : PS} {a' : Au
         · obtain ⟨hlt, hle⟩ := done_lt T.inv hr
           exact h.mapped p (hc.outMapped p (hc.sub _ _ p hlt hle hp))
         · exact hfrOld r hr p hn hs'
-      refine T.keepx hm fun hpp ↦ ?_
+      refine T.keepx hm (fun hpp ↦ ?_) fun hE ↦ h.apartW p (T.errW p hE) r hr hp
       rcases (T.pr p).mp hpp with ho | hwn
       · rcases hp with hp | ⟨hn, hs'⟩
         · obtain ⟨hlt, hle⟩ := done_lt T.inv hr
@@ -259,7 +269,7 @@ theorem join (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {ps' : PS} {a' : Au
       rw [T.frx h1 h2] at this; cases this
     · exact hne ((List.mem_singleton.mp hr).trans (List.mem_singleton.mp hr').symm)
   · rw [← hj.ro p hp]
-    refine T.keepx (h.mapped p (hc.roMapped p hp)) fun hpp ↦ ?_
+    refine T.keepx (h.mapped p (hc.roMapped p hp)) (fun hpp ↦ ?_) fun hE ↦ (h.wOut p (T.errW p hE)).1 hp
     rcases (T.pr p).mp hpp with ho | hwn
     · exact hc.nro s e p T.se T.en ho hp
     · exact (h.wOut p (T.winW p hwn)).1 hp
@@ -281,7 +291,7 @@ theorem frame (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') :
   obtain ⟨f, h⟩ := T.rel
   intro p hm ho hw' hu
   rw [← h.frame p hm ho hw' hu]
-  refine T.keepx (h.mapped p hm) fun hpp ↦ ?_
+  refine T.keepx (h.mapped p hm) (fun hpp ↦ ?_) fun hE ↦ hu (T.errU p hE)
   rcases (T.pr p).mp hpp with h1 | h1
   · exact ho (T.ctx.sub _ _ p T.se T.en h1)
   · rcases T.winU p h1 with h2 | h2
@@ -325,7 +335,7 @@ theorem outKeep (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {ps' : PS}
   have hnse : ¬ c.F.out s e c.m0 p := fun h' ↦
     hnd' (s, e) (List.mem_append_right _ (List.mem_singleton_self _)) h'
   rw [← h.outKeep p ho (fun r hr ↦ hnd' r (List.mem_append_left _ hr))]
-  refine T.keepx (h.mapped p (T.ctx.outMapped p ho)) fun hpp ↦ ?_
+  refine T.keepx (h.mapped p (T.ctx.outMapped p ho)) (fun hpp ↦ ?_) fun hE ↦ (h.wOut p (T.errW p hE)).2 ho
   rcases (T.pr p).mp hpp with h1 | h1
   · exact hnse h1
   · exact (h.wOut p (T.winW p h1)).2 ho

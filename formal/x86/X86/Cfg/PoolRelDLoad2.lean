@@ -51,7 +51,7 @@ theorem site_dSpin {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) 
       rq s .rcx = BitVec.ofNat 64 ps.running →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (if ps.running = 0 ∨ b ≤ 1 then .checkR else .spinR (b - 1))
         (if ps.running = 0 ∨ b ≤ 1 then 178 else 162), dW c, fun _ ↦ True⟩) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.dSite hr hat
   rw [hph] at hg hst
   obtain ⟨hpc, hB, hax, hbl⟩ := hg
@@ -85,7 +85,7 @@ theorem site_dCheck {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
     (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 179 → DBase c 0 1 s → rq s .rcx = BitVec.ofNat 64 ps.running →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (if ps.running = 0 then .release else .waitR ps.running)
         (if ps.running = 0 then 182 else 176), dW c, fun _ ↦ True⟩) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.dSite hr hat
   rw [hph] at hg hst
   obtain ⟨hpc, hB⟩ := hg
@@ -121,7 +121,7 @@ theorem site_dCtr {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c
         (if c.F.n ≤ ps.counter then .spinR spinLimit else .claim (batch (c.F.n - ps.counter) (4 * c.T)))
         (if c.F.n ≤ ps.counter then 162 else 142), dW c, fun _ ↦ True⟩) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.dSite hr hat
   rw [hph, hq] at hg
   rw [hph] at hst

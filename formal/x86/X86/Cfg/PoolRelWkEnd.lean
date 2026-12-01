@@ -45,6 +45,8 @@ theorem RelP.wEnd {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f :
     (hpr : ∀ p, privOf c.F c.m0 t.cpu p ↔
       c.F.out s e c.m0 p ∨ InRange (stackWin c.F.stack t.cpu) (c.F.stack + 8) p)
     (hwin : ∀ p, InRange (stackWin c.F.stack t.cpu) (c.F.stack + 8) p → wRegion c.toEnv d p)
+    (herr : ∀ fs p, c.errno fs p → InRange (fs - BitVec.ofNat 64 c.img.length) c.img.length p)
+    (hIT : ∀ fs p, c.errno fs p → p ≠ inTaskOf fs) (hfsd : t.cpu.regs.fsBase.toBitVec = d.fs)
     {m1 m1' : MachineData} (hview : TaskView c.F s e c.m0 m1)
     (hpost : c.F.post s e m1 m1') (hdomm : ∀ p, (m1.dmem.get? p).isSome → (m1'.dmem.get? p).isSome)
     (hdom2 : ∀ p, (m1'.dmem.get? p).isSome → (m1.dmem.get? p).isSome ∨ x.1.1.mem.get? p = Option.none)
@@ -53,7 +55,9 @@ theorem RelP.wEnd {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f :
     (hmem1 : ∀ p, (privOf c.F c.m0 t.cpu p ∧ (m1.dmem.get? p).isSome) ∨
       (m1.dmem.get? p = Option.none ∧ (m1'.dmem.get? p).isSome) → σ'.mem.get? p = m1'.dmem.get? p)
     (hmem2 : ∀ p, ¬ ((privOf c.F c.m0 t.cpu p ∧ (m1.dmem.get? p).isSome) ∨
-      (m1.dmem.get? p = Option.none ∧ (m1'.dmem.get? p).isSome)) → σ'.mem.get? p = x.1.1.mem.get? p)
+      (m1.dmem.get? p = Option.none ∧ (m1'.dmem.get? p).isSome)) → ¬ c.errno t.cpu.regs.fsBase.toBitVec p →
+      σ'.mem.get? p = x.1.1.mem.get? p)
+    (hmemE : ∀ p, c.errno t.cpu.regs.fsBase.toBitVec p → ((σ'.mem.get? p).isSome ↔ (x.1.1.mem.get? p).isSome))
     (hdirty : g'.dirty = x.1.2.dirty)
     (hown : ∀ p, g'.own p ≠ x.1.2.own p → m1.dmem.get? p = Option.none ∧ (m1'.dmem.get? p).isSome ∧
       x.1.1.mem.get? p = Option.none ∧ g'.own p = .thread d.tid)
@@ -72,8 +76,13 @@ theorem RelP.wEnd {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f :
   have hse := (hinv.cover hpo).1 (s, e) (List.mem_append_right _ hpend)
   have hen : e ≤ c.F.n := Nat.le_trans hse.2 (Nat.min_le_right _ _)
   have hheld : (s, e) ∈ a.hold d.tid := h.hold.task k d w s e hd hw hph
+  have hR : ∀ p, c.errno t.cpu.regs.fsBase.toBitVec p → wRegion c.toEnv d p := fun p hE ↦ by
+    rw [hfsd] at hE; exact .inr (herr _ p hE)
   have T : TEnd c x ps a d.tid s e t.cpu (InRange (stackWin c.F.stack t.cpu) (c.F.stack + 8)) m1 m1' σ' g' :=
     { ctx := hc, inv := hinv, rel := ⟨f, h⟩, se := hse.1, en := hen, nd := pend_not_done hinv hpo hpend
+      memE := hmemE, errOwn := fun p hE ↦ h.ghost.wk d hdm p (hR p hE)
+      errW := fun p hE ↦ .inr ⟨d, hdm, hR p hE⟩, errU := fun p hE ↦ .inr (.inr (.inr ⟨d, hdm, hR p hE⟩))
+      errIT := fun p hE ↦ by rw [hfsd] at hE ⊢; exact hIT _ p hE
       disj := fun r hr ↦ tiling_apart (hinv.cover hpo) hr hpend, pr := hpr
       winW := fun p hp ↦ .inr ⟨d, hdm, hwin p hp⟩
       winU := fun p hp ↦ .inr (.inr (.inr (.inr ⟨d, hdm, hwin p hp⟩)))

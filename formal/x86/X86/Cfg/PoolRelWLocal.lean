@@ -30,7 +30,7 @@ theorem site_wLocal {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hX : ExtTraps
     (hl : ∀ s, wMap d s → wGoal c d (seenOf a.pub w) w.ph (a.qw k) s →
       lstep c.toEnv ⟨s, wGoal c d (seenOf a.pub w) w'.ph q', wW c.toEnv d, wFr c.toEnv d⟩
         (Eventually (lstep c.toEnv) Run.at)) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst0, hbj, hg⟩ := h.wkSite hd hw hr hat
   have hdm : d ∈ a.ws := List.mem_of_getElem? hd
   obtain ⟨hpc, hlk, hstep⟩ := hl _ (h.wMapL he hc hdm _) hg
@@ -138,7 +138,7 @@ theorem site_wBoot {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hX : ExtTraps 
     (hl : ∀ s, wMap d s → wGoal c d (seenOf a.pub w) .boot (a.qw k) s →
       lstep c.toEnv ⟨s, wGoal c d (seenOf a.pub w) (.spin spinLimit) 16, wW c.toEnv d, wFr c.toEnv d⟩
         (Eventually (lstep c.toEnv) Run.at)) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) :=
+    athreadStepR O c.errno c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) :=
   site_wLocal he hX hok hc hinv h hd hw hU hr hat (w' := ⟨.spin spinLimit, w.cur⟩)
     (by unfold wNext; rw [hph]; exact ⟨rfl, rfl⟩) (by rw [hph]; rfl) rfl (by rw [hph]; rfl) rfl
     (by rw [hph]; rfl) (fun s hm hg ↦ hl s hm (by rw [hph] at hg; exact hg))
@@ -151,7 +151,7 @@ theorem site_dSpawn0 {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ct
     (hl : ∀ s, dMap c s → dGoal c (.spawn 0) a.qd s →
       lstep c.toEnv ⟨s, dGoal c .setStarted 86, dW c, fun _ ↦ True⟩ (Eventually (lstep c.toEnv) Run.at))
     {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   have hnp : ps.d ≠ .publish := by rw [hd]; exact fun e ↦ by cases e
   have hnp' : DPh.setStarted ≠ .publish := fun e ↦ by cases e
   refine site_dLocal hX hok hc hU hinv h hr hat (ps' := { ps with d := .setStarted }) (q' := 86)

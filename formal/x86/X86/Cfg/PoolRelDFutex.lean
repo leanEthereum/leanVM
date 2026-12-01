@@ -43,7 +43,7 @@ theorem site_dWait {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     (hr : f c.i0 = some r) (hat : r.at)
     (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 177 → DBase c 0 1 s →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .checkR 178, dW c, fun _ ↦ True⟩) {m2 : Nat} :
-    athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.F c.m0 U x c.i0
+    athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.errno c.F c.m0 U x c.i0
       fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, -, hbj, hg⟩ := h.dSite hr hat
   rw [hph] at hg
@@ -115,7 +115,7 @@ theorem site_dWake {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     (hr : f c.i0 = some r) (hat : r.at)
     (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 107 → DBase c 0 1 s → dJob c false s →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .observe 108, dW c, fun _ ↦ True⟩) {m2 : Nat} :
-    athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.F c.m0 U x c.i0
+    athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.errno c.F c.m0 U x c.i0
       fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, -, hbj, hg⟩ := h.dSite hr hat
   rw [hph] at hg

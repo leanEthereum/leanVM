@@ -83,7 +83,7 @@ theorem site_dEntry {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
       rq s .r14 = BitVec.ofNat 64 c.F.n → rq s .rdi = BitVec.ofNat 64 c.F.n → rq s .r15 = BitVec.ofNat 64 c.T →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (if c.T ≤ 1 ∨ c.F.n ≤ 1 then .inlineTask else .lockAcq)
         (if c.T ≤ 1 ∨ c.F.n ≤ 1 then (if c.F.n = 0 then 197 else 26) else 31), dW c, fun _ ↦ True⟩) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.dSite hr hat
   rw [hph] at hg hst
   obtain ⟨hpc, hB, h1, h2, h3, h4⟩ := hg
@@ -119,7 +119,7 @@ theorem site_dStarted {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
       rq s .rax = BitVec.ofNat 64 (if ps.started then 1 else 0) →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c ps.d
         (if ps.started then 90 else if ps.d = .spawn 0 then 44 else 52), dW c, fun _ ↦ True⟩) :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧
+    athreadStepR O c.errno c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧
       ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.dSite hr hat
   obtain ⟨hpc, hB, hJ, hkT⟩ : t.pc = Host.addrOf (c.kd + 34) ∧ DBase c 0 1 (locOf x.1.1 x.1.2 c.i0 t) ∧

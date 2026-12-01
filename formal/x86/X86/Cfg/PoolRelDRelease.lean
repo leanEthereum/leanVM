@@ -78,7 +78,7 @@ theorem site_dPanic {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
     (hr : f c.i0 = some r) (hat : r.at)
     (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 183 → DBase c 0 1 s → rq s .rbx = 0#64 →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .release 184, dW c, fun _ ↦ True⟩) :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧
+    athreadStepR O c.errno c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧
       ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.dSite hr hat
   rw [hph, hq] at hg
@@ -194,7 +194,7 @@ theorem site_dUnlock {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c
     (hr : f c.i0 = some r) (hat : r.at)
     (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 185 → DBase c 0 1 s → rq s .rax = 1#64 → rq s .rbx = 0#64 →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .done 0, dW c, fun _ ↦ True⟩) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.dSite hr hat
   rw [hph, hq] at hg
   obtain ⟨hB, hg⟩ := hg

@@ -146,7 +146,7 @@ theorem site_wCtr {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
       Eventually (lstep c.toEnv) Run.at ⟨s, wGoal c d (seenOf a.pub w)
         (if c.F.n ≤ ps.counter then .fin else .claim (batch (c.F.n - ps.counter) (4 * c.T)))
         (if c.F.n ≤ ps.counter then 94 else 76), wW c.toEnv d, wFr c.toEnv d⟩) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.wkSite hd hw hr hat
   rw [hph, hq] at hg
   rw [hph] at hst

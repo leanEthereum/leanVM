@@ -36,7 +36,7 @@ theorem poolCode2R {e : Env} {O2 : Oracle} {F : TaskFamily} {D : Nat} {R0 : Mach
       CtxOk (ctxOf e F D σ t ws T) ∧ PoolSegs (ctxOf e F D σ t ws T))
     (hwo : ∀ (c : Ctx) x ps a f, c.toEnv = e → Inv c.F.n c.T ps → RelP c x ps a f → ps.d = .done →
       ∀ d ∈ a.ws, ∀ p, x.1.2.own p = .thread d.tid → wRegion e d p) :
-    PoolCode2R (poolM e) (poolO e O2) D F (entryG e F R0) := by
+    PoolCode2R (poolM e) (poolO e O2) e.errno D F (entryG e F R0) := by
   intro σ i t g hpre hG
   obtain ⟨ws, wk, pub, qw, hI, hown, -, -⟩ := hG
   obtain rfl := dispatchPre_main he hpre

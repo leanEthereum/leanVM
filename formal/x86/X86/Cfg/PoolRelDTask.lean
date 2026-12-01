@@ -48,7 +48,8 @@ theorem site_dTaskStart {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 →
     (hsite : ∀ st, dGoal c ps.d a.qd st → st.pc = c.F.fn ∧ DBase c 8 1 st ∧ rq st .rdi = c.F.data ∧
       rq st .rsi = BitVec.ofNat 64 s ∧ rq st .rdx = BitVec.ofNat 64 e)
     {r : Run} (hr : f c.i0 = some r) (hat : r.at) :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0
+      fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
   obtain ⟨t, ht, -, hbj, hg⟩ := h.dSite hr hat
   obtain ⟨hpc, hB, hrdi, hrsi, hrdx⟩ := hsite _ hg
   have hnT := hc.nT
@@ -86,6 +87,19 @@ theorem site_dTaskStart {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 →
     | none => have := h.ghost.free p hm; rw [hwinOwn p hp] at this; cases this
   have hview : ∀ p, viewOf c.F c.m0 t.cpu p →
       (restrictTo x.1.1.mem (viewOf c.F c.m0 t.cpu)).get? p = x.1.1.mem.get? p := fun p hp ↦ rget_of hp
+  refine ⟨fun p hp ↦ ?_, ?_⟩
+  · have hfs : t.cpu.regs.fsBase = c.m0.regs.fsBase := hB.fs
+    have hp' : c.errno c.m0.regs.fsBase.toBitVec p := by unfold Thread.fs at hp; rw [hfs] at hp; exact hp
+    have hown := h.ghost.disp p (.inr (.inr hp'))
+    refine ⟨hown, ?_, fun hv ↦ ?_⟩
+    · cases hm : x.1.1.mem.get? p with
+      | some _ => rfl
+      | none => have := h.ghost.free p hm; rw [hown] at this; cases this
+    · have hwo := h.wOut p (.inl (.inr (.inr hp')))
+      rcases hv with hv | hv | hv
+      · exact hwo.1 hv
+      · exact hwo.2 (hc.sub _ _ p hse hen (by rw [← hs, ← he]; exact hv))
+      · exact hc.winErr p hp' ((hwinD p hv).mono (Nat.le_add_right _ _))
   unfold TileStartD
   rw [hs, he]
   refine ⟨hse, hen, ?_, ?_, ?_, ?_⟩
@@ -136,7 +150,8 @@ theorem site_dTaskStart {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 →
 theorem site_dTaskStartD {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop} {x : DState} {ps : PS}
     {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {s e : Nat}
     (hd : ps.d = .task s e) {r : Run} (hr : f c.i0 = some r) (hat : r.at) :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0
+      fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
   have hpo : ps.d.post = true := by rw [hd]; rfl
   have hpend : (s, e) ∈ Pool.pend ps := by
     unfold Pool.pend
@@ -154,7 +169,8 @@ theorem site_dTaskStartD {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 �
 theorem site_dTaskStartI {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop} {x : DState} {ps : PS}
     {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) (hd : ps.d = .inlineTask)
     (hn : 0 < c.F.n) {r : Run} (hr : f c.i0 = some r) (hat : r.at) :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0
+      fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
   have hpo : ps.d.post = false := by rw [hd]; rfl
   have hnil : ps.done = [] := hinv.pre hpo (by rw [hd]; exact fun e ↦ by cases e)
   have h0 : c.F.n ≠ 0 := by omega

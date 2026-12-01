@@ -32,9 +32,9 @@ theorem dexec_imp {O : Oracle} {σ : CState} {g : Ghost} {i : Nat} {P Q : CState
   · exact step1_imp (h3 he hl) fun _ ⟨hw, hp⟩ ↦ ⟨hw, hPQ _ hp⟩
 
 /-- **A thread's step, its postcondition weakened.** -/
-theorem athreadStepR_imp {O : Oracle} {F : TaskFamily} {m0 : MachineData} {U : BitVec 64 → Prop} {x : DState}
-    {i : Nat} {P Q : DState → Prop} (hPQ : ∀ y, P y → Q y) (h : athreadStepR O F m0 U x i P) :
-    athreadStepR O F m0 U x i Q := by
+theorem athreadStepR_imp {O : Oracle} {errno : BitVec 64 → BitVec 64 → Prop} {F : TaskFamily} {m0 : MachineData}
+    {U : BitVec 64 → Prop} {x : DState} {i : Nat} {P Q : DState → Prop} (hPQ : ∀ y, P y → Q y)
+    (h : athreadStepR O errno F m0 U x i P) : athreadStepR O errno F m0 U x i Q := by
   intro t ht hr
   obtain ⟨h1, h2, h3⟩ := h t ht hr
   refine ⟨fun hb ↦ ?_, fun hb hpc ↦ ?_, fun hb hpc ↦ ?_⟩
@@ -42,8 +42,8 @@ theorem athreadStepR_imp {O : Oracle} {F : TaskFamily} {m0 : MachineData} {U : B
     unfold TileEndR at h1 ⊢
     intros
     exact hPQ _ (by apply h1 <;> assumption)
-  · obtain ⟨a1, a2, a3, a4, a5, a6⟩ := h2 hb hpc
-    exact ⟨a1, a2, a3, a4, a5, hPQ _ a6⟩
+  · obtain ⟨he, a1, a2, a3, a4, a5, a6⟩ := h2 hb hpc
+    exact ⟨he, a1, a2, a3, a4, a5, hPQ _ a6⟩
   · obtain ⟨a1, a2⟩ := h3 hb hpc
     exact ⟨a1, dexec_imp (fun _ ⟨b1, b2⟩ ↦ ⟨b1, hPQ _ b2⟩) a2⟩
 

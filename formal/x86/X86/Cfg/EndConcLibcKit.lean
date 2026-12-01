@@ -6,13 +6,14 @@ public import X86.Cfg.ConcLiftRView
 # The concurrent allocator's outcomes are `Alloc.Libc`'s: views, and `malloc`, `calloc`, `posix_memalign`
 
 `EndConcLibc.allocOracle_libc`: an outcome of the multithreaded statement's allocator (`allocOracleA`, guarded by
-`AllocGuard`, as `endOracle` has it) in which the caller returns is an outcome of the host's contract at the function's
-label under `Alloc.Libc`, on single-thread views of the caller (`Views`): outside the allocator model's registry, the
-view before is the machine's memory, the view after the machine's memory on the bytes that were data memory or lie in a
-block the call made live (other bytes the machine maps are not the program's), the registries the views encode are the
-machine's, and new blocks lie apart from the registry. So a run of the single-thread machine under `Alloc.Libc` covers
-every allocator call of the concurrent one, which is what lifting the single-thread program theorems needs. Abort is an
-outcome of both (`Contract.aborts`).
+`AllocGuard`, as `endOracle` has it before its `errno` writes) in which the caller returns is an outcome of the host's
+contract at the function's label under `Alloc.Libc`, on single-thread views of the caller (`Views`): outside the
+allocator model's registry, the view before is the machine's memory, the view after the machine's memory on the bytes
+that were data memory or lie in a block the call made live (other bytes the machine maps are not the program's), the
+registries the views encode are the machine's, and new blocks lie apart from the registry. A view may leave out a set of
+bytes (`Views`'s `X`: the caller's `errno`, libc's state outside the single-thread machine's data memory), so a run of
+the single-thread machine under `Alloc.Libc` covers every allocator call of the concurrent one, its `errno` writes
+included (`EndOracleFacts.allocOracle_libc_end`). Abort is an outcome of both (`Contract.aborts`).
 -/
 
 namespace X86.Conc
@@ -60,15 +61,19 @@ theorem fs_kept {t t' : Thread} (h : t'.fs = t.fs) {d d' : DataMem} :
 
 variable [AllocModel]
 
-/-- **Single-thread views** `d`, `d'` of a call from `σ` to `σ'`: outside the registry, `d` is `σ`'s memory and `d'`
-is `σ'`'s on the bytes that were data memory or are new, nothing elsewhere; the registries they encode are `σ`'s and
-`σ'`'s, the registry's bytes keep their data-memory status, and new blocks lie apart from the registry. -/
-structure Views (σ σ' : CState) (d d' : DataMem) : Prop where
+/-- **Single-thread views** `d`, `d'` of a call from `σ` to `σ'` without the bytes `X` (the caller's `errno`, libc's
+state outside the single-thread machine's data memory): outside the registry and `X`, `d` is `σ`'s memory and `d'` is
+`σ'`'s on the bytes that were data memory or are new, nothing elsewhere; neither view holds a byte of `X`, which lies
+in no new block; the registries they encode are `σ`'s and `σ'`'s, the registry's bytes keep their data-memory status,
+and new blocks lie apart from the registry. -/
+structure Views (X : BitVec 64 → Prop) (σ σ' : CState) (d d' : DataMem) : Prop where
   live : ∀ q, AllocModel.live d q = σ.live q
   live' : ∀ q, AllocModel.live d' q = σ'.live q
-  mem : ∀ p, ¬ InRange base size p → d.get? p = σ.mem[p]?
-  mem' : ∀ p, ¬ InRange base size p → (σ.mem[p]?).isSome ∨ NewIn σ σ' p → d'.get? p = σ'.mem[p]?
+  mem : ∀ p, ¬ InRange base size p → ¬ X p → d.get? p = σ.mem[p]?
+  mem' : ∀ p, ¬ InRange base size p → ¬ X p → (σ.mem[p]?).isSome ∨ NewIn σ σ' p → d'.get? p = σ'.mem[p]?
   memN : ∀ p, ¬ InRange base size p → σ.mem[p]? = none → ¬ NewIn σ σ' p → d'.get? p = none
+  memX : ∀ p, X p → d.get? p = none ∧ d'.get? p = none
+  xnew : ∀ p, X p → ¬ NewIn σ σ' p
   reg : ∀ p, InRange base size p → ((d'.get? p).isSome ↔ (d.get? p).isSome)
   apart : ∀ q n, σ'.live q = some n → σ.live q ≠ some n → Apart q n base size
 
@@ -110,19 +115,21 @@ theorem ret_of_call {stack : Nat} {ext : Int64 → Option AllocFn} {a : Int64} {
 
 section
 variable {stack : Nat} {ext : Int64 → Option AllocFn} {a : Int64} {f : AllocFn} {i : Nat} {σ σ' : CState}
-  {t t' : Thread} {d d' : DataMem}
+  {t t' : Thread} {d d' : DataMem} {X : BitVec 64 → Prop}
 
 /-- A byte that is neither the registry's, nor the stack window's, nor freed or moved, nor new, nor `posix_memalign`'s
 word, reads alike in the views. -/
-theorem Ret.same (h : Ret stack ext a f i σ σ' t t') (hv : Views σ σ' d d') {p : BitVec 64}
+theorem Ret.same (h : Ret stack ext a f i σ σ' t t') (hv : Views X σ σ' d d') {p : BitVec 64}
     (hg : ¬ InRange base size p) (hw : ¬ InRange (rspOf t.cpu - BitVec.ofNat 64 stack) stack p)
     (hfr : ¬ freedFp σ.live f (tdata t σ.mem) p) (hn : ¬ NewIn σ σ' p)
     (hpm : f = .posixMemalign → ¬ InRange (reg t.cpu .rdi) 8 p) : d'.get? p = d.get? p := by
-  rw [hv.mem p hg]
+  by_cases hX : X p
+  · rw [(hv.memX p hX).1, (hv.memX p hX).2]
+  rw [hv.mem p hg hX]
   cases hσ : σ.mem[p]? with
   | none => exact hv.memN p hg hσ hn
   | some v =>
-    rw [hv.mem' p hg (.inl (by rw [hσ]; rfl)), ← hσ]
+    rw [hv.mem' p hg hX (.inl (by rw [hσ]; rfl)), ← hσ]
     by_cases hfp : allocFp stack σ.live f (tdata t σ.mem) p
     · rcases hfp with hp | hp
       · exact h.retKept p (inRange_split hp hw) hfr
@@ -133,30 +140,34 @@ theorem Ret.same (h : Ret stack ext a f i σ σ' t t') (hv : Views σ σ' d d') 
     · exact h.frame p hfp (by rw [hσ]; rfl)
 
 /-- A byte of data memory that is not freed or moved stays so in the view after. -/
-theorem Ret.kept (h : Ret stack ext a f i σ σ' t t') (hv : Views σ σ' d d') {p : BitVec 64}
+theorem Ret.kept (h : Ret stack ext a f i σ σ' t t') (hv : Views X σ σ' d d') {p : BitVec 64}
     (hfr : ¬ freedFp σ.live f (tdata t σ.mem) p) (hp : (d.get? p).isSome) : (d'.get? p).isSome := by
   by_cases hg : InRange base size p
   · exact (hv.reg p hg).mpr hp
-  · rw [hv.mem p hg] at hp
-    rw [hv.mem' p hg (.inl hp)]
+  · have hX : ¬ X p := fun hX ↦ by rw [(hv.memX p hX).1] at hp; cases hp
+    rw [hv.mem p hg hX] at hp
+    rw [hv.mem' p hg hX (.inl hp)]
     cases h2 : σ'.mem[p]? with
     | some _ => rfl
     | none => exact absurd (h.dom p hp h2) hfr
 
 /-- A byte of a new block reads as the machine's in the view after. -/
-theorem Views.new (hv : Views σ σ' d d') {q x : BitVec 64} {n : Nat} (hl : σ'.live q = some n)
+theorem Views.new (hv : Views X σ σ' d d') {q x : BitVec 64} {n : Nat} (hl : σ'.live q = some n)
     (hne : σ.live q ≠ some n) (hnw : NoWrap q n) (hx : InRange q n x) : d'.get? x = σ'.mem[x]? := by
-  exact hv.mem' x (notReg (hv.apart q n hl hne) hnw hx) (.inr ⟨q, n, hl, hne, hx⟩)
+  exact hv.mem' x (notReg (hv.apart q n hl hne) hnw hx) (fun hX ↦ hv.xnew x hX ⟨q, n, hl, hne, hx⟩)
+    (.inr ⟨q, n, hl, hne, hx⟩)
 
 /-- A byte of a fresh block was not data memory in the view before. -/
-theorem Views.fresh (hv : Views σ σ' d d') {q x : BitVec 64} {n : Nat} (hfb : FreshBlock σ σ' q n)
+theorem Views.fresh (hv : Views X σ σ' d d') {q x : BitVec 64} {n : Nat} (hfb : FreshBlock σ σ' q n)
     (hx : InRange q n x) : d.get? x = none := by
   have hne : σ.live q ≠ some n := by rw [hfb.2.2.2.1]; simp
-  rw [hv.mem x (notReg (hv.apart q n hfb.2.2.2.2 hne) hfb.1 hx)]
+  by_cases hX : X x
+  · exact (hv.memX x hX).1
+  rw [hv.mem x (notReg (hv.apart q n hfb.2.2.2.2 hne) hfb.1 hx) hX]
   exact (hfb.2.1 x hx).1
 
 /-- A fresh block in the views: `Alloc.Fresh` and `Alloc.Adds`. -/
-theorem Views.freshAdds (hv : Views σ σ' d d') {q : BitVec 64} {n : Nat} (hfb : FreshBlock σ σ' q n)
+theorem Views.freshAdds (hv : Views X σ σ' d d') {q : BitVec 64} {n : Nat} (hfb : FreshBlock σ σ' q n)
     (hkeep : ∀ r, r ≠ q → σ'.live r = σ.live r) : Fresh d d' q n ∧ Adds d d' q n := by
   have hne : σ.live q ≠ some n := by rw [hfb.2.2.2.1]; simp
   refine ⟨⟨hfb.1, fun j hj ↦ hv.fresh hfb (inRange_of_lt hj), fun j hj ↦ ?_, hv.apart q n hfb.2.2.2.2 hne⟩,
@@ -165,7 +176,7 @@ theorem Views.freshAdds (hv : Views σ σ' d d') {q : BitVec 64} {n : Nat} (hfb 
   rw [hv.new hfb.2.2.2.2 hne hfb.1 (inRange_of_lt hj)]
   exact (hfb.2.1 _ (inRange_of_lt hj)).2
 
-theorem saved_of (h : Ret stack ext a f i σ σ' t t') (hv : Views σ σ' d d')
+theorem saved_of (h : Ret stack ext a f i σ σ' t t') (hv : Views X σ σ' d d')
     (hnf : ∀ p, ¬ freedFp σ.live f (tdata t σ.mem) p) : Saved { t.cpu with dmem := d } { t'.cpu with dmem := d' } :=
   ⟨h.ret.2.2.2.1, fun p hp ↦ h.kept hv (hnf p) hp, h.ret.2.2.2.2⟩
 
@@ -175,11 +186,11 @@ end
 
 section
 variable {ext : Int64 → Option AllocFn} {a : Int64} {f : AllocFn} {i : Nat} {σ σ' : CState} {t t' : Thread}
-  {d d' : DataMem}
+  {d d' : DataMem} {X : BitVec 64 → Prop}
 
 /-- **The call's frame in the views** (`Alloc.AFrame`) around `R`, which holds the freed or moved block, the new
 blocks and `posix_memalign`'s word. -/
-theorem Ret.aframe (h : Ret AllocModel.stack ext a f i σ σ' t t') (hv : Views σ σ' d d') {R : BitVec 64 → Prop}
+theorem Ret.aframe (h : Ret AllocModel.stack ext a f i σ σ' t t') (hv : Views X σ σ' d d') {R : BitVec 64 → Prop}
     (hfr : ∀ p, ¬ R p → ¬ freedFp σ.live f (tdata t σ.mem) p) (hn : ∀ p, NewIn σ σ' p → R p)
     (hpm : f = .posixMemalign → ∀ p, InRange (reg t.cpu .rdi) 8 p → R p) :
     AFrame { t.cpu with dmem := d } { t'.cpu with dmem := d' } R := fun p hp ↦
@@ -195,7 +206,7 @@ theorem newIn_one {q : BitVec 64} {n : Nat} (hl : σ'.live q = some n) (hkeep : 
   obtain ⟨n', hl', hx⟩ := newIn_of (fun r hr ↦ .inl (hkeep r hr)) hp
   rw [hl] at hl'; cases hl'; exact hx
 
-theorem malloc_post (h : Ret AllocModel.stack ext a .malloc i σ σ' t t') (hv : Views σ σ' d d') :
+theorem malloc_post (h : Ret AllocModel.stack ext a .malloc i σ σ' t t') (hv : Views X σ σ' d d') :
     MallocPost { t.cpu with dmem := d } { t'.cpu with dmem := d' } := by
   have hok : reg t'.cpu .rax ≠ 0 := h.ok
   rcases h.eff with ⟨h0, -⟩ | ⟨hfb, hal, hkeep⟩
@@ -204,7 +215,7 @@ theorem malloc_post (h : Ret AllocModel.stack ext a .malloc i σ σ' t t') (hv :
   exact ⟨fun h0 ↦ absurd h0 hok, fun _ ↦ ⟨hF, hal, hA, h.aframe hv (fun _ _ h ↦ h)
     (fun p hp ↦ newIn_one hfb.2.2.2.2 hkeep hp) nofun⟩, saved_of h hv fun _ h ↦ h⟩
 
-theorem calloc_post (h : Ret AllocModel.stack ext a .calloc i σ σ' t t') (hv : Views σ σ' d d') :
+theorem calloc_post (h : Ret AllocModel.stack ext a .calloc i σ σ' t t') (hv : Views X σ σ' d d') :
     CallocPost { t.cpu with dmem := d } { t'.cpu with dmem := d' } := by
   have hok : reg t'.cpu .rax ≠ 0 := h.ok
   rcases h.eff with ⟨h0, -⟩ | ⟨hlt, hfb, hz, hal, hkeep⟩
@@ -218,7 +229,7 @@ theorem calloc_post (h : Ret AllocModel.stack ext a .calloc i σ σ' t t') (hv :
   rw [hv.new hfb.2.2.2.2 hne hfb.1 (inRange_of_lt hj)]
   exact hz _ (inRange_of_lt hj)
 
-theorem posixMemalign_post (h : Ret AllocModel.stack ext a .posixMemalign i σ σ' t t') (hv : Views σ σ' d d')
+theorem posixMemalign_post (h : Ret AllocModel.stack ext a .posixMemalign i σ σ' t t') (hv : Views X σ σ' d d')
     (hpre : PosixMemalignPre { t.cpu with dmem := d }) :
     PmSuccess { t.cpu with dmem := d } { t'.cpu with dmem := d' } := by
   rcases h.eff with ⟨h0, -⟩ | ⟨b, h0, hfb, hal, hkeep, hw⟩
@@ -229,8 +240,9 @@ theorem posixMemalign_post (h : Ret AllocModel.stack ext a .posixMemalign i σ �
       not_inRange_of_apart hpre.pG hpre.pNw base_nw hj
     have hm := hpre.pMap j hj
     change (d.get? _).isSome = true at hm
-    rw [hv.mem _ hg] at hm
-    exact hv.mem' _ hg (.inl hm)
+    have hX : ¬ X (reg t.cpu .rdi + BitVec.ofNat 64 j) := fun hX ↦ by rw [(hv.memX _ hX).1] at hm; cases hm
+    rw [hv.mem _ hg hX] at hm
+    exact hv.mem' _ hg hX (.inl hm)
   have hword : word d' (reg t.cpu .rdi) = b := word_of_bytesAt fun j hj ↦ by
     rw [hrdi j (by rw [Int.toBytes_length] at hj; exact hj)]; exact hw j hj
   have hb0 : b ≠ 0 := by

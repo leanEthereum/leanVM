@@ -66,7 +66,7 @@ theorem site_dLockAcq {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 32 → DBase c 0 1 s → dJob c false s → s.data.status.zf = true →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (if ps.started then .publish else .spawn (c.T - 1)) 34, dW c,
         fun _ ↦ True⟩) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.dSite hr hat
   rw [hph] at hg hst
   obtain ⟨hpc, hB, hJ, hrcx, hrax⟩ := hg

@@ -38,11 +38,14 @@ theorem out_pend_apart {c : Ctx} (hc : CtxOk c) {ps : PS} (hinv : Inv c.F.n c.T 
   · exact hc.disj s e r.1 r.2 p h2.1 h h1.1 (Nat.le_trans h1.2 (Nat.min_le_right _ _)) ho hor
 
 /-- **A worker starts its task.** -/
-theorem site_wTaskStart {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop} {x : DState} {ps : PS}
+theorem site_wTaskStart {O : Oracle} {c : Ctx} (hc : CtxOk c)
+    (herr : ∀ fs p, c.errno fs p → InRange (fs - BitVec.ofNat 64 c.img.length) c.img.length p)
+    {U : BitVec 64 → Prop} {x : DState} {ps : PS}
     {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {k : Nat} {d : WkD} {w : Wk}
     {s e : Nat} (hd : a.ws[k]? = some d) (hw : ps.ws[k]? = some w) (hph : w.ph = .task s e) {r : Run}
     (hr : f d.tid = some r) (hat : r.at) :
-    athreadStepR O c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
+    athreadStepR O c.errno c.F c.m0 U x d.tid
+      fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
   obtain ⟨t, ht, -, hbj, hg⟩ := h.wkSite hd hw hr hat
   rw [hph] at hg
   obtain ⟨hpc, -, hB, -, hrdi, hrsi, hrdx⟩ := hg
@@ -55,7 +58,7 @@ theorem site_wTaskStart {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 →
   have hse := (hinv.cover hpo).1 (s, e) (List.mem_append_right _ hpend)
   have hen : e ≤ c.F.n := Nat.le_trans hse.2 (Nat.min_le_right _ _)
   have hnT := hc.nT
-  obtain ⟨hal, hstk, hsp8, -⟩ := h.wStk d hdm
+  obtain ⟨hal, hstk, hsp8, hap⟩ := h.wStk d hdm
   have hS := hc.stk
   intro t1 ht1 _
   rw [ht] at ht1
@@ -85,6 +88,22 @@ theorem site_wTaskStart {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 →
     | none => have := h.ghost.free p hm; rw [hwinOwn p hp] at this; cases this
   have hview : ∀ p, viewOf c.F c.m0 t.cpu p →
       (restrictTo x.1.1.mem (viewOf c.F c.m0 t.cpu)).get? p = x.1.1.mem.get? p := fun p hp ↦ rget_of hp
+  refine ⟨fun p hp ↦ ?_, ?_⟩
+  · have hfs : t.fs = d.fs := hB.fs
+    rw [hfs] at hp
+    have hT := herr _ p hp
+    have hR : wRegion c.toEnv d p := .inr hT
+    have hown := h.ghost.wk d hdm p hR
+    refine ⟨hown, ?_, fun hv ↦ ?_⟩
+    · cases hm : x.1.1.mem.get? p with
+      | some _ => rfl
+      | none => have := h.ghost.free p hm; rw [hown] at this; cases this
+    · have hwo := h.wOut p (.inr ⟨d, hdm, hR⟩)
+      rcases hv with hv | hv | hv
+      · exact hwo.1 hv
+      · exact hwo.2 (hc.sub _ _ p hse.1 hen (by rw [← hs, ← he]; exact hv))
+      · exact hap p (win_in (o := 80) (S := c.F.stack) (stk := c.stk) (by omega) (by omega) hstk
+          (by rw [← hrsp]; exact hv)) hT
   unfold TileStartD
   rw [hs, he]
   refine ⟨by omega, hen, ?_, ?_, ?_, ?_⟩

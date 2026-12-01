@@ -51,14 +51,15 @@ variable [Host]
 
 /-- **An external site**: the call local, with an outcome, each outcome writing only the caller's bytes and giving
 the frame and `P` with the caller made clean. -/
-theorem athread_ext {O1 O2 : Oracle} {F : TaskFamily} {m0 : MachineData} {U : BitVec 64 → Prop} {x : DState}
+theorem athread_ext {O1 O2 : Oracle} {errno : BitVec 64 → BitVec 64 → Prop} {F : TaskFamily} {m0 : MachineData}
+    {U : BitVec 64 → Prop} {x : DState}
     {j : Nat} {P : DState → Prop} {t : Thread} (ht : x.1.1.threads j = some t) (hbj : x.2 j = false)
     (hfn : t.pc ≠ F.fn) (hx : O1.isExt t.pc) (hloc : LocalCallR O1 t.pc x.1.1 x.1.2 j)
     (hex : ∃ σ', O1.call t.pc j x.1.1 σ')
     (hw : ∀ σ', O1.call t.pc j x.1.1 σ' → (∀ p, σ'.mem[p]? ≠ x.1.1.mem[p]? → x.1.2.own p = .thread j) ∧
       PoolStepA F m0 U x.1 (σ', moveG x.1.2 j (fun _ ↦ False) .shared) ∧
       P ((σ', moveG x.1.2 j (fun _ ↦ False) .shared), x.2)) :
-    athreadStepR (O1.join O2) F m0 U x j P := by
+    athreadStepR (O1.join O2) errno F m0 U x j P := by
   have e : ∀ σa σb, (O1.join O2).call t.pc j σa σb ↔ O1.call t.pc j σa σb := fun _ _ ↦
     ⟨fun hc ↦ hc.1 hx, fun hc ↦ ⟨fun _ ↦ hc, fun hn ↦ absurd hx hn⟩⟩
   intro t1 ht1 _

@@ -190,7 +190,7 @@ theorem site_dPublish {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     (hU : ∀ p, poolB p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run}
     (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) (hph : ps.d = .publish) (hqa : a.qd = 97) {r : Run}
     (hr : f c.i0 = some r) (hat : r.at) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.dSite hr hat
   have hst' : t.status = dStatus ps.d := hst
   rw [hph, hqa] at hg

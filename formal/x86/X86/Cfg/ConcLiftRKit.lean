@@ -47,6 +47,10 @@ omit [Host] in
 def freshR (q : PendRun) (p : BitVec 64) : Prop := q.1.dmem.get? p = none ∧ (q.2.1.data.dmem.get? p).isSome
 
 omit [Host] in
+/-- The FS base a task in progress entered with. -/
+def runFs (q : PendRun) : BitVec 64 := q.1.regs.fsBase.toBitVec
+
+omit [Host] in
 /-- The bytes a task in progress holds. -/
 def heldR (F : TaskFamily) (m0 : MachineData) (q : PendRun) (p : BitVec 64) : Prop :=
   privR F m0 q p ∨ freshR q p
@@ -87,14 +91,15 @@ theorem PendA.status_eq {stack : Nat} {ext : Int64 → Option AllocFn} {F : Task
   rw [← hp.same]; exact hp.run
 
 /-- **The simulation relation, tasks allocating**: the two-phase state `x`, the real state `σr` with ghost `gr`. -/
-structure RelR (stack : Nat) (ext : Int64 → Option AllocFn) (F : TaskFamily) (m0 : MachineData)
-    (R0 : MachineData → Reg) (x : DState) (σr : CState) (gr : Ghost) (pf : Nat → Option PendRun) (N : Nat) :
-    Prop where
+structure RelR (stack : Nat) (ext : Int64 → Option AllocFn) (errno : BitVec 64 → BitVec 64 → Prop) (F : TaskFamily)
+    (m0 : MachineData) (R0 : MachineData → Reg) (x : DState) (σr : CState) (gr : Ghost) (pf : Nat → Option PendRun)
+    (N : Nat) : Prop where
   bound : ∀ k, N ≤ k → pf k = none
   busy : ∀ j, x.2 j = (pf j).isSome
   thr : ∀ j, pf j = none → normT (σr.threads j) = normT (x.1.1.threads j)
   pend : ∀ j q, pf j = some q → ∃ ta tr, PendA stack ext F m0 R0 x.1.1 σr gr j q ta tr
-  out : ∀ p, (∀ j q, pf j = some q → ¬ heldR F m0 q p) → σr.mem.get? p = x.1.1.mem.get? p
+  out : ∀ p, (∀ j q, pf j = some q → ¬ heldR F m0 q p) → (∀ j q, pf j = some q → ¬ errno (runFs q) p) →
+    σr.mem.get? p = x.1.1.mem.get? p
   live : ∀ r, σr.live r = x.1.1.live r ∨ ∃ j q, pf j = some q ∧ q.2.2 r ≠ regStart F m0 R0 q.1 r
   own : ∀ p, gr.own p = x.1.2.own p ∨ (x.1.1.mem.get? p = none ∧ (∀ k, x.1.2.own p ≠ .thread k) ∧
     (gr.own p = .free ∨ ∃ j q, pf j = some q ∧ gr.own p = .thread j))
@@ -111,6 +116,9 @@ structure RelR (stack : Nat) (ext : Int64 → Option AllocFn) (F : TaskFamily) (
   vmem : ∀ j q, pf j = some q → ∀ p, privR F m0 q p → x.1.1.mem.get? p = q.1.dmem.get? p
   /-- Each task in progress keeps its FS base. -/
   vfs : ∀ j q, pf j = some q → q.2.1.data.regs.fsBase = q.1.regs.fsBase
+  /-- A task in progress's `errno` bytes: its thread's on both sides, data memory, outside its run. -/
+  errB : ∀ j q, pf j = some q → ∀ p, errno (runFs q) p → gr.own p = .thread j ∧ (σr.mem.get? p).isSome ∧
+    (x.1.1.mem.get? p).isSome ∧ q.1.dmem.get? p = none ∧ q.2.1.data.dmem.get? p = none
 
 /-! ## Facts -/
 
@@ -136,22 +144,40 @@ theorem busy_ne {pf : Nat → Option PendRun} {k : Nat} (hk : pf k = none) {j : 
   fun h ↦ by subst h; rw [hk] at hq; cases hq
 
 section
-variable {stack : Nat} {ext : Int64 → Option AllocFn} {F : TaskFamily} {m0 : MachineData} {R0 : MachineData → Reg}
+variable {stack : Nat} {ext : Int64 → Option AllocFn}
+  {errno : BitVec 64 → BitVec 64 → Prop} {F : TaskFamily} {m0 : MachineData} {R0 : MachineData → Reg}
   {x : DState} {σr : CState} {gr : Ghost} {pf : Nat → Option PendRun} {N : Nat}
 
-theorem RelR.held_own (hrel : RelR stack ext F m0 R0 x σr gr pf N) {j : Nat} {q : PendRun} (hq : pf j = some q)
+theorem RelR.held_own (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {j : Nat} {q : PendRun} (hq : pf j = some q)
     {p : BitVec 64} (hp : heldR F m0 q p) : gr.own p = .thread j := by
   obtain ⟨_, _, h⟩ := hrel.pend j q hq
   rcases hp with hp | hp
   · exact (h.priv p hp).2.2
   · exact (h.fresh p hp).2.2
 
-theorem RelR.held_disj (hrel : RelR stack ext F m0 R0 x σr gr pf N) {j j' : Nat} {q q' : PendRun} (hne : j ≠ j')
+theorem RelR.held_disj (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {j j' : Nat} {q q' : PendRun} (hne : j ≠ j')
     (hq : pf j = some q) (hq' : pf j' = some q') (p : BitVec 64) (hp : heldR F m0 q p) : ¬ heldR F m0 q' p :=
   fun h' ↦ hne (Owner.thread.inj ((hrel.held_own hq hp).symm.trans (hrel.held_own hq' h')))
 
+/-- A task in progress's `errno` byte is its thread's. -/
+theorem RelR.err_own (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {j : Nat} {q : PendRun} (hq : pf j = some q)
+    {p : BitVec 64} (hp : errno (runFs q) p) : gr.own p = .thread j :=
+  (hrel.errB j q hq p hp).1
+
+/-- A task in progress's `errno` byte is held by no task in progress. -/
+theorem RelR.err_not_held (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {j j' : Nat} {q q' : PendRun}
+    (hq : pf j = some q) (hq' : pf j' = some q') {p : BitVec 64} (he : errno (runFs q) p) : ¬ heldR F m0 q' p := by
+  intro h
+  by_cases hjj : j = j'
+  · subst hjj; rw [hq] at hq'; cases hq'
+    obtain ⟨-, -, -, h1, h2⟩ := hrel.errB j q hq p he
+    rcases h with h | h
+    · have := h.2; rw [h1] at this; cases this
+    · have := h.2; rw [h2] at this; cases this
+  · exact hjj (Owner.thread.inj ((hrel.err_own hq he).symm.trans (hrel.held_own hq' h)))
+
 /-- A byte the two-phase machine has is one the real machine has. -/
-theorem RelR.mapped (hrel : RelR stack ext F m0 R0 x σr gr pf N) {p : BitVec 64}
+theorem RelR.mapped (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {p : BitVec 64}
     (h : (x.1.1.mem.get? p).isSome) : (σr.mem.get? p).isSome := by
   by_cases ho : ∃ j q, pf j = some q ∧ heldR F m0 q p
   · obtain ⟨j, q, hq, hp⟩ := ho
@@ -159,17 +185,20 @@ theorem RelR.mapped (hrel : RelR stack ext F m0 R0 x σr gr pf N) {p : BitVec 64
     rcases hp with hp | hp
     · rw [(hpa.priv p hp).1]; exact hpa.dom p hp.2
     · rw [(hpa.fresh p hp).2.1] at h; cases h
-  · rw [hrel.out p fun j q hq hp ↦ ho ⟨j, q, hq, hp⟩]; exact h
+  by_cases he : ∃ j q, pf j = some q ∧ errno (runFs q) p
+  · obtain ⟨j, q, hq, hp⟩ := he
+    exact (hrel.errB j q hq p hp).2.1
+  rw [hrel.out p (fun j q hq hp ↦ ho ⟨j, q, hq, hp⟩) fun j q hq hp ↦ he ⟨j, q, hq, hp⟩]; exact h
 
 /-- The real ghost is the two-phase one at bytes the two-phase machine has. -/
-theorem RelR.own_eq (hrel : RelR stack ext F m0 R0 x σr gr pf N) {p : BitVec 64}
+theorem RelR.own_eq (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {p : BitVec 64}
     (h : (x.1.1.mem.get? p).isSome) : gr.own p = x.1.2.own p := by
   rcases hrel.own p with e | ⟨hn, -⟩
   · exact e
   · rw [hn] at h; cases h
 
 /-- A byte the real ghost gives a thread with no task in progress is that thread's in the two-phase ghost. -/
-theorem RelR.own_pool (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none) {p : BitVec 64} :
+theorem RelR.own_pool (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none) {p : BitVec 64} :
     gr.own p = .thread k ↔ x.1.2.own p = .thread k := by
   rcases hrel.own p with e | ⟨_, hnt, hf⟩
   · rw [e]
@@ -179,7 +208,7 @@ theorem RelR.own_pool (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (h
     · rw [hj] at h; cases h; rw [hk] at hq; cases hq
 
 /-- A byte the two-phase machine does not have is no pool thread's in its ghost. -/
-theorem RelR.unmapped_pool (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none)
+theorem RelR.unmapped_pool (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none)
     {p : BitVec 64} (hn : x.1.1.mem.get? p = none) : x.1.2.own p ≠ .thread k := by
   intro h
   rcases hrel.own p with e | ⟨_, hnt, _⟩
@@ -190,16 +219,19 @@ theorem RelR.unmapped_pool (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Na
       · obtain ⟨j, q, hq, hp⟩ := ho
         rw [← e, hrel.held_own hq hp] at h
         exact busy_ne hk hq (Owner.thread.inj h)
-      · rw [hrel.out p fun j q hq hp ↦ ho ⟨j, q, hq, hp⟩, hn] at hs; cases hs
+      by_cases he : ∃ j q, pf j = some q ∧ errno (runFs q) p
+      · obtain ⟨j, q, hq, hp⟩ := he
+        have := (hrel.errB j q hq p hp).2.2.1; rw [hn] at this; cases this
+      rw [hrel.out p (fun j q hq hp ↦ ho ⟨j, q, hq, hp⟩) fun j q hq hp ↦ he ⟨j, q, hq, hp⟩, hn] at hs; cases hs
   · exact hnt k h
 
 /-- A byte a task in progress holds is not in another thread's real view. -/
-theorem RelR.not_acc (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none) {j : Nat}
+theorem RelR.not_acc (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none) {j : Nat}
     {q : PendRun} (hq : pf j = some q) {p : BitVec 64} (hp : heldR F m0 q p) (t : Thread) : ¬ accOf gr k t p :=
   not_acc_of_own (busy_ne hk hq) t (hrel.held_own hq hp)
 
 /-- **A pool thread's view is the same on both machines** (each under its ghost). -/
-theorem RelR.restrict_acc (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none) (t : Thread) :
+theorem RelR.restrict_acc (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none) (t : Thread) :
     restrictTo σr.mem (accOf gr k t) = restrictTo x.1.1.mem (accOf x.1.2 k t) := by
   refine mem_ext fun p ↦ ?_
   rcases hrel.own p with e | ⟨hn, hnt, hf⟩
@@ -207,7 +239,8 @@ theorem RelR.restrict_acc (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat
       unfold accOf; rw [e, hrel.dirty]
     by_cases ha : accOf x.1.2 k t p
     · rw [rget_of (hacc.mpr ha), rget_of ha]
-      exact hrel.out p fun j q hq hp ↦ hrel.not_acc hk hq hp t (hacc.mpr ha)
+      exact hrel.out p (fun j q hq hp ↦ hrel.not_acc hk hq hp t (hacc.mpr ha))
+        fun j q hq hp ↦ not_acc_of_own (busy_ne hk hq) t (hrel.err_own hq hp) (hacc.mpr ha)
     · rw [rget_not (fun h ↦ ha (hacc.mp h)), rget_not ha]
   · have hna : ¬ accOf gr k t p := by
       unfold accOf
@@ -220,7 +253,7 @@ theorem RelR.restrict_acc (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat
     · rw [rget_not ha]
 
 /-- **The real state differs from the two-phase one only where a pool thread does not look.** -/
-theorem RelR.unseen (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none) :
+theorem RelR.unseen (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none) :
     UnseenR x.1.2 k x.1.1 σr := by
   refine ⟨fun r ↦ ?_, hrel.thr k hk, fun j _ ↦ ?_, fun p ↦ ?_⟩
   · rcases hrel.live r with e | ⟨j, q, hq, hne⟩
@@ -244,10 +277,14 @@ theorem RelR.unseen (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk 
         rcases hrel.own p with e | ⟨_, hnt, _⟩
         · rw [← e, (hpa.fresh p hp).2.2] at h; exact busy_ne hk hq (Owner.thread.inj h)
         · exact hnt k h
-    · exact .inl (hrel.out p fun j q hq hp ↦ ho ⟨j, q, hq, hp⟩)
+    by_cases he : ∃ j q, pf j = some q ∧ errno (runFs q) p
+    · obtain ⟨j, q, hq, hp⟩ := he
+      obtain ⟨ho', -, hx, -⟩ := hrel.errB j q hq p hp
+      exact .inr (.inl ⟨j, busy_ne hk hq, by rw [← hrel.own_eq hx]; exact ho'⟩)
+    exact .inl (hrel.out p (fun j q hq hp ↦ ho ⟨j, q, hq, hp⟩) fun j q hq hp ↦ he ⟨j, q, hq, hp⟩)
 
 /-- A task in progress' run is the real memory on its domain, and in its thread's real view. -/
-theorem RelR.view (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat}
+theorem RelR.view (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat}
     {q : PendRun} {ta tr : Thread} (hp : PendA stack ext F m0 R0 x.1.1 σr gr k q ta tr) :
     ∀ p, (q.2.1.data.dmem.get? p).isSome → σr.mem.get? p = q.2.1.data.dmem.get? p ∧ accOf gr k tr p := by
   intro p hs
@@ -264,11 +301,13 @@ theorem RelR.view (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext
       have hm0 : (m0.dmem.get? p).isSome := by rw [← hv]; exact hm'
       have hx : (x.1.1.mem.get? p).isSome := by rw [hrel.ro p hro hm0]; exact hm0
       refine ⟨?_, .inr (.inl (by rw [hrel.own_eq hx]; exact hrel.roOwn p hro hm0))⟩
-      rw [hp.keep p hpr hm', hv, hrel.out p fun j q' hq' hpd ↦ ?_, hrel.ro p hro hm0]
-      obtain ⟨_, _, hp'⟩ := hrel.pend j q' hq'
-      rcases hpd with hpd | hpd
-      · exact privOf_not_ro hTD hd hp'.view hp'.lt hp'.le hpd.1 hro
-      · rw [(hp'.fresh p hpd).2.1] at hx; cases hx
+      rw [hp.keep p hpr hm', hv, hrel.out p (fun j q' hq' hpd ↦ ?_) (fun j q' hq' he ↦ ?_), hrel.ro p hro hm0]
+      · obtain ⟨_, _, hp'⟩ := hrel.pend j q' hq'
+        rcases hpd with hpd | hpd
+        · exact privOf_not_ro hTD hd hp'.view hp'.lt hp'.le hpd.1 hro
+        · rw [(hp'.fresh p hpd).2.1] at hx; cases hx
+      · have h1 := hrel.err_own hq' he
+        rw [hrel.own_eq hx, hrel.roOwn p hro hm0] at h1; cases h1
 
 end
 

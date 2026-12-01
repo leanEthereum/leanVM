@@ -18,11 +18,15 @@ holds, of nonzero size, made by the task (bytes not data memory at its entry), a
 the dispatch entry's registry `R0 m0` at the inputs and outputs it holds (`regIn`), as the single-thread contracts
 (`DispatchAlloc.TaskInA.reg`) assume.
 
-The machine's allocator is `allocOracleA`: `allocOracleD` (`allocOracle` whose calls unmap only the block they free or
-move and keep the caller's `%fs`: glibc's calls keep the caller's stack and every other block, so a task's private
-bytes stay data memory to its end), an allocation returning only on success or ending the process in Abort; its
-outcomes are `Alloc.Libc`'s on a view (`EndConcLibc.allocOracle_libc`). The lift's goal accepts Abort
-(`ConcDispatchR`).
+The machine's allocator is `endOracle`'s (`AllocInA`): `allocOracleA` (`allocOracleD`, `allocOracle` whose calls unmap
+only the block they free or move and keep the caller's `%fs`: glibc's calls keep the caller's stack and every other
+block, so a task's private bytes stay data memory to its end; an allocation returning only on success or ending the
+process in Abort), its outcomes those `AllocGuard` allows, then the caller's `errno` bytes written (`Oracle.errnoW`). An
+outcome, its `errno` writes included, is `Alloc.Libc`'s on a view without the caller's `errno`
+(`EndOracleFacts.allocOracle_libc_end`). The lift's goal accepts Abort (`ConcDispatchR`). A task's run does not see its
+thread's `errno`: the bytes lie outside its view (`ErrnoStart`, which the pool proves at a task's start), the real
+machine's may differ from the two-phase machine's while the task runs, and the two-phase machine takes them at the
+task's end (`TileEndR`, whose result may hold any values there).
 
 On the pool's side (`PoolCode2R`): a pool step (`PoolStepA`) writes neither inputs nor outputs, keeps the registry and
 gives a thread no byte that is not data memory after it; a pool call is local on every state a task's allocations
@@ -47,9 +51,12 @@ open Std X86.End
 /-- A registry: the live blocks and their sizes. -/
 abbrev Reg := BitVec 64 → Option Nat
 
-/-- The machine's oracle is `allocOracleA` at the allocator's entries. -/
-def AllocInA (O : Oracle) (stack : Nat) (ext : Int64 → Option AllocFn) : Prop :=
-  ∀ a, (ext a).isSome → O.isExt a ∧ ∀ i σ σ', O.call a i σ σ' ↔ (allocOracleA stack ext).call a i σ σ'
+/-- **The machine's allocator is `endOracle`'s**: at the allocator's entries, `allocOracleA`'s outcomes that
+`AllocGuard` allows, then the caller's `errno` bytes written. -/
+def AllocInA (O : Oracle) (stack : Nat) (ext : Int64 → Option AllocFn) (errno : BitVec 64 → BitVec 64 → Prop) :
+    Prop :=
+  ∀ a, (ext a).isSome → O.isExt a ∧
+    ∀ i σ σ', O.call a i σ σ' ↔ (((allocOracleA stack ext).guard AllocGuard).errnoW errno).call a i σ σ'
 
 /-- A task's run: its state on its view and its registry. -/
 abbrev RState := MachineState × Reg
@@ -154,7 +161,8 @@ two-phase memory on its private bytes of data memory, the result's FS base the e
 bytes that were not data memory at the task's entry, which are not data memory of the machine; they become data
 memory with the result's values, and the ghost gives them to the thread. The registry changes only at addresses that
 are not data memory, the ghost only at the result's new bytes, to the thread. -/
-def TileEndR (F : TaskFamily) (m0 : MachineData) (x : DState) (i : Nat) (t : Thread) (P : DState → Prop) : Prop :=
+def TileEndR (errno : BitVec 64 → BitVec 64 → Prop) (F : TaskFamily) (m0 : MachineData) (x : DState) (i : Nat)
+    (t : Thread) (P : DState → Prop) : Prop :=
   ∀ m1 m1' c', { t.cpu with dmem := m1.dmem } = m1 → TaskView F (sOf t.cpu) (eOf t.cpu) m0 m1 →
     (∀ p, privOf F m0 t.cpu p → (m1.dmem.get? p).isSome → m1.dmem.get? p = x.1.1.mem.get? p) →
     F.post (sOf t.cpu) (eOf t.cpu) m1 m1' → rspOf m1' = rspOf m1 + 8#64 →
@@ -167,33 +175,40 @@ def TileEndR (F : TaskFamily) (m0 : MachineData) (x : DState) (i : Nat) (t : Thr
       (∀ p, (privOf F m0 t.cpu p ∧ (m1.dmem.get? p).isSome) ∨ (m1.dmem.get? p = none ∧ (m1'.dmem.get? p).isSome) →
         σ'.mem.get? p = m1'.dmem.get? p) →
       (∀ p, ¬ ((privOf F m0 t.cpu p ∧ (m1.dmem.get? p).isSome) ∨
-        (m1.dmem.get? p = none ∧ (m1'.dmem.get? p).isSome)) → σ'.mem.get? p = x.1.1.mem.get? p) →
+        (m1.dmem.get? p = none ∧ (m1'.dmem.get? p).isSome)) → ¬ errno t.fs p → σ'.mem.get? p = x.1.1.mem.get? p) →
+      (∀ p, errno t.fs p → ((σ'.mem.get? p).isSome ↔ (x.1.1.mem.get? p).isSome)) →
       g'.dirty = x.1.2.dirty → (∀ p, g'.own p ≠ x.1.2.own p → m1.dmem.get? p = none ∧ (m1'.dmem.get? p).isSome ∧
         x.1.1.mem.get? p = none ∧ g'.own p = .thread i) →
       P ((σ', g'), setB x.2 i false)
 
-/-- **A step of thread `i` on the two-phase machine, tasks allocating with their registry**. -/
-def athreadStepR (O : Oracle) (F : TaskFamily) (m0 : MachineData) (U : BitVec 64 → Prop) (x : DState) (i : Nat)
-    (P : DState → Prop) : Prop :=
+/-- **A task's start and `errno`**: the starting thread's `errno` bytes its own, data memory, outside its view. -/
+def ErrnoStart (errno : BitVec 64 → BitVec 64 → Prop) (F : TaskFamily) (m0 : MachineData) (x : DState) (i : Nat)
+    (t : Thread) : Prop :=
+  ∀ p, errno t.fs p → x.1.2.own p = .thread i ∧ (x.1.1.mem.get? p).isSome ∧ ¬ viewOf F m0 t.cpu p
+
+/-- **A step of thread `i` on the two-phase machine, tasks allocating with their registry**, `errno` the bytes an
+allocator call writes besides its effect. -/
+def athreadStepR (O : Oracle) (errno : BitVec 64 → BitVec 64 → Prop) (F : TaskFamily) (m0 : MachineData)
+    (U : BitVec 64 → Prop) (x : DState) (i : Nat) (P : DState → Prop) : Prop :=
   ∀ t, x.1.1.threads i = some t → t.status = .run →
-    (x.2 i = true → TileEndR F m0 x i t P) ∧
-    (x.2 i = false → t.pc = F.fn → TileStartD F m0 x i t P) ∧
+    (x.2 i = true → TileEndR errno F m0 x i t P) ∧
+    (x.2 i = false → t.pc = F.fn → ErrnoStart errno F m0 x i t ∧ TileStartD F m0 x i t P) ∧
     (x.2 i = false → t.pc ≠ F.fn →
       (O.isExt t.pc → LocalCallR O t.pc x.1.1 x.1.2 i ∨
         ((∀ j, x.2 j = false) ∧ ∀ σ2, Unseen3 x.1.2 i x.1.1 σ2 → LocalCall3 O t.pc σ2 x.1.2 i)) ∧
       dexec O x.1.1 x.1.2 i fun y ↦ PoolStepA F m0 U x.1 y ∧ P (y, x.2))
 
 /-- The two-phase machine's step, tasks allocating with their registry. -/
-def astepR (O : Oracle) (F : TaskFamily) (m0 : MachineData) (U : BitVec 64 → Prop) (x : DState)
-    (P : DState → Prop) : Prop :=
-  (∃ i, Enabled x.1.1 i) ∧ ∀ i, Enabled x.1.1 i → athreadStepR O F m0 U x i P
+def astepR (O : Oracle) (errno : BitVec 64 → BitVec 64 → Prop) (F : TaskFamily) (m0 : MachineData)
+    (U : BitVec 64 → Prop) (x : DState) (P : DState → Prop) : Prop :=
+  (∃ i, Enabled x.1.1 i) ∧ ∀ i, Enabled x.1.1 i → athreadStepR O errno F m0 U x i P
 
 /-- **The pool's code, tasks allocating with their registry**: `dispatch`'s return with no task in progress, or Abort
 (a failed `pthread_create`). -/
-def PoolCode2R (P : PoolModel) (O : Oracle) (D : Nat) (F : TaskFamily) (G : CState → Thread → Ghost → Prop) :
-    Prop :=
+def PoolCode2R (P : PoolModel) (O : Oracle) (errno : BitVec 64 → BitVec 64 → Prop) (D : Nat) (F : TaskFamily)
+    (G : CState → Thread → Ghost → Prop) : Prop :=
   ∀ σ i t g, DispatchPre P F D σ i t → G σ t g → RoOwn F (dstate σ t) g ∧
-    Eventually (astepR O F (dstate σ t) (poolU P F D σ t))
+    Eventually (astepR O errno F (dstate σ t) (poolU P F D σ t))
       (fun x ↦ (DispatchPostA P F D σ i t x.1.1 ∧ ∀ j, x.2 j = false) ∨ Aborted x.1.1) ((σ, g), fun _ ↦ false)
 
 omit [Host] in
@@ -211,10 +226,11 @@ def ConcDispatchR (P : PoolModel) (O : Oracle) (D : Nat) (F : TaskFamily) (G : C
     DEventually3 O (fun x ↦ DispatchPostA P F D σ i t x.1 ∨ Aborted x.1) (σ, g)
 
 /-- **The lifting theorem for allocating families, the registry carried** (proved: `ConcLiftRMain.dispatchLiftR`). -/
-def DispatchLiftR (P : PoolModel) (O : Oracle) (D stack : Nat) (ext : Int64 → Option AllocFn) : Prop :=
+def DispatchLiftR (P : PoolModel) (O : Oracle) (errno : BitVec 64 → BitVec 64 → Prop) (D stack : Nat)
+    (ext : Int64 → Option AllocFn) : Prop :=
   ∀ (F : TaskFamily) (G : CState → Thread → Ghost → Prop) (R0 : MachineData → Reg), ProgStoresOk → ExtTraps O →
-    KeepsRunning O → InvNorm P → AllocInA O stack ext → TaskSpecsSR stack ext R0 F → TileDisjoint F →
-    EntryR F R0 G → PoolCode2R P O D F G → ConcDispatchR P O D F G
+    KeepsRunning O → InvNorm P → AllocInA O stack ext errno → TaskSpecsSR stack ext R0 F → TileDisjoint F →
+    EntryR F R0 G → PoolCode2R P O errno D F G → ConcDispatchR P O D F G
 
 end
 

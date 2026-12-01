@@ -16,11 +16,12 @@ open Std X86.End
 @[expose] public section
 
 section
-variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn} {F : TaskFamily} {m0 : MachineData}
+variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn}
+  {errno : BitVec 64 → BitVec 64 → Prop} {F : TaskFamily} {m0 : MachineData}
   {R0 : MachineData → Reg} {x : DState} {σr : CState} {gr : Ghost} {pf : Nat → Option PendRun} {N : Nat}
 
 /-- A thread the two-phase machine does not have, the real one does not have. -/
-theorem RelR.none_thr (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (h : x.1.1.threads k = none) :
+theorem RelR.none_thr (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat} (h : x.1.1.threads k = none) :
     σr.threads k = none := by
   cases hk : pf k with
   | none => exact normT_eq_none (hrel.thr k hk) h
@@ -29,7 +30,7 @@ theorem RelR.none_thr (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (h
     rw [hp.hta] at h; cases h
 
 /-- A byte of a pool thread's view is one the ghosts agree on. -/
-theorem RelR.own_view (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} {ta : Thread} {p : BitVec 64}
+theorem RelR.own_view (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat} {ta : Thread} {p : BitVec 64}
     (h : ((restrictTo x.1.1.mem (accOf x.1.2 k ta)).get? p).isSome) : gr.own p = x.1.2.own p := by
   refine hrel.own_eq ?_
   by_cases ha : accOf x.1.2 k ta p
@@ -37,9 +38,10 @@ theorem RelR.own_view (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} {t
   · rw [rget_not ha] at h; cases h
 
 /-- **A locked pool instruction**: `dexec`'s locked arm on the real machine from the two-phase machine's. -/
-theorem poolLockedR (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none) {ta : Thread}
+theorem poolLockedR (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none) {ta : Thread}
     {d : DataMem} {U : BitVec 64 → Prop} (hU : ∀ p, F.ro m0 p → ¬ U p) {P : DState → Prop}
-    {Q : CState × Ghost → Prop} (hQ : ∀ x', P x' → ∀ σr' gr', RelR stack ext F m0 R0 x' σr' gr' pf N → Q (σr', gr'))
+    {Q : CState × Ghost → Prop}
+    (hQ : ∀ x', P x' → ∀ σr' gr', RelR stack ext errno F m0 R0 x' σr' gr' pf N → Q (σr', gr'))
     (h : step1 Host.exe (ta.view (restrictTo x.1.1.mem (accOf x.1.2 k ta))) fun s' ↦
       (∀ p, s'.data.dmem[p]? ≠ (restrictTo x.1.1.mem (accOf x.1.2 k ta))[p]? →
         x.1.2.own p = .thread k ∨ x.1.2.own p = .shared) ∧
@@ -92,9 +94,11 @@ theorem poolLockedR (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk 
     rw [hLG.2.2 j hjk, hrel.dirty]
 
 /-- **An unlocked pool instruction**: `dexec`'s unlocked arm on the real machine from the two-phase machine's. -/
-theorem poolUnlockedR (hS : KrakenStores) (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none)
+theorem poolUnlockedR (hS : KrakenStores) (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat}
+    (hk : pf k = none)
     {ta : Thread} {d : DataMem} {U : BitVec 64 → Prop} (hU : ∀ p, F.ro m0 p → ¬ U p) {P : DState → Prop}
-    {Q : CState × Ghost → Prop} (hQ : ∀ x', P x' → ∀ σr' gr', RelR stack ext F m0 R0 x' σr' gr' pf N → Q (σr', gr'))
+    {Q : CState × Ghost → Prop}
+    (hQ : ∀ x', P x' → ∀ σr' gr', RelR stack ext errno F m0 R0 x' σr' gr' pf N → Q (σr', gr'))
     (h : step1 Host.exe (ta.view (restrictTo x.1.1.mem (accOf x.1.2 k ta))) fun s' ↦
       UnlockedOk x.1.2 k ta (entryOf ta (restrictTo x.1.1.mem (accOf x.1.2 k ta)) s'.data.dmem) ∧
         PoolStepA F m0 U x.1 (x.1.1.after k ta
@@ -169,9 +173,10 @@ theorem poolUnlockedR (hS : KrakenStores) (hrel : RelR stack ext F m0 R0 x σr g
 
 /-- **A pool thread's external call**: `dexec`'s external arm and the call's locality on the real machine, from the
 two-phase machine's arm and its locality over tasks' allocations (`LocalCallR`). -/
-theorem poolExtR {O : Oracle} (hKR : KeepsRunning O) (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat}
+theorem poolExtR {O : Oracle} (hKR : KeepsRunning O) (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat}
     (hk : pf k = none) {a : Int64} {U : BitVec 64 → Prop} (hU : ∀ p, F.ro m0 p → ¬ U p) {P : DState → Prop}
-    {Q : CState × Ghost → Prop} (hQ : ∀ x', P x' → ∀ σr' gr', RelR stack ext F m0 R0 x' σr' gr' pf N → Q (σr', gr'))
+    {Q : CState × Ghost → Prop}
+    (hQ : ∀ x', P x' → ∀ σr' gr', RelR stack ext errno F m0 R0 x' σr' gr' pf N → Q (σr', gr'))
     (hloc : LocalCallR O a x.1.1 x.1.2 k)
     (hex : ∀ σ', O.call a k x.1.1 σ' →
       (∀ p, σ'.mem[p]? ≠ x.1.1.mem[p]? → x.1.2.own p = .thread k ∨ x.1.1.mem[p]? = none) ∧
@@ -184,8 +189,9 @@ theorem poolExtR {O : Oracle} (hKR : KeepsRunning O) (hrel : RelR stack ext F m0
   obtain ⟨σ', hc', hsm⟩ := (hloc σr hU').2.1 σr' hc
   obtain ⟨hchg, g', hof, hPS, hP⟩ := hex σ' hc'
   have G : ∀ (d : DataMem) (p : BitVec 64), d.get? p = d[p]? := fun _ _ ↦ ExtHashMap.get?_eq_getElem?
-  have hout : ∀ p, (∀ j q, pf j = some q → ¬ heldR F m0 q p) → σr.mem[p]? = x.1.1.mem[p]? := fun p hno ↦ by
-    rw [← G, ← G]; exact hrel.out p hno
+  have hout : ∀ p, (∀ j q, pf j = some q → ¬ heldR F m0 q p) → (∀ j q, pf j = some q → ¬ errno (runFs q) p) →
+      σr.mem[p]? = x.1.1.mem[p]? := fun p hno hne ↦ by
+    rw [← G, ← G]; exact hrel.out p hno hne
   have hmapN : ∀ p : BitVec 64, σr.mem[p]? = none → x.1.1.mem[p]? = none := fun p h ↦ by
     cases hx : x.1.1.mem[p]? with
     | none => rfl
@@ -205,7 +211,7 @@ theorem poolExtR {O : Oracle} (hKR : KeepsRunning O) (hrel : RelR stack ext F m0
   obtain ⟨hown, hownr⟩ := hrel.ghost_after (σa' := σ') (g' := g') hPS.2.2.2 (fun j p hjk ↦ hof.own_of p hjk)
     (fun p hx hg hs ↦ (hfree p hx hg hs).2)
   refine ⟨fun p hne ↦ ?_, realG x gr g' (fun p ↦ σ'.mem.get? p = none), ⟨fun p hne ↦ ?_, hof.2.1, fun j hjk ↦ ?_⟩,
-    hQ _ hP σr' _ (hrel.poolR hk (fun j hj ↦ (hsm.2.1 j).1 (hrel.thr j hj)) (fun j q hq ↦ ?_) (fun p hno ↦ ?_)
+    hQ _ hP σr' _ (hrel.poolR hk (fun j hj ↦ (hsm.2.1 j).1 (hrel.thr j hj)) (fun j q hq ↦ ?_) (fun p hno hne ↦ ?_)
       (fun j q p hq hp ↦ ?_) ⟨?_, hPS.2.2.1⟩ hown hownr rfl (fun j hjk ↦ hof.2.2 j hjk) hPS.2.1
       (fun p hr _ ↦ hPS.1 p fun h ↦ hU p hr h.1) (fun p k' hn ↦ ?_) (fun j q p k' hq hf ↦ ?_)
       (fun r h1 h2 ↦ ?_))⟩
@@ -232,7 +238,8 @@ theorem poolExtR {O : Oracle} (hKR : KeepsRunning O) (hrel : RelR stack ext F m0
           exfalso
           have hne' : σr.mem[p]? ≠ x.1.1.mem[p]? := by rw [hs, hn]; simp
           have : ∃ j q, pf j = some q ∧ heldR F m0 q p := Classical.byContradiction fun h ↦
-            hne' (hout p fun j q hq h' ↦ h ⟨j, q, hq, h'⟩)
+            hne' (hout p (fun j q hq h' ↦ h ⟨j, q, hq, h'⟩) fun j q hq he ↦ by
+              have := (hrel.errB j q hq p he).2.2.1; rw [G, hn] at this; cases this)
           obtain ⟨j, q, hq, hh⟩ := this
           rw [← hg, hrel.held_own hq hh] at hf; cases hf
       · rcases hrel.own p with e | ⟨hx, hnt, _⟩
@@ -258,19 +265,22 @@ theorem poolExtR {O : Oracle} (hKR : KeepsRunning O) (hrel : RelR stack ext F m0
     have hjk := busy_ne hk hq
     exact ⟨by rw [hp.htr]; exact hKR a k σr σr' hc j hjk tr hp.htr hp.status_eq,
       by rw [hp.hta]; exact hKR a k x.1.1 σ' hc' j hjk ta hp.hta hp.run⟩
-  · rw [G, G]; exact (hsm.2.2 p).1 (hout p hno)
+  · rw [G, G]; exact (hsm.2.2 p).1 (hout p hno hne)
   · by_cases he : σr.mem[p]? = x.1.1.mem[p]?
     · have hsame : σ'.mem[p]? = x.1.1.mem[p]? := Classical.byContradiction fun hn ↦ by
         obtain ⟨_, _, hpp⟩ := hrel.pend j q hq
         rcases hchg p hn with h | h
-        · rcases hp with hp | hp
+        · rcases hp with (hp | hp) | hp
           · rw [← hrel.own_eq (hpp.priv p hp).2.1, hrel.held_own hq (.inl hp)] at h
             exact busy_ne hk hq (Owner.thread.inj h)
           · have h3 := hp.2
             rw [← (hpp.fresh p hp).1, G, he, ← G, (hpp.fresh p hp).2.1] at h3; cases h3
-        · rcases hp with hp | hp
+          · rw [← hrel.own_eq (hrel.errB j q hq p hp).2.2.1, hrel.err_own hq hp] at h
+            exact busy_ne hk hq (Owner.thread.inj h)
+        · rcases hp with (hp | hp) | hp
           · have := (hpp.priv p hp).2.1; rw [G, h] at this; cases this
           · have := hp.2; rw [← (hpp.fresh p hp).1, G, he, h] at this; cases this
+          · have := (hrel.errB j q hq p hp).2.2.1; rw [G, h] at this; cases this
       rw [G, G, G, G]
       exact ⟨((hsm.2.2 p).1 he).trans (hsame.trans he.symm), hsame⟩
     · rw [G, G, G, G]; exact (hsm.2.2 p).2 he

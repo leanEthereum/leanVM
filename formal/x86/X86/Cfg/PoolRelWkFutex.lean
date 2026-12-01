@@ -106,7 +106,7 @@ theorem site_wWait {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     (hU : ∀ p, (dW c p ∨ ∃ d ∈ a.ws, wW c.toEnv d p) → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p)
     (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {k : Nat} {d : WkD} {w : Wk} (hd : a.ws[k]? = some d)
     (hw : ps.ws[k]? = some w) (hph : w.ph = .wait) {r : Run} (hr : f d.tid = some r) (hat : r.at) {m2 : Nat} :
-    athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.F c.m0 U x d.tid
+    athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.errno c.F c.m0 U x d.tid
       fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, -, hbj, hg⟩ := h.wkSite hd hw hr hat
   rw [hph] at hg
@@ -193,7 +193,7 @@ theorem site_wWake {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
         ⟨s, wGoal c d (seenOf a.pub w) (.spin spinLimit) 16, wW c.toEnv d, wFr c.toEnv d⟩)
     (hsegD : ps.d = .blockedR → ∀ s, dMap c s → dGoal c .blockedR a.qd s →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .checkR 178, dW c, fun _ ↦ True⟩) {m2 : Nat} :
-    athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.F c.m0 U x d.tid
+    athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.errno c.F c.m0 U x d.tid
       fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, -, hbj, hg⟩ := h.wkSite hd hw hr hat
   rw [hph] at hg

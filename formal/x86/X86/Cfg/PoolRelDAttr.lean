@@ -92,7 +92,7 @@ theorem site_dAttr {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s → dSpawn c (if q = 67 then k + 1 else k) s →
       (q = 67 → rq s .rbp = 0#64) → (q ≠ 67 → rq s .rax = 0#64) →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (.spawn k) q', dW c, fun _ ↦ True⟩) :
-    athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.F c.m0 U x c.i0
+    athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.errno c.F c.m0 U x c.i0
       fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
   obtain ⟨t, ht, -, hbj, hg⟩ := h.dSite hr hat
   rw [hph, hq] at hg

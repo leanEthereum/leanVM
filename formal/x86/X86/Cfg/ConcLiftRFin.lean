@@ -17,15 +17,16 @@ open Std X86.End
 @[expose] public section
 
 section
-variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn} {F : TaskFamily} {m0 : MachineData}
+variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn}
+  {errno : BitVec 64 → BitVec 64 → Prop} {F : TaskFamily} {m0 : MachineData}
   {R0 : MachineData → Reg} {x : DState} {σr : CState} {gr : Ghost} {pf : Nat → Option PendRun} {N : Nat}
 
 open Classical in
 /-- **A task's end**: the run returned, the two-phase machine's `TileEndR` with the run's result. -/
-theorem finishR (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat}
+theorem finishR (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat}
     {q : PendRun} (hk : pf k = some q) (hq : pQR F q) {P : DState → Prop}
-    (hend : ∀ ta, x.1.1.threads k = some ta → TileEndR F m0 x k ta P) :
-    ∃ x', P x' ∧ RelR stack ext F m0 R0 x' σr gr (upd pf k none) N := by
+    (hend : ∀ ta, x.1.1.threads k = some ta → TileEndR errno F m0 x k ta P) :
+    ∃ x', P x' ∧ RelR stack ext errno F m0 R0 x' σr gr (upd pf k none) N := by
   obtain ⟨ta, tr, hp⟩ := hrel.pend k q hk
   have hs : sOf q.1 = sOf ta.cpu := by rw [← hp.cpu]; rfl
   have he : eOf q.1 = eOf ta.cpu := by rw [← hp.cpu]; rfl
@@ -44,14 +45,24 @@ theorem finishR (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext F
     rcases h with h | h
     · exact hp.dom p h.2
     · exact h.2
-  let σ' : CState := ⟨liftView x.1.1.mem (heldR F m0 q) (restrictTo σr.mem (heldR F m0 q)),
+  let H : BitVec 64 → Prop := fun p ↦ heldR F m0 q p ∨ errno (runFs q) p
+  let σ' : CState := ⟨liftView x.1.1.mem H (restrictTo σr.mem H),
     setThread x.1.1.threads k { ta with cpu := tr.cpu, pc := retOf q.1 },
     fun r ↦ if q.2.2 r ≠ regStart F m0 R0 q.1 r then σr.live r else x.1.1.live r⟩
   let g' : Ghost := ⟨fun p ↦ if freshR q p then .thread k else x.1.2.own p, x.1.2.dirty⟩
-  have hσ1 : ∀ p, heldR F m0 q p → σ'.mem.get? p = σr.mem.get? p := fun p h ↦ by
-    show (liftView _ (heldR F m0 q) _).get? p = _
+  have hσH : ∀ p, H p → σ'.mem.get? p = σr.mem.get? p := fun p h ↦ by
+    show (liftView _ H _).get? p = _
     rw [liftView_of h, rget_of h]
-  have hσ2 : ∀ p, ¬ heldR F m0 q p → σ'.mem.get? p = x.1.1.mem.get? p := fun p h ↦ liftView_not h (rget_not h)
+  have hσ1 : ∀ p, heldR F m0 q p → σ'.mem.get? p = σr.mem.get? p := fun p h ↦ hσH p (.inl h)
+  have hσE : ∀ p, errno (runFs q) p → σ'.mem.get? p = σr.mem.get? p := fun p h ↦ hσH p (.inr h)
+  have hσ2 : ∀ p, ¬ heldR F m0 q p → ¬ errno (runFs q) p → σ'.mem.get? p = x.1.1.mem.get? p := fun p h he ↦
+    liftView_not (fun h' ↦ h'.elim h he) (rget_not fun h' ↦ h'.elim h he)
+  have hfsq : ta.fs = runFs q := by
+    unfold Thread.fs runFs; rw [hreg]
+  have hEx : ∀ p, errno (runFs q) p → (x.1.1.mem.get? p).isSome := fun p he ↦ (hrel.errB k q hk p he).2.2.1
+  have hnE : ∀ j a, j ≠ k → pf j = some a → ∀ p, heldR F m0 a p ∨ errno (runFs a) p → ¬ errno (runFs q) p :=
+    fun j a hjk ha p h he ↦ h.elim (hrel.err_not_held hk ha he) fun he' ↦
+      hjk (Owner.thread.inj ((hrel.err_own ha he').symm.trans (hrel.err_own hk he)))
   have hlive : ∀ r, σ'.live r = if q.2.2 r ≠ regStart F m0 R0 q.1 r then σr.live r else x.1.1.live r :=
     fun _ ↦ rfl
   have hg1 : ∀ p, freshR q p → g'.own p = .thread k := fun p h ↦ by simp [g', h]
@@ -76,7 +87,9 @@ theorem finishR (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext F
       · exact (hp.rx r hc).2
       · simp [hc] at hr)
     (fun p h ↦ by rw [hσ1 p ((hheld p).mpr h)]; exact hσr p ((hheld p).mpr h))
-    (fun p h ↦ hσ2 p fun h' ↦ h ((hheld p).mp h')) rfl
+    (fun p h he ↦ hσ2 p (fun h' ↦ h ((hheld p).mp h')) (by rw [← hfsq]; exact he))
+    (fun p he ↦ by rw [hfsq] at he; rw [hσE p he]; exact ⟨fun _ ↦ hEx p he, fun _ ↦ (hrel.errB k q hk p he).2.1⟩)
+    rfl
     (fun p hne ↦ by
       by_cases hf : freshR q p
       · exact ⟨hf.1, hf.2, (hp.fresh p hf).2.1, hg1 p hf⟩
@@ -93,16 +106,17 @@ theorem finishR (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext F
     | some v =>
       refine Classical.byContradiction fun hn ↦ ?_
       have hne : ∃ j a, pf j = some a ∧ heldR F m0 a p := Classical.byContradiction fun h ↦ by
-        have := hrel.out p fun j a ha h' ↦ h ⟨j, a, ha, h'⟩
+        have := hrel.out p (fun j a ha h' ↦ h ⟨j, a, ha, h'⟩) fun j a ha he ↦ by
+          have := (hrel.errB j a ha p he).2.2.1; rw [hx] at this; cases this
         rw [hsr, hx] at this; cases this
       obtain ⟨j, a, ha, hh⟩ := hne
       have := (hrel.held_own ha hh).symm.trans ho
       obtain rfl := Owner.thread.inj this
       rw [hk] at ha; cases ha; exact hn hh
-  refine ⟨_, hP, ⟨fun j hj ↦ ?_, fun j ↦ ?_, fun j hj ↦ ?_, fun j a ha ↦ ?_, fun p hno ↦ ?_, fun r ↦ ?_,
+  refine ⟨_, hP, ⟨fun j hj ↦ ?_, fun j ↦ ?_, fun j hj ↦ ?_, fun j a ha ↦ ?_, fun p hno hne ↦ ?_, fun r ↦ ?_,
     fun p ↦ ?_, hrel.dirty, fun p hro hm ↦ ?_, fun p hro hm ↦ ?_, fun j a ha ↦ ?_, hrel.ufree, hrel.nozero,
     fun j a p k' ha hf ↦ ?_, fun r h1 h2 ↦ ?_, fun j a ha p hpd ↦ ?_,
-    fun j a ha ↦ ?_⟩⟩
+    fun j a ha ↦ ?_, fun j a ha p he ↦ ?_⟩⟩
   · by_cases hjk : j = k
     · rw [hjk]; exact upd_self _ _ _
     · rw [upd_ne _ _ hjk]; exact hrel.bound j hj
@@ -128,25 +142,34 @@ theorem finishR (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext F
       rns := fun r n p hr hx ↦ ?_
       rx := fun r hr ↦ ?_ }⟩
     · obtain ⟨h1, h2, h3⟩ := hp'.priv p hpd
-      exact ⟨h1, by rw [hσ2 p (hrel.held_disj hjk ha hk p (.inl hpd))]; exact h2, h3⟩
+      exact ⟨h1, by rw [hσ2 p (hrel.held_disj hjk ha hk p (.inl hpd)) (hnE j a hjk ha p (.inl (.inl hpd)))]; exact h2,
+        h3⟩
     · obtain ⟨h1, h2, h3⟩ := hp'.fresh p hf
-      exact ⟨h1, by rw [hσ2 p (hrel.held_disj hjk ha hk p (.inr hf))]; exact h2, h3⟩
+      exact ⟨h1, by rw [hσ2 p (hrel.held_disj hjk ha hk p (.inr hf)) (hnE j a hjk ha p (.inl (.inr hf)))]; exact h2,
+        h3⟩
     · refine hp'.rns r n p hr ?_
       by_cases hh : heldR F m0 q r
       · rw [hσ1 r hh] at hx; have := hrmap r hh; rw [hx] at this; cases this
-      · rw [hσ2 r hh] at hx; exact hx
+      by_cases he : errno (runFs q) r
+      · rw [hσE r he] at hx; have := (hrel.errB k q hk r he).2.1; rw [hx] at this; cases this
+      · rw [hσ2 r hh he] at hx; exact hx
     · obtain ⟨h1, h2⟩ := hp'.rx r hr
       have hf := hrel.rx_fresh hp' hr
-      refine ⟨?_, by rw [hσ2 r (hrel.held_disj hjk ha hk r (.inr hf))]; exact h2⟩
+      refine ⟨?_, by rw [hσ2 r (hrel.held_disj hjk ha hk r (.inr hf)) (hnE j a hjk ha r (.inl (.inr hf)))]; exact h2⟩
       rw [hlive, ite_eq_right_of_eq_false _ _ (eq_false (hcj j a r hjk ha hr))]; exact h1
   · show σr.mem.get? p = σ'.mem.get? p
     by_cases hh : heldR F m0 q p
     · exact (hσ1 p hh).symm
-    · rw [hσ2 p hh]
-      refine hrel.out p fun j a ha h ↦ ?_
-      by_cases hjk : j = k
-      · rw [hjk, hk] at ha; cases ha; exact hh h
-      · exact hno j a (by rw [upd_ne _ _ hjk]; exact ha) h
+    by_cases he : errno (runFs q) p
+    · exact (hσE p he).symm
+    · rw [hσ2 p hh he]
+      refine hrel.out p (fun j a ha h ↦ ?_) fun j a ha h ↦ ?_
+      · by_cases hjk : j = k
+        · rw [hjk, hk] at ha; cases ha; exact hh h
+        · exact hno j a (by rw [upd_ne _ _ hjk]; exact ha) h
+      · by_cases hjk : j = k
+        · rw [hjk, hk] at ha; cases ha; exact he h
+        · exact hne j a (by rw [upd_ne _ _ hjk]; exact ha) h
   · by_cases hc : q.2.2 r ≠ regStart F m0 R0 q.1 r
     · left; show σr.live r = σ'.live r; rw [hlive, ite_eq_left_of_eq_true _ _ (eq_true hc)]
     · rcases hrel.live r with e | ⟨j, a, ha, hne⟩
@@ -163,7 +186,8 @@ theorem finishR (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext F
           rcases h with h | h
           · have := (hp.priv p h).2.1; rw [hx] at this; cases this
           · exact hf h
-        refine .inr ⟨by rw [hσ2 p hh]; exact hx, hnt, ?_⟩
+        have he : ¬ errno (runFs q) p := fun he ↦ by have := hEx p he; rw [hx] at this; cases this
+        refine .inr ⟨by rw [hσ2 p hh he]; exact hx, hnt, ?_⟩
         rcases h3 with h3 | ⟨j, a, ha, hj⟩
         · exact .inl h3
         · have hjk : j ≠ k := fun h ↦ by rw [h] at hj; exact hh (hkown p hj hx)
@@ -172,8 +196,12 @@ theorem finishR (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext F
       rcases h with h | h
       · exact privOf_not_ro hTD hd hp.view hp.lt hp.le h.1 hro
       · have := (hp.fresh p h).2.1; rw [hrel.ro p hro hm] at this; rw [this] at hm; cases hm
+    have hx : (x.1.1.mem.get? p).isSome := by rw [hrel.ro p hro hm]; exact hm
+    have he : ¬ errno (runFs q) p := fun he ↦ by
+      have h1 := hrel.err_own hk he
+      rw [hrel.own_eq hx, hrel.roOwn p hro hm] at h1; cases h1
     show σ'.mem.get? p = _
-    rw [hσ2 p hh]; exact hrel.ro p hro hm
+    rw [hσ2 p hh he]; exact hrel.ro p hro hm
   · have hx : (x.1.1.mem.get? p).isSome := by rw [hrel.ro p hro hm]; exact hm
     have hf : ¬ freshR q p := fun h ↦ by rw [(hp.fresh p h).2.1] at hx; cases hx
     show g'.own p = _
@@ -190,16 +218,23 @@ theorem finishR (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext F
     show (σ'.mem.get? r).isSome
     by_cases hh : heldR F m0 q r
     · rw [hσ1 r hh]; exact hrmap r hh
-    · rw [hσ2 r hh]; exact hx
+    by_cases he : errno (runFs q) r
+    · rw [hσE r he]; exact (hrel.errB k q hk r he).2.1
+    · rw [hσ2 r hh he]; exact hx
   · have hjk : j ≠ k := fun h ↦ by rw [h, upd_self] at ha; cases ha
     rw [upd_ne _ _ hjk] at ha
     show σ'.mem.get? p = _
-    rw [hσ2 p (hrel.held_disj hjk ha hk p (.inl hpd))]
+    rw [hσ2 p (hrel.held_disj hjk ha hk p (.inl hpd)) (hnE j a hjk ha p (.inl (.inl hpd)))]
     exact hrel.vmem j a ha p hpd
 
   · have hjk : j ≠ k := fun h ↦ by rw [h, upd_self] at ha; cases ha
     rw [upd_ne _ _ hjk] at ha
     exact hrel.vfs j a ha
+  · have hjk : j ≠ k := fun h ↦ by rw [h, upd_self] at ha; cases ha
+    rw [upd_ne _ _ hjk] at ha
+    obtain ⟨e1, e2, e3, e4, e5⟩ := hrel.errB j a ha p he
+    have hnh : ¬ heldR F m0 q p := hrel.err_not_held ha hk he
+    exact ⟨e1, e2, by show (σ'.mem.get? p).isSome; rw [hσ2 p hnh (hnE j a hjk ha p (.inr he))]; exact e3, e4, e5⟩
 end
 
 end

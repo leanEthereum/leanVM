@@ -53,7 +53,8 @@ theorem localCall3_of_R {O : Oracle} (hKR : KeepsRunning O) {a : Int64} {σ σr 
       · exact ((hsmr.2.2 p).2 hq).1
 
 section
-variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn} {F : TaskFamily} {m0 : MachineData}
+variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn}
+  {errno : BitVec 64 → BitVec 64 → Prop} {F : TaskFamily} {m0 : MachineData}
   {R0 : MachineData → Reg} {x : DState} {σr : CState} {gr : Ghost} {pf : Nat → Option PendRun} {N : Nat}
 
 omit [Host] in
@@ -65,7 +66,7 @@ theorem normThreads_run {ts ts' : Nat → Option Thread} {j : Nat} (h : normThre
   exact ⟨t', ht', by have := congrArg Thread.status he; exact this.trans hr⟩
 
 /-- **A state the real one does not show a pool thread is one the two-phase state does not show it.** -/
-theorem RelR.unseen3 (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none) {σ3 : CState}
+theorem RelR.unseen3 (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none) {σ3 : CState}
     (hu : Unseen3 gr k σr σ3) : UnseenR x.1.2 k x.1.1 σ3 := by
   have hU := hrel.unseen hk
   refine ⟨fun q ↦ ?_, hu.2.1.trans hU.2.1, fun j hjk ↦ ?_, fun p ↦ ?_⟩
@@ -89,7 +90,7 @@ theorem RelR.unseen3 (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk
       | none => exact .inr ⟨rfl, hrel.unmapped_pool hk hx⟩
 
 /-- A byte a busy thread's run has is one it holds, or an input of the two-phase memory. -/
-theorem RelR.run_cases (hrel : RelR stack ext F m0 R0 x σr gr pf N) {j : Nat} {q : PendRun} {ta tr : Thread}
+theorem RelR.run_cases (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {j : Nat} {q : PendRun} {ta tr : Thread}
     (hp : PendA stack ext F m0 R0 x.1.1 σr gr j q ta tr) {p : BitVec 64} (hm : (q.2.1.data.dmem.get? p).isSome) :
     heldR F m0 q p ∨ (F.ro m0 p ∧ (m0.dmem.get? p).isSome ∧ x.1.1.mem.get? p = m0.dmem.get? p) := by
   cases h1 : q.1.dmem.get? p with
@@ -103,12 +104,13 @@ theorem RelR.run_cases (hrel : RelR stack ext F m0 R0 x σr gr pf N) {j : Nat} {
       exact .inr ⟨hro, hm0, hrel.ro p hro hm0⟩
 
 /-- **A pool step keeps the relation**, from what it does to each kind of byte, thread, ghost and entry. -/
-theorem RelR.poolR (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none) {σa' σr' : CState}
+theorem RelR.poolR (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none) {σa' σr' : CState}
     {ga' gr' : Ghost}
     (hthr : ∀ j, pf j = none → normT (σr'.threads j) = normT (σa'.threads j))
     (hbusy : ∀ j q, pf j = some q → σr'.threads j = σr.threads j ∧ σa'.threads j = x.1.1.threads j)
-    (hout : ∀ p, (∀ j q, pf j = some q → ¬ heldR F m0 q p) → σr'.mem.get? p = σa'.mem.get? p)
-    (hheld : ∀ j q p, pf j = some q → heldR F m0 q p →
+    (hout : ∀ p, (∀ j q, pf j = some q → ¬ heldR F m0 q p) → (∀ j q, pf j = some q → ¬ errno (runFs q) p) →
+      σr'.mem.get? p = σa'.mem.get? p)
+    (hheld : ∀ j q p, pf j = some q → heldR F m0 q p ∨ errno (runFs q) p →
       σr'.mem.get? p = σr.mem.get? p ∧ σa'.mem.get? p = x.1.1.mem.get? p)
     (hlive : σr'.live = σr.live ∧ σa'.live = x.1.1.live)
     (hown : ∀ p, gr'.own p = ga'.own p ∨ (σa'.mem.get? p = none ∧ (∀ k', ga'.own p ≠ .thread k') ∧
@@ -119,10 +121,11 @@ theorem RelR.poolR (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk :
     (hufree : ∀ p k', σr'.mem.get? p = none → gr'.own p ≠ .thread k')
     (hfown : ∀ j q p k', pf j = some q → freshR q p → ga'.own p ≠ .thread k')
     (hentry : ∀ r, (F.ro m0 r ∨ F.out 0 F.n m0 r) → (m0.dmem.get? r).isSome → (σa'.mem.get? r).isSome) :
-    RelR stack ext F m0 R0 ((σa', ga'), x.2) σr' gr' pf N := by
+    RelR stack ext errno F m0 R0 ((σa', ga'), x.2) σr' gr' pf N := by
   refine ⟨hrel.bound, hrel.busy, hthr, fun j q hq ↦ ?_, hout, fun r ↦ ?_, hown, hdirty, fun p hr hm ↦ ?_, hro,
     fun j q hq ↦ ?_, hufree, fun r ↦ by rw [hlive.1]; exact hrel.nozero r, hfown, fun r h1 h2 ↦ ?_,
-    fun j q hq p hpd ↦ (hheld j q p hq (.inl hpd)).2.trans (hrel.vmem j q hq p hpd), hrel.vfs⟩
+    fun j q hq p hpd ↦ (hheld j q p hq (.inl (.inl hpd))).2.trans (hrel.vmem j q hq p hpd), hrel.vfs,
+    fun j q hq p he ↦ ?_⟩
   · obtain ⟨ta, tr, hp⟩ := hrel.pend j q hq
     have hjk := busy_ne hk hq
     refine ⟨ta, tr, { hp with
@@ -133,25 +136,28 @@ theorem RelR.poolR (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk :
       rreal := fun r n hr ↦ by rw [hlive.1]; exact hp.rreal r n hr
       rns := fun r n p hr hx ↦ ?_
       rx := fun r hr ↦ ?_ }⟩
-    · obtain ⟨e1, e2⟩ := hheld j q p hq (.inl hpd)
+    · obtain ⟨e1, e2⟩ := hheld j q p hq (.inl (.inl hpd))
       obtain ⟨h1, h2, h3⟩ := hp.priv p hpd
       exact ⟨e1.trans h1, by rw [e2]; exact h2, hownr j p hjk h3⟩
-    · obtain ⟨e1, e2⟩ := hheld j q p hq (.inr hf)
+    · obtain ⟨e1, e2⟩ := hheld j q p hq (.inl (.inr hf))
       obtain ⟨h1, h2, h3⟩ := hp.fresh p hf
       exact ⟨e1.trans h1, by rw [e2]; exact h2, hownr j p hjk h3⟩
     · refine hp.rns r n p hr ?_
       rcases hrel.run_cases hp (hp.rdom r (by rw [hr]; simp)) with h | ⟨hro, hm0, hx0⟩
-      · rw [← (hheld j q r hq h).2]; exact hx
+      · rw [← (hheld j q r hq (.inl h)).2]; exact hx
       · rw [hin r hro hm0, hx0] at hx; rw [hx] at hm0; cases hm0
     · obtain ⟨h1, h2⟩ := hp.rx r hr
       refine ⟨by rw [hlive.2]; exact h1, ?_⟩
-      rw [(hheld j q r hq (.inr (hrel.rx_fresh hp hr))).2]; exact h2
+      rw [(hheld j q r hq (.inl (.inr (hrel.rx_fresh hp hr)))).2]; exact h2
   · rw [hlive.1]
     show σr.live r = σa'.live r ∨ _
     rw [hlive.2]; exact hrel.live r
   · rw [hin p hr hm]; exact hrel.ro p hr hm
   · rw [hdirtya j (busy_ne hk hq)]; exact hrel.clean j q hq
   · exact ⟨hentry r h1 h2, by rw [hlive.1]; exact (hrel.entry r h1 h2).2⟩
+  · obtain ⟨e1, e2⟩ := hheld j q p hq (.inr he)
+    obtain ⟨h1, h2, h3, h4⟩ := hrel.errB j q hq p he
+    exact ⟨hownr j p (busy_ne hk hq) h1, by rw [e1]; exact h2, by rw [e2]; exact h3, h4⟩
 
 end
 

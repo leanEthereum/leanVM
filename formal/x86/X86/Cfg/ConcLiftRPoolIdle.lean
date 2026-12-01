@@ -18,21 +18,22 @@ open Std X86.End
 @[expose] public section
 
 section
-variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn} {F : TaskFamily} {m0 : MachineData}
+variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn}
+  {errno : BitVec 64 → BitVec 64 → Prop} {F : TaskFamily} {m0 : MachineData}
   {R0 : MachineData → Reg} {x : DState} {σr : CState} {gr : Ghost} {pf : Nat → Option PendRun} {N : Nat}
 
-theorem RelR.idle_mem (hrel : RelR stack ext F m0 R0 x σr gr pf N) (hid : ∀ j, pf j = none) (p : BitVec 64) :
+theorem RelR.idle_mem (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) (hid : ∀ j, pf j = none) (p : BitVec 64) :
     σr.mem[p]? = x.1.1.mem[p]? := by
   rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]
-  exact hrel.out p fun j q hq ↦ by rw [hid j] at hq; cases hq
+  exact hrel.out p (fun j q hq ↦ by rw [hid j] at hq; cases hq) fun j q hq ↦ by rw [hid j] at hq; cases hq
 
-theorem RelR.idle_live (hrel : RelR stack ext F m0 R0 x σr gr pf N) (hid : ∀ j, pf j = none) :
+theorem RelR.idle_live (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) (hid : ∀ j, pf j = none) :
     σr.live = x.1.1.live := funext fun r ↦ by
   rcases hrel.live r with e | ⟨j, q, hq, -⟩
   · exact e
   · rw [hid j] at hq; cases hq
 
-theorem RelR.idle_own (hrel : RelR stack ext F m0 R0 x σr gr pf N) (hid : ∀ j, pf j = none) (p : BitVec 64)
+theorem RelR.idle_own (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) (hid : ∀ j, pf j = none) (p : BitVec 64)
     (j : Nat) : gr.own p = .thread j ↔ x.1.2.own p = .thread j := by
   rcases hrel.own p with e | ⟨-, hnt, hf | ⟨j', q, hq, -⟩⟩
   · rw [e]
@@ -40,7 +41,7 @@ theorem RelR.idle_own (hrel : RelR stack ext F m0 R0 x σr gr pf N) (hid : ∀ j
   · rw [hid j'] at hq; cases hq
 
 /-- With no task in progress, the real state is one the caller does not see. -/
-theorem RelR.idle_unseen (hrel : RelR stack ext F m0 R0 x σr gr pf N) (hid : ∀ j, pf j = none) (k : Nat) :
+theorem RelR.idle_unseen (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) (hid : ∀ j, pf j = none) (k : Nat) :
     Unseen3 x.1.2 k x.1.1 σr :=
   ⟨hrel.idle_live hid, hrel.thr k (hid k), fun j _ ↦ .inl (hrel.thr j (hid j)), fun p ↦ .inl (hrel.idle_mem hid p)⟩
 
@@ -53,9 +54,10 @@ theorem localCall3_congr {O : Oracle} {a : Int64} {σ : CState} {g g' : Ghost} {
 
 /-- **A pool thread's external call with no task in progress**: `dexec`'s external arm and the call's locality on
 the real machine, from the two-phase machine's arm and its locality at every state the caller does not see. -/
-theorem poolExtR0 {O : Oracle} (hrel : RelR stack ext F m0 R0 x σr gr pf N) (hid : ∀ j, pf j = none) {k : Nat}
+theorem poolExtR0 {O : Oracle} (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) (hid : ∀ j, pf j = none) {k : Nat}
     {a : Int64} {U : BitVec 64 → Prop} (hU : ∀ p, F.ro m0 p → ¬ U p) {P : DState → Prop}
-    {Q : CState × Ghost → Prop} (hQ : ∀ x', P x' → ∀ σr' gr', RelR stack ext F m0 R0 x' σr' gr' pf N → Q (σr', gr'))
+    {Q : CState × Ghost → Prop}
+    (hQ : ∀ x', P x' → ∀ σr' gr', RelR stack ext errno F m0 R0 x' σr' gr' pf N → Q (σr', gr'))
     (hloc : ∀ σ2, Unseen3 x.1.2 k x.1.1 σ2 → LocalCall3 O a σ2 x.1.2 k)
     (hex : ∀ σ', O.call a k x.1.1 σ' →
       (∀ p, σ'.mem[p]? ≠ x.1.1.mem[p]? → x.1.2.own p = .thread k ∨ x.1.1.mem[p]? = none) ∧
@@ -102,7 +104,7 @@ theorem poolExtR0 {O : Oracle} (hrel : RelR stack ext F m0 R0 x σr gr pf N) (hi
   · have hnone : ∀ j q, pf j ≠ some q := fun j q h ↦ by rw [hid j] at h; cases h
     have hk : pf k = none := hid k
     refine hrel.poolR hk (fun j _ ↦ (hsm.2.1 j).1 (hrel.thr j (hid j))) (fun j q hq ↦ absurd hq (hnone j q))
-      (fun p _ ↦ by rw [G, G]; exact hm' p) (fun j q p hq ↦ absurd hq (hnone j q))
+      (fun p _ _ ↦ by rw [G, G]; exact hm' p) (fun j q p hq ↦ absurd hq (hnone j q))
       ⟨?_, hPS.2.2.1⟩ (fun p ↦ .inl rfl) (fun j p hjk ho ↦ hof.own_of p hjk ((hgo p j).mp ho)) rfl
       (fun j hjk ↦ hof.2.2 j hjk) hPS.2.1 (fun p hr _ ↦ hPS.1 p fun h ↦ hU p hr h.1) (fun p k' hn ho ↦ ?_)
       (fun j q p k' hq ↦ absurd hq (hnone j q)) (fun r h1 h2 ↦ ?_)

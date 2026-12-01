@@ -45,7 +45,7 @@ theorem site_dCreate {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxO
     (hph : ps.d = .spawn (k + 1)) (hq : a.qd = 64) {r : Run} (hr : f c.i0 = some r) (hat : r.at)
     (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 65 → DBase c 0 1 s → dSpawn c (k + 1) s → rq s .rax = 0#64 →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (.spawn k) 67, dW c, fun _ ↦ True⟩) {m2 : Nat} :
-    athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.F c.m0 U x c.i0
+    athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.errno c.F c.m0 U x c.i0
       fun y ↦ (∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2)) ∨ Aborted y.1.1 := by
   obtain ⟨t, ht, -, hbj, hg⟩ := h.dSite hr hat
   rw [hph, hq] at hg

@@ -32,11 +32,12 @@ theorem regIn_of_cond {F : TaskFamily} {m0 m : MachineData} {s e : Nat} {L : Reg
   unfold regIn; exact ite_eq_left_of_eq_true _ _ (eq_true hc)
 
 section
-variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn} {F : TaskFamily} {m0 : MachineData}
+variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn}
+  {errno : BitVec 64 → BitVec 64 → Prop} {F : TaskFamily} {m0 : MachineData}
   {R0 : MachineData → Reg} {x : DState} {σr : CState} {gr : Ghost} {pf : Nat → Option PendRun} {N : Nat}
 
 /-- An entry of a run's registry that differs from its first is at a byte it allocated. -/
-theorem RelR.rx_fresh (hrel : RelR stack ext F m0 R0 x σr gr pf N) {j : Nat} {q : PendRun} {ta tr : Thread}
+theorem RelR.rx_fresh (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {j : Nat} {q : PendRun} {ta tr : Thread}
     (hp : PendA stack ext F m0 R0 x.1.1 σr gr j q ta tr) {r : BitVec 64} (hr : q.2.2 r ≠ regStart F m0 R0 q.1 r) :
     freshR q r := by
   obtain ⟨_, hx⟩ := hp.rx r hr
@@ -58,10 +59,10 @@ theorem RelR.rx_fresh (hrel : RelR stack ext F m0 R0 x σr gr pf N) {j : Nat} {q
 
 /-- **A task's start**: the two-phase machine's `TileStartD`, the real machine standing still. -/
 theorem startR (hT : TaskSpecsSR stack ext R0 F) (hTD : TileDisjoint F) (hd : F.dpre m0)
-    (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} {ta : Thread}
+    (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat} {ta : Thread}
     (hk : pf k = none) (hta : x.1.1.threads k = some ta) (hrun : ta.status = .run) (hpc : ta.pc = F.fn)
-    {P : DState → Prop} (hst : TileStartD F m0 x k ta P) :
-    ∃ x' y, P x' ∧ RelR stack ext F m0 R0 x' σr gr (upd pf k (some y)) (max N (k + 1)) ∧ x'.1 = x.1 := by
+    {P : DState → Prop} (hes : ErrnoStart errno F m0 x k ta) (hst : TileStartD F m0 x k ta P) :
+    ∃ x' y, P x' ∧ RelR stack ext errno F m0 R0 x' σr gr (upd pf k (some y)) (max N (k + 1)) ∧ x'.1 = x.1 := by
   obtain ⟨hlt, hle, hview, hown, hdirty, hP⟩ := hst
   have hn := hrel.thr k hk
   rw [hta] at hn
@@ -83,19 +84,22 @@ theorem startR (hT : TaskSpecsSR stack ext R0 F) (hTD : TileDisjoint F) (hd : F.
     have ho := hown p hpd.1 hs
     refine ⟨?_, hs, (hrel.own_eq hs).trans ho⟩
     rw [hm]
-    refine hrel.out p fun j' q hq hpd' ↦ ?_
-    have := (hrel.held_own hq hpd').symm.trans ((hrel.own_eq hs).trans ho)
-    obtain rfl := Owner.thread.inj this
-    rw [hk] at hq; cases hq
+    refine hrel.out p (fun j' q hq hpd' ↦ ?_) fun j' q hq he ↦ ?_
+    · have := (hrel.held_own hq hpd').symm.trans ((hrel.own_eq hs).trans ho)
+      obtain rfl := Owner.thread.inj this
+      rw [hk] at hq; cases hq
+    · have := (hrel.err_own hq he).symm.trans ((hrel.own_eq hs).trans ho)
+      obtain rfl := Owner.thread.inj this
+      rw [hk] at hq; cases hq
   have hnf : ∀ p, ¬ freshR y p := fun p h ↦ by
     have h1 : m1.dmem.get? p = none := h.1
     have h2 : (m1.dmem.get? p).isSome := h.2
     rw [h1] at h2; cases h2
   have hheld : ∀ p, heldR F m0 y p → privR F m0 y p := fun p h ↦ h.resolve_right (hnf p)
   refine ⟨(x.1, setB x.2 k true), y, hP, ⟨fun j hj ↦ ?_, fun j ↦ ?_, fun j hj ↦ ?_, fun j a ha ↦ ?_,
-    fun p hno ↦ ?_, fun r ↦ ?_, fun p ↦ ?_, hrel.dirty, hrel.ro, hrel.roOwn, fun j a ha ↦ ?_, hrel.ufree,
+    fun p hno hne ↦ ?_, fun r ↦ ?_, fun p ↦ ?_, hrel.dirty, hrel.ro, hrel.roOwn, fun j a ha ↦ ?_, hrel.ufree,
     hrel.nozero, fun j a p k' ha hf ↦ ?_, hrel.entry, fun j a ha p hp ↦ ?_,
-    fun j a ha ↦ ?_⟩, rfl⟩
+    fun j a ha ↦ ?_, fun j a ha p he ↦ ?_⟩, rfl⟩
   · have hjk : j ≠ k := by omega
     rw [upd_ne _ _ hjk]; exact hrel.bound j (by omega)
   · by_cases hjk : j = k
@@ -129,9 +133,9 @@ theorem startR (hT : TaskSpecsSR stack ext R0 F) (hTD : TileDisjoint F) (hd : F.
           · rw [rget_not hv] at hc; cases hc
         rw [this, hx] at hc; cases hc
     · exact hrel.pend j a (hkey j a ha hjk)
-  · refine hrel.out p fun j q hq hpd ↦ hno j q ?_ hpd
-    have hjk : j ≠ k := busy_ne hk hq
-    rw [upd_ne _ _ hjk]; exact hq
+  · refine hrel.out p (fun j q hq hpd ↦ hno j q ?_ hpd) fun j q hq he ↦ hne j q ?_ he
+    · rw [upd_ne _ _ (busy_ne hk hq)]; exact hq
+    · rw [upd_ne _ _ (busy_ne hk hq)]; exact hq
   · rcases hrel.live r with e | ⟨j, a, ha, hne⟩
     · exact .inl e
     · exact .inr ⟨j, a, by rw [upd_ne _ _ (busy_ne hk ha)]; exact ha, hne⟩
@@ -152,6 +156,11 @@ theorem startR (hT : TaskSpecsSR stack ext R0 F) (hTD : TileDisjoint F) (hd : F.
   · by_cases hjk : j = k
     · subst hjk; rw [upd_self] at ha; cases ha; rfl
     · exact hrel.vfs j a (hkey j a ha hjk)
+  · by_cases hjk : j = k
+    · subst hjk; rw [upd_self] at ha; cases ha
+      obtain ⟨ho, hx, hv⟩ := hes p he
+      refine ⟨(hrel.own_eq hx).trans ho, hrel.mapped hx, hx, rget_not hv, rget_not hv⟩
+    · exact hrel.errB j a (hkey j a ha hjk) p he
 
 end
 

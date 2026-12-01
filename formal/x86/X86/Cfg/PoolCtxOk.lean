@@ -97,7 +97,7 @@ theorem poolCode2R_of {e : Env} {O2 : Oracle} {F : TaskFamily} {D : Nat}
     (hseg : ∀ c : Ctx, c.toEnv = e → CtxOk c → PoolSegs c)
     (hwo : ∀ (c : Ctx) x ps a f, c.toEnv = e → Inv c.F.n c.T ps → RelP c x ps a f → ps.d = .done →
       ∀ d ∈ a.ws, ∀ p, x.1.2.own p = .thread d.tid → wRegion e d p) :
-    PoolCode2R (poolM e) (poolO e O2) D F (entryG e F R0) :=
+    PoolCode2R (poolM e) (poolO e O2) e.errno D F (entryG e F R0) :=
   poolCode2R he hX hok (fun σ t ws _ _ _ _ hpre _ hTl hT32 ↦
     have hc := ctxOk_of hf hpre (hent σ t hpre).1 (hent σ t hpre).2 ws hTl hT32
     ⟨hc, hseg _ rfl hc⟩) hwo

@@ -39,7 +39,7 @@ theorem site_wTaskEnd {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f)
     {k : Nat} {d : WkD} {w : Wk} {s e : Nat} (hd : a.ws[k]? = some d) (hw : ps.ws[k]? = some w)
     (hph : w.ph = .task s e) (hbj : x.2 d.tid = true) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   intro t ht _
   refine ⟨fun _ ↦ ?_, fun hb ↦ absurd (hbj.symm.trans hb) (by decide),
     fun hb ↦ absurd (hbj.symm.trans hb) (by decide)⟩
@@ -78,7 +78,8 @@ theorem site_wTaskEnd {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
   have hpr : ∀ p, privOf c.F c.m0 t.cpu p ↔
       c.F.out s e c.m0 p ∨ InRange (stackWin c.F.stack t.cpu) (c.F.stack + 8) p := fun p ↦ by
     unfold privOf; rw [hs, hes]
-  intro m1 m1' c' hm1 hview hvm hpost hrsp' hdomm hdom2 hkeep hc' hfs σ' g' hthr hlive hmem1 hmem2 hdirty hown
+  intro m1 m1' c' hm1 hview hvm hpost hrsp' hdomm hdom2 hkeep hc' hfs σ' g' hthr hlive hmem1 hmem2 hmemE hdirty
+    hown
   rw [hs, hes] at hview hpost
   have hm1r : m1.regs = t.cpu.regs := by have := congrArg MachineData.regs hm1; exact this.symm
   have hm1d : m1.df = t.cpu.df := by have := congrArg MachineData.df hm1; exact this.symm
@@ -127,7 +128,7 @@ theorem site_wTaskEnd {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     · exact hapart _ (win_in (o := 80) (S := c.F.stack) (stk := c.stk) (by omega) (by omega) hstk
         (by rw [← hrsp]; exact hwn)) (he.itIn d.fs)
   have hITσ : σ'.mem.get? (inTaskOf d.fs) = x.1.1.mem.get? (inTaskOf d.fs) := by
-    refine hmem2 _ fun hc0 ↦ ?_
+    refine hmem2 _ (fun hc0 ↦ ?_) fun hE ↦ he.errIT _ _ hE (by rw [show t.fs = d.fs from hfs0])
     rcases hc0 with ⟨h1, -⟩ | ⟨h1, h2⟩
     · exact hITp h1
     · rcases hdom2 _ h2 with h3 | h3
@@ -140,8 +141,9 @@ theorem site_wTaskEnd {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
   have hdepth : wDepth c.toEnv (retOf m1) 72 := .inr (.inr (.inr (.inr (.inl ⟨55, by decide, hret55, rfl⟩))))
   refine I_act hinv (act_wk hw (w' := ⟨.observe, w.cur⟩) (s' := { ps with done := ps.done ++ [(s, e)] })
     (by unfold wNext; rw [hph]; exact ⟨rfl, rfl⟩))
-    (h.wEnd hc hinv hd hw hph ht hpr hwin hview hpost hdomm hdom2 (t' := { t with cpu := c', pc := retOf m1 })
-      hthr rfl hlive hmem1 hmem2 hdirty hown (by rw [hs0]; simp [wStatus]) ⟨hfs', 72, hdepth, hsp⟩ ?_)
+    (h.wEnd hc hinv hd hw hph ht hpr hwin he.errIn he.errIT hfs0 hview hpost hdomm hdom2
+      (t' := { t with cpu := c', pc := retOf m1 }) hthr rfl hlive hmem1 hmem2 hmemE hdirty hown
+      (by rw [hs0]; simp [wStatus]) ⟨hfs', 72, hdepth, hsp⟩ ?_)
   refine ⟨⟨hsp, hfs', by show c'.df = false; rw [hc'd, hdf, hm1d]; exact hB.df, ?_,
     (hcs .r15 rfl).trans hB.r15, (hcs .rbx rfl).trans hB.rbx⟩, .inl ⟨rfl, hret55, ?_⟩⟩
   · refine inTaskIs_keep hB.inTask hfs (fun _ ↦ ?_) (fun _ ↦ ?_)

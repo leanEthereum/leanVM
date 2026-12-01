@@ -1,6 +1,7 @@
 module
 
 public import X86.Cfg.ConcLiftRStep
+public import X86.Cfg.ConcLiftRErrno
 
 /-!
 # The lifting theorem for allocating families: a task's allocator call
@@ -20,11 +21,12 @@ open Std X86.End
 @[expose] public section
 
 section
-variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn} {F : TaskFamily} {m0 : MachineData}
+variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn}
+  {errno : BitVec 64 → BitVec 64 → Prop} {F : TaskFamily} {m0 : MachineData}
   {R0 : MachineData → Reg} {x : DState} {σr : CState} {gr : Ghost} {pf : Nat → Option PendRun} {N : Nat}
 
 /-- A byte in a busy thread's run that is another thread's under the real ghost is not in its view. -/
-theorem RelR.run_not_own (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext F m0 R0 x σr gr pf N)
+theorem RelR.run_not_own (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext errno F m0 R0 x σr gr pf N)
     {j : Nat} {q : PendRun} {ta tr : Thread} (hp : PendA stack ext F m0 R0 x.1.1 σr gr j q ta tr) {k : Nat}
     (hjk : j ≠ k) {p : BitVec 64} (hm : (q.2.1.data.dmem.get? p).isSome) : gr.own p ≠ .thread k := by
   intro ho
@@ -37,18 +39,18 @@ theorem RelR.run_not_own (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR st
   · cases h
 
 /-- **A task's allocator call**, on the disciplined machine. -/
-theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) (hd : F.dpre m0)
-    (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} {q : PendRun} {tr : Thread}
+theorem allocR {O : Oracle} (hAI : AllocInA O stack ext errno) (hTD : TileDisjoint F) (hd : F.dpre m0)
+    (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat} {q : PendRun} {tr : Thread}
     (hk : pf k = some q) (htr : σr.threads k = some tr) {f : AllocFn} (hf : ext q.2.1.pc = some f)
     {mid : PendRun → Prop}
     (hreq : ReqR stack q.2.2 f q.2.1.data (taskW F m0 q.1) (fun p ↦ q.1.dmem.get? p = none))
     (hall : ∀ y, callR stack ext q.2 y → SameOutside q.2.1.data.dmem y.1.data.dmem (taskW F m0 q.1) ∧ mid (q.1, y)) :
     O.isExt tr.pc ∧ LocalCall3 O tr.pc σr gr k ∧ (∃ σr', O.call tr.pc k σr σr') ∧
-    ∀ σr', O.call tr.pc k σr σr' → σr' = abortAt σr k tr ∨
-      (∀ p, σr'.mem[p]? ≠ σr.mem[p]? → gr.own p = .thread k ∨ σr.mem[p]? = none) ∧
+    ∀ σr', O.call tr.pc k σr σr' →
+      (∀ p, σr'.mem[p]? ≠ σr.mem[p]? → gr.own p = .thread k ∨ σr.mem[p]? = none) ∧ (Aborted σr' ∨
       ∃ g', ownFrame σr gr g' k ∧ ∃ y, mid y ∧
         (Eventually (pstepR stack ext F m0) (pQR F) y →
-          RelR stack ext F m0 R0 x σr' g' (upd pf k (some y)) N) := by
+          RelR stack ext errno F m0 R0 x σr' g' (upd pf k (some y)) N)) := by
   obtain ⟨ta, tr', hp⟩ := hrel.pend k q hk
   obtain rfl : tr = tr' := by have := hp.htr; rw [htr] at this; exact Option.some.inj this
   have ha : ext tr.pc = some f := by rw [hp.rpc]; exact hf
@@ -100,11 +102,45 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
     (fun hpm p hp ↦ hown p (by subst hpm; exact .inr hp)) (fun p hp ↦ hown p (.inl hp))
     (localCall3_allocOracleD stack ext ha htr hown hex)
   have hexA := allocOracleA_total stack ext ha htr hneed fun _ ↦ hex
-  refine ⟨hext, fun σ2 hu ↦ ?_, hexA.imp fun _ h ↦ (hiff _ _ _).mpr h, fun σr' hc ↦ ?_⟩
-  · obtain ⟨h1, h2⟩ := hloc σ2 hu
+  have hfs : tr.fs = runFs q := by
+    unfold Thread.fs runFs; rw [← hrel.vfs k q hk, hregs]
+  have herr : ∀ p, errno tr.fs p → gr.own p = .thread k ∧ (σr.mem[p]?).isSome := fun p he ↦ by
+    rw [hfs] at he
+    obtain ⟨e1, e2, -⟩ := hrel.errB k q hk p he
+    exact ⟨e1, by rw [← ExtHashMap.get?_eq_getElem?]; exact e2⟩
+  have hlocE := localCall3_errnoW (errno := errno) (localCall3_guard hloc) htr herr
+  have hexE : ∃ σr', (((allocOracleA stack ext).guard AllocGuard).errnoW errno).call tr.pc k σr σr' := by
+    obtain ⟨σ1, h1⟩ := allocOracleA_guard_total hexA.choose_spec
+    exact ⟨σ1, errnoW_of h1 htr fun p hp ↦ (herr p hp).2⟩
+  refine ⟨hext, fun σ2 hu ↦ ?_, hexE.imp fun _ h ↦ (hiff _ _ _).mpr h, fun σE hcE ↦ ?_⟩
+  · obtain ⟨h1, h2⟩ := hlocE σ2 hu
     exact ⟨h1.imp fun _ h ↦ (hiff _ _ _).mpr h,
       fun σ2' hc2 ↦ (h2 σ2' ((hiff _ _ _).mp hc2)).imp fun _ h ↦ ⟨(hiff _ _ _).mpr h.1, h.2⟩⟩
-  rcases ((hiff _ _ _).mp hc).2 with ⟨hcD, hok⟩ | ⟨f1, t1, -, -, ht1, rfl⟩
+  obtain ⟨t0, σr', ht0, -, ⟨⟨-, hc1⟩, -⟩, hthE, hWl, hWo, hWd⟩ := (hiff _ _ _).mp hcE
+  rw [htr] at ht0; cases ht0
+  have hEe : ∀ p, σE.mem[p]? ≠ σr'.mem[p]? → errno tr.fs p := fun p hne ↦
+    Classical.byContradiction fun h ↦ hne (hWo p h)
+  suffices hold : σr' = abortAt σr k tr ∨
+      (∀ p, σr'.mem[p]? ≠ σr.mem[p]? → gr.own p = .thread k ∨ σr.mem[p]? = none) ∧
+      ∃ g', ownFrame σr gr g' k ∧ ∃ y : PendRun, y.1 = q.1 ∧ mid y ∧
+        (Eventually (pstepR stack ext F m0) (pQR F) y →
+          RelR stack ext errno F m0 R0 x σr' g' (upd pf k (some y)) N) by
+    rcases hold with rfl | ⟨hwr, g', hof, y, hy1, hy, hR⟩
+    · refine ⟨fun p hne ↦ .inl (herr p (hEe p hne)).1, .inl ⟨k, { tr with status := .aborted }, ?_, rfl⟩⟩
+      rw [hthE]; simp [abortAt, setThread]
+    refine ⟨fun p hne ↦ ?_, .inr ⟨g', hof, y, hy, fun hev ↦ (hR hev).mem_congr hthE hWl (fun p ↦ ?_) fun p hne ↦ ?_⟩⟩
+    · by_cases he : errno tr.fs p
+      · exact .inl (herr p he).1
+      · exact hwr p (by rw [← hWo p he]; exact hne)
+    · rw [ExtHashMap.get?_eq_getElem?, ExtHashMap.get?_eq_getElem?]
+      by_cases he : errno tr.fs p
+      · exact hWd p he
+      · rw [hWo p he]
+    · rw [ExtHashMap.get?_eq_getElem?, ExtHashMap.get?_eq_getElem?] at hne
+      refine ⟨k, y, upd_self _ _ _, ?_⟩
+      have := hEe p hne
+      rw [hfs] at this; unfold runFs at this ⊢; rw [hy1]; exact this
+  rcases hc1 with ⟨hcD, hok⟩ | ⟨f1, t1, -, -, ht1, rfl⟩
   rotate_left
   · rw [htr] at ht1; cases ht1; exact .inl rfl
   refine .inr ?_
@@ -169,7 +205,7 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
       | none => exact .inr (.inr ⟨rfl, rfl, hg2 p (by rw [h1]; rfl) h2⟩)
       | some w => exact .inl (hg3 p (by rw [h1]; rfl) (by rw [h2]; rfl))
   have hclean : gr.dirty k = false := by rw [hrel.dirty]; exact hrel.clean k q hk
-  refine ⟨fun p hne ↦ ?_, g', ⟨fun p hne ↦ ?_, hclean, fun _ _ ↦ rfl⟩, (q.1, y), hmid, fun hev ↦ ?_⟩
+  refine ⟨fun p hne ↦ ?_, g', ⟨fun p hne ↦ ?_, hclean, fun _ _ ↦ rfl⟩, (q.1, y), rfl, hmid, fun hev ↦ ?_⟩
   · by_cases hfp' : allocFp stack σr.live f (tdata tr σr.mem) p
     · exact .inl (hown p hfp')
     · cases hs : σr.mem[p]? with
@@ -405,9 +441,9 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
     · refine .inr ⟨h.1, ?_⟩
       show (mv'.get? p).isSome
       rw [hmv p (.inl h.2), G]; exact hs'
-  refine ⟨fun j hj ↦ ?_, fun j ↦ ?_, fun j hj ↦ ?_, fun j a ha' ↦ ?_, fun p hno ↦ ?_, fun r ↦ ?_, fun p ↦ ?_,
+  refine ⟨fun j hj ↦ ?_, fun j ↦ ?_, fun j hj ↦ ?_, fun j a ha' ↦ ?_, fun p hno hne ↦ ?_, fun r ↦ ?_, fun p ↦ ?_,
     hrel.dirty, hrel.ro, hrel.roOwn, fun j a ha' ↦ ?_, fun p k' hn ↦ ?_, fun r hr ↦ ?_, fun j a p k' ha' hf' ↦ ?_,
-    fun r h1 h2 ↦ ?_, fun j a ha' p hp' ↦ ?_, fun j a ha' ↦ ?_⟩
+    fun r h1 h2 ↦ ?_, fun j a ha' p hp' ↦ ?_, fun j a ha' ↦ ?_, fun j a ha' p he ↦ ?_⟩
   · have hjk : j ≠ k := fun h ↦ by subst h; rw [hrel.bound _ hj] at hk; cases hk
     rw [upd_ne _ _ hjk]; exact hrel.bound j hj
   · by_cases hjk : j = k
@@ -446,13 +482,16 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
       hno j a (by rw [upd_ne _ _ hjk]; exact ha) h
     by_cases hc : σr'.mem[p]? = σr.mem[p]?
     · rw [G, hc, ← G]
-      refine hrel.out p fun j a ha h ↦ ?_
-      by_cases hjk : j = k
-      · rw [hjk, hk] at ha; cases ha
-        rcases h with h | h
-        · exact hnk (.inl h)
-        · exact hnk (hnkq p (.inr h) (by rw [hc]; exact hσV p h.2))
-      · exact hnj j a hjk ha h
+      refine hrel.out p (fun j a ha h ↦ ?_) fun j a ha he ↦ ?_
+      · by_cases hjk : j = k
+        · rw [hjk, hk] at ha; cases ha
+          rcases h with h | h
+          · exact hnk (.inl h)
+          · exact hnk (hnkq p (.inr h) (by rw [hc]; exact hσV p h.2))
+        · exact hnj j a hjk ha h
+      · by_cases hjk : j = k
+        · rw [hjk, hk] at ha; cases ha; exact hne k q' (upd_self _ _ _) he
+        · exact hne j a (by rw [upd_ne _ _ hjk]; exact ha) he
     · cases hs : σr.mem[p]? with
       | none =>
         exfalso
@@ -556,6 +595,21 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
     · subst hjk; rw [upd_self] at ha'; cases ha'
       exact (callR_fs hcall).trans (hrel.vfs j q hk)
     · rw [upd_ne _ _ hjk] at ha'; exact hrel.vfs j a ha'
+  · by_cases hjk : j = k
+    · subst hjk; rw [upd_self] at ha'; cases ha'
+      obtain ⟨e1, e2, e3, e4, e5⟩ := hrel.errB j q hk p he
+      have hs1 : (σr.mem[p]?).isSome := by rw [← G]; exact e2
+      have hs2 : (σr'.mem[p]?).isSome := by rw [hkeep p (hrel.err_not_held hk hk he) hs1]; exact hs1
+      refine ⟨by rw [hg3 p hs1 hs2]; exact e1, by rw [G]; exact hs2, e3, e4, ?_⟩
+      show mv'.get? p = none
+      refine hmvn p fun h ↦ h.elim (fun h ↦ ?_) fun h ↦ ?_
+      · change (q.2.1.data.dmem.get? p).isSome at h; rw [e5] at h; cases h
+      · rw [h] at hs1; cases hs1
+    · rw [upd_ne _ _ hjk] at ha'
+      obtain ⟨e1, e2, e3, e4, e5⟩ := hrel.errB j a ha' p he
+      have hs1 : (σr.mem[p]?).isSome := by rw [← G]; exact e2
+      have hs2 : (σr'.mem[p]?).isSome := by rw [hkeep p (hrel.err_not_held ha' hk he) hs1]; exact hs1
+      exact ⟨by rw [hg3 p hs1 hs2]; exact e1, by rw [G]; exact hs2, e3, e4, e5⟩
 end
 
 end

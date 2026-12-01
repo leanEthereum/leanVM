@@ -80,7 +80,8 @@ theorem dEnd_base {c : Ctx} {x : DState} {ps : PS} {a : Aux} {s e : Nat} {t : Th
     intro p hp hnw
     have ho := h.ghost.disp p (.inl hp)
     have hm := T.ownM ho
-    refine locOf_get_eq ho (by rw [T.gm hm]; exact ho) (T.keepx hm fun hpp ↦ ?_)
+    refine locOf_get_eq ho (by rw [T.gm hm]; exact ho) (T.keepx hm (fun hpp ↦ ?_) fun hE ↦ hc.winErr p
+      (by have h0 : t.cpu.regs.fsBase = c.m0.regs.fsBase := hB.fs; rw [h0] at hE; exact hE) hp)
     rcases (T.pr p).mp hpp with h1 | h1
     · exact hc.winApart p hp (.inr (hc.sub _ _ p T.se T.en h1))
     · exact hnw h1
@@ -137,7 +138,7 @@ theorem dEnd_base {c : Ctx} {x : DState} {ps : PS} {a : Aux} {s e : Nat} {t : Th
       · exact hc.winIT ((hwin _ hwn).mono (Nat.le_add_right _ _))
     refine inTaskIs_keep hB.inTask (by rw [ht', hfs]) (fun _ ↦ ?_) (fun _ ↦ ?_)
     · rw [hfs0, T.gm hITm]; exact hITo
-    · rw [hfs0]; exact T.keepx hITm hITp
+    · rw [hfs0]; exact T.keepx hITm hITp fun hE ↦ T.errIT _ hE (by rw [hfs0])
 
 /-- The protocol state after the dispatcher's task over `s..e`, its control point `d'`. -/
 abbrev dEndPS (ps : PS) (s e : Nat) (d' : DPh) : PS := { ps with done := ps.done ++ [(s, e)], d := d' }

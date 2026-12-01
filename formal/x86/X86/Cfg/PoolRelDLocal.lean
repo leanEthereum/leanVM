@@ -65,7 +65,7 @@ theorem site_dLocal {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ctx
     (hwords : ∀ m, Words c ps a m → Words c ps' { a with qd := q' } m)
     (hl : ∀ s, dMap c s → dGoal c ps.d a.qd s →
       lstep c.toEnv ⟨s, dGoal c ps'.d q', dW c, fun _ ↦ True⟩ (Eventually (lstep c.toEnv) Run.at)) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst0, hbj, hg⟩ := h.dSite hr hat
   obtain ⟨hpc, hlk, hstep⟩ := hl _ (h.dMapL hc _) hg
   intro t1 ht1 _
@@ -152,7 +152,7 @@ theorem site_dInline0 {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hX : ExtTra
     (hd : ps.d = .inlineTask) (hn0 : c.F.n = 0) {r : Run} (hr : f c.i0 = some r) (hat : r.at) {q' : Nat}
     (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 198 → DBase c 0 0 s →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .done q', dW c, fun _ ↦ True⟩) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   have hnp : ps.d ≠ .publish := by rw [hd]; exact fun e ↦ by cases e
   have hnp' : DPh.done ≠ .publish := fun e ↦ by cases e
   have hD := hc.D

@@ -156,7 +156,7 @@ theorem site_wInc {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
     (hseg : ∀ s, wMap d s → wFr c.toEnv d s → s.pc = wA c.toEnv 26 → WBase d (seenOf a.pub w) 0 s →
       Eventually (lstep c.toEnv) Run.at ⟨s, wGoal c d (seenOf a.pub w) .wait 32, wW c.toEnv d, wFr c.toEnv d⟩)
     {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.wkSite hd hw hr hat
   rw [hph] at hg hst
   obtain ⟨hpc, hB⟩ := hg
@@ -194,7 +194,7 @@ theorem site_wDec {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
     (hseg : ∀ s, wFr c.toEnv d s → s.pc = wA c.toEnv 34 → WBase d (seenOf a.pub w) 0 s →
       Eventually (lstep c.toEnv) Run.at ⟨s, wGoal c d (seenOf a.pub w) .check 35, wW c.toEnv d, wFr c.toEnv d⟩)
     {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.wkSite hd hw hr hat
   rw [hph] at hg hst
   obtain ⟨hpc, hB⟩ := hg

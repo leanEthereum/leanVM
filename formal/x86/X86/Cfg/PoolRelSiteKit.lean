@@ -143,11 +143,11 @@ theorem poolStepA_site {F : TaskFamily} {m0 : MachineData} {U : BitVec 64 → Pr
     fun p k hn ho ↦ by rw [hfree p hn] at ho; cases ho⟩
 
 /-- **A site step** of a thread neither busy nor at the task's entry nor at an external entry. -/
-theorem athread_site {O : Oracle} {F : TaskFamily} {m0 : MachineData} {U : BitVec 64 → Prop} {x : DState} {j : Nat}
-    {P : DState → Prop}
+theorem athread_site {O : Oracle} {errno : BitVec 64 → BitVec 64 → Prop} {F : TaskFamily} {m0 : MachineData}
+    {U : BitVec 64 → Prop} {x : DState} {j : Nat} {P : DState → Prop}
     (h : ∀ t, x.1.1.threads j = some t → t.status = .run → x.2 j = false ∧ t.pc ≠ F.fn ∧ ¬ O.isExt t.pc ∧
       dexec O x.1.1 x.1.2 j fun y ↦ PoolStepA F m0 U x.1 y ∧ P (y, x.2)) :
-    athreadStepR O F m0 U x j P := by
+    athreadStepR O errno F m0 U x j P := by
   intro t ht hr
   obtain ⟨hb, hfn, hx, hd⟩ := h t ht hr
   exact ⟨fun hb' ↦ absurd (hb.symm.trans hb') (by decide), fun _ hf ↦ absurd hf hfn,

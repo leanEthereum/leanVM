@@ -19,7 +19,8 @@ open Std X86.End
 @[expose] public section
 
 section
-variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn} {F : TaskFamily} {m0 : MachineData}
+variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn}
+  {errno : BitVec 64 → BitVec 64 → Prop} {F : TaskFamily} {m0 : MachineData}
   {R0 : MachineData → Reg} {x : DState} {σr : CState} {gr : Ghost} {pf : Nat → Option PendRun} {N : Nat}
 
 open Classical in
@@ -39,7 +40,7 @@ theorem realG_not {x : DState} {gr g' : Ghost} {K : BitVec 64 → Prop} {p : Bit
   unfold realG; exact ite_eq_right_of_eq_false _ _ (eq_false h)
 
 /-- The ghost relation after a pool step of thread `k`, from what the step does to the two-phase ghost. -/
-theorem RelR.ghost_after (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} {σa' : CState} {g' : Ghost}
+theorem RelR.ghost_after (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat} {σa' : CState} {g' : Ghost}
     (hcl : ∀ p k', σa'.mem.get? p = none → g'.own p = .thread k' →
       x.1.1.mem.get? p = none ∧ x.1.2.own p = .thread k')
     (hoi : ∀ j p, j ≠ k → x.1.2.own p = .thread j → g'.own p = .thread j)
@@ -89,14 +90,14 @@ theorem liftView_none {M : DataMem} {A : BitVec 64 → Prop} {s' : MachineState}
 
 /-- **After a pool instruction** of thread `k` to `s'` on its view, with the two-phase ghost `g'`, the machines are
 related, the real ghost `realG`. -/
-theorem RelR.instrR (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none) {ta : Thread}
+theorem RelR.instrR (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none) {ta : Thread}
     {d : DataMem} {U : BitVec 64 → Prop} (hU : ∀ p, F.ro m0 p → ¬ U p) {s' : MachineState}
     (hdom : ∀ p, p ∈ s'.data.dmem ↔ p ∈ restrictTo x.1.1.mem (accOf x.1.2 k ta)) {g' : Ghost}
     (hPS : PoolStepA F m0 U x.1 (x.1.1.after k ta
       ⟨{ s'.data with dmem := liftView x.1.1.mem (accOf x.1.2 k ta) s'.data.dmem }, s'.pc⟩, g'))
     (hoi : ∀ j p, j ≠ k → x.1.2.own p = .thread j → g'.own p = .thread j)
     (hda : ∀ j, j ≠ k → g'.dirty j = x.1.2.dirty j) :
-    RelR stack ext F m0 R0 ((x.1.1.after k ta
+    RelR stack ext errno F m0 R0 ((x.1.1.after k ta
         ⟨{ s'.data with dmem := liftView x.1.1.mem (accOf x.1.2 k ta) s'.data.dmem }, s'.pc⟩, g'), x.2)
       (σr.after k (ta.withDmem d)
         ⟨{ s'.data with dmem := liftView σr.mem (accOf gr k (ta.withDmem d)) s'.data.dmem }, s'.pc⟩)
@@ -124,20 +125,21 @@ theorem RelR.instrR (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk 
     · rw [hAA p hc] at h'; exact absurd h'.2 (by simp)
   have hxn : ∀ p, x.1.1.mem.get? p = none → (liftView x.1.1.mem A s'.data.dmem).get? p = none :=
     fun p h ↦ liftView_none hdom h
-  have hnot : ∀ j q p, pf j = some q → heldR F m0 q p → ¬ A' p := fun j q p hq h ↦
-    hrel.not_acc hk hq h (ta.withDmem d)
-  have hσr : ∀ p, (∀ j q, pf j = some q → ¬ heldR F m0 q p) →
+  have hnot : ∀ j q p, pf j = some q → heldR F m0 q p ∨ errno (runFs q) p → ¬ A' p := fun j q p hq h ↦
+    h.elim (fun h ↦ hrel.not_acc hk hq h (ta.withDmem d))
+      fun he ↦ not_acc_of_own (busy_ne hk hq) (ta.withDmem d) (hrel.err_own hq he)
+  have hσr : ∀ p, (∀ j q, pf j = some q → ¬ heldR F m0 q p) → (∀ j q, pf j = some q → ¬ errno (runFs q) p) →
       (liftView σr.mem A' s'.data.dmem).get? p = (liftView x.1.1.mem A s'.data.dmem).get? p := by
-    intro p hno
+    intro p hno hne
     by_cases ha : A p
     · by_cases ha' : A' p
       · rw [liftView_of ha, liftView_of ha']
       · have hx := hAA p (fun h ↦ ha' (h.mp ha))
-        rw [hLr p ha', hxn p hx, hrel.out p hno, hx]
+        rw [hLr p ha', hxn p hx, hrel.out p hno hne, hx]
     · by_cases ha' : A' p
       · have hx := hAA p (fun h ↦ ha (h.mpr ha'))
         rw [liftView_of ha', hLa p ha, hsn p fun h ↦ ha h.1, hx]
-      · rw [hLr p ha', hLa p ha]; exact hrel.out p hno
+      · rw [hLr p ha', hLa p ha]; exact hrel.out p hno hne
   obtain ⟨hown, hownr⟩ := hrel.ghost_after (σa' := x.1.1.after k ta
       ⟨{ s'.data with dmem := liftView x.1.1.mem A s'.data.dmem }, s'.pc⟩) hPS.2.2.2 hoi
     (fun p hx _ hs ↦ by
@@ -145,7 +147,7 @@ theorem RelR.instrR (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk 
       change (liftView x.1.1.mem A s'.data.dmem).get? p = none at this
       change ((liftView x.1.1.mem A s'.data.dmem).get? p).isSome = true at hs
       rw [this] at hs; cases hs)
-  refine hrel.poolR hk (fun j hj ↦ ?_) (fun j q hq ↦ ?_) (fun p hno ↦ hσr p hno) (fun j q p hq hp ↦ ?_)
+  refine hrel.poolR hk (fun j hj ↦ ?_) (fun j q hq ↦ ?_) (fun p hno hne ↦ hσr p hno hne) (fun j q p hq hp ↦ ?_)
     ⟨rfl, rfl⟩ hown hownr rfl hda hPS.2.1 (fun p hr _ ↦ hPS.1 p fun h ↦ hU p hr h.1) (fun p k' hn ↦ ?_)
     (fun j q p k' hq hf ↦ ?_) (fun r h1 h2 ↦ ?_)
   · by_cases hjk : j = k
@@ -163,9 +165,10 @@ theorem RelR.instrR (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} (hk 
   · change (liftView σr.mem A' s'.data.dmem).get? p = none at hn
     have hσ : σr.mem.get? p = none := by
       by_cases ha' : A' p
-      · have hno : ∀ j q, pf j = some q → ¬ heldR F m0 q p := fun j q hq h ↦ hnot j q p hq h ha'
-        rw [hσr p hno] at hn
-        rw [hrel.out p hno]
+      · have hno : ∀ j q, pf j = some q → ¬ heldR F m0 q p := fun j q hq h ↦ hnot j q p hq (.inl h) ha'
+        have hne : ∀ j q, pf j = some q → ¬ errno (runFs q) p := fun j q hq h ↦ hnot j q p hq (.inr h) ha'
+        rw [hσr p hno hne] at hn
+        rw [hrel.out p hno hne]
         cases hx : x.1.1.mem.get? p with
         | none => rfl
         | some v =>

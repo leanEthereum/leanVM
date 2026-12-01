@@ -66,7 +66,7 @@ theorem wk_at {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
     (hUw : ∀ p, (dW c p ∨ ∃ d ∈ a.ws, wW c.toEnv d p) → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p)
     {k : Nat} {d : WkD} {w : Wk} (hd : a.ws[k]? = some d) (hw : ps.ws[k]? = some w)
     (hb : x.2 d.tid = false) {r : Run} (hr : f d.tid = some r) (hat : r.at) :
-    athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.F c.m0 U x d.tid
+    athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.errno c.F c.m0 U x d.tid
       fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
   have hUW : ∀ p, wW c.toEnv d p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p :=
     fun p hp ↦ hUw p (.inr ⟨d, List.mem_of_getElem? hd, hp⟩)
@@ -114,7 +114,7 @@ theorem wk_at {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
     exact site_wClaim he hc hUp hinv h hd hw hph hr hat fun s hm h1 h2 h3 h4 h5 h6 h7 h8 ↦
       hs.wClaim d a.pub w ps.counter b s h1 h2 h3 h4 h5 h6 h7 h8 hm.call (h.wNW hc hdm).1
         (h.wNoIT he hc hdm)
-  | task s e => exact site_wTaskStart hc hinv h hd hw hph hr hat
+  | task s e => exact site_wTaskStart hc he.errIn hinv h hd hw hph hr hat
   | fin =>
     exact site_wFin he hc hUp hinv h hd hw hph hr hat fun s hm h1 h2 h3 h4 ↦
       hs.wFin d a.pub w ps.running s h1 h2 h3 h4 hm.call (h.wNW hc hdm).1
@@ -127,7 +127,8 @@ theorem wk_at {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
 theorem wk_busy {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {U : BitVec 64 → Prop} {x : DState}
     {ps : PS} {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {k : Nat}
     {d : WkD} {w : Wk} (hd : a.ws[k]? = some d) (hw : ps.ws[k]? = some w) (hb : x.2 d.tid = true) :
-    athreadStepR O c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
+    athreadStepR O c.errno c.F c.m0 U x d.tid
+      fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
   obtain ⟨s, e, hph⟩ := h.busyW k d w hd hw hb
   exact site_wTaskEnd he hc hinv h hd hw hph hb
 

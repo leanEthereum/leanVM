@@ -33,7 +33,7 @@ theorem site_dClaim {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c
         (if c.F.n ≤ ps.counter then .spinR spinLimit else .task ps.counter (min (ps.counter + b) c.F.n))
         (if c.F.n ≤ ps.counter then 162 else 120), dW c, fun _ ↦ True⟩) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.dSite hr hat
   rw [hph] at hg hst
   obtain ⟨hpc, hB, hJ, h12, hrsi, hrax⟩ := hg

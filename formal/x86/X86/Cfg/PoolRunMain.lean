@@ -31,7 +31,7 @@ theorem pool_runs {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
     {Q : DState → Prop} (hQa : ∀ x, Aborted x.1.1 → Q x)
     (hdone : ∀ x ps a f r, Inv c.F.n c.T ps → RelP c x ps a f → ps.d = .done → f c.i0 = some r → r.at → Q x) :
     ∀ x m f, IA c x m f →
-      Eventually (astepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.F c.m0 U) Q x := by
+      Eventually (astepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.errno c.F c.m0 U) Q x := by
   refine eventually_runsE ltM_wf (IA c) IA_runs fun x m f hI hnQ M hM ↦ ?_
   obtain ⟨ps, a, hinv, h, rfl⟩ : I c x m f := hI.resolve_right fun ⟨hab, _⟩ ↦ hnQ (hQa x hab)
   refine ⟨?_, fun j hen ↦ ?_⟩
@@ -62,7 +62,7 @@ theorem pool_runs {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
             (disp_at hs he hc hX hok hUp hinv h hU hb hr hat hdn)
       · exact athreadStepR_imp (fun y hy ↦ postA_local hy)
           (step_local hX hok hc.fn hinv h hU hr hat (hM c.i0 r hr hat))
-    · exact athreadStepR_imp (fun y hy ↦ postA_lt hy) (disp_busy hs hc hinv h hb)
+    · exact athreadStepR_imp (fun y hy ↦ postA_lt hy) (disp_busy hs hc he.errIT hinv h hb)
   · by_cases hw : ∃ d ∈ a.ws, d.tid = j
     · obtain ⟨d, hdm, rfl⟩ := hw
       obtain ⟨k, w, hd, hwk⟩ := h.wkAt hdm

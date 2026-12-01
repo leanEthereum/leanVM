@@ -130,7 +130,7 @@ theorem site_wSpin {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) 
       Eventually (lstep c.toEnv) Run.at ⟨s, wGoal c d (seenOf a.pub w)
         (if w.cur = false ∨ b ≤ 1 then .check else .spin (b - 1)) (if w.cur = false ∨ b ≤ 1 then 35 else 16),
         wW c.toEnv d, wFr c.toEnv d⟩) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.wkSite hd hw hr hat
   rw [hph] at hg hst
   obtain ⟨hpc, hB, hax, hbl⟩ := hg
@@ -173,7 +173,7 @@ theorem site_wCheck {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
       rq s .rax = BitVec.ofNat 64 (a.pub % 2 ^ 32) →
       Eventually (lstep c.toEnv) Run.at ⟨s, wGoal c d (seenOf a.pub w) (if w.cur then .inc else .pickup)
         (if w.cur then 25 else 38), wW c.toEnv d, wFr c.toEnv d⟩) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.wkSite hd hw hr hat
   rw [hph] at hg hst
   obtain ⟨hpc, hB⟩ := hg

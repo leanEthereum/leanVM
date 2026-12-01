@@ -19,8 +19,9 @@ open Std X86.End
 variable [Host]
 
 /-- **A task obligation with no allocation is one with its registry carried.** -/
-theorem TaskSpecsS.toSR {O : Oracle} {stack : Nat} {ext : Int64 → Option AllocFn} {R0 : MachineData → Reg}
-    {F : TaskFamily} (hX : ExtTraps O) (hAI : AllocInA O stack ext) (h : TaskSpecsS F) :
+theorem TaskSpecsS.toSR {O : Oracle} {stack : Nat} {ext : Int64 → Option AllocFn}
+    {errno : BitVec 64 → BitVec 64 → Prop} {R0 : MachineData → Reg} {F : TaskFamily} (hX : ExtTraps O)
+    (hAI : AllocInA O stack ext errno) (h : TaskSpecsS F) :
     TaskSpecsSR stack ext R0 F := by
   intro m0 hd s e hs he m hv
   have key : ∀ (L : Reg) (W Fr : BitVec 64 → Prop) (Q : MachineState → Prop) (st : MachineState),

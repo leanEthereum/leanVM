@@ -29,7 +29,7 @@ theorem step_local {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ctx}
     (hU : ∀ p, (dW c p ∨ ∃ d ∈ a.ws, wW c.toEnv d p) → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p)
     {M : Nat → Run → Prop} {j : Nat} {r : Run} (hr : f j = some r) (hn : ¬ r.at)
     (hM : lstep c.toEnv r (M j) ∧ ∀ b, M j b → Eventually (lstep c.toEnv) Run.at b) :
-    athreadStepR O c.F c.m0 U x j fun y ↦ ∃ m' f', I c y m' f' ∧ (ltM m' (μ c.F.n c.T ps, stut c ps a x.2) ∨
+    athreadStepR O c.errno c.F c.m0 U x j fun y ↦ ∃ m' f', I c y m' f' ∧ (ltM m' (μ c.F.n c.T ps, stut c ps a x.2) ∨
       m' = (μ c.F.n c.T ps, stut c ps a x.2) ∧ ∃ k a b, f k = some a ∧ ¬ a.at ∧ M k b ∧ f' = upd f k (some b)) := by
   have hj : ∃ t Wj, x.1.1.threads j = some t ∧ x.2 j = false ∧ r.s = locOf x.1.1 x.1.2 j t ∧ r.W = Wj ∧
       ((j = c.i0 ∧ Wj = dW c) ∨ ∃ d ∈ a.ws, d.tid = j ∧ Wj = wW c.toEnv d) := by

@@ -42,7 +42,7 @@ theorem dsite_load {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) 
     (hv : wordIs x.1.1.mem off w.bytes v) {Q : DState → Prop}
     (hQ : Q ((x.1.1.after c.i0 t ⟨({ t.cpu with dmem := x.1.1.mem } : MachineData).setReg r (BitVec.ofInt _ (v : Int)),
       Host.addrOf (c.kd + q + 1)⟩, x.1.2), x.2)) :
-    athreadStepR O c.F c.m0 U x c.i0 Q := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0 Q := by
   have hpool : poolPc c.toEnv (Host.addrOf (c.kd + q)) := .inl ⟨q, hq, rfl⟩
   refine athread_site fun t1 ht1 _ ↦ ?_
   rw [ht] at ht1
@@ -68,7 +68,7 @@ theorem site_dWakeCheck {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxO
       rq s .rax = BitVec.ofNat 64 ps.sleeping →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (if ps.sleeping = 0 then .observe else .wakeP)
         (if ps.sleeping = 0 then 108 else 106), dW c, fun _ ↦ True⟩) {m2 : Nat} :
-    athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
+    athreadStepR O c.errno c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.dSite hr hat
   rw [hph] at hg hst
   obtain ⟨hpc, hB, hJ⟩ := hg
