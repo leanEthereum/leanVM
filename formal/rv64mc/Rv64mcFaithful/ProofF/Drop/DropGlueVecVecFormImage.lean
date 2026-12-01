@@ -1,0 +1,34 @@
+/-
+  Rv64mcFaithful.ProofF.Drop.DropGlueVecVecFormImage
+
+  `drop_glue::<Vec<Vec<Form>>>`'s total contract at the faithful image: its function in `liftProg fns` is the
+  template at the image's link (`tmpl_eq`, `wf`), whose `ALLOCATOR` is at `0xa0002008`, so `total` applies with
+  `HoleList::deallocate`'s contract at the image as the hypothesis.
+
+  ## Main results
+
+  * `total_image`
+-/
+
+import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm
+import Rv64mc.GenF.Link.Core
+
+namespace Rv64mc.ProofF.Drop.VecVecForm
+
+open MachineChecked.RiscV.Lift Rv64mc.ProofF.Alloc.Hyps
+
+/-- **`drop_glue::<Vec<Vec<Form>>>` of the faithful image is total**, on the image's allocator, from
+`deallocate`'s contract at the image. -/
+theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {needD : Nat}
+    (hD : DeallocSpecT env (liftProg GenF.fns) GenF.Idx.LinkedListAllocator.Hole.HoleList.Deallocate needD) :
+    DropSpecT env (liftProg GenF.fns) GenF.Idx.Core.Ptr.DropGlueVecVecForm (128 + needD) :=
+  total hae GenF.Core.Ptr.DropGlueVecVecForm.tmpl_eq GenF.Core.Ptr.DropGlueVecVecForm.wf
+    (GenF.Core.Ptr.DropGlueVecVecForm.wf.d_ALLOCATOR.trans rfl) hD
+
+end Rv64mc.ProofF.Drop.VecVecForm
+
+/--
+info: 'Rv64mc.ProofF.Drop.VecVecForm.total_image' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Drop.VecVecForm.total_image

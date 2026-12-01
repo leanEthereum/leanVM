@@ -3,8 +3,8 @@
 
   The innermost loop of the drop of `Vec<Vec<Form>>`: a `Form`'s terms, each `(Vec<usize>, E)` of 40 bytes, whose
   monomial's buffer is freed where its capacity is not zero (labels 51 to 64; the cursor `s4` is the term's
-  address plus 8, `s0` the end). `inner_free` steps one term from label 53 to label 51; the cursor's step from label 51
-  (`N3` to `H3` or `X3`) and the loop by induction on the terms left are not in this module yet.
+  address plus 8, `s0` the end). `inner_free` steps one term from label 53 to label 51, `inner_next` the cursor
+  from label 51 to label 53 or out to label 65, and `inner_loop` is the loop by induction on the terms left.
 
   ## Main definitions
 
@@ -13,7 +13,7 @@
   ## Main results
 
   * `seqB_pos`, `le_alignSize`, `hs_block`, `site_step`: a drop site's free closing a part
-  * `inner_free`
+  * `inner_free`, `inner_next`, `inner_loop`
 -/
 
 import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm.State
@@ -221,6 +221,58 @@ theorem inner_free (F : Fx env p i L needD top m0) {T : Hole} {later fin : List 
       (by simp only [Tactic.rf_set_x1, Tactic.rf_get_x11]; exact h11)
       (by simp only [Tactic.rf_set_x1, Tactic.rf_get_x13]; exact h13)
     exact hk _ _ ⟨hSt _ rfl rfl rfl, ⟨h20, h8, hc8, hT, hTa, hTs⟩, hcnt, hHS'⟩ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- **The terms' cursor** (label 51): to the next term (label 53) or out (label 65). -/
+theorem inner_next (F : Fx env p i L needD top m0) {T : Hole} {later fin : List Hole} {c cnt : Nat}
+    {r : Reg → Word} {M : MachineState} (hN : N3 env top live own m0 M1 T later fin c cnt r M)
+    (hb : ∀ r' M', H3 env top live own m0 M1 T later fin (c + 40) (cnt - 1) r' M' → Same r r' →
+      At p i Q ret top rest 106 r' M')
+    (hx : ∀ r' M', X3 env top live own m0 M1 later fin r' M' → Same r r' → At p i Q ret top rest 130 r' M') :
+    At p i Q ret top rest 102 r M := by
+  obtain ⟨⟨h2, h21, h18, hfr, hF, hS, hcode⟩, hC, hcnt, hHS⟩ := hN
+  have hp := F.hp
+  have hR := And.intro h2 (And.intro h21 h18)
+  have hC' : True → Cur3 T later c cnt r := fun _ => hC
+  have hcnt' : True → 0 < cnt := fun _ => hcnt
+  have he : True → (r .x20 + 40#64).toNat = c + 40 + 8 := fun _ => by
+    obtain ⟨h20, h8, -⟩ := hC
+    have := (r .x8).isLt
+    rw [BitVec.toNat_add, h20, BitVec.toNat_ofNat]; omega
+  clear hC hcnt
+  unfold At
+  rv_introT hR
+  rv_symT hp stop [106, 130]
+  · -- the last term: out
+    obtain ⟨h20, h8, hc8, hT, hTa, hTs⟩ := hC' trivial
+    have hcnt := hcnt' trivial
+    have e := congrArg BitVec.toNat hc
+    rw [he trivial, h8] at e
+    clear hc
+    have h1 : cnt - 1 = 0 := by omega
+    rw [h1] at hHS
+    simp only [seqB, List.nil_append] at hHS
+    exact hx _ _ ⟨⟨rfl, rfl, rfl, hfr, hF, hS, hcode⟩, hHS⟩ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · -- the next term
+    obtain ⟨h20, h8, hc8, hT, hTa, hTs⟩ := hC' trivial
+    have hcnt := hcnt' trivial
+    have e := he trivial
+    have hne : cnt ≠ 1 := fun h1 => hc (BitVec.eq_of_toNat_eq (by rw [e, h8, h1]))
+    clear hc
+    exact hb _ _ ⟨⟨rfl, rfl, rfl, hfr, hF, hS, hcode⟩,
+      ⟨e, by show (r .x8).toNat = _; rw [h8]; omega, by omega, hT, by omega, by omega⟩, by omega, hHS⟩
+      ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- **The inner loop**: from label 53 with `cnt` terms left, every monomial freed, out at label 65. -/
+theorem inner_loop (F : Fx env p i L needD top m0) {T : Hole} {later fin : List Hole} :
+    ∀ (cnt c : Nat) (r : Reg → Word) (M : MachineState), H3 env top live own m0 M1 T later fin c cnt r M →
+      (∀ r' M', X3 env top live own m0 M1 later fin r' M' → Same r r' → At p i Q ret top rest 130 r' M') →
+      At p i Q ret top rest 106 r M
+  | 0, _, _, _, hH, _ => absurd hH.2.2.1 (by omega)
+  | cnt + 1, c, r, M, hH, hx =>
+    inner_free F hH fun r₁ M₁ hN hs₁ => inner_next F hN
+      (fun r₂ M₂ hH₂ hs₂ => inner_loop F cnt (c + 40) r₂ M₂ hH₂ fun r₃ M₃ hX hs₃ =>
+        hx r₃ M₃ hX ((hs₁.trans hs₂).trans hs₃))
+      fun r₂ M₂ hX hs₂ => hx r₂ M₂ hX (hs₁.trans hs₂)
 
 /-- info: 'Rv64mc.ProofF.Drop.VecVecForm.inner_free' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms inner_free
