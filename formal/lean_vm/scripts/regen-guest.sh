@@ -78,7 +78,7 @@ parts_programs=(programs) targets_programs=(guest-backend)
 parts_core=(core_ir core_vsat core_valnames) targets_core=(guest-core)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
-parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_heaploc core_mode)
+parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode)
 targets_core_mode=()
 parts_memory=(count_callees memory) targets_memory=(guest-memory)
 parts_res=(res) targets_res=()
@@ -147,8 +147,8 @@ part_vt() {
 }
 
 # The core route (`formal/notes/core-mode.md`): its functions' own facts and families registered, their contracts
-# checked against the core calling convention, their powers of `g`, the heap certificates by lean items
-# (`heaploc.py`), and every function's heap certificate with its checks (`heapall.py --emit`). A function's own rules
+# checked against the core calling convention, their powers of `g`, and every function's heap certificate with its
+# checks (`heapall.py --emit`, its lean items' by `heaploc.py` in the same process). A function's own rules
 # are in its rule file `scripts/core-mode/fn/<f>.py` (`scripts/core-mode/fnrules.py`). `res` runs after fnreg, which
 # parses the core IR for every later generator (`coreir.py`'s cache).
 part_core_mode_fnreg() {
@@ -171,13 +171,8 @@ part_core_mode_pows() {
   python3 -I scripts/core-mode/pows.py ${check[@]+"${check[@]}"}
 }
 
-part_core_mode_heaploc() {
-  step "core-mode: heap certificates by lean items (scripts/core-mode/heaploc.py)"
-  python3 -I scripts/core-mode/heaploc.py ${check[@]+"${check[@]}"}
-}
-
 part_core_mode() {
-  step "core-mode: every function's heap certificate and its checks (scripts/core-mode/heapall.py --emit)"
+  step "core-mode: every function's heap certificate and its checks, by lean items where they cover it (scripts/core-mode/heapall.py --emit)"
   python3 -I scripts/core-mode/heapall.py --emit ${check[@]+"${check[@]}"}
 }
 
@@ -311,7 +306,6 @@ after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(core_ir)
 after_changes=(core_ir) after_vt=(core_ir)
 after_core_mode_fnreg=(core_ir) after_core_mode_anylink=(core_valnames) after_core_mode_sigc=(core_valnames)
 after_core_mode_pows=(core_ir)
-after_core_mode_heaploc=(core_mode_fnreg core_mode_anylink core_mode_sigc)
 after_core_mode=(core_valnames core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows)
 after_count_callees=(vt) after_memory=(exes2 count_callees core_valnames)
 after_res=(core_mode_fnreg) after_deployed=(memory)
