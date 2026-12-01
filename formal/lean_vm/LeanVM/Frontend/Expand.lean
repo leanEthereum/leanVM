@@ -1655,7 +1655,7 @@ def lowerFor : Nat → Nat → String → Nat → ForBound → List Source.Stmt 
         -- The entry test and the first call's argument both read the bound, so one with a call or
         -- an allocation in it is bound once first.
         let entryBound ← if callsOrAllocates entryBound then do
-            let entry := s!"__entry{id}"
+            let entry := s!"{loopName}__entry"
             stmtKind n line (.let_ entry entryBound)
             pure (Expr.var entry)
           else pure entryBound

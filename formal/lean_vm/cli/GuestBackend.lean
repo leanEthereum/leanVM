@@ -186,12 +186,18 @@ def core (name : String) : IO UInt32 := do
 
 /-- Compile each program and write it to `DIR/<name>.txt`, and for those marked its public input and
 streams to `DIR/<name>.inputs` (`LeanVMTests.Programs.inputsText`), or with `checkOnly` fail when a
-file differs; `what` names the command that writes them. -/
+file differs; `what` names the command that writes them. A program that does not compile is reported,
+and the others still written or checked. -/
 def exportAll (what : String) (programs : List (LeanVMTests.Programs.TestProgram × Bool))
     (dir : String) (checkOnly : Bool) : IO UInt32 := do
   let mut failed := false
   for (t, inputs) in programs do
-    let fns ← t.expand
+    let mut fns := []
+    try fns ← t.expand
+    catch e =>
+      IO.eprintln s!"{t.name}: {e}"
+      failed := true
+      continue
     unless ← selfChecks t.name (fns.map (·.1)) do failed := true
     match Lines.compileLines fns with
     | .error e =>

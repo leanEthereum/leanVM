@@ -636,9 +636,13 @@ def main (args : List String) : IO UInt32 := do
       -- its innermost inlined callee (`g.x`) when that is unique, else by order (`x@k`, the `k`-th
       -- value named `x` first)
       let (m, _) := f.numbering
-      -- a loop's bound, which the compiler names after the loop (`__loop0_f__bound`): `bound`
+      -- a loop's bound and entry bound, which the expansion names after the loop (`__loop0_f__bound`): `bound`,
+      -- `entry`
       let plain (n : String) : String :=
-        if n.startsWith "__loop" && n.endsWith "__bound" then "bound" else n
+        if !n.startsWith "__loop" then n
+        else if n.endsWith "__bound" then "bound"
+        else if n.endsWith "__entry" then "entry"
+        else n
       let binds := e.binds.toList.filterMap fun (n, v) => m[v]?.map (plain n, v, ·)
       let callee (v : V) : String := (v.path.findSome? fun | .i g _ => some g | _ => none).getD ""
       -- each value's first name; per name, its values in order and how many have each callee
