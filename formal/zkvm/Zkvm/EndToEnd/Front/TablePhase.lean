@@ -112,21 +112,6 @@ def BusWit.toGen (pd : Digest256) (layout : Verifier.Layout) (w : BusWit) :
   ⟨w.alphas, w.beta, w.point, w.values,
     leanVmHookRet layout w.alphas w.point w.memory w.mf w.bf w.share w.bytecodePoint⟩
 
-/-- **The generic wire's result is the read's.** -/
-theorem result_toGen (pd : Digest256) (layout : Verifier.Layout) (w : BusWit) :
-    toBusResult ((w.toGen pd layout).result layout) = w.result layout := rfl
-
-/-- The share and its evaluation, the share's triple taken apart, are `shareProg`. -/
-theorem shareProg_bind {β : Type} (weights low : List E) (words : List K)
-    (k : E → List E → VerifierProgram β) :
-    (bytecodeShare weights low >>= fun x ↦ match x with
-      | (share, bytecodePoint, value) =>
-        computedBytecodeValue words bytecodePoint value >>= fun _ ↦ k share bytecodePoint) =
-      shareProg weights low words >>= fun r ↦ k r.1 r.2.1 := by
-  unfold shareProg
-  simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
-  congr 1
-
 /-! ## The table phase's quantities and identities -/
 
 /-- The number of constraints, `Σ n_constraints`. -/
@@ -149,17 +134,11 @@ one (`lib.rs`). -/
 def xiGrindBits : ℕ := grindingBits (nCons + nTrees - 1)
 
 /-- The error of the combiner of leanVM's three trees over at most `L₀` candidates,
-`L₀ · 2 / |E|`: `Snark.Piop.lambdaError 3` (`lambdaError_eq`). -/
+`L₀ · 2 / |E|`: `Snark.Piop.lambdaError 3`. -/
 noncomputable def lambdaError (L₀ : ℕ) : ℝ≥0∞ :=
   L₀ * ((((3 - 1 : ℕ) : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0) : ℝ≥0∞)
 
-theorem lambdaError_eq (L₀ : ℕ) : lambdaError L₀ = Snark.Piop.lambdaError 3 L₀ := rfl
-
 theorem tables_width_pos : ∀ t ∈ tables, 0 < t.width := by decide
-
-theorem rowsOf_width_pos (layout : Verifier.Layout) (bus : BusResult) (point : List E) :
-    ∀ r ∈ rowsOf layout bus point, 0 < r.1.width := fun _ hr ↦
-  tables_width_pos _ (List.of_mem_zip hr).1
 
 variable (I : OracleInstance) (hI : Bus.Conditions I) (input : I.Stmt) (layout : Verifier.Layout)
 

@@ -1,9 +1,9 @@
 /-
   Zkvm.Piop.Reductions
 
-  leanVM's front pieces as claim reductions: the M3 front (the bus, the table sumcheck and the
-  public input), the Keccak reduction, and stacking at the verifier's layout, each with its
-  soundness from the existing phase specifications.
+  leanVM's front pieces as claim reductions: the M3 front's program, the Keccak reduction, and
+  stacking at the verifier's layout, each with its soundness from the existing phase
+  specifications.
 -/
 
 module
@@ -19,12 +19,11 @@ public import Snark.M3.Generic.Core
 
 The verifier's program after the stack's commitment and its out-of-domain sample is `frontProg` (the bus, the table sumcheck, the public input, the Keccak reduction), then ring switching, then the stacked claims (`leanVmReduce`, `Zkvm/EndToEnd/Sound/Assemble.lean`). Its pieces other than ring switching, as claim reductions (`ClaimReduction`) on the one oracle, the committed stack `q`, each a program at any layout and public-input digest, sound at the verifier's layout of sizes `s`:
 
-* `m3Front layout pd : ClaimReduction Unit (List Verifier.ColumnClaim)`: the bus, the table sumcheck and the public input, returning the claims the table phase and the public input make. `m3Front_sound`: in every context (the generic `Snark.M3.Generic.core_sound`, its doom read at one candidate stack), from the valid stacks (`validOf`) to the Keccak phase's input relation (`KeccakIn`), lead and every round within `εmsg`, the follower's allowance the Keccak reduction's lead (`keccakLead`): the public input's challenge and the Keccak reduction's first challenges are one group. Its leanVM parts: the hook (`leanVmHookSpec`), the table fidelity (`tableFid_leanIsa_gen`) and the public phase (`pubPart`).
-* `keccakSub layout : ClaimReduction (List Verifier.ColumnClaim) (List Verifier.ColumnClaim × List E × List E)`: the Keccak phase (`keccakPhaseClaims`), the derived-column hook. `keccakSub_sound`: in every context, from `KeccakIn` to `KeccakOutR` (where the point and the slices have their lengths, the claims left hold of the stack and the slices are those of its `q_keccak`), lead `keccakLead`, every round within `εmsg`, no allowance (ring switching starts with its proof of work). From `keccakPhaseSpec` at `{q}`.
+* The M3 front, the bus, the table sumcheck and the public input, is the generic M3 core (`Snark.M3.Generic.core`) at leanVM's wire (`leanVmW`): its program is `m3FrontProg` (`m3Front_prog`, from `busTable_eq`), every proof of work within `64` bits (`moves_m3FrontProg`). In leanVM's linear Σ-IOP it ends at the Keccak phase's input relation (`KeccakIn`).
+* `keccakSub layout : ClaimReduction (List Verifier.ColumnClaim) (List Verifier.ColumnClaim × List E × List E)`: the Keccak phase (`keccakPhaseClaims`), the derived columns' reduction. `keccakSub_sound`: in every context, from `KeccakIn` to `KeccakOutR` (where the point and the slices have their lengths, the claims left hold of the stack and the slices are those of its `q_keccak`), lead `keccakLead`, every round within `εmsg`, no allowance (ring switching starts with its proof of work). From `keccakPhaseSpec` at `{q}`.
 * `stackColumns layout`: stacking at a layout (`Snark.Piop.stackBy` by `ColumnClaim.stackClaim`), sound from `ColumnClaimsHold` to `StackClaims` and complete. On the claims of the instance's columns that are not output lanes it is the generic stacking through the instance's layout (`stackColumns_prog_map`, from `stackPoint_eq_extend`), and the reading of its input relation is the column claims read off the stack (`stackColumns_holds_iff`, the reading of `onStack_holds_iff`).
-* `stackRing layout`: the last step of `leanVmReduce`, the ring claim first (`ringSwitchClaim`) and then the column claims placed, sound from both holding of the stack.
 
-The per-stack relations are the candidate-set seams read at one stack: `¬ KeccakIn cl q` is `KeccakPre` at `{q}`, and `KeccakOut` at `{q}` refutes `KeccakOutR`. `Zkvm/Piop/Compose.lean` composes them with ring switching.
+The per-stack relations are the candidate-set seams read at one stack: `¬ KeccakIn cl q` is `KeccakPre` at `{q}`, and `KeccakOut` at `{q}` refutes `KeccakOutR`. `Zkvm/Piop/Compose.lean` composes them with ring switching as the generic stacked M3 (`Snark.M3.Generic.stacked`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
@@ -60,15 +59,9 @@ theorem moves_m3FrontProg :
     (fun _ _ ↦ Moves.bind (moves_publicInputPhase _ _) (fun _ _ ↦ Moves.ret trivial)
       fun _ _ h ↦ h.elim) fun _ _ h ↦ h.elim
 
-/-- **The M3 front, as a claim reduction** from no statement: the generic M3 core
-(`Snark.M3.Generic.core`) at leanVM's wire. -/
-def m3Front : ClaimReduction Unit (List Verifier.ColumnClaim) :=
-  Snark.M3.Generic.core
-    (leanVmWire computedBytecodeValue (fun w p v ↦ (moves_computedBytecodeValue w p v).scalarOnly)
-      pd) layout
-
 /-- **The generic core's program at leanVM's wire is the M3 front** (`busTable_eq`). -/
-theorem m3Front_prog : (m3Front layout pd).prog () = m3FrontProg layout pd := by
+theorem m3Front_prog (x : Unit) :
+    (Snark.M3.Generic.core (leanVmW pd) layout).prog x = m3FrontProg layout pd := by
   show Snark.M3.Generic.coreProg _ layout = _
   unfold Snark.M3.Generic.coreProg m3FrontProg
   rw [busTable_eq]
@@ -80,43 +73,6 @@ def KeccakIn (cl : List Verifier.ColumnClaim) (q : Column (μs prog s)) : Prop :
   ∀ pt : Vector E (leanIsaInstance prog s).τmax, OutLanesAt s cl pt.toList →
     ClaimsHoldBy (WireHolds prog s) cl q ∧
       (leanIsaInstance prog s).auxAt pt.toList (toI prog s q)
-
-/-- **The M3 front is sound** in every context (in particular after any commitment), from the
-valid stacks to the Keccak phase's input relation: lead and every round within `εmsg`, the
-follower's allowance the Keccak reduction's lead. The generic M3 core's soundness
-(`Snark.M3.Generic.core_sound`) at leanVM's wire and the leanISA instance read off the stack
-(`toI`), its hook by `leanVmHookSpec`, its table fidelity by `tableFid_leanIsa_gen`, its public
-phase by `pubPart` from the table seam (`tablePost_pubPre`). -/
-theorem m3Front_sound (hs : s.Admissible prog) :
-    (m3Front (verifierLayout prog s) (publicInputDigest input)).Sound (fun h ↦ commits h ≠ [])
-      (fun _ q ↦ validOf prog input s q) (KeccakIn prog s) εmsg εmsg keccakLead :=
-  have he := frontErrors (prog := prog) (s := s) hs
-  (Snark.M3.Generic.core_sound (leanVmW (publicInputDigest input))
-    (leanIsaWith prog s (some (keccakRegion prog s)))
-    (leanIsaWith_conditions prog s _) (leanVmHookFid _ (publicInputDigest input)) input
-    (verifierLayout prog s) (toI prog s) (refClaim _ refCol) (T := pubLead) rfl le_rfl
-    (μBus_ne_zero prog s) (busDepth_leanIsa prog s) he.1 he.2.1 he.2.2.1 he.2.2.2.1
-    he.2.2.2.2.1 he.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.2
-    (fun _ ↦ leanVmHookSpec _ (leanIsaWith_conditions prog s _) input (verifierLayout prog s) _
-      (publicInputDigest input) (candsStable_const _) (zeroOracle prog s) he.2.2.2.2.2.1
-      (bytecode_length_leanIsa prog s) (logBytecode_le_μBus prog s))
-    (tableFid_leanIsa_gen prog s input (publicInputDigest input))
-    (fun q cl ↦ (Spec.exPre fun pt ↦ pubPart input (S := {q}) (Set.ncard_singleton q).le cl
-      pt).mono
-      (fun h hp ↦ tablePost_pubPre prog s (publicInputDigest input) _ input (CS prog s {q})
-        (fun _ q' hq' _ hC ↦ by
-          cases hC
-          rw [Set.mem_singleton_iff.1 hq']
-          exact Set.mem_singleton _) cl h hp)
-      (fun _ _ ⟨_, pt, hout, hd⟩ hin ↦ hd q rfl (hin pt hout)) le_rfl le_rfl le_rfl)
-    (Snark.M3.Generic.grindLead_le_of_discount he.2.1)
-    (fun _ _ _ _ h ↦ by
-      have h' : ((m3Front (verifierLayout prog s) (publicInputDigest input)).prog ()).after _ =
-        _ := h
-      rw [m3Front_prog] at h'
-      exact ((moves_m3FrontProg _ _).after h').1)
-    (ClaimReduction.TailCovers.of_le keccakLead_le_εmsg keccakLead_le_εmsg)).ctx
-    fun _ _ ↦ trivial
 
 /-! ## The Keccak reduction -/
 
@@ -218,37 +174,6 @@ theorem stackColumns_holds_iff (cs : List (Snark.ColumnClaim (leanIsaInstance pr
   forall₂_congr fun c h ↦ by
     rw [stackClaim_toVerifierClaim prog s c (hc c h)]
     exact Snark.Piop.ColClaim.holds_lift_iff _ _ q
-
-/-- **Stacking with the ring claim**: the ring-switched claim `(target, weight)` on `q_keccak`'s
-region first, then each column claim placed; the last step of `leanVmReduce`. -/
-def stackRing : LinearSigmaIop ((E × (List E → E)) × List Verifier.ColumnClaim) :=
-  ClaimReduction.pure fun x ↦
-    ringSwitchClaim layout x.1.1 x.1.2 :: x.2.map (·.stackClaim layout)
-
-/-- **Stacking with the ring claim is sound** in every context, from the ring claim and the column
-claims holding of the stack to the stack claims. -/
-theorem stackRing_sound (τ : ℝ≥0∞) :
-    (stackRing layout).Sound (fun _ ↦ True)
-      (fun x q ↦ StackClaim.Holds layout.stackLog (ringSwitchClaim layout x.1.1 x.1.2) q ∧
-        ColumnClaimsHold layout x.2 q)
-      (StackClaims layout.stackLog) τ 0 τ :=
-  (ClaimReduction.sound_pure _ _ (StackClaims layout.stackLog) τ).mono (fun _ h ↦ h)
-    (fun _ _ hs ↦ ⟨hs _ List.mem_cons_self, fun _ hc ↦
-      hs _ (List.mem_cons_of_mem _ (List.mem_map_of_mem hc))⟩)
-    (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-
-/-- **Stacking with the ring claim is complete**, for any script. -/
-theorem stackRing_complete
-    (P : (E × (List E → E)) × List Verifier.ColumnClaim → Column layout.stackLog → Script Unit) :
-    (stackRing layout).Complete
-      (fun x q ↦ StackClaim.Holds layout.stackLog (ringSwitchClaim layout x.1.1 x.1.2) q ∧
-        ColumnClaimsHold layout x.2 q)
-      (StackClaims layout.stackLog) P :=
-  fun _ _ hx _ _ ↦ ⟨_, rfl, fun c hc ↦ by
-    rcases List.mem_cons.1 hc with rfl | hc
-    · exact hx.1
-    · obtain ⟨c', hc', rfl⟩ := List.mem_map.1 hc
-      exact hx.2 c' hc'⟩
 
 end
 

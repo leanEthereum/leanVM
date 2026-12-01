@@ -115,7 +115,7 @@ section
 /-!
 # The front phases
 
-The M3 front, which `Zkvm/Piop/Reductions.lean` reads as a claim reduction (`m3Front`), is the generic M3 core (`Snark.M3.Generic.core_sound`) at leanVM's wire, at one candidate stack (`L₀ = 1`). Its leanVM parts here: the errors at `L₀ = 1` (`frontErrors`), and the public input at the table sumcheck's point (`pubPart`: `pubPhaseSpec`, ending in the Keccak phase's precondition `KeccakPre`), reached from the table seam on the wire by `tablePost_pubPre`.
+The M3 front, which `Zkvm/Piop/Reductions.lean` reads as a claim reduction (the generic core at `leanVmW`, `m3Front_prog`), is the generic M3 core (`Snark.M3.Generic.core_sound`) at leanVM's wire, at one candidate stack (`L₀ = 1`). Its leanVM parts here: the errors at `L₀ = 1` (`frontErrors`), and the public input at the table sumcheck's point (`pubPart`: `pubPhaseSpec`, ending in the Keccak phase's precondition `KeccakPre`), reached from the table seam on the wire by `tablePost_pubPre`.
 
 The Keccak reduction that follows (`keccakPhaseSpec`) is read as a claim reduction in
 `Zkvm/Piop/Reductions.lean` (`keccakSub`).

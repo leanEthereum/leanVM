@@ -33,7 +33,8 @@ about the instance and the layout. This module proves them at the leanISA instan
 * `μBus_ne_zero` and `busDepth_leanIsa`: the leaf stacks have a variable, and the push layout's
   depth is `μ_bus`;
 * `tableFid_leanIsa_gen`: the identities as the generic ones on leanVM's wire, the M3 core's
-  table fidelity (`Snark.M3.Generic.core_sound`, at `m3Front_sound`).
+  table fidelity (`Snark.M3.Generic.core_sound`, through `Snark.M3.Generic.stacked_sound` at
+  `leanVmLsi_sound`).
 
 **The slot weights are sixteen.** The boundary blocks' fingerprints are read sixteen weights at a
 time (`bnd_push`), so `TableFid` is proved at reads with sixteen; the wire always draws sixteen
@@ -479,11 +480,6 @@ theorem ofFn_vecOf (p : List E) {μ m : ℕ} (hm : m ≤ μ) (hp : p.length = μ
   intro i h1 h2
   simp only [List.getElem_ofFn, vecOf, Vector.getElem_ofFn, List.getElem_take]
   rw [List.getD_eq_getElem _ _ (by simp at h1; omega)]
-
-/-- The bus phase's values at `i`: the memory words, then the two finalize counts. -/
-theorem busWit_vals_getElem (I : OracleInstance) (w : BusWit) (i : ℕ) (hi : i < I.busClaims) :
-    (w.vals I)[i] = (w.memory ++ [w.mf, w.bf]).getD i 0 := by
-  simp only [BusWit.vals, vecOf, Vector.getElem_ofFn]
 
 /-- The bus phase's point, as the layer's. -/
 theorem busWit_layer_point (I : OracleInstance) (input : I.Stmt) (w : BusWit) :

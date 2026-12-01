@@ -18,6 +18,7 @@ public import Snark.Compiler.Sound
 A polynomial IOP on one committed stack makes its claims on columns; the stack is what the commitment holds. Stacking turns each column claim into a claim on the stack (`StackClaim`), with no interaction: a pure claim reduction (`ClaimReduction.pure`) to stack claims, a linear Σ-IOP (`LinearSigmaIop`, WHIR §7.2).
 
 * `stackBy lift`: the claims lifted one by one by `lift`. Sound (`stackBy_sound`) from the claims read on the stack by any reading `Rd` that a true lifted claim implies, to `StackClaims`, with no error but the follower's allowance on its one round (`sound_pure`); complete (`stackBy_complete`) for a reading that implies the lifted claim.
+* `stackBeside liftY lift`: a statement's own stack claims (`liftY`), then the claims beside it lifted one by one. Sound (`stackBeside_sound`) and complete (`stackBeside_complete`) likewise, the statement read by a reading of its own.
 * `ColClaim ι κ`: a claim on column `c` of a family of columns of heights `2 ^ κ c`: its extension at a point `z` is `v` (`point`), or its cube values weighted by `w` sum to `t` (`weight`, the column read as a stack of its own, `StackClaim.Holds`).
 * `ColClaim.lift L`: through a layout `L` (`Iop.Layout`), a point claim is the equality claim at the lifted point `L.extend c z`; a weight claim puts on the stack, at each cube point `u` of the column, the weight `w u` times the equality weight of the lifted point `L.extend c u`. `ColClaim.holds_lift_iff`: the lifted claim holds of a stack `q` exactly when the claim holds of the columns read off `q` (`Layout.read`), by the layout's reading law (`Layout.read_eval`). `ColClaim.isMultiaffine_lift`: the lifted weight is multiaffine, the shape the compiler's opening takes.
 * `stacking L`: stacking through a layout, sound (`stacking_sound`) and complete (`stacking_complete`) between the column claims on `L.read q` and the stack claims on `q`, for every stack, honest or not.
@@ -59,6 +60,44 @@ theorem stackBy_complete (lift : X → StackClaim) (Rd : ClaimRel (Column μ) X)
     fun _ hc ↦ by
       obtain ⟨x, hx', rfl⟩ := List.mem_map.1 hc
       exact h x q (hx x hx')⟩
+
+/-! ## Stacking beside a statement -/
+
+/-- **Stacking beside a statement**: the statement's own stack claims, then each claim beside it
+lifted to a stack claim, with no interaction. -/
+def stackBeside {Y : Type} (liftY : Y → List StackClaim) (lift : X → StackClaim) :
+    LinearSigmaIop (Y × List X) :=
+  ClaimReduction.pure fun yx ↦ liftY yx.1 ++ yx.2.map lift
+
+/-- **Stacking beside a statement is sound** from the statement read on the stack by `RdY`, when
+its true stack claims imply the reading, and the claims read by `Rd`, when a true lifted claim
+implies it, to the stack claims: no error but the follower's allowance `τ` on its one round. -/
+theorem stackBeside_sound {Y : Type} (liftY : Y → List StackClaim) (lift : X → StackClaim)
+    (RdY : ClaimRel (Column μ) Y) (Rd : ClaimRel (Column μ) X)
+    (hY : ∀ y q, StackClaims μ (liftY y) q → RdY y q)
+    (h : ∀ x q, StackClaim.Holds μ (lift x) q → Rd x q) (τ : ℝ≥0∞) :
+    (stackBeside liftY lift).Sound (fun _ ↦ True) (fun yx q ↦ RdY yx.1 q ∧ ∀ x ∈ yx.2, Rd x q)
+      (StackClaims μ) τ 0 τ :=
+  (ClaimReduction.sound_pure _ _ (StackClaims μ) τ).mono (fun _ h ↦ h)
+    (fun _ q hs ↦ ⟨hY _ q fun c hc ↦ hs c (List.mem_append_left _ hc),
+      fun x hx ↦ h x q (hs _ (List.mem_append_right _ (List.mem_map_of_mem hx)))⟩)
+    (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+
+/-- **Stacking beside a statement is complete** from the statement read by `RdY`, when the reading
+implies its stack claims, and the claims read by `Rd`, when the reading implies the lifted claim,
+to the stack claims, for any script. -/
+theorem stackBeside_complete {Y : Type} (liftY : Y → List StackClaim) (lift : X → StackClaim)
+    (RdY : ClaimRel (Column μ) Y) (Rd : ClaimRel (Column μ) X)
+    (hY : ∀ y q, RdY y q → StackClaims μ (liftY y) q)
+    (h : ∀ x q, Rd x q → StackClaim.Holds μ (lift x) q)
+    (P : Y × List X → Column μ → Script Unit) :
+    (stackBeside liftY lift).Complete (fun yx q ↦ RdY yx.1 q ∧ ∀ x ∈ yx.2, Rd x q)
+      (StackClaims μ) P :=
+  fun _ q hx _ _ ↦ ⟨_, rfl, fun c hc ↦ by
+    rcases List.mem_append.1 hc with hc | hc
+    · exact hY _ q hx.1 c hc
+    · obtain ⟨x, hx', rfl⟩ := List.mem_map.1 hc
+      exact h x q (hx.2 x hx')⟩
 
 /-! ## Claims on columns -/
 
