@@ -223,7 +223,7 @@ theorem batch_sound_aux (A : BatchingAdversary) (Q : ℕ)
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
     Pr{let outcome ← Common.runWithRandomPermutation (batchingGame A)}[
       (∃ claim ∈ outcome.2, claim.HoldsWithShape (bytecodeWords guestProgram)) ∧
-        ¬ ChildClaimsHold (bytecodeWords guestProgram) outcome.1] ≤
+        ¬ ChildBytecodeClaimsHold (bytecodeWords guestProgram) outcome.1] ≤
       (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 + 5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
   unfold batchingGame
   have hb : (bytecodeWords guestProgram).length = 2 ^ 23 := LeanVM.Guest.End.bytecode_length

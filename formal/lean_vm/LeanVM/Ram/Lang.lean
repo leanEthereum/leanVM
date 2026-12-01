@@ -357,8 +357,7 @@ open LeanVM.Node Common
 
 @[expose] public section
 
-/-! ### The encodings of a decoding: a constructor of tag `0` for each structure, its fields in
-order -/
+/-! ### How the decoder's output is encoded: each structure as a constructor with tag `0` and its fields in order -/
 
 instance : MachineEncoding HashSig.PublicKey :=
   ⟨fun k ↦ .constructor 0 [encodeValue k.root, encodeValue k.parameter]⟩

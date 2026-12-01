@@ -335,31 +335,34 @@ theorem winsS_spec (X : Ctx) (jt : Trie ℕ) (loc : Trie ℕ) (fs np : ℕ) (q :
 open CplK in
 /-- **A pack's emitter, completeness and sharing check by windows on triples** (`emitOkK2CLS`, a function without
 cuts): `emitOkK2CL_of_winsRC`'s windows, on triples from sharing's companion at the entry (`ShareK.c0Of`), its
-verdict passing at the last, and the function's static lists and parameters' cells (`ShareK.staticsK`). -/
+verdict passing at the last, and the function's static lists and parameters' cells (`ShareK.staticsK`). The windows
+take the completeness data as `q`, given as data (a pack's `emitQ`) equal to `qOf`'s, which each window would
+compute again. -/
 theorem emitOkK2CLS_of_winsRCS {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
     {C : List (List OffsetInstruction)} {T : Trie ℕ} {Cs : Cert} {ss : List Sig} {P : B2C.Plumb}
     {acs : List (ℕ × List (List ℕ))} {selfs : List (FnId × List ℕ)} {main : Bool} {mc lkc : ℕ} {ch0 : List Site}
     {W0 : List EInstr} {T0 : List (ℕ × Imm)} {ws : List WinECS} {aE : ℕ} {LE : St} {chE : List Site}
-    {WE : List EInstr} {TE : List (ℕ × Imm)} {kE : C6} {nmE : ℕ} {sE : ShareK.SC}
-    (hcode : code = C.flatten) (hT : locOk T A.locs = true) (hX : X.cuts = [])
+    {WE : List EInstr} {TE : List (ℕ × Imm)} {kE : C6} {nmE : ℕ} {sE : ShareK.SC} {q : Q}
+    (hq : q = qOf cf A P selfs acs) (hcode : code = C.flatten) (hT : locOk T A.locs = true) (hX : X.cuts = [])
     (hs : A.sites = sitesOfCS ((((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {},
-      addN (qOf cf A P selfs acs) 0 cf.params),
+      addN q 0 cf.params),
       ShareK.c0Of (ShareK.sqOf cf A P (fun i ↦ cellOf T ⟨[], 0, i⟩) lkc) (cellOf T) cf) :: ws))
-    (hw : WinsRCS X jt (cellOf T) A.fs cf.params.length (qOf cf A P selfs acs)
+    (hw : WinsRCS X jt (cellOf T) A.fs cf.params.length q
       (ShareK.sqOf cf A P (fun i ↦ cellOf T ⟨[], 0, i⟩) lkc) cf.body C
-      ((((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN (qOf cf A P selfs acs) 0 cf.params),
+      ((((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN q 0 cf.params),
         ShareK.c0Of (ShareK.sqOf cf A P (fun i ↦ cellOf T ⟨[], 0, i⟩) lkc) (cellOf T) cf) :: ws))
-    (hl : ((((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN (qOf cf A P selfs acs) 0 cf.params),
+    (hl : ((((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN q 0 cf.params),
         ShareK.c0Of (ShareK.sqOf cf A P (fun i ↦ cellOf T ⟨[], 0, i⟩) lkc) (cellOf T) cf) :: ws).getLast? =
       some (((aE, (C.length, 0), LE, chE, WE, TE), kE, nmE), sE))
     (ha : aE = cf.body.length)
     (hE : ((lNil LE).out.isEmpty && (lNil LE).tbl.isEmpty) = true)
-    (hr : (B2C.lastOkC cf.body && (bif has A.fp0 then statFpg (qOf cf A P selfs acs) A.fp0 0 else true) &&
+    (hr : (B2C.lastOkC cf.body && (bif has A.fp0 then statFpg q A.fp0 0 else true) &&
       retOkK cf Cs && arityOkK cf ss && entryOkR cf Cs A (cellOf T) && C6.le kE P.pmax) = true)
     (hB : Nat.beq (lNil LE).bad 0 = true)
     (hS : (ShareK.staticsK Cs P A.fs main mc A.locs && cf.params.all (fun v ↦ Nat.blt (cellOf T v) A.fs)) = true)
     (hok : sE.ok = true) :
     emitOkK2CLS X jt cf A code true Cs ss P acs selfs T main mc lkc = true := by
+  subst hq
   set sq := ShareK.sqOf cf A P (fun i ↦ cellOf T ⟨[], 0, i⟩) lkc
   set np := cf.params.length
   have hl1 : (List.map (fun e : WinECS ↦ e.1) ((((0, (0, 0), init np X.main A.fp0 [], ch0, W0, T0), ({} : C6),

@@ -12,10 +12,15 @@ Modules, for the one long function of a pack:
 * `Pack/<pack>/EmitW<i>.lean`: its windows, about `PER_MODULE` instructions a module;
 * `Pack/<pack>/EmitWin.lean`: its `emit_k2` from the windows, then `emit_ok` and `emit_cuts` as `packs.py` writes them
   for any function."""
+import sys
+
 import cplk as K
 import emit as E
 import gen as G
 import sharek as S
+
+# the selectors' bitset (`emitQ`'s `sels`) is a literal of tens of thousands of digits
+sys.set_int_max_str_digits(0)
 
 # a window closes at the first top-level statement boundary past this many instructions
 WIN = 3000
@@ -168,6 +173,31 @@ def counts(prog, k, at, acs=None):
     return [pre[a] for a in at]
 
 
+def sels(body, acc=0):
+    """The values the `match`es and dispatches of `body` select on, as a bitset (`CplK.selsL`)."""
+    for s in body:
+        if s[0] == 'ite':
+            acc = sels(s[3], sels(s[2], acc))
+        elif s[0] == 'match':
+            acc |= 1 << s[1]
+            for a in s[2]:
+                acc = sels(a, acc)
+        elif s[0] == 'dispatch':
+            acc |= 1 << s[1]
+    return acc
+
+
+def next_cells(prog, k):
+    """The next frame's cells of the tail call's arguments (`B2C.nextCells`), as `cplk.Chk` has them."""
+    D = prog.D
+    if not hasattr(prog, '_plumbs'):
+        prog._plumbs = K.plumbs()
+    params, body = D['core'][k]
+    em = K.Chk(prog.ctx(k), D['comp'][k]['locs'], D['fs'][k], len(params))
+    em.setup(prog, k, prog._plumbs[k], body)
+    return em.nx
+
+
 def texts(P, k, header, guest, sig_imports, site):
     """The modules of the long function `k` of `P` (`packs.Packs`): `{path: text}` and the module of its `emit_ok`."""
     import os
@@ -205,9 +235,12 @@ def texts(P, k, header, guest, sig_imports, site):
         ks = counts(P.prog, k, [w[0] for w in ws], P.arms.get(P.j[k]))
         d += ('/-- `%s`: its callees\' self cells, by name. -/\n' % k +
               'def emitSelfs : List (FnId × List ℕ) := %s\n\n' % P.selfs(k) +
-              '/-- `%s`: its completeness data. -/\n' % k +
-              'noncomputable def emitQ : Emit.CplK.Q :=\n  Emit.CplK.qOf core emitChoices plumb emitSelfs (listElementOrDefault Data.cplArms %d [])\n\n'
-              % P.j[k])
+              "/-- `%s`: its completeness data, `qOf`'s with the selectors and the tail call's next frame's cells given" % k +
+              ' (`emitQ_eq`), which each window would compute again. -/\n' +
+              'noncomputable def emitQ : Emit.CplK.Q :=\n'
+              '  { Emit.CplK.qOf core emitChoices plumb emitSelfs (listElementOrDefault Data.cplArms %d []) with\n'
+              '    sels := nat_hex%% "%x", nx := %s }\n\n'
+              % (P.j[k], sels(P.prog.D['core'][k][1]), lst(map(str, next_cells(P.prog, k)))))
         d += ''.join('/-- `%s`: the completeness counts at window %d. -/\n' % (k, i) +
                      'def emitK%d : Emit.CplK.C6 := ⟨%s⟩\n\n' % (i, ', '.join(map(str, ks[i]))) for i in range(len(ws)))
         d += ('/-- `%s`: the named values at the entry. -/\n' % k +
@@ -291,6 +324,10 @@ def texts(P, k, header, guest, sig_imports, site):
     if kc:
         wl = lst('((%s, emitK%d, emitN%d), emitS%d)' % (e, i, i, i) for i, e in ents)
         win = (loc_ok +
+               "/-- `%s`: its completeness data given is `qOf`'s. -/\n" % k +
+               'theorem emitQ_eq : emitQ =\n'
+               '    Emit.CplK.qOf core emitChoices plumb emitSelfs (listElementOrDefault Data.cplArms %d []) := by\n'
+               '  unfold Emit.CplK.qOf\n  rw [← Emit.selsLK_eq]\n  kernel_rfl\n\n' % P.j[k] +
                '/-- `%s`: its code is the emitted code, and completeness\'s and sharing\'s checks pass, from its '
                'windows. -/\n' % k +
                'theorem emit_cplLS : Emit.emitOkK2CLS emitCtx Data.jtTrie core emitChoices code.code true\n'
@@ -298,7 +335,7 @@ def texts(P, k, header, guest, sig_imports, site):
                '    false 0 %d = true :=\n' % (P.sigs(k), P.j[k], P.lkc(k)) +
                '  Emit.emitOkK2CLS_of_winsRCS (C := code.chunks) (T := emitLocT) (ch0 := emitSitesC0) (W0 := emitW0)\n'
                '    (T0 := emitT0) (ws := %s)\n' % wl +
-               '    rfl emitLocT_ok (List.isEmpty_iff.mp (by decide +kernel)) rfl\n    %s\n' % chain(0) +
+               '    emitQ_eq rfl emitLocT_ok (List.isEmpty_iff.mp (by decide +kernel)) rfl\n    %s\n' % chain(0) +
                '    rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl\n\n' +
                '/-- `%s`: completeness\'s checks, from `emit_cplLS`. -/\n' % k +
                'theorem emit_cplL : Emit.emitOkK2CL emitCtx Data.jtTrie core emitChoices code.code true\n'

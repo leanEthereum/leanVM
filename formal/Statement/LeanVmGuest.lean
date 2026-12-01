@@ -318,8 +318,8 @@ namespace LeanVM.Guest.Batch
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
 open scoped ENNReal
 
-/-- The children's claims hold. -/
-def ChildClaimsHold (bytecode : List K) (children : List ChildClaims) : Prop :=
+/-- Each child's fresh and carried bytecode claims hold. -/
+def ChildBytecodeClaimsHold (bytecode : List K) (children : List ChildClaims) : Prop :=
   ∀ child ∈ children, child.freshClaim.HoldsWithShape bytecode ∧ child.carriedClaim.HoldsWithShape bytecode
 
 /-- A batching adversary: children and hints. -/
@@ -344,7 +344,7 @@ def BatchingSound : Prop :=
   ∀ (adversary : BatchingAdversary) (Q : ℕ),
     Common.QueryCostAtMost adversary Common.permutationCallCost Q →
     Pr{let (children, deferred) ← Common.runWithRandomPermutation (batchingGame adversary)}[
-      (∃ claim ∈ deferred, claim.HoldsWithShape bytecode) ∧ ¬ ChildClaimsHold bytecode children] ≤
+      (∃ claim ∈ deferred, claim.HoldsWithShape bytecode) ∧ ¬ ChildBytecodeClaimsHold bytecode children] ≤
       (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
         5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
 
@@ -360,7 +360,7 @@ namespace LeanVM.CostMachine
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node
 
-/-! ### The encodings of a decoding: each structure the tuple of its fields -/
+/-! ### How the decoder's output is encoded: each structure as the tuple of its fields -/
 
 instance : Encode HashSig.PublicKey := .via fun k ↦ (k.root, k.parameter)
 instance : Encode Sphincs.PublicKey := .via fun k ↦ (k.publicSeed, k.root)
