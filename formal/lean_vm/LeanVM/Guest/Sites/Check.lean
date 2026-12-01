@@ -32,7 +32,7 @@ last read first, every `256`th suffix before the next (`dropB`), so that no read
 namespace LeanVM.Guest.Sites
 
 open LeanVM.Core
-open LeanVM.Compiler.Complete (natSeq natSeq_eq)
+open LeanVM.Compiler (natSeq natSeq_eq)
 
 @[expose] public section
 

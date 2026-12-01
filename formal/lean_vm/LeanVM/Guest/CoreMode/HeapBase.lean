@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Core.Pow
 public import LeanVM.Core.Memory.Eval
+public import LeanVM.Compiler.Map
 
 /-!
 # The heap checks' base
@@ -25,6 +26,8 @@ namespace LeanVM.Guest.Exec
 
 open LeanVM.Parameters LeanVM.Core
 
+export LeanVM.Compiler (natSeq natSeq_eq)
+
 @[expose] public section
 
 /-! ## Evaluation order
@@ -38,10 +41,6 @@ section
 
 variable {α β : Type}
 
-/-- `k n`, `n` evaluated first: by the recursor, the successor handed on as `Nat.succ m`, which the kernel
-computes on a literal at once, where `m + 1` would unfold the instances of `+` at every use. -/
-def natSeq (n : ℕ) (k : ℕ → β) : β := Nat.rec (motive := fun _ ↦ β) (k 0) (fun m _ ↦ k (Nat.succ m)) n
-
 /-- `k o`, `o` evaluated first. -/
 def optSeq (o : Option α) (k : Option α → β) : β :=
   match o with
@@ -52,8 +51,6 @@ def optSeq (o : Option α) (k : Option α → β) : β :=
 def listSeq : List α → (List α → β) → β
   | [], k => k []
   | a :: as, k => listSeq as fun as ↦ k (a :: as)
-
-theorem natSeq_eq (n : ℕ) (k : ℕ → β) : natSeq n k = k n := by cases n <;> rfl
 
 theorem optSeq_eq (o : Option α) (k : Option α → β) : optSeq o k = k o := by cases o <;> rfl
 

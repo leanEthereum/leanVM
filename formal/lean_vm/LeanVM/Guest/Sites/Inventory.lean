@@ -40,7 +40,7 @@ names their cells by them.
 namespace LeanVM.Guest.Sites
 
 open LeanVM.Core LeanVM.Guest.Fast LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
-open LeanVM.Compiler.Complete (natSeq natSeq_eq)
+open LeanVM.Compiler (natSeq natSeq_eq)
 
 @[expose] public section
 

@@ -13,7 +13,7 @@ The functional decoder reads a frame's word of function `j`'s value `v` at its p
 namespace LeanVM.Guest.Sites
 
 open LeanVM.Guest.Fast
-open LeanVM.Compiler.Complete (natSeq_eq)
+open LeanVM.Compiler (natSeq_eq)
 
 @[expose] public section
 

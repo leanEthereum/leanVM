@@ -38,6 +38,12 @@ open LeanVM.Core (V)
 
 @[expose] public section
 
+/-- `k n`, `n` evaluated first: by the recursor, the successor handed on as `Nat.succ m`, which the kernel
+computes on a literal at once, where `m + 1` would unfold the instances of `+` at every use. -/
+def natSeq {β : Type} (n : ℕ) (k : ℕ → β) : β := Nat.rec (motive := fun _ ↦ β) (k 0) (fun m _ ↦ k (Nat.succ m)) n
+
+theorem natSeq_eq {β : Type} (n : ℕ) (k : ℕ → β) : natSeq n k = k n := by cases n <;> rfl
+
 /-! ## Tries keyed by `ℕ` -/
 
 /-- A map from `ℕ`: key `0` at the root, `2m+1` at key `m` of the left child, `2m+2` at key `m`

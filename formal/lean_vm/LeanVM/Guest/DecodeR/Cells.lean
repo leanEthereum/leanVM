@@ -267,7 +267,7 @@ theorem wotsStarts_at {i k : ℕ} (hi : i < 64) (hk : k < 64) :
     siteAt cellTabs.wotsStarts (64 * i + k) = cellOf (fn_idx% sp_wots) (spStart i k) := by
   rw [show 64 * i + k = i * 64 + k by omega]
   refine (siteAt_rows wotsStarts_ok hi hk).trans ?_
-  rw [spStartRow_val, show (spStartRow i).fn = fn_idx% sp_wots by rw [spStartRow, LeanVM.Compiler.Complete.natSeq_eq]]
+  rw [spStartRow_val, show (spStartRow i).fn = fn_idx% sp_wots by rw [spStartRow, LeanVM.Compiler.natSeq_eq]]
 
 end Sphincs
 
@@ -364,7 +364,7 @@ theorem osCallWords_at {j ci t : ℕ} (hj : j < osCallsTab.length) (hci : ci < o
       cellOf (openStackedIdx (j % ligNSizes)) (osWord (osCallAt j ci) t) := by
   obtain ⟨h3, h4⟩ := key_div (j := j) hci
   refine (siteAt_rows osCallWords_ok (key_lt hj hci) ht).trans ?_
-  simp only [LeanVM.Compiler.Complete.natSeq_eq, h3, h4, row_val, Nat.zero_add, osWord_eq _ (osCallAt_args j ci)]
+  simp only [LeanVM.Compiler.natSeq_eq, h3, h4, row_val, Nat.zero_add, osWord_eq _ (osCallAt_args j ci)]
 
 /-- The dispatch's `level_queries` words `13`, `15`, `18`, `7`. -/
 theorem lqWords_at {j ci t : ℕ} (hj : j < osCallsTab.length) (hci : ci < osMaxCalls)
@@ -373,7 +373,7 @@ theorem lqWords_at {j ci t : ℕ} (hj : j < osCallsTab.length) (hci : ci < osMax
       cellOf (osCallAt j ci).lq ([13, 15, 18, 7].getD t 0) := by
   obtain ⟨h3, h4⟩ := key_div (j := j) hci
   refine (siteAt_rows lqWords_ok (key_lt hj hci) ht).trans ?_
-  simp only [LeanVM.Compiler.Complete.natSeq_eq, h3, h4, row_val, Nat.zero_add]
+  simp only [LeanVM.Compiler.natSeq_eq, h3, h4, row_val, Nat.zero_add]
 
 theorem oqFnHeads_at {sh : ℕ} (hsh : sh < nShapes) :
     siteAt cellTabs.oqFnHeads sh = cellOf (oqRep sh).fn 16 :=
@@ -403,21 +403,21 @@ theorem oqLoopHeads_at {sh q : ℕ} (hsh : sh < nShapes) (hq : q < 2) :
     siteAt cellTabs.oqLoopHeads (sh * 2 + q) = cellOf (oqRep sh).loop (oqQ (oqS sh) q).1 := by
   obtain ⟨h3, h4⟩ := key_div (j := sh) hq
   refine (siteAt_pts oqLoopHeads_ok (key_lt hsh hq)).trans ?_
-  simp only [LeanVM.Compiler.Complete.natSeq_eq, h3, h4]
+  simp only [LeanVM.Compiler.natSeq_eq, h3, h4]
 
 theorem oqLoopRows_at {sh q j : ℕ} (hsh : sh < nShapes) (hq : q < 2) (hj : j < oqRowMax) :
     siteAt cellTabs.oqLoopRows ((sh * 2 + q) * oqRowMax + j) =
       cellOf (oqRep sh).loop ((oqQ (oqS sh) q).2.1 + j) := by
   obtain ⟨h3, h4⟩ := key_div (j := sh) hq
   refine (siteAt_rows oqLoopRows_ok (key_lt hsh hq) hj).trans ?_
-  simp only [LeanVM.Compiler.Complete.natSeq_eq, h3, h4, row_val, getD_range_lt hj]
+  simp only [LeanVM.Compiler.natSeq_eq, h3, h4, row_val, getD_range_lt hj]
 
 theorem oqLoopSibs_at {sh q j : ℕ} (hsh : sh < nShapes) (hq : q < 2) (hj : j < oqSibMax) :
     siteAt cellTabs.oqLoopSibs ((sh * 2 + q) * oqSibMax + j) =
       cellOf (oqRep sh).loop (oqCh (oqS sh) (oqQ (oqS sh) q).2.1 (oqQ (oqS sh) q).2.2 + j) := by
   obtain ⟨h3, h4⟩ := key_div (j := sh) hq
   refine (siteAt_rows oqLoopSibs_ok (key_lt hsh hq) hj).trans ?_
-  simp only [LeanVM.Compiler.Complete.natSeq_eq, h3, h4, row_val, getD_range_lt hj]
+  simp only [LeanVM.Compiler.natSeq_eq, h3, h4, row_val, getD_range_lt hj]
 
 end Whir
 

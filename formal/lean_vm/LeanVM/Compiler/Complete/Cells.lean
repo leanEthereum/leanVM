@@ -70,14 +70,6 @@ def cellCounts (set : NMap Unit) (ops : List LOp) : NMap ℕ :=
   ops.foldl (fun m o => (opCells o).foldl (fun m c =>
     if set.contains c then m.insert c ((m.get? c).getD 0 + 1) else m) m) {}
 
-/-- `k n`, `n` evaluated first (the kernel then shares it). -/
-def natSeq {β : Type} (n : ℕ) (k : ℕ → β) : β :=
-  match n with
-  | 0 => k 0
-  | m + 1 => k (m + 1)
-
-theorem natSeq_eq {β : Type} (n : ℕ) (k : ℕ → β) : natSeq n k = k n := by cases n <;> rfl
-
 /-- `k m`, the trie of `m` evaluated first. -/
 def nmapSeq {α β : Type} (m : NMap α) (k : NMap α → β) : β := m.t.seq fun t => k ⟨t⟩
 
