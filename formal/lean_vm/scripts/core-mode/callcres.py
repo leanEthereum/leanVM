@@ -434,8 +434,8 @@ def neg_fam(k, conds, r):
 
 
 def xc_cells(k):
-    """`Gen/Hc.lean`'s `xcOf`: the frame cells `2 + p` of `k`'s parameters whose exponent bounds below `2^62` every call
-    site carries (`FnReg.expCarry`)."""
+    """`EndExec.xcOf` (`Fam/FamB.lean`): the frame cells `2 + p` of `k`'s parameters whose exponent bounds below
+    `2^62` every call site carries (`FnReg.expCarry`)."""
     if not _XC:
         import termcall
         _XC[None] = set()
