@@ -1,6 +1,6 @@
 module
 
-public import X86.Auto.FRecPf10
+public import X86.Auto.FRecPfG
 
 /-!
 # `fors_recover`: the tree's end, the root stored in its slot
