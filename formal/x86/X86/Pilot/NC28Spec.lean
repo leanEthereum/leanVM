@@ -21,7 +21,7 @@ open X86.Pilot.NC28Steps14 X86.Pilot.NC28Steps15 X86.Pilot.NC28Steps16 X86.Pilot
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The `x_at` turns**: from turn `j`, to turn 7. -/
 theorem xturns {k : Nat} (hp : Placed code k) (hxat : Spec (Labels.label xatL) XmulXAtF128.Pre XmulXAtF128.Post)

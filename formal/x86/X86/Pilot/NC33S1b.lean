@@ -23,16 +23,16 @@ theorem mul8N (n : Nat) : BinOp.apply .mul .W64 (BitVec.ofNat 64 n) (BitVec.ofNa
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem f8_oor {m : MachineData} {i j : Nat} (h : (fl8 m i).2.toNat ≤ cI m i + j) : f8 m i j = 0 := by
   unfold f8 hAt
   split
   · omega
   · rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem f8_in {m : MachineData} {i j : Nat} (h : cI m i + j < (fl8 m i).2.toNat) :
     f8 m i j = word m.dmem ((fl8 m i).1 + BitVec.ofNat 64 (8 * (cI m i + j))) := by
   unfold f8 hAt

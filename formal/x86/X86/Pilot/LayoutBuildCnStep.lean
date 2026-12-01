@@ -19,7 +19,7 @@ open X86.End (stackWin dispatchLabel)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Window 3's slots as an interval of addresses. -/
 theorem cnOut_iff {D : Nat} {TP : MachineData → Prop} {V : Vals} {m : MachineData} {B : Bufs} {d : MachineData}

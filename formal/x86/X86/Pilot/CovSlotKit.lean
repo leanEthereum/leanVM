@@ -133,7 +133,7 @@ def keeps (L : List (Nat × Sym)) (lo hi : Nat) : Bool :=
   (List.range (hi + 1 - lo)).all fun i => L.lookup (lo + i) == some (.var (lo + i)) || L.lookup (lo + i) == none
 
 /-- **The ghosts an edge keeps**. -/
-theorem g'_keeps [XHost] {σ0 : List (Nat × Sym)} {A B : Cut2H} {S : SState} {env : Env} {lo hi : Nat}
+theorem g'_keeps [XHostV] {σ0 : List (Nat × Sym)} {A B : Cut2H} {S : SState} {env : Env} {lo hi : Nat}
     (h : keeps (infer σ0 [] A.toCut B.toCut S) lo hi = true) :
     ∀ j, lo ≤ j → j ≤ hi → At2H.g' σ0 A B S env j = env.vars j := by
   intro j h1 h2

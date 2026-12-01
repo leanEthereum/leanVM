@@ -58,7 +58,7 @@ theorem HR.srg {m : MachineData} {d' : DataMem} {a : BitVec 64 × Nat} (h : HR m
 end
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-- Two frame ranges apart. -/
 theorem sr_ff (hpre : Pre K Kn M m) {o n o' n' : Nat} (h1 : o + n ≤ 19663) (h2 : o' + n' ≤ 19663)

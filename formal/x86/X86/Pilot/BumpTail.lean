@@ -23,14 +23,14 @@ theorem apart_sub1 {a a' b : BitVec 64} {n n' k : Nat} (h : Apart a' n' b k) (h1
     (h2 : a.toNat + n ≤ a'.toNat + n') : Apart a n b k := by
   unfold Apart at *; omega
 
-variable [AllocModel] [XHost] {m : MachineData}
+variable [AllocModel] [XHostV] {m : MachineData}
 
 /-- `w18`'s environment. -/
 def E18 (m : MachineData) (i : Nat) (st : MachineState) : Env :=
   Env.ofMachine st.data [(F m, 72), (cellAddr st.data.dmem (MOf m) (cAt m i), 20), (MOf m, 140),
     (oOf m + BitVec.ofNat 64 (4 * i), 4)] (fun _ => 0) 0
 
-omit [XHost] in
+omit [XHostV] in
 /-- The cell inside its page. -/
 theorem cell_in {d : DataMem} {M : BitVec 64} (hi : MemInv d M) {c : Nat} (hc : c / 65536 < lenAt d M) :
     (cellAddr d M c).toNat = (pptr d M (c / 65536)).toNat + 24 * (c % 65536) ∧
@@ -40,7 +40,7 @@ theorem cell_in {d : DataMem} {M : BitVec 64} (hi : MemInv d M) {c : Nat} (hc : 
   unfold NoWrap at hP
   exact ⟨by unfold cellAddr; exact X86.Sym.toNat_add_ofNat _ _ (by omega), by omega, hP⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- The header: data memory now. -/
 theorem hdr_ok (hp : P m) {d : DataMem} (he : Eff m.dmem d (MOf m) (Xs m)) : Mapped d (MOf m) 144 :=
   kept_of he hp.mc.hMap fun j hj ⟨b, hb, hin⟩ => by

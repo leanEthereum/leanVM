@@ -21,9 +21,9 @@ open X86.Pilot.EqTableSerial (nOf rP)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K D : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- An address `16 a` into a block not wrapping: its value, or the block's end at `2^64` with nothing after. -/
 theorem rp_cases {pb : BitVec 64} {cap a n : Nat} (hN : NoWrap pb (16 * cap)) (h : a + n ≤ cap) :
     (pb + BitVec.ofNat 64 (16 * a)).toNat = pb.toNat + 16 * a ∨

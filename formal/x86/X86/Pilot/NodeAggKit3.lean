@@ -209,7 +209,7 @@ theorem lists_keep {m : MachineData} {d d' : DataMem} {L : BitVec 64} {n i : Nat
 end
 
 section
-variable [XHost] [AllocModel] {K Kc : Nat} {F : Fns} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc : Nat} {F : Fns} {m : MachineData}
 
 /-- **What every cut keeps, through writes below the saves, in the registry or to bytes not data memory at the
 entry**, RSP back at `G`, the entry's blocks kept in the registry. -/

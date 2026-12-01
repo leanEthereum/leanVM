@@ -20,9 +20,9 @@ open X86.Pilot.SampleVecModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 theorem ex_fix {d : DataMem} {hs : List (BitVec 64)} {ex : List (BitVec 64 × Nat)} (hH : Heap K m d hs ex)
     {x : BitVec 64 × Nat} (hx : x ∈ ex) {r : BitVec 64 × Nat} (hr : r ∈ fixL K m) :
     x.2 ≠ 0 → r.2 ≠ 0 → Apart x.1 x.2 r.1 r.2 :=

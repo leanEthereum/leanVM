@@ -19,7 +19,7 @@ open X86.Pilot.DropCoord (szOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-- The pending drops at 512, `own_ops`'s order. -/
 def l0 (oc op hc hp hn : BitVec 64) : List Pd := optF oc op ++ d4P hp hn :: optF hc hp

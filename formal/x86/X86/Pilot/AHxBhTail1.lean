@@ -40,7 +40,7 @@ def HF [AllocModel] (m : MachineData) (nb : Nat) (e d2 : DataMem) : Prop :=
     SameOutside e d2 (WinN N m) ∧ Kept e d2)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `bits_base`** on a heap destination: see the module doc. -/
 structure H569 (k : Nat) (m a : MachineData) (lo hi nb : BitVec 64) (st : MachineState) : Prop where
@@ -69,7 +69,7 @@ theorem rsub (x : BitVec 64) (a b : Nat) (h : a + b < 2 ^ 64) :
     Nat.mod_eq_of_lt (by omega : a + b < 2 ^ 64)]
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`bits_base` on a heap destination**: see the module doc. -/
 theorem tailH1 {k : Nat} (hp : Placed code k) (hbb : Spec (Labels.label bbL) BitsBase.Pre BitsBase.Post)

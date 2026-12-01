@@ -18,7 +18,7 @@ open X86.Pilot.ADKit X86.Pilot.ADCallPre X86.Pilot.ADEntry X86.Pilot.ADGrind X86
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **What `round` and its walk keep**: `Body`, `Heap`, the others, region 0 outside `FrH`. -/
 theorem rd_mem (hpre : Pre K Kc m) {st st1 st2 : MachineState} (hB : Body K m st)

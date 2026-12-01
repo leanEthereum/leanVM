@@ -14,7 +14,7 @@ namespace X86.Sym
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A label falls through**, writing nothing. -/
 theorem label_okW {k : Nat} {l : Label} {p : Program} (hdp : ((.label l : Directive) :: p).IsInfixAt Host.prog k)

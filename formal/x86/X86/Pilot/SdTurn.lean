@@ -57,7 +57,7 @@ theorem wcN {m : MachineData} (g : Geo m) (d : DataMem) :
   rw [toNat_below (by omega)]
   omega
 
-variable [XHost]
+variable [XHostV]
 
 /-- A byte of the frame below the header: in the window, data memory at the head, off the header and the registry. -/
 theorem inWin {m : MachineData} (hpre : Pre m) (g : Geo m) {dw : Nat → BitVec 64} {d0 : DataMem} {c cw : BitVec 64}

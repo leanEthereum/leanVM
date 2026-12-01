@@ -24,7 +24,7 @@ theorem lane_lanesAt (d : DataMem) (p : BitVec 64) {j : Nat} (hj : j < 25) :
 
 open X86.Pilot.FsAbsorb in
 /-- **`absorb`'s contract is the model's step.** -/
-theorem absorb_fs [XHost] {m m' : MachineData} (hpre : Pre m) (hq : Post m m') :
+theorem absorb_fs [XHostV] {m m' : MachineData} (hpre : Pre m) (hq : Post m m') :
     fsOf m'.dmem (selfOf m) = fsAbsorb (fsOf m.dmem (selfOf m)) (c0Of m) (c1Of m) (tagOf m) := by
   obtain ⟨hl, hc, hf, -⟩ := hq
   have s0 := hpre.sNw

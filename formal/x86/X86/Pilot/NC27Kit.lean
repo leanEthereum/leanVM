@@ -13,7 +13,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Pilot.TransformCache X86.P
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 variable {R : Nat} {m : MachineData}
 
 /-- The stack's places as numbers. -/
@@ -31,7 +31,7 @@ theorem frame_ok (hpre : Pre R m) {d : DataMem} (hk : Kept m.dmem d) : Mapped d 
   obtain ⟨g0, g1, g2, g3⟩ := geo hpre
   exact part_ok hpre.kMap hpre.kNw hk (by omega) (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 theorem wr_mono {t t' : Nat} (h : t ≤ t') {q : BitVec 64} (hw : Wr R m t q) : Wr R m t' q := by
   rcases hw with ⟨k, h1, h2, hin⟩ | hw
   · exact .inl ⟨k, h1, Nat.lt_of_lt_of_le h2 h, hin⟩

@@ -18,7 +18,7 @@ open X86.Pilot.MulUnreduced (kar)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `mul_unreduced`'s output chunk `k`, word `w`: the Karatsuba product of the operands' words. -/
 theorem prodWord {kk : Nat} {m : MachineData} (hpre : Pre m) {a : Nat} {L : List Chunk} {st : MachineState}

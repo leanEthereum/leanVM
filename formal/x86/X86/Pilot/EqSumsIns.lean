@@ -63,7 +63,7 @@ def slotV (b t : Nat) : V := I.isv b (I.hiB b) t
 end Ins
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The inputs the task reads at its entry `m`. -/
 def ins39 (m : MachineData) : Ins :=

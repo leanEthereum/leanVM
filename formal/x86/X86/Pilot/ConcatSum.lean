@@ -24,7 +24,7 @@ theorem add_lenWord (a : Nat) (w : BitVec 64) : w + BitVec.ofNat 64 a = BitVec.o
   rw [BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The sum loop's head, after `j` slices. -/
 structure AtS (k : Nat) (m : MachineData) (j : Nat) (st : MachineState) : Prop where

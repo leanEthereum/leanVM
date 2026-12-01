@@ -25,7 +25,7 @@ open X86.Pilot.PushLoopKit (in_split)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-! ## A callee's window -/
 
@@ -95,7 +95,7 @@ theorem out_ok {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem 
   obtain ⟨bM, bN⟩ := B_ok hpre hk
   exact ⟨bM.shift (o := 64) (n' := n) (by omega), bN.shift (o := 64) (n' := n) (by omega) (by omega)⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem out_xt {m : MachineData} {q : BitVec 64} {n : Nat} (hn : n ≤ 64)
     (h : InRange (B m + BitVec.ofNat 64 64) n q) : XT m q :=
   .inr (.inr (.inr (by unfold InRange at *; omega)))

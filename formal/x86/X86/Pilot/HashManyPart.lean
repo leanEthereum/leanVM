@@ -63,7 +63,7 @@ theorem pw_of_copy {m : MachineData} {i : Nat} {d1 d2 : DataMem} {a : BitVec 64}
     exact hz t (by omega) ht
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The partial word's source, input `4 g + l` past its whole words. -/
 theorem src_eq {m : MachineData} (hpre : Pre m) {g l : Nat} (hlt : 4 * g + 4 ≤ nOf m) (hl : l < 4) :

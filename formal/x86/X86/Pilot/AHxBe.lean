@@ -28,7 +28,7 @@ theorem byte_eval [Labels] {E : Env} {v : Nat} (hv : v < 2) (h : (Sym.load 0 104
   rw [h]
   rcases (show v = 0 ∨ v = 1 by omega) with rfl | rfl <;> decide
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem step548 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : ApplyHint.Pre m) (hb : BP m)
     {st : MachineState} (hA : A548 k m st) :

@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from column `baseT t + i`'s push. -/
 structure At69 (k : Nat) (m0 : MachineData) (t i : Nat) (st : MachineState) : Prop where
@@ -54,7 +54,7 @@ theorem nextCol {k : Nat} {m0 : MachineData} {t i : Nat} {st : MachineState} (ht
   obtain ⟨ps, hps, hM⟩ := hmem
   exact ⟨ps, by rw [hps, tabL_succ, he, List.append_assoc], hM⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The column's increment: `rbx + 1`, `rbp - 1`. -/
 theorem incCol {E : Env} [Labels] {t i : Nat} (hi : i < widthT t)
     (hbx : E.regs .rbx = BitVec.ofNat 64 (baseT t + i)) (hbp : E.regs .rbp = BitVec.ofNat 64 (widthT t - i)) :

@@ -19,7 +19,7 @@ open X86.Pilot.NodeAggRaw
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
 /-- The frame the walk to the call writes (region 0): the return address, 72, 160. -/
 def limP : List (Nat × Nat × Nat) := [(0, 24, 32), (0, 104, 112), (0, 192, 200)]
@@ -45,7 +45,7 @@ structure AtP1 (K : Nat) (m : MachineData) (st : MachineState) (d : MachineData)
   srt : ∀ i < nC m, sorted (childOf m i).xmss && sorted (childOf m i).sphincs
   mp : MP m d.dmem (d.regs.get64 .rbp)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Raw claims copied are the raw signers' first 64 bytes. -/
 theorem raw_claims {d : DataMem} {P src : BitVec 64} {e n : Nat} (h : RawAt m d P src e n) :
     claimsB d P n = (List.range n).map fun j => bytesAt m.dmem (src + BitVec.ofNat 64 (e * j)) 64 := by
@@ -54,13 +54,13 @@ theorem raw_claims {d : DataMem} {P src : BitVec 64} {e n : Nat} (h : RawAt m d 
   rw [List.mem_range] at hj hi
   rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, h j hj i hi]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The leanXMSS claims at the call are the model's. -/
 theorem rawX_eq {d : DataMem} {P : BitVec 64} (h : RawAt m d P (ptrAt m.dmem (rxH m)) 2468 (nRx m)) :
     claimsB d P (nRx m) = (inOf m).xmss := by
   rw [raw_claims h]; rfl
 
-omit [XHost] in
+omit [XHostV] in
 /-- The children's lists of scheme `s` (0 leanXMSS, 24 leanSPHINCS) are the model's. -/
 theorem lists_eq {d : DataMem} {L : BitVec 64} (h : ListsAt m d L (nCh m) (nCh m)) :
     ((List.range (nCh m)).map fun i => claimsV d (L + BitVec.ofNat 64 (48 * i + 24 * 0))) =
@@ -104,7 +104,7 @@ theorem img_of (hpre : Pre K Kc F m) {d : DataMem} {X : BitVec 64 → Prop} (hf 
         rw [h] at this
         exact absurd this (by decide))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem mz (d : DataMem) (a : BitVec 64) : Mapped d a 0 ∧ NoWrap a 0 :=
   ⟨fun _ h => absurd h (Nat.not_lt_zero _), by unfold NoWrap; have := a.isLt; omega⟩
 

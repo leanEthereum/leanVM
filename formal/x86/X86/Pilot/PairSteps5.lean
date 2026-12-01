@@ -48,7 +48,7 @@ theorem trapN [Labels] {E : Env} {X : Sym} {n : Nat} (h : SBool.eval E (.not (.c
   exact absurd h' (by decide)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-! ## The `k` loop's first head -/
 
@@ -66,11 +66,11 @@ theorem blk {E : Env} (w : Nat) (hw : w < 16) :
   simp only [Bool.and_eq_true, beq_iff_eq] at h
   exact ⟨h.1.1.1.1.1, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, h.1.2, isZ_eval E h.2⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem xor0 (x y : BitVec 64) : x ^^^ (if (0 : Nat) = 0 then 0 else y) = x := by
   simp
 
-omit [XHost] in
+omit [XHostV] in
 theorem xor1 (x y : BitVec 64) : x ^^^ (if (1 : Nat) = 0 then 0 else y) = x ^^^ y := by
   simp only [show (1 : Nat) ≠ 0 by decide, ↓reduceIte]
 

@@ -67,7 +67,7 @@ theorem opsAll_of (h : (opsPre i).run (guestOf m) = some ((hd, ops), rest)) (hi 
 end
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-! ## The loop's shared facts -/
 
@@ -83,7 +83,7 @@ structure LS (m : MachineData) (i : Nat) (hd : List Nat) (ops : List (List Nat))
   fr : capAt d.dmem (fa m 480) ≠ 0 → ∀ j < capAt d.dmem (fa m 480) * 40,
     m.dmem.get? (ptrAt d.dmem (fa m 480) + BitVec.ofNat 64 j) = none
 
-omit [XHost] in
+omit [XHostV] in
 /-- `IOp`'s facts as `LS` and the reader. -/
 theorem ls_of {i : Nat} {d : MachineData} (h : IOp K m i d) :
     ∃ hd ops rest, LS m i hd ops rest d ∧ RdAt m d.dmem rest := by
@@ -135,7 +135,7 @@ theorem fw_of {env : Sym.Env} {S : SState} {d d' : MachineData} (hm : Match env 
   obtain ⟨rfl, -⟩ := hb
   exact ⟨h1, h2⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`Body` through writes** of the writable ranges or bytes not data memory at the entry, off the caller's
 words. -/
 theorem bodyX {st : MachineState} (hB : Body K m st) {d' : MachineData} (pc : Int64) (hsp : rspOf d' = G m)
@@ -182,7 +182,7 @@ def offL (ps : List (Nat × Nat)) (lim : List (Nat × Nat × Nat)) : Bool :=
   lim.all fun p => decide (8 ≤ p.2.1) && decide (p.2.2 ≤ 19624) &&
     ps.all fun r => decide (p.2.2 ≤ r.1) || decide (r.2 ≤ p.2.1)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem offL_spec {ps : List (Nat × Nat)} {lim : List (Nat × Nat × Nat)} (h : offL ps lim = true) :
     ∀ p ∈ lim, 8 ≤ p.2.1 ∧ p.2.2 ≤ 19624 ∧ ∀ r ∈ ps, p.2.2 ≤ r.1 ∨ r.2 ≤ p.2.1 := by
   intro p hp
@@ -217,7 +217,7 @@ theorem fw_data (hpre : Pre K Kn M m) {lim : List (Nat × Nat × Nat)} {q : BitV
   rw [e, e'] at h1 h2
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem fa_eq (m : MachineData) (o j : Nat) : G m + BitVec.ofNat 64 o + BitVec.ofNat 64 j = fa m (o + j) := by
   unfold fa; rw [add_ofNat_add]
 
@@ -227,7 +227,7 @@ theorem keepR_reg {env : Sym.Env} {S : SState} {d : MachineData} (hm : Match env
     (h : FvPGOpWalks.keepR S rs = true) {r : Reg64} (hr : r ∈ rs) : d.regs.get64 r = env.regs r :=
   (hm.regs r _ (by simpa using List.all_eq_true.mp h r hr)).trans rfl
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A frame word of a table. -/
 theorem wAt {d : DataMem} {ws : List (Nat × BitVec 64)} (h : WordsAt d (G m) ws) {o : Nat} {v : BitVec 64}
     (hp : (o, v) ∈ ws) : word d (fa m o) = v := h _ hp

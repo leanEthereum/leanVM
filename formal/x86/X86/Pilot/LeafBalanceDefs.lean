@@ -73,7 +73,7 @@ structure Shape (I : In) : Prop where
   cov : ∀ t < 3, ∀ b ∈ I.tr t, ∀ i ∈ fCols b I.nC, b.rows ≤ (I.cols.getD i []).length
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The frame: the six pushes, the alignment to 32 bytes and 2368 bytes, at most 2448 below the return address. -/
 def FR : Nat := 2448

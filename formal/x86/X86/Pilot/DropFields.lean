@@ -571,7 +571,7 @@ theorem eff_free {m d d' : MachineData} (hpre : Pre sh m) {v : Nat} (hv : v < sh
       exact ⟨(dist_done hpre hv hc hb).1, hnw, (dist_done hpre hv hc hb).2⟩
 
 /-- **A call leaf**: `free` on vector `v`'s buffer, then the next boundary. -/
-theorem at_call [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData} (hpre : Pre sh m)
+theorem at_call [XHostV] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData} (hpre : Pre sh m)
     (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8) (hvo : ∀ p ∈ sh.vecs, p.1 + 8 ≤ sh.sz ∧ p.2 + 8 ≤ sh.sz)
     {B : Bnd} (hv : B.2.1 < sh.vecs.length) (hat : At sh m B d) {k jr : Nat} {S : SState} {st : MachineState}
     (hm : Match (Env.ofMachine d (R sh m) (fun _ => 0) (Host.addrOf (k + jr)).toBitVec) S st.data)
@@ -629,7 +629,7 @@ variable [AllocModel] {sh : Shape}
 
 variable (sh) in
 /-- The return. -/
-def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHostV] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post sh m st.data
 
 /-- The callee-saved registers at the exit. -/
@@ -642,7 +642,7 @@ theorem exit_cs [Labels] {m d : MachineData} (hpre : Pre sh m) (hsv : ∀ p ∈ 
     (fun p hp => ⟨by have := hsv p hp; omega, hat.saves p hp⟩) fun q hq hn => hat.keep q hq (hk q hq hn)
 
 /-- **A `ret` leaf**: the return, every block freed. -/
-theorem ret_exit [XHost] {m d : MachineData} (hpre : Pre sh m) (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8)
+theorem ret_exit [XHostV] {m d : MachineData} (hpre : Pre sh m) (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8)
     {B : Bnd} (hB : B.2.1 ≤ sh.vecs.length) (hat : At sh m B d) {ret : BitVec 64} {S : SState} {st : MachineState}
     (hm : Match (Env.ofMachine d (R sh m) (fun _ => 0) ret) S st.data) (hww : writesWithin S [(1, 0, 8)] = true)
     (hsp : S.reg .rsp = some (.ptr 1 ((sh.P + 16 : Nat) : Int)))
@@ -654,7 +654,7 @@ theorem ret_exit [XHost] {m d : MachineData} (hpre : Pre sh m) (hsv : ∀ p ∈ 
   · rw [show sh.P + 16 = sh.P + 8 + 8 by omega, BitVec.ofNat_add, ← BitVec.add_assoc, rsp_eq]
 
 /-- **A tail jump to `free`** on the last vector's buffer. -/
-theorem tail_exit [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData} (hpre : Pre sh m)
+theorem tail_exit [XHostV] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData} (hpre : Pre sh m)
     (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8) (hvo : ∀ p ∈ sh.vecs, p.1 + 8 ≤ sh.sz ∧ p.2 + 8 ≤ sh.sz)
     {B : Bnd} (hv1 : B.2.1 + 1 = sh.vecs.length) (hat : At sh m B d) {ret : BitVec 64} {S : SState}
     {st : MachineState} (hm : Match (Env.ofMachine d (R sh m) (fun _ => 0) ret) S st.data)
@@ -760,7 +760,7 @@ theorem cap_of [Labels] {m d : MachineData} (hpre : Pre sh m) (hvo : ∀ p ∈ s
   exact zero_iff hpre hat (hvo _ (vec_mem hv)).1 hcd.1
 
 /-- **The contract**: placed anywhere, a code whose walks pass the check frees each owned buffer. -/
-theorem spec [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs : List Bnd} (hp : Placed c k)
+theorem spec [XHostV] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs : List Bnd} (hp : Placed c k)
     (hok : allOk sh c jt bs = true) (hfree : Spec (Labels.label "free") FreePre FreePost) :
     Spec (Host.addrOf k) (Pre sh) (Post sh) := by
   intro m hpre

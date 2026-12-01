@@ -15,9 +15,9 @@ open X86.Pilot.BSWalks
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ws_av8 (m : MachineData) : wordsAvoid (ws m) 0 240 [(0, 8, 16)] = true := rfl
 
 /-- A frame word misses a callee's frame: data memory, apart from the registry, above its window at 16. -/

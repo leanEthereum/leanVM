@@ -28,7 +28,7 @@ theorem add_ofNat (a b : Nat) :
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [← BitVec.ofNat_add, Nat.add_comm]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

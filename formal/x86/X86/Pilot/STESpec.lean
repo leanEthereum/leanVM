@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {K : Nat} {o : BitVec 64} {hs os : List Strm}
+variable [AllocModel] [XHostV] {K : Nat} {o : BitVec 64} {hs os : List Strm}
 
 /-- **`Hints::extend`'s contract**, given `Hints::stream`'s, `grow_amortized`'s (verifier's copy, succeeding) and
 `memcpy`'s: a window of at least 344 bytes, a nonempty registry. -/

@@ -30,15 +30,15 @@ open X86.Pilot.StackOpenDefs (at')
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 def limQ : List (Nat × Nat × Nat) := [(0, 56, 64), (0, 520, 528)]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem len_of' {d : DataMem} {v : BitVec 64} {xs : List V} (h : vecV d v = xs) : lenAt d v = xs.length := by
   rw [← h]; unfold vecV elV; simp
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `test` then `je`. -/
 theorem test_eq' {n : Nat} (hn : n < 2 ^ 64) :
     CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 n)) (BitVec.ofNat 64 0) =

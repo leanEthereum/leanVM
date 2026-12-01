@@ -19,7 +19,7 @@ namespace X86.Pilot
 
 /-- `aggregation::statement::statement_digest`: its contract at its address in the program, its callees' contracts
 discharged, libc's allocator succeeding, no live block ending at the top of the address space. -/
-theorem statementDigest [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : Sd.TopOk) :
+theorem statementDigest [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : Sd.TopOk) :
     Spec (Host.addrOf X86.Code.F.Statement_statement_digest_33f03de4.offset) Sd.Pre Sd.Post :=
   Sd.spec (X86.Code.F.Statement_statement_digest_33f03de4.placed h) hlibc htop
     (Spec.at_entry (X86.Code.F.Merkle_hash_to_scalars_729d8cd6.placed h) X86.Code.F.Merkle_hash_to_scalars_729d8cd6.entry_at

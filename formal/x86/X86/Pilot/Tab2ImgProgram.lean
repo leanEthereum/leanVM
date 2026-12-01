@@ -20,7 +20,7 @@ open X86.Pilot.KeccakF (rcL rcBytes rc_word rcBytes_length tbl a leBytes rounds 
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `m0At`, `m0Al`, `m1At`, `m1Al` from the loaded image, alignments from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where
@@ -74,7 +74,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
 end
 
 /-- **`permuteAvx2`, its tables from the image**: under `PreImg`. -/
-theorem permuteAvx2Img [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
+theorem permuteAvx2Img [XHostV] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
     Spec (Host.addrOf X86.Code.F.Lanes_permute_a37c7c33.offset) PermuteAvx2.PreImg PermuteAvx2.Post :=
   (_root_.X86.Pilot.permuteAvx2 h).pre fun _ hm => hm.toOld hal
 
@@ -92,7 +92,7 @@ open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 
 section
 
-variable [XHost]
+variable [XHostV]
 variable {E : Env} in
 
 /-- `Pre` with no table: `rcAt`, `m0At`, `m0Al`, `m1At`, `m1Al` from the loaded image, alignments from `Aligned`. -/
@@ -159,7 +159,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
 end
 
 /-- **`keccakOutputsTask`, its tables from the image**: under `PreImg`. -/
-theorem keccakOutputsTaskImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
+theorem keccakOutputsTaskImg [XHostV] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
     Spec (Host.addrOf X86.Code.F.New_call_b9e235f4.offset) KeccakOutputs.PreImg KeccakOutputs.Post :=
   (_root_.X86.Pilot.keccakOutputsTask h).pre fun _ hm => hm.toOld hal
 
@@ -175,7 +175,7 @@ open X86.Sym X86.Code.F.Scheme_path_range_62f08758
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `hAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -197,7 +197,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`pathRange`, its tables from the image**: under `PreImg`. -/
-theorem pathRangeImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem pathRangeImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Scheme_path_range_62f08758.offset) PathRange.PreImg PathRange.Post :=
   (_root_.X86.Pilot.pathRange h).pre fun _ hm => hm.toOld
 
@@ -213,7 +213,7 @@ open X86.Sym X86.Code.F.Keccak_lanes_of_cells_4e45055c
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `tAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -253,7 +253,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`lanesOfCells`, its tables from the image**: under `PreImg`. -/
-theorem lanesOfCellsImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem lanesOfCellsImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Keccak_lanes_of_cells_4e45055c.offset) LanesOfCells.PreImg LanesOfCells.Post :=
   (_root_.X86.Pilot.lanesOfCells h).pre fun _ hm => hm.toOld
 
@@ -272,7 +272,7 @@ open X86.Pilot.KeccakOutputs (SP1 SP3 add_ofNat ofNat_toNat64 and_m32 permL SA s
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `m0At`, `m0Al`, `m1At`, `m1Al` from the loaded image, alignments from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where
@@ -322,7 +322,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
 end
 
 /-- **`firstNonce`, its tables from the image**: under `PreImg`. -/
-theorem firstNonceImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
+theorem firstNonceImg [XHostV] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
     Spec (Host.addrOf X86.Code.F.Lanes_first_nonce_b25aaf49.offset) FirstNonce.PreImg FirstNonce.Post :=
   (_root_.X86.Pilot.firstNonce h).pre fun _ hm => hm.toOld hal
 

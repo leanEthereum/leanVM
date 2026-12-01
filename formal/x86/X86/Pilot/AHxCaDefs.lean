@@ -80,7 +80,7 @@ def Q (m m' : MachineData) : Prop :=
       memOf e.dmem (MOf m) = memOf m.dmem (MOf m) ∧ OkC m e.dmem m') ∧ Regs m m'
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The arm's return with its postcondition. -/
 def Ret (m : MachineData) (s : MachineState) : Prop := s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ Q m s.data

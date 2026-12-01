@@ -28,7 +28,7 @@ theorem cZL_ok : (loadSym cZL.S0.mem 0 1024 8 == .bin .add .W64 (.load 0 1048 8)
 theorem cZL_ww : writesWithin cZL.S0 [(0, 1024, 1032)] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A chunk's remainder**: from the remainder's test past the remainder, the chunk done. -/
 theorem chunk_bW {k : Nat} (hp : Placed code k) (hkf : SpecW (Labels.label kfL) Permute.Pre Permute.Wt Permute.Post)

@@ -18,7 +18,7 @@ open X86.Pilot.PolyEval
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The postcondition: `PolyEval.Post`, memory unchanged, the callee-saved registers kept. -/
 def PostS (m m' : MachineData) : Prop := PolyEval.Post m m' ∧ m'.dmem = m.dmem ∧ Saved m m'
@@ -26,7 +26,7 @@ def PostS (m m' : MachineData) : Prop := PolyEval.Post m m' ∧ m'.dmem = m.dmem
 def InvS (k : Nat) (m : MachineData) (j : Nat) (st : MachineState) : Prop :=
   Inv k m j st ∧ (∀ r, calleeSaved r = true → st.data.regs.get64 r = m.regs.get64 r) ∧ st.data.df = m.df
 
-omit [XHost] in
+omit [XHostV] in
 /-- The callee-saved registers, from each of the six kept by a step. -/
 theorem cs_of {d d' m : MachineData}
     (h : d'.regs.get64 .rbx = d.regs.get64 .rbx ∧ d'.regs.get64 .rbp = d.regs.get64 .rbp ∧

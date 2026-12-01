@@ -139,7 +139,7 @@ def Fr (m : MachineData) : BitVec 64 := F m + BitVec.ofNat 64 680
 def slots : List (Reg64 × Nat) := [(.rbx, 632), (.r12, 640), (.r13, 648), (.r14, 656), (.r15, 664)]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: `data`, the digest and the stack data memory, the stack apart from the rest, none wrapping,
 the end of `data` an address; the stack aligned and DF clear, as at a call; `keccak_f`'s tables, apart from the

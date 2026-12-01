@@ -63,7 +63,7 @@ theorem loadInt_store8 (d : DataMem) (a x : BitVec 64) :
   exact Nat.mod_eq_of_lt x.isLt
 
 /-- At the call: the task's arguments, the frame, memory as at directive 14 (`d14`). -/
-structure At26 [XHost] (k : Nat) (m : MachineData) (d14 : DataMem) (st : MachineState) : Prop where
+structure At26 [XHostV] (k : Nat) (m : MachineData) (d14 : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 26)
   rsp : rspOf st.data = B m + BitVec.ofNat 64 8
   cf : CallFrame m (B m) (ws m) st.data
@@ -75,18 +75,18 @@ structure At26 [XHost] (k : Nat) (m : MachineData) (d14 : DataMem) (st : Machine
   rbx : reg st.data .rbx = reg m .rsi
 
 /-- At the `movb $0, %fs:IN_TASK`: the frame. -/
-structure At197 [XHost] (k : Nat) (m : MachineData) (st : MachineState) : Prop where
+structure At197 [XHostV] (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 197)
   rsp : rspOf st.data = B m + BitVec.ofNat 64 8
   cf : CallFrame m (B m) (ws m) st.data
   fs : st.data.regs.fsBase = m.regs.fsBase
 
 /-- The state `callq *%rbx` leaves from `d` at directive `j`: the return address pushed. -/
-def pushed [XHost] (k : Nat) (d : MachineData) : MachineData :=
+def pushed [XHostV] (k : Nat) (d : MachineData) : MachineData :=
   { d with regs := d.regs.set64 .rsp (rspOf d - 8#64),
            dmem := Mem.storeInt d.dmem (rspOf d - 8#64) 8 (Host.addrOf (k + 27)).toBitVec.toInt }
 
-variable [XHost]
+variable [XHostV]
 
 theorem pushed_ret {k : Nat} (d : MachineData) : retOf (pushed k d) = Host.addrOf (k + 27) := by
   refine (retOf_of_loadInt ?_).trans (Int64.ofBitVec_toBitVec _)
@@ -99,7 +99,7 @@ theorem pushed_ret {k : Nat} (d : MachineData) : retOf (pushed k d) = Host.addrO
 /-- **`callq *%rbx`**: the return address pushed, RBX entered. -/
 theorem callRbx_ok {k : Nat} (hp : Placed code k) {d : MachineData} (hmap : Mapped d.dmem (rspOf d - 8#64) 8) :
     Eventually stepX (fun st => st = ⟨pushed k d, Int64.ofBitVec (reg d .rbx)⟩) ⟨d, Host.addrOf (k + 26)⟩ := by
-  apply X86.eventually_of_interp (at_ hp code26)
+  apply X86.eventually_of_interpL (.of_instr (at_ hp code26) rfl) (at_ hp code26)
   show (@Operation.interp _ ⟨.W64⟩ .W64 (.call (.reg (.low .rbx .W64)))
     ⟨Host.addrOf (k + 26), Host.addrOf (k + 26 + 1)⟩
     d (fun s' => .done ⟨s', Host.addrOf (k + 26 + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All _
@@ -114,7 +114,7 @@ theorem callRbx_ok {k : Nat} (hp : Placed code k) {d : MachineData} (hmap : Mapp
   rfl
 
 /-- **The test**: no task to directive 197, else to the call. -/
-theorem mid {k : Nat} (hp : Placed code k) (hx : ExtFs) {m : MachineData} (hg : Geo m)
+theorem mid [TrapHost] {k : Nat} (hp : Placed code k) (hx : ExtFs) {m : MachineData} (hg : Geo m)
     (hnum : Mapped m.dmem numThreadsAddr 8) (hnw : NoWrap numThreadsAddr 8) (hnB : Apart numThreadsAddr 8 (B m) 152)
     (hnI : ¬ InRange numThreadsAddr 8 (inTaskAddr m)) (hinl : numThreads m ≤ 1 ∨ nOf m ≤ 1) {st : MachineState}
     (h14 : At14 k m st) :

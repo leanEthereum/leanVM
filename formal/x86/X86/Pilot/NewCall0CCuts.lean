@@ -57,7 +57,7 @@ def pbL : Label := ".Lanon.945f222a5424"
 /-- The tables' widths, the replay's columns per table. -/
 def twL : Label := ".Lanon.c5805368d20d"
 
-variable [XHost]
+variable [XHostV]
 
 /-- **What a child slot needs of the inputs**, for each child `i`. -/
 structure PC (m : MachineData) : Prop where

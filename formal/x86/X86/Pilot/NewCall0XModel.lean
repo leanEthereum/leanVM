@@ -109,7 +109,7 @@ def dgT (d : DataMem) (T : BitVec 64) : BitVec 128 := mdD d T 1 (idxN d T >>> 16
 def nm (s : String) : List UInt8 := s.toUTF8.toList
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `count(n)`: `F128::from(g_pow(n))` over the tables in `d`. -/
 def cnt (d : DataMem) (n : Nat) : V := 0#64 ++ DigH.gpE d (BitVec.ofNat 64 n)
@@ -186,7 +186,7 @@ def xJ (m : MachineData) (i : Nat) : BitVec 64 := word m.dmem (ptrAt m.dmem (roX
 def xT (m : MachineData) (i : Nat) : BitVec 64 := ptrAt m.dmem (rxV m) + BitVec.ofNat 64 (2468 * (xJ m i).toNat)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A leanXMSS slot's meaning**: `Ok((Vec::new(), hints))` with the hints `lxHs`, or `Err(InvalidSignature)`. -/
 def RVx : SlotV := fun m i d ws =>
@@ -223,7 +223,7 @@ def RO (m : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
   Mapped m.dmem p n ∧ NoWrap p n ∧ Apart p n (Z m) (stack + KS + 8) ∧ Apart p n base size ∧
     Apart p n (outE m (sOf m)) (48 * (eOf m - sOf m))
 
-variable [XHost]
+variable [XHostV]
 
 /-- **What a leanXMSS slot needs of the inputs**: for each, its raw-order entry and its tuple in range, the tuple
 data memory, not wrapping, apart from the stack window, the outputs and the registry; the loaded image apart from
@@ -259,12 +259,12 @@ end
 
 public section
 
-theorem rvg_x [AllocModel] [XHost] {RVc RVs : SlotV} {m : MachineData} {i : Nat} (h : nC m ≤ i ∧ i < nC m + nX m) :
+theorem rvg_x [AllocModel] [XHostV] {RVc RVs : SlotV} {m : MachineData} {i : Nat} (h : nC m ≤ i ∧ i < nC m + nX m) :
     RVg RVc RVs m i = RVx m i := by
   funext d ws
   simp only [RVg, show ¬i < nC m by omega, h.2, ite_false, ite_true]
 
-theorem blg_x [AllocModel] [XHost] {BLc BLs : SlotB} {m : MachineData} {i : Nat} (h : nC m ≤ i ∧ i < nC m + nX m) :
+theorem blg_x [AllocModel] [XHostV] {BLc BLs : SlotB} {m : MachineData} {i : Nat} (h : nC m ≤ i ∧ i < nC m + nX m) :
     BLg BLc BLs m i = BLx m i := by
   funext d ws
   simp only [BLg, show ¬i < nC m by omega, h.2, ite_false, ite_true]

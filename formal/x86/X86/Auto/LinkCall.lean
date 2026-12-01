@@ -42,7 +42,7 @@ theorem keptJ_of {m0 : MachineData} {J : List (BitVec 64 × Nat)} {d d1 d2 : Dat
     cases hq) (h1 q (h0 q hq))
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O J : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O J : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 /-- **A call leaf whose callee may free bytes of the outer ranges `J`** (`At2H.call` with `CallEffJ`). -/
@@ -276,7 +276,7 @@ theorem At2H.callJ (hA : At2H k m0 fsz (O ++ J) A P g st) (hJ : Unm m0 J) {st1 :
 
 end
 
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {fsz : Nat} {J : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {fsz : Nat} {J : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
   {c : Nat}
 

@@ -69,7 +69,7 @@ theorem Blk.registry {m : MachineData} {b : BitVec 64} {d : DataMem} (hb : Blk m
   · obtain ⟨-, -, hF, -⟩ := hb.nz hT
     exact not_inRange_of_apart hF.2.2.2.symm base_nw hF.1 hi h
 
-variable [XHost]
+variable [XHostV]
 
 /-- The copy loop's head after `j` slices. -/
 structure AtL (k : Nat) (m : MachineData) (b : BitVec 64) (j : Nat) (st : MachineState) : Prop where

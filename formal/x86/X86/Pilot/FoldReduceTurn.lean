@@ -24,7 +24,7 @@ theorem nxS_eval [Labels] (E : Env) : nxS.eval E = BinOp.apply .add .W64 (BitVec
   simp only [nxS, Sym.eval]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

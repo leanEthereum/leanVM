@@ -143,7 +143,7 @@ structure Rd (m : MachineData) (g : G) (st : MachineState) : Prop where
   pcap : capAt st.data.dmem (pV m) ≤ 2 * g.pt.length + 4
   r14 : reg st.data .r14 = BitVec.ofNat 64 (16 * wOf m)
 
-variable [XHost]
+variable [XHostV]
 
 /-! ## The sums -/
 

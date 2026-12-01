@@ -18,7 +18,7 @@ open X86.Pilot.FoldReduce (firstIn Enc firstIn_cons)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 omit [AllocModel] in
 /-- **Back from `first_nonce`**: the hit's exit, or the next index. -/

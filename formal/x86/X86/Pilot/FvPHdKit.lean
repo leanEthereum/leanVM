@@ -39,9 +39,9 @@ theorem notIn_symm {a b : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hb : NoWrap 
     omega
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The last pending drop made first.** -/
 theorem Own.cons_last {d : MachineData} {L : List Pd} {q : Pd} (h : Own K m d (L ++ [q]))
     (hs : ∀ p ∈ L, PSep m d q p) : Own K m d (q :: L) := by
@@ -134,7 +134,7 @@ theorem words_mapped [Labels] {d : DataMem} : ∀ {ls : List Label} {a : Int64},
       rwa [toBitVec_add_ofNat, ← add_ofNat_add, show 8 + (i - 8) = i by omega] at this
 
 /-- **`Drop4`'s jump table is data memory** where the image is loaded. -/
-theorem jt4_data [XHost] {m : MachineData} (h : ImageLoaded m) : Mapped m.dmem Drop4.jtT 128 := by
+theorem jt4_data [XHostV] {m : MachineData} (h : ImageLoaded m) : Mapped m.dmem Drop4.jtT 128 := by
   have hd := Loaded.dirsAt h (l := Drop4.jtL)
     (ds := .label Drop4.jtL :: (List.range 16).map fun t => .word 8 (.label (Drop4.jtLab t))) (by decide +kernel)
   have := words_mapped (ls := (List.range 16).map Drop4.jtLab) (d := m.dmem) (by rw [List.map_map]; exact hd)

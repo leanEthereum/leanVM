@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A walk's region-0 byte is off every block of this run. -/
 theorem lim_notBlk {SX : Nat} {m : MachineData} (hpre : Pre SX m) (hSX : 16 ≤ SX) {d : DataMem} {a : BitVec 64}

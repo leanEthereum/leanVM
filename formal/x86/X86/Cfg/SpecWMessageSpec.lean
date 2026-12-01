@@ -18,7 +18,7 @@ open X86.Pilot.MessageSteps12 X86.Pilot.MessageSteps13
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The pairs loop**: from pair `g`'s head, every pair's product summed, to the sum's `reduce`. -/
 theorem pairsW {k : Nat} (hp : Placed code k) (hmul : SpecW (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Wt

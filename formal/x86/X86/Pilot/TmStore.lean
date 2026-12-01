@@ -44,7 +44,7 @@ theorem LayAt.walkFr {m : MachineData} (hpre : Pre m) {d d' : DataMem} {a : BitV
     subst hp
     exact h.blk_notW hpre hn hu (Nat.le_refl _) ((inW hpre (by omega_only [])).mpr (by omega_only [h1, h2, hBW, hhi]))
 
-variable [XHost]
+variable [XHostV]
 
 /-- **Turn 0's stores**: turn 1's head. -/
 theorem store0 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)

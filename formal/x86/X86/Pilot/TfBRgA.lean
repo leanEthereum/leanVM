@@ -36,7 +36,7 @@ def RetRg (m : MachineData) (st : MachineState) : Prop := RetK m st ∧ RS m st.
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The `Vec`'s allocation**, with `RegKept` and `RV`. -/
 theorem allocRg {k : Nat} (hp : Placed code k) (hra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post))

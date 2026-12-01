@@ -37,7 +37,7 @@ theorem hat_push {d d' : DataMem} {v : BitVec 64} {hs hs' : List Strm} (h : HAt 
     exact fresh_at (h.2.2 r hr hr0).fresh hin
   · exact STPush.none_of_kept hk hn
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A `push_packed` call** from a walk's leaf. -/
 theorem pp_call {k ret : Nat} {env : Env} (hpp : PPk) (hpre : Pre m) (hx : PX m) (h0 : NewCall0XComp.M0 m i d0)

@@ -14,7 +14,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **One comparison**: element `j`'s index is not `c` (the next head), or it is (the XOR and the return). -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j : Nat} {st : MachineState}

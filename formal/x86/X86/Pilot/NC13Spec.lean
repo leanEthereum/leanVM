@@ -18,7 +18,7 @@ open X86.Sym X86.Pilot.NC13Model X86.Pilot.NC13Inv X86.Pilot.NC13Steps1 X86.Pilo
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The task loop**: from task `task`'s head, every task's sums in, to the block's tail. -/
 theorem tasks {k : Nat} (htask : TaskOk k) {m : MachineData} (hpre : PreX m) {b task : Nat} (st : MachineState)

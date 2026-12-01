@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.From_iter_8f0289cc X86.Alloc X86.AllocModel X86.Pilot.Ma
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- At the join (37): RAX the buffer `p`, RCX and R15 the count. -/
 structure AtJ (k : Nat) (m : MachineData) (p : BitVec 64) (st : MachineState) : Prop where
@@ -65,7 +65,7 @@ structure AtD (k : Nat) (m : MachineData) (p : BitVec 64) (st : MachineState) : 
   len : word st.data.dmem (slot m + BitVec.ofNat 64 16) = 0
   o : Own m p st.data
 
-omit [XHost] in
+omit [XHostV] in
 /-- The block is apart from every range data memory at the entry. -/
 theorem Own.apart {m : MachineData} {p : BitVec 64} {d : MachineData} (ho : Own m p d) (h0 : lenOf m ≠ 0)
     {a : BitVec 64} {n : Nat} (hm : Mapped m.dmem a n) (hn : 0 < n) (ha : NoWrap a n) :

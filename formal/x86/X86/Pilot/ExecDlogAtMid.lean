@@ -16,9 +16,9 @@ open X86.Sym X86.Code.F.Execute_dlog_at_8e8a41e6 X86.Alloc X86.AllocModel X86.Pi
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 theorem y_chg {m : MachineData} {d : DataMem} {q : BitVec 64} (h : Y m d q) : Chg m q ∨ d.get? q = none := by
   rcases h with h | h | h | h
   · exact .inl (.inl (.inl h))

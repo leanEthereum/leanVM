@@ -61,7 +61,7 @@ theorem okR : exitOk 152 cC wC.S1 (.var 16) [(1, 0, 8)] = true := by decide +ker
 
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The head's index `i`. -/
 def iOf (g : Nat → BitVec 64) : Nat := (g 18).toNat

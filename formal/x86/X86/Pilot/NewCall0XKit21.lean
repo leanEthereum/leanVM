@@ -71,9 +71,9 @@ theorem vat_kb {d d' : DataMem} {e : BitVec 64} {es : List V} (h : VAt d0 d e es
   exact ⟨fb.pos, fb.nw, fun j hj => by rw [hb'.1 j hj]; exact fb.map j hj, fb.rg, fb.fresh,
     by rw [hb'.2]; exact fb.lv⟩
 
-variable [XHost] {m : MachineData} {i : Nat}
+variable [XHostV] {m : MachineData} {i : Nat}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`XB` at a walk's end with its start's registers**. -/
 theorem xb_vst (hpre : Pre m) {st st1 : MachineState} (h : XB m i d0 st) {Y : BitVec 64 → Prop}
     (hf : SameOutside st.data.dmem st1.data.dmem Y)
@@ -83,7 +83,7 @@ theorem xb_vst (hpre : Pre m) {st st1 : MachineState} (h : XB m i d0 st) {Y : Bi
     (hlv : ∀ q, (d0.get? q).isSome → live st1.data.dmem q = live st.data.dmem q) : XB m i d0 (vst st st1) :=
   xb_move (st' := vst st st1) hpre h hf hY hP (h.kp.trans hk) hdf h.rsp hlv
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A vector at frame `o` kept** through a change of bytes in the stack window or in a range `X` apart from its block,
 missing its header, its block's registry entry kept. -/
 theorem vat_keepY (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {d' : DataMem} {Y : BitVec 64 → Prop}

@@ -32,7 +32,7 @@ def wsf (m : MachineData) : List (Nat × BitVec 64) :=
     (64, word m.dmem (rspOf m))]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What every cut keeps: RSP, the frame's words, DF. -/
 structure Frm (m : MachineData) (st : MachineState) : Prop where
@@ -112,13 +112,13 @@ structure A69 (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) (j : Nat
   eff : ∃ mw, putsF (fOf m i) (memOf m.dmem (MOf m)) (j + 1) = some mw ∧
     MemEff m.dmem st.data.dmem (MOf m) (X m i) mw
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem Frm.keep {m : MachineData} {st st' : MachineState} (h : Frm m st)
     (h1 : rspOf st'.data = Fb m + BitVec.ofNat 64 8) (h2 : st'.data.dmem = st.data.dmem)
     (h3 : st'.data.df = st.data.df) : Frm m st' :=
   ⟨h1, by rw [h2]; exact h.words, h3.trans h.df⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem SRn.keep {m : MachineData} {st st' : MachineState} (h : SRn m st)
     (h1 : st'.data.regs.get64 .rbx = st.data.regs.get64 .rbx) (h2 : st'.data.regs.get64 .rcx = st.data.regs.get64 .rcx)
     (h3 : st'.data.regs.get64 .rdx = st.data.regs.get64 .rdx) (h4 : st'.data.regs.get64 .rsi = st.data.regs.get64 .rsi)
@@ -190,7 +190,7 @@ theorem putNotWin (hM : MemAt N m (MOf m)) {d1 : MachineData} (hr : rspOf d1 = F
 
 end
 
-variable [XHost] in
+variable [XHostV] in
 /-- **A return restores the caller's registers.** -/
 theorem exitF {m : MachineData} {st st' : MachineState} {S : SState} {R' : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} (hR : R'[0]? = some (Fb m, 72))

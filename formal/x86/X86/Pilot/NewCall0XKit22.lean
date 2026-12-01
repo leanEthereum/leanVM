@@ -19,9 +19,9 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The empty hints** at `v`: capacity and length zero. -/
 theorem hat_nil {d : DataMem} {v : BitVec 64} (hc : capAt d v = 0) (hl : lenAt d v = 0) : HAt d0 d v [] := by
   have hb : hBlksOf d v [] = [(ptrAt d v, 0)] := by

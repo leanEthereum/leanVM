@@ -22,7 +22,7 @@ open X86.Pilot.DRd.F2
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K : Nat} {m : MachineData}
 
 namespace F2
 

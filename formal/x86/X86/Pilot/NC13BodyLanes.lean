@@ -65,7 +65,7 @@ theorem eqL_in {m : MachineData} {kk : BitVec 64} {e c : Nat} (hb : eqBlk m kk <
   exact ite_eq_left_of_eq_true _ _ (eq_true hb)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A byte of the stack is not in `eq`'s 56 bytes. -/
 theorem z_eq {m : MachineData} (hpre : PreX m) (heq : eqS m ≠ 0) {p : BitVec 64} (hp : InRange (Z m) 8200 p) :

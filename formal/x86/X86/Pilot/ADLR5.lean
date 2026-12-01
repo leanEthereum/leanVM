@@ -21,7 +21,7 @@ theorem rlo_succ (g : V) (I : In) (n j : Nat) : rlo g I n (j + 1) = step1 g (rlo
   roundsM_succ g j _ _ _
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- What a low round's `round` leaves at round `j`: the cut's memory facts of `C4`. -/
 structure RdL (K : Nat) (m : MachineData) (n j : Nat) (st : MachineState) : Prop where

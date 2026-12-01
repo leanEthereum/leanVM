@@ -22,7 +22,7 @@ theorem nCc_pos {t : Nat} (ht : t < 6) : 0 < nCc t ∧ nCc t ≤ 27 := by
   rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 by omega) with rfl | rfl | rfl | rfl | rfl | rfl <;>
     decide
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What `__rust_alloc` writes, from a call at `F - 8`: bytes not data memory before, the registry, its window. -/
 def XA (m : MachineData) (d : DataMem) (a : BitVec 64) : Prop :=

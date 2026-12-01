@@ -26,7 +26,7 @@ open X86.Pilot.StackOpenDefs (esAt wsAt vecE at')
 /-! ## Values in memory -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The `i`th element's pair of words: `(word, word)` at `p + 16 i`. -/
 def pairAt (d : DataMem) (p : BitVec 64) (i : Nat) : Nat × Nat :=
@@ -76,7 +76,7 @@ def colsOf (m : MachineData) : List (List (BitVec 64)) :=
   (List.range (cN m)).map fun i => wsAt m.dmem (colP m i) (colN m i)
 
 section
-variable [XHost] [AllocModel] (K : Nat)
+variable [XHostV] [AllocModel] (K : Nat)
 
 /-- **`eq_sums(point, columns)`'s precondition**: `k ≤ 40` coordinates, the column headers and the columns read
 only, the output header, the image. -/

@@ -97,7 +97,7 @@ theorem caseTX_facts {t x t' : Nat} {v : Option Nat} (h : caseTX t x = (t', v)) 
     exact ⟨fun _ => rfl, fun _ => by omega, fun _ h => (nomatch h), fun _ h => Nat.le_of_not_lt fun hx => h2 ⟨h, hx⟩⟩
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 theorem gt_eval (hpre : Pre m) {i : Case} {w : Width} (hw : w = .W32 ∨ w = .W64) {j c : Nat} (hj : j < 12)
     (hc : c < 2 ^ 32) : (gt w j c).eval (E k m i.1 i.2) = decide (c < (wl m).getD j 0) := by

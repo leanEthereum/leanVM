@@ -83,7 +83,7 @@ theorem nrows_eval (x : BitVec 64) (h : x.toNat < 64) :
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Back from `__rust_alloc`**: the hasher's sizes stored, `filled`'s zero value at `G + 336`, the leaves' block
 (`32 << ld` bytes) at RAX. -/

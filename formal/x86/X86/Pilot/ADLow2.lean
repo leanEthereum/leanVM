@@ -17,7 +17,7 @@ open X86.Pilot.SampleVecModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **The image is loaded at every cut.** -/
 theorem img_body (hpre : Pre K Kc m) {st : MachineState} (hB : Body K m st) : X86.Code.ImageLoaded st.data :=
@@ -35,7 +35,7 @@ theorem img_lo (hpre : Pre K Kc m) {d d' : MachineData} (h : X86.Code.ImageLoade
   Loaded.of_sameOutside h hf ((PSumImg.imgAll hpre.imgSep).imp fun _ _ _ hs i hi hx =>
     hs i hi ⟨(W K m, stack + K + 8), by simp [wrL], lo_win hpre (hX _ hx)⟩)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **A read-only part through writes in region 0.** -/
 theorem RoPart.keep {d d' : DataMem} {b : BitVec 64} {n : Nat} (h : RoPart m d b n) {X : BitVec 64 → Prop}
     (hf : SameOutside d d' X) (hX : ∀ q, X q → (R0 m).toNat ≤ q.toNat ∧ q.toNat < (R0 m).toNat + 1032)

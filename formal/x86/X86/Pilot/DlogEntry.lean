@@ -35,7 +35,7 @@ theorem F96 (m : MachineData) : F m + BitVec.ofNat 64 96 = rspOf m := below_add 
 theorem babyPow_zero : babyPow 0 = BitVec.ofNat 64 1 := rfl
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The entry's environment: the frame, `self`. -/
 abbrev E0 (m : MachineData) : Env := Env.ofMachine m [(F m, 104), (selfOf m, 96)] (fun _ => 0) 0

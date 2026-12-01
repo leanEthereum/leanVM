@@ -16,7 +16,7 @@ namespace X86.Pilot
 
 /-- `<Vec<(u32, Vec<RHint>)> as Drop>::drop`: each element's `RHint` buffers (by tag) and its outer buffer, freed:
 its contract at its address in the program, libc's `free` assumed. -/
-theorem drop_d4 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem drop_d4 [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Drop_41d1754b.offset) Drop4.Pre Drop4.Post :=
   Drop4.spec (X86.Code.F.Drop_41d1754b.placed h) hlibc.free
 

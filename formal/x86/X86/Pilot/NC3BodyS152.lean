@@ -33,7 +33,7 @@ theorem pS_eval [Labels] {E : Env} {r z : Nat} (h : (Sym.reg .rax).eval E = BitV
     unfold jsN
     omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

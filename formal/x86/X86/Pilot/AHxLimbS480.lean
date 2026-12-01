@@ -19,7 +19,7 @@ open X86.Pilot.PBits (MemAt WinN putsF putsF_le putsF_succ winN_call memEff_tran
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `w480`'s conditions: `word_at`'s tag, `fp + base + len` past `MAX_CELLS`. -/
 def tagS : SBool := .cmp .eq .W32 (.load 0 72 4) (.lit 1)

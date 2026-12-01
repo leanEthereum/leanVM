@@ -47,7 +47,7 @@ def v0 (m : MachineData) : BitVec 64 := word m.dmem (selfOf m + BitVec.ofNat 64 
 def v1 (m : MachineData) : BitVec 64 := word m.dmem (selfOf m + BitVec.ofNat 64 32)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `lanes::x86::mul`'s table, which `field::mul`, `F128::inv` and `poly_eval` read (`G_SPILL`). -/
 def gF (m : MachineData) : V := word128 m.dmem FieldMul.tableAddr
@@ -119,7 +119,7 @@ def OldV (m : MachineData) (d : DataMem) (v : BitVec 64) : Prop :=
 def LiveK (m : MachineData) (d : DataMem) : Prop :=
   ∀ q, (m.dmem.get? q).isSome → ¬Blk0 m q → live d q = live m.dmem q
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The precondition**: the stack `add_round_poly` needs below the frame (`W 760`, to the stack arguments' end),
 aligned as at a call; no challenge held and at most four scalars pending; the prover state's 256 bytes, the

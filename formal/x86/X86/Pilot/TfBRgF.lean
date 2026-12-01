@@ -19,7 +19,7 @@ open X86.Pilot.DispatchAlloc (RegKept)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`free`, then to the recursive calls' loop at turn 0**, with `RegKept` and `RS`. -/
 theorem lyFreeRg {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)

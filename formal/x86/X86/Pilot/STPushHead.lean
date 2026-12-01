@@ -123,7 +123,7 @@ theorem P.mk' {m m1 mS : MachineData} (hpre : Pre m) (hA : AtCall m m1) (hsv : S
     (hcs .rbp rfl).trans hbp, by rw [hsp, hA.rsp], hws, hdf.trans (hA.df.trans hpre.stk.df), hwM,
     hpre.stk.wNw, hpre.stk.wG, hpre.stk.sp, hpre.al, hV, hrM, hrN, hrG, hrW, hbW, hfit⟩
 
-variable [XHost]
+variable [XHostV]
 
 end
 

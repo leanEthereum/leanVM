@@ -22,7 +22,7 @@ open X86.Pilot.EqTab (eqTab Z K Tbl)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k D : Nat} {m : MachineData}
 
 /-- **The entry**: the frame (104 bytes from `Fb`), the output's header, over the window. -/
 theorem entry0 (hpre : Pre D m) :
@@ -72,24 +72,24 @@ structure SameAs (m d : MachineData) : Prop where
   cs : ∀ r, calleeSaved r = true → reg d r = reg m r
   df : d.df = m.df
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem SameAs.mapped {d : MachineData} (h : SameAs m d) {a : BitVec 64} {n : Nat} (hm : Mapped m.dmem a n) :
     Mapped d.dmem a n := fun i hi => by rw [h.mem]; exact hm i hi
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem SameAs.word {d : MachineData} (h : SameAs m d) (a : BitVec 64) : word d.dmem a = word m.dmem a :=
   word_congr fun _ _ => h.mem _
 
-omit [XHost] in
+omit [XHostV] in
 theorem SameAs.live {d : MachineData} (h : SameAs m d) : live d.dmem = live m.dmem := live_congr fun _ _ => h.mem _
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem SameAs.rV {d : MachineData} (h : SameAs m d) : rV d = rV m := by
   funext j
   unfold EqTableSerial.rV EqTableSerial.rP
   rw [h.rsi, h.word, h.word]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A range inside another, apart from a third. -/
 theorem apart_in {x a b : BitVec 64} {l n N : Nat} (h : Apart x l b N) (h1 : b.toNat ≤ a.toNat)
     (h2 : a.toNat + n ≤ b.toNat + N) : Apart x l a n := by

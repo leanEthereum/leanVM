@@ -24,7 +24,7 @@ open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 def rsL : Label := X86.Code.F.Transcript_replay_sumcheck_d20929a6.sym
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `replay_sumcheck` with its registry kept at `vOf = 0`. -/
 def RsPost (m m' : MachineData) : Prop :=

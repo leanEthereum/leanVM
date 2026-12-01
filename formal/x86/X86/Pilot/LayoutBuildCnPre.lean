@@ -17,7 +17,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost] {D : Nat} {TP : MachineData → Prop} {V : Vals} {m d m1 : MachineData} {B : Bufs}
+variable [AllocModel] [XHostV] {D : Nat} {TP : MachineData → Prop} {V : Vals} {m d m1 : MachineData} {B : Bufs}
   {s e : Nat}
 
 /-- The execution's header is an input, as at the entry. -/

@@ -48,7 +48,7 @@ theorem bq_eq {m : MachineData} {i : Nat} {x7 : WS} {pt : List E} {x y : WS} {r 
   rw [h7, Option.bind_some, hl, Option.bind_some, hs, Option.bind_some, hr, Option.bind_some]
 
 section
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 theorem nr_sk {st : MachineState} (hs : HL m i d0 st) (h4 : ∃ y, rp4 m i = some y)
     (hd : busDepth (szOf m i) < 64) {x7 : WS} {pt : List E} {x : WS} (h7 : rp7 m i = some x7)

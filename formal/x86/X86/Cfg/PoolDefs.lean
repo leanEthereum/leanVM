@@ -37,7 +37,7 @@ def Conc.Tiling (n : Nat) (ts : List (Nat × Nat)) : Prop :=
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- Kraken's step, its writes in `W`: every outcome agrees with the state before it outside `W`. -/
 def wstep (W : BitVec 64 → Prop) (s : MachineState) (P : MachineState → Prop) : Prop :=
@@ -139,7 +139,7 @@ def Post (D : Nat) (F : Family) (m m' : MachineData) : Prop :=
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The task's contract on every range.** -/
 def Tasks (F : Family) (m : MachineData) : Prop :=
@@ -226,7 +226,7 @@ def APost (D : Nat) (F : Family) (m m' : MachineData) : Prop :=
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The task's contract on every range.** -/
 def TasksA (F : Family) (m : MachineData) : Prop :=

@@ -28,9 +28,9 @@ theorem stZ1 : stZ wZ.S1 = true := by decide +kernel
 theorem stZ2 : stZ wZ.S2 = true := by decide +kernel
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 theorem InvA.congr {g g' : Nat → BitVec 64} {d : MachineData}
     (h : [18, 19, 20, 21, 22, 23].map g' = [18, 19, 20, 21, 22, 23].map g) (hA : InvA m g d) : InvA m g' d := by
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at h
@@ -97,12 +97,12 @@ theorem zWrites (hpre : PreH m) {g : Nat → BitVec 64} {st st' : MachineState}
       · rw [k0 8 (by decide)]
         exact (hT j hj).2
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem eqz_eval [Labels] (env : Env) (t : Sym) :
     (SBool.cmp .eq .W64 (.bin .and .W64 t t) (.lit 0)).eval env = (t.eval env == 0#64) := by
   simp only [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, low_W64, ext_W64, BitVec.and_self]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The outer head's invariant at `i = 0`. -/
 theorem invO_of {g0 g' : Nat → BitVec 64} {d : MachineData} (hB : Blk m g' d) (hHd : Hdr m g0 d)
     (hT : TblAt d.dmem (g0 23) (eqT (rV m) 0) (lenOf m)) (h23 : g' 23 = g0 23) (h25 : g' 25 = 0)

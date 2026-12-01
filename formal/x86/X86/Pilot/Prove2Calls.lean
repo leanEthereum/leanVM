@@ -48,7 +48,7 @@ open X86 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.Prove2Model X86.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The proved callees' contracts**: `xi_form_base`, `grind` at zero bits, `sample`, `powers`, `finish_claims`,
 `keccak_f`, `add_scalar`, `memcpy`, `__rust_alloc`, `grow_one` (alignment 8, size 16), `grow_amortized`, the drop glue

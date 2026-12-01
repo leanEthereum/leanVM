@@ -15,7 +15,7 @@ open X86.Pilot.NC10Entry X86.Pilot.NC10StageKit X86.Pilot.NC10StageWalks X86.Pil
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The column walk's environment: the frame, column `q`'s chunk entry, the width. -/
 abbrev EC (d m : MachineData) (t q : Nat) : Env :=

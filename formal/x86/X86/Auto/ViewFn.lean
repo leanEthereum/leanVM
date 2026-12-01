@@ -131,7 +131,7 @@ theorem VecV.ret {α : Type} {D : RustStd.Dec α} {d0 d : DataMem} {own ro F : L
     exact not_in_ap (ap_wi (wi_refl X) hy (hS.ap_own hX hh hj)) hXn n16 (in_wi hw hXn hin) ha
 
 section
-variable [XHost] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
 
 /-- **What a leaf writes, as cells** (`wrOkR` decided): the frame below the return slot and the cells of `R`. -/

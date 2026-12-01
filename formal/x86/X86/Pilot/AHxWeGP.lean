@@ -24,7 +24,7 @@ open X86.Pilot.ExecScalarsDerefA (gpL gpT gpowM_eq)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A table of the reference memory `e`, outside the `Mem`'s header and blocks, the window and the registry, through
 an effect from `e`. -/

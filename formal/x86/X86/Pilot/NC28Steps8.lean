@@ -40,7 +40,7 @@ theorem geoC {P N X s c F Gl : Nat} (hF : F = P + 16 * X) (hG : Gl = P + 16 * (X
 theorem mul1 (a s : Nat) : (a + 1) * s = a * s + s := by rw [Nat.add_mul, Nat.one_mul]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- An element's word of a chunk, from the entry's memory. -/
 theorem chW {m : MachineData} (hpre : Pre m) {b : Nat} {d : DataMem} (hb : b ≤ eOf m)
@@ -133,7 +133,7 @@ theorem rdR {m : MachineData} (hpre : Pre m) {b t q : Nat} {st : MachineState} (
   · exact chW hpre hb hdn hpre.wNw hpre.wK hpre.wO (by omega)
   · exact chW hpre hb hdn hpre.wNw hpre.wK hpre.wO (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 theorem c01_ge {i : Nat} (hi : i < 4) : 288 ≤ c0.getD i 0 ∧ 288 ≤ c1.getD i 0 := by
   match i, hi with
   | 0, _ => decide

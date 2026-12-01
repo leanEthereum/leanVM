@@ -42,9 +42,9 @@ theorem add_sub_q (p q : BitVec 64) : p + BitVec.ofNat 64 (q - p).toNat = q := b
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a fresh block: not data memory at `d0`, data memory at `d`, outside the registry. -/
 theorem blk_byte {d0 d : DataMem} {p : BitVec 64} {n : Nat} (h : Blk d0 d p n) {q : BitVec 64} (hq : InRange p n q) :
     d0.get? q = none ∧ (d.get? q).isSome ∧ ¬InRange base size q := by
@@ -54,7 +54,7 @@ theorem blk_byte {d0 d : DataMem} {p : BitVec 64} {n : Nat} (h : Blk d0 d p n) {
   rw [← e] at hb
   exact not_inRange_of_apart h.rg h.nw base_nw hq' hb
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a `ProverData`'s blocks: fresh since `d0`. -/
 theorem pdb_byte {a : Args} {d0 d : DataMem} {o : BitVec 64} (h : PDAt a d0 d o) {q : BitVec 64}
     (hq : PDB a d o q) : d0.get? q = none ∧ (d.get? q).isSome ∧ ¬InRange base size q := by
@@ -63,7 +63,7 @@ theorem pdb_byte {a : Args} {d0 d : DataMem} {o : BitVec 64} (h : PDAt a d0 d o)
   · exact blk_byte h.lvB hq
   · exact blk_byte (h.lv k hk).blk (by simpa only [at'] using hq)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The `ProverData` kept.** -/
 theorem PDAt.keep {a : Args} {d0 d d' : DataMem} {o : BitVec 64} (h : PDAt a d0 d o) (hpos : 0 < a.cwLen)
     {X : BitVec 64 → Prop} (hf : SameOutside d d' X) (ho : ∀ q, X q → ¬InRange o 64 q)

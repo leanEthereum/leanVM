@@ -23,7 +23,7 @@ open X86.Pilot.ADHigh X86.Pilot.ADLR X86.Pilot.ADWt X86.Pilot.SampleVecModel
 def limD : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 40, 48), (0, 264, 304)]
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **Memory after the walk and `dispatch`.** -/
 theorem disp_mem (hpre : Pre K Kc m) {k n : Nat} {P : BitVec 64} {st : MachineState} (hA : B403 k K m n P st)

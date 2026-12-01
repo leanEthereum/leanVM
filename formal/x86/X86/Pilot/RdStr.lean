@@ -18,7 +18,7 @@ open X86.Pilot.RdStrWalks X86.Code.F.String_078c388f
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A turn**: from the head after `i` bytes, the head after `i + 1` or the return. -/
 theorem turn {k : Nat} (hp : Placed code k)

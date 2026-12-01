@@ -22,7 +22,7 @@ open X86.Pilot.StackOpenHead (MkBytes)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`Body` through a step that frees a block `F`.** -/
 theorem Body.keepF {K : Nat} {m : MachineData} (hpre : Pre K m) {st st' : MachineState} (bd : Body K m st)

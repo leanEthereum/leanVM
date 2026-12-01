@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A static `C`'s byte misses what the function writes. -/
 theorem zr_notWr {m : MachineData} (hpre : Pre m) {x : BitVec 64} (hz : Zr m x) (hs : (m.dmem.get? x).isSome) :

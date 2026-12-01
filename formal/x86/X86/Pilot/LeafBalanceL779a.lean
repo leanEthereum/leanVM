@@ -36,9 +36,9 @@ theorem el_eval [Labels] (E : Env) (t : Nat) {p : BitVec 64} {len : Nat}
     rw [hp, ho]; simp only [BinOp.apply, low_W64, ext_W64]; exact BitVec.add_comm _ _
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat}
 
-omit [XHost] in
+omit [XHostV] in
 /-- Two trees' levels' blocks are apart. -/
 theorem cg_sep {m : MachineData} {d : DataMem} {c : BitVec 64} (h : Own K m d (cgBlks d m c)) {t t' : Nat}
     (htt : t < t') (ht' : t' < 3) {a b : BitVec 64 × Nat} (ha : a ∈ levBlks d (fa m (1728 + 24 * t)))

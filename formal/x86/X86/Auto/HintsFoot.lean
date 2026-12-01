@@ -22,7 +22,7 @@ open X86.Pilot.ADCallees (Strm)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {d : DataMem}
   {own ro : List Rng} {v : BitVec 64} {hs : List Strm} {iH : Nat}
 
@@ -30,7 +30,7 @@ variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List
 def OwnOut (own : List Rng) (iH : Nat) (x : BitVec 64) (n : Nat) : Prop :=
   ∀ a, InRange x n a → ∃ i c, own[i]? = some c ∧ i ≠ iH ∧ In c a
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **A cut's cell that is (the start of) owned cell `i`**. -/
 theorem cellIn {i : Nat} {c : Rng} (hi : own[i]? = some c) (hne : i ≠ iH) {x : BitVec 64} {n : Nat} (hx : x = c.1)
     (hn : n ≤ c.2) : OwnOut own iH x n := fun a h => by
@@ -41,7 +41,7 @@ theorem cellIn {i : Nat} {c : Rng} (hi : own[i]? = some c) (hne : i ≠ iH) {x :
   unfold InRange
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- **An owned cell cut in two** at offset `o`. -/
 theorem HintsV.cut {pre post : List Rng} {x : BitVec 64} {n o : Nat} (hV : HintsV d (pre ++ (x, n) :: post) ro v hs)
     (ho : o < n) : HintsV d (pre ++ (x, o) :: (x + BitVec.ofNat 64 o, n - o) :: post) ro v hs := by

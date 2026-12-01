@@ -20,7 +20,7 @@ open X86.Code.F.Keccak256_path_fold_f50d39a1
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m d : MachineData} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
+variable [XHostV] [AllocModel] {k : Nat} {m d : MachineData} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 /-- **The call leaf**: the views after the walk's writes, its registers, `th`'s input. -/
 theorem callIn (hpre : PreV m) (hS : At2H k m 168 [(Wb m, 1288)] cS (InvS m) g st)
@@ -60,7 +60,7 @@ theorem viewsTh (hpre : PreV m) (hV : VP m d.dmem) (hrsp : rspOf d = b0 m + BitV
   exact All2.cons ⟨_, rfl, by rw [hF]; exact ⟨by dsimp only; omega, by dsimp only; omega⟩⟩
     (All2.cons ⟨_, rfl, by rw [e1]; exact wi_refl _⟩ All2.nil)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem nodeH_eq (pp : List UInt8) (lev j : Nat) (l r : Dg) :
     nodeH pp lev j l r = ((lane (keccak256L (pp ++ addrNode lev j ++ dgB l ++ dgB r)) 0).toBitVec,
       (lane (keccak256L (pp ++ addrNode lev j ++ dgB l ++ dgB r)) 1).toBitVec) := by

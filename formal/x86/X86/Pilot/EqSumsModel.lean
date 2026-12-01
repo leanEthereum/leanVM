@@ -135,7 +135,7 @@ structure Bk (m : MachineData) (d : DataMem) (p : BitVec 64) (n : Nat) : Prop wh
   lv : live d p = some n
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The precondition.** -/
 structure Pre (D : Nat) (m : MachineData) : Prop where

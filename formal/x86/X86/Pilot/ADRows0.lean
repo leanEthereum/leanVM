@@ -23,7 +23,7 @@ open X86.Pilot.SampleVecModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **A vector with a fresh block joins the headers**, next to extra blocks mapped and live as they were. -/
 theorem heap_snocX (hpre : Pre K Kc m) {d d' : DataMem} {hs : List (BitVec 64)} {ex : List (BitVec 64 × Nat)}

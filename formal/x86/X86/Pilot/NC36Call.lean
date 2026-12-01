@@ -21,7 +21,7 @@ open X86.Pilot.FromSums (none_of_kept)
 def eqPL : Label := X86.Code.F.Basis_eq_part_396ddf76.sym
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Claim `i`'s `eq_part`**: from the head to `eq_part`'s return. -/
 theorem toCall {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqPL) BasisEq.Pre BasisEq.Post)

@@ -36,7 +36,7 @@ theorem fsOf_state (d : DataMem) (p : BitVec 64) :
   unfold fsOf; rfl
 
 section
-variable [XHost] [AllocModel] {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K : Nat} {m : MachineData}
 
 /-- **`keccak_f`** on the lanes from the call leaf, to 139. -/
 theorem kf_step {k : Nat} {env : Env} {st' : MachineState} (hpre : Pre K m) (hcl : Calls)

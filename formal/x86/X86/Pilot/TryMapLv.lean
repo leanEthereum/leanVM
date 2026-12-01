@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Try_map_cffc5a46 X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A turn from its head to the stores, the registry carried. -/
 theorem turnLv {k : Nat} (hp : Placed code k)

@@ -21,7 +21,7 @@ open X86.Pilot.PermuteAvx2 (m0L m1L)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {SX : Nat} {m d : MachineData}
+variable [XHostV] [AllocModel] {SX : Nat} {m d : MachineData}
 
 /-- The state at `commit_words`' entry. -/
 structure CallAt (SX : Nat) (m d : MachineData) : Prop where
@@ -62,14 +62,14 @@ theorem PreV.mr_eq (h : PreV SX m) : (argsC m).mr = 2 ^ (lnOf m - 6) := by
   rw [h.ml]
   exact Nat.mul_div_cancel_left _ (by have := h.nl1; omega)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem CallAt.W (c : CallAt SX m d) : X86.Pilot.WhirCommit.W SX d = Wc SX m := by
   unfold X86.Pilot.WhirCommit.W Wc
   rw [c.rsp, BitVec.sub_sub, ← BitVec.ofNat_add]
   congr 2
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem CallAt.rsp_nat (c : CallAt SX m d) (hs : 32 ≤ (rspOf m).toNat) : (rspOf d).toNat = (rspOf m).toNat - 32 := by
   rw [c.rsp, toNat_below hs]
 
@@ -108,12 +108,12 @@ theorem PreV.apW (h : PreV SX m) {y : Rng} (hy : y ∈ ro m) (hp : 0 < y.2) :
 theorem PreV.apO (h : PreV SX m) {y : Rng} (hy : y ∈ ro m) (hp : 0 < y.2) : Apart y.1 y.2 (outP m) 64 :=
   h.sep.apart_ro (x := (outP m, 64)) (y := y) (by simp [own]) hy (Nat.succ_pos _) hp
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem apart_shr {a b : BitVec 64} {n N n' : Nat} (h : Apart a n b N) (h' : n' ≤ N) : Apart a n b n' := by
   unfold Apart at *
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem apart_shl {a b : BitVec 64} {n N n' : Nat} (h : Apart a N b n) (h' : n' ≤ N) : Apart a n' b n := by
   unfold Apart at *
   omega

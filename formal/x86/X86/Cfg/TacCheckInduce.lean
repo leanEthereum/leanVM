@@ -11,7 +11,7 @@ open X86.Sym X86.Model X86.Code.F.New_call_def13893 X86.Pilot.InduceBasisTask
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 theorem chead {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i kk : Nat} (st : MachineState)
     (hC : C61 k m i kk st) : Eventually (stepX) (fun st => E144 k m i kk st ∨ H85 k m i kk 0 st) st := by

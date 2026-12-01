@@ -60,7 +60,7 @@ theorem PostV.of (hv : PreV m) (h : Post m m') : PostV m m' := by
     (.cons ⟨_, rfl, wi_refl _⟩ (.cons ⟨_, rfl, wi_refl _⟩ .nil))).1, h.2⟩
 
 /-- **`Mem::link`'s contract as views.** -/
-theorem specV [XHost] {e : Int64} (h : Spec e Pre Post) : Spec e PreV PostV := fun _ hv =>
+theorem specV [XHostV] {e : Int64} (h : Spec e Pre Post) : Spec e PreV PostV := fun _ hv =>
   (h _ hv.pre).mono fun _ ⟨h1, h2, h3⟩ => ⟨h1, h2, PostV.of hv h3⟩
 
 end

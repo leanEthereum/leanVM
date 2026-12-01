@@ -36,7 +36,7 @@ def colsV (d : DataMem) (p : BitVec 64) (n : Nat) : List (List (BitVec 64)) :=
   (List.range n).map fun c => wordsV d (colP d p c) (colN d p c)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-! ## `eq_sums` -/
 

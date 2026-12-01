@@ -27,7 +27,7 @@ theorem wE_w : allWithin (run code jumps [] 85 SE) [(0, 0, 32)] = true := by dec
 /-- What every step may write: the digest, the stack below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun p => InRange (outOf m) 32 p ∨ InRange (F m) 832 p
 
-variable [XHost]
+variable [XHostV]
 
 /-- The frame below the return address. -/
 theorem covFr {m : MachineData} (hpre : Pre m) :

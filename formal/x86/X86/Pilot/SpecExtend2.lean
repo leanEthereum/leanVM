@@ -20,7 +20,7 @@ open X86.Pilot.SpecExtend (apart_left apart_in nw_in)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 omit [AllocModel] in
 theorem eqB_eval {d m : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}

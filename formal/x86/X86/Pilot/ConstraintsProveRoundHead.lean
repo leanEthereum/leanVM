@@ -47,7 +47,7 @@ theorem tabsAt_zero (m : MachineData) (j : Nat) (s : RS) : tabsAt m j s 0 = s.ta
   simp only [tabsAt, accOf_zero, List.drop_zero, List.nil_append]
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **The leaf of `wR`**: the cut at 159, table 0. -/
 theorem leaf {k : Nat} (hpre : Pre K Kc D m) {tp : BitVec 64} {j : Nat} {s : RS} {st : MachineState}

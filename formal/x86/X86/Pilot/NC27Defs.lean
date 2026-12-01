@@ -85,7 +85,7 @@ def InBO (m : MachineData) (R lo hi : Nat) (q : BitVec 64) : Prop :=
   ∃ t, lo ≤ t ∧ t < hi ∧ (InRange (bT m t) (8 * bN m R) q ∨ InRange (oT m t) (oN R) q)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `transform_block`'s stack below its return address. -/
 def wsz (R : Nat) : Nat := 176 * R + stack + 8192
@@ -181,9 +181,9 @@ structure LvOk (L : MachineData → MachineData → Prop) : Prop where
   refl : ∀ m, L m m
   congr : ∀ {m d d' : MachineData}, L m d → live d'.dmem = live d.dmem → L m d'
 
-omit [XHost] in
+omit [XHostV] in
 theorem lvOk_kg : LvOk LiveKG := ⟨fun _ _ _ => .inl rfl, fun h e q hq => by rw [e]; exact h q hq⟩
-omit [XHost] in
+omit [XHostV] in
 theorem lvOk_kept : LvOk RegKept := ⟨fun _ _ _ => rfl, fun h e q hq => by rw [e]; exact h q hq⟩
 
 /-- The postcondition, with the registry clause `L`. -/

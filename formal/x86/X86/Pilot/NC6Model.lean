@@ -105,7 +105,7 @@ structure Shape (m : MachineData) (i : Nat) (c : MachineData) : Prop where
   df : c.df = false
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Pair `i`'s call**: in any memory differing from the entry's only in `XT`, `pair_values`' precondition, and its
 result `P.val i`, its rows `P.rows i`. -/

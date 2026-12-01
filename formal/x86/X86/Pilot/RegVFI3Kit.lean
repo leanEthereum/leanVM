@@ -54,7 +54,7 @@ theorem nbB {m : MachineData} (hpre : Pre m) {a : BitVec 64} {lo n : Nat}
 
 end
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 def HeadV (k : Nat) (m : MachineData) (pb : BitVec 64) (j : Nat) (st : MachineState) : Prop :=
   Head k m pb j st ∧ LvKeep m st.data.dmem

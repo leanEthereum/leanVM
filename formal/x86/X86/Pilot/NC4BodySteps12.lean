@@ -62,7 +62,7 @@ theorem shl4 (j : Nat) : BitVec.ofNat 64 j <<< 4 = BitVec.ofNat 64 (16 * j) := b
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **From the end of `block_sums`' loops to turn 0's head.** -/
 theorem s367 {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) (hb1 : BP1 m) (hb5 : BP5 m)

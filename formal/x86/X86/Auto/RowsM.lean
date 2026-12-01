@@ -13,7 +13,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Rows_f717d37b X86.Pilot X86.Pilot.VecBytes
 @[expose] public section
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 /-- `out`'s rows after `map_sums` of half `h` at `j`: the new ones, the others kept. -/
 theorem done_ms (hpre : Pre m) {d1 d2 : MachineData} {h j n0 n1 : Nat} (hh : h < 2) (hj : j + 64 ≤ 1600)
@@ -173,14 +173,14 @@ theorem t3Step (hp : Placed code k) (hms : Spec (Labels.label msL) MapSums.Pre M
      all_goals (have := hargs'.2.2.2.1; have := hj'.2)
      all_goals first | omega | (simp only [beq_iff_eq] at hc; auto_bv))
 
-omit [XHost] in
+omit [XHostV] in
 /-- `test $1, %bpl` on a byte whose low bit is set. -/
 theorem and1_ne {x : BitVec 64} (h : low .W8 x = low .W8 (BitVec.ofNat 64 1)) :
     CmpOp.apply .eq .W8 (BinOp.apply .and .W8 x (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = false := by
   simp only [CmpOp.apply, BinOp.apply, low8_ext8, h]
   decide
 
-omit [XHost] in
+omit [XHostV] in
 /-- The traps of half 1's slice bound: `out.len() >= 1600 + j + 64`. -/
 theorem trap1 {x y : BitVec 64} (hx : 3200 ≤ x.toNat) (hy : y.toNat % 64 = 0 ∧ y.toNat < 1600)
     (h : ((x - (y + 1600#64)).toNat < (63#64).toNat ∨ (x - (y + 1600#64) == 63#64) = true) ∨
@@ -319,9 +319,9 @@ theorem m0Step (hp : Placed code k) (hms : Spec (Labels.label msL) MapSums.Pre M
      all_goals first | exact trap1 (h21 ▸ hn) hj' (.inr hc.1) | exact trap1 (h21 ▸ hn) hj' (.inl hc.1))
 
 
-omit [XHost] in
+omit [XHostV] in
 theorem m1Off0 : offHeap (cM 1) (limOf wM1.S0) = true := by decide +kernel
-omit [XHost] in
+omit [XHostV] in
 theorem m1Off1 : offHeap (cM 1) (limOf wM1.S1) = true := by decide +kernel
 
 end

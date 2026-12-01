@@ -31,14 +31,14 @@ theorem code_ren : X86.Code.F.Reserve_do_reserve_and_handle_8ac1bc1c.code.map (r
 theorem fg_fixed : ρ.g X86.Code.F.Finish_grow_52237265.sym = X86.Code.F.Finish_grow_52237265.sym := by
   decide +kernel
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The contract**, `GrowNNReserveH.spec`'s, of the copy, placed anywhere. -/
 theorem spec {k : Nat} (hp : Placed X86.Code.F.Reserve_do_reserve_and_handle_8ac1bc1c.code k)
     (hfg : Spec (Labels.label X86.Code.F.Finish_grow_52237265.sym) (FinishGrow1.Pre 16) (FinishGrow1.Post 16 8)) :
     Spec (Host.addrOf k) PreR (Post 16 8 nc) :=
   spec_transport ρ code_ren hp fun hp' =>
-    @GrowNNReserveH.spec (renHost ρ) _ k hp' (callee_ren ρ (by rw [fg_fixed]; exact hfg))
+    @GrowNNReserveH.spec (renHostV ρ (by decide +kernel)) _ k hp' (callee_ren ρ (by rw [fg_fixed]; exact hfg))
 
 /-- **`do_reserve_and_handle` for 16-byte elements (`stable_primitives`' copy) in the program**: the statement of
 `GrowNN.reserveHandle_8`, by transport. -/

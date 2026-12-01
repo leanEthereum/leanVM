@@ -28,7 +28,7 @@ theorem buf_fr {m : MachineData} (hpre : Pre m) {d : DataMem} {P : BitVec 64} {c
       rw [← he] at hq
       exact win_notMemQ hpre (fr_win hpre hk) hq
 
-variable [XHost]
+variable [XHostV]
 
 theorem stepB28 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {st : MachineState}
     (hA : A28 k m st) : Eventually (stepX) (fun s => ∃ f, H36 k m s f) st := by

@@ -18,11 +18,11 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Transfo
 @[expose] public section
 
 /-- A walk's environment on path B: region 0 the stack from `Bm`, the return address after the call at `i`. -/
-def EF [XHost] (k i : Nat) (m d : MachineData) : Env :=
+def EF [XHostV] (k i : Nat) (m d : MachineData) : Env :=
   Env.ofMachine d [(Bm m, 216)] (fun _ => 0) (Host.addrOf (k + i)).toBitVec
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem Pre.bm {m : MachineData} (hpre : Pre m) : Mapped m.dmem (Bm m) 216 ∧ NoWrap (Bm m) 216 ∧
     Apart (Bm m) 216 base size ∧ Apart (Bm m) 216 (blkOf m) (8 * lenOf m) ∧ Apart (Bm m) 216 (outOf m) (oN m) := by
@@ -45,12 +45,12 @@ omit [AllocModel] in
 theorem ef_matchF {m d : MachineData} {k i : Nat} (hsp : rspOf d = Bm m + 40#64) : Match (EF k i m d) SF d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hsp.trans (eval_ptr rfl 40).symm, trivial⟩ trivial trivial trivial
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem keeps_reg {S : SState} {qs : List Reg64} {q : Reg64} (h : keeps S qs = true) (hq : q ∈ qs) :
     S.reg q = some (.reg q) :=
   beq_iff_eq.mp (List.all_eq_true.mp h q hq)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A byte data memory at `d0` is not in a block fresh since. -/
 theorem fresh_miss {d0 : DataMem} {v q : BitVec 64} {n : Nat} (hF : ∀ i < n, d0.get? (v + BitVec.ofNat 64 i) = none)
     (hq : (d0.get? q).isSome) : ¬InRange v n q := fun h => by
@@ -89,7 +89,7 @@ theorem frame_miss {m : MachineData} (hpre : Pre m) {v : BitVec 64} {n : Nat}
     rw [inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)] at h
     omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem frS_fr {m : MachineData} {q : BitVec 64} (h : FrS m q) : Fr m q := by
   rcases h with h | h | h
   · exact .inr (.inr (.inl h))

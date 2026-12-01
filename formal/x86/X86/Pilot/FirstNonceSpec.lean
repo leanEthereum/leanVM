@@ -32,7 +32,7 @@ def FOf (m : MachineData) : BitVec 64 := (SA m &&& BitVec.ofNat 64 1844674407370
 def TOf (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 2832
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the template, the stack and the tables data memory, apart, none wrapping around; lane `at`
 in the state; the direction flag clear. -/

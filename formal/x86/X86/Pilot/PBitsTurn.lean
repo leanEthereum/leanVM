@@ -35,7 +35,7 @@ theorem notWin {m : MachineData} (hM : MemAt N m (MOf m)) {d1 : MachineData} (hr
   rw [X86.Sym.inRange_iff (by rw [e1]; omega_only [g1, g3, g4, hc, hN]), e1, e2]
   omega_only [g3, h1, hc, hN]
 
-variable [XHost]
+variable [XHostV]
 
 /-- Back from `put` with bit `j` written. -/
 structure A27 (k : Nat) (m : MachineData) (st : MachineState) (j : Nat) : Prop where

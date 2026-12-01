@@ -25,7 +25,7 @@ open X86.Pilot.AHxWe (TabQ TabOk TabAt)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`dlog_at` from memory `x`**: see the module doc. -/
 theorem afterX {m : MachineData} (hM : MemAt N m (MOf m)) {x : DataMem} {d e : MachineData}
@@ -68,7 +68,7 @@ theorem afterX {m : MachineData} (hM : MemAt N m (MOf m)) {x : DataMem} {d e : M
       exact .inr (.inl h)
   · rw [hq.2.2.2.1 q (hkp q hq'), hl0]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The box word lies in the `GPow`'s 96 bytes. -/
 theorem gw96 {m : MachineData} (hn : NoWrap (reg m .rcx) 96) {q : BitVec 64} (h : GW m q) :
     InRange (reg m .rcx) 96 q := by

@@ -23,7 +23,7 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 def raL : Label := "_RNvCseLJZi906U4A_7___rustc12___rust_alloc"
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

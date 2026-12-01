@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from `from_elem`: `pi`'s capacity `cw`, its block `p` (at 96 and 104 in the frame), `n_vars` zeros. -/
 structure At83 (k : Nat) (m0 : MachineData) (st : MachineState) : Prop where
@@ -52,7 +52,7 @@ structure At83 (k : Nat) (m0 : MachineData) (st : MachineState) : Prop where
     ∀ c ∈ ps, c.1.n ≠ 0 → Apart (word st.data.dmem (B m0 + BitVec.ofNat 64 104))
       ((word st.data.dmem (B m0 + BitVec.ofNat 64 96)).toNat * 16) c.2 (16 * c.1.n)
 
-omit [XHost] in
+omit [XHostV] in
 /-- Writes in the entry's data memory, the registry, or bytes that were not data memory miss the block and the
 copies. -/
 theorem miss_of {m0 : MachineData} {ps : List (CE × BitVec 64)} {d : DataMem} (hM : Mem m0 ps d)

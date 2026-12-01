@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.Transfor
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Chunk `j` done.** -/
 theorem done150 {m m' : MachineData} {d d2 : DataMem} (hpre : Pre m) {j : Nat} (hR : RecGeo m m' j)

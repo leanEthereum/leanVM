@@ -17,7 +17,7 @@ open X86.Pilot.LeafBalanceModel (Tm pushT)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **A store**: term `e` at the vector's next slot and the length plus one, the vector with room. -/
 theorem mid_push {m : MachineData} (hpre : Pre m) {d d' : DataMem} {ts : List (Tm × V)} {kv : V} {e : Tm × V}

@@ -30,7 +30,7 @@ def ceOf (m0 d1 : MachineData) : CE :=
   ⟨offC m0.dmem (plOf m0) (reg d1 .rcx) (reg d1 .r9), (reg d1 .r9).toNat,
     bytesOf d1.dmem (reg d1 .r8) (16 * (reg d1 .r9).toNat)⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- A range of the entry's data memory apart from the stack and the registry misses `Y`. -/
 theorem notY {m0 : MachineData} (hpre : Pre m0) {a : BitVec 64} {n : Nat} (hM : Mapped m0.dmem a n)
@@ -69,7 +69,7 @@ theorem offC_keep {m0 : MachineData} (hpre : Pre m0) {d : DataMem} (hf : SameOut
       have := hY (16 * c.toNat + 8 + i) (by omega)
       rwa [BitVec.ofNat_add, BitVec.ofNat_add, ← BitVec.add_assoc, ← BitVec.add_assoc] at this]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The old block is not the entry's data memory. -/
 theorem old_none {m0 : MachineData} {ps : List (CE × BitVec 64)} {d : DataMem} {v : BitVec 64}
     (h : VecOk m0 ps d v) {a : BitVec 64} (ha : InRange (ptrAt d v) (blkAt d v 32) a) : m0.dmem.get? a = none := by

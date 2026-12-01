@@ -54,7 +54,7 @@ theorem ds_of_bytes {d d' : DataMem} {a b : BitVec 64} {n : Nat} (h : bytesOf d 
   rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add]
   exact this
 
-theorem hs0_len [XHost] (d : DataMem) (T : BitVec 64) : (hs0 d T).length = 2 := by
+theorem hs0_len [XHostV] (d : DataMem) (T : BitVec 64) : (hs0 d T).length = 2 := by
   have hne : (nm "lx_index" == nm "lx_windows") = false := by decide +kernel
   simp [hs0, ADCallees.hPush, hne]
 

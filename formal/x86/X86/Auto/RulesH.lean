@@ -41,7 +41,7 @@ def callOkP (σ0 : List (Nat × Sym)) (res : List (Reg64 × Nat)) (A B : Cut2H) 
     aliasVarOk B && offHeap A (limOf S)
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 /-- **A leaf at a cut with aliases and one more heap range** `e`: `leafAdd`'s facts. -/

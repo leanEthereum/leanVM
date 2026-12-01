@@ -39,7 +39,7 @@ theorem Out.keep {m : MachineData} {d d' : DataMem} {s : BitVec 64} (h : Out m d
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

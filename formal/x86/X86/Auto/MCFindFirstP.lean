@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Stable_parallel_map
 @[expose] public section
 
 /-- **`map_collect` (`0e1715cd`) on one thread over a predicate `Pw` of the entry.** -/
-theorem specP [XHost] [AllocModel] {k D S : Nat} {ro : MachineData → List (BitVec 64 × Nat)}
+theorem specP [XHostV] [AllocModel] {k D S : Nat} {ro : MachineData → List (BitVec 64 × Nat)}
     {Rd R : MachineData → Nat → DataMem → BitVec 64 → Prop} (hp : Placed code k) (hx : ExtFs)
     (hd : DispatchKit.DispatchSpecI D)
     (hR : ∀ m i (d d' : DataMem) a, (∀ j < 16, d'.get? (a + BitVec.ofNat 64 j) = d.get? (a + BitVec.ofNat 64 j)) →

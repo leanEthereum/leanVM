@@ -23,11 +23,11 @@ def gaL : Label :=
 variable [AllocModel] (K : Nat) (o : BitVec 64) (hs os : List Strm)
 
 /-- The return or the next turn. -/
-def Done [XHost] (k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop :=
+def Done [XHostV] (k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop :=
   Ret K o hs os m st ∨ Inv K o hs os k m (t + 1) st
 
 /-- **Back from `grow_amortized`** in turn `t`, from the point `d` after `Hints::stream`. -/
-structure P53 [XHost] (k : Nat) (m : MachineData) (t i : Nat) (d : DataMem) (st : MachineState) : Prop where
+structure P53 [XHostV] (k : Nat) (m : MachineData) (t i : Nat) (d : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 53)
   rsp : rspOf st.data = B m + BitVec.ofNat 64 8
   rbx : st.data.regs.get64 .rbx = opOf m
@@ -44,7 +44,7 @@ structure P53 [XHost] (k : Nat) (m : MachineData) (t i : Nat) (d : DataMem) (st 
   pos : 0 < kOf os t
 
 /-- **Back from `memcpy`** in turn `t`, from the point `d` after `Hints::stream`. -/
-structure P38 [XHost] (k : Nat) (m : MachineData) (t i : Nat) (d : DataMem) (st : MachineState) : Prop where
+structure P38 [XHostV] (k : Nat) (m : MachineData) (t i : Nat) (d : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 38)
   rsp : rspOf st.data = B m + BitVec.ofNat 64 8
   rbx : st.data.regs.get64 .rbx = opOf m
@@ -66,7 +66,7 @@ structure P38 [XHost] (k : Nat) (m : MachineData) (t i : Nat) (d : DataMem) (st 
 variable {K o hs os}
 
 /-- **The return** from the hints after the last turn. -/
-theorem ret_of [XHost] {m : MachineData} {t : Nat} {st : MachineState} (heq : t + 1 = os.length)
+theorem ret_of [XHostV] {m : MachineData} {t : Nat} {st : MachineState} (heq : t + 1 = os.length)
     (hx : HSx K o hs os m (hExt hs (os.take (t + 1))) (oAt os (t + 1)) st.data.dmem) (hpc : st.pc = retOf m)
     (hsp : rspOf st.data = rspOf m + 8#64) (hcs : ∀ r, calleeSaved r = true → reg st.data r = reg m r)
     (hdf : st.data.df = m.df) : Ret K o hs os m st := by

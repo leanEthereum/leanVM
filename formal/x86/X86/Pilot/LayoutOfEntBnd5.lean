@@ -15,7 +15,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot.PushKit
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The result's header**: capacity 3, the blocks at `G 28`, length 3. -/
 theorem bhdr {m1 m2 : MachineData} {G : Nat → BitVec 64} (hG : Boundary.PostG m1 m2 G) :

@@ -59,7 +59,7 @@ def TOut (m : MachineData) (d : DataMem) (jj kq : Nat) : Prop :=
 def lOff (e : Nat) : Nat := [64, 80, 128, 144, 192, 208, 160, 176].getD e 0
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- RBP, the saves, DF, the kept memory. -/
 structure Fix (m : MachineData) (st : MachineState) : Prop where
@@ -84,7 +84,7 @@ structure TBase (m : MachineData) (st : MachineState) : Prop where
   fix : Fix m st
   frame : SameOutside m.dmem st.data.dmem (Wr m)
 
-omit [XHost] in
+omit [XHostV] in
 theorem Base.tl {m : MachineData} {st : MachineState} (h : Base m st) : TBase m st := ⟨h.rsp, h.fix, h.frame⟩
 
 instance {m : MachineData} {st : MachineState} : Coe (Base m st) (TBase m st) := ⟨Base.tl⟩

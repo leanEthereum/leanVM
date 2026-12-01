@@ -84,7 +84,7 @@ theorem keepEntry {m : MachineData} (hpre : Pre m) {d : DataMem}
       revert h
       range_omega
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The entry**: the return when page `idx >> 16` exists, else the loop's head with its pages. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :

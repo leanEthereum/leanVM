@@ -42,7 +42,7 @@ theorem exit_okL : ((List.range 25).all fun j => Gf2.norm (loadSym mExitL.S0.mem
     writesBelow mExitL.S0 [(0, 200), (1, 288)] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the lanes, the stack below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun p => InRange (a m) 200 p ∨ InRange (G m) 288 p

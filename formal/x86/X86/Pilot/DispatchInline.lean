@@ -41,14 +41,14 @@ namespace DispatchKit
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`dispatch`'s contract on one thread**, for every task family: from `Pre D F` and the inline entry. -/
 def DispatchSpecI (D : Nat) : Prop :=
   ∀ F : Family, Spec (Labels.label dispatchLabel) (fun m ↦ Pre D F m ∧ InlineEntry D F m) (Post D F)
 
 /-- **`DispatchSpecI` holds of the program** for `144 ≤ D` (`PoolInline.dispatchInline`). -/
-theorem dispatchSpecI_of [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+theorem dispatchSpecI_of [TrapHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
     (hD : 144 ≤ D) : DispatchSpecI D :=
   fun F ↦ dispatchInline h hlibc hD F
 
@@ -76,14 +76,14 @@ open X86.Pilot.DispatchKit
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`dispatch`'s contract on one thread for allocating families**: from `APre D F` and the inline entry. -/
 def ADispatchSpecI (D : Nat) : Prop :=
   ∀ F : Family, Spec (Labels.label dispatchLabel) (fun m ↦ APre D F m ∧ InlineEntryA D F m) (APost D F)
 
 /-- **`ADispatchSpecI` holds of the program** for `144 ≤ D` (`PoolInline.dispatchInlineA`). -/
-theorem adispatchSpecI_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat} (hD : 144 ≤ D) :
+theorem adispatchSpecI_of [TrapHost] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat} (hD : 144 ≤ D) :
     ADispatchSpecI D :=
   fun F ↦ dispatchInlineA h hlibc hD F
 

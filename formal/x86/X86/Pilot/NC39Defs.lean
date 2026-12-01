@@ -117,7 +117,7 @@ def rowV (m : MachineData) (h t : Nat) : V :=
     (ReduceMap.red64 (uw m h t (cnt m h t) 0 0) (uw m h t (cnt m h t) 0 1))
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `mul(hi[h], row)`. -/
 def prod (m : MachineData) (h t : Nat) : V := mulF128 (word128 m.dmem FieldMul.tableAddr) (hiV m h) (rowV m h t)
@@ -156,7 +156,7 @@ def XT (m : MachineData) (b : Nat) (q : BitVec 64) : Prop :=
   InRange (outE m (sOf m)) (24 * (b - sOf m)) q ∨ InRange base size q ∨ InRange (T m) (stack + 408) q ∨
     m.dmem.get? q = none
 
-variable [XHost]
+variable [XHostV]
 
 /-- A read-only input: mapped, not wrapping, apart from the stack, the outputs and the registry. -/
 structure Ro (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where
@@ -321,12 +321,12 @@ structure Bk (m : MachineData) (b : Nat) (p : BitVec 64) (d : MachineData) : Pro
 
 /-- Slot `t'` of the vector: fold indices below `i` and rows below `h` of `i` folded, and row `h` for the slots
 below `t`. -/
-def VT [XHost] (m : MachineData) (b i h t : Nat) (p : BitVec 64) (d : DataMem) : Prop :=
+def VT [XHostV] (m : MachineData) (b i h t : Nat) (p : BitVec 64) (d : DataMem) : Prop :=
   ∀ t' < nA m, word128 d (p + BitVec.ofNat 64 (16 * t')) =
     isv m b i t' ^^^ hs m i h t' ^^^ (if t' < t then term m h t' else 0)
 
 /-- The vector's slots: fold indices below `i` folded. -/
-def VI [XHost] (m : MachineData) (b i : Nat) (p : BitVec 64) (d : DataMem) : Prop :=
+def VI [XHostV] (m : MachineData) (b i : Nat) (p : BitVec 64) (d : DataMem) : Prop :=
   ∀ t < nA m, word128 d (p + BitVec.ofNat 64 (16 * t)) = isv m b i t
 
 /-- The vector zeroed (60): back from `memset`, or past it for `n = 0`. -/

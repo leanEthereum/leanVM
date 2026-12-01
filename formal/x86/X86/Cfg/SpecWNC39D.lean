@@ -23,7 +23,7 @@ open X86.Pilot.NC39Model
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem callLeafW {k : Nat} (hmul : SpecWX Alloc.Reg (Labels.label mulL) FieldMul.Pre FieldMul.Wt
       FieldMul.Post) {m : MachineData}
@@ -148,7 +148,7 @@ open X86.Pilot.NC39Model
 
 theorem w135_w : allWithin (run code jumps cuts 135 S135) [(0, 8, 328)] = true := by decide +kernel
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem t135OkW {k : Nat} (hp : Placed code k) (hmul : SpecWX Alloc.Reg (Labels.label mulL) FieldMul.Pre FieldMul.Wt
       FieldMul.Post) :

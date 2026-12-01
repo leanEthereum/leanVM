@@ -51,7 +51,7 @@ theorem flag_rcx : (SBool.not (SBool.cmp .eq .W8 (Sym.bin .and .W8 (Sym.un .trun
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The frame alone. -/
 abbrev E0 (m d : MachineData) (r : BitVec 64) : Env := Env.ofMachine d [(B m, 384)] (fun _ => 0) r

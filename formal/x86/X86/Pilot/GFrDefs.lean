@@ -41,7 +41,7 @@ open X86.Pilot.AddScalar (selfOf)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`fold_reduce`'s contract with an exact frame**: its result; each registry entry kept or gone at an address that
 was not data memory (its buffer); every byte outside its stack and the registry as it was; `Saved`. -/
@@ -124,7 +124,7 @@ def wsF (m : MachineData) : List (Nat × BitVec 64) :=
 /-- `wsF`'s offsets. -/
 def offsF : List Nat := [40, 48, 56, 64, 104, 112, 136, 576, 584, 592, 600, 608, 616, 624]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem offsF_eq (m : MachineData) : (wsF m).map Prod.fst = offsF := rfl
 
 /-- **What every point after the setup keeps**: the frame's words, `bits`' byte, the template and its copy; every
@@ -139,7 +139,7 @@ structure Fix (K : Nat) (m d : MachineData) : Prop where
   kept : Kept m.dmem d.dmem
   df : d.df = m.df
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem lanesAt_congr {d d' : DataMem} {p : BitVec 64}
     (h : ∀ j < 25, word d' (p + BitVec.ofNat 64 (8 * j)) = word d (p + BitVec.ofNat 64 (8 * j))) :
     lanesAt d' p = lanesAt d p :=

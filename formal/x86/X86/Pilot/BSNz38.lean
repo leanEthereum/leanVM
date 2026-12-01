@@ -16,7 +16,7 @@ open X86.Pilot.BSWalks
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The weights' slice ends below the top of the address space. `from_iter`'s contract reads the slice's end pointer
 as a number above its start (`FromIter4.Pre.le`), which fails only if the eq block ends at `2^64` exactly with

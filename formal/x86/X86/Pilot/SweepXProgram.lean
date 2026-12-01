@@ -16,7 +16,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `cpu::hints::GPow::note`: its contract at its address in the program, libc's allocator succeeding. -/
-theorem gpowNote [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem gpowNote [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Note_4e443e88.offset) GPowN.Pre GPowN.Post :=
   GPowN.spec (X86.Code.F.Note_4e443e88.placed h)
     (Spec.at_entry (X86.Code.F.Extend_3632611c.placed h) X86.Code.F.Extend_3632611c.entry_at (gpowExtend h hlibc))

@@ -27,7 +27,7 @@ open X86.Code.F.Deferred_round_58de4d22 (code)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The state after both observations. -/
 def fs2 (m : MachineData) : Fs := obs (obs (fsOf m.dmem (selfOf m)) (msg m).1) (msg m).2

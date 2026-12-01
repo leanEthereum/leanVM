@@ -18,7 +18,7 @@ open X86.Pilot.SpongeModel (spongeOf)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem geo {m : MachineData} (hpre : Pre m) : (B m).toNat = (rspOf m).toNat - 64 ∧
     (W m).toNat = (rspOf m).toNat - (stack + 1128) ∧ stack + 1128 ≤ (rspOf m).toNat ∧
@@ -28,7 +28,7 @@ theorem geo {m : MachineData} (hpre : Pre m) : (B m).toNat = (rspOf m).toNat - 6
   unfold NoWrap at w0
   exact ⟨toNat_below (by omega), toNat_below h0, h0, w0⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of the current block lies in it. -/
 theorem in_cur {m : MachineData} {d : DataMem} (hv : vOf m ≠ 0) (hV : VecAt d (vOf m) 16) {i : Nat}
     (hi : i < capAt d (vOf m) * 16) : cuR m d (ptrAt d (vOf m) + BitVec.ofNat 64 i) := by
@@ -36,7 +36,7 @@ theorem in_cur {m : MachineData} {d : DataMem} (hv : vOf m ≠ 0) (hV : VecAt d 
   obtain ⟨-, -, -, o4, -, -⟩ := hV.own hc
   exact ⟨hv, inRange_add o4 hi⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of data memory at the entry outside its block is not in a current block. -/
 theorem cur_not {m : MachineData} {d : DataMem} {s : Sponge} {o : Nat} {chs : List (List (BitVec 64))}
     (hM : Mem m s o chs d) {q : BitVec 64} (hs : (m.dmem.get? q).isSome) (ho : ¬obR m q) : ¬cuR m d q := by

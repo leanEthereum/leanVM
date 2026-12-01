@@ -56,7 +56,7 @@ theorem in_blk {b : BitVec 64 × Nat} (hN : NoWrap b.1 b.2) {o n : Nat} (hon : o
   rw [X86.Sym.inRange_iff hN]
   omega
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`LK` through a walk that writes nothing.** -/
 theorem lk_idle {m : MachineData} {s : StW S.G} {a1 a2 a3 : Nat} {mw : MemW} {g : S.G} {st st1 : MachineState}
@@ -66,7 +66,7 @@ theorem lk_idle {m : MachineData} {s : StW S.G} {a1 a2 a3 : Nat} {mw : MemW} {g 
   have bd := keep_scr kk.bd kk.dec (fun q _ => hall q) hk hdf hrsp
   kk.mv bd.1 bd.2 (fun _ _ _ _ => hall _) (fun _ _ => hall _) (fun _ _ => hall _) hr
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A vector's elements kept** by a change that misses its block. -/
 theorem vec_agree {d d1 : DataMem} {v : BitVec 64} {e : Nat} (hv : VecAt d v e) {C : BitVec 64 → Prop}
     (hf : SameOutside d d1 C) (hC : ∀ q, InRange (vblk d v e).1 (vblk d v e).2 q → ¬C q) :

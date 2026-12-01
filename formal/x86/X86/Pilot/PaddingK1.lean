@@ -20,7 +20,7 @@ open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 def LanesAt (m : MachineData) (d : DataMem) (o : Nat) : Prop :=
   ∀ j < 25, word d (F m + BitVec.ofNat 64 (o + 8 * j)) = (lane (keccakF1600 zs) j).toBitVec
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from `keccak_f`. -/
 structure K23 (k : Nat) (m : MachineData) (st : MachineState) : Prop where

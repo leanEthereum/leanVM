@@ -92,7 +92,7 @@ def Post (m m' : MachineData) : Prop :=
   m'.regs.get64 .rax = acc m.dmem (rowOf m) (blockOf m) (layerOf m) ∧ m'.dmem = m.dmem ∧ Saved m m'
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- At the return: RAX the XOR of the row `R`'s words at `block`'s set bits below `layer`. -/
 def Fin (m : MachineData) (R : BitVec 64) (st : MachineState) : Prop :=

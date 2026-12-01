@@ -32,7 +32,7 @@ theorem atAdd (b : BitVec 64) (o j : Nat) : at' b o + BitVec.ofNat 64 j = at' b 
   simp only [at']; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem atG {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {o : Nat} (ho : o < 5424) :
     (at' (B m) o).toNat = (G m).toNat + (32 + o) := by
@@ -107,7 +107,7 @@ theorem soG' {E : Env} {S : SState} {st1 : MachineState} {d : DataMem} {lim : Li
   obtain ⟨rfl, rfl⟩ := hb
   exact ⟨h1, h2⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **A word a frame misses.** -/
 theorem word_keepG {d d' : DataMem} {lim : List (Nat × Nat × Nat)} {g a : BitVec 64} {o : Nat}
     (hf : SameOutside d d' fun q => ∃ p ∈ lim, g.toNat + p.2.1 ≤ q.toNat ∧ q.toNat < g.toNat + p.2.2)
@@ -119,7 +119,7 @@ theorem word_keepG {d d' : DataMem} {lim : List (Nat × Nat × Nat)} {g a : BitV
     rw [toNat_add_ofNat _ _ (by omega), ha] at h1 h2
     omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **`n` bytes of a region after a block**, as `wordN`. -/
 theorem match_wordN [Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d) (hwf : env.WF)
     {r o sz sz' n : Nat} {b : BitVec 64} (hr : S.regions[r]? = some sz) (hb : env.regions[r]? = some (b, sz'))
@@ -157,7 +157,7 @@ theorem cf_keepG {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {s
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, toNat_add_ofNat _ _ (by omega), hB] at h1 h2
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **A word a frame misses**, the frame by a numeric test. -/
 theorem word_keepY {d d' : DataMem} {Y : BitVec 64 → Prop} (hf : SameOutside d d' Y) {a : BitVec 64}
     (hn : a.toNat + 8 ≤ 2 ^ 64) (hY : ∀ q, Y q → q.toNat < a.toNat ∨ a.toNat + 8 ≤ q.toNat) :
@@ -207,9 +207,9 @@ theorem ft_at {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {st :
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem cOff_ge (s : Nat) : 304 ≤ cOff s ∧ cOff s ≤ 432 := by unfold cOff; split <;> omega
 
 /-- **Coefficient `j` of stage `s`**, its two words in the frame. -/
@@ -300,7 +300,7 @@ theorem merge1_odd (x : BitVec 64) : (BinOp.apply .merge .W8 x (BitVec.ofNat 64 
   omega
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem Fix155.len {C : Callees} {K : Nat} {m : MachineData} {ch : List V} {st : MachineState}
     (h : Fix155 C K m ch st) : ch.length = 16 := by rw [← h.chAt, esAt_len]
@@ -313,7 +313,7 @@ theorem Fix155.of_mem {C : Callees} {K : Nat} {m : MachineData} {ch : List V} {s
   ⟨Body.of_mem h.bd hd hsp hdf, by rw [hd]; exact h.cfg, by rw [hd]; exact h.clv, by rw [hd]; exact h.sep,
     by rw [hd]; exact h.chAt, hbx.trans h.rbx, h14.trans h.r14, by rw [hd]; exact h.cont, by rw [hd]; exact h.fw⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **`St155` through a step writing no memory.** -/
 theorem St155.of_mem {m : MachineData} {w s : Nat} {st st' : MachineState} (h : St155 m w s st)
     (hd : st'.data.dmem = st.data.dmem) (h13 : reg st'.data .r13 = reg st.data .r13) : St155 m w s st' :=

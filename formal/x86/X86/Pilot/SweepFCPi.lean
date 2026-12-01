@@ -20,7 +20,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `w83`'s environment: the frame, `pi`'s first element. -/
 abbrev E83 (m0 d : MachineData) : Env :=

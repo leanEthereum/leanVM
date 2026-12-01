@@ -77,7 +77,7 @@ theorem bk_eqd {m : MachineData} {b : Nat} {p : BitVec 64} {d d' : MachineData} 
     (hcf : CallFrame m (G m) (ws m) d') (hd : d'.dmem = d.dmem) (hrg : Rg m d') : Bk m b p d' :=
   ⟨h1, h2, ⟨hcf, hd ▸ hB.done, hd ▸ hB.frame, hd ▸ hB.lv⟩, hrg, hd ▸ ha, hd ▸ h64⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from `from_elem`**: `block(b, n, blocks)`. -/
 theorem astep {k : Nat} (hp : Placed code k) (hbl : Spec (Labels.label blockL) Block.Pre Block.Post)

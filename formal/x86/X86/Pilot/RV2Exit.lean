@@ -20,7 +20,7 @@ open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 omit [AllocModel] in
 /-- A return's start after the drop: RSP at 8. -/

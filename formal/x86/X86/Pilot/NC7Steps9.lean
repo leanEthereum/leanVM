@@ -18,7 +18,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_d2ffa4e2 X86.P
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **A row turn's end**: row `i` stored, RAX, RCX, RDX advanced, the lane's registers kept; to the next turn or,
 after 64, to 145. -/

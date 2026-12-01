@@ -40,7 +40,7 @@ def rk : Pt → Nat
   | .p1180 => 1000 | .p1184 => 1001
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The cut `p`. -/
 def XAt (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) : Pt → MachineState → Prop

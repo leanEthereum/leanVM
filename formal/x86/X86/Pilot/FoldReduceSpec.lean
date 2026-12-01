@@ -23,7 +23,7 @@ theorem cs_cases {q : Reg64} (hq : calleeSaved q = true)
   cases q <;> simp_all [calleeSaved]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

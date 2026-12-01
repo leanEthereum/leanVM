@@ -21,7 +21,7 @@ open X86.Pilot.VecLanes (G0 G1)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `t0`, `t1` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -88,7 +88,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`expandTask`, its tables from the image**: under `PreImg`. -/
-theorem expandTaskImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem expandTaskImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_50580ca7.offset) ExpandModel.PreImg ExpandModel.Post :=
   (_root_.X86.Pilot.expandTask h).pre fun _ hm => hm.toOld
 
@@ -104,7 +104,7 @@ open X86.Sym X86.Code.F.New_call_390ccfe5
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `mAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -160,7 +160,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`gPowersTask`, its tables from the image**: under `PreImg`. -/
-theorem gPowersTaskImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem gPowersTaskImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_390ccfe5.offset) GPowersTask.PreImg GPowersTask.Post :=
   (_root_.X86.Pilot.gPowersTask h).pre fun _ hm => hm.toOld
 
@@ -176,7 +176,7 @@ open X86.Sym X86.Code.F.X86_transpose_bytes_83be3869 X86.Pilot.VecBytes
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `t1At`, `t1Al`, `t2At` from the loaded image, alignments from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where
@@ -220,7 +220,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
 end
 
 /-- **`transposeBytes`, its tables from the image**: under `PreImg`. -/
-theorem transposeBytesImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
+theorem transposeBytesImg [XHostV] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
     Spec (Host.addrOf X86.Code.F.X86_transpose_bytes_83be3869.offset) TransposeBytes.PreImg TransposeBytes.Post :=
   (_root_.X86.Pilot.transposeBytes h).pre fun _ hm => hm.toOld hal
 
@@ -236,7 +236,7 @@ open X86.Sym X86.Code.F.Kernels_embed_run_82bfd8a1 X86.Pilot.VecBytes X86.Pilot.
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `tAt`, `tabAt`, `al0`, `al15`, `al16` from the loaded image, alignments from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where
@@ -282,7 +282,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
 end
 
 /-- **`embedRun`, its tables from the image**: under `PreImg`. -/
-theorem embedRunImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
+theorem embedRunImg [XHostV] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
     Spec (Host.addrOf X86.Code.F.Kernels_embed_run_82bfd8a1.offset) EmbedRun.PreImg EmbedRun.Post :=
   (_root_.X86.Pilot.embedRun h).pre fun _ hm => hm.toOld hal
 

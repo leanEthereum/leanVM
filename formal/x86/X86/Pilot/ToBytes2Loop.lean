@@ -26,7 +26,7 @@ def hdrW : List (Nat × BitVec 64) := [(24, 0), (32, 0), (40, 0)]
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- At the cut `e`: RSP at the frame's base, the vector holding `bs`. -/
 structure AtC (k : Nat) (m : MachineData) (bs : List UInt8) (e : Nat) (st : MachineState) : Prop where

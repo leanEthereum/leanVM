@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Try_map_cffc5a46 X8
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `stack_offsets`**: the temporary freed when it is one, the output in R15, R12, RBX, RCX. -/
 theorem msStepLv {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label freeL) Alloc.FreePre Alloc.FreePost)

@@ -21,7 +21,7 @@ def bL : Label := ".Lanon.d6ef6121ece7"
 def swL : Label := ".Lswitch.ec8c8b4e1189"
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The tables and their sizes. -/
 def ttabs : List (BitVec 64 × Nat) := [(tbl bL, 48), (tbl Padding.nL, 48), (tbl rcL, 192), (tbl swL, 6)]

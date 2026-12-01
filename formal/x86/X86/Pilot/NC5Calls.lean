@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.New_call_a0181791 X86.Pilot.NC5Walks X86.Pilot.Transpose
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A callee writing the frame below its words and the stack below it**: what an instance keeps. -/
 theorem In.after {m : MachineData} (hpre : Pre m) {j c i : Nat} {st st' : MachineState} (hI : In m j c i st)

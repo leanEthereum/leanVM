@@ -31,7 +31,7 @@ namespace X86.Pilot
 
 /-- `tables::C::coord`, recursive: `coord` with every registry entry at a data byte kept, libc's allocator
 succeeding. -/
-theorem coordV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem coordV [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Coord_83ad8409.offset) Coord.Pre Coord.PostV :=
   Coord.specV (X86.Code.F.Coord_83ad8409.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
@@ -39,7 +39,7 @@ theorem coordV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : All
 
 /-- `Vec<leaf::Coord>::from_iter` over `cs.iter().map(|c| c.coord(*base))`: `fromIterCoord` with every registry
 entry at a data byte kept (`LayoutOf.FI3PostS`), libc's allocator succeeding. -/
-theorem fromIterCoordV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem fromIterCoordV [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.From_iter_1798d114.offset) FI3.Pre LayoutOf.FI3PostS :=
   FI3.specV (X86.Code.F.From_iter_1798d114.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
@@ -48,7 +48,7 @@ theorem fromIterCoordV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hli
 
 /-- `tables::Table::padding`: `tablePadding` with every registry entry at a data byte kept but the result buffer's
 (`LayoutOf.PadPostS`), libc's allocator succeeding. -/
-theorem tablePaddingV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem tablePaddingV [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Padding_979ccbd7.offset) Padding.Pre LayoutOf.PadPostS :=
   Padding.specV (X86.Code.F.Padding_979ccbd7.placed h)
     (Spec.at_entry (X86.Code.F.From_elem_3d89b9f5.placed h) X86.Code.F.From_elem_3d89b9f5.entry_at (fromElemF64Lv h hlibc))

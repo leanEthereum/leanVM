@@ -15,7 +15,7 @@ open X86.Sym X86.Code.F.Coord_83ad8409 X86.Pilot.CoordModel X86.Alloc X86.AllocM
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem entryKV {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {v : BitVec 64}
     (htag : TagAt m.dmem (pOf m) 0) (hv : word m.dmem (pOf m + 8#64) = v) :

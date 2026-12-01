@@ -22,7 +22,7 @@ theorem inN {a q : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 2 ^ 64) (h : InRan
     a.toNat ≤ q.toNat ∧ q.toNat < a.toNat + n := (inRange_iff hn).mp h
 
 section
-variable [AllocModel] [XHost] {D : Nat} {m d : MachineData} {p : BitVec 64}
+variable [AllocModel] [XHostV] {D : Nat} {m d : MachineData} {p : BitVec 64}
 
 /-- A range's chunks, from the buffer. -/
 theorem outR (hA : Pre D m) (hC : AtCall D m p d) {s e : Nat} {q : BitVec 64} (h : famB.out d s e q) :

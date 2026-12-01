@@ -16,9 +16,9 @@ open X86.Sym X86.Code.F.Get_or_insert_9a0e55ef X86.Alloc X86.AllocModel X86.Pilo
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The header's words kept by the entry walk. -/
 theorem hdrKeep {m : MachineData} (hpre : Pre m) {d : DataMem}
     (hf : SameOutside m.dmem d (fun q => (G m).toNat + 8 ≤ q.toNat ∧ q.toNat < (G m).toNat + 168)) {o : Nat}
@@ -29,7 +29,7 @@ theorem hdrKeep {m : MachineData} (hpre : Pre m) {d : DataMem}
     rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]
     omega))
 
-omit [XHost] in
+omit [XHostV] in
 /-- The old table's bytes miss the entry walk's frame. -/
 theorem tblMiss {m : MachineData} (hpre : Pre m) (hn : nOf m ≠ 0) {i b : Nat} (hi : i < nOf m) (hb : b < 24) :
     ¬((G m).toNat + 8 ≤ (ptrW m + BitVec.ofNat 64 (24 * i + b)).toNat ∧

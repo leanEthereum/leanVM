@@ -32,7 +32,7 @@ def kfL : Label := X86.Code.F.Keccak256_keccak_f_eceb2b89.sym
 def frmOf (m : MachineData) : Nat := (reg m .rdx).toNat
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The batch loop's head** (60), batch `b`, `from / 64 ≤ b ≤ n0 / 64`. -/
 structure LHead (K k : Nat) (m : MachineData) (n0 b : Nat) (st : MachineState) : Prop where
@@ -76,19 +76,19 @@ structure HF0 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   s128 : word st.data.dmem (G m + BitVec.ofNat 64 128) = G m + BitVec.ofNat 64 16
   fx : Fix K m st.data
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem lane_tab : ∀ n : Fin 5, 1 ≤ n.val →
     BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 n.val) (BitVec.ofNat 64 4))
       (BitVec.ofNat 64 18446744073709551612) = BitVec.ofNat 64 (4 * n.val - 4) := by
   decide +kernel
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem tA_n {t : T} (hn : t.n ≤ 4) : 1 ≤ (tA t).n ∧ (tA t).n ≤ 4 := by
   unfold tA absorb
   dsimp only
   split <;> omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem and64 (x : BitVec 64) : x &&& BitVec.ofNat 64 18446744073709551552 = BitVec.ofNat 64 (64 * (x.toNat / 64)) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat]

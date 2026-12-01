@@ -17,14 +17,14 @@ open X86.Pilot.NC3Entry X86.Pilot.NC3Item
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A byte missing `Bk`'s frame words: 56 to 88 (the bits, `i`, the sums), 96 (`j`), 144 (the block's end). -/
 def Av (m : MachineData) (p : BitVec 64) : Prop :=
   p.toNat < (F m).toNat + 56 ∨ ((F m).toNat + 88 ≤ p.toNat ∧ p.toNat < (F m).toNat + 96) ∨
     ((F m).toNat + 104 ≤ p.toNat ∧ p.toNat < (F m).toNat + 144) ∨ (F m).toNat + 152 ≤ p.toNat
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem av_lim {m : MachineData} {lim : List (Nat × Nat × Nat)} (h1 : limAv lim 56 88 = true)
     (h2 : limAv lim 96 104 = true) (h3 : limAv lim 144 152 = true) : ∀ p, limF m lim p → Av m p := by
   intro p hp
@@ -34,7 +34,7 @@ theorem av_lim {m : MachineData} {lim : List (Nat × Nat × Nat)} (h1 : limAv li
   unfold Av
   omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- **The sums**, through writes missing their block. -/
 theorem acc_keep {c : Cf} {m : MachineData} {i n : Nat} {d d' : DataMem} {sp : BitVec 64} (h : Acc c m i n d sp)
     (hnw : NoWrap sp 49152) {X : BitVec 64 → Prop} (hf : SameOutside d d' X)

@@ -20,7 +20,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {fsz c : Nat} {J : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {fsz c : Nat} {J : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 /-- **`At2H.callO` at the leaf's state `st1`.** -/
@@ -83,7 +83,7 @@ theorem At2H.mapP {O : List (BitVec 64 × Nat)} (hA : At2H k m0 fsz O A P g st) 
   ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.df, hA.frame, hA.outer, hA.onw, hA.born, hA.hnw, hA.hmap, hA.hO,
     hA.hpair, hA.hin, hA.hout, h hA.p⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem none_of_kept {d d' : DataMem} (hk : Kept d d') {q : BitVec 64} (h : d'.get? q = none) : d.get? q = none := by
   cases hq : d.get? q with
   | none => rfl

@@ -16,7 +16,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.ByteVecKit X86.
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The phase's steps.** -/
 structure PSteps (k : Nat) : Prop where

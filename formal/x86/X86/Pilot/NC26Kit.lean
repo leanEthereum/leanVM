@@ -28,7 +28,7 @@ theorem preP_tw {tw tw' : Nat → BitVec 64 → BitVec 64} {g lay : Nat} {idx : 
     simp only [Lay.preP, preP_tw i fun i' hi' => h i' (by omega), pairsI_tw (h i (by omega))]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-! ## The stack -/
 
@@ -60,7 +60,7 @@ theorem in_K {m : MachineData} (hpre : Pre m) {a : BitVec 64} {lo hi : Nat} (hhi
 
 /-! ## What the tasks write -/
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem cs_mono {m : MachineData} {t : Nat} (ht : t ≤ eOf m) : cs m * t ≤ cs m * eOf m :=
   Nat.mul_le_mul_left _ ht
 
@@ -94,7 +94,7 @@ theorem run_notWr {m : MachineData} (hpre : Pre m) {k t : Nat} (h1 : cs m * t �
     rw [hn] at this
     exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 theorem wr_mono {m : MachineData} {t t' : Nat} (h : t ≤ t') {q : BitVec 64} (hw : Wr m t q) : Wr m t' q := by
   rcases hw with ⟨k, h1, h2, hin⟩ | hw
   · exact .inl ⟨k, h1, Nat.lt_of_lt_of_le h2 (Nat.mul_le_mul_left _ h), hin⟩

@@ -28,7 +28,7 @@ theorem byte_of_words {d d' : DataMem} {a b : BitVec 64} (ha : Mapped d a 8) (hb
   rw [byteOf_word ha h hj, byteOf_word hb rfl hj]
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem ro_notWr {m : MachineData} (hpre : Pre m) {P : BitVec 64} {n : Nat} (hro : RO m P n) {o : Nat}
     (ho : o < n) : ¬Wr m (P + BitVec.ofNat 64 o) := by

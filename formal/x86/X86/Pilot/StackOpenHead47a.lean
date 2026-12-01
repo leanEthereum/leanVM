@@ -19,9 +19,9 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem headWs_le (m : MachineData) : ∀ p ∈ headWs m, p.1 + 8 ≤ 1088 := by
   intro p hp
   simp only [headWs, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -33,7 +33,7 @@ theorem clN_lt {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) : cl
   simp only [claimsOf, List.length_append, List.length_map, List.length_range, List.length_singleton] at this
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem r8_eq (m : MachineData) : reg m .r8 = BitVec.ofNat 64 (clN m) := by
   simp only [clN, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 

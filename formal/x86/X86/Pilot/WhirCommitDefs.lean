@@ -76,7 +76,7 @@ def fw (m : MachineData) (d : DataMem) (o : Nat) : BitVec 64 := word d (G m + Bi
 def zsL : Label := ".Lanon.09b481845936"
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What the call writes that the loaded image misses: the window, the registry, `out`. -/
 def ImgR (SX : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
@@ -146,7 +146,7 @@ end
 def Args.cwCap (a : Args) : Nat := 4096 * ((a.cwLen + 4095) / 4096)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Level `k`'s header in the levels at `lp`: capacity and length `2^(log_domain - k)`, its block, its nodes. -/
 structure LevelAt (a : Args) (d0 d : DataMem) (lp : BitVec 64) (k : Nat) : Prop where
@@ -192,19 +192,19 @@ structure Fx (SX : Nat) (m : MachineData) (d : MachineData) : Prop where
   lv : ∀ q, (m.dmem.get? q).isSome → live d.dmem q = live m.dmem q
   rg : RegInv m.dmem → RegInv d.dmem
 
-omit [XHost] in
+omit [XHostV] in
 /-- `RegInv` through a change that keeps the registry and data memory. -/
 theorem rg_same {m d d' : MachineData} (h : RegInv m.dmem → RegInv d.dmem) (hl : ∀ q, live d'.dmem q = live d.dmem q)
     (hk : Kept d.dmem d'.dmem) : RegInv m.dmem → RegInv d'.dmem :=
   fun r => Reg0Alloc.regInv_same (h r) hl hk
 
-omit [XHost] in
+omit [XHostV] in
 /-- `RegInv` through a change that keeps the registry and data memory. -/
 theorem rgOf {d d' : MachineData} (hl : ∀ q, live d'.dmem q = live d.dmem q) (hk : Kept d.dmem d'.dmem) :
     RegInv d.dmem → RegInv d'.dmem :=
   fun r => Reg0Alloc.regInv_same r hl hk
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Data memory kept by a change outside `X`, every byte of `X` data memory after it. -/
 theorem kept_of_so {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
     (hX : ∀ q, X q → (d'.get? q).isSome) : Kept d d' := fun q hq => by

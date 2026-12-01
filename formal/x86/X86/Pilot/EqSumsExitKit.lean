@@ -47,7 +47,7 @@ theorem mapped_notIn {m : MachineData} {d : DataMem} {q a : BitVec 64} {k n : Na
   exact absurd h2 (by decide)
 
 /-- The output's bytes outside `Lw` and the registry. -/
-theorem out_notLG {D : Nat} {m : MachineData} [XHost] (hpre : Pre D m) :
+theorem out_notLG {D : Nat} {m : MachineData} [XHostV] (hpre : Pre D m) :
     ∀ j < 24, ¬(Lw D m (outOf m + BitVec.ofNat 64 j) ∨ InRange base size (outOf m + BitVec.ofNat 64 j)) := by
   intro j hj h
   have hs := hpre.stk
@@ -85,7 +85,7 @@ theorem out_fr [Labels] {D : Nat} {m d : MachineData} {o : BitVec 64} {vars : Na
     omega_only [h1, h2]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A call of `free(p)`** at RSP `B + 8`, `p` a block allocated since the entry, only the frame kept. -/
 theorem freeCallC {D k i : Nat} {env : Env} (hfree : Spec (Labels.label "free") FreePre FreePost)

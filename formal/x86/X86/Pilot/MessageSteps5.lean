@@ -100,7 +100,7 @@ theorem p7_ge [Labels] {E : Env} {p : Nat} (hp : (Sym.load 2 0 8).eval E = BitVe
 def vbO : List Nat := tkO ++ [336, 360, 192, 344, 248, 352, 216, 240]
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem vb_keep {m : MachineData} (hpre : Pre m) {i t b : Nat} {d d' : MachineData} (h : VB m i t b d)
     {lim : List (Nat × Nat)} (hf : SameOutside d.dmem d'.dmem (FrL m lim)) (hin : inFr lim = true)

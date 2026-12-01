@@ -24,7 +24,7 @@ theorem errC32 [Labels] {E : Env} {v : Nat} (hv : v < 2) (h : E.regs .rax = BitV
   rcases (show v = 0 ∨ v = 1 by omega) with rfl | rfl <;> decide
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem frame_off {m : MachineData} (hpre : Pre m) {o : Nat} (ho : o < 136) :
     (R 112 m + BitVec.ofNat 64 o).toNat = (rspOf m).toNat - 112 + o := by

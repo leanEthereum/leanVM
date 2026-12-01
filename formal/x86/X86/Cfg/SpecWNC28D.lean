@@ -17,7 +17,7 @@ open X86.Pilot.NC28Steps8 X86.Pilot.NC28Steps9 X86.Pilot.NC28Steps10 X86.Pilot.N
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A product** `j < 3` added to its accumulator, through product `j + 1`. -/
 theorem ustepW {k : Nat} (hp : Placed code k)
@@ -106,7 +106,7 @@ open X86.Pilot.NC28Steps13
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A chunk's end**: the next chunk's head, or the item's sums. -/
 theorem wstepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b t q : Nat} (st : MachineState)
@@ -202,7 +202,7 @@ open X86.Pilot.NC28Steps3 X86.Pilot.NC28Steps4 X86.Pilot.NC28Steps5 X86.Pilot.NC
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The accumulators copied** to 1632. -/
 theorem fstepW {k : Nat} (hp : Placed code k) (hmc : SpecW (Labels.label "memcpy") Memcpy.Pre Memcpy.Wt Memcpy.Post)
@@ -312,7 +312,7 @@ open X86.Pilot.LayerMulAdd (xor128)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **An item's values** added to the partial: the next item, or the block's output. -/
 theorem gstepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b t : Nat} (st : MachineState)
@@ -407,7 +407,7 @@ open X86.Pilot.NC28Steps3 X86.Pilot.NC28Steps5 X86.Pilot.NC28Steps6 X86.Pilot.NC
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A block's output**: the next block's head, or the return. -/
 theorem sstepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b : Nat} (st : MachineState)

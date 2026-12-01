@@ -19,9 +19,9 @@ open X86.Pilot.ExecScalarsCongr X86.Code.F.Link_365d34c1 X86.Auto.LinkT
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHostV] {k : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- The return address over the erased entry: the `Mem`'s blocks miss its slot. -/
 theorem retOf_E0 (hpre : Pre m) : X86.retOf (E0 m) = X86.retOf m := by
   have hM := hpre.1.memAt

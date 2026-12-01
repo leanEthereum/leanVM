@@ -23,7 +23,7 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl lanesAt)
 
 section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Pre` with no table: `nAt`, `rcAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -68,7 +68,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`tablePadding`, its tables from the image**: under `PreImg`. -/
-theorem tablePaddingImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem tablePaddingImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Padding_979ccbd7.offset) Padding.PreImg Padding.Post :=
   (_root_.X86.Pilot.tablePadding h hlibc).pre fun _ hm => hm.toOld
 
@@ -85,7 +85,7 @@ open X86.Sym X86.Model X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Allo
 section
 
 variable [AllocModel]
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `tAl` from the loaded image, alignments from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where
@@ -183,7 +183,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
 end
 
 /-- **`eqSumsTask`, its tables from the image**: under `PreImg`. -/
-theorem eqSumsTaskImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem eqSumsTaskImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hal : ImageFacts2.Aligned) :
     Spec (Host.addrOf X86.Code.F.New_call_08289a04.offset) NC39Model.PreImg NC39Model.Post :=
   (eqSumsTask h hlibc).pre fun _ hm => hm.toOld hal
@@ -202,7 +202,7 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl)
 
 section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Pre` with no table: `rcAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -244,7 +244,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`proverAddScalar`, its tables from the image**: under `PreImg`. -/
-theorem proverAddScalarImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem proverAddScalarImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Add_scalar_364b598d.offset) AddScalar.PreImg AddScalar.Post :=
   (_root_.X86.Pilot.proverAddScalar h hlibc).pre fun _ hm => hm.toOld
 
@@ -260,7 +260,7 @@ open X86.Sym X86.Cfg X86.Pilot.MapSumsWalks X86.Pilot.Gf2Affine X86.Pilot.VecByt
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `t1At`, `t1Al`, `t2At` from the loaded image, alignments from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where
@@ -330,7 +330,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
 end
 
 /-- **`mapSums`, its tables from the image**: under `PreImg`. -/
-theorem mapSumsImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
+theorem mapSumsImg [XHostV] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
     Spec (Host.addrOf X86.Code.F.Kernels_map_sums_ea3dd269.offset) MapSums.PreImg MapSums.Post :=
   (_root_.X86.Pilot.mapSums h).pre fun _ hm => hm.toOld hal
 

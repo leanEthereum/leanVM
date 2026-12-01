@@ -18,7 +18,7 @@ open X86.Code.F.Layout_layout_of_b7fbef7d (code)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem fb8 {m : MachineData} (hpre : Pre m) : Fb m + BitVec.ofNat 64 8 = F m - 8#64 := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre

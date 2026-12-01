@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_8b9d0ddb X86.Pilot.NewCall0Model X86.Pilot.NewC
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

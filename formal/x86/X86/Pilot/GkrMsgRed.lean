@@ -21,7 +21,7 @@ open X86.Pilot.ReduceMap (red64)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `reduce`'s output chunk `k`, word `w`: the reduced product. -/
 theorem redWord {kk : Nat} {m : MachineData} (hpre : Pre m) {a : Nat} {L : List Chunk} {st : MachineState}

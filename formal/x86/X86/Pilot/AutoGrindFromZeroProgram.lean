@@ -14,7 +14,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `FiatShamirState::grind_from(self, 0, _)` is `None`. -/
-theorem grindFromZero [XHost] (h : Host.prog = X86.Code.prog) :
+theorem grindFromZero [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Grind_from_9406dc17.offset) X86.Auto.GrZ.Pre X86.Auto.GrZ.Post :=
   X86.Auto.GrZ.spec (X86.Code.F.Grind_from_9406dc17.placed h)
 

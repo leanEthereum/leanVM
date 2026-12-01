@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllo
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The stack below the frame and a callee's return slot. -/
 abbrev LW (m : MachineData) (q : BitVec 64) : Prop := InRange (W m) (stack + 128) q
@@ -52,7 +52,7 @@ theorem lowR {m : MachineData} (h : Pre m) {ob rb : BitVec 64} {d d' : MachineDa
     exact rb_notLW h hM (by omega) (hX _ hx)
   exact ⟨(k 0 (by decide)).trans (hR r hr).1, (k 8 (by decide)).trans (hR r hr).2⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ordKeep {ob : BitVec 64} {n : Nat} {d d' : DataMem}
     (hk : ∀ j < 24 * n, d'.get? (ob + BitVec.ofNat 64 j) = d.get? (ob + BitVec.ofNat 64 j)) {f : Nat → El}
     (hO : OrdAt d ob f n) : OrdAt d' ob f n := fun q hq => by

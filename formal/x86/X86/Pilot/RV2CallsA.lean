@@ -25,7 +25,7 @@ open X86.Pilot.RVKc (grindCheck nextScalar c0 c1)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The transcript's bytes a point keeps: the proof record's pointer, its words, the stream scalars. -/
 theorem elemOf_eq {m : MachineData} (hpre : Pre m) {s : Sponge} {o oo : Nat} {d : DataMem} (hM : Mem m s o oo d) :
@@ -48,13 +48,13 @@ theorem elw {m : MachineData} (hpre : Pre m) {d : DataMem} (hf : SameOutside m.d
   rw [BitVec.add_zero] at h0
   exact ⟨h0, (hpre.el i hi).word hpre hf (o := 8) (by decide)⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem olt_of {m : MachineData} {o : Nat} (h : o < lenN m) : o + 1 < 2 ^ 64 := by
   have := (X86.word m.dmem (prOf m + BitVec.ofNat 64 16)).isLt
   unfold lenN at h
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem off_nat {m : MachineData} {s : Sponge} {o oo : Nat} {d : DataMem} (hM : Mem m s o oo d) :
     (X86.word d (selfOf m + BitVec.ofNat 64 336)).toNat = o := by
   rw [hM.off, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hM.olt]

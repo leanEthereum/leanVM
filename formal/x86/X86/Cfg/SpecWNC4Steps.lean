@@ -19,7 +19,7 @@ open X86.Pilot.EndRun (mapped_sub)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The prologue**: the first item's head, or the exit. -/
 theorem entryW {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) :
@@ -126,7 +126,7 @@ open X86.Pilot.EndRun (mapped_sub)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **An item's head**: the accumulator zeroed by `memset`. -/
 theorem mstepW {k : Nat} (hp : Placed code k) (hms : SpecW (Labels.label "memset") Memset.Pre Memset.Wt Memset.Post)

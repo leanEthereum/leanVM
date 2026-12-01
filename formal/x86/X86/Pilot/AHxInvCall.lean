@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Alloc X86.AllocModel
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from `word_at`. -/
 structure A33 (k : Nat) (m : MachineData) (st : MachineState) : Prop where

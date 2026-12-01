@@ -22,7 +22,7 @@ open X86.Pilot.AHxBd (withMem)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem extBranch {k : Nat} (hp : Placed code k) (hext : Spec (Labels.label GPowN.extL) GPowX.Pre GPowX.Post)
     (hput : PutSpec) (hfault : Spec (Labels.label WordAt.faultL) ExecFault.Pre ExecFault.Post) {m : MachineData}

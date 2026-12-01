@@ -36,7 +36,7 @@ theorem VecRel.move {d0 d : DataMem} {v v' p0 p1 : BitVec 64} {e : Nat} (h : Vec
     · exact .inr ⟨h1, .inl h2⟩
     · exact absurd h2 not_in0
 
-variable [XHost]
+variable [XHostV]
 
 /-- The slot after the first `g` elements. -/
 def sl (d : DataMem) (m : MachineData) (g : Nat) : BitVec 64 := ptrAt d (hv m) + BitVec.ofNat 64 (16 * g)

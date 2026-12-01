@@ -52,7 +52,7 @@ theorem fp_eval [Labels] {E : Env} {m : MachineData} (h14 : E.regs .r14 = UnOp.a
 
 theorem ofNat_w {x : BitVec 64} : x = BitVec.ofNat 64 x.toNat := by simp
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem step76 {k : Nat} (hp : Placed code k) (hdl : Spec (Labels.label dlL) ExecDlogAt.Pre ExecDlogAt.Post)
     {m : MachineData} (hb : BP m) {st : MachineState} (hA : A76 k m st) :

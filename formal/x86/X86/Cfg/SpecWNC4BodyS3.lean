@@ -17,7 +17,7 @@ open X86.Pilot.NC4BodySteps12 X86.Pilot.NC4BodySteps13 X86.Pilot.NC4BodySteps14 
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The byte loop**: from byte 0 to the product. -/
 theorem bloopW {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) (hb5 : BP5 m) {i j t : Nat}

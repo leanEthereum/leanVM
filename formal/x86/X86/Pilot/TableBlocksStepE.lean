@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit 
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Through writes in the window and the padding's slot `j`**, the heap and the block hold. -/
 theorem keepWS {D : Nat} {m : MachineData} {d d' : DataMem} {ps : Nat → BitVec 64} {i j : Nat} {p : BitVec 64}

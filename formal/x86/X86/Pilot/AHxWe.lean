@@ -23,9 +23,9 @@ open X86.Pilot.ExecDlogAt (BoxD)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A box made after `e`, through a walk with no write. -/
 theorem box_ret {e d d' : DataMem} {b : BitVec 64} {t : Nat} {Y : BitVec 64 → Prop} (hx : BoxD e d b t)
     (hso : SameOutside e d Y) (lv : ∀ q, (e.get? q).isSome → live d q = live e q)

@@ -74,7 +74,7 @@ theorem dot_eq (h : DAt a m) (hi : TaskIn (fam a dv) m s e m1) (hs : s < e) (he 
 end
 
 section
-variable [XHost] {a : Addr} {m : MachineData}
+variable [XHostV] {a : Addr} {m : MachineData}
 
 /-- **The tasks' contracts** from `dot_rows`' task. -/
 theorem tasks (h : DAt a m) (ht : Spec (callOf m) DotRowsTask.Pre DotRowsTask.Post) :

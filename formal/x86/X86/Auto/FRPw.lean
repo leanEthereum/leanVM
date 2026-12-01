@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.DispatchKi
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The wrapper's entry predicate. -/
 def Pw (D : Nat) (m : MachineData) : Prop :=
@@ -42,7 +42,7 @@ theorem hT {D : Nat} (hG : Spec (Labels.label MCFindFirst.task) GrindTask.Pre Gr
       rfl
     exact tasks2 a (hc ▸ hG)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ItP_chain {m0 : MachineData} {dm : DataMem} (hc : Chain m0 dm) {n nbk b : Nat} {dd : DataMem}
     {a : BitVec 64} : ItP dm (pE m0) n nbk b dd a = ItP m0.dmem (pE m0) n nbk b dd a := by
   unfold ItP

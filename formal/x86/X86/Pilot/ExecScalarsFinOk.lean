@@ -18,7 +18,7 @@ open X86.Pilot.ExecScalarsFinMax X86.Pilot.ExecScalarsFinCopy
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {S : Sem} (GR : GRep S)
+variable [AllocModel] [XHostV] {S : Sem} (GR : GRep S)
 
 /-- **The rest of the end**: from the copy done (1111) to the return, the `Execution` the model's final state. -/
 def RestOk (k : Nat) (BP : MachineData → Prop) : Prop :=

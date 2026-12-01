@@ -40,7 +40,7 @@ theorem zero32 (x : BitVec 64) :
 
 theorem nOf_lt (m : MachineData) : nOf m < 2 ^ 32 := Nat.mod_lt _ (by decide)
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The entry's environment: the frame, `self`, `out`. -/
 abbrev E0 (m : MachineData) : Env := Env.ofMachine m [(B m, 88), (selfOf m, 16), (outOf m, 24)] (fun _ => 0) 0

@@ -16,9 +16,9 @@ open X86.Pilot.LayoutOfTurnWalks (nCc)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `table_blocks`' decoding of a coordinate: the one there. -/
 theorem cOf_eq {md : MachineData} {i j : Nat} {Y : BitVec 64 → Prop} {c : Coord}
     (h : CoordAt md.dmem Y (TableBlocks.cp md i j) c) : TableBlocks.cOf md i j = c := by

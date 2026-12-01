@@ -16,7 +16,7 @@ open X86.Pilot.AHxWit (pwL)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Arm 7**: `WitnessHeap` puts the advice witness `name` into `len` cells from `log_at`'s result plus `lo`. -/
 theorem body {k : Nat} (hp : Placed code k) (hlog : Spec (Labels.label logL) ExecLogAt.Pre ExecLogAt.PostM)

@@ -19,14 +19,14 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The search's loop states: element `i`'s head or its byte loop's head at `j`, with their measures. -/
 def LS (k : Nat) (m : MachineData) (μ : Nat) (st : MachineState) : Prop :=
   (∃ i, st.pc = Host.addrOf (k + 21) ∧ H m st.data i ∧ μ = (lenM m - i) * (nOf m + 2) + nOf m + 1) ∨
     (∃ i j, st.pc = Host.addrOf (k + 26) ∧ I m st.data i j ∧ μ = (lenM m - i) * (nOf m + 2) + (nOf m - j))
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem mu_next {len i n : Nat} (h : i < len) : (len - (i + 1)) * (n + 2) + (n + 2) = (len - i) * (n + 2) := by
   rw [← Nat.succ_mul]
   congr 1

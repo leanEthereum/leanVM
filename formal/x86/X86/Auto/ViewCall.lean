@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot
 @[expose] public section
 
 section
-variable [XHost] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
   {d : MachineData}
 

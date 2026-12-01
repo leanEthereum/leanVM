@@ -14,7 +14,7 @@ open X86.Pilot.NC28Steps7 X86.Pilot.NC28Steps8 X86.Pilot.NC28Steps9
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `NC28Steps8.envC` again, by `env_with`. -/
 theorem envC {m : MachineData} (hpre : Pre m) {t q : Nat} (htN : t < nT m) (hq : q < cnt m t) {d : MachineData}

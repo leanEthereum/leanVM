@@ -23,7 +23,7 @@ open X86.Pilot.StackOpenHead (MkBytes StBytes)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **A table of the image**: data memory at the entry, apart from what the call may write. -/
 theorem img_tbl {K : Nat} {m : MachineData} (hpre : Pre K m) {l : Label} {n : Nat}
@@ -76,7 +76,7 @@ theorem stk_call {K fr o : Nat} {m d : MachineData} (hpre : Pre K m) (hsp : rspO
   exact ⟨by omega, fun i hi => hd _ (stack_in hpre (n := stack + fr + 8) (by rw [hW]; omega) (by rw [hW]; omega)
     (inR hi)), hn, hg, hdf.trans hpre.stk.df⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The hints' bytes, the memories agreeing on them. -/
 theorem mk_congr {d d' : DataMem} {p : BitVec 64} (h : ∀ q, MkBytes d p q → d'.get? q = d.get? q)
     (q : BitVec 64) : MkBytes d' p q ↔ MkBytes d p q := by

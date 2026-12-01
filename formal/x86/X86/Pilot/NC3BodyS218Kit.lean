@@ -88,7 +88,7 @@ theorem chunk_word [Labels] {m : MachineData} {j r z x q : Nat} (hz : z < 8) (hx
     show (40 * r + 8 * x + z) / 40 = r by omega, show (40 * r + 8 * x + z) % 8 = z by omega,
     show (40 * r + 8 * x + z) % 40 / 8 = x by omega]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The bits apart from the stack**. -/
 theorem bits_apart {c : Cf} {m : MachineData} (hpre : Pre m) {i j : Nat} {d0 : DataMem} {sp bp : BitVec 64}

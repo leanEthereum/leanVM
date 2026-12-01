@@ -48,7 +48,7 @@ theorem rp4_none {m : MachineData} {i : Nat} (h : rp3 m i = none) : rp4 m i = no
   simp only [rp4, h, Option.bind_none]
 
 section
-variable [XHost]
+variable [XHostV]
 
 omit [AllocModel] in
 /-- **A failed prefix fails the replay**, every check before it passed. -/
@@ -84,7 +84,7 @@ end
 /-! ## The state past the sizes -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **What the cuts past the sizes keep**. -/
 structure HB (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
@@ -112,9 +112,9 @@ structure HB (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Pr
 
 end
 
-variable [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A byte of a block fresh since the head** is outside the stack window. -/
 theorem fresh_win (hpre : Pre m) {st : MachineState} (hB : CB m i d0 st) {p q : BitVec 64} {n : Nat}
     (hf : ∀ j < n, d0.get? (p + BitVec.ofNat 64 j) = none) (hq : InRange p n q) :
@@ -129,7 +129,7 @@ theorem fresh_win (hpre : Pre m) {st : MachineState} (hB : CB m i d0 st) {p q : 
   rw [fresh_at hf hq] at this
   exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`HB` through a change** in the stack window away from frame 32 to 104, the same RBX, RBP, R12. -/
 theorem HB.keep (hpre : Pre m) {st st' : MachineState} (h : HB m i d0 st) (hB : CB m i d0 st)
     {Y : BitVec 64 → Prop} (hf : SameOutside st.data.dmem st'.data.dmem Y)
@@ -169,13 +169,13 @@ theorem HB.keep (hpre : Pre m) {st st' : MachineState} (h : HB m i d0 st) (hB : 
   · rw [h32, kf h.hb (8 * k) (by omega)]
     exact h.hw k hk
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem nsW_hb {q : BitVec 64} (h : NsW m q) : (R m).toNat ≤ q.toNat + 60000 ∧ q.toNat < (R m).toNat + 32 ∨
     (R m).toNat + 104 ≤ q.toNat ∧ q.toNat < (R m).toNat + 3392 := by
   unfold NsW at h
   omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem skW_hb {q : BitVec 64} (h : SkW m q) : (R m).toNat ≤ q.toNat + 60000 ∧ q.toNat < (R m).toNat + 32 ∨
     (R m).toNat + 104 ≤ q.toNat ∧ q.toNat < (R m).toNat + 3392 := by
   unfold SkW at h

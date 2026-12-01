@@ -18,7 +18,7 @@ open X86.Pilot.StackOpenDefs (at' vecE)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **A frame word** above the walk's bytes and outside the result slot, through the walk and the call. -/
 theorem sv_word {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)

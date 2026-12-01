@@ -17,7 +17,7 @@ open X86.Code.F.From_3aa22174
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Nothing stored yet: `stacked` is zero. -/
 theorem curF0 (m : MachineData) (i : Nat) : curF m 0 0 i = 0 := by
@@ -32,7 +32,7 @@ theorem curF0 (m : MachineData) (i : Nat) : curF m 0 0 i = 0 := by
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

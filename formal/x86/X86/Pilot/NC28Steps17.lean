@@ -16,7 +16,7 @@ open X86.Pilot.NC28Steps3 X86.Pilot.NC28Steps5 X86.Pilot.NC28Steps6 X86.Pilot.NC
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The output walk's writes: the frame's bytes `[1632, 1696)` and `out[b]`. -/
 def XS (m : MachineData) (b : Nat) (p : BitVec 64) : Prop :=

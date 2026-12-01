@@ -117,7 +117,7 @@ theorem Elems.pushOn {R : Nat → DataMem → BitVec 64 → Prop} {d d' : DataMe
     exact hn
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S : SState}
 
 /-- **The entry** with outer ranges `O`: the regions apart from them. -/
@@ -189,7 +189,7 @@ def aliasVarOk (B : Cut2H) : Bool := B.aliases.all fun q => q.2.2 == 0 && match 
   | .var j, some (j', _) => j == j'
   | _, _ => false
 
-omit [XHost] in
+omit [XHostV] in
 theorem aliases_var [Labels] (h : aliasVarOk B = true) (g : Nat → BitVec 64) (d : MachineData) (ret : BitVec 64) :
     ∀ q ∈ B.aliases, q.1.eval (B.env g d ret) = (B.env g d ret).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   intro q hq
@@ -212,7 +212,7 @@ theorem aliases_var [Labels] (h : aliasVarOk B = true) (g : Nat → BitVec 64) (
 
 variable [AllocModel] {c : Nat} {J : List (BitVec 64 × Nat)}
 
-omit [XHost] in
+omit [XHostV] in
 /-- The footprint over the allocator's outer ranges: the window and the frame, the registry, `J`, the heap. -/
 theorem foot_allocO {H : List (BitVec 64 × Nat)} {a : BitVec 64} (hw : AllocWin m0 fsz c)
     (h : Foot m0 fsz (allocO m0 fsz c ++ J) H a) :
@@ -237,7 +237,7 @@ theorem foot_allocO {H : List (BitVec 64 × Nat)} {a : BitVec 64} (hw : AllocWin
     · exact .inr (.inr (.inl ⟨o, ho, h⟩))
   · exact .inr (.inr (.inr h))
 
-omit [XHost] in
+omit [XHostV] in
 theorem foot_allocO0 {H : List (BitVec 64 × Nat)} {a : BitVec 64} (hw : AllocWin m0 fsz c)
     (h : Foot m0 fsz (allocO m0 fsz c) H a) :
     InRange (winBase m0 fsz c) (stack + c + fsz) a ∨ InRange base size a ∨ InOuter H a := by

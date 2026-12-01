@@ -229,14 +229,14 @@ theorem env2 [Labels] (hpre : Pre m) {d : MachineData} {i j j' : Nat}
 /-! ## The points -/
 
 /-- The outer head at element `i`: elements `0` to `i - 1` freed. -/
-structure Hd [XHost] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
+structure Hd [XHostV] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 13)
   pt : Pt N blkM m st.data (pre m i)
   lt : i < nM m
   r15 : reg st.data .r15 = BitVec.ofNat 64 i
 
 /-- The inner head at `RHint` `j` of element `i`. -/
-structure Id [XHost] (k : Nat) (m : MachineData) (i j : Nat) (st : MachineState) : Prop where
+structure Id [XHostV] (k : Nat) (m : MachineData) (i j : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 21)
   pt : Pt N blkM m st.data (pre m i ++ ins m.dmem (el m i) j)
   lt : i < nM m
@@ -247,7 +247,7 @@ structure Id [XHost] (k : Nat) (m : MachineData) (i j : Nat) (st : MachineState)
   r13 : reg st.data .r13 = BitVec.ofNat 64 (ln m i - j)
 
 /-- After `RHint` `j` of element `i`, at `q`. -/
-structure Bd [XHost] (k q : Nat) (m : MachineData) (i j : Nat) (st : MachineState) : Prop where
+structure Bd [XHostV] (k q : Nat) (m : MachineData) (i j : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + q)
   pt : Pt N blkM m st.data (pre m i ++ ins m.dmem (el m i) (j + 1))
   lt : i < nM m
@@ -258,7 +258,7 @@ structure Bd [XHost] (k q : Nat) (m : MachineData) (i j : Nat) (st : MachineStat
   r13 : reg st.data .r13 = BitVec.ofNat 64 (ln m i - j)
 
 /-- After element `i`'s inner loop. -/
-structure Td [XHost] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
+structure Td [XHostV] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 42)
   pt : Pt N blkM m st.data (pre m i ++ ins m.dmem (el m i) (ln m i))
   lt : i < nM m
@@ -266,20 +266,20 @@ structure Td [XHost] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) :
   r12 : reg st.data .r12 = BitVec.ofNat 64 (32 * i)
 
 /-- After element `i`'s outer buffer. -/
-structure Ud [XHost] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
+structure Ud [XHostV] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 48)
   pt : Pt N blkM m st.data (pre m (i + 1))
   lt : i < nM m
   r15 : reg st.data .r15 = BitVec.ofNat 64 i
 
 /-- The inner head's environment. -/
-noncomputable abbrev EI [XHost] (k : Nat) (m : MachineData) (i j : Nat) (d : MachineData) : Env :=
+noncomputable abbrev EI [XHostV] (k : Nat) (m : MachineData) (i j : Nat) (d : MachineData) : Env :=
   Env.ofMachine d [(F m, 72), (rh m i j, 40), (jtT, 128)] (fun _ => 0) (Host.addrOf (k + 41)).toBitVec
 
 /-! ## The steps -/
 
 /-- **The outer head**: the inner count, then the inner head or the end of the inner loop. -/
-theorem head [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} {st : MachineState} (h : Hd k m i st) :
+theorem head [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} {st : MachineState} (h : Hd k m i st) :
     Eventually (stepX) (fun st' => Td k m i st' ∨ Id k m i 0 st') st := by
   obtain ⟨hwf, hem, hes⟩ := env1 hpre h.pt h.lt (vars := fun _ => 0) (ret := 0)
   have he12 : eT.eval (Env.ofMachine st.data [(F m, 72), (el m i, 32)] (fun _ => 0) 0) = el m i :=
@@ -327,7 +327,7 @@ theorem rblk_nil {d : DataMem} {h : BitVec 64} (hc : ∀ o, cls (tg d h) = some 
   · exact buf_zero (hc 8 h0)
 
 /-- **From `free`'s return to after the `RHint`.** -/
-theorem jstep [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i j : Nat} {st : MachineState}
+theorem jstep [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i j : Nat} {st : MachineState}
     (h : Bd k 41 m i j st) : Eventually (stepX) (Bd k 24 m i j) st := by
   have hwf := env0 hpre h.pt (vars := fun _ => 0) (ret := 0)
   have hm : Match (Env.ofMachine st.data [(F m, 72)] (fun _ => 0) 0) uS st.data :=
@@ -339,7 +339,7 @@ theorem jstep [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i j : Nat} 
     (hm'.regs .r12 _ k12).trans h.r12, h.jl, (hm'.regs .rbp _ rbp0).trans h.rbp, (hm'.regs .r13 _ k13).trans h.r13⟩
 
 /-- **The inner head**: the dispatch on the tag, then nothing or `free` on the `RHint`'s buffer. -/
-theorem istep [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem istep [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) {i j : Nat} {st : MachineState} (h : Id k m i j st) :
     Eventually (stepX) (Bd k 24 m i j) st := by
   obtain ⟨hwf, him, his, hjm, hjs⟩ := env2 hpre h.pt h.lt (Nat.le_of_lt h.jl) h.jl (vars := fun _ => 0)
@@ -421,7 +421,7 @@ theorem istep [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label
     exact hpt'
 
 /-- **After an `RHint`**: the next inner head, or the end of the inner loop. -/
-theorem bstep [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i j : Nat} {st : MachineState}
+theorem bstep [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i j : Nat} {st : MachineState}
     (h : Bd k 24 m i j st) : Eventually (stepX) (fun st' => Id k m i (j + 1) st' ∨ Td k m i st') st := by
   have hwf := env0 hpre h.pt (vars := fun _ => 0) (ret := 0)
   have hm : Match (Env.ofMachine st.data [(F m, 72)] (fun _ => 0) 0) uS st.data :=

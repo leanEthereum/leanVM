@@ -40,7 +40,7 @@ theorem sumsOf_len {ss : List (List (BitVec 128))} {i : Nat} (h : ∀ j < i, (ss
         List.length_replicate, hs]
       omega
 
-variable [XHost] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
 
 /-- **At the call of `spec_extend_with`**: its arguments, the stack, 631's memory. -/
 structure At647C (F : Fns) (m : MachineData) (i : Nat) (ms : MachineData) : Prop where
@@ -68,10 +68,10 @@ theorem geoW (hpre : Pre K Kc F m) (hkc : 328 ≤ Kc) (h : At647C F m i ms) :
     unfold SpecExtendWith.WS; rw [toNat_below (by rw [e]; omega), e]
   exact ⟨hW, by rw [hW]; omega, by omega, by omega⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem self (h : At647C F m i ms) : SpecExtendWith.selfOf ms = fa m 280 := h.rdi
 
-omit [XHost] in
+omit [XHostV] in
 theorem nOf (h : At647C F m i ms) : SpecExtendWith.nOf ms = lenAt ms.dmem (fa m 336) := by
   unfold SpecExtendWith.nOf SpecExtendWith.nB
   rw [h.rsi, BitVec.toNat_ofNat]

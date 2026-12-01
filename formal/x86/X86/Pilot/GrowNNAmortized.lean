@@ -31,7 +31,7 @@ structure PreNN (m : MachineData) : Prop where
 def PostNN (m m' : MachineData) : Prop := Post m m' ∧ reg m' .rax = BitVec.allOnes 64
 
 /-- **After `finish_grow`**, which returned `Ok`: the walk back, then the postcondition. -/
-theorem fromBNN [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
+theorem fromBNN [XHostV] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
     (hB : run c jt [] 32 SB = run rc rj [] 32 SB) {m d1 : MachineData} {st2 : MachineState} (hpre : Pre m)
     (hreq : lenOf m + addOf m < 2 ^ 64) (hfitm : newCap m * elemOf m ≤ 2 ^ 63 - alignOf m) (hA : AtCall m d1)
     (hQ : FinishGrow.PostNN d1 st2.data)
@@ -123,7 +123,7 @@ theorem fromBNN [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} 
 
 /-- **The contract from allocators that succeed**: placed anywhere, a code whose walks are the reference copy's,
 calling `finish_grow` at `l`, grows the vector. -/
-theorem specNN [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {l : Label} (hp : Placed c k)
+theorem specNN [XHostV] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {l : Label} (hp : Placed c k)
     (hA : run c jt [31] 0 SA = run rc rj [31] 0 SA) (hC : run c jt [] 31 SC = some [⟨[], wC.S0, .call l 32⟩])
     (hB : run c jt [] 32 SB = run rc rj [] 32 SB) (hfg : Spec (Labels.label l) FinishGrow.Pre FinishGrow.PostNN) :
     Spec (Host.addrOf k) PreNN PostNN := by

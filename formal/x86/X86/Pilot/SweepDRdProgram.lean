@@ -30,7 +30,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `round`'s callees in the program. -/
-theorem drdCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem drdCalls [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hMultilinearFold : ∀ (_ : Alloc.Libc), Spec (Host.addrOf X86.Code.F.Multilinear_fold_85cb3a14.offset) MlFold.Pre MlFold.Post) : DRd.Calls where
   ab := Spec.at_entry (X86.Code.F.Absorb_b294ecf2.placed h) X86.Code.F.Absorb_b294ecf2.entry_at (fsAbsorb h)
   kf := Spec.at_entry (X86.Code.F.Keccak256_keccak_f_eceb2b89.placed h) X86.Code.F.Keccak256_keccak_f_eceb2b89.entry_at

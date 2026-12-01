@@ -15,15 +15,15 @@ open X86.Pilot.NC3Kit X86.Pilot.NC3Entry X86.Pilot.NC3Item X86.Pilot.NC3Zero X86
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem shiftCnt {k : Nat} (hk : k < 64) : shiftCount .W64 (BitVec.ofNat 64 k) = k := by
   simp only [shiftCount, low, BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits, shiftMask]
   rw [show (63 : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
   omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- `out[i]`'s address as the binary computes it. -/
 theorem slot_val (b : BitVec 64) (i : Nat) :
     BinOp.apply .add .W64 b (BinOp.apply .shl .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 i)

@@ -64,7 +64,7 @@ theorem tabAt_keep {d0 d d' : DataMem} {p a : BitVec 64} {t : Tab} {rows : Nat} 
     exact h0.trans hst
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The frame's words lie in the stack. -/
 theorem fa_stack {K Kc D : Nat} {m : MachineData} (hpre : Pre K Kc D m) {o : Nat} (ho : o + 8 ≤ 800) {i : Nat}
@@ -93,7 +93,7 @@ theorem ws_blk {K Kc D : Nat} {m : MachineData} (hpre : Pre K Kc D m) {d d' : Da
   simp only [Stack] at hA
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The table air `t` gives, without a state. -/
 theorem tab_new (m : MachineData) {t : Nat} (ht : t < nA m) :
     (Tab.new ((airsOf m).getD t tab0.air)).air = airAt m.dmem (airA m t) := by

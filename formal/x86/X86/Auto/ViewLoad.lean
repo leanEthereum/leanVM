@@ -24,7 +24,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {c : Cut2H}
+variable [XHostV] [AllocModel] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {c : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {own ro B : List Rng}
 
 omit [AllocModel] in

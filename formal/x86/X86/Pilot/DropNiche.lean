@@ -200,7 +200,7 @@ theorem eq_iff [Labels] {sh : DropFields.Shape} {m d : MachineData} (hpre : Drop
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- **The entry's walk**, for either shape: the first boundary. -/
-theorem entry_go [XHost] {sh : DropFields.Shape} {c : List Directive} {jt : List (Nat × Nat)} {k : Nat}
+theorem entry_go [XHostV] {sh : DropFields.Shape} {c : List Directive} {jt : List (Nat × Nat)} {k : Nat}
     {bs : List Bnd} (hp : Placed c k) {m : MachineData} (hpre : DropFields.Pre sh m)
     (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8) {lf0 : Leaf}
     (hrun0 : run c jt (bs.map (·.1)) 0 (eS sh) = some [lf0]) (he0 : entryOk sh bs lf0 = true)
@@ -232,7 +232,7 @@ section
 variable [AllocModel] {sh : Shape}
 
 /-- **`None`**: the first boundary's walk returns, nothing freed. -/
-theorem none_run [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs : List Bnd} (hp : Placed c k)
+theorem none_run [XHostV] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs : List Bnd} (hp : Placed c k)
     (hnv : sh.nv ≠ 0) (hv0 : 0 < sh.base.vecs.length)
     (hvo : ∀ p ∈ sh.base.vecs, p.1 + 8 ≤ sh.base.sz ∧ p.2 + 8 ≤ sh.base.sz)
     (hsv : ∀ p ∈ sh.base.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.base.P + 8) (hlen : 0 < bs.length)
@@ -262,7 +262,7 @@ theorem none_run [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat}
         exact absurd (hn.symm.trans hz) hnv
 
 /-- **Not `None`**: `DropFields`' run, the niche's exit refuted. -/
-theorem some_run [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) {c : List Directive}
+theorem some_run [XHostV] (hfree : Spec (Labels.label "free") FreePre FreePost) {c : List Directive}
     {jt : List (Nat × Nat)} {k : Nat} {bs : List Bnd} (hp : Placed c k)
     (hvo : ∀ p ∈ sh.base.vecs, p.1 + 8 ≤ sh.base.sz ∧ p.2 + 8 ≤ sh.base.sz)
     (hsv : ∀ p ∈ sh.base.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.base.P + 8) (hv0 : 0 < sh.base.vecs.length)
@@ -327,7 +327,7 @@ theorem some_run [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) {
 
 /-- **The contract**: placed anywhere, a code whose walks pass the check frees nothing for `None`, else each owned
 buffer. -/
-theorem spec [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs : List Bnd} (hp : Placed c k)
+theorem spec [XHostV] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs : List Bnd} (hp : Placed c k)
     (hok : allOk sh c jt bs = true) (hfree : Spec (Labels.label "free") FreePre FreePost) :
     Spec (Host.addrOf k) (Pre sh) (Post sh) := by
   intro m hpm

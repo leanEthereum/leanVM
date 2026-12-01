@@ -24,7 +24,7 @@ theorem eqT_zero (r : Nat → El) (j : Nat) : eqT r 0 j = if j = 0 then (BitVec.
 theorem len_pos (m : MachineData) : 1 ≤ lenOf m := Nat.one_le_two_pow
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **A word kept**: a range of the entry's memory apart from the output, the registry and the stack keeps its words
 through a frame `Xc` past `calloc`. -/
@@ -142,7 +142,7 @@ theorem afterB {k : Nat} {m : MachineData} (hpre : Pre m) {q : BitVec 64} {st : 
       show Apart q 8 (R 48 m) 56
       exact aRq.mono (by omega) (Nat.le_refl _)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The pushed registers' words, as the frame keeps them. -/
 theorem popsW {m d : MachineData} (hcf : CallFrame m (R 48 m) (ws m) d) :
     ∀ p ∈ pops, p.2 + 8 ≤ 56 ∧ word d.dmem (R 48 m + BitVec.ofNat 64 p.2) = m.regs.get64 p.1 := by
@@ -150,7 +150,7 @@ theorem popsW {m d : MachineData} (hcf : CallFrame m (R 48 m) (ws m) d) :
   simp only [pops, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl <;> exact ⟨by decide, hcf.word_at (by simp [ws])⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The callee-saved registers not pushed. -/
 theorem keep_cs {m d : MachineData} (h : ∀ r ∈ [Reg64.rbp, .r13], reg d r = reg m r) :
     ∀ q, calleeSaved q = true → q ∉ pops.map Prod.fst → d.regs.get64 q = m.regs.get64 q := by

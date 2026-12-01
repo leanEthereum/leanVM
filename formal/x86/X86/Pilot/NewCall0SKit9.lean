@@ -58,13 +58,13 @@ theorem hsNode_succ (d : DataMem) (T : BitVec 64) (c n : Nat) (hs : List Strm) :
   simp only [hsNode, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem fit_hsSec (d : DataMem) (T : BitVec 64) {n c : Nat} (h : n + c + 2 < 2 ^ 32) : Fit n (hsSec d T c) :=
   fit_fold (fun _ => nm "sp_fors_secrets") (fun c => [word128 d (secA T c)]) c
     (fit_push (fit_push (fit_nil (n := n + c + 1 + 1) (by omega)) _ _) _ _)
 
-omit [XHost] in
+omit [XHostV] in
 theorem fit_hsNode (d : DataMem) (T : BitVec 64) (c : Nat) {n k : Nat} {hs : List Strm} (h : Fit (n + k) hs) :
     Fit n (hsNode d T c k hs) :=
   fit_fold (fun _ => nm "sp_fors_nodes")
@@ -116,7 +116,7 @@ theorem fr2 [Labels] {d d' : MachineData} {b : BitVec 64} {n : Nat} {vars : Nat 
 
 /-! ## The stream names -/
 
-theorem nameS [XHost] (j : Nat) (s : String) (hj : (j, s) ∈ [(3, "siblings"), (4, "sp_fors_nodes"),
+theorem nameS [XHostV] (j : Nat) (s : String) (hj : (j, s) ∈ [(3, "siblings"), (4, "sp_fors_nodes"),
     (19, "chain_starts"), (21, "sp_rand"), (22, "sp_unused"), (23, "sp_counter"), (24, "digits"),
     (25, "sp_fors_secrets")]) (h : X86.Code.ImageLoaded m) :
     BytesAt m.dmem (Labels.label (anonS j)).toBitVec (nm s) := by
@@ -133,7 +133,7 @@ theorem sizeS23 : ((X86.Code.image.find (anonS 23)).map fun p => usizes p.1) = s
 theorem sizeS24 : ((X86.Code.image.find (anonS 24)).map fun p => usizes p.1) = some 6 := by decide +kernel
 theorem sizeS25 : ((X86.Code.image.find (anonS 25)).map fun p => usizes p.1) = some 15 := by decide +kernel
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`SH` through writes in the stack** (`StkY`) **or in a fresh block** apart from the hints' blocks: the block
 still fresh and apart, the hints' blocks the same. -/
@@ -188,7 +188,7 @@ theorem sh_blk (hpre : Pre m) {st st' : MachineState} {hs : List Strm} (h : SH m
     · exact hq.2.2.2
     · exact fresh_sbO hpre h.sb fb.pos fb.nw fb.fresh hq
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A two-element vector** at `v` over a fresh block of 32 bytes. -/
 theorem vat2 {d : DataMem} {v p : BitVec 64} (hb : Fresh0 d0 d p 32) (hv : Mapped d0 v 24)
     (hc : word d v = BitVec.ofNat 64 2) (hp : word d (v + BitVec.ofNat 64 8) = p)
@@ -206,7 +206,7 @@ theorem vat2 {d : DataMem} {v p : BitVec 64} (hb : Fresh0 d0 d p 32) (hv : Mappe
   · rw [hptr, hcap]
     exact fb
 
-omit [XHost] in
+omit [XHostV] in
 /-- `FKs` as a frame: the return address, the hints' header, outside the frame from 8. -/
 theorem fks_wz (hpre : Pre m) {d d' : DataMem} (h : FKs m d d') :
     SameOutside d d' (WZ m [(0, 8, 16), (0, 112, 136)]) := fun q hq => by

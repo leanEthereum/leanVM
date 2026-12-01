@@ -20,7 +20,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 def stL : Label := X86.Code.F.Stream_8ace1ff9.sym
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The contract of `Hints::push`**: placed anywhere, given `Hints::stream`'s and `grow_one`'s (24-byte elements)
 contracts; the bytes it changes are `PFr`'s. -/

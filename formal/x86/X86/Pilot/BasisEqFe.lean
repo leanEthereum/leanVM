@@ -37,7 +37,7 @@ theorem lenR_le {m : MachineData} (hse : eOf m - sOf m ≤ 58) : lenR m ≤ 2 ^ 
   Nat.pow_le_pow_right (by decide) hse
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Back from `from_elem`: the zeroed buffer `p` of capacity `c`, its `Vec` at 40 in the frame. -/
 structure A42 (k : Nat) (m : MachineData) (q p : BitVec 64) (c : Nat) (st : MachineState) : Prop where

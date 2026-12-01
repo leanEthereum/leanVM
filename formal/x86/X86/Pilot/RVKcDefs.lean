@@ -53,7 +53,7 @@ variable [AllocModel]
 def B (m : MachineData) : BitVec 64 := R 80 m
 def W (m : MachineData) : BitVec 64 := MallocKit.W 1208 m
 
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the stack below the return address (`Stk 1208`), aligned as at a call; the depth nonzero (the
 Rust divides by it); no challenge held, at most four scalars pending; the transcript's 360 bytes, the proof record
@@ -119,7 +119,7 @@ def XC (m : MachineData) (q : BitVec 64) : Prop :=
   InRange (selfOf m) 328 q ∨ InRange (selfOf m + BitVec.ofNat 64 336) 8 q ∨ InRange (W m) (stack + 1160) q ∨
     InRange base size q
 
-omit [XHost] in
+omit [XHostV] in
 theorem xc_fr {m : MachineData} {q : BitVec 64} (h : XC m q) : Fr m q := by
   rcases h with h | h | h | h
   · exact .inl h
@@ -127,18 +127,18 @@ theorem xc_fr {m : MachineData} {q : BitVec 64} (h : XC m q) : Fr m q := by
   · exact .inr (.inr (.inl (by unfold InRange at *; omega)))
   · exact .inr (.inr (.inr h))
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem B_ret (m : MachineData) : B m + BitVec.ofNat 64 80 = rspOf m := r_add 80 m
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem B_ret8 (m : MachineData) : B m + BitVec.ofNat 64 88 = rspOf m + 8#64 := by
   rw [show BitVec.ofNat 64 88 = BitVec.ofNat 64 80 + BitVec.ofNat 64 8 from rfl, ← BitVec.add_assoc, B_ret]
 
-omit [XHost] in
+omit [XHostV] in
 theorem wNw {m : MachineData} (h : Stk 1208 m) : NoWrap (W m) (stack + 1216) := h.wNw
-omit [XHost] in
+omit [XHostV] in
 theorem wMap {m : MachineData} (h : Stk 1208 m) : Mapped m.dmem (W m) (stack + 1216) := h.wMap
-omit [XHost] in
+omit [XHostV] in
 theorem wG {m : MachineData} (h : Stk 1208 m) : Apart (W m) (stack + 1216) base size := h.wG
 
 theorem geo {m : MachineData} (hpre : Pre m) : (B m).toNat = (rspOf m).toNat - 80 ∧
@@ -178,7 +178,7 @@ theorem RO.word {m : MachineData} (hpre : Pre m) {a : BitVec 64} {n : Nat} (h : 
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact h.get hpre hf (o + i) (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 theorem RO.mapped {m : MachineData} {a : BitVec 64} {n : Nat} (h : RO m a n) {d : DataMem} (hk : Kept m.dmem d) :
     Mapped d a n :=
   h.M.of_kept hk
@@ -255,7 +255,7 @@ theorem mem0 {m : MachineData} (hpre : Pre m) : Mem m (spongeOf m.dmem (selfOf m
   unfold offN
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The memory through a callee** writing in `XC`. -/
 theorem Mem.through {m : MachineData} {s : Sponge} {o : Nat} {d1 d2 : DataMem} (hM : Mem m s o d1)
     {X : BitVec 64 → Prop} (hf : SameOutside d1 d2 X) (hX : ∀ q, X q → XC m q) (hk : Kept d1 d2) {s' : Sponge}
@@ -275,7 +275,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
   [(32, reg m .rbx), (40, reg m .r12), (48, reg m .r13), (56, reg m .r14), (64, reg m .r15), (72, reg m .rbp),
     (80, word m.dmem (rspOf m))]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ws_le {m : MachineData} {p : Nat × BitVec 64} (hp : p ∈ ws m) : 32 ≤ p.1 ∧ p.1 ≤ 80 := by
   simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp

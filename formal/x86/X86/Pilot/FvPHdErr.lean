@@ -25,9 +25,9 @@ open X86.Code.F.Leanvm_fv_prove (code jumps)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {k K Kn : Nat} {M : Ms} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 theorem free_foot {d : MachineData} (a : BitVec 64) : (frP a).C.foot (vm m d (frP a)) = [(a, szOf d.dmem a)] := by
   show [(reg (vm m d (frP a)) .rdi, szOf (vm m d (frP a)).dmem (reg (vm m d (frP a)) .rdi))] = _
   rw [vm_rdi, vm_dmem]
@@ -47,7 +47,7 @@ theorem d4_blk {d : MachineData} (a n : BitVec 64) :
   rw [vm_rdi, vm_rsi, vm_dmem]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 /-- A pending `free` before another: their blocks miss each other's bytes; distinct. -/
 theorem free_free {d : MachineData} {a b : BitVec 64} (ha : PdOk K m d (frP a)) (hb : PdOk K m d (frP b))
     (h : PSep m d (frP a) (frP b)) : PSep m d (frP b) (frP a) := by

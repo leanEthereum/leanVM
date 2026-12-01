@@ -26,7 +26,7 @@ theorem LOf_le {m : MachineData} (h : Shp m) : LOf m ≤ 6 := by
 theorem lw_lt (l : Nat) : lw l < 2 ^ 64 := by
   cases l <;> simp [lw, WdcModel.foldAt]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The admitted configuration: an admitted shape, the query counts' slice as long as the levels. -/
 def OkCfg (m : MachineData) : Prop := Shp m ∧ qlOf m = LOf m

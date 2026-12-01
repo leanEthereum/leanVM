@@ -20,7 +20,7 @@ open X86.Pilot.NC3BodyKit X86.Pilot.NC3BodyIface
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The frame bytes a `memset` of `n` bytes from frame offset `o` writes (with its red zone): in `Z`, missing the
 item's index, `Bk`'s words and the sums. -/

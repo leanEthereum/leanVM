@@ -21,7 +21,7 @@ open X86.Pilot.RVKcLv
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from the first grind**, the registry carried. -/
 theorem s43Lv {k : Nat} (hp : Placed code k) (hss : Spec (Labels.label sksL) SkipSamples.Pre RVSkipS.Post2)

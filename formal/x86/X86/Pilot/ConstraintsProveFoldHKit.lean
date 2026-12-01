@@ -45,7 +45,7 @@ theorem len_even {a w L : Nat} {P Q : Prop} (ha : 1 ≤ a) (hw : 1 ≤ w)
     omega
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **Table `t` at 656, joined.** -/
 theorem tfacts {k : Nat} {tp : BitVec 64} {j : Nat} {s : RS} {r : V} {t : Nat} {st : MachineState}

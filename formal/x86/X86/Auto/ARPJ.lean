@@ -20,7 +20,7 @@ open X86.Pilot.RoundPoly (selfOf xsP nOf vOf eqOf t0 doneL fixOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- A byte of region 0's dirty bytes (the frame below the return slot) is in the window. -/
 theorem inLimWin (hv : PreV m) {J : List (BitVec 64 × Nat)} {A : Cut2H}

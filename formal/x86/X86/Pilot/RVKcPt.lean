@@ -85,7 +85,7 @@ structure PtB (m : MachineData) (st : MachineState) : Prop where
   fr : SameOutside m.dmem st.data.dmem (Fr m)
   ko : Kept m.dmem st.data.dmem
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A point with the state in memory.** -/
 structure At (k : Nat) (m : MachineData) (i : Nat) (x : TS) (K : TS → Res) (R : MachineData → Prop)
@@ -177,10 +177,10 @@ theorem err_test (E : Env) (x : BitVec 64) (hx : E.regs .rax = x) :
   rw [hx]
   rfl
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ok_word : CmpOp.apply .eq .W64 (18446744073709551615#64) 18446744073709551615#64 = true := by decide
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- An error word is not `-1`. -/
 theorem err_ne {r : Res} {e : BitVec 64} (h : r = .error e) (he : e ≠ 18446744073709551615#64) :
     CmpOp.apply .eq .W64 (resWord r) 18446744073709551615#64 = false := by

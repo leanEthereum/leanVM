@@ -20,11 +20,11 @@ open X86.Pilot.MlFold
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem c42_hregs : c42.hregs = [] := by decide +kernel
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem c47_hregs : c47.hregs = [] := by decide +kernel
 
 /-- The heap ranges `[table, block]` of a cut. -/
@@ -87,7 +87,7 @@ theorem afterMalloc (hp : Placed code k) (hpre : Pre m) {g : Nat → BitVec 64} 
           unfold wOf reg at hw hw1 this
           bv_omega))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem mul2_nat {m : MachineData} (hw : 32 * wOf m < 2 ^ 64) : (reg m .rcx * 2#64).toNat = 2 * wOf m := by
   rw [BitVec.toNat_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : 2 < 2 ^ 64), Nat.mul_comm]
   exact Nat.mod_eq_of_lt (by unfold wOf at hw; omega)
@@ -96,7 +96,7 @@ theorem mul2_nat {m : MachineData} (hw : 32 * wOf m < 2 ^ 64) : (reg m .rcx * 2#
 def I48 (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Bk m g d ∧ g 25 = BitVec.ofNat 64 (nOf m % (2 * wOf m))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem c48_hregs : c48.hregs = [] := by decide +kernel
 
 /-- The 64-bit `DIV`: RDX zero, the divisor `2 width`. -/

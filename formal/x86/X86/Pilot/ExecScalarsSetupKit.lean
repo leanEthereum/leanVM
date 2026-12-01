@@ -60,7 +60,7 @@ theorem nameOk {m : MachineData} {st : MachineState} (he : EP m) (hP : Pro m st)
   obtain ⟨hm, hnw, hA⟩ := he.wit.name i hi
   exact ⟨hm.of_kept hP.cf.kept, hnw, fun j hj => hP.same _ (out_fr he.stk (hA hn) hnw hj)⟩
 
-variable [XHost]
+variable [XHostV]
 
 omit [AllocModel] in
 theorem evalNot {E : Env} (b : SBool) : (SBool.not b).eval E = !b.eval E := by simp only [SBool.eval]

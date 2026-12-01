@@ -17,7 +17,7 @@ open X86.Pilot.WdcModel X86.Pilot.WdcEntryKit X86.Pilot.WdcGrow X86.Pilot.WdcLv
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The contract keeping the registry's invariant**: placed anywhere, `derive_config(log_n, log_inv_rate)` returns as
 the Rust does, every entry of the registry at a byte of the entry's data memory as it was, `RegInv` kept (`PostRg`),

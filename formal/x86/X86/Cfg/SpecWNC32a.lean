@@ -39,7 +39,7 @@ def wIW (j : Nat) : Bool :=
 theorem wIW_ok : ∀ j < 8, wIW j = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A chunk's head**: `stride`'s quotient and remainder, `len`, to element 0's turn. -/
 theorem headStepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)

@@ -26,7 +26,7 @@ open X86.Pilot.ExecScalarsCellCall (cellL)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem step603 {k : Nat} (hp : Placed code k) (hcl : Spec (Labels.label cellL) MemCell.Pre MemCell.Post)
     (hgp : Spec (Labels.label gpL) GPow.Pre GPow.Post) (hput : PutSpec)

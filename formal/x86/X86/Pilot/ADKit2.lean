@@ -40,7 +40,7 @@ theorem finalAt_congr {d d' : DataMem} {s a : BitVec 64} {len : Nat} (hl : len <
   rw [h0, hA, hT]
 
 section
-variable [XHost] [AllocModel] {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc : Nat} {m : MachineData}
 
 omit [AllocModel] in
 /-- **`hash_from_state(label, 31, iv)`'s lanes** at a machine reading the entry's label and state. -/

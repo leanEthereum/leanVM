@@ -63,7 +63,7 @@ def fW (lo hi : BitVec 64) (st wd C i : Nat) : Nat × W2 :=
   ((C + i) % 2 ^ 32, (gpT ((winM lo hi ((st + i * wd) % 2 ^ 32) wd).toNat % 2 ^ 32), 0#64))
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The model's run from base `K` on the entry's `Mem`. -/
 def runW (m : MachineData) (K : Nat) : Option MemW :=

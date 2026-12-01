@@ -86,7 +86,7 @@ def Post (m m' : MachineData) : Prop :=
 theorem zS_eval [Labels] (E : Env) (k : Nat) : (zS k).eval E = 0 := rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre

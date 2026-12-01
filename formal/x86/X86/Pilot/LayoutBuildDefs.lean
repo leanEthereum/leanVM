@@ -87,7 +87,7 @@ noncomputable def wl (m : MachineData) (c : Nat) : Nat :=
   | .virt _ => steps m
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `g_pow(i)`. -/
 def gp (m : MachineData) (i : Nat) : BitVec 64 := GPowersTask.gpowE m (i % 2 ^ 32)
@@ -163,7 +163,7 @@ def Buf (m m' : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
 def ow (m m' : MachineData) (o : Nat) : BitVec 64 := word m'.dmem (outOf m + BitVec.ofNat 64 o)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`q` and `virt` hold the columns**: each window in `q` its column's words, every other word of `q` zero, each
 output lane's run of `virt` its column's words. -/

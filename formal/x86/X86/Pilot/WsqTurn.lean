@@ -15,7 +15,7 @@ open X86.Pilot.SpongeModel (spongeOf spongeOf_congr)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The return**: the last chunk stored, `out` written, the frame popped. -/
 theorem retLeaf {k : Nat} {m : MachineData} (hpre : Pre m) {d : Nat} (hd : blOf m = 2 ^ d) (hd1 : 1 ≤ d)

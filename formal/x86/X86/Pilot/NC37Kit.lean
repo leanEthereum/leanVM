@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem geo {m : MachineData} (hpre : Pre m) :
     stack + 664 ≤ (rspOf m).toNat ∧ (Wn m).toNat = (rspOf m).toNat - (stack + 664) ∧

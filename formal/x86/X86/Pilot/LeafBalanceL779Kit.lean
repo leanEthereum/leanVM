@@ -147,7 +147,7 @@ theorem limFix_mem {lim : List (Nat × Nat × Nat)} (h : limFix lim = true) {p :
   exact ⟨this.1.1.2, this.1.2, this.2⟩
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
 
 end
 

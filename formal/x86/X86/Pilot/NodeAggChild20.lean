@@ -22,15 +22,15 @@ open X86.Pilot.NodeAggRaw X86.Pilot.NodeAggPlan
 /-- The frame words `VP` reads: 72, the statements' and the deferred claims' headers. -/
 def VPW (o : Nat) : Prop := (72 ≤ o ∧ o < 80) ∨ (192 ≤ o ∧ o < 216) ∨ (256 ≤ o ∧ o < 280)
 
-variable [XHost] [AllocModel] {F : Fns} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a nonempty vector's block. -/
 theorem inBlk {d : DataMem} {o : BitVec 64} {e t : Nat} (hv : VecAt d o e) (h0 : capAt d o ≠ 0)
     (ht : t < capAt d o * e) : InRange (ptrAt d o) (blkAt d o e) (ptrAt d o + BitVec.ofNat 64 t) := by
   unfold blkAt; rw [ite_eq_right h0]; exact inR (hv.own h0).2.2.2.1 ht
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block a change misses, the registry kept at its first byte. -/
 theorem blk_keepS {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X) {p : BitVec 64} {n : Nat}
     (b : Blk m d p n) (hn : n ≠ 0) (hx : ∀ q, InRange p n q → ¬X q)
@@ -42,7 +42,7 @@ theorem blk_keepS {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d 
   exact ⟨b.nz, (hlv _ hm (hx _ h0)).trans b.live, mapped_out hf b.map fun i hi => hx _ (inR b.nw hi), b.nw, b.ag,
     b.fr⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **The sums' block apart from the others** of `VSepX`'s list with one extra block. -/
 theorem sep280 {d : DataMem} {x : BitVec 64 × Nat} {k : Nat} (h : Sep ([x] ++ vsBlks m d k)) :
     SR x (blkR d (fa m 280) 16) ∧ SR (ptrAt d (fa m 192), 32 * nCh m) (blkR d (fa m 280) 16) ∧
@@ -57,7 +57,7 @@ theorem sep280 {d : DataMem} {x : BitVec 64 × Nat} {k : Nat} (h : Sep ([x] ++ v
   refine ⟨hx _ (by simp), hP _ (by simp), hC _ (by simp), fun j hj => sr_symm (hS _ ?_)⟩
   exact List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`VP` through a change missing its words and blocks**, the registry kept at data bytes outside the change. -/
 theorem vp_keepS {d d' : DataMem} {X : BitVec 64 → Prop} {i : Nat} (hV : VP F m d i) (hi : i ≤ nCh m)
     (hf : SameOutside d d' X) (hW : ∀ o, VPW o → ¬X (fa m o))

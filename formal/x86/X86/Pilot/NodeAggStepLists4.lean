@@ -82,9 +82,9 @@ theorem newSep {d : DataMem} {a : BitVec 64 × Nat} {l : List (BitVec 64 × Nat)
 
 end
 
-variable [XHost] [AllocModel] {F : Fns} {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc D : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem fa_add (m : MachineData) (a b : Nat) : fa m a + BitVec.ofNat 64 b = fa m (a + b) := by
   unfold fa; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 

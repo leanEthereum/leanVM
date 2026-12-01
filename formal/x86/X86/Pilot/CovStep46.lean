@@ -38,7 +38,7 @@ theorem blocks_val {n31 w : BitVec 64} {n kk : Nat} (h31 : n31.toNat + 1 = n) (h
   rw [show n - 1 + 2 * w.toNat = n31.toNat + w.toNat * 2 by omega, Nat.mul_comm 2]
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 end
 

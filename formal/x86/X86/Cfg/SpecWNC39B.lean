@@ -27,7 +27,7 @@ open X86.Pilot.NC39Model
 
 theorem w68_w : allWithin (run code jumps cuts 68 S68) [(0, 8, 328)] = true := by decide +kernel
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `block`**: the store of an empty block, else the first fold index's head. -/
 theorem a68OkW {k : Nat} (hp : Placed code k) : NC39Iface.A68OkW k := by
@@ -117,7 +117,7 @@ open X86.Pilot.NC39Model
 
 theorem w79_w : allWithin (run code jumps cuts 79 S79) [(0, 8, 328)] = true := by decide +kernel
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A fold index's end**: the store after the last fold index, else the next one's head. -/
 theorem e79OkW {k : Nat} (hp : Placed code k) : NC39Iface.E79OkW k := by
@@ -193,7 +193,7 @@ open X86.Pilot.NC39Model
 
 theorem w83_w : allWithin (run code jumps cuts 83 S83) [(0, 8, 328)] = true := by decide +kernel
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A fold index's head**: its end when it has no rows, else its first row's head. -/
 theorem i83OkW {k : Nat} (hp : Placed code k) : NC39Iface.I83OkW k := by
@@ -313,7 +313,7 @@ open X86.Pilot.NC39Model
 
 theorem w254_w : allWithin (run code jumps cuts 254 S254) [(1, 0, 24)] = true := by decide +kernel
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The store of `out[b]`**: the next block's head, or the return. -/
 theorem o254OkW {k : Nat} (hp : Placed code k) : NC39Iface.O254OkW k := by

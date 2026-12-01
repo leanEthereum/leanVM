@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from the public-input claim `j`'s push. -/
 structure At106 (k : Nat) (m0 : MachineData) (j : Nat) (st : MachineState) : Prop where

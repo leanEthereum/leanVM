@@ -19,9 +19,9 @@ open X86.Code.F.Add_cbd8d89a (code)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem shl5 {n : Nat} (h : n < 2 ^ 59) :
     BinOp.apply .shl .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 5) = BitVec.ofNat 64 (32 * n) := by
   simp only [BinOp.apply, low_W64, ext_W64, shiftCount]

@@ -72,7 +72,7 @@ theorem apart_in {a W b : BitVec 64} {n nW k : Nat} (h : Apart a n W nW) (h1 : W
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The index's or the coarse map's table apart from the window. -/
 theorem Pre.tblW {m : MachineData} (hpre : Pre m) {o : Nat} (ho : o = 24 ∨ o = 56)

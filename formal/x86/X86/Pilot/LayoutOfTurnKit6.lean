@@ -82,7 +82,7 @@ def fcW : List Nat := [24, 32, 40, 48, 64, 80, 88, 96, 136, 344, 352, 360]
 
 /-- **The flushes' state after the swap kept** by a change missing its frame words, its coordinates' bytes, the two
 buffers' and the row's, keeping the registry's entries at data bytes, with `TFix` and R13 after it. -/
-theorem FSC.keepG [XHost] {m : MachineData} {t : Nat} {d0 : DataMem} {hs hs' : List (BitVec 64)}
+theorem FSC.keepG [XHostV] {m : MachineData} {t : Nat} {d0 : DataMem} {hs hs' : List (BitVec 64)}
     {st st' : MachineState} (h : FSC m t d0 hs st) {X : BitVec 64 → Prop}
     (hf : SameOutside st.data.dmem st'.data.dmem X) (hYX : ∀ a, Yn m d0 st.data.dmem hs a → ¬X a)
     (hY : ∀ a, Yn m d0 st.data.dmem hs a → Yn m d0 st'.data.dmem hs' a)
@@ -142,7 +142,7 @@ theorem FSC.keepG [XHost] {m : MachineData} {t : Nat} {d0 : DataMem} {hs hs' : L
 
 /-- **The flushes' state after the swap kept** by a change whose bytes are the entry's data bytes, the registry or
 not data memory before it. -/
-theorem FSC.keepX [XHost] {m : MachineData} {t : Nat} {d0 : DataMem} {hs : List (BitVec 64)} {st st' : MachineState}
+theorem FSC.keepX [XHostV] {m : MachineData} {t : Nat} {d0 : DataMem} {hs : List (BitVec 64)} {st st' : MachineState}
     (h : FSC m t d0 hs st) {X : BitVec 64 → Prop} (hf : SameOutside st.data.dmem st'.data.dmem X)
     (hX : XOk m st.data.dmem X)
     (hh : ∀ v ∈ hs, capAt st'.data.dmem v = capAt st.data.dmem v ∧ ptrAt st'.data.dmem v = ptrAt st.data.dmem v)

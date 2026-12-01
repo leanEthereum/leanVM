@@ -50,7 +50,7 @@ theorem knownOnes : knownOk 3 onesBytes ((List.range 16).map fun j => ⟨3, 8 * 
     (if j % 2 = 0 then 1 else 0)⟩) =
     true := by decide +kernel
 
-variable [XHost]
+variable [XHostV]
 
 /-- A byte a walk in the prologue's environment writes: in the frame or the result. -/
 theorem wP_frame {m d : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} {lim : List (Nat × Nat × Nat)}
@@ -72,7 +72,7 @@ theorem wP_frame {m d : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64
     obtain ⟨rfl, -⟩ := hb
     exact .inr ⟨by omega, by omega⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem fb128 (m : MachineData) :
     BinOp.apply .sub .W64 (BinOp.apply .and .W64 (SA m) (BitVec.ofNat 64 18446744073709551584)) (BitVec.ofNat 64 896) =
       FB m + BitVec.ofNat 64 128 := by

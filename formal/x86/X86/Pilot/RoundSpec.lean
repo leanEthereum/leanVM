@@ -20,7 +20,7 @@ open X86.Pilot.AddScalar (keepM shl4)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The frame mapped at the store. -/
 theorem stBm {m : MachineData} (hpre : Pre m) {st : MachineState} (hS : St m st) : Mapped st.data.dmem (B m) 144 :=
@@ -72,7 +72,7 @@ theorem stPost {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hS : St
       · exact .inr (.inr (.inl h1))
       · exact .inr (.inr (.inr (.inr (.inr h1))))
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem b120 (m : MachineData) : B m + BitVec.ofNat 64 120 = rspOf m + 8#64 := B_hi m 8
 
 /-- **The store**: the challenge at the slot after `point`'s elements, the length incremented, the pops, the

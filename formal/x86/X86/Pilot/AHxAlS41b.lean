@@ -44,9 +44,9 @@ theorem sub1_64 {x : Nat} (hx : x < 2 ^ 64) (h1 : 1 ≤ x) :
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`grow`'s return**: `L53` at its memory. -/
 theorem l53_grow {m : MachineData} (hpre : Pre m) {e : DataMem} (hL : L41 m e) {d e3 : MachineData}
     (hd : CallAt m e d) (hdi : reg d .rdi = MOf m) (hsi : reg d .rsi = BitVec.ofNat 64 (nfA m - 1))

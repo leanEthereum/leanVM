@@ -17,7 +17,7 @@ open X86.Sym X86.Pilot.NC4Walks X86.Pilot.NC4Model X86.Pilot.NC4Steps1 X86.Pilot
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The tasks loop**: from task `j`'s head, every task's contribution XORed in, to the fold's end. -/
 theorem tasks {k : Nat} {c : Cf} {BP : MachineData → Prop} (hbody : BodyOk k c BP) {m : MachineData} (hpre : Pre m)

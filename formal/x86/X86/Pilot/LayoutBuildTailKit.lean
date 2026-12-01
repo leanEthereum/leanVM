@@ -44,7 +44,7 @@ theorem bufKeep {d d' : DataMem} {b : BitVec 64} {nb : Nat} (hnw : NoWrap b nb) 
     ∀ i, 8 * i + 8 ≤ nb → word d' (b + BitVec.ofNat 64 (8 * i)) = word d (b + BitVec.ofNat 64 (8 * i)) :=
   fun _ hi => hf.word fun _ hj hx => hX _ hx (inBuf hnw hi hj)
 
-variable [XHost]
+variable [XHostV]
 
 /-- The windows' and `virt`'s buffers, nonempty, owned. -/
 theorem tkBufs {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {G Q Wp P : BitVec 64}
@@ -159,7 +159,7 @@ theorem TK.allocBuf {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h :
     rw [bO.none hb'] at hm'
     exact absurd hm' (by decide)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The inputs' (or outputs') words through a step keeping the buffer's words. -/
 theorem inAt_keep {V : Vals} {m : MachineData} {d d' : DataMem} {I : BitVec 64} (hI : InAt V m d I)
     (hk : ∀ i, 8 * i + 8 ≤ 200 * nrows m →
@@ -169,7 +169,7 @@ theorem inAt_keep {V : Vals} {m : MachineData} {d d' : DataMem} {I : BitVec 64} 
     ← show 200 * x + 8 * l = 8 * (25 * x + l) by omega]
   exact hI x hx l hl
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- Two buffers of a `Disj` list, one in each part. -/
 theorem disj_app {A B : List (BitVec 64 × Nat)} (hd : Disj (A ++ B)) {x y : BitVec 64 × Nat} (hx : x ∈ A)
     (hy : y ∈ B) (h1 : x.2 ≠ 0) (h2 : y.2 ≠ 0) : Apart x.1 x.2 y.1 y.2 :=

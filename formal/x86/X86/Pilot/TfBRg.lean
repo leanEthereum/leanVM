@@ -22,7 +22,7 @@ open X86.Pilot.DispatchAlloc (RegKept)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`transform_block`'s contract restoring the registry.** -/
 theorem specRg {k : Nat} (hp : Placed code k) (htic : Spec (Labels.label ticL) TransformCache.Pre TransformCache.Post)

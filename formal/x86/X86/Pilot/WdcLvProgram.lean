@@ -18,7 +18,7 @@ namespace X86.Pilot
 
 /-- `verifier::whir::derive_config` at its address in the program: `Post`, and every entry of the registry at a byte
 of the entry's data memory as it was, libc's allocator succeeding. -/
-theorem whirDeriveConfigLv [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem whirDeriveConfigLv [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Whir_derive_config_72b21fcd.offset) WdcModel.Pre WdcLv.PostLv :=
   WdcLv.specLv (X86.Code.F.Whir_derive_config_72b21fcd.placed h) hlibc.mallocOk hlibc.free
     (Spec.at_entry (X86.Code.F.Grow_one_ae6c9d96.placed h) X86.Code.F.Grow_one_ae6c9d96.entry_at

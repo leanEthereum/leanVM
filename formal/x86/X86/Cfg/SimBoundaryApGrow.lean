@@ -16,7 +16,7 @@ open X86.Code.F.Layout_boundary_blocks_9b0efd2c (code jumps)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHostV] {k : Nat} {m : MachineData}
 
 /-- **`grow_amortized`**: the bytecode block, three coordinates, grows to sixteen. -/
 theorem cut3Ap (hp : Placed code k) (hpre : Pre m)

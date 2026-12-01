@@ -15,7 +15,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A walk to a call**, writing only the return address at the frame's base (region 0): the frame's words, a table
 of words from offset 8, `Mem`. -/

@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Auto.V X86.Code.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k SX : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k SX : Nat} {m : MachineData}
 
 omit [AllocModel] in
 /-- A trap leaf at an entry that walks to the call refutes by its conditions. -/
@@ -29,7 +29,7 @@ abbrev CW (SX : Nat) : Prop :=
   Spec (Labels.label X86.Code.F.Whir_commit_words_41efdcb8.sym)
     (fun m => X86.Pilot.WhirCommit.Pre SX m ∧ Amb (1128 + SX) m) (X86.Pilot.SOCS0.CWPost0 SX)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem winSplit {r : BitVec 64} {K : Nat} (hK : K ≤ r.toNat) (hc : r.toNat + 8 ≤ 2 ^ 64) {a : BitVec 64}
     (h : InRange (r - BitVec.ofNat 64 K) (K + 8) a) :
     InRange (r - BitVec.ofNat 64 K) K a ∨ InRange r 8 a := by

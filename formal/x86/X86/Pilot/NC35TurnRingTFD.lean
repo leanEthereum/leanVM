@@ -94,7 +94,7 @@ theorem col_keep {m : MachineData} (hpre : Pre m) {d d' : DataMem} {lim : List (
     omega_only [c, this]
   · rw [e] at c; omega_only [c]
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The fold's outer loop head** (542) at turn `i`: RAX the tables, RCX column byte `i`, RDX `16 i`; the words of
 the first `i` elements at frame 1696. -/

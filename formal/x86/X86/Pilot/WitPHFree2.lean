@@ -45,7 +45,7 @@ theorem vecAt_keepO24 [AllocModel] {d d' : DataMem} {v : BitVec 64} {e : Nat} (h
   exact vecAt_keepO h hw hp hlen hmap hlive
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The transcript**, back from `free` of a block apart from it. -/
 theorem hfTr {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)

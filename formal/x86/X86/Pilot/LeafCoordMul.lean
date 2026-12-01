@@ -18,7 +18,7 @@ open X86.Sym X86.Code.F.Leaf_coord_at_a248cf66 X86.Pilot.CoordModel X86.Pilot.Xm
 def vec4 (v : BitVec 64) : BitVec 512 :=
   ((BitVec.ofNat 64 0 ++ BitVec.ofNat 64 0) ++ (BitVec.ofNat 64 0 ++ v)).zeroExtend 512
 
-variable [XHost]
+variable [XHostV]
 
 structure AtM (k : Nat) (m : MachineData) (v : BitVec 64) (x : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 82)

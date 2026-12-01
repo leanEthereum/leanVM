@@ -144,12 +144,12 @@ theorem Views.congr {X : BitVec 64 → Prop} {σ σ' σ1 : CState} {d d' : DataM
 
 /-- **`endOracle`'s allocator outcomes are `Alloc.Libc`'s**: an outcome in which the caller returns, its `errno`
 writes included, is one of the host's contract at the label on views of the caller without its `errno`. -/
-theorem allocOracle_libc_end [XHost] (hlibc : Libc) {errno : BitVec 64 → BitVec 64 → Prop} {a : Int64} {i : Nat}
+theorem allocOracle_libc_end [XHostV] (hlibc : Libc) {errno : BitVec 64 → BitVec 64 → Prop} {a : Int64} {i : Nat}
     {σ σ' : CState} {t t' : Thread}
     (hc : (((allocOracleA AllocModel.stack binAllocExt).guard AllocGuard).errnoW errno).call a i σ σ')
     (ht : σ.threads i = some t) (ht' : σ'.threads i = some t') (hrun : t'.status = .run) {d d' : DataMem}
     (hv : Views (errno t.fs) σ σ' d d') :
-    ∃ c, XHost.ext a = some c ∧
+    ∃ c, XHost0.ext a = some c ∧
       (c.pre { t.cpu with dmem := d } → c.post { t.cpu with dmem := d } { t'.cpu with dmem := d' }) := by
   obtain ⟨σ1, hc1, hth, hl, hk, -⟩ := errnoW_split hc ht
   exact allocOracle_libc hlibc hc1 ht (by rw [hth]; exact ht') hrun (hv.congr hl hk)

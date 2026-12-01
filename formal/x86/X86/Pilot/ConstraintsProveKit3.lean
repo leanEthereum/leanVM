@@ -122,7 +122,7 @@ theorem TabAt.keep {d0 d d' : DataMem} {p a : BitVec 64} {t : Tab} {rows : Nat} 
     exact StateAt.keep n3 h8 (hs n1 n2)
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- A walk's writes in region 0, as intervals. -/
 def Xof (m : MachineData) (lim : List (Nat × Nat × Nat)) (q : BitVec 64) : Prop :=
@@ -196,7 +196,7 @@ theorem blk_keep (hpre : Pre K Kc D m) {d d' : DataMem} {bs : List (BitVec 64 ×
   simp only [Stack] at hA
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **A block apart from the written one is kept.** -/
 theorem keepB_apart {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X) {r0 r : BitVec 64 × Nat}
     (hX : ∀ q, X q → InRange r0.1 r0.2 q) (hn0 : NoWrap r0.1 r0.2) (hn : NoWrap r.1 r.2)
@@ -211,7 +211,7 @@ theorem keepB_apart {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside 
   rw [inRange_iff hn0] at hq0
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- A word of table `i`, kept with the tables' block. -/
 theorem tab_word {d d' : DataMem} {tp : BitVec 64} (hH : Heap K m d (blks m d tp))
     (hT : KeepB d d' (tp, 72 * nA m)) {i : Nat} (hi : i < nA m) {o : Nat} (ho : o + 8 ≤ 72) :
@@ -221,7 +221,7 @@ theorem tab_word {d d' : DataMem} {tp : BitVec 64} (hH : Heap K m d (blks m d tp
   rw [e]
   exact keepB_word (hH.map _ (by simp [blks])).2 hT (by simp only; omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The tables, with the tables' block and the states' blocks kept.** -/
 theorem TabsAt.keep {d d' : DataMem} {tp : BitVec 64} {ts : List Tab} {kj rows : Nat → Nat}
     (h : TabsAt m d tp ts kj rows) (hH : Heap K m d (blks m d tp)) (hT : KeepB d d' (tp, 72 * nA m))
@@ -239,7 +239,7 @@ theorem TabsAt.keep {d d' : DataMem} {tp : BitVec 64} {ts : List Tab} {kj rows :
 def FrameKept (m : MachineData) (d d' : DataMem) : Prop :=
   ∀ o, (∃ r ∈ protR, r.1 ≤ o ∧ o + 8 ≤ r.2) → word d' (fa m o) = word d (fa m o)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The owned blocks' list, with the protected frame words and the tables' block kept. -/
 theorem blks_keep {d d' : DataMem} {tp : BitVec 64} (hH : Heap K m d (blks m d tp)) (hT : KeepB d d' (tp, 72 * nA m))
     (hfw : FrameKept m d d') : blks m d' tp = blks m d tp := by
@@ -268,7 +268,7 @@ theorem blks_keep {d d' : DataMem} {tp : BitVec 64} (hH : Heap K m d (blks m d t
   unfold blks
   rw [hv 472 (by decide), hv 584 (by decide), hs]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A vector whose header words are kept and whose block is kept.** -/
 theorem vec_keep {d d' : DataMem} {bs : List (BitVec 64 × Nat)} (hH : Heap K m d bs) (hk : Kept d d')
     (hfw : FrameKept m d d') (hlv : ∀ q, live d' q = live d q) {o : Nat}
@@ -295,7 +295,7 @@ theorem vec_keep {d d' : DataMem} {bs : List (BitVec 64 × Nat)} (hH : Heap K m 
   have hbs : (blkR d (fa m o) 16).2 = capAt d (fa m o) * 16 := by simp only [blkR, blkAt, hc0, ↓reduceIte]
   exact keepB_word128 (hH.map _ hb).2 hkb (by rw [hbs]; omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **What the rounds keep**, from what a write keeps: the protected frame words, the tables', the states' and
 `chi`'s blocks, the registry, the owned blocks (`hp`); the `eq` table's vector given (`heq`). -/
 theorem inRounds_core {d d' : DataMem} {tp : BitVec 64} {ts : List Tab} {kj rows : Nat → Nat}

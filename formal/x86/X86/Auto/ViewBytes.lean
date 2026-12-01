@@ -103,7 +103,7 @@ theorem leBytesOf_congr {n : Nat} {v w : BitVec 64} (h : ∀ i < n, v.toNat / 25
   exact u8_congr (h i (List.mem_range.mp hi))
 
 section
-variable [XHost] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
   {d : MachineData}
 
@@ -203,7 +203,7 @@ theorem cmpB_eval [Labels] (env : Env) (r x : Sym) (ra rb : Nat) :
   simp [low, ext, BitVec.toNat_setWidth]
 
 section
-variable [XHost] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A byte loop's compare at a cut**: byte `x` of two regions (`n` bytes each, `x < n`) equal. -/

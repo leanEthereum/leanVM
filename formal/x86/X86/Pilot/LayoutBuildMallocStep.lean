@@ -21,20 +21,20 @@ theorem keepR' [Labels] {E : Env} {S : SState} {d : MachineData} (hm : Match E S
   hm.regs q _ (beq_iff_eq.mp (List.all_eq_true.mp h q hq))
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem fB {D : Nat} {m : MachineData} (hN : Nums D m) : B0 m + BitVec.ofNat 64 8 = F m :=
   (f_off hN 0 (by decide)).symm.trans (BitVec.add_zero _)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The frame's words lie in region 0, 8 bytes up at least. -/
 theorem wsx_off {m : MachineData} : ∀ p ∈ wsx m, 16 ≤ p.1 ∧ p.1 ≤ 744 := by
   intro p hp
   simp only [wsx, ws, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with (rfl | rfl | rfl | rfl | rfl | rfl | rfl) | (rfl | rfl) <;> simp
 
-omit [XHost] in
+omit [XHostV] in
 /-- A frame word's byte: data memory at the entry, off the registry and `malloc`'s window. -/
 theorem frameByte {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {o i : Nat}
     (ho : 16 ≤ o ∧ o ≤ 744) (hi : i < 8) :

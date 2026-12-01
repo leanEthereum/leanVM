@@ -59,7 +59,7 @@ def offOf (m : MachineData) : Nat := (m.regs.get64 .rcx).toNat % 2 ^ 16
 def pageOf (m : MachineData) : BitVec 64 := m.regs.get64 .rsi + BitVec.ofNat 64 (24 * segOf m)
 
 section
-variable [XHost]
+variable [XHostV]
 
 def lab : BitVec 64 := (Labels.label Ld).toBitVec
 

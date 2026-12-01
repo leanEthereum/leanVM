@@ -110,9 +110,9 @@ theorem zext16w (x : BitVec 64) :
   simp only [ext, low, BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits]
   omega
 
-variable [XHost]
+variable [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem off24 (o : Nat) (ho : o < 65536) :
     BinOp.apply .shl .W32 (BinOp.apply .add .W64 (BitVec.ofNat 64 o) (BinOp.apply .mul .W64 (BitVec.ofNat 64 o)
       (BitVec.ofNat 64 2))) (BitVec.ofNat 64 3) = BitVec.ofNat 64 (24 * o) := by
@@ -127,7 +127,7 @@ theorem off24 (o : Nat) (ho : o < 65536) :
     show (o + o * 2) * 2 ^ 3 % 2 ^ 32 = (o + o * 2) * 2 ^ 3 from Nat.mod_eq_of_lt (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The stack facts as numbers. -/
 theorem geoAt {m : MachineData} (hpre : Pre m) :
     (F m).toNat = (rspOf m).toNat - 32 ∧ (W 328 m).toNat = (rspOf m).toNat - (stack + 328) ∧

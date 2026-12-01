@@ -25,12 +25,12 @@ theorem nz_eval [Labels] {E : Env} {n : Nat} (hn : n < 2 ^ 64) (h : E.regs .rbx 
   rw [PushClaim.eq_c _ 0 (by decide), BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn] at hc
   exact hc
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The placement at `col`. -/
 def elB (m : MachineData) : BitVec 64 := plOf m + BitVec.ofNat 64 (16 * (colOf m).toNat)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **Directive 54 for an empty point**: the dangling pointer, nothing allocated. -/
 theorem z_of {m d d' : MachineData} (hpre : Pre m) (hA : A m d) (hd : d'.dmem = d.dmem) (hdf : d'.df = d.df)
     (hsp : rspOf d' = B m + BitVec.ofNat 64 8) (hbx : reg d' .rbx = reg m .r9) (h12 : reg d' .r12 = 8)
@@ -73,7 +73,7 @@ theorem toC {m d : MachineData} (hpre : Pre m) (hA : A m d) {R : List (BitVec 64
   subst hq
   exact absurd rfl hne
 
-omit [XHost] in
+omit [XHostV] in
 /-- A word of the placements is the entry's. -/
 theorem pl_word {m d : MachineData} (hpre : Pre m) (hA : A m d) {o : Nat} (ho : o + 8 ≤ 16 * plenOf m) :
     word d.dmem (plOf m + BitVec.ofNat 64 o) = word m.dmem (plOf m + BitVec.ofNat 64 o) := by

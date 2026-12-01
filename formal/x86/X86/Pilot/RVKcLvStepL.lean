@@ -22,7 +22,7 @@ open X86.Pilot.RVKcLv
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from the segments' scalar**, the registry carried. -/
 theorem s54Lv {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hsh : ShOk m) {x : TS}

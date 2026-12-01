@@ -20,7 +20,7 @@ open X86.Pilot.KeccakF (tbl)
 def hmL : Label := "_RNvNtCsdMKr2rK1sPb_9keccak2565lanes27hash_many_from_state_uninit"
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Back from chunk `i`'s `hash_many` at directive 57. -/
 structure AtB (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where

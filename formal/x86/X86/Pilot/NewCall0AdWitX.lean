@@ -65,7 +65,7 @@ theorem dgT_eq : dgT d1 T1 = dgT d2 T2 := by unfold dgT; rw [rootB_eq h, idxN_eq
 theorem lxIdx_eq : lxIdx d1 T1 = lxIdx d2 T2 := by unfold lxIdx; rw [idxN_eq h]
 
 section
-variable [XHost] (hc : cnt d1 = cnt d2)
+variable [XHostV] (hc : cnt d1 = cnt d2)
 include hc
 
 theorem lxWin_eq : lxWin d1 T1 = lxWin d2 T2 := by unfold lxWin; rw [idxN_eq h, hc]

@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.Get_or_insert_9a0e55ef X86.Alloc X86.AllocModel X86.Pilo
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **No block to free**: from 99 with the rehash's memory, the return. -/
 theorem end99 {k : Nat} (hp : Placed code k) (hsl : Spec (Labels.label slotL) WordMapSlot.Pre WordMapSlot.Post)

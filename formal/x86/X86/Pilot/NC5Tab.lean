@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_a0181791 X86.Pilot.NC5Walks X86.Pilot.Transpose
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Fold `c`'s words: in the folds' buffer, never written. -/
 theorem foldW {m : MachineData} (hpre : Pre m) {c : Nat} (hc : c < fN m) {d : DataMem} {j : Nat} (hj : j ≤ eOf m)

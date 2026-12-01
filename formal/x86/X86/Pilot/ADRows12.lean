@@ -24,9 +24,9 @@ def adr (m : MachineData) (d : DataMem) (P : BitVec 64) : ADFam.Addr :=
   ⟨fa m 256, fa m 80, fa m 184, ptrAt d (fa m 208), tbP m + BitVec.ofNat 64 (24576 * per m), P, 13 * per m⟩
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector's block and an extra block are apart. -/
 theorem hs_ex {d : DataMem} {hs : List (BitVec 64)} {ex : List (BitVec 64 × Nat)} (hH : Heap K m d hs ex)
     {v : BitVec 64} (hv : v ∈ hs) {x : BitVec 64 × Nat} (hx : x ∈ ex) :
@@ -34,7 +34,7 @@ theorem hs_ex {d : DataMem} {hs : List (BitVec 64)} {ex : List (BitVec 64 × Nat
   have h := (List.pairwise_append.mp hH.sep).1
   exact (List.pairwise_append.mp h).2.2 _ (List.mem_map_of_mem hv) x hx
 
-omit [XHost] in
+omit [XHostV] in
 /-- An extra block's bytes are `sums`' entry block's or not data memory at the entry. -/
 theorem ex_new {d : DataMem} {hs : List (BitVec 64)} {ex : List (BitVec 64 × Nat)} (hH : Heap K m d hs ex)
     {x : BitVec 64 × Nat} (hx : x ∈ ex) :

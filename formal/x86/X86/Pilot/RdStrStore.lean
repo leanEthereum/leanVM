@@ -59,7 +59,7 @@ theorem sl_ok {m : MachineData} (hpre : Pre m) {i : Nat} {d : DataMem} (hM : SM 
     rw [e] at hin
     exact blk_not hM (hpre.oM j' hj') hin
 
-variable [XHost]
+variable [XHostV]
 
 /-- The store's environment: the frame, `out`, the slot. -/
 abbrev ES (m d : MachineData) (i : Nat) : Env :=

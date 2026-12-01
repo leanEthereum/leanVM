@@ -21,7 +21,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Grind_from_9406dc17
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The frame's base. -/
 def W (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 560
@@ -38,13 +38,13 @@ def Post (m m' : MachineData) : Prop :=
 
 variable {k : Nat}
 
-omit [XHost] in
+omit [XHostV] in
 theorem ult32 (x : BitVec 64) (h : x.toNat % 2 ^ 32 = 0) : CmpOp.apply .ult .W32 x 64#64 = true := by
   simp only [CmpOp.apply, low, Width.bits, BitVec.ult, BitVec.toNat_setWidth, decide_eq_true_eq]
   simp only [BitVec.toNat_ofNat]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem eq32 (x : BitVec 64) (h : x.toNat % 2 ^ 32 = 0) :
     CmpOp.apply .eq .W32 (BinOp.apply .and .W32 x x) 0#64 = true := by
   simp only [CmpOp.apply, BinOp.apply, low, ext, Width.bits, BitVec.and_self, beq_iff_eq]

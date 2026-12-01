@@ -23,7 +23,7 @@ theorem hdH_fa {m : MachineData} {v : BitVec 64} (hv : v ∈ hdH m) : ∃ o, v =
   · exact ⟨80, rfl, by decide, by decide⟩
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **`round`'s precondition at a high round's call.** -/
 theorem rd_pre (hpre : Pre K Kc m) (hKc : 784 ≤ Kc) {d : MachineData} (hE : Env0 K m d)

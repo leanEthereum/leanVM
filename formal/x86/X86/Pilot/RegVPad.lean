@@ -16,7 +16,7 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl lanesAt)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem kExitV {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (ht : tOf m = 5) {p : BitVec 64}
     {c : Nat} {st : MachineState} (hK : K32 k m p c st) (hS : LvP m p st.data.dmem) :

@@ -26,7 +26,7 @@ theorem h1_le (m : MachineData) (i : Nat) : h1 m i ≤ hiL m := by
   · rename_i hn
     exact Nat.le_of_not_lt fun hl => hn (BitVec.lt_def.mpr hl)
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The reduction and `field::mul`**: from the reduction's head to `field::mul`'s return. -/
 theorem cstep {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) FieldMul.Pre FieldMul.Post)

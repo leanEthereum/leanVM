@@ -27,7 +27,7 @@ open X86.Pilot.WitPHead (NPs vb nps_fresh nps_sm)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Back from `sample_vec`.** -/
 structure SvOut (K : Nat) (m : MachineData) (o n : Nat) (st st1 st2 : MachineState) : Prop where
@@ -53,7 +53,7 @@ structure SvOut (K : Nat) (m : MachineData) (o n : Nat) (st st1 st2 : MachineSta
     (vb st2.data.dmem (G m + BitVec.ofNat 64 o)).2
   tg : n ≠ 0 → word st2.data.dmem (psP m) = 0
 
-omit [XHost] in
+omit [XHostV] in
 /-- The registry's entries at data bytes through `sample_vec`. -/
 theorem sv_lv {st1 st2 : MachineState} (hq : SampleVec.Post st1.data st2.data) :
     ∀ q, (st1.data.dmem.get? q).isSome → live st2.data.dmem q = live st1.data.dmem q := by

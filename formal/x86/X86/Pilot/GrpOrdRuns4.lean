@@ -31,7 +31,7 @@ theorem runs_getD (f : Nat → El) {i i' r : Nat} (h : i ≤ i') (hr : r < (runs
   simp [List.getD_eq_getElem?_getD, List.getElem?_append_left hr]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The element's environment: the frame, `runs`' element at the length. -/
 abbrev E156 (k : Nat) (m : MachineData) (rb : BitVec 64) (c : Nat) (d : MachineData) : Env :=

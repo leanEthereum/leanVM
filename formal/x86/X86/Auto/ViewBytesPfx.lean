@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Auto.V X86.Pilot
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m d : MachineData} {g : Nat → BitVec 64} {st : MachineState}
+variable [XHostV] [AllocModel] {k : Nat} {m d : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **The payload at the call**: the two children, in the order bit `z` of `e` gives. -/
 theorem payloadV (hS : At2H k m 168 [(Wb m, 1288)] cS (InvS m) g st)

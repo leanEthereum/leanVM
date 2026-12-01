@@ -165,7 +165,7 @@ structure Stg (m : MachineData) (d : DataMem) (c p : BitVec 64) : Prop where
 /-! ## The cuts -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The task head** (directive 39) of task `t`: R12 `t`, R13 `&width`, RSP `G + 8`; the frame's words; the bytes
 written (`XT` at `t`); the tasks before `t` done. -/

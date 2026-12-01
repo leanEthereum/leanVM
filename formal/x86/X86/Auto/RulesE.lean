@@ -41,7 +41,7 @@ def wrOk (fsz : Nat) (R : List (Nat × Nat)) (S : SState) : Bool :=
   (limOf S).all fun q => (q.1 == 0 && decide (q.2.2 ≤ fsz)) || R.any fun p => q.1 == p.1 && decide (q.2.2 ≤ p.2)
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
 
 /-- **Two elements carved** at a cut from heap range `h`, of sizes `n1` and `n2`, apart from each other. -/
@@ -119,7 +119,7 @@ theorem leafToH2 (hA : At2H k m0 fsz O A P g st) {σ0 : List (Nat × Sym)} {cs :
     subst e1 e2
     exact (hap _ _ _ _ hb2 hb1).symm
 
-omit [XHost] in
+omit [XHostV] in
 /-- `leafToH2`'s first obligation from the target's two element regions (decided by `rfl`) inside one heap range. -/
 theorem hregs_two {g' : Nat → BitVec 64} {H : List (BitVec 64 × Nat)} {r1 r2 h j1 j2 n1 n2 : Nat}
     (hh : B.hregs = [(r1, h), (r2, h)]) (h1 : B.rs[r1]? = some (j1, n1)) (h2 : B.rs[r2]? = some (j2, n2))
@@ -138,7 +138,7 @@ theorem hregs_two {g' : Nat → BitVec 64} {H : List (BitVec 64 × Nat)} {r1 r2 
     obtain ⟨rfl, rfl⟩ := hb
     exact ⟨x, hx, w2⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- `leafToH2`'s second obligation from the two element regions' base ghosts (decided by `rfl`). -/
 theorem ap_two {g' : Nat → BitVec 64} {j1 j2 n1 n2 : Nat} (h1 : B.rs[B.rs.length - 2]? = some (j1, n1))
     (h2 : B.rs[B.rs.length - 1]? = some (j2, n2)) (hap : Apart (g' j1) n1 (g' j2) n2) :

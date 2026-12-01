@@ -50,9 +50,9 @@ theorem keep_of [Labels] {E : Env} {S : SState} {d : MachineData} {qs : List Reg
   hm.regs q _ (beq_iff_eq.mp (List.all_eq_true.mp h q hq))
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem len24 {m : MachineData} (hpre : Pre m) : 24 * lenM m < 2 ^ 63 := by
   have h1 := hpre.vec.le
   have h2 := hpre.vec.capOk

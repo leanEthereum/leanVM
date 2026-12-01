@@ -22,7 +22,7 @@ open X86.Pilot.StackOpenHead (MkBytes)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- What a transcript move may write: below the saves, the registry, bytes not data memory at `d`, the prover state's
 280 bytes, the stream's block. -/
@@ -60,11 +60,11 @@ theorem stk_facts (hpre : Pre K Kc D m) {q : BitVec 64} (hq : (W K m).toNat ≤ 
   · rw [inRange_iff (by omega)] at hr; omega
   · rw [inRange_iff (by omega)] at hr; omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem oldFree_not {q : BitVec 64} (h1 : (m.dmem.get? q).isSome) (h2 : ¬PsBlocks m q) : ¬OldFree m q := fun h =>
   h.elim (fun h => by rw [h] at h1; exact absurd h1 (by simp)) h2
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte not data memory at a cut was not, or was of the prover state's old blocks. -/
 theorem none_old {st : MachineState} (hB : Body K m st) {q : BitVec 64} (h : st.data.dmem.get? q = none) :
     OldFree m q := by
@@ -101,7 +101,7 @@ theorem out_facts (hpre : Pre K Kc D m) {q : BitVec 64} (hq : InRange (outP m) 4
   ⟨mapped_in (hpre.wMap (outP m, 48) (by simp)).1 hq,
     fun hp => (hpre.psBlk q hp).1 (outP m, 48) (by simp [wrL]) hq⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The transcript's bytes: its 280, the stream's elements, the hints'. -/
 theorem ps_split {d : DataMem} {p q : BitVec 64} (h : PsBytes d p q) :
     InRange p 280 q ∨ InRange (ptrAt d (at' p 232)) (16 * lenAt d (at' p 232)) q ∨ MkBytes d p q := by
@@ -111,12 +111,12 @@ theorem ps_split {d : DataMem} {p q : BitVec 64} (h : PsBytes d p q) :
   · exact .inr (.inr (.inr (.inl h)))
   · exact .inr (.inr (.inr (.inr h)))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem len_cap {d : DataMem} {v a q : BitVec 64} (hle : lenAt d v ≤ capAt d v)
     (h : InRange a (16 * lenAt d v) q) : InRange a (16 * capAt d v) q := by
   unfold InRange at *; omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of the stream's elements: data memory, off the registry. -/
 theorem stream_data {d : DataMem} {p q : BitVec 64} (hv : VecAt d (at' p 232) 16)
     (h : InRange (ptrAt d (at' p 232)) (16 * lenAt d (at' p 232)) q) :
@@ -195,7 +195,7 @@ theorem tr_body (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {d2
         (hold q (.inl (len_cap hok.stream.le h)))
     · exact hB.psO q (mk_ps (hmk q h))
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The owned blocks, through a transcript move.** -/
 theorem tr_heap {st : MachineState} {d2 : DataMem} {bs : List (BitVec 64 × Nat)}
     (hH : Heap K m st.data.dmem bs) (hko : KeptOut st.data.dmem d2 (SBk st.data.dmem (psP m)))

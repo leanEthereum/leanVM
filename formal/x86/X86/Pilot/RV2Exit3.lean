@@ -20,7 +20,7 @@ open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **After the queries' `free`.** -/
 theorem freeAfter {m : MachineData} (hpre : Pre m) {c : Cfg} {d1 d2 : MachineData} (hsp : rspOf d1 = B m)

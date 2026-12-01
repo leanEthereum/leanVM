@@ -17,9 +17,9 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NewCall0Model X86.Pilot.NewC
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
-omit [XHost] in
+omit [XHostV] in
 /-- A frame byte is data memory at the head. -/
 theorem frame_d0 (hpre : Pre m) {st : MachineState} (hB : CB m i d0 st) {q : BitVec 64}
     (h1 : (R m).toNat ≤ q.toNat) (h2 : q.toNat < (R m).toNat + 3392) : (d0.get? q).isSome :=

@@ -49,7 +49,7 @@ theorem sub1 {K : Nat} (h1 : 1 ≤ K) (h2 : K < 2 ^ 64) :
     Nat.add_mod_right, Nat.mod_eq_of_lt (show j < 2 ^ 64 by omega)]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The turn's environment: the frame, the powers' header, `pow[K - 1]`, `pow[K]`. -/
 abbrev ET (k : Nat) (m : MachineData) (K : Nat) (d : MachineData) : Env :=

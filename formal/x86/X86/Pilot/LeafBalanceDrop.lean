@@ -36,7 +36,7 @@ theorem cmp0and_false [Labels] {E : Env} {x : Sym}
   exact h
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K Kc Kg D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K Kc Kg D : Nat} {m : MachineData}
 
 end
 

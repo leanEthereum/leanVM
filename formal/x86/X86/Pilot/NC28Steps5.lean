@@ -74,7 +74,7 @@ theorem wR2_w272 : (match wR2 with
     | _ => false) = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The caller's words miss a frame walk's ranges. -/
 theorem ws_notF {m : MachineData} (hpre : Pre m) {lim : List (Nat × Nat × Nat)} (hin : limIn lim 0 3712 = true) :

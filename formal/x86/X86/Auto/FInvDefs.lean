@@ -21,7 +21,7 @@ open X86.Model (mulF128)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: `F128Inv.Pre`, and `mul`'s table holding `G_SPILL`, aligned, apart from the stack. -/
 structure Pre (m : MachineData) : Prop where
@@ -35,7 +35,7 @@ structure Pre (m : MachineData) : Prop where
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ F128Inv.Post m st.data
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The norm** is the `y^0` coefficient of `self * conjugate`, `mul`'s low half. -/
 theorem norm_eq (c0 c1 : BitVec 64) :
     (mulF128 EqTableSerial.gSpill (Model.pair c1 c0) (Model.pair c1 (conj0 c0 c1))).extractLsb' 0 64 =

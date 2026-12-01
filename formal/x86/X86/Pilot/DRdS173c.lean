@@ -18,9 +18,9 @@ open X86.Pilot.ADCallees.RoundAD (selfOf msOf csOf uOf mOf hdrs blks msg smp)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A block's size from its capacity. -/
 theorem blk_snd (d : DataMem) (v : BitVec 64) : capAt d v ≠ 0 → (blkR d v 16).2 = capAt d v * 16 := by
   intro h

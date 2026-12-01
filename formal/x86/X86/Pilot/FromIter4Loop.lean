@@ -34,7 +34,7 @@ theorem zero_sub_neg (i : Nat) : (0 : BitVec 64) - -BitVec.ofNat 64 i = BitVec.o
   rw [BitVec.zero_sub, BitVec.neg_neg]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- At the copy loop's head, elements `0..i` moved. -/
 structure Head (k : Nat) (m : MachineData) (p : BitVec 64) (i : Nat) (st : MachineState) : Prop where
@@ -60,7 +60,7 @@ structure Head (k : Nat) (m : MachineData) (p : BitVec 64) (i : Nat) (st : Machi
     InRange (W m) (stack + 296) q)
   cf : CallFrame m (R 80 m) (ws m) st.data
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The pops: the caller's callee-saved registers from the frame. -/
 theorem pops {m : MachineData} {d : MachineData} (hcf : CallFrame m (R 80 m) (ws m) d) :
     ∀ pr ∈ [(Reg64.rbx, 40), (.r12, 48), (.r13, 56), (.r14, 64), (.r15, 72)],
@@ -74,7 +74,7 @@ theorem pops {m : MachineData} {d : MachineData} (hcf : CallFrame m (R 80 m) (ws
   · exact ⟨by decide, hcf.word_at (by simp [ws])⟩
   · exact ⟨by decide, hcf.word_at (by simp [ws])⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The callee-saved register no pop restores: RBP. -/
 theorem keepBp {m : MachineData} {d : MachineData} (h : reg d .rbp = reg m .rbp) :
     ∀ q, calleeSaved q = true → q ∉ ([(Reg64.rbx, 40), (.r12, 48), (.r13, 56), (.r14, 64), (.r15, 72)] :
@@ -90,7 +90,7 @@ theorem keepBp {m : MachineData} {d : MachineData} (h : reg d .rbp = reg m .rbp)
   · exact absurd (by simp) hq'
   · exact absurd (by simp) hq'
 
-omit [XHost] in
+omit [XHostV] in
 /-- A frame through the walk's writes in the frame (from 32) and `out`. -/
 theorem frameOut {m : MachineData} (h : Pre m) {p : BitVec 64} {d d' : DataMem}
     (hf0 : SameOutside m.dmem d (fun q => InRange p (lenOf m) q ∨ InRange base size q ∨

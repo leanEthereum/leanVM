@@ -70,9 +70,9 @@ theorem lin_eval (p : BitVec 64) (g : Nat) (h : 32 * g < 2 ^ 64) :
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [BitVec.add_comm]
 
-variable [XHost]
+variable [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem B80 (m : MachineData) : B m + BitVec.ofNat 64 80 = rspOf m := by
   unfold B; exact r_add 80 m
 

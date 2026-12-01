@@ -124,7 +124,7 @@ theorem apart_w192 {m d : MachineData} (sp : stack + 400 ≤ (rspOf m).toNat) (w
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem frame_ok {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) {o n : Nat} (h : o + n ≤ 144)
     (ho : o < 144) : Mapped d (R 112 m + BitVec.ofNat 64 o) n ∧ NoWrap (R 112 m + BitVec.ofNat 64 o) n := by

@@ -51,7 +51,7 @@ open X86.Pilot.ADCallees
 
 /-- `round`'s contract as the high rounds take it (`ADHigh.RdZ`): `DRd`'s, from the hypothesis `hDeferredRound'`
 (the pre-switch contract, unverified for the new code of `round`). -/
-theorem rdZ [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {Kc : Nat}
+theorem rdZ [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {Kc : Nat}
     (hDeferredRound' : ∀ (_ : Alloc.Libc) {K : Nat},
       Spec (Host.addrOf X86.Code.F.Deferred_round_58de4d22.offset) (DRd.Pre K) (DRd.Post K)) : ADHigh.RdZ Kc :=
   Spec.at_entry (X86.Code.F.Deferred_round_58de4d22.placed h) X86.Code.F.Deferred_round_58de4d22.entry_at

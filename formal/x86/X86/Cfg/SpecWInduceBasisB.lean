@@ -21,7 +21,7 @@ open X86.Pilot.ReduceMap (red64)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The chunk head**: past an empty table list to `reduce`, else the table loop's head. -/
 theorem cheadW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i kk : Nat} (st : MachineState)

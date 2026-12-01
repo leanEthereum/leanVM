@@ -148,7 +148,7 @@ theorem sizes_some {P : CP} (hp : P.bl ≠ 0 ∧ 2 ^ Nat.log2 P.bl = P.bl) (hlm 
   rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`stack_log` above 30**: the replay fails. -/
 theorem rpl_sl {P : CP} {s : Sponge} (hL : 8 ≤ P.z.L) (hz : ∀ k < 8, RVKc.c1 P.z k = 0)
@@ -172,7 +172,7 @@ def flB : List UInt8 := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 def swB : List UInt8 := [13, 0, 0, 0, 0, 0, 0, 0, 13, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 14, 0, 0, 0, 0, 0,
   0, 0, 14, 0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0, 0, 0, 0]
 
-omit [XHost] in
+omit [XHostV] in
 theorem words_of {d : DataMem} {a : BitVec 64} {bs : List UInt8} {vs : List Nat} (h : BytesAt d a bs)
     (hl : bs.length = 48)
     (hv : ∀ k < 6, BitVec.ofNat 64 (Nat.ofBytes ((bs.drop (8 * k)).take 8)) = BitVec.ofNat 64 (vs.getD k 0)) :

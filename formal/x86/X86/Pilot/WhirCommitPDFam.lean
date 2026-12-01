@@ -388,7 +388,7 @@ theorem out_of (hA : At P m) (hi : TaskIn (fam P) m s e m1) (hs : s < e) (he : e
 end
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`Tasks` from `WrittenTask`'s contract** at the closure's code pointer. -/
 theorem tasks {P : Prm} {m : MachineData} {a : Int64} (h30 : Spec a WrittenTask.Pre WrittenTask.Post)

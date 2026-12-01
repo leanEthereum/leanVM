@@ -101,7 +101,7 @@ def Post (m m' : MachineData) : Prop :=
     SameOutside m.dmem m'.dmem (fun p => InRange (selfOf m) 16 p ∨ InRange (outOf m) (4 * kOf m) p) ∧ Saved m m'
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- At the loop's head, `i` words read. -/
 structure FHead (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where

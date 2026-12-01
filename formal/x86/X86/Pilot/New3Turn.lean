@@ -58,9 +58,9 @@ theorem so_two [Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match e
       exact .inr ((inRange_iff hn2).mpr ⟨by simpa using hlo, hhi⟩)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A weight's limb as at the entry, through a frame within `Fr`. -/
 theorem wt_of {m : MachineData} (hpre : Pre m) {t b l : Nat} (ht : t < cOf m) (hb : b < 8) (hl : l < 2)
     {d : DataMem} (hf : SameOutside m.dmem d (Fr m)) :

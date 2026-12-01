@@ -20,7 +20,7 @@ open X86.Pilot.TJF (nin ap_sub in_nat w0)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A range `fam` reads: data memory, not wrapping, apart from the registry and both output blocks. -/
 structure RdB (d : DataMem) (a : BitVec 64) (n : Nat) (c1 : BitVec 64) (n1 : Nat) (c2 : BitVec 64) (n2 : Nat) :
@@ -101,7 +101,7 @@ theorem nIn {a b q : BitVec 64} {n k : Nat} (h : Apart a n b k) (ha : NoWrap a n
   rw [inRange_iff ha] at hq; rw [inRange_iff hb]; unfold Apart at h; unfold NoWrap at ha hb; omega
 
 section
-variable [AllocModel] [XHost] {R : Nat} {m : MachineData} {c1 c2 : BitVec 64} {n1 n2 : Nat}
+variable [AllocModel] [XHostV] {R : Nat} {m : MachineData} {c1 c2 : BitVec 64} {n1 n2 : Nat}
 
 omit [AllocModel] in
 theorem tabs_sub {c a : BitVec 64} {n cn : Nat} (h : TabsAp c cn)

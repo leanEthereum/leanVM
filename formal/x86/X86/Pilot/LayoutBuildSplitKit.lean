@@ -55,9 +55,9 @@ theorem carveB {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre 
   have h3 := h.ck.carve
   omega
 
-variable [XHost]
+variable [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- **The windows after a column not of the current size**: as they were. -/
 theorem winNo {m : MachineData} {Q Wp : BitVec 64} {d c : Nat} {d0 d1 : DataMem}
     (hw : WinsW d0 Wp (winS m Q d c) (ncol m)) (hf : SameOutside d0 d1 fun _ => False) (hne : nv m c ≠ d) :
@@ -65,7 +65,7 @@ theorem winNo {m : MachineData} {Q Wp : BitVec 64} {d c : Nat} {d0 d1 : DataMem}
   rw [winS_c, ite_eq_right_of_eq_false _ _ (eq_false fun h' => hne h'.2.2)]
   exact ⟨(hf.word fun _ _ h => h).trans (hw c' hc').1, (hf.word fun _ _ h => h).trans (hw c' hc').2⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The windows after a column not of the current size, through writes off the windows' vector. -/
 theorem winNoX {m : MachineData} {Q Wp : BitVec 64} {d c : Nat} {d0 d1 : DataMem}
     (hw : WinsW d0 Wp (winS m Q d c) (ncol m)) {X : BitVec 64 → Prop} (hf : SameOutside d0 d1 X)
@@ -83,7 +83,7 @@ theorem winNoX {m : MachineData} {Q Wp : BitVec 64} {d c : Nat} {d0 d1 : DataMem
   · rw [hf.word fun j hj => by rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_assoc]; exact ap _ (by omega)]
     exact (hw c' hc').2
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- **The windows after a column of the current size**: its entry its window. -/
 theorem winYes {m : MachineData} {Q Wp : BitVec 64} {d c : Nat} {d0 d1 : DataMem}
     (hw : WinsW d0 Wp (winS m Q d c) (ncol m)) {X : BitVec 64 → Prop} (hf : SameOutside d0 d1 X)

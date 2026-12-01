@@ -55,7 +55,7 @@ theorem ps_row {m : MachineData} {t : Nat} {d0 d d' : DataMem} {A : Alc} {X : Bi
   · rw [hrw r hr' _ (by omega_only [hi])]; exact h.mass r hr' i hi
   · rw [hrw r hr' _ (by omega_only [hi])]; exact h.sig r hr' i hi
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`FB` through a change in the row's block.** -/
 theorem fb_row {m : MachineData} (hpre : Pre m) {t : Nat} {d0 : DataMem} {A : Alc} {rc rp : BitVec 64}

@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit 
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **From `CA` to the inner head**, coordinate 0. -/
 theorem stepA {D k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre D m) {ps : Nat → BitVec 64} {i : Nat}

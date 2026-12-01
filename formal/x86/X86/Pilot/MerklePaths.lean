@@ -230,7 +230,7 @@ structure Mid (m d : MachineData) : Prop where
   df : d.df = m.df
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- At the opening's read. -/
 structure AtB (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -287,38 +287,38 @@ def Ret (m : MachineData) (st : MachineState) : Prop :=
 
 /-! ## Helpers -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem fk_add (m : MachineData) : F m + BitVec.ofNat 64 24 = rspOf m := BitVec.sub_add_cancel _ _
 
-omit [XHost] in
+omit [XHostV] in
 theorem toNat_bv {x : BitVec 64} {a : Nat} (h : x.toNat = a) : x = BitVec.ofNat 64 a := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat, ← h, Nat.mod_eq_of_lt x.isLt]
 
-omit [XHost] in
+omit [XHostV] in
 theorem notIn {a b : BitVec 64} {N n n' : Nat} (h : Apart a N b n') (ha : NoWrap a N) (hb : NoWrap b n') {o w j : Nat}
     (hn : n ≤ N) (hw : o + w ≤ n') (hj : j < w) : ¬InRange a n (b + BitVec.ofNat 64 o + BitVec.ofNat 64 j) := by
   unfold Apart NoWrap at *
   range_omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem notIn2 {a b : BitVec 64} {N n' : Nat} (h : Apart a N b n') (ha : NoWrap a N) (hb : NoWrap b n') {oa na o w j : Nat}
     (hn : oa + na ≤ N) (hw : o + w ≤ n') (hj : j < w) :
     ¬InRange (a + BitVec.ofNat 64 oa) na (b + BitVec.ofNat 64 o + BitVec.ofNat 64 j) := by
   unfold Apart NoWrap at *
   range_omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem notIn0 {a b : BitVec 64} {N n n' : Nat} (h : Apart a N b n') (ha : NoWrap a N) (hb : NoWrap b n') {w j : Nat}
     (hn : n ≤ N) (hj : j < w) (hw : w ≤ n') : ¬InRange a n (b + BitVec.ofNat 64 j) := by
   unfold Apart NoWrap at *
   range_omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem self344 (m : MachineData) : selfOf m + BitVec.ofNat 64 344 = selfOf m + BitVec.ofNat 64 328 + BitVec.ofNat 64 16 := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-omit [XHost] in
+omit [XHostV] in
 /-- Words of the paths and the queries keep their values through the loops' writes. -/
 theorem rd {m d : MachineData} (hpre : Pre m) (hM : Mid m d) (hv : VecOk m) :
     (∀ o, o + 8 ≤ 56 * plOf m → word d.dmem (pOf m + BitVec.ofNat 64 o) = word m.dmem (pOf m + BitVec.ofNat 64 o)) ∧
@@ -385,7 +385,7 @@ theorem exitL {m d : MachineData} (hpre : Pre m) (hM : Mid m d) {R' : List (BitV
       exact hM.s15
     · exact (hm.regs r _ (beq_iff_eq.mp (List.all_eq_true.mp hk3 r hmem))).trans (hM.cs r hmem)
 
-omit [XHost] in
+omit [XHostV] in
 theorem sub_ptr (x : BitVec 64) (a : Nat) (b : Int) (hb : b = -(a : Int)) :
     x + BitVec.ofNat 64 a + BitVec.ofInt 64 b = x := by
   subst hb
@@ -394,10 +394,10 @@ theorem sub_ptr (x : BitVec 64) (a : Nat) (b : Int) (hb : b = -(a : Int)) :
   simp only [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofInt]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem errOf_1 {m : MachineData} (h : pow2 m = false) : errOf m = some 1 := by simp [errOf, h]
 
-omit [XHost] in
+omit [XHostV] in
 theorem errOf_4 {m : MachineData} (h : pow2 m = true) (h' : inr m = false) : errOf m = some 4 := by
   simp [errOf, h, h']
 
@@ -542,15 +542,15 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
     · rw [show F m = F m + BitVec.ofNat 64 0 from (BitVec.add_zero _).symm, hw0 0 (by decide), hs0]
       rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem errOf_5 {m : MachineData} (h : pow2 m = true) (h' : inr m = true) (hs : shapeOk m = false) :
     errOf m = some 5 := by simp [errOf, h, h', hs]
 
-omit [XHost] in
+omit [XHostV] in
 theorem errOf_6 {m : MachineData} (h : pow2 m = true) (h' : inr m = true) (hs : shapeOk m = true)
     (hq : posOk m = false) : errOf m = some 6 := by simp [errOf, h, h', hs, hq]
 
-omit [XHost] in
+omit [XHostV] in
 theorem errOf_none {m : MachineData} (h : pow2 m = true) (h' : inr m = true) (hs : shapeOk m = true)
     (hq : posOk m = true) : errOf m = none := by simp [errOf, h, h', hs, hq]
 
@@ -638,7 +638,7 @@ theorem toS {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st 
     unfold plOf at hpl ⊢
     omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem bv_beq_zero {x : Nat} (hx : x < 2 ^ 64) : (BitVec.ofNat 64 x == BitVec.ofNat 64 0) = decide (x = 0) := by
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
   constructor
@@ -649,7 +649,7 @@ theorem bv_beq_zero {x : Nat} (hx : x < 2 ^ 64) : (BitVec.ofNat 64 x == BitVec.o
   · rintro rfl
     rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem bv_beq_ofNat {x : Nat} (hx : x < 2 ^ 64) (y : BitVec 64) : (BitVec.ofNat 64 x == y) = decide (x = y.toNat) := by
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
   constructor
@@ -675,7 +675,7 @@ theorem mid_of {m d : MachineData} (hM : Mid m d) {R' : List (BitVec 64 × Nat)}
     fun r hr => (hm.regs r _ (beq_iff_eq.mp (List.all_eq_true.mp hk3 r hr))).trans (hM.cs r hr),
     by rw [hd]; exact hM.offw, by rw [hd]; exact hM.frame, by rw [hd]; exact hM.kept, hm.df.trans hM.df⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- An error's return. -/
 theorem ret_err {m : MachineData} {st : MachineState} {e : Nat} (he : errOf m = some e) (h4 : e ≠ 4)
     (hpw : pow2 m = true) (hin : inr m = true) (hpc : st.pc = retOf m) (hsp : rspOf st.data = rspOf m + 8#64)
@@ -689,7 +689,7 @@ theorem ret_err {m : MachineData} {st : MachineState} {e : Nat} (he : errOf m = 
     fun h => (by rw [he] at h; exact absurd (Option.some.inj h) h4), ?_, hf, hsv⟩
   simp only [hoff, hpw, hin, Bool.and_self, ↓reduceIte]
 
-omit [XHost] in
+omit [XHostV] in
 theorem keep_ok : (keepOk wH.S1 && keepOk wH.S2 && regsKept wH.S2 [.r9, .r11, .rbx, .rsi, .r14] && keepOk wE.S1 &&
     regsKept wE.S1 [.r9, .r11, .rbx] && keepOk wP.S2 && regsKept wP.S2 [.rsi, .r9, .r11, .rbx] && keepOk wQ.S0 &&
     regsKept wQ.S0 [.rsi]) = true := by decide +kernel
@@ -776,7 +776,7 @@ theorem sHead {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
       (hm'.regs .r11 _ h11).trans hH.r11, (hm'.regs .rbx _ hbx).trans hH.rbx, (hm'.regs .rsi _ hsi).trans hH.rsi,
       (hm'.regs .r14 _ h14).trans hH.r14⟩, hi⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem elem_apart {m : MachineData} (hv : VecOk m) {i n : Nat} (hi : i < plOf m) (hn : n ≤ 56) (hn0 : 0 < n) :
     Apart (F m) 32 (pOf m + BitVec.ofNat 64 (56 * i)) n ∧ Apart (outOf m) 24 (pOf m + BitVec.ofNat 64 (56 * i)) n ∧
       NoWrap (pOf m + BitVec.ofNat 64 (56 * i)) n ∧ Mapped m.dmem (pOf m + BitVec.ofNat 64 (56 * i)) n := by

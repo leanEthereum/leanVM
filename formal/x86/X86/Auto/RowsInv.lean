@@ -69,21 +69,21 @@ def ICv (I : (Nat → BitVec 64) → MachineData → Prop) (h : Nat) (m : Machin
 section
 variable {m : MachineData}
 
-theorem r_nat [XHost] (hpre : Pre m) : 11752 ≤ (rspOf m).toNat ∧ (rspOf m).toNat + 8 ≤ 2 ^ 64 := by
+theorem r_nat [XHostV] (hpre : Pre m) : 11752 ≤ (rspOf m).toNat ∧ (rspOf m).toNat + 8 ≤ 2 ^ 64 := by
   have h1 := hpre.sp
   have h2 := hpre.wNw
   unfold NoWrap W at h2
   rw [toNat_below h1] at h2
   omega
 
-theorem fb_nat [XHost] (hpre : Pre m) : (FB m).toNat = (rspOf m).toNat - 5288 := by
+theorem fb_nat [XHostV] (hpre : Pre m) : (FB m).toNat = (rspOf m).toNat - 5288 := by
   unfold FB
   exact toNat_below (by have := hpre.sp; omega)
 
-theorem w_nat [XHost] (hpre : Pre m) : (W m).toNat = (rspOf m).toNat - 11752 := toNat_below hpre.sp
+theorem w_nat [XHostV] (hpre : Pre m) : (W m).toNat = (rspOf m).toNat - 11752 := toNat_below hpre.sp
 
 /-- A range of the stack. -/
-theorem inStk [XHost] (hpre : Pre m) {a : BitVec 64} {n : Nat} (h1 : (rspOf m).toNat - 11752 ≤ a.toNat)
+theorem inStk [XHostV] (hpre : Pre m) {a : BitVec 64} {n : Nat} (h1 : (rspOf m).toNat - 11752 ≤ a.toNat)
     (h2 : a.toNat + n ≤ (rspOf m).toNat + 8) : Within a n (W m) 11760 := by
   have := w_nat hpre
   have := r_nat hpre
@@ -91,7 +91,7 @@ theorem inStk [XHost] (hpre : Pre m) {a : BitVec 64} {n : Nat} (h1 : (rspOf m).t
   omega
 
 /-- A range apart from the stack and `out` is not in the footprint. -/
-theorem notFoot [XHost] (hpre : Pre m) {a : BitVec 64} {n : Nat} (hnw : NoWrap a n) (hw : Apart a n (W m) 11760)
+theorem notFoot [XHostV] (hpre : Pre m) {a : BitVec 64} {n : Nat} (hnw : NoWrap a n) (hw : Apart a n (W m) 11760)
     (ho : Apart a n (outP m) (16 * outN m)) :
     ∀ i < n, ¬Foot m 5288 (Ow m) [(outP m, 16 * outN m)] (a + BitVec.ofNat 64 i) := by
   intro i hi hf
@@ -115,7 +115,7 @@ theorem notFoot [XHost] (hpre : Pre m) {a : BitVec 64} {n : Nat} (hnw : NoWrap a
     simp only at hf
     omega
 
-theorem rcx16 [XHost] (hpre : Pre m) :
+theorem rcx16 [XHostV] (hpre : Pre m) :
     (m.regs.get64 .rcx * BitVec.ofNat 64 (2 ^ (4 % 64))).toNat = 16 * outN m := by
   have h := hpre.oNw
   have h2 := hpre.oW
@@ -128,7 +128,7 @@ theorem apart_le {a b : BitVec 64} {n l l' : Nat} (h : Apart a n b l) (hl : l' �
   omega
 
 /-- `out` apart from the frame. -/
-theorem out_fb [XHost] (hpre : Pre m) : Apart (outP m) (16 * outN m) (rspOf m - BitVec.ofNat 64 fsz) (fsz + 8) := by
+theorem out_fb [XHostV] (hpre : Pre m) : Apart (outP m) (16 * outN m) (rspOf m - BitVec.ofNat 64 fsz) (fsz + 8) := by
   have := hpre.oW
   have := w_nat hpre
   have := r_nat hpre

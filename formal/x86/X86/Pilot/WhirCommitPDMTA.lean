@@ -36,7 +36,7 @@ def FEPostT (m m' : MachineData) : Prop :=
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

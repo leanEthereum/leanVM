@@ -17,7 +17,7 @@ open X86.Code.F.New_call_ccde8afd X86.Pilot.NC37Walks
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The store's environment: the frame, output slot `i`. -/
 abbrev E245 (m d : MachineData) (i : Nat) (r : BitVec 64) : Env :=

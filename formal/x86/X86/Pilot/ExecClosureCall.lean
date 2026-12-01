@@ -17,7 +17,7 @@ open X86.Pilot.ExecErrorNew (outOf progOf ctxOf pcOf fpOf cntOf nameP nameL slOf
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- At `ExecError::new`'s entry: RSP 80 below the entry, the arguments, the 80 bytes below the entry the only ones
 written. -/
@@ -31,12 +31,12 @@ structure At1 (pc : BitVec 64) (m m1 : MachineData) : Prop where
   kept : Kept m.dmem m1.dmem
   df : m1.df = m.df
 
-omit [XHost] in
+omit [XHostV] in
 theorem wr64 {pc : BitVec 64} {m m1 : MachineData} (h1 : At1 pc m m1) : WR 64 m1 = WR 144 m := by
   unfold WR
   rw [h1.sp, BitVec.sub_sub, ← BitVec.ofNat_add, show 80 + (stack + 32 + 64) = stack + 32 + 144 by omega]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem zc1 {pc : BitVec 64} {m m1 : MachineData} (h1 : At1 pc m m1) : Zc m1 = Zw m := by
   unfold Zc Zw
   rw [h1.sp, BitVec.sub_sub, ← BitVec.ofNat_add]

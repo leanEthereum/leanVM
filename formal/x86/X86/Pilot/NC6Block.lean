@@ -32,7 +32,7 @@ theorem ofNat_succ (b : Nat) : BitVec.ofNat 64 b + 1 = BitVec.ofNat 64 (b + 1) :
   rfl
 
 section
-variable [XHost] {P : PV}
+variable [XHostV] {P : PV}
 
 /-- **Block `b`'s range**: from its head through `block` to directive 60. -/
 theorem blockStep {k : Nat} (hp : Placed code k) (hbl : Spec (Labels.label blockL) Block.Pre Block.Post)

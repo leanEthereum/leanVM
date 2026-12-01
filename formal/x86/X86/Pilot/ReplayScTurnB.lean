@@ -44,7 +44,7 @@ theorem Mem.v0 {m : MachineData} {s : Sponge} {o : Nat} {chs : List (List (BitVe
 omit [AllocModel] in
 theorem rnd_lt (m : MachineData) : rndOf m < 2 ^ 64 := (reg m .rdx).isLt
 
-variable [XHost]
+variable [XHostV]
 
 /-- At the capacity's test: `P25` with a vector. -/
 structure P27 (k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop where

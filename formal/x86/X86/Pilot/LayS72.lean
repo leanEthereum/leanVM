@@ -65,7 +65,7 @@ theorem frame_out {m : MachineData} (h : NoWrap (B m) 168) {lo n o i : Nat} (hlo
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The runs at the entry's values: `RunsAt 0 0`. -/
 theorem runs0 {m : MachineData} (h : Pre m) {d : DataMem} (hp : SameOutside m.dmem d (Fr m)) : RunsAt m d 0 0 :=

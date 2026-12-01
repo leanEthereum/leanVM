@@ -24,7 +24,7 @@ theorem fw {m : MachineData} {p : Nat × BitVec 64} (hp : p ∈ ws m) : 8 ≤ p.
   rcases hp with rfl | rfl | rfl | rfl <;> simp
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `grow_amortized`** to the return. -/
 theorem fromG {k : Nat} (hp : Placed code k)

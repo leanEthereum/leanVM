@@ -62,7 +62,7 @@ theorem stNums {m : MachineData} {q : BitVec 64} {d : MachineData} (hS : St0 m q
 abbrev Es (d m : MachineData) : Env :=
   Env.ofMachine d [(B m, 72), (vOf m, 24), (sl d.dmem m, 48)] (fun _ => 0) 0
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The return after the store**: the postcondition. -/
 theorem storeRet {m : MachineData} (hpre : Pre m) {q : BitVec 64} {d : MachineData} (hS : St m q d)

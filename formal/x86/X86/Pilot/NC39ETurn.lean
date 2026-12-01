@@ -17,7 +17,7 @@ open X86.Pilot.NC39EWalks X86.Pilot.NC39EKit2 X86.Pilot.NC39EVals X86.Alloc X86.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What a turn leaves, whichever way it exits. -/
 structure After (k : Nat) (m : MachineData) (b i h t j : Nat) (p : BitVec 64) (st1 : MachineState) : Prop where

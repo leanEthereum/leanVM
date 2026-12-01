@@ -65,7 +65,7 @@ theorem exit_ok : ((List.range 25).all fun j => (List.range 4).all fun s =>
 /-! ## The contract -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The frame: 840 bytes below the return address, which the function reads. -/
 def G (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 840
@@ -149,7 +149,7 @@ theorem wf_RR {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dm
     (by simp [RR, List.pairwise_cons, hpre.aG, hpre.aRc, hpre.aM0, hpre.aM1, hpre.gRc, hpre.gM0, hpre.gM1, hpre.rcM0,
       hpre.rcM1, hpre.m0M1])
 
-omit [XHost] in
+omit [XHostV] in
 theorem mem_saved {q : Reg64} (hq : calleeSaved q = true) :
     q ∈ ([.rbx, .rbp, .r12, .r13, .r14, .r15] : List Reg64) := by
   cases q <;> simp_all [calleeSaved]
@@ -346,7 +346,7 @@ theorem match_layout {m : MachineData} (hpre : Pre m) {rl rp : List (RegMm × Na
 /-- The states after `r` turns. -/
 def Ar (m : MachineData) (r : Nat) (s : Nat) : KeccakState := rounds (2 * r) (At m s)
 
-omit [XHost] in
+omit [XHostV] in
 theorem Ar_succ (m : MachineData) {r : Nat} (hr : r < 12) (s : Nat) :
     Ar m (r + 1) s = round (round (Ar m r s) (keccakRC.getD (2 * r) 0)) (keccakRC.getD (2 * r + 1) 0) := by
   unfold Ar
@@ -464,10 +464,10 @@ theorem half2_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
       exact .inl ⟨by have := hM.lt; omega, hpc', by have := hM.lt; omega, hH', hK'⟩
   · cases h
 
-omit [XHost] in
+omit [XHostV] in
 theorem G_add (m : MachineData) : G m + BitVec.ofNat 64 840 = rspOf m := BitVec.sub_add_cancel _ _
 
-omit [XHost] in
+omit [XHostV] in
 theorem lane_At {m : MachineData} {j s : Nat} (hj : j < 25) :
     (lane (At m s) j).toBitVec = word m.dmem (a m + BitVec.ofNat 64 (32 * j + 8 * s)) := by
   rw [At, lane_ofFn hj, UInt64.toBitVec_ofBitVec]

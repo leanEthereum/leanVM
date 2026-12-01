@@ -45,7 +45,7 @@ structure BoxMem (m : MachineData) (B : BitVec 64) (d : DataMem) : Prop where
   new : boxOf m.dmem (selfOf m) = 0 → NewIn m.dmem B 40 ∧ NewIn m.dmem (mP d B) (24 * mN d B)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The baby steps' head, turn `j`. -/
 structure At22 (k : Nat) (m : MachineData) (j : Nat) (st : MachineState) : Prop where

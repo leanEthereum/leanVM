@@ -65,7 +65,7 @@ theorem cnt_eval {H K : Nat} (hH : H < 2 ^ 64) (hK : K % 8 = 0) (hlt : K < H) :
     omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem ac_keep {m : MachineData} (hpre : Pre m) {t n j : Nat} {d d' : DataMem} (h : Ac m t n j d)
     {lim : List (Nat × Nat × Nat)} (hf : SameOutside d d' (limF m lim)) (hav : limAv lim 2656 3680 = true) :

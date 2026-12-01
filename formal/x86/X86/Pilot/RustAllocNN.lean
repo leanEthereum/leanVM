@@ -29,7 +29,7 @@ def PmOk (m m' : MachineData) : Prop := PosixMemalignPost m m' ∧ (reg m' .rax)
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem spec {k : Nat} (hp : Placed code k)
     (hmal : Spec (Labels.label "malloc") MallocPre (MallocKit.NonNull MallocPost))

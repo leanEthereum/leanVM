@@ -15,7 +15,7 @@ open X86.Pilot.NC4BodyWalks1 X86.Pilot.NC4BodySteps1 X86.Pilot.NC4BodySteps4 X86
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Stage 1**: from task `j`'s head to 117. -/
 theorem toM117W {k : Nat} (hp : Placed code k)
@@ -47,7 +47,7 @@ open X86.Pilot.NC4BodySteps10 X86.Pilot.NC4BodySteps11
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The five runs** of step `z` of row `r`. -/
 theorem qloopW {k : Nat} (hp : Placed code k) (her : SpecW (Labels.label erL) EmbedRun.Pre EmbedRun.Wt EmbedRun.Post)

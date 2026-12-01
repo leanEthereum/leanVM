@@ -44,7 +44,7 @@ end
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from `reduce`**: the constant XORed in, `memcpy` of the identities past `min(n, 8)` rows. -/
 theorem rStepW {k : Nat} (hp : Placed code k) (hmc : SpecW (Labels.label "memcpy") Memcpy.Pre Memcpy.Wt Memcpy.Post)

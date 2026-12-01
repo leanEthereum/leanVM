@@ -15,7 +15,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllo
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`__rust_alloc(16 groups, 8)`**, then the runs' head. -/
 theorem aCall2 {k : Nat} (hp : Placed code k)

@@ -16,12 +16,12 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.HashManyCall
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The frame's base: `from_elem`'s return address. -/
 def B (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 128
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block the registry gained ends at an address. -/
 theorem end_lt (htop : ∀ d p n, live d p = some n → p.toNat + n < 2 ^ 64) {d0 d : DataMem} {p : BitVec 64} {n : Nat}
     (hA : Adds d0 d p n) : p.toNat + n < 2 ^ 64 :=
@@ -50,7 +50,7 @@ structure Blk (m : MachineData) (p : BitVec 64) (d : DataMem) : Prop where
 def Fr (m : MachineData) (p q : BitVec 64) : Prop :=
   InRange (KOf (rspOf m)) (stack + 3152) q ∨ InRange base size q ∨ InRange p (lenL m) q
 
-omit [XHost] in
+omit [XHostV] in
 theorem Blk.keep {m : MachineData} {p : BitVec 64} {d d' : DataMem} (h : Blk m p d) {X : BitVec 64 → Prop}
     (hf : SameOutside d d' X) (hX : ∀ i < size, ¬X (base + BitVec.ofNat 64 i)) (hk : Kept d d') : Blk m p d' := by
   have hl : ∀ q, live d' q = live d q := live_eq hf hX

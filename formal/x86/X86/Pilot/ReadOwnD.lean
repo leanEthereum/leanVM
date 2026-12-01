@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {k : Nat}
+variable [AllocModel] [XHostV] {k : Nat}
 
 /-- The loads from `cA`'s regions. -/
 theorem loadsA {m : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}

@@ -44,7 +44,7 @@ theorem apart_sub {X Y X' Y' : BitVec 64} {n n' k k' : Nat} (h : Apart X n Y n')
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem rB_ok {m : MachineData} (hpre : Pre m) {r i : Nat} (hr : r < nch m) (hi : i < 200) {d : DataMem}
     (hk : Kept m.dmem d) :

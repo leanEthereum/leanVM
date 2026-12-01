@@ -37,7 +37,7 @@ theorem inR {b a : BitVec 64} {n lo hi : Nat} (hnw : b.toNat + n ≤ 2 ^ 64) (h1
   omega
 
 section
-variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHostV] {k : Nat} {m : MachineData}
 
 /-- **`grow_amortized`**: the bytecode block, three coordinates, grows to sixteen. -/
 theorem cut3 (hp : Placed code k) (hpre : Pre m)

@@ -36,7 +36,7 @@ theorem wts_succ (g : V) (I : In) (lw : List V) {i : Nat} {d d' : DataMem} {v : 
     rw [List.getElem_map, List.getElem_range, gd h1, vecV_get (by rw [hl]; exact hr), hp, hin r hr, vecV_get hr]
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- `sums`' header is not the registry's range. -/
 theorem sv_ne_base (hpre : Pre K Kc m) : (sv m, 24) ≠ (base, size) := fun he => by

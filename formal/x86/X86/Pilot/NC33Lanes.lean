@@ -90,7 +90,7 @@ theorem row8A_sub {v vl n l : BitVec 64} (hv : v.toNat + 8 * vl.toNat ≤ 2 ^ 64
     exact ⟨rfl, rfl⟩
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A word inside a range the task only reads: the caller's. -/
 theorem roX {m : MachineData} (hpre : Pre m) {i : Nat} (hi : i ≤ eOf m) {d : DataMem}
@@ -105,7 +105,7 @@ theorem roX {m : MachineData} (hpre : Pre m) {i : Nat} (hi : i ≤ eOf m) {d : D
   rw [hx]
   exact roW hpre hi hf hnw ho hk (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- `x_at` over `F128` reads only the lane and the table. -/
 theorem xAt2_congr {d d' : DataMem} {P T : BitVec 64} {len : Nat}
     (hh : ∀ k, hAt2 d' P len k = hAt2 d P len k)
@@ -119,7 +119,7 @@ theorem xAt2_congr {d d' : DataMem} {P T : BitVec 64} {len : Nat}
     · rw [hh, hh]
     · simp only [hh, ht _ (XmulXAt.ctz_lt h0)]
 
-omit [XHost] in
+omit [XHostV] in
 theorem xAt_congr {d d' : DataMem} {P T : BitVec 64} {len : Nat}
     (hh : ∀ k, hAt d' P len k = hAt d P len k)
     (ht : ∀ t < 64, word d' (T + BitVec.ofNat 64 (1024 + 8 * t)) = word d (T + BitVec.ofNat 64 (1024 + 8 * t)))

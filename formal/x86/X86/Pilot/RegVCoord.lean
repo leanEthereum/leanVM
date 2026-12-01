@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.Coord_83ad8409 X86.Pilot.CoordModel X86.Alloc X86.AllocM
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The contract with the registry kept** (`spec` with `PostV`). -/
 theorem specV {k : Nat} (hp : Placed code k)

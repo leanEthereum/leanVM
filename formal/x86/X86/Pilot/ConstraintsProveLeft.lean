@@ -64,7 +64,7 @@ open X86.Pilot.ConstraintsProveFold3Defs (fold3_of)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The steps not yet proved.** -/
 structure StepsLeft (k K Kc D : Nat) : Prop where

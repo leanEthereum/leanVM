@@ -21,7 +21,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `apply_hint`'s arm 8 (`Log2Ceil`): its body at its address in the program. -/
-theorem applyHintLog2 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem applyHintLog2 [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     ApplyHint.BodyOk X86.Code.F.Execute_apply_hint_73260f48.offset 8 AHxLc.BP AHxLc.Q :=
   AHxLc.body (X86.Code.F.Execute_apply_hint_73260f48.placed h)
     (Spec.at_entry (X86.Code.F.Execute_bits_base_be8da4c4.placed h) X86.Code.F.Execute_bits_base_be8da4c4.entry_at
@@ -32,7 +32,7 @@ theorem applyHintLog2 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlib
     (Spec.at_entry (X86.Code.F.Execute_fault_890cbd70.placed h) X86.Code.F.Execute_fault_890cbd70.entry_at (execFault h hlibc))
 
 /-- `apply_hint`'s arm 5 (`CellAddress`): its body at its address in the program. -/
-theorem applyHintCellAddr [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem applyHintCellAddr [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     ApplyHint.BodyOk X86.Code.F.Execute_apply_hint_73260f48.offset 5 AHxCa.BP AHxCa.Q :=
   AHxCa.body (X86.Code.F.Execute_apply_hint_73260f48.placed h)
     (Spec.at_entry (X86.Code.F.Extend_3632611c.placed h) X86.Code.F.Extend_3632611c.entry_at (gpowExtend h hlibc))

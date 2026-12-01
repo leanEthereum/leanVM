@@ -16,7 +16,7 @@ open X86.Pilot.RdStrWalks X86.Code.F.String_078c388f
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The length after the store. -/
 theorem st_len {k : Nat} {m : MachineData} {i : Nat} {st : MachineState} (hS : St k m i st)

@@ -17,9 +17,9 @@ open X86.Code.F.New_call_ccde8afd X86.Pilot.NC37Walks
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem tbH_le {m : MachineData} {i cL : Nat} {pL : BitVec 64} {c2 : Nat} {p2 pH : BitVec 64} :
     ∀ q ∈ tbH m i cL pL c2 p2 pH, 8 ≤ q.1 ∧ q.1 + 8 ≤ 384 := by
   intro q hq'

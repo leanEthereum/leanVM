@@ -31,7 +31,7 @@ theorem none_of_kept {d d' : DataMem} (hk : Kept d d') {q : BitVec 64} (h : d'.g
     exact absurd this (by decide)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Back from `eq_table_serial`: the table in the fresh block `q`, its `Vec` at 8 in the frame. -/
 structure A19 (k : Nat) (m : MachineData) (q : BitVec 64) (st : MachineState) : Prop where

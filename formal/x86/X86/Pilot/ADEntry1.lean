@@ -23,7 +23,7 @@ open X86.Pilot.SampleVecModel
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- A byte between `R0 - 4000` and the saves is below the saves. -/
 theorem lo_nat (hpre : Pre K Kc m) {q : BitVec 64} (h1 : (R0 m).toNat ≤ q.toNat + 4000)
@@ -124,7 +124,7 @@ structure A20 (k K : Nat) (m : MachineData) (st : MachineState) : Prop extends E
   r13 : st.data.regs.get64 .r13 = fa m 488
   hs : ∀ j < 4, word st.data.dmem (fa m 488 + BitVec.ofNat 64 (8 * j)) = labH m j
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem r0_fa (m : MachineData) {o o' : Nat} (h : o + 8 = o') : R0 m + BitVec.ofNat 64 o' = fa m o := by
   subst h; exact r0_add m o
 

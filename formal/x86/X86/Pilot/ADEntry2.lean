@@ -36,7 +36,7 @@ theorem hi_pair (a b : BitVec 64) : ADModel.hi (pair a b) = a := by
 theorem fa_add (m : MachineData) (o x : Nat) : fa m o + BitVec.ofNat 64 x = R0 m + BitVec.ofNat 64 (o + 8 + x) := by
   rw [← r0_add, BitVec.add_assoc, ← BitVec.ofNat_add]
 
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **The entry's points through a walk and a call**, both writing below the saves and off the frame words. -/
 theorem eb_call (hpre : Pre K Kc m) {st st1 st2 : MachineState} (hE : EB K m st) {X Y : BitVec 64 → Prop}
@@ -51,7 +51,7 @@ theorem eb_call (hpre : Pre K Kc m) {st st1 st2 : MachineState} (hE : EB K m st)
     (fun q h => by have := (hX q h).2.2; omega) (hk1.trans hsv.2.1) (hsv.2.2.trans hdf1) hsp
     ((hsv.1 .r14 rfl).trans h14)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A walk's frame in region 0, as numbers. -/
 theorem inLim_nat {lim : List (Nat × Nat × Nat)} {q : BitVec 64} (h : InLim m lim q)
     (hl : lim.all (fun p => decide (p.2.2 ≤ 960 ∧ (p.2.2 ≤ 24 ∨ 184 ≤ p.2.1))) = true) :

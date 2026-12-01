@@ -20,7 +20,7 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `push_packed` call** from a walk's leaf. -/
 theorem pp_callS {k ret : Nat} {env : Env} (hpp : PPk) (hpre : Pre m) (hP : PS m)

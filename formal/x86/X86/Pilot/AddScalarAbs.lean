@@ -26,7 +26,7 @@ theorem keep_of [Labels] {E : Env} {S : SState} {d : MachineData} {qs : List Reg
     (h : keeps S qs = true) {q : Reg64} (hq : q ∈ qs) : d.regs.get64 q = E.regs q :=
   hm.regs q _ (beq_iff_eq.mp (List.all_eq_true.mp h q hq))
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The frame's bytes lie in the stack window. -/
 theorem B_in {m : MachineData} (hpre : Pre m) {q : BitVec 64} (h : InRange (B m) 48 q) :
@@ -37,7 +37,7 @@ theorem B_in {m : MachineData} (hpre : Pre m) {q : BitVec 64} (h : InRange (B m)
   have := q.isLt
   omega_only [hB, hW, h0, w0, h, this]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem inRange_le {a q : BitVec 64} {n n' : Nat} (h : InRange a n q) (hle : n ≤ n') : InRange a n' q := by
   unfold InRange at *
   omega

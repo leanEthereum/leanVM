@@ -34,7 +34,7 @@ structure Pt (m : MachineData) (s : Sponge) (o : Nat) (chs : List (List (BitVec 
   mem : Mem m s o chs st.data.dmem
 
 /-- **The loop's head** after `t` rounds. -/
-structure H [XHost] (k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop where
+structure H [XHostV] (k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 17)
   lt : t < rndOf m
   ok : (runRS m t).err = false
@@ -48,7 +48,7 @@ omit [AllocModel] in
 theorem B_ret8 (m : MachineData) : B m + BitVec.ofNat 64 72 = rspOf m + 8#64 := by
   rw [show BitVec.ofNat 64 72 = BitVec.ofNat 64 64 + BitVec.ofNat 64 8 from rfl, ← BitVec.add_assoc, B_ret]
 
-variable [XHost]
+variable [XHostV]
 
 /-- The frame: data memory at every point, not wrapping. -/
 theorem B_ok {m : MachineData} (hpre : Pre m) {s : Sponge} {o : Nat} {chs : List (List (BitVec 64))} {d : DataMem}

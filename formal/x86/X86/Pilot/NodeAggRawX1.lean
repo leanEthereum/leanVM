@@ -35,7 +35,7 @@ theorem sep_head {a : BitVec 64 × Nat} {l : List (BitVec 64 × Nat)} (h : Sep (
     (hb : b ∈ l) (h0 : a.2 ≠ 0) (h0' : b.2 ≠ 0) : Apart a.1 a.2 b.1 b.2 :=
   (List.pairwise_cons.mp h).1 b hb h0 h0'
 
-variable [XHost] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
 
 /-- The frame bytes the copy loops write: 384 to 416 and 704 to 768. -/
 def CpF (m : MachineData) (q : BitVec 64) : Prop :=

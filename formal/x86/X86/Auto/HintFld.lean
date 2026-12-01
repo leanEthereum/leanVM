@@ -19,7 +19,7 @@ open X86.Pilot.NodeAggCallees (rhVec)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 theorem outRd {t : Nat} {S : SState} {d' : MachineData} (hpre : Pre m) (hm : Match (E k m t) S d')
     (hr : S.regions[1]? = some 40) {off : Nat} (ho : off + 4 ≤ 40) :
@@ -41,7 +41,7 @@ theorem tagVal {t c : Nat} {S : SState} {d' : MachineData} (hpre : Pre m) (hm : 
   simp only [Sym.eval, BitVec.toNat_ofNat]
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem kind_dst {t j : Nat} (h : kind t j = .dst) : j ≤ 2 := by
   unfold kind at h
   split at h
@@ -49,7 +49,7 @@ theorem kind_dst {t j : Nat} (h : kind t j = .dst) : j ≤ 2 := by
     omega
   · split at h <;> cases h
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem kind_flg {t j : Nat} (h : kind t j = .flg) : j = 8 := by
   unfold kind at h
   split at h
@@ -107,7 +107,7 @@ theorem fld_val {t j off : Nat} {S : SState} {d' : MachineData} (hpre : Pre m) (
     · have h0 : u32At m.dmem (wP m) (4 * (j + 1)) = 0 := by omega
       simp [h0]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem rvOut_get {d : DataMem} {i : Nat} (hi : i < 10) :
     (rvOut d m).getD i 0 = u32At d (outP m) (4 * i) := by
   unfold rvOut

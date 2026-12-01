@@ -188,7 +188,7 @@ theorem Elems.keepH {R : Nat → DataMem → BitVec 64 → Prop} {d d' : DataMem
     omega)
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
 
 /-- A range of a region that is not an element region misses every heap range. -/
@@ -234,7 +234,7 @@ theorem leafTo (hA : At2H k m0 fsz O A P g st) {σ0 : List (Nat × Sym)} {cs : L
   simp only [nextOk, Bool.and_eq_true, List.isEmpty_iff] at hok
   exact leafNext hA hok.1.1 (Nat.le_refl _) hok.1.2 hok.2 hQ
 
-omit [XHost] in
+omit [XHostV] in
 theorem Cut2H.with_heap {B : Cut2H} {h : List (Sym × Sym)} (hB : B.heap = h) (hr : B.hregs = []) :
     ({ B with heap := h, hregs := [] } : Cut2H) = B := by
   cases B
@@ -310,7 +310,7 @@ theorem leafRet (hA : At2H k m0 fsz O A P g st) {a : Sym} {cs : List (SBool × B
 
 /-! ## A callee on the stack -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem writesWithin_limOf (S : SState) : writesWithin S (limOf S) = true := by
   unfold writesWithin limOf
   exact List.all_eq_true.mpr fun w hw => List.any_eq_true.mpr ⟨_, List.mem_map.mpr ⟨w, hw, rfl⟩, by simp⟩
@@ -408,7 +408,7 @@ theorem ev_load {c : Cut} {d : MachineData} {r o : Nat} {b : BitVec 64} {n : Nat
     (Sym.load r o 8).eval (c.envAt k g d) = word d.dmem (b + BitVec.ofNat 64 o) :=
   load_eq hb hmap ho
 
-omit [XHost] in
+omit [XHostV] in
 /-- `B`'s regions apart from `(x, l)`, its only region the frame. -/
 theorem sep_frame {B : Cut2H} {g' : Nat → BitVec 64} (hB : B.rs = [(17, fsz + 8)]) {x : BitVec 64} {l : Nat}
     (h : Apart x l (g' 17) (fsz + 8)) :
@@ -420,7 +420,7 @@ theorem sep_frame {B : Cut2H} {g' : Nat → BitVec 64} (hB : B.rs = [(17, fsz + 
     exact .inr (.inr h.symm)
   · simp at hb
 
-omit [XHost] in
+omit [XHostV] in
 /-- The footprint with one heap range and no outer range: that range or the frame. -/
 theorem foot_one {x : BitVec 64} {l : Nat} {a : BitVec 64} (h : Foot m0 fsz [] [(x, l)] a) :
     InRange x l a ∨ InRange (rspOf m0 - BitVec.ofNat 64 fsz) fsz a := by
@@ -431,7 +431,7 @@ theorem foot_one {x : BitVec 64} {l : Nat} {a : BitVec 64} (h : Foot m0 fsz [] [
     subst ho
     exact .inl h
 
-omit [XHost] in
+omit [XHostV] in
 /-- The footprint with no heap range and no outer range: the frame. -/
 theorem foot_nil {a : BitVec 64} (h : Foot m0 fsz [] [] a) : InRange (rspOf m0 - BitVec.ofNat 64 fsz) fsz a := by
   rcases h with h | ⟨o, ho, _⟩ | ⟨o, ho, _⟩
@@ -444,7 +444,7 @@ theorem H_vars {c : Cut2H} {a b : Nat} (hc : c.heap = [(.var a, .var b)]) (d : M
     c.H k g d = [(g a, (g b).toNat)] := by
   simp only [Cut2H.H, heapOf, hc, List.map_cons, List.map_nil, ev_var, vars_envAt]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The frame's base ghost. -/
 theorem Fixed.frame (h : Fixed m0 fsz g) : g 17 = rspOf m0 - BitVec.ofNat 64 fsz := by
   rw [← h.base, BitVec.add_sub_cancel]
@@ -458,7 +458,7 @@ def aliasOkL (σ : List (Nat × Sym)) (A B : Cut) (q : Sym × Nat × Int) : Bool
   | some (j, _), some t => linEq t (.bin .add .W64 (sv σ j) (.lit (BitVec.ofInt 64 q.2.2).toNat))
   | _, _ => false
 
-omit [XHost] in
+omit [XHostV] in
 theorem aliasL_of [Labels] {σ : List (Nat × Sym)} {A B : Cut} {g g' : Nat → BitVec 64} {d d' : MachineData}
     {ret ret' : BitVec 64} (hv : GOk σ [] (A.env g d ret) g') {q : Sym × Nat × Int} (h : aliasOkL σ A B q = true) :
     q.1.eval (B.env g' d' ret') = (B.env g' d' ret').base q.2.1 + BitVec.ofInt 64 q.2.2 := by

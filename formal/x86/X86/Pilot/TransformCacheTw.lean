@@ -56,7 +56,7 @@ theorem twAcc {d : MachineData} {self x : BitVec 64} {L : Nat} (hdi : d.regs.get
   rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem callTw {k : Nat} (hp : Placed code k) (htw : Spec (Labels.label twL) Twiddle.Pre Twiddle.Post)
     {m : MachineData} (hpre : Pre m) {j : Nat} {x : BitVec 64} {c : Nat → BitVec 64} (st : MachineState)

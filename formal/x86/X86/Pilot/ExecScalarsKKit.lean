@@ -88,7 +88,7 @@ theorem rec_map {m : MachineData} {a : BitVec 64} (h : Mapped m.dmem a 40) {o : 
   unfold at'
   rwa [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-variable [AllocModel] [XHost] {S : Sem} {GR : GRep S}
+variable [AllocModel] [XHostV] {S : Sem} {GR : GRep S}
 
 /-- **The operands** as the arm's registers hold them. -/
 theorem offs {kk : Nat} {m : MachineData} {s : StW S.G} {st : MachineState} (hA : ArmAt GR kk m s st) {k : KOp}
@@ -142,7 +142,7 @@ theorem offs {kk : Nat} {m : MachineData} {s : StW S.G} {st : MachineState} (hA 
     rw [hr8, trunc_ofNat (h4 32 (by decide))]
     rfl
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem kcOp_lt (c : Nat) : (kcOp c).1 < 8 := by
   unfold kcOp
   repeat' split

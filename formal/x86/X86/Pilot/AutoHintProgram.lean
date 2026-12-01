@@ -16,7 +16,7 @@ open X86 X86.Code X86.Auto.Hint
 
 @[expose] public section
 
-variable [XHost] {m : MachineData}
+variable [XHostV] {m : MachineData}
 
 /-- **`hint`'s jump table**: its sixteen labels, in order. -/
 theorem hintTables (h : ImageLoaded m) :
@@ -42,7 +42,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `isa::bytes::Reader::hint` for the records whose tag reads nothing more: `RecOk` of the model's hint, or `None`. -/
-theorem autoHintPure [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) :
+theorem autoHintPure [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Hint_ff2c07b7.offset) (fun m => X86.Auto.Hint.Pre m ∧ X86.Auto.Hint.Pure m)
       X86.Auto.Hint.Post :=
   X86.Auto.Hint.specPure (X86.Code.F.Hint_ff2c07b7.placed h)

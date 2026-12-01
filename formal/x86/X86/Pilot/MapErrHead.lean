@@ -20,7 +20,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The entry's environment: the frame, the source, the destination. -/
 def envE (m : MachineData) (ret : BitVec 64) : Env :=
@@ -46,7 +46,7 @@ theorem envE_ok {m : MachineData} (hpre : Pre m) (ret : BitVec 64) : (envE m ret
   unfold envE
   match_with using [SE] [hrsp, hrsi, hrdi] []
 
-omit [XHost] in
+omit [XHostV] in
 theorem loadE {m : MachineData} (hpre : Pre m) (ret : BitVec 64) {o : Nat} (ho : o + 8 ≤ 120) :
     (envE m ret).load 1 o 8 = eAt m o := by
   rw [envE, load_eq (r := 1) rfl hpre.sM ho]

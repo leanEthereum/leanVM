@@ -95,7 +95,7 @@ structure PreR (m : MachineData) : Prop where
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The contract**, `finish_grow`'s from libc calls that succeed: placed anywhere, `do_reserve_and_handle` for
 16-byte elements grows the vector to `max(4, max(2 * cap, len + additional))` when that does not overflow and its

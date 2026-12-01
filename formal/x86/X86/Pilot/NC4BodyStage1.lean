@@ -17,7 +17,7 @@ open X86.Pilot.NC4BodyWalks1 X86.Pilot.NC4BodySteps1 X86.Pilot.NC4BodySteps4 X86
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Stage 1**: from task `j`'s head to 117. -/
 theorem toM117 {k : Nat} (hp : Placed code k) (hls : Spec (Labels.label lsL) LayerState.Pre LayerState.Post)

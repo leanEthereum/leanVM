@@ -18,7 +18,7 @@ open X86.Conc
 
 @[expose] public section
 
-variable [XHost] {env : Env} {S S' : SState} {m : MachineData}
+variable [XHostV] {env : Env} {S S' : SState} {m : MachineData}
 
 /-- Every result of `o` covers the `n` bytes at `A`. -/
 def CovO (env : Env) (A : BitVec 64) (n : Nat) (o : Option (SState × Exit)) : Prop :=
@@ -27,32 +27,32 @@ def CovO (env : Env) (A : BitVec 64) (n : Nat) (o : Option (SState × Exit)) : P
 section
 variable {A : BitVec 64} {n : Nat}
 
-omit [XHost] in
+omit [XHostV] in
 theorem covO_bind {α : Type} {o : Option α} {f : α → Option (SState × Exit)}
     (h : ∀ a, o = some a → CovO env A n (f a)) : CovO env A n (o >>= f) := fun b hb ↦ by
   obtain ⟨a, ha, hf⟩ := Option.bind_eq_some_iff.mp hb
   exact h a ha b hf
 
-omit [XHost] in
+omit [XHostV] in
 theorem covO_wd {o : Option SState} {f : SState → Option (SState × Exit)}
     (ho : ∀ S1, o = some S1 → Covers env S1 A n) (hf : ∀ S1, Covers env S1 A n → CovO env A n (f S1)) :
     CovO env A n (o >>= f) :=
   covO_bind fun S1 h ↦ hf S1 (ho S1 h)
 
-omit [XHost] in
+omit [XHostV] in
 theorem covO_some {S1 : SState} {e : Exit} (h : Covers env S1 A n) : CovO env A n (some (S1, e)) :=
   fun _ hb ↦ by cases hb; exact h
 
-omit [XHost] in
+omit [XHostV] in
 theorem Covers.setFlags {S1 : SState} (h : Covers env S1 A n) (f : SFlags) : Covers env (S1.setFlags f) A n := h
 
-omit [XHost] in
+omit [XHostV] in
 theorem nil_cov {L : List (BitVec 64 × Nat)} (hL : L = []) : ∀ r ∈ L, Covers env S' r.1 r.2 := by
   subst hL
   intro _ h
   cases h
 
-omit [XHost] in
+omit [XHostV] in
 theorem cov_one {L : List (BitVec 64 × Nat)} {o : Option (SState × Exit)} {x : Exit} (hL : L = [(A, n)])
     (hc : CovO env A n o) (h : o = some (S', x)) : ∀ r ∈ L, Covers env S' r.1 r.2 := by
   subst hL

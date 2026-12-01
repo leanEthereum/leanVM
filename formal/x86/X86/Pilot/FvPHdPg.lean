@@ -38,14 +38,14 @@ theorem byteOf_b01 (y : BitVec 64) : byteOf (Sym.bytesOf y 0 1) 0 = byteOf y 0 :
   simp [BitVec.toNat_ofNat]
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-- `Fz` but the bytes not data memory at the entry. -/
 def FzW (K : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
   InRange (W K m) (stack + K - frame) q ∨ InRange (fa m 1920) 120 q ∨ InRange (fa m 11792) 232 q ∨
     InRange (fa m 6152) 232 q ∨ InRange base size q
 
-omit [XHost] in
+omit [XHostV] in
 theorem fzw_of {q : BitVec 64} (h : Fz K m q) (hs : (m.dmem.get? q).isSome) : FzW K m q := by
   rcases h with h | h | h | h | h | h
   · exact .inl h
@@ -193,7 +193,7 @@ theorem frP_ok (hpre : Pre K Kn M m) {d : MachineData} (hk : Kept m.dmem d.dmem)
     rw [hsz] at hi
     exact hfr i hi
 
-omit [XHost] in
+omit [XHostV] in
 /-- A pending drop appended. -/
 theorem Own.snoc {d : MachineData} {L : List Pd} {q : Pd} (h : Own K m d L) (hq : PdOk K m d q)
     (hs : ∀ p ∈ L, PSep m d p q) : Own K m d (L ++ [q]) := by

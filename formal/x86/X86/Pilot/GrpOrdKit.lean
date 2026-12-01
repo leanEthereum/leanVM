@@ -59,9 +59,9 @@ theorem n24_eval [Labels] (E : Env) {x : BitVec 64} (hx : E.regs .rdx = x) (h : 
   omega_only []
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A fresh block's bytes were not data memory. -/
 theorem fresh_none {d d' : DataMem} {p : BitVec 64} {n : Nat} (hF : Fresh d d' p n) {q : BitVec 64}
     (hq : InRange p n q) : d.get? q = none := by

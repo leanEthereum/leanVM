@@ -16,7 +16,7 @@ open X86.Pilot.NC10StageCols X86.Pilot.NC10StageCol X86.Pilot.NC10Stage2Col X86.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The rows loop**: from row `i`'s head to the rows' end. -/
 theorem rows {k : Nat} {cv : Cv} {BP : MachineData → Prop} (hrow : RowOk k cv BP) {m : MachineData} (hpre : Pre m)

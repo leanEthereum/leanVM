@@ -42,21 +42,21 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKi
 /-! ## The model's values -/
 
 /-- `lambda`'s powers, one per ring point then per claim. -/
-def lamsOf [XHost] (m : MachineData) (lam : V) : List V :=
+def lamsOf [XHostV] (m : MachineData) (lam : V) : List V :=
   powersE lam ((ringOf m).points.length + (claimsOf m).length)
 
 /-- `lane_vars`. -/
-def lvOf [XHost] (m : MachineData) : Nat := logN m - 6
+def lvOf [XHostV] (m : MachineData) : Nat := logN m - 6
 
 /-- The terms with the patterns of the first `pc` claims and the first `rd` rings. -/
-def tAt [XHost] (m : MachineData) (pc rd : Nat) : Terms := termsAt (lvOf m) (claimsOf m) (ringOf m) pc rd
+def tAt [XHostV] (m : MachineData) (pc rd : Nat) : Terms := termsAt (lvOf m) (claimsOf m) (ringOf m) pc rd
 
 /-- The table with the rows of the first `cd` claims and the first `rd` rings. -/
-def aOf [XHost] (m : MachineData) (lam : V) (phi : List V) (cd rd : Nat) : List V :=
+def aOf [XHostV] (m : MachineData) (lam : V) (phi : List V) (cd rd : Nat) : List V :=
   aAt (logN m) (lvOf m) (claimsOf m) (lamsOf m lam) (ringOf m) phi cd rd
 
 /-- `n_terms`. -/
-def ntOf [XHost] (m : MachineData) : Nat := clN m + 1 + 128 * nPts m
+def ntOf [XHostV] (m : MachineData) : Nat := clN m + 1 + 128 * nPts m
 
 /-- The frame words `Fix281` reads: the frame's values, the config's, the claims' `Vec`'s. -/
 def kbO : List Nat := fwO ++ [952, 880, 960, 944, 280, 288, 968, 976, 296, 936, 168]
@@ -76,7 +76,7 @@ def WrC [AllocModel] (K : Nat) (m : MachineData) (d : DataMem) (q : BitVec 64) :
   InStk K m q ∨ InRange base size q ∨ d.get? q = none
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-! ## Owned blocks -/
 

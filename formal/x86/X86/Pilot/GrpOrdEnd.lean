@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllo
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What the return needs. -/
 structure MemE (m : MachineData) (rb : BitVec 64) (d : MachineData) : Prop where
@@ -54,7 +54,7 @@ theorem match180 {k : Nat} {m : MachineData} (h : Pre m) {st : MachineState} (hk
       from rfl]
   exact (BitVec.add_zero _).symm
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem mapped_in {d : DataMem} {a q : BitVec 64} {n : Nat} (hM : Mapped d a n) (hN : NoWrap a n)
     (hx : InRange a n q) : (d.get? q).isSome := by
   have hn := hN

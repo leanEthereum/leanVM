@@ -220,7 +220,7 @@ def Ap (x y : BitVec 64 × Nat) : Prop := Apart x.1 x.2 y.1 y.2
 def MN (d : DataMem) (x : BitVec 64 × Nat) : Prop := Mapped d x.1 x.2 ∧ NoWrap x.1 x.2
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The static unwritten cell. -/
 def zA : BitVec 64 := (Labels.label zL).toBitVec
@@ -406,16 +406,16 @@ def Ret (m : MachineData) (st : MachineState) : Prop :=
 
 /-! ## Helpers -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem b_add (m : MachineData) : B m + BitVec.ofNat 64 184 = rspOf m := BitVec.sub_add_cancel _ _
 
-omit [XHost] in
+omit [XHostV] in
 theorem b_nat {m : MachineData} (h : 184 ≤ (rspOf m).toNat) : (B m).toNat + 184 = (rspOf m).toNat := by
   unfold B
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem pwg {α : Type} {R : α → α → Prop} {l : List α} (h : l.Pairwise R) {i j : Nat} (hij : i < j)
     (hj : j < l.length) : R (l[i]'(by omega)) (l[j]'hj) :=
   List.pairwise_iff_getElem.mp h i j (by omega) hj hij
@@ -438,7 +438,7 @@ theorem done0 {m : MachineData} {d : DataMem} : Done m d (sOf m) 0 0 := fun i' c
 def SW (m : MachineData) (q : BitVec 64) : Prop :=
   InRange (B m + BitVec.ofNat 64 8) 8 q ∨ InRange (B m + BitVec.ofNat 64 48) 88 q
 
-omit [XHost] in
+omit [XHostV] in
 /-- A walk's writes in those slots lie in them. -/
 theorem inSW {m : MachineData} {env : Env} {lim : List (Nat × Nat × Nat)}
     (hall : lim.all (fun p => p.1 == 0 && ((decide (8 ≤ p.2.1) && decide (p.2.2 ≤ 16)) ||
@@ -459,7 +459,7 @@ theorem inSW {m : MachineData} {env : Env} {lim : List (Nat × Nat × Nat)}
   · exact .inr ((inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega)).mpr
       ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩)
 
-omit [XHost] in
+omit [XHostV] in
 theorem sw_frm {m : MachineData} {q : BitVec 64} (hk : NoWrap (B m) 192) (h : SW m q) : InRange (B m) 184 q := by
   rcases h with h | h
   · exact h.widen (by decide) (hk.mono (by decide)) (by decide)
@@ -491,7 +491,7 @@ theorem fix_sw {m : MachineData} (hpre : Pre m) {d d' : MachineData} (hF : Fix m
     · exact hq
     · exact .inr (.inr (.inr (sw_frm hkB hq)))
 
-omit [XHost] in
+omit [XHostV] in
 theorem mlen_le (m : MachineData) (x : BitVec 64) :
     (mlen m x).toNat ≤ (clen m 0 x).toNat ∧ (mlen m x).toNat ≤ (clen m 1 x).toNat ∧
       (mlen m x).toNat ≤ (clen m 2 x).toNat := by
@@ -499,7 +499,7 @@ theorem mlen_le (m : MachineData) (x : BitVec 64) :
   simp only [BitVec.lt_def]
   split <;> split <;> omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem clen_pos {m : MachineData} {k : Nat} {x : BitVec 64}
     (hg : x < cntK m k → (widthK m k).toNat * x.toNat < (lenK m k).toNat) (h : 0 < (clen m k x).toNat) :
     x < cntK m k ∧ (widthK m k).toNat * x.toNat + (clen m k x).toNat ≤ (lenK m k).toNat ∧
@@ -518,7 +518,7 @@ theorem clen_pos {m : MachineData} {k : Nat} {x : BitVec 64}
   · simp only [hc, ↓reduceIte] at h
     exact absurd h (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 theorem lo_nat {m : MachineData} (hov : (nOf m).toNat * eOf m < 2 ^ 64) {i : Nat} (hi : i ≤ eOf m) :
     (loOf m i).toNat = (nOf m).toNat * i / (nbOf m).toNat := by
   have he : eOf m < 2 ^ 64 := (m.regs.get64 .rdx).isLt
@@ -527,13 +527,13 @@ theorem lo_nat {m : MachineData} (hov : (nOf m).toNat * eOf m < 2 ^ 64) {i : Nat
   rw [BitVec.toNat_udiv, BitVec.toNat_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : i < 2 ^ 64),
     Nat.mod_eq_of_lt (by omega)]
 
-omit [XHost] in
+omit [XHostV] in
 theorem hi_lo (m : MachineData) (i : Nat) : hiOf m i = loOf m (i + 1) := by
   unfold hiOf loOf
   rw [BitVec.ofNat_add]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 /-- Task `i`'s first word, monotone in `i` up to `e`. -/
 theorem wLo_mono {m : MachineData} (hov : (nOf m).toNat * eOf m < 2 ^ 64) {i i' k : Nat} (h : i ≤ i')
     (h' : i' ≤ eOf m) : wLo m i k ≤ wLo m i' k := by
@@ -730,7 +730,7 @@ theorem done_sw {m : MachineData} (hpre : Pre m) {d d' : DataMem} (h : SameOutsi
 theorem done_eq {m : MachineData} {d d' : DataMem} (h : d' = d) {i c j : Nat} (hD : Done m d i c j) :
     Done m d' i c j := h ▸ hD
 
-omit [XHost] in
+omit [XHostV] in
 theorem fix_eq {m d d' : MachineData} (hF : Fix m d) (h : d'.dmem = d.dmem) (hdf : d'.df = d.df) : Fix m d' := by
   obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9⟩ := hF
   exact ⟨h ▸ a1, h ▸ a2, h ▸ a3, h ▸ a4, fun p hp => h ▸ a5 p hp, h ▸ a6, h ▸ a7, hdf.trans a8, h ▸ a9⟩
@@ -836,7 +836,7 @@ theorem done_last {m : MachineData} {d : DataMem} {i c : Nat} (hD : Done m d i (
     obtain ⟨-, -, -, h4, -⟩ := hv
     omega)
 
-omit [XHost] in
+omit [XHostV] in
 theorem shl12 (c : Nat) : BitVec.ofNat 64 c <<< 12 + BitVec.ofNat 64 4096 = BitVec.ofNat 64 (c + 1) <<< 12 := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
@@ -910,7 +910,7 @@ theorem postBlk {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
 
 /-! ## The chunk's and the task's ends -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem bv_beq_ofNat {x : Nat} (hx : x < 2 ^ 64) (y : BitVec 64) : (BitVec.ofNat 64 x == y) = decide (x = y.toNat) := by
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
   constructor
@@ -1035,17 +1035,17 @@ structure DV (m : MachineData) (env : Env) : Prop where
   l : ∀ k < 3, env.load 1 (32 * k + 16) 8 = lenK m k
   c : ∀ k < 3, env.load 1 (32 * k + 24) 8 = cntK m k
 
-omit [XHost] in
+omit [XHostV] in
 theorem ult_eq (x y : BitVec 64) : x.ult y = decide (x < y) := by
   by_cases h : x < y
   · rw [decide_eq_true h]; exact BitVec.ult_iff_lt.mpr h
   · rw [decide_eq_false h]; exact Bool.eq_false_iff.mpr fun h' => h (BitVec.ult_iff_lt.mp h')
 
-omit [XHost] in
+omit [XHostV] in
 theorem ite_ult (x y a b : BitVec 64) : (if x.ult y = true then a else b) = (if x < y then a else b) := by
   by_cases h : x < y <;> simp only [ult_eq, h, decide_true, decide_false, Bool.false_eq_true, ↓reduceIte]
 
-omit [XHost] in
+omit [XHostV] in
 theorem ite_not_ult (x y a b : BitVec 64) : (if (!x.ult y) = true then a else b) = (if x < y then b else a) := by
   by_cases h : x < y <;> simp only [ult_eq, h, decide_true, decide_false, Bool.not_true, Bool.not_false,
     Bool.false_eq_true, ↓reduceIte]
@@ -1293,7 +1293,7 @@ theorem keepRegs {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     (h : keepR S l = true) : ∀ r ∈ l, d.regs.get64 r = env.regs r := fun r hr =>
   hm.regs r _ (beq_iff_eq.mp (List.all_eq_true.mp h r hr))
 
-omit [XHost] in
+omit [XHostV] in
 theorem shr16 (x : BitVec 64) : BinOp.apply .shr .W64 x (BitVec.ofNat 64 16) = x >>> 16 := by
   simp only [BinOp.apply, low_W64, ext_W64]
   rfl
@@ -1358,7 +1358,7 @@ theorem col0 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i 
     exact ⟨hpc', jMove hH hd hm'.df (keepRegs hm' hk0), (hm'.regs .r14 _ h14).trans hx,
       (hm'.regs .rbx _ hbx).trans hps, hin⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem zx_off (x : BitVec 64) : UnOp.apply (.zext .W16) .W32 x = offOf x := by
   apply BitVec.eq_of_toNat_eq
   unfold offOf
@@ -1366,13 +1366,13 @@ theorem zx_off (x : BitVec 64) : UnOp.apply (.zext .W16) .W32 x = offOf x := by
   simp only [UnOp.apply, ext, low, BitVec.toNat_setWidth, Width.bits]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem off_lt (x : BitVec 64) : (offOf x).toNat < 2 ^ 16 := by
   unfold offOf
   rw [BitVec.toNat_and, show (0xffff : BitVec 64).toNat = 2 ^ 16 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
   exact Nat.mod_lt _ (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 theorem pg_eq (P p : BitVec 64) :
     BinOp.apply .add .W64 P (BinOp.apply .shl .W64 (BinOp.apply .add .W64 p (BinOp.apply .mul .W64 p
       (BitVec.ofNat 64 2))) (BitVec.ofNat 64 3)) = P + p * 24 := by
@@ -1384,7 +1384,7 @@ theorem pg_eq (P p : BitVec 64) :
   rw [show (24 : BitVec 64).toNat = 24 from rfl]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem cell_eq (Q o : BitVec 64) (ho : o.toNat < 2 ^ 16) :
     BinOp.apply .add .W64 Q (BinOp.apply .shl .W32 (BinOp.apply .add .W64 o (BinOp.apply .mul .W64 o
       (BitVec.ofNat 64 2))) (BitVec.ofNat 64 3)) = Q + o * 24 := by
@@ -1464,7 +1464,7 @@ theorem col1 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i 
 
 /-! ## The cell: the column written -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem uniq {w c j c' j' : Nat} (hj : j < w) (hj' : j' < w) (h : w * c' + j' = w * c + j) : c' = c ∧ j' = j := by
   have hw : 0 < w := by omega
   have h1 : (w * c' + j') / w = c' := by rw [Nat.mul_add_div hw, Nat.div_eq_of_lt hj', Nat.add_zero]
@@ -1586,7 +1586,7 @@ theorem eAp2 {m : MachineData} (hpre : Pre m) {i c j k1 k2 : Nat} (hv : Vld m i 
   rw [hA1, hA2]
   exact (bufAp hpre h1 h2 hne).shift hn1 hn2 (by omega) (by omega) (by decide) (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 theorem j8 (j : Nat) : BitVec.ofNat 64 j * BitVec.ofNat 64 8 = BitVec.ofNat 64 (8 * j) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_mul, BitVec.toNat_ofNat]
@@ -1634,7 +1634,7 @@ theorem fix_col {m d d' : MachineData} (hpre : Pre m) {i c j : Nat} (hv : Vld m 
     · exact .inr (.inl (eIn hpre hv (by decide) hq))
     · exact .inr (.inr (.inl (eIn hpre hv (by decide) hq)))
 
-omit [XHost] in
+omit [XHostV] in
 theorem crMove {m : MachineData} {i c : Nat} {d d' : MachineData} (hR : CR m i c d)
     (hr : ∀ r ∈ colR, d'.regs.get64 r = d.regs.get64 r)
     (hw : ∀ o, o + 8 ≤ 192 → word d'.dmem (B m + BitVec.ofNat 64 o) = word d.dmem (B m + BitVec.ofNat 64 o)) :
@@ -1645,7 +1645,7 @@ theorem crMove {m : MachineData} {i c : Nat} {d d' : MachineData} (hR : CR m i c
     (show rspOf d' = rspOf d from gsp).trans hR.rsp, (hw 48 (by decide)).trans hR.s48,
     (hw 56 (by decide)).trans hR.s56⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem jrMove {m : MachineData} {c j : Nat} {d d' : MachineData} (hJ : JR m c j d)
     (hr : ∀ r ∈ colR, d'.regs.get64 r = d.regs.get64 r) (h12 : d'.regs.get64 .r12 = BitVec.ofNat 64 (j + 1)) :
     JR m c (j + 1) d' := by

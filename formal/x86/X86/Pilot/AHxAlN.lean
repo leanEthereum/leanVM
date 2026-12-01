@@ -37,7 +37,7 @@ structure L41 (m : MachineData) (e : DataMem) : Prop where
   clt : clA m < 2 ^ 28
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The point 41: as 37. -/
 structure H41 (k : Nat) (m : MachineData) (e : DataMem) (st : MachineState) : Prop where

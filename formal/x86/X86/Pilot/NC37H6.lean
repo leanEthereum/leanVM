@@ -16,9 +16,9 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem inRange_add' {q : BitVec 64} {n o t : Nat} (hq : NoWrap q n) (ho : o + 8 ≤ n) (ht : t < 8) :
     InRange q n (q + BitVec.ofNat 64 o + BitVec.ofNat 64 t) := by
   rw [← add_ofNat_add]

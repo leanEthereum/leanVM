@@ -62,7 +62,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
     (144, reg m .rbp), (152, word m.dmem (rspOf m))]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `g_pow(e)` with the entry's tables: `G_LOW[e]`, or `G_LOW[e & 0xFFFF] * G_HIGH[e >> 16]`, `e` as a `u32`. -/
 def gpv (m : MachineData) (e : BitVec 64) : BitVec 64 :=

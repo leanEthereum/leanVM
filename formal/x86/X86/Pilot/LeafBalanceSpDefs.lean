@@ -98,7 +98,7 @@ theorem grps_le (L : LSt) {t : Nat} (h : ∀ t' < t, (L.rows.getD t' []).length 
 /-! ## The cuts -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The spare buffers but tree `t`'s. -/
 def spOth (d : DataMem) (m : MachineData) (t : Nat) : List (BitVec 64 × Nat) :=

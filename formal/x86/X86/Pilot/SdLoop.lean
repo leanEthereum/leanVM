@@ -82,7 +82,7 @@ theorem wsOk (m : MachineData) (dw : Nat → BitVec 64) (c cw : BitVec 64) : WsO
 section
 variable [AllocModel]
 
-variable [XHost]
+variable [XHostV]
 
 /-- What the head's memory `d0` gives every turn. -/
 structure Fx (m : MachineData) (dw : Nat → BitVec 64) (d0 : DataMem) (c cw : BitVec 64) : Prop where

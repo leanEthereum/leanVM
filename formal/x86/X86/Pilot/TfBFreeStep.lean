@@ -14,7 +14,7 @@ open X86.Cfg X86.Pilot.NC35FinDiv
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`free`, then to the recursive calls' loop at turn 0.** -/
 theorem lyFree {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)

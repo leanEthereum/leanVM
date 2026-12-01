@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.From_iter_8f0289cc X86.Alloc X86.AllocModel X86.Pilot.Ma
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- At `g_pow(b_i)`. -/
 structure AtG (k : Nat) (m : MachineData) (p : BitVec 64) (i : Nat) (st : MachineState) : Prop where

@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What a cut keeps through a walk and `__rust_alloc`, the new block `p`. -/
 structure AllocAfter (D : Nat) (m : MachineData) (d d2 : MachineData) (p : BitVec 64) (np : Nat) : Prop where
@@ -105,14 +105,14 @@ theorem alloc_cut {k i : Nat} {env : Env} {st st1 : MachineState} {R : MachineSt
     rw [e2]
     exact hw1 _ (by omega_only [ea, hqn, hj]) (by rw [ea]; omega_only [hqw, hW, h0, hk0, hj])
 
-omit [XHost] in
+omit [XHostV] in
 /-- The weights through `__rust_alloc`. -/
 theorem Wts.alloc {D : Nat} {m : MachineData} {w : BitVec 64} {d d2 : MachineData} {p : BitVec 64} {np : Nat}
     (h : Wts m w d.dmem) (aa : AllocAfter D m d d2 p np) (hn : 0 < nW m) : Wts m w d2.dmem :=
   ⟨h.hd.fw aa.fw (by decide) (by decide), aa.blk w _ h.bk (by omega), fun i hi j hj =>
     (aa.bw w _ h.bk (by omega) _ (by omega)).trans (h.val i hi j hj)⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- Slot values through `__rust_alloc`. -/
 theorem AccV.alloc {D : Nat} {m : MachineData} {a : BitVec 64} {d d2 : MachineData} {p : BitVec 64} {np : Nat}
     {c : Nat → Nat → BitVec 64} (h : AccV a d.dmem c) (aa : AllocAfter D m d d2 p np) (hb : NBlk m a 32768 d.dmem) :

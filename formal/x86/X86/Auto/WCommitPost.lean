@@ -19,9 +19,9 @@ open X86.Pilot.SOCS0 (blk_of CWPost0 CWPost cwM_congr node_congr)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {SX : Nat} {m d : MachineData}
+variable [XHostV] [AllocModel] {SX : Nat} {m d : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 theorem levelAt_of {a a' : Args} {d0 d1 d : DataMem} {lp : BitVec 64} {k : Nat} (hk : Kept d0 d1)
     (hn : a'.node = a.node) (hl : a'.ld = a.ld) (h : LevelAt a' d1 d lp k) : LevelAt a d0 d lp k :=
   ⟨by rw [← hl]; exact h.cap, by rw [← hl]; exact h.len, by rw [← hl]; exact blk_of hk h.blk, fun t ht j hj => by

@@ -221,7 +221,7 @@ def Prog (m : MachineData) (d : DataMem) (i j : Nat) : Prop :=
     word d (loE m (Wn m * i' + j') + BitVec.ofNat 64 (8 * w)) = newW m i' j' w
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the tasks' chunks start within the view and `highs` (else the Rust panics); the stack, the
 closure, `chunk`, `lows`, `highs`, `r` and `reduce`'s table data memory, apart, not wrapping; `lows` and `r` 32-byte
@@ -531,7 +531,7 @@ theorem subN {a b : Nat} (hb : b ≤ a) (ha : a < 2 ^ 64) :
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The places of the frame, the saves and the stack. -/
 theorem gp {m : MachineData} (hpre : PreR m) :
@@ -658,7 +658,7 @@ theorem w120_keep {m : MachineData} (hpre : PreR m) {d d' : DataMem} {X : BitVec
     unfold AvT LA at this
     omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- An element done before task `i`'s element `j` lies below it. -/
 theorem done_lt {m : MachineData} {i j i' j' : Nat} (hi : i' ≤ i) (hj : if i' < i then j' < cnt m i' else j' < j) :
     Wn m * i' + j' < Wn m * i + j := by
@@ -703,7 +703,7 @@ theorem prog_keep {m : MachineData} (hpre : PreR m) {i j : Nat} (hx : Wn m * i +
   rw [keepW hf (by rw [e]; omega) fun p hp => by have := hX p hp; rw [e]; omega]
   exact hP i' h1 h2 j' hj w hw
 
-omit [XHost] in
+omit [XHostV] in
 theorem prog_next {m : MachineData} {i : Nat} {d : DataMem} (hP : Prog m d i (cnt m i)) : Prog m d (i + 1) 0 := by
   intro i' h1 h2 j' hj w hw
   split at hj
@@ -763,15 +763,15 @@ theorem ofN_eq {n : Nat} (hn : n < 2 ^ 64) (x : BitVec 64) : BitVec.ofNat 64 n =
 theorem toN (x : BitVec 64) : x = BitVec.ofNat 64 x.toNat := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem cst_of_eq {m : MachineData} {st st' : MachineState} (hd : st'.data.dmem = st.data.dmem) (hC : Cst m st) :
     Cst m st' := by
   obtain ⟨a, b, c, d, e, f, g, h⟩ := hC
   exact ⟨hd ▸ a, hd ▸ b, hd ▸ c, hd ▸ d, hd ▸ e, hd ▸ f, hd ▸ g, hd ▸ h⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem fix_of_eq {m : MachineData} {st st' : MachineState} (hd : st'.data.dmem = st.data.dmem)
     (hb : st'.data.regs.get64 .rbp = st.data.regs.get64 .rbp) (hdf : st'.data.df = st.data.df) (hF : Fix m st) :
     Fix m st' :=
@@ -900,7 +900,7 @@ theorem lt64 {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A task's count and its tests, from the registers and the frame at its head. -/
 theorem head_vals {k : Nat} {m : MachineData} (hpre : PreR m) {i : Nat} {st : MachineState} (hH : OH k m i st) :
@@ -954,7 +954,7 @@ theorem head_vals {k : Nat} {m : MachineData} (hpre : PreR m) {i : Nat} {st : Ma
     simp only [decide_eq_false_iff_not, Nat.not_lt]
     exact hh
 
-omit [XHost] in
+omit [XHostV] in
 /-- Frame writes between `lo` and `hi`. -/
 theorem inLim {m : MachineData} {lim : List (Nat × Nat × Nat)} {lo hi : Nat}
     (hl : lim.all (fun q => decide (lo ≤ q.2.1) && decide (q.2.2 ≤ hi)) = true) {p : BitVec 64}
@@ -1063,7 +1063,7 @@ theorem ohead {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {
 end
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem loE_nat {m : MachineData} (hpre : PreR m) {x : Nat} (hx : x < Ln m) :
     (loE m x).toNat = (loP m).toNat + 128 * x := by
@@ -1079,7 +1079,7 @@ theorem hiE_nat {m : MachineData} (hpre : PreR m) {x : Nat} (hx : x < Hn m) :
   unfold hiE
   rw [toNat_add_ofNat _ _ (by omega)]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The element's address as the binary keeps it: R13 + R15 = its base + 96. -/
 theorem loA_eq {m : MachineData} (i j : Nat) :
     BinOp.apply .add .W64 (loB m i) (BitVec.ofNat 64 (128 * j)) = loE m (Wn m * i + j) + BitVec.ofInt 64 96 := by
@@ -1089,7 +1089,7 @@ theorem loA_eq {m : MachineData} (i j : Nat) :
   rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add,
     show 128 * (Wn m * i) + 96 + 128 * j = 128 * (Wn m * i + j) + 96 by rw [Nat.mul_add]; omega]
 
-omit [XHost] in
+omit [XHostV] in
 theorem hiA_eq {m : MachineData} (i j : Nat) :
     BinOp.apply .add .W64 (hiB m i) (BitVec.ofNat 64 (128 * j)) = hiE m (Cn m * i + j) + BitVec.ofInt 64 96 := by
   rw [show BitVec.ofInt 64 96 = BitVec.ofNat 64 96 from rfl]
@@ -1198,7 +1198,7 @@ theorem el_keep {m : MachineData} (hpre : PreR m) {i j : Nat} (h1 : sOf m ≤ i)
 end
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem mapEI {m : MachineData} (hpre : PreR m) {i j : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) (hj : j < cnt m i)
     {d : MachineData} (hk : Kept m.dmem d.dmem) :
@@ -1347,7 +1347,7 @@ theorem icall {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) Mu
 end
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **An element's second call**: `reduce` of the product. -/
 theorem mcall {k : Nat} (hp : Placed code k) (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post)
@@ -1489,7 +1489,7 @@ theorem prog_step {m : MachineData} (hpre : PreR m) {i j : Nat} (hx : Wn m * i +
 end
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **An element's end**: `lo + reduce(...)` stored; the next element, or the task's end. -/
 theorem iback {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {i j : Nat} (st : MachineState)
@@ -1622,7 +1622,7 @@ theorem mo_succ {m : MachineData} {i : Nat} (hi : i < eOf m) : Mo m i = Mo m (i 
   rw [show eOf m - i = (eOf m - (i + 1)) + 1 by omega, Nat.succ_mul]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The entry**: the prologue; no tasks and the exit, or the first task's head. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) :

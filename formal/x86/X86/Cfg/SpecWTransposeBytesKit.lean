@@ -23,7 +23,7 @@ theorem wX_w : allWithin (run code jumps [] 160 SX) [] = true := by decide +kern
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun p => InRange (outOf m) 1024 p ∨ InRange (W m) 4304 p
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The frame. -/
 theorem covF {m : MachineData} (hpre : Pre m) :

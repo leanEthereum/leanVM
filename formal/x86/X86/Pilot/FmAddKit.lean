@@ -20,7 +20,7 @@ open X86.Code.F.Add_cbd8d89a (code)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The places**, as numbers. -/
 theorem geo {m : MachineData} (hpre : Pre m) :
@@ -76,7 +76,7 @@ theorem ee_wf {m : MachineData} (hpre : Pre m) {r : BitVec 64} : (EE m r).WF := 
   unfold NoWrap at hbn hpn hjn
   env_auto
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem bk (m : MachineData) : B m + BitVec.ofNat 64 216 = rspOf m := below_add _ _
 
 theorem ee_match {m : MachineData} (hpre : Pre m) {r : BitVec 64} {t : Nat} (ht : t < 7)
@@ -221,7 +221,7 @@ theorem mid_keep {m : MachineData} (hpre : Pre m) {d : DataMem}
     · exact .inr (.inr (.inr (.inr h)))
     · exact .inr (.inl h)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem wat {d : DataMem} {b : BitVec 64} {ws : List (Nat × BitVec 64)} (h : WordsAt d b ws) {o : Nat}
     {v : BitVec 64} (hp : (o, v) ∈ ws) : word d (b + BitVec.ofNat 64 o) = v := h _ hp
 

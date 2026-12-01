@@ -18,7 +18,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- **`multilinear::eq_table`** with the registry's change (`PostS`), given `map_collect`'s contract. -/
-theorem eqTableAutoS [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+theorem eqTableAutoS [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
     (hmc : Auto.ETab.MCSpec D) :
     Spec (Host.addrOf X86.Code.F.Multilinear_eq_table_522dbc3e.offset)
       (fun m => Auto.ETab.Pre D m ∧ Amb (EqTab.Z D (EqTableSerial.nOf m)) m) (Auto.ETab.PostS D) :=
@@ -27,7 +27,7 @@ theorem eqTableAutoS [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc
       X86.Code.F.Multilinear_eq_table_serial_5b3c2f89.entry_at (eqTableSerialAuto h hlibc)) hmc
 
 /-- **`multilinear::eq_table`**: `EqTab.Post` from `Auto.ETab.Pre` with `Amb`, given `map_collect`'s contract. -/
-theorem eqTableAuto [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+theorem eqTableAuto [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
     (hmc : Auto.ETab.MCSpec D) :
     Spec (Host.addrOf X86.Code.F.Multilinear_eq_table_522dbc3e.offset)
       (fun m => Auto.ETab.Pre D m ∧ Amb (EqTab.Z D (EqTableSerial.nOf m)) m) (EqTab.Post D) :=

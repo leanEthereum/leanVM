@@ -54,7 +54,7 @@ theorem addL {g c X s : Nat} (hg : g + 16 * c ≤ 2 ^ 64) (hgl : g < 2 ^ 64) (h 
   · omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The lanes and the weights' rows as numbers. -/
 theorem lanes {m : MachineData} (hpre : Pre m) {t : Nat} (ht : t < nT m) :

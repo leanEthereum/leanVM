@@ -29,7 +29,7 @@ theorem newInN_back {d0 d1 : DataMem} {s b : BitVec 64} {k : Nat} (h : GPowN.New
       cases this
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A range missing `note`'s changes**: data memory, apart from the `GPow`'s 96 bytes, its blocks, the registry
 and `note`'s window. -/

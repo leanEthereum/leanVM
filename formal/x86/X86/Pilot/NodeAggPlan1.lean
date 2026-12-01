@@ -24,7 +24,7 @@ open X86.Pilot.NodeAggRaw
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
 
 /-- The frame bytes the first plan's step may write: below `G`, 72 to 80, 160 to 168, 384 to 480. -/
 def OkP (m : MachineData) (q : BitVec 64) : Prop :=
@@ -36,7 +36,7 @@ def OkP (m : MachineData) (q : BitVec 64) : Prop :=
 def SafeP (m : MachineData) (d : DataMem) (X : BitVec 64 → Prop) : Prop :=
   ∀ q, X q → ((m.dmem.get? q).isSome ∧ OkP m q) ∨ InRange base size q ∨ d.get? q = none
 
-omit [XHost] in
+omit [XHostV] in
 theorem safeP0 {d : DataMem} {X : BitVec 64 → Prop} (h : SafeP m d X) : Safe0 m d X :=
   fun q hx => (h q hx).imp_left And.left
 

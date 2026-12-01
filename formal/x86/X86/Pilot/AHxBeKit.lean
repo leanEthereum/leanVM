@@ -37,7 +37,7 @@ theorem r240_win (hM : MemAt N m (MOf m)) {q : BitVec 64} (hq : InRange (R 240 m
   rw [X86.Sym.inRange_iff (by rw [g1]; omega_only [g3, g4, g2, hc]), g1] at hq
   omega_only [hq, g3, hc, hc']
 
-variable [XHost]
+variable [XHostV]
 
 theorem cD_eq (hb : BP m) (hD : DCall m d) : ExecDlogAt.cD d = c1 m := by
   unfold ExecDlogAt.cD c1

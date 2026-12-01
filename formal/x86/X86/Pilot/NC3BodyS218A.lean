@@ -49,7 +49,7 @@ theorem pk_eval (E : Env) (g : Reg64) {a : BitVec 64} {q : Nat} (ha : E.regs g =
 
 end
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Pack `q` of slot `c` of `e`. -/
 def pkA (m : MachineData) (c q : Nat) : BitVec 64 := F m + BitVec.ofNat 64 (736 + 2048 * c + 64 * q)

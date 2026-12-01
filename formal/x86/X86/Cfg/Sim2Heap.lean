@@ -164,7 +164,7 @@ theorem pw_one {B : Cut} {g : Nat → BitVec 64} {p : Nat} (h : B.rs.length ≤ 
 /-! ## `At2H` -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The heap ranges at a cut. -/
 def Cut2H.H (c : Cut2H) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : List (BitVec 64 × Nat) :=
@@ -371,7 +371,7 @@ theorem At2H.exit (hA : At2H k m0 fsz O A P g st) (hm : Match (A.envAt k g st.da
 
 /-! ## What a leaf's memory holds -/
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A word a leaf wrote**: the word at a region's base is the leaf's symbolic load there. -/
 theorem leaf_word [Labels] {env : Env} {d : MachineData} (hm : Match env S d) (hwf : env.WF) {r : Nat}
     {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (h8 : 8 ≤ sz) :

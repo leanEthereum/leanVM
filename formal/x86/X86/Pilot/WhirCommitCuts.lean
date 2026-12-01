@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Model.Keccak
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The registers both loop points and `H50` keep. -/
 structure KRegs (m : MachineData) (d : MachineData) : Prop where

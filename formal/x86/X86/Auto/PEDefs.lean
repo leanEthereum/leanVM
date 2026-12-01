@@ -20,7 +20,7 @@ open X86 X86.Sym X86.Cfg X86.Pilot X86.Model
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `mul`'s table. -/
 abbrev tab : BitVec 64 := FieldMul.tableAddr
@@ -93,17 +93,17 @@ theorem post_old {m m' : MachineData} (h : Post m m') (ht : word128 m.dmem tab =
   rw [ht] at h
   exact ⟨h.1, h.2.1⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem lo_xor (a b : V) : (a ^^^ b).extractLsb' 0 64 = a.extractLsb' 0 64 ^^^ b.extractLsb' 0 64 :=
   BitVec.extractLsb'_xor
-omit [XHost] in
+omit [XHostV] in
 theorem hi_xor (a b : V) : (a ^^^ b).extractLsb' 64 64 = a.extractLsb' 64 64 ^^^ b.extractLsb' 64 64 :=
   BitVec.extractLsb'_xor
 
-omit [XHost] in
+omit [XHostV] in
 theorem w128_lo (d : DataMem) (a : BitVec 64) : (word128 d a).extractLsb' 0 64 = word d a :=
   BitVec.extractLsb'_append64_lo _ _
-omit [XHost] in
+omit [XHostV] in
 theorem w128_hi (d : DataMem) (a : BitVec 64) : (word128 d a).extractLsb' 64 64 = word d (a + BitVec.ofNat 64 8) :=
   BitVec.extractLsb'_append64_hi _ _
 

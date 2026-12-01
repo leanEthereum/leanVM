@@ -88,7 +88,7 @@ theorem slot_out {m : MachineData} (hpre : Pre m) {o j : Nat} (hj : 8 ≤ o + j)
   rw [inRange_iff (by omega_only [hR, hW, h0, w0])]
   omega_only [this]
 
-variable [XHost]
+variable [XHostV]
 
 /-- The environment of a point: the frame, the destination's first 16 bytes. -/
 def envPt (m d : MachineData) (ret : BitVec 64) : Env :=

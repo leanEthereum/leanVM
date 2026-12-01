@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NewCall0Model X86.Pilot.NewC
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What a cut's step reaches: a cut of higher rank, or the store. -/
 def Nx (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (p : Pt) (st : MachineState) : Prop :=

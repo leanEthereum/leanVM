@@ -42,7 +42,7 @@ theorem rowAcc_succ (m : MachineData) (j : Nat) {r z : Nat} (hz : z < 8) :
   · simp only [ht, ite_false]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The five runs** of step `z` of row `r`. -/
 theorem qloop {k : Nat} (hp : Placed code k) (her : Spec (Labels.label erL) EmbedRun.Pre EmbedRun.Post) {c : Cf}

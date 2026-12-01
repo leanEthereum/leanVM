@@ -59,9 +59,9 @@ theorem mem_lev_el {d : DataMem} {v : BitVec 64} {i : Nat} (hi : i < lenAt d v) 
   List.mem_cons_of_mem _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, h⟩)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A levels vector's own block and its elements' blocks agree, its header too: kept whole. -/
 theorem LevelsAt.keep {d d' : DataMem} {v : BitVec 64} {ls : List (List V × Ones)} (h : LevelsAt d v ls)
     (hh : Ag d d' v 24) (hb : ∀ r ∈ levBlks d v, Ag d d' r.1 r.2)

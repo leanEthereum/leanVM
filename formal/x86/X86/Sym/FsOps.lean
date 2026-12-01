@@ -1,5 +1,6 @@
 module
 
+public import X86.ExtLocal
 public import X86.Sym.Mem
 public import X86.Sym.Bytes
 
@@ -39,14 +40,14 @@ theorem fsMem_interp [Labels] (l : Label) (s : Reg64s) (p : Std.Rco Int64) :
   simp
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`cmpb $0` on a zero thread-local byte**: ZF set, nothing else changed. -/
 theorem cmpbFs0_ok {k : Nat} {p : Program} {l : Label} (hdp : (cmpbFsD l :: p).IsInfixAt Host.prog k)
     {m : MachineData} (hb : m.dmem.get? (fsAddr m l) = some 0) :
     Eventually stepX (fun st ↦ st.pc = Host.addrOf (k + 1) ∧
       ∃ f : StatusFlags, f.zf = true ∧ st.data = { m with status := f }) ⟨m, Host.addrOf k⟩ := by
-  apply X86.eventually_of_interp hdp
+  apply X86.eventually_of_interpL (.of_instr hdp rfl) hdp
   show (@Operation.interp _ ⟨.W64⟩ .W8 (.cmp (.mem (fsMem l)) (.imm (.int64 0)))
     ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
     m (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All _
@@ -64,7 +65,7 @@ theorem cmpbFs0_ok {k : Nat} {p : Program} {l : Label} (hdp : (cmpbFsD l :: p).I
 theorem jcc_fall {k : Nat} {p : Program} {cc : CondCode} {l : Label} (hdp : (jccD cc l :: p).IsInfixAt Host.prog k)
     {m : MachineData} (hc : cc.interp m.status = false) :
     Eventually stepX (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ st.data = m) ⟨m, Host.addrOf k⟩ := by
-  apply X86.eventually_of_interp hdp
+  apply X86.eventually_of_interpL (.of_instr hdp rfl) hdp
   show (@Operation.interp _ ⟨.W64⟩ .W64 (.jcc cc l) ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
     m (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All _
   simp only [Operation.interp, hc, Bool.false_eq_true, ↓reduceIte]
@@ -76,7 +77,7 @@ theorem movbFs_ok {k : Nat} {p : Program} {l : Label} {v : Int64} (hdp : (movbFs
     Eventually stepX (fun st ↦ st.pc = Host.addrOf (k + 1) ∧
       st.data = { m with dmem := Mem.storeInt m.dmem (fsAddr m l) 1 (v.toBitVec.truncate 8).toInt })
       ⟨m, Host.addrOf k⟩ := by
-  apply X86.eventually_of_interp hdp
+  apply X86.eventually_of_interpL (.of_instr hdp rfl) hdp
   show (@Operation.interp _ ⟨.W64⟩ .W8 (.mov (.mem (fsMem l)) (.imm (.int64 v)))
     ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
     m (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All _

@@ -20,7 +20,7 @@ open X86.Pilot.WitPChal (G geo stackPart stack_in bd_stk run_ok)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A frame word through the walk to a call site. -/
 theorem csWord {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)
@@ -38,14 +38,14 @@ theorem csWord {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machine
     toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at hc
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A part of a range that does not wrap does not wrap. -/
 theorem nwSub {p : BitVec 64} {n o l : Nat} (hN : NoWrap p n) (h : o + l ≤ n) : NoWrap (p + BitVec.ofNat 64 o) l := by
   unfold NoWrap at *
   rw [BitVec.toNat_add, BitVec.toNat_ofNat]
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A part of a range apart from another is apart from it. -/
 theorem apartSub {p b : BitVec 64} {n o l k : Nat} (hA : Apart p n b k) (hN : NoWrap p n) (h : o + l ≤ n) :
     Apart (p + BitVec.ofNat 64 o) l b k := by

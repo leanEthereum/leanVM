@@ -46,7 +46,7 @@ theorem tbw_word {d : DataMem} {a : BitVec 64} {t : ByteArray} (h : BytesAt d a 
   have hl : t.data.toList.length = t.size := by rw [Array.length_toList]; rfl
   exact X86.Pilot.ImageFacts.word_of_bytesAt (h.drop (8 * i)) (by rw [List.length_drop]; omega)
 
-variable [XHost]
+variable [XHostV]
 
 /-- `field::g_pow`. -/
 def gpL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field5g_pow"
@@ -161,7 +161,7 @@ theorem DK.dm {k : Nat} {m : MachineData} {s : StW S.G} {a1 a2 o3 md : Nat} {m1 
   ⟨hpc, h.bd, h.dec, h.r14, h.w48, h.w60, h.sv, h.ok, h.pc1, h.rbp, h.rbx, h12, h.a28, hb, h.o32, h.md8, h416, h.w8,
     h.w16, h.jt, h.lt⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`g_pow`'s stack** from the return slot: in the callees' window, below the frame. -/
 theorem gp_win {m : MachineData} (hs : Stk (1736 + cStk) m) {d1 : MachineData} (hr : rspOf d1 = F8 m) :
     (GPow.F d1).toNat = (rspOf m).toNat - 1848 ∧ (∀ q, InRange (GPow.F d1) 104 q → Scr m q) ∧

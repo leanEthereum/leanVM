@@ -75,7 +75,7 @@ def TailOut (m : MachineData) (d : DataMem) (K : Nat) (m' : MachineData) : Prop 
     mP m'.dmem (selfOf m + BitVec.ofNat 64 56) = mP d (selfOf m + BitVec.ofNat 64 56) ∧
     (∀ r, calleeSaved r = true → reg m' r = reg m r) ∧ m'.df = m.df
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The tail jump**: `get_or_insert(pow[K], K)` on the index map, returning to the entry's caller. -/
 theorem tail (hgoi : Spec (Labels.label goiL) GetOrInsert.Pre GetOrInsert.PostNz) {m : MachineData} (hpre : Pre m)

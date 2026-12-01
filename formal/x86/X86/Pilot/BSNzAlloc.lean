@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`__rust_alloc(n, 8)`** from the frame's 8. -/
 theorem ralloc_step {k i : Nat} {env : Env} {st : MachineState} {R : MachineState → Prop} {D : Nat}

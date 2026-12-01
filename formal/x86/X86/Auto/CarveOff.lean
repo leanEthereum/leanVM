@@ -49,7 +49,7 @@ def carveOkO (A B : Cut2H) (j n h : Nat) (x : Sym) : Bool :=
     B.aliases.all (aliasOkO (infer [(j, x)] [] A.toCut B.toCut A.toCut2.S) A.toCut B.toCut)
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A walk from a cut, its frame 16-byte aligned.** -/

@@ -71,7 +71,7 @@ theorem fs_seed {m : MachineData} {d1 d2 : DataMem} {S : KeccakState}
     rw [BitVec.add_zero, BitVec.add_zero] at this
     rw [this]; exact hg
 
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-! ## The transcript seeded -/
 

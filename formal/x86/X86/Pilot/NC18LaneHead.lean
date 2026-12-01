@@ -18,7 +18,7 @@ open X86.Pilot.NC18LaneSrch X86.Pilot.NC18OutConts X86.Cfg
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- A frame offset as a number. -/
 theorem bo {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) {o : Nat} (ho : o < 360) :

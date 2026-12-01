@@ -97,7 +97,7 @@ theorem Oom.box {m d d' : MachineData} (hs : Stk 224 m) (hk : Kept m.dmem d.dmem
   exact ⟨h0, h16, KWordAt.fresh_of hk hF, ⟨hA.1, fun q hq => (hA.2 q hq).trans (hl q), (hl _).symm.trans hA.3⟩, h6,
     (hf.trans hfr).mono fun q h => h.elim (fun h => .inr (.inr h)) id⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The `Fault::OutOfMemory` tail**: from `.L_6`, RSP 8 into the frame with the caller's words, the machine returns
 with the box (`Oom`). -/

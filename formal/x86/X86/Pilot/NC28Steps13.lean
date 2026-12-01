@@ -49,7 +49,7 @@ theorem opsOk {i : Nat} (hi : i < 4) : 128 ≤ opA.getD i 0 ∧ opA.getD i 0 + 1
   | 3, _ => decide
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Product `i`'s operands' words in the frame. -/
 theorem opsW {m : MachineData} {t q i : Nat} (hi : i < 4) {d : DataMem} (hC : Ch m t q d) (hO : Op m t q d) {e : Nat}

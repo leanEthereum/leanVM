@@ -21,7 +21,7 @@ open X86.Pilot.NC39Model (xv)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

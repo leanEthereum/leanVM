@@ -32,7 +32,7 @@ theorem b631_free : ∀ o, B631 o → MKFree o := fun o h => by unfold B631 at h
 
 /-- **What 595 to 647's walks change**: the frame words, the statements' slot `i`, the claims' slots `2 i` and
 `2 i + 1`. -/
-def X631 [XHost] (m : MachineData) (d : DataMem) (i : Nat) (q : BitVec 64) : Prop :=
+def X631 [XHostV] (m : MachineData) (d : DataMem) (i : Nat) (q : BitVec 64) : Prop :=
   InLim m lim631 q ∨ InRange (stP m d i) 32 q ∨ InRange (cSlot m d i 0) 80 q
 
 /-- Two ranges of a `Sep` list, by position. -/
@@ -49,7 +49,7 @@ theorem inR_nat {p q : BitVec 64} {N a s : Nat} (hnw : NoWrap p N) (h : a + s �
   rw [inRange_iff (by rw [e]; omega), e] at hq
   omega
 
-variable [XHost] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
 
 /-- A frame byte the walks write is entry data. -/
 theorem lim_some (hpre : Pre K Kc F m) {lim : List (Nat × Nat × Nat)}

@@ -157,7 +157,7 @@ theorem Body.toE {S : Sem} {GR : GRep S} {m : MachineData} {st : MachineState} (
     EBody GR m st (word st.data.dmem (Fr m)) :=
   ⟨h.stk, h.rsp, h.cf, h.keep, h.rep.toT, h.pos, h.w24, h.w32, h.w40, h.prog, h.al⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- `.LJTI171_0`, the arms by the instruction's tag. -/
 def jtL : Label := ".LJTI171_0"

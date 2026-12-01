@@ -14,7 +14,7 @@ open X86.Sym X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13BodyInv X86.Pilot.NC13Bo
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from a half group's `known`**: in `ones`, the next half group or the group's end; else `lanes`. -/
 theorem s270 {k : Nat} (hp : Placed code k) (hln : Spec (Labels.label lanesL) SplitEqLanes.Pre SplitEqLanes.Post) :

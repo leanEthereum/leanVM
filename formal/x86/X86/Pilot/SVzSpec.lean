@@ -18,7 +18,7 @@ open X86.Pilot.FromElemUsize (zero_test)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The contract**: `SampleVec.spec`'s, and `self`'s first word zero after a sample. -/
 theorem specZ {k : Nat} (hp : Placed code k) (hra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post))

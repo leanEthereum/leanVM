@@ -35,7 +35,7 @@ theorem rng [Labels] {E : Env} {b : Bool} (h : (SBool.not (.cmp .ult .W64 (.reg 
   omega
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What every point keeps, queries `s..b` done. -/
 structure Bs (m : MachineData) (b : Nat) (d : MachineData) : Prop where
@@ -57,10 +57,10 @@ structure H28 (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop w
   rcx : reg st.data .rcx = qP m
   rbx : reg st.data .rbx = cw m 16
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem b376 (m : MachineData) : B m + BitVec.ofNat 64 376 = rspOf m := r_add 376 m
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem b384 (m : MachineData) : B m + BitVec.ofNat 64 384 = rspOf m + 8#64 := by
   rw [← b376 m, BitVec.add_assoc]
   rfl

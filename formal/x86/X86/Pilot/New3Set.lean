@@ -40,7 +40,7 @@ theorem get_zero {d : DataMem} {a : BitVec 64} {n : Nat} (h : bytesOf d a n = Li
   | some x => intro h1 _; simp only [Option.getD_some] at h1; rw [h1]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The chunk head**: `memset` of the table; back from it, entry 0 zero. -/
 theorem setCall {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)

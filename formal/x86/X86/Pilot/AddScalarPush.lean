@@ -18,7 +18,7 @@ theorem eval_ptrS [Labels] {env : Env} {r : Nat} {b : BitVec 64} {sz : Nat} (h :
   show env.base r + _ = _
   rw [Env.base_eq h]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The frame words and `self`'s words miss the call's return slot. -/
 theorem ret_out {m : MachineData} (hpre : Pre m) :

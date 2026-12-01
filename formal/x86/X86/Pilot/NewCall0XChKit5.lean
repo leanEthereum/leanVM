@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Cfg X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X8
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `memcpy` inside the frame** from a walk's leaf, the source below the destination. -/
 theorem fmc_call {k ret : Nat} {env : Env} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)

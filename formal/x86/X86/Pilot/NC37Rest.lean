@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Back from the second `tensor`: `low = Vec { cL, pL, L8 }` at 216 holding `lowL`, the second tensor's
 `Vec { c2, p2, nH }` at 48 holding `highT`, `what` still live. -/

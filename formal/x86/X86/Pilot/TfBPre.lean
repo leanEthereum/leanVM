@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.LeafHash
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `hash_many`'s tables kept by a memory that agrees with the entry's outside `Fr`. -/
 theorem Pre.tabsKeep {m : MachineData} (hpre : Pre m) {d : DataMem} (hf : SameOutside m.dmem d (Fr m)) : Tabs d := by

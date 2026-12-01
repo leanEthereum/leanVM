@@ -33,7 +33,7 @@ theorem add_lit (a : BitVec 64) (x y : Nat) :
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The call to `stack_offsets`** and back. -/
 theorem msoStep {k : Nat} (hp : Placed code k) (hmso : Spec (Labels.label msoL) Mso.Pre Mso.Post) {m : MachineData}
@@ -65,7 +65,7 @@ theorem msoStep {k : Nat} (hp : Placed code k) (hmso : Spec (Labels.label msoL) 
     · rw [htm.word_fr hpre hf1 (by omega)]
       exact hM.cp hn t ht
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem add_lit0 (a : BitVec 64) (x : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 x) a = a + BitVec.ofNat 64 x := by
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [BitVec.add_comm]

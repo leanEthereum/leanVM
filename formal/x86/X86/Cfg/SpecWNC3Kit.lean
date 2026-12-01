@@ -34,7 +34,7 @@ variable [AllocModel]
 def Wt (m : MachineData) (q : BitVec 64) : Prop :=
   InRange (outS m) (oN m) q ∨ InRange (T0 m) KN q ∨ m.dmem.get? q = none
 
-variable [XHost]
+variable [XHostV]
 
 /-- The frame. -/
 theorem covF {m : MachineData} (hpre : Pre m) :

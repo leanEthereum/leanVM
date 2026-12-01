@@ -39,7 +39,7 @@ theorem exec_le : ∀ {ds : List Directive} {S S' : SState} {x : Exit}, exec ds 
           exact stepD_le hd
 
 section
-variable [XHost] {env : Env}
+variable [XHostV] {env : Env}
 
 /-- **A block, its steps confined** to `W`, which holds its final state's writes (`exec_sound`). -/
 theorem exec_soundW {W : BitVec 64 → Prop} {ds : List Directive} {k : Nat} (hk : ds.IsInfixAt Host.prog k)

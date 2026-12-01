@@ -23,7 +23,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K Kc Kg D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K Kc Kg D : Nat} {m : MachineData}
 
 /-- The steps' frame writes: the return slot, the value cell, the closure. -/
 def limA : List (Nat × Nat × Nat) := [(0, 24, 32), (0, 192, 208), (0, 704, 720)]

@@ -41,7 +41,7 @@ def LogPost (GR : GRep S) (m m' : MachineData) : Prop :=
       (S.logBelow (GR.dec m.dmem (reg m .rdi)) (reg m .rsi) (reg m .rdx).toNat).2 ∧ Regs m m'
 
 /-- **`GPow::log_below`'s contract**, a hypothesis of the `JUMP` arm. -/
-def LogSpec [XHost] (GR : GRep S) : Prop := Spec (Labels.label logL) (LogPre GR) (LogPost GR)
+def LogSpec [XHostV] (GR : GRep S) : Prop := Spec (Labels.label logL) (LogPre GR) (LogPost GR)
 
 omit [AllocModel] in
 /-- A `JUMP`'s record: the tag 4, `c` at 4, `d` at 8, `f` at 12. -/

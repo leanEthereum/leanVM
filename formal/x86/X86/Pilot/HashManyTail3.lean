@@ -21,7 +21,7 @@ theorem pw0 {m : MachineData} (h : ptOf m = 0) (i : Nat) : pw m i = 0 := by
   rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Past the tail's whole words**: lane `w` saved; to the first partial word, or to the padding. -/
 theorem bstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g : Nat} (st : MachineState)

@@ -133,7 +133,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
     (80, word m.dmem (rspOf m))]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What a run up to claim `b` may change: the outputs `s..b`, the registry, the stack, bytes that were no data. -/
 def XT (m : MachineData) (b : Nat) (a : BitVec 64) : Prop :=

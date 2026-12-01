@@ -135,7 +135,7 @@ def cOk (c : Nat) : Bool :=
 theorem c_ok : ∀ c < 16, cOk c = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 def inOf (m : MachineData) : BitVec 64 := m.regs.get64 .rsi
 def outOf (m : MachineData) : BitVec 64 := m.regs.get64 .rdi
@@ -168,10 +168,10 @@ def Post (m m' : MachineData) : Prop :=
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
-omit [XHost] in
+omit [XHostV] in
 theorem sc : ∀ j < 64, (BitVec.setWidth Width.W8.bits (BitVec.ofNat 64 j)).toNat &&& 63 = j := by decide
 
-omit [XHost] in
+omit [XHostV] in
 theorem b_add (m : MachineData) : B m + BitVec.ofNat 64 272 = rspOf m := BitVec.sub_add_cancel _ _
 
 theorem eval_or (E : Env) (a b : Sym) : (symOps.or a b).eval E = bvOps.or (a.eval E) (b.eval E) := by
@@ -197,7 +197,7 @@ theorem eval_shl (E : Env) (a : Sym) (s : Nat) (hs : s < 64) :
   simp only [symOps, bvOps, Sym.eval, BinOp.apply, ext_W64, shiftCount, shiftMask, low]
   rw [sc s hs, BitVec.setWidth_eq]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The zero extensions around a byte the walk reads keep its value. -/
 theorem wrap_eval (x : BitVec 64) (hx : x.toNat < 256) :
     UnOp.apply (.zext .W8) .W32 (UnOp.apply (.bytes 0 1) .W64 (UnOp.apply .trunc .W8 (UnOp.apply (.zext .W8) .W32 x))) =

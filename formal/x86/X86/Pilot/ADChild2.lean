@@ -47,7 +47,7 @@ theorem endS_eval [Labels] (E : Env) {c : BitVec 64} {i : Nat} (h48 : E.load 0 4
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **The claims' loop** (110) at claim `j` of child `i`. -/
 structure L110 (k K : Nat) (m : MachineData) (i j : Nat) (st : MachineState) : Prop extends CB K m i st where
@@ -86,7 +86,7 @@ theorem cl_part (hpre : Pre K Kc m) {st : MachineState} (hB : Body K m st) {c : 
   refine ro_part hpre hB hr ?_ ?_ (by decide) <;> dsimp only <;> unfold cla <;>
     rw [toNat_add_ofNat _ _ (by omega)] <;> omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem word_toNat (x : BitVec 64) : x = BitVec.ofNat 64 x.toNat :=
   BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt x.isLt])
 

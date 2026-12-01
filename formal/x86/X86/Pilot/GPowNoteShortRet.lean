@@ -25,7 +25,7 @@ variable [AllocModel]
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The short path**: `k < len`, the index map's step at the old powers. -/
 theorem short {k : Nat} (hp : Placed code k) (hgoi : Spec (Labels.label goiL) GetOrInsert.Pre GetOrInsert.PostNz)

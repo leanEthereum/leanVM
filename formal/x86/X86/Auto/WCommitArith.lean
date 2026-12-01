@@ -34,7 +34,7 @@ theorem ap_shl_cnt (x c : BitVec 64) : BinOp.apply .shl .W64 x c = x <<< (c.toNa
   omega
 
 /-- A pushed `1`'s low byte. -/
-theorem byte_of_word_one [XHost] {d : DataMem} {a : BitVec 64} (hm : Mapped d a 8) (h : word d a = 1#64) :
+theorem byte_of_word_one [XHostV] {d : DataMem} {a : BitVec 64} (hm : Mapped d a 8) (h : word d a = 1#64) :
     d.get? a = some 1 := by
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (hm 0 (by omega))
   have hva : d.get? a = some v := by rw [BitVec.add_zero] at hv; exact hv
@@ -53,7 +53,7 @@ theorem byte_of_word_one [XHost] {d : DataMem} {a : BitVec 64} (hm : Mapped d a 
   exact congrArg some (UInt8.toNat_inj.mp this)
 
 section
-variable [XHost] [AllocModel] {SX : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {SX : Nat} {m : MachineData}
 
 theorem PreV.cnt (h : PreV SX m) :
     (18446744073709551610#64 + reg m .rcx).toNat % 64 = lnOf m - 6 := by

@@ -30,9 +30,9 @@ theorem add_inj64 (s : BitVec 64) {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64
   ofNat_inj64 ha hb (by simpa using h)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem MemS.congr {m : MachineData} {ob : BitVec 64} {d d' : MachineData} (h : MemS m ob d)
     (hd : d'.dmem = d.dmem) (hdf : d'.df = d.df) : MemS m ob d' := by
   obtain ⟨⟨z, nz⟩, f, ⟨cw, cd, ck⟩, v⟩ := h

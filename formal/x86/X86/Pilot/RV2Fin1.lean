@@ -21,18 +21,18 @@ open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `sample_queries`'s contract with the ground word cleared after a nonzero count at a power of two. -/
 def WsqG (m m' : MachineData) : Prop :=
   WsqModel.Post m m' ∧
     (WsqModel.cntOf m ≠ 0 → (∃ d, WsqModel.blOf m = 2 ^ d) → X86.word m'.dmem (WsqModel.selfOf m) = 0)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem shl1 : ∀ d : Fin 64, BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 d.val) =
     BitVec.ofNat 64 (2 ^ d.val) := by decide +kernel
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem shl1' {d : Nat} (h : d < 64) : BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 d) =
     BitVec.ofNat 64 (2 ^ d) := shl1 ⟨d, h⟩
 

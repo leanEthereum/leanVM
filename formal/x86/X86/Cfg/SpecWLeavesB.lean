@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.Leaves_4f5325c5 X86.Pilot.LeavesWalks X86.Pilot.LeavesMo
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A column or product term, `n ≥ 8`**: `mul_base_unreduced` of a column, or a product's checks. -/
 theorem hStepFW {k : Nat} (hp : Placed code k)
@@ -223,7 +223,7 @@ open X86.Sym X86.Code.F.Leaves_4f5325c5 X86.Pilot.LeavesWalks X86.Pilot.LeavesMo
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A column term, `n < 8`**: `partial` of its words, to `CQ`. -/
 theorem hStepQcW {k : Nat} (hp : Placed code k) (hpart : SpecW (Labels.label partL) Partial.Pre Partial.Wt Partial.Post)

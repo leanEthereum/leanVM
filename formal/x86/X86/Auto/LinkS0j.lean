@@ -46,7 +46,7 @@ theorem eq_noEdge {w : BitVec 64} (h : w = 4294967295#64) : w.toNat = noEdge := 
   rw [h]
   rfl
 
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 per_turn [0, 1] shift 20 in
 omit [AllocModel] in

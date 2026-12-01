@@ -59,7 +59,7 @@ theorem leaf_wordAt [Labels] {S : SState} {env : Env} {d : MachineData} (hm : Ma
   simp
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData}
 
 end
 

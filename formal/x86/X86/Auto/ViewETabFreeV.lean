@@ -22,7 +22,7 @@ open X86.Pilot.EqTab (eqTab Z K Tbl)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k D : Nat} {m : MachineData}
 
 open Classical in
 /-- **`high` dropped**, `IC` to `IS`. -/

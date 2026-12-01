@@ -69,7 +69,7 @@ theorem crSplit (d : DataMem) (m : MachineData) {t n : Nat} (ht : t < 3)
     omega
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
 
 /-- **`Pop` from the roots' cut** through writes to the frame (outside its words below 64, 112 and tree `t`'s length)
 and the runs' block's free; the other blocks kept, the new length `n`. -/

@@ -17,7 +17,7 @@ open X86.Pilot.FromElemUsize (zero_test)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The name's bytes are a source of the copy. -/
 theorem Name.src {m : MachineData} (hpre : Pre m) {src L : BitVec 64} (h : Name m src L) : SrcOk m src L.toNat := by
@@ -25,7 +25,7 @@ theorem Name.src {m : MachineData} (hpre : Pre m) {src L : BitVec 64} (h : Name 
   · exact hpre.names J hJ
   · exact hpre.anon
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem zc_eq (m : MachineData) : R 64 m - BitVec.ofNat 64 40 = Zc m := by
   unfold R Zc
   rw [BitVec.sub_sub, ← BitVec.ofNat_add]

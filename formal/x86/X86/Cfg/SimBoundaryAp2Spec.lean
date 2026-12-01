@@ -20,7 +20,7 @@ open X86.Code.F.Layout_boundary_blocks_9b0efd2c (code jumps)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHostV] {k : Nat} {m : MachineData}
 
 /-- **The exit**: the result's words, the blocks, the frame. -/
 theorem cut7Ap2 (hp : Placed code k) (hpre : Pre m) {g : Nat → BitVec 64} {st : MachineState} (hA : AtB k m 7 g st) :

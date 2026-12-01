@@ -21,7 +21,7 @@ open X86.Pilot.StackOpenModel (Runs Mv)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What the entry and the grind's return agree on. -/
 theorem f2N {C : Callees} {R : Rep C} {K k KG : Nat} {m : MachineData} (hpre : Pre C R K m) (hK : 32 ≤ K)

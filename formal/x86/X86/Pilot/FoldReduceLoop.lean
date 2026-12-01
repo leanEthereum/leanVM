@@ -57,7 +57,7 @@ theorem accE_succ (m : MachineData) (j : Nat) :
   blocksFirst_succ _ _ _
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- After `free` (47): the result in `(R15, R12)`. -/
 structure At47 (D k : Nat) (m : MachineData) (st : MachineState) : Prop where

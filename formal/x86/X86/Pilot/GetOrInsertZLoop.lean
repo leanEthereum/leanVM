@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.Get_or_insert_9a0e55ef X86.Alloc X86.AllocModel X86.Pilo
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A turn**: `ZH (i + 1)`, or `RC 0` at the rehash loop's head after the last slot. -/
 theorem zTurn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {i : Nat}

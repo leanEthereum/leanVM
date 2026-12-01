@@ -44,7 +44,7 @@ theorem ult32 {a b : Nat} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
   simp only [low, BitVec.ult, BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits]
   rw [Nat.mod_mod_of_dvd _ (by decide), Nat.mod_mod_of_dvd _ (by decide), Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from `grow`: as 53, without RAX. -/
 structure H49 (k : Nat) (m : MachineData) (e : DataMem) (st : MachineState) : Prop where

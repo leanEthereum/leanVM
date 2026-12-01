@@ -19,7 +19,7 @@ open X86.Sym X86.Pilot.MulBaseUnreduced
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The products, only the output written, the callee-saved registers kept. -/
 def PostS (m m' : MachineData) : Prop :=
@@ -37,7 +37,8 @@ theorem spec {k : Nat} (hp : Placed X86.Code.F.Mul_base_unreduced_c2f8be89.code 
       ⟨(BitVec.add_zero _).symm.trans rfl, (BitVec.add_zero _).symm.trans rfl,
         (BitVec.add_zero _).symm.trans rfl, trivial⟩ trivial trivial trivial
   have hm : Match (Env.ofMachine m R) S0 m := (hm0.withAlign (r := 0) hai).withAlign (r := 1) hao
-  refine exec_then hp.1 MulBaseUnreduced.run hwf (fun l h => by cases h) hm fun st hm' hpc => .done _ ⟨?_, ?_, ?_, ?_, ?_⟩
+  refine exec_then hp.1 (fun _ hj => ExtOkAt.of_code hp.1 (by decide +kernel) hj) MulBaseUnreduced.run hwf
+    (fun l h => by cases h) hm fun st hm' hpc => .done _ ⟨?_, ?_, ?_, ?_, ?_⟩
   · rw [hpc]
     show Int64.ofBitVec ((Env.ofMachine m R).load 2 0 8) = _
     rw [load_eq (r := 2) rfl hms (by decide), BitVec.add_zero]

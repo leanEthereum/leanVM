@@ -45,9 +45,9 @@ theorem muByte [Labels] (E : Env) {mu : Nat} (hmu : E.load 0 112 1 = BitVec.ofNa
     rfl
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`Own` through a change** keeping the registry, data memory, the prover state's bytes and its vectors' blocks. -/
 theorem Own.keepK {d d' : DataMem} {rs : List (BitVec 64 × Nat)} (h : Own K m d rs) (hl : ∀ q, live d' q = live d q)
     (hk : Kept d d') (hps : ∀ q, PsBytes d' (psR m) q → PsBytes d (psR m) q)
@@ -57,7 +57,7 @@ theorem Own.keepK {d d' : DataMem} {rs : List (BitVec 64 × Nat)} (h : Own K m d
     exact ⟨by rw [hl]; exact o1, o2.of_kept hk, o3⟩, h.new, h.sep, fun r hr i hi hp => h.ps r hr i hi (hps _ hp),
     fun r hr i hi hp => h.pc r hr i hi (hpc _ hp)⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A vector of levels one longer**: its header's capacity and pointer kept, its length one more, its first levels
 and their blocks kept, the new top in place. -/
 theorem levelsPush {d d' : DataMem} {v : BitVec 64} {ls : List (List V × Ones)} {lv : List V × Ones}
@@ -95,7 +95,7 @@ theorem levelsPush {d d' : DataMem} {v : BitVec 64} {ls : List (List V × Ones)}
     rw [hb, flatMap_congr' fun i hi => (hE i (List.mem_range.mp hi)).2]
     simp
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The top pushed back alone**: its values' header rewritten as it was, its runs empty. -/
 theorem lvTop {d d' : DataMem} {a : BitVec 64} {vs : List V} (hv : VecAt d a 16) (he : vecE d a = vs)
     (w0 : word d' a = word d a) (w8 : ptrAt d' a = ptrAt d a) (w16 : lenAt d' a = lenAt d a)

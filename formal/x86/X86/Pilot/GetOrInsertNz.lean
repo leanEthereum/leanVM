@@ -26,7 +26,7 @@ variable [AllocModel]
 /-- The postcondition, the table nonnull. -/
 def PostNz (m m' : MachineData) : Prop := Post m m' ∧ qOut m m' ≠ 0
 
-variable [XHost]
+variable [XHostV]
 
 /-- The return, the header's pointer `Q`. -/
 def RetQ (m : MachineData) (Q : BitVec 64) (st : MachineState) : Prop := Ret m st ∧ qOut m st.data = Q

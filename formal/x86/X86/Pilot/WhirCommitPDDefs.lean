@@ -23,7 +23,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel
 def Args.items (a : Args) : Nat := (a.cwLen + 4095) / 4096
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What every cut past the division keeps**: `NFix` with the rows' `Vec` the transform's (capacity, pointer,
 length, `dim` at `G + 112`), every row written. -/
@@ -53,9 +53,9 @@ def mfO (o : Nat) : Prop :=
     o = 136 ∨ (864 ≤ o ∧ o < 1064)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`MFix` through a change** off its frame words, the leaves and the rows' block, the data memory and the
 registry kept. -/
 theorem MFix.keep {m : MachineData} {d d' : DataMem} (h : MFix m d) {X : BitVec 64 → Prop}

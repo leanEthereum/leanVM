@@ -12,7 +12,7 @@ open X86 X86.Sym X86.Pilot.PairValuesModel
 
 @[expose] public section
 
-variable [XHost] {c c0 : MachineData}
+variable [XHostV] {c c0 : MachineData}
 
 /-- **`pair_values`' precondition** at a call `c` as the call `c0`, in its frame. -/
 theorem pre_of (hS : Same c c0) (hR : Req c0) (hF : Frame c c0) : Pre c := by

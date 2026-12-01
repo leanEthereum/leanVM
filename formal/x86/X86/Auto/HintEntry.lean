@@ -18,7 +18,7 @@ open X86.Auto.JumpHintDemo (tgts jtL jtOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 abbrev E (k : Nat) (m : MachineData) (t : Nat) : Env := (cE t).envAt k (entryG m 112 labs) m
 
@@ -26,7 +26,7 @@ omit [AllocModel] in
 theorem regsE (t : Nat) : (E k m t).regions = [(F m, 120), (outP m, 40), (selfP m, 16), (wP m, 44), (jtT, 128)] :=
   rfl
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem wordN_of_u32' {o x : Nat} (h : u32At m.dmem (wP m) o = x) :
     wordN m.dmem (wP m + BitVec.ofNat 64 o) 4 = BitVec.ofNat 64 x := by
   rw [← h]

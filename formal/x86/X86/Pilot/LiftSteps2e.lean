@@ -33,7 +33,7 @@ theorem itT {α : Sort _} {c : Prop} [Decidable c] (h : c) (a b : α) : (if c th
 theorem itF {α : Sort _} {c : Prop} [Decidable c] (h : ¬c) (a b : α) : (if c then a else b) = b := by simp [h]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `out` one absolute index `t` further in ring `i`: the element at `t` gets ring `i`'s weight. -/
 theorem out_upd {m : MachineData} {h i t c0 j : Nat} {d d' : DataMem} (hO : OutW m d (ringTo m h i t))
@@ -48,7 +48,7 @@ theorem out_upd {m : MachineData} {h i t c0 j : Nat} {d d' : DataMem} (hO : OutW
     rw [itT rfl, itT ht, ringC_in hlo hhi]
   · rw [itF hxe, itF (show ¬(64 * h + x = t) by omega), xz]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The update's writes, element by element. -/
 theorem upd_of [Labels] {m : MachineData} {st st' : MachineState} {S : SState} {c0 j : Nat} {f : Nat → BitVec 64}
     (hm' : Match (Env.ofMachine st.data [(G m, 2816)] (fun _ => BitVec.ofNat 64 j) 0) S st'.data)

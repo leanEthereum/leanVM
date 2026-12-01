@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.Coord_83ad8409 X86.Pilot.CoordModel X86.Alloc X86.AllocM
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Back from turn `j`'s recursive call, its `Coord` in this frame at 32. -/
 structure AtC (k : Nat) (m : MachineData) (q : BitVec 64) (cs : List C) (pb : BitVec 64) (j : Nat)

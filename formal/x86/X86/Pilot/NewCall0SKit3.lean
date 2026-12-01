@@ -31,7 +31,7 @@ theorem adrs_length (a b c d e f : Nat) : (adrs a b c d e f).length = 32 := by
 theorem be32_length (x : Nat) : (be32 x).length = 4 := rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `Enc`'s input's prefixes. -/
 theorem encI_take {m : MachineData} {i l : Nat} (hl : (sgOf m i l).length = 16) :
@@ -46,9 +46,9 @@ theorem encI_take {m : MachineData} {i l : Nat} (hl : (sgOf m i l).length = 16) 
 
 end
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
-omit [XHost] in
+omit [XHostV] in
 theorem bytes_lo (hpre : Pre m) {d d' : DataMem} {Y : BitVec 64 → Prop} (hf : SameOutside d d' Y)
     (hY : ∀ q, Y q → Lo m q) {o n : Nat} (h : o + n ≤ 1216) :
     bytesOf d' (SP m + BitVec.ofNat 64 o) n = bytesOf d (SP m + BitVec.ofNat 64 o) n :=
@@ -60,7 +60,7 @@ theorem bytes_lo (hpre : Pre m) {d d' : DataMem} {Y : BitVec 64 → Prop} (hf : 
       rw [sp_r, BitVec.add_assoc, ← BitVec.ofNat_add, r_off hpre (by omega)] at this
       omega]
 
-omit [XHost] in
+omit [XHostV] in
 theorem ws_lo (hpre : Pre m) {d d' : DataMem} {Y : BitVec 64 → Prop} (hf : SameOutside d d' Y)
     (hY : ∀ q, Y q → Lo m q) {tbl : List (Nat × BitVec 64)} (h : WordsAt d (SP m) tbl)
     (hb : tbl.all (fun p => decide (p.1 + 8 ≤ 1216)) = true) : WordsAt d' (SP m) tbl :=
@@ -75,7 +75,7 @@ theorem lf_lo (hpre : Pre m) {l : Nat} {d d' : DataMem} {Y : BitVec 64 → Prop}
     (hY : ∀ q, Y q → Lo m q) (h : LF m i l d) : LF m i l d' :=
   ⟨h.lt, h.ok, ws_lo hpre hf hY h.ws (by simp), by rw [bytes_lo hpre hf hY (by decide)]; exact h.sg⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem kf_lo (hpre : Pre m) {l : Nat} {d d' : DataMem} {Y : BitVec 64 → Prop} (hf : SameOutside d d' Y)
     (hY : ∀ q, Y q → Lo m q) (h : KF m i l d) : KF m i l d' :=
   ⟨by rw [bytes_lo hpre hf hY (by decide)]; exact h.tr, by rw [bytes_lo hpre hf hY (by decide)]; exact h.ly,
@@ -139,7 +139,7 @@ theorem tuple_lo (hpre : Pre m) (hP : PS m) {st : MachineState} (h : SB m i d0 s
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, toNat_add_ofNat _ _ (by omega)] at this
     omega]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A frame walk's writes are in the stack window. -/
 theorem wy_stk (hpre : Pre m) {lim : List (Nat × Nat × Nat)} (hl : inF lim = true) {q : BitVec 64} (h : WY m lim q) :
     (Z m).toNat ≤ q.toNat ∧ q.toNat < (R m).toNat + 3392 := by

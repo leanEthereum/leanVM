@@ -28,13 +28,13 @@ theorem apart_sub {a b a' b' : BitVec 64} {n k n' k' : Nat} (h : Apart a n b k) 
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `layers`' contract with the registry's entries at data memory kept. -/
 def LayPost (m m' : MachineData) : Prop :=
   Lay.Post m m' ∧ ∀ q, (m.dmem.get? q).isSome → live m'.dmem q = live m.dmem q
 
-omit [XHost] in
+omit [XHostV] in
 /-- A memory that agrees with the entry's outside `FrS` and a fresh block agrees outside `Fr`. -/
 theorem fr_of_frS {m : MachineData} {v : BitVec 64} {n : Nat}
     (hF : ∀ i < n, m.dmem.get? (v + BitVec.ofNat 64 i) = none) {d : DataMem}

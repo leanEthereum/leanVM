@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Pilot X86.Pilot.VecBytes
 @[expose] public section
 
 section
-variable [XHost] {m : MachineData}
+variable [XHostV] {m : MachineData}
 
 /-- `out` as the cuts' heap range. -/
 theorem heapH {c : Cut2H} (hc : c.heap = [outH]) {k : Nat} {g : Nat → BitVec 64} {d : MachineData} (h : Args m g)
@@ -88,7 +88,7 @@ theorem tbPre (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem d.dmem)
     t12 := hpre.t12
     df := hdf.trans hpre.df }
 
-omit [XHost] in
+omit [XHostV] in
 theorem addr_add (x : BitVec 64) (a b : Nat) :
     x + BitVec.ofNat 64 a + BitVec.ofNat 64 b = x + BitVec.ofNat 64 (a + b) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]

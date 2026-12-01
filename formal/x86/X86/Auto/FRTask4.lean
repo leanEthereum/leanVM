@@ -17,7 +17,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {D : Nat} {m0 m d m1 : MachineData} {G : BitVec 64} {s e : Nat}
+variable [XHostV] [AllocModel] {D : Nat} {m0 m d m1 : MachineData} {G : BitVec 64} {s e : Nat}
 
 theorem agE1 (a : AtD D m0 m d G) (hi : TaskIn (FF m) d s e m1) {x : BitVec 64 × Nat} (hx : x ∈ insE m0) :
     ∀ q, InRange x.1 x.2 q → m1.dmem.get? q = m0.dmem.get? q := fun q hq =>

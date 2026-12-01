@@ -19,7 +19,7 @@ open X86.Pilot.LeafBalanceModel (Tm Blk Fm)
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {K : Nat} {b : Blk}
+variable [XHostV] [AllocModel] {K : Nat} {b : Blk}
 
 theorem geoN {m : MachineData} (hpre : Pre K b m) :
     (W K m).toNat + (stack + K) = (rspOf m).toNat ∧ (F m).toNat + 128 = (rspOf m).toNat ∧
@@ -34,7 +34,7 @@ theorem geoN {m : MachineData} (hpre : Pre K b m) :
   rw [toNat_below (by omega)]
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem f128 (m : MachineData) : F m + BitVec.ofNat 64 128 = rspOf m := below_add _ _
 
 /-- **The frame**, data memory at a point that kept the entry's. -/
@@ -70,7 +70,7 @@ theorem roN_frame {m : MachineData} (hpre : Pre K b m) {q : BitVec 64} (h : RoN 
   rw [inRange_iff (by omega)] at hq ⊢
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- **Bytes the call only reads** are kept at a point. -/
 theorem roN_keep {m : MachineData} {d : DataMem}
     (hf : SameOutside m.dmem d fun q => InRange (W K m) (stack + K) q ∨ InRange base size q ∨ m.dmem.get? q = none)
@@ -81,7 +81,7 @@ theorem roN_keep {m : MachineData} {d : DataMem}
     · exact h.2.2.1 h'
     · have := h.1; rw [h'] at this; exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 theorem roN_word {m : MachineData} {d : DataMem}
     (hf : SameOutside m.dmem d fun q => InRange (W K m) (stack + K) q ∨ InRange base size q ∨ m.dmem.get? q = none)
     {a : BitVec 64} (h : ∀ i < 8, RoN K m (a + BitVec.ofNat 64 i)) : word d a = word m.dmem a :=

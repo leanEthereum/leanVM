@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.New_call_08289a04 X86.Pilot.NC39Model X86.Alloc X86.Allo
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What every step may write: the outputs of the range, the stack, the bytes not data memory at the entry. -/
 def Wt (m : MachineData) (q : BitVec 64) : Prop :=

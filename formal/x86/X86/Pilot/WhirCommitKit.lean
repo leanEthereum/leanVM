@@ -28,7 +28,7 @@ theorem G_off (m : MachineData) (o : Nat) : G m + BitVec.ofNat 64 o = B0 m + Bit
   rw [G_B0, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_comm]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What the precondition gives as numbers. -/
 structure Geo (SX : Nat) (m : MachineData) : Prop where
@@ -128,7 +128,7 @@ theorem Fx.walk [Labels] {SX : Nat} {m d : MachineData} (hpre : Pre SX m) (h16 :
     (hI.fr.trans hf).mono fun q h => h.elim id (hxf q), fun q hq => (hsame q).trans (hI.lv q hq),
     rg_same hI.rg hsame hk⟩, hf⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A frame word's bytes as numbers. -/
 theorem frame_word_nat {m : MachineData} (hBn : NoWrap (B0 m) 1168) {o j : Nat} (ho : o + 8 ≤ 1152) (hj : j < 8) :
     (G m + BitVec.ofNat 64 o + BitVec.ofNat 64 j).toNat = (B0 m).toNat + 16 + o + j := by
@@ -141,7 +141,7 @@ def CalleeW (SX : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
   (W SX m).toNat ≤ q.toNat ∧ (q.toNat < (B0 m).toNat + 24 ∨ ((B0 m).toNat + 304 ≤ q.toNat ∧
     q.toNat < (B0 m).toNat + 1096))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **The caller's words miss a callee's writes.** -/
 theorem ws_notX {SX : Nat} {m : MachineData} (hBn : NoWrap (B0 m) 1168) {X : BitVec 64 → Prop}
     (hX : ∀ q, X q → CalleeW SX m q) : ∀ p ∈ ws m, ∀ j < 8, ¬X (G m + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 j) := by

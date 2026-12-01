@@ -20,9 +20,9 @@ open X86.Pilot.NodeAggModel X86.Pilot.FvPModel X86.Pilot.FvPDefs X86.Pilot.FvPMe
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 theorem optF_blk {d : MachineData} (c a : BitVec 64) :
     (optF c a).flatMap (fun p => p.C.blk (vm m d p)) = if c = 0 then [] else [(a, szOf d.dmem a)] := by
   unfold optF
@@ -30,7 +30,7 @@ theorem optF_blk {d : MachineData} (c a : BitVec 64) :
   · rfl
   · rw [List.flatMap_cons, List.flatMap_nil, List.append_nil, FvPNode.free_blk]
 
-omit [XHost] in
+omit [XHostV] in
 theorem bufB_fa (d : DataMem) (o : Nat) :
     bufB d (fa m o) =
       if word d (fa m o) = 0 then [] else [(word d (fa m (o + 8)), szOf d (word d (fa m (o + 8))))] := by
@@ -50,7 +50,7 @@ theorem hd_mem {d : DataMem} {p : Pd} (h : p ∈ hintDrops m d) : (∃ a, p = fr
   · exact .inl ⟨_, (FvPPg.optF_eq h).1⟩
   · exact .inl ⟨_, (FvPPg.optF_eq h).1⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector's block, if any, nonempty. -/
 theorem vec_pos {d : DataMem} {v : BitVec 64} {e : Nat} (hv : VecAt d v e) (he : 0 < e) (hc : capAt d v ≠ 0) :
     szOf d (ptrAt d v) ≠ 0 := by
@@ -58,15 +58,15 @@ theorem vec_pos {d : DataMem} {v : BitVec 64} {e : Nat} (hv : VecAt d v e) (he :
   rw [(hv.own hc).2.1]
   exact Nat.pos_iff_ne_zero.mp (Nat.mul_pos (Nat.pos_of_ne_zero hc) he)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem cap_ne {d : DataMem} {v : BitVec 64} (h : word d v ≠ 0) : capAt d v ≠ 0 := fun e =>
   h (BitVec.eq_of_toNat_eq (by unfold capAt at e; rw [e]; rfl))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ptr_fa {d : DataMem} (o : Nat) : ptrAt d (fa m o) = word d (fa m (o + 8)) := by
   unfold ptrAt; rw [FvPNode.fa_add]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem len_fa {d : DataMem} (o : Nat) : lenAt d (fa m o) = (word d (fa m (o + 16))).toNat := by
   unfold lenAt; rw [FvPNode.fa_add]
 

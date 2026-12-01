@@ -21,9 +21,9 @@ open X86.Pilot.ADKit X86.Pilot.ADCallPre X86.Pilot.ADGrind X86.Pilot.ADLow X86.P
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector's block, live. -/
 theorem blk_live {d : DataMem} {v : BitVec 64} (h : VecAt d v 16) (h0 : (blkR d v 16).2 ≠ 0) :
     live d (blkR d v 16).1 = some (blkR d v 16).2 := by
@@ -32,7 +32,7 @@ theorem blk_live {d : DataMem} {v : BitVec 64} (h : VecAt d v 16) (h0 : (blkR d 
   rw [e]
   exact (h.own hc).2.1
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A vector's block moved to the extra blocks.** -/
 theorem heap_mv {d : DataMem} {a b : List (BitVec 64)} {v : BitVec 64} {ex : List (BitVec 64 × Nat)}
     (hH : Heap K m d (a ++ v :: b) ex) : Heap K m d (a ++ b) (blkR d v 16 :: ex) := by
@@ -52,7 +52,7 @@ theorem heap_mv {d : DataMem} {a b : List (BitVec 64)} {v : BitVec 64} {ex : Lis
     · exact blk_live hv h0
     · exact hH.exLive r hr h0
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A vector dropped from the headers.** -/
 theorem heap_drop {d : DataMem} {v : BitVec 64} {hs : List (BitVec 64)} {ex : List (BitVec 64 × Nat)}
     (hH : Heap K m d (v :: hs) ex) : Heap K m d hs ex := by

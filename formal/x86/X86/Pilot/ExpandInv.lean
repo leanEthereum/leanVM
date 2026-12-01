@@ -57,7 +57,7 @@ def Prog (m : MachineData) (d : DataMem) (v : Nat) : Prop :=
   ∀ v', sOf m ≤ v' → v' < v → ∀ w < 16, word d (outV m v' + BitVec.ofNat 64 (8 * w)) = expandW m v' w
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- RBP, the saves, the return address, DF, the kept memory. -/
 structure Fix (m : MachineData) (st : MachineState) : Prop where

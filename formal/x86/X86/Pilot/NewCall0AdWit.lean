@@ -20,7 +20,7 @@ open X86 X86.Alloc X86.Pilot.ADCallees X86.Pilot.NodeAggModel X86.Pilot.NewCall0
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 open Classical in
 /-- `lean_xmss_hints` of an element's 2468 bytes: the arm's model over a memory holding them with the image loaded. -/

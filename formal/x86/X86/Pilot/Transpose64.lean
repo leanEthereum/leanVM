@@ -125,7 +125,7 @@ theorem wT_regs : (wT.S0.reg .rsp == some (.ptr 1 104) && csOk wT.S0 &&
     writesWithin wT.S0 [(0, 0, 512), (1, 0, 96)] && wT.S0.regions == [512, 104, 48]) = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 def aOf (m : MachineData) : BitVec 64 := m.regs.get64 .rdi
 /-- The pushes' and locals' 96 bytes below RSP. -/
@@ -154,13 +154,13 @@ def Post (m m' : MachineData) : Prop :=
   (∀ i < 64, word m'.dmem (aOf m + BitVec.ofNat 64 (8 * i)) = (trans bvOps (words m)).getD i 0) ∧
     SameOutside m.dmem m'.dmem (fun p => InRange (aOf m) 512 p ∨ InRange (B m) 96 p) ∧ Saved m m'
 
-omit [XHost] in
+omit [XHostV] in
 theorem sc : ∀ j < 64, (BitVec.setWidth Width.W8.bits (BitVec.ofNat 64 j)).toNat &&& 63 = j := by decide
 
-omit [XHost] in
+omit [XHostV] in
 theorem setW64 (x : BitVec 64) : BitVec.setWidth Width.W64.bits x = x := BitVec.setWidth_eq x
 
-omit [XHost] in
+omit [XHostV] in
 theorem b_add (m : MachineData) : B m + BitVec.ofNat 64 96 = rspOf m := BitVec.sub_add_cancel _ _
 
 theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := by

@@ -39,7 +39,7 @@ theorem g_wb [AllocModel] (m : MachineData) : G m = WB m + BitVec.ofNat 64 WIN :
 
 theorem g_rsp (m : MachineData) : G m + BitVec.ofNat 64 41712 = rspOf m := BitVec.sub_add_cancel _ _
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A range apart from the frame and windows is apart from the frame. -/
 theorem apartG {m : MachineData} (hpre : Pre m) {q : BitVec 64} {n : Nat} (h : Apart (WB m) (WIN + 41720) q n)

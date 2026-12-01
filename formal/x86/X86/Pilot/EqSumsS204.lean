@@ -26,7 +26,7 @@ theorem popsW {m d : MachineData} (hcf : CallFrame m (B m) (ws m) d) :
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨by decide, hcf.word_at (by simp [ws])⟩
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

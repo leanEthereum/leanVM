@@ -56,7 +56,7 @@ theorem wordN1_lt {d : DataMem} {a : BitVec 64} (hm : Mapped d a 1) : (wordN d a
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A sum's head**: `reduce` of the zero sum when it has no pairs, else the first pair's head. -/
 theorem estep {k : Nat} (hp : Placed code k) (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post)

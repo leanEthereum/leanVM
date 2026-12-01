@@ -107,7 +107,7 @@ theorem Pre.geo {m : MachineData} (hpre : Pre m) :
   unfold Apart at oW sW
   exact ⟨hRm, hRn, hRG, by unfold Apart; omega, by unfold Apart; omega⟩
 
-variable [XHost]
+variable [XHostV]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
@@ -133,7 +133,7 @@ structure Head (k : Nat) (m : MachineData) (p : BitVec 64) (i : Nat) (st : Machi
   frame : SameOutside m.dmem st.data.dmem (fun q => InRange p (32 * nOf m) q ∨ InRange base size q ∨
     InRange (WR 64 m) (stack + 96) q)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The element's words, kept by changes in a fresh block, the registry and the stack. -/
 theorem src_word {m : MachineData} (hpre : Pre m) {d : DataMem} {p : BitVec 64} {N : Nat}
     (hF : Fresh m.dmem d p N) (hf : SameOutside m.dmem d (fun q => InRange p N q ∨ InRange base size q ∨

@@ -29,7 +29,7 @@ theorem dg_walk (hpre : Pre m) {d d' : DataMem} {lim : List (Nat × Nat × Nat)}
     {o : Nat} {e : List UInt8} (hl : offLim o 64 lim = true) (h : DgAt d (SP m + BitVec.ofNat 64 o) e) :
     DgAt d' (SP m + BitVec.ofNat 64 o) e := fun j hj => (hf _ (off_walk hpre hl j hj)).trans (h j hj)
 
-variable [XHost]
+variable [XHostV]
 
 theorem pk_walk (hpre : Pre m) {l : Nat} {d d' : MachineData} {lim : List (Nat × Nat × Nat)}
     (hf : SameOutside d.dmem d'.dmem (WY m lim)) (hl : pkLim lim = true) (h : PK m i l d)
@@ -44,7 +44,7 @@ theorem pk_walk (hpre : Pre m) {l : Nat} {d d' : MachineData} {lim : List (Nat �
     h.cw, ws_walk' hpre hf h.ws (by simp [hw']), by rw [bytes_walk hpre hf h144]; exact h.leaf,
     dg_walk hpre hf h1216 h.dg, rbp.trans h.rbp⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte fresh since the head through a frame walk. -/
 theorem fresh_walk (hpre : Pre m) {st : MachineState} (hB : SB m i d0 st) {d' : DataMem}
     {lim : List (Nat × Nat × Nat)} (hf : SameOutside st.data.dmem d' (WY m lim)) (hl : inF lim = true)
@@ -56,14 +56,14 @@ theorem fresh_walk (hpre : Pre m) {st : MachineState} (hB : SB m i d0 st) {d' : 
     rw [hq] at h0
     exact absurd h0 (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A block fresh since the head through a frame walk**. -/
 theorem fb_walk (hpre : Pre m) {st : MachineState} {d' : DataMem}
     {lim : List (Nat × Nat × Nat)} (hf : SameOutside st.data.dmem d' (WY m lim)) (hl : inF lim = true)
     (hk : Kept st.data.dmem d') {p : BitVec 64} {n : Nat} (h : FB d0 st.data.dmem p n) : FB d0 d' p n :=
   ⟨h.pos, h.nw, h.map.of_kept hk, h.rg, h.fresh, by rw [live_walk hpre hf hl]; exact h.lv⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **Words in a fresh block through a frame walk**. -/
 theorem elV_walk (hpre : Pre m) {st : MachineState} (hB : SB m i d0 st) {d' : DataMem}
     {lim : List (Nat × Nat × Nat)} (hf : SameOutside st.data.dmem d' (WY m lim)) (hl : inF lim = true)

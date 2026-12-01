@@ -77,14 +77,14 @@ theorem whole_mu {C : Callees} {R : Rep C} {m : MachineData} {e : C.Ex} (hr : Ra
   rfl
 
 /-- The precondition's run, from the transcript's start. -/
-theorem contR_start {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} [XHost]
+theorem contR_start {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} [XHostV]
     (h : Pre C R K m) : ContR (whole C R m) (ps0 m) (whole C R m) (ps0 m) :=
   ContR.start h.run
 
 /-! ## The contract -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`prove`'s contract from its steps.** -/
 theorem spec {C : Callees} {R : Rep C} {K k : Nat} (hs : Steps C R K k) :

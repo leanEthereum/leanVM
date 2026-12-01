@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Alloc X86.Pilot.CoordModel X86.Pilot.PushKit X86.Pilot.Layo
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Where the static flushes' `C`s lie: image bytes off `Coord`'s and `leaf::coord_at`'s jump tables. -/
 def YI (a : BitVec 64) : Prop :=
@@ -33,7 +33,7 @@ def TOk (t : Nat) (f : FlushM) : Prop :=
     ∀ c ∈ C.coordL (baseT t) (f.pulled.take f.len), TableOk (widths.getD t 0) (baseT t) c
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The static flushes as the image holds them**: `KECCAK`'s array below `2 ^ 32`; a decoding `F` that every
 memory holding the image holds (`C`s in `YI`), its trees of depth at most 8, its coordinates valid (`TOk`). -/
@@ -74,7 +74,7 @@ theorem flushAt_unique {d : DataMem} {Z Z' : BitVec 64 → Prop} {p : BitVec 64}
   rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`flOf` is the flush memory holds.** -/
 theorem flOf_eq {m : MachineData} {Z : BitVec 64 → Prop} {t i : Nat} {f : FlushM}

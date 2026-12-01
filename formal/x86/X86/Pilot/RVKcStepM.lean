@@ -41,7 +41,7 @@ theorem cnt_zero {n : Nat} (h : n < 2 ^ 64) :
   rw [eqN, toNat_lit h]
   rfl
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `replay_sumcheck(3, ..)`**: `replay_sumcheck(4, LOCAL_BITS)`. -/
 theorem s94 {k : Nat} (hp : Placed code k) (hrs : Spec (Labels.label rsL) ReplaySc.Pre ReplaySc.Post)

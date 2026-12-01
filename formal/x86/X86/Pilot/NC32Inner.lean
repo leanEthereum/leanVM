@@ -131,7 +131,7 @@ theorem nums {m : MachineData} (hpre : Pre m) {i : Nat} (h2 : i < eOf m) :
   exact ⟨by omega, (word m.dmem (hP m)).isLt, (cw m 24).isLt⟩
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Element `j`'s turn**: a zero element and the next turn, or past both tests. -/
 theorem iStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (hj : j < 8)

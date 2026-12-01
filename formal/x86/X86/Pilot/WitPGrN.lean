@@ -26,7 +26,7 @@ theorem gb01 {s : Shape} (h : s.Ok) :
   rcases seg8 h with h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 <;> rw [h1] <;> decide
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The stream's block after the grind**: the entry's or a new one. -/
 theorem sfN {C : Callees} {R : Rep C} {K k KG : Nat} {m : MachineData} (hpre : Pre C R K m) (hK : 32 ≤ K)

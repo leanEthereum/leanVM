@@ -19,7 +19,7 @@ open X86.Pilot.NC4BodySteps6 X86.Pilot.NC4BodySteps7
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What a leaf of run `q`'s pack walk gives. -/
 theorem ppost {c : Cf} {m : MachineData} (hpre : Pre m) {k i j r z q : Nat} {ra : Nat → Nat → BitVec 64}

@@ -18,7 +18,7 @@ open X86.Pilot.HashFromState (xorBlock)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The scatter**: the four digests written, the next group's inputs; to its head or past the groups. -/
 theorem fstepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g : Nat} (st : MachineState)
@@ -59,7 +59,7 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Past the groups**: to the remaining inputs, or to the epilogue when the groups took every input. -/
 theorem rstepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
@@ -247,7 +247,7 @@ open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f6
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A remaining input's digest copied**: to the next remaining input, or to the epilogue. -/
 theorem q2stepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
@@ -330,7 +330,7 @@ open X86.Sym X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A group of four inputs**: from its head to the next group's head or past the groups. -/
 theorem groupW {k : Nat} (hp : Placed code k) (hms : SpecW (Labels.label "memset") Memset.Pre Memset.Wt Memset.Post)

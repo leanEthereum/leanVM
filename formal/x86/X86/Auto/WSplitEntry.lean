@@ -25,7 +25,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.MallocKit 
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- The outer ranges: the window, the registry. -/
 abbrev Ow (m : MachineData) : List (BitVec 64 × Nat) := allocO m 80 32
@@ -33,17 +33,17 @@ abbrev Ow (m : MachineData) : List (BitVec 64 × Nat) := allocO m 80 32
 /-- The frame's base. -/
 abbrev Fb (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 80
 
-omit [XHost] in
+omit [XHostV] in
 theorem winB (m : MachineData) : winBase m 80 32 = W 112 m := by
   unfold winBase MallocKit.W
   rw [show stack + 32 + 80 = stack + 112 by omega]
 
-omit [XHost] in
+omit [XHostV] in
 theorem PreV.cell0 (h : PreV m) :
     Mapped m.dmem (W 112 m) (stack + 120) ∧ NoWrap (W 112 m) (stack + 120) ∧ Apart (W 112 m) (stack + 120) base size :=
   h.sep.cell (c := (W 112 m, stack + 120)) (by simp [own])
 
-omit [XHost] in
+omit [XHostV] in
 theorem win (hv : PreV m) : AllocWin m 80 32 := by
   obtain ⟨hm, hn, hg⟩ := hv.cell0
   refine ⟨by omega_only [hv.sp], ?_, ?_, ?_, hv.df⟩

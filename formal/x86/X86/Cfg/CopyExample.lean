@@ -22,12 +22,12 @@ abbrev π : LabelPerm := .swaps [
   (X86.Code.F.Ptr_drop_glue_93b5a979.sym, X86.Code.F.Ptr_drop_glue_b5b0efbc.sym),
   (".LPtr_drop_glue_93b5a979_2", ".LPtr_drop_glue_b5b0efbc_2"), (".LPtr_drop_glue_93b5a979_3", ".LPtr_drop_glue_b5b0efbc_3")]
 
-theorem dropVec2_22 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem dropVec2_22 [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_93b5a979.offset) DropVec2.Pre DropVec2.Post := by
   have hp := Placed.relabel π (F := X86.Code.F.Ptr_drop_glue_b5b0efbc.code) (X86.Code.F.Ptr_drop_glue_93b5a979.placed h)
     (by decide +kernel)
   have hf := Spec.to_label π (by decide +kernel) hlibc.free
-  exact Spec.of_relabel π (letI := XHost.relabel π; DropVec2.spec hp rfl rfl hf)
+  exact Spec.of_relabel π (letI := XHostV.relabel π (by decide +kernel); DropVec2.spec hp rfl rfl hf)
 
 end
 

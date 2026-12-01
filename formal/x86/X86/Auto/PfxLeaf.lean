@@ -27,7 +27,7 @@ theorem evBit (e x : BitVec 64) (hz : x.toNat < 16) :
   rw [Nat.mod_eq_of_lt (by omega), BitVec.testBit_toNat]
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)}
+variable [XHostV] {k : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
   {d : MachineData}
 

@@ -89,7 +89,7 @@ theorem vm_df (m d : MachineData) (p : Pd) : (vm m d p).df = d.df := setRegs_df 
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-! ## The places as numbers -/
 

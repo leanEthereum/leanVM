@@ -19,9 +19,9 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a block fresh since the entry was not data memory at the entry. -/
 theorem blk_none {m : MachineData} {d : DataMem} {p q : BitVec 64} {c : Nat} (hb : WdcModel.Blk m d p c)
     (h : InRange p (c * 8) q) : m.dmem.get? q = none := by
@@ -88,7 +88,7 @@ theorem body_blk {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {s
     · exact hnS (inStk_stack hpre (hY _ hx))
     · exact nb _ hs hx
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block's word through writes that miss the block. -/
 theorem blk_wordX {m : MachineData} {d d' : DataMem} {p : BitVec 64} {c : Nat} (hb : WdcModel.Blk m d p c)
     {X : BitVec 64 → Prop} (hf : SameOutside d d' X) (hX : ∀ q, InRange p (c * 8) q → ¬X q) {o : Nat}
@@ -97,7 +97,7 @@ theorem blk_wordX {m : MachineData} {d d' : DataMem} {p : BitVec 64} {c : Nat} (
   rw [at', BitVec.add_assoc, ← BitVec.ofNat_add]
   exact hX _ (inRange_add hb.nw (by omega))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `CfgMiss` through a step keeping the config's frame words. -/
 theorem CfgMiss.congr {m : MachineData} {d d' : DataMem} {p : BitVec 64} {n : Nat} (h : CfgMiss m d p n)
     (hw : ∀ o ∈ [952, 880, 944, 280], word d' (at' (B m) o) = word d (at' (B m) o)) : CfgMiss m d' p n := by

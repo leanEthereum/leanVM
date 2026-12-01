@@ -32,7 +32,7 @@ variable [AllocModel]
 /-- The fill's task stack: `New_call_10`'s frame and its callees' window. -/
 def flS : Nat := NC10Model.WIN + 384
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The fill's dispatch family.** -/
 noncomputable def flF (D : Nat) (m : MachineData) (V : Vals) (B : Bufs) (t : Nat) : Family where
@@ -100,7 +100,7 @@ theorem fl_none {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre
     have hP := inR8_sub (N := 8 * B.Pc) (by omega) (by omega) hin
     exact ⟨(inB pO hP).1, (inB pO hP).2, .inr hP⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A multiple's quotient. -/
 theorem lane_eq {l l' s x x' : Nat} (hx : x < s) (hx' : x' < s) (h : l * s + x = l' * s + x') : l = l' ∧ x = x' := by
   have hs : 0 < s := by omega

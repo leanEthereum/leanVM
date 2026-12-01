@@ -174,14 +174,14 @@ theorem mapped_of_bytes {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Byt
   fun i hi => by rw [h i hi]; rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 def T : BitVec 64 := (Labels.label tL).toBitVec
 def xOf (m : MachineData) : BitVec 64 := m.regs.get64 .rdi
 /-- `t`'s slots, the red zone below RSP. -/
 def Fk (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 72
 
-omit [XHost] in
+omit [XHostV] in
 theorem fk_add (m : MachineData) : Fk m + BitVec.ofNat 64 72 = rspOf m := BitVec.sub_add_cancel _ _
 
 /-- The precondition: the red zone and the return address data memory, not wrapping; `STEPS`' bytes, apart. -/

@@ -27,7 +27,7 @@ open X86 X86.Sym X86.Pilot.DispatchKit X86.EndMT
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **Each range's task, its stores named and its writes confined** (a family that does not allocate): `TasksW`
 over `SpecWS`. -/
@@ -83,7 +83,7 @@ theorem newCall32WS (h : Host.prog = X86.Code.prog) :
     SpecWS (Host.addrOf X86.Code.F.New_call_fc11af1c.offset) NC32.Pre NC32.Wt NC32.Post :=
   NC32.specWS (X86.Code.F.New_call_fc11af1c.placed h)
 
-omit [XHost] in
+omit [XHostV] in
 /-- `New_call_32`'s write set lies in the bounded family's: the range's chunks and the task's stack. -/
 theorem wt_sub {m m1 : MachineData} {s e : Nat} (hA : At m) (hi : TaskIn famB m s e m1) (hs : s < e)
     (he : e ≤ nOf m) {p : BitVec 64} (hp : NC32.Wt m1 p) : TaskW famB m s e m1 p := by

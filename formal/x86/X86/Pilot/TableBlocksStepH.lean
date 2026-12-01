@@ -44,7 +44,7 @@ theorem w27c_ok : (keeps w27c.S3 [.rbp] && w27c.S3.reg .rax == some (.lit 8) &&
     w27c.S4.regions == [232, 24, 24]) = true := by
   decide +kernel
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 omit [AllocModel] in
 /-- The niche test (`cap == -1`) fails on a capacity below `2 ^ 63`. -/
@@ -55,7 +55,7 @@ theorem niche_false {E : Env} {c : BitVec 64} (h : E.load 1 0 8 = c) (hb : c.toN
   simp only [decide_eq_false_iff_not, BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod]
   omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem hd_succ (m : MachineData) (i : Nat) :
     BinOp.apply .add .W64 (hd m i) (BitVec.ofNat 64 24) = hd m (i + 1) := by
   unfold hd

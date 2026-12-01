@@ -21,7 +21,7 @@ open X86 X86.Alloc X86.AllocModel X86.Pilot X86.Auto.V
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The stack the function and its callee use: down to `grind_from`'s window, 648 below the return address. -/
 def S (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 648
@@ -38,13 +38,13 @@ structure PreV (m : MachineData) : Prop where
 /-- **The postcondition as views.** -/
 def PostV (m m' : MachineData) : Prop := PostN m m' [(S m, 648)]
 
-omit [XHost] in
+omit [XHostV] in
 theorem PreV.toClassic {m : MachineData} (h : PreV m) : GrindZero.Pre m := by
   have hm := h.sep.map (S m, 656) (by simp [own])
   have hn := h.sep.nw (S m, 656) (by simp [own])
   exact ⟨h.bits, hm, hn⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem PostV.toClassic {m m' : MachineData} (h : PostV m m') : GrindZero.Post m m' :=
   ⟨h.same.mono fun a ⟨c, hc, h⟩ => by rw [List.mem_singleton.mp hc] at h; exact h, h.saved⟩
 

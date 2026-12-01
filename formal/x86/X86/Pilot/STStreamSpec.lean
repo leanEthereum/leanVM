@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The contract of `Hints::stream`**: placed anywhere, given `__rust_alloc`'s (nonnull), `memcpy`'s and
 `grow_one`'s (48-byte elements) contracts, the first element whose name is the name gives its entries' address, else

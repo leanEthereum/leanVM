@@ -25,9 +25,9 @@ open X86.Pilot.FoldReduce (firstIn blocksFirst blockAt)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem addG (B : BitVec 64) (a b : Nat) :
     B + BitVec.ofNat 64 a + BitVec.ofNat 64 b = B + BitVec.ofNat 64 (a + b) :=
   (add_ofNat_add B a b).symm

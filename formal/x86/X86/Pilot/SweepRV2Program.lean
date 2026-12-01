@@ -22,7 +22,7 @@ namespace X86.Pilot
 /-- `verifier::whir::replay_whir`, a WHIR opening's transcript replayed: its contract at its address in the program
 (the result word and, on `Ok`, the sponge and the stream and opening offsets the Rust replay's on the transcript's
 model), every callee discharged, libc's allocator succeeding. -/
-theorem replayWhir [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem replayWhir [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Whir_replay_whir_ccdce52b.offset) RV2.Pre RV2.Post :=
   RV2.spec (X86.Code.F.Whir_replay_whir_ccdce52b.placed h)
     { dc := Spec.at_entry (X86.Code.F.Whir_derive_config_72b21fcd.placed h) X86.Code.F.Whir_derive_config_72b21fcd.entry_at

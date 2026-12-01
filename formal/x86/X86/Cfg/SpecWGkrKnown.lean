@@ -24,7 +24,7 @@ theorem gF_nil : allWithin (run code jumps [31] 20 KF) [] = true := by decide +k
 theorem gG_nil : allWithin (run code jumps [] 31 KF) [] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A halving**: the probe at `base + size / 2`; the head with the rest, or past the loop. -/
 theorem turnW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {size base : Nat} (st : MachineState)

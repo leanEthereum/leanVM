@@ -33,7 +33,7 @@ theorem slot_ne {p : BitVec 64} {n j c : Nat} (hnw : p.toNat + 24 * n ≤ 2 ^ 64
   rw [inRange_iff (by rw [e]; omega), e, off2, toNat_add_ofNat _ _ (by omega)]
   omega
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Past the last count column** (262, `.L61`): RBP `t`, R15 the count, every column stored. -/
 structure C262 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (p : BitVec 64) (st : MachineState) : Prop where

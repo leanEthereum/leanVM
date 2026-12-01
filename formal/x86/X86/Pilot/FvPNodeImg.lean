@@ -67,7 +67,7 @@ theorem hi_item : ∃ ds a, image.find GPow.hiL = some (ds, a) ∧ a + usizes ds
   exact ⟨_, a, hf, hl, by rw [usizes_computed, X86.Tables.gHigh_size]⟩
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-- **A byte of an item** kept by a change within the writable ranges and bytes not data memory at the entry. -/
 theorem keep_item (hpre : Pre K Kn M m) {d : DataMem}
@@ -100,7 +100,7 @@ theorem keep_item (hpre : Pre K Kn M m) {d : DataMem}
   · rw [h] at hd; cases hd
 
 omit [AllocModel] in
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem len_toList (t : ByteArray) : t.data.toList.length = t.size := by rw [Array.length_toList]; rfl
 
 omit [AllocModel] in

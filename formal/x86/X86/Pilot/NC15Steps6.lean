@@ -37,7 +37,7 @@ theorem mx_eval [Labels] {E : Env} {x L : BitVec 64} (hx : E.regs .rax = x) (hL 
     rw [e, Bool.not_true, Bool.and_false]
     rfl
 
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from `block`**: the first row's head, or the store of an empty block. -/
 theorem bstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b : Nat} {p : BitVec 64}

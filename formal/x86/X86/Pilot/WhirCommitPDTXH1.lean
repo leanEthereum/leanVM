@@ -23,7 +23,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel
 def xrW : List Nat := [176, 184, 272, 40, 96, 192, 280]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A byte off what `XR` reads. -/
 structure NotXR (m : MachineData) (p : BitVec 64) (d : DataMem) (x : BitVec 64) : Prop where
@@ -31,7 +31,7 @@ structure NotXR (m : MachineData) (p : BitVec 64) (d : DataMem) (x : BitVec 64) 
   lb : ¬InRange (fw m d 176) (32 * 2 ^ (argsOf m).ld) x
   cb : ¬InRange p (32768 * (argsOf m).items) x
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem xrW_le {o : Nat} (h : o ∈ xrW) : o + 8 ≤ 1152 := by
   simp only [xrW, List.mem_cons, List.not_mem_nil, or_false] at h
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp

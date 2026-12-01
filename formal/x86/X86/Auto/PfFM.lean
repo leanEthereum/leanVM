@@ -31,7 +31,7 @@ open X86.Code.F.Keccak256_path_fold_ec9af614
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
 
 /-- The turn's children. -/
 def prZ (m : MachineData) (z : Nat) : Dg × Dg := pairF (sOf m) z (foldZ m z) (sibOf m z)

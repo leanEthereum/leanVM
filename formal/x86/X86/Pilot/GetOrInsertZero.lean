@@ -63,9 +63,9 @@ theorem nq_of {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {d : DataMem} (hF
   unfold NoWrap at qnw hnw b0
   exact ⟨hpre.geo, hsz.1, hsz.2, qnw, by omega, a2, a3, hnw, hW, hG, b0, by omega⟩
 
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem EB_wf {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem d.dmem) : (EB m d).WF := by
   have g := hpre.geo
   have gg := g.g

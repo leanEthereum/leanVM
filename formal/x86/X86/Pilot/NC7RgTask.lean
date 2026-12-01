@@ -21,7 +21,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.RegSnap X86.Code.F.New_c
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {k : Nat} {M : MachineData} {g : Nat} {sP uP oP : BitVec 64}
+variable [XHostV] [AllocModel] {k : Nat} {M : MachineData} {g : Nat} {sP uP oP : BitVec 64}
 
 /-! ## The steps without an allocator call keep the registry -/
 
@@ -34,7 +34,7 @@ theorem roundS (hR : RoundAll k) (hM : PreR M) {r : Nat} (st : MachineState) (h 
   Eventually.mono (hR (snap st.data.dmem) M (preR_snap hM _) g sP uP oP r st (h314_snap h))
     fun _ h => have r := n306_back h; ⟨r.1, congrFun r.2.live⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block fresh at the entry is not at a byte of the entry's memory. -/
 theorem blk_ne {m : MachineData} {d : DataMem} {p : BitVec 64} {n : Nat} (hb : Blk m d p n) (hn : 0 < n)
     {q : BitVec 64} (hq : (m.dmem.get? q).isSome) : q ≠ p := fun e => by

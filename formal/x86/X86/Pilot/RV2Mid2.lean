@@ -24,7 +24,7 @@ open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 def sqL : Label := X86.Code.F.Whir_sample_queries_4a2092a6.sym
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 omit [AllocModel] in
 /-- The level's `log2(block_length)`: below 64, at least one. -/

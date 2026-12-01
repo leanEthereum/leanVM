@@ -36,7 +36,7 @@ theorem sa_end {a : BitVec 64} {b n : Nat} (hb : b < n) (hn : n ≤ 128) :
     rw [h]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

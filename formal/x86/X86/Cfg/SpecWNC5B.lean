@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.New_call_a0181791 X86.Pilot.NC5Walks X86.Pilot.Transpose
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A fold chunk's head**: its index, words and fold saved, instance 0. -/
 theorem s83W {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j c : Nat} (st : MachineState)

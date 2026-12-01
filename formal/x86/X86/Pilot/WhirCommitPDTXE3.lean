@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DispatchKit X86.Pilot.NC27Fa
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The codeword on the join.** -/
 theorem xr_cw {SX : Nat} {m d : MachineData} {p q : BitVec 64} (hpre : Pre SX m) (hq : XQ SX m p d)

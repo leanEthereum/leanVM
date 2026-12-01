@@ -34,7 +34,7 @@ theorem ptrE [Labels] {m : MachineData} {E : Env} (hr0 : E.regions[0]? = some (b
   rw [eval_ptr hr0 (o + 32), e]
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
 
 variable (C I k K)
 

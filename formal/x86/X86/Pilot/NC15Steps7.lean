@@ -69,7 +69,7 @@ theorem add_eq (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by
 theorem ofNat_toNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A row's head**: its bounds checks pass; its first slot turn, or past the row when it updates no slot. -/
 theorem istep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b i : Nat} {p : BitVec 64}

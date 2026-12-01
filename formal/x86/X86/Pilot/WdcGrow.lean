@@ -28,7 +28,7 @@ theorem ncap_gt (c : Nat) : c < PushKit.ncap 8 c := by
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The frame's bytes below the return address, data memory at `d`, out of a `grow_one`'s frame from the frame's base
 (its header at `B + o`, `o` 16 or 48), of the moved block and of the bytes that were not data memory. -/
@@ -109,7 +109,7 @@ theorem growKeep {m d d' : MachineData} (hpre : Pre m) (hk : Kept m.dmem d.dmem)
   · exact hg (.inr (.inr (.inr (.inl h))))
   · exact hg (.inr (.inr (.inr (.inr h))))
 
-omit [XHost] in
+omit [XHostV] in
 /-- `grow_one`'s frame as a frame over the old state: the new block's bytes were not data memory or the old block's. -/
 theorem growQ {d d' : MachineData} {v p p2 Wg : BitVec 64} {c n2 : Nat} (hM : Moved d.dmem d'.dmem p (c * 8) p2 n2 8)
     (hS : SameOutside d.dmem d'.dmem fun x => InRange v 16 x ∨ InRange p (c * 8) x ∨ InRange p2 n2 x ∨

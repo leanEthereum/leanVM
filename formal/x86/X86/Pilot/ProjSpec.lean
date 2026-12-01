@@ -26,7 +26,7 @@ theorem M_succ {m : MachineData} {t : Nat} (ht : t < tot m) : M m t = M m (t + 1
   rw [show tot m - t = (tot m - (t + 1)) + 1 by omega, Nat.mul_succ]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The summing loops' invariant: the head before task `t`, the inner head before element `i`. -/
 def LInv (k : Nat) (X : PIx) (m : MachineData) (p c q : BitVec 64) (d0 : DataMem) (n : Nat) (st : MachineState) :

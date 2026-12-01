@@ -71,7 +71,7 @@ theorem postNone {m : MachineData} {i : Nat} {d : DataMem} {m' : MachineData} (h
       · exact .inr (.inr (.inr (.inl hq)))
       · exact .inr (.inr (.inr (.inr hq)))
 
-variable [XHost]
+variable [XHostV]
 
 /-- **No block, a byte at least `0x80`**: `None`'s return. -/
 theorem retCap0 {k : Nat} {m : MachineData} (hpre : Pre m) {i : Nat} {st st' : MachineState} (hH : H k m i st)

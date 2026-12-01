@@ -24,12 +24,12 @@ section
 variable [AllocModel]
 
 omit [AllocModel] in
-theorem _root_.X86.Pilot.PSumCuts.Mem.perm [XHost] [AllocModel] {m : MachineData} {d : DataMem}
+theorem _root_.X86.Pilot.PSumCuts.Mem.perm [XHostV] [AllocModel] {m : MachineData} {d : DataMem}
     {vs vs' : List (BitVec 64)} (h : Mem m d vs) (hp : vs.Perm vs') : Mem m d vs' := by
   refine ⟨fun v hv => h.vec v (hp.mem_iff.mpr hv), h.ps, ?_, fun v hv => h.nb v (hp.mem_iff.mpr hv), h.ground, h.n4⟩
   exact (List.Perm.pairwise_iff (fun h hy hx => (h hx hy).symm) ((hp.map _).append_left _)).mp h.sep
 
-variable [XHost]
+variable [XHostV]
 
 /-- A walk's writes in region 0 below 16 are below the body's RSP. -/
 theorem blw_r0 {m : MachineData} (hpre : Pre m) {lo hi : Nat} (h : lo ≤ hi) (h16 : hi ≤ 16) {q : BitVec 64}

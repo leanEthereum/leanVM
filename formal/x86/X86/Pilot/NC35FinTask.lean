@@ -16,7 +16,7 @@ open X86.Sym X86.Pilot.NC35Model X86.Pilot.NC35Body X86.Pilot.NC35FinDefs
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The steps, together. -/
 structure Steps (k : Nat) : Prop where

@@ -28,9 +28,9 @@ theorem frame0 {m : MachineData} (h : NoWrap (B m) 168) {o i : Nat} (ho : 8 ≤ 
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem bw_offs {m : MachineData} {pb : BitVec 64} : ∀ q ∈ bw m pb, 8 ≤ q.1 ∧ q.1 + 8 ≤ 168 := by
   intro q hq
   simp only [bw, List.mem_cons, List.not_mem_nil, or_false] at hq

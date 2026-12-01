@@ -32,9 +32,9 @@ theorem word_cap {d : DataMem} {x : BitVec 64} : word d x = BitVec.ofNat 64 (cap
 
 variable [AllocModel] {K : Nat} {o : BitVec 64} {hs os : List Strm}
 
-variable [XHost]
+variable [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem eval_add2 [Labels] (env : Env) :
     (Sym.bin .add .W64 (.load 1 40 8) (.load 2 16 8)).eval env = BinOp.apply .add .W64 (env.load 1 40 8)
       (env.load 2 16 8) := rfl

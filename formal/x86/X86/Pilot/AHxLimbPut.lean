@@ -36,7 +36,7 @@ theorem exit_regsW {m d : MachineData} {B : BitVec 64} (hw : WordsAt d.dmem B (A
     simp only [List.mem_cons, List.not_mem_nil, or_false] at this
     rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> exact absurd (by simp [pushes]) hn
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from the `j`th `put`. -/
 structure A502 (k : Nat) (m : MachineData) (st : MachineState) (j : Nat) : Prop where

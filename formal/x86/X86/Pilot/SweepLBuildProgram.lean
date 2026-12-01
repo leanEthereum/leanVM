@@ -67,14 +67,14 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `__rust_alloc` with a nonnull result, at its label. -/
-theorem lbRustAlloc [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem lbRustAlloc [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Labels.label LayoutBuild.raL) RustAlloc.Pre (MallocKit.NonNull RustAlloc.Post) :=
   Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
     (RustAllocNN.spec (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) hlibc.mallocOk hlibc.posixMemalignOk)
 
 /-- `Table::padding` at its label, every registry entry at a data byte kept but its buffer's (`Padding.specV` over
 `from_elem`'s `PostLv`), libc's allocator succeeding. -/
-theorem lbPadding [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem lbPadding [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Labels.label X86.Code.F.Padding_979ccbd7.sym) Padding.Pre LayoutBuild.PadPost :=
   Spec.at_entry (X86.Code.F.Padding_979ccbd7.placed h) X86.Code.F.Padding_979ccbd7.entry_at
     (Padding.specV (X86.Code.F.Padding_979ccbd7.placed h)

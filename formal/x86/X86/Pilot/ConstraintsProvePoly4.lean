@@ -45,7 +45,7 @@ theorem h_vals (m : MachineData) (j : Nat) (s : RS) :
   exact h1_alg _ _ _
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 def lim4 : List (Nat × Nat × Nat) := [(0, 24, 32), (0, 552, 616)]
 

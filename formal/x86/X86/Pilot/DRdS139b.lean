@@ -41,7 +41,7 @@ theorem wordR {d d' : DataMem} {a : BitVec 64} {n o : Nat} (hn : NoWrap a n) (ho
   word_congr fun i hi => h _ (by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact inR_self hn (by omega))
 
 section
-variable [XHost] [AllocModel] {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K : Nat} {m : MachineData}
 
 /-- At `messages.reserve(2)`'s call. -/
 structure R1 (K : Nat) (m d : MachineData) : Prop where

@@ -17,7 +17,7 @@ open X86.Pilot.NC28Steps8
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A chunk's head**, through the first `x_at`. -/
 theorem hstep0W {k : Nat} (hp : Placed code k)
@@ -141,7 +141,7 @@ open X86.Pilot.NC28Steps8 X86.Pilot.NC28Steps9
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **An `x_at` turn** `j < 7`. -/
 theorem xstepW {k : Nat} (hp : Placed code k)
@@ -220,7 +220,7 @@ open X86.Pilot.MulUnreduced (kar)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **One `mul_unreduced` call**: operands at frame offsets `a` and `c`, the product at 1632. -/
 theorem mcallW {k : Nat} (hmul : SpecW (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Wt MulUnreduced.Post)
@@ -299,7 +299,7 @@ open X86.Pilot.NC28Steps8 X86.Pilot.NC28Steps9 X86.Pilot.NC28Steps10 X86.Pilot.N
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The last `x_at` turn**, through product 0. -/
 theorem ustep0W {k : Nat} (hp : Placed code k)

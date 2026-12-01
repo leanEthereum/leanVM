@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A frame word misses a callee's frame: data memory, apart from the registry, above a range ending below it. -/
 theorem word_miss2 {D : Nat} {m d : MachineData} (hpre : Pre D m) (hk : Kept m.dmem d.dmem) {o j : Nat}
@@ -62,7 +62,7 @@ theorem pwF {D : Nat} {m : MachineData} {d : DataMem} (hpre : Pre D m) (hf : Sam
   rw [ha]
   omega_only [hp, pa, hW, h0, h1, hk0, hi, hj]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem land_lo (a : Nat) (h : a < 16384) : a &&& 114688 = 0 := by
   apply Nat.eq_of_testBit_eq
   intro i
@@ -73,7 +73,7 @@ theorem land_lo (a : Nat) (h : a < 16384) : a &&& 114688 = 0 := by
   · have : a < 2 ^ i := Nat.lt_of_lt_of_le (show a < 2 ^ 14 from h) (Nat.pow_le_pow_right (by decide) (by omega))
     rw [Nat.testBit_lt_two_pow this, Bool.false_and]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **The `bytecode_rows` assert's test**: bits 14 to 16 of the length are clear. -/
 theorem tst8 {n : Nat} (hn : n < 2 ^ 64) (hs : n / 2 ^ 14 % 8 = 0) :
     CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (BitVec.ofNat 64 n) (BitVec.ofNat 64 114688)) (BitVec.ofNat 64 0) =
@@ -91,7 +91,7 @@ theorem tst8 {n : Nat} (hn : n < 2 ^ 64) (hs : n / 2 ^ 14 % 8 = 0) :
   simp only [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_ofNat, Width.bits]
   rw [show (114688 % 2 ^ 64 % 2 ^ 32) = 114688 from rfl, Nat.mod_eq_of_lt hn, h2]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem shr14 (x : BitVec 64) : BinOp.apply .shr .W64 x (BitVec.ofNat 64 14) = BitVec.ofNat 64 (x.toNat / 2 ^ 14) := by
   simp only [BinOp.apply, low_W64, ext_W64, show shiftCount .W64 (BitVec.ofNat 64 14) = 14 from rfl]
   apply BitVec.eq_of_toNat_eq
@@ -101,7 +101,7 @@ theorem shr14 (x : BitVec 64) : BinOp.apply .shr .W64 x (BitVec.ofNat 64 14) = B
   simp only [Width.bits]
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem sub10 {n : Nat} (hn : n < 2 ^ 64) (h : 10 ≤ n) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551606) (BitVec.ofNat 64 n) = BitVec.ofNat 64 (n - 10) := by
   simp only [BinOp.apply, low_W64, ext_W64]

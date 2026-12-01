@@ -44,7 +44,7 @@ def ws638 (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS) (r : V) : List (
 theorem hi_one : FieldPowers.hi oneE = 0#64 := by decide
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **At 638 or 642**, `chi` as `chi`: `r` in RBX (low) and R12, the variable in R15; `ws638`. -/
 structure B6 (k K : Nat) (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS) (r : V) (i : Nat) (chi : List V)

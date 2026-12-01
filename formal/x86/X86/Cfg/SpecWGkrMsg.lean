@@ -17,7 +17,7 @@ open X86.Pilot.GkrMsgCall X86.Pilot.GkrMsgWalks X86.Pilot.GkrMsgWalks2 X86.Pilot
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The entry**: the pushes, the alignment, to the prologue with the frame known. -/
 theorem entryW {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) :
@@ -137,7 +137,7 @@ open X86.Pilot.MulUnreduced (kar)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A walk to `mul_unreduced` and its contract.** -/
 theorem stepMulW {kk : Nat} (hp : Placed code kk)
@@ -252,7 +252,7 @@ open X86.Pilot.ReduceMap (red64)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A walk to `reduce` and its contract.** -/
 theorem stepRedW {kk : Nat} (hp : Placed code kk)
@@ -362,7 +362,7 @@ open X86.Pilot.GkrMsgWalks X86.Pilot.GkrMsgWalks2 X86.Pilot.GkrMsgMul X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`gkr::add_message`'s contract**, `mul_unreduced`'s and `reduce`'s as hypotheses. -/
 theorem specW {kk : Nat} (hp : Placed code kk)

@@ -146,7 +146,7 @@ theorem out_frame {m : MachineData} (hs : Stk 96 m) {a : BitVec 64} {n : Nat} (h
   exact fun i hi => not_inRange_of_apart hA' ha ((frame_ok hs).2.mono (by omega)) hi
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Cell `c`'s address: in its page, or the unwritten cell. -/
 def srcC (m : MachineData) : BitVec 64 :=
@@ -203,7 +203,7 @@ structure At (k : Nat) (m : MachineData) (j : Nat) (st : MachineState) : Prop wh
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The exit's callee-saved registers: the popped from the frame, the others kept since the entry. -/
 theorem exit_regs {m d : MachineData} {B : BitVec 64} (hcf : CallFrame m B (ws m) d)
     (hk : ∀ q ∈ kept4, reg d q = reg m q) :

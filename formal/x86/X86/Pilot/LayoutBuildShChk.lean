@@ -69,7 +69,7 @@ theorem nChunks_lt (x : Nat) (hx : x < 2 ^ 64) : nChunks x < 2 ^ 64 := by
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`BodyF` through a step** whose writes `X` it survives, the frame's caller words, the registry at its buffers
 and `Keep` given. -/
@@ -121,7 +121,7 @@ theorem eh_facts {D k : Nat} {TP : MachineData → Prop} {V : Vals} {m : Machine
   · rw [load_eq (r := 1) rfl (wm.mono w48) (by omega),
       (hb.wins c (by rw [nc]; exact Nat.lt_trans hc (by decide))).1, h.ck.mem c hc]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem cells_lt (m : MachineData) : cells m < 2 ^ 64 := by unfold cells; exact BitVec.isLt _
 
 end

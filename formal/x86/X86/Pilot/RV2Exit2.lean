@@ -26,7 +26,7 @@ open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 /-- The queries' block apart from the configuration's. -/
 def QA (c : Cfg) (q : BitVec 64) (n : Nat) : Prop := Apart q n c.pL (c.cL * 8) ∧ Apart q n c.pF (c.cF * 8)
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **At the error exit.** -/
 structure At189 (k : Nat) (m : MachineData) (c : Cfg) (st : MachineState) : Prop where

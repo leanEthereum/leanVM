@@ -138,7 +138,7 @@ theorem cnt8 (m : MachineData) : cnt m ≤ 8 := by
 
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem Pre.rLt {m : MachineData} (h : Pre m) : rOf m < 60 := by
   have h1 := h.lenLt

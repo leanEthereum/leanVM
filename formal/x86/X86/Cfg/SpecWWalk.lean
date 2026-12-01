@@ -24,7 +24,7 @@ open Sym
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A directive is at most one step**: its goal at once, or after Kraken's step. -/
 theorem interp_one {k : Nat} {d : Directive} {p : Program} (hdp : (d :: p).IsInfixAt Host.prog k)
@@ -65,14 +65,14 @@ namespace Sym
 section
 variable {env : Env}
 
-/-- One directive of a block, at most one step (`stepD_ok`). -/
-theorem stepD_one {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
+/-- One directive of a block, at most one step, of a directive of positive size (`stepD_ok`). -/
+theorem stepD_one' {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
     {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WF) (hm : Match env S m)
     (h : stepD d S = some (S', x))
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf k.succ).toBitVec) :
-    (Match env S' m ∧ PcOk env x (Host.addrOf k.succ) ⟨m, Host.addrOf k⟩) ∨
-      step1 Host.exe ⟨m, Host.addrOf k⟩ fun st => Match env S' st.data ∧ PcOk env x (Host.addrOf k.succ) st := by
-  refine interp_one (post := fun st => Match env S' st.data ∧ PcOk env x (Host.addrOf k.succ) st) hdp ?_
+    (Match env S' m ∧ PcOk env x (Host.addrOf k.succ) ⟨m, Host.addrOf k⟩) ∨ (0 < Host.layout.size d k ∧
+      step1 Host.exe ⟨m, Host.addrOf k⟩ fun st => Match env S' st.data ∧ PcOk env x (Host.addrOf k.succ) st) := by
+  refine step_of_interp (post := fun st => Match env S' st.data ∧ PcOk env x (Host.addrOf k.succ) st) hdp ?_
   cases d with
   | label l =>
     cases h
@@ -89,6 +89,15 @@ theorem stepD_one {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfi
       | _ => cases h
   | byteArray _ => cases h
   | word _ _ => cases h
+
+/-- One directive of a block, at most one step (`stepD_ok`). -/
+theorem stepD_one {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
+    {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WF) (hm : Match env S m)
+    (h : stepD d S = some (S', x))
+    (hret : ∀ l, x = .call l → env.ret = (Host.addrOf k.succ).toBitVec) :
+    (Match env S' m ∧ PcOk env x (Host.addrOf k.succ) ⟨m, Host.addrOf k⟩) ∨
+      step1 Host.exe ⟨m, Host.addrOf k⟩ fun st => Match env S' st.data ∧ PcOk env x (Host.addrOf k.succ) st :=
+  (stepD_one' hdp hwf hm h hret).imp id And.right
 
 /-- Two states a walk passes through agree outside `W` when `W` holds what their writes cover. -/
 theorem match_sameOutside {W : BitVec 64 → Prop} {S S' : SState} {m m' : MachineData} (hwf : env.WF)
@@ -109,7 +118,24 @@ theorem stepD_okW {W : BitVec 64 → Prop} {d : Directive} {p : Program} {k : Na
   · exact .step _ _ (Conc.step1_imp hs fun st hq => ⟨match_sameOutside hwf hm hq.1 hS hS', hq⟩)
       fun _ hq => .done _ hq
 
-omit [XHost] in
+/-- Kraken's step confined to `W`, from a state whose pc satisfies `ok`. -/
+def wstepO (ok : Int64 → Prop) (W : BitVec 64 → Prop) (s : MachineState) (P : MachineState → Prop) : Prop :=
+  ok s.pc ∧ wstep W s P
+
+/-- `stepD_okW`, its step from a pc satisfying `ok` where the directive takes one. -/
+theorem stepD_okWO {ok : Int64 → Prop} {W : BitVec 64 → Prop} {d : Directive} {p : Program} {k : Nat}
+    (hdp : (d :: p).IsInfixAt Host.prog k) (hok : 0 < Host.layout.size d k → ok (Host.addrOf k)) {S S' : SState}
+    {x : Exit} {m : MachineData} (hwf : env.WF) (hm : Match env S m) (h : stepD d S = some (S', x))
+    (hret : ∀ l, x = .call l → env.ret = (Host.addrOf k.succ).toBitVec) (hS : ∀ a, Written env S a → W a)
+    (hS' : ∀ a, Written env S' a → W a) :
+    Eventually (wstepO ok W) (fun st => Match env S' st.data ∧ PcOk env x (Host.addrOf k.succ) st)
+      ⟨m, Host.addrOf k⟩ := by
+  rcases stepD_one' hdp hwf hm h hret with hq | ⟨hpos, hs⟩
+  · exact .done _ hq
+  · exact .step _ _ ⟨hok hpos, Conc.step1_imp hs fun st hq => ⟨match_sameOutside hwf hm hq.1 hS hS', hq⟩⟩
+      fun _ hq => .done _ hq
+
+omit [XHostV] in
 /-- A write a state covers, a later one covers. -/
 theorem Written.of_le {S S' : SState} {a : BitVec 64} (h : Written env S a) (hle : MemLe S.mem S'.mem) :
     Written env S' a := by
@@ -120,20 +146,20 @@ theorem Written.of_le {S S' : SState} {a : BitVec 64} (h : Written env S a) (hle
 /-- Leaves whose writes lie in `W`. -/
 abbrev CovL (env : Env) (W : BitVec 64 → Prop) (lv : List Leaf) : Prop := ∀ lf ∈ lv, ∀ a, Written env lf.S a → W a
 
-omit [XHost] in
+omit [XHostV] in
 theorem cov_of_le {W : BitVec 64 → Prop} {S : SState} {lv : List Leaf}
     (hl : lv ≠ [] ∧ ∀ lf ∈ lv, MemLe S.mem lf.S.mem) (hcov : CovL env W lv) : ∀ a, Written env S a → W a := by
   cases lv with
   | nil => exact absurd rfl hl.1
   | cons lf _ => exact fun a ha => hcov lf List.mem_cons_self a (ha.of_le (hl.2 lf List.mem_cons_self))
 
-omit [XHost] in
+omit [XHostV] in
 /-- A state without writes covers nothing. -/
 theorem written_nil {S : SState} {a : BitVec 64} (h : S.mem = []) : ¬Written env S a := fun ⟨w, hw, _⟩ => by
   rw [h] at hw
   cases hw
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A leaf's writes by ranges** (`writesWithin`). -/
 theorem written_within {S : SState} {lim : List (Nat × Nat × Nat)} (h : writesWithin S lim = true) {a : BitVec 64}
     (hw : Written env S a) : ∃ p ∈ lim, ∃ b sz, env.regions[p.1]? = some (b, sz) ∧
@@ -144,7 +170,7 @@ theorem written_within {S : SState} {lim : List (Nat × Nat × Nat)} (h : writes
   obtain ⟨⟨hr, hlo⟩, hle⟩ := hpw
   exact ⟨p, hp, b, sz, hr ▸ hb, by omega, by omega⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A leaf's writes in one region**: where every range of `lim` lies in bytes `[lo, hi)` of region `r`. -/
 theorem written_range {S : SState} {lim : List (Nat × Nat × Nat)} (h : writesWithin S lim = true) {r : Nat}
     {b : BitVec 64} {sz lo hi : Nat} (hb : env.regions[r]? = some (b, sz)) (hnw : NoWrap b hi)
@@ -172,19 +198,31 @@ abbrev RecOkW (env : Env) (code : List Directive) (k : Nat) (W : BitVec 64 → P
   ∀ cs j ds S lv, rec cs j ds S = some lv → code.drop j = ds → (∀ lf ∈ lv, lf.stop.RetOk env k) → CovL env W lv →
     CondsOk env cs → ∀ m, Match env S m → ReachesW env k W lv j m
 
-theorem goOn_okW {rec} (hrec : RecOkW env code k W rec) {cs j ds S lv} (h : goOn cuts rec cs j ds S = some lv)
+/-- `ReachesW`, each step from a pc satisfying `ok`. -/
+abbrev ReachesWO (ok : Int64 → Prop) (env : Env) (k : Nat) (W : BitVec 64 → Prop) (lv : List Leaf) (i : Nat)
+    (m : MachineData) : Prop :=
+  Eventually (wstepO ok W) (fun st => ∃ lf ∈ lv, lf.Holds env k st) ⟨m, Host.addrOf (k + i)⟩
+
+/-- `RecOkW`, each step from a pc satisfying `ok`. -/
+abbrev RecOkWO (ok : Int64 → Prop) (env : Env) (code : List Directive) (k : Nat) (W : BitVec 64 → Prop)
+    (rec : List (SBool × Bool) → Nat → List Directive → SState → Option (List Leaf)) : Prop :=
+  ∀ cs j ds S lv, rec cs j ds S = some lv → code.drop j = ds → (∀ lf ∈ lv, lf.stop.RetOk env k) → CovL env W lv →
+    CondsOk env cs → ∀ m, Match env S m → ReachesWO ok env k W lv j m
+
+theorem goOn_okW {ok : Int64 → Prop} {rec} (hrec : RecOkWO ok env code k W rec) {cs j ds S lv}
+    (h : goOn cuts rec cs j ds S = some lv)
     (hds : code.drop j = ds) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) (hcov : CovL env W lv) (hcs : CondsOk env cs)
-    {m : MachineData} (hm : Match env S m) : ReachesW env k W lv j m := by
+    {m : MachineData} (hm : Match env S m) : ReachesWO ok env k W lv j m := by
   unfold goOn at h
   split at h
   · cases h
     exact .done _ ⟨_, List.mem_singleton_self _, hm, hcs, rfl⟩
   · exact hrec cs j ds S lv h hds hret hcov hcs m hm
 
-theorem goTo_okW (hp : Placed code k) {rec} (hrec : RecOkW env code k W rec) {cs i l S lv}
+theorem goTo_okW {ok : Int64 → Prop} (hp : Placed code k) {rec} (hrec : RecOkWO ok env code k W rec) {cs i l S lv}
     (h : goTo code jt cuts rec cs i l S = some lv) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) (hcov : CovL env W lv)
     (hcs : CondsOk env cs) {st : MachineState} (hm : Match env S st.data) (hpc : st.pc = Labels.label l) :
-    Eventually (wstep W) (fun st => ∃ lf ∈ lv, lf.Holds env k st) st := by
+    Eventually (wstepO ok W) (fun st => ∃ lf ∈ lv, lf.Holds env k st) st := by
   unfold goTo at h
   split at h
   · cases h
@@ -203,16 +241,26 @@ theorem goTo_okW (hp : Placed code k) {rec} (hrec : RecOkW env code k W rec) {cs
       · cases h
     · cases h
 
-omit [XHost] in
+omit [XHostV] in
 theorem covL_left {a b : List Leaf} (h : CovL env W (a ++ b)) : CovL env W a :=
   fun lf hl => h lf (List.mem_append_left _ hl)
 
-omit [XHost] in
+omit [XHostV] in
 theorem covL_right {a b : List Leaf} (h : CovL env W (a ++ b)) : CovL env W b :=
   fun lf hl => h lf (List.mem_append_right _ hl)
 
-/-- **The walk is sound, its steps confined** to `W`, which holds every leaf's writes. -/
-theorem walk_okW (hp : Placed code k) (hwf : env.WF) : ∀ fuel, RecOkW env code k W (walk code jt cuts fuel) := by
+omit [XHostV] in
+/-- Weakening a run's goal, for any step relation. -/
+theorem Eventually.monoO {σ : Type} {tr : σ → (σ → Prop) → Prop} {p q : σ → Prop} {s : σ} (h : Eventually tr p s)
+    (k : ∀ s', p s' → q s') : Eventually tr q s :=
+  eventually_weaken _ p q s k h
+
+/-- **The walk is sound, its steps confined** to `W`, which holds every leaf's writes, each from a pc satisfying `ok`
+where the directive takes one. -/
+theorem walk_okWO {ok : Int64 → Prop} (hp : Placed code k)
+    (hok : ∀ i < code.length, ∀ d, Host.prog[k + i]? = some d → 0 < Host.layout.size d (k + i) →
+      ok (Host.addrOf (k + i)))
+    (hwf : env.WF) : ∀ fuel, RecOkWO ok env code k W (walk code jt cuts fuel) := by
   intro fuel
   induction fuel with
   | zero => intro cs j ds S lv h; simp [walk] at h
@@ -226,25 +274,29 @@ theorem walk_okW (hp : Placed code k) (hwf : env.WF) : ∀ fuel, RecOkW env code
       have hk : (d :: ds).IsInfixAt Host.prog (k + i) :=
         List.IsInfixAt.trans ⟨[], by rw [hds, List.append_nil]⟩ hp.1 (List.cons_ne_nil _ _)
       have hds' : code.drop (i + 1) = ds := List.drop_succ_of hds
+      have hxi := hok i (by
+        have := congrArg List.length hds
+        simp only [List.length_drop, List.length_cons] at this
+        omega) d hk.cons.1
       simp only [walk] at h
       split at h
       · rename_i S' hd
         refine eventually_trans _ _ _ _
-          (stepD_okW hk hwf hm hd nofun hS (cov_of_le (goOn_le hle h) hcov)) fun st ⟨hm1, hpc⟩ => ?_
+          (stepD_okWO hk hxi hwf hm hd nofun hS (cov_of_le (goOn_le hle h) hcov)) fun st ⟨hm1, hpc⟩ => ?_
         obtain ⟨m1, pc⟩ := st
         simp only [PcOk] at hpc
         subst hpc
         exact goOn_okW ih h hds' hret hcov hcs hm1
       · rename_i S' l hd
-        exact eventually_trans _ _ _ _ (stepD_okW hk hwf hm hd nofun hS (cov_of_le (goTo_le hle h) hcov))
+        exact eventually_trans _ _ _ _ (stepD_okWO hk hxi hwf hm hd nofun hS (cov_of_le (goTo_le hle h) hcov))
           fun st ⟨hm1, hpc⟩ => goTo_okW hp ih h hret hcov hcs hm1 hpc
       · rename_i S' l hd
-        exact eventually_trans _ _ _ _ (stepD_okW hk hwf hm hd nofun hS (cov_of_le (goTo_le hle h) hcov))
+        exact eventually_trans _ _ _ _ (stepD_okWO hk hxi hwf hm hd nofun hS (cov_of_le (goTo_le hle h) hcov))
           fun st ⟨hm1, hpc⟩ =>
             goTo_okW hp ih h hret hcov hcs hm1 (by simpa only [PcOk, SBool.eval, ↓reduceIte] using hpc)
       · rename_i S' l hd
         refine eventually_trans _ _ _ _
-          (stepD_okW hk hwf hm hd nofun hS (cov_of_le (goOn_le hle h) hcov)) fun st ⟨hm1, hpc⟩ => ?_
+          (stepD_okWO hk hxi hwf hm hd nofun hS (cov_of_le (goOn_le hle h) hcov)) fun st ⟨hm1, hpc⟩ => ?_
         obtain ⟨m1, pc⟩ := st
         simp only [PcOk, SBool.eval, Bool.false_eq_true, ↓reduceIte] at hpc
         subst hpc
@@ -259,7 +311,7 @@ theorem walk_okW (hp : Placed code k) (hwf : env.WF) : ∀ fuel, RecOkW env code
             simp only [ha, hb] at h
             cases h
             refine eventually_trans _ _ _ _
-              (stepD_okW hk hwf hm hd nofun hS (cov_of_le (goTo_le hle ha) (covL_left hcov)))
+              (stepD_okWO hk hxi hwf hm hd nofun hS (cov_of_le (goTo_le hle ha) (covL_left hcov)))
               fun st ⟨hm1, hpc⟩ => ?_
             simp only [PcOk] at hpc
             cases hc : c.eval env
@@ -267,22 +319,27 @@ theorem walk_okW (hp : Placed code k) (hwf : env.WF) : ∀ fuel, RecOkW env code
               obtain ⟨m1, pc⟩ := st
               simp only at hpc
               subst hpc
-              exact Eventually.monoW (goOn_okW ih hb hds' (fun lf h => hret lf (List.mem_append_right _ h))
+              exact Eventually.monoO (goOn_okW ih hb hds' (fun lf h => hret lf (List.mem_append_right _ h))
                 (covL_right hcov) ⟨hc, hcs⟩ hm1) fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_right _ hlf, h⟩
             · simp only [hc, ↓reduceIte] at hpc
-              exact Eventually.monoW (goTo_okW hp ih ha (fun lf h => hret lf (List.mem_append_left _ h))
+              exact Eventually.monoO (goTo_okW hp ih ha (fun lf h => hret lf (List.mem_append_left _ h))
                 (covL_left hcov) ⟨hc, hcs⟩ hm1 hpc) fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_left _ hlf, h⟩
       · rename_i S' l hd
         cases h
-        exact Eventually.monoW (stepD_okW hk hwf hm hd (fun _ _ => hret _ (List.mem_singleton_self _)) hS
+        exact Eventually.monoO (stepD_okWO hk hxi hwf hm hd (fun _ _ => hret _ (List.mem_singleton_self _)) hS
           (hcov _ (List.mem_singleton_self _)))
           fun st ⟨hm1, hpc⟩ => ⟨_, List.mem_singleton_self _, hm1, hcs, hpc⟩
       · rename_i S' a hd
         cases h
-        exact Eventually.monoW (stepD_okW hk hwf hm hd nofun hS (hcov _ (List.mem_singleton_self _)))
+        exact Eventually.monoO (stepD_okWO hk hxi hwf hm hd nofun hS (hcov _ (List.mem_singleton_self _)))
           fun st ⟨hm1, hpc⟩ => ⟨_, List.mem_singleton_self _, hm1, hcs, hpc⟩
       · cases h
         exact .done _ ⟨_, List.mem_singleton_self _, hm, hcs, rfl⟩
+
+/-- **The walk is sound, its steps confined** to `W`, which holds every leaf's writes. -/
+theorem walk_okW (hp : Placed code k) (hwf : env.WF) : ∀ fuel, RecOkW env code k W (walk code jt cuts fuel) :=
+  fun fuel cs j ds S lv h hds hret hcov hcs m hm => eventually_imp (fun _ _ h => h.2)
+    (walk_okWO (ok := fun _ => True) hp (fun _ _ _ _ _ => trivial) hwf fuel cs j ds S lv h hds hret hcov hcs m hm)
 
 /-- **A walk run from a machine state, its steps confined** to `W`, which holds each leaf's writes; `cont` goes on
 from each leaf (`walk_then`). -/
@@ -295,7 +352,7 @@ theorem walk_thenW (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf} 
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
-  exact Eventually.bindW (walk_okW hp hwf _ [] i _ S lv hw rfl (fun _ h => mem_of_allOf hret h)
+  exact Eventually.bindW (walk_okW hp hwf _ [] i _ S lv (run_eq hw).2 rfl (fun _ h => mem_of_allOf hret h)
     (fun _ h => mem_of_allOf hcov h) trivial d hm) fun st ⟨lf, hlf, h⟩ => mem_of_allOf cont hlf st h
 
 /-- `walk_cases` with its steps confined. -/
@@ -307,7 +364,7 @@ theorem walk_casesW (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf}
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
-  exact Eventually.bindW (walk_okW hp hwf _ [] i _ S lv hw rfl hret hcov trivial d hm)
+  exact Eventually.bindW (walk_okW hp hwf _ [] i _ S lv (run_eq hw).2 rfl hret hcov trivial d hm)
     fun st ⟨lf, hlf, h⟩ => cont lf hlf st h
 
 end

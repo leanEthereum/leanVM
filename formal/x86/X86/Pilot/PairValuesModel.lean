@@ -192,7 +192,7 @@ def Post (m m' : MachineData) : Prop :=
 /-! ## The precondition -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `transpose_bytes`' tables and `G_SPILL` (`TransposeBytes.T1`, `T2`, `AccReduce.T`). -/
 def T1 : BitVec 64 := (Labels.label ".LCPI.X86_transpose_bytes_83be3869.1").toBitVec

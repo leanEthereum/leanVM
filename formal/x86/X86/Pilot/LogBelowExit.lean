@@ -20,7 +20,7 @@ theorem trunc_tag (c : Prop) [Decidable c] :
   split <;> rfl
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The exit**: from `At77`, the return with the postcondition. -/
 theorem exit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {st : MachineState}

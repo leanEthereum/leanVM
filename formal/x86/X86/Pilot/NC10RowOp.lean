@@ -35,7 +35,7 @@ theorem addNeg8' {x : Nat} (h1 : 8 ≤ x) :
   simp only [BinOp.apply, low_W64, ext_W64]
   exact BitVec.add_comm _ _
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The operand's environment: `program`, the stacked bytecode's word, the slot (and two after), the counts' tables'
 entries. -/

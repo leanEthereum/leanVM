@@ -28,7 +28,7 @@ abbrev iN (g : Nat → BitVec 64) : Nat := (g 25).toNat
 abbrev tN (g : Nat → BitVec 64) : Nat := (g 31).toNat
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- `r`'s range. -/
 abbrev rR (m : MachineData) : List (BitVec 64 × Nat) := [(rP m, 16 * nOf m)]

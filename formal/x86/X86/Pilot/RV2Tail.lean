@@ -54,7 +54,7 @@ theorem apart_fresh {d : DataMem} {p a : BitVec 64} {n N : Nat} (hn : 0 < n) (hN
     rw [← he, hf i hi] at h1
     exact absurd h1 (by decide)
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The return** through the pops: `Ret`. -/
 theorem exitRet {m : MachineData} (hpre : Pre m) {st st' : MachineState} {ret : BitVec 64} {S : SState}
@@ -153,7 +153,7 @@ theorem dropIn_of {m : MachineData} (hpre : Pre m) {c : Cfg} {st st1 : MachineSt
     (reg_of hm1 hdi).trans (eval_ptr rfl 160),
     hw, hm1.df.trans h.df, hfr, hko, hlv, hcf⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block's bytes miss what was data memory at the entry. -/
 theorem blk_notData {m : MachineData} {d : DataMem} {p : BitVec 64} {cp : Nat} (hb : WdcModel.Blk m d p cp)
     {q : BitVec 64} (hq : (m.dmem.get? q).isSome) : ¬InRange p (cp * 8) q := fun h => by

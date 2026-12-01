@@ -13,9 +13,9 @@ open X86.Sym X86.Code.F.New_call_e2812849 X86.Pilot.NC33Walks
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem lastFr8 {m : MachineData} {p : BitVec 64}
     (h : ∃ q ∈ [((0 : Nat), 120, 128), (0, 1176, 1184)], (Fb m).toNat + q.2.1 ≤ p.toNat ∧
       p.toNat < (Fb m).toNat + q.2.2) : FR m 120 128 p ∨ FR m 1176 1184 p := by

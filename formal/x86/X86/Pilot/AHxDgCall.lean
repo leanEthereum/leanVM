@@ -23,7 +23,7 @@ open X86.Pilot.AHxBe (DCall dlL)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from `dlog_at`. -/
 structure A76 (k : Nat) (m : MachineData) (st : MachineState) : Prop where

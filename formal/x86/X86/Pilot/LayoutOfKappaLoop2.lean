@@ -77,7 +77,7 @@ theorem hw8_some (m : MachineData) {j s : Nat} {a : ColKappa.Adj}
     rw [ks_get m h he] at hv
     rw [← Option.some.inj hv]; exact hw
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What a column keeps**: writes to its kappa entry alone. -/
 theorem turn_keep {m : MachineData} (hpre : Pre m) {d0 : DataMem} {blk q : BitVec 64} {j : Nat}
@@ -124,7 +124,7 @@ theorem turn_keep {m : MachineData} (hpre : Pre m) {d0 : DataMem} {blk q : BitVe
   · obtain rfl : i = j := by omega
     exact ⟨hw0 hi, hw8 hi⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- Column `j`'s source entry, as words (in term mode: see `ents_keep`). -/
 theorem src_cases {m : MachineData} {d0 : DataMem} {blk : BitVec 64} {d : DataMem} (h : Src m d0 blk d) {j : Nat}
     (hj : j < nCols) :

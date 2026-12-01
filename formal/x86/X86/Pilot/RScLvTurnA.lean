@@ -18,7 +18,7 @@ open X86.Pilot.SkipScalars (absN)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `skip_scalars`**, the registry carried: its error returned, or `sample` called. -/
 theorem afterSkipLv {k : Nat} (hp : Placed code k) (hsm : Spec (Labels.label smL) SpongeSample.Pre SpongeSample.Post)

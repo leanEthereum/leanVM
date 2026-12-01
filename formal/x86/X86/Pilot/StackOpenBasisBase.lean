@@ -19,20 +19,20 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKi
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 theorem Since.refl (K : Nat) (m : MachineData) (st : MachineState) : Since K m st st :=
   ⟨fun _ _ => rfl, fun _ h => h, fun _ _ => rfl, fun _ _ _ _ => rfl, rfl, rfl, fun _ _ => rfl⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem Since.of_mem {K : Nat} {m : MachineData} {sb st st' : MachineState} (h : Since K m sb st)
     (hd : st'.data.dmem = st.data.dmem) : Since K m sb st' := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
   exact ⟨by rw [hd]; exact h1, by rw [hd]; exact h2, by rw [hd]; exact h3, by rw [hd]; exact h4,
     by rw [hd]; exact h5, by rw [hd]; exact h6, by rw [hd]; exact h7⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`Since` through a step** writing the stack, the registry, bytes not data memory before it and bytes not data
 memory at the base, keeping the frame words and headers `Since` names and the data memory of the base. -/
 theorem Since.step {K : Nat} {m : MachineData} {sb st st' : MachineState} (h : Since K m sb st)
@@ -58,12 +58,12 @@ theorem Since.step {K : Nat} {m : MachineData} {sb st st' : MachineState} (h : S
       exact absurd this (by decide)
   · exact hq (.inr (.inr hx))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem PatsFresh.of_mem {d0 d d' : DataMem} {a : BitVec 64} (h : PatsFresh d0 d a) (hd : d' = d) :
     PatsFresh d0 d' a := by
   subst hd; exact h
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The patterns' blocks stay fresh** through a change keeping the patterns' header and block. -/
 theorem PatsFresh.keep {d0 d d' : DataMem} {a : BitVec 64} (h : PatsFresh d0 d a) (hv : VecAt d (at' a 24) 1048)
     (h24 : ∀ q, InRange (at' a 24) 24 q → d'.get? q = d.get? q)

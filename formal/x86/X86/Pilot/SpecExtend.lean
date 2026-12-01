@@ -18,7 +18,7 @@ open X86.Sym X86.Code.F.Spec_extend_0f894c1a X86.Alloc X86.AllocModel X86.Pilot.
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `grow_amortized`** to the return. -/
 theorem fromG {k : Nat} (hp : Placed code k)

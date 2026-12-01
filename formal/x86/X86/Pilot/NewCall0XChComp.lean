@@ -44,7 +44,7 @@ def rf : Q → Nat
 def rq (q : Q) : Nat := 1000 * rf q + rq0 q
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The cut `q`. -/
 def YAt (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) : Q → MachineState → Prop

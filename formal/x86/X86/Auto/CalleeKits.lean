@@ -47,7 +47,7 @@ theorem firstNoncePostFr (hsp : rspOf d = b + BitVec.ofNat 64 o) (ho : 2832 ≤ 
     unfold FirstNonce.TOf at h; rwa [hsp, sub_off _ ho] at h⟩, hq.2.2⟩
 
 /-- **`find_first` from the frame** (RSP at `b + o`): its stack written, its result. -/
-theorem findFirstPostFr [XHost] [X86.AllocModel] (hsp : rspOf d = b + BitVec.ofNat 64 o) (ho : 2928 ≤ o)
+theorem findFirstPostFr [XHostV] [X86.AllocModel] (hsp : rspOf d = b + BitVec.ofNat 64 o) (ho : 2928 ≤ o)
     (hq : Auto.FindFirst.PostV d d') :
     SameOutside d.dmem d'.dmem (FrP b [(o - 2928, 2928)]) ∧ Saved d d' ∧
       FoldReduce.Enc (Auto.FindFirst.res d) (reg d' .rax) (reg d' .rdx) := by

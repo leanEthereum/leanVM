@@ -57,7 +57,7 @@ def RowOk (d : DataMem) (m : MachineData) (i : Nat) : Prop :=
 def kept4 : List Reg64 := [.rbp, .r12, .r13, .r15]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The reduction table's address. -/
 def T : BitVec 64 := (Labels.label tblL).toBitVec
@@ -132,7 +132,7 @@ structure Fx (m : MachineData) (i : Nat) (d : MachineData) : Prop where
   frame : SameOutside m.dmem d.dmem (Xr m (16 * (i - sOf m)))
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- At element `i`'s head. -/
 structure Head (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
@@ -183,7 +183,7 @@ theorem row_eq {m : MachineData} {t : Nat} (h : sOf m ≤ t) :
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 16 * sOf m + 16 * (t - sOf m) = 16 * t by omega]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Element `i`'s place as a number. -/
 theorem row_nat {m : MachineData} (hpre : Pre m) {i : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) :

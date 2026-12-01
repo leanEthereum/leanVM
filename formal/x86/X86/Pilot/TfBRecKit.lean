@@ -23,7 +23,7 @@ theorem leafH_shift (d : DataMem) (s r : BitVec 64) (c i : Nat) :
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, ← Nat.mul_add]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The callee for chunk `j`. -/
 structure RecGeo (m m' : MachineData) (j : Nat) : Prop where

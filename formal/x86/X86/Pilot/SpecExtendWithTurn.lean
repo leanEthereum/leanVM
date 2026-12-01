@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.Spec_extend_with_c4986e68 X86.Alloc X86.AllocModel X86.P
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The geometry of turn `i`'s walk. -/
 theorem turnGeo {k : Nat} {m : MachineData} (h : Pre m) {i : Nat} {st : MachineState} (hH : LHead k m i st) :

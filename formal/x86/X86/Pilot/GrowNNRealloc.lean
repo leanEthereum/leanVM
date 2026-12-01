@@ -22,7 +22,7 @@ open X86.Pilot.RustAllocNN (PmOk)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The `realloc` path**, `realloc` nonnull. -/
 theorem realloc_pathNN {k : Nat} (hrl : Spec (Labels.label "realloc") ReallocPre (MallocKit.NonNull ReallocPost))

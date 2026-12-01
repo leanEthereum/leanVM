@@ -40,7 +40,7 @@ def rdG (d : DataMem) (m : MachineData) : List UInt8 :=
 def rvOut (d : DataMem) (m : MachineData) : List Nat := (List.range 10).map fun j => u32At d (outP m) (4 * j)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The reader's data: pointer and length. -/
 def rp (m : MachineData) : BitVec 64 := word m.dmem (selfP m)

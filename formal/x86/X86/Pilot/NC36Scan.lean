@@ -19,9 +19,9 @@ open X86.Pilot.FromSums (none_of_kept)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- `Cur` across a step that changes no memory and keeps the callee-saved registers and RSP. -/
 theorem Cur.same {m : MachineData} {i : Nat} {p : BitVec 64} {c : Nat} {d d' : MachineData} (h : Cur m i p c d)
     (hd : d'.dmem = d.dmem) (hdf : d'.df = d.df)

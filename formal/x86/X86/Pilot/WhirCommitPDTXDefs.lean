@@ -38,7 +38,7 @@ def ElAt (a : Args) (p lp q : BitVec 64) (n : Nat) (d : DataMem) : Prop :=
     word d (q + BitVec.ofNat 64 (32 * e + 24)) = BitVec.ofNat 64 (2 ^ a.bR)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What the cuts before `dispatch` keep**: `TQ0`, `n_lanes` and `split` at `G + 304`, `G + 208`, the codeword's
 block and items at `G + 40`, `G + 96`, the codeword `cwT`. -/

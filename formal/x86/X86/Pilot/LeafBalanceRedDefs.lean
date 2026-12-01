@@ -34,7 +34,7 @@ def msgOf (L : LSt) (r : Option V) (point : List V) (j t c : Nat) : V :=
   (((passAll L r (eqOf point j)).2).getD t []).getD c 0
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What the reduce writes in the frame and the stack: the accumulator, the copies, the messages, below the frame. -/
 def XR (K : Nat) (m : MachineData) (q : BitVec 64) : Prop :=

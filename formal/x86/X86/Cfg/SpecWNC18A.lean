@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_d408634f X86.Pilot.NC18Model X86.Pilot.NC18Walk
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The entry**: the return for an empty range, else row `lo`'s head. -/
 theorem entryW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
@@ -104,7 +104,7 @@ open X86.Sym X86.Code.F.New_call_d408634f X86.Pilot.NC18Model X86.Pilot.NC18Walk
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The row head**: the first search started, or its last step for one formula. -/
 theorem rowStepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {r : Nat} (st : MachineState)
@@ -204,7 +204,7 @@ open X86.Pilot.NC18Row X86.Pilot.NC18Search X86.Cfg
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A halving turn**: to the head with fewer formulas left, or to the last step. -/
 theorem srchStepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {r base size : Nat}
@@ -339,7 +339,7 @@ open X86.Pilot.NC18Row X86.Pilot.NC18Search X86.Pilot.NC18Turn X86.Cfg
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A call to `leaves`** for formula `f` at row `z`, from the frame with RSP at `B`, its output at `B + 40`. -/
 theorem leavesCallW {k i : Nat} {env : Env} {st : MachineState} {R : MachineState → Prop} {m : MachineData}
@@ -406,7 +406,7 @@ open X86.Pilot.NC18Row X86.Pilot.NC18Search X86.Pilot.NC18Turn X86.Pilot.NC18Cal
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The dispatch**: the row by one call for a block of eight rows or more, else the lanes. -/
 theorem dispStepW {k : Nat} (hp : Placed code k)
@@ -526,7 +526,7 @@ open X86.Pilot.NC18Out X86.Cfg
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The row's call's leaves out**: into `out[r]`, to row `r + 1`'s head or the return. -/
 theorem after1StepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {r : Nat} (st : MachineState)

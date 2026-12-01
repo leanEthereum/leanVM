@@ -244,7 +244,7 @@ theorem com_eff (hpre : Core N B m) {d d2 : MachineData} {bs : List (BitVec 64 �
     · revert h; range_omega
 
 /-- **`free` on the next block**: the point after the call, the block freed, the frame above the call slot kept. -/
-theorem free_step [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) (hpre : Core N B m) {d : MachineData}
+theorem free_step [XHostV] (hfree : Spec (Labels.label "free") FreePre FreePost) (hpre : Core N B m) {d : MachineData}
     {L r : List (BitVec 64 × Nat)} {b : BitVec 64 × Nat} (hL : B m = L ++ b :: r) (hc : Com N m d)
     (he : Eff m d L (W m) K) (hrsp : rspOf d = F m) (hrdi : reg d .rdi = b.1) (hdf : d.df = false)
     {env : Env} {k j : Nat} {st : MachineState} (hst : st.data = d) (hpc : Stop.Ok env k st (.call "free" j))

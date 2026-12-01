@@ -22,7 +22,7 @@ open X86.Pilot.NC35TurnPatTW
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `Fd` without R12. -/
 structure FdB (m : MachineData) (t h : Nat) (d0 : DataMem) (A : Alc) (st : MachineState) : Prop where
@@ -92,9 +92,9 @@ theorem pkOk_win {lim : List (Nat × Nat)} (h : pkOk lim = true) :
     simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at this <;> omega_only [this]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The stack-only change as a `GX`. -/
 theorem gx_stk {m : MachineData} {d0 : DataMem} {X : BitVec 64 → Prop} {lim : List (Nat × Nat)}
     (hX : ∀ q, X q → (Z m).toNat ≤ q.toNat ∧ q.toNat < (SA m).toNat)

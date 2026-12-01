@@ -155,7 +155,7 @@ theorem runs_sampleN : ∀ (n : Nat) {s : PS}, s.ground = none →
 /-! ## The loops -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A counted loop**: from each point `n` below `N`, the next point or the goal. -/
 theorem loop_up {I : Nat → MachineState → Prop} {Q : MachineState → Prop} {N : Nat}

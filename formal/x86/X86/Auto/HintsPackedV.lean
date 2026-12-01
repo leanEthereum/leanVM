@@ -114,7 +114,7 @@ theorem postV {hs : List Strm} {m m' : MachineData} (q : NewCall0XPacked.Post hs
     · exact .inr (.inr h)
 
 /-- **The contract as views**, from the streams-level one. -/
-theorem specV [XHost] {e : Int64} {hs : List Strm}
+theorem specV [XHostV] {e : Int64} {hs : List Strm}
     (h : Spec e (NewCall0XPacked.Pre hs) (NewCall0XPacked.Post hs)) : Spec e (PreV hs) (PostV hs) :=
   (h.pre fun _ hp => preV hp).post fun _ _ _ q => postV q
 

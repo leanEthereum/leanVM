@@ -22,7 +22,7 @@ open X86.Pilot.AddScalar (selfOf keep_of)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What the tail keeps: the frame's words; every byte outside the stack window, the registry and `self` as at the
 entry; the registry's entries; memory's domain; DF. -/
@@ -34,7 +34,7 @@ structure TailFix (K : Nat) (m d : MachineData) : Prop where
   kept : Kept m.dmem d.dmem
   df : d.df = m.df
 
-omit [XHost] in
+omit [XHostV] in
 theorem Fix.tail {K : Nat} {m d : MachineData} (hF : Fix K m d) : TailFix K m d :=
   ⟨hF.ws, hF.fr.mono fun _ hq => hq.elim .inl fun h => .inr (.inl h), hF.lv, hF.kept, hF.df⟩
 

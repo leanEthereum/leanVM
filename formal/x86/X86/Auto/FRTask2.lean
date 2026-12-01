@@ -41,7 +41,7 @@ structure Same2 (m0 : MachineData) (G : BitVec 64) (d : MachineData) (s e : Nat)
   e : GrindTask.eOf m1 = e
 
 section
-variable [XHost] [AllocModel] {D : Nat} {m0 m d m1 : MachineData} {G : BitVec 64} {s e : Nat}
+variable [XHostV] [AllocModel] {D : Nat} {m0 m d m1 : MachineData} {G : BitVec 64} {s e : Nat}
 
 theorem sC (a : AtD D m0 m d G) (hi : TaskIn (FF m) d s e m1) {o : Nat} (ho : o + 8 ≤ 40) :
     word m1.dmem (GrindTask.clOf m1 + BitVec.ofNat 64 o) = cw d o := by

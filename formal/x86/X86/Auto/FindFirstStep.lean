@@ -15,7 +15,7 @@ open X86.Pilot.FoldReduce (predV firstIn Enc stV enV bbV firstIn_empty firstIn_c
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- The call leaf's arguments (`max(64 b, from)`, `(64 b).saturating_add(64)`, `(1 << bits) - 1`) and memory. -/
 theorem callF (hpre : PreV m) {g : Nat → BitVec 64} {st : MachineState} (hA : At2H k m 2928 [] c1 (Inv1 m) g st)

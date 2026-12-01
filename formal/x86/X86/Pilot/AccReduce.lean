@@ -104,7 +104,7 @@ def accW (m : MachineData) (e c h : Nat) : BitVec 64 :=
   word m.dmem (accOf m + BitVec.ofNat 64 (64 * (e / 2) + 32 * c + 16 * (e % 2) + 8 * h))
 
 section
-variable [XHost]
+variable [XHostV]
 
 def T : BitVec 64 := (Labels.label tL).toBitVec
 

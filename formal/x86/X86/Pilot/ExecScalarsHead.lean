@@ -65,7 +65,7 @@ theorem shl16 {a : Nat} (h : a < 2 ^ 32) :
     BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, ext, low, BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits]
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What the hints done and the first hint's call share: `Body`, the structures, RBX, R14, the saved words. -/
 theorem post_wH {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData} {s : StW S.G} {st : MachineState}

@@ -20,7 +20,7 @@ namespace X86.Pilot
 
 /-- **`Mem::bump_access_counts`**: `ExecScalarsMemSpec.BumpSpec` (its contract at its label) in the program, libc's
 allocator succeeding. -/
-theorem bumpAccessCounts [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem bumpAccessCounts [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     ExecScalarsMemSpec.BumpSpec :=
   Spec.at_entry (X86.Code.F.Bump_access_counts_e4dfe3e1.placed h) X86.Code.F.Bump_access_counts_e4dfe3e1.entry_at
     (Bump.spec (X86.Code.F.Bump_access_counts_e4dfe3e1.placed h)

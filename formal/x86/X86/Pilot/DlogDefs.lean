@@ -89,7 +89,7 @@ structure Away (d : DataMem) (B a : BitVec 64) (n : Nat) : Prop where
   t : Apart (mP d B) (24 * mN d B) a n
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the window data memory, not wrapping, apart from the registry; RSP `8 mod 16`; DF clear; the
 `GPow` (96 bytes), `sret` and `inv`'s table (`F64Inv.T`) data memory, not wrapping, apart from the registry, the window

@@ -79,7 +79,7 @@ theorem born_of {m d : MachineData} (hk : Kept m.dmem d.dmem) {q : BitVec 64} (h
     rw [h] at this
     exact absurd this (by decide)
 
-variable [XHost]
+variable [XHostV]
 
 /-- Back from `malloc` (159). -/
 structure A159 (k D : Nat) (m : MachineData) (p : BitVec 64) (st : MachineState) : Prop where

@@ -33,7 +33,7 @@ theorem Mv.bind_assoc' {α β γ : Type} (P : Mv α) (g : α → Mv β) (f : β 
   | hint ps k ih => simp only [Mv.bind, ih]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **One sample off the samples' program.** -/
 theorem restSamples_succ (C : Callees) (m : MachineData) (cs : List V) (n : Nat) :
@@ -76,19 +76,19 @@ theorem psOf_eq {d d' : DataMem} {p : BitVec 64} (h : ∀ q, InRange p 232 q →
 /-! ## The vectors' bytes apart -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 theorem PsSep.stream {K : Nat} {m : MachineData} {dg d : DataMem} (h : PsSep K m dg d) :
     (psOf d (psP m)).stream = (psOf dg (psP m)).stream :=
   stream_congr fun q hq => (h q (.inr hq)).1
 
-omit [XHost] in
+omit [XHostV] in
 theorem PsSep.merkle {K : Nat} {m : MachineData} {dg d : DataMem} (h : PsSep K m dg d) :
     (psOf d (psP m)).merkle = (psOf dg (psP m)).merkle :=
   merkle_congr fun q hq => (h q (.inl hq)).1
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`PsSep` through a step** writing only the state's first 232 bytes and the stack. -/
 theorem PsSep.keep {K : Nat} {m : MachineData} {dg d d' : DataMem} (h : PsSep K m dg d) {X : BitVec 64 → Prop}
     (hf : SameOutside d d' X) (hX : ∀ q, X q → InRange (psP m) 232 q ∨ InRange (Stack K m).1 (Stack K m).2 q) :
@@ -119,7 +119,7 @@ theorem PsSep.psOf {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) 
 
 /-! ## `sample`, held or new -/
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **`sample()` as `Mv.sampleE`**: the held challenge returned and cleared, or the state permuted; its value RDX:RAX;
 the stream and the hints as before. -/
 theorem sample_runs2 {m m' : MachineData} {p : BitVec 64} (hp : Sample.selfOf m = p) (hm8 : Mapped m.dmem p 8)

@@ -17,7 +17,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- **`ProverState::add_round_poly`**, its contract as views. -/
-theorem addRoundPolyV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem addRoundPolyV [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Add_round_poly_7884dce4.offset) Auto.ARP.PreV Auto.ARP.PostV :=
   Auto.ARP.spec (X86.Code.F.Add_round_poly_7884dce4.placed h)
     (fun t xs => Spec.at_entry (X86.Code.F.Add_scalar_364b598d.placed h) X86.Code.F.Add_scalar_364b598d.entry_at

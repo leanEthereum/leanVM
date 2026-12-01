@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The entry's environment: the frame, `bus`, `l`. -/
 abbrev E0 (m : MachineData) : Env := Env.ofMachine m [(B m, 192), (busOf m, 48), (lOf m, 96)] (fun _ => 0) 0

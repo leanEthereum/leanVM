@@ -53,9 +53,9 @@ def Q2 (m m' : MachineData) : Prop := AQ m (ptW m) (szW m) m' ∧ Regs m m'
 
 end
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The machine of the jump to `alloc` meets its precondition when `tmA m p s` does. -/
 theorem tailPre {m : MachineData} {p s : BitVec 64} (hpre : AHxAl.Pre (tmA m p s)) {d : MachineData}
     (hd8 : reg d .r8 = p) (hd9 : reg d .r9 = s) (hdi : reg d .rdi = reg m .rdx) (hsi : reg d .rsi = reg m .rcx)

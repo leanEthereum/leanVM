@@ -38,7 +38,7 @@ theorem sub32 : ∀ L < 31, 16 ≤ L →
     BinOp.apply .sub .W32 (BitVec.ofNat 64 L) (BitVec.ofNat 64 (L - 6)) = BitVec.ofNat 64 6 := by decide
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Cut 460**, back from `from_elem`: the terms with every claim's pattern, `A` zero (`TabB .. 0 0`), R12 `n + 1`,
 RBX `128 p`, frame 96 `n`; the base (the last claim's cut-442 state). -/

@@ -17,9 +17,9 @@ open X86.Model.Sponge
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem len_val {m : MachineData} {s : Sponge} {o : Nat} {chs : List (List (BitVec 64))} {d : DataMem}
     (hM : Mem m s o chs d) (hv : vOf m ≠ 0) (hr : lenAt d (vOf m) < capAt d (vOf m)) :
     word d (vOf m + BitVec.ofNat 64 16) = BitVec.ofNat 64 (lenAt d (vOf m)) ∧ lenAt d (vOf m) + 1 < 2 ^ 63 := by

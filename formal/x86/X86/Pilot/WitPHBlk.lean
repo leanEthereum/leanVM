@@ -20,9 +20,9 @@ open X86.Pilot.WitPChal (G geo stkR nb2 aG)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A walk between cuts writing only an owned block's bytes.** -/
 structure BW (m : MachineData) (p : BitVec 64) (n : Nat) (st st1 : MachineState) : Prop where
   sp : rspOf st1.data = rspOf st.data
@@ -40,13 +40,13 @@ theorem bwStk {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineD
     ¬InRange (Stack K m).1 (Stack K m).2 q :=
   fresh_stk hK hpre (fresh_in h.fr hq)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The registry kept. -/
 theorem bwLive {m : MachineData} {p : BitVec 64} {n : Nat} {st st1 : MachineState} (h : BW m p n st st1) :
     ∀ q, live st1.data.dmem q = live st.data.dmem q :=
   live_eq h.f1 fun _ hi => not_inRange_of_apart h.g.symm base_nw h.nw hi
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A byte off the block** kept. -/
 theorem bwOut {m : MachineData} {p : BitVec 64} {n : Nat} {st st1 : MachineState} (h : BW m p n st st1)
     {q : BitVec 64} (hq : ¬InRange p n q) : st1.data.dmem.get? q = st.data.dmem.get? q :=
@@ -81,7 +81,7 @@ theorem bwFw {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineDa
     fw m st1.data.dmem x = fw m st.data.dmem x := by
   unfold fw; rw [aG]; exact bwWord hK hpre h hx
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The transcript's bytes** kept. -/
 theorem bwPs {m : MachineData} {p : BitVec 64} {n : Nat} {st st1 : MachineState} (h : BW m p n st st1) :
     ∀ q, PsBytes st.data.dmem (psP m) q → st1.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
@@ -115,7 +115,7 @@ theorem bwBody {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machine
     · exact .inr (.inr (.inr (.inr (.inr h'))))
   · rw [bwLive h q]; exact bd.lv q hq1 hb
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`Sep`** through the write. -/
 theorem bwSep {K : Nat} {m : MachineData} {p : BitVec 64} {n : Nat} {st st1 : MachineState} (h : BW m p n st st1)
     (sep : ∃ dg, Sep K m dg st.data.dmem) : ∃ dg, Sep K m dg st1.data.dmem := by
@@ -124,7 +124,7 @@ theorem bwSep {K : Nat} {m : MachineData} {p : BitVec 64} {n : Nat} {st st1 : Ma
   obtain ⟨h1, h2, h3, h4, h5⟩ := hs q hq
   exact ⟨(bwPs h q (sep_ps hs hq)).trans h1, h2, h3, h4, h5⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The transcript** through the write. -/
 theorem bwTr {C : Callees} {R : Rep C} {m : MachineData} {p : BitVec 64} {n : Nat} {st st1 : MachineState}
     (h : BW m p n st st1) {rest : StackOpenModel.Mv Prove2Model.Openings} (tr : TrW C R m rest st) :

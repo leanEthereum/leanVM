@@ -19,7 +19,7 @@ open X86.Pilot.XmulXAt (mulF64 pS prod_lane0 prod_lane1)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A column after `partial`**: `mul_base_unreduced` of its words. -/
 theorem cqStepW {k : Nat} (hp : Placed code k)
@@ -210,7 +210,7 @@ open X86.Pilot.XmulXAt (mulF64)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A product's checks, `n ≥ 8`**: column `j`'s length, column `i`'s words to YMM3 and YMM6. -/
 theorem a2StepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState)

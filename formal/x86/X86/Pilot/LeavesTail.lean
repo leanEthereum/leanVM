@@ -97,7 +97,7 @@ theorem subW (x : BitVec 64) {b : Nat} (hb : b ≤ x.toNat) :
 
 theorem onesBytes_length : onesBytes.length = 128 := by decide +kernel
 
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from `reduce`**: the constant XORed in, `memcpy` of the identities past `min(n, 8)` rows. -/
 theorem rStep {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)

@@ -26,7 +26,7 @@ def RN [AllocModel] (m d : MachineData) : Prop := reg d .r14 = segB m ∧ reg d 
 
 theorem bind_ok_right (r : Res) : r.bind Except.ok = r := by cases r <;> rfl
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `replay_sumcheck(3, slot_bits)`**: `next_scalar`. -/
 theorem s124 {k : Nat} (hp : Placed code k) (hns : Spec (Labels.label nsL) NextScalar.Pre NextScalar.Post)

@@ -39,13 +39,13 @@ theorem hsSib_succ (d : DataMem) (T : BitVec 64) (l : Nat) (lf : List UInt8) (n 
   simp only [hsSib, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem hsDig_succ (d : DataMem) (T : BitVec 64) (l : Nat) (e : List UInt8) (g : Nat) (hs : List Strm) :
     hsDig d T l e (g + 1) hs = hPush (hsDig d T l e g hs) (nm "digits") [(digS d e).getD g 0] := by
   simp only [hsDig, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
-omit [XHost] in
+omit [XHostV] in
 theorem hsCs_succ (d : DataMem) (T : BitVec 64) (l c : Nat) (hs : List Strm) :
     hsCs d T l (c + 1) hs = hPush (hsCs d T l c hs) (nm "chain_starts") [word128 d (wA T l c)] := by
   simp only [hsCs, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -54,12 +54,12 @@ theorem fit_hsDig (d : DataMem) (T : BitVec 64) (l : Nat) (e : List UInt8) {n g 
     (h : Fit (n + g + 1) hs) : Fit n (hsDig d T l e g hs) :=
   fit_fold (fun _ => nm "digits") (fun g => [(digS d e).getD g 0]) g (fit_push h _ _)
 
-omit [XHost] in
+omit [XHostV] in
 theorem fit_hsCs (d : DataMem) (T : BitVec 64) (l : Nat) {n c : Nat} {hs : List Strm} (h : Fit (n + c) hs) :
     Fit n (hsCs d T l c hs) :=
   fit_fold (fun _ => nm "chain_starts") (fun c => [word128 d (wA T l c)]) c h
 
-omit [XHost] in
+omit [XHostV] in
 theorem fit_hsSib (d : DataMem) (T : BitVec 64) (l : Nat) (lf : List UInt8) {n k : Nat} {hs : List Strm}
     (h : Fit (n + k) hs) : Fit n (hsSib d T l lf k hs) :=
   fit_fold (fun _ => nm "siblings")

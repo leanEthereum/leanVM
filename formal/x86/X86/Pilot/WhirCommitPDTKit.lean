@@ -44,9 +44,9 @@ theorem wO_le {l : List Nat} (hl : l.all (fun o => decide (o + 8 ≤ 864)) = tru
   · omega
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block through a change that keeps data memory and the registry's entries off the freed bytes `Rf`. -/
 theorem Blk.keepR {d0 d d' : DataMem} {p : BitVec 64} {n : Nat} (h : Blk d0 d p n) {Rf : BitVec 64 → Prop}
     (hk : ∀ x, ¬Rf x → (d.get? x).isSome → (d'.get? x).isSome)
@@ -57,7 +57,7 @@ theorem Blk.keepR {d0 d d' : DataMem} {p : BitVec 64} {n : Nat} (h : Blk d0 d p 
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hm0 hr0
   exact ⟨h.ne, h.nw, fun i hi => hk _ (hR i hi) (h.map i hi), h.rg, h.fresh, (hlv _ hr0 hm0).trans h.lv⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`MFix2` through a change** off its frame words, the leaves and the rows' block, data memory and the registry's
 entries kept off the freed bytes `Rf`. -/
 theorem MFix2.keepR {m : MachineData} {d d' : DataMem} (h : MFix2 m d) {X : BitVec 64 → Prop}
@@ -114,7 +114,7 @@ theorem MFix2.keepR {m : MachineData} {d d' : DataMem} (h : MFix2 m d) {X : BitV
     have := h.rc
     omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem MFix2.keep {m : MachineData} {d d' : DataMem} (h : MFix2 m d) {X : BitVec 64 → Prop}
     (hf : SameOutside d d' X) (hk : Kept d d') (hlv : ∀ q, (d.get? q).isSome → live d' q = live d q)
     (hw : ∀ o, mfO2 o → ∀ j < 8, ¬X (G m + BitVec.ofNat 64 o + BitVec.ofNat 64 j))
@@ -133,12 +133,12 @@ structure NotW (l : List Nat) (m : MachineData) (d : DataMem) (x : BitVec 64) : 
 /-- A byte off what `TQ` reads. -/
 abbrev NotTQ := NotW tqW
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem NotW.sub {l l' : List Nat} {m : MachineData} {d : DataMem} {x : BitVec 64} (h : NotW l m d x)
     (hs : ∀ o ∈ l', o ∈ l) : NotW l' m d x :=
   ⟨fun o ho => h.fws o (ho.elim (fun h' => .inl (hs o h')) .inr), h.lb, h.rb⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem NotTQ.tq0 {m : MachineData} {d : DataMem} {x : BitVec 64} (h : NotTQ m d x) : NotW tq0W m d x :=
   h.sub fun _ ho => List.mem_append_left _ ho
 

@@ -17,9 +17,9 @@ open X86 X86.Sym X86.Model X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A word of a range kept by a change confined to `Fx`. -/
 theorem fx_word {D : Nat} {m : MachineData} (hs : Stk (fr D) m) {d : DataMem} (hf : SameOutside m.dmem d (Fx D m))
     {a : BitVec 64} {n o : Nat} (hm : Mapped m.dmem a n) (hn : NoWrap a n)
@@ -27,7 +27,7 @@ theorem fx_word {D : Nat} {m : MachineData} (hs : Stk (fr D) m) {d : DataMem} (h
     word d (a + BitVec.ofNat 64 o) = word m.dmem (a + BitVec.ofNat 64 o) :=
   word_keep hf (fun _ hi => (fx_keep hs hm hn hw hg hi).1) ho
 
-omit [XHost] in
+omit [XHostV] in
 /-- The numbers of a call of `eq_table` over `n' ≤ 48` coordinates. -/
 theorem eq_nums {D : Nat} {m : MachineData} (hs : Stk (fr D) m) {n' : Nat} (h48 : n' ≤ 48) :
     EqTab.Z D n' ≤ (B m).toNat + 8 ∧ (W (fr D) m).toNat ≤ (B m).toNat + 8 - EqTab.Z D n' ∧

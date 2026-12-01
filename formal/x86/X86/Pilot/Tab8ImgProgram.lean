@@ -23,7 +23,7 @@ open X86.Pilot.XmssTh (hshL updL finL bytesOf_congr)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -73,7 +73,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`wotsMessageDigest`, its tables from the image**: under `PreImg`. -/
-theorem wotsMessageDigestImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem wotsMessageDigestImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Wots_message_digest_73f34978.offset) WotsMessageDigest.PreImg WotsMessageDigest.Post :=
   (_root_.X86.Pilot.wotsMessageDigest h).pre fun _ hm => hm.toOld
 
@@ -91,7 +91,7 @@ open X86.Pilot.F64Inv (invM)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `gAt`, `gAl`, `tAt` from the loaded image, alignments from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where
@@ -135,7 +135,7 @@ open X86.Pilot.DaDigestModel
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `lAt`, `rcAt`, `rhoAt`, `piAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -202,7 +202,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`daDigest`, its tables from the image**: under `PreImg`. -/
-theorem daDigestImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem daDigestImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Da_digest_f98daad0.offset) DaDigest.PreImg DaDigest.Post :=
   (_root_.X86.Pilot.daDigest h).pre fun _ hm => hm.toOld
 
@@ -221,7 +221,7 @@ open X86.Pilot.MulUnreduced (karD0 karD1 kar lo_shl1 hi_shl1)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `t0`, `t1`, `tAl` from the loaded image, alignments from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where
@@ -292,7 +292,7 @@ open X86.Sym X86.Code.F.Witness_transpose64_595313c2
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `tAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -320,7 +320,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`transpose64`, its tables from the image**: under `PreImg`. -/
-theorem transpose64Img [XHost] (h : Host.prog = X86.Code.prog) :
+theorem transpose64Img [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Witness_transpose64_595313c2.offset) Transpose64.PreImg Transpose64.Post :=
   (_root_.X86.Pilot.transpose64 h).pre fun _ hm => hm.toOld
 

@@ -58,7 +58,7 @@ theorem stepC_eval [Labels] {d : MachineData} {R : List (BitVec 64 × Nat)} {var
     omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The slot of turn `i`. -/
 def slot (m : MachineData) (d : DataMem) (i : Nat) : BitVec 64 :=

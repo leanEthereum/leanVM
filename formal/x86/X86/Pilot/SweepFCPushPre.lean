@@ -46,7 +46,7 @@ theorem mapped_keep {d0 d : DataMem} {a : BitVec 64} {n : Nat} (h : Mapped d0 a 
 variable [AllocModel]
 
 /-- A part of the stack: data memory, not wrapping, apart from the registry. -/
-theorem win_part [XHost] {m0 : MachineData} (hpre : Pre m0) {d : DataMem} (hk : Kept m0.dmem d) {b : BitVec 64}
+theorem win_part [XHostV] {m0 : MachineData} (hpre : Pre m0) {d : DataMem} (hk : Kept m0.dmem d) {b : BitVec 64}
     {n : Nat} (h1 : (W0 m0).toNat ≤ b.toNat) (h2 : b.toNat + n ≤ (W0 m0).toNat + (stack + 488)) :
     Mapped d b n ∧ NoWrap b n ∧ Apart b n base size := by
   obtain ⟨a, c⟩ := part_ok hpre.wM hpre.wN hk h1 h2
@@ -65,7 +65,7 @@ theorem blk_apart {m0 : MachineData} {ps : List (CE × BitVec 64)} {d : DataMem}
 
 /-- **`push_claim`'s precondition** at a call from the frame's base: the header `hv m0`, the placements, the point's
 facts at the call. -/
-theorem pushPre [XHost] {m0 d1 : MachineData} (hpre : Pre m0) {ps : List (CE × BitVec 64)}
+theorem pushPre [XHostV] {m0 d1 : MachineData} (hpre : Pre m0) {ps : List (CE × BitVec 64)}
     (hcf : CallFrame m0 (B m0) (wsC m0) d1) (hM : Mem m0 ps d1.dmem) (hsp : rspOf d1 = B m0)
     (hdi : reg d1 .rdi = hv m0) (hsi : reg d1 .rsi = plOf m0) (hdx : reg d1 .rdx = plW m0) (hlen : ps.length ≤ 2 ^ 41)
     (hinb : PushClaim.slotOf (reg d1 .rcx) = none → (reg d1 .rcx).toNat < plenOf m0)

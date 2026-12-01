@@ -27,7 +27,7 @@ open X86.Code.F.Keccak256_path_fold_ec9af614
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
 
 /-- The streams after `z` turns. -/
 def hsZ (hs : List Strm) (m : MachineData) (z : Nat) : List Strm :=
@@ -51,7 +51,7 @@ def InvH (hs : List Strm) (m : MachineData) (g : Nat → BitVec 64) (d : Machine
     HintsMov m.dmem d.dmem (hOf m) hs (base, 0) (Fw m) (hsZ hs m (g 18).toNat) ∧
     dgAt d.dmem (curOf m) = foldZ m (g 18).toNat ∧ Kp m d.dmem
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The words of a 16-byte cell kept. -/
 theorem dgAt_keep {d d' : DataMem} {a : BitVec 64} (h : SameOn d d' (a, 16)) (hn : NoWrap a 16) :
     dgAt d' a = dgAt d a := by

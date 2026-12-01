@@ -46,7 +46,7 @@ structure LCall (m d : MachineData) : Prop where
   kp : Kept m.dmem d.dmem
   df : d.df = false
 
-variable [XHost]
+variable [XHostV]
 
 /-- The arm's own precondition: see the module doc. -/
 structure BP (m : MachineData) : Prop where

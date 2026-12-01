@@ -41,7 +41,7 @@ theorem layAp {d : DataMem} {ps : List (BitVec 64 × Nat)} (h : Lay K m d ps) {i
     rw [ea, eb] at this
     exact (this hb0 ha0).symm
 
-variable [XHost]
+variable [XHostV]
 
 /-- Where `push` writes the two words. -/
 def slot (m : MachineData) (d : DataMem) : BitVec 64 := ptrAt d (msOf m) + BitVec.ofNat 64 (16 * lenAt d (msOf m))

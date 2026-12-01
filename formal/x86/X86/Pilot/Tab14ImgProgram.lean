@@ -19,7 +19,7 @@ open X86.Sym X86.Code.F.Leaf_coord_at_a248cf66 X86.Pilot.CoordModel X86.Pilot.Xm
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `jt`, `mAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -80,7 +80,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`leafCoordAt`, its tables from the image**: under `PreImg`. -/
-theorem leafCoordAtImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem leafCoordAtImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Leaf_coord_at_a248cf66.offset) LeafCoord.PreImg LeafCoord.Post :=
   (_root_.X86.Pilot.leafCoordAt h).pre fun _ hm => hm.toOld
 
@@ -99,7 +99,7 @@ open X86.Pilot.HashFromState (xorBlock)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `m0At`, `m0Al`, `m1At`, `m1Al`, `eAt` from the loaded image, alignments from `Aligned`.
 -/
@@ -183,7 +183,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
 end
 
 /-- **`hashMany`, its tables from the image**: under `PreImg`. -/
-theorem hashManyImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
+theorem hashManyImg [XHostV] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
     Spec (Host.addrOf X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a.offset) HashMany.PreImg HashMany.Post :=
   (_root_.X86.Pilot.hashMany h).pre fun _ hm => hm.toOld hal
 
@@ -201,7 +201,7 @@ open X86.Sym X86.Code.F.Coord_83ad8409 X86.Pilot.CoordModel X86.Alloc X86.AllocM
 section
 
 variable [AllocModel]
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `jt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -245,7 +245,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`coord`, its tables from the image**: under `PreImg`. -/
-theorem coordImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem coordImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Coord_83ad8409.offset) Coord.PreImg Coord.Post :=
   (_root_.X86.Pilot.coord h hlibc).pre fun _ hm => hm.toOld
 

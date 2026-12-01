@@ -16,7 +16,7 @@ open X86.Pilot.SampleVecModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **`axpy` of `N` elements** at RDI and R8, both outside the window, each byte `sums`' entry block's or not data
 memory at the entry. -/

@@ -53,7 +53,7 @@ theorem tqW_succ (m : MachineData) (i : Nat) (v : WS) {n : Nat} (hn : n < 6) :
     | some y => simp [List.foldlM]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `replay_whir`. -/
 def tq6 (m : MachineData) (i : Nat) (v : WS) : Option WS :=
@@ -140,7 +140,7 @@ variable {m : MachineData} {i : Nat} {d0 : DataMem}
 theorem HL.toQ {st : MachineState} (h : HL m i d0 st) : HQ m i d0 st :=
   ⟨h.l8, h.hi0, h.rt, h.pw, h.lm, h.lb, h.ck, h.sl, h.rw, h.blk, h.hb, h.ap, h.hw, h.w48, h.w96, h.w64, h.w72, h.w40⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The tail's state**: the bus's point `r.1` at 480 (capacity in R14, pointer also at 56, length in RBP), its
 output `v`, `HQ`. -/

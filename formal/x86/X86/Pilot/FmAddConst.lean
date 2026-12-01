@@ -52,7 +52,7 @@ theorem flagS_eval [Labels] (E : Env) : flagS.eval E = true := by
   rw [BitVec.getElem_append] at this
   simp at this
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `try_map`'s red zone: 8 bytes below the frame, the callee's return slot. -/
 def zB (m : MachineData) : BitVec 64 := B m - BitVec.ofNat 64 8
@@ -122,7 +122,7 @@ theorem callT {k i0 o : Nat} (htm : Spec (Labels.label tmL) ReduceMap.Pre Reduce
   rw [hdi1, hsi1, ← add_ofNat_add, ← add_ofNat_add, ← add_ofNat_add] at this
   exact this
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem kAt_xor (d d' : DataMem) (k a b : BitVec 64) (h0 : word d' k = word d k ^^^ b)
     (h8 : word d' (k + 8#64) = word d (k + 8#64) ^^^ a) : kAt d' k = kAt d k ^^^ pair a b := by
   unfold kAt; rw [h0, h8, pair_xor]

@@ -28,7 +28,7 @@ theorem ld4_lane [Labels] (E : Env) (o : Nat) {q : Nat} (hq : q < 4) :
   all_goals lane_simp
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `alpha F` and `beta X F` over `F64`, unreduced, and their sum reduced. -/
 def accF8 (m : MachineData) (i e c h : Nat) : BitVec 64 :=

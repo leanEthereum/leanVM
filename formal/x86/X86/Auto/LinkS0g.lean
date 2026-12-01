@@ -29,7 +29,7 @@ def IRe (t : Nat) (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : 
 def IE (t : Nat) (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   IRe t m g d ∧ g (gv t 32) = ptrAt d.dmem (at' (MOf m) 80)
 
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 attribute [local irreducible] mOf
 

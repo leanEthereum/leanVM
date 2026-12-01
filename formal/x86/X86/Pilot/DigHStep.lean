@@ -14,7 +14,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 omit [AllocModel] in
 theorem pre_succ (m : MachineData) (g : Nat) : pre m (g + 1) = pre m g ++ [el m g] := by

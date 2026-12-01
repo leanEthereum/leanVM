@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NewCall0Model X86.Pilot.NewC
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The branch**: from the head, a child slot's result at the store. -/
 theorem cbranch {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hc : PC m) {i : Nat} (hi : i < nC m)

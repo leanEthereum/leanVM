@@ -28,13 +28,13 @@ theorem bytesAt_of {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt 
   simp only [List.getElem_map, List.getElem_range, h j h2, Option.getD_some]
 
 /-- The names' bytes in the image. -/
-theorem name20 [XHost] {m : MachineData} (h : X86.Code.ImageLoaded m) :
+theorem name20 [XHostV] {m : MachineData} (h : X86.Code.ImageLoaded m) :
     BytesAt m.dmem (Labels.label (anonL 20)).toBitVec (nm "lx_path") := Loaded.bytesAt h (by decide +kernel)
-theorem name17 [XHost] {m : MachineData} (h : X86.Code.ImageLoaded m) :
+theorem name17 [XHostV] {m : MachineData} (h : X86.Code.ImageLoaded m) :
     BytesAt m.dmem (Labels.label (anonL 17)).toBitVec (nm "randomizer") := Loaded.bytesAt h (by decide +kernel)
-theorem name19 [XHost] {m : MachineData} (h : X86.Code.ImageLoaded m) :
+theorem name19 [XHostV] {m : MachineData} (h : X86.Code.ImageLoaded m) :
     BytesAt m.dmem (Labels.label (anonL 19)).toBitVec (nm "chain_starts") := Loaded.bytesAt h (by decide +kernel)
-theorem name18 [XHost] {m : MachineData} (h : X86.Code.ImageLoaded m) :
+theorem name18 [XHostV] {m : MachineData} (h : X86.Code.ImageLoaded m) :
     BytesAt m.dmem (Labels.label (anonL 18)).toBitVec (nm "lx_digits") := Loaded.bytesAt h (by decide +kernel)
 
 theorem size20 : ((X86.Code.image.find (anonL 20)).map fun p => usizes p.1) = some 7 := by decide +kernel
@@ -72,13 +72,13 @@ theorem xl_fk {m : MachineData} {i : Nat} {d d' : DataMem} {l : Nat} (h : XL m i
   rw [← fl, sp_r]
   exact hk _ (by decide) (by decide) (by decide)
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- What `XB` keeps of the head's memory. -/
 def Fr (m : MachineData) (d0 d : DataMem) : Prop :=
   SameOutside d0 d fun q => InRange (Z m) (stack + KS + 8) q ∨ InRange base size q ∨ d0.get? q = none
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A byte as at the entry**: data memory then, outside the outputs, the registry and the stack window. -/
 theorem m_st {d : DataMem} (hfr : Fr m d0 d) (h0 : SameOutside m.dmem d0 (XT m i)) {q : BitVec 64}
     (hq : (m.dmem.get? q).isSome) (ho : ¬InRange (outE m (sOf m)) (48 * (i - sOf m)) q)
@@ -97,7 +97,7 @@ theorem m_st {d : DataMem} (hfr : Fr m d0 d) (h0 : SameOutside m.dmem d0 (XT m i
   · exact hg h
   · rw [e0] at h; rw [h] at hq; exact absurd hq (by decide)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- Fewer outputs. -/
 theorem out_le {q : BitVec 64} (hi : i < eOf m) (h : InRange (outE m (sOf m)) (48 * (i - sOf m)) q) :
     InRange (outE m (sOf m)) (48 * (eOf m - sOf m)) q := by

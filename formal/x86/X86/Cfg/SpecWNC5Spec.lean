@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_a0181791 X86.Pilot.NC5Walks X86.Pilot.Transpose
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The callees' contracts. -/
 structure CalleesW : Prop where
@@ -91,7 +91,7 @@ end
 
 /-- **The contract**: placed anywhere, the task adds to every value of its slots the folds of its gathered and
 transposed words. -/
-theorem specW [XHost] {k : Nat} (hp : Placed code k) (hc : CalleesW) : SpecW (Host.addrOf k) Pre Wt Post := by
+theorem specW [XHostV] {k : Nat} (hp : Placed code k) (hc : CalleesW) : SpecW (Host.addrOf k) Pre Wt Post := by
   intro m hpre
   refine Eventually.bindW (entryW hp hpre) fun st h => ?_
   rcases h with hH | hX

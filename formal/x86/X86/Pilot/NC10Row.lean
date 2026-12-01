@@ -16,7 +16,7 @@ open X86.Pilot.NC10RowCuts
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The steps of a row. -/
 structure Steps (k : Nat) (cv : Cv) (BP : MachineData → Prop) : Prop where

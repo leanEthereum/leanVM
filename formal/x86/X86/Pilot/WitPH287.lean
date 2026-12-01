@@ -40,7 +40,7 @@ theorem NB.keep [AllocModel] {m : MachineData} {d d' : DataMem} {p : BitVec 64} 
   ⟨h.ne, by rw [hl]; exact h.lv, h.map.of_kept hk, h.nw, h.g, h.fr⟩
 
 /-- `2 ^ n_log` and the committed length as numbers. -/
-theorem nvBounds {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} [XHost] [AllocModel] (hpre : Pre C R K m) :
+theorem nvBounds {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} [XHostV] [AllocModel] (hpre : Pre C R K m) :
     nv m * cn m < 2 ^ 64 ∧ nv m ≤ nv m * cn m ∧ 0 < nv m ∧ nn m = BitVec.ofNat 64 (nv m) := by
   obtain ⟨-, -, hst, -⟩ := shWords hpre
   have h1 : nv m * cn m < 2 ^ 64 := by
@@ -48,7 +48,7 @@ theorem nvBounds {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} [XHost] [
   exact ⟨h1, Nat.le_mul_of_pos_right _ (cn_pos m), Nat.two_pow_pos _, rfl⟩
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

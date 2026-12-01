@@ -42,7 +42,7 @@ theorem byteNums {m : MachineData} (hpre : Pre m) {d : MachineData} {i j : Nat} 
   unfold Apart at sW sN nW
   exact ⟨sMm, sNw, nN, by omega_only [sW, hB, hW, h0], by omega_only [nW, hB, hW, h0], sN⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- **One byte compared**: equal, the next byte; else the next element or the miss. -/
 theorem turnB {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} {st : MachineState}

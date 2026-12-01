@@ -19,16 +19,16 @@ open X86.Conc
 
 @[expose] public section
 
-variable [XHost] {env : Env} {S S' : SState} {m : MachineData}
+variable [XHostV] {env : Env} {S S' : SState} {m : MachineData}
 
 /-- `S`'s writes cover the `n` bytes at `A`. -/
 def Covers (env : Env) (S : SState) (A : BitVec 64) (n : Nat) : Prop := ∀ p, InRange A n p → Written env S p
 
-omit [XHost] in
+omit [XHostV] in
 theorem Covers.of_le {A : BitVec 64} {n : Nat} (h : Covers env S A n) (hle : MemLe S.mem S'.mem) :
     Covers env S' A n := fun p hp ↦ (h p hp).of_le hle
 
-omit [XHost] in
+omit [XHostV] in
 /-- A range of `k + n` bytes is its first `k` and the `n` after them. -/
 theorem inRange_split {A p : BitVec 64} {k n : Nat} (hk : k < 2 ^ 64) (h : InRange A (k + n) p) :
     InRange A k p ∨ InRange (A + BitVec.ofNat 64 k) n p := by
@@ -113,7 +113,7 @@ theorem Match.storeAt8 (hm : Match env S m) (hwf : env.WF) {a u : Sym} (h : S.st
     ∃ m1 : MachineData, Match env S' m1 :=
   ⟨_, (hm.storeAt hwf h (by decide) (Nat.le_refl _) _ (store_bytes .W64 (u.eval env))).2⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem covers_join {A : BitVec 64} {k n : Nat} (hk : k < 2 ^ 64) (h1 : Covers env S A k)
     (h2 : Covers env S (A + BitVec.ofNat 64 k) n) : Covers env S A (k + n) :=
   fun p hp ↦ (inRange_split hk hp).elim (h1 p) (h2 p)

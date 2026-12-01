@@ -17,7 +17,7 @@ open X86.Pilot.AddScalar (selfOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- Back from `absorb`: the nonce absorbed into `self`. -/
 def I12 (m : MachineData) (n0 : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

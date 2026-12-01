@@ -31,7 +31,7 @@ theorem go_pend {bl d cnt : Nat} : ∀ (f : Nat) (s : Sponge) (acc : List (BitVe
     · exact go_pend f _ _ (Nat.le_trans (sample_len _) h)
     · exact h
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The frame apart from the registry. -/
 theorem B_G {m : MachineData} (hpre : Pre m) : Apart (B m) 280 base size := by

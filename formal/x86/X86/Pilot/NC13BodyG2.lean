@@ -82,7 +82,7 @@ theorem wQ_4 : (csOk wQ.S4 && wQ.S4.reg .rdx == some (.load 0 40 8) && wQ.S4.reg
   decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The walk's environment back from `known`. -/
 abbrev EQ (m : MachineData) (t task j : Nat) (st : MachineState) : Env :=

@@ -18,7 +18,7 @@ open X86.Pilot.EndRun (mapped_sub)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The weights' rows and the accumulators zeroed.** -/
 theorem mstepW {k : Nat} (hp : Placed code k) (hms : SpecW (Labels.label "memset") Memset.Pre Memset.Wt Memset.Post)
@@ -204,7 +204,7 @@ open X86.Pilot.NC28Steps3 X86.Pilot.NC28Steps4 X86.Pilot.NC28Steps5
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The item's chunks**: the first chunk's head, or the item's sums when it has none. -/
 theorem cstepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b t : Nat} (st : MachineState)
@@ -348,7 +348,7 @@ open X86.Pilot.EndRun (mapped_sub)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **One `x_at` call** of chunk `q`'s turn `j`: its result from the entry's memory, what the step keeps. -/
 theorem xcallW {k : Nat} (hxat : SpecW (Labels.label xatL) XmulXAtF128.Pre XmulXAtF128.Wt XmulXAtF128.Post)

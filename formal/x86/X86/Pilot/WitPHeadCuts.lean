@@ -47,7 +47,7 @@ structure NB (m : MachineData) (d : DataMem) (p : BitVec 64) (n : Nat) : Prop wh
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `B m + o`. -/
 abbrev ab (m : MachineData) (o : Nat) : BitVec 64 := at' (B m) o

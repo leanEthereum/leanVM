@@ -58,7 +58,7 @@ theorem H.same {m d d' : MachineData} {i : Nat} (h : H m d i) (hd : d'.dmem = d.
 /-- The frame's environment. -/
 abbrev EI (d m : MachineData) : Env := Env.ofMachine d [(B m, 72)] (fun _ => 0) 0
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The hit's return**: element `i` is the first hit; the postcondition. -/
 theorem retHit {m : MachineData} (hpre : Pre m) {i : Nat} {d : MachineData} (hA : A m d) (hlt : i < lenM m)

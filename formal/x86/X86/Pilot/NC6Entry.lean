@@ -24,7 +24,7 @@ theorem rng [Labels] {E : Env} {b : Bool} (h : (SBool.not (.cmp .ult .W64 (.reg 
   omega
 
 section
-variable [XHost] {P : PV}
+variable [XHostV] {P : PV}
 
 /-- The entry's environment: the frame (region 0), the closure (1). -/
 abbrev EE (m : MachineData) (d : MachineData) : Env :=

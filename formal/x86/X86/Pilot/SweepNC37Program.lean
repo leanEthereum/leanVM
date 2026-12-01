@@ -24,7 +24,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- The pool task of `induce_basis`' tables, given the query's tail: its contract at its address in the program. -/
-theorem newCall37OfTail [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem newCall37OfTail [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (htail : NC37Model.TailP X86.Code.F.New_call_ccde8afd.offset) :
     Spec (Host.addrOf X86.Code.F.New_call_ccde8afd.offset) NC37Model.Pre NC37Model.Post :=
   have htn := Spec.at_entry (X86.Code.F.Whir_induce_tensor_7ea3d1ab.placed h) X86.Code.F.Whir_induce_tensor_7ea3d1ab.entry_at
@@ -38,7 +38,7 @@ theorem newCall37OfTail [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hl
 
 /-- The pool task of `induce_basis`' tables: its contract at its address in the program, its callees' contracts
 (`__rust_alloc`, `tensor`, `spec_extend_with`, `try_map(reduce)`, `free`) discharged. -/
-theorem newCall37 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem newCall37 [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.New_call_ccde8afd.offset) NC37Model.Pre NC37Model.Post :=
   newCall37OfTail h hlibc (NC37Model.tail_of (X86.Code.F.New_call_ccde8afd.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at (rustAllocNN h hlibc))

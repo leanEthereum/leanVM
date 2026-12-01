@@ -17,7 +17,7 @@ open X86.Sym X86.Cfg X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The task head**: each tree's chunk in the slices, tree 0's head. -/
 theorem s58W {k : Nat} (hp : Placed code k) : S58W k := by

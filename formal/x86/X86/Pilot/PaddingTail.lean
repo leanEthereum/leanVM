@@ -37,7 +37,7 @@ theorem idx8 (x L : BitVec 64) :
     BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits, BitVec.truncate_eq_setWidth, Nat.reducePow, Nat.reduceMod]
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `w0`'s environment: the frame, the width. -/
 def E0 (k : Nat) (m : MachineData) : Env :=

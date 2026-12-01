@@ -35,7 +35,7 @@ def loN (a : Nat) (j : BitVec 64) : BitVec 64 := (BitVec.ofNat 64 a <<< 17) ||| 
 def hiN (a : Nat) : BitVec 64 := BitVec.ofNat 64 a >>> 47
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `dlog_at`'s call: RSP `R 240`, the result slot at `R 240 + 104`, the pages, the `GPow`, `fp`, `value`, `nbits`
 as its stack argument; memory the entry's outside `R 240`. -/

@@ -28,7 +28,7 @@ open X86.Pilot.WitPChal (G Geo geo stackPart stack_in bd_stk bd_ps bd_gone cfo_t
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What `free` of `(p, n)` changes** at the call `d1`: the block, the registry, the window. -/
 def FX (p : BitVec 64) (n : Nat) (d1 : MachineData) (q : BitVec 64) : Prop :=
@@ -51,7 +51,7 @@ theorem hcBase {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machine
   rw [h.df, bd.cf.df]
   exact hpre.stk.df
 
-omit [XHost] in
+omit [XHostV] in
 /-- The window of a call site in `CX`'s form. -/
 theorem fx_cx {m : MachineData} {st st1 : MachineState} {L : Nat}
     (h : CS m L st st1) {p : BitVec 64} {n : Nat} {q : BitVec 64} (hq : FX p n st1.data q) :
@@ -61,7 +61,7 @@ theorem fx_cx {m : MachineData} {st st1 : MachineState} {L : Nat}
   · exact .inr (.inr (.inr (.inl h')))
   · unfold win at h'; rw [h.sp] at h'; exact .inr (.inr (.inr (.inr h')))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem fresh_ne {m : MachineData} {p q : BitVec 64} {n : Nat} (hn : 0 < n) (hF : FreshB m p n)
     (hq : (m.dmem.get? q).isSome) (hb : ¬PsBlocks m q) : q ≠ p := fun e => by
   subst e
@@ -69,7 +69,7 @@ theorem fresh_ne {m : MachineData} {p q : BitVec 64} {n : Nat} (hn : 0 < n) (hF 
   · rw [BitVec.add_zero] at h'; rw [h'] at hq; exact absurd hq (by decide)
   · rw [BitVec.add_zero] at h'; exact hb h'
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem fresh_in {m : MachineData} {p q : BitVec 64} {n : Nat} (hF : FreshB m p n) (hq : InRange p n q) :
     m.dmem.get? q = none ∨ PsBlocks m q := by
   obtain ⟨i, hi, rfl⟩ := PushSiteKit.of_inRange hq

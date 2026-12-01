@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The rest of query `i`**: from `what`'s block (`C40`) to the next query's head or the return. -/
 def Rest (k : Nat) : Prop :=

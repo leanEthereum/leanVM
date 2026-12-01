@@ -74,7 +74,7 @@ def SlotD (m : MachineData) (d : DataMem) (j r z t : Nat) : Prop :=
   ∀ q < 5, ∀ s < 162, Done t s → ∀ i < 8, fw m d (6752 + 10368 * q + 64 * s + 8 * i) = sv m j (jsN r z q) s i
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Turn `t`'s head (254). -/
 structure H254 (k : Nat) (c : Cf) (m : MachineData) (i j r z : Nat) (ra : Nat → Nat → BitVec 64) (t : Nat)

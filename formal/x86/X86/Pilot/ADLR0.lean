@@ -40,7 +40,7 @@ theorem permL {α : Type} [DecidableEq α] (a h1 h2 hs h4 b1 b2 bs b4 w g : α) 
   omega
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **The low round's ranges are separated.** -/
 theorem sep_lo (hpre : Pre K Kc m) {d : MachineData} (hH : Heap K m d.dmem (hs3 m) []) (hsp : rspOf d = R0 m) :

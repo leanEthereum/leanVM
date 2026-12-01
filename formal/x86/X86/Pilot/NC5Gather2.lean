@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_a0181791 X86.Pilot.NC5Walks X86.Pilot.Transpose
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The first copy**, from the gather's last leaf: the 64 words in `transpose64`'s buffer. -/
 theorem gcall {k : Nat} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData}

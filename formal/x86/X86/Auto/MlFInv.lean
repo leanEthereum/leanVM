@@ -23,7 +23,7 @@ open X86.Pilot.MlFold
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- The entry's named values. -/
 def Nm (m : MachineData) (g : Nat → BitVec 64) : Prop :=
@@ -45,18 +45,18 @@ def InvA (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop := B
 /-- **The entry**: before `malloc`, only the named values. -/
 def InvT (m : MachineData) (g : Nat → BitVec 64) (_ : MachineData) : Prop := Nm m g
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem c42_heap : c42.heap = [tabH, blkH] := by decide +kernel
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem c47_heap : c47.heap = [tabH, blkH] := by decide +kernel
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem cA_heap : cA.heap = [tabH, blkH] := by decide +kernel
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem cA_hregs : cA.hregs = [] := by decide +kernel
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem cT_heap : cT.heap = [tabH] := by decide +kernel
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem none_of_kept {d d' : DataMem} (hk : Kept d d') {q : BitVec 64} (h : d'.get? q = none) : d.get? q = none := by
   cases hq : d.get? q with
   | none => rfl
@@ -65,7 +65,7 @@ theorem none_of_kept {d d' : DataMem} (hk : Kept d d') {q : BitVec 64} (h : d'.g
     rw [h] at this
     exact absurd this (by decide)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `n / 2` capacity's block of `16 (n / 2)` bytes, as the code computes it. -/
 theorem blk_bytes {x : BitVec 64} (hn : 16 * x.toNat < 2 ^ 63) :
     (BinOp.shl.apply Width.W64 (BinOp.shr.apply Width.W64 x 1#64) 4#64).toNat = 16 * (x.toNat / 2) := by
@@ -74,7 +74,7 @@ theorem blk_bytes {x : BitVec 64} (hn : 16 * x.toNat < 2 ^ 63) :
   rw [Nat.mod_eq_of_lt (by omega)]
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The `(n | 2 width) >> 32 = 0` branch: both below `2 ^ 32`. -/
 theorem n32_of {m : MachineData} (hw : 32 * wOf m < 2 ^ 64)
     (h : BinOp.shr.apply Width.W64 (BinOp.or.apply Width.W64 (m.regs.get64 Reg64.rdx)

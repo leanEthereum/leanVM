@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Plan_44ada0a6
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A loop whose head `H i` holds only below `N`: from `H 0`, each turn to the exit `Q` or `H (i + 1)`. -/
 theorem loopTo {H : Nat → MachineState → Prop} {Q : MachineState → Prop} (N : Nat) (hlt : ∀ i s, H i s → i < N)

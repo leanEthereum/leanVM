@@ -16,9 +16,9 @@ open X86.Pilot.ExecScalarsCongr X86.Code.F.Link_365d34c1 X86.Auto.LinkT
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHostV] {k : Nat} {m : MachineData}
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ofNat_mul8 (n : Nat) : BitVec.ofNat 64 n * 8 = BitVec.ofNat 64 (8 * n) := by bv_omega
 
 attribute [local irreducible] mOf

@@ -27,7 +27,7 @@ sym_walk wB := run code jumps [] 19 SB
 theorem wA_ok : callOk ncS wA.S1 = true := by decide +kernel
 theorem wB_ok : backOk wB.S1 = true := by decide +kernel
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The contract**, `GrowNNReserveH.spec`'s, over this copy's code. -/
 theorem spec {k : Nat} (hp : Placed code k)

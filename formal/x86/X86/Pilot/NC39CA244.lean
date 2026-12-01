@@ -58,7 +58,7 @@ theorem sub_add16 (c y : BitVec 64) : c - 16#64 + y = c + y - 16#64 := by
   ac_rfl
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The frame and part of the vector's block are apart. -/
 theorem apart_frame_blk {m : MachineData} (hpre : Pre m) {b : Nat} {p : BitVec 64} {d : DataMem}

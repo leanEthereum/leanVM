@@ -17,7 +17,7 @@ open X86.Pilot.DropCoord (capOf ptrOf lenOf szOf bufB)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-- A range of the stack window: data memory, not wrapping, apart from the registry. -/
 theorem sub_win (hpre : Pre K Kn M m) {d : DataMem} (hk : Kept m.dmem d) {w : BitVec 64} {k : Nat}

@@ -24,7 +24,7 @@ def claS (r : Nat) : Sym := .bin .add .W64 (.var Reg64.rsi.idx) (.bin .shl .W64 
 def σ101 : List (Nat × Sym) := [(47, .bin .add .W64 (claS 1) (.lit 0)), (48, .bin .add .W64 (claS 2) (.lit 0))]
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 end
 

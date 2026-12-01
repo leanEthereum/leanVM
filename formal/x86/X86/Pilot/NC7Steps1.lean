@@ -26,7 +26,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_d2ffa4e2 X86.P
 def pops : List (Reg64 × Nat) :=
   [(.rbx, 41664), (.r12, 41672), (.r13, 41680), (.r14, 41688), (.r15, 41696), (.rbp, 41704)]
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem geo {m : MachineData} (h : Pre m) :
     (G m).toNat = (rspOf m).toNat - 41712 ∧ (WB m).toNat = (rspOf m).toNat - (WIN + 41712) := by
@@ -49,14 +49,14 @@ theorem mapG {m : MachineData} (h : Pre m) {d : DataMem} (hk : Kept m.dmem d) :
   rw [hg]
   exact hn
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem g_ret (m : MachineData) : G m + BitVec.ofNat 64 41720 = rspOf m + 8#64 := by
   unfold G
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A frame keeping some words keeps fewer. -/
 theorem cf_sub {m0 d : MachineData} {B : BitVec 64} {ws ws' : List (Nat × BitVec 64)} (h : CallFrame m0 B ws d)
     (hs : ∀ p ∈ ws', p ∈ ws) : CallFrame m0 B ws' d :=

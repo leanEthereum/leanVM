@@ -20,9 +20,9 @@ open X86.Pilot.StackOpenHead (MkBytes StBytes)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem in232 {q : BitVec 64} (h : InRange (psR m) 232 q) : InRange (psR m) 280 q := by
   unfold InRange at *; omega
 

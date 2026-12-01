@@ -42,7 +42,7 @@ open X86.End (dispatchLabel stackWin)
 
 variable [AllocModel]
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`dispatch`'s contract for allocating families.** -/
 def ADispatchSpec (D : Nat) : Prop :=
@@ -99,7 +99,7 @@ theorem tasksA_of_tasks {F : Family} {m : MachineData} (h : Tasks F m)
 
 /-! ## Reading the join -/
 
-omit [XHost] in
+omit [XHostV] in
 /-- **Range additivity**: a fact per index that the run of the range holding it gives holds for every index. -/
 theorem AJoined.each {F : Family} {m m' : MachineData} (hj : AJoined F m m') {Res : Nat → Prop}
     (h : ∀ t r, t.1 < t.2 → t.2 ≤ nOf m → TileRun F m m' t r → ∀ i, t.1 ≤ i → i < t.2 → Res i) :
@@ -109,7 +109,7 @@ theorem AJoined.each {F : Family} {m m' : MachineData} (hj : AJoined F m m') {Re
   obtain ⟨t, ht, h1, h2⟩ := Tiling.cover hts hi
   exact h t (r t) (hts.1 t ht).1 (hts.1 t ht).2 (hall t ht) i h1 h2
 
-omit [XHost] in
+omit [XHostV] in
 /-- **Two indices**: the runs of the ranges holding them, the same run or runs whose new bytes are apart. -/
 theorem AJoined.pair {F : Family} {m m' : MachineData} (hj : AJoined F m m') {i j : Nat} (hi : i < nOf m)
     (hj' : j < nOf m) :
@@ -124,7 +124,7 @@ theorem AJoined.pair {F : Family} {m m' : MachineData} (hj : AJoined F m m') {i 
     exact .inl ⟨rfl, rfl⟩
   · exact .inr (hd t ht t' ht' e)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **One range**: `dispatch`'s inline path, `call(data, 0, n)` on the dispatcher's thread. -/
 theorem AJoined.one {F : Family} {m m' m1 m1' : MachineData} (hn : 0 < nOf m) (hin : TaskInA F m 0 (nOf m) m1)
     (hout : TaskOutA F m 0 (nOf m) m1 m1') (hag : ∀ p, F.out m 0 (nOf m) p → m'.dmem.get? p = m1'.dmem.get? p)
@@ -141,7 +141,7 @@ theorem AJoined.one {F : Family} {m m' m1 m1' : MachineData} (hn : 0 < nOf m) (h
   · rw [List.mem_singleton] at ht ht'
     exact absurd (ht.trans ht'.symm) hne
 
-omit [XHost] in
+omit [XHostV] in
 /-- No tasks: nothing to join. -/
 theorem AJoined.zero {F : Family} {m m' : MachineData} (hn : nOf m = 0) : AJoined F m m' :=
   ⟨[], fun _ ↦ (m, m), ⟨fun _ h ↦ by simp at h, fun i hi ↦ absurd hi (by omega)⟩, fun _ h ↦ by simp at h,
@@ -149,19 +149,19 @@ theorem AJoined.zero {F : Family} {m m' : MachineData} (hn : nOf m = 0) : AJoine
 
 /-! ## Blocks a task made -/
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A byte of a range is the range's base plus an offset below its length. -/
 theorem inRange_rep {a p : BitVec 64} {n : Nat} (h : InRange a n p) : ∃ i < n, p = a + BitVec.ofNat 64 i :=
   ⟨(p - a).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block not data memory at a run's entry, data memory at its return, apart from the registry: new bytes. -/
 theorem newIn_of_block {m1 m1' : MachineData} {p : BitVec 64} {n : Nat} (hnw : NoWrap p n) (hg : Apart p n base size)
     (hf : ∀ i < n, m1.dmem.get? (p + BitVec.ofNat 64 i) = none) (hm : Mapped m1'.dmem p n) :
     ∀ i < n, NewIn m1 m1' (p + BitVec.ofNat 64 i) :=
   fun i hi ↦ ⟨hf i hi, hm i hi, not_inRange_of_apart hg hnw base_nw hi⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- Blocks of new bytes of runs whose new bytes are apart are apart. -/
 theorem apart_of_newIn {r r' : MachineData × MachineData} (hd : ∀ p, NewIn r.1 r.2 p → ¬ NewIn r'.1 r'.2 p)
     {a b : BitVec 64} {n k : Nat} (hn : 0 < n) (hk : 0 < k) (ha : ∀ i < n, NewIn r.1 r.2 (a + BitVec.ofNat 64 i))

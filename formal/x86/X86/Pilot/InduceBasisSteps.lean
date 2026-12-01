@@ -130,7 +130,7 @@ theorem match_regs [Labels] {E : Env} {d : MachineData} (l : List Nat)
     exact ih (fun q' hq' => hl q' (List.mem_cons_of_mem _ hq')) (hm.withVReg _ (hl q List.mem_cons_self))
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `basis`' words outside the frame's writes. -/
 theorem bkeep {m : MachineData} (hpre : Pre m) {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
@@ -272,7 +272,7 @@ theorem c_after {k : Nat} {m : MachineData} (hpre : Pre m) {i kk : Nat} {st st' 
     · exact .inl (by simp only at h2; omega)
     · exact .inr (.inl ⟨by simp only at h1; omega, by simp only at h2; omega⟩)
 
-omit [XHost] in
+omit [XHostV] in
 /-- Accumulator register `q` empty, as the sum over no table. -/
 theorem zR_val [Labels] (E : Env) (m : MachineData) (i kk q : Nat) :
     (zR q).eval E = L4 (accK m 0 i kk (4 * q)) (accK m 0 i kk (4 * q + 1)) (accK m 0 i kk (4 * q + 2))
@@ -280,7 +280,7 @@ theorem zR_val [Labels] (E : Env) (m : MachineData) (i kk q : Nat) :
   simp only [accK, acc, List.range_zero, List.foldl_nil]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 /-- `48 tN` as the chunk head computes it. -/
 theorem r12C_eval [Labels] {E : Env} {x : BitVec 64} (h : (Sym.load 1 16 8).eval E = x) :
     r12C.eval E = BitVec.ofNat 64 (48 * x.toNat) := by
@@ -354,7 +354,7 @@ theorem chead {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
       exact zR_val E m i kk q
 
 
-omit [XHost] in
+omit [XHostV] in
 theorem frV [Labels] {d : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} {st' : MachineState} (hm : Match (Env.ofMachine d R vars ret) S st'.data)
     (hwf : (Env.ofMachine d R vars ret).WF) {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) {r : Nat}
@@ -375,14 +375,14 @@ theorem entW {m : MachineData} (hpre : Pre m) {i t : Nat} (hi : i < eOf m) (ht :
   rw [offA]
   exact keepRd hpre (by omega) hf hpre.bD.symm hpre.kD.symm hpre.dNw (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 theorem lo0_lane [Labels] (E : Env) (r : Nat) {e : Nat} (he : e < 4) :
     ((lo0 r).eval E).extractLsb' (64 * e) 64 = E.load r (8 * e) 8 := by
   obtain rfl | rfl | rfl | rfl : e = 0 ∨ e = 1 ∨ e = 2 ∨ e = 3 := by omega
   all_goals simp only [lo0, VSym.eval, Sym.eval, BitVec.zeroExtend_eq_setWidth]
   all_goals lane_simp
 
-omit [XHost] in
+omit [XHostV] in
 theorem lo1_lane [Labels] (E : Env) (r : Nat) {e : Nat} (he : e < 4) :
     ((lo1 r).eval E).extractLsb' (64 * e) 64 = E.load r (32 + 8 * e) 8 := by
   obtain rfl | rfl | rfl | rfl : e = 0 ∨ e = 1 ∨ e = 2 ∨ e = 3 := by omega
@@ -556,7 +556,7 @@ theorem mbuPre {k : Nat} {m : MachineData} (hpre : Pre m) {i kk t : Nat} {st : M
   · rw [eA, eK]; omega
   · rw [eO, eK]; omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem outWord_eq (d : MachineData) (w : Nat) : MulBaseUnreduced.outWord d w =
     (BitVec.clmul (word d.dmem (reg d .rsi + BitVec.ofNat 64 (8 * (2 * eOfW w + w / 4 % 2))))
       (MulBaseUnreduced.factor d (eOfW w))).extractLsb' (64 * (w % 2)) 64 := rfl
@@ -600,7 +600,7 @@ theorem mstep {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) Mu
     Eventually (stepX) (R115 k m i kk t) st :=
   Eventually.bind (mwalk hp hpre st hH) fun st' hM => mcall hmul hpre st' hM
 
-omit [XHost] in
+omit [XHostV] in
 theorem cw_of_eq {m : MachineData} {i kk : Nat} {st st' : MachineState} (hd : st'.data.dmem = st.data.dmem)
     (hC : CW m i kk st) : CW m i kk st' := ⟨hd ▸ hC.w120, hd ▸ hC.w200, hd ▸ hC.w208, hd ▸ hC.w216⟩
 
@@ -674,7 +674,7 @@ theorem tturn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
     exact xR_val hpre hR q hq
 
 
-omit [XHost] in
+omit [XHostV] in
 theorem shl32 : ∀ n, n ≤ 8 →
     BinOp.apply .shl .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 n)) (BitVec.ofNat 64 4) =
       BitVec.ofNat 64 (16 * n) := by
@@ -840,14 +840,14 @@ def rOk2 (mn : Nat) : Bool :=
       l1.S.reg .r14 == some (.bin .add .W64 (.reg .r14) (.lit 1))
   | _ => false
 
-omit [XHost] in
+omit [XHostV] in
 theorem r_ok2 : ∀ n < 8, rOk2 (n + 1) = true := by decide +kernel
 
-omit [XHost] in
+omit [XHostV] in
 theorem w128_lo (d : DataMem) (a : BitVec 64) : (word128 d a).extractLsb' 0 64 = word d a :=
   BitVec.extractLsb'_append64_lo _ _
 
-omit [XHost] in
+omit [XHostV] in
 theorem w128_hi (d : DataMem) (a : BitVec 64) : (word128 d a).extractLsb' 64 64 = word d (a + BitVec.ofNat 64 8) :=
   BitVec.extractLsb'_append64_hi _ _
 
@@ -960,7 +960,7 @@ theorem add_of {m : MachineData} {i kk mn : Nat} {st st' : MachineState} {S : SS
       exact .inl ⟨h1, h2⟩
 
 
-omit [XHost] in
+omit [XHostV] in
 theorem beqN {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     (BitVec.ofNat 64 a == BitVec.ofNat 64 b) = decide (a = b) := by
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]

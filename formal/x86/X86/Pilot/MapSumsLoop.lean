@@ -16,15 +16,15 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums_ea3dd269 X86.Pilot.MapSumsW
 @[expose] public section
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 theorem fb17 {g : Nat → BitVec 64} (hfx : @Fixed m 6472 g) : g 17 = Fb m := hfx.base_eq
 
-omit [XHost] in
+omit [XHostV] in
 theorem out9 {g : Nat → BitVec 64} (hfx : @Fixed m 6472 g) : g 9 = outA m := hfx.regs .r9
 
-omit [XHost] in
+omit [XHostV] in
 theorem xm_nil {g g' : Nat → BitVec 64} {E : Env} : ∀ a, XM m g a ∨ InLim E [] a → XM m g' a :=
   fun _ h => h.elim id fun h => absurd h not_inLim_nil
 

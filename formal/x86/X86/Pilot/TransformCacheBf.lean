@@ -35,7 +35,7 @@ theorem inBlk {m : MachineData} {o n : Nat} {p : BitVec 64} (h : InRange (blkAt 
   InRange.widen h hle hnw hn
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem callBf {k : Nat} (hp : Placed code k) (hbf : Spec (Labels.label bfL) NttButterfly.Pre NttButterfly.Post)
     {m : MachineData} (hpre : Pre m) {j : Nat} {x : BitVec 64} {c : Nat → BitVec 64} (st : MachineState)

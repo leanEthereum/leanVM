@@ -41,7 +41,7 @@ theorem mem32 {m : MachineData} {q : BitVec 64} : (32, q) ∈ wsC m q :=
   List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Writes to the stack keep the slots and the rows.** -/
 theorem keepSR {D : Nat} {X : Ix} {m : MachineData} (h : Pre D X m) {q : BitVec 64} {d0 : DataMem}

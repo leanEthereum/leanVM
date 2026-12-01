@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.Witness_transpose64_595313c2
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the rows, the pushes' and locals' bytes below RSP. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun p => InRange (aOf m) 512 p ∨ InRange (B m) 96 p

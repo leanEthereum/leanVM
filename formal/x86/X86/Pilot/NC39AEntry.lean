@@ -15,7 +15,7 @@ open X86.Sym X86.Cfg X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The entry**: the first block's head, or the return of an empty range. -/
 theorem entryOk {k : Nat} (hp : Placed code k) : NC39Iface.EntryOk k := by

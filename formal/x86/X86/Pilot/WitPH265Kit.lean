@@ -39,7 +39,7 @@ theorem ecnt {m : MachineData} (h : cn m ≤ 1024) : (cnt m).toNat = cn m := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`HK` through a walk writing a frame range** between 120 and 160 or between 376 and 568. -/
 theorem hkWSx {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)
@@ -111,7 +111,7 @@ theorem sbWS {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineDa
       vb_fw (kf 1464 (.inl (by decide)) (by decide)) (kf 1472 (.inl (by decide)) (by decide)), w128]
     exact a.ob.keep (hwPs hK hpre a.hk.sep h)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A walk writing only bytes of the slices' block** is a `BW`. -/
 theorem bwSB {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} {seg rl : List V} {p : BitVec 64} {N : Nat}
     {st st1 : MachineState} (a : SB C R K m seg rl [(p, N)] st) (blk : NB m st.data.dmem p N) {o n : Nat}

@@ -23,7 +23,7 @@ open X86.End (stackWin)
 noncomputable def accE (m : MachineData) (j : Nat) : Option Nat := blocksFirst (predB m) (blockAt (nE m) (nb m)) j
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **At the combine loop's head** (36), slot `j` next: the slots `0..j` combined in `(R15, R12)`. -/
 structure Head (D k : Nat) (m : MachineData) (p : BitVec 64) (j : Nat) (st : MachineState) : Prop where

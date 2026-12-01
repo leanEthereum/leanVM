@@ -19,7 +19,7 @@ open X86.Pilot.SampleVecModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **After `axpy`** (302) at claim `i`: RBX the table's block, frame word 0 one block less, the low weights of claims
 `≤ i`. -/
@@ -47,7 +47,7 @@ structure A302 (k K : Nat) (m : MachineData) (n i : Nat) (P : BitVec 64 × Nat) 
   ev : VecAt st.data.dmem (fa m 256) 16
   ec : capAt st.data.dmem (fa m 256) ≠ 0
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem lowWTo_len (g : V) (I : In) (lam : V) (i : Nat) : (lowWTo g I lam i).length = I.sums.length := by
   simp [lowWTo]
 

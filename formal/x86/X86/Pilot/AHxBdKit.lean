@@ -62,7 +62,7 @@ theorem wordN4_of_word {d : DataMem} {a : BitVec 64} (hm : Mapped d a 8) {v : Na
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **At `.L_50`**: see the module doc. -/
 structure H564 (k : Nat) (m a : MachineData) (lo hi nb off tg : BitVec 64) (st : MachineState) : Prop where

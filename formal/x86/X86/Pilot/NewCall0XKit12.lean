@@ -44,7 +44,7 @@ theorem digit_lt4 (x : BitVec 128) (j : Nat) : WotsCodeword.digit x j < 4 := by
   rw [BitVec.toNat_and]
   exact Nat.lt_of_le_of_lt Nat.and_le_right (by decide)
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `codeword` call** from a walk's leaf: the output at frame `oo`, the digest `x`. -/
 theorem cw_call {k ret : Nat} {env : Env}

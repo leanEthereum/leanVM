@@ -34,7 +34,7 @@ theorem add128 (x : Nat) : BitVec.ofNat 64 x - BitVec.ofNat 64 18446744073709551
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Past a pair's product**: the next pair's head, or after the last pair `reduce` of the sum. -/
 theorem astep {k : Nat} (hp : Placed code k) (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post)

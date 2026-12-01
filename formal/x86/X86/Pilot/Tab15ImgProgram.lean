@@ -21,7 +21,7 @@ open X86.Sym X86.Code.F.New_call_a0181791 X86.Pilot.NC5Walks X86.Pilot.Transpose
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `mAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -115,7 +115,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`slicesTask`, its tables from the image**: under `PreImg`. -/
-theorem slicesTaskImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem slicesTaskImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_a0181791.offset) NC5Model.PreImg NC5Model.Post :=
   (_root_.X86.Pilot.slicesTask h).pre fun _ hm => hm.toOld
 
@@ -134,7 +134,7 @@ open X86.Pilot.FromElemUsize (zero_test)
 
 section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Pre` with no table: `rcAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -190,7 +190,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`sampleVec`, its tables from the image**: under `PreImg`. -/
-theorem sampleVecImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem sampleVecImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Sample_vec_3beaba58.offset) SampleVec.PreImg SampleVec.Post :=
   (_root_.X86.Pilot.sampleVec h hlibc).pre fun _ hm => hm.toOld
 
@@ -208,7 +208,7 @@ open X86.Pilot.TransposeProg (nat_mask shlK shrK ofNatT)
 
 section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Pre` with no table: `r0`, `r1` from the loaded image. -/
 structure PreImg (D : Nat) (m : MachineData) : Prop where

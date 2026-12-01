@@ -17,7 +17,7 @@ open X86.Pilot.XmulXAt (hAt xAt)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What the `F64` arm keeps between its walks. -/
 structure AS (m : MachineData) (i : Nat) (st : MachineState) : Prop where
@@ -58,7 +58,7 @@ theorem ws_keep {m : MachineData} (hpre : Pre m) {o0 n : Nat} (hn : o0 + 8 * n �
   fun e he => (keepF hpre hf (o := o0 + 8 * e) (by omega) fun p hp => by
     rcases hX p hp with h | h <;> omega).trans (h e he)
 
-omit [XHost] in
+omit [XHostV] in
 theorem ws_succ {m : MachineData} {o0 j : Nat} {v : Nat → BitVec 64} {d : DataMem}
     (h : ∀ e < j, word d (Fb m + BitVec.ofNat 64 (o0 + 8 * e)) = v e)
     (h0 : word d (Fb m + BitVec.ofNat 64 (o0 + 8 * j)) = v j) :

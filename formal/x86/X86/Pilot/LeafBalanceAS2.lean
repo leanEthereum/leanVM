@@ -22,7 +22,7 @@ open X86.Pilot.StackOpenHead (MkBytes StBytes)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
 
 /-- **The bytes a walk in the frame and `add_scalar` write.** -/
 def AsX (K : Nat) (m : MachineData) (lim : List (Nat × Nat × Nat)) (d : DataMem) (q : BitVec 64) : Prop :=
@@ -37,7 +37,7 @@ structure AF (K : Nat) (m : MachineData) (lim : List (Nat × Nat × Nat)) (d d2 
   nb : ∀ q, StBlk d2 (psR m) q → StBlk d (psR m) q ∨ d.get? q = none
   vec : VecAt d2 (at' (psR m) 232) 16
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem inR_self {p : BitVec 64} {n : Nat} (hn : 0 < n) : InRange p n p := by
   unfold InRange; rw [BitVec.sub_self]; exact hn
 

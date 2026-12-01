@@ -19,7 +19,7 @@ open X86.Pilot.NC4BodySteps2
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`memset` of `extended`**: from 110 to 117. -/
 theorem lstep {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post) {c : Cf}

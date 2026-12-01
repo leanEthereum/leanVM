@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.Keccak_lanes_of_cells_4e45055c
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the output. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := InRange (outOf m) 200

@@ -56,7 +56,7 @@ theorem gl_eval [Labels] (E : Env) {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 6
   · simp only [h, decide_false, Bool.false_eq_true, ite_false]
     rw [Nat.min_eq_left (by omega)]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **What every point of group `g` keeps**. -/
 structure DPt (m : MachineData) (g : Nat) (st : MachineState) : Prop where
@@ -109,14 +109,14 @@ theorem gl_pos {m : MachineData} (hpre : Pre m) {g : Nat} (hg : g < nG m) : 1 �
   unfold gl
   omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem gl_le {m : MachineData} (g : Nat) : g * szOf m + gl m g ≤ lenOf m ∨ lenOf m ≤ g * szOf m := by
   unfold gl
   omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem len_lt (m : MachineData) : lenOf m < 2 ^ 64 := (reg m .rdx).isLt
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem sz_lt (m : MachineData) : szOf m < 2 ^ 64 := (reg m .rcx).isLt
 
 /-- **A group's length and end**: the digits' head. -/

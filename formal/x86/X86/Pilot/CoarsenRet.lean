@@ -17,7 +17,7 @@ open X86.Pilot.CoarsenWalks X86.Code.F.Gkr_coarsen_2f593fe4
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The return's address, RSP and callee-saved registers, from a return leaf. -/
 theorem retRegs {k : Nat} {m : MachineData} (hpre : Pre m) {j : Nat} {st st' : MachineState} (hH : H k m j st)

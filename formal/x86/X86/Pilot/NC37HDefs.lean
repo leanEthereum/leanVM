@@ -35,7 +35,7 @@ def bl3 (m : MachineData) (p : BitVec 64) (cL : Nat) (pL : BitVec 64) (c2 : Nat)
   [(p, 8 * (mu m + 1)), (pL, cL * 8), (p2, c2 * 8)]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `low` and the second tensor's values. -/
 structure LH (m : MachineData) (i cL : Nat) (pL : BitVec 64) (c2 : Nat) (p2 : BitVec 64) (d : DataMem) : Prop where

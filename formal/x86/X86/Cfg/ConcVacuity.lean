@@ -8,7 +8,7 @@ public import X86.Code.Traps
 
 In `X86.Code.prog` an external function (`malloc`, `free`, ..., and `stable_parallel::dispatch`) is a trap: its label,
 then the two bytes of `ud2` as data, where Kraken's step faults (`unimplemented`, `trap_stuck`). Where the host gives
-the trap no external contract (`XHost.ext`), the machine has no step there, so a contract `Spec (label l) P Q` holds
+the trap no external contract (`XHost0.ext`), the machine has no step there, so a contract `Spec (label l) P Q` holds
 only if every state of `P` already has its return address at the trap (`not_spec_of_trap`): a `malloc` hypothesis is
 false as soon as one state satisfies `MallocPre` with another return address (`malloc_vacuous`), which made the end
 statement, when its assumptions were such hypotheses, hold for every target whatever the program computes.
@@ -75,11 +75,11 @@ theorem malloc_placed (h : Host.prog = X86.Code.prog) :
 
 end
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A contract at a trap with no external contract** holds only for states whose return address is the trap. -/
 theorem not_spec_of_trap {l : Label} {bs : ByteArray} {k : Nat} (hp : Placed [.label l, .byteArray bs] k)
-    (hbs : bs.isEmpty = false) (hx : XHost.ext (Labels.label l) = none) {P : MachineData → Prop}
+    (hbs : bs.isEmpty = false) (hx : XHost0.ext (Labels.label l) = none) {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop}
     (h : Spec (Labels.label l) P Q) (m : MachineData) (hm : P m) (hr : retOf m ≠ Labels.label l) : False := by
   cases h m hm with
@@ -94,7 +94,7 @@ variable [AllocModel]
 
 /-- **A `malloc` hypothesis is false** in the program, with no external contract at `malloc`, as soon as one state
 satisfies `malloc`'s precondition with a return address other than `malloc`'s trap. -/
-theorem malloc_vacuous (h : Host.prog = X86.Code.prog) (hx : XHost.ext (Labels.label "malloc") = none)
+theorem malloc_vacuous (h : Host.prog = X86.Code.prog) (hx : XHost0.ext (Labels.label "malloc") = none)
     (m : MachineData) (hm : MallocPre m) (hr : retOf m ≠ Labels.label "malloc") :
     ¬ Spec (Labels.label "malloc") MallocPre MallocPost := fun hs ↦
   not_spec_of_trap (l := "malloc") (bs := ByteArray.mk #[15, 11]) (malloc_placed h) rfl hx hs m hm hr

@@ -22,7 +22,7 @@ open X86.End (numThreadsAddr inTaskAddr)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {D : Nat}
+variable [XHostV] [AllocModel] {D : Nat}
 
 /-- The tables' words at such a state. -/
 theorem twAt {m d : MachineData} (hpre : Pre D m) (hro : ∀ c ∈ roS m, SameOn m.dmem d.dmem c) :

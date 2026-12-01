@@ -24,7 +24,7 @@ open X86.Pilot.WitPChal (G geo stackPart stack_in bd_stk)
 def catL : Label := X86.Code.F.Concat_3cd5b863.sym
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`concat`'s precondition** at a call site. -/
 theorem catPre {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)

@@ -121,7 +121,7 @@ def raL : Label := "_RNvCseLJZi906U4A_7___rustc12___rust_alloc"
 def hpL : Label := "_RNvMNtCs8qCRhfCNfKk_11aggregation5hintsNtB2_5Hints4push"
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `from_elem`'s Post with every registry entry at a byte of data memory kept but the new block's (`NC35Body.FeLv`,
 proved in the program by `fromElemF128Lv`). -/

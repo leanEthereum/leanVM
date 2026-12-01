@@ -92,9 +92,9 @@ def Post (m m' : MachineData) : Prop :=
     m'.dmem = m.dmem ∧ Saved m m'
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The bound test passed: both operands below `2 ^ 32`. -/
 theorem lt32 {x y : BitVec 64}
     (h : BinOp.apply .shr .W64 (BinOp.apply .or .W64 x y) (BitVec.ofNat 64 32) = BitVec.ofNat 64 0) :
@@ -109,7 +109,7 @@ theorem lt32 {x y : BitVec 64}
   have hy : y.toNat ≤ x.toNat ||| y.toNat := Nat.or_comm _ _ ▸ Nat.left_le_or
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The 32-bit quotient of operands below `2 ^ 32` is the 64-bit one. -/
 theorem div32 {x y : BitVec 64} (hx : x.toNat < 2 ^ 32) (hy : y.toNat < 2 ^ 32) :
     ext .W32 (low .W32 x / low .W32 y) = x / y := by
@@ -118,7 +118,7 @@ theorem div32 {x y : BitVec 64} (hx : x.toNat < 2 ^ 32) (hy : y.toNat < 2 ^ 32) 
   rw [Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy]
   exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by omega))
 
-omit [XHost] in
+omit [XHostV] in
 theorem div64 (x y : BitVec 64) : ext .W64 (low .W64 x / low .W64 y) = x / y := by
   simp only [low_W64, ext_W64]
 

@@ -45,7 +45,7 @@ theorem w12_ok : (keeps w12.S0 [.rbp, .r12, .r13, .r14, .r15] && w12.S0.reg .rbx
     w12.S0.regions == [88]) = true := by
   decide +kernel
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The contract**: placed anywhere, `closure#2` returns `ExecError::new(program, pc, *box)` in `out`, `pc` the low
 half of RDX, the box (RCX) freed. -/

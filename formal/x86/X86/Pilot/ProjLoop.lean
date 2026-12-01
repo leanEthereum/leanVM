@@ -20,7 +20,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The loops' memory**: RSP, the frame, only the rows written since `d0`, its data memory kept. -/
 structure LM (m : MachineData) (c q : BitVec 64) (d0 : DataMem) (d : MachineData) : Prop where

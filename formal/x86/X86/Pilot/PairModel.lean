@@ -82,7 +82,7 @@ def SA (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 48
 def G (m : MachineData) : BitVec 64 := (SA m &&& BitVec.ofNat 64 18446744073709551584) - BitVec.ofNat 64 2304
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `G_SPILL`, `Acc8::reduce`'s table. -/
 def T : BitVec 64 := AccReduce.T

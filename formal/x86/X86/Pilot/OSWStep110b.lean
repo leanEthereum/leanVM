@@ -20,7 +20,7 @@ open X86.Pilot.OSWWalks X86.Pilot.OSWWalksL X86.Code.F.Open_slot_weights_a7fa06b
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **After the product**: walk `v110`. -/
 theorem step110 {k D : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)

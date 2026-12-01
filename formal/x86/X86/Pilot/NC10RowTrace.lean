@@ -29,7 +29,7 @@ theorem ap_num {x y : BitVec 64} {w w' X Y : Nat} (hx : x.toNat = X) (hy : y.toN
   rw [hx, hy]
   exact h
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **At 157**: past the reads of the row's head, `g(pc)` in R10. -/
 structure At157 (k : Nat) (cv : Cv) (m : MachineData) (t j : Nat) (c p : BitVec 64) (i : Nat) (st : MachineState) :

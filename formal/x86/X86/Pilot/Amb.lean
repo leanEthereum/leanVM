@@ -118,7 +118,7 @@ end
 /-! ## The FS base through runs -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`Eventually.bind` with the FS base**: the continuation also gets the start's FS base. -/
 theorem bindFs (hx : ExtFs) {st : MachineState} {R1 R : MachineState → Prop} (h : Eventually stepX R1 st)

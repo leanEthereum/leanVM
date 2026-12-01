@@ -34,7 +34,7 @@ theorem inR_self {p : BitVec 64} {n : Nat} (h : 0 < n) : InRange p n p := by
   exact h
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **An `add_scalar` call** from a call site reached from the cut `st` by a walk writing the return address, `ps`
 in RDI, back with `d2`. -/
@@ -43,19 +43,19 @@ structure AsC (m : MachineData) (st st1 : MachineState) (d2 : MachineData) : Pro
   rdi : reg st1.data .rdi = psP m
   post : AddScalar.Post st1.data d2
 
-omit [XHost] in
+omit [XHostV] in
 /-- `add_scalar`'s writes: its stack window, bytes not data memory at the call, the registry, `ps` from 24 to 256,
 the stream's old block. -/
 def AsX (m : MachineData) (d : DataMem) (d1 : MachineData) (q : BitVec 64) : Prop :=
   CX m 32 0 (stack + 384) d1 q ∨ InRange (psP m + BitVec.ofNat 64 24) 232 q ∨ SBk d (psP m) q
 
-omit [XHost] in
+omit [XHostV] in
 theorem as_v {m : MachineData} {st st1 : MachineState} {d2 : MachineData} (h : AsC m st st1 d2) :
     AddScalar.vOf st1.data = at' (psP m) 232 := by
   unfold AddScalar.vOf AddScalar.selfOf at'
   rw [h.rdi]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A byte of the stream's block was not data memory at the entry or lay in the prover state's old blocks. -/
 theorem sbk_sfr {m : MachineData} {d : DataMem} (hz : SFr m d) {q : BitVec 64} (h : SBk d (psP m) q) :
     m.dmem.get? q = none ∨ PsBlocks m q := by
@@ -152,7 +152,7 @@ theorem as_keep {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machin
     · exact hp hx
     · exact hS hx
 
-omit [XHost] in
+omit [XHostV] in
 /-- The new block's capacity is not zero. -/
 theorem as_cap {m : MachineData} {st st1 : MachineState} {d2 : MachineData} (h : AsC m st st1 d2) :
     capAt d2.dmem (at' (psP m) 232) ≠ 0 ∧

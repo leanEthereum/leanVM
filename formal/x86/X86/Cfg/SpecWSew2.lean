@@ -39,7 +39,7 @@ theorem covF {m : MachineData} (h : Pre m) (a : BitVec 64) (h1 : (F m).toNat + 0
   unfold NoWrap at w0
   exact .inl (inRange_of_nat w0 (by omega) (by omega))
 
-variable [XHost]
+variable [XHostV]
 
 /-- Turn `i`'s slot: in the old buffer or not data memory at the entry (`Room.fresh`). -/
 theorem covS {k : Nat} {m : MachineData} (h : Pre m) {i : Nat} {st : MachineState} (hH : LHead k m i st)
@@ -87,7 +87,7 @@ namespace X86.Pilot.SpecExtendWith2
 open X86.Sym X86.Code.F.Spec_extend_with_e5b0e19e X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem turnW {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {i : Nat} (st : MachineState)
     (hH : LHead k m i st) : Eventually (wstepX Alloc.Reg (Wt m)) (fun st' => Ret m st' ∨ LHead k m (i + 1) st') st := by
@@ -204,7 +204,7 @@ namespace X86.Pilot.SpecExtendWith2
 open X86.Sym X86.Code.F.Spec_extend_with_e5b0e19e X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The contract without growth**: placed anywhere, with room for the `n` elements, `spec_extend_with` appends `n`
 zeros. -/

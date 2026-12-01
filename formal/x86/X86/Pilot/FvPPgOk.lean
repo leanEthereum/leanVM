@@ -19,7 +19,7 @@ open X86.Pilot.DropCoord (capOf ptrOf lenOf szOf bufB)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-- A block of the pending drops is in its drop's footprint, which is safe. -/
 theorem pg_foot {d : MachineData} {oc op hc hp hn sp : BitVec 64} (hown : Own K m d (pgL oc op hc hp hn sp))

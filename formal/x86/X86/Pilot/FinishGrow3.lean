@@ -97,7 +97,7 @@ theorem fits_iff [Labels] {m : MachineData} : okC3.eval (EA m) = true ↔ fits 1
 theorem nsz_eval [Labels] {m : MachineData} : shlS.eval (EA m) = BitVec.ofNat 64 (nsz 16 m) := shl4 _
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The `Ok` leaf of a walk back, to the postcondition. -/
 theorem okLeaf {m d1 : MachineData} {st2 st3 : MachineState} (hpre : Pre 16 m) (hfit : fits 16 8 m)

@@ -16,7 +16,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A giant step's end**: the return, or the head at step `a + 1` with `y` times the giant step. -/
 theorem tailStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {B : BitVec 64} {a : Nat}

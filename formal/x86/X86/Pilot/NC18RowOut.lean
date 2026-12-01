@@ -17,9 +17,9 @@ open X86.Pilot.NC18Out X86.Pilot.NC18After X86.Pilot.NC18Lane X86.Cfg
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem avoidRow (m : MachineData) {rr : Nat} (h : rr ≠ 0) :
     wordsAvoid (ws m) 0 360 [(0, 40, 168), (0, 288, 304), (rr, 0, 128)] = true := by
   simp only [wordsAvoid, ws, List.all_cons, List.all_nil, Bool.and_true, bne_self_eq_false, Bool.false_or,
@@ -103,7 +103,7 @@ theorem sepL {m : MachineData} (hpre : Pre m) {r : Nat} (h1 : loN m ≤ r) (h2 :
     List.Pairwise.nil, and_true]
   exact ⟨⟨p1, p2, p3, apRow hpre h1 h2⟩, ⟨s1, s2, p7⟩, ⟨s3.1, p9⟩, p10, fun _ h => h.elim⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- `ONE`'s words as a walk stores them. -/
 theorem oneE [Labels] (E : Env) {c : Nat} (hc : c < 2) : (oneS c).eval E = LeavesModel.oneW c := by
   rcases (by omega : c = 0 ∨ c = 1) with rfl | rfl <;> rfl

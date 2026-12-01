@@ -201,7 +201,7 @@ def F (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 1944
 def Fr (m : MachineData) : BitVec 64 := F m + BitVec.ofNat 64 40
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: at least 1200 bytes left; the result, the slice record, the input and the stack data memory,
 apart, not wrapping; the stack aligned and DF clear, as at a call. -/
@@ -237,7 +237,7 @@ def Post (m m' : MachineData) : Prop :=
   SameOutside m.dmem m'.dmem (fun p => InRange (outOf m) 1200 p ∨ InRange (slOf m) 16 p ∨ InRange (F m) 1944 p) ∧
   Saved m m'
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr_nat {m : MachineData} (hpre : Pre m) :
     (Fr m).toNat = (rspOf m).toNat - 1904 ∧ (F m).toNat = (rspOf m).toNat - 1944 ∧
     Fr m + BitVec.ofNat 64 1904 = rspOf m := by

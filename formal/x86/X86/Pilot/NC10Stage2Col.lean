@@ -48,7 +48,7 @@ theorem cols_succ {cv : Cv} {m : MachineData} {t j q : Nat} {d : DataMem} (h : C
   · rw [show k = q by omega]
     exact hi i' hi'
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The column rows loop's environment: the frame, `staged`'s word, the column's word. -/
 abbrev E440 (d m : MachineData) (t q j i : Nat) (p : BitVec 64) : Env :=

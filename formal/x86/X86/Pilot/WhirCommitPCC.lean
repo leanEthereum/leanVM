@@ -81,9 +81,9 @@ theorem byte_lm [Labels] (E : Env) (x : BitVec 64) :
   omega
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem fwB (m : MachineData) (d : DataMem) (o : Nat) : fw m d o = word d (B0 m + BitVec.ofNat 64 (o + 16)) := by
   unfold fw; rw [G_off]
 

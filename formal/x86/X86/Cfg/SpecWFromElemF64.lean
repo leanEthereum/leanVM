@@ -80,7 +80,7 @@ theorem raWin {m : MachineData} (h : Pre m) {d : MachineData} (hsp : rspOf d = R
     rwa [hst.atCall hsp] at hq
   exact inR_sub (by omega_only [w0]) (by omega_only [hW, hWR]) (by omega_only [hW, hWR, hs, hE]) hq'
 
-variable [XHost]
+variable [XHostV]
 
 /-- `spec_extend_with` is called with room for the `n` elements. -/
 theorem sewNG {k : Nat} {m : MachineData} {p : BitVec 64} {st : MachineState} (hA : AtS k m p st) :
@@ -130,7 +130,7 @@ open X86.Sym X86.Code.F.From_elem_3d89b9f5 X86.Alloc X86.AllocModel X86.Pilot.Ex
   X86.Pilot.RustAllocKit
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **From `spec_extend_with`'s call**: its contract, then `v` moved to `out` and the return. -/
 theorem fromSW {k : Nat} (hp : Placed code k)
@@ -241,7 +241,7 @@ open X86.Sym X86.Code.F.From_elem_3d89b9f5 X86.Alloc X86.AllocModel X86.Pilot.Ex
 open X86.Pilot.FromElemUsize (zero_test)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **From the join**: the vector built, `spec_extend_with`'s call, the return. -/
 theorem fromJW {k : Nat} (hp : Placed code k)

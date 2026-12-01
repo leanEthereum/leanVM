@@ -27,7 +27,7 @@ theorem concat_two (d : DataMem) (s : BitVec 64) :
   simp [Concat.concat]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`concat` from a call site**, by its contract. -/
 theorem catCall {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K)

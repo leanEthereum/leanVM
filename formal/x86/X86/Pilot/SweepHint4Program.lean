@@ -15,7 +15,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `cpu::execute::Mem::store`, the count kept: its contract at its address in the program. -/
-theorem memStoreX [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem memStoreX [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Store_57b0a0e0.offset) Store.Pre Store.PostX :=
   Store.specX (X86.Code.F.Store_57b0a0e0.placed h)
     (Spec.at_entry (X86.Code.F.At_69501356.placed h) X86.Code.F.At_69501356.entry_at (execAt h hlibc))

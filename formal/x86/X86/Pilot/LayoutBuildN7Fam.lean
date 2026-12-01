@@ -60,7 +60,7 @@ noncomputable def n7F (D : Nat) (V : Vals) (m : MachineData) (T7 : BitVec 64) : 
   post := fun _ s e m1 m1' => (∀ g, s ≤ g → g < e → SlotOk V m T7 m1.dmem m1'.dmem g) ∧
     ∀ g1 g2, s ≤ g1 → g1 < g2 → g2 < e → Apart (sp7 T7 m1'.dmem g1) (8 * oLen) (sp7 T7 m1'.dmem g2) (8 * oLen)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **What `run_blocks`' dispatch entry knows**: RSP the frame's base less 8, the closure at frame 264, `held` tasks,
 `New_call_7`, `At780`'s memory facts. -/

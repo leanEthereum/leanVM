@@ -16,7 +16,7 @@ namespace X86.Pilot
 
 /-- The pool task of `fold_reduce` in `StableProver::combine_rows`: its contract at its address in the program, given
 allocators that succeed. -/
-theorem combineRowsTask [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem combineRowsTask [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.New_call_28e09140.offset) NC15Model.Pre NC15Model.Post :=
   NC15Spec.spec (X86.Code.F.New_call_28e09140.placed h)
     (Spec.at_entry (X86.Code.F.From_elem_454346b3.placed h) X86.Code.F.From_elem_454346b3.entry_at (fromElemZ h hlibc))

@@ -34,7 +34,7 @@ theorem blkSame {d d' : DataMem} {p : BitVec 64} {n : Nat}
     word_congr (d := d) (d' := d') fun j hj => by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hb _ (by omega)]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`HK` through a walk and a call** whose slot lies above the challenges' vectors (or is empty at 32). -/
 theorem hkCall {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)

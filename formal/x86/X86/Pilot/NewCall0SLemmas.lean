@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Pilot.ADCallees X86.Pilot.NewCall0XModel X86.Pilot.NewCall0
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 theorem stL_succ (d : DataMem) (T : BitVec 64) (l : Nat) : stL d T (l + 1) = layS d T l (stL d T l) := by
   simp only [stL, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -34,11 +34,11 @@ theorem hsC_zero (m : MachineData) (i l : Nat) :
     hsC m i l 0 = hsDig m.dmem (sT m i) l (enL m i l) 22 (hsOf m i l) := by
   simp only [hsC, hsCs, List.range_zero, List.foldl_nil]
 
-omit [XHost] in
+omit [XHostV] in
 theorem hsNode_zero (d : DataMem) (T : BitVec 64) (c : Nat) (hs : List Strm) : hsNode d T c 0 hs = hs := by
   simp only [hsNode, List.range_zero, List.foldl_nil]
 
-omit [XHost] in
+omit [XHostV] in
 theorem fcur_zero (d : DataMem) (T : BitVec 64) (c : Nat) : fcur d T c 0 = fleaf d T c := by
   simp only [fcur, List.range_zero, List.foldl_nil]
 

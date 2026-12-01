@@ -20,7 +20,7 @@ open X86.Pilot.SpongeModel (len_pending sample_spec)
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `Sponge::sample` call** from a walk's leaf. -/
 theorem smp_call {k ret : Nat} {env : Env}

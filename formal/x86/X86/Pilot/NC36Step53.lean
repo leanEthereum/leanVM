@@ -23,7 +23,7 @@ theorem lastE_hit' {f : Nat → El} {n : Nat} (hn : 0 < n) (h : f (n - 1) ≠ (0
   | succ k => exact lastE_hit (by simpa using h)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The backward scan's element.** -/
 theorem back53 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} {p : BitVec 64}

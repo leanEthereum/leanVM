@@ -17,7 +17,7 @@ open X86.Pilot.GkrMsgModel (A8 V8 addA add8 mul8 mulU8 message accOff)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-! ## The steps, confined -/
 
@@ -114,7 +114,7 @@ def TaskOkYW (k : Nat) : Prop :=
 end
 
 section
-variable [XHost]
+variable [XHostV]
 
 variable {k : Nat} (hs : StepsW k) {m : MachineData} (hpre : PreX m) (heq : EqPre m)
 include hs hpre heq
@@ -201,7 +201,7 @@ theorem treesW {b task : Nat} : ∀ {t : Nat} {st : MachineState}, At109 k m b t
 end
 
 /-- **One turn of the task loop**, confined, from the steps. -/
-theorem taskOkY_ofW [XHost] {k : Nat} (hs : StepsW k) : TaskOkYW k := fun m hpre heq b task st h =>
+theorem taskOkY_ofW [XHostV] {k : Nat} (hs : StepsW k) : TaskOkYW k := fun m hpre heq b task st h =>
   Eventually.bindW (hs.s58 m hpre b task st h) fun _ h1 => treesW hs hpre heq h1
 
 end

@@ -15,7 +15,7 @@ open X86.Code.F.Keccak256_path_fold_f50d39a1
 @[expose] public section
 
 /-- The return of the function. -/
-def Ret [XHost] [AllocModel] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHostV] [AllocModel] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = X86.retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostV m st.data
 
 /-- **The return leaf's state**: it copies the leaf's block to the output. -/
@@ -29,7 +29,7 @@ theorem cC_heap : cC.heap = [(.var 2, .lit 256)] := rfl
 theorem shapesR : ShapesR wC.S1 := ⟨by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m d : MachineData} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
+variable [XHostV] [AllocModel] {k : Nat} {m d : MachineData} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 /-- **The return**: the output holds the fold, the writes in the stack, the leaf's block and the output. -/
 theorem retPost (hpre : PreV m) (hC : At2H k m 168 [(Wb m, 1288)] cC (InvC m) g st)

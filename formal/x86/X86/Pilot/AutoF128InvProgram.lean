@@ -16,7 +16,7 @@ namespace X86.Pilot
 
 /-- **`<stable_primitives::field::gf2_64x2::F128>::inv`**: `F128Inv.Post` (the inverse in RDX:RAX, only the 184
 bytes below the return address written, the callee-saved registers kept) from `F128Inv.Pre` and `mul`'s table. -/
-theorem f128InvAuto [XHost] (h : Host.prog = X86.Code.prog) :
+theorem f128InvAuto [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Inv_26c87f07.offset) Auto.FInv.Pre F128Inv.Post :=
   Auto.FInv.spec (X86.Code.F.Inv_26c87f07.placed h)
     (Spec.at_entry (X86.Code.F.X86_mul_b93ad682.placed h) X86.Code.F.X86_mul_b93ad682.entry_at

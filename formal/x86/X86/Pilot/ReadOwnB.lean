@@ -101,7 +101,7 @@ structure CA (m : MachineData) (g : Nat → BitVec 64) (d : DataMem) : Prop wher
   cG : Apart (g 18) 21 base size
 
 section
-variable [XHost] {k : Nat}
+variable [XHostV] {k : Nat}
 
 theorem ca_of {m : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtO k (m0' m) 48 (allocO (m0' m) 48 328) cA P g st) : CA m g st.data.dmem := by

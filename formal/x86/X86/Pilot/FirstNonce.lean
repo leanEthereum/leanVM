@@ -195,7 +195,7 @@ theorem fH_ok : (fH.S0.reg .rsp == some (.ptr 0 56) && fH.S0.reg .rbp == some (.
 /-! ## The search -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The template with lane `a` replaced by `v`. -/
 def setLane (T : KeccakState) (a : Nat) (v : UInt64) : KeccakState :=
@@ -318,7 +318,7 @@ abbrev EF (F : BitVec 64) (d : MachineData) (ret : BitVec 64) : Env := Env.ofMac
 theorem wf_EF {F S : BitVec 64} {d : MachineData} (hM : MemF F S d.dmem) (ret : BitVec 64) : (EF F d ret).WF :=
   Env.wf_of ⟨⟨hM.fMap, hM.fNw⟩, trivial⟩ (List.pairwise_singleton _ _)
 
-omit [XHost] in
+omit [XHostV] in
 theorem ofNat_add_ofNat (a b : Nat) : BitVec.ofNat 64 a + BitVec.ofNat 64 b = BitVec.ofNat 64 (a + b) :=
   (BitVec.ofNat_add a b).symm
 
@@ -497,7 +497,7 @@ theorem test_turn {k : Nat} (hp : Placed code k) {m : MachineData} {F : BitVec 6
     · obtain rfl : g = f + i := by omega
       exact hc3
 
-omit [XHost] in
+omit [XHostV] in
 /-- A word of a copy is the source's word. -/
 theorem word_of_copy {d d' : DataMem} {x y : BitVec 64} {n : Nat} (h : bytesOf d' x n = bytesOf d y n)
     (hx : Mapped d' x n) (hy : Mapped d y n) {o : Nat} (ho : o + 8 ≤ n) :

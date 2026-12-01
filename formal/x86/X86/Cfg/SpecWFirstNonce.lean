@@ -22,7 +22,7 @@ open X86.Pilot.KeccakOutputs (add_ofNat ofNat_mul_ofNat permL SA saves)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A test**: state `i` passes, or the next state, or past the four. -/
 theorem test_turnW {k : Nat} (hp : Placed code k) {m : MachineData} {F : BitVec 64} {T : KeccakState} {a : Nat}

@@ -19,7 +19,7 @@ open X86.Pilot.StackOpenDefs (at')
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The stack as numbers.** -/
 theorem geo {K : Nat} {m : MachineData} (hpre : Pre K m) :
@@ -85,7 +85,7 @@ theorem bN {K : Nat} {m : MachineData} (hpre : Pre K m) {o : Nat} (ho : o ≤ 22
   show (B m + BitVec.ofNat 64 o).toNat = _
   rw [toNat_add_ofNat _ _ (by omega), hB]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `B + 224` is the entry's RSP. -/
 theorem b224 (m : MachineData) : at' (B m) 224 = rspOf m := r_add 224 m
 

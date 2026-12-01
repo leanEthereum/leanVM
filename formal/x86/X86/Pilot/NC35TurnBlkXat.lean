@@ -56,7 +56,7 @@ theorem xAt2_congr {d d' : DataMem} {P T : BitVec 64} {len : Nat} (hh : ∀ k, h
     · simp only [hh, ht _ (XmulXAt.ctz_lt h0)]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A row: empty, or `len` elements of `w` bytes at element `a` of the nonempty object `o`. -/
 def Sl (m : MachineData) (o : Ob) (w : Nat) (P : BitVec 64) (len : Nat) : Prop :=

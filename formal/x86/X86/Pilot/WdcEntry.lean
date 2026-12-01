@@ -21,7 +21,7 @@ theorem c_n30 (x : BitVec 64) (h : 16 ≤ x.toNat) : CmpOp.apply .ult .W64 (BinO
     Nat.mod_eq_of_lt (by omega)]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The entry**: `Err(WhirShape)` outside the table's shapes, else the table's read. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :

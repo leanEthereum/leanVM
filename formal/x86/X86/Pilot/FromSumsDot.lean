@@ -19,7 +19,7 @@ open X86.Pilot.EqTableSerial (El eqT TblAt)
 def dotL : Label := X86.Code.F.Field_dot_132b9ce2.sym
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Back from `dot`: the value in RDX:RAX. -/
 structure A25 (k : Nat) (m : MachineData) (q : BitVec 64) (st : MachineState) : Prop where

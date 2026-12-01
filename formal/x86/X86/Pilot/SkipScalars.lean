@@ -109,7 +109,7 @@ theorem r72 (m : MachineData) : R m + BitVec.ofNat 64 72 = rspOf m + 8#64 := by
   exact congrArg _ (by decide)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: `next_scalar`'s at each call: no challenge held, at most four pending; the transcript, the proof
 record, every stream scalar from the offset to the end and the stack data memory, apart, not wrapping; the stack
@@ -225,14 +225,14 @@ theorem g_nat {m : MachineData} (hpre : Pre m) :
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem off_lt {m : MachineData} {t : Nat} (ht : t ≤ lenN m - offN m) : offN m + t < 2 ^ 64 := by
   have h1 := (word m.dmem (selfOf m + BitVec.ofNat 64 336)).isLt
   have h2 := (word m.dmem (prOf m + BitVec.ofNat 64 16)).isLt
   unfold offN lenN at *
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The words outside a call's writes keep their values. -/
 theorem keep {m : MachineData} {d : DataMem} (hf : SameOutside m.dmem d (Fr m)) {a : BitVec 64}
     (ha : ∀ i < 8, ¬Fr m (a + BitVec.ofNat 64 i)) : word d a = word m.dmem a :=

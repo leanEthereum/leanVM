@@ -21,7 +21,7 @@ variable [AllocModel]
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

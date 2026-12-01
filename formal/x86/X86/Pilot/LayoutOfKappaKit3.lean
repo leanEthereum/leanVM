@@ -40,7 +40,7 @@ theorem avoid_of {tbl : List (Nat × BitVec 64)} {lo hi : Nat} (h : ∀ p ∈ tb
   simp only [Bool.or_eq_true, decide_eq_true_eq, bne_iff_ne, ne_eq] at this ⊢
   omega
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A frame word through the walks' environment. -/
 theorem ld0 {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem d.dmem) {vars : Nat → BitVec 64}
@@ -56,20 +56,20 @@ theorem wf0 {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem
   unfold NoWrap at hn'
   env_with [⟨hm, hn⟩] [hn']
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The frame's words: their offsets. -/
 theorem fws_off (m : MachineData) : ∀ p ∈ fws m, 72 ≤ p.1 ∧ p.1 + 8 ≤ 504 ∧ (p.1 + 8 ≤ 144 ∨ 168 ≤ p.1) := by
   intro p hp
   simp only [fws, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map, List.mem_range] at hp
   rcases hp with (rfl | rfl | rfl | rfl) | ⟨t, ht, rfl⟩ <;> simp <;> omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ws_off (m : MachineData) : ∀ p ∈ ws m, 888 ≤ p.1 ∧ p.1 + 8 ≤ 944 := by
   intro p hp
   simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem valW_off (m : MachineData) : ∀ p ∈ valW m, 504 ≤ p.1 ∧ p.1 + 8 ≤ 568 := by
   intro p hp
   simp only [valW, List.mem_map, List.mem_range] at hp

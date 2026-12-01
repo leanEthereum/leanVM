@@ -23,7 +23,7 @@ namespace X86.Pilot
 
 /-- `AdditiveNttF64::transform_block::<[u8; 32]>` (`stable_pcs::ntt`): its contract at its address in the program,
 `transform_in_cache`'s, `commit_words`' closure's, `__rust_alloc`'s and `free`'s discharged, given `layers`'. -/
-theorem transformBlock [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem transformBlock [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hly : Spec (Labels.label TfB.lyL) Lay.Pre TfB.LayPost) :
     Spec (Host.addrOf X86.Code.F.Transform_block_d4d1c2fa.offset) TfB.Pre TfB.Post :=
   TfB.spec (X86.Code.F.Transform_block_d4d1c2fa.placed h)

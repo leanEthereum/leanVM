@@ -15,7 +15,7 @@ open X86.Sym X86.Code.F.New_call_77bcc9ac X86.Pilot.NC35Model X86.Pilot.NC35Step
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

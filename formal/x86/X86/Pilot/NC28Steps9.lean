@@ -21,9 +21,9 @@ theorem addB (a c : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 a) (BitVec.ofN
   exact (BitVec.ofNat_add _ _).symm
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem cntLt {m : MachineData} (t : Nat) : cnt m t < 2 ^ 64 := by
   have h1 : hiC m t ≤ low m := Nat.min_le_right _ _
   have h2 : low m < 2 ^ 64 := (word m.dmem (lowP m)).isLt

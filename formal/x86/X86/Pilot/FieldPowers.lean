@@ -76,7 +76,7 @@ theorem ok16_true [Labels] {env : Env} (h : 16 * (env.regs .rcx).toNat ≤ 92233
   rfl
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 def outOf (m : MachineData) : BitVec 64 := reg m .rdi
 def nOf (m : MachineData) : Nat := (reg m .rcx).toNat
@@ -269,7 +269,7 @@ theorem callStep {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL)
       rw [r_eq] at h
       exact h.widen (by omega) (hpre.stk.wNw.mono (by omega)) (by decide)))
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A slot's value, kept by changes that miss it. -/
 theorem keep128 {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X) {a : BitVec 64}
     (hX : ∀ j < 16, ¬X (a + BitVec.ofNat 64 j)) : word128 d' a = word128 d a := by

@@ -20,7 +20,7 @@ open X86.Pilot.AddScalar (keep_of inRange_le)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A word of `one` through writes below the return address. -/
 theorem one_keep {m : MachineData} (hpre : Pre m) {d : DataMem}
@@ -47,7 +47,7 @@ theorem fr_walk {m : MachineData} (hpre : Pre m) {d d' : DataMem}
   (hf.trans hw).mono fun q h => h.elim id fun h =>
     B_in hpre (o := 0) (n := n) (by omega_only [hn]) (by rw [BitVec.add_zero]; exact h)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The walk's frame over `B`'s first `n` bytes. -/
 theorem walk_fr [Labels] {E : Env} {S : SState} {d : MachineData} (hm : Match E S d) (hwf : E.WF) {b : BitVec 64}
     (hb : E.regions[0]? = some (b, 144)) (hnw : NoWrap b 144) {n : Nat} (hn : n ≤ 144)

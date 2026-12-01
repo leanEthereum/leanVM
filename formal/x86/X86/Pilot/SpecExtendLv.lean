@@ -19,7 +19,7 @@ open X86.Sym X86.Code.F.Spec_extend_0f894c1a X86.Alloc X86.AllocModel X86.Pilot.
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The contract with the registry kept but for allocated buffers**: `spec`, with `PostLv`. -/
 theorem specLv {k : Nat} (hp : Placed code k)

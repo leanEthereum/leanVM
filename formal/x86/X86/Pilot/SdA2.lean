@@ -21,7 +21,7 @@ open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from the second list's digest at directive 39. -/
 structure A39 (k : Nat) (m : MachineData) (st : MachineState) : Prop where

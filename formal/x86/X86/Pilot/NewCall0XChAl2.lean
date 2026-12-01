@@ -15,7 +15,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NewCall0Model X86.Pilot.NewC
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `free(p)` call** as `NewCall0XChAl.fc_call`, the walk also writing a block `(p', n')` fresh since the head. -/
 theorem fc_call2 {k ret : Nat} {env : Env} (hfree : Spec (Labels.label "free") FreePre FreePost)

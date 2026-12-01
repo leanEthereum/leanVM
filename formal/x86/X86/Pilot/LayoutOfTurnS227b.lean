@@ -34,7 +34,7 @@ theorem none_kept {d0 d : DataMem} (hk : Kept d0 d) {a : BitVec 64} (h : d.get? 
     have := hk a (by rw [e]; rfl)
     rw [h] at this; exact absurd this (by decide)
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `__rust_alloc`'s writes miss the frame. -/
 theorem xa_frame {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) {o : Nat} (ho : o + 8 ≤ 944) :

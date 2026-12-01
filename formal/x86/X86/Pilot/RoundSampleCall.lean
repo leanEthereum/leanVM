@@ -19,7 +19,7 @@ open X86.Pilot.AddScalar (keep_of)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A part of the stack window: data memory past `add_round_poly`, not wrapping. -/
 theorem winM {m : MachineData} (hpre : Pre m) {d : DataMem} (hko : KeptOut m.dmem d (InRange (ptrS m) (blkS m)))

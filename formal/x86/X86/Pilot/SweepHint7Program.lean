@@ -23,7 +23,7 @@ open X86.Pilot.ExecScalarsMemSpec
 @[expose] public section
 
 /-- `apply_hint`'s arm 6 (`WitnessStack`): its body at its address in the program. -/
-theorem applyHintWit [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem applyHintWit [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hExecPutWitness : ∀ (_ : Alloc.Libc), Spec (Host.addrOf X86.Code.F.Execute_put_witness_80a08d3f.offset) PWit.Pre PWit.Post) :
     ApplyHint.BodyOk X86.Code.F.Execute_apply_hint_73260f48.offset 6 AHxWit.BP AHxWit.Q :=
   AHxWit.body (X86.Code.F.Execute_apply_hint_73260f48.placed h)

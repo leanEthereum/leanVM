@@ -19,7 +19,7 @@ open X86.Pilot.AddScalar (keep_of)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from `poly_eval`. -/
 structure Pe (m : MachineData) (st : MachineState) : Prop where

@@ -55,7 +55,7 @@ theorem lenWord_keep {m : MachineData} (hpre : Pre m) {j : Nat} (hj : j < nOf m)
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   keep_auto [hf]
 
-variable [XHost]
+variable [XHostV]
 
 /-- The sum loop's environment: the stack, slice reference `j`. -/
 abbrev ES (k : Nat) (m : MachineData) (j : Nat) (d : MachineData) : Env :=

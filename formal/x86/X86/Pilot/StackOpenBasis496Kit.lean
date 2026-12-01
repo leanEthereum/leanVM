@@ -19,9 +19,9 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A frame range from 80 is in the one from 80. -/
 theorem inR80 {m : MachineData} {o n : Nat} (h1 : 80 ≤ o) (h2 : o + n ≤ 5424) {q : BitVec 64}
     (hq : InRange (at' (B m) o) n q) : InRange (at' (B m) 80) 5344 q := by

@@ -69,7 +69,7 @@ def GrowPost (GR : GRep S) (m m' : MachineData) : Prop :=
   GEff GR m.dmem m'.dmem (reg m .rdi) (Win m) (S.grow (GR.dec m.dmem (reg m .rdi)) (reg m .rsi).toNat) ∧ Regs m m'
 
 /-- **`GPow::extend`'s contract**, a hypothesis of the fetch. -/
-def GrowSpec [XHost] (GR : GRep S) : Prop := Spec (Labels.label extL) (GrowPre GR) (GrowPost GR)
+def GrowSpec [XHostV] (GR : GRep S) : Prop := Spec (Labels.label extL) (GrowPre GR) (GrowPost GR)
 
 /-- **`grow_to` below the length is the identity**: the model's `grow` keeps a `GPow` whose powers' length (the word
 at `g + 16`) exceeds the index. -/

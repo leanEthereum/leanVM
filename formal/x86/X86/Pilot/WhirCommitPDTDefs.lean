@@ -84,7 +84,7 @@ def tN (m : MachineData) (p : BitVec 64) : List (Nat × BitVec 64) :=
     (112, BitVec.ofNat 64 (argsOf m).items), (56, p), (104, BitVec.ofNat 64 (argsOf m).cwLen)]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What every cut of `top_layers` keeps**: the frame, `MFix2`, `n_lanes` at `G + 200`, the codeword's block at
 `p`, the constants. -/

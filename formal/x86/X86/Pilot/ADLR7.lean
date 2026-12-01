@@ -21,7 +21,7 @@ open X86.Pilot.ADWalks X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- `RdL` through a walk that writes no memory. -/
 theorem RdL.keep (hpre : Pre K Kc m) {n j : Nat} {st : MachineState} (h : RdL K m n j st) {d' : MachineData}
@@ -44,7 +44,7 @@ variable (k K Kc D : Nat)
 /-- **The rows** (333 after the tenth round, to 472 or 514): the per-slot check, the rows' vector (`from_elem`), the
 low challenges' `eq` table (`eq_table_serial`, `from_iter`, `free`), the dot products (`__rust_alloc`, `dispatch`), the
 copy into the rows, `free`, the weights' vector (`from_elem`). -/
-def RowsOk [XHost] [AllocModel] : Prop := Placed code k → Calls Kc D → ∀ m, Pre K Kc m → ∀ n st,
+def RowsOk [XHostV] [AllocModel] : Prop := Placed code k → Calls Kc D → ∀ m, Pre K Kc m → ∀ n st,
   A333 k K m n 9 st → Eventually stepX (fun st' => C5 k K m n 0 st' ∨ (nc m = 0 ∧ C6 k K m n 0 st')) st
 
 variable {k K Kc D}

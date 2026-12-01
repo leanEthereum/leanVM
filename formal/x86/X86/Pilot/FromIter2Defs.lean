@@ -131,7 +131,7 @@ theorem shr6 (x : BitVec 64) : BinOp.apply .shr .W64 x (BitVec.ofNat 64 6) = Bit
   have := x.isLt
   omega
 
-variable [XHost]
+variable [XHostV]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data

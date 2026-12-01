@@ -27,9 +27,9 @@ def byteS : SBool := .not (.cmp .eq .W8 (.load 0 72 1) (.lit 0))
 def ge2S : SBool := .not (.cmp .ult .W64 c2S (.lit 268435456))
 def zeroS : SBool := .cmp .eq .W64 (.bin .or .W64 (.load 0 88 8) (.load 0 80 8)) (.lit 0)
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem invWin_nat {r x s : Nat} (g : s + 4088 ≤ r) (h : r - 392 ≤ x ∧ x < r - 392 + 184) :
     r - (s + 4088) ≤ x ∧ x < r - (s + 4088) + (s + 4096) := by
   have e : r - (s + 4088) + (s + 4096) = r + 8 := by

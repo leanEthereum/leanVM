@@ -19,7 +19,7 @@ open X86.Sym X86.Code.F.Leaf_coord_at_a248cf66 X86.Pilot.CoordModel X86.Pilot.Xm
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 theorem ret_of {m : MachineData} {v : BitVec 64} (hv : val m = v) {st : MachineState} (h : RetV m v st) : Ret m st :=
   Ret.of (hv ▸ h)

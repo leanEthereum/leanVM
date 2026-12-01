@@ -53,7 +53,7 @@ theorem pairV_congr {d d' : DataMem} {s lo hi : BitVec 64} (hs : word d' s = wor
     xs_congr fun e he => xs_congr fun t ht => key 1 e he t ht]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A byte of a read-only object (`RO`) is neither in the result nor on the stack. -/
 theorem notXo {m : MachineData} (hpre : Pre m) {P : BitVec 64} {n : Nat} (hnw : NoWrap P n)

@@ -52,7 +52,7 @@ theorem g_xt {m : MachineData} (hpre : Pre m) {t : Nat} {p : BitVec 64} (h : InR
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

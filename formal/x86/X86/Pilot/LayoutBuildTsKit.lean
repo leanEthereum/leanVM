@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllo
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The order bytes and the table's byte at 120, in `d`. -/
 def OrdAt (t : Nat) (d : DataMem) (F0 : BitVec 64) : Prop :=
@@ -31,7 +31,7 @@ theorem TS.ordAt {D : Nat} {V : Vals} {m : MachineData} {B : Bufs} {t : Nat} {Pd
     {xs : List (BitVec 64 × Nat)} {L : List (Nat × BitVec 64)} {done : Nat → Prop} {d : MachineData}
     (hT : TS D V m B t Pd pcap xs L done d) : OrdAt t d.dmem (F m) := ⟨hT.order, hT.tb⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The order's and the table's bytes through a step keeping the frame's bytes there. -/
 theorem OrdAt.keep {t : Nat} {d d' : DataMem} {F0 : BitVec 64} (ho : OrdAt t d F0)
     (hk : ∀ o, (o = 120 ∨ (132 ≤ o ∧ o < 136) ∨ (152 ≤ o ∧ o < 158)) →
@@ -39,7 +39,7 @@ theorem OrdAt.keep {t : Nat} {d d' : DataMem} {F0 : BitVec 64} (ho : OrdAt t d F
   ⟨⟨fun i hi => (hk _ (by omega)).trans (ho.1.1 i hi), fun i hi => (hk _ (by omega)).trans (ho.1.2 i hi)⟩,
     (hk _ (.inl rfl)).trans ho.2⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- `Body`'s and the padding row's buffers, and the turn's, as one `Disj` split. -/
 theorem ts_split (B : Bufs) (m : MachineData) (Pd : BitVec 64) (pcap : Nat) (xs : List (BitVec 64 × Nat)) :
     B.list m ++ (Pd, 8 * pcap) :: xs = (B.list m ++ [(Pd, 8 * pcap)]) ++ xs := by simp
@@ -144,7 +144,7 @@ theorem TS.add {D : Nat} {V : Vals} {m : MachineData} {B : Bufs} {t : Nat} {Pd :
       subst hb
       exact hA a ha h1 h2⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The turn's frame offsets. -/
 theorem fwsLT_off {m : MachineData} {B : Bufs} {t : Nat} {Pd : BitVec 64} {pcap : Nat} :
     ∀ p ∈ fws m B ++ LT m t Pd pcap, 16 ≤ p.1 ∧ p.1 ≤ 744 := by

@@ -24,7 +24,7 @@ variable [AllocModel]
 /-- `Post`, and every registry entry as at the entry when the entry has `RegInv`. -/
 def PostRg (m m' : MachineData) : Prop := Post m m' ∧ (RegInv m.dmem → ∀ q, live m'.dmem q = live m.dmem q)
 
-variable [XHost]
+variable [XHostV]
 
 def RetRg (m : MachineData) (st : MachineState) : Prop :=
   Ret m st ∧ (RegInv m.dmem → ∀ q, live st.data.dmem q = live m.dmem q)
@@ -199,7 +199,7 @@ variable [AllocModel]
 /-- `Post`, and every registry entry as at the entry when the entry has `RegInv`. -/
 def PostRg (m m' : MachineData) : Prop := Post m m' ∧ (RegInv m.dmem → ∀ q, live m'.dmem q = live m.dmem q)
 
-variable [XHost]
+variable [XHostV]
 
 /-- `leaf` with `PostRg`. -/
 theorem leafRg {m d : MachineData} (hfc : Spec (Labels.label hashL) LeafHash.Pre LeafHash.PostRg) (hpre : Pre m)

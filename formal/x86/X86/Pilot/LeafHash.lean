@@ -18,7 +18,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Hash_d0f4fd82
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The copy loop**: from row `i`, every row copied and `hash_many` back. -/
 theorem loop {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)

@@ -21,7 +21,7 @@ open X86.Pilot.StackOpenDefs (at')
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- A part of the stack, mapped at a cut. -/
 theorem stk_map (hpre : Pre K Kc D m) {d : DataMem} (hko : KeptOut m.dmem d (PsBlocks m)) {b : BitVec 64} {n : Nat}
@@ -45,7 +45,7 @@ theorem ro_stk (hpre : Pre K Kc D m) {r : BitVec 64 × Nat} (hr : r ∈ roL m) (
   simp only [Stack] at hA
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem invE_pair (a b : BitVec 64) :
     invE (pair a b) = pair (F128Inv.invF128 b a).2 (F128Inv.invF128 b a).1 := by
   simp only [invE, FieldPowers.lo, FieldPowers.hi, BitVec.extractLsb'_append64_lo, BitVec.extractLsb'_append64_hi]

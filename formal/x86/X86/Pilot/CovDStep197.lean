@@ -31,7 +31,7 @@ def σ197e : List (Nat × Sym) := [(55, ordAt (.bin .add .W64 (.var 54) (.lit 1)
 theorem firsts_eq (m0 : MachineData) : firsts m0 = CovModel.dedup (eqK m0) (sorted m0) := rfl
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-- The facts of phase one's comparison. -/
@@ -40,7 +40,7 @@ structure F197 (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Pr
   p1 : Ph1 m0 g d
   t : (g 59).toNat < 64
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem one_add (x : BitVec 64) (h : x.toNat + 1 < 2 ^ 64) : (BinOp.apply .add .W64 x (BitVec.ofNat 64 1)).toNat =
     x.toNat + 1 := by
   rw [add_toNat (by rw [lit_toNat (by decide)]; omega), lit_toNat (by decide)]

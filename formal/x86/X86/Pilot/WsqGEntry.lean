@@ -15,7 +15,7 @@ open X86.Pilot.WsqWalks X86.Pilot.WsqModel X86.Pilot.WsqEntry
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The entry**: the error return (`block_length` not a power of two), or directive 19 past `divb`. -/
 theorem entryG {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :

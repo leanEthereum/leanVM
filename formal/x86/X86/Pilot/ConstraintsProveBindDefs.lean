@@ -67,9 +67,9 @@ def wsB (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS) (r : V) : List (Na
     eW 96 128 (nextOf m j s r).claim ++ eW 40 32 (nextOf m j s r).u
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- `InRounds` with other rows where only tables without a state differ. -/
 theorem inRounds_rows {K : Nat} {m : MachineData} {tp : BitVec 64} {d : DataMem} {ts : List Tab}
     {kj rows rows' : Nat → Nat} {eqr chi : List V} (h : InRounds K m tp d ts kj rows eqr chi)

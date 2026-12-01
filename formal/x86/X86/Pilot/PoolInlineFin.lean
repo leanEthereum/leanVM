@@ -25,11 +25,11 @@ theorem clr_at (d : DataMem) (a : BitVec 64) : (clr d a).get? a = some 0 := by
   rw [clr, get?_store1, ite_eq_left_iff.mpr fun h => absurd rfl h]
   rfl
 
-variable [XHost]
+variable [XHostV]
 
 /-- **From directive 197 to the return**: the callee-saved registers and DF restored, `IN_TASK` cleared and nothing
 else written. -/
-theorem fin {k : Nat} (hp : Placed code k) (hx : ExtFs) {m : MachineData} (hg : Geo m)
+theorem fin [TrapHost] {k : Nat} (hp : Placed code k) (hx : ExtFs) {m : MachineData} (hg : Geo m)
     (hinB : ¬ InRange (B m) 152 (inTaskAddr m)) (hin : (m.dmem.get? (inTaskAddr m)).isSome) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 197)) (hrsp : rspOf st.data = B m + BitVec.ofNat 64 8)
     (hcf : CallFrame m (B m) (ws m) st.data) (hfs : st.data.regs.fsBase = m.regs.fsBase) :

@@ -90,7 +90,7 @@ open X86.Sym X86.Code.F.End_run_6e55a72e
 open X86.Pilot.MulUnreduced (kar)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A run's head**: its tag tested; a fold-less run done and the next head or the exit, or the first turn. -/
 theorem oturnW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {r : Nat} (st : MachineState)

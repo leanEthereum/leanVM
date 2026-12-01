@@ -11,14 +11,15 @@ pairs each label of `G` with `F`'s at the same place (`scripts/families.py --pai
 two pairs, `G.map (Directive.relabel (swaps ps).f) = F` is one `decide +kernel`, with no walk re-run:
 
 ```
-theorem g [XHost] (h : Host.prog = X86.Code.prog) : Spec (Host.addrOf G.offset) Pre Post :=
-  Spec.of_relabel π (F.spec (Placed.relabel π (G.placed h) (by decide +kernel)) ...)
+theorem g [XHostV] (h : Host.prog = X86.Code.prog) : Spec (Host.addrOf G.offset) Pre Post :=
+  Spec.of_relabel π (letI := XHostV.relabel π (by decide +kernel)
+    F.spec (Placed.relabel π (G.placed h) (by decide +kernel)) ...)
 ```
 
-with `π := LabelPerm.swaps [...]`, each callee `C` placed by `Placed.relabel π (C.placed h) (by decide +kernel)`
-(`C` itself when `π` fixes its labels, `C`'s copy otherwise), a callee's contract at a label by `Spec.to_label`, at an
-address by `Spec.to_relabel`. A contract that is not a `Spec` (an `Eventually` over `stepX`) transfers by
-`eventually_relabel_iff`.
+with `π := LabelPerm.swaps [...]` (keeping `dispatch`'s label `exemptL`, for the view host), each callee `C` placed
+by `Placed.relabel π (C.placed h) (by decide +kernel)` (`C` itself when `π` fixes its labels, `C`'s copy otherwise), a
+callee's contract at a label by `Spec.to_label`, at an address by `Spec.to_relabel`. A contract that is not a `Spec`
+(an `Eventually` over `stepX`) transfers by `eventually_relabel_iff`.
 -/
 
 @[expose] public section
@@ -60,17 +61,17 @@ def LabelPerm.swaps (ps : List (Label × Label)) : LabelPerm :=
   ⟨swapsF ps, swapsG ps, swapsG_swapsF ps, swapsF_swapsG ps⟩
 
 section
-variable [XHost] (π : LabelPerm)
+variable [XHost0] (π : LabelPerm)
 
 /-- A contract at a label `π` fixes holds there in the renamed host. -/
 theorem Spec.to_label {l : Label} (hl : π.g l = l) {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} (h : Spec (Labels.label l) P Q) :
-    letI := XHost.relabel π; Spec (Labels.label l) P Q :=
+    letI := XHost0.relabel π; Spec (Labels.label l) P Q :=
   Spec.to_relabel_label π (by rw [hl]; exact h)
 
 /-- The renamed host's runs are the host's. -/
 theorem eventually_relabel_iff {post : MachineState → Prop} {s : MachineState} :
-    (letI := XHost.relabel π; Eventually stepX post s) ↔ Eventually stepX post s := by
+    (letI := XHost0.relabel π; Eventually stepX post s) ↔ Eventually stepX post s := by
   rw [stepX_relabel]
 
 end

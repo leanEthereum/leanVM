@@ -54,7 +54,7 @@ def cellA (m : MachineData) (i c : Nat) : Nat := ((fpOf m i).toNat + kcOff c + (
 def pageA (m : MachineData) (p : Nat) : BitVec 64 := mPtr m + BitVec.ofNat 64 (24 * p)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The unwritten cell. -/
 def zAddr : BitVec 64 := (Labels.label zL).toBitVec
@@ -192,7 +192,7 @@ structure OHead (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop
   df : st.data.df = m.df
   fix : Fix m i st.data.dmem
 
-omit [XHost] in
+omit [XHostV] in
 theorem g_add (m : MachineData) : G m + BitVec.ofNat 64 584 = rspOf m := BitVec.sub_add_cancel _ _
 
 theorem g_nat {m : MachineData} (hpre : Pre m) : (G m).toNat + 584 = (rspOf m).toNat := by
@@ -216,7 +216,7 @@ theorem ret_at {d : MachineData} {R : List (BitVec 64 × Nat)} {S : SState} {st 
     refine (eval_ptr (env := Env.ofMachine d R (fun _ => 0) 0) (sz := 592) hr 592).trans ?_
     rw [← g_add m, BitVec.add_assoc, ← BitVec.ofNat_add]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The bytes of a word whose value is known (`DaDigestModel.byte_of_word`). -/
 theorem byte_of_word {d : DataMem} {a v : BitVec 64} (hm : Mapped d a 8) (h : word d a = v) {i : Nat} (hi : i < 8) :
     (d.get? (a + BitVec.ofNat 64 i)).getD 0 = UInt8.ofNat (v.toNat / 256 ^ i) := by
@@ -237,7 +237,7 @@ theorem byte_of_word {d : DataMem} {a v : BitVec 64} (hm : Mapped d a 8) (h : wo
   rcases (show i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 by omega) with
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [Nat.pow_zero, Nat.pow_succ, Nat.one_mul] <;> omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- Two mapped narrow loads with the same bytes. -/
 theorem wordN_of_bytes {d d' : DataMem} {a a' : BitVec 64} {n : Nat} (hm : Mapped d a n) (hm' : Mapped d' a' n)
     (h : ∀ j < n, (d'.get? (a' + BitVec.ofNat 64 j)).getD 0 = (d.get? (a + BitVec.ofNat 64 j)).getD 0) :
@@ -369,7 +369,7 @@ theorem ihead_of {k : Nat} {m : MachineData} {i c : Nat} {st : MachineState} (hH
   · show Fix m i d.dmem
     rw [hd]; exact hH.fix
 
-omit [XHost] in
+omit [XHostV] in
 /-- The binary's 32-bit cell address. -/
 theorem r8_val {m : MachineData} {i c : Nat} {x y : BitVec 64} (hx : x = opW m i (kcIdx c)) (hy : y = fpOf m i) :
     BinOp.apply .add .W32 x (BinOp.apply .add .W32 y (BitVec.ofNat 64 (kcOff c))) = BitVec.ofNat 64 (cellA m i c) := by
@@ -379,7 +379,7 @@ theorem r8_val {m : MachineData} {i c : Nat} {x y : BitVec 64} (hx : x = opW m i
   simp only [low, ext, BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_ofNat, Width.bits, cellA]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem shr_val (a : Nat) (ha : a < 2 ^ 32) :
     BinOp.apply .shr .W32 (BitVec.ofNat 64 a) (BitVec.ofNat 64 16) = BitVec.ofNat 64 (a / 2 ^ 16) := by
   simp only [BinOp.apply, show shiftCount .W32 (BitVec.ofNat 64 16) = 16 from rfl]
@@ -390,15 +390,15 @@ theorem shr_val (a : Nat) (ha : a < 2 ^ 32) :
   simp only [Width.bits, BitVec.toNat_ofNat]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem kcIdx_le (c : Nat) : kcIdx c ≤ 6 := by
   unfold kcIdx
   by_cases h1 : c < 4 <;> by_cases h2 : c < 8 <;> by_cases h3 : c = 8 <;> simp [h1, h2, h3] <;> omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem cellA_lt (m : MachineData) (i c : Nat) : cellA m i c < 2 ^ 32 := Nat.mod_lt _ (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The binary's offset of cell `w` in its page, `(w + 2w) << 3` at 32 bits. -/
 theorem shl3 (x : BitVec 64) (hx : x.toNat < 65536) :
     (BinOp.apply .shl .W32 (BinOp.apply .add .W64 x (BinOp.apply .mul .W64 x (BitVec.ofNat 64 2)))
@@ -461,7 +461,7 @@ structure TR (m : MachineData) (i : Nat) (d : MachineData) : Prop where
   r15 : d.regs.get64 .r15 = BitVec.ofNat 64 (i + 1)
   df : d.df = m.df
 
-omit [XHost] in
+omit [XHostV] in
 /-- The callee-saved registers carry the tail's facts through a call. -/
 theorem TR.saved {m : MachineData} {i : Nat} {d d' : MachineData} (h : TR m i d) (hs : Saved d d') : TR m i d' :=
   ⟨h.ge, h.lt, (hs.1 .r12 rfl).trans h.r12, (hs.1 .r13 rfl).trans h.r13, (hs.1 .rbx rfl).trans h.rbx,
@@ -484,7 +484,7 @@ theorem al40 {m : MachineData} (hpre : Pre m) : (G m + BitVec.ofNat 64 40).toNat
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem toNat_G_add {m : MachineData} (k0 : (G m).toNat + 592 ≤ 2 ^ 64) {a : Nat} (ha : a < 592) :
     (G m + BitVec.ofNat 64 a).toNat = (G m).toNat + a := toNat_add_ofNat _ _ (by omega)
 
@@ -545,11 +545,11 @@ theorem m1Step (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {k : 
     · exact free_hi hpre (by decide) (by decide) h
     · exact free_lo hpre (by decide) h
 
-omit [XHost] in
+omit [XHostV] in
 theorem lsrc_ok : ([false, true].all fun b => (List.range 25).all fun l =>
     (LanesOfCells.laneSrc b l).all (fun o => o % 8 == 0 && decide (o + 8 ≤ 208))) = true := by decide +kernel
 
-omit [XHost] in
+omit [XHostV] in
 theorem lsrc {b : Bool} {l o : Nat} (hl : l < 25) (h : LanesOfCells.laneSrc b l = some o) : o % 8 = 0 ∧ o + 8 ≤ 208 := by
   have k := lsrc_ok
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, List.all_eq_true, List.mem_range] at k
@@ -573,7 +573,7 @@ structure AfterM2 (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Pr
   tr : TR m i st.data
   fix : Fix m (i + 1) st.data.dmem
 
-omit [XHost] in
+omit [XHostV] in
 theorem slot_eq {m : MachineData} {i : Nat} (h : sOf m ≤ i) :
     outR m + BitVec.ofNat 64 (200 * (i - sOf m)) = outOf m + BitVec.ofNat 64 (200 * i) := by
   unfold outR

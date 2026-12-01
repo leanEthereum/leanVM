@@ -19,7 +19,7 @@ namespace X86.Pilot
 
 /-- `execute_scalars::{closure#2}` (`|f| fail(0, *f)`): its contract at its address in the program, libc's allocator
 succeeding. -/
-theorem execClosure2 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem execClosure2 [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Execute_scalars_closure_2_c02a85e7.offset) (fun m => ExecClosure.Pre 0 (reg m .rdx) m)
       (fun m m' => ExecClosure.Post 0 (reg m .rdx) m m') :=
   ExecClosure2.spec (X86.Code.F.Execute_scalars_closure_2_c02a85e7.placed h)
@@ -27,7 +27,7 @@ theorem execClosure2 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc
 
 /-- `execute_scalars::{closure#5}` (`|fault| fail(pc, *fault)`): its contract at its address in the program, libc's
 allocator succeeding. -/
-theorem execClosure5 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem execClosure5 [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Execute_scalars_closure_5_24b15ee8.offset)
       (fun m => ExecClosure.Pre (reg m .rdx) (reg m .rcx) m)
       (fun m m' => ExecClosure.Post (reg m .rdx) (reg m .rcx) m m') :=

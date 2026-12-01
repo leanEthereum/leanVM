@@ -43,7 +43,7 @@ def Nag (m : MachineData) (d : DataMem) (d' : MachineData) (x : BitVec 64) : Pro
     SameOutside d d'.dmem (fun q => InRange (reg d' .rax) 56 q ∨ InRange base size q ∨
       InRange (W 224 m) (stack + 224) q) ∧ Saved m d'
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The `Fault::NotAGPower` tails**: from 660 or 665, RSP 8 into the frame with the caller's words, the machine
 returns with the box (`Nag`) against `d0`, value R15. -/

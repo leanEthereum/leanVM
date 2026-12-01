@@ -28,7 +28,7 @@ theorem byte_tz (x : BitVec 64) : byteOf (UnOp.apply .trunc .W8 (UnOp.apply (.ze
   simp only [UInt8.toNat_ofNat', UnOp.apply, ext, low, BitVec.toNat_setWidth, Width.bits]
   omega
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-! ## Places -/
 
@@ -108,7 +108,7 @@ theorem notXT {m : MachineData} (hpre : Pre m) {a : BitVec 64} {n : Nat} (hm : M
     rw [h] at this
     exact absurd this (by decide)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem inFrame_of {ws : List (Nat × BitVec 64)} (h : (ws.map Prod.fst).all (· + 8 ≤ 41720) = true) : InFrame ws :=
   fun _ hp => of_decide_eq_true (List.all_eq_true.mp h _ (List.mem_map_of_mem hp))
 

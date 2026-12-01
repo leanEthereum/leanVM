@@ -38,7 +38,7 @@ def dstOf (m : MachineData) (p : BitVec 64) (i : Nat) : BitVec 64 :=
   p + BitVec.ofNat 64 (imOf m.dmem (sfOf m) - rbOf m.dmem (sfOf m) + imOf m.dmem (sfOf m) * i)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A turn**: row `i` copied; the next head, or `hash_many` after the last row. -/
 theorem turn {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)

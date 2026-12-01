@@ -15,7 +15,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllo
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem runsTurn {k : Nat} (hp : Placed code k) (hgp : Spec (Labels.label gpL) GPow.Pre GPow.Post) {m : MachineData}
     (h : Pre m) {ob rb : BitVec 64} {i : Nat} {st : MachineState} (hA : At146 k m ob rb i st) :

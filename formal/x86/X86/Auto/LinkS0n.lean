@@ -28,7 +28,7 @@ theorem mE_ned (m : MachineData) (t : Nat) : (mE m t).ned = (mC m t).ned + 1 := 
   unfold mE lkE
   split <;> rfl
 
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 attribute [local irreducible] mOf
 

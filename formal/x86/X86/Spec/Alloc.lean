@@ -6,7 +6,7 @@ public import X86.Spec.Frame
 # The allocator's contracts
 
 `malloc`, `calloc`, `posix_memalign`, `realloc` and `free` are libc's, outside the binary: traps in the program, where
-the machine takes one step of their contracts (`XHost.ext`, `stepX`). `Libc` says the host's external functions are
+the machine takes one step of their contracts (`XHost0.ext`, `stepX`). `Libc` says the host's external functions are
 these contracts: an allocation returns only on success (`Success`, `PmSuccess`), or aborts the run, an allocation
 request failed (the binary's immediate-abort handling ends the process, `Contract.aborts`). From it,
 `Libc.mallocOk : Spec (Labels.label "malloc") MallocPre (Success MallocPost)`, its weakening `Libc.malloc` to
@@ -189,7 +189,7 @@ def Success (Q : MachineData → MachineData → Prop) (m m' : MachineData) : Pr
 /-- `posix_memalign`'s success: its postcondition with EAX zero. -/
 def PmSuccess (m m' : MachineData) : Prop := PosixMemalignPost m m' ∧ (reg m' .rax).toNat % 2 ^ 32 = 0
 
-variable [XHost]
+variable [XHost0]
 
 /-- A libc call's postcondition `Q` with the caller's `%fs` base kept: no libc function the program calls moves the
 thread's thread-local storage. -/
@@ -201,13 +201,13 @@ only on success and may abort the run (an allocation request failed); `free` ret
 precondition (`freeOk`: the registry can drop a live block). Each keeps the caller's `%fs` base (`FsKept`), as does
 every external function of the host (`fsKept`). -/
 structure Libc : Prop where
-  mallocC : XHost.ext (Labels.label "malloc") = some ⟨MallocPre, FsKept (Success MallocPost), true⟩
-  callocC : XHost.ext (Labels.label "calloc") = some ⟨CallocPre, FsKept (Success CallocPost), true⟩
-  posixMemalignC : XHost.ext (Labels.label "posix_memalign") = some ⟨PosixMemalignPre, FsKept PmSuccess, true⟩
-  reallocC : XHost.ext (Labels.label "realloc") = some ⟨ReallocPre, FsKept (Success ReallocPost), true⟩
-  freeC : XHost.ext (Labels.label "free") = some ⟨FreePre, FsKept FreePost, false⟩
+  mallocC : XHost0.ext (Labels.label "malloc") = some ⟨MallocPre, FsKept (Success MallocPost), true⟩
+  callocC : XHost0.ext (Labels.label "calloc") = some ⟨CallocPre, FsKept (Success CallocPost), true⟩
+  posixMemalignC : XHost0.ext (Labels.label "posix_memalign") = some ⟨PosixMemalignPre, FsKept PmSuccess, true⟩
+  reallocC : XHost0.ext (Labels.label "realloc") = some ⟨ReallocPre, FsKept (Success ReallocPost), true⟩
+  freeC : XHost0.ext (Labels.label "free") = some ⟨FreePre, FsKept FreePost, false⟩
   freeOk : ∀ m, FreePre m → ∃ d, FsKept FreePost m d ∧ rspOf d = rspOf m + 8#64
-  fsKept : ∀ a c, XHost.ext a = some c → ∀ m m', c.post m m' → m'.regs.fsBase = m.regs.fsBase
+  fsKept : ∀ a c, XHost0.ext a = some c → ∀ m m', c.post m m' → m'.regs.fsBase = m.regs.fsBase
 
 theorem Libc.mallocOk (h : Libc) : Spec (Labels.label "malloc") MallocPre (Success MallocPost) :=
   Spec.of_ext h.mallocC nofun fun _ _ _ hq => hq.1

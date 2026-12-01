@@ -52,7 +52,7 @@ theorem sep_apart {a b : BitVec 64} {n m : Nat} (h : SepH a n b m) (hn : 0 < n) 
   omega
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
 
 omit [AllocModel] in

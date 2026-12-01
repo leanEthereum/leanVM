@@ -20,7 +20,7 @@ open X86 X86.Sym X86.Pilot.DispatchKit X86.EndMT
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`dispatch` on the disciplined SC machine from `DispatchKit.Pre`**. -/
 theorem concDispatchD_of_pre {P : X86.Conc.PoolModel} {O : X86.Conc.Oracle} {D D' : Nat} {F : Family}

@@ -24,7 +24,7 @@ theorem slotV_empty (P : PV) {m : MachineData} {b : Nat} (h : lo m (b + 1) = lo 
 theorem accV_zero (P : PV) (m : MachineData) (b : Nat) (j : Nat) : accV P m b 0 j = 0 := rfl
 
 section
-variable [XHost] {P : PV}
+variable [XHostV] {P : PV}
 
 /-- **Back from `block`**: the slot store of an empty block, or the head of the block's first pair. -/
 theorem afterBlock {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre P m) {b : Nat} (st : MachineState)

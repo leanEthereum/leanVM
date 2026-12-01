@@ -25,7 +25,7 @@ def vtL : Label := ".Lanon.d068c4549d76"
 def xbWE : List Nat := tq0W ++ [304, 208, 40, 96, 56]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `done`'s vtable at the entry. -/
 structure Vt (SX : Nat) (m : MachineData) : Prop where

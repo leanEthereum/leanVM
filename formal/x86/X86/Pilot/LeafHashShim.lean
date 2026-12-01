@@ -39,7 +39,7 @@ theorem wC_ok : (keepsAll wC.S0 && wC.S0.reg .rdi == some (.load 0 0 8) && wC.S0
   decide +kernel
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The closure's precondition: its word data memory, not wrapping; `hash`'s precondition with `self` that word. -/
 def Pre (m : MachineData) : Prop :=

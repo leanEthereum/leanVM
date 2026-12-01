@@ -17,7 +17,7 @@ open X86.Sym X86.Cfg X86.Code.F.New_call_28e09140 X86.Pilot.NC15Walks X86.Pilot.
 open X86.Pilot.NC15Steps2 X86.Alloc X86.AllocModel
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The prologue**: the pushes, the closure's words; the first block's head, or the return of an empty range. -/
 theorem entryW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
@@ -116,7 +116,7 @@ open X86.Sym X86.Cfg X86.Code.F.New_call_28e09140 X86.Pilot.NC15Walks X86.Pilot.
 open X86.Pilot.NC15Steps2 X86.Pilot.NC15Steps3 X86.Alloc X86.AllocModel X86.Pilot.RustAllocKit
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A block's head**: `from_elem(width)`, the vector at 88 a fresh block of zeroed slots. -/
 theorem hstepW {k : Nat} (hp : Placed code k) (hfe : SpecWX Alloc.Reg (Labels.label feL) FromElemZ.Pre FromElemZ.Wt
@@ -287,7 +287,7 @@ open X86.Sym X86.Cfg X86.Code.F.New_call_28e09140 X86.Pilot.NC15Walks X86.Pilot.
 open X86.Pilot.NC15Steps2 X86.Pilot.NC15Steps3 X86.Pilot.NC15Steps4 X86.Alloc X86.AllocModel
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `from_elem`**: `block(b, n, blocks)`. -/
 theorem astepW {k : Nat} (hp : Placed code k) (hbl : SpecWX Alloc.Reg (Labels.label blockL) Block.Pre Block.Wt
@@ -377,7 +377,7 @@ open X86.Sym X86.Cfg X86.Code.F.New_call_28e09140 X86.Pilot.NC15Walks X86.Pilot.
 open X86.Pilot.NC15Steps2 X86.Pilot.NC15Steps3 X86.Pilot.NC15Steps5 X86.Alloc X86.AllocModel
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `block`**: the first row's head, or the store of an empty block. -/
 theorem bstepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b : Nat} {p : BitVec 64}

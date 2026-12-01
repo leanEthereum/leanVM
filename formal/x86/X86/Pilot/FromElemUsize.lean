@@ -85,7 +85,7 @@ theorem Pre.geo {m : MachineData} (hpre : Pre m) :
   unfold Apart at oW
   exact ⟨hRm, hRn, hRG, by unfold Apart; omega⟩
 
-variable [XHost]
+variable [XHostV]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data

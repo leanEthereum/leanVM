@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.Statement_claim_lists_04e726e0 X86.Alloc X86.AllocModel 
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from the second `__rust_alloc`** (directive 86), the block at `p2`. -/
 structure AtC (k : Nat) (m : MachineData) (p1 p2 : BitVec 64) (st : MachineState) : Prop where
@@ -117,7 +117,7 @@ theorem fromAtC {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
       · exact hq
       · exact yW _ _ _ (hY _ hq)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The second call's frame misses a byte of a range mapped at the call and apart from the stack and registry. -/
 theorem miss2 {m : MachineData} (hpre : Pre m) {d d' : DataMem} {p a q : BitVec 64} {n k : Nat}
     (hF : Fresh d d' p n) (hm : Mapped d a k) (hnw : NoWrap a k) (hG : Apart a k base size)

@@ -228,7 +228,7 @@ theorem afterGrowAt {m d d2 : MachineData} (hpre : Pre m) (hA : AtG m d) (hsp2 :
       · exact .inr (.inr (.inr (.inl hx)))
       · exact .inr (.inr (.inr (.inr (hx.mono (by omega)))))
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The contract**: placed anywhere, `at` covers cell `c` (through `grow` when `c ≥ used`) and returns its
 address. -/

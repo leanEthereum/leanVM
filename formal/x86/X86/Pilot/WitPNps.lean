@@ -117,9 +117,9 @@ theorem nps_sm {m : MachineData} {d d' : DataMem}
   · exact (hn i hi).1 (SOCKit.mk_sub ((Prove2BodyKit.mk_congr hM _).mp h1))
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The stream and hints of a `Sep`'s memory are the transcript's bytes of the current one. -/
 theorem sep_ps {K : Nat} {m : MachineData} {dg d : DataMem} (hs : Sep K m dg d) {q : BitVec 64}
     (hq : MkBytes dg (psP m) q ∨ StBytes dg (psP m) q) : PsBytes d (psP m) q := by
@@ -232,7 +232,7 @@ theorem FsZ.keep {m : MachineData} {d d' : DataMem}
     MkS.keep (fun q hq => h q (hq.elim WitPHead.st_ps SOCKit.mk_sub)) z.2.2.2.2⟩
 
 /-- **The hints apart at the entry.** -/
-theorem mks_entry {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} [XHost] [AllocModel]
+theorem mks_entry {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} [XHostV] [AllocModel]
     (hpre : Pre C R K m) : MkS m m.dmem := by
   refine ⟨fun q hs => ⟨fun hk => (hpre.mkA q hk).2 (by unfold SBk at hs; rwa [Nat.mul_comm] at hs), fun hb => ?_⟩,
     fun q hk => (hpre.mkA q hk).1⟩

@@ -33,7 +33,7 @@ theorem patsTo_len_le (cl : List Claim) (c : Nat) : (patsTo cl c).length ≤ c :
       (cl.getD c ⟨0, []⟩).offset 0 6); omega
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`FixB` through a step that changes no memory, RSP or DF.** -/
 theorem FixB.of_mem {C : Callees} {K : Nat} {m : MachineData} {lam : V} {phi : List V} {st st' : MachineState}
@@ -63,7 +63,7 @@ theorem w344 {C : Callees} {K : Nat} {m : MachineData} {c : Nat} (hpre : Pre C K
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by unfold patL; omega)]
   exact np
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Two places of the patterns' block are equal only at one index. -/
 theorem at_inj {P : BitVec 64} {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : (at' P a).toNat = (at' P b).toNat) :
     a = b := by

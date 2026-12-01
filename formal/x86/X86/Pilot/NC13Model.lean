@@ -168,7 +168,7 @@ def WrP (m : MachineData) (p : BitVec 64) : Prop :=
     (∃ b task t j, Grp m b task t j ∧ InRange (grA m t task j) 1024 p) ∨ InRange (Z m) 8192 p
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The read-only objects one walk sees together: the closure's and `pass`'s environments, the views, the trees,
 `chunk`, `span`, `r`, `&eq`. -/

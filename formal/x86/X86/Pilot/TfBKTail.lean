@@ -19,7 +19,7 @@ open X86.Pilot.DispatchAlloc (RegKept)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Post` with the registry's entries at the entry's data memory kept. -/
 def PostK (m m' : MachineData) : Prop := Post m m' ∧ RegKept m m'

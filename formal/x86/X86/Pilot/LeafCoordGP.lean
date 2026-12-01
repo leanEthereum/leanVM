@@ -46,7 +46,7 @@ theorem redT2_eval [Labels] (E : Env) (a b : Sym) : (redT2 a b).eval E = mulF64 
   rw [redT2, redX2_eval, prod_lane0, prod_lane1]
   rfl
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The call to `g_pow`** after an entry walk: back with `g^k`, `k` the `u32` at 4. -/
 theorem callG {k : Nat} (hg : Spec (Labels.label gpowL) GPow.Pre GPow.Post) {m : MachineData}

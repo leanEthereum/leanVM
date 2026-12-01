@@ -68,7 +68,7 @@ structure AtLog (m d : MachineData) : Prop where
   df : d.df = m.df
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What `log_at`'s call needs: its precondition; the `GPow`'s blocks (`log_below` may free them) apart from the
 window and the result, its 96 bytes apart from the window. -/
@@ -122,7 +122,7 @@ def HFin (m : MachineData) (d e : DataMem) : Prop :=
 
 /-- The postcondition: for `Stack`, `run_at(fp, offset, len)`; for `Heap`, `log_at`'s call `d` and return `d'` with
 its contract (its result slot still data memory, `PostM`), then `HFin`; the callee-saved registers and DF kept. -/
-def Post [XHost] (m m' : MachineData) : Prop :=
+def Post [XHostV] (m m' : MachineData) : Prop :=
   (¬heap m → fpOf m + offOf m + lenOf m ≤ 2 ^ 28 → OkOut m m.dmem m'.dmem (fpOf m + offOf m)) ∧
   (¬heap m → 2 ^ 28 < fpOf m + offOf m + lenOf m → OomOut m m.dmem m'.dmem) ∧
   (heap m → ∃ d d' : MachineData, AtLog m d ∧ ExecLogAt.PostM d d' ∧ HFin m d'.dmem m'.dmem) ∧

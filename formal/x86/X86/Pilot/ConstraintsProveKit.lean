@@ -33,7 +33,7 @@ theorem mapped_ko {d d' : DataMem} {R : BitVec 64 → Prop} (hko : KeptOut d d' 
   fun i hi => hko _ (hR i hi) (hm i hi)
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- Region 0's base: 32 bytes below the body's RSP. -/
 def R0 (m : MachineData) : BitVec 64 := G m - 32#64
@@ -70,13 +70,13 @@ theorem fa_nat (hpre : Pre K Kc D m) {o : Nat} (ho : o ≤ 800) : (fa m o).toNat
   obtain ⟨-, -, h3, -, -, hg, -⟩ := geo hpre
   exact toNat_add_ofNat _ _ (by omega)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem r0_add (m : MachineData) (o : Nat) : R0 m + BitVec.ofNat 64 (o + 32) = fa m o := by
   unfold R0 fa
   rw [show o + 32 = 32 + o from Nat.add_comm _ _, BitVec.ofNat_add, ← BitVec.add_assoc,
     show (32#64 : BitVec 64) = BitVec.ofNat 64 32 from rfl, BitVec.sub_add_cancel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem r0_32 (m : MachineData) : R0 m + BitVec.ofNat 64 32 = G m := by
   unfold R0
   exact BitVec.sub_add_cancel _ _
@@ -127,13 +127,13 @@ theorem ps_stack (hpre : Pre K Kc D m) : Apart (psP m) 280 (W K m) (stack + K + 
   refine ⟨Apart.symm (Sep.ap hpre.wSep (i := 1) (j := 2) (by decide) (by simp [wrL])
     (by show stack + K + 8 ≠ 0; omega) (by simp [wrL])), (hpre.wMap (psP m, 280) (by simp)).2⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The transcript, through writes below the saves.** -/
 theorem ps_lo {st : MachineState} (hB : Body K m st) {d' : DataMem} {X : BitVec 64 → Prop}
     (hf : SameOutside st.data.dmem d' X) (hX : ∀ q, X q → Lo K m q) : psAt m d' = psAt m st.data.dmem :=
   X86.Pilot.StackOpenPs.psOf_congr fun q hq => hf q fun hx => hB.psSt q hq (hX q hx)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **The transcript's vectors' blocks, the memories agreeing on the transcript's bytes.** -/
 theorem psCap_congr {d d' : DataMem} {p : BitVec 64} (h : ∀ q, PsBytes d p q → d'.get? q = d.get? q)
     (q : BitVec 64) : PsCap d' p q ↔ PsCap d p q := by
@@ -147,7 +147,7 @@ theorem psCap_congr {d d' : DataMem} {p : BitVec 64} (h : ∀ q, PsBytes d p q �
   unfold PsCap
   rw [sp, mp, sc, mc]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **Nothing held, the pending count, the blocks, the stream's block off the hints, the hints off the state's first
 256 bytes**, the memories agreeing on the transcript's bytes. -/
 theorem ps_facts {d d' : DataMem} (hps : ∀ q, PsBytes d (psP m) q → d'.get? q = d.get? q)

@@ -33,7 +33,7 @@ def Post (m m' : MachineData) : Prop :=
   RowsOk m m'.dmem ∧ SameOutside m.dmem m'.dmem (Wr m) ∧ Saved m m'
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A read-only object: data memory, not wrapping, apart from what the function writes. -/
 structure RO (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where

@@ -22,7 +22,7 @@ open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `message_digest` call** from a walk's leaf: the output at frame `oo`, the randomizer at tuple offset `ord`, `n`
 bytes of message at `ms`. -/

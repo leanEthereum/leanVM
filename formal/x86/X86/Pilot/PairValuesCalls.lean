@@ -31,7 +31,7 @@ theorem elem_eq (P : BitVec 64) (g : Nat) :
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A byte of a read-only object through the steps. -/
 theorem byte_keepW {m : MachineData} (hpre : Pre m) {P : BitVec 64} {n : Nat} (h : RO m P n) {d : DataMem}

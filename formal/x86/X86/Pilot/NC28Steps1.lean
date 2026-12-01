@@ -17,7 +17,7 @@ open X86.Pilot.EndRun (mapped_sub)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The prologue**: the first block's head, or the return. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :

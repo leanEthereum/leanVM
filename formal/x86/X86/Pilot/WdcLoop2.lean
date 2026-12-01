@@ -15,7 +15,7 @@ open X86.Pilot.WdcKit2 X86.Pilot.WdcLoopKit X86.Pilot.WdcGrow X86.Pilot.WdcLoop
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The folds' push (directive 91): `rates[L]` pushed, room for `folds[L]`, the rates' header in RBP and R12. -/
 structure AtQ2 (k : Nat) (m : MachineData) (L : Nat) (st : MachineState) : Prop where

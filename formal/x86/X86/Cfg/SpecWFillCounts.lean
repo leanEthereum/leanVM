@@ -20,7 +20,7 @@ open X86.Sym X86.Code.F.New_call_10801be7
 theorem fL_w : allWithin (run code jumps [19] 19 FL) [(5, 0, 8)] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step of the task may write: the range's slots and the pushes. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop :=

@@ -79,7 +79,7 @@ def nn (m : MachineData) : BitVec 64 := BitVec.ofNat 64 (2 ^ (shapeOf m).nLog)
 def ilen (m : MachineData) : BitVec 64 := word m.dmem (at' (rspOf m) 8)
 
 section
-variable (C : Callees) (R : Rep C) [XHost] [AllocModel]
+variable (C : Callees) (R : Rep C) [XHostV] [AllocModel]
 
 /-- The first claim. -/
 def c0 (m : MachineData) (seg rl : List V) : C.Cl := C.first (instOf m) seg rl
@@ -101,7 +101,7 @@ def TrB (m : MachineData) (seg rl : List V) (st : MachineState) : Prop :=
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What every head cut keeps**: `Body`, the stream and hints apart, the challenges' vectors, `seg_log` at 32,
 `64 - slot_log` at 552, the arguments' words, RBP, the challenges' counts, `FsZ`, the challenges' blocks apart

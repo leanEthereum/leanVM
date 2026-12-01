@@ -33,7 +33,7 @@ theorem shl10N (c : Nat) :
 def pops : List (Reg64 × Nat) := [(.rbx, 0), (.r12, 8), (.r13, 16), (.r14, 24), (.r15, 32), (.rbp, 40)]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `memcpy`'s red zone below a call from the frame (RSP at frame offset 24). -/
 theorem zone_nat {m : MachineData} (hpre : Pre m) {d : MachineData} (hsp : rspOf d = G m + BitVec.ofNat 64 24) :

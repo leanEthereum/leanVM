@@ -22,7 +22,7 @@ open X86.Pilot.VecLanes
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `g0`, `g1` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -63,7 +63,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`nttButterfly`, its tables from the image**: under `PreImg`. -/
-theorem nttButterflyImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem nttButterflyImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Ntt_butterfly_924a78d6.offset) NttButterfly.PreImg NttButterfly.Post :=
   (_root_.X86.Pilot.nttButterfly h).pre fun _ hm => hm.toOld
 
@@ -81,7 +81,7 @@ open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `m0At`, `m0Al`, `m1At`, `m1Al` from the loaded image, alignments from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where
@@ -171,7 +171,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
 end
 
 /-- **`grindTask`, its tables from the image**: under `PreImg`. -/
-theorem grindTaskImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
+theorem grindTaskImg [XHostV] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
     Spec (Host.addrOf X86.Code.F.New_call_6d209e4f.offset) GrindTask.PreImg GrindTask.Post :=
   (_root_.X86.Pilot.grindTask h).pre fun _ hm => hm.toOld hal
 
@@ -189,7 +189,7 @@ open X86.Pilot.VecLanes
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `t0`, `t1` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -234,7 +234,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`accReduce`, its tables from the image**: under `PreImg`. -/
-theorem accReduceImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem accReduceImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Reduce_52eedc55.offset) AccReduce.PreImg AccReduce.Post :=
   (_root_.X86.Pilot.accReduce h).pre fun _ hm => hm.toOld
 
@@ -252,7 +252,7 @@ open X86.Pilot.HasherModel
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -302,7 +302,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`xmssTh`, its tables from the image**: under `PreImg`. -/
-theorem xmssThImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem xmssThImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Hash_th_f3ef5305.offset) XmssTh.PreImg XmssTh.Post :=
   (_root_.X86.Pilot.xmssTh h).pre fun _ hm => hm.toOld
 

@@ -17,7 +17,7 @@ open X86.Pilot.NC3Item X86.Pilot.NC3Zero X86.Pilot.NC3Block X86.Pilot.NC3Out
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The tasks loop**: from task `j`'s head, every task's contribution XORed in, to the fold's end. -/
 theorem tasks {k : Nat} {c : Cf} {BP : MachineData → Prop} (hbody : BodyOk k c BP) {m : MachineData} (hpre : Pre m)

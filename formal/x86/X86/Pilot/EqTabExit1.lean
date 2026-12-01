@@ -19,7 +19,7 @@ open X86.Pilot.EqTableSerial (El mulEl eqT TblAt outOf rP nOf rV lenOf szOf blk)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Back from `free(high)`.** -/
 structure A121 (D k : Nat) (m : MachineData) (q o : BitVec 64) (st : MachineState) : Prop where

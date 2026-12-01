@@ -21,7 +21,7 @@ open X86.Pilot.FoldReduce (Enc)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- **`find_first` on window `w`.** -/
 theorem step8 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
@@ -56,14 +56,14 @@ theorem step8 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
       auto_vcl [I9, I8, Hi, Srch, wN])
 
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A batch index times 64, as the binary shifts it. -/
 theorem shl6 (x : Nat) : BitVec.ofNat 64 x <<< 6 = BitVec.ofNat 64 (64 * x) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The tag of an `Option` encoding. -/
 theorem enc_tag {o : Option Nat} {t i : BitVec 64} (h : Enc o t i) : (o.isSome → t = 1) ∧ (o = none → t = 0) := by
   obtain ⟨h1, -⟩ := h

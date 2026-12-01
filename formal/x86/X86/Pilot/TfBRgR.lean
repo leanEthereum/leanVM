@@ -19,7 +19,7 @@ open X86.Pilot.DispatchAlloc (RegKept)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The recursive call for chunk `j`**, with `RegKept` and `RS`. -/
 theorem rec135Rg {k : Nat} (hp : Placed code k) {n : Nat}

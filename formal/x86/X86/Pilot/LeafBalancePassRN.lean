@@ -21,7 +21,7 @@ open X86.Pilot.StackOpenDefs (esAt vecE at' psOf PsBytes)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 variable (C : LeafBalanceModel.Callees) (I : In) (K : Nat)
 
@@ -52,13 +52,13 @@ structure RN (m : MachineData) (al : List V) (be : V) (point : List V) (ls : Lis
 
 variable {C I K}
 
-omit [XHost] in
+omit [XHostV] in
 theorem RC.toRN {m : MachineData} {al : List V} {be : V} {point : List V} {ls : List (List (List V × Ones))}
     {lam : V} {j : Nat} {r : Option V} {L : LSt} {chi : List V} {st : MachineState}
     (h : RC C I K m al be point ls lam j r L chi st) : RN C I K m al be point ls lam j r L chi st :=
   ⟨h.bd, h.le, h.n3, h.ws, h.rv.2, h.pt, h.chiV, h.rows, h.tr, h.lvs, h.cont, h.pb, h.pg⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem RN.toRC {m : MachineData} {al : List V} {be : V} {point : List V} {ls : List (List (List V × Ones))}
     {lam : V} {j : Nat} {r : Option V} {L : LSt} {chi : List V} {st : MachineState}
     (h : RN C I K m al be point ls lam j r L chi st)
@@ -66,7 +66,7 @@ theorem RN.toRC {m : MachineData} {al : List V} {be : V} {point : List V} {ls : 
     RC C I K m al be point ls lam j r L chi st :=
   ⟨h.bd, h.le, h.n3, h.ws, ⟨h8, h.rv⟩, h.pt, h.chiV, h.rows, h.tr, h.lvs, h.cont, h.pb, h.pg⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`RN` through writes** that keep its blocks and miss the frame's words `RN` reads, the transcript's state
 kept. -/
 theorem RN.keepAg {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}

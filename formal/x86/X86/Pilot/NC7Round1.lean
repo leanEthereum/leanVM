@@ -22,7 +22,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_d2ffa4e2 X86.P
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A table's address. -/
 def tbl (l : Label) : BitVec 64 := (Labels.label l).toBitVec

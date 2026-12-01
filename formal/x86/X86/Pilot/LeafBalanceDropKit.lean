@@ -27,9 +27,9 @@ def limD (lim : List (Nat × Nat × Nat)) : Bool :=
   limFix lim && lim.all fun p => avoidD.all fun r => decide (p.2.2 ≤ r.1) || decide (r.2 ≤ p.2.1)
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem limD_fix {lim : List (Nat × Nat × Nat)} (h : limD lim = true) : limFix lim = true := by
   simp only [limD, Bool.and_eq_true] at h; exact h.1
 

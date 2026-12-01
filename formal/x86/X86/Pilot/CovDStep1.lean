@@ -30,7 +30,7 @@ theorem prev_eq {b : BitVec 64} {r : Nat} (hr : 1 ≤ r) (hb : b.toNat + 8 * r <
     Nat.mod_eq_of_lt (by omega)]
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- **A walk keeps `DB`**: its writes miss the claims. -/

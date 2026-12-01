@@ -40,7 +40,7 @@ theorem acc_next {m : MachineData} {i j : Nat} {d : DataMem} (hge : loN m i ≤ 
   rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A turn's product.** -/
 theorem xstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j t : Nat} (ht5 : TP5 m j)

@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **The frame's bytes from offset 16 outside the hints' header kept.** -/
 def FKs (m : MachineData) (d d' : DataMem) : Prop :=

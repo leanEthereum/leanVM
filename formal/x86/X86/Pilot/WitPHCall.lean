@@ -23,9 +23,9 @@ open X86.Pilot.WitPChal (G Geo geo stackPart stack_in bd_stk bd_gone cfo_then aG
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A call site** reached from a cut by a walk that wrote only `L` bytes from region 0's offset 24 (the return
 address among them): RSP at region 0's 24. -/
 structure CS (m : MachineData) (L : Nat) (st st1 : MachineState) : Prop where
@@ -36,7 +36,7 @@ structure CS (m : MachineData) (L : Nat) (st st1 : MachineState) : Prop where
   L8 : 8 ≤ L
   L2 : 24 + L ≤ 87936
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A callee's frame**: its result slot (`n` bytes at region 0's offset `o`), bytes that were not data, the
 registry, `w` bytes of stack below the call. -/
 def CX (m : MachineData) (o n w : Nat) (d1 : MachineData) (q : BitVec 64) : Prop :=

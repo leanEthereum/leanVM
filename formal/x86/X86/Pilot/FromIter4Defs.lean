@@ -157,7 +157,7 @@ theorem cntS_eval [Labels] {m : MachineData} {R : List (BitVec 64 × Nat)} {v : 
   rw [shr4, lenS_eval]
   rfl
 
-variable [XHost]
+variable [XHostV]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data

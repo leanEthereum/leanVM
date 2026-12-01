@@ -27,7 +27,7 @@ theorem u32s_three (d : DataMem) (F : BitVec 64) (o : Nat) :
   simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons, List.map_nil, List.cons_append,
     at_at, Nat.mul_zero, Nat.add_zero]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

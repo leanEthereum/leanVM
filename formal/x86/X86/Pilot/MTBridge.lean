@@ -22,7 +22,7 @@ open X86.End (dispatchLabel)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-! ## Families that do not allocate -/
 

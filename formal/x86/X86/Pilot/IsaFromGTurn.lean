@@ -41,7 +41,7 @@ theorem wOff_rng (k : Nat) : 24 ≤ wOff k ∧ wOff k ≤ 56 := by
   by_cases h0 : k = 0 <;> by_cases h1 : k = 1 <;> by_cases h2 : k = 2 <;> simp [h0, h1, h2]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem mt_at {m : MachineData} (hpre : Pre m) : BytesAt m.dmem GPow.mT GPow.mBytes := by
   have h := X86.Loaded.bytesAt hpre.img (l := GPow.mL) (bs := GPow.mBytes ++ []) (by decide +kernel)

@@ -23,9 +23,9 @@ open X86.Pilot.StackOpenDefs (PsBytes at')
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The owned blocks, in any order.** -/
 theorem heap_perm {d : DataMem} {l l' : List (BitVec 64 × Nat)} (h : Heap K m d l) (hp : l.Perm l') :
     Heap K m d l' :=
@@ -34,7 +34,7 @@ theorem heap_perm {d : DataMem} {l l' : List (BitVec 64 × Nat)} (h : Heap K m d
     fun r hr => h.live r (hp.mem_iff.mpr hr), fun r hr => h.ps r (hp.mem_iff.mpr hr),
     fun r hr => h.pc r (hp.mem_iff.mpr hr), fun r hr => h.rg r (hp.mem_iff.mpr hr)⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **An empty block added to the owned ones.** -/
 theorem heap_cons0 {d : DataMem} {bs : List (BitVec 64 × Nat)} (h : Heap K m d bs) (p : BitVec 64) :
     Heap K m d ((p, 0) :: bs) := by
@@ -89,7 +89,7 @@ theorem keepB_call (hpre : Pre K Kc D m) {d d' : DataMem} {bs : List (BitVec 64 
     simp only [Stack] at hA
     omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **The tables without a state, their block kept.** -/
 theorem tabs_keep0 {d d' : DataMem} {tp : BitVec 64} {ts : List Tab} {kj rows : Nat → Nat}
     (h : TabsAt m d tp ts kj rows) (hn : ∀ i < nA m, (ts.getD i tab0).state = none) (hnw : NoWrap tp (72 * nA m))
@@ -115,14 +115,14 @@ theorem tabs_keep0 {d d' : DataMem} {tp : BitVec 64} {ts : List Tab} {kj rows : 
   rw [at', add_ofNat_zero] at h0
   exact h0.trans hst
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The new tables: table `i` is air `i`'s, without a state. -/
 theorem getD_new (m : MachineData) {i : Nat} (hi : i < nA m) :
     ((airsOf m).map Tab.new).getD i tab0 = Tab.new ((airsOf m).getD i tab0.air) := by
   simp only [airsOf, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi, Option.map_some,
     Option.getD_some]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **The new tables for other thresholds above their `tau`, any rows.** -/
 theorem tabs_new {d : DataMem} {tp : BitVec 64} {kj rows kj' rows' : Nat → Nat}
     (h : TabsAt m d tp ((airsOf m).map Tab.new) kj rows)
@@ -177,7 +177,7 @@ theorem fr_lo (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {d' :
   rw [inRange_iff (by omega)]
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- No joined state among the tables when none is joined. -/
 theorem stBlks_nil {d : DataMem} {tp : BitVec 64} {n : Nat} (h : ∀ i < n, word d (tabA tp i) = BitVec.allOnes 64) :
     stBlks d tp n = [] := by
@@ -187,7 +187,7 @@ theorem stBlks_nil {d : DataMem} {tp : BitVec 64} {n : Nat} (h : ∀ i < n, word
   have hi := List.mem_range'_1.mp hi
   simp only [h i (by omega), ↓reduceIte]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The new tables' words at 0: `-1`, no state. -/
 theorem tab_none {d : DataMem} {tp : BitVec 64} {kj rows : Nat → Nat}
     (h : TabsAt m d tp ((airsOf m).map Tab.new) kj rows) {i : Nat} (hi : i < nA m) :
@@ -196,7 +196,7 @@ theorem tab_none {d : DataMem} {tp : BitVec 64} {kj rows : Nat → Nat}
   rw [getD_new m hi] at hs
   exact hs
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A vector through a call** keeping its header words, its block, data memory and its registry. -/
 theorem vec_callK {d d' : DataMem} {v : BitVec 64} {xs : List V} (h : VecAt d v 16 ∧ vecV d v = xs)
     (hk : Kept d d') (hlv : ∀ q, (d.get? q).isSome → live d' q = live d q) (h0 : word d' v = word d v)
@@ -217,7 +217,7 @@ theorem vec_callK {d d' : DataMem} {v : BitVec 64} {xs : List V} (h : VecAt d v 
   have hnw : NoWrap (blkR d v 16).1 (blkR d v 16).2 := by rw [hbs]; exact (h.1.own hc0).2.2.2.1
   exact keepB_word128 hnw hb (by rw [hbs]; omega)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Air `i`'s `tau` is at most `n`. -/
 theorem tau_le (m : MachineData) {i : Nat} (hi : i < nA m) : ((airsOf m).getD i tab0.air).tau ≤ nOf m := by
   have hlen : i < (airsOf m).length := by simp [airsOf]; omega
@@ -229,7 +229,7 @@ theorem kw (hpre : Pre K Kc D m) {d d' : DataMem} {lim : List (Nat × Nat × Nat
     {o : Nat} (ho : o + 8 ≤ 800) (hm : missW lim o = true) : word d' (fa m o) = word d (fa m o) :=
   word_congr fun _ hi => hf _ (miss_word hpre ho hm hi)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The owned blocks' list, no table joined, the vectors' headers kept. -/
 theorem blks_eq {d d' : DataMem} {tp : BitVec 64} (hT : ∀ i < nA m, word d (tabA tp i) = BitVec.allOnes 64)
     (hT' : ∀ i < nA m, word d' (tabA tp i) = BitVec.allOnes 64) (h472 : word d' (fa m 472) = word d (fa m 472))

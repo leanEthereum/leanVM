@@ -16,7 +16,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.ByteVec
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **At the call `keccak_hash`**: the vector holding the IV's bytes, its header's words in the arguments. -/
 structure AtK (k : Nat) (m : MachineData) (P : BitVec 64) (d2 : MachineData) (st : MachineState) : Prop where

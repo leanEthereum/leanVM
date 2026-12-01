@@ -38,7 +38,7 @@ def midPc : Nat → Nat
   | _ => 298
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Side `i`'s blocks at the turn's head, its coordinates, its new blocks. -/
 noncomputable def oldB (m : MachineData) (t : Nat) : Nat → List BlockM
@@ -76,7 +76,7 @@ structure VVY (d0 d : DataMem) (Y : BitVec 64 → Prop) (h : BitVec 64) (css : L
     Apart (ptrAt d h) (capAt d h * 24) base size ∧ ∀ i < capAt d h * 24, d0.get? (ptrAt d h + BitVec.ofNat 64 i) = none
   el : ∀ i (hi : i < css.length), VCY d Y (ptrAt d h + BitVec.ofNat 64 (24 * i)) css[i]
 
-variable [XHost]
+variable [XHostV]
 
 /-- The registers through the three calls. -/
 structure MR (m : MachineData) (t : Nat) (st : MachineState) : Prop where

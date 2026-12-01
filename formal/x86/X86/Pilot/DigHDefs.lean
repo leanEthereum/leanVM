@@ -76,7 +76,7 @@ theorem ng_last {m : MachineData} (hs : 1 ≤ szOf m) {g : Nat} (hg : g < nG m) 
     omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `g_pow(x)` as `GPow.gpowM` reads the tables, over memory `d`. -/
 def gpE (d : DataMem) (x : BitVec 64) : BitVec 64 :=
@@ -109,7 +109,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
     (80, reg m .r15), (88, reg m .rbp), (96, word m.dmem (rspOf m))]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the stack below the frame (`Stk 312`), aligned as at a call; a nonempty codeword and a nonzero
 `size`; the codeword data memory, not wrapping, apart from the stack and the registry; `out`'s 24 bytes data memory,

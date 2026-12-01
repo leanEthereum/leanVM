@@ -26,7 +26,7 @@ open X86.Code.F.Keccak256_path_fold_ec9af614
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
 
 /-- The callees' window with the return slot. -/
 def wnd (m : MachineData) : Rng := (W FR m, stack + 1096)

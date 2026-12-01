@@ -92,7 +92,7 @@ theorem push_win {n : Nat} (hs : Stk n m) (hn : 208 ≤ n) {q : BitVec 64}
 
 end
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Arm 6**: `WitnessStack` pops its stream's entry into the frame run. -/
 theorem body {k : Nat} (hp : Placed code k)

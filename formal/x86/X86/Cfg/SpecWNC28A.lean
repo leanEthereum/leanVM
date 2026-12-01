@@ -17,7 +17,7 @@ open X86.Pilot.EndRun (mapped_sub)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The prologue**: the first block's head, or the return. -/
 theorem entryW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
@@ -200,7 +200,7 @@ open X86.Pilot.EndRun (mapped_sub)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A block's head**: the partial zeroed, `block(b, n, blocks)`. -/
 theorem hstepW {k : Nat} (hp : Placed code k) (hbl : SpecW (Labels.label blockL) Block.Pre Block.Wt Block.Post)
@@ -383,7 +383,7 @@ open X86.Pilot.EndRun (mapped_sub)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **An item's head**: `m = t / n_chunks`, `k = t % n_chunks`. -/
 theorem istepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b t : Nat} (st : MachineState)
@@ -478,7 +478,7 @@ open X86.Pilot.EndRun (mapped_sub)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The first lane**: `f.lane(2 m)`. -/
 theorem rstep1W {k : Nat} (hp : Placed code k) (hrow : SpecW (Labels.label rowL) WhirRow.Pre WhirRow.Wt WhirRow.Post)

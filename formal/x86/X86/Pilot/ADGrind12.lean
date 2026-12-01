@@ -44,9 +44,9 @@ theorem vecV_keep {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d 
   rw [hw8 8 (by decide), h0]
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A vector of zeros. -/
 theorem vecV_zero {d : DataMem} {v : BitVec 64} {n : Nat} (hl : lenAt d v = n)
     (hz : ∀ t < n, word128 d (ptrAt d v + BitVec.ofNat 64 (16 * t)) = 0) : vecV d v = List.replicate n 0 := by

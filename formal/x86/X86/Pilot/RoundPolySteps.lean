@@ -44,7 +44,7 @@ theorem fix_eval [Labels] {E : Env} (h : (E.regs .rcx).toNat % 256 ≤ 1) :
     decide
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem tr_zero {m : MachineData} (hpre : Pre m) : Tr m m.dmem [] := by
   refine ⟨tAt_tOf m.dmem (selfOf m), hpre.vec, rfl, by rw [List.append_nil]; rfl, fun j hj => .inl ?_,
@@ -57,12 +57,12 @@ theorem tr_zero {m : MachineData} (hpre : Pre m) : Tr m m.dmem [] := by
   rw [inRange_iff o4, add_nat (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem post_of {m d : MachineData} (h : Tr m d.dmem (doneL m (nOf m)))
     (hcs : ∀ r, calleeSaved r = true → reg d r = reg m r) (hdf : d.df = m.df) : Post m d :=
   ⟨h.tr, h.vec, h.len, h.el, h.old, h.live, h.fr, hcs, h.ko, hdf⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem bofs (m : MachineData) (o : Nat) : B m + BitVec.ofNat 64 o = R 48 m + BitVec.ofNat 64 (8 + o) := by
   rw [BitVec.ofNat_add, ← BitVec.add_assoc]
   congr 1

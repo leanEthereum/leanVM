@@ -45,7 +45,7 @@ theorem awayCongr {d d' : DataMem} {s W : BitVec 64} {nW : Nat} (aw : Away d s W
     fun hn => by rw [hcN] at hn ⊢; rw [hcP]; exact aw.hc hn⟩
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The entry walk's environment: the frame, the powers' header. -/
 abbrev EA (k : Nat) (m : MachineData) : Env :=
@@ -68,7 +68,7 @@ theorem EA_wf {k : Nat} {m : MachineData} (hpre : Pre m) : (EA k m).WF := by
     (by omega_only [gb, gw, glo, gtop])
   env_with [⟨fM, fN⟩, ⟨hpre.gp.sMap, hpre.gp.sNw.mono (by omega)⟩] [sW, gb, gw, glo, gtop]
 
-omit [XHost] in
+omit [XHostV] in
 theorem ET_wf {m d : MachineData} (hpre : Pre m) (gp : GPowOk d.dmem (selfOf m))
     (aw : Away d.dmem (selfOf m) (WN m) (stack + 320)) (wM : Mapped d.dmem (WN m) (stack + 320))
     (hk : upOf m < lenW d.dmem (selfOf m)) : (ET m d).WF := by

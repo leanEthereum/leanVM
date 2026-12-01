@@ -17,7 +17,7 @@ open X86.Pilot.NC18Lane X86.Pilot.NC18LaneHead X86.Pilot.NC18Lane2 X86.Pilot.NC1
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A lane**: to lane `j + 1`, or the row out. -/
 theorem laneSpecW {k : Nat} (hp : Placed code k)

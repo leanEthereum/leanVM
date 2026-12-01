@@ -341,7 +341,7 @@ structure AtB (m d : MachineData) : Prop where
 
 omit [AllocModel] in
 /-- **The walk back**: by the result's tag, the header written and `Ok`, or the error's word returned. -/
-theorem backB [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
+theorem backB [XHostV] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
     (hB : run c jt [] 32 SB = run rc rj [] 32 SB) {m : MachineData} {st : MachineState} (h : AtB m st.data)
     (hpc : st.pc = Host.addrOf (k + 32)) {v : Nat} (hv2 : v < 2)
     (hv : word st.data.dmem (F m + BitVec.ofNat 64 16) = BitVec.ofNat 64 v) :
@@ -483,7 +483,7 @@ theorem nc_eval [Labels] {m : MachineData} (hpre : Pre m) (hreq : lenOf m + addO
   rfl
 
 /-- **The walk to the call**, from the cut, and the facts at `finish_grow`'s entry. -/
-theorem toCall [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {l : Label} (hp : Placed c k)
+theorem toCall [XHostV] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {l : Label} (hp : Placed c k)
     (hC : run c jt [] 31 SC = some [⟨[], wC.S0, .call l 32⟩]) {m : MachineData} (hpre : Pre m)
     (hreq : lenOf m + addOf m < 2 ^ 64) {st : MachineState} (hm : Match (EA m) wA.S0 st.data)
     (hpc : st.pc = Host.addrOf (k + 31)) {R : MachineState → Prop}
@@ -598,7 +598,7 @@ theorem fgPre {m d : MachineData} (hpre : Pre m) (hA : AtCall m d) : FinishGrow.
     by unfold Apart; omega⟩
 
 /-- **After `finish_grow`**: the walk back, then the postcondition from its result. -/
-theorem fromB [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
+theorem fromB [XHostV] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
     (hB : run c jt [] 32 SB = run rc rj [] 32 SB) {m d1 : MachineData} {st2 : MachineState} (hpre : Pre m)
     (hreq : lenOf m + addOf m < 2 ^ 64) (hA : AtCall m d1) (hQ : FinishGrow.Post d1 st2.data)
     (hsp2 : rspOf st2.data = rspOf d1 + 8#64) (hpc2 : st2.pc = Host.addrOf (k + 32)) :
@@ -730,7 +730,7 @@ theorem ncC_eval [Labels] {m : MachineData} {R : List (BitVec 64 × Nat)} {vars 
   · simp; omega
 
 /-- **The contract**: placed anywhere, a code whose walks are the reference copy's, calling `finish_grow` at `l`. -/
-theorem spec [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {l : Label} (hp : Placed c k)
+theorem spec [XHostV] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {l : Label} (hp : Placed c k)
     (hA : run c jt [31] 0 SA = run rc rj [31] 0 SA) (hC : run c jt [] 31 SC = some [⟨[], wC.S0, .call l 32⟩])
     (hB : run c jt [] 32 SB = run rc rj [] 32 SB) (hfg : Spec (Labels.label l) FinishGrow.Pre FinishGrow.Post) :
     Spec (Host.addrOf k) Pre Post := by

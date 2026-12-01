@@ -17,7 +17,7 @@ open X86.Sym X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.Pilot.LeavesInv
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition's fixed regions, apart, by name. -/
 structure Sep (m : MachineData) : Prop where
@@ -191,14 +191,14 @@ theorem loadIn [Labels] {m : MachineData} (hpre : Pre m) {d : MachineData}
     (Sym.load r o 8).eval (Env.ofMachine d R vars ret) = word m.dmem (a + BitVec.ofNat 64 o) :=
   (load_eq hr (hmap.of_kept hk) ho).trans (keepIn hpre hf hn hT ho)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A frame word as an environment's load. -/
 theorem loadF [Labels] {m : MachineData} {d : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} (hr : R[0]? = some (FB m, 1024)) (hmap : Mapped d.dmem (FB m) 1024) {o : Nat}
     (ho : o + 8 ≤ 1024) : (Sym.load 0 o 8).eval (Env.ofMachine d R vars ret) = fwd m d.dmem o :=
   load_eq hr hmap ho
 
-omit [XHost] in
+omit [XHostV] in
 /-- A constant of the frame. -/
 theorem cst_at {m : MachineData} {L : List (Nat × BitVec 64)} {st : MachineState} (hB : BaseL m L st) {o : Nat}
     {v : BitVec 64} (h : (o, v) ∈ L) : fwd m st.data.dmem o = v :=

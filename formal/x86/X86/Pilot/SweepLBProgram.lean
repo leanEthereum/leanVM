@@ -18,7 +18,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `cpu::hints::GPow::log_below`: its contract at its address in the program. -/
-theorem gpowLogBelow [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem gpowLogBelow [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Log_below_bcb8c248.offset) LogBelow.Pre LogBelow.Post :=
   LogBelow.spec (X86.Code.F.Log_below_bcb8c248.placed h)
     (Spec.at_entry (X86.Code.F.Get_19ec259b.placed h) X86.Code.F.Get_19ec259b.entry_at (wordMapGet h))

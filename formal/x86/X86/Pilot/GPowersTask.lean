@@ -92,7 +92,7 @@ theorem trunc_mod (x : BitVec 64) : (UnOp.apply .trunc .W32 x).toNat % 2 ^ 32 = 
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `g_pow(e)` for `e < 2^32`, as `GPow.gpowM` reads the tables of `m`. -/
 def gpowE (m : MachineData) (e : Nat) : BitVec 64 :=

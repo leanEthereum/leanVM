@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Claim `i`**: from its head to the next claim's or the return. -/
 theorem claim {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqPL) BasisEq.Pre BasisEq.Post)

@@ -23,7 +23,7 @@ open X86.Pilot.ExecScalarsCongr X86.Pilot.ExecScalarsMemAt X86.Code.F.Execute_ex
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 omit [AllocModel] in
 /-- **`Pro` through a leaf that writes nothing.** -/
@@ -40,7 +40,7 @@ theorem pro_post {m : MachineData} {st st1 : MachineState} (hP : Pro m st) {R : 
     (hw8 _).trans hP.w40, (reg_of hm1 g2).trans hP.r12, (reg_of hm1 g3).trans hP.r15, (reg_of hm1 g4).trans hP.rbx,
     (reg_of hm1 g5).trans hP.r14⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- Bytes apart from the window are not the frame's. -/
 theorem out_fr {m : MachineData} (hs : Stk (1736 + cStk) m) {a : BitVec 64} {n : Nat} (hA : Apart a n (Wn m) nWn)
     (hnw : NoWrap a n) {i : Nat} (hi : i < n) : ¬InRange (Fr m) 1736 (a + BitVec.ofNat 64 i) := fun h => by
@@ -49,7 +49,7 @@ theorem out_fr {m : MachineData} (hs : Stk (1736 + cStk) m) {a : BitVec 64} {n :
   rw [at0, he] at this
   exact not_inRange_of_apart hA hnw (win_facts hs).1 hi this
 
-omit [XHost] in
+omit [XHostV] in
 /-- **Entry `i`'s first 24 bytes**: mapped, not wrapping, as at the entry. -/
 theorem entOk {m : MachineData} {st : MachineState} (he : EP m) (hP : Pro m st) {i : Nat} (hi : i < nStreams m) :
     (entA m i).toNat = (wit m).toNat + 48 * i ∧ Mapped st.data.dmem (entA m i) 24 ∧ NoWrap (entA m i) 24 ∧

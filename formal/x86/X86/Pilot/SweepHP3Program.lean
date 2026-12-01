@@ -18,7 +18,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `stack_open::basis::eq_part(point, offset, bits)`: its contract at its address in the program. -/
-theorem basisEqPart [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem basisEqPart [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
  :
     Spec (Host.addrOf X86.Code.F.Basis_eq_part_396ddf76.offset) BasisEq.Pre BasisEq.Post :=
   BasisEq.spec (X86.Code.F.Basis_eq_part_396ddf76.placed h)
@@ -28,7 +28,7 @@ theorem basisEqPart [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc 
 
 /-- `initial_basis`' claim blocks pool task (`parallel::map_collect` of `ClaimBlocks`): its contract at its address in
 the program. -/
-theorem newCall36 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem newCall36 [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
  :
     Spec (Host.addrOf X86.Code.F.New_call_260288c3.offset) NC36Model.Pre NC36Model.Post :=
   NC36Model.spec (X86.Code.F.New_call_260288c3.placed h)

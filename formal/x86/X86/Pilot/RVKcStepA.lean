@@ -70,7 +70,7 @@ theorem big_eval (E : Env) : (SBool.and (.not (.cmp .ult .W64 (.reg .r15) (.lit 
 
 end
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem self_notW {m : MachineData} (hpre : Pre m) {i : Nat} (hi : i < 360) {k : Nat} (hk : k ≤ stack + 1216) :
     ¬InRange (W m) k (selfOf m + BitVec.ofNat 64 i) :=
@@ -117,7 +117,7 @@ theorem back_ok {m : MachineData} {k i : Nat} {r : Res} {K : TS → Res} {R : Ma
     simp only [resWord, CmpOp.apply, low_W64, Bool.not_eq_false', beq_iff_eq] at hc
     exact absurd hc this
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The registers before the loop through a walk keeping them and a callee. -/
 theorem RA.call {m : MachineData} {st st1 st2 : MachineData} (h : RA m st)
     (hcs : ∀ q ∈ allCs, reg st1 q = reg st q) (hsv : Saved st1 st2) : RA m st2 :=
@@ -169,10 +169,10 @@ theorem s43 {k : Nat} (hp : Placed code k) (hss : Spec (Labels.label sksL) SkipS
     by rw [hB.run, hx]; rfl, hB.regs.call hcs hsv, hM2, hg2⟩
 
 /-- The loop's head, `n` layers left. -/
-def Hd [XHost] (k : Nat) (m : MachineData) (n : Nat) (st : MachineState) : Prop :=
+def Hd [XHostV] (k : Nat) (m : MachineData) (n : Nat) (st : MachineState) : Prop :=
   0 < n ∧ n ≤ depOf m ∧ ∃ x, At k m 76 x (body (pOf m) n) (RL m n) st
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- R12 and R13 at the loop's entry. -/
 theorem rl_entry {m : MachineData} (hsh : ShOk m) {d : MachineData} (h12 : reg d .r12 = BinOp.apply .add .W64
     (BitVec.ofNat 64 60) (BinOp.apply .sub .W64 (reg m .rcx) (rbpF (segB m)))) (h13 : reg d .r13 = reg m .rdx)

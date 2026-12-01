@@ -26,7 +26,7 @@ open X86.End (numThreadsAddr inTaskAddr stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k D : Nat} {m : MachineData}
 
 /-- The function's cells: the window with the callees' return slot, `low`'s and `high`'s headers, the rest of the
 frame, the output's header. -/

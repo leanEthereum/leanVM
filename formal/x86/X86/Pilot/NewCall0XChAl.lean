@@ -21,9 +21,9 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NewCall0Model X86.Pilot.NewC
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
-omit [XHost] in
+omit [XHostV] in
 /-- What `free(p)` of a live block `n` leaves, null or not. -/
 theorem free_post' {m1 m2 : MachineData} {n : Nat} (hl : live m1.dmem (reg m1 .rdi) = some n)
     (hQ : FreePost m1 m2) :
@@ -38,13 +38,13 @@ theorem free_post' {m1 m2 : MachineData} {n : Nat} (hl : live m1.dmem (reg m1 .r
   · obtain ⟨-, -, hlv, hf, hc, hk, hdf⟩ := hQ.2 n hl h0
     exact ⟨hf, hc, hk, hdf, hlv⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A block through a change missing it**: still fresh since the head, mapped, its size kept. -/
 theorem fbKeep {d d' : DataMem} {p : BitVec 64} {n : Nat} (h : FB d0 d p n)
     (hk : Kept d d') (hlv : live d' p = live d p) : FB d0 d' p n :=
   ⟨h.pos, h.nw, h.map.of_kept hk, h.rg, h.fresh, hlv.trans h.lv⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A frame byte is data memory at the head. -/
 theorem frame_d0x (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {q : BitVec 64}
     (h1 : (R m).toNat ≤ q.toNat) (h2 : q.toNat < (R m).toNat + 3392) : (d0.get? q).isSome :=
@@ -306,7 +306,7 @@ theorem ra_call {k ret : Nat} {env : Env} {l : Label}
   · rw [inRange_iff (by omega), hwin] at h
     omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A block fresh since the head through `__rust_alloc`**: kept, its bytes kept, apart from the new block. -/
 theorem blk_ra (hpre : Pre m) {st1 st2 : MachineState} (hk0 : Kept m.dmem d0) {p : BitVec 64} {n' : Nat}
     (hFB : FB d0 st1.data.dmem p n') {a : BitVec 64} {n : Nat} (hn : 0 < n) (hna : NoWrap a n)
@@ -465,7 +465,7 @@ theorem fc_call {k ret : Nat} {env : Env} (hfree : Spec (Labels.label "free") Fr
   · rw [inRange_iff (by omega), hwin] at h
     exact .inr (.inr ⟨h.1, by omega⟩)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a block fresh since the head: outside the frame. -/
 theorem fresh_out (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {p q : BitVec 64} {n : Nat}
     (hf : ∀ j < n, d0.get? (p + BitVec.ofNat 64 j) = none) (hq : InRange p n q) :
@@ -475,7 +475,7 @@ theorem fresh_out (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {p q : 
   rw [fresh_at hf hq] at this
   exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A change inside a block fresh since the head** keeps `XB` and the block. -/
 theorem xb_fresh (hpre : Pre m) {st st' : MachineState} (h : XB m i d0 st) {p : BitVec 64} {n : Nat}
     (hFB : FB d0 st.data.dmem p n) (hf : SameOutside st.data.dmem st'.data.dmem (InRange p n))

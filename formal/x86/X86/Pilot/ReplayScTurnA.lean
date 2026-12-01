@@ -25,7 +25,7 @@ open X86.Pilot.SkipScalars (absN)
 def ssL : Label := X86.Code.F.Skip_scalars_b37c0158.sym
 def smL : Label := X86.Code.F.Sample_527dd245.sym
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- After `sample`: the challenge in RAX:RDX, the next round's sponge and offset, its challenge not yet pushed. -/
 structure P25 (k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop where

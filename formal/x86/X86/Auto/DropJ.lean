@@ -17,7 +17,7 @@ open X86.Sym X86.Cfg
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {fsz c : Nat} {J : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {fsz c : Nat} {J : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **`A`'s last heap range `e` (at `(x, l)`) dropped**, its bytes joining `J`. -/

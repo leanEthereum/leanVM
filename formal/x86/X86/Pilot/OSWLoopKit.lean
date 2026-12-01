@@ -51,7 +51,7 @@ theorem tbl_keep {d d' : DataMem} {q : BitVec 64} {v : Nat → El} {N : Nat} (hT
   exact hT j hj
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **A word of an argument's range kept**: mapped at the entry, apart from the window, the registry and the
 output's `Vec`. -/
@@ -71,7 +71,7 @@ theorem keep_at {D : Nat} {m d : MachineData} {blk p : BitVec 64} {b : Nat} (hpr
     (fun h => apart_no hW hN hs.wNw hin (Nat.lt_of_lt_of_le h (by omega)))
     (fun h => apart_no hG hN (base_nw (self := ‹AllocModel›)) hin h) (mapped_in hm hin)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem wl_eq (m : MachineData) : BitVec.ofNat 64 (wL m) = word m.dmem (clOf m + BitVec.ofNat 64 40) := by
   simp [wL]
 

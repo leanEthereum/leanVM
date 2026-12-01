@@ -34,7 +34,7 @@ theorem hi_pair (a b : BitVec 64) : FieldPowers.hi (pair a b) = a := by
   simp [hi]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 variable (C : LeafBalanceModel.Callees) (I : In) (k K : Nat)
 

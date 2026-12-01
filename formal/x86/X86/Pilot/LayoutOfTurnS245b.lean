@@ -25,7 +25,7 @@ theorem nin_fresh {d : DataMem} {b a : BitVec 64} {n k : Nat} (hf : ∀ i < n, d
   rw [← he, hf i hi] at this
   exact absurd this (by decide)
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

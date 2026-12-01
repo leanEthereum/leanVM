@@ -21,19 +21,19 @@ open X86.Pilot.NodeAggKit X86.Pilot.NodeAggStepDa X86.Pilot.NodeAggWalks X86.Cod
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
 /-- `w146`'s environment. -/
 abbrev E146 (k : Nat) (m : MachineData) (st : MachineState) (B : BitVec 64) (i : Nat) : Env :=
   Env.ofMachine st.data [(R0 m, 1424), (B + BitVec.ofNat 64 (48 * i), 48)] (fun _ => 0) (Host.addrOf (k + 146)).toBitVec
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ws141_le (m : MachineData) (B : BitVec 64) : ∀ p ∈ ws141 m B, p.1 + 8 ≤ 704 := by
   intro p hp
   simp only [ws141, ws66, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
-omit [XHost] in
+omit [XHostV] in
 theorem base_in {j : Nat} (hj : j < size) : InRange base size (base + BitVec.ofNat 64 j) := by
   have bnw := AllocModel.base_nw
   unfold NoWrap at bnw

@@ -17,7 +17,7 @@ open X86.Code.F.Table_write_pairs_5f5a922d
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

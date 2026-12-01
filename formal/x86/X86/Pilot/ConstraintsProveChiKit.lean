@@ -43,7 +43,7 @@ theorem nA_pos {m : MachineData} {j : Nat} (h : j < nOf m) : 0 < nA m := by
   simp [nOf, e, maxTau] at h
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **What the rounds keep, through writes inside `chi`'s block**, its new vector given. -/
 theorem inRounds_chiw (hpre : Pre K Kc D m) {d d' : DataMem} {tp : BitVec 64} {ts : List Tab} {kj rows : Nat → Nat}

@@ -33,7 +33,7 @@ theorem trunc32V (x : BitVec 64) : UnOp.apply .trunc .W32 x = BitVec.ofNat 64 (x
   simp [UnOp.apply, ext, low, BitVec.toNat_setWidth]
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- Only the frame below the return slot and `self` written: `PostV`'s cells. -/
 def Wr (m : MachineData) (d : DataMem) : Prop :=
@@ -208,7 +208,7 @@ theorem SK.word {d : DataMem} (hpre : PreV m) (hs : SK m d) {o : Nat} (ho : o + 
     X86.word d (selfOf m + BitVec.ofNat 64 o) = X86.word m.dmem (selfOf m + BitVec.ofNat 64 o) :=
   SameOn.word hs (nwSelf hpre) ho
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The lanes of a state at `x`, at `x + 24`. -/
 theorem tAt_lanes {d : DataMem} {x : BitVec 64} {t : T} (h : TAt d x t) :
     lanesAt d (x + BitVec.ofNat 64 24) = stT t := by

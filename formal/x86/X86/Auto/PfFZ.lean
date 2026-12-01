@@ -21,7 +21,7 @@ open X86.Code.F.Keccak256_path_fold_ec9af614
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
 
 /-- The return address over the erased entry: the hints' cells miss its slot. -/
 theorem retE0 (hp : PreV hs m) : X86.retOf (E0 hs m) = X86.retOf m := by

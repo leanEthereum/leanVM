@@ -28,7 +28,7 @@ theorem L8_ge (m : MachineData) : 8 ≤ L8 m := by
 theorem nH_pos (m : MachineData) : 1 ≤ nH m := Nat.one_le_two_pow
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem b8 {m : MachineData} (hpre : Pre m) : (B m + BitVec.ofNat 64 8).toNat = (rspOf m).toNat - 368 := by
   obtain ⟨g0, g1, g2, g3⟩ := geo hpre
@@ -86,7 +86,7 @@ theorem bk_call {m : MachineData} (hpre : Pre m) {b : Nat} {d d' : MachineData} 
   rw [slot_keep0 hpre hf ho h1 h2 hb, slot_keep hpre hf ho h1 h2 hb (by decide),
     slot_keep hpre hf ho h1 h2 hb (by decide)]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A fresh block's address is no data address of the memory it was fresh in. -/
 theorem fresh_ne {d d' : DataMem} {p a : BitVec 64} {n : Nat} (hF : Fresh d d' p n) (hn : 0 < n)
     (ha : (d.get? a).isSome) : a ≠ p := by

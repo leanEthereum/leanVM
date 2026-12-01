@@ -77,7 +77,7 @@ def Post (m m' : MachineData) : Prop :=
     SameOutside m.dmem m'.dmem (InRange (outOf m) (8 * (eOf m - sOf m))) ∧ Saved m m'
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- At the loop's head, slots `s..i` filled. -/
 structure FHead (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where

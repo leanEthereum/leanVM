@@ -21,7 +21,7 @@ open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from the first list's digest at directive 28. -/
 structure A28 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -49,7 +49,7 @@ theorem hfsTables {m : MachineData} (hpre : Pre m) (g : Geo m) {d : DataMem}
     (by rw [List.length_replicate]; exact hpre.zK), bytesAtK g hf (ImageFacts.keccakF_tables hpre.img).1
     (by rw [rcBytes_length]; exact hpre.rcNw) (by rw [rcBytes_length]; exact hpre.rcK)⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A range apart from the stack is apart from `hash_from_state`'s window. -/
 theorem apartHfs {m : MachineData} (g : Geo m) {a : BitVec 64} {n : Nat} (h : Apart a n (K m) (stack + 2432)) :
     Apart a n (Z m - BitVec.ofNat 64 824) 840 := by

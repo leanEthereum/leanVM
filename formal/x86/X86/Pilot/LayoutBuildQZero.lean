@@ -37,7 +37,7 @@ theorem Own.keep {m : MachineData} {d d' : DataMem} {p : BitVec 64} {n : Nat} (h
 
 /-- **A step writing only bytes of data memory at the entry inside the window**: `g_powers`' words, `Keep`, the
 registry. -/
-theorem memStep [XHost] {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {G : BitVec 64}
+theorem memStep [XHostV] {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {G : BitVec 64}
     {d d' : DataMem} {X : BitVec 64 → Prop} (gB : Own m d G (8 * gpn m)) (gV : GpAt m d G) (kp : Keep D m d)
     (hf : SameOutside d d' X) (hX : ∀ a, X a → (m.dmem.get? a).isSome ∧ InRange (W D m) (wN D) a) :
     GpAt m d' G ∧ Keep D m d' ∧ ∀ q, live d' q = live d q := by
@@ -85,7 +85,7 @@ theorem frameByteR {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : 
   have h2 := hx'.2
   omega_only [h2, r0, big]
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`committed_len`** in block 7's environment. -/
 theorem q_eval {D : Nat} {TP : MachineData → Prop} {m d : MachineData} (h : Pre D TP m) (hkp : Keep D m d.dmem)

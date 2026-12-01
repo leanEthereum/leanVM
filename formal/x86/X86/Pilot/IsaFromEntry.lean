@@ -31,9 +31,9 @@ theorem shl4 (n : Nat) : BinOp.apply .shl .W64 (BitVec.ofNat 64 n) (BitVec.ofNat
   omega_only []
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem word_n (m : MachineData) :
     _root_.X86.word m.dmem (compOf m + BitVec.ofNat 64 16) = BitVec.ofNat 64 (nOf m) := by
   apply BitVec.eq_of_toNat_eq

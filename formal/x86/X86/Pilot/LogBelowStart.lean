@@ -32,7 +32,7 @@ theorem ws_of [Labels] {m : MachineData} {E : Env} {d : DataMem}
   · exact hr
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The entry**: `w0`, then `index.get(x)`. -/
 theorem entry {k : Nat} (hp : Placed code k) (hget : Spec (Labels.label getL) WordMapGet.Pre WordMapGet.Post)

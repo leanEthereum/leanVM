@@ -24,7 +24,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.ByteVecKit
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Instruction `pc` and its `encode` parts. -/
 def opM (m : MachineData) (pc : Nat) : Op := opAt m.dmem (opA m pc)
@@ -76,7 +76,7 @@ structure M1 (m : MachineData) (P : BitVec 64) (cur : Nat → BitVec 64) (d : Ma
   cont : ∀ i < 16 * nOf m, word d.dmem (P + BitVec.ofNat 64 (8 * i)) = cur i
   lv : ∀ q, (m.dmem.get? q).isSome → live d.dmem q = live m.dmem q
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The instruction loop's head** (28) at instruction `pc`. -/
 structure AtH (k : Nat) (m : MachineData) (P : BitVec 64) (pc : Nat) (st : MachineState) : Prop where
@@ -160,7 +160,7 @@ structure Steps (k : Nat) : Prop where
   iv : ∀ m, Pre m → ∀ P d2 w st, AtV k m P d2 w st →
     Eventually (stepX) (fun st' => AtV k m P d2 (w + 1) st' ∨ Ret m st') st
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem cnt_le (m : MachineData) (pc : Nat) : cntM m pc ≤ 9 := by
   unfold cntM
   cases opM m pc <;> simp [parts]

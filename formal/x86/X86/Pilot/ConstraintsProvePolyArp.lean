@@ -21,9 +21,9 @@ open X86.Pilot.StackOpenDefs (at' PsBytes psOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The stream's block apart from a range** data memory at the entry and off the prover state's old blocks. -/
 theorem sbk_apart {st : MachineState} (hB : Body K m st) {a : BitVec 64} {n : Nat} (hm : Mapped m.dmem a n)
     (hp : ∀ q, InRange a n q → ¬PsBlocks m q) (hc : capAt st.data.dmem (at' (psP m) 232) ≠ 0) (hn : n ≠ 0) :

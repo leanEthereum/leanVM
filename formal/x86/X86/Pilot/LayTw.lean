@@ -54,7 +54,7 @@ theorem pij_len {m : MachineData} {i j : Nat} (hi : i < gOf m) (hj : j ≤ 2 ^ g
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- 72's environment: the frame, `runs[0]`. -/
 abbrev E72 (m : MachineData) (k : Nat) (d : MachineData) : Env :=

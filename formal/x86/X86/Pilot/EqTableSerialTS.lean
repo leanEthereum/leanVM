@@ -54,7 +54,7 @@ theorem eqT_list (g : V) (hg : GSpill g) (rv : Nat → El) :
       rw [mulF128_toV g hg]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What `EqTS.Pre` leaves out of `EqTableSerial.Pre`, and `G_SPILL` at `FieldMul.tableAddr`. -/
 structure TSExtra (m : MachineData) : Prop where

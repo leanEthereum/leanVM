@@ -23,7 +23,7 @@ theorem w22_w : allWithin (run code jumps cutsA 22 S22) [(0, 8, 328)] = true := 
 theorem w51_w : allWithin (run code jumps cuts 51 (SB [])) [(0, 8, 328)] = true := by decide +kernel
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The frame's words below the pushes' end are in the stack window. -/
 theorem covG {m : MachineData} (hpre : Pre m) (a : BitVec 64) (h1 : (G m).toNat + 8 ≤ a.toNat)

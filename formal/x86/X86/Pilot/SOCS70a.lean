@@ -23,7 +23,7 @@ open X86.Pilot.StackOpenDefs (at' PsBytes psOf vecE esAt)
 def asL : Label := X86.Code.F.Add_scalar_364b598d.sym
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The sums' pointer. -/
 def sP (m : MachineData) (d : DataMem) : BitVec 64 := ptrAt d (at' (B m) 64)

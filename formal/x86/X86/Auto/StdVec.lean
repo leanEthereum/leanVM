@@ -23,7 +23,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.PushKit
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {fsz c : Nat} {O J : List (BitVec 64 × Nat)}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {fsz c : Nat} {O J : List (BitVec 64 × Nat)}
   {A B : Cut2H} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
   {S : SState}
 
@@ -64,7 +64,7 @@ theorem vecAt_new {e c : Nat} {d : DataMem} {v p : BitVec 64} (hp0 : p ≠ 0) (h
 end
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {fsz c : Nat} {J : List (BitVec 64 × Nat)}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {fsz c : Nat} {J : List (BitVec 64 × Nat)}
   {A B : Cut2H} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
   {S : SState}
 

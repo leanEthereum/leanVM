@@ -16,9 +16,9 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.NC7Model X86.Pilot.NC7In
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {d : DataMem} {g : Nat}
+variable [AllocModel] [XHostV] {m : MachineData} {d : DataMem} {g : Nat}
 
-omit [XHost] in
+omit [XHostV] in
 theorem g64 (hd : Hd m g d) : g < 2 ^ 64 := Nat.lt_trans hd.hi (reg m .rdx).isLt
 
 theorem pre_reb (hpre : PreRC m) (hd : Hd m g d) : Pre (reb m d g) := by

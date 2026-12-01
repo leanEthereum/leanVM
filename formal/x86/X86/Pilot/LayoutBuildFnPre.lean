@@ -26,7 +26,7 @@ theorem mulFn (a b : Nat) : BinOp.apply .mul .W64 (BitVec.ofNat 64 a) (BitVec.of
   rw [BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, ← Nat.mul_mod]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

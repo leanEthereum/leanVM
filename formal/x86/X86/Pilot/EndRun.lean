@@ -200,7 +200,7 @@ structure Fix (m : MachineData) (st : MachineState) : Prop where
   kept : Kept m.dmem st.data.dmem
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- At run `r`'s head. -/
 structure OH (k : Nat) (m : MachineData) (r : Nat) (st : MachineState) : Prop where
@@ -293,7 +293,7 @@ theorem wf_EO {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r < nOf m) {d : M
   env_wf
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem match_EO {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r < nOf m) {d : MachineData} (ret : BitVec 64)
     (hsp : rspOf d = G m + BitVec.ofNat 64 32) (hbx : d.regs.get64 .rbx = R m r)
@@ -351,7 +351,7 @@ def Avoid (m : MachineData) (p : BitVec 64) : Prop :=
     ((G m).toNat + 24 ≤ p.toNat ∧ p.toNat < (G m).toNat + 32) ∨
     ((Pof m).toNat ≤ p.toNat ∧ p.toNat < (Pof m).toNat + 3136 * nOf m)
 
-omit [XHost] in
+omit [XHostV] in
 theorem fix_keep {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hF : Fix m st) {X : BitVec 64 → Prop}
     (hf : SameOutside st.data.dmem st'.data.dmem X) (hX : ∀ p, X p → Avoid m p)
     (hrbp : st'.data.regs.get64 .rbp = st.data.regs.get64 .rbp) (hdf : st'.data.df = st.data.df)
@@ -377,7 +377,7 @@ theorem fix_keep {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hF : 
     omega]
   exact hF.endW
 
-omit [XHost] in
+omit [XHostV] in
 theorem done_keep {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r ≤ nOf m) {d d' : DataMem}
     (hD : ∀ r' < r, RunDone m d r') {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
     (hX : ∀ p, X p → (Pof m).toNat + 3136 * r ≤ p.toNat ∨ ((T m).toNat ≤ p.toNat ∧ p.toNat < (T m).toNat + 616)) :
@@ -400,11 +400,11 @@ theorem done_keep {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r ≤ nOf m) 
   · rw [hf _ fun h => by have := hX _ h; omega]
     exact ht0
 
-omit [XHost] in
+omit [XHostV] in
 theorem tag_cmp : ∀ x < 256, CmpOp.apply .eq .W8 (BitVec.ofNat 64 x) (BitVec.ofNat 64 0) = decide (x = 0) := by
   decide +kernel
 
-omit [XHost] in
+omit [XHostV] in
 theorem end_eq {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r < nOf m) :
     (R m r + BitVec.ofNat 64 3136 = Pof m + BitVec.ofNat 64 (3136 * nOf m)) ↔ r + 1 = nOf m := by
   have p0 := hpre.pNw
@@ -424,12 +424,12 @@ theorem end_eq {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r < nOf m) :
   · intro h
     exact congrArg (Pof m + ·) (congrArg (BitVec.ofNat 64) (by omega : 3136 * r + 3136 = 3136 * nOf m))
 
-omit [XHost] in
+omit [XHostV] in
 theorem r_succ (m : MachineData) (r : Nat) : R m r + BitVec.ofNat 64 3136 = R m (r + 1) := by
   unfold R
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 3136 * r + 3136 = 3136 * (r + 1) by omega]
 
-omit [XHost] in
+omit [XHostV] in
 theorem r_succ32 (m : MachineData) (r : Nat) :
     R m r + BitVec.ofNat 64 3168 = R m (r + 1) + BitVec.ofNat 64 32 := by
   unfold R
@@ -645,14 +645,14 @@ structure AtR (k0 : Nat) (m : MachineData) (r k : Nat) (st : MachineState) : Pro
     sigW m r k' (offE e c q) ^^^ prodW m r k' e c q
   out : ∀ e < 8, ∀ c < 2, ∀ q < 2, word st.data.dmem (G m + BitVec.ofNat 64 (224 + offE e c q)) = prodW m r k e c q
 
-omit [XHost] in
+omit [XHostV] in
 theorem g_add {m : MachineData} (hpre : Pre m) {o : Nat} (ho : o ≤ 512) : (G m + BitVec.ofNat 64 o).toNat = (G m).toNat + o := by
   obtain ⟨hsa, hg, ht⟩ := geo hpre
   have hl := hpre.kLo
   have := (rspOf m).isLt
   rw [toNat_add_ofNat _ _ (by omega)]
 
-omit [XHost] in
+omit [XHostV] in
 theorem r_add {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r < nOf m) {o : Nat} (ho : o < 3136) :
     (R m r + BitVec.ofNat 64 o).toNat = (R m r).toNat + o := by
   have hR := r_nat hpre hr
@@ -942,7 +942,7 @@ theorem iback {k0 : Nat} (hp : Placed code k0) {m : MachineData} (hpre : Pre m) 
       exact .done _ (.inr (.inr h))
   next => exact absurd hok Bool.false_ne_true
 
-omit [XHost] in
+omit [XHostV] in
 theorem sa48 (m : MachineData) : SA m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
 /-- **The exit**: the saves popped, the return. -/

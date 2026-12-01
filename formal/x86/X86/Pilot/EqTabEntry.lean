@@ -38,7 +38,7 @@ theorem c15_eval [Labels] (E : Env) : c15.eval E = decide (15 < (E.regs .rdx).to
       exact (decide_eq_true (by omega)).symm
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The entry's environment: the frame. -/
 abbrev EA (k : Nat) (m : MachineData) : Env :=

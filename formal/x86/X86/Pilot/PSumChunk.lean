@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Model X86.Alloc X86.AllocModel X86.Pilot.PSumDefs X
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The one-region environment of a walk from a cut. -/
 abbrev E0 (m : MachineData) (st : MachineState) (ret : BitVec 64) : Env :=

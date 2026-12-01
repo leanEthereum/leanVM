@@ -20,7 +20,7 @@ open X86.Pilot.AddScalar (selfOf vOf lenM capM ptrM blkM xsOf self_ptr growL ele
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The slot after the elements. -/
 def sl (d : DataMem) (m : MachineData) : BitVec 64 := ptrAt d (vOf m) + BitVec.ofNat 64 (16 * lenM m)
@@ -29,7 +29,7 @@ def sl (d : DataMem) (m : MachineData) : BitVec 64 := ptrAt d (vOf m) + BitVec.o
 abbrev Es (st : MachineState) (m : MachineData) : Env :=
   Env.ofMachine st.data [(B m, 40), (vOf m, 24), (sl st.data.dmem m, 16)] (fun _ => 0) 0
 
-omit [XHost] in
+omit [XHostV] in
 /-- The store's geometry as numbers. -/
 theorem stNums {K n : Nat} {m : MachineData} {st : MachineState} (hS : St K m n st) :
     capAt st.data.dmem (vOf m) ≠ 0 ∧
@@ -240,7 +240,7 @@ theorem stFr {K n : Nat} {m : MachineData} (hpre : Pre K m) {st st' : MachineSta
   · exact .inl (in_below (o := 248) (by rw [toNat_add_ofNat _ _ (by omega_only [hv, s0]), hv]) (by decide) h)
   · exact .inr (.inr (.inl (in_below (o := 16 * lenM m) (by rw [n3]) (by omega_only [n2]) h)))
 
-omit [XHost] in
+omit [XHostV] in
 theorem St.word_at {K n : Nat} {m : MachineData} {st : MachineState} (hS : St K m n st) {o : Nat} {v : BitVec 64}
     (hp : (o, v) ∈ ws m) : word st.data.dmem (B m + BitVec.ofNat 64 o) = v := hS.words _ hp
 
@@ -272,7 +272,7 @@ theorem stPost {K n : Nat} {m : MachineData} (hpre : Pre K m) (hn : IsNonce (tIn
   exact ⟨n, hn, hS.gr.congr fun o ho => stSelf hpre hS hm' ho, hV, stElems hpre hS hm', hrel, stFr hpre hS hm',
     ⟨stSaved hpre hS hm', hS.ko.trans (hm'.kept hwf), hm'.df.trans hS.df⟩⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem b40 (m : MachineData) : B m + BitVec.ofNat 64 40 = rspOf m + 8#64 := by
   unfold B; rw [← r_add 32 m, BitVec.add_assoc]; rfl
 

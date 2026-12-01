@@ -41,7 +41,7 @@ def foldB (m : MachineData) (i b : Nat) : BitVec 8 := BitVec.ofLanes 8 1 fun q =
 def W (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 11752
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the stack (with the return address) data memory, not wrapping, RSP `8 mod 16`; `self` (4096
 bytes), the block (102400) and `out` (`16 len`, `len >= 3200`) data memory, not wrapping, apart from the stack and

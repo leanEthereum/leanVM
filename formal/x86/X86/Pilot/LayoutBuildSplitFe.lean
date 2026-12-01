@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ExtKit
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`from_elem`'s precondition** at the call. -/
 theorem fePre {D k : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {G Q Wp : BitVec 64}

@@ -24,7 +24,7 @@ def notIn (A : Cut2H) (r : Nat) (S : SState) : Bool :=
   (limOf S).all fun q => q.1 != r && decide (q.2.2 ≤ sizeAt A.toCut q.1)
 
 section
-variable [XHost] {k : Nat} {m m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] {k : Nat} {m m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
 
 /-- **Region `r` kept** by a leaf that does not write it. -/
@@ -102,7 +102,7 @@ theorem tblKeep (hA : At2H k m0 fsz O A P g st) (hm : Match (A.envAt k g st.data
       toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
     omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A table word inside the table range. -/
 theorem tblIn {q : BitVec 64} (hq : q.toNat + szOf m ≤ 2 ^ 64) {j o : Nat} (hj : j < lenOf m) (ho : o < 16) :
     InRange q (szOf m) (q + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 o) := by

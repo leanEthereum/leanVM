@@ -21,7 +21,7 @@ theorem apart_in' {a b c : BitVec 64} {n N k : Nat} (hA : Apart a n b N) (h1 : b
   unfold Apart at *
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Writes below the frame** keep the memory and the caller's words. -/
 theorem DigM.below {m : MachineData} (hpre : Pre m) {g : Nat} {d d' : DataMem} (h : DigM m g d)
@@ -70,7 +70,7 @@ theorem DigM.below {m : MachineData} (hpre : Pre m) {g : Nat} {d d' : DataMem} (
       toNat_add_ofNat _ _ (by omega_only [hB, hW, h0, w0, hle, hi])] at this
     omega_only [this, hB, hW, h0, hle]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The header's pointer through writes that miss the header. -/
 theorem ptr_keep {m : MachineData} {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
     (hX : ∀ o, 8 ≤ o → o < 32 → ¬X (B m + BitVec.ofNat 64 o)) : ptrAt d' (hv m) = ptrAt d (hv m) :=
@@ -97,7 +97,7 @@ theorem gPre {m d1 : MachineData} (hpre : Pre m) {g : Nat} (hM : DigM m g d1.dme
 abbrev EI (m d : MachineData) (g j : Nat) (ret : BitVec 64) : Env :=
   Env.ofMachine d [(B m, 104), (gs m g + BitVec.ofNat 64 (gl m g - 1 - j), 1)] (fun _ => 0) ret
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem dig_test [Labels] (E : Env) {n : Nat} (hn : 1 ≤ n) (hlt : n < 2 ^ 64) (h : E.regs .rcx = BitVec.ofNat 64 n) :
     (SBool.not (SBool.cmp .eq .W64 (.bin .sub .W64 (.reg .rcx) (.lit 1)) (.lit 0))).eval E = !decide (n - 1 = 0) ∧
       (Sym.bin .sub .W64 (.reg .rcx) (.lit 1)).eval E = BitVec.ofNat 64 (n - 1) := by

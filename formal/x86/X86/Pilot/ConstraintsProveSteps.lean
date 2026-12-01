@@ -22,7 +22,7 @@ open X86.Code.F.Constraints_prove_cc680035 (code)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 variable (k K Kc D : Nat)
 

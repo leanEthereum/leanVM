@@ -31,7 +31,7 @@ theorem fp_hi (a b : BitVec 64) : FieldPowers.hi (pair a b) = a := by
   simp [hi]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What the step keeps.** -/
 theorem kp70 {K : Nat} {m : MachineData} (hpre : Pre K m) (hK : 1128 ≤ K) {st : MachineState} (bd : Body K m st)

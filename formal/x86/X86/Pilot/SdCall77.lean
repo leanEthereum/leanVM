@@ -20,7 +20,7 @@ open X86.Pilot.ExtKit X86.Pilot.ByteVecKit X86.Pilot.PushKit
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A turn's append.** -/
 theorem call77 {k : Nat} (hp : Placed code k)

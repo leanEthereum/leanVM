@@ -51,7 +51,7 @@ def BufE [AllocModel] (es : Nat) (m d : MachineData) (G : BitVec 64) : Prop :=
 
 /-- **What `dispatch`'s entry `d` knows**: the frame's facts, the data at the call's RSP + 8, the count, the task's
 code, the closure's bytes the caller's, the buffer's word `G`, the buffer. -/
-structure SD [XHost] [AllocModel] (Q : SlotsFam) (fsz c : Nat) (m d : MachineData) (G : BitVec 64) : Prop where
+structure SD [XHostV] [AllocModel] (Q : SlotsFam) (fsz c : Nat) (m d : MachineData) (G : BitVec 64) : Prop where
   ent : DispEntry fsz c m d
   data : dataOf d = rspOf d + 8#64
   n : nOf d = nIn m
@@ -63,7 +63,7 @@ structure SD [XHost] [AllocModel] (Q : SlotsFam) (fsz c : Nat) (m d : MachineDat
 
 /-- **The tasks' obligations at a wrapper entry `m`**: at every `dispatch` entry `SD` gives, the family's inputs are
 the data's bytes or `ro m`, the tasks' contracts hold, and the join gives every slot's item. -/
-structure SlotsFam.Ok [XHost] [AllocModel] (Q : SlotsFam) (fsz c : Nat) (m : MachineData) : Prop where
+structure SlotsFam.Ok [XHostV] [AllocModel] (Q : SlotsFam) (fsz c : Nat) (m : MachineData) : Prop where
   ro : ∀ d G, SD Q fsz c m d G → ∀ p, (Q.F m).ro d p →
     InRange (dataOf d) (Q.cb + 8) p ∨ ∃ x ∈ Q.ro m, InRange x.1 x.2 p
   tasks : ∀ d G, SD Q fsz c m d G → Tasks (Q.F m) d
@@ -100,7 +100,7 @@ theorem BufE.map (hb : BufE es m d G) : Mapped d.dmem G (es * nIn m) := by
 end
 
 section
-variable [XHost] [AllocModel] {Q : SlotsFam} {fsz c : Nat} {m d : MachineData} {G : BitVec 64}
+variable [XHostV] [AllocModel] {Q : SlotsFam} {fsz c : Nat} {m d : MachineData} {G : BitVec 64}
 
 /-- Range `0..n`'s outputs are the buffer's `es n` bytes. -/
 theorem SD.out0 (hL : Q.Laws) (hD : SD Q fsz c m d G) {p : BitVec 64} :
@@ -233,14 +233,14 @@ def SlotsFam.std (S es cb : Nat) (task : Label) (ro : MachineData → List (BitV
     (Rd R : MachineData → Nat → DataMem → BitVec 64 → Prop) (cp : Bool := false) : SlotsFam :=
   { F := fun m => slotsF S es cb (ro m) Rd, S := S, es := es, cb := cb, task := task, ro := ro, R := R, cp := cp }
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem SlotsFam.std_laws {S es cb : Nat} {task : Label} {ro : MachineData → List (BitVec 64 × Nat)}
     {Rd R : MachineData → Nat → DataMem → BitVec 64 → Prop} {cp : Bool}
     (hR : ∀ m i (d d' : DataMem) a, (∀ j < es, d'.get? (a + BitVec.ofNat 64 j) = d.get? (a + BitVec.ofNat 64 j)) →
       R m i d a → R m i d' a) : (SlotsFam.std S es cb task ro Rd R cp).Laws :=
   ⟨fun _ => rfl, fun _ _ _ _ _ => Iff.rfl, hR⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem inOffS {B : BitVec 64} {a b n : Nat} (ha : a ≤ b) (hb : b < a + n) :
     InRange (B + BitVec.ofNat 64 a) n (B + BitVec.ofNat 64 b) := by
   unfold InRange

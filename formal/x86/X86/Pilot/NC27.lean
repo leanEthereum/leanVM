@@ -37,7 +37,7 @@ theorem pops_words {m d : MachineData} (h : CallFrame m (B m) (ws m) d) :
     fun _ h => absurd h List.not_mem_nil⟩
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 variable {R : Nat}
 
 /-- **The loop's test**: the next task's head, or the exit. -/

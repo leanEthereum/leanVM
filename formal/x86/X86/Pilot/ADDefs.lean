@@ -35,7 +35,7 @@ open X86.Pilot.ADModel X86.Pilot.ADCallees X86.Pilot.SampleVecModel
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-! ## The entry's values -/
 
@@ -97,7 +97,7 @@ end
 /-! ## The contract -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The read-only ranges with literal sizes: the table, the public inputs, the claims, the label, the hasher's state,
 the names, the round constants, `G_SPILL`, `g_pow`'s tables. -/

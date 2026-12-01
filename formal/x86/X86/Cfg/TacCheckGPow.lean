@@ -11,7 +11,7 @@ open X86.Sym X86.Code.F.New_call_390ccfe5 X86.Pilot X86.Pilot.GPowersTask
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 theorem callStep {k : Nat} (hp : Placed code k) (hg : Spec (Labels.label gpowL) GPow.Pre GPow.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hH : Head k m i st) :

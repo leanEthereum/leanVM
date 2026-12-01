@@ -42,7 +42,7 @@ theorem cdiv_pred {a b : Nat} (ha : 0 < a) (hb : 0 < b) : (Proj.cdiv a b - 1) * 
 
 theorem cdiv_mul {a b : Nat} : Proj.cdiv a b * b ≤ a + b - 1 := Nat.div_mul_le_self _ _
 
-variable [AllocModel] [XHost] {D : Nat} {m md m1 : MachineData} {p : BitVec 64} {s e : Nat}
+variable [AllocModel] [XHostV] {D : Nat} {m md m1 : MachineData} {p : BitVec 64} {s e : Nat}
 
 omit [AllocModel] in
 theorem oAt_clo (m : MachineData) {o : Ob} (hf : far o = false) :

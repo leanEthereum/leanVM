@@ -36,7 +36,7 @@ theorem gC_sv [Labels] {σ0 : List (Nat × Sym)} {res : List (Reg64 × Nat)} {re
   unfold gC
   rw [hr, hm]
 
-variable [AllocModel] [XHost] {k : Nat}
+variable [AllocModel] [XHostV] {k : Nat}
 
 /-- **The growth's edge**: the cell not written, the reads full, `grow_one`, at `cG`. -/
 theorem leafA2 {m : MachineData} (hpre : Pre m) {g : Nat → BitVec 64} {st st1 : MachineState}

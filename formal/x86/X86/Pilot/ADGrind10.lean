@@ -39,7 +39,7 @@ theorem fr3 [Labels] {d : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 
     · simp at hb⟩
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **`from_elem` into the frame at `o`.** -/
 theorem fe_pre (hpre : Pre K Kc m) {d : MachineData} (hwin : Mapped d.dmem (W K m) (stack + K + 8))
@@ -64,7 +64,7 @@ theorem fe_pre (hpre : Pre K Kc m) {d : MachineData} (hwin : Mapped d.dmem (W K 
   · rw [hO]; unfold Apart; omega_only [hW, hr0, h4, f0, h1, h2]
   · rw [hO]; unfold Apart; omega_only [f0, f1, f2, g, hw, hw4, h1, h2, hr0]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`Heap` through a walk** that keeps the headers' capacities, pointers, the registry and data memory. -/
 theorem heap_walk {d d' : DataMem} {hs : List (BitVec 64)} {ex : List (BitVec 64 × Nat)} (hH : Heap K m d hs ex)
     (hk : Kept d d') (hlv : ∀ q, live d' q = live d q)
@@ -82,7 +82,7 @@ theorem heap_walk {d d' : DataMem} {hs : List (BitVec 64)} {ex : List (BitVec 64
   rw [(hcp v hv).2.1, hlv]
   exact ⟨a, b, c.of_kept hk, e, f, g⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector's block is apart from the fixed ranges. -/
 theorem heap_fix {d : DataMem} {hs : List (BitVec 64)} {ex : List (BitVec 64 × Nat)} (hH : Heap K m d hs ex)
     {v : BitVec 64} (hv : v ∈ hs) {r : BitVec 64 × Nat} (hr : r ∈ fixL K m) :

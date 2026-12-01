@@ -13,7 +13,7 @@ open X86.Pilot.NC39DKit X86.Pilot.NC39DKeep X86.Pilot.NC39DEnv
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem m135 {k : Nat} {m : MachineData} (hpre : Pre m) {b i h t : Nat} {p : BitVec 64} {st : MachineState}
     (hT : T135 k m b i h t p st) (ret : BitVec 64) :

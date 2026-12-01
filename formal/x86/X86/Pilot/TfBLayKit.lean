@@ -18,7 +18,7 @@ open X86.Cfg
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The machine at `layers`' call. -/
 structure AtLay (m : MachineData) (v : BitVec 64) (d : MachineData) : Prop where
@@ -33,7 +33,7 @@ structure AtLay (m : MachineData) (v : BitVec 64) (d : MachineData) : Prop where
   fs : SameOutside m.dmem d.dmem (fun q => FrS m q ∨ InRange v (16 * cnt m) q)
   df : d.df = m.df
 
-omit [XHost] in
+omit [XHostV] in
 theorem AtLay.n {m d : MachineData} {v : BitVec 64} (h : AtLay m v d) : Lay.nOf d = cnt m := by
   show (d.regs.get64 .rdx).toNat = _; rw [h.rdx]; exact toN (by have := cnt8 m; omega)
 
@@ -45,7 +45,7 @@ theorem AtLay.L {m d : MachineData} {v : BitVec 64} (hpre : Pre m) (h : AtLay m 
   rw [(h.vec.sl 0 (Nat.two_pow_pos _)).2]
   exact toN (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 theorem AtLay.rp {m d : MachineData} {v : BitVec 64} (h : AtLay m v d) {k : Nat} (hk : k < cnt m) :
     Lay.rp d k = blkAt m (subOf m * k) := by
   unfold Lay.rp; rw [show Lay.rsOf d = v from h.rsi]; exact (h.vec.sl k hk).1

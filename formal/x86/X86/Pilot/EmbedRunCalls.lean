@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.Kernels_embed_run_82bfd8a1 X86.Pilot.VecBytes X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Back from the first `memcpy`: the positions in the frame from 672. -/
 structure At20 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -74,7 +74,7 @@ theorem conds_false [Labels] {E : Env} {j : Nat} (h : jS.eval E = BitVec.ofNat 6
 /-! ## A `memcpy` of 512 bytes into the frame -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A copy of 512 bytes into the frame** from a call leaf with RSP at 56: the caller's frame words carried, the
 copy, the frame (the destination and `memcpy`'s red zone). -/
@@ -143,9 +143,9 @@ end
 /-! ## To the first copy's return -/
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- Bytes the function never writes are the caller's. -/
 theorem memByte_keep {m : MachineData} {d : DataMem} (hf : SameOutside m.dmem d (Wr m)) {a : BitVec 64}
     (h : ¬Wr m a) : VecBytes.memByte d a = VecBytes.memByte m.dmem a := by
@@ -278,7 +278,7 @@ theorem movedF [Labels] {E : Env} {S : SState} {st : MachineData} (hm : Match E 
   simp [NF.eval, xorAll, Atom.eval]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The transpose and the second copy.** -/
 theorem toLoop {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)

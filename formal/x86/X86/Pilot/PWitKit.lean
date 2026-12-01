@@ -171,7 +171,7 @@ theorem sh24 (b : BitVec 64) : BinOp.apply .shl .W64 (BinOp.apply .add .W64 b (B
   omega
 
 omit [AllocModel] in
-variable [XHost] in
+variable [XHostV] in
 /-- **A return restores the caller's registers.** -/
 theorem exitR {st st' : MachineState} {S : SState} {R' : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} (hR : R'[0]? = some (B m, 136)) (hw : WordsAt st.data.dmem (B m) (ws m))

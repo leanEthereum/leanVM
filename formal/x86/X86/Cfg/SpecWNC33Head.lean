@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.New_call_e2812849 X86.Pilot.NC33Walks
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A chunk's head**: the pair and coefficient, the variant. -/
 theorem headW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)

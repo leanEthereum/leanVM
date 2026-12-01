@@ -30,7 +30,7 @@ def sampleT (t : T) : T := ⟨fun j => if j < 16 then 0 else (lane (keccakF1600 
 def chal (t : T) (i : Nat) : BitVec 64 := (lane (keccakF1600 (stT t)) i).toBitVec
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The owned cells: the stack with the return slot, `self`. -/
 def own (m : MachineData) : List Rng := [(F m, 312), (selfOf m, 256)]

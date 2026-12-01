@@ -29,7 +29,7 @@ theorem shlN (x : BitVec 64) {k : Nat} (hk : k < 64) :
 theorem toN (x : BitVec 64) : x = BitVec.ofNat 64 x.toNat := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A group's head**: the bounds checks, the next group's words, `memset` of the splat's buffer. -/
 theorem gHead {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)

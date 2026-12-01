@@ -22,7 +22,7 @@ open X86.Pilot.NodeAggRaw X86.Pilot.NodeAggPlan
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
 
 /-- **A move of the sums' block** from `d1` to `d2`: the vectors at `d1` (`MK`, `VP` of `i + 1`, the sums' vector, the
 carried claim's sums at 336, `VSepX`), the change (`SewX`), the new block's bytes the old block's or not data memory
@@ -47,15 +47,15 @@ structure G280 (F : Fns) (K : Nat) (m : MachineData) (i : Nat) (d1 d2 : DataMem)
 namespace G280
 variable {i : Nat} {d1 d2 : DataMem}
 
-omit [XHost] in
+omit [XHostV] in
 theorem lvR (h : G280 F K m i d1 d2) : ∀ q, ¬SewX K m d1 d2 q → live d2 q = live d1 q :=
   sew_lvR h.sv h.nw2 h.c2 h.lk
 
-omit [XHost] in
+omit [XHostV] in
 theorem lvE (h : G280 F K m i d1 d2) : ∀ q, (m.dmem.get? q).isSome → live d2 q = live d1 q :=
   sew_lvE h.hk1 h.sfr h.hR h.c2 h.lk
 
-omit [XHost] in
+omit [XHostV] in
 /-- The sums' old block apart from every other block. -/
 theorem sr (h : G280 F K m i d1 d2) :
     SR (blkR d1 (fa m 336) 16) (blkR d1 (fa m 280) 16) ∧
@@ -139,26 +139,26 @@ structure S647 (F : Fns) (K : Nat) (m : MachineData) (i : Nat) (d1 d2 : DataMem)
 namespace S647
 variable {i : Nat} {d1 d2 : DataMem}
 
-omit [XHost] in
+omit [XHostV] in
 theorem hR (h : S647 F K m i d1 d2) :
     NewBlk d1 (ptrAt d1 (fa m 280)) (blkAt d1 (fa m 280) 16) (ptrAt d2 (fa m 280), capAt d2 (fa m 280) * 16) :=
   h.room.fresh
 
-omit [XHost] in
+omit [XHostV] in
 theorem c2 (h : S647 F K m i d1 d2) : capAt d2 (fa m 280) ≠ 0 := by
   have := h.room.room; have := h.hn
   show ExtKit.capW d2 (fa m 280) ≠ 0
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem nw2 (h : S647 F K m i d1 d2) : NoWrap (ptrAt d2 (fa m 280)) (capAt d2 (fa m 280) * 16) :=
   (h.room.buf h.c2).2.1
 
-omit [XHost] in
+omit [XHostV] in
 theorem l2 (h : S647 F K m i d1 d2) : lenAt d2 (fa m 280) = lenAt d1 (fa m 280) + lenAt d1 (fa m 336) := by
   unfold lenAt; rw [h.len, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by have := h.bnd; omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The move it makes. -/
 theorem g (h : S647 F K m i d1 d2) : G280 F K m i d1 d2 :=
   ⟨h.hi, h.hk1, h.M.mem, h.M.vp, h.M.sv, h.M.sfr, h.M.s336, h.M.sep, h.hf, h.hR, h.c2, h.nw2, h.lk, h.dk⟩
@@ -179,7 +179,7 @@ theorem s280 (hpre : Pre K Kc F m) (h : S647 F K m i d1 d2) : NewVec m d2 (fa m 
     · exact in_blk (P := fun q => m.dmem.get? q = none) (newBlk_fr h.M.sfr) hx
     · exact none_of_kept h.hk1 (h.hR t ht' hx)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The sums after the call**: children `< i`'s, then child `i`'s zeros. -/
 theorem z280 (h : S647 F K m i d1 d2) :
     vecV d2 (fa m 280) = sumsOf ((cSumsM F m).take i) ++ List.replicate (lenAt d1 (fa m 336)) 0 := by

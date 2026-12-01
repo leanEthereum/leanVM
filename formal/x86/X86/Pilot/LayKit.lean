@@ -40,7 +40,7 @@ theorem nwIn {W b : BitVec 64} {N w : Nat} (h : NoWrap W N) (h2 : b.toNat + w â‰
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The stack's numbers. -/
 structure Geo (m : MachineData) : Prop where

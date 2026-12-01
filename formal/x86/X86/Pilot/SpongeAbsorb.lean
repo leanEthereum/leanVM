@@ -171,7 +171,7 @@ theorem inpAbs_congr {m m' : MachineData} (hs : selfOf m' = selfOf m)
     rw [hs, hw _ (by omega) (by omega)]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: no challenge held, at most four scalars pending; `duplex`'s, at its entry. -/
 structure Pre (m : MachineData) : Prop where

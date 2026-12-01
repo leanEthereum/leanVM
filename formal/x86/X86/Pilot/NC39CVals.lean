@@ -15,7 +15,7 @@ open X86.Sym X86.Model X86.Pilot.NC39Model
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 theorem term_hi {m : MachineData} {h t : Nat} (ht : nz m ≤ t) : term m h t = 0 := by
   unfold term

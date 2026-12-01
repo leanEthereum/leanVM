@@ -67,7 +67,7 @@ structure CV (d0 : DataMem) (q : BitVec 64) (c : Nat) (p : BitVec 64) (cs : List
     Apart p (c * 8) q (16 * nCols)
   val : ∀ i (h : i < cs.length), word d (p + BitVec.ofNat 64 (8 * i)) = cs[i]
 
-variable [XHost]
+variable [XHostV]
 
 /-- What the first loop keeps: block 56's base `d0`, the frame's word 64, the kappas' block `q` and its words, the
 vector at frame 144 (capacity, buffer, length) holding `cs`. -/

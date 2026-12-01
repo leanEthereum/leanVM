@@ -71,7 +71,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
     (32, m.regs.get64 .r15), (40, m.regs.get64 .rbp), (48, word m.dmem (rspOf m))]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition of the task loop: the closure, `n_tasks` and `blocks` data memory, not wrapping, apart from the
 stack, the slots and each other; the slots apart from the stack; `blocks` nonzero; DF clear. The fold's body adds its

@@ -39,7 +39,7 @@ def AtPost (m m' : MachineData) : Prop :=
     reg m' .rax = cellAddr m'.dmem (reg m .rdi) (reg m .rsi).toNat ∧ Regs m m'
 
 /-- **`Mem::at`'s contract** in the model's terms. -/
-def AtSpec [XHost] : Prop := Spec (Labels.label atL) AtPre AtPost
+def AtSpec [XHostV] : Prop := Spec (Labels.label atL) AtPre AtPost
 
 /-- `get_or_insert(&mut self.links = RDI, key = RSI, v = RDX)` on the `Mem` at `M`, `RDI = M + 24`: the key and the
 value `u32`s, the links' length within `get_or_insert`'s bound, zero while the map has no slots. -/
@@ -56,7 +56,7 @@ def GoiPost (m m' : MachineData) : Prop :=
     Regs m m'
 
 /-- **`get_or_insert`'s contract** on the links, in the model's terms. -/
-def GoiSpec [XHost] : Prop := Spec (Labels.label goiL) GoiPre GoiPost
+def GoiSpec [XHostV] : Prop := Spec (Labels.label goiL) GoiPre GoiPost
 
 /-- `grow_one(&mut self.chains or self.edges = RDI)` on the `Mem` at `M`, the vector full, its capacity a `u32`. -/
 def GrowPPre (m : MachineData) : Prop :=
@@ -70,7 +70,7 @@ def GrowPPost (m m' : MachineData) : Prop :=
       Regs m m'
 
 /-- **`grow_one`'s contract** on the chains or the edges, in the model's terms. -/
-def GrowPSpec [XHost] : Prop := Spec (Labels.label growPL) GrowPPre GrowPPost
+def GrowPSpec [XHostV] : Prop := Spec (Labels.label growPL) GrowPPre GrowPPost
 
 end
 

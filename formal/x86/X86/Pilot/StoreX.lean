@@ -40,7 +40,7 @@ theorem PostX.post {m m' : MachineData} (h : PostX m m') : Post m m' := by
 
 end
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **An `Ok` return**: the cell takes `v`, the result `Ok(state == Linked)`. -/
 theorem okLeafX {k : Nat} {m : MachineData} (hpre : Pre m) {st : MachineState} (hA : A13 k m st)

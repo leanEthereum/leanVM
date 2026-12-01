@@ -56,7 +56,7 @@ theorem teq_tOf {d d' : DataMem} {s : BitVec 64}
     show (word d' (s + BitVec.ofNat 64 224)).toNat = (word d (s + BitVec.ofNat 64 224)).toNat
     rw [h 200 (by decide)]⟩
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What `add_round_poly` and the sample may change, from the entry. -/
 def FrA (m : MachineData) (q : BitVec 64) : Prop :=
@@ -68,7 +68,7 @@ def OldS (m : MachineData) (d : DataMem) : Prop :=
   ∀ i < capAt d (vS m) * 16, InRange (ptrS m) (blkS m) (ptrAt d (vS m) + BitVec.ofNat 64 i) ∨
     m.dmem.get? (ptrAt d (vS m) + BitVec.ofNat 64 i) = none
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem OldS.toV {m : MachineData} {d : DataMem} (h : OldS m d) : OldV m d (vS m) := fun i hi =>
   (h i hi).elim (fun h => .inl (.inl h)) .inr
 
@@ -101,7 +101,7 @@ theorem keepW {m : MachineData} (hpre : Pre m) {d : DataMem}
   hf.word fun i hi h => out_W ha hn hpre.fN (o + i) (by omega_only [ho, hi])
     (by rw [BitVec.ofNat_add, ← BitVec.add_assoc]; exact h)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A byte not data memory after writes to mapped bytes, nothing freed, was not before. -/
 theorem none_back1 {m : MachineData} {d : DataMem} {X : BitVec 64 → Prop} (hX : ∀ q, X q → (m.dmem.get? q).isSome)
     (hf : SameOutside m.dmem d X) (hk : Kept m.dmem d) {q : BitVec 64} (hq : d.get? q = none) :

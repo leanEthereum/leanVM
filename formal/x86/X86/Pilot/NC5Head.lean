@@ -44,7 +44,7 @@ theorem obS_eval [Labels] {E : Env} {j : Nat} {L : BitVec 64} (h56 : E.load 0 56
   rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A slot's head**: fold chunk 0, or with no folds the slot's latch. -/
 theorem s37 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j : Nat} (st : MachineState)

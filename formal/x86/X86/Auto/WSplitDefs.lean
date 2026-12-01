@@ -81,7 +81,7 @@ theorem Ts_level (lv : Nat → Nat) (v n c : Nat) (hc : c ≤ n) (hv : 0 < v) : 
     all_goals omega
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 def outP (m : MachineData) : BitVec 64 := reg m .rdi
 def qP (m : MachineData) : BitVec 64 := reg m .rsi

@@ -68,7 +68,7 @@ theorem notFr {d : DataMem} {s a : BitVec 64} {n i : Nat} (gp : GPowOk d s) (aw 
     · exact not_inRange_of_apart (aw.hi hn).symm ha (gp.idx.tbl hn).2.1 hi h
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`Away` through the steps before `log_below`**, which change only the window below the return address. -/
 theorem away_tr {m : MachineData} (hpre : Pre m) {d : DataMem}

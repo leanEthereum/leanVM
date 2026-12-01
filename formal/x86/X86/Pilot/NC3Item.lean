@@ -80,7 +80,7 @@ theorem eax0 {x : BitVec 64} (h : x.toNat % 2 ^ 32 = 0) :
   rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What writes in `Z` miss: the caller's words. -/
 theorem ws_avoidZ {m : MachineData} (hpre : Pre m) {d : DataMem} (hkd : Kept m.dmem d) {X : BitVec 64 → Prop}

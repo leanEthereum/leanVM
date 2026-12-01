@@ -20,7 +20,7 @@ open X86.Pilot.NC3BodyModel X86.Pilot.NC3BodyCuts
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A read-only range at the entry: data memory, not wrapping, apart from the stack, the slots and the registry. -/
 structure RO (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where

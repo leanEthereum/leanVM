@@ -18,9 +18,9 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_d2ffa4e2 X86.P
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A lane's eight blocks loaded: the next lane's head. -/
 theorem Loaded.next {m : MachineData} {g : Nat} {sP : BitVec 64} {l : Nat} {d : DataMem}
     (h : Loaded m g sP l 8 d) : Loaded m g sP (l + 1) 0 d := fun k hk => by
@@ -109,7 +109,7 @@ theorem col_store {k : Nat} {m : MachineData} (hP : Pre m) {g : Nat} {sP uP : Bi
   rw [load_eq (r := 0) rfl hmG (by omega)]
   exact hK.rows i hi
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ofNat_inj {a c : Nat} (h : BitVec.ofNat 64 a = BitVec.ofNat 64 c) (ha : a < 2 ^ 64) (hc : c < 2 ^ 64) :
     a = c := by
   have := congrArg BitVec.toNat h

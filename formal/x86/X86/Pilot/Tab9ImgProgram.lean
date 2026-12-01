@@ -19,7 +19,7 @@ open X86.Sym X86.Pilot.VecLanes X86.Code.F.Program_g_pow_e150fc98
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `mAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -57,12 +57,12 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`gPow`, its tables from the image**: under `PreImg`. -/
-theorem gPowImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem gPowImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Program_g_pow_e150fc98.offset) GPow.PreImg GPow.Post :=
   (_root_.X86.Pilot.gPow h).pre fun _ hm => hm.toOld
 
 /-- **`fieldGPow`, its tables from the image**: under `PreImg`. -/
-theorem fieldGPowImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem fieldGPowImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Field_g_pow_4c6df8db.offset) GPow.PreImg GPow.Post :=
   (_root_.X86.Pilot.fieldGPow h).pre fun _ hm => hm.toOld
 
@@ -80,7 +80,7 @@ open X86.Pilot.EndRun (and_m32 mapped_sub)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `t0`, `t1` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -151,7 +151,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`foldStateTask`, its tables from the image**: under `PreImg`. -/
-theorem foldStateTaskImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem foldStateTaskImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_f5c4ae36.offset) FoldStateTask.PreImg FoldStateTask.Post :=
   (_root_.X86.Pilot.foldStateTask h).pre fun _ hm => hm.toOld
 
@@ -173,7 +173,7 @@ open X86.Pilot.LayerMulAdd (xor128)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `tAl` from the loaded image, alignments from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where
@@ -213,7 +213,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
 end
 
 /-- **`fieldDot`, its tables from the image**: under `PreImg`. -/
-theorem fieldDotImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
+theorem fieldDotImg [XHostV] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
     Spec (Host.addrOf X86.Code.F.Field_dot_132b9ce2.offset) FieldDot.PreImg FieldDot.Post :=
   (_root_.X86.Pilot.fieldDot h).pre fun _ hm => hm.toOld hal
 
@@ -229,7 +229,7 @@ open X86.Sym X86.Code.F.New_call_8c44fde2 X86.Pilot.KeccakInputsWalks
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `tAt`, `lAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where

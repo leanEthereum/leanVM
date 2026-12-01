@@ -144,7 +144,7 @@ def enV (w : BitVec 64) (i : Nat) : BitVec 64 :=
 def predV (L : KeccakState) (lane : Nat) (w frm : BitVec 64) (bits i : Nat) : Prop :=
   ∃ g, (stV w frm i).toNat ≤ g ∧ g < (enV w i).toNat ∧ FirstNonce.good L lane ((1 : BitVec 64) <<< bits - 1) g
 
-theorem predOf_eq [XHost] (m : MachineData) (i : Nat) :
+theorem predOf_eq [XHostV] (m : MachineData) (i : Nat) :
     GrindTask.predOf m i = predV (lanesAt m.dmem (GrindTask.tplOf m)) (GrindTask.laneOf m).toNat (GrindTask.wOf m)
       (GrindTask.fromOf m) (GrindTask.bitsOf m) i := rfl
 
@@ -193,11 +193,11 @@ def wsA (m : MachineData) : List (Nat × BitVec 64) :=
 /-- The captures the task reads, and with them the template and `first_nonce`'s tables. -/
 def capsE (m : MachineData) : List (BitVec 64 × Nat) :=
   [(pE m, 16), (bcE m, 32), (wPE m, 8), (lanePE m, 8), (fromPE m, 8), (bitsPE m, 1)]
-def insE [XHost] (m : MachineData) : List (BitVec 64 × Nat) :=
+def insE [XHostV] (m : MachineData) : List (BitVec 64 × Nat) :=
   capsE m ++ [(tplE m, 200), (tbl rcL, 192), (tbl m0L, 32), (tbl m1L, 32)]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The stack: `Z D` bytes below RSP, `dispatch`'s `D + 2928` under the frame (`__rust_alloc`'s and `free`'s fit). -/
 def Z (D : Nat) : Nat := stack + D + 3072
@@ -275,7 +275,7 @@ theorem nums {D : Nat} {m : MachineData} (h : Pre D m) : Nums D m := by
   refine ⟨hz, by rw [kN] at hw; omega, kN, bN, by unfold nb; omega, by unfold nb; omega, by unfold nb; omega,
     hnw, n64⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem b112 (m : MachineData) : B0 m + BitVec.ofNat 64 112 = rspOf m := below_add _ _
 
 /-- A range within the stack: data memory, not wrapping, apart from the registry and the inputs. -/
@@ -313,7 +313,7 @@ theorem stk {D : Nat} {m : MachineData} (h : Pre D m) : RStk 112 m := by
     (by rw [hW, kN]; unfold Z at hz ⊢; omega)
   exact ⟨by unfold Z at hz; omega, m1, n1, g1, h.df⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem r112 (m : MachineData) : R 112 m = B0 m := rfl
 
 /-- A range of the inputs, as at the entry outside the stack, the registry and what was not data memory. -/

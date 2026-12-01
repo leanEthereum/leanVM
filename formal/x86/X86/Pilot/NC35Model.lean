@@ -147,7 +147,7 @@ structure Res (m : MachineData) (V : MachineData → Nat → Nat → BitVec 64) 
   val : ∀ i < 2 * nT m, word d (fwd m d 1704 + BitVec.ofNat 64 (8 * i)) = V m task i
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The task head** (32) of task `task`: RBX `task`, inside the range; R13 `e`, RAX `&n_ranges`, R8 `&Terms`,
 R14 and R15 frame pointers, RSP the frame's base, RBP and the caller's frame words (`CallFrame`), the frame's

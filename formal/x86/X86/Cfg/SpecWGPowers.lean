@@ -22,7 +22,7 @@ open X86.Sym X86.Code.F.New_call_390ccfe5
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := Xr m (8 * (eOf m - sOf m))
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The call**: from the head, `g_pow(i as u32)`. -/
 theorem callStepW {k : Nat} (hp : Placed code k)
@@ -290,7 +290,7 @@ theorem specW {k : Nat} (hp : Placed code k)
       ⟨sOf m, rfl, h0⟩
 
 /-- The confined contract gives the plain one. -/
-theorem spec' {k : Nat} (hp : Placed code k)
+theorem spec' [TrapHost] {k : Nat} (hp : Placed code k)
     (hg : SpecW (Labels.label gpowL) GPow.Pre (fun d => InRange (GPow.F d) 104) GPow.Post) :
     Spec (Host.addrOf k) Pre Post := (specW hp hg).spec
 

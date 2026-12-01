@@ -61,7 +61,7 @@ theorem Mid.ofLv {G : Geo} {ws ws0 : List (Nat × BitVec 64)} {m d d' : MachineD
 /-- `Post`, and every registry entry at a byte of data memory at the entry kept. -/
 def PostT (m m' : MachineData) : Prop := Post m m' ∧ ∀ q, (m.dmem.get? q).isSome → live m'.dmem q = live m.dmem q
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The point loop's head** (28) at element `i`. -/
 structure A28 (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where

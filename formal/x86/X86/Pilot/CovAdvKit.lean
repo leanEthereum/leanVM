@@ -66,7 +66,7 @@ theorem end_iff {b x y : BitVec 64} {sl hi n : Nat} (hx : x.toNat = b.toNat + 8 
     rw [h]
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st st' : MachineState}
 
 end

@@ -20,7 +20,7 @@ open X86.Sym X86.Code.F.Coord_83ad8409 X86.Pilot.CoordModel X86.Alloc X86.AllocM
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The contract**: placed anywhere, given `__rust_alloc`'s with a nonnull result, `coord` writes the model's
 `Coord` of the decoded `C` at the output. -/

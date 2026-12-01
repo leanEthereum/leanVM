@@ -17,7 +17,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_d2ffa4e2 X86.P
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A frame byte past a range of the frame is not in it. -/
 theorem notIn_fr {m : MachineData} (hpre : Pre m) {lo n o : Nat} (h1 : lo + n ≤ o) (h2 : o < 41720) :

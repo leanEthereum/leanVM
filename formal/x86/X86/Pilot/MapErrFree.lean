@@ -129,7 +129,7 @@ theorem after_free {m d d' : MachineData} (hpre : Pre m) {L : List (BitVec 64 ×
   exact k.loc i hi
 
 /-- **A call of `free`** on the next block: the point after it. -/
-theorem free_step [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) {m : MachineData} (hpre : Pre m)
+theorem free_step [XHostV] (hfree : Spec (Labels.label "free") FreePre FreePost) {m : MachineData} (hpre : Pre m)
     {env : Env} {k i : Nat} {st : MachineState} (hpc : Stop.Ok env k st (.call "free" i))
     {L : List (BitVec 64 × Nat)} {b : BitVec 64 × Nat} (hc : Cl m L b st.data) :
     Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + i) ∧ Pt m (L ++ [b]) st'.data) st :=

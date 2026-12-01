@@ -89,7 +89,7 @@ theorem apart_one {b x : BitVec 64} {n l i : Nat} (hx : NoWrap x l) (hi : i < l)
   omega
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O J : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O J : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S : SState}
 
 /-! ## The erased entry -/
@@ -294,7 +294,7 @@ theorem At2H.heapToOut (hA : At2H k m0 fsz O A P g st) (hr : A.hregs = []) {T : 
 
 /-! ## Read-only caller data as a heap range (pointer chasing) -/
 
-omit [XHost] in
+omit [XHostV] in
 /-- Data memory at the entry is apart from one-byte outer ranges of bytes that were not. -/
 theorem apart_J1 {x : BitVec 64} {n : Nat} (hb : Mapped m0.dmem x n) (hnw : NoWrap x n) (hJ : J1 m0 J) :
     ∀ o ∈ J, Apart x n o.1 o.2 := by

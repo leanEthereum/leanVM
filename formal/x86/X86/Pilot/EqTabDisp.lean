@@ -20,7 +20,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Back from `dispatch`**: the output's entries `eqTab r n`, its capacity and pointer. -/
 structure At116 (D k : Nat) (m : MachineData) (q h o : BitVec 64) (st : MachineState) : Prop where

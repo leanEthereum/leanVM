@@ -23,7 +23,7 @@ def wvT (m : MachineData) (rc rp : BitVec 64) : List (Nat × BitVec 64) :=
   [(480, ew m (tmP m) 64), (1696, rc), (1704, rp), (1712, nTW m)]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What the frees keep.** -/
 structure M846 (m : MachineData) (t : Nat) (d0 : DataMem) (A : Alc) (rc rp : BitVec 64) (d : DataMem) : Prop where

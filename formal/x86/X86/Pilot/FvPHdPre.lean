@@ -38,9 +38,9 @@ noncomputable def lowI (l : Label) : Bool :=
   | none => false
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem item_le {l : Label} {n : Nat} (h : itemLe l n = true) :
     ∃ ds a, image.find l = some (ds, a) ∧ a + usizes ds < 2 ^ 64 ∧ n ≤ usizes ds := by
   unfold itemLe at h
@@ -98,7 +98,7 @@ theorem src_fr (hpre : Pre K Kn M m) {mc : MachineData} (hsp : rspOf mc = G m - 
   rw [Apart, hf, hkk]
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem opOk_keep {d d' : DataMem} {a : BitVec 64} (h : IsaFrom.OpOk d a)
     (hs : ∀ i < 4, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : IsaFrom.OpOk d' a := by
   have hb : ∀ o < 4, IsaFrom.byteAt d' a o = IsaFrom.byteAt d a o := fun o ho => by

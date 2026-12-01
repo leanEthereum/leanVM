@@ -23,7 +23,7 @@ open X86.End (numThreadsAddr inTaskAddr stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k D : Nat} {m : MachineData}
 
 /-- A reduction table at a later state whose window and output lie inside ours. -/
 theorem tblAt {d : MachineData} (hpre : Pre D m) (hs : SameOutside m.dmem d.dmem (WinE D m))

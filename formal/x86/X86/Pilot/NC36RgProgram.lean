@@ -13,7 +13,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `initial_basis`' claim blocks pool task: `newCall36`, and `RegInv` kept. -/
-theorem newCall36Rg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem newCall36Rg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
  :
     Spec (Host.addrOf X86.Code.F.New_call_260288c3.offset) NC36Model.Pre NC36Model.PostRg :=
   NC36Model.specRg (X86.Code.F.New_call_260288c3.placed h)

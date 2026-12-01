@@ -47,7 +47,7 @@ theorem fresh_ap {d : DataMem} {p a : BitVec 64} {n k : Nat} (hf : ∀ i < n, d.
     exact absurd this (by decide)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem fb_eq (m : MachineData) (hpre : Pre m) : Fb m = W m + BitVec.ofNat 64 (wN - 952) := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre

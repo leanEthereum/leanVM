@@ -31,7 +31,7 @@ open X86.Pilot.LayerMulAdd (tV tVal tV_val)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The callees' contracts. -/
 structure Calls : Prop where

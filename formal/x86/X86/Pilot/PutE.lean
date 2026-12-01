@@ -32,7 +32,7 @@ theorem buf_notWin {m : MachineData} (hpre : Pre m) {d : DataMem} {P : BitVec 64
     (hM : Mm m d P cap n mw) {i : Nat} (hi : i < cap * 4) : ¬Win m (P + BitVec.ofNat 64 i) := fun h =>
   (win_away hpre hM h).2 i hi rfl
 
-variable [XHost]
+variable [XHostV]
 
 /-- Back from an edge's `store(p, v)`, `nx` the next edge; the work list's block as before. -/
 structure A69 (k : Nat) (m : MachineData) (st : MachineState) (P : BitVec 64) (cap n : Nat) (mw : MemW)

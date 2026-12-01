@@ -40,7 +40,7 @@ theorem zCond [Labels] {E : Env} {x : Sym} {c : Nat} (hc : c < 2 ^ 64) (hr : x.e
   rw [hr, eqz hc]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- An even column's `Lin` header chosen (`AtJ` with R12, which the empty `Lin`'s `reduce` path keeps). -/
 structure AtJ2 (k : Nat) (m : MachineData) (v : Nat) (st : MachineState) : Prop where

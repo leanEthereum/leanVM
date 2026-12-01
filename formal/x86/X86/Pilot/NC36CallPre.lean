@@ -18,7 +18,7 @@ open X86.Pilot.EqTableSerial (El eqT TblAt ofNatTo)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The head walk's environment. -/
 theorem envH {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem d.dmem) {i : Nat}

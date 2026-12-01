@@ -30,7 +30,7 @@ open X86.Pilot.AddScalar (selfOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The stack the function and its callees use: down to `find_first`'s window, 3488 below the return address. -/
 def S (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 3488

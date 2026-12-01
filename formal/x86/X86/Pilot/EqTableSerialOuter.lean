@@ -14,7 +14,7 @@ open X86.Pilot.LayerMulAdd (tV tVal tV_val ev4)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `r_i`'s words at a point past `calloc`. -/
 theorem rWords {m : MachineData} (hpre : Pre m) {q : BitVec 64} {d : MachineData} (hc : Com m q d) {i : Nat}

@@ -36,7 +36,7 @@ theorem lim_lt {m : MachineData} {lim : List (Nat × Nat × Nat)} {a : Nat}
   have := of_decide_eq_true (List.all_eq_true.mp hl p hp)
   omega
 
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 omit [AllocModel] in
 theorem inOf_cnt (m : MachineData) : (inOf m).cnt = ofW (gpowAt m (npi m)) := by simp only [inOf]

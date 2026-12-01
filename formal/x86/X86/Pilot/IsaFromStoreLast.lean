@@ -16,7 +16,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.ByteVec
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The model's next instruction**: all thirteen slots of `pc` stored is instruction `pc + 1` begun. -/
 theorem curF_next (m : MachineData) {pc i : Nat} (hi : i < 16 * nOf m) : curF m pc 13 i = curF m (pc + 1) 0 i := by
@@ -42,7 +42,7 @@ theorem curF_next (m : MachineData) {pc i : Nat} (hi : i < 16 * nOf m) : curF m 
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **At the call `malloc(9)`**, `stacked` complete. -/
 structure AtM (k : Nat) (m : MachineData) (P : BitVec 64) (st : MachineState) : Prop where

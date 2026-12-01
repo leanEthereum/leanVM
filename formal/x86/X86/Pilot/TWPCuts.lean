@@ -60,7 +60,7 @@ theorem wsS_le {m : MachineData} : ∀ w ∈ wsS m, 112 ≤ w.1 ∧ w.1 + 8 ≤ 
 theorem b336 (m : MachineData) : B0 m + BitVec.ofNat 64 336 = rspOf m := below_add _ _
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-! ## Numbers -/
 
@@ -161,7 +161,7 @@ theorem stk {D : Nat} {X : Ix} {m : MachineData} (h : Pre D X m) : Stk 336 m := 
   obtain ⟨m1, n1, g1, -⟩ := sub h (b := W 336 m) (n := stack + 336 + 8) (by omega) (by omega)
   exact ⟨by omega, m1, n1, g1, h.df⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem r336 (m : MachineData) : R 336 m = B0 m := rfl
 
 /-- A byte the stack keeps, as at the entry outside what may change. -/

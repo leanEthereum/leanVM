@@ -16,7 +16,7 @@ open X86.Pilot.EqTableSerial (outOf rP nOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `calloc`'s stack: the frame 112 below the return address, its window below. -/
 theorem stk112 {D : Nat} {m : MachineData} (hpre : Pre D m) : Stk 112 m := by

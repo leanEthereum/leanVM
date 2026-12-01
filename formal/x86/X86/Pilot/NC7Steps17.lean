@@ -18,9 +18,9 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.NC7Model X86.Pilot.NC7In
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A one-byte load of a known byte. -/
 theorem wordN1_of {d : DataMem} {a : BitVec 64} {b : UInt8} (h : d.get? a = some b) :
     wordN d a 1 = BitVec.ofNat 64 b.toNat := by
@@ -32,7 +32,7 @@ theorem wordN1_of {d : DataMem} {a : BitVec 64} {b : UInt8} (h : d.get? a = some
   simp only [List.range_one, List.map_cons, List.map_nil, Int.ofBytes, List.foldr_cons, List.foldr_nil, Int.zero_mul,
     Int.zero_add, Option.getD_some, BitVec.ofInt_natCast]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `keep`'s test (`cmpb $0`): taken exactly when `keep` is false. -/
 theorem keep_c [Labels] {E : Env} {m : MachineData} (hl : E.load 0 23 1 = BitVec.ofNat 64 (keepB m).toNat)
     {c : Bool} (h : (SBool.cmp .eq .W8 (.load 0 23 1) (.lit 0)).eval E = c) : keepOf m = !c := by
@@ -55,7 +55,7 @@ theorem keep_c [Labels] {E : Env} {m : MachineData} (hl : E.load 0 23 1 = BitVec
     rw [h2]
     simp only [bne_iff_ne, ne_eq, h0, not_false_eq_true, Bool.not_false]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The segments' count times `c`, as the binary computes it. -/
 theorem seg_val : ∀ d < 25, 1 ≤ d →
     BitVec.ofNat 64 24 / BitVec.ofNat 64 d * BitVec.ofNat 64 12800 = BitVec.ofNat 64 (12800 * (24 / d)) ∧
@@ -141,7 +141,7 @@ theorem TF.stepB {m : MachineData} (hpre : Pre m) {g : Nat} {sP uP : BitVec 64} 
   · rw [hf _ h23]
     exact h.keep
 
-omit [XHost] in
+omit [XHostV] in
 /-- `Out` bytes of a later memory are `Out` bytes of an earlier one it keeps. -/
 theorem out_back {m : MachineData} {d d1 : DataMem} (hk : Kept d d1) {q : BitVec 64} (h : Out m d1 q) : Out m d q := by
   rcases h with h | h | h
@@ -154,7 +154,7 @@ theorem out_back {m : MachineData} {d d1 : DataMem} (hk : Kept d d1) {q : BitVec
       rw [h] at this
       exact absurd this (by decide)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The frame's words at 285 from those at 238 and the two the walk wrote. -/
 theorem cf285 {m d : MachineData} {g : Nat} {sP uP : BitVec 64} (hcf : CallFrame m (G m) (wsB m g sP uP) d)
     (h32 : word d.dmem (G m + BitVec.ofNat 64 32) = BitVec.ofNat 64 (lenOf m))

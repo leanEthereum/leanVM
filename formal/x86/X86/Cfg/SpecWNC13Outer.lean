@@ -16,7 +16,7 @@ open X86.Sym X86.Cfg X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The entry**: the pushes, the frame, the closure's copies; the first block's head, or no blocks. -/
 theorem entryW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreX m) :
@@ -160,7 +160,7 @@ open X86.Sym X86.Cfg X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A block's head through `block`**: its tasks' bounds, the messages zeroed. -/
 theorem hstepW {k : Nat} (hp : Placed code k) (hbl : SpecW (Labels.label blockL) Block.Pre Block.Wt Block.Post)
@@ -241,7 +241,7 @@ open X86.Sym X86.Cfg X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The task range**: the first task's head, or for an empty range the block's tail with the messages zero. -/
 theorem bstepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreX m) {b : Nat} (st : MachineState)
@@ -376,7 +376,7 @@ open X86.Sym X86.Cfg X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The first copy**: the messages to the scratch at 1312. -/
 theorem c1StepW {k : Nat} (hmc : SpecW (Labels.label "memcpy") Memcpy.Pre Memcpy.Wt Memcpy.Post) {m : MachineData}
@@ -595,7 +595,7 @@ open X86.Sym X86.Pilot.NC13Model X86.Pilot.NC13Inv X86.Pilot.NC13Steps1 X86.Pilo
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem tasksW {k : Nat} (htask : TaskOkYW k) {m : MachineData} (hpre : PreY m) {b task : Nat} (st : MachineState)
     (hT : At58 k m b task st) : Eventually (wstep (Wt m)) (AtT k m b) st :=

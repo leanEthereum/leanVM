@@ -90,7 +90,7 @@ theorem self_W {d : DataMem} {ps : List (BitVec 64 × Nat)} (h : Lay K m d ps) :
 def FX (K : Nat) (m : MachineData) (x : BitVec 64 × Nat) (q : BitVec 64) : Prop :=
   InRange x.1 x.2 q ∨ InRange base size q ∨ ((W K m).toNat ≤ q.toNat ∧ q.toNat < (B m).toNat + 16)
 
-variable [XHost]
+variable [XHostV]
 
 section
 variable {d : DataMem} {x : BitVec 64 × Nat} {ps : List (BitVec 64 × Nat)}
@@ -254,7 +254,7 @@ theorem h2_after (hpre : Pre K m) {x : BitVec 64 × Nat} {ps : List (BitVec 64 �
 def RK (d d' : DataMem) (r : BitVec 64 × Nat) : Prop :=
   ∀ i < r.2, d'.get? (r.1 + BitVec.ofNat 64 i) = d.get? (r.1 + BitVec.ofNat 64 i)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem hdr_words {d d' : DataMem} {v : BitVec 64} (h : RK d d' (v, 24)) :
     word d' v = word d v ∧ ptrAt d' v = ptrAt d v ∧ lenAt d' v = lenAt d v ∧ capAt d' v = capAt d v ∧
       blkR d' v 16 = blkR d v 16 := by
@@ -267,7 +267,7 @@ theorem hdr_words {d d' : DataMem} {v : BitVec 64} (h : RK d d' (v, 24)) :
   unfold blkR blkAt
   rw [hp, hc]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- Elements in a kept range. -/
 theorem elV_keep {d d' : DataMem} {p : BitVec 64} {n : Nat} (h : RK d d' (p, 16 * n)) : elV d' p n = elV d p n := by
   unfold elV
@@ -276,7 +276,7 @@ theorem elV_keep {d d' : DataMem} {p : BitVec 64} {n : Nat} (h : RK d d' (p, 16 
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact h _ (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A vector whose header and block are kept**, its block in a layout. -/
 theorem vec_keep {d d' : DataMem} {v : BitVec 64} {ps : List (BitVec 64 × Nat)} (hv : VecAt d v 16)
     (hh : RK d d' (v, 24)) (hb : RK d d' (blkR d v 16)) (hL : Lay K m d' ps) (hr : blkR d v 16 ∈ ps) :

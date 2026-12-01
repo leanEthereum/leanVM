@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem T_trunc (hpre : ∀ {m : MachineData}, Pre m → XmulXAt.T.toNat < 2 ^ 32) {m : MachineData} (hp : Pre m)
     (E : Env) : (Sym.un .trunc .W32 (.label XmulXAt.cL)).eval E = XmulXAt.T := by

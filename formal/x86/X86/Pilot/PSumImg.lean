@@ -71,7 +71,7 @@ theorem inRange_off (a : BitVec 64) {i n : Nat} (h : i < n) : InRange a n (a + B
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`ImgApart` item by item.** -/
 theorem imgAll {R : List (BitVec 64 × Nat)} (h : ImgApart R) :

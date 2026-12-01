@@ -32,7 +32,7 @@ def SQ (m : MachineData) : Nat := (word m.dmem (spQ m)).toNat
 def rowQ (m : MachineData) (i : Nat) : BitVec 64 := outQ m + BitVec.ofNat 64 (128 * i)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Chunk `i` written, over the dispatch entry's values. -/
 def ChunkAt (m : MachineData) (d : DataMem) (i : Nat) : Prop :=
@@ -116,7 +116,7 @@ theorem rowQ_add (m : MachineData) {s i : Nat} (h : s ≤ i) :
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 128 * s + 128 * (i - s) = 128 * i by omega]
 
 section
-variable [XHost] {m m1 : MachineData} {s e : Nat}
+variable [XHostV] {m m1 : MachineData} {s e : Nat}
 
 /-- The range's chunks inside the whole output. -/
 theorem out_part (hA : At m) (hs : s < e) (he : e ≤ nOf m) :
@@ -192,7 +192,7 @@ theorem eOf_eq (hA : At m) (hi : TaskIn famB m s e m1) (he : e ≤ nOf m) : NC33
   show e % 2 ^ 64 = e
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- `NC33Model.T` from the task's stack window. -/
 theorem stk_of (hk : StackOk m1 1376) :
     1376 ≤ (rspOf m1).toNat ∧ Mapped m1.dmem (NC33Model.T m1) 1376 ∧ NoWrap (NC33Model.T m1) 1376 := by

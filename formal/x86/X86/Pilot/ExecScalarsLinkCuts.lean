@@ -50,7 +50,7 @@ theorem TG.ok {mw0 : MemW} {a2 a3 j : Nat} (h : TG mw0 a2 a3 j) : (tm mw0 a2 a3 
   · exact h.2.1
   · exact h.2.2
 
-variable [AllocModel] [XHost] {S : Sem} (GR : GRep S)
+variable [AllocModel] [XHostV] {S : Sem} (GR : GRep S)
 
 /-- **What the link's cuts keep**, the `Mem` at `mw`. -/
 structure LK (m : MachineData) (s : StW S.G) (a1 a2 a3 : Nat) (mw : MemW) (g : S.G) (st : MachineState) : Prop where

@@ -21,7 +21,7 @@ open X86.Pilot.NC35Steps2 X86.Pilot.NC35BodyPre3 X86.Pilot.FieldDot
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-! ## The model's state -/
 
@@ -63,7 +63,7 @@ theorem qs_dot {m : MachineData} {t h p : Nat} {w : Nat → BitVec 64} {s : Bool
 /-! ## `dot_block` as the binary accumulates it -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Word `J` of turn `j`'s products: element `e = 2 (J / 8) + J / 2 % 2`, limb `J / 4 % 2` of `pi`, half `J % 2`. -/
 def oW (m : MachineData) (t h p j J : Nat) : BitVec 64 :=
@@ -101,7 +101,7 @@ theorem xs128_ext (n : Nat) (F : Nat → BitVec 128) (s : Nat) :
   | succ n ih => simp only [xs128, xs, BitVec.extractLsb'_xor, ih]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Word `J (e, c, q)` of the sums is `xs128`'s words over the elements `8 t + e`. -/
 theorem dA_J {m : MachineData} {t h p e c q : Nat} (hc : c < 2) (hq : q < 2) :

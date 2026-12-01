@@ -26,7 +26,7 @@ theorem g224 (m : MachineData) : G m + BitVec.ofNat 64 224 = rspOf m + 8#64 := b
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The test of `flushes`' length against zero. -/
 theorem fn_cmp {E : Env} {n : Nat} (h : E.load 1 16 8 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
@@ -54,7 +54,7 @@ theorem end_eval {E : Env} {p : BitVec 64} {n : Nat} (h8 : E.load 1 8 8 = p)
 
 end
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The heap at the entry**: no flush pushed. -/
 theorem heap0 {D : Nat} {m : MachineData} (hpre : Pre D m) (ps : Nat → BitVec 64) :

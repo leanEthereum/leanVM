@@ -18,9 +18,9 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem flS_le : flS ≤ stack + 4096 := by unfold flS NC10Model.WIN; omega
 
 /-- **The fill's dispatch precondition.** -/

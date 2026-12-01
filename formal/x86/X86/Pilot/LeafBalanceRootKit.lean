@@ -28,13 +28,13 @@ theorem pair_hi_lo (x : V) : pair (FieldPowers.hi x) (FieldPowers.lo x) = x := b
   · simp [h, show 64 + (i - 64) = i by omega, show i - 64 < 64 by omega]
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
 
 /-- The levels' blocks of the three trees. -/
 def levsBlks (d : DataMem) (m : MachineData) : List (BitVec 64 × Nat) :=
   (List.range 3).flatMap fun t' => levBlks d (fa m (1728 + 24 * t'))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem mem_levs {d : DataMem} {t : Nat} (ht : t < 3) {r : BitVec 64 × Nat}
     (hr : r ∈ levBlks d (fa m (1728 + 24 * t))) : r ∈ levsBlks d m :=
   List.mem_flatMap.mpr ⟨t, List.mem_range.mpr ht, hr⟩

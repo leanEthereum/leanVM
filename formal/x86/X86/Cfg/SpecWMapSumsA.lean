@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums_ea3dd269 X86.Pilot.MapSumsW
 @[expose] public section
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 /-- **A turn**: a trap is refuted; the next turn's head, or the last turn's exit (`h3`). -/
 theorem turnW (hp : Placed code k) (hpre : Pre m) {o : Nat} (ho : o < 4) {S0 S1 S2 S3 : SState} {s3 : Stop}
@@ -97,7 +97,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums_ea3dd269 X86.Pilot.MapSumsW
 @[expose] public section
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 /-- **The loop over the maps**: from any turn's head, the last turn's exit. -/
 theorem quarterW (hp : Placed code k) (hpre : Pre m) {o : Nat} (ho : o < 4) {S0 S1 S2 S3 : SState} {s3 : Stop}
@@ -128,7 +128,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums_ea3dd269 X86.Pilot.MapSumsW
 @[expose] public section
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 /-- **To `memset` and back**: the sums zero. -/
 theorem toMW (hp : Placed code k) (hms : SpecW (Labels.label "memset") Memset.Pre Memset.Wt Memset.Post) (hpre : Pre m)

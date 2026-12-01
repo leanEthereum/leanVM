@@ -19,7 +19,7 @@ open X86.Sym X86.Code.F.Transform_in_cache_c61cfb78
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The entry**: the return if the block is `num_ntts` words (`r = 0`), else turn 0's head. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :

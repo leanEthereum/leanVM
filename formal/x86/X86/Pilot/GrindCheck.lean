@@ -178,7 +178,7 @@ theorem bzhi_ok (p x : BitVec 64) (hx : x.toNat % 2 ^ 32 < 256) :
 def F (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 1000
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: no challenge held, at most four scalars pending, `bits < 256` (the callers'); the transcript,
 the proof record, the stream element (when in bounds) and the stack data memory, apart, not wrapping; the stack

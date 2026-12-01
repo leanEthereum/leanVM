@@ -18,7 +18,7 @@ open X86.Pilot.ADCallees.RoundAD (selfOf msOf csOf uOf mOf hdrs blks msg smp)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K k : Nat} {m : MachineData}
 
 theorem r2_geo (hpre : Pre K m) {d : MachineData} (hsp : rspOf d = B m + BitVec.ofNat 64 8) :
     (rspOf d).toNat = (B m).toNat + 8 ∧ (Reserve.W d).toNat = (B m).toNat + 8 - (stack + 216) := by

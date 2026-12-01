@@ -61,7 +61,7 @@ theorem trunc_lt {v : BitVec 64} (h : v.toNat < 2 ^ 32) : UnOp.apply .trunc .W32
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A word of the `GPow` at `o` kept by a change inside the window. -/
 theorem selfWord {m : MachineData} (hpre : Pre m) {d : DataMem}

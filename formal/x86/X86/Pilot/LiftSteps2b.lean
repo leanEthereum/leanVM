@@ -73,9 +73,9 @@ def jwW : List Nat := [64, 192, 288, 320]
 theorem wD1_some : (divState .W64 .r9 wD1.S0).isSome = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem rf_keep {m : MachineData} {h i : Nat} {st st' : MachineState} (hR : RF m h i st)
     (hk : ∀ o ∈ rfW, fwd m st'.data.dmem o = fwd m st.data.dmem o)
     (h12 : st'.data.regs.get64 .r12 = st.data.regs.get64 .r12) : RF m h i st' :=
@@ -87,7 +87,7 @@ theorem rf_keep {m : MachineData} {h i : Nat} {st st' : MachineState} (hR : RF m
     ⟨(hk 40 (by simp [rfW])).trans hR.rw.w40, (hk 80 (by simp [rfW])).trans hR.rw.w80,
       (hk 112 (by simp [rfW])).trans hR.rw.w112, (hk 120 (by simp [rfW])).trans hR.rw.w120⟩⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem jw_keep {m : MachineData} {h i done j : Nat} {st st' : MachineState} (hJ : JW m h i done j st)
     (hk : ∀ o ∈ jwW, fwd m st'.data.dmem o = fwd m st.data.dmem o)
     (hbx : st'.data.regs.get64 .rbx = st.data.regs.get64 .rbx)
@@ -97,7 +97,7 @@ theorem jw_keep {m : MachineData} {h i done j : Nat} {st st' : MachineState} (hJ
     (hk 192 (by simp [jwW])).trans hJ.w192, (hk 288 (by simp [jwW])).trans hJ.w288,
     (hk 320 (by simp [jwW])).trans hJ.w320⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A run is never empty. -/
 theorem run_pos {m : MachineData} {h i done : Nat} (hz : eqLoN m i ≠ 0) (hd : done < lenN m h i) :
     0 < runN m h i done := by

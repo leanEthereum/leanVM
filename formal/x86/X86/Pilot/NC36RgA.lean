@@ -31,7 +31,7 @@ theorem riEq {m d d' : MachineData} (h : d'.dmem = d.dmem) (r : RegInv m.dmem �
   rw [h]
   exact r
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Post`, and `RegInv` kept. -/
 def PostRg (m m' : MachineData) : Prop := Post m m' ∧ (RegInv m.dmem → RegInv m'.dmem)

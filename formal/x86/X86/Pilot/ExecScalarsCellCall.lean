@@ -60,7 +60,7 @@ theorem cellOf_shift {d d' : DataMem} {a a' : BitVec 64} (hm : Mapped d a 24)
   unfold cellOf u32 word wordN
   rw [L0, L 8 8 (by decide), L 16 4 (by decide), L 20 1 (by decide)]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`Mem::cell` called from the loop**: its precondition at the call leaf `d1`, and after it the output at frame
 offset 64 is the decoded `Mem`'s cell `c`, the change from the cut scratch. -/

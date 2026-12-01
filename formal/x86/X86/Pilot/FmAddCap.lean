@@ -18,7 +18,7 @@ open X86.Code.F.Add_cbd8d89a (code)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`Mid` through stack writes** below the return address. -/
 theorem mid_stack {m : MachineData} (hpre : Pre m) {d d' : DataMem} {n : Nat} {ts : List (Tm × V)} {kv : V}

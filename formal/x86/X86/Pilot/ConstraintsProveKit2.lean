@@ -65,9 +65,9 @@ theorem apart_new {d : DataMem} {r : BitVec 64 × Nat} (hn : NewBlk d 0 0 r) (hr
     exact absurd this (by simp)
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of an owned block is not data memory at the entry, or of the prover state's old blocks. -/
 theorem blk_new {d : DataMem} {bs : List (BitVec 64 × Nat)} (hH : Heap K m d bs) {r : BitVec 64 × Nat}
     (hr : r ∈ bs) {q : BitVec 64} (hq : InRange r.1 r.2 q) : OldFree m q := by
@@ -78,7 +78,7 @@ theorem blk_new {d : DataMem} {bs : List (BitVec 64 × Nat)} (hH : Heap K m d bs
   have := hH.new r hr (q - r.1).toNat hq
   rwa [e] at this
 
-omit [XHost] in
+omit [XHostV] in
 /-- An owned block apart from the writable ranges where both are nonempty. -/
 theorem blk_wr {d : DataMem} {bs : List (BitVec 64 × Nat)} (hH : Heap K m d bs) {r w : BitVec 64 × Nat}
     (hr : r ∈ bs) (hw : w ∈ wrL K m) (h1 : r.2 ≠ 0) (h2 : w.2 ≠ 0) : Apart r.1 r.2 w.1 w.2 := by
@@ -87,7 +87,7 @@ theorem blk_wr {d : DataMem} {bs : List (BitVec 64 × Nat)} (hH : Heap K m d bs)
   rw [List.pairwise_append] at hs
   exact hs.2.2 r hr w hw h1 h2
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Two ranges with no common byte, both nonempty, are apart. -/
 theorem apart_of_notIn {a b : BitVec 64} {n k : Nat} (hn : 0 < n) (hk : 0 < k) (ha : NoWrap a n)
     (h : ∀ i < n, ¬InRange b k (a + BitVec.ofNat 64 i)) : Apart a n b k := by
@@ -107,7 +107,7 @@ theorem apart_of_notIn {a b : BitVec 64} {n k : Nat} (hn : 0 < n) (hk : 0 < k) (
     rw [BitVec.add_zero, BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; exact hab)]
     omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **A block of bytes `OldFree` is apart from a range data memory at the entry off the prover state's old blocks**,
 neither empty. -/
 theorem apart_old {r : BitVec 64 × Nat} (hn : ∀ i < r.2, OldFree m (r.1 + BitVec.ofNat 64 i)) (hrn : NoWrap r.1 r.2)
@@ -180,7 +180,7 @@ theorem body_blk (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {b
     rw [hlv q]
     exact hB.lv q hq hn
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The owned blocks, through writes inside one of them.** -/
 theorem heap_blk {d d' : DataMem} {bs : List (BitVec 64 × Nat)} (hH : Heap K m d bs) {r : BitVec 64 × Nat}
     (hr : r ∈ bs) {X : BitVec 64 → Prop} (hf : SameOutside d d' X) (hX : ∀ q, X q → InRange r.1 r.2 q)

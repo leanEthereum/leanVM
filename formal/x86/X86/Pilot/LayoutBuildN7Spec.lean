@@ -18,7 +18,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_d2ffa4e2 X86.P
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Slot `g`'s block. -/
 def bP (m : MachineData) (d : DataMem) (g : Nat) : BitVec 64 := word d (slot m g + BitVec.ofNat 64 8)

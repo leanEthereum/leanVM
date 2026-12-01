@@ -59,7 +59,7 @@ theorem win_not_old {m : MachineData} (h : Pre m) {b : BitVec 64} {k : Nat} (h1 
   obtain ⟨-, -, -, -, -, hap, -⟩ := h.hdr.own hc
   exact apart_in hap.symm h1 h2
 
-variable [XHost]
+variable [XHostV]
 
 /-- At `memcpy`'s call: `n ≠ 0`, room made. -/
 structure AtMc (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -109,7 +109,7 @@ theorem mcGeo {k : Nat} {m : MachineData} (h : Pre m) {st : MachineState} (hA : 
   obtain ⟨-, -, -, -, -, -, hap⟩ := h.hdr.own hc
   exact hap.symm
 
-omit [XHost] in
+omit [XHostV] in
 /-- The window's numbers. -/
 theorem fz {m : MachineData} (h : Pre m) :
     (F m - BitVec.ofNat 64 40).toNat = (rspOf m).toNat - 88 ∧ (WS m).toNat = (rspOf m).toNat - (stack + 248) ∧

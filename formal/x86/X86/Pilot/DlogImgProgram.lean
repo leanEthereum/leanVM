@@ -19,7 +19,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Dlog.Pre` with no table: `F64::inv`'s steps from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -86,7 +86,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GPowX X86.Pilot.ExtKit
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `LogBelow.Pre` with no table: `F64::inv`'s steps from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -158,7 +158,7 @@ open X86.Sym X86.Code.F.Execute_dlog_at_8e8a41e6 X86.Alloc X86.AllocModel X86.Pi
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `ExecDlogAt.Pre` with no table: `F64::inv`'s steps from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -231,7 +231,7 @@ open X86.Pilot.ExecDlogAt (cD segD offD pageD srcD loD hiD BoxD)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `ExecLogAt.Pre` with no table: `F64::inv`'s steps from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where

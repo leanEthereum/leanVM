@@ -47,7 +47,7 @@ theorem frame_of_wr {F p : BitVec 64} (hF : NoWrap F 2752) (h : Wr F p) : InRang
     fun h => h.widen (by omega) hF (by omega)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A walk whose writes `writesWithin` places in the frame but the splat and lane `a`'s address slot changes only
 that. -/

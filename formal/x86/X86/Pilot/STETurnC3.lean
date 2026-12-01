@@ -62,7 +62,7 @@ theorem wr38 [Labels] {m : MachineData} {d : MachineData} {e y : BitVec 64} {R :
   · rw [← ez, hm1.word hwf (r := 2) (sz := 48) (by rw [hrg]; rfl) rfl (o := 40) (by decide), hm2]
     rfl
 
-variable [AllocModel] {K : Nat} {o : BitVec 64} {hs os : List Strm} [XHost]
+variable [AllocModel] {K : Nat} {o : BitVec 64} {hs os : List Strm} [XHostV]
 
 /-- **The lengths, the next turn or the return.** -/
 theorem turn38 (hsz : 0 < size) (hK : 344 ≤ K) {k : Nat} (hp' : Placed code k) {m : MachineData}

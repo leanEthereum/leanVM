@@ -118,7 +118,7 @@ def clW (m : MachineData) (p : BitVec 64) : List (Nat × BitVec 64) :=
     (56, B m + BitVec.ofNat 64 24), (64, B m + BitVec.ofNat 64 48), (72, B m + BitVec.ofNat 64 40), (80, tmP m),
     (88, sqP m), (96, B m + BitVec.ofNat 64 32), (104, p)]
 
-variable [XHost]
+variable [XHostV]
 
 /-- **At `dispatch`'s entry** `md` from `project`'s entry `m`: RSP at `B`, the tasks of `New_call_35` over the closure
 at `B + 56`, the frame's words, the parts fresh and live, the rest outside the stack, the registry and what was not

@@ -37,9 +37,9 @@ theorem observeAll_z : ∀ (xs : List (List (BitVec 64))) {t : T}, (∀ j, 25 �
   | _ :: xs, _, hz, hn => observeAll_z xs (absorb_z hz hn _ _ _) (absorb_n hn)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The two sends** `add_round_poly` makes, as moves. -/
 theorem arpPs {d2 d3 : MachineData} {p : BitVec 64} {x y : P} (hself : RoundPoly.selfOf d2 = p)
     (hn3 : RoundPoly.nOf d2 = 3) (heq : RoundPoly.eqOf d2 = 0) (he0 : RoundPoly.elemAt d2 0 = [x.1, x.2])

@@ -45,7 +45,7 @@ theorem cnt_eval [Labels] (E : Env) (h : (E.load 0 1016 8).toNat = 2 * (E.regs .
 
 theorem cellsTo_zero (I : In) : cellsTo I 0 = [I.cnt] ++ List.replicate 3 0 := rfl
 
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 omit [AllocModel] in
 theorem inOf_npi (m : MachineData) : (inOf m).npi = npi m := by simp only [inOf]

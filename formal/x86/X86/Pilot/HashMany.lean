@@ -20,7 +20,7 @@ open X86.Sym X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A group of four inputs**: from its head to the next group's head or past the groups. -/
 theorem group {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)

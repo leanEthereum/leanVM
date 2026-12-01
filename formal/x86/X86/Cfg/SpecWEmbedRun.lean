@@ -34,7 +34,7 @@ open X86.Sym X86.Code.F.Kernels_embed_run_82bfd8a1 X86.Pilot.VecBytes X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the output, the stack below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := Wr m

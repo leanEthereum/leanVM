@@ -42,7 +42,7 @@ namespace X86.Pilot
 
 /-- `ProverState::sample_vec` with `self`'s first word zero after a sample: its contract at its address in the
 program, `sample`'s and `__rust_alloc`'s (nonnull) discharged. -/
-theorem sampleVecZ [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem sampleVecZ [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Sample_vec_3beaba58.offset) SampleVec.Pre SVz.PostZ :=
   SVz.specZ (X86.Code.F.Sample_vec_3beaba58.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
@@ -51,7 +51,7 @@ theorem sampleVecZ [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc :
 
 /-- `ProverState::add_scalars` keeping `Alloc.RegInv`: its contract at its address in the program, `add_scalar`'s
 discharged, libc's allocator succeeding. -/
-theorem proverAddScalarsRg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem proverAddScalarsRg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Add_scalars_7c6020c4.offset) AddScalars.Pre SOCS48.ASPost :=
   AddScalars.specRg (X86.Code.F.Add_scalars_7c6020c4.placed h)
     (Spec.at_entry (X86.Code.F.Add_scalar_364b598d.placed h) X86.Code.F.Add_scalar_364b598d.entry_at (proverAddScalar h hlibc))

@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NewCall0Model X86.Pilot.NewC
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `__rust_alloc(n, 8)` call** from a walk's leaf. -/
 theorem ra_call {k ret : Nat} {env : Env} {l : Label}
@@ -148,7 +148,7 @@ theorem ra_call {k ret : Nat} {env : Env} {l : Label}
   · rw [inRange_iff (by omega), hwin] at h
     omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A block fresh since the head through `__rust_alloc`**: kept, its bytes kept, apart from the new block. -/
 theorem blk_ra (hpre : Pre m) {st1 st2 : MachineState} (hk0 : Kept m.dmem d0) {p : BitVec 64} {n' : Nat}
     (hFB : FB d0 st1.data.dmem p n') {a : BitVec 64} {n : Nat} (hn : 0 < n) (hna : NoWrap a n)

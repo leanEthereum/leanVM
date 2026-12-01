@@ -15,7 +15,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `BitFold::new` (`stable_primitives`): its contract at its address in the program, libc's `malloc` succeeding. -/
-theorem bitFoldNew [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem bitFoldNew [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.New_308451b4.offset) New3.Pre New3.Post :=
   New3.spec (X86.Code.F.New_308451b4.placed h) hlibc.mallocOk (memset h) (memcpy h)
 

@@ -19,7 +19,7 @@ open X86.Pilot.FromSums (eqL inR_ex none_of_kept)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The result and the tail jump to `free`**. -/
 theorem toEnd {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)

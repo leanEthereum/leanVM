@@ -83,7 +83,7 @@ def rvOf (m : MachineData) (dm : DataMem) (d : MachineData) (t : Nat) : List Nat
     (wordN dm (fa m 72) 4).toNat % 2 ^ 32]
 
 section
-variable [XHost] (k K : Nat) (m : MachineData)
+variable [XHostV] (k K : Nat) (m : MachineData)
 
 /-- **Back from `Reader::fill` at 178**, at record `j`: AL whether 44 bytes were left, if so the record's bytes at
 1920 and the reader past them; RBX the last pc, R12 `j`, R15 the reader. -/
@@ -166,7 +166,7 @@ end
 /-! ## The steps -/
 
 section
-variable [XHost] (M : Ms) (k K Kn Kc : Nat)
+variable [XHostV] (M : Ms) (k K Kn Kc : Nat)
 
 variable {M k K Kn Kc}
 

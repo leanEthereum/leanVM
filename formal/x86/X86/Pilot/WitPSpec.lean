@@ -57,7 +57,7 @@ theorem whole_eq {C : Callees} {R : Rep C} {m : MachineData} (hn : (instOf m).le
 /-! ## The contract -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The layer loop**: from the head at step `i`, `n = depth - i` layers left, the loop's exit. -/
 theorem loop {C : Callees} {R : Rep C} {K k : Nat} (hs : Steps C R K k) {m : MachineData} (hpre : Pre C R K m)

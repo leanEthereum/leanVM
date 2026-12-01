@@ -20,11 +20,11 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.PushKit X8
 @[expose] public section
 
 /-- The second phase's exits: the return, the next head. -/
-def Q2 [XHost] [AllocModel] (k : Nat) (m : MachineData) (R : Nat) (st : MachineState) : Prop :=
+def Q2 [XHostV] [AllocModel] (k : Nat) (m : MachineData) (R : Nat) (st : MachineState) : Prop :=
   Ret m st ∨ ∃ g', At2H k m 24 [] c4 (Inv4 m) g' st ∧ iR g' = R + 1
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 theorem cmp2 (hpre : PreV m) {g : Nat → BitVec 64} {st : MachineState} (hA : At2H k m 24 [] c6 (Inv6 m) g st) :
     (SBool.cmp .eq .W8 (.bin .merge .W8 (.reg .rbp) (.un .trunc .W8 (.loadx 2 0 (.var 41) 1)))

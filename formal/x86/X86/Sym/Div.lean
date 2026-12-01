@@ -33,7 +33,7 @@ def leafState (lv : Option (List Leaf)) (i : Nat) (dflt : SState) : SState :=
 
 /-- **`DIV` with RDX zero**: from a state at it, a nonzero divisor, the machine reaches the next directive in the
 state `divState` describes. -/
-theorem div_ok [XHost] {env : Env} {k : Nat} {p : Program} {w : Width} (hw : (w == .W8) = false) {r : Reg64}
+theorem div_ok [XHostV] {env : Env} {k : Nat} {p : Program} {w : Width} (hw : (w == .W8) = false) {r : Reg64}
     (hdp : (divD w r :: p).IsInfixAt Host.prog k) {S S' : SState} {m : MachineData} (hwf : env.WF)
     (hm : Match env S m) (h : divState w r S = some S') (hdx : (m.regs.get (.low .rdx w)).toNat = 0)
     (hb : (m.regs.get (.low r w)).toNat ≠ 0) :
@@ -43,7 +43,7 @@ theorem div_ok [XHost] {env : Env} {k : Nat} {p : Program} {w : Width} (hw : (w 
   have hA := hm.getR ha
   have hB := hm.getR hb'
   rw [hB] at hb
-  apply X86.eventually_of_interp hdp
+  apply X86.eventually_of_interpL (.of_instr hdp rfl) hdp
   show (@Operation.interp _ ⟨.W64⟩ w (.div (.reg (.low r w))) ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ m
     (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All _
   unfold Operation.interp

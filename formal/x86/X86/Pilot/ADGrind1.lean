@@ -22,7 +22,7 @@ open X86.Pilot.KeccakF (tbl rcL)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-! ## The grind's points -/
 
@@ -137,9 +137,9 @@ theorem ab_fsO (hpre : Pre K Kc m) {d d' : MachineData} (hsp : rspOf d = R0 m) {
 
 /-! ## `first_nonce` -/
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem m0_size : ((X86.Code.image.find m0L).map fun p => usizes p.1) = some 32 := by decide +kernel
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem m1_size : ((X86.Code.image.find m1L).map fun p => usizes p.1) = some 32 := by decide +kernel
 
 /-- **An item of the loaded image at a cut**, as at the entry. -/

@@ -43,7 +43,7 @@ theorem popW {m : MachineData} {c q : BitVec 64} {d : DataMem} (hw : WordsAt d (
   · exact ⟨by decide, hw (152, reg m .rbp) (by simp [ws5, ws4, ws3, ws2, ws1, ws0, wsS])⟩
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

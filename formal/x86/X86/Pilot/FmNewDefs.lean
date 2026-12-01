@@ -63,7 +63,7 @@ def alOf (m : MachineData) : List V := esAt m.dmem (alP m) (alN m)
 def kNeed (b : Blk) : Nat := 208 * Coord.depthL b.coords + 560
 
 section
-variable [XHost] [AllocModel] (K : Nat) (b : Blk)
+variable [XHostV] [AllocModel] (K : Nat) (b : Blk)
 
 /-- A byte the call only reads: data memory, off the stack below the return address, the registry and the output. -/
 def RoN (m : MachineData) (q : BitVec 64) : Prop :=

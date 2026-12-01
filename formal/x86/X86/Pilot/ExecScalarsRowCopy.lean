@@ -52,7 +52,7 @@ variable [AllocModel]
 /-- The copy's destination: `ptr + 4 len` of row `t`'s vector. -/
 def dstA (d : DataMem) (m : MachineData) (t len : Nat) : BitVec 64 := at' (ptrAt d (tv (Fr m) t)) (4 * len)
 
-variable [XHost]
+variable [XHostV]
 
 section
 variable {S : Sem} (GR : GRep S)

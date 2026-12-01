@@ -32,7 +32,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
 variable [AllocModel] (K : Nat) (o : BitVec 64) (hs os : List Strm)
 
 /-- **At the loop head before turn `t`.** -/
-structure Inv [XHost] (k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop where
+structure Inv [XHostV] (k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 15)
   lt : t < os.length
   rsp : rspOf st.data = B m + BitVec.ofNat 64 8
@@ -44,7 +44,7 @@ structure Inv [XHost] (k : Nat) (m : MachineData) (t : Nat) (st : MachineState) 
   hx : HSx K o hs os m (hExt hs (os.take t)) (oAt os t) st.data.dmem
 
 /-- The return with the postcondition. -/
-def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHostV] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post K o hs os m st.data
 
 variable {K o hs os}
@@ -93,7 +93,7 @@ theorem rbp_eval (n : Nat) :
   rw [hc, Nat.shiftLeft_eq]
   omega
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The entry**: no streams, the return; else turn 0. -/
 theorem entry (hsz : 0 < size) (hK : 344 ≤ K) {k : Nat} (hp' : Placed code k) (hp : Pre K o hs os m) :

@@ -61,7 +61,7 @@ theorem ldByte [Labels] {E : Env} {d : DataMem} {B : BitVec 64} {b y : Nat} (hb0
   rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The product's byte `b` at frame `1760 + b`. -/
 theorem frame_byte {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) {v : V}

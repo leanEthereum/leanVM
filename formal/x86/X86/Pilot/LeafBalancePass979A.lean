@@ -38,9 +38,9 @@ theorem wsView {d d0 d1 : DataMem} {m : MachineData} {L : LSt} (hw : WordsAt d (
   all_goals exact hm _ (by simp)
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`SrcF` through steps** keeping its frame ranges and blocks. -/
 theorem SrcF.keep {point : List V} {j : Nat} {r : Option V} {L : LSt} {st0 st' : MachineState}
     (hs : SrcF m point j r L st0)

@@ -59,7 +59,7 @@ structure VVAt (m : MachineData) (d0 d : DataMem) (hs : List (BitVec 64)) (h : B
     Apart (ptrAt d h) (capAt d h * 24) base size ∧ ∀ i < capAt d h * 24, d0.get? (ptrAt d h + BitVec.ofNat 64 i) = none
   el : ∀ i (hi : i < css.length), VCAt m d0 d hs (ptrAt d h + BitVec.ofNat 64 (24 * i)) css[i]
 
-variable [XHost]
+variable [XHostV]
 
 /-- The push side's coordinates of the first `i` flushes, and the pulled side's. -/
 noncomputable def pushCs (m : MachineData) (t i : Nat) : List (List Coord) :=

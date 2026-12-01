@@ -42,7 +42,7 @@ theorem shl_ofNat {x k : Nat} (hx : x < 2 ^ 64) (hs : shiftCount .W64 (BitVec.of
   rw [Nat.mod_eq_of_lt hx, Nat.mul_comm]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 variable {R : Nat}
 
 /-- The entry's environment: the frame (region 0), the closure (1). -/

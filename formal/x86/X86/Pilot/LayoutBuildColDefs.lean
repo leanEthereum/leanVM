@@ -39,7 +39,7 @@ def TasksI (m : MachineData) (B : Bufs) (t : Nat) (T : BitVec 64) (vp : Nat → 
       word d (vp i' + BitVec.ofNat 64 (16 * c' + 8)) = BitVec.ofNat 64 (chunkN m t i')
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Filled column `c`'s entry chosen** (465): RDX the entry; the next cursors at 80 and 48. -/
 structure AtK (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (t : Nat) (Pd : BitVec 64) (pcap : Nat)
@@ -68,12 +68,12 @@ structure AtIk (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (t : 
   ts : TS D V m B t Pd pcap ((T, 24 * nT m t) :: vecs vp (nT m t) (tw t)) (LK m B t T c) (DoneB t) st.data
   tasks : TasksI m B t T vp c i st.data.dmem
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The tasks' vectors are in `vecs`. -/
 theorem mem_vecs {vp : Nat → BitVec 64} {n w i : Nat} (hi : i < n) : (vp i, 16 * w) ∈ vecs vp n w :=
   List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- **`TasksAt` through a step** keeping the tasks' vector's and the tasks' buffers' words. -/
 theorem TasksAt.keep {m : MachineData} {B : Bufs} {t : Nat} {T : BitVec 64} {vp : Nat → BitVec 64} {c : Nat}
     {d d' : DataMem} (ht : TasksAt m B t T vp c d) (hc : c ≤ tw t)

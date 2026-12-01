@@ -60,7 +60,7 @@ def Q (m m' : MachineData) : Prop :=
     (2 ^ 28 ≤ Print.cP m → BoxAt m m' (reg m' .rax) 6 ∧ Kept m.dmem m'.dmem) ∧
     (∀ r, calleeSaved r = true → reg m' r = reg m r) ∧ m'.df = m.df
 
-variable [XHost]
+variable [XHostV]
 
 /-- **Arm 0**: `FrameAddress` notes its cell's power. -/
 theorem body {k : Nat} (hp : Placed code k)

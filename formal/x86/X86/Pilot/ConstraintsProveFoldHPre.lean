@@ -38,7 +38,7 @@ theorem tk_pos {L : Nat} (hL : 2 ≤ L) : 0 < tkF L := by
   exact (Nat.le_div_iff_mul_le h0).mpr (by omega)
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **The closure's values at the call.** -/
 structure Vals (m : MachineData) (d1 : MachineData) (p : BitVec 64) (L : Nat) : Prop where

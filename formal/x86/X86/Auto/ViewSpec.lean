@@ -85,7 +85,7 @@ structure TailAt (m d : MachineData) : Prop where
   df : d.df = m.df
 
 section
-variable [XHost] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
   {d : MachineData}
 
@@ -110,19 +110,19 @@ theorem At2H.tailAt (hA : At2H k m0 fsz O A P g st) (hst : st.data = m0) (hr : A
     simpa [Std.ExtHashMap.get?_eq_getElem?] using this
   · exact (At2H.reg0 hA hr hm fsz hsp).trans (below_add _ _)
 
-omit [XHost] in
+omit [XHostV] in
 theorem TailAt.saved {m d d' : MachineData} (ht : TailAt m d) (h : Saved d d') : Saved m d' :=
   ⟨fun r hr => (h.1 r hr).trans (ht.cs r hr), ht.mem ▸ h.2.1, h.2.2.trans ht.df⟩
 
 variable [AllocModel] in
-omit [XHost] in
+omit [XHostV] in
 /-- A callee's postcondition at the tail state is one at the entry. -/
 theorem PostB.tail {m d d' : MachineData} {F : List Rng} {p : BitVec 64} {n : Nat} (ht : TailAt m d)
     (h : PostB d d' F p n) : PostB m d' F p n :=
   ⟨ht.mem ▸ h.eff, ht.saved h.saved, ht.mem ▸ h.fresh, ht.mem ▸ h.adds⟩
 
 variable [AllocModel] in
-omit [XHost] in
+omit [XHostV] in
 theorem Sep.tail {m d : MachineData} {own ro : List Rng} (ht : TailAt m d) (h : Sep m.dmem own ro) :
     Sep d.dmem own ro := ht.mem ▸ h
 

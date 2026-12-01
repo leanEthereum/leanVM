@@ -114,7 +114,7 @@ def W (D : Nat) (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 (Kw D
 /-- The output's block, as `out` holds it at the return. -/
 def blk (m m' : MachineData) : BitVec 64 := word m'.dmem (outOf m + BitVec.ofNat 64 8)
 
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the stack (`Kw D` bytes of callees' window, the frame, the return address) data memory, not
 wrapping, apart from the registry, aligned as at a call, DF clear; `out`'s 24 bytes, `table`'s `8 len` (a Rust slice,

@@ -31,11 +31,11 @@ def callOkOL (σ0 : List (Nat × Sym)) (fsz o : Nat) (res : List (Reg64 × Nat))
     decide (B.heap.length ≤ A.heap.length) && aliasVarOk B && clim.contains (0, 0, o) && decide (o ≤ fsz + 8)
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {fsz c : Nat} {J : List (BitVec 64 × Nat)}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {fsz c : Nat} {J : List (BitVec 64 × Nat)}
   {A B : Cut2H} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
   {S : SState} {O : List (BitVec 64 × Nat)}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The callees' window over an erased entry**: the window's bytes not erased. -/
 theorem AllocWin.erase {X : BitVec 64 → Prop} (hw : AllocWin m0 fsz c)
     (hX : ∀ a, InRange (winBase m0 fsz c) (stack + c) a → ¬X a) : AllocWin (eraseM m0 X) fsz c :=

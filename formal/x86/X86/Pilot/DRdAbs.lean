@@ -20,7 +20,7 @@ open X86.Pilot.ADCallees.RoundAD (selfOf msOf csOf uOf mOf hdrs blks msg smp)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K : Nat} {m : MachineData}
 
 /-- **The first phase's frame**: only the state and the stack below the return address differ from the entry. -/
 def P1 (K : Nat) (m : MachineData) (d : DataMem) : Prop :=

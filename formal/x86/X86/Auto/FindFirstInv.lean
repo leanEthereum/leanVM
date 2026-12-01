@@ -25,7 +25,7 @@ open X86.Pilot.KeccakF (lanesAt)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 def Keep (m : MachineData) (g : Nat → BitVec 64) : Prop :=
   g 18 = reg m .rdi ∧ g 19 = fromP m ∧ g 20 = laneP m ∧ g 21 = bitsP m ∧ g 22 = tplP m ∧ g 23 = wOf m
@@ -45,7 +45,7 @@ def Ret (m : MachineData) (st : MachineState) : Prop :=
 
 /-! ## The views kit -/
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem Wr.step {d d' : DataMem} (hw : Wr m d) (h : SameOutside d d' fun a => ∃ c ∈ [(fb m 2928, 2928)], In c a) :
     Wr m d' := fun a ha => (h a ha).trans (hw a ha)
 

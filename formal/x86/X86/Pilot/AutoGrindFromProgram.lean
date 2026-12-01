@@ -17,7 +17,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- **`grind_from::<Sequential>`**, its contract as views. -/
-theorem grindFromV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) :
+theorem grindFromV [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Grind_from_9406dc17.offset) Auto.GrindFrom.PreV Auto.GrindFrom.PostV :=
   Auto.GrindFrom.spec (X86.Code.F.Grind_from_9406dc17.placed h) (memcpy h)
     (Spec.at_entry (X86.Code.F.Absorb_b294ecf2.placed h) X86.Code.F.Absorb_b294ecf2.entry_at (fsAbsorb h))

@@ -47,7 +47,7 @@ def rdL (tab : Nat) : Label :=
   else if tab = 4 then ".Lanon.f99abf87574b" else ".Lanon.242419c8e0b0"
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What every point of a row keeps: `Base` but RBP, row `i` in the stage, the rows before it staged. -/
 structure Fix (cv : Cv) (m : MachineData) (t j : Nat) (c p : BitVec 64) (i : Nat) (st : MachineState) : Prop where

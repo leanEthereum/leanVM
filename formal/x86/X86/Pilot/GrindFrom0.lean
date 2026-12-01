@@ -33,7 +33,7 @@ theorem w_ok : (w.S1.reg .rax == some (.lit 0) && w.S1.reg .rsp == some (.ptr 0 
   decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The frame: 616 bytes below the return address. -/
 def F (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 616
@@ -48,7 +48,7 @@ structure Pre (m : MachineData) : Prop where
 def Post (m m' : MachineData) : Prop :=
   reg m' .rax = 0 ∧ SameOutside m.dmem m'.dmem (InRange (F m) 616) ∧ Saved m m'
 
-omit [XHost] in
+omit [XHostV] in
 theorem esi0 [Labels] {E : Env} (h : (E.regs .rsi).toNat % 2 ^ 32 = 0) :
     BitVec.setWidth 32 (E.regs .rsi) = 0 := by
   apply BitVec.eq_of_toNat_eq

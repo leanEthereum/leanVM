@@ -30,7 +30,7 @@ def Post (K : Nat) (hs : List Strm) (m m' : MachineData) : Prop :=
     (∀ q, (m.dmem.get? q).isSome → ¬InAny (hBlksOf m.dmem (HPush.hOf m) hs) q → live m'.dmem q = live m.dmem q)
 
 /-- **`Hints::push` on the streams with liveness**, at its label. -/
-def PH [XHost] (K : Nat) : Prop := ∀ hs, Spec (Labels.label X86.Code.F.Push_e369d0fd.sym) (HPush.Pre K hs) (Post K hs)
+def PH [XHostV] (K : Nat) : Prop := ∀ hs, Spec (Labels.label X86.Code.F.Push_e369d0fd.sym) (HPush.Pre K hs) (Post K hs)
 
 /-- A vector's block, live. -/
 theorem own_lv {d : DataMem} {x : BitVec 64} {e : Nat} (h : VecAt d x e) (h0 : (blkR d x e).2 ≠ 0) :

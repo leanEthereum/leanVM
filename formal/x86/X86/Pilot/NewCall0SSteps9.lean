@@ -26,7 +26,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Code.F.N
 variable [AllocModel] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- A block fresh since the head misses the frame's words. -/
-theorem fresh_sbO [XHost] (hpre : Pre m) {st : MachineState} (h : SB m i d0 st) {p q : BitVec 64} {n : Nat}
+theorem fresh_sbO [XHostV] (hpre : Pre m) {st : MachineState} (h : SB m i d0 st) {p q : BitVec 64} {n : Nat}
     (hn : 0 < n) (hp : NoWrap p n) (hf : ∀ j < n, d0.get? (p + BitVec.ofNat 64 j) = none) (hq : InRange p n q) :
     ∀ o ∈ xbO, q.toNat < (R m).toNat + o ∨ (R m).toNat + o + 8 ≤ q.toNat := fun o ho => by
   obtain ⟨g0, -, g2, g3, g4, -, g6⟩ := geo hpre
@@ -43,7 +43,7 @@ theorem fresh_sbO [XHost] (hpre : Pre m) {st : MachineState} (h : SB m i d0 st) 
   rw [r_off hpre (by omega)] at hA
   omega
 
-variable [XHost]
+variable [XHostV]
 
 end
 

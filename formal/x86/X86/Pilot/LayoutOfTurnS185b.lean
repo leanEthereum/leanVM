@@ -28,7 +28,7 @@ theorem hdr_of {d d' : DataMem} {a a' : BitVec 64}
   rw [BitVec.add_zero, BitVec.add_zero] at this
   rw [this]
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The swap's writes are data bytes at the turn's base. -/
 theorem x185_d0 {m : MachineData} (hpre : Pre m) {d0 : DataMem} (hk0 : Kept m.dmem d0) {a : BitVec 64}

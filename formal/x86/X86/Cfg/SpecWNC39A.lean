@@ -26,7 +26,7 @@ open X86.Pilot.NC39Model
 
 theorem w0_w : allWithin (run code jumps cuts 0 S0) [(0, 8, 328)] = true := by decide +kernel
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The entry**: the first block's head, or the return of an empty range. -/
 theorem entryOkW {k : Nat} (hp : Placed code k) : NC39Iface.EntryOkW k := by
@@ -120,7 +120,7 @@ open X86.Pilot.NC39Model
 
 theorem w40_w : allWithin (run code jumps cuts 40 S40) [(0, 8, 328)] = true := by decide +kernel
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `malloc`**: `memset(p, 0, 16 n)`, the slots zero. -/
 theorem a40OkW {k : Nat} (hp : Placed code k) (hms : SpecWX Alloc.Reg (Labels.label "memset") Memset.Pre Memset.Wt
@@ -280,7 +280,7 @@ open X86.Pilot.NC39Model
 
 theorem w60_w : allWithin (run code jumps cuts 60 S60) [(0, 8, 328)] = true := by decide +kernel
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The vector zeroed**: `block(b, n, blocks)`. -/
 theorem a60OkW {k : Nat} (hp : Placed code k) (hbl : SpecWX Alloc.Reg (Labels.label blockL) Block.Pre Block.Wt

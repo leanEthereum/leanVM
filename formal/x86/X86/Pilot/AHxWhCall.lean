@@ -24,7 +24,7 @@ open X86.Pilot.AHxWit (fpOf)
 
 def logL : Label := "_RNvNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7execute6log_at"
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from `log_at`: see the module doc. -/
 structure H365 (k : Nat) (m : MachineData) (st : MachineState) : Prop where

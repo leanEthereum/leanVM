@@ -57,9 +57,9 @@ theorem sub_ok {d : DataMem} {p a : BitVec 64} {o n N : Nat} (hF : FB d0 d p N) 
   · rw [sub_eq hF.nw ha (by omega)]
     exact hF.fresh _ (by omega)
 
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A range fresh since the head: apart from the frame. -/
 theorem fr_apart (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {a : BitVec 64} {n : Nat} (hn : 0 < n)
     (hnw : NoWrap a n) (hf : ∀ j < n, d0.get? (a + BitVec.ofNat 64 j) = none) : Apart (R m) 3392 a n := by
@@ -68,7 +68,7 @@ theorem fr_apart (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {a : Bit
   exact (apart_fresh hn (by decide) hnw hf (part_ok (z_d0 hpre hB) hpre.kNw (Kept.refl _) (b := R m) (n := 3392)
     (by omega) (by omega)).1).symm
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The frame and a range of a block** allocated since the head: a walk's environment. -/
 theorem env1 (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {p a : BitVec 64} {o n N : Nat}
     (hF : FB d0 st.data.dmem p N) (ha : a.toNat = p.toNat + o) (ho : o + n ≤ N) (hn : 0 < n)
@@ -77,7 +77,7 @@ theorem env1 (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {p a : BitVe
   obtain ⟨hm, hnw, hf⟩ := sub_ok hF ha ho
   exact Env.wf_of ⟨⟨hmR, hnR⟩, ⟨hm, hnw⟩, trivial⟩ (List.pairwise_pair.mpr (fr_apart hpre hB hn hnw hf))
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The frame and ranges of two apart blocks** allocated since the head: a walk's environment. -/
 theorem env2 (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {p a p' a' : BitVec 64} {o n N o' n' N' : Nat}
     (hF : FB d0 st.data.dmem p N) (ha : a.toNat = p.toNat + o) (ho : o + n ≤ N) (hn : 0 < n)
@@ -98,7 +98,7 @@ theorem env2 (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {p a p' a' :
     · exact fr_apart hpre hB hn hnw hf
     · exact fr_apart hpre hB hn' hnw' hf', List.pairwise_pair.mpr hA'⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- **A walk's writes** in the frame (`lim0`) and region 1 (`lim1`). -/
 theorem fr1 [Labels] {d : MachineData} {a : BitVec 64} {n : Nat} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} {st' : MachineState} (hm : Match (Env.ofMachine d [(R m, 3392), (a, n)] vars ret) S st'.data)
@@ -119,7 +119,7 @@ theorem fr1 [Labels] {d : MachineData} {a : BitVec 64} {n : Nat} {vars : Nat →
       unfold NoWrap at hnw'
       exact .inr (by rw [inRange_iff hnw']; omega)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- **A walk's writes** in the frame (`lim0`), region 1 (`lim1`) and region 2 (`lim2`). -/
 theorem fr2 [Labels] {d : MachineData} {a a' : BitVec 64} {n n' : Nat} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} {st' : MachineState}
@@ -149,7 +149,7 @@ theorem fr2 [Labels] {d : MachineData} {a a' : BitVec 64} {n n' : Nat} {vars : N
       cases hbq
       exact .inr (.inr (by rw [inRange_iff hnw2']; omega))
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`XB` through a walk's writes in the frame and a block** allocated since the head; the registry kept. -/
 theorem xb_blk (hpre : Pre m) {st st' : MachineState} (hB : XB m i d0 st) {lim : List (Nat × Nat × Nat)}
     (hl : xbLim lim = true) {p : BitVec 64} {N : Nat} (hF : FB d0 st.data.dmem p N)
@@ -173,7 +173,7 @@ theorem xb_blk (hpre : Pre m) {st st' : MachineState} (hB : XB m i d0 st) {lim :
     · rcases (hl' x hx).2.2 o ho with h | h <;> omega
     · exact fresh_xbO hpre hB hF.pos hF.nw hF.fresh hq o ho
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ult_lit {a b : Nat} (h : a < b) (hb : b < 2 ^ 64) :
     CmpOp.apply .ult .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = true := by
   simp only [CmpOp.apply, low_W64, BitVec.ult, decide_eq_true_eq, BitVec.toNat_ofNat,
@@ -234,7 +234,7 @@ theorem rv_push (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {es : Lis
       rw [hel]
       simp
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- **A walk's writes** in the frame (`lim0`) and region 2 (`lim2`) of three. -/
 theorem fr02 [Labels] {d : MachineData} {a a' : BitVec 64} {n n' : Nat} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} {st' : MachineState}

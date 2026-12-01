@@ -20,7 +20,7 @@ open X86.Pilot.AddScalar (selfOf keep_of)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from `keccak_f` (85): `self`'s lanes the nonce's permutation. -/
 structure A85 (K k : Nat) (m : MachineData) (n0 : Nat) (st : MachineState) : Prop where

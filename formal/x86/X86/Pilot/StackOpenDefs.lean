@@ -148,7 +148,7 @@ def logN (m : MachineData) : Nat := (word m.dmem (at' (comP m) 96)).toNat
 def rateOf (m : MachineData) : Nat := (word m.dmem (at' (comP m) 104)).toNat
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `WHIR_QUERIES`' entry at `(log_n, rate)`: the slice's pointer, then its length (`WdcModel.ent`). -/
 def qEnt (n r : Nat) : BitVec 64 := at' WdcModel.T (240 * (r - 1) + 16 * (n - 16))
@@ -221,7 +221,7 @@ structure LRAt (d : DataMem) (a : BitVec 64) (lr : LR) : Prop where
 /-! ## The contract -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The prover state's vectors well formed: the stream and the hints. -/
 structure PSOk (d : DataMem) (p : BitVec 64) : Prop where

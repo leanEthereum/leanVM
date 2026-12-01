@@ -20,7 +20,7 @@ theorem addK (a : BitVec 64) (c x : Nat) :
     BitVec.ofNat 64 c + (a + BitVec.ofNat 64 (c * x)) = a + BitVec.ofNat 64 (c * (x + 1)) := by
   rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_succ]
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The copy**: the head of turn `j + 1`, or `out` and the return. -/
 theorem copyStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {pb : BitVec 64} {j : Nat}

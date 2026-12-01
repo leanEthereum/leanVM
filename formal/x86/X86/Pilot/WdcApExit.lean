@@ -20,7 +20,7 @@ open X86.Pilot.WdcLoop2 X86.Pilot.WdcExit X86.Pilot.WdcExit2 X86.Pilot.WdcLv
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The folds' push and the loop's test**: the next turn's head, the error path, or `Ok`, the
 registry kept, the configuration's blocks apart. -/

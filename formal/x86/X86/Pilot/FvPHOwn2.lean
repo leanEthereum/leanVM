@@ -27,9 +27,9 @@ variable [AllocModel]
 def ElOk (m : MachineData) (d : DataMem) (a : BitVec 64) (n : Nat) (L : List (BitVec 64 × Nat)) : Prop :=
   (∃ E, OwnF m d E ∧ E.1 = a ∧ 32 * n ≤ E.2 ∧ ∀ b ∈ L, FvPPg.DistR b E) ∨ (a = 8#64 ∧ n = 0)
 
-variable [XHost] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] {K Kn : Nat} {M : Ms} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- An owned block's byte: safe for any pending drop. -/
 theorem own_safe {d : DataMem} {b : BitVec 64 × Nat} (h : OwnF m d b) {lo n i : Nat} (hi : i < b.2) :
     Safe K m lo n (b.1 + BitVec.ofNat 64 i) :=

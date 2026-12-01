@@ -226,7 +226,7 @@ theorem hAt_out {d : DataMem} {P : BitVec 64} {len i : Nat} (h : ¬i < len) : hA
 /-! ## The contract -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 def T : BitVec 64 := (Labels.label cL).toBitVec
 
@@ -302,7 +302,7 @@ theorem nat_of {m : MachineData} (hpre : Pre m) (hl : 0 < lenOf m) :
     Apart (slOf m) (8 * lenOf m) T 1536 ∧ Apart (slOf m) (8 * lenOf m) (rspOf m) 8 ∧ Apart T 1536 (rspOf m) 8 :=
   ⟨hpre.sNw, hpre.tNw, hpre.kNw, hpre.sT hl, hpre.sK hl, hpre.tK⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem mapped_env {m d : MachineData} (hd : d.dmem = m.dmem) {R : List (BitVec 64 × Nat)} {a : BitVec 64} {n : Nat}
     (h : Mapped m.dmem a n) : Mapped (Env.ofMachine d R (fun _ => 0) 0).mem0 a n := by
   rw [show (Env.ofMachine d R (fun _ => 0) 0).mem0 = d.dmem from rfl, hd]
@@ -364,10 +364,10 @@ theorem tabT {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {x : Sym}
     (hx : x.eval (ET m d) = BitVec.ofNat 64 t) :
     (tabS 0 x).eval (ET m d) = word m.dmem (T + BitVec.ofNat 64 (1024 + 8 * t)) := tab_eq hpre hd rfl ht hx
 
-omit [XHost] in
+omit [XHostV] in
 theorem xor_z (x : BitVec 64) : x ^^^ 0 = x := BitVec.xor_zero
 
-omit [XHost] in
+omit [XHostV] in
 /-- The alias of an element at `RDI + 8 x - o`. -/
 theorem alias_ok {P a : BitVec 64} {i o : Nat} (ha : a.toNat = i + o / 8) (ho : o % 8 = 0) :
     BinOp.apply .add .W64 P (BinOp.apply .mul .W64 a (BitVec.ofNat 64 8)) =

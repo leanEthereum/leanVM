@@ -26,7 +26,7 @@ open X86 X86.Sym X86.Cfg
 @[expose] public section
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S : SState}
 
 theorem At2H.base0 (hA : At2H k m0 fsz O A P g st) (hr0 : A.rs[0]? = some (17, fsz + 8)) :
@@ -80,7 +80,7 @@ theorem At2H.rsp_at (hA : At2H k m0 fsz O A P g st) (hm : Match (A.envAt k g st.
     rspOf st1.data = rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o := by
   rw [show rspOf st1.data = _ from hm.regs .rsp _ h, eval_ptr (At2H.base0 hA hr0)]
 
-omit [XHost] in
+omit [XHostV] in
 theorem and_low {b : BitVec 64} {n k : Nat} (hk : k = 4 ∨ k = 5 ∨ k = 6) (hb : b.toNat % 2 ^ k = 0)
     {M : Nat} (hM : maskK M = some k) :
     (b + BitVec.ofNat 64 n) &&& BitVec.ofNat 64 M = b + BitVec.ofNat 64 (n - n % 2 ^ k) := by
@@ -99,7 +99,7 @@ theorem and_low {b : BitVec 64} {n k : Nat} (hk : k = 4 ∨ k = 5 ∨ k = 6) (hb
     simp only [Nat.reducePow] at hb ⊢
     omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem maskK_some {M k : Nat} (h : maskK M = some k) : k = 4 ∨ k = 5 ∨ k = 6 := by
   unfold maskK at h
   split at h <;> simp only [Option.some.injEq, reduceCtorEq] at h <;> omega
@@ -165,7 +165,7 @@ theorem alPtr_eval {env : Env} {al : List (Nat × Nat)}
   | .load _ _ _, _, _, h | .loadx _ _ _ _, _, _, h | .retAddr, _, _, h | .un _ _ _, _, _, h
   | .tern _ _ _ _ _, _, _, h | .ite _ _ _, _, _, h | .vlane _ _, _, _, h => by simp [alPtr] at h
 
-omit [XHost] in
+omit [XHostV] in
 theorem alStep_aligns (S : SState) (r : Reg64) : (alStep S r).aligns = S.aligns := by
   unfold alStep
   split
@@ -252,7 +252,7 @@ def callOkL (fsz : Nat) (A B : Cut2H) (S : SState) (clim : List (Nat × Nat × N
     decide (B.heap.length ≤ A.heap.length) && aliasVarOk B
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 /-- **A call of a callee writing only `clim` and the outer ranges** (no allocation), at any RSP of the frame: its

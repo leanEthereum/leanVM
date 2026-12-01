@@ -235,7 +235,7 @@ def walked (j : Nat) : Bool := !(sk.cuts.any fun c => match c with
 
 /-- The leaves of the walk from a cut. -/
 def leaves (c : Cut2H) : List Leaf :=
-  ((run sk.code sk.jumps sk.stops c.i (bndS sk.bounds c.i (alS sk.align c.toCut2.S))).getD []).map fun lf =>
+  ((runU sk.code sk.jumps sk.stops c.i (bndS sk.bounds c.i (alS sk.align c.toCut2.S))).getD []).map fun lf =>
     { lf with S := alFold lf.S }
 
 /-- Every heap range the skeleton names. -/

@@ -52,7 +52,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
     (112, word m.dmem (rspOf m))]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The precondition: the stack below the return address for every callee (`Stk 408`), aligned as at a call;
 `start ≤ end < 64`, `end - start ≤ 58`; the table's slice (for `start ≤ len`), the output's 24 bytes and

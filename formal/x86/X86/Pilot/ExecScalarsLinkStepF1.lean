@@ -18,7 +18,7 @@ open X86.Pilot.ExecScalarsMemAt X86.Pilot.ExecScalarsRead
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {S : Sem} (GR : GRep S)
+variable [AllocModel] [XHostV] {S : Sem} (GR : GRep S)
 
 /-- The edges' slot at their length: data memory, not wrapping, apart from the frame, in their block. -/
 theorem eslot {k : Nat} {m : MachineData} {s : StW S.G} {st : MachineState} {a1 a2 a3 : Nat} {mw0 : MemW}

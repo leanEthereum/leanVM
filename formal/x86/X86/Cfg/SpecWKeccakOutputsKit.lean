@@ -58,7 +58,7 @@ theorem covFr {W : BitVec 64 → Prop} {F : BitVec 64} (hF : NoWrap F 2080) (hW 
   fun a h1 h2 => hW a (inRange_of_nat hF (by omega) (by omega))
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The range's states and the task's frame, in the window. -/
 theorem fWin {m : MachineData} (hpre : Pre m) :

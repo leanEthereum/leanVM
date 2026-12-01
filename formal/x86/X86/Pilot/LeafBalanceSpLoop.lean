@@ -18,7 +18,7 @@ open X86.Code.F.Leaf_prove_balance_bdf7219a (code)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 variable (C : LeafBalanceModel.Callees) (I : In) (k K Kc Kg D : Nat)
 

@@ -20,7 +20,7 @@ open X86.Pilot.AddScalar (elem2 shl4 keepM)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The slot after `point`'s elements. -/
 def sl (d : DataMem) (m : MachineData) : BitVec 64 := ptrAt d (selfOf m) + BitVec.ofNat 64 (16 * lenP m)

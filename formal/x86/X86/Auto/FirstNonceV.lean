@@ -21,7 +21,7 @@ open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 @[expose] public section
 
 /-- The tables: bytes, alignment, apart from each other. -/
-structure Tabs [XHost] (d : DataMem) : Prop where
+structure Tabs [XHostV] (d : DataMem) : Prop where
   rcAt : BytesAt d (tbl rcL) rcBytes
   m0At : BytesAt d (tbl m0L) (maskBytes 1)
   m0Al : (tbl m0L).toNat % 2 ^ 5 = 0
@@ -45,7 +45,7 @@ theorem lanes_keep {d d' : DataMem} {p : BitVec 64} (hs : SameOn d d' (p, 200)) 
   congrArg Vector.ofFn (funext fun j => by rw [word_keep hs (by omega)])
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The read-only cells: the template, the round constants, the two masks. -/
 def roV (d : MachineData) : List Rng := [(tplOf d, 200), (tbl rcL, 192), (tbl m0L, 32), (tbl m1L, 32)]

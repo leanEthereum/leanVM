@@ -25,7 +25,7 @@ def limOkM (lim : List (Nat × Nat × Nat)) : Bool :=
     fun o => decide (p.2.2 ≤ o + 16) || decide (o + 24 ≤ p.2.1)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **A change in the frame** keeps `MFix` and the registry. -/
 theorem mframeKeep {SX : Nat} {m : MachineData} (hpre : Pre SX m) (h16 : 16 ≤ SX) {d d' : DataMem}

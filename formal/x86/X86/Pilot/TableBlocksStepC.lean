@@ -32,7 +32,7 @@ theorem fillW_off {m : MachineData} {i : Nat} {p : BitVec 64} : ∀ q ∈ fillW 
       true by simp [fillW, flushW]) q hq
     simpa using this
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A frame byte from offset 16 misses `coord_at`'s stack. -/
 theorem coord_miss {D : Nat} {m d : MachineData} (hpre : Pre D m) (hrsp : rspOf d = G m + BitVec.ofNat 64 8)

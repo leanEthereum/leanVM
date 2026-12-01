@@ -40,7 +40,7 @@ theorem own934_perm [AllocModel] (d : DataMem) (m : MachineData) {t : Nat} (ht :
   exact h.cons _
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
 
 /-- **No old block**: `M938` at once. -/
 theorem zeroM {al : List V} {be : V} {point : List V} {ls : List (List (List V × Ones))} {lam : V} {j : Nat}

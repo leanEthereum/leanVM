@@ -47,7 +47,7 @@ theorem inAny_append {l l' : List (BitVec 64 × Nat)} {q : BitVec 64} :
     · exact ⟨r, List.mem_append_left _ hr, h⟩
     · exact ⟨r, List.mem_append_right _ hr, h⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- The stack range as an interval. -/
 theorem stack_iff {m : MachineData} (hpre : Pre m) {q : BitVec 64} :
@@ -120,14 +120,14 @@ theorem mk_out {m : MachineData} (hpre : Pre m) {q : BitVec 64} (hq : MkBytes m.
     ¬InRange (Stack m).1 (Stack m).2 q := fun h =>
   (hpre.hk q hq).2 (inAny_append.mpr (.inl ⟨Stack m, by simp [wrL], h⟩))
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- An offset of an offset. -/
 theorem at_add (a : BitVec 64) (o i : Nat) : at' a o + BitVec.ofNat 64 i = a + BitVec.ofNat 64 (o + i) := by
   simp only [at', BitVec.add_assoc, BitVec.ofNat_add]
 
 /-! ## Headers and elements -/
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- **A header through writes that miss it.** -/
 theorem hdr_keep {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X) {v : BitVec 64}
     (hh : ∀ i < 24, ¬X (v + BitVec.ofNat 64 i)) :
@@ -138,14 +138,14 @@ theorem hdr_keep {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d
   have := h 0 (by decide)
   rwa [BitVec.add_zero] at this
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem blkR_keep {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X) {v : BitVec 64}
     (hh : ∀ i < 24, ¬X (v + BitVec.ofNat 64 i)) (e : Nat) : blkR d' v e = blkR d v e := by
   obtain ⟨h0, h8, -⟩ := hdr_keep hf hh
   unfold blkR blkAt capAt
   rw [h0, h8]
 
-omit [XHost] in
+omit [XHostV] in
 /-- An element's byte lies in its vector's block. -/
 theorem inBlk {d : DataMem} {v : BitVec 64} (hv : VecAt d v 16) {i j : Nat} (hi : i < lenAt d v) (hj : j < 16) :
     InRange (blkR d v 16).1 (blkR d v 16).2 (ptrAt d v + BitVec.ofNat 64 (16 * i + j)) := by
@@ -157,7 +157,7 @@ theorem inBlk {d : DataMem} {v : BitVec 64} (hv : VecAt d v 16) {i j : Nat} (hi 
     have : 16 * i + 16 ≤ capAt d v * 16 := by omega
     omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A vector's elements through writes that miss its header and block.** -/
 theorem vecP_keep {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X) {v : BitVec 64}
     (hv : VecAt d v 16) (hh : ∀ i < 24, ¬X (v + BitVec.ofNat 64 i))
@@ -175,7 +175,7 @@ theorem vecP_keep {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d 
   rw [Nat.add_zero] at h0
   rw [h0, hw 8 (by decide)]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The stream's elements through writes that miss its header and block. -/
 theorem stream_keep {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X) {p : BitVec 64}
     (hv : VecAt d (at' p 232) 16) (hh : ∀ i < 24, ¬X (at' p 232 + BitVec.ofNat 64 i))
@@ -209,7 +209,7 @@ theorem mk_body {m : MachineData} (hpre : Pre m) {st : MachineState} (bd : Body 
     (psOf st.data.dmem (psP m)).merkle = (psOf m.dmem (psP m)).merkle :=
   mk_fr hpre bd.fr
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A range `wrL` holds after the prover state, or a block apart from it, misses the prover state.** -/
 theorem notPs {m : MachineData} {L : List (BitVec 64 × Nat)} (hs : X86.Pilot.ADCallees.Sep (wrL m ++ L))
     {r : BitVec 64 × Nat} (hr : r ∈ [(aV m, 24), (bV m, 24), (base, size)] ++ L) (hnw : NoWrap r.1 r.2)
@@ -219,7 +219,7 @@ theorem notPs {m : MachineData} {L : List (BitVec 64 × Nat)} (hs : X86.Pilot.AD
     List.pairwise_cons] at hs
   exact notIn_of_apart (fun a b => (hs.2.2.1 r (by simpa using hr) b a).symm) hnw hp hq
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- Past the first `n` bytes of a range. -/
 theorem notIn_past {p : BitVec 64} {n j : Nat} (hj : n ≤ j) (hj' : j < 2 ^ 64) :
     ¬InRange p n (p + BitVec.ofNat 64 j) := by
@@ -227,7 +227,7 @@ theorem notIn_past {p : BitVec 64} {n j : Nat} (hj : n ≤ j) (hj' : j < 2 ^ 64)
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hj']
   omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem notIn_mono {p q : BitVec 64} {n n' : Nat} (hn : n ≤ n') (h : ¬InRange p n' q) : ¬InRange p n q :=
   fun h' => h (by unfold InRange at h' ⊢; omega)
 
@@ -243,13 +243,13 @@ structure InStk (m : MachineData) (X : BitVec 64 → Prop) (n : Nat) : Prop wher
 theorem inStk_scr {m : MachineData} (hpre : Pre m) : InStk m (Scr m) 0 :=
   ⟨fun _ h => .inl (scr_stack hpre h), Nat.zero_le _, fun _ ho => scr_fr hpre ho⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte outside the stack and the prover state's first `n` bytes is outside `X`. -/
 theorem InStk.out' {m : MachineData} {X : BitVec 64 → Prop} {n : Nat} (hX : InStk m X n) {q : BitVec 64}
     (h : ¬InRange (Stack m).1 (Stack m).2 q) (h' : ¬InRange (psP m) n q) : ¬X q := fun hx =>
   (hX.stk q hx).elim h h'
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte outside the stack and the prover state is outside `X`. -/
 theorem InStk.out {m : MachineData} {X : BitVec 64 → Prop} {n : Nat} (hX : InStk m X n) {q : BitVec 64}
     (h : ¬InRange (Stack m).1 (Stack m).2 q) (h' : ¬InRange (psP m) 256 q) : ¬X q :=

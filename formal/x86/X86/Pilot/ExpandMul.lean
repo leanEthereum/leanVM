@@ -66,7 +66,7 @@ theorem accLanes [Labels] {E1 E2 : Env} {r : Nat}
   rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The block from the column**: `mul_base_unreduced` of term `t`. -/
 theorem vStep {k : Nat} (hp : Placed code k) (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS)

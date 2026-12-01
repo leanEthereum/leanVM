@@ -22,7 +22,7 @@ theorem fw {m : MachineData} {p : Nat × BitVec 64} (hp : p ∈ ws m) : 16 ≤ p
   rcases hp with rfl | rfl | rfl | rfl | rfl <;> simp
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What `memcpy` keeps, as the walk back needs it. -/
 structure AfterMc (m : MachineData) (st st1 : MachineState) : Prop where

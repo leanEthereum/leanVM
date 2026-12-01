@@ -64,7 +64,7 @@ theorem SameOn.trans' {d1 d2 d3 : DataMem} {c : Rng} (h1 : SameOn d1 d2 c) (h2 :
 end
 
 section
-variable [XHost] [AllocModel] {hs : List Strm} {m : MachineData}
+variable [XHostV] [AllocModel] {hs : List Strm} {m : MachineData}
 
 /-- The callees' window's end: the frame's first 16 bytes. -/
 def fw0 (m : MachineData) : Rng := (rspOf m - BitVec.ofNat 64 232, 16)
@@ -80,7 +80,7 @@ theorem fw0_wi (hp : PreV hs m) : Wi (fw0 m) (wnd m) := by
     (rspOf m - BitVec.ofNat 64 232).toNat + 16 ≤ (W FR m).toNat + (stack + 1096)
   omega_only [h', hW, e1]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem fw1_wi : Wi (fw1 m) (frm m) := by
   unfold fw1 frm
   exact ⟨Nat.le_refl _, by dsimp only; omega⟩

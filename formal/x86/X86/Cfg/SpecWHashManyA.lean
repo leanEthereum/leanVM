@@ -18,7 +18,7 @@ open X86.Pilot.KeccakF (tbl)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem entryEW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
     Eventually (wstep (Wt m)) (P10 k m) ⟨m, Host.addrOf k⟩ := by
@@ -265,7 +265,7 @@ open X86.Pilot.KeccakF (tbl lanesAt)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A group's head**: the bounds checks, the next group's words, `memset` of the splat's buffer. -/
 theorem gHeadW {k : Nat} (hp : Placed code k) (hms : SpecW (Labels.label "memset") Memset.Pre Memset.Wt Memset.Post)
@@ -573,7 +573,7 @@ open X86.Pilot.HashFromState (xorBlock)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Block `b`'s permutation**: from word 16's turn, `permute::<Avx2>`; the states are block `b + 1`'s. -/
 theorem kcallW {k : Nat} (hpm : SpecW (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Wt PermuteAvx2.Post)

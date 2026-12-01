@@ -59,7 +59,7 @@ theorem levSplit (d : DataMem) (m : MachineData) {t : Nat} (ht : t < 3) : ∃ X1
     · exact List.mem_append_left _ (List.mem_append_right _ hr)
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
 
 end
 

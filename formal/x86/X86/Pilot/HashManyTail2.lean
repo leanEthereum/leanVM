@@ -30,7 +30,7 @@ theorem fcmp (F : BitVec 64) {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     rw [h]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What a tail word's turn gives, whichever way it leaves. -/
 structure WOut (k : Nat) (m : MachineData) (g i : Nat) (st : MachineState) : Prop where

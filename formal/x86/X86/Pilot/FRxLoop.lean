@@ -20,7 +20,7 @@ open X86.Code.F.Stable_parallel_fold_reduce_e8bfc546
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- After `free` (47), with the exact registry and frame. -/
 structure At47x (D k : Nat) (m : MachineData) (st : MachineState) : Prop where

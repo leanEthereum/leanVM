@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A frame byte in a frame range, by offsets. -/
 theorem fr_in {m : MachineData} (h : Pre m) {a n o : Nat} (ha : a + n ≤ 160) (ha' : a < 160) (ho : o < 160) :

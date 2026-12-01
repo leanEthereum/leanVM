@@ -57,7 +57,7 @@ theorem blkKeep {m : MachineData} {q : BitVec 64} {d d' : DataMem} (hb : BlkOk m
   exact ⟨q0, qa, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk, hF.2.2.2⟩,
     ⟨(hl q).trans hadd.1, fun a ha => (hl a).trans (hadd.2 a ha), hadd.3⟩⟩
 
-variable [XHost]
+variable [XHostV]
 
 theorem hturn {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {q : BitVec 64} {kk j : Nat}
     {st : MachineState} (hI : IH k m q kk j 44 st) :

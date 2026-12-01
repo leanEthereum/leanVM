@@ -133,9 +133,9 @@ theorem vec_mem {m : MachineData} {pb : BitVec 64} {p : Nat × BitVec 64}
   rcases hp with rfl | rfl | rfl | rfl <;> simp [memOffs]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem VBlk.congr {m d d' : MachineData} {pb : BitVec 64} (h : VBlk m pb d)
     (hl : ∀ q, live d'.dmem q = live d.dmem q) (hk : Kept d.dmem d'.dmem) : VBlk m pb d' := by
   obtain ⟨z, nz⟩ := h
@@ -204,7 +204,7 @@ theorem RunsAt.frame {m : MachineData} {d d' : DataMem} {c p : Nat} (h : Pre m) 
   exact not_inRange_of_apart (r.w.mono (Nat.le_refl _) (by omega)) r.nw (h.stk.wNw.mono (by omega)) (by omega)
     (hX _ hx)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The bytes the pair loops keep through writes in the stack. -/
 theorem pf_frame {m : MachineData} {d d' : DataMem} (hp : SameOutside m.dmem d (Fr m)) {X : BitVec 64 → Prop}
     (hf : SameOutside d d' X) (hX : ∀ q, X q → InRange (W m) (stack + 192) q) : SameOutside m.dmem d' (Fr m) :=

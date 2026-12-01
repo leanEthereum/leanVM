@@ -15,7 +15,7 @@ open X86.Pilot.WdcEntryKit X86.Pilot.WdcKit2 X86.Pilot.WdcLoopKit X86.Pilot.WdcE
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The callee's stack of a call from the frame's base is in `Wr`. -/
 theorem winWr {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = B m + BitVec.ofNat 64 8) {q : BitVec 64}
@@ -26,7 +26,7 @@ theorem winWr {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = B m + BitVec.o
   rw [inRange_iff (by omega), hw] at h
   exact .inr (.inr (.inl ((inRange_iff n2).mpr (by omega))))
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- One fact as `AllOf`. -/
 theorem allOf1 {α : Type} {f : α → Prop} {a : α} (ha : f a) : AllOf f [a] := by
   simp only [AllOf]
@@ -88,7 +88,7 @@ theorem freeStep {k i : Nat} {env : Env} {m : MachineData} (hpre : Pre m)
       · exact hcfo.kept q hin hq'
     exact cont st2 hpc2 (rsp_back hsp hsp2) hcs (CallFrame.rebase hcfo rfl hk2) hA hlv
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block through a `free` of another. -/
 theorem blk_free {m : MachineData} {d d' : DataMem} {p q : BitVec 64} {c c' : Nat} (hb : Blk m d p c) (hc : 0 < c)
     (hq : Blk m d q c') (hc' : 0 < c') (hap : Apart p (c * 8) q (c' * 8)) {Y : BitVec 64 → Prop}

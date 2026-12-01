@@ -111,7 +111,7 @@ structure ItemOk (m : MachineData) (v : Nat) : Prop where
   even : v % widthOf m % 2 = 0 → (v % widthOf m ≠ 0 → v % widthOf m / 2 - 1 < grN m) ∧
     LinOk m (linOf m (v % widthOf m)) (v / widthOf m)
 
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: a nonzero width, every item of the range computable; the stack (`T`, 984 bytes) data memory,
 aligned as at a call, DF clear; the closure, `width`, `rows`, `form`'s header, the groups, the column headers, the

@@ -43,7 +43,7 @@ theorem new_out {m : MachineData} (hw : Mapped m.dmem (WD m) (stack + 296))
   exact absurd h2 (by simp)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The baby steps' memory kept** by a change inside the window that misses the header. -/
 theorem Mem22.win {m : MachineData} (hpre : Pre m) {j : Nat} {d d' : DataMem} (hM : Mem22 m j d) {a : BitVec 64}
@@ -130,7 +130,7 @@ theorem goiPre {m : MachineData} (hpre : Pre m) {j : Nat} {mc : MachineData} (hC
     have := hpre.al
     omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- Bytes the entry did not hold, a call machine kept from it does not either. -/
 theorem none_back {d0 d : DataMem} (hk : Kept d0 d) {q : BitVec 64} (h : d.get? q = none) : d0.get? q = none := by
   cases hq : d0.get? q with

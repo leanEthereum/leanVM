@@ -21,7 +21,7 @@ theorem keeps_reg {S : SState} {qs : List Reg64} (h : keeps S qs = true) {q : Re
   beq_iff_eq.mp (List.all_eq_true.mp h q hq)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The slot walk's environment: the frame, slot `i`, `out`. -/
 abbrev EC (m : MachineData) (q : BitVec 64) (i : Nat) (d : MachineData) : Env :=

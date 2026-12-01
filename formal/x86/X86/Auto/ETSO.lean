@@ -39,7 +39,7 @@ theorem cT_eval [Labels] {env : Env} {i : Nat} (h : env.vars 25 = BitVec.ofNat 6
   simp only [Bool.false_eq_true, ↓reduceIte, ev_lit, BinOp.apply, low_W64, ext_W64, BitVec.add_zero]
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- A word of `r` kept since the entry. -/
 theorem rWord (hpre : PreH m) {g : Nat → BitVec 64} {d : MachineData} (hB : Blk m g d) {i o : Nat} (hi : i < nOf m)
@@ -52,7 +52,7 @@ theorem rWord (hpre : PreH m) {g : Nat → BitVec 64} {d : MachineData} (hB : Bl
     toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem InvO.congr {g g' : Nat → BitVec 64} {d : MachineData}
     (h : [18, 19, 20, 21, 22, 23, 25, 37, 38].map g' = [18, 19, 20, 21, 22, 23, 25, 37, 38].map g)
     (hA : InvO m g d) : InvO m g' d := by

@@ -56,7 +56,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
     (64, m.regs.get64 .r15), (72, m.regs.get64 .rbp), (80, word m.dmem (rspOf m))]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the stack (`K`, the return address included) data memory, not wrapping, aligned as at a call;
 DF clear; the closure, the children's header, the children, the parents and the zero state data memory, not

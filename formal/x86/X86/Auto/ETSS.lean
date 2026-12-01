@@ -20,7 +20,7 @@ open X86.Model (pair)
 @[expose] public section
 
 /-- `mul` writes nothing. -/
-theorem mulS [XHost] (hmul : Spec (Labels.label X86.Code.F.X86_mul_b93ad682.sym) FieldMul.Pre FieldMul.Post) :
+theorem mulS [XHostV] (hmul : Spec (Labels.label X86.Code.F.X86_mul_b93ad682.sym) FieldMul.Pre FieldMul.Post) :
     StackSpec X86.Code.F.X86_mul_b93ad682.sym FieldMul.Pre FieldMul.Post 0 :=
   ⟨hmul, fun _ _ h => ⟨fun _ _ => by rw [h.2.2.1], h.2.2.2⟩⟩
 
@@ -34,7 +34,7 @@ theorem prodEq (a b : El) :
   exact ⟨BitVec.extractLsb'_append64_lo _ _, BitVec.extractLsb'_append64_hi _ _⟩
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- The frame and `mul`'s table, at the entry. -/
 theorem frameT (hpre : PreH m) : Mapped m.dmem (rspOf m - BitVec.ofNat 64 96) 104 ∧
@@ -119,7 +119,7 @@ theorem tabKeep (hpre : PreH m) {A : Cut2H} {P : (Nat → BitVec 64) → Machine
   unfold word128 EqTableSerial.gSpill
   rw [w0, w8, hpre.t0, hpre.t1]
 
-omit [XHost] in
+omit [XHostV] in
 theorem InvI.congr {g g' : Nat → BitVec 64} {d : MachineData}
     (h : [18, 19, 20, 21, 22, 23, 25, 27, 28, 29, 31, 37, 38].map g' =
       [18, 19, 20, 21, 22, 23, 25, 27, 28, 29, 31, 37, 38].map g) (hA : InvI m g d) : InvI m g' d := by
@@ -129,7 +129,7 @@ theorem InvI.congr {g g' : Nat → BitVec 64} {d : MachineData}
   rw [e18, e19, e20, e21, e22, e23, e25, e27, e28, e29, e31, e37, e38]
   exact hA
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem addr16 (q t : BitVec 64) (_ht : 16 * t.toNat < 2 ^ 64) :
     q + BitVec.ofNat 64 8 + (BitVec.ofNat 64 18446744073709551608 + t * BitVec.ofNat 64 16) =
       q + BitVec.ofNat 64 (16 * t.toNat) := by

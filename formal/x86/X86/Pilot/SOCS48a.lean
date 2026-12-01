@@ -25,7 +25,7 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl)
 def asL : Label := X86.Code.F.Add_scalars_7c6020c4.sym
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `add_scalars`' contract keeping the registry's invariant. -/
 def ASPost (m m' : MachineData) : Prop := AddScalars.Post m m' ∧ (RegInv m.dmem → RegInv m'.dmem)

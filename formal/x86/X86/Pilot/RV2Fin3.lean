@@ -20,7 +20,7 @@ open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem s216 {k : Nat} (hp : Placed code k) (hmp : Spec (Labels.label mpL) MerklePaths.Pre MerklePaths.Post)
     {m : MachineData} (hpre : Pre m) (hok : OkCfg m) {c : Cfg} {st : MachineState} (hA : A216 k m c st) :

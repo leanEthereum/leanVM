@@ -31,7 +31,7 @@ theorem fresh_offL {m : MachineData} {d d' : DataMem} {p : BitVec 64} {n : Nat} 
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

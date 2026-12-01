@@ -14,7 +14,7 @@ open X86.Pilot.EqTableSerial (El eqT TblAt ofNatTo)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The backward scan's test**: count 0 stores the slot (then the next claim or the return), else the element. -/
 theorem back50 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} {p : BitVec 64}

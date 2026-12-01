@@ -37,7 +37,7 @@ theorem Lv.eq {m : MachineData} {d d' : DataMem} (h : Lv m d) (hd : d' = d) : Lv
 def XS (m : MachineData) (q : BitVec 64) : Prop :=
   InRange (selfOf m) 360 q ∨ InRange (selfOf m + BitVec.ofNat 64 336) 8 q ∨ InRange (W m) (stack + 1216) q
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Post` with every registry entry kept. -/
 def PostS (m m' : MachineData) : Prop := Post m m' ∧ Lv m m'.dmem
@@ -49,7 +49,7 @@ def PostLv (m m' : MachineData) : Prop :=
 
 def RetLv (m : MachineData) (st : MachineState) : Prop := Ret m st ∧ Lv m st.data.dmem
 
-omit [XHost] in
+omit [XHostV] in
 theorem postLv_of {m m' : MachineData} (h : PostS m m') : PostLv m m' :=
   ⟨h.1, fun q _ => h.2 q, fun hr => Reg0Alloc.regInv_same hr (fun q => h.2 q) h.1.2.2.2.2.1⟩
 
@@ -62,11 +62,11 @@ theorem lv_XS {m : MachineData} (hpre : Pre m) {d1 d2 : DataMem} {X : BitVec 64 
     · exact nin_sub base_nw hpre.sN hpre.sG.symm (by decide) (by decide) hi h
     · exact nin0 base_nw (wNw hpre.stk) (wG hpre.stk).symm (Nat.le_refl _) hi h
 
-omit [XHost] in
+omit [XHostV] in
 theorem xs_W {m : MachineData} {N : Nat} (hN : N ≤ stack + 1216) {q : BitVec 64} (h : InRange (W m) N q) : XS m q :=
   .inr (.inr (by unfold InRange at *; omega))
 
-omit [XHost] in
+omit [XHostV] in
 theorem xs_s328 {m : MachineData} {q : BitVec 64} (h : InRange (selfOf m) 328 q) : XS m q :=
   .inl (by unfold InRange at *; omega)
 

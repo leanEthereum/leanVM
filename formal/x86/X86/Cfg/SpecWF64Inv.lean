@@ -25,7 +25,7 @@ theorem wP_w : ∀ i < 8, allWithin (wP i) [(0, 0, 72)] = true := by decide +ker
 def Wt (m : MachineData) : BitVec 64 → Prop := InRange (Fk m) 72
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem covK {m : MachineData} (hpre : Pre m) (a : BitVec 64) (h1 : (Fk m).toNat + 0 ≤ a.toNat)
     (h2 : a.toNat < (Fk m).toNat + 72) : Wt m a := by
@@ -43,7 +43,7 @@ open X86.Sym X86.Code.F.Inv_3a9d846e X86.Pilot.ReduceMap
 open X86.Pilot.XmulXAt (pS redX redT redX_eval redT_eval mulF64 prod_lane0 prod_lane1)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A step's start**: the count `n` read; the squarings' head with `n` left. -/
 theorem stepOW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)

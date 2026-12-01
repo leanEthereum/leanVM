@@ -34,7 +34,7 @@ theorem dirsAt_mapped [Labels] {d : DataMem} : ∀ {ls : List Label} {a : Int64}
       rw [toBitVec_add_ofNat, BitVec.add_assoc, ← BitVec.ofNat_add] at this
       rwa [show 8 + (i - 8) = i by omega] at this
 
-variable [XHost] {m : MachineData}
+variable [XHostV] {m : MachineData}
 
 variable [AllocModel] in
 end

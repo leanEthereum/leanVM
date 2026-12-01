@@ -68,7 +68,7 @@ theorem eS_eval [Labels] (E : Env) {e : BitVec 64} {b : Nat} (hb : (E.regs .r14)
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_udiv, hb, BitVec.toNat_ofNat]
   exact (Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) e.isLt)).symm
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The slot after the elements. -/
 def sl (d : DataMem) (m : MachineData) : BitVec 64 := ptrAt d (hv m) + BitVec.ofNat 64 (16 * lenAt d (hv m))
@@ -81,7 +81,7 @@ abbrev EH (k : Nat) (m d : MachineData) (j : Nat) : Env :=
   Env.ofMachine d [(B m, 104), (rj m j, 16), (outOf m, 24), (sl d.dmem m, 16)] (fun _ => 0)
     (Host.addrOf (k + 47)).toBitVec
 
-omit [XHost] in
+omit [XHostV] in
 /-- The slot's facts. -/
 theorem sl_ok {m : MachineData} {j : Nat} {d : DataMem} (h : CM m j d) (hj : j < nOf m) :
     Mapped d (sl d m) 16 ∧ NoWrap (sl d m) 16 ∧ (sl d m).toNat = (ptrAt d (hv m)).toNat + 16 * lenAt d (hv m) ∧
@@ -99,7 +99,7 @@ theorem sl_ok {m : MachineData} {j : Nat} {d : DataMem} (h : CM m j d) (hj : j <
   rw [BitVec.ofNat_add, ← BitVec.add_assoc] at this
   exact this
 
-omit [XHost] in
+omit [XHostV] in
 theorem rj_nat {m : MachineData} (hpre : Pre m) {j : Nat} (hj : j < nOf m) :
     (rj m j).toNat = (srcOf m).toNat + 16 * j := by
   have := hpre.sN

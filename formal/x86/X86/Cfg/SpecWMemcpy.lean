@@ -41,17 +41,17 @@ theorem mTailL_w : allWithin (run code jumps cutsM 69 STl) [(2, 0, 32), (3, 0, 3
 theorem mRetL_w : allWithin (run code jumps cutsM 82 SE) [(0, 0, 40)] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the destination, the red zone below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun p => InRange (dst m) (len m) p ∨ InRange (zone m) 40 p
 
-omit [XHost] in
+omit [XHostV] in
 theorem zoneIn {m : MachineData} (hpre : Pre m) :
     ∀ a : BitVec 64, (zone m).toNat + 0 ≤ a.toNat → a.toNat < (zone m).toNat + 40 → Wt m a :=
   fun _ h1 h2 => .inr (inRange_of_nat (hpre.zNw.mono (by omega)) (by omega) h2)
 
-omit [XHost] in
+omit [XHostV] in
 theorem dstIn {m : MachineData} (hpre : Pre m) {o w : Nat} (h : o + w ≤ len m) :
     ∀ a : BitVec 64, (dst m + BitVec.ofNat 64 o).toNat + 0 ≤ a.toNat →
       a.toNat < (dst m + BitVec.ofNat 64 o).toNat + w → Wt m a := by
@@ -63,7 +63,7 @@ theorem dstIn {m : MachineData} (hpre : Pre m) {o w : Nat} (h : o + w ≤ len m)
   rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
   exact .inl (inRange_of_nat hpre.dNw (by omega) (by omega))
 
-omit [XHost] in
+omit [XHostV] in
 theorem covS {m : MachineData} (hpre : Pre m) {env : Env} (r0 : env.regions[0]? = some (dst m, len m))
     (r2 : env.regions[2]? = some (zone m, 48)) {a : BitVec 64}
     (h : ∃ p ∈ [(0, len m), (2, 40)], ∃ b sz, env.regions[p.1]? = some (b, sz) ∧ b.toNat ≤ a.toNat ∧
@@ -78,7 +78,7 @@ theorem covS {m : MachineData} (hpre : Pre m) {env : Env} (r0 : env.regions[0]? 
     obtain ⟨rfl, rfl⟩ := hb
     exact zoneIn hpre a (by omega) h2
 
-omit [XHost] in
+omit [XHostV] in
 theorem covT {m : MachineData} (hpre : Pre m) (h32 : 32 ≤ len m) {env : Env}
     (r2 : env.regions[2]? = some (dst m, 32)) (r3 : env.regions[3]? = some (dst m + BitVec.ofNat 64 (len m - 32), 32))
     (r4 : env.regions[4]? = some (zone m, 48)) :

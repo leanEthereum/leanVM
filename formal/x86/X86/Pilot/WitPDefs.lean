@@ -86,7 +86,7 @@ def svWs (m : MachineData) : List (Nat × BitVec 64) :=
     (48, word m.dmem (rspOf m))]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The stack the body and its callees use: the frame, `K` bytes below it, and the window an allocator call may
 write, up to the return address. -/

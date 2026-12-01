@@ -24,7 +24,7 @@ namespace X86
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 theorem stepX_imp {s : MachineState} {P Q : MachineState → Prop} (h : stepX s P) (k : ∀ s, P s → Q s) :
     stepX s Q := by
@@ -44,11 +44,15 @@ theorem wstepX_mono (hW : ∀ p, W p → W' p) {s : MachineState} {P : MachineSt
     wstepX R W' s P :=
   stepX_imp h fun _ h ↦ ⟨SameOutside.mono h.1 fun p hp ↦ hp.elim (fun h ↦ .inl (hW p h)) .inr, h.2⟩
 
-/-- **A step of Kraken's confined to `W` is a confined machine step.** -/
-theorem wstepX_of_wstep {s : MachineState} {P : MachineState → Prop} (h : wstep W s P) : wstepX R W s P :=
-  stepX_of_step1 (Conc.step1_imp h fun _ h ↦ ⟨SameOutside.mono h.1 fun _ hp ↦ .inl hp, h.2⟩)
+/-- **A step of Kraken's confined to `W`, where no contract replaces it, is a confined machine step.** -/
+theorem wstepX_of_wstepO {s : MachineState} {P : MachineState → Prop} (h : Sym.wstepO ExtOk W s P) : wstepX R W s P :=
+  stepX_of_step1L h.1 (Conc.step1_imp h.2 fun _ h ↦ ⟨SameOutside.mono h.1 fun _ hp ↦ .inl hp, h.2⟩)
 
-theorem Eventually.toX {post : MachineState → Prop} {s : MachineState} (h : Eventually (wstep W) post s) :
+/-- **A step of Kraken's confined to `W` is a confined machine step**, in a host of traps. -/
+theorem wstepX_of_wstep [TrapHost] {s : MachineState} {P : MachineState → Prop} (h : wstep W s P) : wstepX R W s P :=
+  stepX_of_step1L (TrapHost.ext_ok _) (Conc.step1_imp h fun _ h ↦ ⟨SameOutside.mono h.1 fun _ hp ↦ .inl hp, h.2⟩)
+
+theorem Eventually.toX [TrapHost] {post : MachineState → Prop} {s : MachineState} (h : Eventually (wstep W) post s) :
     Eventually (wstepX R W) post s :=
   eventually_imp (fun _ _ ↦ wstepX_of_wstep) h
 
@@ -115,7 +119,7 @@ variable {R : BitVec 64 → Prop} {entry : Int64} {P : MachineData → Prop} {W 
   {Q : MachineData → MachineData → Prop}
 
 /-- **A confined contract over Kraken's step is one over the machine's.** -/
-theorem SpecW.toX (h : SpecW entry P W Q) : SpecWX R entry P W Q := fun m hm ↦ Eventually.toX (h m hm)
+theorem SpecW.toX [TrapHost] (h : SpecW entry P W Q) : SpecWX R entry P W Q := fun m hm ↦ Eventually.toX (h m hm)
 
 /-- **A confined contract is a contract.** -/
 theorem SpecWX.spec (h : SpecWX R entry P W Q) : Spec entry P Q := fun m hm ↦ eventually_of_wstepX (h m hm)
@@ -154,7 +158,7 @@ theorem SpecWX.at_entry {F : List Directive} {k : Nat} {l : Label} (hp : Placed 
 
 /-- **An external function's confined contract**: its one step, the contract's returns agreeing with the call's state
 outside `W`, `R` and the bytes not data memory at the call. -/
-theorem SpecWX.of_ext {a : Int64} {c : Contract} (hc : XHost.ext a = some c)
+theorem SpecWX.of_ext {a : Int64} {c : Contract} (hc : XHost0.ext a = some c)
     (hr : c.aborts = false → ∀ m, c.pre m → ∃ d, c.post m d ∧ rspOf d = rspOf m + 8#64)
     (hq : ∀ m d, c.pre m → c.post m d → Q m d)
     (hf : ∀ m d, c.pre m → c.post m d → SameOutside m.dmem d.dmem (fun p ↦ W m p ∨ R p ∨ m.dmem.get? p = none)) :
@@ -211,7 +215,9 @@ theorem walk_thenWX (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf}
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
-  exact Eventually.bindWX (Eventually.toX (walk_okW hp hwf _ [] i _ S lv hw rfl
+  obtain ⟨hne, hw⟩ := run_eq hw
+  exact Eventually.bindWX (eventually_imp (fun _ _ ↦ wstepX_of_wstepO) (walk_okWO (ok := ExtOk) hp
+    (fun _ hi ↦ ExtOkAt.of_code hp.1 hne hi) hwf _ [] i _ S lv hw rfl
     (fun _ h => mem_of_allOf hret h) (fun _ h => mem_of_allOf hcov h) trivial d hm))
     fun st ⟨lf, hlf, h⟩ => mem_of_allOf cont hlf st h
 
@@ -224,7 +230,9 @@ theorem walk_casesWX (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
-  exact Eventually.bindWX (Eventually.toX (walk_okW hp hwf _ [] i _ S lv hw rfl hret hcov trivial d hm))
+  obtain ⟨hne, hw⟩ := run_eq hw
+  exact Eventually.bindWX (eventually_imp (fun _ _ ↦ wstepX_of_wstepO) (walk_okWO (ok := ExtOk) hp
+    (fun _ hi ↦ ExtOkAt.of_code hp.1 hne hi) hwf _ [] i _ S lv hw rfl hret hcov trivial d hm))
     fun st ⟨lf, hlf, h⟩ => cont lf hlf st h
 
 end Sym
@@ -238,7 +246,7 @@ variable [AllocModel]
 /-- What an allocator call writes besides its block, the registry and fresh bytes: its stack below RSP. -/
 def Win (m : MachineData) : BitVec 64 → Prop := InRange (win m) AllocModel.stack
 
-omit [XHost] in
+omit [XHostV] in
 theorem fresh_none {d d' : DataMem} {p : BitVec 64} {n : Nat} (hf : Fresh d d' p n) {q : BitVec 64}
     (hq : InRange p n q) : d.get? q = none := by
   have h := hf.2.1 _ hq

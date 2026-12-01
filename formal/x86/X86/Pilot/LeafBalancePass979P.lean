@@ -24,7 +24,7 @@ theorem agW {d d' : DataMem} {m : MachineData} {o n : Nat} (h : Ag d d' (fa m o)
   rwa [at_fa, Nat.add_zero] at this
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
 
 /-- **`P1095` from its parts.** -/
 theorem px1095 {al : List V} {be : V} {point : List V} {ls : List (List (List V × Ones))} {lam : V} {j : Nat}

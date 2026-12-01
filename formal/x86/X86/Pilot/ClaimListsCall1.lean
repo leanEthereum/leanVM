@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.Statement_claim_lists_04e726e0 X86.Alloc X86.AllocModel 
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The first block**: `__rust_alloc(64 n1, 1)`, then the first loop's head. -/
 theorem rCall1 {k : Nat} (hp : Placed code k)

@@ -38,7 +38,7 @@ def PK (m : MachineData) (d : DataMem) : Prop :=
 def Post2 (m m' : MachineData) : Prop := Post m m' ∧ (bitsOf m = 0 → m'.dmem = m.dmem) ∧ PK m m'.dmem
 
 section
-variable [XHost]
+variable [XHostV]
 
 def Ret2 (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post2 m st.data
@@ -391,7 +391,7 @@ theorem kIn_eq (m : MachineData) (hn4 : nOf m ≤ 4) :
 
 /-- **`grind_check`'s contract is the model's step**: with `bits > 0` and the stream not exhausted, the sponge is
 `nonceSt` of the old one at the next scalar, the ground word one. -/
-theorem grind_spec [XHost] {m m' : MachineData} (hpre : Pre m) (hq : Post2 m m') (hb : bitsOf m ≠ 0)
+theorem grind_spec [XHostV] {m m' : MachineData} (hpre : Pre m) (hq : Post2 m m') (hb : bitsOf m ≠ 0)
     (hl : (offOf m).toNat < lenOf m) :
     spongeOf m'.dmem (selfOf m) = nonceSt (spongeOf m.dmem (selfOf m)) (n0Of m) (n1Of m) ∧
       word m'.dmem (selfOf m) = 1 ∧ word m'.dmem (selfOf m + BitVec.ofNat 64 336) = offOf m + 1 := by

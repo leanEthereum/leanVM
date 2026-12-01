@@ -26,7 +26,7 @@ def vecPairsC [AllocModel] : Nat → Callee := fun _ => loopCallee DropLoop.pair
 
 /-- The drop glue of `Vec<[Vec<[[u8; 32]; 2]>; 2]>`: the elements' two vectors each, then the buffer, freed: its
 contract at its address in the program, libc's `free` assumed. -/
-theorem dropCall_vecPairs [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem dropCall_vecPairs [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_20632ff3.offset) (DropCallSeq.Pre vecPairs vecPairsC)
       (DropCallSeq.Post vecPairs vecPairsC) := by
   refine DropCallSeq.spec (X86.Code.F.Ptr_drop_glue_20632ff3.placed h) vecPairs_ok hlibc.free fun v hv l as hs => ?_
@@ -45,7 +45,7 @@ def merklesC [AllocModel] : Nat → Callee := fun _ => loopCallee DropLoop.merkl
 
 /-- `<Vec<Vec<MerklePath>> as Drop>::drop`: each element's paths' vectors, then its buffer, freed: its contract at its
 address in the program, libc's `free` assumed. -/
-theorem dropCall_merkles [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem dropCall_merkles [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Drop_aac5f578.offset) (DropCallLoop.Pre DropCallLoop.merkles merklesC)
       (DropCallLoop.Post DropCallLoop.merkles merklesC) := by
   refine DropCallLoop.spec (X86.Code.F.Drop_aac5f578.placed h) DropCallLoop.merkles_ok hlibc.free fun v hv l as hs => ?_
@@ -82,7 +82,7 @@ def aggProofC [AllocModel] : Nat → Callee :=
 /-- The drop glue of `aggregation::proof::AggregateProof`: two vectors, then a `Vec<Vec<MerklePath>>`'s paths'
 vectors, its elements' buffers and its buffer, freed: its contract at its address in the program, libc's `free`
 assumed. -/
-theorem dropCall_aggProof [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem dropCall_aggProof [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_f200d807.offset) (DropCallSeq.Pre aggProof aggProofC)
       (DropCallSeq.Post aggProof aggProofC) := by
   refine DropCallSeq.spec (X86.Code.F.Ptr_drop_glue_f200d807.placed h) aggProof_ok hlibc.free fun v hv l as hs => ?_

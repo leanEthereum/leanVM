@@ -61,7 +61,7 @@ theorem foldl_congr {α β : Type} {f g : α → β → α} : ∀ (l : List β) 
 /-! ## The step -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The lookups' sum: `fold_row`'s limb `h` of the row at frame word `160 + 8 r`, from the tables' words. -/
 theorem fold_eval {m : MachineData} {E : Env} {c r h : Nat} (hl : ∀ k < 8, ∀ b < 256,

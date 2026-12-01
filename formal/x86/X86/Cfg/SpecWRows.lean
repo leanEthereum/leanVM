@@ -22,7 +22,7 @@ open X86.Sym X86.Code.F.Whir_lanes_row_5dede984
 abbrev Wt (_ : MachineData) : BitVec 64 → Prop := fun _ => False
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The contract**: placed anywhere, `row` returns the row's slice, or the empty slice. -/
 theorem specW {k : Nat} (hp : Placed code k) : SpecW (Host.addrOf k) Pre Wt Post := by
@@ -77,7 +77,7 @@ open X86.Sym X86.Code.F.Whir_lanes_row_47b037e3
 abbrev Wt (_ : MachineData) : BitVec 64 → Prop := fun _ => False
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The contract**, every step writing nothing. -/
 theorem specW {k : Nat} (hp : Placed code k) : SpecW (Host.addrOf k) Pre Wt Post := by
@@ -132,7 +132,7 @@ theorem run_w : (exec X86.Code.F.Mul_base_unreduced_c2f8be89.code S0).map (fun p
     some true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the output. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := InRange (reg m .rdi) 256

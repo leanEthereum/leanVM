@@ -73,7 +73,7 @@ theorem eL_load {D : Nat} {TP : MachineData → Prop} {m d : MachineData} (h : P
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact layByte h hkp (by omega)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The windows' fill loop** (directive 106) at entry `i`: RAX past entry `i`'s pointer, RCX the entries left. -/
 structure At106 (D k : Nat) (m : MachineData) (G Q Wp : BitVec 64) (i : Nat) (st : MachineState) : Prop where
@@ -94,7 +94,7 @@ structure At106 (D k : Nat) (m : MachineData) (G Q Wp : BitVec 64) (i : Nat) (st
   win : WinsW st.data.dmem Wp (fun _ => (8#64, 0#64)) i
   kk : MK D m G Q (bs3 m G Q Wp) st.data
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem l14w_off {m : MachineData} {G : BitVec 64} : ∀ p ∈ L14w m G, 16 ≤ p.1 ∧ p.1 ≤ 744 := by
   intro p hp
   simp only [L14w, List.mem_cons, List.not_mem_nil, or_false] at hp

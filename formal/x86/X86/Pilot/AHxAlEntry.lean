@@ -20,7 +20,7 @@ open X86.Pilot.AHxBd (BoxM withMem)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The point 28: the cell, the base and `nf` (both within `MAX_CELLS`), the arguments, the caller's words. -/
 structure H28 (k : Nat) (m : MachineData) (st : MachineState) : Prop where

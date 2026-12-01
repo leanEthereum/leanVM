@@ -21,7 +21,7 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 theorem dgt_lt (e : List UInt8) (i : Nat) : dgt e i < 4 := Nat.mod_lt _ (by decide)
 
 /-- **`digit_hints`' vector** over the 64 digits in groups of 3 holds `digS`. -/
-theorem digS_of [XHost] {mc : MachineData} {d' : DataMem} {v : BitVec 64} {e : List UInt8} {dm : DataMem}
+theorem digS_of [XHostV] {mc : MachineData} {d' : DataMem} {v : BitVec 64} {e : List UInt8} {dm : DataMem}
     (hc : DgAt mc.dmem (DigH.cwOf mc) e) (hl : DigH.lenOf mc = 64) (hs : DigH.szOf mc = 3)
     (hg : ∀ y, DigH.gpE mc.dmem y = DigH.gpE dm y)
     (he : elems d' (ptrAt d' v) 2 (lenAt d' v) = DigH.pre mc (DigH.nG mc)) :

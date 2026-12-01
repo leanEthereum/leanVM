@@ -251,7 +251,7 @@ end
 /-! ## `At2` -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **At cut `c`** of a function entered from `m0`, outer ranges `O`, with ghosts `g`. -/
 structure At2 (k : Nat) (m0 : MachineData) (fsz : Nat) (O : List (BitVec 64 × Nat)) (c : Cut2)

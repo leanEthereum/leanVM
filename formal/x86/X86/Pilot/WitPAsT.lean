@@ -34,7 +34,7 @@ theorem ps_out {p q : BitVec 64} (hn : NoWrap p 280) {o n : Nat} (ho : o + n ≤
   omega
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The transcript's bytes at the call site are the cut's. -/
 theorem as_ps1 {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)

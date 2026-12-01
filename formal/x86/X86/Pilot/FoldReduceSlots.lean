@@ -31,9 +31,9 @@ theorem lo_eq {n nb b : Nat} (hn : n < 2 ^ 64) (hnb : nb < 2 ^ 64) (hb : b < 2 ^
 theorem one_eq (b : Nat) : BitVec.ofNat 64 b + 1 = BitVec.ofNat 64 (b + 1) := (BitVec.ofNat_add b 1).symm
 
 section
-variable [AllocModel] [XHost] {D : Nat} {m m1 : MachineData} {p : BitVec 64} {s e : Nat}
+variable [AllocModel] [XHostV] {D : Nat} {m m1 : MachineData} {p : BitVec 64} {s e : Nat}
 
-omit [XHost] in
+omit [XHostV] in
 theorem lo_toNat (h : Nums D m) (hS : Same m p s e m1) {b : Nat} (hb : b < nb m) :
     (GrindTask.loOf m1 b).toNat = blockAt (nE m) (nb m) b := by
   have hn := h.n64
@@ -44,7 +44,7 @@ theorem lo_toNat (h : Nums D m) (hS : Same m p s e m1) {b : Nat} (hb : b < nb m)
   rw [hS.n, hS.nb]
   exact lo_eq hn (by omega) (by omega) e1
 
-omit [XHost] in
+omit [XHostV] in
 theorem hi_toNat (h : Nums D m) (hS : Same m p s e m1) {b : Nat} (hb : b < nb m) :
     (GrindTask.hiOf m1 b).toNat = blockAt (nE m) (nb m) (b + 1) := by
   have hn := h.n64

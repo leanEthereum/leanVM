@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel
 def lbW' : List Nat := [16, 24, 152, 248, 256, 240, 232, 216, 80, 160]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **A run pushed.** -/
 theorem LN.push {SX : Nat} {m : MachineData} {p q sb : BitVec 64} {b len : Nat} {d d' : MachineData}

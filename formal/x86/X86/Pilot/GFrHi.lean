@@ -52,7 +52,7 @@ theorem fnArgs [Labels] {E : Env} {w i0 frm bits : Nat} (h16 : E.load 0 16 8 = B
     exact GrindTask.mask_eq bits hb
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from the loop's `fold_reduce` (185), window `w`: the result. -/
 structure A185 (K k : Nat) (m : MachineData) (n0 w : Nat) (st : MachineState) : Prop where

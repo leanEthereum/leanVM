@@ -108,7 +108,7 @@ theorem live_fe {m : MachineData} {d d' : DataMem} (hk : Kept m.dmem d) {p : Bit
     rw [h2] at h1
     exact absurd h1 (by decide)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A block's head**: `from_elem(width)`, the vector at 88 a fresh block of zeroed slots. -/
 theorem hstep {k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label feL) FromElemZ.Pre FromElemZ.Post)

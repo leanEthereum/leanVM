@@ -18,7 +18,7 @@ open X86.Pilot.Finalize (kfL zS zS_eval laneS byteS kept4 xb1 xb128)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The entry**: the state copied, the saves made, to the loop's head with no block absorbed, or to the tail when
 `data` is shorter than a block. -/

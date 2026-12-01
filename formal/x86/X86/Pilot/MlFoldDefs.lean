@@ -93,7 +93,7 @@ structure Body (m : MachineData) (blk : BitVec 64) (d : MachineData) : Prop wher
   frame : SameOutside m.dmem d.dmem (fun q => InRange blk (16 * capOf m) q ∨ InRange base size q ∨
     InRange (W 144 m) (stack + 144) q)
 
-variable [XHost]
+variable [XHostV]
 
 /-- `G_SPILL` in the constant pool. -/
 def T : BitVec 64 := (Labels.label tL).toBitVec

@@ -18,7 +18,7 @@ open X86 X86.Pilot.DispatchKit
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`EntryCtx` from `Pre`.** -/
 theorem entryCtx_of_pre {D : Nat} {F : Family} {m : MachineData} (h : Pre D F m)

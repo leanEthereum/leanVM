@@ -21,7 +21,7 @@ open X86.Pilot.LayerMulAdd (mulP pxor mulE)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `mul`'s table. -/
 abbrev tab : BitVec 64 := FieldMul.tableAddr

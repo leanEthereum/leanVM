@@ -16,9 +16,9 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 theorem FB.sub {m : MachineData} {i : Nat} {bl bl' : List (BitVec 64 × Nat)} {d : DataMem} (h : FB m i bl d)
     (hs : bl'.Sublist bl) : FB m i bl' d :=
   ⟨fun x hx => h.blk x (hs.subset hx), fun x hx => h.pos x (hs.subset hx), h.pw.sublist hs,
@@ -66,7 +66,7 @@ theorem preFree {m d : MachineData} (hpre : Pre m) (hkm : Kept m.dmem d.dmem)
     unfold Apart
     omega_only [hw, e', g1']
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block's base is in it. -/
 theorem blk_base {m : MachineData} {d : DataMem} {p : BitVec 64} {n : Nat} (hb : Blk m d p n) (hn : 0 < n) :
     InRange p n p := by

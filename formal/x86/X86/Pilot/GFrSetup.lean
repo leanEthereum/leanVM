@@ -22,7 +22,7 @@ open X86.Pilot.AddScalar (selfOf keep_of)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The entry's words: `self + 24`, `from`, the pushes, the return address. -/
 def wsE (m : MachineData) : List (Nat × BitVec 64) :=
@@ -57,24 +57,24 @@ theorem frm_ok {K D : Nat} {m : MachineData} (h : Pre K D m) : Mapped m.dmem (G 
   obtain ⟨hG, hW, h0, k6, ww, -, -, -, -, -⟩ := geo h
   exact part_ok h.gf.stk.wMap h.gf.stk.wNw (Kept.refl _) (by omega) (by omega)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem g624 (m : MachineData) : G m + BitVec.ofNat 64 624 = rspOf m := below_add _ _
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- `bits` as ESI's low half. -/
 theorem low32 {m : MachineData} : (BitVec.setWidth 32 (reg m .rsi)).toNat = bitsOf m := by
   simp [bitsOf, BitVec.toNat_setWidth]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem byte_ofNat : ∀ b : Fin 64, UnOp.apply (.bytes 0 1) .W64 (BitVec.ofNat 64 b.val) = BitVec.ofNat 64 b.val := by
   decide +kernel
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem trunc32 (x : BitVec 64) : UnOp.apply .trunc .W32 x = BitVec.ofNat 64 (x.toNat % 2 ^ 32) := by
   apply BitVec.eq_of_toNat_eq
   simp [UnOp.apply, ext, low, BitVec.toNat_setWidth]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A `wordN` of a region after a block. -/
 theorem matchWordN [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (hwf : env.WF)
     {r o n sz sz' : Nat} {b : BitVec 64} (hr : S.regions[r]? = some sz) (hb : env.regions[r]? = some (b, sz'))

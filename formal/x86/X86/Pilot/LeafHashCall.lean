@@ -55,7 +55,7 @@ structure AtC (m : MachineData) (p : BitVec 64) (d : MachineData) : Prop where
   img : ImgAt d.dmem p (imOf m.dmem (sfOf m)) (rbOf m.dmem (sfOf m)) (nOf m).toNat (nOf m).toNat (leafB m)
   fr : SameOutside m.dmem d.dmem (Fr m p)
 
-variable [XHost]
+variable [XHostV]
 
 /-- Back from `hash_many` at directive 71: the digests written. -/
 structure AtX (k : Nat) (m : MachineData) (p : BitVec 64) (st : MachineState) : Prop where

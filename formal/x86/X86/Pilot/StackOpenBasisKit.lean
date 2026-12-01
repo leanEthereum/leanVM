@@ -20,9 +20,9 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKi
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`PsSep` through writes** in the state's first 232 bytes, the stack, the registry and bytes that were not data
 memory. -/
 theorem PsSep.keepC {K : Nat} {m : MachineData} {dg d d' : DataMem} (h : PsSep K m dg d) {X : BitVec 64 → Prop}
@@ -134,7 +134,7 @@ theorem OwnV.keepC {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) 
   rw [hc, hp] at hq
   exact h.fr h0 q hq
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector's elements through a change keeping its header and its elements' bytes. -/
 theorem vecE_keep {d d' : DataMem} {v : BitVec 64} (hv : VecAt d v 16)
     (h24 : ∀ q, InRange v 24 q → d'.get? q = d.get? q)

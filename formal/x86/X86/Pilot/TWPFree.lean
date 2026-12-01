@@ -28,7 +28,7 @@ theorem accL_le {X : Ix} {m : MachineData} : ∀ p ∈ accL X m, 40 ≤ p.1 ∧ 
   constructor <;> simp only <;> omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`free(slots)`**, from the loop's last turn. -/
 theorem freeStep {D k j : Nat} {X : Ix} (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost)

@@ -19,7 +19,7 @@ open X86.Pilot.NC3BodyS298Defs
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `NC3BodyS168Defs.B168` but `embed_run`'s tables and the alignments. -/
 structure B168I (m : MachineData) : Prop where

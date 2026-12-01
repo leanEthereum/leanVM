@@ -18,7 +18,7 @@ open X86.Pilot.Along (along)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- To the second accumulator. -/
 theorem leafK {kk : Nat} {m : MachineData} (hpre : Pre m) {t : Nat} {st st' : MachineState} (hA : ATb kk m t 0 st)

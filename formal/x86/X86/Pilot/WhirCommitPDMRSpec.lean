@@ -20,9 +20,9 @@ open X86.Pilot.KeccakF (tbl)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem pops_all : ∀ q, calleeSaved q = true → q ∉ pops.map Prod.fst → False := by
   intro q hq hn
   apply hn
@@ -30,7 +30,7 @@ theorem pops_all : ∀ q, calleeSaved q = true → q ∉ pops.map Prod.fst → F
   simp only [List.mem_cons, List.not_mem_nil, or_false] at h
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [pops]
 
-omit [XHost] in
+omit [XHostV] in
 theorem pops_words {m d : MachineData} (h : CallFrame m (B m) (ws m) d) :
     ∀ q ∈ pops, q.2 + 8 ≤ 88 ∧ word d.dmem (B m + BitVec.ofNat 64 q.2) = m.regs.get64 q.1 := by
   have w := h.words

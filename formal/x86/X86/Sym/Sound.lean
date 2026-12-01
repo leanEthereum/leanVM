@@ -1,5 +1,6 @@
 module
 
+public import X86.ExtLocal
 public import X86.Sym.Sound.Data
 public import X86.Sym.Sound.Shift
 public import X86.Sym.Sound.Control
@@ -81,16 +82,16 @@ theorem stepOp_ok [Labels] {env : Env} {w : Width} (op : Operation w) : OpOk env
   | _ => intro _ _ _ _ _ _ _ h; cases h
 
 section
-variable [XHost] {env : Env}
+variable [XHost0] {env : Env}
 
 /-- One directive of a block: a label falls through, an instruction is sound. -/
 theorem stepD_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
-    {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WF) (hm : Match env S m)
+    (hxo : ExtOkAt k) {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WF) (hm : Match env S m)
     (h : stepD d S = some (S', x))
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf k.succ).toBitVec) :
     Eventually (stepX) (fun st => Match env S' st.data ∧
       PcOk env x (Host.addrOf k.succ) st) ⟨m, Host.addrOf k⟩ := by
-  apply X86.eventually_of_interp hdp
+  apply X86.eventually_of_interpL hxo hdp
   cases d with
   | label l =>
     cases h
@@ -113,7 +114,7 @@ of the program, from `S` to `S'` with exit `x`, the machine inevitably goes from
 describes at the block's address to a state `S'` describes, at the pc `x` says; a block ending in
 a call needs `env.ret` to be the address after it. -/
 theorem exec_sound {ds : List Directive} {k : Nat} (hk : ds.IsInfixAt Host.prog k)
-    {S S' : SState} {x : Exit} (hx : exec ds S = some (S', x)) (hwf : env.WF)
+    (hxo : ∀ j < ds.length, ExtOkAt (k + j)) {S S' : SState} {x : Exit} (hx : exec ds S = some (S', x)) (hwf : env.WF)
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     {m : MachineData} (hm : Match env S m) :
     Eventually (stepX) (fun st => Match env S' st.data ∧
@@ -133,11 +134,13 @@ theorem exec_sound {ds : List Directive} {k : Nat} (hk : ds.IsInfixAt Host.prog 
         simp only [exec, hd] at hx
         have hlen : k + 1 + ds.length = k + (d :: ds).length := by
           simp [Nat.add_assoc, Nat.add_comm 1]
-        refine eventually_trans _ _ _ _ (stepD_ok hk hwf hm hd nofun) fun st ⟨hm₁, hpc⟩ => ?_
+        refine eventually_trans _ _ _ _ (stepD_ok hk (hxo 0 (Nat.succ_pos _)) hwf hm hd nofun)
+          fun st ⟨hm₁, hpc⟩ => ?_
         obtain ⟨m₁, pc⟩ := st
         simp only [PcOk] at hpc
         subst hpc
-        have := ih hd'.2 hx (by rw [hlen]; exact hret) hm₁
+        have := ih hd'.2 (fun j hj => by
+          rw [Nat.add_assoc, Nat.add_comm 1 j]; exact hxo (j + 1) (by simp; omega)) hx (by rw [hlen]; exact hret) hm₁
         rwa [hlen] at this
       | _ =>
         cases ds with
@@ -145,7 +148,7 @@ theorem exec_sound {ds : List Directive} {k : Nat} (hk : ds.IsInfixAt Host.prog 
         | nil =>
           simp only [exec, hd, Option.some.injEq, Prod.mk.injEq] at hx
           obtain ⟨rfl, rfl⟩ := hx
-          exact stepD_ok hk hwf hm hd hret
+          exact stepD_ok hk (hxo 0 (Nat.succ_pos _)) hwf hm hd hret
 
 end
 

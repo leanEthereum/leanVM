@@ -188,7 +188,7 @@ def wsV (m : MachineData) (t : Nat) (c p : BitVec 64) : List (Nat × BitVec 64) 
 def wsL (m : MachineData) (t : Nat) (c p : BitVec 64) : List (Nat × BitVec 64) := wsT m t ++ [(312, c), (320, p)]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **After `vec!`** (directive 56) in task `t`, `staged` at `(c, p)`: RBX `&tasks[t]`. -/
 structure At56 (k : Nat) (cv : Cv) (m : MachineData) (t : Nat) (c p : BitVec 64) (st : MachineState) : Prop where

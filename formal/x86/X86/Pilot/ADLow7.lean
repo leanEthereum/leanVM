@@ -38,9 +38,9 @@ theorem c286b [Labels] (E : Env) {c : Nat} (hc : c < 2 ^ 64) (h1 : 1024 ≤ c) (
   exact h.symm
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Frame word 0 less a block. -/
 theorem ax_w0 {c i : Nat} (hi : i < c) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709550592) (BitVec.ofNat 64 (1024 * c + 1024 - 1024 * i)) =

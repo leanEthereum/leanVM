@@ -22,7 +22,7 @@ open X86.Pilot.Along (along)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- After the second product: turn `t`'s contribution to accumulator `k` at 1760. -/
 structure ATb (kk : Nat) (m : MachineData) (t k : Nat) (st : MachineState) : Prop where
@@ -31,7 +31,7 @@ structure ATb (kk : Nat) (m : MachineData) (t k : Nat) (st : MachineState) : Pro
   term : ∀ e < 8, ∀ c < 2, ∀ q < 2,
     word st.data.dmem (G m + BitVec.ofNat 64 (1760 + accOff e c q)) = term m k t e c q
 
-omit [XHost] in
+omit [XHostV] in
 theorem in2 {g x : Nat} {lim : List (Nat × Nat × Nat)} {a b c d : Nat}
     (hl : lim.all (fun q => (decide (a ≤ q.2.1) && decide (q.2.2 ≤ b)) || (decide (c ≤ q.2.1) && decide (q.2.2 ≤ d)))
       = true)

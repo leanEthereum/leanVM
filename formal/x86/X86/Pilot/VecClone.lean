@@ -156,7 +156,7 @@ theorem zc_eq (m : MachineData) : R 48 m - BitVec.ofNat 64 40 = Zc m := by
   unfold R Zc
   rw [BitVec.sub_sub, ← BitVec.ofNat_add]
 
-variable [XHost]
+variable [XHostV]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
@@ -391,7 +391,7 @@ theorem fromB {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy")
     · exact absurd (by simp) hn
 
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem s16_eval (m : MachineData) :
     BinOp.apply .shl .W64 (reg m .rdx) (BitVec.ofNat 64 4) = BitVec.ofNat 64 (16 * nOf m) := by
   apply BitVec.eq_of_toNat_eq

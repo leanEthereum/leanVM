@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.ProverTr X86.Pilot.G
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The least passing nonce at least `from`, below `2 ^ 64 - 1`. -/
 theorem least {K D : Nat} {m : MachineData} (h : Pre K D m) :

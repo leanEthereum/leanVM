@@ -41,7 +41,7 @@ theorem xof_sub {m : MachineData} {l l' : List (Nat × Nat × Nat)} (h : ∀ p �
     Xof m l q → Xof m l' q := fun ⟨p, hp, a, b⟩ => ⟨p, h p hp, a, b⟩
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 def lim3 : List (Nat × Nat × Nat) :=
   [(0, 24, 32), (0, 48, 56), (0, 64, 80), (0, 328, 336), (0, 336, 344), (0, 768, 776)]

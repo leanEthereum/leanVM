@@ -16,9 +16,9 @@ open X86.Pilot.KeccakF (tbl)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem rbp_eval {i : Nat} :
     BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709549568)
       (BitVec.ofNat 64 2048 - BitVec.ofNat 64 (2048 * i)) =
@@ -28,7 +28,7 @@ theorem rbp_eval {i : Nat} :
   simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat, show (2 : Nat) ^ Width.W64.bits = 2 ^ 64 from rfl]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem lim_eval {i c : Nat} (h : 2048 * i ≤ c) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709549568)
       (BinOp.apply .add .W64 (BitVec.ofNat 64 2048 - BitVec.ofNat 64 (2048 * i)) (BitVec.ofNat 64 c)) =
@@ -38,12 +38,12 @@ theorem lim_eval {i c : Nat} (h : 2048 * i ≤ c) :
   simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat, show (2 : Nat) ^ Width.W64.bits = 2 ^ 64 from rfl]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem shl_toNat (x : BitVec 64) {k : Nat} (hs : shiftCount .W64 (BitVec.ofNat 64 k) = k) :
     (BinOp.apply .shl .W64 x (BitVec.ofNat 64 k)).toNat = x.toNat * 2 ^ k % 2 ^ 64 := by
   simp only [BinOp.apply, low_W64, ext_W64, hs, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
 
-omit [XHost] in
+omit [XHostV] in
 theorem word_ofNat (d : DataMem) (a : BitVec 64) : word d a = BitVec.ofNat 64 (word d a).toNat := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 

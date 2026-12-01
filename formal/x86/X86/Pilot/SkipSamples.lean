@@ -72,7 +72,7 @@ theorem b_eq (m : MachineData) : B m = F m + BitVec.ofNat 64 936 := by
 theorem b_add (m : MachineData) : B m + BitVec.ofNat 64 32 = rspOf m := below_add _ _
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: `sample`'s at each call: at most four scalars pending; `self` and the stack data memory, apart, not
 wrapping; the stack aligned and DF clear, as at a call; `keccak_f`'s tables apart from both. -/
@@ -178,7 +178,7 @@ theorem smpPre {m : MachineData} (hpre : Pre m) {d : MachineData} (hs : selfOf d
   · rw [hs]; exact hpre.rhoS
   · rw [hs]; exact hpre.piS
 
-omit [XHost] in
+omit [XHostV] in
 /-- `sample` writes only `self` and its stack. -/
 theorem smp_frame {d d' : MachineData} (hq : SpongeSample.Post d d') :
     SameOutside d.dmem d'.dmem (fun p => InRange (selfOf d) 328 p ∨ InRange (SpongeSample.F d) 936 p) := by

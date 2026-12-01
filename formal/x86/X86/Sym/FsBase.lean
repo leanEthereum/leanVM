@@ -381,16 +381,16 @@ theorem step1_fs [Layout] [Labels] (e : Executable) {s : MachineState} {P : Mach
 /-! ## The machine -/
 
 section
-variable [XHost]
+variable [XHost0]
 
 /-- Every external function of the host keeps the FS base (`Alloc.Libc.fsKept`). -/
-def ExtFs : Prop := ∀ a c, XHost.ext a = some c → ∀ m m', c.post m m' → m'.regs.fsBase = m.regs.fsBase
+def ExtFs : Prop := ∀ a c, XHost0.ext a = some c → ∀ m m', c.post m m' → m'.regs.fsBase = m.regs.fsBase
 
 /-- **The machine's step keeps the FS base.** -/
 theorem stepX_fs (hx : ExtFs) {s : MachineState} {P : MachineState → Prop} (h : stepX s P) :
     stepX s fun st ↦ P st ∧ st.data.regs.fsBase = s.data.regs.fsBase := by
   unfold stepX at h ⊢
-  cases hc : XHost.ext s.pc with
+  cases hc : XHost0.ext s.pc with
   | none =>
     rw [hc] at h
     exact step1_fs Host.exe h

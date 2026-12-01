@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.From_iter_d085f9ef X86.Alloc X86.AllocModel X86.Pilot.Ma
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- At the join (31): RAX the buffer `p`, RCX and R15 the count. -/
 structure AtJ (k : Nat) (m : MachineData) (p : BitVec 64) (st : MachineState) : Prop where
@@ -65,13 +65,13 @@ structure AtD (k : Nat) (m : MachineData) (p : BitVec 64) (st : MachineState) : 
   len : word st.data.dmem (slot m + BitVec.ofNat 64 16) = 0
   o : Own m p st.data
 
-omit [XHost] in
+omit [XHostV] in
 /-- The block is apart from every range data memory at the entry. -/
 theorem Own.apart {m : MachineData} {p : BitVec 64} {d : MachineData} (ho : Own m p d) (h0 : lenOf m ≠ 0)
     {a : BitVec 64} {n : Nat} (hm : Mapped m.dmem a n) (hn : 0 < n) (ha : NoWrap a n) : Apart p (lenOf m) a n :=
   AllocZeroed.fresh_apart (ho.own h0).2.1 (by omega) hm hn ha
 
-omit [XHost] in
+omit [XHostV] in
 /-- Through a walk writing the frame only (`X` within `R 80 m`'s first 40 bytes). -/
 theorem Own.walk {m : MachineData} (h : Pre m) {p : BitVec 64} {d d' : MachineData} (ho : Own m p d)
     {X : BitVec 64 → Prop} (hf : SameOutside d.dmem d'.dmem X) (hX : ∀ q, X q → InRange (R 80 m) 40 q)
@@ -134,7 +134,7 @@ theorem toR {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {p : Bi
   · rw [← hsl m 16, hWd 32 (by decide), hc32]
     rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem ws_eq {m : MachineData} (h : Pre m) {d : MachineData} (hsp : rspOf d = R 80 m) : Reserve.W d = W m := by
   obtain ⟨hW, hR, hs, hE, -⟩ := fz h
   have := h.sp

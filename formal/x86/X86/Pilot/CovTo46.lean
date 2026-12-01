@@ -24,7 +24,7 @@ theorem addm1_toNat {x : BitVec 64} (h : 1 ≤ x.toNat) :
   omega
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 omit [AllocModel] in

@@ -29,7 +29,7 @@ open X86 X86.Code X86.Pilot.ImageFacts
 
 section
 
-variable [XHost] {m : MachineData}
+variable [XHostV] {m : MachineData}
 
 /-- **A word of an item of byte arrays**: its eight bytes from `o`, little-endian. -/
 theorem word_img (h : ImageLoaded m) (l : Label) (o : Nat) {v : BitVec 64} (hl : o + 8 ≤ (image.bytesOf l).length)
@@ -134,7 +134,7 @@ end
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **Every alignment of a data label the preconditions ask**, in their forms. -/
 structure Aligned : Prop where
@@ -182,7 +182,7 @@ macro "aligned_from " h:term:max : tactic => `(tactic| first
 /-- **A host of the program with every alignment**: the one with every data item at its address in the binary. -/
 theorem aligned_exists : ∃ H : XHost, H.prog = prog ∧ (letI := H; Aligned) := by
   obtain ⟨H, hp, hb⟩ := host_exists
-  exact ⟨noExt H, hp, @Aligned.of_atBinary (noExt H) hb⟩
+  exact ⟨noExt H, hp, @Aligned.of_atBinary (@XHostV.ofTrap (noExt H)) hb⟩
 
 end
 

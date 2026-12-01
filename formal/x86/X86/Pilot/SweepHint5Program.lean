@@ -21,7 +21,7 @@ open X86.Pilot.ExecScalarsMemSpec
 @[expose] public section
 
 /-- **`cpu::execute::Mem::put`**: its contract at its address in the program. -/
-theorem memPut [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem memPut [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Put_b99e3a94.offset) Put.Pre Put.Post :=
   Put.spec (X86.Code.F.Put_b99e3a94.placed h)
     (Spec.at_entry (X86.Code.F.Store_57b0a0e0.placed h) X86.Code.F.Store_57b0a0e0.entry_at (memStoreX h hlibc))
@@ -32,7 +32,7 @@ theorem memPut [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : All
 
 /-- **`ExecScalarsMemSpec.PutSpec`** from `memPut`, given at each call the stack aligned and the `Mem`'s blocks apart
 from its 144-byte header. -/
-theorem putSpec_of [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem putSpec_of [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hal : ∀ m, PutPre m → (rspOf m).toNat % 16 = 8)
     (hhdr : ∀ m, PutPre m → ∀ b ∈ ExecScalarsDec.memBlocks m.dmem (reg m .rdi), b.2 ≠ 0 →
       Apart b.1 b.2 (reg m .rdi) 144) : PutSpec :=

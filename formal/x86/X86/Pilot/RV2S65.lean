@@ -20,7 +20,7 @@ open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A level below the last after its rounds: `log_n`, `block_length`, `folded`. -/
 def mW (m : MachineData) (l : Nat) : List (Nat × BitVec 64) :=

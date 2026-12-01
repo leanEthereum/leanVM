@@ -31,7 +31,7 @@ theorem lane_lt {v w r : Nat} (hv : v < r * w) (hr : r ≤ 8) : v / w < 8 := by
   omega
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A turn's environment: the frame, the pushes, `out`, `state[v % width]`, the output's element `v`. -/
 abbrev ET (m : MachineData) (p : BitVec 64) (v : Nat) (d : MachineData) : Env :=
@@ -343,7 +343,7 @@ theorem turn_div {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
   · rw [hm2.word hwf (r := 0) (sz := 224) (by rw [hreg]; rfl) rfl (by decide), hl48]
     exact (load_eq rfl hLm (by decide)).trans hH.l48
 
-omit [XHost] in
+omit [XHostV] in
 /-- RSP past the return address, from the pushes' region. -/
 theorem pb_ret {m : MachineData} (g : Geo m) (hl : 48 ≤ (rspOf m).toNat) :
     PB m + BitVec.ofNat 64 56 = rspOf m + 8#64 := by

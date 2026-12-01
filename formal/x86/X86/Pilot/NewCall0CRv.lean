@@ -21,7 +21,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NewCall0Model X86.Pilot.NewC
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `reserve(&frame 1232, a)` call** that does not grow, from a walk's leaf. -/
 theorem rv_call {k ret : Nat} {env : Env}

@@ -18,7 +18,7 @@ open X86.Sym X86.Code.F.Kernels_embed_run_82bfd8a1 X86.Pilot.VecBytes X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The loop's regions. -/
 def RC (m : MachineData) : List (BitVec 64 × Nat) := [(Fb m, 1728), (outA m, 2048), (SA m, 48)] ++ tabR
@@ -162,7 +162,7 @@ theorem testBit_byte (n p : Nat) : n.testBit p = (n / 256 ^ (p / 8) % 256).testB
   rw [show p % 8 + 8 * (p / 8) = p by omega]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A turn's output words**, from its output bytes' bits and the transposed words. -/
 theorem out_words {m : MachineData} (hpre : Pre m) {d : DataMem} {E : Env} (hb0 : E.base 0 = Fb m)

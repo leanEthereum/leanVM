@@ -17,7 +17,7 @@ open X86.Pilot.ReduceMap (red64)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 def A1 (m : MachineData) (i : Nat) (d : DataMem) : Prop :=
   ∀ e < 8, ∀ c < 2, ∀ q < 2, word d (Fb m + BitVec.ofNat 64 (480 + aoff e c q)) = accF m i e c q
@@ -66,7 +66,7 @@ structure P130 (k : Nat) (m : MachineData) (i j : Nat) (st : MachineState) : Pro
   rd : RD m i st.data.dmem
   gs : GS m i j st.data.dmem
 
-omit [XHost] in
+omit [XHostV] in
 /-- A walk whose only write is the return address. -/
 theorem fr120 {m : MachineData} {p : BitVec 64}
     (h : ∃ q ∈ [((0 : Nat), 120, 128)], (Fb m).toNat + q.2.1 ≤ p.toNat ∧ p.toNat < (Fb m).toNat + q.2.2) :

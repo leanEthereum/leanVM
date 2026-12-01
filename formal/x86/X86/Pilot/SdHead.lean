@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Statement_statement
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The saved arguments: `defer` at 24, `out` at 40. -/
 def sv (m : MachineData) : List (Nat × BitVec 64) := [(24, dfOf m), (40, outOf m)]

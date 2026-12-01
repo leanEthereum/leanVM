@@ -46,7 +46,7 @@ theorem mem_dropBlks {d : DataMem} {m : MachineData} {t : Nat} {r : BitVec 64 ×
   exact ⟨t', by omega, by omega, rfl⟩
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 variable (C : LeafBalanceModel.Callees) (I : In) (k K : Nat)
 
@@ -76,7 +76,7 @@ structure CD (m : MachineData) (al : List V) (be : V) (zeta : List V) (t : Nat) 
 
 variable {C I K}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`DM` at a later tree `t₁`** through a change keeping the frame's words it reads, the registry, the owned blocks
 but trees `t..t₁`'s levels' blocks and the transcript's bytes. -/
 theorem DM.keep {m : MachineData} {al : List V} {be : V} {zeta : List V} {t t₁ : Nat} {d d' : DataMem}
@@ -144,7 +144,7 @@ theorem DM.keep {m : MachineData} {al : List V} {be : V} {zeta : List V} {t t₁
     rw [StackOpenPs.psOf_congr hps]
     exact h.cont
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`DM` past a tree whose levels' vector has no block.** -/
 theorem DM.skip {m : MachineData} {al : List V} {be : V} {zeta : List V} {t : Nat} {d : DataMem}
     (h : DM C I K m al be zeta t d) (ht : t < 3) (hcap : capAt d (fa m (1728 + 24 * t)) = 0) :

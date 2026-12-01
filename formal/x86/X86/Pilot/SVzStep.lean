@@ -20,7 +20,7 @@ open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The postcondition with `self`'s first word zero** once a sample was drawn. -/
 def PostZ (m m' : MachineData) : Prop := Post m m' ∧ (nOf m ≠ 0 → word m'.dmem (sfOf m) = 0)

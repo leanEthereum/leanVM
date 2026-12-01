@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {k : Nat}
+variable [AllocModel] [XHostV] {k : Nat}
 
 /-- **The return after the store**: the cell written, the reads pushed, the frame. -/
 theorem exitD {m : MachineData} (hpre : Pre m) {g : Nat → BitVec 64} {st st' : MachineState}

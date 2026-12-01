@@ -17,9 +17,9 @@ open X86.Pilot.LayoutOfTurnWalks (nCc)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem hv_hs3 (m : MachineData) {d : DataMem} {p : BitVec 64} {n : Nat}
     (h144 : word d (F m + 144#64) = BitVec.ofNat 64 n) (h152 : word d (F m + 152#64) = p)
     (h504 : word d (F m + 504#64) = BitVec.ofNat 64 n) (h512 : word d (F m + 512#64) = p) :

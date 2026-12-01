@@ -23,7 +23,7 @@ open X86.Pilot.ADWalks X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **`eq_table_serial` of a vector's first `c` elements**, into the frame at 256. -/
 theorem eq_pre3 (hpre : Pre K Kc m) {d : MachineData} (h : Env0 K m d) (himg : X86.Code.ImageLoaded d)
@@ -100,7 +100,7 @@ structure B349 (k K : Nat) (m : MachineData) (n : Nat) (st : MachineState) : Pro
   r14 : st.data.regs.get64 .r14 = fa m 256
   rbx : st.data.regs.get64 .rbx = fa m 488
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The rows' headers lie below 256 in the frame. -/
 theorem hs4_hdr : ∀ v ∈ hs3 m ++ [fa m 128], v = sv m ∨ ∃ o, v = fa m o ∧ o + 24 ≤ 256 := fun v hv => by
   simp only [hs3, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hv

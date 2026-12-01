@@ -51,7 +51,7 @@ def Shp (m : MachineData) : Prop := 1 ≤ rOf m ∧ rOf m ≤ 4 ∧ 16 ≤ nOf m
 def LOf (m : MachineData) : Nat := WdcModel.rounds (nOf m) + 1
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `derive_config`'s table entry: the query counts' slice. -/
 def entOf (m : MachineData) : BitVec 64 :=
@@ -88,7 +88,7 @@ structure RO (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where
   G : Apart a n base size
   W : Apart a n (W m) (stack + 1408)
 
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the stack below the return address (`Stk 1400`), aligned as at a call; no challenge held, at
 most four scalars pending; the transcript's 360 bytes data memory, not wrapping, apart from the registry and the stack;
@@ -151,21 +151,21 @@ def XT (m : MachineData) (q : BitVec 64) : Prop :=
   InRange (selfOf m) 328 q ∨ InRange (selfOf m + BitVec.ofNat 64 336) 16 q ∨ InRange (W m) (stack + 1136) q ∨
     InRange (B m + BitVec.ofNat 64 64) 64 q
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem B_ret' (m : MachineData) : R 272 m + BitVec.ofNat 64 272 = rspOf m := r_add 272 m
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem B_ret (m : MachineData) : B m + BitVec.ofNat 64 272 = rspOf m := r_add 272 m
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem B_ret8 (m : MachineData) : B m + BitVec.ofNat 64 280 = rspOf m + 8#64 := by
   rw [show BitVec.ofNat 64 280 = BitVec.ofNat 64 272 + BitVec.ofNat 64 8 from rfl, ← BitVec.add_assoc, B_ret]
 
-omit [XHost] in
+omit [XHostV] in
 theorem wNw {m : MachineData} (h : Stk 1400 m) : NoWrap (W m) (stack + 1408) := h.wNw
-omit [XHost] in
+omit [XHostV] in
 theorem wMap {m : MachineData} (h : Stk 1400 m) : Mapped m.dmem (W m) (stack + 1408) := h.wMap
-omit [XHost] in
+omit [XHostV] in
 theorem wG {m : MachineData} (h : Stk 1400 m) : Apart (W m) (stack + 1408) base size := h.wG
 
 theorem geo {m : MachineData} (hpre : Pre m) : (B m).toNat = (rspOf m).toNat - 272 ∧
@@ -232,7 +232,7 @@ theorem xt_fr {m : MachineData} (hpre : Pre m) {q : BitVec 64} (h : XT m q) : Fr
     rw [BitVec.toNat_sub]
     omega_only [h, hW, h0, w0, hq]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A registry byte. -/
 theorem in_base (i : Nat) (hi : i < size) : InRange base size (base + BitVec.ofNat 64 i) := by
   have b0 := base_nw (self := ‹AllocModel›)
@@ -258,7 +258,7 @@ theorem xt_keepH {m : MachineData} (hpre : Pre m) {d1 d2 : DataMem} {X : BitVec 
     (hf : SameOutside d1 d2 X) (hX : ∀ q, X q → XT m q) : KeepH m d1 d2 :=
   ⟨fun q hq _ => (xt_keep hpre hf hX).1 q hq, (xt_keep hpre hf hX).2⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem KeepH.trans {m : MachineData} {d1 d2 d3 : DataMem} (h1 : KeepH m d1 d2) (h2 : KeepH m d2 d3) :
     KeepH m d1 d3 :=
   ⟨fun q hq hb => (h2.1 q hq hb).trans (h1.1 q hq hb), fun p => (h2.2 p).trans (h1.2 p)⟩
@@ -289,7 +289,7 @@ theorem RO.word {m : MachineData} (hpre : Pre m) {a : BitVec 64} {n : Nat} (h : 
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact h.get hpre hf (o + i) (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 theorem RO.mapped {m : MachineData} {a : BitVec 64} {n : Nat} (h : RO m a n) {d : DataMem} (hk : Kept m.dmem d) :
     Mapped d a n :=
   h.M.of_kept hk
@@ -349,7 +349,7 @@ structure Mem (m : MachineData) (s : Sponge) (o oo : Nat) (d : DataMem) : Prop w
   ko : Kept m.dmem d
   lv : Lv m d
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem word_ofNat_toNat (w : BitVec 64) : w = BitVec.ofNat 64 w.toNat := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
@@ -358,7 +358,7 @@ theorem mem0 {m : MachineData} (hpre : Pre m) : Mem m (spongeOf m.dmem (selfOf m
   ⟨rfl, by rw [len_pending]; exact hpre.n4, word_ofNat_toNat _, (word m.dmem _).isLt, word_ofNat_toNat _,
     (word m.dmem _).isLt, SameOutside.refl _ _, Kept.refl _, fun _ _ => rfl⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The memory through a write in `Fr`** keeping the registry. -/
 theorem Mem.through' {m : MachineData} {s : Sponge} {o oo : Nat} {d1 d2 : DataMem} (hM : Mem m s o oo d1)
     {X : BitVec 64 → Prop} (hf : SameOutside d1 d2 X) (hX : ∀ q, X q → Fr m q) (hl : ∀ p, live d2 p = live d1 p)
@@ -402,13 +402,13 @@ structure CfgB (m : MachineData) (c : Cfg) (d : DataMem) : Prop where
   vL : ∀ i < LOf m, X86.word d (c.pL + BitVec.ofNat 64 (8 * i)) = BitVec.ofNat 64 (WdcModel.rateAt (rOf m) i)
   vF : ∀ i < LOf m, X86.word d (c.pF + BitVec.ofNat 64 (8 * i)) = BitVec.ofNat 64 (WdcModel.foldAt i)
 
-omit [XHost] in
+omit [XHostV] in
 theorem blk_keep {m : MachineData} {d1 d2 : DataMem} {p : BitVec 64} {c : Nat} (hb : WdcModel.Blk m d1 p c)
     (hl : ∀ p, live d2 p = live d1 p)
     (hk : Kept d1 d2) : WdcModel.Blk m d2 p c :=
   ⟨hb.nz, (hl p).trans hb.live, hb.map.of_kept hk, hb.nw, hb.ag, hb.fr⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block's word, kept. -/
 theorem blk_word {m : MachineData} {d1 d2 : DataMem} {p : BitVec 64} {c : Nat} (hb : WdcModel.Blk m d1 p c)
     (hK : KeepH m d1 d2) {i : Nat} (hi : i < c) :
@@ -417,7 +417,7 @@ theorem blk_word {m : MachineData} {d1 d2 : DataMem} {p : BitVec 64} {c : Nat} (
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hK.1 _ (hb.fr _ (by omega)) (nin0 hb.nw base_nw hb.ag (Nat.le_refl _) (by omega))
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The configuration through a change** that keeps the bytes that were not data memory and the registry. -/
 theorem CfgB.keep {m : MachineData} {c : Cfg} {d1 d2 : DataMem} (h : CfgB m c d1) (hK : KeepH m d1 d2)
     (hk : Kept d1 d2) : CfgB m c d2 :=
@@ -440,7 +440,7 @@ structure QB (m : MachineData) (q : BitVec 64) (qs : List (BitVec 64)) (d : Data
   vals : ∀ t < qs.length, X86.word d (q + BitVec.ofNat 64 (8 * t)) = qs.getD t 0
   al : q.toNat % 8 = 0
 
-omit [XHost] in
+omit [XHostV] in
 theorem QB.keep {m : MachineData} {q : BitVec 64} {qs : List (BitVec 64)} {d1 d2 : DataMem} (h : QB m q qs d1)
     (hK : KeepH m d1 d2) (hk : Kept d1 d2) : QB m q qs d2 :=
   ⟨h.nz, (hK.2 q).trans h.live, h.map.of_kept hk, h.nw, h.ag, h.fr, fun t ht => (word_congr fun j hj => by

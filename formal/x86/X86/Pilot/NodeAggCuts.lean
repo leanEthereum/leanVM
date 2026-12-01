@@ -57,7 +57,7 @@ open X86.Code.F.Node_aggregate_with_457a6d33 (code)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-! ## A loop over a count -/
 
@@ -241,7 +241,7 @@ structure ListsAt (m : MachineData) (d : DataMem) (L : BitVec 64) (n i : Nat) : 
   sep : Sep ((L, 48 * n) :: lBlks d L i)
   new : ∀ r ∈ lBlks d L i, ∀ t < r.2, m.dmem.get? (r.1 + BitVec.ofNat 64 t) = none
 
-omit [XHost] in
+omit [XHostV] in
 theorem ListsAt.zero (m : MachineData) (d : DataMem) (L : BitVec 64) (n : Nat) : ListsAt m d L n 0 :=
   ⟨fun _ h => absurd h (Nat.not_lt_zero _), fun _ h => absurd h (Nat.not_lt_zero _),
     by simp only [lBlks, List.range_zero, List.flatMap_nil]; exact List.pairwise_singleton _ _,

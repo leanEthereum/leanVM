@@ -18,7 +18,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_d2ffa4e2 X86.P
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `NC7Round1.PreR` with no table: `transpose64`'s masks and Keccak-f's tables from the loaded image. -/
 structure PreRI (m : MachineData) : Prop where

@@ -77,7 +77,7 @@ theorem push_fit {hs : List Strm} (h : NewCall0XPacked.Fit 10 hs) (pk : List UIn
   ⟨by have := f.1; omega, fun t ht => by have := f.2 t ht; omega⟩
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 def outOf (m : MachineData) : BitVec 64 := m.regs.get64 .rdi
 def curOf (m : MachineData) : BitVec 64 := m.regs.get64 .rsi

@@ -16,7 +16,7 @@ open Sym
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 namespace Sym
 
@@ -72,9 +72,9 @@ theorem run_reachesW {env : Env} {code : List Directive} {k : Nat} {jt : List (N
     (hw : run code jt cuts i S fuel = some lv) (hwf : env.WF) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k)
     (hcov : CovL env W lv) {m : MachineData} (hm : Match env S m) :
     Eventually (wstep W) (fun st => ∃ lf ∈ lv, lf.Holds env k st) ⟨m, Host.addrOf (k + i)⟩ :=
-  walk_okW hp hwf _ [] i _ S lv hw rfl hret hcov trivial m hm
+  walk_okW hp hwf _ [] i _ S lv (run_eq hw).2 rfl hret hcov trivial m hm
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A leaf's writes below bounds** (`writesBelow`): each in its region's first bytes. -/
 theorem written_below {env : Env} {S : SState} {lim : List (Nat × Nat)} (h : writesBelow S lim = true)
     {a : BitVec 64} (hw : Written env S a) :

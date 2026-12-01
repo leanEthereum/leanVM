@@ -35,7 +35,7 @@ theorem lane_out {l l' s x : Nat} (hne : l ≠ l') (hx : x < s) : ¬(l' * s ≤ 
   exact hne (lane_eq hx (show l * s + x - l' * s < s by omega) (by omega)).1
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 variable {D : Nat} {TP : MachineData → Prop} {V : Vals} {m : MachineData} {B : Bufs} {t : Nat} {d d' : MachineData}
 

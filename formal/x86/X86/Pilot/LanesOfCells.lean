@@ -80,7 +80,7 @@ def cellsOf (m : MachineData) : BitVec 64 := m.regs.get64 .rdx
 def oddOf (m : MachineData) : Bool := (m.regs.get64 .rsi).toNat == 1
 
 section
-variable [XHost]
+variable [XHostV]
 
 def lab : BitVec 64 := (Labels.label tL).toBitVec
 

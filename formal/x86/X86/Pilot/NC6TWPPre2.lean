@@ -18,7 +18,7 @@ open X86.Pilot.TWP (Ix fam DAt nC nT blk rowA rowN len outP B0 clW nums b0add)
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {D : Nat} {X : Ix} {m md m1 : MachineData} {q : BitVec 64} {s e : Nat}
+variable [AllocModel] [XHostV] {D : Nat} {X : Ix} {m md m1 : MachineData} {q : BitVec 64} {s e : Nat}
 
 theorem stackOk1 (hA : Adapt D X) (hi : TaskIn (fam X m q) md s e m1) : StackOk m1 12528 := by
   have h := hi.stack

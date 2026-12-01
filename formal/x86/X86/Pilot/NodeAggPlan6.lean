@@ -19,12 +19,12 @@ open X86.Pilot.NodeAggRaw
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem regVs_ok : ∀ s ∈ regVs, 0 < s.2 ∧ s.1 + 24 ≤ 96 := by decide
 
-omit [XHost] in
+omit [XHostV] in
 theorem reg_vec {d : DataMem} {o : BitVec 64} {r : Region} (h : RegionAt d o r) :
     ∀ s ∈ regVs, VecAt d (o + BitVec.ofNat 64 s.1) s.2 := by
   intro s hs
@@ -36,7 +36,7 @@ theorem reg_vec {d : DataMem} {o : BitVec 64} {r : Region} (h : RegionAt d o r) 
   · exact h.2.2.2.2.1
   · exact h.2.2.2.2.2.2.1
 
-omit [XHost] in
+omit [XHostV] in
 /-- A planned region's nonempty vector's block was allocated by the function. -/
 theorem reg_blk {d : DataMem} {o : BitVec 64} {r : Region} (h : RegFresh m d o r) {s : Nat × Nat} (hs : s ∈ regVs)
     (h0 : capAt d (o + BitVec.ofNat 64 s.1) ≠ 0) :
@@ -47,7 +47,7 @@ theorem reg_blk {d : DataMem} {o : BitVec 64} {r : Region} (h : RegFresh m d o r
   unfold InRange
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector's words moved: its header read at `v'` in `d'`, its block's bytes kept. -/
 theorem natsV_move {d d' : DataMem} {v v' : BitVec 64} (h : VecAt d v 8) (hh : HdrEq d v d' v')
     (hb : ∀ q, InRange (ptrAt d v) (blkAt d v 8) q → d'.get? q = d.get? q) : natsV d' v' = natsV d v := by
@@ -67,7 +67,7 @@ theorem natsV_move {d d' : DataMem} {v v' : BitVec 64} (h : VecAt d v 8) (hh : H
     BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by simp only [Nat.reducePow] at hcap ⊢; omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A region moved**: its headers' words read at `o'` in `d'`, its blocks' bytes and registry entries kept, `o'`'s
 96 bytes data memory at the entry. -/
 theorem region_move {d d' : DataMem} {o o' : BitVec 64} {r : Region} (h : RegFresh m d o r)
@@ -106,7 +106,7 @@ theorem region_move {d d' : DataMem} {o o' : BitVec 64} {r : Region} (h : RegFre
   · exact c3.trans R.2.2.2.2.2.2.2
   · rw [blkR_move (hh s hs)]; exact h.fr s hs
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A region kept** through a change that misses its headers' 96 bytes and its blocks (`Safe0`), the registry
 kept. -/
 theorem reg_keep {d d' : DataMem} {o : BitVec 64} {r : Region} (h : RegFresh m d o r) {X : BitVec 64 → Prop}

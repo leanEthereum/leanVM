@@ -30,7 +30,7 @@ def pWs (m : MachineData) (L : LSt) (p : BitVec 64) : List (Nat × BitVec 64) :=
     (688, fa m 664), (696, fa m 1088), (704, p)]
 
 section
-variable [XHost] [AllocModel] (k K : Nat)
+variable [XHostV] [AllocModel] (k K : Nat)
 
 /-- **What a cut of the setup keeps from 979**: `P979`'s words, `r`'s tag and splat, `eq`, the spare buffers. -/
 structure SrcF (m : MachineData) (point : List V) (j : Nat) (r : Option V) (L : LSt) (st : MachineState) : Prop where

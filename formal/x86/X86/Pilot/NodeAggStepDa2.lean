@@ -35,7 +35,7 @@ theorem daFr_keep {m : MachineData} {d d' : DataMem} {X : BitVec 64 → Prop} (h
   unfold daFr
   rw [hb 176 (by omega), l]
 
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
 /-- A frame byte (from `G` to the return address) after `__rust_alloc` called at `G - 8`: not in its frame. -/
 theorem notAlloc (hpre : Pre K Kc F m) {d1 : MachineData} (hsp1 : rspOf d1 = R0 m + BitVec.ofNat 64 24)

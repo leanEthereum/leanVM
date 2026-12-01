@@ -18,9 +18,9 @@ open X86.Pilot.NC3BodyWalks1
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem bitsT_zero {m : MachineData} {j : Nat} {d : DataMem} {bp : BitVec 64} : BitsT m j d bp 0 0 :=
   fun _ _ h0 _ h => by omega
 

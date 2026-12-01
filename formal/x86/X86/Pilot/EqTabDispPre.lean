@@ -15,7 +15,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {D : Nat} {m d : MachineData} {q h o : BitVec 64}
+variable [XHostV] [AllocModel] {D : Nat} {m d : MachineData} {q h o : BitVec 64}
 
 theorem bo (hpre : Pre D m) {c : Nat} (hc : c < 120) : (B m + BitVec.ofNat 64 c).toNat = (B m).toNat + c := by
   obtain ⟨-, -, hBn, -⟩ := frame hpre

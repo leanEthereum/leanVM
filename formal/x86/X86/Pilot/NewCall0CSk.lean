@@ -38,9 +38,9 @@ def LimT (lim : List (Nat × Nat × Nat)) : Bool := lim.all fun q => decide (q.2
 def InLim (m : MachineData) (lim : List (Nat × Nat × Nat)) (q : BitVec 64) : Prop :=
   ∃ p ∈ lim, (R m).toNat + p.2.1 ≤ q.toNat ∧ q.toNat < (R m).toNat + p.2.2
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem limT_in {lim : List (Nat × Nat × Nat)} (hl : LimT lim = true) {q : BitVec 64} (h : InLim m lim q) :
     (R m).toNat ≤ q.toNat ∧ q.toNat < (R m).toNat + 832 := by
   obtain ⟨p, hp, h1, h2⟩ := h

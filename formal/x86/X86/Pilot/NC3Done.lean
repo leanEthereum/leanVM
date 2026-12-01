@@ -16,7 +16,7 @@ open X86.Pilot.NC3Kit X86.Pilot.NC3Entry X86.Pilot.NC3Item X86.Pilot.NC3Zero
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Slot `i`'s place in the range's slots. -/
 theorem slot_nat {m : MachineData} (hpre : Pre m) {i : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) :
@@ -42,7 +42,7 @@ theorem slot_map {m : MachineData} (hpre : Pre m) {i : Nat} (h1 : sOf m ≤ i) (
   obtain ⟨a, b, c⟩ := slot_nat hpre h1 h2
   exact (mapped_sub hpre.oMap hpre.oNw (by omega) (by omega)).of_kept hk
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block fresh at the entry misses data memory of the entry, and the registry. -/
 theorem blk_out {m : MachineData} {d : DataMem} {p : BitVec 64} {n : Nat} (h : NB m.dmem d p n) {q : BitVec 64}
     (hq : m.dmem.get? q ≠ none ∨ InRange base size q) : ¬InRange p n q := by
@@ -58,7 +58,7 @@ theorem blk_out {m : MachineData} {d : DataMem} {p : BitVec 64} {n : Nat} (h : N
     rw [inRange_iff bw, toNat_add_ofNat _ _ (by omega)] at hq
     omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A block mapped in `d` misses bytes not data memory in `d`. -/
 theorem blk_none {d : DataMem} {p q : BitVec 64} {n : Nat} (hm : Mapped d p n) (hq : d.get? q = none) :
     ¬InRange p n q := by
@@ -68,7 +68,7 @@ theorem blk_none {d : DataMem} {p q : BitVec 64} {n : Nat} (hm : Mapped d p n) (
   rw [hq] at this
   exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 theorem nb_entry {m : MachineData} {d0 d : DataMem} {p : BitVec 64} {n : Nat} (h : NB d0 d p n)
     (hk : Kept m.dmem d0) : NB m.dmem d p n :=
   ⟨h.ne, h.nw, h.map, h.rg, fun b hb => by

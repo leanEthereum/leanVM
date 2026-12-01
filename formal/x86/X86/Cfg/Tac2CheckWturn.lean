@@ -11,7 +11,7 @@ open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f6
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 theorem wturn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g i : Nat} (st : MachineState)
     (hW : W117 k m g i st) :

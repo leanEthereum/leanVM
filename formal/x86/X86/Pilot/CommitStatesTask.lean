@@ -176,7 +176,7 @@ structure Prog (m : MachineData) (d : DataMem) (t x : Nat) : Prop where
     InRange (F m) 152 p)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- At the outer head, slot `t`. -/
 structure OHead (k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop where
@@ -249,29 +249,29 @@ structure At72 (k : Nat) (m : MachineData) (t g : Nat) (st : MachineState) : Pro
 
 /-! ## Helpers -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem fk_add (m : MachineData) : F m + BitVec.ofNat 64 152 = rspOf m := BitVec.sub_add_cancel _ _
 
-omit [XHost] in
+omit [XHostV] in
 theorem fk_nat {m : MachineData} (hpre : Pre m) : (F m).toNat + 152 = (rspOf m).toNat := by
   have h := hpre.kLo
   unfold F
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem notIn {a b : BitVec 64} {N n n' : Nat} (h : Apart a N b n') (ha : NoWrap a N) (hb : NoWrap b n') {o w j : Nat}
     (hn : n ≤ N) (hw : o + w ≤ n') (hj : j < w) : ¬InRange a n (b + BitVec.ofNat 64 o + BitVec.ofNat 64 j) := by
   unfold Apart NoWrap at *
   range_omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem apR {a b : BitVec 64} {n n' : Nat} (h : Apart a n b n') (ha : NoWrap a n) (hb : NoWrap b n') {o m : Nat}
     (hm : o + m ≤ n') (hn : 0 < n) (hp : 0 < m) : Apart a n (b + BitVec.ofNat 64 o) m := by
   have h' := h.shift ha hb (o := 0) (m := n) (o' := o) (m' := m) (by omega) hm hn hp
   rwa [BitVec.add_zero] at h'
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a region apart from `states` and the frame is outside a prefix of the columns and the frame. -/
 theorem outside {m : MachineData} (hpre : Pre m) {X : Nat} (hX : 8 * (sOf m * nN m) + X ≤ 8 * lN m) {b : BitVec 64}
     {n' o j : Nat} (hob : Apart (baseOf m) (8 * lN m) b n') (hkb : Apart (F m) 160 b n') (hb : NoWrap b n')
@@ -295,7 +295,7 @@ structure Rd (m : MachineData) (d : DataMem) : Prop where
   dw : ∀ q < LN m, ∀ o, o + 8 ≤ 8 * dlOf m q →
     word d (dpOf m q + BitVec.ofNat 64 o) = word m.dmem (dpOf m q + BitVec.ofNat 64 o)
 
-omit [XHost] in
+omit [XHostV] in
 theorem hdr_apart {m : MachineData} (hpre : Pre m) {q : Nat} (hq : q < LN m) :
     Apart (baseOf m) (8 * lN m) (hdrOf m q) 24 ∧ Apart (F m) 160 (hdrOf m q) 24 ∧ NoWrap (hdrOf m q) 24 ∧
       Apart (vOf m) 24 (hdrOf m q) 24 := by
@@ -305,7 +305,7 @@ theorem hdr_apart {m : MachineData} (hpre : Pre m) {q : Nat} (hq : q < LN m) :
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem rd_of {m : MachineData} (hpre : Pre m) {X : Nat} (hX : 8 * (sOf m * nN m) + X ≤ 8 * lN m) {d : DataMem}
     (hf : SameOutside m.dmem d (fun p => InRange (outOf m) X p ∨ InRange (F m) 152 p)) : Rd m d := by
   refine ⟨hf.word fun j hj => outside hpre hX hpre.ov.symm.symm hpre.kv hpre.vNw (by decide) hj,
@@ -317,7 +317,7 @@ theorem rd_of {m : MachineData} (hpre : Pre m) {X : Nat} (hX : 8 * (sOf m * nN m
     exact hf.word fun j hj => outside hpre hX h1 h2 h3 (by decide) hj
 
 
-omit [XHost] in
+omit [XHostV] in
 /-- Writes that miss the locals, the pushes and the return address keep what every point keeps. -/
 theorem fix_gen {m d d' : MachineData} (h : Fix m d) {R : BitVec 64 → Prop} (hf : SameOutside d.dmem d'.dmem R)
     (hout : ∀ o, 64 ≤ o → o + 8 ≤ 160 → ∀ j < 8, ¬R (F m + BitVec.ofNat 64 o + BitVec.ofNat 64 j))
@@ -333,7 +333,7 @@ theorem fix_gen {m d d' : MachineData} (h : Fix m d) {R : BitVec 64 → Prop} (h
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
   exact (hs p.2 hb.1 hb.2).trans (h.push p hp)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A walk's writes below the locals keep what every point keeps. -/
 theorem fix_of {m d d' : MachineData} (hpre : Pre m) (h : Fix m d) {lo w : Nat} (hw : lo + w ≤ 64)
     (hf : SameOutside d.dmem d'.dmem (InRange (F m + BitVec.ofNat 64 lo) w)) (hk : Kept d.dmem d'.dmem)
@@ -342,7 +342,7 @@ theorem fix_of {m d d' : MachineData} (hpre : Pre m) (h : Fix m d) {lo w : Nat} 
   unfold NoWrap at k0
   exact fix_gen h hf (fun o h1 h2 j hj => by range_omega) hk hdf
 
-omit [XHost] in
+omit [XHostV] in
 /-- A walk's writes in the frame keep the columns written so far. -/
 theorem prog_of {m : MachineData} {d d' : DataMem} (hpre : Pre m) {t x : Nat} (h : Prog m d t x)
     (hx : t * nN m + x ≤ lN m) {lo w : Nat} (hw : lo + w ≤ 152)
@@ -371,12 +371,12 @@ theorem prog_of {m : MachineData} {d d' : DataMem} (hpre : Pre m) {t x : Nat} (h
         · subst hz; exact absurd hp (by unfold InRange; omega)
         · exact hz))
 
-omit [XHost] in
+omit [XHostV] in
 theorem toNat_bv {x : BitVec 64} {a : Nat} (h : x.toNat = a) : x = BitVec.ofNat 64 a := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat, ← h, Nat.mod_eq_of_lt x.isLt]
 
-omit [XHost] in
+omit [XHostV] in
 theorem ite_min (a b : Nat) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     (if (BitVec.ofNat 64 a).ult (BitVec.ofNat 64 b) = true then BitVec.ofNat 64 a else BitVec.ofNat 64 b) =
       BitVec.ofNat 64 (min a b) := by
@@ -565,13 +565,13 @@ theorem outer {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t
     · rw [hm'.word hwf (r := 0) (sz := 160) (by rw [hr]; rfl) rfl (by decide), h56]
       exact hrsi
 
-omit [XHost] in
+omit [XHostV] in
 theorem trunc32 {x : Nat} (hx : x < 2 ^ 32) : UnOp.apply .trunc .W32 (BitVec.ofNat 64 x) = BitVec.ofNat 64 x := by
   apply BitVec.eq_of_toNat_eq
   simp only [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem g_eq {m : MachineData} (g : Nat) : gOf m (512 * g) = min g (LN m - 1) := by
   unfold gOf
   rw [Nat.mul_div_cancel_left g (by decide)]
@@ -737,7 +737,7 @@ theorem args_of {k : Nat} {m : MachineData} {t g : Nat} {st : MachineState} (hH 
   · unfold Memcpy.zone
     rw [hH.rsp, BitVec.add_sub_cancel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- Facts of a block's bounds. -/
 theorem blk_facts {m : MachineData} (hpre : Pre m) {t g : Nat} (hge : sOf m ≤ t) (hlt : t < eOf m)
     (hblk : 512 * g < colOf m t) :
@@ -859,7 +859,7 @@ theorem at72_of {k : Nat} {m : MachineData} (hpre : Pre m) {t g : Nat} {st1 st2 
       exact hp.widen (by omega) (by unfold NoWrap outOf; rw [toNat_add_ofNat _ _ (by omega)]; omega) (by omega)
     · exact .inr (hp.mono (by decide))
 
-omit [XHost] in
+omit [XHostV] in
 /-- Memory and the direction flag as they were keep what every point keeps. -/
 theorem fix_congr {m d d' : MachineData} (h : Fix m d) (hd : d'.dmem = d.dmem) (hdf : d'.df = d.df) : Fix m d' :=
   fix_gen h (R := fun _ => False) (fun p _ => by rw [hd]) (fun _ _ _ _ _ h => h) (by rw [hd]; exact fun _ h => h) hdf

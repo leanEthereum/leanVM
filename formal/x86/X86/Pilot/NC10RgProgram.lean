@@ -23,7 +23,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.RegSnap X86.Pilot.NC10Model X86.
 section
 variable [AllocModel]
 
-variable [XHost]
+variable [XHostV]
 
 end
 

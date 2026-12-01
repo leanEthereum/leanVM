@@ -20,13 +20,13 @@ open X86.Pilot.LeafBalanceCallees.EqSums (outOf pOf kOf cP cN colP colN)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem e48 (d : DataMem) (m : MachineData) : word d (B m + BitVec.ofNat 64 48) = ptrAt d (at' (B m) 40) := by
   unfold ptrAt; rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem e56 (d : DataMem) (m : MachineData) : (word d (B m + BitVec.ofNat 64 56)).toNat = lenAt d (at' (B m) 40) := by
   unfold lenAt; rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]
 

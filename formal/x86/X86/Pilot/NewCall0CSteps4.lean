@@ -35,7 +35,7 @@ macro "tag_off " h:ident " [" ts:Lean.Parser.Tactic.simpLemma,* "]" : tactic => 
   all_goals simp only [Bool.not_true, Bool.not_false, Bool.true_eq_false, Bool.false_eq_true, false_and, and_false]
     at hc'))
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

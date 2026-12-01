@@ -22,9 +22,9 @@ open X86.Pilot.AHxBd (BoxM withMem)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The frame and the `GPow`'s header are apart. -/
 theorem fr_g {m : MachineData} (hp : Pre m) : Apart (R 112 m) 120 (gOf m) 24 := by
   obtain ⟨g1, g2, g3, g4⟩ := geo hp.mem

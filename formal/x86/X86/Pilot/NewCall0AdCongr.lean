@@ -93,7 +93,7 @@ theorem flatMap_congr2 {α β : Type} {l : List α} {f g : α → List β} (h : 
 theorem len_toList (t : ByteArray) : t.data.toList.length = t.size := by rw [Array.length_toList]; rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `g_pow`'s words agree between memories with the image loaded. -/
 theorem gWords {m1 m2 : MachineData} (h1 : X86.Code.ImageLoaded m1) (h2 : X86.Code.ImageLoaded m2) {k : Nat}

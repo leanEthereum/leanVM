@@ -21,7 +21,7 @@ open X86.Pilot.AddScalar (selfOf keep_of)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The return with `GFPost`. -/
 def Ret (K : Nat) (m : MachineData) (st : MachineState) : Prop :=

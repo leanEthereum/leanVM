@@ -20,9 +20,9 @@ open X86.Pilot.DropCall X86.Pilot.FvPModel X86.Pilot.FvPDefs X86.Pilot.FvPCuts
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem sa_add (m : MachineData) (o : Nat) : G m + BitVec.ofNat 64 (19608 + o) = SA m + BitVec.ofNat 64 o := by
   unfold G SA
   apply BitVec.eq_of_toNat_eq
@@ -34,7 +34,7 @@ theorem sa_add (m : MachineData) (o : Nat) : G m + BitVec.ofNat 64 (19608 + o) =
 def Cal (K : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
   InRange (W K m) (stack + K - frame) q ∨ InRange base size q ∨ m.dmem.get? q = none
 
-omit [XHost] in
+omit [XHostV] in
 theorem cal_chg {K : Nat} {m : MachineData} {q : BitVec 64} (h : Cal K m q) : Chg K m q := by
   rcases h with h | h | h
   · exact .inl (.inl h)

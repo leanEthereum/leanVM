@@ -18,7 +18,7 @@ open X86.Pilot.NodeAggRaw X86.Pilot.NodeAggPlan
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
 
 namespace At653C
 variable {i : Nat} {d0 : DataMem} {ms : MachineData}
@@ -43,7 +43,7 @@ theorem limX (hpre : Pre K Kc F m) {q : BitVec 64} (hq : InLim m [(0, 24, 32)] q
 theorem osz (hpre : Pre K Kc F m) (h : At653C F m i d0 ms) : Reserve.osz 16 ms = blkAt d0 (fa m 280) 16 := by
   unfold Reserve.osz blkAt; rw [h.cap hpre]
 
-omit [XHost] in
+omit [XHostV] in
 theorem c0 (h : At653C F m i d0 ms) : capAt d0 (fa m 280) ≠ 0 := by
   have := h.s280.1.le; have := h.l280; omega
 

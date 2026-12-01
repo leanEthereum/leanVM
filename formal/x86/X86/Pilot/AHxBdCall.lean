@@ -50,7 +50,7 @@ theorem fh208 {m : MachineData} (hsp : 240 ≤ (rspOf m).toNat) {a : BitVec 64} 
 
 variable [AllocModel]
 
-variable [XHost]
+variable [XHostV]
 
 /-- Back from `word_at`. -/
 structure A287 (k : Nat) (m : MachineData) (st : MachineState) : Prop where

@@ -17,7 +17,7 @@ open X86.Pilot.ExecDlogAt (BoxD)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Back from `log_below`** (`ExecLogAt.tailC`), the result still data memory. -/
 theorem tailCM {k : Nat} (hp : Placed code k)

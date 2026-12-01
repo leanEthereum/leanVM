@@ -39,7 +39,7 @@ theorem saved_of_out {m m' : MachineData} {R : BitVec 64 → Prop} (h : SavedOut
     Saved m m' := ⟨h.1, fun q hq => h.2.1 q (hR q) hq, h.2.2⟩
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- A byte of the window is not the registry's. -/
 theorem win_not_base (hpre : Pre K Kc m) {q : BitVec 64} (h1 : (W K m).toNat ≤ q.toNat)
@@ -179,7 +179,7 @@ theorem sums_alloc (hpre : Pre K Kc m) {d d' : DataMem} (h : SumsAt m d) {Y : Bi
   · rw [h q hq] at h1; rw [h1] at hmq; exact absurd hmq (by decide)
   · rw [h1] at hmq; exact absurd hmq (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A vector through a callee** that keeps its header and its block's registry entry. -/
 theorem vec_keep {d d' : DataMem} {v : BitVec 64} (h : VecAt d v 16)
     (hw : ∀ o, o ≤ 16 → word d' (v + BitVec.ofNat 64 o) = word d (v + BitVec.ofNat 64 o))

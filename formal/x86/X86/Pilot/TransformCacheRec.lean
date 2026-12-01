@@ -17,7 +17,7 @@ open X86.Pilot.NttButterfly (fwdU fwdV)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The recursive call's precondition. -/
 theorem recPre {m : MachineData} (hpre : Pre m) {j : Nat} (hj : j < rOf m) {d : MachineData}

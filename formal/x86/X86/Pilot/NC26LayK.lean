@@ -19,14 +19,14 @@ open X86.Pilot.DispatchAlloc (RegKept)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `layers`' postcondition with the registry's entries at the entry's data memory kept. -/
 def LayPost (m m' : MachineData) : Prop := Lay.Post m m' ∧ RegKept m m'
 
 def RetK (m : MachineData) (st : MachineState) : Prop := Lay.Ret m st ∧ RegKept m st.data
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem inR_self {a : BitVec 64} {n : Nat} (h : 0 < n) : InRange a n a := by
   unfold InRange; rw [BitVec.sub_self]; exact h
 

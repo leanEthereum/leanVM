@@ -17,7 +17,7 @@ open X86.Pilot.NC3Kit
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-! ## The exitW -/
 
@@ -35,7 +35,7 @@ open X86.Pilot.NC3Kit X86.Pilot.NC3Entry
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

@@ -65,7 +65,7 @@ theorem SpareAt.keep {d d' : DataMem} {m : MachineData} (h : SpareAt d m) {X : B
 def limB : List (Nat × Nat × Nat) := [(0, 40, 48), (0, 56, 72), (0, 144, 152), (0, 408, 432)]
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K Kc Kg D : Nat}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K Kc Kg D : Nat}
 
 end
 

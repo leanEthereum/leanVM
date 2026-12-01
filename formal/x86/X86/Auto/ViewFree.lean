@@ -21,7 +21,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.RustStd
 @[expose] public section
 
 section
-variable [XHost] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S : SState}
 
 /-- The heap of a cut with one range added to an empty heap. -/
@@ -40,7 +40,7 @@ theorem At2H.ldF (hA : At2H k m0 fsz O A P g st) (hr : A.rs[0]? = some (17, fsz 
   have hb := X86.Auto.At2H.base0 hA hr
   exact ev_load (c := A.toCut) hb (hA.wf.mapped 0 _ _ hb) ho
 
-omit [XHost] in
+omit [XHostV] in
 /-- A region of a cut: its base ghost's value and its size. -/
 theorem region {A : Cut2H} {r j sz : Nat} (hr : A.rs[r]? = some (j, sz)) {b : BitVec 64} {n : Nat}
     (hbn : (A.regions g)[r]? = some (b, n)) : b = g j ∧ n = sz := by
@@ -48,7 +48,7 @@ theorem region {A : Cut2H} {r j sz : Nat} (hr : A.rs[r]? = some (j, sz)) {b : Bi
   simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hbn
   exact ⟨hbn.1.symm, hbn.2.symm⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A function's footprint** with allocating callees (outer ranges `allocO ++ J`) and no heap range: the callees'
 window and the frame, the registry, bytes that were not data memory at the entry. -/
 theorem foot_alloc [AllocModel] {c : Nat} {J : List (BitVec 64 × Nat)} (hJ : J1 m0 J)
@@ -77,7 +77,7 @@ theorem foot_alloc [AllocModel] {c : Nat} {J : List (BitVec 64 × Nat)} (hJ : J1
       exact .inr (.inr h0)
   · cases ho
 
-omit [XHost] in
+omit [XHostV] in
 /-- A subtraction of a literal (`x + k`, `k + c = 2^64`), as a number. -/
 theorem toNat_addNeg {x : BitVec 64} {k c : Nat} (hk : k + c = 2 ^ 64) (hc : c ≤ x.toNat) :
     (x + BitVec.ofNat 64 k).toNat = x.toNat - c := by
@@ -85,7 +85,7 @@ theorem toNat_addNeg {x : BitVec 64} {k c : Nat} (hk : k + c = 2 ^ 64) (hc : c �
   have := x.isLt
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- A capacity times a literal item size, as a number. -/
 theorem toNat_mulLit {c e : Nat} (hc : c < 2 ^ 64) (h : e * c < 2 ^ 64) :
     (BitVec.ofNat 64 c * BitVec.ofNat 64 e).toNat = e * c := by

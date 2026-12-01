@@ -15,9 +15,9 @@ open X86.Pilot.NC3Kit X86.Pilot.NC3Entry X86.Pilot.NC3Item
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem toN (x : BitVec 64) : x = BitVec.ofNat 64 x.toNat := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- The callees' red zone, 40 bytes below their return address at frame offset 24. -/

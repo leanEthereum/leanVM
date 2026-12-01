@@ -18,7 +18,7 @@ open X86.Pilot.ReduceMap (red64)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 
 /-- **`mul_base_unreduced`** of the 128 bytes at `a` (read only) by the eight factors `F` into the frame at `o`, from a

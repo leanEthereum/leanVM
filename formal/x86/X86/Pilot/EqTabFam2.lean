@@ -13,7 +13,7 @@ open X86 X86.Sym X86.Pilot.DispatchKit
 @[expose] public section
 
 section
-variable [XHost] {m m1 : MachineData} {s e : Nat}
+variable [XHostV] {m m1 : MachineData} {s e : Nat}
 
 /-- **The task's precondition at every range's entry.** -/
 theorem pre_of (hA : At m) (hi : TaskIn fam m s e m1) (hs : s < e) (he : e ≤ nOf m) : NC38.Pre m1 := by
@@ -128,14 +128,14 @@ end
 /-! ## The family bounded by `n_tasks` (`DispatchKit.Pre.disj` asks every two ranges apart) -/
 
 /-- **The family, bounded by `n_tasks`.** -/
-def famB [XHost] : Family where
+def famB [XHostV] : Family where
   S := 16
   ro := inp
   out := fun m s e p ↦ e ≤ nOf m ∧ InRange (rowA m s) (16 * (e - s)) p
   post := fam.post
 
 section
-variable [XHost] {m m1 m1' : MachineData} {s e : Nat}
+variable [XHostV] {m m1 m1' : MachineData} {s e : Nat}
 
 theorem taskIn_of (he : e ≤ nOf m) (h : TaskIn famB m s e m1) : TaskIn fam m s e m1 :=
   ⟨h.data, h.start, h.stop, h.stack, h.align, h.df,

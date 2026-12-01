@@ -18,7 +18,7 @@ open X86.Pilot.ExecScalarsMemAt X86.Pilot.ExecScalarsRead
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {S : Sem} {GR : GRep S}
+variable [AllocModel] [XHostV] {S : Sem} {GR : GRep S}
 
 theorem lk_slots {m : MachineData} {s : StW S.G} {a1 a2 a3 : Nat} {mw : MemW} {g : S.G} {st st1 : MachineState}
     (kk : LK GR m s a1 a2 a3 mw g st) {s1 s2 : BitVec 64} {n1 n2 : Nat}

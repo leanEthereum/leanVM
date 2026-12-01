@@ -33,7 +33,7 @@ theorem ptr_q [Labels] {E : Env} {b : BitVec 64} {sz : Nat} (h : E.regions[0]? =
   exact eval_ptr h _
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem t0_mem : (EmbedRun.t0A, 32) ∈ EmbedRun.allTabs := List.mem_cons_self
 theorem tab_mem {i : Nat} (hi : i < 16) :
@@ -89,7 +89,7 @@ theorem er_pre {m : MachineData} (hpre : Pre m) (hb : BP2 m) {i j r z q : Nat} (
     by rw [NoWrap, hT]; omega, by unfold Apart; rw [hsl, hoa]; omega, by unfold Apart; rw [hsl, hT]; omega,
     by unfold Apart; rw [hoa, hT]; omega, tA, tB, hb.tNw, hb.tAp, tab, hb.al0, hb.al15, hb.al16, hdf⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- `embed_run`'s writes at run `q`, as frame bytes. -/
 theorem erw {m : MachineData} (hpre : Pre m) {q : Nat} (hq : q < 5) {d : MachineData}
     (hdx : d.regs.get64 .rdx = F m + BitVec.ofNat 64 (6752 + 10368 * q))

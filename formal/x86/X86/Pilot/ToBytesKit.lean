@@ -234,7 +234,7 @@ theorem cmp_not [Labels] {E : Env} {a b : Sym} {v : Bool} (h : ((SBool.cmp .eq .
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A call to a `spec_extend` copy** (`Sd.extCallLv`), the registry's entries at data memory at the entry kept: the
 old and the new buffers were not data memory at the entry. -/

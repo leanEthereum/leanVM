@@ -23,7 +23,7 @@ theorem divStateRM_mem {w : Width} {o : RegOrMem w} {S S' : SState} (h : divStat
   exact (setR_mem hS₂).trans (setR_mem hS₁)
 
 /-- **`div_okRM`, its step confined**: where `W` holds the state's writes. -/
-theorem div_okRMW [XHost] {env : Env} {k : Nat} {p : Program} {w : Width} (hw : (w == .W8) = false)
+theorem div_okRMW [XHostV] {env : Env} {k : Nat} {p : Program} {w : Width} (hw : (w == .W8) = false)
     {o : RegOrMem w} (hdp : (divRM w o :: p).IsInfixAt Host.prog k) {S S' : SState} {m : MachineData}
     (hwf : env.WF) (hm : Match env S m) (h : divStateRM w o S = some S') {b : Sym} (hb' : S.readRM o = some b)
     (hdx : (m.regs.get (.low .rdx w)).toNat = 0) (hb : (low w (b.eval env)).toNat ≠ 0) {W : BitVec 64 → Prop}

@@ -79,7 +79,7 @@ theorem pf_snap {m : MachineData} {g : Nat} {oP : BitVec 64} {d : DataMem} (h : 
 
 /-! ## The precondition -/
 
-variable [XHost]
+variable [XHostV]
 
 theorem pre_snap {m : MachineData} (h : Pre m) (S : DataMem) : @Pre _ (snap S) m :=
   @Pre.mk _ (snap S) m h.sp h.fMap h.fNw h.df h.cMap h.cNw h.dMap h.dNw h.kMap h.kNw h.iMap h.iNw h.xMap h.xNw h.tAt

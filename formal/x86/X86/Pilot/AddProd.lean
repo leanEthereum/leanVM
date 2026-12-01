@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- From the tail's point, through `add_term`, the return. -/
 theorem fin {k : Nat} (hp : Placed code k) (ht : Spec (Labels.label termL) AddTerm.Pre AddTerm.Post)

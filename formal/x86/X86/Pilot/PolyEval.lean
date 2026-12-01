@@ -82,7 +82,7 @@ end
 open X86.Code.F.Multilinear_poly_eval_b6010970
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Where `G_SPILL` is. -/
 def tableAddr : BitVec 64 := (Labels.label ".LCPI.Leaves_4f5325c5.5").toBitVec

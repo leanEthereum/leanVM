@@ -125,7 +125,7 @@ end
 /-! ## The cuts -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Back from `eq_table(lo)`** (21). -/
 structure A21 (D k : Nat) (m : MachineData) (lo : BitVec 64) (st : MachineState) : Prop where

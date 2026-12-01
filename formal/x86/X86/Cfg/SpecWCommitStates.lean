@@ -32,7 +32,7 @@ theorem covF {m : MachineData} (hpre : Pre m) :
   exact fun q h1 h2 => .inr (inRange_of_nat (by omega) (by omega) h2)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `memcpy`'s window at a block: the block's words of the column, the red zone at the frame's bottom. -/
 theorem mcWin {k : Nat} {m : MachineData} (hpre : Pre m) {t g : Nat} {st : MachineState} (hH : AtCall k m t g st) :

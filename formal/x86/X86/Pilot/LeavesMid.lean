@@ -78,7 +78,7 @@ theorem gpow_lits : ∀ e < 8, ([Sym.lit 1, .lit 2, .lit 4, .lit 8, .lit 16, .li
     (.lit 0)) =
     .lit (2 ^ e) := by decide
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A column after `partial`**: `mul_base_unreduced` of its words. -/
 theorem cqStep {k : Nat} (hp : Placed code k) (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS)

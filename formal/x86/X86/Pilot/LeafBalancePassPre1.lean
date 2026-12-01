@@ -47,7 +47,7 @@ theorem sub_self_add {a : BitVec 64} {c : Nat} (hc : c < 2 ^ 64) : (a + BitVec.o
   rw [BitVec.add_comm, BitVec.add_sub_cancel, lt64 hc]
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem ro_env {d : MachineData} {x : BitVec 64 × Nat} (hx : x ∈ env0 (dv d)) {q : BitVec 64}
     (hq : InRange x.1 x.2 q) : roP d q := .inl ⟨x, hx, hq⟩
@@ -82,23 +82,23 @@ def envL : List (Nat × Nat) :=
   [(672, 40), (656, 8), (664, 8), (1088, 16), (1688, 40), (1568, 96), (400, 144), (648, 8), (640, 8), (1408, 160),
     (632, 8)]
 
-omit [XHost] in
+omit [XHostV] in
 theorem envL_ok : envL.Pairwise (fun x y => x.1 + x.2 ≤ y.1 ∨ y.1 + y.2 ≤ x.1) := by decide
 
-omit [XHost] in
+omit [XHostV] in
 theorem envL_le : ∀ x ∈ envL, x.1 + x.2 ≤ 2368 ∧ 0 < x.2 := by decide
 
-omit [XHost] in
+omit [XHostV] in
 theorem env0_dv {m : MachineData} {point : List V} {j : Nat} {L : LSt} {p : BitVec 64} {d0 d1 : MachineData}
     (hv : DV m point j L p d0 d1) : env0 (dv d1) = envL.map fun x => (fa m x.1, x.2) := by
   simp only [env0, envL, List.map_cons, List.map_nil, hv.cl, hv.np, hv.bp, hv.fp, hv.gp, hv.vp, hv.tp, hv.chp,
     hv.spp, hv.rp, hv.epp]
 
-omit [XHost] in
+omit [XHostV] in
 theorem env0_cg {m1 d : MachineData} (h : Cg m1 d) : env0 m1 = env0 d := by
   simp only [env0, h.cl, h.np, h.bp, h.fp, h.gp, h.vp, h.tp, h.chp, h.spp, h.rp, h.epp]
 
-omit [XHost] in
+omit [XHostV] in
 theorem rows_cg {m1 d : MachineData} (h : Cg m1 d) {t : Nat} (ht : t < 3) :
     rowsP m1 t = rowsP d t ∧ rowsN m1 t = rowsN d t ∧ onesP m1 t = onesP d t ∧ onesN m1 t = onesN d t :=
   ⟨h.tw t ht 8 (by decide), h.tw t ht 16 (by decide), h.tw t ht 32 (by decide),
@@ -154,12 +154,12 @@ theorem outIn (h : P1095 C I k K m al be point ls lam j r L chi p st0) (hv : DV 
   · obtain ⟨ht, -, -, -, hin, -⟩ := grpIn h hv hg hq
     exact ⟨_, .inl (List.mem_map.mpr ⟨t, List.mem_range.mpr ht, rfl⟩), hin⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem mem_sp {x : BitVec 64 × Nat} (hx : x ∈ spBlks st0.data.dmem m ∨ x ∈ parB L p) :
     x ∈ rcBlks st0.data.dmem m ++ (spBlks st0.data.dmem m ++ eqBlks st0.data.dmem m (eqOf point j) ++ parB L p) := by
   rcases hx with hx | hx <;> simp [hx]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem mem_rc {x : BitVec 64 × Nat}
     (hx : x ∈ rcBlks st0.data.dmem m ∨ x ∈ eqBlks st0.data.dmem m (eqOf point j)) :
     x ∈ rcBlks st0.data.dmem m ++ (spBlks st0.data.dmem m ++ eqBlks st0.data.dmem m (eqOf point j) ++ parB L p) := by

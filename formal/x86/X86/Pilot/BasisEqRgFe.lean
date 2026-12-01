@@ -17,7 +17,7 @@ open X86.Pilot.FromSums (inR_ex none_of_kept)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`vec![0; 1 << (end - start)]`**: from `eq_table_serial`'s return to `from_elem`'s. -/
 theorem toFeRg {k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label feL) FromElemF128.Pre FeRg)

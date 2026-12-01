@@ -41,7 +41,7 @@ theorem tau_mem (m : MachineData) {t : Nat} (ht : t < 6) : (456 + 8 * t, BitVec.
   unfold fwsE
   exact List.mem_append_right _ (List.mem_map.mpr ⟨t, List.mem_range.mpr ht, rfl⟩)
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What the steps after the tables write is what the function may.** -/
 theorem xk_wr {m : MachineData} (hpre : Pre m) {d0 : DataMem} (hk0 : Kept m.dmem d0) {a : BitVec 64}
@@ -84,13 +84,13 @@ theorem miss_out {m : MachineData} (hpre : Pre m) {d0 : DataMem} {n : Nat} (hb :
     obtain ⟨j, hj, he⟩ := in_off' hin
     rw [he, hf j hj] at hs; exact absurd hs (by decide)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem fne {x : BitVec 64} {a b : Nat} (hab : BitVec.ofNat 64 a ≠ BitVec.ofNat 64 b) :
     x + BitVec.ofNat 64 a ≠ x + BitVec.ofNat 64 b := fun h => hab (by
   have := congrArg (· - x) h
   simpa only [BitVec.add_comm x, BitVec.add_sub_cancel] using this)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem oh_cases {m : MachineData} {v : BitVec 64} (hv : v ∈ oH m) :
     v = outOf m ∨ v = outOf m + 24#64 ∨ v = outOf m + 48#64 := by
   simpa [oH] using hv
@@ -99,7 +99,7 @@ theorem oh_cases {m : MachineData} {v : BitVec 64} (hv : v ∈ oH m) :
 def HdrEq (d : DataMem) (v w : BitVec 64) : Prop :=
   capAt d v = capAt d w ∧ PushKit.ptrAt d v = PushKit.ptrAt d w ∧ lenAt d v = lenAt d w
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem hdrEq_of {d : DataMem} {v w : BitVec 64} (h : ∀ o ∈ [0, 8, 16], word d (v + BitVec.ofNat 64 o) =
     word d (w + BitVec.ofNat 64 o)) : HdrEq d v w := by
   have h0 := h 0 (by simp); rw [BitVec.add_zero, BitVec.add_zero] at h0

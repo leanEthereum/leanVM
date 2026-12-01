@@ -22,7 +22,7 @@ open X86.Pilot.FvPOut X86.Pilot.FvPHdWalks
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-- **The image is loaded** where only writable bytes and bytes not data memory at the entry changed. -/
 theorem img_at (hpre : Pre K Kn M m) {d : MachineData}

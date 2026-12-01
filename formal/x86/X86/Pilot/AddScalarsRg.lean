@@ -16,7 +16,7 @@ open X86 X86.Alloc X86.AllocModel X86.Pilot.PushKit
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`add_scalar` keeps `RegInv`**: the stream's block resized, nonempty after the push. -/
 theorem regInv {m m' : MachineData} (hpre : Pre m) (hq : Post m m') (hr : RegInv m.dmem) : RegInv m'.dmem := by
@@ -55,7 +55,7 @@ def PostRg (m m' : MachineData) : Prop := Post m m' ∧ (RegInv m.dmem → RegIn
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Ret` with `PostRg`. -/
 def RetRg (m : MachineData) (st : MachineState) : Prop :=

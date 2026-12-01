@@ -80,7 +80,7 @@ theorem avoidL_mono {offs offs' : List Nat} {lim : List (Nat × Nat)} (h : avoid
 def tkO : List Nat := [288, 264, 280, 272, 200, 296, 328, 304, 312, 320, 208] ++ sumsO
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The words a callee's or a walk's frame misses: the pushes and the return address. -/
 theorem ws_notFr {m : MachineData} (hpre : Pre m) {lim : List (Nat × Nat)} (hin : inFr lim = true) :
@@ -168,7 +168,7 @@ theorem tstep {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset")
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact hz _ (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- `64 + width (64 b)`, the vector's row offset as the binary computes it. -/
 theorem r240_val (w b : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 64) (BinOp.apply .mul .W64 (BitVec.ofNat 64 w)
     (BitVec.ofNat 64 (64 * b))) = BitVec.ofNat 64 (64 * (w * b) + 64) := by

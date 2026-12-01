@@ -20,7 +20,7 @@ open X86.Pilot.AddScalar (selfOf keep_of)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from the second `memcpy` (42): the template's copy at 376. -/
 structure A42 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where

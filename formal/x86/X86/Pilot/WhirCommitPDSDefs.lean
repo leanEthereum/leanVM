@@ -49,7 +49,7 @@ theorem cwT_of {a : Args} (h : a.split = a.lir) (i : Nat) : a.cwT i = a.cw0 i :=
   rw [Nat.div_add_mod' i a.blk]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The codeword's block: allocated in this run, apart from the leaves and the rows. -/
 structure CwB (m : MachineData) (d : DataMem) (p : BitVec 64) : Prop where
@@ -77,7 +77,7 @@ structure Fx2 (SX : Nat) (m : MachineData) (d : MachineData) : Prop where
   w280 : fw m d.dmem 280 = outOf m
   rg : RegInv m.dmem → RegInv d.dmem
 
-omit [XHost] in
+omit [XHostV] in
 theorem Fx.fx2 {SX : Nat} {m d : MachineData} (h : Fx SX m d) : Fx2 SX m d := by
   refine ⟨h.cf, h.fr, h.lv, ?_, ?_, h.rg⟩
   · exact h.ew (192, reg m .rcx) (by unfold etbl; simp)
@@ -101,7 +101,7 @@ structure MFix2 (m : MachineData) (d : DataMem) : Prop where
   ap : (fw m d 112).toNat ≠ 0 → Apart (fw m d 120) (8 * (fw m d 112).toNat) (fw m d 176) (32 * 2 ^ (argsOf m).ld)
   rows : ∀ i < (argsOf m).ld, RowsAt (argsOf m).ld d (fw m d 120) i
 
-omit [XHost] in
+omit [XHostV] in
 theorem MFix.m2 {m : MachineData} {d : DataMem} (h : MFix m d) : MFix2 m d :=
   ⟨h.hs, h.rb, h.im, h.lb, h.lz, h.ln, h.lw, h.ha, h.rc, h.cb, h.rl, h.dm, h.rbk, h.ap, h.rows⟩
 
@@ -115,7 +115,7 @@ structure QF2 (SX : Nat) (m : MachineData) (st : MachineState) : Prop where
   r12 : st.data.regs.get64 .r12 = BitVec.ofNat 64 (argsOf m).items
   r14 : st.data.regs.get64 .r14 = BitVec.ofNat 64 9223372036854775800
 
-omit [XHost] in
+omit [XHostV] in
 theorem QF.q2 {SX : Nat} {m : MachineData} {st : MachineState} (h : QF SX m st) : QF2 SX m st :=
   ⟨h.fx.fx2, h.mf.m2, h.rsp, h.nl, h.cb, h.r12, h.r14⟩
 

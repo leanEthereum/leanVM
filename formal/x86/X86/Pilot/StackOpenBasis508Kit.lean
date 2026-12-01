@@ -56,7 +56,7 @@ theorem vecE_getD {d : DataMem} {v : BitVec 64} {i : Nat} (h : i < lenAt d v) :
   exact X86.Pilot.LeafBalanceEqTab.getD_map_range h
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `a[c + l n_terms]`'s address. -/
 def aE (m : MachineData) (d : DataMem) (c l : Nat) : BitVec 64 := at' (ptrAt d (at' (B m) 560)) (16 * (c + l * ntOf m))
@@ -86,7 +86,7 @@ theorem aE_blk {m : MachineData} {lam : V} {c l : Nat} {d : DataMem} (tb : TabR 
   refine ⟨fun q hq => inR_shift hq ho, oM.shift ho, nw_sub oN ho, fun q hq => tb.aO.fr h0 q (inR_shift hq ho),
     apart_sub oA oN ho, hi, by unfold NoWrap at oN ⊢; omega⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`gamma`'s lane `l`**: in its block, mapped, not wrapping, none in the erased entry, apart from the registry. -/
 theorem gL_blk {m : MachineData} {d : DataMem} {l : Nat} (gO : OwnV m d (at' (B m) 688) 16)
     (gLen : lenAt d (at' (B m) 688) = 64) (hl : l < 64) :

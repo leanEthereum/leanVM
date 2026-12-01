@@ -154,9 +154,9 @@ variable [AllocModel]
 def vA (m : MachineData) (o : Nat) : BitVec 64 := R m + BitVec.ofNat 64 o
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem fb_base {d0 d : DataMem} {p : BitVec 64} {n : Nat} (h : FB d0 d p n) : (d.get? p).isSome := by
   have := h.map 0 h.pos
   rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
@@ -186,12 +186,12 @@ structure HL (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Pr
 
 variable {m : MachineData} {i : Nat} {d0 : DataMem}
 
-omit [XHost] in
+omit [XHostV] in
 theorem HB.toL {st : MachineState} (h : HB m i d0 st) : HL m i d0 st :=
   ⟨h.r12, h.l8, h.hi0, h.rt, h.pw, h.lm, h.lb, h.ck, h.sl, h.rw, h.blk, h.hb, h.ap, h.hw, h.w48, h.w96, h.w64, h.w72,
     h.w40⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem HL.toB {st : MachineState} (h : HL m i d0 st) (hbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1) :
     HB m i d0 st :=
   ⟨hbp, h.r12, h.l8, h.hi0, h.rt, h.pw, h.lm, h.lb, h.ck, h.sl, h.rw, h.blk, h.hb, h.ap, h.hw, h.w48, h.w96, h.w64,
@@ -226,7 +226,7 @@ def HLok (m : MachineData) (st : MachineState) (q : BitVec 64) : Prop :=
       q.toNat < (R m).toNat + 56 ∨ (R m).toNat + 64 ≤ q.toNat ∧ q.toNat < (R m).toNat + 80 ∨
       (R m).toNat + 96 ≤ q.toNat ∧ q.toNat < (R m).toNat + 104)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`HL` through a change** missing `HLok`'s, the same RBX, R12. -/
 theorem HL.keep (hpre : Pre m) {st st' : MachineState} (h : HL m i d0 st) {Y : BitVec 64 → Prop}
     (hf : SameOutside st.data.dmem st'.data.dmem Y) (hY : ∀ q, Y q → HLok m st q)
@@ -263,7 +263,7 @@ theorem HL.keep (hpre : Pre m) {st st' : MachineState} (h : HL m i d0 st) {Y : B
   · rw [h32, kf h.hb (fun q hq => (hY q hq).2.1) (8 * k) (by omega)]
     exact h.hw k hk
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A stack write** off the frame's words keeps `HL`'s blocks. -/
 theorem hlok_stk (hpre : Pre m) {st : MachineState} (hB : CB m i d0 st) (h : HL m i d0 st) {q : BitVec 64}
     (hq : (R m).toNat ≤ q.toNat + 60000 ∧ q.toNat < (R m).toNat + 3392)

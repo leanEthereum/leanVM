@@ -19,7 +19,7 @@ open X86.Pilot.Sd (vecOk_keep extCallLv)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`Mid` through a walk** writing region 0 from 8 to the vector's header, off the caller's words. -/
 theorem Mid.walk0 {m d2 d : MachineData} {P : BitVec 64} {cur : Nat → BitVec 64} {bs : List UInt8} (hpre : Pre m)

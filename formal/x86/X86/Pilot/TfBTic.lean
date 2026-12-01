@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.LeafHash
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`transform_in_cache`'s call**, to 33. -/
 theorem tic33 {k : Nat} (htic : Spec (Labels.label ticL) TransformCache.Pre TransformCache.Post)

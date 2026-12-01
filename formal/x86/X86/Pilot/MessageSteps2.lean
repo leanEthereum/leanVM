@@ -60,7 +60,7 @@ theorem sums_keep {m : MachineData} (hg : (G m).toNat + 2144 ≤ 2 ^ 64) {i k : 
   exact h e he c hc
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A read-only input's word, as the entry had it. -/
 theorem ro_word {m d : MachineData} (hpre : Pre m) {i : Nat} (hi : i ≤ eOf m) (hB : Bs m i d) {a : BitVec 64} {n : Nat}
@@ -82,7 +82,7 @@ theorem ro_word {m d : MachineData} (hpre : Pre m) {i : Nat} (hi : i ≤ eOf m) 
   · rw [inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)] at hx
     omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- A read-only input stays mapped. -/
 theorem ro_map {m d : MachineData} {i : Nat} (hB : Bs m i d) {a : BitVec 64} {n : Nat} (hr : Ro m a n) :
     Mapped d.dmem a n := hr.map.of_kept hB.cf.kept
@@ -314,7 +314,7 @@ theorem bs_out {m : MachineData} (hpre : Pre m) {i : Nat} (h1 : sOf m ≤ i) (h2
       rw [hO] at hp
       omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The output's address, as the binary computes it. -/
 theorem oA_val (x i : BitVec 64) :
     BinOp.apply .add .W64 x (BinOp.apply .shl .W64 (BinOp.apply .add .W64 i (BinOp.apply .mul .W64 i

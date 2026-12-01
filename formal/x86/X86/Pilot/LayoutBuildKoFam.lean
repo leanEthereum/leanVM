@@ -34,7 +34,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The permutation's tables: round constants, the two rotation masks. -/
 def koRo (p : BitVec 64) : Prop := InRange (tbl rcL) 192 p ∨ InRange (tbl m0L) 32 p ∨ InRange (tbl m1L) 32 p
@@ -87,7 +87,7 @@ structure KoD (D : Nat) (V : Vals) (m d : MachineData) (O : BitVec 64) : Prop wh
 section
 variable {D : Nat} {V : Vals} {m d m1 : MachineData} {O : BitVec 64} {s e : Nat}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Range `s..e`'s states, as offsets of `O`. -/
 theorem ko_idx {p : BitVec 64} {N : Nat} (hn : 200 * N < 2 ^ 64) (h : Rg O (s * 64) (min (e * 64) N) p) :
     200 * (s * 64) ≤ (p - O).toNat ∧ (p - O).toNat < 200 * min (e * 64) N := by

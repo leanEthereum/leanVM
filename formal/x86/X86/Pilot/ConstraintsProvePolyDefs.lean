@@ -49,7 +49,7 @@ def wsP (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS) : List (Nat × Bit
     [(64, FieldPowers.lo (eq0 m j)), (24, FieldPowers.hi (zmOf m j))]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The branch on `zeta_m`** (537 when nonzero, 570 when zero): `zeta_m` in RBX (low) and R12, `1 + zeta_m`'s low
 limb in R14, the claim's high limb in R11, the variable in R15; `zeta_m`'s high limb at 24; the `eq` table shrunk. -/
@@ -115,7 +115,7 @@ structure A618 (k K : Nat) (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS)
 
 variable {K Kc D : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A vector truncated**: its header's capacity and pointer kept, its length lowered, its block kept. -/
 theorem vec_trunc {d d' : DataMem} {v : BitVec 64} {xs : List V} (h : VecAt d v 16 ∧ vecV d v = xs)
     (hk : Kept d d') (hlv : ∀ q, live d' q = live d q) (w0 : word d' v = word d v)
@@ -142,7 +142,7 @@ theorem vec_trunc {d d' : DataMem} {v : BitVec 64} {xs : List V} (h : VecAt d v 
     have hbs : (blkR d v 16).2 = capAt d v * 16 := by simp only [blkR, blkAt, hc0, ↓reduceIte]
     exact keepB_word128 hnw hkb (by rw [hbs]; omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **What the rounds keep, word 488 aside**: the protected frame words they read, the tables', the states', the `eq`
 table's and `chi`'s blocks, the registry, the owned blocks; the `eq` table's vector given. -/
 theorem inRounds_hdr {d d' : DataMem} {tp : BitVec 64} {ts : List Tab} {kj rows : Nat → Nat}

@@ -38,7 +38,7 @@ theorem dirs_mapped [Labels] {d : DataMem} :
   | .instr _ :: _, _, h, _, _ => h.elim
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A byte of an item of the image is not in `ImgR`. -/
 theorem img_out {SX : Nat} {m : MachineData} (hpre : Pre SX m) {l : Label} {n : Nat}

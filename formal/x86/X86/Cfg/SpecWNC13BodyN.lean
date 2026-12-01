@@ -18,7 +18,7 @@ open X86.Pilot.GkrMsgModel (addA)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The group's end**: the next group's head, or after the last the reduction. -/
 theorem s164W {k : Nat} (hp : Placed code k) : S164W k := by
@@ -180,7 +180,7 @@ open X86.Pilot.GkrMsgModel (A8 accOff)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The reduction**: tree `t`'s sums into its messages; the next tree, the next task, or the block's tail. -/
 theorem s300W {k : Nat} (hp : Placed code k) : S300W k := by

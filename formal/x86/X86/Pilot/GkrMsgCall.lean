@@ -45,7 +45,7 @@ theorem ws_lt {m : MachineData} : ∀ p ∈ ws m, p.1 + 8 ≤ 56 := by
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A point's walk start.** -/
 theorem matchSW {kk : Nat} {m : MachineData} (hpre : Pre m) {a : Nat} {L : List Chunk}
@@ -166,7 +166,7 @@ theorem walkFrame {kk : Nat} {m : MachineData} (hpre : Pre m) {a : Nat} {L : Lis
   unfold Apart
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem cs_of (q : Reg64) (h : [Reg64.r12, .r13, .r14, .r15].contains q = true) : calleeSaved q = true := by
   cases q <;> first | rfl | exact absurd h (by decide)
 

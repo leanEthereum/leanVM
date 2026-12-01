@@ -20,7 +20,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.RustAllocKit X8
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The long path**: `k ≥ len`, after `extend`, the index map's step at the new power. -/
 theorem long {k : Nat} (hp : Placed code k) (hgoi : Spec (Labels.label goiL) GetOrInsert.Pre GetOrInsert.PostNz)

@@ -51,7 +51,7 @@ theorem zeroW {d : DataMem} {a : BitVec 64} (h : BytesAt d a (List.replicate 200
   rw [ImageFacts.word_of_bytesAt h' (by simp)]
   rfl
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A call to `hash_to_scalars`** from the frame. -/
 theorem htsStep {k i : Nat} {m : MachineData} (g : Geo m) (hkM : Mapped m.dmem (K m) (stack + 2432)) {env : Env}

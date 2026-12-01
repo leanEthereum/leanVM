@@ -103,7 +103,7 @@ theorem ufit_of {d : DataMem} {F : BitVec 64} {mw : MemW} (hd : memOf d (at' F 2
   repeat' split
   all_goals omega
 
-variable [AllocModel] [XHost] {S : Sem} (GR : GRep S)
+variable [AllocModel] [XHostV] {S : Sem} (GR : GRep S)
 
 /-- What every `XOR` cut keeps: the turn's frame words, the bounds. -/
 structure XK (m : MachineData) (s : StW S.G) (ca cb cc : Nat) (st : MachineState) : Prop where

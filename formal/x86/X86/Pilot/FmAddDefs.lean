@@ -51,7 +51,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
     (216, word m.dmem (rspOf m))]
 
 section
-variable [XHost]
+variable [XHostV]
 
 def jtT : BitVec 64 := (Labels.label jtL).toBitVec
 
@@ -88,14 +88,14 @@ noncomputable def Ro (m : MachineData) (q : BitVec 64) : Prop :=
   (m.dmem.get? q).isSome ∧ ¬Wr m q ∧ ¬InRange (rspOf m) 8 q
 
 /-- A byte of the tree: one the call only reads, off the jump table. -/
-noncomputable def Rt [XHost] (m : MachineData) (q : BitVec 64) : Prop := Ro m q ∧ ¬InRange jtT 56 q
+noncomputable def Rt [XHostV] (m : MachineData) (q : BitVec 64) : Prop := Ro m q ∧ ¬InRange jtT 56 q
 
 /-- The model's result. -/
-noncomputable def res [XHost] (m : MachineData) : List (Tm × V) × V :=
+noncomputable def res [XHostV] (m : MachineData) : List (Tm × V) × V :=
   fA (gpw m) (pubOf m).toNat (wOf m) (cOf m) (ents m.dmem (ptrM m) (lenM m), kAt m.dmem (kP m))
 
 /-- **The precondition.** -/
-structure Pre [XHost] (m : MachineData) : Prop where
+structure Pre [XHostV] (m : MachineData) : Prop where
   stk : Stk (nK m) m
   al : (rspOf m).toNat % 16 = 8
   dec : CoordAt m.dmem (Rt m) (cP m) (cOf m)
@@ -149,7 +149,7 @@ def RetR (m : MachineData) (r : List (Tm × V) × V) (st : MachineState) : Prop 
     SavedOut m st.data (InRange (ptrM m) (blkM m))
 
 /-- **The postcondition**: the model's vector and constant. -/
-def Post [XHost] (m m' : MachineData) : Prop :=
+def Post [XHostV] (m m' : MachineData) : Prop :=
   Mid m m'.dmem 0 (res m).1 (res m).2 ∧ SavedOut m m' (InRange (ptrM m) (blkM m))
 
 end

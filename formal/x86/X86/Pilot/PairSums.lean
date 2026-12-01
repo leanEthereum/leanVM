@@ -58,7 +58,7 @@ theorem coef_eval [Labels] (E : Env) {m : MachineData} {k c : Nat}
   rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-! ## The sums' walks -/
 
@@ -107,7 +107,7 @@ theorem coefM {kk : Nat} {m : MachineData} (hpre : Pre m) {k : Nat} {st : Machin
   rw [load_eq (r := 0) rfl hmG (by omega)]
   exact hA.acc k hk e he c hc q hq
 
-omit [XHost] in
+omit [XHostV] in
 /-- The sums' test of the flag in RSI. -/
 theorem sflag_eval [Labels] (E : Env) : SBool.eval E (.not (.cmp .eq .W8 (.bin .and .W8 (.un .trunc .W32 (.reg .rsi))
     (.lit 1)) (.lit 0))) = (!decide (((Sym.reg .rsi).eval E).toNat % 2 = 0)) := by
@@ -167,7 +167,7 @@ theorem sum0 {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) (
     simp only [↓reduceIte] at hfl
     exact absurd (show (st.data.regs.get64 .rsi).toNat % 2 = 0 from h) (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- What the output's write keeps: the frame's bytes but 208 to 224, and the output's. -/
 theorem fr2 [Labels] {m : MachineData} {st : MachineState} {d : MachineData} {S : SState} {ret : BitVec 64}
     (hm : Match (Env.ofMachine st.data [(G m, 2304), (outP m, 32)] (fun _ => 0) ret) S d)

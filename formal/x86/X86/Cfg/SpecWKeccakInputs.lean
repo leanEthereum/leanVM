@@ -28,7 +28,7 @@ theorem wM_w : allWithin (run code jumps [] 85 SF) [(0, 0, 584)] = true := by de
 theorem wF_w : allWithin (run code jumps [21] 89 SF) [(0, 0, 584)] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the range's slots, the frame below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun p => InRange (outR m) (outN m) p ∨ InRange (G m) 584 p

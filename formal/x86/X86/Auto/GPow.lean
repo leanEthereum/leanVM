@@ -28,7 +28,7 @@ sym_walk wS := run code jumps (heads code jumps) cS.i cS.toCut2.S
 abbrev iN (g : Nat → BitVec 64) : Nat := (g 18).toNat
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 /-- Slot `t` holds `g_pow(t as u32)`. -/
 abbrev gp (m : MachineData) (t : Nat) (d : DataMem) (a : BitVec 64) : Prop := word d a = gpowE m (t % 2 ^ 32)
@@ -88,7 +88,7 @@ theorem slots_lt (hpre : Pre m) : 8 * (eOf m - sOf m) < 2 ^ 64 := by
   have := toNat_lt (F m)
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- `base + 8 i` as a slot. -/
 theorem slot_val (x y : BitVec 64) : x + y * 8#64 = x + BitVec.ofNat 64 (8 * y.toNat) :=
   congrArg (x + ·) (by bv_omega)

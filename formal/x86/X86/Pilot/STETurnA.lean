@@ -21,7 +21,7 @@ def stL : Label := "_RNvMNtCs8qCRhfCNfKk_11aggregation5hintsNtB2_5Hints6stream"
 variable [AllocModel] (K : Nat) (o : BitVec 64) (hs os : List Strm)
 
 /-- **Back from turn `t`'s `Hints::stream`.** -/
-structure A20 [XHost] (k : Nat) (m : MachineData) (t i : Nat) (st : MachineState) : Prop where
+structure A20 [XHostV] (k : Nat) (m : MachineData) (t i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 20)
   rsp : rspOf st.data = B m + BitVec.ofNat 64 8
   rbx : st.data.regs.get64 .rbx = opOf m
@@ -55,7 +55,7 @@ theorem words_keep {m : MachineData} {d d' : DataMem} {Y : BitVec 64 → Prop} (
     have e := fw_nat hN (o := p.1) (j := j) (by omega)
     exact hY _ (by omega) (by omega)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A turn up to `Hints::stream`'s return.** -/
 theorem turnA (hsz : 0 < size) (hK : 344 ≤ K) {k : Nat} (hp' : Placed code k)

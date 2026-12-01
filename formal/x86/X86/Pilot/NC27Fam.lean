@@ -29,7 +29,7 @@ open X86.Pilot.HashMany (endL)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `hash_many`'s tables. -/
 def TabR (p : BitVec 64) : Prop :=
@@ -62,7 +62,7 @@ def TTA (m : MachineData) (R t : Nat) : Nat → BitVec 64 :=
     (fun i => word m.dmem (bTA m t + BitVec.ofNat 64 (8 * i)))
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The family.** -/
 def fam (R : Nat) : Family where

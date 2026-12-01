@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.Transfor
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The stack's numbers. -/
 structure Geo (m : MachineData) : Prop where
@@ -69,7 +69,7 @@ theorem Ap.bytes {m : MachineData} (hp : Pre m) {a : BitVec 64} {n : Nat} (h : A
     ∀ i < n, d.get? (a + BitVec.ofNat 64 i) = m.dmem.get? (a + BitVec.ofNat 64 i) :=
   fun _ hi => hf _ (h.notFr hp hi)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A read-only range is still data memory. -/
 theorem Ap.mapped {m : MachineData} {a : BitVec 64} {n : Nat} (h : Ap m a n) {d : DataMem} (hk : Kept m.dmem d) :
     Mapped d a n := h.map.of_kept hk

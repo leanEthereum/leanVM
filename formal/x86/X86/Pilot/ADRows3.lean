@@ -19,7 +19,7 @@ open X86.Pilot.SampleVecModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- `from_iter`'s writes into the frame at `o`, as numbers. -/
 theorem fi_fr (hpre : Pre K Kc m) {d : MachineData} (hsp : rspOf d = R0 m) {o : Nat} (ho : o + 24 ≤ 1000)

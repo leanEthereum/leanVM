@@ -21,7 +21,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Auto.V X86.Code.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k SX : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k SX : Nat} {m : MachineData}
 
 /-- The callees' part of the window. -/
 def cw (SX : Nat) : Nat := 1128 + SX - stack
@@ -40,10 +40,10 @@ def IA (SX : Nat) (m : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : 
 def RetV (SX : Nat) (m : MachineData) (st : MachineState) : Prop :=
   st.pc = X86.retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostV SX m st.data
 
-omit [XHost] in
+omit [XHostV] in
 theorem stack_cw (hS : stack + 304 ≤ SX) : stack + cw SX = 1128 + SX := by unfold cw; omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem winBase_eq (hS : stack + 304 ≤ SX) : winBase m 32 (cw SX) = Wc SX m := by
   unfold winBase Wc
   rw [show stack + cw SX + 32 = 1160 + SX by unfold cw; omega]

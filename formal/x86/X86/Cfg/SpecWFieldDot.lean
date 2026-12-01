@@ -27,7 +27,7 @@ theorem wU_w : allWithin (run code jumps [155, 167] 162 SG) [(0, 0, 864)] = true
 theorem wX_w : allWithin (run code jumps [] 167 SX) [(0, 0, 48)] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the stack below the return address. -/
 def Wt (m : MachineData) : BitVec 64 → Prop := InRange (T m) 944
@@ -73,7 +73,7 @@ open X86.Pilot.VecLanes (lanes4_lane)
 open X86.Pilot.LayerMulAdd (xor128)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The prologue**: the saves pushed, the frame aligned. -/
 theorem proW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :

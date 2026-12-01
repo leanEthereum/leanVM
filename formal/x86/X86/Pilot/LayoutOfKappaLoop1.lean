@@ -68,7 +68,7 @@ theorem ws_off' (m : MachineData) : ∀ p ∈ ws m, 888 ≤ p.1 ∧ p.1 + 8 ≤ 
 theorem fws_off' (m : MachineData) : ∀ p ∈ fws m, 72 ≤ p.1 ∧ p.1 + 8 ≤ 504 := fun p hp =>
   ⟨(fws_off m p hp).1, (fws_off m p hp).2.1⟩
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`KFix` through writes to bytes fresh at `d0`.** -/
 theorem KFix.fresh {m : MachineData} (hpre : Pre m) {d0 : DataMem} {st st' : MachineState} (h : KFix m d0 st)

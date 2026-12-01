@@ -23,7 +23,7 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The owned cells: the stack window with the return slot, `self`. -/
 def own (m : MachineData) : List Rng := [(W 384 m, stack + 384 + 8), (selfOf m, 256)]
@@ -165,7 +165,7 @@ theorem preOf {own' ro' : List Rng} {s : BitVec 64} (hV : PSV m.dmem own' ro' s 
   rw [e]
   exact hV.sub (I := [iW, iS]) (J := [jR]) (by simp [hne]) (.cons hW (.cons ⟨_, hT, wi_refl _⟩ .nil)) (.cons hR .nil)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The postcondition in a caller's views**: the state one scalar further, the stream's move (the window inside
 the caller's owned cell `iW`). -/
 theorem postOf {own' ro' : List Rng} {s : BitVec 64} (hV : PSV m.dmem own' ro' s t xs) (hs : reg m .rdi = s)
@@ -182,7 +182,7 @@ theorem postOf {own' ro' : List Rng} {s : BitVec 64} (hV : PSV m.dmem own' ro' s
   have hnw := (hV.cell (List.mem_append_left _ (List.mem_of_getElem? hT))).2.1
   exact ⟨(hV.call hat hm (I := [iS, iW]) (.cons ⟨_, hT, wi_off hnw (by decide) (by decide)⟩ (.cons hW .nil))).1, hm⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`add_scalar` as a call that may free outer bytes** (`At2H.callOJ`'s effect): `self`'s last 232 bytes and the
 stream's block at the call in the outer ranges `J` or not data memory there, its other writes its window. -/
 theorem PostV.effJ {J : List (BitVec 64 × Nat)} (hq : PostV t xs m m') {s : BitVec 64} (hs : reg m .rdi = s)

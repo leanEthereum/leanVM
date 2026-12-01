@@ -26,7 +26,7 @@ open X86.Pilot.LeafBalanceCallees.EqSums (outOf pOf kOf cP cN colP colN colsOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The reduction tables `eq_sums` reads: `EqTab`'s three and `field::mul`'s. -/
 def tabs : List (BitVec 64) := [EqTab.T1, EqTab.T2, EqTab.T3, FieldMul.tableAddr]

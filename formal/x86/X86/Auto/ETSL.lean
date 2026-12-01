@@ -30,14 +30,14 @@ theorem stL1 : stL wL.S1 = true := by decide +kernel
 theorem stL2 : stL wL.S2 = true := by decide +kernel
 
 /-- Where a turn goes: the inner head at `t + 1`, the outer head at `i + 1`, the return. -/
-abbrev NextL [XHost] [AllocModel] (k : Nat) (m : MachineData) (i t : Nat) (st : MachineState) : Prop :=
+abbrev NextL [XHostV] [AllocModel] (k : Nat) (m : MachineData) (i t : Nat) (st : MachineState) : Prop :=
   Ret m st ∨ ∃ g', (At2H k m 96 (O0 m) cI (InvI m) g' st ∧ iN g' = i ∧ tN g' = t + 1) ∨
     (At2H k m 96 (O0 m) cO (InvO m) g' st ∧ iN g' = i + 1)
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The inner loop's count after `decq`: zero exactly at the level's last turn. -/
 theorem cntE [Labels] {env : Env} {i : Nat} {t : BitVec 64} (h29 : env.vars 29 = BitVec.ofNat 64 (2 ^ i))
     (h31 : env.vars 31 = t) (ht : t.toNat < 2 ^ i) (hi : i < 59) :
@@ -66,7 +66,7 @@ theorem cntE [Labels] {env : Env} {i : Nat} {t : BitVec 64} (h29 : env.vars 29 =
     rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
     omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The outer loop's end test: `r + 16 (i + 1) = r + 16 n` exactly at the last level. -/
 theorem endE [Labels] {env : Env} {r x : BitVec 64} {n : Nat} (h19 : env.vars 19 = r)
     (h38 : env.vars 38 = r + BitVec.ofNat 64 (16 * n)) (hx : x.toNat < n) (hrn : r.toNat + 16 * n ≤ 2 ^ 64)
@@ -87,7 +87,7 @@ theorem endE [Labels] {env : Env} {r x : BitVec 64} {n : Nat} (h19 : env.vars 19
     simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, Width.bits]
     omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem tbl_ext {d : DataMem} {q : BitVec 64} {f f' : Nat → El} {N : Nat} (h : TblAt d q f N)
     (he : ∀ j < N, f j = f' j) : TblAt d q f' N := fun j hj => by rw [← he j hj]; exact h j hj
 

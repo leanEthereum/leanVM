@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
     Eventually (stepX) (fun st => H14 k m st 0) ⟨m, Host.addrOf k⟩ := by

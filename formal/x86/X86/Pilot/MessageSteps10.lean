@@ -28,7 +28,7 @@ theorem m1_ev (g : Nat) :
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A pair's head**: its rows and the spilled sum, then their product at 864. -/
 theorem gstep {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)

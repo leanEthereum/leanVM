@@ -17,7 +17,7 @@ open X86.Pilot.NC18Lane X86.Cfg
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- A walk that writes nothing and keeps the lane's registers keeps the lane. -/
 theorem LaneFx.of_eq {m d d' : MachineData} {r j : Nat} (h : LaneFx m r j d) (hd : d'.dmem = d.dmem)

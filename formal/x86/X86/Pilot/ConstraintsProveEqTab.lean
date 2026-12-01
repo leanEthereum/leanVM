@@ -58,7 +58,7 @@ theorem eqTab_eq (r : Nat → El) (n : Nat) :
   exact eqTabF_eqTab r n n (Nat.le_refl n)
 
 /-- `r`'s elements as `rV`. -/
-theorem elV_rV [XHost] (m : MachineData) (n : Nat) : elV m.dmem (rP m) n = (List.range n).map (toV ∘ rV m) := by
+theorem elV_rV [XHostV] (m : MachineData) (n : Nat) : elV m.dmem (rP m) n = (List.range n).map (toV ∘ rV m) := by
   unfold elV
   refine List.map_congr_left fun i _ => ?_
   simp only [Function.comp, toV, rV, word128]
@@ -68,7 +68,7 @@ theorem pow_lt {n : Nat} (hn : n ≤ 58) : 2 ^ n * 16 < 2 ^ 63 :=
     _ < 2 ^ 63 := by decide
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`eq_table`'s output**: a vector of `2^n` elements in its fresh block, holding the model's `eqTab` of `r`. -/
 theorem post_vec {D : Nat} {m m' : MachineData} (hpre : EqTab.Pre D m) (h : EqTab.Post D m m') :

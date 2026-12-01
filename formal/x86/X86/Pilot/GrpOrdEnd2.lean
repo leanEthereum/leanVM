@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllo
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem memE0 {k : Nat} {m : MachineData} {ob rb : BitVec 64} {st : MachineState} (hA : At180 k m ob rb st)
     {d : MachineData} (hd : d.dmem = st.data.dmem) (hdf : d.df = st.data.df) (hn : nOf m = 0) : MemE m rb d := by
@@ -35,7 +35,7 @@ theorem memE0 {k : Nat} {m : MachineData} {ob rb : BitVec 64} {st : MachineState
     · exact v (40, _) (by simp)
     · exact hA.len
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem neq_r [Labels] (E : Env) (h : E.regs .r12 = E.regs .r8) :
     (SBool.not (.cmp .eq .W64 (.reg .r12) (.reg .r8))).eval E = false := by
   simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, h, beq_self_eq_true, Bool.not_true]

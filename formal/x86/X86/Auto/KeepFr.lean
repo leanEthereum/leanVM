@@ -58,7 +58,7 @@ theorem FrLocal.and {b : BitVec 64} {K K' : List (Nat × Nat)} {P Q : DataMem �
     hQ d d' (fun a ⟨p, hp, ha⟩ => h a ⟨p, List.mem_append_right _ hp, ha⟩) hq⟩
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
 
 /-- The frame with the return slot does not wrap. -/

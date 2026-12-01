@@ -63,11 +63,11 @@ structure Nums (m : MachineData) : Prop where
   s32 : sOf m < 2 ^ 32
   l32 : lenOf m < 2 ^ 32
 
-theorem Pre.nums [XHost] {m : MachineData} (h : Pre m) : Nums m :=
+theorem Pre.nums [XHostV] {m : MachineData} (h : Pre m) : Nums m :=
   ⟨h.fNw, h.mNw, h.wNw, h.oNw, h.mF, h.wF, h.oF, h.mW, h.mO, h.wO, h.sPos, h.s32, h.l32⟩
 
 /-- A run inside the words. -/
-theorem run_in [XHost] {m : MachineData} (hpre : Pre m) {i : Nat} (hi : i < nOf m) : sOf m * i + 8 ≤ lenOf m := by
+theorem run_in [XHostV] {m : MachineData} (hpre : Pre m) {i : Nat} (hi : i < nOf m) : sOf m * i + 8 ≤ lenOf m := by
   have h := hpre.inb (by omega)
   have : sOf m * i ≤ sOf m * (nOf m - 1) := Nat.mul_le_mul_left _ (by omega)
   omega
@@ -92,7 +92,7 @@ theorem toN {x : BitVec 64} {a : Nat} (h : x.toNat + a < 2 ^ 64) : (x + BitVec.o
   toNat_add_ofNat _ _ h
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 /-! ## The accumulators -/
 
@@ -135,19 +135,19 @@ end
 /-! ## The conditions -/
 
 section
-variable [XHost] {m : MachineData} {o : Nat} {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64}
+variable [XHostV] {m : MachineData} {o : Nat} {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64}
 
-omit [XHost] in
+omit [XHostV] in
 theorem g8 (hfx : @Fixed m 6472 g) : (g 8).toNat = sOf m := by
   rw [show g 8 = m.regs.get64 .r8 from hfx.regs .r8]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem g4 (hfx : @Fixed m 6472 g) : (g 4).toNat = nOf m := by
   rw [show g 4 = m.regs.get64 .rsi from hfx.regs .rsi]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem iOf_lt (hP : PI m o g d) : 128 * iOf g + 128 ≤ 128 * nOf m := by
   have := hP.lt
   omega
@@ -206,7 +206,7 @@ theorem cC_eq (hfx : @Fixed m 6472 g) (hP : PI m o g d) (hn : Nums m) {b : Bool}
 end
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 /-! ## The turn's regions -/
 

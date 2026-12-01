@@ -22,7 +22,7 @@ open X86.Pilot.AHxLimb (N BoxN BoxW.toN win_n mem8)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem step287 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : ApplyHint.Pre m) (hb : BP m)
     {st : MachineState} (hA : A287 k m st) :

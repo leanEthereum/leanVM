@@ -24,7 +24,7 @@ theorem eS_eval [Labels] {E : Env} {a L : Nat} (ha : a + 128 < 2 ^ 64) (hL : L <
   · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.min_eq_right (by omega : L ≤ a + 128)]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A chunk's head.** -/
 theorem s133 {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) : S133Ok k m := by

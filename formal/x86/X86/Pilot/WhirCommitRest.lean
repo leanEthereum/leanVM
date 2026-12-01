@@ -34,7 +34,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Model.Keccak
 def nRows (dim : Nat) : Nat := dim * (dim - 1) / 2
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What every cut past the hasher keeps.** -/
 structure NFix (m : MachineData) (d : DataMem) : Prop where

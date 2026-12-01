@@ -55,7 +55,7 @@ variable [AllocModel]
 noncomputable def FI3PostS (m m' : MachineData) : Prop :=
   FI3.Post m m' ∧ ∀ q, (m.dmem.get? q).isSome → live m'.dmem q = live m.dmem q
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`from_iter`'s precondition** at its entry `d1`, the slice's `C`s `cs` (at most 16, depth at most 8). -/
 theorem fiPre {m : MachineData} (hpre : Pre m) {d1 : MachineData} (hk : Kept m.dmem d1.dmem)

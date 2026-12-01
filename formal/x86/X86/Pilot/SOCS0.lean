@@ -24,7 +24,7 @@ open X86.Pilot.StackOpenDefs (at')
 def cwL : Label := "_RNvNtCs7AEUeLLfiuW_10stable_pcs4whir12commit_words"
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The machine at `commit_words`' call**: its arguments (the result at frame 96, the stack, `n_lanes`, 64,
 `log_domain`, `log_inv_rate` and `true` at frame 8 and 16), the registers the body keeps, the stack's pointer at

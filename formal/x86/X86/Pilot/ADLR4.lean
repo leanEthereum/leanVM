@@ -15,7 +15,7 @@ open X86.Pilot.ADKit X86.Pilot.ADCallPre X86.Pilot.ADGrind X86.Pilot.ADLow X86.P
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **`round`'s precondition at a low round's call.** -/
 theorem rd_preL (hpre : Pre K Kc m) (hKc : 784 ≤ Kc) {d : MachineData} (hE : Env0 K m d)

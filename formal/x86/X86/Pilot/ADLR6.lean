@@ -44,7 +44,7 @@ theorem rlo_len' (g : V) (I : In) (n j : Nat) : (rlo g I n j).1.length = 2 * j �
   exact ⟨h1, h2, h3, h4⟩
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **After a low round's `round`** (333): R15 the count before the round. -/
 structure A333 (k K : Nat) (m : MachineData) (n j : Nat) (st : MachineState) : Prop where

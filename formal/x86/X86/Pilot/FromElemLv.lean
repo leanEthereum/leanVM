@@ -33,7 +33,7 @@ def PostLv (m m' : MachineData) : Prop :=
 def RetLv (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostLv m st.data
 
-variable [XHost]
+variable [XHostV]
 
 /-- `AtJ`, with every entry kept for `n = 0`. -/
 structure AtJLv (k : Nat) (m : MachineData) (p : BitVec 64) (st : MachineState) : Prop where

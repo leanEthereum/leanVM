@@ -42,7 +42,7 @@ theorem blockAt_full {d : DataMem} {Y : BitVec 64 → Prop} {p q kappa : BitVec 
   · unfold lenAt; rw [off2]; simp only [full]; rw [hlen, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcl]
   · unfold lenAt; rw [off2]; simp only [full]; rw [hpl]; rfl
 
-variable [XHost]
+variable [XHostV]
 
 /-- `boundary_blocks`' result words, from its postcondition. -/
 abbrev BW (G : Nat → BitVec 64) (m' : MachineData) : Prop :=
@@ -64,7 +64,7 @@ theorem bw_tag0 {G : Nat → BitVec 64} {m' : MachineData} (hw : BW G m') {r off
     TagAt m'.dmem ((Boundary.cX.env G m' 0).base r + BitVec.ofNat 64 off) 0 :=
   fun i hi => by rw [off2]; exact hw _ hm i (show i < 8 by omega)
 
-omit [XHost] in
+omit [XHostV] in
 theorem bw_base {G : Nat → BitVec 64} {m' : MachineData} {r j n : Nat} (h : Boundary.cX.rs[r]? = some (j, n)) :
     (Boundary.cX.env G m' 0).base r = G j :=
   Env.base_eq (Boundary.base_of h G)

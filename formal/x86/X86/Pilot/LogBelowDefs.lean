@@ -129,7 +129,7 @@ structure BoxOk (m : MachineData) (d : DataMem) (B : BitVec 64) : Prop where
     Dlog.Away d B (mP m.dmem (selfOf m + BitVec.ofNat 64 56)) (24 * mN m.dmem (selfOf m + BitVec.ofNat 64 56))
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the window data memory, not wrapping, apart from the registry; RSP `8 mod 16`; DF clear; a
 `GPowOk` apart from the window and from the box word; its 96 bytes data memory, not wrapping, apart from the registry
@@ -208,7 +208,7 @@ structure MemPost (m : MachineData) (d : DataMem) : Prop where
     Dlog.NewIn m.dmem (mP d (Dlog.boxOf d (selfOf m))) (24 * mN d (Dlog.boxOf d (selfOf m)))
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The postcondition: EAX the result's tag, EDX its value; `MemPost`; the callee-saved registers and DF kept. -/
 def Post (m m' : MachineData) : Prop :=

@@ -45,7 +45,7 @@ theorem andNeg {x k : Nat} (hk : k < 64) (hx : x < 2 ^ 64) :
     Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_mul_le_self x _) hx)]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The output lanes' loop** (directive 173) at lane `i`: RAX `-steps`, RCX the lanes' words left, RDX lane `i`'s
 run of `virt`, RSI the column bound's count, RDI past entry `106 + i`'s pointer. -/

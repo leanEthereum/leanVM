@@ -15,7 +15,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`EndBelow`** from the allocator's top bound. -/
 theorem endBelow {k D : Nat} (htop : ∀ d p n, live d p = some n → p.toNat + n < 2 ^ 64) : EndBelow k D :=

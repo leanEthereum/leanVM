@@ -83,7 +83,7 @@ theorem fr_callG {S : Sem} {GR : GRep S} {m : MachineData} {st st2 : MachineStat
   · exact win_notBase hs hq h
 
 section
-variable {S : Sem} (GR : GRep S) [XHost]
+variable {S : Sem} (GR : GRep S) [XHostV]
 
 /-- **The fetch** (301) in the turn from `s`, the hints' structures `x`, the `GPow` grown. -/
 structure F1At (k : Nat) (m : MachineData) (s : StW S.G) (x : MemW × S.G × AdvW) (st : MachineState) : Prop where

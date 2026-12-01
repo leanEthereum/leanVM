@@ -112,7 +112,7 @@ def Post (m m' : MachineData) : Prop :=
       InRange (W m) (stack + 112) q ∨ InRange (outOf m) 120 q) ∧
     SavedOut m m' (fun q => ∃ b ∈ blks m, InRange b.1 b.2 q)
 
-def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHostV] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
 /-- What a point keeps of the entry: the destination in RBX, the callee-saved registers, the pushed RBX and the

@@ -21,7 +21,7 @@ def FB (G : Nat → BitVec 64) (b : Bool) : Prop :=
 
 theorem cw_eq : Boundary.cX.words = Boundary.outW ++ Boundary.cw4 ++ Boundary.loopW ++ Boundary.cw6 := rfl
 
-variable [XHost]
+variable [XHostV]
 
 section
 variable {m2 : MachineData} {G : Nat → BitVec 64}

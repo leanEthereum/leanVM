@@ -22,7 +22,7 @@ variable [AllocModel]
 def QD (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostD m st.data
 
-variable [XHost] {k : Nat}
+variable [XHostV] {k : Nat}
 
 /-- **The return when the cell was written**: memory as back from `at`. -/
 theorem exitAD {m : MachineData} (hpre : Pre m) {g : Nat → BitVec 64} {st st' : MachineState}

@@ -37,7 +37,7 @@ def kiIn (m : MachineData) (x c : Nat) : Prop := kiCell m x c / 2 ^ 16 < (ew m 1
 instance (m : MachineData) (x c : Nat) : Decidable (kiIn m x c) := by unfold kiIn; infer_instance
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Where cell `c` is read. -/
 def kiSrc (m : MachineData) (x c : Nat) : BitVec 64 :=

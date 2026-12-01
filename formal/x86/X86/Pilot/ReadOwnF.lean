@@ -86,7 +86,7 @@ theorem len_cond [Labels] {E : Env} {b : Bool}
   rw [eq64, Bool.not_not]
 
 section
-variable [XHost] {k : Nat}
+variable [XHostV] {k : Nat}
 
 /-- **The return when the cell was written**: the reads untouched. -/
 theorem exitA {m : MachineData} (hpre : Pre m) {g : Nat → BitVec 64} {st st' : MachineState}

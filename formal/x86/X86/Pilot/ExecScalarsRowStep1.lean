@@ -50,7 +50,7 @@ theorem offL_of {lim : List (Nat × Nat × Nat)} {o n : Nat}
   · simp [h]
   · simp [h]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The row's writes. -/
 def limR (t : Nat) : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 520, 528), (0, 528 + 4 * rW t, 532 + 4 * rW t)]
@@ -117,24 +117,24 @@ theorem r1_row {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData} {s : StW S.G}
     rw [h48, trunc_ofNat hbc, BitVec.toNat_ofNat]
     omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem inScr8_limR (t : Nat) : inScr8 (limR t) = true := by
   unfold limR rW
   split
   · decide
   · split <;> decide
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem offL_limR {t o n : Nat} (h : o + n ≤ 512 ∨ 520 ≤ o ∧ o + n ≤ 520 + 4 * rowW t ∨
     524 + 4 * rowW t ≤ o) : offL (limR t) o n = true :=
   offL_of fun p hp => by
     simp only [limR, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl <;> dsimp only <;> first | omega | (rw [rW_eq]; omega)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ofNat_toNat2 (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := BitVec.eq_of_toNat_eq (by simp)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The header's words at the walk's start. -/
 theorem hdrE {S : Sem} {GR : GRep S} {m : MachineData} {st : MachineState} (bd : Body GR m st) {t : Nat}
     (ht : t < 6) (ret : BitVec 64) :

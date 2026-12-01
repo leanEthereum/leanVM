@@ -19,7 +19,7 @@ open X86.Sym X86.Code.F.New_call_a0181791 X86.Pilot.NC5Walks X86.Pilot.Transpose
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The exit**: the pops, the return. -/
 theorem exit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hX : EX k m st) :
@@ -128,7 +128,7 @@ end
 
 /-- **The contract**: placed anywhere, the task adds to every value of its slots the folds of its gathered and
 transposed words. -/
-theorem spec [XHost] {k : Nat} (hp : Placed code k) (hc : Callees) : Spec (Host.addrOf k) Pre Post := by
+theorem spec [XHostV] {k : Nat} (hp : Placed code k) (hc : Callees) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   refine Eventually.bind (entry hp hpre) fun st h => ?_
   rcases h with hH | hX

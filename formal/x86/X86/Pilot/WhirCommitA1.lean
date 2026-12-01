@@ -17,9 +17,9 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Model.Keccak
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`Fx` through a callee**: its writes in `Xf`, off the stored arguments; the entry's live blocks kept. -/
 theorem Fx.call {SX : Nat} {m d d' : MachineData} (hI : Fx SX m d) (hcf : CallFrame m (G m) (ws m) d')
     {X : BitVec 64 → Prop} (hf : SameOutside d.dmem d'.dmem X) (hX : ∀ q, X q → Xf SX m q)

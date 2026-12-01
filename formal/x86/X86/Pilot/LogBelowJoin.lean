@@ -59,7 +59,7 @@ theorem resM_lt {m : MachineData} {K : Nat} (h : resM m = some K) : K < (bndL m)
       · simp only [hv, ↓reduceIte, reduceCtorEq] at h
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The box word kept by a change inside the window. -/
 theorem box_win {m : MachineData} (hpre : Pre m) {d d' : DataMem}

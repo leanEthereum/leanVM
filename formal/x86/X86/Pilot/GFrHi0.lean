@@ -21,7 +21,7 @@ open X86.Pilot.AddScalar (selfOf keep_of)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from the first `fold_reduce` (133). -/
 structure A133 (K k : Nat) (m : MachineData) (n0 : Nat) (st : MachineState) : Prop where

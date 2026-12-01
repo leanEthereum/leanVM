@@ -115,7 +115,7 @@ def Post (m m' : MachineData) : Prop :=
       InRange (W m) (stack + 128) q) ∧ Saved m m'
 
 section
-variable [XHost]
+variable [XHostV]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
@@ -143,7 +143,7 @@ theorem CM.len_le {m : MachineData} {j : Nat} {d : DataMem} (h : CM m j d) : len
   rw [h.len]; exact pre_len m j
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The loop's head**, `j` ranges read. -/
 structure H (k : Nat) (m : MachineData) (j : Nat) (st : MachineState) : Prop where

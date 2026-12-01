@@ -20,7 +20,7 @@ theorem ofIn {a q : BitVec 64} {n : Nat} (h : InRange a n q) : ∃ i < n, q = a 
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 variable {R : Nat}
 
 /-- The head's environment: the frame (region 0), task `t`'s element (1), `num_ntts` (2), `split` (3), the return

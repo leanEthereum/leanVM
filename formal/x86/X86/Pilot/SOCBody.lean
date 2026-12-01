@@ -21,15 +21,15 @@ open X86.Pilot.StackOpenHead (MkBytes)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A byte data memory at the entry and outside the stream's block is data memory at every cut. -/
 theorem kept_at {m : MachineData} {d : MachineData} (hcf : CallFrameOut m (B m) (ws m) (PsBlk m) d)
     {q : BitVec 64} (hm : (m.dmem.get? q).isSome) (hb : ¬PsBlk m q) : (d.dmem.get? q).isSome :=
   hcf.kept q hb hm
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A byte of a mapped range. -/
 theorem mapped_q {d : DataMem} {a q : BitVec 64} {n k : Nat} (h : Mapped d a n) (hq : InRange a k q) (hk : k ≤ n) :
     (d.get? q).isSome := by
@@ -37,7 +37,7 @@ theorem mapped_q {d : DataMem} {a q : BitVec 64} {n k : Nat} (h : Mapped d a n) 
   have := h _ (show (q - a).toNat < n by omega)
   rwa [add_sub_q] at this
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The stream's block, its header the entry's, is the entry's block. -/
 theorem blk_entry {m : MachineData} {d : DataMem} (h : ∀ q, InRange (strV m) 24 q → d.get? q = m.dmem.get? q)
     {q : BitVec 64} (hq : InRange (ptrAt d (strV m)) (blkAt d (strV m) 16) q) : PsBlk m q := by
@@ -60,7 +60,7 @@ theorem stk_ok {K : Nat} {m : MachineData} (hpre : Pre K m) : Mapped m.dmem (Sta
   rw [show stack + 232 + K = stack + (224 + K) + 8 by omega]
   exact ⟨h.wMap, h.wNw, h.wG⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- No byte in two apart ranges. -/
 theorem not_both {a b q : BitVec 64} {n k : Nat} (ha : Apart a n b k) (hna : NoWrap a n) (hnb : NoWrap b k)
     (h1 : InRange a n q) (h2 : InRange b k q) : False := by

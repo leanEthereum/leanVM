@@ -17,7 +17,7 @@ open X86.Code.F.New_call_ccde8afd X86.Pilot.NC37Walks
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Into the products loop** from `__rust_alloc`'s return. -/
 theorem toL180 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} {p : BitVec 64} {cL : Nat}

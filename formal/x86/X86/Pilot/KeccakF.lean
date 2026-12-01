@@ -79,7 +79,7 @@ sym_walk restore := run code jumps cuts 127 SX
 /-! ## The contract -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A label's address. -/
 def tbl (l : Label) : BitVec 64 := (Labels.label l).toBitVec
@@ -170,7 +170,7 @@ structure AtExit (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   rbp : reg st.data .rbp = reg m .rbp
   body : Body m 24 st.data
 
-omit [XHost] in
+omit [XHostV] in
 theorem G_add (m : MachineData) : G m + BitVec.ofNat 64 680 = rspOf m := BitVec.sub_add_cancel _ _
 
 /-- The bounds and apartness of `Pre` on `toNat`, as `range_omega` reads them. -/
@@ -187,7 +187,7 @@ theorem Pre.nat {m : MachineData} (hpre : Pre m) :
   ⟨hpre.aNw, hpre.gNw, hpre.rcNw, hpre.rhoNw, hpre.piNw, hpre.aG, hpre.rcG, hpre.rhoA, hpre.rhoG, hpre.piA, hpre.piG,
     hpre.rhoPi⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- The bytes `bytesOf` reads are the ones there. -/
 theorem bytesOf_of_bytesAt {d : DataMem} {p : BitVec 64} {bs : List UInt8} (h : BytesAt d p bs) :
     bytesOf d p bs.length = bs := by
@@ -195,7 +195,7 @@ theorem bytesOf_of_bytesAt {d : DataMem} {p : BitVec 64} {bs : List UInt8} (h : 
   intro i h1 h2
   simp only [bytesOf, List.getElem_map, List.getElem_range, h i h2, Option.getD_some]
 
-omit [XHost] in
+omit [XHostV] in
 theorem bytesAt_of_bytesOf {d : DataMem} {p : BitVec 64} {n : Nat} {bs : List UInt8} (h : bytesOf d p n = bs)
     (hmap : Mapped d p n) : BytesAt d p bs := fun i hi => by
   subst h
@@ -205,14 +205,14 @@ theorem bytesAt_of_bytesOf {d : DataMem} {p : BitVec 64} {n : Nat} {bs : List UI
   rw [hy]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem rcBytes_length : rcBytes.length = 192 := by decide +kernel
-omit [XHost] in
+omit [XHostV] in
 theorem rhoBytes_length : rhoBytes.length = 100 := by decide +kernel
-omit [XHost] in
+omit [XHostV] in
 theorem piBytes_length : piBytes.length = 200 := by decide +kernel
 
-omit [XHost] in
+omit [XHostV] in
 /-- The lanes after the input, unchanged: the input. -/
 theorem lane_A {m : MachineData} {j : Nat} (hj : j < 25) :
     (lane (A m) j).toBitVec = word m.dmem (a m + BitVec.ofNat 64 (8 * j)) := by
@@ -325,28 +325,28 @@ theorem entry_step {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "mem
 /-- The round constant a round loads: word `RDX` of the copy at offset 400 of region 1. -/
 def rcS : Sym := .loadx 1 400 (.bin .mul .W64 (.reg .rdx) (.lit 8)) 8
 
-omit [XHost] in
+omit [XHostV] in
 /-- **Each lane a round leaves has the normal form of the spec's round's.** -/
 theorem rnd_lanes : ∀ j < 25,
     Gf2.norm (loadSym rnd.S0.mem 0 (8 * j) 8) = Gf2.norm (roundS (fun i => .load 0 (8 * i) 8) rcS j) := by
   decide +kernel
 
-omit [XHost] in
+omit [XHostV] in
 theorem rc_word : ∀ r < 24, BitVec.ofInt 64 (Int.ofBytes ((rcBytes.drop (8 * r)).take 8)) =
     (keccakRC.getD r 0).toBitVec := by decide +kernel
 
-omit [XHost] in
+omit [XHostV] in
 /-- A round writes the lanes and the locals below the copy of the round constants. -/
 theorem rnd_writes : writesBelow rnd.S0 [(0, 200), (1, 400)] = true := by decide +kernel
 
-omit [XHost] in
+omit [XHostV] in
 theorem eval_zero4 [Labels] (env : Env) : (VSym.lanes4 (.lit 0) (.lit 0) (.lit 0) (.lit 0)).eval env = 0 := by
   apply BitVec.eq_of_toNat_eq
   rw [toNat_lanes4]
   simp only [Sym.eval, BitVec.toNat_ofNat, Nat.zero_mod, Nat.mul_zero, Nat.add_zero]
   exact BitVec.toNat_zero.symm
 
-omit [XHost] in
+omit [XHostV] in
 theorem rounds_succ (s : KeccakState) {r : Nat} (hr : r < 24) :
     rounds (r + 1) s = round (rounds r s) (keccakRC.getD r 0) := by
   rw [rounds, rounds, List.take_add_one, List.foldl_append,
@@ -453,7 +453,7 @@ theorem loop_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
     rw [hrdx, hsum, hiff] at hc
     exact hc ▸ hpost _ hm'
 
-omit [XHost] in
+omit [XHostV] in
 theorem rounds_24 (s : KeccakState) : rounds 24 s = keccakF1600 s := rfl
 
 /-- **The exit**: the saved registers restored, the machine returns. -/

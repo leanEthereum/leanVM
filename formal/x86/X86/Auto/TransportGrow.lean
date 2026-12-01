@@ -30,7 +30,7 @@ theorem code_ren : X86.Code.F.Grow_amortized_85c4b444.code.map (rD ρ.f) = X86.C
 
 theorem fg_ren : ρ.g X86.Code.F.Finish_grow_db4c5be0.sym = X86.Code.F.Finish_grow_e8932da2.sym := by decide +kernel
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The contract** of the copy, placed anywhere, calling `Finish_grow_e8932da2`. -/
 theorem spec {k : Nat} (hp : Placed X86.Code.F.Grow_amortized_85c4b444.code k)
@@ -38,7 +38,7 @@ theorem spec {k : Nat} (hp : Placed X86.Code.F.Grow_amortized_85c4b444.code k)
     Spec (Host.addrOf k) GrowAmortized.Pre GrowAmortized.Post :=
   have hfg' := callee_ren ρ (x := X86.Code.F.Finish_grow_db4c5be0.sym) (by rw [fg_ren]; exact hfg)
   spec_transport ρ code_ren hp fun hp' =>
-    letI := renHost ρ
+    letI := renHostV ρ (by decide +kernel)
     GrowAmortized.spec hp' rfl GrowAmortized.wC rfl hfg'
 
 /-- **`grow_amortized` (`verifier`'s copy) in the program**: the statement of `growAmortized3`, by transport. -/

@@ -30,7 +30,7 @@ open X86.Pilot.VecLanes
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the accumulator. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := InRange (outOf m) 256
@@ -100,7 +100,7 @@ open X86.Pilot.VecLanes
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the result. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := InRange (outOf m) 128

@@ -15,7 +15,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The registry through steps writing only the stack below the return address. -/
 theorem live_W {D : Nat} {m : MachineData} (hpre : Pre D m) {d d' : DataMem}

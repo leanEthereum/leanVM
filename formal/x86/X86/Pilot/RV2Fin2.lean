@@ -22,7 +22,7 @@ open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 omit [AllocModel] in
 theorem w48 {m : MachineData} {c : Cfg} {d : DataMem} (h : WordsAt d (B m) (ws m c)) :

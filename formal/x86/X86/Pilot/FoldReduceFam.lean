@@ -44,7 +44,7 @@ def frL (m : MachineData) : List (BitVec 64 × Nat) :=
     (B0 m + BitVec.ofNat 64 24, 8)]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The inputs, over the closure at the dispatch entry. -/
 def insQ (d : MachineData) : List (BitVec 64 × Nat) :=
@@ -64,7 +64,7 @@ def famG : Family where
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **At `dispatch`'s call** (`d`): RSP at `B0`, the closure at 40, the buffer `p` fresh and live, the slots the task
 reads, the rest outside the stack, the registry and the buffer as at the entry. -/
@@ -84,13 +84,13 @@ structure AtCall (D : Nat) (m : MachineData) (p : BitVec 64) (d : MachineData) :
   f : SameOutside m.dmem d.dmem (Fr D m)
   df : d.df = false
 
-omit [XHost] in
+omit [XHostV] in
 theorem cw_eq {D : Nat} {m d : MachineData} {p : BitVec 64} (hA : AtCall D m p d) (o : Nat) :
     cw d o = word d.dmem (B0 m + BitVec.ofNat 64 (40 + o)) := by
   unfold cw dataOf
   rw [hA.rdx, BitVec.add_assoc, ← BitVec.ofNat_add]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem wd0 {d d' : DataMem} {a : BitVec 64} {n : Nat} (hn : NoWrap a n) (ho : 8 ≤ n)
     (h : ∀ q, InRange a n q → d'.get? q = d.get? q) : word d' a = word d a := by
   have := word_of_agree hn ho h (o := 0)
@@ -187,14 +187,14 @@ theorem agE {D : Nat} {m d m1 : MachineData} {p : BitVec 64} {s e : Nat} (h : Pr
   (hi.shared q (.inl ⟨x, by rw [insQ_eq (vals h hA)]; exact List.mem_append.2 (.inr hx), hq⟩)).trans
     (keepIn h hA.f hx q hq)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem fr40 (m : MachineData) : (B0 m + BitVec.ofNat 64 40, 40) ∈ frL m := List.mem_cons_self
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem fr16 (m : MachineData) : (B0 m + BitVec.ofNat 64 16, 8) ∈ frL m := List.mem_cons_of_mem _ List.mem_cons_self
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem fr32 (m : MachineData) : (B0 m + BitVec.ofNat 64 32, 8) ∈ frL m :=
   List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem fr24 (m : MachineData) : (B0 m + BitVec.ofNat 64 24, 8) ∈ frL m :=
   List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
 

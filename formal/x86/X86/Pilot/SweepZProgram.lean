@@ -17,7 +17,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `cpu::layout::table_blocks`: its contract at its address in the program. -/
-theorem tableBlocks [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (D : Nat) :
+theorem tableBlocks [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (D : Nat) :
     Spec (Host.addrOf X86.Code.F.Layout_table_blocks_c7ee1e7c.offset) (TableBlocks.Pre D) (TableBlocks.PostC D) :=
   TableBlocks.spec (X86.Code.F.Layout_table_blocks_c7ee1e7c.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at

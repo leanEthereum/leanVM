@@ -31,7 +31,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `<F64 as SpecFromElem>::from_elem` at its address: `fromElemF64Lv` with `RegInv` kept. -/
-theorem fromElemF64Rg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem fromElemF64Rg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.From_elem_3d89b9f5.offset) FromElemF64.Pre WhirCommit.FE64Rg :=
   FromElemF64.specRg (X86.Code.F.From_elem_3d89b9f5.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at

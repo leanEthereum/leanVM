@@ -16,7 +16,7 @@ open X86.Alloc X86.AllocModel
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The store of `out[b]`**: the next block's head, or the return. -/
 theorem ostep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b : Nat} {p : BitVec 64}

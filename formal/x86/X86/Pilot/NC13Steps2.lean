@@ -39,7 +39,7 @@ theorem wI_1 : (csOk wI.S0 && wI.S0.reg .rdx == some (.load 2 0 8) && wI.S0.reg 
     wI.S0.regions == [2368, 8, 8]) = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Two of the objects the walks read are apart (positions in `(Z, 8200) :: env0`). -/
 theorem envAp {m : MachineData} (hpre : Pre m) {i j : Nat} (hij : i < j)
@@ -48,7 +48,7 @@ theorem envAp {m : MachineData} (hpre : Pre m) {i j : Nat} (hij : i < j)
       ((Z m, 8200) :: env0 m)[j].2 :=
   List.pairwise_iff_getElem.mp hpre.eAp i j (by omega) hj hij
 
-omit [XHost] in
+omit [XHostV] in
 /-- The written bytes of blocks `s..b` are among the task's. -/
 theorem fr_wr {m : MachineData} {b : Nat} {p : BitVec 64} (h : Fr m b p) : Wr m p := by
   rcases h with h | ⟨b', task, t, j, -, hg, h⟩ | h

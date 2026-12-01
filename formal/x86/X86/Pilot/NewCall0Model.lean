@@ -139,7 +139,7 @@ def Post (RV : SlotV) (BL : SlotB) (m m' : MachineData) : Prop :=
   Done m RV BL m'.dmem (eOf m) ∧ SameOutside m.dmem m'.dmem (XT m (eOf m)) ∧
     (∀ q, (m.dmem.get? q).isSome → live m'.dmem q = live m.dmem q) ∧ Saved m m'
 
-def Ret [XHost] (RV : SlotV) (BL : SlotB) (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHostV] (RV : SlotV) (BL : SlotB) (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post RV BL m st.data
 
 /-! ## The cuts -/
@@ -161,7 +161,7 @@ structure Cst (m : MachineData) (d : DataMem) : Prop where
   c1160 : fwd m d 1160 = cw m 0
   c1168 : fwd m d 1168 = m.regs.get64 .rdx
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The turn's head** (42) at index `i`: RSI `i`, inside the range; R12, R13, R15 frame pointers, RBP 1, RSP the
 frame's base, the caller's frame words (`CallFrame`), the frame's constants; every byte outside `XT` as at the entry.

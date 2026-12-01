@@ -37,7 +37,7 @@ def cB (m : MachineData) : Nat := fpOf m + (baseOf m).toNat
 def N : Nat := cStk + 200
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Limb `j` of the word, low first. -/
 def limb (m : MachineData) (j : Nat) : BitVec 64 := if j = 0 then (vE m).1 else (vE m).2

@@ -181,7 +181,7 @@ theorem ofn (c : BitVec 64) : c = BitVec.ofNat 64 c.toNat :=
 /-! ## The contract -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 open X86.Pilot.XmulXAt (T mapped_env)
 
@@ -218,7 +218,7 @@ def Post (m m' : MachineData) : Prop :=
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
-omit [XHost] in
+omit [XHostV] in
 theorem b120 (m : MachineData) : B m + BitVec.ofNat 64 120 = rspOf m := BitVec.sub_add_cancel _ _
 
 theorem b_nat {m : MachineData} (hpre : Pre m) : (B m).toNat + 120 = (rspOf m).toNat := by
@@ -306,10 +306,10 @@ theorem tab_eq' {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {R : L
   rfl
 
 
-omit [XHost] in
+omit [XHostV] in
 theorem xz (x : BitVec 64) : x ^^^ 0 = x := BitVec.xor_zero
 
-omit [XHost] in
+omit [XHostV] in
 theorem zx (x : BitVec 64) : 0 ^^^ x = x := BitVec.zero_xor
 
 /-! ### The paths -/
@@ -420,7 +420,7 @@ theorem afterR {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (
     · rw [hm'.regs .rbx _ hbx, hl 112 (by decide), hA.w112]
     · exact (hm'.regs r _ (beq_iff_eq.mp (List.all_eq_true.mp hk5 r hmem'))).trans (hA.cs r hmem')
 
-omit [XHost] in
+omit [XHostV] in
 theorem kept5_cs : ∀ r ∈ kept5, calleeSaved r = true := by
   intro r hr
   simp only [kept5, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -561,7 +561,7 @@ theorem at34 {k : Nat} (hp : Placed code k) (htm : Spec (Labels.label tmL) Reduc
     mulF64 (st.data.regs.get64 .r8 ^^^ (Sym.load 0 8 8).eval _) _)
   rw [he0, he1]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The second read's index and `t`, from `c`. -/
 theorem idx_val [Labels] {E : Env} {c : BitVec 64} (hc : c ≠ 0) (hdx : (Sym.reg .rdx).eval E = c)
     {a : Sym} (ha : a.eval E = c - 1) :

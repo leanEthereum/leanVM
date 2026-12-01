@@ -20,7 +20,7 @@ open X86.Pilot.NodeAggModel X86.Pilot.NodeAggCallees X86.Pilot.NodeAggDefs
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What a turn keeps**: `80 i` in RBP, `da_pick` in R12; the lists' cursor at 8, the root's address at 40, the bytes
 left at 56, `2 i` at 64. -/

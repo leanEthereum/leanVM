@@ -17,7 +17,7 @@ open X86.Pilot.NC35BodyPre7 X86.Pilot.NC35Steps2 X86.Pilot.NC35TurnDefs
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The run with the mass of `e_hi[h]` added. -/
 def Run.addMass (m : MachineData) (b h : Nat) (R : Run) : Run :=

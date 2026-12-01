@@ -20,9 +20,9 @@ open X86.Pilot.OSWWalks X86.Pilot.OSWWalksL X86.Code.F.Open_slot_weights_a7fa06b
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The outer loop's words live below 48. -/
 theorem lw78_lt (m : MachineData) (blk : BitVec 64) :
     (lw78 m blk).all (fun p => decide (p.1 + 8 ≤ 48)) = true := rfl

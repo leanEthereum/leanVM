@@ -113,7 +113,7 @@ structure MB (m : MachineData) (c : Nat) (m2 : MachineData) (d : DataMem) : Prop
   r : Mapped m2.dmem (word d (vA m 344)) 48
   c : c ≠ 0 → Mapped m2.dmem (word d (vA m 96)) (c * 16)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The machine at `layout_of`'s call**: the result at frame 1232, `log_bytecode` the child's `kbc`, `log_memory`
 the announced one, the rows at frame 480 the announced ones, the image loaded, the head's data memory kept. -/
@@ -198,7 +198,7 @@ theorem GM.keep (hpre : Pre m) {pt : List E} {d d' : DataMem} (h : GM m i d0 pt 
     exact h.rw k hk
 
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`MB` through a change** missing frame 88..104 and 336..400. -/
 theorem MB.keep (hpre : Pre m) {c : Nat} {m2 : MachineData} {d d' : DataMem} (h : MB m c m2 d)
     {Y : BitVec 64 → Prop} (hf : SameOutside d d' Y)

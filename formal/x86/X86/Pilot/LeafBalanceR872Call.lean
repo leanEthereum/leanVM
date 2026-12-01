@@ -22,9 +22,9 @@ open X86.Pilot.EqTableSerial (nOf rP rV toV lenOf szOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem pow48 {n : Nat} (hn : n ≤ 48) : 2 ^ n * 16 < 2 ^ 63 :=
   calc 2 ^ n * 16 ≤ 2 ^ 48 * 16 := Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) hn)
     _ < 2 ^ 63 := by decide
@@ -62,7 +62,7 @@ theorem post_vec' {D : Nat} {m m' : MachineData} (hpre : EqTab.Pre D m) (h : EqT
 
 variable {C : LeafBalanceModel.Callees} {I : In} {K D : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A byte of data memory is no byte of a block fresh since. -/
 theorem fresh_apart {d : DataMem} {p a : BitVec 64} {n k : Nat} (hfr : ∀ i < n, d.get? (p + BitVec.ofNat 64 i) = none)
     (ha : NoWrap a k) (hk : 0 < k) (hn : 0 < n) (hm : ∀ q, InRange a k q → (d.get? q).isSome) : Apart p n a k :=

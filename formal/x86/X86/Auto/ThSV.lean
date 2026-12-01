@@ -28,7 +28,7 @@ def thS (pk adrs pl : List UInt8) : Dg :=
   ((lane s 0).toBitVec, (lane s 1).toBitVec)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The owned cells: the window with the return slot, the output. -/
 def own (d : MachineData) : List Rng := [(HashTh.F d, 1096), (HashTh.outOf d, 16)]
@@ -77,7 +77,7 @@ theorem preV {d : MachineData} (h : PreV d) : HashTh.Pre d := by
     hS.apart_ro mF mA (Nat.succ_pos _) (Nat.succ_pos _), cM.1, h.mLt, hS.apart_ro mF mM (Nat.succ_pos _) h.ml0,
     h.rcAt, cR.2.1, hS.apart_ro mF mR (Nat.succ_pos _) (Nat.succ_pos _)⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- `PostV` from `hashTh`'s postcondition. -/
 theorem postV {d d' : MachineData} (q : HashTh.Post d d') : PostV d d' := by
   obtain ⟨q0, q1, hs, hsv⟩ := q

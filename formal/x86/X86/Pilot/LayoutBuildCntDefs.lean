@@ -39,7 +39,7 @@ theorem merge8 : ∀ i : Fin 5, BinOp.apply .merge .W8 (BitVec.ofNat 64 i.val)
   decide +kernel
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **In the row counts' loop** (353, or 366 past it) at index `i`: RSI and R14 `i`, RCX the trace's rows; the order's
 bytes at 104, the counts below `n` at 264. -/
@@ -59,7 +59,7 @@ structure AtR (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (t : N
   ob : ∀ j < 6, st.data.dmem.get? (F m + BitVec.ofNat 64 (104 + j)) = some (UInt8.ofNat j)
   nr : ∀ j < n, word st.data.dmem (F m + BitVec.ofNat 64 (264 + 8 * j)) = BitVec.ofNat 64 (nRows m j)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- **The order's bytes through a walk** whose frame writes miss them. -/
 theorem ordWithin {m : MachineData} {t : Nat} {d d' : DataMem} {R : List (BitVec 64 × Nat)}
     (hR : R[0]? = some (B0 m, 760)) (hnw : NoWrap (B0 m) 760) {lim : List (Nat × Nat × Nat)}

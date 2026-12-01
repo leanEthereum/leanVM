@@ -60,7 +60,7 @@ def PutPost (m m' : MachineData) : Prop :=
     reg m' .rax = 0 ∧ MemEff m.dmem m'.dmem (reg m .rdi) (Win m) mw) ∧ Regs m m'
 
 /-- **`Mem::put`'s contract**, a hypothesis of the steps. -/
-def PutSpec [XHost] : Prop := Spec (Labels.label putL) PutPre PutPost
+def PutSpec [XHostV] : Prop := Spec (Labels.label putL) PutPre PutPost
 
 /-- The cells `bump_access_counts` reads: `n = RDX` `u32`s at RSI. -/
 def cellsOf (m : MachineData) : List Nat := u32s m.dmem (reg m .rsi) (reg m .rdx).toNat
@@ -87,7 +87,7 @@ def BumpPost (m m' : MachineData) : Prop :=
     u32s m'.dmem (reg m .rcx) (reg m .rdx).toNat = r.1 ∧ Regs m m'
 
 /-- **`Mem::bump_access_counts`' contract**, a hypothesis of the steps. -/
-def BumpSpec [XHost] : Prop := Spec (Labels.label bumpL) BumpPre BumpPost
+def BumpSpec [XHostV] : Prop := Spec (Labels.label bumpL) BumpPre BumpPost
 
 end
 

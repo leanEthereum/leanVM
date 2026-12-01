@@ -32,10 +32,10 @@ theorem live_of_frame {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutsid
     (hX : ∀ i < size, ¬ X (base + BitVec.ofNat 64 i)) : live d' = live d :=
   live_congr fun i hi => hf _ (hX i hi)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`dispatch`'s inline path, tasks allocating**, at its placement. -/
-theorem specA {k : Nat} (hp : Placed code k) (hx : ExtFs) {D : Nat} (hD : 144 ≤ D) (F : Family) :
+theorem specA [TrapHost] {k : Nat} (hp : Placed code k) (hx : ExtFs) {D : Nat} (hD : 144 ≤ D) (F : Family) :
     Spec (Host.addrOf k) (fun m => APre D F m ∧ InlineEntryA D F m) (APost D F) := by
   rintro m ⟨hpre, hie⟩
   obtain ⟨gwin, gb, gbs, gle, gtop⟩ := geoW hD hpre.stack
@@ -187,7 +187,8 @@ theorem specA {k : Nat} (hp : Placed code k) (hx : ExtFs) {D : Nat} (hD : 144 �
 
 /-- **`dispatch`'s inline path in the program, tasks allocating**: from `APre D F` and `InlineEntryA D F`, with
 `144 ≤ D`, `APost D F`. -/
-theorem dispatchInlineA (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat} (hD : 144 ≤ D) (F : Family) :
+theorem dispatchInlineA [TrapHost] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat} (hD : 144 ≤ D)
+    (F : Family) :
     Spec (Labels.label dispatchLabel) (fun m => APre D F m ∧ InlineEntryA D F m) (APost D F) :=
   Spec.at_entry (X86.Code.F.Stable_parallel_dispatch_b14088d6.placed h) X86.Code.F.Stable_parallel_dispatch_b14088d6.entry_at
     (specA (X86.Code.F.Stable_parallel_dispatch_b14088d6.placed h) hlibc.fsKept hD F)

@@ -38,7 +38,7 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKi
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-! ## Values in the frame -/
 
@@ -98,10 +98,10 @@ def frameWs (m : MachineData) : List (Nat × BitVec 64) := headWs m ++ loopWs m
 /-- Their offsets. -/
 def fwO : List Nat := [88, 104, 152, 272, 1056, 1064, 1072, 1080, 64, 96, 112, 120, 144, 160]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem fwO_le : ∀ o ∈ fwO, 64 ≤ o ∧ o + 8 ≤ 1088 := by decide
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem fw_off (m : MachineData) : ∀ p ∈ frameWs m, p.1 ∈ fwO := by
   intro p hp
   simp only [frameWs, headWs, loopWs, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
@@ -109,7 +109,7 @@ theorem fw_off (m : MachineData) : ∀ p ∈ frameWs m, p.1 ∈ fwO := by
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     (dsimp only; decide)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **The frame's values through a step** keeping their words. -/
 theorem fw_keep {m : MachineData} {d d' : DataMem} (h : WordsAt d (B m) (frameWs m))
     (hk : ∀ o ∈ fwO, word d' (at' (B m) o) = word d (at' (B m) o)) : WordsAt d' (B m) (frameWs m) :=
@@ -156,7 +156,7 @@ def restRounds (C : Callees) (cfg : Cfg) (O : Oracle) (lr : LR) (left : Nat) : M
 def restLevels (C : Callees) (cfg : Cfg) (level : Nat) (p w : List V) (O : Oracle) : Mv Unit :=
   levels C cfg (cfg.levels - level) level p w O
 
-theorem whole_eq (C : Callees) [XHost] (m : MachineData) :
+theorem whole_eq (C : Callees) [XHostV] (m : MachineData) :
     whole C m = (do
       Mv.grindE 13
       let ch ← Mv.sampleN 16
@@ -166,7 +166,7 @@ theorem whole_eq (C : Callees) [XHost] (m : MachineData) :
 /-! ## What every cut keeps -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The blocks the call frees or reallocates. -/
 def OutX (m : MachineData) (q : BitVec 64) : Prop := Freed m q ∨ PsBlocks m q
@@ -175,7 +175,7 @@ open Classical in
 /-- **The entry with those blocks erased**: what a cut's `CallFrame` keeps, through frees of them. -/
 noncomputable def mE (m : MachineData) : MachineData := { m with dmem := m.dmem.filter fun a _ => !decide (OutX m a) }
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 open Classical in
 theorem mE_get (m : MachineData) (a : BitVec 64) :
     (mE m).dmem.get? a = if OutX m a then none else m.dmem.get? a := by
@@ -185,11 +185,11 @@ theorem mE_get (m : MachineData) (a : BitVec 64) :
   · simp [h]
   · cases hx : m.dmem[a]? <;> simp [h, Option.filter]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem mE_none {m : MachineData} {a : BitVec 64} (h : OutX m a) : (mE m).dmem.get? a = none := by
   rw [mE_get, ite_eq_left_of_eq_true _ _ (eq_true h)]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem mE_out {m : MachineData} {a : BitVec 64} (h : ¬OutX m a) : (mE m).dmem.get? a = m.dmem.get? a := by
   rw [mE_get, ite_eq_right_of_eq_false _ _ (eq_false h)]
 
@@ -214,10 +214,10 @@ structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   ri : Alloc.RegInv st.data.dmem
   ood : OodK m st.data.dmem
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem mE_df (m : MachineData) : (mE m).df = m.df := rfl
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **The OOD point through a step** whose writes miss it. -/
 theorem OodK.step {m : MachineData} {d d' : DataMem} (h : OodK m d) {X : BitVec 64 → Prop}
     (hf : SameOutside d d' X) (hX : ∀ q, InRange (oodB m).1 (oodB m).2 q → ¬X q) : OodK m d' :=
@@ -260,37 +260,37 @@ theorem OodK.stepW {C : Callees} {K : Nat} {m : MachineData} {d d' : DataMem} (h
     · exact n4 h1
     · exact n5 h1
 
-omit [XHost] in
+omit [XHostV] in
 /-- Every entry's data byte outside the freed and reallocated blocks is still data memory. -/
 theorem Body.ko {K : Nat} {m : MachineData} {st : MachineState} (h : Body K m st) :
     KeptOut m.dmem st.data.dmem (fun q => Freed m q ∨ PsBlocks m q) :=
   fun q hq h0 => h.cf.kept q (by rw [mE_out hq]; exact h0)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- What the entry keeps, its erasure keeps. -/
 theorem kept_mE {m : MachineData} {d : DataMem} (h : Kept m.dmem d) : Kept (mE m).dmem d := fun q hq => by
   by_cases hx : OutX m q
   · rw [mE_none hx] at hq; exact absurd hq (by decide)
   · rw [mE_out hx] at hq; exact h q hq
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem _root_.X86.CallFrame.toE {m d : MachineData} {b : BitVec 64} {ws : List (Nat × BitVec 64)}
     (h : CallFrame m b ws d) :
     CallFrame (mE m) b ws d := ⟨h.words, h.df, kept_mE h.kept⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Back at the entry's base while nothing is freed. -/
 theorem _root_.X86.CallFrame.ofE {m d : MachineData} {b : BitVec 64} {ws : List (Nat × BitVec 64)}
     (h : CallFrame (mE m) b ws d)
     (hk : Kept m.dmem d.dmem) : CallFrame m b ws d := ⟨h.words, h.df, hk⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A range of the entry's data memory outside the freed and reallocated blocks is the erasure's. -/
 theorem mapped_mE {m : MachineData} {a : BitVec 64} {n : Nat} (h : Mapped m.dmem a n)
     (hx : ∀ i < n, ¬OutX m (a + BitVec.ofNat 64 i)) : Mapped (mE m).dmem a n := fun i hi => by
   rw [mE_out (hx i hi)]; exact h i hi
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A byte not data memory now was not at the entry, or is in a freed or reallocated block. -/
 theorem none_mE {m : MachineData} {d : DataMem} (hk : Kept (mE m).dmem d) {q : BitVec 64} (h : d.get? q = none) :
     m.dmem.get? q = none ∨ OutX m q := by

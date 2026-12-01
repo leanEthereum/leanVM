@@ -17,7 +17,7 @@ open X86.Sym X86.Cfg X86.Code.F.New_call_28e09140 X86.Pilot.NC15Walks X86.Pilot.
 open X86.Pilot.NC15Steps2 X86.Pilot.NC15Steps3 X86.Pilot.NC15Steps5 X86.Alloc X86.AllocModel
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A row's head**: its bounds checks pass; its first slot turn, or past the row when it updates no slot. -/
 theorem istepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b i : Nat} {p : BitVec 64}
@@ -214,7 +214,7 @@ open X86.Pilot.NC15Steps2 X86.Pilot.NC15Steps3 X86.Pilot.NC15Steps5 X86.Pilot.NC
 open X86.Alloc X86.AllocModel
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A slot turn**: slot `t` past row `i`; the next slot's turn, or past the row. -/
 theorem tstepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b i t : Nat} {p : BitVec 64}
@@ -425,7 +425,7 @@ open X86.Sym X86.Cfg X86.Code.F.New_call_28e09140 X86.Pilot.NC15Walks X86.Pilot.
 open X86.Pilot.NC15Steps2 X86.Pilot.NC15Steps3 X86.Pilot.NC15Steps5 X86.Pilot.NC15Steps7 X86.Alloc X86.AllocModel
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Past row `i`**: the next row's head, or the store of the block's vector. -/
 theorem cstepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b i : Nat} {p : BitVec 64}
@@ -496,7 +496,7 @@ open X86.Pilot.NC15Steps2 X86.Pilot.NC15Steps3 X86.Pilot.NC15Steps5 X86.Pilot.NC
 open X86.Alloc X86.AllocModel
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The store of `out[b]`**: the next block's head, or the return. -/
 theorem ostepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b : Nat} {p : BitVec 64}

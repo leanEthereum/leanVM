@@ -16,7 +16,7 @@ open X86.Pilot.LayerMulAdd (nAOf nOf)
 @[expose] public section
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 /-- **The inner loop**: from the inner head, the outer head at `i + 1` or the return. -/
 theorem inner (hp : Placed code k)

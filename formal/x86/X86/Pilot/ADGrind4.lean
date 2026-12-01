@@ -28,7 +28,7 @@ theorem fsO_keep {m : MachineData} {d d' : DataMem} {o : Nat} {f : Fs} (h : FsAt
   ⟨(fsOf_congr fun i hi => hf _ (hX i hi)).trans h.1, (hf.word fun i hi => hX i (by omega)).trans h.2⟩
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 theorem faI_nat (hpre : Pre K Kc m) {o i : Nat} (h : o + i < 1000) :
     (fa m o + BitVec.ofNat 64 i).toNat = (R0 m).toNat + 8 + o + i := by

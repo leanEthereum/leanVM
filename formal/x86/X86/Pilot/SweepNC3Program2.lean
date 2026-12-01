@@ -44,7 +44,7 @@ namespace X86.Pilot
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The fold's body's precondition: the closure, the layer, its witness and the maps' vector read through it, each
 task's `Layer::state` segment and block (`B93`); `embed_run`'s tables, the run loop's constants and each task's block

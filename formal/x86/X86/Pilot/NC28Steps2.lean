@@ -75,7 +75,7 @@ theorem ult_ofNat {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
   simp only [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy]
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem pw_keep {m : MachineData} (hpre : Pre m) {b j : Nat} {d d' : DataMem} (h : Pw m b j d)
     {lim : List (Nat × Nat × Nat)} (hf : SameOutside d d' (limF m lim)) (hav : limAv lim 320 384 = true) :

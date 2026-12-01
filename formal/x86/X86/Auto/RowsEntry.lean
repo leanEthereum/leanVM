@@ -13,7 +13,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Rows_f717d37b X86.Pilot X86.Pilot.VecBytes
 @[expose] public section
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 theorem fb_al (hpre : Pre m) : (rspOf m - BitVec.ofNat 64 fsz).toNat % 2 ^ 4 = 0 := by
   have := fb_nat hpre

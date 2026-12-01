@@ -156,7 +156,7 @@ theorem len_pos {d0 d : DataMem} {p a : BitVec 64} {tb : Tab} {rows : Nat} (h : 
 /-! ## Table `t`'s words from 16 -/
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **What the rounds keep, through writes inside table `t`'s bytes 16 to 72**, its new table given (its words 0
 and 8 are kept, so its state's block is the same). -/
@@ -263,7 +263,7 @@ theorem inRounds_tw2 (hpre : Pre K Kc D m) {d d' : DataMem} {tp : BitVec 64} {ts
   · rw [blks_tw hFK hw08]
     exact heap_blk hR.hp hT0 hf hX' hk
 
-omit [XHost] in
+omit [XHostV] in
 /-- **Table `t` with its length word halved**: its state folded (but at eight rows), from the state folded in its
 low half. -/
 theorem tabAt_fold {d d' : DataMem} {tp : BitVec 64} {ts : List Tab} {kj rows : Nat → Nat} {eqr chi : List V}

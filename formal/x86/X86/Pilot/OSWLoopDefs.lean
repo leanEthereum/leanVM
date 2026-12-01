@@ -151,7 +151,7 @@ theorem fr_word_win {D : Nat} {m : MachineData} (hs : Stk (fr D) m) {o i : Nat} 
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A step's write misses a frame word** outside `[lo, hi)`. -/
 theorem wr_word {D : Nat} {m d : MachineData} {blk p : BitVec 64} {b : Nat} (hpre : Pre D m)
@@ -195,7 +195,7 @@ theorem wr_blk {D : Nat} {m d : MachineData} {blk p : BitVec 64} {b : Nat} (hpre
     exact absurd this (by decide)
   · exact apart_no hM.pb hM.pF.1 hM.bF.1 h hq
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The offsets of `Mem`'s words: 8 and from 72. -/
 theorem wsl_out (m : MachineData) (blk : BitVec 64) :
     (ws m ++ lwA m blk).all (fun p => decide (8 ≤ p.1) && (decide (p.1 + 8 ≤ 16) || decide (72 ≤ p.1)) &&

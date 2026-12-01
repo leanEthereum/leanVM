@@ -29,7 +29,7 @@ theorem rax_eq [Labels] {E : Env} (h : E.regs .rax = 0) :
   simp only [SBool.eval, Sym.eval, h, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
   decide
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `g_pow`'s tables at a machine whose memory is an effect from `e`. -/
 theorem tab_atD {m : MachineData} (hT : TabOk m) (hM : MemAt N m (MOf m)) {e d : DataMem} {mw : MemW}

@@ -363,7 +363,7 @@ theorem VecOk.push {G : Geo} {m : MachineData} {d d' : DataMem} {bs : List UInt8
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A call to a `spec_extend` copy** (label `L`) at the frame's base, `self` the frame's vector, the slice data
 memory at the entry and apart from the callee's window, the header and the registry: the vector holds the slice's

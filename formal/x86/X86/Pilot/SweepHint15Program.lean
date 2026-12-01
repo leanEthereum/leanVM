@@ -22,14 +22,14 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `apply_hint`'s arm 3 (`AllocDyn`): its body at its address in the program. -/
-theorem applyHintAllocDyn [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem applyHintAllocDyn [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     ApplyHint.BodyOk X86.Code.F.Execute_apply_hint_73260f48.offset 3 AHxAd.BP AHxAd.Q :=
   AHxAd.body (X86.Code.F.Execute_apply_hint_73260f48.placed h)
     (Spec.at_entry (X86.Code.F.Execute_log_at_8d4fe02a.placed h) X86.Code.F.Execute_log_at_8d4fe02a.entry_at (execLogAtM h hlibc))
     (Spec.at_entry (X86.Code.F.Execute_alloc_be46df7b.placed h) X86.Code.F.Execute_alloc_be46df7b.entry_at (execAlloc h hlibc))
 
 /-- `apply_hint`'s arm 4 (`AllocArm`): its body at its address in the program. -/
-theorem applyHintAllocArm [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem applyHintAllocArm [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     ApplyHint.BodyOk X86.Code.F.Execute_apply_hint_73260f48.offset 4 AHxAa.BP AHxAa.Q :=
   AHxAa.body (X86.Code.F.Execute_apply_hint_73260f48.placed h)
     (Spec.at_entry (X86.Code.F.Execute_k_word_at_8244f796.placed h) X86.Code.F.Execute_k_word_at_8244f796.entry_at (kWordAt h hlibc))
@@ -38,7 +38,7 @@ theorem applyHintAllocArm [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (
     (Spec.at_entry (X86.Code.F.Execute_alloc_be46df7b.placed h) X86.Code.F.Execute_alloc_be46df7b.entry_at (execAlloc h hlibc))
 
 /-- `apply_hint`'s arm 1 (`AllocFrames`): its body at its address in the program. -/
-theorem applyHintAllocFrames [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem applyHintAllocFrames [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     ApplyHint.BodyOk X86.Code.F.Execute_apply_hint_73260f48.offset 1 AHxAf.BP AHxAf.Q :=
   AHxAf.body (X86.Code.F.Execute_apply_hint_73260f48.placed h)
     (Spec.at_entry (X86.Code.F.Execute_k_word_at_8244f796.placed h) X86.Code.F.Execute_k_word_at_8244f796.entry_at (kWordAt h hlibc))

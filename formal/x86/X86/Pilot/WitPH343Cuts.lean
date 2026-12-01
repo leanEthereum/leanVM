@@ -25,7 +25,7 @@ open X86.Pilot.StackOpenDefs (at' esAt eAt vecE)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What the cuts from 343 keep** of the earlier objects: `K209`, the word weights by their frame words (416, 128,
 424), `2 ^ n_log` at 120, the words by theirs (408, 400, 528). -/
@@ -49,7 +49,7 @@ structure T343 (m : MachineData) (i : Nat) (d : DataMem) : Prop where
 end
 
 section
-variable (C : Callees) (R : Rep C) [XHost] [AllocModel]
+variable (C : Callees) (R : Rep C) [XHostV] [AllocModel]
 
 /-- **What the cuts from 343 keep**: `HK`, the transcript after `add_scalar`, `KT`, the blocks `rs` and `ob343`
 owned. -/

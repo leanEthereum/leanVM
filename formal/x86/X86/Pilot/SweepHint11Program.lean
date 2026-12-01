@@ -24,7 +24,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `apply_hint`'s arm 12 (`WindowsExp`): its body at its address in the program. -/
-theorem applyHintWindows [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem applyHintWindows [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     ApplyHint.BodyOk X86.Code.F.Execute_apply_hint_73260f48.offset 12 AHxWe.BP AHxWe.Q :=
   AHxWe.body (X86.Code.F.Execute_apply_hint_73260f48.placed h)
     (Spec.at_entry (X86.Code.F.Execute_word_at_435558bc.placed h) X86.Code.F.Execute_word_at_435558bc.entry_at (wordAt h hlibc))
@@ -34,7 +34,7 @@ theorem applyHintWindows [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (h
     (putSpec h hlibc)
 
 /-- `apply_hint`'s arm 11 (`DigitDecomposeExp`): its body at its address in the program. -/
-theorem applyHintDigits [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem applyHintDigits [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     ApplyHint.BodyOk X86.Code.F.Execute_apply_hint_73260f48.offset 11 AHxDg.BP AHxDg.Q :=
   AHxDg.body (X86.Code.F.Execute_apply_hint_73260f48.placed h)
     (Spec.at_entry (X86.Code.F.Execute_dlog_at_8e8a41e6.placed h) X86.Code.F.Execute_dlog_at_8e8a41e6.entry_at (execDlogAt h hlibc))

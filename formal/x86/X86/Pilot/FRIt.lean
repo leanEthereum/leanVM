@@ -19,7 +19,7 @@ open X86.Pilot.PermuteAvx2 (m0L m1L)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 omit [AllocModel] in
 /-- An item of the image, at least `k` bytes, is apart from what the image is apart from. -/

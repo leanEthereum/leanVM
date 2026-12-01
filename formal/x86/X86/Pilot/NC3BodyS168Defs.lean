@@ -50,7 +50,7 @@ theorem ptr_e [Labels] {E : Env} {b : BitVec 64} {sz : Nat} (h : E.regions[0]? =
   rw [show (a : Int) + 2048 * (e : Int) = ((a + 2048 * e : Nat) : Int) by omega]
   exact eval_ptr h _
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Task `j`'s block: 12800 words read through the body, apart from `embed_run`'s tables. -/
 structure T168 (m : MachineData) (j : Nat) : Prop where

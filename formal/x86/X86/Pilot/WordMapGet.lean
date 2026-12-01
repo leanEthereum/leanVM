@@ -116,7 +116,7 @@ def Post (m m' : MachineData) : Prop :=
 theorem fk_add (m : MachineData) : F m + BitVec.ofNat 64 32 = rspOf m := below_add _ _
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem spec {k : Nat} (hp : Placed code k)
     (hsl : Spec (Labels.label slotL) WordMapSlot.Pre WordMapSlot.Post) : Spec (Host.addrOf k) Pre Post := by

@@ -65,7 +65,7 @@ def IC (t : Nat) (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : P
 /-- The state byte written. -/
 def IJ (t : Nat) (m : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop := Ef m (MOf m) d (mA m t)
 
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 omit [AllocModel] in
 /-- A register a leaf holds as the header's address. -/

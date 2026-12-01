@@ -26,7 +26,7 @@ theorem w17_nil : allWithin (run code jumps [57] 17 S17) [] = true := by decide 
 theorem w57_nil : allWithin (run code jumps [] 57 S57) [] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **At the read of `h[c]`**: RAX the value so far. -/
 theorem at57W {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)

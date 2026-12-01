@@ -34,12 +34,12 @@ open X86.Pilot.ExecScalarsMemKeep
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {S : Sem} {GR : GRep S}
+variable [AllocModel] [XHostV] {S : Sem} {GR : GRep S}
 
 /-- The cut's machine under RSP `F8`, as at a call. -/
 def at8 (m : MachineData) (d : MachineData) : MachineData := { d with regs := d.regs.set64 .rsp (F8 m) }
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The `Mem`'s entry facts at a cut.** -/
 theorem memHd {m : MachineData} {st : MachineState} (bd : Body GR m st) :
     MemCallAt (at8 m st.data) (at' (Fr m) 272) :=
@@ -47,7 +47,7 @@ theorem memHd {m : MachineData} {st : MachineState} (bd : Body GR m st) :
     show (st.data.regs.set64 .rsp (F8 m)).get64 .rsp = F8 m
     exact get64_set64_self _ _ _)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a `Mem` block is outside the frame, the callees' window and the registry. -/
 theorem blk_out8 {m : MachineData} {st : MachineState} (bd : Body GR m st) {b : BitVec 64 × Nat}
     (hb : b ∈ memBlocks st.data.dmem (at' (Fr m) 272)) {q : BitVec 64} (hq : InRange b.1 b.2 q) :

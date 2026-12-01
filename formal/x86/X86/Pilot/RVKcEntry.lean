@@ -89,7 +89,7 @@ theorem shape_iff (m : MachineData) :
   by_cases h1 : (reg m .rsi).toNat < 4 <;> by_cases h2 : (reg m .rcx).toNat = (reg m .rsi).toNat <;>
     simp [h1, h2] <;> omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The bytes of a range of the frame below the return address, written by a walk, keep the memory. -/
 theorem Mem.walk {m : MachineData} (hpre : Pre m) {s : Sponge} {o : Nat} {d d' : DataMem} (hM : Mem m s o d)

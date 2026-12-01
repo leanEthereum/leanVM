@@ -21,12 +21,12 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.PushKit X8
 @[expose] public section
 
 /-- The first byte loop's exits: the return, the second phase's head, the next head. -/
-def Q1 [XHost] [AllocModel] (k : Nat) (m : MachineData) (w : Nat) (st : MachineState) : Prop :=
+def Q1 [XHostV] [AllocModel] (k : Nat) (m : MachineData) (w : Nat) (st : MachineState) : Prop :=
   Ret m st ∨ (∃ g', At2H k m 24 [] c4 (Inv4 m) g' st ∧ iR g' = w + 1) ∨
     ∃ g', At2H k m 24 [] c1 (Inv1 m) g' st ∧ iN g' = w + 1
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 theorem cmp1 (hpre : PreV m) {g : Nat → BitVec 64} {st : MachineState} (hA : At2H k m 24 [] c3 (Inv3 m) g st) :
     (SBool.cmp .eq .W8 (.bin .merge .W8 (.reg .rbx) (.un .trunc .W8 (.loadx 2 0 (.var 40) 1)))

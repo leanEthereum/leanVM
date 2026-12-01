@@ -20,7 +20,7 @@ open X86.Pilot.ADKit X86.Pilot.ADCallPre X86.Pilot.ADGrind X86.Pilot.ADLow
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 omit [AllocModel] in
 /-- An image byte is data memory where the image is loaded. -/
@@ -54,11 +54,11 @@ theorem img_win (hpre : Pre K Kc m) {b : BitVec 64} {n : Nat} (h1 : (W K m).toNa
   rw [inRange_iff (by omega)] at hin
   exact hpre.imgSep q hq (win_in hpre (by omega) (by omega))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem sep_symm {a b : BitVec 64 × Nat} (h : a.2 ≠ 0 → b.2 ≠ 0 → Apart a.1 a.2 b.1 b.2) :
     b.2 ≠ 0 → a.2 ≠ 0 → Apart b.1 b.2 a.1 a.2 := fun hb ha => (h ha hb).symm
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **A separated list from a part inside a range and a part apart from it.** -/
 theorem sep_split {A B : List (BitVec 64 × Nat)} (hA : ADCallees.Sep A) (hB : ADCallees.Sep B) {w : BitVec 64}
     {N : Nat} (hin : ∀ a ∈ A, w.toNat ≤ a.1.toNat ∧ a.1.toNat + a.2 ≤ w.toNat + N)
@@ -73,7 +73,7 @@ theorem sep_split {A B : List (BitVec 64 × Nat)} (hA : ADCallees.Sep A) (hB : A
 /-- The high round's headers. -/
 def hdH (m : MachineData) : List (BitVec 64) := [fa m 232, fa m 56, fa m 128, fa m 80]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem hdH_sub {v : BitVec 64} (hv : v ∈ hdH m) : v ∈ hs5 m := by
   simp only [hdH, List.mem_cons, List.not_mem_nil, or_false] at hv
   simp only [hs5, hs3, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false]

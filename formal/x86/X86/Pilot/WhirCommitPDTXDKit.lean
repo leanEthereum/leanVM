@@ -23,7 +23,7 @@ open X86.Pilot.DispatchKit (inRange_self)
 def xbW : List Nat := tq0W ++ [304, 208, 40, 96, 56, 8]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`XB` through a change** inside the blocks' block, the caller's words and the live blocks kept. -/
 theorem XB.keep {SX : Nat} {m : MachineData} {p q : BitVec 64} {d d' : MachineData} (hpre : Pre SX m)
@@ -138,7 +138,7 @@ theorem blk_notLo {SX : Nat} {m : MachineData} (hpre : Pre SX m) (hSX : 16 ≤ S
     omega
   · omega_only [hx, hi, ho, g.hG, g.hW, g.sp, hSX]
 
-omit [XHost] in
+omit [XHostV] in
 theorem blk_none {m : MachineData} {d : DataMem} {a : BitVec 64} {n : Nat} (hb : Blk m.dmem d a n) {x : BitVec 64}
     (hx : InRange a n x) : m.dmem.get? x = none := by
   have hnw := hb.nw
@@ -148,12 +148,12 @@ theorem blk_none {m : MachineData} {d : DataMem} {a : BitVec 64} {n : Nat} (hb :
   rwa [show a + BitVec.ofNat 64 (x.toNat - a.toNat) = x by
     apply BitVec.eq_of_toNat_eq; rw [toNat_add_ofNat _ _ (by omega)]; omega] at this
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem apNot {a b q : BitVec 64} {n k : Nat} (h : Apart a n b k) (ha : NoWrap a n) (hb : NoWrap b k)
     (hq : InRange a n q) : ¬InRange b k q := by
   rw [inRange_iff ha] at hq; rw [inRange_iff hb]; unfold Apart at h; unfold NoWrap at ha hb; omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem blk_xf {SX : Nat} {m : MachineData} {d : DataMem} {a : BitVec 64} {n : Nat} (hb : Blk m.dmem d a n)
     {x : BitVec 64} (hx : InRange a n x) : Xf SX m x := by
   have hnw := hb.nw

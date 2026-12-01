@@ -18,7 +18,7 @@ open X86.Pilot.FromElemUsize (zero_test)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The block**: `__rust_alloc(16 n, 8)`, then the loop's head. -/
 theorem allocStep {k : Nat} (hp : Placed code k)

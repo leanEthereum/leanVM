@@ -19,7 +19,7 @@ open X86.Pilot.PushLoopKit (in_split)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem mpStep {m d1 d2 : MachineData} (hpre : Pre m) {s : Sponge} {o oo : Nat} (hM : Mem m s o oo d1.dmem)
     (hdi : reg d1 .rdi = B m + BitVec.ofNat 64 64) (hsi : reg d1 .rsi = selfOf m) (hsp : rspOf d1 = B m)

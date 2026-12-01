@@ -31,7 +31,7 @@ theorem Rg.keep {m : MachineData} {st st' : MachineState} {P : BitVec 64} {cap n
     by rw [hd]; exact h.capw, by rw [hd]; exact h.ptrw,
     ⟨by rw [hd]; exact h.cf.words, hdf.trans h.cf.df, fun q hq hs => by rw [hd]; exact h.cf.kept q hq hs⟩⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- The cell `c0` popped has chain `i`. -/
 structure A46 (k : Nat) (m : MachineData) (st : MachineState) (P : BitVec 64) (cap n : Nat) (mw : MemW) (f i : Nat) :

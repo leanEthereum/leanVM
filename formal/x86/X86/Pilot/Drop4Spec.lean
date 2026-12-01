@@ -24,11 +24,11 @@ section
 variable [AllocModel] {m : MachineData}
 
 /-- The return. -/
-def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHostV] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
 /-- **The entry**: the return (no elements), or the pushes and element 0's head. -/
-theorem entry [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) :
+theorem entry [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre m) :
     Eventually (stepX) (fun st => Ret m st ∨ Hd k m 0 st) ⟨m, Host.addrOf k⟩ := by
   have c := hpre.core
   obtain ⟨hFn, hW, hr, hK⟩ := nums c
@@ -67,7 +67,7 @@ theorem entry [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) :
     · revert h; range_omega
 
 /-- **After the inner loop**: the outer buffer's capacity, then nothing or `free` on it. -/
-theorem tstep [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem tstep [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) {i : Nat} {st : MachineState} (h : Td k m i st) : Eventually (stepX) (Ud k m i) st := by
   obtain ⟨hwf, hem, hes⟩ := env1 hpre h.pt h.lt (vars := fun _ => 0) (ret := (Host.addrOf (k + 48)).toBitVec)
   have he12 : tT.eval (Env.ofMachine st.data [(F m, 72), (el m i, 32)] (fun _ => 0) (Host.addrOf (k + 48)).toBitVec)
@@ -113,7 +113,7 @@ theorem tstep [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label
     exact hpt'
 
 /-- **After the outer buffer**: the next element's head, or the return. -/
-theorem ustep [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} {st : MachineState} (h : Ud k m i st) :
+theorem ustep [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} {st : MachineState} (h : Ud k m i st) :
     Eventually (stepX) (fun st' => Hd k m (i + 1) st' ∨ Ret m st') st := by
   have c := hpre.core
   have hwf := env0 hpre h.pt (vars := fun _ => 0) (ret := 0)
@@ -146,7 +146,7 @@ theorem ustep [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} {s
     exact eff_walk c hL0 h.pt.eff (SameOutside.of_eq hd _) (fun p hp => by rw [hd]; exact hp) hm'.df
 
 /-- An element: its inner loop, its outer buffer. -/
-theorem elem [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem elem [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) {i : Nat} {st : MachineState} (h : Hd k m i st) : Eventually (stepX) (Ud k m i) st := by
   refine Eventually.bind (head hp hpre h) fun s1 h1 => ?_
   have hT : Eventually (stepX) (Td k m i) s1 := by
@@ -163,7 +163,7 @@ theorem elem [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label 
 
 /-- **The contract of `<Vec<(u32, Vec<RHint>)> as Drop>::drop`**: placed anywhere, given `free`'s contract, it frees
 every block of the elements (`blkM`), its stack `K` the only other change. -/
-theorem spec [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) :
+theorem spec [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) :
     Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   refine Eventually.bind (entry hp hpre) fun st h0 => ?_

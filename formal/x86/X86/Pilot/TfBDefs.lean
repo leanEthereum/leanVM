@@ -57,7 +57,7 @@ def blkAt (m : MachineData) (i : Nat) : BitVec 64 := blkOf m + BitVec.ofNat 64 (
 /-- `out`'s bytes: one 32-byte digest per row. -/
 def oN (m : MachineData) : Nat := 32 * 2 ^ rOf m
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The stack below the return address. -/
 def wsz (m : MachineData) : Nat := 176 * rOf m + stack + 8192

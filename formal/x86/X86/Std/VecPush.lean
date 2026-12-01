@@ -140,7 +140,7 @@ theorem GrowSite.pre {a e N : Nat} {v W : BitVec 64} {m : MachineData} (h : Grow
   · have := h.bW h0; unfold Apart at this ⊢; omega
 
 /-- **`Vec::grow_one`'s contract** from any copy's program theorem. -/
-theorem growOne_vec [XHost] {ent : Int64} {a e w N : Nat} {v W : BitVec 64}
+theorem growOne_vec [XHostV] {ent : Int64} {a e w N : Nat} {v W : BitVec 64}
     (hg : Spec ent (GrowOne.PreNN a e) (GrowOne.Post a e)) (ha : 0 < a) (he : e = 8 * w) (hw : 0 < w) :
     Spec ent (GrowSite a e v W N) (Grown a e w v) :=
   (Spec.pre hg fun _ h => h.pre).post fun _ _ h hq =>

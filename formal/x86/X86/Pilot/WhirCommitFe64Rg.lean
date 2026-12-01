@@ -28,7 +28,7 @@ def PostRg (m m' : MachineData) : Prop := PostLv m m' ∧ (RegInv m.dmem → Reg
 def RetRg (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostRg m st.data
 
-variable [XHost]
+variable [XHostV]
 
 /-- The registry after `spec_extend_with`: every entry kept or gone, but the new buffer's when `n ≠ 0`. -/
 theorem lvSRg {k : Nat} {m : MachineData} {p : BitVec 64} {st : MachineState} (hA : AtSLv k m p st)

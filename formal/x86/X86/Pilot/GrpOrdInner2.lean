@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Child_g
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **No swap**: member `i` at `j`, its place in the order; 88. -/
 theorem noSwap {k : Nat} {m : MachineData} (h : Pre m) {ob : BitVec 64} {i j : Nat} {st : MachineState}

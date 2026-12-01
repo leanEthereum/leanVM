@@ -35,7 +35,7 @@ abbrev cR (m : MachineData) (d : DataMem) : Nat := (word d (SP m + BitVec.ofNat 
 def payB (m : MachineData) (i f c : Nat) : List UInt8 := chAt m i c f ++ u128B c
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The inputs' vector at 96** holds `bs`, its block allocated since `d0`, apart from the running chains'. -/
 structure DV (m : MachineData) (i : Nat) (d0 d : DataMem) (bs : List UInt8) : Prop where

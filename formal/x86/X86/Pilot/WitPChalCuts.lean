@@ -33,7 +33,7 @@ structure W74 (m : MachineData) (d : DataMem) : Prop where
 variable (C : Callees) (R : Rep C)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Cut 74**, back from the grind: the rest the two challenge vectors on; `ps` in R14, `seg_log` in R15. -/
 structure At74 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where

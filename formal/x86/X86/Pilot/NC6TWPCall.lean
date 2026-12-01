@@ -16,9 +16,9 @@ open X86.Pilot.TWP (Ix fam DAt nC nT blk rowA rowN len outP B0 clW nums b0add)
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {D : Nat} {X : Ix} {m md m1 : MachineData} {q : BitVec 64} {s e : Nat}
+variable [AllocModel] [XHostV] {D : Nat} {X : Ix} {m md m1 : MachineData} {q : BitVec 64} {s e : Nat}
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A byte of the task's stack window, widened from the 12528 bytes below the return address. -/
 theorem k12536 {p : BitVec 64} (hs : StackOk m1 12528) (h : InRange (NC6Model.K m1) 12528 p) :
     InRange (NC6Model.K m1) 12536 p := by

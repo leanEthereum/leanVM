@@ -35,9 +35,9 @@ theorem nz_perm_mid (X P : BitVec 64 × Nat) (T F F' : List (BitVec 64 × Nat)) 
 theorem nz_zero {a : BitVec 64 × Nat} (h : a.2 = 0) : nz [a] = [] := by simp [nz, h]
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A block joins the owned ones**: live, data memory, new since the entry, apart from them and from the slot, the
 stack, the registry and the prover state's 280 bytes, none of the transcript's bytes nor of the prover state's vectors'
 blocks. -/
@@ -64,7 +64,7 @@ theorem Own.cons {d : DataMem} {rs : List (BitVec 64 × Nat)} (h : Own K m d rs)
     · exact hpc
     · exact h.pc r hr
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A range inside another, apart from a third. -/
 theorem apart_in {a b b' : BitVec 64} {n k k' : Nat} (h : Apart a n b k) (h1 : b.toNat ≤ b'.toNat)
     (h2 : b'.toNat + k' ≤ b.toNat + k) : Apart a n b' k' := by

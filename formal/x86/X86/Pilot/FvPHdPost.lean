@@ -20,7 +20,7 @@ open X86.Pilot.DropKit X86.Pilot.DropCall X86.Pilot.FvPModel X86.Pilot.FvPDefs X
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-- What the steps from 512 to 556 change. -/
 def Fz (K : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
@@ -88,7 +88,7 @@ theorem body_fz (hpre : Pre K Kn M m) {st : MachineState} (hB : Body K m st) {d'
   rw [← sa_add, ← add_ofNat_add]
   exact fz_frame hpre (by omega) (by unfold frame; omega)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `Program::from`'s pointer and count are the instructions' vector's. -/
 theorem pn_of {d : DataMem} {mc : MachineData} (ha : AtFrom m d mc) :
     IsaFrom.progP mc = ptrAt d (fa m 480) ∧ IsaFrom.nOf mc = lenAt d (fa m 480) := by

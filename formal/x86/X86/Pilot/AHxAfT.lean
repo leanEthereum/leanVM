@@ -57,7 +57,7 @@ theorem cells_eval [Labels] {E : Env} {a n t : Nat} (ha : a < 2 ^ 32) (hn : n < 
   generalize a * n = P at *
   omega
 
-variable [XHost]
+variable [XHostV]
 
 theorem step423 {k : Nat} (hp : Placed code k)
     (hfault : Spec (Labels.label WordAt.faultL) ExecFault.Pre ExecFault.Post)

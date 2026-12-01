@@ -13,7 +13,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Rows_f717d37b X86.Pilot X86.Pilot.VecBytes
 @[expose] public section
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 /-- The footprint is what `Post` lets change. -/
 theorem foot_wr (hpre : Pre m) {a : BitVec 64} (h : Foot m fsz (Ow m) [(outP m, 16 * outN m)] a) : Wr m a := by

@@ -19,7 +19,7 @@ open X86.Code.F.Add_cbd8d89a (code)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **At 129 or 135**: term `t`, weight `u` appended without a merge. -/
 structure AtP (k : Nat) (m : MachineData) (t : Tm) (u : V) (j : Nat) (st : MachineState) : Prop where
@@ -53,7 +53,7 @@ theorem hdr_mapped {m : MachineData} (hpre : Pre m) {d : DataMem} {n : Nat} {ts 
     (hM : Mid m d n ts kv) : Mapped d (vOf m) 24 :=
   mapped_mid hpre hM.ko hpre.vM hpre.vN fun hc => (hpre.vec.own hc).2.2.2.2.2
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem slot_eq (p : BitVec 64) (L : Nat) : p + BitVec.ofNat 64 (5 * L) * BitVec.ofNat 64 8 = eA p L := by
   unfold eA
   congr 1

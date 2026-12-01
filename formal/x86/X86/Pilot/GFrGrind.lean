@@ -25,7 +25,7 @@ open X86.Pilot.AddScalar (selfOf vOf keep_of inRange_le growL)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`grind`'s precondition with `grind_from`'s extras**: `Pre`; `dispatch`'s `D` bytes within `K`; a passing nonce
 below `2 ^ 64 - 1`; no registry entry at an address that is not data memory; the round constants apart from the

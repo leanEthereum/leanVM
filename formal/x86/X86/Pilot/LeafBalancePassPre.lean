@@ -18,7 +18,7 @@ open X86.Pilot.NC13Model
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K Kc Kg D : Nat}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K Kc Kg D : Nat}
 
 end
 

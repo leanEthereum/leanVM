@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.Statement_claim_lists_04e726e0 X86.Alloc X86.AllocModel 
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A turn's environment: the frame, `out`, the source's element `i`, the block's. -/
 abbrev E2 (m : MachineData) (p : BitVec 64) (i : Nat) (d : MachineData) : Env :=

@@ -15,7 +15,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- **`Mem::read` in the model's terms** in the program, libc's allocator succeeding. -/
-theorem readSpec [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem readSpec [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     ExecScalarsRead.ReadSpec :=
   Spec.post (Spec.pre (Spec.at_entry (X86.Code.F.Read_e7b57311.placed h) X86.Code.F.Read_e7b57311.entry_at (memReadD h hlibc))
     fun _ hm => ExecScalarsRead.pre_of hm) fun _ _ hm hq => ExecScalarsRead.post_of hm hq

@@ -43,7 +43,7 @@ theorem moved_fresh {d1 d2 : DataMem} {p0 p : BitVec 64} {n0 n al : Nat} (hk : K
   · exact hf0 _ hin
   · exact STPush.none_of_kept hk (hM.2.2.2.2.2.2.1 j hj hin)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A `grow_amortized` call** on the full running chains' vector from a walk's leaf. -/
 theorem ga_call {k ret : Nat} {env : Env}

@@ -64,7 +64,7 @@ theorem exit_ok : ((List.range 25).all fun j => Gf2.norm (loadSym mExit.S0.mem 0
 /-! ## The contract -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The stack the function uses: 288 bytes below the return address, which it reads. -/
 def G (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 288
@@ -228,7 +228,7 @@ theorem layout_after {m : MachineData} (hpre : Pre m) {L : KeccakState} {r r' : 
 /-- The lanes after `r` turns. -/
 def Ar (m : MachineData) (r : Nat) : KeccakState := rounds (2 * r) (A m)
 
-omit [XHost] in
+omit [XHostV] in
 theorem Ar_succ (m : MachineData) {r : Nat} (hr : r < 12) :
     Ar m (r + 1) = round (round (Ar m r) (keccakRC.getD (2 * r) 0)) (keccakRC.getD (2 * r + 1) 0) := by
   unfold Ar
@@ -307,7 +307,7 @@ theorem half2_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
       exact .inl ⟨by have := hM.lt; omega, hpc', by have := hM.lt; omega, hH', hK'⟩
   · cases h
 
-omit [XHost] in
+omit [XHostV] in
 theorem G_add (m : MachineData) : G m + BitVec.ofNat 64 288 = rspOf m := BitVec.sub_add_cancel _ _
 
 /-- **The entry**: the lanes loaded into the head's layout, no turn done. -/

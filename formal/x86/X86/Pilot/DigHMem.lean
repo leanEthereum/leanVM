@@ -18,7 +18,7 @@ open X86.Pilot.DigHWalks
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The memory after `g` groups**. -/
 structure DigM (m : MachineData) (g : Nat) (d : DataMem) : Prop where
@@ -41,7 +41,7 @@ structure RO (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where
   G : Apart a n base size
   W : Apart a n (W m) (stack + 320)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem nin0' {a b : BitVec 64} {n N k i : Nat} (ha : NoWrap a n) (hb : NoWrap b N) (hA : Apart a n b N)
     (hk : k ≤ N) (hi : i < n) : ¬InRange b k (a + BitVec.ofNat 64 i) :=
   not_inRange_of_apart (hA.mono (Nat.le_refl _) hk) ha (hb.mono hk) hi

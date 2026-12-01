@@ -48,7 +48,7 @@ theorem avoidE (m : MachineData) {lim : List (Nat × Nat × Nat)}
   simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne, ne_eq] at this ⊢
   omega
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What every point from `__rust_alloc` on keeps**: `KFix` with the end's frame words. -/
 structure KE (m : MachineData) (d0 : DataMem) (st : MachineState) : Prop where

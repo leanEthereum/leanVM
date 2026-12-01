@@ -35,12 +35,12 @@ theorem out_frame {m : MachineData} (h : Pre m) : Apart (outOf m) 24 (B m) 192 :
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
-omit [XHost] in
+omit [XHostV] in
 theorem b192 {m : MachineData} (h : Pre m) : B m + BitVec.ofNat 64 192 = rspOf m + 8#64 := by
   obtain ⟨hW, hB, hE, -⟩ := geo h
   have h0 := h.sp
@@ -48,7 +48,7 @@ theorem b192 {m : MachineData} (h : Pre m) : B m + BitVec.ofNat 64 192 = rspOf m
   simp only [BitVec.toNat_add, BitVec.toNat_ofNat, hB]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The pops: the caller's callee-saved registers. -/
 theorem pops_ok {m d : MachineData} {bs : List UInt8} (hM : Mid m bs d) :
     ∀ p ∈ pops, p.2 + 8 ≤ 192 ∧ word d.dmem (B m + BitVec.ofNat 64 p.2) = m.regs.get64 p.1 := by
@@ -56,7 +56,7 @@ theorem pops_ok {m d : MachineData} {bs : List UInt8} (hM : Mid m bs d) :
   simp only [pops, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨by decide, hM.cf.word_at (by simp [ws])⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem pops_all : ∀ q, calleeSaved q = true → q ∉ pops.map Prod.fst → False := by
   intro q hq hq'
   have := calleeSaved_mem hq

@@ -159,7 +159,7 @@ def tcur (d : DataMem) (T : BitVec 64) (l : Nat) (lf : List UInt8) (n : Nat) : L
 /-! ## The streams -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `exponent_bytes`. -/
 def expB (d : DataMem) (bs : List UInt8) : List V := bs.map fun b => cnt d b.toNat
@@ -236,7 +236,7 @@ def anonS : Nat → Label
   | 24 => ".Lanon.4fe7309401a6" | _ => ".Lanon.2fb17fa40aba"
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A leanSPHINCS slot's meaning**: `Ok((Vec::new(), hints))` with the hints `lsHs`, or `Err(InvalidSignature)`. -/
 def RVs : SlotV := fun m i d ws =>
@@ -287,12 +287,12 @@ end
 
 public section
 
-theorem rvg_s [AllocModel] [XHost] {RVc : SlotV} {m : MachineData} {i : Nat} (h : nC m + nX m ≤ i) :
+theorem rvg_s [AllocModel] [XHostV] {RVc : SlotV} {m : MachineData} {i : Nat} (h : nC m + nX m ≤ i) :
     RVg RVc RVs m i = RVs m i := by
   funext d ws
   simp only [RVg, show ¬i < nC m by omega, show ¬i < nC m + nX m by omega, ite_false]
 
-theorem blg_s [AllocModel] [XHost] {BLc : SlotB} {m : MachineData} {i : Nat} (h : nC m + nX m ≤ i) :
+theorem blg_s [AllocModel] [XHostV] {BLc : SlotB} {m : MachineData} {i : Nat} (h : nC m + nX m ≤ i) :
     BLg BLc BLs m i = BLs m i := by
   funext d ws
   simp only [BLg, show ¬i < nC m by omega, show ¬i < nC m + nX m by omega, ite_false]

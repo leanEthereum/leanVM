@@ -21,7 +21,7 @@ open X86.Pilot.RVKcLv
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `replay_sumcheck(3, ..)`**, the registry carried: `replay_sumcheck(4, LOCAL_BITS)`. -/
 theorem s94Lv {k : Nat} (hp : Placed code k) (hrs : Spec (Labels.label rsL) ReplaySc.Pre ReplayScLv.PostLv)

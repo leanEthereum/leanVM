@@ -254,15 +254,15 @@ theorem chg_trans {d1 d2 : DataMem} {L1 L2 : List (BitVec 64 × Nat)} {Y1 Y2 : B
     · exact h1.nw x hx
     · exact h2.nw x hx
 
-variable [XHost] {m : MachineData} {i : Nat}
+variable [XHostV] {m : MachineData} {i : Nat}
 
-omit [XHost] in
+omit [XHostV] in
 /-- A frame byte: data memory at the head. -/
 theorem fr_d0 (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {q : BitVec 64} (h1 : (R m).toNat ≤ q.toNat)
     (h2 : q.toNat < (R m).toNat + 3392) : (d0.get? q).isSome :=
   STKAt.mapped_in (z_d0 hpre hB) (r_in_Z hpre h1 h2)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A walk's frame writes** as a change. -/
 theorem chg_walk (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {lim : List (Nat × Nat × Nat)}
     (hf : SameOutside st.data.dmem d' (WW m lim)) (hk : Kept st.data.dmem d') (hl : inF lim = true) :
@@ -274,7 +274,7 @@ theorem chg_walk (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {lim : L
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A walk's writes in the frame and a block** allocated since the head, as a change. -/
 theorem chg_blk (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {lim : List (Nat × Nat × Nat)}
     {p : BitVec 64} {n : Nat} (hF : FB d0 st.data.dmem p n)
@@ -295,7 +295,7 @@ theorem chg_blk (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {lim : Li
   · rw [List.mem_singleton.mp hx]
     exact hF.nw
 
-omit [XHost] in
+omit [XHostV] in
 /-- The allocator's stack window below the return address: frame-region bytes of the head. -/
 theorem win_d0 (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {q : BitVec 64} {s : Nat}
     (hs : s ≤ stack + 32) (h : (R m).toNat + 8 - s ≤ q.toNat ∧ q.toNat < (R m).toNat + 8) : (d0.get? q).isSome := by
@@ -305,7 +305,7 @@ theorem win_d0 (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {q : BitVe
   rw [inRange_iff g4]
   omega_only [h, g0, g2, g3, g4, hK, hs]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **An allocation of `n` bytes at `a`** (`malloc`, `__rust_alloc`), as a change. -/
 theorem chg_alloc (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {d1 d2 : DataMem} {a : BitVec 64}
     {n s : Nat} (hn : 0 < n) (hs : s ≤ stack + 32) (hfa : ∀ j < n, d1.get? (a + BitVec.ofNat 64 j) = none)
@@ -325,7 +325,7 @@ theorem chg_alloc (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {d1 d2 
     rw [this] at hq
     exact absurd hq (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A `free(p)` of a block allocated since the head**, as a change. -/
 theorem chg_free (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {d1 d2 : DataMem} {p : BitVec 64} {n : Nat}
     (hF : FB d0 d1 p n) (hlv : ∀ q, q ≠ p → live d2 q = live d1 q)
@@ -368,7 +368,7 @@ theorem Chg.ob (hc : Chg d0 d d' L Y) {p : BitVec 64} {n : Nat} (hO : OB m i d0 
   have h := hc.fb hO.1 hL
   ⟨⟨h.1, by rw [hb]; exact hO.2⟩, h.2⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem u64s_kb {p : BitVec 64} {n : Nat} {es : List Nat} (hk : KB d d' p n) (hn : 8 * es.length ≤ n)
     (h : U64s d p es) : U64s d' p es := fun k hk' =>
   (word_congr fun j hj => by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hk _ (by omega)).trans (h k hk')

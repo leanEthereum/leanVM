@@ -17,7 +17,7 @@ open X86.Pilot.SpongeModel (spongeOf spongeOf_congr)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The return's walk keeps the sponge's ground word. -/
 theorem retSelf {k : Nat} {m : MachineData} (hpre : Pre m) {d : Nat} {q : BitVec 64} {acc : List (BitVec 64)}

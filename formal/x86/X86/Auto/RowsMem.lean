@@ -13,9 +13,9 @@ open X86 X86.Sym X86.Cfg X86.Pilot X86.Pilot.VecBytes
 @[expose] public section
 
 section
-variable [XHost] {m : MachineData}
+variable [XHostV] {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 theorem inLim0 {env : Env} {lim : List (Nat × Nat × Nat)} {r lo hi : Nat} (hq : (r, lo, hi) ∈ lim) {b : BitVec 64}
     {sz : Nat} (hb : env.regions[r]? = some (b, sz)) {a : BitVec 64} (h1 : b.toNat + lo ≤ a.toNat)
     (h2 : a.toNat < b.toNat + hi) : InLim env lim a :=

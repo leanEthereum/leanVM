@@ -17,7 +17,7 @@ open X86.Pilot.MessageSteps2 X86.Pilot.MessageSteps3 X86.Pilot.MessageSteps5
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The eight values' load**: `eq`'s values at 1216, `ends` at 190, the rows' bases; the first sum's head. -/
 theorem qstepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i t b : Nat} (st : MachineState)
@@ -166,7 +166,7 @@ open X86.Pilot.ReduceMap (red64)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`reduce` of a sum**: from a walk's leaf at its call (the sum's word `w` at 864 + 8 w being `sw w`), the reduced
 sum at 576, the linear part at 704. -/
@@ -277,7 +277,7 @@ open X86.Pilot.MessageSteps7
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A sum's head**: `reduce` of the zero sum when it has no pairs, else the first pair's head. -/
 theorem estepW {k : Nat} (hp : Placed code k) (hred : SpecW (Labels.label redL) AccReduce.Pre AccReduce.Wt
@@ -430,7 +430,7 @@ open X86.Pilot.MulUnreduced (kar)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`mul_unreduced` on frame operands** at `os` and `orh` into 864: its contract's product and frame. -/
 theorem mulcallW (hmul : SpecW (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Wt MulUnreduced.Post) {m : MachineData}

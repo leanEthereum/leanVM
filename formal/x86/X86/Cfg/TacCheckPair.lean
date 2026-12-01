@@ -12,7 +12,7 @@ open X86.Sym X86.Pilot X86.Code.F.Pair_5591b055 X86.Pilot.PairWalks X86.Pilot.Pa
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 theorem entry {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) :
     Eventually (stepX) (OH kk m 0) ⟨m, Host.addrOf kk⟩ := by

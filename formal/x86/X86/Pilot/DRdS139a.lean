@@ -94,12 +94,12 @@ theorem layOut {d : DataMem} {ps : List (BitVec 64 × Nat)} (h : Lay K m d ps) {
   exact not_both (hs ha0 hb0) (layNw h a hma) (layNw h b hmb) hq hq'
 
 /-- A byte the first phase keeps. -/
-theorem p1_get [XHost] {d : DataMem} (hP : P1 K m d) {q : BitVec 64} (h1 : ¬InRange (selfOf m) 232 q)
+theorem p1_get [XHostV] {d : DataMem} (hP : P1 K m d) {q : BitVec 64} (h1 : ¬InRange (selfOf m) 232 q)
     (h2 : ¬InRange (W K m) (stack + K + 8) q) : d.get? q = m.dmem.get? q :=
   hP q fun h => h.elim h1 fun h => h2 (inR_mono h (by omega))
 
 /-- The registry through the first phase. -/
-theorem p1_live [XHost] (hpre : Pre K m) {d : DataMem} (hP : P1 K m d) : ∀ q, live d q = live m.dmem q := by
+theorem p1_live [XHostV] (hpre : Pre K m) {d : DataMem} (hP : P1 K m d) : ∀ q, live d q = live m.dmem q := by
   have hL := lay0 hpre
   intro q
   refine congrFun (live_congr fun i hi => p1_get hP ?_ ?_) q

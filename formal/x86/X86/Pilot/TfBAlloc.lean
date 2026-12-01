@@ -33,7 +33,7 @@ theorem mul_ofNat (a b : Nat) : BitVec.ofNat 64 a * BitVec.ofNat 64 b = BitVec.o
   BitVec.ofNat_mul_ofNat ..
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem Pre.rstk {m : MachineData} (hpre : Pre m) : RStk 144 m := by
   have g := hpre.geo

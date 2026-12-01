@@ -15,7 +15,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Code.F.New_call_f142c997 X86.Pilot.NC1
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The task loop**: from task `t`'s head to the return. -/
 theorem tasks {k : Nat} {cv : Cv} {BP : MachineData → Prop} (htask : TaskOk k cv BP) {m : MachineData}

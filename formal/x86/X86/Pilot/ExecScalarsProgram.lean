@@ -67,7 +67,7 @@ open X86 X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.ExecScala
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`Mem::at` in the model's terms** (`ExecScalarsLink.AtSpec`) in the program. -/
 theorem atSpecP (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) : ExecScalarsLink.AtSpec :=

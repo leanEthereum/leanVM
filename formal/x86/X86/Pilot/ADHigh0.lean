@@ -124,7 +124,7 @@ theorem rlo_len (g : V) (I : In) (n : Nat) : (rlo g I n 10).1.length = 20 ∧ (r
 /-! ## `round`'s contract as the loops need it -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 open X86.Pilot.ADCallees.RoundAD (selfOf hdrs blks)
 

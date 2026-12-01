@@ -19,7 +19,7 @@ open X86.Pilot.NodeAggRaw
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
 /-- The slot at 384 as numbers. -/
 theorem slot_in (hpre : Pre K Kc F m) {q : BitVec 64} (h : InRange (fa m 384) 96 q) :
@@ -68,7 +68,7 @@ theorem fwordC (hpre : Pre K Kc F m) {d : MachineData} {d' : DataMem} (hk : Kept
     {o : Nat} (ho : o + 8 ≤ 1376) (hok : o + 8 ≤ 384 ∨ 480 ≤ o) : word d' (fa m o) = word d.dmem (fa m o) :=
   hf.word fun i hi => by rw [fa_add]; exact fbyteC hpre hk hsp (by omega) (by omega)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem newblk_entry {d : DataMem} (hk : Kept m.dmem d) {r : BitVec 64 × Nat} (h : NewBlk d 0 0 r) :
     NewBlk m.dmem 0 0 r := fun i hi hn => by
   cases e : m.dmem.get? (r.1 + BitVec.ofNat 64 i) with
@@ -86,7 +86,7 @@ theorem raw1 (hpre : Pre K Kc F m) {st : MachineState} {d : MachineData} (hA : A
     Nat.mod_eq_of_lt (by have := nrx_lt hpre; omega)]
   exact rawX_eq hA.mp.mem.xraw
 
-omit [XHost] in
+omit [XHostV] in
 theorem lists1 {st : MachineState} {d : MachineData} (hA : AtP1 K m st d) :
     PlanH.lists d = (inOf m).children.map (·.xmss) := by
   unfold PlanH.lists PlanH.lv

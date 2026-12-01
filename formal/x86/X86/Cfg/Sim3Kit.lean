@@ -60,7 +60,7 @@ theorem region_of {c : Cut} {g : Nat → BitVec 64} {r : Nat} (h : 0 < sizeAt c 
   | some q => exact ⟨g q.1, q.2, by rw [Cut.regions_get, hq]; rfl⟩
 
 /-- A target ghost an edge's `infer` gives. -/
-theorem g'_of [XHost] {σ0 : List (Nat × Sym)} {A B : Cut2} {S : SState} {env : Env} {j : Nat} {v : Sym}
+theorem g'_of [XHostV] {σ0 : List (Nat × Sym)} {A B : Cut2} {S : SState} {env : Env} {j : Nat} {v : Sym}
     (h : (infer σ0 [] A.toCut B.toCut S).lookup j = some v) : At2.g' σ0 A B S env j = v.eval env := by
   show (sv _ j).eval env = _
   unfold sv
@@ -116,7 +116,7 @@ variable {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} 
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S : SState}
 
 /-- A range apart from the regions a walk writes keeps its bytes across it. -/
-theorem keep_apart [XHost] (hA : At2 k m0 fsz O A P g st) (hm : Match (A.envAt k g st.data) S st1.data)
+theorem keep_apart [XHostV] (hA : At2 k m0 fsz O A P g st) (hm : Match (A.envAt k g st.data) S st1.data)
     {lim : List (Nat × Nat × Nat)} (hlim : writesWithin S lim = true) (hfit : fits A.toCut lim = true)
     {x : BitVec 64} {n : Nat} (hx : NoWrap x n)
     (hap : ∀ q ∈ lim, ∀ (b : BitVec 64) (nr : Nat), (A.regions g)[q.1]? = some (b, nr) → Apart b nr x n) :
@@ -133,18 +133,18 @@ theorem keep_apart [XHost] (hA : At2 k m0 fsz O A P g st) (hm : Match (A.envAt k
   omega
 
 /-- A walk keeps the registry, an outer range. -/
-theorem live_leaf [XHost] [AllocModel] (hA : At2 k m0 fsz O A P g st) (hO : ((base, size) : BitVec 64 × Nat) ∈ O)
+theorem live_leaf [XHostV] [AllocModel] (hA : At2 k m0 fsz O A P g st) (hO : ((base, size) : BitVec 64 × Nat) ∈ O)
     (hm : Match (A.envAt k g st.data) S st1.data) {lim : List (Nat × Nat × Nat)} (hlim : writesWithin S lim = true)
     (hfit : fits A.toCut lim = true) : ∀ q, live st1.data.dmem q = live st.data.dmem q := fun q => by
   rw [live_congr fun i hi => keep_apart hA hm hlim hfit base_nw (fun q _ b nr hb => hA.outer q.1 b nr hb _ hO) i hi]
 
 /-- What was data memory at the entry still is at a leaf. -/
-theorem kept_leaf [XHost] (hA : At2 k m0 fsz O A P g st) (hm : Match (A.envAt k g st.data) S st1.data) {q : BitVec 64}
+theorem kept_leaf [XHostV] (hA : At2 k m0 fsz O A P g st) (hm : Match (A.envAt k g st.data) S st1.data) {q : BitVec 64}
     (hq : (m0.dmem.get? q).isSome) : (st1.data.dmem.get? q).isSome :=
   (hA.kept.trans (hm.kept hA.wf)) _ hq
 
 /-- A region's bytes are data memory at a leaf. -/
-theorem mapped_leaf [XHost] (hA : At2 k m0 fsz O A P g st) (hm : Match (A.envAt k g st.data) S st1.data) {r : Nat}
+theorem mapped_leaf [XHostV] (hA : At2 k m0 fsz O A P g st) (hm : Match (A.envAt k g st.data) S st1.data) {r : Nat}
     {b : BitVec 64} {n : Nat} (hb : (A.regions g)[r]? = some (b, n)) : Mapped st1.data.dmem b n :=
   fun i hi => (hm.kept hA.wf) _ (hA.wf.mapped r b n hb i hi)
 
@@ -227,7 +227,7 @@ theorem none_from {B : Cut2} {g : Nat → BitVec 64} {r : Nat} (h : B.rs.length 
 /-! ## `At3` -/
 
 /-- **At cut `c`** with the allocator's outer ranges (`allocO`, window `w`) and the registry (`Live`) carried. -/
-abbrev At3 [XHost] [AllocModel] (k : Nat) (m0 : MachineData) (fsz w : Nat) (c : Cut2)
+abbrev At3 [XHostV] [AllocModel] (k : Nat) (m0 : MachineData) (fsz w : Nat) (c : Cut2)
     (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
   At2 k m0 fsz (allocO m0 fsz w) c (fun g d => Live m0 c g d ∧ P g d) g st
 
@@ -235,12 +235,12 @@ section
 variable {k : Nat} {m0 : MachineData} {fsz w : Nat} {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st st' st1 : MachineState} {S : SState}
 
-theorem At3.lv [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) : Live m0 A g st.data := hA.p.1
+theorem At3.lv [XHostV] [AllocModel] (hA : At3 k m0 fsz w A P g st) : Live m0 A g st.data := hA.p.1
 
-theorem At3.fact [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) : P g st.data := hA.p.2
+theorem At3.fact [XHostV] [AllocModel] (hA : At3 k m0 fsz w A P g st) : P g st.data := hA.p.2
 
 /-- A born region's block at a leaf: live with its size. -/
-theorem At3.blk [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hm : Match (A.envAt k g st.data) S st1.data)
+theorem At3.blk [XHostV] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hm : Match (A.envAt k g st.data) S st1.data)
     {lim : List (Nat × Nat × Nat)} (hlim : writesWithin S lim = true) (hfit : fits A.toCut lim = true) {r : Nat}
     (hr : r ∈ A.born) {b : BitVec 64} {n : Nat} (hb : (A.regions g)[r]? = some (b, n)) :
     0 < n ∧ b ≠ 0 ∧ live st1.data.dmem b = some n := by
@@ -248,7 +248,7 @@ theorem At3.blk [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hm : Match 
   exact ⟨h0, hb0, (live_leaf hA (reg_memO m0 fsz w) hm hlim hfit b).trans hl⟩
 
 /-- **A leaf at a cut** with no new region: `At2.next`, the registry carried. -/
-theorem At3.next [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hm : Match (A.envAt k g st.data) S st'.data)
+theorem At3.next [XHostV] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ0 : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ0 A B B.rs.length S lim = true)
     (heq : bornEq (infer σ0 [] A.toCut B.toCut S) [] A B B.rs.length = true) (hfit : fits A.toCut lim = true)
@@ -267,7 +267,7 @@ theorem At3.next [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hm : Match
       (fun _ _ hp _ _ hb => (none_from hp hb).elim), hP⟩
 
 /-- **A call to a callee that keeps the registry**: `At2.call`, the registry carried; no region new or freed. -/
-theorem At3.call [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hm : Match (A.envAt k g st.data) S st1.data)
+theorem At3.call [XHostV] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hm : Match (A.envAt k g st.data) S st1.data)
     {l : Label} {i : Nat} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop}
     {Qc : MachineData → MachineData → Prop} (hspec : Spec (Labels.label l) Pc Qc) (hPc : Pc st1.data)
     (hi : B.i = i) {σ0 : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}

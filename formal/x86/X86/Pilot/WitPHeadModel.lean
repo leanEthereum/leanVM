@@ -133,7 +133,7 @@ def dotF (g : V) (n mlen : Nat) (ea eb : Nat → Nat → BitVec 64) (c : Nat) : 
     red64 (vsumF ea eb (n / 8) c 0) (vsumF ea eb (n / 8) c 1) ^^^
       FieldDot.xs (n % 8) fun i => (tprodF g ea eb (8 * (n / 8) + i)).extractLsb' (64 * c) 64
 
-theorem rv_eq [XHost] (m : MachineData) (c : Nat) :
+theorem rv_eq [XHostV] (m : MachineData) (c : Nat) :
     FieldDot.rv m c = dotF (FieldDot.gOf m) (FieldDot.nOf m) (FieldDot.mOf m) (FieldDot.eW m.dmem (FieldDot.aP m))
       (FieldDot.eW m.dmem (FieldDot.bP m)) c := rfl
 

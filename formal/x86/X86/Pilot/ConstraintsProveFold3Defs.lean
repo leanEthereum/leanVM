@@ -33,7 +33,7 @@ def restB (m : MachineData) (d0 : DataMem) (tp : BitVec 64) (t : Nat) : List (Bi
 def wOf (m : MachineData) (j : Nat) (s : RS) (t : Nat) : Nat := (tbOf m j s t).air.form.width
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What the cuts of the fold at eight rows keep from `dispatch`'s return (`d0`, where table `t`'s state is `st0`
 folded in its low half). -/

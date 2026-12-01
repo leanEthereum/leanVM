@@ -72,7 +72,7 @@ theorem ovf_eval [Labels] (E : Env) {g : Nat} (hr : E.regs .r8 = BitVec.ofNat 64
   decide
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The bytes a step of the runs' loop may write: `len` at 48 in the frame, `runs`' block, the stack below the
 frame and a callee's return slot. -/

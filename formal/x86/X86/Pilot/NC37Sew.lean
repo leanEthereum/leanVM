@@ -42,7 +42,7 @@ theorem word_bytes {d d' : DataMem} {a a' : BitVec 64} (hm : Mapped d a 8) (hm' 
   rw [word_eq hm', word_eq hm, List.map_congr_left fun t ht => by rw [h t (List.mem_range.mp ht)]]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Back from `spec_extend_with`: `low = Vec { cL, pL, L8 }` holding `lowL`. -/
 structure A134 (k : Nat) (m : MachineData) (i : Nat) (p : BitVec 64) (cL : Nat) (pL : BitVec 64)

@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_e2812849 X86.Pilot.NC33Walks
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The task loop's test: chunk `i + 1` is not the end. -/
 theorem tc_iff {m : MachineData} {i : Nat} (hi : i < eOf m) {E : Env} {x : Sym}

@@ -27,7 +27,7 @@ theorem word_zero {d : DataMem} {a : BitVec 64} (h : ∀ i < 8, d.get? (a + BitV
   decide
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 theorem lenLt (hpre : PreH m) : 16 * lenOf m ≤ 2 ^ 62 := pow_lt hpre.n58
 
@@ -100,14 +100,14 @@ theorem ev_rdx {O : List (BitVec 64 × Nat)} {P : (Nat → BitVec 64) → Machin
     (Sym.var 3).eval (c.envAt k g st.data) = reg m .rdx := by
   rw [ev_var, vars_envAt, Fixed.rdx hA.fixed]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `n & 63` is `n`. -/
 theorem nM_eval [Labels] {env : Env} {x : BitVec 64} (hx : (Sym.var 3).eval env = x) (h : x.toNat ≤ 58) :
     (nM (.var 3)).eval env = x := by
   rw [nM, ev_bin, ev_un, hx, ev_lit]
   exact kS_val x h
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `16 << n` and `1 << n` as the code computes them. -/
 theorem shE [Labels] {env : Env} {m : MachineData} (h : env.vars 3 = reg m .rdx) (hn : nOf m ≤ 58) (c : Nat)
     (hc : c < 2 ^ 6) :
@@ -117,7 +117,7 @@ theorem shE [Labels] {env : Env} {m : MachineData} (h : env.vars 3 = reg m .rdx)
     shlB _ (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   rfl
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem none_of_kept {d d' : DataMem} (hk : Kept d d') {q : BitVec 64} (h : d'.get? q = none) : d.get? q = none := by
   cases hq : d.get? q with
   | none => rfl
@@ -126,7 +126,7 @@ theorem none_of_kept {d d' : DataMem} (hk : Kept d d') {q : BitVec 64} (h : d'.g
     rw [h] at this
     exact absurd this (by decide)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The zero table from `calloc`'s zero bytes. -/
 theorem tbl_zero {d : DataMem} {q : BitVec 64} (h : ∀ i < szOf m, d.get? (q + BitVec.ofNat 64 i) = some 0) :
     TblAt d q (fun _ => (0, 0)) (lenOf m) := by

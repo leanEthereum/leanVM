@@ -56,7 +56,7 @@ theorem cmp_ult (x y : BitVec 64) : CmpOp.apply .ult .W64 x y = decide (x.toNat 
 /-! ## Named values across an edge -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A named value after an edge** is its transfer term `t`, decided modulo affine forms. -/
 theorem g'_lin {σ0 : List (Nat × Sym)} {A B : Cut2H} {S : SState} {env : Env} {j : Nat} {t : Sym}
@@ -97,7 +97,7 @@ def footIn (A : Cut2H) (fsz : Nat) (l : List (Nat × Nat × Nat)) : Bool :=
 def Foot (m0 : MachineData) (fsz : Nat) (O H : List (BitVec 64 × Nat)) (a : BitVec 64) : Prop :=
   InRange (rspOf m0 - BitVec.ofNat 64 fsz) fsz a ∨ InOuter O a ∨ InOuter H a
 
-theorem vars_envAt [XHost] (c : Cut) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) :
+theorem vars_envAt [XHostV] (c : Cut) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) :
     (c.envAt k g d).vars = g := rfl
 
 theorem toNat_lt (x : BitVec 64) : x.toNat < 2 ^ 64 := x.isLt
@@ -110,7 +110,7 @@ macro "auto_ev" : tactic =>
     decide_eq_false_iff_not] at *)
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
 
 /-- A byte of a range `footIn` admits is in the footprint. -/

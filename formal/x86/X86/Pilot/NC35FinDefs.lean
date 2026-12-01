@@ -23,7 +23,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NC35Model X86.Pilot.NC35Body
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-! ## The model's partial states -/
 
@@ -76,11 +76,11 @@ def ringA (m : MachineData) (R : Run) (b w : Nat) (row : Nat → BitVec 64) (a :
 def rowRB (m : MachineData) (runs : Nat → Run) (b : Nat) (row : Nat → BitVec 64) : Nat → BitVec 64 :=
   (List.range b).foldl (fun row b => ringA m (runs b) b 128 row) row
 
-omit [XHost] in
+omit [XHostV] in
 theorem rowRings_eq (m : MachineData) (runs : Nat → Run) (row : Nat → BitVec 64) :
     rowRings m runs row = rowRB m runs (rgN m) row := rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem rowRB_succ (m : MachineData) (runs : Nat → Run) (b : Nat) (row : Nat → BitVec 64) :
     rowRB m runs (b + 1) row = ringA m (runs b) b 128 (rowRB m runs b row) := by
   simp only [rowRB, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -91,7 +91,7 @@ def sbit (R : Run) (n w : Nat) : Bool := (slice R n (w / 64)).getLsbD (w % 64)
 /-- `transpose_s_hat`'s word `w` after the slices `< n`. -/
 def tT (R : Run) (n w : Nat) : BitVec 64 := BitVec.ofNat 64 (bsum (fun n' => sbit R n' w) n)
 
-omit [XHost] in
+omit [XHostV] in
 theorem sHat_eq (R : Run) (w : Nat) : sHat R w = tT R 64 w := rfl
 
 /-- Bit `w` of the 128-bit value `lo`, `hi`. -/
@@ -115,7 +115,7 @@ def RowAt (m : MachineData) (d : DataMem) (rp : BitVec 64) (row : Nat → BitVec
   ∀ a < 2 * nT m, word d (rp + BitVec.ofNat 64 (8 * a)) = row a
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What every cut of `finish` keeps**: the body's invariant, `finish`'s frame words, the model's state after
 `end_run`, the row's block (capacity at least `n_terms`, fresh at `d0` when nonzero, apart from `q`'s and the runs'). -/

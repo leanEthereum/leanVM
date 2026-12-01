@@ -18,7 +18,7 @@ open X86.Pilot.NC39CKit X86.Pilot.NC39CVals X86.Alloc X86.AllocModel
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A column point through a walk that keeps its registers and writes nothing. -/
 theorem tc_keep {m : MachineData} {b i h t : Nat} {p : BitVec 64} {d d' : MachineData} (hT : Tc m b i h t p d)
@@ -30,7 +30,7 @@ theorem tc_keep {m : MachineData} {b i h t : Nat} {p : BitVec 64} {d d' : Machin
     (hr .r11 (by simp [kp132])).trans hT.r11, (hr .rsi (by simp [kp132])).trans hT.rsi,
     (hr .r14 (by simp [kp132])).trans hT.r14, (hr .rbx (by simp [kp132])).trans hT.rbx, hd ▸ hT.vals⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem nz_lt (m : MachineData) : nz m < 2 ^ 64 :=
   Nat.lt_of_le_of_lt (Nat.min_le_left _ _) (colLW m).isLt
 

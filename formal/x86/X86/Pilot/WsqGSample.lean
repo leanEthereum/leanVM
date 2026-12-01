@@ -19,7 +19,7 @@ open X86.Pilot.SpongeModel (spongeOf spongeOf_congr len_pending sample_spec)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **An outer turn**: `sample`, then the inner loop's first head, the ground word 0. -/
 theorem stepDG {k : Nat} (hp : Placed code k) (hsm : Spec (Labels.label smpL) SpongeSample.Pre SpongeSample.Post)

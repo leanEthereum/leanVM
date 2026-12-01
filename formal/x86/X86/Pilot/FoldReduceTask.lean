@@ -33,7 +33,7 @@ theorem capsE_pos {m : MachineData} {x : BitVec 64 × Nat} (hx : x ∈ capsE m) 
   simp only [capsE, List.mem_cons, List.mem_nil_iff, or_false] at hx
   rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> (dsimp only; decide)
 
-theorem insE_pos [XHost] {m : MachineData} {x : BitVec 64 × Nat} (hx : x ∈ insE m) : 0 < x.2 := by
+theorem insE_pos [XHostV] {m : MachineData} {x : BitVec 64 × Nat} (hx : x ∈ insE m) : 0 < x.2 := by
   rcases List.mem_append.1 hx with hx | hx
   · exact capsE_pos hx
   · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
@@ -48,7 +48,7 @@ theorem allOfL {α : Type} {P : α → Prop} : ∀ {l : List α}, (∀ x ∈ l, 
   | _ :: _, h => ⟨h _ List.mem_cons_self, allOfL fun x hx ↦ h x (List.mem_cons_of_mem _ hx)⟩
 
 section
-variable [AllocModel] [XHost] {D : Nat} {m d m1 : MachineData} {p : BitVec 64} {s e : Nat}
+variable [AllocModel] [XHostV] {D : Nat} {m d m1 : MachineData} {p : BitVec 64} {s e : Nat}
 
 /-- The inputs at a range's entry: mapped at the entry, data memory there, not wrapping. -/
 theorem inM (h : Pre D m) (hA : AtCall D m p d) (hi : TaskIn famG d s e m1) :
@@ -87,7 +87,7 @@ theorem outR_eq (h : Pre D m) (hA : AtCall D m p d) (hi : TaskIn famG d s e m1) 
   unfold GrindTask.outR GrindTask.outAt
   rw [hS.out, hS.s]
 
-omit [XHost] in
+omit [XHostV] in
 theorem slot_in (hA : AtCall D m p d) (hs : s < e) (he : e ≤ nb m) {q : BitVec 64}
     (hq : InRange (p + BitVec.ofNat 64 (16 * s)) (16 * (e - s)) q) : InRange p (16 * nb m) q := by
   have pnw := hA.own.1
@@ -101,7 +101,7 @@ theorem oIn (h : Pre D m) (hA : AtCall D m p d) (he : e ≤ nb m) {q : BitVec 64
   rw [hV.out]
   exact hq
 
-omit [XHost] in
+omit [XHostV] in
 /-- The range's slots miss what was data memory at the entry. -/
 theorem oAp (hA : AtCall D m p d) (hs : s < e) (he : e ≤ nb m) {a : BitVec 64} {n : Nat}
     (hm : Mapped m.dmem a n) (hn : 0 < n) : Apart (p + BitVec.ofNat 64 (16 * s)) (16 * (e - s)) a n :=

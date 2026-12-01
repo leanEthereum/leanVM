@@ -22,7 +22,7 @@ variable [AllocModel]
 theorem eff_refl {d : DataMem} {M : BitVec 64} {X : BitVec 64 → Prop} (hi : MemInv d M) : Eff d d M X :=
   ⟨fun _ _ => rfl, fun _ hb _ hi' => .inl (inMem_of hi hb hi'), fun _ _ _ hq _ _ => hq, fun _ _ hs => hs⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- Back from the first `store`. -/
 structure A19 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -41,7 +41,7 @@ structure A19 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
     wordN st.data.dmem (F m + BitVec.ofNat 64 16 + BitVec.ofNat 64 1) 1 = (if lk then 1#64 else 0#64) ∧
     MemInv st.data.dmem (MOf m) ∧ HdrApart st.data.dmem (MOf m) ∧ Eff m.dmem st.data.dmem (MOf m) (X0 m)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A frame byte is a window byte. -/
 theorem fr_win {m : MachineData} (hpre : Pre m) {t : Nat} (ht : t < 120) : Win m (F m + BitVec.ofNat 64 t) := by
   obtain ⟨g1, g2, g3, g4⟩ := geo hpre
@@ -49,7 +49,7 @@ theorem fr_win {m : MachineData} (hpre : Pre m) {t : Nat} (ht : t < 120) : Win m
     rw [toNat_add_ofNat _ _ (by omega_only [g1, g2, g3, g4, ht]), g2]
   exact win_of hpre (by rw [e]; omega_only [g3]) (by rw [e]; omega_only [g3, ht])
 
-omit [XHost] in
+omit [XHostV] in
 /-- The frame, data memory at the entry. -/
 theorem fr_map {m : MachineData} (hpre : Pre m) : Mapped m.dmem (F m) 120 ∧ NoWrap (F m) 120 := by
   obtain ⟨g1, g2, g3, g4⟩ := geo hpre

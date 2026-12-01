@@ -112,7 +112,7 @@ structure HintsAt (d : DataMem) (v : BitVec 64) (hs : List (Nat × List HintV)) 
   pcLt : ∀ g (h : g < hs.length), hs[g].1 < 2 ^ 32
   dec : FvPH.HDec d (ptrAt d v) hs
 
-variable [XHost]
+variable [XHostV]
 
 /-- `<Vec<(u32, Vec<RHint>)> as Drop>::drop` of `n` elements at `a`. -/
 def d4P (a n : BitVec 64) : Pd := ⟨Drop4.d4C, a, n, 0, 0⟩

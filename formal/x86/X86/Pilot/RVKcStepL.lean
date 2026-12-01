@@ -44,7 +44,7 @@ theorem toNat_lit {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n := 
 
 theorem r1_lt (m : MachineData) : (pOf m).r1 < 2 ^ 64 := Nat.mod_lt _ (by decide)
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from the segments' scalar**: its error returned, or the loop's head. -/
 theorem s54 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hsh : ShOk m) {x : TS}

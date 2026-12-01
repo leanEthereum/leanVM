@@ -20,7 +20,7 @@ open X86.Pilot.LeafBalanceModel (Tm Blk Fm)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem eqz_true {E : Env} {s : Sym} (h : (SBool.cmp .eq .W64 (.bin .and .W64 s s) (.lit 0)).eval E = true) :
     (s.eval E).toNat = 0 := by
@@ -48,7 +48,7 @@ theorem shl4 (n : Nat) :
     BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_ofNat]
   omega
 
-variable [XHost] [AllocModel] {K : Nat} {b : Blk}
+variable [XHostV] [AllocModel] {K : Nat} {b : Blk}
 
 omit [AllocModel] in
 theorem accN_zero (m : MachineData) : accN b m 0 = ([], betaOf m) := rfl
@@ -111,7 +111,7 @@ theorem rstk {m : MachineData} (hpre : Pre K b m) : RStk 128 m := by
   unfold Apart
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem fresh_none {d d' : DataMem} {p a : BitVec 64} {n : Nat} (hF : Fresh d d' p n) (h : InRange p n a) :
     d.get? a = none := by
   have hnw := hF.1

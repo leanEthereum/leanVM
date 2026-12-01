@@ -36,7 +36,7 @@ theorem wB_ok : (wB.S0.reg .rax == some (.bin .udiv .W64 (.reg .rdi) (.reg .rsi)
     csOk wB.S0 && wB.S0.mem == []) = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: a nonzero stride (the Rust panics otherwise); the return address data memory. -/
 structure Pre (m : MachineData) : Prop where

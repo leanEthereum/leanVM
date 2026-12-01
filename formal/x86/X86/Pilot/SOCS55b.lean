@@ -21,14 +21,14 @@ open X86.Pilot.StackOpenHead (MkBytes StBytes)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `sample_vec`'s frame without its new block. -/
 def X55 (d : MachineData) (q : BitVec 64) : Prop :=
   InRange (SampleVec.outOf d) 24 q ∨ InRange base size q ∨ InRange (WR 80 d) (stack + 112) q ∨
     InRange (SampleVec.T d) 384 q ∨ InRange (SampleVec.sfOf d) 232 q ∨ d.dmem.get? q = none
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr55 {d d' : MachineData} (hq : SVz.PostZ d d') : SameOutside d.dmem d'.dmem (X55 d) := by
   obtain ⟨⟨-, -, -, -, hn, hfr, -⟩, -⟩ := hq
   unfold SampleVec.Fr at hfr

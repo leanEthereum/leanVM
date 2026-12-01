@@ -27,7 +27,7 @@ def divStateRM (w : Width) (o : RegOrMem w) (S : SState) : Option SState := do
   pure (S₂.setFlags ⟨none, none, none, none⟩)
 
 /-- **`DIV` by `o` with RDX zero.** -/
-theorem div_okRM [XHost] {env : Env} {k : Nat} {p : Program} {w : Width} (hw : (w == .W8) = false)
+theorem div_okRM [XHostV] {env : Env} {k : Nat} {p : Program} {w : Width} (hw : (w == .W8) = false)
     {o : RegOrMem w} (hdp : (divRM w o :: p).IsInfixAt Host.prog k) {S S' : SState} {m : MachineData}
     (hwf : env.WF) (hm : Match env S m) (h : divStateRM w o S = some S') {b : Sym} (hb' : S.readRM o = some b)
     (hdx : (m.regs.get (.low .rdx w)).toNat = 0) (hb : (low w (b.eval env)).toNat ≠ 0) :
@@ -37,7 +37,7 @@ theorem div_okRM [XHost] {env : Env} {k : Nat} {p : Program} {w : Width} (hw : (
   rw [hb'] at hb''
   obtain rfl : b = b' := Option.some.inj hb''
   have hA := hm.getR ha
-  apply X86.eventually_of_interp hdp
+  apply X86.eventually_of_interpL (.of_instr hdp rfl) hdp
   show (@Operation.interp _ ⟨.W64⟩ w (.div o) ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ m
     (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All _
   unfold Operation.interp

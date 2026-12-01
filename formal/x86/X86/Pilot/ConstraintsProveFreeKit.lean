@@ -37,9 +37,9 @@ theorem mapped_in {d : DataMem} {a q : BitVec 64} {n : Nat} (hM : Mapped d a n) 
   rwa [e] at this
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- `free`'s result, uniform in a null pointer: the frame outside the block, the saved registers, the registry outside
 its base. -/
 theorem free_out {d1 d2 : MachineData} {n : Nat} (hl : live d1.dmem (reg d1 .rdi) = some n) (hq : FreePost d1 d2) :
@@ -67,7 +67,7 @@ theorem blk_lo (hpre : Pre K Kc D m) {d : DataMem} {bs : List (BitVec 64 × Nat)
   obtain ⟨l1, l2⟩ := hl
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- An owned block misses the registry. -/
 theorem blk_reg {d : DataMem} {bs : List (BitVec 64 × Nat)} (hH : Heap K m d bs) {r : BitVec 64 × Nat}
     (hr : r ∈ bs) {q : BitVec 64} (hq : InRange r.1 r.2 q) : ¬InRange base size q := by
@@ -186,7 +186,7 @@ theorem free_post (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {
     · rw [inRange_iff wN', hWn, e] at hx
       omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A vector through writes keeping its header words and its block's bytes**, its block's registry entry. -/
 theorem vec_keepB {d d' : DataMem} {v : BitVec 64} {xs : List V} (h : VecAt d v 16 ∧ vecV d v = xs)
     (h0 : word d' v = word d v) (h8 : word d' (v + BitVec.ofNat 64 8) = word d (v + BitVec.ofNat 64 8))
@@ -217,11 +217,11 @@ theorem vec_keepB {d d' : DataMem} {v : BitVec 64} {xs : List V} (h : VecAt d v 
     have hnw : NoWrap (blkR d v 16).1 (blkR d v 16).2 := by rw [hbs hc0]; exact (h.1.own hc0).2.2.2.1
     exact keepB_word128 hnw hb (by rw [hbs hc0]; omega)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem at24 (o : BitVec 64) (k : Nat) : at' o 24 + BitVec.ofNat 64 k = o + BitVec.ofNat 64 (24 + k) := by
   simp only [at', BitVec.add_assoc, BitVec.ofNat_add]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The claims at the slot**, through writes keeping the slot's bytes, the vectors' blocks' bytes and their
 registry entries; the blocks the same. -/
 theorem outAt_keep {d d' : DataMem} {chi ev : List V} (h : OutAt m d (outP m) chi ev)
@@ -255,7 +255,7 @@ theorem outAt_keep {d d' : DataMem} {chi ev : List V} (h : OutAt m d (outP m) ch
   rw [ep, eb]
   exact ⟨h1, fun h0 => (hl v hv h0).trans (h2 h0)⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The owned blocks, a sublist.** -/
 theorem heap_sublist {d : DataMem} {l l' : List (BitVec 64 × Nat)} (h : Heap K m d l) (hs : l'.Sublist l) :
     Heap K m d l' :=
@@ -263,7 +263,7 @@ theorem heap_sublist {d : DataMem} {l l' : List (BitVec 64 × Nat)} (h : Heap K 
     fun r hr => h.map r (hs.subset hr), fun r hr => h.live r (hs.subset hr), fun r hr => h.ps r (hs.subset hr),
     fun r hr => h.pc r (hs.subset hr), fun r hr => h.rg r (hs.subset hr)⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- Two nonempty owned blocks have different bases. -/
 theorem heap_ne {d : DataMem} {r : BitVec 64 × Nat} {bs : List (BitVec 64 × Nat)} (hH : Heap K m d (r :: bs))
     (hr0 : r.2 ≠ 0) {r' : BitVec 64 × Nat} (hr' : r' ∈ bs) (hr'0 : r'.2 ≠ 0) : r'.1 ≠ r.1 := fun he => by
@@ -272,7 +272,7 @@ theorem heap_ne {d : DataMem} {r : BitVec 64 × Nat} {bs : List (BitVec 64 × Na
   rw [he] at hA
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The states' blocks from table `t`: table `t`'s, then the rest. -/
 theorem stBlksIn_split {d : DataMem} {tp : BitVec 64} {t n : Nat} (ht : t < n) :
     stBlksIn d tp t n = (if word d (tabA tp t) = BitVec.allOnes 64 then [] else [blkR d (tabA tp t) 128]) ++
@@ -283,11 +283,11 @@ theorem stBlksIn_split {d : DataMem} {tp : BitVec 64} {t n : Nat} (ht : t < n) :
   by_cases hw : word d (tabA tp t) = BitVec.allOnes 64 <;> simp only [hw, ↓reduceIte, List.nil_append,
     List.singleton_append]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem stBlksIn_end (d : DataMem) (tp : BitVec 64) (n : Nat) : stBlksIn d tp n n = [] := by
   simp [stBlksIn]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The states' blocks, with the tables' block kept. -/
 theorem stBlksIn_keep {d d' : DataMem} {tp : BitVec 64} (htn : NoWrap tp (72 * nA m))
     (hT : KeepB d d' (tp, 72 * nA m)) {lo hi : Nat} (hhi : hi ≤ nA m) :
@@ -307,7 +307,7 @@ theorem stBlksIn_keep {d d' : DataMem} {tp : BitVec 64} (htn : NoWrap tp (72 * n
     rw [w0, w 8 (by decide)]
   rw [w0, hb]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `jle` not taken: the word is positive as a signed number. -/
 theorem jle_false {x : BitVec 64} (h : (!((low .W64 x).msb == CmpOp.apply .subV .W64 x (BitVec.ofNat 64 0)) ||
     CmpOp.apply .eq .W64 x (BitVec.ofNat 64 0)) = false) : x ≠ 0 ∧ x.toNat < 2 ^ 63 := by

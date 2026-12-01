@@ -308,7 +308,7 @@ def TDone (m : MachineData) (d : DataMem) (n : Nat) : Prop :=
 theorem fk_add (m : MachineData) : Fk m + BitVec.ofNat 64 8 = rspOf m := BitVec.sub_add_cancel _ _
 
 section
-variable [XHost]
+variable [XHostV]
 
 def tbl : BitVec 64 := (Labels.label tblL).toBitVec
 
@@ -427,7 +427,7 @@ theorem eval_gT (E : Env) : gT.eval E = z2 := by
   rw [gT, eval_lanes4]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem sizes (m : MachineData) : 8 * nbOf m ≤ oTOf m ∧ 8 * nbOf m ≤ oBOf m ∧ oTOf m + nrOf m ≤ nTOf m ∧
     oBOf m + nrOf m ≤ nBOf m := by
   unfold nbOf oTOf oBOf nrOf
@@ -511,7 +511,7 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
 abbrev EV (m d : MachineData) (q : Nat) : Env :=
   Env.ofMachine d [(TOf m + BitVec.ofNat 64 (64 * q), 64), (BOf m + BitVec.ofNat 64 (64 * q), 64)] (fun _ => tOf m) 0
 
-omit [XHost] in
+omit [XHostV] in
 theorem vq {m : MachineData} {q : Nat} (hlt : q < nbOf m) : 64 * q + 64 ≤ 8 * nTOf m ∧ 64 * q + 64 ≤ 8 * nBOf m := by
   unfold nbOf at hlt; omega
 
@@ -546,9 +546,9 @@ theorem vmatch {k : Nat} {m : MachineData} {q : Nat} {st : MachineState} (hH : V
   have h5 := h4.withVReg .mm2 (v := gT) (hH.v2.trans (eval_gT (EV m st.data q)).symm)
   exact h5
 
-omit [XHost] in
+omit [XHostV] in
 theorem wV_ww : writesWithin wV.S0 [(0, 0, 64), (1, 0, 64)] = true := by decide +kernel
-omit [XHost] in
+omit [XHostV] in
 theorem wV_rg : wV.S0.regions = [64, 64] := by decide +kernel
 
 /-- The initial words of block `q`, still in place. -/
@@ -644,7 +644,7 @@ theorem vnext {k : Nat} {m : MachineData} (hpre : Pre m) {q : Nat} {st st' : Mac
     · obtain ⟨j, rfl⟩ : ∃ j, i = 8 * q + j := ⟨i - 8 * q, by omega⟩
       exact vwords hpre hH hm' (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 theorem wV_keep : (wV.S0.reg .rdi = some (.reg .rdi) ∧ wV.S0.reg .rsi = some (.reg .rsi) ∧
     wV.S0.reg .rdx = some (.reg .rdx) ∧ wV.S0.reg .rcx = some (.reg .rcx) ∧ wV.S0.reg .rax = some (.reg .rax) ∧
     wV.S0.reg .r8 = some (.reg .r8) ∧ wV.S0.reg .rsp = some (.reg .rsp) ∧ wV.S0.vreg .mm0 = some v0S ∧
@@ -703,7 +703,7 @@ theorem vturn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {q
       fun r hr => (hm'.calleeSaved hcs r hr).trans (hH.cs r hr), hm'.df.trans hH.df, hfr, hdone,
       hH.kept.trans (hm'.kept (vwf hpre hlt hH.kept))⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem wT_facts : wT.S0.reg .rsp = some (.ptr 0 16) ∧ csOk wT.S0 = true ∧ wT.S0.mem = [] ∧
     wT.S1.reg .rax = some nrS ∧ wT.S1.reg .rdx = some (.lit 0) ∧
     wT.S1.reg .rsi = some (.bin .add .W64 (.reg .rdi) (.bin .mul .W64 (.bin .and .W64 (.reg .rsi) (.lit mask)) (.lit 8))) ∧
@@ -716,13 +716,13 @@ theorem wT_facts : wT.S0.reg .rsp = some (.ptr 0 16) ∧ csOk wT.S0 = true ∧ w
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem kept5_sub : ∀ r ∈ kept5, calleeSaved r = true := by
   intro r hr
   simp only [kept5, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl <;> rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem kept5_cs (r : Reg64) (hr : calleeSaved r = true) : r = .rbx ∨ r ∈ kept5 := by
   cases r <;> simp_all [calleeSaved, kept5]
 
@@ -745,7 +745,7 @@ theorem nrS_eval {m : MachineData} {E : Env} (hsi : E.regs .rsi = m.regs.get64 .
   · simp [h, Nat.min_eq_left (Nat.le_of_lt h)]
   · simp [h, Nat.min_eq_right (by omega : b ≤ a)]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A rest's start, as the binary computes it. -/
 theorem rest_eval (x len : BitVec 64) (hl : len.toNat < 2 ^ 60) :
     BinOp.apply .add .W64 x (BinOp.apply .mul .W64 (BinOp.apply .and .W64 len (BitVec.ofNat 64 mask))
@@ -844,7 +844,7 @@ abbrev ER (m d : MachineData) (j : Nat) : Env :=
   Env.ofMachine d [(Fk m, 16), (TOf m + BitVec.ofNat 64 (8 * (oTOf m + j)), 8),
     (BOf m + BitVec.ofNat 64 (8 * (oBOf m + j)), 8)] (fun _ => tOf m) 0
 
-omit [XHost] in
+omit [XHostV] in
 theorem tj {m : MachineData} {j : Nat} (hj : j < nrOf m) :
     8 * (oTOf m + j) + 8 ≤ 8 * nTOf m ∧ 8 * (oBOf m + j) + 8 ≤ 8 * nBOf m := by
   have := sizes m; omega
@@ -916,12 +916,12 @@ theorem tinit {k : Nat} {m : MachineData} (hpre : Pre m) {j : Nat} {st : Machine
       · exact hpre.tb.notIn hpre.tNw hpre.bNw (Nat.le_refl _) h.2 hi (inRange_part hpre.tNw hin (by omega))
       · exact notIn_above hpre.bNw (by omega) h.2 hi
 
-omit [XHost] in
+omit [XHostV] in
 theorem wR_st0 : rStores wR.S0 = true := by decide +kernel
-omit [XHost] in
+omit [XHostV] in
 theorem wR_st1 : rStores wR.S1 = true := by decide +kernel
 
-omit [XHost] in
+omit [XHostV] in
 theorem rStores_facts {S : SState} (h : rStores S = true) :
     loadSym S.mem 1 0 8 = uT (.load 1 0 8) (.load 2 0 8) ∧
     loadSym S.mem 2 0 8 = .bin .xor .W64 (.load 2 0 8) (uT (.load 1 0 8) (.load 2 0 8)) ∧
@@ -1024,7 +1024,7 @@ theorem tnext {k : Nat} {m : MachineData} (hpre : Pre m) {j : Nat} {st st' : Mac
   · have := hkK 0 (by decide)
     rwa [BitVec.add_zero] at this
 
-omit [XHost] in
+omit [XHostV] in
 theorem wR_regs : wR.S0.reg .rax = some (.reg .rax) ∧ wR.S0.reg .rcx = some (.reg .rcx) ∧
     wR.S0.reg .rsi = some (.reg .rsi) ∧ wR.S0.reg .rdx = some (.bin .add .W64 (.reg .rdx) (.lit 1)) ∧
     wR.S0.reg .rsp = some (.ptr 0 0) ∧ wR.S0.vreg .mm0 = some v0S ∧ wR.S1.reg .rsp = some (.ptr 0 16) ∧

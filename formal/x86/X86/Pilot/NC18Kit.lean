@@ -36,7 +36,7 @@ def Xk (m : MachineData) (k : Nat) (q : BitVec 64) : Prop :=
   InRange (K m) 1456 q ∨ InRange (outR m) (128 * (k - loN m)) q
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **What every point of row `k` keeps.** -/
 structure Fix (m : MachineData) (k : Nat) (d : MachineData) : Prop where
@@ -60,7 +60,7 @@ theorem bN {m : MachineData} (h : 1456 ≤ (rspOf m).toNat) : (B m).toNat = (rsp
 theorem kN {m : MachineData} (h : 1456 ≤ (rspOf m).toNat) : (K m).toNat = (rspOf m).toNat - 1456 := toNat_below h
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The numbers of a precondition. -/
 theorem geo {m : MachineData} (hpre : Pre m) :
@@ -91,13 +91,13 @@ theorem mapF {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d)
   obtain ⟨hm, hn⟩ := part_ok hpre.fMap hpre.fNw hk (b := fA m f) (n := 64) (by omega) (by omega)
   exact ⟨hm, hn, by unfold Apart; omega, by unfold Apart; omega⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem rowP_eq (m : MachineData) {k : Nat} (h1 : loN m ≤ k) :
     rowP m k = outR m + BitVec.ofNat 64 (128 * (k - loN m)) := by
   unfold rowP outR
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 128 * loN m + 128 * (k - loN m) = 128 * k by omega]
 
-omit [XHost] in
+omit [XHostV] in
 theorem rowA_eq (m : MachineData) (k e c : Nat) : rowA m k e c = rowP m k + BitVec.ofNat 64 (16 * e + 8 * c) := by
   unfold rowA rowP
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_assoc]

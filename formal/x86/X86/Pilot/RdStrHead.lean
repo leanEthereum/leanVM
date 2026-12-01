@@ -57,7 +57,7 @@ omit [AllocModel] in
 theorem byte_mem {m : MachineData} {i : Nat} (hi : i < nOf m) : byteAt m i ∈ bs m :=
   List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- The head's environment: the frame, byte `i`, `out`; `grow_amortized`'s return address. -/
 abbrev EH (k : Nat) (m d : MachineData) (i : Nat) : Env :=

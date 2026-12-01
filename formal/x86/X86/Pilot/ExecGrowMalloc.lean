@@ -48,7 +48,7 @@ theorem winIn {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = F m + BitVec.o
   rw [toNat_below (by omega), e]
   omega
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The head to the fill**: `malloc` of a page, the fill's head with no cell written. -/
 theorem toFill {k : Nat} (hp : Placed code k)

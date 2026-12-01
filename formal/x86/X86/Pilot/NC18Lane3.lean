@@ -18,7 +18,7 @@ open X86.Pilot.NC18LaneHead X86.Pilot.NC18Lane2 X86.Cfg
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- A lane slot misses a change inside `[B, B + 168)` and below `B`. -/
 theorem slot_keep {m : MachineData} (hpre : Pre m) {l c i : Nat} (hl : l < 8) (hc : c < 2) (hi : i < 8) :

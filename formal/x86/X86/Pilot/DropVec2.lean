@@ -146,9 +146,9 @@ theorem own_of_eff {m d : MachineData} {bs : List (BitVec 64 × Nat)} {WB : BitV
     · exact notIn_of_apart hg hnw base_nw hi h
     · exact notIn_of_apart hw hnw hwn hi h
 
-variable [XHost]
+variable [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem retOf_eq {d d' : MachineData} (hr : rspOf d' = rspOf d)
     (hb : ∀ i < 8, d'.dmem.get? (rspOf d + BitVec.ofNat 64 i) = d.dmem.get? (rspOf d + BitVec.ofNat 64 i)) :
     retOf d' = retOf d := by
@@ -160,7 +160,7 @@ theorem retOf_eq {d d' : MachineData} (hr : rspOf d' = rspOf d)
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
-omit [XHost] in
+omit [XHostV] in
 /-- `free`'s precondition at a call (`o = 0`) or a tail jump (`o = 16`): its stack is ours from `o`. -/
 theorem freePre {m d : MachineData} (hpre : Pre m) (o : Nat) (ho : o ≤ 16) (hr : rspOf d = F m + BitVec.ofNat 64 o)
     (hwm : Mapped d.dmem (W m + BitVec.ofNat 64 o) (stack + 8)) (hdf : d.df = false) {n : Nat}
@@ -236,7 +236,7 @@ theorem tailFree (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : Ma
     exact ⟨Ne.symm (hcl b hb).2.2.2.1, hnw0, (hcl b hb).2.2.2.2.symm⟩
   · exact (hq.2 n hl' h0).2.2.2.2.1 r hr |>.trans (hcs r hr)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem kept5_split (r : Reg64) (hr : calleeSaved r = true) : r = .rbx ∨ r ∈ kept5 := by
   cases r <;> simp_all [calleeSaved, kept5]
 
@@ -328,7 +328,7 @@ theorem afterFree1 {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp :
     subst hb
     exact ⟨hnw1, hg1, hw1, Ne.symm hne, hap.symm⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- Bytes apart from the freed block, the registry and `free`'s stack survive the call. -/
 theorem keepA {d d' : MachineData} {p a WB : BitVec 64} {n L : Nat} (haf : AFrame d d' (InRange p n))
     (hwin : win d = WB) (hna : NoWrap a L) (hnp : NoWrap p n) (hnw : NoWrap WB stack) (h1 : Apart a L p n)

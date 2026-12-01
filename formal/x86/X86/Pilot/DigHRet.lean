@@ -16,7 +16,7 @@ open X86.Pilot.DigHWalks X86.Code.F.Hints_digit_hints_05ea7afd
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The return** after the last group. -/
 theorem toRet {k : Nat} {m : MachineData} (hpre : Pre m) {g : Nat} {st st' : MachineState} (hS : St k m g st)

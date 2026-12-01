@@ -28,7 +28,7 @@ theorem digit_lt (x : BitVec 128) (i : Nat) : WotsCodeword.digit x i < 4 := by
   omega
 
 /-- **`digit_hints`' vector** over a 58-digit codeword in groups of 4 holds `digHs`. -/
-theorem digHs_of [XHost] {mc : MachineData} {d' : DataMem} {v : BitVec 64} {x : BitVec 128} {dm : DataMem}
+theorem digHs_of [XHostV] {mc : MachineData} {d' : DataMem} {v : BitVec 64} {x : BitVec 128} {dm : DataMem}
     (hc : CwAt mc.dmem (DigH.cwOf mc) x) (hl : DigH.lenOf mc = 58) (hs : DigH.szOf mc = 4)
     (hg : ∀ y, DigH.gpE mc.dmem y = DigH.gpE dm y)
     (he : elems d' (ptrAt d' v) 2 (lenAt d' v) = DigH.pre mc (DigH.nG mc)) :

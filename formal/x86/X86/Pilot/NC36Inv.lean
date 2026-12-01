@@ -19,7 +19,7 @@ open X86.Pilot.EqTableSerial (El eqT TblAt ofNatTo)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What every point keeps, claims `s..b` done. -/
 structure Bs (m : MachineData) (b : Nat) (d : MachineData) : Prop where
@@ -85,7 +85,7 @@ structure Bk (k : Nat) (m : MachineData) (i : Nat) (p : BitVec 64) (c n a : Nat)
   rsi : reg st.data .rsi = BitVec.ofNat 64 n
   z : ∀ j, n ≤ j → j < G m → gam m i j = (0, 0)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem G_pos (m : MachineData) : 1 ≤ G m := Nat.one_le_two_pow
 
 theorem G_le {m : MachineData} (hpre : Pre m) : G m ≤ 2 ^ 57 :=

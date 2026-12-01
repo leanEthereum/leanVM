@@ -19,7 +19,7 @@ open X86.Pilot.AddScalar (elem2 shl4 keepM)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back to the caller with the postcondition. -/
 def Ret (m : MachineData) (st : MachineState) : Prop :=

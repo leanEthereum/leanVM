@@ -29,7 +29,7 @@ theorem getD_map_lt {α β : Type} {l : List α} {f : α → β} {c : Nat} (h : 
   simp [List.getD_eq_getElem?_getD, h]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`FixB` from `Fix281`**, the powers and the program from `lambda`. -/
 theorem FixB.of281 {C : Callees} {K : Nat} {m : MachineData} {lam : V} {phi : List V} {st : MachineState}

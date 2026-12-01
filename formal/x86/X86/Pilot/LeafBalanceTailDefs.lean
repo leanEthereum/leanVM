@@ -39,7 +39,7 @@ theorem stacksT_getD (I : In) (al : List V) (be : V) {t : Nat} (ht : t < 3) :
   rcases (by omega : t = 0 ∨ t = 1 ∨ t = 2) with rfl | rfl | rfl <;> rfl
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 variable (C : LeafBalanceModel.Callees) (I : In) (k K : Nat)
 

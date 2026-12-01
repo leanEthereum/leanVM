@@ -41,7 +41,7 @@ theorem flag_ne [Labels] (x : Sym) (E : Env) : (flagS x).eval E ≠ false := by
   decide
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 /-- Back from `mul`: the norm; `c1` kept. -/
 def InvN (m : MachineData) (g : Nat → BitVec 64) (_ : MachineData) : Prop :=

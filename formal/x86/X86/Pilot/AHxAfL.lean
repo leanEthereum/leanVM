@@ -24,9 +24,9 @@ open X86.Pilot.AHxAa (lbL lbKeep al1n_eval Nag nag)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem z_eval [Labels] {E : Env} {x : BitVec 64} (h : spS.eval E = x) :
     (SBool.cmp .eq .W64 spS (.lit 0)).eval E = decide (x = 0) := by
   show CmpOp.apply .eq .W64 (spS.eval E) (BitVec.ofNat 64 0) = _

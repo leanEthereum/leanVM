@@ -42,7 +42,7 @@ structure AtCall [AllocModel] (m : MachineData) (d : DataMem) (mn : MachineData)
   hs : HdrEq d (fa m 168) mn.dmem (fa m 432)
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 theorem g8_nat (hpre : Pre K Kn M m) : (G m - 8#64).toNat = (rspOf m).toNat - 19664 := by
   obtain ⟨n1, n2, n3, n4, n5, -⟩ := nums hpre
@@ -103,7 +103,7 @@ theorem fw_keep (hpre : Pre K Kn M m) {d : DataMem} {mn : MachineData} (ha : AtC
     word mn.dmem (fa m o) = word d (fa m o) :=
   word_congr fun t ht => fr_keep hpre ha h1 h2 h3 t ht
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem fa_add (m : MachineData) (o j : Nat) : fa m o + BitVec.ofNat 64 j = fa m (o + j) := by
   unfold fa; rw [add_ofNat_add]
 
@@ -115,7 +115,7 @@ theorem hdr_keep (hpre : Pre K Kn M m) {d : DataMem} {mn : MachineData} (ha : At
   · unfold ptrAt; rw [fa_add, fw_keep hpre ha (by omega) (by omega) (by omega)]
   · unfold lenAt; rw [fa_add, fw_keep hpre ha (by omega) (by omega) (by omega)]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem fa0 (m : MachineData) : fa m 0 = G m := BitVec.add_zero _
 
 /-- **The program** as at 1480. -/
@@ -136,7 +136,7 @@ theorem prog_at (hpre : Pre K Kn M m) {d : DataMem} {mn : MachineData} (ha : AtC
   rw [List.mem_range] at ht
   rw [fr_keep hpre ha (o := 6280) (n := 32) (by omega) (by omega) (by omega) t ht]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A child's bytes at 1480 were not data memory at the entry. -/
 theorem kid_fr {d : DataMem} (hv : VecAt d (fa m 120) 160) (hnf : NF m d) {i : Nat} (hi : i < lenAt d (fa m 120)) :
     Fr m (ptrAt d (fa m 120) + BitVec.ofNat 64 (160 * i)) 160 := by
@@ -147,7 +147,7 @@ theorem kid_fr {d : DataMem} (hv : VecAt d (fa m 120) 160) (hnf : NF m d) {i : N
   simp only [blkR, blkAt, hc, ↓reduceIte] at hf
   exact Fr.sub hf (by rw [Nat.mul_comm (capAt _ _)]; exact Nat.le_trans (by omega) (Nat.mul_le_mul_left 160 hle))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A child's block is one of `hpL`'s. -/
 theorem kid_mem {d : DataMem} {i : Nat} (hi : i < lenAt d (fa m 120)) :
     blkR d (ptrAt d (fa m 120) + BitVec.ofNat 64 (160 * i)) 64 ∈ hpL m d ∧
@@ -227,7 +227,7 @@ theorem roL_eq (hpre : Pre K Kn M m) {d : DataMem} {mn : MachineData} (ha : AtCa
   rw [hA, blkR_move (hdr_fr hf (fun t ht => hfr t (by omega))),
     blkR_move (hdr_fr hf (hfr.sub (o := 24) (by omega))), blkR_move (hdr_fr hf (hfr.sub (o := 88) (by omega)))]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The node's writable ranges** as 1480's. -/
 theorem wrL_eq {d : DataMem} {mn : MachineData} (ha : AtCall m d mn) :
     NodeAggDefs.wrL Kn mn = [(fa m 11792, 232), (MallocKit.W Kn mn, stack + Kn + 8), (fa m 0, 16),

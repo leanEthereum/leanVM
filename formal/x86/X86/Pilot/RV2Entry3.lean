@@ -20,7 +20,7 @@ open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem entryB {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {st : MachineState}
     (hD : D13 k m st) : Eventually stepX (fun st' => Ret m st' ∨ (OkCfg m ∧ ∃ c, Hd k m c 0 st')) st := by

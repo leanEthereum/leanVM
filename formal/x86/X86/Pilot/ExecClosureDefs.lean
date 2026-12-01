@@ -101,7 +101,7 @@ theorem Agree.line : lineOf a = lineOf b := by
     rw [h.lineA, wordN_congr fun i hi => h.mem _ (.inr (.inr ⟨hl, by range_omega⟩))]
   · rfl
 
-variable [XHost] in
+variable [XHostV] in
 theorem Agree.name {src L : BitVec 64} : Name a src L ↔ Name b src L := by
   unfold Name
   rw [h.cnt]
@@ -130,7 +130,7 @@ structure Src (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where
   z : Apart a n (Zw m) 48
   g : Apart a n base size
 
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: `ExecError::new`'s at `view m pc` over the closure's stack (`RStk 144`: `ExecError::new`'s
 window, the frame and the return address) and red zone, each source apart from both; the box 56 bytes, nonnull, live,

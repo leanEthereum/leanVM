@@ -18,9 +18,9 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllo
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- `free`'s window, called from the frame's base: 32 bytes into `__rust_alloc`'s. -/
 theorem winF {D : Nat} {TP : MachineData → Prop} {m d : MachineData} (h : Pre D TP m) (hsp : rspOf d = R 752 m) :
     Alloc.win d = WR 752 m + BitVec.ofNat 64 32 := by
@@ -33,7 +33,7 @@ theorem winF {D : Nat} {TP : MachineData → Prop} {m d : MachineData} (h : Pre 
   rw [hsp, toNat_below (by rw [hR]; omega), hR, toNat_add_ofNat _ _ (by rw [hW]; omega), hW]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`free`'s stack** from the frame's base: `Base`, the window data memory at the entry, inside ours. -/
 theorem freeBase {D : Nat} {TP : MachineData → Prop} {m d : MachineData} (h : Pre D TP m)
     (hk : Kept m.dmem d.dmem) (hdf : d.df = m.df) (hsp : rspOf d = R 752 m) :

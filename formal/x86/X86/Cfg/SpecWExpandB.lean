@@ -15,7 +15,7 @@ open X86.Sym X86.Code.F.New_call_50580ca7 X86.Pilot.ExpandWalks X86.Pilot.Expand
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The `Lin`'s header**: empty to `reduce` of zeros, else the term loop's head. -/
 theorem jStepW {k : Nat} (hp : Placed code k)
@@ -119,7 +119,7 @@ open X86.Sym X86.Code.F.New_call_50580ca7 X86.Pilot.ExpandWalks X86.Pilot.Expand
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from `reduce`**: item `v`'s words to its slot; the next item's head or the exit. -/
 theorem rStepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {v : Nat} (st : MachineState)
@@ -192,7 +192,7 @@ open X86.Sym X86.Code.F.New_call_50580ca7 X86.Pilot.ExpandWalks X86.Pilot.Expand
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The odd path's head**: the group's column, its block loaded or by `partial`. -/
 theorem oStepW {k : Nat} (hp : Placed code k) (hpart : SpecW (Labels.label partL) Partial.Pre Partial.Wt Partial.Post)

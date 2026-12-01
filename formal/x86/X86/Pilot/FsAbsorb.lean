@@ -94,7 +94,7 @@ def laneAfter (m : MachineData) (j : Nat) : BitVec 64 :=
 def nAfter (m : MachineData) : Nat := if nOf m = 4 then 1 else nOf m + 1
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: no challenge held, at most five scalars pending (the entry within the state); `self` and the
 stack data memory, apart, not wrapping; the round constants, apart from both. -/
@@ -128,7 +128,7 @@ def Ret (m : MachineData) (st : MachineState) : Prop :=
 abbrev EA (k : Nat) (m : MachineData) : Env :=
   Env.ofMachine m [(selfOf m, 232), (F m + BitVec.ofNat 64 288, 56)] (fun _ => 0) (Host.addrOf (k + 17)).toBitVec
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr_add (m : MachineData) : F m + BitVec.ofNat 64 288 + BitVec.ofNat 64 48 = rspOf m := by
   rw [← add_ofNat_add]; exact BitVec.sub_add_cancel _ _
 

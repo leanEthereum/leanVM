@@ -29,7 +29,7 @@ def P40 (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     (∀ t < (g Reg64.rdx.idx).toNat, word d.dmem (g 18 + BitVec.ofNat 64 (8 * t)) = BitVec.ofNat 64 t) ∧
     0 < (g Reg64.rdx.idx).toNat ∧ (g Reg64.rdx.idx).toNat * 64 < 2 ^ 63
 
-variable [XHost] {k : Nat} {m0 : MachineData}
+variable [XHostV] {k : Nat} {m0 : MachineData}
 
 /-- The `from_elem` label. -/
 abbrev feL : Label := "_RINvNtCsaWpKMZoDXGk_5alloc3vec16from_elem_globaljECsfS5akGJsFWA_8verifier"

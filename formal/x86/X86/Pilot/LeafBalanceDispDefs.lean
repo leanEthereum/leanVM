@@ -28,7 +28,7 @@ def dv (d : MachineData) : MachineData :=
   { d with regs := ((d.regs.set64 .rdi (DispatchKit.dataOf d)).set64 .rsi 0#64).set64 .rdx n }
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The tasks' inputs. -/
 def roP (d : MachineData) (q : BitVec 64) : Prop :=
@@ -66,7 +66,7 @@ structure Call1095 (m : MachineData) (d0 d1 : MachineData) : Prop where
   df : d1.df = d0.df
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 variable (C : LeafBalanceModel.Callees) (I : In) (k K : Nat)
 

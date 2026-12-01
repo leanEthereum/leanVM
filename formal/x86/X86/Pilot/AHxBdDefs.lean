@@ -41,7 +41,7 @@ def offOf (m : MachineData) : Nat := (offW m).toNat
 def bS (m : MachineData) : Nat := fpOf m + offOf m
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The `j`th `put` from base `b`: cell `b + j` as a `u32`, bit `j` of the word `lo + 2^64 hi`. -/
 def fBv (lo hi : BitVec 64) (b j : Nat) : Nat × W2 := ((b + j) % 2 ^ 32, (BitVec.ofNat 64 (PBits.bitOf lo hi j), 0#64))

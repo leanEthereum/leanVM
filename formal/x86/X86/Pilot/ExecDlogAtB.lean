@@ -18,7 +18,7 @@ open X86.Sym X86.Code.F.Execute_dlog_at_8e8a41e6 X86.Alloc X86.AllocModel X86.Pi
 def dlogL : Label := "_RNvMs_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB4_4GPow4dlog"
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem wd_eq {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = R 112 m) : Dlog.WD d = W 400 m :=
   BitVec.eq_of_toNat_eq ((wd_nat hpre hsp).trans (geo hpre.sp hpre.wNw).2.1.symm)

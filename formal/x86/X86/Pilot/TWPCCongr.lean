@@ -18,7 +18,7 @@ open X86.Pilot.PairValuesCalls (elem_eq)
 
 @[expose] public section
 
-variable [XHost] {c c0 : MachineData}
+variable [XHostV] {c c0 : MachineData}
 
 theorem Same.get (hS : Same c c0) {a : BitVec 64} {n : Nat} (ho : (a, n) ∈ objs c0) {k : Nat} (hk : k < n) :
     c.dmem.get? (a + BitVec.ofNat 64 k) = c0.dmem.get? (a + BitVec.ofNat 64 k) :=

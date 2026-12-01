@@ -65,7 +65,7 @@ def LiveAt (m : MachineData) (d : DataMem) (ps : List (BitVec 64)) : Prop :=
 
 /-! ## The first phase's cuts -/
 
-variable [XHost]
+variable [XHostV]
 
 /-- `g_powers`' words below `i`. -/
 def GpAt (m : MachineData) (d : DataMem) (G : BitVec 64) : Prop :=

@@ -55,7 +55,7 @@ def ans (M : Ms) (m : MachineData) : Except Err (List UInt8) := fvModel M (guest
 def frame : Nat := 19656
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The ranges the function may write: the output buffer, the stack below the return address, the registry. -/
 def wrL (K : Nat) (m : MachineData) : List (BitVec 64 × Nat) := [(oP m, oN m), (W K m, stack + K), (base, size)]

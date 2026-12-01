@@ -37,7 +37,7 @@ theorem edV {a b P : BitVec 64} {n : Nat} (ha : a = P) (hb : b.toNat = n) (hn : 
   congr 1
   exact ofNat_mul8 n
 
-variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHostV] {k : Nat} {m : MachineData}
 
 attribute [local irreducible] mOf
 

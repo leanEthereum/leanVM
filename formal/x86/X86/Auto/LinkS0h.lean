@@ -76,7 +76,7 @@ per_turn [0, 1] shift 20 in
 omit [AllocModel] in
 theorem uEqₜ : cUₜ = { cEₜ with heap := cEₜ.heap ++ [(edS tₜ, .lit 8)], hregs := [] } := rfl
 
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 per_turn [0, 1] shift 20 with [yg := [3, 4], yr := [.rdx, .rsi], yOfK := [bOf, aOf]] in
 /-- **The new edge**: from the edges' block loaded to the chains' block loaded, the slot a heap range. -/

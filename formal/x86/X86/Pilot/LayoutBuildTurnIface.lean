@@ -65,7 +65,7 @@ def LT (m : MachineData) (t : Nat) (Pd : BitVec 64) (pcap : Nat) : List (Nat × 
     (408, BitVec.ofNat 64 (twid t))]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **What every cut of the turn keeps**: the frame's words `fws ++ LT ++ L`, the order bytes, the table's byte at
 120, the outputs, the columns `done`, `Body`, the padding row (capacity `pcap`, its words), the turn's buffers
@@ -174,7 +174,7 @@ structure At529 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (t :
   tasks : ∀ i < nT m t, word st.data.dmem (T + BitVec.ofNat 64 (24 * i)) = BitVec.ofNat 64 (tw t) ∧
     word st.data.dmem (T + BitVec.ofNat 64 (24 * i + 8)) = vp i
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The columns of the tables to `t` are those before `t + 1`. -/
 theorem doneT_eq (t : Nat) : DoneT t = DoneB (t + 1) := by
   funext c

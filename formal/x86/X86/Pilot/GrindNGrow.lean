@@ -31,7 +31,7 @@ theorem none_back2 {d d' : DataMem} {X Y : BitVec 64 → Prop} (hX : ∀ q, X q 
   · rw [← hf q fun h' => h'.elim h hy]
     exact hq
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem hdr_outH {K : Nat} {m : MachineData} (hpre : Pre K m) : ∀ i < 24, ¬XH K m (vOf m + BitVec.ofNat 64 i) := by
   obtain ⟨-, hW, h0, w0, s0, sW, -, sG, b0, hv, -⟩ := geo hpre
@@ -79,7 +79,7 @@ theorem hdr_keep {K : Nat} {m : MachineData} (hpre : Pre K m) {d : DataMem} (hfr
   have hv16 : lenAt d (vOf m) = lenM m := by unfold lenAt lenM lenAt; rw [hw 16 (by decide)]
   exact ⟨hpre.vec.keep hv0 hv8 hv16 hl hk, hv0, hv8, hv16⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem Hd.move {K n : Nat} {m : MachineData} {st st' : MachineState} (h : Hd K m n st)
     (hr : ∀ q ∈ [Reg64.r12, .r13, .rbp, .rax, .rdx], reg st'.data q = reg st.data q)
     (hbx : reg st'.data .rbx = selfOf m) (hsp : rspOf st'.data = rspOf st.data) (hd : st'.data.dmem = st.data.dmem)

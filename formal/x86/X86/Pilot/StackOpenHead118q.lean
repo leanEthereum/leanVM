@@ -26,7 +26,7 @@ theorem add_sub' (p q : BitVec 64) : p + BitVec.ofNat 64 (q - p).toNat = q := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The old stream block**: one of `PsBlocks`, data memory at the entry. -/
 theorem old118 {C : Callees} {K k : Nat} {m : MachineData} (hpre : Pre C K m) {st : MachineState}
@@ -126,7 +126,7 @@ theorem x118_wb {C : Callees} {K k : Nat} {m : MachineData} (hpre : Pre C K m) {
   · exact .inr (.inr (stack_some hpre (w118 hpre hK c h)))
   · exact .inr (.inl h)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The stream's length after `grind`'s push. -/
 theorem len118 {KG : Nat} {d d' : MachineData} (hq : GrindN.Post KG d d') :
     lenAt d'.dmem (AddScalar.vOf d) = AddScalar.lenM d + 1 := by
@@ -138,7 +138,7 @@ theorem len118 {KG : Nat} {d d' : MachineData} (hq : GrindN.Post KG d d') :
   simp only [elems, List.length_map, List.length_range] at this
   exact this
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The registry after `grind`** at a data byte outside the old block. -/
 theorem live118 {KG : Nat} {d d' : MachineData} (hq : GrindN.Post KG d d') {q : BitVec 64}
     (hs : (d.dmem.get? q).isSome) (hb : ¬InRange (AddScalar.ptrM d) (AddScalar.blkM d) q) :

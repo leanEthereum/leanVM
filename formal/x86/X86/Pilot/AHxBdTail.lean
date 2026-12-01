@@ -50,7 +50,7 @@ theorem exit32 {m d : MachineData} (hw : WordsAt d.dmem (R 240 m) (ws32 m)) :
     simp only [List.mem_cons, List.not_mem_nil, or_false] at this
     rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> exact absurd (by simp [pushes32]) hn
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The shared tail** for a stack destination: see the module doc. -/
 theorem tail {k : Nat} (hp : Placed code k) (hbb : Spec (Labels.label bbL) BitsBase.Pre BitsBase.Post)

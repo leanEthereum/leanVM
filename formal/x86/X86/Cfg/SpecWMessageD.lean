@@ -18,7 +18,7 @@ open X86.Pilot.MessageSteps7 X86.Pilot.MessageSteps8 X86.Pilot.MessageSteps9
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A pair's head**: its rows and the spilled sum, then their product at 864. -/
 theorem gstepW {k : Nat} (hp : Placed code k) (hmul : SpecW (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Wt
@@ -198,7 +198,7 @@ open X86.Pilot.MessageSteps7 X86.Pilot.MessageSteps8 X86.Pilot.MessageSteps9
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Past a pair's product**: the next pair's head, or after the last pair `reduce` of the sum. -/
 theorem astepW {k : Nat} (hp : Placed code k) (hred : SpecW (Labels.label redL) AccReduce.Pre AccReduce.Wt
@@ -343,7 +343,7 @@ open X86.Pilot.MessageSteps7 X86.Pilot.MessageSteps9
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from `reduce`**: `sum.reduce() + linear` times `eq`'s values, unreduced, at 864. -/
 theorem dstepW {k : Nat} (hp : Placed code k) (hmul : SpecW (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Wt
@@ -431,7 +431,7 @@ open X86.Pilot.MessageSteps7
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from the second product**: the term into accumulator `e`; the next sum, the next vector or past the task's
 vectors. -/

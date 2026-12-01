@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 variable [AllocModel] (K : Nat) (o : BitVec 64) (hs os : List Strm)
 
 /-- **At the copy's setup** in turn `t`, from the point `d` after `Hints::stream`. -/
-structure P30 [XHost] (k : Nat) (m : MachineData) (t i : Nat) (d : DataMem) (st : MachineState) : Prop where
+structure P30 [XHostV] (k : Nat) (m : MachineData) (t i : Nat) (d : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 30)
   rsp : rspOf st.data = B m + BitVec.ofNat 64 8
   rbx : st.data.regs.get64 .rbx = opOf m
@@ -38,7 +38,7 @@ structure P30 [XHost] (k : Nat) (m : MachineData) (t i : Nat) (d : DataMem) (st 
 variable {K o hs os}
 
 /-- **Back from `grow_amortized`.** -/
-theorem p53_of [XHost] (hsz : 0 < size) (hK : 344 ≤ K) {k : Nat} {m : MachineData} {t i : Nat} {d : DataMem}
+theorem p53_of [XHostV] (hsz : 0 < size) (hK : 344 ≤ K) {k : Nat} {m : MachineData} {t i : Nat} {d : DataMem}
     (hp : Pre K o hs os m) (ha : AH K o hs os m t i d) {st1 st2 : MachineState}
     (hd : SameOutside d st1.data.dmem (InRange (W K m) (stack + K))) (hk : Kept d st1.data.dmem)
     (hsf : GrowAmortized.selfOf st1.data = sA d (selfOf m) i)

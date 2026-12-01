@@ -151,7 +151,7 @@ theorem slots_nat {m : MachineData} {d : DataMem} {c p : BitVec 64} (hS : Stg m 
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A `memcpy` of `n` words into slots `k0 ..` of row `i`** from an object the row reads, at a call leaf whose
 walk from `st0` wrote the frame alone: the row's `Fix` and the frame's words carried, the slots the object's words. -/

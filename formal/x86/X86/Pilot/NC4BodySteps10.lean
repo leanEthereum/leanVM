@@ -68,7 +68,7 @@ theorem w251_ok : (frOk w251.S0 && w251.S0.reg .rcx == some (.lit 0) && w251.S0.
   decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **From 251 to turn 0's head**: the binary slots filled. -/
 theorem s251 {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) {i j r z : Nat}

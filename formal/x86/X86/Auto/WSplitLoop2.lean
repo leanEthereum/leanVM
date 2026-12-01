@@ -20,7 +20,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.MallocKit 
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData} {g : Nat → BitVec 64} {st : MachineState}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 abbrev jN (g : Nat → BitVec 64) : Nat := (g 29).toNat / 16
 
@@ -31,11 +31,11 @@ def II (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     g 27 = BitVec.ofNat 64 (qL m - Ts (lvOf m) (g 28).toNat (jN g) (nOf m)) ∧
     Cont m d.dmem (g 19) (g 28).toNat (jN g)
 
-omit [XHost] in
+omit [XHostV] in
 theorem Wr.ofEq {d d' : MachineData} (hw : Wr m d) (h : ∀ a, d'.dmem.get? a = d.dmem.get? a) : Wr m d' :=
   ⟨fun a ha => (h a).trans (hw.same a ha), fun a ha => by rw [h a]; exact hw.kept a ha⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem BlkA.ofEq {d d' : MachineData} {p : BitVec 64} (hb : BlkA m d p) (h : ∀ a, d'.dmem.get? a = d.dmem.get? a) :
     BlkA m d' p :=
   hb.step (fun a ha => by rw [h a]; exact ha) (X := fun _ => False) (fun a _ => h a) (fun _ h => h.elim)
@@ -47,7 +47,7 @@ theorem leafEqS {fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A 
     (hm : Match (A.envAt k g st.data) S d) (h0 : limOf S = []) : ∀ a, d.dmem.get? a = st.data.dmem.get? a := fun a =>
   hm.sameOutside_within hA.wf (writesWithin_limOf S) a fun ⟨q, hq, _⟩ => by rw [h0] at hq; cases hq
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem Cont.ofEq {d d' : DataMem} {p : BitVec 64} {v j : Nat} (hc : Cont m d p v j)
     (h : ∀ a, d'.get? a = d.get? a) : Cont m d' p v j := fun i hi => by
   have := hc i hi
@@ -75,7 +75,7 @@ theorem outer (hp : Placed code k) (hv : PreV m) (hO : At2H k m 80 (Ow m) cO (IO
     | (have e0 : (0#64).toNat / 16 = 0 := rfl
        rw [e0]; exact hC')
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem Cont.congr {d : DataMem} {p : BitVec 64} {v j v' j' : Nat} (hC : Cont m d p v j)
     (h : ∀ i < nOf m, Proc (lvOf m) v j i ↔ Proc (lvOf m) v' j' i) : Cont m d p v' j' := fun i hi => by
   rw [hC i hi]
@@ -85,7 +85,7 @@ theorem Cont.congr {d : DataMem} {p : BitVec 64} {v j v' j' : Nat} (hC : Cont m 
   · have hp' : ¬Proc (lvOf m) v' j' i := fun h' => hp ((h i hi).mpr h')
     simp only [hp, hp', ↓reduceIte]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A placement of another level changes nothing. -/
 theorem Cont.skip {d : DataMem} {p : BitVec 64} {v j : Nat} (hC : Cont m d p v j) (hne : lvOf m j ≠ v) :
     Cont m d p v (j + 1) := hC.congr fun i hi => by
@@ -98,7 +98,7 @@ theorem Cont.skip {d : DataMem} {p : BitVec 64} {v j : Nat} (hC : Cont m d p v j
     have : i ≠ j := fun e => hne (e ▸ h2)
     omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The last placement of a level done (and not of this level): the next level's head. -/
 theorem Cont.level {d : DataMem} {p : BitVec 64} {v j : Nat} (hC : Cont m d p v j) (hne : lvOf m j ≠ v)
     (hj : j + 1 = nOf m) (hv : 0 < v) : Cont m d p (v - 1) 0 := hC.congr fun i hi => by
@@ -114,18 +114,18 @@ theorem Cont.level {d : DataMem} {p : BitVec 64} {v j : Nat} (hC : Cont m d p v 
       exact .inr ⟨h3, by omega⟩
     · exact .inl (by omega)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem Ts_skip (lv : Nat → Nat) {v j c : Nat} (hne : lv j ≠ v) : Ts lv v (j + 1) c = Ts lv v j c := by
   rw [Ts_succ]
   split <;> omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem Ts_place (lv : Nat → Nat) {v j n : Nat} (hj : j < n) (hl : lv j = v) (h30 : v ≤ 30) :
     Ts lv v (j + 1) n = Ts lv v j n + 2 ^ v := by
   rw [Ts_succ]
   split <;> omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The window stored at placement `j`'s element. -/
 theorem Cont.place {d d' : DataMem} {p : BitVec 64} {v j : Nat} (hC : Cont m d p v j) (hl : lvOf m j = v)
     (h30 : v ≤ 30) (hj : j < nOf m) (hP : pairAt d' p j = winOf (lvOf m) (qP m) (nOf m) j)
@@ -148,7 +148,7 @@ theorem Cont.place {d d' : DataMem} {p : BitVec 64} {v j : Nat} (hC : Cont m d p
     · have hp' : ¬Proc (lvOf m) v (j + 1) i := fun h' => hp (hiff.mp h')
       simp only [hp, hp', ↓reduceIte]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The placements' bytes are untouched. -/
 theorem plSame (hv : PreV m) {d : MachineData} (hW : Wr m d) {a : BitVec 64} (ha : InRange (plP m) (16 * nOf m) a) :
     d.dmem.get? a = m.dmem.get? a := by
@@ -167,14 +167,14 @@ theorem plSame (hv : PreV m) {d : MachineData} (hW : Wr m d) {a : BitVec 64} (ha
     rw [h] at this
     cases this
 
-omit [XHost] in
+omit [XHostV] in
 theorem plWord (hv : PreV m) {d : MachineData} (hW : Wr m d) {j : Nat} (hj : j < nOf m) :
     word d.dmem (plP m + BitVec.ofNat 64 (16 * j)) = word m.dmem (plP m + BitVec.ofNat 64 (16 * j)) :=
   word_same fun i hi => plSame hv hW (by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact in_off (plP m) (n := 16 * nOf m) (by omega))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ap_shl_cnt' (x c : BitVec 64) : BinOp.apply .shl .W64 x c = x <<< (c.toNat % 64) := by
   simp only [BinOp.apply, ext_W64, shiftCount, low]
   congr 1
@@ -182,7 +182,7 @@ theorem ap_shl_cnt' (x c : BitVec 64) : BinOp.apply .shl .W64 x c = x <<< (c.toN
   rw [show (63 : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `1 << c` for a level below `31`. -/
 theorem shl1 (c : BitVec 64) (h : c.toNat ≤ 30) : (BinOp.apply .shl .W64 1#64 c).toNat = 2 ^ c.toNat := by
   have hc : c.toNat % 64 = c.toNat := Nat.mod_eq_of_lt (by omega)
@@ -191,7 +191,7 @@ theorem shl1 (c : BitVec 64) (h : c.toNat ≤ 30) : (BinOp.apply .shl .W64 1#64 
   rw [ap_shl_cnt', BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, hc, h1, Nat.one_mul]
   exact Nat.mod_eq_of_lt h2
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The window's contents once every level is done. -/
 theorem Cont.done {d : DataMem} {p : BitVec 64} (hC : Cont m d p 0 (nOf m)) {i : Nat} (hi : i < nOf m) :
     pairAt d p i = winOf (lvOf m) (qP m) (nOf m) i := by
@@ -202,7 +202,7 @@ theorem Cont.done {d : DataMem} {p : BitVec 64} (hC : Cont m d p 0 (nOf m)) {i :
   · have hp : ¬Proc (lvOf m) 0 (nOf m) i := by unfold Proc; omega
     simp only [hp, ↓reduceIte, winOf, h]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The postcondition** from the final state's facts. -/
 theorem retPost (hv : PreV m) {d' : MachineData} {p : BitVec 64} (hW : Wr m d') (hB : BlkA m d' p)
     (hC : Cont m d'.dmem p 0 (nOf m)) (h0 : word d'.dmem (outP m) = BitVec.ofNat 64 (nOf m))
@@ -222,7 +222,7 @@ theorem retPost (hv : PreV m) {d' : MachineData} {p : BitVec 64} (hW : Wr m d') 
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact this
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A step inside the window and `out`**: `Wr`, the block, and the block's bytes as they were. -/
 theorem stepRet (hv : PreV m) {d d' : MachineData} {p : BitVec 64} (hW : Wr m d) (hB : BlkA m d p)
     (hk : Kept d.dmem d'.dmem) {X : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem X)
@@ -246,7 +246,7 @@ theorem stepRet (hv : PreV m) {d d' : MachineData} {p : BitVec 64} (hW : Wr m d)
       rw [hn] at this
       cases this
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The contents through a step that keeps the block's bytes. -/
 theorem Cont.ofBlk {d d' : DataMem} {p : BitVec 64} {v j : Nat} (hC : Cont m d p v j)
     (h : ∀ a, InRange p (16 * nOf m) a → d'.get? a = d.get? a) (hnw : NoWrap p (16 * nOf m)) :
@@ -270,7 +270,7 @@ theorem Cont.ofBlk {d d' : DataMem} {p : BitVec 64} {v j : Nat} (hC : Cont m d p
   rw [e0, e8]
   exact this
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Every placement of a level done: the next level's head. -/
 theorem Cont.next {d : DataMem} {p : BitVec 64} {v : Nat} (hC : Cont m d p v (nOf m)) (hv : 0 < v) :
     Cont m d p (v - 1) 0 := hC.congr fun i hi => by
@@ -489,7 +489,7 @@ theorem inner (hp : Placed code k) (hv : PreV m) (hI : At2H k m 80 (Ow m) cI (II
     unfold lvOf at *
     omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A step inside the window, `out` and one block element**. -/
 theorem stepElem (hv : PreV m) {d d' : MachineData} {p : BitVec 64} (hW : Wr m d) (hB : BlkA m d p)
     (hk : Kept d.dmem d'.dmem) {X : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem X) {e : BitVec 64}

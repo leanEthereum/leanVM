@@ -36,7 +36,7 @@ theorem len_nk {m : MachineData} (h : keepOf m = false) : lenOf m = 12800 * (24 
   rw [h]
   rfl
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The walks' frame writes before the output's `calloc`: below the return address, not `keep`'s byte. -/
 theorem lim3 {m : MachineData} (hpre : Pre m) :

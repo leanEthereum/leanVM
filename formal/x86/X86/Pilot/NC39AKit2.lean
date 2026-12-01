@@ -20,14 +20,14 @@ open X86.Pilot.RustAllocKit
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem Blk.keep {m : MachineData} {d d' : DataMem} {p : BitVec 64} {n : Nat} (h : Blk m d p n) (hk : Kept d d')
     (hl : live d' p = live d p) : Blk m d' p n :=
   ⟨h.ne, h.al, h.nw, h.map.of_kept hk, h.rg, h.fresh, hl.trans h.lv⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem add_off (a : BitVec 64) (o j : Nat) :
     a + BitVec.ofNat 64 o + BitVec.ofNat 64 j = a + BitVec.ofNat 64 (o + j) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -46,7 +46,7 @@ theorem blk_keep {m : MachineData} (hpre : Pre m) {d d' : DataMem} {b : Nat} (hs
     (ho : o + 8 ≤ 16 * nA m) : word d' (p' + BitVec.ofNat 64 o) = word d (p' + BitVec.ofNat 64 o) :=
   hf.word fun j hj hx => blk_notW hpre hs hb hB hap (i := o + j) (by omega) (hX _ (by rwa [add_off] at hx))
 
-omit [XHost] in
+omit [XHostV] in
 /-- A done slot's block is apart from the vector's. -/
 theorem done_ap {m : MachineData} {d : DataMem} {b b' : Nat} (h1 : sOf m ≤ b') (h2 : b' < b)
     (hB : Blk m d (slotP m d b') (16 * nA m)) : ∀ q, AccB m d b q → ¬InRange (slotP m d b') (16 * nA m) q := by
@@ -86,7 +86,7 @@ theorem done_keep {m : MachineData} (hpre : Pre m) {b : Nat} (hs : sOf m ≤ b) 
   · rw [hP b1 h1 (by omega), hP b2 (by omega) h3]
     exact h.ap b1 b2 h1 h2 h3 hw
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block allocated since the entry and a byte of data memory at the entry: the byte is not the block's. -/
 theorem blk_notM {m : MachineData} {d : DataMem} {p q : BitVec 64} {n : Nat} (hB : Blk m d p n)
     (hq : (m.dmem.get? q).isSome) : ¬InRange p n q := by
@@ -149,7 +149,7 @@ theorem ro_wd0 {m : MachineData} (hpre : Pre m) {b : Nat} (hb : b ≤ eOf m) {d 
 theorem ro_map {m : MachineData} {b : Nat} {d : MachineData} (h : Bs m b d) {a : BitVec 64} {n : Nat}
     (hr : Ro m a n) : Mapped d.dmem a n := hr.map.of_kept h.cf.kept
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The task's frame, through a step** whose writes it may make (bar output slot `b`). -/
 theorem xt_keep {m : MachineData} {b : Nat} {d d' : DataMem} (hkm : Kept m.dmem d)
     (hfr : SameOutside m.dmem d (XT m b)) {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
@@ -221,9 +221,9 @@ theorem ptrs_of {S : SState} (h : regsAre S ptrs = true) :
   ⟨regs_of h (by simp [ptrs]), regs_of h (by simp [ptrs]), regs_of h (by simp [ptrs])⟩
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The frame's registers after a walk from a point that had them. -/
 theorem rg_of [Labels] {m d : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} {st : MachineState} (hm : Match (Env.ofMachine d R vars ret) S st.data) (hr : R[0]? = some (G m, 336))
@@ -237,13 +237,13 @@ theorem rg_of [Labels] {m d : MachineData} {R : List (BitVec 64 × Nat)} {vars :
 theorem done_le {m : MachineData} {d : DataMem} {b : Nat} (h : b ≤ sOf m) : Done m d b :=
   ⟨fun _ h1 h2 => absurd (Nat.lt_of_le_of_lt h1 h2) (by omega), fun _ _ h1 h2 h3 => absurd h3 (by omega)⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ws_le {m : MachineData} : ∀ p ∈ ws m, p.1 + 8 ≤ 336 := by
   intro p hp
   simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ws_fst {m : MachineData} : (ws m).map Prod.fst = wsO := rfl
 
 /-- **What every point keeps, through frame writes** that miss the frame's words. -/

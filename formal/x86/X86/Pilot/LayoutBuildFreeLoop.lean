@@ -48,7 +48,7 @@ theorem mem_last {α : Type} {l : List α} {a : α} : a ∈ l ++ [a] :=
   List.mem_append_right _ (List.mem_singleton_self _)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The tasks' vector's words: task `j`'s capacity and pointer. -/
 def TasksW (m : MachineData) (t : Nat) (T : BitVec 64) (vp : Nat → BitVec 64) (d : DataMem) : Prop :=
@@ -84,7 +84,7 @@ structure AtF8 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (t : 
     [(16, BitVec.ofNat 64 (nT m t))] (DoneT t) st.data
   tasks : TasksW m t T vp st.data.dmem
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The tasks' vector's words through a step keeping its words. -/
 theorem TasksW.keep {m : MachineData} {t : Nat} {T : BitVec 64} {vp : Nat → BitVec 64} {d d' : DataMem}
     (hw : TasksW m t T vp d)

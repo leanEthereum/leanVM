@@ -19,7 +19,7 @@ open X86.Pilot.CoarsenWalks X86.Code.F.Gkr_coarsen_2f593fe4
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A turn**: from the head after `j` ranges, the head after `j + 1` or the return. -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j : Nat} {st : MachineState}

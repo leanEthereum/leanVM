@@ -17,7 +17,7 @@ open X86.Pilot.ExecDlogAt (BoxD)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The bounds check**: `Ok(s)` or `Fault::OutOfMemory`, against the machine at the check. -/
 theorem tailT {k : Nat} (hp : Placed code k)

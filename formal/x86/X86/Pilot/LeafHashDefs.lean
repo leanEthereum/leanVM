@@ -38,7 +38,7 @@ def leafH (d : DataMem) (s r : BitVec 64) (i : Nat) : X86.Model.Keccak.KeccakSta
   digestL (lanesAt d s) (leafL d s r i)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The stack: `hash_many`'s frame below this one, the allocator's below `from_elem`'s, and the return address. -/
 def KOf (sp : BitVec 64) : BitVec 64 := sp - BitVec.ofNat 64 (stack + 3152)

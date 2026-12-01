@@ -76,9 +76,9 @@ def sizeOf (m : MachineData) : Nat := (reg m .rdi).toNat
 def alignOf (m : MachineData) : Nat := (reg m .rsi).toNat
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A fresh nonempty block is apart from data memory. -/
 theorem fresh_apart {d d' : DataMem} {p a : BitVec 64} {n k : Nat} (hF : Fresh d d' p n) (hn : 0 < n)
     (hm : Mapped d a k) (hk : 0 < k) (ha : NoWrap a k) : Apart p n a k := by
@@ -125,7 +125,7 @@ def Post (m m' : MachineData) : Prop :=
       InRange (W m) (stack + 32) q ∨ InRange (Z m) 40 q)) ∧
   Saved m m'
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem z_eq (m : MachineData) : R m - BitVec.ofNat 64 40 = Z m := by
   unfold R Z
   rw [BitVec.sub_sub, ← BitVec.ofNat_add]
@@ -216,7 +216,7 @@ theorem calloc_path {k : Nat} (hmc : Spec (Labels.label "calloc") CallocPre Call
     · exact hmo.regs .r14 _ h141
     · exact hmo.regs r _ (beq_iff_eq.mp (List.all_eq_true.mp hk41 r hmem))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem zero_of_bytesOf {d : DataMem} {a : BitVec 64} {n : Nat} (h : bytesOf d a n = List.replicate n 0)
     (hm : Mapped d a n) : ∀ i < n, d.get? (a + BitVec.ofNat 64 i) = some 0 := by
   intro i hi

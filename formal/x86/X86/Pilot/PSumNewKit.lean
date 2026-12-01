@@ -52,7 +52,7 @@ structure NewOut (m : MachineData) (H : BitVec 64 × Nat) (d d' : DataMem) (ks :
   psB : ∀ i < 256, ¬InRange H.1 H.2 (psP m + BitVec.ofNat 64 i) →
     d'.get? (psP m + BitVec.ofNat 64 i) = d.get? (psP m + BitVec.ofNat 64 i)
 
-variable [XHost]
+variable [XHostV]
 
 /-- The written ranges before the registry are data memory at a state the contract's frame keeps. -/
 theorem wr5_some {m : MachineData} (hpre : Pre m) {d : DataMem} (hkod : KeptOut m.dmem d (Blk0 m)) {j : Nat}
@@ -105,7 +105,7 @@ theorem stkOut {m : MachineData} (hpre : Pre m) {st : MachineState} (bd : Body m
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp only <;> omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- Elements read through copied bytes. -/
 theorem elP_moved {d d' : DataMem} {p p' : BitVec 64} {n : Nat}
     (h : ∀ i < 16 * n, d'.get? (p' + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) :
@@ -120,7 +120,7 @@ theorem elP_moved {d d' : DataMem} {p p' : BitVec 64} {n : Nat}
   rw [Nat.add_zero] at h0
   rw [h0, hw 8 (by decide)]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem vecP_len (d : DataMem) (v : BitVec 64) : (vecP d v).length = lenAt d v := by
   simp only [vecP, elP, List.length_map, List.length_range]
 
@@ -335,13 +335,13 @@ theorem NewOut.psKeep (hpre : Pre m) (o : NewOut m H d d' ks nw) (hfr : SameOuts
   · show (word d' (psP m + BitVec.ofNat 64 224)).toNat = (word d (psP m + BitVec.ofNat 64 224)).toNat
     rw [hw 224 (by decide)]
 
-omit [XHost] in
+omit [XHostV] in
 /-- `Mem` of the kept vectors. -/
 theorem memKeep (o : NewOut m H d d' ks nw) (hps : PSOk d' (psP m)) (hg : word d' (psP m) = 0)
     (hn4 : (ProverTr.tOf d' (psP m)).n ≤ 4) : Mem m d' ks :=
   ⟨fun v hv => (o.vec v hv).1, hps, o.sepK, o.nbK, hg, hn4⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`Mem` with the new block's vector appended.** -/
 theorem memNew (o : NewOut m H d d' ks nw) {vn : BitVec 64} (hv : VecAt d' vn 16) (hb : blkR d' vn 16 = nw)
     (hps : PSOk d' (psP m)) (hg : word d' (psP m) = 0) (hn4 : (ProverTr.tOf d' (psP m)).n ≤ 4) :

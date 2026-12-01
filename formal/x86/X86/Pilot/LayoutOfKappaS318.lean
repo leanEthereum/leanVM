@@ -58,7 +58,7 @@ theorem Kb.keep [AllocModel] {m : MachineData} {d0 : DataMem} {q : BitVec 64} {d
     (hb : ∀ i < 16 * nCols, ¬X (q + BitVec.ofNat 64 i)) (hlv : live d' q = live d q) : Kb m d0 q d' :=
   ⟨h.ne, h.nw, h.f0, fun i hi => by rw [hf _ (hb i hi)]; exact h.map i hi, h.rg, hlv.trans h.lv⟩
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A window below the frame's base, inside the function's window, is in `Xk`. -/
 theorem xk_win {m : MachineData} (hpre : Pre m) (d0 : DataMem) {a w : BitVec 64} {n : Nat}

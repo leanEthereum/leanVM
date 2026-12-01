@@ -38,7 +38,7 @@ theorem ws131o_off (m : MachineData) (p len : Nat) :
   rcases hx with ((hx | hx | hx | hx | hx | hx | hx | hx) | hx) | hx | hx | hx | hx | hx | hx <;> subst hx <;> simp
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The insertion with room** (170): path `i` new, at `pos`; `distinct` with room for one more. -/
 structure A170 (k : Nat) (m : MachineData) (p i : Nat) (c q : BitVec 64) (pos : Nat) (st : MachineState) : Prop where

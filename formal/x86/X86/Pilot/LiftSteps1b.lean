@@ -41,7 +41,7 @@ theorem lo0 : (0 : V).extractLsb' 0 64 = BitVec.ofNat 64 0 := rfl
 theorem hi0 : (0 : V).extractLsb' 64 64 = BitVec.ofNat 64 0 := rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-! ## The pattern's words -/
 
@@ -80,7 +80,7 @@ theorem ldPat [Labels] {m : MachineData} (hpre : Pre m) {h : Nat} (hh : h ≤ eO
     have : 1048 * p + 1048 ≤ 1048 * patsN m := by omega
     omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The next pattern's address. -/
 theorem pat_add (m : MachineData) (p : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 1048) (patA m p) = patA m (p + 1) := by

@@ -33,7 +33,7 @@ theorem MapIs.of_st' {d d' : DataMem} {h h' : BitVec 64} {s : St} (h1 : MapIs d'
   exact (e3 j hj').trans (f3 j hj)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The box filled**: from `At39` to `At46`. -/
 theorem fillStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {st : MachineState}

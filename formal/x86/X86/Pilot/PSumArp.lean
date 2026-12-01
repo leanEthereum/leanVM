@@ -34,7 +34,7 @@ theorem doneL3 {m : MachineData} (h : RoundPoly.eqOf m = 0) :
   simp [RoundPoly.doneL, RoundPoly.fixOf, h, List.range_succ]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

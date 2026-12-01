@@ -13,7 +13,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.New_call_fc11af1c X86.Pilot.NC32Walks
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A chunk's head**: `stride`'s quotient and remainder, `len`, to element 0's turn. -/
 theorem headStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)

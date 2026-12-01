@@ -53,7 +53,7 @@ open X86.Sym X86.Pilot.LeavesInv
 /-- What every step may write: the output, the stack below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun p => InRange (outP m) 128 p ∨ InRange (T m) 1104 p
 
-variable [XHost]
+variable [XHostV]
 
 /-- The frame. -/
 theorem covF {m : MachineData} (hpre : Pre m) :

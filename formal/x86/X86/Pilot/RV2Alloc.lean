@@ -21,14 +21,14 @@ open X86.Pilot.PushLoopKit (in_split)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem blk_keep2 {m : MachineData} {d1 d2 : DataMem} {p : BitVec 64} {cp : Nat} (hb : WdcModel.Blk m d1 p cp)
     (hl : live d2 p = live d1 p) (hk : Kept d1 d2) : WdcModel.Blk m d2 p cp :=
   ⟨hb.nz, hl.trans hb.live, hb.map.of_kept hk, hb.nw, hb.ag, hb.fr⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem blk_word2 {m : MachineData} {d1 d2 : DataMem} {p : BitVec 64} {cp : Nat} (hb : WdcModel.Blk m d1 p cp)
     (hK : ∀ a, (d1.get? a).isSome → m.dmem.get? a = none → ¬InRange base size a → d2.get? a = d1.get? a)
     {i : Nat} (hi : i < cp) :
@@ -37,7 +37,7 @@ theorem blk_word2 {m : MachineData} {d1 d2 : DataMem} {p : BitVec 64} {cp : Nat}
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hK _ (hb.map _ (by omega)) (hb.fr _ (by omega)) (nin0 hb.nw base_nw hb.ag (Nat.le_refl _) (by omega))
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The configuration through a change** keeping every byte data at `d1` but not at the entry, outside the
 registry, and both blocks' registry entries. -/
 theorem CfgB.keep2 {m : MachineData} {c : Cfg} {d1 d2 : DataMem} (h : CfgB m c d1)

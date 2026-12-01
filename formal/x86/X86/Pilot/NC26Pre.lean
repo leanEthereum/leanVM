@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Pilot.RustAllocKit
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The arguments `layers` gets at task `t`'s call. -/
 structure Args (m : MachineData) (t : Nat) (d : MachineData) : Prop where
@@ -35,7 +35,7 @@ structure Args (m : MachineData) (t : Nat) (d : MachineData) : Prop where
 
 variable {m d : MachineData} {t : Nat}
 
-omit [XHost] in
+omit [XHostV] in
 theorem Args.tle (h : Args m t d) : t ≤ eOf m := Nat.le_of_lt h.lt
 
 theorem Args.cst (hpre : Pre m) (h : Args m t d) : cs m * t + cs m ≤ tot m := by
@@ -46,14 +46,14 @@ theorem Args.cst (hpre : Pre m) (h : Args m t d) : cs m * t + cs m ≤ tot m := 
 
 theorem cs_pos (hpre : Pre m) : 0 < cs m := by rw [hpre.pw]; exact Nat.two_pow_pos _
 
-omit [XHost] in
+omit [XHostV] in
 theorem Args.nOf (h : Args m t d) : Lay.nOf d = cs m := by
   unfold Lay.nOf; rw [h.dx, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (word m.dmem (ea m 32)).isLt
 
-omit [XHost] in
+omit [XHostV] in
 theorem Args.gOf (h : Args m t d) : Lay.gOf d = g m := by unfold Lay.gOf g; rw [h.nOf]
 
-omit [XHost] in
+omit [XHostV] in
 theorem Args.layOf (h : Args m t d) : Lay.layOf d = layN m := by unfold Lay.layOf layN; rw [h.cx]
 
 theorem Args.rsNat (hpre : Pre m) (h : Args m t d) {o : Nat} (ho : o < 16 * cs m) :
@@ -97,7 +97,7 @@ theorem Args.LOf (hpre : Pre m) (h : Args m t d) : Lay.LOf d = rl m (cs m * t) :
 theorem Args.len (hpre : Pre m) (h : Args m t d) {j : Nat} (hj : j < cs m) : rl m (cs m * t + j) = Lay.LOf d := by
   rw [h.LOf hpre]; exact hpre.lenEq t h.lo h.lt j hj
 
-omit [XHost] in
+omit [XHostV] in
 theorem Args.kIn (h : Args m t d) {j : Nat} (hj : j < cs m) :
     cs m * sOf m ≤ cs m * t + j ∧ cs m * t + j < cs m * eOf m := by
   have h1 := Nat.mul_le_mul_left (cs m) h.lo

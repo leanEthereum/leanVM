@@ -18,19 +18,19 @@ open X86.Pilot.KeccakF (tbl)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem b80 (m : MachineData) : B m + BitVec.ofNat 64 80 = rspOf m := BitVec.sub_add_cancel _ _
 
-omit [XHost] in
+omit [XHostV] in
 theorem b88 (m : MachineData) : B m + BitVec.ofNat 64 88 = rspOf m + 8#64 := by
   unfold B
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The range test: `e ≤ s`. -/
 theorem rng [Labels] {E : Env} {b : Bool}
     (h : (SBool.or (.cmp .ult .W64 (.reg .rdx) (.reg .rsi)) (.cmp .eq .W64 (.reg .rdx) (.reg .rsi))).eval E = b) :
@@ -40,7 +40,7 @@ theorem rng [Labels] {E : Env} {b : Bool}
   simp only [Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq, ← BitVec.toNat_inj]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem shl_ofNat (x : BitVec 64) {k : Nat} (hs : shiftCount .W64 (BitVec.ofNat 64 k) = k) :
     BinOp.apply .shl .W64 x (BitVec.ofNat 64 k) = BitVec.ofNat 64 (2 ^ k * x.toNat) := by
   apply BitVec.eq_of_toNat_eq

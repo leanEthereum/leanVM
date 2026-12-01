@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem stepGrow {k : Nat} (hp : Placed code k) (hgo : Spec (Labels.label goL) (GrowOne.PreNN 4 4) (GrowOne.Post 4 4))
     {m : MachineData} (hpre : Pre m) {st : MachineState} {P : BitVec 64} {cap n : Nat} {mw : MemW} {f g p nx : Nat}

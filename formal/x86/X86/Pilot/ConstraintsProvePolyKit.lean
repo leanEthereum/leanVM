@@ -102,9 +102,9 @@ theorem doneL4 {d : MachineData} (h : RoundPoly.eqOf d = 0) :
   simp [RoundPoly.doneL, RoundPoly.fixOf, h, List.range_succ]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The tables number `nA` at a round's end. -/
 theorem tabs_len {K : Nat} {m : MachineData} {d : DataMem} {tp : BitVec 64} {j : Nat} {s : RS} {kj rows : Nat → Nat}
     {eqr chi : List V}
@@ -116,7 +116,7 @@ theorem tabs_len {K : Nat} {m : MachineData} {d : DataMem} {tp : BitVec 64} {j :
   omega
 
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- Lanes past the 25th zero, kept by an absorb. -/
 theorem absorb_z {t : T} (hz : ∀ j, 25 ≤ j → t.ln j = 0) (hn : t.n ≤ 4) (c0 c1 tag : BitVec 64) :
     ∀ j, 25 ≤ j → (absorb t c0 c1 tag).ln j = 0 := by
@@ -128,13 +128,13 @@ theorem absorb_z {t : T} (hz : ∀ j, 25 ≤ j → t.ln j = 0) (hn : t.n ≤ 4) 
   · simp only [show ¬(4 * t.n ≤ j ∧ j < 4 * t.n + 4) by omega, ite_false]
     exact hz j hj
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem observeAll_z : ∀ (xs : List (List (BitVec 64))) {t : T}, (∀ j, 25 ≤ j → t.ln j = 0) → t.n ≤ 4 →
     ∀ j, 25 ≤ j → (observeAll t xs).ln j = 0
   | [], _, hz, _ => hz
   | _ :: xs, _, hz, hn => observeAll_z xs (absorb_z hz hn _ _ _) (absorb_n hn)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The three sends** `add_round_poly` makes of four coefficients, `eq` false, as moves. -/
 theorem arp_ps {d2 d3 : MachineData} {p : BitVec 64} {x y z : V} (hself : RoundPoly.selfOf d2 = p)
     (hn4 : RoundPoly.nOf d2 = 4) (heq : RoundPoly.eqOf d2 = 0)

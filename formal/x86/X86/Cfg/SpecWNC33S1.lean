@@ -18,7 +18,7 @@ open X86.Pilot.XmulXAt (hAt xAt)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`x_at` over `F64` at `c + j` of lane `2 m`**, from a call leaf with RSP 120 into the frame. -/
 theorem x8callW {k : Nat} (hxat : SpecW (Labels.label xat8L) XmulXAt.Pre XmulXAt.Wt XmulXAt.Post) {m : MachineData}

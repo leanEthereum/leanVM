@@ -42,7 +42,7 @@ end
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from `mul_base_unreduced`**: the next term's head, or `reduce` after the last. -/
 theorem mStepW {k : Nat} (hp : Placed code k)

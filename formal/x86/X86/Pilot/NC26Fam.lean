@@ -44,7 +44,7 @@ def outA (m : MachineData) (t j w : Nat) : BitVec 64 :=
     (fun k => word m.dmem (rpA m (csA m * t + k) + BitVec.ofNat 64 (8 * w))) j
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The family.** -/
 def fam : Family where

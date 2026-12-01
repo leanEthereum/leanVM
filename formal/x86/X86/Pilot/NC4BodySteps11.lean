@@ -26,7 +26,7 @@ theorem mixB_known : knownOk 2 mixB (knownOf 2 mixB) = true := by decide +kernel
 theorem chiB_known : knownOk 3 chiB (knownOf 3 chiB) = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A turn's environment and starting `Match`.** -/
 theorem m_match {c : Cf} {m : MachineData} (hpre : Pre m) (hb : BP4 m) {k i j r z t : Nat}
@@ -70,7 +70,7 @@ theorem m_match {c : Cf} {m : MachineData} (hpre : Pre m) (hb : BP4 m) {k i j r 
   rw [heq]
   exact h1
 
-omit [XHost] in
+omit [XHostV] in
 /-- RBX kept by a turn. -/
 theorem m_rbx {t : Nat} {S : SState} (h : memOk t S = true) : S.reg .rbx = some (.reg .rbx) := by
   unfold memOk at h

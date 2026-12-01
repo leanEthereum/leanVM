@@ -20,7 +20,7 @@ open X86.Code.F.Keccak256_path_fold_ec9af614
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
 
 /-- The push's window with its return slot is the stack's first cell. -/
 theorem wWi (hp : PreV hs m) {d : MachineData} (hr : rspOf d = rspOf m - BitVec.ofNat 64 232 + BitVec.ofNat 64 8) :

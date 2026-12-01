@@ -26,7 +26,7 @@ theorem wtsTo_len (g : V) (I : In) (lw : List V) (i : Nat) : (wtsTo g I lw i).le
   | cons a l ih => intro w; rw [List.foldl_cons, ih]; simp
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **After `axpy`** (493) at claim `i`: RBX the table's block, the weights of claims `≤ i`. -/
 structure A493 (k K : Nat) (m : MachineData) (n i : Nat) (st : MachineState) : Prop where

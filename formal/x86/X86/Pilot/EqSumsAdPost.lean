@@ -24,7 +24,7 @@ theorem add_sub_q' (p q : BitVec 64) : p + BitVec.ofNat 64 (q - p).toNat = q := 
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`EqSums.Post` is the callers' postcondition.** -/
 theorem post_of {D : Nat} {m m' : MachineData} (h : PreW (D + 944) m) (hq : EqSums.Post D m m') :

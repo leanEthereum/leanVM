@@ -18,7 +18,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_d2ffa4e2 X86.P
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Slot `g`'s place: in the range's slots, apart from the frame. -/
 theorem slot_facts {m : MachineData} (hpre : Pre m) {g : Nat} (h1 : sOf m ≤ g) (h2 : g < eOf m) :

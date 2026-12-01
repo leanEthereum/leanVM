@@ -73,7 +73,7 @@ theorem notX {D : Nat} {m d : MachineData} (hs : Stk (fr D) m) (hk : Kept m.dmem
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Back from `eq_table`** (directive 21): the frame and its words, the table `blk` a fresh live block holding
 `eqV`, every byte outside the stack, the registry and what was not data memory kept. -/

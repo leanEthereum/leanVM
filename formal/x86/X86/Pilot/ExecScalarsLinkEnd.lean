@@ -41,7 +41,7 @@ theorem fin_eq (mw0 : MemW) (a2 a3 j : Nat) :
     lkF (lkE (tD mw0 a2 a3 j) (tI mw0 a2 a3 j) (tC mw0 a2 a3 j).ned) (tI mw0 a2 a3 j) (tC mw0 a2 a3 j).ned =
       (tm mw0 a2 a3 j).link1 (tx a2 a3 j) (ty a2 a3 j) := (link1_eq _ _ _).symm
 
-variable [AllocModel] [XHost] {S : Sem} {GR : GRep S}
+variable [AllocModel] [XHostV] {S : Sem} {GR : GRep S}
 
 /-- **Slot `i` of the chains (`o = 56`) or the edges (`o = 80`)** at a cut, below their length: data memory, not
 wrapping, apart from the frame, in its block, its pair the model's. -/

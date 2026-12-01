@@ -20,7 +20,7 @@ open X86.Pilot.ExtKit X86.Pilot.ByteVecKit X86.Pilot.PushKit
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Into the loop.** -/
 theorem s52 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {dw : Nat → BitVec 64}

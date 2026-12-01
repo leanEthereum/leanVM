@@ -23,7 +23,7 @@ namespace X86.Pilot
 
 /-- `<F128 as SpecFromElem>::from_elem` (`stable_pcs`, the zero element): its contract at its address in the program,
 libc's allocator succeeding. -/
-theorem fromElemF128 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem fromElemF128 [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.From_elem_7ea7f35c.offset) FromElemF128.Pre FromElemF128.Post :=
   FromElemF128.spec (X86.Code.F.From_elem_7ea7f35c.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
@@ -33,7 +33,7 @@ theorem fromElemF128 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc
 
 /-- `<F64 as SpecFromElem>::from_elem` (`stable_pcs`, the zero element): its contract at its address in the program,
 libc's allocator succeeding. -/
-theorem fromElemF64 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem fromElemF64 [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.From_elem_3d89b9f5.offset) FromElemF64.Pre FromElemF64.Post :=
   FromElemF64.spec (X86.Code.F.From_elem_3d89b9f5.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
@@ -43,7 +43,7 @@ theorem fromElemF64 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc 
 
 /-- `Vec<(LeanXmssPublicKey, [u8; 32])>::from_iter` over 64-byte pairs (`aggregation::node`): its contract at its
 address in the program, given a `malloc` and a `posix_memalign` that succeed. -/
-theorem fromIter2 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem fromIter2 [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.From_iter_c8371441.offset) FromIter2.Pre FromIter2.Post :=
   FromIter2.spec (X86.Code.F.From_iter_c8371441.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at

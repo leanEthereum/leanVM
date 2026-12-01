@@ -20,9 +20,9 @@ open X86.Pilot.NodeAggModel X86.Pilot.FvPModel X86.Pilot.FvPDefs X86.Pilot.FvPMe
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- A later `free` apart from an earlier drop's blocks. -/
 theorem psep_fr {d : MachineData} {p : Pd} {x : BitVec 64}
     (h : ∀ b ∈ p.C.blk (vm m d p), FvPPg.DistR b (x, szOf d.dmem x) ∧ NoWrap b.1 b.2)
@@ -35,7 +35,7 @@ theorem psep_fr {d : MachineData} {p : Pd} {x : BitVec 64}
     subst hb'
     exact (h b hb).1.1
 
-omit [XHost] in
+omit [XHostV] in
 theorem own_of {d : DataMem} {L : List (BitVec 64 × Nat)} (h : ∀ b ∈ L, OwnF m d b) {b : BitVec 64 × Nat}
     (hb : b ∈ L) : OwnF m d b := h b hb
 

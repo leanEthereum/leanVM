@@ -20,7 +20,7 @@ namespace X86.Pilot
 
 /-- `verifier::keccak::replay_keccak` at its address in the program: `RVKc.Post`, and every registry entry as at the
 entry (`RVKcLv.PostS`), libc's allocator succeeding. -/
-theorem replayKeccakS [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem replayKeccakS [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Keccak_replay_keccak_72c08093.offset) RVKc.Pre RVKcLv.PostS :=
   RVKc.specS (X86.Code.F.Keccak_replay_keccak_72c08093.placed h)
     (Spec.at_entry (X86.Code.F.Grind_check_b736ba0a.placed h) X86.Code.F.Grind_check_b736ba0a.entry_at (grindCheck2 h))
@@ -33,12 +33,12 @@ theorem replayKeccakS [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlib
 
 /-- `verifier::keccak::replay_keccak` at its address in the program, for a caller holding blocks: `RVKc.Post`, every
 registry entry at an address of data memory at the entry as it was, and `Alloc.RegInv` kept (`RVKcLv.PostLv`). -/
-theorem replayKeccakLv [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem replayKeccakLv [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Keccak_replay_keccak_72c08093.offset) RVKc.Pre RVKcLv.PostLv :=
   (replayKeccakS h hlibc).post fun _ _ _ hq => RVKcLv.postLv_of hq
 
 /-- `replayKeccakLv`, its tables from the loaded image (`RVKc.PreImg`). -/
-theorem replayKeccakLvImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem replayKeccakLvImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Keccak_replay_keccak_72c08093.offset) RVKc.PreImg RVKcLv.PostLv :=
   (replayKeccakLv h hlibc).pre fun _ hm => hm.toOld
 

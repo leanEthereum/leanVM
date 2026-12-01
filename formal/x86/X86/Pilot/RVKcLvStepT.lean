@@ -21,7 +21,7 @@ open X86.Pilot.RVKcLv
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `replay_sumcheck(3, slot_bits)`**, the registry carried: `next_scalar`. -/
 theorem s124Lv {k : Nat} (hp : Placed code k) (hns : Spec (Labels.label nsL) NextScalar.Pre NextScalar.Post)

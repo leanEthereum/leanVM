@@ -23,7 +23,7 @@ open X86.Pilot.AHxWe (TabQ TabAt tlo_len thi_len)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem refOk {k : Nat} {m : MachineData} (hb : BP m) {st : MachineState} (hA : A603 k m st)
     (h0 : wordN st.data.dmem (R 240 m + BitVec.ofNat 64 104) 1 = 0) :

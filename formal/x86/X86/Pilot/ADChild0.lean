@@ -56,7 +56,7 @@ theorem obs_w128 (f : Fs) (d : DataMem) (a : BitVec 64) :
   rfl
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 omit [AllocModel] in
 theorem pend_ok (m : MachineData) (xs : List V) : (obsAll (f0 (inOf m)) xs).pend.toNat ≤ 4 :=
@@ -95,7 +95,7 @@ theorem cb_keep (hpre : Pre K Kc m) {i : Nat} {st : MachineState} (hC : CB K m i
       rw [List.mem_singleton] at hv; subst hv; exact sv_win hpre (hX3 _ hx) i hi rfl) hk,
     sums_lo hpre hC.sm hf fun q h => lo_nat hpre (hX q h).1 (hX q h).2.1⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A walk's frame in region 0 below the transcript, off the frame words, as numbers. -/
 theorem lim_cb {lim : List (Nat × Nat × Nat)} {q : BitVec 64} (h : InLim m lim q)
     (hl : lim.all (fun p => decide (p.2.2 ≤ 496 ∧ (p.2.2 ≤ 24 ∨ 184 ≤ p.2.1))) = true) :
@@ -191,7 +191,7 @@ theorem pt_part (hpre : Pre K Kc m) {st : MachineState} (hB : Body K m st) {c : 
     (hn : n ≠ 0) : RoPart m st.data.dmem b n :=
   part_of hpre hB (hpre.ptMap c hc).1 (hpre.ptMap c hc).2 (hpre.ptSep c hc) h1 h2 hn
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A word of a read-only part is the entry's. -/
 theorem RoPart.word {d : DataMem} {b : BitVec 64} {n : Nat} (h : RoPart m d b n) {o : Nat} (ho : o + 8 ≤ n) :
     word d (b + BitVec.ofNat 64 o) = word m.dmem (b + BitVec.ofNat 64 o) := word_congr fun i hi => by

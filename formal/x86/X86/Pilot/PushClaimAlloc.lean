@@ -148,7 +148,7 @@ theorem ws_out {m : MachineData} (hpre : Pre m) {X : BitVec 64 → Prop}
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, toNat_add_ofNat _ _ (by omega)]
   exact hX _ (by omega) (by omega)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`point.to_vec()`**: from the call of `__rust_alloc`, its block and the copy, to directive 54. -/
 theorem allocStep {k : Nat} (hp : Placed code k)

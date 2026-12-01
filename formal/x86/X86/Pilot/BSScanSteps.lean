@@ -15,7 +15,7 @@ open X86.Pilot.BSWalks
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A frame address as a number. -/
 theorem fa0 {D : Nat} {m : MachineData} (hpre : Pre D m) {o : Nat} (h : o < 240) :
@@ -31,10 +31,10 @@ theorem fa {D : Nat} {m : MachineData} (hpre : Pre D m) {o j : Nat} (h : o + j <
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, toNat_add_ofNat _ _ (by omega_only [hB, h0, h1, h, hk]), hB,
     Nat.add_assoc]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem b232 (m : MachineData) : B m + BitVec.ofNat 64 232 = rspOf m := below_add _ _
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The scan's test: an OR of two words against zero. -/
 theorem orZ {a b : BitVec 64} (h : CmpOp.apply .eq .W64 (BinOp.apply .or .W64 a b) (BitVec.ofNat 64 0) = true) :
     a = 0 ∧ b = 0 := by
@@ -42,7 +42,7 @@ theorem orZ {a b : BitVec 64} (h : CmpOp.apply .eq .W64 (BinOp.apply .or .W64 a 
   have h' : (a ||| b) = 0#64 := BitVec.eq_of_toNat_eq (by simpa [BinOp.apply, low_W64, ext_W64] using h)
   exact BitVec.or_eq_zero_iff.mp h'
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem orNZ {a b : BitVec 64} (h : CmpOp.apply .eq .W64 (BinOp.apply .or .W64 a b) (BitVec.ofNat 64 0) = false) :
     ¬(a = 0 ∧ b = 0) := fun ⟨ha, hb⟩ => by
   subst ha hb

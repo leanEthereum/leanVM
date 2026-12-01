@@ -68,7 +68,7 @@ def Yc (m : MachineData) (d : DataMem) (a : BitVec 64) : Prop :=
 /-- **What every cut keeps**, the tables below `n` done: the three vectors hold the model's blocks, their buffers
 `BufOk` and pairwise apart; every byte outside `Wr` as at the entry; data memory and the registry's entries at the
 entry's data bytes kept. -/
-structure Body [XHost] (m : MachineData) (d : DataMem) (n : Nat) : Prop where
+structure Body [XHostV] (m : MachineData) (d : DataMem) (n : Nat) : Prop where
   push : BlocksAt d (Yc m d) (F m + 272#64) (pushOf m n)
   pull : BlocksAt d (Yc m d) (F m + 296#64) (pullOf m n)
   count : BlocksAt d (Yc m d) (F m + 320#64) (countOf m n)
@@ -81,7 +81,7 @@ structure Body [XHost] (m : MachineData) (d : DataMem) (n : Nat) : Prop where
 
 /-! ## The cuts -/
 
-variable [XHost]
+variable [XHostV]
 
 /-- `col_kappas`' buffer at `p`: `Option<usize>` entries (tag, value), 16 bytes each, the model's kappas. -/
 def KsAt (d : DataMem) (p : BitVec 64) (ks : List (Option (BitVec 64))) : Prop :=

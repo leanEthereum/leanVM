@@ -22,7 +22,7 @@ open X86.Pilot.ADCallees.RoundAD (selfOf msOf csOf uOf mOf hdrs blks msg smp)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K : Nat} {m : MachineData}
 
 /-- What the walk from 196 writes. -/
 def WS6 (m : MachineData) (q : BitVec 64) : Prop :=

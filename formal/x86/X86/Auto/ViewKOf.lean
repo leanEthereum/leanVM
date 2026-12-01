@@ -21,7 +21,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Of_6f595a76 X86.Pilot.ExecScalarsDec X86.Pil
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat}
+variable [XHostV] [AllocModel] {k : Nat}
 
 /-- **The precondition as views**: an `Op::Keccak` (tag 5) at RSI; the return slot, the `Op`, the `KeccakOp` slot
 separated. -/

@@ -21,7 +21,7 @@ theorem xs_eq : ∀ (n : Nat) (f : Nat → BitVec 64), NC6Model.xs n f = TWP.xsN
   | 0, _ => rfl
   | n + 1, f => by rw [NC6Model.xs, TWP.xsN, xs_eq n f]
 
-variable [AllocModel] [XHost] {D : Nat} {X : Ix} {m md m1 : MachineData} {q : BitVec 64} {s e : Nat}
+variable [AllocModel] [XHostV] {D : Nat} {X : Ix} {m md m1 : MachineData} {q : BitVec 64} {s e : Nat}
 
 /-- **`New_call_6`'s return is the family's.** -/
 theorem out_of (hA : Adapt D X) (h : TWP.Pre D X m) (hD : DAt D X m q md) (hi : TaskIn (fam X m q) md s e m1)

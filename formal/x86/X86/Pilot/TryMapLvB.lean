@@ -19,7 +19,7 @@ open X86.Pilot.TmWalks (K)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The call to `stack_offsets`** from the frame's base, `sizes` (RSI, also in R13) the temporary or 8. -/
 theorem msoCallLv {k i : Nat} {env : Env} {st : MachineState} {m : MachineData} (hpre : Pre m)
@@ -227,7 +227,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Try_map_cffc5a46 X8
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The call to `stack_offsets`** and back. -/
 theorem msoStepLv {k : Nat} (hp : Placed code k) (hmso : Spec (Labels.label msoL) Mso.Pre Mso.PostLv)

@@ -21,7 +21,7 @@ open X86.Code.F.Leaf_prove_balance_bdf7219a (code)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `SplitEq` at 1816 (56 bytes: `lo` at 0, `hi` at 24, `lo_bits` at 48), `None` as the niche `-1` in `lo`'s
 capacity. -/

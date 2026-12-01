@@ -28,20 +28,20 @@ open X86.Pilot.NC10RowFin X86.Pilot.NC10RowPre X86.Pilot.NC10RowCuts X86.Pilot.N
 @[expose] public section
 
 /-- `F64::inv`, confined to its red zone. -/
-theorem f64InvW [XHost] (h : Host.prog = X86.Code.prog) :
+theorem f64InvW [XHostV] (h : Host.prog = X86.Code.prog) :
     SpecW (Host.addrOf X86.Code.F.Inv_3a9d846e.offset) F64Inv.Pre F64Inv.Wt F64Inv.Post :=
   F64Inv.specW (X86.Code.F.Inv_3a9d846e.placed h)
 
 /-- `<Vec<F64> as SpecExtendWith<F64>>::spec_extend_with` with room for the `n` elements, confined to its window, the
 header, the old buffer and the bytes not data memory at the entry. -/
-theorem specExtendWith2NG [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) :
+theorem specExtendWith2NG [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) :
     SpecWX Alloc.Reg (Host.addrOf X86.Code.F.Spec_extend_with_e5b0e19e.offset) SpecExtendWith2.PreN SpecExtendWith2.Wt
       SpecExtendWith2.Post :=
   SpecExtendWith2.specNG (X86.Code.F.Spec_extend_with_e5b0e19e.placed h)
 
 /-- `vec![F64::ZERO; n]`, confined to `out`, its stack and the bytes not data memory at the entry (its buffer),
 `__rust_alloc`'s and `spec_extend_with`'s confined contracts discharged. -/
-theorem fromElemF64WX [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem fromElemF64WX [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     SpecWX Alloc.Reg (Host.addrOf X86.Code.F.From_elem_3d89b9f5.offset) FromElemF64.Pre FromElemF64.Wt FromElemF64.Post :=
   FromElemF64.specW (X86.Code.F.From_elem_3d89b9f5.placed h)
     (SpecWX.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at (rustAllocWX h hlibc))
@@ -52,7 +52,7 @@ theorem fromElemF64WX [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlib
 frame and the callees' window below the return address, the registry, the bytes not data memory at the entry and the
 tasks' columns; every row of its tasks' columns the Rust model `rcv`'s value; `from_elem`, `memcpy`, `F64::inv` and
 `free` taken by their confined contracts, the switch tables from the loaded image. -/
-theorem fillTaskWX [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem fillTaskWX [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     SpecWX Alloc.Reg (Host.addrOf X86.Code.F.New_call_f142c997.offset)
       (fun m => NC10Model.Pre m ∧ BPc m ∧ BPr m ∧ X86.Code.ImageLoaded m ∧ (rspOf m).toNat % 16 = 8) NC10Model.Wt
       (NC10Model.Post rcv) := fun m ⟨hpre, hc, hr, him, hal⟩ =>
@@ -68,7 +68,7 @@ theorem fillTaskWX [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc :
 
 /-- `FillCtx::fill`'s pool task's frame: at the return, memory as at the entry outside its window, the registry and
 the bytes not data memory at the entry. -/
-theorem fillTaskFrame [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem fillTaskFrame [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     SpecWX Alloc.Reg (Host.addrOf X86.Code.F.New_call_f142c997.offset)
       (fun m => NC10Model.Pre m ∧ BPc m ∧ BPr m ∧ X86.Code.ImageLoaded m ∧ (rspOf m).toNat % 16 = 8) NC10Model.Wt
       fun m m' => NC10Model.Post rcv m m' ∧
@@ -76,13 +76,13 @@ theorem fillTaskFrame [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlib
   (fillTaskWX h hlibc).frame
 
 /-- `end_run`, confined to the runs and its stack, `mul_unreduced`'s confined contract discharged. -/
-theorem endRunW [XHost] (h : Host.prog = X86.Code.prog) :
+theorem endRunW [XHostV] (h : Host.prog = X86.Code.prog) :
     SpecW (Host.addrOf X86.Code.F.End_run_6e55a72e.offset) EndRun.Pre EndRun.Wt EndRun.Post :=
   EndRun.specW (X86.Code.F.End_run_6e55a72e.placed h)
     (SpecW.at_entry (X86.Code.F.Mul_unreduced_f67eb49f.placed h) X86.Code.F.Mul_unreduced_f67eb49f.entry_at (mulUnreducedW h))
 
 /-- `field::dot`, confined to its stack, `mul_unreduced`'s and `field::mul`'s confined contracts discharged. -/
-theorem fieldDotW [XHost] (h : Host.prog = X86.Code.prog) :
+theorem fieldDotW [XHostV] (h : Host.prog = X86.Code.prog) :
     SpecW (Host.addrOf X86.Code.F.Field_dot_132b9ce2.offset) FieldDot.Pre FieldDot.Wt FieldDot.Post :=
   FieldDot.specW (X86.Code.F.Field_dot_132b9ce2.placed h)
     (SpecW.at_entry (X86.Code.F.Mul_unreduced_f67eb49f.placed h) X86.Code.F.Mul_unreduced_f67eb49f.entry_at (mulUnreducedW h))
@@ -90,14 +90,14 @@ theorem fieldDotW [XHost] (h : Host.prog = X86.Code.prog) :
 
 /-- `<Vec<F128> as SpecExtendWith<F128>>::spec_extend_with` with room for the `n` elements, the registry kept for
 `n = 0`, confined to its window, the header, the old buffer and the bytes not data memory at the entry. -/
-theorem specExtendWithNGLv [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) :
+theorem specExtendWithNGLv [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) :
     SpecWX Alloc.Reg (Host.addrOf X86.Code.F.Spec_extend_with_c4986e68.offset) SpecExtendWith.PreN SpecExtendWith.Wt
       SpecExtendWith.PostLv :=
   SpecExtendWith.specNGLv (X86.Code.F.Spec_extend_with_c4986e68.placed h)
 
 /-- `vec![F128::ZERO; n]` with the registry kept but the new buffer's, confined to `out`, its stack and the bytes
 not data memory at the entry, `__rust_alloc`'s and `spec_extend_with`'s confined contracts discharged. -/
-theorem fromElemF128LvWX [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem fromElemF128LvWX [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     SpecWX Alloc.Reg (Host.addrOf X86.Code.F.From_elem_7ea7f35c.offset) FromElemF128.Pre FromElemF128.Wt
       FromElemF128.PostLv :=
   FromElemF128.specLvW (X86.Code.F.From_elem_7ea7f35c.placed h)

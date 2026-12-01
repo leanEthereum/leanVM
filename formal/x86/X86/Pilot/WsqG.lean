@@ -24,7 +24,7 @@ open X86.Pilot.WsqTurn X86.Pilot.WsqGEntry X86.Pilot.WsqGSetup X86.Pilot.WsqGSam
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The loops' invariant at measure `n`, the ground word 0 at an inner head. -/
 def LoopAtG (k : Nat) (m : MachineData) (d : Nat) (q : BitVec 64) (n : Nat) (st : MachineState) : Prop :=

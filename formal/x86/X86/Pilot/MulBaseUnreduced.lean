@@ -80,7 +80,7 @@ macro "word_simp" : tactic => `(tactic| (
     | rw [BitVec.extractLsb'_lanes4_192])))
 
 /-- **The contract**: placed anywhere, the function returns with the products at RDI. -/
-theorem spec [XHost] {k : Nat} (hp : Placed X86.Code.F.Mul_base_unreduced_c2f8be89.code k) :
+theorem spec [XHostV] {k : Nat} (hp : Placed X86.Code.F.Mul_base_unreduced_c2f8be89.code k) :
     Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   obtain ⟨hmi, hni, hai, hmo, hno, hao, hms, hns, hio, his, hos⟩ := hpre
@@ -93,7 +93,8 @@ theorem spec [XHost] {k : Nat} (hp : Placed X86.Code.F.Mul_base_unreduced_c2f8be
       ⟨(BitVec.add_zero _).symm.trans rfl, (BitVec.add_zero _).symm.trans rfl,
         (BitVec.add_zero _).symm.trans rfl, trivial⟩ trivial trivial trivial
   have hm : Match (Env.ofMachine m R) S0 m := (hm0.withAlign (r := 0) hai).withAlign (r := 1) hao
-  refine exec_then hp.1 run hwf (fun l h => by cases h) hm fun st hm' hpc => .done _ ⟨?_, ?_, ?_⟩
+  refine exec_then hp.1 (fun _ hj => ExtOkAt.of_code hp.1 (by decide +kernel) hj) run hwf (fun l h => by cases h) hm
+    fun st hm' hpc => .done _ ⟨?_, ?_, ?_⟩
   · -- `ret` to the address at RSP.
     rw [hpc]
     show Int64.ofBitVec ((Env.ofMachine m R).load 2 0 8) = _

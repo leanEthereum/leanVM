@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A byte the frame's closure fields miss. -/
 def NotFw (m : MachineData) (a : BitVec 64) : Prop :=
@@ -86,7 +86,7 @@ theorem slot_not {m : MachineData} (hpre : Pre m) {b : Nat} {d : DataMem} (hd : 
     exact absurd this (by decide)
   · exact h i h1 h2 x hx ha
 
-omit [XHost] in
+omit [XHostV] in
 theorem Blk.keep' {m : MachineData} {d d' : DataMem} {p : BitVec 64} {n : Nat} (h : Blk m d p n)
     (hm : Mapped d' p n) (hl : live d' p = live d p) : Blk m d' p n :=
   ⟨h.ne, h.nw, hm, h.rg, h.fresh, hl.trans h.lv⟩
@@ -138,7 +138,7 @@ theorem Done.keep2 {m : MachineData} (hpre : Pre m) {d d' : DataMem} {b : Nat} (
 def KeptX (m : MachineData) (b : Nat) (d d' : DataMem) : Prop :=
   ∀ q, (d.get? q).isSome → (d'.get? q).isSome ∨ (m.dmem.get? q = none ∧ NotSlot m d b q)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem keptX_of {m : MachineData} {b : Nat} {d d' : DataMem} (h : Kept d d') : KeptX m b d d' :=
   fun q hq => .inl (h q hq)
 
@@ -184,7 +184,7 @@ end
 /-! ## The query's blocks -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Query `i`'s blocks: allocated since the entry, live, nonempty, apart from each other and from the slots done. -/
 structure FB (m : MachineData) (i : Nat) (bl : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
@@ -216,7 +216,7 @@ theorem FB.gen {m : MachineData} (hpre : Pre m) {i : Nat} {bl : List (BitVec 64 
     rw [bk_gen hpre hf hi (fun a ha hx => out_not hpre hi hkm ha (hX a hx)) h1 h2] at hx
     exact h.sap i' h1 h2 x hx y hy⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A word of a query's block through a step whose writes miss the block. -/
 theorem FB.word {m : MachineData} {i : Nat} {bl : List (BitVec 64 × Nat)} {d d' : DataMem} (h : FB m i bl d)
     {X : BitVec 64 → Prop} (hf : SameOutside d d' X) {y : BitVec 64 × Nat} (hy : y ∈ bl)
@@ -239,7 +239,7 @@ theorem FB.call_not {m : MachineData} (hpre : Pre m) {i : Nat} {bl : List (BitVe
     rw [blk_none hB ha] at this
     exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A callee's writes as `Wr`. -/
 theorem wr_call {m : MachineData} {d : DataMem} {b : Nat} {a : BitVec 64}
     (h : d.get? a = none ∨ InRange base size a ∨ InRange (Wn m) (stack + 296) a) (hfw : NotFw m a) :

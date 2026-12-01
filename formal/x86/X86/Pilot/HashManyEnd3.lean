@@ -16,7 +16,7 @@ open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f6
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The digest's copy's environment: the frame, the pushes, digest `i`'s slot. -/
 def ED (m d : MachineData) (i : Nat) : Env :=

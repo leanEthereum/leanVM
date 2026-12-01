@@ -22,7 +22,7 @@ namespace X86.Pilot
 /-- **`Hints::extend`**: its contract (`STE.Pre` to `STE.Post`: `self` holds `hExt hs os`, `other` its streams emptied)
 at its address in the program, for a window of at least 344 bytes and a nonempty registry, libc's allocator
 succeeding. -/
-theorem hintsExtend [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem hintsExtend [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hsz : 0 < AllocModel.size) {K : Nat} (hK : 344 ≤ K) (o : BitVec 64) (hs os : List ADCallees.Strm) :
     Spec (Host.addrOf X86.Code.F.Extend_1a6ad599.offset) (STE.Pre K o hs os) (STE.Post K o hs os) :=
   STE.spec hsz hK (X86.Code.F.Extend_1a6ad599.placed h)

@@ -15,7 +15,7 @@ open X86.Sym X86.Cfg X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The vector's slots zero. -/
 def Zr (m : MachineData) (p : BitVec 64) (d : DataMem) : Prop :=
@@ -54,7 +54,7 @@ theorem acc_keepF {m : MachineData} (hpre : Pre m) {b : Nat} (hb : b < eOf m) {p
   rw [hP b' h1 h2]
   exact h.ap b' h1 h2 hw
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The vector's slots, through writes** that miss its block. -/
 theorem zero_keep {m : MachineData} {p : BitVec 64} {d d' : DataMem}
     (hblk : nA m ≠ 0 → Blk m d p (16 * nA m)) (h : Zr m p d) {X : BitVec 64 → Prop}

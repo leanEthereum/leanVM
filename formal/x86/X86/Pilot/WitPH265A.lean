@@ -30,7 +30,7 @@ theorem cnk : ∀ s < 11, ∀ n < 64, n + s < 64 →
   decide +kernel
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The shape's words**: `instance.len()` is `n_log`, the committed length `2 ^ stack_log`. -/
 theorem shWords {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} (hpre : Pre C R K m) :

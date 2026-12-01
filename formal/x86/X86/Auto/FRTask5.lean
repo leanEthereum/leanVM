@@ -17,7 +17,7 @@ open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {D : Nat} {m0 m d m1 : MachineData} {G : BitVec 64} {s e : Nat}
+variable [XHostV] [AllocModel] {D : Nat} {m0 m d m1 : MachineData} {G : BitVec 64} {s e : Nat}
 
 omit [AllocModel] in
 theorem pred_eq2 {d : MachineData} {s e : Nat} (hS : Same2 m0 G d s e m1) (i : Nat) :
@@ -25,7 +25,7 @@ theorem pred_eq2 {d : MachineData} {s e : Nat} (hS : Same2 m0 G d s e m1) (i : N
   rw [predOf_eq, hS.tpl, hS.lanes, hS.lane, hS.w, hS.frm, hS.bits]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem lo_toNat2 (h : Nums D m0) (hS : Same2 m0 G d s e m1) {b : Nat} (hb : b < nb m0) :
     (GrindTask.loOf m1 b).toNat = blockAt (nE m0) (nb m0) b := by
   have hn := h.n64
@@ -36,7 +36,7 @@ theorem lo_toNat2 (h : Nums D m0) (hS : Same2 m0 G d s e m1) {b : Nat} (hb : b <
   rw [hS.n, hS.nb]
   exact lo_eq hn (by omega) (by omega) e1
 
-omit [XHost] in
+omit [XHostV] in
 theorem hi_toNat2 (h : Nums D m0) (hS : Same2 m0 G d s e m1) {b : Nat} (hb : b < nb m0) :
     (GrindTask.hiOf m1 b).toNat = blockAt (nE m0) (nb m0) (b + 1) := by
   have hn := h.n64

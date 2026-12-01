@@ -21,7 +21,7 @@ open X86.Pilot.NC35BodyPre6 X86.Pilot.NC35BodyPre7 X86.Pilot.NC35BodyPre8 X86.Pi
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

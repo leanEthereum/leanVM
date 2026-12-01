@@ -17,7 +17,7 @@ open X86.Pilot.AddScalar (selfOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- **The entry**: `bits` checked, then `memcpy` of `self`'s lanes to the frame's copy. -/
 theorem step0 (hp : Placed code k) (hpre : PreV m)
@@ -56,12 +56,12 @@ theorem step0 (hp : Placed code k) (hpre : PreV m)
       exact h1.2.word hpre (by omega))
     trap (auto_no [bitsOf])
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `tIn`'s count, below `2 ^ 64`. -/
 theorem tIn_n (m : MachineData) : BitVec.ofNat 64 (tIn m).n = X86.word m.dmem (selfOf m + BitVec.ofNat 64 224) := by
   simp [tIn, tCut]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem tIn_ln (m : MachineData) {j : Nat} (hj : j < 25) :
     (tIn m).ln j = X86.word m.dmem (selfOf m + BitVec.ofNat 64 (24 + 8 * j)) := by
   simp [tIn, tCut, hj]

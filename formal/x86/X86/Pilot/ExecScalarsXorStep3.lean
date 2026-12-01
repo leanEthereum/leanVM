@@ -23,7 +23,7 @@ open X86.Code.F.Execute_execute_scalars_3f9f3033
 theorem xor64 (x y : BitVec 64) : BinOp.apply .xor .W64 x y = x ^^^ y := by
   simp only [BinOp.apply, low_W64, ext_W64]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

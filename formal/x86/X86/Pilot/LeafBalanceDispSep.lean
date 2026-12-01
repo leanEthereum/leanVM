@@ -109,9 +109,9 @@ theorem sepOut {e : Option SEq} {L : LSt} {p : BitVec 64}
 end
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData} {d : DataMem}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData} {d : DataMem}
 
-omit [XHost] in
+omit [XHostV] in
 /-- An owned block misses a byte the call only reads. -/
 theorem own_rd {rs : List (BitVec 64 × Nat)} (h : Own K m d rs) {r : BitVec 64 × Nat} (hr : r ∈ rs) {q : BitVec 64}
     (h1 : InRange r.1 r.2 q) (hq : Rd K m q) : False := by
@@ -129,7 +129,7 @@ end
 /-! ## The inputs and the outputs -/
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
   {al : List V} {be : V} {point : List V} {ls : List (List (List V × Ones))} {lam : V} {j : Nat} {r : Option V}
   {L : LSt} {chi : List V} {p : BitVec 64} {st0 : MachineState} {d1 : MachineData}
 
@@ -162,7 +162,7 @@ theorem grpIn (h : P1095 C I k K m al be point ls lam j r L chi p st0) (hv : DV 
   rw [ha]
   exact off_shift hq (by omega)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **A partial of a range**: in the partials' block (owned with a task), at its offset. -/
 theorem parIn (hv : DV m point j L p st0.data d1)
     {s e : Nat} (hs : s < e) (he : e ≤ blkN L) {q : BitVec 64}

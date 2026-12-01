@@ -47,7 +47,7 @@ theorem cell32 (C i : Nat) :
     BitVec.toNat_ofNat]
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `LK` through writes in the return slot. -/
 theorem LK.keep8 {m : MachineData} (hb : BP m) {e : DataMem} {C i : Nat} (hL : LC m e C) {d d' : MachineData}

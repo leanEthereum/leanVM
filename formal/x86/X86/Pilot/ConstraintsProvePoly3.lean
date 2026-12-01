@@ -33,7 +33,7 @@ open X86.Pilot.StackOpenDefs (at')
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 def limA : List (Nat × Nat × Nat) :=
   [(0, 24, 32), (0, 48, 56), (0, 120, 128), (0, 152, 160), (0, 96, 104), (0, 768, 776)]
@@ -41,7 +41,7 @@ def limA : List (Nat × Nat × Nat) :=
 /-- A run's writes: a walk's (`lim`) and a callee's below the frame. -/
 def XL (K : Nat) (m : MachineData) (lim : List (Nat × Nat × Nat)) (q : BitVec 64) : Prop := Xof m lim q ∨ Bel K m q
 
-omit [XHost] in
+omit [XHostV] in
 theorem xl_mono {l l' : List (Nat × Nat × Nat)} (h : ∀ p ∈ l, p ∈ l') {q : BitVec 64}
     (hq : XL K m l q) : XL K m l' q :=
   hq.elim (fun hx => .inl (xof_sub h hx)) .inr

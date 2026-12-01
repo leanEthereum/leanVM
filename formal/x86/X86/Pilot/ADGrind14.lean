@@ -43,9 +43,9 @@ theorem ld_cond [Labels] (E : Env) {o c : Nat} (hc : c < 2 ^ 64) (hx : E.load 0 
   simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc, Nat.zero_mod]
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- A zero-size extra block dropped. -/
 theorem heap_drop0 {d : DataMem} {hs : List (BitVec 64)} {p : BitVec 64} (hH : Heap K m d hs [(p, 0)]) :
     Heap K m d hs [] := by
@@ -60,7 +60,7 @@ theorem heap_drop0 {d : DataMem} {hs : List (BitVec 64)} {p : BitVec 64} (hH : H
 omit [AllocModel] in
 theorem inOf_sums (m : MachineData) : (inOf m).sums = vecV m.dmem (sv m) := by simp only [inOf]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem vecV_len (d : DataMem) (v : BitVec 64) : (vecV d v).length = lenAt d v := by simp [vecV, elV]
 
 /-- **`sums` as at the entry.** -/

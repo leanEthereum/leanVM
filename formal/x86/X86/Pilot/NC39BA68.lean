@@ -15,7 +15,7 @@ open X86.Pilot.NC39BW X86.Pilot.NC39BE79 X86.Alloc X86.AllocModel
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 omit [AllocModel] in
 /-- No fold index folded: every slot zero. -/

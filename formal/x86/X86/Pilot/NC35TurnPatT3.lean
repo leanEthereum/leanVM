@@ -80,7 +80,7 @@ theorem q_apart {m : MachineData} {t : Nat} {d0 d : DataMem} {A : Alc} (hH : Hea
 
 end
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

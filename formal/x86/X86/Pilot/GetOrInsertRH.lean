@@ -41,13 +41,13 @@ theorem RC.keep {m : MachineData} {Q : BitVec 64} {i : Nat} {d d' : MachineData}
     ⟨fun p hp => hd ▸ cf.words p hp, hdf.trans cf.df, hd ▸ cf.kept⟩, w20, w24, w32, w40, w48, w56, w64, h0, h8,
     h16, h24, p0, hd ▸ fresh, hd ▸ adds, tags, tbl, hd ▸ frame⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- The rehash's frame environment. -/
 abbrev ER (m : MachineData) (d : MachineData) (ret : BitVec 64) : Env :=
   Env.ofMachine d [(G m, 176)] (fun _ => 0) ret
 
-omit [XHost] in
+omit [XHostV] in
 theorem ER_wf {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem d.dmem) {ret : BitVec 64} :
     (ER m d ret).WF := by
   have g := hpre.geo

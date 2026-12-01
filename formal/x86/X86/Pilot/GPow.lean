@@ -358,7 +358,7 @@ def mBytes : List UInt8 := [1, 2, 4, 8, 16, 32, 64, 128]
 theorem m_known : knownOk 1 mBytes [⟨1, 0, 8, .lit Mw⟩] = true := by decide
 
 section
-variable [XHost]
+variable [XHostV]
 
 def loT : BitVec 64 := (Labels.label loL).toBitVec
 def hiT : BitVec 64 := (Labels.label hiL).toBitVec
@@ -404,7 +404,7 @@ theorem f_nat {m : MachineData} (hpre : Pre m) : (F m).toNat + 104 = (rspOf m).t
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem kept3_cs : ∀ r ∈ kept3, calleeSaved r = true := by
   intro r hr
   simp only [kept3, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -485,7 +485,7 @@ structure AtB (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   kept : Kept m.dmem st.data.dmem
   hi : eOf m / 65536 ≠ 0
 
-omit [XHost] in
+omit [XHostV] in
 theorem fc (m : MachineData) : F m + BitVec.ofNat 64 56 - BitVec.ofNat 64 48 = F m + BitVec.ofNat 64 8 := by
   rw [show (56 : Nat) = 8 + 48 from rfl, BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.add_sub_cancel]
 

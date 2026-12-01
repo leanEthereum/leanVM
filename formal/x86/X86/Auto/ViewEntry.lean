@@ -20,7 +20,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot
 @[expose] public section
 
 section
-variable [XHost] {k fsz : Nat} {m0 : MachineData}
+variable [XHostV] {k fsz : Nat} {m0 : MachineData}
 
 /-- The entry's regions: the frame (`fsz + 8` bytes with the return address), then `rest`'s. -/
 def entryCells (m0 : MachineData) (fsz : Nat) (rest : List (Nat × Nat)) : List Rng :=

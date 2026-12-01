@@ -86,7 +86,7 @@ def wsC (m : MachineData) (j c : Nat) : List (Nat × BitVec 64) :=
   (104, BitVec.ofNat 64 (1024 * c)) :: (96, wP m j + BitVec.ofNat 64 (8192 * c)) :: (112, fS m c) :: wsJ m j
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the stack (1344 bytes below RSP to the return address, RSP 8 past a multiple of 16), the
 closure, `n`'s cell, the folds' `Vec` and buffer, each fold's first eight tables, the task's words and output, and
@@ -159,7 +159,7 @@ def Post (m m' : MachineData) : Prop :=
   DoneS m m'.dmem (eOf m) ∧ SameOutside m.dmem m'.dmem (Wr m (eOf m)) ∧ Saved m m'
 
 section
-variable [XHost]
+variable [XHostV]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
@@ -311,7 +311,7 @@ end
 /-! ## Places -/
 
 /-- The places, as numbers. -/
-theorem geo [XHost] {m : MachineData} (hpre : Pre m) :
+theorem geo [XHostV] {m : MachineData} (hpre : Pre m) :
     (Fb m).toNat = (rspOf m).toNat - 1248 ∧ (T m).toNat = (rspOf m).toNat - 1344 ∧
       (rspOf m).toNat + 8 ≤ 2 ^ 64 := by
   have hl := hpre.kLo

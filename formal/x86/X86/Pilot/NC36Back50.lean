@@ -32,7 +32,7 @@ theorem negZ {n : Nat} (h : 16 * n < 2 ^ 64) : CmpOp.apply .eq .W64 (BinOp.apply
     rfl
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The store walks' output slot: data memory, not wrapping, apart from the frame. -/
 theorem outS_ok {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) {i : Nat} (h1 : sOf m ≤ i)
@@ -81,7 +81,7 @@ theorem toNext {k : Nat} {m : MachineData} {i : Nat} {p : BitVec 64} {c : Nat} {
     (hcs .r12 rfl (by decide)).trans hC.rg.r12, (hcs .r13 rfl (by decide)).trans hC.rg.r13, h14,
     (hcs .r15 rfl (by decide)).trans hC.rg.r15⟩, hbs⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The return** after the last store. -/
 theorem toRet {m : MachineData} {i : Nat} (st1 : MachineState) (hbs : Bs m (i + 1) st1.data)
     (he : i + 1 = eOf m) (hpc : st1.pc = retOf m) (hsp : rspOf st1.data = rspOf m + 8#64)
@@ -89,7 +89,7 @@ theorem toRet {m : MachineData} {i : Nat} (st1 : MachineState) (hbs : Bs m (i + 
   rw [he] at hbs
   exact ⟨hpc, hsp, hbs.done, hbs.fr, hbs.lv, hcs, hbs.cf.kept, hbs.cf.df⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The callee-saved registers a store-and-return walk pops, from the frame's words. -/
 theorem popped {m d : MachineData} {E : Env} (hcf : CallFrame m (R 80 m) (ws m) d)
     (hl : ∀ o, o + 8 ≤ 88 → E.load 0 o 8 = word d.dmem (R 80 m + BitVec.ofNat 64 o)) {d1 : MachineData}

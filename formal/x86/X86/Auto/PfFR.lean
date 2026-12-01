@@ -21,9 +21,9 @@ open X86.Code.F.Keccak256_path_fold_ec9af614
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem e0_none {a : BitVec 64} (h : InHints m.dmem (hOf m) hs a ∨ m.dmem.get? a = none) :
     (E0 hs m).dmem.get? a = none := by
   rcases h with h | h

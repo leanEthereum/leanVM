@@ -26,7 +26,7 @@ def Filled (g : Nat → BitVec 64) (st : MachineState) : Prop :=
   ∀ t < (g Reg64.rdx.idx).toNat, word st.data.dmem (g 18 + BitVec.ofNat 64 (8 * t)) = BitVec.ofNat 64 t
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)}
+variable [XHostV] {k : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)}
 
 end
 

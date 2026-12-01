@@ -131,7 +131,7 @@ def spillS (S : SState) : Bool :=
 def splatS (S : SState) (a b : Sym) : Bool :=
   (List.range 16).all fun j => loadSym S.mem 0 (544 + 8 * j) 8 == spW a b (j % 4)
 
-variable [XHost]
+variable [XHostV]
 
 theorem accV_spill (m : MachineData) (t : Nat) {w : Nat} (hw : w < 32) :
     accV m t (4 * (7 - w / 4) + w % 4) = accW m t w := by

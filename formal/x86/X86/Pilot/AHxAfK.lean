@@ -52,7 +52,7 @@ theorem cf8' {m d : MachineData} (h : CallFrame m (R 216 m) (ws8 m) d) :
   simp only [ApplyHint.ws, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact hw (by simp [ws8])
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem step379 {k : Nat} (hp : Placed code k) (hkw : Spec (Labels.label kwL) KWordAt.Pre KWordAt.Post)
     {m : MachineData} (hpre : ApplyHint.Pre m) (hb : BP m) {st : MachineState} (ha : ArmAt k 1 m st) :

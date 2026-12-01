@@ -15,7 +15,7 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PSumDefs X86.Pilot.PSumCut
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {k : Nat}
+variable [AllocModel] [XHostV] {k : Nat}
 
 /-- **A chunk's elements**, from its first to the next chunk or the sums' end. -/
 theorem elems (hs : Steps k) {m : MachineData} (hpre : Pre m) {g : G} {c : Nat} :
@@ -64,7 +64,7 @@ theorem round (hs : Steps k) {m : MachineData} (hpre : Pre m) {g : G} {st : Mach
   · exact .inl ⟨c, h'⟩
   · exact .inr h'
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A round's fuel is positive. -/
 theorem fuel_pos {m : MachineData} {g : G} (h : GOk m g) : 0 < g.f := by
   have := h.gt

@@ -20,9 +20,9 @@ open X86.Code.F.Link_365d34c1 X86.Auto.LinkT
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHostV] {k : Nat} {m : MachineData}
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A leaf's write in one range of one region. -/
 theorem inLim_one {env : Env} {r lo hi : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     {a : BitVec 64} (h : InLim env [(r, lo, hi)] a) : b.toNat + lo ≤ a.toNat ∧ a.toNat < b.toNat + hi := by
@@ -33,7 +33,7 @@ theorem inLim_one {env : Env} {r lo hi : Nat} {b : BitVec 64} {sz : Nat} (hb : e
   obtain ⟨rfl, rfl⟩ := hb'
   exact ⟨h1, h2⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- The cell: 24 bytes of its page. -/
 theorem cellIn {d : MachineData} {mw : MemW} (he : Ef m (MOf m) d mw) {x : Nat}
     (hx : x / 65536 < lenAt d.dmem (MOf m)) :
@@ -47,11 +47,11 @@ theorem cellIn {d : MachineData} {mw : MemW} (he : Ef m (MOf m) d mw) {x : Nat}
   rw [X86.Sym.toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem cmp8_zero (x : BitVec 64) : CmpOp.apply .eq .W8 x (BitVec.ofNat 64 0) = decide (x.toNat % 256 = 0) := by
   by_cases h : x.toNat % 256 = 0 <;> simp [CmpOp.apply, low, Width.bits, BitVec.toNat_eq, h]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The cell's state as the decoded `Mem` reads it. -/
 theorem cellSt {d : DataMem} {x : Nat} (hx : x / 65536 < lenAt d (MOf m)) :
     ((memOf d (MOf m)).cell x).st = (wordN d (cellAddr d (MOf m) x + BitVec.ofNat 64 20) 1).toNat := by
@@ -62,11 +62,11 @@ theorem cellSt {d : DataMem} {x : Nat} (hx : x / 65536 < lenAt d (MOf m)) :
 attribute [local irreducible] mOf
 
 per_turn [0, 1] shift 20 in
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem oEqₜ : cOₜ = { cAₜ with heap := cAₜ.heap ++ [(.var gₜ(21), .lit 24)], hregs := [] } := rfl
 
 per_turn [0, 1] shift 20 in
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem dEqₜ : cDₜ = { cJₜ with heap := [], hregs := [] } := rfl
 
 per_turn [0, 1] shift 20 in

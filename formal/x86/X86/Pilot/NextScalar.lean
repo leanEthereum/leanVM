@@ -96,7 +96,7 @@ theorem absorb_len {s : Sponge} (hs : s.pending.length ≤ 4) (c0 c1 t : BitVec 
     omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: no challenge held, at most four scalars pending; the transcript, the result, the proof record,
 the stream element (when in bounds) and the stack data memory, apart, not wrapping; the stack aligned and DF clear, as
@@ -175,11 +175,11 @@ theorem fr_nat {m : MachineData} (hpre : Pre m) :
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr32 (m : MachineData) : Fr m + BitVec.ofNat 64 32 = rspOf m := by
   unfold Fr F; rw [← add_ofNat_add]; exact BitVec.sub_add_cancel _ _
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr40 (m : MachineData) : Fr m + BitVec.ofNat 64 40 = rspOf m + 8#64 := by
   rw [← fr32 m, BitVec.add_assoc]
   exact congrArg _ (by decide)

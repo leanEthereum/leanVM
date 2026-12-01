@@ -24,7 +24,7 @@ theorem wI_ok2 : (wI.S2.reg .rsp == some (.ptr 0 120) && wI.S2.reg .rdi == some 
     writesWithin wI.S2 [(0, 120, 128), (0, 736, 992)] && wI.S2.regions == [1024, 40]) = true := by
   decide +kernel
 
-variable [XHost]
+variable [XHostV]
 
 /-- `g_pow`'s tables as the model reads them, kept. -/
 theorem gpow_eq {m d : MachineData} (hpre : Pre m) (hf : SameOutside m.dmem d.dmem (InRange (T m) 1104))

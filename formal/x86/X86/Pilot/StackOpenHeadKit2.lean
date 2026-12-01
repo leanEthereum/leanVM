@@ -38,7 +38,7 @@ theorem wordsAt_shift {d : DataMem} {a : BitVec 64} {c : Nat} {ws : List (Nat ×
     exact this
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem bG {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) : B m = G m + BitVec.ofNat 64 32 := by
   have := aG hpre 0
@@ -61,12 +61,12 @@ theorem ws_ofG {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {d :
     {ws : List (Nat × BitVec 64)} (h : WordsAt d (G m) (shiftWs 32 ws)) : WordsAt d (B m) ws := by
   rw [bG hpre]; exact wordsAt_shift.mpr h
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Memories that agree everywhere are equal. -/
 theorem dmem_ext {d d' : DataMem} (h : ∀ q, d'.get? q = d.get? q) : d' = d :=
   Std.ExtHashMap.ext_getElem? fun q => by simpa only [Std.ExtHashMap.get?_eq_getElem?] using h q
 
-omit [XHost] in
+omit [XHostV] in
 /-- `Body` through a step that changes no memory, RSP or DF. -/
 theorem Body.of_mem {K : Nat} {m : MachineData} {st st' : MachineState} (h : Body K m st)
     (hd : st'.data.dmem = st.data.dmem) (hsp : rspOf st'.data = rspOf st.data) (hdf : st'.data.df = st.data.df) :
@@ -75,7 +75,7 @@ theorem Body.of_mem {K : Nat} {m : MachineData} {st st' : MachineState} (h : Bod
     by rw [hd]; exact h.fr, by rw [hd]; exact h.lv, by rw [hd]; exact h.psOk, by rw [hd]; exact h.ri,
     by rw [hd]; exact h.ood⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- The cut's frame over the entry, while nothing is freed. -/
 theorem _root_.X86.Pilot.StackOpenCuts.Body.cfm {K : Nat} {m : MachineData} {st : MachineState} (h : Body K m st)
     (hk : Kept m.dmem st.data.dmem) :
@@ -115,7 +115,7 @@ theorem stack_some {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) 
   have := hm ((q - W (FR + 48 + K) m).toNat) h
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
 
-omit [XHost] in
+omit [XHostV] in
 /-- `Body.fr`'s frame from a step's. -/
 theorem cls_wr {K : Nat} {m : MachineData} {d : DataMem} (hk : Kept m.dmem d) {q : BitVec 64} (h : Cls K m d q) :
     Wr K m q := by
@@ -124,7 +124,7 @@ theorem cls_wr {K : Nat} {m : MachineData} {d : DataMem} (hk : Kept m.dmem d) {q
   · exact .inr (.inr (.inl h))
   · exact .inr (.inr (.inr (.inl (WdcKit.none_of_kept hk h))))
 
-omit [XHost] in
+omit [XHostV] in
 /-- `Body.fr`'s frame from a step's, over the erased entry. -/
 theorem cls_wrE {K : Nat} {m : MachineData} {d : DataMem} (hk : Kept (mE m).dmem d) {q : BitVec 64}
     (h : Cls K m d q) : Wr K m q := by
@@ -148,7 +148,7 @@ theorem cls_wb {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {d :
   · exact .inl h
   · exact .inr (.inl h)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A block fresh since the entry** keeps its words through a step. -/
 theorem blk_word {m : MachineData} {d d' : DataMem} {p : BitVec 64} {c : Nat} (hb : WdcModel.Blk m d p c)
     (hf : SameOutside d d' (Wb m d)) {o : Nat} (ho : o + 8 ≤ c * 8) : word d' (at' p o) = word d (at' p o) := by
@@ -161,13 +161,13 @@ theorem blk_word {m : MachineData} {d d' : DataMem} {p : BitVec 64} {c : Nat} (h
   · rw [h] at h1; exact absurd h1 (by decide)
   · rw [h0] at h; exact absurd h (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A block fresh since the entry** stays one through a step that keeps data memory and its registry entry. -/
 theorem blk_keep {m : MachineData} {d d' : DataMem} {p : BitVec 64} {c : Nat} (hb : WdcModel.Blk m d p c)
     (hk : Kept d d') (hl : live d' p = live d p) : WdcModel.Blk m d' p c :=
   ⟨hb.nz, hl.trans hb.live, hb.map.of_kept hk, hb.nw, hb.ag, hb.fr⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block's first byte is not a fresh block's. -/
 theorem blk_ne {m : MachineData} {d d1 : DataMem} {p p' : BitVec 64} {c n : Nat} (hb : WdcModel.Blk m d p c)
     (hc : 0 < c) (hF : Fresh d d1 p' n) (hn : 0 < n) : p ≠ p' := by
@@ -188,14 +188,14 @@ theorem ps_cls {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {d :
   · rw [hps q hq] at h; rw [h] at hs; exact absurd hs (by decide)
 
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a fresh block was not data memory. -/
 theorem fresh_none {d d' : DataMem} {p q : BitVec 64} {n : Nat} (hF : Fresh d d' p n) (h : InRange p n q) :
     d.get? q = none := by
   have := hF.2.1 (q - p).toNat h
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block's first byte is data memory. -/
 theorem blk0 {m : MachineData} {d : DataMem} {p : BitVec 64} {c : Nat} (hb : WdcModel.Blk m d p c) (hc : 0 < c) :
     (d.get? p).isSome := by

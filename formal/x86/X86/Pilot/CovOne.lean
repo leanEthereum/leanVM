@@ -31,7 +31,7 @@ def P171 (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 def P1X (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   P171 m0 g d ∧ g 19 = g Reg64.rdx.idx ∧ g 20 = g Reg64.rdx.idx
 
-variable [XHost] {k : Nat} {m0 : MachineData}
+variable [XHostV] {k : Nat} {m0 : MachineData}
 
 omit [AllocModel] in
 end

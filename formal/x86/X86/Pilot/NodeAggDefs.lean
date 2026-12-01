@@ -36,7 +36,7 @@ open X86.Pilot.NodeAggModel X86.Pilot.NodeAggCallees
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-! ## The entry's values -/
 

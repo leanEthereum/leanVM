@@ -17,7 +17,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {C : Callees} {K k : Nat} {m : MachineData} {phi : List V} {lam : V}
+variable [XHostV] [AllocModel] {C : Callees} {K k : Nat} {m : MachineData} {phi : List V} {lam : V}
   {st s0 : MachineState} {d : MachineData}
 
 /-- A frame byte is none of `dispatch`'s writes. -/

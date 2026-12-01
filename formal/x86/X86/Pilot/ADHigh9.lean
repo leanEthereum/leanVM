@@ -19,7 +19,7 @@ open X86.Pilot.ADWalks X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- `RdA` through a walk that writes no memory. -/
 theorem RdA.keep (hpre : Pre K Kc m) {n j : Nat} {st : MachineState} (h : RdA K m n j st) {d' : MachineData}

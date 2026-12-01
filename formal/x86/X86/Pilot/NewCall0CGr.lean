@@ -64,7 +64,7 @@ theorem TG.keep (hpre : Pre m) {x : WS} {d d' : DataMem} (h : TG m i x d) {Y : B
   exact ⟨hs.trans h.sp, h.pend, (w 328 (by decide)).trans h.pr, (w 336 (by decide)).trans h.off, h.olt,
     (w 344 (by decide)).trans h.oo, h.oolt, (g 352 (by decide)).trans h.chk⟩
 
-variable [XHost] {d0 : DataMem}
+variable [XHostV] {d0 : DataMem}
 
 /-- **A `grind_check` call** from a walk's leaf. -/
 theorem gr_call {k ret b : Nat} {env : Env}

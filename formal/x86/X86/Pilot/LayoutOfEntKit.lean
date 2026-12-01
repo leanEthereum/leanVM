@@ -19,7 +19,7 @@ theorem blocks_mem {q : Nat × Nat} (h : q ∈ Boundary.blocks) :
     q = (26, 512) ∨ q = (28, 240) ∨ q = (29, 96) ∨ q = (30, 160) := by
   simpa [Boundary.blocks] using h
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A side kept** by writes missing its four blocks and its header, the registry's entries at them kept. -/
 theorem BSide.keep {m : MachineData} {G : Nat → BitVec 64} {v : BitVec 64} {b : Bool} {d d' : DataMem}

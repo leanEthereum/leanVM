@@ -21,7 +21,7 @@ open X86.Pilot.FromElemUsize (zero_test)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The words the entry walk leaves in the frame. -/
 theorem wordsA {r : BitVec 64} {m : MachineData} (h : Pre m) {S : SState} {st : MachineState}
@@ -60,7 +60,7 @@ structure AtJ (k : Nat) (m : MachineData) (p : BitVec 64) (st : MachineState) : 
     InRange (W m) (stack + 232) q ∨ m.dmem.get? q = none)
   cf : CallFrame m (R 64 m) (ws m) st.data
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem hsl (m : MachineData) (o : Nat) : R 64 m + BitVec.ofNat 64 (16 + o) = slot m + BitVec.ofNat 64 o := by
   unfold slot; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 

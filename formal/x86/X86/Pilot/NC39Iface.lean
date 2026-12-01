@@ -17,21 +17,21 @@ open X86.Sym X86.AllocModel X86.Code.F.New_call_08289a04 X86.Pilot.NC39Model
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-! ## The registry -/
 
 /-- The registry at the entry's data memory: as in `d`, in `d'`. -/
 def Lv (m : MachineData) (d d' : DataMem) : Prop := ∀ q, (m.dmem.get? q).isSome → live d' q = live d q
 
-omit [XHost] in
+omit [XHostV] in
 theorem Lv.refl {m : MachineData} {d : DataMem} : Lv m d d := fun _ _ => rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem Lv.trans {m : MachineData} {d1 d2 d3 : DataMem} (h1 : Lv m d1 d2) (h2 : Lv m d2 d3) : Lv m d1 d3 :=
   fun q hq => (h2 q hq).trans (h1 q hq)
 
-omit [XHost] in
+omit [XHostV] in
 theorem Lv.all {m : MachineData} {d d' : DataMem} (h : ∀ q, live d' q = live d q) : Lv m d d' := fun q _ => h q
 
 /-- `P` reached, the registry at the entry's data memory as at `st`. -/

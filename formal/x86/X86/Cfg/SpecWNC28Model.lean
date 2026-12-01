@@ -55,7 +55,7 @@ open X86.Sym X86.Pilot.NC28Kit
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the range's slots, the stack below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop :=

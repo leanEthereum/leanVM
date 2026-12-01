@@ -26,7 +26,7 @@ open X86.Code.F.Keccak256_path_fold_ec9af614
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
 
 /-- **Back from `th`**: the leaf's block holds the fold over the first `z + 1` entries. -/
 def IT (hs : List Strm) (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -175,7 +175,7 @@ theorem thPre {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st st1 : Ma
     exact fun i hi => (hro' _ (DispatchKit.inRange_self hn (by have := KeccakF.rcBytes_length; omega))).trans
       (hrc i hi)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem be32_congr {a b : Nat} (h : a % 2 ^ 32 = b % 2 ^ 32) : NewCall0SModel.be32 a = NewCall0SModel.be32 b := by
   unfold NewCall0SModel.be32
   have e1 : a / 2 ^ 24 % 256 = b / 2 ^ 24 % 256 := by omega
@@ -184,7 +184,7 @@ theorem be32_congr {a b : Nat} (h : a % 2 ^ 32 = b % 2 ^ 32) : NewCall0SModel.be
   have e4 : a % 256 = b % 256 := by omega
   rw [NewCall0SKit14.u8 e1, NewCall0SKit14.u8 e2, NewCall0SKit14.u8 e3, NewCall0SKit14.u8 e4]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A word shifted to the top of 32 bits: `be32` of its low byte. -/
 theorem be32_shl24' (x : BitVec 64) :
     (List.range 4).map (byteOf (BinOp.apply .shl .W32 x (BitVec.ofNat 64 24))) =
@@ -271,7 +271,7 @@ theorem thMsg {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st st1 : Ma
     X86.Auto.Pfx.bytes_dg (hm16 128 (by omega)) (x := (prZ m (g 18).toNat).2) (by
       unfold dgAt; rw [e3, w128, w136]; exact hb1)]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ap_add32 (a b : BitVec 64) :
     (BinOp.apply .add .W32 a b).toNat = (a.toNat % 2 ^ 32 + b.toNat % 2 ^ 32) % 2 ^ 32 := by
   simp only [BinOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_add]

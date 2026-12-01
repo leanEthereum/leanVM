@@ -49,7 +49,7 @@ structure L37 (m : MachineData) (e : DataMem) : Prop where
   clt : clA m < 2 ^ 28
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The point 37: the registers, the caller's words, memory changed since `e` in the window only. -/
 structure H37 (k : Nat) (m : MachineData) (e : DataMem) (st : MachineState) : Prop where

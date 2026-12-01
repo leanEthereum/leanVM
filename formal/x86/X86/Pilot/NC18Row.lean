@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_d408634f X86.Pilot.NC18Model X86.Pilot.NC18Walk
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- The first search's head: the halving at `8r` from `base` over `size` formulas. -/
 structure Srch (k : Nat) (m : MachineData) (r base size : Nat) (st : MachineState) : Prop where
@@ -106,15 +106,15 @@ theorem Fix.of_eq {m d d' : MachineData} {r : Nat} (h : Fix m r d) (hd : d'.dmem
 
 /-! ## Arithmetic of the walks -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem toN (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := BitVec.ofNat_toNat 64 x |>.trans (BitVec.setWidth_eq x)
 
-omit [XHost] in
+omit [XHostV] in
 theorem mul8 {r : Nat} : BinOp.apply .mul .W64 (BitVec.ofNat 64 r) (BitVec.ofNat 64 8) = BitVec.ofNat 64 (8 * r) := by
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [Nat.mul_comm, BitVec.ofNat_mul]
 
-omit [XHost] in
+omit [XHostV] in
 theorem nF_lt (m : MachineData) : nF m < 2 ^ 64 := (word m.dmem (hdrP m + BitVec.ofNat 64 16)).isLt
 
 /-! ## The row head -/

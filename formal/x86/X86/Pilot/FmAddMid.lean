@@ -62,9 +62,9 @@ theorem Grown.keep [AllocModel] {d d1 d2 : DataMem} {p0 p : BitVec 64} {n0 n : N
 theorem self_add_sub (p q : BitVec 64) : p + BitVec.ofNat 64 (q - p).toNat = q := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a grown block: in the entry's block (written by the call) or not data memory at the entry. -/
 theorem wr_of_grown {m : MachineData} {d : DataMem} {p : BitVec 64} {n : Nat}
     (hg : Grown m.dmem d (ptrM m) (blkM m) p n) {q : BitVec 64} (hq : InRange p n q) :
@@ -75,7 +75,7 @@ theorem wr_of_grown {m : MachineData} {d : DataMem} {p : BitVec 64} {n : Nat}
     have := hg.1 _ hq (by rw [self_add_sub]; exact h)
     rwa [self_add_sub] at this
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte no longer data memory: written by the call or not data memory at the entry. -/
 theorem wr_of_none {m : MachineData} {d : DataMem}
     (hf : SameOutside m.dmem d (fun q => Wr m q ∨ m.dmem.get? q = none)) {q : BitVec 64} (h : d.get? q = none) :
@@ -84,7 +84,7 @@ theorem wr_of_none {m : MachineData} {d : DataMem}
   · exact hw
   · rw [hf q hw] at h; exact .inr h
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem blk_ne {m : MachineData} (hc : capM m ≠ 0) : blkM m = capM m * 40 := by
   unfold blkM blkAt; unfold capM at hc; simp only [hc, ↓reduceIte]; rfl
 

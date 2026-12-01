@@ -42,9 +42,9 @@ theorem eqL_esAt (d : DataMem) (p : BitVec 64) (n : Nat) (j : Nat) :
   rw [this, elOf_eAt]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a fresh block was not data memory. -/
 theorem fresh_none {d d' : DataMem} {p : BitVec 64} {n : Nat} (h : Fresh d d' p n) {q : BitVec 64}
     (hq : InRange p n q) : d.get? q = none := by
@@ -110,7 +110,7 @@ theorem eqtOwn {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machine
     have := fresh_none hfr (inRange_add hfr.1 hi)
     exact bd_gone bd (none_of_kept h.k1 this)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **Back from `eq_table`**: the slot's block was not data memory at the call. -/
 theorem eqtFresh {st1 st2 : MachineState} {D o n : Nat} {G0 : BitVec 64}
     (hdi : EqTableSerial.outOf st1.data = G0 + BitVec.ofNat 64 o)

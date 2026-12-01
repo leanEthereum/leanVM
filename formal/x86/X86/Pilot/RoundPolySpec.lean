@@ -22,7 +22,7 @@ def asL : Label := X86.Code.F.Add_scalar_364b598d.sym
 theorem fix_le (m : MachineData) : fixOf m ≤ 1 := by unfold fixOf; split <;> omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Past coefficient `j`, at 21. -/
 structure Mid (k : Nat) (m : MachineData) (j : Nat) (st : MachineState) : Prop where
@@ -39,12 +39,12 @@ structure Mid (k : Nat) (m : MachineData) (j : Nat) (st : MachineState) : Prop w
   df : st.data.df = m.df
   tr : Tr m st.data.dmem (doneL m (j + 1))
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem bR (m : MachineData) : B m = R 48 m + BitVec.ofNat 64 8 := by
   have := bofs m 0
   rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem eq16 {a b : Nat} (ha : 16 * a < 2 ^ 64) (hb : 16 * b < 2 ^ 64)
     (h : BitVec.ofNat 64 (16 * a) = BitVec.ofNat 64 (16 * b)) : a = b := by
   have := congrArg BitVec.toNat h

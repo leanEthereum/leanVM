@@ -59,7 +59,7 @@ theorem wsKeep {d d' d0 : DataMem} {m : MachineData} {L : LSt} (hw : WordsAt d (
     · exact agIn a3 88 (by decide)
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
 
 end
 

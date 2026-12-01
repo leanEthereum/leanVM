@@ -17,9 +17,9 @@ open X86.Pilot.CoarsenWalks X86.Code.F.Gkr_coarsen_2f593fe4
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem rdx_eq (m : MachineData) : reg m .rdx = BitVec.ofNat 64 (nOf m) := by
   unfold nOf; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 

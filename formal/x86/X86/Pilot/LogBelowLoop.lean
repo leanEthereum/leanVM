@@ -90,7 +90,7 @@ theorem inc_eq {j : Nat} (hj : j < 64) :
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The call to `dlog`**, from a frame holding `bound` and `x`, to `At59`. -/
 theorem dlogCall {k : Nat} (hdlog : Spec (Labels.label dlogL) Dlog.Pre Dlog.Post) {m : MachineData} (hpre : Pre m)

@@ -31,7 +31,7 @@ theorem pA0 (m : MachineData) (p : Nat) : pA m p 0 = phP m p := by
 theorem dlI0 (m : MachineData) (p : Nat) : dlI m p 0 = [] := rfl
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

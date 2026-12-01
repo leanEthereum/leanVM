@@ -106,7 +106,7 @@ theorem P.of {m : MachineData} (h : BumpPre m) : P m :=
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.1,
     h.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.2⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- **At the loop head before turn `i`.** -/
 structure Inv (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
@@ -126,7 +126,7 @@ structure Inv (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop w
   dec : memOf st.data.dmem (MOf m) = (mdl m i).2
   out : u32s st.data.dmem (oOf m) i = (mdl m i).1
 
-omit [XHost]
+omit [XHostV]
 
 /-! ## Numbers -/
 

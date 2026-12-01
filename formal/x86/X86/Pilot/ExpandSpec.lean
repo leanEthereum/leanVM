@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.New_call_50580ca7 X86.Pilot.ExpandWalks X86.Pilot.Expand
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The term loop**: from any term's head, `reduce`'s return. -/
 theorem termLoop {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label partL) Partial.Pre Partial.Post)

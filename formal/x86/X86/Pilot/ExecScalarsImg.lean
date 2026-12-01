@@ -91,7 +91,7 @@ theorem big_of {l : Label} {bs : List UInt8} (hc : (image.find l).bind (constByt
   have hu := usizes_of (ds := ds) hc
   exact ⟨ds, a, hf, by omega, by omega⟩
 
-variable [XHost]
+variable [XHostV]
 
 theorem lab_nat (hb : image.AtBinary) {l : Label} {ds : List Directive} {a : Nat} (hf : image.find l = some (ds, a))
     (ha : a < 2 ^ 64) : (Labels.label l).toBitVec.toNat = a := by
@@ -151,11 +151,11 @@ structure ImgOk (m : MachineData) : Prop where
   p : image.All fun l ds _ => Apart (Labels.label l).toBitVec (usizes ds) (progP m) 24
   r : ∀ pc < (ctx m).nops, image.All fun l ds _ => Apart (Labels.label l).toBitVec (usizes ds) (opA m pc) 40
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem data_size (b : ByteArray) : b.data.size = b.size := by cases b; rfl
 
-omit [XHost] [AllocModel] in
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem pairs : apartI GPow.loL GPow.hiL 524288 524288 = true ∧
     apartI ".Lswitch.4c146abcf72c"
       ".Lanon.f689912efc3e" 3 416 = true ∧ lowI MemCell.Ld 24 = true ∧

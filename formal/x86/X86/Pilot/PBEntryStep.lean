@@ -107,7 +107,7 @@ theorem born_of {m d : MachineData} (hk : Kept m.dmem d.dmem) {q : BitVec 64} (h
     rw [h] at this
     exact absurd this (by decide)
 
-variable [XHost]
+variable [XHostV]
 
 end
 

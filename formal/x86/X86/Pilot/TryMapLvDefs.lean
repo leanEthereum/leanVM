@@ -50,7 +50,7 @@ theorem OA.keep {m : MachineData} {d d' : DataMem} {i : Nat} (h : OA m d i)
 
 /-- `Post`, every registry entry at a data byte of the entry kept, the three layouts' blocks live and pairwise
 apart. -/
-def PostLv [XHost] (m m' : MachineData) : Prop :=
+def PostLv [XHostV] (m m' : MachineData) : Prop :=
   Post m m' ∧ LvE m m'.dmem ∧ (∀ t < 3, LvL m m'.dmem (outOf m + BitVec.ofNat 64 (32 * t)) t) ∧
     ∀ t < 3, ∀ t' < t, nT m t ≠ 0 → nT m t' ≠ 0 →
       Apart (word m'.dmem (outOf m + BitVec.ofNat 64 (32 * t) + BitVec.ofNat 64 8)) (8 * nT m t)

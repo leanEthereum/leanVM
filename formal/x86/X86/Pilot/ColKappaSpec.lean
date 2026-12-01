@@ -59,7 +59,7 @@ theorem entries {d : DataMem} {q lb : BitVec 64}
       rw [fw _ (by omega), h16, val_adjS]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **To the tables' loop**: `malloc(3792)`, the first loop and the stores. -/
 theorem toC {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost))

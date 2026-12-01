@@ -108,7 +108,7 @@ end
 /-! ## The entry -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- At directive 10: the pushes made, RSP aligned. -/
 structure At10 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -177,7 +177,7 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
 /-- `wA`'s environment from `At10`. -/
 abbrev EA (k : Nat) (m d : MachineData) : Env := Env.ofMachine d (RA m) (fun _ => 0) (Host.addrOf (k + 35)).toBitVec
 
-omit [XHost] in
+omit [XHostV] in
 theorem RA_wf {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem d.dmem) {ret : BitVec 64} :
     (Env.ofMachine d (RA m) (fun _ => 0) ret).WF := by
   have g := hpre.geo
@@ -254,7 +254,7 @@ theorem ret0 {k : Nat} {m : MachineData} (hpre : Pre m) {st st' : MachineState} 
     simp only [List.mem_cons, List.not_mem_nil, or_false] at this
     rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> exact absurd (by simp [pops]) hq'
 
-omit [XHost] in
+omit [XHostV] in
 /-- Writes in the stack below the return address or in `out` keep the registry. -/
 theorem liveTO {m : MachineData} (hpre : Pre m) {d d' : DataMem}
     (hf : SameOutside d d' (fun q => InRange (T m) (stack + 304) q ∨ InRange (outOf m) 24 q)) :
@@ -272,7 +272,7 @@ theorem liveTO {m : MachineData} (hpre : Pre m) {d d' : DataMem}
     · rw [inRange_iff hpre.oNw, toNat_add_ofNat _ _ (by omega)] at hx
       omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- A word of the header: the caller's while nothing in `Wr` covers it. -/
 theorem hdr_word {m : MachineData} (hpre : Pre m) {p : BitVec 64} {d : DataMem} (hf : SameOutside m.dmem d (Wr m p))
     (hF : Fresh m.dmem d p (128 * nOf m)) {o : Nat} (ho : o + 8 ≤ 24) :
@@ -451,19 +451,19 @@ theorem fromB {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {p
       · exact .inr (.inr (.inr h))
       · exact .inl h
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `rows * width` as the binary multiplies it. -/
 theorem mul_val (m : MachineData) : BinOp.apply .mul .W64 (reg m .rcx) (reg m .rdx) = BitVec.ofNat 64 (nOf m) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_mul, BitVec.toNat_ofNat]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem n57 {m : MachineData} (hpre : Pre m) : nOf m < 2 ^ 57 := by
   have := hpre.nb
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- `posix_memalign`'s window: 24 above the frame's base, `stack` below. -/
 theorem win_nat {m : MachineData} (hpre : Pre m) {d : MachineData} (hsp : rspOf d = L m + BitVec.ofNat 64 24) :
     (win d).toNat = (L m).toNat + 24 - stack ∧ (L m).toNat + 24 ≥ stack ∧ (T m).toNat ≤ (L m).toNat + 24 - stack ∧
@@ -479,7 +479,7 @@ theorem win_nat {m : MachineData} (hpre : Pre m) {d : MachineData} (hsp : rspOf 
   unfold win
   rw [hsp, toNat_below (by omega), hL24]
 
-omit [XHost] in
+omit [XHostV] in
 theorem pm_pre {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem d.dmem)
     (hsp : rspOf d = L m + BitVec.ofNat 64 24) (hdi : reg d .rdi = L m + BitVec.ofNat 64 64) (hdf : d.df = false) :
     PosixMemalignPre d := by
@@ -496,7 +496,7 @@ theorem pm_pre {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.d
   · rw [hdi]; unfold Apart; omega
   · rw [hdi]; unfold Apart; omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- `posix_memalign`'s frame misses the pushes and the return address. -/
 theorem pm_avoid {m : MachineData} (hpre : Pre m) {d d' : MachineData} (hk : Kept m.dmem d.dmem)
     (hsp : rspOf d = L m + BitVec.ofNat 64 24) {p : BitVec 64} {n : Nat} (hF : Fresh d.dmem d'.dmem p n) :
@@ -528,7 +528,7 @@ theorem pm_avoid {m : MachineData} (hpre : Pre m) {d d' : MachineData} (hk : Kep
   · rw [inRange_iff base_nw, ha] at hx; omega
   · rw [inRange_iff wn, hw, ha] at hx; omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- `posix_memalign`'s frame lies in `Wr`. -/
 theorem pm_wr {m : MachineData} (hpre : Pre m) {d : MachineData} (hsp : rspOf d = L m + BitVec.ofNat 64 24)
     {p : BitVec 64} {q : BitVec 64}

@@ -18,7 +18,7 @@ open X86.Code.F.Layout_boundary_blocks_9b0efd2c (code jumps)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHostV] {k : Nat} {m : MachineData}
 
 /-- **`malloc(96)`** from the merge: one bridge. -/
 theorem cut2 (hp : Placed code k) (hpre : Pre m)

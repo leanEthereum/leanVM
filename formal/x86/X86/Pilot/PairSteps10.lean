@@ -17,7 +17,7 @@ open X86.Pilot.PairSteps X86.Pilot.PairSteps2 X86.Pilot.PairSteps6 X86.Pilot.Pai
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem back_of {kk : Nat} (hp : Placed code kk) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) {t k : Nat} (st : MachineState) (hA : ATb kk m t k st) {S0 S1 S2 S3 : SState}

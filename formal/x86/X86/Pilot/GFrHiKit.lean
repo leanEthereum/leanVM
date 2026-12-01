@@ -22,14 +22,14 @@ open X86.Pilot.AddScalar (selfOf keep_of)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The window loop's words: `self` and the captures' copies. -/
 def wsC (m : MachineData) : List (Nat × BitVec 64) :=
   [(24, selfOf m), (72, G m + BitVec.ofNat 64 36), (80, G m + BitVec.ofNat 64 112), (88, G m + BitVec.ofNat 64 136),
     (96, G m + BitVec.ofNat 64 376)]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem wsC_o {m : MachineData} : ∀ p ∈ wsC m, 8 ≤ p.1 ∧ p.1 + 8 ≤ 632 := by
   intro p hp
   simp only [wsC, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -50,7 +50,7 @@ structure HHead (K k : Nat) (m : MachineData) (n0 w : Nat) (st : MachineState) :
   cp : WordsAt st.data.dmem (G m) (wsC m)
   fx : Fix K m st.data
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem shl6 {a b : Nat} (h : 64 * (a + b) < 2 ^ 64) :
     BinOp.apply .shl .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b)) (BitVec.ofNat 64 6) =
       BitVec.ofNat 64 (64 * (a + b)) := by

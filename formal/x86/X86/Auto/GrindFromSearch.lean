@@ -25,7 +25,7 @@ open X86.Pilot.FoldReduce (Enc)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 def Srch (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Kp m d.dmem ∧ g 21 = BitVec.ofNat 64 (laneN (tIn m))
@@ -103,7 +103,7 @@ theorem ffPreV (hpre : PreV m) {d : MachineData} (hk : Kept m.dmem d.dmem) (hw :
   · rw [hsp, toNat_add_ofNat _ _ (by omega)]
     omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `find_first`'s captures (at `b + o`) from the four words they are read from. -/
 theorem ffCaps {d : MachineData} {b : BitVec 64} {o : Nat} (hbc : FindFirst.bc d = b + BitVec.ofNat 64 o)
     {t l f p : BitVec 64} (h0 : word d.dmem (b + BitVec.ofNat 64 o) = t)

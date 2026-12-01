@@ -39,7 +39,7 @@ theorem runs_stream_le {α : Type} {P : Mv α} {s s' : PS} {a : α} (h : Runs P 
   | hint _ ih => exact ih
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The stream at a cut** is shorter than `2 ^ 56`. -/
 theorem tr_len {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} (hpre : Pre C R K m) {rest : Mv Openings}
@@ -51,7 +51,7 @@ theorem tr_len {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} (hpre : Pre
     simp only [psOf, elems, List.length_map, List.length_range]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The stream's block apart from a range of entry data outside the prover state's old blocks.** -/
 theorem sfr_apart {m : MachineData} {d : DataMem} (hz : SFr m d) (hv : VecAt d (at' (psP m) 232) 16)
     (hc : capAt d (at' (psP m) 232) ≠ 0) {b : BitVec 64} {n : Nat} (hn : 0 < n)

@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`TB` through a change that frees `Rf`** off the blocks it reads. -/
 theorem TB.keepR {SX : Nat} {m : MachineData} {p q : BitVec 64} {d d' : MachineData} (hpre : Pre SX m)

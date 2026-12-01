@@ -69,7 +69,7 @@ end
 /-! ## Read-only objects in a walk's environment -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem _root_.X86.Pilot.PairValuesModel.RO.f0 {m : MachineData} (hpre : Pre m) {P : BitVec 64} {n n' : Nat}
     (h : RO m P n) (hn : n' ≤ n) :
@@ -80,14 +80,14 @@ theorem _root_.X86.Pilot.PairValuesModel.RO.f0 {m : MachineData} (hpre : Pre m) 
   unfold Apart at hk ⊢
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem _root_.X86.Pilot.PairValuesModel.RO.part {m : MachineData} {P : BitVec 64} {n : Nat} (h : RO m P n)
     {d : DataMem} (hk : Kept m.dmem d)
     {o n' : Nat} (hn : o + n' ≤ n) (hn' : 0 < n') :
     Mapped d (P + BitVec.ofNat 64 o) n' ∧ NoWrap (P + BitVec.ofNat 64 o) n' :=
   ⟨(h.map.shift hn).of_kept hk, h.nw.shift hn hn'⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem _root_.X86.Pilot.PairValuesModel.RO.part0 {m : MachineData} {P : BitVec 64} {n : Nat} (h : RO m P n)
     {d : DataMem} (hk : Kept m.dmem d)
     {n' : Nat} (hn : n' ≤ n) (hn' : 0 < n') : Mapped d P n' ∧ NoWrap P n' := by

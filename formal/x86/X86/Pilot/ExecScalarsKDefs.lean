@@ -34,7 +34,7 @@ def kM13 {S : Sem} (k : KOp) (s : StW S.G) : MemW := (readsW ((k.cells s.fp).tak
 /-- The `put`s: output cell `j` gets output `j`. -/
 def kPs {S : Sem} (k : KOp) (s : StW S.G) : List (Nat × W2) := ((k.cells s.fp).drop 13).zip (kOut k (kVs k s))
 
-variable [AllocModel] [XHost] {S : Sem} (GR : GRep S)
+variable [AllocModel] [XHostV] {S : Sem} (GR : GRep S)
 
 /-- What every `KECCAK` cut keeps. -/
 structure KK (m : MachineData) (s : StW S.G) (k : KOp) (st : MachineState) : Prop where
@@ -54,12 +54,12 @@ structure KK (m : MachineData) (s : StW S.G) (k : KOp) (st : MachineState) : Pro
   rok : readsOk ((k.cells s.fp).take 13) s.mem = true
   jt : JtOk m
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem at_at (F : BitVec 64) (a b : Nat) : at' (at' F a) b = at' F (a + b) := by
   unfold at'
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A `u32` inside an agreeing range. -/
 theorem agree_u32 {d d' : DataMem} {F : BitVec 64} {o n : Nat} (h : Agree d d' (at' F o) n) {j : Nat}
     (hj : j + 4 ≤ n) : u32 d' (at' F (o + j)) = u32 d (at' F (o + j)) := by

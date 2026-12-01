@@ -35,7 +35,7 @@ open X86.Sym
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun q =>
   InRange (pptr m + BitVec.ofNat 64 (32 * (wd m * sOf m))) (outN m (eOf m)) q ∨ InRange (K m) 3104 q
 
-variable [XHost]
+variable [XHostV]
 
 /-- The frame below the return address. -/
 theorem covB {m : MachineData} (hpre : Pre m) :

@@ -105,7 +105,7 @@ theorem cB_eval (lv e : Nat) (h1 : 1 ≤ lv) (h2 : lv ≤ 16) (he : e < 2 ^ 32) 
 
 /-! ## A call of `th` -/
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- A walk's ranges miss the hints' header (`hat_walk`'s check). -/
 def hdLim (lim : List (Nat × Nat × Nat)) : Bool :=

@@ -49,7 +49,7 @@ theorem m24 {j : Nat} (h1 : 1 ≤ j) (h : 24 * j < 2 ^ 64) :
     by omega_only [], Nat.add_mod_right]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The insertion's environment: the frame, entries `j - 1` and `j`. -/
 abbrev E64 (m : MachineData) (ob : BitVec 64) (j : Nat) (d : MachineData) : Env :=

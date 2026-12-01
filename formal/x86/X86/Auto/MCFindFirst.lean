@@ -40,7 +40,7 @@ abbrev task : Label := X86.Code.F.New_call_6d209e4f.sym
 theorem ok : W.ok 16 32 task = true := by decide +kernel
 
 /-- **`map_collect`** on one thread, for any items `R`, from the family's facts. -/
-theorem specI [XHost] [AllocModel] {k D S : Nat} {ro : MachineData → List (BitVec 64 × Nat)}
+theorem specI [XHostV] [AllocModel] {k D S : Nat} {ro : MachineData → List (BitVec 64 × Nat)}
     {Rd R : MachineData → Nat → DataMem → BitVec 64 → Prop} (hp : Placed code k) (hx : ExtFs)
     (hd : DispatchKit.DispatchSpecI D) (hF : W.StdFam 16 32 task D S ro Rd R)
     (hra : Spec (Labels.label W.alloc) RustAlloc.Pre (MallocKit.NonNull RustAlloc.Post)) :

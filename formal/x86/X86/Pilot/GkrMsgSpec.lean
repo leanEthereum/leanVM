@@ -20,7 +20,7 @@ open X86.Pilot.GkrMsgWalks X86.Pilot.GkrMsgWalks2 X86.Pilot.GkrMsgMul X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`gkr::add_message`'s contract**, `mul_unreduced`'s and `reduce`'s as hypotheses. -/
 theorem spec {kk : Nat} (hp : Placed code kk)

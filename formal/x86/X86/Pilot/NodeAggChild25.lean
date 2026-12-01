@@ -22,7 +22,7 @@ open X86.Pilot.NodeAggRaw X86.Pilot.NodeAggPlan
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
 
 /-- **`reserve` of the sums**: 647's memory `d0`, the call's result `d2`, room for `n` more. -/
 structure R653 (F : Fns) (K : Nat) (m : MachineData) (i : Nat) (d0 d2 : DataMem) (n : Nat) : Prop where
@@ -55,7 +55,7 @@ theorem s280 (hpre : Pre K Kc F m) (h : R653 F K m i d0 d2 n) : NewVec m d2 (fa 
     · exact in_blk (P := fun q => m.dmem.get? q = none) (newBlk_fr h.g.sfr) hx
     · exact none_of_kept h.g.hk1 (h.g.hR t ht' hx)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The sums' elements kept.** -/
 theorem v280 (h : R653 F K m i d0 d2 n) : vecV d2 (fa m 280) = vecV d0 (fa m 280) := by
   unfold vecV elV

@@ -91,11 +91,11 @@ theorem Mapped.kept {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : Mapped d a n
   fun i hi => hk _ (h i hi)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A walk run from a machine state, the FS base kept**: `walk_then`, each leaf with the FS base of the start. -/
-theorem walk_then_fs (hx : ExtFs) {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
-    {env : Env} (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf} (hw : run code jt cuts i S = some lv)
+theorem walk_then_fs [TrapHost] (hx : ExtFs) {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
+    {env : Env} (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf} (hw : runU code jt cuts i S = some lv)
     (hwf : env.WF) (hret : AllOf (fun lf => lf.stop.RetOk env k) lv) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) {R : MachineState → Prop}
     (cont : AllOf (fun lf => ∀ st', lf.Holds env k st' → st'.data.regs.fsBase = st.data.regs.fsBase →
@@ -104,7 +104,7 @@ theorem walk_then_fs (hx : ExtFs) {code : List Directive} {k : Nat} {jt : List (
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
-  exact Eventually.bind (eventually_fs hx (run_reaches hp hw hwf (fun _ h => mem_of_allOf hret h) hm))
+  exact Eventually.bind (eventually_fs hx (run_reachesU hp hw hwf (fun _ h => mem_of_allOf hret h) hm))
     fun st ⟨⟨lf, hlf, h⟩, hf⟩ => mem_of_allOf cont hlf st h hf
 
 /-- A directive of `dispatch`, as an infix of the program. -/

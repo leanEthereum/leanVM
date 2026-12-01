@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Code.F.Dedup_by_
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 theorem phase1 (hp : Placed code k) (hpre : PreV m) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2H k m 24 [] c1 (Inv1 m) g st) : Eventually (stepX) (Q1 k m (iN g)) st := by

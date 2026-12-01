@@ -28,9 +28,9 @@ open X86.Pilot.StackOpenHead (stream_congr merkle_congr)
 def svL : Label := X86.Code.F.Sample_vec_3beaba58.sym
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- `Sep` through a change outside the stack, the registry, the state's 232 bytes and bytes that were not data. -/
 theorem Sep.keep {K : Nat} {m : MachineData} {dg d d' : DataMem} (h : Sep K m dg d) {X : BitVec 64 → Prop}
     (hf : SameOutside d d' X)
@@ -44,17 +44,17 @@ theorem Sep.keep {K : Nat} {m : MachineData} {dg d d' : DataMem} (h : Sep K m dg
   · exact h5 h'
   · rw [h1] at h'; rw [h'] at h2; exact absurd h2 (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 theorem Sep.stream {K : Nat} {m : MachineData} {dg d : DataMem} (h : Sep K m dg d) :
     (psOf d (psP m)).stream = (psOf dg (psP m)).stream :=
   stream_congr fun q hq => (h q (.inr hq)).1
 
-omit [XHost] in
+omit [XHostV] in
 theorem Sep.merkle {K : Nat} {m : MachineData} {dg d : DataMem} (h : Sep K m dg d) :
     (psOf d (psP m)).merkle = (psOf dg (psP m)).merkle :=
   merkle_congr fun q hq => (h q (.inl hq)).1
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A call site of `sample_vec`**, reached from the cut `st` by a walk that wrote only `L` bytes from region 0's
 offset 24 (the return address among them): RSP at region 0's 24, the result slot at its `o`, `ps` the state, `n`
 challenges. -/
@@ -71,7 +71,7 @@ structure SvAt (K : Nat) (m : MachineData) (o L n : Nat) (st st1 : MachineState)
   o2 : o + 24 ≤ 87936
   n5 : n ≤ 5
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`sample_vec`'s frame**: the result slot, bytes that were not data, the registry, the window of
 `__rust_alloc` and `sample`'s stack below the call, the state's 232 bytes. -/
 def SvX (m : MachineData) (o : Nat) (d1 : MachineData) (q : BitVec 64) : Prop :=
@@ -188,7 +188,7 @@ theorem svX_cls {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machin
   · exact .inl (stin (by rw [hT]; omega) (by rw [hT]; omega) h')
   · exact .inr (.inr (.inl h'))
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`sample_vec`'s frame** from its postcondition. -/
 theorem svX_frame {K : Nat} {m : MachineData} {st st1 : MachineState} {o L n : Nat} (h : SvAt K m o L n st st1)
     {d' : MachineData} (hq : SampleVec.Post st1.data d') : SameOutside st1.data.dmem d'.dmem (SvX m o st1.data) := by

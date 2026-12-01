@@ -35,9 +35,9 @@ theorem wordN1_of_word {d : DataMem} {a : BitVec 64} (hm : Mapped d a 8) {v : Na
     Nat.ofBytes, List.foldr_cons, List.foldr_nil, BitVec.toNat_ofNat, b0, u]
   omega
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ofNat_add_one {o : Nat} (_h : o + 1 < 2 ^ 64) : BitVec.ofNat 64 o + 1 = BitVec.ofNat 64 (o + 1) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_ofNat]

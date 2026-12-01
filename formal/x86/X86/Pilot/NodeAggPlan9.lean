@@ -21,7 +21,7 @@ open X86.Pilot.NodeAggRaw X86.Pilot.NodeAggWalks X86.Code.F.Node_aggregate_with_
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
 /-- The walks' environment from 398 on: the frame. -/
 abbrev E398 (k : Nat) (m : MachineData) (st : MachineState) : Env :=
@@ -32,7 +32,7 @@ theorem env398 (hpre : Pre K Kc F m) {st : MachineState} (hB : Body K m st) : (E
   have hR := r0_map hpre hB.ko
   env_with [hR] [h1, h2, h3, hw, hr, h8]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector's capacity word is no `-1`. -/
 theorem cap_ne {d : DataMem} {v : BitVec 64} {e : Nat} (h : PushKit.VecAt d v e) (he : 0 < e) :
     CmpOp.apply .eq .W64 (word d v) (BitVec.ofNat 64 18446744073709551615) = false := by

@@ -19,7 +19,7 @@ open X86.Pilot.NodeAggRaw X86.Pilot.NodeAggPlan
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
 /-- A read-only range after a walk below the saves: mapped, not wrapping. -/
 theorem ro_map1 (hpre : Pre K Kc F m) {st : MachineState} (hB : Body K m st) {d' : DataMem}
@@ -36,11 +36,11 @@ theorem ro_word1 (hpre : Pre K Kc F m) {st : MachineState} (hB : Body K m st) {d
     word d' (r.1 + BitVec.ofNat 64 a) = word m.dmem (r.1 + BitVec.ofNat 64 a) :=
   word_congr fun j hj => by rw [add3]; exact ro_lim hpre hB hf hl hr (by omega)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem child_some {i : Nat} (hi : i < nCh m) : (inOf m).children[i]? = some (childOf m i) := by
   simp [inOf, hi]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ptB_mem {i : Nat} (hi : i < nCh m) : blkR m.dmem (chA m i + 88#64) 16 ∈ roL m :=
   List.mem_append_right _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, by simp⟩)
 

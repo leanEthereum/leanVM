@@ -126,7 +126,7 @@ theorem BoxOk.keep {m : MachineData} {d d' : DataMem} {B : BitVec 64} (h : BoxOk
   · exact (h.c hn).t
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem Pre.geo {m : MachineData} (hpre : Pre m) : Geo m := geo_of hpre.sp hpre.wNw
 

@@ -42,7 +42,7 @@ def pops : List (Reg64 × Nat) := [(.rbx, 0), (.r12, 8), (.r13, 16), (.r14, 24),
 theorem wX_pops : popsOk wX.S0 0 pops = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The pushes: the saves and the return address as `CallFrame` has them, RSP at the frame's base plus 32. -/
 theorem push_cf {m : MachineData} (hpre : Pre m) {st1 : MachineState}

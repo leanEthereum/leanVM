@@ -29,7 +29,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **`PostOk` from the folded values.** -/
 theorem postOk_of {k : Nat} (hV : ValsOk k K Kc D) : PostOk k K Kc D := by

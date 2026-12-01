@@ -18,9 +18,9 @@ open X86.Pilot.ExecDlogAt (cD loD hiD BoxD G)
 def kwL : Label := "_RNvNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7execute9k_word_at"
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem w192_in {V V' q : BitVec 64} {r s : Nat} (hV : V.toNat = r - (s + 536)) (hV' : V'.toNat = r - (s + 304))
     (sp : s + 536 ≤ r) (top : r + 24 ≤ 2 ^ 64) (h : InRange V' (s + 192) q) : InRange V (s + 536) q := by
   have a : V'.toNat + (s + 192) ≤ 2 ^ 64 := by clear h; omega

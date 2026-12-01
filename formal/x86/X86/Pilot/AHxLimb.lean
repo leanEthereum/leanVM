@@ -42,7 +42,7 @@ theorem rax_ne [Labels] {E : Env} (h : E.regs .rax = 0) :
   simp only [SBool.eval, Sym.eval, h, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
   decide
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The `Ok` return** after all `len` `put`s. -/
 theorem retOk {k : Nat} {m : MachineData} (hb : BP m) {st : MachineState} {j : Nat} (hA : A502 k m st j)

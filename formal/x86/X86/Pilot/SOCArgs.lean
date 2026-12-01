@@ -57,7 +57,7 @@ theorem node_congr (a : Args) (f : Nat → BitVec 64) (hrw : 0 < a.rw) (hmr : 0 
   | succ k ih => funext t; simp only [Args.node, ih]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`commit_words`' arguments at the call**: `argsOf m`'s, the message read from the memory at the call. -/
 theorem args_eq {K : Nat} {m d : MachineData} (hpre : Pre K m) (c : C0 m d) :

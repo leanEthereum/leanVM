@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_9c1f59df X86.Pilot.MessageWalks X86.Pilot.Messa
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The exit**: the pushes popped, the return. -/
 theorem exitW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hX : X483 k m st) :
@@ -184,7 +184,7 @@ open X86.Sym X86.Code.F.New_call_9c1f59df X86.Pilot.MessageWalks X86.Pilot.Messa
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **An item's head**: the sums zeroed, `block(i, n, blocks)`. -/
 theorem hstepW {k : Nat} (hp : Placed code k) (hbl : SpecW (Labels.label blockL) Block.Pre Block.Wt Block.Post)

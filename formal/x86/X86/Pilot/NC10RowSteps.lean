@@ -19,7 +19,7 @@ open X86.Pilot.NC10RowModel X86.Pilot.NC10RowCuts X86.Pilot.NC10RowPre X86.Pilot
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The row's precondition**: the stage's, the row's, the switch tables, the stack's alignment at the entry. -/
 def BP (m : MachineData) : Prop := BPc m ∧ BPr m ∧ BPt m ∧ (rspOf m).toNat % 16 = 8

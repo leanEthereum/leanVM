@@ -22,7 +22,7 @@ open X86.Pilot.StackOpenModel (Runs Mv)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A range apart from the stack is apart from a part of it. -/
 theorem ap_stk {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} (hpre : Pre C R K m) (hK : 32 ≤ K)

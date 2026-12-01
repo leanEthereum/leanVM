@@ -18,9 +18,9 @@ open X86.Pilot.LeafBalanceModel (Tm pushT)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 theorem ro_out {m : MachineData} {a : BitVec 64} (h : Ro m a) : ¬(Wr m a ∨ m.dmem.get? a = none) :=
   fun h' => h'.elim h.2.1 fun h0 => by have := h.1; rw [h0] at this; exact absurd this (by decide)
 

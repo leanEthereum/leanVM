@@ -25,7 +25,7 @@ def VB (m : MachineData) (s : Nat) (d : DataMem) (a : BitVec 64) : Prop :=
   InRange (ptrAt d (hv m s)) (blkAt d (hv m s) 24) a
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

@@ -26,7 +26,7 @@ theorem b0_off (m : MachineData) {o : Nat} (h : 32 ≤ o) : b0 m + BitVec.ofNat 
   rfl
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K Kc Kg D : Nat}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K Kc Kg D : Nat}
 
 end
 

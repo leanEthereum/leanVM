@@ -19,7 +19,7 @@ open X86.Pilot.EndRun (mapped_sub)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The fold's end**: the accumulator copied to 6752. -/
 theorem cstepW {k : Nat} (hp : Placed code k) (hmc : SpecW (Labels.label "memcpy") Memcpy.Pre Memcpy.Wt Memcpy.Post)
@@ -318,7 +318,7 @@ open X86.Sym X86.Pilot.NC4Walks X86.Pilot.NC4Model X86.Pilot.NC4Steps1 X86.Pilot
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The tasks loop**: from task `j`'s head, every task's contribution XORed in, to the fold's end. -/
 theorem tasksW {k : Nat} {c : Cf} {BP : MachineData → Prop} (hbody : BodyOkW k c BP) {m : MachineData} (hpre : Pre m)

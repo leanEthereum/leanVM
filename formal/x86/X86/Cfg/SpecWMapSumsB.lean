@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums_ea3dd269 X86.Pilot.MapSumsW
 @[expose] public section
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 /-- **The copy out and the return.** -/
 theorem finalW (hp : Placed code k) (hpre : Pre m) {g : Nat → BitVec 64} {st : MachineState}

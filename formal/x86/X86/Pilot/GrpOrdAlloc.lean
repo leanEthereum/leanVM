@@ -38,11 +38,11 @@ theorem grp_le {m : MachineData} (h : ∀ i < nOf m, stB m i ≤ 1) : ∀ j, j �
     omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem gN_le {m : MachineData} (h : Pre m) : gN m ≤ nOf m := grp_le h.bit _ (Nat.le_refl _)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ne_of_apart {a b : BitVec 64} {n k : Nat} (h : Apart a n b k) (hn : 0 < n) (hk : 0 < k) : a ≠ b := by
   intro e
   subst e

@@ -26,7 +26,7 @@ open X86.Pilot.NC24Walks (zL)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The closure's fields: the children's header, the parents, their length; the children and their length. -/
 def hdA (m : MachineData) : BitVec 64 := word m.dmem (dataOf m)
@@ -84,7 +84,7 @@ structure At (m : MachineData) : Prop where
 end
 
 section
-variable [XHost] {m m1 : MachineData} {s e : Nat}
+variable [XHostV] {m m1 : MachineData} {s e : Nat}
 
 /-- A range's parents, as numbers. -/
 theorem out_nat (hA : At m) {p : BitVec 64} (h : outR m s e p) :
@@ -304,7 +304,7 @@ theorem out_of (hA : At m) (hi : TaskIn fam m s e m1) (hs : s < e) (he : e ≤ n
 end
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`Tasks` from `NC24.R.spec`** at the closure's code pointer. -/
 theorem tasks {m : MachineData} {a : Int64} (h24 : Spec a NC24.R.PreR NC24.Post) (hc : callOf m = a)
@@ -334,7 +334,7 @@ theorem preF {D : Nat} {m : MachineData} (hA : At m) (hst : StackOk m (D + 3104)
 end
 
 /-- **Every parent** on the join. -/
-theorem parents [XHost] {m m' : MachineData} (hA : At m) (hj : Joined fam m m') :
+theorem parents [XHostV] {m m' : MachineData} (hA : At m) (hj : Joined fam m m') :
     ∀ u, u < plA m → ∀ j < 4, word m'.dmem (ppA m + BitVec.ofNat 64 (32 * u + 8 * j)) = parW m u j := by
   have hres := Joined.each hj (Res := fun i d => ∀ u, 1024 * i ≤ u → u < min (1024 * (i + 1)) (plA m) → ∀ j < 4,
     word d (ppA m + BitVec.ofNat 64 (32 * u + 8 * j)) = parW m u j)

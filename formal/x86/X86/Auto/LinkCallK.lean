@@ -20,7 +20,7 @@ open X86.Code.F.Link_365d34c1 X86.Auto.LinkT
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHostV] {k : Nat} {m : MachineData}
 
 /-- A range list in the frame (region 0, below its end) or the header (region 1). -/
 def in01 (l : List (Nat × Nat × Nat)) : Bool :=
@@ -52,7 +52,7 @@ theorem inLim01 (hpre : Pre m) {O : List (BitVec 64 × Nat)} {A : Cut2H}
     rw [X86.Sym.inRange_iff hpre.1.hNw]
     omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The callees' window and the registry are no bytes of the `Mem`'s blocks. -/
 theorem oa_out (hpre : Pre m) {d : MachineData} {mw : MemW} (he : Ef m (MOf m) d mw) {a : BitVec 64}
     (h : InOuter (OA m) a) (hm : InMem d.dmem (MOf m) a) : False := by
@@ -78,7 +78,7 @@ theorem oa_out (hpre : Pre m) {d : MachineData} {mw : MemW} (he : Ef m (MOf m) d
   · obtain ⟨b, hb, hq⟩ := hm
     exact X86.Cfg.not_in_apart (he.inv.own b hb (ne0 hq)).2 base_nw (he.inv.gh b hb (ne0 hq)) hq hin
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The `Mem`'s blocks are in `J`**: a frame over the erased entry whose ranges beside `J` are the window, the
 header, the callees' window and the registry. -/
 theorem ownJ (hpre : Pre m) {J : List (BitVec 64 × Nat)} {d : MachineData} {mw : MemW}

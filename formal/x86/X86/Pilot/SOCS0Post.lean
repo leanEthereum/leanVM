@@ -22,7 +22,7 @@ open X86.Pilot.WhirCommit (Args Blk LevelAt)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`commit_words`' contract** with the registry's entries at data bytes kept. -/
 def CWPost (SX : Nat) (m m' : MachineData) : Prop :=
@@ -31,7 +31,7 @@ def CWPost (SX : Nat) (m m' : MachineData) : Prop :=
 /-- `CWPost` keeping the registry's invariant. -/
 def CWPost0 (SX : Nat) (m m' : MachineData) : Prop := CWPost SX m m' ∧ (RegInv m.dmem → RegInv m'.dmem)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block fresh since a later machine is fresh since an earlier one that it keeps. -/
 theorem blk_of {d0 d1 d : DataMem} (hk : Kept d0 d1) {p : BitVec 64} {n : Nat} (h : Blk d1 d p n) : Blk d0 d p n :=
   ⟨h.ne, h.nw, h.map, h.rg, fun i hi => by

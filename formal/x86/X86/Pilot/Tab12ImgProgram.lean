@@ -20,7 +20,7 @@ open X86.Sym X86.Code.F.Statement_list_split_51ac7473 X86.Alloc X86.AllocModel X
 section
 
 variable [AllocModel]
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `mAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -84,7 +84,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`listSplit`, its tables from the image**: under `PreImg`. -/
-theorem listSplitImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem listSplitImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Statement_list_split_51ac7473.offset) ListSplit.PreImg ListSplit.Post :=
   (_root_.X86.Pilot.listSplit h hlibc).pre fun _ hm => hm.toOld
 
@@ -103,7 +103,7 @@ open X86.Pilot.VecLanes (G0 G1)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `t0`, `t1` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -156,7 +156,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`gkrAddMessage`, its tables from the image**: under `PreImg`. -/
-theorem gkrAddMessageImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem gkrAddMessageImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Gkr_add_message_d8ca4e3e.offset) GkrMsgModel.PreImg GkrMsgModel.Post :=
   (_root_.X86.Pilot.gkrAddMessage h).pre fun _ hm => hm.toOld
 
@@ -173,7 +173,7 @@ open X86.Pilot.NttButterfly (fwdU fwdV)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `g0`, `g1` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -222,7 +222,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`transformInCache`, its tables from the image**: under `PreImg`. -/
-theorem transformInCacheImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem transformInCacheImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Transform_in_cache_c61cfb78.offset) TransformCache.PreImg TransformCache.Post :=
   (_root_.X86.Pilot.transformInCache h).pre fun _ hm => hm.toOld
 
@@ -239,7 +239,7 @@ open X86.Pilot.FromElemUsize (zero_test)
 
 section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Pre` with no table: `tAl` from the loaded image, alignments from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where
@@ -273,7 +273,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
 end
 
 /-- **`fieldPowers`, its tables from the image**: under `PreImg`. -/
-theorem fieldPowersImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem fieldPowersImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hal : ImageFacts2.Aligned) :
     Spec (Host.addrOf X86.Code.F.Field_powers_c14b1e57.offset) FieldPowers.PreImg FieldPowers.Post :=
   (_root_.X86.Pilot.fieldPowers h hlibc).pre fun _ hm => hm.toOld hal
@@ -292,7 +292,7 @@ open X86.Pilot.MulUnreduced (kar)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `tAl`, `t0`, `t1` from the loaded image, alignments from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where

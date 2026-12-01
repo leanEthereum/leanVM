@@ -115,7 +115,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
     (32, m.regs.get64 .r15), (40, m.regs.get64 .rbp), (48, word m.dmem (rspOf m))]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `G_SPILL`, `Acc8::reduce`'s table. -/
 def T : BitVec 64 := AccReduce.T

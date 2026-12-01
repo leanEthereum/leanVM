@@ -17,7 +17,7 @@ open X86.Pilot.XmulXAtF128 (hAt2 xAt2)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Back from `row` for lane `2 m + 1`: `X F` and `F` in the frame. -/
 structure P88 (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where

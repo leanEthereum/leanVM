@@ -107,7 +107,7 @@ theorem fresh_apart {d0 : DataMem} {a p : BitVec 64} {N n : Nat} (hm : Mapped d0
 def x0 (v : BitVec 64) : BitVec 512 := ((0#64 ++ 0#64) ++ (0#64 ++ v)).zeroExtend 512
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The inner loop's head**: step `i`, `t` turns done. -/
 structure I138 (SX k : Nat) (m : MachineData) (i t : Nat) (st : MachineState) : Prop where

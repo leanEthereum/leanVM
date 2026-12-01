@@ -109,7 +109,7 @@ theorem done_le {m : MachineData} {RV : SlotV} {BL : SlotB} {d : DataMem} {b : N
   ⟨fun _ => d, fun _ h1 h2 => absurd h2 (by omega), fun _ _ h1 h2 h3 => absurd h3 (by omega)⟩
 
 section
-variable [XHost]
+variable [XHostV]
 
 end
 

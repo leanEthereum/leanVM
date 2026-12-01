@@ -69,7 +69,7 @@ theorem blks_tw {m : MachineData} {d d' : DataMem} {tp : BitVec 64} (hfw : Frame
   rw [hv 472 (by decide), hv 584 (by decide), hs]
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **What the rounds keep, through writes inside table `t`'s weight**, the new weight given. -/
 theorem inRounds_tw (hpre : Pre K Kc D m) {d d' : DataMem} {tp : BitVec 64} {ts : List Tab} {kj rows : Nat → Nat}

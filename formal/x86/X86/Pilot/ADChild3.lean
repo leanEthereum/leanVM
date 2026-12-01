@@ -39,7 +39,7 @@ theorem cond125 [Labels] (E : Env) {p : BitVec 64} {a b : Nat} (hb : 16 * b < 2 
   simp only [e]
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 omit [AllocModel] in
 theorem inOf_pt (m : MachineData) (c : Nat) : (inOf m).pt c = elV m.dmem (ptP m c) (ptN m c) := by simp only [inOf]

@@ -29,7 +29,7 @@ theorem tag_walk [Labels] {E : Env} {S : SState} {d : MachineData} (hm : Match E
   rw [← h1]
   rfl
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **A count column's `malloc(32)`**, back at 245. -/
 theorem call245 {k : Nat} (hmal : Spec (Labels.label "malloc") MallocPre (MallocKit.NonNull MallocPost))

@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 variable [AllocModel]
 
 /-- A block allocated since the entry is apart from the stack. -/
-theorem NBlk.apW [XHost] {D : Nat} {m : MachineData} (hpre : Pre D m) {p : BitVec 64} {n : Nat} {d : DataMem}
+theorem NBlk.apW [XHostV] {D : Nat} {m : MachineData} (hpre : Pre D m) {p : BitVec 64} {n : Nat} {d : DataMem}
     (h : NBlk m p n d) (hn : 0 < n) : Apart p n (W D m) (Kw D + 232) :=
   fresh_apart h.fresh hn hpre.wMap (by unfold Kw; omega) hpre.wNw
 
@@ -57,7 +57,7 @@ theorem live_adds {d d' : DataMem} {p q : BitVec 64} {n : Nat} (hF : Fresh d d' 
     rw [this] at hq
     exact absurd hq (by decide)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A frame byte misses a callee's region**: bytes not data memory, the registry, a range ending below it, a frame
 range `[a, a + c)` apart from it. -/
@@ -88,7 +88,7 @@ theorem fword_keep {D : Nat} {m d : MachineData} (hpre : Pre D m) (hk : Kept m.d
   hf.word fun j hj hx =>
     fbyte_miss hpre hk (j := j) (by omega_only [h2, hj]) (by omega_only [hac, hj]) hc ha hlo (hX _ hx)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `JA`'s condition (`a > b` unsigned) as numbers. -/
 theorem ja_lt [Labels] {E : Env} {a b : Sym}
     (h : (SBool.and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))).eval E = true) :

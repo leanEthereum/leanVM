@@ -54,7 +54,7 @@ theorem oo_keep {c : Cf} {m : MachineData} {i : Nat} {d d' : DataMem} (h : OutOk
   exact h.bits.imp id fun ⟨a, b, c⟩ => ⟨a, b, nb_kept c hk⟩
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The stack region's first `KN` bytes. -/
 theorem inT0 {m : MachineData} (hpre : Pre m) {p : BitVec 64}
@@ -68,7 +68,7 @@ theorem inT0 {m : MachineData} (hpre : Pre m) {p : BitVec 64}
 /-! ## The prologue -/
 
 omit [AllocModel] in
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem rsp_prologue (m : MachineData) :
     BinOp.apply .sub .W64 (BinOp.apply .and .W64 (SA m) (BitVec.ofNat 64 18446744073709551584))
       (BitVec.ofNat 64 32) = F m + BitVec.ofNat 64 35552 := by

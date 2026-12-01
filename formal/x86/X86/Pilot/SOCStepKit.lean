@@ -21,7 +21,7 @@ open X86.Pilot.StackOpenDefs (at')
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The frame** at a cut: data memory, not wrapping, apart from the registry. -/
 theorem frame_map {K : Nat} {m : MachineData} (hpre : Pre K m) {d : MachineData}
@@ -33,32 +33,32 @@ theorem frame_map {K : Nat} {m : MachineData} (hpre : Pre K m) {d : MachineData}
   simp only [at', add_ofNat_zero]
   exact StackOpenPs.inR hi
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The caller's words from a cut's machine. -/
 theorem cf_start {m d : MachineData} {Rf : BitVec 64 → Prop} {Bb : BitVec 64} {w : List (Nat × BitVec 64)}
     (h : CallFrameOut m Bb w Rf d) : CallFrame d Bb w d :=
   CallFrame.rebase h h.df (Kept.refl _)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Back to the entry's words. -/
 theorem cf_back {m d d' : MachineData} {Rf : BitVec 64 → Prop} {Bb : BitVec 64} {w : List (Nat × BitVec 64)}
     (h : CallFrameOut m Bb w Rf d) (h' : CallFrame d Bb w d') : CallFrameOut m Bb w Rf d' :=
   ⟨h'.words, h'.df.trans h.df, fun q hq hm => h'.kept q (h.kept q hq hm)⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A register a walk keeps. -/
 theorem keeps_reg {S : SState} {qs : List Reg64} (h : SOCWalks.keeps S qs = true) {q : Reg64} (hq : q ∈ qs) :
     S.reg q = some (.reg q) :=
   beq_iff_eq.mp (List.all_eq_true.mp h q hq)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A list's element by `getD`. -/
 theorem getD_range_map {α : Type} (f : Nat → α) {n t : Nat} (h : t < n) (z : α) :
     ((List.range n).map f).getD t z = f t := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range h]
   rfl
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A range data memory at `d0` is apart from one whose bytes were not. -/
 theorem apart_new {d0 : DataMem} {a b : BitVec 64} {n k : Nat} (ha : Mapped d0 a n) (hna : NoWrap a n) (hn : 0 < n)
     (hk : 0 < k) (hb : ∀ i < k, d0.get? (b + BitVec.ofNat 64 i) = none) : Apart a n b k :=

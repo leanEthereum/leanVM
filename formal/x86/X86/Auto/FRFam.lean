@@ -23,7 +23,7 @@ open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The captures' ranges from the pointer `p` over the memory `dm`. -/
 def capsP (dm : DataMem) (p : BitVec 64) : List (BitVec 64 × Nat) :=
@@ -42,7 +42,7 @@ def predP (dm : DataMem) (p : BitVec 64) (i : Nat) : Prop :=
     (word dm (word dm (p + BitVec.ofNat 64 8))) (word dm (word dm (word dm p + BitVec.ofNat 64 16)))
     (wordN dm (word dm (word dm p + BitVec.ofNat 64 24)) 1).toNat i
 
-omit [XHost] in
+omit [XHostV] in
 theorem predP_eq (m : MachineData) (i : Nat) : predP m.dmem (pE m) i = predE m i := rfl
 
 /-- Block `b`'s slot: the first hit of block `b` of `n`'s `nbk` blocks over the predicate the captures at `p` give. -/
@@ -55,26 +55,26 @@ end
 
 /-- The wrapper's read-only ranges, read off its entry: the closure's source, the frame's three slots, the
 captures. -/
-def roP [XHost] (m : MachineData) : List (BitVec 64 × Nat) :=
+def roP [XHostV] (m : MachineData) : List (BitVec 64 × Nat) :=
   [(reg m .rdx, 32), (rspOf m + BitVec.ofNat 64 16, 8), (rspOf m + BitVec.ofNat 64 32, 8),
     (rspOf m + BitVec.ofNat 64 24, 8)] ++ insP m.dmem (word m.dmem (rspOf m + BitVec.ofNat 64 24))
 
 /-- `map_collect`'s items at its entry `m`: from the frame's slots `n`, `blocks` and the captures' pointer. -/
-noncomputable def RP [XHost] (m : MachineData) (i : Nat) (dd : DataMem) (a : BitVec 64) : Prop :=
+noncomputable def RP [XHostV] (m : MachineData) (i : Nat) (dd : DataMem) (a : BitVec 64) : Prop :=
   ItP m.dmem (word m.dmem (rspOf m + BitVec.ofNat 64 24)) (word m.dmem (rspOf m + BitVec.ofNat 64 16)).toNat
     (word m.dmem (rspOf m + BitVec.ofNat 64 32)).toNat i dd a
 
 /-- `dispatch`'s items from its entry `d`: the closure's slots at `dataOf d`. -/
-noncomputable def RdP [XHost] (d : MachineData) (i : Nat) (dd : DataMem) (a : BitVec 64) : Prop :=
+noncomputable def RdP [XHostV] (d : MachineData) (i : Nat) (dd : DataMem) (a : BitVec 64) : Prop :=
   ItP d.dmem (word d.dmem (word d.dmem (dataOf d + BitVec.ofNat 64 24)))
     (word d.dmem (word d.dmem (dataOf d + BitVec.ofNat 64 8))).toNat
     (word d.dmem (word d.dmem (dataOf d + BitVec.ofNat 64 16))).toNat i dd a
 
 /-- The family. -/
-noncomputable abbrev Q [XHost] (S : Nat) : SlotsFam := SlotsFam.std S 16 32 MCFindFirst.task roP RdP RP
+noncomputable abbrev Q [XHostV] (S : Nat) : SlotsFam := SlotsFam.std S 16 32 MCFindFirst.task roP RdP RP
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`map_collect`'s entry** from `fold_reduce`'s: registers, the closure's words, the frame's slots, memory
 changed only in the frame and the allocator's window. -/

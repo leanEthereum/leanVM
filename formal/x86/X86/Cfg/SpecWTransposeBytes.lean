@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.X86_transpose_bytes_83be3869 X86.Pilot.VecBytes
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A walk and its `memcpy(F + a, F + b, n)`**, from one point to the next. -/
 theorem segW {k i j a b n : Nat} {cs cs' : List (Reg64 × Sym)} {M M' M'' : Nat → Option Nat} {m0 : MachineData}

@@ -22,7 +22,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **After `dispatch`** (61): every slot and every chunk's rows. -/
 structure A61 (D k : Nat) (X : Ix) (m : MachineData) (q : BitVec 64) (st : MachineState) : Prop where

@@ -30,7 +30,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.NewCall0Model X86.Pi
 variable [AllocModel]
 
 /-- `try_map`'s postcondition with the registry kept. -/
-def TmPostS [XHost] (m m' : MachineData) : Prop := TryMapLv.PostLv m m'
+def TmPostS [XHostV] (m m' : MachineData) : Prop := TryMapLv.PostLv m m'
 
 /-- What `try_map` may change, seen from the frame: the stack below 16, the result at frame 2256, the registry,
 bytes not data memory at the call. -/
@@ -38,7 +38,7 @@ def TmY (m : MachineData) (d : DataMem) (q : BitVec 64) : Prop :=
   ((Z m).toNat ≤ q.toNat ∧ q.toNat < (R m).toNat + 16) ∨
     ((R m).toNat + 2256 ≤ q.toNat ∧ q.toNat < (R m).toNat + 2352) ∨ InRange base size q ∨ d.get? q = none
 
-variable [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `try_map(&frame 2256, &frame 1184)` call** from a walk's leaf. -/
 theorem tm_call {k ret : Nat} {env : Env}

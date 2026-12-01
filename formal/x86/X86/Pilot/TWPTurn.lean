@@ -54,7 +54,7 @@ theorem accR_ex {w : Nat} (hw : w < 8) : ∃ r, (r, w) ∈ accR := by
   · exact ⟨.rdx, by simp [accR]⟩
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The environment of `w78`. -/
 abbrev E78 (m : MachineData) (q : BitVec 64) (j : Nat) (st : MachineState) (k : Nat) : Env :=

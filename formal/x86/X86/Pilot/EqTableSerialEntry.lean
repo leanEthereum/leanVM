@@ -19,7 +19,7 @@ open X86.Pilot.FromElemUsize (zero_test word_zero)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The frame's place: mapped, not wrapping, apart from the registry, the output, `r` and the table. -/
 theorem Pre.geo {m : MachineData} (hpre : Pre m) :

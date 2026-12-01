@@ -42,7 +42,7 @@ theorem apart_notRegs {l : List (BitVec 64 × Nat)} {x b : BitVec 64} {n nb r o 
 variable [AllocModel]
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz w : Nat} {A B : Cut2}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz w : Nat} {A B : Cut2}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S : SState}
 
 /-- **A range of a region apart from a callee's window** and return address: `At2.argWin` for `AtO`. -/

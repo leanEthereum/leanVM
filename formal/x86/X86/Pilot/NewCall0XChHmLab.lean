@@ -26,7 +26,7 @@ def zL : Label := ".Lanon.09b481845936"
 /-- An address in `[1, 2^32)`, its item of `n` bytes below `2^32`. -/
 def Low (a : BitVec 64) (n : Nat) : Prop := 1 ≤ a.toNat ∧ a.toNat + n ≤ 2 ^ 32
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The labels `hash_many` reads.** -/
 structure Lab : Prop where
@@ -75,24 +75,24 @@ theorem Lab.of_atBinary (hb : image.AtBinary) : Lab where
   rcM1 := atB2 (P := fun a b => a + 192 ≤ b ∨ b + 32 ≤ a) hb (by decide +kernel)
   m0M1 := atB2 (P := fun a b => a + 32 ≤ b ∨ b + 32 ≤ a) hb (by decide +kernel)
 
-omit [XHost] in
+omit [XHostV] in
 theorem Low.nw {a : BitVec 64} {n : Nat} (h : Low a n) : NoWrap a n := by
   unfold NoWrap; have := h.2; omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- Apart from the empty range at 1. -/
 theorem Low.ap1 {a : BitVec 64} {n : Nat} (h : Low a n) : Apart a n 1 0 := .inr h.1
 
-omit [XHost] in
+omit [XHostV] in
 /-- The items' sizes in the image. -/
 theorem zImg : ((image.find zL).map fun p => usizes p.1) = some 200 := by decide +kernel
-omit [XHost] in
+omit [XHostV] in
 theorem m0Img : ((image.find m0L).map fun p => usizes p.1) = some 32 := by decide +kernel
-omit [XHost] in
+omit [XHostV] in
 theorem m1Img : ((image.find m1L).map fun p => usizes p.1) = some 32 := by decide +kernel
-omit [XHost] in
+omit [XHostV] in
 theorem eImg : ((image.find HashMany.endL).map fun p => usizes p.1) = some 8 := by decide +kernel
-omit [XHost] in
+omit [XHostV] in
 theorem rcImg : ((image.find rcL).map fun p => usizes p.1) = some 192 := by decide +kernel
 
 /-- The zero state's bytes in the image. -/

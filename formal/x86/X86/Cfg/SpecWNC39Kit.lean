@@ -18,9 +18,9 @@ open X86.Sym X86.Alloc X86.AllocModel
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block allocated since the entry: its bytes were not data memory then. -/
 theorem blk_none {m : MachineData} {d : DataMem} {p : BitVec 64} {n : Nat} (hB : Blk m d p n) {q : BitVec 64}
     (hq : InRange p n q) : m.dmem.get? q = none := by
@@ -37,7 +37,7 @@ theorem wtG {m : MachineData} (hpre : Pre m) (a : BitVec 64) (h1 : (G m).toNat +
   have e2 : (T m).toNat = (rspOf m).toNat - (stack + 400) := toNat_below hs
   exact .inr (.inl (inRange_of_nat hk (by omega_only [e1, e2, h1, hs]) (by omega_only [e1, e2, h2, hs])))
 
-omit [XHost] in
+omit [XHostV] in
 /-- Bytes `[o, o + 16)` of a block of `n ≥ o + 16` bytes allocated since the entry: not data memory at the entry. -/
 theorem wtBlk {m : MachineData} {d : DataMem} {p : BitVec 64} {n o : Nat} (hB : Blk m d p n) (ho : o + 16 ≤ n)
     (a : BitVec 64) (h1 : (p + BitVec.ofNat 64 o).toNat + 0 ≤ a.toNat)

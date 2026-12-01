@@ -145,14 +145,14 @@ theorem cmp32_eq {a b : Nat} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
     omega
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 abbrev E (k : Nat) (m : MachineData) (t : Nat) (v : Option Nat) : Env := (cE t v).envAt k (entryG m 32 labs) m
 
 theorem regsE (t : Nat) (v : Option Nat) :
     (E k m t v).regions = [(F m, 40), (wP m, 48), (outP m, 40), (jtT, 48), (anonT, 3)] := rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem wl_get {j : Nat} (hj : j < 12) : (wl m).getD j 0 = u32At m.dmem (wP m) (4 * j) := by
   unfold wl
   simp [hj]
@@ -168,7 +168,7 @@ theorem ld4 (hpre : Pre m) {t : Nat} {v : Option Nat} {o : Nat} (ho : o + 4 ≤ 
   unfold u32At
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-omit [XHost] in
+omit [XHostV] in
 theorem wordN_of_u32 {o x : Nat} (h : u32At m.dmem (wP m) o = x) :
     wordN m.dmem (wP m + BitVec.ofNat 64 o) 4 = BitVec.ofNat 64 x := by
   rw [← h]
@@ -295,7 +295,7 @@ theorem ub (hpre : Pre m) (o : Nat) (ho : o + 4 ≤ 48 := by decide) : u32At m.d
 
 /-! ## The model's side -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem u32_cp {d' : DataMem} {n : Nat}
     (hc : ∀ i < n, d'.get? (outP m + BitVec.ofNat 64 (4 + i)) =
       some ((m.dmem.get? (wP m + BitVec.ofNat 64 (4 + i))).getD 0))
@@ -437,11 +437,11 @@ macro_rules
       have := ub $hpre 44))
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 /-! ## The cases -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem tag_u32 : (wl m).getD 0 0 = u32At m.dmem (wP m) 0 := wl_get (j := 0) (by decide)
 
 /-- `retSome` for a tag without an enum or flags. -/

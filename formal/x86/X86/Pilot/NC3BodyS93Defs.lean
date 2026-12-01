@@ -56,7 +56,7 @@ structure B93 (m : MachineData) : Prop where
   tp : ∀ i j, sOf m ≤ i → i < eOf m → loN m i ≤ j → j < hiN m i → T93 m j
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A read region's byte** through the item and writes below the aligned area. -/
 theorem rdB {c : Cf} {m : MachineData} (hpre : Pre m) {i : Nat} {d0 : DataMem} {st : MachineState}

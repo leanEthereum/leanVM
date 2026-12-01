@@ -21,7 +21,7 @@ open X86.End (stackWin dispatchLabel)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost] {D : Nat} {TP : MachineData → Prop} {V : Vals} {m d d' : MachineData} {B : Bufs}
+variable [AllocModel] [XHostV] {D : Nat} {TP : MachineData → Prop} {V : Vals} {m d d' : MachineData} {B : Bufs}
 
 /-- **The columns with column 3 written**, through the counters' dispatch. -/
 theorem cnCols (h : Pre D TP m) (hD : CnD D V m B d) (hc : ColsP (fun c => c < 3 ∨ DoneB 6 c) V m d.dmem B)

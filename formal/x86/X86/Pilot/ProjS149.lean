@@ -23,7 +23,7 @@ theorem add24 (x : BitVec 64) (y : Nat) :
   rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **After part `b`'s `free`** (149). -/
 structure A149 (D k : Nat) (X : PIx) (m : MachineData) (p c q : BitVec 64) (d0 : DataMem) (b : Nat)
@@ -35,7 +35,7 @@ structure A149 (D k : Nat) (X : PIx) (m : MachineData) (p c q : BitVec 64) (d0 :
   r14 : st.data.regs.get64 .r14 = BitVec.ofNat 64 (tot m - b)
   r15 : st.data.regs.get64 .r15 = p
 
-omit [XHost] in
+omit [XHostV] in
 /-- The frees' state over a walk writing nothing. -/
 theorem fs_mem {D : Nat} {X : PIx} {m : MachineData} {p c q : BitVec 64} {d0 : DataMem} {b : Nat}
     {d d' : MachineData} (hfs : FS D X m p c q d0 b d) (hd : d'.dmem = d.dmem) (hdf : d'.df = d.df)
@@ -45,7 +45,7 @@ theorem fs_mem {D : Nat} {X : PIx} {m : MachineData} {p c q : BitVec 64} {d0 : D
     fun a ha => by rw [hd]; exact hfs.lv a ha, by rw [hd]; exact hfs.rows, by rw [hd]; exact hfs.w0,
     by rw [hd]; exact hfs.w8, by rw [hd]; exact hfs.w16⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A part without a buffer: nothing more freed. -/
 theorem fs_skip {D : Nat} {X : PIx} {m : MachineData} {p c q : BitVec 64} {d0 : DataMem} {b : Nat}
     {d d' : MachineData} (hfs : FS D X m p c q d0 b d) (hc : pcap d0 p b = 0) (hd : d'.dmem = d.dmem)

@@ -20,10 +20,10 @@ open X86.Code.F.From_3aa22174
 
 /-- `g_pow`'s contract value (`GPow.gpowM`) is `gpD` over the machine's memory at its exponent: the stacked bytecode's
 `g_pow` is the contract's. -/
-theorem gpowM_gpD [XHost] (d : MachineData) : GPow.gpowM d = gpD d.dmem (GPow.eOf d) := rfl
+theorem gpowM_gpD [XHostV] (d : MachineData) : GPow.gpowM d = gpD d.dmem (GPow.eOf d) := rfl
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

@@ -23,9 +23,9 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_8b9d0ddb X
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData}
+variable [AllocModel] [XHostV] {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- A hasher in the frame through a change missing it. -/
 theorem hv_off (hpre : Pre m) {d d' : DataMem} {Y : BitVec 64 → Prop} (hf : SameOutside d d' Y) {o : Nat}
     (ho : o + 344 ≤ 3376) (hY : ∀ q, Y q → q.toNat < (R m).toNat + 16 + o ∨ (R m).toNat + 16 + o + 344 ≤ q.toNat)
@@ -35,7 +35,7 @@ theorem hv_off (hpre : Pre m) {d d' : DataMem} {Y : BitVec 64 → Prop} (hf : Sa
     rw [sp_r, BitVec.add_assoc, ← BitVec.ofNat_add, r_off hpre (by omega)] at this
     omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- A hasher in the frame copied. -/
 theorem hv_copy (hpre : Pre m) {d d' : DataMem} (hk : Kept m.dmem d) (hk' : Kept m.dmem d') {o o' : Nat}
     (ho : o + 344 ≤ 3376) (ho' : o' + 344 ≤ 3376)

@@ -65,7 +65,7 @@ theorem lw_succ (g : V) (I : In) (lam : V) {i : Nat} {d d' : DataMem} {v : BitVe
       simp [lowWTo, hjL, this]
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-! ## Extra blocks -/
 

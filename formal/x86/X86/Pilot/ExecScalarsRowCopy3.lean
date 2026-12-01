@@ -20,14 +20,14 @@ open X86.Pilot.ExecScalarsRowDefs X86.Pilot.ExecScalarsMvKeep X86.Pilot.ExecScal
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The bytes the copy and the length's write change: the callees' stack, the destination, the length word. -/
 def Y {S : Sem} (m : MachineData) (d0 : DataMem) (s : StW S.G) (r : ArmR S) (q : BitVec 64) : Prop :=
   WinM m q ∨ InRange (dstA d0 m r.1 (s.tr.rows r.1).length) (12 + 4 * rowW r.1) q ∨
     InRange (at' (Fr m) (752 + 24 * r.1)) 8 q
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem tgt_eq {m : MachineData} {d : DataMem} {t : Nat} (h0 : capAt d (tv (Fr m) t) ≠ 0) :
     tgt d (Fr m) t = (ptrAt d (tv (Fr m) t), capAt d (tv (Fr m) t) * 4) := by
   unfold tgt vblk blkAt; simp only [h0, ↓reduceIte]

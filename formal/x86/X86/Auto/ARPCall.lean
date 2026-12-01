@@ -20,7 +20,7 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl rcBytes_length)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- `add_scalar`'s window at the call. -/
 theorem w384 (hv : PreV m) {d1 : MachineData} (hsp : rspOf d1 = R 48 m) :

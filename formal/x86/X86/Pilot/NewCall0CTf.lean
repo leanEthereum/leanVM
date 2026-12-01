@@ -20,7 +20,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NewCall0Model X86.Pilot.NewC
 def smOf (m : MachineData) (i : Nat) (pt : List E) : Sm :=
   ⟨annLo (cIn m i).z 0, (List.range 6).map fun k => annLo (cIn m i).z (k + 1), annLo (cIn m i).z 7, pt⟩
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Past the replay**: its summary at the point `pt`, the point at 480 (capacity in R14, pointer also at 56,
 length in RBP), the rows' block in RBX, `log_memory` and the rate at 64 and 72. -/

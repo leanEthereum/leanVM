@@ -238,7 +238,7 @@ end
 
 
 section
-variable [XHost] (P : CP) (n r : Nat)
+variable [XHostV] (P : CP) (n r : Nat)
 
 theorem wpC_oc : (wpC P n r).oc = NewCall0CModel.oc P := rfl
 

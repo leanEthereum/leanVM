@@ -25,7 +25,7 @@ open X86.Pilot.AHxAr (ptW szW tmA allocL)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem step333 {k : Nat} (hp : Placed code k) (halloc : Spec (Labels.label allocL) AHxAl.Pre AHxAl.Post)
     {m : MachineData} (hpre : ApplyHint.Pre m) (hb : BP m) {st : MachineState} (hH : H333 k m st) :

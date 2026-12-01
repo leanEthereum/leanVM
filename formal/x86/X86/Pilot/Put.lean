@@ -25,7 +25,7 @@ variable [AllocModel]
 /-- The edges' count plus two. -/
 def NN (m : MachineData) : Nat := (memOf m.dmem (MOf m)).ned + 2
 
-variable [XHost]
+variable [XHostV]
 
 /-- The loop's invariant at measure `μ`. -/
 def Inv (k : Nat) (m : MachineData) (μ : Nat) (st : MachineState) : Prop :=

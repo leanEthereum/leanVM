@@ -89,7 +89,7 @@ def inp (m : MachineData) : List UInt8 :=
   bytesOf m.dmem (pkOf m) 16 ++ bytesOf m.dmem (adOf m) 32 ++ bytesOf m.dmem (msOf m) (mlOf m)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the output, the seed, the address, the message and the stack data memory, the inputs and the
 output apart from the stack, the inputs' ends addresses; the stack aligned and DF clear, as at a call; the round
@@ -139,17 +139,17 @@ theorem geo {m : MachineData} (hpre : Pre m) : Geo m := by
     omega
   exact ⟨f0, hF, by unfold Fr; rw [toNat_add_ofNat _ _ (by omega)]⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr_off (m : MachineData) (o : Nat) : Fr m + BitVec.ofNat 64 o = F m + BitVec.ofNat 64 (656 + o) := by
   unfold Fr
   rw [← add_ofNat_add]
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr_add (m : MachineData) : Fr m + BitVec.ofNat 64 432 = rspOf m := by
   rw [fr_off]
   exact BitVec.sub_add_cancel _ _
 
-omit [XHost] in
+omit [XHostV] in
 theorem bytesOf_congr {d d' : DataMem} {R : BitVec 64 → Prop} (hf : SameOutside d d' R) {a : BitVec 64} {n : Nat}
     (hR : ∀ i < n, ¬R (a + BitVec.ofNat 64 i)) : bytesOf d' a n = bytesOf d a n := by
   unfold bytesOf
@@ -178,7 +178,7 @@ structure Args (m : MachineData) (d : MachineData) : Prop where
   r13 : d.regs.get64 .r13 = adOf m
   r14 : d.regs.get64 .r14 = m.regs.get64 .r8
 
-omit [XHost] in
+omit [XHostV] in
 theorem Args.of_saved {m d d' : MachineData} (h : Args m d) (hsv : Saved d d') : Args m d' :=
   ⟨(hsv.1 .rbp rfl).trans h.rbp, (hsv.1 .r12 rfl).trans h.r12, (hsv.1 .r13 rfl).trans h.r13,
     (hsv.1 .r14 rfl).trans h.r14⟩
@@ -530,7 +530,7 @@ theorem finish {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
     · exact (hm'.regs .r15 _ h15).trans ((hL 416 (by decide)).trans hM.s416)
     · exact (hm'.regs .rbp _ hbp).trans ((hL 424 (by decide)).trans hM.s424)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The three `update`s are one over the whole input: the first two stay within a block. -/
 theorem chain3 {pkB adB mB : List UInt8} (h1 : pkB.length = 16) (h2 : adB.length = 32) :
     updM (updM (updM zeroState [] pkB).1 (updM zeroState [] pkB).2 adB).1

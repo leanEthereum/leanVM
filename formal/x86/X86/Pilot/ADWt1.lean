@@ -16,7 +16,7 @@ open X86.Pilot.SampleVecModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **After `free` of the head extra block** (from a cut through a walk writing region 0 below 40), `sums` freed: the
 block leaves the extra blocks; the vectors, the other extra blocks' bytes and the frame's bytes kept. -/

@@ -18,7 +18,7 @@ open X86.Pilot.ADCallees.RoundAD (selfOf msOf csOf uOf mOf hdrs blks msg smp)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K : Nat} {m : MachineData}
 
 /-- **The messages grown** to hold two more. -/
 theorem rs1_grown (hG : HdrG K) (hpre : Pre K m) {d d' : MachineData} (h : R1 K m d) (hq : Reserve.Post 8 16 d d') :
@@ -82,7 +82,7 @@ theorem rs1_grown (hG : HdrG K) (hpre : Pre K m) {d d' : MachineData} (h : R1 K 
       refine ((hq.1 hg).2 _ ?_).trans (p1_ix hpre h.p1 (i := 7) (by decide) (by decide) rfl hin)
       exact r1_notRW hpre h (r1_outW hpre (layOut (lay0 hpre) (i := 7) (j := 5) (by decide) rfl rfl hin))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ws_off {m : MachineData} {p : Nat × BitVec 64} (hp : p ∈ ws m) : 32 ≤ p.1 ∧ p.1 ≤ 152 := by
   simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp

@@ -35,9 +35,9 @@ theorem runs_stream {α : Type} {P : Mv α} {σ σ' : PS} {a : α} (h : Runs P �
   | hint _ ih => exact ih
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The stream's length is its header's. -/
 theorem len_stream (d : DataMem) (p : BitVec 64) : lenAt d (at' p 232) = (psOf d p).stream.length := by
   simp only [psOf, elems, List.length_map, List.length_range]

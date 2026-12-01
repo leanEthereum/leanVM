@@ -21,9 +21,9 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.PushKit X8
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ev_shl [Labels] (env : Env) (x : Sym) {c : Nat} (hc : c < 64) (h : (x.eval env).toNat * 2 ^ c < 2 ^ 64) :
     ((Sym.bin .shl .W64 x (.lit c)).eval env).toNat = (x.eval env).toNat * 2 ^ c := by
   rw [ev_bin, ev_lit, EqTableSerial.shlB _ hc, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
@@ -65,7 +65,7 @@ theorem entryA (hpre : PreV m) : At2H k m 24 [] cE (fun _ _ => True) (entryG m 2
     (.cons ⟨_, rfl, wi_refl _⟩ (.cons ⟨_, rfl, wi_pfx (by have := hpre.le; omega)⟩ (.cons ⟨_, rfl, wi_refl _⟩ .nil))))
     .nil (by simp)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`PostV`** from the written cells, the length word `w` and the kept list at the return. -/
 theorem retW {d' : MachineData} {w : Nat} (hpre : PreV m)
     (hW : SameOutside m.dmem d'.dmem fun a => ∃ c ∈ wrC m ++ [(hdrOf m + 16#64, 8)], In c a)
@@ -87,17 +87,17 @@ theorem retW {d' : MachineData} {w : Nat} (hpre : PreV m)
   rw [ho, Kp, lst_getD hi]
   exact (BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (cur m d' i).isLt]; rfl)).symm
 
-omit [XHost] in
+omit [XHostV] in
 theorem nwH (hpre : PreV m) : NoWrap (hdrOf m + 16#64) 8 ∧ Wi (hdrOf m + 16#64, 8) (hdrOf m, 24) :=
   hpre.sep.off (by simp [own]) (by omega) (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The length word and an item apart. -/
 theorem apH (hpre : PreV m) {j : Nat} (hj : j < vcap m) : Ap (hdrOf m + 16#64, 8) (recs (vp m) 8 j 1) :=
   ap_wi (nwH hpre).2 (recs_wi (nwB hpre) (c := 1) (by omega) (by omega) (by omega))
     (hpre.sep.ap_own (i := 1) (j := 2) (x := (hdrOf m, 24)) (y := (vp m, 8 * vcap m)) rfl rfl (by decide))
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`PostV` at a return** that wrote the pushes' slots and the length word `w` after `Wr`, the kept list read at
 the cut. -/
 theorem retV {d d' : MachineData} {w : Nat} (hpre : PreV m) (hw : Wr m d.dmem)
@@ -111,7 +111,7 @@ theorem retV {d d' : MachineData} {w : Nat} (hpre : PreV m) (hw : Wr m d.dmem)
     exact ⟨.inl ⟨wi_refl _, nwW hpre⟩, .inr (.inr ⟨wi_refl _, (nwH hpre).1⟩)⟩
   · cells_simp []; exact ⟨⟨apF hpre (by omega), nwW hpre⟩, apH hpre (by omega), (nwH hpre).1⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`PostV` at a return** that wrote only the pushes' slots after `Wr`, every item read. -/
 theorem retF {d d' : MachineData} (hpre : PreV m) (hw : Wr m d.dmem)
     (hs : SameOutside d.dmem d'.dmem fun a => ∃ c ∈ [(W m, 24)], In c a) (ho : out m = Kp m d (vlen m))
@@ -141,7 +141,7 @@ theorem retAt {c : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g 
   · exact ⟨_, List.mem_cons_self .., h⟩
   · exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), by rw [← e5]; exact h⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem out_small (h : vlen m < 2) : out m = Kp m m (vlen m) := by
   unfold out
   rcases (by omega : vlen m = 0 ∨ vlen m = 1) with h0 | h1

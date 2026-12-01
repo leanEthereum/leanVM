@@ -157,7 +157,7 @@ structure Sm where
   pt : List E
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `replay_whir`'s inputs at `stack_log` `n` and rate `r`: `derive_config`'s table entry from memory. -/
 def wpC (P : CP) (n r : Nat) : RV2.WP :=
@@ -237,7 +237,7 @@ def h2s (h : List UInt8) : List V :=
 /-! ## `gen_verify` -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A machine whose memory is `d` and RSI `kbc`: `layout_of`'s model reads nothing else of it. -/
 def mD (d : DataMem) (kbc : BitVec 64) : MachineData := { dmem := d, regs := Reg64s.set64 {} .rsi kbc }

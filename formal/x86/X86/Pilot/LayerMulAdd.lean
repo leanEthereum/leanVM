@@ -323,7 +323,7 @@ theorem ev4 [Labels] (E : Env) (a b c d : Sym) :
   rw [VSym.eval]
 
 section
-variable [XHost]
+variable [XHostV]
 
 def T : BitVec 64 := (Labels.label tL).toBitVec
 
@@ -567,7 +567,7 @@ theorem stored {k : Nat} {m : MachineData} (hpre : Pre m) {i t : Nat} {st : Mach
     rw [hu 0 (by decide), hu 1 (by decide), accP_succ_ne m hji]
     exact hH.acc _ hj
 
-omit [XHost] in
+omit [XHostV] in
 theorem add16 (x : BitVec 64) (n : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 16) (x + BitVec.ofNat 64 n) = x + BitVec.ofNat 64 (n + 16) := by
   simp only [BinOp.apply, low_W64, ext_W64]

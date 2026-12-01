@@ -31,7 +31,7 @@ variable [AllocModel]
 /-- The pushes with the saved `ps`. -/
 def wsI (m : MachineData) : List (Nat × BitVec 64) := (8, psOf m) :: ws m
 
-variable [XHost]
+variable [XHostV]
 
 /-- The coefficients' words. -/
 def coefWs (m : MachineData) : List (Nat × BitVec 64) :=
@@ -83,12 +83,12 @@ structure Arp (m : MachineData) (st : MachineState) : Prop where
 
 end
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem rsp_eq (m : MachineData) : rspOf m = B m + BitVec.ofNat 64 112 := (r_add 112 m).symm
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem B_hi (m : MachineData) (j : Nat) : B m + BitVec.ofNat 64 (112 + j) = rspOf m + BitVec.ofNat 64 j := by
   rw [BitVec.ofNat_add, ← BitVec.add_assoc, ← rsp_eq]
 
@@ -114,16 +114,16 @@ theorem below_out {m : MachineData} (hpre : Pre m) {K o j : Nat} (hK : K ≤ (B 
   rw [inRange_iff (by rw [toNat_below hK]; omega_only [hK, hb]), toNat_below hK, e]
   omega_only [hK]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The words of a list lie at offsets `[lo, hi]`. -/
 theorem offs {L : List (Nat × BitVec 64)} {p : Nat × BitVec 64} (hp : p ∈ L) {lo hi : Nat}
     (h : (L.map Prod.fst).all (fun o => decide (lo ≤ o) && decide (o ≤ hi)) = true) : lo ≤ p.1 ∧ p.1 ≤ hi := by
   have := List.all_eq_true.mp h p.1 (List.mem_map_of_mem hp)
   simpa using this
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ws_fst (m : MachineData) : (ws m).map Prod.fst = [64, 72, 80, 88, 96, 104, 112] := rfl
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem wsI_fst (m : MachineData) : (wsI m).map Prod.fst = [8, 64, 72, 80, 88, 96, 104, 112] := rfl
 omit [AllocModel] in
 theorem wsC_fst (m : MachineData) :
@@ -136,7 +136,7 @@ theorem words_below {m : MachineData} (hpre : Pre m) {L : List (Nat × BitVec 64
       (B m + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 j) := fun p hp j hj =>
   below_out hpre hK (by have := (offs hp hL).2; omega_only [this, hj])
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The pushes' words, from a walk's state. -/
 theorem pushes_words [Labels] {E : Env} {S : SState} {d : MachineData} (hm : Match E S d) (hwf : E.WF)
     {b : BitVec 64} (hr0 : S.regions[0]? = some 144) (hb : E.regions[0]? = some (b, 144)) (hp : pushesOk S = true) :
@@ -156,7 +156,7 @@ theorem pushes_words [Labels] {E : Env} {S : SState} {d : MachineData} (hm : Mat
   · rw [hm.word hwf hr0 hb (by decide), h6]; rfl
   · rw [hm.word hwf hr0 hb (by decide), h7]; rfl
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The pushes' words as `ws`. -/
 theorem ws_of {m : MachineData} {d : DataMem} (h1 : word d (B m + BitVec.ofNat 64 64) = reg m .rbx)
     (h2 : word d (B m + BitVec.ofNat 64 72) = reg m .r12) (h3 : word d (B m + BitVec.ofNat 64 80) = reg m .r13)

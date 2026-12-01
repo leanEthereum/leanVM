@@ -20,7 +20,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

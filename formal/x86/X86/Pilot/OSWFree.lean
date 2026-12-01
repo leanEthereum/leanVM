@@ -18,9 +18,9 @@ open X86.Pilot.EqTableSerial (El TblAt)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- At the tail jump, `free`'s window lies in ours below the return address. -/
 theorem win_in {D : Nat} {m d : MachineData} (hs : Stk (fr D) m) (hsp : rspOf d = rspOf m) {q : BitVec 64}
     (h : InRange (win d) stack q) : InRange (W (fr D) m) (stack + fr D) q := by
@@ -31,7 +31,7 @@ theorem win_in {D : Nat} {m d : MachineData} (hs : Stk (fr D) m) (hsp : rspOf d 
   rw [inRange_iff (by omega)]
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem in_blk {p : BitVec 64} {n i : Nat} (hn : NoWrap p n) (hi : i < n) : InRange p n (p + BitVec.ofNat 64 i) := by
   unfold NoWrap at hn
   show ((p + BitVec.ofNat 64 i) - p).toNat < n

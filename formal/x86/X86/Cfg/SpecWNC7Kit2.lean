@@ -21,7 +21,7 @@ namespace X86.Pilot.NC7Inv1
 
 open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NC7Steps3
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The bytes `[G - c, G)` below the frame, `c ≤ WIN`. -/
 theorem belowWt7 {m : MachineData} (hpre : Pre m) {c : Nat} (hc : c ≤ WIN) :

@@ -72,7 +72,7 @@ theorem rowV_zero {m : MachineData} {h t : Nat} (hc : cnt m h t = 0) : rowV m h 
   simp only [xs]
   rw [red64_zero]
 
-variable [XHost]
+variable [XHostV]
 
 /-- Past a column that adds nothing. -/
 theorem vt_succ0 {m : MachineData} {b i h t : Nat} {p : BitVec 64} {d : DataMem} (hV : VT m b i h t p d)

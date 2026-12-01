@@ -49,7 +49,7 @@ theorem coordAt_congr {d : DataMem} {Y : BitVec 64 → Prop} {p : BitVec 64} {c 
     cases hT with
     | sum h => exact sumAt_congr _ _ fun i hi => ih i hi (h i hi)
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Sum(cs)` at RDI, its elements at `q`. -/
 structure SumOk (m : MachineData) (q : BitVec 64) (cs : List Coord) : Prop where
@@ -60,7 +60,7 @@ structure SumOk (m : MachineData) (q : BitVec 64) (cs : List Coord) : Prop where
   ch : ∀ i (h : i < cs.length), CoordAt m.dmem (Ym m) (q + BitVec.ofNat 64 (32 * i)) cs[i]
   ok : ∀ i (h : i < cs.length), TableOk (lenOf m) (baseOf m) cs[i]
 
-omit [XHost] in
+omit [XHostV] in
 theorem notF8 {m : MachineData} {a : BitVec 64} (h : ¬InRange (F m) (nF m + 8) a) :
     ¬InRange (F m) (nF m) a := fun h' => h (by unfold InRange at h' ⊢; omega)
 

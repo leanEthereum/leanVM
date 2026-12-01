@@ -93,7 +93,7 @@ def airR (d : DataMem) (a : BitVec 64) : List (BitVec 64 × Nat) :=
     (List.range nc).map fun c => (colP d (word d (at' a 64)) c, 8 * colN d (word d (at' a 64)) c)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The blocks of the prover state's vectors at the entry, which pushes may reallocate. -/
 def PsBlocks (m : MachineData) (q : BitVec 64) : Prop :=

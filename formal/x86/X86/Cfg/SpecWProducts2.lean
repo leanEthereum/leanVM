@@ -16,7 +16,7 @@ open X86.Pilot.FoldStateTask (mulL redL keepW frR ofN_eq toN subW lt64 shl7)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The second reduction**: `v[4p + 2] * v[4p + 3]`. -/
 theorem r2W {kk : Nat} (hp : Placed code kk) (hred : SpecW (Labels.label redL) AccReduce.Pre AccReduce.Wt

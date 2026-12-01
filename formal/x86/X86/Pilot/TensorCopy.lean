@@ -17,7 +17,7 @@ open X86.Code.F.Whir_induce_tensor_7ea3d1ab
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from `memcpy`: the vector `t ++ t` in the block, the length word not yet doubled. -/
 structure AfterCpy (k : Nat) (m : MachineData) (i : Nat) (p : BitVec 64) (c : Nat) (st : MachineState) : Prop where
@@ -33,7 +33,7 @@ structure AfterCpy (k : Nat) (m : MachineData) (i : Nat) (p : BitVec 64) (c : Na
   le4 : c ≤ 4 * 2 ^ i
   vals : vals st.data.dmem p (2 * 2 ^ i) = tAt m i ++ tAt m i
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem mul8 {a : Nat} (ha : 8 * a < 2 ^ 64) : BinOp.apply .mul .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 8) =
     BitVec.ofNat 64 (8 * a) := by
   simp only [BinOp.apply, low_W64, ext_W64]
@@ -208,7 +208,7 @@ theorem cpyCall {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy
     rw [h1]
     simp only [htl]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem dbl_test [Labels] {E : Env} {b : Bool} {L : Nat} (hL : 2 * L < 2 ^ 64) (h0 : 0 < L)
     (h13 : E.regs .r13 = BitVec.ofNat 64 L) (hbp : E.regs .rbp = BitVec.ofNat 64 L)
     (h : (SBool.cmp .eq .W64 (.bin .add .W64 (.reg .r13) (.reg .rbp)) (.lit 0)).eval E = b) : b = false := by

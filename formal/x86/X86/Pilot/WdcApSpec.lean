@@ -17,7 +17,7 @@ open X86.Pilot.WdcModel X86.Pilot.WdcEntryKit X86.Pilot.WdcGrow X86.Pilot.WdcExi
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The contract with the configuration's blocks apart**: `WdcLv.specLv`'s, and on `Ok` the rates' block and the
 folds' block apart (`ApX`). -/

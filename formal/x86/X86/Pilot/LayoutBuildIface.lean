@@ -46,7 +46,7 @@ structure Bufs where
   Pc : Nat
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Each buffer's size. -/
 def Bufs.list (B : Bufs) (m : MachineData) : List (BitVec 64 × Nat) :=

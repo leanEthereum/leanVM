@@ -19,7 +19,7 @@ open X86.Sym X86.Code.F.Try_map_d5110cf3
 theorem rW_w : allWithin (run code jumps [] 0 S0) [(0, 0, 16), (2, 0, 16)] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the output, the red zone. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun p => InRange (outOf m) 16 p ∨ InRange (zOf m) 16 p
@@ -110,7 +110,7 @@ theorem wT_w : allWithin (run code jumps [] 37 STl) [(0, 0, 120)] = true := by d
 theorem wR_nil : allWithin (run code jumps [] 65 SR) [] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 open X86.Pilot.XmulXAt (T mapped_env)
 

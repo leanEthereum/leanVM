@@ -135,7 +135,7 @@ theorem not_inOuter {b a : BitVec 64} {n : Nat} {O : List (BitVec 64 × Nat)} (h
 /-! ## `AtO` -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **At cut `c`** with a relaxed frame: memory differs from the entry's only in the dirty ranges, the outer ranges `O`
 or bytes not data memory at the entry; region bytes outside the dirty ranges as at the entry. -/
@@ -294,7 +294,7 @@ def edgeOkO (σ0 : List (Nat × Sym)) (A B : Cut2) (p : Nat) (S : SState) (lim f
       (List.range p).all fun r => rmap σ [] A.toCut B.toCut r != some q.1) &&
     bornOk σ [] A B p && labelsOk σ [] A B
 
-omit [XHost] in
+omit [XHostV] in
 theorem edgeOkO_of {σ0 : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (h : edgeOk2 σ0 A B p S lim = true) : edgeOkO σ0 A B p S lim [] = true := by
   simp only [edgeOk2, Bool.and_eq_true] at h
@@ -302,7 +302,7 @@ theorem edgeOkO_of {σ0 : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat �
   simp only [edgeOkO, Bool.and_eq_true, h1, h2, h3, h4, h5, h7, h8, List.all_nil, and_true, true_and]
   exact List.all_eq_true.mpr fun q hq => by rw [List.all_eq_true.mp h6 q hq, Bool.true_or]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a range of a region, inside the region, lies in the region. -/
 theorem inLim_region {env : Env} {q : Nat × Nat × Nat} {a : BitVec 64} (h : InLim env [q] a)
     (hs : ∀ b n, env.regions[q.1]? = some (b, n) → q.2.2 ≤ n) :

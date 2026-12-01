@@ -18,7 +18,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_d2ffa4e2 X86.P
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A frame byte outside a range of the frame is not in it. -/
 theorem notIn_fr2 {m : MachineData} (hpre : Pre m) {lo n o : Nat} (h1 : o < lo ∨ lo + n ≤ o) (h2 : lo + n < 41720)
@@ -28,7 +28,7 @@ theorem notIn_fr2 {m : MachineData} (hpre : Pre m) {lo n o : Nat} (h1 : o < lo �
     toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- `TF` over equal memory, DF and RSP. -/
 theorem TF.of_eq {m : MachineData} {g : Nat} {sP uP : BitVec 64} {ws : List (Nat × BitVec 64)}
     {d d' : MachineData} (h : TF m g sP uP ws d) (hd : d'.dmem = d.dmem) (hdf : d'.df = d.df)

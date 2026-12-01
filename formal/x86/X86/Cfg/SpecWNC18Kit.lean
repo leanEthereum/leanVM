@@ -42,7 +42,7 @@ open X86.Sym X86.Pilot.NC18Kit X86.Pilot.NC18Entry X86.Pilot.NC18Call
 /-- What every step may write: the range's rows, the stack below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun q => InRange (outR m) (outN m) q ∨ InRange (K m) 1456 q
 
-variable [XHost]
+variable [XHostV]
 
 /-- The frame below the return address. -/
 theorem covF {m : MachineData} (hpre : Pre m) :

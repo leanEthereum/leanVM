@@ -26,7 +26,7 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl)
 def svL : Label := X86.Code.F.Sample_vec_3beaba58.sym
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The machine at `sample_vec`'s call. -/
 structure C55 (m : MachineData) (st : MachineState) (d : MachineData) : Prop where

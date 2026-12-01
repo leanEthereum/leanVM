@@ -25,7 +25,7 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKi
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The ring's points: their count, their headers' block. -/
 def nPts (m : MachineData) : Nat := lenAt m.dmem (rgP m)

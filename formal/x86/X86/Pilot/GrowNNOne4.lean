@@ -63,7 +63,7 @@ theorem nc_eval [Labels] {E : Env} {x : BitVec 64} (hl : (Sym.load 0 0 8).eval E
   exact nc_arith _ hx
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The contract**, `finish_grow`'s from libc calls that succeed: placed anywhere, `grow_one` for bytes grows the
 vector to `max(8, 2 * cap)` when that layout is valid (`Pre`'s `fit`). -/

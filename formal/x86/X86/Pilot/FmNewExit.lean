@@ -46,7 +46,7 @@ theorem size_eval [Labels] (E : Env) {k : Nat} (hk : k < 64) (h : E.load 1 64 1 
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.one_mod_eq_one.mpr
     (by decide), Nat.one_mul, Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) hk)]
 
-variable [XHost] [AllocModel] {K : Nat} {b : Blk}
+variable [XHostV] [AllocModel] {K : Nat} {b : Blk}
 
 omit [AllocModel] in
 theorem accN_n (m : MachineData) : accN b m (nOf b m) =

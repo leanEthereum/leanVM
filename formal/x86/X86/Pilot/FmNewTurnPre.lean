@@ -64,7 +64,7 @@ theorem depth_le {cs : List Coord} {i : Nat} (h : i < cs.length) : cs[i].depth �
 
 section
 
-variable [XHost] {m : MachineData}
+variable [XHostV] {m : MachineData}
 
 /-- **`add`'s jump table**, from the loaded image. -/
 theorem add_jt (h : ImageLoaded m) :
@@ -81,7 +81,7 @@ theorem m_at (h : ImageLoaded m) : BytesAt m.dmem GPow.mT GPow.mBytes := by
 
 end
 
-variable [XHost] [AllocModel] {K : Nat} {b : Blk}
+variable [XHostV] [AllocModel] {K : Nat} {b : Blk}
 
 /-- **`g_pow`'s tables**, kept by a change off the bytes the call only reads. -/
 theorem gpw_keep {m : MachineData} (hpre : Pre K b m) {d : MachineData} {X : BitVec 64 → Prop}
@@ -103,7 +103,7 @@ theorem gpw_keep {m : MachineData} (hpre : Pre K b m) {d : MachineData} {X : Bit
   · exact hlo _ (by omega)
   · rw [hlo _ (Nat.mod_lt _ (by decide)), hhi _ (by omega)]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem alOf_length (m : MachineData) : (alOf m).length = alN m := by simp [alOf, StackOpenDefs.esAt]
 
 omit [AllocModel] in

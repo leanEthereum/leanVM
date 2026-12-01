@@ -47,7 +47,7 @@ theorem fold_len {α : Type} (f : List Strm → α → List Strm) (hf : ∀ hs a
   | [], _ => Nat.le_refl _
   | a :: l, hs => Nat.le_trans (hf hs a) (fold_len f hf l (f hs a))
 
-theorem hsLay_len [XHost] (d : DataMem) (T : BitVec 64) (l : Nat) (e lf : List UInt8) (hs : List Strm) :
+theorem hsLay_len [XHostV] (d : DataMem) (T : BitVec 64) (l : Nat) (e lf : List UInt8) (hs : List Strm) :
     hs.length ≤ (hsLay d T l e lf hs).length := by
   have h1 : hs.length ≤ (hsDig d T l e 22 hs).length := by
     unfold hsDig
@@ -63,7 +63,7 @@ theorem hsLay_len [XHost] (d : DataMem) (T : BitVec 64) (l : Nat) (e lf : List U
     exact fold_len _ (fun _ _ => push_len _ _ _) _ _
   exact Nat.le_trans h1 (Nat.le_trans (h2 _) (h3 _))
 
-theorem stL_pos [XHost] (d : DataMem) (T : BitVec 64) :
+theorem stL_pos [XHostV] (d : DataMem) (T : BitVec 64) :
     ∀ l (p : List UInt8 × List Strm), stL d T l = some p → 0 < p.2.length
   | 0, p, h => by
     simp only [stL, List.range_zero, List.foldl_nil, Option.some.injEq] at h
@@ -96,7 +96,7 @@ theorem stL_pos [XHost] (d : DataMem) (T : BitVec 64) :
       · cases h
 
 /-- **A layer's streams are not empty.** -/
-theorem hsOf_pos [XHost] {m : MachineData} {i l : Nat} (h : stL m.dmem (sT m i) l ≠ none) :
+theorem hsOf_pos [XHostV] {m : MachineData} {i l : Nat} (h : stL m.dmem (sT m i) l ≠ none) :
     0 < (hsOf m i l).length := by
   cases hl : stL m.dmem (sT m i) l with
   | none => exact absurd hl h
@@ -107,7 +107,7 @@ theorem hsOf_pos [XHost] {m : MachineData} {i l : Nat} (h : stL m.dmem (sT m i) 
 
 /-! ## The drop -/
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **The hints' streams dropped** from a walk's leaf. -/
 theorem drop_callS {k ret : Nat} {env : Env}

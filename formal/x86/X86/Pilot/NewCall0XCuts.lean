@@ -47,21 +47,21 @@ def pathP (d : DataMem) (T : BitVec 64) (l : Nat) (hs : List Strm) (k : Nat) : L
   (List.range k).foldl (fun hs k => hPush hs (nm "lx_path") [word128 d (sibA T l k)]) hs
 
 /-- Layer `l`'s path, its randomizer and its digits pushed. -/
-def midH [XHost] (d : DataMem) (T : BitVec 64) (l : Nat) (x : BitVec 128) (hs : List Strm) : List Strm :=
+def midH [XHostV] (d : DataMem) (T : BitVec 64) (l : Nat) (x : BitVec 128) (hs : List Strm) : List Strm :=
   hPush (hPush (pathP d T l hs 16) (nm "randomizer") [word128 d (rdA T l)]) (nm "lx_digits") (digHs d x)
 
 /-- Layer `l`'s first `c` chain values pushed. -/
 def chP (d : DataMem) (T : BitVec 64) (l : Nat) (hs : List Strm) (c : Nat) : List Strm :=
   (List.range c).foldl (fun hs c => hPush hs (nm "chain_starts") [word128 d (cvA T l c)]) hs
 
-theorem layerHs_eq [XHost] (d : DataMem) (T : BitVec 64) (l : Nat) (x : BitVec 128) (hs : List Strm) :
+theorem layerHs_eq [XHostV] (d : DataMem) (T : BitVec 64) (l : Nat) (x : BitVec 128) (hs : List Strm) :
     layerHs d T l x hs = chP d T l (midH d T l x hs) 58 := rfl
 
 /-- Layer `l`'s codeword. -/
 def xL (d : DataMem) (T : BitVec 64) (l : Nat) : BitVec 128 := if l = 0 then dgB d T else dgT d T
 
 /-- The streams before layer `l`'s pushes. -/
-def hsL [XHost] (d : DataMem) (T : BitVec 64) (l : Nat) : List Strm :=
+def hsL [XHostV] (d : DataMem) (T : BitVec 64) (l : Nat) : List Strm :=
   if l = 0 then hs0 d T else layerHs d T 0 (dgB d T) (hs0 d T)
 
 section
@@ -83,7 +83,7 @@ def DSep (d : DataMem) (v e : BitVec 64) (hs : List Strm) : Prop :=
 def VSep (d : DataMem) (a b : BitVec 64) : Prop :=
   capAt d a ≠ 0 → capAt d b ≠ 0 → Apart (ptrAt d a) (capAt d a * 16) (ptrAt d b) (capAt d b * 16)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **What every cut keeps**. -/
 structure XB (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where

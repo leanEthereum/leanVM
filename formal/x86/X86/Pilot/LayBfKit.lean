@@ -25,7 +25,7 @@ theorem shl4 (j : Nat) :
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A pair's runs. -/
 theorem pair_runs {m : MachineData} {p j hh : Nat} {t : BitVec 64} (h : Pre m) (hp : p < (P m).length)
@@ -81,7 +81,7 @@ theorem notX {m : MachineData} (h : Pre m) {j j' k w a e i : Nat} (hj : j < nOf 
     unfold Apart at aw
     omega_only [aw, hx, gw, gb, gl, gt, hw, hi]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem val_in {P : List Pair} {v : Nat → Nat → BitVec 64} {L c q k w : Nat} (h1 : 128 * c ≤ w)
     (h2 : w < min (128 * c + 128) L) : val P v L c q k w = colF (P.take q) (fun k' => v k' w) k := by
   unfold val

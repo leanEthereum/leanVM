@@ -18,10 +18,10 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.Cov X86.Pi
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st st' : MachineState}
 
-omit [XHost] in
+omit [XHostV] in
 /-- `PB`'s fields over other ghosts and memory, the blocks and the claims given. -/
 theorem pb_of {g' : Nat → BitVec 64} {d d' : MachineData} (hpb : PB m0 g d) (he : ∀ j, 25 ≤ j → j ≤ 31 → g' j = g j)
     (hk : Keep m0 d') (hs : HeapBlk m0 (g 25) (nOf m0 * 8) d') (ht : HeapBlk m0 (g 26) (nOf m0 * 8) d')

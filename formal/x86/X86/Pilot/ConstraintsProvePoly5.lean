@@ -39,7 +39,7 @@ theorem list4 : ∀ (l : List V), l.length = 4 → l = [l.getD 0 0, l.getD 1 0, 
   | [_, _, _, _], _ => rfl
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **The next claim and `u`** (634), the challenge `r`: `u r` in RDX:RAX, `r` in R12:RBX, the variable in R15, `h`'s
 address in R14; the next claim at 96 and 128; the rest from the next round. -/

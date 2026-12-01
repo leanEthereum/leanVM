@@ -113,7 +113,7 @@ theorem sizes_lb {bl lm : Nat} {rows : List Nat} (hp : bl ≠ 0 ∧ 2 ^ Nat.log2
 /-! ## The replay -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A rate outside 1 to 4**: the replay fails. -/
 theorem rpl_rate {P : CP} {s : Sponge} (hL : 8 ≤ P.z.L) (hz : ∀ k < 8, RVKc.c1 P.z k = 0)

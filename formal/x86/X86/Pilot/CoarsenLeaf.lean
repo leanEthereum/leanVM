@@ -41,7 +41,7 @@ theorem hhv (m : MachineData) (o : Nat) : hv m + BitVec.ofNat 64 o = B m + BitVe
 
 variable [AllocModel]
 
-variable [XHost]
+variable [XHostV]
 
 /-- The head environment's reads: the range's words, `by`. -/
 theorem vals {k : Nat} {m : MachineData} (hpre : Pre m) {j : Nat} {st : MachineState} (hH : H k m j st) :

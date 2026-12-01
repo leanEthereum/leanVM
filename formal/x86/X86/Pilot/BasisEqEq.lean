@@ -24,7 +24,7 @@ open X86.Pilot.FromSums (eqL inR_ex none_of_kept eqT_congr)
 def rB (m : MachineData) : BitVec 64 := if nOf m < sOf m then 8#64 else rS m
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Back from `eq_table_serial`: the table in the fresh block `q`, its `Vec` at 16 in the frame. -/
 structure A35 (k : Nat) (m : MachineData) (q : BitVec 64) (st : MachineState) : Prop where
@@ -54,7 +54,7 @@ theorem k58 {m : MachineData} (hpre : Pre m) : kOf m ≤ 58 := by
   unfold kOf midOf
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The empty slice for `len < start`: `kOf m = 0`. -/
 theorem k0 {m : MachineData} (h : nOf m < sOf m) : kOf m = 0 := by
   unfold kOf midOf midN

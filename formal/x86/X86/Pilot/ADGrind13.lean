@@ -19,7 +19,7 @@ open X86.Pilot.ADWalks X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- After `powers` (252): its vector at 256, `nc` powers of the challenge; RBX `nc`, R14 the vector. -/
 structure A252 (k K : Nat) (m : MachineData) (n : Nat) (st : MachineState) : Prop where

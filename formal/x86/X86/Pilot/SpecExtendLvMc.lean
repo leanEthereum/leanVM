@@ -43,7 +43,7 @@ theorem LiveK.post {m : MachineData} {d1 d2 : DataMem} (h : LiveK m d1) {X : Bit
   rw [hp] at h2
   exact (live_eq hf hg q).trans (h q h1 h2)
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Ret`, with `PostLv`. -/
 def RetLv (m : MachineData) (st : MachineState) : Prop :=

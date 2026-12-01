@@ -21,7 +21,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot.PushKit
 def bbL : Label := "_RNvNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu6layout15boundary_blocks"
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `boundary_blocks`' postcondition, its blocks pairwise apart, the result's buffer nonzero. -/
 def BPost (m m' : MachineData) : Prop :=

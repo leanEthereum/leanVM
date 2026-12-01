@@ -18,7 +18,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.GPowX X86.Pi
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem wl_eq {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = R 112 m) : LogBelow.WL d = W 536 m := by
   obtain ⟨hR, hW, -⟩ := geo hpre.sp hpre.wNw

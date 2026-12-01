@@ -4,6 +4,7 @@ public import X86.Basic
 public import X86.Spec.Alloc
 public import X86.Sym.FsBase
 public import X86.Auto.TransportRen
+public import X86.ExtLocal
 
 /-!
 # Proof transport across a label renaming
@@ -137,7 +138,7 @@ end
 /-! ## The renamed host -/
 
 section
-variable [XHost]
+variable [XHost0]
 
 /-- The ambient host with its program renamed by `ρ`. -/
 @[instance_reducible] def renH (ρ : Ren) : Host where
@@ -162,21 +163,20 @@ theorem step1_renH (ρ : Ren) (s : MachineState) (post : MachineState → Prop) 
   exact step1_rE ρ.f (labRel_rE ρ _ _ _) _ s post
 
 /-- **The renamed host**: the ambient one's program renamed by `ρ`, its external functions. -/
-@[instance_reducible] def renHost (ρ : Ren) : XHost where
+@[instance_reducible] def renHost (ρ : Ren) : XHost0 where
   toHost := renH ρ
-  ext := XHost.ext
-  ext_trap a c hc m post h := XHost.ext_trap a c hc m post ((step1_renH ρ ⟨m, a⟩ post) ▸ h)
+  ext := XHost0.ext
 
 /-- **Its machine is the ambient one.** -/
 theorem stepX_ren (ρ : Ren) : @stepX (renHost ρ) = @stepX _ := by
   funext s post
-  show (match XHost.ext s.pc with
+  show (match XHost0.ext s.pc with
     | some c => extCall c s post
     | none => (letI := renH ρ; step1 Host.exe s post)) =
-    (match XHost.ext s.pc with
+    (match XHost0.ext s.pc with
     | some c => extCall c s post
     | none => step1 Host.exe s post)
-  cases XHost.ext s.pc with
+  cases XHost0.ext s.pc with
   | some c => rfl
   | none => exact step1_renH ρ s post
 
@@ -244,6 +244,37 @@ theorem libc_ren [AllocModel] (ρ : Ren) (hm : ρ.g "malloc" = "malloc") (hc : �
   @Alloc.Libc.mk _ (renHost ρ) (by rw [label_ren, hm]; exact h.mallocC) (by rw [label_ren, hc]; exact h.callocC)
     (by rw [label_ren, hp]; exact h.posixMemalignC) (by rw [label_ren, hr]; exact h.reallocC)
     (by rw [label_ren, hf]; exact h.freeC) h.freeOk h.fsKept
+
+end
+
+theorem isPush_rD (f : String → String) (d : Directive) : isPush (rD f d) = isPush d := by
+  cases d with
+  | instr i =>
+    cases i with
+    | regular a w op => cases op <;> rfl
+    | avx => rfl
+  | _ => rfl
+
+section
+variable [XHostV]
+
+/-- **The renamed view host**: `ρ` keeps `exemptL`. -/
+@[instance_reducible] def renHostV (ρ : Ren) (hρ : ρ.f exemptL = exemptL) : XHostV where
+  toXHost0 := renHost ρ
+  ext_ok j d hd hh hpos c hc m post hs := by
+    change (Host.prog.map (rD ρ.f))[j]? = some d at hd
+    rw [List.getElem?_map, Option.map_eq_some_iff] at hd
+    obtain ⟨d0, hd0, rfl⟩ := hd
+    have hs' : step1 Host.exe ⟨m, Host.addrOf j⟩ post := by
+      rw [← addrOf_ren ρ j]
+      exact (step1_renH ρ _ post).mp hs
+    refine XHostV.ext_ok j d0 hd0 (fun hl ↦ ?_) (by rwa [size_rD] at hpos) c (by rwa [addrOf_ren ρ j] at hc) m post
+      hs'
+    rw [← isPush_rD ρ.f]
+    refine hh ?_
+    change (Host.prog.map (rD ρ.f))[j - 1]? = _
+    rw [List.getElem?_map, hl]
+    simp [rD, hρ]
 
 end
 

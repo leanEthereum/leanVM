@@ -19,7 +19,7 @@ open X86.Pilot.LeafBalanceModel (Tm Blk Fm)
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {K : Nat} {b : Blk}
+variable [XHostV] [AllocModel] {K : Nat} {b : Blk}
 
 theorem Inv.none {m : MachineData} {i : Nat} {d : DataMem} (hI : Inv K b m i d) {q : BitVec 64}
     (hq : InRange (ptrAt d (F m + BitVec.ofNat 64 48)) (blkAt d (F m + BitVec.ofNat 64 48) 40) q) :
@@ -44,7 +44,7 @@ theorem Inv.apart {m : MachineData} {i : Nat} {d : DataMem} (hI : Inv K b m i d)
   simp only [hc, ↓reduceIte]
   exact hin
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte the call only reads is no byte it may write. -/
 theorem roN_out {m : MachineData} {q : BitVec 64} (h : RoN K m q) :
     ¬(InRange (W K m) (stack + K) q ∨ InRange base size q ∨ m.dmem.get? q = none) := fun h' => by

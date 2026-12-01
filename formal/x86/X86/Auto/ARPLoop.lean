@@ -20,7 +20,7 @@ open X86.Pilot.RoundPoly (selfOf xsP nOf vOf eqOf t0 doneL fixOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- The coefficients' heap range at a cut with the named values. -/
 theorem heapC (hv : PreV m) {c : Cut2H} (hh : c.heap = [(Sym.var 4, Sym.var 18)]) {J : List (BitVec 64 × Nat)}

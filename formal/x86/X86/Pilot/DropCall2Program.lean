@@ -24,7 +24,7 @@ open X86.Pilot.DropCall
 
 /-- The drop glue of `Vec<leaf::Coord>`: each `Sum` element's vector (recursively, `N` levels), then the buffer,
 freed: its contract at its address in the program, libc's `free` assumed. -/
-theorem dropCall_coord [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (N : Nat) :
+theorem dropCall_coord [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (N : Nat) :
     Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_177f19e7.offset) (DropCoord.Pre N) (DropCoord.Post N) :=
   DropCoord.spec (X86.Code.F.Ptr_drop_glue_177f19e7.placed h) hlibc.free N
 
@@ -52,7 +52,7 @@ theorem blocks_hC [AllocModel] (N : Nat) : ∀ v < (DropCallLoop.blocks6 (blocks
 
 /-- `<Vec<leaf::Block> as Drop>::drop`: each element's coordinates (the drop glue of `Vec<Coord>` at depth `N`), then
 its padding's buffer, freed: its contract at its address in the program, libc's `free` assumed. -/
-theorem dropCall_blocks [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (N : Nat) :
+theorem dropCall_blocks [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (N : Nat) :
     Spec (Host.addrOf X86.Code.F.Drop_8033f1f1.offset) (DropCallLoop.Pre (DropCallLoop.blocks6 (blocksD N)) (blocksC N))
       (DropCallLoop.Post (DropCallLoop.blocks6 (blocksD N)) (blocksC N)) := by
   refine DropCallLoop.spec (X86.Code.F.Drop_8033f1f1.placed h) (DropCallLoop.blocks6_ok _) hlibc.free fun v hv l as hs => ?_
@@ -92,7 +92,7 @@ theorem layout_call {N v : Nat} {l : Label} {as : List (Reg64 × Sym)}
 
 /-- The drop glue of `cpu::layout::Layout`: `push`, `pull` and `count` (each its blocks' coordinates and padding, then
 its buffer), then `placements`' buffer, freed: its contract at its address in the program, libc's `free` assumed. -/
-theorem dropCall_layout [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (N : Nat) :
+theorem dropCall_layout [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (N : Nat) :
     Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_ef5d1057.offset)
       (DropCallSeq.Pre (DropCallSeq.layout (layoutD N)) (layoutC N))
       (DropCallSeq.Post (DropCallSeq.layout (layoutD N)) (layoutC N)) := by
@@ -141,7 +141,7 @@ theorem pairs_step {v : Nat} {l : Label} {as : List (Reg64 × Sym)} (hv : v < Dr
 
 /-- `<Vec<(AggregateClaims, AggregateProof)> as Drop>::drop`: each element's claims (two vectors) and proof (two
 vectors, a `Vec<Vec<MerklePath>>`), freed: its contract at its address in the program, libc's `free` assumed. -/
-theorem dropCall_pairs [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem dropCall_pairs [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Drop_055c7d58.offset) (DropCallLoop.Pre DropCallLoop.pairs3 pairsC)
       (DropCallLoop.Post DropCallLoop.pairs3 pairsC) := by
   refine DropCallLoop.spec (X86.Code.F.Drop_055c7d58.placed h) DropCallLoop.pairs3_ok hlibc.free fun v hv l as hs => ?_
@@ -159,7 +159,7 @@ theorem dropCall_pairs [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hli
 
 /-- The drop glue of `cpu::hints::GPow`: three vectors, then a nonnull box's vector and the box, freed: its contract
 at its address in the program, libc's `free` assumed. -/
-theorem drop_gpow [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem drop_gpow [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_592b49e8.offset) DropGPow.Pre DropGPow.Post :=
   DropGPow.spec (X86.Code.F.Ptr_drop_glue_592b49e8.placed h) hlibc.free
 

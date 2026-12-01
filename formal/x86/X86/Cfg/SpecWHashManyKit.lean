@@ -44,7 +44,7 @@ theorem wV_w : ∀ w < 17, allWithin (wV w) [(0, 0, 2944)] = true := by decide +
 /-- What every step may write: the digests, the stack below the return address (`Wr m (nOf m)`). -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun p => InRange (outOf m) (32 * nOf m) p ∨ InRange (T m) 3024 p
 
-variable [XHost]
+variable [XHostV]
 
 /-- The frame from `G`. -/
 theorem covG {m : MachineData} (hpre : Pre m) :

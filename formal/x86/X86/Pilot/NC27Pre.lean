@@ -19,7 +19,7 @@ open X86.Pilot.HashManyCall (Tabs TabsAp)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The arguments `transform_block` gets at task `t`'s call. -/
 structure Args (R : Nat) (m : MachineData) (t : Nat) (d : MachineData) : Prop where
@@ -42,7 +42,7 @@ structure Args (R : Nat) (m : MachineData) (t : Nat) (d : MachineData) : Prop wh
 
 variable {R : Nat} {m d : MachineData} {t : Nat}
 
-omit [XHost] in
+omit [XHostV] in
 theorem Args.tle (h : Args R m t d) : t ≤ eOf m := Nat.le_of_lt h.lt
 
 /-- A range the task reads, by its facts, misses what tasks `[s, t)` write. -/
@@ -53,7 +53,7 @@ theorem notWr_of (hpre : Pre R m) {a : BitVec 64} {n : Nat} (ht : t ≤ eOf m) (
     ∀ i < n, ¬Wr R m t (a + BitVec.ofNat 64 i) :=
   ap_notWr hpre ⟨hmap, hnw, hk, hg, hb, ho⟩ ht
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem bytes_map {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) : Mapped d a bs.length :=
   fun i hi => by rw [h i hi]; rfl
 
@@ -79,7 +79,7 @@ theorem TabsAp.mono' {a : BitVec 64} {n n' : Nat} (h : TabsAp a n) (hn : n' ≤ 
   ⟨h.rc.mono (Nat.le_refl _) hn, h.m0.mono (Nat.le_refl _) hn, h.m1.mono (Nat.le_refl _) hn,
     h.e.mono (Nat.le_refl _) hn⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem Args.nnOf (h : Args R m t d) : TfB.nnOf d = nn m := by unfold TfB.nnOf nn; rw [h.r9]
 
 theorem Args.lenOf (hpre : Pre R m) (h : Args R m t d) : TfB.lenOf d = bN m R := by
@@ -99,19 +99,19 @@ theorem Args.W (hpre : Pre R m) (h : Args R m t d) : TfB.W d = K R m := by
   rw [h.wsz hpre, toNat_below (by rw [h.sp]; omega_only [g1, g2]), h.sp, g1, g0]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem Args.layOf (h : Args R m t d) : TfB.layOf d = spl m := by
   unfold TfB.layOf spl; rw [show rspOf d + 8#64 = B m + BitVec.ofNat 64 8 by rw [h.sp], h.w8]
 
-omit [XHost] in
+omit [XHostV] in
 theorem Args.idxOf (h : Args R m t d) : TfB.idxOf d = BitVec.ofNat 64 t := by
   unfold TfB.idxOf; rw [show rspOf d + 16#64 = B m + BitVec.ofNat 64 16 by rw [h.sp], h.w16]
 
-omit [XHost] in
+omit [XHostV] in
 theorem Args.cloOf (h : Args R m t d) : TfB.cloOf d = cloP m := by
   unfold TfB.cloOf; rw [show rspOf d + 24#64 = B m + BitVec.ofNat 64 24 by rw [h.sp], h.w24]
 
-omit [XHost] in
+omit [XHostV] in
 theorem Args.vtOf (h : Args R m t d) : TfB.vtOf d = vtP m := by
   unfold TfB.vtOf; rw [show rspOf d + 32#64 = B m + BitVec.ofNat 64 32 by rw [h.sp], h.w32]
 

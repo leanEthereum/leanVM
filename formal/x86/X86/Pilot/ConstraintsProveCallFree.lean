@@ -19,9 +19,9 @@ open X86.Pilot.StackOpenDefs (PsBytes at')
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector whose header words are kept, its block's registry entry and data memory kept. -/
 theorem vec_keep' {d d' : DataMem} {v : BitVec 64} {e : Nat} (h : VecAt d v e) (h0 : word d' v = word d v)
     (h8 : word d' (v + BitVec.ofNat 64 8) = word d (v + BitVec.ofNat 64 8))
@@ -37,12 +37,12 @@ theorem vec_keep' {d d' : DataMem} {v : BitVec 64} {e : Nat} (h : VecAt d v e) (
   obtain ⟨a, b, -, d1, e1, f⟩ := h.own hc0
   exact ⟨a, (hlv hc0).trans b, hM hc0, d1, e1, f⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A nonempty range's first byte. -/
 theorem self_in {a : BitVec 64} {n : Nat} (h : n ≠ 0) : InRange a n a := by
   unfold InRange; simp only [BitVec.sub_self, BitVec.toNat_zero]; omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- An `OldFree` byte is not data memory at the entry off the prover state's old blocks. -/
 theorem old_not {q : BitVec 64} (h : OldFree m q) (hd : (m.dmem.get? q).isSome) (hp : ¬PsBlocks m q) : False := by
   rcases h with h | h
@@ -139,7 +139,7 @@ theorem body_free (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {
     rw [hlv q fun he => old_not (blk_new hH hr (by rw [he]; exact self_in hr0)) hq hn]
     exact hB.lv q hq hn
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The other owned blocks, through a call freeing the first one.** -/
 theorem heap_free {st : MachineState} (hB : Body K m st) {r : BitVec 64 × Nat} {bs : List (BitVec 64 × Nat)}
     (hH : Heap K m st.data.dmem (r :: bs)) (hr0 : r.2 ≠ 0) {d' : DataMem} {X : BitVec 64 → Prop}

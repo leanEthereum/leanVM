@@ -86,7 +86,7 @@ theorem wordN1_word {d : DataMem} {a : BitVec 64} (hm : Mapped d a 8) :
   simp
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **At `Table::padding`'s entry**, the call from directive 346. -/
 structure AtPd (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (t : Nat) (st : MachineState) : Prop where

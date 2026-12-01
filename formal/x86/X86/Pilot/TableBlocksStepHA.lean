@@ -16,9 +16,9 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit 
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem fresh_not {d d' : DataMem} {p q : BitVec 64} {n : Nat} (hF : Fresh d d' p n) (hq : (d.get? q).isSome) :
     ¬InRange p n q := fun h => by
   obtain ⟨hl, he⟩ := off_of_in h
@@ -27,7 +27,7 @@ theorem fresh_not {d d' : DataMem} {p q : BitVec 64} {n : Nat} (hF : Fresh d d' 
   rw [this] at hq
   exact absurd hq (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 theorem fresh_apart' {d d' : DataMem} {p a : BitVec 64} {n k : Nat} (hF : Fresh d d' p n) (hn : 0 < n)
     (hm : Mapped d a k) (hk : 0 < k) : Apart p n a k :=
   LeafCoord.apart_of_notIn hn hk hF.1 fun b hb hin => by
@@ -36,7 +36,7 @@ theorem fresh_apart' {d d' : DataMem} {p a : BitVec 64} {n k : Nat} (hF : Fresh 
     rw [he, hF.2.1 b hb] at h1
     exact absurd h1 (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A fresh block's address is no address of a data byte. -/
 theorem fresh_ne {d d' : DataMem} {p q : BitVec 64} {n : Nat} (hF : Fresh d d' p n) (hn : 0 < n)
     (hq : (d.get? q).isSome) : q ≠ p := fun h => by

@@ -23,7 +23,7 @@ open X86.Pilot.StackOpenDefs (at')
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Cut 10**, after the prologue: RSP 32 below the aligned frame top (`G m + 87904`), RBP the frame pointer, the
 caller's words at `PB`, only the pushes written, the argument registers as at the entry. -/

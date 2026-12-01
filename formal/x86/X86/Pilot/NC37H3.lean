@@ -27,7 +27,7 @@ theorem word_vals {d : DataMem} {p : BitVec 64} {n : Nat} {l : List (BitVec 64)}
   simp [vals, List.getD_eq_getElem?_getD, hj]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `try_map`'s red zone, from the frame's base: in the callee window. -/
 theorem zW {m c : MachineData} (hpre : Pre m) (hsp : rspOf c = B m + BitVec.ofNat 64 8) {a : BitVec 64}

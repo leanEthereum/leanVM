@@ -17,7 +17,7 @@ open X86 X86.Sym X86.AllocModel X86.Pilot.NC35Model X86.Pilot.NC35Body
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **What the task needs of `Terms` and `Sequences`** at an entry `c`: `BP`'s facts on the nonempty far objects and
 its invariants. -/

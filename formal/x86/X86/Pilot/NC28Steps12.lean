@@ -27,7 +27,7 @@ theorem wX7_rbx : wX7.S0.reg .rbx = some (.reg .rbx) := by
   exact h
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem op_keep {m : MachineData} (hpre : Pre m) {t q : Nat} {d d' : DataMem} (h : Op m t q d)
     {lim : List (Nat × Nat × Nat)} (hf : SameOutside d d' (limF m lim)) (h1 : limAv lim 432 640 = true)

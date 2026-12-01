@@ -47,7 +47,7 @@ structure Cg (m1 d : MachineData) : Prop where
   rv : ∀ e < 8, ∀ h < 2, at8 m1 (rP m1) (32 + 16 * e + 8 * h) = at8 d (rP d) (32 + 16 * e + 8 * h)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`Cg` at a task's entry.** -/
 theorem cgOf {d1 m1 : MachineData} {s e : Nat} (hin : DispatchKit.TaskIn famP d1 s e m1) : Cg m1 (dv d1) := by

@@ -49,7 +49,7 @@ theorem gCL_ww : writesWithin gCL.S0 [(0, 0, 800), (1, 1120, 2080)] = true := by
 theorem gBL_wb : writesBelow gBL.S0 [(1, 2080)] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A group step**: from the group loop's head, the four states 200 bytes apart from R12 become Keccak-f[1600] of
 themselves; R12 and R14 move to the next group, R15 four down; only the group and the frame change. -/

@@ -26,7 +26,7 @@ def σE : List (Nat × Sym) := [(18, .lit 0)]
 theorem cH_heap : cH.heap = [(.var 2, .lit 256)] := rfl
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 theorem halF (hpre : PreV m) : (rspOf m - BitVec.ofNat 64 168).toNat % 2 ^ 4 = 0 := by
   have := hpre.sp
@@ -48,7 +48,7 @@ theorem entryHE (hpre : PreV m) :
       rw [List.mem_singleton.mp ho]
       exact (sepE hpre).nw _ (List.mem_append_right _ (List.mem_cons_self ..)))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The words of a block unchanged. -/
 theorem dgAt_sameOn {d d' : DataMem} {a : BitVec 64} (h : SameOn d d' (a, 16)) (hn : NoWrap a 16) :
     dgAt d' a = dgAt d a := by
@@ -107,7 +107,7 @@ theorem entry (hp : Placed code k) (hpre : PreV m) :
        rfl)
     (fail "no call")
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem path_val (x y : BitVec 64) : x + y * 16#64 = x + BitVec.ofNat 64 (16 * y.toNat) :=
   congrArg (x + ·) (by bv_omega)
 

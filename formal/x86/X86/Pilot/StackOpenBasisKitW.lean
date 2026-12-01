@@ -17,13 +17,13 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 
 @[expose] public section
 
-theorem bas_ne [XHost] (m : MachineData) : ∀ p ∈ basWs m, p.1 ≠ 64 ∧ p.1 ≠ 96 := fun p hp => by
+theorem bas_ne [XHostV] (m : MachineData) : ∀ p ∈ basWs m, p.1 ≠ 64 ∧ p.1 ≠ 96 := fun p hp => by
   unfold basWs headWs loopWs at hp
   simp only [List.drop, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`FixB` through a step** writing the stack, the registry and bytes that were not data memory, the frame words
 `KeepB` but 64 and 96, 136, 624 and the powers' header kept. -/

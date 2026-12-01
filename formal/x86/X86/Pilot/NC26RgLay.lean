@@ -19,7 +19,7 @@ open X86.Pilot.DispatchAlloc (RegKept)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `LayPost`, and every entry of the registry as at the entry when the entry had `RegInv`. -/
 def LayPostRg (m m' : MachineData) : Prop :=

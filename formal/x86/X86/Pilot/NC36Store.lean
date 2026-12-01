@@ -18,7 +18,7 @@ open X86.Pilot.BasisEq (fresh_out inR_mono)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Slot `i` stored**: the slots `s..i + 1` done. -/
 theorem stored {m : MachineData} (hpre : Pre m) {i : Nat} {p : BitVec 64} {c : Nat} {d d1 : MachineData}

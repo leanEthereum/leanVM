@@ -107,7 +107,7 @@ theorem blk_notArr {m : MachineData} (hpre : Pre m) (hc : capAt m.dmem (RV m) â‰
     exact not_inRange_of_apart (hpre.rA hc hcM) (hpre.rv.own hc).2.2.2.1 (hpre.pg.vec.own hcM).2.2.2.1 hi h
 
 section
-variable [XHost] {k : Nat}
+variable [XHostV] {k : Nat}
 
 /-- **The entry through `at`**: at `cA` over the erased entry, the cell a region, the facts `FA`. -/
 theorem stepA (hp : Placed code k) (hat : Spec (Labels.label atL) ExecAt.Pre ExecAt.Post) {m : MachineData}

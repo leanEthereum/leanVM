@@ -79,9 +79,9 @@ theorem out_below {o n i : Nat} (h : o + n ≤ 1744) (hi : i < n) {b : BitVec 64
 
 end
 
-variable [XHost] {S : Sem} {GR : GRep S}
+variable [XHostV] {S : Sem} {GR : GRep S}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **After a walk and a callee** writing scratch only (`X`): `Body`, the decoded structures, and the frame bytes
 neither writes. -/
 theorem kret {m : MachineData} {st st1 st2 : MachineState} {x : MemW × S.G × AdvW} {tr : TrW} (bd : Body GR m st)

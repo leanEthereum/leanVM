@@ -88,7 +88,7 @@ theorem tau_word (m : MachineData) {j : Nat} (hj : j < nA m) :
     Option.getD_some, airAt, airA, at', BitVec.add_assoc, ← BitVec.ofNat_add]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

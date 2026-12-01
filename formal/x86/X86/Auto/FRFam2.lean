@@ -19,7 +19,7 @@ open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The pointer chain of the captures over `dm` is `m0`'s. -/
 structure Chain (m0 : MachineData) (dm : DataMem) : Prop where
@@ -77,7 +77,7 @@ theorem Chain.ins {m0 : MachineData} {dm : DataMem} (c : Chain m0 dm) : insP dm 
   unfold insP capsP insE capsE
   rw [c.bc, c.wP, c.tpl, c.lP, c.fP, c.bP]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The predicate over `dm` is the entry's. -/
 theorem Chain.pred {m0 : MachineData} {dm : DataMem} (c : Chain m0 dm) : predP dm (pE m0) = predE m0 := by
   funext i

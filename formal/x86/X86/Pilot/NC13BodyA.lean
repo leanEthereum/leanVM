@@ -93,7 +93,7 @@ theorem accH_succ (m : MachineData) (t task j i c : Nat) :
   rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A half group's rows lie inside the tree's rows (`pad` false, the rows a multiple of 128 values). -/
 theorem kH_bound {m : MachineData} (hpre : Pre m) {t task j i : Nat} (ht : t < 3) (hi : i < 2)

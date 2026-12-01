@@ -24,18 +24,18 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKi
 @[expose] public section
 
 /-- The program after `lambda`. -/
-def afterLam [XHost] (C : Callees) (m : MachineData) (phi : List V) (lam : V) : Mv Unit :=
+def afterLam [XHostV] (C : Callees) (m : MachineData) (phi : List V) (lam : V) : Mv Unit :=
   whirOpen C (cfgOf m) (LR.new (stackOf m) (tAt m (clN m + 1) (nPts m)) (aOf m lam phi (clN m + 1) (nPts m)))
     (oracleAt m.dmem (comP m))
 
-theorem claimsOf_len [XHost] (m : MachineData) : (claimsOf m).length = clN m + 1 := by
+theorem claimsOf_len [XHostV] (m : MachineData) : (claimsOf m).length = clN m + 1 := by
   simp [claimsOf]
 
-theorem ringOf_len [XHost] (m : MachineData) : (ringOf m).points.length = nPts m := by
+theorem ringOf_len [XHostV] (m : MachineData) : (ringOf m).points.length = nPts m := by
   simp [ringOf, nPts]
 
 /-- **The program from cut 281**: the sample, then WHIR on `initial_basis`'s parts. -/
-theorem restBasis_eq [XHost] (C : Callees) (m : MachineData) (phi : List V) :
+theorem restBasis_eq [XHostV] (C : Callees) (m : MachineData) (phi : List V) :
     restBasis C (cfgOf m) (oracleAt m.dmem (comP m)) (logN m) (stackOf m) (claimsOf m) (ringOf m) phi =
       Mv.sampleE.bind (afterLam C m phi) := by
   unfold restBasis afterLam tAt aOf lvOf lamsOf
@@ -43,7 +43,7 @@ theorem restBasis_eq [XHost] (C : Callees) (m : MachineData) (phi : List V) :
   rfl
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What the cuts before 353 keep: the body, the config, the claims' `Vec`, the vectors apart, the frame's values,
 `phi`. -/

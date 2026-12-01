@@ -49,7 +49,7 @@ structure RowsB (m : MachineData) (p c q : BitVec 64) (d : DataMem) : Prop where
   blk : c ≠ 0 → q ≠ 0 ∧ Fresh m.dmem d q (c.toNat * 16) ∧ live d q = some (c.toNat * 16)
   npb : c ≠ 0 → ∀ a, PB m d p a → ¬InRange q (c.toNat * 16) a
 
-variable [XHost]
+variable [XHostV]
 
 /-- **After `from_elem`** (92): the parts, the rows zero. -/
 structure A92 (D k : Nat) (X : PIx) (m : MachineData) (p c q : BitVec 64) (st : MachineState) : Prop where
@@ -64,7 +64,7 @@ structure A92 (D k : Nat) (X : PIx) (m : MachineData) (p c q : BitVec 64) (st : 
   r14 : st.data.regs.get64 .r14 = BitVec.ofNat 64 (tot m)
   r15 : st.data.regs.get64 .r15 = p
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem rowW_eq (m : MachineData) : rowW m = BitVec.ofNat 64 (row m) := by
   unfold row
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]

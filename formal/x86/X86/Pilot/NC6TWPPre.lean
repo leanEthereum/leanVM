@@ -23,7 +23,7 @@ open X86.Pilot.TWP (Ix fam DAt nC nT blk rowA rowN len outP B0 clW nums b0add)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A `pair_values` call for chunk `i`**: RSP `r`, its frame `[r - 12224, r + 248)` (its stack, the return
 address, `eq[i]`, the result) mapped, not wrapping, apart from the inputs and the chunk. -/
@@ -62,7 +62,7 @@ def pvOf (X : Ix) (m : MachineData) : NC6Model.PV := ⟨X.val m, X.rows m⟩
 section
 variable {D : Nat} {X : Ix} {m md m1 : MachineData} {q : BitVec 64} {s e : Nat}
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem rL_rowN (m : MachineData) (i : Nat) : rowN m i (i + 1) = 16 * rL m i := by
   unfold rowN rL
   omega

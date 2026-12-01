@@ -18,7 +18,7 @@ namespace X86.Pilot
 
 /-- `verifier::whir::derive_config` at its address in the program: `PostLv`, and on `Ok` the configuration's two
 blocks apart, libc's allocator succeeding. -/
-theorem whirDeriveConfigAp [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem whirDeriveConfigAp [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Whir_derive_config_72b21fcd.offset) WdcModel.Pre (fun m m' => WdcLv.PostLv m m' ∧
       (WdcModel.Shape m → (WdcModel.ql m).toNat = WdcModel.rounds (WdcModel.nOf m) + 1 →
         Apart (word m'.dmem (WdcModel.outOf m + BitVec.ofNat 64 8)) ((word m'.dmem (WdcModel.outOf m)).toNat * 8)

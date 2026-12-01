@@ -26,7 +26,7 @@ theorem wordN_walk [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Mat
   unfold wordN
   rw [h, Option.getD_some, BitVec.ofInt_natCast, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Returned with `cc` at the output. -/
 def RetC (m : MachineData) (cc : Coord) (st : MachineState) : Prop :=
@@ -44,7 +44,7 @@ theorem geo {m : MachineData} (hpre : Pre m) : (F m).toNat + nF m = (rspOf m).to
     LeafCoord.apart_of_notIn (by decide) (by decide) hpre.pNw fun i hi => (hz i hi).2.2.1,
     LeafCoord.apart_of_notIn (by decide) (by decide) hpre.pNw fun i hi => (hz i hi).2.2.2⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem fb {m : MachineData} (h : nF m ≤ (rspOf m).toNat) : F m + BitVec.ofNat 64 (nF m - 112) = B m := by
   have hn : nF m = 112 * dOf m + stack + 144 := rfl
   apply BitVec.eq_of_toNat_eq

@@ -19,10 +19,10 @@ open X86.Pilot.ExecDlogAt (cD loD hiD BoxD G)
 @[expose] public section
 
 /-- `log_at`'s postcondition, the result still data memory. -/
-def PostM [XHost] [AllocModel] (m m' : MachineData) : Prop := Post m m' ∧ Mapped m'.dmem (outOf m) 16
+def PostM [XHostV] [AllocModel] (m m' : MachineData) : Prop := Post m m' ∧ Mapped m'.dmem (outOf m) 16
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Back from `k_word_at`** with its word (`ExecLogAt.tailB`'s path to `log_below`), the result still data
 memory. -/

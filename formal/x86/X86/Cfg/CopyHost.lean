@@ -2,6 +2,7 @@ module
 
 public import X86.Cfg.CopyOp
 public import X86.Cfg.CopyAvx
+public import X86.ExtLocal
 
 /-!
 # Contracts survive a renaming of the program's labels
@@ -166,46 +167,76 @@ theorem label_relabel (l : Label) : (letI := Host.relabel π; Labels.label l) = 
 end
 
 /-- A host with external functions, renamed: the same external functions, at the same addresses. -/
-@[instance_reducible] def XHost.relabel (π : LabelPerm) [H : XHost] : XHost where
+@[instance_reducible] def XHost0.relabel (π : LabelPerm) [H : XHost0] : XHost0 where
   toHost := Host.relabel π
   ext := H.ext
+
+/-- A host of traps, renamed. -/
+@[instance_reducible] def XHost.relabel (π : LabelPerm) [H : XHost] : XHost where
+  toXHost0 := XHost0.relabel π
   ext_trap a c hc m post h := H.ext_trap a c hc m post (by
     have e := congrFun (congrFun (step1_relabel π) ⟨m, a⟩) post
     exact cast e h)
 
+theorem isPush_relabel (σ : Label → Label) (d : Directive) : isPush (d.relabel σ) = isPush d := by
+  cases d with
+  | instr i =>
+    cases i with
+    | regular a w op => cases op <;> rfl
+    | avx => rfl
+  | _ => rfl
+
+/-- A view host, renamed by a `π` that keeps `exemptL`. -/
+@[instance_reducible] def XHostV.relabel (π : LabelPerm) (hπ : π.f exemptL = exemptL) [H : XHostV] : XHostV where
+  toXHost0 := XHost0.relabel π
+  ext_ok j d hd hh hpos c hc m post hs := by
+    change (H.prog.map (Directive.relabel π.f))[j]? = some d at hd
+    rw [List.getElem?_map, Option.map_eq_some_iff] at hd
+    obtain ⟨d0, hd0, rfl⟩ := hd
+    have hs' : step1 Host.exe ⟨m, Host.addrOf j⟩ post := by
+      rw [← Host.addrOf_relabel π j]
+      exact cast (congrFun (congrFun (step1_relabel π) _) post) hs
+    refine XHostV.ext_ok j d0 hd0 (fun hl ↦ ?_) (by rwa [Layout.size_relabel] at hpos) c
+      (by rwa [Host.addrOf_relabel π j] at hc) m post hs'
+    rw [← isPush_relabel π.f]
+    refine hh ?_
+    change (H.prog.map (Directive.relabel π.f))[j - 1]? = _
+    rw [List.getElem?_map, hl]
+    simp [Directive.relabel, hπ]
+
 section
-variable [XHost] (π : LabelPerm)
+variable [XHost0] (π : LabelPerm)
 
 /-- **The renamed host steps as the host**, external functions included. -/
-theorem stepX_relabel : (letI := XHost.relabel π; stepX) = stepX := by
+theorem stepX_relabel : (letI := XHost0.relabel π; stepX) = stepX := by
   funext s post
   have e := congrFun (congrFun (step1_relabel π) s) post
-  show (match XHost.ext s.pc with
+  show (match XHost0.ext s.pc with
     | some c => extCall c s post | none => (letI := Host.relabel π; step1 Host.exe) s post) = _
   rw [e]
   rfl
 
 theorem Spec.relabel_iff {e : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} :
-    (letI := XHost.relabel π; Spec e P Q) ↔ Spec e P Q := by
-  show (∀ m, P m → Eventually (letI := XHost.relabel π; stepX) _ _) ↔ _
+    (letI := XHost0.relabel π; Spec e P Q) ↔ Spec e P Q := by
+  show (∀ m, P m → Eventually (letI := XHost0.relabel π; stepX) _ _) ↔ _
   rw [stepX_relabel]
   rfl
 
 /-- **A contract in the renamed host holds in the host.** -/
 theorem Spec.of_relabel {k : Nat} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (h : letI := XHost.relabel π; Spec (Host.addrOf k) P Q) : Spec (Host.addrOf k) P Q := by
+    (h : letI := XHost0.relabel π; Spec (Host.addrOf k) P Q) : Spec (Host.addrOf k) P Q := by
   rw [← Host.addrOf_relabel π]
   exact (Spec.relabel_iff π).mp h
 
 /-- A contract at an address of the host holds there in the renamed host. -/
 theorem Spec.to_relabel {k : Nat} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (h : Spec (Host.addrOf k) P Q) : letI := XHost.relabel π; Spec (Host.addrOf k) P Q := by
+    (h : Spec (Host.addrOf k) P Q) : letI := XHost0.relabel π; Spec (Host.addrOf k) P Q := by
   rw [Host.addrOf_relabel π]
   exact (Spec.relabel_iff π).mpr h
 
 /-- A contract at a label `π.g l` of the host holds at `l` in the renamed host. -/
 theorem Spec.to_relabel_label {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (h : Spec (Labels.label (π.g l)) P Q) : letI := XHost.relabel π; Spec (Labels.label l) P Q := by
+    (h : Spec (Labels.label (π.g l)) P Q) : letI := XHost0.relabel π; Spec (Labels.label l) P Q := by
   rw [label_relabel π]
   exact (Spec.relabel_iff π).mpr h
 

@@ -30,9 +30,9 @@ theorem shl6 (b : Nat) : BinOp.apply .shl .W64 (BitVec.ofNat 64 b) (BitVec.ofNat
   omega
 
 section
-variable [XHost] {P : PV}
+variable [XHostV] {P : PV}
 
-omit [XHost] in
+omit [XHostV] in
 theorem pops_words {m d : MachineData} (h : CallFrame m (B m) (ws m) d) :
     ∀ q ∈ pops, q.2 + 8 ≤ 312 ∧ word d.dmem (B m + BitVec.ofNat 64 q.2) = m.regs.get64 q.1 := by
   have w := h.words

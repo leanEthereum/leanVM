@@ -19,7 +19,7 @@ open X86.Pilot.XmulXAtF128 (hAt2 xAt2)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`x_at` at `c + j` over lane `2 m`**: from a call leaf, RSP 120 into the frame, back at 56 with its value; only
 the frame below 120 written. -/

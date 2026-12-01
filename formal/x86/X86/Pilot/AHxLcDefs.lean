@@ -91,7 +91,7 @@ def logF (w : BitVec 64 × BitVec 64) (fl : BitVec 64) : BitVec 64 :=
   else fl
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The word from base `K` on the entry's `Mem`, its `max(log, floor)`, the value `put` writes. -/
 def wdM (m : MachineData) (K : Nat) : BitVec 64 × BitVec 64 := wordF (memOf m.dmem (MOf m)) K (nbOf m)

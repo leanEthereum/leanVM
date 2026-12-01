@@ -42,7 +42,7 @@ theorem shl4 (x : BitVec 64) : BinOp.apply .shl .W64 x (BitVec.ofNat 64 4) = Bit
 theorem add_eq (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by
   simp only [BinOp.apply, low_W64, ext_W64]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Bytes of the frame in the ranges `lim` (region 0's, offsets from `G`). -/
 def Fr (m : MachineData) (lim : List (Nat × Nat × Nat)) (q : BitVec 64) : Prop :=
@@ -163,7 +163,7 @@ theorem keep_live {m : MachineData} (hpre : Pre m) {lim : List (Nat × Nat × Na
   rw [inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)] at this
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem Blk.keep {m : MachineData} {d d' : DataMem} {p : BitVec 64} {n : Nat} (h : Blk m d p n) (hk : Kept d d')
     (hl : ∀ q, live d' q = live d q) : Blk m d' p n :=
   ⟨h.ne, h.al, h.nw, h.map.of_kept hk, h.rg, h.fresh, by rw [hl]; exact h.lv⟩
@@ -191,7 +191,7 @@ def avoids (lim : List (Nat × Nat × Nat)) : Bool :=
   lim.all fun p => decide (p.2.2 ≤ 336) && (decide (p.2.2 ≤ 16) || (decide (48 ≤ p.2.1) && decide (p.2.2 ≤ 104)) ||
     (decide (216 ≤ p.2.1) && decide (p.2.2 ≤ 280)))
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem avoids_in {lim : List (Nat × Nat × Nat)} (h : avoids lim = true) :
     lim.all (fun p => decide (p.2.2 ≤ 336)) = true :=
   List.all_eq_true.mpr fun p hp => by
@@ -199,7 +199,7 @@ theorem avoids_in {lim : List (Nat × Nat × Nat)} (h : avoids lim = true) :
     simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at this ⊢
     exact this.1
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem avoids_off {lim : List (Nat × Nat × Nat)} (h : avoids lim = true) {o : Nat}
     (ho : 16 ≤ o ∧ o + 8 ≤ 48 ∨ 104 ≤ o ∧ o + 8 ≤ 216 ∨ 280 ≤ o ∧ o + 8 ≤ 336) :
     lim.all (fun p => decide (p.2.2 ≤ o) || decide (o + 8 ≤ p.2.1)) = true :=
@@ -215,7 +215,7 @@ theorem keep_rd {m : MachineData} (hpre : Pre m) {lim : List (Nat × Nat × Nat)
     word d' (G m + BitVec.ofNat 64 o) = word d (G m + BitVec.ofNat 64 o) :=
   keep_fr hpre hf (by omega) (avoids_off h ho)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ws_offs (m : MachineData) : (ws m).map Prod.fst = [40, 136, 144, 280, 288, 296, 304, 312, 320, 328] := rfl
 
 end

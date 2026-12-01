@@ -33,7 +33,7 @@ theorem sub1_32 {x : Nat} (hx : x < 2 ^ 32) (h1 : 1 ≤ x) :
   simp only [BinOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `LKd` through writes in the return slot. -/
 theorem LKd.keep8 {m : MachineData} (hb : BP m) {e : DataMem} {lo hi : BitVec 64} {sv K i : Nat}

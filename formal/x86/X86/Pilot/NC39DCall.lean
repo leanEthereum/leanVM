@@ -17,7 +17,7 @@ open X86.Pilot.NC39DLeaf X86.Pilot.NC39DLeaves
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The frame words the call leaf writes. -/
 def limC : List (Nat × Nat × Nat) := [(0, 8, 16), (0, 48, 88), (0, 224, 272)]

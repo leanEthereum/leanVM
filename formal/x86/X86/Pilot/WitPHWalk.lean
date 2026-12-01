@@ -21,9 +21,9 @@ open X86.Pilot.WitPChal (G geo stackPart stack_in bd_stk bd_ps mapped_get none_o
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A walk between cuts** that wrote only `n` bytes from region 0's `lo`. -/
 structure WS (m : MachineData) (lo n : Nat) (st st1 : MachineState) : Prop where
   sp : rspOf st1.data = B m

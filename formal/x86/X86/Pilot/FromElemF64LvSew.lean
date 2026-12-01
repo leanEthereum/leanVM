@@ -23,7 +23,7 @@ variable [AllocModel]
 def PostLv (m m' : MachineData) : Prop :=
   Post m m' ∧ (nOf m = 0 → ∀ q, live m'.dmem q = live m.dmem q)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The contract with the registry kept for `n = 0`**: `spec`, with `PostLv`. -/
 theorem specLv {k : Nat} (hp : Placed code k)

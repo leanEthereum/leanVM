@@ -136,7 +136,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
     (56, reg m .rbp), (64, word m.dmem (rspOf m))]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the stack below the frame (`Stk 1128`), aligned as at a call; the count at least one; no
 challenge held, at most four scalars pending; the transcript's 344 bytes, its proof record and the stream's scalars
@@ -231,7 +231,7 @@ def Post (m m' : MachineData) : Prop :=
       elems m'.dmem (ptrAt m'.dmem (vOf m)) 2 (lenAt m'.dmem (vOf m)) = xsOf m ++ (runRS m (rndOf m)).chs) ∧
     SameOutside m.dmem m'.dmem (Fr m m'.dmem) ∧ SavedOut m m' (obR m)
 
-def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHostV] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
 end

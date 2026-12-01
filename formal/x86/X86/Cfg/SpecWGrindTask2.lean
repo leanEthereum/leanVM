@@ -20,7 +20,7 @@ open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `first_nonce`'s window inside the task's. -/
 theorem fnWin {k : Nat} {m : MachineData} {b i : Nat} {st : MachineState} (hF : AtFN k m b i st) :

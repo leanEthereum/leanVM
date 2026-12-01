@@ -60,7 +60,7 @@ theorem mk_congr {d d' : DataMem} {p : BitVec 64} (h : ∀ q, MkBytes d p q → 
   rw [at_at', ap, al, bp, bl]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-! ## The frame as numbers -/
 
@@ -134,14 +134,14 @@ theorem sv_out {C : Callees} {R' : Rep C} {K : Nat} {m : MachineData} (hpre : Pr
   rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at h
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a fresh block was not data memory. -/
 theorem fresh_none {d d' : DataMem} {p : BitVec 64} {n : Nat} (hF : Fresh d d' p n) {q : BitVec 64}
     (h : InRange p n q) : d.get? q = none := by
   have := hF.2.1 (q - p).toNat h
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Not data memory after a change that kept the data memory: not before either. -/
 theorem none_back {d d' : DataMem} (hk : Kept d d') {q : BitVec 64} (h : d'.get? q = none) : d.get? q = none := by
   rcases hq : d.get? q with _ | x
@@ -212,7 +212,7 @@ theorem tbl_keep {C : Callees} {R' : Rep C} {K : Nat} {m : MachineData} (hpre : 
 
 /-! ## Objects and the transcript through a change -/
 
-omit [XHost] in
+omit [XHostV] in
 /-- **An object through a change** that writes only bytes that were not data memory, the registry, and the stack
 outside its slot, keeping the data memory and the registry's entries at it. -/
 theorem ObjAt.keep {α : Type} {ob : Obj α} {K : Nat} {m : MachineData} {d d' : DataMem} {o n : Nat} {x : α}
@@ -247,7 +247,7 @@ theorem ObjAt.ofFresh {C : Callees} {R' : Rep C} {K : Nat} {m : MachineData} (hp
   rw [h4] at hd
   exact absurd hd (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The transcript's vectors through a change** that writes only bytes that were not data memory, the registry, the
 prover state's first 232 bytes and the stack outside its vectors' headers: kept, the stream and the hints the same. -/
 theorem psHeap_keep {K : Nat} {m : MachineData} {d d' : DataMem} {p : BitVec 64} (h : PsHeap K m d p)

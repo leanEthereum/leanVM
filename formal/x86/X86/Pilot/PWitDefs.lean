@@ -148,7 +148,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
   [(80, reg m .rbx), (88, reg m .r12), (96, reg m .r13), (104, reg m .r14), (112, reg m .r15), (120, reg m .rbp),
     (128, word m.dmem (rspOf m))]
 
-variable [XHost]
+variable [XHostV]
 
 /-- What every cut keeps: RSP, the frame's words, DF. -/
 structure Fr (m : MachineData) (st : MachineState) : Prop where

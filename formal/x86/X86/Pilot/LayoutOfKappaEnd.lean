@@ -19,7 +19,7 @@ open X86.Code.F.Layout_layout_of_b7fbef7d (code)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The headers of the three `Vec<Block>`s through a frame that misses the body. -/
 theorem hdr_keep {m : MachineData} (hpre : Pre m) {d0 d : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d0 d X)

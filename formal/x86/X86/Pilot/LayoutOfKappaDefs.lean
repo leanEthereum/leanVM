@@ -30,7 +30,7 @@ def KsUpTo (d : DataMem) (q : BitVec 64) (ks : List (Option (BitVec 64))) (j : N
     ∀ v, ks[i] = some v → word d (q + BitVec.ofNat 64 (16 * i + 8)) = v
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What the steps after the tables may write, relative to `d0`: the window and frame below the headers, the frame
 above them to the pushes, the registry, bytes fresh at `d0`. -/

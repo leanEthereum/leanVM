@@ -19,9 +19,9 @@ open X86.Pilot.NC10RowWalks
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A row's `Fix` and RBP give the stage's `Base`. -/
 theorem _root_.X86.Pilot.NC10RowCuts.Fix.base {cv : Cv} {m : MachineData} {t j : Nat} {c p : BitVec 64} {i : Nat}
     {st : MachineState}

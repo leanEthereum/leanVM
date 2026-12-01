@@ -67,7 +67,7 @@ theorem rsIter_pend (z : Strm) (c : Nat) {r : ReplaySc.RS} (h : r.s.pending.leng
 
 /-! ## `skip_scalars` -/
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem sscPre {m d1 : MachineData} (hpre : Pre m) {s : Sponge} {o : Nat} (hM : Mem m s o d1.dmem)
     (hg : X86.word d1.dmem (selfOf m) = 0) (hdi : reg d1 .rdi = selfOf m) (hsp : rspOf d1 = B m)

@@ -37,7 +37,7 @@ theorem entry_wb : writesBelow mEntry.S0 [(1, 840)] = true := by
   exact rest_wb h.2
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the four states, the frame below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun p => InRange (a m) 800 p ∨ InRange (G m) 840 p

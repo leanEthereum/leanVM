@@ -110,7 +110,7 @@ theorem ds_walk (hpre : Pre m) {d d' : DataMem} {lim : List (Nat × Nat × Nat)}
   have := hl p hp
   omega
 
-variable [XHost]
+variable [XHostV]
 
 /-- `YB` with the same memory. -/
 theorem yb_dmem {i : Nat} {d0 : DataMem} {f : Nat} {st st' : MachineState} (h : YB m i d0 f st)

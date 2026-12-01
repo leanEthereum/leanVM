@@ -75,7 +75,7 @@ def PsBlk (m : MachineData) (q : BitVec 64) : Prop :=
   InRange (ptrAt m.dmem (strV m)) (16 * capAt m.dmem (strV m)) q
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-! ## The result -/
 

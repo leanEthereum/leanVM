@@ -24,7 +24,7 @@ open X86.Pilot.AHxBd (withMem)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`Mem::cell` from the arm's frame**: see the module doc. -/
 theorem cellAt {m : MachineData} {e : DataMem} (hA : MemAt N (withMem m e) (MOf m))

@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.Get_or_insert_9a0e55ef X86.Alloc X86.AllocModel X86.Pilo
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The back edge**: `ZH (i + 1)` after slot `i`. -/
 theorem zNext {k : Nat} {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {i : Nat} {st : MachineState}

@@ -13,7 +13,7 @@ open X86.Pilot.NC28Steps9 X86.Pilot.NC28Steps10
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 theorem xstep {k : Nat} (hp : Placed code k) (hxat : Spec (Labels.label xatL) XmulXAtF128.Pre XmulXAtF128.Post)
     {m : MachineData} (hpre : Pre m) {b t q j : Nat} (hj : j < 7) (st : MachineState) (hX : X194 k m b t q j st) :

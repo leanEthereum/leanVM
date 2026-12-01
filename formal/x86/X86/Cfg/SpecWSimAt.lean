@@ -17,7 +17,7 @@ open X86.Sym
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A walk from a cut**, confined: its leaves from the template, their writes in `W`. -/
 theorem At.walkW {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k : Nat} {m0 : MachineData}

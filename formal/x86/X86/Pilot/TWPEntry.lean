@@ -30,7 +30,7 @@ theorem keepR [Labels] {E : Env} {S : SState} {d : MachineData} (hm : Match E S 
   hm.regs q _ (beq_iff_eq.mp (List.all_eq_true.mp h q hq))
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The entry's values: `n`, `blocks`, `64 blocks`, `eq.len`. -/
 structure V0 (m : MachineData) (E : Env) : Prop where
@@ -82,7 +82,7 @@ theorem entWords {D : Nat} {X : Ix} {m : MachineData} (h : Pre D X m) {r : BitVe
   · exact (wAt (s := .ptr 0 168) hW (by simp [wsEnt])).trans (eval_ptr rfl 168)
   · exact (wAt (s := .ptr 0 136) hW (by simp [wsEnt])).trans (eval_ptr rfl 136)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem entRegs_ok {S : SState} (h : entRegs S = true) : S.reg .rbp = some tS ∧ S.reg .r12 = some szS ∧
     S.reg .r13 = some (.reg .r8) ∧ S.reg .rbx = some (.ptr 0 168) ∧ S.reg .r15 = some (.ptr 0 136) ∧
     keeps S [.r14] = true := by
@@ -90,7 +90,7 @@ theorem entRegs_ok {S : SState} (h : entRegs S = true) : S.reg .rbp = some tS �
   obtain ⟨⟨⟨⟨⟨a, b⟩, c⟩, d⟩, e⟩, f⟩ := h
   exact ⟨a, b, c, d, e, f⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem wsA_le {m : MachineData} : ∀ w ∈ wsA m, 112 ≤ w.1 ∧ w.1 + 8 ≤ 352 := by
   have h : (wsA m).all (fun w => decide (112 ≤ w.1 ∧ w.1 + 8 ≤ 352)) = true := rfl
   intro w hw

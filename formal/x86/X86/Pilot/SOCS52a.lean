@@ -31,7 +31,7 @@ theorem m0In : (X86.Code.image.find m0L).any (fun p => decide (32 ≤ usizes p.1
 theorem m1In : (X86.Code.image.find m1L).any (fun p => decide (32 ≤ usizes p.1)) = true := by decide +kernel
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The machine at `grind`'s call. -/
 structure C52 (m : MachineData) (st : MachineState) (d : MachineData) : Prop where

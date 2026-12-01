@@ -132,7 +132,7 @@ theorem effJ {K : Nat} {hs : List Strm} {m m' : MachineData} {J : List (BitVec 6
   ⟨h.1, hq.2.1, h.2, hq.2.2⟩
 
 /-- **The contract as views**, from the classic one with liveness. -/
-theorem specV [XHost] {e : Int64} {K : Nat} {hs : List Strm}
+theorem specV [XHostV] {e : Int64} {K : Nat} {hs : List Strm}
     (h : Spec e (ADCallees.HPush.Pre K hs) (STHLv.Post K hs)) : Spec e (PreV K hs) (PostV K hs) :=
   (h.pre fun _ hp => preV hp).post fun _ _ hp q => postV hp.cap q
 

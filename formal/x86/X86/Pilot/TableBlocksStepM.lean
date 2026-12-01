@@ -27,7 +27,7 @@ theorem ncap_mono {e c c' : Nat} (h : c ≤ c') : ncap e c ≤ ncap e c' := by
   unfold ncap
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `grow_one`'s window at the call (RSP at `G + 8`) lies in the window. -/
 theorem growW {D : Nat} {m d : MachineData} (hpre : Pre D m) (hrsp : rspOf d = G m + BitVec.ofNat 64 8) :

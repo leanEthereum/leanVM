@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_50580ca7 X86.Pilot.ExpandWalks X86.Pilot.Expand
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The exit**: the pops and the return. -/
 theorem exitStepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
@@ -67,7 +67,7 @@ open X86.Pilot.ReduceMap (red64)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`reduce` of the accumulators after every term**: item `v`'s words at 416. -/
 theorem redStepW {k : Nat} (hred : SpecW (Labels.label redL) AccReduce.Pre AccReduce.Wt AccReduce.Post)
@@ -163,7 +163,7 @@ open X86.Sym X86.Code.F.New_call_50580ca7 X86.Pilot.ExpandWalks X86.Pilot.Expand
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The entry**: the pushes, the frame, the closure's copies; the first item's head, or no items. -/
 theorem entryW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
@@ -346,7 +346,7 @@ open X86.Pilot.ReduceMap (red64)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The column's case**: odd to the odd path; even to its `Lin`'s header (`lin` at 0, else the group's). -/
 theorem dStepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {v : Nat} (st : MachineState)

@@ -20,7 +20,7 @@ open X86.Pilot.StackOpenDefs (at' psOf PsBytes esAt vecE eAt)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
 
 end
 

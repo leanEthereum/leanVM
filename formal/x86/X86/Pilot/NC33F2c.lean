@@ -26,7 +26,7 @@ theorem shl7 (n : Nat) :
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Chunk `i` of the output: its place, inside the task's chunks. -/
 theorem outC {m : MachineData} (hpre : Pre m) {i : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) :
@@ -100,7 +100,7 @@ theorem close {m : MachineData} (hpre : Pre m) {i : Nat} {st st' : MachineState}
         rw [inRange_iff (by omega)]
         omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- `G`'s coefficient `c + j`: zero past the lane's end, else the lane's words. -/
 theorem gE_oor {m : MachineData} {i j : Nat} (h : (gl m i).2.toNat ≤ cI m i + j) : gE m i j = (0, 0) := by
   unfold gE hAt2
@@ -108,7 +108,7 @@ theorem gE_oor {m : MachineData} {i j : Nat} (h : (gl m i).2.toNat ≤ cI m i + 
   · omega
   · rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem gE_in {m : MachineData} {i j : Nat} (h : cI m i + j < (gl m i).2.toNat) :
     gE m i j = (word m.dmem ((gl m i).1 + BitVec.ofNat 64 (16 * (cI m i + j))),
       word m.dmem ((gl m i).1 + BitVec.ofNat 64 (16 * (cI m i + j) + 8))) := by
@@ -117,7 +117,7 @@ theorem gE_in {m : MachineData} {i j : Nat} (h : cI m i + j < (gl m i).2.toNat) 
   · rfl
   · omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem gs_succ {m : MachineData} {i j : Nat} {d : DataMem} (h : GS m i j d)
     (h0 : word d (Fb m + BitVec.ofNat 64 (224 + 16 * j)) = (gE m i j).1)
     (h1 : word d (Fb m + BitVec.ofNat 64 (232 + 16 * j)) = (gE m i j).2) : GS m i (j + 1) d := fun e he => by

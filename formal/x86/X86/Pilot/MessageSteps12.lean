@@ -18,7 +18,7 @@ open X86.Pilot.MessageSteps7 X86.Pilot.MessageSteps9
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from `reduce`**: `sum.reduce() + linear` times `eq`'s values, unreduced, at 864. -/
 theorem dstep {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)

@@ -44,7 +44,7 @@ theorem mapped_out {d d' : DataMem} {R : BitVec 64 → Prop}
       (hm i hi)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 open X86.Pilot.EqTableSerial (outOf nOf)
 

@@ -25,7 +25,7 @@ theorem vecAt_map [AllocModel] {d : DataMem} {v : BitVec 64} (h : VecAt d v 16) 
   exact ⟨oM, oN⟩
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The transcript's bytes kept** through a walk to a call site and a call writing its slot, its stack and fresh
 bytes. -/

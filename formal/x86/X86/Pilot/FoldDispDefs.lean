@@ -64,7 +64,7 @@ def wsA (m : MachineData) : List (Nat × BitVec 64) :=
 def wsB (m : MachineData) : List (Nat × BitVec 64) := (48, BitVec.ofNat 64 (strd m)) :: wsA m
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The stack: `Z D` bytes below RSP, `dispatch`'s `D + 1376` under the frame (`__rust_alloc`'s fits). -/
 def Z (D : Nat) : Nat := stack + D + 1824
@@ -261,12 +261,12 @@ theorem regS {D : Nat} {m : MachineData} (h : Pre D m) :
   have saN := hN.saN
   exact sub h (by rw [kN, saN]; unfold Z at hz ⊢; omega) (by rw [kN, saN]; unfold Z at hz ⊢; omega)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem sa48 (m : MachineData) : SA m + BitVec.ofNat 64 48 = rspOf m := below_add _ _
 
 /-! ## Frames kept -/
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A frame whose words lie in its first `N` bytes, kept by writes that miss them. -/
 theorem cf_keep {m d d' : MachineData} {Bs : BitVec 64} {ws : List (Nat × BitVec 64)} {N : Nat}
     (h : CallFrame m Bs ws d) (hn : NoWrap Bs N) (hws : ∀ w ∈ ws, w.1 + 8 ≤ N) {X : BitVec 64 → Prop}
@@ -276,13 +276,13 @@ theorem cf_keep {m d d' : MachineData} {Bs : BitVec 64} {ws : List (Nat × BitVe
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact DispatchKit.inRange_self hn (by have := hws w hw; omega))) hdf hk
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem wsS_le {m : MachineData} : ∀ w ∈ wsS m, w.1 + 8 ≤ 56 := by
   have h : (wsS m).all (fun w ↦ decide (w.1 + 8 ≤ 56)) = true := rfl
   intro w hw
   exact of_decide_eq_true (List.all_eq_true.mp h w hw)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem wsB_le {m : MachineData} : ∀ w ∈ wsB m, 48 ≤ w.1 ∧ w.1 + 8 ≤ 320 := by
   have h : (wsB m).all (fun w ↦ decide (48 ≤ w.1 ∧ w.1 + 8 ≤ 320)) = true := rfl
   intro w hw

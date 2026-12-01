@@ -31,7 +31,7 @@ theorem word_ofNat (d : DataMem) (a : BitVec 64) : word d a = BitVec.ofNat 64 (w
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
-variable [XHost]
+variable [XHostV]
 
 variable {P : PV}
 
@@ -130,7 +130,7 @@ theorem slot_disj {m : MachineData} (hpre : Pre P m) {b b' : Nat} (hbb : b < b')
   rw [inRange_iff (by rw [hb']; omega), hb']
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a range apart from another lies outside it. -/
 theorem out_of_apart {a b q : BitVec 64} {n n' : Nat} (hA : Apart a n b n') (ha : NoWrap a n) (hb : NoWrap b n')
     (h : InRange a n q) : ¬InRange b n' q := by
@@ -144,7 +144,7 @@ theorem K12528 {m : MachineData} (hpre : Pre P m) : NoWrap (K m) 12528 := by
   unfold NoWrap at h ⊢
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem K_shrink {m : MachineData} {a : BitVec 64} {n : Nat} (h : Apart a n (K m) 12536) :
     Apart a n (K m) 12528 := by
   unfold Apart at h ⊢
@@ -206,7 +206,7 @@ theorem Done.keepK {m : MachineData} (hpre : Pre P m) {d d' : DataMem} {b i : Na
   hd.keep hpre hb hi hf (fun b' h1 h2 q hq hs => inK_not hpre hq (slot_sub hpre h1 (by omega) hs))
     fun i' h1 h2 q hq hc => chunk_notK hpre h1 (by omega) hc hq
 
-omit [XHost] in
+omit [XHostV] in
 /-- The frame through writes to the stack alone (`XT` grows by nothing). -/
 theorem fr_keepK {m : MachineData} {d d' : DataMem} (hf : SameOutside m.dmem d (XT m))
     (hf' : SameOutside d d' (InRange (K m) 12528)) : SameOutside m.dmem d' (XT m) :=

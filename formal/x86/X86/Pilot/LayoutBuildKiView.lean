@@ -35,7 +35,7 @@ structure KiCl (m m1 : MachineData) (I : BitVec 64) : Prop where
   out : KeccakInputsTask.outOf m1 = I
 
 section
-variable [XHost] [AllocModel] {D : Nat} {V : Vals} {m m1 : MachineData} {I : BitVec 64}
+variable [XHostV] [AllocModel] {D : Nat} {V : Vals} {m m1 : MachineData} {I : BitVec 64}
 
 omit [AllocModel] in
 theorem ki_pPtr (hc : KiCl m m1 I) (hpn : NoWrap (progP m) 24) (hag : ∀ p, kiRo m p → m1.dmem.get? p = m.dmem.get? p) :
@@ -65,7 +65,7 @@ theorem ki_mLen (hc : KiCl m m1 I) (hen : NoWrap (execP m) 24) (hag : ∀ p, kiR
   rw [hc.mem]
   exact word_of_agree hen (by decide) fun p hp => hag p (.inr (.inl hp))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ki_rowA (hc : KiCl m m1 I) (i : Nat) : rowA m1 i = kiRow m i := by
   unfold rowA kiRow
   rw [hc.rows]

@@ -15,7 +15,7 @@ open X86.Pilot.ADCallees.RoundAD (selfOf msOf csOf uOf mOf hdrs blks msg smp)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K k : Nat} {m : MachineData}
 
 /-- **`A167`** from 154, the push's writes and `reserve(0)`'s postcondition. -/
 theorem rs2_post (hpre : Pre K m) {st0 st2 : MachineState} {d : MachineData} (hA : A154 k K m st0)

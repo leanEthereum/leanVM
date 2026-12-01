@@ -73,7 +73,7 @@ theorem B_out {m : MachineData} (hpre : Pre m) {a : BitVec 64} {n : Nat} (hn : N
   rw [inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)] at h
   omega
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The match**: element `j`'s index is `c`; it gains `(lo, hi)`, the return. -/
 theorem found {m : MachineData} (hpre : Pre m) {j : Nat} (hj : j < lenM m) {st st' : MachineState}

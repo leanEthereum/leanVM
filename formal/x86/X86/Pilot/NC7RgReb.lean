@@ -59,7 +59,7 @@ structure Hd (m : MachineData) (g : Nat) (d : DataMem) : Prop where
   frame : SameOutside m.dmem d (XT m g)
   ret : word d (rspOf m) = word m.dmem (rspOf m)
 
-variable [XHost]
+variable [XHostV]
 
 /-- `PreR`, the closure apart from the slots. -/
 structure PreRC (m : MachineData) : Prop extends PreR m where
@@ -211,7 +211,7 @@ theorem e_outW (hpre : PreRC m) (hd : Hd m g d) (g' j : Nat) : outW (reb m d g) 
   rw [e_depth hpre hd, e_keep hpre hd]
   exact outWord_congr (e_inp hpre hd) _ _ _ _
 
-omit [XHost] in
+omit [XHostV] in
 theorem e_wsX (hd : Hd m g d) : wsX (reb m d g) = wsX m := by
   unfold wsX
   rw [reb_reg (r := .rbx) (by decide), reb_reg (r := .r12) (by decide), reb_reg (r := .r13) (by decide),

@@ -32,9 +32,9 @@ theorem hdr_lo {p q : BitVec 64} {o lo : Nat} (hn : NoWrap p 280) (ho : lo ≤ o
   omega
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector whose header is kept, its block data memory and its entry kept. -/
 theorem vec_keepR {d d' : DataMem} {v : BitVec 64} {e : Nat} (h : VecAt d v e)
     (h24 : ∀ q, InRange v 24 q → d'.get? q = d.get? q)
@@ -55,7 +55,7 @@ def XN (KG : Nat) (d : MachineData) (q : BitVec 64) : Prop :=
   InRange (AddScalar.selfOf d) 256 q ∨ InRange (AddScalar.ptrM d) (AddScalar.blkM d) q ∨ InRange base size q ∨
     InRange (W (KG + 32) d) (stack + KG + 32) q ∨ d.dmem.get? q = none
 
-omit [XHost] in
+omit [XHostV] in
 theorem grFr {KG : Nat} {d d' : MachineData} (hq : GrindN.Post KG d d') : SameOutside d.dmem d'.dmem (XN KG d) := by
   obtain ⟨n, -, -, -, -, hre, hfr, -⟩ := hq
   refine hfr.mono fun q h => ?_
@@ -82,7 +82,7 @@ theorem blkS {C : Callees} {R : Rep C} {K k : Nat} {m : MachineData} (hpre : Pre
   unfold AddScalar.ptrM AddScalar.capM at h'
   rwa [v73 a, hp, hc] at h'
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The stream's block at the entry lies in the prover state's blocks. -/
 theorem sbPs {m : MachineData} {q : BitVec 64}
     (h : InRange (ptrAt m.dmem (at' (psP m) 232)) (capAt m.dmem (at' (psP m) 232) * 16) q) : PsBlocks m q :=

@@ -17,7 +17,7 @@ open X86.Code.F.Layout_boundary_blocks_9b0efd2c (code jumps)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHostV] {k : Nat} {m : MachineData}
 
 /-- **The postcondition with the buffers nonzero**: `PostAp`, and the blocks at `G 28`, `G 29`, `G 30` nonzero. -/
 def PostAp2 (m m' : MachineData) : Prop :=

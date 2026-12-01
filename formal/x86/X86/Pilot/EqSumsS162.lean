@@ -40,7 +40,7 @@ theorem blk_part {D : Nat} {m : MachineData} (hs : Stk (fr D) m) {d : DataMem} {
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

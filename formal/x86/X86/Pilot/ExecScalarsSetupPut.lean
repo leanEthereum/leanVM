@@ -58,7 +58,7 @@ theorem inRange_pos {a q : BitVec 64} {n : Nat} (h : InRange a n q) : 0 < n := b
   unfold InRange at h
   omega
 
-variable [XHost]
+variable [XHostV]
 
 end
 

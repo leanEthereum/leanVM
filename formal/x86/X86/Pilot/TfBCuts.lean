@@ -52,7 +52,7 @@ def fw135 (m : MachineData) : List (Nat × BitVec 64) :=
 /-- The frame words of the slices' loop and `layers`' call: the count and the block too. -/
 def fwB (m : MachineData) : List (Nat × BitVec 64) := fwA m ++ [(96, BitVec.ofNat 64 (cnt m)), (112, blkOf m)]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What every point keeps. -/
 structure MemT (m : MachineData) (d : MachineData) : Prop where

@@ -40,7 +40,7 @@ theorem szS_eval [Labels] {E : Env} {m : MachineData} (hL : E.load 1 16 8 = nW m
     omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `wA2`'s environment: the frame. -/
 abbrev EA2 (k : Nat) (m : MachineData) (d : MachineData) : Env :=
@@ -50,7 +50,7 @@ abbrev EA2 (k : Nat) (m : MachineData) (d : MachineData) : Env :=
 abbrev EB (m : MachineData) (d : MachineData) : Env :=
   Env.ofMachine d [(G m, 176), (selfOf m, 32)] (fun _ => 0) 0
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem g8 (m : MachineData) : G m + BitVec.ofNat 64 8 = R 160 m := by
   unfold G R
   apply BitVec.eq_of_toNat_eq

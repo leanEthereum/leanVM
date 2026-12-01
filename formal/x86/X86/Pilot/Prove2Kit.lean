@@ -18,12 +18,12 @@ open X86.Pilot.StackOpenDefs (at')
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The walks' region 0: 16 bytes below the body's RSP. -/
 def G (m : MachineData) : BitVec 64 := R 2456 m
 
-omit [XHost] in
+omit [XHostV] in
 theorem stack_eq (K : Nat) (m : MachineData) : Stack K m = (W (2440 + K) m, stack + 2448 + K) := by
   unfold Stack FR
   rw [show stack + 2440 + K + 8 = stack + 2448 + K by omega]
@@ -81,13 +81,13 @@ theorem aG {C : Callees} {R' : Rep C} {K : Nat} {m : MachineData} (hpre : Pre C 
   show G m + BitVec.ofNat 64 16 + BitVec.ofNat 64 o = _
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Region 0's end is the entry's RSP plus 8. -/
 theorem G_end (m : MachineData) : G m + BitVec.ofNat 64 2464 = rspOf m + 8#64 := by
   unfold G
   rw [show (2464 : Nat) = 2456 + 8 by rfl, BitVec.ofNat_add, ← BitVec.add_assoc, r_add]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The return address's word, at region offset 2456. -/
 theorem G_ret (m : MachineData) : G m + BitVec.ofNat 64 2456 = rspOf m := r_add 2456 m
 

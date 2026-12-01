@@ -115,7 +115,7 @@ range's outputs, the registry, the stack and the bytes not data memory at the en
 vector its body leaves; every callee (`end_run`, `from_elem`, `dot`, `memcpy`, `memset`, `Acc8::reduce`,
 `whir_lanes::row` and `xmul::x_at` over `F64` and `F128`, `mul_base_unreduced`, `free`, `posix_memalign`) taken by
 its confined contract. -/
-theorem newCall35WX [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem newCall35WX [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     SpecWX Alloc.Reg (Host.addrOf X86.Code.F.New_call_77bcc9ac.offset) (fun m => NC35Model.Pre m ∧ NC35Body.BP m)
       NC35Model.Wt (DispatchAllocProject.PostR NC35Body.V35) :=
   have hp := X86.Code.F.New_call_77bcc9ac.placed h
@@ -144,14 +144,14 @@ theorem newCall35WX [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc 
 
 /-- `Terms::project`'s pool task's frame: at the return, memory as at the entry outside its window, the registry and
 the bytes not data memory at the entry. -/
-theorem newCall35Frame [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem newCall35Frame [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     SpecWX Alloc.Reg (Host.addrOf X86.Code.F.New_call_77bcc9ac.offset) (fun m => NC35Model.Pre m ∧ NC35Body.BP m)
       NC35Model.Wt fun m m' => DispatchAllocProject.PostR NC35Body.V35 m m' ∧
         SameOutside m.dmem m'.dmem (fun p => NC35Model.Wt m p ∨ Alloc.Reg p ∨ m.dmem.get? p = none) :=
   (newCall35WX h hlibc).frame
 
 /-- `keccak_gkr::kernels::along`, writing no memory. -/
-theorem alongW [XHost] (h : Host.prog = X86.Code.prog) :
+theorem alongW [XHostV] (h : Host.prog = X86.Code.prog) :
     SpecW (Host.addrOf X86.Code.F.Kernels_along_0a7fbf93.offset) Along.Pre Along.Wt Along.Post :=
   Along.specW (X86.Code.F.Kernels_along_0a7fbf93.placed h)
 
@@ -159,7 +159,7 @@ theorem alongW [XHost] (h : Host.prog = X86.Code.prog) :
 writes, the allocator's included, confined to the frame and the callees' windows below it, the range's slots, the
 registry and the bytes not data memory at the entry; `calloc`, `free`, `memset`, `memcpy`, `kernels::along` and
 `witness::transpose64` taken by their confined contracts. -/
-theorem newCall7WX [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem newCall7WX [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     SpecWX Alloc.Reg (Host.addrOf X86.Code.F.New_call_d2ffa4e2.offset) NC7Round1.PreR NC7Inv1.Wt NC7Inv1.Post :=
   have hp := X86.Code.F.New_call_d2ffa4e2.placed h
   have htr := (SpecW.at_entry (X86.Code.F.Witness_transpose64_595313c2.placed h) X86.Code.F.Witness_transpose64_595313c2.entry_at
@@ -172,7 +172,7 @@ theorem newCall7WX [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc :
 
 /-- The Keccak permutation's pool task's frame: at the return, memory as at the entry outside its window, the
 registry and the bytes not data memory at the entry. -/
-theorem newCall7Frame [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem newCall7Frame [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     SpecWX Alloc.Reg (Host.addrOf X86.Code.F.New_call_d2ffa4e2.offset) NC7Round1.PreR NC7Inv1.Wt
       fun m m' => NC7Inv1.Post m m' ∧
         SameOutside m.dmem m'.dmem (fun p => NC7Inv1.Wt m p ∨ Alloc.Reg p ∨ m.dmem.get? p = none) :=

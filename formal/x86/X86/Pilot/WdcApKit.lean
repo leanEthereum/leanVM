@@ -20,7 +20,7 @@ open X86.Pilot.WdcLoopKit (walkFr)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- On `Ok`, the rates' block and the folds' block are apart. -/
 def ApX (m m' : MachineData) : Prop :=

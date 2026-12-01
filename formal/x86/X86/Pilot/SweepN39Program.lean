@@ -18,7 +18,7 @@ namespace X86.Pilot
 
 /-- The pool task of `stable_primitives::multilinear::eq_sums` (`fold_reduce`'s `map_collect` over blocks): its
 contract at its address in the program, its callees' discharged, libc's allocator succeeding. -/
-theorem eqSumsTask [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem eqSumsTask [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.New_call_08289a04.offset) NC39Model.Pre NC39Model.Post :=
   NC39.spec (X86.Code.F.New_call_08289a04.placed h) hlibc.mallocOk (memset h)
     (Spec.at_entry (X86.Code.F.Stable_parallel_block_433b8b13.placed h) X86.Code.F.Stable_parallel_block_433b8b13.entry_at (block h))
@@ -26,7 +26,7 @@ theorem eqSumsTask [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc :
 
 /-- `eqSumsTask` with the registry's effect: at every address that was data memory at the entry, the registry as at
 the entry. -/
-theorem eqSumsTaskR [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem eqSumsTaskR [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.New_call_08289a04.offset) NC39Model.Pre NC39Iface.PostR :=
   NC39.specR (X86.Code.F.New_call_08289a04.placed h) hlibc.mallocOk (memset h)
     (Spec.at_entry (X86.Code.F.Stable_parallel_block_433b8b13.placed h) X86.Code.F.Stable_parallel_block_433b8b13.entry_at (block h))

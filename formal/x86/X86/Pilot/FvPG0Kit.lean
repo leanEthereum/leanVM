@@ -85,7 +85,7 @@ theorem hd_facts {S : SState} (h : hdOk S = true) : S.reg .rsp = some (Sym.ptr 0
   exact ⟨a, b, c, d, d', e, f, g, i, j, l, n, o⟩
 
 section
-variable [XHost] [AllocModel] {k K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {k K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-- **`Body` after `A29`** through a write of the frame's `[32, 504)`. -/
 theorem body29 (hpre : Pre K Kn M m) {st st3 : MachineState} (hA : A29 k K m st)

@@ -13,15 +13,15 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem rcx_test [Labels] {E : Env} {n : Nat} (hn : n < 2 ^ 64) (h : E.regs .rcx = BitVec.ofNat 64 n) :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rcx) (.reg .rcx)) (.lit 0)).eval E = decide (n = 0) := by
   show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (E.regs .rcx) (E.regs .rcx)) (BitVec.ofNat 64 0) = _
   rw [h, andZ, eqN, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem Hd.move {m : MachineData} {j : Nat} {st st' : MachineState} (h : Hd m j st)
     (hr : ∀ q ∈ all9, reg st'.data q = reg st.data q) (hsp : rspOf st'.data = rspOf st.data)
     (hd : st'.data.dmem = st.data.dmem) (hdf : st'.data.df = st.data.df) : Hd m j st' :=

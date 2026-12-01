@@ -23,7 +23,7 @@ open X86.Pilot.RustAllocNN (PmOk)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The `calloc` path**: a tail jump after the pops. -/
 theorem calloc_pathN {k : Nat} (hmc : Spec (Labels.label "calloc") CallocPre (MallocKit.NonNull CallocPost))

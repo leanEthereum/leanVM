@@ -18,7 +18,7 @@ namespace X86.Pilot
 
 /-- `stable_lean_vm_core::gkr::coarsen`: its contract at its address in the program, `__rust_alloc`'s discharged,
 libc's allocator succeeding. -/
-theorem gkrCoarsen [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem gkrCoarsen [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Gkr_coarsen_2f593fe4.offset) Coarsen.Pre Coarsen.Post :=
   Coarsen.spec (X86.Code.F.Gkr_coarsen_2f593fe4.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at

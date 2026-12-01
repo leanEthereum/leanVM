@@ -24,7 +24,7 @@ theorem wsN_off (m : MachineData) :
   simp only [wsN, wsP, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
-variable [XHost] [AllocModel] {K : Nat} {b : Blk}
+variable [XHostV] [AllocModel] {K : Nat} {b : Blk}
 
 /-- A stack argument's byte: one the call only reads. -/
 theorem args_at {m : MachineData} (hpre : Pre K b m) {o : Nat} (h1 : 136 ≤ o) (h2 : o < 152) :

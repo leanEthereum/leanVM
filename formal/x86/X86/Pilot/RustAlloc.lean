@@ -90,7 +90,7 @@ def sizeOf (m : MachineData) : Nat := (reg m .rdi).toNat
 def alignOf (m : MachineData) : Nat := (reg m .rsi).toNat
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The window the libc calls may use, from `stack + 32` below the return address. -/
 def W (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 (stack + 32)
@@ -118,7 +118,7 @@ def Post (m m' : MachineData) : Prop :=
       InRange (W m) (stack + 32) q)) ∧
   Saved m m'
 
-omit [XHost] in
+omit [XHostV] in
 theorem nat_W {m : MachineData} (hpre : Pre m) :
     (W m).toNat = (rspOf m).toNat - (stack + 32) ∧ (R m).toNat = (rspOf m).toNat - 32 := by
   have h := hpre.sp
@@ -127,7 +127,7 @@ theorem nat_W {m : MachineData} (hpre : Pre m) :
   · unfold W; rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
   · unfold R; rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem r_eq (m : MachineData) : R m = W m + BitVec.ofNat 64 stack := by
   unfold R W
   apply BitVec.eq_of_toNat_eq
@@ -135,10 +135,10 @@ theorem r_eq (m : MachineData) : R m = W m + BitVec.ofNat 64 stack := by
   have := (rspOf m).isLt
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem r32 (m : MachineData) : R m + BitVec.ofNat 64 32 = rspOf m := BitVec.sub_add_cancel _ _
 
-omit [XHost] in
+omit [XHostV] in
 theorem win_eq (m : MachineData) : win m = W m + BitVec.ofNat 64 32 := by
   unfold win W
   apply BitVec.eq_of_toNat_eq
@@ -146,7 +146,7 @@ theorem win_eq (m : MachineData) : win m = W m + BitVec.ofNat 64 32 := by
   have := (rspOf m).isLt
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The registry is unchanged by writes in the window. -/
 theorem live_of {m : MachineData} (hpre : Pre m) {d : DataMem}
     (hf : SameOutside m.dmem d (fun q => InRange (W m) (stack + 40) q)) : ∀ q, live d q = live m.dmem q := by
@@ -157,7 +157,7 @@ theorem live_of {m : MachineData} (hpre : Pre m) {d : DataMem}
     unfold NoWrap at w0 b0
     revert h; range_omega]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block not data memory after writes in the window was not data memory before, the window being data memory. -/
 theorem none_of {m : MachineData} (hpre : Pre m) {d : DataMem}
     (hf : SameOutside m.dmem d (fun q => InRange (W m) (stack + 40) q)) (hk : Kept m.dmem d) {q : BitVec 64}
@@ -176,11 +176,11 @@ theorem none_of {m : MachineData} (hpre : Pre m) {d : DataMem}
     exact absurd this (by decide)
   · rw [← hf q h]; exact hq
 
-omit [XHost] in
+omit [XHostV] in
 theorem w_of_r (m : MachineData) : R m - BitVec.ofNat 64 stack = W m := by
   rw [r_eq, BitVec.add_sub_cancel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of data memory is not in a fresh block. -/
 theorem not_fresh {d d' : DataMem} {p q : BitVec 64} {n : Nat} (hF : Fresh d d' p n) (hq : (d.get? q).isSome) :
     ¬InRange p n q := by
@@ -194,7 +194,7 @@ theorem not_fresh {d d' : DataMem} {p q : BitVec 64} {n : Nat} (hF : Fresh d d' 
   rw [this] at hq
   exact absurd hq (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The malloc call's stack in the window. -/
 theorem wide {m : MachineData} (hpre : Pre m) {q : BitVec 64} (h : InRange (W m + BitVec.ofNat 64 32) stack q) :
     InRange (W m) (stack + 32) q := by

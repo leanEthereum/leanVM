@@ -51,7 +51,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
     (96, reg m .r13), (104, reg m .r14), (112, reg m .r15), (120, reg m .rbp), (128, word m.dmem (rspOf m))]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The stack: `Z D` bytes below RSP, `dispatch`'s `D + 320` under the frame (`__rust_alloc`'s fits). -/
 def Z (D : Nat) : Nat := stack + D + 448
@@ -123,7 +123,7 @@ structure At49 (D k : Nat) (m : MachineData) (p : BitVec 64) (st : MachineState)
 
 /-! ## Numbers -/
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem nat_mask (n : Nat) (hn : n < 2 ^ 60) : n &&& 1152921504606846968 = 8 * (n / 8) := by
   have mb : ∀ i < 64, (1152921504606846968 : Nat).testBit i = decide (3 ≤ i ∧ i < 60) := by decide
   apply Nat.eq_of_testBit_eq
@@ -139,7 +139,7 @@ theorem nat_mask (n : Nat) (hn : n < 2 ^ 60) : n &&& 1152921504606846968 = 8 * (
       rw [show 3 + (i - 3) = i by omega, hb]
       simp
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem shlK (x : BitVec 64) {k : Nat} (hk : k < 64) :
     BinOp.apply .shl .W64 x (BitVec.ofNat 64 k) = BitVec.ofNat 64 (x.toNat * 2 ^ k) := by
   have hs : shiftCount .W64 (BitVec.ofNat 64 k) = k := by
@@ -150,7 +150,7 @@ theorem shlK (x : BitVec 64) {k : Nat} (hk : k < 64) :
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_ofNat]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem shrK (x : BitVec 64) {k : Nat} (hk : k < 64) :
     BinOp.apply .shr .W64 x (BitVec.ofNat 64 k) = BitVec.ofNat 64 (x.toNat / 2 ^ k) := by
   have hs : shiftCount .W64 (BitVec.ofNat 64 k) = k := by
@@ -163,7 +163,7 @@ theorem shrK (x : BitVec 64) {k : Nat} (hk : k < 64) :
   rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, BitVec.toNat_ofNat, Nat.mod_eq_of_lt
     (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) x.isLt)]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ofNatT (x : BitVec 64) : x = BitVec.ofNat 64 x.toNat :=
   BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt x.isLt])
 
@@ -282,7 +282,7 @@ theorem reg0 {D : Nat} {m : MachineData} (h : Pre D m) :
   have bN := hN.bN
   exact sub h (by unfold Z at hz kN; omega) (by unfold Z at hz kN ⊢; omega)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem b0_add (m : MachineData) : B0 m + BitVec.ofNat 64 128 = rspOf m := below_add _ _
 
 end

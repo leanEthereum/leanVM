@@ -27,7 +27,7 @@ theorem pushesN_off {q : Reg64} {o : Nat} (hp : (q, o) ∈ pushesN) : 80 ≤ o �
 theorem f136 (m : MachineData) : F m + BitVec.ofNat 64 136 = rspOf m + 8#64 := by
   rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← f128 m, ← add_ofNat_add] <;> rfl
 
-variable [XHost] [AllocModel] {K : Nat} {b : Blk}
+variable [XHostV] [AllocModel] {K : Nat} {b : Blk}
 
 /-- Back from `__rust_alloc`: the frame, the `Block`. -/
 noncomputable abbrev EA (m d : MachineData) : Env := Env.ofMachine d [(F m, 152), (blkP m, 80)] (fun _ => 0) 0

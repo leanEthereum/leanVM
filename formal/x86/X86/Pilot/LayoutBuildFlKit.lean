@@ -80,9 +80,9 @@ theorem dwinS {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D
     rw [hsw]
     omega
 
-variable [XHost]
+variable [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The buffers of `Body`'s list and the padding row, by index: `G` 0, `q` 1, the windows 2, `virt` 3, the inputs
 4, the outputs 5, the padding row 6. -/
 theorem qp_apart {m : MachineData} {B : Bufs} {Pd : BitVec 64} {pcap : Nat}
@@ -108,7 +108,7 @@ def QPX (m : MachineData) (B : Bufs) (d : DataMem) (X : BitVec 64 → Prop) : Pr
   ∀ a, X a → (m.dmem.get? a).isSome ∨ InRange base size a ∨ d.get? a = none ∨ InRange B.Q (8 * qn m) a ∨
     InRange B.P (8 * B.Pc) a
 
-omit [XHost] in
+omit [XHostV] in
 /-- An owned buffer apart from `q` and `virt` keeps its words through such a step. -/
 theorem ownWordQP {m : MachineData} {d d' : DataMem} {B : Bufs} {b : BitVec 64} {n : Nat} (bO : Own m d b n)
     (qO : Own m d B.Q (8 * qn m)) (pO : Own m d B.P (8 * B.Pc))

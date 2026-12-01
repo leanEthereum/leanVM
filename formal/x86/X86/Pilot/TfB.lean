@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Transform_block_d4d1c2fa
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The steps, at placement `k`, given the contract below depth `n` for the recursive call. -/
 structure Steps (k n : Nat) : Prop where

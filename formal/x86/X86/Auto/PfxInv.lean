@@ -19,7 +19,7 @@ open X86.Code.F.Keccak256_path_fold_f50d39a1
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- The views at a cut: no block made. -/
 abbrev VP (m : MachineData) (d : DataMem) : Prop := Views m.dmem d (ownP m) (roP m) []

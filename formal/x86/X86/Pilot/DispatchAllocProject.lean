@@ -170,7 +170,7 @@ end
 /-! ## At the call -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`TasksA` from `New_call_35`'s contract** at the closure's code pointer. -/
 theorem tasks {V : MachineData → Nat → Nat → BitVec 64} {m : MachineData} {a : Int64}

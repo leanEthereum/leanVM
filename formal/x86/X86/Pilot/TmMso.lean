@@ -73,7 +73,7 @@ theorem inW_mono' {m : MachineData} (hpre : Pre m) {q : BitVec 64} (h : InRange 
     InRange (W m) (stack + 376) q :=
   (inW hpre (by omega)).mpr (by rw [inW hpre (by omega)] at h; omega)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The call to `stack_offsets`** from the frame's base, `sizes` (RSI, also in R13) the temporary or 8. -/
 theorem msoCall {k i : Nat} {env : Env} {st : MachineState} {m : MachineData} (hpre : Pre m)

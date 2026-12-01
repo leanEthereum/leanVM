@@ -26,9 +26,9 @@ theorem vals_drop {d : DataMem} {p : BitVec 64} {a n : Nat} {f : Nat → BitVec 
   exact h _ (by omega)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block apart from the query's blocks and the slots', appended. -/
 theorem FB.snoc {m : MachineData} {i : Nat} {bl : List (BitVec 64 × Nat)} {d : DataMem} (h : FB m i bl d)
     {q : BitVec 64} {n : Nat} (hb : Blk m d q n) (hn : 0 < n) (ha : ∀ x ∈ bl, Apart x.1 x.2 q n)
@@ -46,7 +46,7 @@ theorem FB.snoc {m : MachineData} {i : Nat} {bl : List (BitVec 64 × Nat)} {d : 
     · exact h.sap i' h1 h2 x hx y hy
     · rw [List.mem_singleton.mp hy]; exact hs i' h1 h2 x hx
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A block born in a callee is apart from what was data memory at the call. -/
 theorem born_apart {c : DataMem} {q : BitVec 64} {n : Nat} (hn : 0 < n)
     (hborn : ∀ j < n, c.get? (q + BitVec.ofNat 64 j) = none) {a : BitVec 64} {k : Nat} (hm : Mapped c a k)

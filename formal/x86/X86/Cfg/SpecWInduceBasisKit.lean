@@ -29,7 +29,7 @@ theorem wT0_w : allWithin (run code jumps [85, 144] 115 SF) [(0, 0, 896)] = true
 theorem wR_w : ∀ n < 8, allWithin (wR (n + 1)) [(0, 0, 896), (1, 0, 16 * (n + 1))] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the range's chunks, the stack below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := Wr m (eOf m)
@@ -55,7 +55,7 @@ theorem gWin {m : MachineData} (hpre : Pre m) {o n : Nat} (h : o + n ≤ 896) :
   rw [inRange_iff (by omega), e] at hp
   exact covG hpre p (by omega) (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- Task `i`'s chunk. -/
 theorem oWin {m : MachineData} {i : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) :
     ∀ p, InRange (oB m i) (16 * oL m i) p → Wt m p := fun _ h => .inl ⟨i, h1, h2, h⟩

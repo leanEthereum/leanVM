@@ -25,7 +25,7 @@ open X86.Pilot.SpongeModel (spongeOf len_pending spongeOf_congr sample_spec)
 def Post2 (m m' : MachineData) : Prop := Post m m' ∧ (cntOf m ≠ 0 → word m'.dmem (selfOf m) = 0)
 
 section
-variable [XHost]
+variable [XHostV]
 
 def Ret2 (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post2 m st.data

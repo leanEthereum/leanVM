@@ -19,7 +19,7 @@ open X86.Pilot.NC24Walks (zL)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The range's parents. -/
 def rP (m : MachineData) : BitVec 64 := pptr m + BitVec.ofNat 64 (32 * (wd m * sOf m))

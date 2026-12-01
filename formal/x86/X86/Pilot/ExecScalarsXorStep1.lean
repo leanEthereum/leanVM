@@ -49,7 +49,7 @@ theorem ufit_congr {d d' : DataMem} {F : BitVec 64} (h0 : Agree d d' (at' F 376)
   rw [hc, hl]
   exact h
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

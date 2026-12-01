@@ -95,7 +95,7 @@ theorem lane_big {S : KeccakState} {j : Nat} (h : 25 ≤ j) : lane S j = 0 := by
 /-! ## `grind` -/
 
 /-- **`grind(bits)` as a move**: the state after is `PS.grind` at the least passing nonce, the hints' bytes kept. -/
-theorem grind_ps [AllocModel] [XHost] {K : Nat} {m m' : MachineData} {p : BitVec 64} (hp : AddScalar.selfOf m = p)
+theorem grind_ps [AllocModel] [XHostV] {K : Nat} {m m' : MachineData} {p : BitVec 64} (hp : AddScalar.selfOf m = p)
     (hm8 : Mapped m'.dmem p 8) (hq : GrindN.Post K m m')
     (hmk : ∀ q, MkBytes m.dmem p q → m'.dmem.get? q = m.dmem.get? q) :
     ∃ n, GrindN.IsNonce (psOf m.dmem p).t (GrindN.bitsOf m) 0 n ∧ psOf m'.dmem p = (psOf m.dmem p).grind n := by
@@ -114,7 +114,7 @@ theorem grind_ps [AllocModel] [XHost] {K : Nat} {m m' : MachineData} {p : BitVec
   all_goals first | exact ht | exact hgr | exact hel | exact hmk'
 
 /-- `grind`'s run from the state the memory holds, nothing held, to the state after. -/
-theorem grind_runs [AllocModel] [XHost] {K : Nat} {m m' : MachineData} {p : BitVec 64} (hp : AddScalar.selfOf m = p)
+theorem grind_runs [AllocModel] [XHostV] {K : Nat} {m m' : MachineData} {p : BitVec 64} (hp : AddScalar.selfOf m = p)
     (hm8 : Mapped m'.dmem p 8) (hq : GrindN.Post K m m')
     (hmk : ∀ q, MkBytes m.dmem p q → m'.dmem.get? q = m.dmem.get? q) (hb0 : 0 < GrindN.bitsOf m)
     (hb : GrindN.bitsOf m < 64) (hg : (psOf m.dmem p).ground = none) :
@@ -127,7 +127,7 @@ theorem grind_runs [AllocModel] [XHost] {K : Nat} {m m' : MachineData} {p : BitV
 
 /-- **`sample()` with nothing held as a move**: the state after is `sampleT`'s, the value returned (RDX:RAX) its
 challenge; the hints' and the stream's bytes kept. -/
-theorem sample_ps [XHost] {m m' : MachineData} {p : BitVec 64} (hp : Sample.selfOf m = p)
+theorem sample_ps [XHostV] {m m' : MachineData} {p : BitVec 64} (hp : Sample.selfOf m = p)
     (hm8 : Mapped m.dmem p 8) (h0 : word m.dmem p = 0) (hq : Sample.Post m m')
     (hmk : ∀ q, MkBytes m.dmem p q → m'.dmem.get? q = m.dmem.get? q)
     (hst : ∀ q, StBytes m.dmem p q → m'.dmem.get? q = m.dmem.get? q) :
@@ -171,7 +171,7 @@ theorem sample_ps [XHost] {m m' : MachineData} {p : BitVec 64} (hp : Sample.self
   all_goals first | exact ht | exact hgr' | exact hs' | exact hm'
 
 /-- `sample`'s run from the state the memory holds, nothing held, to the state after, its value RDX:RAX. -/
-theorem sample_runs [XHost] {m m' : MachineData} {p : BitVec 64} (hp : Sample.selfOf m = p)
+theorem sample_runs [XHostV] {m m' : MachineData} {p : BitVec 64} (hp : Sample.selfOf m = p)
     (hm8 : Mapped m.dmem p 8) (h0 : word m.dmem p = 0) (hq : Sample.Post m m')
     (hmk : ∀ q, MkBytes m.dmem p q → m'.dmem.get? q = m.dmem.get? q)
     (hst : ∀ q, StBytes m.dmem p q → m'.dmem.get? q = m.dmem.get? q) :
@@ -183,7 +183,7 @@ theorem sample_runs [XHost] {m m' : MachineData} {p : BitVec 64} (hp : Sample.se
 /-! ## `add_scalar` -/
 
 /-- **`add_scalar(x)` as a move**: the state after is `PS.send x`, given the tag's 24 bytes and the hints' kept. -/
-theorem addScalar_ps [AllocModel] [XHost] {m m' : MachineData} {p : BitVec 64} {x : V}
+theorem addScalar_ps [AllocModel] [XHostV] {m m' : MachineData} {p : BitVec 64} {x : V}
     (hp : AddScalar.selfOf m = p) (hn : (psOf m.dmem p).t.n ≤ 4) (hq : AddScalar.Post m m')
     (hlo : FieldPowers.lo x = AddScalar.c0Of m) (hhi : FieldPowers.hi x = AddScalar.c1Of m)
     (h24 : ∀ q, InRange p 24 q → m'.dmem.get? q = m.dmem.get? q)

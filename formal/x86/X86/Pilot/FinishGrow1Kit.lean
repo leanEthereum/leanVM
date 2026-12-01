@@ -193,7 +193,7 @@ theorem AtB.matchB [Labels] {m d : MachineData} (h : AtB m d) {ret : BitVec 64} 
 
 omit [AllocModel] in
 /-- **The `Ok` leaf of a walk back**: the return, the block written from RAX and R14. -/
-theorem leafB [XHost] {m : MachineData} {st st' : MachineState} (h : AtB m st.data) {S : SState} {ret : BitVec 64}
+theorem leafB [XHostV] {m : MachineData} {st st' : MachineState} (h : AtB m st.data) {S : SState} {ret : BitVec 64}
     (hok : backOk S = true) (hm : Match (Env.ofMachine st.data [(outOf m, 24), (F m, 40)] (fun _ => 0) ret) S st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.load 1 32 8).eval
       (Env.ofMachine st.data [(outOf m, 24), (F m, 40)] (fun _ => 0) ret))) :
@@ -421,7 +421,7 @@ theorem matchA [Labels] (m : MachineData) : Match (EA m) SA m :=
     trivial trivial trivial
 
 /-- **The walk from a cut to its call**, and the facts at the callee's entry. -/
-theorem toCall [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k i e : Nat} (hp : Placed c k) {m : MachineData}
+theorem toCall [XHostV] {c : List Directive} {jt : List (Nat × Nat)} {k i e : Nat} (hp : Placed c k) {m : MachineData}
     (hpre : Pre e m) {v : Sym} (hv : v.eval (EA m) = BitVec.ofNat 64 (nsz e m)) {S : SState} (hcut : cutOk v S = true)
     {st : MachineState} (hm : Match (EA m) S st.data) (hpc : st.pc = Host.addrOf (k + i)) {l : Label} {S' : SState}
     (hw : run c jt [] i SC = some [⟨[], S', .call l (i + 1)⟩]) (hS' : callOk S' = true) {R : MachineState → Prop}
@@ -562,7 +562,7 @@ theorem reallocStep {e al : Nat} (hal : 16 % al = 0) {m d1 d2 : MachineData} (hp
   · exact .inr (.inr (.inr h))
 
 /-- **The postcondition from the overflow leaf**, the walk from the entry. -/
-theorem overflow [XHost] {e al : Nat} {m : MachineData} (hpre : Pre e m) (hnf : ¬fits e al m) {S : SState}
+theorem overflow [XHostV] {e al : Nat} {m : MachineData} (hpre : Pre e m) (hnf : ¬fits e al m) {S : SState}
     {st : MachineState} {ret : BitVec 64} (hok : ovOk S = true)
     (hm : Match (Env.ofMachine m [(outOf m, 24), (F m, 40)] (fun _ => 0) ret) S st.data)
     (hpc : st.pc = Int64.ofBitVec ((Sym.load 1 32 8).eval

@@ -33,7 +33,7 @@ theorem lvOk_rg : LvOk LRg :=
   ⟨fun _ => ⟨fun _ _ => rfl, fun _ _ => rfl⟩, fun h e => ⟨fun q hq => by rw [e]; exact h.1 q hq,
     fun r q => by rw [e]; exact h.2 r q⟩⟩
 
-variable [XHost] {R : Nat}
+variable [XHostV] {R : Nat}
 
 /-- **The contract keeping `RegInv`**, given `transform_block`'s restoring the registry. -/
 theorem specKRg {k : Nat} (hp : Placed code k) (htf : Spec (Labels.label tfL) TfB.Pre TfBRg) :

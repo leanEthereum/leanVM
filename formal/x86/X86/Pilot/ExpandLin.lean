@@ -41,7 +41,7 @@ theorem mul8 (b : Nat) :
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- An even column's `Lin` header: 24 bytes of `form`'s header or its group, its words the `Lin`'s terms and count. -/
 theorem hdr {m : MachineData} (hpre : Pre m) {v : Nat} (hge : sOf m ≤ v) (hlt : v < eOf m) (hev : cOf m v % 2 = 0) :

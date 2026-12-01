@@ -22,7 +22,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.MallocKit 
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- The named values at the entry. -/
 def Keep (m : MachineData) (g : Nat → BitVec 64) : Prop :=
@@ -40,7 +40,7 @@ def BlkA (m : MachineData) (d : MachineData) (p : BitVec 64) : Prop :=
 def InvA (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Keep m g ∧ Wr m d ∧ BlkA m d (g 19)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem none_of_kept' {d d' : DataMem} (hk : Kept d d') {q : BitVec 64} (h : d'.get? q = none) : d.get? q = none := by
   cases hq : d.get? q with
   | none => rfl
@@ -49,7 +49,7 @@ theorem none_of_kept' {d d' : DataMem} (hk : Kept d d') {q : BitVec 64} (h : d'.
     rw [h] at this
     exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`Eff` through the allocation**: the frame's writes, then the block and the allocator's window. -/
 theorem effA (hv : PreV m) {d1 d2 : MachineData} (hk : Kept m.dmem d1.dmem)
     (hw : SameOutside m.dmem d1.dmem fun a => InRange (W 112 m) (stack + 112) a) {p : BitVec 64} {n : Nat}

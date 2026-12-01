@@ -37,9 +37,9 @@ theorem z_iff (n : Nat) (hn : 64 * n < 2 ^ 63) :
   omega
 
 section
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 theorem m174_of {j : Nat} {d : MachineData} (h : L174 m j d) : M174 m d.dmem := ⟨h.ws, h.ne, h.da, h.ls, h.blk⟩
 
 /-- A word of the raw leanXMSS header at a cut is the entry's. -/

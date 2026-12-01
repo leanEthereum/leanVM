@@ -25,13 +25,13 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `Hints::push_packed`: its contract at its address in the program, libc's allocator succeeding. -/
-theorem hintsPushPacked [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem hintsPushPacked [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Push_packed_e3db89c8.offset) STPacked.Pre STPacked.Post :=
   STPacked.spec (X86.Code.F.Push_packed_e3db89c8.placed h) hlibc.mallocOk
     (Spec.at_entry (X86.Code.F.Push_e369d0fd.placed h) X86.Code.F.Push_e369d0fd.entry_at (hintsPush h hlibc))
 
 /-- `Hints::push_count`: its contract at its address in the program, libc's allocator succeeding. -/
-theorem hintsPushCount [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem hintsPushCount [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Push_count_d778356d.offset) STCount.Pre STCount.Post :=
   STCount.spec (X86.Code.F.Push_count_d778356d.placed h) hlibc.mallocOk
     (Spec.at_entry (X86.Code.F.Field_g_pow_4c6df8db.placed h) X86.Code.F.Field_g_pow_4c6df8db.entry_at (fieldGPow h))
@@ -39,14 +39,14 @@ theorem hintsPushCount [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hli
 
 /-- `Hints::push` from `HPush.Pre` (a window of at least 328 bytes, a nonempty registry), with its register-level
 postcondition: what remains of `HPush`'s contract is the postcondition's bridge. -/
-theorem hintsPushHPre [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem hintsPushHPre [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hsz : 0 < AllocModel.size) {K : Nat} (hK : 328 ≤ K) (hs : List ADCallees.Strm) :
     Spec (Host.addrOf X86.Code.F.Push_e369d0fd.offset) (ADCallees.HPush.Pre K hs) STPush.PostF :=
   (hintsPush h hlibc).pre fun _ hm => STHPush.pre_of hsz hK hm
 
 /-- **`Hints::push`**: `ADCallees.HPush`'s contract (a window of at least 328 bytes, a nonempty registry) at its address
 in the program, libc's allocator succeeding. -/
-theorem hintsPushH [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem hintsPushH [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hsz : 0 < AllocModel.size) {K : Nat} (hK : 328 ≤ K) (hs : List ADCallees.Strm) :
     Spec (Host.addrOf X86.Code.F.Push_e369d0fd.offset) (ADCallees.HPush.Pre K hs) (ADCallees.HPush.Post K hs) :=
   (hintsPushHPre h hlibc hsz hK hs).post fun _ _ hm hp => STHPush.post_of hsz hK hm hp

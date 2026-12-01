@@ -25,16 +25,16 @@ def VSW (o : Nat) : Prop := (72 ≤ o ∧ o < 80) ∨ (192 ≤ o ∧ o < 216) �
 /-- Ranges mapped where nonempty. -/
 def MapB (d : DataMem) (l : List (BitVec 64 × Nat)) : Prop := ∀ b ∈ l, b.2 ≠ 0 → Mapped d b.1 b.2
 
-variable [XHost] [AllocModel] {F : Fns} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 theorem vec_ptr_some {d : DataMem} {o : BitVec 64} {e : Nat} (hv : VecAt d o e) (he : 0 < e) (h0 : capAt d o ≠ 0) :
     (d.get? (ptrAt d o)).isSome := by
   obtain ⟨-, -, o3, -⟩ := hv.own h0
   have := o3 0 (Nat.pos_of_ne_zero (Nat.mul_ne_zero h0 (by omega)))
   rwa [BitVec.add_zero] at this
 
-omit [XHost] in
+omit [XHostV] in
 theorem vec_map {d : DataMem} {o : BitVec 64} {e : Nat} (hv : VecAt d o e) : MapB d [blkR d o e] := by
   intro b hb h0
   rw [List.mem_singleton.mp hb] at h0 ⊢
@@ -43,18 +43,18 @@ theorem vec_map {d : DataMem} {o : BitVec 64} {e : Nat} (hv : VecAt d o e) : Map
   simp only [blkR, blkAt, ite_eq_right hc]
   exact o3
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem mapB_append {d : DataMem} {a b : List (BitVec 64 × Nat)} (ha : MapB d a) (hb : MapB d b) :
     MapB d (a ++ b) := fun x hx => (List.mem_append.mp hx).elim (ha x) (hb x)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A fresh block is apart from mapped ones. -/
 theorem fresh_apart {d : DataMem} {p : BitVec 64} {n : Nat} (hf : ∀ j < n, d.get? (p + BitVec.ofNat 64 j) = none)
     (hnw : NoWrap p n) {l : List (BitVec 64 × Nat)} (hl : MapB d l) :
     ∀ x ∈ l, n ≠ 0 → x.2 ≠ 0 → Apart p n x.1 x.2 := fun x hx h0 h1 =>
   apart_fresh hf (hl x hx h1) hnw (Nat.pos_of_ne_zero h0) (Nat.pos_of_ne_zero h1)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A block joins `VSepX`. -/
 theorem vsepX_cons {d : DataMem} {L P S : BitVec 64} {i : Nat} {ex : List (BitVec 64 × Nat)}
     (h : VSepX m d L P S i ex) {b : BitVec 64 × Nat}
@@ -62,13 +62,13 @@ theorem vsepX_cons {d : DataMem} {L P S : BitVec 64} {i : Nat} {ex : List (BitVe
     (hm : ∀ r ∈ mkBlks m d L P S, b.2 ≠ 0 → r.2 ≠ 0 → Apart b.1 b.2 r.1 r.2) : VSepX m d L P S i (b :: ex) :=
   ⟨.cons hx h.1, fun r hr x hx' => (List.mem_cons.mp hx').elim (fun e => e ▸ hm r hr) (h.2 r hr x)⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A block leaves `VSepX`. -/
 theorem vsepX_tail {d : DataMem} {L P S : BitVec 64} {i : Nat} {ex : List (BitVec 64 × Nat)}
     {b : BitVec 64 × Nat} (h : VSepX m d L P S i (b :: ex)) : VSepX m d L P S i ex :=
   ⟨(List.pairwise_cons.mp h.1).2, fun r hr x hx => h.2 r hr x (List.mem_cons_of_mem _ hx)⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`VS`'s blocks are mapped.** -/
 theorem vs_map {d : DataMem} {i : Nat} (h : VS F m d i) : MapB d (vsBlks m d i) := by
   intro b hb h0
@@ -79,7 +79,7 @@ theorem vs_map {d : DataMem} {i : Nat} (h : VS F m d i) : MapB d (vsBlks m d i) 
   · exact vec_map h.sv _ (List.mem_singleton_self _) h0
   · exact vec_map (h.vp.car j hj).1.1 _ (List.mem_singleton_self _) h0
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`VS` through a `FreshOut` change missing its frame words**, its blocks' ranges kept. -/
 theorem vs_keepX {d d' : DataMem} {X : BitVec 64 → Prop} {i : Nat} (h : VS F m d i) (hi : i ≤ nCh m)
     (hF : FreshOut m d X) (hf : SameOutside d d' X) (hk : Kept d d')

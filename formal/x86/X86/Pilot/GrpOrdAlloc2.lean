@@ -16,9 +16,9 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllo
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem test0 [Labels] (E : Env) {y : Sym} {v : Nat} (hy : y.eval E = BitVec.ofNat 64 v) (hv : v < 2 ^ 64) {b : Bool}
     (hb : (SBool.cmp .eq .W64 (.bin .and .W64 y y) (.lit 0)).eval E = b) : b = true ↔ v = 0 := by
   change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (y.eval E) (y.eval E)) (BitVec.ofNat 64 0) = b at hb

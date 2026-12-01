@@ -25,9 +25,9 @@ open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
-omit [XHost] in
+omit [XHostV] in
 /-- A frame walk's writes, missing the frame's words and the hints' header and above its return slot, are `StkY`. -/
 theorem stk_wy (hpre : Pre m) {lim : List (Nat × Nat × Nat)} (hl : shLim lim = true)
     (hl8 : lim.all (fun q => decide (8 ≤ q.2.1)) = true) {q : BitVec 64} (h : WY m lim q) : StkY m q := by

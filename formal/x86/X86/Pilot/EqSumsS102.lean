@@ -37,7 +37,7 @@ theorem shr60N {a : Nat} (h : a < 2 ^ 60) :
   exact Nat.div_eq_of_lt h
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

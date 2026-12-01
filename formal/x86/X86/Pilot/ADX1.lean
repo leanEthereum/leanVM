@@ -18,7 +18,7 @@ open X86.Pilot.ADKit X86.Pilot.ADCallPre X86.Pilot.ADGrind X86.Pilot.ADLow X86.P
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 theorem fix_nw (hpre : Pre K Kc m) {r : BitVec 64 × Nat} (hr : r ∈ fixL K m) : NoWrap r.1 r.2 :=
   wr_nw hpre r (by

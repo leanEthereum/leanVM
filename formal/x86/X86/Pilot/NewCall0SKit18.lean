@@ -26,14 +26,14 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 @[expose] public section
 
 /-- `g_pow` of a byte reads the low table only. -/
-theorem glo_gpE [XHost] (mc : MachineData) {b : Nat} (hb : b < 256) :
+theorem glo_gpE [XHostV] (mc : MachineData) {b : Nat} (hb : b < 256) :
     GPow.gLo mc b = DigH.gpE mc.dmem (BitVec.ofNat 64 b) := by
   have h : (BitVec.ofNat 64 b).toNat % 2 ^ 32 = b := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
   unfold DigH.gpE GPow.gLo
   rw [h, ite_eq_left_of_eq_true _ _ (eq_true (show b / 65536 = 0 by omega))]
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **The frame's bytes from offset 16 outside the header at `o` kept.** -/
 def FKo (m : MachineData) (o : Nat) (d d' : DataMem) : Prop :=

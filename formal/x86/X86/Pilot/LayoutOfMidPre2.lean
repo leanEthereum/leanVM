@@ -17,7 +17,7 @@ open X86.Pilot.LayoutOfTurnWalks (nCc)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The frame's bytes data memory at the entry. -/
 theorem frM {m : MachineData} (hpre : Pre m) {o n : Nat} (h : o + n ≤ 944) :

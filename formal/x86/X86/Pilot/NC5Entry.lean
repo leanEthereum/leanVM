@@ -20,7 +20,7 @@ theorem rsi_s (m : MachineData) : m.regs.get64 .rsi = BitVec.ofNat 64 (sOf m) :=
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The entry**: the first slot's head, or the exit. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :

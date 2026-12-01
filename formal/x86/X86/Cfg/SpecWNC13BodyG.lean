@@ -17,7 +17,7 @@ open X86.Sym X86.Cfg X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The leaf facts of `wH i`, a call to `known`. -/
 theorem s262_leafW {k : Nat} (hkn : SpecW (Labels.label knownL) GkrKnown.Pre GkrKnown.Wt GkrKnown.Post)
@@ -274,7 +274,7 @@ open X86.Sym X86.Cfg X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from a group's `known`**: padded, the group's end, the first half group, or the first fold turn. -/
 theorem s153W {k : Nat} (hp : Placed code k) : S153W k := by

@@ -90,7 +90,7 @@ def Post (m m' : MachineData) : Prop :=
   Saved m m'
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: `self`, the stack and the round constants mapped, apart, none wrapping around. -/
 structure Pre (m : MachineData) : Prop where

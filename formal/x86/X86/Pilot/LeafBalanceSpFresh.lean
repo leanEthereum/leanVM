@@ -21,7 +21,7 @@ open X86.Pilot.StackOpenDefs (at' psOf PsBytes esAt vecE)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
 
 /-- The bytes a step with calls may write: frame words, the stack below the frame, the registry, bytes not data
 memory at its start. -/

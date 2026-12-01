@@ -55,7 +55,7 @@ theorem hi_args (d : DataMem) (p : BitVec 64) {point : List V} (hp : esAt d p po
     min (point.length - (j + 1)) 10) = point.length by omega, hp, List.length_drop, List.drop_drop]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 variable (C : LeafBalanceModel.Callees) (I : In) (k K : Nat)
 

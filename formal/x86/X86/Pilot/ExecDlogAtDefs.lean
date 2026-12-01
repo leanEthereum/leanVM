@@ -42,7 +42,7 @@ def BoxD [AllocModel] (d0 d : DataMem) (b : BitVec 64) (t : Nat) : Prop :=
   b ≠ 0 ∧ b.toNat % 16 = 0 ∧ Fresh d0 d b 56 ∧ live d b = some 56 ∧ wordN d b 4 = BitVec.ofNat 64 t
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Cell `c`'s address: in its page, or the unwritten cell. -/
 def srcD (m : MachineData) : BitVec 64 :=

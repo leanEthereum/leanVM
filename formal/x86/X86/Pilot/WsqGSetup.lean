@@ -16,7 +16,7 @@ open X86.Pilot.SpongeModel (spongeOf spongeOf_congr)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **After `divb`**: `count = 0` returns the empty vector; else the allocation's call. -/
 theorem stepBG {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {d : Nat} {st : MachineState}

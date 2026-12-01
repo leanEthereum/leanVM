@@ -74,7 +74,7 @@ theorem inRange_off (a : BitVec 64) {i n : Nat} (h : i < n) : InRange a n (a + B
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`ImgApart` item by item.** -/
 theorem imgAll {R : List (BitVec 64 × Nat)} (h : ImgApart R) :
@@ -162,7 +162,7 @@ theorem lay_blk_sep {d : DataMem} {ps : List (BitVec 64 × Nat)} (h : Lay K m d 
 end
 
 section
-variable [XHost] [AllocModel] {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K : Nat} {m : MachineData}
 
 /-- **The image through writes in `Dty`.** -/
 theorem img_dty (hpre : Pre K m) {d : DataMem} (hf : SameOutside m.dmem d (Dty K m)) : Loaded X86.Code.image d := by

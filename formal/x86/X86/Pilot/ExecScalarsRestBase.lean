@@ -65,7 +65,7 @@ theorem fg_live {S : Sem} {GR : GRep S} {m : MachineData} {d : DataMem} {F tp : 
   · exact hr.hints.2.1
   · exact hr.glive b hb h0
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The frees' base** at the first `free`'s call `d0`. -/
 structure RB {S : Sem} (GR : GRep S) (m : MachineData) (sF : StW S.G) (d0 : MachineData) : Prop where

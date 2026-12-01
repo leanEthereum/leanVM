@@ -16,7 +16,7 @@ open X86.Pilot.NC3BodyS218Kit X86.Pilot.NC3BodyS218Out
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 section
 variable {k : Nat} {c : Cf} {m : MachineData} {i j : Nat} {d0 : DataMem} {sp bp : BitVec 64} {r z x q : Nat}

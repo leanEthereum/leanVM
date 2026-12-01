@@ -56,7 +56,7 @@ theorem AllocWin.onw {m0 : MachineData} {fsz c : Nat} (hw : AllocWin m0 fsz c) :
   · exact base_nw
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz c : Nat} {A B : Cut2}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz c : Nat} {A B : Cut2}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S : SState}
 
 /-- The frame's base is region 0's, at the call's RSP. -/
@@ -197,7 +197,7 @@ theorem gC_gok {σ0 : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : Lis
   rw [List.find?_eq_none.mpr fun q hq he => hj.1 q hq (by simpa using he),
     List.find?_eq_none.mpr fun q hq he => hj.2 q hq (by simpa using he)]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem callOk2_parts {σ0 : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
     {lim clim : List (Nat × Nat × Nat)} {drop : List Nat} {cp : List (Nat × Nat × Nat)}
     (h : callOk2 σ0 res resM A B p S lim clim drop cp = true) :

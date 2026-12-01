@@ -26,7 +26,7 @@ open X86.Pilot.Prove2Model (Openings)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The bytes the call changes** were not the state's at the cut. -/
 theorem hcPs {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)

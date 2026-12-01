@@ -16,7 +16,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `cpu::execute::Mem::read`: its contract at its address in the program, libc's allocator succeeding. -/
-theorem memRead [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem memRead [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Read_e7b57311.offset) ReadOwn.Pre ReadOwn.Post :=
   ReadOwn.spec (X86.Code.F.Read_e7b57311.placed h)
     (Spec.at_entry (X86.Code.F.At_69501356.placed h) X86.Code.F.At_69501356.entry_at (execAt h hlibc))

@@ -19,7 +19,7 @@ theorem lastL : ∀ q ∈ [((0 : Nat), (0 : Nat), (8 : Nat)), (0, 632, 640)],
     q.1 = 0 ∧ (q.2.2 ≤ 8 ∨ (q.2.1 = 128 + 8 * 63 ∧ q.2.2 = 136 + 8 * 63)) := by decide
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Word 63's head**: its read, or a zero gathered and the first copy. -/
 theorem sAL {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)

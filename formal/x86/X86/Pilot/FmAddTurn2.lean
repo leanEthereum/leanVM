@@ -19,7 +19,7 @@ open X86.Code.F.Add_cbd8d89a (code)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 omit [AllocModel] in
 theorem accJ_succ (m : MachineData) (cs : List Coord) (j : Nat) (h : j < cs.length) :

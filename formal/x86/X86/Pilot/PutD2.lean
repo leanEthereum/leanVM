@@ -25,7 +25,7 @@ theorem load4_lt (env : Env) (r off : Nat) : (env.load r off 4).toNat < 2 ^ 32 :
   rw [ofBytes_natCast, BitVec.ofInt_natCast, BitVec.toNat_ofNat]
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem stepD2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {st : MachineState} {P : BitVec 64}
     {cap n : Nat} {mw : MemW} {f i : Nat} (hA : A46 k m st P cap n mw f i) :

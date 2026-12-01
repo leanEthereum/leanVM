@@ -59,7 +59,7 @@ theorem rp7_of5 {m : MachineData} {i : Nat} (h : rp5 m i = none) : rp7 m i = non
   simp only [rp7, rp6, h, Option.map_none, Option.bind_none]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What the replay does past the bus. -/
 def rpT (m : MachineData) (i : Nat) (r : List E × WS) : Option Sm :=

@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Try_map_cffc5a46
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The contract**, `__rust_alloc` (nonnull), `stack_offsets` and `free` taken as their contracts. -/
 theorem spec {k : Nat} (hp : Placed code k)

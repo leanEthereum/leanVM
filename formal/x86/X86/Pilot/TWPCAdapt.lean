@@ -18,7 +18,7 @@ open X86.Pilot.NC6TWP (rL CallAt)
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {D : Nat} {m c : MachineData} {i : Nat}
+variable [AllocModel] [XHostV] {D : Nat} {m c : MachineData} {i : Nat}
 
 omit [AllocModel] in
 theorem inRo {i : Nat} (hR : Req (c0 m i)) {o : BitVec 64 × Nat} (ho : o ∈ objs (c0 m i)) {k : Nat}

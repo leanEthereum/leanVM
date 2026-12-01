@@ -29,7 +29,7 @@ theorem wT_w : allWithin (run code jumps [46, 128] 115 SH) [(0, 0, 800)] = true 
 theorem wX_nil : allWithin (run code jumps [] 128 SX) [] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the chunks' `lo` elements, the stack below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun p => InRange (loP m) (128 * Ln m) p ∨ InRange (T m) 880 p

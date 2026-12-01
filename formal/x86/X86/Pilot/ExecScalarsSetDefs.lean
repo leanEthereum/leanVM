@@ -52,7 +52,7 @@ theorem set_ok {S : Sem} {C : Ctx} {pc fp : Nat} {mem : MemW} {g : S.G} {o : Nat
   · simp only [hc, ↓reduceIte] at h
     exact absurd h (by simp [bind, Except.bind])
 
-variable [AllocModel] [XHost] {S : Sem} (GR : GRep S)
+variable [AllocModel] [XHostV] {S : Sem} (GR : GRep S)
 
 /-- **After `put`** (528): the cell `c` written, the `Mem` at `mw`. -/
 structure SetP (k : Nat) (m : MachineData) (s : StW S.G) (c : Nat) (mw : MemW) (st : MachineState) : Prop where

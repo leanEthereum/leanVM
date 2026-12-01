@@ -28,7 +28,7 @@ theorem trunc32_small {K : Nat} (h : K < 2 ^ 32) : UnOp.apply .trunc .W32 (BitVe
   omega_only [h]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- An `Err` return from `d`: the tag word 1 and the box `b` in the result, nothing else changed. -/
 def ErrOut (m d : MachineData) (b : BitVec 64) (st' : MachineState) : Prop :=

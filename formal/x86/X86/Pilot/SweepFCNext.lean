@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **After a column's push**: the next column or the table's end. -/
 theorem colNext {k : Nat} (hp : Placed code k) {m0 : MachineData} (hpre : Pre m0) {t i : Nat} {st : MachineState}
@@ -85,7 +85,7 @@ structure AtFE (k : Nat) (m0 : MachineData) (st : MachineState) : Prop where
   wt : WordsAt st.data.dmem (B m0) (wsT m0)
   mem : ∃ ps : List (CE × BitVec 64), ps.map Prod.fst = busL m0 (bnOf m0) ++ tabL m0 6 ∧ Mem m0 ps st.data.dmem
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The tables' loop test `t + 1 ≠ 6`. -/
 theorem tabTest [Labels] {E : Env} {t : Nat} (h : E.regs .r13 = BitVec.ofNat 64 t) (ht : t < 6) :
     (SBool.not (SBool.cmp .eq .W64 (.bin .add .W64 (.reg .r13) (.lit 1)) (.lit 6))).eval E = !decide (t + 1 = 6) := by

@@ -18,7 +18,7 @@ open X86.Code.F.Add_cbd8d89a (code)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The merge**: the weight into the last term, the return. -/
 theorem mergeOk {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t : Tm} {u : V} {st : MachineState}

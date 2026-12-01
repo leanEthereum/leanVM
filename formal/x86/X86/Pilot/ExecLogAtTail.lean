@@ -17,7 +17,7 @@ open X86.Pilot.ExecDlogAt (cD loD hiD BoxD G)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem inFrame {m : MachineData} (hpre : Pre m) {o : Nat} (ho : o < 136) :
     InRange (R 112 m) 136 (R 112 m + BitVec.ofNat 64 o) := by
@@ -26,7 +26,7 @@ theorem inFrame {m : MachineData} (hpre : Pre m) {o : Nat} (ho : o < 136) :
   rw [inRange_iff (x := R 112 m) (n := 136) (by rw [hR]; omega_only [sp, ht]), frame_off hpre ho, hR]
   omega_only [sp, ho]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Bytes kept as a `SameOutside`. -/
 theorem so_of {d d' : DataMem} {a : BitVec 64} {n : Nat}
     (h : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :

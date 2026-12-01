@@ -35,17 +35,17 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKi
 @[expose] public section
 
 /-- Claim `c`'s `pi`: `eq_part(point, offset, 0..6)`. -/
-def piOf [XHost] (m : MachineData) (c : Nat) : List V :=
+def piOf [XHostV] (m : MachineData) (c : Nat) : List V :=
   eqPart ((claimsOf m).getD c ⟨0, []⟩).point ((claimsOf m).getD c ⟨0, []⟩).offset 0 6
 
 /-- The patterns' count before claim `c`. -/
-def patL [XHost] (m : MachineData) (c : Nat) : Nat := (patsTo (claimsOf m) c).length
+def patL [XHostV] (m : MachineData) (c : Nat) : Nat := (patsTo (claimsOf m) c).length
 
 /-- Pattern `j`'s `pi` before claim `c`. -/
-def patPi [XHost] (m : MachineData) (c j : Nat) : List V := ((patsTo (claimsOf m) c).getD j ⟨[], []⟩).pi
+def patPi [XHostV] (m : MachineData) (c j : Nat) : List V := ((patsTo (claimsOf m) c).getD j ⟨[], []⟩).pi
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Claim `c`'s slot of the `Vec<&StackClaim>` (frame 296). -/
 def slotP (m : MachineData) (d : DataMem) (c : Nat) : BitVec 64 := at' (word d (at' (B m) 296)) (8 * c)

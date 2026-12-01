@@ -19,7 +19,7 @@ open X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.NC35Model X86.Pilot.NC
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-! ## The model's states inside a turn -/
 
@@ -95,7 +95,7 @@ end
 /-! ## The cuts -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What every cut of the turn keeps: `Body`, the block `h` in range, R12 `h`, `last`'s tag in the `Projection` zero. -/
 structure Tk (m : MachineData) (t h : Nat) (d0 : DataMem) (A : Alc) (st : MachineState) : Prop where

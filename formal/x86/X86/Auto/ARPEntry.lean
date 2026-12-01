@@ -21,7 +21,7 @@ open X86.Pilot.RoundPoly (selfOf xsP nOf vOf eqOf t0 doneL fixOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- **The erased set misses every other cell**: the stack's, the coefficients', the round constants'. -/
 theorem xbOut (hv : PreV m) {c : Rng} (hc : (∃ i, (own m)[i]? = some c ∧ i ≠ 1) ∨ c ∈ ro m) {a : BitVec 64}
@@ -50,7 +50,7 @@ theorem allocWin (hv : PreV m) : AllocWin (E0 m) 48 600 := by
   · rw [e]
     exact (hS.reg _ hWm).mono (by dsimp only; omega) (Nat.le_refl _)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ev_shl4 [Labels] (env : Env) (x : Sym) (h : (x.eval env).toNat * 2 ^ 4 < 2 ^ 64) :
     ((Sym.bin .shl .W64 x (.lit 4)).eval env).toNat = (x.eval env).toNat * 2 ^ 4 := by
   rw [ev_bin, ev_lit, EqTableSerial.shlB _ (by decide), BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
@@ -94,7 +94,7 @@ theorem entryA (hv : PreV m) : At2H k m 48 (OA m) cE (fun _ _ => True) (entryG m
     · omega_only [xW]
     · omega_only [xG]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `16 * (CL ^ 1)` as the binary computes it, for a byte `x` of `0` or `1`. -/
 theorem fix_val [Labels] (x : BitVec 64) (h : x.toNat % 256 ≤ 1) :
     BinOp.apply .shl .W32 (UnOp.apply (.zext .W8) .W32 (BinOp.apply .merge .W8 x
@@ -117,7 +117,7 @@ theorem fix_val [Labels] (x : BitVec 64) (h : x.toNat % 256 ≤ 1) :
     rw [show low .W8 x = 1#8 from hb]
     decide
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem fixT_eval [Labels] {E : Env} (h : (E.vars 2).toNat % 256 ≤ 1) :
     fixT.eval E = BitVec.ofNat 64 (16 * (if (E.vars 2).toNat % 256 = 0 then 1 else 0)) :=
   fix_val _ h

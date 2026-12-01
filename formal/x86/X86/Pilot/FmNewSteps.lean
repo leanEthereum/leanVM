@@ -22,7 +22,7 @@ open X86.Code.F.New_180f7a81 (code)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] (K : Nat) (b : Blk)
+variable [XHostV] [AllocModel] (K : Nat) (b : Blk)
 
 /-- The loop's trip count, `min(len, alpha.len())`. -/
 def nOf (m : MachineData) : Nat := min b.coords.length (alN m)

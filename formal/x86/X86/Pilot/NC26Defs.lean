@@ -70,7 +70,7 @@ def InR (m : MachineData) (lo hi : Nat) (q : BitVec 64) : Prop :=
   ∃ k, lo ≤ k ∧ k < hi ∧ InRange (rp m k) (8 * rl m k) q
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The stack: the task's frame, `layers`' and `__rust_alloc`'s, below the return address. -/
 def K (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 (stack + 272)

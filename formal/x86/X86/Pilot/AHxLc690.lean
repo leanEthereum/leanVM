@@ -33,7 +33,7 @@ theorem ult_f {X : Nat} (h : CmpOp.apply .ult .W64 (BitVec.ofNat 64 X) (BitVec.o
     Nat.reducePow] at h
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem step690 {k : Nat} (hp : Placed code k) (hgp : Spec (Labels.label gpL) GPow.Pre GPow.Post)
     (hput : PutSpec) (hfault : Spec (Labels.label WordAt.faultL) ExecFault.Pre ExecFault.Post) {m : MachineData}

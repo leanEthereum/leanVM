@@ -82,7 +82,7 @@ theorem hvO_lt (i : Nat) : hvO i = 32 ∨ hvO i = 80 ∨ hvO i = 144 := by
   unfold hvO; split <;> simp
 
 section
-variable [XHost]
+variable [XHostV]
 
 end
 

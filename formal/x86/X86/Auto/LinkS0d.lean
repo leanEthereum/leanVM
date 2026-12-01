@@ -65,7 +65,7 @@ theorem iOf_le {m : MachineData} {t : Nat} (h : (mOf m t).link1Ok (xOf m t)) : i
   rw [lkI_A]
   exact ok_i h
 
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 /-- The chains' header words at a cut, read by the template. -/
 theorem hdrW {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {O : List (BitVec 64 × Nat)}
@@ -78,13 +78,13 @@ theorem hdrW {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {O :
     rw [show g 5 = MOf m from hA.fixed.regs .rdi]
   exact ev_load hb (hpre.1.memAt.hdrMap he.kept) ho
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem len_w {d : DataMem} {M : BitVec 64} {o : Nat} :
     lenAt d (at' M o) = (word d (at' M (o + 16))).toNat := by
   unfold lenAt
   rw [show at' M o + BitVec.ofNat 64 16 = at' M (o + 16) from at_add M o 16]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ptr_w {d : DataMem} {M : BitVec 64} {o : Nat} :
     X86.Pilot.PushKit.ptrAt d (at' M o) = word d (at' M (o + 8)) := by
   unfold X86.Pilot.PushKit.ptrAt

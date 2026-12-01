@@ -18,7 +18,7 @@ open X86.Code.F.Layout_build_449cb0cf (code jumps)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The windows' entry `c`: data memory, not wrapping, apart from the frame's region; the vector's facts. -/
 theorem wpReg {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {G Q Wp : BitVec 64}
@@ -41,7 +41,7 @@ theorem wpReg {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D
   rw [e]
   omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem addL (W : BitVec 64) (a b : Nat) : BitVec.ofNat 64 a + (W + BitVec.ofNat 64 b) = W + BitVec.ofNat 64 (b + a) :=
   by rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add]
 

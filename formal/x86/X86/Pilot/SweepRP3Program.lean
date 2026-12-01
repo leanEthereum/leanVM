@@ -23,7 +23,7 @@ namespace X86.Pilot
 /-- `stable_keccak_gkr::layer::Sumcheck::round`: its contract at its address in the program, `F128::inv`'s,
 `field::mul`'s, `add_round_poly`'s (at zero bits), `sample`'s, `poly_eval`'s and `grow_one`'s (alignment 8, size 16)
 discharged, libc's allocator succeeding. -/
-theorem proverRound [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem proverRound [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Round_2cec2052.offset) Round.Pre Round.Post :=
   Round.spec (X86.Code.F.Round_2cec2052.placed h)
     (Spec.at_entry (X86.Code.F.Inv_26c87f07.placed h) X86.Code.F.Inv_26c87f07.entry_at (f128InvAuto h))

@@ -22,12 +22,12 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The walks' region 0: 32 bytes below the body's RSP. -/
 def G (m : MachineData) : BitVec 64 := R 5448 m
 
-omit [XHost] in
+omit [XHostV] in
 theorem stack_eq (K : Nat) (m : MachineData) : Stack K m = (W (5464 + K) m, stack + 5472 + K) := by
   unfold Stack FR
   rw [show 5416 + 48 + K = 5464 + K by omega, show stack + 5416 + 48 + K + 8 = stack + 5472 + K by omega]
@@ -98,7 +98,7 @@ theorem ps_keep {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {d 
   · exact hnG h
   · rw [h] at hs; exact absurd hs (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector through a change that keeps its header, its block's entry and data memory. -/
 theorem vecAt_keep {d d' : DataMem} {v : BitVec 64} {e : Nat} (h : VecAt d v e) (hc : word d' v = word d v)
     (hp : ptrAt d' v = ptrAt d v) (hl : lenAt d' v = lenAt d v)
@@ -110,7 +110,7 @@ theorem vecAt_keep {d d' : DataMem} {v : BitVec 64} {e : Nat} (h : VecAt d v e) 
   obtain ⟨o1, o2, o3, o4, o5, o6⟩ := h.own h0
   exact ⟨o1, by rw [hlive h0]; exact o2, o3.of_kept hk, o4, o5, o6⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The prover state's vectors kept** through a change keeping its 280 bytes, data memory and every registry entry
 at a byte of the entry's data memory. -/
 theorem psOk_keep {m : MachineData} {d : DataMem} (h : PSOk m.dmem (psP m))

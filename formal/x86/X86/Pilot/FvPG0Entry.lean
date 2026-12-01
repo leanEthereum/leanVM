@@ -18,7 +18,7 @@ open X86.Code.F.Leanvm_fv_prove (code jumps)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k K Kn Kc : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {k K Kn Kc : Nat} {M : Ms} {m : MachineData}
 
 /-- **Back from `Reader::fill` at 29**: RSP the frame's, the caller's words, DF, nothing written below the frame but
 the frame and the call slot; the input's pointer at 48, the output, its length and the input's length in RBX, R14 and
@@ -39,11 +39,11 @@ structure A29 (k K : Nat) (m : MachineData) (st : MachineState) : Prop where
     st.data.dmem.get? (fa m 1920 + BitVec.ofNat 64 (4 * j + t)) = some ((guestOf m).getD (4 * j + t) 0)
   rd : 12 ≤ gN m → RdAt m st.data.dmem ((guestOf m).drop 12)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem guest_len (m : MachineData) : (guestOf m).length = gN m := by
   unfold guestOf bytesOf; simp
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A frame word of the entry walk's region. -/
 theorem fa_r (m : MachineData) (o : Nat) : fa m o = G m - 16#64 + BitVec.ofNat 64 (o + 16) := (fa_ptr m o).symm
 

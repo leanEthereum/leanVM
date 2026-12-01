@@ -19,7 +19,7 @@ open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- The tables `hash_many` reads, in `d`: their bytes, no wrap, the index vectors 32-byte aligned, pairwise apart. -/
 structure Tabs (d : DataMem) : Prop where
@@ -44,19 +44,19 @@ structure TabsAp (a : BitVec 64) (n : Nat) : Prop where
   m1 : Apart (tbl m1L) 32 a n
   e : Apart (tbl endL) 8 a n
 
-omit [XHost] in
+omit [XHostV] in
 theorem BytesAt.keep {d d' : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs)
     {X : BitVec 64 → Prop} (hf : SameOutside d d' X) (hX : ∀ i < bs.length, ¬X (a + BitVec.ofNat 64 i)) :
     BytesAt d' a bs :=
   fun i hi => (hf _ (hX i hi)).trans (h i hi)
 
-omit [XHost] in
+omit [XHostV] in
 theorem rc_len : rcBytes.length = 192 := X86.Pilot.KeccakF.rcBytes_length
-omit [XHost] in
+omit [XHostV] in
 theorem m0_len : (maskBytes 1).length = 32 := by decide
-omit [XHost] in
+omit [XHostV] in
 theorem m1_len : (maskBytes 7).length = 32 := by decide
-omit [XHost] in
+omit [XHostV] in
 theorem e_len : endBytes.length = 8 := by decide
 
 /-- **The tables kept** by a frame that misses them. -/
@@ -112,7 +112,7 @@ structure Desc (m : MachineData) (K : BitVec 64) (nK : Nat) : Prop where
   tK : TabsAp K nK
   tO : TabsAp (outOf m) (olenOf m)
 
-omit [XHost] in
+omit [XHostV] in
 /-- `hash_many`'s stack as a number. -/
 theorem t_nat {m : MachineData} (h : 3024 ≤ (rspOf m).toNat) : (T m).toNat = (rspOf m).toNat - 3024 :=
   toNat_below h

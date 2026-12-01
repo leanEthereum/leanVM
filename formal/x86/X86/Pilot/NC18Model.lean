@@ -137,7 +137,7 @@ def vm (m : MachineData) (f : Nat) (z : BitVec 64) : MachineData :=
     (.rsp, rspOf m - BitVec.ofNat 64 352)]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Leaf `e`'s coefficient `c` of row `k`**, the Rust's value. -/
 def rowW (m : MachineData) (k e c : Nat) : BitVec 64 :=

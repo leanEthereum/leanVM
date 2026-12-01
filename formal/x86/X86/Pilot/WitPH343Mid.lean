@@ -24,7 +24,7 @@ def midS (st1 st2 : MachineState) (p : BitVec 64) (n : Nat) : MachineState :=
   { data := { st2.data with dmem := patch st2.data.dmem st1.data.dmem p n }, pc := st2.pc }
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **A call writing its window and a block, split.** -/
 theorem midSt {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)

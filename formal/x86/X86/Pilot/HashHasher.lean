@@ -136,7 +136,7 @@ def hval (m : MachineData) : KeccakState × List UInt8 :=
   updM (updM zeroState [] (ppB m)).1 (updM zeroState [] (ppB m)).2 (addrB m)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the return slot, the parameter, the tweak and the stack data memory, the first three apart from
 the stack, the parameter's end an address; the stack aligned and DF clear, as at a call; the round constants, apart
@@ -182,17 +182,17 @@ theorem geo {m : MachineData} (hpre : Pre m) : Geo m := by
     omega
   exact ⟨f0, hF, by unfold Fr; rw [toNat_add_ofNat _ _ (by omega)]⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr_off (m : MachineData) (o : Nat) : Fr m + BitVec.ofNat 64 o = F m + BitVec.ofNat 64 (480 + o) := by
   unfold Fr
   rw [← add_ofNat_add]
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr_add (m : MachineData) : Fr m + BitVec.ofNat 64 400 = rspOf m := by
   rw [fr_off]
   exact BitVec.sub_add_cancel _ _
 
-omit [XHost] in
+omit [XHostV] in
 theorem bytesOf_congr {d d' : DataMem} {R : BitVec 64 → Prop} (hf : SameOutside d d' R) {a : BitVec 64} {n : Nat}
     (hR : ∀ i < n, ¬R (a + BitVec.ofNat 64 i)) : bytesOf d' a n = bytesOf d a n := by
   unfold bytesOf
@@ -387,7 +387,7 @@ theorem update_step {k i : Nat} (hup : Spec (Labels.label updL) HasherUpdate.Pre
     rintro (h | h) <;> revert h <;> range_omega
 
 
-omit [XHost] in
+omit [XHostV] in
 /-- A walk's writes within the frame's first 400 bytes. -/
 theorem frame2' {m : MachineData} {E : Env} {S : SState} {d : MachineData} [Labels]
     (hm : Match E S d) (hwf : E.WF) (hww : writesWithin S [(0, 0, 0), (1, 0, 400)] = true)
@@ -406,7 +406,7 @@ theorem frame2' {m : MachineData} {E : Env} {S : SState} {d : MachineData} [Labe
     dsimp only at hq1 hq2
     exact (inRange_iff (by omega)).mpr ⟨by omega, by omega⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem adr_eq (m : MachineData) (i : Nat) : adr m + BitVec.ofNat 64 i = Fr m + BitVec.ofNat 64 (8 + i) := by
   rw [fr_off]
   unfold adr

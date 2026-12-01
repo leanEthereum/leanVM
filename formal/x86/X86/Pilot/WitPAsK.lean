@@ -30,7 +30,7 @@ theorem nps_sbk {m : MachineData} {d : DataMem} {p : BitVec 64} {n : Nat} (hn : 
   exact this (.inl hs)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The walk's bytes and `add_scalar`'s window lie on the stack. -/
 theorem as_stk {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)

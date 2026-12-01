@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {k : Nat}
+variable [AllocModel] [XHostV] {k : Nat}
 
 /-- **The growth's edge**: `leafA2`'s, with the change from `at`'s memory. -/
 theorem leafA2D {m : MachineData} (hpre : Pre m) {g : Nat → BitVec 64} {st st1 : MachineState}

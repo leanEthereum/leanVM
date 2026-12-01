@@ -59,7 +59,7 @@ sym_walk restore := run code jumps cuts 31 SX
 /-! ## The contract -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `y`, its length, `x` and `a`. -/
 def y (m : MachineData) : BitVec 64 := reg m .rdi
@@ -136,7 +136,7 @@ structure AtExit (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   rsp : rspOf st.data = F m + BitVec.ofNat 64 8
   body : Body m (n m) st.data
 
-omit [XHost] in
+omit [XHostV] in
 /-- `F + 64` is the return address's. -/
 theorem F_add_64 (m : MachineData) : F m + BitVec.ofNat 64 64 = rspOf m := BitVec.sub_add_cancel _ _
 
@@ -285,7 +285,7 @@ theorem Pre.nat {m : MachineData} (hpre : Pre m) :
     (tableAddr.toNat + 16 ≤ (x m).toNat ∨ (x m).toNat + 16 * n m ≤ tableAddr.toNat) :=
   ⟨hpre.yNw, hpre.xNw, hpre.tNw, hpre.fNw, hpre.yx, hpre.yF, hpre.xF, hpre.tF, hpre.ty, hpre.tx⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- An element plus a product, in halves. -/
 theorem append_xor (A B : BitVec 64) (P : BitVec 128) :
     (A ^^^ P.extractLsb' 64 64) ++ (B ^^^ P.extractLsb' 0 64) = (A ++ B) ^^^ P := by

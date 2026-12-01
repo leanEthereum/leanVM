@@ -17,22 +17,22 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.LeafHashWalk
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem b128 (m : MachineData) : B m + BitVec.ofNat 64 128 = rspOf m := BitVec.sub_add_cancel _ _
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem b136 (m : MachineData) : B m + BitVec.ofNat 64 136 = rspOf m + 8#64 := by
   unfold B
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem pops_words {m : MachineData} {d : MachineData} (h : CallFrame m (B m) (ws m) d) :
     ∀ q ∈ pops, q.2 + 8 ≤ 136 ∧ word d.dmem (B m + BitVec.ofNat 64 q.2) = m.regs.get64 q.1 := by
   have w := h.words
@@ -42,7 +42,7 @@ theorem pops_words {m : MachineData} {d : MachineData} (h : CallFrame m (B m) (w
     ⟨by decide, w (112, m.regs.get64 .r15) (by simp [ws])⟩, ⟨by decide, w (120, m.regs.get64 .rbp) (by simp [ws])⟩,
     fun _ h => absurd h List.not_mem_nil⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem pops_all : ∀ q, calleeSaved q = true → q ∉ pops.map Prod.fst → False := by
   intro q hq hn
   apply hn

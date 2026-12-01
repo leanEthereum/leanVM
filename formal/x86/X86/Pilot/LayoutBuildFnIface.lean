@@ -36,7 +36,7 @@ def nHeld (m : MachineData) : Nat := held (nrows m) (nLog (nrows m))
 def oLen : Nat := outLen depth false
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The frame's words at `run_blocks`' dispatch: the shape `(n_log, 12, 2)` at 392, the inputs `(0, I, nrows)` at
 432, the slots' vector `(held, T7)` at 136, the closure (264: `&depth`, `&inputs`, `&keep`, `T7`). -/

@@ -29,9 +29,9 @@ theorem apIn {p a : BitVec 64} {N o n k : Nat} (hN : NoWrap p N) (hon : o + n �
 theorem cn_pos (m : MachineData) : 0 < cn m := Nat.two_pow_pos _
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A walk writing only bytes of the copy's block** is a `BW`. -/
 theorem bwOf {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} {seg rl : List V} {p : BitVec 64}
     {st st1 : MachineState} (a : CK C R K m seg rl p st) {o n : Nat} (hn : 0 < n) (hon : o + n ≤ cn m * 16)
@@ -44,7 +44,7 @@ theorem bwOf {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} {seg rl : Lis
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact a.ob.ps (p, cn m * 16) List.mem_cons_self (o + i) (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The cut's other blocks apart from a range of the copy's block. -/
 theorem ckApart {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} {seg rl : List V} {p : BitVec 64}
     {st : MachineState} (a : CK C R K m seg rl p st) {o n : Nat} (hn : 0 < n) (hon : o + n ≤ cn m * 16) :

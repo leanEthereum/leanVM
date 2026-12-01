@@ -53,7 +53,7 @@ structure Pre [Labels] (m : MachineData) : Prop where
   hj : Apart (reg m .rdi) 4 jtT 128
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **At arm `t`**: the machine at the arm's label, RSP 8 into the frame, the arguments moved, the other argument
 registers and RBX, R15 as at the entry, the caller's words in the frame, memory outside the pushes unchanged. -/

@@ -22,7 +22,7 @@ open X86.Pilot.VecLanes (G0 G1)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `mul`'s table (`Pre` names it `FieldMul.tableAddr`). -/
 abbrev T : BitVec 64 := FieldMul.tableAddr

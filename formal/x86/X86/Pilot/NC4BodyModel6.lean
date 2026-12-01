@@ -119,7 +119,7 @@ structure G8 (m : MachineData) (j : Nat) (st : MachineState) : Prop where
   r13 : st.data.regs.get64 .r13 = BitVec.ofNat 64 j
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Turn `t`'s head (381). -/
 structure H381 (k : Nat) (c : Cf) (m : MachineData) (i j t : Nat) (st : MachineState) : Prop where

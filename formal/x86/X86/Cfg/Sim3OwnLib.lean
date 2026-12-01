@@ -45,7 +45,7 @@ theorem Live.erase {m0 : MachineData} {c : Cut2} {g : Nat → BitVec 64} {d : Ma
     exact h.keep q hq
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz w : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz w : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' st1 : MachineState} {S : SState}
 
 omit [AllocModel] in
@@ -154,7 +154,7 @@ theorem AtO3.liveLeaf (hA : AtO3 k m0 fsz w A P g st) (hm : Match (A.envAt k g s
   let ⟨_, _, h2⟩ := hA.at2
   live_leaf h2 (List.mem_append_left _ (reg_memO m0 fsz w)) hm hlim hfit
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- New regions dirty whole. -/
 theorem hnew_of_newDirty [Labels] {B : Cut2} {p : Nat} (h : newDirty B p = true) {g' : Nat → BitVec 64}
     {d : MachineData} {ret : BitVec 64} {d' : DataMem} {m : DataMem} :

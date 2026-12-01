@@ -18,7 +18,7 @@ open X86.Pilot
 @[expose] public section
 
 /-- `stable_lean_vm_core::cpu::hints::GPow::dlog`, baby-step giant-step: its contract at its address in the program. -/
-theorem dlog [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem dlog [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Dlog_53c7eb9e.offset) Dlog.Pre Dlog.Post := by
   have hsl := Spec.at_entry (X86.Code.F.Slot_a08c5409.placed h) X86.Code.F.Slot_a08c5409.entry_at
     (WordMapSlot.spec (X86.Code.F.Slot_a08c5409.placed h))

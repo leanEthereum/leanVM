@@ -19,7 +19,7 @@ open X86.Pilot.NodeAggRaw X86.Pilot.NodeAggPlan
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
 
 /-- **At the call of `reserve`**: its arguments, the stack, 647's memory `d0` and the return address's write. -/
 structure At653C (F : Fns) (m : MachineData) (i : Nat) (d0 : DataMem) (ms : MachineData) : Prop where
@@ -48,7 +48,7 @@ theorem fw (hpre : Pre K Kc F m) (h : At653C F m i d0 ms) {o : Nat} (ho : o + 8 
     word ms.dmem (fa m o) = word d0 (fa m o) :=
   wkeepLim hpre h.hf (lo := 24) (hi := 32) (by decide) ho (.inr (by omega))
 
-omit [XHost] in
+omit [XHostV] in
 theorem self (h : At653C F m i d0 ms) : Reserve.selfOf ms = fa m 280 := h.rdi
 
 theorem cap (hpre : Pre K Kc F m) (h : At653C F m i d0 ms) : Reserve.capOf ms = capAt d0 (fa m 280) := by
@@ -60,7 +60,7 @@ theorem ptr (hpre : Pre K Kc F m) (h : At653C F m i d0 ms) : Reserve.ptrOf ms = 
 theorem len (hpre : Pre K Kc F m) (h : At653C F m i d0 ms) : Reserve.lenOf ms = lenAt d0 (fa m 280) := by
   unfold Reserve.lenOf lenAt; rw [h.self, fa_add]; exact congrArg BitVec.toNat (h.fw hpre (o := 280 + 16) (by omega))
 
-omit [XHost] in
+omit [XHostV] in
 theorem add (h : At653C F m i d0 ms) : Reserve.addOf ms = 1024 := by
   unfold Reserve.addOf; rw [h.rsi]; rfl
 

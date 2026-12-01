@@ -157,7 +157,7 @@ theorem NV.keep (hpre : Pre m) {pt : List E} {j : Nat} {d d' : DataMem} (h : NV 
         rw [inRange_iff hnw, toNat_add_ofNat _ _ (by omega)]
         omega
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The summary in the frame** with the point `pt`: the replay's result, the rows' vector (capacity and length
 6, its block's words the announced rows) and the point's (its elements, its block apart from the rows'), `log_memory`

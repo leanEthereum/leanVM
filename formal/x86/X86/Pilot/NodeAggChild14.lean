@@ -24,9 +24,9 @@ def SR (a b : BitVec 64 × Nat) : Prop := a.2 ≠ 0 → b.2 ≠ 0 → Apart a.1 
 
 theorem sr_symm {a b : BitVec 64 × Nat} (h : SR a b) : SR b a := fun hb ha => (h ha hb).symm
 
-variable [XHost] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **Apart from the statements' and claims' blocks**: the two extra blocks, the sums', the carried points'. -/
 theorem sep_vs {d : DataMem} {x y : BitVec 64 × Nat} {i : Nat} (h : Sep ([x, y] ++ vsBlks m d i))
     (r : BitVec 64 × Nat)
@@ -46,7 +46,7 @@ theorem sep_vs {d : DataMem} {x y : BitVec 64 × Nat} {i : Nat} (h : Sep ([x, y]
       List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩
     exact ⟨sr_symm (hP _ (by simp [hm])), sr_symm (hC _ (by simp [hm]))⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The statements' and the claims' blocks apart. -/
 theorem sep_pc {d : DataMem} {x y : BitVec 64 × Nat} {i : Nat} (h : Sep ([x, y] ++ vsBlks m d i)) :
     SR (ptrAt d (fa m 192), 32 * nCh m) (ptrAt d (fa m 256), 80 * nCh m) := by

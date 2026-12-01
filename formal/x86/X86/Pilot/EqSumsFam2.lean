@@ -19,9 +19,9 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {D : Nat} {m0 d m1 : MachineData} {lo hi a : BitVec 64} {s e : Nat}
+variable [XHostV] [AllocModel] {D : Nat} {m0 d m1 : MachineData} {lo hi a : BitVec 64} {s e : Nat}
 
-omit [XHost] in
+omit [XHostV] in
 /-- A range's slots inside the slots' block. -/
 theorem out_sub (hA : AtD D m0 lo hi a d) (he : e ≤ bk m0) {p : BitVec 64} (h : InRange (sa a s) (24 * (e - s)) p) :
     InRange a (24 * bk m0) p := by

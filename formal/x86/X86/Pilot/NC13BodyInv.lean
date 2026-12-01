@@ -108,7 +108,7 @@ structure EqPre (m : MachineData) : Prop where
     eqBlk m k < (eqW m 40).toNat → Apart (eqW m 32 + BitVec.ofNat 64 (16 * eqBlk m k)) 16 (eqS m) 56
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-! ## The cuts -/
 

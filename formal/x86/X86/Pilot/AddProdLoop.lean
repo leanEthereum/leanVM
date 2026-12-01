@@ -61,7 +61,7 @@ theorem len_test [Labels] {E : Env} {n : Nat} (hn : n < 2 ^ 64) (h : (Sym.load 1
   rw [h, andZ, eqN, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The entry's environment: the frame, the groups' header. -/
 abbrev EA (m : MachineData) : Env := Env.ofMachine m [(B m, 88), (gv m, 24)] (fun _ => 0) 0

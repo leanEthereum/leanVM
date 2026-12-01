@@ -61,7 +61,7 @@ theorem cOf_of {m : MachineData} {Y : BitVec 64 → Prop} {c : Coord} (h : Coord
   simp only [hex, ↓reduceDIte]
   exact (Classical.choose_spec hex).unique h
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The callee's places against the caller's: its frame 208 bytes down, its stack inside the caller's. -/
 structure Sub (m m1 : MachineData) : Prop where

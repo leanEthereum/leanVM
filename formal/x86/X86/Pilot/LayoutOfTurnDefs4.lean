@@ -27,7 +27,7 @@ theorem nFl_le {t : Nat} (ht : t < 6) : nFl t ≤ 28 := by
     decide
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from the push side's `grow_one`** (145) at flush `i`: room for one more push. -/
 structure G1 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (i : Nat) (st : MachineState) : Prop where

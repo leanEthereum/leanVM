@@ -69,7 +69,7 @@ def Post (m m' : MachineData) : Prop :=
     SameOutside m.dmem m'.dmem (InRange (outOf m) (16 * (eOf m - sOf m))) ∧ Saved m m'
 
 section
-variable [XHost]
+variable [XHostV]
 
 structure WHead (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 9)

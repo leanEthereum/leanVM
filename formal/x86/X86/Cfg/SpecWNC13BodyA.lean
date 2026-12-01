@@ -18,7 +18,7 @@ open X86.Pilot.GkrMsgModel (V8 A8 addA add8 mul8 mulU8 message accOff)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`add_message` called from the frame** (RSP at 24): the group's 1024 bytes in RDI, apart from the stack;
 `eq.lanes` at 1056, `acc` at 1312, `acc += message`. -/
@@ -317,7 +317,7 @@ open X86.Pilot.GkrMsgModel (addA)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `SplitEq::lanes` called from the frame , confined (`NC13BodyLanes.lanes_stepW`'s statement). -/
 def LanesOkW : Prop :=
@@ -542,7 +542,7 @@ open X86.Sym X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13BodyInv X86.Pilot.NC13Bo
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from a half group's `known`**: in `ones`, the next half group or the group's end; else `lanes`. -/
 theorem s270W {k : Nat} (hp : Placed code k)

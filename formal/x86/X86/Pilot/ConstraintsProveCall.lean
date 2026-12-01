@@ -20,7 +20,7 @@ open X86.Pilot.StackOpenDefs (PsBytes at')
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- The bytes a call may write: below the saves, the registry, bytes not data memory at the call. -/
 def CallX (K : Nat) (m : MachineData) (d : DataMem) (q : BitVec 64) : Prop :=
@@ -46,7 +46,7 @@ theorem stk_byte (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {q
     rw [inRange_iff bnw] at hr
     omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- A call's writes miss a byte that is data memory, off the registry, not below the saves. -/
 theorem callX_not {d : DataMem} {X : BitVec 64 → Prop} (hX : ∀ q, X q → CallX K m d q) {q : BitVec 64}
     (h1 : (d.get? q).isSome) (h2 : ¬InRange base size q) (h3 : ¬Lo K m q) : ¬X q := fun hx => by
@@ -55,14 +55,14 @@ theorem callX_not {d : DataMem} {X : BitVec 64 → Prop} (hX : ∀ q, X q → Ca
   · exact h2 h
   · rw [h] at h1; exact absurd h1 (by simp)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The transcript's bytes, through a call. -/
 theorem ps_call {st : MachineState} (hB : Body K m st) {d' : DataMem} {X : BitVec 64 → Prop}
     (hf : SameOutside st.data.dmem d' X) (hX : ∀ q, X q → CallX K m st.data.dmem q) :
     ∀ q, PsBytes st.data.dmem (psP m) q → d'.get? q = st.data.dmem.get? q := fun q hq =>
   hf q (callX_not hX (hB.psD q hq).1 (hB.psD q hq).2 (hB.psSt q hq))
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector whose header words are kept, through a step keeping data memory and its registry. -/
 theorem vec_call {d d' : DataMem} {v : BitVec 64} {e : Nat} (h : VecAt d v e) (he : 0 < e) (hk : Kept d d')
     (hlv : ∀ q, (d.get? q).isSome → live d' q = live d q) (h0 : word d' v = word d v)
@@ -128,7 +128,7 @@ theorem body_call (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {
     rw [hlv q (hB.ko q hn hq)]
     exact hB.lv q hq hn
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a fresh block was not data memory. -/
 theorem fresh_none {d d' : DataMem} {p : BitVec 64} {n : Nat} (hF : Fresh d d' p n) {q : BitVec 64}
     (hq : InRange p n q) : d.get? q = none := by
@@ -163,7 +163,7 @@ theorem ws_call (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {ws
   · exact hb.2 h'
   · rw [h'] at hb; exact absurd hb.1 (by simp)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The owned blocks, through a call** (`CallX`) keeping data memory and its registry. -/
 theorem heap_call {st : MachineState} (hB : Body K m st) {bs : List (BitVec 64 × Nat)}
     (hH : Heap K m st.data.dmem bs) {d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside st.data.dmem d' X)
@@ -188,7 +188,7 @@ theorem wr_map (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {w :
     rw [inRange_iff this, toNat_add_ofNat _ _ (by omega)]
     omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of the transcript's vectors' blocks is data memory at a cut. -/
 theorem psCap_data {st : MachineState} (hB : Body K m st) {q : BitVec 64} (hq : PsCap st.data.dmem (psP m) q) :
     (st.data.dmem.get? q).isSome := by

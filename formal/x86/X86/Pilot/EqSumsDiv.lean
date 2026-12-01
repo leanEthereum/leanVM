@@ -78,9 +78,9 @@ theorem udiv32 {a b : Nat} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
     Nat.mod_eq_of_lt hb]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- `lo` and `hi` through a change in the stack below the return address, data memory and the registry kept. -/
 theorem Tabs.keepW {D : Nat} {m : MachineData} (hs : Stk (fr D) m) {d d' : DataMem} {lo hi : BitVec 64}
     (ht : Tabs m d lo hi) (hf : SameOutside d d' (InRange (W (fr D) m) (stack + fr D))) (hk : Kept d d')

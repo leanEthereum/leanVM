@@ -25,7 +25,7 @@ open X86.Pilot.NC39Model
 
 theorem e196_w : allWithin (run code jumps cutsE 196 S196) [(0, 8, 328)] = true := by decide +kernel
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The reduction and `field::mul`**: from the reduction's head to `field::mul`'s return. -/
 theorem cstepW {k : Nat} (hp : Placed code k) (hmul : SpecWX Alloc.Reg (Labels.label mulL) FieldMul.Pre FieldMul.Wt
@@ -175,7 +175,7 @@ open X86.Pilot.NC39Model
 
 theorem e160_w : allWithin (run code jumps cutsE 160 S160E) [(0, 8, 328)] = true := by decide +kernel
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A term's turn**: the next term's, or the reduction's head past the last. -/
 theorem tstepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b i h t j : Nat} {p : BitVec 64}
@@ -327,7 +327,7 @@ open X86.Pilot.NC39Model
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The term loop's step**: the next term, or `field::mul`'s return past the last. -/
 theorem t160OkW {k : Nat} (hp : Placed code k) (hmul : SpecWX Alloc.Reg (Labels.label mulL) FieldMul.Pre FieldMul.Wt

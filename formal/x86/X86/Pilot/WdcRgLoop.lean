@@ -16,7 +16,7 @@ open X86.Pilot.WdcLv
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from the rates' `grow_one`**: the header reloaded, the invariant kept. -/
 theorem stepGRg {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {L : Nat} {st : MachineState}

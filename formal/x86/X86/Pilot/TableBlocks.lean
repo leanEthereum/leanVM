@@ -22,7 +22,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit 
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The inner loop**: from coordinate `j` to the padding done. -/
 theorem inner {D k : Nat} (hp : Placed code k) (hlc : Spec (Labels.label lcL) LeafCoord.Pre LeafCoord.Post)

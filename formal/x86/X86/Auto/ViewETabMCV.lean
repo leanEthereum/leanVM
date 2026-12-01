@@ -23,9 +23,9 @@ open X86.End (numThreadsAddr inTaskAddr stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k D : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem elV {d : DataMem} {h p : BitVec 64} {c l : Nat} {f : Nat → El} (hv : VecV decPair d h p c l f) {i : Nat}
     (hi : i < l) : ETW.elV d p i = f i := hv.get i hi
 

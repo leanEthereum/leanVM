@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Try_map_cffc5a46 X8
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Turn 2's stores and the return**: `out` the three layouts. -/
 theorem storeRet {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)

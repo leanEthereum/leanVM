@@ -179,7 +179,7 @@ theorem lo_byte (x : BitVec 64) {j : Nat} (hj : j < 4) : byteOf (UnOp.apply .tru
   simp [Width.bits, show 8 * j + i < 32 by omega, show 8 * j + i < 64 by omega]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the output, the parameter, the randomizer, the message and the stack (with the message's length
 above the return address) data memory, each apart from the stack, the inputs' ends addresses; the stack aligned and DF
@@ -228,12 +228,12 @@ theorem geo {m : MachineData} (hpre : Pre m) : Geo m := by
     omega
   exact ⟨f0, hF, by unfold Fr; rw [toNat_add_ofNat _ _ (by omega)]⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr_off (m : MachineData) (o : Nat) : Fr m + BitVec.ofNat 64 o = F m + BitVec.ofNat 64 (880 + o) := by
   unfold Fr
   rw [← add_ofNat_add]
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr_add (m : MachineData) : Fr m + BitVec.ofNat 64 448 = rspOf m := by
   rw [fr_off]
   exact BitVec.sub_add_cancel _ _
@@ -260,7 +260,7 @@ structure Args (m : MachineData) (d : MachineData) : Prop where
   r14 : d.regs.get64 .r14 = rdOf m
   r15 : d.regs.get64 .r15 = msOf m
 
-omit [XHost] in
+omit [XHostV] in
 theorem Args.of_saved {m d d' : MachineData} (h : Args m d) (hsv : Saved d d') : Args m d' :=
   ⟨(hsv.1 .r12 rfl).trans h.r12, (hsv.1 .r14 rfl).trans h.r14, (hsv.1 .r15 rfl).trans h.r15⟩
 

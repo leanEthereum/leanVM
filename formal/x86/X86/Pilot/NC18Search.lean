@@ -89,7 +89,7 @@ theorem hs_one (off : Nat → Nat) (i : Nat) {f base size : Nat} (h : size ≤ 1
   | zero => rfl
   | succ f => simp only [hs, h, ↓reduceIte]
 
-variable [XHost]
+variable [XHostV]
 
 /-- The first offset zero: `at(i)` is the halving's base. -/
 theorem fi_eq {m : MachineData} (hpre : Pre m) (i : Nat) : fi m i = hs (off m) i (nF m) 0 (nF m) := by
@@ -100,7 +100,7 @@ theorem fi_eq {m : MachineData} (hpre : Pre m) (i : Nat) : fi m i = hs (off m) i
     · exact h
   simp only [hl, ↓reduceIte, Nat.add_sub_cancel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The probe of a turn as a formula's address. -/
 theorem midE {m : MachineData} {base size : Nat} (hsz : size < 2 ^ 64) :
     BinOp.apply .add .W64 (fsP m) (BinOp.apply .shl .W64 (BinOp.apply .add .W64
@@ -110,7 +110,7 @@ theorem midE {m : MachineData} {base size : Nat} (hsz : size < 2 ^ 64) :
   simp only [BinOp.apply, low_W64, ext_W64]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 /-- The last step's element as a formula's address. -/
 theorem baseE {m : MachineData} (b : Nat) :
     BinOp.apply .add .W64 (fsP m) (BinOp.apply .shl .W64 (BitVec.ofNat 64 b) (BitVec.ofNat 64 6)) = fA m b := by
@@ -118,7 +118,7 @@ theorem baseE {m : MachineData} (b : Nat) :
   simp only [BinOp.apply, low_W64, ext_W64]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem base2E {m : MachineData} (b : Nat) :
     BinOp.apply .add .W64 (BinOp.apply .shl .W64 (BitVec.ofNat 64 b) (BitVec.ofNat 64 6)) (fsP m) = fA m b := by
   rw [ev_shl6]

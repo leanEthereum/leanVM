@@ -35,7 +35,7 @@ theorem CV.keep [AllocModel] {d0 : DataMem} {q : BitVec 64} {c : Nat} {p : BitVe
     rw [hf.word fun x hx => by rw [off2]; exact hp hc _ (by have := h.le; omega)]
     exact h.val i hi
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`KFix` through a callee that may free** blocks fresh at `d0`: the registry's entries kept at `d0`'s data
 bytes. -/

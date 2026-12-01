@@ -22,7 +22,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The baby steps**: from the head at turn `j`, the box's head. -/
 theorem babyLoop {k : Nat} (hp : Placed code k)

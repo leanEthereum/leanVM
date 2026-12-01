@@ -20,7 +20,7 @@ open X86 X86.Pilot
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 open X86.End (numThreadsAddr inTaskAddr) in
 /-- **The precondition**: `EqTab.Pre D`, `mul`'s table, and the statics `map_collect`'s `dispatch` reads apart from

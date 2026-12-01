@@ -77,9 +77,9 @@ def StkW (m : MachineData) (lim : List (Nat × Nat)) (q : BitVec 64) : Prop :=
     ((∃ w ∈ lim, (G m).toNat + w.1 ≤ q.toNat ∧ q.toNat < (G m).toNat + w.2) ∨ q.toNat < (G m).toNat ∨
       (G m).toNat + 5888 ≤ q.toNat)
 
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- `body_gen` with the body's table at the new state given (a change may rewrite a word with its value). -/
 theorem body_genW {m : MachineData} (hpre : Pre m) {t : Nat} {d0 : DataMem} {A : Alc} {st st' : MachineState}
     (hB : Body m t d0 A st) {X : BitVec 64 → Prop} (hf : SameOutside st.data.dmem st'.data.dmem X)
@@ -120,7 +120,7 @@ theorem body_genW {m : MachineData} (hpre : Pre m) {t : Nat} {d0 : DataMem} {A :
     · exact .inr (.inl h)
     · exact .inr (.inr h)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`Body` through a change** in the stack's windows (`StkW`, missing the tables' words by `offOk`), the registry,
 or bytes that were not data memory at `d0` (missing the body's table and the constants), the live entries of data
 memory kept. -/

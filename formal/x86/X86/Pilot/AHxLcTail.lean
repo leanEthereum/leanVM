@@ -27,9 +27,9 @@ open X86.Pilot.AHxWe (tlo_len thi_len)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The `Fault::OutOfMemory` tail's box** from a machine `x` whose memory changed since `e` in the window only: a box
 after `e`. -/
 theorem oomM {m : MachineData} {e y : DataMem} (hA : MemAt N (withMem m e) (MOf m)) {x d' : MachineData}

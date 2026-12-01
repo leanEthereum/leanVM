@@ -20,7 +20,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 def asL : Label := X86.Code.F.Add_scalar_364b598d.sym
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A turn**: one scalar through `add_scalar`. -/
 theorem turn {k : Nat} (hp : Placed code k) (has : Spec (Labels.label asL) AddScalar.Pre AddScalar.Post)

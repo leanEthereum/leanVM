@@ -50,7 +50,7 @@ def InAny (l : List (BitVec 64 × Nat)) (q : BitVec 64) : Prop := ∃ r ∈ l, I
 def Sep (l : List (BitVec 64 × Nat)) : Prop := l.Pairwise fun a b => a.2 ≠ 0 → b.2 ≠ 0 → Apart a.1 a.2 b.1 b.2
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The `G_SPILL` table at `FieldMul.tableAddr`. -/
 def gOf (d : DataMem) : V := word128 d FieldMul.tableAddr

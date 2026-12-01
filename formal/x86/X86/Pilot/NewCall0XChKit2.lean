@@ -21,7 +21,7 @@ theorem and_self_ne {x : BitVec 64} (h : x ≠ 0) : ¬BinOp.apply .and .W64 x x 
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self]
   exact h
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem} {f : Nat} {st st' : MachineState}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem} {f : Nat} {st st' : MachineState}
 
 theorem yr_same (h : YR m i d0 f st) (he : st'.data.dmem = st.data.dmem) (hdf : st'.data.df = st.data.df)
     (hsp : rspOf st'.data = SP m) (h13 : st'.data.regs.get64 .r13 = st.data.regs.get64 .r13) : YR m i d0 f st' :=

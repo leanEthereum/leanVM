@@ -22,7 +22,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {D : Nat} {V : Vals} {m d m1 : MachineData} {O : BitVec 64} {s e : Nat}
+variable [XHostV] [AllocModel] {D : Nat} {V : Vals} {m d m1 : MachineData} {O : BitVec 64} {s e : Nat}
 
 /-- A table's bytes in a task's view. -/
 theorem ko_bytes (hD : KoD D V m d O) (hi : TaskIn (koF m V O) d s e m1) {a : BitVec 64} {bs : List UInt8}

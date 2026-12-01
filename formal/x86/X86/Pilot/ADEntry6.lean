@@ -22,7 +22,7 @@ open X86.Pilot.SampleVecModel
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 theorem r0_1016 (hpre : Pre K Kc m) : R0 m + BitVec.ofNat 64 1016 = rspOf m + 8#64 := by
   obtain ⟨-, -, h3, -, -, -, hr, h8⟩ := geo hpre
@@ -31,7 +31,7 @@ theorem r0_1016 (hpre : Pre K Kc m) : R0 m + BitVec.ofNat 64 1016 = rspOf m + 8#
   rw [toNat_add_ofNat _ _ (by omega), hr, h8]
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem nc_lt (m : MachineData) : nc m < 2 ^ 64 := (word m.dmem (rspOf m + 8#64)).isLt
 
 /-- The claims' count, as the walks read it. -/

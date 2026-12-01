@@ -38,7 +38,7 @@ theorem keepM {d1 d2 : DataMem} {R : BitVec 64 → Prop} (h : ∀ q, ¬R q → (
     {a : BitVec 64} {n : Nat} (hm : Mapped d1 a n) (ho : ∀ i < n, ¬R (a + BitVec.ofNat 64 i)) : Mapped d2 a n :=
   fun i hi => h _ (ho i hi) (hm i hi)
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The slot after the elements. -/
 def sl (d : DataMem) (m : MachineData) : BitVec 64 := ptrAt d (vOf m) + BitVec.ofNat 64 (16 * lenM m)
@@ -47,7 +47,7 @@ def sl (d : DataMem) (m : MachineData) : BitVec 64 := ptrAt d (vOf m) + BitVec.o
 abbrev Es (st : MachineState) (m : MachineData) : Env :=
   Env.ofMachine st.data [(B m, 56), (vOf m, 24), (sl st.data.dmem m, 16)] (fun _ => 0) 0
 
-omit [XHost] in
+omit [XHostV] in
 /-- The store's geometry as numbers. -/
 theorem stNums {m : MachineData} {st : MachineState} (hS : St m st) :
     capAt st.data.dmem (vOf m) ≠ 0 ∧
@@ -234,7 +234,7 @@ theorem stElems {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hS : S
       omega_only [h, hi]
   rw [hv8, hl, elems_push' hfw hX, hS.xs, hel]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem in_below {a b q : BitVec 64} {n N o : Nat} (hb : b.toNat = a.toNat + o) (hN : o + n ≤ N)
     (h : InRange b n q) : InRange a N q := by
   unfold InRange at *
@@ -266,7 +266,7 @@ theorem stFr {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hS : St m
       (by decide) h)
   · exact .inr (.inr (.inl (in_below (o := 16 * lenM m) (by rw [n3]) (by omega_only [n2]) h)))
 
-omit [XHost] in
+omit [XHostV] in
 theorem St.word_at {m : MachineData} {st : MachineState} (hS : St m st) {o : Nat} {v : BitVec 64}
     (hp : (o, v) ∈ ws m) : word st.data.dmem (B m + BitVec.ofNat 64 o) = v := hS.words _ hp
 
@@ -304,7 +304,7 @@ theorem stPost {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hS : St
     (stSelf hpre hS hm' (by decide)).trans hS.cnt, hV, stElems hpre hS hm', hrel, stFr hpre hS hm',
     ⟨stSaved hpre hS hm', hS.ko.trans (hm'.kept hwf), hm'.df.trans hS.df⟩⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem b56 (m : MachineData) : B m + BitVec.ofNat 64 56 = rspOf m + 8#64 := by
   unfold B; rw [← r_add 48 m, BitVec.add_assoc]; rfl
 

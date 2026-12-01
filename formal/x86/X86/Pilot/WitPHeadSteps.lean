@@ -19,7 +19,7 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.WitPModel X86.Pilot.WitPDe
 variable (C : Callees) (R : Rep C)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A step from cut `P` to cut `Q`, for the entry's precondition. -/
 def HStep (K : Nat) (P Q : MachineData → List V → List V → MachineState → Prop) : Prop :=

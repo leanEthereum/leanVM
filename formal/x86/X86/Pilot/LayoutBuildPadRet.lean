@@ -19,7 +19,7 @@ open X86.Code.F.Layout_build_449cb0cf (code jumps)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Table::padding`'s postcondition with the registry kept at every entry of data memory but the new buffer's. -/
 def PadPost (m m' : MachineData) : Prop :=

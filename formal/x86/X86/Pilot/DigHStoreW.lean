@@ -31,9 +31,9 @@ theorem rem_test [Labels] (E : Env) {a b : Nat} (hb : b ≤ a) (ha : a < 2 ^ 64)
   rw [hs, andZ, eqN, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   rfl
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem gs_succ {m : MachineData} {g : Nat} (hgl : gl m g = szOf m) :
     BitVec.ofNat 64 (gl m g) + gs m g = gs m (g + 1) := by
   unfold gs
@@ -44,7 +44,7 @@ theorem g64 {m : MachineData} (hpre : Pre m) {g : Nat} (hg : g < nG m) : g + 1 <
   have : g ≤ g * szOf m := Nat.le_mul_of_pos_right _ hpre.s1
   omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem hhv (m : MachineData) : hv m + BitVec.ofNat 64 16 = B m + BitVec.ofNat 64 24 := by
   unfold hv; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 

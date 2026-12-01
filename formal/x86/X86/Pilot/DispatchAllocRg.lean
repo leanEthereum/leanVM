@@ -23,7 +23,7 @@ open X86.End (dispatchLabel stackWin)
 variable [AllocModel]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The task's contract on every range, keeping `RegInv`.** -/
 def TasksRg (F : Family) (m : MachineData) : Prop :=

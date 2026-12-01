@@ -56,7 +56,7 @@ theorem ovfS_true [Labels] {E : Env} (h : (E.load 1 16 8).toNat < 2 ^ 57)
   decide
 
 section
-variable [XHost] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
 
 /-! ## The leanSPHINCS raw header -/
 
@@ -98,11 +98,11 @@ def SafeX (m : MachineData) (d : DataMem) (X : BitVec 64 → Prop) : Prop :=
 def Safe0 (m : MachineData) (d : DataMem) (X : BitVec 64 → Prop) : Prop :=
   ∀ q, X q → (m.dmem.get? q).isSome ∨ InRange base size q ∨ d.get? q = none
 
-omit [XHost] in
+omit [XHostV] in
 theorem safeX0 {d : DataMem} {X : BitVec 64 → Prop} (h : SafeX m d X) : Safe0 m d X :=
   fun q hx => (h q hx).imp_left And.left
 
-omit [XHost] in
+omit [XHostV] in
 theorem safeLo0 {d : DataMem} {X : BitVec 64 → Prop} (h : SafeLo m X) : Safe0 m d X :=
   fun q hx => .inl (h q hx).1
 
@@ -122,7 +122,7 @@ theorem fwordX (hpre : Pre K Kc F m) {d d' : DataMem} (hk : Kept m.dmem d) {X : 
     word d' (fa m o) = word d (fa m o) :=
   hf.word fun i hi => by rw [fa_add]; exact fbyteX hpre hk hS (by omega) (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 theorem blk_out0 {d : DataMem} {X : BitVec 64 → Prop} (hS : Safe0 m d X) {p : BitVec 64} {n : Nat}
     (hb : Blk m d p n) {q : BitVec 64} (hx : X q) : ¬InRange p n q := fun hin => by
   rcases hS q hx with h | h | h
@@ -130,7 +130,7 @@ theorem blk_out0 {d : DataMem} {X : BitVec 64 → Prop} (hS : Safe0 m d X) {p : 
   · exact ap_out hb.ag hb.nw AllocModel.base_nw hin h
   · have := in_blk (P := fun q => (d.get? q).isSome) hb.map hin; rw [h] at this; exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 theorem ls_out0 {d : DataMem} {X : BitVec 64 → Prop} (hS : Safe0 m d X) {L : BitVec 64} {n i : Nat}
     (hl : ListsAt m d L n i) {q : BitVec 64} (hx : X q) : ¬InAny (lBlks d L i) q := fun ⟨r, hr, hin⟩ => by
   have h0 : r.2 ≠ 0 := fun e => by unfold InRange at hin; rw [e] at hin; omega
@@ -140,7 +140,7 @@ theorem ls_out0 {d : DataMem} {X : BitVec 64 → Prop} (hS : Safe0 m d X) {L : B
   · exact ap_out hA hN AllocModel.base_nw hin h
   · have := in_blk (P := fun q => (d.get? q).isSome) hM hin; rw [h] at this; exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 theorem l_out0 {d : DataMem} {X : BitVec 64 → Prop} (hS : Safe0 m d X) {L : BitVec 64}
     (hb : nCh m ≠ 0 → Blk m d L (48 * nCh m)) {q : BitVec 64} (hx : X q) : ¬InRange L (48 * nCh m) q :=
     fun hin => by
@@ -148,7 +148,7 @@ theorem l_out0 {d : DataMem} {X : BitVec 64 → Prop} (hS : Safe0 m d X) {L : Bi
   · rw [h0, Nat.mul_zero] at hin; unfold InRange at hin; omega
   · exact blk_out0 hS (hb h0) hx hin
 
-omit [XHost] in
+omit [XHostV] in
 theorem ls_keep0 {d d' : DataMem} {X : BitVec 64 → Prop} (hS : Safe0 m d X) (hf : SameOutside d d' X)
     (hk : Kept d d') (hlv : ∀ q, (d.get? q).isSome → live d' q = live d q) {L : BitVec 64}
     (hl : ListsAt m d L (nCh m) (nCh m)) (hb : nCh m ≠ 0 → Blk m d L (48 * nCh m)) :
@@ -156,7 +156,7 @@ theorem ls_keep0 {d d' : DataMem} {X : BitVec 64 → Prop} (hS : Safe0 m d X) (h
   lists_keep hl (Nat.le_refl _) (l_nw hb) hf hk (fun q hx => ⟨l_out0 hS hb hx, ls_out0 hS hl hx⟩)
     fun r hr h0 => hlv _ (by have := (lists_blk hl r hr h0).1 0 (by omega); rwa [BitVec.add_zero] at this)
 
-omit [XHost] in
+omit [XHostV] in
 /-- Raw claims through a change that misses their block. -/
 theorem raw_keep0 {d d' : DataMem} {X : BitVec 64 → Prop} (hS : Safe0 m d X) (hf : SameOutside d d' X)
     {P src : BitVec 64} {e n : Nat} (hb : n ≠ 0 → Blk m d P (64 * n)) (h : RawAt m d P src e n) :
@@ -189,7 +189,7 @@ structure M311 (m : MachineData) (d : DataMem) (P : BitVec 64) : Prop where
   ls : ListsAt m d (word d (fa m 312)) (nCh m) (nCh m)
   blk : nCh m ≠ 0 → Blk m d (word d (fa m 312)) (48 * nCh m)
 
-omit [XHost] in
+omit [XHostV] in
 theorem m311_of {d : MachineData} (h : L311 m d) : M311 m d.dmem (d.regs.get64 .rbp) := by
   have hM := h.mem
   have hv := hM.vblk

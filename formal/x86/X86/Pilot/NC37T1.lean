@@ -21,7 +21,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 def tensorL : Label := X86.Code.F.Whir_induce_tensor_7ea3d1ab.sym
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What every point after `what`'s loop keeps: query `i`, its blocks `bl`, the frame's table `tb`. -/
 structure QS (m : MachineData) (i : Nat) (bl : List (BitVec 64 × Nat)) (tb : List (Nat × BitVec 64))
@@ -52,7 +52,7 @@ structure A125 (k : Nat) (m : MachineData) (i : Nat) (p : BitVec 64) (cL : Nat) 
   wh : ∀ j < mu m + 1, word st.data.dmem (p + BitVec.ofNat 64 (8 * j)) = whatV m i j
   lv : vals st.data.dmem pL (2 ^ lo m) = tens (whatL m i (lo m))
 
-omit [XHost] in
+omit [XHostV] in
 /-- `tensor` keeps the registry's entries at its entry's data. -/
 theorem tensor_live {c : MachineData} {d : DataMem} {P : BitVec 64} {C : Nat} (hb : Tensor.Blk c d P C)
     (hC : 0 < C) : ∀ q, (c.dmem.get? q).isSome → live d q = live c.dmem q := by

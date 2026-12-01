@@ -27,7 +27,7 @@ theorem pOk_spec {S : SState} {len len5 : Sym} (h : pOk S len len5 = true) :
   obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6, h7⟩, h8⟩, h9⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **A push into an empty vector**. -/
 theorem pushZ {k : Nat} (hp : Placed code k) (hc : Calls) {m : MachineData} (hpre : Pre m) {t : Tm} {u : V}

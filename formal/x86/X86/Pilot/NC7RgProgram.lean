@@ -54,7 +54,7 @@ theorem regInv_step {d d' : DataMem} (hinv : RegInv d) (hk : Kept d d')
         exact absurd a (by decide)
       · exact absurd h hq
 
-variable [XHost]
+variable [XHostV]
 
 /-- At a task head: the entry's entries kept, `RegInv` from the entry's. -/
 def Rg (m : MachineData) (d : DataMem) : Prop :=

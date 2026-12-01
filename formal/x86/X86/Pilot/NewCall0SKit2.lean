@@ -40,7 +40,7 @@ theorem find_size' {l : Label} {n : Nat} (h : ((X86.Code.image.find l).map fun p
     exact ⟨ds, a, rfl, Option.some.inj h⟩
 
 /-- A byte of an item of the image. -/
-theorem imgByte_of' [XHost] {l : Label} {n : Nat} (h : ((X86.Code.image.find l).map fun p => usizes p.1) = some n)
+theorem imgByte_of' [XHostV] {l : Label} {n : Nat} (h : ((X86.Code.image.find l).map fun p => usizes p.1) = some n)
     (hn : n < 2 ^ 64) {i : Nat} (hi : i < n) : ImgByte ((Labels.label l).toBitVec + BitVec.ofNat 64 i) := by
   obtain ⟨ds, a, hf, hs⟩ := find_size' h
   exact ⟨l, ds, a, hf, by rw [hs]; exact inRange_self' hi hn⟩
@@ -55,9 +55,9 @@ theorem not_in_of_apart {a b : BitVec 64} {n k j : Nat} (ha : NoWrap a n) (hb : 
   rw [inRange_iff hb, toNat_add_ofNat _ _ (by omega)]
   omega
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A byte the task never writes**: data memory at the entry, outside the stack window, the registry and the
 outputs, reads as at the entry. -/
 theorem ro_get {st : MachineState} (h : SB m i d0 st) {q : BitVec 64} (hm : (m.dmem.get? q).isSome)

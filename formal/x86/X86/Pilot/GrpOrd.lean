@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Child_g
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The insertion**: from its head at `j` to 88. -/
 theorem insertion {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {ob : BitVec 64} {i j : Nat}

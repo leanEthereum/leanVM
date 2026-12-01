@@ -183,7 +183,7 @@ theorem out_of (hA : At m) (hi : TaskIn fam m s e m1) (hs : s < e) (he : e ≤ n
 end
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`Tasks` from `Filled32`'s contract** at the closure's code pointer. -/
 theorem tasks {m : MachineData} {a : Int64} (h34 : Spec a Filled32.Pre Filled32.Post) (hc : callOf m = a)

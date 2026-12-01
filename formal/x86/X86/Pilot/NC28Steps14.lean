@@ -19,7 +19,7 @@ open X86.Pilot.NC28Steps13
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Every accumulator past chunk `q`. -/
 theorem ac_four {m : MachineData} {t q : Nat} {d : DataMem} (h : Ac m t q 4 d) : Ac m t (q + 1) 0 d :=

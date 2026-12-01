@@ -47,10 +47,10 @@ theorem store1_kept (d : DataMem) (a : BitVec 64) (v : Int64) :
   · rfl
   · exact hq
 
-variable [XHost]
+variable [XHostV]
 
 /-- **From the entry to directive 14.** -/
-theorem start {k : Nat} (hp : Placed code k) (hx : ExtFs) {m : MachineData} (hg : Geo m)
+theorem start [TrapHost] {k : Nat} (hp : Placed code k) (hx : ExtFs) {m : MachineData} (hg : Geo m)
     (hin : m.dmem.get? (inTaskAddr m) = some 0) (hinB : ¬ InRange (B m) 152 (inTaskAddr m)) :
     Eventually stepX (At14 k m) ⟨m, Host.addrOf k⟩ := by
   have hBn := hg.nw

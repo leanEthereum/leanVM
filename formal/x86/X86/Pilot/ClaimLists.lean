@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.Statement_claim_lists_04e726e0 X86.Alloc X86.AllocModel 
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The second `__rust_alloc(64 n2, 1)`**, from `wM`'s call leaf to `AtC`. -/
 theorem toAtC {k : Nat} (hra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post)) {m : MachineData}

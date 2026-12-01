@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`free(a)`** from a cut with the frame's `CallFrame`. -/
 theorem xr_free {SX k i : Nat} {env : Env} {st : MachineState} {R : MachineState → Prop} {m : MachineData}
@@ -129,7 +129,7 @@ theorem walk_ret [Labels] {SX : Nat} {m : MachineData} (hpre : Pre SX m) (hSX : 
   refine ⟨hf0.mono fun x hx => .inr (.inr ⟨by omega_only [hx, g.hB, g.hW, g.sp, hSX], by
     omega_only [hx, g.hB, g.hG, g.sp, hSX]⟩), hm.kept hwf, hc, hlv⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A `LoW` byte after a change keeping data memory is `LoW` before. -/
 theorem lo_back {SX : Nat} {m : MachineData} {d d' : DataMem} (hk : Kept d d') {x : BitVec 64}
     (h : LoW SX m d' x) : LoW SX m d x := by

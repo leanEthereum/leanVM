@@ -30,7 +30,7 @@ theorem facOf [Labels] {E : Env} {d : MachineData} {o : Nat} (h0 : d.zmms.get512
     exact hl e he
 
 section
-variable [XHost]
+variable [XHostV]
 
 def B1 (m : MachineData) (i : Nat) (d : DataMem) : Prop :=
   ∀ e < 8, ∀ c < 2, ∀ h < 2, word d (Fb m + BitVec.ofNat 64 (480 + aoff e c h)) = accF8 m i e c h

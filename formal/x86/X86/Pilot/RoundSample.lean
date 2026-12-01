@@ -21,7 +21,7 @@ open X86.Pilot.AddScalar (keep_of)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The call to `add_round_poly`**: back with `Mid m (t1 m)`, `ps` in R14. -/
 theorem arpStep {k : Nat} (harp : Spec (Labels.label arpL) RoundPoly.Pre RoundPoly.Post) {m : MachineData}
@@ -56,7 +56,7 @@ theorem pOut {m : MachineData} (hpre : Pre m) {a : BitVec 64} {n : Nat} (hn : No
     obtain ⟨-, -, -, o4, -, -⟩ := hpre.vecP.own hc
     exact not_inRange_of_apart (h hc).symm hn o4 hi
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- Bytes of data memory outside the stream's block kept by `KeptOut`. -/
 theorem keptM {m : MachineData} {d : DataMem} (hko : KeptOut m.dmem d (InRange (ptrS m) (blkS m))) {a : BitVec 64}
     {n : Nat} (hM : Mapped m.dmem a n) (h : ∀ i < n, ¬InRange (ptrS m) (blkS m) (a + BitVec.ofNat 64 i)) :
@@ -76,7 +76,7 @@ theorem ps_notBlk {m : MachineData} (hpre : Pre m) {i : Nat} (hi : i < 256) :
   · exact sOut hpre hpre.pN hpre.sP i hi h
   · exact pOut hpre hpre.pN hpre.cP i hi h
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- **A vector's current block misses a data byte outside the entry's blocks.** -/
 theorem curOutV {m : MachineData} {d : DataMem} {v : BitVec 64} (hO : OldV m d v) {q : BitVec 64}
     (hq : (m.dmem.get? q).isSome) (hb : ¬Blk0 m q) : ¬InRange (ptrAt d v) (capAt d v * 16) q := by
@@ -86,7 +86,7 @@ theorem curOutV {m : MachineData} {d : DataMem} {v : BitVec 64} (hO : OldV m d v
   · rw [RoundPoly.inRange_eq] at h1; exact hb h1
   · rw [RoundPoly.inRange_eq] at h1; rw [h1] at hq; cases hq
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A byte as an offset into a range it is in. -/
 theorem in_off {a q : BitVec 64} {n : Nat} (h : InRange a n q) : ∃ i < n, q = a + BitVec.ofNat 64 i :=
   ⟨(q - a).toNat, h, RoundPoly.inRange_eq.symm⟩

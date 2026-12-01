@@ -45,7 +45,7 @@ theorem idx_eval [Labels] (E : Env) (b : Nat) (hx : (E.load 0 (6752 + b) 1).toNa
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A byte of the byte loop**: its table's entry XORed in, on to the next byte or the product. -/
 theorem bstep {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) (hb5 : BP5 m)

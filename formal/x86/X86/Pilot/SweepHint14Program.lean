@@ -21,7 +21,7 @@ namespace X86.Pilot.AHxAr
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Arm `t`'s precondition. -/
 def hintBP : Nat → MachineData → Prop
@@ -73,7 +73,7 @@ namespace X86.Pilot
 
 /-- **`cpu::execute::apply_hint`** at its address in the program: arm `t`'s postcondition at the hint's tag `t` under
 the dispatch's and the arm's preconditions. -/
-theorem applyHintArms [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem applyHintArms [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hExecPutWitness : ∀ (_ : Alloc.Libc), Spec (Host.addrOf X86.Code.F.Execute_put_witness_80a08d3f.offset) PWit.Pre PWit.Post) :
     Spec (Host.addrOf X86.Code.F.Execute_apply_hint_73260f48.offset)
       (fun m => ApplyHint.Pre m ∧ AHxAr.hintBP (ApplyHint.tagOf m) m)

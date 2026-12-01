@@ -77,7 +77,7 @@ structure Parts (X : PIx) (m : MachineData) (d : DataMem) (p : BitVec 64) : Prop
   ap : ∀ b < tot m, pcap d p b ≠ 0 → Apart (pptr d p b) (16 * (pcap d p b).toNat) p (24 * tot m)
   pair : PAp d p 0 (tot m)
 
-variable [XHost]
+variable [XHostV]
 
 /-- The window as numbers. -/
 theorem winN {D : Nat} {X : PIx} {m md : MachineData} {p : BitVec 64} (h : Pre D X m) (hD : DAt D X m p md) :

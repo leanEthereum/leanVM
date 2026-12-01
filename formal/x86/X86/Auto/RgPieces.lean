@@ -40,7 +40,7 @@ theorem limFoot {env : Env} {X : BitVec 64 → Prop} {L W : List (Nat × Nat × 
   hF.mono fun _ => Or.imp_right (InLim.mono h)
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A callee's window as a frame piece** (RSP at frame offset `o`, the window `K` bytes below it). -/

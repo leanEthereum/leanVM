@@ -59,7 +59,7 @@ def ColI (cv : Cv) (m : MachineData) (t j q i : Nat) (d : DataMem) : Prop :=
   ∀ i' < i, word d (colP m t q + BitVec.ofNat 64 (8 * (64 * j + i'))) = cv m (4096 * t + 64 * j + i') q
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What every cut of the stage keeps from `At86`. -/
 structure Base (cv : Cv) (m : MachineData) (t j : Nat) (c p : BitVec 64) (st : MachineState) : Prop where

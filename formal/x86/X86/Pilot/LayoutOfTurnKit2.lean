@@ -131,7 +131,7 @@ def fsW : List Nat := [16, 24, 32, 40, 48, 64, 104, 112, 120, 136, 344, 352, 360
 
 /-- **The flush loop's state kept** by a change that is `XOk`, misses its frame words, keeps the registry's entries
 at data bytes, with `TFix`, RSP and R13 after it. -/
-theorem FS.keep [XHost] {m : MachineData} {t : Nat} {d0 : DataMem} {ip iq : Nat} {st st' : MachineState}
+theorem FS.keep [XHostV] {m : MachineData} {t : Nat} {d0 : DataMem} {ip iq : Nat} {st st' : MachineState}
     (h : FS m t d0 ip iq st) {X : BitVec 64 → Prop} (hf : SameOutside st.data.dmem st'.data.dmem X)
     (hX : XOk m st.data.dmem X) (hw : ∀ o ∈ fsW, ∀ j < 8, ¬X (F m + BitVec.ofNat 64 o + BitVec.ofNat 64 j))
     (hlv : ∀ q, (st.data.dmem.get? q).isSome → live st'.data.dmem q = live st.data.dmem q)

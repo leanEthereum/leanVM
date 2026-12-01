@@ -23,7 +23,7 @@ open X86.Pilot.RVKcLv
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The entry's first walk writes the frame below the return address. -/
 theorem B32_W {m : MachineData} (hpre : Pre m) {q : BitVec 64}

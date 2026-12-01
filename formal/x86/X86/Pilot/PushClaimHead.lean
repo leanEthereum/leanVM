@@ -66,7 +66,7 @@ theorem slot_c {c : BitVec 64} (h1 : 79 < c.toNat)
     slotOf c = none := by
   simp only [slotOf, show ¬c.toNat < 66 by omega, show ¬c.toNat ≤ 79 by omega, h2, ite_false]
 
-variable [XHost]
+variable [XHostV]
 
 /-- The entry's environment: the frame. -/
 def env0 (m : MachineData) : Env := Env.ofMachine m [(B m, 72)] (fun _ => 0) 0

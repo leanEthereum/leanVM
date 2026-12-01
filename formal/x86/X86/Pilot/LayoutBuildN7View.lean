@@ -22,7 +22,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The image's bytes avoid `X`**: loaded in `d`, it is loaded in every memory agreeing with `d` on its data bytes
 outside `X`. -/

@@ -82,9 +82,9 @@ theorem pat_keep {d d' : DataMem} {e : BitVec 64} {pt : Pattern}
     exact word_in (o := 24 + o) (by omega) hh
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **An owned vector** through a change keeping its capacity and pointer, its block's entry and bytes, its length at
 most the capacity. -/
 theorem OwnV.keepL {m : MachineData} {d d' : DataMem} {v : BitVec 64} {e : Nat} (h : OwnV m d v e)
@@ -98,7 +98,7 @@ theorem OwnV.keepL {m : MachineData} {d d' : DataMem} {v : BitVec 64} {e : Nat} 
     exact ⟨o1, by rw [hl h0]; exact o2, fun i hi => hk h0 _ (inR hi), o4, o5, o6⟩
   · rw [hc] at h0; rw [hc, hp] at hq; exact h.fr h0 q hq
 
-omit [XHost] in
+omit [XHostV] in
 /-- An owned vector through a change keeping its header, its block's entry and bytes. -/
 theorem OwnV.keepH {m : MachineData} {d d' : DataMem} {v : BitVec 64} {e : Nat} (h : OwnV m d v e)
     (h24 : ∀ q, InRange v 24 q → d'.get? q = d.get? q)
@@ -107,7 +107,7 @@ theorem OwnV.keepH {m : MachineData} {d d' : DataMem} {v : BitVec 64} {e : Nat} 
   obtain ⟨hw, hp, hln⟩ := hdr3 h24
   exact h.keepL hw hp (by rw [hln]; exact h.vec.le) hl hk
 
-omit [XHost] in
+omit [XHostV] in
 /-- An owned block's byte: data memory, none of the erased entry, no registry byte. -/
 theorem OwnV.blk {m : MachineData} {d : DataMem} {v : BitVec 64} {e : Nat} (h : OwnV m d v e) {q : BitVec 64}
     (hq : InBlk d v e q) : (d.get? q).isSome ∧ (mE m).dmem.get? q = none ∧ ¬InRange base size q := by
@@ -115,14 +115,14 @@ theorem OwnV.blk {m : MachineData} {d : DataMem} {v : BitVec 64} {e : Nat} (h : 
   obtain ⟨-, -, oM, oN, oA, -⟩ := h.vec.own h0
   exact ⟨mp_in oM hq, h.fr h0 q hq, notIn_of_apart oA oN base_nw hq⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- An owned vector through a change keeping its header, the registry and data memory. -/
 theorem OwnV.keepK {m : MachineData} {d d' : DataMem} {v : BitVec 64} {e : Nat} (h : OwnV m d v e)
     (h24 : ∀ q, InRange v 24 q → d'.get? q = d.get? q) (hl : ∀ q, live d' q = live d q) (hk : Kept d d') :
     OwnV m d' v e :=
   h.keepH h24 (fun _ => hl _) fun _ q hq => hk q (h.blk hq).1
 
-omit [XHost] in
+omit [XHostV] in
 /-- A nonempty block's first byte. -/
 theorem OwnV.self {m : MachineData} {d : DataMem} {v : BitVec 64} {e : Nat} (_h : OwnV m d v e) (he : 0 < e)
     (h0 : capAt d v ≠ 0) : InBlk d v e (ptrAt d v) := by

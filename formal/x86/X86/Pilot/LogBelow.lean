@@ -19,7 +19,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GPowX X86.Pilot.ExtKit X86.Cfg X
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- From the join, the return. -/
 theorem fromJoin {k : Nat} (hp : Placed code k) (hnote : Spec (Labels.label noteL) GPowN.Pre GPowN.Post)

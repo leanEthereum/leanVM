@@ -57,7 +57,7 @@ theorem word_toNat {b : BitVec 64} {o i N : Nat} (hnw : b.toNat + N ≤ 2 ^ 64) 
     (b + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = b.toNat + o + i := by
   rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]
 
-variable [XHost]
+variable [XHostV]
 
 theorem pushed_rsp (k : Nat) (d : MachineData) : rspOf (pushed k d) = rspOf d - 8#64 := by
   show (d.regs.set64 .rsp (rspOf d - 8#64)).get64 .rsp = _
@@ -67,7 +67,7 @@ theorem pushed_reg (k : Nat) (d : MachineData) {r : Reg64} (hr : Reg64.rsp ≠ r
   get64_set64_ne _ _ hr
 
 /-- **`dispatch`'s inline path**, at its placement. -/
-theorem spec {k : Nat} (hp : Placed code k) (hx : ExtFs) {D : Nat} (hD : 144 ≤ D) (F : Family) :
+theorem spec [TrapHost] {k : Nat} (hp : Placed code k) (hx : ExtFs) {D : Nat} (hD : 144 ≤ D) (F : Family) :
     Spec (Host.addrOf k) (fun m => Pre D F m ∧ InlineEntry D F m) (Post D F) := by
   rintro m ⟨hpre, hie⟩
   obtain ⟨gwin, gb, gbs, gle, gtop⟩ := geoW hD hpre.stack
@@ -168,7 +168,8 @@ theorem spec {k : Nat} (hp : Placed code k) (hx : ExtFs) {D : Nat} (hD : 144 ≤
         exact inSub (by omega) (by rw [gbs]; omega) (by rw [gbs]; omega) (by rw [gbs]; omega) h
 
 /-- **`dispatch`'s inline path in the program**: from `Pre D F` and `InlineEntry D F`, with `144 ≤ D`, `Post D F`. -/
-theorem dispatchInline [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat} (hD : 144 ≤ D)
+theorem dispatchInline [TrapHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+    (hD : 144 ≤ D)
     (F : Family) : Spec (Labels.label dispatchLabel) (fun m => Pre D F m ∧ InlineEntry D F m) (Post D F) :=
   Spec.at_entry (X86.Code.F.Stable_parallel_dispatch_b14088d6.placed h) X86.Code.F.Stable_parallel_dispatch_b14088d6.entry_at
     (spec (X86.Code.F.Stable_parallel_dispatch_b14088d6.placed h) hlibc.fsKept hD F)

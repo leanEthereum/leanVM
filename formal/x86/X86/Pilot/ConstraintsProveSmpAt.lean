@@ -23,7 +23,7 @@ open X86.Model.Keccak (lane)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- `sample`'s stack: 304 bytes below RSP 24 into the region, below the frame. -/
 theorem f304 (hpre : Pre K Kc D m) {d1 : MachineData} (hsp1 : rspOf d1 = R0 m + BitVec.ofNat 64 24) :
@@ -97,7 +97,7 @@ structure SmpAt (K : Nat) (m : MachineData) (st : MachineState) (X : BitVec 64 �
 
 variable {st : MachineState} {X : BitVec 64 → Prop} {d1 d2 : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 theorem SmpAt.h280 (hB : Body K m st) (h : SmpAt K m st X d1 d2) :
     ∀ q, InRange (psP m) 280 q → d1.dmem.get? q = st.data.dmem.get? q :=
   fun q hq => h.hf q fun hx => hB.psSt q (.inl hq) (h.hX q hx)
@@ -133,7 +133,7 @@ theorem SmpAt.same (hpre : Pre K Kc D m) (hB : Body K m st) (h : SmpAt K m st X 
     SameOutside st.data.dmem d2.dmem fun q => X q ∨ InRange (psP m) 232 q ∨ InRange (Sample.F d1) 304 q :=
   h.hf.trans (h.post0 hpre hB).2.2.2
 
-omit [XHost] in
+omit [XHostV] in
 theorem SmpAt.kept (h : SmpAt K m st X d1 d2) : Kept st.data.dmem d2.dmem :=
   fun q hq => h.post.2.2.2.2.1 q (h.hk q hq)
 

@@ -78,7 +78,7 @@ structure TaskOk [AllocModel] (cp : Bool) (S es cb : Nat) (ro : List (BitVec 64 
       ∀ t, s ≤ t → t < e → R m t m1'.dmem (G + BitVec.ofNat 64 (es * t))
 
 section
-variable [XHost] [AllocModel] {cp : Bool} {S es cb fsz c : Nat} {task : Label}
+variable [XHostV] [AllocModel] {cp : Bool} {S es cb fsz c : Nat} {task : Label}
   {ro : MachineData → List (BitVec 64 × Nat)}
   {TP : MachineData → Prop} {TQ : MachineData → MachineData → Prop}
   {R : MachineData → Nat → DataMem → BitVec 64 → Prop} {m d m1 : MachineData} {G : BitVec 64} {s e : Nat}
@@ -182,14 +182,14 @@ theorem SlotsFam.ofTask_ok (hW : MCWin fsz c m) (hro : ROk fsz c m (ro m)) (hf :
 end
 
 /-- **A wrapper's precondition over a task contract**: `MCPreI` over the task's family, the caller's `TaskOk`. -/
-structure MCPreT [XHost] [AllocModel] (W : MCW) (S es cb : Nat) (task : Label)
+structure MCPreT [XHostV] [AllocModel] (W : MCW) (S es cb : Nat) (task : Label)
     (ro : MachineData → List (BitVec 64 × Nat)) (TP : MachineData → Prop) (TQ : MachineData → MachineData → Prop)
     (R : MachineData → Nat → DataMem → BitVec 64 → Prop) (D : Nat) (m : MachineData) : Prop where
   toPre : MCPreI W (SlotsFam.ofTask S es cb task ro TQ R W.cp) D m
   tasks : TaskOk W.cp S es cb (ro m) TP TQ R m
 
 section
-variable [XHost] [AllocModel] {W : MCW} {k D S es cb : Nat} {task : Label}
+variable [XHostV] [AllocModel] {W : MCW} {k D S es cb : Nat} {task : Label}
   {ro : MachineData → List (BitVec 64 × Nat)} {TP : MachineData → Prop} {TQ : MachineData → MachineData → Prop}
   {R : MachineData → Nat → DataMem → BitVec 64 → Prop}
 

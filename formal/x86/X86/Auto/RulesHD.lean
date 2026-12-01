@@ -52,7 +52,7 @@ theorem nodup_map_ne {α β : Type} {f : α → β} {a b : α} :
       · exact nodup_map_ne hn.2 a1 b1 hab
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 /-- **A leaf at cut `B` with element regions in distinct heap ranges**: the decided edge, each region inside its heap

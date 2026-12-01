@@ -87,7 +87,7 @@ theorem kb_of_load {env : Sym.Env} {r off n : Nat} {x : BitVec 64} (hn : n ≤ 8
   rfl
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-- The dispatch's environment. -/
 def E3 (m d : MachineData) (ret : BitVec 64) : Sym.Env :=

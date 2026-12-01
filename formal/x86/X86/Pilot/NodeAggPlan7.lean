@@ -19,7 +19,7 @@ open X86.Pilot.NodeAggRaw
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
 /-- The frame `wQ398` writes (region 0): the return address, the leanXMSS region's words, 560. -/
 def limQ : List (Nat × Nat × Nat) :=
@@ -63,7 +63,7 @@ theorem raw2 (hpre : Pre K Kc F m) {st : MachineState} {d : MachineData} (hA : A
     Nat.mod_eq_of_lt (by have := nrs64 hpre; omega), raw_claims hA.mp.raw]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem lists2 {st : MachineState} {d : MachineData} (hA : AtP2 (F := F) K m st d) :
     PlanH.lists d = (inOf m).children.map (·.sphincs) := by
   unfold PlanH.lists PlanH.lv

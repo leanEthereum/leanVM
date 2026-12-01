@@ -15,7 +15,7 @@ open X86.Pilot.ADKit2 X86.Pilot.ADCallPre X86.Pilot.ADEntry X86.Pilot.ADChild X8
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **What `A252` holds of memory, through writes of the frame's words at 0 to 32, 48 and 176.** -/
 theorem m252_keep (hpre : Pre K Kc m) {k n : Nat} {st : MachineState} (hA : A252 k K m n st) {d' : MachineData}

@@ -35,7 +35,7 @@ def F (m : MachineData) : BitVec 64 := (SA m &&& BitVec.ofNat 64 184467440737095
 def W (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 4304
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The tables' places. -/
 def T1 : BitVec 64 := (Labels.label L1).toBitVec
@@ -75,7 +75,7 @@ def Post (m m' : MachineData) : Prop :=
 
 /-! ## Places -/
 
-theorem geo0 [XHost] {m : MachineData} (hpre : Pre m) :
+theorem geo0 [XHostV] {m : MachineData} (hpre : Pre m) :
     (SA m).toNat = (rspOf m).toNat - 48 ∧ (F m).toNat = 32 * (((rspOf m).toNat - 48) / 32) - 4224 ∧
       (W m).toNat = (rspOf m).toNat - 4304 := by
   have h := hpre.sp
@@ -89,7 +89,7 @@ theorem geo0 [XHost] {m : MachineData} (hpre : Pre m) :
   omega
 
 /-- The frame inside the stack, below the saves' area, 32-byte aligned. -/
-theorem geo [XHost] {m : MachineData} (hpre : Pre m) :
+theorem geo [XHostV] {m : MachineData} (hpre : Pre m) :
     (W m).toNat ≤ (F m).toNat ∧ (F m).toNat + 4224 ≤ (SA m).toNat ∧ (SA m).toNat + 56 = (W m).toNat + 4312 ∧
       (F m).toNat % 32 = 0 ∧ (W m).toNat + 4312 ≤ 2 ^ 64 ∧ (SA m).toNat + 48 = (rspOf m).toNat := by
   obtain ⟨hs, hf, hw⟩ := geo0 hpre
@@ -98,12 +98,12 @@ theorem geo [XHost] {m : MachineData} (hpre : Pre m) :
   unfold NoWrap at hn
   omega
 
-theorem fF [XHost] {m : MachineData} (hpre : Pre m) {o : Nat} (ho : o ≤ 4224) :
+theorem fF [XHostV] {m : MachineData} (hpre : Pre m) {o : Nat} (ho : o ≤ 4224) :
     (F m + BitVec.ofNat 64 o).toNat = (F m).toNat + o := by
   obtain ⟨-, h2, h3, -, h5, -⟩ := geo hpre
   exact toNat_add_ofNat _ _ (by omega)
 
-theorem sF [XHost] {m : MachineData} (hpre : Pre m) {o : Nat} (ho : o < 56) :
+theorem sF [XHostV] {m : MachineData} (hpre : Pre m) {o : Nat} (ho : o < 56) :
     (SA m + BitVec.ofNat 64 o).toNat = (SA m).toNat + o := by
   obtain ⟨-, -, h3, -, h5, -⟩ := geo hpre
   exact toNat_add_ofNat _ _ (by omega)
@@ -131,7 +131,7 @@ theorem ws_off (m0 : MachineData) : ∀ p ∈ ws m0, p.1 ≤ 48 := by
 abbrev E0 (m0 : MachineData) : Env := Env.ofMachine m0 [(F m0, 4224)]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A walk's environment: the frame and both tables. -/
 abbrev EM (m0 d : MachineData) (ret : BitVec 64) : Env :=
@@ -177,7 +177,7 @@ theorem src1_spec {S : SState} {o o' : Nat} (h : src1 S o = some o') :
   · cases h
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A byte apart from the stack is not in the frame nor the saves. -/
 theorem out_frame {m : MachineData} (hpre : Pre m) {a : BitVec 64} {n : Nat} (hA : Apart a n (W m) 4312)
@@ -321,7 +321,7 @@ theorem holds_copy {m0 : MachineData} {d d' : DataMem} {a b n : Nat} {M M' : Nat
 /-! ## The steps -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A range apart from the stack is apart from the frame. -/
 theorem f_apart {m : MachineData} (hpre : Pre m) {a : BitVec 64} {n : Nat} (hA : Apart a n (W m) 4312) :
@@ -350,7 +350,7 @@ theorem out88 {m : MachineData} (hpre : Pre m) {a n : Nat} (han : a + n ≤ 4224
   rw [inRange_add_iff (by omega), inRange_add_iff (by omega), ← add_ofNat_add, fF hpre (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- RSP at a call from the frame, and the red zone of the callee. -/
 theorem zone_eq {d : MachineData} {m : MachineData} (h : rspOf d = F m + BitVec.ofNat 64 56) :
     Memcpy.zone d = F m + BitVec.ofNat 64 16 := by

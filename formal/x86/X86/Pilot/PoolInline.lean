@@ -51,10 +51,11 @@ theorem inR {a p : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 2 ^ 64) : InRange 
     p.toNat < a.toNat + n := inRange_iff hn
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The call**: `callq *%rbx` into the task's contract, then `cont` at directive 27. -/
-theorem callSeg {k : Nat} (hp : Placed code k) {m : MachineData} (hg : Geo m) {d14 : DataMem} {st : MachineState}
+theorem callSeg [TrapHost] {k : Nat} (hp : Placed code k) {m : MachineData} (hg : Geo m) {d14 : DataMem}
+    {st : MachineState}
     (h26 : At26 k m d14 st) {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (hspec : Spec (callOf m) P Q) (hP : P (pushed k st.data)) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + 27) → rspOf st'.data = rspOf (pushed k st.data) + 8#64 →
@@ -81,7 +82,7 @@ def Final (m : MachineData) (d : DataMem) (st : MachineState) : Prop :=
     st.data.dmem = clr d (inTaskAddr m)
 
 /-- **From directive 27 to the return**: the jump, the `movb $0` and the exit. -/
-theorem from27 {k : Nat} (hp : Placed code k) (hx : ExtFs) {m : MachineData} (hg : Geo m)
+theorem from27 [TrapHost] {k : Nat} (hp : Placed code k) (hx : ExtFs) {m : MachineData} (hg : Geo m)
     (hinB : ¬ InRange (B m) 152 (inTaskAddr m)) (hin : (m.dmem.get? (inTaskAddr m)).isSome) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 27)) (hrsp : rspOf st.data = B m + BitVec.ofNat 64 8)
     (hcf : CallFrame m (B m) (ws m) st.data) (hfs : st.data.regs.fsBase = m.regs.fsBase) :

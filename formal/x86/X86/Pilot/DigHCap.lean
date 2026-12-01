@@ -15,9 +15,9 @@ open X86.Pilot.DigHWalks X86.Code.F.Hints_digit_hints_05ea7afd
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem cap_t [Labels] (E : Env) {a : Nat} (x : BitVec 64) (ha : a < 2 ^ 64) (h1 : E.regs .rbx = BitVec.ofNat 64 a)
     (h2 : E.load 0 8 8 = x) :
     (SBool.not (SBool.cmp .eq .W64 (.reg .rbx) (.load 0 8 8))).eval E = !decide (a = x.toNat) := by

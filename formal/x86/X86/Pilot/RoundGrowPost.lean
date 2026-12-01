@@ -14,14 +14,14 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `grow_one`'s frame at the store, `point` as at the entry before the call. -/
 def Gr (m d1 d2 : MachineData) (q : BitVec 64) : Prop :=
   InRange (selfOf m) 16 q ∨ InRange (ptrP m) (blkP m) q ∨ InRange (ptrAt d2.dmem (selfOf m)) (ncap 16 (capP m) * 16) q ∨
     InRange base size q ∨ InRange (GrowOne.W d1) (stack + 216) q
 
-omit [XHost] in
+omit [XHostV] in
 /-- A moved block keeps the registry's entries of data bytes outside the old block. -/
 theorem live_moved {d1 d2 : DataMem} {p0 p : BitVec 64} {n0 n : Nat} (hM : GrowKit.Moved d1 d2 p0 n0 p n 8)
     (hn : 0 < n) {q : BitVec 64} (hq : (d1.get? q).isSome) (h0 : ¬InRange p0 n0 q) : live d2 q = live d1 q := by
@@ -29,7 +29,7 @@ theorem live_moved {d1 d2 : DataMem} {p0 p : BitVec 64} {n0 n : Nat} (hM : GrowK
   · rw [he]; unfold InRange; rw [BitVec.sub_self]; simp only [BitVec.toNat_zero]; omega
   · rw [he]; unfold InRange; rw [BitVec.sub_self]; simp only [BitVec.toNat_zero]; exact hn
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The transcript and the tag through writes missing the prover state's first 232 bytes. -/
 theorem tr_keep {s : BitVec 64} {t : T} {d d' : DataMem} (ht : TAt d s t) (hg : word d s = 0) {X : BitVec 64 → Prop}
     (hf : SameOutside d d' X) (hX : ∀ i < 232, ¬X (s + BitVec.ofNat 64 i)) : TAt d' s t ∧ word d' s = 0 := by

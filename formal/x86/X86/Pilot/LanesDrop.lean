@@ -44,7 +44,7 @@ def capOf (m : MachineData) : BitVec 64 := if isStack m then wOf m 8 else wOf m 
 def bufOf (m : MachineData) : BitVec 64 := if isStack m then wOf m 16 else wOf m 8
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The precondition: `self`'s 24 bytes data memory, not wrapping, apart from `free`'s stack; `free`'s precondition;
 a nonzero capacity's buffer a live block (the vector owns it). -/

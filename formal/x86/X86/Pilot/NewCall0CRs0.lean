@@ -19,7 +19,7 @@ open X86.Pilot.SpongeModel (spongeOf len_pending)
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `replay_sumcheck` call** with no challenges' vector (RCX zero), from a walk's leaf. -/
 theorem rs_call0 {k ret c n : Nat} {env : Env}

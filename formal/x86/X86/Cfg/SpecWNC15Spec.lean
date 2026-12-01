@@ -17,7 +17,7 @@ open X86.Pilot.NC15Steps4 X86.Pilot.NC15Steps5 X86.Pilot.NC15Steps6 X86.Pilot.NC
 open X86.Pilot.NC15Steps10 X86.Pilot.NC15Steps12
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The slots loop**: from slot `t`'s turn, every slot the row updates, past the row. -/
 theorem slotsW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b i t : Nat} {p : BitVec 64}

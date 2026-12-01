@@ -38,7 +38,7 @@ theorem inR_sub {a b p : BitVec 64} {n N : Nat} (ha : NoWrap a N) (hb : NoWrap b
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The stack from 32 below region 0's base to the return address is in `Fr`. -/
 theorem fr32 {m : MachineData} (hpre : Pre m) {q : BitVec 64} (hq : InRange (Bm m + BitVec.ofNat 64 32) 144 q) :

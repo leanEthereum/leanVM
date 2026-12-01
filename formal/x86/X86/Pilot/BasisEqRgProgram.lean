@@ -15,7 +15,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `stack_open::basis::eq_part(point, offset, bits)`: `basisEqPart`, and `RegInv` kept. -/
-theorem basisEqPartRg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem basisEqPartRg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
  :
     Spec (Host.addrOf X86.Code.F.Basis_eq_part_396ddf76.offset) BasisEq.Pre BasisEq.PostRg :=
   BasisEq.specRg (X86.Code.F.Basis_eq_part_396ddf76.placed h)

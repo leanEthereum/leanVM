@@ -22,7 +22,7 @@ open X86.Pilot.HashFromState (xorBlock)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -68,7 +68,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`hasherUpdate`, its tables from the image**: under `PreImg`. -/
-theorem hasherUpdateImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem hasherUpdateImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Update_26e13f78.offset) HasherUpdate.PreImg HasherUpdate.Post :=
   (_root_.X86.Pilot.hasherUpdate h).pre fun _ hm => hm.toOld
 
@@ -85,7 +85,7 @@ open X86.Pilot.XmulXAt (pS redX redT redX_eval redT_eval mulF64 prod_lane0 prod_
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `tAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -105,7 +105,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`f64Inv`, its tables from the image**: under `PreImg`. -/
-theorem f64InvImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem f64InvImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Inv_3a9d846e.offset) F64Inv.PreImg F64Inv.Post :=
   (_root_.X86.Pilot.f64Inv h).pre fun _ hm => hm.toOld
 
@@ -123,7 +123,7 @@ open X86.Pilot.SpongeModel (spongeOf len_pending spongeOf_congr)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `rhoAt`, `piAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -197,7 +197,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`skipScalars`, its tables from the image**: under `PreImg`. -/
-theorem skipScalarsImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem skipScalarsImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Skip_scalars_b37c0158.offset) SkipScalars.PreImg SkipScalars.Post :=
   (_root_.X86.Pilot.skipScalars h).pre fun _ hm => hm.toOld
 
@@ -215,7 +215,7 @@ open X86.Pilot.HasherModel
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -265,7 +265,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`hashTh`, its tables from the image**: under `PreImg`. -/
-theorem hashThImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem hashThImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Hash_th_f887c0e6.offset) HashTh.PreImg HashTh.Post :=
   (_root_.X86.Pilot.hashTh h).pre fun _ hm => hm.toOld
 
@@ -283,7 +283,7 @@ open X86.Pilot.HasherModel
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -327,7 +327,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`hashHasher`, its tables from the image**: under `PreImg`. -/
-theorem hashHasherImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem hashHasherImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Hash_hasher_0cede920.offset) HashHasher.PreImg HashHasher.Post :=
   (_root_.X86.Pilot.hashHasher h).pre fun _ hm => hm.toOld
 

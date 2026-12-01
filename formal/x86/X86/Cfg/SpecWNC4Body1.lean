@@ -17,7 +17,7 @@ open X86.Pilot.NC4BodyModel X86.Pilot.NC4BodyWalks1
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The task's head**: the zero source, the zeroing loop's first row. -/
 theorem zstep0W {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) {i j : Nat}
@@ -142,7 +142,7 @@ open X86.Pilot.NC4BodyModel X86.Pilot.NC4BodyWalks1 X86.Pilot.NC4BodySteps1 X86.
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The call to `Layer::state`**, from the call leaf with the task's quotient `q` and remainder `r`. -/
 theorem vcallW {k : Nat} (hls : SpecW (Labels.label lsL) LayerState.Pre LayerState.Wt LayerState.Post)
@@ -222,7 +222,7 @@ open X86.Pilot.NC4BodySteps3
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`layer.task(j)`**: from 81 back from `Layer::state` at 110. -/
 theorem vstepW {k : Nat} (hp : Placed code k)
@@ -348,7 +348,7 @@ open X86.Pilot.NC4BodySteps2
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`memset` of `extended`**: from 110 to 117. -/
 theorem lstepW {k : Nat} (hp : Placed code k) (hms : SpecW (Labels.label "memset") Memset.Pre Memset.Wt Memset.Post)

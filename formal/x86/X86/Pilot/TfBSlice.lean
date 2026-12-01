@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Transfo
 @[expose] public section
 
 /-- The slices' loop's environment: region 1 the slice `j`. -/
-def E89 [XHost] (k : Nat) (m : MachineData) (v : BitVec 64) (j : Nat) (d : MachineData) : Env :=
+def E89 [XHostV] (k : Nat) (m : MachineData) (v : BitVec 64) (j : Nat) (d : MachineData) : Env :=
   Env.ofMachine d [(Bm m, 216), (v + BitVec.ofNat 64 (16 * j), 16)] (fun _ => 0) (Host.addrOf (k + 104)).toBitVec
 
 /-- The loop's test: another slice fits. -/
@@ -76,7 +76,7 @@ theorem fwB_av89 (m : MachineData) : wordsAvoid (fwB m) 0 216 [(1, 0, 16)] = tru
 theorem ws_av89 (m : MachineData) : wordsAvoid (ws m) 0 216 [(1, 0, 16)] = true := rfl
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem Pre.slot {m : MachineData} (hpre : Pre m) {j : Nat} (hj : j < cnt m) :
     subOf m * j + subOf m ≤ lenOf m := by

@@ -23,7 +23,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Multilinear_poly_eval_b6010970 X86.Pilot X86
 abbrev jN (g : Nat → BitVec 64) : Nat := (g 23).toNat
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 /-- The coefficients' range. -/
 abbrev cR (m : MachineData) : List (BitVec 64 × Nat) := [(baseOf m, 16 * nOf m)]
@@ -84,7 +84,7 @@ theorem tab_keep (hpre : Pre m) {d : DataMem} (hf : SameOutside m.dmem d (Foot m
     rw [inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)] at h
     omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The footprint and the coefficients kept: only `W`'s 64 bytes written. -/
 theorem foot_keep {d : DataMem} (hf : SameOutside m.dmem d (Foot m 64 [] (cR m)))
     (hk : KeepH (cR m) m.dmem d) : SameOutside m.dmem d (InRange (W m) 64) := fun a ha => by
@@ -106,12 +106,12 @@ theorem elem_within (hpre : Pre m) {j : Nat} (h1 : 1 ≤ j) (h2 : j ≤ nOf m) :
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem elem_val (x y : BitVec 64) (h1 : 1 ≤ y.toNat) (h2 : 16 * y.toNat < 2 ^ 64) :
     x + y * 16#64 - 16#64 = x + BitVec.ofNat 64 (16 * (y.toNat - 1)) := by
   bv_omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem pair_halves (x : V) : pair (x.extractLsb' 64 64) (x.extractLsb' 0 64) = x :=
   BitVec.eq_of_lanes128 (BitVec.extractLsb'_append64_lo _ _) (BitVec.extractLsb'_append64_hi _ _)
 

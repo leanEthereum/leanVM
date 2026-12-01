@@ -120,7 +120,7 @@ def PlacementsAt (d : DataMem) (v : BitVec 64) (ps : List (BitVec 64 × BitVec 6
       word d (ptrAt d v + BitVec.ofNat 64 (16 * j + 8)) = ps[j].2
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The final pc, `g_pow((1 << log_bytecode) - 1)` as `boundary_blocks` computes it. -/
 def fpcOf (m : MachineData) : BitVec 64 :=
@@ -150,7 +150,7 @@ def Ob.ok : Ob → Prop
   | _ => True
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- An object's place and size. -/
 def oAt : Ob → BitVec 64 × Nat
@@ -174,7 +174,7 @@ def oAt : Ob → BitVec 64 × Nat
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The window's size below the entry RSP, its base. -/
 def wN : Nat := stack + 4096

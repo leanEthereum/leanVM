@@ -34,7 +34,7 @@ theorem cww {lf : Leaf} (h : cLeafOk lf = true) : writesWithin lf.S [(0, 64, 136
   exact h.1.1.2
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step of the task may write: the three buffers, the frame below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := Frm m

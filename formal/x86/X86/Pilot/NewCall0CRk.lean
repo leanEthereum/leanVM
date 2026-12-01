@@ -22,7 +22,7 @@ open X86.Pilot.SpongeModel (spongeOf len_pending)
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- What `replay_keccak` may change, seen from the frame. -/
 def RkY (m : MachineData) (q : BitVec 64) : Prop :=

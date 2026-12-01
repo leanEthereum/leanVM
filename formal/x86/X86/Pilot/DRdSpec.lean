@@ -17,7 +17,7 @@ open X86.Code.F.Deferred_round_58de4d22 (code)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The steps not yet proved: from `keccak_f`'s return (139) to the return. -/
 structure Rest (k K : Nat) : Prop where

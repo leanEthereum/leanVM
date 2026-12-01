@@ -101,7 +101,7 @@ structure Bk (c : Cf) (m : MachineData) (i j : Nat) (st : MachineState) : Prop w
   acc : Acc c m i (j - loN m i) st.data.dmem
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The zeroing loop's head (61): the source zero, rows `t' < t` zero. -/
 structure Z61 (k : Nat) (c : Cf) (m : MachineData) (i j t : Nat) (st : MachineState) : Prop where

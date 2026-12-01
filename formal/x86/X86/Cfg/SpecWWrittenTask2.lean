@@ -13,7 +13,7 @@ open X86.Sym X86.Code.F.New_call_9b5348ec
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Past `memset`**: no lanes, the buffer stays zero; else the row range by two divisions, the lane loop's head. -/
 theorem midW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)

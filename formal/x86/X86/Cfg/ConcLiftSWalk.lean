@@ -23,7 +23,7 @@ open Sym
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- Kraken's step, its writes in `W`, and every byte its instruction names as stored to in `W`. -/
 def wstepS (W : BitVec 64 → Prop) (s : MachineState) (P : MachineState → Prop) : Prop :=
@@ -359,7 +359,7 @@ theorem walk_thenWS (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf}
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
-  exact Eventually.bindWS (walk_okWS hp hwf _ [] i _ S lv hw rfl (fun _ h => mem_of_allOf hret h)
+  exact Eventually.bindWS (walk_okWS hp hwf _ [] i _ S lv (run_eq hw).2 rfl (fun _ h => mem_of_allOf hret h)
     (fun _ h => mem_of_allOf hcov h) trivial d hm) fun st ⟨lf, hlf, h⟩ => mem_of_allOf cont hlf st h
 
 /-- `walk_cases` with its steps confined. -/
@@ -371,7 +371,7 @@ theorem walk_casesWS (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
-  exact Eventually.bindWS (walk_okWS hp hwf _ [] i _ S lv hw rfl hret hcov trivial d hm)
+  exact Eventually.bindWS (walk_okWS hp hwf _ [] i _ S lv (run_eq hw).2 rfl hret hcov trivial d hm)
     fun st ⟨lf, hlf, h⟩ => cont lf hlf st h
 
 end

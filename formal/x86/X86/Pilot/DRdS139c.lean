@@ -18,9 +18,9 @@ open X86.Pilot.ADCallees.RoundAD (selfOf msOf csOf uOf mOf hdrs blks msg smp)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem notNone {d : DataMem} {q : BitVec 64} (h : (d.get? q).isSome) : ¬d.get? q = none := by
   intro e; rw [e] at h; exact absurd h (by decide)
 

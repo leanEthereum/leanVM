@@ -53,7 +53,7 @@ theorem fA_term (g : Nat → BitVec 64) (pub : Nat) (w : V) {c : Coord} (hc : Is
 /-! ## The points -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The entry's terms. -/
 def ts0 (m : MachineData) : List (Tm × V) := ents m.dmem (ptrM m) (lenM m)
@@ -112,7 +112,7 @@ end
 /-! ## The steps -/
 
 section
-variable [XHost] [AllocModel] (k : Nat)
+variable [XHostV] [AllocModel] (k : Nat)
 
 /-- The callees' contracts. -/
 structure Calls : Prop where
@@ -151,9 +151,9 @@ end
 /-! ## The composition -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem entry_at : code[0]? = some (.label selfL) := rfl
 
 theorem post_of {m : MachineData} {st : MachineState} (h : RetR m (res m) st) :

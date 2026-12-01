@@ -16,7 +16,7 @@ open X86.Pilot.EqTableSerial (nOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- **The inner loop**: from the inner head, the outer head at `i + 1` or the return. -/
 theorem inner (hp : Placed code k) (hpre : PreH m)

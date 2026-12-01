@@ -18,7 +18,7 @@ open X86.Code.F.Add_cbd8d89a (code)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Bytes the call only reads** are apart from a range of its stack. -/
 theorem ro_off {m : MachineData} (hpre : Pre m) {a x : BitVec 64} {n k : Nat}

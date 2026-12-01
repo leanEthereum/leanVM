@@ -19,7 +19,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost] {D : Nat} {TP : MachineData → Prop} {V : Vals} {m d m1 : MachineData} {B : Bufs}
+variable [AllocModel] [XHostV] {D : Nat} {TP : MachineData → Prop} {V : Vals} {m d m1 : MachineData} {B : Bufs}
   {T7 : BitVec 64}
 
 /-- **`New_call_7`'s precondition on every range's entry.** -/

@@ -59,9 +59,9 @@ theorem bk_pos (m : MachineData) : 1 ≤ bk m := by
   omega
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- `lo` and `hi` through a call that allocates `p`. -/
 theorem Tabs.keepNew {m : MachineData} {D : Nat} (hs : Stk (fr D) m) {d d' : DataMem} {lo hi p : BitVec 64}
     {n : Nat} (ht : Tabs m d lo hi) (hF : Fresh d d' p n) (hn : 0 < n)
@@ -85,7 +85,7 @@ theorem Tabs.keepNew {m : MachineData} {D : Nat} (hs : Stk (fr D) m) {d d' : Dat
   exact ⟨ht.lB.keep hk (hl lo (ne ht.lB (hpos _))), ht.hB.keep hk (hl hi (ne ht.hB (hpos _))), ht.lh,
     tbl_keep hf (fun i hi' => nx ht.lB i hi') ht.lT, tbl_keep hf (fun i hi' => nx ht.hB i hi') ht.hT⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- The slots' block through a change in the stack below the return address. -/
 theorem Ab.keepW {m : MachineData} {d d' : DataMem} {lo hi a : BitVec 64} (h : Ab m d lo hi a)
     (hk : Kept d d') (hl : ∀ q, live d' q = live d q) : Ab m d' lo hi a :=

@@ -22,7 +22,7 @@ namespace X86.Pilot
 
 /-- `<Vec<u8> as SpecExtend<&u8, slice::Iter<u8>>>::spec_extend` (`lean_xmss`'s copy): its contract at its address
 in the program, libc's allocator succeeding. -/
-theorem specExtend [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem specExtend [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Spec_extend_0f894c1a.offset) SpecExtend.Pre SpecExtend.Post :=
   SpecExtend.spec (X86.Code.F.Spec_extend_0f894c1a.placed h)
     (Spec.at_entry (X86.Code.F.Grow_amortized_64a997ee.placed h) X86.Code.F.Grow_amortized_64a997ee.entry_at
@@ -39,7 +39,7 @@ theorem πSE3_ga : πSE3.g SpecExtend.gaL = X86.Code.F.Grow_amortized_85c4b444.s
 
 /-- `Spec_extend_3`, the copy calling `Grow_amortized_2`: `Spec_extend`'s contract at its address in the program,
 libc's allocator succeeding. -/
-theorem specExtend3 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem specExtend3 [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Spec_extend_4e26b190.offset) SpecExtend.Pre SpecExtend.Post := by
   have hp := Placed.relabel πSE3 (F := X86.Code.F.Spec_extend_0f894c1a.code) (X86.Code.F.Spec_extend_4e26b190.placed h)
     (by decide +kernel)
@@ -49,11 +49,11 @@ theorem specExtend3 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc 
       (GrowNN.growAmortized3 h hlibc)
   have hga' := Spec.to_relabel_label πSE3 hga
   have hmc := Spec.to_label πSE3 (by decide +kernel) (memcpy h)
-  exact Spec.of_relabel πSE3 (letI := XHost.relabel πSE3; SpecExtend.spec hp hga' hmc)
+  exact Spec.of_relabel πSE3 (letI := XHostV.relabel πSE3 (by decide +kernel); SpecExtend.spec hp hga' hmc)
 
 /-- `<Vec<F128> as SpecExtend<&F128, slice::Iter<F128>>>::spec_extend` (`stable_lean_vm_core`'s copy): its contract
 at its address in the program, libc's allocator succeeding. -/
-theorem specExtend2 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem specExtend2 [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Spec_extend_a429291e.offset) SpecExtend2.Pre SpecExtend2.Post :=
   SpecExtend2.spec (X86.Code.F.Spec_extend_a429291e.placed h)
     (Spec.at_entry (X86.Code.F.Reserve_7affa5a9.placed h) X86.Code.F.Reserve_7affa5a9.entry_at

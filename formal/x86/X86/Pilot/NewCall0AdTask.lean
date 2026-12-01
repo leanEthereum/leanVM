@@ -74,16 +74,16 @@ open X86.Pilot.NodeAggModel X86.Pilot.NodeAggCallees X86.Pilot.NewCall0AdPre
 
 /-- **The signer models pinned**: `F.witX` (`F.witS`) of a leanXMSS (leanSPHINCS) element's bytes is the arm's model
 over a memory holding them, with the image loaded. -/
-structure WitOk [XHost] (F : Fns) : Prop where
+structure WitOk [XHostV] (F : Fns) : Prop where
   x : ∀ m T, X86.Code.ImageLoaded m → Mapped m.dmem T 2468 →
     F.witX (bytesAt m.dmem T 2468) = NewCall0XModel.lxHs m.dmem T
   s : ∀ m T, X86.Code.ImageLoaded m → Mapped m.dmem T 7804 →
     F.witS (bytesAt m.dmem T 7804) = NewCall0SModel.lsHs m.dmem T
 
 section
-variable [XHost] [AllocModel] {F : Fns}
+variable [XHostV] [AllocModel] {F : Fns}
 
-omit [XHost] in
+omit [XHostV] in
 /-- Slots done under one meaning are done under a weaker one with the same blocks. -/
 theorem done_mono {m : MachineData} {RV1 RV2 : SlotV} {BL1 BL2 : SlotB} {d : DataMem} {e : Nat}
     (hrv : ∀ b, sOf m ≤ b → b < e → ∀ D ws, RV1 m b D ws → RV2 m b D ws)

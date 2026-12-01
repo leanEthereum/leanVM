@@ -27,7 +27,7 @@ def wsA (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS) (t : Nat) : List (
     eW 40 32 (accOf m j s t).2.2 ++ eW 96 128 s.claim
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The buffer freed** (413): the sums `S0` and `S1` in R14, RBX, R15, R13, `Q` at 640 and 152. -/
 structure A413 (k K : Nat) (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS) (t : Nat) (st : MachineState) :

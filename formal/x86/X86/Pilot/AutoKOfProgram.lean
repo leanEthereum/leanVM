@@ -16,7 +16,7 @@ namespace X86.Pilot
 
 /-- `KeccakOp::of(&op)` for a `KECCAK` instruction: the record holds the instruction's operands and flags; only the
 record's slot written. -/
-theorem keccakOpOf [XHost] (h : Host.prog = X86.Code.prog) :
+theorem keccakOpOf [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Of_6f595a76.offset) X86.Auto.KOf.Pre X86.Auto.KOf.Post :=
   X86.Auto.KOf.spec (X86.Code.F.Of_6f595a76.placed h)
 

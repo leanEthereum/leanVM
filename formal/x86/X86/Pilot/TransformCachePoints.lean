@@ -17,7 +17,7 @@ open X86.Pilot.NttButterfly (fwdU fwdV)
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 structure Head (k : Nat) (m : MachineData) (j : Nat) (x : BitVec 64) (c : Nat → BitVec 64) (st : MachineState) :
     Prop where

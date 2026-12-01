@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Pilot.DispatchKit X86.EndMT
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`ConcDispatch` from the contract's hypotheses**, over `OracleExtendI` and `PoolCode2I`. -/
 theorem concDispatch_of_tasksW2I {P : X86.Conc.PoolModel} {O : X86.Conc.Oracle} {idle : Int64 → Prop} {D D' : Nat}

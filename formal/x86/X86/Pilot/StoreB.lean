@@ -37,7 +37,7 @@ theorem apW {m : MachineData} (hpre : Pre m) {a : BitVec 64} {n : Nat} (h : Apar
   unfold Apart at h ⊢
   omega
 
-variable [XHost]
+variable [XHostV]
 
 /-- `w13`'s environment: the frame, the cell, the result. -/
 def E13 (k : Nat) (m : MachineData) (st : MachineState) : Env :=

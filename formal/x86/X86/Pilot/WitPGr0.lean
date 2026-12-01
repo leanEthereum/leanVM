@@ -20,7 +20,7 @@ open X86.Pilot.StackOpenModel (Runs Mv)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The grind at zero bits** (73 to 74). -/
 theorem g73z {C : Callees} {R : Rep C} {K k : Nat} (hK : 656 ≤ K)

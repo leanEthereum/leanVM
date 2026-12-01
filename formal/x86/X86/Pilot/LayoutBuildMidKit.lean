@@ -66,9 +66,9 @@ theorem apX {a b x : BitVec 64} {n k : Nat} (hA : Apart a n b k) (ha : NoWrap a 
   exact not_inRange_of_apart hA ha hb hj h2
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- An entry byte of a buffer is fresh at the entry. -/
 theorem Own.none {m : MachineData} {d : DataMem} {p a : BitVec 64} {n : Nat} (h : Own m d p n) (ha : InRange p n a) :
     m.dmem.get? a = none := by
@@ -139,7 +139,7 @@ theorem cfW2 {m d : MachineData} {R : List (BitVec 64 × Nat)} {ret : BitVec 64}
       omega
   exact ⟨wa_sh.mpr c.words, c.df, c.kept⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The windows' entries other than `c` through a write of entry `c`. -/
 theorem winsW_keep {d d' : DataMem} {Wp : BitVec 64} {f : Nat → BitVec 64 × BitVec 64} {n N c : Nat}
     (hw : WinsW d Wp f n) {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
@@ -164,7 +164,7 @@ theorem winsW_keep {d d' : DataMem} {Wp : BitVec 64} {f : Nat → BitVec 64 × B
   · rw [hf.word fun j hj => by rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_assoc]; exact ap _ (by omega)]
     exact (hw c' hc').2
 
-omit [XHost] in
+omit [XHostV] in
 /-- An empty buffer. -/
 theorem own0 {m : MachineData} {d : DataMem} : Own m d 8#64 0 := ⟨fun _ => rfl, fun h0 => absurd rfl h0⟩
 

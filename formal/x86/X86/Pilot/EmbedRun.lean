@@ -63,7 +63,7 @@ theorem outs : ∀ c < 8, ∀ j < 4, outOk c (64 * j) = true := by
   · exact out_7_192
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A turn's output bytes' bits, from the decisions. -/
 theorem bits_of {m d : MachineData} {lf : Leaf} {c : Nat} (hc : c < 8) (hlf : wT c = some [lf]) {d' : MachineData}
@@ -124,7 +124,7 @@ theorem setup {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (s
   unfold VecBytes.memByte
   rw [hsame _ id]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The words the function keeps lie below its frame's top, the return address at 40. -/
 theorem ws_off {m : MachineData} {p : Nat × BitVec 64} (hp : p ∈ ws m) : p.1 ≤ 40 := by
   simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hp

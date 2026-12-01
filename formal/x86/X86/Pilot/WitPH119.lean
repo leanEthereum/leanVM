@@ -33,7 +33,7 @@ theorem segLog_le5 {s : Shape} (h : s.Ok) : s.segLog ≤ 5 := by
   rcases this with e | e | e | e | e | e | e | e <;> rw [e] <;> decide
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Cut 150 from `concat`'s return**: the walk's words, the frame and the point. -/
 theorem h150_of {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)

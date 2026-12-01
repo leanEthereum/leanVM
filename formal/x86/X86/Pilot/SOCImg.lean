@@ -37,7 +37,7 @@ theorem DirsAt.mapped [Labels] {d : DataMem} :
   | .instr _ :: _, _, h, _, _ => h.elim
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The image through writes in `Wr`.** -/
 theorem img_keep {K : Nat} {m : MachineData} (hpre : Pre K m) {d : MachineData}

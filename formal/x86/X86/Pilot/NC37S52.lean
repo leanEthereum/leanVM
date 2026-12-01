@@ -22,9 +22,9 @@ def lim52 (lim : List (Nat × Nat × Nat)) : Bool :=
   lim.all fun q => (q.1 == 0 && q.2.1 == 8 && q.2.2 == 16) || (q.1 == 2 && q.2.1 == 0 && q.2.2 == 8)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A write of the loop: the return slot or `what[t]`. -/
 theorem x52 {d : MachineData} {Bf q : BitVec 64} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} (hR0 : R[0]? = some (Bf, 384)) (hR2 : R[2]? = some (q, 8))
@@ -45,7 +45,7 @@ theorem x52 {d : MachineData} {Bf q : BitVec 64} {R : List (BitVec 64 × Nat)} {
     rw [inRange_iff hqn]
     exact .inr ⟨by omega, by omega⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ofNat_step (T : BitVec 64) (t : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 16) (T + BitVec.ofNat 64 (16 * t)) = T + BitVec.ofNat 64 (16 * (t + 1)) := by
   simp only [BinOp.apply, low_W64, ext_W64]

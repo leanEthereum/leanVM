@@ -19,7 +19,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_d2ffa4e2 X86.P
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Rows, the rows read** (211): block `w`'s 64 rows in the buffer. -/
 structure R211 (k : Nat) (m : MachineData) (g : Nat) (sP uP : BitVec 64) (l w : Nat) (st : MachineState) : Prop where
@@ -37,7 +37,7 @@ structure R211 (k : Nat) (m : MachineData) (g : Nat) (sP uP : BitVec 64) (l w : 
   rows : RowsAt m g l w 64 st.data.dmem
   st0 : Loaded m g sP l w st.data.dmem
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- An instance past the rows' count is zero. -/
 theorem inp_rzero {m : MachineData} (hc : inW m 0 = 0) {i l : Nat} (hi : ¬i < (inW m 2).toNat) : inpOf m i l = 0 := by
   unfold inpOf rows

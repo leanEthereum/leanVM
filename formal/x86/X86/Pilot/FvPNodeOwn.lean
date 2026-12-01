@@ -22,7 +22,7 @@ open X86.Pilot.DropCoord (szOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-- A pending drop through a change keeping its bytes and blocks' entries: its precondition, blocks and bytes. -/
 theorem pd_key (hpre : Pre K Kn M m) {d d' : MachineData} {p : Pd} (ho : PdOk K m d p)
@@ -63,7 +63,7 @@ theorem OwnX.stable (hpre : Pre K Kn M m) {d d' : MachineData} {ps : List Pd} (h
     obtain ⟨x, hx, i, hi, he⟩ := h.bf p hp b hb
     exact ⟨x, by rw [key.2.2]; exact hx, i, hi, he⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- `OwnX` of a suffix. -/
 theorem OwnX.suffix {d : MachineData} {L1 L2 : List Pd} (h : FvPCuts.OwnX K m d (L1 ++ L2)) :
     FvPCuts.OwnX K m d L2 :=
@@ -120,14 +120,14 @@ theorem ownE_walk (hpre : Pre K Kn M m) {d d' : MachineData} {cs ps cx px a n c 
     rw [toNat_add_ofNat _ _ (by omega)] at this
     omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The free of a buffer: its block. -/
 theorem free_blk {d : MachineData} (a : BitVec 64) : (frP a).C.blk (vm m d (frP a)) = [(a, szOf d.dmem a)] := by
   show [(reg (vm m d (frP a)) .rdi, szOf (vm m d (frP a)).dmem (reg (vm m d (frP a)) .rdi))] = _
   rw [vm_rdi, vm_dmem]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem optF_mem {c a : BitVec 64} (h : c ≠ 0) : frP a ∈ optF c a := by
   unfold optF
   split

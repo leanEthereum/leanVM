@@ -19,7 +19,7 @@ open X86.Sym X86.Code.F.Kernels_along_0a7fbf93
 abbrev Wt (_ : MachineData) : BitVec 64 → Prop := fun _ => False
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The contract**, no step writing memory. -/
 theorem specW {k : Nat} (hp : Placed code k) : SpecW (Host.addrOf k) Pre Wt Post := by

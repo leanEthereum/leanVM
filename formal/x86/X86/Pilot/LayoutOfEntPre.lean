@@ -20,7 +20,7 @@ theorem apart_sub {a b b' : BitVec 64} {n k k' : Nat} (h : Apart a n b k) (h1 : 
     (h2 : b'.toNat + k' ≤ b.toNat + k) : Apart a n b' k' := by
   unfold Apart at *; omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A read-only object's bytes after writes the function may do. -/
 theorem bytes_keep {m : MachineData} (hpre : Pre m) {d : DataMem} (hf : SameOutside m.dmem d (Wr m)) {o : Ob}

@@ -23,7 +23,7 @@ theorem flat3 {β : Type} (f : Nat → List β) : (List.range 3).flatMap f = f 0
   simp [List.range_succ]
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat}
 
 /-- Tree `t`'s top. -/
 def topA (d : DataMem) (m : MachineData) (t : Nat) : BitVec 64 :=
@@ -34,7 +34,7 @@ def cgBlks (d : DataMem) (m : MachineData) (c : BitVec 64) : List (BitVec 64 × 
   treeBlks d (fa m 2080) ++ (word d (fa m 16), 16 * c.toNat) ::
     (List.range 3).flatMap fun t => levBlks d (fa m (1728 + 24 * t))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem mem_cg_lev {d : DataMem} {m : MachineData} {c : BitVec 64} {t : Nat} (ht : t < 3) {r : BitVec 64 × Nat}
     (h : r ∈ levBlks d (fa m (1728 + 24 * t))) : r ∈ cgBlks d m c :=
   List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_flatMap.mpr ⟨t, List.mem_range.mpr ht, h⟩))

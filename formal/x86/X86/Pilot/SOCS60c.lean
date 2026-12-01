@@ -44,13 +44,13 @@ theorem wsAt_keep {d d' : DataMem} {p : BitVec 64} {n : Nat}
     exact h _ (inR (by omega))
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `eq_sums`' frame without its new block. -/
 def X60 (KE : Nat) (d : MachineData) (q : BitVec 64) : Prop :=
   InRange (outOf d) 24 q ∨ InRange base size q ∨ InRange (W KE d) (stack + KE) q ∨ d.dmem.get? q = none
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr60 {KE : Nat} {d d' : MachineData} (hq : LeafBalanceCallees.EqSums.Post KE d d') :
     SameOutside d.dmem d'.dmem (X60 KE d) := by
   obtain ⟨-, -, ⟨hF, -⟩, hfr, -⟩ := hq

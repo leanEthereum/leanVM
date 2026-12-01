@@ -19,7 +19,7 @@ open X86.Pilot.PairValuesCongr (Xo V_congr RowsOk_congr)
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 theorem fb_nat {m : MachineData} (hpre : Pre m) {o : Nat} (ho : o ≤ 5632) :
     (FB m + BitVec.ofNat 64 o).toNat = (F0 m).toNat + 32 + o := by

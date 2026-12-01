@@ -19,7 +19,7 @@ open X86.Sym X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.NC39Mode
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The contract, every step's writes confined** to the outputs of the range, the stack, the registry and the
 bytes not data memory at the entry, its callees taken by their confined contracts (`malloc` libc's). -/

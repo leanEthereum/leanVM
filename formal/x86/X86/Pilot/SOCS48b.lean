@@ -20,7 +20,7 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl)
 theorem rcIn : (X86.Code.image.find rcL).any (fun p => decide (192 ≤ usizes p.1)) = true := by decide +kernel
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `ps`'s bytes at the call are the entry's. -/
 theorem ps48 {K k : Nat} {m : MachineData} (hpre : Pre K m) {st : MachineState} (a48 : A48 K k m st)

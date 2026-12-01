@@ -21,7 +21,7 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The machine at `dispatch`'s call** from cut 309's state `st`. -/
 structure C309 (K : Nat) (m : MachineData) (st : MachineState) (d : MachineData) : Prop where

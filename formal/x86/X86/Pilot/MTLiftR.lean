@@ -21,7 +21,7 @@ open X86 X86.Pilot.DispatchKit X86.Pilot.TransposeDispatch
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`Folded::transpose`'s dispatch on x86-TSO through the allocating lift.** -/
 theorem tsoDispatchR_transpose (h : Host.prog = X86.Code.prog) {P : X86.Conc.PoolModel} {O : X86.Conc.Oracle}

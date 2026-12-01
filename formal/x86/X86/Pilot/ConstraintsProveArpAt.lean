@@ -22,7 +22,7 @@ open X86.Pilot.StackOpenHead (MkBytes)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **`add_round_poly` called and returned**: writes `X` below the saves from the cut `st` to the call's entry `d1`,
 its precondition there, its postcondition at the return `d2`. -/

@@ -54,7 +54,7 @@ theorem covB {m : MachineData} {d : DataMem} {p : BitVec 64} {i : Nat} (hF : Fre
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The block**: `__rust_alloc(32 n, 16)`, then the loop's head. -/
 theorem rCallWX {k : Nat} (hp : Placed code k)

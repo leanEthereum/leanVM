@@ -16,7 +16,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **To the giant steps**: from the box's head to the head at step 0, `y = x`. -/
 theorem preStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {st : MachineState}

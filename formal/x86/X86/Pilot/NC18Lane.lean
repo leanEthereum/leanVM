@@ -19,7 +19,7 @@ open X86.Pilot.NC18Out X86.Pilot.NC18After X86.Cfg
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- What every point of lane `j` of row `r` keeps. -/
 structure LaneFx (m : MachineData) (r j : Nat) (d : MachineData) : Prop where
@@ -69,7 +69,7 @@ structure After2 (k : Nat) (m : MachineData) (r j : Nat) (st : MachineState) : P
 
 /-! ## The lane walks' leaves -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem wL_lt {j : Nat} (hj : j < 7) : ∃ l0 l1 l2 l3, wL j = some [l0, l1, l2, l3] ∧
     nextOk [(pastS j, true)] keptL j oneS l0 = true ∧ srch j l1 l2 l3 = true := by
   have h := wL_ok j (by omega)
@@ -83,7 +83,7 @@ theorem wL_lt {j : Nat} (hj : j < 7) : ∃ l0 l1 l2 l3, wL j = some [l0, l1, l2,
     omega
   next => exact absurd h Bool.false_ne_true
 
-omit [XHost] in
+omit [XHostV] in
 theorem wL_7 : ∃ l0 l0' l1 l2 l3, wL 7 = some [l0, l0', l1, l2, l3] ∧
     rowNext [(endS (.load 0 24 8), true), (pastS 7, true)] keptL 4 oneS l0 = true ∧
     rowRet [(endS (.load 0 24 8), false), (pastS 7, true)] 4 oneS l0' = true ∧ srch 7 l1 l2 l3 = true := by
@@ -96,7 +96,7 @@ theorem wL_7 : ∃ l0 l0' l1 l2 l3, wL 7 = some [l0, l0', l1, l2, l3] ∧
     exact ⟨l0, l0', l1, l2, l3, hw, h.1.1.2, h.1.2, h.2⟩
   next => exact absurd h Bool.false_ne_true
 
-omit [XHost] in
+omit [XHostV] in
 theorem wC_lt {j : Nat} (hj : j < 7) : ∃ l0, wC j = some [l0] ∧ nextOk [] keptC j callS l0 = true := by
   have h := wC_ok j (by omega)
   unfold wCOk at h
@@ -109,7 +109,7 @@ theorem wC_lt {j : Nat} (hj : j < 7) : ∃ l0, wC j = some [l0] ∧ nextOk [] ke
     omega
   next => exact absurd h Bool.false_ne_true
 
-omit [XHost] in
+omit [XHostV] in
 theorem wC_7 : ∃ l0 l0', wC 7 = some [l0, l0'] ∧ rowNext [(endS (.load 0 24 8), true)] keptC 1 callS l0 = true ∧
     rowRet [(endS (.load 0 24 8), false)] 1 callS l0' = true := by
   have h := wC_ok 7 (by omega)
@@ -123,7 +123,7 @@ theorem wC_7 : ∃ l0 l0', wC 7 = some [l0, l0'] ∧ rowNext [(endS (.load 0 24 
 
 /-! ## Walks writing the scratch -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem avoid0 (m : MachineData) {lo hi : Nat} (h40 : 40 ≤ lo) (hhi : hi ≤ 304) :
     wordsAvoid (ws m) 0 360 [(0, lo, hi)] = true := by
   simp only [wordsAvoid, ws, List.all_cons, List.all_nil, Bool.and_true, bne_self_eq_false, Bool.false_or,

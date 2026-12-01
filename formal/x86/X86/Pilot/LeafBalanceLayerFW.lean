@@ -42,7 +42,7 @@ def FW (m : MachineData) (lim : List (Nat × Nat × Nat)) (q : BitVec 64) : Prop
   ∃ p ∈ lim, (b0 m).toNat + p.2.1 ≤ q.toNat ∧ q.toNat < (b0 m).toNat + p.2.2
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The stack's bytes below the frame. -/
 def BW (K : Nat) (m : MachineData) (q : BitVec 64) : Prop :=

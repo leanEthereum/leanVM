@@ -90,7 +90,7 @@ def rk : Pt → Nat
   | .p1237 => 30001
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The cut `p`. -/
 def XAt (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) : Pt → MachineState → Prop
@@ -502,12 +502,12 @@ theorem nx {k : Nat} {m : MachineData} {i : Nat} {d0 : DataMem} {p : Pt} (p' : P
     (h : XAt k m i d0 p' st) (hr : rk p < rk p') (hb : rk p' < 40000) : Nx k m i d0 p st :=
   .inl ⟨p', hr, hb, h⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem hL_le (l : Nat) : hL l ≤ 10 := by
   unfold hL
   split <;> omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem dgt_lt (e : List UInt8) (j : Nat) : dgt e j < 4 := Nat.mod_lt _ (by decide)
 
 /-- **Each step raises the rank**. -/

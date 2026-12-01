@@ -38,7 +38,7 @@ theorem ev_reg (q : Reg64) : (Sym.reg q).eval E = E.regs q := rfl
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The environment of `w125` and `w134`: the frame, `&lo`'s and `&log_msg_cols`' cells. -/
 abbrev E125 (m d : MachineData) (r : BitVec 64) : Env :=

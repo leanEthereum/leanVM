@@ -27,15 +27,15 @@ theorem sep4 {a b c e : BitVec 64 × Nat} {O : List (BitVec 64 × Nat)} (h1 : AD
   List.pairwise_append.mpr ⟨h1, h2, h3⟩
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 theorem blk_nw {d : DataMem} {v : BitVec 64} (h : VecAt d v 16) : NoWrap (blkR d v 16).1 (blkR d v 16).2 := by
   by_cases h0 : (blkR d v 16).2 = 0
   · rw [h0]; unfold NoWrap; have := (blkR d v 16).1.isLt; omega
   · exact (blk_map h h0).2.1
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem oth_sub {m : MachineData} {v : BitVec 64} (hv : v ∈ oth m) : v ∈ hs5 m := by
   simp only [oth, List.mem_cons, List.not_mem_nil, or_false] at hv
   rcases hv with rfl | rfl | rfl <;> simp [hs5, hs3]

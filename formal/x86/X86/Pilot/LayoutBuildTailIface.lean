@@ -29,7 +29,7 @@ def LV (m : MachineData) (G Q Wp P : BitVec 64) (cap : Nat) : List (Nat × BitVe
   L14w m G ++ LOw m ++ LSw m Q Wp ++ LPw m P cap
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **What every cut of the tail keeps**: the words `LV ++ L`, the windows final, `virt`'s capacity and its words
 zero, `MK` over `g_powers`', `q`, the windows, `virt` and `bs`. -/

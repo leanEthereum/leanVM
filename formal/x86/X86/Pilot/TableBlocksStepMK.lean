@@ -17,15 +17,15 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit 
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem inR_self {a : BitVec 64} {n : Nat} (h : n ≠ 0) : InRange a n a := by
   unfold InRange
   rw [BitVec.sub_self, BitVec.toNat_zero]
   omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem cur_blk {d : DataMem} {v q : BitVec 64} (h : InRange (ptrAt d v) (capAt d v * 80) q) :
     InRange (ptrAt d v) (blkAt d v 80) q := by
   unfold blkAt

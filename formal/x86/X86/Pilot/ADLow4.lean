@@ -40,7 +40,7 @@ theorem ws3_le {m : MachineData} {i : Nat} {P : BitVec 64 × Nat} {pl : BitVec 6
   · exact (wsR_le hp).2
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **After `eq_table_serial`** (286) at claim `i`: the table of the point's low coordinates at frame offset 256, its
 block at the head of the extra blocks; RBX and R12 the power's limbs. -/
@@ -71,7 +71,7 @@ structure A286 (k K : Nat) (m : MachineData) (n i : Nat) (P : BitVec 64 × Nat) 
 omit [AllocModel] in
 theorem inOf_pt (m : MachineData) (i : Nat) : (inOf m).pt i = elV m.dmem (ptP m i) (ptN m i) := by simp only [inOf]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem hs3_hdr : ∀ v ∈ hs3 m, v = sv m ∨ ∃ o, v = fa m o ∧ o + 24 ≤ 256 := by
   intro v hv
   simp only [hs3, List.mem_cons, List.not_mem_nil, or_false] at hv
@@ -81,7 +81,7 @@ theorem hs3_hdr : ∀ v ∈ hs3 m, v = sv m ∨ ∃ o, v = fa m o ∧ o + 24 ≤
   · exact .inr ⟨56, rfl, by decide⟩
   · exact .inr ⟨104, rfl, by decide⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A 16-byte word through byte equality. -/
 theorem word128_congr {d d' : DataMem} {a : BitVec 64} (h : ∀ j < 16, d'.get? (a + BitVec.ofNat 64 j) =
     d.get? (a + BitVec.ofNat 64 j)) : word128 d' a = word128 d a := by

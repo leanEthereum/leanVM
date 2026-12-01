@@ -16,7 +16,7 @@ open X86.Pilot.SampleVecModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **`axpy` of 1024 elements** at RDI and R8, both outside the window and not data memory at the entry. -/
 theorem ax_pre (hpre : Pre K Kc m) {d : MachineData} (h : Env0 K m d) (hsp : rspOf d = R0 m)
@@ -68,7 +68,7 @@ theorem hd_none (hpre : Pre K Kc m) {d : DataMem} {hs : List (BitVec 64)} {ex : 
   rw [sums_blk hpre hsm] at hsep
   exact not_inRange_of_apart (hsep h0 (by omega)).symm hvn (wr_nw hpre (sBlk m) (by simp [wrL])) hi hin
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector's block apart from an extra block. -/
 theorem hs_ex {d : DataMem} {hs : List (BitVec 64)} {ex : List (BitVec 64 × Nat)} (hH : Heap K m d hs ex)
     {v : BitVec 64} (hv : v ∈ hs) {x : BitVec 64 × Nat} (hx : x ∈ ex) :

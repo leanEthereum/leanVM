@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Write_125463c8
 @[expose] public section
 
 /-- RAX at the padding's element read, from the header's carve. -/
-def rax40 : Sym := ((((run code jumps stops cHC.i (alS 5 cHC.toCut2.S)).getD []).find? (·.stop == .at iP)).bind
+def rax40 : Sym := ((((runU code jumps stops cHC.i (alS 5 cHC.toCut2.S)).getD []).find? (·.stop == .at iP)).bind
   (·.S.reg .rax)).getD (.lit 0)
 
 def peX : Sym := add (.var 38) (.var 40)

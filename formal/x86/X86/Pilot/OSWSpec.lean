@@ -19,7 +19,7 @@ open X86.Code.F.Open_slot_weights_a7fa06b0
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The loops' invariant: the outer head before segment `s`, the inner head before entry `j`. -/
 def Inv (k D : Nat) (m : MachineData) (blk p : BitVec 64) (n : Nat) (st : MachineState) : Prop :=

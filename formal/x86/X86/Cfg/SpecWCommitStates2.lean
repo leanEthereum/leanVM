@@ -13,7 +13,7 @@ open X86.Sym X86.Code.F.New_call_32d0c18a
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from `memcpy`**: the next block, or the column done: the return, or the next slot's head. -/
 theorem backW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t g : Nat} (st : MachineState)

@@ -21,7 +21,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost] {R : Nat} {m : MachineData} {c1 c2 : BitVec 64} {n1 n2 : Nat} {s e : Nat}
+variable [AllocModel] [XHostV] {R : Nat} {m : MachineData} {c1 c2 : BitVec 64} {n1 n2 : Nat} {s e : Nat}
   {m1 m1' : MachineData}
 
 theorem outB (he : e ≤ nOf m) {t : Nat} (h1 : s ≤ t) (h2 : t < e) {p : BitVec 64}

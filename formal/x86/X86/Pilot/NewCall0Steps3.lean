@@ -38,7 +38,7 @@ theorem inc_val (n : Nat) :
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [← BitVec.ofNat_add]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

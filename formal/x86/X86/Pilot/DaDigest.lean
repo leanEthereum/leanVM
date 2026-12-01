@@ -119,7 +119,7 @@ theorem wI_ok : (wI.S0.reg .rsp == some (.ptr 0 2160) && wI.S0.reg .rbx == some 
     wI.S0.reg .rbp == some (.load 0 2144 8) && wI.S0.mem == []) = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 def outOf (m : MachineData) : BitVec 64 := m.regs.get64 .rdi
 def rtOf (m : MachineData) : BitVec 64 := m.regs.get64 .rsi
@@ -180,10 +180,10 @@ def Post (m m' : MachineData) : Prop :=
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
-omit [XHost] in
+omit [XHostV] in
 theorem g_add (m : MachineData) : G m + BitVec.ofNat 64 2152 = rspOf m := BitVec.sub_add_cancel _ _
 
-omit [XHost] in
+omit [XHostV] in
 theorem g_nat {m : MachineData} (h : 2152 ≤ (rspOf m).toNat) : (G m).toNat = (rspOf m).toNat - 2152 := by
   unfold G
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
@@ -205,7 +205,7 @@ theorem tables {m : MachineData} (hpre : Pre m) {d : DataMem} (hf : SameOutside 
   · rw [rhoBytes_length] at hi; range_omega
   · rw [piBytes_length] at hi; range_omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The test's value: the word's low 10 bits zero. -/
 theorem test_eq (x : BitVec 64) :
     CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (UnOp.apply (.zext .W16) .W32 x) (BitVec.ofNat 64 1023))
@@ -223,7 +223,7 @@ theorem test_eq (x : BitVec 64) :
     simp only [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_ofNat, Nat.reduceMod, Nat.reducePow, hand]
     omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- A 2-byte load of a mapped word: its low 16 bits. -/
 theorem wordN2 {d : DataMem} {a : BitVec 64} (hm : Mapped d a 8) :
     (wordN d a 2).toNat = (word d a).toNat % 65536 := by
@@ -242,7 +242,7 @@ theorem wordN2 {d : DataMem} {a : BitVec 64} (hm : Mapped d a 8) :
   omega
 
 
-omit [XHost] in
+omit [XHostV] in
 /-- The option's tag test. -/
 theorem tag_test : ∀ b < 256, (low .W8 (BitVec.ofNat 64 b) == low .W8 (BitVec.ofNat 64 1)) = (b == 1) := by
   decide +kernel
@@ -308,21 +308,21 @@ structure AtK1 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   fix : Fix m st.data.dmem
   df : st.data.df = m.df
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of part of a range at a base's offset is a byte of a larger range at a nearer offset. -/
 theorem inRange_shift {a p : BitVec 64} {o n o' n' : Nat} (h : InRange (a + BitVec.ofNat 64 o) n p) (h1 : o' ≤ o)
     (h2 : o + n ≤ o' + n') (hw : a.toNat + o' + n' ≤ 2 ^ 64) : InRange (a + BitVec.ofNat 64 o') n' p := by
   revert h
   range_omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem inRange_shift0 {a p : BitVec 64} {o n n' : Nat} (h : InRange (a + BitVec.ofNat 64 o) n p) (h2 : o + n ≤ n')
     (hw : a.toNat + n' ≤ 2 ^ 64) : InRange a n' p := by
   have h' := inRange_shift (o' := 0) (n' := n') h (Nat.zero_le _) (by omega) (by omega)
   rwa [BitVec.add_zero] at h'
 
 
-omit [XHost] in
+omit [XHostV] in
 /-- `newS` reads four IV words and four root words. -/
 theorem newS_congr {iv iv' pu pu' : Nat → BitVec 64} (hi : ∀ j < 4, iv j = iv' j) (hp : ∀ j < 4, pu j = pu' j) :
     newS iv pu = newS iv' pu' := by
@@ -576,7 +576,7 @@ structure LP (m : MachineData) (d0 : DataMem) (t : Nat) (st : MachineState) : Pr
   kept : Kept d0 st.data.dmem
   df : st.data.df = m.df
 
-omit [XHost] in
+omit [XHostV] in
 theorem LP.step {m : MachineData} {d0 : DataMem} {t : Nat} {st st' : MachineState} (h : LP m d0 t st)
     (h1 : st'.data.regs.get64 .rbp = st.data.regs.get64 .rbp) (h2 : st'.data.regs.get64 .r15 = st.data.regs.get64 .r15)
     (h3 : st'.data.regs.get64 .rbx = st.data.regs.get64 .rbx) {R : BitVec 64 → Prop}
@@ -605,14 +605,14 @@ theorem LP.osp {m : MachineData} (hpre : Pre m) {d0 : DataMem} {t : Nat} {st : M
     rcases hp with hp | hp <;> revert hp <;> range_omega]
   exact h.l0.osp
 
-omit [XHost] in
+omit [XHostV] in
 /-- A state word of a sponge in memory: its lane. -/
 theorem lane_word {d : DataMem} {a : BitVec 64} {s : Sponge} (h : spongeOf d a = s) {j : Nat} (hj : j < 25) :
     word d (a + BitVec.ofNat 64 (24 + 8 * j)) = (lane s.state j).toBitVec := by
   rw [← h]
   simp only [spongeOf, X86.Pilot.SpongeModel.lane_ofFn _ hj, UInt64.toBitVec_ofBitVec]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A sponge with no challenge and nothing pending, its state's words given. -/
 theorem sponge_of_words {d : DataMem} {a : BitVec 64} {s : Sponge} (hp : s.pending = []) (hg : s.ground = none)
     (hw : ∀ j < 25, word d (a + BitVec.ofNat 64 (24 + 8 * j)) = (lane s.state j).toBitVec)
@@ -735,7 +735,7 @@ theorem lp_fr {m : MachineData} (hpre : Pre m) {d0 : DataMem} {t : Nat} {st : Ma
     SameOutside m.dmem st.data.dmem (InRange (G m) 2152) :=
   (h.fix hpre).fr
 
-omit [XHost] in
+omit [XHostV] in
 theorem lp_kept {m : MachineData} {d0 : DataMem} {t : Nat} {st : MachineState} (h : LP m d0 t st) :
     Kept m.dmem st.data.dmem :=
   h.l0.fix.kept.trans h.kept
@@ -875,7 +875,7 @@ theorem atA_of {k : Nat} {m : MachineData} (hpre : Pre m) {d0 : DataMem} {t : Na
   · exact .inr hp
   · exact .inl (inRange_shift0 hp (by omega) (by omega))
 
-omit [XHost] in
+omit [XHostV] in
 theorem absorb_len (s : Sponge) (hs : s.pending = []) (c0 c1 tg : BitVec 64) : (absorb s c0 c1 tg).pending.length = 1 := by
   simp [absorb, hs]
 
@@ -1229,12 +1229,12 @@ theorem khPre2 {k : Nat} {m : MachineData} (hpre : Pre m) {t : Nat} {st : Machin
   · rw [hF]; exact hpre.rhoG.mono (Nat.le_refl _) (by omega)
   · rw [hF]; exact hpre.piG.mono (Nat.le_refl _) (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 theorem le8_getElem (w : BitVec 64) {i : Nat} (h : i < (le8 w).length) :
     (le8 w)[i] = UInt8.ofNat (w.toNat / 256 ^ i) := by
   simp [le8]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The hash buffer's 64 bytes: the root's, the limbs' little-endian bytes, sixteen zeros. -/
 theorem buf_bytes {d dr : DataMem} {a r c0 c1 : BitVec 64} (hm : Mapped d a 64) (hmr : Mapped dr r 32)
     (hb : ∀ i < 4, word d (a + BitVec.ofNat 64 (8 * i)) = word dr (r + BitVec.ofNat 64 (8 * i)))
@@ -1375,7 +1375,7 @@ theorem toRet {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t
   · rw [hm1.regs .r15 _ h15, hL 2136 (by omega)]; exact h.s4
   · rw [hm1.regs .rbp _ hbp, hL 2144 (by omega)]; exact h.s5
 
-omit [XHost] in
+omit [XHostV] in
 theorem trunc_lab (x : BitVec 64) (h : x.toNat < 2 ^ 32) : UnOp.apply .trunc .W32 x = x := by
   apply BitVec.eq_of_toNat_eq
   simp only [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth]

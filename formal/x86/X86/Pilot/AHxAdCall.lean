@@ -25,7 +25,7 @@ open X86.Pilot.AHxAr (ptW szW)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem step321 {k : Nat} (hp : Placed code k)
     (hlog : Spec (Labels.label logL) ExecLogAt.Pre ExecLogAt.PostM)

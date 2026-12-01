@@ -49,7 +49,7 @@ open X86
 @[expose] public section
 
 /-- The pool task of `MerkleTree::from_leaves` under `PreR` (its range's parents only), in the program. -/
-theorem merkleTaskR [XHost] (h : Host.prog = X86.Code.prog) :
+theorem merkleTaskR [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_de135192.offset) NC24.R.PreR NC24.Post :=
   NC24.R.spec (X86.Code.F.New_call_de135192.placed h)
     (Spec.at_entry (X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a.placed h)

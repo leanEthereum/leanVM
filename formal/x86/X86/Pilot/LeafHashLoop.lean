@@ -17,7 +17,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.LeafHashWalk
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- At the copy loop's head with `i` rows copied. -/
 structure AtL (k : Nat) (m : MachineData) (p : BitVec 64) (i : Nat) (st : MachineState) : Prop where
@@ -53,12 +53,12 @@ theorem fword {E : Env} {S : SState} {d : MachineData} {m : MachineData} (hm : M
     word d.dmem (B m + BitVec.ofNat 64 o) = (loadSym S.mem 0 o 8).eval E :=
   hm.word hwf (by rw [hrg]; rfl) hb ho
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem unch_eq {S : SState} {os : List Nat} (h : unch S os = true) {o : Nat} (ho : o ∈ os) :
     loadSym S.mem 0 o 8 = .load 0 o 8 :=
   beq_iff_eq.mp (List.all_eq_true.mp h o ho)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The image's zero prefix: a leaf's byte there is zero. -/
 theorem leafB_lo {m : MachineData} {j o : Nat} (ho : o < imOf m.dmem (sfOf m) - rbOf m.dmem (sfOf m)) :
     leafB m j o = 0 := by
@@ -66,7 +66,7 @@ theorem leafB_lo {m : MachineData} {j o : Nat} (ho : o < imOf m.dmem (sfOf m) - 
   rw [leafL_getD (by omega)]
   simp only [ho, ↓reduceIte]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A byte of a mapped range is data memory. -/
 theorem mapped_in {d : DataMem} {a q : BitVec 64} {n : Nat} (hm : Mapped d a n) (h : InRange a n q) :
     (d.get? q).isSome := by
@@ -75,7 +75,7 @@ theorem mapped_in {d : DataMem} {a q : BitVec 64} {n : Nat} (hm : Mapped d a n) 
   rw [← e]
   exact hm _ h
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem inR_self {p : BitVec 64} {x L : Nat} (h : x < L) (hL : L < 2 ^ 64) : InRange p L (p + BitVec.ofNat 64 x) := by
   unfold InRange
   rw [BitVec.add_comm, BitVec.add_sub_cancel, lt64 (by omega)]

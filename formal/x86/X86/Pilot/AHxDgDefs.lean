@@ -73,7 +73,7 @@ def fD (lo hi mk : BitVec 64) (st db K j : Nat) : Nat × W2 :=
   ((K + j) % 2 ^ 32, (gpT ((digB lo hi mk (BitVec.ofNat 64 ((st + j * db) % 2 ^ 32))).toNat % 2 ^ 32), 0#64))
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The model's run from base `K` on the entry's `Mem`, digits of `lo + 2^64 hi` from `start`. -/
 def runD (m : MachineData) (lo hi : BitVec 64) (st K : Nat) : Option MemW :=

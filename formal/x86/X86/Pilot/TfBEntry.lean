@@ -58,7 +58,7 @@ theorem big_nat {x y : BitVec 64} (h : (!(CmpOp.apply .eq .W64 (BinOp.apply .udi
     rw [e] at h2; omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The entry**: path A to the return, path B to the division at 65. -/
 theorem entry {k : Nat} (hp : Placed code k)

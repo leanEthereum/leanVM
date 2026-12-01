@@ -234,14 +234,14 @@ theorem env2 [Labels] (hpre : Pre m) {d : MachineData} {i j j' : Nat}
 /-! ## The points -/
 
 /-- The outer head at element `i`: elements `0` to `i - 1` freed. -/
-structure Hd [XHost] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
+structure Hd [XHostV] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 13)
   pt : Pt m st.data (pre m i)
   lt : i < nM m
   r15 : reg st.data .r15 = BitVec.ofNat 64 i
 
 /-- After element `i`'s string. -/
-structure Sd [XHost] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
+structure Sd [XHostV] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 21)
   pt : Pt m st.data (pre m i ++ bufB m.dmem (el m i))
   lt : i < nM m
@@ -249,7 +249,7 @@ structure Sd [XHost] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) :
   r12 : reg st.data .r12 = el m i
 
 /-- The inner head at inner vector `j` of element `i`. -/
-structure Id [XHost] (k : Nat) (m : MachineData) (i j : Nat) (st : MachineState) : Prop where
+structure Id [XHostV] (k : Nat) (m : MachineData) (i j : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 27)
   pt : Pt m st.data (pre m i ++ (bufB m.dmem (el m i) ++ ins m.dmem (el m i) j))
   lt : i < nM m
@@ -260,7 +260,7 @@ structure Id [XHost] (k : Nat) (m : MachineData) (i j : Nat) (st : MachineState)
   r13 : reg st.data .r13 = BitVec.ofNat 64 (ln2 m i - j)
 
 /-- After inner vector `j` of element `i`. -/
-structure Bd [XHost] (k : Nat) (m : MachineData) (i j : Nat) (st : MachineState) : Prop where
+structure Bd [XHostV] (k : Nat) (m : MachineData) (i j : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 32)
   pt : Pt m st.data (pre m i ++ (bufB m.dmem (el m i) ++ ins m.dmem (el m i) (j + 1)))
   lt : i < nM m
@@ -271,7 +271,7 @@ structure Bd [XHost] (k : Nat) (m : MachineData) (i j : Nat) (st : MachineState)
   r13 : reg st.data .r13 = BitVec.ofNat 64 (ln2 m i - j)
 
 /-- After element `i`'s inner loop. -/
-structure Td [XHost] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
+structure Td [XHostV] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 36)
   pt : Pt m st.data (pre m i ++ (bufB m.dmem (el m i) ++ ins m.dmem (el m i) (ln2 m i)))
   lt : i < nM m
@@ -279,7 +279,7 @@ structure Td [XHost] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) :
   r12 : reg st.data .r12 = el m i
 
 /-- After element `i`'s outer buffer. -/
-structure Ud [XHost] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
+structure Ud [XHostV] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 41)
   pt : Pt m st.data (pre m (i + 1))
   lt : i < nM m
@@ -293,7 +293,7 @@ theorem ptr10 [Labels] {d : MachineData} {i : Nat} {R : List (BitVec 64 × Nat)}
 /-! ## The steps -/
 
 /-- **The outer head**: the string's capacity, then nothing or `free` on its buffer. -/
-theorem head [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem head [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) {i : Nat} {st : MachineState} (h : Hd k m i st) : Eventually (stepX) (Sd k m i) st := by
   obtain ⟨hwf, hem, hes⟩ := env1 hpre h.pt h.lt (vars := fun _ => 0) (ret := (Host.addrOf (k + 21)).toBitVec)
   have hn : i < 2 ^ 64 := by have := (reg m .rsi).isLt; have := h.lt; unfold nM at *; omega
@@ -324,7 +324,7 @@ theorem head [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label 
     rw [buf_ne hc0]; exact hpt
 
 /-- **After the string**: the inner count, then the inner head or the end of the inner loop. -/
-theorem sstep [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} {st : MachineState} (h : Sd k m i st) :
+theorem sstep [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} {st : MachineState} (h : Sd k m i st) :
     Eventually (stepX) (fun st' => Td k m i st' ∨ Id k m i 0 st') st := by
   obtain ⟨hwf, hem, hes⟩ := env1 hpre h.pt h.lt (vars := fun _ => 0) (ret := 0)
   have hm : Match (Env.ofMachine st.data [(F m, 72), (el m i, 48)] (fun _ => 0) 0) sS st.data :=
@@ -362,7 +362,7 @@ theorem sstep [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} {s
       unfold vv; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
 /-- **The inner head**: the inner vector's capacity, then nothing or `free` on its buffer. -/
-theorem istep [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem istep [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) {i j : Nat} {st : MachineState} (h : Id k m i j st) :
     Eventually (stepX) (Bd k m i j) st := by
   obtain ⟨hwf, him, his⟩ := env2 hpre h.pt h.lt (Nat.le_of_lt h.jl) h.jl (vars := fun _ => 0)
@@ -400,7 +400,7 @@ theorem istep [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label
     exact hpt'
 
 /-- **After an inner vector**: the next inner head, or the end of the inner loop. -/
-theorem bstep [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i j : Nat} {st : MachineState}
+theorem bstep [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i j : Nat} {st : MachineState}
     (h : Bd k m i j st) : Eventually (stepX) (fun st' => Id k m i (j + 1) st' ∨ Td k m i st') st := by
   obtain ⟨hwf, -, -⟩ := env2 hpre h.pt h.lt h.jl h.jl (vars := fun _ => 0) (ret := 0)
   have hm : Match (Env.ofMachine st.data [(F m, 72), (el m i, 48), (inr m i j, 24)] (fun _ => 0) 0) iS st.data :=

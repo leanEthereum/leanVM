@@ -71,7 +71,7 @@ structure Row (d : DataMem) (self : BitVec 64) (L : Nat) (b : BitVec 64) (nb : N
   rk : Apart (TransformCache.rowAt d self L) (8 * L) f nf
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The stack: `__rust_alloc`'s window and the frame. -/
 def W (m : MachineData) : BitVec 64 := WR 160 m

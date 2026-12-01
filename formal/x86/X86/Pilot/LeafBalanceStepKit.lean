@@ -80,9 +80,9 @@ theorem n_congr {d d' : DataMem} {p : BitVec 64} (h : ∀ q, InRange p 280 q →
   rw [StackOpenPs.word_in (o := 224) (by decide) h]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a vector's block is data memory. -/
 theorem vec_mapped {d : DataMem} {v : BitVec 64} {e : Nat} (h : VecAt d v e) {q : BitVec 64}
     (hq : InRange (ptrAt d v) (e * capAt d v) q) : (d.get? q).isSome := by
@@ -93,13 +93,13 @@ theorem vec_mapped {d : DataMem} {v : BitVec 64} {e : Nat} (h : VecAt d v e) {q 
   have := hM (q - ptrAt d v).toNat (by unfold InRange at hq; rw [Nat.mul_comm]; exact hq)
   rwa [e1] at this
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of the prover state's vectors' blocks is data memory. -/
 theorem psCap_mapped {d : DataMem} {p : BitVec 64} (h : PSOk d p) {q : BitVec 64} (hq : PsCap d p q) :
     (d.get? q).isSome :=
   hq.elim (vec_mapped h.stream) (vec_mapped h.merkle)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`Body` through writes** within `Wr` that avoid the saves and the fixed words. -/
 theorem Body.keep {K : Nat} {m : MachineData} {st st' : MachineState} (h : Body K m st) {X : BitVec 64 → Prop}
     (hX : ∀ q, X q → Wr K m q) (hf : SameOutside st.data.dmem st'.data.dmem X)
@@ -121,7 +121,7 @@ theorem Body.keep {K : Nat} {m : MachineData} {st st' : MachineState} (h : Body 
   ⟨hrsp, hrbp, h.saves.keep hf hsv, h.ws.keep hf hws, hdf, (h.fr.trans hf).mono fun q hq => hq.elim id (hX q),
     fun q hq hs => hko q hq hs (h.ko q hq hs), hps, hg, hpsS, hpsV, hpc, hn4, hso, hmks⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- `Body`'s facts on the prover state's blocks' origin and the hints, the headers and the hints kept. -/
 theorem Body.soMks {K : Nat} {m : MachineData} {st : MachineState} {d' : DataMem} (h : Body K m st)
     (hh : ∀ q, InRange (at' (psR m) 232) 48 q → d'.get? q = st.data.dmem.get? q)
@@ -129,7 +129,7 @@ theorem Body.soMks {K : Nat} {m : MachineData} {st : MachineState} {d' : DataMem
     (∀ q, PsCap d' (psR m) q → PsBlk m q ∨ m.dmem.get? q = none) ∧ MkSep d' (psR m) :=
   ⟨fun q hq => h.so q ((psCap_congr hh q).mp hq), MkSep.congr h.mks hh hmk⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- `Body`'s facts on the prover state's blocks and count, the state's 280 bytes kept. -/
 theorem Body.pc_n4 {K : Nat} {m : MachineData} {st : MachineState} {d' : DataMem} (h : Body K m st)
     (hps : ∀ q, InRange (psR m) 280 q → d'.get? q = st.data.dmem.get? q) :

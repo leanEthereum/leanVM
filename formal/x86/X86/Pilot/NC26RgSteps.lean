@@ -20,7 +20,7 @@ open X86.Pilot.DispatchAlloc (RegKept)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Every registry entry as at the entry when the entry has `RegInv`. -/
 def RS (m d : MachineData) : Prop := RegInv m.dmem → ∀ q, live d.dmem q = live m.dmem q

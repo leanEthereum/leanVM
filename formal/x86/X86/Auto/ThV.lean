@@ -50,7 +50,7 @@ theorem node_addr (lev j : Nat) : (node lev j).addr = addrNode lev j := by
   simp only [Tweak.addr, node, addrNode, show (UInt8.ofNat 3 ||| UInt8.ofNat 0 <<< 5) = 3 by decide +kernel]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The precondition as views.** -/
 structure PreV (d : MachineData) : Prop where
@@ -70,7 +70,7 @@ def PostV (d d' : MachineData) : Prop :=
     dgAt d'.dmem (XmssTh.outOf d) = thH (HashHasher.ppB d) w (bytesOf d.dmem (XmssTh.plOf d) 32)) ∧
   Eff d.dmem d'.dmem [(XmssTh.F d, 1296), (XmssTh.outOf d, 16)] ∧ Saved d d'
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The address's bytes from the tweak's fields. -/
 theorem addrB_eq {d : MachineData} {w : Tweak} (h : TwAt d.dmem (HashHasher.twOf d) w) :
     HashHasher.addrB d = w.addr := by
@@ -82,7 +82,7 @@ theorem addrB_eq {d : MachineData} {w : Tweak} (h : TwAt d.dmem (HashHasher.twOf
     List.nil_append, List.map_cons, List.map_nil, List.cons_append, List.replicate, h0, h1, h2, h4, h5, h6, h7, h8,
     h9]
 
-omit [XHost] in
+omit [XHostV] in
 /-- `PostV` from `xmssTh`'s postcondition. -/
 theorem postV {d d' : MachineData} (hlen : XmssTh.plLen d = 32) (q : XmssTh.Post d d') : PostV d d' := by
   obtain ⟨he, hs⟩ := postTh q

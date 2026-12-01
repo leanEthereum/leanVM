@@ -22,7 +22,7 @@ open X86.Sym X86.Code.F.Layout_col_kappa_sources_b1db2fba X86.Alloc X86.AllocMod
 section
 
 variable [AllocModel]
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `bAt`, `wAt`, `pAt`, `qAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -91,7 +91,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`layoutColKappaSources`, its tables from the image**: under `PreImg`. -/
-theorem layoutColKappaSourcesImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem layoutColKappaSourcesImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Layout_col_kappa_sources_b1db2fba.offset) ColKappa.PreImg ColKappa.Post :=
   (_root_.X86.Pilot.layoutColKappaSources h hlibc).pre fun _ hm => hm.toOld
 
@@ -111,7 +111,7 @@ open X86.Pilot.DropSeq (K pM nM W OwnB Core)
 section
 
 variable [AllocModel]
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `jt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -137,7 +137,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`drop_d4`, its tables from the image**: under `PreImg`. -/
-theorem drop_d4Img [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem drop_d4Img [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Drop_41d1754b.offset) Drop4.PreImg Drop4.Post :=
   (_root_.X86.Pilot.drop_d4 h hlibc).pre fun _ hm => hm.toOld
 
@@ -154,7 +154,7 @@ open X86.Pilot.FieldMul (tableAddr)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `tAl` from the loaded image, alignments from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where
@@ -200,7 +200,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
 end
 
 /-- **`fieldAxpy`, its tables from the image**: under `PreImg`. -/
-theorem fieldAxpyImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
+theorem fieldAxpyImg [XHostV] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
     Spec (Host.addrOf X86.Code.F.Field_axpy_9a733bc7.offset) FieldAxpy.PreImg FieldAxpy.Post :=
   (_root_.X86.Pilot.fieldAxpy h).pre fun _ hm => hm.toOld hal
 
@@ -216,7 +216,7 @@ open X86.Sym X86.Model.Keccak X86.Code.F.Hash_keccak_f_9e91eb10
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `rhoAt`, `piAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -266,7 +266,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`keccakF`, its tables from the image**: under `PreImg`. -/
-theorem keccakFImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem keccakFImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Hash_keccak_f_9e91eb10.offset) KeccakF.PreImg KeccakF.Post :=
   (_root_.X86.Pilot.keccakF h).pre fun _ hm => hm.toOld
 
@@ -283,7 +283,7 @@ open X86.Pilot.KeccakF (rcL rcBytes rc_word rcBytes_length tbl a A lanesAt round
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -313,12 +313,12 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`permute`, its tables from the image**: under `PreImg`. -/
-theorem permuteImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem permuteImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Lanes_permute_d8b14267.offset) Permute.PreImg Permute.Post :=
   (_root_.X86.Pilot.permute h).pre fun _ hm => hm.toOld
 
 /-- **`keccak256KeccakF`, its tables from the image**: under `PreImg`. -/
-theorem keccak256KeccakFImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem keccak256KeccakFImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Keccak256_keccak_f_eceb2b89.offset) Permute.PreImg Permute.Post :=
   (_root_.X86.Pilot.keccak256KeccakF h).pre fun _ hm => hm.toOld
 

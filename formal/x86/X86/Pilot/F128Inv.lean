@@ -294,7 +294,7 @@ end
 /-! ## The contract -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 def c0Of (m : MachineData) : BitVec 64 := m.regs.get64 .rdi
 def c1Of (m : MachineData) : BitVec 64 := m.regs.get64 .rsi
@@ -305,7 +305,7 @@ def W (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 184
 /-- The walks' region, 120 below the return address (16-byte aligned). -/
 def B0 (m : MachineData) : BitVec 64 := W m + BitVec.ofNat 64 64
 
-omit [XHost] in
+omit [XHostV] in
 theorem b0_add (m : MachineData) : B0 m + BitVec.ofNat 64 120 = rspOf m := by
   unfold B0 W
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]

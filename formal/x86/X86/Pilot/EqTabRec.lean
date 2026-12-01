@@ -44,7 +44,7 @@ structure Mid (D : Nat) (m : MachineData) (q h : BitVec 64) (d : MachineData) : 
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Where the recursive call returns. -/
 structure At85 (D k : Nat) (m : MachineData) (q h : BitVec 64) (st : MachineState) : Prop where

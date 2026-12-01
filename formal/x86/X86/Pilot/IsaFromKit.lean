@@ -61,7 +61,7 @@ theorem getD_tuple (gp : Nat → BitVec 64) {es : List Nat} {ws : List (BitVec 6
       split <;> rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem tup_getD (m : MachineData) (pc s : Nat) : (tupM m pc).getD s 0 =
     if s < cntM m pc then gpD m.dmem (expM m pc s) else if s < cntM m pc + 4 then wdM m pc (s - cntM m pc) else 0 := by
@@ -73,7 +73,7 @@ end
 /-! ## The frame -/
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem inK_iff {m : MachineData} (hpre : Pre m) {q : BitVec 64} :
     InRange (K m) (stack + 1800) q ↔ (K m).toNat ≤ q.toNat ∧ q.toNat < (K m).toNat + (stack + 1800) := by
@@ -98,7 +98,7 @@ theorem Pre.fr0 {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem
     (by omega_only [hK, hB, h0])
   exact ⟨hm, hn, by unfold Apart; omega_only [hK, hB, h0, kg]⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ws1_off (m : MachineData) (P : BitVec 64) : ∀ p ∈ ws1 m P, 72 ≤ p.1 ∧ p.1 + 8 ≤ 464 := by
   intro p hp
   simp only [ws1, pushW, hdrW, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp

@@ -48,7 +48,7 @@ theorem word_bytes {d d' : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Bytes
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, h' _ (by omega), h _ (by omega)]
 
 /-- **`g_pow` over two memories holding its tables.** -/
-theorem gpE_eq [XHost] {d d' : DataMem} (hl : BytesAt d GPow.loT X86.Tables.gLow.data.toList)
+theorem gpE_eq [XHostV] {d d' : DataMem} (hl : BytesAt d GPow.loT X86.Tables.gLow.data.toList)
     (hh : BytesAt d GPow.hiT X86.Tables.gHigh.data.toList) (hl' : BytesAt d' GPow.loT X86.Tables.gLow.data.toList)
     (hh' : BytesAt d' GPow.hiT X86.Tables.gHigh.data.toList) (x : BitVec 64) : DigH.gpE d x = DigH.gpE d' x := by
   have h32 : x.toNat % 2 ^ 32 < 2 ^ 32 := Nat.mod_lt _ (by decide)
@@ -58,7 +58,7 @@ theorem gpE_eq [XHost] {d d' : DataMem} (hl : BytesAt d GPow.loT X86.Tables.gLow
     exact word_bytes hl hl' (by rw [lo_len]; omega)
   · rw [word_bytes hl hl' (by rw [lo_len]; omega), word_bytes hh hh' (by rw [hi_len]; omega)]
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **`g_pow`'s tables as at the entry.** -/
 theorem tbl_st (hx : PX m) {d : DataMem} (hfr : Fr m d0 d) (h0 : NewCall0XComp.M0 m i d0) :
@@ -72,7 +72,7 @@ theorem gpE_st (hx : PX m) {d : DataMem} (hfr : Fr m d0 d) (h0 : NewCall0XComp.M
   gpE_eq (tbl_st hx hfr h0).1 (tbl_st hx hfr h0).2 (ImageFacts.gPow_tables hx.img).1
     (ImageFacts.gPow_tables hx.img).2 x
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- **A group's index** from its digits: the fold from the last digit. -/
 theorem digN_eq {d : DataMem} {p : BitVec 64} {n : Nat} {f : Nat → Nat} (hn : n ≤ 32)
     (hf : ∀ j < n, ((d.get? (p + BitVec.ofNat 64 j)).getD 0).toNat = f j) (hlt : ∀ j < n, f j < 4) :
@@ -99,7 +99,7 @@ theorem digN_eq {d : DataMem} {p : BitVec 64} {n : Nat} {f : Nat → Nat} (hn : 
     rw [Nat.mod_eq_of_lt (by omega_only [hb, hp, hfk, h4])]
     omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- **A vector's 16-byte elements** from its two-word limbs, the high one zero. -/
 theorem elV_of {d : DataMem} {p : BitVec 64} {n : Nat} {lo : Nat → BitVec 64}
     (h : ∀ t < n, PushKit.elem d p 2 t = [lo t, 0]) :

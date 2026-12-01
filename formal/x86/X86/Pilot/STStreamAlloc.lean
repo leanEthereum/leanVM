@@ -121,7 +121,7 @@ theorem cpyPre {m d : MachineData} (hpre : Pre m) {q : BitVec 64} (hn : nOf m �
   · unfold Apart; omega_only [hz, hW, h0, w0, nW]
   · rw [hsp, hB]; omega_only [h0, al]
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`name.to_string()`**: from the call of `__rust_alloc`, its block and the copy, to directive 64. -/
 theorem copyStep {k : Nat} (hp : Placed code k)

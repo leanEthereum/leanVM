@@ -36,7 +36,7 @@ theorem inRange_none {d : DataMem} {p q : BitVec 64} {n : Nat} (h : ∀ i < n, d
   exact h _ hq
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- At the size computation (28). -/
 structure A28 (k D : Nat) (m : MachineData) (blk : BitVec 64) (st : MachineState) : Prop where

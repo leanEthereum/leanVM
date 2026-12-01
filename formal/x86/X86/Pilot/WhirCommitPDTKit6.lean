@@ -22,9 +22,9 @@ theorem limW_sub {l l' : List Nat} (hs : ∀ o ∈ l', o ∈ l) {lim : List (Nat
   exact fun r hr => ⟨(h r hr).1, fun o ho => (h r hr).2 o (hs o ho)⟩
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `NotW` through a change of memory keeping the leaves' and the rows' frame words. -/
 theorem NotW.of_fw {l : List Nat} {m : MachineData} {d d' : DataMem} {x : BitVec 64} (h : NotW l m d' x)
     (e176 : fw m d' 176 = fw m d 176) (e112 : fw m d' 112 = fw m d 112) (e120 : fw m d' 120 = fw m d 120) :

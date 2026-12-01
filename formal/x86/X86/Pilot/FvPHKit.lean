@@ -25,9 +25,9 @@ hints' header. -/
 def hprot : List (Nat × Nat) := prot ++ [(40, 48), (6400, 6424)]
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem hp_mem {r : Nat × Nat} (h : r ∈ prot ∨ r = (40, 48) ∨ r = (6400, 6424)) : r ∈ hprot := by
   unfold hprot; rcases h with h | h | h
   · exact List.mem_append_left _ h
@@ -51,7 +51,7 @@ theorem keepF_fw (hpre : Pre K Kn M m) {d d' : DataMem} {lim : List (Nat × Nat 
   rw [hq] at this
   cases this
 
-omit [XHost] in
+omit [XHostV] in
 /-- The instructions' block, if any: owned. -/
 theorem ops_own {d : DataMem} {F : List (BitVec 64 × Nat)} (hS : HS m d F) {ops : List (List Nat)}
     (ho : OpsAt d (fa m 480) ops) (hc : capAt d (fa m 480) ≠ 0) :

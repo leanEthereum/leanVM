@@ -13,7 +13,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.New_call_fc11af1c X86.Pilot.NC32Walks
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Element `j` owned**: the source element into slot `j`, the next turn. -/
 theorem mStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (st : MachineState)

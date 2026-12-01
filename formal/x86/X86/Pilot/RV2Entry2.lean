@@ -22,7 +22,7 @@ open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem words_dc {m : MachineData} (hpre : Pre m) {t : List (Nat × BitVec 64)} (hok : offOk t = true)
     {d1 d2 : DataMem} (hw : WordsAt d1 (B m) t) (hmap : Mapped d1 (B m) 280)
@@ -40,7 +40,7 @@ theorem words_dc {m : MachineData} (hpre : Pre m) {t : List (Nat × BitVec 64)} 
       rw [← e, hX] at h1
       exact absurd h1 (by decide)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem b64 (m : MachineData) (x : Nat) :
     B m + BitVec.ofNat 64 64 + BitVec.ofNat 64 x = B m + BitVec.ofNat 64 (64 + x) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]

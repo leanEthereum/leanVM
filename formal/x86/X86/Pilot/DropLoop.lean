@@ -1206,7 +1206,7 @@ section
 variable [AllocModel] {sh : Shape}
 
 /-- **A call leaf**: `free` on the current vector's buffer, then the next boundary. -/
-theorem at_call [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData} (hpre : Pre sh m)
+theorem at_call [XHostV] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData} (hpre : Pre sh m)
     (hoff : offOk sh = true) {B : Bnd} {i : Nat} (hv : ValidP sh m B.ph B.v i) (hat : At sh m B i d) {k jr : Nat}
     {S : SState} {st : MachineState}
     (hm : Match (Env.ofMachine d (R sh m B.ph i) (fun _ => 0) (Host.addrOf (k + jr)).toBitVec) S st.data)
@@ -1262,7 +1262,7 @@ theorem at_call [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) {m
 
 variable (sh) in
 /-- The return. -/
-def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHostV] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post sh m st.data
 
 /-- The callee-saved registers at the exit. -/
@@ -1286,7 +1286,7 @@ theorem exit_cs [Labels] {m d : MachineData} (hpre : Pre sh m) (hoff : offOk sh 
     exact absurd h3 (by decide)
 
 /-- **A `ret` leaf**: the return, every block freed. -/
-theorem ret_exit [XHost] {m d : MachineData} (hpre : Pre sh m) (hoff : offOk sh = true) {B : Bnd} {i : Nat}
+theorem ret_exit [XHostV] {m d : MachineData} (hpre : Pre sh m) (hoff : offOk sh = true) {B : Bnd} {i : Nat}
     (hv : ValidP sh m B.ph B.v i) (hat : At sh m B i d) {ret : BitVec 64} {S : SState} {st : MachineState}
     (hm : Match (Env.ofMachine d (R sh m B.ph i) (fun _ => 0) ret) S st.data) (hww : writesWithin S [(1, 0, 8)] = true)
     (hsp : S.reg .rsp = some (.ptr 1 ((sh.P + 16 : Nat) : Int)))
@@ -1298,7 +1298,7 @@ theorem ret_exit [XHost] {m d : MachineData} (hpre : Pre sh m) (hoff : offOk sh 
   · rw [show sh.P + 16 = sh.P + 8 + 8 by omega, BitVec.ofNat_add, ← BitVec.add_assoc, rsp_eq]
 
 /-- **A tail jump to `free`** on the current vector's buffer, the last. -/
-theorem tail_exit [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData} (hpre : Pre sh m)
+theorem tail_exit [XHostV] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData} (hpre : Pre sh m)
     (hoff : offOk sh = true) {B : Bnd} {i : Nat} (hv : ValidP sh m B.ph B.v i) (hat : At sh m B i d)
     {ret : BitVec 64} {S : SState} {st : MachineState}
     (hm : Match (Env.ofMachine d (R sh m B.ph i) (fun _ => 0) ret) S st.data) (hww : writesWithin S [(1, 0, 8)] = true)
@@ -1838,7 +1838,7 @@ theorem entry_at [Labels] {m d : MachineData} (hpre : Pre sh m) (hoff : offOk sh
     · exact h.widen (by omega) (hpre.wNw.mono (by omega)) hpos
 
 /-- **The entry's return**: nothing to free. -/
-theorem entry_ret [XHost] {m : MachineData} (hpre : Pre sh m) {S : SState} {st : MachineState}
+theorem entry_ret [XHostV] {m : MachineData} (hpre : Pre sh m) {S : SState} {st : MachineState}
     (hm : Match (Env.ofMachine m (R sh m .pre 0) (fun _ => 0) 0) S st.data)
     (hwf : (Env.ofMachine m (R sh m .pre 0) (fun _ => 0) 0).WF) (hmem : S.mem = [])
     (hsp : S.reg .rsp = some (.ptr 1 ((sh.P + 16 : Nat) : Int)))
@@ -1856,7 +1856,7 @@ theorem entry_ret [XHost] {m : MachineData} (hpre : Pre sh m) {S : SState} {st :
   · exact exit_saved hm (r := 1) rfl hFm hpop (fun p hp => absurd hp List.not_mem_nil) fun q _ _ => rfl
 
 /-- **The contract**: placed anywhere, a code whose walks pass the check frees each owned buffer. -/
-theorem spec [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs : List Bnd} (hp : Placed c k)
+theorem spec [XHostV] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs : List Bnd} (hp : Placed c k)
     (hok : allOk sh c jt bs = true) (hfree : Spec (Labels.label "free") FreePre FreePost) :
     Spec (Host.addrOf k) (Pre sh) (Post sh) := by
   intro m hpre

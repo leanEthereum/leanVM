@@ -15,7 +15,7 @@ open X86.Sym X86.Code.F.Leaf_coord_at_a248cf66 X86.Pilot.CoordModel X86.Pilot.Xm
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 structure Head (k : Nat) (m : MachineData) (q : BitVec 64) (cs : List Coord) (j : Nat) (st : MachineState) :
     Prop where
@@ -62,7 +62,7 @@ theorem entryConst {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
   rw [load_eq (r := 1) rfl hpre.dec.mapped (by decide)]
   exact hv
 
-omit [XHost] in
+omit [XHostV] in
 /-- `x * 8` as the address offset `8 x`. -/
 theorem mul8 (x : BitVec 64) : x * BitVec.ofNat 64 8 = BitVec.ofNat 64 (8 * x.toNat) := by
   apply BitVec.eq_of_toNat_eq

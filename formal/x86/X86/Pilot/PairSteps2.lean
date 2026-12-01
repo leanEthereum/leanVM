@@ -101,7 +101,7 @@ theorem inL {g x : Nat} {lim : List (Nat × Nat × Nat)} {lo hi : Nat}
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem flagB_eq {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) :
     (wordN d (G m + BitVec.ofNat 64 79) 1).toNat = flagB m d :=
@@ -126,7 +126,7 @@ theorem pushes_of {m : MachineData} {d : DataMem} (h : ∀ o, o < 48 → o % 8 =
   · rw [l32]; rfl
   · rw [l40]; rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem rsp_entry {m : MachineData} :
     BinOp.apply .sub .W64 (BinOp.apply .and .W64 (SA m) (BitVec.ofNat 64 18446744073709551584))
       (BitVec.ofNat 64 2240) = G m + BitVec.ofNat 64 64 := by

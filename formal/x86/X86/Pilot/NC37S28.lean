@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Query `i`'s `what` block**: from the head to `__rust_alloc`'s return. -/
 theorem toAlloc {k : Nat} (hp : Placed code k)

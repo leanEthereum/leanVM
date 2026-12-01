@@ -21,7 +21,7 @@ open X86 X86.Sym X86.Cfg X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X8
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `field::mul`**: `Rd` and `Tr` as at the cut. -/
 theorem afterMul {m : MachineData} (hpre : Pre m) {g : G} {st st2 st3 : MachineState} (h : Rd m g st)

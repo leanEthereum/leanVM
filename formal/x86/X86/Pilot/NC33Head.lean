@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_e2812849 X86.Pilot.NC33Walks
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- At an arm's start: the pair and coefficient in R15, R13, `self` at R8. -/
 structure D36 (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
@@ -83,7 +83,7 @@ theorem roW0 {m : MachineData} (hpre : Pre m) {i : Nat} (hi : i ≤ eOf m) {d : 
   have h := roW hpre hi hf hnw ho hk (o := 0) hn
   rwa [BitVec.add_zero] at h
 
-omit [XHost] in
+omit [XHostV] in
 theorem q_eval {i S : Nat} (hi : 8 * i < 2 ^ 64) (hS : S < 2 ^ 64) :
     BinOp.apply .udiv .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 i) (BitVec.ofNat 64 8)) (BitVec.ofNat 64 S) =
       BitVec.ofNat 64 (8 * i / S) := by
@@ -93,7 +93,7 @@ theorem q_eval {i S : Nat} (hi : 8 * i < 2 ^ 64) (hS : S < 2 ^ 64) :
   rw [Nat.mod_eq_of_lt (a := i) (by omega), Nat.mod_eq_of_lt (a := S) hS, Nat.mod_eq_of_lt (a := 8) (by omega),
     Nat.mul_comm i 8, Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hi)]
 
-omit [XHost] in
+omit [XHostV] in
 theorem r_eval {i S : Nat} (hi : 8 * i < 2 ^ 64) (hS : S < 2 ^ 64) :
     BinOp.apply .umod .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 i) (BitVec.ofNat 64 8)) (BitVec.ofNat 64 S) =
       BitVec.ofNat 64 (8 * i % S) := by
@@ -103,16 +103,16 @@ theorem r_eval {i S : Nat} (hi : 8 * i < 2 ^ 64) (hS : S < 2 ^ 64) :
   rw [Nat.mod_eq_of_lt (a := i) (by omega), Nat.mod_eq_of_lt (a := S) hS, Nat.mod_eq_of_lt (a := 8) (by omega),
     Nat.mul_comm i 8, Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi)]
 
-omit [XHost] in
+omit [XHostV] in
 theorem add_self_ofNat (q : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 q) (BitVec.ofNat 64 q) = BitVec.ofNat 64 (2 * q) := by
   simp only [BinOp.apply, low_W64, ext_W64, ← BitVec.ofNat_add, Nat.two_mul]
 
-omit [XHost] in
+omit [XHostV] in
 /-- `row`'s range test, as `bad`. -/
 theorem whirBad (d : MachineData) :
     WhirRow.bad d = bad (d.regs.get64 .rsi) (d.regs.get64 .rdx) (d.regs.get64 .rcx) := rfl
-omit [XHost] in
+omit [XHostV] in
 theorem whir8Bad (d : MachineData) :
     WhirRow8.bad d = bad (d.regs.get64 .rsi) (d.regs.get64 .rdx) (d.regs.get64 .rcx) := rfl
 

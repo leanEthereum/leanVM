@@ -15,7 +15,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- **`multilinear::eq_table_serial`**: its contract (`Auto.ETS`) at its address in the program. -/
-theorem eqTableSerialAuto [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem eqTableSerialAuto [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Multilinear_eq_table_serial_5b3c2f89.offset) Auto.ETS.Pre Auto.ETS.Post :=
   Auto.ETS.spec (X86.Code.F.Multilinear_eq_table_serial_5b3c2f89.placed h) hlibc
     (Spec.at_entry (X86.Code.F.X86_mul_b93ad682.placed h) X86.Code.F.X86_mul_b93ad682.entry_at

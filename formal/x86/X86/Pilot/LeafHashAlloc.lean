@@ -26,7 +26,7 @@ theorem mul_nat (x y : BitVec 64) : (BinOp.apply .mul .W64 x y).toNat = x.toNat 
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_mul]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A part of the stack below the return address: mapped in any memory keeping the entry's, apart from the registry. -/
 theorem kpart {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) {a : BitVec 64} {n : Nat}

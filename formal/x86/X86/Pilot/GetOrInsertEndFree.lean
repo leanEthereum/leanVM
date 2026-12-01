@@ -78,7 +78,7 @@ theorem YF_Q {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {d : DataMem} (hF 
   · rw [inRange_iff (by omega), ha] at h; omega
   · rw [ha] at h; omega
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The old block freed**: from `w93`'s call leaf, `free`, `wF` and `fin` to the return. -/
 theorem endFree {k : Nat} (hp : Placed code k)

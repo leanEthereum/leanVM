@@ -26,7 +26,7 @@ open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 def smL : Label := X86.Code.F.Sample_527dd245.sym
 def mpL : Label := X86.Code.F.Merkle_paths_ccc77754.sym
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The state after the queries and the sample. -/
 abbrev zq (m : MachineData) (l : Nat) (y : WS) : WS := smp (sq (wpOf m) l y).2

@@ -18,7 +18,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {D : Nat} {m0 d m1 : MachineData} {lo hi a : BitVec 64} {s e : Nat}
+variable [XHostV] [AllocModel] {D : Nat} {m0 d m1 : MachineData} {lo hi a : BitVec 64} {s e : Nat}
 
 /-- `New_call_39`'s postcondition with the registry's effect. -/
 def PostR39 (m1 m1' : MachineData) : Prop := NC39Model.Post m1 m1' ∧ RegKept m1 m1'

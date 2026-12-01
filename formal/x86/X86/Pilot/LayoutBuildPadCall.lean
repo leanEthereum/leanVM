@@ -18,14 +18,14 @@ open X86.Pilot.KeccakF (tbl rcL rcBytes)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Table::padding`'s writes at a call from the frame. -/
 def padX (st : MachineData) (q : BitVec 64) : Prop :=
   InRange (Padding.outOf st) 24 q ∨ InRange base size q ∨ InRange (Padding.W st) (stack + 1192) q ∨
     st.dmem.get? q = none
 
-omit [XHost] in
+omit [XHostV] in
 theorem outInP {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {st : MachineData}
     (hdi : reg st .rdi = F m + 392#64) {q : BitVec 64} (hx : InRange (Padding.outOf st) 24 q) :
     InRange (B0 m) 752 q := by
@@ -34,7 +34,7 @@ theorem outInP {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre 
   rw [e] at hx
   exact inSub ((reg0 h).2.1.mono (by decide)) (by decide) hx
 
-omit [XHost] in
+omit [XHostV] in
 theorem wInP {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {st : MachineData}
     (hsp : rspOf st = B0 m) {q : BitVec 64} (hx : InRange (Padding.W st) (stack + 1192) q) :
     InRange (W D m) (wN D) q := by
@@ -53,7 +53,7 @@ theorem wInP {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D 
   have h2 := hx.2
   omega_only [h1, h2, r0, big2]
 
-omit [XHost] in
+omit [XHostV] in
 /-- What `padding`'s writes are, seen from the entry. -/
 theorem padX_in {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {st : MachineData}
     (hsp : rspOf st = B0 m) (hdi : reg st .rdi = F m + 392#64) (hk : Kept m.dmem st.dmem) {q : BitVec 64}
@@ -70,7 +70,7 @@ theorem padX_in {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre
       rw [hx] at this
       exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- `padding`'s writes as `Body` sees them. -/
 theorem padX_body {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {st : MachineData}
     (hsp : rspOf st = B0 m) (hdi : reg st .rdi = F m + 392#64) : BodyX m st.dmem (padX st) := fun q hx => by
@@ -80,7 +80,7 @@ theorem padX_body {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : P
   · exact .inl (mapAt (h.wMap.mono (by omega)) (wInP h hsp hx))
   · exact .inr (.inr hx)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A frame word's byte is not written by `padding`. -/
 theorem frameP {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {st : MachineData}
     (hsp : rspOf st = B0 m) (hdi : reg st .rdi = F m + 392#64) (hk : Kept m.dmem st.dmem) {o j : Nat}

@@ -197,7 +197,7 @@ theorem wa_sh {d : DataMem} {m : MachineData} {ws : List (Nat × BitVec 64)} :
 omit [AllocModel] in
 /-- **The frame's words through a walk** whose region 0 is the stack at `B0 m` and whose writes, all in region 0,
 miss them. -/
-theorem cfW [XHost] {m d : MachineData} {R : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
+theorem cfW [XHostV] {m d : MachineData} {R : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
     {st : MachineState} {ws : List (Nat × BitVec 64)} (hcf : CallFrame m (F m) ws d)
     (hm : Match (Env.ofMachine d R (fun _ => 0) ret) S st.data) (hwf : (Env.ofMachine d R (fun _ => 0) ret).WF)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) (hr : R[0]? = some (B0 m, 760))

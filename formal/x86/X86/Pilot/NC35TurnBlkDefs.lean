@@ -21,7 +21,7 @@ open X86.Pilot.NC35TurnDefs X86.Pilot.NC35TurnKit
 /-! ## The rows -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The sequence's quotient and remainder by `s`. -/
 def qd (m : MachineData) (t : Nat) : Nat := seqOf m t / (sW m).toNat
@@ -139,7 +139,7 @@ end
 /-! ## What every point keeps -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What every point of the block keeps**: `Tk`, frame 168 and the byte at 256 whether a block was fed, the head's
 state and `last`. -/

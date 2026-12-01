@@ -106,7 +106,7 @@ theorem acc0 {m : MachineData} {t n : Nat} {d : DataMem} (h : AccAt m t (fun _ =
   exact h
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A read-only input's narrow word, as the entry had it. -/
 theorem ro_wordN {m d : MachineData} (hpre : Pre m) {i : Nat} (hi : i ≤ eOf m) (hB : Bs m i d) {a : BitVec 64}

@@ -19,7 +19,7 @@ open X86.Pilot.ExecScalarsRowStep1 X86.Pilot.ExecScalarsHeadStep
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem r4_leaf {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData} {s : StW S.G} {r : ArmR S}
     {st0 st : MachineState} (hM : McAt GR k m s r st0 st) {S' : SState} {st1 : MachineState}

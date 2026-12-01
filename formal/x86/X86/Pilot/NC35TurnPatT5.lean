@@ -55,7 +55,7 @@ theorem redA_eval [Labels] (E : Env) (lo hi : Sym) : (redA lo hi).eval E = red64
   ac_rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`dot_block`'s limbs** from the accumulators' lanes, each the sum over the eight turns. -/
 theorem r_eval [Labels] {E : Env} {m : MachineData} {t h p : Nat}

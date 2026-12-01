@@ -19,7 +19,7 @@ open X86.Pilot.StackOpenDefs (at')
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A table apart from the stack misses the frame's writes. -/
 theorem notB {K : Nat} {m : MachineData} (hpre : Pre K m) {a : BitVec 64} {n : Nat}
@@ -29,7 +29,7 @@ theorem notB {K : Nat} {m : MachineData} (hpre : Pre K m) {a : BitVec 64} {n : N
   obtain ⟨-, bN, -⟩ := stackPart hpre (b := B m) (n := 224) (by omega) (by omega)
   exact fun i hi => not_inRange_of_apart (apart_part hpre ha (by omega) (by omega)) hn bN hi
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `2^(log_n - 6 + log_inv_rate)` leaves of 64 words stay far from overflow. -/
 theorem bnd_of {a : Nat} (h : a ≤ 50) : 64 * 64 * 2 ^ a < 2 ^ 63 := by
   have h1 : 2 ^ a ≤ 2 ^ 50 := Nat.pow_le_pow_right (by decide) h

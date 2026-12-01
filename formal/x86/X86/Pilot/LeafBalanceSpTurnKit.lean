@@ -58,9 +58,9 @@ theorem grp_next {L : LSt} {t : Nat} (ht : t < 3) (hrows : ∀ t' < 3, (L.rows.g
   rw [grp_eq (by omega) (by omega), grps_succ]
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- The rows' lengths below `2^59`. -/
 theorem rows_lt {al : List V} {be : V} {point : List V} {ls : List (List (List V × Ones))} {lam : V} {j : Nat}
     {r : Option V} {L : LSt} {chi : List V} {st : MachineState} (hrc : RC C I K m al be point ls lam j r L chi st) :

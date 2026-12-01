@@ -63,7 +63,7 @@ theorem fr_set {m : MachineData} (hpre : Pre m) {d d' : DataMem} {t0 : Nat}
     omega
   · rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
-variable [XHost]
+variable [XHostV]
 
 /-- Back from `links.get(cell)`, the work list one shorter, `c0` the popped cell. -/
 structure A44 (k : Nat) (m : MachineData) (st : MachineState) (P : BitVec 64) (cap n : Nat) (mw : MemW)

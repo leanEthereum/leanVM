@@ -19,7 +19,7 @@ open X86.Pilot.MulUnreduced (kar)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **One `mul_unreduced` call**: operands at frame offsets `a` and `c`, the product at 1632. -/
 theorem mcall {k : Nat} (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post) {m : MachineData}

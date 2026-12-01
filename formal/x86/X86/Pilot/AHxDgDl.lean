@@ -22,7 +22,7 @@ open X86.Pilot.AHxBe (DCall dlL)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A `dlog_at` call**: see the module doc. -/
 theorem dlCall {k i : Nat} (hdl : Spec (Labels.label dlL) ExecDlogAt.Pre ExecDlogAt.Post) {env : Env}

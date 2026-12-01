@@ -41,7 +41,7 @@ def outR (d : MachineData) (s e : Nat) : BitVec 64 × Nat :=
   (loQ d + BitVec.ofNat 64 (128 * (WQ d * s)), 128 * (min (WQ d * e) (LQ d) - WQ d * s))
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The inputs: the closure, `chunk`, `r`, `highs`, `reduce`'s table. -/
 def insQ (d : MachineData) : List (BitVec 64 × Nat) :=
@@ -145,7 +145,7 @@ theorem same (h : FsOk d) (hi : TaskIn fsF d s e m1) (hs : s < e) (he : e ≤ nO
     rw [show m1.regs.get64 .rdx = BitVec.ofNat 64 e from hi.stop, BitVec.toNat_ofNat]
     exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt he hn)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The range's elements, as the task names them. -/
 theorem outR_eq (hS : Same d m1 s e) :
     (FoldStateTask.loE m1 (FoldStateTask.lo0 m1), 128 * (FoldStateTask.lo1 m1 - FoldStateTask.lo0 m1)) =

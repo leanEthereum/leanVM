@@ -31,7 +31,7 @@ def WtD (m : MachineData) (d : DataMem) (r z : Nat) : Prop :=
   ∀ x < 5, ∀ h < 2, ∀ i < 8, fw m d (288 + 128 * x + 64 * h + 8 * i) = wdW m (jsN r z x + 1600 * h + i)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Back from `memcpy` (251): the runs at frame 288, RBX the steps left. -/
 structure H251 (k : Nat) (c : Cf) (m : MachineData) (i j r z : Nat) (ra : Nat → Nat → BitVec 64)

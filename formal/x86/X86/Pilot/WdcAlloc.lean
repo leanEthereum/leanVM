@@ -15,7 +15,7 @@ open X86.Pilot.WdcLoopKit (walkFr)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The words after the table's read: the pushes, the return address, `queries`. -/
 def wsA (m : MachineData) : List (Nat × BitVec 64) := ws0 m ++ [(72, qp m), (80, ql m)]

@@ -25,7 +25,7 @@ open X86.Pilot.VecLanes (G0 G1)
 theorem lcpi280 : ((X86.Code.image.find ".LCPI.Leaves_4f5325c5.5").map fun p => usizes p.1) = some 16 := by decide +kernel
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Two ranges of `wrL`: apart. -/
 theorem wr_disj {m : MachineData} (hpre : Pre m) {i j : Nat} (hij : i ≠ j)
@@ -48,7 +48,7 @@ theorem t280_wr {m : MachineData} (hpre : Pre m) {j : Nat} {r : BitVec 64 × Nat
 abbrev ET (m : MachineData) (st : MachineState) : Env :=
   Env.ofMachine st.data [(r0 m, 232), (T280, 16), (bV m, 24), (aV m, 24), (outP m, 72)] (fun _ => 0) 0
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`b`'s header a copy of `fold`'s result's**: the vectors with `b` for the result. -/
 theorem _root_.X86.Pilot.PSumCuts.Mem.hdrCopy {m : MachineData} {d : DataMem}
     (hm : Mem m d [aV m, sV m, pV m, oV m]) (h0 : word d (bV m) = word d (oV m))

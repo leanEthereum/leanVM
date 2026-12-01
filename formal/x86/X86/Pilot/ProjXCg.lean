@@ -77,7 +77,7 @@ theorem upd2_ext {q : Nat → BitVec 64} {i : Nat} {v v' : Nat → BitVec 64} (h
 /-! ## Two entries reading alike -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`c` reads as `c0`.** -/
 structure Cg (c c0 : MachineData) : Prop where

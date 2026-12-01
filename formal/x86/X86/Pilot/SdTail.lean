@@ -37,7 +37,7 @@ variable [AllocModel]
 /-- No live block ends at the top of the address space (a Rust slice's end is an address). -/
 def TopOk : Prop := ∀ d p n, live d p = some n → p.toNat + n < 2 ^ 64
 
-variable [XHost]
+variable [XHostV]
 
 /-- Back from `out`'s copy at directive 103. -/
 structure E103 (k : Nat) (m : MachineData) (dw : Nat → BitVec 64) (p0 cv : BitVec 64) (st : MachineState) : Prop

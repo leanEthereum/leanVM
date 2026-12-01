@@ -95,7 +95,7 @@ def VOut (m : MachineData) (d : DataMem) (v : BitVec 64) (xs : List P) : Prop :=
 def LiveK (m : MachineData) (d : DataMem) : Prop :=
   ∀ q, (m.dmem.get? q).isSome → ¬Blk0 m q → live d q = live m.dmem q
 
-variable [XHost]
+variable [XHostV]
 
 /-- `G_SPILL` in this function's constant pool. -/
 def T280 : BitVec 64 := (Labels.label PSumWalks.tL).toBitVec

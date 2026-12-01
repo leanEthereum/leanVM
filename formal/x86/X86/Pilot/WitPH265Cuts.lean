@@ -32,7 +32,7 @@ def SlAt (m : MachineData) (d : DataMem) (p : BitVec 64) (i : Nat) : Prop :=
     word d (p + BitVec.ofNat 64 (16 * i + 8)) = nn m
 
 section
-variable (C : Callees) (R : Rep C) [XHost] [AllocModel]
+variable (C : Callees) (R : Rep C) [XHostV] [AllocModel]
 
 /-- **What the slices' cuts keep**, `xs` the blocks allocated since 265. -/
 structure SB (K : Nat) (m : MachineData) (seg rl : List V) (xs : List (BitVec 64 × Nat)) (st : MachineState) :

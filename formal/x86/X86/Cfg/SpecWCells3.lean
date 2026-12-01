@@ -13,7 +13,7 @@ open X86.Sym X86.Code.F.New_call_f0940e8a
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The cell**: the column's three words; the next column, or the chunk's end. -/
 theorem col2W {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i c j : Nat} (st : MachineState)

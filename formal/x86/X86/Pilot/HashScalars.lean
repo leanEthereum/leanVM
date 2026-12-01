@@ -65,7 +65,7 @@ theorem low_merge_one (x : BitVec 64) :
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The contract**: placed anywhere, `hash_to_scalars` writes the digest's 32 bytes as the two scalars. -/
 theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := by

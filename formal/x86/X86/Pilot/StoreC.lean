@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The box's first 48 bytes: the fault. -/
 structure BoxAt (m : MachineData) (d0 d : DataMem) (b : BitVec 64) : Prop where
@@ -42,7 +42,7 @@ structure C33 (k : Nat) (m : MachineData) (st st3 : MachineState) : Prop where
   frame : SameOutside st.data.dmem st3.data.dmem (fun q => InRange (reg st3.data .rax) 56 q ∨
     InRange base size q ∨ InRange (W 424 m) (stack + 424) q)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem apart_sub {a b c : BitVec 64} {n N n' : Nat} (h : Apart a n b N) (h1 : b.toNat ≤ c.toNat)
     (h2 : c.toNat + n' ≤ b.toNat + N) : Apart a n c n' := by
   unfold Apart at h ⊢

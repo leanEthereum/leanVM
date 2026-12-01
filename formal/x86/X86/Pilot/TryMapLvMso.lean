@@ -21,9 +21,9 @@ open X86.Sym X86.Cfg X86.Code.F.Multilinear_stack_offsets_1bbfae70 X86.Alloc X86
 variable [AllocModel]
 
 /-- `Post`, and for `n = 0` every registry entry as at the entry. -/
-def PostLv [XHost] (m m' : MachineData) : Prop := Post m m' ∧ (nOf m = 0 → Same m.dmem m'.dmem)
+def PostLv [XHostV] (m m' : MachineData) : Prop := Post m m' ∧ (nOf m = 0 → Same m.dmem m'.dmem)
 
-variable [XHost]
+variable [XHostV]
 
 /-- To `vec![0; 0]` and back: `AtB`, the registry as at the entry. -/
 theorem toBLv {k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label feL) FromElemU64.Pre FromElemU64.Post)

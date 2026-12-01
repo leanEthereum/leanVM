@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Alloc X86.AllocModel
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem invTail {k : Nat} (hp : Placed code k) (hput : PutSpec) {m : MachineData} (hpre : ApplyHint.Pre m)
     (hb : BP m) (hlt1 : c1 m < 2 ^ 28) (hlt2 : c2 m < 2 ^ 28) (hnz : vE m ≠ (0#64, 0#64)) {st2 : MachineState}

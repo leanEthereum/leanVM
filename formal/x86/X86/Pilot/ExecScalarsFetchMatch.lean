@@ -40,9 +40,9 @@ theorem zext_merge {x : BitVec 64} {t : Nat} (ht : t < 256) :
   simp [ext, low]
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem armL_eq {t : Nat} (ht : t < 6) : armLab t = armL t := by
   match t, ht with
   | 0, _ => rfl

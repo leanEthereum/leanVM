@@ -24,7 +24,7 @@ open X86 X86.Sym X86.Model X86.Model.Keccak X86.Alloc X86.AllocModel X86.Pilot.P
 /-! ## A layer's model values -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The message layer `l` signs and the streams before it. -/
 def sgOf (m : MachineData) (i l : Nat) : List UInt8 := ((stL m.dmem (sT m i) l).getD ([], [])).1
@@ -48,7 +48,7 @@ def DgAt (d : DataMem) (a : BitVec 64) (e : List UInt8) : Prop :=
   ∀ j < 64, d.get? (a + BitVec.ofNat 64 j) = some (UInt8.ofNat (dgt e j))
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The layer's words: the tuple, layer `l`'s signature at 80, the index, the paths at 440; the message at 784; the
 state before `l` some. -/

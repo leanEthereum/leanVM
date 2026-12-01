@@ -50,7 +50,7 @@ theorem kh_final {d : MachineData} (hm : Mapped d.dmem (dataOf d) (lenOf d)) :
   exact congrArg keccakF1600 (xorBlock_congr fun j _ => SdModel.tailLane_eq d j)
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem stk_length (m : MachineData) : (stk m).length = 16 * nOf m := by
   simp [stk, stackedL]
@@ -89,7 +89,7 @@ end
 /-! ## The call -/
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `keccak_hash`** (235): the IV at `out + 128`, the vector's block `p` (capacity word `cw`) to free. -/
 structure AtE (k : Nat) (m : MachineData) (P : BitVec 64) (d2 : MachineData) (p cw : BitVec 64) (st : MachineState) :
@@ -113,7 +113,7 @@ structure AtE (k : Nat) (m : MachineData) (P : BitVec 64) (d2 : MachineData) (p 
   cont : ∀ i < 16 * nOf m, _root_.X86.word st.data.dmem (P + BitVec.ofNat 64 (8 * i)) = (stk m).getD i 0
   pPM : Mapped st.data.dmem P (128 * nOf m)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ws2_off (m : MachineData) (P : BitVec 64) : ∀ p ∈ ws2 m P, 64 ≤ p.1 ∧ p.1 + 8 ≤ 464 := by
   intro p hp
   simp only [ws2, pushW, hdrW, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp

@@ -76,9 +76,9 @@ def smallOk (n : Nat) : Bool :=
 theorem small_ok : ∀ n < 65, smallOk n = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem zone_add (m : MachineData) : zone m + BitVec.ofNat 64 40 = rspOf m := BitVec.sub_add_cancel _ _
 
 /-- **Up to 64 bytes.** -/
@@ -229,7 +229,7 @@ theorem mask2 (x : BitVec 64) (hx : 65 ≤ x.toNat) : (x &&& 1844674407370955161
   mask_ne x 1 (by decide) hx
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The loop's head, `i` turns done. -/
 structure Inv (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
@@ -261,7 +261,7 @@ structure AtTail (k : Nat) (m : MachineData) (c : Nat) (st : MachineState) : Pro
     some ((m.dmem.get? (src m + BitVec.ofNat 64 t)).getD 0)
   frame : SameOutside m.dmem st.data.dmem (InRange (dst m) (len m))
 
-omit [XHost] in
+omit [XHostV] in
 theorem zone_toNat {m : MachineData} (hpre : Pre m) : (zone m).toNat = (rspOf m).toNat - 40 ∧ 40 ≤ (rspOf m).toNat := by
   have hnw := hpre.zNw
   unfold NoWrap zone at hnw
@@ -345,7 +345,7 @@ theorem entry_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
     | exact absurd hc.1 (mask2 _ (by rw [hx]; exact h65))
     | (have := congrArg BitVec.toNat hc.1; rw [hx, show (1#64 : BitVec 64).toNat = 1 from rfl] at this; omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- `c + x` for the immediate `c = -32`, `x` at least 32. -/
 theorem add_m32 (x : Nat) (h : 32 ≤ x) (h' : x < 2 ^ 64) :
     BitVec.ofNat 64 18446744073709551584 + BitVec.ofNat 64 x = BitVec.ofNat 64 (x - 32) := by
@@ -612,7 +612,7 @@ theorem rep_spec {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
       List.IsInfixAt.trans (show (movsbD :: code.drop 82).IsInfixAt code 81 from ⟨[], by rfl⟩) hp.1
         (List.cons_ne_nil _ _)
     have hrsp : rspOf d = zone m + BitVec.ofInt 64 40 := hm'.regs .rsp _ rfl
-    refine Eventually.bind (rep_movsb_ok hdp (hm'.df.trans hpre.df) (s := src m) (t := dst m)
+    refine Eventually.bind (rep_movsb_ok hdp (.of_instr hdp rfl) (hm'.df.trans hpre.df) (s := src m) (t := dst m)
       (show d.regs.get64 .rsi = src m from hm'.regs .rsi _ rfl) (show d.regs.get64 .rdi = dst m from hm'.regs .rdi _ rfl)
       ((hm'.regs .rcx _ rfl).trans (by
         apply BitVec.eq_of_toNat_eq

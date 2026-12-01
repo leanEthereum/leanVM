@@ -29,7 +29,7 @@ theorem hdr_get (d : DataMem) (g ls : BitVec 64) (dw : Nat → BitVec 64) {t : N
   rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What the memory outside the stack, the registry and new bytes keeps. -/
 def Fr (m : MachineData) (q : BitVec 64) : Prop :=

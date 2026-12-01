@@ -23,7 +23,7 @@ open X86.Pilot.ExecScalarsRowDefs X86.Pilot.ExecScalarsMemCall X86.Pilot.ExecSca
 variable [AllocModel]
 
 section
-variable [XHost] {S : Sem} (GR : GRep S)
+variable [XHostV] {S : Sem} (GR : GRep S)
 
 /-- **Back from `grow_amortized`** (1052) in the step on `s` with the arm's result `r`. -/
 structure GrAt (k : Nat) (m : MachineData) (s : StW S.G) (r : ArmR S) (st : MachineState) : Prop where

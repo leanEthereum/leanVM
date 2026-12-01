@@ -179,7 +179,7 @@ theorem f_out (hD : FD d C Q n) (hi : TaskIn fF d s e m1) (hs : s < e) (he : e â
 end
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`Tasks` from `New_call_2`'s contract.** -/
 theorem fTasks {d : MachineData} {C Q : BitVec 64} {n : Nat}

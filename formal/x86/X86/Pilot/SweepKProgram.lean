@@ -21,7 +21,7 @@ namespace X86.Pilot
 
 /-- `Vec<E>::from_iter(slice.iter().map(to_scalar))` (`stable_lean_vm_core::cpu`): its contract at its address in the
 program, libc's allocator succeeding. -/
-theorem fromIter4 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem fromIter4 [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.From_iter_d085f9ef.offset) FromIter4.Pre FromIter4.Post :=
   FromIter4.spec (X86.Code.F.From_iter_d085f9ef.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
@@ -31,7 +31,7 @@ theorem fromIter4 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : 
 
 /-- `Vec<F128>::from_iter(bytes.iter().map(|&b| g_pow(b as u32).into()))` (`stable_primitives::field`): its contract at
 its address in the program, libc's allocator succeeding. -/
-theorem fromIterGp [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem fromIterGp [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.From_iter_8f0289cc.offset) FromIterGp.Pre FromIterGp.Post :=
   FromIterGp.spec (X86.Code.F.From_iter_8f0289cc.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at

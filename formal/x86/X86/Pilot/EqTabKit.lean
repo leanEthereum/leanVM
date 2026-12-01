@@ -54,7 +54,7 @@ structure Com (D : Nat) (m : MachineData) (q : BitVec 64) (d : MachineData) : Pr
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Where `calloc` returns, its block zeroed. -/
 structure AtB (D k : Nat) (m : MachineData) (q : BitVec 64) (st : MachineState) : Prop where
@@ -146,7 +146,7 @@ theorem rWords {D : Nat} {m : MachineData} (hpre : Pre D m) {d : DataMem} (hf : 
   show _ = word m.dmem (rP m + BitVec.ofNat 64 (16 * k) + BitVec.ofNat 64 8)
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A byte not data memory after a `Kept` was not before. -/
 theorem none_of_kept {d d' : DataMem} (hk : Kept d d') {a : BitVec 64} (h : d'.get? a = none) : d.get? a = none := by
   cases e : d.get? a with
@@ -156,14 +156,14 @@ theorem none_of_kept {d d' : DataMem} (hk : Kept d d') {a : BitVec 64} (h : d'.g
     rw [h] at this
     exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A fresh block's bytes were not data memory. -/
 theorem fresh_none {d d' : DataMem} {p a : BitVec 64} {n : Nat} (hF : Fresh d d' p n) (h : InRange p n a) :
     d.get? a = none := by
   have e := hF.2.1 _ h
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at e
 
-omit [XHost] in
+omit [XHostV] in
 /-- `low` apart from every range the entry maps. -/
 theorem Com.apart {D : Nat} {m : MachineData} {q : BitVec 64} {d : MachineData} (hc : Com D m q d) {a : BitVec 64}
     {L : Nat} (hm : Mapped m.dmem a L) (hL : 0 < L) (hn : NoWrap a L) : Apart q 16384 a L :=

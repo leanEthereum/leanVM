@@ -19,7 +19,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {D : Nat} {V : Vals} {m d m1 : MachineData} {I : BitVec 64} {s e : Nat}
+variable [XHostV] [AllocModel] {D : Nat} {V : Vals} {m d m1 : MachineData} {I : BitVec 64} {s e : Nat}
 
 omit [AllocModel] in
 theorem ki_pageA (hc : KiCl m m1 I) (hen : NoWrap (execP m) 24)

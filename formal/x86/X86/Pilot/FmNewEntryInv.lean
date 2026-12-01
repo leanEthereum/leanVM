@@ -45,7 +45,7 @@ theorem pushes_at [Labels] {m : MachineData} {d : DataMem} {E : Env} {S : SState
   rw [hw o ho, e]
   exact hreg q
 
-variable [XHost] [AllocModel] {K : Nat} {b : Blk}
+variable [XHostV] [AllocModel] {K : Nat} {b : Blk}
 
 /-- **No coordinate**: the empty vector, capacity 0. -/
 theorem inv0Z {m : MachineData} (hpre : Pre K b m) {d : DataMem}

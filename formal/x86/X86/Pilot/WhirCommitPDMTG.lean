@@ -20,9 +20,9 @@ open X86.Pilot.DispatchKit (apart_of_notIn)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A word from equal bytes at another address. -/
 theorem word_move {d d' : DataMem} {a a' : BitVec 64} (hm : Mapped d a 8)
     (h : ∀ i < 8, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : word d' a' = word d a := by
@@ -31,7 +31,7 @@ theorem word_move {d d' : DataMem} {a a' : BitVec 64} (hm : Mapped d a 8)
   congr 2
   exact List.map_congr_left fun t ht => by rw [h t (List.mem_range.mp ht)]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A level moved with its header**: the header's bytes and the block's the same, its registry entry kept. -/
 theorem LevelAt.of_eq {a : Args} {d0 d d' : DataMem} {lp lp' : BitVec 64} {k : Nat} (h : LevelAt a d0 d lp k)
     (hhm : Mapped d (lp + BitVec.ofNat 64 (24 * k)) 24)

@@ -15,7 +15,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllo
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What `w156`'s leaves past the store hold. -/
 structure P156 (m : MachineData) (ob rb : BitVec 64) (i : Nat) (d : MachineData) : Prop where

@@ -17,7 +17,7 @@ open X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.ExecScalarsCo
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData}
+variable [AllocModel] [XHostV] {m : MachineData}
 
 /-- **Back from `at`** in turn `i`. -/
 structure A18 (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
@@ -40,12 +40,12 @@ structure A18 (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop w
   dec : memOf st.data.dmem (MOf m) = (mdl m i).2.ensure (cAt m i)
   out : u32s st.data.dmem (oOf m) i = (mdl m i).1
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ws_bound {p : Nat × BitVec 64} (hp : p ∈ ws m) : 16 ≤ p.1 ∧ p.1 + 8 ≤ 72 := by
   simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only <;> exact ⟨by omega, by omega⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem fw_nat {B : BitVec 64} {o j : Nat} (hB : NoWrap B 72) (h : o + j < 72) :
     (B + BitVec.ofNat 64 o + BitVec.ofNat 64 j).toNat = B.toNat + o + j := by
   unfold NoWrap at hB

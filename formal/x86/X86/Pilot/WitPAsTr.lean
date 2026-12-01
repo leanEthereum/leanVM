@@ -33,9 +33,9 @@ theorem send_fz {s : PS} {x : V} (hn : s.t.n ≤ 4) (hg : s.ground = none) :
   ⟨ProverTr.absorb_n hn, hg⟩
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The transcript after the output value's send.** -/
 theorem trB_send {C : Callees} {R : Rep C} {m : MachineData} {seg rl : List V} {st st2 : MachineState}
     (tr : TrA C R m seg rl st) (hs : 1 < (shapeOf m).segments)
@@ -48,7 +48,7 @@ theorem trB_send {C : Callees} {R : Rep C} {m : MachineData} {seg rl : List V} {
   have h2 := WitPSpec.ContW.bind h1 (StackOpenSpec.runs_sendE (x := (owOf C m seg rl).2) hg)
   exact h2
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **`FsZ` after the send**, the new stream block the call's or the entry's, the tag's word zero, the hints apart. -/
 theorem fz_send {m : MachineData} {d d2 : DataMem} {x : V} (fz : FsZ m d)
     (hps : psOf d2 (psP m) = (psOf d (psP m)).send x) (hz : SFr m d2) (hw : word d2 (psP m) = 0)

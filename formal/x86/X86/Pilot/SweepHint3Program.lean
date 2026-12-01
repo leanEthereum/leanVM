@@ -16,7 +16,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `cpu::execute::log_at`, its result slot still data memory: its contract at its address in the program. -/
-theorem execLogAtM [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem execLogAtM [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Execute_log_at_8d4fe02a.offset) ExecLogAt.Pre ExecLogAt.PostM :=
   ExecLogAt.specM (X86.Code.F.Execute_log_at_8d4fe02a.placed h)
     (Spec.at_entry (X86.Code.F.Execute_k_word_at_8244f796.placed h) X86.Code.F.Execute_k_word_at_8244f796.entry_at (kWordAt h hlibc))
@@ -25,7 +25,7 @@ theorem execLogAtM [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc :
 
 /-- `cpu::execute::bits_base`, where a computed-advice bit buffer starts: its contract at its address in the
 program. -/
-theorem execBitsBase [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem execBitsBase [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Execute_bits_base_be8da4c4.offset) BitsBase.Pre BitsBase.Post :=
   BitsBase.spec (X86.Code.F.Execute_bits_base_be8da4c4.placed h)
     (Spec.at_entry (X86.Code.F.Execute_log_at_8d4fe02a.placed h) X86.Code.F.Execute_log_at_8d4fe02a.entry_at (execLogAtM h hlibc))

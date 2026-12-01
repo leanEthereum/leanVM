@@ -26,7 +26,7 @@ theorem minS_eval [Labels] {E : Env} {c r : Nat} (hb : E.regs .rbx = BitVec.ofNa
   · congr 1; omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A task**: `n_runs` checked, the division, `layers` on its runs, the state at directive 44. -/
 theorem callStep {k : Nat} (hp : Placed code k) (hly : Spec (Labels.label layL) Lay.Pre LayPost)

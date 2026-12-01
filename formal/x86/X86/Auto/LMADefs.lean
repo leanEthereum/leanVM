@@ -23,7 +23,7 @@ open X86.Pilot.LayerMulAdd (AOf nAOf BOf nBOf COf nCOf aW bW cW mulP accAfter Ac
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 def T : BitVec 64 := FieldMul.tableAddr
 /-- The stack below the return address: the frame and `mul`'s return address. -/

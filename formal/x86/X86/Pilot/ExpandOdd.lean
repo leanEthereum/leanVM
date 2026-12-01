@@ -98,9 +98,9 @@ def gAd (m : MachineData) (v : Nat) : BitVec 64 := grP m + BitVec.ofNat 64 (32 *
 def hAd (m : MachineData) (v : Nat) : BitVec 64 := colsP m + BitVec.ofNat 64 (16 * oCol m v)
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- An odd item's word: its column's block word, or zero. -/
 theorem expandW_odd {m : MachineData} {v : Nat} (h : cOf m v % 2 = 1) (j : Nat) :
     expandW m v (2 * j) = ld m (grW m (cOf m v / 2) 0).toNat (bOf m v) j ∧ expandW m v (2 * j + 1) = 0 := by

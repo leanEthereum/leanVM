@@ -71,7 +71,7 @@ theorem tOk_ww {S : SState} {t : Nat} (h : NC13BodyK.tOk S t = true) :
   simp only [NC13BodyK.tOk, Bool.and_eq_true] at h
   exact h.1.2
 
-variable [XHost]
+variable [XHostV]
 
 /-- A stack byte, as numbers. -/
 theorem zW {m : MachineData} (hP : Pre m) {p : BitVec 64} (h1 : (Z m).toNat ≤ p.toNat)

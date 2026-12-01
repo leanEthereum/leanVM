@@ -14,7 +14,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Rows_f717d37b X86.Pilot X86.Pilot.VecBytes
 @[expose] public section
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 /-- A stack range misses `out`. -/
 theorem out_notStk (hpre : Pre m) {x : BitVec 64} {n : Nat} (hx : Within x n (W m) 11760) {a : BitVec 64}

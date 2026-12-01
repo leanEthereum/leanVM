@@ -23,7 +23,7 @@ theorem apart_elem {a e : BitVec 64} {n N i : Nat} (h : Apart a n e (16 * N)) (h
   omega
 
 section
-variable [XHost] {P : PV}
+variable [XHostV] {P : PV}
 
 theorem ro_frame {m : MachineData} (hpre : Pre P m) {a : BitVec 64} {n : Nat} (hr : Ro m a n) :
     Apart (B m) 312 a n := by

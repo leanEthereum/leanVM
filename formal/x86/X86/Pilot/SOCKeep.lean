@@ -20,7 +20,7 @@ open X86.Pilot.StackOpenDefs (at' PsBytes PSOk vecE esAt)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The `ProverData`'s blocks** through a step that misses the prover state. -/
 theorem pdb_keep {K : Nat} {m : MachineData} (hpre : Pre K m) {st st' : MachineState} (bd : Body K m st)
@@ -53,7 +53,7 @@ theorem pdb_keep {K : Nat} {m : MachineData} (hpre : Pre K m) {st st' : MachineS
     · rw [h] at hs
       exact absurd hs (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A new vector** through writes that keep its header and its block's data and registry entry. -/
 theorem NewV.keep {m : MachineData} {d d' : DataMem} {v : BitVec 64} (h : NewV m d v)
     (h24 : ∀ q, InRange v 24 q → d'.get? q = d.get? q)
@@ -72,7 +72,7 @@ theorem NewV.keep {m : MachineData} {d d' : DataMem} {v : BitVec 64} (h : NewV m
     obtain ⟨f1, f2, -, f4⟩ := h.fresh
     exact ⟨f1, f2, fun i hi => hk _ (inR hi), f4⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a new block is not a byte of the entry's data outside the stream's block. -/
 theorem freshO_not {m : MachineData} {d : DataMem} {p : BitVec 64} {n : Nat} (h : FreshO m d p n) {q : BitVec 64}
     (hq : InRange p n q) (hm : (m.dmem.get? q).isSome) (hb : ¬PsBlk m q) : False := by
@@ -84,7 +84,7 @@ theorem freshO_not {m : MachineData} {d : DataMem} {p : BitVec 64} {n : Nat} (h 
   · rw [e] at h1
     exact hb h1
 
-omit [XHost] in
+omit [XHostV] in
 /-- A new vector's block is apart from a range of the entry's data outside the stream's block. -/
 theorem newv_apart {m : MachineData} {d : DataMem} {v a : BitVec 64} {k : Nat} (h : NewV m d v)
     (hc : capAt d v ≠ 0) (hna : NoWrap a k) (hk : 0 < k)
@@ -95,7 +95,7 @@ theorem newv_apart {m : MachineData} {d : DataMem} {v a : BitVec 64} {k : Nat} (
   obtain ⟨h1, h2⟩ := hr _ ha
   exact freshO_not h.fresh (by rw [hb]; exact inR hi) h1 h2
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a new vector's block is data memory. -/
 theorem newv_data {m : MachineData} {d : DataMem} {v : BitVec 64} (h : NewV m d v) {q : BitVec 64}
     (hq : InRange (ptrAt d v) (blkAt d v 16) q) : (d.get? q).isSome :=

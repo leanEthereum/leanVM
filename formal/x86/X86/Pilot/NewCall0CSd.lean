@@ -64,9 +64,9 @@ theorem side_k {bs bs' : List BlockM} (h : bs.map (·.kappa) = bs'.map (·.kappa
   unfold sideL LayoutOf.offsets
   rw [← h, List.length_map]
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A slice's `soT`** is `stack_offsets` of the kappas of the `Vec<Block>` at frame `1232 + 24 t` in `layout_of`'s
 result (`d1`), read through `try_map`'s slices. -/
 theorem soT_of {m1 m2 d1 : MachineData} {st : MachineState} (hpre : NewCall0Model.Pre m) (hB : CB m i d0 st)
@@ -122,7 +122,7 @@ theorem soT_of {m1 m2 d1 : MachineData} {st : MachineState} (hpre : NewCall0Mode
     rw [hX] at this
     cases this
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem smRows {pt : List E} {t : Nat} (ht : t < 6) : (smOf m i pt).rows.getD t 0 = annLo (cIn m i).z (t + 1) := by
   simp [smOf, ht]
 

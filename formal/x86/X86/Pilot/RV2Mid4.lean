@@ -24,7 +24,7 @@ open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Frame words through the queries' `free`. -/
 theorem freeWords {m : MachineData} (hpre : Pre m) {d1 d2 : MachineData} (hsp : rspOf d1 = B m) {q : BitVec 64}
@@ -60,7 +60,7 @@ theorem freeWords {m : MachineData} (hpre : Pre m) {d1 d2 : MachineData} (hsp : 
     · rw [inRange_iff (by rw [hwin]; omega_only [h0, w0, hW]), hwin, e] at h
       omega_only [h, ho, hi, h0]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The replay's memory from the transcript's bytes** and the point's frame. -/
 theorem Mem.self {m : MachineData} {s : Sponge} {o oo : Nat} {d1 d2 : DataMem} (hM : Mem m s o oo d1)
     (hb : ∀ i < 360, d2.get? (selfOf m + BitVec.ofNat 64 i) = d1.get? (selfOf m + BitVec.ofNat 64 i))

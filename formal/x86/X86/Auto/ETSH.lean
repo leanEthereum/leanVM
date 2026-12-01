@@ -25,9 +25,9 @@ def stH (S : SState) : Bool :=
 theorem stH0 : stH wH.S0 = true := by decide +kernel
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 theorem InvK.congr {g g' : Nat → BitVec 64} {d : MachineData}
     (h : [18, 19, 20, 21, 22, 23, 25, 27, 28, 29, 31, 33, 34, 37, 38].map g' =
       [18, 19, 20, 21, 22, 23, 25, 27, 28, 29, 31, 33, 34, 37, 38].map g) (hA : InvK m g d) : InvK m g' d := by
@@ -37,7 +37,7 @@ theorem InvK.congr {g g' : Nat → BitVec 64} {d : MachineData}
   rw [e18, e19, e20, e21, e22, e23, e25, e27, e28, e29, e31, e33, e34, e37, e38]
   exact hA
 
-omit [XHost] in
+omit [XHostV] in
 theorem InvX.congr {g g' : Nat → BitVec 64} {d : MachineData}
     (h : [18, 19, 20, 21, 22, 23, 25, 27, 28, 29, 31, 33, 34, 37, 38].map g' =
       [18, 19, 20, 21, 22, 23, 25, 27, 28, 29, 31, 33, 34, 37, 38].map g) (hA : InvX m g d) : InvX m g' d := by
@@ -47,7 +47,7 @@ theorem InvX.congr {g g' : Nat → BitVec 64} {d : MachineData}
   rw [e18, e19, e20, e21, e22, e23, e25, e27, e28, e29, e31, e33, e34, e37, e38]
   exact hA
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem addrH (q t i : BitVec 64) (hi : i.toNat < 59) (_ht : 16 * (2 ^ i.toNat + t.toNat) < 2 ^ 64) :
     q + BitVec.ofNat 64 8 + (BitVec.ofNat 64 18446744073709551608 +
       (BinOp.apply .shl .W64 (BitVec.ofNat 64 16) i + t * BitVec.ofNat 64 16)) =

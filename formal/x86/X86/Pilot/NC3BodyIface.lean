@@ -18,7 +18,7 @@ open X86.Sym X86.Pilot.NC3Model X86.Pilot.NC3BodyModel X86.Pilot.NC3BodyCuts
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The bits: allocated on the first task, kept after. -/
 def S67 (k : Nat) (BP : MachineData → Prop) : Prop :=

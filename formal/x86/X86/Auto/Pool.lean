@@ -36,7 +36,7 @@ open X86.End (dispatchLabel stackWin)
 /-! ## `dispatch`'s contract with an entry condition -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`dispatch`'s contract with an entry condition** `X`, for every family. -/
 def DispSpecX (D : Nat) (X : Family → MachineData → Prop) : Prop :=
@@ -59,7 +59,7 @@ def nIn (m : MachineData) : Nat := (reg m .rsi).toNat
 def ptrOf (m0 : MachineData) (d : DataMem) : BitVec 64 := word d (outOf m0 + 8#64)
 
 /-- `Pre`'s fields the caller gives: the window apart from the footprint, the outputs' tiling, the tasks. -/
-structure PreF [XHost] (D : Nat) (F : Family) (m : MachineData) : Prop where
+structure PreF [XHostV] (D : Nat) (F : Family) (m : MachineData) : Prop where
   apart : ∀ p, InRange (stackWin (D + F.S) m) (D + F.S + 8) p → ¬ (F.ro m p ∨ F.out m 0 (nOf m) p)
   sub : ∀ s e p, s < e → e ≤ nOf m → F.out m s e p → F.out m 0 (nOf m) p ∧ ¬ F.ro m p
   disj : ∀ s1 e1 s2 e2 p, s1 < e1 → e1 ≤ s2 → s2 < e2 → e2 ≤ nOf m → F.out m s1 e1 p → ¬ F.out m s2 e2 p
@@ -112,11 +112,11 @@ theorem inOuter_bytesJ {x a : BitVec 64} {l : Nat} (hnw : NoWrap x l) (h : InRan
 /-! ## `dispatch` at a call leaf -/
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {fsz c : Nat} {J : List (BitVec 64 × Nat)}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {fsz c : Nat} {J : List (BitVec 64 × Nat)}
   {A B : Cut2H} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
   {S : SState}
 
-omit [XHost] in
+omit [XHostV] in
 /-- `dispatch`'s window: its `K` bytes below the call's RSP in the allocator's window, the return address's slot. -/
 theorem win_split {st1 : MachineData} {K : Nat} (hK0 : K ≤ (rspOf st1).toNat)
     (hWn : NoWrap (rspOf st1 - BitVec.ofNat 64 K) (K + 8))
@@ -203,7 +203,7 @@ structure DispEntry [AllocModel] (fsz c : Nat) (m0 d : MachineData) : Prop where
     InRange (winBase m0 fsz c) (stack + c + fsz + 8) a ∨ InRange base size a ∨ m0.dmem.get? a = none
   fs : d.regs.fsBase = m0.regs.fsBase
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A byte of a data-memory range is data memory. -/
 theorem mapped_at {d : DataMem} {x a : BitVec 64} {n : Nat} (hm : Mapped d x n) (hnw : NoWrap x n)
     (h : InRange x n a) : (d.get? a).isSome := by
@@ -331,7 +331,7 @@ theorem MCWin.mapped (hW : MCWin fsz c m) {a : BitVec 64}
   h.elim (mapped_at hW.map hW.win.nw) (mapped_at hW.oMap hW.oNw)
 
 /-- **Bytes not data memory at the entry are kept by a leaf** of a cut whose regions are the frame and the header. -/
-theorem leaf_fresh [XHost] {k : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+theorem leaf_fresh [XHostV] {k : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
     {d' : MachineData} (hW : MCWin fsz c m) (hA : At2H k m fsz O A P g st) (hr0 : A.rs[0]? = some (17, fsz + 8))
     (hr1 : A.rs[1]? = some (5, 24))
@@ -419,7 +419,7 @@ theorem frame_at {d : MachineData} (hW : MCWin fsz c m) (hE : DispEntry fsz c m 
     exact (inRange_iff (by omega)).mpr (by omega)
 
 /-- **The wrapper's entry**: the frame and the header its regions, the allocator's ranges outer. -/
-theorem mcEntry [XHost] {k ret : Nat} (hW : MCWin fsz c m) :
+theorem mcEntry [XHostV] {k ret : Nat} (hW : MCWin fsz c m) :
     At2H k m fsz (allocO m fsz c ++ []) { toCut2 := Cut2.entry fsz [(5, 24)] [] [] ret } (fun _ _ => True)
       (entryG m fsz []) ⟨m, Host.addrOf k⟩ := by
   have hsp : stack + c + fsz ≤ (rspOf m).toNat := hW.win.sp
@@ -450,7 +450,7 @@ theorem mcEntry [XHost] {k ret : Nat} (hW : MCWin fsz c m) :
 omit [AllocModel] in
 /-- **`dispatch`'s arguments at a leaf** of a wrapper's cut: the task's code (`movl $call, %esi`, below `2^32`) and
 its data on the frame (`rdx` at `o` above the call's RSP). -/
-theorem dispArgs [XHost] {k : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+theorem dispArgs [XHostV] {k : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
     {d : MachineData} (hA : At2H k m fsz O A P g st) (hrs : A.rs[0]? = some (17, fsz + 8))
     (hm : Match (A.envAt k g st.data) S d) (hr : rspOf d = rspOf m - BitVec.ofNat 64 fsz) {l : Label} {o : Nat}
@@ -466,7 +466,7 @@ theorem dispArgs [XHost] {k : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
 
 omit [AllocModel] in
 /-- **A frame word at a leaf** (`o` above the call's RSP): the value the leaf leaves there. -/
-theorem frameWord [XHost] {k : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+theorem frameWord [XHostV] {k : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
     {d : MachineData} (hA : At2H k m fsz O A P g st) (hrs : A.rs[0]? = some (17, fsz + 8))
     (hm : Match (A.envAt k g st.data) S d) (hr : rspOf d = rspOf m - BitVec.ofNat 64 fsz) {o : Nat}
@@ -478,7 +478,7 @@ theorem frameWord [XHost] {k : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
 
 omit [AllocModel] in
 /-- **A header word at a leaf** (region 1, the caller's `out`). -/
-theorem hdrWord [XHost] {k : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+theorem hdrWord [XHostV] {k : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
     {d : MachineData} (hA : At2H k m fsz O A P g st) (hrs : A.rs[1]? = some (5, 24))
     (hm : Match (A.envAt k g st.data) S d) {o : Nat} (hS : S.regions[1]? = some 24) (ho : o + 8 ≤ 24) :
@@ -489,7 +489,7 @@ theorem hdrWord [XHost] {k : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
 
 omit [AllocModel] in
 /-- **A header word a leaf left as it was** (its symbolic value the region's load). -/
-theorem hdrKeep [XHost] {k : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+theorem hdrKeep [XHostV] {k : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
     {d : MachineData} (hA : At2H k m fsz O A P g st) (hrs : A.rs[1]? = some (5, 24))
     (hm : Match (A.envAt k g st.data) S d) {o : Nat} (hS : S.regions[1]? = some 24) (ho : o + 8 ≤ 24)
@@ -503,7 +503,7 @@ open X86.End (numThreads numThreadsAddr inTaskAddr) in
 /-- **`dispatch`'s inline entry from the wrapper's ambient state** (`Amb` over its stack window): the statics kept
 (apart from the header, the window, the registry, and data memory at the entry), the FS base kept, `dispatch`'s
 window inside the wrapper's. The family's inputs and outputs must miss `IN_TASK` (`hro`, `hout`). -/
-theorem inline_of_amb [XHost] {d : MachineData} {D : Nat} {F : Family} (hW : MCWin fsz c m)
+theorem inline_of_amb [XHostV] {d : MachineData} {D : Nat} {F : Family} (hW : MCWin fsz c m)
     (ha : Amb (stack + c + fsz) m) (hno : Apart numThreadsAddr 8 (outOf m) 24)
     (hio : ¬ InRange (outOf m) 24 (inTaskAddr m)) (hE : DispEntry fsz c m d) (hK : D + F.S ≤ stack + c)
     (hro : ¬ F.ro d (inTaskAddr d)) (hout : ¬ F.out d 0 (nOf d) (inTaskAddr d)) : InlineEntry D F d := by

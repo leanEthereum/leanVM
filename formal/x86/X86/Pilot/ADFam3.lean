@@ -34,7 +34,7 @@ theorem word128_agree {d d' : DataMem} {x : BitVec 64} (h : ∀ j < 16, d'.get? 
   rw [e2, e1]
 
 section
-variable [XHost] {a : Addr} {D : Nat} {m m' : MachineData}
+variable [XHostV] {a : Addr} {D : Nat} {m m' : MachineData}
 
 /-- **`dispatch`'s precondition.** -/
 theorem dpre (h : DAt a m) (ht : Spec (callOf m) DotRowsTask.Pre DotRowsTask.Post) (hstk : StackOk m (D + 200))
@@ -83,7 +83,7 @@ theorem dpre (h : DAt a m) (ht : Spec (callOf m) DotRowsTask.Pre DotRowsTask.Pos
     obtain ⟨a2, b2⟩ := out_nat h h2 he hp2
     omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- **On the join**, every output entry is its row's dot product. -/
 theorem joined_res (h : DAt a m) {dv : Nat → V} (hj : Joined (fam a dv) m m') :
     ∀ i < a.nr, word128 m'.dmem (a.P + BitVec.ofNat 64 (16 * i)) = dv i := by

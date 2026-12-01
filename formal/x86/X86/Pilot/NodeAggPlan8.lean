@@ -18,7 +18,7 @@ open X86.Pilot.NodeAggRaw
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
 /-- **At 432.** -/
 structure A432 (K : Nat) (m : MachineData) (d0 : DataMem) (P : BitVec 64) (st : MachineState) : Prop where

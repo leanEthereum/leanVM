@@ -54,7 +54,7 @@ theorem apart_fresh {d : DataMem} {p a : BitVec 64} {n k : Nat} (hp : NoWrap p n
     exact absurd h4 (by decide)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The round constants at a cut**: read-only, outside everything `Wr` names. -/
 theorem rc_at {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} (hpre : Pre C R K m) (hK : 32 ≤ K)

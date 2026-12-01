@@ -28,7 +28,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DispatchKit X86.Pilot.NC26Fa
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The family's accessors at the dispatch. -/
 structure Ac (m d : MachineData) (p q : BitVec 64) : Prop where

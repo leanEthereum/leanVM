@@ -64,9 +64,9 @@ theorem zt6 [Labels] {E : Env} (L : Sym) (hx : 64 * (L.eval E).toNat < 2 ^ 63) {
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem g8 (m : MachineData) : G m + BitVec.ofNat 64 8 = R 176 m := by
   unfold G R
   apply BitVec.eq_of_toNat_eq
@@ -78,7 +78,7 @@ theorem g8 (m : MachineData) : G m + BitVec.ofNat 64 8 = R 176 m := by
 abbrev EA (k : Nat) (m : MachineData) : Env :=
   Env.ofMachine m [(G m, 192), (outOf m, 48), (cl m, 48)] (fun _ => 0) (Host.addrOf (k + 23)).toBitVec
 
-omit [XHost] in
+omit [XHostV] in
 theorem nwR {m : MachineData} (hpre : Pre m) : NoWrap (R 176 m) 176 := by
   have g := hpre.geo
   have gr := g.r
@@ -86,7 +86,7 @@ theorem nwR {m : MachineData} (hpre : Pre m) : NoWrap (R 176 m) 176 := by
   unfold NoWrap
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- An environment over the frame, `out` and the header, at any machine keeping the entry's data memory. -/
 theorem E3_wf {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem d.dmem) {ret : BitVec 64} :
     (Env.ofMachine d [(G m, 192), (outOf m, 48), (cl m, 48)] (fun _ => 0) ret).WF := by
@@ -149,7 +149,7 @@ theorem fr_entry {k : Nat} {m : MachineData} (hpre : Pre m) {S : SState} {d : Ma
   subst hpr
   exact (inRange_iff (nwR hpre)).mpr ⟨by dsimp only at h1; omega, by dsimp only at h2; omega⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- Writes below the return address keep the registry. -/
 theorem live_R {m : MachineData} (hpre : Pre m) {d d' : DataMem} (hf : SameOutside d d' (InRange (R 176 m) 176)) :
     ∀ q, live d' q = live d q := live_eq hf fun j hj hx => by
@@ -165,7 +165,7 @@ theorem live_R {m : MachineData} (hpre : Pre m) {d d' : DataMem} (hf : SameOutsi
   rw [inRange_iff (nwR hpre), toNat_add_ofNat _ _ (by omega)] at hx
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- `R 176` lies in the stack below the return address. -/
 theorem R_F1 {m : MachineData} (hpre : Pre m) (p : BitVec 64) {q : BitVec 64} (h : InRange (R 176 m) 176 q) :
     F1 m p q := by

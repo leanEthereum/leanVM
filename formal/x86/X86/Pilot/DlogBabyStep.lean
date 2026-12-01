@@ -16,7 +16,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A baby step**: from the head at turn `j`, `get_or_insert(g^j, j)`, back at 27. -/
 theorem goiStep {k : Nat} (hp : Placed code k)

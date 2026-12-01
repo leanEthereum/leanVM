@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The header after the store: the block kept, the length incremented, still a vector. -/
 theorem stHdr {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hS : St m st)
@@ -106,7 +106,7 @@ theorem stMP {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hS : St m
   · left; revert h; range_omega
   · right; right; left; revert h; range_omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ovf_cond [Labels] {E : Env} {n : Nat} (hn : n + 1 < 2 ^ 64) (h : E.regs .rbx = BitVec.ofNat 64 n)
     (hc : (SBool.not (SBool.cmp .eq .W64 (.bin .add .W64 (.reg .rbx) (.lit 1)) (.lit 0))).eval E = false) : False := by
   have h' : (!CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (E.regs .rbx) (BitVec.ofNat 64 1))

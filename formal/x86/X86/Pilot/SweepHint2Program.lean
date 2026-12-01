@@ -18,7 +18,7 @@ namespace X86.Pilot
 
 /-- `cpu::execute::apply_hint`: the dispatch at its address in the program, arm `t`'s body a hypothesis under its own
 precondition `BP t`, required at the hint's tag only. -/
-theorem applyHint [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) {BP : Nat → MachineData → Prop}
+theorem applyHint [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) {BP : Nat → MachineData → Prop}
     {Q : Nat → MachineData → MachineData → Prop}
     (hb : ∀ t < 16, ApplyHint.BodyOk X86.Code.F.Execute_apply_hint_73260f48.offset t (BP t) (Q t)) :
     Spec (Host.addrOf X86.Code.F.Execute_apply_hint_73260f48.offset)
@@ -27,7 +27,7 @@ theorem applyHint [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) {BP : Nat
 
 /-- `cpu::execute::log_at`, the exponent of a cell's g-power or a boxed fault: its contract at its address in the
 program. -/
-theorem execLogAt [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem execLogAt [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Execute_log_at_8d4fe02a.offset) ExecLogAt.Pre ExecLogAt.Post :=
   ExecLogAt.spec (X86.Code.F.Execute_log_at_8d4fe02a.placed h)
     (Spec.at_entry (X86.Code.F.Execute_k_word_at_8244f796.placed h) X86.Code.F.Execute_k_word_at_8244f796.entry_at (kWordAt h hlibc))

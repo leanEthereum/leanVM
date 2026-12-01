@@ -28,7 +28,7 @@ section
 variable [AllocModel] {m : MachineData}
 
 /-- The return. -/
-def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHostV] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
 def len160 (m : MachineData) : Nat := lenOf m.dmem (fa (pM m) 160)
@@ -84,7 +84,7 @@ theorem L75_succ (m : MachineData) (i : Nat) :
 /-! ## The return and the saved pointer -/
 
 /-- **The return** from a point whose blocks are all of them, the pops decided. -/
-theorem exitRet [XHost] (hpre : Pre m) {d : MachineData} {L : List (BitVec 64 × Nat)} (hp : Pt N blkM m d L)
+theorem exitRet [XHostV] (hpre : Pre m) {d : MachineData} {L : List (BitVec 64 × Nat)} (hp : Pt N blkM m d L)
     (hL : blkM m = L) {R' : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState} {st' : MachineState}
     (hwf : (Env.ofMachine d ((F m, 72) :: R') (fun _ => 0) ret).WF)
     (hm' : Match (Env.ofMachine d ((F m, 72) :: R') (fun _ => 0) ret) S st'.data)
@@ -131,7 +131,7 @@ theorem pt16 [Labels] (hpre : Pre m) {d d' : MachineData} {L : List (BitVec 64 �
 /-! ## The tag -/
 
 /-- **The tag**: the return (tags 2 and 3), or for tag 0 the pointer saved and the outer head or its end. -/
-theorem s52 [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {st : MachineState} {v : BitVec 64}
+theorem s52 [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre m) {st : MachineState} {v : BitVec 64}
     (h : At k 52 m (L52 m) (rsA m v) false st) :
     Eventually (stepX) (fun st' => Ret m st' ∨
       (tagOf m.dmem (pM m) = 0 ∧ 0 < len160 m ∧ At k 75 m (L75 m 0) (rs75 m 0) true st') ∨

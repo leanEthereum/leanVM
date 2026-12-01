@@ -87,7 +87,7 @@ theorem fsMapped {m : MachineData} (h : Pre m) {d : DataMem}
   obtain ⟨-, -, -, -, -, -, hap⟩ := h.hdr.own hc
   exact hap.symm
 
-variable [XHost]
+variable [XHostV]
 
 /-- At `.LSpec_extend_0f894c1a_4`: `n ≠ 0`, room made. -/
 structure At17 (k : Nat) (m : MachineData) (st : MachineState) : Prop where

@@ -15,7 +15,7 @@ open X86.Sym X86.Pilot.NC35Model X86.Pilot.NC35Body X86.Pilot.NC35TurnDefs
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The patterns' loop**: from pattern `p`'s head to 457. -/
 theorem patLoop {k : Nat} (ht : PatTurnOk k) {m : MachineData} (hpre : Pre m) (hP : BP m) {t h : Nat}

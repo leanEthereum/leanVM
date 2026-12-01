@@ -28,7 +28,7 @@ theorem st1 : stOk wC.S1 = true := by decide +kernel
 theorem st2 : stOk wC.S2 = true := by decide +kernel
 
 section
-variable [XHost] {k : Nat} {m : MachineData} {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
+variable [XHostV] {k : Nat} {m : MachineData} {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
   {P : (Nat → BitVec 64) → MachineData → Prop}
 
 /-- **The product added** to `acc[i + t]`, every other element kept. -/
@@ -84,7 +84,7 @@ theorem acc_store (hpre : Pre m) (hA : At2H k m 96 [] cC P g st) (hm : Match (cC
     rw [hu 0 (by decide), hu 1 (by decide), LayerMulAdd.accP_succ_ne m (by omega)]
     exact hacc j hj
 
-omit [XHost] in
+omit [XHostV] in
 /-- The row's last turn: `16 (t + 1)` is the row's length in bytes. -/
 theorem tEnd {x y : BitVec 64} {n : Nat} (h28 : x = BitVec.ofNat 64 (16 * n)) (h : x = 16#64 + y * 16#64)
     (hn : n < 2 ^ 59) (ht : y.toNat < n) : y.toNat + 1 = n := by
@@ -92,7 +92,7 @@ theorem tEnd {x y : BitVec 64} {n : Nat} (h28 : x = BitVec.ofNat 64 (16 * n)) (h
   simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat] at e
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The last row: `a + 16 (i + 1)` is `a`'s end. -/
 theorem iEnd {a y : BitVec 64} {n : Nat} (h : 16#64 + (a + y * 16#64) = a + BitVec.ofNat 64 (16 * n))
     (hn : n < 2 ^ 59) (hi : y.toNat < n) : y.toNat + 1 = n := by

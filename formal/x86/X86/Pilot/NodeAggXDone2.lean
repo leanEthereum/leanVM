@@ -18,7 +18,7 @@ open X86.Pilot.NodeAggKit X86.Pilot.NodeAggStepDa X86.Pilot.NodeAggStepLists X86
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
 /-- The frame walks `wR337` and `wR332` write (region 0): the return address, the header. -/
 def limS : List (Nat × Nat × Nat) := [(0, 24, 32), (0, 960, 984)]
@@ -129,11 +129,11 @@ theorem toResS (hpre : Pre K Kc F m) {st : MachineState} {d : MachineData} {P : 
       exact List.Pairwise.cons (fun _ _ e => absurd rfl e) hM.xsep
     · rw [ite_eq_right h0]; exact hqs h0
 
-omit [XHost] in
+omit [XHostV] in
 theorem cap_eqS {st : MachineState} {d : MachineData} (hA : AtResS K m st d) : Reserve.capOf d = nRs m := by
   unfold Reserve.capOf; rw [show Reserve.selfOf d = fa m 928 from hA.rdi]; exact hA.inv.2.cap
 
-omit [XHost] in
+omit [XHostV] in
 theorem ptr_eqS {st : MachineState} {d : MachineData} (hA : AtResS K m st d) :
     Reserve.ptrOf d = ptrAt d.dmem (fa m 928) := by
   unfold Reserve.ptrOf; rw [show Reserve.selfOf d = fa m 928 from hA.rdi]; rfl

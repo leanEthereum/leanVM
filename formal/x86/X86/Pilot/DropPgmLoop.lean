@@ -39,7 +39,7 @@ theorem envO [Labels] (hpre : Pre m) (ht : tagOf m.dmem (pM m) = 0) {i : Nat} (h
   have hbq := hb _ (by rw [buf_ne hc]; exact List.mem_singleton_self _)
   exact envB hpre hp hL hbq (o := 24 * i) (n := 24) (by unfold len160 p160 at *; dsimp only; omega) rfl
 
-theorem s75 [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) (ht : tagOf m.dmem (pM m) = 0) {i : Nat}
+theorem s75 [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre m) (ht : tagOf m.dmem (pM m) = 0) {i : Nat}
     (hi : i < len160 m) {st : MachineState} (h : At k 75 m (L75 m i) (rs75 m i) true st) :
     Eventually (stepX) (fun st' => At k 82 m (L82 m i 0) (rs82 m i 0) true st' ∧ 0 < ilen m i ∨
       At k 91 m (L75 m i ++ inner m.dmem (oe m i) (ilen m i)) (rs91 m i) true st') st := by
@@ -84,7 +84,7 @@ theorem s75 [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) (ht : tagOf m.
       show (Env.ofMachine st.data [(F m, 72), (oe m i, 24)] (fun _ => 0) 0).load 1 16 8 = _
       rw [ld (m := m) rfl hem hes (by omega), Nat.sub_zero, hln, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-theorem s82 [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem s82 [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) (ht : tagOf m.dmem (pM m) = 0) {i j : Nat} (hi : i < len160 m) (hj : j < ilen m i)
     {st : MachineState} (h : At k 82 m (L82 m i j) (rs82 m i j) true st) :
     Eventually (stepX) (At k 87 m (L82 m i (j + 1)) (rs82 m i j) true) st := by
@@ -106,7 +106,7 @@ theorem s82 [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "
       unfold ptrOf; rw [BitVec.add_assoc, ← BitVec.ofNat_add]) ⟨q, hq⟩
   exact Eventually.mono hc' fun st' h' => h'.congrL (by unfold L82 inner; rw [cat_succ, List.append_assoc]; rfl)
 
-theorem s87 [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i j : Nat} (hj : j < ilen m i)
+theorem s87 [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i j : Nat} (hj : j < ilen m i)
     {st : MachineState} (h : At k 87 m (L82 m i (j + 1)) (rs82 m i j) true st) :
     Eventually (stepX) (fun st' => At k 82 m (L82 m i (j + 1)) (rs82 m i (j + 1)) true st' ∧
       j + 1 < ilen m i ∨ At k 91 m (L75 m i ++ inner m.dmem (oe m i) (ilen m i)) (rs91 m i) true st') st := by
@@ -146,7 +146,7 @@ theorem s87 [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i j : Nat} (h
     have hpt' : Pt N blkM m st'.data (L82 m i (ilen m i)) := heq ▸ hpt
     exact hpt'
 
-theorem s91 [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem s91 [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) (ht : tagOf m.dmem (pM m) = 0) {i : Nat} (hi : i < len160 m) {st : MachineState}
     (h : At k 91 m (L75 m i ++ inner m.dmem (oe m i) (ilen m i)) (rs91 m i) true st) :
     Eventually (stepX) (At k 97 m (L75 m (i + 1)) (rs91 m i) true) st := by
@@ -161,7 +161,7 @@ theorem s91 [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "
     (by rw [ld (m := m) rfl hem hes (by omega), BitVec.add_zero]; rfl) (ld (m := m) rfl hem hes (by omega)) ⟨q, hq⟩
   exact Eventually.mono hc' fun st' h' => h'.congrL (L75_succ m i)
 
-theorem s97 [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} (hi : i < len160 m) {st : MachineState}
+theorem s97 [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} (hi : i < len160 m) {st : MachineState}
     (h : At k 97 m (L75 m (i + 1)) (rs91 m i) true st) :
     Eventually (stepX) (fun st' => At k 75 m (L75 m (i + 1)) (rs75 m (i + 1)) true st' ∧ i + 1 < len160 m ∨
       At k 101 m (L75 m (len160 m)) [(.r14, p160 m)] true st') st := by
@@ -187,7 +187,7 @@ theorem s97 [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} (hi 
     exact ⟨hpc', heq ▸ hpt, ⟨(hm'.regs .r14 _ (hs .r14 (by simp))).trans h.regs.2.2.1, trivial⟩, slot_keep h.slot ht'⟩
 
 /-- **The vector at 160's buffer**: nothing then the return, or a tail jump to `free` on it. -/
-theorem s101 [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem s101 [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) (ht : tagOf m.dmem (pM m) = 0) {st : MachineState}
     (h : At k 101 m (L75 m (len160 m)) [(.r14, p160 m)] true st) : Eventually (stepX) (Ret m) st := by
   have c := hpre.core

@@ -26,7 +26,7 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The owned cells: the stack with the return slot, `self`. -/
 def own (m : MachineData) : List Rng := [(W 648 m, stack + 656), (selfOf m, 256)]

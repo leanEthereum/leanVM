@@ -21,7 +21,7 @@ theorem reg0 {S : SState} (h : S.regions.head? = some 168) : S.regions[0]? = som
   | cons a l => rw [hS] at h; simpa using h
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The entry.** -/
 theorem entry {k : Nat} (hp : Placed code k)

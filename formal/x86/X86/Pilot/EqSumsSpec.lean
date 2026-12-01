@@ -20,7 +20,7 @@ open X86.Code.F.Multilinear_eq_sums_30834eaa
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

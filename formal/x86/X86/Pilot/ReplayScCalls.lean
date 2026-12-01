@@ -36,7 +36,7 @@ variable [AllocModel]
 /-- What a callee may write: the transcript, the stack below the frame. -/
 def XC (m : MachineData) (q : BitVec 64) : Prop := InRange (selfOf m) 344 q ∨ InRange (W m) (stack + 1064) q
 
-variable [XHost]
+variable [XHostV]
 
 /-- A callee's window below the frame's base lies in the stack below the frame. -/
 theorem win_in {m d1 : MachineData} (hpre : Pre m) (hsp : rspOf d1 = B m) {k n : Nat} (hk : k ≤ 1064) (hn : n ≤ k)
@@ -90,7 +90,7 @@ theorem self_in0 {m : MachineData} (hpre : Pre m) {n : Nat} (hn : n ≤ 344) {q 
   rw [inRange_iff s0]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem wY {m : MachineData} {q : BitVec 64} (h : InRange (W m) (stack + 1064) q) : Y m q := by
   refine .inr (.inr (.inr (.inl ?_)))
   unfold InRange at *

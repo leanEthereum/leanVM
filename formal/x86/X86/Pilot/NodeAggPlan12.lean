@@ -26,7 +26,7 @@ def MKFree (o : Nat) : Prop :=
     (168 ≤ o ∧ o < 176) ∨ (192 ≤ o ∧ o < 240) ∨ (256 ≤ o ∧ o < 304) ∨ (328 ≤ o ∧ o < 560) ∨
     (592 ≤ o ∧ o < 640) ∨ (664 ≤ o ∧ o < 704) ∨ 896 ≤ o
 
-variable [XHost] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
 
 /-- The frame bytes a change may write: below `G`, or at an offset in `B`. -/
 def OkG (B : Nat → Prop) (m : MachineData) (q : BitVec 64) : Prop :=
@@ -36,7 +36,7 @@ def OkG (B : Nat → Prop) (m : MachineData) (q : BitVec 64) : Prop :=
 def SafeG (B : Nat → Prop) (m : MachineData) (d : DataMem) (X : BitVec 64 → Prop) : Prop :=
   ∀ q, X q → ((m.dmem.get? q).isSome ∧ OkG B m q) ∨ InRange base size q ∨ d.get? q = none
 
-omit [XHost] in
+omit [XHostV] in
 theorem safeG0 {B : Nat → Prop} {d : DataMem} {X : BitVec 64 → Prop} (h : SafeG B m d X) : Safe0 m d X :=
   fun q hx => (h q hx).imp_left And.left
 
@@ -84,7 +84,7 @@ theorem regBlks_keepG (hpre : Pre K Kc F m) {B : Nat → Prop} (hB : ∀ o, B o 
 
 /-! ## `MK` -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem mk_of474 {d : DataMem} (h : M474 F m d) :
     MK F m d (word d (fa m 312)) (word d (fa m 560)) (word d (fa m 104)) := by
   have hM := h.mp.mem
@@ -152,7 +152,7 @@ theorem mk_keepG (hpre : Pre K Kc F m) {B : Nat → Prop} (hB : ∀ o, B o → M
   · exact reg_keep hM.rs h0 hf hk hlv (fun i hi => by rw [fa_add]; exact hnb _ (by omega) (by unfold MKFree; omega))
       (fr96 hpre (by omega))
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`MK`'s blocks are mapped.** -/
 theorem mk_map {d : DataMem} {L P S : BitVec 64} (hM : MK F m d L P S) :
     ∀ r ∈ mkBlks m d L P S, r.2 ≠ 0 → Mapped d r.1 r.2 := by
@@ -180,14 +180,14 @@ theorem mk_map {d : DataMem} {L P S : BitVec 64} (hM : MK F m d L P S) :
   · exact reg hM.rx r hr h0
   · exact reg hM.rs r hr h0
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A fresh block is apart from `MK`'s blocks.** -/
 theorem mk_apart {d : DataMem} {L P S : BitVec 64} (hM : MK F m d L P S) {p : BitVec 64} {n : Nat}
     (hf : ∀ i < n, d.get? (p + BitVec.ofNat 64 i) = none) (hnw : NoWrap p n) :
     ∀ r ∈ mkBlks m d L P S, n ≠ 0 → r.2 ≠ 0 → Apart p n r.1 r.2 := fun r hr hn h0 =>
   apart_fresh hf (mk_map hM r hr h0) hnw (Nat.pos_of_ne_zero hn) (Nat.pos_of_ne_zero h0)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Ranges all empty are apart. -/
 theorem sep_zeros {l : List (BitVec 64 × Nat)} (h : ∀ r ∈ l, r.2 = 0) : Sep l := by
   induction l with
@@ -195,7 +195,7 @@ theorem sep_zeros {l : List (BitVec 64 × Nat)} (h : ∀ r ∈ l, r.2 = 0) : Sep
   | cons a l ih =>
     exact .cons (fun _ _ ha => absurd (h a (List.mem_cons_self ..)) ha) (ih fun r hr => h r (List.mem_cons_of_mem _ hr))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `VSep` with no child, the sums' vector empty. -/
 theorem vsep_zero {d : DataMem} {L P S : BitVec 64} (h0 : nCh m = 0) (hc : capAt d (fa m 280) = 0) :
     VSep m d L P S 0 := by

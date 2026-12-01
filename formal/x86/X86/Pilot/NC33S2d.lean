@@ -13,7 +13,7 @@ open X86.Sym X86.Code.F.New_call_e2812849 X86.Pilot.NC33Walks
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem wfA4 {m : MachineData} (hpre : Pre m) {i : Nat} {st : MachineState} (hB : Bs m i st) (ret : BitVec 64) :
     (Env.ofMachine st.data [(Fb m, 1280), (outE m i, 128)] (fun _ => 0) ret).WF := wfA2 hpre hB ret

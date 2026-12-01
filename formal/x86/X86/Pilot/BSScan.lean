@@ -17,7 +17,7 @@ open X86.Pilot.BSWalks
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The frame's numbers. -/
 theorem geo {D : Nat} {m : MachineData} (hpre : Pre D m) :
@@ -59,7 +59,7 @@ theorem B_al {D : Nat} {m : MachineData} (hpre : Pre D m) : (B m).toNat % 16 = 0
   have hk : 232 ≤ Kw D + 224 := by unfold Kw; omega
   omega_only [hB, hal, h0, hk]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ws_av (m : MachineData) : wordsAvoid (ws m) 0 240 [] = true := rfl
 
 omit [AllocModel] in

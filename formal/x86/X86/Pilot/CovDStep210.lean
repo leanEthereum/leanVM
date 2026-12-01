@@ -69,7 +69,7 @@ theorem pw_three {B : Cut2H} {g' : Nat → BitVec 64} (hlen : B.rs.length = 4) {
   rcases get r2 h2 l2 _ _ hb2 with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ <;> omega
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 end
 

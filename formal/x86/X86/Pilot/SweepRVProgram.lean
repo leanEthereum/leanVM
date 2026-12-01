@@ -20,7 +20,7 @@ namespace X86.Pilot
 
 /-- `verifier::transcript::Transcript::grind_check`, with the proof record's pointer, the opening offset and `checked`
 kept and the transcript kept at zero bits: its contract at its address in the program. -/
-theorem grindCheck2 [XHost] (h : Host.prog = X86.Code.prog) :
+theorem grindCheck2 [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Grind_check_b736ba0a.offset) GrindCheck.Pre RVGrind.Post2 := by
   have hab := Spec.at_entry (X86.Code.F.Absorb_c562d808.placed h) X86.Code.F.Absorb_c562d808.entry_at (spongeAbsorb h)
   have hdx := Spec.at_entry (X86.Code.F.Duplex_e347ad61.placed h) X86.Code.F.Duplex_e347ad61.entry_at (duplex h)
@@ -28,14 +28,14 @@ theorem grindCheck2 [XHost] (h : Host.prog = X86.Code.prog) :
 
 /-- `verifier::transcript::Transcript::skip_samples`, with the ground word cleared after a sample: its contract at its
 address in the program. -/
-theorem skipSamples2 [XHost] (h : Host.prog = X86.Code.prog) :
+theorem skipSamples2 [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Skip_samples_42bcc216.offset) SkipSamples.Pre RVSkipS.Post2 := by
   have hs := Spec.at_entry (X86.Code.F.Sample_527dd245.placed h) X86.Code.F.Sample_527dd245.entry_at (spongeSample h)
   exact RVSkipS.spec2 (X86.Code.F.Skip_samples_42bcc216.placed h) hs
 
 /-- `verifier::transcript::replay_sumcheck`: its contract at its address in the program, `skip_scalars`',
 `Sponge::sample`'s and `grow_one`'s discharged, libc's allocator succeeding. -/
-theorem replaySumcheckRV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem replaySumcheckRV [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Transcript_replay_sumcheck_d20929a6.offset) ReplaySc.Pre ReplaySc.Post :=
   ReplaySc.spec (X86.Code.F.Transcript_replay_sumcheck_d20929a6.placed h)
     (Spec.at_entry (X86.Code.F.Skip_scalars_b37c0158.placed h) X86.Code.F.Skip_scalars_b37c0158.entry_at (skipScalars h))
@@ -45,7 +45,7 @@ theorem replaySumcheckRV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (h
 /-- `verifier::keccak::replay_keccak`, the Keccak reduction's transcript replayed: its contract at its address in the
 program (the result word and, on `Ok`, the sponge and the stream offset the Rust replay's on the transcript's model),
 every callee discharged, libc's allocator succeeding. -/
-theorem replayKeccak [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem replayKeccak [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Keccak_replay_keccak_72c08093.offset) RVKc.Pre RVKc.Post :=
   RVKc.spec (X86.Code.F.Keccak_replay_keccak_72c08093.placed h)
     (Spec.at_entry (X86.Code.F.Grind_check_b736ba0a.placed h) X86.Code.F.Grind_check_b736ba0a.entry_at (grindCheck2 h))

@@ -234,7 +234,7 @@ theorem exit_regs {m d : MachineData} {B : BitVec 64} (hcf : CallFrame m B (ws m
     · exact absurd (by simp) hn
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Cell `c`'s address: in its page, or the unwritten cell. -/
 def srcK (m : MachineData) : BitVec 64 :=

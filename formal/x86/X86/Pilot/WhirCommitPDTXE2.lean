@@ -45,7 +45,7 @@ structure XN (a : Args) : Prop where
   l63 : a.img * 2 ^ a.bR < 2 ^ 63
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem xnE {SX : Nat} {m : MachineData} (hpre : Pre SX m) : XN (argsOf m) := by
   have cn := cwN hpre

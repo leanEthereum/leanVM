@@ -56,7 +56,7 @@ theorem frN_same {d d' : DataMem} {X : BitVec 64 → Prop} {s : BitVec 64} (hf :
   exact ⟨GPowN.frN_congr e8 ec hiP hiN hcP hcN,
     GPowN.frN_congr e8.symm ec.symm hiP.symm hiN.symm hcP.symm hcN.symm⟩
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `log_at`'s result's tag is 0 or 1. -/
 theorem log_tag {d d' : MachineData} (hq : ExecLogAt.Post d d') :

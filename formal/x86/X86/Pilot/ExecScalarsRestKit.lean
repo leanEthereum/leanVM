@@ -90,7 +90,7 @@ theorem win_notIn {d0 : DataMem} {L : List (BitVec 64 × Nat)} (hL : ∀ b ∈ L
 
 end
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A point of the frees** at directive `j`: RSP the frame, the stack window data memory, the blocks `L` freed since
 `d0`. -/
@@ -104,7 +104,7 @@ section
 variable {m : MachineData} (hs : Stk (1736 + cStk) m)
 include hs
 
-omit [XHost] in
+omit [XHostV] in
 /-- Through writes inside the callees' window. -/
 theorem eff_walk {d0 d d' : MachineData} {L : List (BitVec 64 × Nat)} (hL : ∀ b ∈ L, OwnR m d0.dmem b)
     (h : Eff d0 d L (Wn m) (stack + cStk)) (hf : SameOutside d.dmem d'.dmem (WinM m)) (hk : Kept d.dmem d'.dmem)
@@ -122,7 +122,7 @@ theorem pt_walk {k j : Nat} {d0 : MachineData} {L : List (BitVec 64 × Nat)} (hL
     Mapped d1.dmem (Wn m) nWn ∧ Eff d0 d1 L (Wn m) (stack + cStk) :=
   ⟨hP.wmap.of_kept hk, eff_walk hs hL hP.eff hf hk hdf⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`free` of an owned block** at a call leaf `d1` (RSP at `F8`): its precondition, and after it the next point with
 the block freed. -/
 theorem pt_free {d0 d1 : MachineData} {L : List (BitVec 64 × Nat)} (hL : ∀ b ∈ L, OwnR m d0.dmem b)

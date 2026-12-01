@@ -32,7 +32,7 @@ theorem ws2_push {m : MachineData} {P : BitVec 64} {w : Nat × BitVec 64} (h : w
   List.mem_append_left _ (List.mem_append_left _ h)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `free`** (239): `fiat_shamir_iv`'s vector freed; the IV at `out + 128`, `stacked` complete. -/
 structure AtL (k : Nat) (m : MachineData) (P : BitVec 64) (d2 : MachineData) (st : MachineState) : Prop where

@@ -29,7 +29,7 @@ open X86.Pilot.ADWalks X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
 theorem mask_pow : ∀ v < 41, 17 ≤ v → 2 ^ v &&& 1152921504606715904 = 2 ^ v := by decide +kernel
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- Rows per slot, `nW / 2^14`. -/
 def per (m : MachineData) : Nat := nW m / 2 ^ 14
@@ -46,7 +46,7 @@ theorem per_facts (hpre : Pre K Kc m) : nW m = 16384 * per m ∧ 8 ≤ per m ∧
   · rw [hp]; exact Nat.le_trans (by decide : 8 ≤ 2 ^ 3) (Nat.pow_le_pow_right (by decide) (by omega))
   · rw [hp]; exact Nat.pow_le_pow_right (by decide) (by omega)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem shl10 (P : Nat) (h : P ≤ 2 ^ 26) :
     BinOp.apply .shl .W64 (BitVec.ofNat 64 P) (BitVec.ofNat 64 10) = BitVec.ofNat 64 (1024 * P) := by
   simp only [BinOp.apply, low_W64, ext_W64]
@@ -57,7 +57,7 @@ theorem shl10 (P : Nat) (h : P ≤ 2 ^ 26) :
   show P * 2 ^ 10 % 2 ^ 64 = 1024 * P % 2 ^ 64
   rw [Nat.mul_comm]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The slice's words and its start, as the walk computes them. -/
 theorem e360 [Labels] (E : Env) {N P : Nat} (hN : N = 16384 * P) (hP : P ≤ 2 ^ 26)
     (hM : N &&& 1152921504606715904 = N) (h12 : E.regs .r12 = BitVec.ofNat 64 N)

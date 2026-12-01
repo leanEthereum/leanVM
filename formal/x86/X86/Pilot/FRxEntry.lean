@@ -22,13 +22,13 @@ open X86.Code.F.Stable_parallel_fold_reduce_e8bfc546
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The bytes a step may change: the stack, the registry, the buffer at `p`. -/
 def Fx (D : Nat) (m : MachineData) (p q : BitVec 64) : Prop :=
   InRange (K D m) (Z D) q ∨ InRange base size q ∨ InRange p (16 * nb m) q
 
-omit [XHost] in
+omit [XHostV] in
 /-- `Fx` within `Fr`: the buffer's bytes were not data memory. -/
 theorem fx_fr {D : Nat} {m : MachineData} {d d' : DataMem} {p : BitVec 64} (hown : Fresh m.dmem d p (16 * nb m))
     (hf : SameOutside m.dmem d' (Fx D m p)) : SameOutside m.dmem d' (Fr D m) :=

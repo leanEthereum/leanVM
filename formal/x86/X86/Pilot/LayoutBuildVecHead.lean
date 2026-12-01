@@ -34,7 +34,7 @@ theorem tw_fin : ∀ t : Fin 6, 7 ≤ tw t.val ∧ tw t.val ≤ 92 ∧ skl t.val
   decide +kernel
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The tasks' vector's words before `j`. -/
 def TasksB (T : BitVec 64) (vp : Nat → BitVec 64) (w j : Nat) (d : DataMem) : Prop :=
@@ -114,7 +114,7 @@ theorem TS.xsAlloc {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : 
     rw [bO.none hb'] at hm'
     exact absurd hm' (by decide)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- `TasksB` through a step keeping the tasks' vector's words. -/
 theorem TasksB.keep {T : BitVec 64} {vp : Nat → BitVec 64} {w j n : Nat} {d d' : DataMem} (ht : TasksB T vp w j d)
     (hj : j ≤ n) (hk : ∀ i, 8 * i + 8 ≤ 24 * n →

@@ -27,7 +27,7 @@ def LeafRg (m m' : MachineData) : Prop := LeafHashShim.Post m m' ∧ RS m m'
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Path A's tail**, with `RegKept` and `RS`. -/
 theorem tail33Rg {k : Nat} (hp : Placed code k) (hdn : Spec (Labels.label clL) LeafHashShim.Pre LeafRg)

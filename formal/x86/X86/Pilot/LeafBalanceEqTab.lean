@@ -90,7 +90,7 @@ theorem eqTable_eqTab (r : Nat → El) {n : Nat} (_hn : n < 26) :
     eqTable ((List.range n).map (toV ∘ r)) = (List.range (2 ^ n)).map (toV ∘ eqTab r n) :=
   eqTable_eqTab_all r n
 
-theorem esAt_rV [XHost] (m : MachineData) (n : Nat) : esAt m.dmem (rP m) n = (List.range n).map (toV ∘ rV m) := by
+theorem esAt_rV [XHostV] (m : MachineData) (n : Nat) : esAt m.dmem (rP m) n = (List.range n).map (toV ∘ rV m) := by
   unfold esAt
   refine List.map_congr_left fun i _ => ?_
   simp only [eAt, Function.comp, toV, rV, BitVec.add_assoc, BitVec.ofNat_add]
@@ -100,7 +100,7 @@ theorem pow_lt {n : Nat} (hn : n < 26) : 2 ^ n * 16 < 2 ^ 63 :=
     _ ≤ 2 ^ 63 := by decide
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`eq_table`'s output**: a vector of `2^n` elements in its fresh block, holding the model's `eqTable`. -/
 theorem post_vec {D : Nat} {m m' : MachineData} (hpre : EqTab.Pre D m) (h : EqTab.Post D m m') (hn : nOf m < 26) :

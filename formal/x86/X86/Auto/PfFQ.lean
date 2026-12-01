@@ -21,7 +21,7 @@ open X86.Code.F.Keccak256_path_fold_ec9af614
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
 
 /-- **After the push**: the hints hold the turn's entry, the block moved in; the leaf's block still the fold so far. -/
 def IP (hs : List Strm) (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -34,7 +34,7 @@ def IP (hs : List Strm) (m : MachineData) (g : Nat → BitVec 64) (d : MachineDa
     (∀ a, In (g 26, 32) a → InHints m.dmem (hOf m) hs a ∨ m.dmem.get? a = none) ∧
     g 32 = BitVec.ofNat 64 (9 - (g 18).toNat)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem hsZ_succ (hs : List Strm) (m : MachineData) (z : Nat) :
     hsZ hs m (z + 1) = hPush (hsZ hs m z) spNodes (entryF (prZ m z)) := rfl
 

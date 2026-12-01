@@ -41,7 +41,7 @@ theorem pow_blk {v j : Nat} (h : 10 + j ≤ v) : 2 ^ v / blk / 2 ^ j = 2 ^ (v - 
   rw [show blk = 2 ^ 10 by rfl, Nat.pow_div (by omega) (by decide), Nat.pow_div (by omega) (by decide)]
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 omit [AllocModel] in
 theorem inOf_nW (m : MachineData) : (inOf m).nW = nW m := by simp only [inOf]

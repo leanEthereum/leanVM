@@ -24,7 +24,7 @@ theorem perm4 {α : Type} [DecidableEq α] (a b c e g : α) : List.Perm [a, b, c
   omega
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **The low rounds' vectors after `round`.** -/
 theorem heap_rdL (hpre : Pre K Kc m) {d d' : DataMem} (hH : Heap K m d (hs3 m) [])

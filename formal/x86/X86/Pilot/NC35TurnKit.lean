@@ -147,7 +147,7 @@ theorem fdOk_win {lim : List (Nat × Nat)} (h : fdOk lim = true) :
   refine ⟨fun w hw => ?_, fun w hw => ?_, fun w hw => ?_, fun w hw => ?_⟩ <;> have := h w hw <;>
     simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at this <;> omega_only [this]
 
-variable [XHost] in
+variable [XHostV] in
 /-- **`Fd` through a change** of the stack below the saves, missing the constants', the table's and `Fd`'s words,
 R12 `h`. -/
 theorem fd_stk {m : MachineData} (hpre : Pre m) {t h : Nat} {d0 : DataMem} {A : Alc} {st st' : MachineState}
@@ -188,7 +188,7 @@ theorem vk_keep {m : MachineData} {st st' : MachineState} (hv : VK m st)
     (h _ (.tail _ (.tail _ (.head _)))).trans hv.v6,
     (h _ (.tail _ (.tail _ (.tail _ (.head _))))).trans hv.v7, h11.trans hv.r11⟩
 
-variable [XHost] in
+variable [XHostV] in
 /-- A read-only object's word, at the entry's value, at any cut. -/
 theorem ro_w {m : MachineData} (hpre : Pre m) (hP : BP m) {o : Ob} (ho : o.ok m) {t : Nat} {d0 : DataMem} {A : Alc}
     {st : MachineState} (hB : Body m t d0 A st) {j : Nat} (hj : j + 8 ≤ (oAt m o).2) :

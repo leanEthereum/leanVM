@@ -18,7 +18,7 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKi
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Cut 238**, back from squaring `i + 1` of coefficient `j`: EBP `i + 1`, the square at frame 192 (low) and 200
 (high). -/

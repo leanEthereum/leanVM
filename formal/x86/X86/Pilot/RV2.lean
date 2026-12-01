@@ -21,7 +21,7 @@ open X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The callees' contracts, at their labels. -/
 structure Callees : Prop where

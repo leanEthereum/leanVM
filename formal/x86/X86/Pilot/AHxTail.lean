@@ -19,7 +19,7 @@ open X86 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ExecScalarsModel
 @[expose] public section
 
 /-- **A tail jump**: the label's contract, from the leaf's machine. -/
-theorem tail_spec [XHost] {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
+theorem tail_spec [XHostV] {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (h : Spec (Labels.label l) P Q) {st : MachineState} (hpc : st.pc = Labels.label l) (hP : P st.data) :
     Eventually (stepX) (fun s => s.pc = retOf st.data ∧ rspOf s.data = rspOf st.data + 8#64 ∧ Q st.data s.data)
       st := by
@@ -28,7 +28,7 @@ theorem tail_spec [XHost] {l : Label} {P : MachineData → Prop} {Q : MachineDat
   subst hpc
   exact h d hP
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A tail call of `Mem::put`** with the `Mem` at `M`: see the module doc. -/
 theorem tailPut (hput : PutSpec) {m : MachineData} {M : BitVec 64} (hM : MemAt (cStk - 8) m M) {st : MachineState}

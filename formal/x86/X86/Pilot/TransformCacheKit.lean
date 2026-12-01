@@ -29,7 +29,7 @@ theorem blkAt_mul (m : MachineData) (o h : Nat) : blkAt m o + BitVec.ofNat 64 h 
   omega
 
 /-- The turn's numbers. -/
-theorem turn_nat [XHost] {m : MachineData} (hpre : Pre m) {j : Nat} (hj : j < rOf m) :
+theorem turn_nat [XHostV] {m : MachineData} (hpre : Pre m) {j : Nat} (hj : j < rOf m) :
     nnOf m * 2 ^ (rOf m - j) = 2 * hJ m j ∧ oJ m j + 2 * hJ m j = lenOf m ∧ nnOf m ≤ hJ m j := by
   have e : rOf m - j = (rOf m - j - 1) + 1 := by omega
   have h1 : nnOf m * 2 ^ (rOf m - j) = 2 * hJ m j := by
@@ -47,10 +47,10 @@ theorem turn_next {m : MachineData} {j : Nat} (hj : j + 1 < rOf m) : 2 * hJ m (j
   rw [show rOf m - j - 1 = (rOf m - (j + 1) - 1) + 1 by omega, pow_succ_mul]
   omega
 
-theorem oJ_zero [XHost] {m : MachineData} (hpre : Pre m) : oJ m 0 = 0 := by
+theorem oJ_zero [XHostV] {m : MachineData} (hpre : Pre m) : oJ m 0 = 0 := by
   unfold oJ; rw [Nat.sub_zero, ← hpre.shape, Nat.sub_self]
 
-theorem oJ_next [XHost] {m : MachineData} (hpre : Pre m) {j : Nat} (hj : j < rOf m) :
+theorem oJ_next [XHostV] {m : MachineData} (hpre : Pre m) {j : Nat} (hj : j < rOf m) :
     oJ m (j + 1) = oJ m j + hJ m j := by
   have ⟨h1, h2, _⟩ := turn_nat hpre hj
   unfold oJ at h2 ⊢
@@ -59,7 +59,7 @@ theorem oJ_next [XHost] {m : MachineData} (hpre : Pre m) {j : Nat} (hj : j < rOf
   omega
 
 /-- The last turn's half is `num_ntts`, the others more. -/
-theorem hJ_last [XHost] {m : MachineData} (hpre : Pre m) {j : Nat} (hj : j < rOf m) :
+theorem hJ_last [XHostV] {m : MachineData} (hpre : Pre m) {j : Nat} (hj : j < rOf m) :
     nnOf m < hJ m j ↔ j + 1 < rOf m := by
   constructor
   · intro h
@@ -87,7 +87,7 @@ theorem notIn {a b : BitVec 64} {n nb : Nat} (h : Apart a n b nb) (ha : NoWrap a
     (hi : i < n) {nb' : Nat} (hle : nb' ≤ nb) : ¬InRange b nb' (a + BitVec.ofNat 64 i) :=
   not_inRange_of_apart (h.mono (Nat.le_refl _) hle) ha (hb.mono hle) hi
 
-theorem notXm [XHost] {m : MachineData} (hpre : Pre m) {a : BitVec 64} {n : Nat} (ha : NoWrap a n)
+theorem notXm [XHostV] {m : MachineData} (hpre : Pre m) {a : BitVec 64} {n : Nat} (ha : NoWrap a n)
     (hb : Apart a n (blkOf m) (8 * lenOf m)) (hk : Apart a n (F m) (80 * rOf m + 96)) :
     ∀ i < n, ¬Xm m (a + BitVec.ofNat 64 i) := fun i hi h =>
   h.elim (notIn hb ha hpre.bNw hi (Nat.le_refl _)) (notIn hk ha hpre.kNw hi (by omega))
@@ -110,7 +110,7 @@ theorem TwRow.congr {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside 
     by rw [e1]; exact hrn, by rw [e1]; exact hb, by rw [e1]; exact hk'⟩
 
 /-- Every point of the function keeps the twiddles of layers `layer..layer + r`. -/
-theorem tw_eq [XHost] {m : MachineData} (hpre : Pre m) {d : DataMem} (hf : SameOutside m.dmem d (Xm m)) {j : Nat}
+theorem tw_eq [XHostV] {m : MachineData} (hpre : Pre m) {d : DataMem} (hf : SameOutside m.dmem d (Xm m)) {j : Nat}
     (hj : j < rOf m) (x : BitVec 64) : twv d (selfOf m) (layOf m + j) x = tw m (layOf m + j) x := by
   obtain ⟨-, -, -, hrn, hrb, hrk⟩ := hpre.rows j hj
   exact twv_congr hf (notXm hpre hpre.sNw hpre.sb hpre.sk) (notXm hpre hrn hrb hrk) x
@@ -137,7 +137,7 @@ theorem twPre {d : MachineData} {self : BitVec 64} {L : Nat} (hdi : d.regs.get64
     by rw [hrw, hly]; exact hrk, by rw [hsf]; exact hsk⟩
 
 /-- `butterfly`'s precondition on two adjacent halves of `h` words. -/
-theorem bfPre [XHost] {d : MachineData} {a : BitVec 64} {h : Nat} (hdi : d.regs.get64 .rdi = a)
+theorem bfPre [XHostV] {d : MachineData} {a : BitVec 64} {h : Nat} (hdi : d.regs.get64 .rdi = a)
     (hsi : d.regs.get64 .rsi = BitVec.ofNat 64 h) (hdx : d.regs.get64 .rdx = a + BitVec.ofNat 64 (8 * h))
     (hcx : d.regs.get64 .rcx = BitVec.ofNat 64 h) (hh : h < 2 ^ 60) (hmap : Mapped d.dmem a (16 * h))
     (hnw : NoWrap a (16 * h)) (hlo : 8 ≤ (rspOf d).toNat)

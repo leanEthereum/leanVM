@@ -58,9 +58,9 @@ theorem rsi_next {j : Nat} : BinOp.apply .add .W64 (BitVec.ofNat 64 j) (BitVec.o
   rw [← BitVec.ofNat_add]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- Group `t`'s key is word `t` of the entry's groups. -/
 theorem xs_key {m : MachineData} {t : Nat} (ht : t < lenM m) :
     ((xsOf m).getD t []).head? = some (word m.dmem (slot m t)) := by
@@ -68,7 +68,7 @@ theorem xs_key {m : MachineData} {t : Nat} (ht : t < lenM m) :
   rw [AddTerm.elems_getD ht, head_elem]
   rfl
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The first match is the acted-on group. -/
 theorem g_found {m : MachineData} {j : Nat} (hj : j < lenM m) (hmiss : ∀ t < j, word m.dmem (slot m t) ≠ mnOf m)
     (hk : word m.dmem (slot m j) = mnOf m) : gOf m = j := by
@@ -78,7 +78,7 @@ theorem g_found {m : MachineData} {j : Nat} (hj : j < lenM m) (hmiss : ∀ t < j
     exact fun h => hmiss t ht (Option.some.inj h)
   · rw [xs_key hj, hk]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- No match: a new group. -/
 theorem g_none {m : MachineData} (hmiss : ∀ t < lenM m, word m.dmem (slot m t) ≠ mnOf m) : gOf m = lenM m := by
   unfold gOf

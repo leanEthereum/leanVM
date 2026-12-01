@@ -22,12 +22,12 @@ open X86.Pilot.AddScalar (selfOf keep_of)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `absorb`'s label. -/
 def absL : Label := X86.Code.F.Absorb_b294ecf2.sym
 
-omit [XHost] in
+omit [XHostV] in
 /-- `SFix` through writes in the stack window missing `bits`' byte and the entry's words. -/
 theorem SFix.keep {K : Nat} {m d d' : MachineData} (hF : SFix K m d) {X : BitVec 64 → Prop}
     (hf : SameOutside d.dmem d'.dmem X) (hX : ∀ q, X q → InRange (W K m) (stack + K) q)

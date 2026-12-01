@@ -26,9 +26,9 @@ open X86.Pilot.EqTab (eqTab Z K Tbl)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k D : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem wi_offs {x : BitVec 64} {n o o' l l' : Nat} (hnw : NoWrap x n) (h1 : o' ≤ o) (h2 : o + l ≤ o' + l')
     (h3 : o' + l' ≤ n) (hl : 0 < l) : Wi (x + BitVec.ofNat 64 o, l) (x + BitVec.ofNat 64 o', l') := by
   unfold NoWrap at hnw

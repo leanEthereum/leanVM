@@ -15,7 +15,7 @@ open X86.Pilot.RdStrWalks X86.Code.F.String_078c388f
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The frame of a walk from the entry writing within the frame, `self` and `out`. -/
 theorem e0_fr {m : MachineData} (hpre : Pre m) {S : SState} {d : MachineData} (hm : Match (E0 m) S d)
@@ -51,7 +51,7 @@ theorem e0_fr {m : MachineData} (hpre : Pre m) {S : SState} {d : MachineData} (h
     rw [inRange_iff oN]
     omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The registry through a change within `out`, `self` and the stack. -/
 theorem live_osw {m : MachineData} (hpre : Pre m) {d : DataMem}
     (hf : SameOutside m.dmem d fun q => InRange (outOf m) 24 q ∨ InRange (selfOf m) 16 q ∨

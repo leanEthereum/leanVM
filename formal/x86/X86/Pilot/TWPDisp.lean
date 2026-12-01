@@ -46,7 +46,7 @@ theorem rows_iff {m : MachineData} (ho : (outP m).toNat + 16 * len m ≤ 2 ^ 64)
     omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The slots' block from `DAt`. -/
 theorem slotsQ {D : Nat} {X : Ix} {m md : MachineData} {q : BitVec 64} (hD : DAt D X m q md) (ht : 0 < nT m) :
@@ -65,7 +65,7 @@ theorem slot_none {D : Nat} {X : Ix} {m md : MachineData} {q p : BitVec 64} (hD 
   have := (slots_iff hq (Nat.le_of_lt hs) he).mp hp
   exact fresh_none hF ((inRange_iff hF.1).mpr (by omega))
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A byte of chunks `i..j` is `out`'s. -/
 theorem rows_out {m : MachineData} (ho : (outP m).toNat + 16 * len m ≤ 2 ^ 64) {i j : Nat} {p : BitVec 64}
     (hp : InRange (rowA m i) (rowN m i j) p) : InRange (outP m) (16 * len m) p := by

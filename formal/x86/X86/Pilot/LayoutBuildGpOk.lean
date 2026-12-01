@@ -20,7 +20,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`g_pow`'s tables at the entry.** -/
 structure GpTab (D : Nat) (m : MachineData) : Prop where
@@ -39,7 +39,7 @@ structure GpTab (D : Nat) (m : MachineData) : Prop where
   mG : Apart GPow.mT 8 base size
   lab : (Labels.label X86.Code.F.New_call_390ccfe5.sym).toBitVec.toNat < 2 ^ 32
 
-omit [XHost] in
+omit [XHostV] in
 /-- A step writing inside the window only: `Keep`, the registry. -/
 theorem memKeep {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {d d' : DataMem}
     {X : BitVec 64 → Prop} (kp : Keep D m d) (hf : SameOutside d d' X) (hX : ∀ a, X a → InRange (W D m) (wN D) a) :
@@ -91,7 +91,7 @@ theorem gpowSame {D : Nat} {TP : MachineData → Prop} {m d : MachineData} (h : 
 def L6 (m : MachineData) (G : BitVec 64) : List (Nat × BitVec 64) :=
   ws m ++ [(16, progP m), (592, BitVec.ofNat 64 (cells m))] ++ [(368, BitVec.ofNat 64 (gpn m)), (376, G)]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem l6_off {m : MachineData} {G : BitVec 64} : ∀ p ∈ L6 m G, 16 ≤ p.1 ∧ p.1 ≤ 744 := by
   intro p hp
   simp only [L6, ws, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp

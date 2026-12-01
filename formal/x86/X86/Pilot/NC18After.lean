@@ -17,7 +17,7 @@ open X86.Pilot.NC18Out X86.Cfg
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- The row's alias `out + (R14 << 7)` at row `r`. -/
 theorem rowE {m : MachineData} {r : Nat} {E : Env} (hl : E.load 0 32 8 = outB m)

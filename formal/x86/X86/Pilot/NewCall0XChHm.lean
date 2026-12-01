@@ -43,12 +43,12 @@ open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- `hash_many`'s stack: the 3024 bytes below the return address at `R + 8`, then it. -/
 def KW (m : MachineData) : BitVec 64 := R m + BitVec.ofNat 64 8 - BitVec.ofNat 64 3024
 
-omit [XHost] in
+omit [XHostV] in
 theorem kw_nat (hpre : Pre m) : (KW m).toNat = (R m).toNat + 8 - 3024 ∧ 3024 ≤ (R m).toNat + 8 := by
   obtain ⟨g0, -, -, g3, -, -, -⟩ := geo hpre
   have hK : KS = 65536 := rfl
@@ -57,7 +57,7 @@ theorem kw_nat (hpre : Pre m) : (KW m).toNat = (R m).toNat + 8 - 3024 ∧ 3024 �
   unfold KW
   rw [toNat_below (by rw [hR8]; omega_only [g0, g3, hK]), hR8]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The window inside the stack window. -/
 theorem kw_in (hpre : Pre m) :
     (Z m).toNat ≤ (KW m).toNat ∧ (KW m).toNat + 3032 ≤ (Z m).toNat + (stack + KS + 8) := by
@@ -66,7 +66,7 @@ theorem kw_in (hpre : Pre m) :
   have h := (kw_nat hpre).1
   omega_only [h, g0, g2, g3, hK]
 
-omit [XHost] in
+omit [XHostV] in
 theorem kw_map (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {d : DataMem} (hk : Kept d0 d) :
     Mapped d (KW m) 3032 ∧ NoWrap (KW m) 3032 :=
   part_ok (z_d0 hpre hB) hpre.kNw hk (kw_in hpre).1 (kw_in hpre).2
@@ -82,7 +82,7 @@ theorem img_kw (hpre : Pre m) (hx : PX m) {l : Label} {n : Nat}
   unfold Apart at hA ⊢
   exact hA.elim (fun e => .inl (by omega_only [e, h.1])) fun e => .inr (by omega_only [e, h.2])
 
-omit [XHost] in
+omit [XHostV] in
 /-- Bytes of the entry apart from a range fresh since the head. -/
 theorem img_fresh {st : MachineState} (hB : XB m i d0 st) {a : BitVec 64} {bs : List UInt8}
     (hb : BytesAt m.dmem a bs) {n' : Nat} (hl : bs.length = n') (h0 : 0 < n') {p : BitVec 64} {n : Nat}
@@ -190,7 +190,7 @@ theorem hm_call {k ret : Nat} {env : Env}
   unfold HashMany.Wr at hq
   rwa [eN, eout, hT, show 32 * (ol / 32) = ol by omega] at hq
 
-omit [XHost] in
+omit [XHostV] in
 /-- The registry through `hash_many`'s change. -/
 theorem live_hm (hpre : Pre m) {d1 d2 : DataMem} {out : BitVec 64} {ol : Nat} (hoN : NoWrap out ol)
     (hoG : ol = 0 ∨ Apart out ol base size)
@@ -213,7 +213,7 @@ theorem live_hm (hpre : Pre m) {d1 d2 : DataMem} {out : BitVec 64} {ol : Nat} (h
   · rw [inRange_iff (by omega_only [hkw.1, g0, g3, hK]), hkw.1, toNat_add_ofNat _ _ (by omega)] at hy
     omega_only [hy, kG, g0, g2, g3, hK, hj, hkw.2]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`hash_many`'s change**: `out` covered by `L`, the window data memory at the head. -/
 theorem chg_hm (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {d1 d2 : DataMem} {out : BitVec 64} {ol : Nat}
     {L : List (BitVec 64 × Nat)} (hcov : ∀ q, InRange out ol q → ∃ x ∈ L, InRange x.1 x.2 q)
@@ -230,7 +230,7 @@ theorem chg_hm (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {d1 d2 : D
   · rw [inRange_iff (by omega_only [hkw.1, g0, g3, hK]), hkw.1] at hq
     exact .inl (win_d0' hpre hB (s := 3024) (by omega) (by omega_only [hq, hkw.2]))
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`XB` through a walk and `hash_many`** writing a range fresh since the head. -/
 theorem xb_hm (hpre : Pre m) {st st1 st2 : MachineState} (hB : XB m i d0 st) {Y : BitVec 64 → Prop}
     (hf1 : SameOutside st.data.dmem st1.data.dmem Y)

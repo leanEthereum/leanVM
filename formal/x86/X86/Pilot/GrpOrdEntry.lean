@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllo
 def raL : Label := "_RNvCseLJZi906U4A_7___rustc12___rust_alloc"
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`__rust_alloc(24 n, 8)`**, then the null test and the sort's head. -/
 theorem aCall {k : Nat} (hp : Placed code k)

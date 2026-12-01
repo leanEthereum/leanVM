@@ -34,25 +34,25 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKi
 /-! ## The model -/
 
 /-- Claim `c`'s `lambda`. -/
-def lamC [XHost] (m : MachineData) (lam : V) (c : Nat) : V := (lamsOf m lam).getD (nPts m + c) 0
+def lamC [XHostV] (m : MachineData) (lam : V) (c : Nat) : V := (lamsOf m lam).getD (nPts m + c) 0
 
 /-- Claim `c`'s lanes: `eq_part(point, offset, lane_vars..log_n)`. -/
-def gamC [XHost] (m : MachineData) (c : Nat) : List V :=
+def gamC [XHostV] (m : MachineData) (c : Nat) : List V :=
   eqPart ((claimsOf m).getD c ⟨0, []⟩).point ((claimsOf m).getD c ⟨0, []⟩).offset (lvOf m) (logN m)
 
 /-- **The table** with the first `c` claims' rows and claim `c`'s first `l` lanes. -/
-def aRows [XHost] (m : MachineData) (lam : V) (c l : Nat) : List V :=
+def aRows [XHostV] (m : MachineData) (lam : V) (c l : Nat) : List V :=
   (List.range (ntOf m * 2 ^ 6)).map fun j =>
     if j % ntOf m < c ∨ (j % ntOf m = c ∧ j / ntOf m < l) then
       aClaim (logN m) (lvOf m) (claimsOf m) (lamsOf m lam) (nPts m) (j % ntOf m) (j / ntOf m)
     else 0
 
-theorem ntOf_eq [XHost] (m : MachineData) :
+theorem ntOf_eq [XHostV] (m : MachineData) :
     ntOf m = (claimsOf m).length + 128 * (ringOf m).points.length := by
   rw [claimsOf_len, ringOf_len]; rfl
 
 /-- No lane of claim `c` yet: the rows of the first `c` claims. -/
-theorem aRows_zero [XHost] {m : MachineData} (h6 : logN m - lvOf m = 6) (lam : V) (phi : List V) {c : Nat}
+theorem aRows_zero [XHostV] {m : MachineData} (h6 : logN m - lvOf m = 6) (lam : V) (phi : List V) {c : Nat}
     (hc : c ≤ clN m + 1) : aRows m lam c 0 = aOf m lam phi c 0 := by
   unfold aRows aOf aAt
   rw [h6, ← ntOf_eq]
@@ -71,7 +71,7 @@ theorem aRows_zero [XHost] {m : MachineData} (h6 : logN m - lvOf m = 6) (lam : V
     · rw [ite_eq_right_of_eq_false _ _ (eq_false h2), ite_eq_right_of_eq_false _ _ (eq_false (Nat.not_lt_zero _))]
 
 /-- All 64 lanes of claim `c`: the rows of the first `c + 1` claims. -/
-theorem aRows_full [XHost] {m : MachineData} (h6 : logN m - lvOf m = 6) (lam : V) (phi : List V) {c : Nat}
+theorem aRows_full [XHostV] {m : MachineData} (h6 : logN m - lvOf m = 6) (lam : V) (phi : List V) {c : Nat}
     (hc : c < clN m + 1) : aRows m lam c 64 = aOf m lam phi (c + 1) 0 := by
   unfold aRows aOf aAt
   rw [h6, ← ntOf_eq]
@@ -92,7 +92,7 @@ theorem aRows_full [XHost] {m : MachineData} (h6 : logN m - lvOf m = 6) (lam : V
     · rw [ite_eq_right_of_eq_false _ _ (eq_false h2), ite_eq_right_of_eq_false _ _ (eq_false (Nat.not_lt_zero _))]
 
 /-- **Lane `l` of claim `c`**: entry `c + l n_terms` set. -/
-theorem aRows_succ [XHost] {m : MachineData} (lam : V) {c l : Nat} (hc : c < clN m + 1) :
+theorem aRows_succ [XHostV] {m : MachineData} (lam : V) {c l : Nat} (hc : c < clN m + 1) :
     aRows m lam c (l + 1) = (aRows m lam c l).set (c + l * ntOf m)
       (aClaim (logN m) (lvOf m) (claimsOf m) (lamsOf m lam) (nPts m) c l) := by
   have hnt : c < ntOf m := by unfold ntOf; omega
@@ -120,7 +120,7 @@ theorem aRows_succ [XHost] {m : MachineData} (lam : V) {c l : Nat} (hc : c < clN
       simp only [h3, h4, ite_false]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-! ## The base and the cuts -/
 

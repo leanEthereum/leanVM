@@ -70,7 +70,7 @@ def Dty (K : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
 def NewB (m : MachineData) (r : BitVec 64 × Nat) : Prop :=
   ∀ i < r.2, InAny (blks m) (r.1 + BitVec.ofNat 64 i) ∨ m.dmem.get? (r.1 + BitVec.ofNat 64 i) = none
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`round`'s precondition**: `RoundAD.Pre`; no challenge held as a whole word; `u` at least two long; `K` covers
 the frame and the deepest callee. -/

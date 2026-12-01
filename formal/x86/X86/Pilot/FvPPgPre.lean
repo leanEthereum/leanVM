@@ -28,9 +28,9 @@ theorem apart0 {a b : BitVec 64} {n : Nat} (h : ¬InRange b n a) : Apart a 0 b n
   · omega
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 theorem optF_eq {c a : BitVec 64} {p : Pd} (h : p ∈ optF c a) : p = frP a ∧ c ≠ 0 := by
   unfold optF at h
   by_cases hc : c = 0
@@ -38,7 +38,7 @@ theorem optF_eq {c a : BitVec 64} {p : Pd} (h : p ∈ optF c a) : p = frP a ∧ 
   · simp only [hc, ↓reduceIte, List.mem_singleton] at h
     exact ⟨h, hc⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A pending `free`'s block: nonnull, live, data memory, not wrapping, apart from the registry. -/
 theorem free_own {d : MachineData} {a : BitVec 64} (h : PdOk K m d (frP a)) :
     a ≠ 0 ∧ live d.dmem a = some (szOf d.dmem a) ∧ Mapped d.dmem a (szOf d.dmem a) ∧

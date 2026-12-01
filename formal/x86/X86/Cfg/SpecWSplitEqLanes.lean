@@ -18,7 +18,7 @@ open X86.Pilot.LayerMulAdd (mulE)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The prologue**: the saves pushed, the frame aligned. -/
 theorem toAt8W {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :

@@ -76,7 +76,7 @@ theorem bz_eval [Labels] {E : Env} {n : Nat} (h1 : 1 ≤ n) (h2 : n < 2 ^ 62) (h
   rw [BitVec.toNat_and, hm, Nat.and_two_pow_sub_one_eq_mod, BitVec.toNat_ofNat]
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 section
 variable {S : Sem} (GR : GRep S)
@@ -111,7 +111,7 @@ end
 section
 variable {S : Sem} {GR : GRep S} {m : MachineData} {st : MachineState}
 
-omit [XHost] in
+omit [XHostV] in
 open X86.Pilot.ExecScalarsMemAt in
 /-- `f8_map` where `EBody` holds. -/
 theorem f8_mapE {tp : BitVec 64} (bd : EBody GR m st tp) :
@@ -132,14 +132,14 @@ theorem f8_mapE {tp : BitVec 64} (bd : EBody GR m st tp) :
   rw [← e]
   exact (hs.wMap.shift (by omega_only [hc])).of_kept bd.cf.kept
 
-omit [XHost] in
+omit [XHostV] in
 /-- `agree_m` where `EBody` holds. -/
 theorem agree_mE {tp : BitVec 64} (bd : EBody GR m st tp) {a : BitVec 64} {n : Nat} (hm : Mapped m.dmem a n)
     (hnw : NoWrap a n) (hW : Apart a n (Wn m) nWn) (hG : Apart a n base size) : Agree m.dmem st.data.dmem a n :=
   fun i hi => bd.keep _ (not_inRange_of_apart hW hnw (win_facts bd.stk).1 hi) (not_inRange_of_apart hG hnw base_nw hi)
     (hm i hi)
 
-omit [XHost] in
+omit [XHostV] in
 /-- Count `j`: data memory, not wrapping, apart from the frame. -/
 theorem elem_ok {tp : BitVec 64} (bd : EBody GR m st tp) {j : Nat} (hj : j < (ctx m).nops) :
     (Mapped st.data.dmem (bcA st.data.dmem m j) 4 ∧ NoWrap (bcA st.data.dmem m j) 4) ∧
@@ -176,7 +176,7 @@ theorem elem_ok {tp : BitVec 64} (bd : EBody GR m st tp) {j : Nat} (hj : j < (ct
       (by unfold nWn; omega_only [e1, e2, hsp, hc]) (by omega) (by omega)
   exact ⟨p1, a01⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- The frame and count `j`: the walks' environment. -/
 theorem envM {tp : BitVec 64} (bd : EBody GR m st tp) {j : Nat} (hj : j < (ctx m).nops) :
     (Env.ofMachine st.data [(Fr m, 1744), (bcA st.data.dmem m j, 4)] (fun _ => 0) 0).WF := by
@@ -191,7 +191,7 @@ theorem envM {tp : BitVec 64} (bd : EBody GR m st tp) {j : Nat} (hj : j < (ctx m
       List.Pairwise.nil, and_true, false_implies, implies_true]
     exact a01
 
-omit [XHost] in
+omit [XHostV] in
 /-- Count `j`'s word is the trace's. -/
 theorem elem_val {tp : BitVec 64} (bd : EBody GR m st tp) {x : MemW × S.G × AdvW} {tr : TrW}
     (hd : DecAt GR m st.data.dmem x tr) {j : Nat} (hj : j < (ctx m).nops) :
@@ -202,7 +202,7 @@ theorem elem_val {tp : BitVec 64} (bd : EBody GR m st tp) {x : MemW × S.G × Ad
   simp only [hl, ↓reduceIte]
   exact (ofNat_toNat64 _).symm
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A count below `2 ^ 32`. -/
 theorem bc_lt {s : StW S.G} (hok : OkW s) (j : Nat) : s.tr.bc j < 2 ^ 32 := by
   have := hok.bc j
@@ -210,7 +210,7 @@ theorem bc_lt {s : StW S.G} (hok : OkW s) (j : Nat) : s.tr.bc j < 2 ^ 32 := by
   unfold maxSteps at *
   omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem maxBc_lt {s : StW S.G} (hok : OkW s) (n : Nat) : maxBc s.tr.bc n < 2 ^ 32 := by
   have := maxBc_le (bc := s.tr.bc) (c := s.steps) hok.bc n
   have := hok.steps
@@ -241,7 +241,7 @@ end
 section
 variable {S : Sem} (GR : GRep S)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem okT_parts {S' : SState} (h : okT S' = true) : okM S' = true ∧ S'.reg .rax = some mxS ∧
     S'.reg .rsi = some (.bin .add .W64 (.reg .rsi) (.lit 1)) ∧ S'.reg .rcx = some (.reg .rcx) ∧
     S'.reg .rdx = some (.reg .rdx) := by

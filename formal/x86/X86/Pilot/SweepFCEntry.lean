@@ -31,7 +31,7 @@ theorem sub_add_off (x : BitVec 64) (o : Nat) :
     x - BitVec.ofNat 64 176 + BitVec.ofNat 64 (176 + o) = x + BitVec.ofNat 64 o := by
   rw [BitVec.ofNat_add, ← BitVec.add_assoc, below_add]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`Mem` through writes in the frame outside the header.** -/
 theorem mem_walk {m0 : MachineData} (hpre : Pre m0) {ps : List (CE × BitVec 64)} {d d' : DataMem}

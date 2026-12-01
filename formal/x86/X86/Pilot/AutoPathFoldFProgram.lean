@@ -21,7 +21,7 @@ namespace X86.Pilot
 /-- **`path_fold(leaf, s, path, &mut visit, node)` of `fors_recover`** with the hints at R8 (`Hints::push`):
 the output is the root (`Auto.PfF.rootOf`), the hints hold the ten entries pushed (`Auto.PfF.hintsOf`), the stack,
 the leaf's block and the output written. -/
-theorem pathFoldFV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem pathFoldFV [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hsz : 0 < AllocModel.size) (hs : List ADCallees.Strm) :
     Spec (Host.addrOf X86.Code.F.Keccak256_path_fold_ec9af614.offset) (X86.Auto.PfF.PreV hs)
       (X86.Auto.PfF.PostV hs) :=

@@ -30,7 +30,7 @@ def B280 (o : Nat) : Prop := 280 ≤ o ∧ o < 304
 
 theorem b280_free : ∀ o, B280 o → MKFree o := fun o h => by unfold B280 at h; unfold MKFree; omega
 
-variable [XHost] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
 
 /-- **What `spec_extend_with` of the sums may change**: their header, their old block (`d1`'s) and new one (`d2`'s),
 the registry, the stack below `G`. -/
@@ -39,7 +39,7 @@ def SewX (K : Nat) (m : MachineData) (d1 d2 : DataMem) (q : BitVec 64) : Prop :=
     InRange (ptrAt d2 (fa m 280)) (capAt d2 (fa m 280) * 16) q ∨ InRange base size q ∨
     ((W K m).toNat ≤ q.toNat ∧ q.toNat < (G m).toNat)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem none_of_kept {d d' : DataMem} (hk : Kept d d') {q : BitVec 64} (h : d'.get? q = none) : d.get? q = none := by
   cases e : d.get? q with
   | none => rfl
@@ -125,7 +125,7 @@ theorem sewX_body (hpre : Pre K Kc F m) {d1 d2 : DataMem} (hk1 : Kept m.dmem d1)
   · exact .inr (.inl h)
   · exact .inl ⟨a, by omega⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The registry kept at entry data**, from `SewPost`'s (`hLK`): neither block's first byte is entry data. -/
 theorem sew_lvE {d1 d2 : DataMem} (hk1 : Kept m.dmem d1) (hN : NewBlk m.dmem 0 0 (blkR d1 (fa m 280) 16))
     (hR : NewBlk d1 (ptrAt d1 (fa m 280)) (blkAt d1 (fa m 280) 16) (ptrAt d2 (fa m 280), capAt d2 (fa m 280) * 16))
@@ -148,7 +148,7 @@ theorem sew_lvE {d1 d2 : DataMem} (hk1 : Kept m.dmem d1) (hN : NewBlk m.dmem 0 0
     · rw [hold ho] at hq; exact absurd hq (by decide)
     · rw [none_of_kept hk1 (h0 ho)] at hq; exact absurd hq (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The registry kept at bytes outside the change**, from `SewPost`'s. -/
 theorem sew_lvR {d1 d2 : DataMem} (hV : VecAt d1 (fa m 280) 16)
     (hnw2 : NoWrap (ptrAt d2 (fa m 280)) (capAt d2 (fa m 280) * 16)) (hc2 : capAt d2 (fa m 280) ≠ 0)
@@ -162,7 +162,7 @@ theorem sew_lvR {d1 d2 : DataMem} (hV : VecAt d1 (fa m 280) 16)
   · have := inR hnw2 (a := 0) (by omega)
     rw [BitVec.add_zero] at this; rw [e]; exact this
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **A range apart from the old block is apart from the new one**: data memory before the call, the new block's
 bytes the old block's or not data memory before. -/
 theorem sr_new {d1 : DataMem} {o nb r : BitVec 64 × Nat} (hN : NewBlk d1 o.1 o.2 nb) (hnw : NoWrap nb.1 nb.2)

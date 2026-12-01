@@ -42,7 +42,7 @@ theorem taskOut_of (h : TaskOut famB m s e m1 m1') : TaskOut fam m s e m1 m1' :=
 end
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`Tasks` of the bounded family** from `New_call_32`'s contract. -/
 theorem tasksB {m : MachineData} {a : Int64} (h32 : Spec a NC32.Pre NC32.Post) (hc : callOf m = a) (hA : At m) :

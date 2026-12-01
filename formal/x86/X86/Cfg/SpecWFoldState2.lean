@@ -15,7 +15,7 @@ open X86.Pilot.EndRun (and_m32 mapped_sub)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **An element's second call**: `reduce` of the product. -/
 theorem mcallW {k : Nat} (hp : Placed code k)

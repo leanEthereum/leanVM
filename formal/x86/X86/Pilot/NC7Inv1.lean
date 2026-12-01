@@ -25,7 +25,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NC7Model
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-! ## The entry's values -/
 

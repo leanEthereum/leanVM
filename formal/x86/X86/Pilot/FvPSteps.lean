@@ -26,7 +26,7 @@ open X86.Code.F.Leanvm_fv_prove (code)
 /-! ## The drops of the tail -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A free of the block at `a`. -/
 def frP (a : BitVec 64) : Pd := ⟨freeC, a, 0, 0, 0⟩
@@ -55,7 +55,7 @@ structure EncAt (m d : MachineData) (o : Nat) (bs : List UInt8) : Prop where
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 variable (M : Ms)
 
 /-- **At 1547**: the claims' bytes at 6384, the proof's at 456, the output's length an address; the children's vector

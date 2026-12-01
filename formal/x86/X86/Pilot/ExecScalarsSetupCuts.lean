@@ -111,7 +111,7 @@ end
 
 /-! ## The precondition -/
 
-variable [XHost]
+variable [XHostV]
 
 /-- `B`, `main_frame`, the `Program`'s hint entries. -/
 abbrev nB (m : MachineData) : Nat := (ctx m).nops

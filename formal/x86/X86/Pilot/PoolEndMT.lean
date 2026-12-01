@@ -156,7 +156,7 @@ theorem get_restrict_not {m : DataMem} {V : BitVec 64 → Prop} {p : BitVec 64} 
   exact getElem?_restrictTo_of_not h
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`DispatchKit.Post` on thread 0's view** of the bytes `V` (data memory outside the pool's bytes at the entry,
 holding the footprint), the family reading the same at the view as at the machine. -/
@@ -215,7 +215,7 @@ end
 /-! ## The contract at a call -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **What a `dispatch` call needs on the multithreaded machine** beyond `DispatchKit.Pre`, at thread 0's `σ`, `t`. -/
 structure MTEntry (e : Env) (D : Nat) (F : Family) (σ : CState) (t : Thread) : Prop where

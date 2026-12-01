@@ -33,7 +33,7 @@ theorem iter_pend (t : Nat) (s : SampleVecModel.Fs) : (SampleVecModel.iter (t + 
   rw [hg]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A byte not data memory at a cut: not at the entry, or in the stream's block there. -/
 theorem fo {K : Nat} {m : MachineData} {st : MachineState} (bd : Body K m st) {x : BitVec 64}

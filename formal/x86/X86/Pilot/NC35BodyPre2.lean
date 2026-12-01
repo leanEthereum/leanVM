@@ -16,9 +16,9 @@ open X86.Pilot.NC35Steps1 X86.Pilot.NC35Steps2 X86.Pilot.NC35BodyWalks X86.Pilot
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem f32 (m : MachineData) : F m + BitVec.ofNat 64 32 = G m := BitVec.sub_add_cancel _ _
 
 end

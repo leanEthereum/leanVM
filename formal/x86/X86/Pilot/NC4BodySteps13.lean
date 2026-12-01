@@ -19,7 +19,7 @@ open X86.Pilot.NC4BodyWalks4 X86.Pilot.NC4BodySteps11 X86.Pilot.NC4BodySteps12 X
 
 @[expose] public section
 
-theorem noCall_ret [XHost] {s : Stop} (h : noCall s = true) (E : Env) (k : Nat) : s.RetOk E k := by
+theorem noCall_ret [XHostV] {s : Stop} (h : noCall s = true) (E : Env) (k : Nat) : s.RetOk E k := by
   cases s <;> simp_all [noCall, Stop.RetOk]
 
 section
@@ -53,7 +53,7 @@ theorem zC_eval (E : Env) {x : BitVec 64} (h : E.regs .rdx = x) : zC.eval E = (x
 end
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The turns' regions. -/
 abbrev RT (m : MachineData) : List (BitVec 64 × Nat) := [(F m, 92032), (SA m, 56), (tab2, 2080)]

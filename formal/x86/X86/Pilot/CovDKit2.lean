@@ -32,7 +32,7 @@ theorem take_len {l : List Nat} {r : Nat} (hr : r ≤ l.length) : (l.take r).len
   omega
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
 
 end

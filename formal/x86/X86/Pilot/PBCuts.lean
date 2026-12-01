@@ -75,7 +75,7 @@ def WVec (m d : MachineData) (v : BitVec 64) (ws : List Nat) : Prop :=
 /-- The frame's word at `o`. -/
 def fw (d : MachineData) (m : MachineData) (o : Nat) : BitVec 64 := word d.dmem (B m + BitVec.ofNat 64 o)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **What every cut keeps.** -/
 structure Core (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where

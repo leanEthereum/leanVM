@@ -43,7 +43,7 @@ theorem fresh_none' {d0 d : DataMem} {q x : BitVec 64} {n : Nat} (hF : Fresh d0 
   have h1 := hF.2.1 _ hx
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at h1
 
-variable [XHost]
+variable [XHostV]
 
 /-- An allocator's window from RSP at the entry's: in the stack. -/
 theorem win_facts {m d : MachineData} (h : Pre m) (hsp : rspOf d = rspOf m) :

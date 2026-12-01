@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.Execute_dlog_at_8e8a41e6 X86.Alloc X86.AllocModel X86.Pi
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The `GPow`'s box, if any: `BabyOk`, it and its table apart from the window, the result and the `GPow`. -/
 def Box2 (m : MachineData) (d : DataMem) : Prop :=
@@ -50,13 +50,13 @@ theorem gkeep {m : MachineData} (hpre : Pre m) {d d' : DataMem} (hgm : Mapped d 
     rw [hP, hN, hbox]
     exact hgp.2.2 h0 (by rwa [hbox] at h)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A caller's word, its offset. -/
 theorem ws_off {m : MachineData} {p : Nat × BitVec 64} (hp : p ∈ ws m) : 64 ≤ p.1 ∧ p.1 ≤ 112 := by
   simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem w16_aux {V V' q : BitVec 64} {r s : Nat} (hV : V.toNat = r - (s + 400)) (hV' : V'.toNat = r - 112 - (s + 16))
     (sp : s + 400 ≤ r) (top : r + 32 ≤ 2 ^ 64) (h : InRange V' (s + 16) q) : InRange V (s + 400) q := by
   have a : V'.toNat + (s + 16) ≤ 2 ^ 64 := by clear h; omega

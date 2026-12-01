@@ -19,7 +19,7 @@ open X86.Pilot.DropSeq2 (pM)
 section
 variable [AllocModel] {m : MachineData}
 
-theorem loop48 [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem loop48 [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) {st : MachineState} (h : At k 28 m (L28 m 0) (rs28 m 0) false st ∧ 0 < len48 m ∨
       At k 37 m (L28 m (len48 m)) (rsA m (p48 m)) false st) :
     Eventually (stepX) (At k 37 m (L28 m (len48 m)) (rsA m (p48 m)) false) st := by
@@ -35,7 +35,7 @@ theorem loop48 [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.labe
         (fun ⟨ha, hlt⟩ => .inr ⟨2 * (len48 m - (i + 1)), by omega, .inl ⟨i + 1, rfl, hlt, ha⟩⟩) .inl
   · exact .done _ h37
 
-theorem loopI [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem loopI [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) (ht : tagOf m.dmem (pM m) = 0) {i : Nat} (hi : i < len160 m) {st : MachineState}
     (h : At k 82 m (L82 m i 0) (rs82 m i 0) true st ∧ 0 < ilen m i ∨
       At k 91 m (L75 m i ++ inner m.dmem (oe m i) (ilen m i)) (rs91 m i) true st) :
@@ -53,14 +53,14 @@ theorem loopI [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label
   · exact .done _ h91
 
 /-- A vector of the vector at 160: its elements, its buffer. -/
-theorem stepO [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem stepO [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) (ht : tagOf m.dmem (pM m) = 0) {i : Nat} (hi : i < len160 m) {st : MachineState}
     (h : At k 75 m (L75 m i) (rs75 m i) true st) :
     Eventually (stepX) (At k 97 m (L75 m (i + 1)) (rs91 m i) true) st :=
   Eventually.bind (s75 hp hpre ht hi h) fun _ h1 =>
     Eventually.bind (loopI hp hfree hpre ht hi h1) fun _ h2 => s91 hp hfree hpre ht hi h2
 
-theorem loopO [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem loopO [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) (ht : tagOf m.dmem (pM m) = 0) {st : MachineState} (hl : 0 < len160 m)
     (h0 : At k 75 m (L75 m 0) (rs75 m 0) true st) :
     Eventually (stepX) (At k 101 m (L75 m (len160 m)) [(.r14, p160 m)] true) st := by
@@ -76,7 +76,7 @@ theorem loopO [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label
 
 /-- **The contract of the drop glue of `Program`**: placed anywhere, given `free`'s and `Drop4`'s contracts, it
 frees every block of the `Program` (`blkM`), its stack `K` the only other change. -/
-theorem spec [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem spec [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hd4 : Spec (Labels.label X86.Code.F.Drop_41d1754b.sym) Drop4.Pre Drop4.Post) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   refine Eventually.bind (entry hp hfree hpre) fun _ h1 => ?_

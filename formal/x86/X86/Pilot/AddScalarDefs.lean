@@ -72,7 +72,7 @@ theorem laneAfter_eq {m m1 : MachineData} (hs : reg m1 .rdi = reg m .rdi) (h0 : 
 
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 def lenM (m : MachineData) : Nat := lenAt m.dmem (vOf m)
 def capM (m : MachineData) : Nat := capAt m.dmem (vOf m)

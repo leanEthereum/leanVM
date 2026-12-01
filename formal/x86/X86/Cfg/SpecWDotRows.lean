@@ -24,19 +24,19 @@ theorem wI_w : allWithin (run code jumps [47] 47 SI) [(0, 0, 200)] = true := by 
 theorem wR_w : allWithin (run code jumps [24] 89 SR) [(1, 0, 16)] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the range's slots, the frame below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun p => InRange (outR m) (oN m) p ∨ InRange (G m) 200 p
 
-omit [XHost] in
+omit [XHostV] in
 theorem covG {m : MachineData} (hpre : Pre m) :
     ∀ q : BitVec 64, (G m).toNat + 0 ≤ q.toNat → q.toNat < (G m).toNat + 200 → Wt m q := by
   have k0 := hpre.kNw
   unfold NoWrap at k0
   exact fun q h1 h2 => .inr (inRange_of_nat (by omega) (by omega) h2)
 
-omit [XHost] in
+omit [XHostV] in
 theorem covOut {m : MachineData} (hpre : Pre m) {i : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) :
     ∀ q : BitVec 64, (outAt m i).toNat + 0 ≤ q.toNat → q.toNat < (outAt m i).toNat + 16 → Wt m q := by
   have o0 := hpre.oNw

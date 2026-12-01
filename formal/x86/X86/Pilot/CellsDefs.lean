@@ -84,7 +84,7 @@ def Post (m m' : MachineData) : Prop :=
       InRange (ptrAt m'.dmem (outOf m)) (capAt m'.dmem (outOf m) * 16) q ∨ InRange base size q ∨
       InRange (W 296 m) (stack + 296) q) ∧ Saved m m'
 
-variable [XHost]
+variable [XHostV]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
@@ -144,7 +144,7 @@ structure Geo (m : MachineData) : Prop where
   oG : (outOf m).toNat + 24 ≤ base.toNat ∨ base.toNat + size ≤ (outOf m).toNat
   hL : (L m).toNat = (rspOf m).toNat - 64
 
-omit [XHost] in
+omit [XHostV] in
 theorem geo {m : MachineData} (hpre : Pre m) : Geo m := by
   obtain ⟨hW, -⟩ := hpre.stk.nat
   have h0 := hpre.stk.sp
@@ -164,12 +164,12 @@ theorem geo {m : MachineData} (hpre : Pre m) : Geo m := by
   rw [toNat_add_ofNat _ _ (by omega), hB]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem frame_ok {m : MachineData} (hpre : Pre m) : Mapped m.dmem (B m) 88 ∧ NoWrap (B m) 88 := by
   obtain ⟨hB, hW, h0, w0, -, -, -, -, -, -, -, -, -⟩ := geo hpre
   exact part_ok hpre.stk.wMap hpre.stk.wNw (Kept.refl _) (by omega) (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The frame's bytes lie in the stack window. -/
 theorem B_in {m : MachineData} (hpre : Pre m) {q : BitVec 64} {n : Nat} (hn : n ≤ 80) (h : InRange (B m) n q) :
     InRange (W 296 m) (stack + 296) q := by

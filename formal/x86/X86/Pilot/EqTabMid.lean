@@ -17,7 +17,7 @@ open X86.Pilot.EqTableSerial (El eqT TblAt outOf rP nOf rV)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What a callee past the recursive call may change. -/
 def Cx (D : Nat) (m : MachineData) (q h : BitVec 64) (a : BitVec 64) : Prop :=

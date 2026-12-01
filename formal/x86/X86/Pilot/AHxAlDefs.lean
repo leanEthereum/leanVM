@@ -123,7 +123,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
     (112, word m.dmem (rspOf m))]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The return with the postcondition. -/
 def Ret (m : MachineData) (s : MachineState) : Prop :=

@@ -19,7 +19,7 @@ open X86.Pilot.NodeAggRaw
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
 /-- **A walk's frame writes are safe** when each written region offset is below `G` or at an offset in `B`. -/
 theorem lim_safeG (hpre : Pre K Kc F m) {B : Nat → Prop} {d : DataMem} {lim : List (Nat × Nat × Nat)}

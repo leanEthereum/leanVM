@@ -16,7 +16,7 @@ open X86.Code.F.From_3aa22174
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from `malloc(9)`: the block `p` and what the call kept. -/
 structure AtB (k : Nat) (m : MachineData) (P : BitVec 64) (d : MachineData) (p : BitVec 64) (st : MachineState) :

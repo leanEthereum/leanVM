@@ -22,7 +22,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Of_6f595a76 X86.Pilot.ExecScalarsDec X86.Pil
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 def opOf (m : MachineData) : BitVec 64 := reg m .rsi
 def outOf (m : MachineData) : BitVec 64 := reg m .rdi
@@ -60,7 +60,7 @@ theorem ev_loadN {c : Cut} {g : Nat → BitVec 64} {d : MachineData} {r o w : Na
     (Sym.load r o w).eval (c.envAt k g d) = wordN d.dmem (b + BitVec.ofNat 64 o) w :=
   load_eqN hb hmap ho
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A copy read back as a word**: bytes `[dOff + o, dOff + o + w)` of region `d` after the leaf are bytes from
 `sOff + o` of region `s` before it. -/
 theorem copy_wordN [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
@@ -74,7 +74,7 @@ theorem copy_wordN [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Mat
     X86.Sym.add_ofNat_add, X86.Sym.add_ofNat_add bs] at this
   exact this
 
-omit [XHost] in
+omit [XHostV] in
 /-- A leaf's narrow word: its symbolic load (`Link.wordN_leaf`). -/
 theorem wordN_leaf [Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d) (hwf : env.WF)
     {r o n : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hle : o + n ≤ sz) (hn : n ≤ 8) :

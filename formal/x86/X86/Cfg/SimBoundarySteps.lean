@@ -17,12 +17,12 @@ open X86.Code.F.Layout_boundary_blocks_9b0efd2c (code jumps)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHostV] {k : Nat} {m : MachineData}
 
 abbrev Next (k : Nat) (m : MachineData) (j : Nat) (st' : MachineState) : Prop :=
   Ret m st' ∨ ∃ j' g', AtB k m j' g' st' ∧ 8 - j' < 8 - j
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem pull_eval (x : BitVec 64) :
     CmpOp.apply .eq .W32 (BinOp.apply .and .W32 x x) (BitVec.ofNat 64 0) = !decide (x.toNat % 2 ^ 32 ≠ 0) := by
   simp only [CmpOp.apply, BinOp.apply, ext, low, BitVec.and_self, Width.bits]
@@ -41,7 +41,7 @@ theorem pull_eval (x : BitVec 64) :
     simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat] at this
     omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem frame_nat (hw : AllocWin m 128 200) :
     (W m).toNat = (rspOf m).toNat - (stack + 328) ∧ (rspOf m - BitVec.ofNat 64 128).toNat = (rspOf m).toNat - 128 :=
   hw.nat
@@ -55,7 +55,7 @@ theorem g'_of {σ0 : List (Nat × Sym)} {A B : Cut2} {S : SState} {env : Env} {j
   rw [h]
   rfl
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A ghost after a call that `infer` keeps. -/
 theorem gC_var [Labels] {σ0 : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
     {A B : Cut2} {S : SState} {env : Env} {d2 : MachineData} {j : Nat} (hr : res.find? (fun q => q.2 == j) = none)
@@ -74,7 +74,7 @@ theorem frame_reg {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} 
     (A.regions g)[0]? = some (rspOf m - BitVec.ofNat 64 128, 136) := by
   rw [base_of h, hA.fixed.base_eq]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A range apart from the stack is apart from the frame. -/
 theorem apart_frame (hw : AllocWin m 128 200) {x : BitVec 64} {n : Nat} (h : Apart x n (W m) (stack + 336)) :
     Apart (rspOf m - BitVec.ofNat 64 128) 136 x n := by
@@ -182,7 +182,7 @@ theorem flagF_congr {g g' : Nat → BitVec 64} (h1 : g' 21 = g 21) (h2 : g' 22 =
   rw [h1, h2, h3, h4]
   exact hf
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem rdi_of_shape {A B : Cut2} {S : SState} {fsz p j n : Nat} (h : mallocShape A B S fsz p j n = true) :
     S.reg .rdi = some (.lit n) := by
   simp only [mallocShape, Bool.and_eq_true, beq_iff_eq] at h

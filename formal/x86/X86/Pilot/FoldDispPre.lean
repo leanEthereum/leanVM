@@ -55,7 +55,7 @@ theorem vPos_of {m : MachineData} (hc : 0 < chunks m) : 0 < vNv (lwE m) := by
 
 
 section
-variable [AllocModel] [XHost] {D : Nat} {m d : MachineData} {p : BitVec 64}
+variable [AllocModel] [XHostV] {D : Nat} {m d : MachineData} {p : BitVec 64}
 
 /-- **What `FoldDispFam` asks at the call.** -/
 theorem atD (h : Pre D m) (hA : AtCall D m p d) : FoldDispFam.At d := by

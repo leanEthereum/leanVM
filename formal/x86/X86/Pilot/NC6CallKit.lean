@@ -44,7 +44,7 @@ theorem r9_eval [Labels] {E : Env} {m : MachineData} {i : Nat} (h8 : E.load 2 8 
   split <;> (congr 1; omega)
 
 section
-variable [XHost] {P : PV}
+variable [XHostV] {P : PV}
 
 /-- **What `pair_values` writes** lies in the stack or the chunk. -/
 theorem wr_sub {m c : MachineData} (hpre : Pre P m) {i : Nat} (hs : Shape m i c) {q : BitVec 64}

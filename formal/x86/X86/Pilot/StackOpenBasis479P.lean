@@ -36,7 +36,7 @@ theorem midN_le' {n s e : Nat} (h : s ≤ n) : BasisEq.midN n s e ≤ n := by
 
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Back from claim `c`'s rows' `eq_part`.** -/
 theorem post479 {C : Callees} {K k : Nat} (hK : 368 ≤ K)

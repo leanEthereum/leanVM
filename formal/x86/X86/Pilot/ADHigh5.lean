@@ -19,7 +19,7 @@ open X86.Pilot.ADKit X86.Pilot.ADCallPre X86.Pilot.ADGrind X86.Pilot.ADLow
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- Region 0's bytes a high round writes: the return slot, the transcript, the four headers. -/
 def FrH (m : MachineData) (q : BitVec 64) : Prop :=
@@ -66,7 +66,7 @@ theorem yr_cases (hpre : Pre K Kc m) {d : MachineData} (hsp : rspOf d = R0 m)
   · rw [inRange_iff (by omega), hW] at h; exact .inr (.inr (.inr (.inl ⟨by omega, by omega⟩)))
   · exact .inr (.inr (.inr (.inr h)))
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The others' blocks miss the four vectors' blocks.** -/
 theorem oth_out {d : DataMem} (hH : Heap K m d (hs5 m) []) :
     ∀ v ∈ oth m, ∀ i < (blkR d v 16).2, ¬InAny ((hdH m).map (blkR d · 16)) ((blkR d v 16).1 + BitVec.ofNat 64 i) := by

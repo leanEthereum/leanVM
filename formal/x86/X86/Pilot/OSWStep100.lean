@@ -28,7 +28,7 @@ theorem lwl_ge (m : MachineData) (blk : BitVec 64) (s : Nat) :
     (lw78 m blk ++ lw100 m s).all (fun p => decide (16 ≤ p.1) && decide (p.1 + 8 ≤ 152)) = true := rfl
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The inner head**: walk `v100` to `field::mul`, its contract, `A110`. -/
 theorem step100 {k D : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) FieldMul.Pre FieldMul.Post)

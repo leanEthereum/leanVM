@@ -153,7 +153,7 @@ def G : Geo := ⟨440, 264⟩
 def stP (m m' : MachineData) : BitVec 64 := word m'.dmem (outOf m + BitVec.ofNat 64 112)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `g_pow(e)` from the tables in `d`: `G_LOW[e]`, or `G_LOW[e & 0xFFFF] * G_HIGH[e >> 16]` in `K`. -/
 def gpD (d : DataMem) (e : Nat) : BitVec 64 :=
@@ -177,7 +177,7 @@ variable [AllocModel]
 /-- The stack: the callees' (`keccak_hash`'s 1352 bytes, the allocator's), the frame, the return address. -/
 def K (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 (stack + 1800)
 
-variable [XHost]
+variable [XHostV]
 
 /-- Bytes the function only reads: data memory, not wrapping, apart from the stack and the registry. -/
 structure Src (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where
@@ -249,7 +249,7 @@ structure Geo (m : MachineData) : Prop where
   e0 : (rspOf m).toNat + 8 ≤ 2 ^ 64
   b16 : (B G m).toNat % 16 = 0
 
-omit [XHost] in
+omit [XHostV] in
 theorem geo {m : MachineData} (sp : stack + 1800 ≤ (rspOf m).toNat) (al : (rspOf m).toNat % 16 = 8)
     (kNw : NoWrap (K m) (stack + 1808)) : Geo m := by
   have hK : (K m).toNat = (rspOf m).toNat - (stack + 1800) := toNat_below sp

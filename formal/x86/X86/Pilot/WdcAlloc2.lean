@@ -16,7 +16,7 @@ open X86.Pilot.WdcLoopKit (walkFr)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The words after `folds`' header: `folds = vec![6]` at `pF`, `out`. -/
 def wsF (m : MachineData) (pF : BitVec 64) : List (Nat × BitVec 64) :=
@@ -38,7 +38,7 @@ structure At55 (k : Nat) (m : MachineData) (pF : BitVec 64) (st : MachineState) 
   ap : Apart pF 8 (st.data.regs.get64 .rax) 8
   fr : SameOutside m.dmem st.data.dmem (Wr m)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A one-word block apart from the frame, its bytes in `Wr`. -/
 theorem blkWr {m : MachineData} {d : DataMem} {p q : BitVec 64} (hb : Blk m d p 1) (h : InRange p 8 q) : Wr m q :=
   .inr (.inr (.inr (fresh_byte hb.fr h)))

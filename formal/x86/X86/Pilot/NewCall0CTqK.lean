@@ -22,11 +22,11 @@ def twB : List UInt8 := [13, 0, 0, 0, 0, 0, 0, 0, 13, 0, 0, 0, 0, 0, 0, 0, 7, 0,
   0, 0, 14, 0, 0, 0, 0, 0, 0, 0, 92, 0, 0, 0, 0, 0, 0, 0]
 
 /-- **The tables' widths' table**. -/
-theorem tw_word [XHost] {m : MachineData} (h : X86.Code.ImageLoaded m) :
+theorem tw_word [XHostV] {m : MachineData} (h : X86.Code.ImageLoaded m) :
     ∀ k < 6, word m.dmem (KeccakF.tbl twL + BitVec.ofNat 64 (8 * k)) = BitVec.ofNat 64 (tableW.getD k 0) :=
   words_of (bs := twB) (Loaded.bytesAt h (by decide +kernel)) (by decide) (by decide)
 
-theorem tqW_zero [XHost] (m : MachineData) (i : Nat) (v : WS) : tqW m i v 0 = tq0 m i v := by
+theorem tqW_zero [XHostV] (m : MachineData) (i : Nat) (v : WS) : tqW m i v 0 = tq0 m i v := by
   unfold tqW
   cases tq0 m i v <;> rfl
 

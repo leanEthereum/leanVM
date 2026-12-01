@@ -48,7 +48,7 @@ open X86.Sym
 abbrev Wt (m : MachineData) : BitVec 64 → Prop :=
   fun p => InRange (outV m (sOf m)) (1024 * (eOf m - sOf m)) p ∨ InRange (T m) 2912 p
 
-variable [XHost]
+variable [XHostV]
 
 /-- The frame. -/
 theorem covG {m : MachineData} (hpre : Pre m) :

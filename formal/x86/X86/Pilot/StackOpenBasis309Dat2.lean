@@ -15,7 +15,7 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {C : Callees} {K k : Nat} {m : MachineData} {phi : List V} {lam : V}
+variable [XHostV] [AllocModel] {C : Callees} {K k : Nat} {m : MachineData} {phi : List V} {lam : V}
   {st s0 : MachineState} {d : MachineData}
 
 /-- A read-only byte is not a stack byte. -/
@@ -81,13 +81,13 @@ theorem ptD_eq (hpre : Pre C K m) (a : At309 C K k m phi lam st) (c : C309 K m s
   · simp only [h, ite_false, oodB, ptrAt, lenAt, at', and_self]
 
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem mapped_get {dm : DataMem} {a q : BitVec 64} {n : Nat} (h : Mapped dm a n) (hq : InRange a n q) :
     (dm.get? q).isSome := by
   have := h _ hq
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem inR_part {a q : BitVec 64} {n o k : Nat} (hn : NoWrap a n) (ho : o + k ≤ n)
     (h : InRange (a + BitVec.ofNat 64 o) k q) : InRange a n q := by
   have hk : 0 < k := by unfold InRange at h; omega
@@ -97,7 +97,7 @@ theorem inR_part {a q : BitVec 64} {n o k : Nat} (hn : NoWrap a n) (ho : o + k �
   rw [inRange_iff hn]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem ro_part {a : BitVec 64} {n o k : Nat} (h : RO K m a n) (ho : o + k ≤ n) : RO K m (a + BitVec.ofNat 64 o) k :=
   ⟨h.1.shift ho, StackOpenBasis309.nw_sub h.2.1 ho, StackOpenBasis309.apart_sub h.2.2.1 h.2.1 ho,
     StackOpenBasis309.apart_sub h.2.2.2.1 h.2.1 ho, StackOpenBasis309.apart_sub h.2.2.2.2 h.2.1 ho⟩

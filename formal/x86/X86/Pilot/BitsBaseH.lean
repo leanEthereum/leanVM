@@ -47,7 +47,7 @@ omit [AllocModel] in
 theorem r40 (m : MachineData) : R 112 m + BitVec.ofNat 64 40 = R 80 m + BitVec.ofNat 64 8 := by
   rw [← r80, BitVec.add_assoc, ← BitVec.ofNat_add]
 
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from `log_at`**: its `Err` passed on, or its `Ok(k)` bounds-checked. -/
 theorem tailH {k : Nat} (hp : Placed code k)

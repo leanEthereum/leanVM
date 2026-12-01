@@ -42,7 +42,7 @@ theorem pair_x (a b : V) : pair (FieldPowers.hi a ^^^ FieldPowers.hi b) (FieldPo
   rw [pair_xor', pair_lohi, pair_lohi]
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 def lim0 : List (Nat × Nat × Nat) := [(0, 24, 32), (0, 88, 96), (0, 112, 120)]
 

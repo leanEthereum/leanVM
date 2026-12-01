@@ -70,7 +70,7 @@ theorem leB {n v : Nat} (_hn : n ≤ 8) (hv : v < 2 ^ 64) :
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv, Nat.pow_mul]
 
 section
-variable [XHost] [AllocModel] {m d : MachineData}
+variable [XHostV] [AllocModel] {m d : MachineData}
 
 theorem mapB (hpre : PreV m) (hV : VP m d.dmem) {o n : Nat} (h : o + n ≤ 176) :
     Mapped d.dmem (b0 m + BitVec.ofNat 64 o) n := by

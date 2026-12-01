@@ -57,7 +57,7 @@ def AccG (c : Cf) (m : MachineData) (i n j g : Nat) (d : DataMem) (sp : BitVec 6
     if w / 32 < g then accV c m i n w ^^^ cF m j w else accV c m i n w
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The constants' addresses. -/
 def tabA (l : Label) : BitVec 64 := (Labels.label l).toBitVec

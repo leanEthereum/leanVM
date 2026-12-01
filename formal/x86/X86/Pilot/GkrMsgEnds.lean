@@ -30,7 +30,7 @@ theorem rsp_entry {m : MachineData} :
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The entry**: the pushes, the alignment, to the prologue with the frame known. -/
 theorem entry {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) :

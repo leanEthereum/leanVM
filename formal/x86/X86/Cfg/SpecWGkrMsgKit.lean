@@ -64,7 +64,7 @@ theorem redOk_base {L : List Chunk} {S : SState} {oO oA : Nat} {va vb : Val} {L'
   · simp [hl] at h
   · rfl
 
-variable [XHost]
+variable [XHostV]
 
 /-- The frame. -/
 theorem covG {m : MachineData} (hpre : Pre m) :

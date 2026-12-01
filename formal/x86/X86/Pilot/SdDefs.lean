@@ -87,7 +87,7 @@ def K (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 (stack + 2424)
 def cP (m : MachineData) : BitVec 64 := word m.dmem (dfOf m + BitVec.ofNat 64 8)
 def nC (m : MachineData) : Nat := (word m.dmem (dfOf m + BitVec.ofNat 64 16)).toNat
 
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the program's image loaded; the stack `K` data memory, not wrapping, apart from the registry,
 aligned as at a call; DF clear; `out`, the seed, the lists, their claims, the zero state, the tables, the label and
@@ -182,7 +182,7 @@ structure Geo (m : MachineData) : Prop where
   k0 : (K m).toNat + (stack + 2432) ≤ 2 ^ 64
   e0 : (rspOf m).toNat + 8 ≤ 2 ^ 64
 
-omit [XHost] in
+omit [XHostV] in
 theorem geo {m : MachineData} (sp : stack + 2424 ≤ (rspOf m).toNat) (kNw : NoWrap (K m) (stack + 2432)) : Geo m := by
   have hK : (K m).toNat = (rspOf m).toNat - (stack + 2424) := toNat_below sp
   have hZ : (Z m).toNat = (rspOf m).toNat - 280 := toNat_below (by omega)

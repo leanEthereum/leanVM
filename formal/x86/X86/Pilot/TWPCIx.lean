@@ -30,7 +30,7 @@ theorem c0_rowsN (m : MachineData) (i : Nat) : rowsN (c0 m i) = rL m i := by
 
 theorem c0_rowsP (m : MachineData) (i : Nat) : rowsP (c0 m i) = rowA m i := rfl
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The task's inputs: `eq`, every chunk's call's objects. -/
 def roF (m : MachineData) (p : BitVec 64) : Prop :=

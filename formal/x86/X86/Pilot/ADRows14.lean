@@ -19,9 +19,9 @@ open X86.Pilot.ADHigh X86.Pilot.ADLR X86.Pilot.ADWt X86.Pilot.SampleVecModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The family's dot products read the slice and the rows only. -/
 theorem dv_congr {d d' : DataMem} {a : ADFam.Addr}
     (hl : ∀ j < 16384, d'.get? (a.Lp + BitVec.ofNat 64 j) = d.get? (a.Lp + BitVec.ofNat 64 j))

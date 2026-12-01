@@ -75,7 +75,7 @@ theorem Mid.walkX {G : ByteVecKit.Geo} {ws : List (Nat × BitVec 64)} {m d d' : 
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A call to a `spec_extend` copy** with `PostLv` (`ByteVecKit.extCall`, the bytes below `2 ^ 62`): the vector holds
 the slice's bytes appended; the continuation also gets `PostLv`. -/

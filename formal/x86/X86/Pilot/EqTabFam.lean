@@ -41,7 +41,7 @@ def RowAt (m : MachineData) (d : DataMem) (i : Nat) : Prop :=
   word d (rowA m i) = prod m i 0 ∧ word d (rowA m i + BitVec.ofNat 64 8) = prod m i 1
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The inputs. -/
 def inp (m : MachineData) (p : BitVec 64) : Prop :=
@@ -100,7 +100,7 @@ theorem rowA_add (m : MachineData) {s i : Nat} (h : s ≤ i) :
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 16 * s + 16 * (i - s) = 16 * i by omega]
 
 section
-variable [XHost] {m m1 : MachineData} {s e : Nat}
+variable [XHostV] {m m1 : MachineData} {s e : Nat}
 
 theorem out_part (hA : At m) (hs : s < e) (he : e ≤ nOf m) :
     NoWrap (rowA m s) (16 * (e - s)) ∧ (rowA m s).toNat = (outP m).toNat + 16 * s := by

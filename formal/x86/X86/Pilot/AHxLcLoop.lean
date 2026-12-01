@@ -39,9 +39,9 @@ theorem eqW32 {x y : BitVec 64} {a b : Nat} (hx : x.toNat % 2 ^ 32 = a) (hy : y.
   simp only [low, BitVec.toNat_setWidth, Width.bits]
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- `LK` through a change outside the frame's words: the return slot and the cell's output. -/
 theorem LK.keep {m : MachineData} {e : DataMem} {K : Nat} {d d' : MachineData} (hK : LK m e K d)
     {Y : BitVec 64 → Prop} (hf : SameOutside d.dmem d'.dmem Y) (hYw : ∀ q, Y q → WinN N m q)

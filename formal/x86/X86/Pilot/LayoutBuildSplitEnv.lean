@@ -50,7 +50,7 @@ def E130 (m d : MachineData) (Wp : BitVec 64) (c : Nat) (ret : BitVec 64) : Env 
   Env.ofMachine d [(B0 m, 760), (plP m + BitVec.ofNat 64 (16 * c), 8), (layP m, 160),
     (Wp + BitVec.ofNat 64 (16 * c), 16)] (fun _ => 0) ret
 
-variable [XHost]
+variable [XHostV]
 
 theorem e130_wf {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {G Q Wp : BitVec 64}
     {d : MachineData} (kk : MK D m G Q (bs3 m G Q Wp) d) {c : Nat} (hc : c < ncol m) (ret : BitVec 64) :

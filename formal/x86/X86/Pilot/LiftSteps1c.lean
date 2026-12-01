@@ -20,7 +20,7 @@ open X86.Sym X86.Model X86.Code.F.New_call_95ffed1d X86.Pilot.LiftWalks X86.Pilo
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A word of a part of an input object, read through a walk's environment. -/
 theorem ldPart [Labels] {m : MachineData} (hpre : Pre m) {h : Nat} (hh : h ≤ eOf m) {d : MachineData}
@@ -34,7 +34,7 @@ theorem ldPart [Labels] {m : MachineData} (hpre : Pre m) {h : Nat} (hh : h ≤ e
     BitVec.ofNat 64 off) from load_eq hr ((hmap.shift hon).of_kept hk) hoff, offA]
   exact keepIn hpre hh hf hn hT hO (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A part of a range, as a number. -/
 theorem part_nat {A : BitVec 64} {N o n : Nat} (hn : NoWrap A N) (h : o + n ≤ N) (hp : 0 < n) :
     (A + BitVec.ofNat 64 o).toNat = A.toNat + o := by

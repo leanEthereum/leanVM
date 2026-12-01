@@ -35,7 +35,7 @@ theorem tag0 [Labels] {env : Env} {j : Nat} (h0 : env.vars j = 0) :
   decide
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- **`first_nonce` on batch `b`.** -/
 theorem step4 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)

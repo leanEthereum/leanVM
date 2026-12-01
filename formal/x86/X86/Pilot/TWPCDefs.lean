@@ -37,7 +37,7 @@ theorem c0_r9 (m : MachineData) (i : Nat) : (c0 m i).regs.get64 .r9 = BitVec.ofN
 theorem c0_dmem (m : MachineData) (i : Nat) : (c0 m i).dmem = m.dmem := rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A written block's `Layer::state` element. -/
 def elA (c : MachineData) : BitVec 64 := lw c 8 + BitVec.ofNat 64 (24 * gI c)

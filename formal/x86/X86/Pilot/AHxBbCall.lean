@@ -75,7 +75,7 @@ structure BbAt (m a : MachineData) (tg nb off : Nat) (d : MachineData) : Prop wh
   df0 : m.df = false
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Back from `bits_base`: see the module doc. -/
 structure BbRet (m a : MachineData) (tg nb off : Nat) (d d2 : MachineData) : Prop where
@@ -113,7 +113,7 @@ end
 
 end
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A `bits_base` call**: see the module doc. -/
 theorem bbCall {k i : Nat} (hbb : Spec (Labels.label bbL) BitsBase.Pre BitsBase.Post) {env : Env}

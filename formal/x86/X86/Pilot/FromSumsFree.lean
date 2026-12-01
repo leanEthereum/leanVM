@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Back from `free`: the value in R15:R12. -/
 structure A31 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -158,7 +158,7 @@ theorem toFree {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free"
     rw [hlvo a hne, hlv1]
     exact hA.lv a ha
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The pushed registers' words, as the frame keeps them. -/
 theorem popsW [AllocModel] {m d : MachineData} (hcf : CallFrame m (R 80 m) (ws m) d) :
     ∀ p ∈ pops, p.2 + 8 ≤ 88 ∧ word d.dmem (R 80 m + BitVec.ofNat 64 p.2) = m.regs.get64 p.1 := by

@@ -35,7 +35,7 @@ theorem apart_of_notIn {a b : BitVec 64} {n k : Nat} (hn : 0 < n) (hk : 0 < k) (
     rw [BitVec.add_zero, BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; exact hab)]
     omega
 
-variable [XHost] {c c0 : MachineData}
+variable [XHostV] {c c0 : MachineData}
 
 /-- **The call's frame facts.** -/
 structure Frame (c c0 : MachineData) : Prop where
@@ -60,7 +60,7 @@ theorem Frame.oN (hF : Frame c c0) : (rspOf c + BitVec.ofNat 64 184).toNat = (rs
   unfold NoWrap at this
   exact toNat_add_ofNat _ _ (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 theorem wb_in {p : BitVec 64} (h : InRange (Wb c) 12248 p) :
     InRange (rspOf c - BitVec.ofNat 64 12224) 12472 p := by
   unfold Wb at h

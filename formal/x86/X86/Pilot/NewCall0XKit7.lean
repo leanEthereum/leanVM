@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `Hints::push` call** from a walk's leaf. -/
 theorem ph_call {k ret : Nat} {env : Env} (hph : STHLv.PH 328) (hpre : Pre m) (hx : PX m)

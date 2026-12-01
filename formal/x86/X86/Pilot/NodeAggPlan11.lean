@@ -21,7 +21,7 @@ open X86.Pilot.NodeAggRaw X86.Pilot.NodeAggWalks X86.Code.F.Node_aggregate_with_
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
 /-- The frame `wQ432` writes: 648 to 664 and the cover array. -/
 def lim432 : List (Nat × Nat × Nat) := [(0, 680, 696), (0, 736, 928)]
@@ -37,7 +37,7 @@ theorem lim432_safe (hpre : Pre K Kc F m) {d : DataMem} : SafeQ m d (InLim m lim
   unfold OkQ BadQ
   rcases hp with rfl | rfl <;> (dsimp only at a b; omega)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem blk_in {d : DataMem} {v q : BitVec 64} {e : Nat} (h : InRange (PushKit.ptrAt d v) (PushKit.blkAt d v e) q) :
     PushKit.capAt d v ≠ 0 ∧ InRange (PushKit.ptrAt d v) (PushKit.capAt d v * e) q := by
   have h0 : PushKit.capAt d v ≠ 0 := fun e' => by

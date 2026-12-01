@@ -86,7 +86,7 @@ theorem downTest [Labels] {E : Env} {n : Nat} (h : E.regs .rbp = BitVec.ofNat 64
   simp only [Width.bits]
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Table `t`'s head's environment: the frame, the two tables' entries. -/
 abbrev E50 (m0 : MachineData) (t : Nat) (d : MachineData) : Env :=

@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.MallocKit 
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData} {g : Nat → BitVec 64} {st : MachineState}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- Element `i` of the block at `p`. -/
 def pairAt (d : DataMem) (p : BitVec 64) (i : Nat) : BitVec 64 × BitVec 64 :=
@@ -34,7 +34,7 @@ abbrev kN (g : Nat → BitVec 64) : Nat := (g 24).toNat / 16
 def IL (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Keep m g ∧ Wr m d ∧ BlkA m d (g 19) ∧ kN g < nOf m ∧ (g 24).toNat = 16 * kN g ∧ Filled d.dmem (g 19) (kN g)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem evx16 [Labels] (env : Env) (j : Nat) {n : Nat} (hx : (env.vars j).toNat = n) (hn : n < 2 ^ 59) :
     ((x16 (.var j)).eval env).toNat = 16 * n := by
   rw [x16, ev_bin, ev_var, ev_lit, X86.Pilot.EqTableSerial.shlB _ (by decide), BitVec.toNat_ofNat, hx]
@@ -49,7 +49,7 @@ theorem heapAt (hv : PreV m) {c : Cut2H} (hc : c.heap = [pH, bH]) (hK : Keep m g
   simp only [Cut2H.H, hc, heapOf, List.map_cons, List.map_nil, pH, bH, ev_var, vars_envAt, hK.2.1]
   rw [evx16 _ 18 (n := nOf m) (by rw [vars_envAt]; exact h18) hn]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The window, `out`, the registry and the block's fresh bytes absorb a step's writes. -/
 theorem Wr.step {d d' : MachineData} (hw : Wr m d) (hk : Kept d.dmem d'.dmem) {X : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem X)
@@ -63,7 +63,7 @@ theorem Wr.step {d d' : MachineData} (hw : Wr m d) (hk : Kept d.dmem d'.dmem) {X
     · exact ha (.inl ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), h⟩)).trans (hw.same a ha),
     hw.kept.trans hk⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- The block through a step that misses the registry. -/
 theorem BlkA.step {d d' : MachineData} {p : BitVec 64} (hB : BlkA m d p) (hk : Kept d.dmem d'.dmem)
     {X : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem X) (hX : ∀ a, X a → ¬InRange base size a) :
@@ -74,13 +74,13 @@ theorem BlkA.step {d d' : MachineData} {p : BitVec 64} (hB : BlkA m d p) (hk : K
   exact ⟨hne, ⟨hnw, hnone, hmap.of_kept hk, hreg⟩, ⟨by rw [hlive]; exact hnew,
     fun q hq => by rw [hlive]; exact hkeep q hq, hwas⟩, hal⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ofNat_toNat' (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat]
   exact Nat.mod_eq_of_lt x.isLt
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem Ts_top (lv : Nat → Nat) (c : Nat) : Ts lv 30 0 c = 0 := by
   induction c with
   | zero => rfl
@@ -102,7 +102,7 @@ def IO (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     g 26 = qP m + BitVec.ofNat 64 (8 * Ts (lvOf m) (g 28).toNat 0 (nOf m)) ∧
     g 27 = BitVec.ofNat 64 (qL m - Ts (lvOf m) (g 28).toNat 0 (nOf m)) ∧ Cont m d.dmem (g 19) (g 28).toNat 0
 
-omit [XHost] in
+omit [XHostV] in
 theorem elemNone {d : MachineData} (hB : BlkA m d (g 19)) {kk : Nat} (hk : kk < nOf m) {a : BitVec 64}
     (ha : InRange (g 19 + BitVec.ofNat 64 (16 * kk)) 16 a) : m.dmem.get? a = none := by
   obtain ⟨-, ⟨hnw, hnone, -, -⟩, -, -⟩ := hB
@@ -115,14 +115,14 @@ theorem elemNone {d : MachineData} (hB : BlkA m d (g 19)) {kk : Nat} (hk : kk < 
   rw [e]
   exact hnone _ (by omega)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem mappedAt {d : DataMem} {x a : BitVec 64} {n : Nat} (hm : Mapped d x n) (hnw : NoWrap x n)
     (h : InRange x n a) : (d.get? a).isSome := by
   have h' := (inRange_iff hnw).mp h
   obtain ⟨i, hi, rfl⟩ := addr_of_range h'.1 h'.2
   exact hm i hi
 
-omit [XHost] in
+omit [XHostV] in
 /-- The block's bytes are not data memory at the entry. -/
 theorem blkNone {d : MachineData} {p : BitVec 64} (hB : BlkA m d p) {a : BitVec 64} (h : InRange p (16 * nOf m) a) :
     m.dmem.get? a = none := by
@@ -131,7 +131,7 @@ theorem blkNone {d : MachineData} {p : BitVec 64} (hB : BlkA m d p) {a : BitVec 
   obtain ⟨i, hi, rfl⟩ := addr_of_range h'.1 h'.2
   exact hnone i hi
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem word_same {d d' : DataMem} {a : BitVec 64}
     (h : ∀ i < 8, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
     word d' a = word d a := word_congr h

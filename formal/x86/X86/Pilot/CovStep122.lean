@@ -30,7 +30,7 @@ def σ122c : List (Nat × Sym) := [(47, .bin .add .W64 (.var 50) (.bin .add .W64
   (48, .bin .add .W64 (.var 51) (.bin .add .W64 (.var 52) (.lit 1)))]
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
   {P : (Nat → BitVec 64) → MachineData → Prop}
 
 end

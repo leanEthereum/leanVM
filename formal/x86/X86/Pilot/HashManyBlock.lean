@@ -52,7 +52,7 @@ theorem stA_eq (G : BitVec 64) (i : Nat) :
   omega
 
 /-- Input `4 g + s`'s place as a number. -/
-theorem inpG_nat {m : MachineData} [XHost] (hpre : Pre m) {g s o : Nat} (hg : 4 * g + 4 ≤ nOf m) (hs : s < 4)
+theorem inpG_nat {m : MachineData} [XHostV] (hpre : Pre m) {g s o : Nat} (hg : 4 * g + 4 ≤ nOf m) (hs : s < 4)
     (ho : o ≤ lenOf m) :
     (inp m (4 * g + s) + BitVec.ofNat 64 o).toNat = (datOf m).toNat + 4 * (g * lenOf m) + s * lenOf m + o := by
   rw [inpo_nat hpre (by omega) ho, Nat.add_mul, Nat.mul_assoc]
@@ -77,7 +77,7 @@ theorem ltFalse [Labels] {E : Env} {X : Sym} {a c : Nat} (hX : X.eval E = BitVec
 def lw (m : MachineData) (g b i s : Nat) : BitVec 64 := inp m (4 * g + s) + BitVec.ofNat 64 (136 * b + 8 * i)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The block loop's words at 192, 16 and 48. -/
 def kw (m : MachineData) (b : Nat) : List (Nat × BitVec 64) :=
@@ -342,12 +342,12 @@ theorem kloop {k : Nat} {m : MachineData} (hpre : Pre m) {g b i : Nat} {st : Mac
     rw [hK.rdi, bvAdd]
     congr 1
 
-omit [XHost] in
+omit [XHostV] in
 theorem mask_len (k : Nat) : (maskBytes k).length = 32 := by
   simp [maskBytes, X86.Pilot.KeccakF.leBytes]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 /-- The permutation's input: lane `j` of state `s` block `b`'s words XORed into the rate. -/
 theorem at_xor {d : MachineData} {m : MachineData} {i' b : Nat} {s : Nat}
     (h : ∀ j < 25, word d.dmem (X86.Pilot.KeccakF.a d + BitVec.ofNat 64 (32 * j + 8 * s)) = stK m i' b 17 j) :

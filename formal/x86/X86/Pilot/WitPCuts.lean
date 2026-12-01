@@ -54,7 +54,7 @@ def ContW (whole : Mv Openings) (s0 : PS) (rest : Mv Openings) (σ : PS) : Prop 
 def wtE (m : MachineData) : C.Wt := R.wtOf m.dmem (selfP m)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The transcript at the prover state: the rest `rest` of the model, the state's vectors well formed. -/
 def TrW (m : MachineData) (rest : Mv Openings) (st : MachineState) : Prop :=
@@ -128,14 +128,14 @@ structure Keep (m : MachineData) (d : DataMem) : Prop where
 old blocks. -/
 def SFr (m : MachineData) (d : DataMem) : Prop := FreshV m d (at' (psP m) 232)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem notIn_ge {a : BitVec 64} {n o : Nat} (h1 : n ≤ o) (h2 : o < 2 ^ 64) :
     ¬InRange a n (a + BitVec.ofNat 64 o) := by
   unfold InRange
   rw [BitVec.add_comm a, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h2]
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `SFr` through a step that keeps the stream's header. -/
 theorem SFr.keep {m : MachineData} {d d' : DataMem}
     (h : ∀ i, 232 ≤ i → i < 256 → d'.get? (psP m + BitVec.ofNat 64 i) = d.get? (psP m + BitVec.ofNat 64 i))
@@ -155,7 +155,7 @@ theorem SFr.keep {m : MachineData} {d d' : DataMem}
   rw [hp, hc]
   exact z
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- At the entry the stream's block is the entry's. -/
 theorem sfr_entry (m : MachineData) : SFr m m.dmem := fun _ i hi =>
   .inr (by unfold PsBlocks; exact .inl (StackOpenPs.inR (by rw [Nat.mul_comm]; exact hi)))
@@ -171,7 +171,7 @@ stream's block the call's or the entry's, the hints apart. -/
 def FsZ (m : MachineData) (d : DataMem) : Prop :=
   (psOf d (psP m)).t.n ≤ 4 ∧ (psOf d (psP m)).ground = none ∧ SFr m d ∧ word d (psP m) = 0 ∧ MkS m d
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- After `n + 1` samples nothing is held, and nothing is pending once a fresh sample ran. -/
 theorem sampleN_fz : ∀ (n : Nat) {s s' : PS} {r : List V}, Runs (Mv.sampleN (n + 1)) s r s' →
     s'.ground = none ∧ (s.ground = none ∨ 0 < n → s'.t.n = 0)

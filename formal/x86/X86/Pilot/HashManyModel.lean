@@ -155,7 +155,7 @@ def Done (m : MachineData) (d : DataMem) (c : Nat) : Prop :=
 def Wr (m : MachineData) (c : Nat) (p : BitVec 64) : Prop := InRange (outOf m) (32 * c) p ∨ InRange (T m) 3024 p
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: `out.len()` a multiple of 32 and `data.len()` its count times `len` (else the asserts panic),
 `out.len()` below `2^63` (a Rust slice's length is at most `isize::MAX`); `data`, the state, `out` and the stack

@@ -31,9 +31,9 @@ theorem slot64 : ∀ o, Slot 64 8 o → MKFree o ∧ ¬VSW o := fun o h => by
 theorem slot336 : ∀ o, Slot 336 24 o → MKFree o ∧ ¬VSW o := fun o h => by
   unfold Slot at h; unfold MKFree VSW; omega
 
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector's block's range does not wrap. -/
 theorem blkR_nw {d : DataMem} {o : BitVec 64} {e : Nat} (hv : VecAt d o e) : NoWrap (blkR d o e).1 (blkR d o e).2 := by
   by_cases h0 : capAt d o = 0
@@ -48,7 +48,7 @@ theorem lim564_safe (hpre : Pre K Kc F m) {d : DataMem} :
     · exact ⟨by decide, by decide, fun x a b => .inl (by dsimp only at a b; omega)⟩
     · exact ⟨by decide, by decide, fun x a b => .inr (by unfold Slot; dsimp only at a b; omega)⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A fresh vector joins `VSepX`**: its block not data memory before the change, the others mapped then. -/
 theorem vsep_fresh {d d' : DataMem} {L P S L' P' S' : BitVec 64} {i : Nat} {ex : List (BitVec 64 × Nat)}
     (hM : MK F m d L P S) (hmap : MapB d (ex ++ vsBlks m d i)) (hs : VSepX m d' L' P' S' i ex)

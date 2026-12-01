@@ -38,9 +38,9 @@ theorem andF [Labels] {E : Env} {a : Reg64}
   exact hc (by rw [h]; rfl)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The loop's facts through a change of no byte. -/
 theorem memSame {m : MachineData} {dw : Nat → BitVec 64} {d0 : DataMem} {c cw : BitVec 64} {bs : List UInt8}
     {d d' : MachineData} (h : ∀ q, d'.dmem.get? q = d.dmem.get? q) (hdf : d'.df = d.df)

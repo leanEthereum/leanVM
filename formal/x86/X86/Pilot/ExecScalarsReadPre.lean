@@ -37,7 +37,7 @@ def ReadPost (m m' : MachineData) : Prop :=
   reg m' .rax = r.1.1 ∧ reg m' .rdx = r.1.2 ∧ MemEff m.dmem m'.dmem (reg m .rdi) (Win m) r.2 ∧ Regs m m'
 
 /-- **`Mem::read`'s contract** in the model's terms. -/
-def ReadSpec [XHost] : Prop := Spec (Labels.label readL) ReadPre ReadPost
+def ReadSpec [XHostV] : Prop := Spec (Labels.label readL) ReadPre ReadPost
 
 /-- A smaller frame's stack. -/
 theorem stk_le {fr fr' : Nat} {m : MachineData} (h : Stk fr m) (hle : fr' ≤ fr) : Stk fr' m := by

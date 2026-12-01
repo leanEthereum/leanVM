@@ -18,7 +18,7 @@ open X86.Pilot.NC35BodyPre2 X86.Pilot.NC35BodyPre3
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The initialization loop's head** (91) at run `r`. -/
 structure L91 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (A : Alc) (r : Nat) (st : MachineState) :
@@ -34,7 +34,7 @@ structure L91 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (A : Alc) (r 
   heap : Heap m t d0 st.data.dmem A
   init : RunsInit st.data.dmem A.rp r
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem eax0 {x : BitVec 64} (h : x.toNat % 2 ^ 32 = 0) :
     CmpOp.apply .eq .W32 (BinOp.apply .and .W32 x x) 0 = true := by
   have h32 : low .W32 x = 0 := BitVec.eq_of_toNat_eq (by rw [low, BitVec.toNat_setWidth]; exact h)

@@ -17,7 +17,7 @@ open X86.Code.F.From_3aa22174
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

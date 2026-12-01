@@ -49,7 +49,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NC3Kit
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A `memset` of `n` frame bytes from offset `o`, with its red zone: in the window. -/
 theorem msW {m : MachineData} (hpre : Pre m) {o n : Nat} (hn : o + n ≤ 35584) :

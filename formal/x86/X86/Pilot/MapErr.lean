@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Past the variant's test: the return, the point at 37 (the blocks before the fault's buffer freed) or the point at
 68 (every block freed), an error at both. -/

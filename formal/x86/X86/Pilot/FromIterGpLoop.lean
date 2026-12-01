@@ -22,7 +22,7 @@ theorem zext8 (x : BitVec 64) : (UnOp.apply (.zext .W8) .W32 x).toNat = x.toNat 
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What every point of the loop keeps: the vector, the block, elements `0..i` written. -/
 structure Mem (m : MachineData) (p : BitVec 64) (i : Nat) (d : MachineData) : Prop where
@@ -118,7 +118,7 @@ theorem Mem.keepW {m : MachineData} (h : Pre m) {p : BitVec 64} {i : Nat} {d d' 
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, toNat_add_ofNat _ _ (by unfold NoWrap at fN; omega)] at this
     omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The pops: the caller's callee-saved registers from the frame. -/
 theorem pops {m : MachineData} {d : MachineData} (hcf : CallFrame m (R 80 m) (ws m) d) :
     ∀ pr ∈ [(Reg64.rbx, 32), (.r12, 40), (.r13, 48), (.r14, 56), (.r15, 64), (.rbp, 72)],
@@ -133,7 +133,7 @@ theorem pops {m : MachineData} {d : MachineData} (hcf : CallFrame m (R 80 m) (ws
   · exact ⟨by decide, hcf.word_at (by simp [ws])⟩
   · exact ⟨by decide, hcf.word_at (by simp [ws])⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- Every callee-saved register is popped. -/
 theorem keepNone {m d : MachineData} :
     ∀ q, calleeSaved q = true → q ∉ ([(Reg64.rbx, 32), (.r12, 40), (.r13, 48), (.r14, 56), (.r15, 64), (.rbp, 72)] :

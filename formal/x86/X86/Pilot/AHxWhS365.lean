@@ -53,7 +53,7 @@ theorem exit16 {m d : MachineData} (hw : WordsAt d.dmem (R 224 m) (ws16 m)) :
     simp only [List.mem_cons, List.not_mem_nil, or_false] at this
     rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> exact absurd (by simp [pushes16]) hn
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem step365 {k : Nat} (hp : Placed code k)
     (hfault : Spec (Labels.label WordAt.faultL) ExecFault.Pre ExecFault.Post)

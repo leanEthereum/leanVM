@@ -35,7 +35,7 @@ theorem firsts_le (m0 : MachineData) : (firsts m0).length ≤ nOf m0 := by
   exact Nat.le_trans (dedup_len _ _) (Nat.le_of_eq (CovModel.orderByKey_length _ _))
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData}
 
 end
 

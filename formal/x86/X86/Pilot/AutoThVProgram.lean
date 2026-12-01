@@ -16,7 +16,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- **`lean_xmss::hash::th`** with a 32-byte payload, its contract as views over the tweak's fields. -/
-theorem xmssThV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) :
+theorem xmssThV [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Hash_th_f3ef5305.offset) X86.Auto.Th.PreV X86.Auto.Th.PostV :=
   X86.Auto.Th.specV (xmssTh h)
 

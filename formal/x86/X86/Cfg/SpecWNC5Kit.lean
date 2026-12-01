@@ -33,7 +33,7 @@ theorem wB_w : ∀ t < 64, allWithin (wB t) [(0, 0, 1248)] = true := by decide +
 theorem wR_w : ∀ r < 64, allWithin (wR r) [(0, 0, 1248), (1, 0, 1024)] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the range's output, the stack below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := Wr m (eOf m)

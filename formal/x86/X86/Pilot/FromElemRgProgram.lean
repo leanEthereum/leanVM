@@ -18,7 +18,7 @@ def FeRg [AllocModel] (m m' : MachineData) : Prop :=
   NC35Body.FeLv m m' ∧ (Alloc.RegInv m.dmem → Alloc.RegInv m'.dmem)
 
 /-- `<F128 as SpecFromElem>::from_elem` at its label: `fromElemF128Lv` with `RegInv` kept. -/
-theorem fromElemF128Rg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem fromElemF128Rg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Labels.label NC35BodyWalks.feL) FromElemF128.Pre FeRg :=
   Spec.at_entry (X86.Code.F.From_elem_7ea7f35c.placed h) X86.Code.F.From_elem_7ea7f35c.entry_at
     (FromElemF128.specRg (X86.Code.F.From_elem_7ea7f35c.placed h)

@@ -16,7 +16,7 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {m d : MachineData}
+variable [XHostV] [AllocModel] {m d : MachineData}
 
 theorem b0_val (hpre : PreV m) : (b0 m).toNat = (rspOf m).toNat - 168 := by
   have := hpre.sp

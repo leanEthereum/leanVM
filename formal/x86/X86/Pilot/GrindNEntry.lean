@@ -27,7 +27,7 @@ open X86.Pilot.AddScalar (selfOf vOf keep_of inRange_le)
 /-- `grind_from`'s label. -/
 def gfL : Label := X86.Code.F.Grind_from_2ec41040.sym
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The frame's bytes lie in the stack window. -/
 theorem B_in {K : Nat} {m : MachineData} (hpre : Pre K m) {q : BitVec 64} (h : InRange (B m) 32 q) :

@@ -20,7 +20,7 @@ abbrev RV (m : MachineData) : List (BitVec 64 × Nat) :=
   [(F m, 92032), (SA m, 56), (fcP m, 40), (lyP m, 16), (wtP m, 56)]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The call to `Layer::state`**, from the call leaf with the task's quotient `q` and remainder `r`. -/
 theorem vcall {k : Nat} (hls : Spec (Labels.label lsL) LayerState.Pre LayerState.Post)

@@ -23,7 +23,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.PushKit X86.Auto.V
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 def hdrOf (m : MachineData) : BitVec 64 := reg m .rdi
 def clOf (m : MachineData) : BitVec 64 := reg m .rsi

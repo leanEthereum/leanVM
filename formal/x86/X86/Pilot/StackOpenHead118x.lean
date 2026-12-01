@@ -23,7 +23,7 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 def grindL : Label := X86.Code.F.Grind_ce796b59.sym
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The machine at `grind(13)`'s call**, from the cut `st`: RSP 8 below the frame, `ps` in RDI and R14, 13 in RSI;
 the frame's caller words; only the stack written, the registry kept; the config, the claims' `Vec` and the head's

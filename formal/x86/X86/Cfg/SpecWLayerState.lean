@@ -19,7 +19,7 @@ theorem lA_nil : allWithin (run code jumps [18] 0 S0) [] = true := by decide +ke
 theorem lB_nil : allWithin (run code jumps [] 18 S18) [] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `Layer::state` writes nothing. -/
 abbrev Wt (_ : MachineData) : BitVec 64 → Prop := fun _ => False

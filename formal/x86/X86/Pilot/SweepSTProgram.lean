@@ -20,7 +20,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `Hints::stream`: its contract at its address in the program, libc's allocator succeeding. -/
-theorem hintsStream [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem hintsStream [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Stream_8ace1ff9.offset) STStream.Pre STStream.Post :=
   STStream.spec (X86.Code.F.Stream_8ace1ff9.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
@@ -29,7 +29,7 @@ theorem hintsStream [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc 
     (Spec.at_entry (X86.Code.F.Grow_one_8ca521be.placed h) X86.Code.F.Grow_one_8ca521be.entry_at (GrowNN.growOne_2 h hlibc))
 
 /-- `Hints::push`: its contract at its address in the program, libc's allocator succeeding. -/
-theorem hintsPush [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem hintsPush [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Push_e369d0fd.offset) STPush.Pre STPush.PostF :=
   STPush.spec (X86.Code.F.Push_e369d0fd.placed h)
     (Spec.at_entry (X86.Code.F.Stream_8ace1ff9.placed h) X86.Code.F.Stream_8ace1ff9.entry_at (hintsStream h hlibc))

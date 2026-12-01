@@ -29,7 +29,7 @@ def callOkSW (σ0 : List (Nat × Sym)) (fsz K : Nat) (W : List (Nat × Nat × Na
     aliasVarOk B && offHeap A (limOf S) && offHeap A W && !isH A 0
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 /-- **A call of a stack callee writing ranges `W` of the caller's regions**: its precondition from the window's place

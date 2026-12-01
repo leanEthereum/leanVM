@@ -22,7 +22,7 @@ open X86.Pilot.PairValuesWalks
 theorem sa_add (m : MachineData) : SA m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **At the restore** (299): the result and the rows as the postcondition says, over this memory. -/
 structure X299 (k : Nat) (m : MachineData) (st : MachineState) : Prop where

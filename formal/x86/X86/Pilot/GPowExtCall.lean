@@ -18,7 +18,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.RustAllocKit X8
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The loop's head** at turn `K`: the registers, the frame's words, the memory (`Inv`). -/
 structure At23 (k : Nat) (m : MachineData) (K : Nat) (st : MachineState) : Prop where

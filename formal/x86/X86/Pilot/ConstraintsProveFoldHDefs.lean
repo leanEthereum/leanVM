@@ -50,7 +50,7 @@ def clW (m : MachineData) (p : BitVec 64) (L : Nat) (r : V) : List (Nat × BitVe
 def limF : List (Nat × Nat × Nat) := [(0, 24, 32), (0, 232, 296), (0, 352, 480), (0, 528, 536)]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **At `dispatch`'s call** (`d1`), from `C656`'s state `st` (table `t` joined). -/
 structure K701 (k K : Nat) (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS) (r : V) (t : Nat)

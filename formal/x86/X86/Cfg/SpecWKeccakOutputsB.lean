@@ -47,7 +47,7 @@ theorem cAL_regs : (cAL.S1.reg .r12 == some cbS && cAL.S1.reg .r14 == some (.loa
     cAL.S0.reg .rbp == some (.reg .rbp) && cAL.S1.reg .rbp == some (.reg .rbp)) = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **One turn of the remainder loop**: the current state becomes Keccak-f[1600] of itself. -/
 theorem rem_turnW {k : Nat} (hp : Placed code k) (hkf : SpecW (Labels.label kfL) Permute.Pre Permute.Wt Permute.Post)

@@ -18,7 +18,7 @@ open X86.Pilot.ADCallees.RoundAD (selfOf msOf csOf uOf mOf hdrs blks msg smp)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K : Nat} {m : MachineData}
 
 /-- A range apart from the stack window and `challenges`' header and block misses the walk's writes. -/
 theorem notWS (hpre : Pre K m) {k : Nat} {st : MachineState} (hA : A173 k K m st) {a : BitVec 64} {n : Nat}

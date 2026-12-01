@@ -33,10 +33,10 @@ theorem sorted_next {le : Nat → Nat → Bool} {n w kk : Nat} {ord : List Nat} 
   rw [h, show n - kk = (n - (kk + 1)) + 1 by omega, CovModel.sortAux_step le n _ w ord hlt]
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
   {P : (Nat → BitVec 64) → MachineData → Prop}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ja_of {x y : BitVec 64} {v : Bool} (h : (!CmpOp.apply .ult .W64 x y && !CmpOp.apply .eq .W64 x y) = v) :
     y.toNat < x.toNat ↔ v = true := by
   rw [← h]
@@ -49,7 +49,7 @@ theorem ja_of {x y : BitVec 64} {v : Bool} (h : (!CmpOp.apply .ult .W64 x y && !
     have : x.toNat ≠ y.toNat := fun he => h2 (BitVec.eq_of_toNat_eq he)
     omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem dec_ne {x : BitVec 64} {v : Bool} (hx : 1 ≤ x.toNat)
     (h : (!CmpOp.apply .eq .W64 (BinOp.apply .sub .W64 x (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0)) = v) :
     x.toNat = 1 ↔ v = false := by

@@ -16,7 +16,7 @@ open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f6
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The walk's start for partial word `l`: its index at the frame's words 48 and 16. -/
 theorem su_match {k : Nat} {m : MachineData} (hpre : Pre m) {g l : Nat} {st : MachineState} (hU : U177 k m g l st) :

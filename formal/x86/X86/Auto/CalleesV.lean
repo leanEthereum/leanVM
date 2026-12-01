@@ -34,7 +34,7 @@ theorem sub_off (x : BitVec 64) {a b : Nat} (h : b ≤ a) :
   omega
 
 section
-variable [XHost] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
   {d : MachineData}
 
@@ -84,9 +84,9 @@ theorem Sep.apRo {d : DataMem} {own : List Rng} {x y : Rng} (h : Sep d own [y]) 
     (h2 : 0 < y.2) : Apart y.1 y.2 x.1 x.2 :=
   h.apart_ro hx (List.mem_singleton_self _) h1 h2
 
-variable [XHost] {m : MachineData}
+variable [XHostV] {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`memcpy`'s precondition from views.** -/
 theorem memcpyPreV (hS : Sep m.dmem [(Pilot.Memcpy.dst m, Pilot.Memcpy.len m), (Pilot.Memcpy.zone m, 48)]
     [(Pilot.Memcpy.src m, Pilot.Memcpy.len m)]) (hl : 0 < Pilot.Memcpy.len m) (hal : (rspOf m).toNat % 16 = 8)

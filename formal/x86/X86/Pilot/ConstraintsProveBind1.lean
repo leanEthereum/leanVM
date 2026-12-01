@@ -45,7 +45,7 @@ theorem h8_ite (t a b : Nat) :
   fun i hr => by by_cases hi : i < t <;> simp only [hi, ↓reduceIte] at hr ⊢ <;> exact pow_dvd8 hr
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 end
 

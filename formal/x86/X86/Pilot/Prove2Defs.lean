@@ -115,7 +115,7 @@ end
 /-! ## The contract -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The frame: 2440 bytes below the entry RSP, the six pushes (RBX at 2392 up to RBP at 2432) and `sub $2392`. -/
 def FR : Nat := 2440

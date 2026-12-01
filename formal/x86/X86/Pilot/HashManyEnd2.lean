@@ -68,7 +68,7 @@ theorem and_m128v (x : BitVec 64) :
   rw [HashFromState.and_mask, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := x.isLt; omega)]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Past the groups**: to the remaining inputs, or to the epilogue when the groups took every input. -/
 theorem rstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
@@ -258,7 +258,7 @@ theorem q_walk {k : Nat} {m : MachineData} (hpre : Pre m) {i : Nat} {st st1 : Ma
     rw [h1120, hQ.r13]
     simp only [BinOp.apply, low_W64, ext_W64, inp]
 
-omit [XHost] in
+omit [XHostV] in
 /-- `hash_from_state`'s stack, 832 below its entry RSP. -/
 theorem q_F {m : MachineData} {d : MachineData} (h : rspOf d = G m + BitVec.ofNat 64 1016) :
     HashFromState.F d = G m + BitVec.ofNat 64 184 := by

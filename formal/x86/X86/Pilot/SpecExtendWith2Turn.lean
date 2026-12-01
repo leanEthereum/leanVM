@@ -19,7 +19,7 @@ open X86.Sym X86.Code.F.Spec_extend_with_e5b0e19e X86.Alloc X86.AllocModel X86.P
 theorem ofNat_toNat' (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := BitVec.eq_of_toNat_eq (by simp)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The geometry of turn `i`'s walk. -/
 theorem turnGeo {k : Nat} {m : MachineData} (h : Pre m) {i : Nat} {st : MachineState} (hH : LHead k m i st) :

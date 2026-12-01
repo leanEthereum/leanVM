@@ -20,7 +20,7 @@ open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -50,7 +50,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`sample`, its tables from the image**: under `PreImg`. -/
-theorem sampleImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem sampleImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Sample_373eccbb.offset) Sample.PreImg Sample.Post :=
   (_root_.X86.Pilot.sample h).pre fun _ hm => hm.toOld
 
@@ -66,7 +66,7 @@ open X86.Sym X86.Code.F.Execute_hint_name_3cf3100f
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `lAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -96,7 +96,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`hintName`, its tables from the image**: under `PreImg`. -/
-theorem hintNameImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem hintNameImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Execute_hint_name_3cf3100f.offset) HintName.PreImg HintName.Post :=
   (_root_.X86.Pilot.hintName h).pre fun _ hm => hm.toOld
 
@@ -114,7 +114,7 @@ open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rho
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `rhoAt`, `piAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -178,7 +178,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`spongeNew`, its tables from the image**: under `PreImg`. -/
-theorem spongeNewImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem spongeNewImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_ddd642e3.offset) SpongeNew.PreImg SpongeNew.Post :=
   (_root_.X86.Pilot.spongeNew h).pre fun _ hm => hm.toOld
 
@@ -197,7 +197,7 @@ open X86.Pilot.SpongeNew (zS zS_eval kept3 kfL)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `rhoAt`, `piAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -245,7 +245,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`duplex`, its tables from the image**: under `PreImg`. -/
-theorem duplexImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem duplexImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Duplex_e347ad61.offset) Duplex.PreImg Duplex.Post :=
   (_root_.X86.Pilot.duplex h).pre fun _ hm => hm.toOld
 
@@ -262,7 +262,7 @@ open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -304,7 +304,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`finalize`, its tables from the image**: under `PreImg`. -/
-theorem finalizeImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem finalizeImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Finalize_1ce9c809.offset) Finalize.PreImg Finalize.Post :=
   (_root_.X86.Pilot.finalize h).pre fun _ hm => hm.toOld
 

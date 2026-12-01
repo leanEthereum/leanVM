@@ -17,9 +17,9 @@ open X86.Pilot.HashManyCall
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A read-only range of the caller is one of the callee, whose ranges are parts of the caller's. -/
 theorem Ap.to {m m' : MachineData} {a : BitVec 64} {n : Nat} (h : Ap m a n) (hk : Kept m.dmem m'.dmem)
     (hb : (blkOf m).toNat ≤ (blkOf m').toNat ∧ (blkOf m').toNat + 8 * lenOf m' ≤ (blkOf m).toNat + 8 * lenOf m)

@@ -23,16 +23,16 @@ open X86.Pilot.StackOpenDefs (at' psOf PsBytes PSOk)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`Own` of a sublist.** -/
 theorem Own.sub {d : DataMem} {rs rs' : List (BitVec 64 × Nat)} (h : Own K m d rs) (hs : rs'.Sublist rs) :
     Own K m d rs' :=
   ⟨fun r hr => h.live r (hs.subset hr), fun r hr => h.new r (hs.subset hr),
     h.sep.sublist (hs.append_right _), fun r hr => h.ps r (hs.subset hr), fun r hr => h.pc r (hs.subset hr)⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- The owned blocks around one are apart from it. -/
 theorem Own.around {d : DataMem} {A B' : List (BitVec 64 × Nat)} {p : BitVec 64} {n : Nat}
     (h : Own K m d (A ++ (p, n) :: B')) : ∀ r ∈ A ++ B', SepR r (p, n) := by
@@ -43,7 +43,7 @@ theorem Own.around {d : DataMem} {A B' : List (BitVec 64 × Nat)} {p : BitVec 64
   · exact hs.2.2 r hr (p, n) (List.mem_cons_self ..)
   · exact sepR_symm (hs.2.1.1 r (List.mem_append_left _ hr))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A byte of a range is the range's base plus its offset. -/
 theorem at_off {p q : BitVec 64} : p + BitVec.ofNat 64 (q - p).toNat = q := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
@@ -53,7 +53,7 @@ def FrX (m : MachineData) (lim : List (Nat × Nat × Nat)) (p : BitVec 64) (n : 
     (q : BitVec 64) : Prop :=
   FW m lim q ∨ InRange p n q ∨ InRange base size q ∨ InRange (win d1) stack q
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector's block's entry kept from the registry kept at data memory, its block agreeing. -/
 theorem vecLive {d d' : DataMem} {v : BitVec 64} {e : Nat} (h : VecAt d v e) (he : 0 < e)
     (hb : Ag d d' (ptrAt d v) (capAt d v * e)) (hl : LiveK d d') :
@@ -64,7 +64,7 @@ theorem vecLive {d d' : DataMem} {v : BitVec 64} {e : Nat} (h : VecAt d v e) (he
   have hs' : (d'.get? (ptrAt d v)).isSome := by have := hb.mapped o3 0 hn; rwa [BitVec.add_zero] at this
   exact hl _ hs hs' (by rw [o2]; simp)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The prover state's vectors** through a change keeping their headers, their blocks and the registry. -/
 theorem psOk_ag {d d' : DataMem} {p : BitVec 64} (h : PSOk d p)
     (hh : ∀ q, InRange (at' p 232) 48 q → d'.get? q = d.get? q) (hb : ∀ q, PsCap d p q → d'.get? q = d.get? q)
@@ -85,7 +85,7 @@ theorem psOk_ag {d d' : DataMem} {p : BitVec 64} (h : PSOk d p)
     vecAt_move h.merkle (by decide) c2 p2 (Nat.le_of_eq l2) (vecLive h.merkle (by decide) b2 hl) b2
       fun hc => (h.merkle.own hc).2.2.2.2.2⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A byte apart from a nonempty range. -/
 theorem notIn_of_sep {r b : BitVec 64 × Nat} (h : SepR r b) (hr : NoWrap r.1 r.2) (hb : NoWrap b.1 b.2)
     {q : BitVec 64} (hq : InRange r.1 r.2 q) (hb0 : b.2 ≠ 0) : ¬InRange b.1 b.2 q := by

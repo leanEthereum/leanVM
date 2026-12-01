@@ -44,7 +44,7 @@ theorem inW2 {g x a b c d : Nat} (h : ∃ q ∈ [(0, a, b), (0, c, d)], g + q.2.
   · exact .inr ⟨h1, h2⟩
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Where the walk back goes. -/
 def BackQ (kk : Nat) (m : MachineData) (t k : Nat) (st : MachineState) : Prop :=

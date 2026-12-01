@@ -62,7 +62,7 @@ theorem sep_notIn {b x : BitVec 64} {nb n : Nat} (h : SepH b nb x n) (hb : NoWra
     omega
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 /-- **A call leaf that frees `A`'s first heap range**: the callee's contract, then `B` with the ghosts the results and

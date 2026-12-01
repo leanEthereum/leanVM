@@ -57,7 +57,7 @@ theorem part_nf {X : PIx} {m : MachineData} {d0 : DataMem} {p : BitVec 64} (hP :
   obtain ⟨-, hF', -⟩ := (hP.each c hc).blk hc0
   exact nboth (hP.pair b' c (Nat.zero_le _) (by omega) hc h1 hc0) hF.1 hF'.1 h2 ha
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A part's byte not freed**: as at `d0`. -/
 theorem fs_keep {D : Nat} {X : PIx} {m : MachineData} (h : Pre D X m) {p c q : BitVec 64} {d0 : DataMem}

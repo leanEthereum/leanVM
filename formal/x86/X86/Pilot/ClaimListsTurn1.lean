@@ -30,7 +30,7 @@ macro "ra" " [" ts:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
   `(tactic| (simp only [reg]; reg_auto [$ts,*]))
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A turn's environment: the frame, `out`, the header, the source's element `i`, the block's. -/
 abbrev E1 (m : MachineData) (p : BitVec 64) (i : Nat) (d : MachineData) : Env :=

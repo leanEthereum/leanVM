@@ -115,7 +115,7 @@ structure Tb (D : Nat) (m : MachineData) (t : BitVec 64) : Prop where
   o : Apart t 16 (outOf m) 24
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The precondition.** -/
 structure Pre (D : Nat) (m : MachineData) : Prop where

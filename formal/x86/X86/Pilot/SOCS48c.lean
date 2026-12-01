@@ -38,7 +38,7 @@ theorem observeAll_z : ∀ (xs : List (List (BitVec 64))) {t : T}, (∀ j, 25 �
   | _ :: xs, _, hz, hn => observeAll_z xs (absorb_z hz hn _ _ _) (absorb_n hn)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The stream's header at the call is the cut's. -/
 theorem hdr48 {K k : Nat} {m : MachineData} (hpre : Pre K m) {st : MachineState} (a48 : A48 K k m st)

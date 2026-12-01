@@ -55,7 +55,7 @@ theorem rcxEq (r : BitVec 64) (h1 : 1 ≤ r.toNat) (h8 : 8 * r.toNat ≤ 9223372
 section
 variable [AllocModel]
 
-variable [XHost]
+variable [XHostV]
 
 theorem Fix.walk0 {m : MachineData} (h : Pre m) {q : BitVec 64} {d : MachineData} (hx : Fix m q d)
     {R : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState} {d' : MachineData}

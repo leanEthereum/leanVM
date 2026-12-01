@@ -19,7 +19,7 @@ open X86.Pilot.SpongeModel (spongeOf len_pending)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The replay's memory at the entry. -/
 theorem mem0 {m : MachineData} (hpre : Pre m) :

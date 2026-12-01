@@ -34,7 +34,7 @@ theorem find_size {l : Label} {n : Nat} (h : ((X86.Code.image.find l).map fun p 
     exact ⟨ds, a, rfl, Option.some.inj h⟩
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 omit [AllocModel] in
 /-- A byte of an item of the image. -/
@@ -50,7 +50,7 @@ theorem apart_img {l : Label} {n : Nat} (h : ((X86.Code.image.find l).map fun p 
     (hr : r ∈ R) (hnw : NoWrap r.1 r.2) (h0 : 0 < r.2) : Apart (Labels.label l).toBitVec n r.1 r.2 :=
   Or.symm (apart_of_out hnw h0 hn fun _ hi hin => hR _ (imgByte_of h hn' hi) ⟨r, hr, hin⟩)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem lcpi289 : ((X86.Code.image.find ".LCPI.Leaves_4f5325c5.5").map fun p => usizes p.1) = some 16 := by decide +kernel
 
 /-- **`EqT.Pre` gives `EqTableSerial`'s extra facts.** -/

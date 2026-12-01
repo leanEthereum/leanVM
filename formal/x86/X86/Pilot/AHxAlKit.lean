@@ -115,7 +115,7 @@ theorem fr_slot {m : MachineData} (hp : Pre m) : Apart (R 112 m) 120 (pOf m) 4 :
     exact slot_notWin hp j1 hw
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The `Fault::OutOfMemory` exit**: from `fault`'s call leaf with the tag at frame offset 16 and the caller's words,
 memory changed in the frame only, `fault` and `w21` return a box after the entry. -/

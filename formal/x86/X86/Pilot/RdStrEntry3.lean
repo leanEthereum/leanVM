@@ -15,14 +15,14 @@ open X86.Pilot.RdStrWalks X86.Code.F.String_078c388f
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem b88 (m : MachineData) : B m + BitVec.ofNat 64 88 = rspOf m + 8#64 := by
   unfold B
   rw [show BitVec.ofNat 64 88 = BitVec.ofNat 64 80 + BitVec.ofNat 64 8 from rfl, ← BitVec.add_assoc, r_add]
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr_post {m : MachineData} {d : DataMem} {X : BitVec 64 → Prop}
     (h : SameOutside m.dmem d fun q => InRange (outOf m) 24 q ∨ InRange (selfOf m) 16 q ∨ X q)
     (hX : ∀ q, X q → InRange base size q ∨ InRange (W m) (stack + 280) q ∨ m.dmem.get? q = none) :

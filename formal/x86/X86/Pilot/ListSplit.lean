@@ -149,7 +149,7 @@ def U (m : MachineData) (p q : BitVec 64) : Prop :=
   InRange p 48 q ∨ InRange base size q ∨ InRange (W 64 m) (stack + 64) q ∨ InRange (R 168 m) 104 q
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the stack `malloc` and the pushes use (`Stk 64`), aligned as at a call; `g_pow`'s frame (112
 bytes from 168 below the return address); `out`'s 24 bytes; `g_pow`'s tables and matrix, as `GPow.Pre` asks; all data
@@ -227,7 +227,7 @@ theorem notU {m : MachineData} {d : DataMem} {p : BitVec 64} (hpre : Pre m) (hF 
   · exact not_inRange_of_apart (hW.mono (Nat.le_refl _) (by omega)) ha (hpre.stk.wNw.mono (by omega)) hi h
   · exact not_inRange_of_apart (hK.mono (Nat.le_refl _) (by omega)) ha (hpre.gNw.mono (by omega)) hi h
 
-omit [XHost] in
+omit [XHostV] in
 theorem G.step {m d d' : MachineData} {p : BitVec 64} (hG : G m p d) {X : BitVec 64 → Prop}
     (hf : SameOutside d.dmem d'.dmem X) (hX : ∀ q, X q → U m p q)
     (hXw : ∀ q ∈ ws m, ∀ j < 8, ¬X (R 64 m + BitVec.ofNat 64 q.1 + BitVec.ofNat 64 j)) (hk : Kept d.dmem d'.dmem)

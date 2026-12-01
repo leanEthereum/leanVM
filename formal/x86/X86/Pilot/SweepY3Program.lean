@@ -23,7 +23,7 @@ namespace X86.Pilot
 
 /-- `Vec<leaf::Coord>::from_iter` over `cs.iter().map(|c| c.coord(*base))` (`stable_lean_vm_core`): its contract at its
 address in the program, `__rust_alloc`'s and `coord`'s discharged, libc's allocator succeeding. -/
-theorem fromIterCoord [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem fromIterCoord [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.From_iter_1798d114.offset) FI3.Pre FI3.Post :=
   have hra := Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
     (RustAllocNN.spec (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) hlibc.mallocOk hlibc.posixMemalignOk)
@@ -32,7 +32,7 @@ theorem fromIterCoord [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlib
 
 /-- The pool task of `stable_pcs::merkle::MerkleTree::from_leaves` (`for_each` over `chunks_mut`): its contract at its
 address in the program, `hash_many`'s discharged. -/
-theorem merkleLeavesTask [XHost] (h : Host.prog = X86.Code.prog) :
+theorem merkleLeavesTask [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_de135192.offset) NC24.Pre NC24.Post :=
   NC24.spec (X86.Code.F.New_call_de135192.placed h)
     (Spec.at_entry (X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a.placed h)

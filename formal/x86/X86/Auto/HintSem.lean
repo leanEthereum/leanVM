@@ -20,7 +20,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Hint_ff2c07b7 X86.Pilot.IsaFrom X86.Pilot.Fv
 def caseOf (m : MachineData) : Nat := if u32At m.dmem (wP m) 4 < 16 then u32At m.dmem (wP m) 4 else 16
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 theorem u32_lt (hpre : Pre m) {o : Nat} (ho : o + 4 ≤ 44) : u32At m.dmem (wP m) o < 2 ^ 32 :=
   wordN4_lt fun i hi => by rw [addr_add]; exact hpre.wMap _ (by omega)
@@ -50,7 +50,7 @@ theorem aeOk_eval (hpre : Pre m) {t : Nat} :
   show (!(SBool.cmp .ult .W32 (ld 36) (.lit 2)).eval (E k m t)) = _
   rw [h]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem wg {j : Nat} (hj : j < 10) : ((wl m).drop 1).getD j 0 = u32At m.dmem (wP m) (4 * (j + 1)) := by
   unfold wl
   simp [List.getD_eq_getElem?_getD, hj]

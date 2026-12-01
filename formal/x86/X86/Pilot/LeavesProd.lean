@@ -92,7 +92,7 @@ theorem getD_v8 {e : Nat} (he : e < 8) :
     e = 0 ∨ e = 1 ∨ e = 2 ∨ e = 3 ∨ e = 4 ∨ e = 5 ∨ e = 6 ∨ e = 7 := by omega
   all_goals rfl
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A product's checks, `n ≥ 8`**: column `j`'s length, column `i`'s words to YMM3 and YMM6. -/
 theorem a2Step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState)

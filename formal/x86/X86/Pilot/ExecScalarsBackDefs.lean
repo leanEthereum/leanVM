@@ -93,7 +93,7 @@ theorem bs_known {S : Sem} {m : MemW} {ca cb cc : Nat} (wc : m.written cc = true
   unfold backSolve
   simp only [h, ↓reduceIte]
 
-variable [AllocModel] [XHost] {S : Sem} (GR : GRep S)
+variable [AllocModel] [XHostV] {S : Sem} (GR : GRep S)
 
 /-- **What every point of the back-solve keeps**, the `Mem` at `mw`. -/
 structure BK (m : MachineData) (s : StW S.G) (ca cb cc : Nat) (mw : MemW) (st : MachineState) : Prop where
@@ -119,7 +119,7 @@ theorem BK.mat {k : Nat} {m : MachineData} {s : StW S.G} {ca cb cc o : Nat} {mw 
 def offK (lim : List (Nat × Nat × Nat)) : Bool :=
   offL lim 8 8 && offL lim 16 8 && offL lim 48 8 && offL lim 60 4 && offL lim 424 8 && offL lim 504 8
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`BK` through a walk and a callee**: the walk's writes `lim` scratch and missing the kept frame words, the
 callee's writes `X` scratch and missing them, R12, R14, R15 kept, DF kept, RSP at the frame. -/
 theorem bk_ret {m : MachineData} {s : StW S.G} {ca cb cc : Nat} {mw : MemW} {st : MachineState}
@@ -159,7 +159,7 @@ theorem bk_ret {m : MachineData} {s : StW S.G} {ca cb cc : Nat} {mw : MemW} {st 
   · exact ((wa 16 8 (by decide) o2 (by decide)).wd (by decide)).trans hB.w16
   · exact ((wa 8 8 (by decide) o1 (by decide)).wd (by decide)).trans hB.w8
 
-omit [XHost] in
+omit [XHostV] in
 /-- `Mem::cell`'s output misses the frame bytes away from 64 to 88. -/
 theorem out64 {m : MachineData} (hs : Stk (1736 + cStk) m) {o n : Nat} (h0 : o + n ≤ 1744)
     (h1 : offL [(0, 72, 96)] o n = true) {i : Nat} (hi : i < n) :
@@ -171,7 +171,7 @@ theorem out64 {m : MachineData} (hs : Stk (1736 + cStk) m) {o n : Nat} (h0 : o +
     X86.Sym.toNat_add_ofNat _ _ (by omega_only [hF, h0, hi])]
   omega_only [h1, hi]
 
-omit [XHost] in
+omit [XHostV] in
 /-- `Mem::cell`'s output is scratch. -/
 theorem scr64 {m : MachineData} (hs : Stk (1736 + cStk) m) {q : BitVec 64} (h : InRange (at' (Fr m) 64) 24 q) :
     Scr m q := by

@@ -37,7 +37,7 @@ theorem cx_eval (b : BitVec 64) (x : Nat) :
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **After a gathered word's walk**: what the instance keeps, the words before and word `t` gathered. -/
 theorem gwalk {m : MachineData} (hpre : Pre m) {j c i t : Nat} (ht : t < 64) {st st1 : MachineState}
@@ -75,7 +75,7 @@ theorem gwalk {m : MachineData} (hpre : Pre m) {j c i t : Nat} (ht : t < 64) {st
   · rw [hm1.word hwf (r := 0) (o := 128 + 8 * t') (sz := 1256) hsr hr (by omega)]
     exact hv
 
-omit [XHost] in
+omit [XHostV] in
 /-- A gathered word misses the frame's words. -/
 theorem wavoid {m : MachineData} {j c t : Nat} (ht : t < 64) :
     wordsAvoid (wsC m j c) 0 1256 [(0, 128 + 8 * t, 136 + 8 * t)] = true := by

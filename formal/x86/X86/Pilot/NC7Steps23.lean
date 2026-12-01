@@ -16,7 +16,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.NC7Model X86.Pilot.NC7In
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Where the round loop writes: the frame and windows, the state, `u`, the output. -/
 def WR (m : MachineData) (sP uP oP : BitVec 64) (q : BitVec 64) : Prop :=

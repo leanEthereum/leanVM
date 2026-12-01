@@ -32,7 +32,7 @@ theorem frame_win (hp : P m) {i : Nat} (hi : i < 72) : Win m (F m + BitVec.ofNat
 omit [AllocModel] in
 theorem f64 (m : MachineData) : F m + BitVec.ofNat 64 64 = rspOf m := below_add _ _
 
-variable [XHost]
+variable [XHostV]
 
 theorem entry {k : Nat} (hp' : Placed code k) (hpre : BumpPre m) :
     Eventually (stepX) (Inv k m 0) ⟨m, Host.addrOf k⟩ := by

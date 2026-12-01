@@ -21,7 +21,7 @@ open X86.Pilot.OSWWalks X86.Pilot.OSWWalksL X86.Code.F.Open_slot_weights_a7fa06b
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The output's entry `c16 m s + j`: its address. -/
 def elA (m : MachineData) (p : BitVec 64) (s j : Nat) : BitVec 64 := p + BitVec.ofNat 64 (16 * (c16 m s + j))

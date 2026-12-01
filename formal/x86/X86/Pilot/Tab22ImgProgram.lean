@@ -22,7 +22,7 @@ open X86.Pilot.NC24Walks (zL)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `zAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -94,7 +94,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`merkleLeavesTask`, its tables from the image**: under `PreImg`. -/
-theorem merkleLeavesTaskImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem merkleLeavesTaskImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_de135192.offset) NC24.PreImg NC24.Post :=
   (_root_.X86.Pilot.merkleLeavesTask h).pre fun _ hm => hm.toOld
 
@@ -112,7 +112,7 @@ open X86.Pilot.SpongeModel (spongeOf)
 
 section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `rhoAt`, `piAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -182,7 +182,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`whirSampleQueries`, its tables from the image**: under `PreImg`. -/
-theorem whirSampleQueriesImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem whirSampleQueriesImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Whir_sample_queries_4a2092a6.offset) WsqModel.PreImg WsqModel.Post :=
   (_root_.X86.Pilot.whirSampleQueries h hlibc).pre fun _ hm => hm.toOld
 

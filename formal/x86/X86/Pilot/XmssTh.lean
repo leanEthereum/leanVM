@@ -83,7 +83,7 @@ def inp (m : MachineData) : List UInt8 :=
   HashHasher.ppB m ++ HashHasher.addrB m ++ bytesOf m.dmem (plOf m) (plLen m)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the output, the parameter, the tweak, the payload and the stack data memory, each apart from
 the stack, the parameter's and payload's ends addresses; the stack aligned and DF clear, as at a call; the round
@@ -133,17 +133,17 @@ theorem geo {m : MachineData} (hpre : Pre m) : Geo m := by
     omega
   exact ⟨f0, hF, by unfold Fr; rw [toNat_add_ofNat _ _ (by omega)]⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr_off (m : MachineData) (o : Nat) : Fr m + BitVec.ofNat 64 o = F m + BitVec.ofNat 64 (880 + o) := by
   unfold Fr
   rw [← add_ofNat_add]
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr_add (m : MachineData) : Fr m + BitVec.ofNat 64 416 = rspOf m := by
   rw [fr_off]
   exact BitVec.sub_add_cancel _ _
 
-omit [XHost] in
+omit [XHostV] in
 theorem bytesOf_congr {d d' : DataMem} {R : BitVec 64 → Prop} (hf : SameOutside d d' R) {a : BitVec 64} {n : Nat}
     (hR : ∀ i < n, ¬R (a + BitVec.ofNat 64 i)) : bytesOf d' a n = bytesOf d a n := by
   unfold bytesOf
@@ -164,7 +164,7 @@ structure Mid (m : MachineData) (o : Nat) (d : MachineData) : Prop where
   kept : Kept m.dmem d.dmem
   df : d.df = m.df
 
-omit [XHost] in
+omit [XHostV] in
 theorem kept2_cs : ∀ r ∈ kept2, calleeSaved r = true := by
   intro r hr
   simp only [kept2, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -546,7 +546,7 @@ theorem finish {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
     · exact (hm'.regs .r15 _ h15).trans ((hL 408 (by decide)).trans hM.s408)
     · exact (hm'.regs r _ (beq_iff_eq.mp (List.all_eq_true.mp hk2 r hmem))).trans (hM.cs r hmem)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The prefix and the payload are one `update`: the parameter and the address stay within a block. -/
 theorem chain {pB aB mB : List UInt8} (h1 : pB.length = 16) (h2 : aB.length = 16) :
     updM (updM (updM zeroState [] pB).1 (updM zeroState [] pB).2 aB).1

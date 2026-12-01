@@ -21,7 +21,7 @@ open X86.Pilot.NC39DLeaf X86.Pilot.NC39DLeaves X86.Pilot.NC39DTerm X86.Pilot.NC3
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem t135Ok {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) FieldMul.Pre FieldMul.Post) :
     NC39Iface.T135Ok k := by

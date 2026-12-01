@@ -112,12 +112,12 @@ theorem nil_ww {S : SState} (h : S.mem = []) : writesWithin S [(1, 0, 8)] = true
   simp [writesWithin, h]
 
 /-- The point at directive `j`: RBX `v`, the blocks `L` freed. -/
-def Pt [XHost] (k j : Nat) (m : MachineData) (v : BitVec 64) (L : List (BitVec 64 × Nat)) (st : MachineState) :
+def Pt [XHostV] (k j : Nat) (m : MachineData) (v : BitVec 64) (L : List (BitVec 64 × Nat)) (st : MachineState) :
     Prop :=
   st.pc = Host.addrOf (k + j) ∧ Fx m 8 v L st.data
 
 /-- **The entry**: the push, then the first vector. -/
-theorem entry [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem entry [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) :
     Eventually (stepX) (Pt k 7 m (selfOf m) (vb m (wOf m 0) (wOf m 8))) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hFn, hW, hr, hK⟩ := nums hpre
@@ -153,7 +153,7 @@ theorem entry [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label
     rw [hv]; exact h2
 
 /-- **A vector of `self`** (capacity at `c`, pointer at `p`) from a point at `j`, to the point at `j'`. -/
-theorem vec_step [XHost] {k j j' c p : Nat} {S0 S1 : SState} (hp : Placed code k)
+theorem vec_step [XHostV] {k j j' c p : Nat} {S0 S1 : SState} (hp : Placed code k)
     (hfree : Spec (Labels.label "free") FreePre FreePost) (hpre : Pre m)
     (hw : run code jumps cuts j bS = some [⟨[(zc 0 c, true)], S0, .at j'⟩, ⟨[(zc 0 c, false)], S1, .call "free" j'⟩])
     (hok : vecOk S0 S1 p = true) (hc : c + 8 ≤ 96) (hpo : p + 8 ≤ 96) {L r : List (BitVec 64 × Nat)}
@@ -197,7 +197,7 @@ theorem boxB_ne (hb : boxOf m ≠ 0) : boxB m = vb m (bw m 0) (bw m 8) ++ [(boxO
   unfold boxB; simp only [hb, ↓reduceIte]
 
 /-- **The box's test**: null, the return; else the box's point. -/
-theorem step17 [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {st : MachineState}
+theorem step17 [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre m) {st : MachineState}
     (h : Pt k 17 m (selfOf m) (v3 m) st) :
     Eventually (stepX) (fun st' => Ret m st' ∨ (boxOf m ≠ 0 ∧ Pt k 21 m (boxOf m) (v3 m) st')) st := by
   obtain ⟨hpc, hfx⟩ := h
@@ -222,7 +222,7 @@ theorem step17 [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {st : Machi
       (word_eval (r := 0) rfl hs hfx.self (by decide)))⟩
 
 /-- **The box's vector**, then the point before the box is freed. -/
-theorem inner [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem inner [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) (hb : boxOf m ≠ 0) {st : MachineState} (h : Pt k 21 m (boxOf m) (v3 m) st) :
     Eventually (stepX) (Pt k 25 m (boxOf m) (v3 m ++ vb m (bw m 0) (bw m 8))) st := by
   obtain ⟨hpc, hfx⟩ := h
@@ -262,7 +262,7 @@ theorem inner [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label
     exact fx_free hfree hpre hfx' hbl hpc' hrdi (apart_box hpre hbl fun _ => List.mem_singleton_self _)
 
 /-- **The box freed** by the tail jump to `free`. -/
-theorem step25 [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem step25 [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) (hb : boxOf m ≠ 0) {st : MachineState}
     (h : Pt k 25 m (boxOf m) (v3 m ++ vb m (bw m 0) (bw m 8)) st) : Eventually (stepX) (Ret m) st := by
   obtain ⟨hpc, hfx⟩ := h
@@ -282,7 +282,7 @@ theorem step25 [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.labe
 
 /-- **The contract of the drop glue of `GPow`**: placed anywhere, given `free`'s contract, it frees the three
 vectors' buffers, then, the box nonnull, its vector's buffer and the box. -/
-theorem spec [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) :
+theorem spec [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) :
     Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   refine Eventually.bind (entry hp hfree hpre) fun s1 h1 => ?_

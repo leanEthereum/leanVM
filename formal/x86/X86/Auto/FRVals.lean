@@ -41,7 +41,7 @@ structure V (m0 : MachineData) (G : BitVec 64) (d : MachineData) : Prop where
   w32 : word d.dmem (B0 m0 + BitVec.ofNat 64 32) = BitVec.ofNat 64 (nb m0)
 
 section
-variable [XHost] [AllocModel] {D : Nat} {m0 m d : MachineData} {G : BitVec 64}
+variable [XHostV] [AllocModel] {D : Nat} {m0 m d : MachineData} {G : BitVec 64}
 
 /-- The closure's words at `d` are its source's at `m`. -/
 theorem AtD.cw (a : AtD D m0 m d G) {o : Nat} (ho : o + 8 ≤ 32) :

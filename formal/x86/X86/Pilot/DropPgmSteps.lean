@@ -91,7 +91,7 @@ theorem ldS {d : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} (hem 
 end
 
 /-- **A capacity step from the `Program`'s fields.** -/
-theorem capS [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem capS [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) {c c' o : Nat} {rdi : Sym} {L : List (BitVec 64 × Nat)} {rs' : List (Reg64 × BitVec 64)}
     {st : MachineState} (h : At k c m L ((.r12, pM m) :: rs') false st)
     (hok : allL (run code jumps cuts c sS) (capLeaf sS c' 1 o rdi (Reg64.r12 :: rs'.map Prod.fst)) = true)
@@ -128,7 +128,7 @@ theorem entry_com [Labels] (hpre : Pre m) {S : SState} {d' : MachineData} {ret :
   · revert h; range_omega
 
 /-- **The entry**: the pushes, then the string's buffer freed if any. -/
-theorem entry [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem entry [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) : Eventually (stepX) (At k 13 m (L13 m) [(.r12, pM m)] false) ⟨m, Host.addrOf k⟩ := by
   have c := hpre.core
   obtain ⟨hFn, hW, hr, hK⟩ := nums c
@@ -226,7 +226,7 @@ theorem d4_pre [Labels] (hpre : Pre m) {d : MachineData} (hrsp : rspOf d = F m)
   exact ⟨hq, hb.trans (d4m_blk m)⟩
 
 /-- **`Drop4` on the `Vec<(u32, Vec<RHint>)>`'s elements.** -/
-theorem s13 [XHost] {k : Nat} (hp : Placed code k)
+theorem s13 [XHostV] {k : Nat} (hp : Placed code k)
     (hd4 : Spec (Labels.label X86.Code.F.Drop_41d1754b.sym) Drop4.Pre Drop4.Post) (hpre : Pre m) {st : MachineState}
     (h : At k 13 m (L13 m) [(.r12, pM m)] false st) :
     Eventually (stepX) (At k 18 m (L18 m) (rsA m (ptrOf m.dmem (fa (pM m) 24))) false) st := by
@@ -259,14 +259,14 @@ theorem s13 [XHost] {k : Nat} (hp : Placed code k)
 
 /-! ## The buffers and the loop over the vector at 48 -/
 
-theorem s18 [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem s18 [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) {st : MachineState} (h : At k 18 m (L18 m) (rsA m (ptrOf m.dmem (fa (pM m) 24))) false st) :
     Eventually (stepX) (At k 22 m (L22 m) (rsA m (ptrOf m.dmem (fa (pM m) 24))) false) st :=
   capS hp hfree hpre h c18_ok rfl (by omega) h.regs.2.1
     ⟨strs m.dmem (pM m) (len48 m) ++ T48 m, by rw [blk13]; unfold L18; simp only [List.append_assoc]⟩
 
 /-- **The vector at 48**: nothing, or its first element. -/
-theorem s22 [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {st : MachineState} {v : BitVec 64}
+theorem s22 [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre m) {st : MachineState} {v : BitVec 64}
     (h : At k 22 m (L22 m) (rsA m v) false st) :
     Eventually (stepX) (fun st' => At k 28 m (L28 m 0) (rs28 m 0) false st' ∧ 0 < len48 m ∨
       At k 37 m (L28 m (len48 m)) (rsA m (p48 m)) false st') st := by
@@ -301,7 +301,7 @@ theorem s22 [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {st : MachineS
       simp only [BinOp.apply, low_W64, ext_W64, e48, elt, Nat.mul_zero, BitVec.add_zero]
 
 /-- **An element of the vector at 48**: its string's buffer freed if any. -/
-theorem s28 [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem s28 [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) {i : Nat} (hi : i < len48 m) {st : MachineState} (h : At k 28 m (L28 m i) (rs28 m i) false st) :
     Eventually (stepX) (At k 33 m (L28 m (i + 1)) (rs28 m i) false) st := by
   have hg := hpre.g48
@@ -320,7 +320,7 @@ theorem s28 [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "
   exact Eventually.mono hc fun st' h' => h'.congrL (by unfold L28 strs; rw [cat_succ, List.append_assoc]; rfl)
 
 /-- **After an element**: the next, or the vector's buffer. -/
-theorem s33 [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} (hi : i < len48 m) {st : MachineState}
+theorem s33 [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} (hi : i < len48 m) {st : MachineState}
     (h : At k 33 m (L28 m (i + 1)) (rs28 m i) false st) :
     Eventually (stepX) (fun st' => At k 28 m (L28 m (i + 1)) (rs28 m (i + 1)) false st' ∧ i + 1 < len48 m ∨
       At k 37 m (L28 m (len48 m)) (rsA m (p48 m)) false st') st := by
@@ -351,14 +351,14 @@ theorem s33 [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} (hi 
     refine ⟨hpc', heq ▸ hpt, ⟨(hm'.regs .r12 _ (hs .r12 (by simp))).trans h.regs.1,
       (hm'.regs .r14 _ (hs .r14 (by simp))).trans h.regs.2.1, trivial⟩, fun h => nomatch h⟩
 
-theorem s37 [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem s37 [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) {st : MachineState} (h : At k 37 m (L28 m (len48 m)) (rsA m (p48 m)) false st) :
     Eventually (stepX) (At k 42 m (L42 m) (rsA m (p48 m)) false) st :=
   capS hp hfree hpre h c37_ok rfl (by omega) h.regs.2.1
     ⟨bufB m.dmem (fa (pM m) 72) ++ (bufB m.dmem (fa (pM m) 104) ++ tailB m.dmem (pM m)), by
       rw [blk_eq]; unfold L28 T48; simp only [List.append_assoc]⟩
 
-theorem s42 [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem s42 [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) {st : MachineState} (h : At k 42 m (L42 m) (rsA m (p48 m)) false st) :
     Eventually (stepX) (At k 47 m (L47 m) (rsA m (p48 m)) false) st := by
   obtain ⟨-, hem, hes⟩ := envS hpre h.pt (vars := fun _ => 0) (ret := (Host.addrOf (k + 47)).toBitVec)
@@ -366,7 +366,7 @@ theorem s42 [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "
     ⟨bufB m.dmem (fa (pM m) 104) ++ tailB m.dmem (pM m), by
       rw [blk_eq]; unfold L42 L28 T48; simp only [List.append_assoc]⟩
 
-theorem s47 [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem s47 [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) {st : MachineState} (h : At k 47 m (L47 m) (rsA m (p48 m)) false st) :
     Eventually (stepX) (At k 52 m (L52 m) (rsA m (p48 m)) false) st := by
   obtain ⟨-, hem, hes⟩ := envS hpre h.pt (vars := fun _ => 0) (ret := (Host.addrOf (k + 52)).toBitVec)

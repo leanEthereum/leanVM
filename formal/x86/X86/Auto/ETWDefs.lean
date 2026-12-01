@@ -45,7 +45,7 @@ def val (m : MachineData) (i : Nat) : El :=
 def blk (m m' : MachineData) : BitVec 64 := word m'.dmem (outOf m + BitVec.ofNat 64 8)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The stack: the wrapper's frame, `dispatch`'s `D` bytes, the allocator's. -/
 abbrev Kw (D : Nat) : Nat := D + 96

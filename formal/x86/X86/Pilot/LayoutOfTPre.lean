@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot.PushKit
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The turn's precondition**: `KECCAK`'s flush array below `2^32`, each flush's push and pulled coordinates
 valid for `coord_at` on its table's row. -/
@@ -29,7 +29,7 @@ def TPre (m : MachineData) : Prop :=
 
 end
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

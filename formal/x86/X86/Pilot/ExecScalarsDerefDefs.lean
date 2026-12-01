@@ -98,7 +98,7 @@ theorem derefAddr_lt (hlaw : LogLaw S) {g g' : S.G} {pa : BitVec 64} {o2 a2 : Na
     · exact hslow _ h
   · exact hslow _ h
 
-variable [AllocModel] [XHost] (GR : GRep S)
+variable [AllocModel] [XHostV] (GR : GRep S)
 
 /-- **The mode's dispatch** (495): the pointer's cell `a2` in R12, the `GPow` at `g1`, `a1` at frame word 416, `o3` at
 8, the mode at 16, `fp` in RBP, `pc` in RBX. -/
@@ -153,7 +153,7 @@ def DerefModeOk (k : Nat) : Prop :=
     derefMode S s.pc s.fp a2 (s.fp + o3) md m1 g1 = .ok (mq, gq) →
     Eventually stepX (DQ GR k m s a1 a2 (s.fp + o3) mq gq) st
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- `XK` for the state with the `GPow` replaced. -/
 theorem xk_g {m : MachineData} {s : StW S.G} {ca cb cc : Nat} {st : MachineState} (g' : S.G)
     (h : XK m s ca cb cc st) : XK m { s with g := g' } ca cb cc st :=

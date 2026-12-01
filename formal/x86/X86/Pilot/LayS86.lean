@@ -38,7 +38,7 @@ theorem in_mapped {d : DataMem} {a x : BitVec 64} {n : Nat} (hm : Mapped d a n) 
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at h1
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What the push writes: the length's two words, the entry. -/
 def Xp (m : MachineData) (pb : BitVec 64) (len : Nat) (q : BitVec 64) : Prop :=

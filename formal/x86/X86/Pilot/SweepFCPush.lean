@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 /-- `push_claim`'s label. -/
 def pcL : Label := X86.Code.F.Cpu_push_claim_48e1f77e.sym
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A byte of the frame from offset 8, outside the header, is not in `Zp`. -/
 theorem frameZ {m0 : MachineData} (hpre : Pre m0) {ps : List (CE × BitVec 64)} {d : DataMem}
@@ -47,7 +47,7 @@ theorem frameZ {m0 : MachineData} (hpre : Pre m0) {ps : List (CE × BitVec 64)} 
   · rw [old_none hM.ok h] at hd
     exact absurd hd (by decide)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem wsC_off (m0 : MachineData) : ∀ p ∈ wsC m0, 48 ≤ p.1 ∧ p.1 ≤ 176 := by
   intro p hp
   have hm : p.1 ∈ [48, 56, 64, 128, 136, 144, 152, 160, 168, 176] := by

@@ -96,7 +96,7 @@ theorem NAW.facts {N : NAW} {cb : Nat} {task : Label} (h : N.ok cb task = true) 
 
 /-- **The wrapper's precondition**: its frame and header (window `c`), the read-only ranges `rl` (the closure's
 source among them unless the closure is RDX itself), the task's code below `2^32`. -/
-structure NAPre [XHost] [AllocModel] (N : NAW) (cb : Nat) (task : Label) (rl : List (BitVec 64 × Nat)) (c : Nat)
+structure NAPre [XHostV] [AllocModel] (N : NAW) (cb : Nat) (task : Label) (rl : List (BitVec 64 × Nat)) (c : Nat)
     (m : MachineData) : Prop where
   w : MCWin N.fsz c m
   ro : ROk N.fsz c m rl
@@ -114,7 +114,7 @@ structure NAOut [AllocModel] (fsz c cb : Nat) (cp : Bool) (m : MachineData) (X :
 
 /-- **What `dispatch`'s entry `d` knows** at a wrapper entered at `m`: the frame's RSP, only the header and the stack
 window changed, the data (the closure as at `m`, the header's constant words, the buffer word). -/
-structure ND [XHost] [AllocModel] (N : NAW) (cb : Nat) (task : Label) (c : Nat) (m d : MachineData) : Prop where
+structure ND [XHostV] [AllocModel] (N : NAW) (cb : Nat) (task : Label) (c : Nat) (m d : MachineData) : Prop where
   rsp : rspOf d = rspOf m - BitVec.ofNat 64 N.fsz
   kept : Kept m.dmem d.dmem
   same : SameOutside m.dmem d.dmem fun a => InRange (outOf m) 24 a ∨
@@ -129,7 +129,7 @@ structure ND [XHost] [AllocModel] (N : NAW) (cb : Nat) (task : Label) (c : Nat) 
   ptr : ptrOf m d.dmem = BitVec.ofNat 64 N.ptr
   buf : word d.dmem (dataOf d + BitVec.ofNat 64 cb) = BitVec.ofNat 64 N.ptr
 
-theorem ND.dispEntry [XHost] [AllocModel] {N : NAW} {cb : Nat} {task : Label} {c : Nat} {m d : MachineData}
+theorem ND.dispEntry [XHostV] [AllocModel] {N : NAW} {cb : Nat} {task : Label} {c : Nat} {m d : MachineData}
     (h : ND N cb task c m d) : DispEntry N.fsz c m d :=
   ⟨h.rsp, h.kept, h.same.mono fun _ ha => ha.elim .inl fun h => .inr (.inl h), h.fs⟩
 
@@ -156,10 +156,10 @@ def NAW.InvN [AllocModel] (N : NAW) (X : BitVec 64 → Prop) (Rel : DataMem → 
 /-! ## The entry, outputs erased -/
 
 section
-variable [XHost] [AllocModel] {N : NAW} {cb c k D S : Nat} {task : Label} {m : MachineData}
+variable [XHostV] [AllocModel] {N : NAW} {cb c k D S : Nat} {task : Label} {m : MachineData}
   {rl : List (BitVec 64 × Nat)}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The frame's window over the erased entry**: the outputs miss the window and the header. -/
 theorem MCWin.erase {fsz : Nat} {X : BitVec 64 → Prop} (hW : MCWin fsz c m)
     (hwin : ∀ a, InRange (winBase m fsz c) (stack + c + fsz + 8) a → ¬ X a)
@@ -182,7 +182,7 @@ theorem MCWin.erase {fsz : Nat} {X : BitVec 64 → Prop} (hW : MCWin fsz c m)
   oW := hW.oW
   oG := hW.oG
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The return address read over the erased entry: the outputs miss its slot. -/
 theorem retOf_erase {X : BitVec 64 → Prop} (hX : ∀ i < 8, ¬ X (rspOf m + BitVec.ofNat 64 i)) :
     X86.retOf (eraseM m X) = X86.retOf m := by
@@ -206,7 +206,7 @@ theorem NAW.entryAt (hpre : NAPre N cb task rl c m) :
     exact mcEntryC hpre.w (hpre.ro.map _ hx) (hpre.ro.nw _ hx) (hpre.ro.out _ hx) (hpre.ro.win _ hx)
       (hpre.ro.reg _ hx)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A range of the frame (from its base, `len ≤ fsz + 8` bytes) lies in the wrapper's stack window. -/
 theorem frame_in_win [AllocModel] {fsz c len : Nat} {m : MachineData} (hW : MCWin fsz c m) (hl : len ≤ fsz + 8)
     {a : BitVec 64} (ha : InRange (rspOf m - BitVec.ofNat 64 fsz) len a) :
@@ -224,7 +224,7 @@ theorem frame_in_win [AllocModel] {fsz c len : Nat} {m : MachineData} (hW : MCWi
   rw [hf] at this
   exact (inRange_iff hW.win.nw).mpr (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The outputs miss the return address's slot (it lies in the stack window). -/
 theorem xr_of {fsz c cb : Nat} {cp : Bool} {X : BitVec 64 → Prop} (hW : MCWin fsz c m)
     (hO : NAOut fsz c cb cp m X) : ∀ i < 8, ¬ X (rspOf m + BitVec.ofNat 64 i) := by
@@ -506,7 +506,7 @@ open X86.End (numThreadsAddr inTaskAddr) in
 window, the read-only ranges), the outputs `Out m`, the family's stack, the ambient state over the window, the statics
 apart from the header, `IN_TASK` outside the inputs and outputs, and at `dispatch`'s entry `d` (`ND`): the
 precondition's caller part, the outputs inside `Out m`, the result `Rel` (about `Out m`'s bytes only). -/
-structure NAFam [XHost] [AllocModel] (N : NAW) (cb : Nat) (task : Label) (D S : Nat)
+structure NAFam [XHostV] [AllocModel] (N : NAW) (cb : Nat) (task : Label) (D S : Nat)
     (Out : MachineData → BitVec 64 → Prop) (Rel : MachineData → DataMem → Prop) (F : MachineData → Family)
     (Pw : MachineData → Prop) (rl : MachineData → List (BitVec 64 × Nat)) : Prop where
   pre : ∀ m, Pw m → NAPre N cb task (rl m) (D + S) m

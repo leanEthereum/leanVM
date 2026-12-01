@@ -63,7 +63,7 @@ structure DV (m : MachineData) (point : List V) (j : Nat) (L : LSt) (p : BitVec 
   eqw : eqS (dv d1) ≠ 0 → ∀ o, o + 8 ≤ 56 → eqW (dv d1) o = word d0.dmem (fa m (1816 + o))
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
 
 end
 

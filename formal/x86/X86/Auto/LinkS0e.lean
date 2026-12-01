@@ -18,7 +18,7 @@ open X86.Pilot.ExecScalarsCongr X86.Code.F.Link_365d34c1 X86.Auto.LinkT
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHostV] {k : Nat} {m : MachineData}
 
 /-- A header word after a leaf that writes only the frame below the return address. -/
 theorem hdrKeep {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {O : List (BitVec 64 × Nat)}

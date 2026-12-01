@@ -24,13 +24,13 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `kernels::along`'s contract at its label in the program. -/
-theorem alongSpecAt [XHost] (h : Host.prog = X86.Code.prog) :
+theorem alongSpecAt [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Labels.label NC7Round7.alongL) Along.Pre Along.Post :=
   Spec.at_entry (X86.Code.F.Kernels_along_0a7fbf93.placed h) X86.Code.F.Kernels_along_0a7fbf93.entry_at
     (Along.spec (X86.Code.F.Kernels_along_0a7fbf93.placed h))
 
 /-- `witness::transpose64`'s contract at its label in the program. -/
-theorem transpose64At [XHost] (h : Host.prog = X86.Code.prog) :
+theorem transpose64At [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Labels.label NC7Steps11.trL) Transpose64.Pre Transpose64.Post :=
   Spec.at_entry (X86.Code.F.Witness_transpose64_595313c2.placed h) X86.Code.F.Witness_transpose64_595313c2.entry_at
     (Transpose64.spec (X86.Code.F.Witness_transpose64_595313c2.placed h))

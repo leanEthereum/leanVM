@@ -30,9 +30,9 @@ theorem word_zero_of {d : DataMem} {a : BitVec 64} {n : Nat} (h : bytesOf d a n 
   rfl
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A nonempty block allocated since the entry is apart from memory mapped at the entry. -/
 theorem blk_ap {m : MachineData} {d : DataMem} {p a : BitVec 64} {n k : Nat} (hB : Blk m d p n) (hn : 0 < n)
     (hm : Mapped m.dmem a k) (hk : 0 < k) (ha : NoWrap a k) : Apart p n a k :=

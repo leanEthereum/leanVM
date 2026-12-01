@@ -17,7 +17,7 @@ open X86.Pilot.NC18Row X86.Pilot.NC18Search X86.Pilot.NC18Turn X86.Pilot.NC18Cal
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **Row `r` written**: the rows `lo..r + 1`, the frame of row `r + 1`. -/
 theorem fixNext {m d d' : MachineData} (hpre : Pre m) {r : Nat} (hfx : Fix m r d)
@@ -60,7 +60,7 @@ theorem post_of {m d' : MachineData}
   ⟨fun k h1 h2 e he c hc => hd k h1 h2 e he c hc, hf.mono fun _ h => h.elim (fun h => .inr h)
     fun h => .inl h, hs⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem ev_shl7 (x : Nat) :
     BinOp.apply .shl .W64 (BitVec.ofNat 64 x) (BitVec.ofNat 64 7) = BitVec.ofNat 64 (128 * x) := by
   have hc : shiftCount .W64 (BitVec.ofNat 64 7) = 7 := by decide

@@ -42,7 +42,7 @@ theorem inLim_push {env : Env} {S : SState} {re rv e : Nat} (h : pushShape S re 
     rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]
     omega
 
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
 
 /-- **A push at a leaf**: the leaf's writes in the slot (region `re`, at `ptr + e len`) and the length word (region

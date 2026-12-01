@@ -18,7 +18,7 @@ open X86.Code.F.Add_cbd8d89a (code)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The capacity test**: the store, through `grow_one` on a full vector. -/
 theorem capOk {k : Nat} (hp : Placed code k) (hc : Calls) {m : MachineData} (hpre : Pre m) {t : Tm} {u : V}

@@ -30,7 +30,7 @@ theorem yM_room {m : MachineData} {t i : Nat} {d d1 : DataMem}
   simp only [blkAt, hc, ↓reduceIte] at h
   exact not_both g.yN o4 o6.symm (inRange_self hu) h) (g.yM u hu)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The copy.** -/
 theorem turn30 (hsz : 0 < size) (hK : 344 ≤ K) {k : Nat} (hp' : Placed code k)

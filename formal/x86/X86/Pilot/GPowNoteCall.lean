@@ -24,7 +24,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
   [(16, reg m .rbx), (24, reg m .r14), (32, word m.dmem (rspOf m))]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `extend`** at directive 11: the registers, the frame's words, the memory. -/
 structure At11 (k : Nat) (m : MachineData) (st : MachineState) : Prop where

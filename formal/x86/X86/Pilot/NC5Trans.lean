@@ -44,7 +44,7 @@ theorem notBelow {B : BitVec 64} {n : Nat} {ws : List (Nat × BitVec 64)} (hn : 
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The transpose**: the copied words transposed in `transpose64`'s buffer. -/
 theorem s123 {k : Nat} (hp : Placed code k) (ht64 : Spec (Labels.label t64L) Transpose64.Pre Transpose64.Post)

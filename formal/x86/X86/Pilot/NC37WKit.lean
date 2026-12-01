@@ -30,7 +30,7 @@ theorem fw_offs (m : MachineData) : ∀ p ∈ NC37Model.fw m, p.1 ∈ fwOffs := 
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [fwOffs]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Writes in bytes `lo..hi` of the frame** below the return address, missing the closure's fields: in the window,
 away from the closure's fields and the registry. -/
@@ -74,7 +74,7 @@ theorem wr_frame {m : MachineData} (hpre : Pre m) {d : MachineData} {R : List (B
   obtain ⟨rfl, -⟩ := hb
   exact wr_nat hpre hp2 hoffs h1 h2
 
-omit [XHost] in
+omit [XHostV] in
 /-- The registry's entries through writes away from the registry. -/
 theorem live_nreg {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
     (h : ∀ a, X a → ¬InRange base size a) : ∀ q, live d' q = live d q :=

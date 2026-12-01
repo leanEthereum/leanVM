@@ -104,7 +104,7 @@ theorem frameWin (hpre : Pre m) {q : BitVec 64} (h : InRange (rspOf m - BitVec.o
 
 end
 
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 /-- **The entry, the `Mem`'s blocks erased.** -/
 theorem entryE (hpre : Pre m) :

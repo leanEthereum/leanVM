@@ -67,7 +67,7 @@ theorem taskInA_of_view (hsz : 0 < size) {F : Family} {m m1 : MachineData} {s e 
   reg := fun q _ ↦ congrFun (live_congr fun _ hi ↦ h.shared _ (Or.inl (Or.inr (inRange_self base_nw hi)))) q
 
 /-- `APre` gives the ranges' disjointness, the registry among the inputs. -/
-theorem tileDisjoint_of_apre [XHost] {D : Nat} {F : Family} {m : MachineData} (h : APre D F m) :
+theorem tileDisjoint_of_apre [XHostV] {D : Nat} {F : Family} {m : MachineData} (h : APre D F m) :
     X86.Conc.TileDisjoint (toConcA F m) := by
   rintro m0 rfl
   refine ⟨fun s e p hs he ho ↦ ⟨(h.sub s e p hs he ho).1, fun hr ↦ ?_⟩, fun s1 e1 s2 e2 p h1 hle h2 he h3 ↦
@@ -77,7 +77,7 @@ theorem tileDisjoint_of_apre [XHost] {D : Nat} {F : Family} {m : MachineData} (h
   · exact h.footReg p hr (Or.inr (h.sub s e p hs he ho).1)
 
 /-- The tasks' contracts on their views. -/
-theorem tasksA_view [XHost] (hsz : 0 < size) {F : Family} {m : MachineData} (h : TasksA F m) {s e : Nat}
+theorem tasksA_view [XHostV] (hsz : 0 < size) {F : Family} {m : MachineData} (h : TasksA F m) {s e : Nat}
     (hs : s < e) (he : e ≤ nOf m) :
     Spec (callOf m) (X86.Conc.TaskView (toConcA F m) s e m) (TaskOutA F m s e) :=
   Spec.pre (h s e hs he) fun _ hv ↦ taskInA_of_view hsz hv

@@ -59,7 +59,7 @@ theorem pulledJ_succ (f : FlushM) {j : Nat} (hj : j < f.pull.length) :
   rfl
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The flush's `C`s after `j` pull entries**: sixteen, slot `s` the `C` at `srcP`, of depth at most 8. -/
 theorem pulled_at {m : MachineData} (hpre : Pre m) {t i : Nat} (ht : t < 6) (hi : i < nFl t) :
@@ -92,7 +92,7 @@ theorem pulled_at {m : MachineData} (hpre : Pre m) {t i : Nat} (ht : t < 6) (hi 
     · simp only [ha, ↓reduceIte]
       exact ih2 s hs
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem pulled_eq (f : FlushM) (h : f.pull.length = 2) : f.pulled = pulledJ f 2 := by
   unfold FlushM.pulled pulledJ
   rw [List.take_of_length_le (by omega)]

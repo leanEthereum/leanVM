@@ -17,7 +17,7 @@ open X86.Pilot.TransposeProg (mapped_in fresh_none inN)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem none_of_md {D : Nat} {X : PIx} {m md : MachineData} {p a : BitVec 64} (hD : DAt D X m p md)
     (h0 : md.dmem.get? a = none) : m.dmem.get? a = none := by

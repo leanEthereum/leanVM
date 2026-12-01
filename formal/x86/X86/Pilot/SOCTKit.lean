@@ -22,7 +22,7 @@ open X86.Pilot.StackOpenHead (MkBytes)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The stream's block at `d`. -/
 def SB (m : MachineData) (d : DataMem) (q : BitVec 64) : Prop :=
@@ -57,7 +57,7 @@ theorem stk_m {K : Nat} {m : MachineData} (hpre : Pre K m) {q : BitVec 64}
     (hq : InRange (Stack K m).1 (Stack K m).2 q) : (m.dmem.get? q).isSome :=
   mapped_q (stk_ok hpre).1 hq (Nat.le_refl _)
 
-omit [XHost] in
+omit [XHostV] in
 theorem sw {K : Nat} {m : MachineData} {q : BitVec 64} (h : InRange (Stack K m).1 (stack + 224 + K) q) :
     InRange (Stack K m).1 (Stack K m).2 q :=
   h.mono (by show stack + 224 + K ≤ stack + 232 + K; omega)
@@ -120,7 +120,7 @@ theorem tx_wr {K : Nat} {m : MachineData} {st : MachineState} (bd : Body K m st)
     · exact .inr (.inr (.inr (.inr (.inr h))))
     · exact .inr (.inr (.inr (.inr (.inl h))))
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector whose header is kept, its block data memory and its entry kept. -/
 theorem vecAt_keepR {d d' : DataMem} {v : BitVec 64} {e : Nat} (h : VecAt d v e)
     (h24 : ∀ q, InRange v 24 q → d'.get? q = d.get? q)

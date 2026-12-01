@@ -34,19 +34,19 @@ theorem wD1_l0 : writesWithin (leafState (run code jumps [48] 45 S1) 0 S1) [(0, 
 theorem wD1_s0 : writesWithin wD1.S0 [(0, 0, 65672)] = true := lD1 ▸ wD1_l0
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the range's slots, the frame below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun p => InRange (outR m) (oLen m) p ∨ InRange (F m) 65672 p
 
-omit [XHost] in
+omit [XHostV] in
 theorem covF {m : MachineData} (hpre : Pre m) :
     ∀ q : BitVec 64, (F m).toNat + 0 ≤ q.toNat → q.toNat < (F m).toNat + 65672 → Wt m q := by
   have k0 := hpre.kNw
   unfold NoWrap at k0
   exact fun q h1 h2 => .inr (inRange_of_nat (by omega) (by omega) h2)
 
-omit [XHost] in
+omit [XHostV] in
 /-- `memset`'s window: the buffer at 88, the red zone at the frame's bottom. -/
 theorem msWin {m : MachineData} (hpre : Pre m) {d : MachineData} (hdst : Memset.dst d = F m + BitVec.ofNat 64 88)
     (hlen : Memset.len d = 32768) (hzone : Memset.zone d = F m) : ∀ p, Memset.Wt d p → Wt m p := by
@@ -59,7 +59,7 @@ theorem msWin {m : MachineData} (hpre : Pre m) {d : MachineData} (hdst : Memset.
   · rw [hzone, inRange_iff (by omega)] at h
     exact covF hpre p (by omega) (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- `memcpy`'s window into frame bytes `[o, o + 32768)`, its red zone at the frame's bottom. -/
 theorem fWin {m : MachineData} (hpre : Pre m) {o : Nat} (ho : o + 32768 ≤ 65672) {d : MachineData}
     (hdst : Memcpy.dst d = F m + BitVec.ofNat 64 o) (hlen : Memcpy.len d = 32768)
@@ -74,7 +74,7 @@ theorem fWin {m : MachineData} (hpre : Pre m) {o : Nat} (ho : o + 32768 ≤ 6567
     rw [hz, inRange_iff (by omega)] at h
     exact covF hpre p (by omega) (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- `memcpy`'s window into item `i`'s slot, its red zone at the frame's bottom. -/
 theorem sWin {m : MachineData} (hpre : Pre m) {i : Nat} (hslot : 32768 * (i - sOf m) + 32768 ≤ oLen m)
     {d : MachineData} (hdst : Memcpy.dst d = outR m + BitVec.ofNat 64 (32768 * (i - sOf m)))

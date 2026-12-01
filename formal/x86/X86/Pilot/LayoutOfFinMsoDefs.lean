@@ -58,7 +58,7 @@ structure OB (m : MachineData) (d0 : DataMem) (q cb : BitVec 64) (cc : Nat) (cs 
     (cc ≠ 0 → Apart ob (8 * cs.length) cb (cc * 8))
   val : ∀ j < cs.length, word d (ob + BitVec.ofNat 64 (8 * j)) = (offsets cs).offs j
 
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from `stack_offsets`** (407). -/
 structure M407 (k : Nat) (m : MachineData) (d0 : DataMem) (q ob : BitVec 64) (st : MachineState) : Prop where

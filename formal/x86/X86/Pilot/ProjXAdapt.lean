@@ -18,7 +18,7 @@ open X86.End (stackWin)
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {D : Nat} {m md m1 m1' : MachineData} {p : BitVec 64} {s e : Nat}
+variable [AllocModel] [XHostV] {D : Nat} {m md m1 m1' : MachineData} {p : BitVec 64} {s e : Nat}
 
 /-- `Terms`' words the canonical entry reads are the entry's. -/
 theorem tm_word (h : Proj.Pre D X m) {o : Nat} (ho : o + 8 ≤ 73) :

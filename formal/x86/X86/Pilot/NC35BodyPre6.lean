@@ -45,7 +45,7 @@ theorem sv_safe' {m : MachineData} (hpre : Pre m) {X : BitVec 64 → Prop}
   · omega_only [h, i1]
   · exact h (by rw [inRange_iff (by omega_only [h5])]; omega_only [i1, i2, h0, h1])
 
-variable [XHost]
+variable [XHostV]
 
 end
 

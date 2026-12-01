@@ -18,15 +18,15 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl rcBytes_length)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem word_keep {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X) {a : BitVec 64} {o : Nat}
     (h : ∀ i < 8, ¬X (a + BitVec.ofNat 64 (o + i))) :
     word d' (a + BitVec.ofNat 64 o) = word d (a + BitVec.ofNat 64 o) :=
   hf.word fun i hi => by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact h i hi
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem add_nat {a : BitVec 64} {o : Nat} (h : a.toNat + o < 2 ^ 64) :
     (a + BitVec.ofNat 64 o).toNat = a.toNat + o := toNat_add_ofNat _ _ h
 
@@ -48,7 +48,7 @@ theorem inW {m : MachineData} (hpre : Pre m) {q : BitVec 64} (h1 : (W 648 m).toN
     (m.dmem.get? q).isSome ∧ ¬InRange (ptrM m) (blkM m) q :=
   inMapped hpre hpre.stk.wMap hpre.stk.wNw hpre.bW h1 h2
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The current block apart** from a range data memory at the entry and apart from the entry's block. -/
 theorem curApart {m : MachineData} {d : DataMem} (hO : Old m d) (hV : VecAt d (vOf m) 16)
     (hc : capAt d (vOf m) ≠ 0) {a : BitVec 64} {n : Nat} (hN : NoWrap a n) (hn : 0 < n)
@@ -153,7 +153,7 @@ theorem elems_len (d : DataMem) (p : BitVec 64) (w n : Nat) : (elems d p w n).le
   simp [elems]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`add_scalar`'s precondition** at the call. -/
 theorem callPre {m : MachineData} (hpre : Pre m) {d1 : MachineData} {ds : List (List (BitVec 64))}

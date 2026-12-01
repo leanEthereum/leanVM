@@ -44,7 +44,7 @@ theorem VVAt.keepM {m : MachineData} {d0 d d' : DataMem} {hs : List (BitVec 64)}
     have := el_words hf hbuf hi' (o := 0) (by omega)
     rwa [BitVec.add_zero] at this
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`TFix` through a callee** that may free blocks new since `d0`: the registry kept at `d0`'s data bytes. -/
 theorem TFix.stepD {m : MachineData} (hpre : Pre m) {t : Nat} {d0 : DataMem} {st st2 : MachineState}
@@ -62,14 +62,14 @@ theorem TFix.stepD {m : MachineData} (hpre : Pre m) {t : Nat} {d0 : DataMem} {st
     · exact .inr (.inr (.inl hg))
     · exact .inr (.inr (.inr (fresh0 hpre h.fr h.cf.kept hg h1)))
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem hs0_mem {m : MachineData} {hv : Nat} (hhv : hv = 104 ∨ hv = 32) :
     ∀ v ∈ hs0 m, v = F m + BitVec.ofNat 64 hv ∨ v = F m + BitVec.ofNat 64 (136 - hv) := by
   intro v hv'
   simp only [hs0, List.mem_cons, List.not_mem_nil, or_false] at hv'
   rcases hhv with rfl | rfl <;> rcases hv' with rfl | rfl <;> simp
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem hs0_in {m : MachineData} {hv : Nat} (hhv : hv = 104 ∨ hv = 32) :
     F m + BitVec.ofNat 64 hv ∈ hs0 m ∧ F m + BitVec.ofNat 64 (136 - hv) ∈ hs0 m := by
   rcases hhv with rfl | rfl <;> exact ⟨by simp [hs0], by simp [hs0]⟩

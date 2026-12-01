@@ -22,7 +22,7 @@ open X86.Pilot.ADRw X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **Before `dispatch`** (403): the buffer in RBX, its capacity at frame offset 0. -/
 structure B403 (k K : Nat) (m : MachineData) (n : Nat) (P : BitVec 64) (st : MachineState) : Prop where

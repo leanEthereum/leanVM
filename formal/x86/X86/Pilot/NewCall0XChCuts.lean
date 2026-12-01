@@ -27,7 +27,7 @@ def U64s (d : DataMem) (p : BitVec 64) (es : List Nat) : Prop :=
   ∀ k < es.length, word d (p + BitVec.ofNat 64 (8 * k)) = BitVec.ofNat 64 (es.getD k 0)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The hints' blocks. -/
 def HB (m : MachineData) (i : Nat) (d : DataMem) : List (BitVec 64 × Nat) :=

@@ -35,7 +35,7 @@ structure TNum (a : Args) : Prop where
   rcl : a.rc ≤ a.cwLen
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem tnum {SX : Nat} {m : MachineData} (hpre : Pre SX m) (hs : (argsOf m).lir < (argsOf m).split) :
     TNum (argsOf m) := by
@@ -100,13 +100,13 @@ theorem tnum {SX : Nat} {m : MachineData} (hpre : Pre SX m) (hs : (argsOf m).lir
         rw [Nat.mul_comm, Nat.mul_comm (2 ^ (argsOf m).lir), ← Nat.mul_assoc]
   exact ⟨hbig, hsp7, g1, g7, hrun, hsl0, hblk, hcl, hnb, hcs, hnr1, hhi, hlo, hnrS, hrc, hrcl⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Block `b`'s runs end within the runs. -/
 theorem TNum.lenE {a : Args} (tn : TNum a) {b : Nat} (hb : b < a.nb) : (b + 1) * a.nr * 2 ^ a.tg ≤ a.rc := by
   rw [tn.rc, ← tn.nb, Nat.mul_right_comm a.nb]
   exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ hb)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Slab `s` of run `u` of block `b` lies within the runs. -/
 theorem TNum.lenB {a : Args} (tn : TNum a) {b u s : Nat} (hb : b < a.nb) (hu : u < a.nr) (hs : s ≤ 2 ^ a.tg) :
     (b * a.nr + u) * 2 ^ a.tg + s ≤ a.rc := by

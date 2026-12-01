@@ -38,15 +38,15 @@ theorem size219 {s : Nat} (hs : s ≤ 10) :
       (BitVec.ofNat 64 4) = BitVec.ofNat 64 (2 ^ s * 16) := by decide +kernel
   exact this s (by omega)
 
-theorem cn_le {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} [XHost] [AllocModel] (hpre : Pre C R K m) :
+theorem cn_le {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} [XHostV] [AllocModel] (hpre : Pre C R K m) :
     (shapeOf m).slotLog ≤ 10 ∧ cn m ≤ 1024 := by
   have hsl := (shArith hpre.sh).2.2.2.2.1
   exact ⟨hsl, Nat.pow_le_pow_right (by decide) hsl⟩
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`slot_weights`' length word**: `64 c`. -/
 theorem swLen {m : MachineData} {d : DataMem} {seg rl : List V} (hsw : OwnV m d (ab m 8224) (swOf m seg rl))
     (hc : cn m ≤ 1024) : word d (G m + BitVec.ofNat 64 8272) = BitVec.ofNat 64 (64 * cn m) := by

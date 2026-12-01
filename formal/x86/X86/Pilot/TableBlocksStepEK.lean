@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit 
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`out`'s header through writes missing it and the registry.** -/
 theorem hdr_keepG {D : Nat} {m : MachineData} {d d' : DataMem} {Y : BitVec 64 → Prop} (hpre : Pre D m)
@@ -84,7 +84,7 @@ theorem HeapP.ps_congr {D : Nat} {m : MachineData} {d : DataMem} {ps ps' : Nat �
   congr 1
   exact List.map_congr_left fun k hk => by rw [he k (List.mem_range.mp hk)]
 
-omit [XHost] in
+omit [XHostV] in
 theorem Blk.ps_congr {D : Nat} {m : MachineData} {ps ps' : Nat → BitVec 64} {i : Nat} {d : DataMem} {p : BitVec 64}
     (h : Blk D m ps i d p) (he : ∀ k < i, ps' k = ps k) : Blk D m ps' i d p :=
   ⟨h.p0, h.pF, h.pL, fun k hk => by rw [he k hk]; exact h.pA k hk, h.pB, h.pX⟩

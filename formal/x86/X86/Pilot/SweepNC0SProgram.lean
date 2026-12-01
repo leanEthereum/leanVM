@@ -73,7 +73,7 @@ namespace NewCall0SProgram
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The steps not yet proved**: none. -/
 structure Rest (k : Nat) : Prop

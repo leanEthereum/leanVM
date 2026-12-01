@@ -17,7 +17,7 @@ open X86.Pilot.NC18LaneHead X86.Pilot.NC18Lane2 X86.Pilot.NC18Lane3 X86.Cfg
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A lane's leaf stored**: to lane `j + 1`, or for lane 7 the row out. -/
 theorem after2Step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {r j : Nat} (st : MachineState)

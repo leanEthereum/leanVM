@@ -19,7 +19,7 @@ open X86.Pilot.TransposeProg (mapped_in fresh_none inN)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The array's bytes. -/
 def AB (m : MachineData) (p a : BitVec 64) : Prop := 0 < tot m ∧ InRange p (24 * tot m) a

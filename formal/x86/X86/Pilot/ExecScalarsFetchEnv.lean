@@ -46,7 +46,7 @@ theorem agree_m {S : Sem} {GR : GRep S} {m : MachineData} {st : MachineState} (b
 def bcA (d : DataMem) (m : MachineData) (pc : Nat) : BitVec 64 := ptrAt d (at' (Fr m) 880) + BitVec.ofNat 64 (4 * pc)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The fetch's regions. -/
 def RA (d : DataMem) (m : MachineData) (pc t : Nat) : List (BitVec 64 × Nat) :=

@@ -39,7 +39,7 @@ theorem lastE_le (f : Nat → El) : ∀ n, NC36Model.lastE f n ≤ n
     split <;> omega
 
 section
-variable [XHost] [AllocModel] {m : MachineData}
+variable [XHostV] [AllocModel] {m : MachineData}
 
 omit [AllocModel] in
 theorem ptO_fst (i : Nat) : (ptO m i).1 = ptrAt m.dmem (clE m i) := by
@@ -49,7 +49,7 @@ omit [AllocModel] in
 theorem ptO_snd (i : Nat) : (ptO m i).2 = 16 * lenAt m.dmem (clE m i) := by
   unfold ptO clE; split <;> rfl
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem claimsOf_getD {i : Nat} (hi : i < clN m + 1) : (claimsOf m).getD i ⟨0, []⟩ = claimAt m.dmem (clE m i) := by
   unfold claimsOf clE
   by_cases h : i < clN m

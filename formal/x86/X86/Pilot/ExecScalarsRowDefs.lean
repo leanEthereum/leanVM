@@ -80,7 +80,7 @@ theorem len_dec {d : DataMem} {F : BitVec 64} {tr : TrW} (h : trOf d (at' F 736)
   rw [at_add]
   rfl
 
-variable [XHost]
+variable [XHostV]
 
 /-- `grow_amortized`'s contract at its label. -/
 def GrowAmSpec : Prop := Spec (Labels.label growL) GrowAmortized.PreNN GrowAmortized.PostNN

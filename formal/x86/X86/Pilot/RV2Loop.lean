@@ -26,7 +26,7 @@ def sscL : Label := X86.Code.F.Skip_scalars_b37c0158.sym
 def grL : Label := X86.Code.F.Grind_check_b736ba0a.sym
 def sksL : Label := X86.Code.F.Skip_samples_42bcc216.sym
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What follows level `l`'s folds. -/
 def Kn (m : MachineData) (l : Nat) : WS → Res := aft (wpOf m) (levels (wpOf m) ((wpOf m).R - l)) l
@@ -37,7 +37,7 @@ def fb (l : Nat) : Nat := if l = 0 then 0 else 4 * l + 2
 /-- The level's frame words: `log_n`, `folded`. -/
 def lvW (m : MachineData) (l : Nat) : List (Nat × BitVec 64) := [(8, reg m .rsi), (56, BitVec.ofNat 64 (fb l))]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem lvW_off (m : MachineData) (l : Nat) : offOk (lvW m l) = true := by simp [lvW, offOk]
 
 /-- The registers in level `l`'s rounds, `j` left. -/
@@ -46,7 +46,7 @@ def RI (m : MachineData) (l j : Nat) (d : MachineData) : Prop :=
     reg d .rbp = BitVec.ofNat 64 (WdcModel.rateAt (rOf m) l) ∧ reg d .r13 = BitVec.ofNat 64 l ∧
     WordsAt d.dmem (B m) (lvW m l)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The rounds' registers through a walk keeping the callee-saved registers and its words, and a callee. -/
 theorem RI.call {m : MachineData} {l j : Nat} {d d1 d2 : MachineData} (h : RI m l j d)
     (hcs : ∀ r, calleeSaved r = true → reg d1 r = reg d r)

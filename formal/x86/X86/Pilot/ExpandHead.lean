@@ -102,9 +102,9 @@ theorem ultN {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
   simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem fix_of_dmem {m : MachineData} {st st' : MachineState} (h : Fix m st) (hd : st'.data.dmem = st.data.dmem)
     (hrbp : st'.data.regs.get64 .rbp = st.data.regs.get64 .rbp) (hdf : st'.data.df = st.data.df) : Fix m st' :=
   ⟨hrbp.trans h.rbp, by rw [hd]; exact h.sv, by rw [hd]; exact h.ret, hdf.trans h.df, by rw [hd]; exact h.kept⟩
@@ -122,7 +122,7 @@ theorem fix_keepS {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hF :
   exact ⟨hrbp.trans hF.rbp, fun i hi => (hw _ (by omega)).trans (hF.sv i hi), (hw 48 (by decide)).trans hF.ret,
     hdf.trans hF.df, hF.kept.trans hk⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem base_of_dmem {m : MachineData} {v : Nat} {st st' : MachineState} (h : Base m v st)
     (hd : st'.data.dmem = st.data.dmem) (hrsp : rspOf st'.data = rspOf st.data)
     (hrbx : st'.data.regs.get64 .rbx = st.data.regs.get64 .rbx)

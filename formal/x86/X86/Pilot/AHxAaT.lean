@@ -40,7 +40,7 @@ theorem le_eval [Labels] {E : Env} {L : BitVec 64} {K : Nat} (hK : K < 2 ^ 64) (
   simp only [Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq, hiff]
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem step166 {k : Nat} (hp : Placed code k)
     (hfault : Spec (Labels.label WordAt.faultL) ExecFault.Pre ExecFault.Post)

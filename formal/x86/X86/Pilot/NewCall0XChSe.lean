@@ -24,18 +24,18 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- What a walk writing `lim` and `se_call` change, from the walk's start. -/
 abbrev SeY (m : MachineData) (lim : List (Nat × Nat × Nat)) (q : BitVec 64) : Prop :=
   WW m lim q ∨ (WW m [(0, 112, 136)] q ∨ (q.toNat < (R m).toNat + 16 ∨ (R m).toNat + 3392 ≤ q.toNat))
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem kf_se {lim : List (Nat × Nat × Nat)} {o n : Nat} (h1 : keepB lim o n = true)
     (h2 : keepB [(0, 112, 136)] o n = true) : KF m (SeY m lim) o n :=
   kf_or (kf_walk h1) (kf_or (kf_walk h2) (kf_out (fun _ hq => hq) (keepB_of h1).1))
 
-omit [XHost] in
+omit [XHostV] in
 /-- A source range in the frame from 16, away from the inputs' header. -/
 theorem src_frame (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {o n : Nat} (hn : 0 < n) (h1 : o + n ≤ 3376)
     (h2 : 120 ≤ o ∨ o + n ≤ 96) :

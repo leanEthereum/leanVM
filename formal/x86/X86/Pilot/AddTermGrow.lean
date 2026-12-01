@@ -187,7 +187,7 @@ theorem keepM {d1 d2 : DataMem} {R : BitVec 64 → Prop} (h : ∀ q, ¬R q → (
     {a : BitVec 64} {n : Nat} (hm : Mapped d1 a n) (ho : ∀ i < n, ¬R (a + BitVec.ofNat 64 i)) : Mapped d2 a n :=
   fun i hi => h _ (ho i hi) (hm i hi)
 
-variable [XHost] in
+variable [XHostV] in
 /-- **Back from `grow_one`**: the header's new block read, the store's point. -/
 theorem afterCall {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hfull : lenM m = capM m)
     (hmiss : ∀ t < lenM m, word m.dmem (slot m t) ≠ cOf m) {d1 : MachineData} (hrdi : reg d1 .rdi = vOf m)

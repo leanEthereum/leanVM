@@ -21,7 +21,7 @@ open X86.Pilot.KeccakOutputs (SP1 SP3 add_ofNat ofNat_toNat64 and_m32 permL SA s
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the stack below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := InRange (TOf m) 2832

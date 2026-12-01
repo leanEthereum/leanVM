@@ -44,7 +44,7 @@ def qv (m : MachineData) (i : Nat) : BitVec 64 := word m.dmem (qP m + BitVec.ofN
 def wv (m : MachineData) (i h : Nat) : BitVec 64 := word m.dmem (wP m + BitVec.ofNat 64 (16 * i + 8 * h))
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `xmul::CONSTANTS.0[k]`: the root, the inverse. -/
 def rootW (m : MachineData) (k : Nat) : BitVec 64 := word m.dmem (XmulXAt.T + BitVec.ofNat 64 (16 * k))
@@ -91,7 +91,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
     (376, word m.dmem (rspOf m))]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The stack the task and its callees use: `tensor`'s window below its return address, 368 below the entry's. -/
 def Wn (m : MachineData) : BitVec 64 := W 664 m

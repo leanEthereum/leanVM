@@ -64,13 +64,13 @@ theorem win_part {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : ∀ q, ¬F
   rw [BitVec.ofNat_add, ← BitVec.add_assoc, ← e] at hF hM
   exact hk _ hF hM
 
-variable [XHost]
+variable [XHostV]
 
 /-- The entry walk's environment: the frame, the powers' header. -/
 abbrev EA (k : Nat) (m : MachineData) : Env :=
   Env.ofMachine m [(F m, 56), (selfOf m, 24)] (fun _ => 0) (Host.addrOf (k + 22)).toBitVec
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem hsi_of (m : MachineData) : m.regs.get64 .rsi = BitVec.ofNat 64 (upOf m) := by
   unfold upOf reg
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -80,7 +80,7 @@ theorem EA_load {k : Nat} {m : MachineData} (hpre : Pre m) : (EA k m).load 1 16 
   unfold a0 lenW
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The frame within the window. -/
 theorem frame_ok {m : MachineData} (hpre : Pre m) {d : DataMem}
     (hk : ∀ q, ¬Fr m.dmem (selfOf m) q → (m.dmem.get? q).isSome → (d.get? q).isSome) :

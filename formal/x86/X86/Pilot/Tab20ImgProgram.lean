@@ -21,7 +21,7 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl)
 
 section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Pre` with no table: `rcAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -79,7 +79,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`proverAddScalars`, its tables from the image**: under `PreImg`. -/
-theorem proverAddScalarsImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem proverAddScalarsImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Add_scalars_7c6020c4.offset) AddScalars.PreImg AddScalars.Post :=
   (_root_.X86.Pilot.proverAddScalars h hlibc).pre fun _ hm => hm.toOld
 
@@ -96,7 +96,7 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl)
 
 section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Pre` with no table: `rcAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -158,7 +158,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`proverAddRoundPoly`, its tables from the image**: under `PreImg`. -/
-theorem proverAddRoundPolyImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem proverAddRoundPolyImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Add_round_poly_7884dce4.offset) RoundPoly.PreImg RoundPoly.Post :=
   (_root_.X86.Pilot.proverAddRoundPoly h hlibc).pre fun _ hm => hm.toOld
 
@@ -180,7 +180,7 @@ open X86.Pilot.ReplaySc (nin0 nin_sub apart_in)
 section
 
 variable [AllocModel]
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `rhoAt`, `piAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -262,7 +262,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`replayKeccak`, its tables from the image**: under `PreImg`. -/
-theorem replayKeccakImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem replayKeccakImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Keccak_replay_keccak_72c08093.offset) RVKc.PreImg RVKc.Post :=
   (_root_.X86.Pilot.replayKeccak h hlibc).pre fun _ hm => hm.toOld
 

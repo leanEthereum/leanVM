@@ -27,9 +27,9 @@ theorem elV_drop (d : DataMem) (p : BitVec 64) (n k : Nat) :
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_add]
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem hs5_hdr : ∀ v ∈ hs5 m, v = sv m ∨ ∃ o, v = fa m o ∧ o + 24 ≤ 256 := by
   intro v hv
   simp only [hs5, hs3, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hv
@@ -42,7 +42,7 @@ theorem hs5_hdr : ∀ v ∈ hs5 m, v = sv m ∨ ∃ o, v = fa m o ∧ o + 24 ≤
   · exact .inr ⟨208, rfl, by decide⟩
   · exact .inr ⟨80, rfl, by decide⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `ws5` reads the headers below frame offset 256. -/
 theorem ws5_eq {d d' : DataMem} (h : ∀ o, o + 8 ≤ 256 → word d' (fa m o) = word d (fa m o)) :
     ws5 m d' = ws5 m d := by

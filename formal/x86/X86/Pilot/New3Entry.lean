@@ -107,7 +107,7 @@ theorem rdx_eq (m : MachineData) : reg m .rdx = BitVec.ofNat 64 (nOf m) := by
   unfold nOf; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from `malloc`**: the block, then the chunk head at chunk 0. -/
 theorem back {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hn0 : nOf m ≠ 0)

@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllo
 def gpL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field5g_pow"
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- At 156, back from `g_pow` on entry `i`'s group, which starts a run. -/
 structure AtG (k : Nat) (m : MachineData) (ob rb : BitVec 64) (i : Nat) (st : MachineState) : Prop where

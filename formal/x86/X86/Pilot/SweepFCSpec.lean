@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **After `from_elem`'s call**: `pi_point`, the two public-input claims, the exit. -/
 theorem fromFE {k : Nat} (hp : Placed code k) (hspec : Spec (Labels.label pcL) PushClaim.Pre PostQ)
@@ -39,7 +39,7 @@ theorem after73 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
   Eventually.bind (tabNext hp hpre hA) fun _ h => h.elim (fun h50 => Eventually.mono (tabHead hp hpre h50)
     fun _ h56 => .inr h56) fun hfe => .done _ (.inl hfe)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem width_lt {t : Nat} (ht : t < 6) : widthT t < 128 := by
   unfold widthT tableWidths
   rcases t with _ | _ | _ | _ | _ | _ | t <;> first | decide | omega

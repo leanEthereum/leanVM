@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.New_call_50580ca7 X86.Pilot.ExpandWalks X86.Pilot.Expand
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem sa_nat {m : MachineData} (hpre : Pre m) : (SA m).toNat = (rspOf m).toNat - 48 := by
   have h := hpre.kLo
@@ -25,7 +25,7 @@ theorem sa_nat {m : MachineData} (hpre : Pre m) : (SA m).toNat = (rspOf m).toNat
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem sa_add (m : MachineData) : SA m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
 /-- The pushes and the return address: 56 bytes from `SA`, part of the stack the precondition maps. -/

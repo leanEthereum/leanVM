@@ -88,7 +88,7 @@ def asL : Label := X86.Code.F.Add_scalars_7c6020c4.sym
 def seL : Label := X86.Code.F.Spec_extend_a429291e.sym
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The callees' contracts**: the proved ones as their program theorems state them (`from_elem`'s with the
 registry kept), `eq_table`'s with the pool's frames `D` and `eq_sums`' of `ConstraintsProveCallees` (`Kc` bytes of

@@ -28,7 +28,7 @@ theorem apart_shift {a b : BitVec 64} {n n' o k : Nat} (h : Apart a n b n') (ha 
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem imgApart_rev {A B C : BitVec 64 × Nat} (h : ImgApart [A, B, C]) : ImgApart [C, B, A] :=
   fun q hq ⟨r, hr, hin⟩ => h q hq ⟨r, List.mem_reverse.mp (show r ∈ [A, B, C].reverse from hr), hin⟩
@@ -55,7 +55,7 @@ end
 /-! ## The image's placement -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem labX (hb : image.AtBinary) :
     ∀ j ∈ [15, 16, 17, 18, 19, 20], (Labels.label (NewCall0XModel.anonL j)).toBitVec.toNat < 2 ^ 32 := by
@@ -94,7 +94,7 @@ end
 /-! ## The arms' preconditions -/
 
 section
-variable [XHost] [AllocModel] {F : Fns} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {m : MachineData}
 
 /-- A leanXMSS slot's indices and element. -/
 theorem slotX (hp : TaskP F m) {i : Nat} (h1 : nC m ≤ i) (h2 : i < nC m + nX m) :

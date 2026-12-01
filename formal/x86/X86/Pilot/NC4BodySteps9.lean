@@ -25,7 +25,7 @@ theorem sub_one_z {z : Nat} (hz : z < 8) : BitVec.ofNat 64 (8 - z) - BitVec.ofNa
   rw [show 8 - z = (7 - z) + 1 by omega, BitVec.ofNat_add, BitVec.add_sub_cancel]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The weights' runs**: from 190 to 251, the runs at frame 288. -/
 theorem wstep {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {c : Cf}

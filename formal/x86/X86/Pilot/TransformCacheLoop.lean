@@ -19,7 +19,7 @@ theorem mul2_add1 (x : BitVec 64) : x * 2#64 + 1#64 = x + x + 1#64 := by
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The bottom half, the next turn's block. -/
 def cNext (m : MachineData) (j : Nat) (x : BitVec 64) (c : Nat → BitVec 64) : Nat → BitVec 64 :=

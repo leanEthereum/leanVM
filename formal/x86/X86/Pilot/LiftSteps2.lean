@@ -68,7 +68,7 @@ theorem ring_vals [Labels] {E : Env} {a b l bl eh : Nat} (h80 : E.load 0 80 8 = 
     simp [hz]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-! ## A ring's entry -/
 
@@ -96,7 +96,7 @@ theorem ldRing [Labels] {m : MachineData} (hpre : Pre m) {h : Nat} (hh : h ≤ e
     (by have : 88 * i + 88 ≤ 88 * ringsN m := by omega
         omega) ho
 
-omit [XHost] in
+omit [XHostV] in
 theorem ring_add (m : MachineData) (i : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 88) (ringA m i) = ringA m (i + 1) := by
   simp only [BinOp.apply, low_W64, ext_W64]

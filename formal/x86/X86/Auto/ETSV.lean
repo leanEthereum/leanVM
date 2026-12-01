@@ -21,7 +21,7 @@ open X86.Pilot.VecLanes (G0 G1)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {m m' : MachineData}
+variable [XHostV] [AllocModel] {m m' : MachineData}
 
 /-- The owned cells: the window with the return slot, the output's header. -/
 def own (m : MachineData) : List Rng := [(W 96 m, stack + 104), (EqTableSerial.outOf m, 24)]
@@ -59,7 +59,7 @@ theorem PreV.preH (h : PreV m) : PreH m := by
     ap_symm (h.sep.ro _ mw _ mr), cr.2.2, ap_symm (h.sep.ro _ mo _ mr), ct.1, ct.2.1, h.tAl, h.t0, h.t1,
     h.sep.apart_ro mw mt s1 (Nat.succ_pos _), ct.2.2, h.sep.apart_ro mo mt (Nat.succ_pos _) (Nat.succ_pos _)⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem Post.v (hq : Post m m') : PostV m m' := by
   obtain ⟨p1, p2, p3, p4, p5, p6, p7, p8, p9⟩ := hq
   refine ⟨⟨⟨p8.mono fun a h => ?_, p9.2.1⟩, p9, p5, p6⟩, p4,

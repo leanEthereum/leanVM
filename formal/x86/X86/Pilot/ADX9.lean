@@ -40,7 +40,7 @@ theorem vec_bk {d d' : DataMem} {x : BitVec 64} (h : VecAt d x 16) (hw : KB d d'
 end
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **After `Hints::push`** (hints at 184, the entry at frame offset `o`). -/
 theorem push_after (hpre : Pre K Kc m) {d d' : MachineData} {pc' : Int64} {st : MachineState} (hB : Body K m st)

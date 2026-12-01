@@ -42,7 +42,7 @@ structure Geo (m : MachineData) : Prop where
   sz : (Stack m).2 = stack + KS + 16
   al : (rspOf m).toNat % 16 = 8
 
-variable [XHost]
+variable [XHostV]
 
 theorem geo {m : MachineData} (hpre : Pre m) : Geo m := by
   have hsp := hpre.sp
@@ -53,7 +53,7 @@ theorem geo {m : MachineData} (hpre : Pre m) : Geo m := by
   have hk : KS = 856 := rfl
   exact ⟨hsp, by simp only [Stack] at hn; omega, toNat_below (by omega), toNat_below (by omega), hs, rfl, hpre.al⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector's block does not wrap. -/
 theorem blk_nw {d : DataMem} {v : BitVec 64} (h : VecAt d v 16) : NoWrap (blkR d v 16).1 (blkR d v 16).2 := by
   simp only [blkR, blkAt]
@@ -88,7 +88,7 @@ theorem blk0_nw {m : MachineData} (hpre : Pre m) : ∀ r ∈ blk0L m, NoWrap r.1
   · exact blk_nw hv.2
   · exact blk_nw hpre.psOk.stream
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- No common byte of two apart ranges that do not wrap. -/
 theorem notIn_of_apart {a b q : BitVec 64} {n k : Nat} (h : n ≠ 0 → k ≠ 0 → Apart a n b k) (ha : NoWrap a n)
     (hb : NoWrap b k) (hq : InRange a n q) : ¬InRange b k q := by
@@ -141,13 +141,13 @@ theorem r0_al {m : MachineData} (hpre : Pre m) : (r0 m).toNat % 2 ^ 4 = 0 := by
 
 /-! ## Congruences -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem _root_.X86.Pilot.PSumCuts.Body.congr {m : MachineData} {st st' : MachineState} (h : Body m st)
     (hd : st'.data.dmem = st.data.dmem) (hsp : rspOf st'.data = rspOf st.data)
     (hdf : st'.data.df = st.data.df) : Body m st' :=
   ⟨hsp.trans h.rsp, hd ▸ h.ws, hdf.trans h.df, hd ▸ h.fr, hd ▸ h.ko, hd ▸ h.lv⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem _root_.X86.Pilot.PSumCuts.Rd.congr {m : MachineData} {g : G} {st st' : MachineState} (h : Rd m g st)
     (hd : st'.data.dmem = st.data.dmem) (hsp : rspOf st'.data = rspOf st.data) (hdf : st'.data.df = st.data.df)
     (h14 : reg st'.data .r14 = reg st.data .r14) : Rd m g st' :=

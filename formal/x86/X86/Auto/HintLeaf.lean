@@ -19,7 +19,7 @@ open X86.Pilot.RHint (lay)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 omit [AllocModel] in
 /-- The footprint of a `ret` leaf: the result and the frame. -/
@@ -63,7 +63,7 @@ theorem keep {d' : DataMem} (hpre : Pre m)
   rw [w1, w2]
   exact h.bytesOf fun i hi => notP0 hpre hpre.dNw (hpre.dO (by unfold rl; omega)) (hpre.dK (by unfold rl; omega)) hi
 
-omit [XHost] in
+omit [XHostV] in
 theorem post_weak {d' : DataMem}
     (h : SameOutside m.dmem d' (fun a => InRange (outP m) 40 a ∨ InRange (F m) 112 a)) :
     SameOutside m.dmem d' (fun a => InRange (outP m) 40 a ∨ InRange (selfP m) 16 a ∨ InRange (F m) 112 a ∨

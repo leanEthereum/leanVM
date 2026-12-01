@@ -18,7 +18,7 @@ open X86.Pilot.PairValuesCongr (word_keepW rows_el Xo)
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 end
 

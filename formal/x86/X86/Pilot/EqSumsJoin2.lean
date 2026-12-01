@@ -18,7 +18,7 @@ open X86.Pilot.EqTableSerial (El TblAt toV)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {D : Nat} {m0 d d' : MachineData} {lo hi a : BitVec 64}
+variable [XHostV] [AllocModel] {D : Nat} {m0 d d' : MachineData} {lo hi a : BitVec 64}
 
 /-- Slot `b`'s vector, read from the join. -/
 def psJ (d' : MachineData) (a : BitVec 64) (b : Nat) : BitVec 64 := word d'.dmem (sa a b + n64 8)

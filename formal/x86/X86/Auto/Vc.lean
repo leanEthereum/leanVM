@@ -37,7 +37,7 @@ theorem Fixed.all {m0 : MachineData} {fsz : Nat} {g : Nat → BitVec 64} (h : Fi
     Fixed.frame h⟩
 
 /-- **An infeasible leaf** (a trap, a path the contract excludes), refuted from its conditions. -/
-theorem leafNo [XHost] {env : Env} {k : Nat} {cs : List (SBool × Bool)} {S : SState} {s : Stop}
+theorem leafNo [XHostV] {env : Env} {k : Nat} {cs : List (SBool × Bool)} {S : SState} {s : Stop}
     {Q : MachineState → Prop} (h : CondsOk env cs → False) :
     ∀ st', Leaf.Holds env k ⟨cs, S, s⟩ st' → Eventually (stepX) Q st' := fun _ ⟨_, hc, _⟩ => (h hc).elim
 

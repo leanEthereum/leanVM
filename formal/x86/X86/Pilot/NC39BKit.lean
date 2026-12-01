@@ -111,7 +111,7 @@ theorem word_keepL {m : MachineData} (hg : (G m).toNat + 336 ≤ 2 ^ 64) {d d' :
 
 /-! ## The places -/
 
-variable [XHost]
+variable [XHostV]
 
 theorem gp {m : MachineData} (hpre : Pre m) :
     (G m).toNat + 328 = (rspOf m).toNat ∧ (T m).toNat + stack + 72 = (G m).toNat ∧ (G m).toNat % 16 = 0 ∧
@@ -125,7 +125,7 @@ theorem gp {m : MachineData} (hpre : Pre m) :
   have h2 : (T m).toNat = (rspOf m).toNat - (stack + 400) := toNat_below hs
   omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem g_add (m : MachineData) : G m + BitVec.ofNat 64 328 = rspOf m := BitVec.sub_add_cancel _ _
 
 theorem mapG {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) :
@@ -170,7 +170,7 @@ theorem out_nat {m : MachineData} (hpre : Pre m) {b : Nat} (h1 : sOf m ≤ b) (h
   rw [e, toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block allocated since the entry and a byte of data memory at the entry: the byte is not the block's. -/
 theorem blk_notM {m : MachineData} {d : DataMem} {p q : BitVec 64} {n : Nat} (hB : Blk m d p n)
     (hq : (m.dmem.get? q).isSome) : ¬InRange p n q := by
@@ -261,7 +261,7 @@ theorem blk_keep128 {m : MachineData} (hpre : Pre m) {d d' d0 : DataMem} {b : Na
   unfold word128
   rw [add_off, blk_keep hpre hs hb hB hf hX (o := o + 8) (by omega), blk_keep hpre hs hb hB hf hX (o := o) (by omega)]
 
-omit [XHost] in
+omit [XHostV] in
 theorem Blk.keep {m : MachineData} {d d' : DataMem} {p : BitVec 64} {n : Nat} (h : Blk m d p n) (hk : Kept d d')
     (hl : live d' p = live d p) : Blk m d' p n :=
   ⟨h.ne, h.al, h.nw, h.map.of_kept hk, h.rg, h.fresh, hl.trans h.lv⟩

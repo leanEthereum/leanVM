@@ -44,7 +44,7 @@ theorem pubC {d : DataMem} {Y : BitVec 64 → Prop} {B : BitVec 64} {o : Nat} {v
     CoordAt d Y (B + BitVec.ofNat 64 o) (.pub v) :=
   .pub ht hm (by rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, off2]; exact hv)
 
-variable [XHost]
+variable [XHostV]
 
 section
 variable {m2 : MachineData} {G : Nat → BitVec 64}

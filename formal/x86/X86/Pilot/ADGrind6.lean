@@ -43,7 +43,7 @@ theorem sep_insert {l1 l2 : List (BitVec 64 × Nat)} {x : BitVec 64 × Nat} (h :
   · exact h12 a ha b hb
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- A range data memory at the entry and apart from `sums`' block, at a cut. -/
 theorem kept_map (hpre : Pre K Kc m) {d : DataMem} (hk : KeptOut m.dmem d (InRange (sBlk m).1 (sBlk m).2))
@@ -74,7 +74,7 @@ theorem fix_map (hpre : Pre K Kc m) {d : DataMem} (hk : KeptOut m.dmem d (InRang
   · exact kept_map hpre hk hpre.sMap hpre.sNw fun h0 => (wsep hpre h0).2.2.2
   · exact absurd rfl hb
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector's block, data memory. -/
 theorem blk_map {d : DataMem} {v : BitVec 64} (h : VecAt d v 16) (h0 : (blkR d v 16).2 ≠ 0) :
     Mapped d (blkR d v 16).1 (blkR d v 16).2 ∧ NoWrap (blkR d v 16).1 (blkR d v 16).2 ∧
@@ -101,7 +101,7 @@ theorem fresh_heap (hpre : Pre K Kc m) {d : DataMem} {hs : List (BitVec 64)} {ex
     · subst hyb; exact hb
     · exact apart_fresh hf hnw (fix_map hpre hk y hy hyb) (by omega) (by omega)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A block fresh at a cut is new since the entry. -/
 theorem fresh_new {d : DataMem} (hk : KeptOut m.dmem d (InRange (sBlk m).1 (sBlk m).2)) {x : BitVec 64 × Nat}
     (hf : ∀ i < x.2, d.get? (x.1 + BitVec.ofNat 64 i) = none) : NewBlk m.dmem (sBlk m).1 (sBlk m).2 x :=

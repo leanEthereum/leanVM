@@ -26,7 +26,7 @@ theorem byte0_merge (x : BitVec 64) (n : Nat) (hn : n < 256) :
   rw [← e, h, e, BitVec.toNat_ofNat]
   omega
 
-variable [XHost]
+variable [XHostV]
 
 theorem hsL_one (d : DataMem) (T : BitVec 64) :
     hsL d T 1 = chP d T 0 (midH d T 0 (xL d T 0) (hsL d T 0)) 58 := by
@@ -43,7 +43,7 @@ theorem lx_some {d : DataMem} {T : BitVec 64} (h0 : WotsCodeword.isCodeword (dgB
 
 variable [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The hints at `v` are `HintsW` of their header's words.** -/
 theorem hintsW_of {d : DataMem} {v : BitVec 64} {hs : List Strm} (h : HintsAt d v hs) :
     HintsW d (word d v) (ptrAt d v) (word d (v + BitVec.ofNat 64 16)) hs := by
@@ -52,7 +52,7 @@ theorem hintsW_of {d : DataMem} {v : BitVec 64} {hs : List Strm} (h : HintsAt d 
     obtain ⟨a, b, c, e, f, -⟩ := hV.own hc
     exact ⟨a, b, c, e, f⟩, hl, fun i hi => he i hi⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **The slot's blocks are the hints' nonempty ones.** -/
 theorem blkW_sub {d : DataMem} {v : BitVec 64} {hs : List Strm} {x : BitVec 64 × Nat}
     (hx : x ∈ hBlksW d (word d v) (ptrAt d v) hs.length fun j => (hs.getD j ([], [])).2.length) :

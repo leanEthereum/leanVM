@@ -23,7 +23,7 @@ open X86.Pilot.WitPChal (G Geo geo stackPart stack_in bd_stk bd_ps aG stkR nb2 a
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`add_scalar`'s precondition at a call site.** -/
 theorem asPre {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)

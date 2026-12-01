@@ -12,7 +12,7 @@ open X86.Pilot.NC13Steps2
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A block's head through `block`**: its tasks' bounds, the messages zeroed. -/
 theorem hstep {k : Nat} (hp : Placed code k) (hbl : Spec (Labels.label blockL) Block.Pre Block.Post)

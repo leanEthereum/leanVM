@@ -141,7 +141,7 @@ theorem Eff.callO {d1 d2 : DataMem} {F : List Rng} (he : Eff d1 d2 F) {L W : Bit
 end
 
 section
-variable [XHost] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 /-- The frame's base. -/

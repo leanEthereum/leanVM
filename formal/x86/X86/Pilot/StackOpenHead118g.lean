@@ -20,7 +20,7 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The state's 280 bytes at the call are the entry's. -/
 theorem ps118 {C : Callees} {K k : Nat} {m : MachineData} (hpre : Pre C K m) {st : MachineState}

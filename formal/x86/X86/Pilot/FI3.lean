@@ -19,7 +19,7 @@ open X86.Sym X86.Code.F.From_iter_1798d114 X86.Pilot.CoordModel X86.Alloc X86.Al
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The entry**: the empty `Vec` returned, or the loop's first head. -/
 theorem entryStep {k : Nat} (hp : Placed code k)

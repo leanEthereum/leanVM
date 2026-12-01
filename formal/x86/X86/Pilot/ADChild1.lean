@@ -41,7 +41,7 @@ theorem r13_eval [Labels] (E : Env) {n i : Nat} (hn : E.load 0 1016 8 = BitVec.o
   rw [ite_eq_left (by simp only [Bool.not_eq_true', decide_eq_false_iff_not]; omega)]
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 omit [AllocModel] in
 theorem inOf_pi (m : MachineData) (i h : Nat) :
@@ -56,7 +56,7 @@ theorem pi_part (hpre : Pre K Kc m) {st : MachineState} (hB : Body K m st) {i : 
   dsimp only at hN
   refine ro_part hpre hB hr ?_ ?_ h0 <;> dsimp only <;> rw [toNat_add_ofNat _ _ (by omega)] <;> omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A word of region 0 a walk's frame misses. -/
 theorem lim_word {d d' : DataMem} {lim : List (Nat × Nat × Nat)} (hf : SameOutside d d' (InLim m lim)) {o : Nat}
     (hr : (R0 m).toNat + 1032 ≤ 2 ^ 64) (ho : o + 8 ≤ 1032)

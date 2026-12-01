@@ -284,7 +284,7 @@ cpa = " true" if cp else ""
 ro_s = f"(MCPreT W S {es} {cb} task ro TP TQ R D)"
 specT = f'''
 /-- **`map_collect`** on one thread over the task's own contract (`TP`, `TQ`): from the task's program theorem. -/
-theorem specT [XHost] [AllocModel] {{k D S : Nat}} {{ro : MachineData → List (BitVec 64 × Nat)}}
+theorem specT [XHostV] [AllocModel] {{k D S : Nat}} {{ro : MachineData → List (BitVec 64 × Nat)}}
     {{TP : MachineData → Prop}} {{TQ : MachineData → MachineData → Prop}}
     {{R : MachineData → Nat → DataMem → BitVec 64 → Prop}} (hp : Placed code k) (hx : ExtFs)
     (hd : DispatchKit.DispatchSpecI D) (ht : Spec (Labels.label task) TP TQ)
@@ -362,7 +362,7 @@ abbrev task : Label := {task}.sym
 theorem ok : W.ok {es} {cb} task = true := by decide +kernel
 
 /-- **`map_collect`** on one thread, for any items `R`, from the family's facts. -/
-theorem specI [XHost] [AllocModel] {{k D S : Nat}} {{ro : MachineData → List (BitVec 64 × Nat)}}
+theorem specI [XHostV] [AllocModel] {{k D S : Nat}} {{ro : MachineData → List (BitVec 64 × Nat)}}
     {{Rd R : MachineData → Nat → DataMem → BitVec 64 → Prop}} (hp : Placed code k) (hx : ExtFs)
     (hd : DispatchKit.DispatchSpecI D) (hF : W.StdFam {es} {cb} task D S ro Rd R)
     {alloc_h} :

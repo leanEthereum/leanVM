@@ -29,7 +29,7 @@ theorem ncap16 (c : Nat) : ncap 16 c * 16 ≤ 32 * c + 64 := by
     exact Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨by omega, by omega⟩⟩
   omega
 
-variable [XHost]
+variable [XHostV]
 
 /-- A byte of the stack: data memory at the entry, outside its block. -/
 theorem w_facts {m : MachineData} (hpre : Pre m) {q : BitVec 64} (h : InRange (W m) (stack + 1136) q) :
@@ -51,7 +51,7 @@ theorem gw_in {m d1 : MachineData} (hpre : Pre m) (hsp : rspOf d1 = B m) {i : Na
   rw [inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The current block is apart from a range of data memory at the entry outside its block. -/
 theorem cur_apart {m : MachineData} {s : Sponge} {o : Nat} {chs : List (List (BitVec 64))} {d : DataMem}
     (hM : Mem m s o chs d) (hv : vOf m ≠ 0) (hc : capAt d (vOf m) ≠ 0) {a : BitVec 64} {n : Nat} (hn : 0 < n)
@@ -76,7 +76,7 @@ theorem growPre' {m d1 : MachineData} (hpre : Pre m) (hv : vOf m ≠ 0) {s : Spo
       fun i hi => w_facts hpre (gw_in hpre hsp hi)) hdf
   exact apart_in (wG hpre.stk).symm (by omega) (by omega) |>.symm
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of data memory at the entry outside its block, the header, the registry and `grow_one`'s window misses the
 growth's frame. -/
 theorem out_grow {m : MachineData} {s : Sponge} {o : Nat} {chs : List (List (BitVec 64))} {d1 d2 : DataMem}
@@ -94,7 +94,7 @@ theorem out_grow {m : MachineData} {s : Sponge} {o : Nat} {chs : List (List (Bit
   · exact h4 h
   · exact h5 h
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A byte of a range is not in one apart from it. -/
 theorem apart_nin {a b q : BitVec 64} {n N k : Nat} (hA : Apart a n b N) (ha : NoWrap a n) (hb : NoWrap b N)
     (h : InRange b N q) (hk : k ≤ n) : ¬InRange a k q := fun h' => by

@@ -17,9 +17,9 @@ open X86.Sym X86.Code.F.Execute_dlog_at_8e8a41e6 X86.Alloc X86.AllocModel X86.Pi
 def kwL : Label := "_RNvNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7execute9k_word_at"
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem w192_aux {V V' q : BitVec 64} {r s : Nat} (hV : V.toNat = r - (s + 400)) (hV' : V'.toNat = r - (s + 304))
     (sp : s + 400 ≤ r) (top : r + 32 ≤ 2 ^ 64) (h : InRange V' (s + 192) q) : InRange V (s + 400) q := by
   have a : V'.toNat + (s + 192) ≤ 2 ^ 64 := by clear h; omega
@@ -28,7 +28,7 @@ theorem w192_aux {V V' q : BitVec 64} {r s : Nat} (hV : V.toNat = r - (s + 400))
   rw [inRange_iff b]
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem cK_eq {m d : MachineData} (hdx : reg d .rdx = UnOp.apply .trunc .W32 (reg m .r8))
     (hcx : reg d .rcx = UnOp.apply .trunc .W32 (reg m .r9)) : KWordAt.cK d = cD m := by
   unfold KWordAt.cK cD

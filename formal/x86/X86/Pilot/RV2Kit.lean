@@ -47,7 +47,7 @@ theorem lift_err {f : RVKc.TS → RVKc.Res} {x : WS} {e : BitVec 64} (h : lift f
 
 theorem ok_word : CmpOp.apply .eq .W64 (18446744073709551615#64) 18446744073709551615#64 = true := by decide
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 omit [AllocModel] in
 theorem err_test (E : Env) (x : BitVec 64) (hx : E.regs .rax = x) :

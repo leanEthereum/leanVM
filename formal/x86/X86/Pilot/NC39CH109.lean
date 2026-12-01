@@ -60,7 +60,7 @@ theorem max0_ite {x : BitVec 64} :
     rfl
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The walk's write: the frame word at 216. -/
 def X216 (m : MachineData) (q : BitVec 64) : Prop := (G m).toNat + 216 ≤ q.toNat ∧ q.toNat < (G m).toNat + 224
@@ -86,7 +86,7 @@ theorem x216_notBlk {m : MachineData} (hpre : Pre m) {b : Nat} {p : BitVec 64} {
   rw [fresh_none (hacc.blk hn) hin] at this
   exact absurd this (by decide)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ptrs_sub {S : SState} {l : List (Reg64 × Sym)} (h : regsAre S (ptrs ++ l) = true) :
     regsAre S ptrs = true :=
   List.all_eq_true.mpr fun x hx => List.all_eq_true.mp h x (List.mem_append_left _ hx)

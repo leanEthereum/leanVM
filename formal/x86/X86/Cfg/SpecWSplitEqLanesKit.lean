@@ -30,7 +30,7 @@ theorem wG_w : allWithin (run code jumps [] 69 SG) [] = true := by decide +kerne
 /-- What every step may write: the output, the stack below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun p => InRange (outOf m) 128 p ∨ InRange (T m) 768 p
 
-variable [XHost]
+variable [XHostV]
 
 /-- The aligned frame. -/
 theorem covG {m : MachineData} (hpre : Pre m) :
@@ -81,7 +81,7 @@ theorem mWin {m : MachineData} (hpre : Pre m) {d : MachineData} (hdi : d.regs.ge
   rw [inRange_iff (by rw [g_add hg (by omega)]; omega), g_add hg (by omega)] at h
   exact covG hpre p (by omega) (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- `reduce`'s window: the output. -/
 theorem rWin {m : MachineData} {d : MachineData} (hdi : d.regs.get64 .rdi = outOf m) :
     ∀ p, AccReduce.Wt d p → Wt m p := by

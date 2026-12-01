@@ -38,7 +38,7 @@ theorem subOne (x : Nat) (hx : x < 18446744073709551616) :
     omega
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

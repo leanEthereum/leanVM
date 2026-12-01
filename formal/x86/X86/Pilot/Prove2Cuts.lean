@@ -86,7 +86,7 @@ def ContR (whole : Mv Res) (s0 : PS) (rest : Mv Res) (σ : PS) : Prop :=
 /-! ## What every cut keeps -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **What every cut keeps** (relative to the entry `m`, `K` bytes of the callees' stack): RSP at `B m`; the caller's
 words, DF and data memory (`CallFrame`); only `Wr` written; the registry's entries at the entry's data bytes. -/

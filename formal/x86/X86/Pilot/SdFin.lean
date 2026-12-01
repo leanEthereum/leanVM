@@ -20,7 +20,7 @@ open X86.Pilot.HasherModel (keccak256L)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The end.** -/
 theorem t103 {k : Nat} (hp : Placed code k) (hlibc : Alloc.Libc) {m : MachineData} (hpre : Pre m)

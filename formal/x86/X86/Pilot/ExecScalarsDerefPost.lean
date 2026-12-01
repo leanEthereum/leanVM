@@ -24,7 +24,7 @@ open X86.Code.F.Execute_execute_scalars_3f9f3033
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

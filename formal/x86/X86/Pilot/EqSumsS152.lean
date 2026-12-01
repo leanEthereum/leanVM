@@ -21,7 +21,7 @@ open X86.Pilot.NC39Model (xv)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Slot `b`'s header: mapped, not wrapping, apart from the frame. -/
 theorem hdr_ok {D : Nat} {m : MachineData} (hpre : Pre D m) {d : DataMem} {lo hi a : BitVec 64}

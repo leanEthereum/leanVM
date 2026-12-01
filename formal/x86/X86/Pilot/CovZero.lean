@@ -35,7 +35,7 @@ def P40 (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop := P
 def PX (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   P32 m0 g d ∧ g 19 = 0 ∧ g 18 = BitVec.ofNat 64 8 ∧ g 20 = 0
 
-variable [XHost] {k : Nat} {m0 : MachineData}
+variable [XHostV] {k : Nat} {m0 : MachineData}
 
 omit [AllocModel] in
 end

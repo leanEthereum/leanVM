@@ -15,7 +15,7 @@ open X86.Pilot.XmulXAtF128 (tmL pL pL_lane0 pL_lane1)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A product turn**: weight `j` times word `j` into both limbs' sums; the next turn, or the last into `try_map`. -/
 theorem iturnW {k : Nat} (hp : Placed code k) (htm : SpecW (Labels.label tmL) ReduceMap.Pre ReduceMap.Wt ReduceMap.Post)

@@ -17,7 +17,7 @@ open X86.Pilot.EqTableSerial (El toV)
 @[expose] public section
 
 /-- **`eq_sums`' sums** at a call reading the instance and the committed chunks. -/
-theorem sumV317 [XHost] {m1 : MachineData} {sh : Shape} {inst : List V} {cm : List (BitVec 64)} {cnum : Nat}
+theorem sumV317 [XHostV] {m1 : MachineData} {sh : Shape} {inst : List V} {cm : List (BitVec 64)} {cnum : Nat}
     (hn : EqSums.nOf m1 = inst.length) (hrv : ∀ k < inst.length, EqSums.rV m1 k = elOf (inst.getD k 0))
     (hcN : EqSums.cN m1 = cnum) (hcm : cm.length / 2 ^ sh.nLog = cnum)
     (hcl : ∀ t < cnum, EqSums.colL m1 t = 2 ^ sh.nLog)

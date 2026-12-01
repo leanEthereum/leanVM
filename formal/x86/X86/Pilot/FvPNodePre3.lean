@@ -19,7 +19,7 @@ open X86.Pilot.FvPCuts X86.Pilot.FvPOwn
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kn Kc : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn Kc : Nat} {M : Ms} {m : MachineData}
 
 /-- 1480's facts the node's precondition reads. -/
 structure NIn (m : MachineData) (d : DataMem) (c : CompiledV) (r : InputW) : Prop where
@@ -37,11 +37,11 @@ def NodeX (M : Ms) (K Kn : Nat) : Prop :=
     compiledOf (guestOf m) = some c → decodeW (varsOf c) (inputOf m) = some r → NIn m d.dmem c r → NXd M m d c r →
     NodeXAt M Kn mn c r
 
-omit [XHost] in
+omit [XHostV] in
 theorem vT_of {d : DataMem} {v : ProgV} (h : ProgAt d (fa m 6152) v) : VecAt d (fa m 6256) 8 := by
   have := h.1; rwa [show fa m 6152 + 104#64 = fa m 6256 from fa_add m 6152 104] at this
 
-omit [XHost] in
+omit [XHostV] in
 /-- **Every block of `hpL` a heap range** at the node's entry. -/
 theorem hp_hr {d d' : DataMem} (hk : Kept d d') {c : CompiledV} {r : InputW} (hn : NIn m d c r) :
     ∀ b ∈ hpL m d, HR m d' b := by

@@ -36,7 +36,7 @@ theorem keeps_sub {S : SState} {qs qs' : List Reg64} (h : NC13Walks.keeps S qs =
   List.all_eq_true.mpr fun q hq => List.all_eq_true.mp h q (hs q hq)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Tree `t`'s nonempty `ones` apart from 8 bytes of the stack. -/
 theorem onesAp {m : MachineData} {t : Nat} (h0 : onesN m t ≠ 0) (hpre : PreX m) (ht : t < 3) {a : BitVec 64}
@@ -203,7 +203,7 @@ theorem s262 {k : Nat} (hp : Placed code k) (hkn : Spec (Labels.label knownL) Gk
 
 /-! ## A group's head -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem le_or (x y : BitVec 64) : (x.ult y || x == y) = decide (x ≤ y) := by
   by_cases h : x ≤ y
   · rw [decide_eq_true h]
@@ -219,7 +219,7 @@ theorem le_or (x y : BitVec 64) : (x.ult y || x == y) = decide (x ≤ y) := by
     simp [BitVec.ult, this]
     omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem pos_env {m : MachineData} {q : BitVec 64 × Nat} (hq : q ∈ env0 m) : 0 < q.2 := by
   simp only [env0, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
@@ -242,14 +242,14 @@ theorem grpEnvAp {m : MachineData} (hpre : PreX m) {b task t j : Nat} (hg : Grp 
   · have hw : Wr m q.1 := .inr (.inl ⟨b, task, t, j, hg, h⟩)
     exact (hpre.wAp _ hw (by rw [inRange_iff (by omega)]; omega)).1 q hq (by rw [inRange_iff hqn]; omega)
 
-omit [XHost] in
+omit [XHostV] in
 theorem acc_pad {m : MachineData} {t task j : Nat} (hpad : pad m t task j = true) (c : Nat) :
     accTo m t task (j + 1) c = accTo m t task j c := by
   rw [accTo_succ]
   funext e c' q
   simp [GkrMsgModel.addA, grpAcc, hpad, zA]
 
-omit [XHost] in
+omit [XHostV] in
 theorem wG_0 : (NC13Walks.keeps wG.S0 [.rbx, .rdx, .rbp, .r13, .r15] && wG.S0.reg .rsp == some (.ptr 0 32) &&
     writesWithin wG.S0 [(0, 80, 88), (4, 0, 1024)] && wG.S0.regions == [2368, 8, 8, 48, 1024] &&
     (List.range 128).all (fun q => loadSym wG.S0.mem 4 (8 * q) 8 == .lit (if q % 2 = 0 then 1 else 0))) = true := by
@@ -258,7 +258,7 @@ theorem wG_0 : (NC13Walks.keeps wG.S0 [.rbx, .rdx, .rbp, .r13, .r15] && wG.S0.re
 /-- `k * span`, as `wG` forms it. -/
 def kS : Sym := .bin .mul .W64 (.load 2 0 8) (.bin .add .W64 (.reg .rdx) (.bin .mul .W64 (.load 1 0 8) (.reg .rbx)))
 
-omit [XHost] in
+omit [XHostV] in
 theorem wG_1 : (NC13Walks.keeps wG.S1 [.rbx, .rbp, .r13, .r15] && wG.S1.reg .rcx == some (.load 2 0 8) &&
     wG.S1.reg .rdx == some kS && wG.S1.reg .rsi == some (.load 3 40 8) && wG.S1.reg .rdi == some (.load 3 32 8) &&
     wG.S1.reg .rsp == some (.ptr 0 24) &&

@@ -32,12 +32,12 @@ theorem LvR.same {m : MachineData} {d d' : DataMem} (h : LvR m d) (hl : ∀ q, l
 theorem LvR.v1 {m : MachineData} {d : DataMem} (hv : vOf m ≠ 0) : LvR m d := fun h => absurd h hv
 
 /-- `Post`, and with no challenges the registry kept. -/
-def PostLv [XHost] (m m' : MachineData) : Prop :=
+def PostLv [XHostV] (m m' : MachineData) : Prop :=
   ReplaySc.Post m m' ∧ (vOf m = 0 → ∀ q, live m'.dmem q = live m.dmem q)
 
-def RetLv [XHost] (m : MachineData) (st : MachineState) : Prop := Ret m st ∧ LvR m st.data.dmem
+def RetLv [XHostV] (m : MachineData) (st : MachineState) : Prop := Ret m st ∧ LvR m st.data.dmem
 
-variable [XHost]
+variable [XHostV]
 
 /-- A change in the transcript and the stack keeps the registry. -/
 theorem live_sw {m : MachineData} (hpre : Pre m) {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X)

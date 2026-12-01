@@ -25,7 +25,7 @@ theorem Sep.ap {l : List (BitVec 64 × Nat)} (h : Sep l) {i j : Nat} (hij : i < 
   List.pairwise_iff_getElem.mp h i j (by omega) hj hij
 
 section
-variable [XHost] [AllocModel] {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc : Nat} {m : MachineData}
 
 /-- Region 0's base. -/
 def R0 (m : MachineData) : BitVec 64 := G m - 8#64
@@ -56,12 +56,12 @@ theorem fa_nat (hpre : Pre K Kc m) {o : Nat} (ho : o ≤ 1023) : (fa m o).toNat 
   obtain ⟨-, -, h3, -, hg, -⟩ := geo hpre
   exact toNat_add_ofNat _ _ (by omega)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem r0_add (m : MachineData) (o : Nat) : R0 m + BitVec.ofNat 64 (o + 8) = fa m o := by
   unfold R0 fa
   rw [show o + 8 = 8 + o from Nat.add_comm _ _, BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem r0_8 (m : MachineData) : R0 m + BitVec.ofNat 64 8 = G m := by
   unfold R0
   exact BitVec.sub_add_cancel _ _
@@ -137,7 +137,7 @@ theorem heap_lo (hpre : Pre K Kc m) {d d' : DataMem} {hs : List (BitVec 64)} {ex
     fun r hr h0 => by rw [hlive]; exact hH.exLive r hr h0⟩
   exact (hH.vec v hv).keep (hw0 v hv) (hw v hv 8 (by decide)) (by unfold lenAt; rw [hw v hv 16 (by decide)]) hlive hk
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **The transcript, through writes that miss it.** -/
 theorem fsAt_keep {d d' : DataMem} {f : Fs} (h : FsAt m d f) {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
     (hX : ∀ i < 232, ¬X (fa m 488 + BitVec.ofNat 64 i)) : FsAt m d' f :=
@@ -167,7 +167,7 @@ theorem lim_lo (hpre : Pre K Kc m) {lim : List (Nat × Nat × Nat)}
   have := of_decide_eq_true (List.all_eq_true.mp hl p hp)
   exact ⟨by omega, by omega⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A frame in region 0 outside `[R0 + a, R0 + b)`. -/
 theorem lim_out {lim : List (Nat × Nat × Nat)} {a b : Nat}
     (hl : lim.all (fun p => decide (p.2.2 ≤ a ∨ b ≤ p.2.1)) = true) :
@@ -185,7 +185,7 @@ theorem fs_nat (hpre : Pre K Kc m) {i : Nat} (hi : i < 232) :
 
 /-! ## The writable ranges, the read-only ones, region 0 -/
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem trunc_eq {a : BitVec 64} (h : a.toNat < 2 ^ 32) : UnOp.apply .trunc .W32 a = a := by
   apply BitVec.eq_of_toNat_eq
   simp only [UnOp.apply, ext, low, BitVec.toNat_setWidth, Width.bits]

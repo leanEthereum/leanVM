@@ -71,9 +71,9 @@ theorem clOb {m : MachineData} {d d2 : DataMem} {o1 o2 : List (BitVec 64 × Nat)
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **`lanes`' block apart** from the weights', the point's and the challenges' blocks. -/
 theorem lanesApart {m : MachineData} {d : DataMem} {P : BitVec 64} {A Lr : BitVec 64 × Nat}
     (ob : OwnB m d (old m d) [(P, 25600), A, Lr]) (hl0 : Lr.2 ≠ 0) :

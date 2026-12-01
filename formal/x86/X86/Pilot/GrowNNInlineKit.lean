@@ -277,7 +277,7 @@ theorem wordN0 {d : DataMem} {a : BitVec 64} (hm : Mapped d a 8) (h : word d a =
 
 /-- **After `finish_grow`**, which gave `Ok`: the walk back (its trap leaf excluded by the tag), then the
 postcondition. -/
-theorem fromB [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k i j : Nat} (hp : Placed c k) {S0 S1 : SState}
+theorem fromB [XHostV] {c : List Directive} {jt : List (Nat × Nat)} {k i j : Nat} (hp : Placed c k) {S0 S1 : SState}
     (hw : run c jt [] i SB =
       some [⟨[(trapC, true)], S0, .stuck j⟩, ⟨[(trapC, false)], S1, .ret (.load 1 48 8)⟩])
     (hok : backOk S1 = true) {m d1 : MachineData} {st2 : MachineState} (hpre : Pre e al nc m)

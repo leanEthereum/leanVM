@@ -22,7 +22,7 @@ open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **The seed through stack writes**: the tuple's first 16 bytes as at the entry. -/
 theorem seed_stk (hpre : Pre m) (hP : PS m) {st : MachineState} (hB : SB m i d0 st) {d : DataMem}

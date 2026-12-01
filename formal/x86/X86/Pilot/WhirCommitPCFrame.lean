@@ -22,7 +22,7 @@ def limOk (lim : List (Nat × Nat × Nat)) : Bool :=
     fun o => decide (p.2.2 ≤ o + 16) || decide (o + 24 ≤ p.2.1)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A block fresh against the entry lies outside the window. -/
 theorem blk_out {SX : Nat} {m : MachineData} (hpre : Pre SX m) {d : DataMem} {p : BitVec 64} {n : Nat}

@@ -18,7 +18,7 @@ open X86.Pilot.SpongeModel (spongeOf spongeOf_congr len_pending sample_spec)
 
 def smpL : Label := "_RNvMNtCsfS5akGJsFWA_8verifier10transcriptNtB2_6Sponge6sample"
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What a loop point's frame keeps of a table: the bytes outside the sponge, the block, the registry, the window. -/
 theorem tbl_keep {m : MachineData} (hpre : Pre m) {q : BitVec 64} {n : Nat} {dd d : DataMem}
@@ -73,7 +73,7 @@ theorem smpPre {m : MachineData} (hpre : Pre m) {d : MachineData} {q : BitVec 64
     tbl_keep hpre hF (hself ▸ hf) hpre.piAt piBytes_length hpre.piNw hpre.piS hpre.piG hpre.piW, hpre.piNw, f12,
     hpre.rhoPi, hself ▸ hpre.rcS, hself ▸ hpre.rhoS, hself ▸ hpre.piS⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ite_min {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     (if (BitVec.ofNat 64 a).ult (BitVec.ofNat 64 b) then BitVec.ofNat 64 a else BitVec.ofNat 64 b) =
       BitVec.ofNat 64 (min a b) := by
@@ -87,19 +87,19 @@ theorem ite_min {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     rw [e, Nat.min_eq_right (by omega)]
     rfl
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem mapped_in {d : DataMem} {b a : BitVec 64} {n : Nat} (h : Mapped d b n) (ha : InRange b n a) :
     (d.get? a).isSome := by
   have := h _ ha
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ws_off {m : MachineData} {d : Nat} : ∀ p ∈ ws m d, 16 ≤ p.1 ∧ p.1 + 8 ≤ 152 := by
   intro p hp
   simp only [ws, ws0, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
-omit [XHost] in
+omit [XHostV] in
 /-- A word of the block stays through a change of mapped bytes only. -/
 theorem done_keep {m : MachineData} {q : BitVec 64} {n : Nat} {dd d d' : DataMem} (hF : Fresh m.dmem dd q n)
     {X : BitVec 64 → Prop} (hf : SameOutside d d' X) (hX : ∀ a, X a → (m.dmem.get? a).isSome)

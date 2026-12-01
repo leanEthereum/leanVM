@@ -21,7 +21,7 @@ open X86.Pilot.ExecDlogAt (BoxD)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **After `bits_base`** on a heap destination: see the module doc. -/
 theorem tailH2 {k : Nat} (hp : Placed code k) (hpb : Spec (Labels.label pbL) PBits.Pre PBits.Post)

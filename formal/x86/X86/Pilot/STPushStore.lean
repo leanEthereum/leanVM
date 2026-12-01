@@ -50,7 +50,7 @@ theorem stNumsT {m : MachineData} {r : BitVec 64} {d d2 : MachineData} (hT : T m
   unfold slt
   rw [toNat_add_ofNat _ _ (by omega)]
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The capacity test**: the store's point, through `grow_one` when full. -/
 theorem fromP {k : Nat} (hp : Placed code k)

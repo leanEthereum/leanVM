@@ -56,7 +56,7 @@ theorem wG_eq {m d : MachineData} (hsp : rspOf d = R 96 m) (hs : stack + 296 ≤
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from `grow_amortized`: `Ok`, the block `(p, c)` moved, `2^(i+1) <= c <= 4 * 2^i`. -/
 structure AfterGrow (k : Nat) (m : MachineData) (i : Nat) (p : BitVec 64) (c : Nat) (st : MachineState) : Prop where
@@ -70,15 +70,15 @@ structure AfterGrow (k : Nat) (m : MachineData) (i : Nat) (p : BitVec 64) (c : N
   le4 : c ≤ 4 * 2 ^ i
   vals : vals st.data.dmem p (2 ^ i) = tAt m i
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem minNZ8 : minNZ 8 = 4 := by decide
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem toNat_pow {i : Nat} (hi : i < 59) : (BitVec.ofNat 64 (2 ^ i)).toNat = 2 ^ i := by
   rw [BitVec.toNat_ofNat]
   exact Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.pow_lt_pow_right (by decide) hi) (by decide))
 
-omit [XHost] in
+omit [XHostV] in
 /-- The words of a moved block's first `n` bytes. -/
 theorem vals_moved {d d' : DataMem} {p p' : BitVec 64} {n0 n1 al c : Nat}
     (hM : GrowKit.Moved d d' p n0 p' n1 al) (hm : Mapped d p n0) (hn : 8 * c ≤ n0) (hn1 : 8 * c ≤ n1) :

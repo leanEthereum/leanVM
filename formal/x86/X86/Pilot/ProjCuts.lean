@@ -54,7 +54,7 @@ theorem ws0_sub {m : MachineData} : ∀ w ∈ ws0 m, w ∈ ws4 m := fun _ h => w
 theorem b160 (m : MachineData) : B m + BitVec.ofNat 64 160 = rspOf m := below_add _ _
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-! ## Numbers -/
 
@@ -144,7 +144,7 @@ theorem stk {D : Nat} {X : PIx} {m : MachineData} (h : Pre D X m) : Stk 160 m :=
   obtain ⟨m1, n1, g1, -⟩ := sub h (b := W 160 m) (n := stack + 160 + 8) (by omega) (by omega)
   exact ⟨by omega, m1, n1, g1, h.df⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem r160 (m : MachineData) : R 160 m = B m := rfl
 
 /-! ## The points -/

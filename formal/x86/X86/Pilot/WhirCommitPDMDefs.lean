@@ -25,7 +25,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Level `t`'s block in the levels at `lp`. -/
 def lvP (d : DataMem) (lp : BitVec 64) (t : Nat) : BitVec 64 := word d (lp + BitVec.ofNat 64 (24 * t + 8))
@@ -81,7 +81,7 @@ def PostL (SX : Nat) (m m' : MachineData) : Prop :=
 def RetL (SX : Nat) (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostL SX m st.data
 
-omit [XHost] in
+omit [XHostV] in
 theorem RetL.ret {SX : Nat} {m : MachineData} {st : MachineState} (h : RetL SX m st) : Ret SX m st :=
   ⟨h.1, h.2.1, h.2.2.1⟩
 
@@ -92,7 +92,7 @@ def PostRg (SX : Nat) (m m' : MachineData) : Prop := PostL SX m m' ∧ (RegInv m
 def RetRg (SX : Nat) (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostRg SX m st.data
 
-omit [XHost] in
+omit [XHostV] in
 theorem RetRg.retL {SX : Nat} {m : MachineData} {st : MachineState} (h : RetRg SX m st) : RetL SX m st :=
   ⟨h.1, h.2.1, h.2.2.1⟩
 

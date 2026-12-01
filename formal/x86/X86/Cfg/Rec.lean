@@ -15,7 +15,7 @@ namespace X86
 
 public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **Recursion**: from the contract at every measure `n`, given it below `n`. -/
 theorem Spec.rec {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}

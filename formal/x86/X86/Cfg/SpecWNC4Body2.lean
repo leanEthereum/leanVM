@@ -16,7 +16,7 @@ open X86.Pilot.NC4BodyModel X86.Pilot.NC4BodyModel2 X86.Pilot.NC4BodyWalks2 X86.
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **From 117 to row 0's head**: the rows zero. -/
 theorem s117W {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) {i j : Nat}
@@ -146,7 +146,7 @@ open X86.Pilot.NC4BodySteps1 X86.Pilot.NC4BodySteps2 X86.Pilot.NC4BodySteps6
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Run `q`**: from its head to `embed_run` and back. -/
 theorem qstepW {k : Nat} (hp : Placed code k) (her : SpecW (Labels.label erL) EmbedRun.Pre EmbedRun.Wt EmbedRun.Post)
@@ -251,7 +251,7 @@ open X86.Pilot.NC4BodySteps6 X86.Pilot.NC4BodySteps7
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The packs of run `q` moved**: to run `q + 1`'s head, or 190 after the last. -/
 theorem pstepW {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) {i j r z q : Nat}

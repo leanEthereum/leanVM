@@ -40,7 +40,7 @@ theorem z_get (hpre : Pre m) {st : MachineState} (h : SB m i d0 st) {q : BitVec 
   rw [← inRange_at (Z m) q]
   exact z_d0 hpre h _ hq
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A call of `malloc(n)`** from the frame, RSP at `R m + 8`, from a machine whose bytes are `st`'s but the stack's
 (`StkY`): `SH` kept, a block of `n` bytes fresh since the head at RAX, the callee-saved registers, and the frame from

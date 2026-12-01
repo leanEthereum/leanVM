@@ -21,7 +21,7 @@ open X86.Pilot.NttButterfly (fwdU fwdV)
 def bfL : Label := X86.Code.F.Ntt_butterfly_924a78d6.sym
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What `butterfly` may write: runs' bytes, the push's slot. -/
 def Xb (m : MachineData) (q : BitVec 64) : Prop := InRuns m q ∨ InRange (B m - BitVec.ofNat 64 8) 8 q

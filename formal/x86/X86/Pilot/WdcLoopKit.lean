@@ -108,7 +108,7 @@ theorem offs_all {ws : List (Nat × BitVec 64)} (os : List Nat) (he : ws.map Pro
   List.all_eq_true.mp h q.1 (he ▸ List.mem_map_of_mem hq)
 
 /-- The loop's words: 40 and from 72 below the return address's end. -/
-theorem ws_off [AllocModel] [XHost] {m : MachineData} :
+theorem ws_off [AllocModel] [XHostV] {m : MachineData} :
     ∀ q ∈ ws m, 40 ≤ q.1 ∧ q.1 + 8 ≤ 208 ∧ (q.1 = 40 ∨ 72 ≤ q.1) := by
   intro q hq
   have h := offs_all [152, 160, 168, 176, 184, 192, 200, 40, 72, 80, 88] rfl
@@ -179,7 +179,7 @@ theorem vals_copy {d d' : DataMem} {p p2 : BitVec 64} {n L : Nat} {f : Nat → N
   exact hc _ (by omega)
 
 /-- **What a loop point keeps, through a change of no byte.** -/
-theorem body_same [XHost] {m d d' : MachineData} {cF lF cL lL : Nat} {pF pL : BitVec 64}
+theorem body_same [XHostV] {m d d' : MachineData} {cF lF cL lL : Nat} {pF pL : BitVec 64}
     (hb : Body m cF pF lF cL pL lL d) (h : SameOutside d.dmem d'.dmem fun _ => False) (hdf : d'.df = d.df) :
     Body m cF pF lF cL pL lL d' := by
   have hk : Kept d.dmem d'.dmem := fun q hq => by rw [h q id]; exact hq
@@ -193,7 +193,7 @@ end
 
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A frame byte outside a frame range. -/
 theorem nfrA {m : MachineData} (hpre : Pre m) {a n o i : Nat} (ha : a + n ≤ 200) (ho : o + 8 ≤ 208) (hi : i < 8)
@@ -232,7 +232,7 @@ theorem frm_nelem {m : MachineData} (hpre : Pre m) {d : DataMem} {p : BitVec 64}
     toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- Another block's byte outside an element. -/
 theorem blk_nelem {m : MachineData} {d : DataMem} {p q : BitVec 64} {c c' : Nat} (hp : Blk m d p c)
     (hq : Blk m d q c') (hap : Apart q (c' * 8) p (c * 8)) {j i : Nat} (hj : j < c) (hi : i < c' * 8) :
@@ -245,7 +245,7 @@ theorem blk_nelem {m : MachineData} {d : DataMem} {p q : BitVec 64} {c c' : Nat}
     toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- Another element's byte. -/
 theorem elem_nelem {m : MachineData} {d : DataMem} {p : BitVec 64} {c : Nat} (hp : Blk m d p c) {j j' i : Nat}
     (hj : j < c) (hj' : j' < c) (hne : j' ≠ j) (hi : i < 8) :
@@ -256,7 +256,7 @@ theorem elem_nelem {m : MachineData} {d : DataMem} {p : BitVec 64} {c : Nat} (hp
     toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- An element's bytes are in `Wr`. -/
 theorem elemWr {m : MachineData} {d : DataMem} {p : BitVec 64} {c j : Nat} (hp : Blk m d p c) (hj : j < c)
     {q : BitVec 64} (h : InRange (p + BitVec.ofNat 64 (8 * j)) 8 q) : Wr m q := by

@@ -44,7 +44,7 @@ theorem offsets_eq {cs : List (BitVec 64)} {s : Nat → BitVec 64} (h : ∀ j (h
   unfold offsets
   exact stackOffsets_congr fun j hj => by rw [h j hj, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]; rfl
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

@@ -26,7 +26,7 @@ open X86.Pilot.NC39Model
 
 theorem w109_w : allWithin (run code jumps cuts 109 S109) [(0, 8, 328)] = true := by decide +kernel
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A row's head**: the first column's test. -/
 theorem h109OkW {k : Nat} (hp : Placed code k) : NC39Iface.H109OkW k := by
@@ -153,7 +153,7 @@ open X86.Pilot.NC39Model
 
 theorem w132_w : allWithin (run code jumps cuts 132 S132) [(0, 8, 328)] = true := by decide +kernel
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A column's test**. -/
 theorem t132OkW {k : Nat} (hp : Placed code k) : NC39Iface.T132OkW k := by
@@ -239,7 +239,7 @@ open X86.Pilot.NC39Model
 
 theorem w244_w : allWithin (run code jumps cuts 244 S244) [(1, 0, 16)] = true := by decide +kernel
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `field::mul`**: the slot updated, the next column's test. -/
 theorem a244OkW {k : Nat} (hp : Placed code k) : NC39Iface.A244OkW k := by

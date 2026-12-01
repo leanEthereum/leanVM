@@ -72,7 +72,7 @@ theorem foldL_eq {d d' : DataMem} {p blk : BitVec 64} {n w : Nat} {c : P} (hw : 
 theorem lcpi298 : ((X86.Code.image.find MlFold.tL).map fun p => usizes p.1) = some 16 := by decide +kernel
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `fold`'s output header as a number. -/
 theorem ov_nat {m : MachineData} (hpre : Pre m) : (oV m).toNat = (rspOf m).toNat - 200 + 104 := fa_nat hpre (by decide)

@@ -111,7 +111,7 @@ theorem eC_iff {E : Env} {n : Nat} (hx : (lenS.eval E).toNat = 24 * n) {b : Bool
 
 end
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The entry's environment. -/
 noncomputable abbrev EE (m : MachineData) (r : BitVec 64) : Env :=

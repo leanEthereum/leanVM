@@ -24,7 +24,7 @@ open X86.Pilot.StackOpenDefs (at' PsBytes psOf vecE)
 def esL : Label := X86.Code.F.Multilinear_eq_sums_30834eaa.sym
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The machine at `eq_sums`' call. -/
 structure C60 (m : MachineData) (st : MachineState) (d : MachineData) : Prop where

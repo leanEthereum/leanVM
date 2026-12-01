@@ -149,7 +149,7 @@ def Post (m m' : MachineData) : Prop :=
         ∀ a, live m'.dmem a = live m.dmem a
     | none => PushPost m m'
 
-def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHostV] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
 /-- What the precondition gives as numbers. -/

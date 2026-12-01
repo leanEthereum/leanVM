@@ -29,7 +29,7 @@ theorem blk_apart {m : MachineData} {b : BitVec 64} {d : DataMem} (hb : Blk m b 
     omega
   · exact not_inRange_of_apart (AllocZeroed.fresh_apart hF (by omega) ha hn0 hn) hF.1 hn hi h
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A turn of the copy loop**, to the length update. -/
 theorem mainTurn {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)

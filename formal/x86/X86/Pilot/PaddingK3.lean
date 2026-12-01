@@ -14,7 +14,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Model.Keccak X86.Pilot.Ext
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from `memcpy`: the state's copy at `F + 56`. -/
 structure K32 (k : Nat) (m : MachineData) (p : BitVec 64) (c : Nat) (st : MachineState) : Prop where

@@ -46,7 +46,7 @@ theorem apart_newb {d : DataMem} {Bs : List (BitVec 64 × Nat)} {n o : BitVec 64
       exact absurd this (by decide)
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **What every cut keeps, through a callee that may free bytes** that were `sums`' entry block or not data memory
 at the entry. -/

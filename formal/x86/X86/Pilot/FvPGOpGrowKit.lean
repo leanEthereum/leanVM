@@ -108,7 +108,7 @@ theorem wN_of [Labels] {env : Sym.Env} {S : SState} {d : MachineData} (hm : Matc
   rw [h1, Option.getD_some, BitVec.ofInt_natCast, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
-variable [XHost] [AllocModel] {k K Kn Kc : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {k K Kn Kc : Nat} {M : Ms} {m : MachineData}
 
 /-- **At 119**: the record's slot in the vector's block (not full), RBP its buffer. -/
 structure A119 (k K : Nat) (m : MachineData) (i : Nat) (hd : List Nat) (ops : List (List Nat)) (rest : List UInt8)

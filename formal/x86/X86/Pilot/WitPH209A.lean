@@ -33,7 +33,7 @@ theorem shArith {s : Shape} (h : s.Ok) : 1 ≤ s.segments ∧ 25 * s.segments �
   rcases seg8 h with e | e | e | e | e | e | e | e <;> rw [e] <;> decide
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The saved RBP, the return address and the stack argument** mapped at a cut. -/
 theorem pbMap {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} (hpre : Pre C R K m) (hK : 400 ≤ K)

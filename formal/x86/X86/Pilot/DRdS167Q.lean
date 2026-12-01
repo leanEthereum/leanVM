@@ -18,7 +18,7 @@ open X86.Pilot.ADCallees.RoundAD (selfOf msOf csOf uOf mOf hdrs blks msg smp)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K : Nat} {m : MachineData} {k : Nat} {st st1 st2 : MachineState}
+variable [XHostV] [AllocModel] {K : Nat} {m : MachineData} {k : Nat} {st st1 st2 : MachineState}
 
 theorem Ctx.k_self (hpre : Pre K m) (h : Ctx k K m st st1)
     (hM : Moved st1.data.dmem st2.data.dmem (xB m).1 (xB m).2 (ptrAt st2.data.dmem (csOf m)) (n2 m) 8)

@@ -45,7 +45,7 @@ theorem ld4_getD (r o : Nat) {e : Nat} (he : e < 8) :
   all_goals simp only [List.getD_cons_zero, List.getD_cons_succ]
   all_goals congr 1
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A column or product term, `n ≥ 8`**: `mul_base_unreduced` of a column, or a product's checks. -/
 theorem hStepF {k : Nat} (hp : Placed code k) (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS)

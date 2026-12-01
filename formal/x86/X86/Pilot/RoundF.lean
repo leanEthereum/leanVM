@@ -19,7 +19,7 @@ open X86.Pilot.AddScalar (keep_of cap_test)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The capacity test's environment: the frame and the `Sumcheck`. -/
 abbrev EF (k : Nat) (m : MachineData) (st : MachineState) : Env :=

@@ -23,7 +23,7 @@ theorem r136 (m : MachineData) : R 112 m + BitVec.ofNat 64 136 = rspOf m + BitVe
 theorem r144 (m : MachineData) : R 112 m + BitVec.ofNat 64 144 = rspOf m + BitVec.ofNat 64 32 := rtop m 32
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The contract**: placed anywhere, `bits_base` gives `run_at(fp, offset, len)` for a frame run, and for a heap
 run `log_at`'s fault passed on or `run_at` on its exponent. -/

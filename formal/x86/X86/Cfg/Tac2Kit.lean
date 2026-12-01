@@ -93,7 +93,7 @@ theorem CallFrameOut.kept_of {m0 d : MachineData} {B : BitVec 64} {ws : List (Na
   fun i hi => h.kept _ (ha i hi) (hm i hi)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A call step through a callee that frees** `Rf` (its Post projected by `hQ` to a frame and `SavedOut`): the
 continuation receives the Post, what the frame keeps outside `Rf`, the callee-saved registers. -/

@@ -32,7 +32,7 @@ theorem codeCs_pub (b : Bool) {j : Nat} (h3 : 3 ≤ j) (hj : j < (codeCs b).leng
     have := codeCs_len b; unfold busWidth; omega), Option.map_some]
   congr 3; omega
 
-variable [XHost]
+variable [XHostV]
 
 section
 variable {m2 : MachineData} {G : Nat → BitVec 64}

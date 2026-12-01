@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.From_iter_c8371441 X86.Alloc X86.AllocModel X86.Pilot.Ma
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A turn**: element `i` moved; the head with `i + 1`, or `out` and the return. -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {p : BitVec 64} {i : Nat}

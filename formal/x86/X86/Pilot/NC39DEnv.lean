@@ -21,9 +21,9 @@ open X86.Pilot.NC39DKit X86.Pilot.NC39DKeep
 def R135 (m : MachineData) (t h : Nat) : List (BitVec 64 × Nat) :=
   [(G m, 336), (colP m + BitVec.ofNat 64 (16 * t), 16), (lP m, 24), (hP m, 24), (hiP m + BitVec.ofNat 64 (16 * h), 16)]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- `h1 ≤ hi.len()`. -/
 theorem h1_le (m : MachineData) (i : Nat) : h1 m i ≤ hiL m := by
   unfold h1 h1W hiL

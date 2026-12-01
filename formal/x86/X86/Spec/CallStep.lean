@@ -68,7 +68,7 @@ theorem words_off {B : BitVec 64} {N lo n : Nat} {ws : List (Nat × BitVec 64)} 
   range_omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A call step**: the callee's contract at a call leaf, what the caller keeps (`CallFrame`) carried through the
 callee's frame `X` and `Saved`, the callee-saved registers kept. -/

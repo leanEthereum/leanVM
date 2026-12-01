@@ -22,7 +22,7 @@ open X86.Pilot.NodeAggRaw X86.Pilot.NodeAggPlan
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
 
 /-- **A change's bytes outside `MK`**: entry data at an `OkG B` address, the registry's, or not entry data and in no
 nonempty block of `MK`. -/
@@ -30,16 +30,16 @@ def OutMK (B : Nat → Prop) (m : MachineData) (d : DataMem) (L P S : BitVec 64)
   ∀ q, X q → ((m.dmem.get? q).isSome ∧ OkG B m q) ∨ InRange base size q ∨
     (m.dmem.get? q = none ∧ ∀ r ∈ mkBlks m d L P S, r.2 ≠ 0 → ¬InRange r.1 r.2 q)
 
-omit [XHost] in
+omit [XHostV] in
 theorem outMK_or {B : Nat → Prop} {d : DataMem} {L P S : BitVec 64} {X Y : BitVec 64 → Prop}
     (hX : OutMK B m d L P S X) (hY : OutMK B m d L P S Y) : OutMK B m d L P S fun q => X q ∨ Y q :=
   fun q h => h.elim (hX q) (hY q)
 
-omit [XHost] in
+omit [XHostV] in
 theorem outMK_mono {B : Nat → Prop} {d : DataMem} {L P S : BitVec 64} {X Y : BitVec 64 → Prop}
     (hX : OutMK B m d L P S X) (hY : ∀ q, Y q → X q) : OutMK B m d L P S Y := fun q h => hX q (hY q h)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A `SafeG` change is outside `MK`.** -/
 theorem outMK_of_safeG {B : Nat → Prop} {d : DataMem} {L P S : BitVec 64} (hM : MK F m d L P S)
     (hk0 : Kept m.dmem d) {X : BitVec 64 → Prop} (hS : SafeG B m d X) : OutMK B m d L P S X := fun q hx => by
@@ -54,7 +54,7 @@ theorem outMK_of_safeG {B : Nat → Prop} {d : DataMem} {L P S : BitVec 64} (hM 
       rw [h] at this
       exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`MK`'s blocks are new since the entry**, apart from the registry, not wrapping. -/
 theorem mk_fr {d : DataMem} {L P S : BitVec 64} (hM : MK F m d L P S) :
     ∀ r ∈ mkBlks m d L P S, r.2 ≠ 0 → (∀ j < r.2, m.dmem.get? (r.1 + BitVec.ofNat 64 j) = none) ∧
@@ -89,7 +89,7 @@ theorem mk_fr {d : DataMem} {L P S : BitVec 64} (hM : MK F m d L P S) :
   · exact reg hM.rx r hr h0
   · exact reg hM.rs r hr h0
 
-omit [XHost] in
+omit [XHostV] in
 /-- **An `OutMK` change misses `MK`'s blocks.** -/
 theorem outB {B : Nat → Prop} {d : DataMem} {L P S : BitVec 64} (hM : MK F m d L P S) {X : BitVec 64 → Prop}
     (hS : OutMK B m d L P S X) {r : BitVec 64 × Nat} (hr : r ∈ mkBlks m d L P S) {q : BitVec 64} (hx : X q) :
@@ -122,13 +122,13 @@ theorem fwordN (hpre : Pre K Kc F m) {B : Nat → Prop} {d d' : DataMem} {L P S 
     (hok : ∀ i < 8, ¬B (o + i)) : word d' (fa m o) = word d (fa m o) :=
   hf.word fun i hi => by rw [fa_add]; exact fbyteN hpre hk hS (by omega) (hok i hi)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A range a change misses stays data memory. -/
 theorem mapped_out {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X) {p : BitVec 64} {n : Nat}
     (hm : Mapped d p n) (hx : ∀ i < n, ¬X (p + BitVec.ofNat 64 i)) : Mapped d' p n := fun i hi => by
   rw [hf _ (hx i hi)]; exact hm i hi
 
-omit [XHost] in
+omit [XHostV] in
 /-- `vec_move` with the block data memory in `d'` instead of `Kept`. -/
 theorem vec_moveM {d d' : DataMem} {v v' : BitVec 64} {e : Nat} (h : VecAt d v e) (hh : HdrEq d v d' v')
     (hmap : capAt d v ≠ 0 → Mapped d' (ptrAt d v) (capAt d v * e))
@@ -141,7 +141,7 @@ theorem vec_moveM {d d' : DataMem} {v v' : BitVec 64} {e : Nat} (h : VecAt d v e
   obtain ⟨a, b, -, e', f, -⟩ := h.own h0
   exact ⟨a, (hlv h0).trans b, hmap h0, e', f, hap h0⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- `region_move` with the registry kept and the blocks data memory at the region's blocks alone. -/
 theorem region_moveB {d d' : DataMem} {o o' : BitVec 64} {r : Region} (h : RegFresh m d o r)
     (hh : ∀ s ∈ regVs, HdrEq d (o + BitVec.ofNat 64 s.1) d' (o' + BitVec.ofNat 64 s.1))
@@ -182,7 +182,7 @@ theorem region_moveB {d d' : DataMem} {o o' : BitVec 64} {r : Region} (h : RegFr
   · exact c3.trans R.2.2.2.2.2.2.2
   · rw [blkR_move (hh s hs)]; exact h.fr s hs
 
-omit [XHost] in
+omit [XHostV] in
 /-- `lists_keep` with the lists' blocks data memory in `d'` instead of `Kept`. -/
 theorem lists_keepM {d d' : DataMem} {L : BitVec 64} {n i : Nat} (h : ListsAt m d L n i)
     (hin : i ≤ n) (hnw : NoWrap L (48 * n)) {Y : BitVec 64 → Prop} (hf : SameOutside d d' Y)

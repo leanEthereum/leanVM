@@ -144,7 +144,7 @@ theorem inOf_eq {mn : MachineData} {c : CompiledV} {r : InputW} {cv xv sv : BitV
     unfold NodeAggDefs.nTbl; rw [← hlen]; unfold lenAt; rw [add120]
   rw [e1, e2, hiv, children_eq hch hp hn, raw_eq hx hxp hxl, raw_eq hs hsp hsl, htab, hops, hpr, hxe, hse]
 
-variable [XHost]
+variable [XHostV]
 
 /-- **What the node's call needs past 1480's facts**: the node's `PreX`; the guest decoding to `guestOfC c`; the
 stacked words, the instruction count, the children's proofs and the raw signers' elements the node reads. -/

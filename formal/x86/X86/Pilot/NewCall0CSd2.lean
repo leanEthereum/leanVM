@@ -44,7 +44,7 @@ theorem jbe0_eval [Labels] {E : Env} {X : Sym} {c : Nat} (hc : c < 2 ^ 64) :
     ← BitVec.toNat_inj, hc']
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 omit [AllocModel] in
 /-- **A failed capacity check fails the slot**: the stream past 8192 scalars or a side's `mu` past 40. -/
@@ -63,7 +63,7 @@ theorem gv_none {m : MachineData} {i : Nat} {pt : List E} (hrp : rpl (cIn m i) (
   unfold gv
   simp only [hc, ↓reduceIte, Option.map_none]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A layout through writes** missing its 32 bytes and its offsets' block, the memory kept: `LayAt`, its pointer. -/
 theorem lay_keep {m2 : MachineData} {d d' : DataMem} {a : BitVec 64} {t : Nat} (h : TryMap.LayAt m2 d a t)
     {X : BitVec 64 → Prop} (hf : SameOutside d d' X) (hA : ∀ j < 32, ¬X (a + BitVec.ofNat 64 j))

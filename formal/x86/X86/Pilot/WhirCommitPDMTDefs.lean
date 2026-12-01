@@ -29,7 +29,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`M538`'s memory facts** with `n` levels. -/
 structure LvAt (SX : Nat) (m : MachineData) (n : Nat) (d : MachineData) : Prop where
@@ -69,13 +69,13 @@ structure NotLv (SX : Nat) (m : MachineData) (n : Nat) (d : DataMem) (q : BitVec
   lvb : ∀ t < n, ¬InRange (lvP d (fw m d 24) t) (32 * 2 ^ ((argsOf m).ld - t)) q
   cb : ¬InRange (fw m d 40) (8 * (argsOf m).cwCap) q
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block through a change that keeps it data memory and its registry entry. -/
 theorem Blk.keep {d0 d d' : DataMem} {p : BitVec 64} {n : Nat} (h : Blk d0 d p n) (hk : Kept d d')
     (hl : live d' p = live d p) : Blk d0 d' p n :=
   ⟨h.ne, h.nw, h.map.of_kept hk, h.rg, h.fresh, hl.trans h.lv⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A level through a change** off its header and block, its registry entry kept. -/
 theorem LevelAt.keepL {a : Args} {d0 d d' : DataMem} {lp : BitVec 64} {k : Nat} (h : LevelAt a d0 d lp k)
     {X : BitVec 64 → Prop} (hf : SameOutside d d' X) (hk : Kept d d')
@@ -97,7 +97,7 @@ theorem LevelAt.keepL {a : Args} {d0 d d' : DataMem} {lp : BitVec 64} {k : Nat} 
     have : 32 * t + 32 ≤ 32 * 2 ^ (a.ld - k) := by omega
     omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A word of a block through a change off it. -/
 theorem blk_word {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X) {p : BitVec 64} {N o : Nat}
     (hn : NoWrap p N) (ho : o + 8 ≤ N) (hX : ∀ q, X q → ¬InRange p N q) :
@@ -157,7 +157,7 @@ theorem LvAt.keep {SX n : Nat} {m d d' : MachineData} (hpre : Pre SX m) (hSX : 1
   · intro t ht; rw [h40, h24, hP t ht]; exact h.apCL t ht
   · rw [fK 272 (by simp [lvW])]; exact h.lw
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The frame words `LvAt` reads through a change off them. -/
 theorem fwK {m : MachineData} {d d' : DataMem} (hBn : NoWrap (B0 m) 1168) {X : BitVec 64 → Prop}
     (hf : SameOutside d d' X)
@@ -166,7 +166,7 @@ theorem fwK {m : MachineData} {d d' : DataMem} (hBn : NoWrap (B0 m) 1168) {X : B
   have hol : o + 8 ≤ 1152 := by simp only [lvW, List.mem_cons, List.not_mem_nil, or_false] at ho; omega
   exact hf.word fun j hj hx => hX _ hx o ho (by rw [frame_word_nat hBn hol hj]; omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The levels' block pointers through a change off the levels' block. -/
 theorem lvPK {SX n : Nat} {m d : MachineData} (h : LvAt SX m n d) {d' : DataMem} {X : BitVec 64 → Prop}
     (hf : SameOutside d.dmem d' X) (hX : ∀ q, X q → NotLv SX m n d.dmem q) :
@@ -191,7 +191,7 @@ theorem lim_live {SX : Nat} {m : MachineData} (hpre : Pre SX m) (hSX : 16 ≤ SX
   rw [e] at h1 h2
   omega_only [h1, h2, this.1.1.2, this.1.2, hi, g.hB, g.hW, g.sp, g.w0, g.wG, hSX]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **The caller's words through a walk** writing region 0 (at `B0 m`) off them. -/
 theorem cf_walk0 [Labels] {m d : MachineData} {wl : List (Nat × BitVec 64)} (hcf : CallFrame m (G m) wl d)
     {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState} {st : MachineState}

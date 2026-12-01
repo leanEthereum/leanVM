@@ -52,7 +52,7 @@ theorem eqT_congr {r r' : Nat → El} : ∀ {n : Nat}, (∀ k < n, r k = r' k) �
     simp only [eqT, ih, h n (by omega)]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What `field::dot` read, `md` the machine at its entry: the table `eqT (ptV m) 10` and `sums` as at the entry,
 both of 1024 elements, and `G_SPILL` as at the entry. -/

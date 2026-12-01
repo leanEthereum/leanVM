@@ -59,7 +59,7 @@ theorem ivDa {m : MachineData} (g : Geo m) :
   · have := zr' g (a := 2144) (by omega) (by omega) hq
     exact .inr ⟨this.1, by omega⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- Back from the commitment's digest at directive 46. -/
 structure A46 (k : Nat) (m : MachineData) (st : MachineState) : Prop where

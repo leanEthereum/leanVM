@@ -55,7 +55,7 @@ theorem geo8 {m : MachineData} (hM : MemAt (cStk - 8) m (MOf m)) :
   have hc : cStk = 4096 := rfl
   exact ⟨by rw [hs.nat.1, hc], by omega_only [hsp, hc], by omega_only [w, hc]⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- Back from `word_at`. -/
 structure A480 (k : Nat) (m : MachineData) (st : MachineState) : Prop where

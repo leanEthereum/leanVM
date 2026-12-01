@@ -85,7 +85,7 @@ def alignOf (m : MachineData) : Nat := (reg m .rdx).toNat
 def newOf (m : MachineData) : Nat := (reg m .rcx).toNat
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The libc calls' window, from `stack + 48` below the return address. -/
 def W (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 (stack + 48)
@@ -144,7 +144,7 @@ def Post (m m' : MachineData) : Prop :=
       InRange base size q ∨ InRange (W m) (stack + 48) q ∨ InRange (Z m) 40 q) ∧
     SavedOut m m' (InRange (ptrOf m) (oldOf m)))
 
-omit [XHost] in
+omit [XHostV] in
 theorem nat_W {m : MachineData} (hpre : Pre m) :
     (W m).toNat = (rspOf m).toNat - (stack + 48) ∧ (R m).toNat = (rspOf m).toNat - 48 ∧
       (Z m).toNat = (rspOf m).toNat - 88 := by
@@ -155,7 +155,7 @@ theorem nat_W {m : MachineData} (hpre : Pre m) :
   · unfold R; rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
   · unfold Z; rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem r_eq (m : MachineData) : R m = W m + BitVec.ofNat 64 stack := by
   unfold R W
   apply BitVec.eq_of_toNat_eq
@@ -163,19 +163,19 @@ theorem r_eq (m : MachineData) : R m = W m + BitVec.ofNat 64 stack := by
   have := (rspOf m).isLt
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem r48 (m : MachineData) : R m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem z_eq (m : MachineData) : R m - BitVec.ofNat 64 40 = Z m := by
   unfold R Z
   rw [BitVec.sub_sub, ← BitVec.ofNat_add]
 
-omit [XHost] in
+omit [XHostV] in
 theorem w_of_r (m : MachineData) : R m - BitVec.ofNat 64 stack = W m := by
   rw [r_eq, BitVec.add_sub_cancel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A byte not data memory after writes in data memory was not data memory before. -/
 theorem none_back {d d' : DataMem} {Rg : BitVec 64 → Prop} (hmap : ∀ q, Rg q → (d.get? q).isSome)
     (hf : SameOutside d d' Rg) (hk : Kept d d') {q : BitVec 64} (hq : d'.get? q = none) : d.get? q = none := by
@@ -185,7 +185,7 @@ theorem none_back {d d' : DataMem} {Rg : BitVec 64 → Prop} (hmap : ∀ q, Rg q
     exact absurd this (by decide)
   · rw [← hf q h]; exact hq
 
-omit [XHost] in
+omit [XHostV] in
 /-- The window's bytes are data memory. -/
 theorem w_mapped {m : MachineData} (hpre : Pre m) : ∀ q, InRange (W m) (stack + 56) q → (m.dmem.get? q).isSome := by
   intro q h
@@ -196,14 +196,14 @@ theorem w_mapped {m : MachineData} (hpre : Pre m) : ∀ q, InRange (W m) (stack 
   rwa [show W m + BitVec.ofNat 64 (q.toNat - (W m).toNat) = q from by
     apply BitVec.eq_of_toNat_eq; rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega] at hm
 
-omit [XHost] in
+omit [XHostV] in
 /-- The registry is unchanged by writes outside it. -/
 theorem live_keep {d d' : DataMem} {Rg : BitVec 64 → Prop} (hf : SameOutside d d' Rg)
     (hR : ∀ i < size, ¬Rg (base + BitVec.ofNat 64 i)) : ∀ q, live d' q = live d q := by
   intro q
   rw [live_congr fun i hi => hf _ (hR i hi)]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The window's bytes are not in the registry. -/
 theorem w_not_g {m : MachineData} (hpre : Pre m) : ∀ i < size, ¬InRange (W m) (stack + 56) (base + BitVec.ofNat 64 i) :=
   fun i hi => by
@@ -211,7 +211,7 @@ theorem w_not_g {m : MachineData} (hpre : Pre m) : ∀ i < size, ¬InRange (W m)
       (by omega) (by decide)
     rwa [BitVec.add_zero] at hn
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Bytes copied by `memcpy`, byte for byte. -/
 theorem get_of_bytesOf {d d' : DataMem} {a a' : BitVec 64} {n : Nat} (h : bytesOf d' a' n = bytesOf d a n)
     (hm : Mapped d a n) (hm' : Mapped d' a' n) :

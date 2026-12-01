@@ -53,7 +53,7 @@ theorem cs_eval [Labels] {E : Env} {a c : Nat} (ha : a < 2 ^ 32) (hc : c < 2 ^ 3
       rw [← e1, ← e2, this] at hc'
       omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The result's bytes**: data memory at the entry, not wrapping, apart from the stack window and the registry. -/
 structure OutOk (m : MachineData) : Prop where

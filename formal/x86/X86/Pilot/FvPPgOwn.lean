@@ -20,7 +20,7 @@ open X86.Pilot.DropCoord (capOf ptrOf lenOf szOf bufB)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-- The pending drops the program's drop makes. -/
 def pgL (oc op hc hp hn sp : BitVec 64) : List Pd := optF oc op ++ (d4P hp hn :: (optF hc hp ++ [frP sp]))
@@ -39,7 +39,7 @@ structure PgW (d : DataMem) (s oc op hc hp hn sp : BitVec 64) : Prop where
   p104 : ptrOf d (DropPgm.fa s 104) = sp
   tag : DropPgm.tagOf d s = 3
 
-omit [XHost] in
+omit [XHostV] in
 theorem optF_blk {d : MachineData} (c a : BitVec 64) :
     (optF c a).flatMap (fun p => p.C.blk (vm m d p)) = if c = 0 then [] else [(a, szOf d.dmem a)] := by
   unfold optF

@@ -528,7 +528,7 @@ theorem clS_eval [Labels] (E : Env) : clS.eval E = clr ((Sym.reg .rdi).eval E) (
   rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The pushes' slots, below RSP. -/
 def F (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 48

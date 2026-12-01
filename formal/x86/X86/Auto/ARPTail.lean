@@ -19,7 +19,7 @@ open X86.Pilot.RoundPoly (selfOf xsP nOf vOf eqOf t0 doneL fixOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {m : MachineData}
+variable [XHostV] [AllocModel] {m : MachineData}
 
 /-- The function's return. -/
 def Ret (m : MachineData) (st : MachineState) : Prop :=

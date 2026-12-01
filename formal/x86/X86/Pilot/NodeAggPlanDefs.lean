@@ -19,7 +19,7 @@ open X86.Pilot.NodeAggModel X86.Pilot.NodeAggCallees X86.Pilot.NodeAggDefs
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The memory at 398**: `M362`, the leanSPHINCS claims, their length and capacity at 72 and 160. -/
 structure MP (m : MachineData) (d : DataMem) (P : BitVec 64) : Prop where

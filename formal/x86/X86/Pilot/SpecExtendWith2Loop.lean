@@ -46,7 +46,7 @@ theorem stepC_eval [Labels] {d : MachineData} {R : List (BitVec 64 × Nat)} {var
     exact this.symm
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- At the loop's head: room made, slots `0..i` zero. -/
 structure LHead (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where

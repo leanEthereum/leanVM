@@ -111,7 +111,7 @@ theorem probe_succ {d : DataMem} {P key : BitVec 64} {n f i : Nat} :
     probe d P key n (f + 1) i = if stops d P key i then i else probe d P key n f ((i + 1) % n) := rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- At the loop's head: slot `i`, at most `f` slots left. -/
 structure LHead (k : Nat) (m : MachineData) (f i : Nat) (st : MachineState) : Prop where
@@ -137,7 +137,7 @@ def Ret (m : MachineData) (st : MachineState) : Prop :=
 abbrev EK (m d : MachineData) (i : Nat) : Env :=
   Env.ofMachine d [(slotsOf m + BitVec.ofNat 64 (24 * i), 16), (rspOf m, 8)] (fun _ => 0) 0
 
-omit [XHost] in
+omit [XHostV] in
 theorem wf_EK {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {i : Nat} (hi : i < lenOf m) :
     (EK m d i).WF := by
   have a0 := hpre.sNw
@@ -166,7 +166,7 @@ theorem match_KL {m d : MachineData} (hpre : Pre m) {i : Nat} (hdi : d.regs.get6
   simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_ofInt, Width.bits]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem load_EK {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {i : Nat} (hi : i < lenOf m) :
     (EK m d i).load 0 8 8 = keyAt m.dmem (slotsOf m) i := by
   have a0 := hpre.sNw
@@ -174,7 +174,7 @@ theorem load_EK {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {i : N
   rw [load_eq (r := 0) rfl (hd ▸ hpre.sMap.shift (by omega)) (by decide), hd, BitVec.add_assoc, ← BitVec.ofNat_add]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem tag_EK {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {i : Nat} (hi : i < lenOf m) :
     (EK m d i).load 0 0 4 = wordN m.dmem (slotsOf m + BitVec.ofNat 64 (24 * i)) 4 := by
   rw [load_eqN (r := 0) rfl (hd ▸ hpre.sMap.shift (by omega)) (by decide), hd, BitVec.add_zero]
@@ -185,7 +185,7 @@ theorem ret_EK {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {i : Na
     load_eq (r := 1) rfl (hd ▸ hpre.kMap) (by decide), BitVec.add_zero, hd]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem next_eq {m : MachineData} (hpre : Pre m) {i : Nat} (hi : i < lenOf m) :
     BinOp.apply .and .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 i) (BitVec.ofNat 64 1)) (m.regs.get64 .rsi - 1) =
       BitVec.ofNat 64 ((i + 1) % lenOf m) := by

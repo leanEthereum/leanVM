@@ -37,11 +37,11 @@ def S0 : SState := init [152] [(.rsp, .ptr 0 144)]
 def S8 : SState := init [152] [(.rsp, .ptr 0 8)]
 def S14 : SState := init [152, 8] [(.rsp, .ptr 0 8)] [(ntL, 1)]
 
-sym_walk w0 := run code jumps [] 0 S0
-sym_walk w10 := run code jumps [] 10 S8
-sym_walk w14 := run code jumps [28] 14 S14
-sym_walk w27 := run code jumps [] 27 S8
-sym_walk w198 := run code jumps [] 198 S8
+sym_walk w0 := runU code jumps [] 0 S0
+sym_walk w10 := runU code jumps [] 10 S8
+sym_walk w14 := runU code jumps [28] 14 S14
+sym_walk w27 := runU code jumps [] 27 S8
+sym_walk w198 := runU code jumps [] 198 S8
 
 /-- The inline test's value: `(T < 2) | (n < 2)` as `orb %al, %cl` leaves it. -/
 def inl : Sym := .bin .or .W8

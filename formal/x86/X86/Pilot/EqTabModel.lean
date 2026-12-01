@@ -94,7 +94,7 @@ def Fr (D : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The reduction tables: `eq_table_serial`'s, this function's, the task's. -/
 def T1 : BitVec 64 := (Labels.label EqTableSerial.tblL).toBitVec
@@ -154,7 +154,7 @@ theorem z_rec [AllocModel] (D : Nat) {n : Nat} (h : 16 ≤ n) : Z D n = 112 + Z 
   omega
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The numbers the precondition bounds. -/
 structure Nums (D : Nat) (m : MachineData) : Prop where
@@ -184,7 +184,7 @@ theorem sub {D : Nat} {m : MachineData} (h : Pre D m) {b : BitVec 64} {n : Nat} 
   unfold Apart at hg ho hr ⊢
   exact ⟨mapped_sub h.wMap h.wNw h1 h2, by omega, by omega, by omega, by omega⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- A table apart from a range within the stack. -/
 theorem Tbl.sub {D : Nat} {m : MachineData} {t : BitVec 64} (h : Tbl D m t) {b : BitVec 64} {n : Nat}
     (h1 : (K D m).toNat ≤ b.toNat) (h2 : b.toNat + n ≤ (K D m).toNat + (Z D (nOf m) + 8)) : Apart t 16 b n := by

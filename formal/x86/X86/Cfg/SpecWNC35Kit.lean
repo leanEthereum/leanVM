@@ -167,7 +167,7 @@ namespace X86.Pilot.NC35Model
 open X86.Sym X86.Alloc X86.AllocModel
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The body**, the hypothesis the spec takes: from a task's head to its end. Its proof takes the callees'
 contracts (`from_elem`, `posix_memalign`, `memset`, `memcpy`, `whir_lanes::row` (two), `xmul::x_at` (two),
@@ -189,7 +189,7 @@ open X86.Pilot.MulUnreduced (kar)
 open X86.Pilot.FieldDot (xs)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **One turn of the `h` loop** (134 to 134 or 600, `.LNew_call_77bcc9ac_15` to its back edge at 596): `sequences.block`
 (`whir_lanes::row`, `x_at`, `memcpy`, `memset`), `feed` (`end_run`, `memcpy`, `mul_base_unreduced`, `memset`,
@@ -212,7 +212,7 @@ namespace X86.Pilot.NC35BodyTask
 open X86.Sym X86.Pilot.NC35Model X86.Pilot.NC35Body
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The prelude** (32 to 134): from a task's head to the `h` loop's head at the range's first block, the head's
 memory the cuts' `d0`. -/
@@ -229,7 +229,7 @@ namespace X86.Pilot.NC35FinDefs
 open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NC35Model X86.Pilot.NC35Body
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `end_run` and `from_elem` (600 to 612). -/
 def S600W (k : Nat) : Prop :=
@@ -313,7 +313,7 @@ namespace X86.Pilot.NC35TurnDefs
 open X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.NC35Model X86.Pilot.NC35Body
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `sequences.block` (134 to 234). -/
 def BlkOkW (k : Nat) : Prop :=

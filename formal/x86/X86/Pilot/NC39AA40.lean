@@ -16,7 +16,7 @@ open X86.Sym X86.Cfg X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The 40 bytes below `G + 8` are in the stack window. -/
 theorem zone_T {m : MachineData} (hpre : Pre m) {q : BitVec 64} (h : InRange (G m - BitVec.ofNat 64 32) 40 q) :
@@ -43,7 +43,7 @@ theorem base_notT {m : MachineData} (hpre : Pre m) {i : Nat} (hi : i < size) :
     toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The ghost region is not in a block allocated since the entry. -/
 theorem base_notBlk {m : MachineData} {d : DataMem} {p : BitVec 64} {n : Nat} (hB : Blk m d p n) {i : Nat}
     (hi : i < size) : ¬InRange p n (base + BitVec.ofNat 64 i) := by

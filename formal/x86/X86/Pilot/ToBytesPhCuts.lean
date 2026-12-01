@@ -21,7 +21,7 @@ open X86.Pilot.ToBytesSearch
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The insertion's distinct paths after `i` paths. -/
 abbrev dlI (m : MachineData) (p i : Nat) : List Nat := distinctOf (pkey m p) i

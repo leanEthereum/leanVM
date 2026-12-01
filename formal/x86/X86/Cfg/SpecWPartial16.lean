@@ -36,7 +36,7 @@ theorem covP {m : MachineData} (hpre : Pre m) {env : Env} (h0 : env.regions[0]? 
     exact .inr (inRange_of_nat (hpre.zNw.mono (by decide)) (by omega) ha2)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`partial::<F128>`, confined** to the output and its stack frame. -/
 theorem specW {k : Nat} (hp : Placed code k) : SpecW (Host.addrOf k) Pre Wt Post := by

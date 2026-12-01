@@ -199,7 +199,7 @@ theorem slot_in {s : BitVec 64} {u c : Nat} (hu : u < c) (hsN : NoWrap s (16 * c
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **What the combine loop keeps through the XOR walk.** -/
 theorem xor_keep {D : Nat} {m : MachineData} (hpre : Pre D m) (hc0 : 0 < cN m) {lo hi a s : BitVec 64}

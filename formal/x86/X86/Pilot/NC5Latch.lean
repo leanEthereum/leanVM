@@ -32,7 +32,7 @@ theorem add_lit (a : BitVec 64) (u v : Nat) :
   rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **An instance's latch**: the next instance, else the next fold chunk, else the slot's latch. -/
 theorem s90 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j c i : Nat} (st : MachineState)

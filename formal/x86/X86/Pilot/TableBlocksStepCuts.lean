@@ -24,7 +24,7 @@ theorem apart_sub {a b c : BitVec 64} {n k l : Nat} (h : Apart a n b k) (h1 : b.
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The heap after `i` flushes**, the writes framed by `WrMid` and `Z`. -/
 structure HeapP (D : Nat) (m : MachineData) (d : DataMem) (ps : Nat → BitVec 64) (i : Nat) (Z : BitVec 64 → Prop) :
@@ -41,7 +41,7 @@ structure HeapP (D : Nat) (m : MachineData) (d : DataMem) (ps : Nat → BitVec 6
   fr : SameOutside m.dmem d (fun q => WrMid D m d ps i q ∨ Z q)
   ko : KeptOut m.dmem d (InRange (ptrM m) (blkM m))
 
-omit [XHost] in
+omit [XHostV] in
 /-- A new block's bytes that were data memory lie in `out`'s old block. -/
 theorem fresh_old {m : MachineData} {d : DataMem} {p : BitVec 64} {n : Nat} (hF : FreshOut m d p n) :
     ∀ q, InRange p n q → (m.dmem.get? q).isSome → InRange (ptrM m) (blkM m) q := fun _ hq hs =>
@@ -128,7 +128,7 @@ theorem fresh_notW {D : Nat} {m : MachineData} {d : DataMem} {p : BitVec 64} {n 
     rw [hF.2.1 b hb h2] at hs
     exact absurd hs (by decide)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A word of a range missing a frame keeps its value. -/
 theorem word_miss {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X) {a : BitVec 64} {n o : Nat}
     (ho : o + 8 ≤ n) (h : ∀ b < n, ¬X (a + BitVec.ofNat 64 b)) :

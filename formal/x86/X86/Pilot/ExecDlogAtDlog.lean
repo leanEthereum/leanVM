@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.Execute_dlog_at_8e8a41e6 X86.Alloc X86.AllocModel X86.Pi
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The `GPow`'s box word kept by a change in `Y`. -/
 theorem box_keep {m : MachineData} (hpre : Pre m) {d d' : DataMem} (hgm : Mapped d (gOf m) 96)

@@ -145,7 +145,7 @@ theorem flag_set [Labels] (E : Env) : flagC.eval E = true := by
 /-! ## The constants -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `transpose_bits`' tables (`.LCPI.Product_block_sums_9273493d.5`, `_6`, `_3`, `_7`) in the entry's memory: a field the body's `BP`
 gives. -/

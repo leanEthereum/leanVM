@@ -43,7 +43,7 @@ open X86.Sym X86.Pilot.ExpandInv X86.Pilot.ExpandGeo
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the range's items, the stack below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop :=

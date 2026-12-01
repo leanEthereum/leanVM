@@ -43,7 +43,7 @@ theorem ck_ok [Labels] {E : Env} {m : MachineData} (h12 : (Sym.load 1 12 4).eval
 
 variable [AllocModel]
 
-variable [XHost]
+variable [XHostV]
 
 /-- Back from `word_at`. -/
 structure A205 (k : Nat) (m : MachineData) (st : MachineState) : Prop where

@@ -120,7 +120,7 @@ theorem wr_below {d1 : MachineData} (hr : rspOf d1 = F8 m) {q : BitVec 64} (h : 
 
 end
 
-variable [XHost]
+variable [XHostV]
 
 end
 

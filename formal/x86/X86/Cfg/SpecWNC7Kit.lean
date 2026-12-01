@@ -18,7 +18,7 @@ namespace X86.Pilot.NC7Inv1
 open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NC7Model
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What every step may write: the post's `XT` (the frame and the callees' windows below the return address, the
 range's slots, the registry, the bytes not data memory at the entry). -/
@@ -48,7 +48,7 @@ theorem covGo7 {m : MachineData} (hpre : Pre m) {o n : Nat} (h : o + n ≤ 41712
   have e : (G m + BitVec.ofNat 64 o).toNat = (G m).toNat + o := toNat_add_ofNat _ _ (by omega_only [g0, hs, hr, h])
   exact covG7 hpre a (by omega_only [h1, e]) (by omega_only [h2, e, h])
 
-omit [XHost] in
+omit [XHostV] in
 /-- Bytes `[lo, hi)` of a block allocated since the entry. -/
 theorem covBlk7 {m : MachineData} {d : DataMem} {p : BitVec 64} {n lo hi : Nat} (hb : Blk m d p n) (hhi : hi ≤ n)
     (a : BitVec 64) (h1 : p.toNat + lo ≤ a.toNat) (h2 : a.toNat < p.toNat + hi) : Wt m a := by
@@ -58,7 +58,7 @@ theorem covBlk7 {m : MachineData} {d : DataMem} {p : BitVec 64} {n lo hi : Nat} 
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]] at h
   exact .inr (.inr (.inr h))
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte not data memory at a later point. -/
 theorem wtNone7 {m : MachineData} {d : DataMem} (hk : Kept m.dmem d) {q : BitVec 64} (h : d.get? q = none) :
     Wt m q :=
@@ -102,7 +102,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_d2ffa4e2 X86.P
   X86.Pilot.NC7Steps19 X86.Pilot.NC7Steps20 X86.Pilot.NC7Steps21
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- One round's body: from the round head with `r` to the latch with round `r` done. -/
 def RoundOkW (k : Nat) (m : MachineData) : Prop :=
@@ -119,7 +119,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_d2ffa4e2 X86.P
   X86.Pilot.NC7Steps11 X86.Pilot.NC7Steps19 X86.Pilot.NC7Steps22
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- θ, ρ and π: from the round head to the latch (round 0, `keep`), to 533 (round 0, not `keep`) or to χ's head. -/
 def RoundAW (k : Nat) (m : MachineData) : Prop :=

@@ -18,7 +18,7 @@ open X86.Pilot.NC18Out X86.Pilot.NC18After X86.Pilot.NC18Lane X86.Pilot.NC18RowO
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The lane head's search leaves.** -/
 theorem srchContsW {k : Nat} {m : MachineData} (hpre : Pre m) {r j : Nat} {st : MachineState}
@@ -80,7 +80,7 @@ open X86.Pilot.NC18Out X86.Pilot.NC18After X86.Pilot.NC18Lane X86.Pilot.NC18RowO
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A walk putting row `r` out from the lanes**: its two leaves, to row `r + 1`'s head or the return. -/
 theorem outContsW {k : Nat} {m : MachineData} (hpre : Pre m) {r : Nat} {st : MachineState} (hfx : Fix m r st.data)
@@ -149,7 +149,7 @@ open X86.Pilot.NC18LaneSrch X86.Pilot.NC18OutConts X86.Cfg
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A lane's head**: past `len` its slot `ONE` (to the next lane, or the row out), else the search. -/
 theorem laneStepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {r j : Nat} (st : MachineState)
@@ -262,7 +262,7 @@ open X86.Pilot.NC18Lane X86.Cfg
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A halving turn of the second search.** -/
 theorem srch2StepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {r j base size : Nat}
@@ -401,7 +401,7 @@ open X86.Pilot.NC18LaneHead X86.Pilot.NC18Lane2 X86.Cfg
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A lane's call**: `leaves` for `at(8r + j)` at `8r + j - offset`, its first leaf at 40. -/
 theorem disp2StepW {k : Nat} (hp : Placed code k)
@@ -502,7 +502,7 @@ open X86.Pilot.NC18LaneHead X86.Pilot.NC18Lane2 X86.Pilot.NC18Lane3 X86.Cfg
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A lane's leaf stored**: to lane `j + 1`, or for lane 7 the row out. -/
 theorem after2StepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {r j : Nat} (st : MachineState)

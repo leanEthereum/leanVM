@@ -13,7 +13,7 @@ namespace X86.Pilot
 
 /-- The pool task of `skip::sums` (`New_call_4`): its contract at its address in the program, `Layer::state`'s,
 `memset`'s, `embed_run`'s, `block`'s and `memcpy`'s contracts discharged. -/
-theorem skipSumsTask [XHost] (h : Host.prog = X86.Code.prog) :
+theorem skipSumsTask [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_abe710e4.offset) (fun m => NC4Model.Pre m ∧ NC4BodyStage3.BPF m)
       (NC4Model.Post NC4BodyModel6.cF) :=
   NC4BodyStage3.spec (X86.Code.F.New_call_abe710e4.placed h)

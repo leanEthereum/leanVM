@@ -203,7 +203,7 @@ structure Rd (m : MachineData) : Prop where
   lK : Apart (loE m) (16 * nLo m) (T m) 776
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: `lo_bits` below 64; the output 32-byte aligned (`VMOVDQA`); `self`, the output, `G_SPILL` and
 768 bytes of stack below the return address data memory, apart, not wrapping; in the high table, `Rd`. -/
@@ -340,7 +340,7 @@ theorem blkS_eval [Labels] (E : Env) {b : Nat} (hb : b < 64) (hl : (Sym.load 2 4
   simp only [BinOp.apply, low_W64, ext_W64, sc64 b hb]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- After the prologue. -/
 structure At8 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -437,7 +437,7 @@ theorem match_EB {k : Nat} {m : MachineData} (hpre : Pre m) {st : MachineState} 
   · rw [Env.base_eq (b := G m) (n := 576) rfl, hgg]; omega
   · rw [Env.base_eq (b := outOf m) (n := 128) rfl]; exact hpre.oAl
 
-omit [XHost] in
+omit [XHostV] in
 /-- The frame's bytes are the stack's: what `Fx.frame` covers. -/
 theorem fr_G {m : MachineData} (hg : Geo m) {p : BitVec 64} {o n : Nat} (hon : o + n ≤ 576)
     (h : InRange (G m + BitVec.ofNat 64 o) n p) : (T m).toNat ≤ p.toNat ∧ p.toNat < (SA m).toNat := by
@@ -489,7 +489,7 @@ structure At26 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   rd : Rd m
   lt : blkOf m < hiN m
 
-omit [XHost] in
+omit [XHostV] in
 theorem at_le {m : MachineData} (h1 : 1 ≤ loN m) : atOf m + 1 ≤ loN m := by
   unfold atOf loN at *
   rw [BitVec.toNat_and]
@@ -498,21 +498,21 @@ theorem at_le {m : MachineData} (h1 : 1 ≤ loN m) : atOf m + 1 ≤ loN m := by
   have := (wS m 16).isLt
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem toNat_at {m : MachineData} (h : 1 ≤ loN m) : (BitVec.ofNat 64 (atOf m)).toNat = atOf m := by
   have := at_le h; have := (wS m 16).isLt
   unfold loN at *
   rw [BitVec.toNat_ofNat]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem toNat_n {m : MachineData} (h : 1 ≤ loN m) : (BitVec.ofNat 64 (loN m - atOf m)).toNat = loN m - atOf m := by
   have := at_le h; have := (wS m 16).isLt
   unfold loN at *
   rw [BitVec.toNat_ofNat]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- `at`, as the binary masks it. -/
 theorem atS_eval [Labels] (E : Env) {x a : BitVec 64} (hl : (Sym.load 1 16 8).eval E = x) (ha : E.regs .rax = a) :
     atS.eval E = (x + BitVec.ofNat 64 18446744073709551615) &&& a := by
@@ -630,14 +630,14 @@ theorem keepW {m : MachineData} (hpre : Pre m) {st : MachineState} (hF : Fx m st
     rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at h1 h2
     omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem sub_nat (x : BitVec 64) {a : Nat} (h : a ≤ x.toNat) : x - BitVec.ofNat 64 a = BitVec.ofNat 64 (x.toNat - a) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
   have := x.isLt
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem shl4 (x : BitVec 64) : BinOp.apply .shl .W64 x (BitVec.ofNat 64 4) = BitVec.ofNat 64 (16 * x.toNat) := by
   simp only [BinOp.apply, low_W64, ext_W64]
   apply BitVec.eq_of_toNat_eq
@@ -664,7 +664,7 @@ theorem wf_EC {m : MachineData} (hpre : Pre m) (hrd : Rd m) {d : MachineData} (h
     (by simp [a1, a2, hrd.hS.symm])
 
 
-omit [XHost] in
+omit [XHostV] in
 theorem shl4' (x : BitVec 64) : x <<< 4 = BitVec.ofNat 64 (16 * x.toNat) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
@@ -1015,7 +1015,7 @@ theorem mulCall {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) 
 
 
 
-omit [XHost] in
+omit [XHostV] in
 theorem add7_lt (x y : BitVec 64) (h : x.toNat + 7 < y.toNat) : (BinOp.apply .add .W64 x (BitVec.ofNat 64 7)).toNat < y.toNat := by
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, BitVec.toNat_ofNat]
   have := y.isLt

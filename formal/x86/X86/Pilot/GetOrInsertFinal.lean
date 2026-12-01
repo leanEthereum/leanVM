@@ -17,7 +17,7 @@ open X86.Pilot.WordMapSlot (stops probe hashOf)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A full slot**: from `slot`'s return at a full `jj`, the return with its value. -/
 theorem finFound {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {d0 d : MachineData} (hA : AtFin m Q d0)

@@ -60,7 +60,7 @@ theorem ceLo_end (m : MachineData) : ceLo m (nbCe m) = cells m := by
     omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Each window's words of the range `s..e`. -/
 noncomputable def ceOut (m : MachineData) (B : Bufs) (s e : Nat) (p : BitVec 64) : Prop :=
@@ -96,7 +96,7 @@ variable {D TP V}
 
 /-! ## The windows -/
 
-omit [XHost] in
+omit [XHostV] in
 /-- Window `k < 3` in `q`, `cells` long, where its pointer is. -/
 theorem ce_win {m : MachineData} (h : Pre D TP m) {k : Nat} (hk : k < 3) :
     wl m k = cells m ∧ wpos0 (nv m) (ncol m) k + cells m ≤ qn m ∧ wlen0 (nv m) k = cells m := by
@@ -105,7 +105,7 @@ theorem ce_win {m : MachineData} (h : Pre D TP m) {k : Nat} (hk : k < 3) :
   have e : wl m k = wlen0 (nv m) k := by unfold wl; rw [winM m (by omega)]
   exact ⟨hl, by omega, by omega⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ce_ptr (m : MachineData) (B : Bufs) {k : Nat} (hk : k < 3) :
     wptr m B k = B.Q + BitVec.ofNat 64 (8 * wpos0 (nv m) (ncol m) k) := by
   unfold wptr

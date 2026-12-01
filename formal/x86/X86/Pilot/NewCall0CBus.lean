@@ -47,7 +47,7 @@ theorem bsum_le {P : CP} (hlm : annLo P.z 0 ≤ 30) (hlb : Nat.log2 P.bl ≤ 34)
     omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The push blocks' bytes, eight a word. -/
 def pbB : List UInt8 := [5, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0,

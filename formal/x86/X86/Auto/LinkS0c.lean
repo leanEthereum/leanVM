@@ -31,9 +31,9 @@ theorem okT {m : MachineData} (hpre : Pre m) {t : Nat} (ht : t ≤ 1) : (mOf m t
   · exact hpre.2.1
   · exact hpre.2.2
 
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- A header word at an effect from the entry. -/
 theorem hdrMapped (hpre : Pre m) {d : MachineData} {mw : MemW} (he : Ef m (MOf m) d mw) {o n : Nat}
     (hon : o + n ≤ 144) (h0 : 0 < n) : Mapped d.dmem (MOf m + BitVec.ofNat 64 o) n := by
@@ -44,7 +44,7 @@ theorem hdrMapped (hpre : Pre m) {d : MachineData} {mw : MemW} (he : Ef m (MOf m
   exact X86.mapped_sub hmap hM.hNw (by rw [X86.Sym.toNat_add_ofNat _ _ (by omega)]; omega)
     (by rw [X86.Sym.toNat_add_ofNat _ _ (by omega)]; omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The chains' length, a `u32`, read as four bytes of its word. -/
 theorem nch32 (hpre : Pre m) {d : MachineData} {mw : MemW} (he : Ef m (MOf m) d mw) (h32 : mw.nch < 2 ^ 32) :
     (wordN d.dmem (MOf m + BitVec.ofNat 64 72) 4).toNat = mw.nch := by
@@ -61,7 +61,7 @@ theorem nch32 (hpre : Pre m) {d : MachineData} {mw : MemW} (he : Ef m (MOf m) d 
 attribute [local irreducible] mOf
 
 per_turn [0, 1] shift 20 with [xg := [4, 3], xr := [.rsi, .rdx]] in
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The key: the cell as a 64-bit value. -/
 theorem keyₜ {g : Nat → BitVec 64} (hf : Fixed (E0 m) 96 g) :
     UnOp.apply .trunc .W32 (g xg) = BitVec.ofNat 64 (xOf m tₜ) := by

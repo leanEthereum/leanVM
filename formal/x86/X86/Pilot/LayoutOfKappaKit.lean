@@ -56,7 +56,7 @@ theorem BlockAt.keep {d0 d : DataMem} {Y Y' X : BitVec 64 → Prop} (hf : SameOu
   · rw [p40]; exact hYY _ (h8 j hj)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-! ## The frame's geometry -/
 
@@ -77,7 +77,7 @@ theorem geo {m : MachineData} (hpre : Pre m) :
   rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, toNat_below (by unfold wN at h1; omega), hF]
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem Fb_add (m : MachineData) (o : Nat) : Fb m + BitVec.ofNat 64 (o + 16) = F m + BitVec.ofNat 64 o := by
   unfold Fb
   rw [BitVec.ofNat_add, BitVec.add_comm (BitVec.ofNat 64 o), ← BitVec.add_assoc,
@@ -91,7 +91,7 @@ def Miss (m : MachineData) (d0 : DataMem) (X : BitVec 64 → Prop) : Prop :=
   ∀ a, X a → ¬Yc m d0 a ∧ ¬InRange (F m + 272#64) 72 a ∧
     (∀ v ∈ vH m, capAt d0 v ≠ 0 → ¬InRange (ptrAt d0 v) (capAt d0 v * 80) a) ∧ Wr m a
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem vH_cases {m : MachineData} {v : BitVec 64} (hv : v ∈ vH m) :
     ∃ j < 3, v = F m + 272#64 + BitVec.ofNat 64 (24 * j) := by
   simp only [vH, List.mem_cons, List.not_mem_nil, or_false] at hv

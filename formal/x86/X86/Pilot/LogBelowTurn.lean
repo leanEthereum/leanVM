@@ -17,7 +17,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GPowX X86.Pilot.ExtKit X86.Cfg X
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The loop's turn**: from `At35`. -/
 theorem step35 {k : Nat} (hp : Placed code k) (hdlog : Spec (Labels.label dlogL) Dlog.Pre Dlog.Post)

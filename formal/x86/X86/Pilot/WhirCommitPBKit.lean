@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What a callee called at `G - 8` may write, as seen from the call's data memory `d`. -/
 def LoW (SX : Nat) (m : MachineData) (d : DataMem) (q : BitVec 64) : Prop :=

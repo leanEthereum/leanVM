@@ -27,7 +27,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Window 3's slots `s..e` (`BYTECODE_FINAL_COUNTERS`). -/
 noncomputable def cnOut (m : MachineData) (B : Bufs) (s e : Nat) (p : BitVec 64) : Prop :=
@@ -74,7 +74,7 @@ structure CnD (D : Nat) (V : Vals) (m : MachineData) (B : Bufs) (d : MachineData
 
 /-! ## Window 3 -/
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- Column 3's window is in `q`. -/
 theorem win3 (m : MachineData) : winOf m 3 = .q (wpos0 (nv m) (ncol m) 3) (wlen0 (nv m) 3) := by
   unfold winOf win
@@ -94,12 +94,12 @@ theorem win3 (m : MachineData) : winOf m 3 = .q (wpos0 (nv m) (ncol m) 3) (wlen0
         exact absurd hc (by decide)
       · rfl
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem wl3 (m : MachineData) : wl m 3 = wlen0 (nv m) 3 := by
   unfold wl
   rw [win3]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem wptr3 (m : MachineData) (B : Bufs) :
     wptr m B 3 = B.Q + BitVec.ofNat 64 (8 * wpos0 (nv m) (ncol m) 3) := by
   unfold wptr

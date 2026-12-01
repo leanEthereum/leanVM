@@ -26,7 +26,7 @@ open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 def dcL : Label := X86.Code.F.Whir_derive_config_72b21fcd.sym
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `derive_config`'s contract with the registry kept and its two blocks apart. -/
 def WdcAp (m m' : MachineData) : Prop :=

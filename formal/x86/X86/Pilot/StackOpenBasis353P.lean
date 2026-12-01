@@ -35,7 +35,7 @@ theorem midN_le (n : Nat) : BasisEq.midN n 0 6 ≤ n := by
   · split <;> omega
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Back from claim `c`'s `eq_part`.** -/
 theorem post353 {C : Callees} {K k : Nat} (hK : 368 ≤ K)

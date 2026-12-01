@@ -43,7 +43,7 @@ def NotePost (GR : GRep S) (m m' : MachineData) : Prop :=
   GEff GR m.dmem m'.dmem (reg m .rdi) (Win m) (S.note (GR.dec m.dmem (reg m .rdi)) (reg m .rsi).toNat) ∧ Regs m m'
 
 /-- **`GPow::note`'s contract**, a hypothesis of the `DEREF` arm. -/
-def NoteSpec [XHost] (GR : GRep S) : Prop := Spec (Labels.label noteL) (NotePre GR) (NotePost GR)
+def NoteSpec [XHostV] (GR : GRep S) : Prop := Spec (Labels.label noteL) (NotePre GR) (NotePost GR)
 
 /-- A noted index is below the powers' length. -/
 def NoteLaw (GR : GRep S) : Prop := ∀ d g x n, GR.ok d g → GR.dec d g = S.note x n → n < lenG d g
@@ -52,7 +52,7 @@ def NoteLaw (GR : GRep S) : Prop := ∀ d g x n, GR.ok d g → GR.dec d g = S.no
 def PowLaw (GR : GRep S) : Prop := ∀ d g, GR.ok d g → (∃ b ∈ GR.blk d g, b.1 = ptrG d g ∧ 8 * lenG d g ≤ b.2) ∧
   ∀ n < lenG d g, word d (ptrG d g + BitVec.ofNat 64 (8 * n)) = S.pow (GR.dec d g) n
 
-variable [XHost] (GR : GRep S)
+variable [XHostV] (GR : GRep S)
 
 /-- **What the mode's cuts keep**, the `Mem` at `mw`, the `GPow` at `g`. -/
 structure MK (m : MachineData) (s : StW S.G) (a1 a2 a3 : Nat) (mw : MemW) (g : S.G) (st : MachineState) : Prop where

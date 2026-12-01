@@ -21,7 +21,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_d2ffa4e2 X86.P
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The column's store**, from a point with the task's facts and the transposed rows. -/
 theorem col_storeG {m : MachineData} (hP : Pre m) {g : Nat} {sP uP : BitVec 64} {l w : Nat} (hl : l < 25)
@@ -101,7 +101,7 @@ structure R216 (k : Nat) (m : MachineData) (g : Nat) (sP uP : BitVec 64) (l w : 
     NC7Model.load (inpOf m) g (512 * l + 8 * i + w)
   st0 : Loaded m g sP l w st.data.dmem
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem cnt_ne [Labels] {E : Env} {x : Sym} {a c : Nat}
     (h : (SBool.not (.cmp .eq .W64 (.bin .add .W64 x (.lit 1)) (.lit c))).eval E = true)
     (hx : x.eval E = BitVec.ofNat 64 a) : a + 1 ≠ c := by
@@ -109,7 +109,7 @@ theorem cnt_ne [Labels] {E : Env} {x : Sym} {a c : Nat}
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hx, BitVec.toNat_add, BitVec.toNat_ofNat] at h1
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem cnt_eq [Labels] {E : Env} {x : Sym} {a c : Nat}
     (h : (SBool.not (.cmp .eq .W64 (.bin .add .W64 x (.lit 1)) (.lit c))).eval E = false)
     (hx : x.eval E = BitVec.ofNat 64 a) (ha : a + 1 < 2 ^ 64) (hc : c < 2 ^ 64) : a + 1 = c := by

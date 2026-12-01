@@ -24,7 +24,7 @@ theorem away_sub {d : DataMem} {s V V' : BitVec 64} {n n' : Nat} (h : Away d s V
     fun hn => ExecDlogAt.apart_in (h.hc hn) h1 h2⟩
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Through `log_below`** from its call `d`: a range apart from the `GPow`'s blocks, data memory, stays so; one also
 apart from its box word, the registry and `log_below`'s window keeps its bytes. -/

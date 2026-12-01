@@ -90,7 +90,7 @@ theorem blk_keep {m : MachineData} {d d' : DataMem} {p : BitVec 64} {n : Nat} (h
     (hl : live d' p = live d p) : Blk m d' p n :=
   ⟨h.ne, h.al, h.nw, h.map.of_kept hk, h.rg, h.fresh, hl.trans h.lv⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-! ## The places -/
 
@@ -268,7 +268,7 @@ theorem done_keepW {m : MachineData} (hpre : Pre m) {b : Nat} (hb : b ≤ eOf m)
   · rw [hsl b1 h1 (by omega), hsl b2 (by omega) h3]
     exact h.ap b1 b2 h1 h2 h3 hn
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The task's frame, through a step**. -/
 theorem xt_keepW {m : MachineData} {b : Nat} {p : BitVec 64} {d d' : DataMem} (hacc : Acc m b p d)
     (hfr : SameOutside m.dmem d (XT m b)) {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
@@ -305,7 +305,7 @@ theorem bs_eqd {m : MachineData} {b : Nat} {d d' : MachineData} (h : Bs m b d) (
   ⟨⟨fun q hq => by rw [hd]; exact h.cf.words q hq, hdf.trans h.cf.df, hd ▸ h.cf.kept⟩, hd ▸ h.done,
     hd ▸ h.frame⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem fwd_eqd {m d d' : MachineData} (hd : d'.dmem = d.dmem) (o : Nat) : fwd m d' o = fwd m d o := by
   unfold fwd; rw [hd]
 

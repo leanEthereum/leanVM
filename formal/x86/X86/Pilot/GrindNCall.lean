@@ -14,7 +14,7 @@ open X86.Pilot.AddScalar (selfOf vOf lenM capM ptrM blkM xsOf mapped_in out_grow
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A byte of `self`'s first 232 misses the header, the registry and `grow_one`'s window. -/
 theorem self_out3 {K : Nat} {m d : MachineData} (hpre : Pre K m) (hsp : rspOf d = B m) {o i : Nat}

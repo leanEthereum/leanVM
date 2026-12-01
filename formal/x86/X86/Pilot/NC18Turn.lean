@@ -15,7 +15,7 @@ open X86.Pilot.NC18Row X86.Pilot.NC18Search X86.Cfg
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- A formula's region apart from the frame. -/
 theorem apF {m : MachineData} (hpre : Pre m) {f : Nat} (hf : f < nF m) : Apart (B m) 360 (fA m f) 64 := by

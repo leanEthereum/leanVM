@@ -15,7 +15,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **One more pulled**: the `Vec<Coord>` at `e` stored in the pulled side's slot `iq`, its length word `iq + 1`. -/
 theorem FS.pullS {m : MachineData} {t : Nat} {d0 : DataMem} {ip iq : Nat} {st st' : MachineState}

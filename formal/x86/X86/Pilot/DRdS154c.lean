@@ -18,7 +18,7 @@ open X86.Pilot.ADCallees.RoundAD (selfOf msOf csOf uOf mOf hdrs blks msg smp)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K k : Nat} {m : MachineData}
 
 /-- A byte out of the stack window, through `reserve(0)`. -/
 theorem r2_rwK (hpre : Pre K m) {st : MachineState} (hA : A154 k K m st) {d d' : MachineData}

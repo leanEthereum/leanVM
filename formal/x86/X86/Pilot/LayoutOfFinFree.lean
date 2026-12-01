@@ -24,7 +24,7 @@ open X86.Code.F.Layout_layout_of_b7fbef7d (code)
 theorem ne_of_apart {a b : BitVec 64} {n n' : Nat} (h : Apart a n b n') (hn : 0 < n) (hn' : 0 < n') : b ≠ a :=
   fun e => by unfold Apart at h; rw [e] at h; omega
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`DB` through a walk** writing only the return address's slot. -/
 theorem DB.walk {m : MachineData} (hpre : Pre m) {d0 : DataMem} {pb : BitVec 64} {st st1 : MachineState}

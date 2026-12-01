@@ -27,7 +27,7 @@ def frR (m0 : MachineData) : List (BitVec 64 × Nat) :=
     (B0 m0 + BitVec.ofNat 64 24, 8)]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`dispatch`'s entry** `d`, `G` its buffer, under `map_collect`'s entry `m` of `fold_reduce`'s `m0`. -/
 structure AtD (D : Nat) (m0 m d : MachineData) (G : BitVec 64) : Prop where
@@ -43,7 +43,7 @@ variable {D : Nat} {m0 m d : MachineData} {G : BitVec 64}
 theorem AtD.agM (a : AtD D m0 m d G) : ∀ x ∈ insE m0, ∀ q, InRange x.1 x.2 q → m.dmem.get? q = m0.dmem.get? q :=
   fun _ hx => keepIn a.h a.hL.f hx
 
-omit [XHost] in
+omit [XHostV] in
 theorem Lk.nInEq (hL : Lk D m0 m) (h : FoldReduce.Nums D m0) : nIn m = nb m0 := by
   unfold nIn
   rw [hL.rsi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := h.nb128; omega)]

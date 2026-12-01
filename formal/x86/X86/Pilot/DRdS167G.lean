@@ -20,7 +20,7 @@ open X86.Pilot.ADCallees.RoundAD (selfOf msOf csOf uOf mOf hdrs blks msg smp)
 theorem minNZ16 : GrowAmortized.minNZ 16 = 4 := by decide
 
 section
-variable [XHost] [AllocModel] {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K : Nat} {m : MachineData}
 
 /-- The challenges' old block. -/
 abbrev xB (m : MachineData) : BitVec 64 × Nat := blkR m.dmem (csOf m) 16

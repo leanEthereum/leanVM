@@ -137,7 +137,7 @@ theorem pops_all {q : Reg64} (hq : calleeSaved q = true) (hn : q ∉ pops.map Pr
   all_goals exact hn (by simp only [pops, List.map_cons, List.map_nil, List.mem_cons]; simp)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The copy**: the scratch into chunk `i`; the next head, or the return. -/
 theorem exitStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)

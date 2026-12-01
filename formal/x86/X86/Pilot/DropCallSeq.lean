@@ -706,7 +706,7 @@ theorem vblk_zero {m : MachineData} {c p : Nat} (hc : wOf m c = 0) : vblk m c p 
   unfold vblk; simp only [hc, ↓reduceIte]
 
 /-- **A `free` call leaf** on step `v`'s vector, then the next boundary. -/
-theorem at_free [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData}
+theorem at_free [XHostV] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData}
     (hpre : Pre sh C m) (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8) {B : Bnd}
     (hv : B.2.1 < sh.steps.length) {c p : Nat} (hst : stepAt sh B.2.1 = .vec c p) (hpo : p + 8 ≤ sh.sz)
     (hat : At sh C m B d) {k jr : Nat} {S : SState} {st : MachineState}
@@ -778,7 +778,7 @@ theorem reg_callIn {m d : MachineData} {as : List (Reg64 × Sym)} {r : Reg64} (h
     rw [← hqe]; exact ha a' ha''
 
 /-- **A callee call leaf** on step `v`, then the next boundary. -/
-theorem at_callee [XHost] {m d : MachineData} (hpre : Pre sh C m)
+theorem at_callee [XHostV] {m d : MachineData} (hpre : Pre sh C m)
     (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8) {B : Bnd}
     (hv : B.2.1 < sh.steps.length) {l : Label} {as : List (Reg64 × Sym)} (hst : stepAt sh B.2.1 = .call l as)
     (hspec : Spec (Labels.label l) (C B.2.1).Q (CPost (C B.2.1).K (C B.2.1).blk)) (hK : (C B.2.1).K ≤ stack + sh.D)
@@ -836,7 +836,7 @@ variable [AllocModel] {sh : Shape} {C : Nat → Callee}
 
 variable (sh C) in
 /-- The return. -/
-def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHostV] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post sh C m st.data
 
 theorem exit_cs [Labels] {m d : MachineData} (hpre : Pre sh C m) (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8)
@@ -847,7 +847,7 @@ theorem exit_cs [Labels] {m d : MachineData} (hpre : Pre sh C m) (hsv : ∀ p �
   exact exit_saved hm (r := 1) rfl (frame_ok hpre hB hat.eff).1 hpop
     (fun p hp => ⟨by have := hsv p hp; omega, hat.saves p hp⟩) fun q hq hn => hat.keep q hq (hk q hq hn)
 
-theorem ret_exit [XHost] {m d : MachineData} (hpre : Pre sh C m) (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8)
+theorem ret_exit [XHostV] {m d : MachineData} (hpre : Pre sh C m) (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8)
     {B : Bnd} (hB : B.2.1 ≤ sh.steps.length) (hat : At sh C m B d) {ret : BitVec 64} {S : SState}
     {st : MachineState} (hm : Match (Env.ofMachine d (R sh m) (fun _ => 0) ret) S st.data)
     (hww : writesWithin S [(1, 0, 8)] = true) (hsp : S.reg .rsp = some (.ptr 1 ((sh.P + 16 : Nat) : Int)))
@@ -859,7 +859,7 @@ theorem ret_exit [XHost] {m d : MachineData} (hpre : Pre sh C m) (hsv : ∀ p �
   · rw [show sh.P + 16 = sh.P + 8 + 8 by omega, BitVec.ofNat_add, ← BitVec.add_assoc, rsp_eq]
 
 /-- **A tail jump to `free`** on the last step's vector. -/
-theorem tail_exit [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData}
+theorem tail_exit [XHostV] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData}
     (hpre : Pre sh C m) (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8) {B : Bnd}
     (hv1 : B.2.1 + 1 = sh.steps.length) {c p : Nat} (hst : stepAt sh B.2.1 = .vec c p) (hpo : p + 8 ≤ sh.sz)
     (hat : At sh C m B d) {ret : BitVec 64} {S : SState}
@@ -973,7 +973,7 @@ theorem cap_of [Labels] {m d : MachineData} (hpre : Pre sh C m) {B : Bnd} (hat :
 
 /-- **The contract**: placed anywhere, a code whose walks pass the check frees every block, each callee's by its
 contract (`free` and the callees' contracts as hypotheses). -/
-theorem spec [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs : List Bnd} (hp : Placed c k)
+theorem spec [XHostV] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs : List Bnd} (hp : Placed c k)
     (hok : allOk sh c jt bs = true) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hC : ∀ v < sh.steps.length, ∀ l as, stepAt sh v = .call l as →
       Spec (Labels.label l) (C v).Q (CPost (C v).K (C v).blk) ∧ (C v).K ≤ stack + sh.D ∧

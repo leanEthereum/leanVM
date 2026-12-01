@@ -35,7 +35,7 @@ theorem addPM (p : BitVec 64) (a b s : Nat) :
 theorem wN (d : DataMem) (a : BitVec 64) (n : Nat) : wordN d a n = BitVec.ofNat 64 (wordN d a n).toNat :=
   ((BitVec.ofNat_toNat _ _).trans (BitVec.setWidth_eq _)).symm
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The count's environment: the frame, `r[2 + q]`, its `g`, the slot. -/
 abbrev E208 (d m : MachineData) (p : BitVec 64) (t j i q : Nat) : Env :=

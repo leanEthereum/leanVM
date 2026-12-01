@@ -22,7 +22,7 @@ theorem kreg [Labels] {d0 : MachineData} {R : List (BitVec 64 × Nat)} {vars : N
   rw [reg_of hm (beq_iff_eq.mp (List.all_eq_true.mp h q hq))]
   rfl
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The environment of a walk over the frame alone. -/
 abbrev EG (d : MachineData) (m : MachineData) : Env := Env.ofMachine d [(G m, 392)] (fun _ => 0) 0

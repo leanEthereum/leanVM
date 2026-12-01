@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit 
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The contract of `Hints::push_count`**: placed anywhere, given `malloc`'s (nonnull), `g_pow`'s and
 `Hints::push`'s contracts. -/

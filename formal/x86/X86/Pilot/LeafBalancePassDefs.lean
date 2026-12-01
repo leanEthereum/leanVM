@@ -44,14 +44,14 @@ def QAg (m : MachineData) (d d' : DataMem) : Prop :=
     Ag d d' (fa m 632) 16 ∧ Ag d d' (fa m 1816) 56
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
 
 /-- The writes a setup walk may make: missing `QAg`'s ranges. -/
 def limQ (lim : List (Nat × Nat × Nat)) : Bool :=
   [(16, 8), (56, 8), (376, 24), (544, 72), (632, 16), (1816, 56)].all fun r =>
     lim.all fun p => decide (p.2.2 ≤ r.1 + 32) || decide (r.1 + r.2 + 32 ≤ p.2.1)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`P952`'s words, `eq` and the spare buffers** through steps keeping `QAg`. -/
 theorem keepQ {point : List V} {j : Nat} {d d' : DataMem} (hA : QAg m d d') {Z : List (BitVec 64 × Nat)}
     (hagL : ∀ r ∈ Z, Ag d d' r.1 r.2 ∧ (r.2 ≠ 0 → live d' r.1 = live d r.1))
@@ -107,7 +107,7 @@ end
 /-! ## The cuts -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 variable (C : LeafBalanceModel.Callees) (I : In) (k K : Nat)
 

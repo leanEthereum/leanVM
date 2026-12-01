@@ -55,7 +55,7 @@ theorem rng_eval (x o : BitVec 64) {len n : Nat} (h : o.toNat + 2 ^ len ≤ 2 ^ 
   rw [e, add_toNat (by rw [h2]; omega), h2]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A claim of `claimsOf` at `a` ends within `2 ^ log_n`, its length a word at 16. -/
 theorem cl_le {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {a : BitVec 64}
@@ -65,7 +65,7 @@ theorem cl_le {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {a : 
   simp only [claimAt, vecE_length] at this
   exact this
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A claim's length is below 31. -/
 theorem len_le {l o n : Nat} (h : o + 2 ^ l ≤ 2 ^ n) (hn : n ≤ 30) : l ≤ 30 := by
   refine Nat.le_of_not_lt fun hc => ?_

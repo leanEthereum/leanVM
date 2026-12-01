@@ -19,7 +19,7 @@ open X86.Pilot.NodeAggKit X86.Pilot.NodeAggStepDa X86.Pilot.NodeAggStepLists
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
 /-- The frame walks `wT257` and `wT252` write (region 0): the return address, the words at 48 and 80, the header. -/
 def limR : List (Nat × Nat × Nat) := [(0, 24, 32), (0, 80, 88), (0, 112, 120), (0, 960, 984)]
@@ -36,13 +36,13 @@ structure AtRes (K : Nat) (m : MachineData) (st : MachineState) (d : MachineData
   rsi : d.regs.get64 .rsi = BitVec.ofNat 64 (nRx m)
   inv : IResX m d
 
-omit [XHost] in
+omit [XHostV] in
 theorem l_nw {d : DataMem} {L : BitVec 64} (hb : nCh m ≠ 0 → Blk m d L (48 * nCh m)) : NoWrap L (48 * nCh m) := by
   by_cases h0 : nCh m = 0
   · rw [h0, Nat.mul_zero]; unfold NoWrap; have := L.isLt; omega
   · exact (hb h0).nw
 
-omit [XHost] in
+omit [XHostV] in
 theorem l_out {d : DataMem} {X : BitVec 64 → Prop} (hS : Safe m d X) {L : BitVec 64}
     (hb : nCh m ≠ 0 → Blk m d L (48 * nCh m)) {q : BitVec 64} (hx : X q) : ¬InRange L (48 * nCh m) q := fun hin => by
   by_cases h0 : nCh m = 0
@@ -135,11 +135,11 @@ theorem toRes (hpre : Pre K Kc F m) {st : MachineState} {d : MachineData} (hB : 
   · rw [hp]; exact fun h0 => blk_keep (hq h0) hk (hlv _)
   · rw [hp, hL, hlb]; exact hqs
 
-omit [XHost] in
+omit [XHostV] in
 theorem cap_eq {st : MachineState} {d : MachineData} (hA : AtRes K m st d) : Reserve.capOf d = nRx m := by
   unfold Reserve.capOf; rw [show Reserve.selfOf d = fa m 928 from hA.rdi]; exact hA.inv.2.mem.cap
 
-omit [XHost] in
+omit [XHostV] in
 theorem ptr_eq {st : MachineState} {d : MachineData} (hA : AtRes K m st d) :
     Reserve.ptrOf d = ptrAt d.dmem (fa m 928) := by
   unfold Reserve.ptrOf; rw [show Reserve.selfOf d = fa m 928 from hA.rdi]; rfl

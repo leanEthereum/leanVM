@@ -23,7 +23,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.PushKit X8
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Item `j` of the vector at `d`. -/
 def cur (m d : MachineData) (j : Nat) : BitVec 64 := word d.dmem (vp m + BitVec.ofNat 64 (8 * j))
@@ -89,22 +89,22 @@ end
 /-! ## The model -/
 
 section
-variable [XHost] [AllocModel] {m : MachineData}
+variable [XHostV] [AllocModel] {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem bv_nat (x : BitVec 64) : x = BitVec.ofNat 64 x.toNat := by simp
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem idx_eq (m : MachineData) (j : Nat) : idx m j = (cur m m j).toNat := rfl
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem out_cons (m : MachineData) (h : 0 < vlen m) :
     out m = idx m 0 :: CovModel.dedupFrom (eqK m) (idx m 0) ((L m).drop 1) := by
   unfold out
   rw [show L m = idx m 0 :: (L m).drop 1 by unfold L; rw [← lst_drop h]; rfl]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 /-- Two items at different places are different indices (`L m` has no duplicates). -/
 theorem idx_ne (hpre : PreV m) {i j : Nat} (hi : i < vlen m) (hj : j < vlen m) (h : i ≠ j) :
     (cur m m i).toNat ≠ (cur m m j).toNat := by
@@ -119,28 +119,28 @@ theorem idx_ne (hpre : PreV m) {i j : Nat} (hi : i < vlen m) (hj : j < vlen m) (
 
 /-! ## The dedup's steps -/
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem dd_eq {eq : Nat → Nat → Bool} {a x : Nat} (t : List Nat) (h : eq a x = true) :
     CovModel.dedupFrom eq a (x :: t) = CovModel.dedupFrom eq a t := by simp [CovModel.dedupFrom, h]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem dd_ne {eq : Nat → Nat → Bool} {a x : Nat} (t : List Nat) (h : eq a x = false) :
     CovModel.dedupFrom eq a (x :: t) = x :: CovModel.dedupFrom eq x t := by simp [CovModel.dedupFrom, h]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Claims with equal bytes. -/
 theorem eqK_of {a b : Nat} (h : Pfx m a b 64) : eqK m b a = true := by
   unfold eqK key
   exact beq_iff_eq.mpr h.symm
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Claims with a differing byte. -/
 theorem eqK_ne {a b j : Nat} (hj : j < 64)
     (h : byM m a j ≠ byM m b j) : eqK m b a = false := by
   unfold eqK key
   exact beq_eq_false_iff_ne.mpr fun e => pfx_ne hj h e.symm
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **`v[R]` equal to the last kept**: dropped. -/
 theorem Core.skip {d : MachineData} {R w : Nat} (hC : Core m d R w) (hR : R < vlen m)
     (h : eqK m (cur m d (w - 1)).toNat (idx m R) = true) : Core m d (R + 1) w := by
@@ -148,7 +148,7 @@ theorem Core.skip {d : MachineData} {R w : Nat} (hC : Core m d R w) (hR : R < vl
   refine ⟨hC.wr, hC.w1, by have := hC.wR; omega, hR, ?_, fun j hj => hC.tl j (by omega), ⟨q, by omega, e⟩⟩
   rw [← hC.dd, L, lst_drop hR, dd_eq _ h]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **`v[R]` kept in place** (nothing dropped yet: `w = R`). -/
 theorem Core.next {d : MachineData} {R : Nat} (hC : Core m d R R) (hR : R < vlen m)
     (h : eqK m (cur m d (R - 1)).toNat (idx m R) = false) : Core m d (R + 1) (R + 1) := by
@@ -157,19 +157,19 @@ theorem Core.next {d : MachineData} {R : Nat} (hC : Core m d R R) (hR : R < vlen
   rw [← hC.dd, L, lst_drop hR, dd_ne _ h, Kp, lst_succ, List.append_assoc, Nat.add_sub_cancel, idx_eq, e]
   rfl
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- All read: the kept list is the dedup. -/
 theorem Core.out {d : MachineData} {w : Nat} (hC : Core m d (vlen m) w) : out m = Kp m d w := by
   rw [← hC.dd, L, lst_drop_self, show CovModel.dedupFrom (eqK m) _ [] = [] from rfl, List.append_nil]
 
 /-! ## The views kit -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem nwB (hpre : PreV m) : NoWrap (vp m) (8 * vcap m) := hpre.sep.nw (vp m, 8 * vcap m) (by simp [own])
-omit [XHost] in
+omit [XHostV] in
 theorem nwC (hpre : PreV m) : NoWrap (clOf m) (64 * nOf m) := hpre.sep.nw (clOf m, 64 * nOf m) (by simp [own, ro])
 
-omit [XHost] in
+omit [XHostV] in
 theorem vlen_lt (hpre : PreV m) : 8 * vlen m < 2 ^ 64 := by
   have h := nwB hpre
   have := hpre.le
@@ -177,43 +177,43 @@ theorem vlen_lt (hpre : PreV m) : 8 * vlen m < 2 ^ 64 := by
   unfold NoWrap at h
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The written cells inside the frame and the block. -/
 theorem wrIn (hpre : PreV m) : All2 (WIn (own m)) [0, 2] (wrC m) :=
   .cons ⟨_, rfl, Nat.le_refl _, by dsimp only; omega⟩
     (.cons ⟨_, rfl, Nat.le_refl _, by dsimp only; have := hpre.le; omega⟩ .nil)
 
-omit [XHost] in
+omit [XHostV] in
 theorem nwL (hpre : PreV m) : NoWrap (vp m) (8 * vlen m) :=
   hpre.sep.nwIn (X := (vp m, 8 * vcap m)) (by simp [own]) (wi_pfx (by have := hpre.le; omega))
 
-omit [XHost] in
+omit [XHostV] in
 /-- The pushes' slots and an item apart. -/
 theorem apF (hpre : PreV m) {j : Nat} (hj : j < vcap m) : Ap (W m, 24) (recs (vp m) 8 j 1) :=
   ap_wi (X := (W m, 32)) ⟨Nat.le_refl _, by dsimp only; omega⟩ (recs_wi (nwB hpre) (by omega) (by omega) (by omega))
     (hpre.sep.ap_own (i := 0) (j := 2) (x := (W m, 32)) (y := (vp m, 8 * vcap m)) rfl rfl (by decide))
 
-omit [XHost] in
+omit [XHostV] in
 theorem nwW (hpre : PreV m) : NoWrap (W m) 24 := hpre.sep.nwIn (X := (W m, 32)) (by simp [own]) (wi_pfx (by omega))
 
-omit [XHost] in
+omit [XHostV] in
 theorem nwI (hpre : PreV m) {j : Nat} (hj : j < vcap m) : NoWrap (recs (vp m) 8 j 1).1 (recs (vp m) 8 j 1).2 :=
   nowrap_within (recs_wi (nwB hpre) (by omega) (by omega) (by omega)) (nwB hpre)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **An item outside a change's cells** is kept. -/
 theorem cur_keep (hpre : PreV m) {d0 d : MachineData} {G : List Rng} {j : Nat} (hj : j < vcap m)
     (hs : SameOutside d0.dmem d.dmem fun a => ∃ c ∈ G, In c a)
     (hG : ∀ c ∈ G, Ap c (recs (vp m) 8 j 1) ∧ NoWrap c.1 c.2) : cur m d j = cur m d0 j :=
   (sameOn_ap hs hG (nwI hpre hj)).w8
 
-omit [XHost] in
+omit [XHostV] in
 /-- An item through a change of the pushes' slots only. -/
 theorem cur_fr (hpre : PreV m) {d0 d : MachineData} (hs : SameOutside d0.dmem d.dmem fun a => ∃ c ∈ [(W m, 24)], In c a)
     {j : Nat} (hj : j < vlen m) : cur m d j = cur m d0 j :=
   cur_keep hpre (by have := hpre.le; omega) hs (by simpa using ⟨apF hpre (by have := hpre.le; omega), nwW hpre⟩)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A claim's byte** at a state that wrote only `wrC`: the entry's. -/
 theorem clB (hpre : PreV m) {d : DataMem} (hw : Wr m d) {x j : Nat} (hx : x < nOf m) (hj : j < 64) :
     (d.get? (clA m x + BitVec.ofNat 64 j)).getD 0 = (m.dmem.get? (clA m x + BitVec.ofNat 64 j)).getD 0 := by
@@ -221,7 +221,7 @@ theorem clB (hpre : PreV m) {d : DataMem} (hw : Wr m d) {x j : Nat} (hx : x < nO
     (in_wi (recs_wi (nwC hpre) (i := x) (c := 1) (by omega) (by omega) (by omega)) (nwC hpre)
       (in_off (clA m x) (n := 64) hj))]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The dedup after `v[R]` stored at `v[w]` (different from the last kept), the items below `w` kept. -/
 theorem Kp_store {d d' : MachineData} {R w : Nat} (hC : Core m d R w) (hR : R < vlen m)
     (hne : eqK m (cur m d (w - 1)).toNat (idx m R) = false) (hk : ∀ j < w, cur m d' j = cur m d j)
@@ -231,7 +231,7 @@ theorem Kp_store {d d' : MachineData} {R w : Nat} (hC : Core m d R w) (hR : R < 
     List.append_assoc, idx_eq]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`v[R]` stored at `v[w]`** (`w < R`, different from the last kept): read one, kept one more. -/
 theorem Core.store {d d' : MachineData} {R w : Nat} (hC : Core m d R w) (hpre : PreV m) (hwR : w < R)
     (hR : R < vlen m) (hne : eqK m (cur m d (w - 1)).toNat (idx m R) = false)
@@ -251,7 +251,7 @@ theorem Core.store {d d' : MachineData} {R w : Nat} (hC : Core m d R w) (hpre : 
   rw [Nat.add_sub_cancel]
   exact Kp_store hC hR hne (fun j hj => hk j (by omega) (by omega)) hv
 
-omit [XHost] in
+omit [XHostV] in
 /-- A change of the pushes' slots only keeps `Core`. -/
 theorem Core.frame {d0 d : MachineData} {R w : Nat} (hC : Core m d0 R w) (hpre : PreV m)
     (hs : SameOutside d0.dmem d.dmem fun a => ∃ c ∈ [(W m, 24)], In c a) : Core m d R w := by

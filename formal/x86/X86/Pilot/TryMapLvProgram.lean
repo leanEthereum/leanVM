@@ -16,7 +16,7 @@ namespace X86.Pilot
 
 /-- `[&[Block]; 3]::map(layout)` (`Try_map`) at its address in the program: `TryMap.Post`, every registry entry at a
 data byte of the entry kept, the three layouts' offsets blocks live with their sizes; libc's allocators succeeding. -/
-theorem blocksMapLayoutLv [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem blocksMapLayoutLv [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Try_map_cffc5a46.offset) TryMap.Pre TryMapLv.PostLv :=
   TryMapLv.specLv (X86.Code.F.Try_map_cffc5a46.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at

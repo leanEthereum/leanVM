@@ -45,7 +45,7 @@ theorem addA_zA (a : GkrMsgModel.A8) : addA a zA = a := by
   simp [addA, zA]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Tree `t`'s region: mapped, not wrapping, apart from the stack. -/
 theorem treeRA {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) {t : Nat} (ht : t < 3) :

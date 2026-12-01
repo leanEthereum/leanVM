@@ -38,7 +38,7 @@ theorem ends_keep {m : MachineData} (hg : (G m).toNat + 2144 ≤ 2 ^ 64) {d d' :
     omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **What a sum keeps**, through frame writes that miss its words. -/
 theorem sbs_keep {m : MachineData} (hpre : Pre m) {i t b e : Nat} {d d' : MachineData} (h : SBs m i t b e d)

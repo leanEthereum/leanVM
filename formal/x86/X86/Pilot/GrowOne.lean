@@ -23,7 +23,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GrowKit
 
 /-- **A contract that may trap**: from `entry`, in any state with `P`, the machine returns as `Spec` says with `Q`, or
 reaches the `ud2` at `trap`. -/
-def SpecTrap [XHost] (entry trap : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
+def SpecTrap [XHostV] (entry trap : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
   ∀ m, P m → Eventually (stepX)
     (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ st.pc = trap) ⟨m, entry⟩
 
@@ -117,7 +117,7 @@ theorem f16 (m : MachineData) : F m + BitVec.ofNat 64 16 = rspOf m := BitVec.sub
 
 /-- **The contract**: placed anywhere, a copy whose walk to the call is `callOk a e` and whose walk back is the
 reference copy's returns with `grow_one`'s result, or stops at its `ud2`. -/
-theorem spec [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {l : Label} {a e : Nat} {S : SState}
+theorem spec [XHostV] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {l : Label} {a e : Nat} {S : SState}
     (hp : Placed c k) (ha : a = 2 ^ a.log2) (ha64 : a < 2 ^ 64) (he : e ≠ 0) (he64 : e < 2 ^ 64)
     (hA : run c jt [] 0 SA = some [⟨[], S, .call l 7⟩]) (hS : callOk a e S = true)
     (hB : run c jt [] 7 SB = run rc rj [] 7 SB)

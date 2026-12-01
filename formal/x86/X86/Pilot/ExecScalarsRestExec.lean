@@ -49,7 +49,7 @@ theorem apart_out {m : MachineData} (ho : OutOk m) {a : BitVec 64} {n : Nat}
     unfold at'; rw [BitVec.add_assoc, ← BitVec.ofNat_add], ← he, hf _ hj] at hm
   exact absurd hm (by decide)
 
-variable [XHost]
+variable [XHostV]
 
 section
 variable {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData} {s : StW S.G} {st0 st : MachineState}

@@ -27,9 +27,9 @@ theorem cT_iff [Labels] {E : Env} {b : Bool} {t c : Nat} (ht : t < c) (hc : c < 
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem b4200 {m : MachineData} (hpre : Pre m) : B m + BitVec.ofNat 64 4200 = rspOf m + 8#64 := by
   obtain ⟨hW, hB, hs0, hr8⟩ := hpre.nat
   apply BitVec.eq_of_toNat_eq

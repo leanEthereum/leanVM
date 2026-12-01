@@ -46,15 +46,15 @@ theorem grp_cg (h : Cg m1 d) {b task t j : Nat} (hg : Grp m1 b task t j) :
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem nOf_lt (d : MachineData) : DispatchKit.nOf d < 2 ^ 64 := (reg d .rdi).isLt
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem sOf_dv (d : MachineData) : sOf (dv d) = 0 := by unfold sOf; rw [dv_rsi]; rfl
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem eOf_dv (d : MachineData) : eOf (dv d) = DispatchKit.nOf d := by
   unfold eOf; rw [dv_rdx, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (nOf_lt d)
 

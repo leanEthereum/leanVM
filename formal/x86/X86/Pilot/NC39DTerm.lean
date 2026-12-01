@@ -17,7 +17,7 @@ open X86.Pilot.NC39DLeaves
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem termLeaf {k : Nat} {m : MachineData} (hpre : Pre m) {b i h t : Nat} {p : BitVec 64} {st st1 : MachineState}
     (hT : T135 k m b i h t p st) {ret : BitVec 64} {S : SState}

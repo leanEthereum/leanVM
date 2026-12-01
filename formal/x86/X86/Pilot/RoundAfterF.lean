@@ -14,7 +14,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `point`'s block misses `Mid`'s frame. -/
 theorem pblk_notFrA {m : MachineData} (hpre : Pre m) (hc : capP m ≠ 0) {j : Nat} (hj : j < capP m * 16) :
@@ -28,7 +28,7 @@ theorem pblk_notFrA {m : MachineData} (hpre : Pre m) (hc : capP m ≠ 0) {j : Na
   · have : (m.dmem.get? (ptrP m + BitVec.ofNat 64 j)).isSome := o3 j hj
     rw [h] at this; cases this
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem inRange_self {p : BitVec 64} {n i : Nat} (hi : i < n) (hn : n < 2 ^ 64) :
     InRange p n (p + BitVec.ofNat 64 i) := by
   unfold InRange

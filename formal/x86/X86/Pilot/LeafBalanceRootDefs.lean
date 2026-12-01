@@ -40,7 +40,7 @@ def pushLv (I : In) (al : List V) (be : V) (t t' : Nat) : List (List V × Ones) 
 def accT (I : In) (al : List V) (be : V) (t j : Nat) : V := ((valsT I al be t).take j).foldl mulE oneE
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The popped top: right past the levels left. -/
 def topE (d : DataMem) (m : MachineData) (t : Nat) : BitVec 64 :=

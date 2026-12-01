@@ -25,7 +25,7 @@ def cA (bp : BitVec 64) (r z x q : Nat) : BitVec 64 :=
 /-- The turn's frame writes. -/
 def lim0 : List (Nat × Nat × Nat) := [(0, 320, 384), (0, 480, 608), (0, 672, 736)]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **What a leaf of `pB` gives**, against pack `q`'s head `st`. -/
 structure Out (c : Cf) (m : MachineData) (i j : Nat) (d0 : DataMem) (sp bp : BitVec 64) (r z x q : Nat)

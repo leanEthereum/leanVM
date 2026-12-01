@@ -234,7 +234,7 @@ theorem lanesAt_eq {d : DataMem} {p : BitVec 64} {S : KeccakState}
   rw [lane_ofFn hj, h j hj, UInt64.ofBitVec_toBitVec]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: fewer than 136 bytes buffered; `self`, `data` and the stack data memory, apart, not wrapping; the
 stack aligned and DF clear, as at a call; the round constants, apart from `self` and the stack. -/
@@ -339,7 +339,7 @@ theorem geo {m : MachineData} (hpre : Pre m) : Geo m := by
   exact ⟨hpre.sNw, f0, hF, hpre.dLt, hpre.sF, hpre.sd, hpre.dF, by unfold Fr; rw [toNat_add_ofNat _ _ (by omega)],
     (m.regs.get64 .rdx).isLt⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr_add (m : MachineData) : Fr m + BitVec.ofNat 64 192 = rspOf m := by
   unfold Fr F
   rw [← add_ofNat_add]
@@ -383,7 +383,7 @@ theorem frame2 {m d : MachineData} (hpre : Pre m) {ret : BitVec 64} {S : SState}
     exact .inr ((inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega)).mpr
       ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of part of a range, the part possibly empty. -/
 theorem widen0 {a p : BitVec 64} {o n N : Nat} (h : InRange (a + BitVec.ofNat 64 o) n p) (hle : o + n ≤ N)
     (ha : NoWrap a N) : InRange a N p := by

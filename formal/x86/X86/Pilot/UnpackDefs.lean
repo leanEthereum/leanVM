@@ -157,7 +157,7 @@ end
 /-! ## The loop's head, past the `DIV` -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 omit [AllocModel] in
 /-- The zero vector's value does not depend on the environment. -/

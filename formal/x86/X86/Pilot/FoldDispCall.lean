@@ -49,7 +49,7 @@ theorem apartP {m : MachineData} {d : DataMem} {p a : BitVec 64} {n : Nat}
     omega
   · exact apart_of_notIn (by omega) (hpos h0) fun q hq hk ↦ outNot hown (mapped_in hm hk) hq
 
-variable [XHost]
+variable [XHostV]
 
 /-- **At `dispatch`'s call** (`d`): RSP at `B + 24`, the closure at 320, the buffer `p`, the inputs outside the stack
 as at the entry. -/
@@ -69,7 +69,7 @@ structure AtCall (D : Nat) (m : MachineData) (p : BitVec 64) (d : MachineData) :
     d.dmem.get? q = m.dmem.get? q
   df : d.df = false
 
-omit [XHost] in
+omit [XHostV] in
 theorem cw_eq {D : Nat} {m d : MachineData} {p : BitVec 64} (hA : AtCall D m p d) (o : Nat) :
     FoldDispFam.cw d o = word d.dmem (B m + BitVec.ofNat 64 (320 + o)) := by
   unfold FoldDispFam.cw dataOf

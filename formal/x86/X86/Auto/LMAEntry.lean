@@ -23,7 +23,7 @@ def wrIn (r : Nat) (S : SState) : Bool :=
   (limOf S).all fun q => (q.1 == 0 && decide (q.2.2 ≤ 96)) || (q.1 == r && decide (q.2.2 ≤ 16))
 
 section
-variable [XHost] {k : Nat} {m : MachineData} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] {k : Nat} {m : MachineData} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
 
 theorem g17 (hA : At2H k m 96 O A P g st) : g 17 = F m := by
@@ -103,10 +103,10 @@ theorem wr_leaf (hA : At2H k m 96 O A P g st) (hr0 : A.rs[0]? = some (17, 104)) 
     Wr m st'.data.dmem := fun a ha => ((leaf_out hA hr0 hm hok) a fun h => h.elim (fun h => ha (.inr h))
   fun ⟨b, n, hb, h1, h2⟩ => ha (.inl (hrc b n hb a h1 h2))).trans (hW a ha)
 
-omit [XHost] in
+omit [XHostV] in
 theorem sepA {a b : BitVec 64} {n l : Nat} (h : Apart a n b l) : SepH a n b l := .inr (.inr h)
 
-omit [XHost] in
+omit [XHostV] in
 theorem ev_x16 [Labels] (env : Env) (j : Nat) {n : Nat} (hx : (env.vars j).toNat = n) (hn : n < 2 ^ 59) :
     ((x16 (.var j)).eval env).toNat = 16 * n := by
   rw [x16, ev_bin, ev_var, ev_lit, EqTableSerial.shlB _ (by decide), BitVec.toNat_ofNat, hx]
@@ -131,7 +131,7 @@ theorem evC (env : Env) (hv : env.vars = entryG m 96 []) (hpre : Pre m) :
     ((Sym.var 5).eval env, ((x16 (.var 4)).eval env).toNat) = (COf m, 16 * nCOf m) :=
   Prod.ext (by rw [ev_var, hv]; rfl) (ev_x16 env 4 (by rw [hv]; rfl) hpre.cLt)
 
-omit [XHost] in
+omit [XHostV] in
 /-- The frame is entry region 0, the only one. -/
 theorem frame0 {c : Cut2H} (hc : c.rs = [(17, 104)]) {g : Nat → BitVec 64} (hg : g 17 = F m) {X : BitVec 64} {l : Nat}
     (h : Apart X l (F m) 104) :

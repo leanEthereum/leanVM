@@ -46,7 +46,7 @@ theorem zext8 : ∀ b < 2 ^ 8, UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 b) =
 def idxOf (m : MachineData) : Nat := (m.regs.get64 .rdi).toNat % 2 ^ 32
 
 section
-variable [XHost]
+variable [XHostV]
 
 def lenT : BitVec 64 := (Labels.label lenL).toBitVec
 def ptrT : BitVec 64 := (Labels.label ptrL).toBitVec

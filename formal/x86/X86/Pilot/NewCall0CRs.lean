@@ -45,15 +45,15 @@ theorem rsc_len {z : RVKc.Strm} {c n : Nat} {x : WS} {r : List E × WS} (h : rsc
   · cases h
     rfl
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem in_add {p : BitVec 64} {n j : Nat} (hj : j < n) (hn : n ≤ 2 ^ 64) : InRange p n (p + BitVec.ofNat 64 j) := by
   show ((p + BitVec.ofNat 64 j) - p).toNat < n
   rw [BitVec.add_comm p, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- **Not in a block** fresh since the head and mapped at `d1`: a stack byte, a registry byte or one unmapped at
 `d1`. -/
 theorem nin_blk (hpre : Pre m) {st : MachineState} (hB : CB m i d0 st) {d1 : DataMem} {p q : BitVec 64} {n : Nat}
@@ -74,7 +74,7 @@ theorem nin_blk (hpre : Pre m) {st : MachineState} (hB : CB m i d0 st) {d1 : Dat
     rw [hq] at this
     exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **Not in the frame**: a registry byte or one unmapped where the frame is mapped. -/
 theorem nin_fr (hpre : Pre m) {d1 : DataMem} (hmR : Mapped d1 (R m) 3392) {q : BitVec 64}
     (hq : InRange base size q ∨ d1.get? q = none) :

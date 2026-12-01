@@ -88,7 +88,7 @@ theorem pow_facts : ∀ d : Fin 64, UnOp.apply .tzcnt .W64 (BitVec.ofNat 64 (2 ^
 /-! ## The contract -/
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 def outOf (m : MachineData) : BitVec 64 := reg m .rdi
 def selfOf (m : MachineData) : BitVec 64 := reg m .rsi

@@ -19,9 +19,9 @@ open X86.Code.F.Add_cbd8d89a (code)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem tm_inj {k i j k' i' j' : BitVec 64} {a b : Nat} (h : tmOf k i j = .prod a b) (h' : tmOf k' i' j' = .prod a b) :
     k = 1 ∧ k' = 1 ∧ i = i' ∧ j = j' := by
   have hk := tmOf_prod h

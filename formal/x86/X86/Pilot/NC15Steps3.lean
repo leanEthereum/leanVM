@@ -84,7 +84,7 @@ theorem bs_keepF {m : MachineData} (hpre : Pre m) {b : Nat} {d d' : MachineData}
     (fun b' _ _ _ => hlv _), xt_keep h.cf.kept h.frame hf (fun q hq => .inl (hX q hq)),
     fun q hq => (hlv q).trans (h.lv q hq)⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The prologue**: the pushes, the closure's words; the first block's head, or the return of an empty range. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :

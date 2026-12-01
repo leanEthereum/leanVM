@@ -60,7 +60,7 @@ theorem m21N (a : Nat) : BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BitVec.of
   rw [Nat.mul_comm a 2]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- An item's index below the item count. -/
 theorem tN {m : MachineData} (hpre : Pre m) {b t : Nat} (hb : b < eOf m) (ht : t < hiB m b) : t < nT m := by

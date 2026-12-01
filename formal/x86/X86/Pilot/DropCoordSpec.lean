@@ -41,7 +41,7 @@ theorem win_eq (hpre : Pre (N + 1) m) {d : MachineData} (hr : rspOf d = rspOf m)
   omega
 
 /-- The return. -/
-def Ret [XHost] (N : Nat) (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHostV] (N : Nat) (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post (N + 1) m st.data
 
 omit [AllocModel] in
@@ -61,7 +61,7 @@ theorem exit_cs [Labels] {d : MachineData} {S : SState} {st : MachineState} {ret
   · exact absurd (List.mem_map_of_mem (f := Prod.fst) (show ((.r15 : Reg64), 40) ∈ saves by unfold saves; simp)) hn
 
 /-- **The exit**: the return, or the tail jump to `free` on the buffer. -/
-theorem xstep [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre (N + 1) m)
+theorem xstep [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre (N + 1) m)
     (hfree : Spec (Labels.label "free") FreePre FreePost) {st : MachineState} (h : Xd k N m st) :
     Eventually (stepX) (Ret N m) st := by
   obtain ⟨hFn, hW, hr, hK⟩ := nums hpre
@@ -145,7 +145,7 @@ theorem xstep [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre (N + 1) m)
 
 /-- **The contract of the drop glue of `Vec<Coord>`**, at every depth `N`: placed anywhere, given `free`'s contract,
 it frees every block of the tree (`blk N`), its stack `K N` the only other change. -/
-theorem spec [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) :
+theorem spec [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) :
     ∀ N, Spec (Host.addrOf k) (Pre N) (Post N)
   | 0 => fun _ hpre => (hpre.good : False).elim
   | N + 1 => by

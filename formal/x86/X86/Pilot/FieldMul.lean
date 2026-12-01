@@ -78,7 +78,7 @@ end
 /-! ## The contract -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Where `G_SPILL` is. -/
 def tableAddr : BitVec 64 := (Labels.label ".LCPI.X86_mul_b93ad682.0").toBitVec
@@ -116,7 +116,8 @@ theorem specX {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := 
   have hg : gOf (Env.ofMachine m R) = word128 m.dmem tableAddr := by
     unfold gOf word128
     rw [load_eq (r := 0) rfl hmT (by decide), load_eq (r := 0) rfl hmT (by decide), BitVec.add_zero]
-  refine exec_then hk run hwf (fun l h => by cases h) hm fun st hm' hpc => .done _ ⟨?_, ?_, ?_⟩
+  refine exec_then hk (fun _ hj => ExtOkAt.of_code hk (by decide +kernel) hj) run hwf (fun l h => by cases h) hm
+    fun st hm' hpc => .done _ ⟨?_, ?_, ?_⟩
   · -- `ret` to the address at RSP.
     simp only [PcOk, Sym.eval] at hpc
     rw [hpc, load_eq (r := 1) rfl hmS (by decide), BitVec.add_zero]

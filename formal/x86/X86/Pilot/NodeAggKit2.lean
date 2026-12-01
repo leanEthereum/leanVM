@@ -69,7 +69,7 @@ theorem apart_fresh {d : DataMem} {p a : BitVec 64} {n n' : Nat} (hf : ∀ i < n
     exact absurd h1 (by decide)
 
 section
-variable [XHost] [AllocModel] {K Kc : Nat} {F : Fns} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc : Nat} {F : Fns} {m : MachineData}
 
 /-- Child `i`'s tag byte at a cut is the entry's, 0 or 1. -/
 theorem tag_ro (hpre : Pre K Kc F m) {st : MachineState} (hB : Body K m st) {i : Nat} (hi : i < nCh m) :
@@ -91,7 +91,7 @@ theorem win_kept (hpre : Pre K Kc F m) {d : DataMem} (hk : Kept m.dmem d) {b : B
   unfold NoWrap at hn
   omega_only [h1, h2, hw, hs, wG, hn]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The bytes `p + (q - p)` of a range are its bytes. -/
 theorem in_blk {p q : BitVec 64} {n : Nat} {P : BitVec 64 → Prop} (h : ∀ i < n, P (p + BitVec.ofNat 64 i))
     (hq : InRange p n q) : P q := by

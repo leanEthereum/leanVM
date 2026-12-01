@@ -31,7 +31,7 @@ theorem frameOk_spec {S : SState} (h : frameOk S = true) :
   exact ⟨h.1.1.1.1.1.1.1, h.1.1.1.1.1.1.2, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- At `out`'s writes (directive 48): the line in EAX. -/
 structure At48 (k : Nat) (m : MachineData) (src L buf : BitVec 64) (st : MachineState) : Prop where

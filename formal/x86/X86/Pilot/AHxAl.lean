@@ -15,7 +15,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Execute_alloc_be46df7b X86.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`cpu::execute::alloc`**, placed anywhere: its contract, given its callees'. -/
 theorem spec {k : Nat} (hp : Placed code k)

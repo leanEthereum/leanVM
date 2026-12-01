@@ -24,7 +24,7 @@ open X86.Pilot.VecLanes (G0 G1)
 
 section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `Pre` with no table: `tAl`, `t0`, `t1` from the loaded image, alignments from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where
@@ -81,7 +81,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
 
 section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Pre` with no table: `mAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -149,7 +149,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`fromIterGp`, its tables from the image**: under `PreImg`. -/
-theorem fromIterGpImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem fromIterGpImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.From_iter_8f0289cc.offset) FromIterGp.PreImg FromIterGp.Post :=
   (_root_.X86.Pilot.fromIterGp h hlibc).pre fun _ hm => hm.toOld
 
@@ -167,7 +167,7 @@ open X86.Pilot.LayerMulAdd (mulP pxor tV)
 section
 
 variable [AllocModel]
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `gAl` from the loaded image, alignments from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where
@@ -223,7 +223,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot.PushKit
 
 section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Pre` with no table: `floorsAt`, `basesAt`, `widthsAt`, `swEndAt`, `swStartAt`, `bAAt`, `bCAt`, `ck2At`, `ck3At`,
 `rcAt`, `gMAt`, `cJt`, `lJt` from the loaded image. -/

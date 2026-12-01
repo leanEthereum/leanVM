@@ -20,7 +20,7 @@ open X86.Pilot.DropCoord (szOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-- **`Body` and the pending drops through writes of the frame** `[0, 19608)`. -/
 theorem frStep (hpre : Pre K Kn M m) {st : MachineState} (hB : Body K m st) {ps : List Pd}
@@ -94,7 +94,7 @@ theorem within2 (hpre : Pre K Kn M m) {d d' : MachineData} (hk : Kept m.dmem d.d
     dsimp only at hlo hhi
     exact .inr (by rw [inRange_iff (by rw [f2]; omega), f2]; omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The instructions' vector through writes** off its header and its block. -/
 theorem OpsAt.keep {d d' : DataMem} {v : BitVec 64} {ops : List (List Nat)} (h : OpsAt d v ops)
     {X : BitVec 64 → Prop} (hs : SameOutside d d' X) (hv : ∀ i < 24, ¬X (v + BitVec.ofNat 64 i))
@@ -117,7 +117,7 @@ theorem OpsAt.keep {d d' : DataMem} {v : BitVec 64} {ops : List (List Nat)} (h :
   rw [hp]
   exact ⟨(FvPHd.opAt_keep hs40).trans o1, FvPHd.opOk_keep o2 fun i hi => hs40 i (by omega), o3⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The instructions' block**, its `free` pending, is not data memory at the entry. -/
 theorem ops_fresh {d : MachineData} {ops : List (List Nat)} (h : OpsAt d.dmem (fa m 480) ops)
     (hO : ∀ p ∈ opsDrop m d.dmem, PdOk K m d p) :
@@ -178,7 +178,7 @@ theorem live_fr (hpre : Pre K Kn M m) {d d' : DataMem} {X : BitVec 64 → Prop} 
 
 /-! ## The model -/
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem h0_run {g : List UInt8} {r : List Nat × List (List Nat)} {rest : List UInt8}
     (h : opsAll.run g = some (r, rest)) : (hintsPre 0).run g = some ((r.1, r.2, 0, []), rest) := by
   unfold opsAll at h
@@ -193,7 +193,7 @@ theorem h0_run {g : List UInt8} {r : List Nat × List (List Nat)} {rest : List U
   show (pure ((0 : Nat), ([] : List (Nat × List HintV))) : Rd _).run g2 = _
   exact FvPHd.run_pure.mpr ⟨rfl, rfl⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem nH_of {r : List Nat × List (List Nat)} {rest : List UInt8} (h : opsAll.run (guestOf m) = some (r, rest)) :
     nH m = r.1.getD 2 0 := by
   unfold opsAll at h
@@ -204,7 +204,7 @@ theorem nH_of {r : List Nat × List (List Nat)} {rest : List UInt8} (h : opsAll.
   unfold nH
   rw [h1]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem hd_lt3 {r : List Nat × List (List Nat)} {rest : List UInt8} (h : opsAll.run (guestOf m) = some (r, rest))
     (j : Nat) : r.1.getD j 0 < 2 ^ 32 := by
   unfold opsAll at h
@@ -226,7 +226,7 @@ theorem jt4_words {d : MachineData} (h : ImageLoaded d) :
     (by simpa using ht)
   simpa [Drop4.jtT] using this
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem jt4_item : FvPHd.itemLe Drop4.jtL 128 = true := by decide +kernel
 
 /-- `Drop4`'s precondition with no element at the dangling 8, RSP 8 below the frame. -/

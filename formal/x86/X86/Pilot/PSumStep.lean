@@ -26,9 +26,9 @@ open X86.Pilot.ADCallees (InAny blkR ImgByte ImgApart)
 theorem lcpi301 : ((X86.Code.image.find ".LCPI.Leaves_4f5325c5.5").map fun p => usizes p.1) = some 16 := by decide +kernel
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- Region 0's offset `o + 16` is the frame's offset `o`. -/
 theorem r0_add (m : MachineData) (o : Nat) : r0 m + BitVec.ofNat 64 (o + 16) = B m + BitVec.ofNat 64 o := by
   rw [b_r0, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_comm]

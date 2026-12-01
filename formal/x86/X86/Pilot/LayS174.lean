@@ -30,7 +30,7 @@ theorem eq0N {a : Nat} (ha : a < 2 ^ 64) :
   rw [eqN, lt64 ha, lt64 (n := 0) (by decide)]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **After a pair's butterfly.** -/
 theorem s174 {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {pb : BitVec 64} {c p : Nat}

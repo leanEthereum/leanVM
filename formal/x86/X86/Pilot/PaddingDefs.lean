@@ -52,7 +52,7 @@ def capO (m m' : MachineData) : Nat := capW m'.dmem (outOf m)
 def ptrO (m m' : MachineData) : BitVec 64 := ptrW m'.dmem (outOf m)
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The stack: `stack + 1192` bytes below the return address (the callees' windows below the frame). -/
 def W (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 (stack + 1192)
@@ -106,7 +106,7 @@ theorem geo {m : MachineData} (hpre : Pre m) :
   exact ⟨toNat_below h, (toNat_below (x := rspOf m) (c := 512) (by omega_only [h]) : (MallocKit.R 512 m).toNat = _),
     h, by omega_only [w]⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem f512 (m : MachineData) : F m + BitVec.ofNat 64 512 = rspOf m := below_add _ _
 
 end

@@ -19,7 +19,7 @@ open X86.Pilot.DropCall X86.Pilot.FvPModel X86.Pilot.FvPDefs X86.Pilot.FvPCuts
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **A point of the tail** at directive `j`: `Body`, the pending drops `ps`, the frame's words `ws`. -/
 structure TP (k K : Nat) (m : MachineData) (j : Nat) (ps : List Pd) (ws : List (Nat × BitVec 64))

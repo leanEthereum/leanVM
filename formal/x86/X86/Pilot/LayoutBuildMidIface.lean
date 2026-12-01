@@ -43,7 +43,7 @@ def isSpare (j c : Nat) : Prop := kBase ≤ c ∧ (c < kBase + 15 ∨ kBase + 65
 instance (j c : Nat) : Decidable (isSpare j c) := by unfold isSpare; infer_instance
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The windows at the split's progress `(d, c)`**: `(pointer, length)`; `(8, 0)` for a column not carved yet. -/
 def winS (m : MachineData) (Q : BitVec 64) (d c c' : Nat) : BitVec 64 × BitVec 64 :=
@@ -79,7 +79,7 @@ def LPw (m : MachineData) (P : BitVec 64) (cap : Nat) : List (Nat × BitVec 64) 
   [(600, BitVec.ofNat 64 cap), (608, P), (616, BitVec.ofNat 64 (lanes * steps m))]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **What every cut of `MidOk` keeps**, over the buffers `bs` (`g_powers`' first, `q`'s second). -/
 structure MK (D : Nat) (m : MachineData) (G Q : BitVec 64) (bs : List (BitVec 64 × Nat)) (d : MachineData) :

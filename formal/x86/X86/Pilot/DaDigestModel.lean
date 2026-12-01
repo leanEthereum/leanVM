@@ -132,7 +132,7 @@ def digestOf (rb : List UInt8) (s : Sponge) (n : Nat) : KeccakState :=
     List.replicate 16 0)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`Sponge::duplex`'s contract is the model's step.** -/
 theorem duplex_spec {m m' : MachineData} (hpre : Duplex.Pre m) (hq : Duplex.Post m m') :

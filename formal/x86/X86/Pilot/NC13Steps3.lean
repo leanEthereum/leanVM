@@ -68,7 +68,7 @@ theorem walk_avoid [Labels] {m d : MachineData} {R : List (BitVec 64 × Nat)} {v
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The task range**: the first task's head, or for an empty range the block's tail with the messages zero. -/
 theorem bstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreX m) {b : Nat} (st : MachineState)

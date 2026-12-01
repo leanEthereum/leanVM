@@ -65,7 +65,7 @@ theorem len_ok {ps : List (CE × BitVec 64)} {m : MachineData} {t i j : Nat} (hb
   have := rowL_len m t i
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The bus loop's head at claim `j`. -/
 structure At31 (k : Nat) (m0 : MachineData) (j : Nat) (st : MachineState) : Prop where

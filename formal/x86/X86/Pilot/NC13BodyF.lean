@@ -59,7 +59,7 @@ theorem red_mulU (a b : GkrMsgModel.V8) (e c : Nat) :
     ReduceMap.red64 (mulU8 a b e c 0) (mulU8 a b e c 1) = mul8 a b e c := rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The fold turns' facts through writes to the stack.** -/
 theorem fi_keep {m : MachineData} (hpre : PreX m) {b task t j : Nat} {d d' : MachineData} (h : FI m b task t j d)

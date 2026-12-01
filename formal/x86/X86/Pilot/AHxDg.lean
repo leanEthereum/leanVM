@@ -31,7 +31,7 @@ theorem mk_eval [Labels] {E : Env} {db : BitVec 64} (h : E.load 0 88 8 = db) : m
   unfold mkS mkB
   simp only [Sym.eval, SBool.eval, h]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem step101 {k : Nat} (hp : Placed code k) (hbb : Spec (Labels.label bbL) BitsBase.Pre BitsBase.Post)
     (hgp : Spec (Labels.label gpL) GPow.Pre GPow.Post) (hput : PutSpec) {m : MachineData} (hb : BP m)

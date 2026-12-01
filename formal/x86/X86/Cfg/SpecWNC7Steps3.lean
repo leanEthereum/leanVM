@@ -21,7 +21,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.NC7Inv1 X86.Pilot.NC7Ste
 open X86.Cfg
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A call to `calloc`** with a nonnull result, RSP at the frame's base: the frame's words kept. -/
 theorem calloc_stepW {k i : Nat} {env : Env} {st : MachineState} {R : MachineState → Prop} {m : MachineData}

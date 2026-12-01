@@ -33,7 +33,7 @@ def lw100 (m : MachineData) (s : Nat) : List (Nat × BitVec 64) :=
   [(48, BitVec.ofNat 64 (s + 1)), (56, BitVec.ofNat 64 (2 ^ 64 - c16 m s)), (64, BitVec.ofNat 64 (c16 m s))]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The outer head** (78), before segment `s`. -/
 structure H78 (k D : Nat) (m : MachineData) (blk p : BitVec 64) (s : Nat) (st : MachineState) : Prop where

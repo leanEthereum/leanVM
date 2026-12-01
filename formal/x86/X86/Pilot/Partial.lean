@@ -79,7 +79,7 @@ def Post (m m' : MachineData) : Prop :=
     SameOutside m.dmem m'.dmem (fun q => InRange (outOf m) 64 q ∨ InRange (zoneOf m) 64 q) ∧ Saved m m'
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre

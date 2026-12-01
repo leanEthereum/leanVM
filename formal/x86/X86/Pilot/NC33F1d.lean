@@ -16,7 +16,7 @@ open X86.Pilot.XmulXAtF128 (hAt2 xAt2)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A read of `F`**: coefficient `c + j`, the loop's next head. -/
 theorem sB {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (hj : j < 7)
@@ -74,7 +74,7 @@ theorem rowTail {k : Nat} (hrow : Spec (Labels.label rowL) WhirRow.Pre WhirRow.P
     fs_succ (fs_keep hpre (by omega) hfs hf2 (fun p hp => by rcases hp with h | h <;> unfold FR at * <;> omega))
       (by rw [hd2]; exact hw0) (by rw [hd2]; exact hw1)⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- The last turn's frame. -/
 theorem lastFr {m : MachineData} {lim : List (Nat × Nat × Nat)} (hl : lim = [(0, 120, 128), (0, 1232, 1248)])
     {p : BitVec 64} (h : ∃ q ∈ lim, (Fb m).toNat + q.2.1 ≤ p.toNat ∧ p.toNat < (Fb m).toNat + q.2.2) :

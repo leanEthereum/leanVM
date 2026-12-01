@@ -16,7 +16,7 @@ open X86.Pilot.WdcLoopKit (walkFr)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`folds = vec![6]` and the second `malloc`**, the registry kept. -/
 theorem stepALv {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost))

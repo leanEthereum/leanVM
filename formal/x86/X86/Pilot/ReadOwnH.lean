@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {k : Nat}
+variable [AllocModel] [XHostV] {k : Nat}
 
 theorem cd_regs {m : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hD : AtO k (m0' m) 48 (allocO (m0' m) 48 328) cD P g st) :
@@ -25,7 +25,7 @@ theorem cd_regs {m : MachineData} {P : (Nat → BitVec 64) → MachineData → P
   rw [show g 17 = rspOf m - BitVec.ofNat 64 48 from hD.fixed.base_eq, show g 5 = MOf m from hD.fixed.regs .rdi]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of `self` is in no slot of the block. -/
 theorem notSlotM {m : MachineData} {g : Nat → BitVec 64} {d : DataMem} (R : Room m g d) {q : BitVec 64}
     (hq : InRange (MOf m) 144 q) : ¬InRange (ptrAt d (RV m)) (capAt d (RV m) * 4) q :=

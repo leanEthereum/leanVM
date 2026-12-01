@@ -15,7 +15,7 @@ open X86.Sym X86.Code.F.Leaf_coord_at_a248cf66 X86.Pilot.CoordModel X86.Pilot.Xm
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 theorem envR {m : MachineData} (hpre : Pre m) {d : MachineData} (hcf : CallFrame m (B m) (ws m) d) (ret : BitVec 64) :
     (Env.ofMachine d [(B m, 72)] (fun _ => 0) ret).WF := by
@@ -27,14 +27,14 @@ theorem envR {m : MachineData} (hpre : Pre m) {d : MachineData} (hcf : CallFrame
   clear g1 g2 hpre_kNw
   env_auto
 
-omit [XHost] in
+omit [XHostV] in
 theorem sub1 {n : Nat} (h : n < 2 ^ 64) (h1 : 1 ≤ n) :
     BitVec.ofNat 64 n - BitVec.ofNat 64 1 = BitVec.ofNat 64 (n - 1) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem add32 (q : BitVec 64) (j : Nat) :
     BitVec.ofNat 64 32 + (q + BitVec.ofNat 64 (32 * j)) = q + BitVec.ofNat 64 (32 * (j + 1)) := by
   rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add]

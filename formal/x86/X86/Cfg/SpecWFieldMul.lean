@@ -36,7 +36,7 @@ theorem mem_nil_of_ww {S : SState} (h : writesWithin S [] = true) : S.mem = [] :
 abbrev Wt (_ : MachineData) : BitVec 64 → Prop := fun _ => False
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The contract**: placed anywhere, `lanes::x86::mul` returns the product. -/
 theorem specWX {k : Nat} (hp : Placed code k) : SpecW (Host.addrOf k) Pre Wt Post := by
@@ -104,7 +104,7 @@ theorem updateL_w : allWithin (run code jumps cuts 26 SA) [(0, 0, 16)] = true :=
 theorem restoreL_nil : allWithin (run code jumps cuts 31 SX) [] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: `y`, the stack below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := fun p => InRange (y m) (16 * n m) p ∨ InRange (F m) 64 p

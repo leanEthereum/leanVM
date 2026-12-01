@@ -39,7 +39,7 @@ theorem ptrs_ok [Labels] {m : MachineData} {d : MachineData} {R : List (BitVec 6
   exact ⟨hrg.r12.trans (eval_ptr hR 264).symm, hrg.r13.trans (eval_ptr hR 80).symm,
     hrg.rsp.trans (eval_ptr hR 16).symm, trivial⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A fold index's end**: the store after the last fold index, else the next one's head. -/
 theorem e79Ok {k : Nat} (hp : Placed code k) : NC39Iface.E79Ok k := by

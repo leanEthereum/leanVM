@@ -42,7 +42,7 @@ structure L53 (m : MachineData) (e : DataMem) : Prop where
   clt : clA m < 2 ^ 28
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The point 53: the powers' pointer in RAX. -/
 structure H53 (k : Nat) (m : MachineData) (e : DataMem) (st : MachineState) : Prop where

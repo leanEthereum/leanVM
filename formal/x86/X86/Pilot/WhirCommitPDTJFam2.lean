@@ -19,11 +19,11 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost] {m : MachineData} {c : BitVec 64} {cn : Nat}
+variable [AllocModel] [XHostV] {m : MachineData} {c : BitVec 64} {cn : Nat}
 
 theorem cs_pos (hA : At m c cn) : 0 < csA m := by rw [hA.pw]; exact Nat.two_pow_pos _
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem task_lt {t j : Nat} (ht : t < nOf m) (hj : j < csA m) :
     csA m * t + j < csA m * nOf m := by
   have : csA m * (t + 1) ≤ csA m * nOf m := Nat.mul_le_mul_left _ ht

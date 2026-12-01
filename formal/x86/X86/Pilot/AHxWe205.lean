@@ -51,7 +51,7 @@ theorem sat_eval [Labels] {E : Env} {m : MachineData} (h88 : (Sym.load 0 88 4).e
     simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, hs]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from `bits_base`: see the module doc. -/
 structure A225 (k : Nat) (m : MachineData) (st : MachineState) : Prop where

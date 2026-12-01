@@ -17,7 +17,7 @@ open X86.Pilot.MessageSteps2
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A task's head**: the accumulators zeroed by `memset`. -/
 theorem tstepW {k : Nat} (hp : Placed code k) (hms : SpecW (Labels.label "memset") Memset.Pre Memset.Wt Memset.Post)
@@ -244,7 +244,7 @@ open X86.Pilot.XmulXAt (redX redX_eval)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Past a task's vectors**: its accumulators' sums into the item's; the next task, or past the item. -/
 theorem sstepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i t : Nat} (st : MachineState)
@@ -327,7 +327,7 @@ open X86.Pilot.MessageSteps2 X86.Pilot.MessageSteps3
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A vector's head**: its checks, then `partial` (`per < 8`, `eq`'s values at 1216) or the eight values' load. -/
 theorem nstepW {k : Nat} (hp : Placed code k) (hpart : SpecW (Labels.label partialL) Partial16.Pre Partial16.Wt

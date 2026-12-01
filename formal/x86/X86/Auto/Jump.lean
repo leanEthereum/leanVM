@@ -141,7 +141,7 @@ theorem ultLit_eval {w : Width} (hw : w = .W32 ∨ w = .W64) {x : Sym} {n c : Na
 end
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A walk whose leaves pass a decided check**, each passing leaf continued. -/

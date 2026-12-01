@@ -18,7 +18,7 @@ open X86.Pilot.ADCallees.RoundAD (selfOf msOf csOf uOf mOf hdrs blks msg smp)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K : Nat} {m : MachineData}
 
 /-- The entry's ranges through the walk from 196 and `fold`, given the bytes they keep. -/
 theorem post6_ranges (hpre : Pre K m) {k : Nat} {st : MachineState} (hA : A196 k K m st) {d2 : DataMem}

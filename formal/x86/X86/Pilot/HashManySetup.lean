@@ -144,7 +144,7 @@ end
 /-! ## The pushes and the alignment -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- After the alignment. -/
 structure P10 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -192,7 +192,7 @@ theorem entryE {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
     rw [ptr0 rfl]
     rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem al32 (x : BitVec 64) (h : x.toNat % 32 = 0) :
     CmpOp.apply .eq .W8 (BinOp.apply .and .W8 x (BitVec.ofNat 64 31)) (BitVec.ofNat 64 0) = true := by
   simp only [CmpOp.apply, beq_iff_eq]
@@ -202,14 +202,14 @@ theorem al32 (x : BitVec 64) (h : x.toNat % 32 = 0) :
   rw [show (31 : Nat) = 2 ^ 5 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem mask63 (x : BitVec 64) (h : x.toNat < 2 ^ 63) :
     BitVec.ofNat 64 9223372036854775680 &&& x = BitVec.ofNat 64 (128 * (x.toNat / 128)) := by
   rw [BitVec.and_comm, ← maskN (x := x.toNat) (B := 63) (k := 7) h (by decide) (by decide), BitVec.ofNat_toNat,
     BitVec.setWidth_eq]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem toNat_bv (x y : BitVec 64) (h : x.toNat = y.toNat) : x = y := BitVec.eq_of_toNat_eq h
 
 /-- **The setup**: the asserts, the frame's words; to the first group's head, or past the groups. -/

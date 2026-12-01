@@ -23,7 +23,7 @@ open X86.Code.F.Layout_build_449cb0cf (code jumps b61Offset)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The padding row freed** (directive 550): `Body`, the frame's words, the order bytes, the outputs, the
 columns to `t`. -/

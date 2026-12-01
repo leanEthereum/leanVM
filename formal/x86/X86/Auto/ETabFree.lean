@@ -22,7 +22,7 @@ open X86.Pilot.EqTab (eqTab Z K Tbl)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k D : Nat} {m : MachineData}
 
 /-- **What a free keeps**: from the cut `d` (its leaf writing the return slot alone) to after `free`, every byte
 outside the block, the registry and the window below the frame (with the return slot). -/
@@ -92,12 +92,12 @@ theorem toHeap (hpre : Pre D m) {J : List (BitVec 64 × Nat)} (hJ : J1 m J) {A :
       exact sep_fresh hpre.old.oMap hx.2.1
     · simp at hb
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `J1` of a sublist. -/
 theorem J1.filter {J : List (BitVec 64 × Nat)} (hJ : J1 m J) (p : BitVec 64 × Nat → Bool) : J1 m (J.filter p) :=
   ⟨fun o ho => hJ.1 o (List.mem_filter.mp ho).1, fun o ho => hJ.2 o (List.mem_filter.mp ho).1⟩
 
-omit [XHost] in
+omit [XHostV] in
 open Classical in
 /-- `JAll` after a free of `[x, x + l)`: every other byte as at the cut. -/
 theorem jallFree {J : List (BitVec 64 × Nat)} (hJ : J1 m J) {d d2 : DataMem} (hJa : JAll m J d) {x : BitVec 64}

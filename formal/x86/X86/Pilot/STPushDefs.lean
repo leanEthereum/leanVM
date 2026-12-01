@@ -80,7 +80,7 @@ structure P (m : MachineData) (r : BitVec 64) (d : MachineData) : Prop where
 
 /-- From directive 10: the return, the push onto the vector at `r` done, the callee-saved registers the caller's, data
 memory outside the old block kept. -/
-def TPost [XHost] (m : MachineData) (r : BitVec 64) (d : MachineData) (st : MachineState) : Prop :=
+def TPost [XHostV] (m : MachineData) (r : BitVec 64) (d : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
     VPush r (ewords m) d.dmem st.data.dmem (InRange (W m) (stack + 328)) ∧
     (∀ q, calleeSaved q = true → reg st.data q = reg m q) ∧

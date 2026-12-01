@@ -47,9 +47,9 @@ theorem mem_rc_lev {t : Nat} (ht : t < 3) (h : r ∈ levBlks d (fa m (1728 + 24 
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A vector of 16-byte elements in place**, its header and block kept. -/
 theorem vec16_keep {d d' : DataMem} {v : BitVec 64} (h : VecAt d v 16) (hh : Ag d d' v 24)
     (hb : Ag d d' (blkR d v 16).1 (blkR d v 16).2) (hl : (blkR d v 16).2 ≠ 0 → live d' (blkR d v 16).1 =
@@ -65,7 +65,7 @@ theorem vec16_keep {d d' : DataMem} {v : BitVec 64} (h : VecAt d v 16) (hh : Ag 
     (fun h0 => (h.own h0).2.2.2.2.2), vecE_move h w8 w16 (ag_comm hb), ?_, hc⟩
   simp only [blkR, blkAt_eq, w8, hc]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`RC` through writes** that keep its blocks and miss the frame's words `RC` reads, the transcript's state
 kept. -/
 theorem RC.keepAg {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
@@ -155,15 +155,15 @@ def avoidR : List (Nat × Nat) :=
 def limR (lim : List (Nat × Nat × Nat)) : Bool :=
   lim.all fun p => avoidR.all fun r => decide (p.2.2 ≤ r.1) || decide (r.2 ≤ p.2.1)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem flat3' {β : Type} (f : Nat → List β) : (List.range 3).flatMap f = f 0 ++ (f 1 ++ f 2) := by
   simp [List.range_succ]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem map3 {β : Type} (f : Nat → β) : (List.range 3).map f = [f 0, f 1, f 2] := by
   simp [List.range_succ]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem perm6 {α : Type} [BEq α] [LawfulBEq α] (T : List α) (P Ch s0 s1 s2 : α) (a0 b0 a1 b1 a2 b2 : List α) :
     (T ++ P :: Ch :: ((a0 ++ [s0] ++ b0) ++ ((a1 ++ [s1] ++ b1) ++ (a2 ++ [s2] ++ b2)))).Perm
       ((T ++ P :: Ch :: ((a0 ++ b0) ++ ((a1 ++ b1) ++ (a2 ++ b2)))) ++ [s0, s1, s2]) :=
@@ -171,7 +171,7 @@ theorem perm6 {α : Type} [BEq α] [LawfulBEq α] (T : List α) (P Ch s0 s1 s2 :
     simp only [List.count_append, List.count_cons, List.count_nil]
     omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- A round's cut's blocks as `rcBlks ++ spBlks`. -/
 theorem own_cs {K : Nat} {m : MachineData} {d : DataMem} (h : Own K m d (treeBlks d (fa m 2080) ++
     (word d (fa m 88), 16 * (word d (fa m 128)).toNat) :: blkR d (fa m 376) 16 ::

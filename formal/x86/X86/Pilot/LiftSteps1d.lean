@@ -21,7 +21,7 @@ open X86.Sym X86.Model X86.Code.F.New_call_95ffed1d X86.Pilot.LiftWalks X86.Pilo
 theorem cpO_range : ∀ w < 16, 192 ≤ cpO w ∧ cpO w + 8 ≤ 352 := by decide
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A frame word kept by a callee writing frame bytes `[a, a + n)`. -/
 theorem fwd_call {m : MachineData} (hpre : Pre m) {d d' : DataMem} {a n : Nat}

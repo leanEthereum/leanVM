@@ -22,7 +22,7 @@ open X86.Pilot.Duplex (selfOf nOf inp)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `rhoAt`, `piAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -98,12 +98,12 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`grindCheck`, its tables from the image**: under `PreImg`. -/
-theorem grindCheckImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem grindCheckImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Grind_check_b736ba0a.offset) GrindCheck.PreImg GrindCheck.Post :=
   (_root_.X86.Pilot.grindCheck h).pre fun _ hm => hm.toOld
 
 /-- **`grindCheck2`, its tables from the image**: under `PreImg`. -/
-theorem grindCheck2Img [XHost] (h : Host.prog = X86.Code.prog) :
+theorem grindCheck2Img [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Grind_check_b736ba0a.offset) GrindCheck.PreImg RVGrind.Post2 :=
   (_root_.X86.Pilot.grindCheck2 h).pre fun _ hm => hm.toOld
 
@@ -122,7 +122,7 @@ open X86.Pilot.SpongeModel (spongeOf len_pending spongeOf_congr sample_spec)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `rhoAt`, `piAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -176,12 +176,12 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`skipSamples`, its tables from the image**: under `PreImg`. -/
-theorem skipSamplesImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem skipSamplesImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Skip_samples_42bcc216.offset) SkipSamples.PreImg SkipSamples.Post :=
   (_root_.X86.Pilot.skipSamples h).pre fun _ hm => hm.toOld
 
 /-- **`skipSamples2`, its tables from the image**: under `PreImg`. -/
-theorem skipSamples2Img [XHost] (h : Host.prog = X86.Code.prog) :
+theorem skipSamples2Img [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Skip_samples_42bcc216.offset) SkipSamples.PreImg RVSkipS.Post2 :=
   (_root_.X86.Pilot.skipSamples2 h).pre fun _ hm => hm.toOld
 
@@ -199,7 +199,7 @@ open X86.Pilot.SpongeModel (spongeOf len_pending spongeOf_congr)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `rhoAt`, `piAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -283,7 +283,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`nextScalar`, its tables from the image**: under `PreImg`. -/
-theorem nextScalarImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem nextScalarImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Next_scalar_de082897.offset) NextScalar.PreImg NextScalar.Post :=
   (_root_.X86.Pilot.nextScalar h).pre fun _ hm => hm.toOld
 
@@ -301,7 +301,7 @@ open X86.Pilot.Finalize (kfL zS zS_eval)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -335,7 +335,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`fsAbsorb`, its tables from the image**: under `PreImg`. -/
-theorem fsAbsorbImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem fsAbsorbImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Absorb_b294ecf2.offset) FsAbsorb.PreImg FsAbsorb.Post :=
   (_root_.X86.Pilot.fsAbsorb h).pre fun _ hm => hm.toOld
 

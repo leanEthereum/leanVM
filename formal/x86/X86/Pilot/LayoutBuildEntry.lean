@@ -40,9 +40,9 @@ theorem ofNat_eq0 {x : Nat} (hx : x < 2 ^ 64) : (BitVec.ofNat 64 x == 0#64) = de
     simp [this, h]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem f_off {D : Nat} {m : MachineData} (hN : Nums D m) (o : Nat) (ho : o < 752) :
     F m + BitVec.ofNat 64 o = B0 m + BitVec.ofNat 64 (o + 8) := by
   have r0 := hN.r0

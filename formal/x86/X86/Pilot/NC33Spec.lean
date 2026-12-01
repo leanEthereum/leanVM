@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_e2812849 X86.Pilot.NC33Walks
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The callees' contracts. -/
 structure Callees : Prop where
@@ -154,7 +154,7 @@ theorem chunk (st : MachineState) (hH : H23 k m i st) :
 end
 
 /-- **The contract**: placed anywhere, the task writes each of its chunks `G + alpha F + beta X F`. -/
-theorem spec [XHost] {k : Nat} (hp : Placed code k) (hc : Callees) : Spec (Host.addrOf k) Pre Post := by
+theorem spec [XHostV] {k : Nat} (hp : Placed code k) (hc : Callees) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   refine Eventually.bind (entry hp hpre) fun st h => ?_
   rcases h with hH | hX

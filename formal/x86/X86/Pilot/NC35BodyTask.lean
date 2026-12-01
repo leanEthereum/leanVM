@@ -15,7 +15,7 @@ open X86.Sym X86.Pilot.NC35Model X86.Pilot.NC35Body
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The prelude** (32 to 134): from a task's head to the `h` loop's head at the range's first block, the head's
 memory the cuts' `d0`. -/

@@ -25,7 +25,7 @@ theorem err_prev {m : MachineData} {t : Nat} (h : (runRS m (t + 1)).err = false)
   | false => rfl
   | true => rw [run_stop h' 1] at h; rw [h'] at h; exact h
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **At the store**: the vector with room, its length in R12, the challenge in RBX:RBP. -/
 structure St (k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop where

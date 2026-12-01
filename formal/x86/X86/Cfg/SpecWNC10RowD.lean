@@ -18,7 +18,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NC10Model X86.Pilot.NC10StageMod
 open X86.Pilot.NC10RowCuts
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 variable {k : Nat} {cv : Cv} {BP : MachineData → Prop} (hs : StepsW k cv BP) {m : MachineData} (hpre : Pre m)
   (hbp : BP m) {t j : Nat} {c p : BitVec 64} {i : Nat}
 include hs hpre hbp
@@ -67,7 +67,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NC10Model X86.Pilot.NC10StageMod
 open X86.Pilot.NC10RowCuts
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **One row from its steps.** -/
 theorem rowOkW {k : Nat} {cv : Cv} {BP : MachineData → Prop} (hs : StepsW k cv BP) : RowOkW k cv BP :=
@@ -91,7 +91,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Code.F.New_call_f142c997 X86.Pilot.NC1
 open X86.Pilot.NC10RowModel X86.Pilot.NC10RowCuts X86.Pilot.NC10RowPre X86.Pilot.NC10RowTab
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 
@@ -105,7 +105,7 @@ open X86.Pilot.NC10RowModel X86.Pilot.NC10RowCuts X86.Pilot.NC10RowPre X86.Pilot
 
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 end
 

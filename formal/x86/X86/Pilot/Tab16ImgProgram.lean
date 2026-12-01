@@ -26,7 +26,7 @@ open X86.Pilot.TransposeProg (mapped_in fresh_none inN ofNatT)
 
 section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `m0At`, `m0Al`, `m1At`, `m1Al` from the loaded image, alignments from `Aligned`;
 the single-thread ambient state (`Amb`) as `Pre`'s. -/
@@ -92,7 +92,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 section
 
 variable [AllocModel]
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `bAt`, `tAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -207,7 +207,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`cpuFinishClaims`, its tables from the image**: under `PreImg`. -/
-theorem cpuFinishClaimsImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem cpuFinishClaimsImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Cpu_finish_claims_232c408a.offset) SweepFC.PreImg SweepFC.Post :=
   (_root_.X86.Pilot.cpuFinishClaims h hlibc).pre fun _ hm => hm.toOld
 
@@ -224,7 +224,7 @@ open X86.Pilot.EqTableSerial (El eqT TblAt)
 
 section
 
-variable [XHost]
+variable [XHostV]
 variable [AllocModel]
 
 /-- `Pre` with no table: `fAl`, `f0`, `f1` from the loaded image, alignments from `Aligned`. -/
@@ -287,7 +287,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
 end
 
 /-- **`fromSums`, its tables from the image**: under `PreImg`. -/
-theorem fromSumsImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem fromSumsImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hal : ImageFacts2.Aligned)
  :
     Spec (Host.addrOf X86.Code.F.From_sums_9778c5b9.offset) FromSums.PreImg FromSums.Post :=

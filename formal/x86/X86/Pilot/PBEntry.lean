@@ -23,7 +23,7 @@ section
 variable [AllocModel]
 
 /-- **Back from `sorted_firsts(raw)`.** -/
-structure A19 [XHost] (k : Nat) (m : MachineData) (st : MachineState) : Prop where
+structure A19 [XHostV] (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 19)
   rsp : rspOf st.data = B m + BitVec.ofNat 64 16
   cf : CallFrame m (B m) (ws m) st.data

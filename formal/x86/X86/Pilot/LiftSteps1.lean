@@ -38,12 +38,12 @@ theorem eqz {c : Nat} (hc : c < 2 ^ 64) :
 theorem fwd_dmem {m : MachineData} {d d' : DataMem} (h : d' = d) (o : Nat) : fwd m d' o = fwd m d o := by rw [h]
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem cst_dmem {m : MachineData} {d d' : DataMem} (h : d' = d) (hC : Cst m d) : Cst m d' := by rw [h]; exact hC
 
-omit [XHost] in
+omit [XHostV] in
 theorem base_dmem {m : MachineData} {st st' : MachineState} (hB : Base m st) (hd : st'.data.dmem = st.data.dmem)
     (hrsp : rspOf st'.data = G m + BitVec.ofNat 64 32) (hrbp : st'.data.regs.get64 .rbp = st.data.regs.get64 .rbp)
     (hdf : st'.data.df = st.data.df) : Base m st' :=
@@ -54,7 +54,7 @@ theorem blk_dmem {m : MachineData} {h : Nat} {st st' : MachineState} (hb : Blk m
     (hd : st'.data.dmem = st.data.dmem) : Blk m h st' :=
   ⟨hb.ge, hb.lt, by rw [hd]; exact hb.frame, by rw [hd]; exact hb.done⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem outw_dmem {m : MachineData} {d d' : DataMem} (h : d' = d) {f : Nat → Nat → BitVec 64} (hO : OutW m d f) :
     OutW m d' f := by rw [h]; exact hO
 
@@ -72,7 +72,7 @@ theorem svWs_G {m : MachineData} (hpre : Pre m) : ∀ p ∈ svWs m, ∀ j < 8,
 
 /-! ## The entry -/
 
-omit [XHost] in
+omit [XHostV] in
 /-- RSP after the prologue's alignment: the frame's base plus 32. -/
 theorem rsp_al {m : MachineData} (x : BitVec 64) (hx : x = LiftModel.SA m) :
     BinOp.apply .sub .W64 (BinOp.apply .and .W64 x (BitVec.ofNat 64 18446744073709551584)) (BitVec.ofNat 64 2784) =

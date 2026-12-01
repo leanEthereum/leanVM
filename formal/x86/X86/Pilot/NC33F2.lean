@@ -24,7 +24,7 @@ theorem aoff_lt {e c q : Nat} (he : e < 8) (hc : c < 2) (hq : q < 2) : aoff e c 
   unfold aoff; omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `alpha F` and `beta X F`, unreduced: word `q` of coefficient `e`'s limb `c`. -/
 def accF (m : MachineData) (i e c q : Nat) : BitVec 64 :=
@@ -44,7 +44,7 @@ theorem outV_F {m : MachineData} (hs : stk m = false) (i e c : Nat) :
   rw [BitVec.xor_comm (BitVec.extractLsb' 0 64 (kar c _ _ _ _)),
     BitVec.xor_comm (BitVec.extractLsb' 64 64 (kar c _ _ _ _))]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A frame offset added to the frame's address. -/
 theorem fbo (m : MachineData) (o x : Nat) :
     Fb m + BitVec.ofNat 64 o + BitVec.ofNat 64 x = Fb m + BitVec.ofNat 64 (o + x) := by

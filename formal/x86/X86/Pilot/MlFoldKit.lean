@@ -75,7 +75,7 @@ theorem Done.keep {m : MachineData} {blk : BitVec 64} {d d' : DataMem} {c : Nat}
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hX _ (by omega)
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hX _ (by omega)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The table's words** as at the entry. -/
 theorem tab_keep {m d : MachineData} {blk : BitVec 64} (hpre : Pre m) (hb : Body m blk d) {i h : Nat}

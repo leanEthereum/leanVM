@@ -19,7 +19,7 @@ open X86.Pilot.DispatchAlloc (RegKept)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The next slice keeps the registry**: walk `w89`'s leaf 0 writes only slot `j`. -/
 theorem turn89K {k : Nat} {m : MachineData} {v : BitVec 64} {j : Nat} {st st1 : MachineState} (hpre : Pre m)

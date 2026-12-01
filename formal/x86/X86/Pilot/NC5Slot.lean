@@ -34,7 +34,7 @@ theorem wP_succ (m : MachineData) (j : Nat) :
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Slot `j` untouched at its head: every value before any fold chunk. -/
 theorem cur0 {m : MachineData} (hpre : Pre m) {j : Nat} (hge : sOf m ≤ j) (hlt : j < eOf m) {d : DataMem}

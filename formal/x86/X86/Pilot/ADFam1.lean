@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Pilot.DispatchKit
 @[expose] public section
 
 section
-variable [XHost] {a : Addr} {dv : Nat → BitVec 128} {m m1 : MachineData} {s e : Nat}
+variable [XHostV] {a : Addr} {dv : Nat → BitVec 128} {m m1 : MachineData} {s e : Nat}
 
 /-- **What the task reads**, on a range's entry. -/
 structure Same (a : Addr) (m1 : MachineData) (s e : Nat) : Prop where
@@ -33,7 +33,7 @@ structure Same (a : Addr) (m1 : MachineData) (s e : Nat) : Prop where
   s : DotRowsTask.sOf m1 = s
   e : DotRowsTask.eOf m1 = e
 
-omit [XHost] in
+omit [XHostV] in
 theorem same (h : DAt a m) (hi : TaskIn (fam a dv) m s e m1) (hs : s < e) (he : e ≤ a.nr) : Same a m1 s e := by
   have ag : ∀ p, RO a p → m1.dmem.get? p = m.dmem.get? p := fun p hp => hi.shared p (.inl hp)
   have hc : DotRowsTask.clOf m1 = a.C := hi.data.trans h.rd
@@ -65,7 +65,7 @@ theorem same (h : DAt a m) (hi : TaskIn (fam a dv) m s e m1) (hs : s < e) (he : 
   · unfold DotRowsTask.eOf; rw [show m1.regs.get64 .rdx = _ from hsp, BitVec.toNat_ofNat]
     exact Nat.mod_eq_of_lt (show e < 2 ^ 64 by omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A sub-range of the output apart from what the output is apart from. -/
 theorem out_apart (h : DAt a m) (hs : s < e) (he : e ≤ a.nr) {b : BitVec 64} {k : Nat}
     (hA : Apart a.P (16 * a.nr) b k) : Apart (a.P + BitVec.ofNat 64 (16 * s)) (16 * (e - s)) b k := by
@@ -74,7 +74,7 @@ theorem out_apart (h : DAt a m) (hs : s < e) (he : e ≤ a.nr) {b : BitVec 64} {
   rw [e1]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The task's precondition** on a range's entry. -/
 theorem pre_of (h : DAt a m) (hi : TaskIn (fam a dv) m s e m1) (hs : s < e) (he : e ≤ a.nr) :
     DotRowsTask.Pre m1 := by

@@ -71,7 +71,7 @@ theorem inp4 (m : MachineData) (g : Nat) :
   simp only [Nat.mul_add, Nat.add_mul, Nat.mul_one]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Input `i`'s state over memory that keeps the state and the inputs. -/
 theorem fin_congr {m : MachineData} (hpre : Pre m) {d : DataMem} {c : Nat} (hf : SameOutside m.dmem d (Wr m c))

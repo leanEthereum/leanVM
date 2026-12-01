@@ -99,13 +99,13 @@ theorem XS_base {m : MachineData} {Q : BitVec 64} (N : NQ m Q) {j : Nat} (hj : j
   rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
   omega
 
-variable [XHost]
+variable [XHostV]
 
 /-- The store's environment: the frame, the new slot `j`. -/
 abbrev ES (m : MachineData) (Q : BitVec 64) (j : Nat) (d : MachineData) : Env :=
   Env.ofMachine d [(G m, 176), (Q + BitVec.ofNat 64 (24 * j), 24)] (fun _ => 0) 0
 
-omit [XHost] in
+omit [XHostV] in
 theorem ES_wf {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {d0 d : MachineData}
     (hF : Fresh m.dmem d0.dmem Q (24 * szOf m)) (hk : Kept m.dmem d.dmem) (hk0 : Kept d0.dmem d.dmem) {j : Nat}
     (hj : j < szOf m) : (ES m Q j d).WF := by

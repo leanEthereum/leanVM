@@ -56,7 +56,7 @@ structure Pro (m : MachineData) (st : MachineState) : Prop where
   rbx : reg st.data .rbx = reg m .rcx
   r14 : reg st.data .r14 = wit m
 
-variable [XHost]
+variable [XHostV]
 
 /-- The loop over `i` (22). -/
 structure At22 (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where

@@ -51,7 +51,7 @@ def foldH (pp : List UInt8) (e : Nat) (sib : Nat → Dg) (leaf : Dg) : Nat → D
   | z + 1 => stepH pp e z (foldH pp e sib leaf z) (sib z)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 def outOf (m : MachineData) : BitVec 64 := m.regs.get64 .rdi
 def curOf (m : MachineData) : BitVec 64 := m.regs.get64 .rsi
@@ -98,7 +98,7 @@ end
 /-! ## `th` as views -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`th`'s precondition from views**: the window with the return slot and the output owned, the parameter, tweak,
 payload and round constants read. -/
@@ -131,7 +131,7 @@ theorem preTh {d : MachineData}
     by rw [hlen]; exact hS.apart_ro mF mM (Nat.succ_pos _) (Nat.succ_pos _), hrc,
     cR.2.1, hS.apart_ro mF mR (Nat.succ_pos _) (Nat.succ_pos _)⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- Fewer cells of an effect. -/
 theorem Eff.wk {d d' : DataMem} {F F' : List Rng} (h : Eff d d' F)
     (hF : ∀ c ∈ F, ∀ a, In c a → ∃ c' ∈ F', In c' a) : Eff d d' F' :=
@@ -142,7 +142,7 @@ theorem Eff.wk {d d' : DataMem} {F F' : List Rng} (h : Eff d d' F)
     · exact .inr (.inl ha)
     · exact .inr (.inr ha), h.kept⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`th`'s postcondition as an effect.** -/
 theorem postTh {d d' : MachineData} (hq : XmssTh.Post d d') :
     Eff d.dmem d'.dmem [(XmssTh.F d, 1296), (XmssTh.outOf d, 16)] ∧ Saved d d' := by

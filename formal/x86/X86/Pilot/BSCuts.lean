@@ -40,7 +40,7 @@ def rs3L : Label := X86.Code.F.Reserve_b721962b.sym
 def tmL : Label := X86.Code.F.Try_map_d5110cf3.sym
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `New_call_15`'s postcondition with the registry's effect. -/
 def TaskPost (m m' : MachineData) : Prop := NC15Model.Post m m' ∧ DispatchAlloc.RegKept m m'

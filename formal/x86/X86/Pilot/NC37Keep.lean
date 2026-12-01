@@ -45,9 +45,9 @@ theorem ws_le {m : MachineData} : ∀ p ∈ ws m, 328 ≤ p.1 ∧ p.1 + 8 ≤ 38
     exact ⟨by dsimp only; omega, by dsimp only; omega⟩
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 theorem blk_none {m : MachineData} {d : DataMem} {p a : BitVec 64} {n : Nat} (h : Blk m d p n) (ha : InRange p n a) :
     m.dmem.get? a = none := by
   obtain ⟨i, hi, rfl⟩ := in_rep ha
@@ -58,7 +58,7 @@ theorem win_some {m : MachineData} (hpre : Pre m) {L : Nat} (hL : L ≤ stack + 
   have h' : InRange (W 664 m) L a := h
   mapped_at (n := stack + 664 + 8) hpre.stk.wMap (by unfold InRange at h' ⊢; omega)
 
-omit [XHost] in
+omit [XHostV] in
 theorem win_wide {m : MachineData} {L L' : Nat} (hL : L ≤ L') {a : BitVec 64} (h : InRange (Wn m) L a) :
     InRange (Wn m) L' a := by
   unfold InRange at h ⊢
@@ -85,7 +85,7 @@ theorem fr_win {m : MachineData} (hpre : Pre m) {o n : Nat} (hon : o + n ≤ 376
     rw [toNat_add_ofNat _ _ (by omega_only [g0, g2, g3, hon]), g2]
   exact inW_sub hpre (by omega_only []) (by omega_only [e1, g0]) (by omega_only [e1, g0, hon]) h
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The outputs `s..b` within `s..e`. -/
 theorem out_sub {m : MachineData} {b : Nat} (hb : b ≤ eOf m) {a : BitVec 64}
     (h : InRange (outE m (sOf m)) (48 * (b - sOf m)) a) : InRange (outE m (sOf m)) (48 * (eOf m - sOf m)) a := by
@@ -127,7 +127,7 @@ theorem Bs.frame {m : MachineData} (hpre : Pre m) {b : Nat} {d d' : MachineData}
     rw [hn] at this
     exact absurd this (by decide)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- No data memory where a later memory has none, through `Kept`. -/
 theorem none_back {d d' : DataMem} (hk : Kept d d') {a : BitVec 64} (h : d'.get? a = none) : d.get? a = none := by
   rcases hd : d.get? a with _ | x

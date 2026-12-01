@@ -44,7 +44,7 @@ structure CB (d0 d : DataMem) (p : BitVec 64) (n : Nat) : Prop where
   rg : Apart p (24 * n) base size
   lv : live d p = some (24 * n)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The flushes' state after the swap**, the coordinates' bytes off the buffers of `hs`. -/
 structure FSC (m : MachineData) (t : Nat) (d0 : DataMem) (hs : List (BitVec 64)) (st : MachineState) : Prop where

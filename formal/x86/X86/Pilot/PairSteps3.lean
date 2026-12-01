@@ -17,7 +17,7 @@ open X86.Pilot.Along (along)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem alPre {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem d.dmem)
     (hsp : rspOf d = G m + BitVec.ofNat 64 56) {j : Nat} (hj : j < 3) (hsi : d.regs.get64 .rsi = BitVec.ofNat 64 j) :
@@ -27,7 +27,7 @@ theorem alPre {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dm
   · rw [hsp]; exact (mapP hpre hk (by decide) (by decide)).1
   · rw [hsp]; exact (mapP hpre hk (by decide) (by decide)).2
 
-omit [XHost] in
+omit [XHostV] in
 theorem add1 (l : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 l) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (l + 1) := by
   simp only [BinOp.apply, low_W64, ext_W64, ← BitVec.ofNat_add]
 

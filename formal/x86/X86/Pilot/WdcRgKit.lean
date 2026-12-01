@@ -137,7 +137,7 @@ theorem rg_malloc {m d1 d2 : MachineData} (h : RgI m d1.dmem) (hk : Kept m.dmem 
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `PostLv`, and `RegInv` kept. -/
 def PostRg (m m' : MachineData) : Prop := PostLv m m' ∧ (RegInv m.dmem → RegInv m'.dmem)

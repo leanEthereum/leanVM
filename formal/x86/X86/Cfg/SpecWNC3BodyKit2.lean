@@ -47,7 +47,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NC3Kit
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The stack from its bottom to the frame's top: in the window. -/
 theorem covLo {m : MachineData} (hpre : Pre m) (p : BitVec 64) (h : Lo m p) : Wt m p := by
@@ -56,7 +56,7 @@ theorem covLo {m : MachineData} (hpre : Pre m) (p : BitVec 64) (h : Lo m p) : Wt
   exact .inr (.inl (inRange_of_nat (by unfold KN; omega_only [g5]) (by omega_only [h])
     (by unfold KN; omega_only [h, g2, g3, g4])))
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block fresh since `d0`, `m`'s memory kept to `d0`: not data memory at the entry, in the window. -/
 theorem covBlk {m : MachineData} {d0 : DataMem} (hk0 : Kept m.dmem d0) {p : BitVec 64} {n : Nat}
     (hf : ∀ b < n, d0.get? (p + BitVec.ofNat 64 b) = none) (hnw : NoWrap p n) (a : BitVec 64)

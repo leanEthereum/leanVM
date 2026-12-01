@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from the push of claim `j`. -/
 structure At41 (k : Nat) (m0 : MachineData) (j : Nat) (st : MachineState) : Prop where
@@ -135,7 +135,7 @@ theorem busCall {k : Nat} (hp : Placed code k) (hspec : Spec (Labels.label pcL) 
       (hcs' .r15 rfl).trans hA.r15, hlt, hcf2, words_push hpre hcf1.kept hM1 hZ hwt1 (by simp [wsT, wsB]),
       ⟨_, by rw [List.map_append, hps, busL_succ]; rfl, hM2⟩⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The bus loop's end test `16 N = 16 + 16 j`. -/
 theorem endTest [Labels] {E : Env} {a b : Nat} (h1 : E.regs .r13 = BitVec.ofNat 64 a)
     (h2 : E.regs .rbx = BitVec.ofNat 64 b) (ha : a < 2 ^ 64) (hb : b + 16 < 2 ^ 64) :

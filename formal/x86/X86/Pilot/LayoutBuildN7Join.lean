@@ -38,7 +38,7 @@ theorem n7_word {d2 r2 : DataMem} {T7 : BitVec 64} {n : Nat} (hnw : NoWrap T7 (2
 theorem oLen_pos : 0 < 8 * oLen := by decide +kernel
 
 section
-variable [AllocModel] [XHost] {D : Nat} {TP : MachineData → Prop} {V : Vals} {m d d2 : MachineData} {B : Bufs}
+variable [AllocModel] [XHostV] {D : Nat} {TP : MachineData → Prop} {V : Vals} {m d d2 : MachineData} {B : Bufs}
   {T7 : BitVec 64}
 
 /-- **Every slot done** on the join, its block fresh at the dispatch entry. -/
@@ -97,7 +97,7 @@ theorem n7Apart (hD : N7D D V m B T7 d) (hj : AJoined (n7F D V m T7) d d2) {g1 g
     exact apart_of_newIn hd oLen_pos oLen_pos (newIn_of_block s1.nw s1.rg s1.fresh s1.map)
       (newIn_of_block s2.nw s2.rg s2.fresh s2.map)
 
-omit [XHost] in
+omit [XHostV] in
 /-- An owned buffer apart from `T` keeps its words through a step writing `T` besides data memory at the entry, the
 registry and fresh bytes. -/
 theorem ownWordT {d d' : DataMem} {b T : BitVec 64} {n N : Nat} (bO : Own m d b n)

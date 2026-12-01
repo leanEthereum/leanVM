@@ -36,7 +36,7 @@ theorem cs_pop {q : Reg64} (hq : calleeSaved q = true) : q ∈ popL.map Prod.fst
   cases q <;> simp_all [calleeSaved, popL]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The environment of `w104`. -/
 abbrev E104 (m : MachineData) (st : MachineState) : Env :=

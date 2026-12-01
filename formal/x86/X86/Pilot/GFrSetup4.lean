@@ -36,7 +36,7 @@ theorem shr6 (x : BitVec 64) : BinOp.apply .shr .W64 x (BitVec.ofNat 64 6) = Bit
   rw [Nat.mod_eq_of_lt (by omega), BitVec.ushiftRight_eq, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **What every later point keeps**, after a walk from `A42` writing the captures and the lane. -/
 theorem fix42 {K D k : Nat} {m : MachineData} (h : Pre K D m) {st : MachineState} (hA : A42 K k m st)

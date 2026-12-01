@@ -33,7 +33,7 @@ def LvP (m : MachineData) (p : BitVec 64) (d : DataMem) : Prop :=
 
 end
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The tail jump** (`tailLeaf`), every registry entry at a data byte kept but the result's. -/
 theorem tailLeafV {k : Nat} (hfe : Spec (Labels.label feL) FromElemF64.Pre FromElemF64.PostLv) {m : MachineData}

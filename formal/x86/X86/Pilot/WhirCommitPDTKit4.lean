@@ -23,7 +23,7 @@ def lbW : List Nat := [16, 24, 32, 152, 248, 256, 240, 232, 216, 80, 160]
 def lnW : List Nat := [224, 64, 96, 40, 88]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **A frame table through a change** off its words. -/
 theorem tbl_keep {SX : Nat} {m : MachineData} (hpre : Pre SX m) (hSX : 16 ≤ SX) {l : List Nat}
@@ -41,7 +41,7 @@ theorem tbl_keep {SX : Nat} {m : MachineData} (hpre : Pre SX m) (hSX : 16 ≤ SX
   rw [← add_ofNat_add, frame_nat hBn (by omega)]
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A word of a range through a change off it. -/
 theorem rng_word {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X) {a : BitVec 64} {N o : Nat}
     (hn : NoWrap a N) (ho : o + 8 ≤ N) (hX : ∀ x, X x → ¬InRange a N x) :
@@ -55,14 +55,14 @@ theorem CwP.keep {SX : Nat} {m : MachineData} (hpre : Pre SX m) {p : BitVec 64} 
     have := (cwN hpre).it
     rw [rng_word hf hn (by omega) hX]; exact h w hw
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem RunsAt.keep {a : Args} {p q : BitVec 64} {n N : Nat} {d d' : DataMem} (h : RunsAt a p q n d)
     (hnN : 16 * n ≤ N) (hnw : NoWrap q N) {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
     (hX : ∀ x, X x → ¬InRange q N x) : RunsAt a p q n d' := fun e he => by
   rw [rng_word hf hnw (by omega) hX, show 16 * e + 8 = 16 * e + 8 from rfl, rng_word hf hnw (by omega) hX]
   exact h e he
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem Slots.keep {a : Args} {p sb : BitVec 64} {b n N : Nat} {f : Nat → Nat} {d d' : DataMem}
     (h : Slots a p sb b n f d) (hnN : 24 * n ≤ N) (hnw : NoWrap sb N) {X : BitVec 64 → Prop}
     (hf : SameOutside d d' X) (hX : ∀ x, X x → ¬InRange sb N x) : Slots a p sb b n f d' := fun s hs => by

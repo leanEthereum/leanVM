@@ -25,7 +25,7 @@ theorem mem_of {S : SState} {r : Nat} {l : List (Nat × Sym)} (h : memIs S r l =
 theorem kps_of {S : SState} {qs : List Reg64} (h : kps S qs = true) {q : Reg64} (hq : q ∈ qs) :
     S.reg q = some (.reg q) := beq_iff_eq.mp (List.all_eq_true.mp h _ hq)
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 omit [AllocModel] in
 /-- The frame's registers after a walk that leaves them. -/

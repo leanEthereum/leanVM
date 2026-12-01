@@ -16,7 +16,7 @@ open X86.Sym X86.Pilot.LeavesModel
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- None of the `n` bytes from `a` is in `X`. -/
 def Out (X : BitVec 64 → Prop) (a : BitVec 64) (n : Nat) : Prop := ∀ j < n, ¬X (a + BitVec.ofNat 64 j)
@@ -44,12 +44,12 @@ def args : List Reg64 := [.rdi, .rsi, .rdx, .rcx, .r8, .rsp]
 section
 variable {v v' : MachineData} {X : BitVec 64 → Prop}
 
-omit [XHost] in
+omit [XHostV] in
 theorem wd (hf : SameOutside v.dmem v'.dmem X) {a : BitVec 64} {n o : Nat} (h : Out X a n) (ho : o + 8 ≤ n) :
     word v'.dmem (a + BitVec.ofNat 64 o) = word v.dmem (a + BitVec.ofNat 64 o) :=
   hf.word fun j hj => by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact h _ (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 theorem wd0 (hf : SameOutside v.dmem v'.dmem X) {a : BitVec 64} {n : Nat} (h : Out X a n) (ho : 8 ≤ n) :
     word v'.dmem a = word v.dmem a := by
   have := wd hf h (o := 0) ho

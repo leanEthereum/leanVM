@@ -52,7 +52,7 @@ theorem cmOf_length (m : MachineData) : (cmOf m).length = cmN m := by
   simp [cmOf, wsAt]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **No panic**: the instance's length is `n_log`, `committed`'s `2 ^ stack_log`. -/
 theorem run_ok {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} (hpre : Pre C R K m) :
@@ -152,7 +152,7 @@ theorem bd_ps {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} (hpre : Pre 
     (bd : Body K m st) : Mapped st.data.dmem (psP m) 280 :=
   fun i hi => bd.cf.kept _ (hpre.psB _ (inRange_add hpre.psN hi)) (hpre.psM i hi)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte not data memory at a cut was not at the entry or lay in the prover state's blocks. -/
 theorem bd_gone {K : Nat} {m : MachineData} {st : MachineState} (bd : Body K m st) {q : BitVec 64}
     (h : st.data.dmem.get? q = none) : m.dmem.get? q = none ∨ PsBlocks m q := by
@@ -166,23 +166,23 @@ theorem bd_gone {K : Nat} {m : MachineData} {st : MachineState} (bd : Body K m s
       rw [h] at this
       exact absurd this (by decide)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `CallFrameOut` through a callee or walk whose own frame keeps the words. -/
 theorem cfo_then {m0 d d' : MachineData} {B : BitVec 64} {ws : List (Nat × BitVec 64)} {Rf : BitVec 64 → Prop}
     (h : X86.Cfg.CallFrameOut m0 B ws Rf d) (h2 : CallFrame d B ws d') : X86.Cfg.CallFrameOut m0 B ws Rf d' :=
   ⟨h2.words, h2.df.trans h.df, fun q hq hm => h2.kept q (h.kept q hq hm)⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A `CallFrame` from the current state, from a `CallFrameOut`. -/
 theorem cfo_here {m0 d : MachineData} {B : BitVec 64} {ws : List (Nat × BitVec 64)} {Rf : BitVec 64 → Prop}
     (h : X86.Cfg.CallFrameOut m0 B ws Rf d) : CallFrame d B ws d :=
   ⟨h.words, rfl, Kept.refl _⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The pushes' end is the entry's RSP. -/
 theorem pb_add (m : MachineData) : PB m + BitVec.ofNat 64 48 = rspOf m := below_add _ _
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A frame address from region 0. -/
 theorem aG (m : MachineData) (o : Nat) : at' (B m) o = G m + BitVec.ofNat 64 (32 + o) := by
   have e : B m = G m + BitVec.ofNat 64 32 := (below_add _ _).symm

@@ -17,7 +17,7 @@ open X86.Code.F.Layout_layout_of_b7fbef7d (code jumps)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What the swap's walk writes: below the frame, 32 to 56, 80 to 104, 368 to 416. -/
 def X185 (m : MachineData) (a : BitVec 64) : Prop :=

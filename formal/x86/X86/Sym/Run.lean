@@ -41,21 +41,23 @@ theorem loop {σ : Type} {tr : σ → (σ → Prop) → Prop} {Q : σ → Prop} 
 /-! ## Blocks and calls -/
 
 section
-variable [XHost] {env : Env}
+variable [XHost0] {env : Env}
 
 /-- A block run from `m` at its address, then `cont` from where it ends. -/
 theorem exec_then {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit} {m : MachineData}
-    {R : MachineState → Prop} (hk : ds.IsInfixAt Host.prog k) (hx : exec ds S = some (S', x))
+    {R : MachineState → Prop} (hk : ds.IsInfixAt Host.prog k) (hxo : ∀ j < ds.length, ExtOkAt (k + j))
+    (hx : exec ds S = some (S', x))
     (hwf : env.WF) (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     (hm : Match env S m)
     (cont : ∀ st, Match env S' st.data → PcOk env x (Host.addrOf (k + ds.length)) st →
       Eventually (stepX) R st) :
     Eventually (stepX) R ⟨m, Host.addrOf k⟩ :=
-  eventually_trans _ _ _ _ (exec_sound hk hx hwf hret hm) fun st h => cont st h.1 h.2
+  eventually_trans _ _ _ _ (exec_sound hk hxo hx hwf hret hm) fun st h => cont st h.1 h.2
 
 /-- `exec_then` from a machine state at the block's address. -/
 theorem exec_at {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit} {st : MachineState}
-    {R : MachineState → Prop} (hk : ds.IsInfixAt Host.prog k) (hx : exec ds S = some (S', x))
+    {R : MachineState → Prop} (hk : ds.IsInfixAt Host.prog k) (hxo : ∀ j < ds.length, ExtOkAt (k + j))
+    (hx : exec ds S = some (S', x))
     (hwf : env.WF) (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     (hpc : st.pc = Host.addrOf k) (hm : Match env S st.data)
     (cont : ∀ st', Match env S' st'.data → PcOk env x (Host.addrOf (k + ds.length)) st' →
@@ -63,9 +65,9 @@ theorem exec_at {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit} {st :
     Eventually (stepX) R st := by
   obtain ⟨m, pc⟩ := st
   cases hpc
-  exact exec_then hk hx hwf hret hm cont
+  exact exec_then hk hxo hx hwf hret hm cont
 
-omit [XHost] in
+omit [XHost0] in
 /-- The state a block ends in, as a term a later block's run can start from. -/
 theorem exec_state {ds : List Directive} {S S' S₀ : SState} {x : Exit} (h : exec ds S = some (S', x)) :
     ((exec ds S).map Prod.fst).getD S₀ = S' := by

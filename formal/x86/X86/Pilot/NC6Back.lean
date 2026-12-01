@@ -23,7 +23,7 @@ theorem acc_step (P : PV) {m : MachineData} {b i j : Nat} (hi : lo m b ≤ i) {x
   rw [hx, hy, show i + 1 - lo m b = i - lo m b + 1 by omega, accV_succ, Nat.add_sub_cancel' hi]
 
 section
-variable [XHost] {P : PV}
+variable [XHostV] {P : PV}
 
 /-- **Back from `pair_values`**: the next pair's head, or the slot store. -/
 theorem backStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre P m) {b i : Nat} (st : MachineState)

@@ -50,7 +50,7 @@ theorem logF_zero (mw : MemW) (K : Nat) (fl : BitVec 64) : logF (wordF mw K 0) f
   simp only [logF, wordF, h, ↓reduceIte]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The loop's fixed facts: see the module doc. -/
 structure LC (m : MachineData) (e : DataMem) (K : Nat) : Prop where

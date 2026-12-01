@@ -24,7 +24,7 @@ open X86.End (numThreadsAddr inTaskAddr stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k D : Nat} {m : MachineData}
 
 /-- **The recursive call**, `IA` to `IB`. -/
 theorem recE (hp : Placed code k) (hx : ExtFs) (hpre : Pre D m) (ha : Amb (Z D (nOf m)) m) (ih : IHV D m)

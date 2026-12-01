@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit 
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Pre` with no table: `leaf_coord_at`'s jump table and `GPow`'s bit masks from the loaded image. -/
 structure PreImg (D : Nat) (m : MachineData) : Prop where
@@ -184,7 +184,7 @@ open X86.Pilot.Along (along)
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `pair_values`' tables from the loaded image, the alignment from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where
@@ -253,7 +253,7 @@ open X86.Pilot.PairValuesModel X86.Pilot.PairValuesDefs
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`pair_values`' contract from its steps, its tables from the image**: `spec` under `PreImg`. -/
 theorem specImg {k : Nat} (hs : Steps k) (hal : ImageFacts2.Aligned) : Spec (Host.addrOf k) PreImg Post :=

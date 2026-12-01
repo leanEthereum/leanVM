@@ -21,9 +21,9 @@ open X86.Pilot.WitPChal (G Geo geo stackPart stack_in bd_stk bd_gone aG mapped_g
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- `eq_sums`' frame as a callee's (`CX`): the output's 24 bytes, its window, the registry, fresh bytes. -/
 theorem esX {m : MachineData} {D : Nat} {m1 m2 : MachineData} (hq : EqSums.Post D m1 m2)
     (hdi : EqSums.outOf m1 = G m + BitVec.ofNat 64 8256) (hsp : rspOf m1 = G m + BitVec.ofNat 64 24) :

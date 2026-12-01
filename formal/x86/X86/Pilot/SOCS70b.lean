@@ -17,7 +17,7 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `ps`'s 280 bytes at the call are the cut's. -/
 theorem ps70c {K : Nat} {m : MachineData} (hpre : Pre K m) {st : MachineState} {d : MachineData}

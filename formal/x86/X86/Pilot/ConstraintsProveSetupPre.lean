@@ -23,7 +23,7 @@ open X86.Pilot.ConstraintsProveMax (maxTau_le)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- `n ≤ 40`. -/
 theorem n40 (hpre : Pre K Kc D m) : nOf m ≤ 40 := maxTau_le fun a ha => (hpre.airs a ha).tau

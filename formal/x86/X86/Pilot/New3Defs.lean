@@ -118,7 +118,7 @@ structure Rg (m : MachineData) (t : Nat) (p : BitVec 64) (d : MachineData) : Pro
   rbp : reg d .rbp = BitVec.ofNat 64 (cOf m)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The chunk head, chunk `t`. -/
 structure Hd (k : Nat) (m : MachineData) (t : Nat) (p : BitVec 64) (st : MachineState) : Prop where

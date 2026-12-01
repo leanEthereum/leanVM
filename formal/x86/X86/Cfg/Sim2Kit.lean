@@ -32,7 +32,7 @@ def entryG [Labels] (m0 : MachineData) (fsz : Nat) (labs : List (Label × Nat)) 
   if h : 18 ≤ j ∧ j - 18 < labs.length then (Labels.label labs[j - 18].1).toBitVec else fixedG m0 fsz j
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem entryG_low {m0 : MachineData} {fsz : Nat} {labs : List (Label × Nat)} {j : Nat} (hj : j < 18) :
     entryG m0 fsz labs j = fixedG m0 fsz j := by
@@ -274,7 +274,7 @@ theorem At2.argsApart (hA : At2 k m0 fsz O A P g st) {d1 : MachineData} (hm : Ma
   · have := hA.wf.disjoint j1 j2 b1 b2 m1 m2 hj hb1 hb2
     omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- A range apart from another is apart from a range inside it. -/
 theorem apart_sub {a b x : BitVec 64} {n m kk : Nat} (h : Apart a n b m) (h1 : b.toNat ≤ x.toNat)
     (h2 : x.toNat + kk ≤ b.toNat + m) : Apart a n x kk := by

@@ -74,9 +74,9 @@ theorem esAt_move {d d' : DataMem} {p p' : BitVec 64} {n : Nat}
 /-! ## Frames in the stack, as numbers -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The claims' `Vec`** through a step whose writes are `Wb`, its three frame words kept. -/
 theorem ClV.keep {m : MachineData} {d d' : DataMem} (h : ClV m d) (hf : SameOutside d d' (Wb m d)) (hk : Kept d d')
     (hl : ∀ q, (d.get? q).isSome → live d' q = live d q)

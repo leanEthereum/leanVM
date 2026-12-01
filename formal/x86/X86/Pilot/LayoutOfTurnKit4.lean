@@ -19,17 +19,17 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot
 @[expose] public section
 
 /-- Flush `i`'s pulled side's coordinates. -/
-noncomputable def pullC [XHost] (m : MachineData) (t i : Nat) : List Coord :=
+noncomputable def pullC [XHostV] (m : MachineData) (t i : Nat) : List Coord :=
   C.coordL (baseT t) ((flOf m t i).pulled.take (flOf m t i).len)
 
-theorem pushCs_succ [XHost] (m : MachineData) (t i : Nat) : pushCs m t (i + 1) = pushCs m t i ++ [pushC m t i] := by
+theorem pushCs_succ [XHostV] (m : MachineData) (t i : Nat) : pushCs m t (i + 1) = pushCs m t i ++ [pushC m t i] := by
   simp [pushCs, pushC, List.range_succ]
 
-theorem pullCs_succ [XHost] (m : MachineData) (t i : Nat) : pullCs m t (i + 1) = pullCs m t i ++ [pullC m t i] := by
+theorem pullCs_succ [XHostV] (m : MachineData) (t i : Nat) : pullCs m t (i + 1) = pullCs m t i ++ [pullC m t i] := by
   simp [pullCs, pullC, List.range_succ]
 
-theorem pushCs_len [XHost] (m : MachineData) (t i : Nat) : (pushCs m t i).length = i := by simp [pushCs]
-theorem pullCs_len [XHost] (m : MachineData) (t i : Nat) : (pullCs m t i).length = i := by simp [pullCs]
+theorem pushCs_len [XHostV] (m : MachineData) (t i : Nat) : (pushCs m t i).length = i := by simp [pushCs]
+theorem pullCs_len [XHostV] (m : MachineData) (t i : Nat) : (pullCs m t i).length = i := by simp [pullCs]
 
 section
 variable [AllocModel]
@@ -66,9 +66,9 @@ theorem slot_miss {p : BitVec 64} {c i : Nat} (hnw : NoWrap p (c * 24)) (hi : i 
     toNat_add_ofNat _ _ (by omega)]
   omega
 
-variable [XHost]
+variable [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The two headers kept with their frame words. -/
 theorem hs0_keep {m : MachineData} {d d' : DataMem}
     (wk : ∀ o, o = 32 ∨ o = 40 ∨ o = 104 ∨ o = 112 →

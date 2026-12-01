@@ -105,7 +105,7 @@ structure AccB (m : MachineData) (w bb : BitVec 64) (sp : Nat → BitVec 64) (a 
 def ResV (m : MachineData) (r : BitVec 64) (d : DataMem) (t : Nat) : Prop :=
   ∀ t' < t, ∀ h < 2, word d (r + BitVec.ofNat 64 (16 * t' + 8 * h)) = sumW m t' h
 
-variable [XHost]
+variable [XHostV]
 
 /-! ## The cuts -/
 

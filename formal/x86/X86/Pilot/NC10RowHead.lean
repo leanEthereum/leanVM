@@ -23,7 +23,7 @@ theorem ult_nat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     CmpOp.apply .ult .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = decide (a < b) := by
   simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A row's `Fix` at its head. -/
 theorem fix116 {k : Nat} {cv : Cv} {m : MachineData} {t j : Nat} {c p : BitVec 64} {i : Nat} {st : MachineState}

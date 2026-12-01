@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.Leaves_4f5325c5 X86.Pilot.LeavesWalks X86.Pilot.LeavesMo
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A term**: from its head, back from `mul_base_unreduced`. -/
 theorem termStep {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label partL) Partial.Pre Partial.Post)

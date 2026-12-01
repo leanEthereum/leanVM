@@ -19,7 +19,7 @@ open X86.Pilot.HashFromState (xorBlock)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The padding and the last permutation**: back from `permute::<Avx2>`, the four digests' states. -/
 theorem vstep {k : Nat} (hp : Placed code k) (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post)

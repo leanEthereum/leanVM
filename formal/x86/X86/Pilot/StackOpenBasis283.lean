@@ -24,7 +24,7 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 def powL : Label := X86.Code.F.Field_powers_c14b1e57.sym
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The terms' count is at most 512. -/
 theorem nt_le {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) : clN m + 1 + nPts m ≤ 512 := by

@@ -105,7 +105,7 @@ structure EB (m : MachineData) (d0 : DataMem) (q cb : BitVec 64) (cc : Nat) (ob 
 /-- `log2_ceil(total)`, `stack_offsets`' second result. -/
 def lgOf (m : MachineData) : BitVec 64 := Mso.log2Ceil (offsets (committed (ksOf m))).tot
 
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from `__rust_alloc`** (426), RAX the placements' block. -/
 structure A426 (k : Nat) (m : MachineData) (d0 : DataMem) (q cb : BitVec 64) (cc : Nat) (ob : BitVec 64)

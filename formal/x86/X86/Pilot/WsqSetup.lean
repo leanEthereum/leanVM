@@ -71,7 +71,7 @@ theorem trunc_mod8 (x : BitVec 64) : (UnOp.apply .trunc .W32 x).toNat % 2 ^ 8 = 
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- At `__rust_alloc(8 count, 8)`. -/
 structure AtAlloc (k : Nat) (m : MachineData) (d : Nat) (st : MachineState) : Prop where

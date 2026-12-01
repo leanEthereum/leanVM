@@ -35,7 +35,7 @@ def vPv (lw : Nat → BitVec 64) : BitVec 64 := if stkv lw then lw 16 else lw 8
 def vNv (lw : Nat → BitVec 64) : Nat := if stkv lw then 8 * (lw 24).toNat else 16 * (lw 16).toNat
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Limb `c` of coefficient `e` of chunk `i`.** -/
 def val (d : DataMem) (lw : Nat → BitVec 64) (S : Nat) (a b : BitVec 64 × BitVec 64) (i e c : Nat) : BitVec 64 :=
@@ -181,7 +181,7 @@ theorem row8A_sub {v vl n l : BitVec 64} (hv : NoWrap v (8 * vl.toNat))
     unfold InRange at hp
     simp at hp
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`val` reads the lane buffer and `x_at`'s table only.** -/
 theorem val_congr {lw : Nat → BitVec 64} {S : Nat} {a b : BitVec 64 × BitVec 64} {i e c : Nat}

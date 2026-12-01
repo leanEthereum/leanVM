@@ -67,7 +67,7 @@ theorem words_get {n : Nat} {g : List UInt8} (h : 4 * n ≤ g.length) {j : Nat} 
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take_of_lt (by omega)]
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-! ## The call -/
 
@@ -179,7 +179,7 @@ theorem fill_out (hpre : Pre K Kn M m) {mf m' : MachineData} (hpost : ReaderFill
   · rw [show fa m 10616 = fa m 10608 + BitVec.ofNat 64 8 from (FvPNode.fa_add m 10608 8).symm, h2,
       List.length_drop]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A frame `u32` of known bytes, as the walk's environment loads it. -/
 theorem u32_load {d : MachineData} {ret : BitVec 64} {o : Nat} {f : Nat → UInt8}
     (h : ∀ i < 4, d.dmem.get? (fa m (o + i)) = some (f i)) :

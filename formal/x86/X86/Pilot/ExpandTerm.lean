@@ -53,7 +53,7 @@ theorem cwLim {m : MachineData} {lim : List (Nat × Nat × Nat)}
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The term head's environment. -/
 abbrev ET (k : Nat) (m : MachineData) (v t : Nat) (d : MachineData) : Env :=

@@ -34,7 +34,7 @@ theorem r0_fa (m : MachineData) (o : Nat) : R0 m + BitVec.ofNat 64 (o + 32) = fa
 
 theorem r0_g (m : MachineData) : R0 m + BitVec.ofNat 64 32 = G m := BitVec.sub_add_cancel _ _
 
-theorem nC_eq [XHost] (m : MachineData) : nC m = nCh m := by
+theorem nC_eq [XHostV] (m : MachineData) : nC m = nCh m := by
   simp [nC, inOf]
 
 /-! ## The entry's numbers -/
@@ -71,14 +71,14 @@ theorem rcx_eq (m : MachineData) : reg m .rcx = BitVec.ofNat 64 (nCh m) := by
   rw [BitVec.toNat_ofNat]
   exact (Nat.mod_eq_of_lt (BitVec.isLt _)).symm
 
-theorem vars_lt [XHost] (m : MachineData) : vars (inOf m) < 64 := by
+theorem vars_lt [XHostV] (m : MachineData) : vars (inOf m) < 64 := by
   show Nat.log2 (nTbl m) < 64
   by_cases h : nTbl m = 0
   · rw [h]; decide
   · exact (Nat.log2_lt h).mpr (by unfold nTbl; exact BitVec.isLt _)
 
 section
-variable [XHost] [AllocModel] {K Kc : Nat} {F : Fns} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc : Nat} {F : Fns} {m : MachineData}
 
 theorem nch_le (hpre : Pre K Kc F m) : nCh m ≤ 16 := by
   have := ok_count hpre.ok
@@ -214,7 +214,7 @@ theorem r0_win (hpre : Pre K Kc F m) {q : BitVec 64} (h1 : (R0 m).toNat ≤ q.to
 def InLim (m : MachineData) (lim : List (Nat × Nat × Nat)) (q : BitVec 64) : Prop :=
   ∃ p ∈ lim, (R0 m).toNat + p.2.1 ≤ q.toNat ∧ q.toNat < (R0 m).toNat + p.2.2
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem inLim_le {lim : List (Nat × Nat × Nat)} {lo hi : Nat}
     (hl : lim.all (fun p => decide (lo ≤ p.2.1) && decide (p.2.2 ≤ hi)) = true) {q : BitVec 64}
     (h : InLim m lim q) : (R0 m).toNat + lo ≤ q.toNat ∧ q.toNat < (R0 m).toNat + hi := inLim hl h

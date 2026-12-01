@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Claim `i`'s point at the entry: a point claim's or the OOD point. -/
 def ptO (m : MachineData) (i : Nat) : BitVec 64 × Nat := if i < clN m then oAt m (.claimPt i) else oodB m

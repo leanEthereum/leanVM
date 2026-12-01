@@ -15,7 +15,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The loop's state after a flush's `grow_one`** on the vector at frame `hv`. -/
 theorem growPost {m : MachineData} {t : Nat} {d0 : DataMem} {ip iq : Nat} {st st2 : MachineState}

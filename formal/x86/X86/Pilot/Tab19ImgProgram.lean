@@ -26,7 +26,7 @@ open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes tbl)
 section
 
 variable [AllocModel]
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `rhoAt`, `piAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -146,12 +146,12 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`transcriptReplaySumcheck`, its tables from the image**: under `PreImg`. -/
-theorem transcriptReplaySumcheckImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem transcriptReplaySumcheckImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Transcript_replay_sumcheck_d20929a6.offset) ReplaySc.PreImg ReplaySc.Post :=
   (_root_.X86.Pilot.transcriptReplaySumcheck h hlibc).pre fun _ hm => hm.toOld
 
 /-- **`replaySumcheckRV`, its tables from the image**: under `PreImg`. -/
-theorem replaySumcheckRVImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem replaySumcheckRVImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Transcript_replay_sumcheck_d20929a6.offset) ReplaySc.PreImg ReplaySc.Post :=
   (_root_.X86.Pilot.replaySumcheckRV h hlibc).pre fun _ hm => hm.toOld
 
@@ -168,7 +168,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit 
 section
 
 variable [AllocModel]
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `mAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -230,7 +230,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`hintsDigitHints`, its tables from the image**: under `PreImg`. -/
-theorem hintsDigitHintsImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem hintsDigitHintsImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Hints_digit_hints_05ea7afd.offset) DigH.PreImg DigH.Post :=
   (_root_.X86.Pilot.hintsDigitHints h hlibc).pre fun _ hm => hm.toOld
 
@@ -249,7 +249,7 @@ open X86.Pilot.AddScalar (selfOf vOf lenM capM ptrM blkM xsOf)
 
 section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Pre` with no table: `rcAt` from the loaded image. -/
 structure PreImg (K : Nat) (m : MachineData) : Prop where

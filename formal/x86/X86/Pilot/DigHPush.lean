@@ -28,7 +28,7 @@ theorem ncap16 (c : Nat) : ncap 16 c * 16 ≤ 32 * c + 64 := by
     exact Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨by omega, by omega⟩⟩
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **At the store**: the element in RBP, the vector with room. -/
 structure St (k : Nat) (m : MachineData) (g : Nat) (st : MachineState) : Prop where

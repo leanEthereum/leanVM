@@ -16,7 +16,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from `malloc(40)`: the block in RAX, new, the giant step in RBP. -/
 structure At39 (k : Nat) (m : MachineData) (st : MachineState) : Prop where

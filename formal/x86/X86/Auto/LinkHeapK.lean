@@ -68,7 +68,7 @@ theorem slotOK (hpre : Pre m) {d : MachineData} {mw : MemW} (he : Ef m (MOf m) d
 
 omit [AllocModel] in
 /-- A template's narrow load, read from memory. -/
-theorem ev_loadN [XHost] {k : Nat} {c : X86.Cfg.Cut} {g : Nat → BitVec 64} {d : MachineData} {r o w : Nat}
+theorem ev_loadN [XHostV] {k : Nat} {c : X86.Cfg.Cut} {g : Nat → BitVec 64} {d : MachineData} {r o w : Nat}
     {b : BitVec 64} {n : Nat} (hb : (c.regions g)[r]? = some (b, n)) (hmap : Mapped d.dmem b n) (ho : o + w ≤ n) :
     (Sym.load r o w).eval (c.envAt k g d) = wordN d.dmem (b + BitVec.ofNat 64 o) w :=
   load_eqN hb hmap ho

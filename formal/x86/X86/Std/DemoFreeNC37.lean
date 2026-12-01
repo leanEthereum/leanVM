@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `preFree` again, by `StackRange.freePre`. -/
 theorem preFree_std {m d : MachineData} (hpre : Pre m) (hkm : Kept m.dmem d.dmem)

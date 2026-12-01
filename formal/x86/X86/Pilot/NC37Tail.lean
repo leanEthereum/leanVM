@@ -18,7 +18,7 @@ open X86.Code.F.New_call_ccde8afd
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`TailP`**, from `__rust_alloc`'s, `try_map`'s and `free`'s contracts. -/
 theorem tail_of {k : Nat} (hp : Placed code k)

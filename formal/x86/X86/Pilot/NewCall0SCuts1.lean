@@ -43,7 +43,7 @@ variable [AllocModel]
 /-- A block of `n` bytes fresh since `d0`, as `malloc` leaves it. -/
 def Fresh0 (d0 d : DataMem) (p : BitVec 64) (n : Nat) : Prop := p ≠ 0 ∧ FB d0 d p n
 
-variable [XHost]
+variable [XHostV]
 
 /-- A block apart from the hints' blocks at `SP m + 96`. -/
 def BSep (m : MachineData) (d : DataMem) (hs : List Strm) (p : BitVec 64) (n : Nat) : Prop :=

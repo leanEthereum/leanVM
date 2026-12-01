@@ -45,7 +45,7 @@ theorem eq0_lo (m : MachineData) (j : Nat) :
   rw [← eq0_pair]; exact BitVec.extractLsb'_append64_lo _ _
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 def lim3 : List (Nat × Nat × Nat) := [(0, 24, 32), (0, 96, 104), (0, 120, 128), (0, 152, 160)]
 

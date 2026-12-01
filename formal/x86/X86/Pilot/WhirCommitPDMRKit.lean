@@ -14,7 +14,7 @@ open X86.Pilot.KeccakF (tbl)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The stack's places as numbers. -/
 theorem geo {m : MachineData} (hpre : PreR m) :

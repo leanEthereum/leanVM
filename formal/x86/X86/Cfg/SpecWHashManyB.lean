@@ -16,7 +16,7 @@ open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f6
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Past the blocks**: the tail's first word, or past the tail's words when `w = 0`. -/
 theorem tstartW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g : Nat} (st : MachineState)
@@ -90,7 +90,7 @@ open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f6
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A tail word**: word `i` of block `nb` of the four inputs into lane `i`; to the next word, or past the tail's
 words. -/
@@ -182,7 +182,7 @@ open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f6
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Past the tail's whole words**: lane `w` saved; to the first partial word, or to the padding. -/
 theorem bstepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g : Nat} (st : MachineState)
@@ -299,7 +299,7 @@ open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f6
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A partial word's copy**: input `4 g + l`'s partial word into the zeroed slot at 112. -/
 theorem tstepW {k : Nat} (hp : Placed code k) (hmc : SpecW (Labels.label "memcpy") Memcpy.Pre Memcpy.Wt Memcpy.Post)
@@ -492,7 +492,7 @@ open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f6
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Partial word `l < 3` stored**: to the next input's. -/
 theorem ustepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g l : Nat} (hl3 : l < 3)
@@ -634,7 +634,7 @@ open X86.Pilot.HashFromState (xorBlock)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The padding and the last permutation**: back from `permute::<Avx2>`, the four digests' states. -/
 theorem vstepW {k : Nat} (hp : Placed code k)

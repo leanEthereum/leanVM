@@ -28,7 +28,7 @@ noncomputable def srcP (m : MachineData) (t i : Nat) : Nat → Nat → BitVec 64
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The pull loop's head** (107) at entry `j` of flush `i`: RCX and AL `j`, the entries at 160, the slots. -/
 structure PL (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (i j : Nat) (st : MachineState) : Prop where

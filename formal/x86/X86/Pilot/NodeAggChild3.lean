@@ -22,7 +22,7 @@ open X86.Pilot.NodeAggRaw X86.Pilot.NodeAggPlan
 /-- A frame slot. -/
 def Slot (o sz x : Nat) : Prop := o ≤ x ∧ x < o + sz
 
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
 /-- **`MK`, `VS` and `VSepX` through a `SafeG B` change**, `B` inside `MKFree` and missing `VS`'s words; their blocks'
 ranges kept. -/

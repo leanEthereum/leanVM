@@ -15,7 +15,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.NC39Model X86.Pilot.NC39
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem not_fr {m : MachineData} (hpre : Pre m) {lim : List (Nat × Nat × Nat)} (h : avoids lim = true) {o : Nat}
     (ho : 16 ≤ o ∧ o + 8 ≤ 48 ∨ 104 ≤ o ∧ o + 8 ≤ 216 ∨ 280 ≤ o ∧ o + 8 ≤ 336) {j : Nat} (hj : j < 8) :

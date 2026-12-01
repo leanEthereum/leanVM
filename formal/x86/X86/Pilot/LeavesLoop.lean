@@ -77,9 +77,9 @@ theorem add1 (t : Nat) :
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [← BitVec.ofNat_add]
 
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem termsN_lt (m : MachineData) : termsN m < 2 ^ 64 := (sw m 16).isLt
 
 /-- The frame alone, with `ret` the call's return address. -/

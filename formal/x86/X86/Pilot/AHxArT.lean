@@ -22,7 +22,7 @@ open X86 X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Alloc X86.AllocModel
 /-- `cpu::execute::alloc`. -/
 def allocL : Label := "_RNvNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7execute5alloc"
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The machine of the jump to `alloc`: the arguments the arm left in `d`, RSP and DF the entry's, memory `d`'s. -/
 structure At (m : MachineData) (d t : MachineData) : Prop where

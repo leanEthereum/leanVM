@@ -64,7 +64,7 @@ def toConc (F : Family) (m : MachineData) : X86.Conc.TaskFamily where
   stack := F.S
   post := TaskOut F m
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`dispatch`'s contract**, for every task family. -/
 def DispatchSpec (D : Nat) : Prop :=
@@ -97,7 +97,7 @@ theorem tasks_of {F : Family} {m : MachineData} {TP : MachineData → Prop} {TQ 
 
 /-! ## Additivity -/
 
-omit [XHost] in
+omit [XHostV] in
 /-- An index below `n` lies in a range of the tiling. -/
 theorem Tiling.cover {n : Nat} {ts : List (Nat × Nat)} (h : X86.Conc.Tiling n ts) {i : Nat} (hi : i < n) :
     ∃ t ∈ ts, t.1 ≤ i ∧ i < t.2 := by
@@ -105,7 +105,7 @@ theorem Tiling.cover {n : Nat} {ts : List (Nat × Nat)} (h : X86.Conc.Tiling n t
   obtain ⟨t, ht, hp⟩ := List.countP_pos_iff.mp (by omega : 0 < ts.countP fun t ↦ decide (t.1 ≤ i ∧ i < t.2))
   exact ⟨t, ht, of_decide_eq_true hp⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **Range additivity**: a fact per index that each range's return gives on its indices, and that depends only on
 the range's outputs, holds on the join for every index below `n_tasks` (a `map_collect` task writing slot `i`). -/
 theorem Joined.each {F : Family} {m m' : MachineData} (hj : Joined F m m') {Res : Nat → DataMem → Prop}
@@ -121,7 +121,7 @@ theorem Joined.each {F : Family} {m m' : MachineData} (hj : Joined F m m') {Res 
   have hse := hts.1 t ht
   exact hloc t.1 t.2 i m1'.dmem m'.dmem h1 h2 hse.2 hag (hres t.1 t.2 m1 m1' hse.1 hse.2 hin hout i h1 h2)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **One range**: `dispatch`'s inline path, `call(data, 0, n)` on the dispatcher's thread. -/
 theorem Joined.one {F : Family} {m m' m1 m1' : MachineData} (hn : 0 < nOf m) (hin : TaskIn F m 0 (nOf m) m1)
     (hout : TaskOut F m 0 (nOf m) m1 m1') (hag : ∀ p, F.out m 0 (nOf m) p → m'.dmem.get? p = m1'.dmem.get? p) :
@@ -135,14 +135,14 @@ theorem Joined.one {F : Family} {m m' m1 m1' : MachineData} (hn : 0 < nOf m) (hi
     subst ht
     exact ⟨m1, m1', hin, hout, hag⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- No tasks: nothing to join. -/
 theorem Joined.zero {F : Family} {m m' : MachineData} (hn : nOf m = 0) : Joined F m m' :=
   ⟨[], ⟨fun _ h ↦ by simp at h, fun i hi ↦ absurd hi (by omega)⟩, fun _ h ↦ by simp at h⟩
 
 /-! ## The concurrency layer's family -/
 
-omit [XHost] in
+omit [XHostV] in
 /-- A task's view is an entry. -/
 theorem taskIn_of_view {F : Family} {m m1 : MachineData} {s e : Nat}
     (h : X86.Conc.TaskView (toConc F m) s e m m1) : TaskIn F m s e m1 :=
@@ -160,7 +160,7 @@ theorem tileDisjoint_of_pre {D : Nat} {F : Family} {m : MachineData} (h : Pre D 
   exact ⟨fun s e p hs he ho ↦ h.sub s e p hs he ho, fun s1 e1 s2 e2 p h1 hle h2 he ho ↦
     h.disj s1 e1 s2 e2 p h1 hle h2 he ho⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The concurrency layer's join is this one.** -/
 theorem joined_of_conc {F : Family} {m m' : MachineData} (h : X86.Conc.Joined (toConc F m) m m') : Joined F m m' := by
   obtain ⟨⟨ts, hts, hall⟩, -⟩ := h

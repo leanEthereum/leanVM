@@ -16,7 +16,7 @@ open X86.Pilot.ReduceMap (red64)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`mul_base_unreduced` of term `t`**: the broadcast weight times the factors, at 256. -/
 theorem mbuCallW {k : Nat} (hmbu : SpecW (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.Wt MbuFrame.PostS)
@@ -93,7 +93,7 @@ open X86.Sym X86.Code.F.Leaves_4f5325c5 X86.Pilot.LeavesWalks X86.Pilot.LeavesMo
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The entry**: the first term's head, `reduce`'s return, or the exit. -/
 theorem entryW {k : Nat} (hp : Placed code k)
@@ -332,7 +332,7 @@ open X86.Sym X86.Code.F.Leaves_4f5325c5 X86.Pilot.LeavesWalks X86.Pilot.LeavesMo
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The exit**: the pops and the return. -/
 theorem exitStepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
@@ -387,7 +387,7 @@ open X86.Sym X86.Code.F.Leaves_4f5325c5 X86.Pilot.LeavesWalks X86.Pilot.LeavesMo
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **An index term**: `g_pow(z)`, to `I2`. -/
 theorem hStepIW {k : Nat} (hp : Placed code k)

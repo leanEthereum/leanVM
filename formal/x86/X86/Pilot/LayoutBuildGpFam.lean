@@ -27,7 +27,7 @@ theorem apartNot {a b p : BitVec 64} {n k : Nat} (hA : Apart a n b k) (ha : NoWr
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The task's inputs: the closure's word, `g_pow`'s tables. -/
 def gpRo (m0 : MachineData) (p : BitVec 64) : Prop :=

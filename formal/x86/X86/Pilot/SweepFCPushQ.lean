@@ -46,12 +46,12 @@ theorem PostQ.post {m m' : MachineData} (h : PostQ m m') : Post m m' := by
   obtain ⟨q, h, -⟩ := h
   exact ⟨q, h⟩
 
-def RetQ [XHost] (m : MachineData) (st : MachineState) : Prop :=
+def RetQ [XHostV] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostQ m st.data
 
 end
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The return after the store**: `PostQ`. -/
 theorem storeRetQ {m : MachineData} (hpre : Pre m) {q : BitVec 64} {d : MachineData} (hS : St m q d)

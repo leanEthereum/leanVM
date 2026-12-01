@@ -22,7 +22,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Auto.V X86.Code.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- Only the stack below the return slot written: `PostV`'s cell. -/
 def Wr (m : MachineData) (d : DataMem) : Prop := SameOutside m.dmem d fun a => ∃ c ∈ [(S m, 648)], In c a
@@ -33,7 +33,7 @@ def Inv1 (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop := g
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = X86.retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostV m st.data
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem Wr.step {d d' : DataMem} (hw : Wr m d) (h : SameOutside d d' fun a => ∃ c ∈ [(fb m 648, 648)], In c a) :
     Wr m d' := fun a ha => (h a ha).trans (hw a ha)
 

@@ -54,7 +54,7 @@ theorem acc_next {m : MachineData} {t e b : Nat} {n n' : Nat → Nat} {d d' : Da
   · rw [hkeep e' he' h _ (by omega), hacc e' he' el hel c hc q hq, hoth e' he' h]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from the second product**: the term into accumulator `e`; the next sum, the next vector or past the task's
 vectors. -/

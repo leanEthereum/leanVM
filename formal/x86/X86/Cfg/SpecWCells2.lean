@@ -13,7 +13,7 @@ open X86.Sym X86.Code.F.New_call_f0940e8a
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The chunk head**: the chunks' views; the column head at its first column, or the chunk's end. -/
 theorem chunkW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i c : Nat} (st : MachineState)

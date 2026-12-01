@@ -78,7 +78,7 @@ theorem blk_X {m : MachineData} (hc : capAt m.dmem (RV m) ≠ 0) {q : BitVec 64}
   eraseM_none (.inr (by unfold InRd blkAt; simpa [hc] using hq))
 
 section
-variable [XHost] {k : Nat}
+variable [XHostV] {k : Nat}
 
 /-- **Through the walk from `cA`**: the reads' header and block as at the entry, when the walk writes only in the
 frame and the cell. -/

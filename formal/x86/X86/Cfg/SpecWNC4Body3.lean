@@ -17,7 +17,7 @@ open X86.Pilot.NC4BodyWalks3 X86.Pilot.NC4BodySteps1 X86.Pilot.NC4BodySteps6
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The weights' runs**: from 190 to 251, the runs at frame 288. -/
 theorem wstepW {k : Nat} (hp : Placed code k) (hmc : SpecW (Labels.label "memcpy") Memcpy.Pre Memcpy.Wt Memcpy.Post)
@@ -184,9 +184,9 @@ open X86.Pilot.NC4BodySteps6 X86.Pilot.EmbedRunModel X86.Pilot.NC4BodyEval
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem w251_w : allWithin (run code jumps [254] 251 (fr [])) [(0, 0, 92032)] = true := by decide +kernel
 
 /-- **From 251 to turn 0's head**: the binary slots filled. -/
@@ -245,9 +245,9 @@ open X86.Pilot.NC4BodySteps6 X86.Pilot.EmbedRunModel X86.Pilot.NC4BodyEval X86.P
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A turn's writes: its slots and its row, in the frame. -/
 theorem memOk_cov {m : MachineData} (hpre : Pre m) {t : Nat} (ht : t < 130) {env : Env}
     (h0 : env.regions[0]? = some (F m, 92032)) {S : SState} (h : memOk t S = true) :

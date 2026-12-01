@@ -19,7 +19,7 @@ open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the range's slots, the frame below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop :=
@@ -35,7 +35,7 @@ theorem covO {m : MachineData} (hpre : Pre m) {b : Nat} (h1 : sOf m ≤ b) (h2 :
   obtain ⟨he, hn⟩ := outAt_nat hpre h1 h2
   exact .inl (inRange_of_nat hn (by omega) (by omega))
 
-omit [XHost] in
+omit [XHostV] in
 theorem outOk_ww {S : SState} {t i : Sym} (h : outOk S t i = true) : writesWithin S [(1, 0, 16)] = true := by
   simp only [outOk, Bool.and_eq_true] at h
   exact h.1.2

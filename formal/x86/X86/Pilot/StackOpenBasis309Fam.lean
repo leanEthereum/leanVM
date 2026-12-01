@@ -25,7 +25,7 @@ open X86.End (stackWin)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-! ## The family -/
 
@@ -90,7 +90,7 @@ structure DAt (m : MachineData) (cv blk : BitVec 64) (md : MachineData) : Prop w
 
 /-! ## Ranges -/
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A part of a range apart from another is apart from it (an empty part too). -/
 theorem apart_sub {a b : BitVec 64} {N K o k : Nat} (h : Apart a N b K) (hn : NoWrap a N) (ho : o + k ≤ N) :
     Apart (a + BitVec.ofNat 64 o) k b K := by
@@ -101,7 +101,7 @@ theorem apart_sub {a b : BitVec 64} {N K o k : Nat} (h : Apart a N b K) (hn : No
       rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
     rw [e]; omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem nw_sub {a : BitVec 64} {N o k : Nat} (hn : NoWrap a N) (ho : o + k ≤ N) : NoWrap (a + BitVec.ofNat 64 o) k := by
   unfold NoWrap at *
   by_cases hlt : a.toNat + o < 2 ^ 64
@@ -110,19 +110,19 @@ theorem nw_sub {a : BitVec 64} {N o k : Nat} (hn : NoWrap a N) (ho : o + k ≤ N
       rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
     rw [e]; omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A part of a read-only input.** -/
 theorem ro_sub {m1 : MachineData} {a : BitVec 64} {N o k : Nat} (h : NC36Model.Ro m1 a N) (ho : o + k ≤ N) :
     NC36Model.Ro m1 (a + BitVec.ofNat 64 o) k :=
   ⟨h.map.shift ho, nw_sub h.nw ho, apart_sub h.w h.nw ho, apart_sub h.o h.nw ho, apart_sub h.g h.nw ho⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem ro_pre {m1 : MachineData} {a : BitVec 64} {N k : Nat} (h : NC36Model.Ro m1 a N) (hk : k ≤ N) :
     NC36Model.Ro m1 a k := by
   have := ro_sub (o := 0) (k := k) h (by omega)
   simpa using this
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem apart_pre {a b : BitVec 64} {N K k : Nat} (h : Apart a N b K) (hk : k ≤ N) : Apart a k b K := by
   unfold Apart at *; omega
 
@@ -131,7 +131,7 @@ theorem apart_pre {a b : BitVec 64} {N K k : Nat} (h : Apart a N b K) (hk : k �
 section
 variable {m md m1 : MachineData} {cv blk : BitVec 64} {s e : Nat}
 
-omit [XHost] in
+omit [XHostV] in
 theorem e8' : stack + 488 + 8 = stack + 496 := by omega
 
 /-- The task's stack is `NC36Model`'s window. -/
@@ -141,7 +141,7 @@ theorem stk {p : BitVec 64} (h : InRange (W 488 m1) (stack + 496) p) :
   rw [e8']
   exact h
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem nlt64 (m : MachineData) : nOf m < 2 ^ 64 := (reg m .rdi).isLt
 
 theorem sOf_eq (hi : TaskInA (fam m cv blk) md s e m1) (hs : s < e) (he : e ≤ nOf md) : NC36Model.sOf m1 = s := by
@@ -324,7 +324,7 @@ end
 
 /-! ## At the call -/
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem nIn {a b q : BitVec 64} {n k : Nat} (h : Apart a n b k) (ha : NoWrap a n) (hb : NoWrap b k)
     (hq : InRange a n q) : ¬InRange b k q := by
   rw [inRange_iff ha] at hq

@@ -94,7 +94,7 @@ theorem word_keepL {m : MachineData} (hg : (G m).toNat + 336 ≤ 2 ^ 64) {d d' :
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-! ## The places -/
 
@@ -110,7 +110,7 @@ theorem gp {m : MachineData} (hpre : Pre m) :
   have h2 : (T m).toNat = (rspOf m).toNat - (stack + 400) := toNat_below hs
   omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem g_add (m : MachineData) : G m + BitVec.ofNat 64 328 = rspOf m := BitVec.sub_add_cancel _ _
 
 theorem gk {m : MachineData} (hpre : Pre m) {o : Nat} (ho : o < 336) :

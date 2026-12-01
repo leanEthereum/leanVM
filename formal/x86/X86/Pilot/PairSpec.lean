@@ -20,7 +20,7 @@ open X86.Pilot.PairSteps X86.Pilot.PairSteps2 X86.Pilot.PairSteps8 X86.Pilot.Pai
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The second value and the output.** -/
 theorem sum1 {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) (st : MachineState)

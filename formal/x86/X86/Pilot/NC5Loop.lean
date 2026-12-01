@@ -33,7 +33,7 @@ theorem sS_J {m : MachineData} {j : Nat} : ∀ p ∈ wsS m j, p ∈ wsJ m j := f
 theorem sK_S {m : MachineData} {j : Nat} : ∀ p ∈ wsK m, p ∈ wsS m j := fun _ hp => List.mem_cons_of_mem _ hp
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A step writing only the stack**: the slots done, the frame, slot `j`'s progress kept. -/
 theorem stk_after {m : MachineData} (hpre : Pre m) {j : Nat} (hge : sOf m ≤ j) (hlt : j < eOf m) {d d' : DataMem}

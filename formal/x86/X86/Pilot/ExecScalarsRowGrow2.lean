@@ -21,7 +21,7 @@ open X86.Pilot.ExecScalarsRowStep1
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem r1_grow {S : Sem} {GR : GRep S} {k : Nat} (hgrow : GrowAmSpec) {m : MachineData} {s : StW S.G}
     {r : ArmR S} {st : MachineState} (hR : RowAt GR k m s r st) (hlt : s.steps < maxSteps) {S' : SState}

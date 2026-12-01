@@ -16,7 +16,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `DeferredBytecodeClaim::from_sums(point, sums)`: its contract at its address in the program. -/
-theorem fromSums [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem fromSums [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
  :
     Spec (Host.addrOf X86.Code.F.From_sums_9778c5b9.offset) FromSums.Pre FromSums.Post :=
   FromSums.spec (X86.Code.F.From_sums_9778c5b9.placed h)

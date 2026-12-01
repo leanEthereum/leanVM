@@ -14,9 +14,9 @@ open X86.Pilot.SpongeModel (spongeOf spongeOf_congr)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem zext8 (x : BitVec 64) : UnOp.apply (.zext .W8) .W32 x = BitVec.ofNat 64 (x.toNat % 2 ^ 8) := by
   apply BitVec.eq_of_toNat_eq
   simp only [UnOp.apply, ext, low, BitVec.toNat_setWidth, Width.bits, BitVec.toNat_ofNat]

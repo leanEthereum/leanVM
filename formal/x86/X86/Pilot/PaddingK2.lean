@@ -21,7 +21,7 @@ theorem none_of {d0 d : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d0 d
   · have := hk q (hX q hq); rw [h] at this; exact absurd this (by decide)
   · rw [← hf q hq]; exact h
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem wMapped {m : MachineData} (hpre : Pre m) {q : BitVec 64} (hq : InRange (W m) (stack + 1192) q) :
     (m.dmem.get? q).isSome := by

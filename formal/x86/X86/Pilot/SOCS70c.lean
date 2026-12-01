@@ -20,14 +20,14 @@ open X86.Pilot.StackOpenDefs (at' PsBytes psOf vecE esAt)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `add_scalar`'s frame without its new block. -/
 def X70 (d : MachineData) (q : BitVec 64) : Prop :=
   InRange (AddScalar.selfOf d + BitVec.ofNat 64 24) 232 q ∨ InRange (AddScalar.ptrM d) (AddScalar.blkM d) q ∨
     InRange base size q ∨ InRange (W 384 d) (stack + 384) q ∨ d.dmem.get? q = none
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr70 {d d' : MachineData} (hq : AddScalar.Post d d') : SameOutside d.dmem d'.dmem (X70 d) := by
   obtain ⟨-, -, -, -, hre, hfr, -⟩ := hq
   refine hfr.mono fun q h => ?_

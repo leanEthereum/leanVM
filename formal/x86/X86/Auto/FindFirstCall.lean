@@ -19,7 +19,7 @@ open X86.Pilot.KeccakF (lanesAt)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 omit [AllocModel] in
 /-- `first_nonce` writes its window only. -/
@@ -59,7 +59,7 @@ theorem fnTag (hpre : PreV m) {d d' : MachineData} (hw : Wr m d.dmem) (ht : Firs
   · rw [h1, decide_eq_true ⟨g, hg1, hg2, hg3⟩]; rfl
   · rw [h0, decide_eq_false fun ⟨g, hg1, hg2, hg3⟩ => hn g hg1 hg2 hg3]; rfl
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The callee's window inside the frame. -/
 theorem Wr.call {d d' : DataMem} (hw : Wr m d) (h : SameOutside d d' (InRange (W m) 2832)) : Wr m d' :=
   fun a ha => (h a fun h' => ha ⟨_, List.mem_singleton_self _, by unfold In InRange at *; dsimp only at *; omega⟩).trans

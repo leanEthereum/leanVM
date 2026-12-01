@@ -43,7 +43,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- **`prove`'s proved callees** in the program, libc's allocator succeeding. -/
-theorem prove2Calls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem prove2Calls [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Prove2Calls.Calls where
   xfb := Spec.at_entry (X86.Code.F.Cpu_xi_form_base_9c3ce6d9.placed h) X86.Code.F.Cpu_xi_form_base_9c3ce6d9.entry_at (xiFormBase h)
   g0 := Spec.at_entry (X86.Code.F.Grind_ce796b59.placed h) X86.Code.F.Grind_ce796b59.entry_at (proverGrind0 h)

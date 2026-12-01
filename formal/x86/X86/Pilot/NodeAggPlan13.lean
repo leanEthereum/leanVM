@@ -32,7 +32,7 @@ theorem shl80 : ∀ n < 17, BinOp.apply .add .W64 (BinOp.apply .shl .W64 (BitVec
     BitVec.ofNat 64 (80 * n) := by
   decide +kernel
 
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
 /-- The walks' environment from 474 on: the frame, the return address `k + r`. -/
 abbrev EB (k : Nat) (m : MachineData) (st : MachineState) (r : Nat) : Env :=

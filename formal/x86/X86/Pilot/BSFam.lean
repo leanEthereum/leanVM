@@ -56,7 +56,7 @@ def famB (m : MachineData) (w bb : BitVec 64) : Family where
   out := fun _ s e p => e ≤ nB m ∧ InRange (bb + BitVec.ofNat 64 (24 * s)) (24 * (e - s)) p
   post := fun _ _ _ m1 m1' => NC15Model.Post m1 m1'
 
-variable [XHost]
+variable [XHostV]
 
 /-- **What `bytecode_sums` knows at the call**, RSP at `B + 8`. -/
 structure AtC (D : Nat) (m : MachineData) (w bb : BitVec 64) (d : MachineData) : Prop where
@@ -78,7 +78,7 @@ structure AtC (D : Nat) (m : MachineData) (w bb : BitVec 64) (d : MachineData) :
 section
 variable {D : Nat} {m d : MachineData} {w bb : BitVec 64}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem nB_le (m : MachineData) : nB m ≤ 128 := by unfold nB; omega
 
 theorem rows_nat (hpre : Pre D m) :

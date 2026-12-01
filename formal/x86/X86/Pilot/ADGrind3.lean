@@ -54,7 +54,7 @@ theorem lane_eval {p : BitVec 64} (h1 : 1 ≤ p.toNat) (h5 : p.toNat ≤ 5) :
   rcases (by omega : x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 ∨ x = 5) with rfl | rfl | rfl | rfl | rfl <;> decide
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- The grind's base: the transcript with `(0, 0)` absorbed, tag four. -/
 def fB (m : MachineData) : Fs := ADModel.fsAbsorb (f1 (inOf m)) 0 0 4

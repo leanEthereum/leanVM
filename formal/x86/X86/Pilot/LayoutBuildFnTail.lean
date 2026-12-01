@@ -22,7 +22,7 @@ def LW (m : MachineData) (B : Bufs) : List (Nat × BitVec 64) :=
     (448, BitVec.ofNat 64 (nrows m))]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from the slots' `malloc`** (directive 761). -/
 structure At761 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (st : MachineState) : Prop where

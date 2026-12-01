@@ -25,7 +25,7 @@ theorem walkE_step {v : W2} {g e p nx : Nat} {todo : List Nat} {mw : MemW} (he :
   simp only [he, ↓reduceIte, hn, hed]
   rcases mw.store p v with x | ⟨lk, m'⟩ <;> rfl
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The push's point `i`: cell `p` to push on the `n` cells, `nx` the next edge. -/
 structure Ap (i k : Nat) (m : MachineData) (st : MachineState) (P : BitVec 64) (cap n : Nat) (mw : MemW)

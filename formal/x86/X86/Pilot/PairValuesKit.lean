@@ -40,7 +40,7 @@ def Wf (m : MachineData) (p : BitVec 64) : Prop :=
   Wl m p ∨ InRange (outP m) 64 p ∨ InRange (rowsP m) (16 * rowsN m) p
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem geo {m : MachineData} (hpre : Pre m) :
     (F0 m).toNat = 32 * (((rspOf m).toNat - 48) / 32) - 5664 ∧ (FB m).toNat = (F0 m).toNat + 32 ∧
@@ -261,7 +261,7 @@ theorem match0 {ret : BitVec 64} {m : MachineData} (hpre : Pre m) {st : MachineD
   rw [Env.base_eq hR]
   exact f0_al hpre
 
-omit [XHost] in
+omit [XHostV] in
 /-- Words of zero bytes (`memset`'s postcondition). -/
 theorem word_zero_of {d : DataMem} {a : BitVec 64} {n : Nat} (h : bytesOf d a n = List.replicate n 0)
     (hm : Mapped d a n) {o : Nat} (ho : o + 8 ≤ n) : word d (a + BitVec.ofNat 64 o) = 0 := by

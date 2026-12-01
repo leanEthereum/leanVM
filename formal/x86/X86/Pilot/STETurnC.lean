@@ -18,9 +18,9 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] {K : Nat} {o : BitVec 64} {hs os : List Strm} [XHost]
+variable [AllocModel] {K : Nat} {o : BitVec 64} {hs os : List Strm} [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The frame apart from `self`'s stream `i`'s header. -/
 theorem aFY_of (hK : 344 ≤ K) {m : MachineData} {t i : Nat} {d : DataMem} (hp : Pre K o hs os m)
     (ha : AH K o hs os m t i d) : (B m).toNat + 72 ≤ (sA d (selfOf m) i).toNat ∨
@@ -39,7 +39,7 @@ theorem aFY_of (hK : 344 ≤ K) {m : MachineData} {t i : Nat} {d : DataMem} (hp 
   dsimp only at vW'
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The frame still data memory with room. -/
 theorem frame_room (hK : 344 ≤ K) {m : MachineData} {t i : Nat} {d d1 : DataMem} (hp : Pre K o hs os m)
     (ha : AH K o hs os m t i d)

@@ -41,7 +41,7 @@ def selfOk (σ0 : List (Nat × Sym)) (A : Cut2H) (S : SState) : Bool :=
   nextOkH2 σ0 A A S && keptOk σ0 A A S (A.rs.map (·.1)) && decide (2 ≤ A.rs.length)
 
 section
-variable [XHost] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 /-- A ghost an edge keeps. -/

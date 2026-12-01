@@ -16,7 +16,7 @@ open X86.Pilot.RdStrWalks X86.Code.F.String_078c388f
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The environment back from `grow_amortized`: the frame. -/
 abbrev EG (m d : MachineData) : Env := Env.ofMachine d [(B m, 88)] (fun _ => 0) 0

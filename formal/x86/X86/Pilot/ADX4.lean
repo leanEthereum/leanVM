@@ -20,7 +20,7 @@ open X86.Pilot.ADEntry X86.Pilot.ADWt
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **The frees** at directive `j`. -/
 structure XF (k K : Nat) (m : MachineData) (n j : Nat) (hs : List (BitVec 64)) (EX : List (BitVec 64 × Nat))
@@ -38,7 +38,7 @@ structure XF (k K : Nat) (m : MachineData) (n j : Nat) (hs : List (BitVec 64)) (
   ob : hBlksOf st.data.dmem (outOf m) (hOut (nmB m) (nsB m) (run gS (inOf m) n)) ++
     [blkR st.data.dmem (outOf m + 24#64) 16] = EX
 
-omit [XHost] in
+omit [XHostV] in
 /-- The extra blocks' first part, apart. -/
 theorem ex_sep {d : DataMem} {hs : List (BitVec 64)} {L L' : List (BitVec 64 × Nat)} (hH : Heap K m d hs (L ++ L')) :
     ADCallees.Sep L := by
@@ -47,7 +47,7 @@ theorem ex_sep {d : DataMem} {hs : List (BitVec 64)} {L L' : List (BitVec 64 × 
   exact h.sublist (((List.sublist_append_left _ _).trans (List.sublist_append_right _ _)).trans
     (List.sublist_append_left _ _))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem lim8 {q : BitVec 64} (h : InLim m [(0, 0, 8)] q) : (R0 m).toNat ≤ q.toNat ∧ q.toNat < (R0 m).toNat + 8 := by
   obtain ⟨p, hp, x, y⟩ := h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hp

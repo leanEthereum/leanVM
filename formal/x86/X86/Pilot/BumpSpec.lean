@@ -19,13 +19,13 @@ open X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.ExecScalarsCo
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData}
+variable [AllocModel] [XHostV] {m : MachineData}
 
 /-- The return with `BumpPost`. -/
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ BumpPost m st.data
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem f72 (m : MachineData) : F m + BitVec.ofNat 64 72 = rspOf m + 8#64 := by
   unfold F
   rw [show BitVec.ofNat 64 72 = BitVec.ofNat 64 64 + 8#64 from rfl, ← BitVec.add_assoc, below_add]

@@ -21,7 +21,7 @@ variable [AllocModel]
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- At the tail's cuts: RSP at the frame's base, the vector holding `bs`, its length in RBX, `out` in R14. -/
 structure AtT (k : Nat) (m : MachineData) (bs : List UInt8) (j : Nat) (st : MachineState) : Prop where
@@ -35,8 +35,8 @@ structure AtT (k : Nat) (m : MachineData) (bs : List UInt8) (j : Nat) (st : Mach
 def RootAt (m : MachineData) (d : DataMem) : Prop :=
   bytesOf d (B m + BitVec.ofNat 64 48) 32 = bytesOf m.dmem (selfOf m + BitVec.ofNat 64 49) 32
 
-omit [XHost] in
-omit [XHost] in
+omit [XHostV] in
+omit [XHostV] in
 end
 
 end

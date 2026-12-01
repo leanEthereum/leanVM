@@ -20,7 +20,7 @@ open X86.Pilot.LayerMulAdd (AOf nAOf BOf nBOf COf nCOf aW bW cW mulP accAfter Ac
 @[expose] public section
 
 section
-variable [XHost] {k : Nat} {m : MachineData} {g : Nat → BitVec 64} {st : MachineState}
+variable [XHostV] {k : Nat} {m : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- The heap ranges at a cut: the three slices. -/
 theorem heapAt (hpre : Pre m) {c : Cut2H} (hc : c.heap = heapN) (hK : Keep m g) (d : MachineData) :
@@ -55,7 +55,7 @@ theorem nOf_pos (hpre : Pre m) {i : Nat} (hi : i < nAOf m) : 0 < nOf m i := by
   unfold nOf
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem elemMapped {st : MachineState} (hk : Kept m.dmem st.data.dmem) {X : BitVec 64} {N j : Nat}
     (hm : Mapped m.dmem X (16 * N))
     (hj : j < N) : Mapped st.data.dmem (X + BitVec.ofNat 64 (16 * j)) 16 :=
@@ -118,7 +118,7 @@ theorem tKept (hpre : Pre m) {d : DataMem} (hW : Wr m d) : word128 d T = EqTable
   have e : (T + BitVec.ofNat 64 i).toNat = T.toNat + i := toNat_add_ofNat _ _ (by omega)
   rcases hx with hx | hx <;> rw [inRange_iff (by omega), e] at hx <;> omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- `lanes::mul` of two elements, its words: `mulP`'s. -/
 theorem prodEq (a0 a1 b0 b1 : BitVec 64) :
     (X86.Model.mulF128 EqTableSerial.gSpill (pair a1 a0) (pair b1 b0)).extractLsb' 0 64 = (mulP a0 a1 b0 b1).1 ∧

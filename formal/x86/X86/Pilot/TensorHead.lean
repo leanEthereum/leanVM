@@ -17,9 +17,9 @@ open X86.Code.F.Whir_induce_tensor_7ea3d1ab
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The frame's region at a point of the loop. -/
 theorem frameAt {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) :
     Mapped d (B m) 104 ∧ NoWrap (B m) 104 :=

@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit 
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `coord_at`'s numbers at the call: its stack inside the window. -/
 theorem cnum {D : Nat} {m d : MachineData} (hpre : Pre D m) (hrsp : rspOf d = G m + BitVec.ofNat 64 8)
@@ -35,7 +35,7 @@ theorem cnum {D : Nat} {m d : MachineData} (hpre : Pre D m) (hrsp : rspOf d = G 
   refine ⟨hr, hn, LeafCoord.f_nat hn, ?_, ?_⟩ <;> rw [LeafCoord.f_nat hn, hr, gx] <;> unfold LeafCoord.nF <;>
     unfold xlo at glo ⊢ <;> omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A byte in a part of a range is in the range. -/
 theorem inRange_part {a b q : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hb : NoWrap b k) (h1 : a.toNat ≤ b.toNat)
     (h2 : b.toNat + k ≤ a.toNat + n) (hq : InRange b k q) : InRange a n q := by

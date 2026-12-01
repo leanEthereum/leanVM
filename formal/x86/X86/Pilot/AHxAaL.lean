@@ -24,14 +24,14 @@ open X86.Pilot.AHxAr (ptW)
 
 def lbL : Label := "_RNvMs_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB4_4GPow9log_below"
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What `log_below` may change, for the `GPow` at `g`. -/
 def LBY (m d : MachineData) (q : BitVec 64) : Prop :=
   InRange (reg m .rcx) 96 q ∨ GPowN.FrN m.dmem (reg m .rcx) q ∨ InRange base size q ∨
     InRange (LogBelow.WL d) (stack + 424) q ∨ d.dmem.get? q = none
 
-omit [XHost] in
+omit [XHostV] in
 /-- **Through `log_below`**: see the module doc. -/
 theorem lbKeep {m d d' : MachineData} (hg : ∀ q, InRange (reg m .rcx) 96 q → ¬WinN N m q)
     (hdi : reg d .rdi = reg m .rcx)
@@ -55,14 +55,14 @@ theorem lbKeep {m d d' : MachineData} (hg : ∀ q, InRange (reg m .rcx) 96 q →
     rw [e, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact AHxBh.inR96 _ (by omega)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem al1_eval [Labels] {E : Env} {v : Nat} (hv : v < 2) (h : E.regs .rax = BitVec.ofNat 64 v) :
     (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.lit 1)) (.lit 0)).eval E = decide (v = 0) := by
   show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (E.regs .rax) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = _
   rw [h]
   rcases (show v = 0 ∨ v = 1 by omega) with rfl | rfl <;> decide
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem al1n_eval [Labels] {E : Env} {v : Nat} (hv : v < 2) (h : E.regs .rax = BitVec.ofNat 64 v) :
     (SBool.not (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.lit 1)) (.lit 0))).eval E = decide (v ≠ 0) := by
   show (!CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (E.regs .rax) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0)) = _

@@ -16,7 +16,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- **`Vec<usize>::dedup_by_key`** in `sorted_firsts`, its contract as views. -/
-theorem dedupByV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) :
+theorem dedupByV [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Dedup_by_afb84cc7.offset) Auto.DedupBy.PreV Auto.DedupBy.PostV :=
   Auto.DedupBy.spec (X86.Code.F.Dedup_by_afb84cc7.placed h)
 

@@ -298,9 +298,7 @@ X86.Code.F.Leanvm_fv_prove.offset` under `Host.prog = X86.Code.prog`, for the ta
 (`X86Bridge.EndSpec.fvEndStatementG`), to `leanvm_fv_prove`'s whole contract at every host of the program
 (`X86Open`, assumed: no contract of `leanvm_fv_prove` is proved on the x86 side yet), the node model's agreement with
 `formal/`'s aggregation (`NodeRel`, open) and the model's `count` being the image's `g_pow` (`CountOk`). The pool is
-the program's own code (`stable_parallel::dispatch`, ingested), its single-thread path proved, not assumed. `NodeRel`
-and a model faithful to the binary agree only where `formal/`'s `daPick` and the binary's `da_pick` do, which the
-bridge's end theorem (`X86Bridge.EndSpec.fvEndStatementP`) takes as its hypothesis `X86Bridge.Wit.NoZeroDa`. -/
+the program's own code (`stable_parallel::dispatch`, ingested), its single-thread path proved, not assumed. -/
 def EndStatement (T : Target) (entry : Int64) : Prop :=
   Assumptions → Spec entry (PreS T stackBytes) (Post T stackBytes)
 

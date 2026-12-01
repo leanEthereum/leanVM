@@ -19,7 +19,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Model.Keccak X86.Pilot.NC7Model X86.Pi
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The magic multiplier of a division by 5. -/
 def mag5 : Nat := 14757395258967641293

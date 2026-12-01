@@ -17,7 +17,7 @@ open X86.Code.F.Layout_layout_of_b7fbef7d (code)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

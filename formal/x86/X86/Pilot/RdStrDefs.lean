@@ -92,7 +92,7 @@ def Post (m m' : MachineData) : Prop :=
   Saved m m'
 
 section
-variable [XHost]
+variable [XHostV]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
@@ -116,7 +116,7 @@ theorem SM.kept {m : MachineData} {i : Nat} {d : DataMem} (h : SM m i d) : Kept 
   fun q hq => h.vr.ko q PushLoopKit.not_in0 hq
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The registers and words every loop point keeps, `i` bytes pushed. -/
 structure LP (m : MachineData) (i : Nat) (st : MachineState) : Prop where

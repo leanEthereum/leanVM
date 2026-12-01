@@ -55,7 +55,7 @@ def freeC : Callee where
   foot := freeB
   stable := fun hq hr ha hdf hf hl hw => free_stable hq hr ha hdf hf hl hw
 
-theorem free_spec [XHost] (h : Spec (Labels.label "free") FreePre FreePost) :
+theorem free_spec [XHostV] (h : Spec (Labels.label "free") FreePre FreePost) :
     Spec (Labels.label "free") freeC.Q (CPost freeC.K freeC.blk) := fun m hm =>
   Eventually.mono (h m ⟨hm.1, .inr ⟨_, hm.2.2⟩⟩) fun _ ⟨h1, h2, h3⟩ => ⟨h1, h2, by
     obtain ⟨hn, hli, hot, hfr, hso⟩ := h3.2 _ hm.2.2.1 hm.2.1
@@ -93,7 +93,7 @@ def apC : Callee :=
 def clC : Callee := DropVec2.vec2C
 
 /-- **The drops' contracts** as callees'. -/
-structure Specs [XHost] : Prop where
+structure Specs [XHostV] : Prop where
   fr : Spec (Labels.label "free") freeC.Q (CPost freeC.K freeC.blk)
   ch : Spec (Labels.label X86.Code.F.Drop_055c7d58.sym) chC.Q (CPost chC.K chC.blk)
   ap : Spec (Labels.label X86.Code.F.Ptr_drop_glue_f200d807.sym) apC.Q (CPost apC.K apC.blk)

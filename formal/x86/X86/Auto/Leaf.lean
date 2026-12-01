@@ -30,7 +30,7 @@ open X86.Sym X86.Cfg
 def preCut (B : Cut2H) (p : Nat) : Cut2H := { B with rs := B.rs.take p, hregs := [], aliases := [] }
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 /-- **A leaf at a cut with one more heap range and an element region carved from it**: the edge to `preCut B p` with

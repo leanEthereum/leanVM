@@ -16,7 +16,7 @@ open X86 X86.Code X86.Auto.BytesOp
 
 @[expose] public section
 
-variable [XHost] {m : MachineData}
+variable [XHostV] {m : MachineData}
 
 /-- **`op`'s tables**: the jump table's six labels, the enum bytes `[0, 1, 2]`. -/
 theorem opTables (h : ImageLoaded m) :
@@ -37,7 +37,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `isa::bytes::op`: `Some(opOfW w)` when the model's checks pass, else `None`. -/
-theorem bytesOp [XHost] (h : Host.prog = X86.Code.prog) :
+theorem bytesOp [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Bytes_op_53f63224.offset) X86.Auto.BytesOp.Pre X86.Auto.BytesOp.Post :=
   X86.Auto.BytesOp.spec (X86.Code.F.Bytes_op_53f63224.placed h)
 

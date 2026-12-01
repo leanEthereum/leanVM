@@ -20,9 +20,9 @@ open X86.End (stackWin)
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {D : Nat} {m md m1 : MachineData} {p : BitVec 64} {s e : Nat}
+variable [AllocModel] [XHostV] {D : Nat} {m md m1 : MachineData} {p : BitVec 64} {s e : Nat}
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem inRk {a : BitVec 64} {n k : Nat} (hk : k < n) : InRange a n (a + BitVec.ofNat 64 k) := by
   unfold InRange
   rw [BitVec.add_comm a, BitVec.add_sub_cancel, BitVec.toNat_ofNat]

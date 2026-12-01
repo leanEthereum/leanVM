@@ -32,7 +32,7 @@ theorem idx_uniq {n i pc r : Nat} (h1 : i % n = pc) (h2 : i / n = r) : i = pc + 
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The model's next column**: column `w + 1` stores slot `w` of instruction `pc`'s tuple at its row. -/
 theorem curF_store (m : MachineData) {pc w : Nat} (hpc : pc < nOf m) (hw : w < 13) :
@@ -60,13 +60,13 @@ theorem curF_store (m : MachineData) {pc w : Nat} (hpc : pc < nOf m) (hw : w < 1
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `stacked`'s word `idx`, as numbers. -/
 def ER (P : BitVec 64) (idx : Nat) (q : BitVec 64) : Prop :=
   (P + BitVec.ofNat 64 (8 * idx)).toNat ≤ q.toNat ∧ q.toNat < (P + BitVec.ofNat 64 (8 * idx)).toNat + 8
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of `stacked`'s word `idx` was not data memory at the entry. -/
 theorem er_none {m d : MachineData} {P : BitVec 64} {cur : Nat → BitVec 64} (hM : M1 m P cur d) {idx : Nat}
     (hidx : idx < 16 * nOf m) {q : BitVec 64} (hq : ER P idx q) : m.dmem.get? q = none := by

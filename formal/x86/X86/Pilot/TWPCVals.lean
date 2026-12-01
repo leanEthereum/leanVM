@@ -17,7 +17,7 @@ open X86.Pilot.PairValuesCongr (el_shift xs_congr pairV_congr)
 
 @[expose] public section
 
-variable [XHost] {c c0 : MachineData}
+variable [XHostV] {c c0 : MachineData}
 
 /-- **The values at `c` are `c0`'s.** -/
 theorem V_same (hS : Same c c0) (hR : Req c0) (d : DataMem) {k cc : Nat} (hk : k < 2) (hc : cc < 2) :
@@ -74,14 +74,14 @@ theorem Good.word0 {d : DataMem} (hg : Good c0 d) {a : BitVec 64} {n : Nat} (ho 
   have := hg.word ho (o := 0) h
   rwa [BitVec.add_zero] at this
 
-omit [XHost] in
+omit [XHostV] in
 theorem opt_eq {x y : Option UInt8} (hx : x.isSome) (hy : y.isSome) (h : (x.getD 0).toBitVec = (y.getD 0).toBitVec) :
     x = y := by
   obtain ⟨a, rfl⟩ := Option.isSome_iff_exists.mp hx
   obtain ⟨b, rfl⟩ := Option.isSome_iff_exists.mp hy
   exact congrArg some (UInt8.toBitVec_inj.mp h)
 
-omit [XHost] in
+omit [XHostV] in
 theorem el_hi (d : DataMem) (P : BitVec 64) (i h : Nat) :
     el d (P + BitVec.ofNat 64 25600) i h = el d P (1600 + i) h := by
   rw [el_shift]
@@ -138,7 +138,7 @@ theorem V_good (hR : Req c0) {d1 d2 : DataMem} (h1 : Good c0 d1) (h2 : Good c0 d
 
 /-! ## The rows are local -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem inR {a : BitVec 64} {n k : Nat} (hk : k < n) (h64 : k < 2 ^ 64) : InRange a n (a + BitVec.ofNat 64 k) := by
   unfold InRange
   rw [show a + BitVec.ofNat 64 k - a = BitVec.ofNat 64 k by bv_omega, BitVec.toNat_ofNat]

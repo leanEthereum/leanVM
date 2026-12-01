@@ -19,7 +19,7 @@ open X86.Pilot.GrowAmortized (PreNN PostNN)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **An outer turn**: from the head with `i` elements taken to the head with `i + 1`, or the return. -/
 theorem outer {k : Nat} (hp : Placed code k) (hga : Spec (Labels.label gaL) PreNN PostNN)

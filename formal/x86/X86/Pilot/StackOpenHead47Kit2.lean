@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The frame's bytes `a` to `b`. -/
 def SR (m : MachineData) (a b : Nat) (q : BitVec 64) : Prop :=
@@ -44,7 +44,7 @@ theorem sr_sv {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {a b 
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
   exact sr_off hpre (o := pr.1) (by omega) hj (.inr (by omega))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem sr_arith {x r lo n : Nat} (h : r - 5448 + lo ≤ x ∧ x < r - 5448 + lo + n) (hr : 5448 ≤ r) (hlo : 32 ≤ lo) :
     r - 5416 + (lo - 32) ≤ x ∧ x < r - 5416 + (lo - 32 + n) := by
   rw [show r - 5416 = r - 5448 + 32 by omega]
@@ -79,7 +79,7 @@ theorem word_sr {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {d 
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, toNat_add_ofNat _ _ (by omega), hB]
     omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Two nonempty ranges with no common byte are apart. -/
 theorem apart_nb {a b : BitVec 64} {n k : Nat} (hn0 : 0 < n) (hk0 : 0 < k)
     (h : ∀ p, InRange a n p → ¬InRange b k p) : Apart a n b k := by
@@ -148,7 +148,7 @@ theorem ro_map {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {st 
   have := hpre.roX o ho hk _ (inRange_add hN hi)
   exact h.ko _ (fun hx => hx.elim this.1 this.2) (hM i hi)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem sr_arith2 {x g lo hi : Nat} (h1 : g + lo ≤ x) (h2 : x < g + hi) (hlo : 32 ≤ lo) :
     g + 32 + (lo - 32) ≤ x ∧ x < g + 32 + (hi - 32) := by
   obtain ⟨l, rfl⟩ := Nat.exists_eq_add_of_le hlo

@@ -16,7 +16,7 @@ open X86.Pilot.NC18Row X86.Pilot.NC18Search X86.Pilot.NC18Turn X86.Pilot.NC18Cal
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- A row's word misses the stack. -/
 theorem rowsK {m : MachineData} (hpre : Pre m) {k' e c : Nat} (h1 : loN m ≤ k') (h2 : k' < hiN m) (he : e < 8)
@@ -44,7 +44,7 @@ theorem inK360 {m : MachineData} (hpre : Pre m) {q : BitVec 64} (h : InRange (B 
   rw [inRange_iff (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem ev_le [Labels] (E : Env) (x : Sym) {n : Nat} (hn : n < 2 ^ 64) :
     (SBool.or (.cmp .ult .W64 x (.lit n)) (.cmp .eq .W64 x (.lit n))).eval E = decide ((x.eval E).toNat ≤ n) := by
   simp only [SBool.eval, CmpOp.apply, low_W64, BitVec.ult, Sym.eval, BitVec.toNat_ofNat]

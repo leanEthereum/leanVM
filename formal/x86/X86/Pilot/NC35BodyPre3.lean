@@ -76,9 +76,9 @@ theorem stk_reg {m : MachineData} (hpre : Pre m) {q : BitVec 64}
   rw [inRange_iff hbw] at hb
   omega_only [hb, h, kG, f1, g0, g1]
 
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`Fx` through a walk** writing the stack below the saves, the constants' words missed. -/
 theorem fx_walk {m : MachineData} (hpre : Pre m) {t : Nat} {d0 : DataMem} {st st' : MachineState}
     (hF : Fx m t d0 st) {X : BitVec 64 → Prop} (hf : SameOutside st.data.dmem st'.data.dmem X)
@@ -99,7 +99,7 @@ theorem fx_walk {m : MachineData} (hpre : Pre m) {t : Nat} {d0 : DataMem} {st st
   rw [MallocKit.live_eq hf (fun i _ h => stk_reg hpre (hin _ h) (in_at AllocModel.base_nw (by assumption))) q]
   exact hF.lv q hq
 
-omit [XHost] in
+omit [XHostV] in
 /-- `q`'s block through a walk writing the stack below the saves. -/
 theorem qh_walk {m : MachineData} (hpre : Pre m) {t : Nat} {d0 : DataMem} {st st' : MachineState}
     (hF : Fx m t d0 st) {qc qp : BitVec 64} (hq : QH m t d0 st.data.dmem qc qp) {X : BitVec 64 → Prop}
@@ -122,7 +122,7 @@ theorem qh_walk {m : MachineData} (hpre : Pre m) {t : Nat} {d0 : DataMem} {st st
       (by have := hq.qcap; omega_only [this, hi])]
     exact hq.qz i hi
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte that is not data memory, or the registry's, is outside the frame. -/
 theorem out_frame {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) {q : BitVec 64}
     (h : d.get? q = none ∨ InRange base size q) : q.toNat < (G m).toNat ∨ (G m).toNat + 5888 ≤ q.toNat := by
@@ -141,7 +141,7 @@ theorem out_frame {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dm
     rw [inRange_iff hbw] at h
     omega_only [h, hn, kG, g3, g4, g0, g1]
 
-omit [XHost] in
+omit [XHostV] in
 /-- `Fx` from its parts at a later state. -/
 theorem fx_of {m : MachineData} {t : Nat} {d0 : DataMem} {st st' : MachineState} (hF : Fx m t d0 st)
     (hsp : rspOf st'.data = G m) (hbp : st'.data.regs.get64 .rbp = SA m + BitVec.ofNat 64 40)
@@ -167,7 +167,7 @@ def RunsInit (d : DataMem) (rp : BitVec 64) (n : Nat) : Prop :=
     ∀ i < 258, word d (rp + BitVec.ofNat 64 (3136 * r) + BitVec.ofNat 64 (1056 + 8 * i)) = 0
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from `posix_memalign`** (73): the runs' block `rp` (frame 1696), RBX the rings' count. -/
 structure A73 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (qc qp rp : BitVec 64) (st : MachineState) :

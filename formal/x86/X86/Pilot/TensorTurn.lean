@@ -16,9 +16,9 @@ open X86.Code.F.Whir_induce_tensor_7ea3d1ab
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem tAt_succ {m : MachineData} {i : Nat} (hi : i < nOf m) :
     tAt m (i + 1) = step (tAt m i) (xAt m i) := by
   unfold tAt

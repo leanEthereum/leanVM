@@ -85,7 +85,7 @@ theorem vecOk_keepOut {G : ByteVecKit.Geo} {m : MachineData} {d d' : DataMem} {b
   · rw [hp, bytesOf_congr hf fun i hi => (hnone i (by have := hd.lenle; have := hv.len; omega)).1]
     exact hv.bytes
 
-variable [XHost]
+variable [XHostV]
 
 /-- Back from `free(cells)` at directive 91. -/
 structure E91 (k : Nat) (m : MachineData) (dw : Nat → BitVec 64) (d0 : DataMem) (c cw : BitVec 64)

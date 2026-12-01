@@ -209,12 +209,12 @@ theorem binAllocExt_label [Labels] {a : Int64} {f : AllocFn} (h : binAllocExt a 
 
 /-- **Every allocator outcome in which the caller returns is `Alloc.Libc`'s**: on views of the caller (without any set
 `X` of bytes), the host's contract at the label holds the outcome wherever its precondition holds. -/
-theorem allocOracle_libc [XHost] (hlibc : Libc) {X : BitVec 64 → Prop} {a : Int64} {i : Nat} {σ σ' : CState}
+theorem allocOracle_libc [XHostV] (hlibc : Libc) {X : BitVec 64 → Prop} {a : Int64} {i : Nat} {σ σ' : CState}
     {t t' : Thread}
     (hc : ((allocOracleA AllocModel.stack binAllocExt).guard AllocGuard).call a i σ σ')
     (ht : σ.threads i = some t) (ht' : σ'.threads i = some t') (hrun : t'.status = .run) {d d' : DataMem}
     (hv : Views X σ σ' d d') :
-    ∃ c, XHost.ext a = some c ∧
+    ∃ c, XHost0.ext a = some c ∧
       (c.pre { t.cpu with dmem := d } → c.post { t.cpu with dmem := d } { t'.cpu with dmem := d' }) := by
   obtain ⟨f, -, hf, -⟩ := hc.1.1
   have h := ret_of_call hc hf ht ht' hrun

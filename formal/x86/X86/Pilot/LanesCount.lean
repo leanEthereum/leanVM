@@ -39,7 +39,7 @@ theorem wB_ok : (wB.S0.reg .rax == some (.bin .udiv .W64 (.load 1 24 8) (.load 1
 theorem niche_eq : BitVec.ofNat 64 18446744073709551615 = BitVec.allOnes 64 := by decide
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `self`, RDI. -/
 def selfOf (m : MachineData) : BitVec 64 := m.regs.get64 .rdi

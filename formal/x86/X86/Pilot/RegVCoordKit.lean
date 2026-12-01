@@ -57,7 +57,7 @@ variable [AllocModel]
 /-- `Post`, every registry entry at a data byte kept. -/
 noncomputable def PostV (m m' : MachineData) : Prop := Post m m' ∧ LvKeep m m'.dmem
 
-variable [XHost]
+variable [XHostV]
 
 /-- `RetC` with `LvKeep`, shaped as `Spec`'s goal for `PostV`. -/
 def RetCV (m : MachineData) (cc : Coord) (st : MachineState) : Prop :=
@@ -65,7 +65,7 @@ def RetCV (m : MachineData) (cc : Coord) (st : MachineState) : Prop :=
     ((CoordAt st.data.dmem (Yf m) (outOf m) cc ∧ SameOutside m.dmem st.data.dmem (Wr m) ∧ Saved m st.data) ∧
       LvKeep m st.data.dmem)
 
-omit [XHost] in
+omit [XHostV] in
 theorem RetC.v {m : MachineData} {cc : Coord} {st : MachineState} (h : RetC m cc st)
     (hl : LvKeep m st.data.dmem) : RetCV m cc st := ⟨h.1, h.2.1, h.2.2, hl⟩
 

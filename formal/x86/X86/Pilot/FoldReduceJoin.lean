@@ -21,7 +21,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost] {D : Nat} {m d : MachineData} {p : BitVec 64}
+variable [AllocModel] [XHostV] {D : Nat} {m d : MachineData} {p : BitVec 64}
 
 /-- The slots of `s..e` within the buffer. -/
 theorem slotR_eq (h : Pre D m) (hA : AtCall D m p d) (s e : Nat) :

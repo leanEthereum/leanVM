@@ -18,9 +18,9 @@ open X86.Pilot.LeafBalanceModel (Tm pushT)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ncap_gt (c : Nat) : c + 1 ≤ ncap 40 c ∧ 2 * c ≤ ncap 40 c ∧ ncap 40 c ≤ max 4 (2 * c + 1) := by
   unfold ncap GrowAmortized.minNZ
   simp only [show ¬((40 : Nat) = 1) by decide, ↓reduceIte, show (40 : Nat) < 1025 by decide]

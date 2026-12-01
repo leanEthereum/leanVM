@@ -70,7 +70,7 @@ def RM (m : MachineData) (t : Nat) : List (BitVec 64 × Nat) :=
     (cP m + BitVec.ofNat 64 (16 * posA t), 128)]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- An input's word, apart from the frame, as the caller's. -/
 theorem keepIn {m : MachineData} (hpre : Pre m) {d : DataMem}
@@ -85,7 +85,7 @@ theorem keepIn {m : MachineData} (hpre : Pre m) {d : DataMem}
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- A part of an input, mapped. -/
 theorem mapIn {m : MachineData} {d : DataMem} (hk : Kept m.dmem d) {P : BitVec 64} (hM : Mapped m.dmem P (16 * 1600))
     (hN : NoWrap P (16 * 1600)) {i : Nat} (hi : i + 8 ≤ 1600) :

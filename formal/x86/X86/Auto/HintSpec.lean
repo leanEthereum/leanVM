@@ -18,7 +18,7 @@ open X86.Auto.JumpHintDemo (jtOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The record's tag is one of the arms that read nothing more. -/
 def Pure (m : MachineData) : Prop := caseOf m ∈ pureTags

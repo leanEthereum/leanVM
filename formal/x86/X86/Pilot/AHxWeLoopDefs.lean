@@ -99,7 +99,7 @@ theorem win_eval [Labels] {E : Env} {lo hi : BitVec 64} {s j : Nat} (hbx : E.reg
   simp only [BinOp.apply, low_W64, ext_W64, hsc, winM]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The `put`s of the loop from `C`. -/
 def fWm (m : MachineData) (C : Nat) : Nat → Nat × W2 := fW (vE m).1 (vE m).2 (stOf m) (wdOf m) C

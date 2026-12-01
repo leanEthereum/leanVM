@@ -41,7 +41,7 @@ theorem sorted_facts (m0 : MachineData) : (sorted m0).length = nOf m0 ∧
     exact hij ((hnd.getElem_inj).mp he)
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {P : (Nat → BitVec 64) → MachineData → Prop}
+variable [XHostV] {k : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st st' : MachineState}
 
 end

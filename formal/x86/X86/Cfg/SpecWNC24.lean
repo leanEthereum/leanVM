@@ -17,7 +17,7 @@ open X86.Pilot.KeccakF (tbl)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The entry**: the return for an empty range, else the head of chunk `s`. -/
 theorem entryStepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
@@ -133,7 +133,7 @@ open X86.Pilot.KeccakF (tbl)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A chunk**: the checks, `hash_many` of its child pairs into its parents, the state at directive 57. -/
 theorem callStepW {k : Nat} (hp : Placed code k) (hhm : SpecW (Labels.label hmL) HashMany.Pre HashMany.Wt HashMany.Post)
@@ -381,7 +381,7 @@ open X86.Pilot.KeccakF (tbl)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The loop's test**: the next chunk's head, or the exit. -/
 theorem backStepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)

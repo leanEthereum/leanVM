@@ -21,9 +21,9 @@ open X86.Pilot.StackOpenDefs (at' psOf PsBytes esAt vecE)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- Tree `t`'s rows: their length the header's, below `2^59`. -/
 theorem rows_len {al : List V} {be : V} {point : List V} {ls : List (List (List V × Ones))} {lam : V} {j : Nat}
     {r : Option V} {L : LSt} {chi : List V} {st : MachineState} (hrc : RC C I K m al be point ls lam j r L chi st)
@@ -35,7 +35,7 @@ theorem rows_len {al : List V} {be : V} {point : List V} {ls : List (List (List 
   have he' : vecE st.data.dmem (fa m (400 + 48 * t)) = L.rows.getD t [] := he
   refine ⟨by rw [← he']; simp [vecE, esAt], by omega⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- The length a pass needs, at most `2^58 + 127`. -/
 theorem spLen_lt {al : List V} {be : V} {point : List V} {ls : List (List (List V × Ones))} {lam : V} {j : Nat}
     {r : Option V} {L : LSt} {chi : List V} {st : MachineState} (hrc : RC C I K m al be point ls lam j r L chi st)
@@ -44,7 +44,7 @@ theorem spLen_lt {al : List V} {be : V} {point : List V} {ls : List (List (List 
   have := rows_len hrc ht
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem t3_cases {t : Nat} (ht : t < 3) : t = 0 ∨ t = 1 ∨ t = 2 := by omega
 
 /-- The frame ranges a turn's steps keep: all but the value cell (160), the closure (672) and tree `t`'s header. -/
@@ -52,7 +52,7 @@ def KeepF (m : MachineData) (t : Nat) (d d' : DataMem) : Prop :=
   ∀ o n, o + n ≤ 2368 → (o + n ≤ 160 ∨ (176 ≤ o ∧ o + n ≤ 544 + 24 * t) ∨
     (568 + 24 * t ≤ o ∧ o + n ≤ 672) ∨ 688 ≤ o) → Ag d d' (fa m o) n
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The loop's words, `eq` and the other trees' buffers** through steps keeping `KeepF`. -/
 theorem keepRest {point : List V} {j : Nat} {st st1 : MachineState}
     {t : Nat} (ht : t < 3) (hA : KeepF m t st.data.dmem st1.data.dmem) {Z : List (BitVec 64 × Nat)}

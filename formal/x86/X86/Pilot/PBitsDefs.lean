@@ -99,7 +99,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
   [(16, reg m .rbx), (24, reg m .r12), (32, reg m .r13), (40, reg m .r14), (48, reg m .r15), (56, reg m .rbp),
     (64, word m.dmem (rspOf m))]
 
-variable [XHost]
+variable [XHostV]
 
 /-- The loop's head with `j` bits written. -/
 structure H14 (k : Nat) (m : MachineData) (st : MachineState) (j : Nat) : Prop where
@@ -163,7 +163,7 @@ theorem b72 (m : MachineData) : B m + BitVec.ofNat 64 72 = rspOf m + 8#64 := by
   rw [r_add 64 m]
 
 omit [AllocModel] in
-variable [XHost] in
+variable [XHostV] in
 /-- **A return restores the caller's registers.** -/
 theorem exitR {st st' : MachineState} {S : SState} {vars : Nat → BitVec 64} {ret : BitVec 64}
     (hw : WordsAt st.data.dmem (B m) (ws m)) (hdf : st.data.df = m.df) (hFm : Mapped st.data.dmem (B m) 72)

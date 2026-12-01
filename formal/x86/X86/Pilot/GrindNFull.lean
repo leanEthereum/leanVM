@@ -15,7 +15,7 @@ open X86.Pilot.AddScalar (selfOf vOf lenM capM ptrM blkM keep_of inRange_le cap_
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The frame words and `self`'s words miss the call's return slot. -/
 theorem ret_out {K : Nat} {m : MachineData} (hpre : Pre K m) :

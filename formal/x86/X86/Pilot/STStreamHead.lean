@@ -78,7 +78,7 @@ omit [AllocModel] in
 theorem ofNat_toNat (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-variable [XHost]
+variable [XHostV]
 
 /-- The entry's environment: the frame, the header. -/
 abbrev env0 (m : MachineData) : Env := Env.ofMachine m [(B m, 72), (vOf m, 24)] (fun _ => 0) 0

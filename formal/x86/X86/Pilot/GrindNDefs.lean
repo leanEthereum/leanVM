@@ -78,7 +78,7 @@ theorem tCut_congr {d d' : DataMem} {self : BitVec 64}
   · rw [hw 224 (by decide)]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`grind_from`'s precondition**, `0 < bits < 64`: `K` bytes of stack, aligned as at a call; no challenge held
 and at most four scalars pending; `self`'s 232 bytes data memory, not wrapping, apart from the registry and the stack;

@@ -48,7 +48,7 @@ def PosD (m : MachineData) (d : DataMem) (r z : Nat) : Prop :=
   ∀ c < 5, fw m d (160 + 8 * c) = BitVec.ofNat 64 (jsN r z c)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `embed_run`'s tables, at their labels, apart from the stack and the slots. -/
 structure BP2 (m : MachineData) : Prop where

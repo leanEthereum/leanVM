@@ -23,7 +23,7 @@ open X86.Pilot.LayerMulAdd (xor128)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-! ## The lanes' sums -/
 

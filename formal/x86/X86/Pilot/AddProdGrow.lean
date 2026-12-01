@@ -158,7 +158,7 @@ theorem oldW {m : MachineData} (hpre : Pre m) :
     ∀ i < stack + 304, ¬InRange (ptrM m) (blkM m) (W 296 m + BitVec.ofNat 64 i) :=
   oldOut hpre hpre.stk.wNw hpre.bW
 
-variable [XHost] in
+variable [XHostV] in
 /-- **Back from `grow_one`**: the header's new block read, the spills reloaded, the store's point. -/
 theorem afterCall {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hfull : lenM m = capM m)
     (hmiss : ∀ t < lenM m, word m.dmem (slot m t) ≠ mnOf m) {d1 : MachineData} (hrdi : reg d1 .rdi = gv m)

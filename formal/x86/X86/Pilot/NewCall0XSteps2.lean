@@ -35,7 +35,7 @@ theorem free_post {m1 m2 : MachineData} {n : Nat} (hl : live m1.dmem (reg m1 .rd
   · obtain ⟨-, -, hlv, hf, hc, hk, hdf⟩ := hQ.2 n hl h0
     exact ⟨hf, hc, hk, hdf, hlv⟩
 
-variable [XHost]
+variable [XHostV]
 
 end
 

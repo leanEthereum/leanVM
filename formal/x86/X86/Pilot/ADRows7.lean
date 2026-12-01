@@ -37,7 +37,7 @@ theorem eqT_len (g : V) (r : List V) : (eqT g r).length = 2 ^ r.length := by
     rw [Nat.add_mul, Nat.pow_succ, ← Nat.mul_assoc, Nat.mul_two]
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 omit [AllocModel] in
 /-- The low `eq` table has 1024 entries. -/

@@ -29,7 +29,7 @@ theorem tag_eval [Labels] {E : Env} {m : MachineData} (h : E.load 1 0 4 = wordN 
   rw [h]
   rfl
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A stack argument's word through writes below the return address. -/
 theorem arg_keep {m : MachineData} (hpre : Pre m) {d : DataMem}
@@ -110,7 +110,7 @@ theorem prologue {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
     rw [tag_eval ht] at h
     simpa using h
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- `wsI` from the saved `ps` and the pushes. -/
 theorem wsI_of {m : MachineData} {d : DataMem} (h8 : word d (B m + BitVec.ofNat 64 8) = psOf m)
     (h : WordsAt d (B m) (ws m)) : WordsAt d (B m) (wsI m) := by
@@ -161,7 +161,7 @@ theorem inv_apart {m : MachineData} (hpre : Pre m) {d : MachineData} (hsp : rspO
   unfold Apart at h ⊢
   omega_only [h, e2, e3]
 
-omit [XHost] in
+omit [XHostV] in
 /-- Bytes apart from the stack window miss its part below the return address. -/
 theorem out_W {m : MachineData} {a : BitVec 64} {n : Nat} (h : Apart a n (W 760 m) (stack + 792))
     (hn : NoWrap a n) (hw : NoWrap (W 760 m) (stack + 792)) :

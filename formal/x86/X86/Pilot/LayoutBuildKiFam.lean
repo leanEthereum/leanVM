@@ -28,7 +28,7 @@ theorem apSub {a b : BitVec 64} {N k o n : Nat} (h : Apart a N b k) (hnw : NoWra
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The inputs' dispatch family.** -/
 def kiF (m : MachineData) (I : BitVec 64) : Family where

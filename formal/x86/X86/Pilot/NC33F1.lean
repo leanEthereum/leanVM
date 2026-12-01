@@ -37,7 +37,7 @@ theorem nc_iff [Labels] {E : Env} {c j : Nat} (hc : c + j < 2 ^ 64) (h13 : (Sym.
   rw [addJ_eval h13, hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The coefficient and seven more fit: the stride is a multiple of eight. -/
 theorem cI_lt {m : MachineData} (hpre : Pre m) (i : Nat) : cI m i + 8 ≤ Sn m := by

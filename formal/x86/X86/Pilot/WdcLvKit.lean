@@ -49,7 +49,7 @@ theorem lv_malloc {m : MachineData} {d1 d2 : DataMem} {p : BitVec 64} (h : LvI m
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `Post`, and every entry of the registry at a byte of the entry's data memory kept. -/
 def PostLv (m m' : MachineData) : Prop := Post m m' ∧ LvI m m'.dmem

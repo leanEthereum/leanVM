@@ -41,7 +41,7 @@ theorem hs6_cases {m : MachineData} : ∀ v ∈ hs6 m, v = sv m ∨ v = fa m 232
   exact hv
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **The table freed** (360). -/
 structure B360 (k K : Nat) (m : MachineData) (n : Nat) (st : MachineState) : Prop where

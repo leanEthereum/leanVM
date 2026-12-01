@@ -20,13 +20,13 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.PushKit X8
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem cl_eq {g : Nat → BitVec 64} (hK : Keep m g) (x : BitVec 64) : g 18 + x * 64#64 = clA m x.toNat := by
   rw [hK.1]; exact rec_addr _ _ 64
 
-omit [XHost] in
+omit [XHostV] in
 /-- Two claims placed as a byte loop's elements (regions 2 and 3), inside the claims (heap range 1). -/
 theorem place2 (hpre : PreV m) {B : Cut2H} {g' : Nat → BitVec 64} {H : List (BitVec 64 × Nat)} {j1 j2 a b : Nat}
     (hh : B.hregs = [(2, 1), (3, 1)]) (h2 : B.rs[2]? = some (j1, 64)) (h3 : B.rs[3]? = some (j2, 64))
@@ -36,7 +36,7 @@ theorem place2 (hpre : PreV m) {B : Cut2H} {g' : Nat → BitVec 64} {H : List (B
   hregs_two hh h2 h3 hH (by rw [e1]; exact recs_wi (nwC hpre) (c := 1) (by omega) (by omega) (by omega))
     (by rw [e2]; exact recs_wi (nwC hpre) (c := 1) (by omega) (by omega) (by omega))
 
-omit [XHost] in
+omit [XHostV] in
 /-- The two claims apart. -/
 theorem apart2 (hpre : PreV m) {B : Cut2H} {g' : Nat → BitVec 64} {j1 j2 a b : Nat} (h2 : B.rs[2]? = some (j1, 64))
     (h3 : B.rs[3]? = some (j2, 64)) (hl : B.rs.length = 4) (e1 : g' j1 = clA m a) (e2 : g' j2 = clA m b)

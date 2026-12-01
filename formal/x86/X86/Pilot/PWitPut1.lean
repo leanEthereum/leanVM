@@ -88,7 +88,7 @@ theorem val_word (hM : MemAt N m (MOf m)) {i j : Nat} (hfi : Fits m i) (hj : j <
   exact ⟨fun t ht => by rw [hg t ht]; exact (val_rd hfi hj).1 t ht, fun o ho =>
     word_congr fun t ht => by rw [← add_ofNat_add]; exact hg _ (by omega)⟩
 
-variable [XHost]
+variable [XHostV]
 
 end
 

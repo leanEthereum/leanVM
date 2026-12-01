@@ -47,7 +47,7 @@ theorem wwL_getD {m : MachineData} {seg rl : List V} {i : Nat} (hi : i < cn m) :
     List.getElem?_range (show 64 * i < 64 * 2 ^ (shapeOf m).slotLog by omega), Option.map_some, Option.getD_some]
 
 section
-variable (C : Callees) (R : Rep C) [XHost] [AllocModel]
+variable (C : Callees) (R : Rep C) [XHostV] [AllocModel]
 
 /-- **What the copy's cuts keep**, the new block at `p`. -/
 structure CK (K : Nat) (m : MachineData) (seg rl : List V) (p : BitVec 64) (st : MachineState) : Prop where

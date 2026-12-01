@@ -102,7 +102,7 @@ def stepOf (mu : Nat) (point : List V) : Nat := if point = [] ∧ mu % 2 = 1 the
 /-! ## The callees -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-! ## What every cut keeps -/
 
@@ -349,7 +349,7 @@ variable (Kc Kg D : Nat)
 
 variable {C I k K Kc Kg D}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem getD_map_dropLast (ls : List (List (List V × Ones))) :
     (ls.map List.dropLast).getD 0 [] = (ls.getD 0 []).dropLast := by
   cases ls <;> rfl

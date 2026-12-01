@@ -22,7 +22,7 @@ open X86.Pilot.AHxLimb (N)
 
 def dlL : Label := "_RNvNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7execute7dlog_at"
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from `dlog_at`. -/
 structure A548 (k : Nat) (m : MachineData) (st : MachineState) : Prop where

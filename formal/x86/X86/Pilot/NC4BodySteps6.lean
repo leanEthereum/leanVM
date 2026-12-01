@@ -94,7 +94,7 @@ theorem eval_posS [Labels] (E : Env) (c : Nat) : (posS c).eval E = E.regs .rax +
     rw [ih, BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_succ]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **From 117 to row 0's head**: the rows zero. -/
 theorem s117 {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) {i j : Nat}

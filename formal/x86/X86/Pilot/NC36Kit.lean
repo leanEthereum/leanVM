@@ -18,13 +18,13 @@ open X86.Pilot.BasisEq (fresh_out inR_mono)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 theorem Blk.fr {m : MachineData} {d : DataMem} {p : BitVec 64} {n : Nat} (h : Blk m d p n) : Fresh m.dmem d p n :=
   ⟨h.nw, h.fresh, h.map, h.rg⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem outB {m : MachineData} {i o : Nat} (h1 : sOf m ≤ i) :
     outE m i + BitVec.ofNat 64 o = outE m (sOf m) + BitVec.ofNat 64 (40 * (i - sOf m) + o) := by
   unfold outE
@@ -32,7 +32,7 @@ theorem outB {m : MachineData} {i o : Nat} (h1 : sOf m ≤ i) :
   congr 2
   omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem outE_s {m : MachineData} {b : Nat} (h1 : sOf m ≤ b) :
     outE m b = outE m (sOf m) + BitVec.ofNat 64 (40 * (b - sOf m)) := by
   have h := outB (m := m) (o := 0) h1

@@ -26,7 +26,7 @@ open X86.Pilot.RoundPoly (selfOf xsP nOf vOf eqOf t0 doneL fixOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- The bytes the calls may change: `self`'s last 232 and the stream's block. -/
 def XB (m : MachineData) (a : BitVec 64) : Prop :=
@@ -47,7 +47,7 @@ def I (m : MachineData) (j l : Nat) (g : Nat → BitVec 64) (d : MachineData) : 
   g 18 = BitVec.ofNat 64 (16 * nOf m) ∧ g 19 = BitVec.ofNat 64 (16 * fixOf m) ∧ g 20 = BitVec.ofNat 64 (16 * j) ∧
     j < nOf m ∧ Ps m (doneL m l) d.dmem
 
-omit [XHost] in
+omit [XHostV] in
 theorem winBase_eq (m : MachineData) : winBase (E0 m) 48 600 = W 648 m := by
   unfold winBase W
   rw [show stack + 600 + 48 = stack + 648 by omega]

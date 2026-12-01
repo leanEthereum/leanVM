@@ -20,7 +20,7 @@ namespace X86.Cfg
 
 open X86.Sym
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A call to `free`, confined** (`CallFrame.free`): its window inside the caller's `W`. -/
 theorem CallFrame.freeWX {R : BitVec 64 → Prop} {k i : Nat} {l : Label} {env : Env} {st : MachineState}
@@ -162,7 +162,7 @@ namespace X86.Pilot.NC10Model
 open X86.Sym X86.Alloc X86.AllocModel
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **One stage** (the hypothesis the task's proof takes): from stage `j`'s head, its rows computed into `staged`
 and copied to the columns, to the next stage's head or, after the last, the task's tail. -/
@@ -184,7 +184,7 @@ namespace X86.Pilot.NC10StageModel
 open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NC10Model
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **One row** (the hypothesis `stageOk` takes): from row `i`'s head, its values staged, to the next row's head or,
 after the last, the rows' end. -/
@@ -202,7 +202,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NC10Model X86.Pilot.NC10StageMod
 open X86.Pilot.NC10RowModel
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A trace row's head to the operands loop. -/
 def Row116W (k : Nat) (cv : Cv) (BP : MachineData → Prop) : Prop :=
@@ -260,7 +260,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NC10Model X86.Pilot.NC10StageMod
 open X86.Pilot.NC10RowModel X86.Pilot.NC10RowCuts
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The steps of a row. -/
 structure StepsW (k : Nat) (cv : Cv) (BP : MachineData → Prop) : Prop where

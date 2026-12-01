@@ -19,7 +19,7 @@ open X86.Pilot.NodeAggKit
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The frame words at 141. -/
 def ws141 (m : MachineData) (B : BitVec 64) : List (Nat × BitVec 64) :=
@@ -77,16 +77,16 @@ structure At146 (k K : Nat) (m : MachineData) (i : Nat) (B : BitVec 64) (st : Ma
   ls : ListsAt m st.data.dmem B (nCh m) i
   nw : NewAt m st.data.dmem B (nCh m) i
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Child `i`'s vectors' blocks are read-only ranges. -/
 theorem roL_x {m : MachineData} {i : Nat} (hi : i < nCh m) : blkR m.dmem (chA m i) 64 ∈ roL m :=
   List.mem_append.mpr (.inr (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, by simp⟩))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem roL_s {m : MachineData} {i : Nat} (hi : i < nCh m) : blkR m.dmem (chA m i + 24#64) 64 ∈ roL m :=
   List.mem_append.mpr (.inr (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, by simp⟩))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem roL_c {m : MachineData} : (chP m, 160 * nCh m) ∈ roL m := by simp [roL]
 
 end

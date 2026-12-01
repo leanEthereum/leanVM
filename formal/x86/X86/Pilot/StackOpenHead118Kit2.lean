@@ -49,18 +49,18 @@ theorem mk_sub {d : DataMem} {p q : BitVec 64} (h : MkBytes d p q) : PsBytes d p
   · exact .inr (.inr (.inr h))
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Data memory kept at the bytes that were not data memory at the entry. -/
 def KeptF (m : MachineData) (d d' : DataMem) : Prop :=
   ∀ q, m.dmem.get? q = none → (d.get? q).isSome → (d'.get? q).isSome
 
-omit [XHost] in
+omit [XHostV] in
 theorem blk_keepF {m : MachineData} {d d' : DataMem} {p : BitVec 64} {c : Nat} (hb : WdcModel.Blk m d p c)
     (hk : KeptF m d d') (hl : live d' p = live d p) : WdcModel.Blk m d' p c :=
   ⟨hb.nz, hl.trans hb.live, fun i hi => hk _ (hb.fr i hi) (hb.map i hi), hb.nw, hb.ag, hb.fr⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem blk_fr0 {m : MachineData} {d : DataMem} {p : BitVec 64} {c : Nat} (hb : WdcModel.Blk m d p c) (hc : 0 < c) :
     m.dmem.get? p = none := by
   have := hb.fr 0 (by omega)
@@ -84,7 +84,7 @@ theorem CfgAt.moveF {m : MachineData} {d d' : DataMem}
   · rw [e2, blk_word h.rBlk hf (by omega)]; exact h.rVal i hi
   · rw [e5, blk_word h.fBlk hf (by omega)]; exact h.fVal i hi
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The claims' `Vec`** through such a step, its three frame words kept. -/
 theorem ClV.keepF {m : MachineData} {d d' : DataMem} (h : ClV m d) (hf : SameOutside d d' (Wb m d))
     (hk : KeptF m d d') (hl : ∀ q, m.dmem.get? q = none → (d.get? q).isSome → live d' q = live d q)
@@ -95,7 +95,7 @@ theorem ClV.keepF {m : MachineData} {d d' : DataMem} (h : ClV m d) (hf : SameOut
   · rw [e1, blk_word h.blk hf (by omega)]; exact h.el j hj
   · rw [e1, blk_word h.blk hf (by omega)]; exact h.ood
 
-omit [XHost] in
+omit [XHostV] in
 /-- A vector through a change keeping its header, its block's entry, and data memory outside `R`, which its block
 misses. -/
 theorem vecAt_keepO {d d' : DataMem} {v : BitVec 64} {e : Nat} (h : VecAt d v e)
@@ -118,7 +118,7 @@ def X118 (KG : Nat) (d : MachineData) (q : BitVec 64) : Prop :=
   InRange (AddScalar.selfOf d) 256 q ∨ InRange (AddScalar.ptrM d) (AddScalar.blkM d) q ∨ InRange base size q ∨
     InRange (W (KG + 32) d) (stack + KG + 32) q ∨ d.dmem.get? q = none
 
-omit [XHost] in
+omit [XHostV] in
 theorem fr118 {KG : Nat} {d d' : MachineData} (hq : GrindN.Post KG d d') :
     SameOutside d.dmem d'.dmem (X118 KG d) := by
   obtain ⟨n, -, -, -, -, hre, hfr, -⟩ := hq

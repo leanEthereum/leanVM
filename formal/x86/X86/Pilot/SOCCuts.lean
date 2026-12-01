@@ -38,7 +38,7 @@ def sendRoot (m : MachineData) : Mv Unit := Mv.sendAll (hashToScalars (rootM m))
 def sumOf (m : MachineData) (z : List V) : V := (eqSumsV z [stackOf m]).headD 0
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A vector of `16`-byte elements at `v`, its block new since the entry. -/
 structure NewV (m : MachineData) (d : DataMem) (v : BitVec 64) : Prop where

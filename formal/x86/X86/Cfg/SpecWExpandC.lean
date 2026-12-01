@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_50580ca7 X86.Pilot.ExpandWalks X86.Pilot.Expand
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The term head**: the term's block loaded, or by `partial`. -/
 theorem tStepW {k : Nat} (hp : Placed code k) (hpart : SpecW (Labels.label partL) Partial.Pre Partial.Wt Partial.Post)
@@ -115,7 +115,7 @@ open X86.Pilot.VecLanes (lanes4_lane)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The block from the column**: `mul_base_unreduced` of term `t`. -/
 theorem vStepW {k : Nat} (hp : Placed code k)
@@ -301,7 +301,7 @@ open X86.Sym X86.Code.F.New_call_50580ca7 X86.Pilot.ExpandWalks X86.Pilot.Expand
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The term loop**: from any term's head, `reduce`'s return. -/
 theorem termLoopW {k : Nat} (hp : Placed code k)

@@ -50,7 +50,7 @@ theorem popW {m : MachineData} {d : DataMem} (hw : WordsAt d (G m) (ws m)) :
   · exact ⟨by decide, hw (208, m.regs.get64 .rbp) (by simp [ws])⟩
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The test of the next flush's header against the flushes' end: equal exactly at the last flush. -/
 theorem hd_cmp {E : Env} {a : BitVec 64} {x y : Nat} (h1 : E.load 0 136 8 = a + BitVec.ofNat 64 x)
@@ -64,7 +64,7 @@ theorem hd_cmp {E : Env} {a : BitVec 64} {x y : Nat} (h1 : E.load 0 136 8 = a + 
 
 end
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The store**: the push, then the next flush or the tail call to `free`. -/
 theorem stepS {D k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)

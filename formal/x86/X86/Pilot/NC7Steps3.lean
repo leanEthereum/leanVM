@@ -16,7 +16,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.NC7Inv1 X86.Pilot.NC7Ste
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The places as numbers: the windows below the frame, the frame's end, the return address. -/
 theorem nums {m : MachineData} (hpre : Pre m) :
@@ -98,7 +98,7 @@ theorem callocPre {m d : MachineData} (hpre : Pre m) (hk : Kept m.dmem d.dmem) (
   unfold WIN at e
   exact ⟨by rw [hsp]; omega, hw ▸ hm.of_kept hk, hw ▸ hn, hw ▸ ha, hdf⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Bytes not data memory are not in a block whose bytes are all data memory. -/
 theorem notIn_none {d : DataMem} {p q : BitVec 64} {n : Nat} (hnw : NoWrap p n)
     (h0 : ∀ i < n, d.get? (p + BitVec.ofNat 64 i) = none) (hq : (d.get? q).isSome) : ¬InRange p n q := by
@@ -151,7 +151,7 @@ theorem calloc_step {k i : Nat} {env : Env} {st : MachineState} {R : MachineStat
   exact CallFrame.step hcf hpc hspec (callocPre hpre hcf.kept hsp (hcf.df.trans hpre.df)) hQ
     (ws_ok hpre hcf.kept hsp hws) fun st' h1 h2 h3 h4 h5 => cont st' h1 (by rw [h2, hsp]) h3 h4 (hQ _ h3).1 h5
 
-omit [XHost] in
+omit [XHostV] in
 /-- **After `calloc`**: the block, its bytes zero, fresh, the registry's other entries kept. -/
 theorem calloc_blk {m d d' : MachineData} (hk : Kept m.dmem d.dmem) (hq : MallocKit.NonNull CallocPost d d')
     {n : Nat} (hn : (reg d .rdi).toNat * (reg d .rsi).toNat = n) :

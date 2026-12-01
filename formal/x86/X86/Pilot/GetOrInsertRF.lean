@@ -19,7 +19,7 @@ open X86.Pilot.WordMapSlot (stops probe hashOf)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A full old slot**: from `wL`'s call leaf, `slot` and `wS` to `RC (i + 1)` at the head. -/
 theorem rFull {k : Nat} (hp : Placed code k)

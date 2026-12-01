@@ -16,7 +16,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.HashManyCall
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The tables miss what the function writes. -/
 theorem tabs_keep {m : MachineData} (hpre : Pre m) {p : BitVec 64} {d : DataMem} (hb : Blk m p d)

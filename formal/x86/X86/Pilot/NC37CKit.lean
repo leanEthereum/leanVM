@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The callee's window, from the frame's base. -/
 theorem callW {m c : MachineData} (hpre : Pre m) (hsp : rspOf c = B m + BitVec.ofNat 64 8) :
@@ -94,7 +94,7 @@ theorem tw_call {m : MachineData} (hpre : Pre m) {d d' : DataMem} (hk : Kept m.d
     omega_only [h, g0, hpl.1]
   · exact hY p hp j hj h
 
-omit [XHost] in
+omit [XHostV] in
 /-- A query block and a range mapped at the entry are apart. -/
 theorem blk_apart {m : MachineData} {d : DataMem} {p : BitVec 64} {n : Nat} (hb : Blk m d p n) (hn : 0 < n)
     {a : BitVec 64} {k : Nat} (hm : Mapped m.dmem a k) (ha : NoWrap a k) (hk : 0 < k) : Apart p n a k :=
@@ -105,7 +105,7 @@ theorem blk_win {m : MachineData} (hpre : Pre m) {d : DataMem} {p : BitVec 64} {
     (hn : 0 < n) : Apart p n (Wn m) (stack + 672) :=
   blk_apart hb hn hpre.stk.wMap hpre.stk.wNw (by omega)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem apart_sub {a b : BitVec 64} {n n' k k' : Nat} (h : Apart a n b k) (h1 : n' ≤ n) (h2 : k' ≤ k) :
     Apart a n' b k' := by
   unfold Apart at h ⊢

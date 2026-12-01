@@ -22,10 +22,10 @@ open X86 X86.Sym X86.Cfg X86.End X86.Alloc X86.AllocModel X86.Pilot.DispatchKit 
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`dispatch`'s inline path, tasks allocating and keeping the registry's invariant**, at its placement. -/
-theorem specRg {k : Nat} (hp : Placed code k) (hx : ExtFs) {D : Nat} (hD : 144 ≤ D) (F : Family) :
+theorem specRg [TrapHost] {k : Nat} (hp : Placed code k) (hx : ExtFs) {D : Nat} (hD : 144 ≤ D) (F : Family) :
     Spec (Host.addrOf k) (fun m => APreRg D F m ∧ InlineEntryA D F m)
       (fun m m' => APost D F m m' ∧ (RegInv m.dmem → RegInv m'.dmem)) := by
   rintro m ⟨hrg, hie⟩
@@ -183,7 +183,7 @@ theorem specRg {k : Nat} (hp : Placed code k) (hx : ExtFs) {D : Nat} (hD : 144 �
         (by rw [h5]; exact store1_kept _ _ _)
 
 /-- **`dispatch`'s inline path in the program, tasks allocating and keeping `RegInv`.** -/
-theorem dispatchInlineRg (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat} (hD : 144 ≤ D)
+theorem dispatchInlineRg [TrapHost] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat} (hD : 144 ≤ D)
     (F : Family) :
     Spec (Labels.label dispatchLabel) (fun m => APreRg D F m ∧ InlineEntryA D F m)
       (fun m m' => APost D F m m' ∧ (RegInv m.dmem → RegInv m'.dmem)) :=
@@ -202,7 +202,7 @@ open X86.End (dispatchLabel)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`dispatch`'s contract on one thread for allocating families keeping `RegInv`.** -/
 def ADispatchSpecRgI (D : Nat) : Prop :=
@@ -210,7 +210,7 @@ def ADispatchSpecRgI (D : Nat) : Prop :=
     (fun m m' ↦ APost D F m m' ∧ (RegInv m.dmem → RegInv m'.dmem))
 
 /-- **`ADispatchSpecRgI` holds of the program** for `144 ≤ D`. -/
-theorem adispatchSpecRgI_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat} (hD : 144 ≤ D) :
+theorem adispatchSpecRgI_of [TrapHost] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat} (hD : 144 ≤ D) :
     ADispatchSpecRgI D :=
   fun F ↦ dispatchInlineRg h hlibc hD F
 

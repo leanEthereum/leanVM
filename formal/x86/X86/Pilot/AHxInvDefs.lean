@@ -40,7 +40,7 @@ def lenE (m : MachineData) : Nat := (word m.dmem (MOf m + BitVec.ofNat 64 16)).t
 def pageE (m : MachineData) : BitVec 64 := word m.dmem (MOf m + BitVec.ofNat 64 8) + BitVec.ofNat 64 (24 * segE m)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The cell `word_at` reads. -/
 def srcE (m : MachineData) : BitVec 64 :=

@@ -18,7 +18,7 @@ open X86.Sym X86.Code.F.Spec_extend_0f894c1a X86.Alloc X86.AllocModel X86.Pilot.
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The registry after `grow_amortized`: its block moved from the old one, of size zero when the capacity is. -/
 theorem liveG {k : Nat} {m : MachineData} (h : Pre m) {st1 st2 : MachineState} (hA : AtG k m st1)

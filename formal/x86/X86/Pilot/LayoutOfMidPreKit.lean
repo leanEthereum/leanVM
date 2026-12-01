@@ -68,7 +68,7 @@ theorem countM_len (g : Nat → BitVec 64) (rows : Nat → Nat) : ∀ n, (countM
     omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem oldB_len (m : MachineData) {t : Nat} (ht : t < 6) (i : Nat) : (oldB m t i).length ≤ 171 := by
   unfold oldB
@@ -77,7 +77,7 @@ theorem oldB_len (m : MachineData) {t : Nat} (ht : t < 6) (i : Nat) : (oldB m t 
   · have := pullM_len (LeafCoord.gpw m) (rowsOf m) (flOf m) (lbOf m) (lmOf m) (fpcOf m) t; unfold pullOf; omega
   · have := countM_len (LeafCoord.gpw m) (rowsOf m) t; unfold countOf; omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem cc_lt_width {t : Nat} (ht : t < 6) : ccE t ≤ widths.getD t 0 ∧ ccS t ≤ ccE t ∧ widths.getD t 0 < 1000 := by
   rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 by omega) with rfl | rfl | rfl | rfl | rfl | rfl <;>
     decide

@@ -27,7 +27,7 @@ open X86 X86.Sym
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 
 end

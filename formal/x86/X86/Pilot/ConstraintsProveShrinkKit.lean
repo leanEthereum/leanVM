@@ -78,7 +78,7 @@ theorem shrink_step {t : List V} {i : Nat} (hi : i < t.length / 2) {f g : Nat �
     · simp only [h1, show ¬x < i + 1 by omega, ↓reduceIte]
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- A frame word, kept through writes inside an owned block. -/
 theorem fw_blk (hpre : Pre K Kc D m) {d d' : DataMem} {bs : List (BitVec 64 × Nat)} (hH : Heap K m d bs)

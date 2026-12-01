@@ -23,7 +23,7 @@ open X86.Sym X86.Code.F.Kernels_embed_run_82bfd8a1 X86.Pilot.VecBytes X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The block's address, `j`, the output. -/
 def P (m : MachineData) : BitVec 64 := m.regs.get64 .rdi
@@ -95,7 +95,7 @@ end
 /-! ## Places -/
 
 /-- The places, as numbers. -/
-theorem geo [XHost] {m : MachineData} (hpre : Pre m) :
+theorem geo [XHostV] {m : MachineData} (hpre : Pre m) :
     (SA m).toNat = (rspOf m).toNat - 40 ∧ (T m).toNat = (rspOf m).toNat - 1800 ∧
       (G m).toNat = 32 * (((rspOf m).toNat - 40) / 32) - 1664 ∧
       (Fb m).toNat = 32 * (((rspOf m).toNat - 40) / 32) - 1728 ∧ (rspOf m).toNat + 8 ≤ 2 ^ 64 := by
@@ -119,7 +119,7 @@ theorem nat_add {b : BitVec 64} {o : Nat} (h : b.toNat + o < 2 ^ 64) : (b + BitV
   toNat_add_ofNat _ _ h
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem wr_T {m : MachineData} (hpre : Pre m) {a : BitVec 64} (h1 : (T m).toNat ≤ a.toNat)
     (h2 : a.toNat < (T m).toNat + 1800) : Wr m a := by

@@ -18,7 +18,7 @@ open X86.Code.F.Transform_block_d4d1c2fa X86.Cfg
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The block at the end, from every chunk's final words. -/
 theorem T_of_done {m : MachineData} (hpre : Pre m) {d : DataMem} (hd : Done m (cnt m) d) :

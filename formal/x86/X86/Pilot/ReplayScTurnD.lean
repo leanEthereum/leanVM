@@ -28,7 +28,7 @@ def sl (d : DataMem) (m : MachineData) : BitVec 64 := ptrAt d (vOf m) + BitVec.o
 abbrev E3 (m d : MachineData) : Env :=
   Env.ofMachine d [(B m, 72), (vOf m, 24), (sl d.dmem m, 16)] (fun _ => 0) 0
 
-variable [XHost]
+variable [XHostV]
 
 /-- The slot's facts at the store. -/
 theorem sl_ok {m : MachineData} (hpre : Pre m) (hv : vOf m ≠ 0) {s : Sponge} {o : Nat}

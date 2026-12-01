@@ -17,15 +17,15 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem rcx24 (t : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 24) (BitVec.ofNat 64 (24 * t)) = BitVec.ofNat 64 (24 * (t + 1)) := by
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [show 24 * (t + 1) = 24 + 24 * t by omega, BitVec.ofNat_add]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem eq_cond {t : Nat} (ht : t < 65536) :
     CmpOp.apply .eq .W64 (BitVec.ofNat 64 (24 * (t + 1))) (BitVec.ofNat 64 1572864) = true ↔ t + 1 = 65536 := by
   simp only [CmpOp.apply, low_W64, beq_iff_eq]

@@ -19,7 +19,7 @@ open X86.Pilot.StackOpenDefs (at' psOf PsBytes esAt vecE)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
 
 /-- The bytes below the frame's base: the return slot and what callees write. -/
 def Low (m : MachineData) (q : BitVec 64) : Prop := InRange (Stack K m).1 (Stack K m).2 q ∧ q.toNat < (B m).toNat

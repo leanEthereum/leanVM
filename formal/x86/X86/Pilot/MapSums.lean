@@ -43,7 +43,7 @@ theorem xm_frame3 {m : MachineData} {g g' : Nat → BitVec 64} {E : Env} (hb : E
     fun h => xm_frame (g := g) hb hn hc a (.inr h)
 
 section
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 theorem fb_al (hpre : Pre m) : (Fb m).toNat % 16 = 0 ∧ (Fb m).toNat = (rspOf m).toNat - 6472 := by
   have h1 := hpre.sp
@@ -54,7 +54,7 @@ theorem fb_al (hpre : Pre m) : (Fb m).toNat % 16 = 0 ∧ (Fb m).toNat = (rspOf m
     omega
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem fb_sub {o c : Nat} (hc : c ≤ o) (hn : (Fb m).toNat + o < 2 ^ 64) :
     Fb m + BitVec.ofNat 64 o - BitVec.ofNat 64 c = Fb m + BitVec.ofNat 64 (o - c) := by
   apply BitVec.eq_of_toNat_eq
@@ -205,7 +205,7 @@ theorem callT (hpre : Pre m) (htb : Spec (Labels.label tbL) TransposeBytes.Pre T
       show 4320 + (64 * b + nn) = 4320 + 64 * b + nn by omega]
     exact hrows b hb nn hnn t ht
 
-omit [XHost] in
+omit [XHostV] in
 theorem sumByte_bit (c r b : Nat) {t : Nat} (ht : t < 8) : (sumByte m c r b).getLsbD t = sumBit m c r b t := by
   rw [sumByte, VecLanes.getLsbD_ofLanes _ (by decide) ht (by omega)]
   simp [Nat.mod_one]

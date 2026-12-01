@@ -46,7 +46,7 @@ theorem com_entry [Labels] (hpre : Pre (N + 1) m) {S : SState} {d : MachineData}
   · revert h; range_omega
 
 /-- **The entry**: the pushes, then the exit (no elements) or element 0's head. -/
-theorem entry [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre (N + 1) m) :
+theorem entry [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre (N + 1) m) :
     Eventually (stepX) (fun st => Xd k N m st ∨ Hd k N m 0 st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hFn, hW, hr, hK⟩ := nums hpre
   have s0 := hpre.sNw; have sW := hpre.sW; have hsp := hpre.sp; have w0 := hpre.wNw
@@ -90,7 +90,7 @@ theorem match_hS [Labels] (hpre : Pre (N + 1) m) {d : MachineData} (hc : Com m d
     hc.rbx.trans (rbx_eval hpre hc rfl).symm, hr15.trans (eval_ptr rfl 8).symm, trivial⟩ trivial trivial trivial
 
 /-- **The head**: element `i`'s tag, then nothing (no vector) or the recursive call on its vector. -/
-theorem head [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre (N + 1) m)
+theorem head [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre (N + 1) m)
     (hself : Spec (Labels.label sym) (Pre N) (Post N)) {i : Nat} {st : MachineState} (h : Hd k N m i st) :
     Eventually (stepX) (Bd k N m i) st := by
   have hbs : ∀ b ∈ ks N m i, b ∈ blkM (N + 1) m := fun b hb => ks_sub (Nat.le_of_lt h.lt) hb
@@ -144,7 +144,7 @@ theorem sub_eval [Labels] {E : Env} {i : Nat} (hr : E.regs .r12 = BitVec.ofNat 6
   exact h1
 
 /-- **After element `i`**: the next element's head, or the exit. -/
-theorem bstep [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre (N + 1) m) {i : Nat} {st : MachineState}
+theorem bstep [XHostV] {k : Nat} (hp : Placed code k) (hpre : Pre (N + 1) m) {i : Nat} {st : MachineState}
     (h : Bd k N m i st) : Eventually (stepX) (fun st' => Hd k N m (i + 1) st' ∨ Xd k N m st') st := by
   have hbs : ∀ b ∈ ks N m (i + 1), b ∈ blkM (N + 1) m := fun b hb => ks_sub h.lt hb
   have hF := fmap hpre h.eff hbs

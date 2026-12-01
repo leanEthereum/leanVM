@@ -21,7 +21,7 @@ open X86.Pilot.Finalize (kfL zS zS_eval laneS byteS kept4 xb1 xb128)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -68,7 +68,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`hashFromState`, its tables from the image**: under `PreImg`. -/
-theorem hashFromStateImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem hashFromStateImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Keccak256_hash_from_state_5df1209d.offset) HashFromState.PreImg HashFromState.Post :=
   (_root_.X86.Pilot.hashFromState h).pre fun _ hm => hm.toOld
 
@@ -89,7 +89,7 @@ open X86.Pilot.HashFromState (blkS blkS_eval outOf dataOf lenOf nbOf tlOf blk xo
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `rhoAt`, `piAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -143,7 +143,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`keccakHash`, its tables from the image**: under `PreImg`. -/
-theorem keccakHashImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem keccakHashImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Hash_keccak_hash_82f82e2e.offset) KeccakHash.PreImg KeccakHash.Post :=
   (_root_.X86.Pilot.keccakHash h).pre fun _ hm => hm.toOld
 
@@ -162,7 +162,7 @@ open X86.Pilot.Sample (tag_test)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `rhoAt`, `piAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -216,7 +216,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`spongeSample`, its tables from the image**: under `PreImg`. -/
-theorem spongeSampleImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem spongeSampleImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Sample_527dd245.offset) SpongeSample.PreImg SpongeSample.Post :=
   (_root_.X86.Pilot.spongeSample h).pre fun _ hm => hm.toOld
 
@@ -234,7 +234,7 @@ open X86.Pilot.Duplex (selfOf nOf inp)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `rcAt`, `rhoAt`, `piAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -284,7 +284,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`spongeAbsorb`, its tables from the image**: under `PreImg`. -/
-theorem spongeAbsorbImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem spongeAbsorbImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Absorb_c562d808.offset) SpongeAbsorb.PreImg SpongeAbsorb.Post :=
   (_root_.X86.Pilot.spongeAbsorb h).pre fun _ hm => hm.toOld
 

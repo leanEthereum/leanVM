@@ -48,7 +48,7 @@ structure BoxL (d : DataMem) (g V B : BitVec 64) : Prop where
     Dlog.Away d B (mP d (g + BitVec.ofNat 64 56)) (24 * mN d (g + BitVec.ofNat 64 56))
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What `Mem::cell` needs of cell `c`, its page and the cell apart from the window. -/
 structure CellL (m : MachineData) : Prop where
@@ -152,7 +152,7 @@ theorem geo {m : MachineData} (sp : stack + 536 ≤ (rspOf m).toNat) (w : NoWrap
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem frame_ok {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) {o n : Nat} (h : o + n ≤ 136)
     (ho : o < 136) : Mapped d (R 112 m + BitVec.ofNat 64 o) n ∧ NoWrap (R 112 m + BitVec.ofNat 64 o) n := by
@@ -172,7 +172,7 @@ theorem frame_apart {m : MachineData} (hpre : Pre m) {a : BitVec 64} {k : Nat}
   · rw [e, hR, hW]; omega
   · rw [e, hR, hW]; omega
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem inWin_aux {B V q : BitVec 64} {r s o n : Nat} (hB : B.toNat = r - 112) (hV : V.toNat = r - (s + 536))
     (sp : s + 536 ≤ r) (top : r + 24 ≤ 2 ^ 64) (h : o + n ≤ 112) (hq : InRange (B + BitVec.ofNat 64 o) n q) :
     InRange V (s + 536) q := by

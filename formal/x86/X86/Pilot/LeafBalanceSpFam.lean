@@ -75,9 +75,9 @@ theorem out_sub (h : FA d c v p) (hs : s < e) (he : e ≤ nOf d) {q : BitVec 64}
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The task's precondition** at every range's entry. -/
 theorem pre_of (h : FA d c v p) (hi : TaskIn famF d s e m1) (hs : s < e) (he : e ≤ nOf d) : Filled16.Pre m1 := by
   obtain ⟨hN, e1⟩ := out_nat h hs he
@@ -141,7 +141,7 @@ theorem pre_of (h : FA d c v p) (hi : TaskIn famF d s e m1) (hs : s < e) (he : e
   · rw [hout, hn, hcell]
     exact frame_apart_out (o := 16 * s) (k := 16 * (e - s)) h.pv h.pN (by omega) (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The task's return** in the family. -/
 theorem out_of (h : FA d c v p) (hi : TaskIn famF d s e m1) (hs : s < e) (he : e ≤ nOf d) {m1' : MachineData}
     (hq : Filled16.Post m1 m1') : TaskOut famF d s e m1 m1' := by

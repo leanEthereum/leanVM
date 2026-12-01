@@ -32,7 +32,7 @@ theorem runs_sample_n {s s' : PS} {c : V} (h : Runs Mv.sampleE s c s') : s'.t.n 
   | sampleNew hg h => cases h; exact .inr rfl
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A byte of the stack misses the prover state. -/
 theorem stk_notPs {m : MachineData} (hpre : Pre m) {q : BitVec 64} (hq : InRange (Stack m).1 (Stack m).2 q) :

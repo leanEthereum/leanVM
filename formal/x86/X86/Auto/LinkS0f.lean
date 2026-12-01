@@ -92,7 +92,7 @@ theorem slotU32 [Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match 
   rw [BitVec.add_assoc, ← BitVec.ofNat_add] at e1
   exact ⟨(congrArg BitVec.toNat e0).trans h0, (congrArg BitVec.toNat e1).trans h1⟩
 
-variable [XHost] {k : Nat} {m : MachineData}
+variable [XHostV] {k : Nat} {m : MachineData}
 
 per_turn [0, 1] shift 20 in
 /-- A leaf at the join after the chain's slot: the slot given back to the outer ranges. -/

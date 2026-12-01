@@ -108,7 +108,7 @@ theorem ents_ok : ents.all (fun p => cntOk (image.bytesOf p.1) p.2) = true := by
 
 section
 
-variable [XHost] {m : MachineData}
+variable [XHostV] {m : MachineData}
 
 /-- **The query counts from the image**: at an admitted shape, each from 1 to `2 ^ 20`, `RV2.Pre`'s `qv`. -/
 theorem qv_of (h : ImageLoaded m) : Shp m → ∀ j < qlOf m,
@@ -148,7 +148,7 @@ end
 
 section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `RV2.Pre` with `qv` replaced by the loaded image. -/
 structure PreI (m : MachineData) : Prop where
@@ -196,7 +196,7 @@ namespace X86.Pilot
 
 /-- **`verifier::whir::replay_whir` over the loaded image**: `replayWhir` with the query counts' bounds taken from
 `derive_config`'s table in the image. -/
-theorem replayWhirImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem replayWhirImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Whir_replay_whir_ccdce52b.offset) NewCall0CQv.PreI RV2.Post :=
   Spec.pre (replayWhir h hlibc) fun _ hm => NewCall0CQv.pre_of hm
 

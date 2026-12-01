@@ -64,7 +64,7 @@ theorem View.slotA {m m1 : MachineData} {q : BitVec 64} {s e : Nat} (hv : View m
   rw [hv.sl]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The task's view** at a range's entry. -/
 theorem view {D : Nat} {X : Ix} {m md m1 : MachineData} {q : BitVec 64} {s e : Nat} (h : TWP.Pre D X m)

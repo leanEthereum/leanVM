@@ -19,7 +19,7 @@ open X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.ExecScalarsCu
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {S : Sem} (GR : GRep S)
+variable [AllocModel] [XHostV] {S : Sem} (GR : GRep S)
 
 structure C361 (k : Nat) (m : MachineData) (s : StW S.G) (ca cb cc : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 361)

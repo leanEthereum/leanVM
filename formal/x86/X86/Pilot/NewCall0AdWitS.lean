@@ -99,7 +99,7 @@ theorem tcur_eq {l n : Nat} (hl : l < 3) (hn : n ≤ hL l) (lf : List UInt8) :
     simp only [tkids_eq h hl (z := z) (by have := List.mem_range.mp hz; omega)]
 
 section
-variable [XHost] (hk : cnt d1 = cnt d2)
+variable [XHostV] (hk : cnt d1 = cnt d2)
 include hk
 
 omit h in
@@ -113,7 +113,7 @@ theorem hsSec_eq {n : Nat} (hn : n ≤ 24) : hsSec d1 T1 n = hsSec d2 T2 n := by
   exact foldl_congr2 rfl fun c hc hs => by
     simp only [secW_eq h (c := c) (by have := List.mem_range.mp hc; omega)]
 
-omit [XHost] hk in
+omit [XHostV] hk in
 theorem hsNode_eq {c n : Nat} (hc : c < 24) (hn : n ≤ 10) (hs : List Strm) :
     hsNode d1 T1 c n hs = hsNode d2 T2 c n hs := by
   unfold hsNode
@@ -130,13 +130,13 @@ theorem hsDig_eq {l : Nat} (hl : l < 3) (e : List UInt8) (g : Nat) (hs : List St
     hsDig d1 T1 l e g hs = hsDig d2 T2 l e g hs := by
   unfold hsDig; rw [digS_eq hk, expB_eq hk, ctrN_eq h hl]
 
-omit [XHost] hk in
+omit [XHostV] hk in
 theorem hsCs_eq {l c : Nat} (hl : l < 3) (hc : c ≤ 64) (hs : List Strm) : hsCs d1 T1 l c hs = hsCs d2 T2 l c hs := by
   unfold hsCs
   exact foldl_congr2 rfl fun c' hc' hs => by
     simp only [wW_eq h hl (c := c') (by have := List.mem_range.mp hc'; omega)]
 
-omit [XHost] hk in
+omit [XHostV] hk in
 theorem hsSib_eq {l n : Nat} (hl : l < 3) (hn : n ≤ hL l) (lf : List UInt8) (hs : List Strm) :
     hsSib d1 T1 l lf n hs = hsSib d2 T2 l lf n hs := by
   unfold hsSib

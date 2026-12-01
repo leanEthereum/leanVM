@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit 
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- From `Hints::push`'s return: the pops, the return. -/
 theorem tail {k : Nat} (hp : Placed code k) {m m3 : MachineData} (hpre : Pre m) {p : BitVec 64} (hKP : KP m m3 p)

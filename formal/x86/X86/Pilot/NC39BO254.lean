@@ -24,7 +24,7 @@ theorem oA_val (x i : BitVec 64) :
   simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, Width.bits]
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **What every point keeps, past the store of slot `b`**: the slot's words the block's vector. -/
 theorem bs_store {m : MachineData} (hpre : Pre m) {b : Nat} {p : BitVec 64} {d d' : MachineData} (hBk : Bk m b p d)

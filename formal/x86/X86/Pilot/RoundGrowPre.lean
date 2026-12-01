@@ -37,7 +37,7 @@ theorem blk_ne {d : DataMem} {v p q : BitVec 64} {e : Nat} (h : InRange p (blkAt
   · unfold InRange at h; omega
   · assumption
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `grow_one`'s window as a number. -/
 theorem gwR {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = B m) :
@@ -99,7 +99,7 @@ theorem callPre {m : MachineData} (hpre : Pre m) {st : MachineState} (hS : St m 
     unfold Apart at this ⊢
     omega_only [this, hg, hW, h0]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of data memory before the call outside the old block, `point`'s header, the registry and `grow_one`'s
 window misses its frame. -/
 theorem notG {d1 d2 : DataMem} {v p0 p2 Wg : BitVec 64} {n0 n2 nW : Nat} (hM : GrowKit.Moved d1 d2 p0 n0 p2 n2 8)

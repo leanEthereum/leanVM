@@ -20,7 +20,7 @@ open X86.Pilot.ToBytesSearch
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The positions' loop** (266) at path `i`. -/
 structure A266 (k : Nat) (m : MachineData) (p : Nat) (c q : BitVec 64) (i : Nat) (st : MachineState) : Prop where

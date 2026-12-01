@@ -43,7 +43,7 @@ theorem notP {m : MachineData} (hpre : Pre m) {q : BitVec 64}
 /-- The same and the header. -/
 def FR (m : MachineData) (Q : BitVec 64) (q : BitVec 64) : Prop := InRange (selfOf m) 32 q ∨ FZ m Q q
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The zeroing loop's head**, slot `i` of the new block `Q`. -/
 structure ZH (k : Nat) (m : MachineData) (Q : BitVec 64) (i : Nat) (st : MachineState) : Prop where

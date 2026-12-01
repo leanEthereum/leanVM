@@ -21,7 +21,7 @@ def fsWk (d : DataMem) (m : MachineData) : List (Nat × BitVec 64) :=
   [(64, word d (F m + 64#64)), (144, word d (F m + 144#64)), (152, word d (F m + 152#64)),
     (160, word d (F m + 160#64))]
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`FSk` through a frame walk.** -/
 theorem FSk.walk {m : MachineData} (hpre : Pre m) {d0 : DataMem} {q : BitVec 64} {cs : List (BitVec 64)}

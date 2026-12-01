@@ -25,7 +25,7 @@ theorem allOf4 {α : Type} {f : α → Prop} {a b c e : α} (ha : f a) (hb : f b
   exact ⟨ha, hb, hc, he, trivial⟩
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The error path (directive 129): the query count not `rounds + 1`, both vectors' blocks owned. -/
 structure AtE (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -58,7 +58,7 @@ theorem pops_at {m d : MachineData} (h : WordsAt d.dmem (B m) (ws m)) :
   · exact ⟨by decide, h (176, reg m .r14) (by simp [ws, ws0])⟩
   · exact ⟨by decide, h (184, reg m .r15) (by simp [ws, ws0])⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- Every callee-saved register is popped. -/
 theorem pops_all : ∀ q, calleeSaved q = true → q ∉ popsE.map Prod.fst → False := by
   intro q hq hn
@@ -92,7 +92,7 @@ theorem ys_wr {m : MachineData} (hpre : Pre m) {d : DataMem} {pF : BitVec 64} {c
   · exact elemWr hF hL h
   · exact .inl h
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A word of a small number. -/
 theorem toNat_small {c : Nat} (h : c ≤ 16) : (BitVec.ofNat 64 c).toNat = c := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]

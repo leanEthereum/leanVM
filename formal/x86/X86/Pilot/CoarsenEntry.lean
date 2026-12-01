@@ -45,7 +45,7 @@ theorem ws_keep {m : MachineData} {d d' : DataMem} (h : WordsAt d (B m) (ws m)) 
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hX _ (by omega) (by omega)
 
-variable [XHost]
+variable [XHostV]
 
 /-- The entry's environment: the frame, `out`; the return address after the call. -/
 abbrev E0 (k : Nat) (m : MachineData) : Env :=

@@ -15,7 +15,7 @@ open X86.Sym X86.Code.F.Coord_83ad8409 X86.Pilot.CoordModel X86.Alloc X86.AllocM
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The recursive call** of turn `j`. -/
 theorem callStepV {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)

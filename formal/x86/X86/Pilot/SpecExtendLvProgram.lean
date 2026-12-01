@@ -16,7 +16,7 @@ namespace X86.Pilot
 
 /-- `<Vec<u8> as SpecExtend<&u8, slice::Iter<u8>>>::spec_extend` (`lean_xmss`'s copy): `specExtend` with every entry
 of the registry kept but the new buffer's and an allocated old buffer's. -/
-theorem specExtendLv [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem specExtendLv [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Spec_extend_0f894c1a.offset) SpecExtend.Pre SpecExtend.PostLv :=
   SpecExtend.specLv (X86.Code.F.Spec_extend_0f894c1a.placed h)
     (Spec.at_entry (X86.Code.F.Grow_amortized_64a997ee.placed h) X86.Code.F.Grow_amortized_64a997ee.entry_at

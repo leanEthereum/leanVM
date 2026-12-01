@@ -17,7 +17,7 @@ open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f6
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Past the blocks**: the tail's first word, or past the tail's words when `w = 0`. -/
 theorem tstart {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g : Nat} (st : MachineState)

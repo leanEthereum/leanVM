@@ -18,7 +18,7 @@ open X86.Pilot.ADCallees.RoundAD (selfOf msOf csOf uOf mOf hdrs blks msg smp)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K : Nat} {m : MachineData}
 
 /-- The new capacity's bytes. -/
 abbrev n2 (m : MachineData) : Nat := ncap 16 (capAt m.dmem (csOf m)) * 16
@@ -30,7 +30,7 @@ def XG (m d1 d2 : MachineData) (q : BitVec 64) : Prop :=
 
 variable {k : Nat} {st st1 st2 : MachineState}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem n2_pos (m : MachineData) : 64 ≤ n2 m := by
   unfold n2 ncap; rw [minNZ16]; omega
 

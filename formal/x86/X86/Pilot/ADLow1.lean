@@ -16,7 +16,7 @@ open X86.Pilot.SampleVecModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **A fresh live block joins the extra blocks at their head.** -/
 theorem heap_cons (hpre : Pre K Kc m) {d d' : DataMem} {hs : List (BitVec 64)} {ex : List (BitVec 64 × Nat)}
@@ -43,12 +43,12 @@ theorem heap_cons (hpre : Pre K Kc m) {d d' : DataMem} {hs : List (BitVec 64)} {
     · exact hl h0
     · rw [(hex r hr h0).2]; exact hH.exLive r hr h0
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Two separated nonempty blocks start apart. -/
 theorem ne_of_apart {a b : BitVec 64} {n k : Nat} (h : Apart a n b k) (hn : n ≠ 0) (hk : k ≠ 0) : a ≠ b := by
   rintro rfl; unfold Apart at h; omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A freed head block leaves the extra blocks**: the headers kept, data memory outside the block kept, every
 other registry entry kept. -/
 theorem heap_free {d d' : DataMem} {hs : List (BitVec 64)} {ex : List (BitVec 64 × Nat)} {x : BitVec 64 × Nat}

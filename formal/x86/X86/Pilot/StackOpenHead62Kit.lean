@@ -51,13 +51,13 @@ theorem add_toNat {x y : BitVec 64} (h : x.toNat + y.toNat < 2 ^ 64) :
   exact Nat.mod_eq_of_lt h
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem vecE_length (d : DataMem) (v : BitVec 64) : (vecE d v).length = lenAt d v := by
   simp [vecE, esAt]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `qkeccak_vars` with points: the first point's length. -/
 theorem qv_pos {m : MachineData} (h : 0 < nPts m) : (ringOf m).qVars = lenAt m.dmem (ptsP m) := by
   unfold RingOpen.qVars ringOf
@@ -67,7 +67,7 @@ theorem qv_pos {m : MachineData} (h : 0 < nPts m) : (ringOf m).qVars = lenAt m.d
   simp only [List.map_cons, List.head?_cons, Option.map_some, Option.getD_some, vecE_length, Nat.mul_zero]
   simp only [at', ptsP, BitVec.add_zero]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `qkeccak_vars` without points: zero. -/
 theorem qv_zero {m : MachineData} (h : nPts m = 0) : (ringOf m).qVars = 0 := by
   unfold RingOpen.qVars ringOf
@@ -75,7 +75,7 @@ theorem qv_zero {m : MachineData} (h : nPts m = 0) : (ringOf m).qVars = 0 := by
   rw [h]
   rfl
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A byte of a range is in no range apart from it. -/
 theorem notIn_of_apart {a b q : BitVec 64} {n k : Nat} (hA : Apart a n b k) (ha : NoWrap a n) (hb : NoWrap b k)
     (h : InRange a n q) : ¬InRange b k q := by
@@ -89,7 +89,7 @@ theorem apart_G {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {a 
   exact apart_nb (by decide) hn fun q h1 h2 =>
     h q h2 (stack_in hpre (b := G m) (n := 5456) (by omega) (by omega) h1)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A range of the entry's data memory is apart from a fresh block's. -/
 theorem apart_blk {m : MachineData} {d : DataMem} {p a b : BitVec 64} {c n k : Nat} (hb : WdcModel.Blk m d p c)
     (hn : 0 < n) (hk : 0 < k) (hs : ∀ q, InRange a n q → InRange p (c * 8) q) (hm : Mapped m.dmem b k) :

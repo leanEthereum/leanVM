@@ -17,7 +17,7 @@ open X86.Pilot.NC18Out X86.Pilot.NC18After X86.Pilot.NC18Lane X86.Pilot.NC18RowO
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- The row's end test against `hi`'s slot. -/
 theorem endE {m : MachineData} (hpre : Pre m) {r : Nat} {d : MachineData} (hfx : Fix m r d) {E : Env}

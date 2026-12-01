@@ -17,7 +17,7 @@ open X86.Pilot
 
 @[expose] public section
 
-theorem getOrInsert [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem getOrInsert [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Get_or_insert_9a0e55ef.offset) GetOrInsert.Pre GetOrInsert.Post :=
   GetOrInsert.spec (X86.Code.F.Get_or_insert_9a0e55ef.placed h)
     (Spec.at_entry (X86.Code.F.Slot_a08c5409.placed h) X86.Code.F.Slot_a08c5409.entry_at (WordMapSlot.spec (X86.Code.F.Slot_a08c5409.placed h)))

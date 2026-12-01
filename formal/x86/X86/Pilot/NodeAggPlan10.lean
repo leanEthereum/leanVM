@@ -41,9 +41,9 @@ open X86.Pilot.NodeAggRaw
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem daRoot_len {r : Root} (h : daRoot m = some r) : r.length = 32 := by
   unfold daRoot at h
   rw [List.getD_eq_getElem?_getD] at h
@@ -60,7 +60,7 @@ theorem daRoot_len {r : Root} (h : daRoot m = some r) : r.length = 32 := by
     · injection h with h; rw [← h]; simp [bytesAt]
     · simp at h
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **No root** when the frame's tag byte is even. -/
 theorem tag_none {d : DataMem} (h : daFr m d = daRoot m) (h2 : ((d.get? (fa m 176)).getD 0).toNat % 2 = 0) :
     daRoot m = none := by
@@ -81,17 +81,17 @@ theorem tag_none {d : DataMem} (h : daFr m d = daRoot m) (h2 : ((d.get? (fa m 17
         rw [← h] at hl
         exact absurd hl (by decide)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A byte's low bit tested. -/
 theorem and1 : ∀ t < 256, CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BitVec.ofNat 64 t) (BitVec.ofNat 64 1))
     (BitVec.ofNat 64 0) = decide (t % 2 = 0) := by
   decide +kernel
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem claimsV_len (d : DataMem) (v : BitVec 64) : (claimsV d v).length = lenAt d v := by
   simp [claimsV, claimsB]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **A region's headers from its twelve words** copied from `fa o` in `d` to `fa o'` in `d'`. -/
 theorem hdr_of {d d' : DataMem} {o o' : Nat}
     (h : ∀ j < 12, word d' (fa m (o' + 8 * j)) = word d (fa m (o + 8 * j))) :

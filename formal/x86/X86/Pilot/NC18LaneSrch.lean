@@ -17,7 +17,7 @@ open X86.Pilot.NC18Out X86.Pilot.NC18After X86.Pilot.NC18Lane X86.Pilot.NC18RowO
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- A lane head walk that writes nothing and keeps the lane's registers keeps the lane, its index below `len`. -/
 theorem laneFx_of {k : Nat} {m : MachineData} {r j : Nat} {st : MachineState} (hL : Lane k m r j st)

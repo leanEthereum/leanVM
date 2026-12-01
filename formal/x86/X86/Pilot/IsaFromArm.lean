@@ -17,7 +17,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.ByteVec
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 variable [AllocModel]
 

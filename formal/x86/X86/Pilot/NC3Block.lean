@@ -18,7 +18,7 @@ open X86.Pilot.NC3Kit X86.Pilot.NC3Entry X86.Pilot.NC3Item X86.Pilot.NC3Zero
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A read-only word**: a range data memory at the entry, apart from the stack, the slots and the registry, keeps
 its words through the item. -/
@@ -51,7 +51,7 @@ theorem rdI {c : Cf} {m : MachineData} (hpre : Pre m) {i : Nat} {d0 : DataMem} {
     · rw [inRange_iff bw, ha j hj] at h; omega
     · have := hI.k0 _ (hsome j hj); rw [h] at this; exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The sums**, through writes in data memory of the item's head. -/
 theorem sums_keep {c : Cf} {m : MachineData} {i n : Nat} {d0 d d' : DataMem} {sp : BitVec 64}
     (hS : Sums c m i n d0 d sp) {X : BitVec 64 → Prop} (hf : SameOutside d d' X) (hX : ∀ p, X p → d0.get? p ≠ none)

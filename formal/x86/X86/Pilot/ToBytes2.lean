@@ -18,9 +18,9 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Cfg X86.Pilot.MallocK
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem len_encC (d : DataMem) (p c : BitVec 64) : (encC d p c).length = 8 + 64 * c.toNat := by
   simp only [encC, le8, List.length_append, List.length_map, List.length_range, bytesOf_length]
 

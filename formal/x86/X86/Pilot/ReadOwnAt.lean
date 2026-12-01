@@ -71,9 +71,9 @@ omit [AllocModel] in
 theorem e5 [Labels] (m : MachineData) : entryG m 48 [] 5 = MOf m := rfl
 
 section
-variable [XHost] {k : Nat}
+variable [XHostV] {k : Nat}
 
-omit [XHost] in
+omit [XHostV] in
 /-- The window over the erased entry. -/
 theorem allocWin' {m : MachineData} (hpre : Pre m) : AllocWin (m0' m) 48 328 :=
   (allocWin hpre).erase fun i hi => notX_W hpre _ (by

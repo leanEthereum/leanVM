@@ -23,7 +23,7 @@ open X86.Pilot.ReduceMap (red64)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `r0`, `r1` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -128,7 +128,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`foldTask`, its tables from the image**: under `PreImg`. -/
-theorem foldTaskImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem foldTaskImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_e2812849.offset) NC33Model.PreImg NC33Model.Post :=
   (_root_.X86.Pilot.foldTask h).pre fun _ hm => hm.toOld
 
@@ -146,7 +146,7 @@ open X86.Pilot.XmulXAt (mulF64)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `onAt`, `gAt`, `p3At`, `p4At`, `r0`, `r1`, `mAt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -211,7 +211,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`leaves`, its tables from the image**: under `PreImg`. -/
-theorem leavesImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem leavesImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Leaves_4f5325c5.offset) LeavesModel.PreImg LeavesModel.Post :=
   (_root_.X86.Pilot.leaves h).pre fun _ hm => hm.toOld
 
@@ -230,7 +230,7 @@ open X86.Pilot.VecLanes (G0 G1)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `t0`, `t1` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -323,7 +323,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`messageTask`, its tables from the image**: under `PreImg`. -/
-theorem messageTaskImg [XHost] (h : Host.prog = X86.Code.prog) :
+theorem messageTaskImg [XHostV] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_9c1f59df.offset) MessageModel.PreImg MessageModel.Post :=
   (_root_.X86.Pilot.messageTask h).pre fun _ hm => hm.toOld
 

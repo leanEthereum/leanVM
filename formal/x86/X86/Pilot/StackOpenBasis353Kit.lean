@@ -29,7 +29,7 @@ theorem wsAt_congr {d d' : DataMem} {p : BitVec 64} {n : Nat}
   have hi := List.mem_range.mp hi
   exact word_congr fun j hj => by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact h _ (inR (by omega))
 
-theorem bas_off [XHost] (m : MachineData) : ∀ p ∈ basWs m, p.1 ∈ fwO := fun p hp => fw_off m p (by
+theorem bas_off [XHostV] (m : MachineData) : ∀ p ∈ basWs m, p.1 ∈ fwO := fun p hp => fw_off m p (by
   unfold basWs at hp
   unfold frameWs
   rcases List.mem_append.mp hp with hp | hp
@@ -37,7 +37,7 @@ theorem bas_off [XHost] (m : MachineData) : ∀ p ∈ basWs m, p.1 ∈ fwO := fu
   · exact List.mem_append_right _ (List.mem_of_mem_drop hp))
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`FixB` through a step** writing the stack, the registry and bytes that were not data memory, the frame words
 `KeepB`, 136, 624 and the powers' header kept. -/

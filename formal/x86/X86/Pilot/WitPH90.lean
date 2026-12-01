@@ -29,7 +29,7 @@ theorem esAt_take (d : DataMem) (p : BitVec 64) {n k : Nat} (h : k ≤ n) : (esA
   rw [← List.map_take, List.take_range, Nat.min_eq_left h]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **A read-only range outside the prover state's blocks** holds the entry's bytes at a cut. -/
 theorem roSame {C : Callees} {R : Rep C} {K : Nat} (hK : 32 ≤ K) {m : MachineData} (hpre : Pre C R K m)

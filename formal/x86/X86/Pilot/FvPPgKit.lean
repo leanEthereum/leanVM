@@ -103,7 +103,7 @@ theorem own_dist {m d : MachineData} {ps : List Pd} (hs : ps.Pairwise (PSep m d)
 end
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-- **A safe byte outside a frame part** is outside every range of the stack window. -/
 theorem safe_out (hpre : Pre K Kn M m) {lo n : Nat} {q : BitVec 64} (hs : Safe K m lo n q)

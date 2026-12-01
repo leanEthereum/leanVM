@@ -18,7 +18,7 @@ open X86.Code.F.New_call_ccde8afd X86.Pilot.NC37Walks
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The store's environment: the frame, `high[j]`. -/
 abbrev E209 (m d : MachineData) (pH : BitVec 64) (j : Nat) (r : BitVec 64) : Env :=

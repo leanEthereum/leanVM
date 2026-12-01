@@ -15,7 +15,7 @@ open X86.Sym X86.Code.F.From_iter_1798d114 X86.Pilot.CoordModel X86.Alloc X86.Al
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem copyStepV {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {pb : BitVec 64} {j : Nat}
     {st : MachineState} (hA : AtCV k m pb j st) :

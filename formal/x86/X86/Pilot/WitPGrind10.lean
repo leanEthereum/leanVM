@@ -35,7 +35,7 @@ theorem seg8 {s : Shape} (h : s.Ok) : s.segments = 1 ∨ s.segments = 2 ∨ s.se
   exact hm
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 omit [AllocModel] in
 /-- **The grind's call** (directive 73, back at 74): RSP 24 above region 0 (the return address pushed), the caller's

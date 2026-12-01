@@ -18,7 +18,7 @@ open X86.Sym X86.Pilot.NC13Model X86.Pilot.NC13Inv X86.Pilot.NC13Steps1 X86.Pilo
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: `PreX` and what `SplitEq::lanes` needs of `eq`. -/
 def PreY (m : MachineData) : Prop := PreX m ∧ EqPre m

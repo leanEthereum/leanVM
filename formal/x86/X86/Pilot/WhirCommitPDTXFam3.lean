@@ -21,7 +21,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost] {R : Nat} {m : MachineData} {c1 c2 : BitVec 64} {n1 n2 : Nat} {s e : Nat}
+variable [AllocModel] [XHostV] {R : Nat} {m : MachineData} {c1 c2 : BitVec 64} {n1 n2 : Nat} {s e : Nat}
   {m1 m1' : MachineData}
 
 theorem blk_byte (hA : At R m c1 n1 c2 n2) {t i b : Nat} (ht : t < nOf m) (hi : i < bNA m R) (hb : b < 8) :

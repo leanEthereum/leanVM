@@ -22,7 +22,7 @@ def tbW (m : MachineData) (i cL : Nat) (pL pH : BitVec 64) : List (Nat × BitVec
     (256, BitVec.ofNat 64 (L8 m)), (264, BitVec.ofNat 64 (nH m)), (272, pH), (280, BitVec.ofNat 64 (nH m))]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Back from `free(what)`: the slot's words staged, `low` and `high` live. -/
 structure A245 (k : Nat) (m : MachineData) (i cL : Nat) (pL pH : BitVec 64) (st : MachineState) : Prop where

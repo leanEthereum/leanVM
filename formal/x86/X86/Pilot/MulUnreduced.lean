@@ -142,7 +142,7 @@ def aW (m : MachineData) (e h : Nat) : BitVec 64 := word m.dmem (selfOf m + BitV
 def bW (m : MachineData) (e h : Nat) : BitVec 64 := word m.dmem (rhsOf m + BitVec.ofNat 64 (16 * e + 8 * h))
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the operands' 128 bytes each and the accumulator's 256, 32-byte aligned (`VMOVDQA`), and the
 return address data memory, apart, not wrapping. -/

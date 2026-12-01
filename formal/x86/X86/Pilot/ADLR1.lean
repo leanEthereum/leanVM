@@ -15,7 +15,7 @@ open X86.Pilot.ADKit X86.Pilot.ADCallPre X86.Pilot.ADGrind X86.Pilot.ADLow X86.P
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **What every cut keeps, through a callee that may free bytes** that were `sums`' entry block or not data memory
 at the entry, and may write `sums`' header (`body_rd` with the header). -/

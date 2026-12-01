@@ -40,7 +40,7 @@ theorem f8_ok {m : MachineData} (hs : Stk (1736 + cStk) m) :
   rw [← e]
   exact hs.wMap.shift (by omega)
 
-variable [XHost]
+variable [XHostV]
 
 omit [AllocModel] in
 /-- `main_frame > 2^28 - 1`, as a test of a number below `2^28`. -/

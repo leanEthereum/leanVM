@@ -53,7 +53,7 @@ theorem eqz {c : Nat} (hc : c < 2 ^ 64) :
 theorem toN (x : BitVec 64) : x = BitVec.ofNat 64 x.toNat := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A callee's frame window, as a walk's range. -/
 theorem inR_limF {m : MachineData} (hpre : Pre m) {a n : Nat} (h : a + n ≤ 3712) {p : BitVec 64}

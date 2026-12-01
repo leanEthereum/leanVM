@@ -31,7 +31,7 @@ theorem load_bytes {E : Env} {r off n N : Nat} {a : BitVec 64} (hb : E.base r = 
     simp only [bytesOf, List.getElem_map, List.getElem_range, List.getElem_take, List.getElem_drop]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A read-only object's bytes** at any cut are the entry's. -/
 theorem ob_bytes {m : MachineData} (hpre : Pre m) (hP : BP m) {o : Ob} (ho : o.ok m) {t : Nat} {d0 : DataMem}

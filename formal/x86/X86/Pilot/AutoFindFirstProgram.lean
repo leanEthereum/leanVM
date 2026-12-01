@@ -16,7 +16,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- **`Sequential::find_first`** in `grind_from`, its contract as views. -/
-theorem findFirstV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) :
+theorem findFirstV [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Find_first_c2cd4347.offset) Auto.FindFirst.PreV Auto.FindFirst.PostV :=
   Auto.FindFirst.spec (X86.Code.F.Find_first_c2cd4347.placed h)
     (Spec.at_entry (X86.Code.F.Lanes_first_nonce_b25aaf49.placed h) X86.Code.F.Lanes_first_nonce_b25aaf49.entry_at

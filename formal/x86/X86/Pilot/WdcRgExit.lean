@@ -17,7 +17,7 @@ open X86.Pilot.WdcLv
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The folds' push and the loop's test**: the next turn's head, the error path, or `Ok`, the
 invariant kept. -/

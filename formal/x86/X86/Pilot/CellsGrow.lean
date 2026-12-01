@@ -27,9 +27,9 @@ theorem blk_eq (d : DataMem) (v : BitVec 64) (e : Nat) : blkAt d v e = capAt d v
   · next h => rw [h, Nat.zero_mul]
   · rfl
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- `grow_one`'s window is the stack window's start. -/
 theorem gw {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = B m) :
     (GrowOne.W d).toNat = (rspOf m).toNat - (stack + 296) := by
@@ -38,7 +38,7 @@ theorem gw {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = B m) :
   rw [hsp, toNat_below (by omega_only [hB, h0]), hB]
   omega_only [h0]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The block (bytes not data memory at the entry) misses data memory of the entry. -/
 theorem fresh_out {m : MachineData} {p : BitVec 64} {n : Nat}
     (hf : ∀ i < n, m.dmem.get? (p + BitVec.ofNat 64 i) = none) {q : BitVec 64} (hq : (m.dmem.get? q).isSome) :
@@ -47,7 +47,7 @@ theorem fresh_out {m : MachineData} {p : BitVec 64} {n : Nat}
   rw [e, hf j hj] at hq
   exact absurd hq (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`grow_one`'s precondition** at the call. -/
 theorem gPre {m d : MachineData} (hpre : Pre m) (hrdi : reg d .rdi = L m) (hsp : rspOf d = B m)
     (hV : VecAt d.dmem (L m) 16) (hcap : capAt d.dmem (L m) = nC m) (hk : Kept m.dmem d.dmem) (hdf : d.df = m.df)
@@ -72,7 +72,7 @@ theorem gPre {m d : MachineData} (hpre : Pre m) (hrdi : reg d .rdi = L m) (hsp :
     unfold Apart at hA ⊢
     omega_only [hA, hg, hW, h0]
 
-omit [XHost] in
+omit [XHostV] in
 theorem inW {m : MachineData} (hpre : Pre m) {a q : BitVec 64} {n o : Nat} (ha : a.toNat = (rspOf m).toNat - o)
     (ho : o ≤ stack + 296) (hn : n + (stack + 296) ≤ o + stack + 296) (h : InRange a n q) :
     InRange (W 296 m) (stack + 296) q := by
@@ -82,7 +82,7 @@ theorem inW {m : MachineData} (hpre : Pre m) {a q : BitVec 64} {n o : Nat} (ha :
   have := q.isLt
   omega_only [ha, hW, h0, w0, h, this, ho, hn]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **Back from `grow_one`**: the store's point. -/
 theorem afterGrow {m d1 : MachineData} (hpre : Pre m) (hrdi : reg d1 .rdi = L m) (hsp1 : rspOf d1 = B m)
     (hV1 : VecAt d1.dmem (L m) 16) (hcap1 : capAt d1.dmem (L m) = nC m) (hlen1 : lenAt d1.dmem (L m) = nC m)

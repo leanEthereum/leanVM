@@ -32,14 +32,14 @@ theorem alias_eq (p : BitVec 64) (i : Nat) :
   omega
 
 section
-variable [XHost] [AllocModel] {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K : Nat} {m : MachineData}
 
 /-- The turn's environment. -/
 abbrev ET (k : Nat) (m : MachineData) (i : Nat) (d : MachineData) : Env :=
   Env.ofMachine d [(B m, 160), (ptrAt m.dmem (uOf m) + BitVec.ofNat 64 (32 * i), 32),
     (ptrAt m.dmem (mOf m) + BitVec.ofNat 64 (32 * i), 32)] (fun _ => 0) (Host.addrOf (k + 124)).toBitVec
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The vectors' lengths. -/
 theorem vecV_length (d : DataMem) (v : BitVec 64) : (vecV d v).length = lenAt d v := by
   simp [vecV, elV]

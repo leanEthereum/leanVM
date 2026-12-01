@@ -27,7 +27,7 @@ def Wt (m : MachineData) (q : BitVec 64) : Prop := InRange (W m) (stack + 40) q
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`__rust_alloc` with a nonnull result, confined** to its window. -/
 theorem specWX {k : Nat} (hp : Placed code k)

@@ -88,7 +88,7 @@ theorem ps_stk {t : Nat} {d0 : DataMem} (hk0 : Kept m.dmem d0) {A : Alc} (hH : H
   · rw [hrw r hr _ (by omega_only [hi])]; exact h.mass r hr i hi
   · rw [hrw r hr _ (by omega_only [hi])]; exact h.sig r hr i hi
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`FB` through a change in the stack** missing the tables' words (`offOk`). -/
 theorem fb_stk {t : Nat} {d0 : DataMem} {A : Alc} {rc rp : BitVec 64} {st st' : MachineState}

@@ -35,7 +35,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.NC7Model X86.Pilot.NC7In
 open X86.Cfg
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The output's `calloc`** (284, back at 285) of `8 lenOf` bytes, after writes in the frame but `keep`'s byte
 since 238. -/

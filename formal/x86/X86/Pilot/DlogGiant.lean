@@ -70,7 +70,7 @@ theorem BabyOk.cnt {d : DataMem} {B : BitVec 64} (hb : BabyOk d B) : cntT babyM.
   omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The giant steps' memory kept** by a change inside the window. -/
 theorem BoxMem.win {m : MachineData} (hpre : Pre m) {B : BitVec 64} {d d' : DataMem} (hM : BoxMem m B d)

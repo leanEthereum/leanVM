@@ -24,7 +24,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.From_iter_1798d114 X86.Pilot.FI3 X86.Pilot.C
 @[expose] public section
 
 
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- The window below the frame: `coord`'s deepest stack. -/
 noncomputable abbrev cw (m : MachineData) : Nat := 112 * dM m + 144
@@ -32,7 +32,7 @@ noncomputable abbrev cw (m : MachineData) : Nat := 112 * dM m + 144
 /-- The outer ranges: the window, the registry. -/
 noncomputable abbrev OF (m : MachineData) : List (BitVec 64 × Nat) := allocO m 128 (cw m)
 
-omit [XHost] in
+omit [XHostV] in
 theorem winF : winBase m 128 (cw m) = F m := by
   unfold winBase F nF cw
   rw [show stack + (112 * dM m + 144) + 128 = 112 * dM m + stack + 272 by omega]

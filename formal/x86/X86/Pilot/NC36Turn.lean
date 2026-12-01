@@ -27,7 +27,7 @@ theorem orZ (g : El) : CmpOp.apply .eq .W64 (BinOp.apply .or .W64 g.2 g.1) (BitV
   exact And.comm
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **A turn of the forward scan.** -/
 theorem turn37 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} {p : BitVec 64}

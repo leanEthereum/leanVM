@@ -22,7 +22,7 @@ open X86.Pilot.EqTab (eqTab Z K Tbl)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k D : Nat} {m : MachineData}
 
 /-- **The return**: `PostS`. -/
 theorem retStep (hp : Placed code k) (hpre : Pre D m) {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}

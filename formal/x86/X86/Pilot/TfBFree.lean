@@ -23,7 +23,7 @@ theorem ws_av114 (m : MachineData) : wordsAvoid (ws m) 0 216 [(0, 48, 104)] = tr
 theorem fw_av114 (m : MachineData) : wordsAvoid [(104, vtOf m), (120, cloOf m)] 0 216 [(0, 48, 104)] = true := rfl
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `free`'s frame at RSP `Bm + 32`: its window, the registry, the freed `Vec`. -/
 def FX (m : MachineData) (v : BitVec 64) (d : MachineData) (q : BitVec 64) : Prop :=

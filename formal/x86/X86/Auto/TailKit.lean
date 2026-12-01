@@ -15,7 +15,7 @@ open X86 X86.Sym X86.Cfg
 
 @[expose] public section
 
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState} {d : MachineData}
 
 /-- **The callee-saved registers at a leaf are the entry's**, from one decision over the walk's state. -/

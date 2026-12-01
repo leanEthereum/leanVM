@@ -95,7 +95,7 @@ theorem bult8m (u v : UInt8) (r r' : BitVec 64) :
   rfl
 
 section
-variable [XHost] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
 
 /-! ## The points -/
 
@@ -160,7 +160,7 @@ structure A198 (k K : Nat) (m : MachineData) (j : Nat) (d0 : MachineData) (s t h
   r11 : st.data.regs.get64 .r11 = BitVec.ofNat 64 b
   eq : ∀ i < 32 * h + b, cB m d0 j s t i = cB m d0 j s (t + 1) i
 
-omit [XHost] in
+omit [XHostV] in
 /-- `Body` through a step that keeps the memory, RSP and DF. -/
 theorem body_same {st st' : MachineState} (h : Body K m st) (hm : st'.data.dmem = st.data.dmem)
     (hsp : rspOf st'.data = rspOf st.data) (hdf : st'.data.df = st.data.df) : Body K m st' := by

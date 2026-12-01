@@ -25,9 +25,9 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_8b9d0ddb X
 theorem adrs_split (l a b c d e : Nat) : be32 l ++ (adrs l a b c d e).drop 4 = adrs l a b c d e := by
   simp [adrs, be32]
 
-variable [AllocModel] [XHost] {m : MachineData}
+variable [AllocModel] [XHostV] {m : MachineData}
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A walk writing its return slot and a callee writing from `SP m + o` (`o ≥ 1216`) or under the frame keep the
 frame below 1216. -/
 theorem lo_call {o c e : Nat} (ho : 1216 ≤ o) {q : BitVec 64}
@@ -41,7 +41,7 @@ theorem lo_call {o c e : Nat} (ho : 1216 ≤ o) {q : BitVec 64}
     omega
   · omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- A walk writing its return slot writes `StkY`. -/
 theorem stk_ret (hpre : Pre m) {q : BitVec 64} (h : WY m [(0, 8, 16)] q) : StkY m q := by
   obtain ⟨g0, -, g2, g3, g4, g5, g6⟩ := geo hpre

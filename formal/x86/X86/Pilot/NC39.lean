@@ -28,7 +28,7 @@ open X86.Sym X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.NC39Mode
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The steps**, placed anywhere, the callees taken by their contracts. -/
 theorem steps {k : Nat} (hp : Placed code k)

@@ -40,7 +40,7 @@ theorem wl4 (m : MachineData) : wl m 4 = slots * steps m := by
   rw [win4]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Through a nonnull `malloc`** of `n > 0` bytes from the frame's base. -/
 theorem BodyF.malloc {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {V : Vals} {B : Bufs}

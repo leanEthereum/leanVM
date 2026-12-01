@@ -31,7 +31,7 @@ theorem lo_lt {n w t : Nat} (hw : 0 < w) (hn : 0 < n) (h : t < blocks n w) : 2 *
   (CovModel.blocks_iff hn (by omega)).mpr h
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 end
 

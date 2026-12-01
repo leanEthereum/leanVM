@@ -18,14 +18,14 @@ open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem tIn52 {K k : Nat} {m : MachineData} (hpre : Pre K m) {st : MachineState} (a52 : A52 K k m st)
     {d : MachineData} (c : C52 m st d) : GrindN.tIn d = (psOf st.data.dmem (psA m)).t := by
   unfold GrindN.tIn
   rw [show AddScalar.selfOf d = psA m from c.rdi, ← StackOpenHead.psOf_t, psd52 hpre a52.bd c]
 
-omit [XHost] in
+omit [XHostV] in
 theorem bits52 {m : MachineData} {st : MachineState} {d : MachineData} (c : C52 m st d) : GrindN.bitsOf d = 15 := by
   unfold GrindN.bitsOf; rw [c.rsi]; rfl
 

@@ -196,7 +196,7 @@ def Prog (m : MachineData) (d : DataMem) (k : Nat) : Prop :=
   ∀ k', sOf m ≤ k' → k' < k → ∀ p < 8, ∀ c < 2, word d (uE m k' + BitVec.ofNat 64 (16 * p + 8 * c)) = outW m k' p c
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the items' 32-value offsets below `2^64` (`eight_products`' shifts), each item's values whole
 when it has any (the Rust's `values` is padded to a multiple of 128; else the binary's `ud2`); the stack, the closure,
@@ -369,7 +369,7 @@ theorem g_add {m : MachineData} (h : (rspOf m).toNat ≥ 1360) {o : Nat} (ho : o
 theorem sa48 (m : MachineData) : SA m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem gp {m : MachineData} (hpre : Pre m) :
     (G m).toNat % 32 = 0 ∧ (T m).toNat ≤ (G m).toNat ∧ (G m).toNat + 1280 ≤ (SA m).toNat ∧
@@ -545,7 +545,7 @@ theorem known_congr {d d' : DataMem} {P : BitVec 64} {len : Nat} {first n : BitV
   · simp only [hi, decide_false, Bool.false_and]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-! ## The callees' contracts over the frame -/
 
@@ -723,14 +723,14 @@ theorem vkeep {m : MachineData} (hpre : Pre m) {k : Nat} (hv : 32 * k + 32 ≤ v
   have e := vB_nat hpre hv (o := o) (by omega)
   exact keepW hf (by rw [e]; omega) fun p hp => by rw [e]; rcases hp with hp | hp <;> omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem shl5 (x : BitVec 64) : BinOp.apply .shl .W64 x (BitVec.ofNat 64 5) = BitVec.ofNat 64 (32 * x.toNat) := by
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [show shiftCount .W64 (BitVec.ofNat 64 5) = 5 from rfl]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.mul_comm]
 
-omit [XHost] in
+omit [XHostV] in
 theorem mul8 (k : Nat) :
     BinOp.apply .mul .W64 (BitVec.ofNat 64 k) (BitVec.ofNat 64 8) = BitVec.ofNat 64 (8 * k) := by
   simp only [BinOp.apply, low_W64, ext_W64]
@@ -875,7 +875,7 @@ theorem ohead {kk : Nat} (hp : Placed code kk) (hkn : Spec (Labels.label knL) Gk
 def LW2 (m : MachineData) (p : BitVec 64) : Prop :=
   ((G m).toNat + 24 ≤ p.toNat ∧ p.toNat < (G m).toNat + 32) ∨ ((G m).toNat + 96 ≤ p.toNat ∧ p.toNat < (G m).toNat + 1280)
 
-omit [XHost] in
+omit [XHostV] in
 theorem lw2Lim {m : MachineData} {lim : List (Nat × Nat × Nat)}
     (hl : lim.all (fun q => (decide (24 ≤ q.2.1) && decide (q.2.2 ≤ 32)) || (decide (96 ≤ q.2.1) && decide (q.2.2 ≤ 1280))) = true)
     {p : BitVec 64} (h : ∃ q ∈ lim, (G m).toNat + q.2.1 ≤ p.toNat ∧ p.toNat < (G m).toNat + q.2.2) : LW2 m p := by
@@ -974,7 +974,7 @@ theorem childEl {m : MachineData} (hpre : Pre m) {k : Nat} (hv : 32 * k + 32 ≤
   unfold vw
   rw [show 64 * e + 16 * c + 8 * h = 16 * (4 * e + c) + 8 * h by omega]
 
-omit [XHost] in
+omit [XHostV] in
 theorem keepR_cs : ∀ q ∈ keepR, calleeSaved q = true := by
   intro q hq
   simp only [keepR, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -1262,14 +1262,14 @@ theorem bstep {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) 
   have hv := hM.vl
   simp only [hM.nk, Bool.false_eq_true, or_false, show ¬vN m ≤ 32 * k by omega, ↓reduceIte]
 
-omit [XHost] in
+omit [XHostV] in
 theorem shl9 (x : BitVec 64) : BinOp.apply .shl .W64 x (BitVec.ofNat 64 9) = BitVec.ofNat 64 (512 * x.toNat) := by
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [show shiftCount .W64 (BitVec.ofNat 64 9) = 9 from rfl]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.mul_comm]
 
-omit [XHost] in
+omit [XHostV] in
 /-- The next item's value pointers. -/
 theorem vB_next (m : MachineData) (k c : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 512) (vB m k + BitVec.ofNat 64 c) = vB m (k + 1) + BitVec.ofNat 64 c := by

@@ -43,7 +43,7 @@ theorem vals_of {d d' : DataMem} {q : BitVec 64} {n L : Nat}
     omega)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem nH_lt {m : MachineData} (hpre : Pre m) : nH m < 2 ^ 59 := Nat.pow_lt_pow_right (by decide) hpre.h59
 

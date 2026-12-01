@@ -17,7 +17,7 @@ open X86.Pilot.NC4BodySteps1 X86.Pilot.NC4BodySteps2 X86.Pilot.NC4BodyModel6 X86
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **From the end of `block_sums`' loops to turn 0's head.** -/
 theorem s367W {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) (hb1 : BP1 m) (hb5 : BP5 m)
@@ -104,7 +104,7 @@ open X86.Pilot.NC4BodyWalks4 X86.Pilot.NC4BodySteps11 X86.Pilot.NC4BodySteps12 X
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A turn's sums**: on to the byte loop, or with no tables to the product. -/
 theorem tstepW {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) (hb4 : BP4 m) {i j t : Nat}
@@ -180,7 +180,7 @@ open X86.Pilot.NC4BodyModel6 X86.Pilot.NC4BodyWalks5 X86.Pilot.NC4BodySteps12 X8
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A byte of the byte loop**: its table's entry XORed in, on to the next byte or the product. -/
 theorem bstepW {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) (hb5 : BP5 m)
@@ -345,9 +345,9 @@ open X86.Pilot.NC4BodySteps13 X86.Pilot.NC4BodyEval3
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A turn's writes: its slot, in the frame. -/
 theorem xMem_cov {m : MachineData} (hpre : Pre m) {t : Nat} (ht : t < 130) {env : Env}
     (h0 : env.regions[0]? = some (F m, 92032)) {S : SState} (h : xMem t S = true) :

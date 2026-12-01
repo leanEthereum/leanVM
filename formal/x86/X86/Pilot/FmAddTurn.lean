@@ -33,7 +33,7 @@ theorem ofNat_eq0 {a : Nat} (h : a < 2 ^ 64) : BitVec.ofNat 64 a = BitVec.ofNat 
     simpa using this
   · intro e; rw [e]
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The caller's frame from 8 on, kept by the recursive call. -/
 theorem frame_call {m m1 : MachineData} (hpre : Pre m) (hs : Sub m m1) {n : Nat} {ts ts' : List (Tm × V)}

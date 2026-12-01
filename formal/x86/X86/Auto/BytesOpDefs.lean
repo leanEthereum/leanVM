@@ -26,7 +26,7 @@ def F (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 32
 def wl (m : MachineData) : List Nat := (List.range 12).map fun j => u32At m.dmem (wP m) (4 * j)
 
 section
-variable [XHost]
+variable [XHostV]
 
 def jtT : BitVec 64 := (Labels.label jtL).toBitVec
 def anonT : BitVec 64 := (Labels.label anonL).toBitVec

@@ -101,9 +101,9 @@ theorem mul_ok {S : Sem} {C : Ctx} {pc fp : Nat} {mem : MemW} {g : S.G} {a b c :
 def mulL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field3mul"
 
 /-- `field::mul`'s contract at its label. -/
-def FMulSpec [XHost] : Prop := Spec (Labels.label mulL) FieldMul.Pre FieldMul.Post
+def FMulSpec [XHostV] : Prop := Spec (Labels.label mulL) FieldMul.Pre FieldMul.Post
 
-variable [AllocModel] [XHost] {S : Sem} (GR : GRep S)
+variable [AllocModel] [XHostV] {S : Sem} (GR : GRep S)
 
 /-- **The back-solve's ends** (at `o`: 355 its start, 420 its end): the `Mem` at `mw`, the cells saved (frame words 16
 and 8, R12), the tag 1 in R15's low byte. -/

@@ -17,14 +17,14 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The frame's ranges a walk may write, in region offsets: below the headers or above them. -/
 def limOk (lim : List (Nat × Nat × Nat)) : Bool :=
   lim.all fun q => q.1 == 0 && ((decide (8 ≤ q.2.1) && decide (q.2.2 ≤ 288)) ||
     (decide (360 ≤ q.2.1) && decide (q.2.2 ≤ 904)))
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem limOk_r {lim : List (Nat × Nat × Nat)} (h : limOk lim = true) : lim.all (fun p => p.1 == 0) = true :=
   List.all_eq_true.mpr fun q hq => by
     have := List.all_eq_true.mp h q hq

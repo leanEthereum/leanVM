@@ -50,7 +50,7 @@ theorem js_div {r z x : Nat} (hz : z < 8) (hx : x < 5) : 40 * r + z + 8 * x = ch
   unfold chunkOf
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`Kz` through a walk writing nothing**, RSP, RBP, RBX, R13, R14 and DF kept. -/
 theorem kz_same {c : Cf} {m : MachineData} (hpre : Pre m) {i j : Nat} {d0 : DataMem} {sp bp : BitVec 64} {r z : Nat}

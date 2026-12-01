@@ -30,7 +30,7 @@ theorem add64 (x : Nat) :
   rw [BitVec.add_comm, ← BitVec.ofNat_add]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A turn of the batch loop.** -/
 theorem loTurn {K D k : Nat} (hp : Placed code k)

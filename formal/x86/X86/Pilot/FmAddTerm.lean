@@ -18,7 +18,7 @@ open X86.Code.F.Add_cbd8d89a (code)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The constant, kept by a run that wrote only the stack. -/
 theorem kAt_keep {m : MachineData} (hpre : Pre m) {d : DataMem}

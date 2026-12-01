@@ -89,7 +89,7 @@ theorem words_keepL {m : MachineData} (hg : (G m).toNat + 2144 ≤ 2 ^ 64) {d d'
     omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The places of the frame, the pushes and the stack. -/
 theorem gp {m : MachineData} (hpre : Pre m) :
@@ -155,7 +155,7 @@ theorem done_keep {m : MachineData} (hpre : Pre m) {i : Nat} (hi : i ≤ eOf m) 
       rw [BitVec.add_assoc, ← BitVec.ofNat_add] at hx; exact hX _ hx)]
     exact h i' h1 h2 e he c hc
 
-omit [XHost] in
+omit [XHostV] in
 theorem ws_le {m : MachineData} : ∀ p ∈ ws m, p.1 ≤ 48 := by
   intro p hp
   simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -213,7 +213,7 @@ theorem exit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st
     simp only [List.mem_cons, List.not_mem_nil, or_false] at this
     rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> exact absurd (by simp) hn
 
-omit [XHost] in
+omit [XHostV] in
 /-- Nothing is done before the range's start. -/
 theorem done_le {m : MachineData} {d : DataMem} {i : Nat} (h : i ≤ sOf m) : Done m d i :=
   fun _ h1 h2 => absurd (Nat.lt_of_le_of_lt h1 h2) (by omega)

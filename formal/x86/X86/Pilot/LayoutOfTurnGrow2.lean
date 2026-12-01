@@ -16,9 +16,9 @@ open X86.Pilot.LayoutOfTurnWalks
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem fws_fst' (m : MachineData) : (fws m).map Prod.fst = [224, 128, 72, 232, 456, 464, 472, 480, 488, 496] := by
   simp [fws, List.range_succ]
 

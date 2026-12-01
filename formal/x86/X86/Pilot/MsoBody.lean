@@ -22,7 +22,7 @@ theorem mu_lt {a n : Nat} (ha : 1 ≤ a) : (a - 1) * (n + 1) + n < a * (n + 1) :
   rw [Nat.add_sub_cancel, Nat.succ_mul]
   omega
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem iturn {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {q : BitVec 64} {kk j : Nat}
     {st : MachineState} (hI : IH k m q kk j 47 st) (hj : j < nOf m) :

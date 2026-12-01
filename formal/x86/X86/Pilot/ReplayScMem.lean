@@ -91,7 +91,7 @@ structure RO (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where
   Bk : vOf m ≠ 0 → capM m ≠ 0 → Apart a n (ptrM m) (capM m * 16)
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem RO.notY {m : MachineData} (hpre : Pre m) {a : BitVec 64} {n : Nat} (h : RO m a n) :
     ∀ i < n, ¬Y m (a + BitVec.ofNat 64 i) := by

@@ -34,7 +34,7 @@ theorem nS_eval [Labels] {m : MachineData} {R : List (BitVec 64 × Nat)} {vars :
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- At `reserve`'s call. -/
 structure AtR (k : Nat) (m : MachineData) (st : MachineState) : Prop where

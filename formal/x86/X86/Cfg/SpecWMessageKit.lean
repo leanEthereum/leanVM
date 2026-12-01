@@ -45,7 +45,7 @@ abbrev Wt (m : MachineData) : BitVec 64 → Prop :=
   fun p => InRange (outE m (sOf m)) (48 * (eOf m - sOf m)) p ∨ InRange (T m) 2224 p
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The frame (region 0 of the walks). -/
 theorem covF {m : MachineData} (hpre : Pre m) :

@@ -25,7 +25,7 @@ theorem frame_of {m d d' : MachineData} (h : Frame m d) (h' : CallFrame d (G m) 
   ⟨h'.words, h'.df.trans h.df, fun q hq hm => h'.kept q (h.kept q hq hm)⟩
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Flush `i`'s padding block** `p`: nonnull, new, live, apart from the other paddings, `out`'s block, the window. -/
 structure Blk (D : Nat) (m : MachineData) (ps : Nat → BitVec 64) (i : Nat) (d : DataMem) (p : BitVec 64) : Prop where

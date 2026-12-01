@@ -42,7 +42,7 @@ theorem keep_win0 {D : Nat} {m : MachineData} (hs : Stk (fr D) m) {d : DataMem}
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `eq_table`'s window and slot: numbers. -/
 theorem eq_nums {D : Nat} {m : MachineData} (hpre : Pre D m) :

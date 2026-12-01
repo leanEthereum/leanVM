@@ -19,14 +19,14 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ExtKit
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `from_elem`'s writes at a call from the frame. -/
 def feX (st : MachineData) (q : BitVec 64) : Prop :=
   InRange (FromElemF64.outOf st) 24 q ∨ InRange base size q ∨ InRange (FromElemF64.W st) (stack + 296) q ∨
     st.dmem.get? q = none
 
-omit [XHost] in
+omit [XHostV] in
 theorem outIn {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {st : MachineData}
     (hdi : reg st .rdi = F m + 600#64) {q : BitVec 64} (hx : InRange (FromElemF64.outOf st) 24 q) :
     InRange (B0 m) 752 q := by
@@ -35,7 +35,7 @@ theorem outIn {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D
   rw [e] at hx
   exact inSub ((reg0 h).2.1.mono (by decide)) (by decide) hx
 
-omit [XHost] in
+omit [XHostV] in
 theorem wIn {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {st : MachineData}
     (hsp : rspOf st = B0 m) {q : BitVec 64} (hx : InRange (FromElemF64.W st) (stack + 296) q) :
     InRange (W D m) (wN D) q := by
@@ -54,7 +54,7 @@ theorem wIn {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D T
   have h2 := hx.2
   omega_only [h1, h2, r0, big2]
 
-omit [XHost] in
+omit [XHostV] in
 /-- What `from_elem`'s writes miss at a call from the frame: inside the window, data memory at the entry. -/
 theorem feX_in {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {st : MachineData}
     (hsp : rspOf st = B0 m) (hdi : reg st .rdi = F m + 600#64) (hk : Kept m.dmem st.dmem) {q : BitVec 64}
@@ -71,7 +71,7 @@ theorem feX_in {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre 
       rw [hx] at this
       exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A buffer's byte is not written by `from_elem`. -/
 theorem bufNot {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {st : MachineData}
     (hsp : rspOf st = B0 m) (hdi : reg st .rdi = F m + 600#64) {b : BitVec 64} {n i : Nat}
@@ -91,7 +91,7 @@ theorem bufNot {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre 
     rw [hx] at this
     exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- A frame word's byte is not written by `from_elem`. -/
 theorem frameFE {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {st : MachineData}
     (hsp : rspOf st = B0 m) (hdi : reg st .rdi = F m + 600#64) (hk : Kept m.dmem st.dmem) {o j : Nat}

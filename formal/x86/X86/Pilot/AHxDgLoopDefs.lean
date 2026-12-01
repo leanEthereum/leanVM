@@ -32,7 +32,7 @@ theorem dig_eval [Labels] {E : Env} {lo hi mk : BitVec 64} {a : Nat} (h12 : E.re
   simp only [Sym.eval, SBool.eval, h12, h13, h14, h15, hlo]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The loop's `put`s. -/
 def fDm (m : MachineData) (lo hi : BitVec 64) (sv K : Nat) : Nat → Nat × W2 := fD lo hi (mkB (dbW m)) sv (dbOf m) K

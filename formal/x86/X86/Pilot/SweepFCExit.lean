@@ -20,9 +20,9 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- A byte of a range apart from another is not in it. -/
 theorem not_inRange_of_apart' {a b x : BitVec 64} {n n' : Nat} (h : Apart a n b n') (ha : NoWrap a n)
     (hb : NoWrap b n') (hx : InRange a n x) (hx' : InRange b n' x) : False := by

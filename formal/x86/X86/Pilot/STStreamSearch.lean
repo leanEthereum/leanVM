@@ -97,7 +97,7 @@ theorem el_word {m d : MachineData} (hpre : Pre m) (hA : A m d) {i o : Nat} (hi 
     toNat_add_ofNat _ _ (by omega_only [n1, n2, ho, ht])]
   omega_only [n3, n2, ho, ht]
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The element's length test**: to the next element's head, the miss, or the byte loop's head. -/
 theorem turnH {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} {st : MachineState}

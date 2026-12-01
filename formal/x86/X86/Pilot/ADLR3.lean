@@ -19,7 +19,7 @@ open X86.Pilot.ADKit X86.Pilot.ADCallPre X86.Pilot.ADEntry X86.Pilot.ADGrind X86
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- Region 0's bytes a low round writes: the return slot, the transcript, the three headers in the frame. -/
 def FrL (m : MachineData) (q : BitVec 64) : Prop :=

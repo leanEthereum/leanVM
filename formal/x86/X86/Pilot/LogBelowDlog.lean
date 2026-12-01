@@ -36,7 +36,7 @@ theorem newIn_back {d0 d1 : DataMem} (hk : Kept d0 d1) {b : BitVec 64} {n : Nat}
     cases this
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Places of `dlog`'s machine as numbers. -/
 theorem dlogGeo {m m1 : MachineData} (hpre : Pre m) (hsp : rspOf m1 = FL m)

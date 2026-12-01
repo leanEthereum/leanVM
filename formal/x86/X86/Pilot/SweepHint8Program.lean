@@ -20,7 +20,7 @@ open X86.Pilot.ExecScalarsMemSpec
 @[expose] public section
 
 /-- `apply_hint`'s arm 13 (`FieldLimbs`): its body at its address in the program. -/
-theorem applyHintLimbs [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem applyHintLimbs [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     ApplyHint.BodyOk X86.Code.F.Execute_apply_hint_73260f48.offset 13 AHxLimb.BP AHxLimb.Q :=
   AHxLimb.body (X86.Code.F.Execute_apply_hint_73260f48.placed h)
     (Spec.at_entry (X86.Code.F.Execute_word_at_435558bc.placed h) X86.Code.F.Execute_word_at_435558bc.entry_at (wordAt h hlibc))

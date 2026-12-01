@@ -18,9 +18,9 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {D : Nat} {m d m1 : MachineData} {w bb : BitVec 64} {s e : Nat}
+variable [XHostV] [AllocModel] {D : Nat} {m d m1 : MachineData} {w bb : BitVec 64} {s e : Nat}
 
-omit [XHost] in
+omit [XHostV] in
 /-- A range's slots inside the slots' block. -/
 theorem out_sub (hA : AtC D m w bb d) (he : e ≤ nB m) {p : BitVec 64}
     (h : InRange (bb + BitVec.ofNat 64 (24 * s)) (24 * (e - s)) p) : InRange bb (24 * nB m) p := by
@@ -33,7 +33,7 @@ theorem out_sub (hA : AtC D m w bb d) (he : e ≤ nB m) {p : BitVec 64}
     omega
   · unfold InRange at h; rw [show e - s = 0 by omega] at h; omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The task's stack is its family's window. -/
 theorem T_in {p : BitVec 64} (h : InRange (NC15Model.T m1) (stack + 312) p) :
     InRange (stackWin (stack + 304) m1) (stack + 304 + 8) p := by
@@ -79,7 +79,7 @@ theorem hi15 (hpre : Pre D m) (hS : Same15 m w bb s e m1) {b : Nat} (hb : b < 12
   rw [show (1 : BitVec 64) = BitVec.ofNat 64 1 from rfl, ← BitVec.ofNat_add]
   exact e1
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A block ends within the weights. -/
 theorem loB_le (m : MachineData) {b : Nat} (hb : b + 1 ≤ nB m) : loB m (b + 1) ≤ nW m := by
   unfold loB

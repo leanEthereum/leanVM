@@ -26,7 +26,7 @@ theorem notIn0 {a x : BitVec 64} : ¬InRange a (0#64).toNat x := by unfold InRan
 theorem inPt {b x : BitVec 64} {n : Nat} (hb : NoWrap b n) (h : InRange b n x) :
     b.toNat ≤ x.toNat ∧ x.toNat < b.toNat + n := (inRange_iff hb).mp h
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- At the call, besides `At1`: the pushed RBX, the other callee-saved registers, the fault's copy. -/
 structure Frame1 (box : BitVec 64) (m m1 : MachineData) : Prop where
@@ -157,7 +157,7 @@ def Keeps3 (box : BitVec 64) (s : Nat) (m2 m' : MachineData) : Prop :=
   ∀ x : BitVec 64, x.toNat < box.toNat ∨ box.toNat + 56 ≤ x.toNat → x.toNat < base.toNat ∨
     base.toNat + size ≤ x.toNat → x.toNat < s - stack ∨ s ≤ x.toNat → m'.dmem.get? x = m2.dmem.get? x
 
-omit [XHost] hpre h1 hfr hF in
+omit [XHostV] hpre h1 hfr hF in
 theorem keeps3 {d m' : MachineData} (hd : AtF box m m2 d) (hs : stack ≤ (rspOf m).toNat)
     (hAF : AFrame d m' (InRange box 56)) (bN : NoWrap box 56) : Keeps3 box (rspOf m).toNat m2 m' := by
   intro x x1 x2 x3

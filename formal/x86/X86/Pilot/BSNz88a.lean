@@ -18,7 +18,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {D : Nat} {m d : MachineData} {w bb : BitVec 64}
+variable [XHostV] [AllocModel] {D : Nat} {m d : MachineData} {w bb : BitVec 64}
 
 /-- **What `dispatch` may change**, as ranges. -/
 theorem ax88 (hpre : Pre D m) (hA : AtC D m w bb d) {q : BitVec 64} (h : AX D (famB m w bb) d q) :

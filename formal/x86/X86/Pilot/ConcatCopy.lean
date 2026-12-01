@@ -28,7 +28,7 @@ theorem zone_eq (m : MachineData) : R 96 m - BitVec.ofNat 64 40 = rspOf m - BitV
   rw [BitVec.sub_sub, ← BitVec.ofNat_add]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The copy loop's environment: the stack, slice reference `j`. -/
 abbrev EL (k : Nat) (m : MachineData) (j : Nat) (d : MachineData) : Env :=

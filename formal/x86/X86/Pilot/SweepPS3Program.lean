@@ -20,7 +20,7 @@ namespace X86.Pilot
 
 /-- `isa::bytes::Reader::string`: its contract at its address in the program, `grow_amortized`'s discharged, libc's
 allocator succeeding. -/
-theorem readerString [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem readerString [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.String_078c388f.offset) RdStr.Pre RdStr.Post :=
   RdStr.spec (X86.Code.F.String_078c388f.placed h)
     (Spec.at_entry (X86.Code.F.Grow_amortized_85c4b444.placed h) X86.Code.F.Grow_amortized_85c4b444.entry_at

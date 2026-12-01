@@ -23,7 +23,7 @@ open X86.Pilot.AHxBb (BOut BBo BbAt BbRet bbCall)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from `bits_base`: see the module doc. -/
 structure A603 (k : Nat) (m : MachineData) (st : MachineState) : Prop where

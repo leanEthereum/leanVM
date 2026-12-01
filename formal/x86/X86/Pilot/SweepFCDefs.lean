@@ -110,7 +110,7 @@ def wsT (m : MachineData) : List (Nat × BitVec 64) := [(16, reg m .r8), (88, re
 def wsB (m : MachineData) : List (Nat × BitVec 64) := [(72, bpOf m), (80, bplW m)]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the stack below the frame data memory, not wrapping, apart from the registry, aligned as at a
 call; `out`, `l`, `bus`, its claims and point, `chi`, the placements and the two tables data memory, not wrapping,
@@ -219,7 +219,7 @@ def Post (m m' : MachineData) : Prop :=
     (∀ a, a ≠ 8#64 → (m.dmem.get? a).isSome → live m'.dmem a = live m.dmem a) ∧
     SameOutside m.dmem m'.dmem (Fr m) ∧ Saved m m'
 
-def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHostV] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
 /-- The stack as numbers. -/
@@ -231,7 +231,7 @@ structure Geo (m : MachineData) : Prop where
   wG : (W0 m).toNat + (stack + 488) ≤ base.toNat ∨ base.toNat + size ≤ (W0 m).toNat
   b0 : base.toNat + size ≤ 2 ^ 64
 
-theorem geo [XHost] {m : MachineData} (hpre : Pre m) : Geo m := by
+theorem geo [XHostV] {m : MachineData} (hpre : Pre m) : Geo m := by
   have h0 := hpre.sp
   have w0 := hpre.wN
   have wG := hpre.wG
@@ -241,7 +241,7 @@ theorem geo [XHost] {m : MachineData} (hpre : Pre m) : Geo m := by
   exact ⟨toNat_below h0, toNat_below (by omega), h0, w0, wG, b0⟩
 
 /-- The frame: data memory, not wrapping, apart from the registry. -/
-theorem frame_ok [XHost] {m : MachineData} (hpre : Pre m) :
+theorem frame_ok [XHostV] {m : MachineData} (hpre : Pre m) :
     Mapped m.dmem (B m) 192 ∧ NoWrap (B m) 192 ∧ Apart (B m) 192 base size := by
   obtain ⟨hW, hB, h0, w0, wG, b0⟩ := geo hpre
   obtain ⟨a, b⟩ := part_ok hpre.wM hpre.wN (Kept.refl _) (b := B m) (n := 192) (by omega_only [hW, hB, h0])

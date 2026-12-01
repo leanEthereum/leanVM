@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The return after the store, the step from the head's memory `h`. -/
 def Done (m : MachineData) (h : DataMem) (st : MachineState) : Prop :=

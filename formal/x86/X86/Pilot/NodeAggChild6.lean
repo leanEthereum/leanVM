@@ -19,9 +19,9 @@ open X86.Pilot.NodeAggRaw X86.Pilot.NodeAggPlan
 
 @[expose] public section
 
-variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Child `i`'s point's length word, as the length. -/
 theorem len104 {i : Nat} : (word m.dmem (chA m i + 104#64)).toNat = lenAt m.dmem (chA m i + 88#64) := by
   unfold lenAt; rw [add3]

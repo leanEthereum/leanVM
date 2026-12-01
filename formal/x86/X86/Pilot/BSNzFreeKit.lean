@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What a cut keeps through a walk and `free(p)`. -/
 structure FreeAfter (D : Nat) (m : MachineData) (d d2 : MachineData) (p : BitVec 64) (np : Nat) : Prop where
@@ -119,7 +119,7 @@ theorem free_cut {k i : Nat} {env : Env} {st st1 : MachineState} {R : MachineSta
     exact hw2 _ (by omega_only [ea, hqn, hj]) (by rw [ea]; omega_only [hqp, hj])
       (by rw [ea]; omega_only [hqg, hj]) (by rw [ea]; omega_only [hqw, hW, h0, hk0, hj])
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A header through steps keeping the frame's words from 16 on. -/
 theorem Hd.fw {m : MachineData} {o c : Nat} {p : BitVec 64} {l : Nat} {d d2 : DataMem} (h : Hd m o c p l d)
     (fw : ∀ o, 16 ≤ o → o + 8 ≤ 240 → word d2 (B m + BitVec.ofNat 64 o) = word d (B m + BitVec.ofNat 64 o))
@@ -127,7 +127,7 @@ theorem Hd.fw {m : MachineData} {o c : Nat} {p : BitVec 64} {l : Nat} {d d2 : Da
   ⟨(fw o h1 (by omega)).trans h.1, (fw (o + 8) (by omega) (by omega)).trans h.2.1,
     (fw (o + 16) (by omega) (by omega)).trans h.2.2⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- The weights through `free` of a block apart from them. -/
 theorem Wts.free {D : Nat} {m : MachineData} {w : BitVec 64} {d d2 : MachineData} {p : BitVec 64} {np : Nat}
     (h : Wts m w d.dmem) (fa : FreeAfter D m d d2 p np) (hn : 0 < nW m) (hap : Apart w (16 * nW m) p np) :
@@ -135,7 +135,7 @@ theorem Wts.free {D : Nat} {m : MachineData} {w : BitVec 64} {d d2 : MachineData
   ⟨h.hd.fw fa.fw (by decide) (by decide), fa.blk w _ h.bk (by omega) hap, fun i hi j hj =>
     (fa.bw w _ h.bk (by omega) hap _ (by omega)).trans (h.val i hi j hj)⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- Slot values through `free` of a block apart from them. -/
 theorem AccV.free {D : Nat} {m : MachineData} {a : BitVec 64} {d d2 : MachineData} {p : BitVec 64} {np : Nat}
     {c : Nat → Nat → BitVec 64} (h : AccV a d.dmem c) (fa : FreeAfter D m d d2 p np) (hb : NBlk m a 32768 d.dmem)

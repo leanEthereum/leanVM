@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.PushKit X8
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- **`v[w]` carved** for the store. -/
 theorem carve8 (hpre : PreV m) {g : Nat → BitVec 64} {st : MachineState} (hA : At2H k m 24 [] c7 (Inv7 m) g st) :
@@ -35,7 +35,7 @@ theorem carve8 (hpre : PreV m) {g : Nat → BitVec 64} {st : MachineState} (hA :
     (by rw [H_heap hpre rfl hK]; rfl) (by rw [hv]; exact hw) (by auto_vc [Inv8, Inv7, Inv4, Keep, iR, iW, hx]),
     by auto_vc [iR]⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The store's cells: the pushes' slots, `v[w]` (and the length word). -/
 theorem cells8 {g : Nat → BitVec 64} {w : Nat} (h5 : g 5 = hdrOf m) (h39 : g 39 = vp m + BitVec.ofNat 64 (8 * w)) :
     (∀ c ∈ (fb m 24, 24) :: cellsOf c8 g [(2, 0, 8)], c ∈ [(W m, 24), recs (vp m) 8 w 1]) ∧

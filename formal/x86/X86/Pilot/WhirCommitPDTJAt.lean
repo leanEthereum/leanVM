@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DispatchKit X86.Pilot.NC26Fa
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `butterfly`'s table at the entry. -/
 structure Bfly (SX : Nat) (m : MachineData) : Prop where
@@ -32,7 +32,7 @@ structure Bfly (SX : Nat) (m : MachineData) : Prop where
 /-- `butterfly`'s table at every entry. -/
 def BflyOk (SX : Nat) : Prop := ∀ m, Pre SX m → Bfly SX m
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem add_add (a : BitVec 64) (x y : Nat) : a + BitVec.ofNat 64 x + BitVec.ofNat 64 y = a + BitVec.ofNat 64 (x + y) :=
   by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 

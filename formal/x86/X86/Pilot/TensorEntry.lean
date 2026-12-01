@@ -16,14 +16,14 @@ open X86.Code.F.Whir_induce_tensor_7ea3d1ab
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- `[1]` is the vector before any element. -/
 theorem tAt_zero (m : MachineData) : tAt m 0 = [1] := by
   simp [tAt, tens]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem tens_nil_of {m : MachineData} (h : nOf m = 0) : tens (xs m) = [1] := by
   simp [xs, vals, h, tens]
 

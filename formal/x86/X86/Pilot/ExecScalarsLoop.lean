@@ -88,7 +88,7 @@ end
 
 /-! ## The machine -/
 
-variable [AllocModel] [XHost] {S : Sem} {GR : GRep S}
+variable [AllocModel] [XHostV] {S : Sem} {GR : GRep S}
 
 /-- **The hints of a turn**: from hint `i`'s call, the hints left succeeding, to the hints done. -/
 theorem hints {k : Nat} (hi : HintOk GR k) {m : MachineData} {s : StW S.G} {xf : MemW × S.G × AdvW} :
@@ -216,7 +216,7 @@ def FinOk (k : Nat) (BP : MachineData → Prop) : Prop :=
   ∀ m, BP m → ∀ sF st, runW S (ctx m) (piOf m) = .ok sF → DoneAt GR k m sF st →
     Eventually stepX (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post S m st'.data) st
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem initW_steps {C : Ctx} {pi : W2 × W2} {s0 : StW S.G} (h : initW S C pi = .ok s0) : s0.steps = 0 := by
   unfold initW at h
   split at h

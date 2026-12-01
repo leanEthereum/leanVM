@@ -233,7 +233,7 @@ theorem okS_true {E : Env} (h : (E.regs .rdx).toNat ≤ 58) : okS.eval E = true 
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The reduction table's address. -/
 def T : BitVec 64 := (Labels.label tblL).toBitVec

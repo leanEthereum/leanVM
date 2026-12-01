@@ -51,7 +51,7 @@ theorem sr_newW {d1 : DataMem} {o nb r : BitVec 64 × Nat} (hN : NewBlk d1 o.1 o
     (honw : NoWrap o.1 o.2) (hm : MW d1 r) (h : SR r o) : SR r nb := fun h1 h2 =>
   sr_new hN hnw honw (fun _ => (hm h1).1) (hm h1).2 h h1 h2
 
-variable [XHost] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
 
 namespace G280
 variable {i : Nat} {d1 d2 : DataMem}
@@ -79,19 +79,19 @@ theorem vp2 (hpre : Pre K Kc F m) (h : G280 F K m i d1 d2) :
   · have b := V.cblk hn
     exact sewX_miss hpre h.hk1 h.sfr h.hR h.sv b.map b.fr b.ag b.nw h.sr.2.2.1 q hq
 
-omit [XHost] in
+omit [XHostV] in
 theorem eN (h : G280 F K m i d1 d2) :
     blkR d2 (fa m 280) 16 = (ptrAt d2 (fa m 280), capAt d2 (fa m 280) * 16) := by
   unfold blkR blkAt; rw [ite_eq_right h.c2]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A range apart from the sums' old block is apart from their new one. -/
 theorem srN (h : G280 F K m i d1 d2) {r : BitVec 64 × Nat} (hm : MW d1 r)
     (hs : SR r (blkR d1 (fa m 280) 16)) : SR r (blkR d2 (fa m 280) 16) := by
   rw [h.eN]
   exact sr_newW h.hR h.nw2 (blkR_nw h.sv) hm hs
 
-omit [XHost] in
+omit [XHostV] in
 theorem vecMW {d : DataMem} {o : BitVec 64} (hv : VecAt d o 16) : MW d (blkR d o 16) := fun h0 =>
   ⟨vec_map hv _ (List.mem_singleton_self _) h0, blkR_nw hv⟩
 

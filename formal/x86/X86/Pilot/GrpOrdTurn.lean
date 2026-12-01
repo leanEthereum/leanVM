@@ -15,7 +15,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Child_g
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- After a swap: the head at `j - 1`. -/
 theorem toHead {k : Nat} {m : MachineData} {ob : BitVec 64} {i j : Nat} {st st1 : MachineState}

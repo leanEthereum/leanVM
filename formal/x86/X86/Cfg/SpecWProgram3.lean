@@ -23,38 +23,38 @@ open X86.Pilot
 
 /-- **`layout::build`'s memory columns' pool task** (`New_call_16`), confined to the three buffers and its frame,
 `block`'s confined contract discharged. -/
-theorem cellsTaskW [XHost] (h : Host.prog = X86.Code.prog) :
+theorem cellsTaskW [XHostV] (h : Host.prog = X86.Code.prog) :
     SpecW (Host.addrOf X86.Code.F.New_call_f0940e8a.offset) CellsTask.Pre CellsTask.Wt CellsTask.Post :=
   CellsTask.specW (X86.Code.F.New_call_f0940e8a.placed h)
     (SpecW.at_entry (X86.Code.F.Stable_parallel_block_433b8b13.placed h) X86.Code.F.Stable_parallel_block_433b8b13.entry_at (blockW h))
 
-theorem cellsTaskG [XHost] (h : Host.prog = X86.Code.prog) :
+theorem cellsTaskG [XHostV] (h : Host.prog = X86.Code.prog) :
     Conc.SpecG Conc.Oracle1.none (Host.addrOf X86.Code.F.New_call_f0940e8a.offset) CellsTask.Pre CellsTask.Wt
       CellsTask.Post :=
   (cellsTaskW h).specG
 
 /-- `F128x8::mul_unreduced`, confined to the accumulator. -/
-theorem mulUnreducedW [XHost] (h : Host.prog = X86.Code.prog) :
+theorem mulUnreducedW [XHostV] (h : Host.prog = X86.Code.prog) :
     SpecW (Host.addrOf X86.Code.F.Mul_unreduced_f67eb49f.offset) MulUnreduced.Pre MulUnreduced.Wt MulUnreduced.Post :=
   MulUnreduced.specW (X86.Code.F.Mul_unreduced_f67eb49f.placed h)
 
 /-- `Acc8::reduce`, confined to the result. -/
-theorem accReduceW [XHost] (h : Host.prog = X86.Code.prog) :
+theorem accReduceW [XHostV] (h : Host.prog = X86.Code.prog) :
     SpecW (Host.addrOf X86.Code.F.Reduce_52eedc55.offset) AccReduce.Pre AccReduce.Wt AccReduce.Post :=
   AccReduce.specW (X86.Code.F.Reduce_52eedc55.placed h)
 
 /-- `memcpy`, confined to the destination and its red zone, at its label. -/
-theorem memcpyW [XHost] (h : Host.prog = X86.Code.prog) :
+theorem memcpyW [XHostV] (h : Host.prog = X86.Code.prog) :
     SpecW (Labels.label "memcpy") Memcpy.Pre Memcpy.Wt Memcpy.Post :=
   SpecW.at_entry (X86.Code.F.Memcpy.placed h) X86.Code.F.Memcpy.entry_at (Memcpy.specW (X86.Code.F.Memcpy.placed h))
 
 /-- `memset`, confined to the destination and its red zone, at its label. -/
-theorem memsetW [XHost] (h : Host.prog = X86.Code.prog) :
+theorem memsetW [XHostV] (h : Host.prog = X86.Code.prog) :
     SpecW (Labels.label "memset") Memset.Pre Memset.Wt Memset.Post :=
   SpecW.at_entry (X86.Code.F.Memset.placed h) X86.Code.F.Memset.entry_at (Memset.specW (X86.Code.F.Memset.placed h))
 
 /-- `lanes::permute::<Avx2>`, confined to the four states and its frame. -/
-theorem permuteAvx2W [XHost] (h : Host.prog = X86.Code.prog) :
+theorem permuteAvx2W [XHostV] (h : Host.prog = X86.Code.prog) :
     SpecW (Host.addrOf X86.Code.F.Lanes_permute_a37c7c33.offset) PermuteAvx2.Pre PermuteAvx2.Wt PermuteAvx2.Post :=
   PermuteAvx2.specW (X86.Code.F.Lanes_permute_a37c7c33.placed h)
 

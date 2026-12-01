@@ -61,7 +61,7 @@ theorem lenL_false [Labels] {E : Env} {n : Nat} (hn : n ≤ 16) (h : E.load 1 44
 variable [AllocModel]
 
 /-- A static `C`'s byte is off the function's window. -/
-theorem zr_notW [XHost] {m : MachineData} {x : BitVec 64} (hz : Zr m x) (hnw : NoWrap (W m) (wN + 8))
+theorem zr_notW [XHostV] {m : MachineData} {x : BitVec 64} (hz : Zr m x) (hnw : NoWrap (W m) (wN + 8))
     (hx : InRange (W m) wN x) : False := by
   apply hz.1
   unfold NoWrap at hnw
@@ -71,7 +71,7 @@ theorem zr_notW [XHost] {m : MachineData} {x : BitVec 64} (hz : Zr m x) (hnw : N
 
 /-- **A byte new since a callee's entry `d1`** and data memory after it is a turn's coordinate byte, the row's and
 the buffers' headers unchanged. -/
-theorem yn_of_fresh [XHost] {m : MachineData} (hpre : Pre m) {t : Nat} {d0 d1 d2 : DataMem}
+theorem yn_of_fresh [XHostV] {m : MachineData} (hpre : Pre m) {t : Nat} {d0 d1 d2 : DataMem}
     (hfr0 : SameOutside d0 d1 (Xk m d0)) (hk1 : Kept m.dmem d1) (hrow : RowAt m t d0 d1)
     (hvv : ∀ h ∈ hs0 m, capAt d1 h ≠ 0 → Mapped d1 (ptrAt d1 h) (capAt d1 h * 24) ∧
       NoWrap (ptrAt d1 h) (capAt d1 h * 24))

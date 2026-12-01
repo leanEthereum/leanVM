@@ -65,9 +65,9 @@ theorem rd [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S
   unfold wordN
   rw [h, Option.getD_some, BitVec.ofInt_natCast, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-variable [AllocModel] [XHost] {m : MachineData}
+variable [AllocModel] [XHostV] {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of cell `c`'s count is a byte of the `Mem`. -/
 theorem cell16_mem {d : DataMem} {M : BitVec 64} (hi : MemInv d M) {c : Nat} (hc : c / 65536 < lenAt d M)
     {q : BitVec 64} (h : InRange (cellAddr d M c + BitVec.ofNat 64 16) 4 q) : InMem d M q := by

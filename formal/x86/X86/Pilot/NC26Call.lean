@@ -25,7 +25,7 @@ theorem ofIn {a q : BitVec 64} {n : Nat} (h : InRange a n q) : ∃ i < n, q = a 
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The head's environment: the frame (region 0), `n_runs` (1), `layer` (2), the return address after the call. -/
 abbrev EH (m d : MachineData) (k : Nat) : Env :=

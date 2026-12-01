@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What every point of a turn keeps** until the first `table_blocks`. -/
 structure TFix (m : MachineData) (t : Nat) (d0 : DataMem) (st : MachineState) : Prop where

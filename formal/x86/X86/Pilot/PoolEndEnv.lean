@@ -158,7 +158,7 @@ end
 
 /-! ## The pool's obligation for a `DispatchKit` family -/
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The pool's obligation at `endOracle` for `toConc F m`**, keeping `A` data memory: from `Pre D F m`, `D` the
 stack the allocator's calls need above `dispatch`'s frames, the task's stack within a worker's, the task count with

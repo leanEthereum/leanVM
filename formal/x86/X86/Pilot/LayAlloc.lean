@@ -39,7 +39,7 @@ theorem avoid4 {a b c d : BitVec 64} {r sz : Nat} {lim : List (Nat × Nat × Nat
     wordsAvoid [(16, a), (24, b), (56, c), (104, d)] r sz lim = true := h
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The entry's environment: the frame, `runs[0]`. -/
 abbrev E0 (m : MachineData) (k : Nat) : Env :=

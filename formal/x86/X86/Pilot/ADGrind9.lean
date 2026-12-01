@@ -27,7 +27,7 @@ theorem fresh_in {d : DataMem} {p q : BitVec 64} {n : Nat} (hf : ∀ i < n, d.ge
   exact hf _ h
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- A byte of the window, data memory at a cut, is in neither the registry nor a fresh block. -/
 theorem win_ok (hpre : Pre K Kc m) {d : DataMem} (hk : KeptOut m.dmem d (InRange (sBlk m).1 (sBlk m).2))
@@ -37,7 +37,7 @@ theorem win_ok (hpre : Pre K Kc m) {d : DataMem} (hk : KeptOut m.dmem d (InRange
   have := hpre.stk.sp
   exact ⟨win_not_base hpre h1 h2, mapped_at (win_map hpre hk) hpre.stk.wNw h1 (by omega)⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 end
 
 end

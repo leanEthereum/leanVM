@@ -16,15 +16,15 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllo
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem MemR.congr {m : MachineData} {ob rb : BitVec 64} {d d' : MachineData} (h : MemR m ob rb d)
     (hd : d'.dmem = d.dmem) (hdf : d'.df = d.df) : MemR m ob rb d' := by
   obtain ⟨⟨z, nz, lv, o8, onz⟩, f, ⟨cw, cd, ck⟩, v⟩ := h
   refine ⟨⟨z, ?_, ?_, o8, ?_⟩, ?_, ⟨?_, hdf.trans cd, ?_⟩, ?_⟩ <;> rw [hd] <;> assumption
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem cE_eval [Labels] (E : Env) {m : MachineData} {i : Nat} (h14 : E.regs .r14 = BitVec.ofNat 64 (24 * nOf m))
     (h15 : E.regs .r15 = BitVec.ofNat 64 (24 * i)) (hi : i < nOf m) (hn : 24 * nOf m < 2 ^ 63) {b : Bool}
     (hb : (SBool.cmp .eq .W64 (.reg .r14) (.bin .add .W64 (.lit 24) (.reg .r15))).eval E = b) :

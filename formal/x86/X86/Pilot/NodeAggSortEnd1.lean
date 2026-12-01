@@ -58,7 +58,7 @@ theorem ovf_false [Labels] {E : Env} (h : (E.load 1 16 8).toNat < 2 ^ 57) : ovf.
   decide
 
 section
-variable [XHost] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {F : Fns} {K Kc : Nat} {m : MachineData}
 
 /-! ## The memory at 174 past the last child -/
 
@@ -88,7 +88,7 @@ def Safe (m : MachineData) (d : DataMem) (X : BitVec 64 → Prop) : Prop :=
 def SafeLo (m : MachineData) (X : BitVec 64 → Prop) : Prop :=
   ∀ q, X q → (m.dmem.get? q).isSome ∧ q.toNat < (G m).toNat
 
-omit [XHost] in
+omit [XHostV] in
 theorem safe_lo {d : DataMem} {X : BitVec 64 → Prop} (h : SafeLo m X) : Safe m d X :=
   fun q hx => .inl ⟨(h q hx).1, .inl (h q hx).2⟩
 
@@ -104,7 +104,7 @@ theorem fr_some (hpre : Pre K Kc F m) {d : DataMem} (hk : Kept m.dmem d) {o : Na
   have := (r0_map hpre hk).1 (o + 32) (by omega)
   rwa [r0_fa] at this
 
-omit [XHost] in
+omit [XHostV] in
 theorem base_q {q : BitVec 64} (h : InRange base size q) : ∃ i < size, base + BitVec.ofNat 64 i = q :=
   ⟨_, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
 
@@ -139,7 +139,7 @@ theorem fwordLo (hpre : Pre K Kc F m) {d d' : DataMem} {X : BitVec 64 → Prop} 
 
 /-! ## The blocks through a safe change -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem blk_out {d : DataMem} {X : BitVec 64 → Prop} (hS : Safe m d X) {p : BitVec 64} {n : Nat}
     (hb : Blk m d p n) {q : BitVec 64} (hx : X q) : ¬InRange p n q := fun hin => by
   rcases hS q hx with ⟨h, -⟩ | h | h
@@ -154,7 +154,7 @@ theorem blk_out {d : DataMem} {X : BitVec 64 → Prop} (hS : Safe m d X) {p : Bi
     omega
   · have := in_blk (P := fun q => (d.get? q).isSome) hb.map hin; rw [h] at this; exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 theorem ls_out {d : DataMem} {X : BitVec 64 → Prop} (hS : Safe m d X) {L : BitVec 64} {n i : Nat}
     (hl : ListsAt m d L n i) {q : BitVec 64} (hx : X q) : ¬InAny (lBlks d L i) q := fun ⟨r, hr, hin⟩ => by
   have h0 : r.2 ≠ 0 := fun e => by unfold InRange at hin; rw [e] at hin; omega
@@ -169,17 +169,17 @@ theorem ls_out {d : DataMem} {X : BitVec 64 → Prop} (hS : Safe m d X) {L : Bit
     omega
   · have := in_blk (P := fun q => (d.get? q).isSome) hM hin; rw [h] at this; exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 theorem blk_keep {d d' : DataMem} {p : BitVec 64} {n : Nat} (h : Blk m d p n) (hk : Kept d d')
     (hl : live d' p = live d p) : Blk m d' p n :=
   ⟨h.nz, hl.trans h.live, h.map.of_kept hk, h.nw, h.ag, h.fr⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem blk_some {d : DataMem} {p : BitVec 64} {n : Nat} (h : Blk m d p n) (h0 : n ≠ 0) : (d.get? p).isSome := by
   have := h.map 0 (by omega)
   rwa [BitVec.add_zero] at this
 
-omit [XHost] in
+omit [XHostV] in
 theorem ls_keep {d d' : DataMem} {X : BitVec 64 → Prop} (hS : Safe m d X) (hf : SameOutside d d' X)
     (hk : Kept d d') (hlv : ∀ q, (d.get? q).isSome → live d' q = live d q) {L : BitVec 64}
     (hl : ListsAt m d L (nCh m) (nCh m)) (hb : nCh m ≠ 0 → Blk m d L (48 * nCh m)) :

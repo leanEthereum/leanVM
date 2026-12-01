@@ -56,7 +56,7 @@ theorem nb2 {a b q : BitVec 64} {n k : Nat} (h : Apart a n b k) (ha : NoWrap a n
   omega
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The stack as one range**: data memory at the entry, not wrapping, apart from the registry. -/
 theorem stkR {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} (hpre : Pre C R K m) (hK : 32 ≤ K) :

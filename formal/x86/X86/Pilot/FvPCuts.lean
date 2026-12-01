@@ -37,7 +37,7 @@ open X86.Code.F.Leanvm_fv_prove (code)
 
 /-- From any point `C i` of a loop whose turn reaches `C (i + 1)` or the exit, with `i ≤ N` at every point, the exit
 is reached. -/
-theorem loopTo [XHost] {C : Nat → MachineState → Prop} {Q : MachineState → Prop} (N : Nat)
+theorem loopTo [XHostV] {C : Nat → MachineState → Prop} {Q : MachineState → Prop} (N : Nat)
     (hle : ∀ i st, C i st → i ≤ N)
     (step : ∀ i st, C i st → Eventually stepX (fun st' => C (i + 1) st' ∨ Q st') st) {i : Nat} {st : MachineState}
     (h : C i st) : Eventually stepX Q st :=
@@ -106,7 +106,7 @@ def svWs (m : MachineData) : List (Nat × BitVec 64) :=
     (48, word m.dmem (rspOf m))]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What every cut keeps**: RSP, the caller's words, DF; every byte outside the writable ranges and bytes not data
 memory as at the entry; the entry's data memory. -/

@@ -148,7 +148,7 @@ def outR (m : MachineData) : BitVec 64 := outAt m (sOf m)
 def oN (m : MachineData) : Nat := 16 * (eOf m - sOf m)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: each row of the range within `rows`; the frame (16-aligned below RSP), the closure, `width`, the
 weights' header and words, the rows, the range's slots data memory, apart, not wrapping. -/
@@ -283,10 +283,10 @@ def Ret (m : MachineData) (st : MachineState) : Prop :=
 
 /-! ## Helpers -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem g_add (m : MachineData) : G m + BitVec.ofNat 64 200 = rspOf m := BitVec.sub_add_cancel _ _
 
-omit [XHost] in
+omit [XHostV] in
 theorem g_nat {m : MachineData} (hpre : Pre m) : (G m).toNat + 200 = (rspOf m).toNat ∧ (G m).toNat % 16 = 0 := by
   have h := hpre.kLo
   have ha := hpre.al
@@ -294,7 +294,7 @@ theorem g_nat {m : MachineData} (hpre : Pre m) : (G m).toNat + 200 = (rspOf m).t
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem outAt_nat {m : MachineData} (hpre : Pre m) {i : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) :
     (outAt m i).toNat = (outR m).toNat + 16 * (i - sOf m) := by
   have hn := hpre.oNw
@@ -303,7 +303,7 @@ theorem outAt_nat {m : MachineData} (hpre : Pre m) {i : Nat} (h1 : sOf m ≤ i) 
   rw [show 16 * i = 16 * sOf m + 16 * (i - sOf m) by omega, BitVec.ofNat_add, ← BitVec.add_assoc,
     toNat_add_ofNat _ _ (by omega)]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A read outside the range's slots and the frame keeps its word. -/
 theorem rdw {m : MachineData} {d : DataMem} (hpre : Pre m) {i : Nat} (hi : i ≤ eOf m)
     (hf : SameOutside m.dmem d (fun p => InRange (outR m) (16 * (i - sOf m)) p ∨ InRange (G m) 200 p))
@@ -312,7 +312,7 @@ theorem rdw {m : MachineData} {d : DataMem} (hpre : Pre m) {i : Nat} (hi : i ≤
   hf.word fun j hj => not_or.mpr ⟨hao.notIn hpre.oNw han (by unfold oN; omega) ho hj,
     hag.notIn hpre.kNw han (by decide) ho hj⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- Writes in the frame below the locals or in the scratch keep what every point keeps. -/
 theorem fix_of {m d d' : MachineData} (h : Fix m d) {R : BitVec 64 → Prop}
     (hf : SameOutside d.dmem d'.dmem R)
@@ -330,7 +330,7 @@ theorem fix_of {m d d' : MachineData} (h : Fix m d) {R : BitVec 64 → Prop}
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
   exact (hs p.2 (.inr hb)).trans (h.push p hp)
 
-omit [XHost] in
+omit [XHostV] in
 /-- Writes in the frame keep the rows written. -/
 theorem prog_of {m : MachineData} {d d' : DataMem} (hpre : Pre m) {i : Nat} (h : Prog m d i) (hi : i ≤ eOf m)
     {R : BitVec 64 → Prop} (hf : SameOutside d d' R) (hR : ∀ p, R p → InRange (G m) 200 p) : Prog m d' i := by
@@ -425,7 +425,7 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
 
 /-! ## Frames of walks in the frame region -/
 
-omit [XHost] in
+omit [XHostV] in
 /-- A walk whose writes lie in the frame below the locals or in the scratch misses what every point keeps. -/
 theorem notW {m : MachineData} {env : Env} {lim : List (Nat × Nat × Nat)}
     (hall : lim.all (fun p => p.1 == 0 && (decide (p.2.2 ≤ 48) || (decide (96 ≤ p.2.1) && decide (p.2.2 ≤ 152)))) = true)
@@ -443,7 +443,7 @@ theorem notW {m : MachineData} {env : Env} {lim : List (Nat × Nat × Nat)}
   rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at h1 h2
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- A walk's writes in the frame region lie in the frame. -/
 theorem inG {m : MachineData} {env : Env} {lim : List (Nat × Nat × Nat)}
     (hall : lim.all (fun p => p.1 == 0 && decide (p.2.2 ≤ 200)) = true)
@@ -459,7 +459,7 @@ theorem inG {m : MachineData} {env : Env} {lim : List (Nat × Nat × Nat)}
   unfold NoWrap at hk
   exact (inRange_iff (by omega)).mpr ⟨by omega, by omega⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem bv_mul_nat {w : BitVec 64} {i : Nat} (h : w.toNat * i < 2 ^ 64) :
     (BinOp.apply .mul .W64 w (BitVec.ofNat 64 i)).toNat = w.toNat * i := by
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_mul, BitVec.toNat_ofNat]
@@ -831,7 +831,7 @@ theorem iturn {k : Nat} (hp : Placed code k) (htm : Spec (Labels.label tmL) Redu
 
 /-! ## The store after `try_map` -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem outAt_eq {m : MachineData} {i : Nat} (h : sOf m ≤ i) :
     outAt m i = outR m + BitVec.ofNat 64 (16 * (i - sOf m)) := by
   unfold outR outAt

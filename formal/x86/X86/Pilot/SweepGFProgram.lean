@@ -23,7 +23,7 @@ namespace X86.Pilot
 
 /-- `FiatShamirState::grind_from` for `0 < bits < 64`: its contract at its address in the program, given
 `fold_reduce`'s contract with an exact frame and the pool task's label below `2 ^ 32`. -/
-theorem grindFromN [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {K D : Nat}
+theorem grindFromN [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {K D : Nat}
     (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)
     (hfr : Spec (Labels.label GFr.frL) (FoldReduce.Pre D) (GFr.FRPost D)) :
     Spec (Host.addrOf X86.Code.F.Grind_from_2ec41040.offset) (GFr.Pre K D) (GrindN.GFPost K) :=

@@ -20,7 +20,7 @@ open X86.Sym X86.Code.F.New_call_95ffed1d X86.Pilot.LiftWalks X86.Pilot.LiftMode
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 end
 

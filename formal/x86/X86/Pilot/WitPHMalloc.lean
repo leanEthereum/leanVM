@@ -20,7 +20,7 @@ open X86.Pilot.WitPChal (G geo)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`malloc` from a call site**, by its contract. -/
 theorem mlCall {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K)

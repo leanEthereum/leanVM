@@ -20,9 +20,9 @@ open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- Known bytes outside the stack, the registry and the new bytes, kept. -/
 theorem bytesAtFr {m : MachineData} (g : Geo m) {d : DataMem} (hf : SameOutside m.dmem d (Fr m)) {a : BitVec 64}
     {bs : List UInt8} (hb : BytesAt m.dmem a bs) (hn : NoWrap a bs.length) (hA : Apart a bs.length (K m) (stack + 2432))
@@ -38,7 +38,7 @@ theorem bytesAtFr {m : MachineData} (g : Geo m) {d : DataMem} (hf : SameOutside 
   · rw [inRange_iff b0, toNat_add_ofNat _ _ (by omega)] at hx; omega
   · rw [hb i hi] at hx; exact absurd hx (Option.some_ne_none _)
 
-omit [XHost] in
+omit [XHostV] in
 /-- Two windows inside the stack. -/
 theorem ivK {m : MachineData} (g : Geo m) {X : BitVec 64 → Prop} {a b a' b' : Nat}
     (hX : ∀ q, X q → Iv a b q ∨ Iv a' b' q) (ha : (Z m).toNat - (stack + 2144) ≤ a)

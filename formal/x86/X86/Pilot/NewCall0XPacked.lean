@@ -112,7 +112,7 @@ def Post (hs : List Strm) (m m' : MachineData) : Prop :=
     SavedOut m m' (InAny (hBlksOf m.dmem (reg m .rdi) hs))
 
 /-- **`push_packed` on the streams**, at its label. -/
-def PPk [XHost] : Prop := ∀ hs, Spec (Labels.label X86.Code.F.Push_packed_e3db89c8.sym) (Pre hs) (Post hs)
+def PPk [XHostV] : Prop := ∀ hs, Spec (Labels.label X86.Code.F.Push_packed_e3db89c8.sym) (Pre hs) (Post hs)
 
 end
 

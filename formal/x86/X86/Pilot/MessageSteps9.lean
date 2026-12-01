@@ -40,7 +40,7 @@ theorem nult_ge [Labels] {E : Env} {x y : Sym} {a c : Nat} (hx : x.eval E = BitV
   exact h
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`mul_unreduced` on frame operands** at `os` and `orh` into 864: its contract's product and frame. -/
 theorem mulcall (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post) {m : MachineData}

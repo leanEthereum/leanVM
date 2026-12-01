@@ -84,7 +84,7 @@ theorem DirsAt.words [Labels] {d : DataMem} : ∀ {ls : List Label} {a : Int64},
 
 section
 
-variable [XHost] {m : MachineData}
+variable [XHostV] {m : MachineData}
 
 /-- **Keccak-f's tables**, `KeccakF.Pre`'s `rcAt`, `rhoAt` and `piAt`. -/
 theorem keccakF_tables (h : ImageLoaded m) :

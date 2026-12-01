@@ -35,7 +35,7 @@ def pushL : Label := X86.Code.F.Push_e369d0fd.sym
 def gpL : Label := X86.Code.F.Field_g_pow_4c6df8db.sym
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `g_pow(n)` read from `d`'s tables (`GPow.gpowM`). -/
 def cntW (d : DataMem) (n : BitVec 64) : BitVec 64 :=
@@ -45,7 +45,7 @@ def cntW (d : DataMem) (n : BitVec 64) : BitVec 64 :=
 
 theorem gpowM_eq (m : MachineData) : GPow.gpowM m = cntW m.dmem (reg m .rdi) := rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem tw {d d' : DataMem} {t : BitVec 64} (h : ∀ i < 524288, d'.get? (t + BitVec.ofNat 64 i) =
     d.get? (t + BitVec.ofNat 64 i)) {j : Nat} (hj : j < 65536) :
     word d' (t + BitVec.ofNat 64 (8 * j)) = word d (t + BitVec.ofNat 64 (8 * j)) :=

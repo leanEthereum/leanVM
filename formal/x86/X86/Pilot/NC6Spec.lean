@@ -20,7 +20,7 @@ open X86.Sym X86.Code.F.New_call_2f8a699f
 
 @[expose] public section
 
-variable [XHost] {P : PV}
+variable [XHostV] {P : PV}
 
 /-- **The pairs loop**: from pair `i`'s head, every pair of the block, to the slot store. -/
 theorem pairs {k : Nat} (hp : Placed code k)

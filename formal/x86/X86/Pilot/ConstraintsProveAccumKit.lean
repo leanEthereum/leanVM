@@ -52,7 +52,7 @@ theorem orz (v : V) : (FieldPowers.lo v ||| FieldPowers.hi v = 0) ↔ v = 0 := b
     rfl
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **`field::mul` called from the frame** after writes below the saves (RSP 8 below the frame): its precondition;
 after it memory as it was, the product of RSI:RDI by RCX:RDX in RDX:RAX, the callee-saved registers and DF kept. -/
@@ -90,7 +90,7 @@ theorem mul_call (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {d
       unfold FieldMul.prod FieldMul.a FieldMul.b mulE; rw [htb]
     exact ⟨hd, by rw [hax, hp]; rfl, by rw [hdx, hp]; rfl, hsv⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **What the rounds keep through a `free`** off their blocks: the protected frame words, the bytes and registry
 entries of their blocks, the owned blocks after it. -/
 theorem inRounds_keepB {d d' : DataMem} {tp : BitVec 64} {ts : List Tab} {kj rows : Nat → Nat} {eqr chi : List V}

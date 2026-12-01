@@ -45,7 +45,7 @@ theorem apShr (x y : BitVec 64) (hy : y.toNat < 64) :
   exact BitVec.toNat_ushiftRight x y.toNat
 
 section
-variable [XHost]
+variable [XHostV]
 
 theorem cnd_eval {env : Env} (h18 : (env.vars 18).toNat < 16) :
     cnd.eval env = !((env.vars 3).toNat.testBit (env.vars 18).toNat) := by
@@ -56,12 +56,12 @@ theorem cnd_eval {env : Env} (h18 : (env.vars 18).toNat < 16) :
 end
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m d : MachineData} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
+variable [XHostV] [AllocModel] {k : Nat} {m d : MachineData} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 /-- The children in order: the right child's bit decides. -/
 def kids (e z : Nat) (cur sib : Dg) : Dg × Dg := if e.testBit z then (sib, cur) else (cur, sib)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem stepH_kids (pp : List UInt8) (e z : Nat) (cur sib : Dg) :
     stepH pp e z cur sib = nodeH pp (z + 1) (e >>> (z + 1)) (kids e z cur sib).1 (kids e z cur sib).2 := by
   unfold stepH kids

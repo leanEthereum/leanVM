@@ -56,7 +56,7 @@ theorem add112 (p : BitVec 64) : p + 104#64 + BitVec.ofNat 64 8 = p + 112#64 := 
 end
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms}
 
 /-- **The decoded data at the node's call.** -/
 theorem nodeX : NodeX M K Kn := by

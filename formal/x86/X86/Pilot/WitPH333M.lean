@@ -62,7 +62,7 @@ theorem eW_esAt {d : DataMem} {p : BitVec 64} {n i h : Nat} (hi : i < n) (hh : h
   · rw [BitVec.extractLsb'_append64_hi]
 
 /-- **`dot`'s two words** at a call over two slices. -/
-theorem dotV [XHost] {m1 : MachineData} {a b : List V} {n : Nat} (hn : FieldDot.nOf m1 = n) (hm : FieldDot.mOf m1 = n)
+theorem dotV [XHostV] {m1 : MachineData} {a b : List V} {n : Nat} (hn : FieldDot.nOf m1 = n) (hm : FieldDot.mOf m1 = n)
     (ha : esAt m1.dmem (FieldDot.aP m1) n = a) (hb : esAt m1.dmem (FieldDot.bP m1) n = b)
     (hg : FieldDot.gOf m1 = gT) :
     FieldDot.rv m1 0 = (dotM a b).extractLsb' 0 64 ∧ FieldDot.rv m1 1 = (dotM a b).extractLsb' 64 64 := by

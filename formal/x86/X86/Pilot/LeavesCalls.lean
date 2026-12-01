@@ -24,7 +24,7 @@ theorem fb_off (m : MachineData) (a b : Nat) :
     FB m + BitVec.ofNat 64 a + BitVec.ofNat 64 b = FB m + BitVec.ofNat 64 (a + b) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-variable [XHost]
+variable [XHostV]
 
 /-- A part of the frame, mapped and not wrapping. -/
 theorem mapF {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) {o n : Nat} (h : o + n ≤ 1024) :
@@ -48,19 +48,19 @@ theorem inF_fb {m : MachineData} (hpre : Pre m) {o n : Nat} (h : o + n ≤ 1024)
 def cwsN : List (Nat × BitVec 64) :=
   [(144, 0), (152, 0), (160, 0), (168, 0), (176, 0), (184, 0), (208, 0), (216, 0), (232, 0)]
 
-omit [XHost] in
+omit [XHostV] in
 theorem wordsOff_cws (m : MachineData) (N o n : Nat) : wordsOff (cws m) N o n = wordsOff cwsN N o n := rfl
 
 def cws0N : List (Nat × BitVec 64) := [(144, 0), (152, 0), (168, 0), (176, 0), (184, 0)]
 
-omit [XHost] in
+omit [XHostV] in
 theorem wordsOff_cws0 (m : MachineData) (N o n : Nat) : wordsOff (cws0 m) N o n = wordsOff cws0N N o n := rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem wordsAvoid_cws0 (m : MachineData) (r N : Nat) (lim : List (Nat × Nat × Nat)) :
     wordsAvoid (cws0 m) r N lim = wordsAvoid cws0N r N lim := rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem wordsAvoid_cws (m : MachineData) (r N : Nat) (lim : List (Nat × Nat × Nat)) :
     wordsAvoid (cws m) r N lim = wordsAvoid cwsN r N lim := rfl
 

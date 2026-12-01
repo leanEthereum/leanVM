@@ -189,7 +189,7 @@ theorem inWb {m : MachineData} (sp : stack + 648 ≤ (rspOf m).toNat) (w : NoWra
   inWb_aux e.1 e.2.1 sp e.2.2 h hq
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The frame's and the result's places. -/
 theorem places {m : MachineData} (hpre : Pre m) :

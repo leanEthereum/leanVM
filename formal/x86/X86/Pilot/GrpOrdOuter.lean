@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Child_g
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The head's environment: the frame, member `i`, entry `i`. -/
 abbrev E33 (k : Nat) (m : MachineData) (ob : BitVec 64) (i : Nat) (d : MachineData) : Env :=
@@ -212,13 +212,13 @@ theorem post33 {k : Nat} {m : MachineData} (h : Pre m) {ob : BitVec 64} {i : Nat
     · exact hm.regs _ _ k13
     · exact hm.regs _ _ k14
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem sub_one {i : Nat} (h : 1 ≤ i) : BitVec.ofNat 64 i - 1 = BitVec.ofNat 64 (i - 1) := by
   obtain ⟨j, rfl⟩ : ∃ j, i = j + 1 := ⟨i - 1, by omega⟩
   rw [BitVec.ofNat_add, show (1 : BitVec 64) = BitVec.ofNat 64 1 from rfl, BitVec.add_sub_cancel]
   rfl
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem ofNat_inj64 {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : BitVec.ofNat 64 a = BitVec.ofNat 64 b) :
     a = b := by
   have := congrArg BitVec.toNat h

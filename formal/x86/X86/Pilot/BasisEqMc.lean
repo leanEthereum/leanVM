@@ -31,7 +31,7 @@ theorem eqNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     simp [h, hne]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Back from `memcpy`: the result's entries in the buffer `p`. -/
 structure A59 (k : Nat) (m : MachineData) (q p : BitVec 64) (c : Nat) (st : MachineState) : Prop where

@@ -18,7 +18,7 @@ open X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.ExecScalarsCu
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {S : Sem} (GR : GRep S)
+variable [AllocModel] [XHostV] {S : Sem} (GR : GRep S)
 
 /-- **After the first read** (676): its word in RAX:RDX, the `Mem` at `m1`. -/
 structure JA (k : Nat) (m : MachineData) (s : StW S.G) (ca cb cc : Nat) (m1 : MemW) (va : W2)

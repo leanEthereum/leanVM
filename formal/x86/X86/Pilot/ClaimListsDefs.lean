@@ -129,7 +129,7 @@ theorem wr_stk {m : MachineData} (hpre : Pre m) (p1 p2 : BitVec 64) {q : BitVec 
     (h1 : (WR 176 m).toNat ≤ q.toNat) (h2 : q.toNat < (WR 176 m).toNat + (stack + 208)) : Wr m p1 p2 q :=
   .inr (.inr (.inr (.inr ((inRange_iff (hpre.stk.wNw.mono (by omega))).mpr ⟨h1, h2⟩))))
 
-variable [XHost]
+variable [XHostV]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data

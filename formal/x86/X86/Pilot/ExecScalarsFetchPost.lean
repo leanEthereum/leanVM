@@ -17,7 +17,7 @@ open X86.Pilot.ExecScalarsVecKeep X86.Pilot.ExecScalarsHeadStep
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The fetch's frame writes. -/
 def lim0 : List (Nat × Nat × Nat) := [(0, 16, 24), (0, 68, 72), (0, 520, 636)]

@@ -25,7 +25,7 @@ theorem blk_not {m : MachineData} {i : Nat} {d : DataMem} (h : SM m i d) {q : Bi
   rw [h.vr.nb j hj not_in0] at hq
   exact absurd hq (by decide)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The tail call to `free`**: from the head's leaf, `free`'s contract, then `None`'s return. -/
 theorem retFree {k : Nat} (hfree : Spec (Labels.label freeL) FreePre FreePost) {m : MachineData} (hpre : Pre m)

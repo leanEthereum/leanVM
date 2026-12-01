@@ -22,9 +22,9 @@ open X86.Pilot.AddScalar (selfOf keep_of)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A table apart from the stack window and the registry is as at the entry under `Fix`. -/
 theorem Fix.tbl {K : Nat} {m d : MachineData} (hF : Fix K m d) {a : BitVec 64} {bs : List UInt8}
     (hb : BytesAt m.dmem a bs) (hn : NoWrap a bs.length) (hw : Apart a bs.length (W K m) (stack + K + 8))
@@ -40,9 +40,9 @@ theorem Fix.tbl {K : Nat} {m d : MachineData} (hF : Fix K m d) {a : BitVec 64} {
   · rw [inRange_iff bg, toNat_add_ofNat _ _ (by omega)] at hr
     omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem mask_len1 : (maskBytes 1).length = 32 := by decide +kernel
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem mask_len7 : (maskBytes 7).length = 32 := by decide +kernel
 
 /-- **`first_nonce`'s precondition** at a call from the frame's base, the template at `o`. -/
@@ -93,7 +93,7 @@ theorem fnFix {K D : Nat} {m : MachineData} (h : Pre K D m) {d d' : MachineData}
   · rw [inRange_iff (by omega), hT, toNat_add_ofNat _ _ (by omega)] at hr
     omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The template under `Fix`. -/
 theorem fnTpl {K : Nat} {m d : MachineData} (hF : Fix K m d) {o : Nat} (ho : o = 168 ∨ o = 376)
     (hdi : reg d .rdi = G m + BitVec.ofNat 64 o) : FirstNonce.tplState d = stT (tA (tIn m)) := by

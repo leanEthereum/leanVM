@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest_
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`statement_digest`'s contract**: from `Pre`, it returns with `Post` (or aborts), its callees' contracts given,
 libc's allocator, no live block ending at the top of the address space (`TopOk`). -/

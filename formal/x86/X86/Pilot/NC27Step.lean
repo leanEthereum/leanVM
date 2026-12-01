@@ -28,7 +28,7 @@ theorem minS_eval [Labels] {E : Env} {c r : Nat} (hb : E.regs .r15 = BitVec.ofNa
   · congr 1; omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 variable {R : Nat}
 
 /-- **A task**: the chunk's check, `transform_block` on its element, the state at directive 52. -/

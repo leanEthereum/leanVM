@@ -35,7 +35,7 @@ theorem xLeaf {j : Nat} (hj : j < 7) : ∃ l, wX j = some [l] ∧ (l.stop == .ca
   · exact absurd h Bool.false_ne_true
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **An `x_at` turn** `j < 7`. -/
 theorem xstep {k : Nat} (hp : Placed code k) (hxat : Spec (Labels.label xatL) XmulXAtF128.Pre XmulXAtF128.Post)

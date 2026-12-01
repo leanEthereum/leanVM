@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.From_iter_1798d114 X86.Pilot.CoordModel X86.Alloc X86.Al
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- After the call: the frame (region 0), the buffer's element `j` (1), `out` (2). -/
 noncomputable abbrev EC (m : MachineData) (pb : BitVec 64) (j : Nat) (st : MachineState) : Env :=

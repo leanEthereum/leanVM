@@ -19,7 +19,7 @@ open X86.Pilot.EqTableSerial (nOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 end
 

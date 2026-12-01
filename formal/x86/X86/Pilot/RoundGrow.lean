@@ -19,7 +19,7 @@ open X86.Pilot.AddScalar (keep_of)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- After `value` is written: `point` and the stream, relative to the entry. -/
 structure St (m : MachineData) (st : MachineState) : Prop where
@@ -64,7 +64,7 @@ theorem q_notFrA {m : MachineData} (hpre : Pre m) {i : Nat} (hi : i < 40) :
   · exact out_W hpre.qW hpre.qN hpre.fN i hi h
   · have := hpre.qM i hi; rw [h] at this; cases this
 
-omit [XHost] in
+omit [XHostV] in
 theorem VecAt.keep' {d d' : DataMem} {v : BitVec 64} {e : Nat} (h : VecAt d v e) (hc : word d' v = word d v)
     (hp : ptrAt d' v = ptrAt d v) (hl : lenAt d' v = lenAt d v) (hlive : capAt d v ≠ 0 → live d' (ptrAt d v) =
       live d (ptrAt d v)) (hM : capAt d v ≠ 0 → Mapped d' (ptrAt d v) (capAt d v * e)) : VecAt d' v e := by

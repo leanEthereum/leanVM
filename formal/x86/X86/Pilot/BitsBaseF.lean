@@ -15,7 +15,7 @@ open X86.Sym X86.Code.F.Execute_bits_base_be8da4c4 X86.Alloc X86.AllocModel X86.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem len_lt {m : MachineData} (hpre : Pre m) : lenOf m < 2 ^ 32 := by
   have h := (frame_ok hpre.sp hpre.wNw hpre.wMap (o := 112 + 16) (n := 4) (by decide) (by decide)).1

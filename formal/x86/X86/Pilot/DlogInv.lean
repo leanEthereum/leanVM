@@ -19,7 +19,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.
 def invL : Label := "_RNvMNtNtCsfbRHrTo4UN0_17stable_primitives5field6gf2_64NtB2_3F643inv"
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from `F64::inv`: the giant step in RAX, the baby map complete. -/
 structure At36 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -61,7 +61,7 @@ theorem T_kept {m : MachineData} (hpre : Pre m) {d : DataMem} (hg : Gl m d) : By
   · rw [hpre.tAt i (by rw [F64Inv.stepBytes_length]; exact hi)] at hx
     exact absurd hx (by simp)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem cmp32_succ {j : Nat} (h : j + 1 < 2 ^ 32) :
     CmpOp.apply .eq .W32 (BitVec.ofNat 64 (j + 1)) (BitVec.ofNat 64 131072) = decide (j + 1 = 131072) := by
   simp only [CmpOp.apply, low, Width.bits]

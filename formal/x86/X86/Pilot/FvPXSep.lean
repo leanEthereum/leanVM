@@ -57,7 +57,7 @@ theorem sr_off {a b : BitVec 64 × Nat} (h : SR a b) (hnw : NoWrap a.1 a.2) {o k
 end
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-- The node's window as numbers. -/
 theorem wn_nat (hpre : Pre K Kn M m) {d : DataMem} {mn : MachineData} (ha : AtCall m d mn) :

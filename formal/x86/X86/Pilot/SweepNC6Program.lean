@@ -22,7 +22,7 @@ namespace X86.Pilot
 
 /-- **The pool task of `keccak_gkr::table::write_pairs`** (`New_call_6`): its contract at its address in the program,
 `block`'s contract discharged, `pair_values`' a hypothesis (pre-switch, unverified for the new code). -/
-theorem writePairsTask [XHost] (h : Host.prog = X86.Code.prog) (P : NC6Model.PV)
+theorem writePairsTask [XHostV] (h : Host.prog = X86.Code.prog) (P : NC6Model.PV)
     (hPairValues : Spec (Host.addrOf X86.Code.F.Table_pair_values_4db91217.offset) PairValuesModel.Pre PairValuesModel.Post) :
     Spec (Host.addrOf X86.Code.F.New_call_2f8a699f.offset) (NC6Model.Pre P) (NC6Model.Post P) :=
   NC6Model.spec (X86.Code.F.New_call_2f8a699f.placed h)

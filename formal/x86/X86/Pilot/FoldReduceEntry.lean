@@ -49,7 +49,7 @@ theorem szS_eval [Labels] (E : Env) : szS.eval E = BitVec.ofNat 64 (16 * min (E.
   exact sz_tab ⟨_, by omega⟩
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- After `__rust_alloc` (17): the buffer at RAX, fresh and live; `blocks` in R15, `16 blocks` in RBX. -/
 structure At17 (D k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -65,7 +65,7 @@ structure At17 (D k : Nat) (m : MachineData) (st : MachineState) : Prop where
   f : SameOutside m.dmem st.data.dmem (Fr D m)
   cs : reg st.data .rbp = reg m .rbp ∧ reg st.data .r13 = reg m .r13
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem wsA_le {m : MachineData} : ∀ w ∈ wsA m, 16 ≤ w.1 ∧ w.1 + 8 ≤ 120 := by
   have h : (wsA m).all (fun w ↦ decide (16 ≤ w.1 ∧ w.1 + 8 ≤ 120)) = true := rfl
   intro w hw

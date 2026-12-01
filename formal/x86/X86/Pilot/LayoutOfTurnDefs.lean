@@ -41,7 +41,7 @@ structure RowAt (m : MachineData) (t : Nat) (d0 d : DataMem) : Prop where
   lv : live d (rowP m d) = some (rowC m d * 8)
   val : ∀ i < widths.getD t 0, word d (rowP m d + BitVec.ofNat 64 (8 * i)) = rowT t i
 
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from `Table::padding`** (55): RBX and RBP `t`, the row. -/
 structure P55 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (st : MachineState) : Prop where

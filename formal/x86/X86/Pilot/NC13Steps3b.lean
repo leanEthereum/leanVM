@@ -24,7 +24,7 @@ theorem offG (b : BitVec 64) (x y : Nat) : b + BitVec.ofNat 64 x + BitVec.ofNat 
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The saves and the return address, as numbers: above the frame, inside the stack. -/
 theorem svWs_in {m : MachineData} (hpre : Pre m) : ∀ p ∈ svWs m, ∀ j < 8,

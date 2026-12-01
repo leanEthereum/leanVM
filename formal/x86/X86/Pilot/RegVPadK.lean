@@ -15,7 +15,7 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl lanesAt)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem kStep2V {k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label feL) FromElemF64.Pre FromElemF64.PostLv)
     {m : MachineData} (hpre : Pre m) {st : MachineState} (hK : K23 k m st) :

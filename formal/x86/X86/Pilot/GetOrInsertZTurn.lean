@@ -17,13 +17,13 @@ open X86.Sym X86.Code.F.Get_or_insert_9a0e55ef X86.Alloc X86.AllocModel X86.Pilo
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A turn's environment: the frame, the header, slot `i`'s tag. -/
 abbrev EZ (m : MachineData) (Q : BitVec 64) (i : Nat) (d : MachineData) : Env :=
   Env.ofMachine d [(G m, 176), (selfOf m, 32), (Q + BitVec.ofNat 64 (24 * i), 8)] (fun _ => 0) 0
 
-omit [XHost] in
+omit [XHostV] in
 /-- The header as at the entry, outside the rehash's writes. -/
 theorem hdr_FZ {m : MachineData} (hpre : Pre m) {Q : BitVec 64} (N : NQ m Q) {d : DataMem}
     (hf : SameOutside m.dmem d (FZ m Q)) {o : Nat} (ho : o + 8 ≤ 32) :

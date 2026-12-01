@@ -39,7 +39,7 @@ theorem pow2_all : ∀ d : Fin 64,
     ((BitVec.ofNat 64 (2 ^ d.val) &&& (BitVec.ofNat 64 (2 ^ d.val) - 1)) == 0) = true := by
   decide +kernel
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The opening at offset `oo` as `merkle_paths` reads it at `d1`. -/
 theorem mp_vec {m d1 : MachineData} (hpre : Pre m) {s : Sponge} {o oo : Nat} (hM : Mem m s o oo d1.dmem)

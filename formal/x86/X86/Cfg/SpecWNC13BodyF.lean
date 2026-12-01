@@ -18,7 +18,7 @@ open X86.Pilot.GkrMsgModel (addA add8 mul8 mulU8 accOff)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A fold turn through `mul_unreduced`**: the lower values copied, `r (lo + hi)` unreduced at 1056. -/
 theorem s195W {k : Nat} (hp : Placed code k)
@@ -208,7 +208,7 @@ open X86.Pilot.GkrMsgModel (addA add8 mul8 mulU8 accOff)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Through `Acc8::reduce`**: `r (lo + hi)` at 800. -/
 theorem s217W {k : Nat} (hp : Placed code k)
@@ -327,7 +327,7 @@ open X86.Sym X86.Cfg X86.Pilot.NC13Model X86.Pilot.NC13Inv X86.Pilot.NC13Task X8
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A call to `SplitEq::lanes`** from the frame (output at 1056, RSP at 24) on `eq` at `kk`, its writes as numbers. -/
 theorem lanes_stepW {k i : Nat} {m : MachineData} (hpre : PreX m) (heqp : EqPre m) {b task t j : Nat}
@@ -515,7 +515,7 @@ open X86.Pilot.GkrMsgModel (addA add8 mul8 mulU8 accOff)
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A turn's values stored**: the next turn, the group's end without `eq`, or through `SplitEq::lanes`. -/
 theorem s220W {k : Nat} (hp : Placed code k)

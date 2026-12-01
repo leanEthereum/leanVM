@@ -19,7 +19,7 @@ open X86.Sym X86.Code.F.New_call_a0181791 X86.Pilot.NC5Walks X86.Pilot.Transpose
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A copy of 512 bytes within the frame** from a call leaf, RSP at the frame's base: the frame's words carried, the
 copy, its frame (the destination and `memcpy`'s red zone below the frame). -/

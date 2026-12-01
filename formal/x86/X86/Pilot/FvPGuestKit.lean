@@ -39,7 +39,7 @@ def hintLab (t : Nat) : Label :=
   else ".LLeanvm_fv_prove_29"
 
 section
-variable [XHost]
+variable [XHostV]
 
 def jt0T : BitVec 64 := (Labels.label jt0L).toBitVec
 def jt1T : BitVec 64 := (Labels.label jt1L).toBitVec
@@ -51,7 +51,7 @@ theorem anon_img {m : MachineData} (h : ImageLoaded m) : BytesAt m.dmem anonT [0
 
 /-! ## `g_pow` -/
 
-omit [XHost] in
+omit [XHostV] in
 /-- A table's word over its bytes. -/
 theorem tw_word {d : DataMem} {a : BitVec 64} {t : ByteArray} (h : BytesAt d a t.data.toList) {i : Nat}
     (hi : 8 * i + 8 ≤ t.size) : word d (a + BitVec.ofNat 64 (8 * i)) = tw t i := by

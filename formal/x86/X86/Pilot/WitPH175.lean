@@ -27,7 +27,7 @@ open X86.Pilot.WitPChal (G Geo geo stackPart stack_in bd_stk bd_gone aG mapped_g
 theorem pair_ex (v : V) : pair (v.extractLsb' 64 64) (v.extractLsb' 0 64) = v := FieldPowers.pair_split v
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 variable (C : Callees) (R : Rep C) in
 /-- **At 177, turn `j`**: weight `j` stored, R15 not yet advanced. -/
@@ -39,7 +39,7 @@ structure A177 (K k : Nat) (m : MachineData) (seg rl : List V) (j : Nat) (st : M
   wj : eAt st.data.dmem (fw m st.data.dmem 24) j = wgt rl j
   rbx : reg st.data .rbx = BitVec.ofNat 64 (j + 1)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- Two elements of a block, distinct, are apart. -/
 theorem el_apart {p : BitVec 64} (hn : NoWrap p 25600) {i j : Nat} (hi : i < 1600) (hj : j < 1600) (hij : i ≠ j) :
     Apart (p + BitVec.ofNat 64 (16 * i)) 16 (p + BitVec.ofNat 64 (16 * j)) 16 := by

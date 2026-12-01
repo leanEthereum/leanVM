@@ -93,7 +93,7 @@ def Q (m m' : MachineData) : Prop :=
   (cP m < 2 ^ 28 → reg m' .rax = 0 ∧ SameOutside m.dmem m'.dmem (InRange (W 224 m) (stack + 224))) ∧
     (2 ^ 28 ≤ cP m → BoxAt m m' (reg m' .rax) 6) ∧ Saved m m'
 
-variable [XHost]
+variable [XHostV]
 
 /-- **Arm 15**: `Print` checks its cell's range. -/
 theorem body {k : Nat} (hp : Placed code k)

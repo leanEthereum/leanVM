@@ -58,9 +58,9 @@ theorem wpos0_add (nv : Nat → Nat) : ∀ (n c : Nat), c < n → wpos0 nv n c +
       omega
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- A spare run of `q_keccak`'s window lies inside `q`. -/
 theorem spare_in {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {j : Nat}
     (hj : j < nSpare (nv m) (steps m)) : wpos0 (nv m) (ncol m) 4 + slots * steps m + j * steps m + steps m ≤ qn m := by
@@ -74,7 +74,7 @@ theorem spare_in {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pr
   rw [Nat.succ_mul] at e1
   omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A window in `q` lies inside `q`.** -/
 theorem win_in_q {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {c pos n : Nat}
     (hc : c < ncol m) (hw : winOf m c = .q pos n) : pos + n ≤ qn m := by
@@ -104,7 +104,7 @@ theorem win_in_q {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pr
 
 /-! ## Buffers through a step -/
 
-omit [XHost] in
+omit [XHostV] in
 /-- **An owned buffer's word** through a step whose writes are data memory at the entry, the registry or bytes not
 data memory before. -/
 theorem Own.word {m : MachineData} {d d' : DataMem} {p : BitVec 64} {n : Nat} (pO : Own m d p n)
@@ -143,7 +143,7 @@ theorem ColsP.keep {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : 
     rw [hP _ hlt]
     exact hc.2.2 l hl x hx
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- **The outputs through a step** keeping the outputs' words. -/
 theorem OutAt.keep {V : Vals} {m : MachineData} {d d' : DataMem} {O : BitVec 64} (hO : OutAt V m d O)
     (hk : ∀ i, 8 * i + 8 ≤ 200 * nrows m →

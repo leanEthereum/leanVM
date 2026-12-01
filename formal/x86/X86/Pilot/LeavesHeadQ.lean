@@ -35,7 +35,7 @@ theorem wQp_ok7 : (wQp.S7.reg .rsp == some (.ptr 0 120) && wQp.S7.reg .rdi == so
     writesWithin wQp.S7 [(0, 120, 128), (0, 224, 232), (0, 736, 992)] && wQp.S7.regions == [1024, 40, 16]) = true := by
   decide +kernel
 
-variable [XHost]
+variable [XHostV]
 
 /-- **`partial` of column `c`'s words from `z`, `n < 8`**: its precondition, and its words `load_k` reads at 256. -/
 theorem partPre {m : MachineData} (hpre : Pre m) {t c : Nat} (hC : ColOk m t c) (hsmall : nN m < 8) {d : MachineData}

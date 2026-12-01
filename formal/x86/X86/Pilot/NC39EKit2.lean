@@ -30,7 +30,7 @@ theorem avoid_one {lim : List (Nat × Nat)} {offs : List Nat} (h : avoidL offs l
   simp only [avoidL, List.all_cons, List.all_nil, Bool.and_true]
   exact List.all_eq_true.mp h o ho
 
-variable [XHost]
+variable [XHostV]
 
 /-- At the reduction's head (196): every term of column `t`'s row `h` summed. -/
 structure R196 (k : Nat) (m : MachineData) (b i h t : Nat) (p : BitVec 64) (st : MachineState) : Prop where

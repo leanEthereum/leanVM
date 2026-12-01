@@ -144,7 +144,7 @@ structure Fix (m : MachineData) (q : BitVec 64) (d : MachineData) : Prop where
   blk : BlkOk m q d.dmem
   frame : SameOutside m.dmem d.dmem (Chg m q)
 
-variable [XHost]
+variable [XHostV]
 
 /-- The maximum's loop head (21): `max(sizes[0..=i])` in RAX. -/
 structure MH (k : Nat) (m : MachineData) (q : BitVec 64) (i : Nat) (st : MachineState) : Prop where

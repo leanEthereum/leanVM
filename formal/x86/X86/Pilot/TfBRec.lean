@@ -22,7 +22,7 @@ theorem fw135_av (m : MachineData) : wordsAvoid (fw135 m) 0 216 [(0, 0, 40)] = t
 theorem fw135_in (m : MachineData) : (fw135 m).all (fun p => decide (32 ≤ p.1 ∧ p.1 + 8 ≤ 216)) = true := rfl
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- Back from the recursive call for chunk `j`. -/
 structure At150 (k : Nat) (m : MachineData) (j : Nat) (st : MachineState) : Prop where

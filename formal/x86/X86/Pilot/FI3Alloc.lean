@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.From_iter_1798d114 X86.Pilot.CoordModel X86.Alloc X86.Al
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The allocation**: `__rust_alloc(32 n, 8)`, nonnull, then the loop's first head. -/
 theorem allocStep {k : Nat} (hp : Placed code k)

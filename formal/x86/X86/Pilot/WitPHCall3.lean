@@ -20,7 +20,7 @@ open X86.Pilot.WitPChal (G geo stackPart stack_in bd_stk mapped_get none_of_kept
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **A frame word** above the return address and outside the slot, through the call alone. -/
 theorem hcWord1 {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)

@@ -34,7 +34,7 @@ structure Rg (m : MachineData) (st : MachineState) (P : BitVec 64) (cap n : Nat)
   ptrw : word st.data.dmem (F m + BitVec.ofNat 64 24) = P
   cf : CallFrameOut m (F m) (ws m) (InMem m.dmem (MOf m)) st.data
 
-variable [XHost]
+variable [XHostV]
 
 /-- The outer loop's head with spread fuel `f`. -/
 def H36 (k : Nat) (m : MachineData) (st : MachineState) (f : Nat) : Prop :=
@@ -52,7 +52,7 @@ def H56 (k : Nat) (m : MachineData) (st : MachineState) (f g e : Nat) : Prop :=
     reg st.data .r12 = BitVec.ofNat 64 e ∧ e < 2 ^ 32 ∧ e ≠ noEdge ∧
     contW (vOf m) f (walkE (vOf m) g e (todoL st.data.dmem P n) mw) = R0 m
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The frame's end. -/
 theorem f120 (m : MachineData) : F m + BitVec.ofNat 64 120 = rspOf m + 8#64 := by
   rw [show BitVec.ofNat 64 120 = BitVec.ofNat 64 112 + 8#64 from rfl, ← BitVec.add_assoc]
@@ -83,7 +83,7 @@ theorem exitR {m : MachineData} {st st' : MachineState} {S : SState} {vars : Nat
     simp only [List.mem_cons, List.not_mem_nil, or_false] at this
     rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> exact absurd (by simp [pops]) hn
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The postcondition's model part** when the binary's propagation ends with the decoded `Mem`. -/
 theorem post_ok {m : MachineData} {d : DataMem} (hi : MemInv d (MOf m)) (he : Eff m.dmem d (MOf m) (X0 m))
     (hR : R0 m = some (.ok (memOf d (MOf m)))) : ∀ mw, (memOf m.dmem (reg m .rdi)).put (reg m .rsi).toNat
@@ -99,7 +99,7 @@ theorem post_ok {m : MachineData} {d : DataMem} (hi : MemInv d (MOf m)) (he : Ef
     · exact .inr (.inr (.inr (.inl h)))
     · exact .inr (.inl h)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The model fails where the binary's propagation fails. -/
 theorem post_err {m : MachineData} {x : FaultW} (hR : R0 m = some (.error x)) :
     ∀ mw, (memOf m.dmem (reg m .rdi)).put (reg m .rsi).toNat (reg m .rdx, reg m .rcx) ≠ .ok mw := by

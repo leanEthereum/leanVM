@@ -21,7 +21,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- **`cpu::execute::alloc`**: its contract at its address in the program. -/
-theorem execAlloc [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem execAlloc [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Execute_alloc_be46df7b.offset) AHxAl.Pre AHxAl.Post :=
   AHxAl.spec (X86.Code.F.Execute_alloc_be46df7b.placed h)
     (Spec.at_entry (X86.Code.F.Execute_fault_890cbd70.placed h) X86.Code.F.Execute_fault_890cbd70.entry_at (execFault h hlibc))
@@ -32,7 +32,7 @@ theorem execAlloc [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : 
 
 
 /-- `apply_hint`'s arm 2 (`Alloc`): its body at its address in the program. -/
-theorem applyHintAlloc [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem applyHintAlloc [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     ApplyHint.BodyOk X86.Code.F.Execute_apply_hint_73260f48.offset 2 AHxAr.BP2 AHxAr.Q2 :=
   AHxAr.body2 (X86.Code.F.Execute_apply_hint_73260f48.placed h)
     (Spec.at_entry (X86.Code.F.Execute_alloc_be46df7b.placed h) X86.Code.F.Execute_alloc_be46df7b.entry_at (execAlloc h hlibc))

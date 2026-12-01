@@ -23,7 +23,7 @@ namespace X86.Pilot
 
 /-- `cpu::push_claim` with the point's copy apart from the vector's block: its contract at its address in the program,
 libc's allocator succeeding. -/
-theorem cpuPushClaimQ [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem cpuPushClaimQ [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Cpu_push_claim_48e1f77e.offset) PushClaim.Pre SweepFC.PostQ :=
   SweepFC.specQ (X86.Code.F.Cpu_push_claim_48e1f77e.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
@@ -35,7 +35,7 @@ theorem cpuPushClaimQ [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlib
 /-- `stable_lean_vm_core::cpu::finish_claims`: its contract at its address in the program, libc's allocator
 succeeding: `out` is the vector of the bus claims', the tables' columns' (but the KECCAK output lanes) and the two
 public-input claims, each with its point's fresh copy. -/
-theorem cpuFinishClaims [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem cpuFinishClaims [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Cpu_finish_claims_232c408a.offset) SweepFC.Pre SweepFC.Post :=
   SweepFC.spec (X86.Code.F.Cpu_finish_claims_232c408a.placed h)
     (Spec.at_entry (X86.Code.F.Cpu_push_claim_48e1f77e.placed h) X86.Code.F.Cpu_push_claim_48e1f77e.entry_at (cpuPushClaimQ h hlibc))

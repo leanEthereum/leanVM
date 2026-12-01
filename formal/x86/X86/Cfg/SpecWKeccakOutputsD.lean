@@ -42,7 +42,7 @@ theorem pBL_ww : (writesWithin pBL.S0 [(0, 1024, 2080)] && writesWithin pBL.S1 [
   decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The epilogue**: the saves restored, the machine returns, memory as it was. -/
 theorem epilogueW {k : Nat} (hp : Placed code k) {m : MachineData} (st : MachineState)

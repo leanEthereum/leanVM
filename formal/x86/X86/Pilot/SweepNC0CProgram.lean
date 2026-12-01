@@ -109,7 +109,7 @@ namespace X86.Pilot
 
 /-- `__aggregate_with`'s witness task (`New_call`): its contract at its address in the program, given the three
 branches' steps. -/
-theorem newCall0C [XHost] [AllocModel] (_h : Host.prog = X86.Code.prog)
+theorem newCall0C [XHostV] [AllocModel] (_h : Host.prog = X86.Code.prog)
     (hc : NewCall0CComp.Steps X86.Code.F.New_call_8b9d0ddb.offset)
     (hx : NewCall0XComp.Steps X86.Code.F.New_call_8b9d0ddb.offset)
     (hs : NewCall0SComp.Steps X86.Code.F.New_call_8b9d0ddb.offset)
@@ -121,7 +121,7 @@ theorem newCall0C [XHost] [AllocModel] (_h : Host.prog = X86.Code.prog)
   hNewCall0XS (NewCall0CComp.childOk_of hc) hx hs
 
 /-- `newCall0C` with the leanSPHINCS steps discharged. -/
-theorem newCall0CR [XHost] [AllocModel] (_h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem newCall0CR [XHostV] [AllocModel] (_h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hc : NewCall0CComp.Steps X86.Code.F.New_call_8b9d0ddb.offset)
     (hx : NewCall0XComp.Steps X86.Code.F.New_call_8b9d0ddb.offset)
     (hNewCall0XSP : ∀ (_ : Alloc.Libc) {Pc : MachineData → Prop} {RVc : NewCall0Model.SlotV} {BLc : NewCall0Model.SlotB} (_ : NewCall0Model.ChildOk X86.Code.F.New_call_8b9d0ddb.offset (NewCall0XModel.Pg Pc NewCall0SModel.PS) (NewCall0XModel.RVg RVc NewCall0SModel.RVs) (NewCall0XModel.BLg BLc NewCall0SModel.BLs)) (_ : NewCall0XComp.Steps X86.Code.F.New_call_8b9d0ddb.offset), Spec (Host.addrOf X86.Code.F.New_call_8b9d0ddb.offset) (fun m => NewCall0Model.Pre m ∧ NewCall0XModel.Pg Pc NewCall0SModel.PS m) (NewCall0Model.Post (NewCall0XModel.RVg RVc NewCall0SModel.RVs) (NewCall0XModel.BLg BLc NewCall0SModel.BLs))) :
@@ -137,7 +137,7 @@ namespace NewCall0CProgram
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The child steps not yet proved.** -/
 structure Rest (k : Nat) : Prop where

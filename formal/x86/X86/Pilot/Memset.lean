@@ -103,12 +103,12 @@ theorem mTail_writes : writesBelow mTail.S0 [(0, 32), (1, 32), (2, 40)] = true :
 theorem mTail_keeps : keeps STl mTail.S0 = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem zone_add (m : MachineData) : zone m + BitVec.ofNat 64 40 = rspOf m := BitVec.sub_add_cancel _ _
 
-omit [XHost] in
+omit [XHostV] in
 theorem zone_toNat {m : MachineData} (hpre : Pre m) : (zone m).toNat = (rspOf m).toNat - 40 ∧ 40 ≤ (rspOf m).toNat := by
   have hnw := hpre.zNw
   unfold NoWrap zone at hnw
@@ -121,7 +121,7 @@ theorem zone_toNat {m : MachineData} (hpre : Pre m) : (zone m).toNat = (rspOf m)
   refine ⟨?_, hsp⟩
   unfold zone; rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]; simp
 
-omit [XHost] in
+omit [XHostV] in
 /-- The filled bytes, as `bytesOf` reads them. -/
 theorem bytesOf_fill {d : DataMem} {p : BitVec 64} {n : Nat} {b : UInt8}
     (h : ∀ t < n, d.get? (p + BitVec.ofNat 64 t) = some b) : bytesOf d p n = List.replicate n b := by
@@ -534,7 +534,7 @@ theorem rep_spec {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
     have hal8 : byteOf (d.regs.get64 .rax) 0 = byte m := by
       rw [show d.regs.get64 .rax = _ from hm'.regs .rax _ rfl]
       exact byteOf_trunc _ _ (by decide)
-    refine Eventually.bind (rep_stosb_ok hdp (hm'.df.trans hpre.df) (t := dst m)
+    refine Eventually.bind (rep_stosb_ok hdp (.of_instr hdp rfl) (hm'.df.trans hpre.df) (t := dst m)
       (show d.regs.get64 .rdi = dst m from hm'.regs .rdi _ rfl)
       ((hm'.regs .rcx _ rfl).trans (by
         apply BitVec.eq_of_toNat_eq

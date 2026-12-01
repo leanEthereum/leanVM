@@ -40,7 +40,7 @@ theorem callOk_of {S : SState} (h1 : S.reg .rdi = some (.reg .r14)) (h2 : S.reg 
 
 def nsL : Label := X86.Code.F.Next_scalar_de082897.sym
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The next level, after this one. -/
 abbrev Kl (m : MachineData) (l : Nat) : WS → Res := levels (wpOf m) ((wpOf m).R - l) (l + 1)

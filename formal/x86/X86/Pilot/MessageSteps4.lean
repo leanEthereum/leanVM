@@ -78,7 +78,7 @@ theorem sum_word [Labels] (E : Env) {e c : Nat} {f : Nat → Nat → BitVec 64}
   rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The sums' new words over the frame's environment. -/
 theorem sums_next {k : Nat} {m : MachineData} {i t : Nat} {st : MachineState} (hS : S402 k m i t st)

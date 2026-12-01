@@ -61,7 +61,7 @@ theorem eTabs_eq (m : MachineData) (j : Nat) (s : RS) (r : V) {t : Nat} (ht : t 
     ← drop_getD (l := tabsAt m j s (nA m)) (t := t) (by rw [tabsAt_len m j s hs]; exact ht), List.set_cons_zero]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`fold_state`'s `dispatch` returned** (702): the table at R13, `72 (nA - t)` in RBX, `r`'s high limb in R12, the
 state's old length in R15 and its half in R14; the binds' words; table `t`'s state folded in its low half

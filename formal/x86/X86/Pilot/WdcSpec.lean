@@ -21,7 +21,7 @@ open X86.Pilot.WdcGrow X86.Pilot.WdcLoop X86.Pilot.WdcLoop2 X86.Pilot.WdcExit X8
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The contract**: placed anywhere, `derive_config(log_n, log_inv_rate)` returns as the Rust does (`Post`),
 libc's allocator and `grow_one` succeeding. -/

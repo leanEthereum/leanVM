@@ -31,7 +31,7 @@ theorem wE_nil : allWithin (run code jumps [] 35
     ((divState .W32 .rcx (leafState (run code jumps [27, 34] 18 SB) 0 SB)).getD SB)) [] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The second bound**: from directive 18, its `DIV`, the return. -/
 theorem tailW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hA : At18 k m st) :

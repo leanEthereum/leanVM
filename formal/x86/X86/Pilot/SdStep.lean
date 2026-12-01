@@ -27,9 +27,9 @@ theorem allW_hdr (m : MachineData) (dw : Nat → BitVec 64) {t : Nat} (ht : t < 
     ← List.getD_eq_getElem?_getD]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem allW_cell {m : MachineData} {dw : Nat → BitVec 64} {d0 : DataMem} {c cw : BitVec 64}
     (fx : Fx m dw d0 c cw) {j i : Nat} (hj : j < nC m + 1) (hi : i < 2) :
     (allW m dw).getD (16 + 2 * j + i) 0 = word d0 (c + BitVec.ofNat 64 (8 * (2 * j + i))) := by

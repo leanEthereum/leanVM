@@ -64,7 +64,7 @@ theorem qmin {x y d : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) (hd : d < 2 ^ 64)
     omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The head's environment: the stack, `a`'s header, `b`'s. -/
 abbrev EH (m : MachineData) (st : MachineState) : Env :=

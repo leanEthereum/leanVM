@@ -25,7 +25,7 @@ open X86.Pilot.PermuteAvx2 (m0L m1L)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 def nOf (m : MachineData) : Nat := (reg m .rdi).toNat
 def bc (m : MachineData) : BitVec 64 := reg m .rsi

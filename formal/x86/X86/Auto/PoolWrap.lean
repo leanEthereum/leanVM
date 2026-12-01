@@ -94,7 +94,7 @@ theorem condsOk_mem [Labels] {env : Env} {cs : List (SBool × Bool)} (h : CondsO
   mem_of_allOf h (List.contains_iff_mem.mp hm)
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 theorem callRetOk_ok {s : Stop} (h : callRetOk A s = true) : s.RetOk (A.envAt k g st.data) k := by
@@ -338,7 +338,7 @@ theorem MCW.linReg_eval [Labels] {env : Env} {S : SState} {d : MachineData} (hm 
     exact linEq_eval _ h
 
 section
-variable [XHost] {k : Nat} {m : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] {k : Nat} {m : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 theorem At2H.ev_rsi (hA : At2H k m fsz O A P g st) : (Sym.var 4).eval (A.envAt k g st.data) = reg m .rsi := by
@@ -422,7 +422,7 @@ theorem regOut {x : BitVec 64} {n : Nat} (hnw : NoWrap x n) (hg : Apart x n base
 
 /-- **A leaf of a cut whose regions 0 and 1 are the frame and the header keeps the registry** (its writes inside
 them, decided). -/
-theorem leafReg [XHost] {k : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+theorem leafReg [XHostV] {k : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
     {d' : MachineData} (hW : MCWin fsz c m) (hA : At2H k m fsz O A P g st) (hr0 : A.rs[0]? = some (17, fsz + 8))
     (hr1 : A.rs[1]? = some (5, 24))
@@ -466,7 +466,7 @@ end
 /-! ## The contract -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The wrapper's precondition**: its frame and header (`MCWin`, the window `D + S` for `dispatch` and the task),
 the read-only ranges (`ROk`, the closure's source among them unless the closure is RDX itself), the buffer's size
@@ -510,7 +510,7 @@ end
 /-! ## The entry -/
 
 section
-variable [XHost] [AllocModel] {fsz c : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {fsz c : Nat} {m : MachineData}
 
 /-- **The wrapper's entry with the caller's closure** (`cb` bytes at RDX) a region besides the frame and the
 header. -/
@@ -558,7 +558,7 @@ theorem mcEntryC {k ret cb : Nat} (hW : MCWin fsz c m) (hcm : Mapped m.dmem (reg
 end
 
 section
-variable [XHost] [AllocModel] {W : MCW} {Q : SlotsFam} {k D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {W : MCW} {Q : SlotsFam} {k D : Nat} {m : MachineData}
 
 /-- **The entry's template holds at the entry.** -/
 theorem MCW.entryAt (hpre : MCPre W Q D m) (hcp : W.cp = Q.cp) :
@@ -585,7 +585,7 @@ theorem gCH_resM1 {σ0 : List (Nat × Sym)} {r : Reg64} {j' rA off j : Nat} {A B
   unfold gCH gC
   simp [h]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A word of the frame above the return address's slot lies in the wrapper's stack window. -/
 theorem cell_win [AllocModel] {fsz c o : Nat} {m : MachineData} (hW : MCWin fsz c m) (ho : o + 8 ≤ fsz + 8)
     {a : BitVec 64}
@@ -802,7 +802,7 @@ end
 /-! ## `dispatch` -/
 
 section
-variable [XHost] [AllocModel] {W : MCW} {Q : SlotsFam} {k D : Nat} {m : MachineData} {fsz c : Nat}
+variable [XHostV] [AllocModel] {W : MCW} {Q : SlotsFam} {k D : Nat} {m : MachineData} {fsz c : Nat}
 
 /-- **Bytes apart from what the wrapper writes stay as at the entry** at a cut without heap ranges whose dirty
 ranges lie in the frame and the header. -/
@@ -1130,7 +1130,7 @@ end
 /-! ## Standard families -/
 
 section
-variable [XHost] [AllocModel] {W : MCW} {k D S es cb : Nat} {task : Label} {ro : MachineData → List (BitVec 64 × Nat)}
+variable [XHostV] [AllocModel] {W : MCW} {k D S es cb : Nat} {task : Label} {ro : MachineData → List (BitVec 64 × Nat)}
   {Rd R : MachineData → Nat → DataMem → BitVec 64 → Prop}
 
 /-- **A standard family's facts the wrapper's caller gives**: the items local to their slot, the tasks' contracts (the

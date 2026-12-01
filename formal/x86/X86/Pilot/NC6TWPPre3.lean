@@ -15,7 +15,7 @@ open X86.Pilot.TWP (Ix fam DAt nC nT blk rowA rowN len outP B0 clW nums b0add)
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {D : Nat} {X : Ix} {m md m1 : MachineData} {q : BitVec 64} {s e : Nat}
+variable [AllocModel] [XHostV] {D : Nat} {X : Ix} {m md m1 : MachineData} {q : BitVec 64} {s e : Nat}
 
 /-- A part of `write_pairs`' frame words and `eq` are apart. -/
 theorem frame_eq (hA : Adapt D X) (h : TWP.Pre D X m) {o n : Nat} (h1 : 120 ≤ o) (h2 : o + n ≤ 256) (hn : 0 < n)

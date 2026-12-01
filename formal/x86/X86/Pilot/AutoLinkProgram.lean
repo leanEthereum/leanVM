@@ -17,13 +17,13 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- **`Mem::link`** in the program. -/
-theorem linkV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem linkV [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Link_365d34c1.offset) Auto.Link.Pre Auto.Link.Post :=
   Auto.Link.spec (X86.Code.F.Link_365d34c1.placed h) (ExecScalarsProgram.atSpecP h hlibc)
     (ExecScalarsProgram.goiSpecP h hlibc) (ExecScalarsProgram.growPSpecP h hlibc)
 
 /-- **`Mem::link`** in the program, its contract as views (`Auto.Link.PreV`/`PostV`: the `Mem` as `MemV`). -/
-theorem linkVV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem linkVV [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Link_365d34c1.offset) Auto.Link.PreV Auto.Link.PostV :=
   Auto.Link.specV (linkV h hlibc)
 

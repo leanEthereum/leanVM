@@ -19,7 +19,7 @@ open X86.Pilot.RoundPoly (selfOf xsP nOf vOf eqOf t0 doneL fixOf)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- At the head, turn `j`. -/
 def AtC1 (k : Nat) (m : MachineData) (j : Nat) (st : MachineState) : Prop :=

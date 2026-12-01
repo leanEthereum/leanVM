@@ -38,7 +38,7 @@ theorem ja_eval {X : Nat} (hX : X < 2 ^ 64) :
     · rw [decide_eq_false h1, decide_eq_true h2, decide_eq_false (by omega : ¬2 ^ 28 ≤ X)]; rfl
     · rw [decide_eq_false h1, decide_eq_false h2, decide_eq_true (by omega : 2 ^ 28 ≤ X)]; rfl
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Arm 5**: `CellAddress` puts `(g^c, 0)` into `fp + ptr`, the powers grown to `c` first. -/
 theorem body {k : Nat} (hp : Placed code k) (hext : Spec (Labels.label GPowN.extL) GPowX.Pre GPowX.Post)

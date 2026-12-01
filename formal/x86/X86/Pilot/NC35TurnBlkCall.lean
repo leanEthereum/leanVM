@@ -140,7 +140,7 @@ theorem mem_sx {m : MachineData} (hpre : Pre m) {d : MachineData} (h : MemAt m d
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `h` below `2 ^ 57`. -/
 theorem h57 {m : MachineData} (hP : BP m) {t h : Nat} {d0 : DataMem} {A : Alc} {st : MachineState}

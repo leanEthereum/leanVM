@@ -33,7 +33,7 @@ theorem hsF_hd {m : MachineData} :
   · exact .inl rfl
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **Between the pushes** (542 to 558). -/
 structure XP (k K : Nat) (m : MachineData) (n j : Nat) (H : List Strm) (pre B : List (BitVec 64 × Nat))

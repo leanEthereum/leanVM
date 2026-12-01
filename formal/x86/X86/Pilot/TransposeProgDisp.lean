@@ -73,9 +73,9 @@ structure AtCall (D : Nat) (m : MachineData) (p : BitVec 64) (d : MachineData) :
   df : d.df = false
 
 section
-variable [XHost] {D : Nat} {m d : MachineData} {p : BitVec 64}
+variable [XHostV] {D : Nat} {m d : MachineData} {p : BitVec 64}
 
-omit [XHost] in
+omit [XHostV] in
 theorem cw_eq (hA : AtCall D m p d) (o : Nat) :
     TransposeDispatch.cw d o = word d.dmem (B0 m + BitVec.ofNat 64 (32 + o)) := by
   unfold TransposeDispatch.cw dataOf

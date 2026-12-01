@@ -19,7 +19,7 @@ open X86.Pilot.SpongeModel (spongeOf len_pending)
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `skip_samples` call** from a walk's leaf. -/
 theorem ss_call {k ret c : Nat} {env : Env}

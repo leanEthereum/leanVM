@@ -19,12 +19,12 @@ open X86.Code.F.Layout_boundary_blocks_9b0efd2c (code jumps)
 def labE : List (Label × Nat) := [(lAnon, 32), (lCpi, 4)]
 
 section
-variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHostV] {k : Nat} {m : MachineData}
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem w_nw {w s N c c' : Nat} (hc : c' ≤ c) (h : w + (s + c) ≤ N) : w + (s + c') ≤ N := by omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem fr_in {a w r s lo hi F T : Nat} (hw : w = r - (s + T)) (hF : F ≤ T) (hs : s + T ≤ r)
     (h1 : r - F + lo ≤ a) (h2 : a < r - F + hi) (hhi : hi ≤ F) : w ≤ a ∧ a < w + (s + T) := by omega
 

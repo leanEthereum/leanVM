@@ -17,7 +17,7 @@ open X86.Model.Sponge
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The option's test**, the registry carried. -/
 theorem turnBLv {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t : Nat} {st : MachineState}

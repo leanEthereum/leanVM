@@ -25,7 +25,7 @@ open X86.End (numThreadsAddr inTaskAddr)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {D : Nat} {m : MachineData}
 
 /-- The owned cells: the stack (with the return address), the output's header. -/
 def ownT (D : Nat) (d : MachineData) : List Rng := [(K D d, Z D (nOf d) + 8), (EqTableSerial.outOf d, 24)]

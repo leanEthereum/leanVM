@@ -17,7 +17,7 @@ open X86.Pilot.NC18Row X86.Pilot.NC18Search X86.Pilot.NC18Turn X86.Cfg
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- Back from the row's call: its leaves at 40. -/
 structure After1 (k : Nat) (m : MachineData) (r : Nat) (st : MachineState) : Prop where
@@ -50,13 +50,13 @@ theorem tK {m : MachineData} (hpre : Pre m) : B m - BitVec.ofNat 64 1104 = K m :
   rw [toNat_below (by rw [bN h0]; omega), bN h0, kN h0]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem vm_dmem (m : MachineData) (f : Nat) (z : BitVec 64) : (vm m f z).dmem = m.dmem := setRegs_dmem _ _
 
-omit [XHost] in
+omit [XHostV] in
 theorem vm_df (m : MachineData) (f : Nat) (z : BitVec 64) : (vm m f z).df = m.df := setRegs_df _ _
 
-omit [XHost] in
+omit [XHostV] in
 /-- `vm`'s registers. -/
 theorem vm_reg (m : MachineData) (f : Nat) (z : BitVec 64) :
     reg (vm m f z) .rdi = rspOf m - BitVec.ofNat 64 312 ∧ reg (vm m f z) .rsi = fA m f ∧

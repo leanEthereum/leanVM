@@ -49,7 +49,7 @@ theorem shr_cond {a sh : Nat} (hs : sh < 64) (ha : a < 2 ^ sh) :
     omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The rest of the postcondition** through a write of `sret`. -/
 theorem retRest {m : MachineData} (hpre : Pre m) {B : BitVec 64} {d d' : DataMem} (hM : BoxMem m B d)

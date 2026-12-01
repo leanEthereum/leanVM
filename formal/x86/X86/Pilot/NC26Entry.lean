@@ -36,7 +36,7 @@ theorem word_ofNat (d : DataMem) (a : BitVec 64) : word d a = BitVec.ofNat 64 (w
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The entry's environment: the frame (region 0), the closure (1). -/
 abbrev EE (m : MachineData) (d : MachineData) : Env :=

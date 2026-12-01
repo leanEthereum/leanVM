@@ -16,7 +16,7 @@ open X86.Pilot.WdcKit2 X86.Pilot.WdcLoopKit X86.Pilot.WdcGrow
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Back from the rates' `grow_one`**: the header reloaded. -/
 theorem stepG {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {L : Nat} {st : MachineState}
@@ -40,7 +40,7 @@ theorem stepG {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {L
     by reg_fast [] [], (reg_all hm1 gkp (by simp)).trans hP.r13, (reg_all hm1 gkp (by simp)).trans hP.r14,
     (reg_all hm1 gkp (by simp)).trans hP.rbx⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The loop's counts: `L ≤ rounds ≤ 5`, the rate at most 4. -/
 theorem small {m : MachineData} (hs : Shape m) {L : Nat} (hL : L ≤ rounds (nOf m)) : L ≤ 5 ∧ rOf m ≤ 4 ∧
     (nOf m - 12) / 4 ≤ 4 ∧ rounds (nOf m) = (nOf m - 12) / 4 + 1 := by

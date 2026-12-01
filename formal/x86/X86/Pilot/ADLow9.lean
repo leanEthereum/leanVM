@@ -19,7 +19,7 @@ open X86.Pilot.SampleVecModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **`free` of the head extra block**, called from region 0's base. -/
 theorem free_pre (hpre : Pre K Kc m) {d : MachineData} {hs : List (BitVec 64)} {ex : List (BitVec 64 × Nat)}

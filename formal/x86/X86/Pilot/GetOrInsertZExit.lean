@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.Get_or_insert_9a0e55ef X86.Alloc X86.AllocModel X86.Pilo
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The exit's writes: four ranges of the frame, the header's first 24 bytes, slot `i`'s tag. -/
 def XZ (m : MachineData) (Q : BitVec 64) (i : Nat) (q : BitVec 64) : Prop :=
@@ -28,7 +28,7 @@ def XZ (m : MachineData) (Q : BitVec 64) (i : Nat) (q : BitVec 64) : Prop :=
     ((selfOf m).toNat ≤ q.toNat ∧ q.toNat < (selfOf m).toNat + 24) ∨
     (Q.toNat + 24 * i ≤ q.toNat ∧ q.toNat < Q.toNat + 24 * i + 8)
 
-omit [XHost] in
+omit [XHostV] in
 theorem XZ_G {m : MachineData} {Q : BitVec 64} (N : NQ m Q) {i : Nat} (hi : i < szOf m) {o w : Nat}
     (ho : o + w ≤ 176) (hw : o + w ≤ 24 ∨ 120 ≤ o ∨ (32 ≤ o ∧ o + w ≤ 40) ∨ (48 ≤ o ∧ o + w ≤ 56) ∨
       (72 ≤ o ∧ o + w ≤ 96)) {j : Nat} (hj : j < w) :
@@ -46,7 +46,7 @@ theorem XZ_G {m : MachineData} {Q : BitVec 64} (N : NQ m Q) {i : Nat} (hi : i < 
   rw [ha]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem XZ_base {m : MachineData} {Q : BitVec 64} (N : NQ m Q) {i : Nat} (hi : i < szOf m) {j : Nat}
     (hj : j < size) : ¬XZ m Q i (base + BitVec.ofNat 64 j) := by
   have g := N.geo
@@ -61,7 +61,7 @@ theorem XZ_base {m : MachineData} {Q : BitVec 64} (N : NQ m Q) {i : Nat} (hi : i
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem XZ_slot {m : MachineData} {Q : BitVec 64} (N : NQ m Q) {i j b : Nat} (hj : j < szOf m) (hji : j ≠ i)
     (hb : b < 24) : ¬XZ m Q i (Q + BitVec.ofNat 64 (24 * j + b)) := by
   have g := N.geo
@@ -74,7 +74,7 @@ theorem XZ_slot {m : MachineData} {Q : BitVec 64} (N : NQ m Q) {i j b : Nat} (hj
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem XZ_H {m : MachineData} {Q : BitVec 64} (N : NQ m Q) {i : Nat} (hi : i < szOf m) {j : Nat} (hj : j < 8) :
     ¬XZ m Q i (selfOf m + BitVec.ofNat 64 24 + BitVec.ofNat 64 j) := by
   have g := N.geo

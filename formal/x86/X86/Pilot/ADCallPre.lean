@@ -35,7 +35,7 @@ theorem obsAll_pend {f : Fs} (h : f.pend.toNat ≤ 4) (xs : List V) : (obsAll f 
   | cons x xs ih => exact ih (fsAbsorb_pend h _ _ _)
 
 section
-variable [XHost] [AllocModel] {K Kc : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc : Nat} {m : MachineData}
 
 /-- **What every machine of the run keeps**: the read-only bytes, the window mapped, DF clear. -/
 structure Env0 (K : Nat) (m d : MachineData) : Prop where

@@ -20,7 +20,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **At `dispatch`'s call**: the closure `[&high, &low, out]` at `B + 32`, `low`'s header at `B + 8`, the output's
 capacity and pointer written, its block `o` fresh. -/

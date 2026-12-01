@@ -27,7 +27,7 @@ open X86.Auto.PfFC (cE)
 abbrev cW : Nat := 1080
 
 section
-variable [XHost] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {hs : List Strm} {m : MachineData}
 
 /-- The erased bytes: the hints' header and cells at the entry. -/
 def XH (hs : List Strm) (m : MachineData) (a : BitVec 64) : Prop := In (hOf m, 24) a ∨ InHints m.dmem (hOf m) hs a
@@ -51,7 +51,7 @@ omit [AllocModel] in
 theorem entryCells_eq : entryCells m 232 [(4, 16), (5, 16), (9, 24)] =
     [(rspOf m - BitVec.ofNat 64 232, 240), (curOf m, 16), (outOf m, 16), (envOf m, 24)] := rfl
 
-omit [XHost] in
+omit [XHostV] in
 theorem fb_eq (h : stack + FR ≤ (rspOf m).toNat) :
     W FR m + BitVec.ofNat 64 (stack + cW) = rspOf m - BitVec.ofNat 64 232 := by
   have h' : stack + 1312 ≤ (rspOf m).toNat := h
@@ -88,7 +88,7 @@ theorem sepE (hp : PreV hs m) :
     simp only [List.mem_append, List.mem_cons, List.mem_map, List.mem_range, List.not_mem_nil, or_false] at hj hI
     rcases hj with ((rfl | rfl) | ⟨a, -, rfl⟩) | ⟨a, -, rfl⟩ <;> simp [L10] at hI <;> omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem winBase_eq : winBase m 232 cW = W FR m := by
   unfold winBase W
   rfl
@@ -182,7 +182,7 @@ theorem entryX (hp : PreV hs m) :
       exact hx
     exact hout _ (entry_sub hp _ (List.mem_append_right _ hx')) a ha
 
-omit [XHost] in
+omit [XHostV] in
 /-- The window below the frame inside the stack cell. -/
 theorem win_wi : Wi (W FR m, stack + cW) (W FR m, stack + FR + 8) :=
   ⟨Nat.le_refl _, by show (W FR m).toNat + (stack + 1080) ≤ (W FR m).toNat + (stack + 1312 + 8); omega⟩

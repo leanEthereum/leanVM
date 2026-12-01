@@ -17,7 +17,7 @@ open X86.Pilot.DigHWalks X86.Code.F.Hints_digit_hints_05ea7afd
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The entry's environment: the frame. -/
 abbrev E0 (m : MachineData) : Env := Env.ofMachine m [(B m, 104)] (fun _ => 0) 0

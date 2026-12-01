@@ -26,7 +26,7 @@ theorem lv_moved {m : MachineData} {d d' : DataMem} {p0 p : BitVec 64} {n0 n al 
 end
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`log_inv_rates`' `grow_one`** (its header at 48), the vector full: a new block of `ncap 8 cL` words, every
 entry of the registry at a byte of the entry's data memory kept. -/

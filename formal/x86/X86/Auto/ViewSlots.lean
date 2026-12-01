@@ -53,7 +53,7 @@ theorem slots_ap {b c : BitVec 64} {w n n' i j : Nat} (hnb : NoWrap b (n * w)) (
   · exact ap_wi (slot_wi hnb hi hw) (slot_wi hnc hj hw) h
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
 
 /-- **Both halves of an 8-byte slot at a leaf**, as the walk's terms (`loadSym` decided). -/

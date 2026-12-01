@@ -19,7 +19,7 @@ open X86.Pilot.ADCallees.RoundAD (selfOf msOf csOf uOf mOf hdrs blks msg smp)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K : Nat} {m : MachineData}
 
 /-- `challenges`' new slot, as a number. -/
 def slotN (m : MachineData) (d : DataMem) : Nat := (ptrAt d (csOf m)).toNat + 16 * lenAt d (csOf m)

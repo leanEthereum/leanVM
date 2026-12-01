@@ -17,7 +17,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {D : Nat} {m d m1 : MachineData} {w bb : BitVec 64} {s e : Nat}
+variable [XHostV] [AllocModel] {D : Nat} {m d m1 : MachineData} {w bb : BitVec 64} {s e : Nat}
 
 /-- **The task's return in the family.** -/
 theorem out15 (hpre : Pre D m) (hA : AtC D m w bb d) (hti : TaskInA (famB m w bb) d s e m1) (hs : s < e)
@@ -38,7 +38,7 @@ theorem out15 (hpre : Pre D m) (hA : AtC D m w bb d) (hti : TaskInA (famB m w bb
     exact Nat.lt_of_lt_of_le h (by omega)
   · exact .inr (.inr (.inr h))
 
-omit [XHost] in
+omit [XHostV] in
 theorem nOf_eq (hA : AtC D m w bb d) : DispatchKit.nOf d = nB m := by
   unfold DispatchKit.nOf
   rw [hA.rdi, BitVec.toNat_ofNat]

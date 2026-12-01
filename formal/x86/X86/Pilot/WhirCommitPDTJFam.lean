@@ -22,7 +22,7 @@ open X86.End (stackWin)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- A twiddle row `fam` reads: as `Lay.Row` asks but the stack, apart from the registry and the block `c`. -/
 structure RowA (d : DataMem) (sf : BitVec 64) (L : Nat) (c : BitVec 64) (cn : Nat) : Prop where
@@ -87,7 +87,7 @@ theorem in_nat {a p : BitVec 64} {n : Nat} (hn : NoWrap a n) (h : InRange a n p)
   rwa [inRange_iff hn] at h
 
 section
-variable [AllocModel] [XHost] {m : MachineData} {c : BitVec 64} {cn : Nat}
+variable [AllocModel] [XHostV] {m : MachineData} {c : BitVec 64} {cn : Nat}
 
 theorem run_nw (hA : At m c cn) {k : Nat} (hk : k < csA m * nOf m) : NoWrap (rpA m k) (8 * rlA m k) := by
   have := hA.rin k hk
@@ -139,7 +139,7 @@ variable {s e : Nat} {m1 : MachineData}
 theorem hro (hi : TaskInA fam m s e m1) {p : BitVec 64} (hp : fam.ro m p) : m1.dmem.get? p = m.dmem.get? p :=
   hi.toIn.shared p (.inl hp)
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem w0 {d d' : DataMem} {a : BitVec 64} {n : Nat} (hn : NoWrap a n) (h8 : 8 ≤ n)
     (h : ∀ p, InRange a n p → d'.get? p = d.get? p) : word d' a = word d a := by
   have := word_of_agree (o := 0) hn h8 h

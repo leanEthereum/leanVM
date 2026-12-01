@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllo
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **Through `__rust_alloc`** from the frame. -/
 theorem MK.alloc {D : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {G Q : BitVec 64}

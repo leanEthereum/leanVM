@@ -28,7 +28,7 @@ theorem ofNat_ne0 {x : Nat} (h1 : 0 < x) (h2 : x < 2 ^ 64) : BitVec.ofNat 64 x â
   exact absurd h1 (by decide)
 
 section
-variable [AllocModel] [XHost] {D : Nat} {m d m1 : MachineData} {p : BitVec 64} {s e : Nat}
+variable [AllocModel] [XHostV] {D : Nat} {m d m1 : MachineData} {p : BitVec 64} {s e : Nat}
 
 omit [AllocModel] in
 /-- The task's stack at its entry. -/

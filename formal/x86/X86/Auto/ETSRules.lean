@@ -26,7 +26,7 @@ def callOkSV (fsz K : Nat) (res : List (Reg64 × Nat)) (A B : Cut2H) (S : SState
     aliasVarOk B && offHeap A (limOf S) && !isH A 0
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 /-- **A call of a `StackSpec` callee**, the return cut's regions by their base ghosts (`At2H.callStack`). -/

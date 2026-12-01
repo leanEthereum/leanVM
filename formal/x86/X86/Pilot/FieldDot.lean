@@ -200,15 +200,15 @@ def tprod (g : V) (d : DataMem) (A B : BitVec 64) (i : Nat) : V :=
   mulF128 g (pair (eW d A i 1) (eW d A i 0)) (pair (eW d B i 1) (eW d B i 0))
 
 def nb (m : MachineData) : Nat := nOf m / 8
-def gOf [XHost] (m : MachineData) : V := word128 m.dmem FieldMul.tableAddr
+def gOf [XHostV] (m : MachineData) : V := word128 m.dmem FieldMul.tableAddr
 
 /-- Coefficient `c` of `acc.sum()` plus the first `j` products of the tail. -/
-def part [XHost] (m : MachineData) (c j : Nat) : BitVec 64 :=
+def part [XHostV] (m : MachineData) (c j : Nat) : BitVec 64 :=
   red64 (vsum m.dmem (aP m) (bP m) (nb m) c 0) (vsum m.dmem (aP m) (bP m) (nb m) c 1) ^^^
     xs j fun i => (tprod (gOf m) m.dmem (aP m) (bP m) (8 * nb m + i)).extractLsb' (64 * c) 64
 
 /-- `dot(a, b)`'s coefficient `c`. -/
-def rv [XHost] (m : MachineData) (c : Nat) : BitVec 64 := if nOf m = 0 ∨ mOf m = 0 then 0 else part m c (nOf m % 8)
+def rv [XHostV] (m : MachineData) (c : Nat) : BitVec 64 := if nOf m = 0 ∨ mOf m = 0 then 0 else part m c (nOf m % 8)
 
 /-- The chunk element a slot's word `w` comes from, piece `p`. -/
 def eOf (p w : Nat) : Nat := 2 * (p / 2) + w / 2
@@ -222,7 +222,7 @@ def G (m : MachineData) : BitVec 64 := (SA m &&& BitVec.ofNat 64 184467440737095
 def T (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 944
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The precondition: the slices data memory, apart from each other and from 952 bytes of stack below the return
 address; equal lengths when both are non-empty (the Rust asserts it); `G_SPILL` as `field::mul` needs it. -/
@@ -418,9 +418,9 @@ theorem comb (m : MachineData) (t c q : Nat) (hc : c < 2) (hq : q < 2) :
   all_goals ac_rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem sa48 (m : MachineData) : SA m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
 /-- The frame's and the stack's places. -/
@@ -517,7 +517,7 @@ theorem keepG_eq {S : SState} (h : keepG S = true) :
   exact ⟨h.1.1, h.1.2, h.2⟩
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- After the prologue. -/
 structure P10 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -716,7 +716,7 @@ theorem toLoop {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (
 end
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Chunk `t`'s environment: the frame, `a`'s and `b`'s chunk. -/
 abbrev EL (m d : MachineData) (t : Nat) (ret : BitVec 64) : Env :=
@@ -911,7 +911,7 @@ theorem redOk_eq {S : SState} (h : redOk S = true) :
   exact h
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **Back from a chunk**: the products XORed into the accumulators; the next chunk, or the sums reduced and the
 tail's head or the exit. -/
@@ -1051,7 +1051,7 @@ theorem vback {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t
 end
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- Tail element `i`'s environment: the frame, `a[i]` and `b[i]`. -/
 abbrev ET (m d : MachineData) (i : Nat) (ret : BitVec 64) : Env :=

@@ -20,7 +20,7 @@ open X86.Pilot.OSWWalks X86.Pilot.OSWWalksL X86.Code.F.Open_slot_weights_a7fa06b
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 omit [AllocModel] in
 /-- The output's `Vec` as a walk writes it at region 1. -/
@@ -35,7 +35,7 @@ theorem out_of {E : Env} {S : SState} {d : MachineData} {m : MachineData} {p : B
     (hW (8, (Sym.reg .rax).eval E) (List.mem_map.mpr ⟨(8, .reg .rax), by simp [outW], rfl⟩)).trans hax,
     (hW (16, (Sym.reg .rbx).eval E) (List.mem_map.mpr ⟨(16, .reg .rbx), by simp [outW], rfl⟩)).trans hbx⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `c16 m 0`'s entries are the zero output's. -/
 theorem valB_c0 (m : MachineData) (j : Nat) : valB m 0 j = valB m (c16 m 0) j := by
   rw [show c16 m 0 = 1600 * fOf m by simp [c16], valB_f]

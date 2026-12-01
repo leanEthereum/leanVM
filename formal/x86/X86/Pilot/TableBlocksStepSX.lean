@@ -15,9 +15,9 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit 
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem fblk_of {m : MachineData} (hc : fcap m ≠ 0) : fblk m = fcap m * 24 := by
   unfold fblk
   simp [hc]

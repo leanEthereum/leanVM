@@ -43,7 +43,7 @@ theorem blk_ok {d : DataMem} {v : BitVec 64} (hv : VecAt d v 16) :
     obtain ⟨-, o2, o3, o4, -, -⟩ := hv.own h0
     exact ⟨o3, o4, fun _ => o2⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The frame and the stack as numbers.** -/
 theorem geo (hpre : Pre K m) :

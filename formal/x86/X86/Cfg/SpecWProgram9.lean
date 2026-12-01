@@ -49,7 +49,7 @@ open X86.Pilot
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`product::polynomial`'s fold body's steps**, every step's writes confined, in the program: `calloc`, `memset`,
 `Layer::state`, `embed_run`, `map_sums` and `mul_unreduced` confined. -/
@@ -82,7 +82,7 @@ end
 /-- **`whir_induce::induce_basis`' pool task** (`New_call_25`), every step's writes confined to the range's chunks and
 the stack below the return address (`Post`'s frame); `field::axpy`'s, `mul_base_unreduced`'s and `reduce`'s confined
 contracts discharged. -/
-theorem induceBasisTaskW [XHost] (h : Host.prog = X86.Code.prog) :
+theorem induceBasisTaskW [XHostV] (h : Host.prog = X86.Code.prog) :
     SpecW (Host.addrOf X86.Code.F.New_call_def13893.offset) InduceBasisTask.Pre InduceBasisTask.Wt InduceBasisTask.Post :=
   InduceBasisSpec.specW (X86.Code.F.New_call_def13893.placed h)
     (SpecW.at_entry (X86.Code.F.Field_axpy_9a733bc7.placed h) X86.Code.F.Field_axpy_9a733bc7.entry_at (fieldAxpyW h))
@@ -90,7 +90,7 @@ theorem induceBasisTaskW [XHost] (h : Host.prog = X86.Code.prog) :
       (mulBaseUnreducedSW h))
     (SpecW.at_entry (X86.Code.F.Reduce_52eedc55.placed h) X86.Code.F.Reduce_52eedc55.entry_at (accReduceW h))
 
-theorem induceBasisTaskG [XHost] (h : Host.prog = X86.Code.prog) :
+theorem induceBasisTaskG [XHostV] (h : Host.prog = X86.Code.prog) :
     Conc.SpecG Conc.Oracle1.none (Host.addrOf X86.Code.F.New_call_def13893.offset) InduceBasisTask.Pre InduceBasisTask.Wt
       InduceBasisTask.Post :=
   (induceBasisTaskW h).specG
@@ -98,20 +98,20 @@ theorem induceBasisTaskG [XHost] (h : Host.prog = X86.Code.prog) :
 /-- **`stack_open::basis::Terms::lift`'s pool task** (`New_call_31`), every step's writes confined to the range's output
 blocks and the stack below the return address (`Post`'s frame); `memset`'s, `memcpy`'s, `field::mul`'s,
 `mul_unreduced`'s and `reduce`'s confined contracts discharged. -/
-theorem liftTaskW [XHost] (h : Host.prog = X86.Code.prog) :
+theorem liftTaskW [XHostV] (h : Host.prog = X86.Code.prog) :
     SpecW (Host.addrOf X86.Code.F.New_call_95ffed1d.offset) LiftModel.Pre LiftModel.Wt LiftModel.Post :=
   LiftSpec.specW (X86.Code.F.New_call_95ffed1d.placed h) (memsetW h) (memcpyW h)
     (SpecW.at_entry (X86.Code.F.Field_mul_34eb0621.placed h) X86.Code.F.Field_mul_34eb0621.entry_at (fieldMulW h))
     (SpecW.at_entry (X86.Code.F.Mul_unreduced_f67eb49f.placed h) X86.Code.F.Mul_unreduced_f67eb49f.entry_at (mulUnreducedW h))
     (SpecW.at_entry (X86.Code.F.Reduce_52eedc55.placed h) X86.Code.F.Reduce_52eedc55.entry_at (accReduceW h))
 
-theorem liftTaskG [XHost] (h : Host.prog = X86.Code.prog) :
+theorem liftTaskG [XHostV] (h : Host.prog = X86.Code.prog) :
     Conc.SpecG Conc.Oracle1.none (Host.addrOf X86.Code.F.New_call_95ffed1d.offset) LiftModel.Pre LiftModel.Wt
       LiftModel.Post :=
   (liftTaskW h).specG
 
 /-- `field::g_pow`, a tail jump to `isa::program::g_pow`: confined to that function's frame. -/
-theorem fieldGPowW [XHost] (h : Host.prog = X86.Code.prog) :
+theorem fieldGPowW [XHostV] (h : Host.prog = X86.Code.prog) :
     SpecW (Host.addrOf X86.Code.F.Field_g_pow_4c6df8db.offset) GPow.Pre (fun m => InRange (GPow.F m) 104) GPow.Post := by
   have hk := (X86.Code.F.Field_g_pow_4c6df8db.placed h).1
   rw [show X86.Code.F.Field_g_pow_4c6df8db.code = (.label X86.Code.F.Field_g_pow_4c6df8db.sym : Directive) ::
@@ -122,7 +122,7 @@ theorem fieldGPowW [XHost] (h : Host.prog = X86.Code.prog) :
 /-- `stable_lean_vm_core::leaf::leaves`, confined to its output and the stack below the return address (`Post`'s
 frame); `partial::<F64>`'s, `mul_base_unreduced`'s, `reduce`'s, `g_pow`'s, `try_map`'s and `memcpy`'s confined
 contracts discharged. -/
-theorem leavesW [XHost] (h : Host.prog = X86.Code.prog) :
+theorem leavesW [XHostV] (h : Host.prog = X86.Code.prog) :
     SpecW (Host.addrOf X86.Code.F.Leaves_4f5325c5.offset) LeavesModel.Pre LeavesModel.Wt LeavesModel.Post :=
   LeavesSpec.specW (X86.Code.F.Leaves_4f5325c5.placed h)
     (SpecW.at_entry (X86.Code.F.Multilinear_partial_6cec9a6e.placed h) X86.Code.F.Multilinear_partial_6cec9a6e.entry_at

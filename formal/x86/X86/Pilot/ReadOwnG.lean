@@ -34,7 +34,7 @@ theorem FGd.congr {m : MachineData} {g g' : Nat → BitVec 64} {d d' : MachineDa
   exact ⟨r.len, by rw [e20]; exact r.g20, r.lt, r.cok, r.p0, r.live, r.map, r.nw, r.gA, r.el,
     fun q hq => ⟨(r.fr q hq).1, by unfold rgs; rw [e18]; exact (r.fr q hq).2⟩⟩
 
-variable [XHost] {k : Nat}
+variable [XHostV] {k : Nat}
 
 theorem cg_regs {m : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hG : AtO k (m0' m) 48 (allocO (m0' m) 48 328) cG P g st) : cG.regions g = rgs m g := by
@@ -42,7 +42,7 @@ theorem cg_regs {m : MachineData} {P : (Nat → BitVec 64) → MachineData → P
   rw [show g 17 = rspOf m - BitVec.ofNat 64 48 from hG.fixed.base_eq, show g 5 = MOf m from hG.fixed.regs .rdi]
   rfl
 
-omit [XHost] in
+omit [XHostV] in
 /-- The slot's place: a block byte, past the elements. -/
 theorem slot_in {m : MachineData} {g : Nat → BitVec 64} {d : DataMem} (R : Room m g d) :
     ∀ i < 4, InRange (ptrAt d (RV m)) (capAt d (RV m) * 4)

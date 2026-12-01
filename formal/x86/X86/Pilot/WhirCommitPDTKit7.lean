@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 theorem notB_sb {SX : Nat} {m : MachineData} {p q sb : BitVec 64} {d : MachineData} (hpre : Pre SX m)
     (hSX : 16 ≤ SX) (h : TB SX m p q d) (hs : SB m p q sb d.dmem) {l : List Nat}

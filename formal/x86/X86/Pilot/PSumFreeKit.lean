@@ -34,7 +34,7 @@ omit [AllocModel] in
 theorem inRange_back {p q : BitVec 64} : p + BitVec.ofNat 64 (q - p).toNat = q := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
-variable [XHost]
+variable [XHostV]
 
 theorem inStk_blw {m : MachineData} (hpre : Pre m) : InStk m (Blw m) 0 :=
   ⟨fun _ h => .inl (scr_stack hpre (.inl h)), Nat.zero_le _, fun _ ho h => scr_fr hpre ho (.inl h)⟩
@@ -87,7 +87,7 @@ theorem hdr_blw {m : MachineData} (hpre : Pre m) {v : BitVec 64} (hv : v ∈ hd5
   · rw [oV, fa, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact blw_fa hpre (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 theorem vec_keep' {d d' : DataMem} {v : BitVec 64} {e : Nat} (h : VecAt d v e) (hc : word d' v = word d v)
     (hp : ptrAt d' v = ptrAt d v) (hl : lenAt d' v = lenAt d v) (hlive : capAt d v ≠ 0 → live d' (ptrAt d v) =
       live d (ptrAt d v)) (hM : capAt d v ≠ 0 → Mapped d' (ptrAt d v) (capAt d v * e)) : VecAt d' v e := by
@@ -128,14 +128,14 @@ theorem mk_vec {m : MachineData} (hpre : Pre m) {d : DataMem} (hfr : SameOutside
   · have h := hin i hi hc
     exact hko _ h.2 h.1
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- The prover state's 256 bytes as at a cut, given a change that misses them. -/
 theorem ps_word {m : MachineData} {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
     (hX : ∀ i < 256, ¬X (psP m + BitVec.ofNat 64 i)) {o : Nat} (ho : o + 8 ≤ 256) :
     word d' (psP m + BitVec.ofNat 64 o) = word d (psP m + BitVec.ofNat 64 o) :=
   hf.word fun i hi => by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hX _ (by omega)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`Mem` through a change** that misses the kept vectors' headers and blocks, the registry entries at their
 blocks, the prover state's first words; the hints' vector well formed after. -/
 theorem _root_.X86.Pilot.PSumCuts.Mem.keepG {m : MachineData} {d d' : DataMem}

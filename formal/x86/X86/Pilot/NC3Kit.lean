@@ -39,7 +39,7 @@ omit [AllocModel] in
 theorem sa48 (m : MachineData) : SA m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The places of the frame, the saves and the stack: the callees' frames (`stack + 8192` bytes below the frame)
 inside it. -/
@@ -103,7 +103,7 @@ theorem frW {m d : MachineData} {R : List (BitVec 64 × Nat)} {ret : BitVec 64} 
     simp only [Bool.and_eq_true] at this
     exact this.1.1)
 
-omit [XHost] in
+omit [XHostV] in
 theorem limF_lo {m : MachineData} (g : (T0 m).toNat + stack + 8192 ≤ (F m).toNat) {lim : List (Nat × Nat × Nat)}
     (hl : limIn lim 0 35584 = true) : ∀ p, limF m lim p → Lo m p := by
   rintro p ⟨q, hq, h1, h2⟩
@@ -111,7 +111,7 @@ theorem limF_lo {m : MachineData} (g : (T0 m).toNat + stack + 8192 ≤ (F m).toN
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
   exact ⟨by omega, by omega⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem limF_in {m : MachineData} {lim : List (Nat × Nat × Nat)} {lo hi : Nat} (hl : limIn lim lo hi = true) :
     ∀ p, limF m lim p → (F m).toNat + lo ≤ p.toNat ∧ p.toNat < (F m).toNat + hi := by
   rintro p ⟨q, hq, h1, h2⟩
@@ -119,7 +119,7 @@ theorem limF_in {m : MachineData} {lim : List (Nat × Nat × Nat)} {lo hi : Nat}
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
   exact ⟨by omega, by omega⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem limF_av {m : MachineData} {lim : List (Nat × Nat × Nat)} {lo hi : Nat} (hl : limAv lim lo hi = true) :
     ∀ p, limF m lim p → p.toNat < (F m).toNat + lo ∨ (F m).toNat + hi ≤ p.toNat := by
   rintro p ⟨q, hq, a, b⟩
@@ -127,7 +127,7 @@ theorem limF_av {m : MachineData} {lim : List (Nat × Nat × Nat)} {lo hi : Nat}
   simp only [Bool.or_eq_true, decide_eq_true_eq] at c
   omega
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem limF_cs {m : MachineData} {lim : List (Nat × Nat × Nat)} (h1 : limAv lim 88 96 = true)
     (h2 : limAv lim 112 144 = true) (h3 : limAv lim 448 480 = true) : ∀ p, limF m lim p → Cs m p := by
   intro p hp

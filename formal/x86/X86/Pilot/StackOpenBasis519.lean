@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What the lanes' cuts keep but the registers: `At508`'s and `At525`'s memory. -/
 structure M508 (C : Callees) (K : Nat) (m : MachineData) (lam : V) (phi : List V) (c l : Nat) (st : MachineState) :

@@ -32,10 +32,10 @@ theorem proof_pos (o : NodeAggModel.Out) : 0 < (proofBytesO o).length := by
   omega
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 variable {k K Kn : Nat} {M : Ms} {m : MachineData}
 
-omit [XHost] in
+omit [XHostV] in
 /-- A pending `free`'s block: not wrapping, not data memory at the entry. -/
 theorem frP_facts {d : MachineData} {p : BitVec 64} (h : PdOk K m d (frP p)) :
     NoWrap p (szOf d.dmem p) ∧ ∀ i < szOf d.dmem p, m.dmem.get? (p + BitVec.ofNat 64 i) = none := by
@@ -52,7 +52,7 @@ theorem frP_facts {d : MachineData} {p : BitVec 64} (h : PdOk K m d (frP p)) :
     rw [e1, e2]
     exact List.mem_singleton_self _
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem ans_eq {m : MachineData} {c : CompiledV} {i : InputW} {o : NodeAggModel.Out}
     (hc : compiledOf (guestOf m) = some c) (hd : decodeW (varsOf c) (inputOf m) = some i)
     (hr : NodeAggModel.run M.F (guestOfC c) (nodeIn (progOf c) i) = some o) :

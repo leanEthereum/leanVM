@@ -150,7 +150,7 @@ def alS (a : Nat) (S : SState) : SState := if a = 0 then S else S.withAlign 0 a
 
 /-- The directive after the first call a walk from `c` reaches, else 0 (`a`: the frame's alignment, `alS`). -/
 def retOf (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) (c : Cut2H) (a : Nat := 0) : Nat :=
-  match run code jt cuts c.i (alS a c.toCut2.S) with
+  match runU code jt cuts c.i (alS a c.toCut2.S) with
   | some lv => (lv.findSome? fun lf => match lf.stop with
     | .call _ j => some j
     | _ => none).getD 0

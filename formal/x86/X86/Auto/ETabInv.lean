@@ -27,7 +27,7 @@ open X86.Pilot.EqTab (eqTab Z K Tbl)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The callees' part of the window. -/
 def cw (D : Nat) (m : MachineData) : Nat := 112 * (nOf m / 10) + D + 80
@@ -35,10 +35,10 @@ def cw (D : Nat) (m : MachineData) : Nat := 112 * (nOf m / 10) + D + 80
 /-- The outer ranges: the window, the registry. -/
 abbrev Ow (D : Nat) (m : MachineData) : List (BitVec 64 × Nat) := allocO m 96 (cw D m)
 
-omit [XHost] in
+omit [XHostV] in
 theorem z_eq (D : Nat) (m : MachineData) : stack + cw D m + 96 = Z D (nOf m) := by unfold cw Z; omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem winB (D : Nat) (m : MachineData) : winBase m 96 (cw D m) = K D m := by
   unfold winBase K
   rw [z_eq]
@@ -134,7 +134,7 @@ theorem agreeR {D : Nat} {m d : MachineData} (hpre : Pre D m)
   rw [hr, agreeW hpre hs h.rMap h.rNw h.rO h.rW h.rG (o := 16 * i) (by omega), BitVec.add_assoc, ← BitVec.ofNat_add,
     agreeW hpre hs h.rMap h.rNw h.rO h.rW h.rG (o := 16 * i + 8) (by omega)]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A data-memory range and a range of bytes that are not data memory, both nonempty: apart. -/
 theorem apartNone {d : DataMem} {x y : BitVec 64} {n l : Nat} (hx : Mapped d x n)
     (hy : ∀ i < l, d.get? (y + BitVec.ofNat 64 i) = none) (hn : 0 < n) (hl : 0 < l) : Apart x n y l := by
@@ -228,7 +228,7 @@ theorem winByte {D : Nat} {m : MachineData} (hpre : Pre D m) {a : BitVec 64} (h1
 def JAll (m : MachineData) (J : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
   ∀ a, m.dmem.get? a = none → (d.get? a).isSome → ¬ InRange base size a → InOuter J a
 
-omit [XHost] in
+omit [XHostV] in
 /-- `JAll` through a call (`At2H.callOAt`'s new outer ranges) from a leaf whose bytes that were not data memory at
 the entry are the cut's. -/
 theorem jallCall {m : MachineData} {J J' : List (BitVec 64 × Nat)} {d d1 d2 : DataMem} (hJ : JAll m J d)

@@ -111,7 +111,7 @@ theorem dotW_ext {g} {a a' b : Nat → BitVec 64} {n cc : Nat} (ha : ∀ i < 2 *
         rw [ha (2 * (8 * (n / 8) + i)) (by omega), ha (2 * (8 * (n / 8) + i) + 1) (by omega)]
 
 section
-variable [XHost] {c c0 : MachineData} (h : Cg c c0)
+variable [XHostV] {c c0 : MachineData} (h : Cg c c0)
 include h
 
 /-! ## `sequences.block` -/

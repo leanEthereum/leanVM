@@ -18,7 +18,7 @@ open X86.Pilot.FromSums (none_of_kept)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Claim `i`'s `eq_part`**: from the head to `eq_part`'s return. -/
 theorem toCallRg {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqPL) BasisEq.Pre BasisEq.PostRg)

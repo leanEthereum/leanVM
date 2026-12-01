@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.From_iter_1798d114 X86.Pilot.CoordModel X86.Alloc X86.Al
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The loop's environment: the frame (region 0), `base`'s word (1). -/
 noncomputable abbrev EL (m : MachineData) (st : MachineState) (ret : BitVec 64) : Env :=

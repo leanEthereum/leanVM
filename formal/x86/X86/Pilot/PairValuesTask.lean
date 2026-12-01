@@ -15,7 +15,7 @@ open X86.Sym X86.Pilot.PairValuesModel X86.Pilot.PairValuesDefs
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- The steps, together. -/
 structure Steps (k : Nat) : Prop where

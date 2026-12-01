@@ -20,7 +20,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_d2ffa4e2 X86.P
 /-- `transpose64`'s symbol. -/
 def trL : Label := "_RNvNtCs115nMNGgPDe_17stable_keccak_gkr7witness11transpose64"
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The frame's bytes are not in the 96 bytes below it. -/
 theorem below_notIn {m : MachineData} (hpre : Pre m) {o : Nat} (ho : o < 41720) :
@@ -115,7 +115,7 @@ structure K150 (k : Nat) (m : MachineData) (g : Nat) (sP uP : BitVec 64) (l w : 
     NC7Model.load (inpOf m) g (512 * l + 8 * i + w)
   st0 : Loaded m g sP l w st.data.dmem
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The state's word of lane `l`, position `i`, block `w`: row `i` of the transposed instances. -/
 theorem load_lw (inp : Lanes) (g l i w : Nat) (hi : i < 64) (hw : w < 8) :
     NC7Model.load inp g (512 * l + 8 * i + w) = tr (fun i' => inp (512 * g + 64 * w + i') l) i := by

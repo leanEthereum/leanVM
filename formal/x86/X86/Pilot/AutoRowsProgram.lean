@@ -17,7 +17,7 @@ open X86.Sym
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `map_sums`' contract at its label in the program. -/
 theorem rowsMapSumsL (h : Host.prog = X86.Code.prog) :

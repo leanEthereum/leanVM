@@ -20,7 +20,7 @@ open X86.Pilot.OSWWalks X86.Code.F.Open_slot_weights_a7fa06b0
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **Back from `calloc`** (54). -/
 structure A54 (k D : Nat) (m : MachineData) (blk p : BitVec 64) (st : MachineState) : Prop where
@@ -33,7 +33,7 @@ structure A54 (k D : Nat) (m : MachineData) (blk p : BitVec 64) (st : MachineSta
   r15 : st.data.regs.get64 .r15 = reg m .r8
   mem : Mem D m blk p 0 st.data
 
-omit [XHost] in
+omit [XHostV] in
 /-- A frame word at offset `8 ≤ o < 152` is outside `calloc`'s frame. -/
 theorem notXc {D : Nat} {m d : MachineData} (hs : Stk (fr D) m) (hk : Kept m.dmem d.dmem) (hsp : rspOf d = B m)
     {o j : Nat} (ho : 8 ≤ o ∧ o + 8 ≤ 152) (hj : j < 8) :
@@ -62,7 +62,7 @@ theorem notXc {D : Nat} {m d : MachineData} (hs : Stk (fr D) m) (hk : Kept m.dme
   · rw [inRange_iff (by omega), hwn, hq] at h
     omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- `calloc`'s precondition at the call. -/
 theorem callocPre {D : Nat} {m d : MachineData} (hs : Stk (fr D) m) (hk : Kept m.dmem d.dmem) (hsp : rspOf d = B m)
     (hdf : d.df = false) : CallocPre d := by
@@ -77,18 +77,18 @@ theorem callocPre {D : Nat} {m d : MachineData} (hs : Stk (fr D) m) (hk : Kept m
   obtain ⟨wM, wN⟩ := win_part hs hk (b := win d) (n := stack + 8) (by omega) (by omega)
   exact ⟨by rw [hsp]; omega, wM, wN, by unfold Apart; rw [hwn]; omega, hdf⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem wsl_all (m : MachineData) (blk : BitVec 64) :
     (ws m ++ lwA m blk).all (fun p => decide (8 ≤ p.1) && decide (p.1 + 8 ≤ 152)) = true := rfl
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem wsl_off {m : MachineData} {blk : BitVec 64} {p : Nat × BitVec 64} (hp : p ∈ ws m ++ lwA m blk) :
     8 ≤ p.1 ∧ p.1 + 8 ≤ 152 := by
   have := List.all_eq_true.mp (wsl_all m blk) p hp
   simp only [Bool.and_eq_true, decide_eq_true_eq] at this
   exact this
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a block not data memory at the entry is outside the window. -/
 theorem notWin {D : Nat} {m : MachineData} (hs : Stk (fr D) m) {q : BitVec 64} (hq : m.dmem.get? q = none) :
     ¬InRange (W (fr D) m) (stack + fr D + 8) q := fun h => by

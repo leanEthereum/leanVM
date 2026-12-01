@@ -62,7 +62,7 @@ theorem baseOf_one (ch : List V) (w : Nat) : baseOf ch w 1 = stage (sqOf 0) (csO
 /-! ## The cuts -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The stage descriptors at frame 3336. -/
 structure DescAt (m : MachineData) (d : DataMem) : Prop where
@@ -200,7 +200,7 @@ def pos195 (w s j : Nat) : Nat := 400 * w + 2 + 200 * s + 20 * j
 def pos209 (w s j i : Nat) : Nat := 400 * w + 3 + 200 * s + 20 * j + i
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- A cut at a position at least `n`. -/
 def Cut155 (C : Callees) (K k : Nat) (m : MachineData) (ch : List V) (n : Nat) (st : MachineState) : Prop :=

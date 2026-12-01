@@ -48,7 +48,7 @@ theorem vals_keep {d d' : DataMem} {p : BitVec 64} {n : Nat}
   exact h j (List.mem_range.mp hj)
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- Output slot `i` as a number. -/
 theorem outE_nat {m : MachineData} (hpre : Pre m) {i : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) :
@@ -91,13 +91,13 @@ theorem slot_keep0 {m : MachineData} (hpre : Pre m) {d d' : DataMem} {X : BitVec
   have := slot_keep hpre hf hX h1 h2 hb (o := 0) (by decide)
   rwa [BitVec.add_zero] at this
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block through writes that miss it, its registry entry kept. -/
 theorem Blk.keep {m : MachineData} {d d' : DataMem} {p : BitVec 64} {n : Nat} (h : Blk m d p n) (hk : Kept d d')
     (hl : live d' p = live d p) : Blk m d' p n :=
   ⟨h.ne, h.nw, h.map.of_kept hk, h.rg, h.fresh, hl.trans h.lv⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- A word of a block through writes that miss it. -/
 theorem blk_word {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X) {p : BitVec 64} {n : Nat}
     (hnw : NoWrap p n) (hX : ∀ a, InRange p n a → ¬X a) {o : Nat} (ho : o + 8 ≤ n) :

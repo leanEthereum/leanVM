@@ -19,13 +19,13 @@ open X86.Code.F.Leanvm_fv_prove (code jumps)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {k K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-- The error's frame words: the instructions' vector's capacity and buffer, the hints' header. -/
 def wsG (oc op hc hp hn : BitVec 64) : List (Nat × BitVec 64) :=
   [(480, oc), (488, op), (6384, hc), (6392, hp), (6400, hn)]
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem wsG_ok (oc op hc hp hn : BitVec 64) : WsOk (wsG oc op hc hp hn) := by
   intro w hw
   simp only [wsG, List.mem_cons, List.not_mem_nil, or_false] at hw

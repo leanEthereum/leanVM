@@ -24,7 +24,7 @@ open X86.AllocModel X86.Pilot.NewCall0XComp X86.Code.F.New_call_8b9d0ddb
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The leanXMSS branch's steps not yet proved. -/
 structure Rest (k : Nat) : Prop where

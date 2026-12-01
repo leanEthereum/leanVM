@@ -29,7 +29,7 @@ def nCe (m : MachineData) : Nat := nChunks (cells m)
 def nbCe (m : MachineData) : Nat := min (nCe m) 128
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The frame's words at the cells' dispatch: the closure (264: `&()`, `&nChunks`, `&nb`, `&(views, &mem, &gpow)`, 1),
 the captures at 136 (the views at 432, the execution's pointer at 104, `g_powers`' vector at 368), `nb` at 120, the

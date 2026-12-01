@@ -42,7 +42,7 @@ theorem cw_lw {m : MachineData} {p : BitVec 64} (h : CW m p) : LW m p := by
   unfold CW at h; unfold LW; omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A byte of a frame range, as a number. -/
 theorem inF {m : MachineData} (hpre : Pre m) {o n : Nat} (h : o + n ≤ 896) {p : BitVec 64}
@@ -122,7 +122,7 @@ theorem redPre {m : MachineData} (hpre : Pre m) {v : Nat} (hv : v ≤ eOf m) {d 
   · rw [ho]; unfold Apart; rw [eO]; omega
   · rw [hsp]; unfold Apart; rw [eK]; omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- An even column's item: the reduced dot. -/
 theorem expandW_even {m : MachineData} {v w : Nat} (h : cOf m v % 2 = 0) :
     expandW m v w = red64 (dotW m (linOf m (cOf m v)) (bOf m v) (w / 2) (w % 2) 0)
@@ -187,7 +187,7 @@ theorem mbuPre {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.d
   · rw [eA, eK]; omega
   · rw [eO, eK]; omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem termOut_eq (m : MachineData) (L : BitVec 64 × Nat) (b t w : Nat) :
     termOut m L b t w =
       (BitVec.clmul (termW m L t (w / 4 % 2)) (ld m (termCol m L t) b (2 * (w / 8) + w / 2 % 2))).extractLsb'
@@ -230,7 +230,7 @@ theorem mbuStep {k : Nat} (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre 
 
 /-! ## `partial::<F64>` -/
 
-omit [XHost] in
+omit [XHostV] in
 theorem mul8w (b : Nat) : BitVec.ofNat 64 (8 * b) * 8#64 = BitVec.ofNat 64 (64 * b) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_mul, BitVec.toNat_ofNat]

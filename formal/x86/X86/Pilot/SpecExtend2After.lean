@@ -19,7 +19,7 @@ open X86.Pilot.SpecExtend (apart_left apart_in nw_in)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- What `reserve` leaves, over the entry's names. -/
 structure AfterR (m : MachineData) (st1 st2 : MachineState) : Prop where
@@ -86,7 +86,7 @@ theorem afterR {k : Nat} {m : MachineData} (h : Pre m) {st1 st2 : MachineState} 
     omega
   · rw [inRange_iff (by rw [hF]; omega), hF, toNat_add_ofNat _ _ (by omega)] at hx; omega
 
-omit [XHost] in
+omit [XHostV] in
 /-- The new buffer misses data of the entry outside the old buffer. -/
 theorem newNot {m : MachineData} {d : DataMem} (hr : Room 16 (nOf m) m.dmem d (selfOf m)) {a : BitVec 64} {k : Nat}
     (hm : Mapped m.dmem a k) (ha : NoWrap a k) (hO : ∀ i < k, ¬Old m (a + BitVec.ofNat 64 i)) :

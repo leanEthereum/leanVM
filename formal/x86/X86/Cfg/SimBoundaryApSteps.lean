@@ -17,7 +17,7 @@ open X86.Code.F.Layout_boundary_blocks_9b0efd2c (code jumps)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHostV] {k : Nat} {m : MachineData}
 
 /-- `Post`'s body under its ghosts `G`. -/
 def PostG (m m' : MachineData) (G : Nat → BitVec 64) : Prop :=
@@ -42,7 +42,7 @@ theorem PostAp.post {m m' : MachineData} (h : PostAp m m') : Post m m' :=
   let ⟨G, hG, _⟩ := h
   ⟨G, hG⟩
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 /-- Two distinct blocks are apart. -/
 theorem PostAp.apart {G : Nat → BitVec 64}
     (h : blocks.Pairwise fun p q => Apart (G p.1) p.2 (G q.1) q.2) {p q : Nat × Nat} (hp : p ∈ blocks)

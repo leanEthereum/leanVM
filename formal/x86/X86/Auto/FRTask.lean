@@ -21,14 +21,14 @@ open X86.End (stackWin)
 @[expose] public section
 
 /-- The tasks' family. -/
-abbrev FF [XHost] (m : MachineData) : Family := slotsF 2928 16 32 (roP m) RdP
+abbrev FF [XHostV] (m : MachineData) : Family := slotsF 2928 16 32 (roP m) RdP
 
 /-- The frame's slots the task reads. -/
 def frS (m0 : MachineData) : List (BitVec 64 × Nat) :=
   [(B0 m0 + BitVec.ofNat 64 16, 8), (B0 m0 + BitVec.ofNat 64 32, 8), (B0 m0 + BitVec.ofNat 64 24, 8)]
 
 section
-variable [XHost] [AllocModel] {D : Nat} {m0 m d m1 : MachineData} {G : BitVec 64} {s e : Nat}
+variable [XHostV] [AllocModel] {D : Nat} {m0 m d m1 : MachineData} {G : BitVec 64} {s e : Nat}
 
 omit [AllocModel] in
 theorem mem_rS {x : BitVec 64 × Nat} (hx : x ∈ frS m0 ++ insE m0) : x ∈ frR m0 ++ insE m0 := by
@@ -54,7 +54,7 @@ theorem inM (a : AtD D m0 m d G) (hi : TaskIn (FF m) d s e m1) :
   exact ⟨h1, mapped_of_agree (mapped_of_agree h1 h2 (a.agD (mem_rS hx))) h2
     (fun q hq => hi.shared q (.inl (.inr ⟨x, a.mem (mem_rS hx), hq⟩))), h2, rS_pos hx⟩
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The task's stack misses the inputs and the outputs. -/
 theorem kA2 {F : Family} (hS : F.S = 2928) {m : MachineData} (hi : TaskIn F m s e m1) {x : BitVec 64} {n : Nat}
     (hn : 0 < n) (hin : ∀ q, InRange x n q → F.ro m q ∨ F.out m s e q) : Apart (GrindTask.G m1) 2936 x n :=

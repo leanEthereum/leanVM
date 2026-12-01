@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.From_iter_1798d114 X86.Pilot.CoordModel X86.Alloc X86.Al
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- The facts every point of the loop keeps. -/
 structure Loop (m : MachineData) (pb : BitVec 64) (j : Nat) (st : MachineState) : Prop where
@@ -50,7 +50,7 @@ def AtC (k : Nat) (m : MachineData) (pb : BitVec 64) (j : Nat) (st : MachineStat
 
 variable [Labels]
 
-omit [XHost] in
+omit [XHostV] in
 /-- **The call's precondition**, at element `j`. -/
 theorem recPre {m : MachineData} (hpre : Pre m) {j : Nat} (hj : j < (csOf m).length) {d : MachineData}
     (hdi : Coord.outOf d = B m + BitVec.ofNat 64 48) (hsi : Coord.pOf d = qOf m + BitVec.ofNat 64 (24 * j))

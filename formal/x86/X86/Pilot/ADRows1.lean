@@ -47,7 +47,7 @@ theorem shr_eval (x : BitVec 64) (s : Nat) (hsc : shiftCount .W64 (BitVec.ofNat 
   rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- The frame bytes the rows keep: the claims' word (40), the slot and the table (152, 168), `vars` (160), the
 transcript (488). -/
@@ -102,7 +102,7 @@ structure B344 (k K : Nat) (m : MachineData) (n : Nat) (st : MachineState) : Pro
   r14 : st.data.regs.get64 .r14 = fa m 232
   rbx : st.data.regs.get64 .rbx = fa m 488
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The table's length as a word. -/
 theorem nW_word (m : MachineData) : reg m .rdx = BitVec.ofNat 64 (nW m) := by
   unfold nW; simp

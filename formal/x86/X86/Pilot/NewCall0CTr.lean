@@ -57,7 +57,7 @@ theorem nsN_none (z : RVKc.Strm) (s : Sponge) (oo : Nat) :
       rfl
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **A short stream**: the replay fails. -/
 theorem rpl_short {P : CP} {s : Sponge} (h : P.z.L < 8) : rpl P s = none := by
@@ -208,7 +208,7 @@ theorem RC.sub {a : BitVec 64} {n : Nat} (h : RC m a n) {o k : Nat} (hk : o + k 
   · intro _; have := h.G (by omega); unfold Apart at this ⊢; omega
   · intro _; have := h.O (by omega); unfold Apart at this ⊢; omega
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The image loaded** at a cut. -/
 theorem img_st (hc : PC m) {d : DataMem} (hfr : NewCall0XKit4.Fr m d0 d) (h0 : SameOutside m.dmem d0 (XT m i))
@@ -240,7 +240,7 @@ theorem img_st (hc : PC m) {d : DataMem} (hfr : NewCall0XKit4.Fr m d0 d) (h0 : S
     · rw [← e, h] at hm
       exact absurd hm (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A call's writes away from the frame's words** keep `CB`. -/
 theorem cb_call (hpre : Pre m) {st st' : MachineState} (h : CB m i d0 st) {Y : BitVec 64 → Prop}
     (hf : SameOutside st.data.dmem st'.data.dmem Y)

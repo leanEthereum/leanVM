@@ -22,7 +22,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **One turn**: a page added, the head again or the return. -/
 theorem turn {k : Nat} (hp : Placed code k)
@@ -36,7 +36,7 @@ theorem turn {k : Nat} (hp : Placed code k)
     Eventually.bind (fill hp hpre hpc1 hF) fun _ ⟨hpc2, hF2⟩ =>
       Eventually.bind (capTest hp hg hpre hpc2 hF2) fun _ ⟨hpc3, hS⟩ => store hp hpre hpc3 hS
 
-omit [XHost] in
+omit [XHostV] in
 /-- The accumulated memory through one more step. -/
 theorem acc_step {m : MachineData} {h d : DataMem} (hA : Acc m h) (hs : Step m h d) (hH : HdM m d) : Acc m d := by
   obtain ⟨-, hG, hX⟩ := hA

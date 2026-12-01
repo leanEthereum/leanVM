@@ -17,7 +17,7 @@ open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `add_round_poly`'s stack window is the stack window. -/
 theorem w648 {m : MachineData} (hpre : Pre m) {d : MachineData} (hsp : rspOf d = B m) : W 648 d = W 760 m := by
@@ -34,7 +34,7 @@ theorem psW {m : MachineData} (hpre : Pre m) {d : DataMem}
     word d (psOf m + BitVec.ofNat 64 o) = word m.dmem (psOf m + BitVec.ofNat 64 o) :=
   keepW hpre hf hpre.pW hpre.pN ho
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem vS_add (m : MachineData) (o : Nat) : vS m + BitVec.ofNat 64 o = psOf m + BitVec.ofNat 64 (232 + o) := by
   unfold vS; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 

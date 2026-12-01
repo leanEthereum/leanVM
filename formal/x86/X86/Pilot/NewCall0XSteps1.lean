@@ -36,7 +36,7 @@ theorem env0 {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dme
   obtain ⟨hmR, hnR⟩ := mapR hpre hk
   exact Env.wf_of ⟨⟨hmR, hnR⟩, trivial⟩ (List.pairwise_singleton _ _)
 
-variable [XHost]
+variable [XHostV]
 
 end
 

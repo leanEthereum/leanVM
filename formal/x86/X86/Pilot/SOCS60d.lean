@@ -20,7 +20,7 @@ open X86.Pilot.LeafBalanceCallees.EqSums (outOf pOf kOf cP cN colP colN)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **A byte of the stream's block** at a cut: data memory, outside the registry and the stack. -/
 theorem sb_info {K : Nat} {m : MachineData} (hpre : Pre K m) {st : MachineState} (bd : Body K m st) {q : BitVec 64}

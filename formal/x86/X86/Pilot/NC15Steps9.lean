@@ -35,7 +35,7 @@ theorem term_zero {m : MachineData} {i t j : Nat} (ht : t < wA m) (hn : nT m ≤
   unfold termW
   simp only [this, ↓reduceIte]
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A slot turn**: slot `t` past row `i`; the next slot's turn, or past the row. -/
 theorem tstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b i t : Nat} {p : BitVec 64}

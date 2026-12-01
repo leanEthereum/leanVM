@@ -30,7 +30,7 @@ section
 variable [AllocModel]
 
 /-- **`KT` kept** from its words, the claim's vectors, `mu` and the two owned vectors. -/
-theorem ktKeep [XHost] {m : MachineData} {seg rl : List V} {d d' : DataMem} (a : KT m seg rl d)
+theorem ktKeep [XHostV] {m : MachineData} {seg rl : List V} {d d' : DataMem} (a : KT m seg rl d)
     (kf : ∀ x, x = 544 ∨ x = 536 ∨ x = 416 ∨ x = 128 ∨ x = 424 ∨ x = 120 ∨ x = 408 ∨ x = 400 ∨ x = 528 →
       fw m d' x = fw m d x)
     (own : ∀ v xs, v = 1440 ∨ v = 1464 → OwnV m d (ab m v) xs → OwnV m d' (ab m v) xs)
@@ -54,7 +54,7 @@ theorem ktKeep [XHost] {m : MachineData} {seg rl : List V} {d d' : DataMem} (a :
 
 omit [AllocModel] in
 /-- The owned blocks by their frame words. -/
-theorem ob343_eq [XHost] {m : MachineData} {d d' : DataMem}
+theorem ob343_eq [XHostV] {m : MachineData} {d d' : DataMem}
     (kf : ∀ x, x = 400 ∨ x = 408 ∨ x = 128 ∨ x = 416 ∨ x = 1440 ∨ x = 1448 ∨ x = 1464 ∨ x = 1472 →
       fw m d' x = fw m d x) : ob343 m d' = ob343 m d := by
   unfold ob343
@@ -64,7 +64,7 @@ theorem ob343_eq [XHost] {m : MachineData} {d d' : DataMem}
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **`HK` through a walk writing a frame range** off its words. -/
 theorem hkWSy {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)

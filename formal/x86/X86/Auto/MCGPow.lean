@@ -40,7 +40,7 @@ def W : MCW where
 theorem ok : W.ok 8 0 X86.Code.F.New_call_390ccfe5.sym = true := by decide +kernel
 
 section
-variable [XHost] [AllocModel] {D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {D : Nat} {m : MachineData}
 
 /-- `g_pow`'s tables. -/
 def tabs : List (BitVec 64 × Nat) := [(GPow.loT, 524288), (GPow.hiT, 524288), (GPow.mT, 8)]

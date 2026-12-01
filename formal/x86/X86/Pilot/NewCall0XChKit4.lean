@@ -81,7 +81,7 @@ theorem ap_new {d d1 : DataMem} {a p : BitVec 64} {n n' : Nat} (hn : 0 < n) (hnw
     Apart a n p n' :=
   apart_fresh hn hn' hnw hfa fun j hj => hk _ (hm j hj)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A new block** of the round. -/
 theorem ob_new {f : Nat} {st : MachineState} (h : YB m i d0 f st) {d1 d2 : DataMem} {a : BitVec 64} {n : Nat}

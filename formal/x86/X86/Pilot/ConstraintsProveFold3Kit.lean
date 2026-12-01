@@ -61,7 +61,7 @@ theorem blks_split {m : MachineData} {d : DataMem} {tp : BitVec 64} {t : Nat} (h
   simp only [hne, ↓reduceIte, List.singleton_append]
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- A byte below the saves is data memory at a cut. -/
 theorem lo_data (hpre : Pre K Kc D m) {d : DataMem} (hko : KeptOut m.dmem d (PsBlocks m)) {q : BitVec 64}

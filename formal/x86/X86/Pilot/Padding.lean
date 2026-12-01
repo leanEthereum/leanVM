@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Model.Keccak X86.Pilot.Ext
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem kExit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (ht : tOf m = 5) {p : BitVec 64}
     {c : Nat} {st : MachineState} (hK : K32 k m p c st) : Eventually (stepX) (Ret m) st := by

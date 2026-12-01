@@ -18,9 +18,9 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.NewCall0Mo
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A write the copy does not depend on**. -/
 theorem cvok_of (hpre : NewCall0Model.Pre m) {st : MachineState} (hB : CB m i d0 st) {pt : List E} {c : Nat}
     {d : DataMem} (hmR : Mapped d (R m) 3392) (hcv : CV m d0 pt c d) {q : BitVec 64}
@@ -47,7 +47,7 @@ theorem cvok_of (hpre : NewCall0Model.Pre m) {st : MachineState} (hB : CB m i d0
     omega
   · exact ⟨h.2.2.1, h.2.2.2, fun h0 hin => fresh_Z hpre hB (hcv.blk h0).fresh hin ⟨h.1, h.2.1⟩⟩
 
-omit [XHost] in
+omit [XHostV] in
 /-- **`try_map`'s layout `t` through a write** missing frame `2256..2352`: its words, its offsets' block (not data
 memory at `try_map`'s call, so off the stack window), its liveness. -/
 theorem lay_fresh (hpre : NewCall0Model.Pre m) {st : MachineState} (hB : CB m i d0 st) {m2 : MachineData}

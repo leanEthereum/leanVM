@@ -63,7 +63,7 @@ theorem fx_keepO {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hF : 
   · rw [inRange_iff (by omega), ha] at hs; omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The fold's end**: the accumulator copied to 6752. -/
 theorem cstep {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {c : Cf}

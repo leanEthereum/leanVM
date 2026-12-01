@@ -27,7 +27,7 @@ theorem shl6 (j : Nat) (h : 64 * j < 2 ^ 64) :
 def slS : Sym := .ite (.not (.cmp .ult .W64 (.bin .sub .W64 (.load 1 8 8) (.bin .shl .W64 (.reg .rax) (.lit 6)))
   (.lit 64))) (.lit 64) (.bin .sub .W64 (.load 1 8 8) (.bin .shl .W64 (.reg .rax) (.lit 6)))
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The stage head's environment: the frame, column 0's chunk entry, the width. -/
 abbrev E86 (d m : MachineData) (t : Nat) : Env :=

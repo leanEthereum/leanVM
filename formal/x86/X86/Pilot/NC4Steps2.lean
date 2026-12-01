@@ -65,7 +65,7 @@ theorem callX {m : MachineData} (hpre : Pre m) {a n : Nat} (ha : 104 ≤ a) (han
   · rw [inRange_iff (by rw [hz]; omega), hz] at h; omega
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **An item's head**: the accumulator zeroed by `memset`. -/
 theorem mstep {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post) {c : Cf}

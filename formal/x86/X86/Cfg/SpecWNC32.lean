@@ -35,7 +35,7 @@ theorem wE_cov [Labels] {m : MachineData} (hpre : Pre m) {i : Nat} (h1 : sOf m â
       exact .inl (inRange_of_nat (by omega) (by omega) (by omega))
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The copy**: the scratch into chunk `i`; the next head, or the return. -/
 theorem exitStepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)

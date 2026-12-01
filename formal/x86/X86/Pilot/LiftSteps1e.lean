@@ -33,7 +33,7 @@ theorem walk_one [Labels] {m d : MachineData} {R : List (BitVec 64 × Nat)} {var
   · exact walk_avoid hm hwf hw hR (lo := b) (hi := 2816) (by simp [avOk]) ho ho' (Nat.le_refl _)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `reduce`'s precondition: the accumulator at 1760, the result at 352. -/
 theorem redPre {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem d.dmem) {h : Nat}

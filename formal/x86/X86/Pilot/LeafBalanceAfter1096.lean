@@ -25,7 +25,7 @@ open X86.Code.F.Leaf_prove_balance_bdf7219a (code)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What the call and `dispatch` may change: the stack below the frame, the spare buffers and the partials. -/
 def X1096 (K : Nat) (m : MachineData) (d : DataMem) (L : LSt) (p q : BitVec 64) : Prop :=

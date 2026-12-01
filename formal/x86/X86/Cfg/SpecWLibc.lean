@@ -14,7 +14,7 @@ namespace X86.Alloc
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `posix_memalign`'s window: its stack and the result's word. -/
 def PmWin (m : MachineData) (p : BitVec 64) : Prop := Win m p ∨ InRange (reg m .rdi) 8 p
@@ -22,7 +22,7 @@ def PmWin (m : MachineData) (p : BitVec 64) : Prop := Win m p ∨ InRange (reg m
 /-- `realloc`'s and `free`'s window: its stack and the old block (empty for null). -/
 def OldWin (m : MachineData) (p : BitVec 64) : Prop := Win m p ∨ InRange (reg m .rdi) (oldOf m) p
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem off_eq (a q : BitVec 64) : a + BitVec.ofNat 64 (q - a).toNat = q := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 

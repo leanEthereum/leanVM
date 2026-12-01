@@ -19,7 +19,7 @@ open X86.Code.F.Layout_build_449cb0cf (code jumps)
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`from_elem`'s call** to `virt` allocated. -/
 def FeOk (D : Nat) (TP : MachineData → Prop) (k : Nat) : Prop :=

@@ -115,7 +115,7 @@ def Y (m : MachineData) (d0 : DataMem) (q : BitVec 64) : Prop :=
   InRange (T0 m) KN q ∨ InRange base size q ∨ d0.get? q = none
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- The broadcast constant's address. -/
 def ONES : BitVec 64 := (Labels.label onesL).toBitVec

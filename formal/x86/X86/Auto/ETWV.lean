@@ -22,7 +22,7 @@ open X86.End (inTaskAddr)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {D : Nat} {m m' : MachineData}
+variable [XHostV] [AllocModel] {D : Nat} {m m' : MachineData}
 
 /-- The owned cells: the window with the return slot, the output's header. -/
 def own (D : Nat) (m : MachineData) : List Rng := [(W (Kw D) m, stack + Kw D + 8), (outOf m, 24)]
@@ -48,7 +48,7 @@ def PostV (D : Nat) (m m' : MachineData) : Prop :=
   PostB m m' [(W (Kw D) m, stack + Kw D), (outOf m, 24)] (blk m m') (16 * nOf m) ∧ (blk m m').toNat % 16 = 0 ∧
     VecV decPair m'.dmem (outOf m) (blk m m') (nOf m) (nOf m) (val m)
 
-omit [XHost] in
+omit [XHostV] in
 theorem inW {ro' : List Rng} (hS : Sep m.dmem (own D m) ro') {x : Rng} (hx : x ∈ ro') (hp : 0 < x.2) :
     In D m x.1 x.2 :=
   ⟨(hS.cell (List.mem_append_right _ hx)).1, (hS.cell (List.mem_append_right _ hx)).2.1,
@@ -72,7 +72,7 @@ theorem PreV.pre (h : PreV D m) : Pre D m := by
     hS.apart_ro mo (List.mem_append_right _ (statics_nt m)) (Nat.succ_pos _) (Nat.succ_pos _),
     hS.notIn (List.mem_append_right _ (statics_it m)) mo, h.it⟩
 
-omit [XHost] in
+omit [XHostV] in
 theorem Post.v (hq : Post D m m') : PostV D m m' := by
   obtain ⟨p1, p2, p3, p4, p5, p6, p7, p8, p9⟩ := hq
   refine ⟨⟨⟨p8.mono fun a h => ?_, p9.2.1⟩, p9, p5, p6⟩, p4,

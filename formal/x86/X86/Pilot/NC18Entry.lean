@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_d408634f X86.Pilot.NC18Model X86.Pilot.NC18Walk
 
 @[expose] public section
 
-variable [XHost]
+variable [XHostV]
 
 /-- Row `r`'s head. -/
 structure Row (k : Nat) (m : MachineData) (r : Nat) (st : MachineState) : Prop where
@@ -46,7 +46,7 @@ theorem cB {m : MachineData} (hpre : Pre m) : Apart (cloP m) 40 (B m) 360 := by
   unfold Apart at a ⊢
   omega
 
-omit [XHost] in
+omit [XHostV] in
 theorem b352 (m : MachineData) : B m + BitVec.ofNat 64 352 = rspOf m := below_add _ _
 
 /-- **The entry**: the return for an empty range, else row `lo`'s head. -/

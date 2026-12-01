@@ -27,16 +27,16 @@ open X86.Pilot.ExecScalarsMemSpec
 @[expose] public section
 
 /-- **`ExecScalarsMemSpec.PutSpec`**: `Mem::put`'s contract at its label. -/
-theorem putSpec [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) : PutSpec :=
+theorem putSpec [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) : PutSpec :=
   putSpec_of h hlibc (fun _ hm => hm.1.al) (fun _ hm => hm.1.hdr)
 
 /-- **`cpu::execute::put_bits`**: its contract at its address in the program. -/
-theorem execPutBits [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem execPutBits [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Execute_put_bits_5c09a072.offset) PBits.Pre PBits.Post :=
   PBits.spec (X86.Code.F.Execute_put_bits_5c09a072.placed h) (putSpec h hlibc)
 
 /-- `apply_hint`'s arm 14 (`Inverse`): its body at its address in the program. -/
-theorem applyHintInv [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem applyHintInv [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     ApplyHint.BodyOk X86.Code.F.Execute_apply_hint_73260f48.offset 14 AHxInv.BP AHxInv.Q :=
   AHxInv.body (X86.Code.F.Execute_apply_hint_73260f48.placed h)
     (Spec.at_entry (X86.Code.F.Execute_word_at_435558bc.placed h) X86.Code.F.Execute_word_at_435558bc.entry_at (wordAt h hlibc))

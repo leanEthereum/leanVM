@@ -16,9 +16,9 @@ open X86.Sym X86.Cfg X86.Code.F.Multilinear_stack_offsets_1bbfae70 X86.Alloc X86
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem stepEq [Labels] {E : Env} {i n : Nat} (hcx : E.regs .rcx = BitVec.ofNat 64 (n - 1))
     (hdx : E.regs .rdx = BitVec.ofNat 64 i) {b : Bool}
     (hb : (SBool.not (SBool.cmp .eq .W64 (.reg .rcx) (.bin .add .W64 (.reg .rdx) (.lit 1)))).eval E = b)

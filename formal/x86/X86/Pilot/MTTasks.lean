@@ -20,7 +20,7 @@ open X86 X86.Pilot.DispatchKit X86.Pilot.DispatchAlloc
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- **Each range's task, every step's writes confined** (a family that does not allocate). -/
 def TasksW (F : Family) (m : MachineData) : Prop :=

@@ -18,7 +18,7 @@ open X86 X86.Sym
 
 @[expose] public section
 
-variable [XHost] [AllocModel] (D k : Nat)
+variable [XHostV] [AllocModel] (D k : Nat)
 
 /-- The entry: walk `w0`, `eq_table(lo)`. -/
 def EntryOk : Prop :=

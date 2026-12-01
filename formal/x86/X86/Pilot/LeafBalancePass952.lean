@@ -85,7 +85,7 @@ theorem byteBit [Labels] (E : Env) {o mu : Nat} (hmu : E.load 0 o 1 = BitVec.ofN
     rfl
 
 section
-variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
 
 end
 

@@ -21,7 +21,7 @@ open X86.Pilot.MlFold
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k : Nat} {m : MachineData}
 
 /-- The outer ranges: the allocator's window and the registry. -/
 abbrev OF (m : MachineData) : List (BitVec 64 × Nat) := allocO m 176 0 ++ []
@@ -52,7 +52,7 @@ theorem cT_H (hpre : Pre m) {g : Nat → BitVec 64} {d : MachineData} (hg : g 4 
   exact tab_eval hpre hg hg3
 
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- `n >> 1 = 0` is a capacity of zero. -/
 theorem cap0 {m : MachineData} (h : BinOp.shr.apply Width.W64 (m.regs.get64 Reg64.rdx) 1#64 = 0#64) :
     capOf m = 0 := by

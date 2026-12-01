@@ -157,7 +157,7 @@ theorem qf_out (hD : QfD d C Q n) (hi : TaskIn qfF d s e m1) (hs : s < e) (he : 
 end
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`Tasks` from `New_call_21`'s contract.** -/
 theorem qfTasks {d : MachineData} {C Q : BitVec 64} {n : Nat}

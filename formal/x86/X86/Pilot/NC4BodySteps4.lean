@@ -31,7 +31,7 @@ theorem mod32 {x y : BitVec 64} (hx : x.toNat < 2 ^ 32) (hy : y.toNat < 2 ^ 32) 
   exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.mod_le _ _) (by omega))
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`layer.task(j)`**: from 81 back from `Layer::state` at 110. -/
 theorem vstep {k : Nat} (hp : Placed code k) (hls : Spec (Labels.label lsL) LayerState.Pre LayerState.Post)

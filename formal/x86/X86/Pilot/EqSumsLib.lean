@@ -66,9 +66,9 @@ theorem fresh_off {m : MachineData} {d d' : DataMem} {p : BitVec 64} {n : Nat} (
 end
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
-omit [XHost] in
+omit [XHostV] in
 /-- Frame words through a change confined to `X`, `Lw` and the registry. -/
 theorem frame_keep3 {D : Nat} {m : MachineData} (hs : Stk (fr D) m) {d d' : DataMem} (hk : Kept m.dmem d)
     {X : BitVec 64 → Prop} (hf : SameOutside d d' (fun q => X q ∨ Lw D m q ∨ InRange base size q))
@@ -81,7 +81,7 @@ theorem frame_keep3 {D : Nat} {m : MachineData} (hs : Stk (fr D) m) {d d' : Data
     · exact .inr (.inl h)
     · exact .inr (.inr (.inl h))) hl hX h
 
-omit [XHost] in
+omit [XHostV] in
 /-- `Fm` through a call confined to a block `p` that was not data memory at the entry, `Lw` and the registry. -/
 theorem fm_call {D : Nat} {m d d' : MachineData} (hs : Stk (fr D) m) (hfm : Fm D m d) {p : BitVec 64} {n : Nat}
     (hp : ∀ i < n, m.dmem.get? (p + BitVec.ofNat 64 i) = none) (hn : 0 < n)

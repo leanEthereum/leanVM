@@ -52,7 +52,7 @@ theorem bo [AllocModel] (m : MachineData) (x y : Nat) : B m + n64 x + BitVec.ofN
   rw [n64, n64, BitVec.add_assoc, ← BitVec.ofNat_add]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **What the tasks read**: the frame's slots 56 to 280, the columns' headers and words, `lo`, `hi`, the table. -/
 def roE (m0 : MachineData) (lo hi : BitVec 64) (p : BitVec 64) : Prop :=
@@ -88,7 +88,7 @@ theorem atd_frame0 : Mapped m0.dmem (B m0) 336 ∧ NoWrap (B m0) 336 := frameM h
 
 theorem atd_frame : Mapped d.dmem (B m0) 336 ∧ NoWrap (B m0) 336 := frameM hpre.stk hA.fm.cf.kept
 
-omit [XHost] hpre in
+omit [XHostV] hpre in
 /-- A frame word at the call. -/
 theorem atd_fw {o : Nat} {v : BitVec 64} (h : (o, v) ∈ L88 m0 lo hi a) : word d.dmem (B m0 + n64 o) = v :=
   hA.w (o, v) h

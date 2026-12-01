@@ -49,7 +49,7 @@ open X86.Pilot.NodeAggModel
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-! ## Decoders -/
 

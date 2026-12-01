@@ -136,14 +136,14 @@ variable [AllocModel] {m : MachineData}
 /-! ## The points -/
 
 /-- A point at `c`: the blocks `L` freed, the registers `rs`, with `sl` the `Program`'s pointer saved at 8. -/
-structure At [XHost] (k c : Nat) (m : MachineData) (L : List (BitVec 64 × Nat)) (rs : List (Reg64 × BitVec 64))
+structure At [XHostV] (k c : Nat) (m : MachineData) (L : List (BitVec 64 × Nat)) (rs : List (Reg64 × BitVec 64))
     (sl : Bool) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + c)
   pt : Pt N blkM m st.data L
   regs : AllOf (fun p : Reg64 × BitVec 64 => reg st.data p.1 = p.2) rs
   slot : sl = true → word st.data.dmem (F m + BitVec.ofNat 64 8) = pM m
 
-theorem At.congrL [XHost] {k c : Nat} {L L' : List (BitVec 64 × Nat)} {rs : List (Reg64 × BitVec 64)} {sl : Bool}
+theorem At.congrL [XHostV] {k c : Nat} {L L' : List (BitVec 64 × Nat)} {rs : List (Reg64 × BitVec 64)} {sl : Bool}
     {st : MachineState} (h : At k c m L rs sl st) (hL : L = L') : At k c m L' rs sl st := hL ▸ h
 
 omit [AllocModel] in
@@ -209,7 +209,7 @@ end
 
 /-- **A walk decided by `capLeaf`**: the buffer whose capacity the walk tests, freed if any; the registers `rs` and
 the saved pointer kept. -/
-theorem capStep [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem capStep [XHostV] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) {c c' : Nat} {L : List (BitVec 64 × Nat)} {rs : List (Reg64 × BitVec 64)} {sl : Bool}
     {st : MachineState} (h : At k c m L rs sl st) {R' : List (BitVec 64 × Nat)} {S : SState} {r o : Nat}
     {rdi : Sym} {s : BitVec 64}

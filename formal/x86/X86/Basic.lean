@@ -7,7 +7,7 @@ public import X86.Infix
 # Contracts of rustc's x86-64 functions
 
 The machine (`stepX`): Kraken's step, except at the entry of an external function (libc's, a
-trap in the program), where it is one step of the function's contract (`XHost.ext`, `extCall`):
+trap in the program), where it is one step of the function's contract (`XHost0.ext`, `extCall`):
 CompCert's external calls. A call outside the contract's precondition is a fault, and so is a
 call with no return, unless the function allocates (`Contract.aborts`): such a call may instead
 end the run in **Abort**, an allocation request failed (the binary's immediate-abort handling
@@ -54,10 +54,13 @@ structure Contract where
   post : MachineData → MachineData → Prop
   aborts : Bool
 
-/-- **A host with external functions**: `ext a`, the contract of the external function entered at
-`a`, where Kraken's machine has no step (`ext_trap`: the program's trap, a label then data). -/
-class XHost extends Host where
+/-- **A host with external functions**: `ext a`, the contract of the external function entered at `a`. -/
+class XHost0 extends Host where
   ext : Int64 → Option Contract
+
+/-- **A host whose external functions are traps**: Kraken's machine has no step at an external function's entry
+(`ext_trap`: the program's trap, a label then data). -/
+class XHost extends XHost0 where
   ext_trap : ∀ a c, ext a = some c → ∀ m post,
     ¬ (letI : Host := ⟨prog, layout, gotSlot, tpoff, addr_determines_offset⟩; step1 Host.exe ⟨m, a⟩ post)
 
@@ -69,17 +72,17 @@ def extCall (c : Contract) (s : MachineState) (post : MachineState → Prop) : P
     ∀ d, c.post s.data d → rspOf d = rspOf s.data + 8#64 → post ⟨d, retOf s.data⟩
 
 /-- **The machine's step**: at an external function's entry its call, elsewhere Kraken's step. -/
-def stepX [XHost] (s : MachineState) (post : MachineState → Prop) : Prop :=
-  match XHost.ext s.pc with
+def stepX [XHost0] (s : MachineState) (post : MachineState → Prop) : Prop :=
+  match XHost0.ext s.pc with
   | some c => extCall c s post
   | none => step1 Host.exe s post
 
 /-- **The machine with Abort explicit**: a state `some s`, or `none`, Abort, where an allocation
 request failed and the run ended. -/
-def stepA [XHost] : Option MachineState → (Option MachineState → Prop) → Prop
+def stepA [XHost0] : Option MachineState → (Option MachineState → Prop) → Prop
   | none, _ => False
   | some s, post =>
-    match XHost.ext s.pc with
+    match XHost0.ext s.pc with
     | some c => c.pre s.data ∧ (c.aborts = true → post none) ∧
         (c.aborts = false → ∃ d, c.post s.data d ∧ rspOf d = rspOf s.data + 8#64) ∧
         ∀ d, c.post s.data d → rspOf d = rspOf s.data + 8#64 → post (some ⟨d, retOf s.data⟩)
@@ -93,7 +96,7 @@ def orAbort (p : MachineState → Prop) : Option MachineState → Prop
 /-- **A function's contract**: from `entry`, in any state `m` satisfying `P`, the machine
 inevitably reaches the return address `retOf m`, with RSP 8 above its value in `m`, in a state
 `m'` with `Q m m'`, or aborts: an allocation request failed. -/
-def Spec [XHost] (entry : Int64) (P : MachineData → Prop)
+def Spec [XHost0] (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
   ∀ m, P m → Eventually stepX
     (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ⟨m, entry⟩
@@ -176,7 +179,7 @@ variable [XHost]
 theorem stepX_of_step1 {s : MachineState} {post : MachineState → Prop} (h : step1 Host.exe s post) :
     stepX s post := by
   unfold stepX
-  cases hc : XHost.ext s.pc with
+  cases hc : XHost0.ext s.pc with
   | some c => exact absurd h (XHost.ext_trap _ c hc s.data post)
   | none => exact h
 
@@ -195,10 +198,15 @@ theorem eventually_of_interp {k : Nat} {d : Directive} {p : Program}
     Eventually stepX post ⟨s, Host.addrOf k⟩ :=
   Eventually.lift (Host.eventually_of_interp hdp h)
 
+end
+
+section
+variable [XHost0]
+
 /-- **An external function's contract**, from the host: at its entry, a contract each of whose
 calls has a return unless it may abort, its returns weakened to `Q`. -/
 theorem Spec.of_ext {a : Int64} {c : Contract} {Q : MachineData → MachineData → Prop}
-    (hc : XHost.ext a = some c)
+    (hc : XHost0.ext a = some c)
     (hr : c.aborts = false → ∀ m, c.pre m → ∃ d, c.post m d ∧ rspOf d = rspOf m + 8#64)
     (hq : ∀ m d, c.pre m → c.post m d → Q m d) : Spec a c.pre Q := by
   intro m hm
@@ -210,7 +218,7 @@ theorem Spec.of_ext {a : Int64} {c : Contract} {Q : MachineData → MachineData 
   exact ⟨hm, fun hb ↦ hr hb m hm, fun d hd hsp ↦ ⟨rfl, hsp, hq m d hm hd⟩⟩
 
 /-- **Abort ends the run**: an allocating call with no return reaches every goal. -/
-theorem Eventually.abort {c : Contract} {s : MachineState} {p : MachineState → Prop} (hc : XHost.ext s.pc = some c)
+theorem Eventually.abort {c : Contract} {s : MachineState} {p : MachineState → Prop} (hc : XHost0.ext s.pc = some c)
     (ha : c.aborts = true) (hpre : c.pre s.data) (hno : ∀ d, ¬ c.post s.data d) : Eventually stepX p s := by
   refine .step s (fun _ ↦ False) ?_ fun _ h ↦ h.elim
   unfold stepX
@@ -235,14 +243,14 @@ theorem Effects.All.exists {p : MachineState → Prop} : ∀ e : Effects, e.All 
   | .require_exec_access _ ok, h => Effects.All.exists (ok ()) h
 
 section
-variable [XHost]
+variable [XHost0]
 
 /-- **Every step of `stepA` has an outcome**: Abort, a return, or a state Kraken's step gives. -/
 theorem stepA.exists {o : Option MachineState} {p : Option MachineState → Prop} (h : stepA o p) : ∃ x, p x := by
   cases o with
   | none => exact h.elim
   | some s =>
-    cases hc : XHost.ext s.pc with
+    cases hc : XHost0.ext s.pc with
     | some c =>
       simp only [stepA, hc] at h
       obtain ⟨_, hab, hex, hall⟩ := h
@@ -270,7 +278,7 @@ theorem Eventually.toA {p : MachineState → Prop} {s : MachineState} (h : Event
   | done s h => exact .done _ h
   | step s mid hs _ ih =>
     refine .step _ (orAbort mid) ?_ fun o ho ↦ ?_
-    · cases hc : XHost.ext s.pc with
+    · cases hc : XHost0.ext s.pc with
       | some c =>
         simp only [stepX, hc] at hs
         simp only [stepA, hc]
@@ -290,7 +298,7 @@ theorem Eventually.ofA {p : MachineState → Prop} {o : Option MachineState} (h 
   | step o mid hs _ ih =>
     rintro s rfl
     refine .step s (fun st ↦ mid (some st)) ?_ fun st hm ↦ ih (some st) hm st rfl
-    cases hc : XHost.ext s.pc with
+    cases hc : XHost0.ext s.pc with
     | some c =>
       simp only [stepA, hc] at hs
       simp only [stepX, hc]

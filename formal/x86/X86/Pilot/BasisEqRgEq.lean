@@ -20,7 +20,7 @@ open X86.Pilot.FromSums (eqL inR_ex none_of_kept eqT_congr)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `Post`, and `RegInv` kept. -/
 def PostRg (m m' : MachineData) : Prop := Post m m' ∧ (RegInv m.dmem → RegInv m'.dmem)
@@ -28,7 +28,7 @@ def PostRg (m m' : MachineData) : Prop := Post m m' ∧ (RegInv m.dmem → RegIn
 def RetRg (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostRg m st.data
 
-omit [XHost] in
+omit [XHostV] in
 theorem retRg {m : MachineData} {st : MachineState} (h : Ret m st) (hr : RegInv m.dmem → RegInv st.data.dmem) :
     RetRg m st :=
   ⟨h.1, h.2.1, h.2.2, hr⟩

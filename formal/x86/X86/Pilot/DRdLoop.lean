@@ -60,7 +60,7 @@ macro "lay_ap " h:term:max i:num j:num " as " x:ident : tactic => `(tactic| (
     List.getElem_cons_zero, SepR] at $x:ident))
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `G_SPILL` at `.LCPI.Leaves_4f5325c5.5`. -/
 def T26 : BitVec 64 := (Labels.label ".LCPI.Leaves_4f5325c5.5").toBitVec

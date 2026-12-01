@@ -18,7 +18,7 @@ open X86.Code.F.Layout_layout_of_b7fbef7d (code jumps)
 
 @[expose] public section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `rows`' words as at the entry. -/
 theorem rows_w {m : MachineData} (hpre : Pre m) {d : DataMem} (hf : SameOutside m.dmem d (Wr m)) {t : Nat}

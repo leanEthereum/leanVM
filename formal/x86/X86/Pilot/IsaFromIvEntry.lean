@@ -20,7 +20,7 @@ open X86.Code.F.From_3aa22174
 theorem G_c : G.c = 440 := rfl
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem wcN {m d : MachineData} (hpre : Pre m) : (Wc G (vm m d)).toNat = (rspOf m).toNat - (stack + 696) := by
   have h0 := hpre.sp
@@ -42,8 +42,8 @@ theorem winV {m d : MachineData} {P : BitVec 64} {cur : Nat → BitVec 64} (hpre
     by unfold Apart; omega_only [hW, hK, h0, kg, G_c], hM.cf.df.trans hpre.df⟩
 
 omit [AllocModel] in
-omit [XHost] in
-omit [AllocModel] [XHost] in
+omit [XHostV] in
+omit [AllocModel] [XHostV] in
 /-- `16 n << 3`. -/
 theorem shl3 (n : Nat) :
     BinOp.apply .shl .W64 (BitVec.ofNat 64 (16 * n)) (BitVec.ofNat 64 3) = BitVec.ofNat 64 (128 * n) := by

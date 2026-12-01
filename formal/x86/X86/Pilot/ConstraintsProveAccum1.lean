@@ -32,7 +32,7 @@ theorem wordsAt_os {d d' : DataMem} {B : BitVec 64} {ws : List (Nat × BitVec 64
   fun p hp => (hk p.1 (hos ▸ List.mem_map_of_mem hp)).trans (h p hp)
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- The offsets of `wsA`. -/
 def osA : List Nat := [160, 624, 24, 64, 88, 120, 192, 272, 632, 664, 672, 680, 16, 736, 296, 304, 40, 32, 96, 128]

@@ -88,7 +88,7 @@ theorem sr_fh {m : MachineData} {a b : BitVec 64 × Nat} (hf : Fr m a.1 a.2) (hn
 end
 
 section
-variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 
 /-- A frame address as a number. -/
 theorem fa_nat (hpre : Pre K Kn M m) {o : Nat} (ho : o < 19664) : (fa m o).toNat = (rspOf m).toNat - 19656 + o := by

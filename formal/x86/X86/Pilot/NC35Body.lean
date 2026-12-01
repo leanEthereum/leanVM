@@ -108,7 +108,7 @@ def nq (m : MachineData) (t : Nat) : Nat := paN m * bL m t
 /-! ## The read-only objects -/
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `transpose_bits`' constants: `PAIRS` twice, its second half twice, `order` as bytes, `UNITS`. -/
 def k4L : Label := ".LCPI.Product_block_sums_9273493d.5"
@@ -226,7 +226,7 @@ end
 def rowBad (l n vl : BitVec 64) : Bool := ((l + 1) * n).ult (l * n) || vl.ult ((l + 1) * n)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **`sequences.block(m, j, h, &mut words)`'s word `x`** for task `t` (`m`, `j` its sequence's quotient and remainder
 by `s`), from the entry's memory, as the binary computes it (`whir_lanes::row` and `x_at` by their models). `Lanes`:
@@ -345,7 +345,7 @@ def qStep (m : MachineData) (t h : Nat) (w : Nat → BitVec 64) (sm : Bool) (q :
   else q
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `feed`'s turn of ring `b` at block `h`: if `e_hi[h]` is nonzero, the mass gains it and the fold is set if absent
 (`ring.fold(words)`). -/
@@ -487,7 +487,7 @@ structure PsMem (m : MachineData) (t : Nat) (d : DataMem) (A : Alc) (st : PSt) :
   sig : ∀ r < rgN m, ∀ i < 256, word d (runA A r + BitVec.ofNat 64 (1056 + 8 * i)) = (st.run r).sig i
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- What both cuts keep: the task in range; R15, RSP, RBP, the caller's frame words, the constants, the frame's
 table, the heap; relative to the head's memory `d0`, as `At852`: only the stack, the registry and bytes fresh at

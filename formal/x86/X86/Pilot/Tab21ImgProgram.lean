@@ -24,7 +24,7 @@ open X86.Pilot.VecLanes (G0 G1)
 
 section
 
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `t0`, `t1`, `tAl` from the loaded image, alignments from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where
@@ -118,7 +118,7 @@ open X86.Pilot.KeccakF (tbl)
 
 section
 
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `Pre` with no table: `ivAt`, `zAt` from the loaded image. -/
 structure PreImg (SX : Nat) (m : MachineData) : Prop where
@@ -213,7 +213,7 @@ open X86.Sym X86.Code.F.From_iter_1798d114 X86.Pilot.CoordModel X86.Alloc X86.Al
 section
 
 variable [AllocModel]
-variable [XHost]
+variable [XHostV]
 
 /-- `Pre` with no table: `jt` from the loaded image. -/
 structure PreImg (m : MachineData) : Prop where
@@ -279,7 +279,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
 end
 
 /-- **`fromIterCoord`, its tables from the image**: under `PreImg`. -/
-theorem fromIterCoordImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+theorem fromIterCoordImg [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.From_iter_1798d114.offset) FI3.PreImg FI3.Post :=
   (_root_.X86.Pilot.fromIterCoord h hlibc).pre fun _ hm => hm.toOld
 

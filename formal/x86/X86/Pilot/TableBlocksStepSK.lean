@@ -27,7 +27,7 @@ theorem elem_of {d : DataMem} {p : BitVec 64} {w n : Nat} {l : List (BitVec 64)}
   simp only [elem, List.getElem_map, List.getElem_range]
   exact h j (by simp [elem] at h1; omega)
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A padding block misses the push's writes.** -/
 theorem yOut {D : Nat} {m : MachineData} {d : DataMem} {ps : Nat → BitVec 64} {i : Nat} {Z : BitVec 64 → Prop}

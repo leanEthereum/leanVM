@@ -25,13 +25,13 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKi
 @[expose] public section
 
 /-- **No match in the model**: claim `c` adds the pattern `⟨pi, [c]⟩`. -/
-theorem tAt_none [XHost] {m : MachineData} {c : Nat} (ne : ∀ j' < patL m c, patPi m c j' ≠ piOf m c) :
+theorem tAt_none [XHostV] {m : MachineData} {c : Nat} (ne : ∀ j' < patL m c, patPi m c j' ≠ piOf m c) :
     tAt m (c + 1) 0 = { tAt m c 0 with patterns := (tAt m c 0).patterns ++ [⟨piOf m c, [c]⟩] } := by
   simp only [tAt, termsAt]
   rw [patsTo_succ, show eqPart _ _ 0 6 = piOf m c from rfl, addPattern_none ne]
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- **The block of `vec![c]`** at `P`: 8 bytes, live, data memory, not wrapping, apart from the registry; none of the
 entry's data memory nor of `d0`'s; apart from the patterns' block and their claims' blocks (the terms at `a`). -/

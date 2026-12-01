@@ -23,7 +23,7 @@ open X86.End (numThreadsAddr inTaskAddr stackWin)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {k D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {k D : Nat} {m : MachineData}
 
 /-- `map_collect`'s label. -/
 abbrev mcL : Label := X86.Code.F.Stable_parallel_map_collect_3911ab6d.sym

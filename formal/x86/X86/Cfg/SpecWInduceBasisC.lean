@@ -16,7 +16,7 @@ open X86.Sym X86.Pilot.InduceBasisTask
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The tables loop**: from table `t`'s head, every table's product summed, to `reduce`. -/
 theorem tablesW {k : Nat} (hp : Placed X86.Code.F.New_call_def13893.code k)

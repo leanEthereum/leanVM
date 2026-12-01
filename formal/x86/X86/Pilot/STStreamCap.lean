@@ -48,7 +48,7 @@ theorem hdr_m {m : MachineData} (hpre : Pre m) {q : BitVec 64} {d : MachineData}
     Mapped d.dmem (vOf m) 24 :=
   fun i hi => hS.ko _ (oldOut hpre hpre.vN (fun hc' => (hpre.vec.own hc').2.2.2.2.2) i hi) (hpre.vM i hi)
 
-variable [XHost]
+variable [XHostV]
 
 /-- **The pointer's reload** after `grow_one`. -/
 theorem reload {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {q : BitVec 64} {st : MachineState}

@@ -21,7 +21,7 @@ open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- The levels' head registers: the configuration's pointers, the level. -/
 def RH (m : MachineData) (c : Cfg) (l : Nat) (d : MachineData) : Prop :=
@@ -31,7 +31,7 @@ def RH (m : MachineData) (c : Cfg) (l : Nat) (d : MachineData) : Prop :=
 def Hd (k : Nat) (m : MachineData) (c : Cfg) (l : Nat) (st : MachineState) : Prop :=
   l < LOf m ∧ ∃ x, At k m c 44 x (levels (wpOf m) (LOf m - l) l) (RH m c l) st
 
-omit [XHost] in
+omit [XHostV] in
 /-- A block's word `i`: data memory, not wrapping, fresh since the entry. -/
 theorem blk_slice {m : MachineData} {d : DataMem} {p : BitVec 64} {cp : Nat} (hb : WdcModel.Blk m d p cp) {i : Nat}
     (hi : i < cp) : Mapped d (p + BitVec.ofNat 64 (8 * i)) 8 ∧ NoWrap (p + BitVec.ofNat 64 (8 * i)) 8 ∧

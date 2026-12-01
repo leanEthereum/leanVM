@@ -162,7 +162,7 @@ theorem same_region {env : Env} (hwf : env.WF) {r1 r2 : Nat} {b1 b2 a : BitVec 6
 /-! ## The call rule -/
 
 section
-variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2}
+variable [XHostV] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 theorem not_inDrop (hA : At2 k m0 fsz O A P g st) {drop : List Nat} {r' : Nat} (hr : r' ∉ drop) {b : BitVec 64}

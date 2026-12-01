@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X8
 
 @[expose] public section
 
-variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
+variable [AllocModel] [XHostV] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `memcpy` from the tuple into the frame** from a walk's leaf. -/
 theorem tmc_call {k ret : Nat} {env : Env} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)

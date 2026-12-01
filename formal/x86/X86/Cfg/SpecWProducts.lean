@@ -35,7 +35,7 @@ theorem wE_w : allWithin (run code jumps [10] 0 SE) [(0, 0, 48)] = true := by de
 theorem wP_w : allWithin (run code jumps [33, 133] 10 SP) [(0, 0, 1280)] = true := by decide +kernel
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- What every step may write: the range's outputs, the stack below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop :=

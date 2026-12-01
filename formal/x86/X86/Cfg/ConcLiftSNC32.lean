@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.New_call_fc11af1c X86.Pilot.NC32Walks
 @[expose] public section
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The copy**: the scratch into chunk `i`; the next head, or the return. -/
 theorem exitStepWS {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)

@@ -25,7 +25,7 @@ theorem xsC : ∀ {n : Nat} {f g : Nat → BitVec 64}, (∀ k < n, f k = g k) �
 def spJ (d' : MachineData) (bb : BitVec 64) (b : Nat) : BitVec 64 := word d'.dmem (bb + BitVec.ofNat 64 (24 * b + 8))
 
 section
-variable [XHost] [AllocModel] {D : Nat} {m d d' m1 : MachineData} {w bb : BitVec 64} {s e : Nat}
+variable [XHostV] [AllocModel] {D : Nat} {m d d' m1 : MachineData} {w bb : BitVec 64} {s e : Nat}
 
 /-- A table word at the call, as at the entry. -/
 theorem tword (hpre : Pre D m) (hA : AtC D m w bb d) {o : Nat} (ho : o + 8 ≤ 8 * tN m) :

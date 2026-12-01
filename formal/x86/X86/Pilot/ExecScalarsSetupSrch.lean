@@ -15,9 +15,9 @@ open X86 X86.Alloc X86.AllocModel X86.Pilot.ExecScalarsModel X86.Pilot.ExecScala
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [AllocModel] [XHost] in
+omit [AllocModel] [XHostV] in
 theorem kT_pos (t : Nat) (ht : t < 2 ^ 64) : 1 ≤ kT - 1 - t := by unfold kT; omega
 
 omit [AllocModel] in

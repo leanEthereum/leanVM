@@ -22,7 +22,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `apply_hint`'s arm 7 (`WitnessHeap`): its body at its address in the program. -/
-theorem applyHintWitHeap [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem applyHintWitHeap [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hExecPutWitness : ∀ (_ : Alloc.Libc), Spec (Host.addrOf X86.Code.F.Execute_put_witness_80a08d3f.offset) PWit.Pre PWit.Post) :
     ApplyHint.BodyOk X86.Code.F.Execute_apply_hint_73260f48.offset 7 AHxWh.BP AHxWh.Q :=
   AHxWh.body (X86.Code.F.Execute_apply_hint_73260f48.placed h)

@@ -58,7 +58,7 @@ theorem covSA {m : MachineData} (hpre : Pre m) :
   exact fun q h1 h2 => .inr (inRange_of_nat (by omega) (by omega) (by omega))
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- `BodyOk` with every step confined. -/
 def BodyOkW (k : Nat) (c : Cf) (BP : MachineData → Prop) : Prop :=

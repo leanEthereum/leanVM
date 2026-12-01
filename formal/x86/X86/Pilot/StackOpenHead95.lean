@@ -34,7 +34,7 @@ theorem cnt_ne {N : Nat} (h0 : 0 < N) (hN : N ≤ 512) : (BitVec.ofNat 64 N).toN
   omega
 
 section
-variable [XHost] [AllocModel]
+variable [XHostV] [AllocModel]
 
 /-- `At95Fix` through a step writing no memory and keeping its registers. -/
 theorem At95Fix.move {K : Nat} {m : MachineData} {st st' : MachineState} (h : At95Fix K m st)

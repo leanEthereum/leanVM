@@ -22,7 +22,7 @@ open X86.Pilot.ADWalks X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **`from_iter` of an extra block's first `L` bytes** (a vector's elements) into the frame at `o`. -/
 theorem fi_pre (hpre : Pre K Kc m) {d : MachineData} (hwin : Mapped d.dmem (W K m) (stack + K + 8))
@@ -81,7 +81,7 @@ structure B356 (k K : Nat) (m : MachineData) (n : Nat) (st : MachineState) : Pro
   r14 : st.data.regs.get64 .r14 = fa m 256
   rbx : st.data.regs.get64 .rbx = ptrAt st.data.dmem (fa m 256)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The headers before the low `eq` copy, apart from it. -/
 theorem hs4_208 : ∀ v ∈ hs3 m ++ [fa m 128], v = sv m ∨ ∃ o', v = fa m o' ∧ o' + 24 ≤ 488 ∧
     (o' + 24 ≤ 208 ∨ 208 + 24 ≤ o') := fun v hv => by

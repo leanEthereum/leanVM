@@ -22,7 +22,7 @@ open X86.Pilot.DRdWalks X86.Code.F.Deferred_round_58de4d22
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {K : Nat} {m : MachineData}
+variable [XHostV] [AllocModel] {K : Nat} {m : MachineData}
 
 /-- **`absorb(x)`** from a call leaf 8 above the frame. -/
 theorem ab_step {kk i : Nat} {env : Env} {st : MachineState} {R : MachineState → Prop} (hpre : Pre K m)

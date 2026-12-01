@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Layers_5895b2a7
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- From the entry: layer 0's head, or (`g = 0`) the first chunk or the end. -/
 def EntryOk (k : Nat) (m : MachineData) : Prop :=

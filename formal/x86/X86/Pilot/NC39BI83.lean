@@ -53,7 +53,7 @@ theorem h1S_eval [Labels] {E : Env} {m : MachineData} {i : Nat} (hr : E.load 1 0
 theorem xz (x : V) : x ^^^ 0 = x := BitVec.xor_zero
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- One more fold index folded. -/
 theorem isv_succ (m : MachineData) {b i : Nat} (hi : loB m b ≤ i) (t : Nat) :
@@ -71,7 +71,7 @@ theorem hs_empty (m : MachineData) {i : Nat} (h : h1 m i ≤ h0 m i) (t : Nat) :
 
 end
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **A fold index's head**: its end when it has no rows, else its first row's head. -/
 theorem i83Ok {k : Nat} (hp : Placed code k) : NC39Iface.I83Ok k := by

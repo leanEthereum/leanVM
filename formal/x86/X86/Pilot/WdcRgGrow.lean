@@ -14,7 +14,7 @@ open X86.Pilot.WdcKit X86.Pilot.WdcEntryKit X86.Pilot.WdcKit2 X86.Pilot.WdcLoopK
 @[expose] public section
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **`log_inv_rates`' `grow_one`** (its header at 48), the vector full: a new block of `ncap 8 cL` words, every
 entry of the registry at a byte of the entry's data memory kept. -/

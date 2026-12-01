@@ -16,7 +16,7 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- **`lean_sphincs::hash::th`**, its contract as views. -/
-theorem sphincsThV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) :
+theorem sphincsThV [XHostV] [AllocModel] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Hash_th_f887c0e6.offset) X86.Auto.ThS.PreV X86.Auto.ThS.PostV :=
   X86.Auto.ThS.specV (hashTh h)
 

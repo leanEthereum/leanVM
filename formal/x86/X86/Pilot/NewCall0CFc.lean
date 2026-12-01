@@ -40,7 +40,7 @@ theorem _root_.X86.Pilot.NewCall0Model.FB.keep {d d' : DataMem} {p : BitVec 64} 
     (hk : Kept d d') (hlv : live d' p = live d p) : FB d0 d' p n :=
   ⟨h.pos, h.nw, h.map.of_kept hk, h.rg, h.fresh, hlv.trans h.lv⟩
 
-variable [XHost]
+variable [XHostV]
 
 /-- **A `free(p)` call** of a block fresh since the head, from a walk's leaf: `free`'s own frame (the block, the
 registry, the stack below the call). -/
@@ -190,7 +190,7 @@ theorem fc_call {k ret : Nat} {env : Env} (hfree : Spec (Labels.label "free") Fr
     exact .inr (by omega)
   · exact .inr (.inl (by omega))
 
-omit [XHost] in
+omit [XHostV] in
 /-- A byte of a block fresh since the head: outside the frame. -/
 theorem fresh_out (hpre : Pre m) {st : MachineState} (hB : CB m i d0 st) {p q : BitVec 64} {n : Nat}
     (hf : ∀ j < n, d0.get? (p + BitVec.ofNat 64 j) = none) (hq : InRange p n q) :
@@ -200,7 +200,7 @@ theorem fresh_out (hpre : Pre m) {st : MachineState} (hB : CB m i d0 st) {p q : 
   rw [fresh_at hf hq] at this
   exact absurd this (by decide)
 
-omit [XHost] in
+omit [XHostV] in
 /-- **A change inside a block fresh since the head** keeps `CB` and the block. -/
 theorem cb_fresh (hpre : Pre m) {st st' : MachineState} (h : CB m i d0 st) {p : BitVec 64} {n : Nat}
     (hFB : FB d0 st.data.dmem p n) (hf : SameOutside st.data.dmem st'.data.dmem (InRange p n))

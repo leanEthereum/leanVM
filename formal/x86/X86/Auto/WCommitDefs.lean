@@ -31,7 +31,7 @@ open X86.Pilot.HashMany (endL)
 @[expose] public section
 
 section
-variable [XHost] [AllocModel] {m : MachineData}
+variable [XHostV] [AllocModel] {m : MachineData}
 
 def outP (m : MachineData) : BitVec 64 := reg m .rdi
 def msgP (m : MachineData) : BitVec 64 := reg m .rsi

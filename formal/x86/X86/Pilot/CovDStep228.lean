@@ -31,7 +31,7 @@ theorem getD_app_single {l : List Nat} {x : Nat} : (l ++ [x]).getD l.length 0 = 
   rfl
 
 section
-variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}
+variable [XHostV] [AllocModel] {k : Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-- The facts of phase two's comparison. -/
@@ -41,7 +41,7 @@ structure F228 (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) (K :
   t : (g 64).toNat < 64
   x : (g 61).toNat = (sorted m0).getD (g 60).toNat 0
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 /-- The last kept one is below `n`, and differs from `order[c]`. -/
 theorem last_facts {d : MachineData} {K : List Nat} (hk : Ph2 m0 g d K) :
     K.getD ((g 54).toNat - 1) 0 < nOf m0 ∧ (sorted m0).getD (g 60).toNat 0 ≠ K.getD ((g 54).toNat - 1) 0 := by
@@ -54,7 +54,7 @@ theorem last_facts {d : MachineData} {K : List Nat} (hk : Ph2 m0 g d K) :
   exact getD_notin_take (CovModel.orderByKey_nodup (leK m0) (nOf m0)) (by have := hk.cn; unfold sorted at hsl; omega)
     (he ▸ hlast)
 
-omit [XHost] [AllocModel] in
+omit [XHostV] [AllocModel] in
 theorem dd_move {m0 : MachineData} {K : List Nat} {a c : Nat} (hlen : K.length = a) (hc : c < (sorted m0).length)
     (hinv : CovModel.dedup (eqK m0) (sorted m0) = K ++ CovModel.dedupFrom (eqK m0) (K.getD (a - 1) 0)
       ((sorted m0).drop c)) (heq : eqK m0 (K.getD (a - 1) 0) ((sorted m0).getD c 0) = false) :

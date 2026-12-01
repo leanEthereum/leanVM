@@ -22,7 +22,7 @@ theorem ws_avL (m : MachineData) : wordsAvoid (ws m) 0 216 [(0, 32, 40), (1, 0, 
 theorem fwB_in (m : MachineData) : (fwB m).all (fun p => decide (32 ≤ p.1 ∧ p.1 + 8 ≤ 216)) = true := rfl
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **The last slice, `layers`**: walk `w89`'s leaf 1 to `At104`. -/
 theorem lay104 {k : Nat} {m : MachineData} {v : BitVec 64} {j : Nat} {st st1 : MachineState}

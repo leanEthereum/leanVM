@@ -44,7 +44,7 @@ theorem flags_and [Labels] (E : Env) (x y : Sym) {c1 c2 : SBool} (h1 : c1.eval E
 
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- `malloc`'s window below `G + 8` is in the stack window. -/
 theorem win_T {m : MachineData} (hpre : Pre m) {q : BitVec 64}

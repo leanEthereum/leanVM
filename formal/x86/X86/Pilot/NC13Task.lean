@@ -69,7 +69,7 @@ structure Cst2 (m : MachineData) (b : Nat) (d : DataMem) : Prop where
   c216 : fwd m d 216 = chunkP m
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- **The task head** (58) of task `task` of block `b`: RBX `task`, inside the block's range; RSP `G m + 32`, RBP,
 the caller's frame words and the prologue's constants (`Base`); the loop's constants (`Cst2`); the messages at frame
@@ -122,7 +122,7 @@ theorem frT_wr {m : MachineData} {b task : Nat} {p : BitVec 64} (h : FrT m b tas
   · exact .inr (.inl ⟨b, task', t, j, hg, h⟩)
 
 section
-variable [XHost]
+variable [XHostV]
 
 /-- A group's word, kept by writes to the stack. -/
 theorem grp_keep {m : MachineData} (hpre : PreX m) {b task t j : Nat} (hg : Grp m b task t j) {q : Nat}

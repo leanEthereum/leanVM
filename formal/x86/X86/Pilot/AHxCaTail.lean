@@ -24,7 +24,7 @@ open X86.Pilot.AHxLc (trunc_n ult_t ult_f oomM)
 
 @[expose] public section
 
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 theorem step457 {k : Nat} (hp : Placed code k) (hput : PutSpec)
     (hfault : Spec (Labels.label WordAt.faultL) ExecFault.Pre ExecFault.Post) {m : MachineData} (hb : BP m)

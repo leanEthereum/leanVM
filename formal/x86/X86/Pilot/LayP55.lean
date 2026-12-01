@@ -39,9 +39,9 @@ theorem maxS_eval [Labels] (E : Env) {x : BitVec 64} (hx : E.regs .rcx = x) (h0 
   simp [h1, h2]
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
-omit [XHost] in
+omit [XHostV] in
 theorem Mem.congr {m : MachineData} {pb : BitVec 64} {d d' : MachineData} (h : Mem m pb d)
     (hd : d'.dmem = d.dmem) (hdf : d'.df = d.df) : Mem m pb d' := by
   obtain ⟨⟨z, nz⟩, f, ⟨cw, cd, ck⟩, v⟩ := h

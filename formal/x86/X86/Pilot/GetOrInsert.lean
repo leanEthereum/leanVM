@@ -42,7 +42,7 @@ theorem magic_test [Labels] {E : Env} {m : MachineData} (h16 : E.load 1 16 8 = n
   omega
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel] [XHostV]
 
 /-- **After the rehash**, at 93: the old block freed if `cap ≠ 0`, the final `slot`, the return. -/
 theorem end93 {k : Nat} (hp : Placed code k) (hsl : Spec (Labels.label slotL) WordMapSlot.Pre WordMapSlot.Post)
