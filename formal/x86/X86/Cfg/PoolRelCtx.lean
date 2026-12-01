@@ -53,7 +53,7 @@ bound,
 `stk` from the oracle's thread stack size (`pthread_attr_setstacksize`'s 2 MiB); `sub`, `outMapped`, `roMapped` and
 `winApart` from `DispatchKit.Pre` (`sub`, `apart`, the footprint read by the caller at the entry); `poolApart` from
 `DispatchPre.apart` (the pool's words are `usesFn`'s) and the idle pool's words (data memory); `fam` from
-`PoolFamOk`; `disj` from `TileDisjoint`. -/
+`PoolFamOk`; `disj`, `nro` from `TileDisjoint`. -/
 structure CtxOk (c : Ctx) : Prop where
   fn : ∀ pc, poolPc c.toEnv pc → pc ≠ c.F.fn
   nT : c.F.n + 4096 * c.T < 2 ^ 64
@@ -67,6 +67,7 @@ structure CtxOk (c : Ctx) : Prop where
   poolApart : ∀ p, poolB p → ¬ (c.F.ro c.m0 p ∨ c.F.out 0 c.F.n c.m0 p) ∧ (c.m0.dmem.get? p).isSome
   fam : FamOk c.F
   disj : ∀ s1 e1 s2 e2 p, s1 < e1 → e1 ≤ s2 → s2 < e2 → e2 ≤ c.F.n → c.F.out s1 e1 c.m0 p → ¬ c.F.out s2 e2 c.m0 p
+  nro : ∀ s e p, s < e → e ≤ c.F.n → c.F.out s e c.m0 p → ¬ c.F.ro c.m0 p
 
 /-! ## The pool's bytes -/
 

@@ -179,7 +179,9 @@ structure RelP (c : Ctx) (x : DState) (ps : PS) (a : Aux) (f : Nat → Option Ru
   wOut : ∀ p, (dW c p ∨ ∃ d ∈ a.ws, wW c.toEnv d p) → ¬ c.F.ro c.m0 p ∧ ¬ c.F.out 0 c.F.n c.m0 p
   outKeep : ∀ p, c.F.out 0 c.F.n c.m0 p → (∀ r ∈ ps.done, ¬ c.F.out r.1 r.2 c.m0 p) →
     x.1.1.mem.get? p = c.m0.dmem.get? p
-  wStk : ∀ d ∈ a.ws, d.sp.toNat % 16 = 8 ∧ c.stk ≤ d.sp.toNat ∧ d.sp.toNat + 8 ≤ 2 ^ 64
+  wStk : ∀ d ∈ a.ws, d.sp.toNat % 16 = 8 ∧ c.stk ≤ d.sp.toNat ∧ d.sp.toNat + 8 ≤ 2 ^ 64 ∧
+    ∀ p, InRange (d.sp - BitVec.ofNat 64 c.stk) (c.stk + 8) p →
+      ¬ InRange (d.fs - BitVec.ofNat 64 c.img.length) c.img.length p
 
 /-! ## The measure -/
 
@@ -227,7 +229,9 @@ structure IdleP (e : Env) (σ : CState) (ws : List WkD) (wk : List Wk) (pub : Na
         r.goal = wGoal c d (seenOf pub w) w.ph (qw k) ∧ r.W = wW e d ∧ r.fr = wFr e d ∧ wFr e d r.s ∧
         Eventually (lstep e) Run.at r
   none : ∀ j, j ≠ e.i0 → (∀ d ∈ ws, d.tid ≠ j) → σ.threads j = none
-  wstk : ∀ d ∈ ws, d.sp.toNat % 16 = 8 ∧ e.stk ≤ d.sp.toNat ∧ d.sp.toNat + 8 ≤ 2 ^ 64
+  wstk : ∀ d ∈ ws, d.sp.toNat % 16 = 8 ∧ e.stk ≤ d.sp.toNat ∧ d.sp.toNat + 8 ≤ 2 ^ 64 ∧
+    ∀ p, InRange (d.sp - BitVec.ofNat 64 e.stk) (e.stk + 8) p →
+      ¬ InRange (d.fs - BitVec.ofNat 64 e.img.length) e.img.length p
 
 /-- **The pool's bytes, read from the machine**: the pool's words, the main thread's `IN_TASK` and `errno`, and each
 other thread's stack and TLS, its initial RSP its RSP plus the depth at its pc (`wFr`). -/

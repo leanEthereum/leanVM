@@ -55,7 +55,7 @@ theorem site_wTaskStart {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 →
   have hse := (hinv.cover hpo).1 (s, e) (List.mem_append_right _ hpend)
   have hen : e ≤ c.F.n := Nat.le_trans hse.2 (Nat.min_le_right _ _)
   have hnT := hc.nT
-  obtain ⟨hal, hstk, hsp8⟩ := h.wStk d hdm
+  obtain ⟨hal, hstk, hsp8, -⟩ := h.wStk d hdm
   have hS := hc.stk
   intro t1 ht1 _
   rw [ht] at ht1
