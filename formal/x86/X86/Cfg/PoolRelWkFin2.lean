@@ -54,6 +54,51 @@ theorem inTaskIs_keep {σ σ' : CState} {g g' : Ghost} {j : Nat} {t t' : Thread}
   rw [e2] at h
   exact locOf_get_keep h ho hm
 
+/-- **Giving more of a worker's bytes back**: bytes `B` worker `j` owns, outside its region and not given back with
+`A`, become `shared` too (after its drain, holding nothing). -/
+theorem ghost_shareB {c : Ctx} {ps : PS} {a : Aux} {σ : CState} {g : Ghost} {j : Nat} {A B : BitVec 64 → Prop}
+    (h : GhostOk c ps a σ (moveG g j A .shared)) (hB : ∀ p, B p → g.own p = .thread j ∧ ¬ A p)
+    (hj0 : j ≠ c.i0) (hhold : a.hold j = []) (hpo : ps.d.post = true)
+    (hwk : ∀ d ∈ a.ws, d.tid = j → ∀ p, B p → ¬ wRegion c.toEnv d p) :
+    GhostOk c ps a σ (moveG g j (fun p ↦ A p ∨ B p) .shared) := by
+  have hB1 : ∀ p, B p → (moveG g j A .shared).own p = .thread j := fun p hp ↦ by
+    rw [moveG_own_not (hB p hp).2]; exact (hB p hp).1
+  have hB2 : ∀ p, B p → (moveG g j (fun p ↦ A p ∨ B p) .shared).own p = .shared := fun p hp ↦
+    moveG_own_of (A := fun p ↦ A p ∨ B p) (.inr hp)
+  have hN : ∀ p, ¬ B p → (moveG g j (fun p ↦ A p ∨ B p) .shared).own p = (moveG g j A .shared).own p := fun p hp ↦ by
+    by_cases ha : A p
+    · rw [moveG_own_of (A := fun p ↦ A p ∨ B p) (.inl ha), moveG_own_of ha]
+    · rw [moveG_own_not (A := fun p ↦ A p ∨ B p) (fun e ↦ e.elim ha hp), moveG_own_not ha]
+  have hno : ∀ p o, (moveG g j A .shared).own p = o → o ≠ .thread j → ¬ B p := fun p o he hne hp ↦
+    hne (by rw [← he, hB1 p hp])
+  exact
+    { pool := fun p hp ↦ by rw [hN p (hno p _ (h.pool p hp) (fun e ↦ by cases e))]; exact h.pool p hp
+      num := fun p hp ↦ by rw [hN p (hno p _ (h.num p hp) (fun e ↦ by cases e))]; exact h.num p hp
+      ro := fun p hp hm ↦ by rw [hN p (hno p _ (h.ro p hp hm) (fun e ↦ by cases e))]; exact h.ro p hp hm
+      out := fun p ho hs ↦ by
+        by_cases hb : B p
+        · exact ⟨fun _ ↦ .inl (hB2 p hb), fun hn ↦ by rw [hpo] at hn; cases hn⟩
+        · rw [hN p hb]; exact h.out p ho hs
+      held := fun j' r p hr ho hs ↦ by
+        by_cases hb : B p
+        · have e := h.held j' r p hr ho hs
+          rw [hB1 p hb] at e
+          cases e
+          rw [hhold] at hr
+          cases hr
+        · rw [hN p hb]; exact h.held j' r p hr ho hs
+      wk := fun d hd p hp ↦ by
+        by_cases hb : B p
+        · have e := h.wk d hd p hp
+          rw [hB1 p hb] at e
+          cases e
+          exact absurd hp (hwk d hd rfl p hb)
+        · rw [hN p hb]; exact h.wk d hd p hp
+      disp := fun p hp ↦ by
+        rw [hN p (hno p _ (h.disp p hp) fun e ↦ hj0 (by cases e; rfl))]; exact h.disp p hp
+      free := fun p hn ↦ by rw [hN p (hno p _ (h.free p hn) (fun e ↦ by cases e))]; exact h.free p hn
+      dirty := h.dirty }
+
 /-- **The worker's `fin`** (directive 94). -/
 theorem site_wFin {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {U : BitVec 64 → Prop}
     (hU : ∀ p, poolB p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run}
@@ -98,8 +143,12 @@ theorem site_wFin {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
   have hA0 : ∀ p, A p → c.F.out 0 c.F.n c.m0 p := fun p ⟨⟨r, hr, ho⟩, _⟩ ↦ by
     have h1 := (hinv.cover hpo).1 r (h.hold.sub _ r hr)
     exact hc.sub _ _ p h1.1 (Nat.le_trans h1.2 (Nat.min_le_right _ _)) ho
+  -- and the worker's bytes outside its region (a task's new bytes)
+  let B : BitVec 64 → Prop := fun p ↦ x.1.2.own p = .thread d.tid ∧ ¬ wRegion c.toEnv d p ∧ ¬ A p
+  have hA2j : ∀ q, (A q ∨ B q) → x.1.2.own q = .thread d.tid := fun q hq ↦
+    hq.elim (fun ⟨⟨r, hr, ho⟩, hm⟩ ↦ h.ghost.held _ r q hr ho hm) fun hb ↦ hb.1
   refine w_fin he.pw (he.noExt _ hpool) ht hpc' (fun q hq ↦ h.ghost.pool q (poolB_of hq (by decide))) hrunw
-    (A := A) (fun q ⟨⟨r, hr, ho⟩, hm⟩ ↦ h.ghost.held _ r q hr ho hm) fun fl hfl ↦ ?_
+    (A := fun p ↦ A p ∨ B p) hA2j fun fl hfl ↦ ?_
   have hσm : ∀ p, ¬ poolB p → (Mem.storeInt x.1.1.mem (poolA 60) 4
       (BitVec.ofInt 32 (ps.running : Int) - 1).toInt).get? p = x.1.1.mem.get? p :=
     fun p hp ↦ get_store_pool (by decide) (by decide) hp
@@ -111,11 +160,18 @@ theorem site_wFin {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
   let a' : Aux := { a with
     qw := fun k' ↦ if k' = k then (if ps.running ≤ 1 then 101 else 16) else a.qw k'
     hold := fun j ↦ if j = d.tid then [] else a.hold j }
-  have hghost := ghost_give (ps' := { ps with ws := ps.ws.set k ⟨if ps.running ≤ 1 then .wakeR else
+  have hghost0 := ghost_give (ps' := { ps with ws := ps.ws.set k ⟨if ps.running ≤ 1 then .wakeR else
       .spin spinLimit, w.cur⟩ }) (a' := a') (σ' := x.1.1.after d.tid t ⟨{ t.cpu with
         status := fl
         dmem := Mem.storeInt x.1.1.mem (poolA 60) 4 (BitVec.ofInt 32 (ps.running : Int) - 1).toInt },
         Host.addrOf (c.kw + 94 + 1)⟩) h.ghost hpo hpo hne hdom rfl (fun _ ↦ Iff.rfl) hA0 hWo rfl
+  have hghost := ghost_shareB (B := B) hghost0 (fun p hp ↦ ⟨hp.1, hp.2.2⟩) hne (by simp [a']) hpo
+    fun d' hd' hdj p hp hw' ↦ by
+      obtain ⟨k', hk'⟩ := List.mem_iff_getElem?.mp hd'
+      obtain rfl := h.idx_unique hd hk' hdj
+      rw [hd] at hk'
+      cases hk'
+      exact hp.2.1 hw'
   have hhold := hold_give (ps' := { ps with ws := ps.ws.set k ⟨if ps.running ≤ 1 then .wakeR else
       .spin spinLimit, w.cur⟩ }) (a' := a') h.hold hw hd (fun k' d' hd' he ↦ h.idx_unique hd hd' he) hne hpo
     (by rw [hph]; rfl) (by dsimp only; split <;> rfl) rfl rfl rfl rfl rfl
@@ -127,13 +183,14 @@ theorem site_wFin {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
     · rw [dec32 (by omega) (by omega)]
       omega
   have hITw : wRegion c.toEnv d (inTaskOf d.fs) := .inr (he.itIn d.fs)
-  have hITA : ¬ A (inTaskOf d.fs) := fun hA ↦ hWo d hdm _ hITw (hA0 _ hA)
+  have hITA : ¬ (A (inTaskOf d.fs) ∨ B (inTaskOf d.fs)) := fun hA ↦
+    hA.elim (fun hA ↦ hWo d hdm _ hITw (hA0 _ hA)) fun hb ↦ hb.2.1 hITw
   have hITo : x.1.2.own (inTaskOf d.fs) = .thread d.tid := h.ghost.wk d hdm _ hITw
   have hITp : ¬ poolB (inTaskOf d.fs) := fun hb ↦ by rw [h.ghost.pool _ hb] at hITo; cases hITo
   refine ⟨poolStepA_site (fun p hp ↦ hU p (hchg p (by
     rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) hghost.ro rfl hghost.free, ?_⟩
   refine I_act hinv (act_wk hw (s' := ps) (by unfold wNext; rw [hph]; exact ⟨rfl, rfl⟩))
-    (h.site (a' := a') (g' := moveG x.1.2 d.tid A .shared) (σ' := x.1.1.after d.tid t ⟨{ t.cpu with
+    (h.site (a' := a') (g' := moveG x.1.2 d.tid (fun p ↦ A p ∨ B p) .shared) (σ' := x.1.1.after d.tid t ⟨{ t.cpu with
         status := fl
         dmem := Mem.storeInt x.1.1.mem (poolA 60) 4 (BitVec.ofInt 32 (ps.running : Int) - 1).toInt },
         Host.addrOf (c.kw + 94 + 1)⟩)
@@ -144,14 +201,23 @@ theorem site_wFin {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
         pc := Host.addrOf (c.kw + 94 + 1) })
       (ps' := { ps with ws := ps.ws.set k ⟨if ps.running ≤ 1 then .wakeR else .spin spinLimit, w.cur⟩ }) hc
       hinv ht hbj (.inr ⟨d, hdm, rfl, rfl⟩) rfl rfl rfl (fun p hp ↦ .inl (hchg p hp)) hdom
-      (fun p k' hk' ↦ moveG_thread (fun q hq e ↦ by
-        rw [h.ghost.held _ _ q hq.1.choose_spec.1 hq.1.choose_spec.2 hq.2] at e; cases e; exact hk' rfl)
+      (fun p k' hk' ↦ moveG_thread (fun q hq e ↦ by rw [hA2j q hq] at e; cases e; exact hk' rfl)
         (fun e ↦ by cases e) p) rfl (List.length_set ..) rfl rfl rfl (fun _ ↦ ⟨rfl, rfl⟩) ?_ hwords hghost hhold ?_
       h.ctrLt ?_
       (r' := ⟨_, wGoal c d (seenOf a.pub w) (if ps.running ≤ 1 then .wakeR else .spin spinLimit)
         (if ps.running ≤ 1 then 101 else 16), wW c.toEnv d, wFr c.toEnv d⟩) rfl ?_ (hseg _
         (hghost.wMap he hc hdm (h.wStk d hdm).2.1 _) ?_ rfl ?_ ?_)
-      (fun he ↦ absurd he hne) ?_)
+      (fun he ↦ absurd he hne) ?_
+      (fun k' d' w'' hd' hdj _ _ p ho ↦ by
+        obtain rfl := h.idx_unique hd hd' hdj
+        rw [hd] at hd'
+        cases hd'
+        refine Classical.byContradiction fun hn ↦ ?_
+        by_cases hAB : A p ∨ B p
+        · rw [moveG_own_of (A := fun p ↦ A p ∨ B p) hAB] at ho
+          cases ho
+        · rw [moveG_own_not (A := fun p ↦ A p ∨ B p) hAB] at ho
+          exact hAB (.inr ⟨ho, hn, fun ha ↦ hAB (.inl ha)⟩)))
   · intro k' d' w'' hd' hdj hw''
     have hk : k' ≠ k := fun e ↦ by subst e; rw [hd] at hd'; cases hd'; exact hdj rfl
     rw [getElem?_set_ne' hk] at hw''

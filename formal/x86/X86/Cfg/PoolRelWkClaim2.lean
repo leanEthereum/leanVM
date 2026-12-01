@@ -175,7 +175,8 @@ theorem site_wClaim {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
     (r' := ⟨_, wGoal c d (seenOf a.pub w) (if c.F.n ≤ ps.counter then .fin else
       .task ps.counter (min (ps.counter + b) c.F.n)) (if c.F.n ≤ ps.counter then 94 else 54), wW c.toEnv d,
       wFr c.toEnv d⟩) rfl ?_ (hseg _
-        (hghost.wMap he hc hdm (h.wStk d hdm).2.1 _) ?_ rfl ?_ ?_ ?_ ?_ hb1 hlt64) (fun he ↦ absurd he hne) ?_)
+        (hghost.wMap he hc hdm (h.wStk d hdm).2.1 _) ?_ rfl ?_ ?_ ?_ ?_ hb1 hlt64) (fun he ↦ absurd he hne) ?_
+    (h.wOwnSet hd hw fun h' ↦ absurd h' (by dsimp only; split <;> simp [WPh.work])))
   · intro k' d' w'' hd' hdj hw''
     have hk : k' ≠ k := fun e ↦ by subst e; rw [hd] at hd'; cases hd'; exact hdj rfl
     rw [getElem?_set_ne' hk] at hw''

@@ -25,6 +25,8 @@ each thread's position, the ranges each thread holds, the run of each range done
   dispatch entry and apart from other ranges'; the inputs and the registry as at the entry.
 * **Local writes**: the bytes the threads' local steps write (`dW`, `wW`) are no input, output nor any range's new byte;
   the outputs of the ranges not done are as at the entry; each worker's stack is aligned and does not wrap.
+* **Workers' bytes**: a worker outside its drain owns only its stack and TLS (`wOwn`); only the dispatcher and the
+  workers own bytes (`ownT`).
 * **Counts**: a claimed batch is at most 4096, and `counter` plus 4096 per pending claim stays within `n + 4096 T`.
 
 `PoolModel` (`poolM`): the idle pool (`IdleP`, ghost-free: each worker current, idle, at a site or on a run over its
@@ -184,6 +186,11 @@ structure RelP (c : Ctx) (x : DState) (ps : PS) (a : Aux) (f : Nat → Option Ru
   wStk : ∀ d ∈ a.ws, d.sp.toNat % 16 = 8 ∧ c.stk ≤ d.sp.toNat ∧ d.sp.toNat + 8 ≤ 2 ^ 64 ∧
     ∀ p, InRange (d.sp - BitVec.ofNat 64 c.stk) (c.stk + 8) p →
       ¬ InRange (d.fs - BitVec.ofNat 64 c.img.length) c.img.length p
+  /-- A worker outside its drain owns only its bytes (a task's new bytes go back to `shared` at `fin`). -/
+  wOwn : ∀ (k : Nat) (d : WkD) (w : Wk), a.ws[k]? = some d → ps.ws[k]? = some w → w.ph.work = false →
+    ∀ p, x.1.2.own p = .thread d.tid → wRegion c.toEnv d p
+  /-- Only the dispatcher and the workers own bytes. -/
+  ownT : ∀ p j, x.1.2.own p = .thread j → j = c.i0 ∨ ∃ d ∈ a.ws, d.tid = j
 
 /-! ## The measure -/
 

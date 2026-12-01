@@ -60,6 +60,8 @@ theorem disp_at {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
     have : r.goal r.s := hat
     rwa [hgl] at this
   have hcnt : ps.d.post = true → ps.sleeping < 2 ^ 32 ∧ ps.running < 2 ^ 32 := counts_lt hc hinv
+  have hT0 : (ps.d = .publish ∨ ps.d.post = true) → 0 < c.T := fun h' ↦ by
+    have := hinv.started (hinv.stPost h'); omega
   cases hd : ps.d with
   | done => exact absurd hd hnd
   | entry =>
@@ -69,7 +71,8 @@ theorem disp_at {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
     · exact L (site_dInline0 he hX hok hc hUD hinv h hd hn0 hr hat fun s hm h1 h2 ↦ hs.dInline0 0 s h1 h2 hm)
     · exact L (site_dTaskStartI hc hinv h hd (Nat.pos_of_ne_zero hn0) hr hat)
   | lockAcq =>
-    exact L (site_dLockAcq he hc hUP hinv h hd hr hat fun s hm h1 h2 h3 h4 ↦ hs.dLockAcq ps.started s h1 h2 h3 h4 hm)
+    exact L (site_dLockAcq he hc hUP hinv h hd hr hat fun s hm h1 h2 h3 h4 ↦
+      hs.dLockAcq (by have := hinv.lockT hd; omega) ps.started s h1 h2 h3 h4 hm)
   | spawn k =>
     have hkT : k < c.T := by have := (hinv.spawn k hd).2; omega
     rw [hd] at hg
@@ -91,7 +94,8 @@ theorem disp_at {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
   | publish =>
     have P := fun {q q' : Nat} (hp : (q = 90 ∧ q' = 91) ∨ (q = 91 ∧ q' = 92) ∨ (q = 92 ∧ q' = 93) ∨
         (q = 93 ∧ q' = 94) ∨ (q = 94 ∧ q' = 96) ∨ (q = 96 ∧ q' = 97)) (hqa : a.qd = q) ↦
-      L (site_dPubStore he hc hUP hinv h hd hp hqa hr hat fun s hm h1 h2 h3 ↦ hs.dPubStore q q' hp s h1 h2 h3 hm)
+      L (site_dPubStore he hc hUP hinv h hd hp hqa hr hat fun s hm h1 h2 h3 ↦
+        hs.dPubStore (hT0 (.inl hd)) q q' hp s h1 h2 h3 hm)
     rw [hd] at hg
     obtain ⟨-, -, ⟨hq, -⟩ | ⟨hq, -⟩ | ⟨hq, -⟩⟩ := hg
     · exact L (site_dStarted he hc hinv h (.inr hd) hq hr hat fun s hm h1 h2 h3 h4 h5 ↦
@@ -113,9 +117,9 @@ theorem disp_at {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
     rw [hd] at hg
     obtain ⟨-, ⟨hq, -⟩ | ⟨hq, -⟩⟩ := hg
     · exact L (site_dCtr he hc hinv h hd hq hr hat fun s hm h1 h2 h3 h4 h5 ↦
-      hs.dCtr 108 ps.counter (.inl rfl) h.ctrLt s h1 h2 h3 h4 h5 hm)
+      hs.dCtr (hT0 (.inr (by rw [hd]; rfl))) 108 ps.counter (.inl rfl) h.ctrLt s h1 h2 h3 h4 h5 hm)
     · exact L (site_dCtr he hc hinv h hd hq hr hat fun s hm h1 h2 h3 h4 h5 ↦
-      hs.dCtr 121 ps.counter (.inr rfl) h.ctrLt s h1 h2 h3 h4 h5 hm)
+      hs.dCtr (hT0 (.inr (by rw [hd]; rfl))) 121 ps.counter (.inr rfl) h.ctrLt s h1 h2 h3 h4 h5 hm)
   | claim b => exact L (site_dClaim he hc hUP hinv h hd hr hat fun s hm h1 h2 h3 h4 h5 h6 h7 h8 ↦
       hs.dClaim ps.counter b s h1 h2 h3 h4 h5 h6 h7 h8 hm)
   | task s e => exact L (site_dTaskStartD hc hinv h hd hr hat)

@@ -209,7 +209,28 @@ theorem RelP.spawn {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f 
       busyD := fun e ↦ absurd (hbj.symm.trans e) (by decide), busyW := ?_, ghost := ?_, hold := ?_, join := ?_
       claimB := ?_, ctrLt := h.ctrLt, ctr := fun e ↦ absurd e (by simp [DPh.post]), mapped := ?_, frame := ?_
       apartW := fun _ _ r hr ↦ by rw [hdone] at hr; cases hr
-      newW := ?_, wOut := ?_, outKeep := ?_, wStk := ?_ }
+      newW := ?_, wOut := ?_, outKeep := ?_, wStk := ?_
+      wOwn := fun k' d' w' hd' hw' hwk p ho ↦ by
+        have hd2 : (a.ws ++ [dn])[k']? = some d' := hd'
+        have hw2 : (ps.ws ++ [⟨.boot, true⟩])[k']? = some w' := hw'
+        rcases Nat.lt_or_ge k' a.ws.length with hlt | hge
+        · rw [List.getElem?_append_left hlt] at hd2
+          rw [List.getElem?_append_left (h.len ▸ hlt)] at hw2
+          exact h.wOwn k' d' w' hd2 hw2 hwk p ((hownK _ (hknw d' (List.mem_of_getElem? hd2)) p).mp ho)
+        · rw [List.getElem?_append_right hge] at hd2
+          obtain rfl := List.mem_singleton.mp (List.mem_of_getElem? hd2)
+          by_cases hn : newBytes c.stk c.img u p
+          · exact (hregN p).mpr hn
+          · rw [hgO p hn] at ho
+            rcases h.ownT p kn ho with e | ⟨d, hd, e⟩
+            · exact absurd e hkni
+            · exact absurd e (hknw d hd)
+      ownT := fun p j ho ↦ by
+        by_cases hj : j = kn
+        · exact .inr ⟨dn, List.mem_append_right _ (List.mem_singleton_self _), hj.symm⟩
+        · rcases h.ownT p j ((hownK j hj p).mp ho) with e | ⟨d, hd, e⟩
+          · exact .inl e
+          · exact .inr ⟨d, List.mem_append_left _ hd, e⟩ }
   · -- nodup
     rw [hL, List.nodup_append]
     refine ⟨h.nodup, by simp, fun j hj j' hj' e ↦ ?_⟩

@@ -89,18 +89,16 @@ theorem ctxOk_of {e : Env} {F : TaskFamily} {D : Nat} (hf : FamCtx e F D) {σ : 
       outRo := hen.outRo }
 
 /-- **The pool's obligation from the context's sources**: the family's facts, the entry's footprint and statics at
-every dispatch entry, the pool's segments for every context meeting `CtxOk` (stage 3), and `hwo`. -/
+every dispatch entry, the pool's segments for every context meeting `CtxOk` (stage 3). -/
 theorem poolCode2R_of {e : Env} {O2 : Oracle} {F : TaskFamily} {D : Nat}
     {R0 : MachineData → BitVec 64 → Option Nat} (he : EnvOk e (poolO e O2)) (hX : ExtTraps (poolO e O2))
     (hok : ProgStoresOk) (hf : FamCtx e F D)
     (hent : ∀ σ t, DispatchPre (poolM e) F D σ e.i0 t → EntryCtx F D (dstate σ t) ∧ StaticsCtx e F D σ t)
-    (hseg : ∀ c : Ctx, c.toEnv = e → CtxOk c → PoolSegs c)
-    (hwo : ∀ (c : Ctx) x ps a f, c.toEnv = e → Inv c.F.n c.T ps → RelP c x ps a f → ps.d = .done →
-      ∀ d ∈ a.ws, ∀ p, x.1.2.own p = .thread d.tid → wRegion e d p) :
+    (hseg : ∀ c : Ctx, c.toEnv = e → CtxOk c → PoolSegs c) :
     PoolCode2R (poolM e) (poolO e O2) e.errno D F (entryG e F R0) :=
   poolCode2R he hX hok (fun σ t ws _ _ _ _ hpre _ hTl hT32 ↦
     have hc := ctxOk_of hf hpre (hent σ t hpre).1 (hent σ t hpre).2 ws hTl hT32
-    ⟨hc, hseg _ rfl hc⟩) hwo
+    ⟨hc, hseg _ rfl hc⟩)
 
 /-! ## The idle pool at the start -/
 

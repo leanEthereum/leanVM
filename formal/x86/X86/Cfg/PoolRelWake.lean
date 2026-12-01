@@ -182,7 +182,12 @@ theorem RelP.wakePub {c : Ctx} {σ : CState} {g : Ghost} {b : Nat → Bool} {ps 
       hold := { hd with sub := fun j r hr ↦ by rw [hpend]; exact hd.sub j r hr, wk := ?_, task := ?_ }
       join := h.join.congr rfl rfl rfl rfl, claimB := ?_, ctrLt := h.ctrLt, ctr := by rw [hcl]; exact h.ctr
       mapped := h.mapped
-      frame := h.frame, apartW := h.apartW, newW := h.newW, wOut := h.wOut, outKeep := h.outKeep, wStk := h.wStk }
+      frame := h.frame, apartW := h.apartW, newW := h.newW, wOut := h.wOut, outKeep := h.outKeep, wStk := h.wStk
+      wOwn := fun k d w' hdk hw' hwk p ho ↦ by
+        rw [hget] at hw'
+        obtain ⟨w, hw0, rfl⟩ := Option.map_eq_some_iff.1 hw'
+        exact h.wOwn k d w hdk hw0 (by rwa [wakeW_eq (p := WPh.work) rfl w] at hwk) p ho
+      ownT := h.ownT }
   · obtain ⟨t, ht, hs, hr⟩ := h.disp
     refine ⟨_, wakeThreads_some ht, ?_, runOk_status _ _ hr⟩
     rw [hs]
@@ -332,7 +337,7 @@ theorem RelP.wakeRun {c : Ctx} (hc : CtxOk c) {σ : CState} {g : Ghost} {b : Nat
         rw [this]
         exact h.ctr hpo
       mapped := h.mapped, frame := h.frame, apartW := h.apartW, newW := h.newW, wOut := h.wOut
-      outKeep := h.outKeep, wStk := h.wStk }⟩
+      outKeep := h.outKeep, wStk := h.wStk, wOwn := h.wOwn, ownT := h.ownT }⟩
   · refine ⟨_, wakeThreads_some ht, ?_, ?_, fun e ↦ absurd (hb.symm.trans e) (by decide)⟩
     · rw [hs, hd]
       exact wakeStatus_self _

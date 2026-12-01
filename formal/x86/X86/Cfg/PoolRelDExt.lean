@@ -194,7 +194,7 @@ theorem RelP.dcall {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f 
         rw [hs'] at htk
         cases htk
       other := hhd.other } ?_ h.ctrLt hctr (r' := ⟨_, dGoal c d' q', dW c, fun _ ↦ True⟩) rfl trivial hev
-    (fun _ ↦ ⟨hst', rfl, rfl, rfl⟩) (fun k d _ hd hdj _ ↦ absurd hdj (h.wk_ne (List.mem_of_getElem? hd)))⟩
+    (fun _ ↦ ⟨hst', rfl, rfl, rfl⟩) (fun k d _ hd hdj _ ↦ absurd hdj (h.wk_ne (List.mem_of_getElem? hd))) h.wOwnD⟩
   intro b hb
   rcases hb with hb | hb
   · exact hclB b hb

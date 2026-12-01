@@ -94,7 +94,7 @@ theorem RelP.local {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Optio
     { words := ?_, len := h.len, nodup := h.nodup, disp := ?_, wk := ?_, none := ?_, budget := ?_,
       busyD := h.busyD, busyW := h.busyW, ghost := ?_, hold := h.hold, join := ?_, claimB := h.claimB,
       ctrLt := h.ctrLt, ctr := h.ctr, mapped := ?_, frame := ?_, apartW := h.apartW, newW := h.newW,
-      wOut := h.wOut, outKeep := ?_, wStk := h.wStk }
+      wOut := h.wOut, outKeep := ?_, wStk := h.wStk, wOwn := h.wOwn, ownT := h.ownT }
   · have hw := h.words
     exact
       { lock := hpool _ _ _ (by decide) (by decide) hw.lock

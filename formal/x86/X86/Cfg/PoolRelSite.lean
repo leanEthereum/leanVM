@@ -97,7 +97,9 @@ theorem RelP.siteS {c : Ctx} (hc : CtxOk c) {x : DState} {ps ps' : PS} {a a' : A
     (hjD : j = c.i0 → t'.status = dStatus ps'.d ∧ r'.goal = dGoal c ps'.d a'.qd ∧ r'.W = dW c ∧
       r'.fr = fun _ ↦ True)
     (hjW : ∀ k d w', a.ws[k]? = some d → d.tid = j → ps'.ws[k]? = some w' → t'.status = wStatus w'.ph ∧
-      r'.goal = wGoal c d (seenOf a'.pub w') w'.ph (a'.qw k) ∧ r'.W = wW c.toEnv d ∧ r'.fr = wFr c.toEnv d) :
+      r'.goal = wGoal c d (seenOf a'.pub w') w'.ph (a'.qw k) ∧ r'.W = wW c.toEnv d ∧ r'.fr = wFr c.toEnv d)
+    (hjO : ∀ (k : Nat) (d : WkD) (w' : Wk), a.ws[k]? = some d → d.tid = j → ps'.ws[k]? = some w' → w'.ph.work = false →
+      ∀ p, g'.own p = .thread j → wRegion c.toEnv d p) :
     RelP c ((σ', g'), x.2) ps' a' (upd f j (some r')) := by
   have hmk : ∀ k, k ≠ j → ∀ p, x.1.2.own p = .thread k → σ'.mem[p]? = x.1.1.mem[p]? := by
     intro k hk p hp
@@ -128,7 +130,21 @@ theorem RelP.siteS {c : Ctx} (hc : CtxOk c) {x : DState} {ps ps' : PS} {a a' : A
       wk := ?_, none := ?_, budget := ?_, busyD := ?_, busyW := ?_, ghost := ghost, hold := hold, join := ?_,
       claimB := claimB, ctrLt := ctrLt, ctr := ctr, mapped := fun p hm ↦ (hdom p).trans (h.mapped p hm),
       frame := ?_, apartW := by rw [hws, hdone, hruns]; exact h.apartW, newW := by rw [hws]; exact h.newW,
-      wOut := by rw [hws]; exact h.wOut, outKeep := ?_, wStk := by rw [hws]; exact h.wStk }
+      wOut := by rw [hws]; exact h.wOut, outKeep := ?_, wStk := by rw [hws]; exact h.wStk
+      wOwn := fun k d w' hd hw' hwk p ho ↦ by
+        rw [hws] at hd
+        by_cases hdj : d.tid = j
+        · exact hjO k d w' hd hdj hw' hwk p (by rw [← hdj]; exact ho)
+        · obtain ⟨w, hw0, hph, -, -⟩ := hW k d w' hd hdj hw'
+          exact h.wOwn k d w hd hw0 (by rw [← hph]; exact hwk) p ((hown p d.tid hdj).mp ho)
+      ownT := fun p k ho ↦ by
+        rw [hws]
+        by_cases hk : k = j
+        · subst hk
+          rcases hWj with ⟨e, -⟩ | ⟨d, hd, e, -⟩
+          · exact .inl e
+          · exact .inr ⟨d, hd, e⟩
+        · exact h.ownT p k ((hown p k hk).mp ho) }
   · obtain ⟨t0, ht0, hs0, hr0⟩ := h.disp
     by_cases hj : j = c.i0
     · subst hj
@@ -249,10 +265,12 @@ theorem RelP.site {c : Ctx} (hc : CtxOk c) {x : DState} {ps ps' : PS} {a a' : Au
     (hjD : j = c.i0 → t'.status = dStatus ps'.d ∧ r'.goal = dGoal c ps'.d a'.qd ∧ r'.W = dW c ∧
       r'.fr = fun _ ↦ True)
     (hjW : ∀ k d w', a.ws[k]? = some d → d.tid = j → ps'.ws[k]? = some w' → t'.status = wStatus w'.ph ∧
-      r'.goal = wGoal c d (seenOf a'.pub w') w'.ph (a'.qw k) ∧ r'.W = wW c.toEnv d ∧ r'.fr = wFr c.toEnv d) :
+      r'.goal = wGoal c d (seenOf a'.pub w') w'.ph (a'.qw k) ∧ r'.W = wW c.toEnv d ∧ r'.fr = wFr c.toEnv d)
+    (hjO : ∀ (k : Nat) (d : WkD) (w' : Wk), a.ws[k]? = some d → d.tid = j → ps'.ws[k]? = some w' → w'.ph.work = false →
+      ∀ p, g'.own p = .thread j → wRegion c.toEnv d p) :
     RelP c ((σ', g'), x.2) ps' a' (upd f j (some r')) :=
   h.siteS hc hinv ht hbj hWj hthr hlive hmem hdom hown hws hlen hdone hruns (by rw [hbud, hspur]) hD hW words ghost
-    hold claimB ctrLt ctr hr' hfrs hev hjD hjW
+    hold claimB ctrLt ctr hr' hfrs hev hjD hjW hjO
 
 end
 

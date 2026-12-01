@@ -94,7 +94,7 @@ theorem RelP.dpublish {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} 
     (fun p k hk ↦ moveG_thread (fun q hq e ↦ hk (by rw [hAo q hq] at e; cases e; rfl)) (fun e ↦ by cases e) p)
     rfl (by simp) rfl rfl rfl (fun hne ↦ absurd rfl hne) ?_ ?_ ?_ ?_ ?_ (by simp) ?_ rfl trivial hev
     (fun _ ↦ ⟨by rw [hst, hph]; rfl, rfl, rfl, rfl⟩)
-    (fun k d _ hd hdj _ ↦ absurd hdj (h.wk_ne (List.mem_of_getElem? hd)))
+    (fun k d _ hd hdj _ ↦ absurd hdj (h.wk_ne (List.mem_of_getElem? hd))) h.wOwnD
   · intro k d w' hd hdj hw'
     obtain ⟨w, hw0, rfl⟩ := hws k w' hw'
     refine ⟨w, hw0, rfl, ?_, rfl⟩

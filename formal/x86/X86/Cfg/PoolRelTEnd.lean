@@ -77,6 +77,14 @@ theorem ownM (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {p : BitVec 64} {k 
   | some _ => rfl
   | none => have := h.ghost.free p hm; rw [ho] at this; cases this
 
+/-- Another thread's bytes keep their owner through a task's end. -/
+theorem ownK (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {k : Nat} (hk : k ≠ j) {p : BitVec 64}
+    (ho : g'.own p = .thread k) : x.1.2.own p = .thread k := by
+  refine Classical.byContradiction fun hne ↦ ?_
+  have := (T.own p fun e ↦ hne (by rw [← e]; exact ho)).2.2.2
+  rw [ho] at this
+  exact hk (Owner.thread.inj this)
+
 theorem frx (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {p : BitVec 64} (h1 : m1.dmem.get? p = Option.none)
     (h2 : (m1'.dmem.get? p).isSome) : x.1.1.mem.get? p = Option.none := by
   rcases T.dom2 p h2 with h3 | h3

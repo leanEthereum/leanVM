@@ -257,7 +257,8 @@ theorem RelP.callW {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f 
     (ghost_clean (a' := a') h.ghost hdom rfl rfl rfl fun j _ hj ↦ h.ghost.dirty j hj)
     ((hold_wk (a' := a') h.hold hw hd hwk hwk' rfl rfl).bud bud) ?_ h.ctrLt ?_
     (r' := ⟨_, wGoal c d (seenOf a.pub w) w'.ph q', wW c.toEnv d, wFr c.toEnv d⟩) rfl hfrs hev
-    (fun he ↦ absurd he hne) ?_⟩
+    (fun he ↦ absurd he hne) ?_
+    (h.wOwnSet hd hw fun _ ↦ ⟨hwk, fun p ho ↦ by rw [hown] at ho; exact ho⟩)⟩
   · intro k' d' w'' hd' hdj hw''
     have hk : k' ≠ k := fun e ↦ by subst e; rw [hd] at hd'; cases hd'; exact hdj rfl
     rw [getElem?_set_ne' hk] at hw''

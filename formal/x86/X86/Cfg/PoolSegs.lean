@@ -46,7 +46,7 @@ structure PoolSegs (c : Ctx) : Prop where
     Mapped s.data.dmem (dFrame c - 8#64) 152 →
     Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .done q', dW c, fun _ ↦ True⟩
   /-- `site_dLockAcq`: after the lock's `cmpxchg` (32), to `started`'s load. -/
-  dLockAcq : ∀ (st : Bool) s, s.pc = dA c.toEnv 32 → DBase c 0 1 s → dJob c false s →
+  dLockAcq : 0 < c.T → ∀ (st : Bool) s, s.pc = dA c.toEnv 32 → DBase c 0 1 s → dJob c false s →
     s.data.status.zf = true →
     Mapped s.data.dmem (dFrame c - 8#64) 152 →
     Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (if st then .publish else .spawn (c.T - 1)) 34, dW c,
@@ -78,7 +78,7 @@ structure PoolSegs (c : Ctx) : Prop where
     Mapped s.data.dmem (dFrame c - 8#64) 152 →
     Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .publish 90, dW c, fun _ ↦ True⟩
   /-- `site_dPubStore`: after a store of the publication (91..95, 97), to the next. -/
-  dPubStore : ∀ q q', ((q = 90 ∧ q' = 91) ∨ (q = 91 ∧ q' = 92) ∨ (q = 92 ∧ q' = 93) ∨ (q = 93 ∧ q' = 94) ∨
+  dPubStore : 0 < c.T → ∀ q q', ((q = 90 ∧ q' = 91) ∨ (q = 91 ∧ q' = 92) ∨ (q = 92 ∧ q' = 93) ∨ (q = 93 ∧ q' = 94) ∨
       (q = 94 ∧ q' = 96) ∨ (q = 96 ∧ q' = 97)) →
     ∀ s, s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s → dJob c false s →
       Mapped s.data.dmem (dFrame c - 8#64) 152 →
@@ -94,7 +94,7 @@ structure PoolSegs (c : Ctx) : Prop where
     Mapped s.data.dmem (dFrame c - 8#64) 152 →
     Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .observe 108, dW c, fun _ ↦ True⟩
   /-- `site_dCtr`: after a load of `counter` (109, 122), to the claim or the wait for the workers. -/
-  dCtr : ∀ q ctr, (q = 108 ∨ q = 121) → ctr < 2 ^ 64 → ∀ s, s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s →
+  dCtr : 0 < c.T → ∀ q ctr, (q = 108 ∨ q = 121) → ctr < 2 ^ 64 → ∀ s, s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s →
     dJob c (q = 121) s → (q = 121 → rq s .r12 = 1#64) → rq s .rax = BitVec.ofNat 64 ctr →
     Mapped s.data.dmem (dFrame c - 8#64) 152 →
     Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c

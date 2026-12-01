@@ -86,7 +86,8 @@ theorem wk_stutter {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop} {x : DState
     (fun _ _ _ ↦ Iff.rfl) rfl rfl rfl rfl rfl (fun _ ↦ ⟨rfl, rfl⟩) ?_ (by rw [hσm]; exact words_qw h.words _)
     (ghost_same h.ghost rfl (fun p ↦ by rw [hσm]) rfl rfl rfl h.ghost.dirty) (hold_qw h.hold _) h.claimB h.ctrLt h.ctr
     (r' := ⟨_, wGoal c d (seenOf a.pub w) w.ph q', wW c.toEnv d, wFr c.toEnv d⟩) rfl hfrs (.done _ hat)
-    (fun he ↦ absurd he hne) ?_) ?_⟩
+    (fun he ↦ absurd he hne) ?_
+    (fun k' d' w'' hd' hdj hw'' hwk p ho ↦ h.wOwn k' d' w'' hd' hw'' hwk p (by rw [hdj]; exact ho))) ?_⟩
   · intro k' d' w'' hd' hdj hw''
     have hk : k' ≠ k := fun e ↦ by subst e; rw [hd] at hd'; cases hd'; exact hdj rfl
     exact ⟨w'', hw'', rfl, rfl, by simp [a', hk]⟩

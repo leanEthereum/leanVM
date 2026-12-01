@@ -114,7 +114,8 @@ theorem wk_quiet3 {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f :
     (ghost_same h.ghost rfl (fun p ↦ by rw [hσm]) rfl rfl rfl h.ghost.dirty)
     (hold_wk3 h.hold hw hd hww htk0 htk rfl rfl) ?_ h.ctrLt hctr
     (r' := ⟨_, wGoal c d (seenOf a.pub w') w'.ph q', wW c.toEnv d, wFr c.toEnv d⟩) rfl hfrs hev
-    (fun he ↦ absurd he hne) ?_)
+    (fun he ↦ absurd he hne) ?_
+    (h.wOwnSet hd hw fun h' ↦ ⟨Bool.eq_false_iff.mpr fun e ↦ (by rw [hww e] at h'; cases h'), fun _ ↦ id⟩))
   · intro k' d' w'' hd' hdj hw''
     have hk : k' ≠ k := fun e ↦ by subst e; rw [hd] at hd'; cases hd'; exact hdj rfl
     rw [getElem?_set_ne' hk] at hw''

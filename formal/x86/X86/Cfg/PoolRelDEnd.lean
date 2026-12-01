@@ -197,7 +197,12 @@ theorem RelP.dEnd {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Option
       budget := ?_, busyD := fun hb ↦ by simp [setB] at hb, busyW := ?_
       ghost := T.ghost hpo rfl rfl fun i hi ↦ absurd (h.ghost.dirty i hi).2.1 hnp, hold := ?_
       join := T.join rfl rfl, claimB := ?_, ctrLt := h.ctrLt, ctr := ?_, mapped := T.mapped, frame := T.frame
-      apartW := T.apartW rfl rfl, newW := h.newW, wOut := h.wOut, outKeep := T.outKeep rfl, wStk := h.wStk }
+      apartW := T.apartW rfl rfl, newW := h.newW, wOut := h.wOut, outKeep := T.outKeep rfl, wStk := h.wStk
+      wOwn := fun k d w hd hw hwk p ho ↦ h.wOwn k d w hd hw hwk p (T.ownK (h.wk_ne (List.mem_of_getElem? hd)) ho)
+      ownT := fun p k ho ↦ by
+        by_cases hk : k = c.i0
+        · exact .inl hk
+        · exact h.ownT p k (T.ownK hk ho) }
   · exact T.words
       { hw with
         counter := by simp only [hnq', ite_false]; exact hc0

@@ -91,7 +91,7 @@ theorem site_wLocal {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hX : ExtTraps
     (words_congr (words_wk h.words hw hs howes rfl rfl) hpoolE hnumE)
     (ghost_same h.ghost rfl hdom' rfl rfl rfl h.ghost.dirty) (hold_wk h.hold hw hd hwk hwk' rfl rfl)
     ?_ h.ctrLt ?_ (r' := ⟨s0, wGoal c d (seenOf a.pub w) w'.ph q', wW c.toEnv d, wFr c.toEnv d⟩)
-    (locOf_after hdom).symm hfr0 hm (fun he ↦ absurd he hne) ?_)⟩
+    (locOf_after hdom).symm hfr0 hm (fun he ↦ absurd he hne) ?_ (h.wOwnSet hd hw fun _ ↦ ⟨hwk, fun _ ↦ id⟩))⟩
   · refine Classical.byContradiction fun hne ↦ hp ?_
     exact hU p (hval p hne).2
   · have := hdom' p

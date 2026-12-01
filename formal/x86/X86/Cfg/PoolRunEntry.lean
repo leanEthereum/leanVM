@@ -381,7 +381,30 @@ theorem entry_I {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) (hs
           exact ⟨fun hr ↦ hc.winApart p hw' (.inl hr), fun ho ↦ hc.winApart p hw' (.inr ho)⟩
         · exact ⟨fun hr ↦ hap p (.inl hr) hu, fun ho ↦ hap p (.inr (.inl ho)) hu⟩
       outKeep := fun p _ _ ↦ by rw [hmem]
-      wStk := hI.wstk }
+      wStk := hI.wstk
+      wOwn := fun k d w hk _ _ p ho ↦ by
+        have hdm : d ∈ c.ws0 := List.mem_of_getElem? hk
+        by_cases hm : (σ.mem.get? p).isSome
+        · exact (entry_own hown hnd hdm hm).mp ho
+        · rw [hown.2.1 p (Option.not_isSome_iff_eq_none.mp hm)] at ho
+          cases ho
+      ownT := fun p j ho ↦ by
+        by_cases hm : (σ.mem.get? p).isSome
+        · obtain ⟨h1, h2, h3, h4, h5⟩ := hown.1 p hm
+          by_cases hb : poolB p
+          · rw [h1 hb] at ho; cases ho
+          by_cases hn : InRange numThreadsAddr 8 p
+          · rw [h2 hn] at ho; cases ho
+          by_cases hr : c.F.ro (dstate σ t) p
+          · rw [h3 hr] at ho; cases ho
+          by_cases hx : ∃ d ∈ c.ws0, wRegion c.toEnv d p
+          · obtain ⟨d, hd, hw⟩ := hx
+            rw [h4 d hd hw] at ho
+            exact .inr ⟨d, hd, Owner.thread.inj ho⟩
+          · rw [h5 hb hn hr fun d hd hw ↦ hx ⟨d, hd, hw⟩] at ho
+            exact .inl (Owner.thread.inj ho).symm
+        · rw [hown.2.1 p (Option.not_isSome_iff_eq_none.mp hm)] at ho
+          cases ho }
 
 /-- **`IA` at `dispatch`'s entry.** -/
 theorem entry_IA {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) (hs : PoolSegs c) {σ : CState}

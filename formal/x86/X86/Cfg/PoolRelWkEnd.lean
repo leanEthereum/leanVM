@@ -110,7 +110,19 @@ theorem RelP.wEnd {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f :
     { words := ?_, len := by simp [h.len], nodup := h.nodup, disp := ?_, wk := ?_, none := ?_
       budget := ?_, busyD := ?_, busyW := ?_, ghost := T.ghost rfl rfl rfl h.ghost.dirty, hold := ?_
       join := T.join rfl rfl, claimB := ?_, ctrLt := h.ctrLt, ctr := ?_, mapped := T.mapped, frame := T.frame
-      apartW := T.apartW rfl rfl, newW := h.newW, wOut := h.wOut, outKeep := T.outKeep rfl, wStk := h.wStk }
+      apartW := T.apartW rfl rfl, newW := h.newW, wOut := h.wOut, outKeep := T.outKeep rfl, wStk := h.wStk
+      wOwn := fun k' d' w' hd' hw' hwk' p ho ↦ by
+        by_cases hk : k' = k
+        · subst hk
+          rw [hwk] at hw'
+          cases hw'
+          simp [WPh.work] at hwk'
+        · exact h.wOwn k' d' w' hd' ((hwset k' w' hk).mp hw') hwk' p
+            (T.ownK (fun e ↦ hk (h.idx_unique hd hd' e)) ho)
+      ownT := fun p k' ho ↦ by
+        by_cases hk : k' = d.tid
+        · exact .inr ⟨d, hdm, hk.symm⟩
+        · exact h.ownT p k' (T.ownK hk ho) }
   · have hW := T.words (words_wk (a' := wEndAux a k s e m1 m1') h.words hw
       (w' := ⟨.observe, w.cur⟩) (by rw [hph]; rfl) (by simp [Wk.owes, hph, WPh.work]) rfl rfl)
     exact ⟨hW.lock, hW.pub, hW.sleeping, hW.started, hW.panic, hW.counter, hW.running, hW.fn, hW.data, hW.n, hW.thr,

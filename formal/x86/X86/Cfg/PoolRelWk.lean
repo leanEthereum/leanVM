@@ -55,6 +55,28 @@ theorem RelP.idx_unique {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → 
   have hk : k' < (a.ws.map WkD.tid).length := (List.getElem?_eq_some_iff.mp h2).1
   exact (hn.getElem?_inj hk).mp (h2.trans h1.symm)
 
+/-- **`RelP.site`'s ownership premise for worker `k`** set to `w'`: when `w'` is outside its drain, `w` was too and
+the worker gained no byte. -/
+theorem RelP.wOwnSet {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (h : RelP c x ps a f)
+    {k : Nat} {d : WkD} {w w' : Wk} (hd : a.ws[k]? = some d) (hw : ps.ws[k]? = some w) {g' : Ghost}
+    (hph : w'.ph.work = false → w.ph.work = false ∧ ∀ p, g'.own p = .thread d.tid → x.1.2.own p = .thread d.tid) :
+    ∀ (k' : Nat) (d' : WkD) (w'' : Wk), a.ws[k']? = some d' → d'.tid = d.tid → (ps.ws.set k w')[k']? = some w'' →
+      w''.ph.work = false → ∀ p, g'.own p = .thread d.tid → wRegion c.toEnv d' p := by
+  intro k' d' w'' hd' hdj hw'' hwk p ho
+  obtain rfl := h.idx_unique hd hd' hdj
+  rw [hd] at hd'
+  cases hd'
+  rw [List.getElem?_set_self (List.getElem?_eq_some_iff.mp hw).1] at hw''
+  cases hw''
+  obtain ⟨h1, h2⟩ := hph hwk
+  exact h.wOwn _ _ w hd hw h1 p (h2 p ho)
+
+/-- **`RelP.site`'s ownership premise for the dispatcher**: no worker is the main thread. -/
+theorem RelP.wOwnD {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (h : RelP c x ps a f)
+    {ps' : PS} {g' : Ghost} : ∀ (k : Nat) (d : WkD) (w' : Wk), a.ws[k]? = some d → d.tid = c.i0 → ps'.ws[k]? = some w' →
+      w'.ph.work = false → ∀ p, g'.own p = .thread c.i0 → wRegion c.toEnv d p :=
+  fun _ _ _ hd hdj ↦ absurd hdj (h.wk_ne (List.mem_of_getElem? hd))
+
 omit [Host] in
 /-- **A step that writes no memory**: its frame. -/
 theorem poolStepA_quiet {F : TaskFamily} {m0 : MachineData} {U : BitVec 64 → Prop} {σ σ' : CState} {g : Ghost}
@@ -90,7 +112,7 @@ theorem wk_quiet {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f : 
     rfl rfl (fun _ ↦ ⟨rfl, rfl⟩) ?_ (by rw [hσm]; exact words_wk h.words hw hs howes rfl rfl)
     (ghost_same h.ghost rfl (fun p ↦ by rw [hσm]) rfl rfl rfl h.ghost.dirty) (hold_wk h.hold hw hd hwk hwk' rfl rfl)
     ?_ h.ctrLt ?_ (r' := ⟨_, wGoal c d (seenOf a.pub w) w'.ph q', wW c.toEnv d, wFr c.toEnv d⟩) rfl hfrs hev
-    (fun he ↦ absurd he hne) ?_)
+    (fun he ↦ absurd he hne) ?_ (h.wOwnSet hd hw fun _ ↦ ⟨hwk, fun _ ↦ id⟩))
   · intro k' d' w'' hd' hdj hw''
     have hk : k' ≠ k := fun e ↦ by subst e; rw [hd] at hd'; cases hd'; exact hdj rfl
     rw [getElem?_set_ne' hk] at hw''

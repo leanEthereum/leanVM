@@ -39,7 +39,7 @@ theorem RelP.dstep {c : Ctx} (hc : CtxOk c) {x : DState} {ps ps' : PS} {a a' : A
     (fun hne ↦ absurd rfl hne)
     (fun k d w' hd _ hw' ↦ ⟨w', by rw [← hpws]; exact hw', rfl, by rw [hpub], by rw [hqw]⟩) words ghost hold claimB
     ctrLt ctr rfl trivial hev (fun _ ↦ ⟨hst, rfl, rfl, rfl⟩)
-    (fun k d _ hd hdj _ ↦ absurd hdj (h.wk_ne (List.mem_of_getElem? hd)))
+    (fun k d _ hd hdj _ ↦ absurd hdj (h.wk_ne (List.mem_of_getElem? hd))) h.wOwnD
 
 /-- **A dispatcher's step writing nothing**, from a control point without a task outside `publish` to `d'` (also
 without a task, outside `publish`, as far past `publish` as it). -/
