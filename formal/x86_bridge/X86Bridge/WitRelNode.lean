@@ -18,15 +18,16 @@ open X86Bridge.EndModel (NodeRel formalOut)
 open X86Bridge.EndOut (OutRel)
 open X86Bridge.BatchAD (vE)
 
-/-- **`NodeRel` from the model's pins**: the node model on a decoded input and `formal/`'s `aggregate` and prove fail
-together or agree, given the pins on the callees, the deployed limits, `hnz`, and the prover's obligations. -/
+/-- **`NodeRel` from the model's pins**: the node model on a decoded input within the deployed limit and `formal/`'s
+`aggregate` and prove fail together or agree, given the pins on the callees, the deployed limits, `hnz` (`NoZeroDa`),
+and the prover's obligations. -/
 theorem nodeRel_of {hHost : XHost} {F : Fns} {c : CompiledV}
     (gf : GFacts c gTable (deployedSeed guestProgram))
     (P : NodePins hHost F gTable (deployedSeed guestProgram) (progOf c).nTable (progOf c).iv
       (X86.Pilot.NodeAggModel.tz (progOf c).nOps))
     (Lm : NodeDeployed (hHost := hHost) c) (hnz : NoZeroDa c) (PO : ProveObl F (guestOfC c))
     (CV : ChildrenVerified F c) : NodeRel F c := by
-  intro input i hdec
+  intro input i hdec hlen
   have hD : Decode.decodeW (varsOf c) input = some (EndDecode.inputOf i) := by
     rw [EndDecode.decodeW_eq, hdec]
     rfl
@@ -52,10 +53,10 @@ theorem nodeRel_of {hHost : XHost} {F : Fns} {c : CompiledV}
       exfalso
       obtain ⟨rx, rs, csums, carried, pis, ws, das, bh, pick', defer, pi, ht, hg, -⟩ := run_hints' hr
       obtain ⟨chs, hchs⟩ := CV input i hdec (by simp [hr])
-      obtain ⟨node, hn⟩ := agg_of_trace gf hdl P' (Lm.input input i hdec) hchs ht hg
+      obtain ⟨node, hn⟩ := agg_of_trace gf hdl P' (Lm.input input i hdec hlen) hchs ht hg
       rw [hagg] at hn
       cases hn
-  · have hL := nodeLimits_of Lm hnz hdec hagg
+  · have hL := nodeLimits_of Lm hnz hdec hlen hagg
     have hfo : formalOut (EndDecode.inputOf i).toInput =
         (guestProve (m := Id) keccakF1600 guestProgram node.statement node.witness
           (EndDecode.inputOf i).toInput.logInvRate (2 ^ 64 - 1)).map

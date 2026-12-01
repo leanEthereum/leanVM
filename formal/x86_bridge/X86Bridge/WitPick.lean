@@ -8,12 +8,13 @@ public import LeanVM.FvEntry.Node
 The binary pushes the index of the first child with a DA root (`da_pick`, the children's count if none has one).
 `formal/`'s `daPick` (no DA matrix) is the children's count if the statement's DA digest is zeros, else the first
 child whose DA digest is the statement's. They agree (`daPick_of`) where the published root is the first child's and
-no root's DA digest is zeros (`hnz`: a Keccak-256 output of zeros; `formal/` and the binary differ there).
+that root's DA digest is not zeros (`hnz`); they differ exactly where it is (the binary picks the child, `formal/` the
+node's own slot).
 
-**`hnz` is an open assumption.** It is a Keccak-256 non-preimage fact (no decodable child root's digest is the zero
-digest) that no theorem proves, and neither `NodeRel` nor `fvEndStatementG` states it. A model of the node faithful to
-the binary (`X86Open`) satisfies `NodeRel` only where it holds, so `X86Open` and `NodeRel` are jointly dischargeable
-only under it, or once `formal/`'s `daPick` follows the binary (the first child with a root).
+**`hnz` is assumed, not proved.** The end theorem takes it as `NoZeroDa` (`WitRelTop`). It is not a computational
+assumption (a 32-byte root with a zero digest may exist), so it goes only once the picks agree on every input:
+`formal/`'s `daPick` follows the binary (the first child with a root), or the binary picks the node's own slot where
+that root's digest is zero.
 -/
 
 @[expose] public section
@@ -43,7 +44,7 @@ is zeros. -/
 theorem daPick_of {s : NodeStatement} {w : NodeWitness} (roots : List (Option Digest)) (hm : w.daMatrix = none)
     (hch : w.children.map (·.statement.claims.daDigest) = roots.map daDigest)
     (hs : s.claims.daDigest = daDigest ((roots.find? Option.isSome).bind id))
-    (hnz : ∀ r, some r ∈ roots → daDigest (some r) ≠ zeroDigest) :
+    (hnz : ∀ r, (roots.find? Option.isSome).bind id = some r → daDigest (some r) ≠ zeroDigest) :
     daPick s w = (roots.findIdx? Option.isSome).getD roots.length := by
   have hn : w.children.length = roots.length := by simpa using congrArg List.length hch
   unfold daPick
@@ -61,7 +62,7 @@ theorem daPick_of {s : NodeStatement} {w : NodeWitness} (roots : List (Option Di
       cases o with
       | none => simp at this
       | some r => exact ⟨r, rfl⟩
-    have hz := hnz r (List.mem_of_find?_eq_some hf)
+    have hz := hnz r (by rw [hf]; rfl)
     rw [hf] at hs
     simp only [Option.bind_some, id] at hs
     have hb : (s.claims.daDigest == zeroDigest) = false := by rw [hs, beq_eq_false_iff_ne]; exact hz

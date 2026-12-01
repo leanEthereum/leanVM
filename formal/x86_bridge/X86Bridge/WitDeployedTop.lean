@@ -7,8 +7,8 @@ public import X86Bridge.PlanBridge
 /-!
 # `NodeDeployed` from `NodeDeployedB`
 
-`nodeDeployed_of`: the plan's claim lists fit `u64` and the node's counts are `u32` where a decoded input is under
-`2^32` bytes.
+`nodeDeployed_of`: the plan's claim lists fit `u64` and the node's counts are `u32` where a decoded input is within
+the deployed limit (`X86.End.maxInputBytes`).
 -/
 
 @[expose] public section
@@ -26,7 +26,7 @@ theorem sum_map_len {α β : Type} (l : List β) (f : β → List α) :
 
 theorem small_scheme {α : Type} [BEq α] (key : α → List UInt8) (rawC sigs : List α) (ch : List (List α))
     (declared : List α) (hd : declared = declaredClaims key rawC ch) (hs : sigs.length ≤ rawC.length)
-    (hb : rawC.length + (ch.map List.length).sum < 2 ^ 26) :
+    (hb : rawC.length + (ch.map List.length).sum ≤ 2 ^ 26) :
     declared.length + (coveragePlan declared sigs ch).duplicates.length < 2 ^ 32 := by
   have h1 := declaredClaims_length key rawC ch
   have h2 := coveragePlan_dups declared sigs ch
@@ -34,7 +34,7 @@ theorem small_scheme {α : Type} [BEq α] (key : α → List UInt8) (rawC sigs :
   omega
 
 theorem allOf_lt {α : Type} (key : α → List UInt8) (raw : List α) (ch : List (List α))
-    (h : raw.length + (ch.map List.length).sum < 2 ^ 26) :
+    (h : raw.length + (ch.map List.length).sum ≤ 2 ^ 26) :
     (X86.Pilot.PBModel.allOf (raw.map key) (ch.map (List.map key))).length < X86.Pilot.PBModel.umax := by
   unfold X86.Pilot.PBModel.allOf
   rw [X86Bridge.Plan.firsts_eq, List.length_append, List.length_map, List.length_flatten, List.map_map]
@@ -46,9 +46,9 @@ theorem allOf_lt {α : Type} (key : α → List UInt8) (raw : List α) (ch : Lis
   unfold X86.Pilot.PBModel.umax
   omega
 
-/-- **The node's counts are `u32`** where the decoded input is under `2^32` bytes. -/
+/-- **The node's counts are `u32`** where the decoded input is within the deployed limit. -/
 theorem small_of {c : CompiledV} {input : List UInt8} {i : InputW} (hdec : decodeW (varsOf c) input = some i)
-    (hb : input.length < 2 ^ 32) {node : Node}
+    (hb : input.length ≤ X86.End.maxInputBytes) {node : Node}
     (hagg : aggregate gTable.toList gTable (deployedSeed guestProgram) (EndDecode.inputOf i).toInput = .ok node) :
     Small node.statement node.witness := by
   have F := aggregate_ok hagg
@@ -106,11 +106,11 @@ theorem small_of {c : CompiledV} {input : List UInt8} {i : InputW} (hdec : decod
       (n := c.statement.claims.sphincs.length) (by rw [← hcsl]; exact List.mem_map_of_mem hc)
     omega
 
-/-- **`NodeDeployed` from the bound on the input's length.** -/
+/-- **`NodeDeployed` from the room for the signers**, on the inputs within the deployed limit. -/
 theorem nodeDeployed_of {hHost : XHost} {c : CompiledV} (h : NodeDeployedB (hHost := hHost) c) :
     NodeDeployed (hHost := hHost) c where
-  input input i hdec := by
-    have cnt := counts_of hdec (h.bound input i hdec)
+  input input i hdec hlen := by
+    have cnt := counts_of hdec hlen
     refine ⟨allOf_lt xmssKey _ _ ?_, allOf_lt sphincsKey _ _ ?_, h.room.xmss input i hdec,
       h.room.sphincs input i hdec⟩
     · have hr : (rawOf (EndDecode.inputOf i).toInput.xmss).length = (EndDecode.inputOf i).toInput.xmss.length := by
@@ -122,7 +122,7 @@ theorem nodeDeployed_of {hHost : XHost} {c : CompiledV} (h : NodeDeployedB (hHos
         simp [rawOf]
       rw [hr, sum_map_len]
       omega
-  small input i hdec node hagg := small_of hdec (h.bound input i hdec) hagg
+  small input i hdec hlen node hagg := small_of hdec hlen hagg
 
 end X86Bridge.Wit
 

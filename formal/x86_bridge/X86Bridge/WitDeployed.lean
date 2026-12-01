@@ -7,10 +7,12 @@ public import X86Bridge.WitRelTop
 /-!
 # The deployed limits from one bound on the input's length
 
-`NodeDeployedB`: a decoded input is under `2^32` bytes (a `u32` length), and a memory with the image holds each
-signer's element (satisfiable: a loaded image leaves room). `nodeDeployed_of` derives from them what `NodeDeployed`
-asked: the plan's claim lists fit `u64` (`InputLimits.nX`, `nS`) and the node's counts are `u32` (`Small`). The decoder
-reads at least `64` bytes per signer and per claim (`decodeW_total`), so the claims that enter are fewer than `2^26`.
+The input's length is at most `X86.End.maxInputBytes` (`2^32`), the end statement's deployed limit
+(`X86.End.Args.inputMax`): the decoder itself bounds no total length. `NodeDeployedB`: a memory with the image holds
+each signer's element (`NodeRoom`, proved: `WitRoom.nodeRoom`). `nodeDeployed_of` derives from them what
+`NodeDeployed` asks on the inputs within the limit: the plan's claim lists fit `u64` (`InputLimits.nX`, `nS`) and the
+node's counts are `u32` (`Small`). The decoder reads at least `64` bytes per signer and per claim (`decodeW_total`), so
+at most `2^26` claims enter.
 -/
 
 @[expose] public section
@@ -30,9 +32,9 @@ structure NodeRoom {hHost : XHost} (c : CompiledV) : Prop where
     ∃ p : MachineData × BitVec 64, X86.Code.ImageLoaded p.1 ∧ Mapped p.1.dmem p.2 7804 ∧
       X86.Pilot.ADCallees.bytesAt p.1.dmem p.2 7804 = X86.Pilot.FvPModel.sElem s
 
-/-- **The deployed limits**: a decoded input is under `2^32` bytes, and the image leaves room for the signers. -/
+/-- **The deployed limits beyond the input's length**: the image leaves room for the signers. The length bound is the
+end statement's precondition (`X86.End.Args.inputMax`), not a property of the decoder. -/
 structure NodeDeployedB {hHost : XHost} (c : CompiledV) : Prop where
-  bound : ∀ (input : List UInt8) (i : InputW), decodeW (varsOf c) input = some i → input.length < 2 ^ 32
   room : NodeRoom (hHost := hHost) c
 
 theorem sum_ge_mem {l : List ℕ} {n : ℕ} (h : n ∈ l) : n ≤ l.sum := by
@@ -45,14 +47,15 @@ theorem sum_ge_mem {l : List ℕ} {n : ℕ} (h : n ∈ l) : n ≤ l.sum := by
     · have := ih h
       omega
 
-/-- **The claims that enter are fewer than `2^26`.** -/
+/-- **At most `2^26` claims enter.** -/
 theorem counts_of {c : CompiledV} {input : List UInt8} {i : InputW} (hdec : decodeW (varsOf c) input = some i)
-    (hb : input.length < 2 ^ 32) :
+    (hb : input.length ≤ X86.End.maxInputBytes) :
     (EndDecode.inputOf i).toInput.xmss.length + ((EndDecode.inputOf i).toInput.children.map
         fun x => x.1.leanXmss.length).sum +
       ((EndDecode.inputOf i).toInput.sphincs.length + ((EndDecode.inputOf i).toInput.children.map
-        fun x => x.1.leanSphincs.length).sum) < 2 ^ 26 := by
+        fun x => x.1.leanSphincs.length).sum) ≤ 2 ^ 26 := by
   have h := decodeW_total hdec
+  have hb' : input.length ≤ 2 ^ 32 := hb
   have e1 : (EndDecode.inputOf i).toInput.xmss.length = i.xmss.length := by
     simp [Decode.InputW.toInput, EndDecode.inputOf]
   have e2 : (EndDecode.inputOf i).toInput.sphincs.length = i.sphincs.length := by

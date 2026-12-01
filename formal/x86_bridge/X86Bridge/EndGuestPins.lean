@@ -8,10 +8,10 @@ public import X86.Pilot.NonVacuity
 # The end statement with the node's obligation from the model's pins
 
 `fvEndStatementN` is `EndSpec.fvEndStatementG` with `hN : NodeRel M.F (cvOf Decode.guestW)` replaced by what
-`Wit.nodeRel_of` derives it from: a choice of each callee model of `M.F` (`hplan` to `hwitC`, each tied to its
-callee's contract), the input's deployed limits (`NodeDeployed`), the Keccak non-preimage fact `hnz`, and the prover's
-obligations (`ProveObl`, `ChildrenVerified`). The guest's values (`GFacts`) are discharged from
-`GuestTable.progOf_guest`.
+`Wit.nodeRel_of` derives it from: a choice of each callee model of `M.F` (`hplan` to `hwitC`, each tied to its callee's
+contract), the input's deployed limits (`NodeDeployed`), `hnz` (`NoZeroDa`, where `formal/`'s `daPick` is the binary's
+`da_pick`), and the prover's obligations (`ProveObl`, `ChildrenVerified`). The guest's values (`GFacts`) are discharged
+from `GuestTable.progOf_guest`.
 -/
 
 @[expose] public section
@@ -45,8 +45,8 @@ theorem gFacts_guest : GFacts (cvOf Decode.guestW) gTable (deployedSeed guestPro
 Assumed (beyond `fvEndStatementG`'s `hx`, `hC`, `hKn`, `hKf`): each callee model of `M.F` on its shape (`hplan` the
 plan, `hwit` the signer tasks, `hdc` the claim's cells, `hda` `da::digest`, `hdig` `statement_digest`, `hsums`
 `bytecode_sums` and `from_sums`, `hbatch` the batching, `hwitC` the child task); `hlim` the input's deployed limits;
-`hnz` that no child root's DA digest is zeros (Keccak); `PO` the prover's phases; `CV` that the guest rejects a child
-`formal/`'s `childOf` does. -/
+`hnz` that the published child root's DA digest is not zeros (`NoZeroDa`); `PO` the prover's phases; `CV` that where
+the model returns `formal/`'s `childOf` accepts every child (`ChildrenVerified`). -/
 theorem fvEndStatementN {M : Ms} {Kn : Nat} (hKn : 1800 ≤ Kn) (hKf : FvPDefs.frame + 8 + Kn ≤ kEnd)
     (hx : ∀ (hX : XHost) (hAl : AllocModel), Host.prog = X86.Code.prog → Assumptions → @X86Open hX hAl M kEnd Kn)
     (hC : CountOk M.F)

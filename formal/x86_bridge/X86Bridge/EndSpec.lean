@@ -24,8 +24,9 @@ public import X86.Pilot.EndGateMem
   null page, `EndAssume.wLo_of_args`, `EndAssume.e8_of`), the image apart from the writable ranges (`imgSep_of`,
   with `imageEnds` proved on the image), the node's stack `Kn` within the frame, the model's `count` the image's
   `g_pow` (`CountOk`), and the model's answer not `Error::Prove` (from `End.Pre` by `EndModel.fvModel_ne_prove`);
-* the postcondition (`endPost_of`): the model's answer is `fvProve`'s (`EndModel.fvModel_eq`, on every input), its
-  codes kept (`EndOut.code_errOf`), and the frame's writable ranges inside `End.Changes`.
+* the postcondition (`endPost_of`): the model's answer is `fvProve`'s (`EndModel.fvModel_eq`, on every input within
+  the deployed limit `End.Args.inputMax` gives), its codes kept (`EndOut.code_errOf`), and the frame's writable ranges
+  inside `End.Changes`.
 
 **What is assumed.** The x86 side proves no contract of `leanvm_fv_prove` today: `X86Open.fv` is the function's
 whole contract, a hypothesis. Its code changed with the verification-stabilized binary (it calls `fv_entry::prove`,
@@ -34,8 +35,8 @@ whose path reaches the ingested `stable_parallel::dispatch`), so its proof (`lea
 most 1, the `IN_TASK` byte clear, the statics apart from the stack, the registry and every live block), which
 `fvPre_of` derives from `End.PreS` (`EndAssume.amb_of_args`). The bridge's own obligations: the node (`NodeRel`), the
 model's `count` (`CountOk`), the guest's decoding (`compiledOf`, with `varsOf c = vars0`; both discharged in
-`EndGuest`), the node's stack within the frame. Open and stated by no hypothesis: the Keccak non-preimage fact behind
-`NodeRel` (`Wit.daPick_of`'s `hnz`, in `WitPick`: no decodable child root's DA digest is zeros).
+`EndGuest`), the node's stack within the frame. `NodeRel` is over the inputs within the deployed limit
+(`End.maxInputBytes`, `End.Args.inputMax`).
 -/
 
 @[expose] public section
@@ -268,6 +269,11 @@ theorem fvEnd {M : Ms} {c : CompiledV} {Kn : Nat} (hKn : 1800 ≤ Kn)
   have hans : ∀ m, End.Pre (fvTarget Decode.guestBytes) stackBytes m →
       (FvPDefs.ans M m).mapError errOf = (fvTarget Decode.guestBytes).fvProve (End.inputOf m) (End.capOf m) := by
     intro m hp
+    have hlen : (FvPDefs.inputOf m).length ≤ maxInputBytes := by
+      have e : (FvPDefs.inputOf m).length = (reg m .rcx).toNat := by
+        simp [FvPDefs.inputOf, FvPDefs.iN, bytesOf]
+      rw [e]
+      exact hp.1.inputMax
     have hg : FvPDefs.guestOf m = Decode.guestBytes := by
       unfold FvPDefs.guestOf
       rw [show FvPDefs.gN m = Decode.guestBytes.length from hp.1.guestLen]
@@ -276,7 +282,7 @@ theorem fvEnd {M : Ms} {c : CompiledV} {Kn : Nat} (hKn : 1800 ≤ Kn)
     have e1 : End.inputOf m = FvPDefs.inputOf m := rfl
     have e2 : End.capOf m = FvPDefs.oN m := rfl
     rw [e0, e1, e2, FvPDefs.ans, hg]
-    exact fvModel_eq hG hV hN (FvPDefs.inputOf m) (FvPDefs.oN m)
+    exact fvModel_eq hG hV hN (FvPDefs.inputOf m) hlen (FvPDefs.oN m)
   have hok : ∀ m, End.Pre (fvTarget Decode.guestBytes) stackBytes m → FvPDefs.ans M m ≠ .error .prove := by
     intro m hp hpr
     apply hp.2
