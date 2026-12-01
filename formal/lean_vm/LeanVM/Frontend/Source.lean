@@ -1,9 +1,9 @@
 /-
   LeanVM.Frontend.Source
 
-  The zkDSL source AST of a program after placeholder substitution, as the Rust parser builds it
-  (`crates/zkdsl_compiler/src/ast.rs`), and the syntactic passes the compiler runs on it before
-  lowering: substitution, free variables, the inline-safety test.
+  The zkDSL source AST of a program after placeholder substitution, as `LeanVM.Frontend.Parse`
+  builds it, and the syntactic passes the compiler runs on it before lowering: substitution, free
+  variables, the inline-safety test.
 -/
 
 module
@@ -13,12 +13,11 @@ public import Init
 /-!
 # The zkDSL source AST
 
-A transcription of `crates/zkdsl_compiler/src/ast.rs`: what
-`zkdsl_compiler::parse_with_replacements` returns. Placeholders and scalar global constants are
-already substituted textually, `match` arms are already expanded per integer, and `x OP= e` is
-already `x = x OP (e)`; constant arrays stay named (`Program.constArrays`). A keyword argument
-`key=value` is the call `__kw_key(value)`, as the parser writes it. The guest's AST is generated data
-(`LeanVM.Guest.Data.Source`), not trusted: a parser bug can only make a later proof fail.
+What `LeanVM.Frontend.parse` returns, after `crates/zkdsl_compiler/src/ast.rs`. Placeholders and
+scalar global constants are already substituted textually, `match` arms are already expanded per
+integer, and `x OP= e` is already `x = x OP (e)`; constant arrays stay named
+(`Program.constArrays`). A keyword argument `key=value` is the call `__kw_key(value)`, as the parser
+writes it.
 
 The passes below are those of `ast.rs`, `parser/subst.rs` and `parser/consts.rs`, used by the
 expansion (`LeanVM.Frontend.Expand`): `Stmt.substList` (`subst_stmts`), `Expr.constInt`
