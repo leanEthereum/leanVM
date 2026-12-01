@@ -8,10 +8,10 @@ public import X86.Cfg.TsoKrakenSim
 # The pool's oracle meets `OracleExtendI` (`oracleExtendI_poolOracleR`)
 
 `pthread_create` is the `idle` function. A futex or attr call on the larger state reads only bytes the call on the
-smaller one found mapped (the futex word, the attr, the return address and `errno`, which `poolOracleR` asks
-mapped), so they are not added bytes and hold the same values: its outcomes are the same up to the added bytes, which
-it does not write (`back_mem`). A `pthread_create` call is one with no added bytes: the two states differ only in the
-threads' memory field and in other running threads, which the call neither reads nor changes.
+smaller one found mapped (the futex word, the attr, the stack window, the return address and `errno`, which
+`poolOracleR` asks mapped), so they are not added bytes and hold the same values: its outcomes are the same up to the
+added bytes, which it does not write (`back_mem`). A `pthread_create` call is one with no added bytes: the two states
+differ only in the threads' memory field and in other running threads, which the call neither reads nor changes.
 -/
 
 namespace X86.Conc
@@ -74,6 +74,12 @@ theorem mapped_tr {m m' : DataMem} {a : BitVec 64} {n : Nat} (hm : Mapped m a n)
     (h : ∀ p, (m.get? p).isSome → m'.get? p = m.get? p) : Mapped m' a n :=
   fun k hk ↦ by rw [h _ (hm k hk)]; exact hm k hk
 
+theorem rScratch_mapped {errno : BitVec 64 → BitVec 64 → Prop} {stack : Nat} {d : DataMem} {t : Thread}
+    (hw : Mapped d (rspOf t.cpu - BitVec.ofNat 64 stack) (stack + 8)) (he : ∀ p, errno t.fs p → (d.get? p).isSome) :
+    ∀ p, rScratch errno stack t p → (d.get? p).isSome
+  | p, .inl h => isSome_of_mapped hw (InRange.mono h (by omega))
+  | p, .inr h => he p h
+
 /-- **A call on the larger state seen on the smaller one**: its memory with the added bytes removed. -/
 theorem back_mem {fp X : BitVec 64 → Prop} {σ σr σr' : CState} {T : Nat → Option Thread}
     (hl : σr.live = σ.live) (hXn : ∀ p, X p → σ.mem.get? p = none)
@@ -96,19 +102,20 @@ theorem back_mem {fp X : BitVec 64 → Prop} {σ σr σr' : CState} {T : Nat →
     rw [hnX p hx]
 
 /-- **The pool's oracle does not see bytes it is not given**, `pthread_create` called with none added. -/
-theorem oracleExtendI_poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop)
+theorem oracleExtendI_poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop) (stack : Nat)
     (ext : Int64 → Option PoolFn) :
-    OracleExtendI (poolOracleR stk img errno ext) (fun a ↦ ext a = some .create) := by
-  intro a k σ σr X hl hk hj hXn hnX _ hid ⟨σ0, ⟨f, t, hf, ht, he⟩, t1, ht1, hret, herr⟩
+    OracleExtendI (poolOracleR stk img errno stack ext) (fun a ↦ ext a = some .create) := by
+  intro a k σ σr X hl hk hj hXn hnX _ hid ⟨σ0, ⟨f, t, hf, ht, he⟩, t1, ht1, hwin, herr⟩
   rw [ht] at ht1; cases ht1
   rw [ht] at hk
   obtain ⟨d, htr⟩ := normT_some hk
   have hsame : ∀ p, (σ.mem.get? p).isSome → σr.mem.get? p = σ.mem.get? p := fun p hp ↦
     hnX p fun hx ↦ by rw [hXn p hx] at hp; cases hp
-  have hretr := retOf_tdata (t := t) hret hsame
-  have hR : ∃ t, σr.threads k = some t ∧ Mapped σr.mem (rspOf t.cpu) 8 ∧
+  have hretr := retOf_tdata (t := t) (mapped_ret_of_win hwin) hsame
+  have hsc := rScratch_mapped hwin herr
+  have hR : ∃ t, σr.threads k = some t ∧ Mapped σr.mem (rspOf t.cpu - BitVec.ofNat 64 stack) (stack + 8) ∧
       ∀ p, errno t.fs p → (σr.mem.get? p).isSome :=
-    ⟨_, htr, mapped_tr hret hsame, fun p hp ↦ by rw [hsame p (herr p hp)]; exact herr p hp⟩
+    ⟨_, htr, mapped_tr hwin hsame, fun p hp ↦ by rw [hsame p (herr p hp)]; exact herr p hp⟩
   cases f with
   | create =>
     have hX0 : ∀ p, ¬ X p := hid hf
@@ -144,7 +151,7 @@ theorem oracleExtendI_poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec
     rcases hcr' with ⟨hlv', kk, t', u, hkk, hnone', hth', hrt', hrax', hnew', hfp', hfr'⟩ | rfl
     · refine ⟨⟨σr'.mem, setThread (setThread σ.threads k t') kk u, σr'.live⟩, ⟨⟨.create, t, hf, ht, hmp', .inl ⟨hlv',
         kk, t', u, hkk, hn2 kk hkk hnone', rfl, hrt', hrax', ⟨hnew'.pc, hnew'.arg, hnew'.run, hnew'.df, hnew'.align,
-        hnew'.stackNw, hnew'.tlsNw, hnew'.apart, hnew'.stack, hnew'.tlsFresh, hnew'.tls⟩, hfp', hfr'⟩⟩, t, ht, hret,
+        hnew'.stackNw, hnew'.tlsNw, hnew'.apart, hnew'.stack, hnew'.tlsFresh, hnew'.tls⟩, hfp', hfr'⟩⟩, t, ht, hwin,
         herr⟩, rfl, ?_, fun j hjk hn ↦ ?_, fun p hx ↦ absurd hx (hX0 p), fun _ _ ↦ rfl⟩
       · rw [hth']
         show normT (setThread (setThread thr k t') kk u k) = normT (setThread (setThread σ.threads k t') kk u k)
@@ -155,7 +162,7 @@ theorem oracleExtendI_poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec
         by_cases hjkk : j = kk
         · subst hjkk; simp [setThread]
         · rw [setThread_ne hjkk, setThread_ne hjkk, setThread_ne hjk, setThread_ne hjk]; exact hn
-    · refine ⟨abortAt σ k t, ⟨⟨.create, t, hf, ht, hmp', .inr rfl⟩, t, ht, hret, herr⟩, rfl, ?_,
+    · refine ⟨abortAt σ k t, ⟨⟨.create, t, hf, ht, hmp', .inr rfl⟩, t, ht, hwin, herr⟩, rfl, ?_,
         fun j hjk hn ↦ ?_, fun p hx ↦ absurd hx (hX0 p), fun _ _ ↦ rfl⟩
       · simp [abortAt, setThread, normT]
       · dsimp only [abortAt]
@@ -164,10 +171,10 @@ theorem oracleExtendI_poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec
     obtain ⟨h0, -, hbr⟩ := he
     refine ⟨?_, ?_⟩
     · rcases hbr with ⟨h1, h2, v, hv, -⟩ | ⟨h1, h2, -⟩
-      · obtain ⟨σr', hc⟩ := futexWait_total (stk := stk) (img := img) (scratch := fun t ↦ errno t.fs) hf htr h0 h1 h2
+      · obtain ⟨σr', hc⟩ := futexWait_total (stk := stk) (img := img) (scratch := rScratch errno stack) hf htr h0 h1 h2
           (futexWord_tr hv hsame)
         exact ⟨σr', hc, hR⟩
-      · obtain ⟨σr', hc⟩ := futexWake_total (stk := stk) (img := img) (scratch := fun t ↦ errno t.fs) hf htr h0 h1 h2
+      · obtain ⟨σr', hc⟩ := futexWake_total (stk := stk) (img := img) (scratch := rScratch errno stack) hf htr h0 h1 h2
         exact ⟨σr', hc, hR⟩
     rintro σr' ⟨⟨f', tr', hf', htr', he'⟩, -⟩
     rw [hf] at hf'; cases hf'
@@ -179,19 +186,19 @@ theorem oracleExtendI_poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec
         · exact ⟨v, hv⟩
         · exact absurd (h1.symm.trans h1') (by decide)
       obtain rfl : v = v' := Option.some.inj ((futexWord_tr hv hsame).symm.trans hv')
-      obtain ⟨hW, hX1, hX2⟩ := back_mem (T := setThread σ.threads k t') hl hXn hnX herr hw'
+      obtain ⟨hW, hX1, hX2⟩ := back_mem (T := setThread σ.threads k t') hl hXn hnX hsc hw'
       refine ⟨_, ⟨⟨.syscall, t, hf, ht, h0, hW, .inl ⟨h1, h2, v, hv, t', rfl,
         fun he ↦ (hc1 he).imp (fun h ↦ ⟨retThread_tr hretr.symm h.1, h.2⟩)
           fun h ↦ ⟨h.1, retThread_tr hretr.symm h.2.1, h.2.2⟩,
-        fun he ↦ ⟨retThread_tr hretr.symm (hc2 he).1, (hc2 he).2⟩⟩⟩, t, ht, hret, herr⟩,
+        fun he ↦ ⟨retThread_tr hretr.symm (hc2 he).1, (hc2 he).2⟩⟩⟩, t, ht, hwin, herr⟩,
         rfl, ?_, fun j hjk hn ↦ ?_, hX1, hX2⟩
       · rw [hth']; simp [setThread]
       · rw [hth']
         show normT (setThread σr.threads k t' j) = normT (setThread σ.threads k t' j)
         rw [setThread_ne hjk, setThread_ne hjk]; exact hn
     · obtain ⟨hW, hX1, hX2⟩ := back_mem (T := setThread (wakeThreads (reg t.cpu .rsi) σ.threads) k t') hl hXn hnX
-        herr hw'
-      refine ⟨_, ⟨⟨.syscall, t, hf, ht, h0, hW, .inr ⟨h1, h2, t', rfl, retThread_tr hretr.symm hrt⟩⟩, t, ht, hret,
+        hsc hw'
+      refine ⟨_, ⟨⟨.syscall, t, hf, ht, h0, hW, .inr ⟨h1, h2, t', rfl, retThread_tr hretr.symm hrt⟩⟩, t, ht, hwin,
         herr⟩, rfl, ?_, fun j hjk hn ↦ ?_, hX1, hX2⟩
       · rw [hth']; simp [setThread]
       · rw [hth']
@@ -200,12 +207,12 @@ theorem oracleExtendI_poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec
         rw [setThread_ne hjk, setThread_ne hjk]; exact normT_wake _ hn
   | attrInit =>
     obtain ⟨hm, -, -⟩ := he
-    have hfp : ∀ p, poolFp (fun t ↦ errno t.fs) .attrInit t p → (σ.mem.get? p).isSome := fun p hp ↦ by
+    have hfp : ∀ p, poolFp (rScratch errno stack) .attrInit t p → (σ.mem.get? p).isSome := fun p hp ↦ by
       rcases hp with h | h
-      · exact herr p h
+      · exact hsc p h
       · exact isSome_of_mapped hm h
     refine ⟨?_, ?_⟩
-    · obtain ⟨σr', hc⟩ := attr_total (stk := stk) (img := img) (scratch := fun t ↦ errno t.fs) hf (by simp) htr
+    · obtain ⟨σr', hc⟩ := attr_total (stk := stk) (img := img) (scratch := rScratch errno stack) hf (by simp) htr
         (mapped_tr hm hsame) (fun h ↦ by cases h)
       exact ⟨σr', hc, hR⟩
     rintro σr' ⟨⟨f', tr', hf', htr', he'⟩, -⟩
@@ -213,7 +220,7 @@ theorem oracleExtendI_poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec
     rw [htr] at htr'; cases htr'
     obtain ⟨-, hw', t', hth', hrt, hrax⟩ := he'
     obtain ⟨hW, hX1, hX2⟩ := back_mem (T := setThread σ.threads k t') hl hXn hnX hfp hw'
-    refine ⟨_, ⟨⟨.attrInit, t, hf, ht, hm, hW, t', rfl, retThread_tr hretr.symm hrt, hrax⟩, t, ht, hret, herr⟩,
+    refine ⟨_, ⟨⟨.attrInit, t, hf, ht, hm, hW, t', rfl, retThread_tr hretr.symm hrt, hrax⟩, t, ht, hwin, herr⟩,
       rfl, ?_, fun j hjk hn ↦ ?_, hX1, hX2⟩
     · rw [hth']; simp [setThread]
     · rw [hth']
@@ -221,12 +228,12 @@ theorem oracleExtendI_poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec
       rw [setThread_ne hjk, setThread_ne hjk]; exact hn
   | attrDestroy =>
     obtain ⟨hm, -, -⟩ := he
-    have hfp : ∀ p, poolFp (fun t ↦ errno t.fs) .attrDestroy t p → (σ.mem.get? p).isSome := fun p hp ↦ by
+    have hfp : ∀ p, poolFp (rScratch errno stack) .attrDestroy t p → (σ.mem.get? p).isSome := fun p hp ↦ by
       rcases hp with h | h
-      · exact herr p h
+      · exact hsc p h
       · exact isSome_of_mapped hm h
     refine ⟨?_, ?_⟩
-    · obtain ⟨σr', hc⟩ := attr_total (stk := stk) (img := img) (scratch := fun t ↦ errno t.fs) hf (by simp) htr
+    · obtain ⟨σr', hc⟩ := attr_total (stk := stk) (img := img) (scratch := rScratch errno stack) hf (by simp) htr
         (mapped_tr hm hsame) (fun h ↦ by cases h)
       exact ⟨σr', hc, hR⟩
     rintro σr' ⟨⟨f', tr', hf', htr', he'⟩, -⟩
@@ -234,7 +241,7 @@ theorem oracleExtendI_poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec
     rw [htr] at htr'; cases htr'
     obtain ⟨-, hw', t', hth', hrt, hrax⟩ := he'
     obtain ⟨hW, hX1, hX2⟩ := back_mem (T := setThread σ.threads k t') hl hXn hnX hfp hw'
-    refine ⟨_, ⟨⟨.attrDestroy, t, hf, ht, hm, hW, t', rfl, retThread_tr hretr.symm hrt, hrax⟩, t, ht, hret, herr⟩,
+    refine ⟨_, ⟨⟨.attrDestroy, t, hf, ht, hm, hW, t', rfl, retThread_tr hretr.symm hrt, hrax⟩, t, ht, hwin, herr⟩,
       rfl, ?_, fun j hjk hn ↦ ?_, hX1, hX2⟩
     · rw [hth']; simp [setThread]
     · rw [hth']
@@ -242,12 +249,12 @@ theorem oracleExtendI_poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec
       rw [setThread_ne hjk, setThread_ne hjk]; exact hn
   | attrSetStack =>
     obtain ⟨hs, hm, -, -⟩ := he
-    have hfp : ∀ p, poolFp (fun t ↦ errno t.fs) .attrSetStack t p → (σ.mem.get? p).isSome := fun p hp ↦ by
+    have hfp : ∀ p, poolFp (rScratch errno stack) .attrSetStack t p → (σ.mem.get? p).isSome := fun p hp ↦ by
       rcases hp with h | h
-      · exact herr p h
+      · exact hsc p h
       · exact isSome_of_mapped hm h
     refine ⟨?_, ?_⟩
-    · obtain ⟨σr', hc⟩ := attr_total (stk := stk) (img := img) (scratch := fun t ↦ errno t.fs) hf (by simp) htr
+    · obtain ⟨σr', hc⟩ := attr_total (stk := stk) (img := img) (scratch := rScratch errno stack) hf (by simp) htr
         (mapped_tr hm hsame) (fun _ ↦ hs)
       exact ⟨σr', hc, hR⟩
     rintro σr' ⟨⟨f', tr', hf', htr', he'⟩, -⟩
@@ -255,7 +262,7 @@ theorem oracleExtendI_poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec
     rw [htr] at htr'; cases htr'
     obtain ⟨-, -, hw', t', hth', hrt, hrax⟩ := he'
     obtain ⟨hW, hX1, hX2⟩ := back_mem (T := setThread σ.threads k t') hl hXn hnX hfp hw'
-    refine ⟨_, ⟨⟨.attrSetStack, t, hf, ht, hs, hm, hW, t', rfl, retThread_tr hretr.symm hrt, hrax⟩, t, ht, hret,
+    refine ⟨_, ⟨⟨.attrSetStack, t, hf, ht, hs, hm, hW, t', rfl, retThread_tr hretr.symm hrt, hrax⟩, t, ht, hwin,
       herr⟩, rfl, ?_, fun j hjk hn ↦ ?_, hX1, hX2⟩
     · rw [hth']; simp [setThread]
     · rw [hth']

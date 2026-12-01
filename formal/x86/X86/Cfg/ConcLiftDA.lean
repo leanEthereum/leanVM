@@ -172,7 +172,7 @@ theorem allocView_of_call {stack : Nat} {ext : Int64 → Option AllocFn} {a : In
     (hV : ∀ p, allocFp stack σ.live f (tdata t σ.mem) p → V p) :
     ∃ t' : Thread, σ'.threads i = some t' ∧ (allocView stack ext).call a (tdata t (restrictTo σ.mem V))
       (tdata t' (restrictTo σ'.mem fun p ↦ V p ∨ σ.mem[p]? = none)) := by
-  obtain ⟨f', t0, t', hf, ht0, hth, hret, heff, hfr⟩ := hc
+  obtain ⟨f', t0, t', hf, ht0, hth, hret, heff, hfr, hra⟩ := hc
   rw [ha] at hf
   cases hf
   rw [ht] at ht0
@@ -180,7 +180,7 @@ theorem allocView_of_call {stack : Nat} {ext : Int64 → Option AllocFn} {a : In
   let tv : Thread := { t with cpu := tdata t (restrictTo σ.mem V) }
   let tv' : Thread := { t' with cpu := tdata t' (restrictTo σ'.mem fun p ↦ V p ∨ σ.mem[p]? = none) }
   refine ⟨t', by rw [hth]; simp [setThread], σ.live, σ'.live, tv, tv', rfl, rfl, f, tv, tv', ha, by simp,
-    by funext j; by_cases hj : j = 0 <;> simp [setThread, hj], ?_, ?_, ?_⟩
+    by funext j; by_cases hj : j = 0 <;> simp [setThread, hj], ?_, ?_, ?_, ?_⟩
   · have hrt : retOf (tdata t (restrictTo σ.mem V)) = retOf (tdata t σ.mem) := by
       show Int64.ofBitVec (BitVec.ofInt 64 ((Mem.loadInt (restrictTo σ.mem V) (rspOf t.cpu) 8).getD 0)) =
         Int64.ofBitVec (BitVec.ofInt 64 ((Mem.loadInt σ.mem (rspOf t.cpu) 8).getD 0))
@@ -188,39 +188,49 @@ theorem allocView_of_call {stack : Nat} {ext : Int64 → Option AllocFn} {a : In
         (try rw [ExtHashMap.get?_eq_getElem?, ExtHashMap.get?_eq_getElem?])
         exact restrict_eq (hV _ (.inl (inRange_ret _ stack hk)))]
     exact ⟨hret.1, hret.2.1.trans hrt.symm, hret.2.2.1, hret.2.2.2.1, hret.2.2.2.2⟩
-  · have fr : ∀ {b : BitVec 64} {n : Nat}, FreshBlock σ σ' b n →
+  · have hnone : ∀ x : BitVec 64, σ.mem[x]? = none → (restrictTo σ.mem V)[x]? = none := fun x hx ↦ by
+      by_cases hv : V x
+      · rw [restrict_eq hv]; exact hx
+      · exact restrict_ne hv
+    have hdst : ∀ x : BitVec 64, σ.mem[x]? = none →
+        (restrictTo σ'.mem fun p ↦ V p ∨ σ.mem[p]? = none)[x]? = σ'.mem[x]? := fun x hx ↦ restrict_eq (.inr hx)
+    have fr : ∀ {b : BitVec 64} {n : Nat}, FreshBlock σ σ' b n →
         FreshBlock ⟨restrictTo σ.mem V, fun j ↦ if j = 0 then some { t with cpu := tdata t (restrictTo σ.mem V) }
           else none, σ.live⟩ ⟨restrictTo σ'.mem (fun p ↦ V p ∨ σ.mem[p]? = none),
           fun j ↦ if j = 0 then some { t' with cpu := tdata t' (restrictTo σ'.mem fun p ↦ V p ∨ σ.mem[p]? = none) }
-          else none, σ'.live⟩ b n := by
-      intro b n ⟨hnw, hb, hl, hn⟩
-      refine ⟨hnw, fun p hp ↦ ?_, hl, hn⟩
-      obtain ⟨h0, h1⟩ := hb p hp
-      refine ⟨?_, ?_⟩
-      · show (restrictTo σ.mem V)[p]? = none
-        by_cases hv : V p
-        · rw [restrict_eq hv]; exact h0
-        · exact restrict_ne hv
-      · show ((restrictTo σ'.mem fun p ↦ V p ∨ σ.mem[p]? = none)[p]?).isSome
-        rw [restrict_eq (.inr h0)]
-        exact h1
+          else none, σ'.live⟩ b n := fun h ↦ FreshBlock.tr h (fun _ _ h ↦ h) rfl hnone hdst
     cases f with
-    | malloc | calloc =>
-      rcases heff with h | ⟨h1, h2⟩
+    | malloc =>
+      rcases heff with h | ⟨h1, h2, h3⟩
       · exact .inl h
-      · exact .inr ⟨fr h1, h2⟩
+      · exact .inr ⟨fr h1, h2, h3⟩
+    | calloc =>
+      rcases heff with h | ⟨h0, h1, hz, h2, h3⟩
+      · exact .inl h
+      · refine .inr ⟨h0, fr h1, fun p hp ↦ ?_, h2, h3⟩
+        show (restrictTo σ'.mem fun p ↦ V p ∨ σ.mem[p]? = none)[p]? = some 0
+        rw [hdst p (h1.2.1 p hp).1]; exact hz p hp
     | posixMemalign =>
-      rcases heff with h | ⟨b, h1, h2, h3, h4⟩
+      rcases heff with h | ⟨b, h1, h2, hal, h3, h4⟩
       · exact .inl h
-      · refine .inr ⟨b, h1, fr h2, h3, fun k hk ↦ ?_⟩
+      · refine .inr ⟨b, h1, fr h2, hal, h3, fun k hk ↦ ?_⟩
         rw [← h4 k hk]
         (try rw [ExtHashMap.get?_eq_getElem?, ExtHashMap.get?_eq_getElem?])
         have hl : k < 8 := by rw [Int.toBytes_length] at hk; exact hk
         exact restrict_eq (.inl (hV _ (.inr (inRange_add _ hl))))
     | realloc =>
-      rcases heff with h | ⟨h1, h2, h3⟩
+      rcases heff with h | ⟨h1, h3⟩
       · exact .inl h
-      · exact .inr ⟨fr h1, h2, h3⟩
+      · have hold : ∀ x, InRange (reg t.cpu .rdi) (sizeAt σ.live (reg t.cpu .rdi)) x → V x := by
+          intro x hx
+          refine hV x (.inr ?_)
+          change InRange (reg t.cpu .rdi) ((σ.live (reg t.cpu .rdi)).getD 0) x at hx
+          show ∃ n, σ.live (reg t.cpu .rdi) = some n ∧ InRange (reg t.cpu .rdi) n x
+          cases hl : σ.live (reg t.cpu .rdi) with
+          | none => rw [hl] at hx; exact absurd hx (by unfold InRange; simp)
+          | some n => rw [hl] at hx; exact ⟨n, rfl, hx⟩
+        exact .inr ⟨Moved.tr h1 (fun _ _ h ↦ h) rfl rfl (fun x hx ↦ restrict_eq (hold x hx)) hnone
+          fun x hx ↦ hx.elim (fun h ↦ restrict_eq (.inl (hold x h))) (fun h ↦ restrict_eq (.inr h)), h3⟩
     | free =>
       rcases heff with h | ⟨n, h1, h2, h3⟩
       · exact .inl h
@@ -240,6 +250,11 @@ theorem allocView_of_call {stack : Nat} {ext : Int64 → Option AllocFn} {a : In
     have hs' : (σ.mem[p]?).isSome := by rw [← restrict_eq hv]; exact hs
     rw [restrict_eq (.inl hv), restrict_eq hv]
     exact hfr p hn hs'
+  · intro p hp hnf
+    have hv : V p := hV p (.inl (inRange_ret' _ stack hp))
+    show (restrictTo σ'.mem fun p ↦ V p ∨ σ.mem[p]? = none)[p]? = (restrictTo σ.mem V)[p]?
+    rw [restrict_eq (.inl hv), restrict_eq hv]
+    exact hra p hp hnf
 
 end
 

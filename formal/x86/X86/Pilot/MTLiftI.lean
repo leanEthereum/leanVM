@@ -32,7 +32,7 @@ theorem concDispatch_of_tasksW2I {P : X86.Conc.PoolModel} {O : X86.Conc.Oracle} 
 theorem concDispatch_bin {P : X86.Conc.PoolModel} {D D' : Nat} {F : Family} {m : MachineData}
     (hprog : Host.prog = X86.Code.prog) (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop)
     (pext : Int64 → Option X86.Conc.PoolFn) (stack : Nat)
-    (hXp : X86.Conc.ExtTraps (X86.Conc.poolOracleR stk img errno pext))
+    (hXp : X86.Conc.ExtTraps (X86.Conc.poolOracleR stk img errno stack pext))
     (hN : X86.Conc.InvNorm P)
     (hC : X86.Conc.PoolCode2I P (X86.Conc.binOracle stk img errno pext stack X86.Conc.binAllocExt)
       (X86.Conc.binIdle pext) D' (toConc F m))

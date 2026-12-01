@@ -5,10 +5,10 @@ public import X86.Cfg.PoolLocalCall
 /-!
 # `pthread_create` is local where the caller's view is the machine's (`LocalCall3`)
 
-A `pthread_create` call (`poolOracleR`'s `.create`) by thread `i` reads its id slot, return address and `errno`
-(`createFp`), and makes data memory of a fresh stack and TLS block. On a state that differs from `σ` only at other
-threads' bytes, their mappedness kept (`Unseen3`), a fresh byte is fresh in `σ` too, so each outcome there is an
-outcome on `σ` moved alike (`create_move`): the call is local at every state with its footprint the caller's and
+A `pthread_create` call (`poolOracleR`'s `.create`) by thread `i` reads its id slot, its stack window with the return
+address and `errno` (`createFp`), and makes data memory of a fresh stack and TLS block. On a state that differs from `σ`
+only at other threads' bytes, their mappedness kept (`Unseen3`), a fresh byte is fresh in `σ` too, so each outcome there
+is an outcome on `σ` moved alike (`create_move`): the call is local at every state with its footprint the caller's and
 data memory (`localCall3_create`), and through `Oracle.join` (`localCall3_join`). The lift uses this form at a state
 with no task in progress (`athreadStepR`'s second arm), where the two-phase state is the real one.
 -/
@@ -19,9 +19,10 @@ open Std
 
 @[expose] public section
 
-/-- What a `pthread_create` call reads or writes in memory: the id slot, its return address, `errno`. -/
-def createFp (errno : BitVec 64 → BitVec 64 → Prop) (t : Thread) (p : BitVec 64) : Prop :=
-  InRange (reg t.cpu .rdi) 8 p ∨ InRange (rspOf t.cpu) 8 p ∨ errno t.fs p
+/-- What a `pthread_create` call reads or writes in memory: the id slot, its stack window and return address,
+`errno`. -/
+def createFp (errno : BitVec 64 → BitVec 64 → Prop) (stack : Nat) (t : Thread) (p : BitVec 64) : Prop :=
+  InRange (reg t.cpu .rdi) 8 p ∨ InRange (rspOf t.cpu - BitVec.ofNat 64 stack) (stack + 8) p ∨ errno t.fs p
 
 theorem inRange_ofNat' {A : BitVec 64} {n j : Nat} (hj : j < n) (hn : n ≤ 2 ^ 64) :
     InRange A n (A + BitVec.ofNat 64 j) := by
@@ -47,14 +48,14 @@ theorem norm_aborted {t t' : Thread} (h : t.norm = t'.norm) :
   rfl
 
 section
-variable {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop} {ext : Int64 → Option PoolFn}
-  {a : Int64}
+variable {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop} {stack : Nat}
+  {ext : Int64 → Option PoolFn} {a : Int64}
 
 /-- **A `pthread_create` outcome on an unseen state is one on `σ`**, moved alike. -/
 theorem create_move (ha : ext a = some .create) {σ σ2 σ2' : CState} {g : Ghost} {i : Nat} {t : Thread}
-    (ht : σ.threads i = some t) (hu : Unseen3 g i σ σ2) (hown : ∀ p, createFp errno t p → g.own p = .thread i)
-    (hc : (poolOracleR stk img errno ext).call a i σ2 σ2') :
-    ∃ σ', (poolOracleR stk img errno ext).call a i σ σ' ∧ SameMove3 σ σ' σ2 σ2' := by
+    (ht : σ.threads i = some t) (hu : Unseen3 g i σ σ2) (hown : ∀ p, createFp errno stack t p → g.own p = .thread i)
+    (hc : (poolOracleR stk img errno stack ext).call a i σ2 σ2') :
+    ∃ σ', (poolOracleR stk img errno stack ext).call a i σ σ' ∧ SameMove3 σ σ' σ2 σ2' := by
   obtain ⟨⟨f, t0, hf, ht0, heff⟩, t1, ht1, hmap, herr⟩ := hc
   rw [ha] at hf
   obtain rfl := Option.some.inj hf
@@ -66,7 +67,7 @@ theorem create_move (ha : ext a = some .create) {σ σ2 σ2' : CState} {g : Ghos
   rw [e1] at hmap herr
   generalize t2.cpu.dmem = d0 at e2
   subst e2
-  have hag : ∀ p, createFp errno t p → σ.mem[p]? = σ2.mem[p]? := fun p hp ↦ by
+  have hag : ∀ p, createFp errno stack t p → σ.mem[p]? = σ2.mem[p]? := fun p hp ↦ by
     rcases hu.2.2.2 p with e | ⟨⟨j, hj, hjo⟩, -⟩
     · exact e.symm
     · rw [hown p hp] at hjo
@@ -80,8 +81,9 @@ theorem create_move (ha : ext a = some .create) {σ σ2 σ2' : CState} {g : Ghos
   have hrt : retOf (tdata t σ.mem) = retOf (tdata t σ2.mem) := by
     show Int64.ofBitVec (BitVec.ofInt 64 ((Mem.loadInt σ.mem (rspOf t.cpu) 8).getD 0)) =
       Int64.ofBitVec (BitVec.ofInt 64 ((Mem.loadInt σ2.mem (rspOf t.cpu) 8).getD 0))
-    rw [loadInt_agree (le_refl 8) fun p hp ↦ hag p (.inr (.inl hp))]
-  have hmapσ : Mapped σ.mem (rspOf t.cpu) 8 := mapped_agree (le_refl 8) hmap fun p hp ↦ hag p (.inr (.inl hp))
+    rw [loadInt_agree (le_refl 8) fun p hp ↦ hag p (.inr (.inl (inRange_ret' _ stack hp)))]
+  have hmapσ : Mapped σ.mem (rspOf t.cpu - BitVec.ofNat 64 stack) (stack + 8) :=
+    mapped_agree' hmap fun p hp ↦ hag p (.inr (.inl hp))
   have herrσ : ∀ p, errno t.fs p → (σ.mem.get? p).isSome := fun p hp ↦ by
     rw [ExtHashMap.get?_eq_getElem?, hag p (.inr (.inr hp)), ← ExtHashMap.get?_eq_getElem?]
     exact herr p hp
@@ -92,11 +94,11 @@ theorem create_move (ha : ext a = some .create) {σ σ2 σ2' : CState} {g : Ghos
       rcases hu.2.2.1 k hki with e | ⟨-, u2, hu2, -⟩
       · simpa [normThreads, hk2] using e.symm
       · rw [hk2] at hu2; cases hu2
-    let E : BitVec 64 → Prop := fun p ↦ poolFp (fun t ↦ errno t.fs) .create t p ∨ newBytes stk img u p
+    let E : BitVec 64 → Prop := fun p ↦ poolFp (rScratch errno stack) .create t p ∨ newBytes stk img u p
     have hE : ∀ p, E p → σ2.mem[p]? = σ.mem[p]? := by
       rintro p (hp | hp)
       · rcases hp with hp | hp
-        · exact (hag p (.inr (.inr hp))).symm
+        · exact (hag p (.inr (rScratch_sub hp))).symm
         · exact (hag p (.inl hp)).symm
       · have h2 : σ2.mem[p]? = none := by
           rcases hp with hp | hp
@@ -154,23 +156,23 @@ theorem create_move (ha : ext a = some .create) {σ σ2 σ2' : CState} {g : Ghos
 
 /-- **`pthread_create` is local** at a state whose call footprint is the caller's and data memory. -/
 theorem localCall3_create (ha : ext a = some .create) {σ : CState} {g : Ghost} {i : Nat} {t : Thread}
-    (ht : σ.threads i = some t) (hown : ∀ p, createFp errno t p → g.own p = .thread i)
-    (hmap : ∀ p, createFp errno t p → (σ.mem.get? p).isSome) :
-    LocalCall3 (poolOracleR stk img errno ext) a σ g i := by
+    (ht : σ.threads i = some t) (hown : ∀ p, createFp errno stack t p → g.own p = .thread i)
+    (hmap : ∀ p, createFp errno stack t p → (σ.mem.get? p).isSome) :
+    LocalCall3 (poolOracleR stk img errno stack ext) a σ g i := by
   intro σ2 hu
   refine ⟨?_, fun σ2' hc ↦ create_move ha ht hu hown hc⟩
   obtain ⟨t2, ht2, hn⟩ := normThreads_some_of (t := t) (hu.2.1.trans (by simp [normThreads, ht]))
   have e2 : t2 = t.withDmem t2.cpu.dmem := Thread.eq_of_norm hn
   rw [e2] at ht2
-  have hag : ∀ p, createFp errno t p → (σ2.mem.get? p).isSome := fun p hp ↦ by
+  have hag : ∀ p, createFp errno stack t p → (σ2.mem.get? p).isSome := fun p hp ↦ by
     rcases hu.2.2.2 p with e | ⟨⟨j, hj, hjo⟩, -⟩
     · rw [ExtHashMap.get?_eq_getElem?, e, ← ExtHashMap.get?_eq_getElem?]; exact hmap p hp
     · rw [hown p hp] at hjo
       exact absurd (Owner.thread.inj hjo).symm hj
-  have hm8 : ∀ A, (∀ p, InRange A 8 p → createFp errno t p) → Mapped σ2.mem A 8 := fun A hA k hk ↦
+  have hm8 : ∀ A, (∀ p, InRange A 8 p → createFp errno stack t p) → Mapped σ2.mem A 8 := fun A hA k hk ↦
     hag _ (hA _ (inRange_ofNat hk (le_refl 8)))
   exact ⟨abortAt σ2 i (t.withDmem t2.cpu.dmem), ⟨.create, _, ha, ht2, hm8 _ fun p hp ↦ .inl hp, .inr rfl⟩,
-    _, ht2, hm8 _ fun p hp ↦ .inr (.inl hp), fun p hp ↦ hag p (.inr (.inr hp))⟩
+    _, ht2, fun k hk ↦ hag _ (.inr (.inl (inRange_of_lt hk))), fun p hp ↦ hag p (.inr (.inr hp))⟩
 
 
 open Classical in
@@ -182,8 +184,8 @@ noncomputable def newG (stk : Nat) (img : List UInt8) (g : Ghost) (i k : Nat) (u
 not data memory; Abort, or a new thread `k` whose bytes the ghost gives it (`ownFrame`), when unmapped bytes are
 `free`. -/
 theorem create_ext (ha : ext a = some .create) {σ σ' : CState} {g : Ghost} {i : Nat} {t : Thread}
-    (ht : σ.threads i = some t) (hown : ∀ p, createFp errno t p → g.own p = .thread i)
-    (hunm : ∀ p, σ.mem[p]? = none → g.own p = .free) (hc : (poolOracleR stk img errno ext).call a i σ σ') :
+    (ht : σ.threads i = some t) (hown : ∀ p, createFp errno stack t p → g.own p = .thread i)
+    (hunm : ∀ p, σ.mem[p]? = none → g.own p = .free) (hc : (poolOracleR stk img errno stack ext).call a i σ σ') :
     (∀ p, σ'.mem[p]? ≠ σ.mem[p]? → g.own p = .thread i ∨ σ.mem[p]? = none) ∧
     (σ' = abortAt σ i t ∨ ∃ k t' u, k ≠ i ∧ σ.threads k = none ∧
       σ'.threads = setThread (setThread σ.threads i t') k u ∧ RetThread σ t t' .run ∧ reg t'.cpu .rax = 0 ∧
@@ -195,10 +197,10 @@ theorem create_ext (ha : ext a = some .create) {σ σ' : CState} {g : Ghost} {i 
   obtain ⟨-, ⟨hl, k, t', u, hki, hk, hT, hr, hax, hnew, -, hout⟩ | rfl⟩ := heff
   · refine ⟨fun p hne ↦ ?_, .inr ⟨k, t', u, hki, hk, hT, hr, hax, hnew, hl, fun p hne ↦ ?_, by simp [newG],
       fun j hj ↦ by simp [newG, hj]⟩⟩
-    · by_cases hp : poolFp (fun t ↦ errno t.fs) .create t0 p
+    · by_cases hp : poolFp (rScratch errno stack) .create t0 p
       · refine .inl (hown p ?_)
         rcases hp with hp | hp
-        · exact .inr (.inr hp)
+        · exact .inr (rScratch_sub hp)
         · exact .inl hp
       · by_cases hn : newBytes stk img u p
         · right

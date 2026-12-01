@@ -13,14 +13,16 @@ scheduler and the flushes adversarial) with the C library and the kernel as the 
 trusted text is this file, `EndStatement`'s, `ConcState`, `TsoState` and `EndConc`.
 
 **The statement** (`EndStatementMT`). From every machine whose only thread, thread 0, is at `leanvm_fv_prove`'s entry
-with no buffered store, whose registers over the memory (`tdata`) satisfy `EndStatement`'s precondition (`Pre`, any
-thread count below `2^62`, as `main` sets it), whose allocator registry is the one the allocator model encodes, and
-whose `errno` bytes are apart from everything the program uses (`ErrnoApart`), under every schedule and every order of
-flushes, the machine reaches a state where a thread has aborted (an allocation request or a thread's creation failed:
-the binary's abort ends the process), or thread 0 has returned (pc at the return address, RSP 8 above) and its view of
-memory (memory with its own store buffer applied) satisfies `PostMT`: `EndStatement`'s result, the callee-saved
-registers and DF kept, every byte of data memory unchanged outside the output buffer, the stack window, the registry,
-the pool's state (`POOL`, which a multithreaded dispatch writes) and thread 0's `errno`.
+with no buffered store, whose registers over the memory (`tdata`) satisfy `EndStatement`'s precondition (`Pre`, with a
+thread count of at most `2^32`, `dispatch`'s bound), whose allocator registry is the one the allocator model encodes,
+and whose `errno` bytes are apart from everything the program uses (`ErrnoApart`), under every schedule and every
+order of flushes, the machine reaches a state where a thread has aborted (an allocation request or a thread's
+creation failed: the binary's abort ends the process), or thread 0 has returned (pc at the return address, RSP 8 above)
+and its view of memory (memory with its own store buffer applied) satisfies `PostMT`: `EndStatement`'s result, the
+callee-saved registers and DF kept, every byte of data memory unchanged outside the output buffer, the stack window,
+the registry, the pool's state (`POOL`, which a multithreaded dispatch writes) and thread 0's `errno`; and the other
+threads are done (`Quiet`): from then on, whatever they do while thread 0 waits, they never fault and never change a
+byte that was data memory at the entry, outside `POOL`.
 
 **Its parameters**, any values meeting `ConcEnv`: a new thread's usable stack `stk` (at least `poolStackBytes`; glibc
 gives the pool's threads 2 MiB, less the guard page and the thread's descriptor and TLS), the static TLS image `img` a
@@ -36,7 +38,8 @@ registry nonempty and above the null page. The oracle's own terms are assumption
 spurious wake-ups.
 
 **Satisfiable**: `X86.Pilot.MTGate.mt_hyps` builds, in a host of the program, the assumptions, the parameters and a
-machine meeting every hypothesis, for any input of at most `2^32` bytes and capacity up to `2^32`.
+machine meeting every hypothesis, for any input of at most `2^32` bytes and capacity up to `2^32`, with a thread count
+of 2 (`dispatch` spawns a worker) and a nonempty `errno`.
 
 **Not proved.** The statement is a `Prop`. Its proof is to compose the single-thread program theorems (on thread 0's
 view, the workers parked) with the pool's concurrent proof (`ConcLiftR.dispatchLiftR` at each `dispatch` call, its
@@ -71,10 +74,11 @@ def ErrnoApart (T : Target) (errno : BitVec 64 → BitVec 64 → Prop) (σ : CSt
       (usizes ds) p) ∧ (∀ a k, (a, k) ∈ staticsOf m → ¬ InRange a k p) ∧ ∀ q n, σ.live q = some n → ¬ InRange q n p
 
 /-- **The precondition** on thread `t` of `σ` at the entry: `EndStatement`'s `Pre` on its registers over the memory,
-a thread count below `2^62`, the registry the one the allocator model encodes, thread 0's `errno` apart. -/
+a thread count of at most `2^32` (`dispatch` stores the count less one as a `u32`, `running`), the registry the one the
+allocator model encodes, thread 0's `errno` apart. -/
 structure PreMT (T : Target) (errno : BitVec 64 → BitVec 64 → Prop) (σ : CState) (t : Thread) : Prop where
   pre : Pre T stackBytes (tdata t σ.mem)
-  threads : numThreads (tdata t σ.mem) < 2 ^ 62
+  threads : numThreads (tdata t σ.mem) ≤ 2 ^ 32
   live : ∀ q, AllocModel.live σ.mem q = σ.live q
   errno : ErrnoApart T errno σ (tdata t σ.mem)
 
@@ -85,10 +89,20 @@ def PostMT (T : Target) (errno : BitVec 64 → BitVec 64 → Prop) (m m' : Machi
   Result T m m' ∧ Saved m m' ∧ KeptOutside m.dmem m'.dmem
     (fun p ↦ Changes stackBytes m p ∨ InRange poolAddr 72 p ∨ errno m.regs.fsBase.toBitVec p)
 
-/-- **The goal** from the entry `σ`, thread 0 `t`: a thread aborted, or thread 0 returned with `PostMT` on its view. -/
-def GoalMT (T : Target) (errno : BitVec 64 → BitVec 64 → Prop) (σ : CState) (t : Thread) (τ : TState) : Prop :=
+/-- **The other threads are done** at `τ`: some set of states holding `τ` is kept by every enabled move of a thread
+other than 0, which has an outcome (no fault) and changes no byte of `keep`. -/
+def Quiet (O : Oracle) (keep : BitVec 64 → Prop) (τ : TState) : Prop :=
+  ∃ I : TState → Prop, I τ ∧ ∀ τ', I τ' → ∀ i, i ≠ 0 → ∀ mv ∈ [Move.exec i, Move.flush i], enabled O τ' mv →
+    move O τ' mv fun τ'' ↦ I τ'' ∧ ∀ p, keep p → τ''.c.mem[p]? = τ'.c.mem[p]?
+
+/-- **The goal** from the entry `σ`, thread 0 `t`, on the machine with oracle `O`: a thread aborted, or thread 0
+returned with `PostMT` on its view and the other threads done, never again changing a byte that was data memory at the
+entry outside `POOL`. -/
+def GoalMT (T : Target) (O : Oracle) (errno : BitVec 64 → BitVec 64 → Prop) (σ : CState) (t : Thread)
+    (τ : TState) : Prop :=
   Aborted τ.c ∨ ∃ t', τ.c.threads 0 = some t' ∧ t'.pc = retOf (tdata t σ.mem) ∧ rspOf t'.cpu = rspOf t.cpu + 8#64 ∧
-    PostMT T errno (tdata t σ.mem) (tdata t' (τ.view 0))
+    PostMT T errno (tdata t σ.mem) (tdata t' (τ.view 0)) ∧
+    Quiet O (fun p ↦ (σ.mem[p]?).isSome ∧ ¬ InRange poolAddr 72 p) τ
 
 /-- **What the multithreaded statement assumes**: `X86.End.Assumptions` without libc's single-thread contracts. -/
 structure AssumptionsMT : Prop where
@@ -104,7 +118,8 @@ machine with the binary's oracle reaches the goal. -/
 def EndStatementMT (T : Target) (entry : Int64) : Prop :=
   AssumptionsMT → ∀ (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop), ConcEnv stk img errno →
     ∀ (σ : CState) (t : Thread), Single σ t → t.pc = entry → PreMT T errno σ t →
-      TEventually (endOracle stk img errno AllocModel.stack) (GoalMT T errno σ t) σ.toT
+      TEventually (endOracle stk img errno AllocModel.stack)
+        (GoalMT T (endOracle stk img errno AllocModel.stack) errno σ t) σ.toT
 
 end
 

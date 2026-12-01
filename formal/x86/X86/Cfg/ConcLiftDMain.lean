@@ -144,7 +144,7 @@ theorem tsoDispatchD {P : PoolModel} {O : Oracle} {D : Nat} {F : TaskFamily} {G 
 theorem tsoDispatch_bin {P : PoolModel} {D : Nat} {F : TaskFamily} {G : CState → Thread → Ghost → Prop}
     (hprog : Host.prog = X86.Code.prog) (hok : ProgStoresOk) (stk : Nat) (img : List UInt8)
     (errno : BitVec 64 → BitVec 64 → Prop) (pext : Int64 → Option PoolFn) (stack : Nat)
-    (hXp : ExtTraps (poolOracleR stk img errno pext)) (hN : InvNorm P) (hT : TaskSpecsS F) (hTD : TileDisjoint F)
+    (hXp : ExtTraps (poolOracleR stk img errno stack pext)) (hN : InvNorm P) (hT : TaskSpecsS F) (hTD : TileDisjoint F)
     (hC : PoolCode2D P (binOracle stk img errno pext stack binAllocExt) D F G) {σ : CState} {i : Nat} {t : Thread}
     {g : Ghost} (hpre : DispatchPre P F D σ i t) (hg : G σ t g) :
     TEventually (binOracle stk img errno pext stack binAllocExt)

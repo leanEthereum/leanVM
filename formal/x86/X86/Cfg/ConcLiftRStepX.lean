@@ -89,19 +89,28 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
     obtain ⟨_, n, hL, -⟩ := hreq
     rw [hreg] at hL
     exact ⟨n, hp.rreal _ _ hL⟩
-  have hloc := localCall3_allocOracleA ha htr (localCall3_allocOracleD stack ext ha htr hown hex)
-  have hexA := allocOracleA_total stack ext ha htr fun _ ↦ hex
+  have hmr : ∀ p, (q.2.1.data.dmem.get? p).isSome → (σr.mem.get? p).isSome := fun p hm ↦ by
+    rw [(hvw p hm).1]; exact hm
+  have hneed : AllocNeeds stack f σr tr := by
+    refine ⟨fun j hj ↦ hmr _ (hreq.1 _ ?_).2, fun hpm j hj ↦ ?_⟩
+    · rw [show rspOf q.2.1.data = rspOf tr.cpu from hreg .rsp]; exact inRange_of_lt hj
+    · subst hpm
+      exact hmr _ (hreq.2.2 _ (by rw [hreg]; exact inRange_of_lt hj)).2
+  have hloc := localCall3_allocOracleA ha htr hneed
+    (fun hpm p hp ↦ hown p (by subst hpm; exact .inr hp)) (fun p hp ↦ hown p (.inl hp))
+    (localCall3_allocOracleD stack ext ha htr hown hex)
+  have hexA := allocOracleA_total stack ext ha htr hneed fun _ ↦ hex
   refine ⟨hext, fun σ2 hu ↦ ?_, hexA.imp fun _ h ↦ (hiff _ _ _).mpr h, fun σr' hc ↦ ?_⟩
   · obtain ⟨h1, h2⟩ := hloc σ2 hu
     exact ⟨h1.imp fun _ h ↦ (hiff _ _ _).mpr h,
       fun σ2' hc2 ↦ (h2 σ2' ((hiff _ _ _).mp hc2)).imp fun _ h ↦ ⟨(hiff _ _ _).mpr h.1, h.2⟩⟩
-  rcases (hiff _ _ _).mp hc with ⟨hcD, hok⟩ | ⟨f1, t1, -, -, ht1, rfl⟩
+  rcases ((hiff _ _ _).mp hc).2 with ⟨hcD, hok⟩ | ⟨f1, t1, -, -, ht1, rfl⟩
   rotate_left
   · rw [htr] at ht1; cases ht1; exact .inl rfl
   refine .inr ?_
   obtain ⟨t', L', hth', hcall, hrm, hgone⟩ := callR_of_call ha htr hcD (fun t' ht' ↦ hok f t' ha ht') hp.rpc.symm
     hp.rcpu (fun p hm ↦ (hvw p hm).1) hreq hp.rreal hp.rdom
-  obtain ⟨⟨f', t0, t'', hf', ht0, hth, hret, -, hfr⟩, hkd, hfsk⟩ := hcD
+  obtain ⟨⟨f', t0, t'', hf', ht0, hth, hret, -, hfr, -⟩, hkd, hfsk⟩ := hcD
   rw [ha] at hf'; cases hf'
   rw [htr] at ht0; cases ht0
   have ht'' : t' = t'' := by rw [hth] at hth'; simpa [setThread] using hth'.symm
@@ -126,8 +135,6 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
     | malloc | calloc | posixMemalign => exact h.elim
     | free => obtain ⟨n, hl, hin⟩ := h; exact hblk n p hl hin (.inl rfl)
     | realloc => obtain ⟨n, hl, hin⟩ := h; exact hblk n p hl hin (.inr rfl)
-  have hgdead : ∀ p, (σr.mem[p]?).isSome → σr'.mem[p]? = none → σr'.live (reg tr.cpu .rdi) = none :=
-    fun p hs hn ↦ (hkd f tr ha htr p hs hn).2
   have hmapX : ∀ p, σr.mem.get? p = none → x.1.1.mem.get? p = none := fun p h ↦ by
     cases hx : x.1.1.mem.get? p with
     | none => rfl
@@ -209,22 +216,32 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
       · rw [← ExtHashMap.get?_eq_getElem?, (hpa.priv p h).1]; exact hpa.dom p h.2
       · rw [← ExtHashMap.get?_eq_getElem?, (hpa.fresh p h).1]; exact h.2
     exact ⟨hkeep p (hrel.held_disj hjk ha hk p h) hs, hs⟩
-  have hchg : ∀ r, σr'.live r ≠ σr.live r → (σr.mem[r]? = none) ∨ (r = reg tr.cpu .rdi ∧ freshR q r ∧
-      ∃ n, q.2.2 r = some n ∧ L' r = none) := by
+  have hgone' : ∀ r, L' r ≠ q.2.2 r → L' r = none → r = reg tr.cpu .rdi ∧ (f = .free ∨ f = .realloc) :=
+    fun r hne hn ↦ hgone r hne (by obtain ⟨n, hn'⟩ := hrm.gone r hne hn; rw [hn']; simp)
+  have hinpl : ∀ r m, L' r ≠ q.2.2 r → q.2.2 r = some m → 0 < m → freshR q r := by
+    intro r m hne hm hpos
+    obtain ⟨hr1, hr2⟩ := hgone r hne (by rw [hm]; simp)
+    have hl := hp.rreal _ _ hm
+    rw [hr1] at hl ⊢
+    exact hblk m _ hl (inRange_self_pos hpos) hr2
+  have hchg : ∀ r, σr'.live r ≠ σr.live r → (σr.mem[r]? = none) ∨ (r = reg tr.cpu .rdi ∧ freshR q r) := by
     intro r hr
     have hne := hrm.chg r hr
-    by_cases hn : L' r = none
-    · obtain ⟨hr1, hr2⟩ := hgone r hne hn
-      obtain ⟨n, hn'⟩ := hrm.gone r hne hn
+    by_cases hL : q.2.2 r = none
+    · obtain ⟨n, hn'⟩ : ∃ n, L' r = some n := by
+        cases h : L' r with
+        | none => exact absurd (by rw [h, hL]) hne
+        | some n => exact ⟨n, rfl⟩
+      exact .inl ((hrm.new0 hne hn' hL).2.1 r (inRange_self_pos (hrm.new0 hne hn' hL).1)).1
+    · obtain ⟨hr1, hr2⟩ := hgone r hne hL
+      obtain ⟨n, hn'⟩ := Option.ne_none_iff_exists'.mp hL
       have hl := hp.rreal _ _ hn'
       rw [hr1] at hl hn' ⊢
       have hpos : 0 < n := by
         rcases hr2 with rfl | rfl
         · obtain ⟨_, n'', hL, h0, -⟩ := hreq; rw [hreg] at hL; rw [hL] at hn'; cases hn'; exact h0
         · obtain ⟨_, _, n'', hL, h0, -⟩ := hreq; rw [hreg] at hL; rw [hL] at hn'; cases hn'; exact h0
-      exact .inr ⟨rfl, hblk n _ hl (inRange_self_pos hpos) hr2, n, hn', by rw [← hr1]; exact hn⟩
-    · obtain ⟨n, hn'⟩ := Option.ne_none_iff_exists'.mp hn
-      exact .inl ((hrm.new r n hne hn').2.1 r (inRange_self_pos (hrm.new r n hne hn').1)).1
+      exact .inr ⟨rfl, hblk n _ hl (inRange_self_pos hpos) hr2⟩
   have G : ∀ (d : DataMem) p, d.get? p = d[p]? := fun _ _ ↦ ExtHashMap.get?_eq_getElem?
   have hfreed : ∀ p, (σr.mem[p]?).isSome → σr'.mem[p]? = none → ∃ n, q.2.2 (reg tr.cpu .rdi) = some n ∧
       InRange (reg tr.cpu .rdi) n p ∧ 0 < n ∧ freshR q (reg tr.cpu .rdi) ∧
@@ -243,7 +260,7 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
         · obtain ⟨_, _, n', hL, -⟩ := hreq; rw [hreg] at hL
           have e := hp.rreal _ _ hL; rw [hl] at e; cases e; exact hL
       have hpos : 0 < n := inRange_pos hin
-      exact ⟨n, hL, hin, hpos, hblk n _ hl (inRange_self_pos hpos) hfr0, by rw [hd', hl]; simp⟩
+      exact ⟨n, hL, hin, hpos, hblk n _ hl (inRange_self_pos hpos) hfr0, hd'⟩
     cases f with
     | malloc | calloc | posixMemalign => exact h.elim
     | free => obtain ⟨n, hl, hin⟩ := h; exact key n hl hin (.inl rfl)
@@ -302,8 +319,11 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
             rw [← hL] at this; exact hr this
       · obtain ⟨n, hn⟩ := Option.ne_none_iff_exists'.mp hr
         obtain ⟨hpos, hb, _⟩ := hrm.new r n hL hn
-        obtain ⟨h0, h1⟩ := hb r (inRange_self_pos hpos)
-        rw [hmv r (.inr h0), G]; exact h1
+        have h1 := (hb r (inRange_self_pos hpos)).1
+        by_cases hq0 : q.2.2 r = none
+        · obtain ⟨h0, -⟩ := (hrm.new0 hL hn hq0).2.1 r (inRange_self_pos hpos)
+          rw [hmv r (.inr h0), G]; exact h1
+        · rw [hmv r (.inl (hp.rdom r hq0)), G]; exact h1
     · by_cases hL : L' r = q.2.2 r
       · have hl := hp.rreal r n (by rw [← hL]; exact hr)
         refine Classical.byContradiction fun hne ↦ hrm.chg r (fun e ↦ hne (by rw [e]; exact hl)) hL
@@ -315,13 +335,21 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
         · rw [hLp]; exact hp0
         · refine Classical.byContradiction fun hne ↦ ?_
           obtain ⟨n', hn'⟩ := Option.ne_none_iff_exists'.mp hne
-          exact (hrm.new p n' hLp hn').2.2 r n (hp.rreal r n (by rw [← hL]; exact hr)) hin
+          exact (hrm.new0 hLp hn' hp0).2.2 r n (hp.rreal r n (by rw [← hL]; exact hr)) hin
       · show L' p = none
         by_cases hLp : L' p = q.2.2 p
         · rw [hLp]
+          by_cases hin' : InRange r (sizeAt q.2.2 r) p
+          · obtain ⟨m, hm⟩ : ∃ m, q.2.2 r = some m := by
+              cases h : q.2.2 r with
+              | none => simp [sizeAt, h, InRange] at hin'
+              | some m => exact ⟨m, rfl⟩
+            rw [show sizeAt q.2.2 r = m by simp [sizeAt, hm]] at hin'
+            have hfk := hinpl r m hL hm (inRange_pos hin')
+            exact hp.rns r m p hm (hp.fresh r hfk).2.1 hpr hin'
           refine Classical.byContradiction fun hne ↦ ?_
           have hv : V p := hp.rdom p hne
-          have := ((hrm.new r n hL hr).2.1 p hin).1
+          have := ((hrm.new r n hL hr).2.1 p hin).2 hin'
           have h2 := hσV p hv; rw [this] at h2; cases h2
         · exact Classical.byContradiction fun hne ↦ hpr (hrm.one r p hL hLp (fun e ↦ by
             have hr' : L' r = some n := hr
@@ -329,7 +357,7 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
     · by_cases hL : L' r = q.2.2 r
       · exact hp.rx r (by rw [← hL]; exact hr)
       · by_cases hn : L' r = none
-        · obtain ⟨hr1, -⟩ := hgone r hL hn
+        · obtain ⟨hr1, -⟩ := hgone' r hL hn
           obtain ⟨n, hn'⟩ := hrm.gone r hL hn
           refine hp.rx r fun e ↦ ?_
           have hq1 : q.1.dmem.get? r = none := by
@@ -339,17 +367,23 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
                 have := hrm.gone r hL hn
                 rw [hr1] at hn'
                 have hl := hp.rreal _ _ hn'
-                rcases (hgone r hL hn).2 with hfe | hfe
+                rcases (hgone' r hL hn).2 with hfe | hfe
                 · subst hfe; obtain ⟨_, n'', hL'', h0, -⟩ := hreq; rw [hreg] at hL''; rw [hL''] at hn'
                   cases hn'; exact h0
                 · subst hfe; obtain ⟨_, _, n'', hL'', h0, -⟩ := hreq; rw [hreg] at hL''; rw [hL''] at hn'
                   cases hn'; exact h0
               rw [hr1] at hn'
-              exact ⟨0, hblk n _ (hp.rreal _ _ hn') (inRange_self_pos hpos) (hgone r hL hn).2⟩
+              exact ⟨0, hblk n _ (hp.rreal _ _ hn') (inRange_self_pos hpos) (hgone' r hL hn).2⟩
             exact hfr2.1
           rw [hregS r hq1, hn'] at e; cases e
         · obtain ⟨n, hn'⟩ := Option.ne_none_iff_exists'.mp hn
-          obtain ⟨hpos, hb, hnot⟩ := hrm.new r n hL hn'
+          by_cases hq0 : q.2.2 r ≠ none
+          · obtain ⟨m, hm⟩ := Option.ne_none_iff_exists'.mp hq0
+            have hpos : 0 < m := Nat.pos_of_ne_zero fun h ↦ hrel.nozero r (by rw [← h]; exact hp.rreal r m hm)
+            have hfk := hinpl r m hL hm hpos
+            refine hp.rx r fun e ↦ ?_
+            rw [hregS r hfk.1, hm] at e; cases e
+          obtain ⟨hpos, hb, hnot⟩ := hrm.new0 hL hn' (by simpa using hq0)
           have h0 := (hb r (inRange_self_pos hpos)).1
           have hlv : σr.live r = none := by
             cases hl : σr.live r with
@@ -403,7 +437,7 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
       · have hl := hp'.rreal r n hr
         refine Classical.byContradiction fun hne ↦ ?_
         have hm : (a.2.1.data.dmem.get? r).isSome := hp'.rdom r (by rw [hr]; simp)
-        rcases hchg r (fun e ↦ hne (by rw [e]; exact hl)) with h0 | ⟨rfl, hfk, -⟩
+        rcases hchg r (fun e ↦ hne (by rw [e]; exact hl)) with h0 | ⟨rfl, hfk⟩
         · have := (hvw' r hm).1; rw [G, h0] at this
           rw [← this] at hm; cases hm
         · exact hrel.run_not_own hTD hd hp' hjk hm (hp.fresh _ hfk).2.2
@@ -461,12 +495,16 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
           exact ((hp.rx r (by rw [← hs, hn, hn']; simp)).1).symm
         · exfalso
           obtain ⟨n, hn'⟩ := Option.ne_none_iff_exists'.mp hn
-          obtain ⟨hpos, hb, _⟩ := hrm.new r n hL hn'
-          have h0 := (hb r (inRange_self_pos hpos)).1
           have hst' : regStart F m0 R0 q.1 r ≠ none := by rw [← hs]; exact hn
           have hq1 : (q.1.dmem.get? r).isSome := by
             refine Classical.byContradiction fun h ↦ hst' (hregS r (by simpa using h))
-          have := hσV r (hp.dom r hq1); rw [h0] at this; cases this
+          by_cases hq0 : q.2.2 r = none
+          · obtain ⟨hpos, hb, _⟩ := hrm.new0 hL hn' hq0
+            have h0 := (hb r (inRange_self_pos hpos)).1
+            have := hσV r (hp.dom r hq1); rw [h0] at this; cases this
+          · obtain ⟨m, hm⟩ := Option.ne_none_iff_exists'.mp hq0
+            have hpos : 0 < m := Nat.pos_of_ne_zero fun h ↦ hrel.nozero r (by rw [← h]; exact hp.rreal r m hm)
+            rw [(hinpl r m hL hm hpos).1] at hq1; cases hq1
       · exact .inr ⟨k, q', upd_self _ _ _, hs⟩
   · rcases hgcase p with e | ⟨h1, -, e⟩ | ⟨h1, h2, e⟩
     · rcases hrel.own p with e' | ⟨h1, h2, h3 | ⟨j, a, ha', hj⟩⟩
@@ -507,7 +545,7 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
     · rw [upd_ne _ _ hjk] at ha'; exact hrel.fown j a p k' ha' hf'
   · obtain ⟨hx, hl⟩ := hrel.entry r h1 h2
     refine ⟨hx, Classical.byContradiction fun hne ↦ ?_⟩
-    rcases hchg r (fun e ↦ hne (by rw [e]; exact hl)) with h0 | ⟨rfl, hfk, -⟩
+    rcases hchg r (fun e ↦ hne (by rw [e]; exact hl)) with h0 | ⟨rfl, hfk⟩
     · have := hrel.mapped hx; rw [G, h0] at this; cases this
     · rw [(hp.fresh _ hfk).2.1] at hx; cases hx
 

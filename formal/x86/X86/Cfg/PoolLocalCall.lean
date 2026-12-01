@@ -8,13 +8,13 @@ public import X86.Cfg.PoolDexec
 /-!
 # The pool's futex and attr calls are local (`LocalCallR`), a pool step's frame (`PoolStepA`)
 
-A futex call (`syscall`, `poolOracleR`'s `.syscall`) by thread `i` reads only its word, its return address and its
-`errno` bytes (`futexFp`), the caller's registers and the other threads' run states (a wake), and writes only its
-`errno` bytes and the threads. Two states that agree there and on the caller, whose other threads are equal up to
-their carried memory or both running (`FutexAgree`), have corresponding outcomes, moved alike (`futex_move`). From
-`UnseenR` (the two-phase machine's locality over tasks' allocations) when the word is no other thread's and mapped and
-the return address and `errno` are the caller's: `localCallR_futex`; likewise the attr calls (`attr_move`,
-`localCallR_attr`); through `Oracle.join`: `localCallR_join`. A pool step's frame: `poolStepA_regs`,
+A futex call (`syscall`, `poolOracleR`'s `.syscall`) by thread `i` reads only its word, its stack window with the return
+address and its `errno` bytes (`futexFp`), the caller's registers and the other threads' run states (a wake), and writes
+only its stack window, its `errno` bytes and the threads. Two states that agree there and on the caller, whose other
+threads are equal up to their carried memory or both running (`FutexAgree`), have corresponding outcomes, moved alike
+(`futex_move`). From `UnseenR` (the two-phase machine's locality over tasks' allocations) when the word is no other
+thread's and mapped and the stack window and `errno` are the caller's: `localCallR_futex`; likewise the attr calls
+(`attr_move`, `localCallR_attr`); through `Oracle.join`: `localCallR_join`. A pool step's frame: `poolStepA_regs`,
 `poolStepA_store`.
 -/
 
@@ -24,16 +24,17 @@ open Std
 
 @[expose] public section
 
-/-- What a futex call reads or writes in memory: its word, its return address, `errno`. -/
-def futexFp (errno : BitVec 64 → BitVec 64 → Prop) (t : Thread) (p : BitVec 64) : Prop :=
-  InRange (reg t.cpu .rsi) 4 p ∨ InRange (rspOf t.cpu) 8 p ∨ errno t.fs p
+/-- What a futex call reads or writes in memory: its word, its stack window and return address, `errno`. -/
+def futexFp (errno : BitVec 64 → BitVec 64 → Prop) (stack : Nat) (t : Thread) (p : BitVec 64) : Prop :=
+  InRange (reg t.cpu .rsi) 4 p ∨ InRange (rspOf t.cpu - BitVec.ofNat 64 stack) (stack + 8) p ∨ errno t.fs p
 
 /-- **Two states a futex call by thread `i` (at `t` in `σ`) cannot tell apart.** -/
-structure FutexAgree (errno : BitVec 64 → BitVec 64 → Prop) (i : Nat) (t : Thread) (σ σ2 : CState) : Prop where
+structure FutexAgree (errno : BitVec 64 → BitVec 64 → Prop) (stack : Nat) (i : Nat) (t : Thread) (σ σ2 : CState) :
+    Prop where
   thr : normThreads σ2.threads i = normThreads σ.threads i
   oth : ∀ j, j ≠ i → normThreads σ2.threads j = normThreads σ.threads j ∨
     ((∃ u, σ.threads j = some u ∧ u.status = .run) ∧ ∃ u, σ2.threads j = some u ∧ u.status = .run)
-  mem : ∀ p, futexFp errno t p → σ2.mem[p]? = σ.mem[p]?
+  mem : ∀ p, futexFp errno stack t p → σ2.mem[p]? = σ.mem[p]?
 
 theorem sameMoveA_symm {σ σ' σ2 σ2' : CState} (h : SameMoveA σ σ' σ2 σ2') : SameMoveA σ2 σ2' σ σ' := by
   obtain ⟨hl, ht, hm⟩ := h
@@ -83,17 +84,29 @@ theorem loadInt_agree {m m' : DataMem} {a : BitVec 64} {n : Nat} (hn : n ≤ 8)
     rw [ExtHashMap.get?_eq_getElem?, ExtHashMap.get?_eq_getElem?]
     exact h _ (inRange_ofNat hk hn)
 
+theorem mapped_agree' {m m' : DataMem} {a : BitVec 64} {n : Nat} (hm : Mapped m a n)
+    (h : ∀ p, InRange a n p → m'[p]? = m[p]?) : Mapped m' a n := fun k hk ↦ by
+  rw [ExtHashMap.get?_eq_getElem?, h _ (inRange_of_lt hk), ← ExtHashMap.get?_eq_getElem?]
+  exact hm k hk
+
+/-- A byte of the scratch `poolOracleR` gives lies in the caller's stack window with its return address, or in its
+`errno`. -/
+theorem rScratch_sub {errno : BitVec 64 → BitVec 64 → Prop} {stack : Nat} {t : Thread} {p : BitVec 64}
+    (h : rScratch errno stack t p) :
+    InRange (rspOf t.cpu - BitVec.ofNat 64 stack) (stack + 8) p ∨ errno t.fs p :=
+  h.imp_left fun h ↦ InRange.mono h (by omega)
+
 theorem mapped_agree {m m' : DataMem} {a : BitVec 64} {n : Nat} (hn : n ≤ 8) (hm : Mapped m a n)
     (h : ∀ p, InRange a n p → m'[p]? = m[p]?) : Mapped m' a n := fun k hk ↦ by
   rw [ExtHashMap.get?_eq_getElem?, h _ (inRange_ofNat hk hn), ← ExtHashMap.get?_eq_getElem?]
   exact hm k hk
 
 /-- **A futex call on an agreeing state**: an outcome there, moved alike. -/
-theorem futex_move {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop}
+theorem futex_move {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop} {stack : Nat}
     {ext : Int64 → Option PoolFn} {a : Int64} (ha : ext a = some .syscall) {σ σ2 σ' : CState} {i : Nat}
-    {t : Thread} (ht : σ.threads i = some t) (hA : FutexAgree errno i t σ σ2)
-    (hc : (poolOracleR stk img errno ext).call a i σ σ') :
-    ∃ σ2', (poolOracleR stk img errno ext).call a i σ2 σ2' ∧ SameMoveA σ σ' σ2 σ2' := by
+    {t : Thread} (ht : σ.threads i = some t) (hA : FutexAgree errno stack i t σ σ2)
+    (hc : (poolOracleR stk img errno stack ext).call a i σ σ') :
+    ∃ σ2', (poolOracleR stk img errno stack ext).call a i σ2 σ2' ∧ SameMoveA σ σ' σ2 σ2' := by
   obtain ⟨⟨f, t0, hf, ht0, heff⟩, t1, ht1, hmap, herr⟩ := hc
   rw [ha] at hf
   obtain rfl := Option.some.inj hf
@@ -105,9 +118,11 @@ theorem futex_move {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 
   have e2 : t2 = t.withDmem t2.cpu.dmem := Thread.eq_of_norm hn
   rw [e2] at ht2
   obtain ⟨hdi, hw, hcase⟩ := heff
-  let E := errno t.fs
-  have hE : ∀ p, E p → σ2.mem[p]? = σ.mem[p]? := fun p hp ↦ hA.mem p (.inr (.inr hp))
-  have hret : ∀ p, InRange (rspOf t.cpu) 8 p → σ2.mem[p]? = σ.mem[p]? := fun p hp ↦ hA.mem p (.inr (.inl hp))
+  let E := rScratch errno stack t
+  have hE : ∀ p, E p → σ2.mem[p]? = σ.mem[p]? := fun p hp ↦ hA.mem p (.inr (rScratch_sub hp))
+  have hwin : ∀ p, InRange (rspOf t.cpu - BitVec.ofNat 64 stack) (stack + 8) p → σ2.mem[p]? = σ.mem[p]? :=
+    fun p hp ↦ hA.mem p (.inr (.inl hp))
+  have hret : ∀ p, InRange (rspOf t.cpu) 8 p → σ2.mem[p]? = σ.mem[p]? := fun p hp ↦ hwin p (inRange_ret' _ stack hp)
   have hwd : ∀ p, InRange (reg t.cpu .rsi) 4 p → σ2.mem[p]? = σ.mem[p]? := fun p hp ↦ hA.mem p (.inl hp)
   have hrt : retOf (tdata t σ2.mem) = retOf (tdata t σ.mem) := by
     show Int64.ofBitVec (BitVec.ofInt 64 ((Mem.loadInt σ2.mem (rspOf t.cpu) 8).getD 0)) =
@@ -126,9 +141,9 @@ theorem futex_move {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 
     by_cases hp : E p
     · exact ⟨fun _ ↦ hM2E p hp, fun hne ↦ absurd (hE p hp) hne⟩
     · exact ⟨fun he ↦ by rw [hM2n p hp, he, hw.2.1 p hp], fun _ ↦ ⟨hM2n p hp, hw.2.1 p hp⟩⟩
-  have hmap2 : Mapped σ2.mem (rspOf t.cpu) 8 := mapped_agree (le_refl 8) hmap hret
+  have hmap2 : Mapped σ2.mem (rspOf t.cpu - BitVec.ofNat 64 stack) (stack + 8) := mapped_agree' hmap hwin
   have herr2 : ∀ p, errno t.fs p → (σ2.mem.get? p).isSome := fun p hp ↦ by
-    rw [ExtHashMap.get?_eq_getElem?, hE p hp, ← ExtHashMap.get?_eq_getElem?]
+    rw [ExtHashMap.get?_eq_getElem?, hE p (.inr hp), ← ExtHashMap.get?_eq_getElem?]
     exact herr p hp
   have hthr : ∀ (T T' : Nat → Option Thread) (t' : Thread), σ'.threads = setThread T i t' →
       (∀ j, j ≠ i → normThreads σ2.threads j = normThreads σ.threads j → normThreads T' j = normThreads T j) →
@@ -169,16 +184,17 @@ theorem futex_move {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 
     · exact ⟨(wakeThreads_run hu2 hr2).trans hu2.symm, (wakeThreads_run hu hr).trans hu.symm⟩
 
 /-- **A futex call is local** over tasks' allocations (`LocalCallR`): its word no other thread's and mapped, its
-return address and `errno` the caller's, and an outcome. -/
-theorem localCallR_futex {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop}
+stack window (with the return address) and `errno` the caller's, and an outcome. -/
+theorem localCallR_futex {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop} {stack : Nat}
     {ext : Int64 → Option PoolFn} {a : Int64} (ha : ext a = some .syscall) {σ : CState} {g : Ghost} {i : Nat}
     {t : Thread} (ht : σ.threads i = some t)
-    (hown : ∀ p, (InRange (rspOf t.cpu) 8 p ∨ errno t.fs p) → g.own p = .thread i)
+    (hown : ∀ p, (InRange (rspOf t.cpu - BitVec.ofNat 64 stack) (stack + 8) p ∨ errno t.fs p) →
+      g.own p = .thread i)
     (hword : ∀ p, InRange (reg t.cpu .rsi) 4 p → (∀ j, j ≠ i → g.own p ≠ .thread j) ∧ (σ.mem.get? p).isSome)
-    (hex : ∃ σ', (poolOracleR stk img errno ext).call a i σ σ') :
-    LocalCallR (poolOracleR stk img errno ext) a σ g i := by
+    (hex : ∃ σ', (poolOracleR stk img errno stack ext).call a i σ σ') :
+    LocalCallR (poolOracleR stk img errno stack ext) a σ g i := by
   intro σ2 hu
-  have hA : FutexAgree errno i t σ σ2 := by
+  have hA : FutexAgree errno stack i t σ σ2 := by
     refine ⟨hu.2.1, hu.2.2.1, fun p hp ↦ ?_⟩
     rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]
     rcases hu.2.2.2 p with e | ⟨j, hj, hjo⟩ | ⟨hn, hno⟩
@@ -194,7 +210,7 @@ theorem localCallR_futex {stk : Nat} {img : List UInt8} {errno : BitVec 64 → B
       · exact absurd (hown p hp) hno
   obtain ⟨t2, ht2, hn⟩ := normThreads_some_of (t := t) (hA.thr.trans (by simp [normThreads, ht]))
   have e2 : t2 = t.withDmem t2.cpu.dmem := Thread.eq_of_norm hn
-  have hA2 : FutexAgree errno i t2 σ2 σ := by
+  have hA2 : FutexAgree errno stack i t2 σ2 σ := by
     refine ⟨hA.thr.symm, fun j hj ↦ ?_, fun p hp ↦ ?_⟩
     · rcases hA.oth j hj with e | ⟨h1, h2⟩
       · exact .inl e.symm
@@ -224,9 +240,9 @@ theorem binPoolExt_syscall [Labels] : binPoolExt (Labels.label "syscall") = some
 
 /-! ## The attr calls -/
 
-/-- What an attr call reads or writes in memory: the attr, its return address, `errno`. -/
-def attrFp (errno : BitVec 64 → BitVec 64 → Prop) (t : Thread) (p : BitVec 64) : Prop :=
-  InRange (reg t.cpu .rdi) attrSize p ∨ InRange (rspOf t.cpu) 8 p ∨ errno t.fs p
+/-- What an attr call reads or writes in memory: the attr, its stack window and return address, `errno`. -/
+def attrFp (errno : BitVec 64 → BitVec 64 → Prop) (stack : Nat) (t : Thread) (p : BitVec 64) : Prop :=
+  InRange (reg t.cpu .rdi) attrSize p ∨ InRange (rspOf t.cpu - BitVec.ofNat 64 stack) (stack + 8) p ∨ errno t.fs p
 
 /-- **A call writing only `E`, moved to a state agreeing on `E`**: the moved memory and the memory clause of
 `SameMoveA`. -/
@@ -268,13 +284,13 @@ theorem threads_move {σ σ' σ2 : CState} {i : Nat} (hthr : normThreads σ2.thr
     exact htb j hj hne
 
 /-- **An attr call on an agreeing state**: an outcome there, moved alike. -/
-theorem attr_move {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop}
+theorem attr_move {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop} {stack : Nat}
     {ext : Int64 → Option PoolFn} {a : Int64} {f : PoolFn} (ha : ext a = some f)
     (hf : f = .attrInit ∨ f = .attrDestroy ∨ f = .attrSetStack) {σ σ2 σ' : CState} {i : Nat} {t : Thread}
     (ht : σ.threads i = some t) (hthr : normThreads σ2.threads i = normThreads σ.threads i)
-    (hmem : ∀ p, attrFp errno t p → σ2.mem[p]? = σ.mem[p]?)
-    (hc : (poolOracleR stk img errno ext).call a i σ σ') :
-    ∃ σ2', (poolOracleR stk img errno ext).call a i σ2 σ2' ∧ SameMoveA σ σ' σ2 σ2' := by
+    (hmem : ∀ p, attrFp errno stack t p → σ2.mem[p]? = σ.mem[p]?)
+    (hc : (poolOracleR stk img errno stack ext).call a i σ σ') :
+    ∃ σ2', (poolOracleR stk img errno stack ext).call a i σ2 σ2' ∧ SameMoveA σ σ' σ2 σ2' := by
   obtain ⟨⟨f0, t0, hf0, ht0, heff⟩, t1, ht1, hmap, herr⟩ := hc
   rw [ha] at hf0
   obtain rfl := Option.some.inj hf0
@@ -285,12 +301,14 @@ theorem attr_move {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 6
   obtain ⟨t2, ht2, hn⟩ := normThreads_some_of (t := t) (hthr.trans (by simp [normThreads, ht]))
   have e2 : t2 = t.withDmem t2.cpu.dmem := Thread.eq_of_norm hn
   rw [e2] at ht2
-  have hret : ∀ p, InRange (rspOf t.cpu) 8 p → σ2.mem[p]? = σ.mem[p]? := fun p hp ↦ hmem p (.inr (.inl hp))
+  have hwin : ∀ p, InRange (rspOf t.cpu - BitVec.ofNat 64 stack) (stack + 8) p → σ2.mem[p]? = σ.mem[p]? :=
+    fun p hp ↦ hmem p (.inr (.inl hp))
+  have hret : ∀ p, InRange (rspOf t.cpu) 8 p → σ2.mem[p]? = σ.mem[p]? := fun p hp ↦ hwin p (inRange_ret' _ stack hp)
   have hrt : retOf (tdata t σ2.mem) = retOf (tdata t σ.mem) := by
     show Int64.ofBitVec (BitVec.ofInt 64 ((Mem.loadInt σ2.mem (rspOf t.cpu) 8).getD 0)) =
       Int64.ofBitVec (BitVec.ofInt 64 ((Mem.loadInt σ.mem (rspOf t.cpu) 8).getD 0))
     rw [loadInt_agree (le_refl 8) hret]
-  have hmap2 : Mapped σ2.mem (rspOf t.cpu) 8 := mapped_agree (le_refl 8) hmap hret
+  have hmap2 : Mapped σ2.mem (rspOf t.cpu - BitVec.ofNat 64 stack) (stack + 8) := mapped_agree' hmap hwin
   have herr2 : ∀ p, errno t.fs p → (σ2.mem.get? p).isSome := fun p hp ↦ by
     rw [ExtHashMap.get?_eq_getElem?, hmem p (.inr (.inr hp)), ← ExtHashMap.get?_eq_getElem?]
     exact herr p hp
@@ -302,10 +320,10 @@ theorem attr_move {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 6
       exact hk
     rw [ExtHashMap.get?_eq_getElem?, hmem _ (.inl hin), ← ExtHashMap.get?_eq_getElem?]
     exact hm k hk
-  have hE : ∀ p, poolFp (fun t ↦ errno t.fs) f t p → σ2.mem[p]? = σ.mem[p]? := by
+  have hE : ∀ p, poolFp (rScratch errno stack) f t p → σ2.mem[p]? = σ.mem[p]? := by
     intro p hp
     rcases hf with rfl | rfl | rfl <;> rcases hp with hp | hp
-    all_goals first | exact hmem p (.inr (.inr hp)) | exact hmem p (.inl hp)
+    all_goals first | exact hmem p (.inr (rScratch_sub hp)) | exact hmem p (.inl hp)
   have hlive : ∀ q, (σ2.live q = σ.live q → σ2.live q = σ'.live q) ∧
       (σ2.live q ≠ σ.live q → σ2.live q = σ2.live q ∧ σ'.live q = σ.live q) := by
     have hl : σ'.live = σ.live := by
@@ -331,16 +349,16 @@ theorem attr_move {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 6
       hax⟩, t.withDmem t2.cpu.dmem, ht2, hmap2, herr2⟩, hlive, threads_move hthr hT' (fun _ _ e ↦ e)
         (fun _ _ _ ↦ ⟨rfl, rfl⟩), hmv⟩
 
-/-- **An attr call is local** over tasks' allocations (`LocalCallR`): the attr, its return address and `errno` the
+/-- **An attr call is local** over tasks' allocations (`LocalCallR`): the attr, its stack window and `errno` the
 caller's, and an outcome. -/
-theorem localCallR_attr {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop}
+theorem localCallR_attr {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop} {stack : Nat}
     {ext : Int64 → Option PoolFn} {a : Int64} {f : PoolFn} (ha : ext a = some f)
     (hf : f = .attrInit ∨ f = .attrDestroy ∨ f = .attrSetStack) {σ : CState} {g : Ghost} {i : Nat} {t : Thread}
-    (ht : σ.threads i = some t) (hown : ∀ p, attrFp errno t p → g.own p = .thread i)
-    (hex : ∃ σ', (poolOracleR stk img errno ext).call a i σ σ') :
-    LocalCallR (poolOracleR stk img errno ext) a σ g i := by
+    (ht : σ.threads i = some t) (hown : ∀ p, attrFp errno stack t p → g.own p = .thread i)
+    (hex : ∃ σ', (poolOracleR stk img errno stack ext).call a i σ σ') :
+    LocalCallR (poolOracleR stk img errno stack ext) a σ g i := by
   intro σ2 hu
-  have hmem : ∀ p, attrFp errno t p → σ2.mem[p]? = σ.mem[p]? := by
+  have hmem : ∀ p, attrFp errno stack t p → σ2.mem[p]? = σ.mem[p]? := by
     intro p hp
     rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]
     rcases hu.2.2.2 p with e | ⟨j, hj, hjo⟩ | ⟨_, hno⟩
@@ -350,7 +368,7 @@ theorem localCallR_attr {stk : Nat} {img : List UInt8} {errno : BitVec 64 → Bi
     · exact absurd (hown p hp) hno
   obtain ⟨t2, ht2, hn⟩ := normThreads_some_of (t := t) (hu.2.1.trans (by simp [normThreads, ht]))
   have e2 : t2 = t.withDmem t2.cpu.dmem := Thread.eq_of_norm hn
-  have hmem2 : ∀ p, attrFp errno t2 p → σ.mem[p]? = σ2.mem[p]? := fun p hp ↦ by
+  have hmem2 : ∀ p, attrFp errno stack t2 p → σ.mem[p]? = σ2.mem[p]? := fun p hp ↦ by
     rw [e2] at hp
     exact (hmem p hp).symm
   obtain ⟨σ', hc⟩ := hex

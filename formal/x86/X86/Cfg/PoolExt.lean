@@ -6,10 +6,10 @@ public import X86.Cfg.PoolGhost
 /-!
 # The pool's external calls on the disciplined machine
 
-`dexec_ext`: at an external entry, `dexec` is the oracle's outcomes, each writing only the caller's bytes and bytes
-that were not data memory, with a ghost `ownFrame` allows. `dexec_ext_clean`: the calls that move nothing (the futex
-and attr calls), the caller made clean. `futex_frame`, `attr_frame`: those calls write only the caller's `errno` (and
-attr), so only its bytes when they are its own.
+`dexec_ext`: at an external entry, `dexec` is the oracle's outcomes, each writing only the caller's bytes and bytes that
+were not data memory, with a ghost `ownFrame` allows. `dexec_ext_clean`: the calls that move nothing (the futex and attr
+calls), the caller made clean. `futex_frame`, `attr_frame`: those calls write only the caller's stack window and `errno`
+(and attr), so only its bytes when they are its own.
 -/
 
 namespace X86.Conc
@@ -41,11 +41,11 @@ theorem dexec_ext_clean {O : Oracle} {σ : CState} {g : Ghost} {i : Nat} {t : Th
 
 end
 
-/-- A futex call writes only the caller's `errno`. -/
-theorem futex_frame {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop}
+/-- A futex call writes only the caller's stack window and `errno`. -/
+theorem futex_frame {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop} {stack : Nat}
     {ext : Int64 → Option PoolFn} {a : Int64} (ha : ext a = some .syscall) {σ σ' : CState} {i : Nat} {t : Thread}
-    (ht : σ.threads i = some t) (hc : (poolOracleR stk img errno ext).call a i σ σ') :
-    ∀ p, σ'.mem[p]? ≠ σ.mem[p]? → errno t.fs p := by
+    (ht : σ.threads i = some t) (hc : (poolOracleR stk img errno stack ext).call a i σ σ') :
+    ∀ p, σ'.mem[p]? ≠ σ.mem[p]? → rScratch errno stack t p := by
   obtain ⟨⟨f, t0, hf, ht0, heff⟩, -⟩ := hc
   rw [ha] at hf
   obtain rfl := Option.some.inj hf
@@ -53,20 +53,20 @@ theorem futex_frame {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec
   intro p hne
   exact Classical.byContradiction fun hn ↦ hne (heff.2.1.2.1 p hn)
 
-/-- An attr call writes only the attr and the caller's `errno`. -/
-theorem attr_frame {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop}
+/-- An attr call writes only the attr and the caller's stack window and `errno`. -/
+theorem attr_frame {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop} {stack : Nat}
     {ext : Int64 → Option PoolFn} {a : Int64} {f : PoolFn} (ha : ext a = some f)
     (hf : f = .attrInit ∨ f = .attrDestroy ∨ f = .attrSetStack) {σ σ' : CState} {i : Nat} {t : Thread}
-    (ht : σ.threads i = some t) (hc : (poolOracleR stk img errno ext).call a i σ σ') :
-    ∀ p, σ'.mem[p]? ≠ σ.mem[p]? → attrFp errno t p := by
+    (ht : σ.threads i = some t) (hc : (poolOracleR stk img errno stack ext).call a i σ σ') :
+    ∀ p, σ'.mem[p]? ≠ σ.mem[p]? → attrFp errno stack t p := by
   obtain ⟨⟨f0, t0, hf0, ht0, heff⟩, -⟩ := hc
   rw [ha] at hf0
   obtain rfl := Option.some.inj hf0
   obtain rfl := Option.some.inj (ht0.symm.trans ht)
   intro p hne
   refine Classical.byContradiction fun hn ↦ hne ?_
-  have hn' : ¬ poolFp (fun t ↦ errno t.fs) f t0 p := by
-    rcases hf with rfl | rfl | rfl <;> exact fun h ↦ hn (h.elim (fun h ↦ .inr (.inr h)) fun h ↦ .inl h)
+  have hn' : ¬ poolFp (rScratch errno stack) f t0 p := by
+    rcases hf with rfl | rfl | rfl <;> exact fun h ↦ hn (h.elim (fun h ↦ .inr (rScratch_sub h)) fun h ↦ .inl h)
   rcases hf with rfl | rfl | rfl
   · exact heff.2.1.2.1 p hn'
   · exact heff.2.1.2.1 p hn'

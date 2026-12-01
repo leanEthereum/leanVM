@@ -7,18 +7,25 @@ public import X86.Spec.Mem
 # The C library and the kernel on the concurrent machine (trusted)
 
 The oracle the multithreaded end statement (`X86.EndMT.EndStatementMT`) runs the binary against (`endOracle`), and the
-definitions it names, nothing else: part of that statement's trusted text, with `ConcState` (the machine) and
-`TsoState` (x86-TSO). Definitions only; their lemmas stay in `TsoOracle`, `PoolOracle`, `PoolOracleTotal`,
-`ConcLiftR`, `ConcLiftOx`, `ConcLiftTraps`, which import this file. Each call is one atomic step of the calling thread
+definitions it names, nothing else: part of that statement's trusted text, with `ConcState` (the machine) and `TsoState`
+(x86-TSO). Definitions only; their lemmas stay in `TsoOracle`, `PoolOracle`, `PoolOracleTotal`, `ConcLiftR`,
+`ConcLiftOx`, `ConcLiftTraps`, `EndConcLibc`, which import this file. Each call is one atomic step of the calling thread
 (`threadStep`, `texec`: the caller's store buffer drained first).
 
-**The allocator** (glibc's `malloc`, `calloc`, `posix_memalign`, `realloc`, `free`; `allocOracleA`): a call returns
-with the function's effect on the registry of live blocks (`CState.live`, which only the allocator reads or writes),
-writing nothing outside its footprint (its stack window and return address, the block it frees or moves,
-`posix_memalign`'s word) but bytes that were not data memory, unmapping only the block it frees or moves, keeping the
-caller's `%fs` base and spurious-wake-up budget; an allocation returns only on success, or ends the process (Abort:
-the binary's immediate-abort handling of a failed request). A new block lies in user space, above the null page and
-below `2^47` (`AllocGuard`).
+**The allocator** (glibc's `malloc`, `calloc`, `posix_memalign`, `realloc`, `free`; `allocOracleA`): a call needs its
+stack window and return address data memory, and `posix_memalign` its word (else it has no outcome, a fault). It returns
+with the function's effect on the registry of live blocks (`CState.live`, which only the allocator reads or writes) and
+on memory (`AllocEffect`): `malloc(n)` a fresh block of `n` bytes, `calloc(k, s)` one of `k * s` bytes holding zeros,
+`posix_memalign(p, al, n)` one aligned to `al`, its address written at `p`, `realloc(p, n)` the block resized in place
+or moved to a fresh one, holding the old block's first bytes, `free(p)` the block's bytes no longer data memory;
+`malloc`, `calloc` and `realloc` 16-byte aligned (glibc's `MALLOC_ALIGNMENT`); a fresh block's bytes not data memory
+before, its address in no live block. It writes nothing outside its footprint (its stack window, the block it frees or
+moves, `posix_memalign`'s word) but bytes that were not data memory, keeps its return address (unless in the block it
+frees or moves), unmaps only the block it frees or moves, keeps the caller's `%fs` base and spurious-wake-up budget, and
+may write the caller's `errno` (`Oracle.errnoW`: glibc's allocator can set it and still succeed). An allocation returns
+only on success, or ends the process (Abort: the binary's immediate-abort handling of a failed request). A new block
+lies in user space, above the null page and below `2^47` (`AllocGuard`). Each outcome where the caller returns is one of
+`Alloc.Libc`'s contracts of the single-thread machine, on views of the caller (`EndConcLibc.allocOracle_libc`).
 
 **The pool's functions** (libc's `syscall` for the futex and `pthread_attr_init`, `pthread_attr_setstacksize`,
 `pthread_create`, `pthread_attr_destroy`; `poolOracle`):
@@ -36,9 +43,9 @@ below `2^47` (`AllocGuard`).
   ABI-aligned and 8 below the top of a fresh stack of `stk` bytes, a fresh TLS block holding the image `img` just below
   its `%fs` base), the id written, RAX 0; or it fails and the process ends (Abort: the pool `assert!`s the result and
   panics, which the binary turns into an abort).
-* Any other request has no outcome (a fault). Every call may write the caller's `errno` bytes (`poolOracleR`: they and
-  the return address must be data memory) and keeps every other running thread, the callee-saved registers, DF, the
-  `%fs` base and the spurious-wake-up budget of the caller.
+* Any other request has no outcome (a fault). Every call may write the caller's stack window below RSP and its `errno`
+  bytes (`poolOracleR`: they and the return address must be data memory) and keeps every other running thread, the
+  callee-saved registers, DF, the `%fs` base and the spurious-wake-up budget of the caller.
 
 `endOracle` joins the two at the program's trap labels (`binPoolExt`, `binAllocExt`).
 -/
@@ -76,39 +83,51 @@ def Returned (m m' : MachineData) (t' : Thread) : Prop :=
   t'.status = .run ∧ t'.pc = retOf m ∧ rspOf m' = rspOf m + 8#64 ∧
     (∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r) ∧ m'.df = m.df
 
-/-- A fresh block of `n` bytes at `a`: not data memory nor live before, data memory and live after. -/
+/-- A fresh block of `n` bytes at `a`: not data memory before, data memory after; in no live block and with no entry
+before, live after. -/
 def FreshBlock (σ σ' : CState) (a : BitVec 64) (n : Nat) : Prop :=
   NoWrap a n ∧ (∀ p, InRange a n p → σ.mem[p]? = none ∧ (σ'.mem[p]?).isSome) ∧
-    (∀ q, σ.live q = some 0 ∨ σ.live q = none ∨ ¬ InRange q (σ.live q).get! a) ∧ σ'.live a = some n
+    (∀ q, σ.live q = some 0 ∨ σ.live q = none ∨ ¬ InRange q (σ.live q).get! a) ∧ σ.live a = none ∧
+    σ'.live a = some n
+
+/-- The size of the live block at `p`, zero if none. -/
+def sizeAt (live : BitVec 64 → Option Nat) (p : BitVec 64) : Nat := (live p).getD 0
+
+/-- **`realloc`'s new block**: `n` bytes at `a` from the `k` bytes at `p`, 16-byte aligned, holding the old block's
+first `min k n` bytes, the old block's bytes outside it no longer data memory; either at `p` itself (resized in place,
+its bytes past `k` not data memory before and data memory after) or a fresh block, `p`'s entry dropped. -/
+def Moved (σ σ' : CState) (p : BitVec 64) (k : Nat) (a : BitVec 64) (n : Nat) : Prop :=
+  a.toNat % 16 = 0 ∧ (∀ i < min k n, σ'.mem[a + BitVec.ofNat 64 i]? = σ.mem[p + BitVec.ofNat 64 i]?) ∧
+    (∀ x, InRange p k x → ¬ InRange a n x → σ'.mem[x]? = none) ∧
+    (a = p ∧ NoWrap p n ∧ σ'.live p = some n ∧
+        (∀ x, InRange p n x → ¬ InRange p k x → σ.mem[x]? = none ∧ (σ'.mem[x]?).isSome) ∨
+      a ≠ p ∧ FreshBlock σ σ' a n ∧ σ'.live p = none)
 
 /-- **What each function does** to the machine (registers `m` before, `m'` after), registry `σ.live`. A failed
-allocation returns null and changes no block. -/
+allocation returns null (`posix_memalign`: a nonzero EAX) and changes no block. -/
 def AllocEffect (f : AllocFn) (σ σ' : CState) (m m' : MachineData) : Prop :=
   match f with
-  | .malloc | .calloc =>
+  | .malloc =>
     (reg m' .rax = 0 ∧ σ'.live = σ.live) ∨
-    (FreshBlock σ σ' (reg m' .rax) (reg m .rdi).toNat ∧ ∀ q, q ≠ reg m' .rax → σ'.live q = σ.live q)
+    (FreshBlock σ σ' (reg m' .rax) (reg m .rdi).toNat ∧ (reg m' .rax).toNat % 16 = 0 ∧
+      ∀ q, q ≠ reg m' .rax → σ'.live q = σ.live q)
+  | .calloc =>
+    (reg m' .rax = 0 ∧ σ'.live = σ.live) ∨
+    ((reg m .rdi).toNat * (reg m .rsi).toNat < 2 ^ 64 ∧
+      FreshBlock σ σ' (reg m' .rax) ((reg m .rdi).toNat * (reg m .rsi).toNat) ∧
+      (∀ p, InRange (reg m' .rax) ((reg m .rdi).toNat * (reg m .rsi).toNat) p → σ'.mem[p]? = some 0) ∧
+      (reg m' .rax).toNat % 16 = 0 ∧ ∀ q, q ≠ reg m' .rax → σ'.live q = σ.live q)
   | .posixMemalign => (reg m' .rax).toNat % 2 ^ 32 ≠ 0 ∧ σ'.live = σ.live ∨
     ∃ a, (reg m' .rax).toNat % 2 ^ 32 = 0 ∧ FreshBlock σ σ' a (reg m .rdx).toNat ∧
-      (∀ q, q ≠ a → σ'.live q = σ.live q) ∧ BytesAt σ'.mem (reg m .rdi) (Int.toBytes 8 (a.toNat : Int))
+      a.toNat % (reg m .rsi).toNat = 0 ∧ (∀ q, q ≠ a → σ'.live q = σ.live q) ∧
+      BytesAt σ'.mem (reg m .rdi) (Int.toBytes 8 (a.toNat : Int))
   | .realloc => (reg m' .rax = 0 ∧ σ'.live = σ.live) ∨
-    (FreshBlock σ σ' (reg m' .rax) (reg m .rsi).toNat ∧ σ'.live (reg m .rdi) = none ∧
+    (Moved σ σ' (reg m .rdi) (sizeAt σ.live (reg m .rdi)) (reg m' .rax) (reg m .rsi).toNat ∧
       ∀ q, q ≠ reg m' .rax → q ≠ reg m .rdi → σ'.live q = σ.live q)
   | .free =>
     (reg m .rdi = 0 ∧ σ'.live = σ.live) ∨
     ∃ n, σ.live (reg m .rdi) = some n ∧ (∀ p, InRange (reg m .rdi) n p → σ'.mem[p]? = none) ∧
       σ'.live = fun q ↦ if q = reg m .rdi then none else σ.live q
-
-/-- **The allocator oracle**: `ext a` names the allocator function at `a`. A call by thread `i` returns at once with
-the function's effect, writing nothing outside its footprint but fresh bytes, every other thread as it was. Its
-preconditions (null or a live block for `free`, ...) are those of `AllocEffect`: a call outside them has no outcome
-and faults. -/
-def allocOracle (stack : Nat) (ext : Int64 → Option AllocFn) : Oracle where
-  isExt a := (ext a).isSome
-  call a i σ σ' := ∃ f t t', ext a = some f ∧ σ.threads i = some t ∧
-    σ'.threads = setThread σ.threads i t' ∧
-    Returned (tdata t σ.mem) (tdata t' σ'.mem) t' ∧ AllocEffect f σ σ' (tdata t σ.mem) (tdata t' σ'.mem) ∧
-    ∀ p, ¬ allocFp stack σ.live f (tdata t σ.mem) p → (σ.mem[p]?).isSome → σ'.mem[p]? = σ.mem[p]?
 
 /-- The block a call of `f` frees or moves, under `live`. -/
 def freedFp (live : BitVec 64 → Option Nat) (f : AllocFn) (m : MachineData) (p : BitVec 64) : Prop :=
@@ -116,13 +135,25 @@ def freedFp (live : BitVec 64 → Option Nat) (f : AllocFn) (m : MachineData) (p
   | .free | .realloc => ∃ n, live (reg m .rdi) = some n ∧ InRange (reg m .rdi) n p
   | .malloc | .calloc | .posixMemalign => False
 
+/-- **The allocator oracle**: `ext a` names the allocator function at `a`. A call by thread `i` returns at once with
+the function's effect, writing nothing outside its footprint but fresh bytes, keeping its return address (unless in
+the block it frees or moves), every other thread as it was. Its preconditions (null or a live block for `free`, ...)
+are those of `AllocEffect`: a call outside them has no outcome and faults. -/
+def allocOracle (stack : Nat) (ext : Int64 → Option AllocFn) : Oracle where
+  isExt a := (ext a).isSome
+  call a i σ σ' := ∃ f t t', ext a = some f ∧ σ.threads i = some t ∧
+    σ'.threads = setThread σ.threads i t' ∧
+    Returned (tdata t σ.mem) (tdata t' σ'.mem) t' ∧ AllocEffect f σ σ' (tdata t σ.mem) (tdata t' σ'.mem) ∧
+    (∀ p, ¬ allocFp stack σ.live f (tdata t σ.mem) p → (σ.mem[p]?).isSome → σ'.mem[p]? = σ.mem[p]?) ∧
+    ∀ p, InRange (rspOf t.cpu) 8 p → ¬ freedFp σ.live f (tdata t σ.mem) p → σ'.mem[p]? = σ.mem[p]?
+
 /-- **The allocator, keeping the domain**: `allocOracle`, a call unmapping only the block it frees or moves (and then
-dropping its entry) and keeping the caller's `%fs` base and spurious-wake-up budget. -/
+changing its entry) and keeping the caller's `%fs` base and spurious-wake-up budget. -/
 def allocOracleD (stack : Nat) (ext : Int64 → Option AllocFn) : Oracle where
   isExt a := (ext a).isSome
   call a i σ σ' := (allocOracle stack ext).call a i σ σ' ∧ (∀ f t, ext a = some f → σ.threads i = some t →
     ∀ p, (σ.mem[p]?).isSome → σ'.mem[p]? = none → freedFp σ.live f (tdata t σ.mem) p ∧
-      σ'.live (reg t.cpu .rdi) = none) ∧
+      σ'.live (reg t.cpu .rdi) ≠ σ.live (reg t.cpu .rdi)) ∧
     ∀ t t', σ.threads i = some t → σ'.threads i = some t' → t'.fs = t.fs ∧ t'.spur = t.spur
 
 /-- An allocator call's success, on the registers it returns with: a nonnull result (`malloc`, `calloc`, `realloc`),
@@ -137,14 +168,20 @@ def AllocOk (f : AllocFn) (m : MachineData) : Prop :=
 def abortAt (σ : CState) (i : Nat) (t : Thread) : CState :=
   { σ with threads := setThread σ.threads i { t with status := .aborted } }
 
-/-- **The allocator with Abort**, as libc's in the single-thread machine (`Alloc.Libc`): an allocation returns only on
-success (`allocOracleD`'s outcomes with `AllocOk`) or ends the process (Abort: the allocation request failed, and the
-binary's immediate-abort handling ends the process); `free` returns. -/
+/-- **What an allocator call needs** of the caller `t` in `σ`: its stack window and return address data memory, and
+`posix_memalign`'s word. -/
+def AllocNeeds (stack : Nat) (f : AllocFn) (σ : CState) (t : Thread) : Prop :=
+  Mapped σ.mem (rspOf t.cpu - BitVec.ofNat 64 stack) (stack + 8) ∧
+    (f = .posixMemalign → Mapped σ.mem (reg t.cpu .rdi) 8)
+
+/-- **The allocator with Abort**: a call meeting `AllocNeeds` (else it has no outcome, a fault) returns, an
+allocation only on success (`allocOracleD`'s outcomes with `AllocOk`), or an allocation ends the process (Abort: the
+allocation request failed, and the binary's immediate-abort handling ends the process); `free` returns. -/
 def allocOracleA (stack : Nat) (ext : Int64 → Option AllocFn) : Oracle where
   isExt a := (ext a).isSome
-  call a i σ σ' := ((allocOracleD stack ext).call a i σ σ' ∧
-      ∀ f t', ext a = some f → σ'.threads i = some t' → AllocOk f t'.cpu) ∨
-    ∃ f t, ext a = some f ∧ f ≠ .free ∧ σ.threads i = some t ∧ σ' = abortAt σ i t
+  call a i σ σ' := (∃ f t, ext a = some f ∧ σ.threads i = some t ∧ AllocNeeds stack f σ t) ∧
+    (((allocOracleD stack ext).call a i σ σ' ∧ ∀ f t', ext a = some f → σ'.threads i = some t' → AllocOk f t'.cpu) ∨
+      ∃ f t, ext a = some f ∧ f ≠ .free ∧ σ.threads i = some t ∧ σ' = abortAt σ i t)
 
 /-! ## The pool's functions -/
 
@@ -264,13 +301,16 @@ def poolOracle (stk : Nat) (img : List UInt8) (scratch : Thread → BitVec 64 �
   isExt a := (ext a).isSome
   call a i σ σ' := ∃ f t, ext a = some f ∧ σ.threads i = some t ∧ PoolEffect stk img scratch f i σ t σ'
 
-/-- **The pool's oracle as the binary calls it**: `poolOracle` with the caller's `errno` bytes as its scratch, a call
-needing its return address and `errno` mapped. -/
-def poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop)
+/-- **The pool's oracle as the binary calls it**: `poolOracle` with the caller's stack window (`stack` bytes below RSP)
+and `errno` bytes as its scratch, a call needing them and its return address data memory. -/
+def poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop) (stack : Nat)
     (ext : Int64 → Option PoolFn) : Oracle where
   isExt a := (ext a).isSome
-  call a i σ σ' := (poolOracle stk img (fun t ↦ errno t.fs) ext).call a i σ σ' ∧
-    ∃ t, σ.threads i = some t ∧ Mapped σ.mem (rspOf t.cpu) 8 ∧ ∀ p, errno t.fs p → (σ.mem.get? p).isSome
+  call a i σ σ' :=
+    (poolOracle stk img (fun t p ↦ InRange (rspOf t.cpu - BitVec.ofNat 64 stack) stack p ∨ errno t.fs p) ext).call
+      a i σ σ' ∧
+    ∃ t, σ.threads i = some t ∧ Mapped σ.mem (rspOf t.cpu - BitVec.ofNat 64 stack) (stack + 8) ∧
+      ∀ p, errno t.fs p → (σ.mem.get? p).isSome
 
 /-! ## The binary's oracle -/
 
@@ -283,6 +323,13 @@ def Oracle.join (O1 O2 : Oracle) : Oracle where
 def Oracle.guard (O : Oracle) (G : Nat → CState → CState → Prop) : Oracle where
   isExt := O.isExt
   call a i σ σ' := O.call a i σ σ' ∧ G i σ σ'
+
+/-- **`O`, each call also writing the caller's `errno`**: an outcome of `O`, then any bytes of the caller's `errno`
+(data memory before and after) written. -/
+def Oracle.errnoW (errno : BitVec 64 → BitVec 64 → Prop) (O : Oracle) : Oracle where
+  isExt := O.isExt
+  call a i σ σ' := ∃ t σ1, σ.threads i = some t ∧ (∀ p, errno t.fs p → (σ.mem[p]?).isSome) ∧ O.call a i σ σ1 ∧
+    σ'.threads = σ1.threads ∧ WritesIn (errno t.fs) σ1 σ'
 
 /-- **User-space blocks**: every block a call makes live lies above the null page and below `2^47`. -/
 def AllocGuard (_i : Nat) (σ σ' : CState) : Prop :=
@@ -311,10 +358,10 @@ def binPoolExt (a : Int64) : Option PoolFn :=
   else none
 
 /-- **The binary's oracle**: the pool's functions with `stk` bytes of a new thread's stack, the TLS image `img` and
-`errno` at `errno fs` for a thread whose `%fs` base is `fs`, then the allocator's with `stack` bytes of stack, at the
-program's trap labels. -/
+`errno` at `errno fs` for a thread whose `%fs` base is `fs`, then the allocator's, writing `errno` too, at the program's
+trap labels; a call of either may use `stack` bytes of stack. -/
 def endOracle (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop) (stack : Nat) : Oracle :=
-  (poolOracleR stk img errno binPoolExt).join ((allocOracleA stack binAllocExt).guard AllocGuard)
+  (poolOracleR stk img errno stack binPoolExt).join (((allocOracleA stack binAllocExt).guard AllocGuard).errnoW errno)
 
 end
 

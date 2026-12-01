@@ -17,9 +17,9 @@ public import X86.Cfg.EndConc
 
 The restatement:
 
-* `poolOracleR`: `poolOracle` with `scratch` the caller's `errno` bytes, located by its `%fs` (`errno fs`), and a call
-  that needs its return address and `errno` mapped (the `call` instruction wrote the one, the thread's TLS holds the
-  other). It changes no other running thread (`keepsRunning_poolOracleR`).
+* `poolOracleR`: `poolOracle` with `scratch` the caller's stack window and `errno` bytes, located by its RSP and its
+  `%fs` (`errno fs`), and a call that needs them and its return address mapped (the stack holds the first two, the
+  thread's TLS the last). It changes no other running thread (`keepsRunning_poolOracleR`).
 * `OracleExtendI O idle`: `OracleExtend` for bytes `X` that are data memory of the larger state, and for the
   functions `idle` holds (`pthread_create`, the allocator) only with `X` empty.
 * The pool's obligation `PoolCode2I` (`PoolCode2` on `astepI`): besides `astep`, a call of an `idle` function is made
@@ -62,9 +62,19 @@ def OracleExtendI (O : Oracle) (idle : Int64 → Prop) : Prop :=
 theorem OracleExtend.toI {O : Oracle} (h : OracleExtend O) (idle : Int64 → Prop) : OracleExtendI O idle :=
   fun a k σ σr X hl hk hj hX hnX _ _ hex ↦ h a k σ σr X hl hk hj hX hnX hex
 
-theorem keepsRunning_poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop)
-    (ext : Int64 → Option PoolFn) : KeepsRunning (poolOracleR stk img errno ext) :=
+theorem keepsRunning_poolOracleR (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop) (stack : Nat)
+    (ext : Int64 → Option PoolFn) : KeepsRunning (poolOracleR stk img errno stack ext) :=
   fun a i σ σ' h ↦ keepsRunning_poolOracle stk img _ ext a i σ σ' h.1
+
+/-- The scratch `poolOracleR` gives the pool's oracle: the caller's stack window and `errno` bytes. -/
+def rScratch (errno : BitVec 64 → BitVec 64 → Prop) (stack : Nat) (t : Thread) (p : BitVec 64) : Prop :=
+  InRange (rspOf t.cpu - BitVec.ofNat 64 stack) stack p ∨ errno t.fs p
+
+/-- A stack window's return address is data memory. -/
+theorem mapped_ret_of_win {d : DataMem} {r : BitVec 64} {s : Nat} (h : Mapped d (r - BitVec.ofNat 64 s) (s + 8)) :
+    Mapped d r 8 := fun k hk ↦ by
+  have := h (s + k) (by omega)
+  rwa [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel] at this
 
 /-- No thread is inside a task where a thread calls an `idle` function. -/
 def IdleOk (O : Oracle) (idle : Int64 → Prop) (F : TaskFamily) (x : AState) : Prop :=

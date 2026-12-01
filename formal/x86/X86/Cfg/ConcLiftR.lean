@@ -20,8 +20,9 @@ the dispatch entry's registry `R0 m0` at the inputs and outputs it holds (`regIn
 
 The machine's allocator is `allocOracleA`: `allocOracleD` (`allocOracle` whose calls unmap only the block they free or
 move and keep the caller's `%fs`: glibc's calls keep the caller's stack and every other block, so a task's private
-bytes stay data memory to its end), an allocation returning only on success or ending the process in Abort, as
-`Alloc.Libc` has it in the single-thread machine. The lift's goal accepts Abort (`ConcDispatchR`).
+bytes stay data memory to its end), an allocation returning only on success or ending the process in Abort; its
+outcomes are `Alloc.Libc`'s on a view (`EndConcLibc.allocOracle_libc`). The lift's goal accepts Abort
+(`ConcDispatchR`).
 
 On the pool's side (`PoolCode2R`): a pool step (`PoolStepA`) writes neither inputs nor outputs, keeps the registry and
 gives a thread no byte that is not data memory after it; a pool call is local on every state a task's allocations
@@ -57,12 +58,11 @@ abbrev RState := MachineState × Reg
 def single (t : Thread) : Nat → Option Thread := fun j ↦ if j = 0 then some t else none
 
 /-- **The allocator on a task's view, its registry carried**: `allocOracleD`'s successful call (`AllocOk`; a failed
-one is Abort) by a machine of one thread on the view's memory with the run's registry; an entry that changes was
-empty or becomes so. -/
+one is Abort) by a machine of one thread on the view's memory with the run's registry. -/
 def callR (stack : Nat) (ext : Int64 → Option AllocFn) (x y : RState) : Prop :=
   ∃ t t' : Thread, t.cpu = x.1.data ∧ t'.cpu = y.1.data ∧ t'.pc = y.1.pc ∧
     (allocOracleD stack ext).call x.1.pc 0 ⟨x.1.data.dmem, single t, x.2⟩ ⟨y.1.data.dmem, single t', y.2⟩ ∧
-    (∀ q, y.2 q ≠ x.2 q → y.2 q = none ∨ x.2 q = none) ∧ ∀ f, ext x.1.pc = some f → AllocOk f y.1.data
+    ∀ f, ext x.1.pc = some f → AllocOk f y.1.data
 
 /-- **What a task's allocator call needs**, `W` the task's write set, `Fr` the bytes not data memory at its entry:
 its stack window and return address written by it and data memory; nonzero sizes; `posix_memalign`'s word written by
@@ -70,7 +70,8 @@ it and data memory; a block freed or moved one the registry holds, nonzero, made
 def ReqR (stack : Nat) (L : Reg) (f : AllocFn) (m : MachineData) (W Fr : BitVec 64 → Prop) : Prop :=
   (∀ p, InRange (rspOf m - BitVec.ofNat 64 stack) (stack + 8) p → W p ∧ (m.dmem.get? p).isSome) ∧
   match f with
-  | .malloc | .calloc => 0 < (reg m .rdi).toNat
+  | .malloc => 0 < (reg m .rdi).toNat
+  | .calloc => 0 < (reg m .rdi).toNat * (reg m .rsi).toNat
   | .posixMemalign => 0 < (reg m .rdx).toNat ∧ ∀ p, InRange (reg m .rdi) 8 p → W p ∧ (m.dmem.get? p).isSome
   | .realloc => 0 < (reg m .rsi).toNat ∧ ∃ n, L (reg m .rdi) = some n ∧ 0 < n ∧
       ∀ p, InRange (reg m .rdi) n p → Fr p ∧ (m.dmem.get? p).isSome

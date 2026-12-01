@@ -33,7 +33,7 @@ variable [Host]
 /-- **`dispatch`'s contract on the machine with the binary's oracle**. -/
 theorem concDispatch_binOracle {P : PoolModel} {D : Nat} {F : TaskFamily} (hprog : Host.prog = X86.Code.prog)
     (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop) (pext : Int64 → Option PoolFn)
-    (stack : Nat) (hXp : ExtTraps (poolOracleR stk img errno pext)) (hN : InvNorm P)
+    (stack : Nat) (hXp : ExtTraps (poolOracleR stk img errno stack pext)) (hN : InvNorm P)
     (hT : TaskSpecs Oracle1.none F) (hTD : TileDisjoint F)
     (hC : PoolCode2I P (binOracle stk img errno pext stack binAllocExt) (binIdle pext) D F) :
     ConcDispatch P (binOracle stk img errno pext stack binAllocExt) D F :=

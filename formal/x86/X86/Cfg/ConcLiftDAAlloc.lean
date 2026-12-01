@@ -97,32 +97,91 @@ theorem inRange_add (x : BitVec 64) {k : Nat} (hk : k < 8) : InRange x 8 (x + Bi
   rw [e, BitVec.toNat_ofNat]
   omega
 
+theorem inRange_of_lt {p : BitVec 64} {k i : Nat} (hi : i < k) : InRange p k (p + BitVec.ofNat 64 i) := by
+  unfold InRange; rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
+
+/-- A fresh block seen on states `τ`, `τ'` whose registries hold entries of `σ`'s and agree with `σ'`'s at the block,
+agreeing with `σ`, `σ'` at the bytes that were not data memory. -/
+theorem FreshBlock.tr {σ σ' τ τ' : CState} {b : BitVec 64} {n : Nat} (h : FreshBlock σ σ' b n)
+    (hreal : ∀ q k, τ.live q = some k → σ.live q = some k) (hl' : τ'.live b = σ'.live b)
+    (hnone : ∀ x : BitVec 64, σ.mem[x]? = none → τ.mem[x]? = none)
+    (hdst : ∀ x : BitVec 64, σ.mem[x]? = none → τ'.mem[x]? = σ'.mem[x]?) : FreshBlock τ τ' b n := by
+  obtain ⟨hnw, hb, hq, hn0, hn⟩ := h
+  refine ⟨hnw, fun x hx ↦ ?_, fun q ↦ ?_, ?_, by rw [hl']; exact hn⟩
+  · obtain ⟨h0, h1⟩ := hb x hx
+    exact ⟨hnone x h0, by rw [hdst x h0]; exact h1⟩
+  · cases hτ : τ.live q with
+    | none => exact .inr (.inl rfl)
+    | some k =>
+      have e := hreal q k hτ
+      rcases hq q with h | h | h
+      · rw [e] at h; cases h; exact .inl rfl
+      · rw [e] at h; cases h
+      · rw [e] at h; exact .inr (.inr h)
+  · cases hτ : τ.live b with
+    | none => rfl
+    | some k => rw [hreal b k hτ] at hn0; cases hn0
+
+/-- `realloc`'s new block seen on states `τ`, `τ'` as in `FreshBlock.tr`, agreeing with `σ` at the old block and with
+`σ'` after at the old block and the bytes that were not data memory. -/
+theorem Moved.tr {σ σ' τ τ' : CState} {p a : BitVec 64} {k n : Nat} (h : Moved σ σ' p k a n)
+    (hreal : ∀ q k, τ.live q = some k → σ.live q = some k) (hla : τ'.live a = σ'.live a)
+    (hlp : τ'.live p = σ'.live p) (hsrc : ∀ x, InRange p k x → τ.mem[x]? = σ.mem[x]?)
+    (hnone : ∀ x : BitVec 64, σ.mem[x]? = none → τ.mem[x]? = none)
+    (hdst : ∀ x, (InRange p k x ∨ σ.mem[x]? = none) → τ'.mem[x]? = σ'.mem[x]?) : Moved τ τ' p k a n := by
+  obtain ⟨hal, hcp, hold, hcase⟩ := h
+  refine ⟨hal, fun i hi ↦ ?_, fun x hx hx' ↦ by rw [hdst x (.inl hx)]; exact hold x hx hx', ?_⟩
+  · have hik : i < k := Nat.lt_of_lt_of_le hi (Nat.min_le_left _ _)
+    have hin : i < n := Nat.lt_of_lt_of_le hi (Nat.min_le_right _ _)
+    rw [hsrc _ (inRange_of_lt hik), ← hcp i hi]
+    refine hdst _ ?_
+    rcases hcase with ⟨rfl, -⟩ | ⟨-, hfb, -⟩
+    · exact .inl (inRange_of_lt hik)
+    · exact .inr (hfb.2.1 _ (inRange_of_lt hin)).1
+  · rcases hcase with ⟨rfl, hnw, hlv, hg⟩ | ⟨hne, hfb, hlv⟩
+    · refine .inl ⟨rfl, hnw, by rw [hlp]; exact hlv, fun x hx hx' ↦ ?_⟩
+      obtain ⟨h0, h1⟩ := hg x hx hx'
+      exact ⟨hnone x h0, by rw [hdst x (.inr h0)]; exact h1⟩
+    · exact .inr ⟨hne, FreshBlock.tr hfb hreal hla hnone fun x hx ↦ hdst x (.inr hx), by rw [hlp]; exact hlv⟩
+
+/-- A byte of the return address lies in a call's stack window. -/
+theorem inRange_ret' (rsp : BitVec 64) (stack : Nat) {p : BitVec 64} (hp : InRange rsp 8 p) :
+    InRange (rsp - BitVec.ofNat 64 stack) (stack + 8) p := by
+  have e : p = rsp + BitVec.ofNat 64 (p - rsp).toNat := by
+    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+  rw [e]; exact inRange_ret rsp stack hp
+
 section
 variable {stack : Nat} {ext : Int64 → Option AllocFn} {a : Int64} {f : AllocFn} {i : Nat} {σ σ' σ2 : CState}
 
+/-- A byte that was not data memory reads alike in agreeing states. -/
+theorem none_tr (hag : AllocAgree stack f i σ σ2) {p : BitVec 64} (h : σ.mem[p]? = none) : σ2.mem[p]? = σ.mem[p]? := by
+  have := hag.dom p
+  rw [h] at this ⊢
+  exact Option.not_isSome_iff_eq_none.mp (by rw [this]; simp)
+
 theorem fresh_tr (hag : AllocAgree stack f i σ σ2) {T : Nat → Option Thread} {b : BitVec 64} {n : Nat}
     (h : FreshBlock σ σ' b n) :
-    FreshBlock σ2 ⟨moveMem σ σ' σ2, T, σ'.live⟩ b n := by
-  obtain ⟨hnw, hb, hl, hn⟩ := h
-  refine ⟨hnw, fun p hp ↦ ?_, by rw [hag.live]; exact hl, hn⟩
-  obtain ⟨h0, h1⟩ := hb p hp
-  have h2 : σ2.mem[p]? = none := by
-    have := hag.dom p
-    rw [h0] at this
-    exact Option.not_isSome_iff_eq_none.mp (by rw [this]; simp)
-  exact ⟨h2, by show (moveMem σ σ' σ2)[p]?.isSome; rw [moveMem_eq (h2.trans h0.symm)]; exact h1⟩
+    FreshBlock σ2 ⟨moveMem σ σ' σ2, T, σ'.live⟩ b n :=
+  FreshBlock.tr h (fun q k hq ↦ by rw [← hag.live]; exact hq) rfl (fun _ hx ↦ (none_tr hag hx).trans hx)
+    fun _ hx ↦ moveMem_eq (none_tr hag hx)
 
 /-- **An allocator call's outcome, moved to an agreeing state, is an outcome there**, the two moves alike. -/
 theorem alloc_transfer (ha : ext a = some f) (hag : AllocAgree stack f i σ σ2)
     (hc : (allocOracle stack ext).call a i σ σ') :
     ∃ σ2', (allocOracle stack ext).call a i σ2 σ2' ∧ SameMove3 σ σ' σ2 σ2' := by
-  obtain ⟨f', t, t', hf, ht, hth, hret, heff, hfr⟩ := hc
+  obtain ⟨f', t, t', hf, ht, hth, hret, heff, hfr, hra⟩ := hc
   rw [ha] at hf
   cases hf
   obtain ⟨t2, ht2, htn⟩ := thread_of_norm hag.thr ht
   have hfp := hag.fp t ht
   have hE : ∀ p, allocFp stack σ.live f (tdata t σ.mem) p → (moveMem σ σ' σ2)[p]? = σ'.mem[p]? :=
     fun p hp ↦ moveMem_eq (hfp p hp)
+  have hE' : ∀ x, σ2.mem[x]? = σ.mem[x]? → (moveMem σ σ' σ2)[x]? = σ'.mem[x]? := fun x hx ↦ moveMem_eq hx
+  have hnone : ∀ x, σ.mem[x]? = none → σ2.mem[x]? = σ.mem[x]? := fun x hx ↦ none_tr hag hx
+  have hz : ∀ {b : BitVec 64} {n : Nat}, FreshBlock σ σ' b n → ∀ p, InRange b n p →
+      (moveMem σ σ' σ2)[p]? = σ'.mem[p]? := fun hb p hp ↦ hE' p (hnone p (hb.2.1 p hp).1)
   let σ2' : CState := ⟨moveMem σ σ' σ2, setThread σ2.threads i t', σ'.live⟩
   have hrt : retOf (tdata t σ2.mem) = retOf (tdata t σ.mem) := by
     show Int64.ofBitVec (BitVec.ofInt 64 ((Mem.loadInt σ2.mem (rspOf t.cpu) 8).getD 0)) =
@@ -141,27 +200,46 @@ theorem alloc_transfer (ha : ext a = some f) (hag : AllocAgree stack f i σ σ2)
       have := hag.dom p
       rw [h0] at this
       exact hne (by rw [h0]; exact Option.not_isSome_iff_eq_none.mp (by rw [this]; simp))
-  refine ⟨σ2', ⟨f, t2, t', ha, ht2, rfl, ?_, ?_, ?_⟩, ?_⟩
+  refine ⟨σ2', ⟨f, t2, t', ha, ht2, rfl, ?_, ?_, ?_, ?_⟩, ?_⟩
   · rw [tdata_of_norm htn]
     exact ⟨hret.1, hret.2.1.trans hrt.symm, hret.2.2.1, hret.2.2.2.1, hret.2.2.2.2⟩
   · rw [tdata_of_norm htn]
     cases f with
-    | malloc | calloc =>
-      rcases heff with ⟨h1, h2⟩ | ⟨h1, h2⟩
+    | malloc =>
+      rcases heff with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩
       · exact .inl ⟨h1, by rw [hag.live]; exact h2⟩
-      · exact .inr ⟨fresh_tr hag h1, fun q hq ↦ by rw [hag.live]; exact h2 q hq⟩
+      · exact .inr ⟨fresh_tr hag h1, h2, fun q hq ↦ by rw [hag.live]; exact h3 q hq⟩
+    | calloc =>
+      rcases heff with ⟨h1, h2⟩ | ⟨h0, h1, hzr, h2, h3⟩
+      · exact .inl ⟨h1, by rw [hag.live]; exact h2⟩
+      · refine .inr ⟨h0, fresh_tr hag h1, fun p hp ↦ ?_, h2, fun q hq ↦ by rw [hag.live]; exact h3 q hq⟩
+        show (moveMem σ σ' σ2)[p]? = some 0
+        rw [hz h1 p hp]; exact hzr p hp
     | posixMemalign =>
-      rcases heff with ⟨h1, h2⟩ | ⟨b, h1, h2, h3, h4⟩
+      rcases heff with ⟨h1, h2⟩ | ⟨b, h1, h2, hal, h3, h4⟩
       · exact .inl ⟨h1, by rw [hag.live]; exact h2⟩
-      · refine .inr ⟨b, h1, fresh_tr hag h2, fun q hq ↦ by rw [hag.live]; exact h3 q hq, fun k hk ↦ ?_⟩
+      · refine .inr ⟨b, h1, fresh_tr hag h2, hal, fun q hq ↦ by rw [hag.live]; exact h3 q hq, fun k hk ↦ ?_⟩
         rw [← h4 k hk]
         (try rw [ExtHashMap.get?_eq_getElem?, ExtHashMap.get?_eq_getElem?])
         have hl : k < 8 := by rw [Int.toBytes_length] at hk; exact hk
         exact hE _ (.inr (inRange_add _ hl))
     | realloc =>
-      rcases heff with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩
+      rcases heff with ⟨h1, h2⟩ | ⟨h1, h3⟩
       · exact .inl ⟨h1, by rw [hag.live]; exact h2⟩
-      · exact .inr ⟨fresh_tr hag h1, h2, fun q h1 h2 ↦ by rw [hag.live]; exact h3 q h1 h2⟩
+      · refine .inr ⟨?_, fun q h1 h2 ↦ by rw [hag.live]; exact h3 q h1 h2⟩
+        rw [hag.live]
+        have hold : ∀ x, InRange (reg t.cpu .rdi) (sizeAt σ.live (reg t.cpu .rdi)) x →
+            allocFp stack σ.live .realloc (tdata t σ.mem) x := by
+          intro x hx
+          refine .inr ?_
+          change InRange (reg t.cpu .rdi) ((σ.live (reg t.cpu .rdi)).getD 0) x at hx
+          show ∃ n, σ.live (reg t.cpu .rdi) = some n ∧ InRange (reg t.cpu .rdi) n x
+          cases hl : σ.live (reg t.cpu .rdi) with
+          | none => rw [hl] at hx; exact absurd hx (by unfold InRange; simp)
+          | some n => rw [hl] at hx; exact ⟨n, rfl, hx⟩
+        exact Moved.tr h1 (fun q k hq ↦ by rw [← hag.live]; exact hq) rfl rfl (fun x hx ↦ hfp x (hold x hx))
+          (fun x hx ↦ (hnone x hx).trans hx)
+          fun x hx ↦ hE' x (hx.elim (fun h ↦ hfp x (hold x h)) (hnone x))
     | free =>
       rcases heff with ⟨h1, h2⟩ | ⟨n, h1, h2, h3⟩
       · exact .inl ⟨h1, by rw [hag.live]; exact h2⟩
@@ -177,6 +255,13 @@ theorem alloc_transfer (ha : ext a = some f) (hag : AllocAgree stack f i σ σ2)
     · rw [moveMem_eq he, he]
       exact hfr p hn' (by rw [← he]; exact hs)
     · exact moveMem_ne he
+  · intro p hp hnf
+    rw [tdata_of_norm htn, hag.live] at hnf
+    have hrs : rspOf t2.cpu = rspOf t.cpu := by have e := congrArg rspOf (tdata_of_norm htn σ.mem); exact e
+    rw [hrs] at hp
+    have hin := hfp p (.inl (inRange_ret' _ stack hp))
+    show (moveMem σ σ' σ2)[p]? = σ2.mem[p]?
+    rw [moveMem_eq hin, hin, hra p hp hnf]
   · refine ⟨rfl, fun j ↦ ⟨fun hj ↦ ?_, fun hj ↦ ?_⟩, fun p ↦ ⟨fun he ↦ moveMem_eq he, fun he ↦ ?_⟩⟩
     · show normThreads (setThread σ2.threads i t') j = normThreads σ'.threads j
       rw [hth]

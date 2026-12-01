@@ -37,7 +37,7 @@ def AllocFrame (stack : Nat) (O : Oracle) (ext : Int64 → Option AllocFn) : Pro
 
 theorem allocOracle_frame (stack : Nat) (ext : Int64 → Option AllocFn) :
     AllocFrame stack (allocOracle stack ext) ext := by
-  intro a f i σ σ' t ha ht ⟨f', t0, t', ha', ht0, hth, _, _, hfr⟩
+  intro a f i σ σ' t ha ht ⟨f', t0, t', ha', ht0, hth, _, _, hfr, _⟩
   rw [ha] at ha'
   cases ha'
   rw [ht] at ht0
@@ -65,12 +65,13 @@ theorem allocOracle_free_total (stack : Nat) (ext : Int64 → Option AllocFn) {a
   have hfp : ∀ p, InRange b n p → allocFp stack σ.live .free (tdata t σ.mem) p :=
     fun p hp ↦ .inr ⟨n, hl, hp⟩
   refine ⟨σ', .free, t, t', ha, ht, rfl, ⟨rfl, rfl, ?_, fun r hr ↦ ?_, rfl⟩,
-    .inr ⟨n, hl, fun p hp ↦ ?_, rfl⟩, fun p hp _ ↦ ?_⟩
+    .inr ⟨n, hl, fun p hp ↦ ?_, rfl⟩, fun p hp _ ↦ ?_, fun p _ hp ↦ ?_⟩
   · show (retRegs t.cpu).get64 .rsp = _
     simp [retRegs, rspOf, tdata, Reg64s.get64, Reg64s.set64]
   · exact get64_retRegs_ne t.cpu (by cases r <;> simp_all [calleeSaved])
   · exact getElem?_restrictTo_of_not fun h ↦ h hp
   · exact getElem?_restrictTo_of fun hp' ↦ hp (hfp p hp')
+  · exact getElem?_restrictTo_of fun hp' ↦ hp ⟨n, hl, hp'⟩
 
 /-! ## The pool's model, pinned -/
 

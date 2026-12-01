@@ -21,7 +21,7 @@ open Std
 /-- **The allocator does not see bytes it is not given**: every call `idle`. -/
 theorem oracleExtendI_allocOracle (stack : Nat) (ext : Int64 → Option AllocFn) :
     OracleExtendI (allocOracle stack ext) (fun _ ↦ True) := by
-  intro a k σ σr X hl hk hj _ hnX _ hid ⟨σ0, f, t, t', hf, ht, hth, hret, heff, hfr⟩
+  intro a k σ σr X hl hk hj _ hnX _ hid ⟨σ0, f, t, t', hf, ht, hth, hret, heff, hfr, hra⟩
   have hX0 : ∀ p, ¬ X p := hid trivial
   have hm : σr.mem = σ.mem := mem_ext fun p ↦ hnX p (hX0 p)
   rw [ht] at hk
@@ -30,13 +30,13 @@ theorem oracleExtendI_allocOracle (stack : Nat) (ext : Int64 → Option AllocFn)
   obtain rfl : mr = σ.mem := hm
   obtain rfl : lr = σ.live := hl
   refine ⟨⟨⟨σ0.mem, setThread thr k t', σ0.live⟩, ?_⟩, ?_⟩
-  · cases f <;> exact ⟨_, _, t', hf, htr, rfl, hret, heff, hfr⟩
-  rintro σr' ⟨f', tr', t'', hf', htr', hth', hret', heff', hfr'⟩
+  · cases f <;> exact ⟨_, _, t', hf, htr, rfl, hret, heff, hfr, hra⟩
+  rintro σr' ⟨f', tr', t'', hf', htr', hth', hret', heff', hfr', hra'⟩
   rw [hf] at hf'; cases hf'
   rw [htr] at htr'; cases htr'
   refine ⟨⟨σr'.mem, setThread σ.threads k t'', σr'.live⟩, ?_, rfl, ?_, fun j hjk hn ↦ ?_,
     fun p hx ↦ absurd hx (hX0 p), fun _ _ ↦ rfl⟩
-  · cases f <;> exact ⟨_, t, t'', hf, ht, rfl, hret', heff', hfr'⟩
+  · cases f <;> exact ⟨_, t, t'', hf, ht, rfl, hret', heff', hfr', hra'⟩
   · rw [hth']; simp [setThread]
   · rw [hth']
     show normT (setThread thr k t'' j) = normT (setThread σ.threads k t'' j)
@@ -66,7 +66,7 @@ theorem OracleExtendI.mono {O : Oracle} {idle idle' : Int64 → Prop} (h : Oracl
 /-- **The binary's oracle**: the pool's functions, then the allocator's. -/
 def binOracle (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop) (pext : Int64 → Option PoolFn)
     (stack : Nat) (aext : Int64 → Option AllocFn) : Oracle :=
-  (poolOracleR stk img errno pext).join (allocOracle stack aext)
+  (poolOracleR stk img errno stack pext).join (allocOracle stack aext)
 
 /-- The functions called only outside tasks: `pthread_create` and the allocator's. -/
 def binIdle (pext : Int64 → Option PoolFn) (a : Int64) : Prop := pext a = some .create ∨ pext a = none
@@ -74,7 +74,7 @@ def binIdle (pext : Int64 → Option PoolFn) (a : Int64) : Prop := pext a = some
 theorem oracleExtendI_binOracle (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop)
     (pext : Int64 → Option PoolFn) (stack : Nat) (aext : Int64 → Option AllocFn) :
     OracleExtendI (binOracle stk img errno pext stack aext) (binIdle pext) :=
-  ((oracleExtendI_poolOracleR stk img errno pext).join (oracleExtendI_allocOracle stack aext)).mono
+  ((oracleExtendI_poolOracleR stk img errno stack pext).join (oracleExtendI_allocOracle stack aext)).mono
     fun a ⟨h1, _⟩ ↦ by
       by_cases hp : pext a = none
       · exact .inr hp
@@ -83,7 +83,7 @@ theorem oracleExtendI_binOracle (stk : Nat) (img : List UInt8) (errno : BitVec 6
 theorem keepsRunning_binOracle (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop)
     (pext : Int64 → Option PoolFn) (stack : Nat) (aext : Int64 → Option AllocFn) :
     KeepsRunning (binOracle stk img errno pext stack aext) :=
-  (keepsRunning_poolOracleR stk img errno pext).join (keepsRunning_allocOracle stack aext)
+  (keepsRunning_poolOracleR stk img errno stack pext).join (keepsRunning_allocOracle stack aext)
 
 end
 
