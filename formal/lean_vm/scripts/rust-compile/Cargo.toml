@@ -1,0 +1,19 @@
+# leanVM's Rust compiler (`crates/zkdsl_compiler`) on the guest, writing it in `isa`'s line format for the prover
+# (`scripts/guest-artifact`), until the compiler's Lean port writes it. leanVM is this repository (`../../../..`), as
+# for the workspace's other crates.
+[package]
+name = "leanvm-rust-compile"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "rust-compile"
+path = "src/main.rs"
+
+[dependencies]
+isa = { path = "../../../../crates/isa" }
+zkdsl_compiler = { path = "../../../../crates/zkdsl_compiler" }
+# keccak256's `std`, which guest-export's `lean_xmss` turns on: without it, the crates over keccak256 that the two share
+# would build twice.
+keccak256 = { path = "../../../../crates/keccak256", features = ["std"] }

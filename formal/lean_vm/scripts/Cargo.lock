@@ -103,6 +103,15 @@ dependencies = [
  "stable_primitives",
  "tracing",
  "verifier",
+ "zkdsl",
+]
+
+[[package]]
+name = "leanvm-rust-compile"
+version = "0.0.0"
+dependencies = [
+ "isa",
+ "keccak256",
  "zkdsl_compiler",
 ]
 
@@ -338,6 +347,14 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
+]
+
+[[package]]
+name = "zkdsl"
+version = "0.1.0"
+dependencies = [
+ "isa",
+ "verifier",
 ]
 
 [[package]]

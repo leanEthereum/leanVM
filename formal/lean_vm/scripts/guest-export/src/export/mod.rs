@@ -13,6 +13,7 @@ use verifier::E;
 
 pub mod advice;
 pub mod bytecode;
+pub mod config;
 pub mod guest_diff;
 pub mod manifest;
 pub mod node_vectors;
@@ -24,7 +25,7 @@ pub struct File {
     pub text: String,
 }
 
-/// The compiled guest at its self-consistent size.
+/// The compiled guest at its self-consistent size: the artefact `scripts/guest-artifact` wrote (`guests/lean_ethereum.compiled`).
 pub fn guest() -> &'static isa::CompiledProgram {
     unified_guest()
 }
@@ -41,6 +42,7 @@ pub const GUEST_SOURCE: &str = include_str!(concat!(env!("OUT_DIR"), "/aggregati
 pub fn all_files() -> Vec<File> {
     let mut files = bytecode::files(guest());
     files.extend(source::files());
+    files.push(config::text_file(guest().prog.len().trailing_zeros() as usize));
     files.push(advice::file());
     files.extend(advice::data_files());
     files.push(manifest::file());

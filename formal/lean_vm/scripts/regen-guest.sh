@@ -87,7 +87,7 @@ parts_decoder=(decoder) targets_decoder=(LeanVM.Guest.Glob LeanVM.Guest.DecoderT
   LeanVM.Guest.Sites.Inventory)
 
 part_export() {
-  step "export: bytecode, source, programs (guest-export, from leanVM's sources)"
+  step "export: the compiled guest (guest-artifact), then bytecode, source, programs (guest-export)"
   # The core IR before the change, for the `changes` step.
   # None on a fresh checkout, where the generated files are not there yet.
   if [ ${#check[@]} -eq 0 ]; then
@@ -98,6 +98,9 @@ part_export() {
       if [ -d LeanVM/Guest/Pack ]; then cp -R LeanVM/Guest/Pack .lake/guest-before/Pack; fi
     fi
   fi
+  # The guest compiled at its fixed point (`guests/lean_ethereum.compiled`), which guest-export then reads as the
+  # statement's program.
+  scripts/guest-artifact ${check[@]+"${check[@]}"}
   cargo build --release --manifest-path scripts/guest-export/Cargo.toml
   DBG_DISASM="$tmp/disasm.txt" capped scripts/target/release/guest-export . ${check[@]+"${check[@]}"}
   # The statement's code against the Rust compiler's own disassembly, independently of the exporter.

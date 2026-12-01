@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Writes the guest the Rust prover loads, `guests/lean_ethereum.compiled`: `guests/lean_ethereum.py` compiled
+# (`scripts/rust-compile guest`, leanVM's Rust compiler) at the fixed point on its own size.
+#
+#   scripts/guest-artifact               # write
+#   scripts/guest-artifact --check       # write nothing, fail if the exported placeholders or the artefact is stale
+#
+# The guest's placeholders depend on the bytecode's log size (`placeholder_map`, in Rust), so the size is iterated:
+# export the placeholders at the artefact's current size K (`guest-export --placeholders K`, as text), compile the
+# guest at them, and when the program does not have 2^K slots (exit 3, `log size N`), export at N and compile again.
+# The artefact's `compiler` line is the digest of the compiler's sources (`guest-export --compiler-digest`), which
+# `crates/aggregation/build.rs` checks. Run from anywhere; it works in lean_vm. `scripts/regen-guest.sh` runs it before
+# `guest-export`, which then exports the artefact as the statement's program, and so does
+# `crates/aggregation/build.rs` when a file the artefact is compiled from changed: the artefact is not committed.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+check=()
+case ${1-} in
+  '') ;;
+  --check) check=(--check) ;;
+  *) echo "usage: scripts/guest-artifact [--check]" >&2; exit 2 ;;
+esac
+artifact=../../guests/lean_ethereum.compiled
+
+cargo build --release --manifest-path scripts/Cargo.toml -p leanvm-guest-export -p leanvm-rust-compile
+compiler=$(scripts/target/release/guest-export . --compiler-digest)
+# The iteration starts at the artefact's size, or, on a fresh checkout (the artefact is not committed), at the
+# guest's log size when this was written: any start reaches the fixed point.
+if [ -f "$artifact" ]; then
+  size=$(sed -n 's/^size //p' "$artifact")
+  kbc=$(python3 -I -c 'import sys; n = int(sys.argv[1]); assert n & (n - 1) == 0; print(n.bit_length() - 1)' "$size")
+else
+  kbc=19
+fi
+
+for _ in 1 2 3 4 5 6 7 8; do
+  echo "==> the placeholders at 2^$kbc"
+  scripts/target/release/guest-export . --placeholders "$kbc" ${check[@]+"${check[@]}"}
+  status=0
+  out=$(scripts/target/release/rust-compile guest "$artifact" --compiler "$compiler" ${check[@]+"${check[@]}"}) ||
+    status=$?
+  echo "$out"
+  case $status in
+    0) exit 0 ;;
+    3) [ ${#check[@]} -eq 0 ] || { echo "$artifact is not at the fixed point: run scripts/guest-artifact" >&2; exit 1; }
+       kbc=$(sed -n 's/^log size //p' <<<"$out") ;;
+    *) exit "$status" ;;
+  esac
+done
+echo "the guest's size did not converge" >&2
+exit 1

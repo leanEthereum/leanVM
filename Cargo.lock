@@ -19,6 +19,7 @@ dependencies = [
  "stable_primitives",
  "tracing",
  "verifier",
+ "zkdsl",
  "zkdsl_compiler",
 ]
 
@@ -1317,6 +1318,14 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
+]
+
+[[package]]
+name = "zkdsl"
+version = "0.1.0"
+dependencies = [
+ "isa",
+ "verifier",
 ]
 
 [[package]]
