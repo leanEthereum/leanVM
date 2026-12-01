@@ -71,8 +71,8 @@ def leanVmLsi (layout : Verifier.Layout) (pd : Digest256) : LinearSigmaIop Unit 
 /-- **The composition's program is the verifier's reduction.** -/
 theorem leanVmReduce_eq (layout : Verifier.Layout) (pd : Digest256) :
     leanVmReduce computedBytecodeValue layout pd = (leanVmLsi layout pd).prog () := by
-  simp only [leanVmLsi, ClaimReduction.comp, ClaimReduction.pure, ClaimReduction.frame, m3Front,
-    m3FrontProg, keccakSub, toRingInput, ringStep, _root_.Pcs.ringReduction, stackRing,
+  simp only [leanVmLsi, ClaimReduction.comp, ClaimReduction.pure, ClaimReduction.frame,
+    m3Front_prog, m3FrontProg, keccakSub, toRingInput, ringStep, _root_.Pcs.ringReduction, stackRing,
     leanVmReduce, frontProg, VerifierProgram.bind_eq, VerifierProgram.bind_assoc,
     VerifierProgram.ret_bind]
 
@@ -182,15 +182,16 @@ Keccak reduction, and the ring claim. -/
 theorem retOK_leanVmLsi (layout : Verifier.Layout) (pd : Digest256) :
     RetOK (fun cs : List StackClaim ↦ cs.length < maxStackedClaims ∧
       ∀ c ∈ cs, IsMultiaffine layout.stackLog c.1) ((leanVmLsi layout pd).prog ()) := by
-  have hm : RetOK (fun cl : List Verifier.ColumnClaim ↦ cl.length ≤ 159) (m3FrontProg layout pd) :=
+  have hm : RetOK (fun cl : List Verifier.ColumnClaim ↦ cl.length ≤ 159)
+      ((m3Front layout pd).prog ()) := m3Front_prog layout pd ▸
     (retOK_busTable _ layout).bind fun cl hcl ↦ (retOK_publicInputPhase layout pd).bind
       fun pc hpc ↦ RetOK.ret (by rw [List.length_append]; omega)
   have hk : RetOK (fun r : List Verifier.ColumnClaim × List E × List E ↦ r.1.length ≤ 160)
-      ((m3FrontProg layout pd).bind (keccakPhaseClaims layout)) :=
+      (((m3Front layout pd).prog ()).bind (keccakPhaseClaims layout)) :=
     hm.bind fun cl hcl ↦ (retOK_keccakPhase layout cl).mono fun _ hr ↦ by omega
   have hr : RetOK (fun x : (E × (List E → E)) × List Verifier.ColumnClaim ↦ x.2.length ≤ 160 ∧
       IsMultilinearFn layout.stackLog (ringSwitchClaim layout x.1.1 x.1.2).1)
-      ((((m3FrontProg layout pd).bind (keccakPhaseClaims layout)).bind
+      (((((m3Front layout pd).prog ()).bind (keccakPhaseClaims layout)).bind
         (toRingInput.prog)).bind ringStep.prog) :=
     (hk.bind fun r hr ↦ RetOK.ret (Q := fun xw : (List E × List E) × List Verifier.ColumnClaim ↦
       xw.2.length ≤ 160) hr).bind fun xw hxw ↦

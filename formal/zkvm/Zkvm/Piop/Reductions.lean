@@ -11,6 +11,7 @@ module
 public import Zkvm.EndToEnd.Sound.FrontSpec
 public import Snark.Piop.Stacking
 public import Snark.Piop.Sumcheck
+public import Zkvm.Piop.Wire
 
 /-!
 # leanVM's pieces as claim reductions
@@ -64,10 +65,18 @@ theorem moves_m3FrontProg :
     (fun _ _ ↦ Moves.bind (moves_publicInputPhase _ _) (fun _ _ ↦ Moves.ret trivial)
       fun _ _ h ↦ h.elim) fun _ _ h ↦ h.elim
 
-/-- **The M3 front, as a claim reduction** from no statement. -/
-def m3Front : ClaimReduction Unit (List Verifier.ColumnClaim) where
-  prog _ := m3FrontProg layout pd
-  scalarOnly _ := (moves_m3FrontProg layout pd).scalarOnly
+/-- **The M3 front, as a claim reduction** from no statement: the generic M3 core
+(`Snark.M3.Generic.core`) at leanVM's wire. -/
+def m3Front : ClaimReduction Unit (List Verifier.ColumnClaim) :=
+  Snark.M3.Generic.core
+    (leanVmWire computedBytecodeValue (fun w p v ↦ (moves_computedBytecodeValue w p v).scalarOnly)
+      pd) layout
+
+/-- **The generic core's program at leanVM's wire is the M3 front** (`busTable_eq`). -/
+theorem m3Front_prog : (m3Front layout pd).prog () = m3FrontProg layout pd := by
+  show Snark.M3.Generic.coreProg _ layout = _
+  unfold Snark.M3.Generic.coreProg m3FrontProg
+  rw [busTable_eq]
 
 /-- **The Keccak phase's input relation** (`KeccakPre` read at one stack): at every point `pt` of
 the table sumcheck at whose low `τ_KECCAK` coordinates the claims hold claims on every output
@@ -84,11 +93,14 @@ theorem m3Front_sound (hs : s.Admissible prog) :
     (m3Front (verifierLayout prog s) (publicInputDigest input)).Sound (fun h ↦ commits h ≠ [])
       (fun _ q ↦ validOf prog input s q) (KeccakIn prog s) εmsg εmsg keccakLead :=
   ClaimReduction.sound_of_spec
-    (fun _ q ↦ (m3FrontSpecAt (S := {q}) input hs (Set.finite_singleton q) (by simp)).mono
+    (fun _ q ↦ ((m3FrontSpecAt (S := {q}) input hs (Set.finite_singleton q) (by simp)).congr
+      (m3Front_prog _ _).symm).mono
       (fun _ hp ↦ ⟨firstWord_of_commits hp.1, fun q' hq' ↦ by
         rw [Set.mem_singleton_iff.1 hq']; exact hp.2⟩)
       (fun _ _ ⟨_, pt, hout, hd⟩ hin ↦ hd q rfl (hin pt hout)) le_rfl le_rfl le_rfl)
-    (fun _ _ _ _ h ↦ ((moves_m3FrontProg _ _).after h).1)
+    (fun _ _ _ _ h ↦ by
+      rw [m3Front_prog] at h
+      exact ((moves_m3FrontProg _ _).after h).1)
     (ClaimReduction.TailCovers.of_le keccakLead_le_εmsg keccakLead_le_εmsg)
 
 /-! ## The Keccak reduction -/
