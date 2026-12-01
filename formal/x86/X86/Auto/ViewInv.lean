@@ -328,9 +328,11 @@ theorem Sep.withStatics {K : Nat} {m : MachineData} (h : Sep m.dmem own ro) (ha 
 /-- **`Amb` at a callee's entry `d` from the views**: the statics read-only since the entry, the callee's window an
 owned cell of its own separated cells, whose read-only cells hold the statics. -/
 theorem ambV {K K' : Nat} {m d : MachineData} (ha : Amb K m) (hfs : d.regs.fsBase = m.regs.fsBase)
-    (hV : Views m.dmem d.dmem own ro B) (h1 : (numThreadsAddr, 8) ∈ ro) (h2 : (inTaskAddr m, 1) ∈ ro)
-    {own' ro' : List Rng} (hS : Sep d.dmem own' ro') (hw : (stackWin K' d, K' + 8) ∈ own')
-    (h1' : (numThreadsAddr, 8) ∈ ro') (h2' : (inTaskAddr d, 1) ∈ ro') : Amb K' d := by
+    (hV : Views m.dmem d.dmem own ro B) {own' ro' : List Rng} (hS : Sep d.dmem own' ro')
+    (h1 : (numThreadsAddr, 8) ∈ ro := by simp [statics]) (h2 : (inTaskAddr m, 1) ∈ ro := by simp [statics])
+    (hw : (stackWin K' d, K' + 8) ∈ own' := by first | exact List.mem_cons_self .. | simp)
+    (h1' : (numThreadsAddr, 8) ∈ ro' := by simp [statics]) (h2' : (inTaskAddr d, 1) ∈ ro' := by simp [statics]) :
+    Amb K' d := by
   have hia : inTaskAddr d = inTaskAddr m := by simp only [inTaskAddr, hfs]
   have hn := hV.ro _ h1
   have hi := hV.ro _ h2

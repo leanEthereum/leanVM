@@ -16,6 +16,8 @@ public meta import X86.Auto.Vc
   `st'`, `hm`, `hc` (and `h1 … h4` for returns, `x`, `l`, `hxl` for a new heap range), runs `auto_vc [l…]` on the
   target invariant, and closes the continuation (`At2H … → Q`) by `auto_close`. What `auto_vc` leaves is left, in
   order; the continuation, if `auto_close` cannot close it, comes after.
+- `auto_leaves ret (t) cut (t) call (t) trap (t)`: `auto_leaves` with its arms named, each optional (in this order):
+  a leaf of a kind without an arm fails as such (`auto_leaves ret (…) trap (…)` for a function with only those).
 -/
 
 namespace X86.Auto
@@ -178,5 +180,18 @@ macro_rules
     `(tactic| (
       refine leafNo fun $hc => ?_
       auto_vc [$ls,*]))
+
+/-- `auto_leaves ret (t) cut (t) call (t) trap (t)`: a walk's leaf goals, each by the arm of its kind (`by_stop`);
+each arm optional (in this order), a kind without one failing. -/
+syntax "auto_leaves " (&"ret" " (" tacticSeq ")")? (&"cut" " (" tacticSeq ")")? (&"call" " (" tacticSeq ")")?
+  (&"trap" " (" tacticSeq ")")? : tactic
+
+macro_rules
+  | `(tactic| auto_leaves $[ret ($r)]? $[cut ($a)]? $[call ($c)]? $[trap ($s)]?) => do
+    let r ← r.getDM `(Lean.Parser.Tactic.tacticSeq| fail "auto_leaves: a ret leaf and no ret arm")
+    let a ← a.getDM `(Lean.Parser.Tactic.tacticSeq| fail "auto_leaves: a leaf at a cut and no cut arm")
+    let c ← c.getDM `(Lean.Parser.Tactic.tacticSeq| fail "auto_leaves: a call and no call arm")
+    let s ← s.getDM `(Lean.Parser.Tactic.tacticSeq| fail "auto_leaves: a trap and no trap arm")
+    `(tactic| auto_leaves ($r) ($a) ($c) ($s))
 
 end X86.Auto

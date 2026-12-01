@@ -2,16 +2,16 @@ module
 
 public import X86.Auto.ETabFree
 public import X86.Auto.ViewETab
-public import X86.Auto.ViewCall
+public import X86.Auto.ViewFree
 
 /-!
 # `multilinear::eq_table` with view-native invariants: the kit
 
 The function's cells (`ownE`: the window with the callees' return slot, `low`'s and `high`'s headers, the rest of the
 frame, the output's header) and read-only cells (`roS`: `r`, the tables, the pool's statics), separated at the entry
-(`sepE`). A cut carries `Views` over them with the blocks made so far, and each block's contents (`LowC`, `HighC`,
-`OutC`). The callees' contracts as views, once per contract: `preE`/`postE` (`eq_table`), `preS`/`postS`
-(`eq_table_serial`), `preW`/`postW` (`map_collect`).
+(`sepE`). A cut carries `Views` over them with the blocks made so far, and each block's contents as a vector view
+(`LowC`, `HighC`, `OutC`). The callees' contracts as views, once per contract: `preE`/`postE` (`eq_table`),
+`preS`/`postS` (`eq_table_serial`), `preW`/`postW` (`map_collect`).
 -/
 
 namespace X86.Auto.ETab
@@ -74,49 +74,55 @@ theorem sepE (hpre : Pre D m) (ha : Amb (Z D (nOf m)) m) : Sep m.dmem (ownE D m)
 
 /-! ## The contents -/
 
-/-- `low = eq_table_serial(r[..10])`: its header at frame offset 8, its table. -/
-def LowC (m : MachineData) (d : DataMem) (q : BitVec 64) : Prop :=
-  q ≠ 0 ∧ Hd d (Fb m + BitVec.ofNat 64 8) q 1024 ∧ TblAt d q (eqT (rV m) 10) 1024
+omit [XHost] [AllocModel] in
+/-- A table's entries as a vector view's items. -/
+theorem tblV {d : DataMem} {x : BitVec 64} {f : Nat → El} {l : Nat} (ht : TblAt d x f l) :
+    ∀ i < l, decPair.get d (x + BitVec.ofNat 64 (decPair.e * i)) = f i := fun i hi => Prod.ext (ht i hi).1 (ht i hi).2
 
-/-- `high = eq_table(r[10..])`: its header at frame offset 32, its table. -/
-def HighC (m : MachineData) (d : DataMem) (x : BitVec 64) : Prop :=
-  x ≠ 0 ∧ Hd d (Fb m + BitVec.ofNat 64 32) x (hn m) ∧ TblAt d x (eqTab (rH m) (nOf m - 10)) (hn m)
+omit [XHost] [AllocModel] in
+/-- A `Vec<F128>` view from its header (`Hd`) and its table. -/
+theorem ofHd {d : DataMem} {v x : BitVec 64} {f : Nat → El} {l : Nat} (hx : x ≠ 0) (hd : Hd d v x l)
+    (hl : l < 2 ^ 64) (ht : TblAt d x f l) : VecV decPair d v x l l f :=
+  VecV.ofWords hx hd.1 hd.2.1 hd.2.2 hl (Nat.le_refl _) (tblV ht)
+
+omit [XHost] [AllocModel] in
+theorem tblOf {d : DataMem} {v x : BitVec 64} {f : Nat → El} {c l : Nat} (hv : VecV decPair d v x c l f) :
+    TblAt d x f l := fun j hj => ⟨congrArg Prod.fst (hv.get j hj), congrArg Prod.snd (hv.get j hj)⟩
+
+omit [XHost] [AllocModel] in
+theorem hdOf {d : DataMem} {v x : BitVec 64} {f : Nat → El} {l : Nat} (hv : VecV decPair d v x l l f)
+    (hl : l < 2 ^ 64) : Hd d v x l := ⟨hv.capWord hl, hv.ptrEq, hv.lenWord hl⟩
+
+/-- `low = eq_table_serial(r[..10])`: its header at frame offset 8. -/
+abbrev LowC (m : MachineData) (d : DataMem) (q : BitVec 64) : Prop :=
+  VecV decPair d (Fb m + BitVec.ofNat 64 8) q 1024 1024 (eqT (rV m) 10)
+
+/-- `high = eq_table(r[10..])`: its header at frame offset 32. -/
+abbrev HighC (m : MachineData) (d : DataMem) (x : BitVec 64) : Prop :=
+  VecV decPair d (Fb m + BitVec.ofNat 64 32) x (hn m) (hn m) (eqTab (rH m) (nOf m - 10))
 
 /-- The result in the caller's header. -/
 def OutC (m : MachineData) (d : DataMem) (o : BitVec 64) : Prop :=
-  o ≠ 0 ∧ o.toNat % 16 = 0 ∧ Hd d (EqTableSerial.outOf m) o (lenOf m) ∧
-    TblAt d o (eqTab (rV m) (nOf m)) (lenOf m)
+  o.toNat % 16 = 0 ∧ VecV decPair d (EqTableSerial.outOf m) o (lenOf m) (lenOf m) (eqTab (rV m) (nOf m))
 
-section
-variable {d d' : DataMem} {B : List Rng}
+theorem hnB (hpre : Pre D m) : hn m < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by have := hpre.old.n58; omega)
 
-theorem VE.nw (hV : VE D m d B) {c : Rng} (hc : c ∈ ownE D m ++ B) : NoWrap c.1 c.2 :=
-  hV.sep.nw c (List.mem_append_left _ hc)
+theorem lenB (hpre : Pre D m) : lenOf m < 2 ^ 64 :=
+  Nat.pow_lt_pow_right (by decide) (by have := hpre.old.n58; omega)
 
-omit [XHost] [AllocModel] in
-theorem keepC {v p : BitVec 64} {l N : Nat} {f : Nat → El} (h1 : SameOn d d' (v, 24)) (n1 : NoWrap v 24)
-    (h2 : SameOn d d' (p, 16 * N)) (n2 : NoWrap p (16 * N)) (h : Hd d v p l ∧ TblAt d p f N) :
-    Hd d' v p l ∧ TblAt d' p f N :=
-  ⟨Hd.same h1 n1 h.1, TblAt.same h2 n2 h.2⟩
+/-- The regions of a cut with the frame and the output's header: data memory at the entry. -/
+theorem regMap (hpre : Pre D m) {A : Cut2H} (hrs : A.rs = [(17, 104), (5, 24)]) {O : List (BitVec 64 × Nat)}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2H k m 96 O A P g st) :
+    ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) → Mapped m.dmem b n := fun r b n hb => by
+  rcases r with _ | _ | r
+  · obtain ⟨rfl, rfl⟩ := region (by rw [hrs]; rfl) hb; rw [Fixed.frame hA.fixed]; exact frMap hpre
+  · obtain ⟨rfl, rfl⟩ := region (by rw [hrs]; rfl) hb; rw [Fixed.rdi hA.fixed]; exact hpre.old.oMap
+  · rw [Cut.regions_get, hrs] at hb; simp at hb
 
-theorem LowC.keep (hV : VE D m d B) {q : BitVec 64} (hq : (q, 16384) ∈ B)
-    (h1 : SameOn d d' (Fb m + BitVec.ofNat 64 8, 24)) (h2 : SameOn d d' (q, 16384)) (h : LowC m d q) :
-    LowC m d' q :=
-  ⟨h.1, keepC h1 (hV.nw (List.mem_append_left _ (List.mem_of_getElem? (i := 1) rfl))) h2
-    (hV.nw (List.mem_append_right _ hq)) h.2⟩
-
-theorem HighC.keep (hV : VE D m d B) {x : BitVec 64} (hx : (x, 16 * hn m) ∈ B)
-    (h1 : SameOn d d' (Fb m + BitVec.ofNat 64 32, 24)) (h2 : SameOn d d' (x, 16 * hn m)) (h : HighC m d x) :
-    HighC m d' x :=
-  ⟨h.1, keepC h1 (hV.nw (List.mem_append_left _ (List.mem_of_getElem? (i := 2) rfl))) h2
-    (hV.nw (List.mem_append_right _ hx)) h.2⟩
-
-theorem OutC.keep (hV : VE D m d B) {o : BitVec 64} (ho : (o, szOf m) ∈ B)
-    (h1 : SameOn d d' (EqTableSerial.outOf m, 24)) (h2 : SameOn d d' (o, szOf m)) (h : OutC m d o) : OutC m d' o :=
-  ⟨h.1, h.2.1, keepC h1 (hV.nw (List.mem_append_left _ (List.mem_of_getElem? (i := 4) rfl))) h2
-    (hV.nw (List.mem_append_right _ ho)) h.2.2⟩
-
-end
+/-- The tables' words at a cut. -/
+theorem twV (hpre : Pre D m) {d : MachineData} {B : List Rng} (hV : VE D m d.dmem B) : ∀ t ∈ tbls, TW d.dmem t :=
+  twAt hpre fun c hc => hV.ro c (List.mem_append_left _ hc)
 
 /-! ## The invariants -/
 

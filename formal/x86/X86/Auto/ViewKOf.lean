@@ -33,6 +33,7 @@ theorem specV (hp : Placed code k) : Spec (Host.addrOf k) PreV Post := fun m hpr
   have hom : Mapped m.dmem (opOf m) 40 := hpre.sep.map (opOf m, 40) (by simp)
   refine hE.walk hp wE (by walk_ret) ?_
   auto_leaves
+    ret
     (auto_retW hE [2]
      have hS : ∀ o w, o + w ≤ 32 → wordN st'.data.dmem (outOf m + BitVec.ofNat 64 (0 + o)) w =
          wordN m.dmem (opOf m + BitVec.ofNat 64 (4 + o)) w := fun o w h =>
@@ -55,8 +56,7 @@ theorem specV (hp : Placed code k) : Spec (Host.addrOf k) PreV Post := fun m hpr
          have hb' : some (outOf m, 36) = some (b, n) := hb
          obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
          exact h)
-    (fail "no cut")
-    (fail "no call")
+    trap
     (have ht : (Sym.load 1 0 1).eval (cE.envAt k (entryG m 0 []) m) = 5#64 := by
        rw [V.ev_loadN (b := opOf m) rfl hom (by omega), BitVec.add_zero]
        apply BitVec.eq_of_toNat_eq

@@ -11,8 +11,8 @@ public meta import X86.Sym
 # `multilinear::eq_table` over view-native invariants: the entry, the return, the contract
 
 `entryE`: below 16 variables the tail jump (`tailSame`, `etsPre`, `etsPost`), else `eq_table_serial(r[..10])` with
-its cells matched from the entry's views (`sepE`) and its effect framed (`IA`). `retE`: the old `retStep` over `IF`
-(its `Out` and `Rg` read off the views). `specE`: the steps chained, as `spec`.
+its cells matched from the entry's views (`sepE`) and its effect framed (`IA`). `retE`: `PostS` read off the views
+and the output's vector view, the frame by `foot_alloc`. `specE`: the steps chained, as `spec`.
 -/
 
 namespace X86.Auto.ETab
@@ -88,8 +88,7 @@ theorem entryE (hp : Placed code k) (hx : ExtFs) (hser : Spec (Labels.label serL
     omega
   obtain ⟨hV1, hk1⟩ := At2H.leafV hE rfl hl.1 (L := [(0, 0, 8), (0, 56, 64), (0, 64, 72), (0, 72, 80), (0, 80, 88),
     (0, 88, 96)]) (by decide +kernel) (by decide) (Views.init (sepE hpre ha)) (I := [0, 3, 3, 3, 3, 3])
-    (.cons ⟨_, rfl, wiRet hpre⟩ (.cons ⟨_, rfl, wiFr hpre 56 64⟩ (.cons ⟨_, rfl, wiFr hpre 64 72⟩
-      (.cons ⟨_, rfl, wiFr hpre 72 80⟩ (.cons ⟨_, rfl, wiFr hpre 80 88⟩ (.cons ⟨_, rfl, wiFr hpre 88 96⟩ .nil))))))
+    (by cells; exact wiRet hpre; all_goals exact wiFr hpre _ _)
   have hdi : EqTableSerial.outOf st1.data = Fb m + BitVec.ofNat 64 8 := At2H.reg0 hE rfl hl.1 (r := .rdi) 8
     (by decide +kernel)
   have hrs := rspF hE rfl hl.1 (by decide +kernel)
@@ -104,10 +103,8 @@ theorem entryE (hp : Placed code k) (hx : ExtFs) (hser : Spec (Labels.label serL
   obtain ⟨htA, ht0, ht1⟩ := twAt hpre hro FieldMul.tableAddr (by simp [tbls])
   have hS : Sep st1.data.dmem [(W 96 st1.data, stack + 104), (EqTableSerial.outOf st1.data, 24)]
       [(rP st1.data, 16 * nOf st1.data), (FieldMul.tableAddr, 16)] := hV1.sep.sub (I := [0, 1]) (J := [5, 9])
-    (by decide) (.cons ⟨_, rfl, winW hpre hrs (K' := stack + 96) (by omega)⟩
-      (.cons ⟨_, rfl, by rw [hdi]; exact wi_refl _⟩ .nil))
-    (.cons ⟨_, rfl, by rw [hrP, hn1]; exact ⟨Nat.le_refl _, by dsimp only; omega⟩⟩ (.cons ⟨_, rfl, wi_refl _⟩ .nil))
-    (by decide)
+    (by decide) (by cells [hdi]; exact winW hpre hrs (K' := stack + 96) (by omega))
+    (by cells; rw [hrP, hn1]; exact ⟨Nat.le_refl _, by dsimp only; omega⟩) (by decide)
   refine (At2H.callV hE J1.nil (win hpre) hser serOk rfl (K := stack + 96) (by omega) hl
     (fun hdf => preS hS (by rw [hrs, hF]; omega) (hdf.trans h.df) (by omega) (by omega) htA ht0
       ht1) (fun _ hq => postS hq) (fun c hc a ha => by
@@ -115,24 +112,42 @@ theorem entryE (hp : Placed code k) (hx : ExtFs) (hser : Spec (Labels.label serL
         exact At2H.inLim0 hE rfl (lo := 8) (hi := 32) (List.mem_singleton_self _) (by decide) ha)
     fun st2 hq => ?_).mono fun _ h' => .inr h'
   have hsz : szOf st1.data = 16384 := by unfold szOf lenOf; rw [hn1]
-  obtain ⟨hV2, hk2⟩ := hV1.call (postS hq).1 (I := [0, 1]) (.cons ⟨_, rfl, winW0 hpre hrs (by omega)⟩
-    (.cons ⟨_, rfl, by rw [hdi]; exact wi_refl _⟩ .nil)) hq.2.2.2.2.1 hq.2.2.2.2.2.1 (by omega)
+  obtain ⟨hV2, hk2⟩ := hV1.call (postS hq).1 (I := [0, 1]) (by cells [hdi]; exact winW0 hpre hrs (by omega))
+    hq.2.2.2.2.1 hq.2.2.2.2.2.1 (by omega)
   obtain ⟨p1, p2, p3, -, -, -, p7, -, -⟩ := hq
   have hln : lenOf st1.data = 1024 := by unfold lenOf; rw [hn1]
   rw [hsz] at hV2
   rw [hdi, hln] at p1 p2
   rw [hn1, hln] at p7
-  exact ⟨⟨by auto_ghosts; exact Fixed.rdx hE.fixed, by auto_ghosts; exact Fixed.rsi hE.fixed, h16⟩, _, hV2, p3,
-    ⟨p1, by unfold EqTableSerial.blk; rw [hdi, BitVec.add_assoc, ← BitVec.ofNat_add], p2⟩, fun j hj => by
-      rw [← EqTab.eqT_congr (r := rV st1.data) (fun i hi => rVAt hpre hro hrP (by omega)) j]; exact p7 j hj⟩
+  exact ⟨⟨by auto_ghosts; exact Fixed.rdx hE.fixed, by auto_ghosts; exact Fixed.rsi hE.fixed, h16⟩, _, hV2,
+    VecV.ofWords p3 p1 (by unfold EqTableSerial.blk; rw [hdi, BitVec.add_assoc, ← BitVec.ofNat_add]) p2 (by decide)
+      (Nat.le_refl _) fun j hj => (tblV p7 j hj).trans
+        (EqTab.eqT_congr (r := rV st1.data) (fun i hi => rVAt hpre hro hrP (by omega)) j)⟩
 
-/-- **The return**: `retStep` over `IF`. -/
+/-- **The return**: `PostS` from the views (`IF`), the frame by `foot_alloc`. -/
 theorem retE (hp : Placed code k) (hpre : Pre D m) {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
     {st : MachineState} (hJ : J1 m J) (hA : At2H k m 96 (Ow D m ++ J) cF (IF D m) g st) :
-    Eventually (stepX) (RetS D m) st :=
-  retStep hp hpre hJ (At2H.mapP hA fun ⟨hN, o, hV, hO⟩ => ⟨hN, o, ⟨⟨hO.1, hO.2.1, hV.freshB (List.mem_singleton_self _),
-    hV.lv (List.mem_singleton_self _), hV.was _ (List.mem_singleton_self _)⟩, hO.2.2.1, hO.2.2.2⟩,
-    fun p hp => hV.rg.rest p (by simpa using hp)⟩)
+    Eventually (stepX) (RetS D m) st := by
+  obtain ⟨-, o, hV, hO⟩ := id hA.p
+  refine hA.walk hp wF (by walk_ret) ⟨leafRetW hA (ws := [1]) retOk fun st' hm _ h1 h2 h3 h4 => ?_, trivial⟩
+  have heq := leafEq hA hm (by decide +kernel)
+  have hV' := hV.ofEq heq
+  have hv := hO.2.ofEq heq
+  have hb : EqTableSerial.blk m st'.data = o := hv.ptrEq
+  have hm1 : (o, szOf m) ∈ [(o, szOf m)] := List.mem_singleton_self _
+  have hk : ∀ p, p ≠ o → live st'.data.dmem p = live m.dmem p := fun p hp => hV'.rg.rest p (by simpa using hp)
+  refine ⟨h1, h2, ⟨hv.capWord (lenB hpre), hv.lenWord (lenB hpre), by rw [hb]; exact hv.nz, by rw [hb]; exact hO.1,
+    by rw [hb]; exact hV'.freshB hm1, by rw [hb]; exact hV'.lv hm1, fun p hp _ => hk p (by rwa [hb] at hp),
+    by rw [hb]; exact tblOf hv, h4.mono fun a ha => ?_, h3⟩, by rw [hb]; exact ⟨hV'.lv hm1, hk, hV.was _ hm1⟩⟩
+  rcases ha with ha | ⟨r, hr, b, n, hbn, ha⟩
+  · rcases foot_alloc hJ (win hpre).sp ha with ha | ha | ha
+    · rw [winB, z_eq] at ha; exact .inr (.inl ha)
+    · exact .inr (.inr (.inl ha))
+    · exact .inr (.inr (.inr ha))
+  · rw [List.mem_singleton.mp hr] at hbn
+    obtain ⟨rfl, rfl⟩ := region (show cF.rs[1]? = some (5, 24) by decide +kernel) hbn
+    rw [Fixed.rdi hA.fixed] at ha
+    exact .inl ha
 
 /-- **`multilinear::eq_table`** over view-native invariants: `spec`'s statement. -/
 theorem specE (hp : Placed code k) (hx : ExtFs) (hlibc : Alloc.Libc)
