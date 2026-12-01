@@ -2,7 +2,6 @@ module
 
 public import Guest.Statement.Theorems
 public import Zkvm.Statement.Theorems
-public import Guest.Statement.LeanVmGuestProver
 
 /-!
 # Corollaries
@@ -10,12 +9,11 @@ public import Guest.Statement.LeanVmGuestProver
 End statements that follow from leanVM's end theorems (`Zkvm.Statement.Theorems`,
 `zkvm/Zkvm/Statement/Theorems.lean`) and the guest's (`Guest.Statement.Theorems`,
 `Theorems.lean`), stated in their composed form: what an accepted proof of the leanISA guest
-program establishes (`AggregateSound`), and that the guest's prover, run on a node's statement and
-witness, makes a proof the verifier accepts (`GuestProverComplete`). `guest/Guest.lean`
-proves `Guest.corollaries_of_theorems`, that the two bundles imply
-`Guest.Statement.Corollaries` for the same extractor and decoder programs, from their fields
-alone, and `Guest.corollaries_hold`. A reviewer who trusts the two bundles need not read this
-file.
+program establishes (`AggregateSound`). `guest/Guest.lean` proves `Guest.corollaries_of_theorems`,
+that the two bundles imply `Guest.Statement.Corollaries` for the same extractor and decoder
+programs, from their fields alone, and `Guest.corollaries_hold`. A reviewer who trusts the two
+bundles need not read this file. That the guest's prover makes a proof the verifier accepts is
+`executable`'s (`Executable.Statement.Theorems`, `executable/Executable/Statement/Theorems.lean`).
 -/
 
 @[expose] public section
@@ -85,12 +83,6 @@ structure Corollaries
   through children carry no knowledge of their own (`AggregateSound`). -/
   aggregateSound : LeanVM.Node.AggregateSound guestWitnessDecoder
     (LeanVM.extractorComputedBy leanVmKnowledgeExtractor)
-  /-- The guest's prover (`LeanVM.Guest.guestProve`), run on the statement and the witness of a
-  node `guestExecutionComplete` covers, unless a child's proof exhibits a Keccak-256 collision,
-  makes a proof the verifier rejects, or none, with probability at most `2^-256` in the
-  random-permutation model: from `guestExecutionComplete`, `leanVmCompleteness`,
-  `executableProverHonest` and `proveRunsExecutableScript` (`GuestProverComplete`). -/
-  guestProverComplete : LeanVM.Guest.Completeness.GuestProverComplete
 
 end Guest.Statement
 

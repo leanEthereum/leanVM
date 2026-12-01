@@ -1,6 +1,6 @@
 # Limitations
 
-What the end statements do not prove: each project's `<Root>.Statement.Theorems` (`snark/Snark/Statement/Theorems.lean`, `zkvm/Zkvm/Statement/Theorems.lean`, `guest/Guest/Statement/Theorems.lean`, `pcs/Pcs/Statement/Theorems.lean`, `lean_xmss/LeanXmss/Statement/Theorems.lean`, `lean_sphincs/Sphincs/Statement/Theorems.lean`, `lean_da/LeanDa/Statement/Theorems.lean`) and `Guest.Statement.Corollaries` (`guest/Guest/Statement/Corollaries.lean`).
+What the end statements do not prove: each project's `<Root>.Statement.Theorems` (`snark/Snark/Statement/Theorems.lean`, `zkvm/Zkvm/Statement/Theorems.lean`, `guest/Guest/Statement/Theorems.lean`, `executable/Executable/Statement/Theorems.lean`, `pcs/Pcs/Statement/Theorems.lean`, `lean_xmss/LeanXmss/Statement/Theorems.lean`, `lean_sphincs/Sphincs/Statement/Theorems.lean`, `lean_da/LeanDa/Statement/Theorems.lean`) and `Guest.Statement.Corollaries` (`guest/Guest/Statement/Corollaries.lean`).
 
 ## The two key assumptions
 

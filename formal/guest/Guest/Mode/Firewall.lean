@@ -14,7 +14,7 @@ each generated frame walk, whose imports (its pack's data among them) are its ow
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
-  let forbidden := [`Snark.Prover, `Zkvm.Prover, `Isa.Execute, `Guest.Prover, `Guest.Functions, `Snark.Piop, `Zkvm.Piop,
+  let forbidden := [`Snark.Prover, `Zkvm.Prover, `Isa.Execute, `Guest.Functions, `Snark.Piop, `Zkvm.Piop,
     `Snark.M3, `Zkvm.PcsBridge, `Pcs, `Pcs.Statement.Prover, `Iop.Statement.Prover, `Iop.Statement.Verifier.Script,
     `Snark.Rom, `Snark.Rpm, `Snark.Sponge, `Zkvm.FiatShamir, `Zkvm.EndToEnd, `Snark.Gadgets, `Snark.Extraction, `Zkvm.Extraction, `Zkvm.Verifier,
     `Snark.Bridges, `Zkvm.Bridges, `Zkvm.Facts.Verifier, `Guest.Logic, `Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa,
@@ -27,7 +27,7 @@ open Lean Elab Command in
       m == `Common.Field || m == `Common.FieldBits || m == `Common.GetElemDecide || m == `Common.KeccakLanes)) &&
       !(f == `Pcs && (`Pcs.Statement).isPrefixOf m) && !(f == `Iop && (`Iop.Statement).isPrefixOf m)) ||
       ((`Guest.Mode).isPrefixOf m && m != `Guest.Mode.Abs && m != `Guest.Mode.Bucket) ||
-      ([`Snark.Statement.Prover, `Zkvm.Statement.Prover].any (·.isPrefixOf m) && m != `Isa.Statement.Execute)
+      ((`Snark.Statement.Prover).isPrefixOf m && m != `Isa.Statement.Execute)
   unless reached.isEmpty do
     throwError m!"the walk's domain imports {reached.toList}: keep the walk in modules \
       that do not (see `Guest/Mode/Firewall.lean`)"

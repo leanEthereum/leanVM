@@ -3,7 +3,7 @@
 For every case directory (scripts/export-prover-traces-rust.sh writes them: a program's bytecode,
 its public input, an execution's memory and `trace.txt`, and the Rust prover's proof of it), this
 
-  1. runs `lake exe leanvm-prove` (../zkvm/cli/LeanvmProve.lean: `LeanVM.Prover.prove` with Keccak-256
+  1. runs `lake exe leanvm-prove` (../executable/cli/LeanvmProve.lean: `LeanVM.Prover.prove` with Keccak-256
      and Keccak-f[1600], the statement's prover compiled) on the case, timing it, and sets the
      time beside the Rust prover's (`rust.txt`);
   2. checks that the Lean-made proof is byte-identical to the Rust prover's, and, with
@@ -42,7 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from proofio import limit
 
 ROOT = Path(__file__).resolve().parent.parent
-PROVE_EXE = ROOT.parent / "zkvm" / ".lake" / "build" / "bin" / "leanvm-prove"
+PROVE_EXE = ROOT.parent / "executable" / ".lake" / "build" / "bin" / "leanvm-prove"
 PARTS = ("stream.bin", "merkle_phases.bin", "proof.wire")
 
 
@@ -60,7 +60,7 @@ def main() -> None:
                         help="expected proofs to compare with too: <dir>/<case>/{" + ",".join(PARTS) + "}")
     arguments = parser.parse_args()
     if not arguments.prove_exe.exists():
-        sys.exit(f"{arguments.prove_exe} is not built (cd ../zkvm && lake build leanvm-prove)")
+        sys.exit(f"{arguments.prove_exe} is not built (cd ../executable && lake build leanvm-prove)")
     cases = arguments.cases.resolve()
     names = arguments.only or sorted(p.name for p in cases.iterdir() if (p / "trace.txt").exists())
     fixtures = Path(tempfile.mkdtemp(prefix="prover-diff-"))

@@ -2,8 +2,9 @@
   Zkvm.Wire.Spec
 
   The proof's wire encoding, the shared interface of its proofs: the decoding with a hash of its
-  own (`fromBytesWithHash`), the pruned form of a phase (`prunePhase`), the hypotheses under which a
-  proof survives its encoding (`WireDecodable`), and the statements the wire modules prove.
+  own (`fromBytesWithHash`), the pruned form of a phase (`prunePhase`), and the statements the wire
+  modules prove, about the proofs that survive their encoding (`WireDecodable`,
+  `Zkvm/Statement/Wire.lean`).
 -/
 
 module
@@ -11,6 +12,7 @@ module
 public import Common.Statement.Field
 public import Common.Statement.Keccak
 public import Iop.Statement.Verifier.Program
+public import Zkvm.Statement.Wire
 public import Zkvm.Wire.Encoding
 
 /-!
@@ -22,12 +24,7 @@ The decoding `Proof.fromBytes π` (`Zkvm.Wire.Encoding`) hashes with
 verifier). The encoding `Proof.toBytes` (`Zkvm.Wire.Encoding`) hashes nothing.
 
 The round trip holds for a proof whose every phase is what one Merkle tree over a hash `h` opens
-(`WireDecodable h`): at least one query and at most `wireMaxQueries`; every path of one height at
-most `wireMaxHeight` and every leaf of one width at most `wireMaxLeafWords`; every position below
-`2 ^ height`; two paths at one position equal; and the paths agree on the tree: where two paths
-pass through one node they carry the same sibling there and climb to the same digest, and a path's
-sibling at a node another path passes through is that path's digest there. At most
-`wireMaxPhases` phases and fewer than `2 ^ 32` stream elements.
+(`WireDecodable h`, `Zkvm/Statement/Wire.lean`).
 
 The pruning idea and its formalization on leanerVM's main branch are scaraven's
 (https://github.com/scaraven).
@@ -87,7 +84,7 @@ def fromBytesWithHash (bytes : Bytes) : m (Option Proof) :=
 
 end WithHash
 
-/-! ## The pruned form of a phase and the hypotheses of the round trip -/
+/-! ## The pruned form of a phase -/
 
 /-- The pruned form `Prover.phaseToBytes` writes of a phase's paths, as `readPhase` reads it back:
 the queries' positions, the first path's height and leaf width, the distinct positions ascending
@@ -105,41 +102,6 @@ def prunePhase (paths : List Opening) : PrunedPhase :=
       (carriedSiblings (levelNodes positions level)).map fun node ↦
         (node, ((distinct.find? fun path ↦ path.leafIndex >>> level = node).map
           fun path ↦ path.path.getD level default).getD default)⟩
-
-/-- The digest a path climbs to at level `level` with the hash `h`: its leaf's at level `0`, then
-each parent of the node and the sibling, the position's bit choosing the side. -/
-def climbTo (h : Bytes → Digest256) (path : Opening) : ℕ → Digest256
-  | 0 => h (path.leaf.flatMap K.toBytes)
-  | level + 1 =>
-    let node := climbTo h path level
-    let sibling := path.path.getD level default
-    if (path.leafIndex >>> level) % 2 = 0 then h (digestBytes node ++ digestBytes sibling)
-    else h (digestBytes sibling ++ digestBytes node)
-
-/-- **A phase one Merkle tree over `h` opens**, within the decoding's bounds (see the module
-docstring). -/
-structure PhaseDecodable (h : Bytes → Digest256) (paths : List Opening) (height leafWords : ℕ) :
-    Prop where
-  nonempty : paths ≠ []
-  queries_le : paths.length ≤ wireMaxQueries
-  height_le : height ≤ wireMaxHeight
-  leafWords_le : leafWords ≤ wireMaxLeafWords
-  shape : ∀ path ∈ paths, path.path.length = height ∧ path.leaf.length = leafWords
-  position_lt : ∀ path ∈ paths, path.leafIndex < 2 ^ height
-  same_position : ∀ a ∈ paths, ∀ b ∈ paths, a.leafIndex = b.leafIndex → a = b
-  same_node : ∀ a ∈ paths, ∀ b ∈ paths, ∀ level < height,
-    a.leafIndex >>> level = b.leafIndex >>> level →
-      climbTo h a level = climbTo h b level ∧ a.path.getD level default = b.path.getD level default
-  sibling_node : ∀ a ∈ paths, ∀ b ∈ paths, ∀ level < height,
-    (a.leafIndex >>> level) ^^^ 1 = b.leafIndex >>> level →
-      a.path.getD level default = climbTo h b level
-
-/-- **A proof that survives its encoding** with the hash `h`: at most `wireMaxPhases` phases, each
-one a Merkle tree over `h` opens, and fewer than `2 ^ 32` stream elements. -/
-structure WireDecodable (h : Bytes → Digest256) (proof : Proof) : Prop where
-  stream_lt : proof.stream.length < 2 ^ 32
-  phases_le : proof.openings.length ≤ wireMaxPhases
-  phases : ∀ phase ∈ proof.openings, ∃ height leafWords, PhaseDecodable h phase height leafWords
 
 /-! ## The statements the wire modules prove -/
 

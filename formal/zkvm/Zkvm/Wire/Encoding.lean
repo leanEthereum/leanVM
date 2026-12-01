@@ -11,8 +11,7 @@ module
 public import Common.Statement.Field
 public import Common.Statement.Keccak
 public import Iop.Statement.Verifier.Program
-
-
+public import Zkvm.Statement.Wire
 
 /-!
 # The proof's wire encoding
@@ -21,7 +20,7 @@ The end statements (`Statement/`) are about the structured `Proof`; the wire enc
 compression layer on it. Its transcription is here, and its properties are proved in the other
 `LeanVM.Wire` modules: the round trip (`LeanVM.Wire.roundTrip`), the one encoding
 (`LeanVM.Wire.oneEncoding`), and that the honest prover's proofs are within the round trip's
-hypotheses (`LeanVM.Wire.proveWithHash_wireDecodable`). That this transcription is the Rust's is
+hypotheses (`LeanVM.Wire.proveWithHash_wireDecodable`, `executable/Executable/Wire/HonestProver.lean`). That this transcription is the Rust's is
 test evidence: the wire differential (`scripts/wire-diff.py`).
 The pruning idea, and its formalization on leanerVM's main branch, are scaraven's
 (https://github.com/scaraven).
@@ -45,7 +44,9 @@ the leaf at each distinct position as its last row-width words (the words before
 leaf of the phase), and the siblings no other path of the phase gives, bottom level first and left
 to right; decoding recomputes the others by hashing, Keccak-256 over `π` as the verifier hashes
 (`hash_leaf`, `hash_pair`, `crates/verifier/src/merkle.rs`). Decoding verifies nothing: it
-refuses everything but the one encoding of a proof within the bounds below.
+refuses everything but the one encoding of a proof within the bounds `MAX_PHASES`, `MAX_QUERIES`,
+`MAX_LEAF_WORDS` and `MAX_HEIGHT` (`wire.rs`), which are `wireMaxPhases`, `wireMaxQueries`,
+`wireMaxLeafWords` and `wireMaxHeight` (`Zkvm/Statement/Wire.lean`).
 
 The Rust hashes a phase's shared nodes while it reads the phase's siblings; which siblings it reads
 depends on the positions only, never on a hash, so here the bytes are read first (`readProof`) and
@@ -53,18 +54,6 @@ the shared nodes hashed after (`unprunePhase`), in the Rust's order. On bytes th
 has hashed some nodes, which changes nothing it returns. Sizes are natural numbers here, `usize` on
 a 64-bit host in the Rust, where no product of the decoding overflows.
 -/
-
-/-- `MAX_PHASES`: the most phases a decoded proof has (`wire.rs`). -/
-def wireMaxPhases : ℕ := 8
-
-/-- `MAX_QUERIES`: the most queries a decoded phase has (`wire.rs`). -/
-def wireMaxQueries : ℕ := 256
-
-/-- `MAX_LEAF_WORDS`: the most words a decoded leaf has (`wire.rs`). -/
-def wireMaxLeafWords : ℕ := 64
-
-/-- `MAX_HEIGHT`: the greatest height of a decoded phase's tree (`wire.rs`). -/
-def wireMaxHeight : ℕ := 32
 
 /-- `dedup_by_key`: keep the first of each run of consecutive elements with the same key. -/
 def dedupByKey {α β : Type} [DecidableEq β] (key : α → β) : List α → List α

@@ -135,17 +135,6 @@ interactive completeness. Every honest prover (`IsHonest`), compiled (`runProver
 def CompletenessOld : Prop :=
   ∀ P : ProverScript, IsHonestOld P → CompletenessForOld P
 
-/-- **The executable prover is a compiled script**: on a valid execution within the verifier's
-size cap, at a rate exponent `1 ≤ ρ ≤ 4`, `LeanVM.Prover.prove` over any permutation in any monad
-is `runProver` of its script `LeanVM.Prover.executableScript` (`Zkvm/Statement/Prover/Prove.lean`).
--/
-def ProveRunsExecutableScriptOld : Prop :=
-  ∀ {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) (program : LeanIsaProgram)
-    (input : PublicInput) (execution : Execution program) (ρ fuel : ℕ),
-    ValidExecution program input execution → execution.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 →
-    Prover.prove π program input execution ρ fuel =
-      runProverOld Prover.executableScript π program input execution ρ fuel
-
 /-! ## The extractor shapes -/
 
 /-- An old, curried extractor as a new one. -/
@@ -216,11 +205,6 @@ theorem completenessFor_iff (P : ProverScript) : CompletenessForOld P ↔ Comple
 theorem completeness_iff : CompletenessOld ↔ Completeness :=
   forall_congr' fun P ↦ imp_congr (isHonest_iff P) (completenessFor_iff P)
 
-/-- **The executable prover's statement is unchanged.** -/
-theorem proveRunsExecutableScript_iff :
-    ProveRunsExecutableScriptOld ↔ ProveRunsExecutableScript :=
-  Iff.rfl
-
 /-- info: 'ZkvmTests.Statement.OldStatement.knowledgeSoundness_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms knowledgeSoundness_iff
@@ -240,9 +224,5 @@ theorem proveRunsExecutableScript_iff :
 /-- info: 'ZkvmTests.Statement.OldStatement.completeness_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms completeness_iff
-
-/-- info: 'ZkvmTests.Statement.OldStatement.proveRunsExecutableScript_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms proveRunsExecutableScript_iff
 
 end ZkvmTests.Statement.OldStatement

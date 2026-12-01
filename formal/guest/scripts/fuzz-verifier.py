@@ -7,7 +7,7 @@ Merkle openings phase by phase (`stream.bin`, `merkle_phases.bin`: the `verifier
 `Proof::to_bytes`). This driver
 mutates every fixture and runs, on the honest proof and on every mutation,
 
-  * the Lean verifier, `lake exe leanvm-verify` (../zkvm/cli/LeanvmVerify.lean): the statement's verifier
+  * the Lean verifier, `lake exe leanvm-verify` (../executable/cli/LeanvmVerify.lean): the statement's verifier
     compiled, on the structured files, or `Proof.fromBytes` then that verifier on a wire proof, in
     `--batch` processes of consecutive cases (a case a batch leaves without a verdict runs alone);
   * the Rust verifier, scripts/rust-verifier-cli (`verifier::verify_execution` of leanVM's
@@ -18,7 +18,7 @@ It fails if the Lean and the Rust verdicts ever differ, and prints a table of ve
 mutation class. A Rust panic or a Lean crash counts as a rejection but is reported.
 
 The stream's mutation positions come from the Lean verifier's traced run of the honest proof
-(`leanvm-verify --events`, ../zkvm/cli/LeanvmVerify.lean): the stream offset where every phase of
+(`leanvm-verify --events`, ../executable/cli/LeanvmVerify.lean): the stream offset where every phase of
 `verifyExecution` starts, every commitment root's two halves and every proof-of-work nonce; the
 openings' from the phases file itself. Each structured case changes one thing:
 
@@ -55,7 +55,7 @@ Usage (from formal/guest; the two verifiers built first, see below):
   python3 -I scripts/fuzz-verifier.py ../zkvm/tests/fixtures/verifier \\
       [--mutations 250] [--seed 1] [--jobs 8] [--keep <dir>] [fixture ...]
 
-  ( cd ../zkvm && ulimit -v 40000000 && lake build leanvm-verify )
+  ( cd ../executable && ulimit -v 40000000 && lake build leanvm-verify )
   cargo build --release --manifest-path scripts/rust-verifier-cli/Cargo.toml
 
 The Rust verifier is this repository's (`crates/verifier`).
@@ -86,8 +86,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from proofio import batch, limit, parse_phases, parse_wire, u32
 
 ROOT = Path(__file__).resolve().parent.parent
-ZKVM = ROOT.parent / "zkvm"
-LEAN_EXE = ZKVM / ".lake" / "build" / "bin" / "leanvm-verify"
+LEAN_EXE = ROOT.parent / "executable" / ".lake" / "build" / "bin" / "leanvm-verify"
 RUST_EXE = ROOT / "scripts" / "target" / "release" / "leanvm-rust-verify"
 
 

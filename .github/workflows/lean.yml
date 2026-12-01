@@ -27,7 +27,7 @@ env:
 jobs:
   # The statements: every project's `Statement/`, definitions and end statements only, what every other job
   # proves, and the `@[csimp]` lemmas of `fast_fields/`, which they require. Built from guest's workspace,
-  # which holds every project.
+  # which holds every project but `executable`, whose statement builds from its own, on guest's packages.
   statement:
     runs-on: ubuntu-latest
     steps:
@@ -44,7 +44,7 @@ jobs:
         run: cargo run --release --manifest-path scripts/guest-export/Cargo.toml -- .
       - name: Forbid proof escapes
         run: |
-          python3 -I formal/tools/escape-scan.py formal/common/Common/Statement formal/cost/Cost/Statement formal/iop/Iop/Statement formal/pcs/Pcs/Statement formal/isa/Isa/Statement formal/snark/Snark/Statement formal/zkvm/Zkvm/Statement formal/lean_xmss/LeanXmss/Statement formal/lean_sphincs/Sphincs/Statement formal/lean_da/LeanDa/Statement formal/guest/Guest/Statement formal/fast_fields
+          python3 -I formal/tools/escape-scan.py formal/common/Common/Statement formal/cost/Cost/Statement formal/iop/Iop/Statement formal/pcs/Pcs/Statement formal/isa/Isa/Statement formal/snark/Snark/Statement formal/zkvm/Zkvm/Statement formal/lean_xmss/LeanXmss/Statement formal/lean_sphincs/Sphincs/Statement formal/lean_da/LeanDa/Statement formal/guest/Guest/Statement formal/executable/Executable/Statement formal/fast_fields
       # No lakefile sets an option that skips the kernel (`debug.skipKernelTC`, any `debug.` option), read
       # as TOML so that no escape hides one, and no project's lakefile is Lean (`lakefile-scan.py`).
       - name: Forbid kernel-skipping options in the lakefiles
@@ -59,8 +59,8 @@ jobs:
       # itself), and `import all` only of the guest's generated data (`Guest.Statement.Data`); an indented import line counts too.
       - name: Keep the statement apart from the proofs
         run: |
-          ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/common/Common/Statement formal/cost/Cost/Statement formal/iop/Iop/Statement formal/pcs/Pcs/Statement formal/isa/Isa/Statement formal/snark/Snark/Statement formal/zkvm/Zkvm/Statement formal/lean_xmss/LeanXmss/Statement formal/lean_sphincs/Sphincs/Statement formal/lean_da/LeanDa/Statement formal/guest/Guest/Statement \
-              | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields)\.|(Common|Cost|Iop|Pcs|Isa|Snark|Zkvm|Guest|Sphincs|LeanDa|LeanXmss)\.Statement\.|all[[:space:]]+Guest\.Statement\.Data\.)' &&
+          ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/common/Common/Statement formal/cost/Cost/Statement formal/iop/Iop/Statement formal/pcs/Pcs/Statement formal/isa/Isa/Statement formal/snark/Snark/Statement formal/zkvm/Zkvm/Statement formal/lean_xmss/LeanXmss/Statement formal/lean_sphincs/Sphincs/Statement formal/lean_da/LeanDa/Statement formal/guest/Guest/Statement formal/executable/Executable/Statement \
+              | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields)\.|(Common|Cost|Iop|Pcs|Isa|Snark|Zkvm|Guest|Sphincs|LeanDa|LeanXmss|Executable)\.Statement\.|all[[:space:]]+Guest\.Statement\.Data\.)' &&
           ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/fast_fields \
               | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(Mathlib|CompPoly|FastFields)\.'
       - name: Restore the Lake build
@@ -81,7 +81,8 @@ jobs:
             formal/lean_sphincs/.lake/build
             formal/lean_da/.lake/build
             formal/fast_fields/.lake/build
-          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/guest/lean-toolchain', 'formal/guest/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/common/Common/Statement/**/*.lean', 'formal/cost/Cost/Statement/**/*.lean', 'formal/iop/Iop/Statement/**/*.lean', 'formal/pcs/Pcs/Statement/**/*.lean', 'formal/isa/Isa/Statement/**/*.lean', 'formal/snark/Snark/Statement/**/*.lean', 'formal/zkvm/Zkvm/Statement/**/*.lean', 'formal/lean_xmss/LeanXmss/Statement/**/*.lean', 'formal/lean_sphincs/Sphincs/Statement/**/*.lean', 'formal/lean_da/LeanDa/Statement/**/*.lean', 'formal/guest/Guest/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
+            formal/executable/.lake
+          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/guest/lean-toolchain', 'formal/guest/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/common/Common/Statement/**/*.lean', 'formal/cost/Cost/Statement/**/*.lean', 'formal/iop/Iop/Statement/**/*.lean', 'formal/pcs/Pcs/Statement/**/*.lean', 'formal/isa/Isa/Statement/**/*.lean', 'formal/snark/Snark/Statement/**/*.lean', 'formal/zkvm/Zkvm/Statement/**/*.lean', 'formal/lean_xmss/LeanXmss/Statement/**/*.lean', 'formal/lean_sphincs/Sphincs/Statement/**/*.lean', 'formal/lean_da/LeanDa/Statement/**/*.lean', 'formal/guest/Guest/Statement/**/*.lean', 'formal/executable/Executable/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
           restore-keys: lake-statement-${{ runner.os }}-${{ hashFiles('formal/guest/lean-toolchain', 'formal/guest/lake-manifest.json', 'formal/*/lakefile.*') }}-
       - uses: leanprover/lean-action@v1
         with:
@@ -96,12 +97,13 @@ jobs:
       - name: Huge pages without synchronous compaction
         run: echo defer | sudo tee /sys/kernel/mm/transparent_hugepage/defrag
       # The generated guest data's modules are heavy: `lake-build.py` admits them by memory. Fails on
-      # any warning.
+      # any warning. `executable`'s statement after, from its own workspace.
       - name: Build
         working-directory: formal/guest
         run: |
           python3 -I ../lake-build.py . GuestStatement @snark/SnarkStatement @zkvm/ZkvmStatement @isa/IsaStatement @pcs/PcsStatement @cost/CostStatement \
             @iop/IopStatement @common/CommonStatement @lean-xmss-security/LeanXmssStatement @lean-sphincs-security/SphincsStatement @lean-da-security/DaStatement
+          python3 -I ../lake-build.py ../executable ExecutableStatement
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -120,6 +122,7 @@ jobs:
             formal/lean_sphincs/.lake/build
             formal/lean_da/.lake/build
             formal/fast_fields/.lake/build
+            formal/executable/.lake
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
 
   common:
@@ -347,7 +350,7 @@ jobs:
           name: lean-da-axioms
           path: ${{ runner.temp }}/axioms.txt
 
-  # leanVM (`cost`, `pcs`, `isa`, `snark`, `zkvm`, `guest`) models the verifier and the prover's proofs of this repository, and imports
+  # leanVM (`cost`, `pcs`, `isa`, `snark`, `zkvm`, `guest`, `executable`) models the verifier and the prover's proofs of this repository, and imports
   # what is left of the two signature schemes' and LeanDA's Scheme modules, and `common`, so a change to any of them re-checks it. It also holds the checks
   # against the Rust it transcribes (the files derived from the guest, written from it, and the differentials), so a
   # change to those (`crates`, `guests`, the Cargo manifests) re-runs it too: otherwise the proofs and the
@@ -404,8 +407,9 @@ jobs:
             formal/lean_xmss/.lake/build
             formal/lean_sphincs/.lake/build
             formal/lean_da/.lake/build
+            formal/executable/.lake
           # The files derived from the guest are not committed, nor written yet: their sources stand in.
-          key: lake-lean-vm-${{ runner.os }}-${{ hashFiles('formal/guest/lean-toolchain', 'formal/guest/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/guest/**/*.lean', 'formal/snark/**/*.lean', 'formal/zkvm/**/*.lean', 'formal/pcs/**/*.lean', 'formal/iop/**/*.lean', 'formal/cost/**/*.lean', 'formal/isa/**/*.lean', 'formal/common/**/*.lean', 'formal/fast_fields/**/*.lean', 'formal/lean_xmss/**/*.lean', 'formal/lean_sphincs/**/*.lean', 'formal/lean_da/**/*.lean', 'formal/guest/scripts/**', '!formal/guest/scripts/**/target/**', 'guests/**', 'crates/**', 'Cargo.lock') }}
+          key: lake-lean-vm-${{ runner.os }}-${{ hashFiles('formal/guest/lean-toolchain', 'formal/guest/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/guest/**/*.lean', 'formal/executable/**/*.lean', 'formal/snark/**/*.lean', 'formal/zkvm/**/*.lean', 'formal/pcs/**/*.lean', 'formal/iop/**/*.lean', 'formal/cost/**/*.lean', 'formal/isa/**/*.lean', 'formal/common/**/*.lean', 'formal/fast_fields/**/*.lean', 'formal/lean_xmss/**/*.lean', 'formal/lean_sphincs/**/*.lean', 'formal/lean_da/**/*.lean', 'formal/guest/scripts/**', '!formal/guest/scripts/**/target/**', 'guests/**', 'crates/**', 'Cargo.lock') }}
           restore-keys: lake-lean-vm-${{ runner.os }}-${{ hashFiles('formal/guest/lean-toolchain', 'formal/guest/lake-manifest.json', 'formal/*/lakefile.*') }}-
       - uses: leanprover/lean-action@v1
         with:
@@ -444,12 +448,14 @@ jobs:
       # soon as their executables are built; then the build of leanVM's libraries (`guest`, `zkvm`, `snark`, `isa`, `pcs`, `iop`, `cost`, tests included) (`lake-build.py`, its
       # modules admitted by their recorded memory; any warning fails, and so does an axiom footprint beyond
       # Lean's three, the `#guard_msgs` of `Guest.lean`, `Zkvm.lean`, `Snark.lean`, `Pcs.lean`, `Iop.lean` and `Isa.lean`), the
-      # executables, and the checks that read the build: the axiom footprints of guest's, zkvm's, snark's, pcs's and iop's
-      # theorems among them (`iop`, `pcs`, `snark` and `zkvm` after `guest`: from its build, not one of their own).
+      # executables, then `executable`'s build from its own workspace (the executable prover, its tests and the
+      # executables the checks against the Rust run, `Executable.lean`'s `#guard_msgs`), and the checks that read the
+      # builds: the axiom footprints of guest's, executable's, zkvm's, snark's, pcs's and iop's theorems among them
+      # (`iop`, `pcs`, `snark` and `zkvm` after `guest`: from its build, not one of their own).
       # Each check's output is printed when all are done; any failure fails the step.
-      - name: Regenerate, build and check (check-all.sh guest iop pcs snark zkvm vectors)
+      - name: Regenerate, build and check (check-all.sh guest executable iop pcs snark zkvm vectors)
         working-directory: formal
-        run: CHECK_ALL_BUILT="$RUNNER_TEMP/leanvm-built" ./check-all.sh guest iop pcs snark zkvm vectors
+        run: CHECK_ALL_BUILT="$RUNNER_TEMP/leanvm-built" ./check-all.sh guest executable iop pcs snark zkvm vectors
       - name: Whether leanVM's build completed
         id: built
         if: success() || failure()
@@ -479,6 +485,7 @@ jobs:
             formal/lean_xmss/.lake/build
             formal/lean_sphincs/.lake/build
             formal/lean_da/.lake/build
+            formal/executable/.lake
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       # A manual run also proves the node case end to end with the statement's guest prover, on the Rust's
       # aggregations (`guest-export --guest-diff`).
@@ -487,4 +494,4 @@ jobs:
         run: |
           LEANVM_GUEST_DIFF="$RUNNER_TEMP/guest-diff" LEANVM_GUEST_EXEC="$RUNNER_TEMP/guest-exec" \
             scripts/target/release/guest-export --guest-diff
-          .lake/build/bin/guest-run --rust "$RUNNER_TEMP/guest-exec" --prove "$RUNNER_TEMP"/guest-diff/node.txt
+          ../executable/.lake/build/bin/guest-run --rust "$RUNNER_TEMP/guest-exec" --prove "$RUNNER_TEMP"/guest-diff/node.txt

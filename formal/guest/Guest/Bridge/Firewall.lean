@@ -18,7 +18,7 @@ open Lean Elab Command in
     `Guest.Functions, `Snark.Piop, `Zkvm.Piop, `Snark.M3, `Zkvm.PcsBridge, `Pcs, `Pcs.Statement.Prover, `Iop.Statement.Prover,
     `Iop.Statement.Verifier.Script, `Snark.Rom, `Snark.Rpm, `Snark.Sponge, `Zkvm.FiatShamir, `Zkvm.EndToEnd, `Snark.Gadgets,
     `Snark.Extraction, `Zkvm.Extraction, `Zkvm.Verifier, `Snark.Bridges, `Zkvm.Bridges, `Zkvm.Facts.Verifier, `Guest.Logic,
-    `Guest.Bytecode, `Snark.Prover, `Zkvm.Prover, `Isa.Execute, `Guest.Prover, `LeanXmss, `Sphincs, `LeanDa, `Common, `Iop,
+    `Guest.Bytecode, `Snark.Prover, `Zkvm.Prover, `Isa.Execute, `LeanXmss, `Sphincs, `LeanDa, `Common, `Iop,
     `Zkvm.Statement.LeanVm,
     `Guest.Statement.LeanVmGuest, `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa,
     `Zkvm.Statement.CostMachine, `Cost, `Guest.Statement.Theorems, `Guest.Statement.Corollaries,
@@ -27,7 +27,7 @@ open Lean Elab Command in
     forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && ((`Common.Statement).isPrefixOf m ||
       m == `Common.Field || m == `Common.FieldBits || m == `Common.GetElemDecide || m == `Common.KeccakLanes)) &&
       !(f == `Pcs && (`Pcs.Statement).isPrefixOf m) && !(f == `Iop && (`Iop.Statement).isPrefixOf m)) ||
-      ([`Snark.Statement.Prover, `Zkvm.Statement.Prover].any (·.isPrefixOf m) && m != `Isa.Statement.Execute)
+      ((`Snark.Statement.Prover).isPrefixOf m && m != `Isa.Statement.Execute)
   unless reached.isEmpty do
     throwError m!"the hint bridge's certificates import {reached.toList}: keep the definitions in \
       modules that do not (see `Guest/Bridge/Firewall.lean`)"

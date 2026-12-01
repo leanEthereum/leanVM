@@ -1,12 +1,12 @@
 import GuestTests.CoreDataCheck
 import ZkvmTests.Protocol.EndToEnd.Front.Layout
-import ZkvmTests.Prover.Whir
 
 /-!
 # `test-runs`: the tests' runs, compiled
 
 `lake exe test-runs` evaluates the checks too slow for the interpreter (`SnarkTests/Runs.lean`):
-toy protocol and prover runs, the guest's core data against its expansion.
+a toy protocol run, the guest's core data against its expansion (the prover's runs are
+`executable-test-runs`'s, `executable/cli/ExecutableTestRuns.lean`).
 Their inputs and expected values stay in their test modules; this lists them. They run on a few
 threads, each printed with its time; `test-runs NAME…` runs those whose name contains a `NAME`.
 Run it under `lake env` (as `lake exe` does): the core data is read from its `.olean`. The exit
@@ -17,9 +17,7 @@ open Lean LeanVMTests SnarkTests
 
 /-- Every module's runs, by module. -/
 def modules : List (String × Runs) := [
-  ("Protocol.EndToEnd.Front.Layout", Protocol.EndToEnd.Front.Layout.runs),
-  ("Prover.Keccak", Prover.Keccak.runs),
-  ("Prover.Whir", Prover.Whir.runs)]
+  ("Protocol.EndToEnd.Front.Layout", Protocol.EndToEnd.Front.Layout.runs)]
 
 /-- `GuestTests/CoreDataCheck.lean`'s check, on the environment of `Guest.CoreData`. -/
 def coreData : IO Bool := do
@@ -29,32 +27,7 @@ def coreData : IO Bool := do
   | .ok () => return true
   | .error e => IO.eprintln e; return false
 
-/-- Worker threads: a thread reserves address space, and check-all caps it. -/
-def workers : Nat := 8
-
-/-- The driver. -/
-def main (args : List String) : IO UInt32 := do
-  let runs := modules.flatMap fun (m, rs) ↦ rs.map fun (n, f) ↦ (s!"{m}: {n}", IO.lazyPure f)
-  let runs := runs ++ [("Guest.CoreData: the core data is the renumbered expansion", coreData)]
-  let runs := (runs.filter fun (n, _) ↦ args.isEmpty || args.any fun a ↦ (n.splitOn a).length > 1).toArray
-  -- Each worker takes the next run not yet taken, so a long run does not hold back the rest.
-  let next ← IO.mkRef 0
-  let worker : IO (List (Nat × String × Bool × Nat)) := do
-    let mut done := []
-    repeat
-      let i ← next.modifyGet fun i ↦ (i, i + 1)
-      let some (n, run) := runs[i]? | break
-      let t0 ← IO.monoMsNow
-      let ok ← run
-      done := (i, n, ok, (← IO.monoMsNow) - t0) :: done
-    return done
-  let tasks ← (List.range workers).mapM fun _ ↦ IO.asTask (prio := .dedicated) worker
-  let mut results : Array (Nat × String × Bool × Nat) := #[]
-  for t in tasks do
-    results := results ++ (← IO.ofExcept (← IO.wait t))
-  let mut failed := 0
-  for (_, n, ok, ms) in results.qsort (·.1 < ·.1) do
-    IO.println s!"{n}: {if ok then "ok" else "FAILED"} ({ms} ms)"
-    if !ok then failed := failed + 1
-  IO.println s!"{runs.size - failed} of {runs.size} runs passed"
-  return if failed == 0 then 0 else 1
+/-- The driver (`SnarkTests.runMain`). -/
+def main (args : List String) : IO UInt32 :=
+  runMain (moduleRuns modules ++
+    [("Guest.CoreData: the core data is the renumbered expansion", coreData)]) args

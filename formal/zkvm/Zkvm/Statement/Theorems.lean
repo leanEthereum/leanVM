@@ -1,13 +1,13 @@
 module
 
-public import Zkvm.Statement.ExecutableProver
+public import Zkvm.Statement.LeanVm
 public import Zkvm.Statement.CostMachine
 public import Snark.Statement.Compiler.BcsBatch
 
 /-!
 # The theorems of `zkvm`
 
-leanVM's end statements, one field of `Theorems` each, defined in `LeanVm.lean` and `ExecutableProver.lean`, for the extractor a cost-machine program computes (`CostMachine.lean`). leanVM is `LeanVM.leanVmArgument`, an instance of the Fiat-Shamir SNARK's generic argument (`Snark.Argument`, `snark/Snark/Statement/Compiler/Snark.lean`), and its knowledge soundness and completeness are the generic notions (`Snark.Argument.KnowledgeSound`, `Snark.Argument.completenessExperiment`) at leanVM's relation and bounds, proved from the generic theorems (`Snark.Statement.Theorems`, `snark/Snark/Statement/Theorems.lean`). Its security level (`leanVmSecurityLevel`) is the knowledge-soundness experiment read at `2^120` and `2^123` permutation calls: an adversary breaks knowledge soundness with probability at most `2^-4`, respectively below `1/2`. It is batch knowledge sound at the same bound (`leanVmBatchKnowledgeSoundness`): many proofs over one permutation, as a recursion tree's, cost one error term at the total count of permutation calls, not one per proof. `zkvm/Zkvm.lean` proves `Theorems` for the compiled extractor (`Zkvm.theorems_hold`) with Lean's three axioms.
+leanVM's end statements, one field of `Theorems` each, defined in `LeanVm.lean`, for the extractor a cost-machine program computes (`CostMachine.lean`). leanVM is `LeanVM.leanVmArgument`, an instance of the Fiat-Shamir SNARK's generic argument (`Snark.Argument`, `snark/Snark/Statement/Compiler/Snark.lean`), and its knowledge soundness and completeness are the generic notions (`Snark.Argument.KnowledgeSound`, `Snark.Argument.completenessExperiment`) at leanVM's relation and bounds, proved from the generic theorems (`Snark.Statement.Theorems`, `snark/Snark/Statement/Theorems.lean`). Its security level (`leanVmSecurityLevel`) is the knowledge-soundness experiment read at `2^120` and `2^123` permutation calls: an adversary breaks knowledge soundness with probability at most `2^-4`, respectively below `1/2`. It is batch knowledge sound at the same bound (`leanVmBatchKnowledgeSoundness`): many proofs over one permutation, as a recursion tree's, cost one error term at the total count of permutation calls, not one per proof. `zkvm/Zkvm.lean` proves `Theorems` for the compiled extractor (`Zkvm.theorems_hold`) with Lean's three axioms. The executable prover's theorems are `executable`'s (`Executable.Statement.Theorems`, `executable/Executable/Statement/Theorems.lean`).
 -/
 
 @[expose] public section
@@ -69,11 +69,6 @@ structure Theorems (leanVmKnowledgeExtractor : LeanVM.CostMachine.Program) : Pro
   /-- leanVM is complete for every honest prover: Fiat-Shamir compilation keeps perfect
   interactive completeness (`LeanVm.lean`). -/
   leanVmCompleteness : LeanVM.Completeness
-  /-- The executable prover's script, `LeanVM.Prover.executableScript`, is honest (`LeanVm.lean`). -/
-  executableProverHonest : LeanVM.IsHonest LeanVM.Prover.executableScript
-  /-- The executable prover, `LeanVM.Prover.prove`, is its script compiled
-  (`ExecutableProver.lean`). -/
-  proveRunsExecutableScript : LeanVM.ProveRunsExecutableScript
 
 end Zkvm.Statement
 

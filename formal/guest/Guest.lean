@@ -6,9 +6,7 @@ public import Guest.Batch.Rpm
 public import Guest.Batch.Transcript
 public import Guest.EndRpm
 public import Guest.CompletenessBounds.Closed
-public import Guest.Prover.EndChild
 public import Guest.FreshClaim
-public import Guest.Prover.EndExec
 public import Guest.EndExecHonest
 public import Guest.EndExecFinal
 public import Guest.Statement.Theorems
@@ -71,9 +69,9 @@ random-permutation model where an adversary is involved, except the memory-decod
   the advice `Guest/Statement/LeanVmGuestAdvice.lean` makes from the statement and the witness, on every node
   within the deployed limits whose children the verifier accepts, unless a child's proof exhibits a
   Keccak-256 collision (`OpeningsCollide`); with `LeanVM.completeness_holds` and the executable
-  prover's honesty (`LeanVM.Prover.executableScript_isHonest`,
-  `LeanVM.Prover.proveRunsExecutableScript_holds`) it gives `GuestProverComplete`
-  (`Guest/Statement/LeanVmGuestProver.lean`, a field of `Guest/Statement/Corollaries.lean`), the guest's prover's proof accepted.
+  prover's honesty it gives `GuestProverComplete`, the guest's prover's proof accepted, a field of
+  `executable`'s end theorems (`executable/Executable/Statement/Theorems.lean`, proved in
+  `executable/Executable.lean`).
 
 **The executor on the guest.** `LeanVM.Guest.EndExec.honestExecution_complete_on_accepted_children :
 ExecGaps Ks Km E0 X Pro → AdviceComplete honestAdvice` (`Guest/EndExecHonest.lean`): the
@@ -93,13 +91,11 @@ random-permutation model `batch_rpm`, `batch_rpm_bits`, `batch_stream_sound_hold
 `aggregate_knowledge`, the guest's completeness on the children it accepts
 (`LeanVM.Guest.Budget.guest_complete_on_acceptable_children`, `AcceptableChild`,
 `Guest/AcceptableChild.lean`; a node `NodeRelation` admits has such children, or a child's
-proof exhibits a Keccak-256 collision, by `LeanVM.Guest.Child.acceptableChildren_or_collide`, and
-an honest proof by `guest_child_complete`; a child the deployed verifier accepts has a true fresh
-claim, by `LeanVM.Guest.Completeness.freshClaim_holds_of_leanVmVerifier`, from zkvm's
-`LeanVM.verifyDeferred_of_leanVmVerifier`), the executor on honest children
-(`LeanVM.Guest.EndExec.guestExecution_complete_on_honest_children`, with no collision alternative, and `guestExecution_complete_on_verified_honest_children`, the fresh claims' truth
-replaced by the deployed verifier's acceptance), and the guest's completeness within its deployed budget
-(`LeanVM.Guest.Budget.guest_complete`, `guest_complete_numeric`).
+proof exhibits a Keccak-256 collision, by `LeanVM.Guest.Child.acceptableChildren_or_collide`; an
+honest proof's child is one, by `executable`'s `guest_child_complete`; a child the deployed verifier
+accepts has a true fresh claim, by `LeanVM.Guest.Completeness.freshClaim_holds_of_leanVmVerifier`,
+from zkvm's `LeanVM.verifyDeferred_of_leanVmVerifier`), and the guest's completeness within its
+deployed budget (`LeanVM.Guest.Budget.guest_complete`, `guest_complete_numeric`).
 The batching's two-oracle random-oracle model (`LeanVM.Guest.Batch.batch_rom`, `batch_rom_bits`) is a
 proof step: its theorems are not pinned here (`tests/GuestTests/Vc.lean` checks their
 footprints). The build fails if their axiom footprint ever grows beyond Lean's three standard axioms. -/
@@ -114,7 +110,6 @@ example : LeanVM.Guest.Completeness.GuestExecutionComplete :=
   LeanVM.Guest.EndExec.guestExecution_complete_holds
 example : LeanVM.Guest.Completeness.GuestCompleteOnAcceptableChildren :=
   LeanVM.Guest.Budget.guest_complete_on_acceptable_children
-example : LeanVM.Guest.Completeness.GuestChildComplete := LeanVM.Guest.Budget.guest_child_complete
 example : LeanVM.Guest.Batch.BatchingSound := LeanVM.Guest.Batch.batch_sound_holds
 
 /-- info: 'LeanVM.Guest.Batch.children_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -197,22 +192,6 @@ info: 'LeanVM.Guest.EndExec.honestExecution_complete_on_accepted_children' depen
 #guard_msgs in
 #print axioms LeanVM.Guest.Child.acceptableChildren_or_collide
 
-/--
-info: 'LeanVM.Guest.EndExec.guestExecution_complete_on_honest_children' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms LeanVM.Guest.EndExec.guestExecution_complete_on_honest_children
-
-/--
-info: 'LeanVM.Guest.EndExec.guestExecution_complete_on_verified_honest_children' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms LeanVM.Guest.EndExec.guestExecution_complete_on_verified_honest_children
-
 /-- info: 'LeanVM.Guest.EndExec.guestExecution_complete_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.EndExec.guestExecution_complete_holds
@@ -220,10 +199,6 @@ info: 'LeanVM.Guest.EndExec.guestExecution_complete_on_verified_honest_children'
 /-- info: 'LeanVM.Guest.Budget.guest_complete_on_acceptable_children' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.Budget.guest_complete_on_acceptable_children
-
-/-- info: 'LeanVM.Guest.Budget.guest_child_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.Budget.guest_child_complete
 
 /--
 info: 'LeanVM.Guest.Completeness.freshClaim_holds_of_leanVmVerifier' depends on axioms: [propext,

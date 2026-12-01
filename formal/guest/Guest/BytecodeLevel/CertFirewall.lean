@@ -23,7 +23,7 @@ open Lean Elab Command in
     `Zkvm.FiatShamir, `Zkvm.EndToEnd, `Snark.Gadgets,
     `Snark.Extraction, `Zkvm.Extraction, `Zkvm.Verifier, `Snark.Bridges, `Zkvm.Bridges, `Zkvm.Facts.Verifier, `Guest.Logic,
     `Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa, `Common, `Iop, `Zkvm.Statement.LeanVm,
-    `Guest.Statement.LeanVmGuest, `Snark.Statement.Prover, `Zkvm.Statement.Prover, `Pcs.Statement.Prover,
+    `Guest.Statement.LeanVmGuest, `Snark.Statement.Prover, `Pcs.Statement.Prover,
     `Iop.Statement.Prover, `Iop.Statement.Verifier.Script,
     `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa, `Zkvm.Statement.CostMachine, `Cost,
     `Guest.Statement.Theorems, `Guest.Statement.Corollaries,

@@ -4,7 +4,6 @@ public import Guest.Statement.Theorems
 public import Guest.Statement.Corollaries
 public import Zkvm.Statement.Theorems
 public import Guest.Batch.Node
-public import Guest.Prover.EndExec
 
 public section
 
@@ -13,10 +12,7 @@ open OracleComp in
 `aggregateSound` from `leanVmKnowledgeSoundness`, `guestKnowledgeSoundness` and
 `statementDigestBinds` (an accepted proof whose extracted execution decodes, by
 `guestKnowledgeSoundness`, to a statement of the accepted digest, which `statementDigestBinds`
-identifies with the accepted statement or turns into a collision); `guestProverComplete` from
-`guestExecutionComplete`, `leanVmCompleteness`, `executableProverHonest` and
-`proveRunsExecutableScript` (the guest's prover proves the execution the executor returns with the
-executable prover, its honest script compiled). -/
+identifies with the accepted statement or turns into a collision). -/
 theorem Guest.corollaries_of_theorems
     {extractorProgram decoderProgram : LeanVM.CostMachine.Program}
     (hzkvm : Zkvm.Statement.Theorems (leanVmKnowledgeExtractor := extractorProgram))
@@ -37,10 +33,6 @@ theorem Guest.corollaries_of_theorems
         (hrel.hasBytecodeShape.trans hs.hasBytecodeShape.symm) (hd.trans hpub) with ⟨h1, h2⟩ | hc
     · exact Or.inl ⟨h1, h2, h1 ▸ h2 ▸ hrel⟩
     · exact Or.inr hc
-  guestProverComplete s w hrel hlim :=
-    (hguest.guestExecutionComplete s w hrel hlim).imp_left fun ⟨_, he, hv, hl, hsz⟩ _ hρ ↦
-      LeanVM.Guest.EndExec.guestProve_complete he hv hl hsz hρ hzkvm.leanVmCompleteness
-        hzkvm.executableProverHonest hzkvm.proveRunsExecutableScript
 
 /-- info: 'Guest.corollaries_of_theorems' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

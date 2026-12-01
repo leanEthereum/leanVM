@@ -5,7 +5,7 @@
   python3 -I tools/docnames.py --paths        (the comments of every project's `.lean` files, and `formal/*.md`)
 
 A backticked name that looks like a Lean declaration (`foo_bar`, `Foo.barBaz`, `fooBar`) and does not
-appear in any `.lean` file of the twelve projects is printed with its place: most are declarations
+appear in any `.lean` file of the thirteen projects is printed with its place: most are declarations
 renamed or removed since the prose was written. The prose also cites leanVM's Rust and Python, so
 some hits are not Lean names; read them, do not trust the list blindly.
 
@@ -26,7 +26,8 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROJECTS = ["fast_fields", "common", "cost", "iop", "pcs", "isa", "snark", "zkvm", "lean_xmss", "lean_sphincs", "lean_da", "guest"]
+PROJECTS = ["fast_fields", "common", "cost", "iop", "pcs", "isa", "snark", "zkvm", "lean_xmss", "lean_sphincs", "lean_da", "guest",
+            "executable"]
 REPO = os.path.dirname(ROOT)
 CITED = re.compile(r"`([A-Za-z_][A-Za-z0-9_'.]*[A-Za-z0-9_'])`")
 LEANISH = re.compile(r"(_|[a-z][A-Z]|\.[A-Za-z])")
