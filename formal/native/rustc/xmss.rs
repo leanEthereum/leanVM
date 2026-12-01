@@ -7,6 +7,8 @@ use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature, MESSAGE_LEN, PUB_KEY_SIZE,
 /// `pk`, `msg`, and `sig` are non-null and readable over `PUB_KEY_SIZE` (32), `MESSAGE_LEN` (32),
 /// and `SIG_SIZE` (2404) bytes respectively (any alignment), remain unchanged throughout the call,
 /// do not wrap the address space, and are disjoint from the callee's stack.
+/// The callee needs `xmssStackSize` bytes of stack below the caller's stack pointer
+/// (`formal/native/NativeRustc{X64,Arm}/Xmss.lean`), mapped and writable.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn xmss_verify(
     pk: *const [u8; PUB_KEY_SIZE],

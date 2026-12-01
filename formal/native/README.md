@@ -2,7 +2,7 @@
 
 `formal/native` proves that the x86-64 and AArch64 assembly rustc emits for `lean_sphincs::verify` and `lean_xmss::verify` returns the statement's verdict (`Sphincs.verifyWithKeccak`, `LeanXmss.verifyWithKeccak`) on the bytes it is given, against [Kraken](https://github.com/AeneasVerif/kraken)'s instruction semantics. The end theorems are `NativeRustc{X64,Arm}.{SphincsVerifier,XmssVerifier}.{verify_correct,verify_confined}`.
 
-This page says which program those theorems are about, how it is produced, and what they do not cover.
+This page says which program those theorems are about, how it is produced, and what they do not cover. `TCB.md` says what stands between them and a call from a binding: what is proved, checked, read and trusted, down to the linker and the loader.
 
 ## What is proved: one configuration
 
