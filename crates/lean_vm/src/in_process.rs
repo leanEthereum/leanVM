@@ -1,15 +1,9 @@
-//! Proving and verifying, and LeanDA's encoding.
+//! Proving and verifying through Clean-compiled circuits (`lean_circuit::agg`), and LeanDA's encoding.
 
 use crate::{AggregateClaims, OutputClaims};
 use ::lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use ::lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
-pub use aggregation::{AggregateError, AggregateProof};
-use isa::Prover;
-
-#[cfg(feature = "experimental_prover")]
-type P = experimental_dispatch::ExperimentalProver;
-#[cfg(not(feature = "experimental_prover"))]
-type P = stable_lean_vm_core::StableProver;
+pub use lean_circuit::agg::{AggregateError, AggregateProof};
 
 // TODO: make leanDA a self-contained dependency, so that it can move to lib.rs
 pub mod lean_da {
@@ -19,15 +13,19 @@ pub mod lean_da {
     };
 }
 
+/// Internal hook for language bindings to build the universal Clean-circuit recursion key without starting the pool.
+#[doc(hidden)]
+pub fn __init_circuit_key() {
+    let _ = lean_circuit::recursion::universal::default_universal_key();
+}
+
 /// Call this function before generating / verifying proofs: it starts the prover's thread pool, with `threads` threads
-/// (0: one per physical core), picks the experimental prover's CPU tier, and builds the aggregation program.
+/// (0: one per physical core), and builds the universal Clean-circuit recursion key.
 ///
 /// # Panics
-/// If the pool already runs with another thread count, or `LEANVM_TIER` names a tier this build does not run on this CPU.
+/// If the pool already runs with another thread count.
 pub fn setup(threads: usize) {
-    P::set_num_threads(threads);
-    P::init();
-    aggregation::unified_guest();
+    lean_circuit::agg::setup(threads);
 }
 
 /// Aggregate leanXMSS and leanSPHINCS signatures, blobs and the claims of child proofs.
@@ -55,6 +53,5 @@ pub fn aggregate(
     output: OutputClaims,
     log_inv_rate: usize,
 ) -> Result<(AggregateClaims, AggregateProof), AggregateError> {
-    aggregation::aggregate::<P>(children, raw_lean_xmss, raw_lean_sphincs, blobs, output, log_inv_rate)
-        .map(|(claims, proof, _)| (claims, proof))
+    lean_circuit::agg::aggregate(children, raw_lean_xmss, raw_lean_sphincs, blobs, output, log_inv_rate)
 }

@@ -63,10 +63,11 @@ fn start(threads: usize) -> Result<usize, Error> {
     }))
 }
 
-/// Builds the aggregation guest, which decoding, verifying and proving read, unless another process is building it.
+/// Builds the universal Clean-circuit recursion key, which decoding, verifying and proving read, unless another process
+/// is building it.
 fn build_guest() -> Result<(), Error> {
     claim(&GUEST_OWNER)?;
-    aggregation::unified_guest();
+    lean_vm::__init_circuit_key();
     GUEST_OWNER.store(BUILT, Ordering::Release);
     Ok(())
 }

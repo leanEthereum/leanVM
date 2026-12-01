@@ -3,17 +3,16 @@
 //! - leanSPHINCS (stateless, for the execution layer)
 //! - leanDA (PQ blobs)
 //!
-//! Proving runs the stable prover, or with the `experimental_prover` feature the experimental one: the same proofs.
-//! `cpu_tiers` adds the experimental prover's CPU tiers (`crates/experimental_tiers`), which `cargo vendor` cannot copy.
+//! Backed by Lean 4 Clean-compiled fixed circuits (`lean_circuit`) and a single universal fixed-key recursion circuit.
 //!
 //! Example: [`crates/lean_vm/tests/api.rs`](https://github.com/leanEthereum/leanVM/blob/main/crates/lean_vm/tests/api.rs).
 
-pub use aggregation::{MAX_RECURSIONS, PROTOCOL_VERSION};
 pub use claims::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim, OutputClaims};
+pub use lean_circuit::agg::{MAX_RECURSIONS, PROTOCOL_VERSION};
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 
 mod in_process;
-pub use in_process::{AggregateError, AggregateProof, aggregate, lean_da, setup};
+pub use in_process::{__init_circuit_key, AggregateError, AggregateProof, aggregate, lean_da, setup};
 
 pub mod lean_xmss {
     pub use lean_xmss::{
