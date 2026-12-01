@@ -14,7 +14,7 @@ import Pcs.Verifier.Phases
 import Iop.ToMathlib.List
 public import Iop.RoundByRound.Prog
 public import Iop.RoundByRound.Returns
-public import Iop.Statement.Interface.Reduction
+public import Iop.Statement.Interface.ClaimReduction
 public import Pcs.Statement.Scheme
 
 /-!
@@ -23,7 +23,7 @@ public import Pcs.Statement.Scheme
 `Moves g c Q G p` says that every proof of work `p` checks has its bits in `g` and is followed at once by a challenge, inside `p` or, where `p` returns right after it a value satisfying `G`, by the follower; that `p` reads a commitment or opens rows only if `c` holds; and that every value `p` returns satisfies `Q`. It is structural, with no arithmetic, and composes through `bind` (`Moves.seq`): the follower of a return right after a proof of work must start with a challenge (`VerifierProgram.StartsSample`). It survives along histories (`Moves.after`). Its uses:
 
 * `Moves.grindThenSample`: a whole program whose returns need no follower (`G := False`) has `GrindThenSample`, the property the random-oracle theorem's grind step reads (`Iop.RoundByRound.Prog`): the challenge after a proof of work is drawn by the grind's own permutation;
-* `Moves.reach_commits`, `Moves.scalarOnly`: a sub-program that touches no commitment (`c := False`) adds none to a run, and is a scalar-only program (`Compiler.ScalarOnly`);
+* `Moves.reach_commits`, `Moves.scalarOnly`: a sub-program that touches no commitment (`c := False`) adds none to a run, and is a scalar-only program (`Iop.ScalarOnly`);
 * `Moves.grindBits_le`: on a program whose proofs of work have at most `B` bits, every reachable history ends with a proof of work of at most `B` bits;
 * `Moves.returns`: every value the program may return satisfies `Q`.
 
@@ -253,7 +253,7 @@ theorem reach_commits {p : VerifierProgram α} (hp : Moves g False Q G p) {h₀ 
   | query _ _ _ ih => simp [commits_snoc, ih, commits]
 
 /-- **A program that touches no commitment is scalar-only**: it commits nothing and opens
-nothing (`Compiler.ScalarOnly`). -/
+nothing (`Iop.ScalarOnly`). -/
 theorem scalarOnly {p : VerifierProgram α} (hp : Moves g False Q G p) : Iop.ScalarOnly p := by
   induction p with
   | ret a => exact .ret a

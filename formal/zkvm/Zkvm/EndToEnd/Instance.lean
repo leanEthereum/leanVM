@@ -38,7 +38,7 @@ execution its halting run gives (`Extraction.candidateExecution`).
 
 With stacked WHIR over the near-tuple decoder `D` (`leanVmPcs D`), the IOP `leanVmIop D` (`SnarkPiop.toIop`):
 
-* `leanVmPiop_sound`: the IOP is SNARK-ready with error `2^-125` (`Sound.good_of_readSizes`, `Sound.leanVmLsi_reduction_sound`, `Halting.candidateExecution_of_extracted`), and the announcement reads only (`readsOnly_readAnnouncedSizes`);
+* `leanVmPiop_sound`: the IOP is SNARK-ready with error `2^-125` (`Sound.good_of_readSizes`, `Sound.leanVmLsi_sound_batch`, `Sound.retOK_leanVmLsi`, `Halting.candidateExecution_of_extracted`), and the announcement reads only (`readsOnly_readAnnouncedSizes`);
 * `leanVmPiop_program`: its program is leanVM's verifier program (`veBody_eq_compile`), so its resources are (`resources_leanVmProgram`) and its completeness experiment is leanVM's (`leanVmIop_completenessExperiment`);
 * **the final cut** (`leanVmCutProgram`): the announcement, the compiled IOP up to the opening and the cut opening (`verifyStackedOpeningK`); the program is the cut then the final query it leaves (`leanVmProgram_eq_cut`, `verifyStackedOpening_eq_K`), a final query of error `2^-127` (`leanVmCut_finalQuery`, `finalQuery_of_returns`); and the cut's extractor (`leanVmCutExtract`: the descent from the trace, `stackedCutExtract`, then the decoder) returns a witness where the scheme's extractor does (`leanVmCut_extract_good`, `stackedWhirCut_extract_eq`);
 * `leanVmPiop_extractor`: the cut's extractor on the transcript is the agreement-set extractor (`transcriptExtractorAS`): the cut then a return of the verdict and data is leanVM's cut verifier (`leanVmProgramCut_eq`), whose replay is the cut's (`replayU_bind_ret`);
@@ -75,7 +75,7 @@ noncomputable abbrev leanVmPiop : Snark.SnarkPiop where
   announce x := readAnnouncedSizes (bytecodeWords x.1)
   stackLog _ a := a.1.stackLog
   rate _ a := a.2
-  reduction x a := (EndToEnd.Sound.leanVmLsi a.1 (publicInputDigest x.2)).toReduction
+  reduction x a := EndToEnd.Sound.leanVmLsi a.1 (publicInputDigest x.2)
   Valid x a q := ∃ (s : Sizes) (h : a.1.stackLog = leanIsaμ x.1 s),
     a.1 = verifierLayout x.1 s ∧ s.Admissible x.1 ∧
       (leanIsaInstance x.1 s).toOracle.Holds x.2 (castColumn h q)
@@ -109,9 +109,11 @@ theorem leanVmPiop_sound (D : NearDecoder) : leanVmPiop.Sound (leanVmPcs D) εms
     obtain ⟨layout, ρ⟩ := a
     dsimp only at hlay hadm
     subst hlay
-    refine ⟨εmsg, le_rfl, fun S hS h1 hbad T hT ↦
-      EndToEnd.Sound.leanVmLsi_reduction_sound x.1 x.2 s (openingIface D) hs hadm S hS h1
-        (fun q hq hv ↦ hbad q hq ⟨s, stackLog_verifierLayout x.1 s, rfl, hs, hv⟩) T hT⟩
+    exact ⟨εmsg, le_rfl,
+      (EndToEnd.Sound.leanVmLsi_sound_batch x.1 x.2 s (openingIface D) hs hadm).mono
+        (fun _ h ↦ h) (fun _ q hv ↦ ⟨s, stackLog_verifierLayout x.1 s, rfl, hs, hv⟩)
+        (fun _ _ h ↦ h) le_rfl le_rfl le_rfl⟩
+  shape {x l a} _ := EndToEnd.Sound.retOK_leanVmLsi a.1 (publicInputDigest x.2)
   decode q _ hv := by
     obtain ⟨s, hμ, hlay, hs, hM⟩ := hv
     obtain ⟨t, ht, hvt⟩ := Halting.candidateExecution_of_extracted hs hM
@@ -307,10 +309,10 @@ then the cut opening. -/
 theorem veBodyCut_eq (D : NearDecoder) (pd : Digest256) (layout : Verifier.Layout) (ρ : ℕ) :
     EndToEnd.Sound.veBodyCut computedBytecodeValue pd layout ρ =
       (Snark.openingClaims (leanVmPcs D)
-        (EndToEnd.Sound.leanVmLsi layout pd).toReduction
+        (EndToEnd.Sound.leanVmLsi layout pd)
         layout.stackLog ρ).bind fun claims ↦ verifyStackedOpeningCut layout.stackLog ρ claims := by
   simp only [EndToEnd.Sound.veBodyCut, Snark.openingClaims, Pcs.stackedWhir,
-    ← Pcs.readOod_eq_oodSample, ClaimReduction.toReduction, ← EndToEnd.Sound.leanVmReduce_eq,
+    ← Pcs.readOod_eq_oodSample, ← EndToEnd.Sound.leanVmReduce_eq,
     EndToEnd.Sound.leanVmReduce, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
     VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
 

@@ -16,7 +16,7 @@ public import Snark.Bridges.ToArkLib.GrandProductSecurity
 The soundness of the bus phase's parts besides the grand-product argument (whose parts are in `Snark.Bridges.ToArkLib.GrandProductSecurity`), from `Seam.commit` to `Seam.bus`, between the same intermediate relations as the honest prover's (`Bus.challenge_honest`, `Bus.roots_honest`, `Bus.values_honest`). The stack is the
 oracle and every witness is trivial, so it is round-by-round soundness: a stack outside `Holds`
 reaches `Seam.bus` only through a bad challenge. The verifier program's doom reads them
-(`EndToEnd.Front.BusPhase`):
+(`Snark.M3.Generic.TablePhase`):
 
 * **The challenges `(α, β)`** (`challenge_card_le`), at `2^{μ_bus}/|E|` (Theorem 5.1 and
   Proposition `prop:pad`, `doc/leanvm/body/08-end-to-end-protocol.tex` at leanVM `3a37fb6e1`).

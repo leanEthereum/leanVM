@@ -58,20 +58,20 @@ theorem compiledComplete_holds : CompiledComplete := by
   intro C hc μ R hadm P q S hP chal
   have hW := hc.word_wellShaped hadm q
   have hcomp : compile C P μ R = (C.commit μ R).bind fun _ ↦ (oodSample C.oodGrind μ).bind
-      fun ood ↦ P.prog.bind fun cs ↦ C.opening μ R (cs ++ [ood]) := by
+      fun ood ↦ (P.prog ()).bind fun cs ↦ C.opening μ R (cs ++ [ood]) := by
     simp only [compile, openingClaims, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
       VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
   have hprov : compiledProver C P μ R q S =
       (Script.commitS (C.word μ R q)).bind fun _ ↦
-        (honestOod C.oodGrind μ q).bind fun ood ↦ (Script.alongside P.prog S).bind fun cs ↦
+        (honestOod C.oodGrind μ q).bind fun ood ↦ (Script.alongside (P.prog ()) S).bind fun cs ↦
           C.honestOpening μ R q (cs ++ [ood]) := rfl
   rw [hcomp, hprov, hc.commit_eq hadm,
     interact_bind_of_runBoth chal _ _ _ _ _ _ (runBoth_readCommitment chal hW [])]
   obtain ⟨z, h₂, hz, hc₂, hr₂⟩ := runBoth_oodSample chal C.oodGrind q
     ([] ++ [Ev.commit (C.rootShape μ R).1 (C.rootShape μ R).2 (C.word μ R q)])
   rw [interact_bind_of_runBoth chal _ _ _ _ _ _ hr₂]
-  obtain ⟨cs, hcs, hlen, hgood⟩ := hP chal h₂
-  obtain ⟨h₃, hc₃, hr₃⟩ := runBoth_alongside chal P.scalarOnly S h₂ cs hcs
+  obtain ⟨cs, hcs, hlen, hgood⟩ := hP () q rfl chal h₂
+  obtain ⟨h₃, hc₃, hr₃⟩ := runBoth_alongside chal (P.scalarOnly ()) S h₂ cs hcs
   rw [interact_bind_of_runBoth chal _ _ _ _ _ _ hr₃]
   refine hc.opening hadm q (cs ++ [oodClaim z (stackAt q z)]) ?_ ?_ ?_ chal h₃ ?_
   · rw [List.length_append, List.length_singleton]

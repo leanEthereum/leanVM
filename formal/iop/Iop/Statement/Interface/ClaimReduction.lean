@@ -8,18 +8,18 @@
 
 module
 
-public import Iop.Statement.Interface.Reduction
+public import Iop.Statement.Stack
 public import Iop.Statement.Verifier.Knowledge
 
 /-!
 # Claim reductions
 
-A **claim reduction** (`ClaimReduction X Y`) is a scalar-only public-coin verifier program from a statement `x : X` to the statement `y : Y` it reduces to. The oracle `o : O` the statements speak of is part of the instance (as in WHIR's Σ-IOP, §7.2); relations (`ClaimRel O X`) between statements and the oracle are not fields, since one program is sound for several pairs of relations.
+A **claim reduction** (`ClaimReduction X Y`) is a scalar-only public-coin verifier program from a statement `x : X` to the statement `y : Y` it reduces to: it exchanges scalars, challenges and proofs of work only (`ScalarOnly`: no commitment and no opening). The oracle `o : O` the statements speak of is part of the instance (as in WHIR's Σ-IOP, §7.2); relations (`ClaimRel O X`) between statements and the oracle are not fields, since one program is sound for several pairs of relations.
 
 * **Soundness** (`ClaimReduction.Sound R Ctx In Out L ε τ`): for every statement `x` and oracle `o`, run after any history satisfying the context `Ctx`, the program is round-by-round sound (`RbrSoundRel`) from `In x o` to `Out · o`, with error `L` on the round it starts and `ε` on every later round, and the follower's allowance `τ`; every proof of work has at most `64` bits; and every round that may return covers the allowance (`TailCovers`). The context is what the reduction may assume of the history before it; a generic reduction takes it true, and soundness under one context gives it under any stronger one.
 * **Completeness** (`ClaimReduction.Complete R InH OutH P`): the honest script `P x o` makes the program return, after any history and for every choice of the challenges, a statement satisfying `OutH · o` wherever `InH x o` holds.
 * **Combinators**: `comp` runs one reduction after the other, `pure f` reduces by the function `f` with no interaction, `frame` carries a second statement through unchanged.
-* **Linear Σ-IOPs** (`LinearSigmaIop X`): claim reductions to stack claims (`StackClaims`), WHIR §7.2's linear Σ-IOP with the one oracle a stack committed first; `toReduction` reads one from `Unit` as a polynomial IOP (`Reduction`).
+* **Linear Σ-IOPs** (`LinearSigmaIop X`): claim reductions to stack claims (`StackClaims`), WHIR §7.2's linear Σ-IOP with the one oracle a stack committed first. The oracle is one stack `q : Column μ`, the values of a multilinear on the cube; a query is a weight `w`, answered by `Σ_x w(x)·q(x)`, and a `StackClaim` `(w, t)` is a query with its claimed answer `t`. A polynomial IOP on one committed stack is a `LinearSigmaIop Unit`.
 -/
 
 @[expose] public section
@@ -28,6 +28,15 @@ namespace Iop
 
 open LeanVM.Parameters
 open Iop.Prover (Script)
+
+/-- **A scalar-only program**: every node is a return, a rejection, a prover's scalar, a challenge
+or a proof of work; it commits nothing and opens nothing. -/
+inductive ScalarOnly {α : Type} : VerifierProgram α → Prop where
+  | ret (a : α) : ScalarOnly (.ret a)
+  | fail : ScalarOnly .fail
+  | read {k : E → VerifierProgram α} : (∀ x, ScalarOnly (k x)) → ScalarOnly (.read k)
+  | sample {k : E → VerifierProgram α} : (∀ c, ScalarOnly (k c)) → ScalarOnly (.sample k)
+  | grind (bits : ℕ) {k : VerifierProgram α} : ScalarOnly k → ScalarOnly (.grind bits k)
 
 /-- A sequence of scalar-only programs is scalar-only. -/
 theorem ScalarOnly.bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
@@ -108,10 +117,6 @@ def StackClaims (μ : ℕ) : ClaimRel (Column μ) (List StackClaim) :=
 /-- **A linear Σ-IOP** (WHIR §7.2) with one oracle, a stack committed first, and its queries
 deferred: a claim reduction to stack claims. -/
 abbrev LinearSigmaIop (X : Type) : Type := ClaimReduction X (List StackClaim)
-
-/-- A linear Σ-IOP from no statement, as a polynomial IOP. -/
-def ClaimReduction.toReduction (R : LinearSigmaIop Unit) : Reduction :=
-  ⟨R.prog (), R.scalarOnly ()⟩
 
 end Iop
 

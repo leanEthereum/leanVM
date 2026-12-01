@@ -2,7 +2,7 @@
   Snark.Statement.Compiler.Iop
 
   The polynomial IOP compiler over any polynomial commitment scheme: a polynomial IOP on one
-  committed stack, as a scalar-only reduction to stack claims (`Iop.Statement.Interface.Reduction`),
+  committed stack, as a linear Σ-IOP from no statement (`Iop.Statement.Interface.ClaimReduction`),
   compiled with the scheme's commitment, the root's out-of-domain sample and the scheme's opening;
   the compiled IOP's knowledge soundness and completeness from the scheme's contracts
   (`Iop.Statement.Interface.PolyCommitment`).
@@ -11,12 +11,12 @@
 module
 
 public import Iop.Statement.Interface.PolyCommitment
-public import Iop.Statement.Interface.Reduction
+public import Iop.Statement.Interface.ClaimReduction
 
 /-!
 # Compiling a polynomial IOP with a polynomial commitment scheme
 
-**The polynomial IOP** is a reduction on one committed stack (`Reduction`, `Iop.Statement.Interface.Reduction`), knowledge sound round by round (`Reduction.Sound J μ Valid ε L τ`) and complete (`Reduction.Complete J μ q S`). The bound `τ` of its soundness is the follower's: the compiled verifier runs the opening right after the reduction, whose batching may draw its first challenge in the reduction's last group, so the reduction's certificate carries the opening's lead (`PolyCommitment.lead`) under its last grind.
+**The polynomial IOP** is a linear Σ-IOP from no statement on one committed stack (`LinearSigmaIop Unit`, `Iop.Statement.Interface.ClaimReduction`): a scalar-only program returning the stack claims its run reduces to, knowledge sound round by round as a claim reduction from a relation `Valid` on stacks to every claim holding (`ClaimReduction.Sound`, after any history with a commitment) and complete (`ClaimReduction.Complete`). The follower's allowance `τ` of its soundness is the opening's lead: the compiled verifier runs the opening right after the reduction, whose batching may draw its first challenge in the reduction's last group, so the reduction's last grind covers the opening's lead (`PolyCommitment.lead`).
 
 **The compiled IOP** (`compile C P μ R`, for a scheme `C` and a reduction `P`): the scheme's
 commitment (`C.commit μ R`), the root's out-of-domain sample (`oodSample C.oodGrind μ`: a grind,
@@ -74,15 +74,15 @@ def oodSample (bits μ : ℕ) : VerifierProgram StackClaim := do
 
 /-- **The compiled verifier up to the opening**: the root, its OOD sample, the reduction; the
 claims to open, the reduction's with the OOD claim last. -/
-def openingClaims (C : PolyCommitment) (P : Reduction) (μ R : ℕ) :
+def openingClaims (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : ℕ) :
     VerifierProgram (List StackClaim) := do
   C.commit μ R
   let ood ← oodSample C.oodGrind μ
-  let cs ← P.prog
+  let cs ← P.prog ()
   return cs ++ [ood]
 
 /-- **The compiled verifier**: `openingClaims`, then the scheme's opening of the claims. -/
-def compile (C : PolyCommitment) (P : Reduction) (μ R : ℕ) : VerifierProgram Unit := do
+def compile (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : ℕ) : VerifierProgram Unit := do
   let claims ← openingClaims C P μ R
   C.opening μ R claims
 
@@ -97,18 +97,18 @@ def honestOod (bits μ : ℕ) (q : Column μ) : Script StackClaim := do
 /-- **The compiled honest prover** on the stack `q` with the reduction's script `S`: the stack's
 word, the OOD answer, `S` beside the reduction (returning the reduction's claims), then the honest
 opening of the claims with the OOD claim last. -/
-def compiledProver (C : PolyCommitment) (P : Reduction) (μ R : ℕ) (q : Column μ) (S : Script Unit) :
-    Script Unit := do
+def compiledProver (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : ℕ) (q : Column μ)
+    (S : Script Unit) : Script Unit := do
   C.honestCommit μ R q
   let ood ← honestOod C.oodGrind μ q
-  let cs ← Script.alongside P.prog S
+  let cs ← Script.alongside (P.prog ()) S
   C.honestOpening μ R q (cs ++ [ood])
 
 open Classical in
 /-- **The composed extractor**: on a history `h` that splits as `h₀ ++ l` where `openingClaims`
 returned `claims` after `h₀` (the split is unique where it exists), the scheme's extractor on the
 claims, `h₀` and the opening's transcript `l`. -/
-noncomputable def compiledExtractor (C : PolyCommitment) (P : Reduction) (μ R : ℕ)
+noncomputable def compiledExtractor (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : ℕ)
     (h : List Ev) : Option (Column μ) :=
   if hs : ∃ s : List StackClaim × List Ev × List Ev,
       h = s.2.1 ++ s.2.2 ∧ (openingClaims C P μ R).after s.2.1 = some (.ret s.1) then
@@ -116,12 +116,16 @@ noncomputable def compiledExtractor (C : PolyCommitment) (P : Reduction) (μ R :
   else none
 
 /-- **The compiled IOP is complete**, for every complete polynomial commitment scheme: at
-admissible sizes, for a reduction complete on the stack `q` with the script `S`, the compiled
-honest prover makes the compiled verifier accept in the interactive run from the empty history,
-whatever the challenges. -/
+admissible sizes, for a linear Σ-IOP complete with the script `S` from the stack `q` to fewer than
+`C.maxClaims` claims with multilinear weights, all holding of `q`, the compiled honest prover makes
+the compiled verifier accept in the interactive run from the empty history, whatever the
+challenges. -/
 def CompiledComplete : Prop :=
   ∀ (C : PolyCommitment), C.Complete → ∀ {μ R : ℕ}, C.Admissible μ R →
-    ∀ (P : Reduction) (q : Column μ) (S : Script Unit), P.Complete C.maxClaims μ q S →
+    ∀ (P : LinearSigmaIop Unit) (q : Column μ) (S : Script Unit),
+    P.Complete (fun _ q' ↦ q' = q)
+      (fun cs q' ↦ cs.length < C.maxClaims ∧
+        ∀ c ∈ cs, IsMultilinearFn μ c.1 ∧ StackClaim.Holds μ c q') (fun _ _ ↦ S) →
     ∀ chal : List Ev → E, (compile C P μ R).interact chal (compiledProver C P μ R q S) [] = some ()
 
 end Snark

@@ -27,7 +27,8 @@ history:
   that is a prefix at which the extractor succeeds, and the opening draws a challenge before it
   accepts;
 * after the answer otherwise (no consistent candidate is valid): outside the doom of `restSpec`,
-  the reduction on the consistent candidates (at most one, none valid, `Reduction.Sound`) and then
+  the reduction on the consistent candidates (at most one, none valid,
+  `ClaimReduction.Refuting`) and then
   the opening from every candidate refuted (the reduction's claims refute the consistent one, the
   out-of-domain claim the others), its round-by-round soundness made a specification
   (`Spec.ofRbrSound`). The opening never accepts there.
@@ -51,19 +52,20 @@ open scoped ENNReal
 
 /-- **The compiled verifier after the out-of-domain claim** `ood`: the reduction, then the opening
 of its claims with `ood` last. -/
-def restOf (C : PolyCommitment) (P : Reduction) (μ R : ℕ) (ood : StackClaim) :
+def restOf (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : ℕ) (ood : StackClaim) :
     VerifierProgram Unit :=
-  (P.prog.bind fun cs ↦ .ret (cs ++ [ood])).bind (C.opening μ R)
+  ((P.prog ()).bind fun cs ↦ .ret (cs ++ [ood])).bind (C.opening μ R)
 
-theorem compile_eq_rootOod (C : PolyCommitment) (P : Reduction) (μ R : ℕ) :
+theorem compile_eq_rootOod (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : ℕ) :
     compile C P μ R = (rootOod C μ R).bind (restOf C P μ R) := by
   show (openingClaims C P μ R).bind (C.opening μ R) =
-    (rootOod C μ R).bind fun ood ↦ (P.prog.bind fun cs ↦ .ret (cs ++ [ood])).bind (C.opening μ R)
+    (rootOod C μ R).bind fun ood ↦
+      ((P.prog ()).bind fun cs ↦ .ret (cs ++ [ood])).bind (C.opening μ R)
   simp only [openingClaims_eq, rootOod, VerifierProgram.bind_assoc]
 
-theorem openingClaims_eq_rootOod (C : PolyCommitment) (P : Reduction) (μ R : ℕ) :
+theorem openingClaims_eq_rootOod (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : ℕ) :
     openingClaims C P μ R =
-      (rootOod C μ R).bind fun ood ↦ P.prog.bind fun cs ↦ .ret (cs ++ [ood]) := by
+      (rootOod C μ R).bind fun ood ↦ (P.prog ()).bind fun cs ↦ .ret (cs ++ [ood]) := by
   simp only [openingClaims_eq, rootOod, VerifierProgram.bind_assoc]
 
 theorem readScalar_after_ret {y : E} {o : List Ev} (h : readScalar.after o = some (.ret y)) :
@@ -243,8 +245,8 @@ root's word violates one of them. -/
 def PoolAll (C : PolyCommitment) (μ R : ℕ) (cs : List StackClaim) (h : List Ev) : Prop :=
   Fit C μ cs ∧ C.Pooled μ R cs (fun _ ↦ True) (commits h)
 
-variable (P : Reduction) {Valid : Column μ → Prop} {ε L : ℝ≥0∞}
-  (hP : P.Sound C.maxClaims μ Valid ε L (C.lead μ R C.maxClaims))
+variable (P : LinearSigmaIop Unit) {Valid : Column μ → Prop} {ε L : ℝ≥0∞}
+  (hP : P.Refuting C.maxClaims μ Valid ε L (C.lead μ R C.maxClaims))
 
 include hC hadm hP in
 open Classical in
@@ -252,7 +254,7 @@ open Classical in
 consistent candidates (at most one, none valid), to every candidate refuted by the reduction's
 claims with `ood` last. -/
 noncomputable def afterOodI (ood : StackClaim) :
-    Spec (P.prog.bind fun cs ↦ .ret (cs ++ [ood])) (PreI C μ R Valid ood) (PoolAll C μ R) ε L
+    Spec ((P.prog ()).bind fun cs ↦ .ret (cs ++ [ood])) (PreI C μ R Valid ood) (PoolAll C μ R) ε L
       (C.lead μ R C.maxClaims) :=
   (Spec.exPre (ι := Word × List E × E) (Pre := fun i h ↦ (ood = oodClaim i.2.1 i.2.2 ∧
       OodSep (C.cands μ R i.1) i.2.1 ∧
@@ -264,8 +266,8 @@ noncomputable def afterOodI (ood : StackClaim) :
           (oodCands_ncard_le _ _ _)
           (fun q hq ↦ hc.2.2 q hq.1 (by rw [hc.1]; exact hq.2.1)) _ le_rfl))
         (RootIs C μ R i.1) fun h₀ l hl hJ ↦
-          ⟨P.scalarOnly.keep (fun cs ↦ firstWordC cs = some i.1) h₀ l hl hJ.1,
-            P.scalarOnly.keep (OnlyRoot (C.rootShape μ R).1 (C.rootShape μ R).2) h₀ l hl
+          ⟨(P.scalarOnly ()).keep (fun cs ↦ firstWordC cs = some i.1) h₀ l hl hJ.1,
+            (P.scalarOnly ()).keep (OnlyRoot (C.rootShape μ R).1 (C.rootShape μ R).2) h₀ l hl
               hJ.2⟩).mono
         (Pre' := fun h ↦ (ood = oodClaim i.2.1 i.2.2 ∧ OodSep (C.cands μ R i.1) i.2.1 ∧
           ∀ q ∈ C.cands μ R i.1, StackClaim.Holds μ ood q → ¬ Valid q) ∧ RootIs C μ R i.1 h)
@@ -334,7 +336,7 @@ end Specs
 
 section State
 
-variable {C : PolyCommitment} (dec : ListDecoder) {P : Reduction} {μ R : ℕ}
+variable {C : PolyCommitment} (dec : ListDecoder) {P : LinearSigmaIop Unit} {μ R : ℕ}
   {Valid : Column μ → Prop} {ε L ε₁ : ℝ≥0∞}
   (Spre : Spec (rootOod C μ R) (fun _ ↦ False)
     (OodPost (firstCands (C.cands μ R)) (RootDoom C μ R)) ε₁ 0 0)
@@ -392,7 +394,8 @@ open Classical in
 /-- **The compiled IOP is round-by-round knowledge sound in WHIR's sense**:
 `Compiler.WhirCompiledKnowledgeSound`. -/
 theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
-  intro C dec hC μ R hadm P Valid ε L hP hε he hg Wit Rel decode hdec
+  intro C dec hC μ R hadm P Valid ε L hR hQ hε he hg Wit Rel decode hdec
+  have hP := hR.refuting hQ
   have hc := hC.commit_eq hadm
   set ht := (C.rootShape μ R).1
   set w := (C.rootShape μ R).2

@@ -20,13 +20,13 @@ namespace Snark.Statement
 /-- **The end theorems of the generic SNARK**: the polynomial IOP compiler, the BCS
 transformation and the SNARK of a polynomial IOP and a polynomial commitment scheme. -/
 structure Theorems : Prop where
-  /-- A complete reduction compiles with any complete polynomial commitment scheme to a complete
-  verifier (`Compiler/Iop.lean`). -/
+  /-- A complete linear Σ-IOP compiles with any complete polynomial commitment scheme to a
+  complete verifier (`Compiler/Iop.lean`). -/
   compiledComplete : Snark.CompiledComplete
-  /-- WHIR's compiler theorem (Theorem 7.5) in its round-by-round terms: a reduction knowledge
-  sound as a polynomial IOP compiles with any scheme in WHIR's sense (its opening round-by-round
-  sound, its words list decoded) to a verifier round-by-round knowledge sound for WHIR's
-  extractor (`Compiler/Whir.lean`). -/
+  /-- WHIR's compiler theorem (Theorem 7.5) in its round-by-round terms: a linear Σ-IOP sound as a
+  claim reduction compiles with any scheme in WHIR's sense (its opening round-by-round sound, its
+  words list decoded) to a verifier round-by-round knowledge sound for WHIR's extractor
+  (`Compiler/Whir.lean`). -/
   whirCompiledKnowledgeSound : Snark.WhirCompiledKnowledgeSound
   /-- On a run where the scheme's extractor finds a candidate consistent with the out-of-domain
   claim, of which there is at most one, it returns WHIR's extractor's stack

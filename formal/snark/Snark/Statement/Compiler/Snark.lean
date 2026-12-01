@@ -33,7 +33,7 @@ against one lazily sampled permutation (`Argument.knowledgeExperiment`). Knowled
 (`Argument.KnowledgeSound`) is for a straight-line extractor, which reads the statement, the
 proof and the adversary's transcript, nothing else.
 
-**The SNARK of a polynomial IOP.** A polynomial IOP made a SNARK's (`SnarkPiop`) gives, per statement, a program announcing sizes, and at an announcement `a` a reduction (`Reduction`) on a stack of `stackLog x a` variables at rate `rate x a`, a relation `Valid x a` on stacks and a decoder of witnesses from stacks. Its program with a polynomial commitment scheme `C` (`SnarkPiop.program`) is the announcement, then the compiled IOP (`compile`, `Compiler/Iop.lean`), accepting where it returns. It is an IOP (`SnarkPiop.toIop`, `Compiler/SnarkIop.lean`), and its argument is the BCS transformation of that IOP (`Compiler/Bcs.lean`), whose theorems state its knowledge soundness and completeness.
+**The SNARK of a polynomial IOP.** A polynomial IOP made a SNARK's (`SnarkPiop`) gives, per statement, a program announcing sizes, and at an announcement `a` a linear Σ-IOP from no statement (`LinearSigmaIop Unit`) on a stack of `stackLog x a` variables at rate `rate x a`, a relation `Valid x a` on stacks and a decoder of witnesses from stacks. Its program with a polynomial commitment scheme `C` (`SnarkPiop.program`) is the announcement, then the compiled IOP (`compile`, `Compiler/Iop.lean`), accepting where it returns. It is an IOP (`SnarkPiop.toIop`, `Compiler/SnarkIop.lean`), and its argument is the BCS transformation of that IOP (`Compiler/Bcs.lean`), whose theorems state its knowledge soundness and completeness.
 
 **The extractor of a cut** (`cutExtractor`) reads the transcript (`Compiler/Transcript.lean`): the Keccak-256 evaluations its forward chains hold and the answers of its first forward queries; it seeds the sponge on them, replays a cut of the program (`replayU`), inverts every root the cut read through the evaluations (`committedWordC`) and runs an extractor on the cut's data and the words.
 
@@ -246,8 +246,9 @@ def cutExtractor {X : Type} {W : X → Type} {D : Type} (σ : Seeding X)
 /-! ## The SNARK of a polynomial IOP -/
 
 /-- **A polynomial IOP made a SNARK's**: statements with witnesses and a relation, the seeding,
-and per statement an announcement program, and at an announcement `a` a reduction on a stack of
-`stackLog x a` variables at rate `rate x a`, a relation on stacks and a decoder of witnesses. -/
+and per statement an announcement program, and at an announcement `a` a linear Σ-IOP from no
+statement on a stack of `stackLog x a` variables at rate `rate x a`, a relation on stacks and a
+decoder of witnesses. -/
 structure SnarkPiop where
   /-- The statements. -/
   Statement : Type
@@ -265,8 +266,8 @@ structure SnarkPiop where
   stackLog : Statement → Announcement → ℕ
   /-- The commitment's rate parameter at an announcement. -/
   rate : Statement → Announcement → ℕ
-  /-- The reduction at an announcement. -/
-  reduction : Statement → Announcement → Reduction
+  /-- The linear Σ-IOP at an announcement. -/
+  reduction : Statement → Announcement → LinearSigmaIop Unit
   /-- The stacks the reduction is knowledge sound for. -/
   Valid : (x : Statement) → (a : Announcement) → Column (stackLog x a) → Prop
   /-- The witness of a stack. -/
@@ -287,19 +288,25 @@ def program (x : S.Statement) : VerifierProgram Bool := do
 def argument : Argument := ⟨S.Statement, S.seeding, S.program C⟩
 
 /-- **The IOP is SNARK-ready for `C` with error `ε`**: at every announcement the program returns,
-the scheme is admissible, nothing was committed, the reduction is round-by-round knowledge sound
-for `Valid` with error `ε`, a lead `L ≤ ε` and the opening's lead for `C.maxClaims` claims after
-it (`Reduction.Sound`), and every valid stack decodes to a witness of the relation. -/
+the scheme is admissible, nothing was committed, the linear Σ-IOP is sound as a claim reduction
+from `Valid` to its claims holding after a commitment (`ClaimReduction.Sound`), with error `ε`, a
+lead `L ≤ ε` and the opening's lead for `C.maxClaims` claims as allowance, it returns fewer than
+`C.maxClaims` claims with multiaffine weights, and every valid stack decodes to a witness of the
+relation. -/
 structure Sound (ε : ENNReal) : Prop where
   /-- The scheme is admissible at an announcement. -/
   admissible : ∀ {x l a}, (S.announce x).after l = some (.ret a) →
     C.Admissible (S.stackLog x a) (S.rate x a)
   /-- The announcement commits nothing. -/
   commits_nil : ∀ {x l a}, (S.announce x).after l = some (.ret a) → commits l = []
-  /-- The reduction is knowledge sound. -/
+  /-- The linear Σ-IOP is knowledge sound. -/
   reduction : ∀ {x l a}, (S.announce x).after l = some (.ret a) → ∃ L ≤ ε,
-    (S.reduction x a).Sound C.maxClaims (S.stackLog x a) (S.Valid x a) ε L
-      (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims)
+    (S.reduction x a).Sound (fun h ↦ commits h ≠ []) (fun _ q ↦ S.Valid x a q)
+      (StackClaims (S.stackLog x a)) L ε (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims)
+  /-- The linear Σ-IOP returns fewer than `C.maxClaims` claims, with multiaffine weights. -/
+  shape : ∀ {x l a}, (S.announce x).after l = some (.ret a) → ∀ l' cs,
+    ((S.reduction x a).prog ()).after l' = some (.ret cs) →
+    cs.length < C.maxClaims ∧ ∀ c ∈ cs, IsMultiaffine (S.stackLog x a) c.1
   /-- A valid stack decodes to a witness. -/
   decode : ∀ {x l a} (q : Column (S.stackLog x a)), (S.announce x).after l = some (.ret a) →
     S.Valid x a q → ∃ w, S.decode x a q = some w ∧ S.Relation x w

@@ -11,7 +11,7 @@ module
 public import Zkvm.Piop.Reductions
 public import Pcs.Ring.Reduction
 public import Iop.Interface.ClaimReduction.Comp
-public import Iop.Interface.ClaimReduction.ToReduction
+public import Iop.Interface.ClaimReduction.Refuting
 public import Snark.M3.Generic.Stacked
 
 /-!
@@ -19,10 +19,10 @@ public import Snark.M3.Generic.Stacked
 
 `leanVmLsi layout pd : LinearSigmaIop Unit` is the generic stacked M3 (`Snark.M3.Generic.stacked`) at leanVM's wire (`leanVmW`): the M3 core, then the derived columns' reduction, the Keccak reduction (`keccakSub`) with its result read as ring switching's statement beside the claims left (`toRingInput`), then ring switching (`Pcs.ringReduction`) beside them, then stacking with the ring claim first (`Snark.Piop.stackBeside`):
 
-* `leanVmReduce_eq`: its program is the verifier's reduction `leanVmReduce` (the front phases, ring switching, the stacked claims), an equality of programs; so `verify_execution` after the announced sizes is the compiled IOP of `(leanVmLsi layout pd).toReduction` (`veBody_eq_compile`).
+* `leanVmReduce_eq`: its program is the verifier's reduction `leanVmReduce` (the front phases, ring switching, the stacked claims), an equality of programs; so `verify_execution` after the announced sizes is the compiled IOP of `leanVmLsi layout pd` (`veBody_eq_compile`).
 * `leanVmLsi_sound`: at the verifier's layout of admissible sizes, after any commitment, it is sound from the valid stacks to the stack claims, lead and every round within `εmsg`, for any follower's allowance `τ` that ring switching's group covers, `2^-13 · (2/|E| + τ) ≤ εmsg`. It is the generic stacked M3's soundness (`Snark.M3.Generic.stacked_sound`) at the leanISA instance read off the stack (`toI`): the core's hook by `leanVmHookSpec`, its table fidelity by `tableFid_leanIsa_gen`, its public phase by `pubPart` from the table seam (`tablePost_pubPre`) to the Keccak phase's input relation `KeccakIn`; the derived columns' reduction from `KeccakIn` to ring switching's input `RingIn` (`keccakSub_sound`, then `toRingInput_sound` through `keccakOutR_of_ringIn`); ring switching on `q_keccak`'s words of the stack (`qkAt`); and the ring claim on the stack is the weighted claim on those words (`ringSwitchClaim_holds_iff`).
-* `leanVmLsi_shape`: every claim list it returns has fewer than `maxStackedClaims` claims, of multiaffine weights.
-* `leanVmLsi_reduction_sound`: as a polynomial IOP (`Sound.toReduction`), knowledge sound for the stacked opening `O`'s batching lead, through `ring_eps`.
+* `leanVmLsi_sound_batch`: sound for the stacked opening `O`'s batching lead as allowance, through `ring_eps`.
+* `leanVmLsi_refuting`: with every claim list it returns of fewer than `maxStackedClaims` claims, of multiaffine weights (`retOK_leanVmLsi`), it refutes the candidates (`Sound.refuting`), as the compiler's proofs run it.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
@@ -36,21 +36,6 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 open scoped ENNReal
 
 @[expose] public section
-
-/-- A program returns along some history whatever it may return. -/
-theorem _root_.Iop.VerifierProgram.Returns.exists_after {α : Type} {p : VerifierProgram α} {a : α}
-    (h : p.Returns a) : ∃ l, p.after l = some (.ret a) := by
-  induction h with
-  | ret a => exact ⟨[], rfl⟩
-  | read x _ ih => obtain ⟨l, hl⟩ := ih; exact ⟨Ev.read x :: l, hl⟩
-  | sample x _ ih => obtain ⟨l, hl⟩ := ih; exact ⟨Ev.sample x :: l, hl⟩
-  | grind b _ ih =>
-    obtain ⟨l, hl⟩ := ih
-    exact ⟨Ev.grind b :: l, by simp [VerifierProgram.after, hl]⟩
-  | commit ht w _ ih =>
-    obtain ⟨l, hl⟩ := ih
-    exact ⟨Ev.commit ht w (fun _ ↦ []) :: l, by simp [VerifierProgram.after, hl]⟩
-  | query i ps rows _ ih => obtain ⟨l, hl⟩ := ih; exact ⟨Ev.query rows :: l, hl⟩
 
 /-! ## The composition -/
 
@@ -80,10 +65,10 @@ opening**, for stacked WHIR at any threshold, list bound and extractor. -/
 theorem veBodyG_eq (thr listMax : ℕ → ℕ → ℕ) (ext : Pcs.OpeningExtractor) (pd : Digest256)
     (layout : Verifier.Layout) (ρ : ℕ) :
     veBodyG computedBytecodeValue pd layout ρ = Snark.openingClaims (Pcs.stackedWhir thr listMax ext)
-      (leanVmLsi layout pd).toReduction layout.stackLog ρ >>=
+      (leanVmLsi layout pd) layout.stackLog ρ >>=
         Whir.Sound.verifyStackedOpeningG layout.stackLog ρ := by
   simp only [veBodyG, Snark.openingClaims, Pcs.stackedWhir, ← Pcs.readOod_eq_oodSample,
-    ClaimReduction.toReduction, ← leanVmReduce_eq, leanVmReduce, VerifierProgram.bind_eq,
+    ← leanVmReduce_eq, leanVmReduce, VerifierProgram.bind_eq,
     VerifierProgram.pure_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
 
 /-- **The body after the announced sizes is the compiled IOP** of leanVM's linear Σ-IOP with
@@ -91,7 +76,7 @@ stacked WHIR (`Compiler.compile`), at any threshold, list bound and extractor. -
 theorem veBody_eq_compile (thr listMax : ℕ → ℕ → ℕ) (ext : Pcs.OpeningExtractor) (pd : Digest256)
     (layout : Verifier.Layout) (ρ : ℕ) :
     veBody computedBytecodeValue pd layout ρ = Snark.compile (Pcs.stackedWhir thr listMax ext)
-      (leanVmLsi layout pd).toReduction layout.stackLog ρ := by
+      (leanVmLsi layout pd) layout.stackLog ρ := by
   rw [← veBodyG_unit, veBodyG_eq thr listMax ext]
   simp only [Snark.compile, VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
   exact congrArg (VerifierProgram.bind _)
@@ -196,26 +181,26 @@ theorem retOK_leanVmLsi (layout : Verifier.Layout) (pd : Digest256) :
     · obtain ⟨c', -, rfl⟩ := List.mem_map.1 hc
       exact isMultiaffine_eqEval_any _ _
 
-/-- **The composition's shape**: every claim list it may return has fewer than
-`maxStackedClaims` claims, of multiaffine weights. -/
-theorem leanVmLsi_shape (layout : Verifier.Layout) (pd : Digest256) :
-    ∀ cs, ((leanVmLsi layout pd).prog ()).Returns cs →
-      cs.length < maxStackedClaims ∧ ∀ c ∈ cs, IsMultiaffine layout.stackLog c.1 := fun cs h ↦
-  have ⟨l, hl⟩ := h.exists_after
-  retOK_leanVmLsi layout pd l cs hl
-
-/-- **leanVM's polynomial IOP is knowledge sound** for the leanISA relation (`Sound.toReduction`):
-every group within `εmsg`, lead `εmsg`, the follower's budget the opening's batching lead. -/
-theorem leanVmLsi_reduction_sound (O : OpeningIface) (hs : s.Admissible prog) {ρ : ℕ}
+/-- **leanVM's linear Σ-IOP is sound for the stacked opening's batching lead** as the follower's
+allowance: every group within `εmsg`, lead `εmsg`. -/
+theorem leanVmLsi_sound_batch (O : OpeningIface) (hs : s.Admissible prog) {ρ : ℕ}
     (hadm : Whir.Admissible (μs prog s) ρ) :
-    (leanVmLsi (verifierLayout prog s) (publicInputDigest input)).toReduction.Sound
+    (leanVmLsi (verifierLayout prog s) (publicInputDigest input)).Sound (fun h ↦ commits h ≠ [])
+      (fun _ q ↦ validOf prog input s q) (StackClaims (μs prog s)) εmsg εmsg
+      (eBatchOf maxStackedClaims (O.listMax₀ (μs prog s) ρ)) :=
+  leanVmLsi_sound prog input s hs (by
+    have h := ring_eps O hadm (J := maxStackedClaims) le_rfl
+    rwa [Nat.cast_one, one_mul] at h)
+
+/-- **leanVM's linear Σ-IOP refutes the candidates** (`Sound.refuting`): every group within
+`εmsg`, lead `εmsg`, the follower's budget the opening's batching lead. -/
+theorem leanVmLsi_refuting (O : OpeningIface) (hs : s.Admissible prog) {ρ : ℕ}
+    (hadm : Whir.Admissible (μs prog s) ρ) :
+    (leanVmLsi (verifierLayout prog s) (publicInputDigest input)).Refuting
       maxStackedClaims (μs prog s) (validOf prog input s) εmsg εmsg
       (eBatchOf maxStackedClaims (O.listMax₀ (μs prog s) ρ)) :=
-  ClaimReduction.Sound.toReduction
-    (leanVmLsi_sound prog input s hs (by
-      have h := ring_eps O hadm (J := maxStackedClaims) le_rfl
-      rwa [Nat.cast_one, one_mul] at h))
-    (leanVmLsi_shape _ _)
+  (leanVmLsi_sound_batch prog input s O hs hadm).refuting
+    (retOK_leanVmLsi (verifierLayout prog s) (publicInputDigest input))
 
 end
 

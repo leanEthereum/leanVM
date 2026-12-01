@@ -172,15 +172,21 @@ theorem accepts_toIop (C : PolyCommitment) (prover : (x : S.Statement) → S.Wit
   simp only [Iop.accepts, toIop, program_eq_bind, VerifierProgram.bind_assoc, hret,
     VerifierProgram.bind_ret]
 
-/-- The reduction at an announcement, with its lead raised to `ε`. -/
+/-- The linear Σ-IOP at an announcement, with its lead raised to `ε`. -/
 theorem reduction_sound {C : PolyCommitment} {ε : ℝ≥0∞} (hS : S.Sound C ε) {x : S.Statement}
     {l : List Ev} {a : S.Announcement} (ha : (S.announce x).after l = some (.ret a)) :
-    (S.reduction x a).Sound C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
-      (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims) := by
+    (S.reduction x a).Sound (fun h ↦ commits h ≠ []) (fun _ q ↦ S.Valid x a q)
+      (StackClaims (S.stackLog x a)) ε ε (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims) := by
   obtain ⟨L, hL, hP⟩ := hS.reduction ha
-  intro T h1 h2 h3 T' hT'
-  exact (hP T h1 h2 h3 T' hT').map fun Sp ↦
-    Sp.mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl hL le_rfl
+  exact hP.mono (fun _ h ↦ h) (fun _ _ h ↦ h) (fun _ _ h ↦ h) hL le_rfl le_rfl
+
+/-- The linear Σ-IOP at an announcement refutes the candidates, with its lead raised to `ε`. -/
+theorem reduction_refuting {C : PolyCommitment} {ε : ℝ≥0∞} (hS : S.Sound C ε)
+    {x : S.Statement} {l : List Ev} {a : S.Announcement}
+    (ha : (S.announce x).after l = some (.ret a)) :
+    (S.reduction x a).Refuting C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
+      (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims) :=
+  (S.reduction_sound hS ha).refuting (hS.shape ha)
 
 /-! ## Knowledge soundness -/
 
@@ -197,7 +203,7 @@ theorem _root_.Snark.snarkIopKnowledgeSound_holds : SnarkIopKnowledgeSound := by
       by simp [whirExt, S.annSplit_eq, hs]⟩) fun l a ha ↦ ?_
   have hadm := hS.admissible ha
   refine whirCompiledKnowledgeSound_holds C dec hC.whirSound hadm _ (S.Valid x a) ε ε
-    (S.reduction_sound hS ha) hε (hC.ood_lt_one hadm)
+    (S.reduction_sound hS ha) (hS.shape ha) hε (hC.ood_lt_one hadm)
     (fun m b k hm ↦ hg x (l ++ m) b (k.bind fun _ ↦ .ret true) ?_)
     (S.Relation x) (S.decode x a) fun q hq ↦ hS.decode q ha hq
   rw [program_eq_bind, after_bind_append _ ha, after_bind_of_after _ _ _ hm]
@@ -249,14 +255,14 @@ def AgreeC (C : PolyCommitment) (dec : ListDecoder) (claims : List StackClaim) (
 stacks, the agreement carried along (the reduction commits nothing), to the claims with the
 out-of-domain claim last. -/
 noncomputable def redSpecA
-    (hP : (S.reduction x a).Sound C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
+    (hP : (S.reduction x a).Refuting C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
       (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims)) (ood : StackClaim) :
-    Spec ((S.reduction x a).prog.bind fun cs ↦ .ret (cs ++ [ood]))
+    Spec (((S.reduction x a).prog ()).bind fun cs ↦ .ret (cs ++ [ood]))
       (fun h ↦ S.AgreeW x a C dec ood (commits h)) (S.AgreeC x a C dec) ε ε
       (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims) :=
   ((Spec.frameInv (Classical.choice (hP ∅ Set.finite_empty (by simp) (by simp) _ le_rfl))
       (fun h ↦ S.AgreeW x a C dec ood (commits h)) fun h₀ l hl hJ ↦
-        (S.reduction x a).scalarOnly.keep (S.AgreeW x a C dec ood) h₀ l hl hJ).mono
+        ((S.reduction x a).scalarOnly ()).keep (S.AgreeW x a C dec ood) h₀ l hl hJ).mono
       (Pre' := fun h ↦ S.AgreeW x a C dec ood (commits h))
       (fun h hp ↦ ⟨fun hn ↦ by
         obtain ⟨W, q, -, ⟨hlen, -⟩, -⟩ := hp
@@ -278,7 +284,7 @@ noncomputable def redSpecA
 /-- **Up to the opening**: the root and its out-of-domain sample doomed only at an agreeing
 answer, then the reduction carrying the agreement to the claims. -/
 noncomputable def prefixSpecA
-    (hP : (S.reduction x a).Sound C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
+    (hP : (S.reduction x a).Refuting C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
       (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims)) :
     Spec (openingClaims C (S.reduction x a) (S.stackLog x a) (S.rate x a)) (fun _ ↦ False)
       (S.AgreeC x a C dec) ε 0 (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims) :=
@@ -342,7 +348,7 @@ include hC hε in
 /-- **After the announcement `a`**: up to the opening, its start restricted to the runs of the
 announcement returning `a`, then the opening and acceptance. -/
 noncomputable def tailSpecA (hS : S.Sound C ε)
-    (hP : (S.reduction x a).Sound C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
+    (hP : (S.reduction x a).Refuting C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
       (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims)) :
     Spec ((compile C (S.reduction x a) (S.stackLog x a) (S.rate x a)).bind fun _ ↦ .ret true)
       (fun _ ↦ False) (fun b h ↦ b = false ∨ S.SchemeWitness C x h) ε 0 0 :=
@@ -359,7 +365,7 @@ noncomputable def bodySpecA (hS : S.Sound C ε) :
     Spec ((compile C (S.reduction x a) (S.stackLog x a) (S.rate x a)).bind fun _ ↦ .ret true)
       (fun _ ↦ False) (fun b h ↦ b = false ∨ S.SchemeWitness C x h) ε 0 0 :=
   if h : ∃ l, (S.announce x).after l = some (.ret a) then
-    S.tailSpecA hC hε x a hS (S.reduction_sound hS h.choose_spec)
+    S.tailSpecA hC hε x a hS (S.reduction_refuting hS h.choose_spec)
   else Spec.dead
 
 include hC hε in
@@ -399,7 +405,7 @@ theorem programSpecA_D_ood (hS : S.Sound C ε) {l₀ l : List Ev} {ood : StackCl
     rw [compile_eq_rootOod, ← List.append_nil l, after_bind_append _ ho]
     simp only [VerifierProgram.after]
   have hoafter : (openingClaims C (S.reduction x a) (S.stackLog x a) (S.rate x a)).after l =
-      some ((S.reduction x a).prog.bind fun cs ↦ .ret (cs ++ [ood])) := by
+      some (((S.reduction x a).prog ()).bind fun cs ↦ .ret (cs ++ [ood])) := by
     rw [openingClaims_eq_rootOod, ← List.append_nil l, after_bind_append _ ho]
     simp only [VerifierProgram.after]
   have hoc : (openingClaims C (S.reduction x a) (S.stackLog x a) (S.rate x a)).Reach l₀ l :=

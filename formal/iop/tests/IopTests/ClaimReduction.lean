@@ -7,7 +7,7 @@
 
 module
 
-public import Iop.Interface.ClaimReduction.ToReduction
+public import Iop.Interface.ClaimReduction.Refuting
 
 /-!
 # The follower's allowance

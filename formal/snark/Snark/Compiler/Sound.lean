@@ -10,6 +10,7 @@ module
 
 public import Snark.Compiler.Ood
 public import Iop.Verifier.Multiaffine
+public import Iop.Interface.ClaimReduction.Refuting
 
 /-!
 # The compiled IOP's specification
@@ -22,7 +23,8 @@ opening's pooled relation (`prefixSpec`), and the opening is sequenced after it 
 2. the OOD sample (`commitOodSpec`), its point's group charged `C(L, 2)·μ/|E|` after its grind,
    within the scheme's error by its OOD row; then at most one candidate answers the OOD claim
    (`oodCands`);
-3. the reduction (`Reduction.Sound`) on the invalid candidate left (`invalidLeft`, at most one),
+3. the reduction (`ClaimReduction.Refuting`) on the invalid candidate left (`invalidLeft`, at most
+   one),
    with the root's word and shape carried along (`RootIs`; a scalar-only program commits nothing,
    `ScalarOnly.reach_commits`), refutes it; the OOD claim refutes every other candidate
    (`exists_violated_of_ood`), which is the pooled relation (`OpenPre`). The reduction's lead is
@@ -314,9 +316,9 @@ noncomputable def appendOpening {C : PolyCommitment} (hC : C.Sound) {μ R : ℕ}
 /-! ## The compiled run up to the opening -/
 
 /-- `openingClaims` as a chain of `bind`s. -/
-theorem openingClaims_eq (C : PolyCommitment) (P : Reduction) (μ R : ℕ) :
+theorem openingClaims_eq (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : ℕ) :
     openingClaims C P μ R = (C.commit μ R).bind fun _ ↦ (oodSample C.oodGrind μ).bind fun ood ↦
-      P.prog.bind fun cs ↦ .ret (cs ++ [ood]) := rfl
+      (P.prog ()).bind fun cs ↦ .ret (cs ++ [ood]) := rfl
 
 /-- **The doom the root creates**: the commitments are the root alone, with a word. -/
 def RootDoom (C : PolyCommitment) (μ R : ℕ) (cs : List (ℕ × ℕ × Word)) : Prop :=
@@ -346,15 +348,15 @@ theorem invalidLeft_ncard_le (Valid : Column μ → Prop) (W : Word) (z : List E
   (Set.ncard_le_ncard Set.inter_subset_left
     ((hC.cands_finite W hadm).subset (oodCands_subset _ z y))).trans (oodCands_ncard_le _ z y)
 
-variable (P : Reduction) {Valid : Column μ → Prop} {ε L : ℝ≥0∞}
-  (hP : P.Sound C.maxClaims μ Valid ε L (C.lead μ R C.maxClaims))
+variable (P : LinearSigmaIop Unit) {Valid : Column μ → Prop} {ε L : ℝ≥0∞}
+  (hP : P.Refuting C.maxClaims μ Valid ε L (C.lead μ R C.maxClaims))
 
 include hC hadm hP in
 open Classical in
 /-- **The reduction after the OOD sample**, on the invalid candidate it leaves: from `OodPost`
 to the opening's precondition on the reduction's claims with the OOD claim `ood` last. -/
 noncomputable def afterOodSpec (ood : StackClaim) :
-    Spec (P.prog.bind fun cs ↦ .ret (cs ++ [ood]))
+    Spec ((P.prog ()).bind fun cs ↦ .ret (cs ++ [ood]))
       (OodPost (firstCands (C.cands μ R)) (RootDoom C μ R) ood) (OpenPre C μ R Valid) ε L
       (C.lead μ R C.maxClaims) :=
   (Spec.exPre (ι := Word × List E × E) (Pre := fun i h ↦ ood = oodClaim i.2.1 i.2.2 ∧
@@ -364,8 +366,8 @@ noncomputable def afterOodSpec (ood : StackClaim) :
           (invalidLeft_finite hC hadm Valid i.1 i.2.1 i.2.2)
           (invalidLeft_ncard_le hC hadm Valid i.1 i.2.1 i.2.2) (fun _ hq ↦ hq.2) _ le_rfl))
         (RootIs C μ R i.1) fun h₀ l hl hJ ↦
-          ⟨P.scalarOnly.keep (fun cs ↦ firstWordC cs = some i.1) h₀ l hl hJ.1,
-            P.scalarOnly.keep (OnlyRoot (C.rootShape μ R).1 (C.rootShape μ R).2) h₀ l hl
+          ⟨(P.scalarOnly ()).keep (fun cs ↦ firstWordC cs = some i.1) h₀ l hl hJ.1,
+            (P.scalarOnly ()).keep (OnlyRoot (C.rootShape μ R).1 (C.rootShape μ R).2) h₀ l hl
               hJ.2⟩).mono
         (Pre' := fun h ↦ ood = oodClaim i.2.1 i.2.2 ∧
           OodSep (C.cands μ R i.1) i.2.1 ∧ RootIs C μ R i.1 h)
@@ -426,9 +428,10 @@ noncomputable def prefixSpec (hL : L ≤ ε) (hε : C.err ≤ ε) :
 theorem openingClaims_retSplit_root {e : Ev} (hce : (C.commit μ R).after [e] = some (.ret ())) :
     (openingClaims C P μ R).retSplit [e] = none := by
   refine retSplit_eq_none_of_after (q := (oodSample C.oodGrind μ).bind fun ood ↦
-    P.prog.bind fun cs ↦ .ret (cs ++ [ood])) ?_ fun a ha ↦ ?_
+    (P.prog ()).bind fun cs ↦ .ret (cs ++ [ood])) ?_ fun a ha ↦ ?_
   · rw [openingClaims_eq, show [e] = [e] ++ [] from rfl, VerifierProgram.after_bind_append _ hce]
-    generalize (oodSample C.oodGrind μ).bind (fun ood ↦ P.prog.bind fun cs ↦ .ret (cs ++ [ood])) = q
+    generalize (oodSample C.oodGrind μ).bind
+      (fun ood ↦ (P.prog ()).bind fun cs ↦ .ret (cs ++ [ood])) = q
     cases q <;> rfl
   · obtain ⟨c, hc, -⟩ := bind_eq_ret_iff ha
     exact oodSample_ne_ret _ _ _ hc

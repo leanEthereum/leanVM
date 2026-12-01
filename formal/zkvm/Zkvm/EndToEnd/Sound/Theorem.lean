@@ -54,7 +54,7 @@ specification (`realSpec`) is the compiler's (`Snark/Compiler/Sound.lean`):
 2. the root's OOD sample (`commitOodSpec`): after its grind, the point separates the candidates
    except with probability `C(L₀, 2)·μ/|E|` (`Pcs.StackedOpeningSoundWith.ood_row`), and then at
    most one candidate answers `y₀` (`oodCands`);
-3. leanVM's linear Σ-IOP on the invalid candidate left (`leanVmLsi_reduction_sound`), its ring
+3. leanVM's linear Σ-IOP on the invalid candidate left (`leanVmLsi_refuting`), its ring
    switching's sixteen challenges and the opening's `λ` one group under the batching grind
    (`ring_eps`); the reduction's claims refute the candidate;
 4. the stacked opening (`OpeningIface.stackedSpec`, the statement's contract, on the ghost program
@@ -88,8 +88,8 @@ noncomputable def realSpec (hs : s.Admissible prog) (hadm : Whir.Admissible (μs
   (Snark.appendOpening O.pcs_sound (X := fun _ _ ↦ True)
     (Whir.Sound.verifyStackedOpeningG (μs prog s) ρ)
     ((Snark.prefixSpec O.pcs_sound hadm
-      (leanVmLsi (verifierLayout prog s) (publicInputDigest input)).toReduction
-      (leanVmLsi_reduction_sound prog input s O hs hadm) le_rfl le_rfl).mono (fun _ h ↦ h)
+      (leanVmLsi (verifierLayout prog s) (publicInputDigest input))
+      (leanVmLsi_refuting prog input s O hs hadm) le_rfl le_rfl).mono (fun _ h ↦ h)
       (fun _ _ h ↦ ⟨h, trivial⟩) le_rfl le_rfl le_rfl)
     (fun cs hf ↦ (O.stackedSpec hadm cs hf.1 hf.2 (badOf prog input s)).mono (fun _ hp ↦ hp.1)
       (fun _ _ h ↦ h) le_rfl le_rfl le_rfl) le_rfl).congr

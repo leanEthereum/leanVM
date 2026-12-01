@@ -40,7 +40,7 @@ theorem retSplit_bind_none {p : VerifierProgram α} {f : α → VerifierProgram 
     cases hs
 
 /-- The compiled IOP as a `bind`. -/
-theorem compile_eq (C : PolyCommitment) (P : Reduction) (μ R : ℕ) :
+theorem compile_eq (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : ℕ) :
     compile C P μ R = (openingClaims C P μ R).bind fun claims ↦ C.opening μ R claims := rfl
 
 /-! ## Restricting the start -/

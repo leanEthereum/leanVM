@@ -31,8 +31,10 @@ nothing. The reduction's own extractor is the stack itself (its relation is on s
 by a decoder of witnesses.
 
 **The compiler theorem** (`WhirCompiledKnowledgeSound`): for a scheme in WHIR's sense and a
-reduction round-by-round knowledge sound for `Valid` (`Reduction.Sound`, error `ε` after the
-grind, lead `L`), the compiled verifier `compile C P μ R` (the same construction as
+linear Σ-IOP from no statement (`LinearSigmaIop Unit`) sound as a claim reduction from `Valid` to
+its stack claims holding (`ClaimReduction.Sound` after any history with a commitment, lead `L`,
+error `ε` after the grind, the opening's lead as allowance), returning fewer than `C.maxClaims`
+claims with multiaffine weights, the compiled verifier `compile C P μ R` (the same construction as
 `Compiler/Iop.lean`'s) is round-by-round knowledge sound from the empty history for any relation
 `Rel` into which a decoder takes every valid stack, with WHIR's extractor followed by the
 decoder, and per-round errors (`whirErrors`, after the discount):
@@ -116,17 +118,21 @@ noncomputable def whirErrors (C : PolyCommitment) (μ R : ℕ) (L ε : ENNReal) 
 /-! ## The theorems -/
 
 /-- **The compiled IOP is round-by-round knowledge sound in WHIR's sense** (Theorem 7.5), for every
-scheme in WHIR's sense: at admissible sizes, a reduction sound for `Valid` with error `ε`, lead
-`L` and the opening's lead for `C.maxClaims` claims after it, with `C.err ≤ ε`, an out-of-domain
-error below `1`, and every proof of work of the compiled verifier at most `64` bits, compiles to a
-verifier round-by-round knowledge sound from the empty history, for every relation `Rel` into
-which `decode` takes every valid stack, with WHIR's extractor followed by `decode` and the errors
-`whirErrors C μ R L ε`. -/
+scheme in WHIR's sense: at admissible sizes, a linear Σ-IOP sound from `Valid` to its claims
+holding after a commitment, with lead `L`, error `ε` and the opening's lead for `C.maxClaims`
+claims as allowance, returning fewer than `C.maxClaims` claims with multiaffine weights, with
+`C.err ≤ ε`, an out-of-domain error below `1`, and every proof of work of the compiled verifier at
+most `64` bits, compiles to a verifier round-by-round knowledge sound from the empty history, for
+every relation `Rel` into which `decode` takes every valid stack, with WHIR's extractor followed
+by `decode` and the errors `whirErrors C μ R L ε`. -/
 def WhirCompiledKnowledgeSound : Prop :=
   ∀ (C : PolyCommitment) (dec : ListDecoder), C.WhirSound dec → ∀ {μ R : ℕ}, C.Admissible μ R →
-    ∀ (P : Reduction) (Valid : Column μ → Prop) (ε L : ENNReal),
-      P.Sound C.maxClaims μ Valid ε L (C.lead μ R C.maxClaims) → C.err ≤ ε →
-      oodError (C.listMax μ R) μ < 1 →
+    ∀ (P : LinearSigmaIop Unit) (Valid : Column μ → Prop) (ε L : ENNReal),
+      P.Sound (fun h ↦ commits h ≠ []) (fun _ q ↦ Valid q) (StackClaims μ) L ε
+        (C.lead μ R C.maxClaims) →
+      (∀ l cs, (P.prog ()).after l = some (.ret cs) →
+        cs.length < C.maxClaims ∧ ∀ c ∈ cs, IsMultiaffine μ c.1) →
+      C.err ≤ ε → oodError (C.listMax μ R) μ < 1 →
       (∀ l b k, (compile C P μ R).after l = some (.grind b k) → b ≤ 64) →
       ∀ {Wit : Type} (Rel : Wit → Prop) (decode : Column μ → Option Wit),
         (∀ q, Valid q → ∃ w, decode q = some w ∧ Rel w) →
@@ -140,8 +146,8 @@ stacks violating `ood`), of which there is at most one, the composed extractor
 (`compiledExtractor`) and WHIR's extractor (`whirExtractor`) return the same stack. -/
 def ExtractorsAgree : Prop :=
   ∀ (C : PolyCommitment), C.Sound → ∀ (dec : ListDecoder), C.ListDecodes dec →
-    ∀ {μ R : ℕ}, C.Admissible μ R → ∀ (P : Reduction) (cs : List StackClaim) (ood : StackClaim)
-      (h₀ l : List Ev),
+    ∀ {μ R : ℕ}, C.Admissible μ R → ∀ (P : LinearSigmaIop Unit) (cs : List StackClaim)
+      (ood : StackClaim) (h₀ l : List Ev),
       (openingClaims C P μ R).after h₀ = some (.ret (cs ++ [ood])) →
       C.ExtractsGood μ R (cs ++ [ood]) (fun q ↦ ¬ StackClaim.Holds μ ood q) h₀ (h₀ ++ l) →
       (∀ W, firstWordC (commits h₀) = some W → ∀ q ∈ C.cands μ R W, ∀ q' ∈ C.cands μ R W,

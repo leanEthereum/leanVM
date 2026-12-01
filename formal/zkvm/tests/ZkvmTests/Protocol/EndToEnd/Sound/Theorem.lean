@@ -197,11 +197,11 @@ noncomputable example (O : OpeningIface) (prog : LeanIsaProgram) (input : Public
 
 example (O : OpeningIface) (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes) {ρ : ℕ}
     (hs : s.Admissible prog) (hadm : Pcs.Parameters.Whir.Admissible (μs prog s) ρ) :
-    (leanVmLsi (verifierLayout prog s) (publicInputDigest input)).toReduction.Sound
+    (leanVmLsi (verifierLayout prog s) (publicInputDigest input)).Refuting
       Pcs.Verifier.maxStackedClaims (μs prog s) (validOf prog input s) ((2 : ℝ≥0∞)⁻¹ ^ 125)
       ((2 : ℝ≥0∞)⁻¹ ^ 125)
       (Pcs.eBatchOf Pcs.Verifier.maxStackedClaims (O.listMax₀ (μs prog s) ρ)) :=
-  leanVmLsi_reduction_sound prog input s O hs hadm
+  leanVmLsi_refuting prog input s O hs hadm
 
 example (layout : Layout) (pd : Digest256) :
     leanVmReduce computedBytecodeValue layout pd = (leanVmLsi layout pd).prog () :=
@@ -249,11 +249,11 @@ example : Function.Injective publicInputDigest :=
 /-! ## The trust audit -/
 
 /--
-info: 'LeanVM.Protocol.EndToEnd.Sound.leanVmLsi_reduction_sound' depends on axioms:
+info: 'LeanVM.Protocol.EndToEnd.Sound.leanVmLsi_refuting' depends on axioms:
   [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms leanVmLsi_reduction_sound
+#print axioms leanVmLsi_refuting
 
 /--
 info: 'LeanVM.Protocol.EndToEnd.Sound.leanVm_knowledge' depends on axioms:

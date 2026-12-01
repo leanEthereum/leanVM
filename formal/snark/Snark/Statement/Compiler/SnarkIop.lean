@@ -24,7 +24,7 @@ A SNARK-ready polynomial IOP (`SnarkPiop`, `Compiler/Snark.lean`) runs an announ
 
 **The scheme's extractor finds a witness** (`SnarkPiop.SchemeWitness`): past the announcement `a` and the compiled IOP up to the opening, returning the claims `cs`, the scheme's extractor (`PolyCommitment.ext`) on the claims, the history before the opening and the opening's transcript returns a stack that decodes to a witness.
 
-For a scheme ready for WHIR's compiler with its extractor (`PolyCommitment.WhirReady C dec`), `C.err ≤ ε` and the IOP SNARK-ready for `C` with error `ε` (`SnarkPiop.Sound`, reductions sound with a lead `L ≤ ε` and the opening's lead as allowance):
+For a scheme ready for WHIR's compiler with its extractor (`PolyCommitment.WhirReady C dec`), `C.err ≤ ε` and the IOP SNARK-ready for `C` with error `ε` (`SnarkPiop.Sound`: the linear Σ-IOPs sound as claim reductions with a lead `L ≤ ε` and the opening's lead as allowance, returning fewer than `C.maxClaims` claims with multiaffine weights):
 
 * `SnarkIopKnowledgeSound` (WHIR Theorem 7.5 past an announcement): the IOP is round-by-round knowledge sound (`Iop.KnowledgeSound`) with WHIR's extractor after the announcement and the errors `whirErrs ε ε`, all within `ε`, for proofs of work of at most `64` bits;
 * `SnarkIopAgrees`: the scheme's extractor agrees with WHIR's on good runs (`Iop.AgreesAfter`, good runs `SchemeWitness`, every group within `ε`): from the out-of-domain answer at which WHIR's extractor first finds a witness, the reduction refutes nothing and the opening, by the scheme's agreement (`PolyCommitment.ExtractorAgrees`) for the out-of-domain claim, returns in doom only where the scheme's extractor returns WHIR's stack;
