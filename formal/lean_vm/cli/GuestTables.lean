@@ -1,6 +1,7 @@
 import LeanVM.Guest.Compiled.Input
-import LeanVM.Guest.Compiled.Cpl.Static
-import LeanVM.Guest.Data.NameStrings
+import LeanVM.Compiler.Complete.Count
+import LeanVM.Guest.CoreRef
+import LeanVM.Guest.Data.Names
 
 /-!
 # `guest-tables`: the back end's tables of the guest
@@ -29,7 +30,7 @@ namespace GuestTables
 def outPath : System.FilePath := "LeanVM/Guest/Deployed/Data.lean"
 
 /-- The function whose `match`es count their arms separately. -/
-def armedName : String := Data.N.«main_loop2»
+def armedId : FnId := fn_idx% «main_loop2»
 
 /-- A place as one natural: the cell `n` as `n`, the cell `n` shifted by `g^e` as
 `n + 2^20 * (e + 1)`; `none` past the cells a code holds. -/
@@ -77,7 +78,7 @@ def tablesOf (P : List TracedFn) : Except String Out := do
   let (pls, tables) ← placeProgram P
   unless pls.length == P.length do throw "not every function placed"
   let loops := loopTable P
-  let armed := (P.zipIdx.filter (·.1.core.name == armedName)).map (·.2 + 1)
+  let armed := (P.zipIdx.filter (·.1.core.id == armedId)).map (·.2 + 1)
   let armFn := armed.headD 0
   let pairs := P.zip pls
   let arms := (List.range (pairs.length + 1)).map fun j =>
@@ -99,7 +100,7 @@ def tablesOf (P : List TracedFn) : Except String Out := do
     armFn, armMax
     arms := arms.take (if armFn == 0 then 0 else armFn + 1)
     rets := 0 :: P.map (·.rets)
-    registered := false :: P.map fun tf => ((loops[tf.core.name]?).any (·.registered))
+    registered := false :: P.map fun tf => ((loops[tf.core.id]?).any (·.registered))
     places := [] :: places }
 
 /-- The place codes as the table holds them. -/
