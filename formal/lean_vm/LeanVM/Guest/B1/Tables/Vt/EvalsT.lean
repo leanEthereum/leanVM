@@ -11,6 +11,7 @@ module
 
 public import LeanVM.Guest.B1.Tables.Vt.ZcRun
 public import LeanVM.Guest.B1.Gkr.Layer
+public import LeanVM.Guest.Compiled
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 import LeanVM.Guest.StmtsAppend
@@ -69,8 +70,22 @@ def vtPermData : List (ℕ × ℕ) :=
     (3827, 4156), (3844, 4185), (3861, 4214), (3878, 4243), (3895, 4272), (3912, 4301),
     (3929, 4330), (3946, 4359)]
 
-/-- Evaluation `k`'s value. -/
-def vtEvB (k : ℕ) : ℕ := (vtEvalData.getD k (0, 0)).2
+/-- Evaluation `k`'s value, read by `elemR`, by the recursors: the kernel checks evaluate it fast
+(`vtEvBC` in compiled code). -/
+noncomputable def vtEvB (k : ℕ) : ℕ := (elemR vtEvalData k (0, 0)).2
+
+/-- `vtEvB` for compiled code. -/
+def vtEvBC (k : ℕ) : ℕ := (vtEvalData.getD k (0, 0)).2
+
+private theorem elemR_getD {α : Type} : ∀ (l : List α) (n : ℕ) (d : α), elemR l n d = l.getD n d
+  | [], _, _ => rfl
+  | _ :: _, 0, _ => rfl
+  | _ :: l, n + 1, d => (elemR_getD l n d).trans (List.getD_cons_succ ..).symm
+
+theorem vtEvB_eq (k : ℕ) : vtEvB k = (vtEvalData.getD k (0, 0)).2 := by rw [vtEvB, elemR_getD]
+
+@[csimp] theorem vtEvB_csimp : @vtEvB = @vtEvBC := by
+  funext k; exact vtEvB_eq k
 
 /-- An evaluation's statements. -/
 def vtEvalT (b off : ℕ) : List Stmt :=
