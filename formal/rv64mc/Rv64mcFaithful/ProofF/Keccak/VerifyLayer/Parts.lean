@@ -71,6 +71,8 @@ structure Ok (V : Ent) (L : Link) (need : Nat) : Prop where
   hL : L.WF V.p
   callees : Callees V.env V.p L need
   hae : V.env.alloc = AllocEnv.image
+  /-- The link's `ALLOCATOR` is the image's allocator static (the inlined frees and allocations load it). -/
+  hDA : L.d_ALLOCATOR.addr = 0xa0002008#64
   data : VlDataAt V.env L
   pre : HoldsTH.pre V.env need (fun regs m => VlPre V.env V.t V.bs V.shape V.step V.c V.cbs V.live [] V.τ regs m ∧
     HeapPre V.env.alloc V.live [] V.τ m) V.ret V.top V.regs V.m
@@ -239,7 +241,7 @@ def GRet : Prop := ∀ V L need r M, Ok V L need → C1572 V r M → At V 3144 r
 /-- **`verify_layer` meets `VerifyLayerC`** from its parts' goals. -/
 theorem total_of_parts {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link}
     (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hC : Callees env p L need) (hae : env.alloc = AllocEnv.image)
-    (hD : VlDataAt env L)
+    (hDA : L.d_ALLOCATOR.addr = 0xa0002008#64) (hD : VlDataAt env L)
     (hA : GA) (hP : ∀ k, k < 14 → GP k) (hQ : GQ) (hR : GR) (hS1 : GS1) (hS0 : GS0) (hS2 : GS2) (hT0 : GT0)
     (hT1 : GT1) (hE0 : GE0) (hU : GU) (hV : GV) (hW1 : GW1) (hW2 : GW2) (hX : GX) (hY : GY) (hZ : GZ)
     (hZ0 : GZ0) (hZ1 : GZ1) (hAA : GAA) (hAB : GAB) (hAC : GAC) (hAD : GAD) (hE1a : GE1a) (hE1b : GE1b)
@@ -249,7 +251,7 @@ theorem total_of_parts {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L :
   have hown : own = [] := hpre.1.2.2.2.1.1.1
   subst hown
   let V : Ent := ⟨env, p, i, Q, ret, top, rest, regs, m, live, τ, t, bs, shape, step, c, cbs⟩
-  have O : Ok V L need := ⟨hp, hL, hC, hae, hD, hpre, hk, hstop⟩
+  have O : Ok V L need := ⟨hp, hL, hC, hae, hDA, hD, hpre, hk, hstop⟩
   -- the tail, backwards from the epilogue
   have k1572 : ∀ r M, C1572 V r M → At V 3144 r M := fun r M h => hRet V L need r M O h
   have k1561 : ∀ r M, C1561 V r M → At V 3122 r M := fun r M h => hL0 V L need r M O h k1572

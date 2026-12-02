@@ -59,6 +59,8 @@ structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (nS nE n
   hp : p[i]? = some (tmpl L)
   hL : L.WF p
   hae : env.alloc = AllocEnv.image
+  /-- The link's `ALLOCATOR` is the image's allocator static (the inlined allocation and frees load it). -/
+  hDA : L.d_ALLOCATOR.addr = 0xa0002008#64
   hA : AffSpecT env p L.allocateFirstFit.idx
   hS : SumcheckC env p L.sumcheck.idx nS
   hE : EqKernelC env p L.eqKernel.idx nE
