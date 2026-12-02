@@ -55,8 +55,7 @@ def AggregateSound (guestWitnessDecoder : LeanVM.CostMachine.Program)
       statement.deferredClaim.HoldsWithShape (bytecodeWords Guest.guestProgram) ∧
       ¬ ∃ execution, ∃ decoding : Decoding,
         extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
-        CostMachine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
-          (guestWitnessDecoderBudget execution)
+        CostMachine.output guestWitnessDecoder (guestWitnessDecoderBudget execution)
           (CostMachine.encodeGuestWitnessDecoderInput outcome.program execution) =
             some (CostMachine.encode decoding) ∧
         ExplainsStatement statement decoding] ≤

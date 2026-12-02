@@ -7,10 +7,11 @@ public import Statement.LeanVm
 
 **The machine.** A random-access machine: memory cells `m[0], m[1], …` hold natural numbers,
 initially `0`. A program is a list of instructions, run from `pc = 0` until `pc` is past the last
-one. It takes its input, a list of numbers preceded by its length, one number at a time
-(`input`), and outputs numbers one at a time (`output`), with no length prefix. `outputWithin`
-runs a program within bounds on its size and its price. The memory is an unbounded array: an
-access through a computed address (`load`, `store`) costs the address's limbs, and the cells an
+one. It takes its input, a list of numbers preceded by its length, one number at a time (the
+`input` instruction), and outputs numbers one at a time (the `output` instruction), with no length
+prefix. The function `output` runs a program of size at most `maxProgramSize` within a budget on
+its price. The memory is an unbounded array:
+an access through a computed address (`load`, `store`) costs the address's limbs, and the cells an
 instruction names directly are fixed by the program. An idealization: a real machine pays a
 logarithmic factor more for sparse addresses.
 
@@ -118,12 +119,16 @@ def Instruction.numbers : Instruction → List ℕ
 def Program.size (program : Program) : ℕ :=
   ((program.flatMap Instruction.numbers).map limbs).sum
 
-/-- **The output within a size bound and a budget**: the output of `program` on `input` (preceded
-by its length) if its size is at most `sizeBound` and the run's price, the sum of its steps'
-prices, is at most `budget`; `none` otherwise. Every step costs at least `1`, so `budget + 1` fuel
-never stops a run of price at most `budget`. -/
-def outputWithin (program : Program) (sizeBound budget : ℕ) (input : List ℕ) : Option (List ℕ) :=
-  if program.size ≤ sizeBound then
+/-- **The largest program size** (`Program.size`): `2^20` limbs, so a program holds no large
+table. -/
+def maxProgramSize : ℕ := 2 ^ 20
+
+/-- **The output within a budget**: the output of `program` on `input` (preceded by its length) if
+its size is at most `maxProgramSize` and the run's price, the sum of its steps' prices, is at
+most `budget`; `none` otherwise. Every step costs at least `1`, so `budget + 1` fuel never stops a
+run of price at most `budget`. -/
+def output (program : Program) (budget : ℕ) (input : List ℕ) : Option (List ℕ) :=
+  if program.size ≤ maxProgramSize then
     (run program (budget + 1) ⟨0, fun _ ↦ 0, input.length :: input, [], 0⟩).bind fun s ↦
       if s.cost ≤ budget then some s.output else none
   else none
@@ -230,20 +235,17 @@ open Common
 
 @[expose] public section
 
-/-- **The bound on the extractor program's size** (`CostMachine.Program.size`): the compiled
-extractor's size and a slack of `120`, less than one leanXMSS signature's encoding. -/
-def leanVmKnowledgeExtractorSizeBound : ℕ := 288534
-
 /-- **The extractor a program computes**: the program, of size at most
-`leanVmKnowledgeExtractorSizeBound`, run on the encoded statement, transcript and proof
+`CostMachine.maxProgramSize` (`CostMachine.output`), run on the encoded statement, transcript and
+proof
 (`encodeLeanVmKnowledgeExtractorInput`) within the budget at the transcript's number of permutation
 queries and the stack size the proof announces (`leanVmKnowledgeExtractorBudget`,
-`announcedStackLog`), its output parsed as an execution (`decodeExecution`);
-`none` if the program is larger, or the run fails, exceeds its budget, or outputs a list
-`decodeExecution` rejects, which an accepted proof makes a break of `KnowledgeSoundness`. -/
+`announcedStackLog`), its output parsed as an execution (`decodeExecution`); `none` if the program
+is larger, or the run fails, exceeds its budget, or outputs a list `decodeExecution` rejects, which
+an accepted proof makes a break of `KnowledgeSoundness`. -/
 def extractorComputedBy (knowledgeExtractorProgram : CostMachine.Program) : StraightLineExtractor :=
   fun program input transcript proof ↦
-    (CostMachine.outputWithin knowledgeExtractorProgram leanVmKnowledgeExtractorSizeBound
+    (CostMachine.output knowledgeExtractorProgram
         (CostMachine.leanVmKnowledgeExtractorBudget (CostMachine.announcedStackLog program proof)
           (permutationQueries transcript).length)
         (CostMachine.encodeLeanVmKnowledgeExtractorInput program input transcript proof)).bind

@@ -397,11 +397,7 @@ namespace LeanVM.Node
 
 open LeanVM.Parameters LeanVM.Semantics
 
-/-! ### The guest decoder's size bound and budget -/
-
-/-- **The bound on the guest decoder program's size** (`CostMachine.Program.size`): the compiled
-decoder's size and a slack of `134`, less than one leanXMSS signature's encoding. -/
-def guestWitnessDecoderSizeBound : ℕ := 166952
+/-! ### The guest decoder's budget -/
 
 /-- **The decoding explains the public input `input`**: its IV and statement have the input's
 digest (the statement is the one the input commits to), and its witness holds that statement's
@@ -420,16 +416,15 @@ def guestWitnessDecoderBudget {program : LeanIsaProgram} (execution : Execution 
 
 /-- **Knowledge soundness of the leanISA guest program, its witness named**: on every valid
 execution of `LeanVM.Guest.guestProgram` on a public input, the decoder program
-`guestWitnessDecoder`, of size at most `guestWitnessDecoderSizeBound`, run on the encoded program
-and execution within its budget, outputs the encoding of a decoding that explains the input
-(`ExplainsPublicInput`: an IV, the node statement the input commits to under it, and a witness
-holding it). -/
+`guestWitnessDecoder`, of size at most `CostMachine.maxProgramSize` (`CostMachine.output`), run
+on the encoded program and execution within its budget, outputs the encoding of a decoding that
+explains the input (`ExplainsPublicInput`: an IV, the node statement the input commits to under it,
+and a witness holding it). -/
 def GuestKnowledgeSoundness (guestWitnessDecoder : CostMachine.Program) : Prop :=
   ∀ input (execution : Execution Guest.guestProgram),
     ValidExecution Guest.guestProgram input execution →
     ∃ decoding : Decoding,
-      CostMachine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
-          (guestWitnessDecoderBudget execution)
+      CostMachine.output guestWitnessDecoder (guestWitnessDecoderBudget execution)
           (CostMachine.encodeGuestWitnessDecoderInput Guest.guestProgram execution) =
         some (CostMachine.encode decoding) ∧
       ExplainsPublicInput input decoding
