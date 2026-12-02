@@ -276,6 +276,32 @@ theorem knowledgeSoundness_extractorComputedBy {P : CostMachine.Program}
       exact extractorComputedBy_transcriptOfVcv P prog input T proof
     exact e ▸ h)
 
+/-- **VCVio's knowledge soundness from the statement's**, for an extractor that reads VCVio's log as
+the statement's transcript. -/
+theorem knowledgeSoundnessVcv_of {extractor : StraightLineExtractor}
+    (h : KnowledgeSoundness extractor) :
+    KnowledgeSoundnessVcv fun prog input T proof ↦ extractor prog input (transcriptOfVcv T) proof := by
+  classical
+  intro A Q hQ
+  obtain ⟨A, rfl⟩ := Rpm.exists_toOracleComp A
+  rw [← Rpm.queryCostAtMost_permutationCallCost_iff] at hQ
+  have e := Rpm.Pr_run (knowledgeSoundnessExperiment A) (BreaksKnowledgeSoundness extractor)
+  rw [knowledgeSoundnessExperiment_eq, prEvent_map] at e
+  rw [knowledgeSoundnessBound_eq]
+  calc _ = ENNReal.ofReal (Rpm.Pr (Rpm.run (knowledgeSoundnessExperiment A))
+          (BreaksKnowledgeSoundness extractor) : ℝ) := by rw [e]; rfl
+    _ ≤ _ := ENNReal.ofReal_le_ofReal (by exact_mod_cast h A Q hQ)
+
+/-- **The statement's knowledge soundness of the extractor a program computes is VCVio's**, the
+same statement in the two models. -/
+theorem knowledgeSoundness_extractorComputedBy_iff (P : CostMachine.Program) :
+    KnowledgeSoundness (extractorComputedBy P) ↔ KnowledgeSoundnessVcv (extractorComputedByVcv P) := by
+  have e : (fun prog input T proof ↦ extractorComputedBy P prog input (transcriptOfVcv T) proof) =
+      extractorComputedByVcv P := by
+    funext prog input T proof
+    exact extractorComputedBy_transcriptOfVcv P prog input T proof
+  exact ⟨fun h ↦ e ▸ knowledgeSoundnessVcv_of h, knowledgeSoundness_extractorComputedBy⟩
+
 /-! ## Completeness -/
 
 /-- **The statement's completeness experiment, read in VCVio and run, is VCVio's.** -/
@@ -315,6 +341,13 @@ theorem completenessVcv_toOracleComp (h : Completeness) {A : CompletenessAdversa
   classical
   rw [← completenessExperiment_eq, ← Rpm.Pr_run, completenessBound_eq]
   exact ENNReal.ofReal_le_ofReal (by exact_mod_cast h A Q hQ)
+
+/-- **The statement's completeness is VCVio's**, the same statement in the two models. -/
+theorem completeness_iff_vcv : Completeness ↔ CompletenessVcv := by
+  refine ⟨fun h A Q hQ ↦ ?_, completeness_of_vcv⟩
+  obtain ⟨A, rfl⟩ := Rpm.exists_toOracleComp A
+  rw [← Rpm.queryCostAtMost_permutationCallCost_iff] at hQ
+  exact completenessVcv_toOracleComp h hQ
 
 end LeanVM
 

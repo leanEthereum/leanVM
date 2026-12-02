@@ -362,6 +362,30 @@ def toOracleComp {α : Type} (c : RpmComp α) : OracleComp RandomPermutationOrac
     toOracleComp (queryPermutation x) = Common.queryPermutation x := by
   simp [toOracleComp, queryPermutation, askOracle, Common.queryPermutation]
 
+/-- **A computation of VCVio's model as the statement's**: each query asked of the model, the
+inverse of `toOracleComp` (`toOracleComp_ofOracleComp`). So every adversary of VCVio's model is one
+of the statement's, read in VCVio. -/
+def ofOracleComp {α : Type} : OracleComp RandomPermutationOracles α → RpmComp α
+  | .pure a => .pure a
+  | .liftBind (.inl n) k => .query (.coin n) fun r ↦ ofOracleComp (k r)
+  | .liftBind (.inr (.forward x)) k => .query (.forward x) fun r ↦ ofOracleComp (k r)
+  | .liftBind (.inr (.inverse y)) k => .query (.inverse y) fun r ↦ ofOracleComp (k r)
+
+@[simp] theorem toOracleComp_ofOracleComp {α : Type} (oa : OracleComp RandomPermutationOracles α) :
+    toOracleComp (ofOracleComp oa) = oa := by
+  induction oa with
+  | pure a => rfl
+  | queryBind t k ih =>
+    rcases t with n | x | y <;>
+    · simp only [ofOracleComp, toOracleComp, Comp.interp_query, askOracle] at ih ⊢
+      simp only [ih]
+      rfl
+
+/-- **Every computation of VCVio's model is one of the statement's, read in VCVio.** -/
+theorem exists_toOracleComp {α : Type} (oa : OracleComp RandomPermutationOracles α) :
+    ∃ c : RpmComp α, toOracleComp c = oa :=
+  ⟨ofOracleComp oa, toOracleComp_ofOracleComp oa⟩
+
 /-- A state transformer over coins as one over VCVio's coins. -/
 def liftState {σ α : Type} (x : StateT σ Coins α) : StateT σ ProbComp α :=
   fun s ↦ (x s).toProbComp

@@ -424,6 +424,33 @@ instance instFieldE : Field E :=
     (fun _ _ ↦ E.toExt_ofExt _) (fun _ ↦ E.toExt_ofExt _) (fun _ ↦ E.toExt_ofExt _)
     (fun _ ↦ E.toExt_ofExt _) (fun _ ↦ E.toExt_ofExt _)
 
+/-! ## The statement's field primitives are CompPoly's
+
+Each primitive of the statement's fields is, through the ring isomorphisms `K.toBF` and `E.toExt`,
+the CompPoly definition it stands for (`K` as `BF64`, `E` as `Ext eParams`): the arithmetic above,
+and the conversions below. -/
+
+theorem K.toBF_ofBits (n : ℕ) : (K.ofBits n).toBF = BF64.ofBitVec (BitVec.ofNat 64 n) := rfl
+theorem K.toBF_ofLane (w : UInt64) : (K.ofLane w).toBF = BF64.ofBitVec w.toBitVec := rfl
+theorem K.lane_eq_toBF (a : K) : a.lane = ⟨a.toBF.toBitVec⟩ := rfl
+
+theorem E.toExt_ofLimbs (c0 c1 : K) :
+    (E.ofLimbs c0 c1).toExt = Ext.ofVector #v[c0.toBF, c1.toBF] := rfl
+
+theorem E.toBF_limb (x : E) (i : Fin 2) : (x.limb i).toBF = Ext.coeff x.toExt i := by
+  match i with
+  | ⟨0, _⟩ => rfl
+  | ⟨1, _⟩ => rfl
+
+theorem E.toExt_ofK (a : K) : (ofK a).toExt = Ext.ofBase a.toBF := by
+  rw [ofK_def]
+  apply Ext.ext
+  intro i
+  rw [Ext.coeff_ofBase]
+  match i with
+  | ⟨0, _⟩ => rfl
+  | ⟨1, _⟩ => rfl
+
 /-- `E` and `Ext eParams`, as fields. -/
 def E.ringEquivExt : E ≃+* Ext eParams :=
   { E.equivExt with

@@ -121,4 +121,122 @@ theorem LeanVM.corollaries_of_theorems {extractorProgram decoderProgram : LeanVM
       (fun c ↦ guestProve Common.queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 35))
       GuestChoice.Valid (fun _ hc ↦ GuestChoice.toChoice_valid h.guestExecutionComplete hc) hc
 
+/-! ## The corollaries in VCVio's model
+
+`AggregateSoundVcv`, `guestCompletenessExperimentVcv` and `GuestProverCompleteVcv` are the
+corollaries written over VCVio's oracle computations, with their bounds in `ℝ≥0∞`; each is
+equivalent to the statement's (`aggregateSound_iff_vcv`, `guestProverComplete_iff_vcv`, `corollaries_iff_vcv`). -/
+
+namespace LeanVM.Node
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+
+open OracleComp OracleSpec in
+/-- `AggregateSound` in VCVio's model. -/
+def AggregateSoundVcv (guestWitnessDecoder : LeanVM.CostMachine.Program)
+    (extractor : StraightLineExtractorVcv) : Prop :=
+  ∀ (adversary : RandomPermutationAdversaryVcv) (Q : ℕ),
+    Common.QueryCostAtMost adversary Common.permutationCallCost Q →
+    Pr{let outcome ← knowledgeSoundnessExperimentVcv adversary}[∃ statement : NodeStatement,
+      outcome.accepted ∧ outcome.program = Guest.guestProgram ∧
+      publicInputDigest outcome.input =
+        statementDigest (deployedIv Guest.guestProgram) statement ∧
+      statement.deferredClaim.HoldsWithShape (bytecodeWords Guest.guestProgram) ∧
+      ¬ ∃ execution, ∃ decoding : Decoding,
+        extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
+        CostMachine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
+          (guestWitnessDecoderBudget execution)
+          (CostMachine.encodeGuestWitnessDecoderInput outcome.program execution) =
+            some (CostMachine.encode decoding) ∧
+        ExplainsStatement statement decoding] ≤
+      knowledgeSoundnessBoundVcv Q
+
+/-- **`AggregateSound` of the extractor a program computes is its VCVio form**: every adversary of
+VCVio's is one of the statement's read in VCVio, its outcome the statement's with the transcript
+read as the statement's. -/
+theorem aggregateSound_iff_vcv (D P : LeanVM.CostMachine.Program) :
+    AggregateSound D (extractorComputedBy P) ↔ AggregateSoundVcv D (extractorComputedByVcv P) := by
+  classical
+  refine ⟨fun h A Q hQ ↦ ?_, fun h A Q hQ ↦ ?_⟩
+  · obtain ⟨A, rfl⟩ := Rpm.exists_toOracleComp A
+    rw [← Rpm.queryCostAtMost_permutationCallCost_iff] at hQ
+    have hR := h A Q hQ
+    rw [knowledgeSoundnessBound_eq]
+    refine le_trans (le_of_eq ?_) (ENNReal.ofReal_le_ofReal (Rat.cast_le.mpr hR))
+    rw [Rpm.Pr_run, knowledgeSoundnessExperiment_eq, prEvent_map]
+    exact prEvent_congr_of_support _ _ _ fun z _ ↦ by
+      simp only [ExperimentOutcomeVcv.toOutcome, extractorComputedBy_transcriptOfVcv]
+  · rw [Rpm.queryCostAtMost_permutationCallCost_iff] at hQ
+    have hV := h _ Q hQ
+    refine Rpm.Pr_run_le _ _ (knowledgeSoundnessBound_nonneg Q) ?_
+    rw [knowledgeSoundnessExperiment_eq, prEvent_map, ← knowledgeSoundnessBound_eq]
+    refine le_trans (le_of_eq ?_) hV
+    exact prEvent_congr_of_support _ _ _ fun z _ ↦ by
+      simp only [ExperimentOutcomeVcv.toOutcome, extractorComputedBy_transcriptOfVcv]
+
+end LeanVM.Node
+
+namespace LeanVM.Guest.Completeness
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Node
+
+/-- `guestCompletenessExperiment` in VCVio's model, run against VCVio's lazily sampled
+permutation. -/
+noncomputable def guestCompletenessExperimentVcv
+    (adversary : OracleComp Common.RandomPermutationOracles GuestChoice) :
+    ProbComp (GuestChoice × Bool) :=
+  Common.runWithRandomPermutation do
+    let c ← adversary
+    let accepted ← proveAndVerify Common.queryPermutation guestProgram
+      (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) c.statement))
+      (guestProve Common.queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 35))
+    return (c, accepted)
+
+open OracleComp OracleSpec in
+/-- `GuestProverComplete` in VCVio's model. -/
+def GuestProverCompleteVcv : Prop :=
+  ∀ (adversary : OracleComp Common.RandomPermutationOracles GuestChoice) (Q : ℕ),
+    Common.QueryCostAtMost adversary Common.permutationCallCost Q →
+    Pr{let outcome ← guestCompletenessExperimentVcv adversary}[outcome.1.Valid ∧ outcome.2 = false] ≤
+      completenessBoundVcv Q
+
+/-- The statement's guest completeness experiment, read in VCVio and run, is VCVio's. -/
+theorem guestCompletenessExperimentVcv_eq (B : Rpm.RpmComp GuestChoice) :
+    Common.runWithRandomPermutation (Rpm.toOracleComp (guestCompletenessExperiment B)) =
+      guestCompletenessExperimentVcv (Rpm.toOracleComp B) := by
+  rw [guestCompletenessExperimentVcv]
+  refine congrArg Common.runWithRandomPermutation ?_
+  rw [guestCompletenessExperiment, Rpm.toOracleComp_bind]
+  refine bind_congr fun c ↦ ?_
+  simp only [Rpm.toOracleComp_bind, toOracleComp_proveAndVerify, toOracleComp_guestProve,
+    Rpm.toOracleComp_pure]
+
+/-- **`GuestProverComplete` is its VCVio form.** -/
+theorem guestProverComplete_iff_vcv : GuestProverComplete ↔ GuestProverCompleteVcv := by
+  classical
+  refine ⟨fun h B Q hB ↦ ?_, fun h B Q hB ↦ ?_⟩
+  · obtain ⟨B, rfl⟩ := Rpm.exists_toOracleComp B
+    rw [← Rpm.queryCostAtMost_permutationCallCost_iff] at hB
+    rw [← guestCompletenessExperimentVcv_eq, ← Rpm.Pr_run, completenessBound_eq]
+    exact ENNReal.ofReal_le_ofReal (Rat.cast_le.mpr (h B Q hB))
+  · rw [Rpm.queryCostAtMost_permutationCallCost_iff] at hB
+    refine Rpm.Pr_run_le _ _ (completenessBound_nonneg Q) ?_
+    rw [guestCompletenessExperimentVcv_eq, ← completenessBound_eq]
+    exact h _ Q hB
+
+end LeanVM.Guest.Completeness
+
+/-- **The corollaries in VCVio's model**: `Statement.Corollaries` holds exactly when their VCVio
+forms do. -/
+theorem LeanVM.corollaries_iff_vcv (PE PD : LeanVM.CostMachine.Program) :
+    Statement.Corollaries PE PD ↔
+      LeanVM.Node.AggregateSoundVcv PD (LeanVM.extractorComputedByVcv PE) ∧
+        LeanVM.Guest.Completeness.GuestProverCompleteVcv :=
+  ⟨fun h ↦ ⟨(LeanVM.Node.aggregateSound_iff_vcv PD PE).1 h.aggregateSound,
+      LeanVM.Guest.Completeness.guestProverComplete_iff_vcv.1 h.guestProverComplete⟩,
+    fun h ↦ ⟨(LeanVM.Node.aggregateSound_iff_vcv PD PE).2 h.1,
+      LeanVM.Guest.Completeness.guestProverComplete_iff_vcv.2 h.2⟩⟩
+
 end

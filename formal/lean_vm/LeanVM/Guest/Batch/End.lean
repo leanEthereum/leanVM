@@ -125,14 +125,26 @@ theorem toOracleComp_batchingGame (A : BatchingAdversary) :
     batchWith_map (fun x ↦ Rpm.toOracleComp x) Rpm.toOracleComp_pure Rpm.toOracleComp_bind,
     Rpm.toOracleComp_queryPermutation]
 
-/-- **`BatchingSound`**: `batch_sound_holds` for the adversary read in VCVio. -/
-theorem batchingSound_holds : BatchingSound := by
+/-- **`BatchingSound` from its VCVio form**, at the adversary read in VCVio. -/
+theorem batchingSound_of_vcv (h : BatchingSoundVcv) : BatchingSound := by
   dsimp only [BatchingSound]
   intro A Q hQ
   rw [Rpm.queryCostAtMost_permutationCallCost_iff] at hQ
   refine Rpm.Pr_run_le _ _ (by positivity) ?_
   rw [toOracleComp_batchingGame, (LeanVM.ofReal_bound Q 9 9 125 256).2]
-  exact batch_sound_holds _ Q hQ
+  exact h _ Q hQ
+
+/-- **`BatchingSound` is its VCVio form**, the same statement in the two models. -/
+theorem batchingSound_iff_vcv : BatchingSound ↔ BatchingSoundVcv := by
+  refine ⟨fun h A Q hQ ↦ ?_, batchingSound_of_vcv⟩
+  classical
+  obtain ⟨A, rfl⟩ := Rpm.exists_toOracleComp A
+  rw [← Rpm.queryCostAtMost_permutationCallCost_iff] at hQ
+  rw [← toOracleComp_batchingGame, ← Rpm.Pr_run, ← (LeanVM.ofReal_bound Q 9 9 125 256).2]
+  exact ENNReal.ofReal_le_ofReal (by exact_mod_cast h A Q hQ)
+
+/-- **`BatchingSound`**: `batch_sound_holds` for the adversary read in VCVio. -/
+theorem batchingSound_holds : BatchingSound := batchingSound_of_vcv batch_sound_holds
 
 end LeanVM.Guest.Batch
 

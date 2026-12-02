@@ -64,6 +64,31 @@ def adversaryToOracleComp {α : Type}
     OracleComp (AdversaryOracles SigningRequest SigningResponse) α :=
   c.interp askAdversaryOracle
 
+/-- **A computation of VCVio's adversary oracles as an adversary's**, the inverse of
+`adversaryToOracleComp`. -/
+def ofAdversaryOracleComp {α : Type} :
+    OracleComp (AdversaryOracles SigningRequest SigningResponse) α →
+      Comp (AdversaryQuery SigningRequest) (AdversaryQuery.Answer SigningResponse) α
+  | .pure a => .pure a
+  | .liftBind (.inl (.inl n)) k => .query (.inl (.coin n)) fun r ↦ ofAdversaryOracleComp (k r)
+  | .liftBind (.inl (.inr (.forward x))) k =>
+    .query (.inl (.forward x)) fun r ↦ ofAdversaryOracleComp (k r)
+  | .liftBind (.inl (.inr (.inverse y))) k =>
+    .query (.inl (.inverse y)) fun r ↦ ofAdversaryOracleComp (k r)
+  | .liftBind (.inr request) k => .query (.inr request) fun r ↦ ofAdversaryOracleComp (k r)
+
+@[simp] theorem adversaryToOracleComp_ofAdversaryOracleComp {α : Type}
+    (oa : OracleComp (AdversaryOracles SigningRequest SigningResponse) α) :
+    adversaryToOracleComp (ofAdversaryOracleComp oa) = oa := by
+  induction oa with
+  | pure a => rfl
+  | queryBind t k ih =>
+    rcases t with ((n | x | y) | request) <;>
+    · simp only [ofAdversaryOracleComp, adversaryToOracleComp, Comp.interp_query,
+        askAdversaryOracle] at ih ⊢
+      simp only [ih]
+      rfl
+
 /-- **An adversary's query cost bound is VCVio's**, for the cost `cost` of VCVio's queries. -/
 theorem queryCostAtMost_adversary_iff {α : Type}
     (cost : (AdversaryOracles SigningRequest SigningResponse).Domain → Nat)
@@ -270,6 +295,61 @@ theorem stronglyUnforgeable_of_vcv
   rw [← hgame.prEvent_eq, ← Pr_run, sufCmaBound_eq, ENNReal.ofReal_le_ofReal_iff (by positivity)]
     at hV
   exact_mod_cast hV
+
+/-- **VCVio's SUF-CMA security from the statement's**, under the hypotheses of
+`stronglyUnforgeable_of_vcv`: every adversary of VCVio's is one of the statement's read in VCVio. -/
+theorem stronglyUnforgeableVcv_of
+    (scheme : Scheme Seed PublicKey SecretKey SigningRequest SigningResponse Forgery)
+    (schemeV : Common.SufCma.Scheme Seed PublicKey SecretKey SigningRequest SigningResponse Forgery)
+    (seedCoins : ProbComp Seed) (hseed : toOracleComp scheme.sampleSeed = liftM seedCoins)
+    (hseedV : seedCoins =ᵈ schemeV.sampleSeed)
+    (hkeys : ∀ seed, toOracleComp (scheme.generateKeys seed) = schemeV.generateKeys seed)
+    (hsign : ∀ sk r, toOracleComp (scheme.sign sk r) = schemeV.sign sk r)
+    (hverify : ∀ pk f, toOracleComp (scheme.verify pk f) = schemeV.verify pk f)
+    (hwin : ∀ log f, scheme.winningCondition (log.map logEntry) f = schemeV.winningCondition log f)
+    {maxSignings slack bits : Nat} (h : StronglyUnforgeable scheme maxSignings slack bits) :
+    Common.SufCma.StronglyUnforgeable schemeV maxSignings slack bits := by
+  intro q adversaryV hq hn
+  let adversary : Adversary PublicKey SigningRequest SigningResponse Forgery :=
+    fun pk ↦ ofAdversaryOracleComp (adversaryV pk)
+  have hA : (fun pk ↦ adversaryToOracleComp (adversary pk)) = adversaryV :=
+    funext fun pk ↦ adversaryToOracleComp_ofAdversaryOracleComp (adversaryV pk)
+  have hq' : ∀ pk, (adversary pk).QueryCostAtMost adversaryPermutationCost q := fun pk ↦ by
+    rw [adversaryPermutationCost_eq (SigningResponse := SigningResponse),
+      queryCostAtMost_adversary_iff, adversaryToOracleComp_ofAdversaryOracleComp]
+    exact hq pk
+  have hn' : ∀ pk, (adversary pk).QueryCostAtMost signingRequestCost maxSignings := fun pk ↦ by
+    rw [signingRequestCost_eq (SigningResponse := SigningResponse),
+      queryCostAtMost_adversary_iff, adversaryToOracleComp_ofAdversaryOracleComp]
+    exact hn pk
+  have hS := h q adversary hq' hn'
+  have hgame : Common.runWithRandomPermutation (toOracleComp (forgeryGame scheme adversary)) =ᵈ
+      Common.runWithRandomPermutation
+        (Common.SufCma.forgeryGame schemeV fun pk ↦ adversaryToOracleComp (adversary pk)) := by
+    rw [toOracleComp_forgeryGame scheme schemeV seedCoins hseed hkeys hsign hverify hwin]
+    unfold Common.SufCma.forgeryGame
+    rw [runWithRandomPermutation_liftM_bind, runWithRandomPermutation_liftM_bind]
+    exact hseedV.bind fun _ ↦ .rfl
+  rw [← hA, ← hgame.prEvent_eq, ← Pr_run, sufCmaBound_eq,
+    ENNReal.ofReal_le_ofReal_iff (by positivity)]
+  exact_mod_cast hS
+
+/-- **The statement's SUF-CMA security is VCVio's**, for a scheme read in VCVio as a VCVio scheme
+(the hypotheses of `stronglyUnforgeable_of_vcv`): the same statement in the two models. -/
+theorem stronglyUnforgeable_iff_vcv
+    (scheme : Scheme Seed PublicKey SecretKey SigningRequest SigningResponse Forgery)
+    (schemeV : Common.SufCma.Scheme Seed PublicKey SecretKey SigningRequest SigningResponse Forgery)
+    (seedCoins : ProbComp Seed) (hseed : toOracleComp scheme.sampleSeed = liftM seedCoins)
+    (hseedV : seedCoins =ᵈ schemeV.sampleSeed)
+    (hkeys : ∀ seed, toOracleComp (scheme.generateKeys seed) = schemeV.generateKeys seed)
+    (hsign : ∀ sk r, toOracleComp (scheme.sign sk r) = schemeV.sign sk r)
+    (hverify : ∀ pk f, toOracleComp (scheme.verify pk f) = schemeV.verify pk f)
+    (hwin : ∀ log f, scheme.winningCondition (log.map logEntry) f = schemeV.winningCondition log f)
+    (maxSignings slack bits : Nat) :
+    StronglyUnforgeable scheme maxSignings slack bits ↔
+      Common.SufCma.StronglyUnforgeable schemeV maxSignings slack bits :=
+  ⟨stronglyUnforgeableVcv_of scheme schemeV seedCoins hseed hseedV hkeys hsign hverify hwin,
+    stronglyUnforgeable_of_vcv scheme schemeV seedCoins hseed hseedV hkeys hsign hverify hwin⟩
 
 end SufCma
 

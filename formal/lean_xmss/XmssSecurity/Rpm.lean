@@ -4801,6 +4801,16 @@ theorem leanXmss_rpm_security : LeanXmss.RandomPermutationModel.LeanXmssStrongly
     LeanXmss.RandomPermutationModel.toOracleComp_sign LeanXmss.RandomPermutationModel.toOracleComp_verify
     LeanXmss.RandomPermutationModel.sufCmaScheme_winningCondition leanXmss_rpm_security_vcv
 
+/-- **The statement's leanXMSS security is VCVio's** (`LeanXmssStronglyUnforgeableVcv`), the same
+statement in the two models. -/
+theorem leanXmssStronglyUnforgeable_iff_vcv :
+    LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable ↔
+      LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeableVcv :=
+  Rpm.SufCma.stronglyUnforgeable_iff_vcv _ _ _ Rpm.SufCma.toOracleComp_sampleMasterSeed
+    Rpm.SufCma.masterSeedCoins_evalDistEq LeanXmss.RandomPermutationModel.toOracleComp_keygenFromSeed
+    LeanXmss.RandomPermutationModel.toOracleComp_sign LeanXmss.RandomPermutationModel.toOracleComp_verify
+    LeanXmss.RandomPermutationModel.sufCmaScheme_winningCondition _ _ _
+
 end XmssSecurity
 end
 

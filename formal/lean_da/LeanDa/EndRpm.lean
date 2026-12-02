@@ -132,22 +132,41 @@ theorem membershipBound_eq (Q : Nat) :
 
 /-! ## The end theorems -/
 
+/-- **LeanDA's position binding is its VCVio form** (`LeanDaPositionBindingVCVio`), the same
+statement in the two models: every adversary of VCVio's is one of the statement's read in VCVio. -/
+theorem leanDaPositionBinding_iff_vcvio : LeanDaPositionBinding ↔ LeanDaPositionBindingVCVio := by
+  refine ⟨fun h r B Q hQ ↦ ?_, fun h r adversary Q hQ ↦ ?_⟩
+  · obtain ⟨A, rfl⟩ := Rpm.exists_toOracleComp B
+    rw [← toOracleComp_positionBindingGame, ← Rpm.queryCostAtMost_permutationCallCost_iff] at hQ
+    rw [← toOracleComp_positionBindingGame, ← Rpm.Pr_run, positionBindingBound_eq]
+    exact ENNReal.ofReal_le_ofReal (by exact_mod_cast h r A Q hQ)
+  · rw [Rpm.queryCostAtMost_permutationCallCost_iff, toOracleComp_positionBindingGame] at hQ
+    refine Rpm.Pr_run_le _ _ (by positivity) ?_
+    rw [toOracleComp_positionBindingGame, ← positionBindingBound_eq]
+    exact h r _ Q hQ
+
+/-- **LeanDA's membership soundness is its VCVio form** (`LeanDaMembershipSoundVCVio`), the same
+statement in the two models. -/
+theorem leanDaMembershipSound_iff_vcvio : LeanDaMembershipSound ↔ LeanDaMembershipSoundVCVio := by
+  classical
+  refine ⟨fun h r hr B Q hQ ↦ ?_, fun h r hr adversary Q hQ ↦ ?_⟩
+  · obtain ⟨A, rfl⟩ := Rpm.exists_toOracleComp B
+    rw [← Rpm.queryCostAtMost_permutationCallCost_iff] at hQ
+    rw [← toOracleComp_membershipGame, ← Rpm.Pr_run, membershipBound_eq]
+    exact ENNReal.ofReal_le_ofReal (by exact_mod_cast h r hr A Q hQ)
+  · rw [Rpm.queryCostAtMost_permutationCallCost_iff] at hQ
+    refine Rpm.Pr_run_le _ _ (by positivity) ?_
+    rw [toOracleComp_membershipGame, ← membershipBound_eq]
+    exact h r hr _ Q hQ
+
 /-- **LeanDA is position binding in the random-permutation model** (`LeanDaPositionBinding`):
 `leanDa_positionBinding_vcvio` for the adversary read in VCVio. -/
-theorem leanDa_positionBinding_rpm : LeanDaPositionBinding := by
-  intro r adversary Q hQ
-  rw [Rpm.queryCostAtMost_permutationCallCost_iff, toOracleComp_positionBindingGame] at hQ
-  refine Rpm.Pr_run_le _ _ (by positivity) ?_
-  rw [toOracleComp_positionBindingGame, ← positionBindingBound_eq]
-  exact leanDa_positionBinding_vcvio r _ Q hQ
+theorem leanDa_positionBinding_rpm : LeanDaPositionBinding :=
+  leanDaPositionBinding_iff_vcvio.2 leanDa_positionBinding_vcvio
 
 /-- **LeanDA's membership test is sound in the random-permutation model** (`LeanDaMembershipSound`):
 `leanDa_membershipSound_vcvio` for the adversary read in VCVio. -/
-theorem leanDa_membershipSound_rpm : LeanDaMembershipSound := by
-  intro r hr adversary Q hQ
-  rw [Rpm.queryCostAtMost_permutationCallCost_iff] at hQ
-  refine Rpm.Pr_run_le _ _ (by positivity) ?_
-  rw [toOracleComp_membershipGame, ← membershipBound_eq]
-  exact leanDa_membershipSound_vcvio r hr _ Q hQ
+theorem leanDa_membershipSound_rpm : LeanDaMembershipSound :=
+  leanDaMembershipSound_iff_vcvio.2 leanDa_membershipSound_vcvio
 
 end LeanDa

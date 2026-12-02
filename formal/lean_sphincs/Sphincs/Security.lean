@@ -49,4 +49,13 @@ theorem leanSphincsStronglyUnforgeable : LeanSphincsStronglyUnforgeable :=
     RandomPermutationModel.toOracleComp_sign RandomPermutationModel.toOracleComp_verify
     RandomPermutationModel.sufCmaScheme_winningCondition leanSphincsStronglyUnforgeableVcv
 
+/-- **The statement's leanSPHINCS security is VCVio's** (`LeanSphincsStronglyUnforgeableVcv`), the
+same statement in the two models. -/
+theorem leanSphincsStronglyUnforgeable_iff_vcv :
+    LeanSphincsStronglyUnforgeable ↔ LeanSphincsStronglyUnforgeableVcv :=
+  Rpm.SufCma.stronglyUnforgeable_iff_vcv _ _ _ Rpm.SufCma.toOracleComp_sampleMasterSeed
+    Rpm.SufCma.masterSeedCoins_evalDistEq RandomPermutationModel.toOracleComp_keygenFromSeed
+    RandomPermutationModel.toOracleComp_sign RandomPermutationModel.toOracleComp_verify
+    RandomPermutationModel.sufCmaScheme_winningCondition _ _ _
+
 end Sphincs

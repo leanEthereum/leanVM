@@ -11,6 +11,8 @@ LeanVM.completeness_of_choice
 LeanVM.knowledgeSoundness_extractorComputedBy
 LeanVM.completeness_of_vcv
 LeanVM.Guest.Batch.batchingSound_holds
+LeanVM.Ram.End.theorems_iff_vcv
+LeanVM.corollaries_iff_vcv
 LeanVM.CostMachine.knowledgeExtractorProgram_sound
 LeanVM.Ram.End.extractorComputedBy_eq
 LeanVM.Ram.End.extractor_price_le
