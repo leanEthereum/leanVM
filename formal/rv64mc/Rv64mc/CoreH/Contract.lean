@@ -28,7 +28,7 @@
 
   ## Main definitions
 
-  * `HeapW`, `ContractH`, `ContractTH`, `ScopedH`, `ScopedTH`, `HaltH`
+  * `HeapW`, `ContractH`, `ContractTH`, `ScopedH`, `ScopedTH`, `AbortsH`, `HaltH`
 
   ## Main results
 
@@ -149,10 +149,13 @@ def ScopedTH (env : EnvH) (p : Lprog (Op Reg) Reg) (f need : Nat)
   ContractTH env p f need (fun live own τ regs m => own = [] ∧ Pre live τ regs m)
     (fun live _ τ regs m r' m' live' => live' = live ∧ Post live τ regs m r' m') Out P fun _ _ => 0
 
-/-- **`halt`**: it never returns, and ends the run with `a0 = 2`. -/
-def HaltH (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) : Prop :=
-  HoldsTH env p i 0 (fun _ _ => True) (fun _ _ _ _ => False) (fun _ _ _ => False)
-    (Stop := fun _ _ r' _ => r' .x10 = 2)
+/-- **A callee that ends the run**: from any state, it never returns and stops only with `a0 = 2` (the panic
+handler's `halt(ABORT)`), needing `need` bytes of stack. -/
+def AbortsH (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  HoldsTH env p i need (fun _ _ => True) (fun _ _ _ _ => False) (fun _ _ _ => False) (fun _ _ r' _ => r' .x10 = 2)
+
+/-- **`halt`**: it never returns, and ends the run with `a0 = 2`, at no stack. -/
+abbrev HaltH (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) : Prop := AbortsH env p i 0
 
 /-! ## Calls -/
 

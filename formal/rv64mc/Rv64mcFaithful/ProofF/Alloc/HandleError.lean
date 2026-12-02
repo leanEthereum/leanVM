@@ -21,7 +21,6 @@ import Rv64mc.TacticH.SymTH
 namespace Rv64mc.ProofF.Alloc.HandleError
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV
-open Rv64mc.ProofF.Alloc.Deallocate (AbortsH)
 open Rv64mc.GenF.Alloc.RawVec.HandleError (Link tmpl)
 
 /-- **`handle_error` on `CapacityOverflow`**: from `a0 = 0` it never returns and stops only with `a0 = 2`. -/
