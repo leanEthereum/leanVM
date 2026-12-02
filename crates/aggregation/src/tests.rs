@@ -142,7 +142,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (2, "1e2ebbeb81707552d1105b08c67fb663d162bfb4b416a03b39f8f93b375dc5dc"),
+        (3, "288967049f53c62246614ae026c8a9de2d3a9140e393391b3b4781752bad7476"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -188,23 +188,33 @@ fn aggregate_mixed_leaf() {
     assert_eq!((leaf.0.lean_xmss.len(), leaf.0.lean_sphincs.len()), (3, 5));
     assert_eq!(leaf.0.lean_xmss[0].1, message());
     assert_eq!(leaf.0.da_commitment, None);
-    let twice: Vec<_> = leaf.0.lean_sphincs.iter().filter(|(pk, _)| *pk == public_key).collect();
+    let twice: Vec<_> = leaf
+        .0
+        .lean_sphincs
+        .iter()
+        .filter(|(pk, ..)| *pk == public_key)
+        .collect();
     assert!(
         twice.len() == 2 && twice[0].1 < twice[1].1,
         "the same pubkey twice, ordered by the message"
     );
+    for (pk, message, sig) in &sphincs {
+        assert!(leaf.0.lean_sphincs.contains(&(*pk, *message, sig.hash())));
+    }
 }
 
-/// A leanSPHINCS signature's digest and openings are bound in-circuit: a node whose
-/// hints put the digest's unused bytes off by one, order a FORS node and its sibling
-/// the other way, or give a layer another counter fails the guest's run.
+/// A leanSPHINCS signature's digest, openings and claim are bound in-circuit: a node
+/// whose hints put the digest's unused bytes off by one, order a FORS node and its
+/// sibling the other way, give a layer another counter, or claim another message fails
+/// the guest's run.
 #[test]
 fn forged_lean_sphincs_hints_are_rejected() {
     let signers = get_lean_sphincs_signers::<StableProver>(1);
-    let forgeries: [Forgery; 3] = [
+    let forgeries: [Forgery; 4] = [
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_unused", 0)[0] *= count(1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_nodes", 0).swap(0, 1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_counter", 1)[0] *= count(1)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("sp_msg", 0)[1] *= count(1)),
     ];
     for forgery in forgeries {
         assert_forgery_rejected(forgery, &[], vec![], signers.clone(), &[]);

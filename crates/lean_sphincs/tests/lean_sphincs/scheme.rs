@@ -27,12 +27,8 @@ fn signatures_verify_and_tampered_ones_do_not() {
     // Every value of the signature is bound: a flipped bit in any of them, or in
     // a counter, is refused.
     let bytes = signature.to_bytes();
-    let mut values = (0..N + FORS_TREES * FORS_OPENING_SIZE).step_by(N).collect::<Vec<_>>();
-    let mut at = N + FORS_TREES * FORS_OPENING_SIZE;
-    for height in LAYER_HEIGHTS {
-        values.extend((at..at + COUNTER_LEN).chain((at + COUNTER_LEN..at + layer_sig_size(height)).step_by(N)));
-        at += layer_sig_size(height);
-    }
+    let counters = SIG_SIZE - LAYERS * COUNTER_LEN;
+    let values = (0..counters).step_by(N).chain(counters..SIG_SIZE);
     for at in values {
         let mut bad = bytes;
         bad[at] ^= 1;

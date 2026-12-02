@@ -87,7 +87,7 @@ Hypertree & $d$ layers of height $h'=h/d$ & three layers of heights $8$, $8$, $1
 Parameters & the approved sets & $n=16$, $h=26$, $d=3$, $k=24$, $a=10$, $m=34$\\
 Keys & $\skseed$, $\skprf$, $\pkseed$ drawn independently, $n$ bytes each; the secret key holds all four values & $\skseed$, 32 bytes, is the whole secret key; $\pkseed$ and a 32-byte $\skprf$ are its hashes (Section~\ref{sec:keys}); $\PRF$'s input is 80 bytes and $\PRFmsg$'s 93\\
 Signing & hedged or deterministic; any message, any context, or a pre-hash & deterministic only, on a 32-byte message; $\PRFmsg$ frames it as pure SLH-DSA does, under the fixed context \texttt{leanSPHINCS}\\
-Signature & $R$, $\mathit{SIG}_{\mathrm{FORS}}$, $\mathit{SIG}_{\mathrm{HT}}$ & the same, each layer's counter $\BE_{32}(c_l)$ before its chain values\\
+Signature & $R$, $\mathit{SIG}_{\mathrm{FORS}}$, $\mathit{SIG}_{\mathrm{HT}}$ & the same, the layers' counters $\BE_{32}(c_l)$ last\\
 Lifetime & $2^{64}$ signatures & $2^{30}$ signatures\\
 \bottomrule
 \end{tabular}
@@ -284,7 +284,7 @@ $\Ver(\PK,M,\sigma)$ rejects a signature of the wrong length. Otherwise it parse
 \subsection{Serialization and cost}
 \label{sec:costs}
 
-The public key is $\pkseed\concat\pkroot$ and the secret key $\skseed$, 32 bytes each. A signature is $R$, then the FORS opening tree by tree, each tree's secret then its path from the leaf up, then the layers from the bottom up, each $\BE_{32}(c_l)$, then its $v$ chain values in chain order, then its path from the leaf up:
+The public key is $\pkseed\concat\pkroot$ and the secret key $\skseed$, 32 bytes each. A signature is $R$, then the FORS opening tree by tree, each tree's secret then its path from the leaf up, then the layers from the bottom up, each its $v$ chain values in chain order, then its path from the leaf up, and last the counters $\BE_{32}(c_0)\concat\BE_{32}(c_1)\concat\BE_{32}(c_2)$. Every $n$-byte value then starts at a multiple of $n$ bytes:
 \[
   \underbrace{n}_{R}
   +\underbrace{k\,(1+a)\,n}_{\text{FORS}}

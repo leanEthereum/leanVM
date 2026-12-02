@@ -99,8 +99,13 @@ pub fn aggregate<P: Prover>(
             "the requested claim lists are not strictly sorted",
         ));
     }
-    let raw_lean_xmss_claims = sorted_claims(&mut raw_lean_xmss);
-    let raw_lean_sphincs_claims = sorted_claims(&mut raw_lean_sphincs);
+    let lean_xmss_claims = raw_lean_xmss.iter().map(|(pk, message, _)| (*pk, *message)).collect();
+    let raw_lean_xmss_claims = sorted_claims(&mut raw_lean_xmss, lean_xmss_claims);
+    let lean_sphincs_claims = P::map_collect(raw_lean_sphincs.len(), |i| {
+        let (pk, message, sig) = &raw_lean_sphincs[i];
+        (*pk, *message, sig.hash())
+    });
+    let raw_lean_sphincs_claims = sorted_claims(&mut raw_lean_sphincs, lean_sphincs_claims);
     let cover = plan_coverage(&raw_lean_xmss_claims, &raw_lean_sphincs_claims, children, declare)?;
     if cover.lean_xmss.signers.is_empty() && cover.lean_sphincs.signers.is_empty() && da_root.is_none() {
         return Err(AggregateError::InvalidInput("nothing to publish"));
@@ -296,10 +301,14 @@ pub fn aggregate<P: Prover>(
     Ok((claims, proof, stats))
 }
 
-/// Sort raw signatures on their claims and drop repeats: on the whole (pubkey, message) pair, so a signer may appear
-/// once per message, and one claim needs one signature, whatever leaf index a leanXMSS one carries. Returns the claims.
-fn sorted_claims<K: Ord + Copy, S>(raw: &mut Vec<(K, [u8; 32], S)>) -> Vec<(K, [u8; 32])> {
-    raw.sort_by_key(|(pk, message, _)| (*pk, *message));
-    raw.dedup_by_key(|(pk, message, _)| (*pk, *message));
-    raw.iter().map(|(pk, message, _)| (*pk, *message)).collect()
+/// Sort raw signatures on their claims, `claims[i]` being `raw[i]`'s, and drop repeats: on the whole claim, so a
+/// signer may appear once per message (leanSPHINCS: per message and signature), and one claim needs one signature,
+/// whatever leaf index a leanXMSS one carries. Returns the claims.
+fn sorted_claims<C: Ord + Copy, S>(raw: &mut Vec<S>, claims: Vec<C>) -> Vec<C> {
+    let mut keyed: Vec<(C, S)> = claims.into_iter().zip(raw.drain(..)).collect();
+    keyed.sort_by_key(|(claim, _)| *claim);
+    keyed.dedup_by_key(|(claim, _)| *claim);
+    let (claims, signatures) = keyed.into_iter().unzip();
+    *raw = signatures;
+    claims
 }

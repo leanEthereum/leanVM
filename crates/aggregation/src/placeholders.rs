@@ -314,6 +314,7 @@ fn constants(ph: &mut Placeholders) {
         ("SP_FORS_TREES", &sp::FORS_TREES),
         ("SP_FORS_HEIGHT", &sp::FORS_HEIGHT),
         ("SP_DIGEST_BYTES", &sp::DIGEST_BYTES),
+        ("SP_SIG_BYTES", &lean_sphincs::SIG_SIZE),
     ];
     for &(name, value) in constants {
         ph.set(name, value);

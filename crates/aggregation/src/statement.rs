@@ -30,7 +30,8 @@ pub(super) fn list_split(n: usize) -> Vec<F128> {
 }
 
 /// One scheme's declared claims, hashed plainly: 64 bytes a claim, its pubkey then
-/// the message it signed, and an empty list hashes the empty string. The guest
+/// the message it signed (leanSPHINCS's bound to its signature hash, [`lean_sphincs_claim_cells`]), and an empty
+/// list hashes the empty string. The guest
 /// computes this same digest [`CLAIM_GROUP`] claims at a time (`claim_list_digest`).
 pub(super) fn claim_list_digest(claims: impl IntoIterator<Item = [F128; 4]>) -> [F128; 2] {
     cell_hash(claims.into_iter().flatten())
@@ -51,8 +52,10 @@ pub(super) fn lean_xmss_claim_cells((pk, message): &LeanXmssClaim) -> [F128; 4] 
     claim_cells(&pk.to_bytes(), message)
 }
 
-pub(super) fn lean_sphincs_claim_cells((pk, message): &LeanSphincsClaim) -> [F128; 4] {
-    claim_cells(&pk.to_bytes(), message)
+/// A leanSPHINCS claim's four cells: the pubkey, then the Keccak-256 of its message and signature hash, which the
+/// guest rebuilds from the message it hashes the digest with and the signature it hashes.
+pub(super) fn lean_sphincs_claim_cells((pk, message, sig_hash): &LeanSphincsClaim) -> [F128; 4] {
+    claim_cells(&pk.to_bytes(), &keccak256::hash(&[*message, *sig_hash].concat()))
 }
 
 /// The statement's fixed header, ahead of the deferred cells: the IV, the two

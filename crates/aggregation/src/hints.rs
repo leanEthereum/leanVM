@@ -149,26 +149,45 @@ pub(super) fn lean_xmss_hints(
     Ok(hints)
 }
 
-/// One leanSPHINCS signature's witness: the randomizer, the bytes of `H_msg`'s
-/// second call's low lane past the digest, each FORS tree's secret
+// The guest hashes a leanSPHINCS signature as the cells it holds, one 16-byte value a
+// cell from the randomizer to the top layer's path, then the three counters in the last.
+const _: () = assert!(
+    lean_sphincs::internals::N == 16
+        && lean_sphincs::SIG_SIZE
+            == 16
+                * (1 + lean_sphincs::internals::FORS_TREES * (1 + lean_sphincs::internals::FORS_HEIGHT)
+                    + lean_sphincs::internals::LAYERS * lean_sphincs::internals::V
+                    + lean_sphincs::internals::H)
+                + lean_sphincs::internals::LAYERS * lean_sphincs::internals::COUNTER_LEN
+        && lean_sphincs::internals::LAYERS * lean_sphincs::internals::COUNTER_LEN == 12
+);
+
+/// One leanSPHINCS signature's witness: the message, the randomizer, the bytes of
+/// `H_msg`'s second call's low lane past the digest, each FORS tree's secret
 /// and the ordered children of every node on its climb, then per layer, bottom
 /// first, the encoding counter's bytes, the codeword digits (three at a time, in the
 /// exponent), the chain values they start from, and the ordered children of every
 /// node on the key's path.
 ///
 /// The guest derives the index and every FORS leaf from the digest itself, so
-/// nothing here carries them. The signer's message is not hinted either: it rides
-/// its slot in the coverage table.
+/// nothing here carries them. Its slot in the coverage table binds the message to
+/// the hash of the signature the guest rebuilds from these values.
 pub(super) fn lean_sphincs_hints(
     pk: &LeanSphincsPublicKey,
     sig: &LeanSphincsSignature,
     message: &lean_sphincs::Message,
 ) -> Result<SubHints, AggregateError> {
     let pk_seed = lean_sphincs::internals::pk_seed(pk);
-    let mut hints: SubHints = vec![(
-        "sp_rand",
-        vec![pack_16_bytes(lean_sphincs::internals::sig_randomizer(sig))],
-    )];
+    let mut hints: SubHints = vec![
+        (
+            "sp_msg",
+            vec![pack_16_bytes(&message[..16]), pack_16_bytes(&message[16..])],
+        ),
+        (
+            "sp_rand",
+            vec![pack_16_bytes(lean_sphincs::internals::sig_randomizer(sig))],
+        ),
+    ];
     let digest = lean_sphincs::internals::h_msg(
         lean_sphincs::internals::sig_randomizer(sig),
         pk_seed,
@@ -197,9 +216,10 @@ pub(super) fn lean_sphincs_hints(
                 .ok_or(AggregateError::InvalidSignature)?;
         hints.push(("sp_counter", exponent_bytes(&layer_sig.counter().to_be_bytes())));
         hints.extend(digit_hints(&codeword, DIGIT_GROUP).map(|entry| ("digits", entry)));
-        for value in layer_sig.wots() {
-            hints.push(("chain_starts", vec![pack_16_bytes(value)]));
-        }
+        hints.push((
+            "sp_chain_starts",
+            layer_sig.wots().iter().map(|value| pack_16_bytes(value)).collect(),
+        ));
         signed = lean_sphincs::internals::tree_fold(
             pk_seed,
             &key,

@@ -100,8 +100,10 @@ impl LeanSphincsSignature {
     }
 
     /// The specification's serialization, exactly [`SIG_SIZE`] bytes: the
-    /// randomizer, the FORS openings, then each layer from the bottom up, its
-    /// counter (big endian), chain values and path.
+    /// randomizer, the FORS openings, each layer from the bottom up, its chain
+    /// values and path, then the layers' counters (big endian), bottom first. Every
+    /// 16-byte value starts at a multiple of 16 bytes, which is how the aggregation
+    /// guest hashes it.
     pub fn to_bytes(&self) -> [u8; SIG_SIZE] {
         let mut out = [0; SIG_SIZE];
         let mut at = 0;
@@ -115,12 +117,19 @@ impl LeanSphincsSignature {
             put(tree.path.as_flattened());
         }
         for (layer, signed) in self.layers.iter().enumerate() {
-            put(&signed.counter.to_be_bytes());
             put(signed.wots.as_flattened());
             put(self.path(layer).as_flattened());
         }
+        for signed in &self.layers {
+            put(&signed.counter.to_be_bytes());
+        }
         debug_assert_eq!(at, SIG_SIZE);
         out
+    }
+
+    /// The Keccak-256 of [`Self::to_bytes`], which a leanSPHINCS claim carries.
+    pub fn hash(&self) -> [u8; 32] {
+        keccak256::hash(&self.to_bytes())
     }
 
     pub fn from_bytes(bytes: &[u8; SIG_SIZE]) -> Self {
@@ -135,16 +144,16 @@ impl LeanSphincsSignature {
             path: core::array::from_fn(|_| take(N).try_into().unwrap()),
         });
         let mut paths = [[0; N]; H];
-        let layers = core::array::from_fn(|layer| {
-            let signed = LayerSignature {
-                counter: u32::from_be_bytes(take(COUNTER_LEN).try_into().unwrap()),
-                wots: core::array::from_fn(|_| take(N).try_into().unwrap()),
-            };
+        let mut layers: [LayerSignature; LAYERS] = core::array::from_fn(|layer| {
+            let wots = core::array::from_fn(|_| take(N).try_into().unwrap());
             for node in &mut paths[path_range(layer)] {
                 *node = take(N).try_into().unwrap();
             }
-            signed
+            LayerSignature { counter: 0, wots }
         });
+        for signed in &mut layers {
+            signed.counter = u32::from_be_bytes(take(COUNTER_LEN).try_into().unwrap());
+        }
         debug_assert_eq!(at, SIG_SIZE);
         Self {
             randomizer,

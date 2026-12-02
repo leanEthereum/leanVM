@@ -525,6 +525,16 @@ SP_COUNTER_BYTES = 4
 SP_ENCODING_BYTES = 16 * 4 + SP_COUNTER_BYTES
 # The second call's low lane past the digest: bytes, likewise.
 SP_UNUSED_BYTES = 8 - SP_TAIL_BYTES
+# A signature's bytes as the guest hashes them, a 16-byte value a cell: R, each FORS
+# tree's secret then path, each layer's chain values then path, bottom first, and last
+# the three counters, BE_32 each, in one cell.
+SP_SIG_BYTES = SP_SIG_BYTES_PLACEHOLDER
+SP_SIG_CELLS = (SP_SIG_BYTES + 15) // 16
+SP_SIG_FORS_CELLS = 1 + SP_FORS_HEIGHT
+SP_SIG_LAYER_0 = 1 + SP_FORS_TREES * SP_SIG_FORS_CELLS
+SP_SIG_LAYER_1 = SP_SIG_LAYER_0 + SP_V + SP_HEIGHT_0
+SP_SIG_LAYER_2 = SP_SIG_LAYER_1 + SP_V + SP_HEIGHT_1
+SP_SIG_COUNTERS = SP_SIG_LAYER_2 + SP_V + SP_HEIGHT_2
 
 # --------------------------------------------------------------- node capacities
 # The coverage table's slots, both schemes' declared claims and their duplicates, are
@@ -3879,11 +3889,13 @@ def is_child(node, kids, k: Const, bit):
     # A node is not ordered against its sibling: the two children are hinted in
     # order, at kids[k] and kids[k + 1], and `node` is checked to be the one `bit`
     # names, the left one at 0, the right one at 1. One product, stored where the
-    # left child's difference already is, which is the assert.
+    # left child's difference already is, which is the assert. Returns that
+    # difference, zero or both children's sum, so that the sibling is
+    # kids[k + 1] plus it.
     check = StackBuf(1)
     check[0] = node + kids[k]
     check[0] = bit * (kids[k] + kids[k + 1])
-    return
+    return check[0]
 
 
 @inline
@@ -3900,7 +3912,9 @@ def walk(at, pp, walks, tags, powers, i: Const, k: Const, lx: Const):
     # leanSPHINCS step's address is at[0] and at[1] with i and s added, the value last;
     # a leanXMSS one carries only s, at[s] computed once per key, i riding after the
     # value, read off a cell set outside the dispatch (the zero cell, `powers` or
-    # `tags`), so an arm names it rather than setting it again.
+    # `tags`), so an arm names it rather than setting it again. A leanXMSS chain's
+    # start is hinted; a leanSPHINCS one's is read where `tags` points, the layer's
+    # chain values in the signature its caller hashes.
     if const(lx == 1):
         if const(i == 0):
             tag = 0
@@ -3909,9 +3923,15 @@ def walk(at, pp, walks, tags, powers, i: Const, k: Const, lx: Const):
         else:
             tag = tags[LX_TAG_SLOT[i] - 1]
     if const(k == CHAIN_STEPS):
-        hint_witness(walks[(i + 1) * CHAIN_STEPS - 1:(i + 1) * CHAIN_STEPS], "chain_starts")
+        if const(lx == 1):
+            hint_witness(walks[(i + 1) * CHAIN_STEPS - 1:(i + 1) * CHAIN_STEPS], "chain_starts")
+        else:
+            walks[(i + 1) * CHAIN_STEPS - 1] = tags[GEN ** i]
     else:
-        value = hint_witness("chain_starts")
+        if const(lx == 1):
+            value = hint_witness("chain_starts")
+        else:
+            value = tags[GEN ** i]
         for s in unroll(k, CHAIN_STEPS):
             o = CHAIN_STEPS * i + s
             if const(lx == 1):
@@ -4192,10 +4212,12 @@ def sp_fors_at(a1, vals, c: Const, z: Const):
 
 
 @inline
-def sp_fors_tree(pp, a0, a1, bits0, bits1, vals, roots, c: Const):
+def sp_fors_tree(pp, a0, a1, bits0, bits1, vals, roots, sig, c: Const):
     # FORS tree c: its leaf, hashed from the hinted secret, then climbed up the hinted
-    # ordered pairs to its root, into roots[c].
-    secret = hint_witness("sp_fors_secrets")
+    # ordered pairs to its root, into roots[c]. The secret and each node's sibling go
+    # where the signature holds them.
+    hint_witness(sig[1 + SP_SIG_FORS_CELLS * c:2 + SP_SIG_FORS_CELLS * c], "sp_fors_secrets")
+    secret = sig[1 + SP_SIG_FORS_CELLS * c]
     held = StackBuf(1)
     keccak([pp, a0], [sp_fors_at(a1, vals, c, 0), secret], held)
     cur = held[0]
@@ -4204,7 +4226,8 @@ def sp_fors_tree(pp, a0, a1, bits0, bits1, vals, roots, c: Const):
         # node's hash reads the right child in place (`pad_tail=1`).
         kids = StackBuf(5)
         hint_witness(kids[0:2], "sp_fors_nodes")
-        is_child(cur, kids, 0, sp_md_bit(bits0, bits1, SP_FORS_HEIGHT * c + SP_FORS_HEIGHT - 1 - z))
+        diff = is_child(cur, kids, 0, sp_md_bit(bits0, bits1, SP_FORS_HEIGHT * c + SP_FORS_HEIGHT - 1 - z))
+        sig[2 + SP_SIG_FORS_CELLS * c + z] = kids[1] + diff
         node_at = sp_fors_at(a1, vals, c, z + 1)
         if const(z + 1 == SP_FORS_HEIGHT):
             keccak([pp, a0], [node_at, kids[0]], roots[c:c + 1], tail=kids[1:5], len=80, pad_tail=1)
@@ -4229,14 +4252,14 @@ def sp_word(pp, a0, a1, run, first: Const, stride: Const, j: Const):
     return w
 
 
-def sp_wots(pp, a0, a1, encoding):
+def sp_wots(pp, a0, a1, encoding, starts):
     # The leaf of the one-time key whose address is (a0, a1), a1 of type WOTS_HASH and
     # so its key pair alone, and whose encoding digest is `encoding`. The codeword:
     # DIGIT_GROUP digits at a time, hinted in the exponent, range checked and
     # dispatched once, the arm walking every chain's remaining steps and folding its
     # digits in: their sums into a product that must be the target sum, and the
-    # digits, each group where the digest holds it, into the digest. One function for
-    # the three layers.
+    # digits, each group where the digest holds it, into the digest. Chain i starts at
+    # starts[GEN ** i]. One function for the three layers.
     at = [a0, a1]
     walks = StackBuf(SP_V * CHAIN_STEPS)
     powers = StackBuf(DIGIT_GROUP * CHAIN_STEPS + 1)
@@ -4245,15 +4268,15 @@ def sp_wots(pp, a0, a1, encoding):
     digit_product = 1
     encoded = 0
     # A leanSPHINCS chain index rides its step's address, so the chain-index table a
-    # leanXMSS walk reads is unused here and `powers` stands in for it.
+    # leanXMSS walk reads is unused here and `starts` takes its place.
     for p in unroll(0, SP_V // DIGIT_GROUP):
         group = hint_witness("digits")
         assert log(group) < DIGIT_GROUPS
-        digit_product, encoded = match(log(group), range(0, DIGIT_GROUPS), lambda k: walk_group(at, pp, walks, powers, DIGIT_GROUP * p, DIGIT_GROUP, k, 0, powers, digit_product, encoded))
+        digit_product, encoded = match(log(group), range(0, DIGIT_GROUPS), lambda k: walk_group(at, pp, walks, starts, DIGIT_GROUP * p, DIGIT_GROUP, k, 0, powers, digit_product, encoded))
     # The chain the groups leave over.
     group = hint_witness("digits")
     assert log(group) < CHAIN_LENGTH
-    digit_product, encoded = match(log(group), range(0, CHAIN_LENGTH), lambda k: walk_group(at, pp, walks, powers, SP_V - 1, 1, k, 0, powers, digit_product, encoded))
+    digit_product, encoded = match(log(group), range(0, CHAIN_LENGTH), lambda k: walk_group(at, pp, walks, starts, SP_V - 1, 1, k, 0, powers, digit_product, encoded))
     assert encoded == encoding
     assert digit_product == GEN ** SP_TARGET_SUM
     leaf = StackBuf(1)
@@ -4263,16 +4286,17 @@ def sp_wots(pp, a0, a1, encoding):
 
 
 @inline
-def sp_path(node, pp, a0, bits1, bits2, lvals, out, off: Const, height: Const):
+def sp_path(node, pp, a0, bits1, bits2, lvals, out, sig, off: Const, height: Const, at: Const):
     # The path from `node` up the tree whose address is a0, the leaf's bits from leaf bit
     # `off` and its ancestors' indices in lvals, the two children of each node hinted in
-    # order, the root into out.
+    # order, the root into out, each node's sibling into sig from cell `at`.
     cur = node
     for z in unroll(0, height):
         # The two children, then three cells the compiler pads (as in sp_fors_tree).
         kids = StackBuf(5)
         hint_witness(kids[0:2], "siblings")
-        is_child(cur, kids, 0, sp_leaf_bit(bits1, bits2, off + z))
+        diff = is_child(cur, kids, 0, sp_leaf_bit(bits1, bits2, off + z))
+        sig[at + z] = kids[1] + diff
         # The parent's height, then its index, none at the root.
         node_at = const(SP_TREE + (z + 1) * SP_WORD2_MUL)
         if const(z + 1 == height):
@@ -4286,32 +4310,42 @@ def sp_path(node, pp, a0, bits1, bits2, lvals, out, off: Const, height: Const):
 
 
 @inline
-def sp_layer(pp, a0, key, signed, byte_bits, bits1, bits2, lvals, out, off: Const, height: Const):
+def sp_layer(pp, a0, key, signed, byte_bits, bits1, bits2, lvals, out, sig, sig_p, off: Const, height: Const, at: Const):
     # One layer: the key at (a0, key), `key` its key pair as A1 holds it, signs `signed`,
-    # its counter rebuilt from four bytes, then the path to its tree's root into out.
+    # its counter rebuilt from four bytes, then the path to its tree's root into out. Its
+    # chain values and path are the signature's from cell `at` (of sig, whose address is
+    # sig_p). Returns the counter.
     ctr = StackBuf(SP_COUNTER_BYTES)
     hint_witness(ctr, "sp_counter")
     counter = sp_from_bytes(byte_bits, ctr, SP_COUNTER_BYTES)
     enc = StackBuf(1)
     enc_at = key + const(SP_WOTS_ENC)
     keccak([pp, a0], [enc_at, signed], enc, tail=[counter, 0, 0, 0], len=SP_ENCODING_BYTES)
-    leaf = sp_wots(pp, a0, key, enc[0])
-    sp_path(leaf, pp, a0, bits1, bits2, lvals, out, off, height)
-    return
+    hint_witness(sig[at:at + SP_V], "sp_chain_starts")
+    leaf = sp_wots(pp, a0, key, enc[0], sig_p * GEN ** at)
+    sp_path(leaf, pp, a0, bits1, bits2, lvals, out, sig, off, height, at + SP_V)
+    return counter
 
 
 def verify_sig_lean_sphincs(signer, byte_bits):
     # `signer` is one 4-cell entry of the leanSPHINCS coverage table: the pubkey's PK.seed
-    # and PK.root, then the message THAT signer signed, the two bound together by the
-    # scheme's claim-list digest, as for leanXMSS.
+    # and PK.root, then H(M | H(signature)) for the message M and the signature THAT
+    # signer signed, all bound together by the scheme's claim-list digest. The signature
+    # is rebuilt in `sig` as the native one serializes it, from the values its
+    # verification reads, and hashed at the end.
     pp = signer[1]
     pk_root = signer[GEN]
+    msg = StackBuf(2)
+    hint_witness(msg, "sp_msg")
+    sig = StackBuf(SP_SIG_CELLS)
+    sig_p = addr(sig)
 
     # ---- H_msg, which picks the index and every FORS leaf ----
-    # H(R | PK.seed | PK.root | M | BE_32(i)) for i = 0, 1, M the claim's two cells.
-    m0 = signer[GEN ** 2]
-    m1 = signer[GEN ** 3]
-    rho = hint_witness("sp_rand")
+    # H(R | PK.seed | PK.root | M | BE_32(i)) for i = 0, 1, M the hinted message.
+    m0 = msg[0]
+    m1 = msg[1]
+    hint_witness(sig[0:1], "sp_rand")
+    rho = sig[0]
     d0 = StackBuf(2)
     d1 = StackBuf(1)
     keccak([rho, pp], [pk_root, m0], d0, tail=[m1, 0, 0, 0], len=SP_HMSG_LEN)
@@ -4382,7 +4416,7 @@ def verify_sig_lean_sphincs(signer, byte_bits):
     roots = StackBuf(SP_FORS_TREES)
     fors_at = key_b + const(SP_FORS_TREE)
     for c in unroll(0, SP_FORS_TREES):
-        sp_fors_tree(pp, a0_b, fors_at, bits0, bits1, vals, roots, c)
+        sp_fors_tree(pp, a0_b, fors_at, bits0, bits1, vals, roots, sig, c)
     fors_pk = StackBuf(1)
     roots_at = key_b + const(SP_FORS_ROOTS)
     keccak_cells([sp_word(pp, a0_b, roots_at, roots, 0, 1, j) for j in unroll(0, 3 + SP_FORS_TREES)], fors_pk)
@@ -4391,16 +4425,23 @@ def verify_sig_lean_sphincs(signer, byte_bits):
     # The bottom key is in the digest's tree at its leaf; the middle key in that tree's
     # top bits at its low byte; the top key in tree zero at the tree's top bits.
     root_b = StackBuf(1)
-    sp_layer(pp, a0_b, key_b, fors_pk[0], byte_bits, bits1, bits2, lvals, root_b, 0, SP_HEIGHT_0)
+    c0 = sp_layer(pp, a0_b, key_b, fors_pk[0], byte_bits, bits1, bits2, lvals, root_b, sig, sig_p, 0, SP_HEIGHT_0, SP_SIG_LAYER_0)
     a0_m = const(SP_LAYER_MUL) + tree_mid * const(SP_TREE_MUL_0) + lvals[SP_TOP + 8] * const(SP_TREE_MUL_1)
     key_m = lvals[SP_MID] * const(SP_KEY_MUL_0)
     root_m = StackBuf(1)
-    sp_layer(pp, a0_m, key_m, root_b[0], byte_bits, bits1, bits2, lvals, root_m, SP_HEIGHT_0, SP_HEIGHT_1)
+    c1 = sp_layer(pp, a0_m, key_m, root_b[0], byte_bits, bits1, bits2, lvals, root_m, sig, sig_p, SP_HEIGHT_0, SP_HEIGHT_1, SP_SIG_LAYER_1)
     a0_t = const(2 * SP_LAYER_MUL)
     key_t = tree_mid * const(SP_KEY_MUL_0) + lvals[SP_TOP + 8] * const(SP_KEY_MUL_1)
     root = StackBuf(1)
-    sp_layer(pp, a0_t, key_t, root_m[0], byte_bits, bits1, bits2, lvals, root, SP_HEIGHT_0 + SP_HEIGHT_1, SP_HEIGHT_2)
+    c2 = sp_layer(pp, a0_t, key_t, root_m[0], byte_bits, bits1, bits2, lvals, root, sig, sig_p, SP_HEIGHT_0 + SP_HEIGHT_1, SP_HEIGHT_2, SP_SIG_LAYER_2)
     assert root[0] == pk_root
+
+    # ---- the claim: the counters close the signature, whose hash the message binds ----
+    # Each counter is four bytes (sp_layer), so the last cell's bytes past the signature are zero.
+    sig[SP_SIG_COUNTERS] = c0 + c1 * GEN ** 32 + c2 * Y_TOWER
+    sig_hash = StackBuf(2)
+    keccak_cells(sig, sig_hash, len=SP_SIG_BYTES)
+    keccak(msg[0:2], sig_hash[0:2], signer[2:4])
     return
 
 
@@ -4860,9 +4901,10 @@ def da_column_offsets(zs):
 
 def main():
     # One node of an aggregation tree: n_raw_lean_xmss leanXMSS signatures, n_raw_lean_sphincs
-    # leanSPHINCS signatures and n_children sub-proofs OF THIS SAME BYTECODE. A claim of
-    # either scheme is a pubkey and the message it signed, and each signature is
-    # verified against the claim in its own coverage slot; a leanXMSS signature carries
+    # leanSPHINCS signatures and n_children sub-proofs OF THIS SAME BYTECODE. A claim is a
+    # pubkey and the message it signed (leanSPHINCS: hashed with its signature's
+    # hash, `verify_sig_lean_sphincs`), and each signature is verified against the
+    # claim in its own coverage slot; a leanXMSS signature carries
     # its own leaf index. It publishes at most one DA digest: that of the blob matrix it
     # checks, or one of its children's, or none.
     #
