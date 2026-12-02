@@ -127,7 +127,20 @@ theorem push_mem {M X : MachineState} {top q v len' : Word} {regs : Reg → Word
       hmem _ (spR_le ht (by decide))]
     simp [stores_getO, itC, outC, outList, itcList, tmpL, hdrL, lookupO]
 
-set_option maxHeartbeats 4000000 in
+set_option maxRecDepth 8192 in
+/-- **The outer loop's words hold the exit's.** -/
+theorem exit_of_out {M X : MachineState} {top : Word} {regs : Reg → Word} {A lc lp nw rc rp len : Word}
+    (ht : 0x1d0 ≤ top.toNat) (h : ∀ a, spR top ≤ a → M.getMem a = (outC X top regs A lc lp nw rc rp len).getMem a)
+    (a : Word) : M.getMem a = (stores M top (exitList regs A lc rc rp len)).getMem a := by
+  refine (stores_self _ (fun p hp => ?_) a).symm
+  simp only [exitList, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl
+  all_goals
+    dsimp only
+    rw [h _ (spR_le ht (by decide))]
+    simp [stores_getO, outC, outList, lookupO]
+
 set_option maxRecDepth 8192 in
 set_option rv_sym.heap true in
 theorem push {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
@@ -197,6 +210,7 @@ theorem push {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[
     .inl ⟨by omega, rfl, rfl⟩, hF', hS', hcode', hn1 ▸ hRW', by omega, by omega, hA', hrf', by simpa using hlf', hhi',
     hn28, hrp8, rfl, rfl, fun a _ => ?_⟩
   rw [e]
-  exact push_mem (q := rp + BitVec.ofNat 64 (8 * (k + 1))) (by omega) (by rw [hsp, eq]; omega) hmem0 a
+  exact exit_of_out (by omega) (fun a _ => push_mem (q := rp + BitVec.ofNat 64 (8 * (k + 1))) (by omega)
+    (by rw [hsp, eq]; omega) hmem0 a) a
 
 end Rv64mc.ProofF.Whir.SubspaceRoots

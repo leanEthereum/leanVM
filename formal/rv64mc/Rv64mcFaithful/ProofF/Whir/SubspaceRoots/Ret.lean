@@ -27,13 +27,13 @@ open Rv64mc.ProofF.Whir.SubspaceAt (total_upd ofNat_inj live_in_heap le_alignSiz
 def RetI (env : EnvH) (L : Link) (live : List Hole) (τ : Nat) (regs : Reg → Word) (m : MachineState)
     (R : Reg → Word) (M : MachineState) : Prop :=
   let n := (regs .x11).toNat
-  ∃ (rb : Hole) (g : LHeap) (X : MachineState) (lc lp rc rp len c0 c1 c2 : Word),
+  ∃ (rb : Hole) (g : LHeap) (X : MachineState) (lc rc rp len c0 c1 c2 : Word),
     KVecAtH M (regs .x10) ((st n n).1.map BF64.toBitVec) [rb] ∧ AllocAt env.alloc M g (rb :: live) ∧ rb ∉ live ∧
     rb.stop ≤ τ + Rv64mc.ProofF.Whir.rootsP regs m ∧
     FrameW (HeapW env live [] (SretOut GenF.Layouts.Vec.byteSize) regs m) m M ∧ env.Static M ∧ M.code = m.code ∧
     R .x2 = spR (regs .x2) ∧
-    ∀ a, spR (regs .x2) ≤ a → M.getMem a = ((((outC X (regs .x2) regs (L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo) lc lp
-      (regs .x11) rc rp len).setMem (regs .x10) c0).setMem (regs .x10 + 8#64) c1).setMem (regs .x10 + 16#64)
+    ∀ a, spR (regs .x2) ≤ a → M.getMem a = ((((stores X (regs .x2) (exitList regs (L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo)
+      lc rc rp len)).setMem (regs .x10) c0).setMem (regs .x10 + 8#64) c1).setMem (regs .x10 + 16#64)
           c2).getMem a
 
 /-- **A `Vec<K>` from its header's and its buffer's words.** -/
@@ -82,7 +82,6 @@ theorem ret_post {env : EnvH} {live : List Hole} {τ : Nat} {regs r' : Reg → W
     rw [rust_eq]
     exact ⟨[rb], hv, List.Perm.refl _, by simpa using hrb⟩
 
-set_option maxHeartbeats 4000000 in
 set_option rv_sym.heap true in
 theorem ret {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
     {live : List Hole} {τ : Nat} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {regs : Reg → Word}
@@ -95,11 +94,11 @@ theorem ret {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i
         rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
     {R : Reg → Word} {M : MachineState} (hI : RetI env L live τ regs m R M) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1036, ret, regs .x2⟩ :: rest, R, M⟩ := by
-  obtain ⟨rb, g, X, lc, lp, rc, rp, len, c0, c1, c2, hv, hA, hrb, hst, hF, hS, hcode, h2, hmem⟩ := hI
+  obtain ⟨rb, g, X, lc, rc, rp, len, c0, c1, c2, hv, hA, hrb, hst, hF, hS, hcode, h2, hmem⟩ := hI
   obtain ⟨hs8, hs1, hs2⟩ := hslot
   have e8 : (regs .x10 + 8#64).toNat = (regs .x10).toNat + 8 := toNat_add_ofNat (by omega)
   have e16 : (regs .x10 + 16#64).toNat = (regs .x10).toNat + 16 := toNat_add_ofNat (by omega)
-  simp only [spR, outC, outList, stores] at h2 hmem
+  simp only [spR, exitList, stores] at h2 hmem
   rv_introT h2
   rv_symTH hp with [hlim]
   · exact hF

@@ -24,7 +24,7 @@ open LeanVM.Parameters
 open Rv64mc.GenF.Verifier.Whir.SubspaceRoots (Link tmpl)
 open Rv64mc.ProofF.Whir.SubspaceAt (total_upd ofNat_inj live_in_heap le_alignSize subK)
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 2600000 in -- six executor stretches per word, clmul inlined and the square named between
 set_option maxRecDepth 8192 in
 set_option rv_sym.heap true in
 theorem inner {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))

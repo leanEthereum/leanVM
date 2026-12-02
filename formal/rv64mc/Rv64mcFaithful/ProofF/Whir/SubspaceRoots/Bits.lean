@@ -49,7 +49,6 @@ theorem msb_byte (y : BitVec 64) : (BitVec.setWidth 32 (BitVec.setWidth 64 (BitV
   rw [BitVec.msb_eq_getLsbD_last]
   simp
 
-set_option maxHeartbeats 1000000 in
 -- 64 bits, each through four stages
 /-- **The root's reversal network reverses the bits.** -/
 theorem reverse_netR (x : BitVec 64) :

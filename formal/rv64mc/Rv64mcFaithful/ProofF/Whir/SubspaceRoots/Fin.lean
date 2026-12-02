@@ -21,7 +21,6 @@ open LeanVM.Parameters
 open Rv64mc.GenF.Verifier.Whir.SubspaceRoots (Link tmpl)
 open Rv64mc.ProofF.Whir.SubspaceAt (total_upd ofNat_inj live_in_heap le_alignSize subK)
 
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
 set_option rv_sym.heap true in
 theorem fin {env : EnvH} (hae : env.alloc = AllocEnv.image) {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link}
@@ -39,7 +38,7 @@ theorem fin {env : EnvH} (hae : env.alloc = AllocEnv.image) {p : Lprog (Op Reg) 
   obtain ⟨rcap, lc, rp, lp, lbs, g, X, hlc, hF, hS, hcode, hRW, hr1, hr2, hA, hrf, hlf, hhi, hn28, hrp8, h2, h7,
     hmem⟩ := hI
   have hmem0 := hmem
-  simp only [spR, outC, outList, stores] at h2 hmem
+  simp only [spR, exitList, stores] at h2 hmem
   obtain ⟨hs8, hs1, hs2⟩ := hslot
   simp only [GenF.Layouts.Vec.byteSize] at hs2
   have e8 : (regs .x10 + 8#64).toNat = (regs .x10).toNat + 8 := toNat_add_ofNat (by omega)
@@ -87,7 +86,7 @@ theorem fin {env : EnvH} (hae : env.alloc = AllocEnv.image) {p : Lprog (Op Reg) 
           simp at this; omega
       · exact h
     obtain ⟨hn0, rfl, rfl⟩ := hn0
-    refine hret _ _ ⟨⟨rp.toNat, alignSize (8 * rcap)⟩, g, X, _, lp, _, rp, _, _, _, _, hv,
+    refine hret _ _ ⟨⟨rp.toNat, alignSize (8 * rcap)⟩, g, X, _, _, rp, _, _, _, _, hv,
       allocAt_keep hA hFs fun a ha => ⟨by omega, by omega⟩, hrf, ?_,
       ((hF.setMem (HeapW.out ⟨le_refl _, by simp only [GenF.Layouts.Vec.byteSize]; omega⟩)).setMem
         (HeapW.out ⟨by omega, by simp only [GenF.Layouts.Vec.byteSize]; omega⟩)).setMem
@@ -193,7 +192,7 @@ theorem fin {env : EnvH} (hae : env.alloc = AllocEnv.image) {p : Lprog (Op Reg) 
       omega
     · rw [hheap] at h; omega
     · exact h3 _ (List.mem_cons_self ..) (by simp only [Hole.Mem, Hole.stop]; omega)
-  refine hret _ _ ⟨⟨rp.toNat, alignSize (8 * rcap)⟩, h', X, BitVec.ofNat 64 (regs .x11).toNat, lp,
+  refine hret _ _ ⟨⟨rp.toNat, alignSize (8 * rcap)⟩, h', X, BitVec.ofNat 64 (regs .x11).toNat,
     BitVec.ofNat 64 rcap, rp, BitVec.ofNat 64 ((regs .x11).toNat + 1), BitVec.ofNat 64 rcap, rp,
     BitVec.ofNat 64 ((regs .x11).toNat + 1), ?_, hA2, hrf, ?_, ?_, ?_, ?_, rfl, fun a ha => ?_⟩
   · have ne8 : regs .x10 ≠ regs .x10 + 8#64 := fun h => by have := congrArg BitVec.toNat h; omega

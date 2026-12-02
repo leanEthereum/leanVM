@@ -60,6 +60,17 @@ def outList (regs : Reg → Word) (A lc lp nw rc rp len : Word) : List (Word × 
     (0xffffffffffffff60#64, 0x0f0f0f0f0f0f0f0f#64), (0xffffffffffffff68#64, rc), (0xffffffffffffff70#64, rp),
     (0xffffffffffffff78#64, len)]
 
+/-- **The frame's words the exit reads**: the saves, the allocator's `HoleList` and static, the layer's capacity
+word, the result's slot, the roots' header. -/
+def exitList (regs : Reg → Word) (A lc rc rp len : Word) : List (Word × Word) :=
+  [(0xfffffffffffffff8#64, regs .x1), (0xfffffffffffffff0#64, regs .x8), (0xffffffffffffffe8#64, regs .x9),
+    (0xffffffffffffffe0#64, regs .x18), (0xffffffffffffffd8#64, regs .x19), (0xffffffffffffffd0#64, regs .x20),
+    (0xffffffffffffffc8#64, regs .x21), (0xffffffffffffffc0#64, regs .x22), (0xffffffffffffffb8#64, regs .x23),
+    (0xffffffffffffffb0#64, regs .x24), (0xffffffffffffffa8#64, regs .x25), (0xffffffffffffffa0#64, regs .x26),
+    (0xffffffffffffff98#64, regs .x27), (0xfffffffffffffe38#64, A + 8#64), (0xfffffffffffffe40#64, A),
+    (0xfffffffffffffe48#64, lc), (0xfffffffffffffe50#64, regs .x10), (0xffffffffffffff68#64, rc),
+    (0xffffffffffffff70#64, rp), (0xffffffffffffff78#64, len)]
+
 /-- The frame's words across the outer loop over `X`. -/
 def outC (X : MachineState) (top : Word) (regs : Reg → Word) (A lc lp nw rc rp len : Word) : MachineState :=
   stores X top (outList regs A lc lp nw rc rp len)
@@ -182,7 +193,7 @@ def PushI (env : EnvH) (L : GenF.Verifier.Whir.SubspaceRoots.Link) (live : List 
       (regs .x2) (hdrL rcap rp)).getMem a
 
 /-- **The exit** (index 998): the roots after `n` passes in a buffer of `rcap` words at `rp`; the layer's block
-(none where `n = 0`, its capacity word `lc` then `0`) still in use; the frame's words over `X`. -/
+(none where `n = 0`, its capacity word `lc` then `0`) still in use; the words the exit reads over `X`. -/
 def ExitI (env : EnvH) (L : GenF.Verifier.Whir.SubspaceRoots.Link) (live : List Hole) (τ : Nat)
     (regs : Reg → Word) (m : MachineState) (R : Reg → Word) (M : MachineState) : Prop :=
   let n := (regs .x11).toNat
@@ -194,8 +205,8 @@ def ExitI (env : EnvH) (L : GenF.Verifier.Whir.SubspaceRoots.Link) (live : List 
     (⟨rp.toNat, alignSize (8 * rcap)⟩ : Hole) ∉ live ∧ (∀ b ∈ lbs, b ∉ live) ∧
     g.list.hi ≤ τ + alignSize (8 * lc) + 16 * rcap ∧ n < 2 ^ 28 ∧ rp.toNat % 8 = 0 ∧
     R .x2 = spR (regs .x2) ∧ R .x7 = lp ∧
-    ∀ a, spR (regs .x2) ≤ a → M.getMem a = (outC X (regs .x2) regs (L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo)
-      (BitVec.ofNat 64 lc) lp (regs .x11) (BitVec.ofNat 64 rcap) rp (BitVec.ofNat 64 (n + 1))).getMem a
+    ∀ a, spR (regs .x2) ≤ a → M.getMem a = (stores X (regs .x2) (exitList regs (L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo)
+      (BitVec.ofNat 64 lc) (BitVec.ofNat 64 rcap) rp (BitVec.ofNat 64 (n + 1)))).getMem a
 
 /-- **Stores agree where their bases agree.** -/
 theorem stores_congr {M Y : MachineState} {sp top : Word} (h : ∀ a, sp ≤ a → M.getMem a = Y.getMem a) :

@@ -59,7 +59,6 @@ theorem root_succ (n i : Nat) (h : i < n) :
   rw [he]
   simp
 
-set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
 set_option rv_sym.heap true in
 theorem tail {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))

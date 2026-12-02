@@ -32,7 +32,6 @@ theorem getLastD_eq {l : List K} {k : Nat} (h : l.length = k + 1) : l[k]'(by ome
   rw [List.getLastD_eq_getLast?, List.getLast?_eq_some_getLast hne]
   simp [List.getLast_eq_getElem, h]
 
-set_option maxHeartbeats 4000000 in
 set_option rv_sym.heap true in
 theorem outer {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
     {live : List Hole} {τ : Nat} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame}
