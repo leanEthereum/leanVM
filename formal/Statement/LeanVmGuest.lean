@@ -97,8 +97,8 @@ def daClaimDigest (claim : DaClaim) : Digest256 :=
 def zeroDigest : Digest256 := Vector.replicate 4 0
 
 /-- The bytes `statementDigest iv statement` hashes: the IV, the leanXMSS and leanSPHINCS
-claims' digests, the DA digest, then the deferred claim's cells, each as its two lanes. Each list's
-digest binds its length through Keccak's padding. -/
+claims' digests, the DA digest, then the deferred claim's words (`BytecodeClaim.toWords`), each
+as its two lanes. Each list's digest binds its length through Keccak's padding. -/
 def statementPreimage (iv : Digest256) (statement : NodeStatement) : List UInt8 :=
   digestBytes iv ++
     digestBytes (claimListDigest HashSig.PublicKey.toBytes statement.claims.xmss) ++

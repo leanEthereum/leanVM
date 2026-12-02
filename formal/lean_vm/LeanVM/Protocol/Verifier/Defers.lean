@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Protocol.Verifier.DeferredShape
-public import Statement.Verifier.Lib
 public import Statement.LeanVm
 import LeanVM.Protocol.WithHashBridge
 
@@ -180,7 +179,7 @@ theorem run_claimed_of_computed (k : Unit → VerifierProgram Bool) {st : Verifi
         and_self, ↓reduceIte]
     obtain ⟨u, hu, -⟩ := VerifierProgram.returns_bind (VerifierProgram.returns_of_run H F hrun)
     rw [verifyExecution_claims] at hu
-    exact ⟨⟨y.bytecodePoint, y.value⟩, ⟨verifyExecution_pow hu, hv⟩, hrun⟩
+    exact ⟨⟨y.bytecodePoint, y.value⟩, ⟨(verifyExecution_shaped hu).2, hv⟩, hrun⟩
   · exfalso
     simp only [computedBytecodeValue, VerifierProgram.require, hv, ↓reduceIte,
       VerifierProgram.bind] at h

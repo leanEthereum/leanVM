@@ -229,7 +229,7 @@ pub fn aggregate<P: Prover>(
                 }
             }
         }
-        hints.push("child_defer", carried[i].cells());
+        hints.push("child_defer", carried[i].to_words());
         let child_da = verifier::da::digest(claims.da_commitment);
         hints.push("child_da", hash_to_scalars(&child_da).to_vec());
         hints.extend(verified?);

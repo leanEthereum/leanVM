@@ -53,8 +53,7 @@ theorem children_sound {bytecode : List K} {s : NodeStatement} {w : NodeWitness}
   by_cases hw : w.children = []
   · exact Or.inl fun c hc ↦ absurd hc (by simp [hw])
   simp only [hw, ↓reduceIte] at hbat
-  rcases batch_sound hbat.2 hs (fun c hc ↦ (hbat.1.2.2 c hc).1) (fun c hc ↦ (hbat.1.2.2 c hc).2)
-    with hok | hbad
+  rcases batch_sound hbat.2 hs hbat.1.2.2 with hok | hbad
   · refine Or.inl fun c hc ↦ ?_
     obtain ⟨hfr, hcar⟩ := hok _ (List.mem_map.mpr ⟨c, hc, rfl⟩)
     exact ⟨verify_of_verifyDeferred hfr (hch c hc), hcar⟩

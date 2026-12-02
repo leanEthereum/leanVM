@@ -477,7 +477,7 @@ theorem someGap_of_false (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length)
     (hn : ¬ ∀ c ∈ cs, c.freshClaim.Holds bytecode ∧ c.carriedClaim.Holds bytecode) :
     SomeGap bytecode cs := by
   by_contra hz
-  refine hn (holds_of_gaps (fun g hg ↦ ?_) hb.symm (fun c hc ↦ (hs c hc).1) fun c hc ↦ (hs c hc).2)
+  refine hn (holds_of_gaps (fun g hg ↦ ?_) hb.symm hs)
   by_contra h
   exact hz ⟨g, hg, h⟩
 

@@ -9,7 +9,6 @@
 module
 
 public import LeanVM.Facts.Verifier
-public import Statement.Verifier.Lib
 public import LeanVM.Protocol.Verifier.Claims
 import LeanVM.Protocol.Compile.Prog
 import LeanVM.Protocol.WithHash
