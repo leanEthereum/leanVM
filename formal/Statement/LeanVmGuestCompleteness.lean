@@ -71,7 +71,8 @@ def GuestExecutionComplete : Prop :=
   ∀ (statement : NodeStatement) (witness : NodeWitness),
     NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) statement witness →
     DeployedLimits statement witness →
-    (∃ execution, guestExecution guestProgram statement witness = .ok execution ∧
+    (∃ execution : Execution guestProgram,
+      guestExecution guestProgram statement witness = .ok execution ∧
       ValidExecution guestProgram
         (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) statement)) execution ∧
       execution.committedSize ≤ 2 ^ 30) ∨

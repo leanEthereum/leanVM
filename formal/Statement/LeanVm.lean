@@ -119,7 +119,7 @@ statement and proof, and the execution `extractor` extracts from the transcript 
 not a valid execution of the program on the public input (no execution, `none`, is a break). -/
 def BreaksKnowledgeSoundness (extractor : StraightLineExtractor) (outcome : ExperimentOutcome) :
     Prop :=
-  outcome.accepted ∧ ¬ ∃ execution,
+  outcome.accepted ∧ ¬ ∃ execution : Execution outcome.program,
     extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
       ValidExecution outcome.program outcome.input execution
 

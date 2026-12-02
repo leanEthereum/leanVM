@@ -60,7 +60,7 @@ variable [Fintype S] [SampleableType S]
 `excludedPoints` covers `S` (which the lazy permutation never needs: a full range is a full domain).
 -/
 noncomputable def uniformAvoiding (excludedPoints : List S) : ProbComp S :=
-  if h : ∃ y, y ∉ excludedPoints then
+  if h : ∃ y : S, y ∉ excludedPoints then
     letI : Nonempty {y // y ∉ excludedPoints} := ⟨⟨h.choose, h.choose_spec⟩⟩
     letI : SampleableType {y // y ∉ excludedPoints} :=
       SampleableType.subtype S (· ∉ excludedPoints)

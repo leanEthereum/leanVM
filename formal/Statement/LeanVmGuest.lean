@@ -421,7 +421,7 @@ on the encoded program and execution within its budget, outputs the encoding of 
 explains the input (`ExplainsPublicInput`: an IV, the node statement the input commits to under it,
 and a witness holding it). -/
 def GuestKnowledgeSoundness (guestWitnessDecoder : CostMachine.Program) : Prop :=
-  ∀ input (execution : Execution Guest.guestProgram),
+  ∀ (input : PublicInput) (execution : Execution Guest.guestProgram),
     ValidExecution Guest.guestProgram input execution →
     ∃ decoding : Decoding,
       CostMachine.output guestWitnessDecoder (guestWitnessDecoderBudget execution)

@@ -89,10 +89,10 @@ and the forgery's verification are the game's, not charged to `q`. -/
 def StronglyUnforgeable
     (scheme : Scheme Seed PublicKey SecretKey SigningRequest SigningResponse Forgery)
     (maxSignings slack securityBits : ℕ) : Prop :=
-  ∀ q, ∀ adversary : PublicKey →
+  ∀ q : ℕ, ∀ adversary : PublicKey →
       OracleComp (RandomPermutationOracles + (SigningRequest →ₒ SigningResponse)) Forgery,
-    (∀ pk, QueryCostAtMost (adversary pk) adversaryPermutationCost q) →
-    (∀ pk, QueryCostAtMost (adversary pk) signingRequestCost maxSignings) →
+    (∀ pk : PublicKey, QueryCostAtMost (adversary pk) adversaryPermutationCost q) →
+    (∀ pk : PublicKey, QueryCostAtMost (adversary pk) signingRequestCost maxSignings) →
       Pr{let b ← runWithRandomPermutation (forgeryGame scheme adversary)}[b = true] ≤
         ((q : ℝ≥0∞) + slack) * (2 : ℝ≥0∞)⁻¹ ^ securityBits
 
