@@ -1,6 +1,6 @@
-capture.py --contracts k2open --cut open-fill --cut open-sumcheck --cut open-loops --cut open-seg --cut open-lane --cut open-inner --cut open-latch --cut open-ok --cut open-err --mutate k2open-cut-seg --seed 2122 --jobs 2 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words
-mode contracts, contracts k2open, mutations k2open-cut-seg, cuts open-fill,open-sumcheck,open-loops,open-seg,open-lane,open-inner,open-latch,open-ok,open-err, windows on, seed 2122, 2 runs
-run chain4-rate1: 38700 words, 184831937 steps, 142s, halt 0; allocations 11221, frees 11221
+capture.py --contracts k2open --cut open-fill --cut open-sumcheck --cut open-loops --cut open-seg --cut open-lane --cut open-inner --cut open-latch --cut open-ok --cut open-err --mutate k2open-cut-seg --seed 2143 --jobs 2 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words
+mode contracts, contracts k2open, mutations k2open-cut-seg, cuts open-fill,open-sumcheck,open-loops,open-seg,open-lane,open-inner,open-latch,open-ok,open-err, windows on, seed 2143, 2 runs
+run chain4-rate1: 38700 words, 184831937 steps, 110s, halt 0; allocations 11221, frees 11221
   cut open-fill: held 10
   cut open-inner: held 4800
   cut open-lane: held 75
@@ -12,7 +12,7 @@ run chain4-rate1: 38700 words, 184831937 steps, 142s, halt 0; allocations 11221,
   cut open-seg FAILED: segment 1 of 1
   cut open-seg FAILED: row at segment 1
   cut open-seg FAILED: segment 2 of 2
-run hint-rate4: 16152 words, 113321094 steps, 75s, halt 0; allocations 8592, frees 8592
+run hint-rate4: 16152 words, 113321094 steps, 66s, halt 0; allocations 8592, frees 8592
   cut open-fill: held 10
   cut open-inner: held 4800
   cut open-lane: held 75
@@ -28,5 +28,5 @@ OpenC: 4 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0,
   call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
     Verifier.Keccak.VerifyKeccak (Verifier.Keccak.Open) 80022f6c | res caller stack; t caller stack; claim caller stack; depth 12 first 1 count 1 | Pre held: 2
     Verifier.Keccak.VerifyKeccak (Verifier.Keccak.Open) 80023154 | res caller stack; t caller stack; claim caller stack; depth 12 first 0 count 2 | Pre held: 2
-summary: contracts k2open, 2 runs, 4 calls checked, 6 failures (Pre 0, other 0), 0 shadow/ABI errors, 6 cut failures, Model route 0 checked 0 failures, 142s (OpenC 4 calls, Pre fails 0, other failures 0)
+summary: contracts k2open, 2 runs, 4 calls checked, 6 failures (Pre 0, other 0), 0 shadow/ABI errors, 6 cut failures, Model route 0 checked 0 failures, 110s (OpenC 4 calls, Pre fails 0, other failures 0)
 rc=1

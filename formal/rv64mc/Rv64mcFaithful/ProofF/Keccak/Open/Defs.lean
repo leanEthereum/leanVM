@@ -23,9 +23,10 @@
   * `|point| - pack_bits < 59`: `eq_kernel`'s own bound (`Pending.EqKernelC`);
   * `count ≤ 2^(|point| - pack_bits)` and `25 (first + count) ≤ 2^slotBits`: the two `panic_bounds_check`s, the
     segment kernel's and the slot kernel's indices (every index the loops reach is below these);
-  * `|weights| ≤ 1600`: at most 25 lanes, so the slot index `25 (first + segment) + lane` stays below the bound above.
+  * `|weights| = 1600` (`KeccakSized`): 25 whole lanes of 64, so the slot index `25 (first + segment) + lane` stays
+    below the bound above and every chunk is a whole one.
   At `verify_keccak`'s two sites (`first, count` = `1, segments - 1` and `0, segments`) all hold at the shape `walk`
-  passes (`keccak_shape`: `depth = 12`), with the claims `KeccakSized`: `wk2-defence.md` traces each.
+  passes (`keccak_shape`: `depth = 12`), with the claims `KeccakSized`: `campaign/faithful/wk2-defence.md` traces each.
 
   Peak `openP`: the equalities, `sumcheck`'s peak (`Pending.scP 3 slotBits`, the slot's buffer in it) and the two
   kernels' peaks (`Pending.ekP`); drift: the slot's buffer (`Pending.scD slotBits`) above the equalities it was
@@ -56,24 +57,28 @@ def tailOf (c : KeccakClaim) (logSteps : Nat) : Nat := c.point.length - (logStep
 def vecPtrAt (regs : Reg → Word) (m : MachineState) (o : Nat) : Word :=
   m.getMem (regs .x14 + BitVec.ofNat 64 (o + GenF.Layouts.Vec.ptr))
 
-/-- **A claim's buffer the code reads by doublewords**: its pointer 8-aligned, its `16 n` bytes in a window. -/
-def BufRd (ptr : Word) (n : Nat) : Prop := ptr.toNat % 8 = 0 ∧ inWindow ptr (GenF.Layouts.E.byteSize * n) = true
+/-- **A claim's buffer the code reads by doublewords**: empty, or its pointer 8-aligned and its `16 n` bytes in a
+window. -/
+def BufRd (ptr : Word) (n : Nat) : Prop :=
+  n = 0 ∨ (ptr.toNat % 8 = 0 ∧ inWindow ptr (GenF.Layouts.E.byteSize * n) = true)
 
 /-- **`open`'s precondition**, owning nothing: the transcript `t` at `a1` owning `bs` through its proof and the
 result slot at `a0` as T's heap-using transcript methods ask them (`TranscSlotPre`: the transcript writable and off
 the free heap, its proof's blocks in use, the slot 8-aligned, writable, off the free heap and apart from the
-transcript, the `Proof` and its blocks), the slot moreover on the caller's stack, so that no allocation or free
-reaches it; the claim `c` at `a4` owning `bsc`: its 88-byte header on the caller's stack or inside
-a block in use (`HdrAtN`), its blocks in use and apart from the transcript, apart from the slot, its `point` and
-`weights` buffers 8-aligned and in a window; the value `v`'s limbs in `a7`, `t3`; and the bounds that rule out every
-panic. -/
+transcript, the `Proof` and its blocks), the slot and the transcript's 360 bytes moreover on the caller's stack, so
+that no allocation, free or store into a block reaches them; the claim `c` at `a4` owning `bsc`: its 88-byte header
+on the caller's stack or inside a block in use (`HdrAtN`) and in a window (`ReadOk`), its blocks in use and apart
+from the transcript, apart from the slot, its `point` and `weights` buffers 8-aligned and in a window, `1600` weights
+(`KeccakSized`: 25 whole lanes); the value `v`'s limbs in `a7`, `t3`; and the bounds that rule out every panic. -/
 def OpenPre (env : EnvH) (t : Model.TState) (bs : List Hole) (c : KeccakClaim) (bsc : List Hole) (v : E)
     (live own : List Hole) (_τ : Nat) (regs : Reg → Word) (m : MachineState) : Prop :=
   own = [] ∧
     TranscSlotPre env live bs (regs .x2) (regs .x11) (regs .x10) GenF.Layouts.ResultLayerOut.byteSize t m ∧
     (regs .x2).toNat ≤ (regs .x10).toNat ∧ (regs .x10).toNat + GenF.Layouts.ResultLayerOut.byteSize ≤ 0xc0000000 ∧
+    (regs .x2).toNat ≤ (regs .x11).toNat ∧ (regs .x11).toNat + GenF.Layouts.Transcript.byteSize ≤ 0xc0000000 ∧
     KeccakClaimAtH m (regs .x14) c bsc ∧ (∀ b ∈ bsc, b ∈ live) ∧
     Drop.Claim.HdrAtN live [] (regs .x2) (regs .x14).toNat GenF.Layouts.KeccakClaim.byteSize ∧
+    ReadOk env (regs .x2) (regs .x14) GenF.Layouts.KeccakClaim.byteSize ∧
     (∀ b ∈ bsc, ApartB (regs .x11) GenF.Layouts.Transcript.byteSize b) ∧
     Spec.Transcript.Apart (regs .x14) GenF.Layouts.KeccakClaim.byteSize (regs .x10)
       GenF.Layouts.ResultLayerOut.byteSize ∧
@@ -83,7 +88,7 @@ def OpenPre (env : EnvH) (t : Model.TState) (bs : List Hole) (c : KeccakClaim) (
     regs .x17 = (Model.limbs v).1 ∧ regs .x28 = (Model.limbs v).2 ∧
     (regs .x13).toNat ≤ 24 ∧ 4 ≤ (regs .x12).toNat ∧ (regs .x12).toNat - 4 ≤ c.point.length ∧
     tailOf c (regs .x12).toNat < 59 ∧ (regs .x16).toNat ≤ 2 ^ tailOf c (regs .x12).toNat ∧
-    25 * ((regs .x15).toNat + (regs .x16).toNat) ≤ 2 ^ (shapeOf regs).slotBits ∧ c.weights.length ≤ 1600
+    25 * ((regs .x15).toNat + (regs .x16).toNat) ≤ 2 ^ (shapeOf regs).slotBits ∧ c.weights.length = 1600
 
 /-- **`open`'s panic**: `sumcheck`'s (`sumcheckFail`, `absorb`'s assertion), its first and only transcript call, of
 degree `3` over `slotBits` rounds without equalities from the value `v`; no other callee can panic under `OpenPre`. -/

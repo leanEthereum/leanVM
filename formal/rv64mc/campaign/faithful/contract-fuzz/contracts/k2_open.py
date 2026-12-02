@@ -1,14 +1,21 @@
 # `keccak::open` (`ProofF/Keccak/Open/Defs.lean`'s `OpenC`) and its cut predicates (`Open/Cuts.lean`), wave K2.
-# The contract: `Pre` (the result slot and the transcript writable, `depth <= 24`, the point long enough, the
-# segments and slots in range, at most 1600 weights), the post (the row is `Model.openRow` of the two kernels, the
-# slot's `Vec` fresh and `slotBits` long, the returned block the slot's buffer; `Err` with the niche and nothing
-# allocated), `HeapStop` at `P`. Each cut predicate checks the frame, the registers and the row at its label against
-# the Model's values. `MUT`: `k2open-row-off` (the reference row's first element perturbed), `k2open-cut-seg` (the
-# segment cut expects one segment more). Standard library only.
-from contracts.common import Contract, dst_ok, in_window, stop_exact, BOT, TOP, STACKTOP, MUT
+# The contract: `Pre` (`TranscSlotPre`, the slot and the transcript on the caller's stack, the claim's header `HdrAtN`
+# and readable, its blocks apart from the transcript, its buffers' windows, `depth <= 24`, the point long enough, the
+# segments and slots in range, 1600 weights), the post (`Ok` exactly where the Model's `sumcheck` succeeds: the slot
+# and the value the Model's, the transcript at its next state, the row `Model.openRow` of the two kernels, the
+# returned block the slot's buffer; `Err` exactly where it fails without a panic), the exact stop (no `Room`, or
+# `sumcheck`'s panic). Each cut predicate checks every conjunct of its Lean cut: the frame and registers, `Wins`, the
+# static data, the blocks in use and the top (`Hp`; `FrameW` is capture's continuous frame check), the transcript
+# against the Model's state (`Tr0`, `Mid`), the claim kept, the kernels' buffers, and the row. The seg, lane, inner
+# and latch cuts are checked on a call's first three visits and one in 61 after. `MUT`: `k2open-row-off` (the post's
+# reference row), `k2open-cut-seg` (a cut), `k2open-pre-weights` (`Pre`: 1599 weights wanted), `k2open-stop-nofail`
+# (the stop: the panic not allowed), `k2open-errcut-model` (the `Err` cut), `k2open-err-ok` (the `Err` post).
+# Standard library only.
+from contracts.common import Contract, dst_ok, read_ok, in_window, stop_exact, BOT, TOP, STACKTOP, MUT
 from contracts.k2_pending import open_fail
-from contracts.t2 import collect_p
-from contracts.t2b import heap_pre, sumcheck_p
+from contracts.t2 import collect_p, read_transcript, sponge_eq
+from contracts.t2b import heap_pre, sumcheck_p, sumcheck_ref
+import copy
 from contracts.field import e_mul
 from llff import align_size
 
@@ -20,6 +27,13 @@ MASKS = {0x298: 0xff00, 0x2a0: 0x0f0f0f0f0f0f0f0f, 0x2a8: 0xff000000, 0x2b0: 0x3
          0x2b8: 0x5555555555555555, 0x2c0: 0x8888888888888888, 0x2c8: 0x4444444444444444,
          0x2d0: 0x1111111111111111, 0x180: 0x2222222222222222}
 MK = [0x1111111111111111, 0x2222222222222222, 0x4444444444444444, 0x8888888888888888]
+
+
+DATA = [(0xa0000348, 1), (0xa0001f90, 3), (0xa0001f60, 3), (0xa0001f78, 3), (0xa0000033, 3)]
+
+
+def data_words(e):
+    return {a + 8 * k: e.peek(a + 8 * k) for a, n in DATA for k in range(n)}
 
 
 def L(n):
@@ -137,14 +151,18 @@ def pre_fail(a, sp, res, em=None, live=None):
         c, t = a['c'], a['t']
         if not (sp <= res and res + 1064 <= STACKTOP):
             return 'result slot not on the caller stack'
+        if not (sp <= t and t + 360 <= STACKTOP):
+            return 'transcript not on the caller stack'
         if live is not None and not hdr_at(live, sp, c, 88):
             return 'claim header'
+        if not read_ok(sp, c, 88):
+            return 'claim header window'
         for p_, z in claim_blocks(em, c):
             if not (t + 360 <= p_ or p_ + z <= t):
                 return 'a claim block meets the transcript'
         for o, n in ((0x18, len(a['point'])), (0x30, len(a['w']))):
             ptr = em.peek(c + o + 8)
-            if ptr % 8 or (n and not in_window(ptr, 16 * n)):
+            if n and (ptr % 8 or not in_window(ptr, 16 * n)):
                 return 'claim buffer at %x' % o
     ls, depth, first, count = a['ls'], a['depth'], a['first'], a['count']
     if res % 8 or not dst_ok(sp, res, 1064):
@@ -161,8 +179,8 @@ def pre_fail(a, sp, res, em=None, live=None):
         return 'count past the segments kernel'
     if 25 * (first + count) > 1 << slot_bits(depth):
         return 'slot index past the slots kernel'
-    if len(a['w']) > 1600:
-        return 'more than 1600 weights'
+    if len(a['w']) != (1599 if 'k2open-pre-weights' in MUT else 1600):
+        return 'weights not 1600'
     return None
 
 
@@ -206,12 +224,31 @@ class OpenC(Contract):
         a = args(c.regs, c.emu)
         a['proof'] = c.emu.peek(c.regs[11] + 328)
         a['fail'] = open_fail(c, c.regs[11], slot_bits(a['depth']), (c.regs[17], c.regs[28]))
+        t = copy.deepcopy(read_transcript(c.emu, c.regs[11]))
+        a['states'] = {'t': copy.deepcopy(t)}
+        k, pt, v1 = sumcheck_ref(c.emu, t, (c.regs[17], c.regs[28]), 3, [None] * slot_bits(a['depth']))
+        a['outcome'] = k
+        if k == 'ok':
+            a['states']['t1'] = copy.deepcopy(t)
+            a['slot'], a['v1'] = pt, v1
+        a.update(live0=dict(c.cap.live), tau=c.tau, data0=data_words(c.emu), hdr=c.emu.get_bytes(c.regs[14], 88),
+                 hash0={b: hash(c.emu.get_bytes(b, z)) for b, (z, _q) in c.cap.live.items()}, sp=c.sp)
         return a
 
     def post(self, c, r):
         em, res, a = c.emu, c.regs[10], c.data
         if em.peek(res) == M64:
+            if a['outcome'] != 'err' or a['fail'] or 'k2open-err-ok' in MUT:
+                return 'Err where the Model has %s' % a['outcome']
             return None
+        if a['outcome'] != 'ok':
+            return 'Ok where the Model has %s' % a['outcome']
+        r_ = tr_at(em, c.regs[11], a, 't1')
+        if r_:
+            return r_
+        if vec(em, em.peek(res + 8), em.peek(res + 16)) != a['slot'] or \
+                (em.peek(res + 0x418), em.peek(res + 0x420)) != tuple(a['v1']):
+            return 'the slot or the value is not the Model\'s'
         if em.peek(c.regs[11] + 328) != a['proof']:
             return 'the transcript proof pointer moved'
         cap, ptr, ln = em.peek(res), em.peek(res + 8), em.peek(res + 16)
@@ -231,7 +268,8 @@ class OpenC(Contract):
         return None
 
     def stop(self, c, x, mem):
-        return stop_exact(c, x, self.P(c), bool(c.data and c.data.get('fail')))
+        fail = bool(c.data and c.data.get('fail')) and 'k2open-stop-nofail' not in MUT
+        return stop_exact(c, x, self.P(c), fail)
 
     def bufs(self, c, r):
         em, res = c.emu, c.regs[10]
@@ -258,6 +296,120 @@ class OpenC(Contract):
 
 
 # ---- cut predicates ----
+def _call(cap):
+    """The current `open` frame and its contract call's snapshot, or `(f, None)`."""
+    f = cap.stack[-1]
+    for cc in f.cons or []:
+        if cc.con.name == 'OpenC' and cc.data is not None:
+            return f, cc.data
+    return f, None
+
+
+def tr_at(e, tr, d, stage):
+    """`Tr0`/`Mid`'s transcript: at the Model's state `stage` (`t` before `sumcheck`, `t1` after)."""
+    want = d['states'].get(stage)
+    if want is None:
+        return 'Tr: the Model does not reach %s' % stage
+    got = read_transcript(e, tr)
+    for k in ('proof', 'off', 'opening', 'checked'):
+        if got[k] != want[k]:
+            return 'Tr: %s at %s' % (k, stage)
+    return None if sponge_eq(e, tr, want['sponge']) else 'Tr: sponge at %s' % stage
+
+
+def wins_ok(f, d):
+    """`Wins`: the slot and the transcript on the caller's stack, the claim's header readable."""
+    R, top = f.regs, f.sp
+    if not (top <= R[10] and R[10] + 1064 <= STACKTOP and top <= R[11] and R[11] + 360 <= STACKTOP):
+        return 'Wins: slot or transcript'
+    return None if read_ok(top, R[14], 88) else 'Wins: claim header'
+
+
+def base_ok(cap, f, d, spent, cut):
+    """`Fr`'s static part and the cut's `Hp`: the entry's blocks all in use with their sizes and words, every other
+    block the call's own ending at most `spent` above `τ`, the top too, the static data's words as at the entry
+    (`FrameW` is capture's continuous frame check of the call in flight)."""
+    live, live0, tau = cap.live, d['live0'], d['tau']
+    for b, (z, _q) in live0.items():
+        if b not in live or live[b][0] != z:
+            return 'Hp: an entry block was freed or changed'
+        if cut in ('open-sumcheck', 'open-loops', 'open-ok', 'open-err') and hash(cap.get_bytes(b, z)) != d['hash0'][b]:
+            return 'Hp: a word of an entry block changed'
+    for b, (z, _q) in live.items():
+        if b not in live0 and b + z > tau + spent:
+            return 'Hp: a block of the call ends above tau + spent'
+    if cap.hi > tau + spent:
+        return 'Hp: the top above tau + spent'
+    if data_words(cap) != d['data0']:
+        return 'Static: a data word changed'
+    return wins_ok(f, d)
+
+
+def claim_kept(cap, f, d):
+    """`KeccakClaimAtH M a4 c bsc`: the header as at the entry (the buffers are entry blocks, `base_ok`)."""
+    return None if cap.get_bytes(f.regs[14], 88) == d['hdr'] else 'the claim header changed'
+
+
+def spent_of(d, stage):
+    sb = slot_bits(d['depth'])
+    a24 = align_size(24 * sb)
+    if stage == 0:
+        return a24
+    k = len(d['point']) - (d['ls'] - 4)
+    return a24 + align_size(16 * sb) + ek_d(k) + ek_d(sb)
+
+
+def eqb_ok(cap, f, d):
+    """`EqB`: the equalities' block at `x27`, fresh, `a24` bytes, apart from the transcript and its `Proof`."""
+    x, R = cap.x, f.regs
+    p_, sb = x[27], slot_bits(d['depth'])
+    if p_ not in cap.live or cap.live[p_][0] != align_size(24 * sb) or p_ in d['live0']:
+        return 'EqB: block'
+    if not (BOT <= p_ and p_ + 24 * sb <= TOP):
+        return 'EqB: outside the heap'
+    z, t, q = align_size(24 * sb), R[11], d['proof']
+    if not (p_ + z <= t or t + 360 <= p_) or not (p_ + z <= q or q + 48 <= p_):
+        return 'EqB: meets the transcript'
+    return None if (x[26], x[25]) == (sb, 24 * sb) else 'EqB: x25, x26'
+
+
+def mid_ok(cap, f, d, sp):
+    """`Mid`: the slot's `Vec` and the value as the Model's, the call's blocks exactly the slot's and the kernels'
+    (the slot's ending at most `a24 + scD` above `τ`), the transcript at `t1`, the kernels' buffers in the heap."""
+    if d['outcome'] != 'ok':
+        return 'Mid: the Model has %s' % d['outcome']
+    if vec(cap, cap.peek(sp + 0x20), cap.peek(sp + 0x28)) != d['slot'] or \
+            (cap.peek(sp + 0x10), cap.peek(sp + 0x8)) != tuple(d['v1']):
+        return 'Mid: slot or value'
+    sb = slot_bits(d['depth'])
+    own = {b for b in cap.live if b not in d['live0']}
+    want = {cap.peek(sp + 0x2e0), cap.peek(sp + 0x6f8)}
+    if cap.peek(sp + 0x18):
+        want.add(cap.peek(sp + 0x20))
+        bS = cap.peek(sp + 0x20)
+        if bS + cap.live[bS][0] > d['tau'] + align_size(24 * sb) + align_size(16 * sb):
+            return 'Mid: the slot buffer ends too high'
+    if own != want:
+        return 'Mid: the call\'s blocks'
+    for o, n in ((0x2e0, cap.peek(sp + 0x2e8)), (0x6f8, cap.peek(sp + 0x700))):
+        p_ = cap.peek(sp + o)
+        if p_ % 8 or not (BOT <= p_ and p_ + 16 * n <= TOP):
+            return 'HeapBuf at %x' % o
+    if cap.peek(sp + 0x700) != 1 << len(d['slot']):
+        return 'HeapBuf: the slot kernel length'
+    return tr_at(cap, f.regs[11], d, 't1') or proof_kept(cap, f)
+
+
+def full(name, stage, more):
+    """A cut's common parts: `Fr`'s static and windows, `Hp`, then the cut's own (`more`)."""
+    def pred(cap):
+        f, d = _call(cap)
+        if d is None:
+            return 'no OpenC snapshot'
+        r = base_ok(cap, f, d, spent_of(d, stage), name)
+        return r or more(cap)
+    return pred
+
 def frame_base(cap, f):
     """`Fr` (`Open/Cuts.lean`): the frame's `sp`, the saved registers, the result, `first`, `count`."""
     x, sp, R = cap.x, cap.x[2], f.regs
@@ -320,7 +472,7 @@ def cut_fill(cap):
     if ptr not in cap.live or cap.live[ptr][0] != align_size(24 * sb):
         return 'equalities block'
     k, rem = divmod(x[10] - ptr, 24)
-    if rem or not 0 <= k < sb or x[11] != ptr + 24 * (sb - 1):
+    if rem or not 0 <= k or k + 1 >= sb or x[11] != ptr + 24 * (sb - 1):
         return 'cursor'
     if any(cap.peek(ptr + 24 * j) != 0 for j in range(k)):
         return 'tags'
@@ -417,8 +569,6 @@ def headers(cap, f, sp, w):
 
 def cut_seg(cap):
     """`SegAt seg` at label 201: `seg < count` in `x12`, the row `openRow … first seg`."""
-    if not sample(cap, 'cut_seg'):
-        return None
     f = cap.stack[-1]
     r = frame_base(cap, f) or after_args(cap, f)
     if r:
@@ -452,8 +602,6 @@ def seg_pieces(cap, sp, a):
 def cut_lane(cap):
     """`LaneAt seg lane` at label 398: `x13` the slot index, `x6`, `x14`, `x15`, `x11` this chunk and what is left,
     `x12 = lane + 1`, the segment's pieces, the row through `lane` lanes."""
-    if not sample(cap, 'cut_lane'):
-        return None
     f = cap.stack[-1]
     r = frame_base(cap, f) or after_args(cap, f)
     if r:
@@ -492,8 +640,6 @@ def scale_pieces(cap, sp, sc):
 def cut_inner(cap):
     """`InnerAt seg lane z` at label 1188: the scale's 24 pieces, `x13` the row cursor `sp + 0x2f8 + 16 z`, `x12`
     the weight cursor (8 past the weight), the row through `z` positions."""
-    if not sample(cap, 'cut_inner'):
-        return None
     f = cap.stack[-1]
     r = frame_base(cap, f) or after_args(cap, f)
     if r:
@@ -521,8 +667,6 @@ def cut_inner(cap):
 
 def cut_latch(cap):
     """`ChunkDone seg lane` at label 1802: the row through lane `lane`."""
-    if not sample(cap, 'cut_latch'):
-        return None
     f = cap.stack[-1]
     r = frame_base(cap, f) or after_args(cap, f)
     if r:
@@ -563,14 +707,73 @@ def cut_err(cap):
     return None
 
 
-CUTS = {'open-fill': ('Verifier.Keccak.Open', L(65), cut_fill),
-        'open-sumcheck': ('Verifier.Keccak.Open', L(69), cut_sumcheck),
-        'open-loops': ('Verifier.Keccak.Open', L(123), cut_loops),
-        'open-seg': ('Verifier.Keccak.Open', L(201), cut_seg),
-        'open-lane': ('Verifier.Keccak.Open', L(398), cut_lane),
-        'open-inner': ('Verifier.Keccak.Open', L(1188), cut_inner),
-        'open-latch': ('Verifier.Keccak.Open', L(1802), cut_latch),
-        'open-ok': ('Verifier.Keccak.Open', L(1811), cut_ok),
-        'open-err': ('Verifier.Keccak.Open', L(1851), cut_err)}
+def chain(*preds):
+    def pred(cap):
+        for q in preds:
+            r = q(cap)
+            if r:
+                return r
+        return None
+    return pred
+
+
+def _d(cap):
+    return _call(cap)
+
+
+def tr0(cap):
+    """`Tr0`: the transcript at the entry's state."""
+    f, d = _call(cap)
+    return tr_at(cap, f.regs[11], d, 't')
+
+
+def eqb(cap):
+    f, d = _call(cap)
+    return eqb_ok(cap, f, d)
+
+
+def claim0(cap):
+    f, d = _call(cap)
+    return claim_kept(cap, f, d)
+
+
+def mid(cap):
+    f, d = _call(cap)
+    return mid_ok(cap, f, d, cap.x[2])
+
+
+def cursor168(cap):
+    """`InnerAt`/`LatchAt`'s `0x168`: this chunk's end, `P + 1024 lane + 16 |chunk|`."""
+    f, d = _call(cap)
+    sp = cap.x[2]
+    lane = cap.peek(sp + 0x170) - 1
+    n = min(64, len(d['w']) - 64 * lane)
+    return None if cap.peek(sp + 0x168) == cap.peek(sp + 0x70) + 1024 * lane + 16 * n else '0x168'
+
+
+def err_model(cap):
+    """`ErrAt`: the Model's `sumcheck` is `none` by an `Err` (not a panic)."""
+    f, d = _call(cap)
+    if 'k2open-errcut-model' in MUT:
+        return 'mutated'
+    return None if d['outcome'] == 'err' and cap.x[10] == M64 else 'ErrAt: the Model has %s' % d['outcome']
+
+
+def sampled(name, pred):
+    def p(cap):
+        return pred(cap) if sample(cap, name + '-full') else None
+    return p
+
+
+O = 'Verifier.Keccak.Open'
+CUTS = {'open-fill': (O, L(65), full('open-fill', 0, chain(eqb, tr0, cut_fill))),
+        'open-sumcheck': (O, L(69), full('open-sumcheck', 0, chain(eqb, tr0, claim0, cut_sumcheck))),
+        'open-loops': (O, L(123), full('open-loops', 1, chain(mid, claim0, cut_loops))),
+        'open-seg': (O, L(201), sampled('seg', full('open-seg', 1, chain(mid, cut_seg)))),
+        'open-lane': (O, L(398), sampled('lane', full('open-lane', 1, chain(mid, cut_lane)))),
+        'open-inner': (O, L(1188), sampled('inner', full('open-inner', 1, chain(mid, cursor168, cut_inner)))),
+        'open-latch': (O, L(1802), sampled('latch', full('open-latch', 1, chain(mid, cursor168, cut_latch)))),
+        'open-ok': (O, L(1811), full('open-ok', 1, chain(mid, cut_ok))),
+        'open-err': (O, L(1851), full('open-err', 0, chain(eqb, err_model, cut_err)))}
 
 CONTRACTS = {'k2open': [OpenC()]}

@@ -16,7 +16,7 @@
 
   ## Main definitions
 
-  * `Ctx`, `Fr`, `Al`, `Kept`, `Masks`, `Hp`, `Tr0`, `WAt`, `rowSeg`, `rowLane`, `rowInner`, `pieces`
+  * `Ctx`, `Wins`, `Fr`, `Al`, `HeapBuf`, `Kept`, `Masks`, `Hp`, `Tr0`, `WAt`, `rowSeg`, `rowLane`, `rowInner`, `pieces`
   * `FillAt`, `SumAt`, `LoopsAt`, `SegAt`, `LaneAt`, `InnerAt`, `LatchAt`, `OkAt`, `ErrAt`
 -/
 
@@ -113,6 +113,13 @@ def PiecesAt (X : Ctx) (M : MachineState) (hi : Nat) (x : E) : Prop :=
 
 /-! ## The frame -/
 
+/-- **The windows of the regions every part loads through**, constant over the call: the result slot and the
+transcript on the caller's stack, the claim's header readable. -/
+def Wins (X : Ctx) : Prop :=
+  X.top.toNat ≤ (X.regs .x10).toNat ∧ (X.regs .x10).toNat + GenF.Layouts.ResultLayerOut.byteSize ≤ 0xc0000000 ∧
+    X.top.toNat ≤ (X.regs .x11).toNat ∧ (X.regs .x11).toNat + GenF.Layouts.Transcript.byteSize ≤ 0xc0000000 ∧
+    ReadOk X.env X.top (X.regs .x14) GenF.Layouts.KeccakClaim.byteSize
+
 /-- **The frame** after the prologue: `sp`, the thirteen saved registers, the result's address, `first`, `count`;
 the memory outside the entry's write set kept, the static data, the code. -/
 def Fr (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
@@ -126,7 +133,7 @@ def Fr (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
     M.getMem (X.at_ 0x708) = X.regs .x27 ∧
     M.getMem (X.at_ 0x30) = X.regs .x10 ∧ M.getMem (X.at_ 0x78) = X.regs .x15 ∧
     M.getMem (X.at_ 0x80) = X.regs .x16 ∧
-    FrameW X.Wr X.m M ∧ X.env.Static M ∧ M.code = X.m.code
+    FrameW X.Wr X.m M ∧ X.env.Static M ∧ M.code = X.m.code ∧ Wins X
 
 /-- The allocator's static and its `HoleList` in the frame (labels 49, 61 on). -/
 def Al (X : Ctx) (M : MachineState) : Prop :=
@@ -141,12 +148,14 @@ def Kept (X : Ctx) (r : Reg → Word) : Prop :=
 def Hp (X : Ctx) (M : MachineState) (lv : List Hole) (δ : Nat) : Prop :=
   ∃ h, AllocAt X.env.alloc M h lv ∧ h.list.hi ≤ X.τ + δ
 
-/-- The equalities' block `eqb` at `x27`, fresh, with the blocks in use `eqb :: live`. -/
+/-- The equalities' block `eqb` at `x27`, fresh, with the blocks in use `eqb :: live`, apart from the transcript and
+its `Proof`, its `24 slotBits` bytes inside the heap (the fill's stores and `sumcheck`'s loads). -/
 def EqB (X : Ctx) (r : Reg → Word) (M : MachineState) (eqb : Hole) : Prop :=
   eqb.addr = (r .x27).toNat ∧ eqb.size = X.a24 ∧ eqb ∉ X.live ∧ Hp X M (eqb :: X.live) X.a24 ∧
     ApartB (X.regs .x11) GenF.Layouts.Transcript.byteSize eqb ∧
     ApartB (proofAddr X.m (X.regs .x11)) GenF.Layouts.Proof.byteSize eqb ∧
-    r .x26 = BitVec.ofNat 64 X.sb ∧ r .x25 = BitVec.ofNat 64 (24 * X.sb)
+    r .x26 = BitVec.ofNat 64 X.sb ∧ r .x25 = BitVec.ofNat 64 (24 * X.sb) ∧
+    X.env.alloc.bottom ≤ (r .x27).toNat ∧ (r .x27).toNat + 24 * X.sb ≤ X.env.alloc.top
 
 /-- The masks the loops keep in the frame (labels 183 to 191) and the four class masks in registers. -/
 def Masks (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
@@ -166,10 +175,11 @@ def Tr0 (X : Ctx) (M : MachineState) : Prop :=
   TranscriptAtH X.env M (X.regs .x11) X.t X.bs ∧
     proofAddr M (X.regs .x11) = proofAddr X.m (X.regs .x11)
 
-/-- **The fill loop's head** (label 65), `k` tags written: `x10` at tag `k < slotBits`, `x11` at the last. -/
+/-- **The fill loop's head** (label 65), `k` tags written: `x10` at tag `k`, `x11` at the last, `k + 1 < slotBits`
+(the loop stores tag `k`, then exits where it reached the last, which label 68 stores). -/
 def FillAt (X : Ctx) (k : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
   Fr X r M ∧ Al X M ∧ Kept X r ∧ r .x8 = 0xa0002008#64 ∧ Tr0 X M ∧
-    (∃ eqb, EqB X r M eqb) ∧ k < X.sb ∧ r .x10 = r .x27 + BitVec.ofNat 64 (24 * k) ∧
+    (∃ eqb, EqB X r M eqb) ∧ k + 1 < X.sb ∧ r .x10 = r .x27 + BitVec.ofNat 64 (24 * k) ∧
     r .x11 = r .x27 + BitVec.ofNat 64 (24 * (X.sb - 1)) ∧
     ∀ j < k, M.getMem (r .x27 + BitVec.ofNat 64 (24 * j)) = 0#64
 
@@ -187,6 +197,10 @@ def ErrAt (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
 
 /-! ## After `sumcheck`: `slot`, `v'`, `t'` its result -/
 
+/-- **A kernel's buffer** of `n` `E`s at `p`: 8-aligned, inside the heap (a block in use). -/
+def HeapBuf (X : Ctx) (_M : MachineState) (p : Word) (n : Nat) : Prop :=
+  X.env.alloc.bottom ≤ p.toNat ∧ p.toNat + 16 * n ≤ X.env.alloc.top ∧ p.toNat % 8 = 0
+
 /-- What every cut after `sumcheck` keeps: the slot's `Vec` (`bS`) at `0x18`, the value's limbs at `0x10`, `0x8`,
 the two kernels (`bSeg`, `bT`) at `0x2d8` and `0x6f0`, the blocks in use, the transcript at `t'`. -/
 def Mid (X : Ctx) (slot : List E) (v' : E) (t' : Model.TState) (M : MachineState)
@@ -199,7 +213,8 @@ def Mid (X : Ctx) (slot : List E) (v' : E) (t' : Model.TState) (M : MachineState
     (∀ b ∈ bS, b ∉ X.live ∧ b.stop ≤ X.τ + X.a24 + scD X.sb) ∧ (∀ b ∈ bSeg ++ bT, b ∉ X.live) ∧
     Hp X M (bT ++ bSeg ++ bS ++ X.live) (X.a24 + scD X.sb + ekD (X.c.point.length - X.pb) + ekD X.sb) ∧
     TranscriptAtH X.env M (X.regs .x11) t' X.bs ∧
-    proofAddr M (X.regs .x11) = proofAddr X.m (X.regs .x11)
+    proofAddr M (X.regs .x11) = proofAddr X.m (X.regs .x11) ∧
+    HeapBuf X M (M.getMem (X.at_ 0x2e0)) X.S.length ∧ HeapBuf X M (M.getMem (X.at_ 0x6f8)) (2 ^ slot.length)
 
 /-- **The loops' set-up** (label 123): `Mid`, the row zero. -/
 def LoopsAt (X : Ctx) (slot : List E) (v' : E) (t' : Model.TState) (r : Reg → Word) (M : MachineState) : Prop :=
@@ -253,7 +268,7 @@ def LaneAt (X : Ctx) (slot : List E) (v' : E) (t' : Model.TState) (seg lane : Na
     EListAtH M (X.at_ 0x2f0) ((rowLane X.S (Model.eqKernelRust slot) X.W X.first seg lane).map Model.limbs)
 
 /-- **The inner loop's head** (label 1188): position `z` of lane `lane`; `0x168`, `0x170`, `0x178` the lane
-cursor (the next chunk, `lane + 1`, the weights left), `0x188` the chunk's end plus 8, `0x190 .. 0x248` the scale's
+cursor (this chunk's end, `lane + 1`, the weights left), `0x188` the chunk's end plus 8, `0x190 .. 0x248` the scale's
 pieces; `x13` the row cursor `sp + 0x2f8 + 16 z`, `x11` the weight cursor (8 past weight `z`); the row after `z`
 positions. -/
 def InnerAt (X : Ctx) (slot : List E) (v' : E) (t' : Model.TState) (seg lane z : Nat) (r : Reg → Word)
@@ -261,7 +276,7 @@ def InnerAt (X : Ctx) (slot : List E) (v' : E) (t' : Model.TState) (seg lane z :
   Loop X slot v' t' r M ∧ seg < X.count ∧ lane < X.nl ∧ z < (X.chunk lane).length ∧
     M.getMem (X.at_ 0x88) = BitVec.ofNat 64 (seg + 1) ∧
     M.getMem (X.at_ 0x90) = BitVec.ofNat 64 (25 * (X.first + seg)) ∧ PiecesAt X M 0x160 (X.S.getD seg 0) ∧
-    M.getMem (X.at_ 0x168) = M.getMem (X.at_ 0x70) + BitVec.ofNat 64 (1024 * (lane + 1)) ∧
+    M.getMem (X.at_ 0x168) = M.getMem (X.at_ 0x70) + BitVec.ofNat 64 (1024 * lane + 16 * (X.chunk lane).length) ∧
     M.getMem (X.at_ 0x170) = BitVec.ofNat 64 (lane + 1) ∧
     M.getMem (X.at_ 0x178) = BitVec.ofNat 64 (X.W.length - 64 * lane - (X.chunk lane).length) ∧
     M.getMem (X.at_ 0x188) =
@@ -278,7 +293,7 @@ def LatchAt (X : Ctx) (slot : List E) (v' : E) (t' : Model.TState) (seg lane : N
   Loop X slot v' t' r M ∧ seg < X.count ∧ lane < X.nl ∧
     M.getMem (X.at_ 0x88) = BitVec.ofNat 64 (seg + 1) ∧
     M.getMem (X.at_ 0x90) = BitVec.ofNat 64 (25 * (X.first + seg)) ∧ PiecesAt X M 0x160 (X.S.getD seg 0) ∧
-    M.getMem (X.at_ 0x168) = M.getMem (X.at_ 0x70) + BitVec.ofNat 64 (1024 * (lane + 1)) ∧
+    M.getMem (X.at_ 0x168) = M.getMem (X.at_ 0x70) + BitVec.ofNat 64 (1024 * lane + 16 * (X.chunk lane).length) ∧
     M.getMem (X.at_ 0x170) = BitVec.ofNat 64 (lane + 1) ∧
     M.getMem (X.at_ 0x178) = BitVec.ofNat 64 (X.W.length - 64 * lane - (X.chunk lane).length) ∧
     EListAtH M (X.at_ 0x2f0) ((rowLane X.S (Model.eqKernelRust slot) X.W X.first seg (lane + 1)).map Model.limbs)
