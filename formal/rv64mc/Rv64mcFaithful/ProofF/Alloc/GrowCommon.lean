@@ -259,11 +259,6 @@ theorem fg_pre {regs : Reg → Word} {M0 : MachineState} {al sz : Nat} (hA : All
       have := le_alignSize' (sz * hdrCap regs m)
       simp only [Hole.stop] at hk; omega
 
-/-- `t - k` as a number, `c` the word `-k`. -/
-theorem toNat_neg {t c : Word} {k : Nat} (hc : c.toNat + k = 2 ^ 64) (hk : k ≤ t.toNat) :
-    (t + c).toNat = t.toNat - k := by
-  rw [BitVec.toNat_add]; omega
-
 /-- Doubling a word below `2^63`. -/
 theorem toNat_shl1 {w : Word} (h : w.toNat < 2 ^ 63) : (w <<< 1).toNat = 2 * w.toNat := by
   rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
