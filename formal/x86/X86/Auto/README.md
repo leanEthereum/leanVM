@@ -25,7 +25,7 @@ Inference (`inferAt`, `inferCall`, `prune`, the carve's aliases) is an untrusted
 
 ## Generated sources
 
-`All.lean` (written by `scripts/auto/mkall.sh`) and the pool wrappers `MC<Name>Cuts.lean`, `MC<Name>.lean` and `X86/Pilot/AutoMC<Name>Program.lean` (written by `scripts/auto/gen_mc.py`, the pool-wrapper subsection below) are committed generated Lean sources: lake must see them before any script runs, as it does `crates/experimental_tiers`'s `generate.sh` output. They are not edited by hand; change the generator and run it. The generated function code (`X86/Code/F`, `X86/Code/Loc`) is not committed: `check.sh` writes it (`lake exe ingest`).
+`All.lean` (written by `scripts/auto/mkall.sh`) and the pool wrappers `MC<Name>Cuts.lean`, `MC<Name>.lean` and `X86/Pilot/AutoMC<Name>Program.lean` (written by `scripts/auto/gen_mc.py`, the pool-wrapper subsection below) are committed generated Lean sources: lake must see them before any script runs, as it does `crates/experimental_tiers`'s `generate.sh` output. They are not edited by hand; change the generator and run it. The merge queue (`scripts/fv-mergeq`) writes `All.lean` again from HEAD's and the submission's modules for every submission. The generated function code (`X86/Code/F`, `X86/Code/Loc`) is not committed: `check.sh` writes it (`lake exe ingest`).
 
 ## Recipe: how to prove a function with X86/Auto
 
