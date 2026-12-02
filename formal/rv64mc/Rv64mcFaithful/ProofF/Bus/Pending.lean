@@ -18,9 +18,10 @@
     `TranscriptAtH`), `Shared/Contracts/Mem.lean`'s `OffFree`, `Shared/Contracts/Transcript.lean` (`TranscPre`,
     `nextScalarFail`, `NextScalarC`, `grindFail`, `GrindCheckC`, `nextScalarsFail`, `collectCaps`, `collectP`,
     `ResultVecEAt`, `NextScalarsC`), `Shared/Contracts/Runtime.lean`'s `allocP`.
-  * Track T, `sumcheck`'s panic (`roundPolyFail`, `sumcheckFail`) from `Shared/Contracts/Sumcheck.lean` at
-    `7936c16f4e`, **provisional**: `SumcheckC` is not cleared (T is fixing it). `table_sumcheck`'s exact stop names
-    `sumcheck`'s panic; re-point both definitions at T's fixed commit, and put `SumcheckC` where the placeholder says.
+  * Track T, `sumcheck`'s panic and peak (`roundPolyFail`, `sumcheckFail`, `sumcheckP`) from
+    `Shared/Contracts/Sumcheck.lean` at `7936c16f4e`, **provisional**: `SumcheckC` is not cleared (T is fixing it).
+    `table_sumcheck`'s exact stop names `sumcheck`'s panic and its peak `sumcheck`'s; re-point the three definitions
+    at T's fixed commit, and put `SumcheckC` where the placeholder says.
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Repr.Vec
@@ -438,11 +439,11 @@ def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
 /-- **A result buffer's peak and drift**: its block, none for no bytes. -/
 def allocP (bytes : Nat) : Nat := if bytes = 0 then 0 else alignSize bytes
 
-/-! ### `sumcheck`'s panic, from `Shared/Contracts/Sumcheck.lean` at `7936c16f4e` (provisional)
+/-! ### `sumcheck`'s panic and peak, from `Shared/Contracts/Sumcheck.lean` at `7936c16f4e` (provisional)
 
 `SumcheckC` goes here, verbatim, from T's fixed commit (the coordinator forwards it); it is not cleared at
-`7936c16f4e`. The two definitions below are its panic, which `table_sumcheck`'s exact stop names: re-point them at
-the fixed commit too. -/
+`7936c16f4e`. The three definitions below are its panic and its peak, which `table_sumcheck`'s exact stop and peak
+name: re-point them at the fixed commit too. -/
 
 /-- `sumcheck_round_poly`'s panic, for the equality `e`: `absorb`'s assertion in `next_scalar` (no equality),
 `next_scalars` or `grind_check`, each reached only where the steps before it succeed. -/
@@ -461,6 +462,14 @@ def sumcheckFail (count : Nat) : List (Option E) → List E × E → Model.TStat
   | [], _, _ => False
   | e :: es, acc, t => roundPolyFail count e t ∨
       ∃ acc' t', (Model.TM.sumcheckRound count acc e).run t = some (acc', t') ∧ sumcheckFail count es acc' t'
+
+/-- **`sumcheck`'s peak**, for `rounds` rounds of `count` coefficients: the point's buffer, and in a round the tail's
+growth (`next_scalars` of at most `count - 1`, `collectP`), the head (`vec!` of one or two `E`s) and the
+concatenation (`count` `E`s), all freed before the next round; nothing without a round. -/
+def sumcheckP (count rounds : Nat) : Nat :=
+  if rounds = 0 then 0
+  else allocP (GenF.Layouts.E.byteSize * rounds) + collectP (count - 1) + alignSize (2 * GenF.Layouts.E.byteSize) +
+    allocP (GenF.Layouts.E.byteSize * count)
 
 end T
 
