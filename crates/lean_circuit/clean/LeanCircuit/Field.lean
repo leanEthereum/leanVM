@@ -105,11 +105,93 @@ instance instFiniteFieldK : FiniteField K where
   val_zero := rfl
   val_one := rfl
 
+/-- `x * value` in `K` (reduction polynomial `x^64 + x^4 + x^3 + x + 1`, low bits `0x1B`). -/
+def timesXWord (v : UInt64) : UInt64 :=
+  (v <<< 1) ^^^ (if (v >>> 63) != 0 then 0x1B else 0)
+
+/-- The challenge extension field `E = K[y]/(y^2 + x * y + 1)`, matching `verifier::E`. -/
+structure E where
+  c0 : UInt64
+  c1 : UInt64
+deriving Repr, DecidableEq, Inhabited
+
+namespace E
+
+def zero : E := ⟨0, 0⟩
+def one : E := ⟨1, 0⟩
+def gen : E := ⟨2, 0⟩
+def y : E := ⟨0, 1⟩
+
+def ofK (k : UInt64) : E := ⟨k, 0⟩
+
+def add (a b : E) : E := ⟨a.c0 ^^^ b.c0, a.c1 ^^^ b.c1⟩
+
+def mulK (a : E) (k : UInt64) : E := ⟨mulKWord a.c0 k, mulKWord a.c1 k⟩
+
+/-- Multiplication in `E = K[y]/(y^2 + x*y + 1)` via Karatsuba. -/
+def mul (a b : E) : E :=
+  let p0 := mulKWord a.c0 b.c0
+  let p1 := mulKWord a.c1 b.c1
+  let mid := mulKWord (a.c0 ^^^ a.c1) (b.c0 ^^^ b.c1) ^^^ p0 ^^^ p1
+  ⟨p0 ^^^ p1, mid ^^^ timesXWord p1⟩
+
+def square (a : E) : E :=
+  let s0 := mulKWord a.c0 a.c0
+  let s1 := mulKWord a.c1 a.c1
+  ⟨s0 ^^^ s1, timesXWord s1⟩
+
+/-- Frobenius `a^(2^64)`: fixes `K`, sends `y` to `y + x`. -/
+def frobenius (a : E) : E := ⟨a.c0 ^^^ timesXWord a.c1, a.c1⟩
+
+def pow (a : E) (exponent : UInt64) : E := Id.run do
+  let mut base := a
+  let mut out := E.one
+  let mut n := exponent
+  while n != 0 do
+    if n &&& 1 == 1 then
+      out := E.mul out base
+    base := E.square base
+    n := n >>> 1
+  return out
+
+def inv (a : E) : E :=
+  let m := a.frobenius
+  let norm := E.mul a m
+  E.mulK m (invKWord norm.c0)
+
+def sum (xs : Array E) : E := xs.foldl E.add E.zero
+
+/-- Packing two `K` lanes `(lo, hi)` into a degree-2 extension pair `(lo, hi)` (representing `lo + y * hi`)
+is injective. -/
+theorem pack_injective {lo1 hi1 lo2 hi2 : K}
+    (h : (lo1, hi1) = (lo2, hi2)) : lo1 = lo2 ∧ hi1 = hi2 :=
+  Prod.mk.inj h
+
+/-- Adding `E.ofK lo` and `⟨0, hi⟩` equals `⟨lo, hi⟩` (bit-exact `lo + y * hi` packing in `E`). -/
+theorem add_ofK_y (lo hi : UInt64) : E.add (E.ofK lo) ⟨0, hi⟩ = ⟨lo, hi⟩ := by
+  simp [E.add, E.ofK]
+
+/-- Bit-exact `lo + y * hi` packing in `E` is injective on `(lo, hi)`. -/
+theorem packE_injective {lo1 hi1 lo2 hi2 : UInt64}
+    (h : E.add (E.ofK lo1) ⟨0, hi1⟩ = E.add (E.ofK lo2) ⟨0, hi2⟩) :
+    lo1 = lo2 ∧ hi1 = hi2 := by
+  rw [add_ofK_y, add_ofK_y] at h
+  exact ⟨congrArg E.c0 h, congrArg E.c1 h⟩
+
+end E
+
+instance : Add E := ⟨E.add⟩
+instance : Mul E := ⟨E.mul⟩
+instance : Zero E := ⟨E.zero⟩
+instance : One E := ⟨E.one⟩
+
 #guard mulKWord 3 5 == 15
 #guard mulKWord 7 11 == 49
 #guard gpowWord 0 == 1
 #guard gpowWord 1 == 2
 #guard gpowWord 64 == 0x1B
 #guard mulKWord 0x123456789abcdef1 (invKWord 0x123456789abcdef1) == 1
+#guard E.mul E.y E.y == ⟨1, 2⟩
+#guard E.mul ⟨0x123456789abcdef1, 0xfedcba9876543210⟩ (E.inv ⟨0x123456789abcdef1, 0xfedcba9876543210⟩) == E.one
 
 end LeanCircuit

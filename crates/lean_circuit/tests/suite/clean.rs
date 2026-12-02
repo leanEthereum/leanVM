@@ -1,9 +1,9 @@
 //! Round-trip, prove, verify, and negative tests for the Clean circuit IR (`LCIR1` / `LCWT1`).
 
 use lean_circuit::clean::{
-    CleanError, FIXED_DA_LCIR, RECURSION_TABLES_LCTB, SPHINCS_4_LCIR, XMSS_16_LCIR, decode_blueprints, decode_circuit,
-    decode_witness, encode_blueprints, encode_circuit, encode_witness, fixed_da_circuit, recursion_blueprints,
-    sphincs_4_circuit, xmss_16_circuit,
+    CleanError, FIXED_DA_LCIR, RECURSION_TABLES_LCTB, SPHINCS_4_LCIR, UNIVERSAL_R_LURM, XMSS_16_LCIR,
+    decode_blueprints, decode_circuit, decode_universal_meta, decode_witness, encode_blueprints, encode_circuit,
+    encode_witness, fixed_da_circuit, recursion_blueprints, sphincs_4_circuit, universal_r_meta, xmss_16_circuit,
 };
 use lean_circuit::programs::da::FixedDaCircuit;
 use lean_circuit::programs::sphincs::SphincsCircuit;
@@ -242,8 +242,150 @@ fn clean_artifacts_match_circuits_and_fresh_export() {
             std::fs::read(tmp.join("recursion_tables.lctb")).unwrap(),
             RECURSION_TABLES_LCTB
         );
+        assert_eq!(std::fs::read(tmp.join("universal_r.lurm")).unwrap(), UNIVERSAL_R_LURM);
         let _ = std::fs::remove_dir_all(&tmp);
     }
+}
+
+#[test]
+fn clean_universal_r_lcir_matches_rust_and_proves() {
+    use lean_circuit::programs::common::{claim_lanes, empty_list_digest, list_digest};
+    use lean_circuit::prove_with_iv;
+    use lean_circuit::recursion::universal::{
+        DaPick, LeafChildInput, RecChildInput, UniversalKey, UniversalNodeInput, default_universal_key,
+    };
+    use verifier::circuit::CircuitLayout;
+
+    // 1. Metadata artifact round-trips, rejects malformed inputs, and matches `default_universal_key()`.
+    let meta = universal_r_meta();
+    let rust_key = default_universal_key();
+    let layout = CircuitLayout::new(&rust_key.circuit).unwrap();
+    assert_eq!(meta.iv, rust_key.iv);
+    assert_eq!(meta.n_tables, rust_key.circuit.tables.len());
+    assert_eq!(meta.stack_log, layout.stack_log);
+    assert_eq!(meta.k_reg, rust_key.reg_stack.vars);
+    assert_eq!(meta.reg_slots, rust_key.reg_stack.slots.len());
+    assert_eq!(
+        meta.keccak_rows,
+        rust_key.circuit.tables[rust_key.circuit.keccak.table].rows
+    );
+
+    assert_eq!(decode_universal_meta(b"BADMAGIC\0\0\0\0"), Err(CleanError::BadMagic));
+    let mut trailing = UNIVERSAL_R_LURM.to_vec();
+    trailing.push(0);
+    assert_eq!(decode_universal_meta(&trailing), Err(CleanError::TrailingBytes(1)));
+
+    // 2. When the Lean `clean_circuit` binary is built, export full `universal_r.lcir`, assert exact circuit equality,
+    //    and prove + verify depth-1 and depth-2 recursion directly with the Lean-compiled key.
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let exe = manifest_dir.join("clean/.lake/build/bin/clean_circuit");
+    if !exe.exists() {
+        return;
+    }
+    let tmp = std::env::temp_dir().join(format!("lean_circuit_universal_{}.lcir", std::process::id()));
+    let status = std::process::Command::new(&exe)
+        .args(["export-universal"])
+        .arg(&tmp)
+        .status()
+        .expect("run clean_circuit export-universal");
+    assert!(status.success(), "clean_circuit export-universal failed");
+    let bytes = std::fs::read(&tmp).unwrap();
+    let _ = std::fs::remove_file(&tmp);
+
+    let clean_key = UniversalKey::from_clean_lcir_default(&bytes).expect("decode Lean universal_r.lcir");
+    assert_eq!(clean_key.iv, rust_key.iv);
+    assert_eq!(clean_key.circuit.name, rust_key.circuit.name);
+    assert_eq!(clean_key.circuit.public_channel, rust_key.circuit.public_channel);
+    assert_eq!(clean_key.circuit.keccak, rust_key.circuit.keccak);
+    assert_eq!(clean_key.circuit.tables.len(), rust_key.circuit.tables.len());
+    for (ti, (ct, rt)) in clean_key
+        .circuit
+        .tables
+        .iter()
+        .zip(&rust_key.circuit.tables)
+        .enumerate()
+    {
+        assert_eq!(ct.name, rt.name, "table {ti} name");
+        assert_eq!(ct.rows, rt.rows, "table {ti} ({}) rows", ct.name);
+        assert_eq!(ct.log_height, rt.log_height, "table {ti} ({}) log_height", ct.name);
+        assert_eq!(ct.padding, rt.padding, "table {ti} ({}) padding", ct.name);
+        assert_eq!(ct.constraints, rt.constraints, "table {ti} ({}) constraints", ct.name);
+        assert_eq!(ct.columns.len(), rt.columns.len(), "table {ti} ({}) ncols", ct.name);
+        for (ci, (cc, rc)) in ct.columns.iter().zip(&rt.columns).enumerate() {
+            assert!(cc == rc, "table {ti} ({}) col {ci} mismatch", ct.name);
+        }
+        assert_eq!(ct.flushes.len(), rt.flushes.len(), "table {ti} ({}) nflushes", ct.name);
+        for (fi, (cf, rf)) in ct.flushes.iter().zip(&rt.flushes).enumerate() {
+            assert_eq!(cf.direction, rf.direction, "table {ti} flush {fi} dir");
+            assert_eq!(cf.gate, rf.gate, "table {ti} flush {fi} gate");
+            assert_eq!(cf.coords, rf.coords, "table {ti} flush {fi} coords");
+        }
+    }
+
+    // Prove one XMSS leaf, wrap at depth 1 (rate 2), and recurse at depth 2 (rate 1) on `clean_key`.
+    let (sk, pk) = lean_xmss::key_gen(&[3u8; lean_xmss::SECRET_KEY_LEN]);
+    let msg = [5u8; lean_xmss::MESSAGE_LEN];
+    let sigs: Vec<_> = (0..clean_key.profile.xmss_cap)
+        .map(|i| (pk, msg, lean_xmss::sign(&sk, &msg, i as u32)))
+        .collect();
+    let leaf_claims: Vec<_> = sigs.iter().map(|(p, m, _)| claim_lanes(&p.to_bytes(), m)).collect();
+    let (lw, lpi) = clean_key.leaves.xmss.witness(&sigs);
+    let (leaf_proof, _) = prove_with_iv(
+        &clean_key.leaves.xmss.circuit,
+        clean_key.leaves.xmss_iv,
+        &lw,
+        &lpi,
+        clean_key.profile.leaf_rate,
+    )
+    .expect("leaf proves");
+
+    let dedup = vec![leaf_claims[0]];
+    let n1 = clean_key.build_witness(&UniversalNodeInput {
+        rec0: None,
+        rec1: None,
+        xmss_leaf: Some(LeafChildInput {
+            proof: &leaf_proof,
+            claims: &leaf_claims,
+            da_digest: [0; 4],
+        }),
+        sphincs_leaf: None,
+        da_leaf: None,
+        parent_xmss: &dedup,
+        parent_sphincs: &[],
+        da_pick: DaPick::None,
+    });
+    assert!(n1.failures.is_empty());
+    let (p1, _) =
+        prove_with_iv(&clean_key.circuit, clean_key.iv, &n1.witness, &n1.public_input, 2).expect("depth-1 proves");
+    assert!(clean_key.verify_root(
+        list_digest(&dedup),
+        empty_list_digest(),
+        [0; 4],
+        n1.deferred.point.clone(),
+        &p1
+    ));
+
+    let n2 = clean_key.build_witness(&UniversalNodeInput {
+        rec0: Some(RecChildInput {
+            proof: &p1,
+            log_inv_rate: 2,
+            xmss_claims: &dedup,
+            sphincs_claims: &[],
+            da_digest: [0; 4],
+            carried_defer: n1.deferred,
+        }),
+        rec1: None,
+        xmss_leaf: None,
+        sphincs_leaf: None,
+        da_leaf: None,
+        parent_xmss: &dedup,
+        parent_sphincs: &[],
+        da_pick: DaPick::None,
+    });
+    assert!(n2.failures.is_empty());
+    let (p2, _) =
+        prove_with_iv(&clean_key.circuit, clean_key.iv, &n2.witness, &n2.public_input, 1).expect("depth-2 proves");
+    assert!(clean_key.verify_root(list_digest(&dedup), empty_list_digest(), [0; 4], n2.deferred.point, &p2));
 }
 
 #[test]

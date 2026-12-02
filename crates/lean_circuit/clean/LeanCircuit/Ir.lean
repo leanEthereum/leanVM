@@ -18,7 +18,7 @@ inductive Monomial where
   | one
   | linear (a : Nat)
   | quadratic (a b : Nat)
-deriving Repr, DecidableEq, Inhabited
+deriving Repr, DecidableEq, Inhabited, Hashable
 
 def Monomial.ord : Monomial → Monomial → Ordering
   | .one, .one => .eq
