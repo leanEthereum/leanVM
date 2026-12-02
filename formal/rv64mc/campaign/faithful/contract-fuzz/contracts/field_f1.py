@@ -2,7 +2,7 @@
 # fuzzer, with `f1model.py` (a port of the Model on limbs) as the reference. `ESliceH`: a slice `&[E]` at
 # `(ptr, len)`, `ptr` 8-aligned, a nonempty one in a window and outside the callee's stack. Mutation `f1-reduce`
 # drops `reduce`'s `>>> 60` spill term from the reference.
-from contracts.common import Contract, in_window, STACKLIM, MUT
+from contracts.common import Contract, in_window, stop_fail, STACKLIM, MUT
 import f1model as fm
 
 
@@ -92,6 +92,10 @@ class DotC(Leaf):
         if xs is None or ys is None:
             return None
         return ref(self.fn, xs, ys)
+
+    def stop(self, c, x, mem):
+        """`DotStop`/`EqEvalStop`: `a0 = 2 ∧` the Model fails, that is the lengths differ."""
+        return stop_fail(c, x, c.regs[11] != c.regs[13])
 
     def post(self, c, r):
         if c.regs[11] != c.regs[13]:
