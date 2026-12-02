@@ -1,6 +1,10 @@
 # `emu.Emu` with paged memory (bytearrays of 4 KiB) and hooks on program counters, for runs of millions of
 # instructions over megabytes (`bytecode_new.py`). The instruction semantics are `emu.Emu.run`'s, copied; a hook
-# `hooks[pc](emu)` runs before the instruction at `pc`. Standard library only.
+# `hooks[pc](emu)` runs before the instruction at `pc`. With `windows` set (default off, so that `bytecode_new.py` and
+# `fuzz.py` reproduce), a load or store not wholly inside one of the end statement's windows (`inWindow`:
+# `0x10000000..0x78000000`, `0xa0000000..0xc0000000`) faults, as `EndStatement.lean`'s `memOk` stops the machine; a
+# load from code is outside both. `code_lo`, `code_hi` bound the code (default the legacy `0x80000000..0x80030000`).
+# Standard library only.
 import emu
 from emu import M64, sx, Halt, Fault
 
@@ -18,6 +22,8 @@ class FastEmu(emu.Emu):
                 pg = self.basepages[a >> PG] = bytearray(PS)
             pg[a & (PS - 1)] = v
         self.hooks = {}
+        self.windows = False
+        self.code_lo, self.code_hi = 0x80000000, 0x80030000
 
     def reset(self):
         self.pages = {}
@@ -48,7 +54,7 @@ class FastEmu(emu.Emu):
         a &= M64
         if track:
             self.written.add(a & ~7)
-            if 0x80000000 <= a < 0x80030000:
+            if self.code_lo <= a < self.code_hi:
                 raise Fault('store into code %x' % a)
         o = a & (PS - 1)
         v &= (1 << (8 * n)) - 1
@@ -76,6 +82,7 @@ class FastEmu(emu.Emu):
         x[1] = ret
         hooks = self.hooks
         dec = self.dec
+        windows, clo, chi = self.windows, self.code_lo, self.code_hi
         load = self.load
         store = self.store
         while True:
@@ -88,7 +95,7 @@ class FastEmu(emu.Emu):
                 raise Fault('step limit')
             i = dec.get(pc)
             if i is None:
-                if not (0x80000000 <= pc < 0x80030000):
+                if not (clo <= pc < chi):
                     raise Fault('pc %x' % pc)
                 w = 0
                 for k in range(4):
@@ -136,6 +143,9 @@ class FastEmu(emu.Emu):
                 ad = (a + sx(w >> 20, 12)) & M64
                 n = 1 << (f3 & 3)
                 if ad % n: raise Fault('unaligned load %x at %x' % (ad, pc))
+                if windows and not ((0x10000000 <= ad and ad + n <= 0x78000000) or
+                                    (0xa0000000 <= ad and ad + n <= 0xc0000000)):
+                    raise Fault('load outside the windows %x at %x' % (ad, pc))
                 r = load(ad, n)
                 if f3 < 4: r = sx(r, 8 * n)
             elif op == 0x23:
@@ -143,6 +153,9 @@ class FastEmu(emu.Emu):
                 ad = (a + imm) & M64
                 n = 1 << f3
                 if ad % n: raise Fault('unaligned store %x at %x' % (ad, pc))
+                if windows and not ((0x10000000 <= ad and ad + n <= 0x78000000) or
+                                    (0xa0000000 <= ad and ad + n <= 0xc0000000)):
+                    raise Fault('store outside the windows %x at %x' % (ad, pc))
                 store(ad, n, b)
                 pc = npc; continue
             elif op == 0x63:
