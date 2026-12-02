@@ -1,0 +1,11 @@
+FAIL claim stop halt2 no room False
+FAIL claim stop halt2 no room False
+FAIL claim stop halt2 no room False
+FAIL claim stop halt2 no room False
+FAIL claim stop halt2 no room False
+FAIL claim stop halt2 no room False
+FAIL claim stop halt2 no room False
+FAIL claim stop halt2 no room False
+FAIL claim stop halt2 no room False
+FAIL claim stop halt2 no room False
+fuzz_b1 claim n=200 seed=9602 mutation=stop-loose: FAIL=10 ok n=0=46 ok n=1=30 ok n=2=96

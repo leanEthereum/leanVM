@@ -1,0 +1,65 @@
+capture.py --contracts epow,poly_eval,dot --mutate f1-reduce --seed 9202 --jobs 4 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2.words
+mode contracts, contracts epow,poly_eval,dot, mutations f1-reduce, cuts -, seed 9202, 4 runs
+run hint-rate4: 16152 words, 113321094 steps, 63s, halt 0; allocations 8592, frees 8592
+run fibonacci-rate4: 16664 words, 114356401 steps, 64s, halt 0; allocations 8638, frees 8638
+run chain4-rate1: 38700 words, 184831937 steps, 105s, halt 0; allocations 11221, frees 11221
+run conditionals-rate2: 24906 words, 139432821 steps, 78s, halt 0; allocations 9570, frees 9570
+DotC: 1308 calls, Pre fails at 0, post/frame/heap/stop failures 1270
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3 (Verifier.Multilinear.Dot) 80000f24 | lengths equal | Pre held: 1200
+    Verifier.VerifyStackedOpening.Closure1 (Verifier.Multilinear.Dot) 80004d70 | lengths equal | Pre held: 4
+    Verifier.Bus.VerifyBusBalance.Closure2 (Verifier.Multilinear.Dot) 80004fd8 | lengths equal | Pre held: 8
+    Verifier.Bus.VerifyBusBalance.Closure2 (Verifier.Multilinear.Dot) 80005060 | lengths equal | Pre held: 8
+    Verifier.Bus.VerifyBusBalance.Closure2 (Verifier.Multilinear.Dot) 800050b4 | lengths equal | Pre held: 8
+    Verifier.VerifyStackedOpening (Verifier.Multilinear.Dot) 80005810 | lengths equal | Pre held: 4
+    Verifier.Walk (Verifier.Multilinear.Dot) 800080b0 | lengths equal | Pre held: 4
+    Verifier.Bus.TableSumcheck (Verifier.Multilinear.Dot) 80018d80 | lengths equal | Pre held: 24
+    Verifier.Bus.TableSumcheck (Verifier.Multilinear.Dot) 80018e70 | lengths equal | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Multilinear.Dot) 8001b818 | lengths equal | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Multilinear.Dot) 8001bed4 | lengths equal | Pre held: 12
+    Verifier.Keccak.VerifyKeccak (Verifier.Multilinear.Dot) 800229d4 | lengths equal | Pre held: 4
+    Verifier.Keccak.VerifyKeccak (Verifier.Multilinear.Dot) 80023664 | lengths equal | Pre held: 4
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001b818: value differs; args 2003f898 10 2003e138 10; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance.Closure2 ra 80005060: value differs; args 2003e138 5 bffff180 5; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Bus.VerifyBusBalance.Closure2
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance.Closure2 ra 800050b4: value differs; args 2003e138 3 bffff1d0 3; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Bus.VerifyBusBalance.Closure2
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance.Closure2 ra 80005060: value differs; args 2003e138 5 bffff180 5; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Bus.VerifyBusBalance.Closure2
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance.Closure2 ra 800050b4: value differs; args 2003e138 3 bffff1d0 3; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Bus.VerifyBusBalance.Closure2
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001bed4: value differs; args 2003f9e8 3 2003ff48 3; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001bed4: value differs; args 2003f828 3 2003f9e8 3; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Walk ra 800080b0: value differs; args 2003e158 3 2003fc18 3; stack Start > Main > Verifier.Walk
+  [hint-rate4] post at Verifier.Bus.TableSumcheck ra 80018e70: value differs; args 2003e158 3 2003e648 3; stack Start > Main > Verifier.Walk > Verifier.Bus.TableSumcheck
+  [hint-rate4] post at Verifier.Bus.TableSumcheck ra 80018e70: value differs; args 2003e158 3 2003e648 3; stack Start > Main > Verifier.Walk > Verifier.Bus.TableSumcheck
+  [hint-rate4] post at Verifier.Bus.TableSumcheck ra 80018e70: value differs; args 2003e158 3 2003e648 3; stack Start > Main > Verifier.Walk > Verifier.Bus.TableSumcheck
+  [hint-rate4] post at Verifier.Bus.TableSumcheck ra 80018e70: value differs; args 2003e158 3 2003e648 3; stack Start > Main > Verifier.Walk > Verifier.Bus.TableSumcheck
+EPowC: 1376 calls, Pre fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.Flushes.Bytecode (Verifier.Field.E.Pow) 8000f2b8 | None | Pre held: 24
+    Verifier.Bus.VerifyBusBalance (Verifier.Field.E.Pow) 8001bc18 | None | Pre held: 4
+    Verifier.Layout.FlushesArith (Verifier.Field.E.Pow) 8002768c | None | Pre held: 4
+    Verifier.Layout.Col (Verifier.Field.E.Pow) 80027a08 | None | Pre held: 784
+    Verifier.Layout.Prod (Verifier.Field.E.Pow) 80027b3c | None | Pre held: 392
+    Verifier.Layout.Tables (Verifier.Field.E.Pow) 80028444 | None | Pre held: 4
+    Verifier.Layout.Tables (Verifier.Field.E.Pow) 80028584 | None | Pre held: 48
+    Verifier.Layout.Tables (Verifier.Field.E.Pow) 800286d8 | None | Pre held: 48
+    Verifier.Layout.Tables (Verifier.Field.E.Pow) 80028a24 | None | Pre held: 16
+    Verifier.Layout.Tables (Verifier.Field.E.Pow) 80028b7c | None | Pre held: 52
+PolyEvalC: 1244 calls, Pre fails at 0, post/frame/heap/stop failures 1035
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Transcript.Sumcheck (Verifier.Multilinear.PolyEval) 80013230 | len >0 | Pre held: 1108
+    Verifier.RingSwitch.RingSwitch (Verifier.Multilinear.PolyEval) 800174b0 | len >0 | Pre held: 32
+    Verifier.Bus.VerifyBusBalance (Verifier.Multilinear.PolyEval) 80019d34 | len >0 | Pre held: 28
+    Verifier.Bus.VerifyBusBalance (Verifier.Multilinear.PolyEval) 8001ae30 | len >0 | Pre held: 28
+    Verifier.Keccak.VerifyLayer (Verifier.Multilinear.PolyEval) 80021990 | len >0 | Pre held: 48
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 80019d34: value differs; args 2003e238 3 8d162f46ff942cf3 42717b1172974a14; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001ae30: value differs; args 2003e388 3 8d162f46ff942cf3 42717b1172974a14; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 80019d34: value differs; args 2003e388 3 ac8d61f95255519e f2f71ab5c9364949; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Transcript.Sumcheck ra 80013230: value differs; args 2003e2d8 5 547afca3a39065d5 aa94836b7f89ef10; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Transcript.Sumcheck
+  [hint-rate4] post at Verifier.Transcript.Sumcheck ra 80013230: value differs; args 2003e2d8 5 5d1c14218d462692 66453e57dc385ead; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Transcript.Sumcheck
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001ae30: value differs; args 2003e408 3 ac8d61f95255519e f2f71ab5c9364949; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 80019d34: value differs; args 2003e408 3 846a0a1524b33c29 2f14f896bc97d3e9; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Transcript.Sumcheck ra 80013230: value differs; args 2003e318 5 5f04dc57cca2d06b 90034c268725f714; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Transcript.Sumcheck
+  [hint-rate4] post at Verifier.Transcript.Sumcheck ra 80013230: value differs; args 2003e318 5 9a983964a99d6425 279e54d750593ceb; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Transcript.Sumcheck
+  [hint-rate4] post at Verifier.Transcript.Sumcheck ra 80013230: value differs; args 2003e318 5 f3b8a938f600e8 8d534a83dcc350a4; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Transcript.Sumcheck
+  [hint-rate4] post at Verifier.Transcript.Sumcheck ra 80013230: value differs; args 2003e318 5 c306a0f8a1bd32a6 c07b6f193f090e3e; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Transcript.Sumcheck
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001ae30: value differs; args 2003f758 3 846a0a1524b33c29 2f14f896bc97d3e9; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+summary: contracts epow,poly_eval,dot, 4 runs, 3928 calls checked, 2305 failures (Pre 0, other 2305), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 105s (DotC 1308 calls, Pre fails 0, other failures 1270; EPowC 1376 calls, Pre fails 0, other failures 0; PolyEvalC 1244 calls, Pre fails 0, other failures 1035)
