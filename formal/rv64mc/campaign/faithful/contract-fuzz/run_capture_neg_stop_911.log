@@ -1,0 +1,8 @@
+capture.py --contracts probe-main-nostop /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-trunc.words
+mode contracts, contracts probe-main-nostop, mutations -, cuts -, windows on, seed 0, 1 runs
+run hint-rate4-trunc: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+MainNoStopProbe: 1 calls (1 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 1
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Start (Main) 8000001c | did not return | Pre held: 1
+  [hint-rate4-trunc] stop at Start ra 8000001c: halts (a0 = 2) under a contract with no stop; args 3f17 0 0 0; stack Start > Main > VerifierRv64.Halt
+summary: contracts probe-main-nostop, 1 runs, 1 calls checked, 1 failures (Pre 0, other 1), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 1s (MainNoStopProbe 1 calls, Pre fails 0, other failures 1)

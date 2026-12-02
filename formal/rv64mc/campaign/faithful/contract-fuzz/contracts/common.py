@@ -39,23 +39,61 @@ def apart(a, n, b, m):
     return a + n <= b or b + m <= a
 
 
+MIN_SIZE = 16  # `Llff.minSize`
+
+
+def room(tau, P):
+    """`Room env.alloc tau P` (`Heap/Frame.lean`): `tau + P + minSize <= top`."""
+    return tau + P + MIN_SIZE <= TOP
+
+
+def halted(x, v):
+    """The halting `ECALL` (`t0 = 0`) with `a0 = v`."""
+    return x[5] == 0 and x[10] == v
+
+
+def stop_abort(c, x):
+    """The plain stop `a0 = 2`."""
+    return None if halted(x, 2) else 'stops with t0 %d a0 %d, not a0 = 2' % (x[5], x[10])
+
+
+def stop_exact(c, x, P, fail):
+    """The exact stop `a0 = 2 ∧ (¬ Room tau P ∨ Fail)` (batch I's shape); `fail` is the Model's failure on the
+    call's arguments."""
+    r = stop_abort(c, x)
+    if r is not None:
+        return r
+    return None if not room(c.tau, P) or fail else 'stops with Room at P %d and no Model failure' % P
+
+
+def stop_fail(c, x, fail):
+    """The exact stop `a0 = 2 ∧ Fail`, for a function that cannot run out of heap."""
+    r = stop_abort(c, x)
+    return r if r is not None else None if fail else 'stops where the Model does not fail'
+
+
 class Contract:
     """A contract over `HoldsTH`/`ContractTH`, checked at every dynamic call of `modules` (`GenF` module names).
 
     A method receives the call `c` (`c.regs` the entry registers, `c.sp`, `c.emu` the machine, `c.data` what
-    `snap` stored, `c.tau`, `c.live_at_entry()`), and `post` also the return registers `r`. `pre` and `post` return
+    `snap` stored, `c.tau`, `c.region(p, n)`), and `post` also the return registers `r`. `pre` and `post` return
     None or a failure message; `out(c, a)` is the frame's `Out` at the doubleword `a`; `P`, `D` the peak and drift
     (`alignSize`-charged); `own(c)` the blocks it may free; `bufs(c, r)` the blocks it returns (shape `alloc`)."""
     name = '?'
     modules = ()
     shape = 'none'          # none, scoped, alloc, consume
-    stops = False           # may the call reach `halt`?
+    stops = False           # may the call reach `halt`? (False: `HoldsTH`'s default `Stop := False`)
+    expected_vacuous = False  # Pre failures expected (a narrower existing contract): reported, not failures
 
     def pre(self, c):
         return None
 
     def snap(self, c):
         return None
+
+    def stop(self, c, x, mem):
+        """For `stops = True`: the call halted with registers `x` and memory `mem`; None or a failure."""
+        return stop_abort(c, x)
 
     def post(self, c, r):
         return None

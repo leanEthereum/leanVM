@@ -47,11 +47,6 @@ def affR (L : Link) (top : Word) (regs : Reg → Word) : Reg → Word :=
 def mem0 (m : MachineState) (top ret s0 : Word) : MachineState :=
   (m.setMem (top + 18446744073709551608#64) ret).setMem (top + 18446744073709551600#64) s0
 
-/-- `t - k` as a number, `c` the word `-k`. -/
-theorem toNat_neg {t c : Word} {k : Nat} (hc : c.toNat + k = 2 ^ 64) (hk : k ≤ t.toNat) :
-    (t + c).toNat = t.toNat - k := by
-  rw [BitVec.toNat_add]; omega
-
 /-- **A word above `allocate_first_fit`'s result slot, `self`'s word and the holes is outside its write set.** -/
 theorem not_affW {hs : List Hole} {R : Reg → Word} {M : MachineState} {a : Word}
     (h0 : (R .x10).toNat + 24 ≤ a.toNat) (h1 : (R .x11).toNat + 16 ≤ a.toNat) (h2 : ∀ g ∈ hs, g.stop ≤ a.toNat) :

@@ -23,7 +23,7 @@
 
   ## Main results
 
-  * `holdsTH_of_forall_frame`, `size_le_sum`
+  * `size_le_sum`
   * `deallocSpecT_of_specTC`: the region's `DeallocSpecT` from `DeallocSpecTC`
   * `AllocPend.sub`
 -/
@@ -61,28 +61,6 @@ def DeallocW (env : EnvH) (live : List Hole) (b : Hole) : (Reg → Word) → Mac
 def DeallocSpecT (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ live b, HoldsTH env p i need (DeallocPre env live b) (DeallocPost env live b) (DeallocW env live b)
 
-/-- **A contract for every ghost `x` gives one whose precondition names some `x`**, the postcondition and the write
-set weakened together (the weakening reads the frame). -/
-theorem holdsTH_of_forall_frame {X : Type} {env : EnvH} {p : Lprog (Op Reg) Reg} {f need : Nat}
-    {Pre : X → (Reg → Word) → MachineState → Prop}
-    {Post Stop : X → (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
-    {W : X → (Reg → Word) → MachineState → Word → Prop}
-    {Pre' : (Reg → Word) → MachineState → Prop}
-    {Post' Stop' : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
-    {W' : (Reg → Word) → MachineState → Word → Prop}
-    (h : ∀ x, HoldsTH env p f need (Pre x) (Post x) (W x) (Stop x))
-    (hc : ∀ top regs m, WindowsH env top m → Pre' regs m → ∃ x, Pre x regs m ∧
-      (∀ r' m', FrameW (W x regs m) m m' → Post x regs m r' m' → Post' regs m r' m' ∧ FrameW (W' regs m) m m') ∧
-      (∀ r' m', Stop x regs m r' m' → Stop' regs m r' m')) :
-    HoldsTH env p f need Pre' Post' W' Stop' := by
-  intro Q ret top rest regs m ⟨⟨he, hs, hst, hP, hal⟩, hw⟩ hstop hk
-  obtain ⟨x, hx, hpo, hS⟩ := hc top regs m hw hP
-  exact h x Q ret top rest regs m ⟨⟨he, hs, hst, hx, hal⟩, hw⟩
-    (fun fr st r' m' hs' ha => hstop fr st r' m' (hS r' m' hs') ha)
-    fun r' m' ⟨⟨ha, hf, hs', hq⟩, hc'⟩ => by
-      obtain ⟨hq', hf'⟩ := hpo r' m' hf hq
-      exact hk r' m' ⟨⟨ha, hf', hs', hq'⟩, hc'⟩
-
 /-- A block in use is at most the blocks' total size. -/
 theorem size_le_sum {b : Hole} : ∀ {l : List Hole}, b ∈ l → b.size ≤ (l.map Hole.size).sum
   | [], h => absurd h List.not_mem_nil
@@ -102,7 +80,7 @@ theorem deallocSpecT_of_specTC {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : N
     DeallocSpecT env p i need := by
   intro live b
   have hO := Heap.offs_of_image hae
-  refine holdsTH_of_forall_frame (X := HoleList) (fun l => hD l) fun _ regs m _ hP => ?_
+  refine HoldsTH.of_forall_frame (X := HoleList) (fun l => hD l) fun _ regs m _ hP => ?_
   obtain ⟨⟨h, hat⟩, hb, h10, h11, h12, h13⟩ := hP
   have hc := hat.1.2.2.1
   have hk := hc.block b hb

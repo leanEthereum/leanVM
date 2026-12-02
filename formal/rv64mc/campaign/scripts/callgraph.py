@@ -75,6 +75,7 @@ for comp in sccs:
     for v in comp:
         out.append(dict(mod=v, idx=idx[v][0], n=idx[v][1], key=idx[v][2], h=height[v], loops=loops[v],
                         rec=len(comp)>1 or v in calls.get(v,()), callees=sorted(calls.get(v,()))))
+out.sort(key=lambda f: f['idx'])  # deterministic, so that the committed faithful cg.json does not churn
 json.dump(out, open(sys.argv[2],'w'), indent=1)
 print('reachable', len(reach), 'of', len(idx), 'instrs', sum(idx[v][1] for v in reach))
 byh = collections.defaultdict(list)

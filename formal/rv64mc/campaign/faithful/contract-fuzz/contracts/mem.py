@@ -80,6 +80,7 @@ class MemsetH(MemsetBase):
     """`memset(dst, c, n)` (exists): `InHeap dst n`; the `n` bytes are `c`'s low byte; writes its stack and
     `[dst, dst + n)`; no stop."""
     name = 'MemsetH'
+    expected_vacuous = True  # its `Pre` (`InHeap`) excludes the caller-stack calls `MemsetGH` covers
 
     def pre(self, c):
         return None if in_heap(c.regs[10], c.regs[12]) else 'InHeap dst'

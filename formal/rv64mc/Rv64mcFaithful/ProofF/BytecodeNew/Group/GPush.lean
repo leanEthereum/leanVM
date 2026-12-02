@@ -15,7 +15,7 @@
   ## Main results
 
   * `push_gmem`, `gpush_ok`: the new group's push
-  * `rep_gmem`, `grep_ok`: the position's push
+  * `rep_gmem`, `grep_exit`, `grep_ok`: the position's push
 -/
 
 import Rv64mcFaithful.ProofF.BytecodeNew.Group.GDefs
@@ -501,9 +501,76 @@ theorem rep_gmem {env : EnvH} {sp res base bp : Word} {ws : List Word} {ib : Nat
       · have hm' : (⟨q.toNat, S⟩ : Hole).Mem y.toNat := by simp only [Hole.Mem, Hole.stop]; omega
         exact (hcan.hole_live hg (b := ⟨q.toNat, S⟩) (by simp)).not_mem hgm hm'
 
--- measured 2.80M (`#count_heartbeats`, `Elab.async false`): one executor run with the halfword store through
--- a loaded pointer, then `rep_gmem` and the register file's rewriting
-set_option maxHeartbeats 4200000 in
+-- measured 233k (`#count_heartbeats`, `Elab.async false`): `rep_gmem` and the groups' step; the pair is `x`, not
+-- `(sortedPairs _)[t]`, whose bound proof is costly to elaborate in each term that names it
+set_option maxHeartbeats 350000 in
+/-- **The position's push's two exits** (labels 535, 536): from the run's final registers and memory, `GSt (t + 1)`
+handed to the loop's head, or after the last pair to label 562. -/
+theorem grep_exit {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {sp : Word} {Q : State rvIsa → Prop}
+    {ret top : Word} {rest : List Frame} {M0 M : MachineState}
+    {res base bp : Word} {ws : List Word} {ib : Nat} {E : List Hole} {h₀ : LHeap} {N q : Word} {t : Nat}
+    {ms₀ : List (Word × List (BitVec 16))} {pos : List (BitVec 16)} {pbs₀ : List Hole} {b' : Hole} {c' : Nat}
+    {x : Word × BitVec 16}
+    (hloop : t + 1 < (sortedPairs (blk ws ib)).length →
+      ∀ R M, GSt env sp res base bp ws ib E h₀ M0 N (t + 1) R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1036, ret, top⟩ :: rest, R, M⟩)
+    (hexit : t + 1 = (sortedPairs (blk ws ib)).length →
+      ∀ R M, GSt env sp res base bp ws ib E h₀ M0 N (t + 1) R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1124, ret, top⟩ :: rest, R, M⟩)
+    (ht : t < (sortedPairs (blk ws ib)).length) (hm : (sortedPairs (blk ws ib)).length ≤ 16384)
+    (hx : (sortedPairs (blk ws ib))[t]'ht = x)
+    (hal : sp.toNat % 8 = 0) (htop : sp.toNat + 0xc8 ≤ 0xc0000000) (hle : env.alloc.top ≤ 0x78000000)
+    (hHt : env.alloc.top ≤ env.alloc.heap) (hsl : env.stackLimit.toNat ≤ sp.toNat)
+    (hNt : N.toNat + 16 * (sortedPairs (blk ws ib)).length ≤ env.alloc.top)
+    (hms : msOf (blk ws ib) t = ms₀ ++ [(x.1, pos)])
+    (hFm : Fm env sp res base bp ws ib E M0 N M)
+    (h80 : M.getMem (sp + 0x80#64) = BitVec.ofNat 64 (memCap (msOf (blk ws ib) t).length))
+    (h88 : M.getMem (sp + 0x88#64) = q)
+    (h90 : M.getMem (sp + 0x90#64) = BitVec.ofNat 64 (msOf (blk ws ib) t).length)
+    (hR0 : ResultAt M q ms₀ pbs₀) (hC0 : CapsAt M q ms₀)
+    (hw0 : M.getMem (q + BitVec.ofNat 64 (32 * ms₀.length)) = x.1)
+    (hc8 : M.getMem (q + BitVec.ofNat 64 (32 * ms₀.length) + 8#64) = BitVec.ofNat 64 c')
+    (hp16 : M.getMem (q + BitVec.ofNat 64 (32 * ms₀.length) + 16#64) = BitVec.ofNat 64 b'.addr)
+    (hlt : pos.length < c') (hcp : c' = posCap (pos.length + 1)) (hsz : b'.size = alignSize (2 * c'))
+    (hH : HalvesAt M (BitVec.ofNat 64 b'.addr) pos) (hfit : q.toNat + 32 * (msOf (blk ws ib) t).length < 2 ^ 64)
+    (hHp : Hp env E h₀ N (sortedPairs (blk ws ib)).length (gOps (blk ws ib) (t + 1)) (mbOf (msOf (blk ws ib) t) q)
+      (pbs₀ ++ [b']) M)
+    {R' : Reg → Word} {M' : MachineState} (r2 : R' .x2 = sp) (r9 : R' .x9 = BitVec.ofNat 64 env.alloc.heap)
+    (r19 : R' .x19 = 2056#64) (r23 : R' .x23 = N)
+    (r18 : R' .x18 = BitVec.ofNat 64 (16 * (sortedPairs (blk ws ib)).length))
+    (r22 : R' .x22 = N + BitVec.ofNat 64 (16 * (sortedPairs (blk ws ib)).length))
+    (r24 : R' .x24 = N + BitVec.ofNat 64 (16 * t) + 16#64)
+    (r21 : R' .x21 = BitVec.ofNat 64 (msOf (blk ws ib) t).length) (r25 : R' .x25 = q)
+    (hM' : (M.setHalfword (BitVec.ofNat 64 b'.addr + BitVec.ofNat 64 (2 * pos.length)) x.2).setMem
+      (q + BitVec.ofNat 64 (32 * ms₀.length) + 24#64) (BitVec.ofNat 64 pos.length + 1#64) = M') {pc : Nat}
+    (hpc : pc = if N + BitVec.ofNat 64 (16 * t) + 16#64 = N + BitVec.ofNat 64 (16 * (sortedPairs (blk ws ib)).length)
+      then 1124 else 1036) :
+    rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, pc, ret, top⟩ :: rest, R', M'⟩ := by
+  have hsucc : msOf (blk ws ib) (t + 1) = ms₀ ++ [(x.1, pos ++ [x.2])] := by
+    rw [msOf_succ ht, hms, hx]; simp [groupStep]
+  have hG := rep_gmem hal htop hle hHt hsl hms hsucc hFm
+    h80 h88 h90 hR0 hC0 hw0 hc8 hp16 hlt hcp hsz hH hfit hHp
+  rw [hM'] at hG
+  have e24' : N + BitVec.ofNat 64 (16 * t) + 16#64 = N + BitVec.ofNat 64 (16 * (t + 1)) := by
+    rw [BitVec.add_assoc, show (16#64 : Word) = BitVec.ofNat 64 16 from rfl,
+      Rv64mc.Proof.Bytecode.StartsB.add_ofNat, show 16 * t + 16 = 16 * (t + 1) by ring]
+  have e21' : BitVec.ofNat 64 (msOf (blk ws ib) t).length = BitVec.ofNat 64 (msOf (blk ws ib) (t + 1)).length := by
+    rw [hms, hsucc]; simp
+  have hS : GSt env sp res base bp ws ib E h₀ M0 N (t + 1) R' M' :=
+    ⟨by omega, by omega, hm, q, pbs₀ ++ [b'],
+      ⟨r2, r9, r19, r23, r18, r22, r24.trans e24', r21.trans e21', r25⟩, hG⟩
+  by_cases hc : N + BitVec.ofNat 64 (16 * t) + 16#64 = N + BitVec.ofNat 64 (16 * (sortedPairs (blk ws ib)).length)
+  · simp only [hc, ↓reduceIte] at hpc; subst hpc
+    refine hexit ?_ _ _ hS
+    have := congrArg BitVec.toNat hc
+    rw [e24', toNat_add_ofNat (by omega), toNat_add_ofNat (by omega)] at this
+    omega
+  · simp only [hc, ↓reduceIte] at hpc; subst hpc
+    refine hloop ?_ _ _ hS
+    rcases Nat.lt_or_ge (t + 1) (sortedPairs (blk ws ib)).length with h | h
+    · exact h
+    · exact absurd (by rw [e24', show t + 1 = (sortedPairs (blk ws ib)).length by omega]) hc
+
 set_option rv_sym.heap true in
 /-- **The position's push** (labels 528 to 536): from `RepSt` to the loop's head with `GSt (t + 1)`, or, after the
 last pair, to label 562. -/
@@ -616,35 +683,17 @@ theorem grep_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need
   · exact hnc _ _ _ (by simp only [MachineState.code_setHalfword, hcode]) w24 (by norm_num)
   all_goals obtain ⟨hms, hFm, hR0, hC0, hH, hHp⟩ := hK.get
   all_goals
-    have hsucc : msOf (blk ws ib) (t + 1) = ms₀ ++ [((sortedPairs (blk ws ib))[t].1,
-        pos ++ [(sortedPairs (blk ws ib))[t].2])] := by
-      rw [msOf_succ ht, hms]; simp [groupStep]
-    have hG := rep_gmem (x := (sortedPairs (blk ws ib))[t]) (by omega) htop hle hHt (by omega) hms hsucc hFm
-      h80 h88 h90 hR0 hC0 hw0 hc8 hp16 hlt hcp hsz hH hfit hHp
-    rw [ehw, e24, Rv64mc.Proof.Bytecode.GroupByWordB.trunc_zext]
-    have e24' : N + BitVec.ofNat 64 (16 * t) + 16#64 = N + BitVec.ofNat 64 (16 * (t + 1)) := by
-      rw [BitVec.add_assoc, show (16#64 : Word) = BitVec.ofNat 64 16 from rfl,
-        Rv64mc.Proof.Bytecode.StartsB.add_ofNat, show 16 * t + 16 = 16 * (t + 1) by ring]
-    have e21' : BitVec.ofNat 64 (msOf (blk ws ib) t).length = BitVec.ofNat 64 (msOf (blk ws ib) (t + 1)).length := by
-      rw [hms, hsucc]; simp
-  · have ht1 : t + 1 < (sortedPairs (blk ws ib)).length := by
-      rcases Nat.lt_or_ge (t + 1) (sortedPairs (blk ws ib)).length with h | h
-      · exact h
-      · exact absurd (by rw [e24', show t + 1 = (sortedPairs (blk ws ib)).length by omega]) hc
-    refine hloop ht1 _ _ ?_
-    exact ⟨by omega, by omega, hm, q, pbs₀ ++ [b'], ⟨rfl, rfl, rfl, rfl, rfl, rfl, e24', e21', rfl⟩, hG⟩
-  · -- the last pair
-    have ht1 : t + 1 = (sortedPairs (blk ws ib)).length := by
-      have := congrArg BitVec.toNat hc
-      rw [e24', toNat_add_ofNat (by omega), toNat_add_ofNat (by omega)] at this
-      omega
-    refine hexit ht1 _ _ ?_
-    exact ⟨by omega, by omega, hm, q, pbs₀ ++ [b'], ⟨rfl, rfl, rfl, rfl, rfl, rfl, e24', e21', rfl⟩, hG⟩
+    exact grep_exit hloop hexit ht hm rfl (by omega) htop hle hHt (by omega) hNt hms hFm h80 h88 h90 hR0 hC0 hw0 hc8
+      hp16 hlt hcp hsz hH hfit hHp (by rfl) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl)
+      (by rw [ehw, e24, Rv64mc.Proof.Bytecode.GroupByWordB.trunc_zext]) (by simp only [hc, ↓reduceIte])
 
 end Rv64mc.ProofF.BytecodeNew.Grp
 
 /-- info: 'Rv64mc.ProofF.BytecodeNew.Grp.gpush_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Rv64mc.ProofF.BytecodeNew.Grp.gpush_ok
+
+/-- info: 'Rv64mc.ProofF.BytecodeNew.Grp.grep_exit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.BytecodeNew.Grp.grep_exit
 
 /-- info: 'Rv64mc.ProofF.BytecodeNew.Grp.grep_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Rv64mc.ProofF.BytecodeNew.Grp.grep_ok
