@@ -17,7 +17,7 @@ public import Iop.Statement.Verifier.Knowledge
 
 * **Round-by-round knowledge soundness** (`Iop.KnowledgeSound I ε E`): WHIR §3's definition (`RbrKnowledgeSound`, `Iop.Statement.Verifier.Knowledge`) of the accepting program from the empty history, per statement, with per-round errors `ε x` after the discount of the round's proof of work, consecutive challenges one round, and the extractor `E x` on prefixes. Its state function is `0` on the empty history and `1` where the verifier accepts.
 * **Completeness** (`Iop.Complete I`): on every statement and witness in the relation, the honest prover makes the verifier accept for every choice of the challenges (`VerifierProgram.AlwaysAccepts`).
-* **Agreement after extraction** (`Iop.AgreesAfter I E Good εmax`): for another extractor to inherit knowledge soundness from `E`, the runs past the first prefix at which `E` finds a witness (`FirstWitness`) are held round by round to a second doom whose accepting runs are good (`Good`): a specification of the verifier from no doom, every group within `εmax` after its grind, its doom holding at every first witness. Before that prefix the state function's rounds are charged, after it this doom's, so every group is charged once.
+* **Agreement after extraction** (`Iop.AgreesAfter I E Good εmax`): for another extractor to inherit knowledge soundness from `E`, the runs past the first prefix at which `E` finds a witness (`FirstWitness`) are held round by round to a second invalid-state predicate whose accepting runs are good (`Good`): a specification of the verifier that need not start in an invalid state, every group within `εmax` after its grind, its invalid state holding at every first witness. Before that prefix the state function's rounds are charged, after it this invalid state's, so every group is charged once.
 -/
 
 @[expose] public section
@@ -62,15 +62,15 @@ def FirstWitness (x : X) (E : List Ev → Option (W x)) (h : List Ev) : Prop :=
     ∀ h', h' <+: h → h' ≠ h → (h' = [] ∨ EndsMove h') → ¬ ∃ w, E h' = some w ∧ I.rel x w
 
 /-- **Agreement after extraction**, for the extractor `E` and the good runs `Good`: per
-statement, a specification of the verifier from no doom, every group within `εmax` after its
-grind and the empty history's within `εmax`, whose returns in doom reject or are good, and whose
-doom holds at every reachable prefix, empty or ending in a prover move, at which `E` first finds
-a witness. -/
+statement, a specification of the verifier that need not start in an invalid state, every group
+within `εmax` after its grind and the empty history's within `εmax`, whose returns in an invalid
+state reject or are good, and whose invalid state holds at every reachable prefix, empty or ending
+in a prover move, at which `E` first finds a witness. -/
 def AgreesAfter (E : (x : X) → List Ev → Option (W x)) (Good : X → List Ev → Prop)
     (εmax : ENNReal) : Prop :=
   ∀ x, ∃ S : Spec (I.verifier x) (fun _ ↦ False) (fun b h ↦ b = false ∨ Good x h) εmax 0 0,
-    (S.D [] [] → S.V [] [] ≤ εmax) ∧
-    ∀ h, (I.verifier x).Reach [] h → (h = [] ∨ EndsMove h) → I.FirstWitness x (E x) h → S.D [] h
+    (S.Invalid [] [] → S.V [] [] ≤ εmax) ∧
+    ∀ h, (I.verifier x).Reach [] h → (h = [] ∨ EndsMove h) → I.FirstWitness x (E x) h → S.Invalid [] h
 
 end Iop
 

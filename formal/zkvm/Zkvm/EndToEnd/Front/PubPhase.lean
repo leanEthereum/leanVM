@@ -11,7 +11,7 @@ import Zkvm.Verifier
 import Pcs.Whir.NovelBasis
 import Snark.Piop.Field
 public import Zkvm.EndToEnd.Claims
-public import Snark.Gadgets.PubEscape
+public import Snark.Gadgets.ChallengeEscape
 public import Iop.RoundByRound.SpecRules.Leaves
 public import Snark.M3.PublicInput
 public import Zkvm.Piop.LeanIsa
@@ -33,7 +33,7 @@ the digest's (`digestHalves publicInput = (input.word0, input.word1)`, `PublicIn
 those values are the program's limbs (`lineValue_eq_pubLimb`): the program's two claims are the
 phase's two line claims (`lineClaim_eq`). No mismatch.
 
-**The specification** (`pubPhaseSpec`). Doom quantifies over the candidates `C h₀` bound by the
+**The specification** (`pubPhaseSpec`). The invalid state quantifies over the candidates `C h₀` bound by the
 history (for the leanVM program, the candidates of the level-0 commitment, `Candidates`); `toI`
 reads a candidate as a stack of the instance:
 
@@ -46,7 +46,7 @@ The challenge escapes with average at most `L₀ · 1/|E|` (`pub_escape`) for at
 candidates: for each candidate satisfying the earlier claims, the phase's statement whose
 received claims are true of it (`trueStmtWith`) is outside the table seam, and the phase's soundness at the challenge (`PublicInput.pr_pub_le`) bounds by `1/|E|` the challenges at which its pool is in the public seam; a good challenge of the program makes it so (`good_imp_state`).
 The phase makes no prover move, so its challenge joins the group of the challenges after it:
-the specification's lead is `L₀/|E|` plus the follower's.
+the specification's entry error is `L₀/|E|` plus the continuation error.
 
 **What the layout must give** (bridge A, `pubLayoutHyp`): a claim of the program on memory
 column `j < 2` at the public point `(r, 0, …, 0)` holds of a candidate only if the instance's claim
@@ -279,8 +279,8 @@ theorem card_filter_le_sum_indE {p q : E → Prop} [DecidablePred p] (h : ∀ c,
 
 open Classical in
 /-- **The public-input phase's specification.** The program's public-input phase, from `PubPre` to
-`PubPost`, with lead `L₀ / |E|` (`L₀` bounding the number of candidates, `1/|E|` the challenge's
-error) plus the follower's `T`, given the layout's reading of the memory claims
+`PubPost`, with entry error `L₀ / |E|` (`L₀` bounding the number of candidates, `1/|E|` the
+challenge's error) plus the continuation error `T`, given the layout's reading of the memory claims
 (`pubLayoutHyp`), the instance's statement read off the digest, and candidates stable along the
 phase. -/
 noncomputable def pubPhaseSpecWith (hlayout : pubLayoutHypWith prog s fl layout toI H)

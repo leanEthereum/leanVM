@@ -1,9 +1,9 @@
 /-
   Zkvm.Piop.Keccak.Layer
 
-  The round-by-round soundness of one layer, `verifyKeccakLayer`: a specification from doom of
-  "the claim holds of the states after the round" to doom of "the next claim holds of the states
-  before it", with the escape of each challenge.
+  The round-by-round soundness of one layer, `verifyKeccakLayer`: a specification from the invalid
+  state of "the claim holds of the states after the round" to the invalid state of "the next claim
+  holds of the states before it", with the escape of each challenge.
 -/
 
 module
@@ -31,11 +31,11 @@ is *alive*:
 | `t`, check | `t_k = T_k` | `β`: `2/|E|` |
 | `β` | the next claim holds before the round | |
 
-The reads keep doom with the alive predicate unchanged; a check replaces it by one that, with the
+The reads keep the state invalid with the alive predicate unchanged; a check replaces it by one that, with the
 check, implies it (`product_check`, `final_check`). The carried predicate `R` rides along.
 
-`layerSpec`: lead `0`; the groups' leads are `L₀·46/|E|` (`s`), `L₀·3/|E|` (each round) and
-`L₀·2/|E| + T` (`β`, then the follower's lead `T`).
+`layerSpec`: entry error `0`; the groups' errors are `L₀·46/|E|` (`s`), `L₀·3/|E|` (each round)
+and `L₀·2/|E| + T` (`β`, then the continuation error `T`).
 -/
 
 namespace LeanVM.Protocol.KeccakGkr
@@ -169,21 +169,21 @@ noncomputable def tailSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀
     (hres2 : res2.1.length = 11)
     (hβ : (L₀ : ℝ≥0∞) * errE 2 + T ≤ εmax) :
     Spec (layerTail claim s res res2)
-      (Doomed C (fun q ↦ res2.2 = phi (Tq q) P s claim.weights res.2 res2.1 ∧ R q))
-      (fun c h ↦ ClaimShape P c ∧ Doomed C (fun q ↦ ClaimTrue (Tq q) P c ∧ R q) h) εmax 0 T :=
-  (doomReadN (T := if grindingBits 2 = 0 then (L₀ : ℝ≥0∞) * errE 2 + T else 0) hst _
-    (grindLead_le' _ hβ) 2).bind' fun t ↦
-    (Spec.require (Pre := fun h ↦ t.length = 2 + 1 ∧ Doomed C (fun q ↦ res2.2 =
+      (CandidatesInvalid C (fun q ↦ res2.2 = phi (Tq q) P s claim.weights res.2 res2.1 ∧ R q))
+      (fun c h ↦ ClaimShape P c ∧ CandidatesInvalid C (fun q ↦ ClaimTrue (Tq q) P c ∧ R q) h) εmax 0 T :=
+  (invalidReadN (T := if grindingBits 2 = 0 then (L₀ : ℝ≥0∞) * errE 2 + T else 0) hst _
+    (grindEntry_le' _ hβ) 2).bind' fun t ↦
+    (Spec.require (Pre := fun h ↦ t.length = 2 + 1 ∧ CandidatesInvalid C (fun q ↦ res2.2 =
         phi (Tq q) P s claim.weights res.2 res2.1 ∧ R q) h)
-      (Post := fun _ h ↦ Doomed C (fun q ↦ (t.getD 0 0 = Tk (Tq q) P s res.2 0 res2.1 ∧
+      (Post := fun _ h ↦ CandidatesInvalid C (fun q ↦ (t.getD 0 0 = Tk (Tq q) P s res.2 0 res2.1 ∧
         t.getD 1 0 = Tk (Tq q) P s res.2 1 res2.1 ∧
         t.getD 2 0 = Tk (Tq q) P s res.2 2 res2.1) ∧ R q) h)
-      fun _ hpre hc ↦ Doomed.mono hpre.2 fun q ⟨ht, hR⟩ ↦
+      fun _ hpre hc ↦ CandidatesInvalid.mono hpre.2 fun q ⟨ht, hR⟩ ↦
         ⟨final_check (Tq q) P s claim.weights res.2 res2.1 res2.2 t hres2
           hshape.2.2 ht hc, hR⟩).bind' fun _ ↦
-      ((doomGrind hst _ True (grindingBits 2) (discount_le _ hβ)).mono (fun _ h ↦ ⟨trivial, h⟩)
+      ((invalidGrind hst _ True (grindingBits 2) (discount_le _ hβ)).mono (fun _ h ↦ ⟨trivial, h⟩)
         (fun _ _ h ↦ h.2) le_rfl le_rfl le_rfl).bind' fun _ ↦
-      (doomSample (εmax := εmax) (T := T) hst hcard _
+      (invalidSample (εmax := εmax) (T := T) hst hcard _
         (fun b q ↦ t.getD 0 0 + b * (t.getD 1 0 + b * t.getD 2 0) =
           Tk (Tq q) P s res.2 0 res2.1 + b * (Tk (Tq q) P s res.2 1 res2.1 +
             b * Tk (Tq q) P s res.2 2 res2.1) ∧ R q) (errE 2)
@@ -195,38 +195,38 @@ noncomputable def tailSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀
               ((avgE_le_of_le fun c ↦ (indE_of_not not_false).le).trans zero_le)).bind' fun b ↦
         (Spec.ret _).mono (fun h hd ↦ ⟨⟨keccakInstanceWeights_length s, hres,
             keccakLinearTranspose_length _⟩,
-          Doomed.mono hd fun q ⟨htrue, hR⟩ ↦
+          CandidatesInvalid.mono hd fun q ⟨htrue, hR⟩ ↦
             ⟨htrue.trans (batch_eq (Tq q) P s res.2 res2.1 hres2 b).symm, hR⟩⟩)
           (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
-/-- **One layer** (`verify_layer`, `keccak.rs`): from doom of "the claim
-holds of the states after the round" to doom of "the next claim holds of the states before it",
-a claim of the same shape. Lead `0`; the evaluation point's group `L₀·46/|E|`, each sumcheck
-round's `L₀·3/|E|`, `β`'s `L₀·2/|E|` plus the follower's lead `T`. -/
+/-- **One layer** (`verify_layer`, `keccak.rs`): from the invalid state of "the claim holds of the
+states after the round" to the invalid state of "the next claim holds of the states before it", a
+claim of the same shape. Entry error `0`; the evaluation point's group `L₀·46/|E|`, each sumcheck
+round's `L₀·3/|E|`, `β`'s `L₀·2/|E|` plus the continuation error `T`. -/
 noncomputable def layerSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) (R : β → Prop)
     (Tq : β → States) (step P : ℕ) (claim : KeccakClaim) (hshape : ClaimShape P claim)
     (h46 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (productBits - 1) * ((L₀ : ℝ≥0∞) * errE 46) ≤ εmax)
     (h3 : (L₀ : ℝ≥0∞) * errE 3 ≤ εmax) (hβ : (L₀ : ℝ≥0∞) * errE 2 + T ≤ εmax) :
     Spec (verifyKeccakLayer (P + 4) step claim)
-      (Doomed C (fun q ↦ ClaimTrue (afterRound (Tq q) step) P claim ∧ R q))
-      (fun c h ↦ ClaimShape P c ∧ Doomed C (fun q ↦ ClaimTrue (Tq q) P c ∧ R q) h) εmax 0 T :=
+      (CandidatesInvalid C (fun q ↦ ClaimTrue (afterRound (Tq q) step) P claim ∧ R q))
+      (fun c h ↦ ClaimShape P c ∧ CandidatesInvalid C (fun q ↦ ClaimTrue (Tq q) P c ∧ R q) h) εmax 0 T :=
   have h3 : (L₀ : ℝ≥0∞) * errE 3 + 0 ≤ εmax := by rw [add_zero]; exact h3
   have h0 : (0 : ℝ≥0∞) ≤ εmax := zero_le
   have hb : grindingBits (productBits - 1) ≠ 0 := by rw [grindingBits_product]; norm_num
   Spec.congr (verifyKeccakLayer_eq P step claim).symm <|
-  (doomReadN (T := 0) hst _ h0 46).bind' fun product ↦
+  (invalidReadN (T := 0) hst _ h0 46).bind' fun product ↦
   (Spec.require
     (Pre := fun h ↦ product.length = 46 + 1 ∧
-      Doomed C (fun q ↦ ClaimTrue (afterRound (Tq q) step) P claim ∧ R q) h)
-    (Post := fun _ h ↦ product.length = 47 ∧ Doomed C (fun q ↦ (∀ c < 47, product.getD c 0 =
+      CandidatesInvalid C (fun q ↦ ClaimTrue (afterRound (Tq q) step) P claim ∧ R q) h)
+    (Post := fun _ h ↦ product.length = 47 ∧ CandidatesInvalid C (fun q ↦ (∀ c < 47, product.getD c 0 =
       (Gpoly (Tq q) P claim.point claim.weights).coeff c) ∧ R q) h)
-    fun _ hpre hc ↦ ⟨hpre.1, Doomed.mono hpre.2 fun q ⟨hG, hR⟩ ↦
+    fun _ hpre hc ↦ ⟨hpre.1, CandidatesInvalid.mono hpre.2 fun q ⟨hG, hR⟩ ↦
       ⟨product_check (Tq q) step P claim hshape product hG hc, hR⟩⟩).bind' fun _ ↦
-  ((doomGrind (T := (L₀ : ℝ≥0∞) * errE 46 + 0) hst _ (product.length = 47)
+  ((invalidGrind (T := (L₀ : ℝ≥0∞) * errE 46 + 0) hst _ (product.length = 47)
     (grindingBits (productBits - 1)) (by rw [add_zero]; exact h46)).mono (fun _ h ↦ h)
     (fun _ _ h ↦ h) le_rfl (by simp [hb]) le_rfl).bind' fun _ ↦
   if hlen : product.length = 47 then
-    ((doomSample (εmax := εmax) (T := 0) hst hcard _
+    ((invalidSample (εmax := εmax) (T := 0) hst hcard _
       (fun s q ↦ polyEval product s = (Gpoly (Tq q) P claim.point claim.weights).eval s ∧ R q)
       (errE 46) fun q hq ↦ by
         by_cases hR : R q
@@ -237,19 +237,19 @@ noncomputable def layerSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L�
       (fun _ h ↦ h.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind' fun s ↦
     ((packSpec (T := 0) hst hcard R (FP_eqFamily P s claim.weights Tq claim.point hshape.2.1)
       le_rfl h0 h3 claim.point [] (polyEval product s) rfl).mono
-      (fun _ hd ↦ Doomed.mono hd fun q ⟨hv, hR⟩ ↦ ⟨by
+      (fun _ hd ↦ CandidatesInvalid.mono hd fun q ⟨hv, hR⟩ ↦ ⟨by
         rw [hv, FP_nil], hR⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind' fun res ↦
     if hres : res.2.length = P + 1 then
       ((sumcheckSpec (T := 0) hst hcard R
         (FX_plainFamily P s claim.weights Tq res.2) (count := 4) (by norm_num)
         (by norm_num) h0 h3 11 [] res.1 (by simp)).mono
-        (fun _ (hd : res.2.length = claim.point.length ∧ Doomed C _ _) ↦ Doomed.mono hd.2
+        (fun _ (hd : res.2.length = claim.point.length ∧ CandidatesInvalid C _ _) ↦ CandidatesInvalid.mono hd.2
           fun q ⟨hv, hR⟩ ↦ ⟨by
             rw [hv, FX_nil, List.nil_append, FP_full _ _ _ _ _ _ hshape.2.1 hres], hR⟩)
         (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind' fun res2 ↦
       if hres2 : res2.1.length = 11 then
         (tailSpec hst hcard R Tq P claim hshape s res hres res2 hres2 hβ).mono
-          (fun _ (hd : res2.1.length = 11 ∧ Doomed C _ _) ↦ Doomed.mono hd.2 fun q ⟨hv, hR⟩ ↦
+          (fun _ (hd : res2.1.length = 11 ∧ CandidatesInvalid C _ _) ↦ CandidatesInvalid.mono hd.2 fun q ⟨hv, hR⟩ ↦
             ⟨by rw [hv, List.nil_append, FX_full _ _ _ _ _ _ hres2], hR⟩)
           (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
       else Spec.dead.mono (fun _ h ↦ hres2 h.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl

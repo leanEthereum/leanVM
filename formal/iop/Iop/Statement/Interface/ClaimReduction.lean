@@ -16,7 +16,7 @@ public import Iop.Statement.Verifier.Knowledge
 
 A **claim reduction** (`ClaimReduction X Y`) is a scalar-only public-coin verifier program from a statement `x : X` to the statement `y : Y` it reduces to: it exchanges scalars, challenges and proofs of work only (`ScalarOnly`: no commitment and no opening). The oracle `o : O` the statements speak of is part of the instance (as in WHIR's Σ-IOP, §7.2); relations (`ClaimRel O X`) between statements and the oracle are not fields, since one program is sound for several pairs of relations.
 
-* **Soundness** (`ClaimReduction.Sound R Ctx In Out L ε τ`): for every statement `x` and oracle `o`, run after any history satisfying the context `Ctx`, the program is round-by-round sound (`RbrSoundRel`) from `In x o` to `Out · o`, with error `L` on the round it starts and `ε` on every later round, and the follower's allowance `τ`; every proof of work has at most `64` bits; and every round that may return covers the allowance (`TailCovers`). The context is what the reduction may assume of the history before it; a generic reduction takes it true, and soundness under one context gives it under any stronger one.
+* **Soundness** (`ClaimReduction.Sound R Ctx In Out L ε τ`): for every statement `x` and oracle `o`, run after any history satisfying the context `Ctx`, the program is round-by-round sound (`RbrSoundRel`) from `In x o` to `Out · o`, with error `L` on the round it starts and `ε` on every later round, and the continuation error `τ`; every proof of work has at most `64` bits; and every round that may return covers the continuation error (`ContinuationCovers`). The context is what the reduction may assume of the history before it; a generic reduction takes it true, and soundness under one context gives it under any stronger one.
 * **Completeness** (`ClaimReduction.Complete R InH OutH P`): the honest script `P x o` makes the program return, after any history and for every choice of the challenges, a statement satisfying `OutH · o` wherever `InH x o` holds.
 * **Combinators**: `comp` runs one reduction after the other, `pure f` reduces by the function `f` with no interaction, `frame` carries a second statement through unchanged.
 * **Linear Σ-IOPs** (`LinearSigmaIop X`): claim reductions to stack claims (`StackClaims`), WHIR §7.2's linear Σ-IOP with the one oracle a stack committed first. The oracle is one stack `q : Column μ`, the values of a multilinear on the cube; a query is a weight `w`, answered by `Σ_x w(x)·q(x)`, and a `StackClaim` `(w, t)` is a query with its claimed answer `t`. A polynomial IOP on one committed stack is a `LinearSigmaIop Unit`.
@@ -63,24 +63,25 @@ namespace ClaimReduction
 
 variable {X Y Z W O : Type}
 
-/-- **The rounds that may return are charged the follower's allowance**: from the empty history
-or a prover move, where the round may return, the allowance `τ` (capped at `1`), discounted by the
-round's proof of work, is within the round's error, `L` on the first round and `ε` on the others. -/
-def TailCovers (R : ClaimReduction X Y) (L ε τ : ENNReal) : Prop :=
+/-- **The rounds that may return are charged the continuation error**: from the empty history or
+a prover move, where the round may return, the continuation error `τ` (capped at `1`), discounted
+by the round's proof of work, is within the round's error, `L` on the first round and `ε` on the
+others. -/
+def ContinuationCovers (R : ClaimReduction X Y) (L ε τ : ENNReal) : Prop :=
   ∀ x l, (l = [] ∨ EndsMove l) → (R.prog x).MayReturnFrom l →
     grindDiscount l * min 1 τ ≤ if l = [] then L else ε
 
 /-- **Soundness** of `R` from `In` to `Out` in the context `Ctx`: for every statement `x` and
 oracle `o`, run after any history satisfying `Ctx`, the program is round-by-round sound from
 `In x o` to `Out · o` with error `L` on the round it starts and `ε` on every later one, for the
-follower's allowance `τ`; every proof of work has at most `64` bits, and the rounds that may
-return cover the allowance. -/
+continuation error `τ`; every proof of work has at most `64` bits, and the rounds that may return
+cover the continuation error. -/
 structure Sound (R : ClaimReduction X Y) (Ctx : List Ev → Prop) (In : ClaimRel O X)
     (Out : ClaimRel O Y) (L ε τ : ENNReal) : Prop where
   /-- Every proof of work has at most `64` bits. -/
   grind64 : ∀ x l b k, (R.prog x).after l = some (.grind b k) → b ≤ 64
-  /-- The rounds that may return cover the allowance. -/
-  tail : R.TailCovers L ε τ
+  /-- The rounds that may return cover the continuation error. -/
+  continuation : R.ContinuationCovers L ε τ
   /-- Round-by-round soundness after every history in the context. -/
   rbr : ∀ x o h₀, Ctx h₀ →
     RbrSoundRel (R.prog x) h₀ (In x o) (Out · o) (fun l ↦ if l = [] then L else ε) τ

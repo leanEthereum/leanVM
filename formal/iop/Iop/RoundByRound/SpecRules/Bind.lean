@@ -13,13 +13,14 @@ public import Iop.RoundByRound.SpecRules.Basic
 # Structural rules for specifications
 
 * `Spec.mono`: strengthen the precondition, weaken the postcondition, raise `εmax` and the
-  lead, lower the follower's allowance.
+  entry error, lower the continuation error.
 * `Spec.bind`: from `S : Spec p Pre Post εmax Lp Lf` and `F : ∀ a, Spec (f a) (Post a) Q εmax
-  Lf T`, a specification `Spec (p.bind f) Pre Q εmax Lp T`. Its doom (`Spec.bindD`) and potential
-  (`Spec.bindV`) are `p`'s strictly inside `p`; at a return of `p` at `l₁` the doom is `p`'s and
-  `f a`'s start's, the potential `f a`'s start's in `p`'s doom and `1` outside it; after the
-  return, `f a`'s. The potential at a return in doom is at most `Lf` (`f`'s lead) and so at most
-  `p`'s (`retDoom` of `S`), which is what makes `p`'s supermartingale and bound carry over.
+  Lf T`, a specification `Spec (p.bind f) Pre Q εmax Lp T`. Its invalid state (`Spec.bindD`) and
+  potential (`Spec.bindV`) are `p`'s strictly inside `p`; at a return of `p` at `l₁` the invalid
+  state is `p`'s and `f a`'s start's, the potential `f a`'s start's in `p`'s invalid state and `1`
+  outside it; after the return, `f a`'s. The potential at a return in an invalid state is at most
+  `Lf` (`f`'s entry error) and so at most `p`'s (`retInvalid` of `S`), which is what makes `p`'s
+  supermartingale and bound carry over.
 * `Spec.bind'`: the same for `p >>= f`; `Spec.ite`, `Spec.congr`: case splits; `Spec.dead`: any
   program from an unsatisfiable precondition.
 * `Spec.ofMapRet`: a specification of `p.bind (ret ∘ f)` read on `p`; `Spec.atStart`: from one
@@ -90,15 +91,15 @@ variable {p : VerifierProgram α} {Pre Pre' : List Ev → Prop} {Post Post' : α
 
 /-! ## Consequence -/
 
-/-- **Consequence**: a stronger precondition, a weaker postcondition, a larger `εmax` and lead,
-a smaller follower's allowance. -/
+/-- **Consequence**: a stronger precondition, a weaker postcondition, a larger `εmax` and entry
+error, a smaller continuation error. -/
 def mono (S : Spec p Pre Post εmax L T) (hPre : ∀ h, Pre' h → Pre h)
     (hPost : ∀ a h, Post a h → Post' a h) (hε : εmax ≤ εmax') (hL : L ≤ L') (hT : T' ≤ T) :
     Spec p Pre' Post' εmax' L' T' where
-  D := S.D
+  Invalid := S.Invalid
   V := S.V
   le_one := S.le_one
-  start_D h hp := S.start_D h (hPre h hp)
+  start_invalid h hp := S.start_invalid h (hPre h hp)
   start_V h hp := (S.start_V h (hPre h hp)).trans hL
   read := S.read
   grind := S.grind
@@ -107,17 +108,17 @@ def mono (S : Spec p Pre Post εmax L T) (hPre : ∀ h, Pre' h → Pre h)
   query := S.query
   moveEnd := S.moveEnd
   retEnd := S.retEnd
-  retDoom hl ha hD := le_trans (min_le_min_left 1 hT) (S.retDoom hl ha hD)
+  retInvalid hl ha hD := le_trans (min_le_min_left 1 hT) (S.retInvalid hl ha hD)
   post hl ha hD := hPost _ _ (S.post hl ha hD)
   bound hl hne hm hD := (S.bound hl hne hm hD).trans hε
 
-/-- **A dead branch**: any program from an unsatisfiable precondition, with any lead (doom never
-holds and the potential is `1`). -/
+/-- **A dead branch**: any program from an unsatisfiable precondition, with any entry error (the
+state is never invalid and the potential is `1`). -/
 def dead : Spec p (fun _ ↦ False) Post εmax L T where
-  D _ _ := False
+  Invalid _ _ := False
   V _ _ := 1
   le_one _ _ := le_rfl
-  start_D _ h := h
+  start_invalid _ h := h
   start_V _ h := h.elim
   read := by intros; contradiction
   grind := by intros; contradiction
@@ -126,20 +127,20 @@ def dead : Spec p (fun _ ↦ False) Post εmax L T where
   query := by intros; exact le_rfl
   moveEnd := by intros; exact le_rfl
   retEnd := by intros; exact le_rfl
-  retDoom := by intros; contradiction
+  retInvalid := by intros; contradiction
   post := by intros; contradiction
   bound := by intros; contradiction
 
 open Classical in
 /-- **An existential precondition**: a family of specifications, one per witness `i` of the
 precondition, is a specification from `∃ i, Pre i`, the witness chosen from the start history
-(doom and potential depend on the start history only through it). -/
+(the invalid state and the potential depend on the start history only through it). -/
 noncomputable def exPre {ι : Type} {Pre : ι → List Ev → Prop}
     (S : ∀ i, Spec p (Pre i) Post εmax L T) : Spec p (fun h ↦ ∃ i, Pre i h) Post εmax L T where
-  D h₀ l := if h : ∃ i, Pre i h₀ then (S h.choose).D h₀ l else False
+  Invalid h₀ l := if h : ∃ i, Pre i h₀ then (S h.choose).Invalid h₀ l else False
   V h₀ l := if h : ∃ i, Pre i h₀ then (S h.choose).V h₀ l else 1
   le_one h₀ l := by split_ifs <;> first | exact (S _).le_one _ _ | exact le_rfl
-  start_D h₀ h := by rw [dite_eq_left h]; exact (S _).start_D h₀ h.choose_spec
+  start_invalid h₀ h := by rw [dite_eq_left h]; exact (S _).start_invalid h₀ h.choose_spec
   start_V h₀ h := by rw [dite_eq_left h]; exact (S _).start_V h₀ h.choose_spec
   read x hl ha hD := by
     split_ifs at hD ⊢ with h
@@ -166,9 +167,9 @@ noncomputable def exPre {ι : Type} {Pre : ι → List Ev → Prop}
     split_ifs at hD ⊢ with h
     · exact (S _).retEnd hl ha hD
     · exact le_rfl
-  retDoom hl ha hD := by
+  retInvalid hl ha hD := by
     split_ifs at hD ⊢ with h
-    exact (S _).retDoom hl ha hD
+    exact (S _).retInvalid hl ha hD
   post hl ha hD := by
     split_ifs at hD with h
     exact (S _).post hl ha hD
@@ -192,30 +193,30 @@ section Bind
 variable {f : α → VerifierProgram β} {Q : β → List Ev → Prop} {Lp Lf : ENNReal}
   (S : Spec p Pre Post εmax Lp Lf) (F : ∀ a, Spec (f a) (Post a) Q εmax Lf T)
 
-/-- Doom of `p.bind f`: `p`'s strictly inside `p`; at a return of `p`, `p`'s and the start doom
-of `f a`; after it, `f a`'s. -/
+/-- The invalid state of `p.bind f`: `p`'s strictly inside `p`; at a return of `p`, `p`'s and the
+start invalid state of `f a`; after it, `f a`'s. -/
 def bindD (h₀ l : List Ev) : Prop :=
   match p.retSplit l with
-  | none => S.D h₀ l
-  | some (a, l₁, l₂) => (l₂ = [] → S.D h₀ l₁) ∧ (F a).D (h₀ ++ l₁) l₂
+  | none => S.Invalid h₀ l
+  | some (a, l₁, l₂) => (l₂ = [] → S.Invalid h₀ l₁) ∧ (F a).Invalid (h₀ ++ l₁) l₂
 
 open Classical in
 /-- The potential of `p.bind f`: `p`'s strictly inside `p`; at a return of `p`, the start
-potential of `f a` in `p`'s doom and `1` outside it; after it, `f a`'s. -/
+potential of `f a` in `p`'s invalid state and `1` outside it; after it, `f a`'s. -/
 noncomputable def bindV (h₀ l : List Ev) : ENNReal :=
   match p.retSplit l with
   | none => S.V h₀ l
-  | some (a, l₁, l₂) => if l₂ = [] ∧ ¬ S.D h₀ l₁ then 1 else (F a).V (h₀ ++ l₁) l₂
+  | some (a, l₁, l₂) => if l₂ = [] ∧ ¬ S.Invalid h₀ l₁ then 1 else (F a).V (h₀ ++ l₁) l₂
 
 variable {S F}
 
 theorem bindD_none {h₀ l : List Ev} (hs : p.retSplit l = none) :
-    bindD S F h₀ l ↔ S.D h₀ l := by
+    bindD S F h₀ l ↔ S.Invalid h₀ l := by
   unfold bindD; rw [hs]
 
 theorem bindD_some {h₀ l : List Ev} {a : α} {l₁ l₂ : List Ev}
     (hs : p.retSplit l = some (a, l₁, l₂)) :
-    bindD S F h₀ l ↔ (l₂ = [] → S.D h₀ l₁) ∧ (F a).D (h₀ ++ l₁) l₂ := by
+    bindD S F h₀ l ↔ (l₂ = [] → S.Invalid h₀ l₁) ∧ (F a).Invalid (h₀ ++ l₁) l₂ := by
   unfold bindD; rw [hs]
 
 theorem bindV_none {h₀ l : List Ev} (hs : p.retSplit l = none) :
@@ -225,12 +226,12 @@ theorem bindV_none {h₀ l : List Ev} (hs : p.retSplit l = none) :
 open Classical in
 theorem bindV_some {h₀ l : List Ev} {a : α} {l₁ l₂ : List Ev}
     (hs : p.retSplit l = some (a, l₁, l₂)) :
-    bindV S F h₀ l = if l₂ = [] ∧ ¬ S.D h₀ l₁ then 1 else (F a).V (h₀ ++ l₁) l₂ := by
+    bindV S F h₀ l = if l₂ = [] ∧ ¬ S.Invalid h₀ l₁ then 1 else (F a).V (h₀ ++ l₁) l₂ := by
   unfold bindV; rw [hs]
 
 theorem bindD_after {h₀ l : List Ev} {a : α} {l₁ l₂ : List Ev}
     (hs : p.retSplit l = some (a, l₁, l₂)) (hne : l₂ ≠ []) :
-    bindD S F h₀ l ↔ (F a).D (h₀ ++ l₁) l₂ := by
+    bindD S F h₀ l ↔ (F a).Invalid (h₀ ++ l₁) l₂ := by
   rw [bindD_some hs]; simp [hne]
 
 theorem bindV_after {h₀ l : List Ev} {a : α} {l₁ l₂ : List Ev}
@@ -238,26 +239,27 @@ theorem bindV_after {h₀ l : List Ev} {a : α} {l₁ l₂ : List Ev}
     bindV S F h₀ l = (F a).V (h₀ ++ l₁) l₂ := by
   rw [bindV_some hs]; simp [hne]
 
-/-- At a return of `p` in doom, `f a` starts in doom with a potential at most `p`'s. -/
-theorem ret_doom {h₀ l₁ : List Ev} {a : α} (hp : p.Reach h₀ l₁)
-    (ha : p.after l₁ = some (ret a)) (hD : S.D h₀ l₁) :
-    (F a).D (h₀ ++ l₁) [] ∧ (F a).V (h₀ ++ l₁) [] ≤ S.V h₀ l₁ := by
+/-- At a return of `p` in an invalid state, `f a` starts in an invalid state with a potential at
+most `p`'s. -/
+theorem ret_invalid {h₀ l₁ : List Ev} {a : α} (hp : p.Reach h₀ l₁)
+    (ha : p.after l₁ = some (ret a)) (hD : S.Invalid h₀ l₁) :
+    (F a).Invalid (h₀ ++ l₁) [] ∧ (F a).V (h₀ ++ l₁) [] ≤ S.V h₀ l₁ := by
   have hpost := S.post hp ha hD
-  exact ⟨(F a).start_D _ hpost,
-    le_trans (le_min ((F a).le_one _ _) ((F a).start_V _ hpost)) (S.retDoom hp ha hD)⟩
+  exact ⟨(F a).start_invalid _ hpost,
+    le_trans (le_min ((F a).le_one _ _) ((F a).start_V _ hpost)) (S.retInvalid hp ha hD)⟩
 
 /-- At a return of `p`, the potential of the composite is at most `p`'s. -/
 theorem bindV_le_at_ret {h₀ l₁ : List Ev} {a : α} (hp : p.Reach h₀ l₁)
     (ha : p.after l₁ = some (ret a)) : bindV S F h₀ l₁ ≤ S.V h₀ l₁ := by
   rw [bindV_some (retSplit_self ha)]
-  by_cases hD : S.D h₀ l₁
-  · simpa [hD] using (ret_doom hp ha hD).2
+  by_cases hD : S.Invalid h₀ l₁
+  · simpa [hD] using (ret_invalid hp ha hD).2
   · simpa [hD] using S.retEnd hp ha hD
 
-/-- At a return of `p` in doom, the composite is in doom. -/
+/-- At a return of `p` in an invalid state, the composite is in an invalid state. -/
 theorem bindD_at_ret {h₀ l₁ : List Ev} {a : α} (hp : p.Reach h₀ l₁)
-    (ha : p.after l₁ = some (ret a)) (hD : S.D h₀ l₁) : bindD S F h₀ l₁ :=
-  (bindD_some (retSplit_self ha)).2 ⟨fun _ ↦ hD, (ret_doom hp ha hD).1⟩
+    (ha : p.after l₁ = some (ret a)) (hD : S.Invalid h₀ l₁) : bindD S F h₀ l₁ :=
+  (bindD_some (retSplit_self ha)).2 ⟨fun _ ↦ hD, (ret_invalid hp ha hD).1⟩
 
 /-- One event past a history strictly inside `p`: the composite's potential is at most `p`'s. -/
 theorem bindV_le_child {h₀ l : List Ev} {e : Ev} (hs : p.retSplit l = none)
@@ -267,21 +269,22 @@ theorem bindV_le_child {h₀ l : List Ev} {e : Ev} (hs : p.retSplit l = none)
   · obtain ⟨rfl, rfl⟩ := retSplit_concat hs hs'
     exact bindV_le_at_ret hp (by simpa using (retSplit_eq_some_iff.1 hs').2)
 
-/-- One event past a history strictly inside `p`: `p`'s doom gives the composite's. -/
+/-- One event past a history strictly inside `p`: `p`'s invalid state gives the composite's. -/
 theorem bindD_child {h₀ l : List Ev} {e : Ev} (hs : p.retSplit l = none)
-    (hp : p.Reach h₀ (l ++ [e])) (hD : S.D h₀ (l ++ [e])) : bindD S F h₀ (l ++ [e]) := by
+    (hp : p.Reach h₀ (l ++ [e])) (hD : S.Invalid h₀ (l ++ [e])) : bindD S F h₀ (l ++ [e]) := by
   rcases hs' : p.retSplit (l ++ [e]) with _ | ⟨a, l₁, l₂⟩
   · exact (bindD_none hs').2 hD
   · obtain ⟨rfl, rfl⟩ := retSplit_concat hs hs'
     exact bindD_at_ret hp (by simpa using (retSplit_eq_some_iff.1 hs').2) hD
 
-/-- A prover move keeps the composite's doom, given that it keeps `p`'s and `f a`'s. -/
+/-- A prover move preserves the composite's invalid state, given that it preserves `p`'s and
+`f a`'s. -/
 theorem bindD_keep {h₀ l : List Ev} (e : Ev) (hl : (p.bind f).Reach h₀ l) (hD : bindD S F h₀ l)
     (hp : ∀ q, p.Reach h₀ l → p.after l = some q → (∀ a, q ≠ ret a) →
-      (p.bind f).after l = some (q.bind f) → S.D h₀ l →
-        p.Reach h₀ (l ++ [e]) ∧ S.D h₀ (l ++ [e]))
+      (p.bind f).after l = some (q.bind f) → S.Invalid h₀ l →
+        p.Reach h₀ (l ++ [e]) ∧ S.Invalid h₀ (l ++ [e]))
     (hf : ∀ a l₁ l₂, (f a).Reach (h₀ ++ l₁) l₂ → (f a).after l₂ = (p.bind f).after l →
-      (F a).D (h₀ ++ l₁) l₂ → (F a).D (h₀ ++ l₁) (l₂ ++ [e])) :
+      (F a).Invalid (h₀ ++ l₁) l₂ → (F a).Invalid (h₀ ++ l₁) (l₂ ++ [e])) :
     bindD S F h₀ (l ++ [e]) := by
   rcases reach_bind_pos hl with ⟨hs, hr, q, hq, hnr, hb⟩ | ⟨a, l₁, l₂, hs, -, -, -, h2, hb⟩
   · obtain ⟨hr', hD'⟩ := hp q hr hq hnr hb ((bindD_none hs).1 hD)
@@ -289,35 +292,35 @@ theorem bindD_keep {h₀ l : List Ev} (e : Ev) (hl : (p.bind f).Reach h₀ l) (h
   · rw [bindD_after (retSplit_append [e] hs) (by simp)]
     exact hf a l₁ l₂ h2 hb.symm ((bindD_some hs).1 hD).2
 
-/-- Outside the composite's doom past a return of `p`: the potential is `1`, or `f a`'s outside
-`f a`'s doom. -/
+/-- In a valid state of the composite past a return of `p`: the potential is `1`, or `f a`'s in a
+valid state of `f a`. -/
 theorem bindV_of_not_bindD {h₀ l : List Ev} {a : α} {l₁ l₂ : List Ev}
     (hs : p.retSplit l = some (a, l₁, l₂)) (hD : ¬ bindD S F h₀ l) :
-    1 ≤ bindV S F h₀ l ∨ (bindV S F h₀ l = (F a).V (h₀ ++ l₁) l₂ ∧ ¬ (F a).D (h₀ ++ l₁) l₂) := by
+    1 ≤ bindV S F h₀ l ∨ (bindV S F h₀ l = (F a).V (h₀ ++ l₁) l₂ ∧ ¬ (F a).Invalid (h₀ ++ l₁) l₂) := by
   rw [bindD_some hs] at hD
   rw [bindV_some hs]
-  by_cases hc : l₂ = [] ∧ ¬ S.D h₀ l₁
+  by_cases hc : l₂ = [] ∧ ¬ S.Invalid h₀ l₁
   · exact .inl (by simp [hc])
   · refine .inr ⟨by simp [hc], fun hF ↦ hD ⟨fun h ↦ ?_, hF⟩⟩
     by_contra hn
     exact hc ⟨h, hn⟩
 
-/-- In the composite's doom past a return of `p`, the potential is `f a`'s. -/
+/-- In the composite's invalid state past a return of `p`, the potential is `f a`'s. -/
 theorem bindV_of_bindD {h₀ l : List Ev} {a : α} {l₁ l₂ : List Ev}
     (hs : p.retSplit l = some (a, l₁, l₂)) (hD : bindD S F h₀ l) :
-    bindV S F h₀ l = (F a).V (h₀ ++ l₁) l₂ ∧ (F a).D (h₀ ++ l₁) l₂ := by
+    bindV S F h₀ l = (F a).V (h₀ ++ l₁) l₂ ∧ (F a).Invalid (h₀ ++ l₁) l₂ := by
   rw [bindD_some hs] at hD
   rw [bindV_some hs]
   refine ⟨?_, hD.2⟩
-  have : ¬ (l₂ = [] ∧ ¬ S.D h₀ l₁) := fun ⟨h1, h2⟩ ↦ h2 (hD.1 h1)
+  have : ¬ (l₂ = [] ∧ ¬ S.Invalid h₀ l₁) := fun ⟨h1, h2⟩ ↦ h2 (hD.1 h1)
   simp only [this, ite_false]
 
 variable (S F)
 
-/-- **Sequencing.** `p` specified with the follower's allowance `Lf`, `f a` from `Post a` with
-lead `Lf`, give `p.bind f` from `Pre` with `p`'s lead. -/
+/-- **Sequencing.** `p` specified with continuation error `Lf`, `f a` from `Post a` with entry
+error `Lf`, give `p.bind f` from `Pre` with `p`'s entry error. -/
 noncomputable def bind : Spec (p.bind f) Pre Q εmax Lp T where
-  D := bindD S F
+  Invalid := bindD S F
   V := bindV S F
   le_one h₀ l := by
     unfold bindV
@@ -326,12 +329,12 @@ noncomputable def bind : Spec (p.bind f) Pre Q εmax Lp T where
     · split_ifs
       · exact le_rfl
       · exact (F _).le_one _ _
-  start_D h₀ hPre := by
+  start_invalid h₀ hPre := by
     rcases hs : p.retSplit [] with _ | ⟨a, l₁, l₂⟩
-    · exact (bindD_none hs).2 (S.start_D h₀ hPre)
+    · exact (bindD_none hs).2 (S.start_invalid h₀ hPre)
     · obtain ⟨he, ha⟩ := retSplit_eq_some_iff.1 hs
       obtain ⟨rfl, rfl⟩ := List.append_eq_nil_iff.1 he.symm
-      exact bindD_at_ret .nil ha (S.start_D h₀ hPre)
+      exact bindD_at_ret .nil ha (S.start_invalid h₀ hPre)
   start_V h₀ hPre := by
     rcases hs : p.retSplit [] with _ | ⟨a, l₁, l₂⟩
     · rw [bindV_none hs]; exact S.start_V h₀ hPre
@@ -430,7 +433,7 @@ noncomputable def bind : Spec (p.bind f) Pre Q εmax Lp T where
     · rcases bindV_of_not_bindD hs hD with h | ⟨h, hn⟩
       · exact h
       · rw [h]; exact (F a).retEnd h2 (hb.symm.trans ha) hn
-  retDoom := by
+  retInvalid := by
     intro h₀ l b hl ha hD
     rcases reach_bind_pos hl with ⟨hs, hr, q, hq, hnr, hb⟩ | ⟨a, l₁, l₂, hs, -, -, -, h2, hb⟩
     · rw [ha] at hb
@@ -438,7 +441,7 @@ noncomputable def bind : Spec (p.bind f) Pre Q εmax Lp T where
       | ret a => exact absurd rfl (hnr a)
       | _ => simp [VerifierProgram.bind] at hb
     · obtain ⟨h, hF⟩ := bindV_of_bindD hs hD
-      rw [h]; exact (F a).retDoom h2 (hb.symm.trans ha) hF
+      rw [h]; exact (F a).retInvalid h2 (hb.symm.trans ha) hF
   post := by
     intro h₀ l b hl ha hD
     rcases reach_bind_pos hl with ⟨hs, hr, q, hq, hnr, hb⟩ | ⟨a, l₁, l₂, hs, he, -, -, h2, hb⟩
@@ -460,13 +463,13 @@ noncomputable def bind : Spec (p.bind f) Pre Q εmax Lp T where
         simp only [List.append_nil] at he
         subst he
         have hD₁ := ((bindD_some hs).1 hD).1 rfl
-        exact le_trans (by gcongr; exact (ret_doom h1 ha1 hD₁).2) (S.bound h1 hne hm hD₁)
+        exact le_trans (by gcongr; exact (ret_invalid h1 ha1 hD₁).2) (S.bound h1 hne hm hD₁)
       · subst he
         rw [grindBits_append h₂]
         exact (F a).bound h2 h₂ ((endsMove_append h₂).1 hm) hF
 
-/-- The doom of a sequence. -/
-theorem bind_D : (S.bind F).D = bindD S F := rfl
+/-- The invalid state of a sequence. -/
+theorem bind_D : (S.bind F).Invalid = bindD S F := rfl
 
 /-- **Sequencing** in `do`-notation. -/
 noncomputable def bind' : Spec (p >>= f) Pre Q εmax Lp T := S.bind F
@@ -480,10 +483,10 @@ its postcondition read at `f a`. -/
 def ofMapRet (f : α → β) {Q : β → List Ev → Prop}
     (S : Spec (p.bind fun a ↦ VerifierProgram.ret (f a)) Pre Q εmax L T) :
     Spec p Pre (fun a h ↦ Q (f a) h) εmax L T where
-  D := S.D
+  Invalid := S.Invalid
   V := S.V
   le_one := S.le_one
-  start_D := S.start_D
+  start_invalid := S.start_invalid
   start_V := S.start_V
   read x hl ha hD := S.read x (reach_bind_of_reach _ hl) (after_bind_of_after _ _ _ ha) hD
   grind hl ha hD := S.grind (reach_bind_of_reach _ hl) (after_bind_of_after _ _ _ ha) hD
@@ -494,21 +497,21 @@ def ofMapRet (f : α → β) {Q : β → List Ev → Prop}
   moveEnd hl ha hm hD := S.moveEnd (reach_bind_of_reach _ hl) (after_bind_of_after _ _ _ ha)
     ((bind_isMove fun a h ↦ by subst h; exact hm).2 hm) hD
   retEnd hl ha hD := S.retEnd (reach_bind_of_reach _ hl) (after_bind_of_after _ _ _ ha) hD
-  retDoom hl ha hD := S.retDoom (reach_bind_of_reach _ hl) (after_bind_of_after _ _ _ ha) hD
+  retInvalid hl ha hD := S.retInvalid (reach_bind_of_reach _ hl) (after_bind_of_after _ _ _ ha) hD
   post hl ha hD := S.post (reach_bind_of_reach _ hl) (after_bind_of_after _ _ _ ha) hD
   bound hl hne hm hD := S.bound (reach_bind_of_reach _ hl) hne hm hD
 
 open Classical in
 /-- **Where the run started**: a specification from the one start history `h₀` also gives, where
-the program returns in doom, that the history is `h₀` followed by a run of the program to that
-value. -/
+the program returns in an invalid state, that the history is `h₀` followed by a run of the program
+to that value. -/
 noncomputable def atStart (h₀ : List Ev) (S : Spec p (fun h ↦ h = h₀ ∧ Pre h) Post εmax L T) :
     Spec p (fun h ↦ h = h₀ ∧ Pre h)
       (fun a h ↦ Post a h ∧ ∃ l, h = h₀ ++ l ∧ p.after l = some (.ret a)) εmax L T where
-  D h l := S.D h l ∧ h = h₀
+  Invalid h l := S.Invalid h l ∧ h = h₀
   V h l := if h = h₀ then S.V h l else 1
   le_one h l := by split_ifs; exacts [S.le_one h l, le_rfl]
-  start_D h hp := ⟨S.start_D h hp, hp.1⟩
+  start_invalid h hp := ⟨S.start_invalid h hp, hp.1⟩
   start_V h hp := by rw [ite_eq_left hp.1]; exact S.start_V h hp
   read x hl ha hD := ⟨S.read x hl ha hD.1, hD.2⟩
   grind hl ha hD := ⟨S.grind hl ha hD.1, hD.2⟩
@@ -530,7 +533,7 @@ noncomputable def atStart (h₀ : List Ev) (S : Spec p (fun h ↦ h = h₀ ∧ P
     by_cases h0 : h = h₀
     · rw [ite_eq_left h0]; exact S.retEnd hl ha fun hd ↦ hD ⟨hd, h0⟩
     · rw [ite_eq_right h0]
-  retDoom {h l a} hl ha hD := by rw [ite_eq_left hD.2]; exact S.retDoom hl ha hD.1
+  retInvalid {h l a} hl ha hD := by rw [ite_eq_left hD.2]; exact S.retInvalid hl ha hD.1
   post {h l a} hl ha hD := ⟨S.post hl ha hD.1, l, by rw [hD.2], ha⟩
   bound {h l} hl hne hm hD := by rw [ite_eq_left hD.2]; exact S.bound hl hne hm hD.1
 

@@ -13,15 +13,15 @@ public import Iop.RoundByRound.SpecRules.Bind
 /-!
 # Leaf specifications
 
-Each leaf is a specification `Spec p Pre Post εmax L T` whose lead `L` already contains the
-follower's allowance `T` wherever `p` returns within the group:
+Each leaf is a specification `Spec p Pre Post εmax L T` whose entry error `L` already contains
+the continuation error `T` wherever `p` returns within the group:
 
-| leaf | lead | side condition |
+| leaf | entry error | side condition |
 | --- | --- | --- |
 | `Spec.ret a` | `T` | |
 | `Spec.fail` | `0` | |
 | `Spec.readE`, `Spec.commitP` | `0` | `T ≤ εmax` (the boundary after the move) |
-| `Spec.grindNode b` | `0` | `2⁻¹ ^ b * T ≤ εmax` (the proof of work discounts the follower) |
+| `Spec.grindNode b` | `0` | `2⁻¹ ^ b * T ≤ εmax` (the proof of work discounts the continuation error) |
 | `Spec.grindP b` | `0`, `T` at `b = 0` | as `grindNode`; at `b = 0` the verifier grinds nothing |
 | `Spec.sampleE e` | `e + T` | at most a fraction `e` of the challenges break `Post` |
 | `Spec.queryP` | `T` | `Post` holds of the rows the words give |
@@ -130,12 +130,13 @@ private theorem reach_fail {h₀ l : List Ev} (hl : (fail : VerifierProgram α).
     subst ih; simp [after] at ha
 
 open Classical in
-/-- **Return**: the postcondition must hold at the start; the lead is the follower's. -/
+/-- **Return**: the postcondition must hold at the start; the entry error is the continuation
+error. -/
 noncomputable def ret (a : α) : Spec (VerifierProgram.ret a) (Post a) Post εmax T T where
-  D h₀ _ := Post a h₀
+  Invalid h₀ _ := Post a h₀
   V h₀ _ := if Post a h₀ then min 1 T else 1
   le_one _ _ := by split_ifs <;> simp
-  start_D _ h := h
+  start_invalid _ h := h
   start_V _ h := by simp [h]
   read := by intro _ _ _ _ hl ha; obtain rfl := reach_ret hl; simp [after] at ha
   grind := by intro _ _ _ _ hl ha; obtain rfl := reach_ret hl; simp [after] at ha
@@ -146,18 +147,18 @@ noncomputable def ret (a : α) : Spec (VerifierProgram.ret a) (Post a) Post εma
     intro _ _ _ hl ha hm; obtain rfl := reach_ret hl
     simp only [after, Option.some.injEq] at ha; subst ha; simp [IsMove] at hm
   retEnd := by intro _ _ _ _ _ hD; simp [hD]
-  retDoom := by intro _ _ _ _ _ hD; simp [hD]
+  retInvalid := by intro _ _ _ _ _ hD; simp [hD]
   post := by
     intro _ _ _ hl ha hD; obtain rfl := reach_ret hl
     simp only [after, Option.some.injEq, VerifierProgram.ret.injEq] at ha; subst ha; simpa using hD
   bound := by intro _ _ hl hne; exact absurd (reach_ret hl) hne
 
-/-- **Rejection**: anything, with lead `0`. -/
+/-- **Rejection**: anything, with entry error `0`. -/
 def fail : Spec (VerifierProgram.fail : VerifierProgram α) Pre Post εmax 0 T where
-  D _ _ := True
+  Invalid _ _ := True
   V _ _ := 0
   le_one _ _ := zero_le_one
-  start_D _ _ := trivial
+  start_invalid _ _ := trivial
   start_V _ _ := le_rfl
   read := by intros; trivial
   grind := by intros; trivial
@@ -166,7 +167,7 @@ def fail : Spec (VerifierProgram.fail : VerifierProgram α) Pre Post εmax 0 T w
   query := by intro _ _ _ _ _ _ hl ha; obtain rfl := reach_fail hl; simp [after] at ha
   moveEnd := by intro _ _ _ _ _ _ hD; exact absurd trivial hD
   retEnd := by intro _ _ _ _ _ hD; exact absurd trivial hD
-  retDoom := by intro _ _ _ hl ha; obtain rfl := reach_fail hl; simp [after] at ha
+  retInvalid := by intro _ _ _ hl ha; obtain rfl := reach_fail hl; simp [after] at ha
   post := by intro _ _ _ hl ha; obtain rfl := reach_fail hl; simp [after] at ha
   bound := by intro _ _ hl hne; exact absurd (reach_fail hl) hne
 
@@ -185,11 +186,11 @@ private theorem reach_readE {h₀ l : List Ev} (hl : readScalar.Reach h₀ l) :
 
 open Classical in
 /-- **Read** a scalar: `Post` after every scalar; the boundary after the read carries the
-follower's lead. -/
+continuation error. -/
 noncomputable def readE {Post : E → List Ev → Prop}
     (h : ∀ h₀ x, Pre h₀ → Post x (h₀ ++ [Ev.read x])) (hT : T ≤ εmax) :
     Spec VerifierProgram.readScalar Pre Post εmax 0 T where
-  D h₀ l := match l with
+  Invalid h₀ l := match l with
     | [] => Pre h₀
     | [Ev.read x] => Post x (h₀ ++ [Ev.read x])
     | _ => True
@@ -202,7 +203,7 @@ noncomputable def readE {Post : E → List Ev → Prop}
     · split_ifs <;> simp
     · split_ifs <;> simp
     · exact le_rfl
-  start_D _ h := h
+  start_invalid _ h := h
   start_V _ h := by simp [h]
   read := by
     intro h₀ l k x hl ha hD
@@ -231,7 +232,7 @@ noncomputable def readE {Post : E → List Ev → Prop}
     rcases reach_readE hl with rfl | ⟨y, rfl⟩
     · simp [VerifierProgram.readScalar, after] at ha
     · simp only at hD ⊢; simp [hD]
-  retDoom := by
+  retInvalid := by
     intro h₀ l a hl ha hD
     rcases reach_readE hl with rfl | ⟨y, rfl⟩
     · simp [VerifierProgram.readScalar, after] at ha
@@ -264,11 +265,11 @@ private theorem reach_commitP {ht w : ℕ} {h₀ l : List Ev} (hl : (readCommitm
 
 open Classical in
 /-- **Commit** a matrix: `Post` after every well-shaped word; the boundary after the commitment
-carries the follower's lead. -/
+carries the continuation error. -/
 noncomputable def commitP {Post : Unit → List Ev → Prop} (ht w : ℕ)
     (h : ∀ h₀ word, Pre h₀ → WellShaped w word → Post () (h₀ ++ [Ev.commit ht w word]))
     (hT : T ≤ εmax) : Spec (VerifierProgram.readCommitment ht w) Pre Post εmax 0 T where
-  D h₀ l := match l with
+  Invalid h₀ l := match l with
     | [] => Pre h₀
     | [e] => Post () (h₀ ++ [e])
     | _ => True
@@ -281,7 +282,7 @@ noncomputable def commitP {Post : Unit → List Ev → Prop} (ht w : ℕ)
     · split_ifs <;> simp
     · split_ifs <;> simp
     · exact le_rfl
-  start_D _ h := h
+  start_invalid _ h := h
   start_V _ h := by simp [h]
   read := by
     intro _ _ _ _ hl ha
@@ -318,7 +319,7 @@ noncomputable def commitP {Post : Unit → List Ev → Prop} (ht w : ℕ)
     rcases reach_commitP hl with rfl | ⟨y, -, rfl⟩
     · simp [VerifierProgram.readCommitment, after] at ha
     · simp only at hD ⊢; simp [hD]
-  retDoom := by
+  retInvalid := by
     intro h₀ l a hl ha hD
     rcases reach_commitP hl with rfl | ⟨y, -, rfl⟩
     · simp [VerifierProgram.readCommitment, after] at ha
@@ -351,12 +352,12 @@ private theorem reach_grindNode {b : ℕ} {h₀ l : List Ev} (hl : (VerifierProg
 
 open Classical in
 /-- **A proof-of-work node** of `b` bits: `Post` after it; the boundary after it carries the
-follower's lead discounted by `2⁻¹ ^ b`. -/
+continuation error discounted by `2⁻¹ ^ b`. -/
 noncomputable def grindNode {Post : Unit → List Ev → Prop} (b : ℕ)
     (h : ∀ h₀, Pre h₀ → Post () (h₀ ++ [Ev.grind b]))
     (hT : (2 : ENNReal)⁻¹ ^ b * T ≤ εmax) : Spec (VerifierProgram.grind b (VerifierProgram.ret ())) Pre Post εmax
         0 T where
-  D h₀ l := match l with
+  Invalid h₀ l := match l with
     | [] => Pre h₀
     | [e] => Post () (h₀ ++ [e])
     | _ => True
@@ -369,7 +370,7 @@ noncomputable def grindNode {Post : Unit → List Ev → Prop} (b : ℕ)
     · split_ifs <;> simp
     · split_ifs <;> simp
     · exact le_rfl
-  start_D _ h := h
+  start_invalid _ h := h
   start_V _ h := by simp [h]
   read := by
     intro _ _ _ _ hl ha; rcases reach_grindNode hl with rfl | rfl <;> simp [after] at ha
@@ -399,7 +400,7 @@ noncomputable def grindNode {Post : Unit → List Ev → Prop} (b : ℕ)
     rcases reach_grindNode hl with rfl | rfl
     · simp [after] at ha
     · simp only at hD ⊢; simp [hD]
-  retDoom := by
+  retInvalid := by
     intro h₀ l a hl ha hD
     rcases reach_grindNode hl with rfl | rfl
     · simp [after] at ha
@@ -422,8 +423,8 @@ nothing. -/
 def grindEvs (b : ℕ) : List Ev := if b = 0 then [] else [Ev.grind b]
 
 /-- **Proof of work** of `b` bits (`grindProofOfWork`): `Post` after it; at `b = 0` it is nothing
-and the lead is the follower's, otherwise the boundary after it carries the follower's lead
-discounted by `2⁻¹ ^ b`. -/
+and the entry error is the continuation error, otherwise the boundary after it carries the
+continuation error discounted by `2⁻¹ ^ b`. -/
 noncomputable def grindP {Post : Unit → List Ev → Prop} (b : ℕ)
     (h : ∀ h₀, Pre h₀ → Post () (h₀ ++ grindEvs b))
     (hT : (2 : ENNReal)⁻¹ ^ b * T ≤ εmax) :
@@ -434,7 +435,7 @@ noncomputable def grindP {Post : Unit → List Ev → Prop} (b : ℕ)
     (fun hb ↦ (grindNode b (fun h₀ hp ↦ by simpa [grindEvs, hb] using h h₀ hp) hT).mono
       (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl zero_le le_rfl)
 
-/-- **Proof of work** of `b ≥ 1` bits: lead `0`. -/
+/-- **Proof of work** of `b ≥ 1` bits: entry error `0`. -/
 noncomputable def grindPos {Post : Unit → List Ev → Prop} {b : ℕ} (hb : b ≠ 0)
     (h : ∀ h₀, Pre h₀ → Post () (h₀ ++ [Ev.grind b]))
     (hT : (2 : ENNReal)⁻¹ ^ b * T ≤ εmax) :
@@ -455,7 +456,7 @@ private theorem reach_sampleE {h₀ l : List Ev} (hl : sampleChallenge.Reach h�
   | read _ _ ha ih | grind _ ha ih | commit _ _ ha _ ih | query _ ha _ ih =>
     rcases ih with rfl | ⟨y, rfl⟩ <;> simp [sampleChallenge, after] at ha
 
-/-- The doom of `Spec.sampleE`. -/
+/-- The invalid state of `Spec.sampleE`. -/
 def sampleD (Pre : List Ev → Prop) (Post : E → List Ev → Prop) (h₀ l : List Ev) : Prop :=
   match l with
   | [] => Pre h₀
@@ -473,13 +474,13 @@ theorem sampleG_le_one {Pre : List Ev → Prop} {Post : E → List Ev → Prop} 
   unfold sampleG; split_ifs <;> simp
 
 open Classical in
-/-- **Sample** a challenge: at most a fraction `e` of the challenges break `Post`; the lead is
-`e` plus the follower's. -/
+/-- **Sample** a challenge: at most a fraction `e` of the challenges break `Post`; the entry error
+is `e` plus the continuation error. -/
 noncomputable def sampleE {Post : E → List Ev → Prop} (e : ENNReal)
     (h : ∀ h₀, Pre h₀ → (Fintype.card E : ENNReal)⁻¹ *
       ((Finset.univ.filter fun c ↦ ¬ Post c (h₀ ++ [Ev.sample c])).card : ENNReal) ≤ e) :
     Spec VerifierProgram.sampleChallenge Pre Post εmax (e + T) T where
-  D := sampleD Pre Post
+  Invalid := sampleD Pre Post
   V h₀ l := match l with
     | [] => (Fintype.card E : ENNReal)⁻¹ * ∑ c : E, sampleG Pre Post T h₀ [Ev.sample c]
     | _ => sampleG Pre Post T h₀ l
@@ -487,7 +488,7 @@ noncomputable def sampleE {Post : E → List Ev → Prop} (e : ENNReal)
     split
     · exact avg_le_one _ fun c ↦ sampleG_le_one _ _
     · exact sampleG_le_one _ _
-  start_D _ h := h
+  start_invalid _ h := h
   start_V h₀ hPre := by
     simp only
     have hg : ∀ c, sampleG Pre Post T h₀ [Ev.sample c] ≤
@@ -536,7 +537,7 @@ noncomputable def sampleE {Post : E → List Ev → Prop} (e : ENNReal)
     rcases reach_sampleE hl with rfl | ⟨y, rfl⟩
     · simp [VerifierProgram.sampleChallenge, after] at ha
     · simp [sampleG, hD]
-  retDoom := by
+  retInvalid := by
     intro h₀ l a hl ha hD
     rcases reach_sampleE hl with rfl | ⟨y, rfl⟩
     · simp [VerifierProgram.sampleChallenge, after] at ha
@@ -566,7 +567,7 @@ private theorem reach_queryP {i : ℕ} {ps : List ℕ} {h₀ l : List Ev}
   | read _ _ ha ih | sample _ _ ha ih | grind _ ha ih | commit _ _ ha _ ih =>
     rcases ih with rfl | ⟨y, -, rfl⟩ <;> simp [queryOpenings, after] at ha
 
-/-- The doom of `Spec.queryP`. -/
+/-- The invalid state of `Spec.queryP`. -/
 def queryD (Pre : List Ev → Prop) (Post : List (List K) → List Ev → Prop) (h₀ l : List Ev) :
     Prop :=
   match l with
@@ -575,15 +576,15 @@ def queryD (Pre : List Ev → Prop) (Post : List (List K) → List Ev → Prop) 
   | _ => True
 
 open Classical in
-/-- **Open** rows of the `i`-th commitment: `Post` of the rows the words give; the lead is the
-follower's. -/
+/-- **Open** rows of the `i`-th commitment: `Post` of the rows the words give; the entry error is
+the continuation error. -/
 noncomputable def queryP {Post : List (List K) → List Ev → Prop} (i : ℕ) (ps : List ℕ)
     (h : ∀ h₀ rows, Pre h₀ → answer h₀ i ps = some rows → Post rows (h₀ ++ [Ev.query rows])) :
     Spec (VerifierProgram.queryOpenings i ps) Pre Post εmax T T where
-  D := queryD Pre Post
+  Invalid := queryD Pre Post
   V h₀ l := if queryD Pre Post h₀ l then min 1 T else 1
   le_one _ _ := by split_ifs <;> simp
-  start_D _ h := h
+  start_invalid _ h := h
   start_V _ h := by simp [queryD, h]
   read := by
     intro _ _ _ _ hl ha
@@ -621,7 +622,7 @@ noncomputable def queryP {Post : List (List K) → List Ev → Prop} (i : ℕ) (
     · simp only [VerifierProgram.queryOpenings, after, Option.some.injEq] at ha; subst ha; simp
         [IsMove] at hm
   retEnd := by intro _ _ _ _ _ hD; simp [hD]
-  retDoom := by intro _ _ _ _ _ hD; simp [hD]
+  retInvalid := by intro _ _ _ _ _ hD; simp [hD]
   post := by
     intro h₀ l a hl ha hD
     rcases reach_queryP hl with rfl | ⟨y, -, rfl⟩
@@ -633,8 +634,8 @@ noncomputable def queryP {Post : List (List K) → List Ev → Prop} (i : ℕ) (
     · exact absurd rfl hne
     · simp [EndsMove] at hm
 
-/-- **Require** `c`: from a precondition under which `c` gives the postcondition; the lead is the
-follower's. -/
+/-- **Require** `c`: from a precondition under which `c` gives the postcondition; the entry error
+is the continuation error. -/
 noncomputable def require {c : Prop} [Decidable c] {Post : Unit → List Ev → Prop}
     (h : ∀ h₀, Pre h₀ → c → Post () h₀) : Spec (VerifierProgram.require c) Pre Post εmax T T :=
   Spec.ite (fun hc ↦ (Spec.ret ()).mono (fun h₀ hp ↦ h h₀ hp hc) (fun _ _ h ↦ h) le_rfl le_rfl
@@ -645,7 +646,7 @@ noncomputable def require {c : Prop} [Decidable c] {Post : Unit → List Ev → 
 
 open Classical in
 /-- The potential of `Spec.ofNoMove`: the expectation of `1` at a return breaking `Post`, the
-follower's lead (capped) at one keeping it. -/
+continuation error (capped) at one keeping it. -/
 noncomputable def noMoveV (p : VerifierProgram α) (Post : α → List Ev → Prop) (T : ENNReal) (h₀ l :
     List Ev) :
     ENNReal :=
@@ -653,7 +654,7 @@ noncomputable def noMoveV (p : VerifierProgram α) (Post : α → List Ev → Pr
   | some q => retExp (fun a h ↦ if Post a h then min 1 T else 1) h₀ l q
   | none => 1
 
-/-- The doom of `Spec.ofNoMove`: `Post` at the returns. -/
+/-- The invalid state of `Spec.ofNoMove`: `Post` at the returns. -/
 def noMoveD (p : VerifierProgram α) (Post : α → List Ev → Prop) (h₀ l : List Ev) : Prop :=
   match p.after l with
   | some (VerifierProgram.ret a) => Post a (h₀ ++ l)
@@ -661,19 +662,19 @@ def noMoveD (p : VerifierProgram α) (Post : α → List Ev → Prop) (h₀ l : 
 
 open Classical in
 /-- **A sub-program with no prover move**: a joint bound `e < 1` on the probability of a return
-breaking `Post` gives the lead `e` plus the follower's. -/
+breaking `Post` gives the entry error `e` plus the continuation error. -/
 noncomputable def ofNoMove {p : VerifierProgram α} {e : ENNReal}
     (hnm : ∀ {h₀ l q}, p.Reach h₀ l → p.after l = some q → ¬ q.IsMove)
     (he : e < 1) (h : ∀ h₀, Pre h₀ → escRet Post h₀ [] p ≤ e) :
     Spec p Pre Post εmax (e + T) T where
-  D := noMoveD p Post
+  Invalid := noMoveD p Post
   V := noMoveV p Post T
   le_one h₀ l := by
     unfold noMoveV
     split
     · exact retExp_le_one (fun _ _ ↦ by split_ifs <;> simp) _ _ _
     · exact le_rfl
-  start_D h₀ hPre := by
+  start_invalid h₀ hPre := by
     unfold noMoveD
     split
     · rename_i a ha
@@ -713,7 +714,7 @@ noncomputable def ofNoMove {p : VerifierProgram α} {e : ENNReal}
     intro h₀ l a hl ha hD
     simp only [noMoveD, ha] at hD
     simp [noMoveV, ha, retExp, hD]
-  retDoom := by
+  retInvalid := by
     intro h₀ l a hl ha hD
     simp only [noMoveD, ha] at hD
     simp [noMoveV, ha, retExp, hD]

@@ -589,19 +589,19 @@ section
 /-!
 # The potential
 
-Fix a program `P`, a doom certificate `C : Cert P` and the family of seedings `σ`. The potential
-of a log `ℓ` is
+Fix a program `P`, an invalid-state certificate `C : Cert P` and the family of seedings `σ`. The
+potential of a log `ℓ` is
 
   `Φ ℓ = 1` if `ℓ` fails (`Fail`), and otherwise `min 1 (∑ term over the records of ℓ)`,
 
 the records being the decoder's (`decode`), one per permutation entry. A record's term is, when
-the history at which it starts is doomed, the escape probability of the group of challenges it
+the history at which it starts is invalid, the escape probability of the group of challenges it
 starts, *conditioned on the challenges already drawn*:
 
 * `gv ℓ d h p` follows the squeezes the log already answers from the state `d` with no scalar
   waiting (`sqIn`), at history `h` and node `p`, and the openings (answered from the history's
-  words), to the first squeeze the log does not answer, where it is `esc C.D` of the history and
-  node there; at a prover move or verdict it is `esc` there (`0` or `1`).
+  words), to the first squeeze the log does not answer, where it is `esc C.Invalid` of the history
+  and node there; at a prover move or verdict it is `esc` there (`0` or `1`).
 * `gv1 ℓ u h p` is the same with the first squeeze answered by `u`.
 * A record `st h p pw` of the state `u` has term `[D h] · [pow] · gv ℓ u h p` after the seed, where
   `[pow] = 1`, and `[D h] · [pow] · gv1 ℓ u h p` after a nonce, where `[pow]` is whether the proof
@@ -674,10 +674,10 @@ theorem esc_query (h : List Ev) (i : ℕ) (ps : List ℕ) (k : List (List K) →
   simp only [esc]
   rfl
 
-/-- At a doomed boundary, the escape probability is at most the certificate's bound. -/
+/-- At an invalid boundary, the escape probability is at most the certificate's bound. -/
 theorem esc_le_eps {P : VerifierProgram Bool} {G : List Ev → Prop} (C : CertG P G) {h : List Ev} {p : VerifierProgram Bool}
-    (hr : P.Reachable h) (hb : Boundary h) (ha : P.after h = some p) (hD : C.D h) :
-    esc C.D h p ≤ C.ε h := by
+    (hr : P.Reachable h) (hb : Boundary h) (ha : P.after h = some p) (hD : C.Invalid h) :
+    esc C.Invalid h p ≤ C.ε h := by
   cases p with
   | sample k => exact C.group hr hb ha (Or.inl ⟨k, rfl⟩) hD
   | query i ps k => exact C.group hr hb ha (Or.inr ⟨i, ps, k, rfl⟩) hD

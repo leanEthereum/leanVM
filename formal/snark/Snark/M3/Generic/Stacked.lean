@@ -21,7 +21,7 @@ The M3 core (`core W lay`) returns claims on the instance's columns, some of the
 * `close`, carried beside the claims left (`ClaimReduction.frame`): from `X` to a statement `Y` the stack's claims read;
 * stacking beside it (`Snark.Piop.stackBeside`): `Y`'s stack claims (`liftY`), then each claim left lifted (`lift`).
 
-`stacked_sound`: in every context, from the stacks whose instance read (`toO`) holds to the stack claims. The core is sound from `core_sound`'s data to `derived`'s input relation `Mid`; `derived` from `Mid` to `close`'s input relation read off the stack (`π`) beside the lifted claims; `close` on its own oracle, pulled back to the stack along `π` (`Sound.comap`) and carried beside the claims (`Sound.frame`); `Y`'s true stack claims give `close`'s output relation. The pieces meet by `Sound.comp`: lead the core's, every later round within `εmax`, the follower's allowance `close`'s.
+`stacked_sound`: in every context, from the stacks whose instance read (`toO`) holds to the stack claims. The core is sound from `core_sound`'s data to `derived`'s input relation `Mid`; `derived` from `Mid` to `close`'s input relation read off the stack (`π`) beside the lifted claims; `close` on its own oracle, pulled back to the stack along `π` (`Sound.comap`) and carried beside the claims (`Sound.frame`); `Y`'s true stack claims give `close`'s output relation. The pieces meet by `Sound.comp`: the entry error is the core's, every later round is within `εmax`, and the continuation error is `close`'s.
 -/
 
 namespace Snark.M3.Generic
@@ -43,8 +43,8 @@ def stacked (derived : ClaimReduction (List W.V.Claim) (X × List C)) (close : C
 stack claims: `core_sound`'s data with the derived columns' reduction's input relation `Mid` as
 the public phase's output, `derived` sound from `Mid` to `close`'s input relation read off the
 stack beside the lifted claims, `close` sound on its own oracle, and `Y`'s true stack claims
-giving `close`'s output relation. Lead the core's, every later round within `εmax`, the follower's
-allowance `close`'s. -/
+giving `close`'s output relation. The entry error is the core's, every later round is within
+`εmax`, and the continuation error is `close`'s. -/
 theorem stacked_sound (I : OracleInstance) (hI : Bus.Conditions I) (F : HookFid W I)
     (input : I.Stmt) {μ : ℕ} (toO : Column μ → I.O) {O' : Type} (π : Column μ → O')
     {derived : ClaimReduction (List W.V.Claim) (X × List C)} {close : ClaimReduction X Y}
@@ -57,10 +57,10 @@ theorem stacked_sound (I : OracleInstance) (hI : Bus.Conditions I) (F : HookFid 
     (hlt : abError I 1 < 1)
     (hab : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (2 ^ I.μBus) * (abError I 1 + 0) ≤ εmax)
     (he4 : roundError 1 4 ≤ εmax)
-    (hT : interpLead 1 2 (lambdaError 3 1) ≤ εmax) (hlam : lambdaError 3 1 + 0 ≤ εmax)
+    (hT : interpEntry 1 2 (lambdaError 3 1) ≤ εmax) (hlam : lambdaError 3 1 + 0 ≤ εmax)
     (he3 : roundError 1 3 ≤ εmax) (hTf : T ≤ εmax)
     (hxi : (2 : ℝ≥0∞)⁻¹ ^ xiGrindBits W * (xiError I 1 +
-      sumcheckLead (List.replicate ((W.tableLogHeights lay).foldl max 0) none) T) ≤ εmax)
+      sumcheckEntry (List.replicate ((W.tableLogHeights lay).foldl max 0) none) T) ≤ εmax)
     (hook : ∀ q, HookSpec W I hI F (candsAt I toO q) input lay εmax)
     (fid : ∀ w : BusWit W, w.point.length = I.μBus → w.values.length = 3 →
       F.Good lay w.alphas w.point w.hook → w.alphas.length = 2 ^ W.slotBits →
@@ -69,7 +69,7 @@ theorem stacked_sound (I : OracleInstance) (hI : Bus.Conditions I) (F : HookFid 
       (TablePost W I (candsAt I toO q) input claimOf cl) (fun y _ ↦ ¬ Mid y q) εmax T Ld)
     (hL : (if grindingBits (2 ^ I.μBus) = 0 then abError I 1 + 0 else 0) ≤ L)
     (hg : ∀ x l b k, ((core W lay).prog x).after l = some (.grind b k) → b ≤ 64)
-    (ht : (core W lay).TailCovers L εmax Ld)
+    (ht : (core W lay).ContinuationCovers L εmax Ld)
     (hderived : derived.Sound (fun _ ↦ True) Mid
       (fun xc q ↦ In' xc.1 (π q) ∧ ∀ c ∈ xc.2, StackClaim.Holds μ (lift c) q) Ld εd Lc)
     (hclose : close.Sound (fun _ ↦ True) In' Out' Lc εc τ)

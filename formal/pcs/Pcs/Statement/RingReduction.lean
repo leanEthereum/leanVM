@@ -16,7 +16,7 @@ public import Iop.Statement.Interface.ClaimReduction
 
 The oracle is a column `col : ℕ → K` of words on `n + 6` variables (its first `2^(n + 6)` words). The statement is a point and 64 slice claims `(point, sv)`: slice `i` of the column, extended at `point`, is `sv[i]` (`bitSliceExt`, `RingSlicesHold`). The reduced statement is a target and a weight `(target, W)`: the column paired with the weight's values on the cube is the target (`RingClaimHolds`). The program is the verifier's `ringSwitch point sv` (`ringReduction`).
 
-* `RingSwitchSound`: for every number of variables `n + 6` and follower allowance `τ`, ring switching is sound in every history (`Ctx := True`) from the slice claims to the weighted claim, with no error on its first round (the round before its proof of work) and `2^-13 · (2/|E| + τ)` on the round after it: the sixteen challenges of the map and the follower's first challenges (the stacked opening's batching challenge) are one group under the 13-bit grind. Slice claims of another length than 64 are not refuted (the program reads 64; the input relation holds of them).
+* `RingSwitchSound`: for every number of variables `n + 6` and continuation error `τ`, ring switching is sound in every history (`Ctx := True`) from the slice claims to the weighted claim, with no error on its first round (the round before its proof of work) and `2^-13 · (2/|E| + τ)` on the round after it: the sixteen challenges of the map and the follower's first challenges (the stacked opening's batching challenge) are one group under the 13-bit grind. Slice claims of another length than 64 are not refuted (the program reads 64; the input relation holds of them).
 * `RingSwitchComplete`: for every `n`, the honest script (`ringScript`: the grind, then the sixteen challenges) makes the program return a claim that holds wherever the slice claims are 64 and hold.
 -/
 
@@ -67,7 +67,7 @@ def ringScript (_ : List E × List E) (_ : ℕ → K) : Script Unit :=
   (Script.grindBits Whir.batchGrindingBits).bind fun _ ↦
     (Script.sampleN (2 * ringMapWidth)).bind fun _ ↦ .ret ()
 
-/-- **Ring switching is sound**: for every column size and follower allowance `τ`, in every
+/-- **Ring switching is sound**: for every column size and continuation error `τ`, in every
 history, from the slice claims (when they are 64) to the weighted claim, with error `0` on the
 first round and `2^-13 · (2/|E| + τ)` on the round after the grind. -/
 def RingSwitchSound : Prop :=

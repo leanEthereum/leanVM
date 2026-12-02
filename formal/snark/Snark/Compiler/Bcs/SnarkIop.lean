@@ -18,8 +18,8 @@ public import Iop.Statement.Interface.ClaimReduction
 /-!
 # The SNARK of a polynomial IOP in WHIR's terms
 
-* `snarkIopKnowledgeSound_holds`: the accepting program is the announcement then the compiled IOP (`accepts_toIop`); the compiled IOP is round-by-round knowledge sound in WHIR's sense at every announcement (`whirCompiledKnowledgeSound_holds`, the reduction's lead raised to `ε`), and the announcement reads only (`rbrKnowledgeSound_bind`).
-* `snarkIopAgrees_holds`: the specification `programSpecA`: the announcement dead; the root and its out-of-domain sample doomed only at an answer whose decoded candidates leave exactly one consistent with the out-of-domain claim, decoding to a witness (`Spec.atRet`, `AgreeW`); the reduction from no refuted stack (its soundness at the empty set) carrying that agreement to the claims, its start restricted to the runs of the announcement (`Spec.restrictStart`); the opening by the scheme's agreement (`PolyCommitment.ExtractorAgrees`), its returns in doom runs on which the scheme's extractor returns the consistent candidate. WHIR's extractor finds its first witness exactly at the out-of-domain answer, where this doom holds (`programSpecA_D_first`).
+* `snarkIopKnowledgeSound_holds`: the accepting program is the announcement then the compiled IOP (`accepts_toIop`); the compiled IOP is round-by-round knowledge sound in WHIR's sense at every announcement (`whirCompiledKnowledgeSound_holds`, the reduction's entry error raised to `ε`), and the announcement reads only (`rbrKnowledgeSound_bind`).
+* `snarkIopAgrees_holds`: the specification `programSpecA`: the announcement dead; the root and its out-of-domain sample invalid only at an answer whose decoded candidates leave exactly one consistent with the out-of-domain claim, decoding to a witness (`Spec.atRet`, `AgreeW`); the reduction from no refuted stack (its soundness at the empty set) carrying that agreement to the claims, its start restricted to the runs of the announcement (`Spec.restrictStart`); the opening by the scheme's agreement (`PolyCommitment.ExtractorAgrees`), returning in an invalid state only on runs on which the scheme's extractor returns the consistent candidate. WHIR's extractor finds its first witness exactly at the out-of-domain answer, where this invalid state holds (`programSpecA_D_first`).
 * `snarkArgumentKnowledgeSound_holds`: the two, through `ExtractorTransfer`.
 -/
 
@@ -31,18 +31,18 @@ open scoped ENNReal
 
 @[expose] public section
 
-/-! ## Doom at a return only -/
+/-! ## An invalid state at a return only -/
 
 open Classical in
-/-- **Doom at a return only**: a specification of `p` from no doom whose doom holds exactly at the
-returns satisfying `Q`, with the follower's allowance `T`. -/
+/-- **An invalid state at a return only**: a specification of `p` from no invalid state whose
+invalid state holds exactly at the returns satisfying `Q`, with the continuation error `T`. -/
 noncomputable def _root_.Iop.Spec.atRet {α : Type} (p : VerifierProgram α)
     (Q : α → List Ev → Prop) {εmax T : ℝ≥0∞} (hT : T ≤ εmax) :
     Spec p (fun _ ↦ False) Q εmax 0 T where
-  D h₀ l := ∃ a, p.after l = some (.ret a) ∧ Q a (h₀ ++ l)
+  Invalid h₀ l := ∃ a, p.after l = some (.ret a) ∧ Q a (h₀ ++ l)
   V h₀ l := if ∃ a, p.after l = some (.ret a) ∧ Q a (h₀ ++ l) then min 1 T else 1
   le_one _ _ := by split_ifs <;> simp
-  start_D _ h := h.elim
+  start_invalid _ h := h.elim
   start_V _ h := h.elim
   read _ _ ha hD := by obtain ⟨_, ha', -⟩ := hD; simp [ha] at ha'
   grind _ ha hD := by obtain ⟨_, ha', -⟩ := hD; simp [ha] at ha'
@@ -57,7 +57,7 @@ noncomputable def _root_.Iop.Spec.atRet {α : Type} (p : VerifierProgram α)
     split_ifs <;> simp
   moveEnd _ _ _ hD := by rw [ite_eq_right hD]
   retEnd _ _ hD := by rw [ite_eq_right hD]
-  retDoom _ _ hD := by rw [ite_eq_left hD]
+  retInvalid _ _ hD := by rw [ite_eq_left hD]
   post {h₀ l a} _ ha hD := by
     obtain ⟨a', ha', hq⟩ := hD
     obtain rfl := VerifierProgram.ret.inj (Option.some.inj (ha.symm.trans ha'))
@@ -172,20 +172,21 @@ theorem accepts_toIop (C : PolyCommitment) (prover : (x : S.Statement) → S.Wit
   simp only [Iop.accepts, toIop, program_eq_bind, VerifierProgram.bind_assoc, hret,
     VerifierProgram.bind_ret]
 
-/-- The linear Σ-IOP at an announcement, with its lead raised to `ε`. -/
+/-- The linear Σ-IOP at an announcement, with its entry error raised to `ε`. -/
 theorem reduction_sound {C : PolyCommitment} {ε : ℝ≥0∞} (hS : S.Sound C ε) {x : S.Statement}
     {l : List Ev} {a : S.Announcement} (ha : (S.announce x).after l = some (.ret a)) :
     (S.reduction x a).Sound (fun h ↦ commits h ≠ []) (fun _ q ↦ S.Valid x a q)
-      (StackClaims (S.stackLog x a)) ε ε (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims) := by
+      (StackClaims (S.stackLog x a)) ε ε (C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims) := by
   obtain ⟨L, hL, hP⟩ := hS.reduction ha
   exact hP.mono (fun _ h ↦ h) (fun _ _ h ↦ h) (fun _ _ h ↦ h) hL le_rfl le_rfl
 
-/-- The linear Σ-IOP at an announcement refutes the candidates, with its lead raised to `ε`. -/
+/-- The linear Σ-IOP at an announcement refutes the candidates, with its entry error raised to
+`ε`. -/
 theorem reduction_refuting {C : PolyCommitment} {ε : ℝ≥0∞} (hS : S.Sound C ε)
     {x : S.Statement} {l : List Ev} {a : S.Announcement}
     (ha : (S.announce x).after l = some (.ret a)) :
     (S.reduction x a).Refuting C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
-      (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims) :=
+      (C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims) :=
   (S.reduction_sound hS ha).refuting (hS.shape ha)
 
 /-! ## Knowledge soundness -/
@@ -256,10 +257,10 @@ stacks, the agreement carried along (the reduction commits nothing), to the clai
 out-of-domain claim last. -/
 noncomputable def redSpecA
     (hP : (S.reduction x a).Refuting C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
-      (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims)) (ood : StackClaim) :
+      (C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims)) (ood : StackClaim) :
     Spec (((S.reduction x a).prog ()).bind fun cs ↦ .ret (cs ++ [ood]))
       (fun h ↦ S.AgreeW x a C dec ood (commits h)) (S.AgreeC x a C dec) ε ε
-      (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims) :=
+      (C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims) :=
   ((Spec.frameInv (Classical.choice (hP ∅ Set.finite_empty (by simp) (by simp) _ le_rfl))
       (fun h ↦ S.AgreeW x a C dec ood (commits h)) fun h₀ l hl hJ ↦
         ((S.reduction x a).scalarOnly ()).keep (S.AgreeW x a C dec ood) h₀ l hl hJ).mono
@@ -270,7 +271,7 @@ noncomputable def redSpecA
         simp at hlen, hp⟩)
       (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind fun cs ↦
     (Spec.ret (Post := S.AgreeC x a C dec) (εmax := ε)
-      (T := C.lead (S.stackLog x a) (S.rate x a) C.maxClaims) (cs ++ [ood])).mono
+      (T := C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims) (cs ++ [ood])).mono
       (fun h hp ↦ by
         obtain ⟨⟨hlen, hma, -⟩, hag⟩ := hp
         refine ⟨ood, List.mem_append_right _ (List.mem_singleton_self _), hag,
@@ -281,13 +282,13 @@ noncomputable def redSpecA
           exact hag.choose_spec.choose_spec.2.2.2.2.2.1)
       (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
-/-- **Up to the opening**: the root and its out-of-domain sample doomed only at an agreeing
+/-- **Up to the opening**: the root and its out-of-domain sample invalid only at an agreeing
 answer, then the reduction carrying the agreement to the claims. -/
 noncomputable def prefixSpecA
     (hP : (S.reduction x a).Refuting C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
-      (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims)) :
+      (C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims)) :
     Spec (openingClaims C (S.reduction x a) (S.stackLog x a) (S.rate x a)) (fun _ ↦ False)
-      (S.AgreeC x a C dec) ε 0 (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims) :=
+      (S.AgreeC x a C dec) ε 0 (C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims) :=
   Spec.congr (openingClaims_eq_rootOod C _ _ _).symm
     ((Spec.atRet (rootOod C (S.stackLog x a) (S.rate x a))
       (fun ood h ↦ S.AgreeW x a C dec ood (commits h)) (le_refl ε)).bind
@@ -318,11 +319,12 @@ def OpenAt (C : PolyCommitment) (dec : ListDecoder) (claims : List StackClaim)
 include hC hε in
 open Classical in
 /-- **The opening, then acceptance**: by the scheme's agreement for the out-of-domain claim at the
-opening's start, its returns in doom runs on which the scheme's extractor finds a witness. -/
+opening's start, returning in an invalid state only on runs on which the scheme's extractor finds
+a witness. -/
 noncomputable def openSpecA (hS : S.Sound C ε) (claims : List StackClaim) :
     Spec ((C.opening (S.stackLog x a) (S.rate x a) claims).bind fun _ ↦ .ret true)
       (S.OpenPreA x a C dec claims) (fun b h ↦ b = false ∨ S.SchemeWitness C x h) ε
-      (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims) 0 :=
+      (C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims) 0 :=
   (Spec.exPre (ι := (List Ev × List Ev) × StackClaim × Word × Column (S.stackLog x a))
       (Pre := fun i h ↦ h = i.1.1 ++ i.1.2 ∧ S.OpenAt x a C dec claims i) fun i ↦
     if hc : S.OpenAt x a C dec claims i then
@@ -349,7 +351,7 @@ include hC hε in
 announcement returning `a`, then the opening and acceptance. -/
 noncomputable def tailSpecA (hS : S.Sound C ε)
     (hP : (S.reduction x a).Refuting C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
-      (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims)) :
+      (C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims)) :
     Spec ((compile C (S.reduction x a) (S.stackLog x a) (S.rate x a)).bind fun _ ↦ .ret true)
       (fun _ ↦ False) (fun b h ↦ b = false ∨ S.SchemeWitness C x h) ε 0 0 :=
   Spec.congr (by rw [compile_eq, VerifierProgram.bind_assoc])
@@ -376,8 +378,8 @@ noncomputable def programSpecA (hS : S.Sound C ε) :
   (Spec.dead (p := S.announce x) (Post := fun _ _ ↦ False) (L := 0) (T := 0)).bind
     fun a ↦ S.bodySpecA hC hε x a hS
 
-/-- No doom at the empty history. -/
-theorem programSpecA_D_nil (hS : S.Sound C ε) : ¬ (S.programSpecA hC hε x hS).D [] [] := by
+/-- No invalid state at the empty history. -/
+theorem programSpecA_D_nil (hS : S.Sound C ε) : ¬ (S.programSpecA hC hε x hS).Invalid [] [] := by
   intro hD
   unfold programSpecA at hD
   rw [Spec.bind_D] at hD
@@ -386,13 +388,13 @@ theorem programSpecA_D_nil (hS : S.Sound C ε) : ¬ (S.programSpecA hC hε x hS)
   · exact ((Spec.bindD_some hs).1 hD).1
       (List.append_eq_nil_iff.1 (VerifierProgram.retSplit_eq_some_iff.1 hs).1.symm).2
 
-/-- **Doom at an agreeing out-of-domain answer**: past the announcement `a` along `l₀`, at the
-out-of-domain answer `ood` along `l`, where the out-of-domain claim agrees. -/
+/-- **An invalid state at an agreeing out-of-domain answer**: past the announcement `a` along
+`l₀`, at the out-of-domain answer `ood` along `l`, where the out-of-domain claim agrees. -/
 theorem programSpecA_D_ood (hS : S.Sound C ε) {l₀ l : List Ev} {ood : StackClaim}
     (hr : (S.program C x).Reach [] (l₀ ++ l)) (ha : (S.announce x).after l₀ = some (.ret a))
     (ho : (rootOod C (S.stackLog x a) (S.rate x a)).after l = some (.ret ood))
     (hag : S.AgreeW x a C dec ood (commits (l₀ ++ l))) :
-    (S.programSpecA hC hε x hS).D [] (l₀ ++ l) := by
+    (S.programSpecA hC hε x hS).Invalid [] (l₀ ++ l) := by
   have hadm := hS.admissible ha
   have hne : l ≠ [] :=
     ne_nil_of_retSplit (hC.whirSound.commit_eq hadm) (retSplit_self ho)
@@ -413,7 +415,7 @@ theorem programSpecA_D_ood (hS : S.Sound C ε) {l₀ l : List Ev} {ood : StackCl
   have hroot : (rootOod C (S.stackLog x a) (S.rate x a)).Reach l₀ l := by
     rw [openingClaims_eq_rootOod] at hoc
     exact reach_of_bind_after hoc ho
-  -- The doom along the parts.
+  -- The invalid state along the parts.
   unfold programSpecA
   rw [Spec.bind_D]
   refine (Spec.bindD_after (VerifierProgram.retSplit_of_after _ l₀ _ ha) hne).2 ?_
@@ -428,12 +430,12 @@ theorem programSpecA_D_ood (hS : S.Sound C ε) {l₀ l : List Ev} {ood : StackCl
   rw [Spec.congr_D]
   exact Spec.bind_D_of_D _ _ hroot ho ⟨ood, ho, hag⟩
 
-/-- **Where WHIR's extractor first finds a witness**, the agreement's doom holds: that is the
-out-of-domain answer, at which the out-of-domain claim agrees. -/
+/-- **Where WHIR's extractor first finds a witness**, the agreement's invalid state holds: that is
+the out-of-domain answer, at which the out-of-domain claim agrees. -/
 theorem programSpecA_D_first (hS : S.Sound C ε) (hro : ReadsOnly (S.announce x)) {h : List Ev}
     (hr : (S.program C x).Reach [] h) (hw : (S.toIop C (fun _ _ ↦ .ret ())).FirstWitness x
       (S.whirExt C dec x) h) :
-    (S.programSpecA hC hε x hS).D [] h := by
+    (S.programSpecA hC hε x hS).Invalid [] h := by
   obtain ⟨⟨w, hpe, hR⟩, hfirst⟩ := hw
   unfold whirExt at hpe
   rw [S.annSplit_eq] at hpe

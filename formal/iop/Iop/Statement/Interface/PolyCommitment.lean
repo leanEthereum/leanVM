@@ -30,20 +30,21 @@ count `μ` and a parameter `R` of the scheme (a rate), at which it is `Admissibl
   the prover to, at most `listMax μ R` of them, and an extractor `ext` reading, from the history
   `h₀` before the opening and the opening's transcript `l`, a stack;
 * **the round-by-round errors**: every group of challenges of the opening is held to `err` after
-  its grind, the batching of `J` claims asks the program run before the opening for the lead
-  `lead μ R J` in its last group of challenges, and the compiler's out-of-domain sample of the
-  root grinds `oodGrind` bits.
+  its grind, the batching of `J` claims asks the program run before the opening for the entry
+  error `entryError μ R J` in its last group of challenges, and the compiler's out-of-domain
+  sample of the root grinds `oodGrind` bits.
 
 **Soundness** (`PolyCommitment.Sound`): at admissible sizes the commitment is one commitment of
 the root's shape, the candidates of a word are finitely many and at most `listMax μ R`, and the
 OOD error `C(L, 2)·μ/|E|` of `L = listMax μ R` candidates (`oodError`) is below `1` and within
-`err` after `oodGrind` bits; the batching lead grows with the number of claims; and the opening of
-claims with multiaffine weights is round-by-round knowledge sound for any bad stacks `Bad`: from
-the pooled relation (`Pooled`: the root alone, and every bad candidate of its word violates one of
-the claims), every group of challenges escapes doom within `err` after its grind, with lead
-`lead μ R J`, and where the opening accepts in doom the extractor returns a candidate that is not
-bad (`ExtractsGood`). Binding is by lists, not unique: at most one candidate is left only after
-the out-of-domain sample, which is the compiler's.
+`err` after `oodGrind` bits; the batching entry error grows with the number of claims; and the
+opening of claims with multiaffine weights is round-by-round knowledge sound for any bad stacks
+`Bad`: from the pooled relation (`Pooled`: the root alone, and every bad candidate of its word
+violates one of the claims), every group of challenges leaves the invalid state within `err`
+after its grind, with entry error `entryError μ R J`, and where the opening accepts in an invalid
+state the extractor returns a candidate that is not bad (`ExtractsGood`). Binding is by lists,
+not unique: at most one candidate is left only after the out-of-domain sample, which is the
+compiler's.
 
 **Completeness** (`PolyCommitment.Complete`): at admissible sizes the commitment is one
 commitment of the root's shape, the honest word is well shaped, and the honest opening of at most
@@ -97,8 +98,8 @@ structure PolyCommitment where
   /-- The extractor: from the claims, the history before the opening and the opening's
   transcript, a stack, or nothing. -/
   ext : (μ R : ℕ) → List StackClaim → List Ev → List Ev → Option (Column μ)
-  /-- The lead the opening of `J` claims asks of the program run before it. -/
-  lead : ℕ → ℕ → ℕ → ENNReal
+  /-- The entry error the opening of `J` claims asks of the program run before it. -/
+  entryError : ℕ → ℕ → ℕ → ENNReal
   /-- The error every group of challenges of the opening is held to after its grind. -/
   err : ENNReal
   /-- The grind before the root's out-of-domain point. -/
@@ -146,17 +147,18 @@ structure Sound : Prop where
   `err`. -/
   ood_row : ∀ {μ R : ℕ}, C.Admissible μ R →
     (2 : ENNReal)⁻¹ ^ C.oodGrind * oodError (C.listMax μ R) μ ≤ C.err
-  /-- The batching lead grows with the number of claims. -/
-  lead_mono : ∀ {μ R J J' : ℕ}, J ≤ J' → C.lead μ R J ≤ C.lead μ R J'
+  /-- The batching entry error grows with the number of claims. -/
+  lead_mono : ∀ {μ R J J' : ℕ}, J ≤ J' → C.entryError μ R J ≤ C.entryError μ R J'
   /-- **The opening**, run after any history `h₀`, for multiaffine weights and any bad stacks:
-  from the pooled relation, every group of challenges within `err` after its grind, lead
-  `lead μ R J` for `J` claims, and where it accepts in doom the extractor finds a good stack. -/
+  from the pooled relation, every group of challenges within `err` after its grind, entry error
+  `entryError μ R J` for `J` claims, and where it accepts in an invalid state the extractor finds
+  a good stack. -/
   opening : ∀ {μ R : ℕ}, C.Admissible μ R → ∀ (claims : List StackClaim),
     claims.length ≤ C.maxClaims → (∀ c ∈ claims, IsMultiaffine μ c.1) →
     ∀ (Bad : Column μ → Prop) (h₀ : List Ev),
     Nonempty (Spec (C.opening μ R claims)
       (fun h ↦ h = h₀ ∧ C.Pooled μ R claims Bad (commits h))
-      (fun _ h ↦ C.ExtractsGood μ R claims Bad h₀ h) C.err (C.lead μ R claims.length) 0)
+      (fun _ h ↦ C.ExtractsGood μ R claims Bad h₀ h) C.err (C.entryError μ R claims.length) 0)
 
 /-- **The scheme is complete**: see the module docstring. -/
 structure Complete : Prop where

@@ -9,7 +9,7 @@
 module
 
 public import Iop.Interface.ClaimReduction.Basic
-public import Snark.Gadgets.BusSpec
+public import Snark.Gadgets.RbrSpec
 public import Snark.Gadgets.SumcheckComplete
 
 /-!
@@ -20,7 +20,7 @@ The verifier program's sumcheck (`Iop.sumcheck`) in plain mode, `m` rounds of ro
 * `SumRel Φ m`: the claim is the sum of `Φ o` over the cube (`cubeSum`);
 * `EvalRel Φ`: the final claim is `Φ o` at the point.
 
-`sumcheck_sound`: the reduction is sound from `SumRel` to `EvalRel` in every context, each challenge charged `roundError 1 d = d/|E|`, with the follower's allowance `τ` charged on the last challenge, and lead `0` when there is a round (`sumcheckLead`, the first event is the prover's message). The doom is history-free: the running claim is not the sum over the remaining coordinates (`Off`). The rounds are the one proof of the wire's sumcheck, `sumcheckSpecC` (`Snark/Gadgets/BusSpec.lean`), on the partial sums as a sumcheck family (`cubeFamily`, its honest polynomials the round polynomials' coefficients, consistent by `DegreeLE`) at the one candidate (`candsOne`), so with no context.
+`sumcheck_sound`: the reduction is sound from `SumRel` to `EvalRel` in every context, each challenge charged `roundError 1 d = d/|E|`, with the continuation error `τ` charged on the last challenge, and entry error `0` when there is a round (`sumcheckEntry`, the first event is the prover's message). The invalid state is history-free: the running claim is not the sum over the remaining coordinates (`Off`). The rounds are the one proof of the wire's sumcheck, `sumcheckSpecC` (`Snark/Gadgets/RbrSpec.lean`), on the partial sums as a sumcheck family (`cubeFamily`, its honest polynomials the round polynomials' coefficients, consistent by `DegreeLE`) at the one candidate (`candsOne`), so with no context.
 
 `sumcheck_complete`: the honest prover of `Snark/Gadgets/SumcheckComplete.lean` (`hSumcheck`), the running claim being the sum over the remaining coordinates, makes the run return a true final claim from a true sum.
 -/
@@ -28,8 +28,8 @@ The verifier program's sumcheck (`Iop.sumcheck`) in plain mode, `m` rounds of ro
 namespace Snark.Piop
 
 open Common.Parameters Common.Transcript Iop Iop.VerifierProgram Common.Grinding
-open Snark.Gadgets (roundError sumcheckLead sumcheckLead_le sumcheckSpecC candsOne
-  cDoom_one_iff candsStable_const candsBounded_one vecOf toList_vecOf toMessage wireDomain
+open Snark.Gadgets (roundError sumcheckEntry sumcheckEntry_le sumcheckSpecC candsOne
+  historyInvalidState_one_iff candsStable_const candsBounded_one vecOf toList_vecOf toMessage wireDomain
   evaluate_toMessage)
 open Snark.SumcheckComplete (PolyLE hSumcheck follows_sumcheck RoundSplit coeffsOf
   length_coeffsOf polyEval_coeffsOf)
@@ -39,11 +39,11 @@ open scoped ENNReal NNReal
 
 @[expose] public section
 
-/-! ## Tail cover -/
+/-! ## Continuation cover -/
 
-/-- **The rounds that may return cover an allowance within both errors.** -/
-theorem _root_.Iop.ClaimReduction.TailCovers.of_le {X Y : Type} {R : ClaimReduction X Y}
-    {L ε τ : ℝ≥0∞} (hL : τ ≤ L) (hε : τ ≤ ε) : R.TailCovers L ε τ := fun _ l _ _ ↦
+/-- **The rounds that may return cover a continuation error within both errors.** -/
+theorem _root_.Iop.ClaimReduction.ContinuationCovers.of_le {X Y : Type} {R : ClaimReduction X Y}
+    {L ε τ : ℝ≥0∞} (hL : τ ≤ L) (hε : τ ≤ ε) : R.ContinuationCovers L ε τ := fun _ l _ _ ↦
   le_trans (mul_le_of_le_one_left zero_le (grindDiscount_le_one l))
     ((min_le_right _ _).trans (by split_ifs <;> assumption))
 
@@ -205,32 +205,32 @@ theorem cubeFamily_consistent (hf : ∀ o, DegreeLE m d (Φ o)) : (cubeFamily Φ
     rw [evaluate_toMessage _ (length_coeffsOf _ _), polyEval_coeffsOf hp, Vector.toList_push]
     simp only [List.append_assoc, List.singleton_append]
 
-/-- **Doom after some rounds**: the running claim is not the sum over the `n` remaining
-coordinates after the challenges `r`. -/
+/-- **The invalid state after some rounds**: the running claim is not the sum over the `n`
+remaining coordinates after the challenges `r`. -/
 def Off (o : O) (n : ℕ) (r : List E) (claim : E) : Prop :=
   cubeSum (fun b ↦ Φ o (r ++ b)) n ≠ claim
 
 variable {εmax T : ℝ≥0∞}
 
-/-- **The plain sumcheck rounds**, `n` of them after the challenges `r`: from doom on the running
-claim to a false final claim at the point; each challenge charged `d/|E|`, the follower's
-allowance on the last. The rounds are `sumcheckSpecC` on the partial sums' family at the one
-candidate. -/
+/-- **The plain sumcheck rounds**, `n` of them after the challenges `r`: from the invalid state
+on the running claim to a false final claim at the point; each challenge charged `d/|E|`, the
+continuation error on the last. The rounds are `sumcheckSpecC` on the partial sums' family at
+the one candidate. -/
 noncomputable def roundsSpec (o : O) (hd : 1 ≤ d) (hf : ∀ o, DegreeLE m d (Φ o))
     (he : roundError 1 d + T ≤ εmax) (n : ℕ) (r : List E) (claim : E) (h : r.length + n = m) :
     Spec (Iop.sumcheck claim (d + 1) (List.replicate n none)) (fun _ ↦ Off Φ o n r claim)
-      (fun res _ ↦ Φ o (r ++ res.1) ≠ res.2) εmax (sumcheckLead (List.replicate n none) T) T :=
+      (fun res _ ↦ Φ o (r ++ res.1) ≠ res.2) εmax (sumcheckEntry (List.replicate n none) T) T :=
   (sumcheckSpecC (cubeFamily Φ m d) candsOne (cubeFamily_consistent Φ hf)
     (fun _ _ _ _ hinv ↦ absurd trivial hinv) (candsStable_const _) candsBounded_one hd he o
     (List.replicate n none) r.length (vecOf r.length r) claim (by simp; omega)
     (fun _ _ ↦ by simp [cubeFamily])).mono
-    (fun h' hp ↦ (cDoom_one_iff _ _ h').2 fun hin ↦ hp (by
+    (fun h' hp ↦ (historyInvalidState_one_iff _ _ h').2 fun hin ↦ hp (by
       have hc := hin.2
       simp only [cubeFamily, SumcheckRound.ctxOf, toList_vecOf r rfl,
         show m - r.length = n by omega] at hc
       exact hc.symm))
     (fun res h' hp hev ↦ by
-      have hc := ((cDoom_one_iff _ _ h').1 hp.2)
+      have hc := ((historyInvalidState_one_iff _ _ h').1 hp.2)
       refine hc ⟨trivial, ?_⟩
       simp only [cubeFamily, SumcheckRound.ctxOf, toList_vecOf r rfl, Nat.sub_self, cubeSum_zero,
         List.append_nil]
@@ -242,7 +242,7 @@ end Sound
 
 /-- The sumcheck may return from its start only with no round. -/
 theorem sumcheckReduction_tail {m d : ℕ} (τ : ℝ≥0∞) :
-    (sumcheckReduction m d).TailCovers (sumcheckLead (List.replicate m none) τ)
+    (sumcheckReduction m d).ContinuationCovers (sumcheckEntry (List.replicate m none) τ)
       (roundError 1 d + τ) τ := by
   intro claim l _ hr
   refine le_trans (mul_le_of_le_one_left zero_le (grindDiscount_le_one l)) ?_
@@ -264,11 +264,11 @@ theorem sumcheckReduction_tail {m d : ℕ} (τ : ℝ≥0∞) :
 
 /-- **The sumcheck is sound** from the claimed sum of a family of degree at most `d` in each of
 its `m` coordinates to its value at the point, in every context: every challenge charged `d/|E|`,
-the follower's allowance `τ` on the last, lead `0` when there is a round. -/
+the continuation error `τ` on the last, entry error `0` when there is a round. -/
 theorem sumcheck_sound (Φ : O → List E → E) {m d : ℕ} (hd : 1 ≤ d) (hg : grindingBits d ≤ 64)
     (hf : ∀ o, DegreeLE m d (Φ o)) (τ : ℝ≥0∞) :
     (sumcheckReduction m d).Sound (fun _ ↦ True) (SumRel Φ m) (EvalRel Φ)
-      (sumcheckLead (List.replicate m none) τ) (roundError 1 d + τ) τ :=
+      (sumcheckEntry (List.replicate m none) τ) (roundError 1 d + τ) τ :=
   ClaimReduction.sound_of_spec
     (fun claim o ↦ (roundsSpec Φ o hd hf le_rfl m [] claim (by simp)).mono
       (fun _ hp ↦ hp.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl)

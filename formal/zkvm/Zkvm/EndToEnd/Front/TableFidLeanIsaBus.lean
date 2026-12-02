@@ -13,14 +13,14 @@ public import Zkvm.EndToEnd.Front.TablePhase
 public import Zkvm.EndToEnd.Front.BusStack
 public import Zkvm.EndToEnd.Front.LayoutInstance
 public import Zkvm.EndToEnd.Complete.BusLayout
-import Snark.Gadgets.BusPadding
+import Snark.Gadgets.PaddingWeight
 import Snark.Gadgets.EqKernel
 public import Zkvm.EndToEnd.Front.InstanceWith
 public import Snark.M3.TableSumcheck
 public import Zkvm.EndToEnd.Complete.BusTables
 import Iop.ToMathlib.List
 import Iop.ToMathlib.Finset
-public import Zkvm.EndToEnd.Front.CommitDoom
+public import Zkvm.EndToEnd.Front.CommitInvalid
 
 /-!
 # The bus phase's forms and totals are the protocol's

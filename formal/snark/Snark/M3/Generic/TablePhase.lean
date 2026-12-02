@@ -2,8 +2,9 @@
   Snark.M3.Generic.TablePhase
 
   The generic wire M3's bus phase and table sumcheck specified on the typed M3's relations, with
-  doom along a history (`CDoom`): the fingerprint challenges, the GKR walk, the boundary hook
-  through its specification, the batching challenge, the rounds and the final values.
+  the invalid state along a history (`HistoryInvalidState`): the fingerprint challenges, the GKR
+  walk, the boundary hook through its specification, the batching challenge, the rounds and the
+  final values.
 -/
 
 module
@@ -11,18 +12,18 @@ module
 public import Snark.M3.Generic.Wire
 public import Snark.M3.TableSumcheck
 public import Snark.M3.BusSecurity
-public import Snark.Gadgets.BusSpec
+public import Snark.Gadgets.RbrSpec
 public import Snark.Piop.GkrSound
 
 /-!
-# The generic wire M3 on doom
+# The generic wire M3 on the invalid state
 
-The generic bus phase (`wire W lay`) and table sumcheck (`tablePhase W lay`) are the typed M3's bus phase (`Snark.M3.Bus`) and table sumcheck (`Snark.M3.TableSumcheck`) on the wire, with two parts the typed protocol does not have: the grind before the fingerprint challenges and the boundary hook, whose sub-protocols return only what the typed protocol computes from public data. Doom is stated along a history (`CDoom cands`): the candidate oracles are fixed by the history, stable along it (`CandsStable`) and at most `L₀` (`CandsBounded`), so that a fixed candidate set needs no commitment in the history.
+The generic bus phase (`wire W lay`) and table sumcheck (`tablePhase W lay`) are the typed M3's bus phase (`Snark.M3.Bus`) and table sumcheck (`Snark.M3.TableSumcheck`) on the wire, with two parts the typed protocol does not have: the grind before the fingerprint challenges and the boundary hook, whose sub-protocols return only what the typed protocol computes from public data. The invalid state is stated along a history (`HistoryInvalidState cands`): the candidate oracles are fixed by the history, stable along it (`CandsStable`) and at most `L₀` (`CandsBounded`), so that a fixed candidate set needs no commitment in the history.
 
-* **The fingerprint challenges** (`abSpec`): `2 ^ slotBits` slot weights and `β`, the typed protocol's challenge `(α, β)`, escaping the commitment's doom with probability at most `L₀ · 2^{μ_bus} / |E|` (`abError`).
+* **The fingerprint challenges** (`abSpec`): `2 ^ slotBits` slot weights and `β`, the typed protocol's challenge `(α, β)`, leaving the commitment's invalid state with probability at most `L₀ · 2^{μ_bus} / |E|` (`abError`).
 * **The roots and the walk** (`gkrSpec`): the roots' message is the typed protocol's (`Bus.roots_reflect`), and the walk is the generic GKR walk over three trees (`Snark.Piop.gkrLayersSpec`).
-* **The boundary hook** (`HookSpec`): from doom on the GKR's output relation, the hook returns what keeps doom on the bus seam at the boundary values it sends (`HookFid.vals`), and a return of the wire's own kind (`HookFid.Good`).
-* **The bus phase** (`busThenSpec`): from the commitment's doom to the bus seam at what was read (`BusAt`), then a continuation.
+* **The boundary hook** (`HookSpec`): from the invalid state on the GKR's output relation, the hook returns what keeps the bus seam invalid at the boundary values it sends (`HookFid.vals`), and a return of the wire's own kind (`HookFid.Good`).
+* **The bus phase** (`busThenSpec`): from the commitment's invalid state to the bus seam at what was read (`BusAt`), then a continuation.
 * **The table sumcheck** (`tablePhaseSpec`): `ξ` after its grind (`xi_escape`), the rounds (`sumcheckSpecC` on the typed family), the final values and the check (`finalValues_keep`), to the table seam on the wire (`TablePost`), given the program's identities (`TableFid`: rounds, target, formula and claims are the typed protocol's at what the bus phase read).
 -/
 
@@ -46,11 +47,11 @@ noncomputable def xiError (L₀ : ℕ) : ℝ≥0∞ :=
   L₀ * ((((I.B + 3 - 1 : ℕ) : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0) : ℝ≥0∞)
 
 open Classical in
-/-- **The batching challenge escapes** doom on the bus seam with probability at most
+/-- **The batching challenge leaves** the invalid state on the bus seam with probability at most
 `L₀ · (B + 2) / |E|`. -/
 theorem xi_escape {L₀ : ℕ} {C : Set (∀ i, TheOracle I i)} (hfin : C.Finite)
-    (hcard : C.ncard ≤ L₀) (s : I.Stmt × Snark.BusOut I) (hpre : RelDoom C (Seam.bus I) s) :
-    (Fintype.card E : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun ξ ↦ ¬ RelDoom C
+    (hcard : C.ncard ≤ L₀) (s : I.Stmt × Snark.BusOut I) (hpre : InvalidState C (Seam.bus I) s) :
+    (Fintype.card E : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun ξ ↦ ¬ InvalidState C
       (Sumcheck.relIn (tableSummand I) Sumcheck.unitWeights (side I))
       (start I s ξ (powerBatch (claimed I s) ξ))).card : ℝ≥0∞) ≤ xiError I L₀ :=
   batch_escape_le (claimed I) (start I) (xi_batch I) hfin hcard hpre
@@ -76,14 +77,14 @@ theorem tableFamily_rel_zero :
       Sumcheck.relIn (tableSummand I) Sumcheck.unitWeights (side I) :=
   (Sumcheck.rel_zero_inv (tableSummand I) Sumcheck.unitWeights nodes (inv I)).trans (relIn_inv I)
 
-/-- **The final values keep doom**: values that pass the final check carry doom on the rounds'
-last stage to doom on the table seam. -/
+/-- **The final values preserve the invalid state**: values that pass the final check carry the
+invalid state on the rounds' last stage to the invalid state on the table seam. -/
 theorem finalValues_keep {C : Set (∀ i, TheOracle I i)}
     {s : SumcheckRound.Stmt (TableSumcheck.Data I) E I.τmax}
-    (hpre : RelDoom C (SumcheckRound.rel (tableFamily I) I.τmax) s) (v : Vector E I.tableColumns)
+    (hpre : InvalidState C (SumcheckRound.rel (tableFamily I) I.τmax) s) (v : Vector E I.tableColumns)
     (hc : Sumcheck.finalCheck (tableSummand I) s v = true) :
-    RelDoom C (Seam.table I) (tableOut I s v) :=
-  say_keep (chk := Sumcheck.finalCheck (tableSummand I)) (f := tableOut I)
+    InvalidState C (Seam.table I) (tableOut I s v) :=
+  proverMove_preserves (chk := Sumcheck.finalCheck (tableSummand I)) (f := tableOut I)
     (Sumcheck.final_reflect_inv (tableSummand I) Sumcheck.unitWeights nodes (inv I) (tableOut I)
       (finalValues_reflect I)) hpre v hc
 
@@ -112,14 +113,15 @@ def refTableTerms (constraintPowers formPowers point : List E) :
     refTableTerms constraintPowers formPowers point rest evs (cursor + V.nConstraints table) final
       claims
 
-/-- The lead of the loop: the follower's with no table, `0` otherwise (it starts with a read). -/
-def rowsLead : List (V.Table × ℕ × List V.Form × E) → ℝ≥0∞ → ℝ≥0∞
+/-- The entry error of the loop: the continuation error with no table, `0` otherwise (it starts
+with a read). -/
+def rowsEntry : List (V.Table × ℕ × List V.Form × E) → ℝ≥0∞ → ℝ≥0∞
   | [], T => T
   | _ :: _, _ => 0
 
-theorem rowsLead_le (rows : List (V.Table × ℕ × List V.Form × E)) (T : ℝ≥0∞) :
-    rowsLead V rows T ≤ T := by
-  cases rows <;> simp [rowsLead]
+theorem rowsEntry_le (rows : List (V.Table × ℕ × List V.Form × E)) (T : ℝ≥0∞) :
+    rowsEntry V rows T ≤ T := by
+  cases rows <;> simp [rowsEntry]
 
 /-- What the loop read: one list per table, of the table's width. -/
 def ReadShape (rows : List (V.Table × ℕ × List V.Form × E)) (evs : List (List E)) : Prop :=
@@ -136,7 +138,7 @@ noncomputable def tableTermsSpec {T : ℝ≥0∞} (hT : T ≤ εmax) (P : List E
       Spec (tableTermsClaims V cps fps point rows cursor final claims) P
         (fun r h ↦ ∃ evs, ReadShape V rows evs ∧
           r = refTableTerms V cps fps point rows evs cursor final claims ∧ P h) εmax
-        (rowsLead V rows T) T
+        (rowsEntry V rows T) T
   | [], _, cursor, final, claims =>
     (Spec.ret (Post := fun r h ↦ ∃ evs, ReadShape V [] evs ∧
       r = refTableTerms V cps fps point [] evs cursor final claims ∧ P h) (final, claims)).mono
@@ -155,7 +157,7 @@ noncomputable def tableTermsSpec {T : ℝ≥0∞} (hT : T ≤ εmax) (P : List E
           claims by
       rw [Nat.sub_add_cancel hw0]
       rfl)
-      ((readNSuccSpec P hP (le_trans (rowsLead_le V rest T) hT) (V.width table - 1)).bind'
+      ((readNSuccSpec P hP (le_trans (rowsEntry_le V rest T) hT) (V.width table - 1)).bind'
         fun evaluations ↦
         (tableTermsSpec hT (fun h ↦ evaluations.length = V.width table - 1 + 1 ∧ P h)
           (fun _ _ hp ↦ ⟨hp.1, hP _ _ hp.2⟩) cps fps point rest
@@ -172,15 +174,15 @@ section Challenges
 variable {εmax : ℝ≥0∞}
 
 /-- **A sub-program whose postcondition is already decided**: if every return satisfies `Post`
-(whatever the history), doom holds throughout and no challenge escapes it. The lead is the
-follower's, capped at `1`. -/
+(whatever the history), the invalid state holds throughout and no challenge leaves it. The entry
+error is the continuation error, capped at `1`. -/
 noncomputable def alwaysSpec {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop}
     {Post : α → List Ev → Prop} {T : ℝ≥0∞} (hpost : ∀ a h, Post a h) (hT : min 1 T ≤ εmax) :
     Spec p Pre Post εmax (min 1 T) T where
-  D _ _ := True
+  Invalid _ _ := True
   V _ _ := min 1 T
   le_one _ _ := min_le_left _ _
-  start_D _ _ := trivial
+  start_invalid _ _ := trivial
   start_V _ _ := le_rfl
   read := by intros; trivial
   grind := by intros; trivial
@@ -192,13 +194,13 @@ noncomputable def alwaysSpec {α : Type} {p : VerifierProgram α} {Pre : List Ev
   query := by intros; exact le_rfl
   moveEnd := by intro _ _ _ _ _ _ hD; exact absurd trivial hD
   retEnd := by intro _ _ _ _ _ hD; exact absurd trivial hD
-  retDoom := by intros; exact le_rfl
+  retInvalid := by intros; exact le_rfl
   post := by intros; exact hpost _ _
   bound := by
     intros
     exact le_trans (mul_le_of_le_one_left zero_le (pow_le_one₀ zero_le (by norm_num))) hT
 
-/-- `alwaysSpec` before a follower of lead `0`. -/
+/-- `alwaysSpec` with continuation error `0`. -/
 noncomputable def alwaysSpec0 {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop}
     {Post : α → List Ev → Prop} (hpost : ∀ a h, Post a h) : Spec p Pre Post εmax 0 0 :=
   (alwaysSpec (T := 0) hpost (by simp)).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (by simp) le_rfl
@@ -345,12 +347,13 @@ variable {εmax : ℝ≥0∞}
 
 open Classical in
 /-- **The fingerprint challenges**: one group of `w + 1` challenges, the protocol's one challenge
-`(α, β)`, escaping the commitment's doom with probability at most `L₀ · 2^{μ_bus} / |E|`. -/
+`(α, β)`, leaving the commitment's invalid state with probability at most
+`L₀ · 2^{μ_bus} / |E|`. -/
 noncomputable def abSpec (hI : Bus.Conditions I) {n : ℕ} (hw : n = I.w) {L₀ : ℕ}
     (hs : CandsStable cands) (hb : CandsBounded cands L₀) (hlt : abError I L₀ < 1)
     {T : ℝ≥0∞} :
-    Spec (abProg n) (CDoom cands (Seam.commit I) input)
-      (fun ab h ↦ CDoom cands (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h) εmax
+    Spec (abProg n) (HistoryInvalidState cands (Seam.commit I) input)
+      (fun ab h ↦ HistoryInvalidState cands (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h) εmax
       (abError I L₀ + T) T :=
   Spec.ofNoMove (fun _ ha ↦ ((sampleOnly_abProg n).after ha).not_isMove) hlt fun h₀ hp ↦ by
     obtain ⟨C, hC, hR⟩ := hp
@@ -362,10 +365,10 @@ noncomputable def abSpec (hI : Bus.Conditions I) {n : ℕ} (hw : n = I.w) {L₀ 
     refine le_trans (retExp_sampleN_bind_le _ h₀ I.w _
       (fun as ↦ (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ b : E, if bad (toAlpha as, b) then 1 else 0)
       (fun as l ↦ ?_) []) ?_
-    · show (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ b : E, (if CDoom cands (Bus.afterChallenge I)
+    · show (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ b : E, (if HistoryInvalidState cands (Bus.afterChallenge I)
           (input, (toAlpha as, b)) (h₀ ++ (l ++ [Ev.sample b])) then 0 else 1) ≤ _
       gcongr with b
-      by_cases h1 : CDoom cands (Bus.afterChallenge I) (input, (toAlpha as, b))
+      by_cases h1 : HistoryInvalidState cands (Bus.afterChallenge I) (input, (toAlpha as, b))
           (h₀ ++ (l ++ [Ev.sample b]))
       · simp [h1]
       · have h2 : bad (toAlpha as, b) := by
@@ -393,14 +396,14 @@ noncomputable def abSpec (hI : Bus.Conditions I) {n : ℕ} (hw : n = I.w) {L₀ 
 weights recorded. -/
 noncomputable def abSpecLen (hI : Bus.Conditions I) {n : ℕ} (hw : n = I.w) {L₀ : ℕ}
     (hs : CandsStable cands) (hb : CandsBounded cands L₀) (hlt : abError I L₀ < 1) :
-    Spec (abProg n) (CDoom cands (Seam.commit I) input)
+    Spec (abProg n) (HistoryInvalidState cands (Seam.commit I) input)
       (fun ab h ↦ ab.1.length = n ∧
-        CDoom cands (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h) εmax
+        HistoryInvalidState cands (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h) εmax
       (abError I L₀ + 0) 0 :=
   let P : List E × E → List Ev → Prop := fun ab h ↦ ab.1.length = n ∧
-    CDoom cands (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h
+    HistoryInvalidState cands (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h
   let G : ∀ ab : List E × E, Spec (abGuard n ab)
-      (fun h ↦ CDoom cands (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h) P εmax 0 0 :=
+      (fun h ↦ HistoryInvalidState cands (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h) P εmax 0 0 :=
     fun ab ↦ if h : ab.1.length = n then
       Spec.congr (p := VerifierProgram.ret ab) (by simp [abGuard, h])
         ((Spec.ret (Post := P) ab).mono (fun _ hp ↦ ⟨h, hp⟩) (fun _ _ hq ↦ hq) le_rfl le_rfl
@@ -417,12 +420,12 @@ section Gkr
 variable (I : OracleInstance) (cands : List Ev → Option (Set (∀ i, TheOracle I i)))
   (data : Bus.Data I)
 
-/-- The roots' message keeps doom: from doom after the fingerprint challenges, a nonzero count
-root makes doom on the grand product's input relation. -/
+/-- The roots' message preserves the invalid state: from the invalid state after the fingerprint
+challenges, a nonzero count root gives the invalid state on the grand product's input relation. -/
 theorem roots_keep (hI : Bus.Conditions I) {C : Set (∀ i, TheOracle I i)}
-    (hpre : RelDoom C (Bus.afterChallenge I) data) (shared count : E) (hc : count ≠ 0) :
-    RelDoom C (Gkr.relIn 3 I.μBus (Bus.leaves I) (Bus.riders I)) (data, ![shared, shared, count]) :=
-  say_keep (chk := fun _ r ↦ decide (r.2 ≠ 0)) (f := fun x r ↦ (x, ![r.1, r.1, r.2]))
+    (hpre : InvalidState C (Bus.afterChallenge I) data) (shared count : E) (hc : count ≠ 0) :
+    InvalidState C (Gkr.relIn 3 I.μBus (Bus.leaves I) (Bus.riders I)) (data, ![shared, shared, count]) :=
+  proverMove_preserves (chk := fun _ r ↦ decide (r.2 ≠ 0)) (f := fun x r ↦ (x, ![r.1, r.1, r.2]))
     (Bus.roots_reflect hI) hpre (shared, count) (by simpa using hc)
 
 /-- The protocol's roots statement is the wire's GKR state at layer `0`. -/
@@ -443,28 +446,28 @@ theorem gkrRoots_walk (depth : ℕ) :
   simp only [gkrRoots, gkrReduction, VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
   rfl
 
-/-- What the wire's GKR gives: the count root `0`, which the bus phase rejects, or doom on the
-argument's output relation at the point and values it returns. -/
+/-- What the wire's GKR gives: the count root `0`, which the bus phase rejects, or the invalid
+state on the argument's output relation at the point and values it returns. -/
 def GkrPost (r : E × List E × List E) (h : List Ev) : Prop :=
   r.1 = 0 ∨ (r.2.1.length = I.μBus ∧ r.2.2.length = 3 ∧
-    CDoom cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I))
+    HistoryInvalidState cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I))
       (Snark.Piop.layerStmtOf 3 data I.μBus ⟨r.2.2, r.2.1⟩) h)
 
 variable {εmax : ℝ≥0∞}
 
 open Classical in
-/-- **The roots and the GKR walk** at the depth `μ_bus`: from doom after the fingerprint
-challenges to `GkrPost`. Each round's challenge is charged `L₀ · 4 / |E|` at most, each combiner
-`L₀ · 2 / |E|`, each combination challenge `L₀ / |E|`. -/
+/-- **The roots and the GKR walk** at the depth `μ_bus`: from the invalid state after the
+fingerprint challenges to `GkrPost`. Each round's challenge is charged `L₀ · 4 / |E|` at most,
+each combiner `L₀ · 2 / |E|`, each combination challenge `L₀ / |E|`. -/
 noncomputable def gkrSpec (hI : Bus.Conditions I) {L₀ : ℕ} (hs : CandsStable cands)
     (hb : CandsBounded cands L₀) (hμ : I.μBus ≠ 0) (he : roundError L₀ 4 ≤ εmax)
-    (hT : interpLead L₀ 2 (lambdaError 3 L₀) ≤ εmax) (hlam : lambdaError 3 L₀ + 0 ≤ εmax) :
-    Spec (gkrRoots I.μBus) (CDoom cands (Bus.afterChallenge I) data)
+    (hT : interpEntry L₀ 2 (lambdaError 3 L₀) ≤ εmax) (hlam : lambdaError 3 L₀ + 0 ≤ εmax) :
+    Spec (gkrRoots I.μBus) (HistoryInvalidState cands (Bus.afterChallenge I) data)
       (GkrPost I cands data) εmax 0 0 :=
   Spec.congr (gkrRoots_walk I.μBus).symm <|
-  (Spec.readE (Post := fun _ h ↦ CDoom cands (Bus.afterChallenge I) data h)
+  (Spec.readE (Post := fun _ h ↦ HistoryInvalidState cands (Bus.afterChallenge I) data h)
     (fun _ _ hp ↦ hp.append hs _) zero_le).bind' fun shared ↦
-  (Spec.readE (Post := fun count h ↦ count = 0 ∨ CDoom cands
+  (Spec.readE (Post := fun count h ↦ count = 0 ∨ HistoryInvalidState cands
       (Gkr.relIn 3 I.μBus (Bus.leaves I) (Bus.riders I)) (data, ![shared, shared, count]) h)
     (fun _ count hp ↦ by
       by_cases hz : count = 0
@@ -480,7 +483,7 @@ noncomputable def gkrSpec (hI : Bus.Conditions I) {L₀ : ℕ} (hs : CandsStable
       (fun _ _ ↦ trivial) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
   else
     ((Snark.Piop.gkrLayersSpec (τ := 0) (Bus.leaves I) (Bus.riders I) cands data (by decide) hs
-      hb he hT ((interpLead_mono L₀ le_rfl zero_le).trans hT) I.μBus 0 (by simp)
+      hb he hT ((interpEntry_mono L₀ le_rfl zero_le).trans hT) I.μBus 0 (by simp)
       ⟨[shared, shared, count], []⟩).bind' fun s ↦
     (Spec.ret (Post := GkrPost I cands data) (count, s.point, s.values)).mono
       (fun h hp ↦ by
@@ -566,29 +569,31 @@ def BusWit.layer (w : BusWit W) : Gkr.LayerStmt (Bus.Data I) E 3 I.μBus :=
 candidate puts the protocol's output on the values sent in the bus seam. -/
 def BusAt (w : BusWit W) (h : List Ev) : Prop :=
   w.point.length = I.μBus ∧ w.values.length = 3 ∧ F.Good lay w.alphas w.point w.hook ∧
-    CDoom cands (Seam.bus I) (input, Bus.busOut hI (w.layer W I input) (F.vals w.hook)) h
+    HistoryInvalidState cands (Seam.bus I) (input, Bus.busOut hI (w.layer W I input) (F.vals w.hook)) h
 
-/-- **The boundary hook's specification**: from doom on the grand product's output relation at a
-point and values of the right shape, the hook returns a good return whose values keep doom on the
-bus seam. It starts with a read (lead `0`), and gives way to any follower within `εmax`. -/
+/-- **The boundary hook's specification**: from the invalid state on the grand product's output
+relation at a point and values of the right shape, the hook returns a good return whose values
+keep the bus seam invalid. It starts with a read (entry error `0`), and allows any continuation
+error within `εmax`. -/
 def HookSpec (εmax : ℝ≥0∞) : Type :=
   ∀ (alphas : List E) (beta : E) (point values : List E) {T : ℝ≥0∞}, T ≤ εmax →
     alphas.length = 2 ^ W.slotBits → point.length = I.μBus → values.length = 3 →
     Spec (W.hook lay alphas point)
-      (CDoom cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I))
+      (HistoryInvalidState cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I))
         (Snark.Piop.layerStmtOf 3 (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩))
-      (fun hk h ↦ F.Good lay alphas point hk ∧ CDoom cands (Seam.bus I)
+      (fun hk h ↦ F.Good lay alphas point hk ∧ HistoryInvalidState cands (Seam.bus I)
         (input, Bus.busOut hI
           (Snark.Piop.layerStmtOf 3 (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩)
           (F.vals hk)) h) εmax 0 T
 
-/-- The boundary values keep doom: from doom on the grand product's output relation, the values
-sent make doom on the bus seam at the protocol's output. -/
+/-- The boundary values preserve the invalid state: from the invalid state on the grand product's
+output relation, the values sent give the invalid state on the bus seam at the protocol's
+output. -/
 theorem values_keep {C : Set (∀ i, TheOracle I i)}
     {ℓ : Gkr.LayerStmt (Bus.Data I) E 3 I.μBus}
-    (hpre : RelDoom C (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)) ℓ)
-    (vals : Vector E I.busClaims) : RelDoom C (Seam.bus I) (ℓ.1.1, Bus.busOut hI ℓ vals) :=
-  say_keep (chk := fun _ _ ↦ true) (f := fun ℓ vals ↦ (ℓ.1.1, Bus.busOut hI ℓ vals))
+    (hpre : InvalidState C (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)) ℓ)
+    (vals : Vector E I.busClaims) : InvalidState C (Seam.bus I) (ℓ.1.1, Bus.busOut hI ℓ vals) :=
+  proverMove_preserves (chk := fun _ _ ↦ true) (f := fun ℓ vals ↦ (ℓ.1.1, Bus.busOut hI ℓ vals))
     (Bus.values_reflect hI) hpre vals rfl
 
 variable {εmax : ℝ≥0∞}
@@ -606,7 +611,7 @@ noncomputable def busTailSpec {β : Type} {k : BusWit W → VerifierProgram β}
     Spec (busTail W lay k alphas beta r) (GkrPost I cands (input, (toAlpha alphas, beta)) r) Q
       εmax 0 T :=
   (Spec.require (Post := fun _ h ↦ r.2.1.length = I.μBus ∧ r.2.2.length = 3 ∧
-      CDoom cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I))
+      HistoryInvalidState cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I))
         (Snark.Piop.layerStmtOf 3 (input, (toAlpha alphas, beta)) I.μBus ⟨r.2.2, r.2.1⟩) h)
     fun _ hp hc ↦ hp.resolve_left hc).bind' fun _ ↦
   if hl : r.2.1.length = I.μBus ∧ r.2.2.length = 3 then
@@ -616,12 +621,12 @@ noncomputable def busTailSpec {β : Type} {k : BusWit W → VerifierProgram β}
       (fun _ hp ↦ hp.2.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
   else specOfFalse fun _ hp ↦ hl ⟨hp.1, hp.2.1⟩
 
-/-- **The bus phase, then a continuation**: from the commitment's doom (no candidate satisfies
-`Holds`, `Seam.commit`) to the bus seam at what was read, then `f` of the result, specified from
-there by `K`, at the depth `μ_bus` of the push side. The fingerprint challenges are charged
-`L₀ · 2^{μ_bus} / |E|`, after the grind of `grindingBits (2 ^ μ_bus)` bits (`hab`, the discounted
-bound); every later group of challenges (a sumcheck round's, the descendants' combination
-challenges with the next combiner, the hook's) at most `L₀ · 4 / |E|`. -/
+/-- **The bus phase, then a continuation**: from the commitment's invalid state (no candidate
+satisfies `Holds`, `Seam.commit`) to the bus seam at what was read, then `f` of the result,
+specified from there by `K`, at the depth `μ_bus` of the push side. The fingerprint challenges are
+charged `L₀ · 2^{μ_bus} / |E|`, after the grind of `grindingBits (2 ^ μ_bus)` bits (`hab`, the
+discounted bound); every later group of challenges (a sumcheck round's, the descendants'
+combination challenges with the next combiner, the hook's) at most `L₀ · 4 / |E|`. -/
 noncomputable def busThenSpec {β : Type} {f : BusOut W → VerifierProgram β}
     {Q : β → List Ev → Prop} {Lk T : ℝ≥0∞} (hw : 2 ^ W.slotBits = I.w) (hLk : Lk ≤ εmax)
     (hook : HookSpec W I hI F cands input lay εmax)
@@ -631,14 +636,14 @@ noncomputable def busThenSpec {β : Type} {f : BusOut W → VerifierProgram β}
     (hdepth : (W.V.busLayout (W.frameworkLogRows lay) (W.push lay)).depth = I.μBus)
     (hlt : abError I L₀ < 1)
     (hab : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (2 ^ I.μBus) * (abError I L₀ + 0) ≤ εmax)
-    (he : roundError L₀ 4 ≤ εmax) (hT : interpLead L₀ 2 (lambdaError 3 L₀) ≤ εmax)
+    (he : roundError L₀ 4 ≤ εmax) (hT : interpEntry L₀ 2 (lambdaError 3 L₀) ≤ εmax)
     (hlam : lambdaError 3 L₀ + 0 ≤ εmax) :
-    Spec ((wire W lay).bind f) (CDoom cands (Seam.commit I) input) Q εmax
+    Spec ((wire W lay).bind f) (HistoryInvalidState cands (Seam.commit I) input) Q εmax
       (if grindingBits (2 ^ I.μBus) = 0 then abError I L₀ + 0 else 0) T :=
   Spec.congr (by rw [wire_bind_eq, hdepth]; rfl) <|
-    (Spec.require (c := I.μBus < 64) (Post := fun _ h ↦ CDoom cands (Seam.commit I) input h)
+    (Spec.require (c := I.μBus < 64) (Post := fun _ h ↦ HistoryInvalidState cands (Seam.commit I) input h)
       fun _ hp _ ↦ hp).bind' fun _ ↦
-    (Spec.grindP (Post := fun _ h ↦ CDoom cands (Seam.commit I) input h)
+    (Spec.grindP (Post := fun _ h ↦ HistoryInvalidState cands (Seam.commit I) input h)
       (grindingBits (2 ^ I.μBus)) (fun _ hp ↦ hp.append hs _) hab).bind' fun _ ↦
     (abSpecLen I cands input hI hw hs hb hlt).bind' fun ab ↦
       if h : ab.1.length = 2 ^ W.slotBits then
@@ -712,12 +717,12 @@ structure TableFid (claimOf : Snark.ColumnClaim I → W.V.Claim) (w : BusWit W) 
   /-- Every table has a row of the loop, so the final values are read after the last round. -/
   rows : ∀ pt, rowsOf W lay (w.result lay) pt ≠ []
 
-/-- **The table seam on the wire**: the protocol's output at what was read is doomed, its input
+/-- **The table seam on the wire**: the protocol's output at what was read is invalid, its input
 statement is `input`, its claims are among the program's, and it is the table sumcheck's output
 (`tableOut`) at some final statement and values. -/
 def TablePost (claimOf : Snark.ColumnClaim I → W.V.Claim) (claims : List W.V.Claim)
     (h : List Ev) : Prop :=
-  ∃ tout : I.Stmt × TableOut I, CDoom cands (Seam.table I) tout h ∧ tout.1 = input ∧
+  ∃ tout : I.Stmt × TableOut I, HistoryInvalidState cands (Seam.table I) tout h ∧ tout.1 = input ∧
     (∀ c ∈ tout.2.columns.toList, claimOf c ∈ claims) ∧
     ∃ (st : SumcheckRound.Stmt (TableSumcheck.Data I) E I.τmax) (v : Vector E I.tableColumns),
       tout = tableOut I st v
@@ -725,39 +730,39 @@ def TablePost (claimOf : Snark.ColumnClaim I → W.V.Claim) (claims : List W.V.C
 variable {εmax : ℝ≥0∞}
 
 /-- What the table sumcheck's rounds and final values give: the evaluations read, the claims
-the program makes of them, and the table seam's doom at the protocol's output. -/
+the program makes of them, and the table seam's invalid state at the protocol's output. -/
 def TableSumcheckPost (w : BusWit W) (ξ : E) (claims' : List W.V.Claim) (h : List Ev) : Prop :=
   ∃ ch claim evs, ReadShape W.V (rowsOf W lay (w.result lay) ch.reverse) evs ∧
     ch.length = I.τmax ∧
     claims' = (refTableTerms W.V (cpsOf W ξ) (fpsOf W ξ) ch.reverse
       (rowsOf W lay (w.result lay) ch.reverse) evs 0 0 []).2 ∧
-    CDoom cands (Seam.table I) (tableOut I (tableStmt W I hI F input w ξ ch claim)
+    HistoryInvalidState cands (Seam.table I) (tableOut I (tableStmt W I hI F input w ξ ch claim)
       (vecOf I.tableColumns evs.flatten)) h
 
-theorem sumcheckLead_mono (eqs : List (Option E)) {T T' : ℝ≥0∞} (h : T ≤ T') :
-    sumcheckLead eqs T ≤ sumcheckLead eqs T' := by
-  cases eqs <;> simp [sumcheckLead, h]
+theorem sumcheckEntry_mono (eqs : List (Option E)) {T T' : ℝ≥0∞} (h : T ≤ T') :
+    sumcheckEntry eqs T ≤ sumcheckEntry eqs T' := by
+  cases eqs <;> simp [sumcheckEntry, h]
 
-theorem rowsLead_eq_zero {rows : List (W.V.Table × ℕ × List W.V.Form × E)} (h : rows ≠ [])
-    (T : ℝ≥0∞) : rowsLead W.V rows T = 0 := by
+theorem rowsEntry_eq_zero {rows : List (W.V.Table × ℕ × List W.V.Form × E)} (h : rows ≠ [])
+    (T : ℝ≥0∞) : rowsEntry W.V rows T = 0 := by
   cases rows with
   | nil => exact absurd rfl h
   | cons _ _ => rfl
 
-/-- **The table sumcheck's rounds and final values**, from doom on the sumcheck's input relation
-after `ξ`: the plain sumcheck, each round charged `L₀ · 3 / |E|`, then the evaluations and the
-final check. The evaluations are read after the last round, so the last round's group does not
-carry the follower's lead `T`. -/
+/-- **The table sumcheck's rounds and final values**, from the invalid state on the sumcheck's
+input relation after `ξ`: the plain sumcheck, each round charged `L₀ · 3 / |E|`, then the
+evaluations and the final check. The evaluations are read after the last round, so the last
+round's group does not carry the continuation error `T`. -/
 noncomputable def tableSumcheckSpec (claimOf : Snark.ColumnClaim I → W.V.Claim) (w : BusWit W)
     (fid : TableFid W I hI F input lay claimOf w) (hd : I.d ≤ 2) {L₀ : ℕ}
     (hs : CandsStable cands) (hb : CandsBounded cands L₀) {T : ℝ≥0∞}
     (he : roundError L₀ 3 ≤ εmax) (hT : T ≤ εmax) (ξ : E) :
     Spec (tableSumcheckClaims W (W.tableLogHeights lay) (w.result lay).forms (cpsOf W ξ)
         (fpsOf W ξ) (w.result lay).point (dot (fpsOf W ξ) (w.result lay).totals))
-      (CDoom cands (SumcheckRound.rel (tableFamily I) 0)
+      (HistoryInvalidState cands (SumcheckRound.rel (tableFamily I) 0)
         ((busStmt W I hI F input w, ξ), (#v[], dot (fpsOf W ξ) (w.result lay).totals)))
       (TableSumcheckPost W I hI F cands input lay w ξ) εmax
-      (sumcheckLead (List.replicate ((W.tableLogHeights lay).foldl max 0) none) T) T :=
+      (sumcheckEntry (List.replicate ((W.tableLogHeights lay).foldl max 0) none) T) T :=
   let s := busStmt W I hI F input w
   let bus := w.result lay
   let n := (W.tableLogHeights lay).foldl max 0
@@ -772,11 +777,11 @@ noncomputable def tableSumcheckSpec (claimOf : Snark.ColumnClaim I → W.V.Claim
     ((tableTermsSpec W.V hT P (fun _ _ hp ↦ ⟨hp.1, hp.2.append hs _⟩) (cpsOf W ξ) (fpsOf W ξ)
       ch.reverse rows (fun r hr ↦ fid.widths _ (List.of_mem_zip hr).1) 0 0 []).mono
       (fun _ hp ↦ hp) (fun _ _ hp ↦ hp) le_rfl
-      (le_of_eq (rowsLead_eq_zero W (fid.rows _) T)) le_rfl).bind' fun ⟨final, claims⟩ ↦
+      (le_of_eq (rowsEntry_eq_zero W (fid.rows _) T)) le_rfl).bind' fun ⟨final, claims⟩ ↦
     (Spec.require (c := final = claim) (Post := fun _ h ↦ ∃ evs, ReadShape W.V rows evs ∧
         ch.length = I.τmax ∧
         claims = (refTableTerms W.V (cpsOf W ξ) (fpsOf W ξ) ch.reverse rows evs 0 0 []).2 ∧
-        CDoom cands (Seam.table I) (tableOut I (tableStmt W I hI F input w ξ ch claim)
+        HistoryInvalidState cands (Seam.table I) (tableOut I (tableStmt W I hI F input w ξ ch claim)
           (vecOf I.tableColumns evs.flatten)) h)
       (fun _ hp hc ↦ by
         obtain ⟨evs, hsh, heq, hlen, C, hC, hR⟩ := hp
@@ -791,7 +796,7 @@ noncomputable def tableSumcheckSpec (claimOf : Snark.ColumnClaim I → W.V.Claim
         rw [← fid.formula ξ ch evs hl hsh, ← hfst, hc])).bind' fun _ ↦
     (Spec.ret (Post := TableSumcheckPost W I hI F cands input lay w ξ) claims).mono
       (fun _ ⟨evs, hsh, hl, hc, hD⟩ ↦ ⟨ch, claim, evs, hsh, hl, hc, hD⟩) (fun _ _ h ↦ h) le_rfl
-      le_rfl le_rfl).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (sumcheckLead_mono _ zero_le)
+      le_rfl le_rfl).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (sumcheckEntry_mono _ zero_le)
       le_rfl
 
 /-- **The table sumcheck** after the bus phase read `w`: from the bus seam at `w` to the table
@@ -802,11 +807,11 @@ noncomputable def tablePhaseSpec (claimOf : Snark.ColumnClaim I → W.V.Claim) (
     (hs : CandsStable cands) (hb : CandsBounded cands L₀) {T : ℝ≥0∞}
     (he : roundError L₀ 3 ≤ εmax) (hT : T ≤ εmax)
     (hxi : (2 : ℝ≥0∞)⁻¹ ^ xiGrindBits W * (xiError I L₀ +
-      sumcheckLead (List.replicate ((W.tableLogHeights lay).foldl max 0) none) T) ≤ εmax) :
+      sumcheckEntry (List.replicate ((W.tableLogHeights lay).foldl max 0) none) T) ≤ εmax) :
     Spec (tablePhase W lay (w.result lay)) (BusAt W I hI F cands input lay w)
       (TablePost W I cands input claimOf) εmax
       (if xiGrindBits W = 0 then
-        xiError I L₀ + sumcheckLead (List.replicate ((W.tableLogHeights lay).foldl max 0) none) T
+        xiError I L₀ + sumcheckEntry (List.replicate ((W.tableLogHeights lay).foldl max 0) none) T
       else 0) T :=
   let s := busStmt W I hI F input w
   Spec.congr (show (do
@@ -817,7 +822,7 @@ noncomputable def tablePhaseSpec (claimOf : Snark.ColumnClaim I → W.V.Claim) (
       return (w.result lay).claims ++ tableClaims) = tablePhase W lay (w.result lay) from rfl) <|
   (Spec.grindP (Post := fun _ h ↦ BusAt W I hI F cands input lay w h) (xiGrindBits W)
     (fun _ hp ↦ ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.append hs _⟩) hxi).bind' fun _ ↦
-  (Spec.sampleE (xiError I L₀) (Post := fun ξ h ↦ CDoom cands
+  (Spec.sampleE (xiError I L₀) (Post := fun ξ h ↦ HistoryInvalidState cands
       (SumcheckRound.rel (tableFamily I) 0)
       ((s, ξ), (#v[], dot (fpsOf W ξ) (w.result lay).totals)) h)
     (fun h₀ hp ↦ by

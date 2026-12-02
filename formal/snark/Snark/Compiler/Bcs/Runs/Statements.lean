@@ -2,8 +2,8 @@
   Snark.Compiler.Bcs.Runs.Statements
 
   One verifier program for all the statements of a seeding: the statement read as scalars, then
-  its program; the statements' seedings for the random-oracle theorem; and one doom certificate
-  from a certificate per statement.
+  its program; the statements' seedings for the random-oracle theorem; and one invalid-state
+  certificate from a certificate per statement.
 -/
 
 module
@@ -15,7 +15,7 @@ public import Snark.Rom.Sound
 /-!
 # One program for all statements
 
-The random-oracle theorem (`Rom.romSound_logG`) takes one verifier program with one doom
+The random-oracle theorem (`Rom.romSound_logG`) takes one verifier program with one invalid-state
 certificate, and a family of seedings (`Rom.Seeds`) whose roots put the program at the
 statement's node.
 
@@ -30,8 +30,8 @@ statement's node.
 * **The seedings** (`Seeding.toSeeds`): the statement's seeding and root. The one hash answer,
   the IV, is the permutation input's first lanes, the input has zero capacity, and, computed
   through answers without collisions, it names the statement.
-* **The certificate** (`Seeding.anyCert`): past a statement's root, the doom of the statement's
-  certificate on the rest of the history.
+* **The certificate** (`Seeding.anyCert`): past a statement's root, the invalid state of the
+  statement's certificate on the rest of the history.
 -/
 
 namespace Snark
@@ -260,9 +260,10 @@ theorem Seeding.verifierFam_anyProgram (hσ : σ.Valid) (z : X × Proof) :
 
 variable {G : X → List Ev → Prop} (C : ∀ x, CertG (program x) (G x))
 
-/-- **Doom for every statement**: past a statement's root, its certificate's doom on the rest. -/
+/-- **The invalid state for every statement**: past a statement's root, its certificate's
+invalid state on the rest. -/
 def Seeding.anyD (h : List Ev) : Prop :=
-  ∃ x, σ.stmtHistory x <+: h ∧ (C x).D (h.drop (σ.stmtHistory x).length)
+  ∃ x, σ.stmtHistory x <+: h ∧ (C x).Invalid (h.drop (σ.stmtHistory x).length)
 
 open Classical in
 /-- The escape bound for every statement: its certificate's past its root, `0` elsewhere. -/
@@ -276,7 +277,7 @@ def Seeding.anyG (G : X → List Ev → Prop) (h : List Ev) : Prop :=
   ∃ x h', h = σ.stmtHistory x ++ h' ∧ G x h'
 
 theorem Seeding.anyD_iff (hσ : σ.Valid) (x : X) (h' : List Ev) :
-    σ.anyD program C (σ.stmtHistory x ++ h') ↔ (C x).D h' := by
+    σ.anyD program C (σ.stmtHistory x ++ h') ↔ (C x).Invalid h' := by
   constructor
   · rintro ⟨x', hx', hD⟩
     obtain rfl := σ.eq_of_prefix hσ hx' (List.prefix_append _ _)
@@ -294,15 +295,15 @@ theorem Seeding.anyε_eq (hσ : σ.Valid) (x : X) (h' : List Ev) :
   · rename_i hx
     exact absurd ⟨x, List.prefix_append _ _⟩ hx
 
-/-- A doomed history is past a root. -/
+/-- An invalid history is past a root. -/
 theorem Seeding.anyD_split {h : List Ev} (hD : σ.anyD program C h) :
-    ∃ x h', h = σ.stmtHistory x ++ h' ∧ (C x).D h' := by
+    ∃ x h', h = σ.stmtHistory x ++ h' ∧ (C x).Invalid h' := by
   obtain ⟨x, ⟨h', rfl⟩, hD⟩ := hD
   exact ⟨x, h', rfl, by simpa using hD⟩
 
 /-- **The certificate of every statement**, for a valid seeding. -/
 noncomputable def Seeding.anyCert (hσ : σ.Valid) : CertG (σ.anyProgram program) (σ.anyG G) where
-  D := σ.anyD program C
+  Invalid := σ.anyD program C
   ε := σ.anyε program C
   read := by
     intro h k e hr ha hD
@@ -362,18 +363,18 @@ theorem Seeding.anyCert_bound (hσ : σ.Valid) {ε : ℝ≥0∞}
   · show _ * σ.anyε program C _ ≤ _
     simp only [Seeding.anyε, hx, ↓reduceDIte, mul_zero, zero_le]
 
-/-! ## From a statement's doom to doom for every statement -/
+/-! ## From a statement's invalid state to the invalid state for every statement -/
 
-/-- **A statement's doom is doom for every statement**: a doomed boundary prefix of the
-statement's extracted history is one past its root. -/
-theorem Seeding.doomed_of (hσ : σ.Valid) {x : X} {π : Proof} {c : KeccakCalls.QueryCache}
+/-- **A statement's invalid state is the invalid state for every statement**: an invalid boundary
+prefix of the statement's extracted history is one past its root. -/
+theorem Seeding.invalidPrefix_of (hσ : σ.Valid) {x : X} {π : Proof} {c : KeccakCalls.QueryCache}
     (hv : Rom.verify (fun y ↦ c (.inl y)) (fun t ↦ c (.inr t)) (σ.toSeed x) (program x) π =
       some true)
     {h₀ : List Ev}
     (hh₀ : h₀ <+: extractedHistory (fun y ↦ c (.inl y)) (fun t ↦ c (.inr t)) (σ.toSeed x)
       (program x) π)
-    (hb : Boundary h₀) (hD : (C x).D h₀) :
-    Snark.Rom.Doomed (σ.anyCert program C hσ) (σ.toSeeds hσ) (x, π) c := by
+    (hb : Boundary h₀) (hD : (C x).Invalid h₀) :
+    Snark.Rom.InvalidPrefix (σ.anyCert program C hσ) (σ.toSeeds hσ) (x, π) c := by
   refine ⟨σ.stmtHistory x ++ h₀, ?_,
     by show (σ.stmtHistory x).length ≤ _; rw [List.length_append]; omega, ?_,
     (σ.anyD_iff program C hσ x h₀).mpr hD⟩

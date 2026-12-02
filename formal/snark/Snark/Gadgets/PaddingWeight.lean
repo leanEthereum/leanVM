@@ -1,5 +1,5 @@
 /-
-  Snark.Gadgets.BusPadding
+  Snark.Gadgets.PaddingWeight
 
   The verifier's `padding_weight` is the multilinear extension of the padding rows' indicator, the
   weight the bus phase gives a table block's padding term.

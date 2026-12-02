@@ -10,7 +10,7 @@ module
 public import Zkvm.Verifier.Claims
 public import Zkvm.EndToEnd.Front.TablePhase
 public import Zkvm.EndToEnd.Front.LayoutBridgeB
-public import Zkvm.EndToEnd.Front.CommitDoom
+public import Zkvm.EndToEnd.Front.CommitInvalid
 public import Zkvm.EndToEnd.Complete.BusLayout
 
 /-!
@@ -39,7 +39,7 @@ def BusWit.Shaped (w : BusWit) : Prop :=
 open Classical in
 noncomputable instance (w : BusWit) : Decidable (w.Shaped I layout) := Classical.dec _
 
-/-! ## The commitment's doom at the leanISA instance -/
+/-! ## The commitment's invalid state at the leanISA instance -/
 
 section LeanIsa
 

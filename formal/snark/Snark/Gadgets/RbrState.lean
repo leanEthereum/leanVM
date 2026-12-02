@@ -1,9 +1,10 @@
 /-
-  Snark.Gadgets.BusDoom
+  Snark.Gadgets.RbrState
 
-  Doom on a relation: no candidate oracle puts the statement in the relation. The escape of a
-  challenge from it, bounded through a count of bad challenges and a union bound over the
-  candidates, in the form the calculus of verifier programs takes it.
+  The invalid state of a relation: no candidate oracle puts the statement in the relation. Prover
+  moves preserve it; a challenge leaves it with probability bounded through a count of bad
+  challenges and a union bound over the candidates, in the form the calculus of verifier programs
+  takes it.
 -/
 
 module
@@ -13,9 +14,9 @@ public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import Snark.Piop.Field
 
 /-!
-# Doom on a relation
+# The invalid state of a relation
 
-A front phase's steps are a checked message or a checked challenge, each between two relations on `(statement, oracles)`. The verifier program carries the statement in its variables (the GKR state, the sumcheck's claim and point), so its doom after a sub-program can be stated on the step's relation: `RelDoom C R x`, no oracle `o` of the candidate set `C` has `((x, o), ()) ∈ R`. A prover message that passes its check keeps it when the check reflects the output relation (`say_keep`), and a challenge escapes it, over the candidates, with probability at most `|C|` times the fraction of bad challenges (`draw_escape_le`; for batching by powers, `batch_escape_le` from `card_badBatch_le`): the count of bad challenges that `Spec.sampleE` asks for.
+A front phase's steps are a checked message or a checked challenge, each between two relations on `(statement, oracles)`. The verifier program carries the statement in its variables (the GKR state, the sumcheck's claim and point), so its invalid state after a sub-program can be stated on the step's relation: `InvalidState C R x`, no oracle `o` of the candidate set `C` has `((x, o), ()) ∈ R`. A prover message that passes its check preserves the invalid state when the check reflects the output relation (`proverMove_preserves`), and a challenge leaves it, over the candidates, with probability at most `|C|` times the fraction of bad challenges (`challenge_error_le`; for batching by powers, `batch_escape_le` from `card_badBatch_le`): the count of bad challenges that `Spec.sampleE` asks for.
 -/
 
 namespace Snark.Gadgets
@@ -25,8 +26,8 @@ open scoped NNReal ENNReal
 
 @[expose] public section
 
-/-- **Doom on a relation**: no candidate oracle puts the statement in the relation. -/
-def RelDoom {S : Type} {ι : Type} {O : ι → Type} (C : Set (∀ i, O i))
+/-- **The invalid state of a relation**: no candidate oracle puts the statement in the relation. -/
+def InvalidState {S : Type} {ι : Type} {O : ι → Type} (C : Set (∀ i, O i))
     (R : Set ((S × ∀ i, O i) × Unit)) (x : S) : Prop :=
   ∀ o ∈ C, ((x, o), ()) ∉ R
 
@@ -73,13 +74,13 @@ section Say
 variable {S T : Type} {ι : Type} {O : ι → Type} {M : Type} {chk : S → M → Bool} {f : S → M → T}
   {relIn : Set ((S × ∀ i, O i) × Unit)} {relOut : Set ((T × ∀ i, O i) × Unit)}
 
-/-- **A checked message keeps doom**: when a message that passes the check and lands in the output
-relation comes from a statement in the input relation, a message that passes the check carries a
-doomed statement to a doomed statement. -/
-theorem say_keep (hrefl : ∀ (s : S) (o : ∀ i, O i) (w : Unit) (m : M), chk s m = true →
+/-- **A checked message preserves the invalid state**: when a message that passes the check and
+lands in the output relation comes from a statement in the input relation, a message that passes
+the check carries an invalid statement to an invalid statement. -/
+theorem proverMove_preserves (hrefl : ∀ (s : S) (o : ∀ i, O i) (w : Unit) (m : M), chk s m = true →
       ((f s m, o), w) ∈ relOut → ((s, o), w) ∈ relIn)
-    {C : Set (∀ i, O i)} {s : S} (hpre : RelDoom C relIn s) (m : M) (hchk : chk s m = true) :
-    RelDoom C relOut (f s m) := fun o ho hout ↦ hpre o ho (hrefl s o () m hchk hout)
+    {C : Set (∀ i, O i)} {s : S} (hpre : InvalidState C relIn s) (m : M) (hchk : chk s m = true) :
+    InvalidState C relOut (f s m) := fun o ho hout ↦ hpre o ho (hrefl s o () m hchk hout)
 
 end Say
 
@@ -89,21 +90,21 @@ variable {S T : Type} {ι : Type} {O : ι → Type}
   {relIn : Set ((S × ∀ i, O i) × Unit)} {relOut : Set ((T × ∀ i, O i) × Unit)}
 
 open Classical in
-/-- **A challenge escapes doom** with probability at most `L₀` times the fraction `N / |E|` of
-bad challenges, over at most `L₀` candidates, when for every oracle at most `N` challenges carry
-the statement from outside the input relation into the output relation. -/
-theorem draw_escape_le (f : S → E → T) {N : ℕ} {s : S}
+/-- **A challenge leaves the invalid state** with probability at most `L₀` times the fraction
+`N / |E|` of bad challenges, over at most `L₀` candidates, when for every oracle at most `N`
+challenges carry the statement from outside the input relation into the output relation. -/
+theorem challenge_error_le (f : S → E → T) {N : ℕ} {s : S}
     (hN : ∀ o, Nat.card {c // ∃ w, ((s, o), w) ∉ relIn ∧ ((f s c, o), w) ∈ relOut} ≤ N)
     {C : Set (∀ i, O i)} (hfin : C.Finite) {L₀ : ℕ} (hcard : C.ncard ≤ L₀)
-    (hpre : RelDoom C relIn s) :
+    (hpre : InvalidState C relIn s) :
     (Fintype.card E : ℝ≥0∞)⁻¹ *
-        ((Finset.univ.filter fun c ↦ ¬ RelDoom C relOut (f s c)).card : ℝ≥0∞) ≤
+        ((Finset.univ.filter fun c ↦ ¬ InvalidState C relOut (f s c)).card : ℝ≥0∞) ≤
       L₀ * (((N : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0) : ℝ≥0∞) := by
   classical
-  have hev : (Finset.univ.filter fun c ↦ ¬ RelDoom C relOut (f s c)) =
+  have hev : (Finset.univ.filter fun c ↦ ¬ InvalidState C relOut (f s c)) =
       Finset.univ.filter fun c ↦ ∃ o ∈ C, ((f s c, o), ()) ∈ relOut := by
     ext c
-    simp [RelDoom]
+    simp [InvalidState]
   rw [hev]
   refine card_exists_le hfin hcard (fun o c ↦ ((f s c, o), ()) ∈ relOut) fun o ho ↦ ?_
   have hle : (Finset.univ.filter fun c ↦ ((f s c, o), ()) ∈ relOut).card ≤ N := by
@@ -142,18 +143,19 @@ theorem card_badBatch_le {F W : Type} [Field F] [Finite F] {k : ℕ} {value : S 
     exact hgood ⟨ρ, w', hw', hout⟩
 
 open Classical in
-/-- **A batching challenge escapes doom** with probability at most `L₀ · (k - 1) / |E|`, over at
-most `L₀` candidates, under the hypothesis of `card_badBatch_le` at every statement. -/
+/-- **A batching challenge leaves the invalid state** with probability at most
+`L₀ · (k - 1) / |E|`, over at most `L₀` candidates, under the hypothesis of `card_badBatch_le` at
+every statement. -/
 theorem batch_escape_le {k : ℕ} (value : S → Fin k → E) (out : S → E → E → T)
     (h : ∀ s o, ∃ a : Fin k → E, ∀ w ρ, ((s, o), w) ∉ relIn →
       ((out s ρ (powerBatch (value s) ρ), o), w) ∈ relOut →
         a ≠ value s ∧ powerBatch (value s) ρ = powerBatch a ρ)
     {C : Set (∀ i, O i)} (hfin : C.Finite) {L₀ : ℕ} (hcard : C.ncard ≤ L₀) {s : S}
-    (hpre : RelDoom C relIn s) :
+    (hpre : InvalidState C relIn s) :
     (Fintype.card E : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun c ↦
-        ¬ RelDoom C relOut (out s c (powerBatch (value s) c))).card : ℝ≥0∞) ≤
+        ¬ InvalidState C relOut (out s c (powerBatch (value s) c))).card : ℝ≥0∞) ≤
       L₀ * ((((k - 1 : ℕ) : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0) : ℝ≥0∞) :=
-  draw_escape_le (fun s ρ ↦ out s ρ (powerBatch (value s) ρ))
+  challenge_error_le (fun s ρ ↦ out s ρ (powerBatch (value s) ρ))
     (fun o ↦ card_badBatch_le s o (h s o)) hfin hcard hpre
 
 end Draw

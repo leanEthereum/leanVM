@@ -11,8 +11,8 @@ module
 import Snark.Gadgets.EqKernel
 import Snark.Gadgets.LayoutArith
 public import Snark.Bridges.ToArkLib.Sumcheck
-public import Snark.Gadgets.BusSpec
-public import Zkvm.EndToEnd.Front.CommitDoom
+public import Snark.Gadgets.RbrSpec
+public import Zkvm.EndToEnd.Front.CommitInvalid
 
 /-!
 # The bytecode share
@@ -30,9 +30,10 @@ which binds its highest coordinate first: its summand is `w̃ · P̃` at the rev
 (`shareSummand`), so that its final claim is at the wire's slot point (`Sumcheck.claim_self`), and
 its total is the share (`shareTotal_eq`, the cube being closed under reversal,
 `sum_boolVec_reverse`). The family's invariant is that the share read is wrong
-(`shareFamily`): doom on its relations, over one candidate oracle (`soleCands`, the relation
-reads none), is "the share is true or the running claim is wrong" (`shareDoom_iff`), which holds
-at the start and, at the end, makes the final checks fail unless the share is true.
+(`shareFamily`): the relations' invalid state, over one candidate oracle (`soleCands`, the
+relation reads none), is "the share is true or the running claim is wrong"
+(`shareInvalid_iff`), which holds at the start and, at the end, makes the final checks fail
+unless the share is true.
 
 `Spec.frame` carries a property of the history before a sub-program, kept by every event, to its
 returns.
@@ -61,10 +62,10 @@ holds wherever `p` returns. -/
 noncomputable def _root_.Iop.Spec.frame (S : Spec p Pre Post εmax L T)
     (Q : List Ev → Prop) (hQ : ∀ h l, Q h → Q (h ++ l)) :
     Spec p (fun h ↦ Q h ∧ Pre h) (fun a h ↦ Q h ∧ Post a h) εmax L T where
-  D h₀ l := Q h₀ ∧ S.D h₀ l
+  Invalid h₀ l := Q h₀ ∧ S.Invalid h₀ l
   V h₀ l := if Q h₀ then S.V h₀ l else 1
   le_one h₀ l := by split_ifs; exacts [S.le_one h₀ l, le_rfl]
-  start_D h₀ h := ⟨h.1, S.start_D h₀ h.2⟩
+  start_invalid h₀ h := ⟨h.1, S.start_invalid h₀ h.2⟩
   start_V h₀ h := by simp only [h.1, ↓reduceIte]; exact S.start_V h₀ h.2
   read x hl ha hD := ⟨hD.1, S.read x hl ha hD.2⟩
   grind hl ha hD := ⟨hD.1, S.grind hl ha hD.2⟩
@@ -90,7 +91,7 @@ noncomputable def _root_.Iop.Spec.frame (S : Spec p Pre Post εmax L T)
     by_cases hq : Q h₀
     · simp only [hq, ↓reduceIte]; exact S.retEnd hl ha fun h ↦ hD ⟨hq, h⟩
     · simp only [hq, ↓reduceIte, le_refl]
-  retDoom hl ha hD := by simp only [hD.1, ↓reduceIte]; exact S.retDoom hl ha hD.2
+  retInvalid hl ha hD := by simp only [hD.1, ↓reduceIte]; exact S.retInvalid hl ha hD.2
   post hl ha hD := ⟨hQ _ _ hD.1, S.post hl ha hD.2⟩
   bound hl hne hm hD := by simp only [hD.1, ↓reduceIte]; exact S.bound hl hne hm hD.2
 
@@ -236,14 +237,14 @@ theorem soleCands_bounded (o₀ : ∀ i, TheOracle I i) : CandsBounded (soleCand
     obtain rfl := (Option.some.inj hC).symm
     exact ⟨Set.finite_singleton _, by rw [Set.ncard_singleton]⟩
 
-/-- **Doom on the share's relations**: at stage `j`, the share is true or the running claim is
-not the family's. -/
-theorem shareDoom_iff (o₀ : ∀ i, TheOracle I i) {j : ℕ} (s : SumcheckRound.Stmt ShareX E j)
+/-- **The invalid state of the share's relations**: at stage `j`, the share is true or the
+running claim is not the family's. -/
+theorem shareInvalid_iff (o₀ : ∀ i, TheOracle I i) {j : ℕ} (s : SumcheckRound.Stmt ShareX E j)
     (h : List Ev) :
-    CDoom (soleCands I o₀) (SumcheckRound.rel (shareFamily I) j) s h ↔
+    HistoryInvalidState (soleCands I o₀) (SumcheckRound.rel (shareFamily I) j) s h ↔
       (¬ shareWrong I ((s.1, o₀), ()) ∨
         s.2.2 ≠ (shareFamily I).claim ((s.1, o₀), ()) j s.2.1) := by
-  unfold CDoom RelDoom soleCands
+  unfold HistoryInvalidState InvalidState soleCands
   simp only [Option.some.injEq, exists_eq_left', Set.mem_singleton_iff, forall_eq,
     SumcheckRound.rel, Set.mem_ofPred_eq, SumcheckRound.ctxOf, not_and_or]
   exact Iff.rfl
@@ -332,7 +333,7 @@ open Classical in
 /-- **The share returns only true**: from a property `P` of the history, kept by every event,
 the share's sub-program returns, with `P` kept, the total of the slot weights
 against the bytecode's slot values; each of its four rounds' challenges escapes at `2/|E|`, the
-rounds' leads `roundError 1 2` (`he`), and the follower's lead is `T`. -/
+rounds' entry errors `roundError 1 2` (`he`), and the continuation error is `T`. -/
 noncomputable def shareCheckSpec (o₀ : ∀ i, TheOracle I i) {weights low : List E} {words : List K}
     (hwords : words.length = 2 ^ (low.length + 4))
     (P : List Ev → Prop) (hP : ∀ h l, P h → P (h ++ l)) (hT : T ≤ εmax)
@@ -342,9 +343,9 @@ noncomputable def shareCheckSpec (o₀ : ∀ i, TheOracle I i) {weights low : Li
   let W := vecOf (2 ^ 4) weights
   let B := slotValues words low
   let x : E → ShareX := fun s ↦ ((W, B), s)
-  have hd : ∀ s h, P h → CDoom (soleCands I o₀) (SumcheckRound.rel (shareFamily I) 0)
+  have hd : ∀ s h, P h → HistoryInvalidState (soleCands I o₀) (SumcheckRound.rel (shareFamily I) 0)
       (x s, (#v[], s)) h := fun s h _ ↦ by
-    rw [shareDoom_iff]
+    rw [shareInvalid_iff]
     by_cases hs : s = shareTotal W B
     · exact .inl fun hn ↦ hn hs
     · exact .inr (by rw [shareClaim_zero]; exact hs)
@@ -357,7 +358,7 @@ noncomputable def shareCheckSpec (o₀ : ∀ i, TheOracle I i) {weights low : Li
       VerifierProgram.ret (share, low ++ r.1, value)) = shareProg weights low words by
     simp only [shareProg, bytecodeShare, VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
     rfl) <|
-  (Spec.readE (Post := fun s h ↦ P h ∧ CDoom (soleCands I o₀) (SumcheckRound.rel (shareFamily I) 0)
+  (Spec.readE (Post := fun s h ↦ P h ∧ HistoryInvalidState (soleCands I o₀) (SumcheckRound.rel (shareFamily I) 0)
       (x s, (#v[], s)) h)
     (fun h₀ s hp ↦ ⟨hP _ _ hp, hd s _ (hP _ _ hp)⟩) zero_le).bind' fun share ↦
   ((sumcheckSpecC (T := 0) (shareFamily I) (soleCands I o₀) (shareFamily_consistent I)
@@ -369,7 +370,7 @@ noncomputable def shareCheckSpec (o₀ : ∀ i, TheOracle I i) {weights low : Li
     (fun h₀ value hp ↦ by
       obtain ⟨hp, hl, hD⟩ := hp
       refine ⟨hP _ _ hp, ?_, by simpa using hl⟩
-      have hR := (shareDoom_iff I o₀ _ _).mp hD
+      have hR := (shareInvalid_iff I o₀ _ _).mp hD
       simp only [Vector.toList_empty, List.nil_append] at hR
       rcases hR with hR | hR
       · exact .inl (by simpa [shareWrong] using hR)

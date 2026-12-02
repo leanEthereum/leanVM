@@ -2,9 +2,10 @@
   Snark.Rom.Sound
 
   The random-oracle theorem of the compiled verifier: Fiat-Shamir over a duplex sponge with proof
-  of work and Merkle commitments (BCS) turns a doom certificate of a verifier program into a bound
-  on the probability that the compiled verifier, run with Keccak-256 and Keccak-f[1600] modelled
-  as independent random oracles, accepts a proof whose extracted history passes through doom.
+  of work and Merkle commitments (BCS) turns an invalid-state certificate of a verifier program
+  into a bound on the probability that the compiled verifier, run with Keccak-256 and
+  Keccak-f[1600] modelled as independent random oracles, accepts a proof whose extracted history
+  passes through an invalid state.
 -/
 
 module
@@ -19,8 +20,9 @@ public import Snark.Rom.Potential
 # The random-oracle theorem of the compiled verifier
 
 Let `P : VerifierProgram Bool` be a verifier program (`Iop.VerifierProgram`)
-with a doom certificate `C : Cert P`, and `σ : Seeds X` a family of seedings of the Fiat-Shamir
-sponge, one per statement `x : X`, each with the root history `σ.root x` at which its seed puts `P`.
+with an invalid-state certificate `C : Cert P`, and `σ : Seeds X` a family of seedings of the
+Fiat-Shamir sponge, one per statement `x : X`, each with the root history `σ.root x` at which its
+seed puts `P`.
 The verifier of a statement and a proof (`verifierFam σ P`, `Snark.Rom.Bridge`)
 seeds the sponge by `σ.seed x`, then runs `P` from its root node on the proof, every hash a query
 to a random oracle `Bytes →ₒ Digest256` and every permutation of the sponge a query to an
@@ -30,9 +32,9 @@ In the experiment `romExperiment A (verifierFam σ P)` the adversary `A`, an ora
 with at most `Q_A` queries to the two oracles together, outputs a statement `x` and a proof `π`;
 the verifier, with at most `Q_V` queries on every statement and proof, runs on them against the
 same lazily sampled random oracles. `romSound` bounds the probability that the verifier accepts
-while some boundary prefix of the *extracted history*, past the root, is doomed:
+while some boundary prefix of the *extracted history*, past the root, is invalid:
 
-  `Pr[accept ∧ ∃ h₀, root x ≤ h₀ ≤ extracted history, Boundary h₀ ∧ C.D h₀]`
+  `Pr[accept ∧ ∃ h₀, root x ≤ h₀ ≤ extracted history, Boundary h₀ ∧ C.Invalid h₀]`
   `  ≤ (Q_A + Q_V) · (εmax + failBound σ (Q_A + Q_V))`,
 
 where
@@ -47,19 +49,19 @@ where
 * the extracted history (`extractedFrom`) is the interactive history of the verifier's run on
   `π` from the root, every query answered by the final random-oracle cache, every commitment
   holding the word extracted for its root from the hash answers of that cache (`extract`), `[]`
-  if the run does not reach a verdict. Its doomed boundary prefixes are what the knowledge
-  extractor reads off: a proof accepted with no doomed boundary prefix is one from whose
+  if the run does not reach a verdict. Its invalid boundary prefixes are what the knowledge
+  extractor reads off: a proof accepted with no invalid boundary prefix is one from whose
   extracted words a witness is read.
 
 ## The proof
 
 A potential on the oracles' ordered log (`pot`, `Snark.Rom.Potential`): `1`
 once some answer collided with or predicted a referenced value (`Fail`), otherwise the sum, over
-the groups of challenges the log has started from doomed boundaries, of their escape
+the groups of challenges the log has started from invalid boundaries, of their escape
 probabilities conditioned on the challenges drawn so far, capped at `1`. It vanishes on the empty
 log (`pot_nil`), rises by at most `εmax + (5 + |σ.offs|)(|ℓ| + 1)/2^256` in expectation at each
 fresh query to either oracle (`step_ineqH`, `step_ineqF`), and is `1` on every reachable final
-log on which the verifier accepts with a doomed boundary prefix (`final_ineq`, through
+log on which the verifier accepts with an invalid boundary prefix (`final_ineq`, through
 `verifyFam_of_mem_support_logExperiment`). The engine
 `prEvent_romExperiment_le_of_logFreshStepBelow` (`Snark.Bridges.ToVCVio.Rom.LoggedOracle`) turns
 this into the bound. When `εmax ≥ 1` the bound exceeds one (the verifier queries at least once).
@@ -100,12 +102,12 @@ noncomputable def failBound {X : Type} (σ : Seeds X) (N : ℕ) : ℝ≥0∞ :=
   ((5 + σ.offs.length) * N : ℕ) / 2 ^ 256
 
 /-- Some boundary prefix, past the statement's root, of the extracted history of the verifier's
-run on the statement and proof `z`, under the answers of the cache `c`, is doomed. -/
-def Doomed {X : Type} {P : VerifierProgram Bool} {G : List Ev → Prop} (C : CertG P G) (σ : Seeds X) (z : X × Proof)
+run on the statement and proof `z`, under the answers of the cache `c`, is invalid. -/
+def InvalidPrefix {X : Type} {P : VerifierProgram Bool} {G : List Ev → Prop} (C : CertG P G) (σ : Seeds X) (z : X × Proof)
     (c : KeccakCalls.QueryCache) : Prop :=
   ∃ h₀, h₀ <+: extractedFrom (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s)) (σ.seed z.1)
       (nodeAt P (σ.root z.1)) (σ.root z.1) z.2 ∧
-    (σ.root z.1).length ≤ h₀.length ∧ Boundary h₀ ∧ C.D h₀
+    (σ.root z.1).length ≤ h₀.length ∧ Boundary h₀ ∧ C.Invalid h₀
 
 /-- The seeded verifier always queries an oracle: it makes at least one query. -/
 theorem not_isTotalQueryBound_verifierComp_zero (σ₀ : Seed) (P : VerifierProgram Bool) (π : Proof) :
@@ -122,9 +124,9 @@ oracle raises the potential by at most `εmax + failBound σ N` in expectation. 
 theorem pot_logStepBelow {X : Type} {P : VerifierProgram Bool} {G : List Ev → Prop} (C : CertG P G) (σ : Seeds X) {εmax
     : ℝ≥0∞}
     (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) (N : ℕ) :
-    LogStepBelow N (pot C.D σ P) (εmax + failBound σ N) := by
+    LogStepBelow N (pot C.Invalid σ P) (εmax + failBound σ N) := by
   refine ⟨fun ℓ x hℓ _ ↦ ?_, fun ℓ s hℓ hs ↦ ?_⟩
-  · refine (step_ineqH C.D ℓ x).trans (add_le_add le_rfl ?_)
+  · refine (step_ineqH C.Invalid ℓ x).trans (add_le_add le_rfl ?_)
     refine le_add_left ?_
     rw [failBound]
     refine ENNReal.div_le_div_right ?_ _
@@ -135,8 +137,8 @@ theorem pot_logStepBelow {X : Type} {P : VerifierProgram Bool} {G : List Ev → 
     refine ENNReal.div_le_div_right ?_ _
     exact_mod_cast Nat.mul_le_mul_left _ hℓ
 
-/-- **The random-oracle theorem for an event of the log that implies doom** on accepted proofs
-without failure, the bad event read off the ordered log. -/
+/-- **The random-oracle theorem for an event of the log that implies an invalid state** on
+accepted proofs without failure, the bad event read off the ordered log. -/
 theorem romSound_log {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
     (hroot : ∀ x, RootOk P (σ.root x)) (εmax : ℝ≥0∞)
     (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax)
@@ -145,7 +147,7 @@ theorem romSound_log {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Se
     (bad : X × Proof → Log → Prop)
     (hbad : ∀ z ℓ, ¬ Fail σ ℓ →
       verify (lookH ℓ) (lookF ℓ) (σ.seed z.1) (nodeAt P (σ.root z.1)) z.2 = some true →
-        bad z ℓ → Doomed C σ z (cacheOf ℓ)) :
+        bad z ℓ → InvalidPrefix C σ z (cacheOf ℓ)) :
     Pr{let z ← logExperiment A (verifierFam σ P)}[z.1.2 = true ∧ bad z.1.1 z.2] ≤
       (QA + QV : ℕ) * (εmax + failBound σ (QA + QV)) := by
   by_cases hlt : εmax < 1
@@ -154,7 +156,7 @@ theorem romSound_log {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Se
       rw [hg, Nat.zero_min, pow_zero, one_mul] at this
       exact this.trans_lt hlt
     refine prEvent_logExperiment_le_of_freshStepBelow (QA + QV) (pot_logStepBelow C σ hε _)
-      (pot_nil C.D σ P) A (verifierFam σ P) QA QV hA hV le_rfl bad ?_
+      (pot_nil C.Invalid σ P) A (verifierFam σ P) QA QV hA hV le_rfl bad ?_
     intro z hz hacc hb
     by_cases hf : Fail σ z.2
     · simp only [pot, hf, ↓reduceIte, le_refl]
@@ -172,9 +174,10 @@ theorem romSound_log {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Se
           mul_le_mul' (by exact_mod_cast Nat.one_le_iff_ne_zero.mpr hQ) (hlt.trans le_self_add)
 
 /-- **The random-oracle theorem with an acceptance predicate**: for a certificate `C : CertG P G`,
-whose doom may accept where the history satisfies `G`, the probability that the verifier accepts
-while `bad` holds is at most `romSound_log`'s bound, if `bad`, on accepted proofs without failure,
-gives a doomed boundary prefix of the extracted history and the extracted history failing `G`. -/
+whose invalid state may accept where the history satisfies `G`, the probability that the verifier
+accepts while `bad` holds is at most `romSound_log`'s bound, if `bad`, on accepted proofs without
+failure, gives an invalid boundary prefix of the extracted history and the extracted history
+failing `G`. -/
 theorem romSound_logG {X : Type} (P : VerifierProgram Bool) {G : List Ev → Prop} (C : CertG P G)
     (σ : Seeds X) (hroot : ∀ x, RootOk P (σ.root x)) (εmax : ℝ≥0∞)
     (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax)
@@ -183,7 +186,7 @@ theorem romSound_logG {X : Type} (P : VerifierProgram Bool) {G : List Ev → Pro
     (bad : X × Proof → Log → Prop)
     (hbad : ∀ z ℓ, ¬ Fail σ ℓ →
       verify (lookH ℓ) (lookF ℓ) (σ.seed z.1) (nodeAt P (σ.root z.1)) z.2 = some true →
-        bad z ℓ → Doomed C σ z (cacheOf ℓ) ∧
+        bad z ℓ → InvalidPrefix C σ z (cacheOf ℓ) ∧
           ¬ G (extractedFrom (lookH ℓ) (lookF ℓ) (σ.seed z.1) (nodeAt P (σ.root z.1))
             (σ.root z.1) z.2)) :
     Pr{let z ← logExperiment A (verifierFam σ P)}[z.1.2 = true ∧ bad z.1.1 z.2] ≤
@@ -194,7 +197,7 @@ theorem romSound_logG {X : Type} (P : VerifierProgram Bool) {G : List Ev → Pro
       rw [hg, Nat.zero_min, pow_zero, one_mul] at this
       exact this.trans_lt hlt
     refine prEvent_logExperiment_le_of_freshStepBelow (QA + QV) (pot_logStepBelow C σ hε _)
-      (pot_nil C.D σ P) A (verifierFam σ P) QA QV hA hV le_rfl bad ?_
+      (pot_nil C.Invalid σ P) A (verifierFam σ P) QA QV hA hV le_rfl bad ?_
     intro z hz hacc hb
     by_cases hf : Fail σ z.2
     · simp only [pot, hf, ↓reduceIte, le_refl]
@@ -211,10 +214,10 @@ theorem romSound_logG {X : Type} (P : VerifierProgram Bool) {G : List Ev → Pro
         _ ≤ (QA + QV : ℕ) * (εmax + failBound σ (QA + QV)) :=
           mul_le_mul' (by exact_mod_cast Nat.one_le_iff_ne_zero.mpr hQ) (hlt.trans le_self_add)
 
-/-- **The random-oracle theorem for an event that implies doom**: if, for every statement and
-proof the statement's seeded verifier accepts with the queries answered by the cache, the event
-`bad` implies that a boundary prefix of the extracted history is doomed, the probability that the
-verifier accepts while `bad` holds is at most `romSound`'s bound. -/
+/-- **The random-oracle theorem for an event that implies an invalid state**: if, for every
+statement and proof the statement's seeded verifier accepts with the queries answered by the
+cache, the event `bad` implies that a boundary prefix of the extracted history is invalid, the
+probability that the verifier accepts while `bad` holds is at most `romSound`'s bound. -/
 theorem romSound_of_imp {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
     (hroot : ∀ x, RootOk P (σ.root x)) (εmax : ℝ≥0∞)
     (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax)
@@ -222,7 +225,7 @@ theorem romSound_of_imp {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ :
     (QV : ℕ) (hV : ∀ z, IsTotalQueryBound (verifierFam σ P z) QV)
     (bad : X × Proof → KeccakCalls.QueryCache → Prop)
     (hbad : ∀ z c, verify (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s)) (σ.seed z.1)
-      (nodeAt P (σ.root z.1)) z.2 = some true → bad z c → Doomed C σ z c) :
+      (nodeAt P (σ.root z.1)) z.2 = some true → bad z c → InvalidPrefix C σ z c) :
     Pr{let z ← romExperiment A (verifierFam σ P)}[z.1.2 = true ∧ bad z.1.1 z.2] ≤
       (QA + QV : ℕ) * (εmax + failBound σ (QA + QV)) := by
   rw [prEvent_romExperiment_eq_logExperiment A (verifierFam σ P)
@@ -230,9 +233,9 @@ theorem romSound_of_imp {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ :
   exact romSound_log P C σ hroot εmax hε A QA hA QV hV (fun z ℓ ↦ bad z (cacheOf ℓ))
     fun z ℓ _ hv hb ↦ hbad z (cacheOf ℓ) hv hb
 
-/-- **The random-oracle theorem for an event that implies doom, with an acceptance predicate**:
-`romSound_of_imp` for a certificate `C : CertG P G`, where `bad` must also give the extracted
-history failing `G`. -/
+/-- **The random-oracle theorem for an event that implies an invalid state, with an acceptance
+predicate**: `romSound_of_imp` for a certificate `C : CertG P G`, where `bad` must also give the
+extracted history failing `G`. -/
 theorem romSound_of_impG {X : Type} (P : VerifierProgram Bool) {G : List Ev → Prop}
     (C : CertG P G) (σ : Seeds X) (hroot : ∀ x, RootOk P (σ.root x)) (εmax : ℝ≥0∞)
     (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax)
@@ -240,7 +243,7 @@ theorem romSound_of_impG {X : Type} (P : VerifierProgram Bool) {G : List Ev → 
     (QV : ℕ) (hV : ∀ z, IsTotalQueryBound (verifierFam σ P z) QV)
     (bad : X × Proof → KeccakCalls.QueryCache → Prop)
     (hbad : ∀ z c, verify (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s)) (σ.seed z.1)
-      (nodeAt P (σ.root z.1)) z.2 = some true → bad z c → Doomed C σ z c ∧
+      (nodeAt P (σ.root z.1)) z.2 = some true → bad z c → InvalidPrefix C σ z c ∧
         ¬ G (extractedFrom (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s)) (σ.seed z.1)
           (nodeAt P (σ.root z.1)) (σ.root z.1) z.2)) :
     Pr{let z ← romExperiment A (verifierFam σ P)}[z.1.2 = true ∧ bad z.1.1 z.2] ≤
@@ -250,11 +253,11 @@ theorem romSound_of_impG {X : Type} (P : VerifierProgram Bool) {G : List Ev → 
   exact romSound_logG P C σ hroot εmax hε A QA hA QV hV (fun z ℓ ↦ bad z (cacheOf ℓ))
     fun z ℓ _ hv hb ↦ hbad z (cacheOf ℓ) hv hb
 
-/-- **The random-oracle theorem of the compiled verifier.** For a verifier program `P` with a
-doom certificate `C`, a family of seedings `σ` whose roots are roots of `P`, an adversary `A`
-making at most `QA` queries that outputs a statement and a proof, and a compiled verifier making
-at most `QV` queries on every statement and proof, the probability that the verifier accepts
-while some boundary prefix of its extracted history is doomed is at most
+/-- **The random-oracle theorem of the compiled verifier.** For a verifier program `P` with an
+invalid-state certificate `C`, a family of seedings `σ` whose roots are roots of `P`, an
+adversary `A` making at most `QA` queries that outputs a statement and a proof, and a compiled
+verifier making at most `QV` queries on every statement and proof, the probability that the
+verifier accepts while some boundary prefix of its extracted history is invalid is at most
 `(QA + QV) · (εmax + failBound σ (QA + QV))`, where `εmax` bounds every escape bound of the
 certificate discounted by the proof of work before it. -/
 theorem romSound {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
@@ -262,9 +265,9 @@ theorem romSound {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds 
     (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax)
     (A : OracleComp KeccakCalls (X × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA)
     (QV : ℕ) (hV : ∀ z, IsTotalQueryBound (verifierFam σ P z) QV) :
-    Pr{let z ← romExperiment A (verifierFam σ P)}[z.1.2 = true ∧ Doomed C σ z.1.1 z.2] ≤
+    Pr{let z ← romExperiment A (verifierFam σ P)}[z.1.2 = true ∧ InvalidPrefix C σ z.1.1 z.2] ≤
       (QA + QV : ℕ) * (εmax + failBound σ (QA + QV)) :=
-  romSound_of_imp P C σ hroot εmax hε A QA hA QV hV (Doomed C σ) fun _ _ _ h ↦ h
+  romSound_of_imp P C σ hroot εmax hε A QA hA QV hV (InvalidPrefix C σ) fun _ _ _ h ↦ h
 
 end
 end Snark.Rom

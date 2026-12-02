@@ -12,8 +12,8 @@ public import Iop.RoundByRound.RunBoth
 /-!
 # Composing claim reductions
 
-* `Sound.comp`: `R₁` sound from `In` to `Mid` with the follower's allowance `L₂`, `R₂` sound from `Mid` to `Out` with lead `L₂`, both in a context that every extension of a history keeps, give `R₁.comp R₂` sound from `In` to `Out`, with `R₁`'s lead, every later round within the larger of the two errors, and `R₂`'s allowance. The lead of `R₂` is charged inside `R₁`'s rounds that may return, through `R₁`'s allowance, not added on top. The proof binds the two reductions' specifications (`Sound.toSpec`, `Spec.bind`).
-* `TailCovers.comp`: a round of the composite that may return is one of `R₁`'s, then `R₂`'s first round, or one of `R₂`'s.
+* `Sound.comp`: `R₁` sound from `In` to `Mid` with continuation error `L₂`, `R₂` sound from `Mid` to `Out` with entry error `L₂`, both in a context that every extension of a history keeps, give `R₁.comp R₂` sound from `In` to `Out`, with `R₁`'s entry error, every later round within the larger of the two errors, and `R₂`'s continuation error. The entry error of `R₂` is charged inside `R₁`'s rounds that may return, through `R₁`'s continuation error, not added on top. The proof binds the two reductions' specifications (`Sound.toSpec`, `Spec.bind`).
+* `ContinuationCovers.comp`: a round of the composite that may return is one of `R₁`'s, then `R₂`'s first round, or one of `R₂`'s.
 * `Complete.comp`: `R₁`'s honest script, run beside `R₁` (`Script.alongside`), then `R₂`'s on the statement `R₁` returns (`runBoth_alongside`, `interact_bind_of_runBoth`).
 -/
 
@@ -29,10 +29,10 @@ variable {X Y Z O : Type} {R₁ : ClaimReduction X Y} {R₂ : ClaimReduction Y Z
   {Ctx : List Ev → Prop} {In : ClaimRel O X} {Mid : ClaimRel O Y} {Out : ClaimRel O Z}
   {L₁ L₂ ε₁ ε₂ τ : ℝ≥0∞}
 
-/-- **The rounds of a composite that may return** are covered: within `R₁` through its allowance
-`L₂`, which covers `R₂`'s first round, and within `R₂` by `R₂`'s own. -/
-theorem TailCovers.comp (h₁ : R₁.TailCovers L₁ ε₁ L₂) (h₂ : R₂.TailCovers L₂ ε₂ τ) :
-    (R₁.comp R₂).TailCovers L₁ (max ε₁ ε₂) τ := by
+/-- **The rounds of a composite that may return** are covered: within `R₁` through its
+continuation error `L₂`, which covers `R₂`'s first round, and within `R₂` by `R₂`'s own. -/
+theorem ContinuationCovers.comp (h₁ : R₁.ContinuationCovers L₁ ε₁ L₂) (h₂ : R₂.ContinuationCovers L₂ ε₂ τ) :
+    (R₁.comp R₂).ContinuationCovers L₁ (max ε₁ ε₂) τ := by
   intro x l hb hr
   rcases MayReturnFrom.bind hr with ⟨m, y, hm, hy, h2⟩ | ⟨l₁, l₂, y, rfl, hne, -, h2⟩
   · have hτ : min 1 τ ≤ min 1 L₂ := by
@@ -54,13 +54,13 @@ theorem TailCovers.comp (h₁ : R₁.TailCovers L₁ ε₁ L₂) (h₂ : R₂.Ta
     simp only [hd, hne', ↓reduceIte]
     exact h2'.trans (le_max_right _ _)
 
-/-- **Composition is sound**: `R₁` with the follower's allowance `L₂`, then `R₂` with lead `L₂`,
-in a context every extension of a history keeps; the composite has `R₁`'s lead, every later round
-within the larger error, and `R₂`'s allowance. -/
+/-- **Composition is sound**: `R₁` with continuation error `L₂`, then `R₂` with entry error `L₂`,
+in a context every extension of a history keeps; the composite has `R₁`'s entry error, every later
+round within the larger error, and `R₂`'s continuation error. -/
 theorem Sound.comp (hCtx : ∀ h l, Ctx h → Ctx (h ++ l)) (h₁ : R₁.Sound Ctx In Mid L₁ ε₁ L₂)
     (h₂ : R₂.Sound Ctx Mid Out L₂ ε₂ τ) : (R₁.comp R₂).Sound Ctx In Out L₁ (max ε₁ ε₂) τ := by
   refine sound_of_spec (fun x o ↦ ?_) (fun x ↦ grind_le_bind (h₁.grind64 x) h₂.grind64)
-    (h₁.tail.comp h₂.tail)
+    (h₁.continuation.comp h₂.continuation)
   let S₁ : Spec (R₁.prog x) (fun h ↦ Ctx h ∧ ¬ In x o)
       (fun y h ↦ ∃ h₀ l, h = h₀ ++ l ∧ Ctx h₀ ∧ ¬ Mid y o) (max ε₁ ε₂) L₁ L₂ :=
     (h₁.toSpec x o).mono (fun _ h ↦ h) (fun _ _ h ↦ h) (le_max_left _ _) le_rfl le_rfl

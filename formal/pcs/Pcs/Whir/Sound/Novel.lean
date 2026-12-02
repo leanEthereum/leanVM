@@ -33,13 +33,13 @@ messages make the same claims.
 * `OodSep P' Q' z`: members of the list of `Q'` with distinct messages differ at `z`;
   `card_oodSep_bad_le`: at most `C(L, 2) κ |E|^(κ−1)` points break it, `L` the list's size (a
   bound on its distinct messages).
-* `QDoom`: after the positions `qs`, every member violates the running claim, the out-of-domain
+* `QInvalid`: after the positions `qs`, every member violates the running claim, the out-of-domain
   claim, or the consistency claim at a queried column, `c' q` being the value the verifier
   derives from the opened row (`P(x_q)` corrected by the high part).
-* `exists_agreeSet`: positions breaking `QDoom` all lie in a set of at most `A − 1` columns: the
+* `exists_agreeSet`: positions breaking `QInvalid` all lie in a set of at most `A − 1` columns: the
   agreement set of the one message `g*` consistent with the answer, through the polynomial
   `P* = P_(g*) + Ŵ_κ H` of degree at most `2^κ − 1 + ℓ` (`H` the high part).
-* `card_lambda_bad_le`: from `QDoom`, at most `(t + 1)·|list|` values `λ` let a member satisfy
+* `card_lambda_bad_le`: from `QInvalid`, at most `(t + 1)·|list|` values `λ` let a member satisfy
   the glued claim.
 -/
 
@@ -182,11 +182,11 @@ theorem lowMsg_msgPoly_add_hat {κ : ℕ} (hκ : κ ≤ 64) (g : (Fin κ → Boo
   rw [hatE_eq, mul_assoc]
   exact lowMsg_msgPoly_add hκ g _
 
-/-- **The doom after the query positions**, relativised to `Bn`: every member of the list of the
-next oracle `Q'` satisfying `Bn` violates the running claim `(Φ, σ)`, the out-of-domain claim
-`(eq(z, ·), y)`, or the consistency claim at a queried column, whose value the verifier derives is
-`c' q`. -/
-def QDoom (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ) (Q' : (Fin P'.ℓ → Bool) → Fin P'.n → E)
+/-- **The invalid state after the query positions**, relativised to `Bn`: every member of the
+list of the next oracle `Q'` satisfying `Bn` violates the running claim `(Φ, σ)`, the
+out-of-domain claim `(eq(z, ·), y)`, or the consistency claim at a queried column, whose value
+the verifier derives is `c' q`. -/
+def QInvalid (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ) (Q' : (Fin P'.ℓ → Bool) → Fin P'.n → E)
     (Φ : List E → E) (σ : E) (z : List E) (y : E) (c' : ℕ → E)
     (Bn : ((Fin P'.ℓ → Bool) → E[X]) → Prop) (qs : List ℕ) : Prop :=
   ∀ U ∈ tlist P'.dom Q' (P'.thr 0) P'.deg, Bn U →
@@ -196,7 +196,7 @@ def QDoom (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ) (Q' : (Fin P'.ℓ →
 /-- **The query step** (Annex B, proof of `thm:rbr`, "Query message"). Let every tuple of degree
 at most `2^κ − 1 + ℓ` close to the folded word `C` violate the running claim, the out-of-domain
 point separate the next list, and `c' q` be `C` at `x_q` corrected by the high part `Ŵ_κ H`
-(`deg H < ℓ`). The positions that break `QDoom` all lie in a set of at most `A − 1` columns. -/
+(`deg H < ℓ`). The positions that break `QInvalid` all lie in a set of at most `A − 1` columns. -/
 theorem exists_agreeSet (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ) (hA : 1 ≤ P.A)
     (Q' : (Fin P'.ℓ → Bool) → Fin P'.n → E) (C : Fin P.n → E) (Φ : List E → E) (σ : E)
     (z : List E) (y : E) (H : E[X]) (hH : H.natDegree + 1 ≤ P.ℓ) (c' : ℕ → E)
@@ -206,7 +206,7 @@ theorem exists_agreeSet (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ) (hA : 1
     (hviol : TViol P.κ P.dom (fun _ : Fin 0 → Bool ↦ C) Φ σ (P.thr P.ℓ) P.deg Bfin)
     (hsep : OodSep P' Q' z) :
     ∃ S : Finset (Fin P.n), S.card + 1 ≤ P.A ∧ ∀ qs : List ℕ,
-      ¬ QDoom P P' hκ Q' Φ σ z y c' Bn qs → ∀ q ∈ qs, ∀ h : q < P.n,
+      ¬ QInvalid P P' hκ Q' Φ σ z y c' Bn qs → ∀ q ∈ qs, ∀ h : q < P.n,
         (⟨q, h⟩ : Fin P.n) ∈ S := by
   classical
   have h64 := P.κ_lt
@@ -259,7 +259,7 @@ theorem exists_agreeSet (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ) (hA : 1
       · rw [huniq U hU h₁]; exact Or.inl hv
       · exact Or.inr (Or.inl h₁)
     · refine ⟨S, by omega, fun qs hqs q hq hlt ↦ ?_⟩
-      simp only [QDoom, not_forall, not_or, not_not, exists_prop, not_exists, not_and] at hqs
+      simp only [QInvalid, not_forall, not_or, not_not, exists_prop, not_exists, not_and] at hqs
       obtain ⟨U, hU, -, -, h₁, hall⟩ := hqs
       have he := hall q hq
       rw [huniq U hU h₁] at he
@@ -290,12 +290,12 @@ def gluedV (σ y : E) (qs : List ℕ) (c' : ℕ → E) (lam : E) : E :=
   σ + lam * y + lam * lam * ∑ k : Fin qs.length, lam ^ (k : ℕ) * c' qs[k]
 
 open Classical in
-/-- **The batching step** (Annex B, proof of `thm:rbr`, "Batching challenge"): from `QDoom`, at
+/-- **The batching step** (Annex B, proof of `thm:rbr`, "Batching challenge"): from `QInvalid`, at
 most `(t + 1)·|list|` values `λ` let a member of the next list satisfy the glued claim. -/
 theorem card_lambda_bad_le (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ)
     (Q' : (Fin P'.ℓ → Bool) → Fin P'.n → E) (Φ : List E → E) (σ : E) (z : List E)
     (y : E) (c' : ℕ → E) (Bn : ((Fin P'.ℓ → Bool) → E[X]) → Prop) (qs : List ℕ)
-    (hq : ∀ q ∈ qs, q < P.n) (hQ : QDoom P P' hκ Q' Φ σ z y c' Bn qs) :
+    (hq : ∀ q ∈ qs, q < P.n) (hQ : QInvalid P P' hκ Q' Φ σ z y c' Bn qs) :
     (univ.filter fun lam : E ↦ ∃ U ∈ tlist P'.dom Q' (P'.thr 0) P'.deg, Bn U ∧
         ∑ x, gluedW Φ z P.κ qs lam (bitsL x) * joinMsg hκ (msgT P'.κ U) x =
           gluedV σ y qs c' lam).card ≤

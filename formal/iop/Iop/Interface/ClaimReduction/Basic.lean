@@ -13,11 +13,11 @@ public import Iop.Statement.Interface.ClaimReduction
 /-!
 # Claim reductions: specifications and the first rules
 
-* `Sound.toSpec`, `sound_of_spec`: soundness of a claim reduction is, for every statement and oracle, a specification (`Spec`) from the context outside the input relation, returning in doom only statements outside the output relation, with lead `L`, every group within `ε` and the follower's lead `τ` (`Spec.ofRbrSoundRel`, `rbrSoundRel_of_spec`).
-* `Sound.mono`: a stronger context, a larger input relation, a smaller output relation, larger errors and a smaller allowance; `Sound.ctx` the context alone.
+* `Sound.toSpec`, `sound_of_spec`: soundness of a claim reduction is, for every statement and oracle, a specification (`Spec`) from the context outside the input relation, returning in an invalid state only statements outside the output relation, with entry error `L`, every group within `ε` and the continuation error `τ` (`Spec.ofRbrSoundRel`, `rbrSoundRel_of_spec`).
+* `Sound.mono`: a stronger context, a larger input relation, a smaller output relation, larger errors and a smaller continuation error; `Sound.ctx` the context alone.
 * `Sound.comap`: the relations pulled back along a map of oracles.
-* `sound_pure`: a reduction by a function `f` is sound from `Out ∘ f` to `Out`, with no error but the allowance on its one round.
-* `Sound.frame`: a second statement carried through, with a relation of its own on the oracle. Where that relation fails, the reduction is in doom throughout and only its returns flip, each covered by `TailCovers` (`specOfTail`).
+* `sound_pure`: a reduction by a function `f` is sound from `Out ∘ f` to `Out`, with no error but the continuation error on its one round.
+* `Sound.frame`: a second statement carried through, with a relation of its own on the oracle. Where that relation fails, the reduction is in an invalid state throughout and only its returns flip, each covered by `ContinuationCovers` (`specOfContinuation`).
 -/
 
 namespace Iop.ClaimReduction
@@ -68,7 +68,8 @@ theorem _root_.Iop.VerifierProgram.MayReturnFrom.bind {α β : Type} {p : Verifi
 /-! ## Soundness as specifications -/
 
 /-- **A sound reduction as specifications**: for every statement and oracle, from the context
-outside the input relation, returning in doom only statements outside the output relation. -/
+outside the input relation, returning in an invalid state only statements outside the output
+relation. -/
 noncomputable def Sound.toSpec (hR : R.Sound Ctx In Out L ε τ) (x : X) (o : O) :
     Spec (R.prog x) (fun h ↦ Ctx h ∧ ¬ In x o)
       (fun y h ↦ ∃ h₀ l, h = h₀ ++ l ∧ Ctx h₀ ∧ ¬ Out y o) ε L τ :=
@@ -76,21 +77,22 @@ noncomputable def Sound.toSpec (hR : R.Sound Ctx In Out L ε τ) (x : X) (o : O)
     (fun h₀ hc ↦ hR.rbr x o h₀ hc) (by simp) fun l hl ↦ by simp [hl]
 
 /-- **Soundness from specifications**: for every statement and oracle, a specification from the
-context outside the input relation returning in doom only statements outside the output relation,
-with every proof of work at most `64` bits and the returns covered. -/
+context outside the input relation returning in an invalid state only statements outside the
+output relation, with every proof of work at most `64` bits and the returns covered. -/
 theorem sound_of_spec
     (S : ∀ x o, Spec (R.prog x) (fun h ↦ Ctx h ∧ ¬ In x o) (fun y _ ↦ ¬ Out y o) ε L τ)
     (hg : ∀ x l b k, (R.prog x).after l = some (.grind b k) → b ≤ 64)
-    (ht : R.TailCovers L ε τ) : R.Sound Ctx In Out L ε τ where
+    (ht : R.ContinuationCovers L ε τ) : R.Sound Ctx In Out L ε τ where
   grind64 := hg
-  tail := ht
+  continuation := ht
   rbr x o _ hc := rbrSoundRel_of_spec (Pre := fun h ↦ Ctx h ∧ ¬ In x o)
     ((S x o).mono (fun _ hp ↦ hp.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl) (fun hn ↦ ⟨hc, hn⟩)
     (fun _ _ h ↦ h) (hg x)
 
-/-- **Where the input relation fails, the reduction is in doom throughout**: a specification with
-every return in doom, the rounds that may return covered by `TailCovers`. -/
-noncomputable def specOfTail (ht : R.TailCovers L ε τ) (x : X) :
+/-- **Where the input relation fails, the reduction is in an invalid state throughout**: a
+specification with every return in an invalid state, the rounds that may return covered by
+`ContinuationCovers`. -/
+noncomputable def specOfContinuation (ht : R.ContinuationCovers L ε τ) (x : X) :
     Spec (R.prog x) (fun _ ↦ True) (fun _ _ ↦ True) ε L τ :=
   (Spec.ofRbrSoundRel (Good := fun _ ↦ True) (Lang := fun _ ↦ False) (Out := fun _ _ ↦ False)
     (fun _ _ ↦ rbrSoundRel_false (ht x)) (by simp) fun l hl ↦ by simp [hl]).mono
@@ -98,14 +100,14 @@ noncomputable def specOfTail (ht : R.TailCovers L ε τ) (x : X) :
 
 /-! ## Weakening and pulling back -/
 
-theorem TailCovers.mono {L' ε' τ' : ℝ≥0∞} (ht : R.TailCovers L ε τ) (hL : L ≤ L') (hε : ε ≤ ε')
-    (hτ : τ' ≤ τ) : R.TailCovers L' ε' τ' := fun x l hb hr ↦ by
+theorem ContinuationCovers.mono {L' ε' τ' : ℝ≥0∞} (ht : R.ContinuationCovers L ε τ) (hL : L ≤ L') (hε : ε ≤ ε')
+    (hτ : τ' ≤ τ) : R.ContinuationCovers L' ε' τ' := fun x l hb hr ↦ by
   refine le_trans (by gcongr) ((ht x l hb hr).trans ?_)
   split_ifs
   exacts [hL, hε]
 
 /-- **Weakening**: a stronger context, a larger input relation, a smaller output relation, larger
-errors and a smaller allowance. -/
+errors and a smaller continuation error. -/
 theorem Sound.mono {Ctx' : List Ev → Prop} {In' : ClaimRel O X} {Out' : ClaimRel O Y}
     {L' ε' τ' : ℝ≥0∞} (hR : R.Sound Ctx In Out L ε τ) (hC : ∀ h, Ctx' h → Ctx h)
     (hIn : ∀ x o, In x o → In' x o) (hOut : ∀ y o, Out' y o → Out y o) (hL : L ≤ L')
@@ -113,7 +115,7 @@ theorem Sound.mono {Ctx' : List Ev → Prop} {In' : ClaimRel O X} {Out' : ClaimR
   sound_of_spec (fun x o ↦ (hR.toSpec x o).mono
       (fun h hp ↦ ⟨hC h hp.1, fun hi ↦ hp.2 (hIn x o hi)⟩)
       (fun y _ ⟨_, _, _, _, hn⟩ ho ↦ hn (hOut y o ho)) hε hL hτ)
-    hR.grind64 (hR.tail.mono hL hε hτ)
+    hR.grind64 (hR.continuation.mono hL hε hτ)
 
 /-- **A stronger context**: in particular, a reduction sound in the context `True` is sound in
 every context. -/
@@ -124,12 +126,12 @@ theorem Sound.ctx {Ctx' : List Ev → Prop} (hR : R.Sound Ctx In Out L ε τ)
 /-- **Pulling back along a map of oracles**: the relations read at `π o'`. -/
 theorem Sound.comap (hR : R.Sound Ctx In Out L ε τ) (π : O' → O) :
     R.Sound Ctx (fun x o' ↦ In x (π o')) (fun y o' ↦ Out y (π o')) L ε τ :=
-  ⟨hR.grind64, hR.tail, fun x o' h₀ hc ↦ hR.rbr x (π o') h₀ hc⟩
+  ⟨hR.grind64, hR.continuation, fun x o' h₀ hc ↦ hR.rbr x (π o') h₀ hc⟩
 
 /-! ## Reductions by a function -/
 
 /-- **A reduction by a function** `f` is sound from `Out ∘ f` to `Out`: its one round returns at
-once, charged the allowance. -/
+once, charged the continuation error. -/
 theorem sound_pure (f : X → Y) (Ctx : List Ev → Prop) (Out : ClaimRel O Y) (τ : ℝ≥0∞) :
     (ClaimReduction.pure f).Sound Ctx (fun x o ↦ Out (f x) o) Out τ 0 τ :=
   sound_of_spec (fun x o ↦ (Spec.ret (Post := fun y _ ↦ ¬ Out y o) (f x)).mono
@@ -149,8 +151,8 @@ theorem Sound.frame (hR : R.Sound Ctx In Out L ε τ) (Z : ClaimRel O W) :
   have hg : ∀ xw l b k, ((R.frame W).prog xw).after l = some (.grind b k) → b ≤ 64 :=
     fun xw ↦ grind_le_bind (hR.grind64 xw.1) fun _ l b k h ↦ by
       cases l <;> simp [after] at h
-  have ht : (R.frame W).TailCovers L ε τ := fun xw l hb hr ↦ by
-    refine hR.tail xw.1 l hb ?_
+  have ht : (R.frame W).ContinuationCovers L ε τ := fun xw l hb hr ↦ by
+    refine hR.continuation xw.1 l hb ?_
     rcases MayReturnFrom.bind hr with ⟨m, a, hm, ha, -⟩ | ⟨l₁, l₂, a, -, hne, -, m, b, -, hb'⟩
     · exact ⟨m, a, hm, ha⟩
     · obtain ⟨hl, -⟩ := after_ret_eq hb'
@@ -162,7 +164,7 @@ theorem Sound.frame (hR : R.Sound Ctx In Out L ε τ) (Z : ClaimRel O W) :
         (y, xw.2)).mono (fun _ hp ↦ ⟨hp.1, fun hi ↦ hp.2 ⟨hi, hZ⟩⟩)
       (fun _ _ ⟨_, _, _, _, hn⟩ ho ↦ hn ho.1) le_rfl le_rfl le_rfl
   · -- The returned second statement is the input's.
-    refine (Iop.Spec.retInv (specOfTail ht xw) (fun yw ↦ yw.2 = xw.2)
+    refine (Iop.Spec.retInv (specOfContinuation ht xw) (fun yw ↦ yw.2 = xw.2)
       fun _ b h ↦ ?_).mono (fun _ _ ↦ trivial) (fun _ _ ⟨_, he⟩ ho ↦ hZ (he ▸ ho.2)) le_rfl
       le_rfl le_rfl
     obtain ⟨_, _, _, -, -, hb⟩ := after_bind_ret h

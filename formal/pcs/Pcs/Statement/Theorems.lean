@@ -32,7 +32,7 @@ structure Theorems : Prop where
   and opening extractor (`StackedWhir.lean`). -/
   stackedWhirComplete : Pcs.StackedWhirComplete
   /-- Ring switching is a sound claim reduction from 64 slice claims on a column to one weighted
-  claim, with error `2^-13 · (2/|E| + τ)` for the follower's allowance `τ` (`RingReduction.lean`). -/
+  claim, with error `2^-13 · (2/|E| + τ)` for the continuation error `τ` (`RingReduction.lean`). -/
   ringSwitchSound : Pcs.RingSwitchSound
   /-- Ring switching is complete: the honest script reaches a weighted claim that holds wherever
   the slice claims hold (`RingReduction.lean`). -/

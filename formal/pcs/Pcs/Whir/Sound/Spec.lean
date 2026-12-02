@@ -849,15 +849,16 @@ section
 /-!
 # Moves under a commitment invariant
 
-The WHIR doom predicates (`RoundInv`, `LevelPre`, `TailInv`) depend on a history only through
-its commitments (the oracles' words) and on values the program carries (its state, the
+The WHIR invalid-state predicates (`RoundInv`, `LevelPre`, `TailInv`) depend on a history only
+through its commitments (the oracles' words) and on values the program carries (its state, the
 challenges). A scalar, a proof of work, a sample and an opening commit nothing, so such a
 predicate is kept by every move but a commitment, where the new word is appended.
 
 * `readInv`, `readNInv`, `roundPolyInv`: scalars and the round polynomial
   `sumcheckRoundPoly 3 σ none` keep the invariant; the round polynomial comes out in the form
   `QuadOK q σ`.
-* `grindInv`: a proof of work of `b > 0` bits keeps it, the follower's lead discounted by `2^-b`.
+* `grindInv`: a proof of work of `b > 0` bits keeps it, the continuation error discounted by
+  `2^-b`.
 * `commitInv`: a commitment appends its word.
 -/
 
@@ -895,7 +896,7 @@ noncomputable def readInv (I : CInv) (hT : T ≤ εmax) :
     Spec readScalar (fun h ↦ I (commits h)) (fun _ h ↦ I (commits h)) εmax 0 T :=
   Spec.readE (fun h₀ x hI ↦ by simpa using hI) hT
 
-/-- `n` scalars keep a commitment invariant (lead at most the follower's). -/
+/-- `n` scalars keep a commitment invariant (entry error at most the continuation error). -/
 noncomputable def readNInv (I : CInv) (hT : T ≤ εmax) :
     (n : ℕ) → Spec (readScalars n) (fun h ↦ I (commits h))
       (fun xs h ↦ xs.length = n ∧ I (commits h)) εmax T T
@@ -964,8 +965,8 @@ section
 runs the level's affine fold rounds (`foldRound`): four scalars, a grind and `(α, β)`, the claim
 folded at `α` (`foldClaim`).
 
-* `RoundInv`: the doom of Annex B's round-by-round argument after `j` rounds of level `i`
-  (`thm:rbr`, "after the batching challenge and after each fold message"): the state has
+* `RoundInv`: the invalid state of Annex B's round-by-round argument after `j` rounds of level
+  `i` (`thm:rbr`, "after the batching challenge and after each fold message"): the state has
   `pre + j` `α`s, the level's code has `κ = μ − pre − ℓ`, the glued claims are well formed, and
   every tuple of degree at most the level's `d` agreeing with the oracle of commitment `i` folded
   by the level's `j` rounds (`foldsA`, `ℓ − j` lane variables left) on at least `A_j` columns
@@ -1223,7 +1224,7 @@ For a level `i` with code `P` and the next level's code `P'` (`P.κ = P'.ℓ + P
 * `nextInv_of`: after `λ`, if no member of the next list satisfies the glued claim, the next
   level's invariant `RoundInv` holds with no round.
 * `escRet_oodPoint_le`, `escRet_queries_le`: the out-of-domain point escapes a predicate at most on
-  its bad points, the query positions escape `QDoom` with probability at most `((A − 1)/n)^t`.
+  its bad points, the query positions escape `QInvalid` with probability at most `((A − 1)/n)^t`.
 -/
 
 namespace Pcs.Whir.Sound
@@ -1433,9 +1434,9 @@ rounds (`foldRoundsSpec`), then `midTail`: the next commitment, the high part, a
 the out-of-domain point (`eOod`), its value, a `17`-bit grind, then the positions (`eQuery`) and
 `λ` (`eLam`) in one message after that grind, the openings, the glued claim, and the next level.
 
-`LevelPre μ ℓ₀ w i P pre s cs`: the doom at the start of level `i`: the invariant with no round,
-and the level's commitment is the last, of the level's shape. `MidOK P P' t εmax`: the level's
-code relations and its groups' escapes within `εmax` after their grinds.
+`LevelPre μ ℓ₀ w i P pre s cs`: the invalid state at the start of level `i`: the invariant with
+no round, and the level's commitment is the last, of the level's shape. `MidOK P P' t εmax`: the
+level's code relations and its groups' escapes within `εmax` after their grinds.
 -/
 
 namespace Pcs.Whir.Sound
@@ -1475,10 +1476,10 @@ theorem whirLevels_mid (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ)
       foldRounds level.fold s >>= fun r ↦ midTail logN laneFolds eb index level next rest r.1 r.2 :=
   rfl
 
-/-! ## The doom and the hypotheses -/
+/-! ## The invalid state and the hypotheses -/
 
-/-- **The doom at the start of level `i`**: the invariant with no round, and commitment `i` is the
-last, of the level's shape. -/
+/-- **The invalid state at the start of level `i`**: the invariant with no round, and commitment
+`i` is the last, of the level's shape. -/
 def LevelPre (μ ℓ₀ : ℕ) (w : List E → E) (i : ℕ) (P : LevelCode) (pre : ℕ)
     (B : List (ℕ × ℕ × Word) → TPred) (s : WhirState) (cs : List (ℕ × ℕ × Word)) : Prop :=
   RoundInv μ ℓ₀ w i P pre B s [] cs ∧ ShapeOK i P cs ∧ cs.length = i + 1
@@ -1546,7 +1547,7 @@ theorem mid_commit {logN : ℕ} {next : Whir.Level} (hκ : P.κ = P'.ℓ + P'.κ
 
 end Steps
 
-/-! ## The interface's doom -/
+/-! ## The interface's invalid state -/
 
 section Interface
 
@@ -1568,7 +1569,7 @@ def MidI2 (s : WhirState) (rounds : List FoldRound) (high : List E) (z : List E)
 def MidI3 (hκ : P.κ = P'.ℓ + P'.κ) (s : WhirState) (rounds : List FoldRound) (high : List E)
     (z : List E) (y : E) (qs : List ℕ) (cs : List (ℕ × ℕ × Word)) : Prop :=
   MidI2 μ ℓ₀ w i P P' pre B s rounds high z cs ∧ (∀ q ∈ qs, q < P.n) ∧
-    QDoom P P' hκ (rowsOf P'.ℓ (laneO (i + 1) cs P'.n)) (runW w ℓ₀ s) s.claim z y
+    QInvalid P P' hκ (rowsOf P'.ℓ (laneO (i + 1) cs P'.n)) (runW w ℓ₀ s) s.claim z y
       (cOf P i cs rounds high) (nextBn i P P' hκ B rounds high cs) qs
 
 end Interface
@@ -1652,7 +1653,7 @@ variable {μ ℓ₀ : ℕ} {w : List E → E} {i : ℕ} {P P' : LevelCode} {pre 
 
 open Classical in
 /-- **The batching challenge's escape**: at most `(t + 1) L'` values of `λ` leave the next
-level's doom, the rows being the words' at the positions. -/
+level's invalid state, the rows being the words' at the positions. -/
 theorem card_mid_lambda_le (hκ : P.κ = P'.ℓ + P'.κ) (hℓκ : P.ℓ ≤ 2 ^ P.κ)
     (gap : P'.n * P'.deg < P'.thr 0 * P'.thr 0) (s : WhirState) (rounds : List FoldRound)
     (high : List E) (z : List E) (y : E) (qs : List ℕ)
@@ -1684,7 +1685,7 @@ variable (μ ℓ₀ : ℕ) (w : List E → E) (i : ℕ) (P P' : LevelCode) (pre 
 
 open Classical in
 /-- **The rest of a level with a next one**: from the invariant after all its rounds, the
-groups escape within `εmax` after their grinds and the next level starts in its doom. -/
+groups escape within `εmax` after their grinds and the next level starts in its invalid state. -/
 noncomputable def midTailSpec {α : Type} {Post : α → List Ev → Prop} {εmax T : ENNReal}
     (logN : ℕ) (level next : Whir.Level) (hlogN : logN = μ)
     (hlev : level.fold = P.ℓ ∧ level.logInvRate = P.R)
@@ -1908,9 +1909,9 @@ section
 rows and the check that each row folds to the lane's value at its point (one group, `eQuery`),
 the tail sumcheck on the lane's low part (`tailSpec`), and the terminal check, which fails.
 
-The query group's doom is `TailInv` with no tail challenge: if the lane `P` agrees with the folded
-word on at least `A` columns it violates the running claim, and so does its low part; otherwise a
-position off their agreement set fails the check.
+The query group's invalid state is `TailInv` with no tail challenge: if the lane `P` agrees with
+the folded word on at least `A` columns it violates the running claim, and so does its low part;
+otherwise a position off their agreement set fails the check.
 -/
 
 namespace Pcs.Whir.Sound
@@ -2100,23 +2101,23 @@ structure FinalOK (P : LevelCode) (t : ℕ) (εmax : ENNReal) : Prop where
   eQ1 : eQuery P t < 1
   eT : eTail ≤ εmax
 
-/-! ## Doom or a static condition -/
+/-! ## The invalid state or a static condition -/
 
 open Classical in
-/-- **Doom or a static condition**: a specification whose follower's allowance is `0`, run from
-its precondition or from a condition `X` of the history that every extension keeps, returns in
-its postcondition or in `X`. In `X` nothing is at stake: the potential is `0`. -/
+/-- **The invalid state or a static condition**: a specification whose continuation error is `0`,
+run from its precondition or from a condition `X` of the history that every extension keeps,
+returns in its postcondition or in `X`. In `X` nothing is at stake: the potential is `0`. -/
 noncomputable def orInvSpec {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop}
     {Post : α → List Ev → Prop} {εmax L : ENNReal} (S : Spec p Pre Post εmax L 0)
     (X : List Ev → Prop) (hX : ∀ h l, X h → X (h ++ l)) :
     Spec p (fun h ↦ Pre h ∨ X h) (fun a h ↦ Post a h ∨ X h) εmax L 0 where
-  D h₀ l := X h₀ ∨ S.D h₀ l
+  Invalid h₀ l := X h₀ ∨ S.Invalid h₀ l
   V h₀ l := if X h₀ then 0 else S.V h₀ l
   le_one h₀ l := by split_ifs; exacts [zero_le_one, S.le_one h₀ l]
-  start_D h₀ hp := by
+  start_invalid h₀ hp := by
     by_cases hx : X h₀
     · exact Or.inl hx
-    · exact Or.inr (S.start_D h₀ (hp.resolve_right hx))
+    · exact Or.inr (S.start_invalid h₀ (hp.resolve_right hx))
   start_V h₀ hp := by
     split_ifs with hx
     · exact zero_le
@@ -2140,7 +2141,7 @@ noncomputable def orInvSpec {α : Type} {p : VerifierProgram α} {Pre : List Ev 
     rw [not_or] at hD
     simp only [hD.1, ↓reduceIte]
     exact S.retEnd hl ha hD.2
-  retDoom _ _ _ := by simp
+  retInvalid _ _ _ := by simp
   post hl ha hD := hD.elim (fun hx ↦ Or.inr (hX _ _ hx)) fun hd ↦ Or.inl (S.post hl ha hd)
   bound {h₀ l} hl hne hm hD := by
     by_cases hx : X h₀
@@ -2309,8 +2310,8 @@ the lanes, which are the stack's six high bits, and its weight at a point `p` is
   threshold above it, is over `K`, and its low parts are the blocks of a candidate (its high
   parts `P div W_κ` the candidate's `H`); `candidates_ncard_le`: conversely each candidate has a
   list member with its blocks as low parts, so there are at most as many candidates as members.
-* `levelPre_zero`: **the starting doom** `LevelPre` of level `0` from the candidates' violation:
-  the claims weigh only the low parts.
+* `levelPre_zero`: **the initial invalid state** `LevelPre` of level `0` from the candidates'
+  violation: the claims weigh only the low parts.
 -/
 
 namespace Pcs.Whir.Sound
@@ -2551,7 +2552,7 @@ theorem candidates_ncard_le {μ R A : ℕ} (hμ : laneBits ≤ μ) (h : μ - lan
   rw [← hinj.ncard_image, ← Set.ncard_coe_finset]
   exact Set.ncard_le_ncard hsub (Finset.finite_toSet _)
 
-/-! ## The starting doom -/
+/-! ## The initial invalid state -/
 
 /-- **Level 0's predicate**, from a predicate `Bad` on stacks: every stack whose blocks are the
 tuple's low parts is bad. -/
@@ -2562,8 +2563,8 @@ def lvl0Pred (μ : ℕ) (Bad : Column μ → Prop) : List (ℕ × ℕ × Word) �
 theorem predStable_lvl0Pred (μ : ℕ) (Bad : Column μ → Prop) : PredStable 0 (lvl0Pred μ Bad) :=
   fun _ _ _ ↦ rfl
 
-/-- **The starting doom**: from the bad candidates' violation, `LevelPre` of level `0` for the
-initial state with level 0's predicate. -/
+/-- **The initial invalid state**: from the bad candidates' violation, `LevelPre` of level `0`
+for the initial state with level 0's predicate. -/
 theorem levelPre_zero {μ R : ℕ} (P₀ : LevelCode) (hκ : P₀.κ = μ - laneBits) (hR : P₀.R = R)
     (hℓ : P₀.ℓ = laneBits) (hμ : laneBits ≤ μ) (hthr : P₀.deg < P₀.thr 0) (w : List E → E)
     (t : E) (Bad : Column μ → Prop) (cs : List (ℕ × ℕ × Word)) (hS : ShapeOK 0 P₀ cs)
@@ -2605,13 +2606,13 @@ code per level (`codes i`: message variables `κ_i` after its folds, rate, folds
 
 * `LadderOK μ codes εmax i levels`: the levels match the codes, and each level's groups escape
   within `εmax` after their grinds (`MidOK`, `FinalOK`); with `RoundBounds` for the fold rounds.
-* `levelsSpec`: the levels from `LevelPre` of the first, never returning in doom.
+* `levelsSpec`: the levels from `LevelPre` of the first, never returning in an invalid state.
 * `whirSpec`: **`verifyWhir μ R t w` from `WhirPre`**: the level-0 commitment is the history's
   only one, of level 0's shape, and every candidate of its word at level 0's threshold violates
   `(w, t)`, for `w` multiaffine.
 * `stackedSpec`: **`verifyStackedOpening μ R claims` from `StackedPre`** (every candidate
   violates one of the claims), with the batching challenge's escape
-  `eBatch J L₀ = (J − 1)·L₀/|E|` as lead, `L₀` a bound on the candidates.
+  `eBatch J L₀ = (J − 1)·L₀/|E|` as entry error, `L₀` a bound on the candidates.
 -/
 
 namespace Pcs.Whir.Sound
@@ -2697,8 +2698,8 @@ def traceGood (codes : ℕ → LevelCode) :
       rounds.length = (codes i).ℓ ∧
         traceGood codes (i + 1) (nextPred i (codes i) (codes (i + 1)) h B rounds high) rest cs
 
-/-- **The levels' specification**: from level `i`'s doom with a stable predicate `B`, every
-group escapes within `εmax` after its grind, and an accepting return has a good trace. -/
+/-- **The levels' specification**: from level `i`'s invalid state with a stable predicate `B`,
+every group escapes within `εmax` after its grind, and an accepting return has a good trace. -/
 noncomputable def levelsSpec (hw : IsMultiaffine μ w) (hℓ₀ : ℓ₀ ≤ μ)
     (RB : ∀ j, RoundBounds (codes j) εmax) :
     (levels : List Whir.Level) → (i pre : ℕ) → LadderOK codes εmax i levels →

@@ -508,21 +508,21 @@ section
 /-!
 # The final inequality
 
-`final_ineq`: let `C : Cert P` be a doom certificate whose escape bound is below one at every
-history without proof of work, `ℓ` a log without failure, and `π` a proof the seeded verifier
-accepts with every query answered by `ℓ`. If some boundary prefix of the extracted history
-(`extractedFrom`) is doomed, then `1 ≤ pot C.D σ P ℓ`.
+`final_ineq`: let `C : Cert P` be an invalid-state certificate whose escape bound is below one at
+every history without proof of work, `ℓ` a log without failure, and `π` a proof the seeded
+verifier accepts with every query answered by `ℓ`. If some boundary prefix of the extracted
+history (`extractedFrom`) is invalid, then `1 ≤ pot C.Invalid σ P ℓ`.
 
 The run is followed group by group. A *boundary* of the run is the seed or the point right after
 a prover move (a scalar, a commitment, a proof of work). At each boundary `h`, with node `p`, the
 sponge's state is decoded (`Known`) at a history and position from which its waiting scalars,
 consumed, lead to `h` and `p` (`SpInv`), and the group starting at `h` is carried (`Carried`):
 
-* after the seed no scalar waits, and the state's record has term at least `[D h] · gv ℓ u h p`
-  (`seed_known`);
+* after the seed no scalar waits, and the state's record has term at least
+  `[C.Invalid h] · gv ℓ u h p` (`seed_known`);
 * after a proof of work no scalar waits and its permutation's challenge does (`ground`): the
-  state's record has term at least `[D h] · gv1 ℓ u h p`, and the run's openings lead to the
-  squeeze that returns that challenge, permuting nothing (`followGround`, `move`);
+  state's record has term at least `[C.Invalid h] · gv1 ℓ u h p`, and the run's openings lead to
+  the squeeze that returns that challenge, permuting nothing (`followGround`, `move`);
 * after a scalar or a commitment, scalars wait, and the group's first squeeze, a permutation of
   them, is decoded as the record `sq h p` (`duplex_read`, `walk`), unless the group has no
   squeeze at all: then it is a run of openings, whose escape probability is `0` or `1`; the
@@ -531,15 +531,16 @@ consumed, lead to `h` and `p` (`SpInv`), and the group starting at `h` is carrie
 The run's squeezes and openings until the next prover move or the verdict are the ones `gv`
 follows (`follow`): the squeezes are lookups in `ℓ`, and the openings return the extracted rows
 because the answers are injective (`answer_of_openPhase`). So the record's term is at least
-`[D h] · esc D` at the group's end, which is `1` if `D h` holds there and not at the end
-(`group`).
+`[C.Invalid h] · esc C.Invalid` at the group's end, which is `1` if `C.Invalid h` holds there and
+not at the end (`group`).
 
-The run's final history is not doomed (`Cert.final`) and prover moves keep doom (`Cert.read`,
-`Cert.grind`, `Cert.commit`), so from the first doomed boundary some group leaves doom; its record
-has term `1` (`from_boundary`). A prover move absorbs its scalars, a permutation being forced
-when four wait (`absorb_step`): the decoder reads the forced permutation at its entry, and its
-output is decoded at the move's position. Commitments read the word extracted from the entries
-before their root is absorbed, which is the word extracted from the whole log (`duplex_read`).
+The run's final history is not invalid (`Cert.final`) and prover moves preserve the invalid state
+(`Cert.read`, `Cert.grind`, `Cert.commit`), so from the first invalid boundary some group leaves
+the invalid state; its record has term `1` (`from_boundary`). A prover move absorbs its scalars, a
+permutation being forced when four wait (`absorb_step`): the decoder reads the forced permutation
+at its entry, and its output is decoded at the move's position. Commitments read the word
+extracted from the entries before their root is absorbed, which is the word extracted from the
+whole log (`duplex_read`).
 A nonce's permutation is the proof of work's, decoded as the record `st h p (some (b, n))` whose
 factor is the proof of work's result on its third lane, `1`.
 -/
@@ -837,7 +838,7 @@ theorem follow (hf : ¬ Fail σ ℓ) :
       s.sponge.pending = [] → SpInv σ P ℓ s.sponge h p →
       xrun (lookH ℓ) (lookF ℓ) p s h = some (true, s_f, hist) →
       ∃ (p_e : VerifierProgram Bool) (s_e : VerifierProgramState) (h_e : List Ev),
-        gv C.D ℓ s.sponge.state h p = esc C.D h_e p_e ∧
+        gv C.Invalid ℓ s.sponge.state h p = esc C.Invalid h_e p_e ∧
         xrun (lookH ℓ) (lookF ℓ) p_e s_e h_e = some (true, s_f, hist) ∧
         RootsInv (lookH ℓ) s_e h_e ∧ P.Reachable h_e ∧ P.after h_e = some p_e ∧
         SpInv σ P ℓ s_e.sponge h_e p_e ∧ Move p_e ∧ h <+: h_e ∧ NoBnd h h_e ∧
@@ -920,8 +921,8 @@ theorem walk (hf : ¬ Fail σ ℓ) {h : List Ev} {p : VerifierProgram Bool} {h�
         RootsInv (lookH ℓ) s_e h_e ∧ P.Reachable h_e ∧ P.after h_e = some p_e ∧
         (p_e ≠ .ret true → SpInv σ P ℓ s_e.sponge h_e p_e) ∧ Move p_e ∧ h' <+: h_e ∧
         NoBnd h' h_e ∧ s_e.stream = s.stream ∧
-        ((∃ κ ∈ (decode σ P ℓ).kinds, ind (C.D h) * esc C.D h_e p_e ≤ term C.D ℓ κ) ∨
-          esc C.D h p = esc C.D h_e p_e)
+        ((∃ κ ∈ (decode σ P ℓ).kinds, ind (C.Invalid h) * esc C.Invalid h_e p_e ≤ term C.Invalid ℓ κ) ∨
+          esc C.Invalid h p = esc C.Invalid h_e p_e)
   | .sample k, s, h', s_f, hist, hk, hv, hg0, hne, hc, hq, hR, hr, ha, hx => by
     simp only [xrun, Option.bind_eq_some_iff] at hx
     obtain ⟨r, hr0, hx⟩ := hx
@@ -945,7 +946,7 @@ theorem walk (hf : ¬ Fail σ ℓ) {h : List Ev} {p : VerifierProgram Bool} {h�
     refine ⟨p_e, s_e, h_e, hx', hR', hre, hae, fun _ ↦ hse, hm, (List.prefix_append _ _).trans hp,
       noBnd_trans (noBnd_append_single (not_boundary_append_sample h' _)) hnb hp, hst,
       Or.inl ⟨_, hkind, ?_⟩⟩
-    simp only [term, gv1_eq_of_qsteps C.D ℓ u hq]
+    simp only [term, gv1_eq_of_qsteps C.Invalid ℓ u hq]
     rw [← hg]
   | .query i ps k, s, h', s_f, hist, hk, hv, hg0, hne, hc, hq, hR, hr, ha, hx => by
     simp only [xrun] at hx
@@ -965,18 +966,18 @@ theorem walk (hf : ¬ Fail σ ℓ) {h : List Ev} {p : VerifierProgram Bool} {h�
     · simp at hx
   | .ret true, s, h', _, _, hk, hv, hg0, _, hc, hq, hR, hr, ha, hx =>
     ⟨.ret true, s, h', hx, hR, hr, ha, fun _ ↦ ⟨hv, hg0, _, _, _, _, hk, hc, hq⟩, trivial,
-      List.prefix_refl _, noBnd_refl _, rfl, Or.inr (esc_eq_of_qsteps C.D hq)⟩
+      List.prefix_refl _, noBnd_refl _, rfl, Or.inr (esc_eq_of_qsteps C.Invalid hq)⟩
   | .ret false, s, h', _, _, _, _, _, _, _, _, _, _, _, hx => by simp [xrun] at hx
   | .fail, s, h', _, _, _, _, _, _, _, _, _, _, _, hx => by simp [xrun] at hx
   | .read k', s, h', _, _, hk, hv, hg0, _, hc, hq, hR, hr, ha, hx =>
     ⟨.read k', s, h', hx, hR, hr, ha, fun _ ↦ ⟨hv, hg0, _, _, _, _, hk, hc, hq⟩, trivial,
-      List.prefix_refl _, noBnd_refl _, rfl, Or.inr (esc_eq_of_qsteps C.D hq)⟩
+      List.prefix_refl _, noBnd_refl _, rfl, Or.inr (esc_eq_of_qsteps C.Invalid hq)⟩
   | .grind b k', s, h', _, _, hk, hv, hg0, _, hc, hq, hR, hr, ha, hx =>
     ⟨.grind b k', s, h', hx, hR, hr, ha, fun _ ↦ ⟨hv, hg0, _, _, _, _, hk, hc, hq⟩, trivial,
-      List.prefix_refl _, noBnd_refl _, rfl, Or.inr (esc_eq_of_qsteps C.D hq)⟩
+      List.prefix_refl _, noBnd_refl _, rfl, Or.inr (esc_eq_of_qsteps C.Invalid hq)⟩
   | .commit ht w k', s, h', _, _, hk, hv, hg0, _, hc, hq, hR, hr, ha, hx =>
     ⟨.commit ht w k', s, h', hx, hR, hr, ha, fun _ ↦ ⟨hv, hg0, _, _, _, _, hk, hc, hq⟩, trivial,
-      List.prefix_refl _, noBnd_refl _, rfl, Or.inr (esc_eq_of_qsteps C.D hq)⟩
+      List.prefix_refl _, noBnd_refl _, rfl, Or.inr (esc_eq_of_qsteps C.Invalid hq)⟩
 
 /-- **Following a group whose first challenge a grind drew.** From the state a grind's
 permutation left, its challenge waiting, the run's openings lead to the squeeze that returns that
@@ -990,7 +991,7 @@ theorem followGround (hf : ¬ Fail σ ℓ) {h : List Ev} {p : VerifierProgram Bo
       RootsInv (lookH ℓ) s h' → P.Reachable h' → P.after h' = some p' →
       xrun (lookH ℓ) (lookF ℓ) p' s h' = some (true, s_f, hist) →
       ∃ (p_e : VerifierProgram Bool) (s_e : VerifierProgramState) (h_e : List Ev),
-        gv1 C.D ℓ s.sponge.state h p = esc C.D h_e p_e ∧
+        gv1 C.Invalid ℓ s.sponge.state h p = esc C.Invalid h_e p_e ∧
         xrun (lookH ℓ) (lookF ℓ) p_e s_e h_e = some (true, s_f, hist) ∧
         RootsInv (lookH ℓ) s_e h_e ∧ P.Reachable h_e ∧ P.after h_e = some p_e ∧
         (p_e ≠ .ret true → SpInv σ P ℓ s_e.sponge h_e p_e) ∧ Move p_e ∧ h' <+: h_e ∧
@@ -1011,7 +1012,7 @@ theorem followGround (hf : ¬ Fail σ ℓ) {h : List Ev} {p : VerifierProgram Bo
     refine ⟨p_e, s_e, h_e, ?_, hx', hR', hre, hae, fun _ ↦ hse, hm,
       (List.prefix_append _ _).trans hp,
       noBnd_trans (noBnd_append_single (not_boundary_append_sample h' _)) hnb hp, hst⟩
-    rw [gv1_eq_of_qsteps C.D ℓ _ hq]
+    rw [gv1_eq_of_qsteps C.Invalid ℓ _ hq]
     exact hgv
   | .query i ps k, s, h', s_f, hist, hpe, hg, hgk, hq, hR, hr, ha, hx => by
     simp only [xrun] at hx
@@ -1031,7 +1032,7 @@ theorem followGround (hf : ¬ Fail σ ℓ) {h : List Ev} {p : VerifierProgram Bo
       · simp at hx
     · simp at hx
   | .ret true, s, h', _, _, _, _, _, hq, hR, hr, ha, hx =>
-    ⟨.ret true, s, h', by rw [gv1_eq_of_qsteps' C.D ℓ _ hq]; rfl, hx, hR, hr, ha,
+    ⟨.ret true, s, h', by rw [gv1_eq_of_qsteps' C.Invalid ℓ _ hq]; rfl, hx, hR, hr, ha,
       fun hne ↦ absurd rfl hne, trivial, List.prefix_refl _, noBnd_refl _, rfl⟩
   | .ret false, s, h', _, _, _, _, _, _, _, _, _, hx => by simp [xrun] at hx
   | .fail, s, h', _, _, _, _, _, _, _, _, _, hx => by simp [xrun] at hx
@@ -1051,7 +1052,7 @@ by the record of the group's first squeeze. -/
 def Carried {G : List Ev → Prop} (C : CertG P G) (ℓ : Log) (s : VerifierProgramState) (h : List Ev) (p : VerifierProgram
     Bool) : Prop :=
   (s.sponge.pending = [] ∧ ∃ κ ∈ (decode σ P ℓ).kinds,
-    ind (C.D h) * gv C.D ℓ s.sponge.state h p ≤ term C.D ℓ κ) ∨
+    ind (C.Invalid h) * gv C.Invalid ℓ s.sponge.state h p ≤ term C.Invalid ℓ κ) ∨
   (s.sponge.pending ≠ [] ∧ grindBits h = 0)
 
 /-- **The run at a boundary.** Either no challenge waits, the sponge's state is known at a
@@ -1066,11 +1067,11 @@ def BInv {G : List Ev → Prop} (C : CertG P G) (ℓ : Log) (s : VerifierProgram
     Carried (σ := σ) C ℓ s h p) ∨
   (s.sponge.pending = [] ∧ s.sponge.ground = some (challengeOf s.sponge.state) ∧
     GroundKnown σ P ℓ s.sponge.state h p ∧
-    ∃ κ ∈ (decode σ P ℓ).kinds, ind (C.D h) * gv1 C.D ℓ s.sponge.state h p ≤ term C.D ℓ κ)
+    ∃ κ ∈ (decode σ P ℓ).kinds, ind (C.Invalid h) * gv1 C.Invalid ℓ s.sponge.state h p ≤ term C.Invalid ℓ κ)
 
 /-- **A group.** From a boundary whose group is carried, the run reaches the next prover move or
-the verdict; either a record bounds `[D h]` times the escape probability there, or the group has
-no squeeze and its escape probability is the one at its start. -/
+the verdict; either a record bounds `[C.Invalid h]` times the escape probability there, or the
+group has no squeeze and its escape probability is the one at its start. -/
 theorem group (hf : ¬ Fail σ ℓ) {p : VerifierProgram Bool} {s : VerifierProgramState} {h : List Ev}
     {s_f : VerifierProgramState}
     {hist : List Ev} (hR : RootsInv (lookH ℓ) s h) (hr : P.Reachable h)
@@ -1081,8 +1082,8 @@ theorem group (hf : ¬ Fail σ ℓ) {p : VerifierProgram Bool} {s : VerifierProg
       RootsInv (lookH ℓ) s_e h_e ∧ P.Reachable h_e ∧ P.after h_e = some p_e ∧
       (p_e ≠ .ret true → SpInv σ P ℓ s_e.sponge h_e p_e) ∧ Move p_e ∧ h <+: h_e ∧
       NoBnd h h_e ∧ s_e.stream = s.stream ∧
-      ((∃ κ ∈ (decode σ P ℓ).kinds, ind (C.D h) * esc C.D h_e p_e ≤ term C.D ℓ κ) ∨
-        (esc C.D h p = esc C.D h_e p_e ∧ grindBits h = 0)) := by
+      ((∃ κ ∈ (decode σ P ℓ).kinds, ind (C.Invalid h) * esc C.Invalid h_e p_e ≤ term C.Invalid ℓ κ) ∨
+        (esc C.Invalid h p = esc C.Invalid h_e p_e ∧ grindBits h = 0)) := by
   rcases hB with ⟨hg0, hv, ⟨h₀, pos₀, hk, hc⟩, hcar⟩ | ⟨hpe, hg, hgk, κ, hκ, hterm⟩
   · rcases hcar with ⟨hpe, κ, hκ, hterm⟩ | ⟨hne, hg⟩
     · obtain ⟨p_e, s_e, h_e, hgv, hx', hR', hre, hae, hse, hm, hp, hnb, hst⟩ :=
@@ -1107,8 +1108,8 @@ section Move
 variable {G : List Ev → Prop} (C : CertG P G) {ℓ : Log}
 
 /-- **A prover move.** From the run at a prover move, with the sponge's invariant, the run
-reaches the next boundary, where the run's invariant holds and the group is carried; doom is
-kept. -/
+reaches the next boundary, where the run's invariant holds and the group is carried; the invalid
+state is preserved. -/
 theorem move (hf : ¬ Fail σ ℓ) {p : VerifierProgram Bool} (hm : Move p) (hp : ∀ a, p ≠ .ret a) {s :
     VerifierProgramState}
     {h : List Ev} {s_f : VerifierProgramState} {hist : List Ev} (hR : RootsInv (lookH ℓ) s h)
@@ -1118,7 +1119,7 @@ theorem move (hf : ¬ Fail σ ℓ) {p : VerifierProgram Bool} (hm : Move p) (hp 
       s'.stream.length < s.stream.length ∧ RootsInv (lookH ℓ) s' h' ∧ P.Reachable h' ∧
       Boundary h' ∧ P.after h' = some p' ∧ BInv (σ := σ) C ℓ s' h' p' ∧
       xrun (lookH ℓ) (lookF ℓ) p' s' h' = some (true, s_f, hist) ∧
-      (C.D h → C.D h') ∧ h <+: h' ∧ h'.length = h.length + 1 := by
+      (C.Invalid h → C.Invalid h') ∧ h <+: h' ∧ h'.length = h.length + 1 := by
   obtain ⟨hv, hg0, h₀, pos₀, h₁, p₁, hk, hc, hq⟩ := hsp
   have hset : settle h₁ p₁ = some (h, p) := by
     rw [settle_eq_of_qsteps hq, settle_self (not_query_of_move hm)]
@@ -1209,11 +1210,11 @@ theorem eq_take_of_prefix {h₀ h₁ hist : List Ev} (h0 : h₀ <+: hist) (h1 : 
   List.prefix_iff_eq_take.mp (List.prefix_of_prefix_length_le h0 h1 hl)
 
 theorem term_le_termSum {κ : Shape × KeccakState} (hκ : κ ∈ (decode σ P ℓ).kinds) :
-    term C.D ℓ κ ≤ termSum C.D σ P ℓ :=
+    term C.Invalid ℓ κ ≤ termSum C.Invalid σ P ℓ :=
   List.single_le_sum (fun _ _ ↦ bot_le) _ (List.mem_map_of_mem hκ)
 
 /-- **The run from a boundary.** From a boundary of an accepting run whose group is carried, if a
-boundary at least as long on the extracted history is doomed, the records' terms sum to at least
+boundary at least as long on the extracted history is invalid, the records' terms sum to at least
 one. -/
 theorem from_boundary (hf : ¬ Fail σ ℓ) (hε1 : ∀ h, grindBits h = 0 → C.ε h < 1) {s_f :
     VerifierProgramState}
@@ -1222,31 +1223,31 @@ theorem from_boundary (hf : ¬ Fail σ ℓ) (hε1 : ∀ h, grindBits h = 0 → C
         s.stream.length < n →
       RootsInv (lookH ℓ) s h → P.Reachable h → P.after h = some p → Boundary h →
       BInv (σ := σ) C ℓ s h p → xrun (lookH ℓ) (lookF ℓ) p s h = some (true, s_f, hist) →
-      (∃ h₀, h₀ <+: hist ∧ h.length ≤ h₀.length ∧ Boundary h₀ ∧ C.D h₀) →
-      1 ≤ termSum C.D σ P ℓ
+      (∃ h₀, h₀ <+: hist ∧ h.length ≤ h₀.length ∧ Boundary h₀ ∧ C.Invalid h₀) →
+      1 ≤ termSum C.Invalid σ P ℓ
   | 0, _, _, _, hn, _, _, _, _, _, _, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, s, h, p, hn, hR, hr, ha, hb, hB, hx, hbad => by
     obtain ⟨p_e, s_e, h_e, hx', hR', hre, hae, hse, hm, hpre, hnb, hst, hres⟩ :=
       group C hf hR hr ha hB hx
     have hhist : h <+: hist := xrun_prefix _ _ _ _ _ hx
     have hehist : h_e <+: hist := xrun_prefix _ _ _ _ _ hx'
-    by_cases hesc : C.D h ∧ ¬ C.D h_e
-    · -- the group leaves doom
+    by_cases hesc : C.Invalid h ∧ ¬ C.Invalid h_e
+    · -- the group leaves the invalid state
       rcases hres with ⟨κ, hκ, hterm⟩ | ⟨heq, hg⟩
-      · calc (1 : ℝ≥0∞) = ind (C.D h) * esc C.D h_e p_e := by
+      · calc (1 : ℝ≥0∞) = ind (C.Invalid h) * esc C.Invalid h_e p_e := by
               rw [ind_of hesc.1, one_mul, esc_move hm hesc.2]
-          _ ≤ term C.D ℓ κ := hterm
-          _ ≤ termSum C.D σ P ℓ := term_le_termSum C hκ
+          _ ≤ term C.Invalid ℓ κ := hterm
+          _ ≤ termSum C.Invalid σ P ℓ := term_le_termSum C hκ
       · -- a group of openings only escapes with probability `0` or `1`; the certificate makes
         -- it `0`
         exfalso
-        have h1 : esc C.D h p = 1 := by rw [heq, esc_move hm hesc.2]
+        have h1 : esc C.Invalid h p = 1 := by rw [heq, esc_move hm hesc.2]
         have h2 := esc_le_eps C hr hb ha hesc.1
         rw [h1] at h2
         exact absurd (hε1 h hg) (not_lt.mpr h2)
-    have hcase : C.D h_e ∨ ¬ C.D h := by tauto
-    -- a doomed boundary past `h` is past the group
-    have hpast : ¬ C.D h → ∀ h₀, h₀ <+: hist → h.length ≤ h₀.length → Boundary h₀ → C.D h₀ →
+    have hcase : C.Invalid h_e ∨ ¬ C.Invalid h := by tauto
+    -- an invalid boundary past `h` is past the group
+    have hpast : ¬ C.Invalid h → ∀ h₀, h₀ <+: hist → h.length ≤ h₀.length → Boundary h₀ → C.Invalid h₀ →
         h_e.length < h₀.length := by
       intro hD h₀ hh₀ hl hb₀ hD₀
       by_contra hle
@@ -1284,7 +1285,7 @@ theorem from_boundary (hf : ¬ Fail σ ℓ) (hε1 : ∀ h, grindBits h = 0 → C
 
 /-- **The final inequality.** If the seeded verifier of the statement `x`, whose root is a root
 of the program, accepts `π` with every query answered by a log without failure, and some
-boundary prefix of the extracted history past the root is doomed, while the extracted history
+boundary prefix of the extracted history past the root is invalid, while the extracted history
 fails `G`, the potential of the log is at least one. The certificate's escape bounds are below one
 at histories without proof of work. -/
 theorem final_ineq (hf : ¬ Fail σ ℓ) (hε1 : ∀ h, grindBits h = 0 → C.ε h < 1) {x : X}
@@ -1292,11 +1293,11 @@ theorem final_ineq (hf : ¬ Fail σ ℓ) (hε1 : ∀ h, grindBits h = 0 → C.ε
     (hv : verify (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x)) π = some true)
     (hG : ¬ G (extractedFrom (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x)) (σ.root x) π))
     (hbad : ∃ h₀, h₀ <+: extractedFrom (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x))
-      (σ.root x) π ∧ (σ.root x).length ≤ h₀.length ∧ Boundary h₀ ∧ C.D h₀) :
-    1 ≤ pot C.D σ P ℓ := by
+      (σ.root x) π ∧ (σ.root x).length ≤ h₀.length ∧ Boundary h₀ ∧ C.Invalid h₀) :
+    1 ≤ pot C.Invalid σ P ℓ := by
   obtain ⟨seed, s, hseed, hx⟩ := xrun_of_verify_from (σ.root x) hv
   obtain ⟨hkind, hknown⟩ := seed_known (P := P) hf hseed hroot
-  have hS : 1 ≤ termSum C.D σ P ℓ := by
+  have hS : 1 ≤ termSum C.Invalid σ P ℓ := by
     refine from_boundary C hf hε1 hG (π.stream.length + 1)
       ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ (σ.root x) (nodeAt P (σ.root x))
       (Nat.lt_succ_self _) ?_ hroot.1 (after_nodeAt hroot) hroot.2.1

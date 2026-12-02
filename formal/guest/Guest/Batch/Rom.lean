@@ -24,8 +24,8 @@ permutation), and everything else, the child count included, is read from the pr
 empty history.
 
 The certificate (`batchCert`): past the reads of the count and of fewer than `M` children of the
-bytecode's shapes with a nonzero gap (`BatchPre`), the doom of `restSpec` on the rest of the
-history; nothing is doomed before. `batch_rom`: an adversary of `QA` queries to the two oracles
+bytecode's shapes with a nonzero gap (`BatchPre`), the invalid state of `restSpec` on the rest of
+the history; no state is invalid before. `batch_rom`: an adversary of `QA` queries to the two oracles
 together outputs a proof; the probability that the batching program, Keccak-256 and
 Keccak-f[1600] random oracles, accepts while the proof's stream begins with the count and the
 cells of fewer than `M` children of the bytecode's shapes one of whose claims is false
@@ -209,7 +209,7 @@ theorem movesOK_batchRest (bytecode : List K) (cs : List ChildClaims) :
 
 /-! ## The certificate -/
 
-/-- **A batching's doomed prefix**: fewer than `M` children of the bytecode's shapes, with a
+/-- **A batching's invalid prefix**: fewer than `M` children of the bytecode's shapes, with a
 nonzero gap. -/
 structure BatchPre (M : ℕ) (bytecode : List K) where
   /-- The children. -/
@@ -231,7 +231,7 @@ def hist (p : BatchPre M bytecode) : List Ev := (cellsBeforeChallenge p.cs).map 
 /-- The certificate of the batching after a prefix's children: `restSpec`'s. -/
 noncomputable def cert (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length)
     (p : BatchPre M bytecode) : Cert (batchingAfterChildren (BytecodeClaim.HoldsWithShape bytecode) bytecode p.cs) :=
-  (restSpec hb p.lt p.shaped p.gap).toCertOfLead
+  (restSpec hb p.lt p.shaped p.gap).toCertOfEntry
 
 theorem after_hist (hM : M ≤ 2 ^ 64 - 1) (p : BatchPre M bytecode) :
     (boundedBatchingProgram M bytecode).after p.hist = some (batchingAfterChildren (BytecodeClaim.HoldsWithShape bytecode) bytecode p.cs) := by
@@ -271,9 +271,9 @@ end BatchPre
 
 variable {M : ℕ} {bytecode : List K}
 
-/-- **Doom of the batching**: past a prefix, the doom of its certificate on the rest. -/
+/-- **The batching's invalid state**: past a prefix, the invalid state of its certificate on the rest. -/
 def batchD (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (h : List Ev) : Prop :=
-  ∃ (p : BatchPre M bytecode) (h' : List Ev), h = p.hist ++ h' ∧ (p.cert hb).D h'
+  ∃ (p : BatchPre M bytecode) (h' : List Ev), h = p.hist ++ h' ∧ (p.cert hb).Invalid h'
 
 open Classical in
 /-- The batching's escape bound: its certificate's past a prefix, `0` elsewhere. -/
@@ -288,7 +288,7 @@ section Cert
 variable (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length)
 
 theorem batchD_iff (hM : M ≤ 2 ^ 64 - 1) (p : BatchPre M bytecode) (h' : List Ev) :
-    batchD (M := M) hb (p.hist ++ h') ↔ (p.cert hb).D h' := by
+    batchD (M := M) hb (p.hist ++ h') ↔ (p.cert hb).Invalid h' := by
   constructor
   · rintro ⟨q, h'', he, hD⟩
     obtain ⟨rfl, rfl⟩ := BatchPre.hist_inj hM he
@@ -312,7 +312,7 @@ theorem batchCertε_eq (hM : M ≤ 2 ^ 64 - 1) (p : BatchPre M bytecode) (h' : L
 
 /-- **The batching's certificate.** -/
 noncomputable def batchCert (hM : M ≤ 2 ^ 64 - 1) : Cert (boundedBatchingProgram M bytecode) where
-  D := batchD (M := M) hb
+  Invalid := batchD (M := M) hb
   ε := batchCertε (M := M) hb
   read := by
     intro h k e hr ha hD
@@ -359,8 +359,8 @@ theorem batchCert_bound (hM : M ≤ 2 ^ 64 - 1) (h : List Ev) :
     rw [batchCertε_eq hb hM, p.grindBits_hist]
     by_cases hr : (batchingAfterChildren (BytecodeClaim.HoldsWithShape bytecode) bytecode p.cs).Reachable h'
     · rw [min_eq_left ((movesOK_batchRest bytecode p.cs).grindBits_le hr)]
-      exact Spec.toCertOfLead_bound _ le_rfl h'
-    · simp only [BatchPre.cert, Spec.toCertOfLead, Spec.toCert_ε, hr, false_and, ↓reduceIte,
+      exact Spec.toCertOfEntry_bound _ le_rfl h'
+    · simp only [BatchPre.cert, Spec.toCertOfEntry, Spec.toCert_ε, hr, false_and, ↓reduceIte,
         mul_zero, zero_le]
   · show _ * batchCertε hb _ ≤ _
     simp only [batchCertε, hx, ↓reduceDIte, mul_zero, zero_le]
@@ -449,7 +449,7 @@ theorem isTotalQueryBound_batchFam (M : ℕ) (bytecode : List K) (z : Unit × Pr
       (batchingQueryBound bytecode M) :=
   isTotalQueryBound_verifierComp (costs_batchAny M bytecode) batchSeedOf z.2
 
-/-! ## Doom on accepted runs -/
+/-! ## The invalid state on accepted runs -/
 
 /-- **An accepted run records the reads of its stream's first scalars**: along scalars the
 program reads, the extracted history extends the start by their reads. -/
@@ -483,13 +483,13 @@ theorem someGap_of_false (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length)
   by_contra h
   exact hz ⟨g, hg, h⟩
 
-/-- **False children doom an accepted run**: past their reads, `restSpec` is doomed at its
-start. -/
-theorem doomed_of_falseChildren (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length)
+/-- **False children put an accepted run in an invalid state**: past their reads, `restSpec` is in
+an invalid state at its start. -/
+theorem invalidPrefix_of_falseChildren (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length)
     (hM : M ≤ 2 ^ 64 - 1) {z : Unit × Proof} {c : KeccakCalls.QueryCache}
     (hv : Rom.verify (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s)) (batchSeeds.seed z.1)
       (nodeAt (boundedBatchingProgram M bytecode) (batchSeeds.root z.1)) z.2 = some true)
-    (hf : StreamChildClaimFalse bytecode M z.2) : Doomed (batchCert hb hM) batchSeeds z c := by
+    (hf : StreamChildClaimFalse bytecode M z.2) : InvalidPrefix (batchCert hb hM) batchSeeds z c := by
   obtain ⟨cs, hlt, hs, hpre, hn⟩ := hf
   let p : BatchPre M bytecode := ⟨cs, hlt, hs, someGap_of_false hb hs hn⟩
   refine ⟨p.hist, ?_, Nat.zero_le _, ?_, ?_⟩
@@ -500,7 +500,7 @@ theorem doomed_of_falseChildren (hb : bytecode.length = 2 ^ Nat.log2 bytecode.le
     rw [List.nil_append] at h
     exact h
   · exact boundary_map_read (by simp [cellsBeforeChallenge, headCells_eq])
-  · exact ⟨p, [], by rw [List.append_nil], (restSpec hb p.lt p.shaped p.gap).start_D [] rfl⟩
+  · exact ⟨p, [], by rw [List.append_nil], (restSpec hb p.lt p.shaped p.gap).start_invalid [] rfl⟩
 
 /-- **The batching in the random-oracle model.** An adversary of `QA` queries to Keccak-256 and
 Keccak-f[1600], independent random oracles, outputs a proof; the probability that the batching
@@ -517,7 +517,7 @@ theorem batch_rom (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M 
     (fun _ ↦ rootOk_batch M bytecode) (batchε M) (batchCert_bound hb hM) A QA hA
     (batchingQueryBound bytecode M) (isTotalQueryBound_batchFam M bytecode)
     (fun z _ ↦ StreamChildClaimFalse bytecode M z.2)
-    fun _ _ hv hf ↦ doomed_of_falseChildren hb hM hv hf
+    fun _ _ hv hf ↦ invalidPrefix_of_falseChildren hb hM hv hf
 
 /-! ## The bound in bits -/
 

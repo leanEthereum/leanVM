@@ -15,7 +15,7 @@ public import Snark.Bridges.ToCompPoly.Restriction
 /-!
 # Round-by-round soundness of a grand-product step
 
-The parts of a step of the grand-product argument, with the witness `Unit` throughout (round-by-round soundness of the language `Gkr.relIn`: nothing is extracted): the facts the verifier program's doom on the bus uses (`Snark.Piop.GkrSound`):
+The parts of a step of the grand-product argument, with the witness `Unit` throughout (round-by-round soundness of the language `Gkr.relIn`: nothing is extracted): the facts the verifier program's specifications on the bus's invalid state use (`Snark.Piop.GkrSound`):
 
 * the combiner (`lambda_batch`): batching by powers (`card_badBatch_le`): a statement
   outside the layer relation combines into the family's first claim at `nside − 1` combiners at

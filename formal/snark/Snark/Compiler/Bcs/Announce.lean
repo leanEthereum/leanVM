@@ -20,7 +20,7 @@ A program `p` that reads only (`ReadsOnly`) commits nothing (`ReadsOnly.commits_
 
 `rbrKnowledgeSound_bind`: if every `g a` that `p` may return is round-by-round knowledge sound from the empty history, `p.bind g` is, with errors and an extractor that are `g a`'s on the history past `p`'s return (`retSplit`), and the state function `g a`'s there and `0` inside `p`. The run of `g a` after `p`'s history is its run from the empty history, `p` having committed nothing (`reach_nil_of_commits`, `flipProb_drop`); a prefix past `p`'s return is the same round of `g a`, with the same proof of work or, right at the return, the discount `1` of the empty history.
 
-For specifications: `reach_of_bind_after` (a run of `p.bind f` at a node of `p` is a run of `p`) and `Spec.bind_D_of_D` (doom of `p`'s specification at a node of `p` is doom of the composite).
+For specifications: `reach_of_bind_after` (a run of `p.bind f` at a node of `p` is a run of `p`) and `Spec.bind_D_of_D` (an invalid state of `p`'s specification at a node of `p` is an invalid state of the composite).
 -/
 
 namespace Snark
@@ -131,12 +131,13 @@ theorem reach_of_bind_after {p : VerifierProgram α} {f : α → VerifierProgram
     rw [eq_nil_of_ret_after ha, List.append_nil]
     exact hr
 
-/-- **Doom of `p`'s specification at a node of `p`** is doom of the composite. -/
+/-- **An invalid state of `p`'s specification at a node of `p`** is an invalid state of the
+composite. -/
 theorem _root_.Iop.Spec.bind_D_of_D {p : VerifierProgram α} {f : α → VerifierProgram β}
     {Pre : List Ev → Prop} {Post : α → List Ev → Prop} {Q : β → List Ev → Prop}
     {εmax Lp Lf T : ℝ≥0∞} (S : Spec p Pre Post εmax Lp Lf)
     (F : ∀ a, Spec (f a) (Post a) Q εmax Lf T) {h₀ l : List Ev} {q : VerifierProgram α}
-    (hl : p.Reach h₀ l) (ha : p.after l = some q) (hD : S.D h₀ l) : (S.bind F).D h₀ l := by
+    (hl : p.Reach h₀ l) (ha : p.after l = some q) (hD : S.Invalid h₀ l) : (S.bind F).Invalid h₀ l := by
   rw [Spec.bind_D]
   rcases hs : p.retSplit l with _ | ⟨a, l₁, l₂⟩
   · exact (Spec.bindD_none hs).2 hD

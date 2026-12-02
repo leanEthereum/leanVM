@@ -14,7 +14,7 @@ public import Pcs.Bridge.StackedWhir
 public import Zkvm.PcsBridge.ReadOod
 public import Zkvm.EndToEnd.Sound.Moves
 import Zkvm.EndToEnd.Sound.Runs
-public import Zkvm.EndToEnd.Front.CommitDoom
+public import Zkvm.EndToEnd.Front.CommitInvalid
 public import Zkvm.EndToEnd.Front.RingFidelity
 import Zkvm.EndToEnd.Front.RingMultilinear
 public import Zkvm.EndToEnd.Front.LayoutBridgeB

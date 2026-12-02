@@ -16,8 +16,8 @@ public import Iop.Interface.WhirSound
 
 `PolyCommitment.extractorAgrees_of_sound`: the opening's contract (`PolyCommitment.Sound.opening`)
 for the bad stacks those violating the claim `c` starts from the pooled relation, which the root
-alone gives, `c` being among the claims; where it returns in doom, the scheme's extractor returns
-a candidate of the root's word satisfying `c`, which `dec` lists, so it is `q`.
+alone gives, `c` being among the claims; where it returns in an invalid state, the scheme's
+extractor returns a candidate of the root's word satisfying `c`, which `dec` lists, so it is `q`.
 
 `PolyCommitment.whirReady_of_sound`: such a scheme, whose opening samples before it accepts and
 grinds at most `64` bits, is ready for WHIR's compiler with its extractor

@@ -60,9 +60,9 @@ bound `listMax μ R` and an extractor reading the opening's transcript such that
   within `2^-125` (`lambda_row`);
 * from the pooled relation (`Pooled`: the root has level 0's shape and every bad candidate at the
   threshold violates one of the claims), every group of challenges of the opening escapes within
-  `εmsg = 2^-125` after its grind, with lead `(J − 1)·L/|E|` for `J` claims (`eBatchOf`), and
-  wherever the opening accepts in doom, the extractor returns a candidate at the threshold that is
-  not bad (`ExtractsGood`).
+  `εmsg = 2^-125` after its grind, with entry error `(J − 1)·L/|E|` for `J` claims
+  (`eBatchOf`), and wherever the opening accepts in an invalid state, the extractor returns a
+  candidate at the threshold that is not bad (`ExtractsGood`).
 
 The extractor sees the history `h₀` before the opening and the opening's own transcript `l`, the
 local history the specification walks (the contract is stated for each start history `h₀`).
@@ -237,10 +237,10 @@ structure StackedOpeningSoundWith (thr listMax : ℕ → ℕ → ℕ) (ext : Ope
   lambda_row : ∀ {μ R : ℕ}, Whir.Admissible μ R →
     (maxStackedClaims + 1) * listMax μ R ≤ 2 ^ (Whir.batchGrindingBits + 3)
   /-- **The opening**, run after any history `h₀`, for multiaffine weights and any bad stacks
-  `Bad`: from the pooled relation, every group of challenges escapes doom within `εmsg` after
-  its grind, the batching challenge with lead `(J − 1)·L/|E|`, and wherever the opening accepts
-  in doom the extractor, reading `h₀` and the opening's transcript, returns a candidate at the
-  threshold that is not bad. -/
+  `Bad`: from the pooled relation, every group of challenges leaves the invalid state within
+  `εmsg` after its grind, the batching challenge with entry error `(J − 1)·L/|E|`, and wherever
+  the opening accepts in an invalid state the extractor, reading `h₀` and the opening's
+  transcript, returns a candidate at the threshold that is not bad. -/
   opening : ∀ {μ R : ℕ}, Whir.Admissible μ R → ∀ (claims : List StackClaim),
     claims.length ≤ maxStackedClaims → (∀ c ∈ claims, IsMultiaffine μ c.1) →
     ∀ (Bad : Column μ → Prop) (h₀ : List Ev),

@@ -14,7 +14,7 @@ public import Snark.Compiler.Sound
 
 * `compile_eq`, `SnarkPiop.program_eq_bind`: the compiled IOP is the run up to the opening, then the opening; the SNARK's program is the announcement, then the compiled IOP, then acceptance.
 * `retSplit_bind_none`: a sequence has not returned where its first part has not.
-* `Spec.restrictStart`: a specification from no doom, its doom kept to runs whose start history satisfies a predicate, so that where the program returns in doom the history is such a start followed by a whole run of the program.
+* `Spec.restrictStart`: a specification from no invalid state, its invalid state kept to runs whose start history satisfies a predicate, so that where the program returns in an invalid state the history is such a start followed by a whole run of the program.
 -/
 
 @[expose] public section
@@ -46,18 +46,18 @@ theorem compile_eq (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : ℕ) :
 /-! ## Restricting the start -/
 
 open Classical in
-/-- **Restricting the start**: a specification from no doom, its doom kept to runs whose start
-history satisfies `P`, so that where the program returns in doom the history is such a start
-followed by a whole run of the program to that value. -/
+/-- **Restricting the start**: a specification from no invalid state, its invalid state kept to
+runs whose start history satisfies `P`, so that where the program returns in an invalid state the
+history is such a start followed by a whole run of the program to that value. -/
 noncomputable def _root_.Iop.Spec.restrictStart {p : VerifierProgram α}
     {Post : α → List Ev → Prop} {εmax L T : ℝ≥0∞} (S : Spec p (fun _ ↦ False) Post εmax L T)
     (P : List Ev → Prop) :
     Spec p (fun _ ↦ False)
       (fun a h ↦ Post a h ∧ ∃ h₀ l, h = h₀ ++ l ∧ P h₀ ∧ p.after l = some (.ret a)) εmax L T where
-  D h₀ l := S.D h₀ l ∧ P h₀
+  Invalid h₀ l := S.Invalid h₀ l ∧ P h₀
   V h₀ l := if P h₀ then S.V h₀ l else 1
   le_one h₀ l := by split_ifs; exacts [S.le_one _ _, le_rfl]
-  start_D _ h := h.elim
+  start_invalid _ h := h.elim
   start_V _ h := h.elim
   read x hl ha hD := ⟨S.read x hl ha hD.1, hD.2⟩
   grind hl ha hD := ⟨S.grind hl ha hD.1, hD.2⟩
@@ -83,19 +83,19 @@ noncomputable def _root_.Iop.Spec.restrictStart {p : VerifierProgram α}
     · rw [ite_eq_left hc]
       exact S.retEnd hl ha fun hd ↦ hD ⟨hd, hc⟩
     · rw [ite_eq_right hc]
-  retDoom hl ha hD := by
+  retInvalid hl ha hD := by
     rw [ite_eq_left hD.2]
-    exact S.retDoom hl ha hD.1
+    exact S.retInvalid hl ha hD.1
   post {h₀ l a} hl ha hD := ⟨S.post hl ha hD.1, h₀, l, rfl, hD.2, ha⟩
   bound hl hne hm hD := by
     rw [ite_eq_left hD.2]
     exact S.bound hl hne hm hD.1
 
-/-- The restricted doom is the doom from a start satisfying `P`. -/
+/-- The restricted invalid state is the invalid state from a start satisfying `P`. -/
 theorem _root_.Iop.Spec.restrictStart_D {p : VerifierProgram α}
     {Post : α → List Ev → Prop} {εmax L T : ℝ≥0∞} (S : Spec p (fun _ ↦ False) Post εmax L T)
     (P : List Ev → Prop) (h₀ l : List Ev) :
-    (S.restrictStart P).D h₀ l ↔ S.D h₀ l ∧ P h₀ := Iff.rfl
+    (S.restrictStart P).Invalid h₀ l ↔ S.Invalid h₀ l ∧ P h₀ := Iff.rfl
 
 /-! ## The SNARK of a polynomial IOP -/
 

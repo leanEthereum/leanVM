@@ -3,7 +3,7 @@ module
 public import Zkvm.Piop.Keccak.Rmfe
 public import Zkvm.Piop.Keccak.Multilinear
 import Iop.ToMathlib.Finset
-public import Snark.Gadgets.FlockMech
+public import Snark.Gadgets.CandidateRbr
 public import Zkvm.Verifier.KeccakPack
 public import Snark.Gadgets.SumcheckComplete
 import Zkvm.Piop.Keccak.Linear
@@ -302,12 +302,12 @@ sumcheck family when, for each `acc`, `x ↦ F q (acc ++ [x])` is a polynomial o
 
 * `sz_escape`: two distinct polynomials of degree `d` agree at `d` points at most:
   `avgE [p(c) = q(c)] ≤ d/|E|` (`errE d`).
-* `roundSpec`: the reads of `sumcheckRoundPoly` keep doom and return a message that passes
-  the round's check (`RoundSplit`, by construction: the derived coefficient).
-* `sumcheckSpec` (plain rounds, `crates/verifier/src/transcript.rs`): from doom of
-  `claim = F q acc`, to doom
+* `roundSpec`: the reads of `sumcheckRoundPoly` keep the state invalid and return a message that
+  passes the round's check (`RoundSplit`, by construction: the derived coefficient).
+* `sumcheckSpec` (plain rounds, `crates/verifier/src/transcript.rs`): from the invalid state of
+  `claim = F q acc`, to the invalid state
   of `final = F q (acc ++ point)`; each challenge escapes at `L₀ · d/|E|`.
-* `packSpec` (`keccakPackRounds`, `crates/verifier/src/keccak.rs`): the normalized equality-mode rounds, from doom of `value = F q acc` to doom of `value' = F q (acc ++ point)`. Each challenge uses the conservative bound `L₀ · (d + 1)/|E|`, matching the deployed grinding schedule.
+* `packSpec` (`keccakPackRounds`, `crates/verifier/src/keccak.rs`): the normalized equality-mode rounds, from the invalid state of `value = F q acc` to the invalid state of `value' = F q (acc ++ point)`. Each challenge uses the conservative bound `L₀ · (d + 1)/|E|`, matching the deployed grinding schedule.
 -/
 
 namespace LeanVM.Protocol.KeccakGkr
@@ -381,12 +381,13 @@ theorem msg_escape {msg : List E} {d : ℕ} (hd : msg.length - 1 ≤ d) {f : E �
 
 variable {β : Type} {C : List Ev → Set β} {εmax T : ℝ≥0∞}
 
-/-- `n` reads keep doom; lead `T` (the reads' own lead is `0` when `n > 0`). -/
+/-- `n` reads keep the state invalid; entry error `T` (the reads' own entry error is `0` when
+`n > 0`). -/
 noncomputable def readNSpec (hst : Stable C) (A : β → Prop) (hT : T ≤ εmax) :
-    (n : ℕ) → Spec (VerifierProgram.readScalars n) (Doomed C A) (fun xs h ↦ xs.length = n ∧ Doomed C A h) εmax T T
-  | 0 => (Spec.ret (Post := fun xs h ↦ xs.length = 0 ∧ Doomed C A h) []).mono
+    (n : ℕ) → Spec (VerifierProgram.readScalars n) (CandidatesInvalid C A) (fun xs h ↦ xs.length = n ∧ CandidatesInvalid C A h) εmax T T
+  | 0 => (Spec.ret (Post := fun xs h ↦ xs.length = 0 ∧ CandidatesInvalid C A h) []).mono
       (fun _ h ↦ ⟨rfl, h⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-  | n + 1 => (doomReadN hst A hT n).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
+  | n + 1 => (invalidReadN hst A hT n).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
 
 theorem split_none (c0 claim : E) (tail : List E) :
     RoundSplit none claim (polyEval (c0 :: (claim + sumE tail) :: tail) 0)
@@ -407,15 +408,15 @@ theorem commits_grindEvs (b : ℕ) : commits (Spec.grindEvs b) = [] := by
   unfold Spec.grindEvs
   split <;> rfl
 
-/-- **A grind keeps doom**, and what else the history carries; the lead is the follower's at
-zero bits, `0` otherwise. -/
-noncomputable def doomGrind (hst : Stable C) (A : β → Prop) (Q : Prop) (b : ℕ)
+/-- **A grind preserves the invalid state**, and what else the history carries; the entry error is
+the continuation error at zero bits, `0` otherwise. -/
+noncomputable def invalidGrind (hst : Stable C) (A : β → Prop) (Q : Prop) (b : ℕ)
     (hT : (2 : ℝ≥0∞)⁻¹ ^ b * T ≤ εmax) :
-    Spec (VerifierProgram.grindProofOfWork b) (fun h ↦ Q ∧ Doomed C A h)
-      (fun _ h ↦ Q ∧ Doomed C A h) εmax (if b = 0 then T else 0) T :=
-  Spec.grindP b (fun _ hp ↦ ⟨hp.1, (Doomed.append hst (commits_grindEvs b)).mpr hp.2⟩) hT
+    Spec (VerifierProgram.grindProofOfWork b) (fun h ↦ Q ∧ CandidatesInvalid C A h)
+      (fun _ h ↦ Q ∧ CandidatesInvalid C A h) εmax (if b = 0 then T else 0) T :=
+  Spec.grindP b (fun _ hp ↦ ⟨hp.1, (CandidatesInvalid.append hst (commits_grindEvs b)).mpr hp.2⟩) hT
 
-/-- A bound on the follower's lead bounds it discounted. -/
+/-- A bound on the continuation error bounds it discounted. -/
 theorem discount_le (b : ℕ) (hT : T ≤ εmax) : (2 : ℝ≥0∞)⁻¹ ^ b * T ≤ εmax :=
   le_trans (mul_le_of_le_one_left zero_le (pow_le_one₀ zero_le (by norm_num))) hT
 
@@ -427,24 +428,24 @@ theorem grindingBits_product : grindingBits (productBits - 1) = 3 := by
     norm_num
   simp [grindingBits, securityBits, productBits, embedBits, h]
 
-theorem grindLead_le' (b : ℕ) (hT : T ≤ εmax) : (if b = 0 then T else 0) ≤ εmax := by
+theorem grindEntry_le' (b : ℕ) (hT : T ≤ εmax) : (if b = 0 then T else 0) ≤ εmax := by
   split
   · exact hT
   · exact zero_le
 
-/-- **A round's message**: the reads keep doom, and the message the program builds passes the
-round's check; the grind for the round's degree that follows (zero bits at every round the
-verifier runs) keeps it. Lead `0`. -/
+/-- **A round's message**: the reads keep the state invalid, and the message the program builds
+passes the round's check; the grind for the round's degree that follows (zero bits at every round
+the verifier runs) keeps it. Entry error `0`. -/
 noncomputable def roundSpec (hst : Stable C) (A : β → Prop) (hT : T ≤ εmax) (count : ℕ)
     (hc : 2 ≤ count) (claim : E) (mode : Option E) :
-    Spec (sumcheckRoundPoly count claim mode) (Doomed C A)
+    Spec (sumcheckRoundPoly count claim mode) (CandidatesInvalid C A)
       (fun msg h ↦ msg.length = count ∧
-        RoundSplit mode claim (polyEval msg 0) (polyEval msg 1) ∧ Doomed C A h) εmax 0 T :=
+        RoundSplit mode claim (polyEval msg 0) (polyEval msg 1) ∧ CandidatesInvalid C A h) εmax 0 T :=
   match mode with
   | none =>
-    (doomRead hst A (grindLead_le' _ hT)).bind' fun c0 ↦
-      (readNSpec hst A (grindLead_le' _ hT) (count - 2)).bind' fun tail ↦
-      (doomGrind hst A (tail.length = count - 2) (grindingBits (count - 1))
+    (invalidRead hst A (grindEntry_le' _ hT)).bind' fun c0 ↦
+      (readNSpec hst A (grindEntry_le' _ hT) (count - 2)).bind' fun tail ↦
+      (invalidGrind hst A (tail.length = count - 2) (grindingBits (count - 1))
         (discount_le _ hT)).bind' fun _ ↦
       (Spec.ret (c0 :: (claim + sumE tail) :: tail)).mono
         (fun _ h ↦ ⟨by simp [h.1]; omega, split_none c0 claim tail, h.2⟩) (fun _ _ h ↦ h)
@@ -454,8 +455,8 @@ noncomputable def roundSpec (hst : Stable C) (A : β → Prop) (hT : T ≤ εmax
         VerifierProgram.grindProofOfWork (grindingBits (count - 1 + 1)) >>= fun _ ↦
         VerifierProgram.ret ((claim + r * sumE tail) :: tail)) (by
           simp only [sumcheckRoundPoly, show count - 2 + 1 = count - 1 by omega]; rfl) <|
-      (doomReadN hst A (grindLead_le' _ hT) (count - 2)).bind' fun tail ↦
-      (doomGrind hst A (tail.length = count - 2 + 1) (grindingBits (count - 1 + 1))
+      (invalidReadN hst A (grindEntry_le' _ hT) (count - 2)).bind' fun tail ↦
+      (invalidGrind hst A (tail.length = count - 2 + 1) (grindingBits (count - 1 + 1))
         (discount_le _ hT)).bind' fun _ ↦
         (Spec.ret ((claim + r * sumE tail) :: tail)).mono
           (fun _ h ↦ ⟨by simp [h.1]; omega, split_some r claim tail, h.2⟩) (fun _ _ h ↦ h)
@@ -486,35 +487,35 @@ theorem plain_escape {F : β → List E → E} {d N : ℕ} (hF : PlainFamily F d
 
 variable [Finite β] {L₀ : ℕ}
 
-/-- **Plain sumcheck rounds** as a specification: from doom of `claim = F q acc` to doom of
-`final = F q (acc ++ point)`, each challenge escaping at `L₀ · d/|E|`. Lead `T` (`0` when a
-round is left, the follower's otherwise). -/
+/-- **Plain sumcheck rounds** as a specification: from the invalid state of `claim = F q acc` to
+the invalid state of `final = F q (acc ++ point)`, each challenge escaping at `L₀ · d/|E|`. Entry
+error `T` (`0` when a round is left, the continuation error otherwise). -/
 noncomputable def sumcheckSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
     (R : β → Prop) {F : β → List E → E} {d N : ℕ} (hF : PlainFamily F d N) {count : ℕ}
     (hc : 2 ≤ count) (hcd : count - 1 ≤ d) (hT : T ≤ εmax)
     (he : (L₀ : ℝ≥0∞) * errE d + T ≤ εmax) :
     (n : ℕ) → (acc : List E) → (claim : E) → acc.length + n ≤ N →
       Spec (sumcheck claim count (List.replicate n none))
-        (Doomed C (fun q ↦ claim = F q acc ∧ R q))
-        (fun res h ↦ res.1.length = n ∧ Doomed C (fun q ↦ res.2 = F q (acc ++ res.1) ∧ R q) h)
+        (CandidatesInvalid C (fun q ↦ claim = F q acc ∧ R q))
+        (fun res h ↦ res.1.length = n ∧ CandidatesInvalid C (fun q ↦ res.2 = F q (acc ++ res.1) ∧ R q) h)
         εmax T T
   | 0, acc, claim, _ =>
     (Spec.ret (Post := fun (res : List E × E) h ↦ res.1.length = 0 ∧
-        Doomed C (fun q ↦ res.2 = F q (acc ++ res.1) ∧ R q) h) ([], claim)).mono
+        CandidatesInvalid C (fun q ↦ res.2 = F q (acc ++ res.1) ∧ R q) h) ([], claim)).mono
       (fun _ h ↦ ⟨rfl, by simpa using h⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
   | n + 1, acc, claim, hN => by
     refine ((roundSpec (T := (L₀ : ℝ≥0∞) * errE d + T) hst _ he count hc claim none).mono
       (fun _ h ↦ h) (fun msg h (hm : msg.length = count ∧ _ ∧ _) ↦ hm) le_rfl zero_le
       le_rfl).bind' fun msg ↦ ?_
     by_cases hm : msg.length = count
-    · refine ((doomSample (εmax := εmax) (T := T) hst hcard
+    · refine ((invalidSample (εmax := εmax) (T := T) hst hcard
         (fun q ↦ (∀ x, polyEval msg x = F q (acc ++ [x])) ∧ R q)
         (fun c q ↦ polyEval msg c = F q (acc ++ [c]) ∧ R q) (errE d)
         (fun q hq ↦ plain_escape hF R (by omega) (by omega) q hq)).mono
           (fun h (hh : msg.length = count ∧
               RoundSplit none claim (polyEval msg 0) (polyEval msg 1) ∧
-              Doomed C (fun q ↦ claim = F q acc ∧ R q) h) ↦
-            Doomed.mono hh.2.2 fun q ⟨hall, hR⟩ ↦ ⟨by
+              CandidatesInvalid C (fun q ↦ claim = F q acc ∧ R q) h) ↦
+            CandidatesInvalid.mono hh.2.2 fun q ⟨hall, hR⟩ ↦ ⟨by
               have hs := hh.2.1
               rw [RoundSplit, hall, hall] at hs
               rw [← hs]
@@ -551,21 +552,21 @@ theorem eq_escape {F : β → List E → E} {r : List E} {d : ℕ} (hF : EqFamil
     exact (avgE_le_of_le fun c ↦ (indE_of_not not_false).le).trans zero_le
 
 /-- **The equality-mode rounds** of `keccakPackRounds` at the point `r`, from the challenges
-`acc` drawn (`rs = r.drop acc.length` left): from doom of `value = F q acc` to doom of
-`value' = F q (acc ++ point)`, each challenge escaping at `L₀ · (d + 1)/|E|`. Lead `0`
-when a round is left. -/
+`acc` drawn (`rs = r.drop acc.length` left): from the invalid state of `value = F q acc` to the
+invalid state of `value' = F q (acc ++ point)`, each challenge escaping at `L₀ · (d + 1)/|E|`.
+Entry error `0` when a round is left. -/
 noncomputable def packSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
     (R : β → Prop) {F : β → List E → E} {r : List E} {d : ℕ} (hF : EqFamily F r d)
     (hd : 2 ≤ d) (hT : T ≤ εmax) (he : (L₀ : ℝ≥0∞) * errE (d + 1) + T ≤ εmax) :
     (rs : List E) → (acc : List E) → (value : E) → rs = r.drop acc.length →
       Spec (keccakPackRounds rs value)
-        (Doomed C (fun q ↦ value = F q acc ∧ R q))
+        (CandidatesInvalid C (fun q ↦ value = F q acc ∧ R q))
         (fun res h ↦ res.2.length = rs.length ∧
-          Doomed C (fun q ↦ res.1 = F q (acc ++ res.2) ∧ R q) h)
+          CandidatesInvalid C (fun q ↦ res.1 = F q (acc ++ res.2) ∧ R q) h)
         εmax T T
   | [], acc, value, _ =>
     (Spec.ret (Post := fun (res : E × List E) h ↦ res.2.length = 0 ∧
-        Doomed C (fun q ↦ res.1 = F q (acc ++ res.2) ∧ R q) h)
+        CandidatesInvalid C (fun q ↦ res.1 = F q (acc ++ res.2) ∧ R q) h)
       (value, [])).mono
       (fun _ h ↦ ⟨rfl, by simpa using h⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
   | rk :: rs, acc, value, hrs => by
@@ -581,15 +582,15 @@ noncomputable def packSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀
       (some rk)).mono (fun _ h ↦ h) (fun msg h (hm : msg.length = 3 ∧ _ ∧ _) ↦ hm) le_rfl
       zero_le le_rfl).bind' fun msg ↦ ?_
     by_cases hm : msg.length = 3
-    · refine ((doomSample (εmax := εmax) (T := T) hst hcard
+    · refine ((invalidSample (εmax := εmax) (T := T) hst hcard
         (fun q ↦ (∀ x, polyEval msg x = F q (acc ++ [x])) ∧ R q)
         (fun c q ↦ polyEval msg c =
           F q (acc ++ [c]) ∧ R q) (errE (d + 1))
         (fun q hq ↦ eq_escape hF R hlt (by omega) q hq)).mono
           (fun h (hh : msg.length = 3 ∧
               RoundSplit (some rk) value (polyEval msg 0) (polyEval msg 1) ∧
-              Doomed C (fun q ↦ value = F q acc ∧ R q) h) ↦
-            Doomed.mono hh.2.2 fun q ⟨hall, hR⟩ ↦ ⟨by
+              CandidatesInvalid C (fun q ↦ value = F q acc ∧ R q) h) ↦
+            CandidatesInvalid.mono hh.2.2 fun q ⟨hall, hR⟩ ↦ ⟨by
               have hs := hh.2.1
               rw [RoundSplit, hall, hall, ← hrk] at hs
               rw [← hs, (hF q acc hlt).2], hR⟩)

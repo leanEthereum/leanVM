@@ -13,7 +13,7 @@ public import Iop.Statement.Interface.ExtractorAgrees
 /-!
 # Stacked WHIR's extractor agrees with its list decoder
 
-`StackedWhirAgrees`: at every level-0 threshold, list bound and opening extractor meeting pcs's contract (`StackedOpeningSoundWith`, which the descent extractor over every near-tuple decoder meets), stacked WHIR's extractor agrees with its list decoder `stackedDecoder thr` on the opening's good runs (`PolyCommitment.ExtractorAgrees`, `Iop.Statement.Interface.ExtractorAgrees`): where exactly one listed candidate of the root's word satisfies a claim, the opening has a specification within `εmsg` per group whose returns in doom are runs on which the extractor returns that candidate.
+`StackedWhirAgrees`: at every level-0 threshold, list bound and opening extractor meeting pcs's contract (`StackedOpeningSoundWith`, which the descent extractor over every near-tuple decoder meets), stacked WHIR's extractor agrees with its list decoder `stackedDecoder thr` on the opening's good runs (`PolyCommitment.ExtractorAgrees`, `Iop.Statement.Interface.ExtractorAgrees`): where exactly one listed candidate of the root's word satisfies a claim, the opening has a specification within `εmsg` per group whose returns in an invalid state are runs on which the extractor returns that candidate.
 -/
 
 @[expose] public section

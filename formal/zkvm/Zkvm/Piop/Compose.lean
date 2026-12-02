@@ -20,8 +20,8 @@ public import Snark.M3.Generic.Stacked
 `leanVmLsi layout pd : LinearSigmaIop Unit` is the generic stacked M3 (`Snark.M3.Generic.stacked`) at leanVM's wire (`leanVmW`): the M3 core, then the derived columns' reduction, the Keccak reduction (`keccakSub`) with its result read as ring switching's statement beside the claims left (`toRingInput`), then ring switching (`Pcs.ringReduction`) beside them, then stacking with the ring claim first (`Snark.Piop.stackBeside`):
 
 * `leanVmReduce_eq`: its program is the verifier's reduction `leanVmReduce` (the front phases, ring switching, the stacked claims), an equality of programs; so `verify_execution` after the announced sizes is the compiled IOP of `leanVmLsi layout pd` (`veBody_eq_compile`).
-* `leanVmLsi_sound`: at the verifier's layout of admissible sizes, after any commitment, it is sound from the valid stacks to the stack claims, lead and every round within `εmsg`, for any follower's allowance `τ` that ring switching's group covers, `2^-13 · (2/|E| + τ) ≤ εmsg`. It is the generic stacked M3's soundness (`Snark.M3.Generic.stacked_sound`) at the leanISA instance read off the stack (`toI`): the core's hook by `leanVmHookSpec`, its table fidelity by `tableFid_leanIsa_gen`, its public phase by `pubPart` from the table seam (`tablePost_pubPre`) to the Keccak phase's input relation `KeccakIn`; the derived columns' reduction from `KeccakIn` to ring switching's input `RingIn` (`keccakSub_sound`, then `toRingInput_sound` through `keccakOutR_of_ringIn`); ring switching on `q_keccak`'s words of the stack (`qkAt`); and the ring claim on the stack is the weighted claim on those words (`ringSwitchClaim_holds_iff`).
-* `leanVmLsi_sound_batch`: sound for the stacked opening `O`'s batching lead as allowance, through `ring_eps`.
+* `leanVmLsi_sound`: at the verifier's layout of admissible sizes, after any commitment, it is sound from the valid stacks to the stack claims, the entry error and every round within `εmsg`, for any continuation error `τ` that ring switching's group covers, `2^-13 · (2/|E| + τ) ≤ εmsg`. It is the generic stacked M3's soundness (`Snark.M3.Generic.stacked_sound`) at the leanISA instance read off the stack (`toI`): the core's hook by `leanVmHookSpec`, its table fidelity by `tableFid_leanIsa_gen`, its public phase by `pubPart` from the table seam (`tablePost_pubPre`) to the Keccak phase's input relation `KeccakIn`; the derived columns' reduction from `KeccakIn` to ring switching's input `RingIn` (`keccakSub_sound`, then `toRingInput_sound` through `keccakOutR_of_ringIn`); ring switching on `q_keccak`'s words of the stack (`qkAt`); and the ring claim on the stack is the weighted claim on those words (`ringSwitchClaim_holds_iff`).
+* `leanVmLsi_sound_batch`: sound for the stacked opening `O`'s batching entry error as continuation error, through `ring_eps`.
 * `leanVmLsi_refuting`: with every claim list it returns of fewer than `maxStackedClaims` claims, of multiaffine weights (`retOK_leanVmLsi`), it refutes the candidates (`Sound.refuting`), as the compiler's proofs run it.
 -/
 
@@ -114,9 +114,10 @@ theorem toRingInput_sound :
     (fun _ _ h ↦ keccakOutR_of_ringIn h) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
 /-- **leanVM's linear Σ-IOP is sound** at the verifier's layout of admissible sizes, after any
-commitment, from the valid stacks to the stack claims: lead and every round within `εmsg`, for a
-follower's allowance `τ` that ring switching's group covers. The generic stacked M3's soundness at
-the leanISA instance read off the stack, ring switching read on `q_keccak`'s words. -/
+commitment, from the valid stacks to the stack claims: the entry error and every round within
+`εmsg`, for a continuation error `τ` that ring switching's group covers. The generic stacked
+M3's soundness at the leanISA instance read off the stack, ring switching read on `q_keccak`'s
+words. -/
 theorem leanVmLsi_sound (hs : s.Admissible prog) {τ : ℝ≥0∞}
     (hτ : (2 : ℝ≥0∞)⁻¹ ^ Whir.batchGrindingBits * (2 / Fintype.card E + τ) ≤ εmsg) :
     (leanVmLsi (verifierLayout prog s) (publicInputDigest input)).Sound (fun h ↦ commits h ≠ [])
@@ -128,7 +129,7 @@ theorem leanVmLsi_sound (hs : s.Admissible prog) {τ : ℝ≥0∞}
     (leanVmHookFid _ (publicInputDigest input)) input (toI prog s)
     (qkAt (μ := μs prog s) (qkOff prog s)) (refClaim _ refCol) (Mid := KeccakIn prog s)
     (In' := fun x col ↦ x.2.length = 64 → RingSlicesHold (s.τ 5) x col)
-    (Out' := RingClaimHolds (s.τ 5)) (T := pubLead) rfl le_rfl
+    (Out' := RingClaimHolds (s.τ 5)) (T := pubEntry) rfl le_rfl
     (μBus_ne_zero prog s) (busDepth_leanIsa prog s) he.1 he.2.1 he.2.2.1 he.2.2.2.1
     he.2.2.2.2.1 he.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.2
     (fun _ ↦ leanVmHookSpec _ (leanIsaWith_conditions prog s _) input (verifierLayout prog s) _
@@ -143,11 +144,11 @@ theorem leanVmLsi_sound (hs : s.Admissible prog) {τ : ℝ≥0∞}
           rw [Set.mem_singleton_iff.1 hq']
           exact Set.mem_singleton _) cl h hp)
       (fun _ _ ⟨_, pt, hout, hd⟩ hin ↦ hd q rfl (hin pt hout)) le_rfl le_rfl le_rfl)
-    (Snark.M3.Generic.grindLead_le_of_discount he.2.1)
+    (Snark.M3.Generic.grindEntry_le_of_discount he.2.1)
     (fun _ _ _ _ h ↦ by
       rw [m3Front_prog] at h
       exact ((moves_m3FrontProg _ _).after h).1)
-    (ClaimReduction.TailCovers.of_le keccakLead_le_εmsg keccakLead_le_εmsg)
+    (ClaimReduction.ContinuationCovers.of_le keccakEntry_le_εmsg keccakEntry_le_εmsg)
     ((keccakSub_sound prog s).comp (fun _ _ _ ↦ trivial) (toRingInput_sound prog s))
     (Ring.ringSwitchSound_holds (s.τ 5) τ)
     (fun y q h ↦ (ringSwitchClaim_holds_iff hl.placement hl.aligned hl.fits q y).1
@@ -184,8 +185,8 @@ theorem retOK_leanVmLsi (layout : Verifier.Layout) (pd : Digest256) :
     · obtain ⟨c', -, rfl⟩ := List.mem_map.1 hc
       exact isMultiaffine_eqEval_any _ _
 
-/-- **leanVM's linear Σ-IOP is sound for the stacked opening's batching lead** as the follower's
-allowance: every group within `εmsg`, lead `εmsg`. -/
+/-- **leanVM's linear Σ-IOP is sound for the stacked opening's batching entry error** as the
+continuation error: every group within `εmsg`, entry error `εmsg`. -/
 theorem leanVmLsi_sound_batch (O : OpeningIface) (hs : s.Admissible prog) {ρ : ℕ}
     (hadm : Whir.Admissible (μs prog s) ρ) :
     (leanVmLsi (verifierLayout prog s) (publicInputDigest input)).Sound (fun h ↦ commits h ≠ [])
@@ -196,7 +197,7 @@ theorem leanVmLsi_sound_batch (O : OpeningIface) (hs : s.Admissible prog) {ρ : 
     rwa [Nat.cast_one, one_mul] at h)
 
 /-- **leanVM's linear Σ-IOP refutes the candidates** (`Sound.refuting`): every group within
-`εmsg`, lead `εmsg`, the follower's budget the opening's batching lead. -/
+`εmsg`, entry error `εmsg`, the continuation error the opening's batching entry error. -/
 theorem leanVmLsi_refuting (O : OpeningIface) (hs : s.Admissible prog) {ρ : ℕ}
     (hadm : Whir.Admissible (μs prog s) ρ) :
     (leanVmLsi (verifierLayout prog s) (publicInputDigest input)).Refuting

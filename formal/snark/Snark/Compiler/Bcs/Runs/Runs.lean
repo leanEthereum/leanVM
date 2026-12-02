@@ -390,8 +390,8 @@ theorem after_drop (ha : P.after h₀ = some p) (h' : List Ev) :
     P.after (h₀ ++ h') = p.after h' := by
   rw [VerifierProgram.after_append, ha, Option.bind_some]
 
-/-- Escape probabilities past a prefix without commitments, for doom predicates that agree
-past it. -/
+/-- Escape probabilities past a prefix without commitments, for invalid-state predicates that
+agree past it. -/
 theorem esc_drop (hc : commits h₀ = []) {D D' : List Ev → Prop}
     (hD : ∀ h', D (h₀ ++ h') ↔ D' h') :
     ∀ (h' : List Ev) (q : VerifierProgram Bool), esc D (h₀ ++ h') q = esc D' h' q

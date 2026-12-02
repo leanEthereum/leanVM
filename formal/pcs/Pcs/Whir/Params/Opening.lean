@@ -37,8 +37,8 @@ decoder `D`. The extractor runs the ghost opening `verifyStackedOpeningG` on the
 transcript for its trace, descends from the final polynomial through the committed words
 (`descendTrace`), and returns the stack of level 0's tuple (`Pcs.Whir.Sound.tupleStack`). The
 specification is `deployedStackedSpec`, read on the opening (`verifyStackedOpeningG_unit`); where
-it accepts in doom, its trace is good, so the descent ends on a candidate at the threshold that is
-not bad (`descend_cand`). `stackedOpeningSound_holds` is the statement.
+it accepts in an invalid state, its trace is good, so the descent ends on a candidate at the
+threshold that is not bad (`descend_cand`). `stackedOpeningSound_holds` is the statement.
 
 `shape_commitStack`: the stack's root, as `commitStack` reads it, has level 0's shape.
 -/

@@ -1,4 +1,4 @@
-import Snark.Gadgets.BusPadding
+import Snark.Gadgets.PaddingWeight
 import Zkvm.EndToEnd.Claims
 import Zkvm.EndToEnd.Front.BusStack
 import Zkvm.EndToEnd.Complete.BusSide

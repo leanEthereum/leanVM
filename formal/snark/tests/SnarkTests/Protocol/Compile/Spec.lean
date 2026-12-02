@@ -232,16 +232,16 @@ uniformity of the squeezed challenge, the proof-of-work fraction, the counts of 
 the potential's step inequalities and final inequality, and `romSound` itself.
 
 Then the theorem end to end on a tiny verifier program: read one scalar `x`, sample one
-challenge `c`, accept iff `c = x`. Its doom certificate (`toyCert`) is "the history is empty or
-is one scalar": a group escapes it only if the challenge hits the scalar, with probability
+challenge `c`, accept iff `c = x`. Its invalid-state certificate (`toyCert`) is "the history is
+empty or is one scalar": a group leaves it only if the challenge hits the scalar, with probability
 `1/|E|`. The seeding (a family of one statement, `toySeeds`) hashes fixed bytes, then permutes
 the digest into the sponge's first state; the compiled verifier makes three queries on every
 proof (`toy_queryBound`): the hash, the seed's permutation and the squeeze, the scalar waiting in
-the sponge. Every accepted proof has a doomed boundary prefix (the empty history), so `romSound`
+the sponge. Every accepted proof has an invalid boundary prefix (the empty history), so `romSound`
 bounds the acceptance probability of every adversary with `Q_A` queries by
 `(Q_A + 3) · (2^-128 + 5 (Q_A + 3) / 2^256)` (`toy_accept_le`), instantiated also at a concrete
-adversary. Negative checks: the trivial doom predicate is not a certificate (the verdict refutes
-doom: `Cert.final` is load-bearing); a 70-bit proof of work passes on a zero lane, which is
+adversary. Negative checks: the trivial invalid-state predicate is not a certificate (the verdict
+refutes it: `Cert.final` is load-bearing); a 70-bit proof of work passes on a zero lane, which is
 why the discount is `2^-min(b, 64)` and not `2^-b`; extraction from no answers gives zero
 rows.
 -/
@@ -285,19 +285,19 @@ example {X : Type} {P : VerifierProgram Bool} (D : List Ev → Prop) (σ : Seeds
 example {X : Type} {P : VerifierProgram Bool} (C : Cert P) (σ : Seeds X) {εmax : ℝ≥0∞}
     (hε : ∀ h, 2⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) (ℓ : Log) (t : KeccakState)
     (ht : lookF ℓ t = none) :
-    (∑ u, pot C.D σ P (ℓ ++ [.inr (t, u)])) / Fintype.card KeccakState ≤
-      pot C.D σ P ℓ + (εmax + ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256) :=
+    (∑ u, pot C.Invalid σ P (ℓ ++ [.inr (t, u)])) / Fintype.card KeccakState ≤
+      pot C.Invalid σ P ℓ + (εmax + ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256) :=
   step_ineqF C hε ℓ t ht
 
-example {X : Type} {P : VerifierProgram Bool} (C : Cert P) (σ : Seeds X) : pot C.D σ P [] = 0 :=
-  pot_nil C.D σ P
+example {X : Type} {P : VerifierProgram Bool} (C : Cert P) (σ : Seeds X) : pot C.Invalid σ P [] = 0 :=
+  pot_nil C.Invalid σ P
 
 example {X : Type} {P : VerifierProgram Bool} (C : Cert P) {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ)
     (hε1 : ∀ h, grindBits h = 0 → C.ε h < 1) {x : X} {π : Proof} (hroot : RootOk P (σ.root x))
     (hv : verify (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x)) π = some true)
     (hbad : ∃ h₀, h₀ <+: extractedFrom (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x))
-      (σ.root x) π ∧ (σ.root x).length ≤ h₀.length ∧ Boundary h₀ ∧ C.D h₀) :
-    1 ≤ pot C.D σ P ℓ :=
+      (σ.root x) π ∧ (σ.root x).length ≤ h₀.length ∧ Boundary h₀ ∧ C.Invalid h₀) :
+    1 ≤ pot C.Invalid σ P ℓ :=
   final_ineq C hf hε1 hroot hv id hbad
 
 example {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
@@ -305,7 +305,7 @@ example {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
     (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax)
     (A : OracleComp KeccakCalls (X × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA)
     (QV : ℕ) (hV : ∀ z, IsTotalQueryBound (verifierFam σ P z) QV) :
-    Pr{let z ← romExperiment A (verifierFam σ P)}[z.1.2 = true ∧ Doomed C σ z.1.1 z.2] ≤
+    Pr{let z ← romExperiment A (verifierFam σ P)}[z.1.2 = true ∧ InvalidPrefix C σ z.1.1 z.2] ≤
       (QA + QV : ℕ) * (εmax + ((5 + σ.offs.length) * (QA + QV) : ℕ) / 2 ^ 256) :=
   romSound P C σ hroot εmax hε A QA hA QV hV
 
@@ -314,7 +314,7 @@ example {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
 /-- Read a scalar `x`, sample a challenge `c`, accept iff `c = x`. -/
 def toyProg : VerifierProgram Bool := .read fun x ↦ .sample fun c ↦ .ret (decide (c = x))
 
-/-- Doom: the history is empty or is one scalar (the challenge is still to come). -/
+/-- The invalid state: the history is empty or is one scalar (the challenge is still to come). -/
 def toyD (h : List Ev) : Prop := h = [] ∨ ∃ x, h = [Ev.read x]
 
 theorem toy_after_nil : toyProg.after [] = some toyProg := by simp [VerifierProgram.after]
@@ -347,10 +347,10 @@ theorem toy_esc (x : E) :
     · simp [hc, esc]
   simp only [hpt, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte, mul_one]
 
-/-- The doom certificate of the tiny program: a group escapes only if the challenge hits the
-scalar. -/
+/-- The invalid-state certificate of the tiny program: a group leaves the invalid state only if
+the challenge hits the scalar. -/
 noncomputable def toyCert : Cert toyProg where
-  D := toyD
+  Invalid := toyD
   ε := fun _ ↦ (Fintype.card E : ℝ≥0∞)⁻¹
   read := by
     intro h k x _ ha hD
@@ -376,8 +376,8 @@ noncomputable def toyCert : Cert toyProg where
     intro h _ ha hD
     rcases toy_after_of_toyD hD ha with h1 | ⟨x, h1⟩ <;> cases h1
 
-/-- The trivial doom predicate is not a certificate: the accepting verdict refutes doom. -/
-theorem not_cert_of_always_doomed : ¬ ∃ C : Cert toyProg, ∀ h, C.D h := by
+/-- The trivial invalid-state predicate is not a certificate: the accepting verdict refutes it. -/
+theorem not_cert_of_always_invalid : ¬ ∃ C : Cert toyProg, ∀ h, C.Invalid h := by
   rintro ⟨C, hC⟩
   have hr1 : toyProg.Reachable [Ev.read 0] := by
     simpa using VerifierProgram.Reachable.read (P := toyProg) 0 VerifierProgram.Reachable.nil
@@ -430,8 +430,8 @@ theorem toy_eps (h : List Ev) :
         exact pow_le_one₀ bot_le (ENNReal.inv_le_one.mpr (by norm_num))
     _ = _ := one_mul _
 
-/-- Every proof of the toy verifier is doomed: the empty history is a doomed boundary. -/
-theorem toy_doomed (z : Unit × Proof) (c : KeccakCalls.QueryCache) : Doomed toyCert toySeeds z c :=
+/-- Every proof of the toy verifier is invalid: the empty history is an invalid boundary. -/
+theorem toy_invalid (z : Unit × Proof) (c : KeccakCalls.QueryCache) : InvalidPrefix toyCert toySeeds z c :=
   ⟨[], List.nil_prefix, le_rfl, trivial, Or.inl rfl⟩
 
 /-- **The random-oracle theorem on the toy program.** Every adversary with at most `QA` queries
@@ -443,7 +443,7 @@ theorem toy_accept_le (A : OracleComp KeccakCalls (Unit × Proof)) (QA : ℕ)
       (QA + 3 : ℕ) * ((2 ^ 128 : ℝ≥0∞)⁻¹ + failBound toySeeds (QA + 3)) := by
   have h := romSound toyProg toyCert toySeeds (fun _ ↦ toy_rootOk) _ toy_eps A QA hA 3
     toy_queryBound
-  simp only [toy_doomed, and_true, card_E, Nat.cast_pow, Nat.cast_ofNat] at h
+  simp only [toy_invalid, and_true, card_E, Nat.cast_pow, Nat.cast_ofNat] at h
   exact h
 
 /-- A concrete adversary: one fixed proof, no queries. -/
@@ -480,18 +480,19 @@ section
 
 A small verifier program: read a scalar `x`, sample `c`, check a three-bit proof of work, sample
 `d`, and accept iff `c = x` or `d = x`. Its specification is assembled from the leaves and
-`Spec.bind` alone: doom is "`c ≠ x`", then "`c ≠ x ∧ d ≠ x`"; the first group escapes with
-probability `|E|⁻¹`, the second too, discounted by the proof of work. The doom certificate it
-gives has every discounted escape bound at most `|E|⁻¹ = 2^-128`, and its doom holds at the
-start and after the prover's scalar.
+`Spec.bind` alone: the invalid state is "`c ≠ x`", then "`c ≠ x ∧ d ≠ x`"; the first group
+leaves it with probability `|E|⁻¹`, the second too, discounted by the proof of work. The
+invalid-state certificate it gives has every discounted escape bound at most `|E|⁻¹ = 2^-128`,
+and its invalid state holds at the start and after the prover's scalar.
 
 Then the load-bearing checks:
 
-* the follower's allowance is charged where a sub-program returns in doom (`retDoom`): a proof of
-  work followed by a lead of `1` admits no specification with `εmax = 0`;
-* the counterexample to the earlier rule, which charged the follower's lead on every return
+* the continuation error is charged where a sub-program returns in an invalid state
+  (`retInvalid`): a proof of work followed by a continuation error of `1` admits no
+  specification with `εmax = 0`;
+* the counterexample to the earlier rule, which charged the continuation error on every return
   within a group: `p` reads a scalar and returns a challenge `x` (`Post`: `x ≠ 0`), `f x` accepts
-  iff `x = 0` (`Q`: never), with the follower's lead `1`. The earlier `bind` rule had no
+  iff `x = 0` (`Q`: never), with the continuation error `1`. The earlier `bind` rule had no
   composite with `εmax = |E|⁻¹`; `Spec.bind` gives one.
 -/
 
@@ -543,8 +544,8 @@ example {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop} {Post : α
 
 example {P : VerifierProgram Bool} {εmax L : ENNReal}
     (S : Spec P (fun _ ↦ False) (fun b _ ↦ b = false) εmax L 0)
-    (hstart : S.D [] [] → S.V [] [] ≤ εmax) (h : List Ev) :
-    (2 : ENNReal)⁻¹ ^ grindBits h * S.toCert.ε h ≤ εmax ∧ S.toCert.D = S.D [] :=
+    (hstart : S.Invalid [] [] → S.V [] [] ≤ εmax) (h : List Ev) :
+    (2 : ENNReal)⁻¹ ^ grindBits h * S.toCert.ε h ≤ εmax ∧ S.toCert.Invalid = S.Invalid [] :=
   ⟨S.toCert_bound hstart h, S.toCert_D⟩
 
 /-! ## A program and its certificate -/
@@ -608,27 +609,28 @@ def first (x : E) : Spec (firstP x) (fun _ ↦ True) Rej ε0 ε0 0 :=
 def spec : Spec prog (fun h ↦ h = []) Rej ε0 0 0 :=
   (Spec.readE (Post := fun _ _ ↦ True) (fun _ _ _ ↦ trivial) le_rfl).bind' first
 
-/-- The doom certificate of the program. -/
-def cert : Cert prog := spec.toCertOfLead
+/-- The invalid-state certificate of the program. -/
+def cert : Cert prog := spec.toCertOfEntry
 
 /-- Every escape bound of the certificate, discounted by the proof of work before its group, is
 at most `2^-128`. -/
 theorem cert_bound (h : List Ev) :
     (2 : ENNReal)⁻¹ ^ grindBits h * cert.ε h ≤ (2 ^ 128 : ENNReal)⁻¹ :=
-  (spec.toCertOfLead_bound zero_le h).trans_eq ε0_eq
+  (spec.toCertOfEntry_bound zero_le h).trans_eq ε0_eq
 
-/-- The certificate's doom holds at the start. -/
-theorem cert_D_nil : cert.D [] := by
-  rw [cert, Spec.toCertOfLead_D]
-  exact spec.start_D [] rfl
+/-- The certificate's invalid state holds at the start. -/
+theorem cert_D_nil : cert.Invalid [] := by
+  rw [cert, Spec.toCertOfEntry_invalid]
+  exact spec.start_invalid [] rfl
 
-/-- The certificate's doom holds after the prover's scalar. -/
-theorem cert_D_read (x : E) : cert.D [Ev.read x] :=
+/-- The certificate's invalid state holds after the prover's scalar. -/
+theorem cert_D_read (x : E) : cert.Invalid [Ev.read x] :=
   cert.read (h := []) x .nil (by simp [prog, readScalar, after]; rfl) cert_D_nil
 
-/-! ## The follower's allowance is charged at returns in doom -/
+/-! ## The continuation error is charged at returns in an invalid state -/
 
-/-- A proof of work followed by a lead of `1` has no specification with `εmax = 0`. -/
+/-- A proof of work followed by a continuation error of `1` has no specification with
+`εmax = 0`. -/
 theorem no_grind_spec :
     Spec (.grind 0 (.ret ()) : VerifierProgram Unit) (fun _ ↦ True) (fun _ _ ↦ True) 0 0 1 →
       False := by
@@ -639,8 +641,8 @@ theorem no_grind_spec :
     .grind .nil ha0
   have ha1 : (VerifierProgram.grind 0 (.ret ()) : VerifierProgram Unit).after ([] ++ [Ev.grind 0]) =
       some (.ret ()) := by simp [after]
-  have hD := S.grind .nil ha0 (S.start_D [] trivial)
-  have hV := S.retDoom hr ha1 hD
+  have hD := S.grind .nil ha0 (S.start_invalid [] trivial)
+  have hV := S.retInvalid hr ha1 hD
   have hb := S.bound hr (by simp) (by simp [EndsMove]) hD
   simp only [List.nil_append, grindBits, List.getLast?_singleton, pow_zero, one_mul,
     nonpos_iff_eq_zero] at hb
@@ -655,7 +657,7 @@ open Classical in
 /-- Accept iff the challenge is `0`. -/
 def f (x : E) : VerifierProgram Unit := if x = 0 then .ret () else .fail
 
-/-- The specification of `p`: the challenge misses `0`, with the follower's lead `0`; the
+/-- The specification of `p`: the challenge misses `0`, with the continuation error `0`; the
 challenge's escape is charged at the boundary after the read. -/
 def specP : Spec p (fun _ ↦ True) (fun x _ ↦ x ≠ 0) ε0 0 0 :=
   (Spec.readE (Post := fun _ _ ↦ True) (fun _ _ _ ↦ trivial) le_rfl).bind' fun _ ↦
@@ -663,12 +665,12 @@ def specP : Spec p (fun _ ↦ True) (fun x _ ↦ x ≠ 0) ε0 0 0 :=
       simp only [Finset.mem_filter, Finset.mem_univ, true_and, not_not] at ha hb
       rw [ha, hb]).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (by simp) le_rfl
 
-/-- The specification of `f x` from `x ≠ 0`, with lead `0` and the follower's lead `1`. -/
+/-- The specification of `f x` from `x ≠ 0`, with entry error `0` and continuation error `1`. -/
 def specF (x : E) : Spec (f x) (fun _ ↦ x ≠ 0) (fun _ _ ↦ False) ε0 0 1 :=
   Spec.ite (fun h ↦ Spec.dead.mono (fun _ hx ↦ hx h) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl)
     fun _ ↦ Spec.fail
 
-/-- The composite: `εmax = |E|⁻¹` with the follower's lead `1`. -/
+/-- The composite: `εmax = |E|⁻¹` with the continuation error `1`. -/
 def specPF : Spec (p.bind f) (fun _ ↦ True) (fun _ _ ↦ False) ε0 0 1 :=
   specP.bind specF
 

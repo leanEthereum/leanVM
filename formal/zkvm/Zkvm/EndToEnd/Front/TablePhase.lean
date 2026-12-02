@@ -17,11 +17,11 @@ import Zkvm.Verifier
 public import Zkvm.EndToEnd.Front.BusShare
 public import Zkvm.EndToEnd.Complete.BusLayout
 public import Zkvm.Verifier.Gkr
-public import Zkvm.EndToEnd.Front.CommitDoom
+public import Zkvm.EndToEnd.Front.CommitInvalid
 public import Zkvm.Piop.Wire
 
 /-!
-# leanVM's bus phase and table sumcheck on doom
+# leanVM's bus phase and table sumcheck on the invalid state
 
 The bus phase (`verifyBusBalance`) and the table phase (`tablePhaseClaims`) are the generic wire M3's at leanVM's wire (`busTable_eq`, `Zkvm/Piop/Wire.lean`), so their specification is the generic one (`Snark.M3.Generic.busTableSpec`) given two facts of leanVM's:
 
@@ -236,14 +236,14 @@ noncomputable def leanVmHookSpec (pd : Digest256) (hs : Snark.Gadgets.CandsStabl
     HookSpec (leanVmW pd) I hI (leanVmHookFid I pd) cands input layout εmax :=
   fun alphas beta point values T hT _ hpl _ ↦
   let ℓ := Snark.Piop.layerStmtOf 3 (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩
-  let P : List Ev → Prop := CDoom cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)) ℓ
+  let P : List Ev → Prop := HistoryInvalidState cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)) ℓ
   have hP : ∀ h x, P h → P (h ++ [Ev.read x]) := fun _ _ hp ↦ hp.append hs _
   Spec.congr (leanVmHook_eq computedBytecodeValue layout alphas point).symm <|
   (readNSuccSpec P hP zero_le 1).bind' fun memory ↦
   (Spec.readE (Post := fun _ h ↦ memory.length = 2 ∧ P h)
     (fun _ _ hp ↦ ⟨hp.1, hP _ _ hp.2⟩) zero_le).bind' fun mf ↦
   let P' : E → List Ev → Prop := fun bf h ↦ memory.length = 2 ∧
-    CDoom cands (Seam.bus I) (input, Bus.busOut hI ℓ (vecOf I.busClaims (memory ++ [mf, bf]))) h
+    HistoryInvalidState cands (Seam.bus I) (input, Bus.busOut hI ℓ (vecOf I.busClaims (memory ++ [mf, bf]))) h
   (Spec.readE (Post := P')
     (fun _ bf hp ↦ by
       obtain ⟨hm, C, hC, hR⟩ := hp
@@ -252,7 +252,7 @@ noncomputable def leanVmHookSpec (pd : Digest256) (hs : Snark.Gadgets.CandsStabl
       (by rw [hbc, List.length_take, hpl, Nat.min_eq_left hlb]; rfl) (P' bf)
       (fun _ l hp ↦ ⟨hp.1, hp.2.append hs l⟩) hT he).bind' fun r ↦
   (Spec.ret (Post := fun hk h ↦ (leanVmHookFid I pd).Good layout alphas point hk ∧
-      CDoom cands (Seam.bus I) (input, Bus.busOut hI ℓ ((leanVmHookFid I pd).vals hk)) h)
+      HistoryInvalidState cands (Seam.bus I) (input, Bus.busOut hI ℓ ((leanVmHookFid I pd).vals hk)) h)
     (leanVmHookRet layout alphas point memory mf bf r.1 r.2.1)).mono
     (fun _ hp ↦ ⟨⟨memory, mf, bf, r.1, r.2.1, hp.1.1, hp.2, rfl⟩, by
       rw [vals_leanVmHookRet I pd layout alphas point memory mf bf r.1 r.2.1 hp.1.1]

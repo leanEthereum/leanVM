@@ -19,7 +19,7 @@ import Zkvm.EndToEnd.Execution
 The deployed verifier seeds its Fiat-Shamir chain with the statement: the bytecode's hash, then
 the IV around it, then the public input (`leanVmSeed`), and runs `leanVmProgram bytecode
 publicInput` from that seed. The random-oracle theorem (`romSound`) takes a family of seedings
-(`Seeds`), one per statement, and a single verifier program with one doom certificate; the
+(`Seeds`), one per statement, and a single verifier program with one invalid-state certificate; the
 family's seeds put the program at the statement's root history.
 
 * **The program of every statement** (`anyProgram`): read the bytecode's length and words and
@@ -32,7 +32,7 @@ family's seeds put the program at the statement's root history.
   and, computed through answers without collisions, names the statement, because the IV's
   preimage is the version tag then the bytecode's words, which name the program
   (`bytecodeWords_injective`), and the digest names the public input (`publicDigest_injective`).
-* **The certificate** (`anyCert`): past a statement's root, the doom of `stmtCert` of that
+* **The certificate** (`anyCert`): past a statement's root, the invalid state of `stmtCert` of that
   statement on the rest of the history. Roots are prefix-free (`stmt_eq_of_prefix`), so the
   history names the statement and every obligation is `stmtCert`'s.
 
@@ -260,9 +260,10 @@ def leanVmSeeds : Seeds Statement where
 
 variable (O : OpeningIface)
 
-/-- **Doom for every statement**: past a statement's root, its certificate's doom on the rest. -/
+/-- **The invalid state for every statement**: past a statement's root, its certificate's invalid
+state on the rest. -/
 def anyD (h : List Ev) : Prop :=
-  ∃ x, stmtHistory x <+: h ∧ (stmtCert O x.1 x.2).D (h.drop (stmtHistory x).length)
+  ∃ x, stmtHistory x <+: h ∧ (stmtCert O x.1 x.2).Invalid (h.drop (stmtHistory x).length)
 
 open Classical in
 /-- The escape bound for every statement: its certificate's past its root, `0` elsewhere. -/
@@ -272,7 +273,7 @@ noncomputable def anyε (h : List Ev) : ℝ≥0∞ :=
   else 0
 
 theorem anyD_iff (x : Statement) (h' : List Ev) :
-    anyD O (stmtHistory x ++ h') ↔ (stmtCert O x.1 x.2).D h' := by
+    anyD O (stmtHistory x ++ h') ↔ (stmtCert O x.1 x.2).Invalid h' := by
   constructor
   · rintro ⟨x', hx', hD⟩
     obtain rfl := stmt_eq_of_prefix hx' (List.prefix_append _ _)
@@ -290,9 +291,9 @@ theorem anyε_eq (x : Statement) (h' : List Ev) :
   · rename_i hx
     exact absurd ⟨x, List.prefix_append _ _⟩ hx
 
-/-- A doomed history is past a root. -/
+/-- A history in an invalid state is past a root. -/
 theorem anyD_split {h : List Ev} (hD : anyD O h) :
-    ∃ x h', h = stmtHistory x ++ h' ∧ (stmtCert O x.1 x.2).D h' := by
+    ∃ x h', h = stmtHistory x ++ h' ∧ (stmtCert O x.1 x.2).Invalid h' := by
   obtain ⟨x, ⟨h', rfl⟩, hD⟩ := hD
   exact ⟨x, h', rfl, by simpa using hD⟩
 
@@ -302,7 +303,7 @@ def anyG (h : List Ev) : Prop :=
 
 /-- **The certificate of every statement.** -/
 noncomputable def anyCert : CertG anyProgram (anyG O) where
-  D := anyD O
+  Invalid := anyD O
   ε := anyε O
   read := by
     intro h k e hr ha hD
@@ -374,16 +375,16 @@ theorem isTotalQueryBound_leanVmFam (z : Statement × Proof) :
   rw [verifierFam_leanVm]
   exact isTotalQueryBound_leanVm _ _ _
 
-/-! ## From a statement's doom to doom for every statement -/
+/-! ## From a statement's invalid state to the invalid state for every statement -/
 
-/-- **A statement's doom is doom for every statement.** -/
-theorem doomed_of_doomedRun {x : Statement} {π : Proof} {c : KeccakCalls.QueryCache}
+/-- **A statement's invalid state is the invalid state for every statement.** -/
+theorem invalidPrefix_of_invalidPrefixRun {x : Statement} {π : Proof} {c : KeccakCalls.QueryCache}
     (hv : Rom.verify (fun y ↦ c (.inl y)) (fun t ↦ c (.inr t))
       (leanVmSeed (bytecodeWords x.1) (publicInputDigest x.2))
       (leanVmVerifierProgram (bytecodeWords x.1) (publicInputDigest x.2)) π = some true)
-    (hd : DoomedRun (stmtCert O x.1 x.2) (leanVmSeed (bytecodeWords x.1) (publicInputDigest x.2)) π
+    (hd : InvalidPrefixRun (stmtCert O x.1 x.2) (leanVmSeed (bytecodeWords x.1) (publicInputDigest x.2)) π
       c) :
-    Doomed (anyCert O) leanVmSeeds (x, π) c := by
+    InvalidPrefix (anyCert O) leanVmSeeds (x, π) c := by
   obtain ⟨h₀, hh₀, hb, hD⟩ := hd
   refine ⟨stmtHistory x ++ h₀, ?_,
     by show (stmtHistory x).length ≤ _; rw [List.length_append]; omega, ?_,
@@ -434,8 +435,8 @@ theorem leanVm_knowledge (A : OracleComp KeccakCalls (Statement × Proof)) (QA :
     (fun z c ↦ ¬ Extracted O z.1.1 z.1.2 c z.2)
     (fun z c hv hb ↦ by
       simp only [leanVmSeeds, nodeAt_stmtHistory] at hv
-      obtain ⟨hd, hg⟩ := doomed_of_not_extracted O z.1.1 z.1.2 hv hb
-      exact ⟨doomed_of_doomedRun O hv hd, not_anyG_of O hv hg⟩)
+      obtain ⟨hd, hg⟩ := invalidPrefix_of_not_extracted O z.1.1 z.1.2 hv hb
+      exact ⟨invalidPrefix_of_invalidPrefixRun O hv hd, not_anyG_of O hv hg⟩)
   rwa [leanVmQueryBound_eq] at h
 
 /-- **The extracted witness represents a valid execution, for chosen statements.** An adversary
@@ -459,10 +460,10 @@ theorem leanVm_execution (A : OracleComp KeccakCalls (Statement × Proof)) (QA :
         ∃ t, AssignmentRepresents (witnessOf z.1.1 s q) t ∧ ValidExecution z.1.1 z.1.2 t)
     (fun z c hv hb ↦ by
       simp only [leanVmSeeds, nodeAt_stmtHistory] at hv
-      obtain ⟨hd, hg⟩ := doomed_of_not_extracted O z.1.1 z.1.2 hv
+      obtain ⟨hd, hg⟩ := invalidPrefix_of_not_extracted O z.1.1 z.1.2 hv
         fun ⟨s, q, hx, hs, hM⟩ ↦
           hb ⟨s, q, hx, (execution_of_extracted hs hM).imp fun _ h ↦ ⟨h.1, h.2.1⟩⟩
-      exact ⟨doomed_of_doomedRun O hv hd, not_anyG_of O hv hg⟩)
+      exact ⟨invalidPrefix_of_invalidPrefixRun O hv hd, not_anyG_of O hv hg⟩)
   rwa [leanVmQueryBound_eq] at h
 
 /-! ## The numbers -/

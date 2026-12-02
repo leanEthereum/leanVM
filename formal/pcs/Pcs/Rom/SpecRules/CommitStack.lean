@@ -1,8 +1,8 @@
 /-
   Pcs.Rom.SpecRules.CommitStack
 
-  The stack's commitment in the specification calculus: from no doom to any postcondition, its
-  doom right after the root, and the shape of its runs.
+  The stack's commitment in the specification calculus: from a start that is never invalid to any
+  postcondition, its invalid state right after the root, and the shape of its runs.
 -/
 
 module
@@ -18,8 +18,9 @@ public import VCVio.OracleComp.QueryTracking.WriterCost
 /-!
 # The stack's commitment
 
-* `commitSpec`: the stack's commitment (`commitStack`), from no doom to any postcondition `Post`
-  created at the root, and `commitSpec_D`, its doom right after the root;
+* `commitSpec`: the stack's commitment (`commitStack`), from a start that is never invalid to any
+  postcondition `Post` created at the root, and `commitSpec_D`, its invalid state right after the
+  root;
 * `commitStack_after_ret`: its runs that return are one commitment of level 0's shape.
 -/
 
@@ -32,9 +33,10 @@ open Iop.VerifierProgram (after_bind_ret)
 
 variable {εmax T : ENNReal}
 
-/-- **The stack's root with any postcondition**: from no doom, the doom after the root is
-`Post ()`, created by the commitment (the same specification as `commitStackSpec`, with the
-postcondition a parameter). The boundary after the root carries the follower's lead `T`. -/
+/-- **The stack's root with any postcondition**: from a start that is never invalid, the invalid
+state after the root is `Post ()`, created by the commitment (the same specification as
+`commitStackSpec`, with the postcondition a parameter). The boundary after the root carries the
+continuation error `T`. -/
 noncomputable def commitSpec (Post : Unit → List Ev → Prop) (logN logInvRate : ℕ)
     (hT : T ≤ εmax) : Spec (commitStack logN logInvRate) (fun _ ↦ False) Post εmax 0 T :=
   Spec.bind (Spec.dead : Spec _ _ (fun _ _ ↦ False) εmax 0 0) fun config ↦ by
@@ -43,11 +45,11 @@ noncomputable def commitSpec (Post : Unit → List Ev → Prop) (logN logInvRate
     | cons level _ =>
       exact Spec.commitP _ _ (fun _ _ h _ ↦ h.elim) hT
 
-/-- The doom of the stack's root, right after it: the postcondition. -/
+/-- The invalid state of the stack's root, right after it: the postcondition. -/
 theorem commitSpec_D (Post : Unit → List Ev → Prop) {logN logInvRate : ℕ} (hT : T ≤ εmax)
     {level : Whir.Level} {rest : List Whir.Level}
     (hc : Whir.ladder logN logInvRate = some (level :: rest)) (h₀ : List Ev) (e : Ev) :
-    (commitSpec Post logN logInvRate hT).D h₀ [e] ↔ Post () (h₀ ++ [e]) := by
+    (commitSpec Post logN logInvRate hT).Invalid h₀ [e] ↔ Post () (h₀ ++ [e]) := by
   have hs : (liftOption (Whir.ladder logN logInvRate)).retSplit [e] =
       some (level :: rest, [], [e]) := by
     rw [hc]

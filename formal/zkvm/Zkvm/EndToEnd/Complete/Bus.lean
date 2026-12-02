@@ -11,7 +11,7 @@ module
 public import Zkvm.EndToEnd.Complete.BusLayout
 public import Zkvm.EndToEnd.Complete.BusShare
 public import Zkvm.EndToEnd.Complete.Gkr
-import Snark.Gadgets.BusPadding
+import Snark.Gadgets.PaddingWeight
 public import Zkvm.EndToEnd.Complete.BusTables
 import Iop.ToMathlib.Finset
 import Iop.ToMathlib.List

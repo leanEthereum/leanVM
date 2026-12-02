@@ -18,23 +18,22 @@ out-of-domain claim `ood`) followed by `restOf ood` (the reduction, then the ope
 with `ood` last), `compile_eq_rootOod`. Its state function (`whirState`), `0` on the empty
 history:
 
-* before the out-of-domain answer, outside the doom of `preSpec` (the root, then the out-of-domain
-  sample, every round within `2^-g·C(L, 2)·μ/|E|`): `0` from the root on, `1` where the point does
-  not separate the root's candidates;
+* before the out-of-domain answer, valid exactly outside the invalid state of `preSpec` (the root,
+  then the out-of-domain sample, every round within `2^-g·C(L, 2)·μ/|E|`): `0` from the root on,
+  `1` where the point does not separate the root's candidates;
 * after the answer `ood`, if WHIR's extractor returns a valid stack (the one candidate consistent
   with `ood` is valid): `1` once a challenge has been drawn after the answer. Every prefix before
   that is a prefix at which the extractor succeeds, and the opening draws a challenge before it
   accepts;
-* after the answer otherwise (no consistent candidate is valid): outside the doom of `restSpec`,
-  the reduction on the consistent candidates (at most one, none valid,
-  `ClaimReduction.Refuting`) and then
-  the opening from every candidate refuted (the reduction's claims refute the consistent one, the
-  out-of-domain claim the others), its round-by-round soundness made a specification
-  (`Spec.ofRbrSound`). The opening never accepts there.
+* after the answer otherwise (no consistent candidate is valid): valid exactly outside the invalid
+  state of `restSpec`, the reduction on the consistent candidates (at most one, none valid,
+  `ClaimReduction.Refuting`) and then the opening from every candidate refuted (the reduction's
+  claims refute the consistent one, the out-of-domain claim the others), its round-by-round
+  soundness made a specification (`Spec.ofRbrSound`). The opening never accepts there.
 
-A round in doom flips within the potential (`flipProb_le_V`), the potential within the round's
-error after its grind (the specifications' `bound`, every grind at most `64` bits); WHIR's
-extractor is constant along a round past the answer (`rootOod` returns right after a read,
+A round in an invalid state flips within the potential (`flipProb_le_V`), the potential within
+the round's error after its grind (the specifications' `bound`, every grind at most `64` bits);
+WHIR's extractor is constant along a round past the answer (`rootOod` returns right after a read,
 `rootOod_ret`).
 -/
 
@@ -205,26 +204,27 @@ theorem cands_bound (W : Word) :
     hC.card_cands_le W hadm⟩
 
 include hC hadm in
-/-- **The root and its out-of-domain sample**: from no doom, the root creating `RootDoom`, the
-point's round within `εood` after its grind, ending in `OodPost` at the answer. -/
+/-- **The root and its out-of-domain sample**: from no invalid state, the root creating
+`RootInvalid`, the point's round within `εood` after its grind, ending in `OodPost` at the
+answer. -/
 noncomputable def preSpec (he : oodError (C.listMax μ R) μ < 1) :
-    Spec (rootOod C μ R) (fun _ ↦ False) (OodPost (firstCands (C.cands μ R)) (RootDoom C μ R))
+    Spec (rootOod C μ R) (fun _ ↦ False) (OodPost (firstCands (C.cands μ R)) (RootInvalid C μ R))
       (εood C μ R) 0 0 :=
   (Spec.congr (hC.commit_eq hadm).symm (Spec.commitP (Pre := fun _ ↦ False)
-    (Post := fun _ h ↦ RootDoom C μ R (commits h)) _ _ (fun _ _ h _ ↦ h.elim)
-    (oodLead_le (le_of_eq (by rw [add_zero]))))).bind fun _ ↦
-    commitOodSpec C.oodGrind (C.cands μ R) (cands_bound hC hadm) (RootDoom C μ R) he
+    (Post := fun _ h ↦ RootInvalid C μ R (commits h)) _ _ (fun _ _ h _ ↦ h.elim)
+    (oodEntry_le (le_of_eq (by rw [add_zero]))))).bind fun _ ↦
+    commitOodSpec C.oodGrind (C.cands μ R) (cands_bound hC hadm) (RootInvalid C μ R) he
       (le_of_eq (by rw [add_zero])) zero_le
 
 include hC hadm in
-/-- The doom right after a root that leaves the root alone. -/
+/-- The invalid state right after a root that leaves the root alone. -/
 theorem preSpec_D_root (he : oodError (C.listMax μ R) μ < 1) {e : Ev}
-    (hce : (C.commit μ R).after [e] = some (.ret ())) (hpost : RootDoom C μ R (commits [e])) :
-    (preSpec hC hadm he).D [] [e] := by
+    (hce : (C.commit μ R).after [e] = some (.ret ())) (hpost : RootInvalid C μ R (commits [e])) :
+    (preSpec hC hadm he).Invalid [] [e] := by
   unfold preSpec
   rw [Spec.bind_D]
   refine (Spec.bindD_some (VerifierProgram.retSplit_self hce)).2
-    ⟨fun _ ↦ ?_, Spec.start_D _ _ hpost⟩
+    ⟨fun _ ↦ ?_, Spec.start_invalid _ _ hpost⟩
   rw [Spec.congr_D]
   exact hpost
 
@@ -237,7 +237,7 @@ def RegionI (C : PolyCommitment) (μ R : ℕ) (Valid : Column μ → Prop) (ood 
 out-of-domain sample, no consistent candidate valid. -/
 def PreI (C : PolyCommitment) (μ R : ℕ) (Valid : Column μ → Prop) (ood : StackClaim)
     (h : List Ev) : Prop :=
-  OodPost (firstCands (C.cands μ R)) (RootDoom C μ R) ood h ∧ RegionI C μ R Valid ood h
+  OodPost (firstCands (C.cands μ R)) (RootInvalid C μ R) ood h ∧ RegionI C μ R Valid ood h
 
 /-- **The opening's start, every candidate refuted**: the claims fit, and every candidate of the
 root's word violates one of them. -/
@@ -245,7 +245,7 @@ def PoolAll (C : PolyCommitment) (μ R : ℕ) (cs : List StackClaim) (h : List E
   Fit C μ cs ∧ C.Pooled μ R cs (fun _ ↦ True) (commits h)
 
 variable (P : LinearSigmaIop Unit) {Valid : Column μ → Prop} {ε L : ℝ≥0∞}
-  (hP : P.Refuting C.maxClaims μ Valid ε L (C.lead μ R C.maxClaims))
+  (hP : P.Refuting C.maxClaims μ Valid ε L (C.entryError μ R C.maxClaims))
 
 include hC hadm hP in
 open Classical in
@@ -254,7 +254,7 @@ consistent candidates (at most one, none valid), to every candidate refuted by t
 claims with `ood` last. -/
 noncomputable def afterOodI (ood : StackClaim) :
     Spec ((P.prog ()).bind fun cs ↦ .ret (cs ++ [ood])) (PreI C μ R Valid ood) (PoolAll C μ R) ε L
-      (C.lead μ R C.maxClaims) :=
+      (C.entryError μ R C.maxClaims) :=
   (Spec.exPre (ι := Word × List E × E) (Pre := fun i h ↦ (ood = oodClaim i.2.1 i.2.2 ∧
       OodSep (C.cands μ R i.1) i.2.1 ∧
       ∀ q ∈ C.cands μ R i.1, StackClaim.Holds μ ood q → ¬ Valid q) ∧ RootIs C μ R i.1 h) fun i ↦
@@ -275,7 +275,7 @@ noncomputable def afterOodI (ood : StackClaim) :
           rw [hn] at hw
           simp [firstWordC] at hw, hp.2⟩)
         (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind fun cs ↦
-      (Spec.ret (Post := PoolAll C μ R) (εmax := ε) (T := C.lead μ R C.maxClaims)
+      (Spec.ret (Post := PoolAll C μ R) (εmax := ε) (T := C.entryError μ R C.maxClaims)
         (cs ++ [ood])).mono
         (fun h hp ↦ by
           obtain ⟨⟨hlen, hma, href⟩, hW, hshape⟩ := hp
@@ -313,7 +313,7 @@ soundness. -/
 noncomputable def openSpec (cs : List StackClaim) (hf : Fit C μ cs) :
     Spec (C.opening μ R cs)
       (fun h ↦ OnlyRoot (C.rootShape μ R).1 (C.rootShape μ R).2 (commits h) ∧
-        ¬ C.ProximityClaim μ R cs h) (fun _ _ ↦ False) C.err (C.lead μ R cs.length) 0 :=
+        ¬ C.ProximityClaim μ R cs h) (fun _ _ ↦ False) C.err (C.entryError μ R cs.length) 0 :=
   Spec.ofRbrSound (fun h₀ hg ↦ hC.opening hadm cs hf.1 hf.2 h₀ hg)
     (by simp [PolyCommitment.openingErrors]) fun l hl ↦ by simp [PolyCommitment.openingErrors, hl]
 
@@ -338,21 +338,21 @@ section State
 variable {C : PolyCommitment} (dec : ListDecoder) {P : LinearSigmaIop Unit} {μ R : ℕ}
   {Valid : Column μ → Prop} {ε L ε₁ : ℝ≥0∞}
   (Spre : Spec (rootOod C μ R) (fun _ ↦ False)
-    (OodPost (firstCands (C.cands μ R)) (RootDoom C μ R)) ε₁ 0 0)
+    (OodPost (firstCands (C.cands μ R)) (RootInvalid C μ R)) ε₁ 0 0)
   (Srest : ∀ ood, Spec (restOf C P μ R ood) (PreI C μ R Valid ood) (fun _ _ ↦ False) ε L 0)
 
 open Classical in
 /-- **The state function of the compiled verifier** (module docstring). -/
 noncomputable def whirState (l : List Ev) : Prop :=
   l ≠ [] ∧ match (rootOod C μ R).retSplit l with
-    | none => ¬ Spre.D [] l ∧ (rootOod C μ R).after l ≠ some .fail
+    | none => ¬ Spre.Invalid [] l ∧ (rootOod C μ R).after l ≠ some .fail
     | some (ood, l₁, l₂) =>
       if ∃ q, whirExtractor C dec μ R l = some q ∧ Valid q then ∃ c, Ev.sample c ∈ l₂
-      else ¬ (PreI C μ R Valid ood l₁ ∧ (Srest ood).D l₁ l₂) ∧
+      else ¬ (PreI C μ R Valid ood l₁ ∧ (Srest ood).Invalid l₁ l₂) ∧
         (restOf C P μ R ood).after l₂ ≠ some .fail
 
 theorem whirState_none {l : List Ev} (hs : (rootOod C μ R).retSplit l = none) (hne : l ≠ []) :
-    whirState dec Spre Srest l ↔ ¬ Spre.D [] l ∧ (rootOod C μ R).after l ≠ some .fail := by
+    whirState dec Spre Srest l ↔ ¬ Spre.Invalid [] l ∧ (rootOod C μ R).after l ≠ some .fail := by
   unfold whirState
   rw [hs]
   exact and_iff_right hne
@@ -370,7 +370,7 @@ theorem whirState_valid {l l₁ l₂ : List Ev} {ood : StackClaim}
 theorem whirState_invalid {l l₁ l₂ : List Ev} {ood : StackClaim}
     (hs : (rootOod C μ R).retSplit l = some (ood, l₁, l₂)) (hne : l ≠ [])
     (hv : ¬ ∃ q, whirExtractor C dec μ R l = some q ∧ Valid q) :
-    whirState dec Spre Srest l ↔ ¬ (PreI C μ R Valid ood l₁ ∧ (Srest ood).D l₁ l₂) ∧
+    whirState dec Spre Srest l ↔ ¬ (PreI C μ R Valid ood l₁ ∧ (Srest ood).Invalid l₁ l₂) ∧
       (restOf C P μ R ood).after l₂ ≠ some .fail := by
   unfold whirState
   rw [hs]
@@ -398,8 +398,8 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
   have hc := hC.commit_eq hadm
   set ht := (C.rootShape μ R).1
   set w := (C.rootShape μ R).2
-  have hroot : ∀ e, (C.commit μ R).after [e] = some (.ret ()) → RootDoom C μ R (commits [e]) →
-      (preSpec hC hadm he).D [] [e] := fun e hce hpost ↦ preSpec_D_root hC hadm he hce hpost
+  have hroot : ∀ e, (C.commit μ R).after [e] = some (.ret ()) → RootInvalid C μ R (commits [e]) →
+      (preSpec hC hadm he).Invalid [] [e] := fun e hce hpost ↦ preSpec_D_root hC hadm he hce hpost
   generalize preSpec hC hadm he = Spre at hroot
   have Srest := restSpec hC hadm P hP hε
   rw [compile_eq_rootOod] at hg ⊢
@@ -414,7 +414,7 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
   have hI : ∀ {l l₁ l₂ : List Ev} {ood : StackClaim},
       (rootOod C μ R).retSplit l = some (ood, l₁, l₂) →
       ¬ (∃ q, whirExtractor C dec μ R l = some q ∧ Valid q) →
-      (whirState dec Spre Srest l ↔ ¬ (PreI C μ R Valid ood l₁ ∧ (Srest ood).D l₁ l₂) ∧
+      (whirState dec Spre Srest l ↔ ¬ (PreI C μ R Valid ood l₁ ∧ (Srest ood).Invalid l₁ l₂) ∧
         (restOf C P μ R ood).after l₂ ≠ some .fail) := fun hs hv ↦
     whirState_invalid dec Spre Srest hs (ne_nil_of_retSplit hc hs) hv
   refine ⟨{ St := whirState dec Spre Srest
@@ -425,7 +425,7 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
     intro l e hl he hn
     rcases hs : (rootOod C μ R).retSplit l with _ | ⟨ood, l₁, l₂⟩
     · rcases hs' : (rootOod C μ R).retSplit (l ++ [e]) with _ | ⟨ood, l₁, l₂⟩
-      · -- Before the answer: the prefix's doom.
+      · -- Before the answer: the prefix's invalid state.
         have hr := reach_of_reach_bind hl hs'
         rw [whirState_none dec Spre Srest hs' (by simp)]
         refine fun h ↦ h.1 ?_
@@ -437,11 +437,11 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
           have hshape := onlyRoot_readCommitment (e := Ev.commit ht w W)
             (fun _ _ _ h ↦ by cases h; exact hw) (by rwa [hc] at hce)
           simpa using hroot _ hce ⟨hshape, hshape.firstWord⟩
-        · have hD : Spre.D [] l := by
+        · have hD : Spre.Invalid [] l := by
             by_contra hd
             exact hn ((whirState_none dec Spre Srest hs h0).2 ⟨hd, (reach_snoc_prefix hr).2⟩)
           exact Spre.D_move hr he hD
-      · -- The answer: the rest starts in doom, or the valid region's state is `0`.
+      · -- The answer: the rest starts in an invalid state, or the valid region's state is `0`.
         obtain ⟨rfl, rfl⟩ := retSplit_concat hs hs'
         obtain ⟨hr, -⟩ := reach_of_reach_bind_of_retSplit hl hs'
         obtain ⟨-, ha⟩ := retSplit_eq_some_iff.1 hs'
@@ -453,7 +453,7 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
         · rw [whirState_valid dec Spre Srest hs' (by simp) hv]
           simp
         · rw [hI hs' hv]
-          have hD : Spre.D [] l := by
+          have hD : Spre.Invalid [] l := by
             by_contra hd
             exact hn ((whirState_none dec Spre Srest hs h0).2
               ⟨hd, (reach_snoc_prefix hr).2⟩)
@@ -468,7 +468,7 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
             refine oodDecode_eq hC.decodes hadm hq hh fun q' hq' hh' ↦ ?_
             by_contra hne
             exact hsep q' hq' q hq hne (hh'.trans hh.symm)
-          exact fun h ↦ h.1 ⟨⟨hpost, hreg⟩, (Srest ood).start_D _ ⟨hpost, hreg⟩⟩
+          exact fun h ↦ h.1 ⟨⟨hpost, hreg⟩, (Srest ood).start_invalid _ ⟨hpost, hreg⟩⟩
     · -- Past the answer: the region is fixed.
       have hs' := retSplit_append [e] hs
       obtain ⟨-, hr⟩ := reach_of_reach_bind_of_retSplit hl hs'
@@ -483,7 +483,7 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
         · rw [← List.mem_singleton.1 hc'] at he
           simp [EndsMove] at he
       · rw [hI hs' (by rwa [hext])]
-        have hD : PreI C μ R Valid ood l₁ ∧ (Srest ood).D l₁ l₂ := by
+        have hD : PreI C μ R Valid ood l₁ ∧ (Srest ood).Invalid l₁ l₂ := by
           by_contra hd
           exact hn ((hI hs hv).2 ⟨hd, (reach_snoc_prefix hr).2⟩)
         exact fun h ↦ h.1 ⟨hD.1, (Srest ood).D_move hr he hD.2⟩
@@ -541,14 +541,14 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
         (by simpa using hq₀)
       simp only [List.append_nil] at hbind
       rw [hbind, whirErrors_none hs, grindDiscount_eq hg64] at hlt
-      have hstate : ¬ (¬ Spre.D [] l ∧ (rootOod C μ R).after l ≠ some .fail) :=
+      have hstate : ¬ (¬ Spre.Invalid [] l ∧ (rootOod C μ R).after l ≠ some .fail) :=
         fun h ↦ hn ((whirState_none dec Spre Srest hs h0).2 h)
       by_cases hf : (rootOod C μ R).after l = some .fail
       · rw [hq₀, Option.some.injEq] at hf
         subst hf
         rw [flipProb_zero_of_not (q := .fail) (by simp) hn, mul_zero] at hlt
         exact absurd hlt (not_lt.2 zero_le)
-      have hD : Spre.D [] l := by
+      have hD : Spre.Invalid [] l := by
         by_contra hd
         exact hstate ⟨hd, hf⟩
       have hle := flipProb_le_V₀ Spre (whirState dec Spre Srest) (fun m hm' _ hst ↦
@@ -564,12 +564,12 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
       by_cases hf : (restOf C P μ R ood).after l₂ = some .fail
       · rw [ha, Option.some.injEq] at hf
         exact hzero hf (by simp)
-      have hD : PreI C μ R Valid ood l₁ ∧ (Srest ood).D l₁ l₂ := by
+      have hD : PreI C μ R Valid ood l₁ ∧ (Srest ood).Invalid l₁ l₂ := by
         by_contra hd
         exact hstate ⟨hd, hf⟩
       -- The state along the round is the rest's.
       have hSt : ∀ m, NoMoves m → (restOf C P μ R ood).Reach l₁ (l₂ ++ m) →
-          whirState dec Spre Srest (l₁ ++ (l₂ ++ m)) → ¬ (Srest ood).D l₁ (l₂ ++ m) ∧
+          whirState dec Spre Srest (l₁ ++ (l₂ ++ m)) → ¬ (Srest ood).Invalid l₁ (l₂ ++ m) ∧
             (restOf C P μ R ood).after (l₂ ++ m) ≠ some .fail := fun m _ _ hst ↦ by
         have hsm := retSplit_append m hs
         rw [List.append_assoc] at hsm

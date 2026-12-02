@@ -42,10 +42,10 @@ extensions.
   is charged once; under separation it is every member answering `y`
   (`mem_oodCands_of_sep`), so a member outside it violates the OOD claim
   (`not_holds_of_not_mem`).
-* `oodSpec`: the specification of `oodSample bits μ` from any doom `D` on the commitments that
-  carries a finite candidate set of at most `L` stacks, to `OodPost`: the returned claim is
-  `oodClaim z₀ y₀`, `D` still holds, and the candidates are separated at `z₀`. Its one group, the
-  point, is charged `C(L, 2)·μ/|E|`, discounted by the grind before it.
+* `oodSpec`: the specification of `oodSample bits μ` from any invalid-state predicate `D` on the
+  commitments that carries a finite candidate set of at most `L` stacks, to `OodPost`: the
+  returned claim is `oodClaim z₀ y₀`, `D` still holds, and the candidates are separated at `z₀`.
+  Its one group, the point, is charged `C(L, 2)·μ/|E|`, discounted by the grind before it.
 * `commitOodSpec`: `oodSpec` on the candidates of the first commitment (`firstCands`).
 -/
 
@@ -310,12 +310,13 @@ section Spec
 
 variable (cands : List (ℕ × ℕ × Word) → Set (Column μ)) (D : List (ℕ × ℕ × Word) → Prop)
 
-/-- After the point: the doom on the commitments, and the candidates separated at the point. -/
+/-- After the point: the invalid state on the commitments, and the candidates separated at the
+point. -/
 def OodPointPost (z : List E) (h : List Ev) : Prop :=
   z.length = μ ∧ D (commits h) ∧ OodSep (cands (commits h)) z
 
 /-- **After `oodSample`**: the returned claim is `oodClaim z y` at a point of `μ` coordinates
-separating the candidates, and the doom on the commitments still holds. -/
+separating the candidates, and the invalid state on the commitments still holds. -/
 def OodPost (claim : StackClaim) (h : List Ev) : Prop :=
   ∃ z y, claim = oodClaim z y ∧ OodPointPost cands D z h
 
@@ -325,28 +326,29 @@ theorem commits_grindEvs (h : List Ev) (b : ℕ) : commits (h ++ Spec.grindEvs b
 
 variable {εmax T : ℝ≥0∞}
 
-/-- The lead of the OOD sample: none behind a proof of work, the point's error without one. -/
-noncomputable def oodLead (bits L μ : ℕ) : ℝ≥0∞ := if bits = 0 then oodError L μ + 0 else 0
+/-- The entry error of the OOD sample: none behind a proof of work, the point's error without
+one. -/
+noncomputable def oodEntry (bits L μ : ℕ) : ℝ≥0∞ := if bits = 0 then oodError L μ + 0 else 0
 
-/-- The OOD sample's lead is within any bound its group is held to. -/
-theorem oodLead_le {bits L : ℕ} (hε : (2 : ℝ≥0∞)⁻¹ ^ bits * (oodError L μ + 0) ≤ εmax) :
-    oodLead bits L μ ≤ εmax := by
-  unfold oodLead
+/-- The OOD sample's entry error is within any bound its group is held to. -/
+theorem oodEntry_le {bits L : ℕ} (hε : (2 : ℝ≥0∞)⁻¹ ^ bits * (oodError L μ + 0) ≤ εmax) :
+    oodEntry bits L μ ≤ εmax := by
+  unfold oodEntry
   split_ifs with hb
   · simpa [hb] using hε
   · exact zero_le
 
-/-- **The specification of the root's OOD sample.** From the doom `D` on the commitments, under
-which the candidates are finite and at most `L`: the grind of `bits` bits, then the point's group,
-charged `C(L, 2)·μ/|E|` (`hε`, discounted by the grind), then the answer, ending in `OodPost`. Lead
-`oodLead bits L μ` (`0` behind a proof of work); the follower's lead `T` is carried at the
-answer's boundary. -/
+/-- **The specification of the root's OOD sample.** From the invalid state `D` on the commitments,
+under which the candidates are finite and at most `L`: the grind of `bits` bits, then the point's
+group, charged `C(L, 2)·μ/|E|` (`hε`, discounted by the grind), then the answer, ending in
+`OodPost`. Entry error `oodEntry bits L μ` (`0` behind a proof of work); the continuation error
+`T` is carried at the answer's boundary. -/
 noncomputable def oodSpec (bits : ℕ) {L : ℕ}
     (hfin : ∀ cs, D cs → (cands cs).Finite) (hcard : ∀ cs, D cs → (cands cs).ncard ≤ L)
     (he : oodError L μ < 1)
     (hε : (2 : ℝ≥0∞)⁻¹ ^ bits * (oodError L μ + 0) ≤ εmax) (hT : T ≤ εmax) :
     Spec (Snark.oodSample bits μ) (fun h ↦ D (commits h)) (OodPost cands D) εmax
-      (oodLead bits L μ) T :=
+      (oodEntry bits L μ) T :=
   Spec.congr (oodSample_eq bits μ).symm <|
     (Spec.grindP (Post := fun _ h ↦ D (commits h)) bits
       (fun h₀ hd ↦ by rwa [commits_grindEvs]) hε).bind fun _ ↦
@@ -402,15 +404,15 @@ theorem firstCands_bound {μ L : ℕ} {cands : Word → Set (Column μ)}
   · rw [firstCands_eq hW]
     exact hL W
 
-/-- **The root's OOD sample**, from any doom `J` on the commitments: `oodSample bits μ`, with the
-candidates `cands W` of the root's word `W`, of which there are at most `L` (`hL`, the list
-bound). Its group is charged `C(L, 2)·μ/|E|`, discounted by the grind (`hε`). -/
+/-- **The root's OOD sample**, from any invalid state `J` on the commitments: `oodSample bits μ`,
+with the candidates `cands W` of the root's word `W`, of which there are at most `L` (`hL`, the
+list bound). Its group is charged `C(L, 2)·μ/|E|`, discounted by the grind (`hε`). -/
 noncomputable def commitOodSpec {εmax T : ENNReal} {μ L : ℕ} (bits : ℕ)
     (cands : Word → Set (Column μ)) (hL : ∀ W, (cands W).Finite ∧ (cands W).ncard ≤ L)
     (J : List (ℕ × ℕ × Word) → Prop) (he : oodError L μ < 1)
     (hε : (2 : ENNReal)⁻¹ ^ bits * (oodError L μ + 0) ≤ εmax) (hT : T ≤ εmax) :
     Spec (Snark.oodSample bits μ) (fun h ↦ J (commits h)) (OodPost (firstCands cands) J) εmax
-      (oodLead bits L μ) T :=
+      (oodEntry bits L μ) T :=
   oodSpec (firstCands cands) J bits (fun cs _ ↦ (firstCands_bound hL cs).1)
     (fun cs _ ↦ (firstCands_bound hL cs).2) he hε hT
 

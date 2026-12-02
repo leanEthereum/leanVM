@@ -123,9 +123,9 @@ The Keccak reduction that follows (`keccakPhaseSpec`) is read as a claim reducti
 
 The public input's challenge and the Keccak reduction's six first challenges are one group, of
 error `7/|E|`; the table sumcheck's final values are read before it (`TableFid.rows`), so it is
-the bus and table phases' follower lead alone. Every other group's error, at `L₀ = 1`, is at most
-`8/|E| = 2^-125` after its grind (`frontErrors`); the bus's fingerprint group, of error
-`2^μ_bus/|E|`, is ground by `μ_bus − 3` bits, and is the lead when it grinds none.
+the bus and table phases' continuation error alone. Every other group's error, at `L₀ = 1`, is at
+most `8/|E| = 2^-125` after its grind (`frontErrors`); the bus's fingerprint group, of error
+`2^μ_bus/|E|`, is ground by `μ_bus − 3` bits, and is the entry error when it grinds none.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
@@ -174,14 +174,15 @@ theorem mul_errE_one (d : ℕ) :
     ((1 : ℕ) : ℝ≥0∞) * KeccakGkr.errE d = (d : ℝ≥0∞) / Fintype.card E := by
   rw [KeccakGkr.errE, Nat.cast_one, one_mul, ENNReal.div_eq_inv_mul, mul_comm]
 
-/-- The Keccak reduction's lead at `L₀ = 1`: its segment and lane challenges. -/
-noncomputable abbrev keccakLead : ℝ≥0∞ := ((1 : ℕ) : ℝ≥0∞) * KeccakGkr.errE 6
+/-- The Keccak reduction's entry error at `L₀ = 1`: its segment and lane challenges. -/
+noncomputable abbrev keccakEntry : ℝ≥0∞ := ((1 : ℕ) : ℝ≥0∞) * KeccakGkr.errE 6
 
-/-- The public input's lead at `L₀ = 1`: its challenge, then the Keccak reduction's lead. -/
-noncomputable abbrev pubLead : ℝ≥0∞ := ((1 : ℕ) : ℝ≥0∞) * ((overE 1 : ℝ≥0) : ℝ≥0∞) + keccakLead
+/-- The public input's entry error at `L₀ = 1`: its challenge, then the Keccak reduction's entry
+error. -/
+noncomputable abbrev pubEntry : ℝ≥0∞ := ((1 : ℕ) : ℝ≥0∞) * ((overE 1 : ℝ≥0) : ℝ≥0∞) + keccakEntry
 
-theorem pubLead_eq : pubLead = ((7 : ℕ) : ℝ≥0∞) / Fintype.card E := by
-  rw [pubLead, keccakLead, mul_errE_one, coe_overE_E, Nat.cast_one, one_mul,
+theorem pubEntry_eq : pubEntry = ((7 : ℕ) : ℝ≥0∞) / Fintype.card E := by
+  rw [pubEntry, keccakEntry, mul_errE_one, coe_overE_E, Nat.cast_one, one_mul,
     ENNReal.div_add_div_same]
   norm_num
 
@@ -234,12 +235,12 @@ noncomputable def pubPart (hS1 : S.ncard ≤ 1) (cl : List Verifier.ColumnClaim)
         PubPre prog s (verifierLayout prog s) (CS prog s S) (toI prog s) (WireHolds prog s) cl
           input pt h)
       (fun cl' h ↦ cl'.length ≤ cl.length + 2 ∧ KeccakPre prog s (CS prog s S) cl' h)
-      εmsg pubLead keccakLead :=
+      εmsg pubEntry keccakEntry :=
   if hout : OutLanesAt s cl pt.toList then
     ((Spec.retInv (pubPhaseSpec prog s (verifierLayout prog s) (CS prog s S) (toI prog s)
         (WireHolds prog s) cl input pt (pubLayoutHyp_verifierLayout prog s)
         (Complete.digestScalars_publicDigest input) (fun _ _ _ ↦ rfl) (L₀ := 1) (fun _ ↦ hS1)
-        (εmax := εmsg) (T := keccakLead))
+        (εmax := εmsg) (T := keccakEntry))
       (fun pc ↦ pc.length ≤ 2) (retOK_publicInputPhase _ _)).mono
       (Pre' := fun h ↦ OutLanesAt s cl pt.toList ∧
         PubPre prog s (verifierLayout prog s) (CS prog s S) (toI prog s) (WireHolds prog s) cl
@@ -257,17 +258,17 @@ theorem frontErrors (hs : s.Admissible prog) :
     abError (leanIsaInstance prog s) 1 < 1 ∧
     (2 : ℝ≥0∞)⁻¹ ^ busGrindingBits (leanIsaInstance prog s).μBus *
       (abError (leanIsaInstance prog s) 1 + 0) ≤ εmsg ∧
-    roundError 1 4 ≤ εmsg ∧ interpLead 1 2 (lambdaError 1) ≤ εmsg ∧
+    roundError 1 4 ≤ εmsg ∧ interpEntry 1 2 (lambdaError 1) ≤ εmsg ∧
     lambdaError 1 + 0 ≤ εmsg ∧ roundError 1 2 + 0 ≤ εmsg ∧ roundError 1 3 ≤ εmsg ∧
-    pubLead ≤ εmsg ∧
-    (2 : ℝ≥0∞)⁻¹ ^ xiGrindBits * (xiError (leanIsaInstance prog s) 1 + sumcheckLead
-      (List.replicate ((verifierLayout prog s).tableLogHeights.foldl max 0) none) pubLead) ≤
+    pubEntry ≤ εmsg ∧
+    (2 : ℝ≥0∞)⁻¹ ^ xiGrindBits * (xiError (leanIsaInstance prog s) 1 + sumcheckEntry
+      (List.replicate ((verifierLayout prog s).tableLogHeights.foldl max 0) none) pubEntry) ≤
         εmsg := by
   have hab : abError (leanIsaInstance prog s) 1 =
       ((2 ^ (leanIsaInstance prog s).μBus : ℕ) : ℝ≥0∞) / Fintype.card E := by
     rw [abError, coe_overE_E, Nat.cast_one, one_mul]
   refine ⟨?_, ?_, le_εmsg (roundError_one 4) (by norm_num), ?_, ?_, ?_,
-    le_εmsg (roundError_one 3) (by norm_num), le_εmsg pubLead_eq (by norm_num), ?_⟩
+    le_εmsg (roundError_one 3) (by norm_num), le_εmsg pubEntry_eq (by norm_num), ?_⟩
   · rw [hab]
     exact div_card_lt_one (Nat.pow_le_pow_right (by norm_num)
       ((μBus_le_of_admissible hs).trans (by norm_num)))
@@ -288,7 +289,7 @@ theorem frontErrors (hs : s.Admissible prog) :
       omega
     obtain ⟨n, hn'⟩ := Nat.exists_eq_succ_of_ne_zero hn
     rw [hn', List.replicate_succ]
-    simp only [sumcheckLead]
+    simp only [sumcheckEntry]
     rw [add_zero, show xiGrindBits = 0 by decide +kernel, pow_zero, one_mul, xiError,
       coe_div_natCard_E, Nat.cast_one, one_mul]
     refine le_εmsg rfl ?_

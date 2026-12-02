@@ -2,8 +2,8 @@
   Snark.Compiler.Bcs.Rom
 
   Knowledge soundness of the Fiat-Shamir transform of an argument whose program is a cut then a
-  final query, from a doom certificate of the program, in the two-oracle random-oracle model, for
-  the extractor of the cut on the adversary's answers.
+  final query, from an invalid-state certificate of the program, in the two-oracle random-oracle
+  model, for the extractor of the cut on the adversary's answers.
 -/
 
 module
@@ -18,9 +18,9 @@ public import Snark.Rom.Cost
 /-!
 # Knowledge soundness in the two-oracle model, from a certificate
 
-`Argument.romKnowledgeSound`: for an argument `A` with a cut contract `K` (`CutContract`: the program is the cut then the final query it returns, a doom certificate of the program doomed at the empty history, and the cut's extractor returning a witness on good runs) whose programs cost at most `n` and grind at most `64` bits (`Resources`), an adversary of at most `Q` queries makes the verifier accept while the extractor of the cut on the adversary's answers (`cutExtractRom`) returns no witness of the relation with probability at most `fsRomError ε δ n Q`, the sum of
+`Argument.romKnowledgeSound`: for an argument `A` with a cut contract `K` (`CutContract`: the program is the cut then the final query it returns, an invalid-state certificate of the program invalid at the empty history, and the cut's extractor returning a witness on good runs) whose programs cost at most `n` and grind at most `64` bits (`Resources`), an adversary of at most `Q` queries makes the verifier accept while the extractor of the cut on the adversary's answers (`cutExtractRom`) returns no witness of the relation with probability at most `fsRomError ε δ n Q`, the sum of
 
-* the random-oracle theorem's `(Q + V) · (ε + 5 (Q + V) / 2^256)`, `V = fsVerifierCalls n`, for one program of all statements (`Seeding.anyProgram`) with the statements' certificates (`Seeding.anyCert`): an accepted proof whose extracted history is not a good run passes through doom at the empty history;
+* the random-oracle theorem's `(Q + V) · (ε + 5 (Q + V) / 2^256)`, `V = fsVerifierCalls n`, for one program of all statements (`Seeding.anyProgram`) with the statements' certificates (`Seeding.anyCert`): an accepted proof whose extracted history is not a good run passes through an invalid state at the empty history;
 * a fresh hit of the final query, `δ` once in all (`prEvent_logged2_hit_le`);
 * a fresh hash answer of the verifier that is a root the replay reads, at most `n / 2` roots (`commits_length_le_of_costs`), so `V · (n / 2) / 2^256` (`prEvent_logged2_roots_le`).
 
@@ -39,10 +39,10 @@ open scoped ENNReal
 
 /-- **The contract of a cut**, for the argument `A`, the relation `Relation`, a round-by-round
 error `ε` and a final query's error `δ`: the program is the cut, then the final query it returns,
-then acceptance; a doom certificate of the program, doomed at the empty history, every escape
-bound within `ε` after its grind, accepting in doom only on good runs; and on a good run whose
-prefix `l₁` the cut returns `r` along, `extract` on `r`'s data and the words committed in `l₁`
-returns a witness. -/
+then acceptance; an invalid-state certificate of the program, invalid at the empty history, every
+escape bound within `ε` after its grind, accepting in an invalid state only on good runs; and on a
+good run whose prefix `l₁` the cut returns `r` along, `extract` on `r`'s data and the words
+committed in `l₁` returns a witness. -/
 structure CutContract (A : Argument) {W : A.Statement → Type}
     (Relation : (x : A.Statement) → W x → Prop) (ε δ : ℝ≥0∞) where
   /-- The cut's data. -/
@@ -60,8 +60,8 @@ structure CutContract (A : Argument) {W : A.Statement → Type}
   Good : A.Statement → List Ev → Prop
   /-- The program's certificate. -/
   cert : ∀ x, CertG (A.program x) (Good x)
-  /-- Doom at the empty history. -/
-  cert_nil : ∀ x, (cert x).D []
+  /-- The invalid state at the empty history. -/
+  cert_nil : ∀ x, (cert x).Invalid []
   /-- Every escape bound, discounted by its grind, is within `ε`. -/
   cert_bound : ∀ x h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * (cert x).ε h ≤ ε
   /-- On a good run the extractor returns a witness. -/
@@ -227,7 +227,7 @@ theorem Argument.romKnowledgeSound (A : Argument) (hσ : A.seeding.Valid)
       (fsVerifierCalls n) := by
     rw [hF]
     exact hVA
-  -- Doom or failure, read off the final log.
+  -- An invalid state or failure, read off the final log.
   have h1 := romSound_logG (σ.anyProgram A.program) (σ.anyCert A.program K.cert hσ) (σ.toSeeds hσ)
     (fun x ↦ σ.rootOk_stmtHistory A.program hσ x) ε (σ.anyCert_bound A.program K.cert hσ K.cert_bound)
     B Q hB (fsVerifierCalls n) hV
@@ -239,7 +239,7 @@ theorem Argument.romKnowledgeSound (A : Argument) (hσ : A.seeding.Valid)
       rcases hb with hb | hb | hb
       · exact absurd hb hf
       · exact absurd hv hb
-      · exact ⟨σ.doomed_of A.program K.cert hσ (c := cacheOf ℓ) hv (List.nil_prefix) trivial
+      · exact ⟨σ.invalidPrefix_of A.program K.cert hσ (c := cacheOf ℓ) hv (List.nil_prefix) trivial
           (K.cert_nil z.1), σ.not_anyG_of A.program hσ (c := cacheOf ℓ) hv hb⟩)
   rw [logExperiment_eq_logged2, prEvent_map, hF] at h1
   -- A fresh hit of the final query, and a fresh root.

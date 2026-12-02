@@ -15,10 +15,10 @@ public import Iop.Statement.Verifier.Knowledge
 /-!
 # Flip probabilities and specifications
 
-* `flipProbLead_le_V`: from a history in doom, if the state is `1` only outside doom and away from a rejection on the round's histories, and the potential covers the allowance at a return at state `0`, the round's flip probability with that allowance is at most the specification's potential (the potential is a supermartingale over the round's challenges, `1` outside doom at its end, and covers the follower's lead at a return in doom). `flipProb_le_V` is the case of no allowance (`flipProbLead_zero`).
-* `rbrSoundRel_of_spec`: a specification of `p` from `h₀`, returning in doom only values failing the output relation, its start in doom out of the language, gives round-by-round soundness of the reduction with the errors `L` on the first round and `εmax` on the others and the specification's follower's lead as the allowance (every proof of work at most `64` bits, so that the specification's discount `2^-b` is the definition's `2^-min(b, 64)`). `rbrSound_of_spec` is WHIR's case, every output accepted and no follower, through `rbrSoundRel_iff`.
-* `rbrSoundRel_false`: from the empty language to the empty relation, a program is round-by-round sound when every round that may return covers the allowance.
-* `Spec.ofRbrSoundRel`: round-by-round soundness of a reduction at every start history satisfying `Good` gives a specification from `Good` outside the language, doom the state `0`, potential the flip probability with the allowance of the round in progress, returning in doom only values failing the output relation. `Spec.ofRbrSound` is WHIR's case.
+* `flipProbCont_le_V`: from a history in an invalid state, if the state is `1` only outside `Invalid` and away from a rejection on the round's histories, and the potential covers the continuation error at a return at state `0`, the round's flip probability with that continuation error is at most the specification's potential (the potential is a supermartingale over the round's challenges, `1` in a valid state at its end, and covers the continuation error at a return in an invalid state). `flipProb_le_V` is the case of no continuation error (`flipProbCont_zero`).
+* `rbrSoundRel_of_spec`: a specification of `p` from `h₀`, returning in an invalid state only values failing the output relation, its start invalid out of the language, gives round-by-round soundness of the reduction with the errors `L` on the first round and `εmax` on the others and the specification's continuation error (every proof of work at most `64` bits, so that the specification's discount `2^-b` is the definition's `2^-min(b, 64)`). `rbrSound_of_spec` is WHIR's case, every output accepted and no continuation error, through `rbrSoundRel_iff`.
+* `rbrSoundRel_false`: from the empty language to the empty relation, a program is round-by-round sound when every round that may return covers the continuation error.
+* `Spec.ofRbrSoundRel`: round-by-round soundness of a reduction at every start history satisfying `Good` gives a specification from `Good` outside the language, `Invalid` the state `0`, potential the flip probability with the continuation error of the round in progress, returning in an invalid state only values failing the output relation. `Spec.ofRbrSound` is WHIR's case.
 -/
 
 namespace Iop
@@ -56,10 +56,10 @@ theorem NoMoves.not_endsMove {m : List Ev} (hm : NoMoves m) (hne : m ≠ []) : �
   rw [List.concat_eq_append, endsMove_append (List.cons_ne_nil _ _)]
   exact hm e (by simp)
 
-/-- **A prover move keeps doom**, read off the move's event. -/
+/-- **A prover move preserves the invalid state**, read off the move's event. -/
 theorem Spec.D_move {p : VerifierProgram α} {Pre : List Ev → Prop} {Post : α → List Ev → Prop}
     {εmax L T : ℝ≥0∞} (S : Spec p Pre Post εmax L T) {h₀ l : List Ev} {e : Ev}
-    (hl : p.Reach h₀ (l ++ [e])) (he : EndsMove [e]) (hD : S.D h₀ l) : S.D h₀ (l ++ [e]) := by
+    (hl : p.Reach h₀ (l ++ [e])) (he : EndsMove [e]) (hD : S.Invalid h₀ l) : S.Invalid h₀ (l ++ [e]) := by
   generalize hL : l ++ [e] = L' at hl
   cases hl with
   | nil => simp at hL
@@ -215,110 +215,111 @@ theorem flipProb_bind_eq (St : List Ev → Prop) (h₀ l : List Ev) (f : α → 
   | .fail, m, _, _ | .read _, m, _, _ | .grind _ _, m, _, _ | .commit _ _ _, m, _, _ => by
     simp only [VerifierProgram.bind, flipProb]
 
-theorem flipProbLead_le_one (St : List Ev → Prop) (T : ℝ≥0∞) (h₀ : List Ev) :
-    ∀ (q : VerifierProgram α) (l : List Ev), flipProbLead St T h₀ q l ≤ 1
+theorem flipProbCont_le_one (St : List Ev → Prop) (T : ℝ≥0∞) (h₀ : List Ev) :
+    ∀ (q : VerifierProgram α) (l : List Ev), flipProbCont St T h₀ q l ≤ 1
   | .sample k, l => by
-    simp only [flipProbLead]
-    exact avg_le_one _ fun c ↦ flipProbLead_le_one St T h₀ (k c) _
+    simp only [flipProbCont]
+    exact avg_le_one _ fun c ↦ flipProbCont_le_one St T h₀ (k c) _
   | .query i ps k, l => by
-    simp only [flipProbLead]
+    simp only [flipProbCont]
     cases answer (h₀ ++ l) i ps with
     | none => exact zero_le
-    | some rows => exact flipProbLead_le_one St T h₀ (k rows) _
+    | some rows => exact flipProbCont_le_one St T h₀ (k rows) _
   | .ret _, l => by
-    simp only [flipProbLead]; split_ifs
+    simp only [flipProbCont]; split_ifs
     exacts [le_rfl, min_le_left _ _]
   | .fail, l | .read _, l | .grind _ _, l | .commit _ _ _, l => by
-    simp only [flipProbLead]; split_ifs <;> simp
+    simp only [flipProbCont]; split_ifs <;> simp
 
-/-- **With no allowance, the flip probability is WHIR's.** -/
-theorem flipProbLead_zero (St : List Ev → Prop) (h₀ : List Ev) :
-    ∀ (q : VerifierProgram α) (l : List Ev), flipProbLead St 0 h₀ q l = flipProb St h₀ q l
+/-- **With no continuation error, the flip probability is WHIR's.** -/
+theorem flipProbCont_zero (St : List Ev → Prop) (h₀ : List Ev) :
+    ∀ (q : VerifierProgram α) (l : List Ev), flipProbCont St 0 h₀ q l = flipProb St h₀ q l
   | .sample k, l => by
-    simp only [flipProbLead, flipProb]
+    simp only [flipProbCont, flipProb]
     congr 1
-    exact Finset.sum_congr rfl fun c _ ↦ flipProbLead_zero St h₀ (k c) _
+    exact Finset.sum_congr rfl fun c _ ↦ flipProbCont_zero St h₀ (k c) _
   | .query i ps k, l => by
-    simp only [flipProbLead, flipProb]
+    simp only [flipProbCont, flipProb]
     cases answer (h₀ ++ l) i ps with
     | none => rfl
-    | some rows => exact flipProbLead_zero St h₀ (k rows) _
-  | .ret _, l => by simp only [flipProbLead, flipProb, min_eq_right zero_le]
+    | some rows => exact flipProbCont_zero St h₀ (k rows) _
+  | .ret _, l => by simp only [flipProbCont, flipProb, min_eq_right zero_le]
   | .fail, l | .read _, l | .grind _ _, l | .commit _ _ _, l => by
-    simp only [flipProbLead, flipProb]
+    simp only [flipProbCont, flipProb]
 
 /-- **The flip probability is at most the potential**: from `l`, if along the round's histories
-the state is `1` only outside doom and away from a rejection, and the potential covers the
-allowance `T` at a return at state `0`, the round ends at state `1`, or returns at state `0`
-counted `min 1 T`, with probability at most the potential. -/
-theorem flipProbLead_le_V {p : VerifierProgram α} {Pre : List Ev → Prop}
+the state is `1` only outside `Invalid` and away from a rejection, and the potential covers the
+continuation error `T` at a return at state `0`, the round ends at state `1`, or returns at state
+`0` counted `min 1 T`, with probability at most the potential. -/
+theorem flipProbCont_le_V {p : VerifierProgram α} {Pre : List Ev → Prop}
     {Post : α → List Ev → Prop} {εmax L T' : ℝ≥0∞} (S : Spec p Pre Post εmax L T')
     (St : List Ev → Prop) (T : ℝ≥0∞) (h₀ l : List Ev)
     (hSt : ∀ m, NoMoves m → p.Reach h₀ (l ++ m) → St (l ++ m) →
-      ¬ S.D h₀ (l ++ m) ∧ p.after (l ++ m) ≠ some .fail)
+      ¬ S.Invalid h₀ (l ++ m) ∧ p.after (l ++ m) ≠ some .fail)
     (hRet : ∀ m a, NoMoves m → p.Reach h₀ (l ++ m) → p.after (l ++ m) = some (.ret a) →
       ¬ St (l ++ m) → min 1 T ≤ S.V h₀ (l ++ m)) :
     ∀ (q : VerifierProgram α) (m : List Ev), NoMoves m → p.Reach h₀ (l ++ m) →
-      p.after (l ++ m) = some q → flipProbLead St T h₀ q (l ++ m) ≤ S.V h₀ (l ++ m)
+      p.after (l ++ m) = some q → flipProbCont St T h₀ q (l ++ m) ≤ S.V h₀ (l ++ m)
   | .sample k, m, hm, hl, ha => by
-    simp only [flipProbLead]
-    calc (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ c : E, flipProbLead St T h₀ (k c) (l ++ m ++ [Ev.sample c])
+    simp only [flipProbCont]
+    calc (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ c : E, flipProbCont St T h₀ (k c) (l ++ m ++ [Ev.sample c])
         ≤ (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ c : E, S.V h₀ (l ++ m ++ [Ev.sample c]) := by
           gcongr with c
-          have h := flipProbLead_le_V S St T h₀ l hSt hRet (k c) (m ++ [Ev.sample c])
+          have h := flipProbCont_le_V S St T h₀ l hSt hRet (k c) (m ++ [Ev.sample c])
             (hm.sample c) (by rw [← List.append_assoc]; exact .sample c hl ha)
             (by rw [← List.append_assoc, after_snoc _ ha]; simp [VerifierProgram.after])
           rwa [← List.append_assoc] at h
       _ ≤ S.V h₀ (l ++ m) := S.sample hl ha
   | .query i ps k, m, hm, hl, ha => by
-    simp only [flipProbLead]
+    simp only [flipProbCont]
     cases hans : answer (h₀ ++ (l ++ m)) i ps with
     | none => exact zero_le
     | some rows =>
       simp only
-      have h := flipProbLead_le_V S St T h₀ l hSt hRet (k rows) (m ++ [Ev.query rows])
+      have h := flipProbCont_le_V S St T h₀ l hSt hRet (k rows) (m ++ [Ev.query rows])
         (hm.query rows) (by rw [← List.append_assoc]; exact .query hl ha hans)
         (by rw [← List.append_assoc, after_snoc _ ha]; simp [VerifierProgram.after])
       rw [← List.append_assoc] at h
       exact h.trans (S.query hl ha hans)
   | .read _, m, hm, hl, ha | .grind _ _, m, hm, hl, ha | .commit _ _ _, m, hm, hl, ha => by
-    simp only [flipProbLead]
+    simp only [flipProbCont]
     split_ifs with hs
     · exact S.moveEnd hl ha trivial (hSt m hm hl hs).1
     · exact zero_le
   | .ret _, m, hm, hl, ha => by
-    simp only [flipProbLead]
+    simp only [flipProbCont]
     split_ifs with hs
     · exact S.retEnd hl ha (hSt m hm hl hs).1
     · exact hRet m _ hm hl ha hs
   | .fail, m, hm, hl, ha => by
-    simp only [flipProbLead]
+    simp only [flipProbCont]
     split_ifs with hs
     · exact absurd ha (hSt m hm hl hs).2
     · exact zero_le
 
-/-- **The flip probability is at most the potential**: `flipProbLead_le_V` with no allowance. -/
+/-- **The flip probability is at most the potential**: `flipProbCont_le_V` with no continuation
+error. -/
 theorem flipProb_le_V {p : VerifierProgram α} {Pre : List Ev → Prop}
     {Post : α → List Ev → Prop} {εmax L T : ℝ≥0∞} (S : Spec p Pre Post εmax L T)
     (St : List Ev → Prop) (h₀ l : List Ev)
     (hSt : ∀ m, NoMoves m → p.Reach h₀ (l ++ m) → St (l ++ m) →
-      ¬ S.D h₀ (l ++ m) ∧ p.after (l ++ m) ≠ some .fail) :
+      ¬ S.Invalid h₀ (l ++ m) ∧ p.after (l ++ m) ≠ some .fail) :
     ∀ (q : VerifierProgram α) (m : List Ev), NoMoves m → p.Reach h₀ (l ++ m) →
       p.after (l ++ m) = some q → flipProb St h₀ q (l ++ m) ≤ S.V h₀ (l ++ m) :=
-  fun q m hm hl ha ↦ flipProbLead_zero St h₀ q _ ▸
-    flipProbLead_le_V S St 0 h₀ l hSt (fun _ _ _ _ _ _ ↦ (min_le_right _ _).trans zero_le) q m hm
+  fun q m hm hl ha ↦ flipProbCont_zero St h₀ q _ ▸
+    flipProbCont_le_V S St 0 h₀ l hSt (fun _ _ _ _ _ _ ↦ (min_le_right _ _).trans zero_le) q m hm
       hl ha
 
-/-- `flipProbLead_le_V` at the history itself. -/
-theorem flipProbLead_le_V₀ {p : VerifierProgram α} {Pre : List Ev → Prop}
+/-- `flipProbCont_le_V` at the history itself. -/
+theorem flipProbCont_le_V₀ {p : VerifierProgram α} {Pre : List Ev → Prop}
     {Post : α → List Ev → Prop} {εmax L T' : ℝ≥0∞} (S : Spec p Pre Post εmax L T')
     (St : List Ev → Prop) (T : ℝ≥0∞) {h₀ l : List Ev} {q : VerifierProgram α}
     (hSt : ∀ m, NoMoves m → p.Reach h₀ (l ++ m) → St (l ++ m) →
-      ¬ S.D h₀ (l ++ m) ∧ p.after (l ++ m) ≠ some .fail)
+      ¬ S.Invalid h₀ (l ++ m) ∧ p.after (l ++ m) ≠ some .fail)
     (hRet : ∀ m a, NoMoves m → p.Reach h₀ (l ++ m) → p.after (l ++ m) = some (.ret a) →
       ¬ St (l ++ m) → min 1 T ≤ S.V h₀ (l ++ m))
-    (hl : p.Reach h₀ l) (ha : p.after l = some q) : flipProbLead St T h₀ q l ≤ S.V h₀ l := by
-  simpa using flipProbLead_le_V S St T h₀ l hSt hRet q [] noMoves_nil (by simpa using hl)
+    (hl : p.Reach h₀ l) (ha : p.after l = some q) : flipProbCont St T h₀ q l ≤ S.V h₀ l := by
+  simpa using flipProbCont_le_V S St T h₀ l hSt hRet q [] noMoves_nil (by simpa using hl)
     (by simpa using ha)
 
 /-- `flipProb_le_V` at the history itself. -/
@@ -326,7 +327,7 @@ theorem flipProb_le_V₀ {p : VerifierProgram α} {Pre : List Ev → Prop}
     {Post : α → List Ev → Prop} {εmax L T : ℝ≥0∞} (S : Spec p Pre Post εmax L T)
     (St : List Ev → Prop) {h₀ l : List Ev} {q : VerifierProgram α}
     (hSt : ∀ m, NoMoves m → p.Reach h₀ (l ++ m) → St (l ++ m) →
-      ¬ S.D h₀ (l ++ m) ∧ p.after (l ++ m) ≠ some .fail)
+      ¬ S.Invalid h₀ (l ++ m) ∧ p.after (l ++ m) ≠ some .fail)
     (hl : p.Reach h₀ l) (ha : p.after l = some q) : flipProb St h₀ q l ≤ S.V h₀ l := by
   simpa using flipProb_le_V S St h₀ l hSt q [] noMoves_nil (by simpa using hl) (by simpa using ha)
 
@@ -339,76 +340,76 @@ theorem flipProb_zero_of_not {St : List Ev → Prop} {h₀ l : List Ev} {q : Ver
   | query i ps k => exact absurd rfl (hq.2 i ps k)
   | _ => simp [flipProb, hs]
 
-/-- **With the state `0` throughout**, the flip probability is at most the allowance. -/
-theorem flipProbLead_false_le (T : ℝ≥0∞) (h₀ : List Ev) :
-    ∀ (q : VerifierProgram α) (l : List Ev), flipProbLead (fun _ ↦ False) T h₀ q l ≤ min 1 T
+/-- **With the state `0` throughout**, the flip probability is at most the continuation error. -/
+theorem flipProbCont_false_le (T : ℝ≥0∞) (h₀ : List Ev) :
+    ∀ (q : VerifierProgram α) (l : List Ev), flipProbCont (fun _ ↦ False) T h₀ q l ≤ min 1 T
   | .sample k, l => by
-    simp only [flipProbLead]
+    simp only [flipProbCont]
     calc _ ≤ (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ _c : E, min 1 T := by
           gcongr with c
-          exact flipProbLead_false_le T h₀ (k c) _
+          exact flipProbCont_false_le T h₀ (k c) _
       _ = min 1 T := by
         rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, ← mul_assoc,
           ENNReal.inv_mul_cancel (by simp) (by simp), one_mul]
   | .query i ps k, l => by
-    simp only [flipProbLead]
+    simp only [flipProbCont]
     cases answer (h₀ ++ l) i ps with
     | none => exact zero_le
-    | some rows => exact flipProbLead_false_le T h₀ (k rows) _
-  | .ret _, l => by simp [flipProbLead]
-  | .fail, l | .read _, l | .grind _ _, l | .commit _ _ _, l => by simp [flipProbLead]
+    | some rows => exact flipProbCont_false_le T h₀ (k rows) _
+  | .ret _, l => by simp [flipProbCont]
+  | .fail, l | .read _, l | .grind _ _, l | .commit _ _ _, l => by simp [flipProbCont]
 
 /-- **With the state `0` throughout and no return within the round**, the flip probability is
 `0`. -/
-theorem flipProbLead_false_eq_zero (T : ℝ≥0∞) (h₀ : List Ev) :
+theorem flipProbCont_false_eq_zero (T : ℝ≥0∞) (h₀ : List Ev) :
     ∀ (q : VerifierProgram α) (l : List Ev), (∀ m a, NoMoves m → q.after m ≠ some (.ret a)) →
-      flipProbLead (fun _ ↦ False) T h₀ q l = 0
+      flipProbCont (fun _ ↦ False) T h₀ q l = 0
   | .sample k, l, h => by
-    simp only [flipProbLead]
+    simp only [flipProbCont]
     refine mul_eq_zero_of_right _ (Finset.sum_eq_zero fun c _ ↦ ?_)
-    refine flipProbLead_false_eq_zero T h₀ (k c) _ fun m a hm ↦ ?_
+    refine flipProbCont_false_eq_zero T h₀ (k c) _ fun m a hm ↦ ?_
     refine h (Ev.sample c :: m) a (fun e he ↦ ?_)
     rcases List.mem_cons.1 he with rfl | he
     · simp [EndsMove]
     · exact hm e he
   | .query i ps k, l, h => by
-    simp only [flipProbLead]
+    simp only [flipProbCont]
     cases answer (h₀ ++ l) i ps with
     | none => rfl
     | some rows =>
-      refine flipProbLead_false_eq_zero T h₀ (k rows) _ fun m a hm ↦ ?_
+      refine flipProbCont_false_eq_zero T h₀ (k rows) _ fun m a hm ↦ ?_
       refine h (Ev.query rows :: m) a (fun e he ↦ ?_)
       rcases List.mem_cons.1 he with rfl | he
       · simp [EndsMove]
       · exact hm e he
   | .ret a, l, h => absurd (by simp [VerifierProgram.after]) (h [] a noMoves_nil)
   | .fail, l, _ | .read _, l, _ | .grind _ _, l, _ | .commit _ _ _, l, _ => by
-    simp [flipProbLead]
+    simp [flipProbCont]
 
 /-! ## From specifications to round-by-round soundness -/
 
 /-- At a rejection, the flip probability is the state. -/
-theorem flipProbLead_fail {St : List Ev → Prop} {T : ℝ≥0∞} {h₀ l : List Ev} (hs : ¬ St l) :
-    flipProbLead St T h₀ (.fail : VerifierProgram α) l = 0 := by
-  simp [flipProbLead, hs]
+theorem flipProbCont_fail {St : List Ev → Prop} {T : ℝ≥0∞} {h₀ l : List Ev} (hs : ¬ St l) :
+    flipProbCont St T h₀ (.fail : VerifierProgram α) l = 0 := by
+  simp [flipProbCont, hs]
 
 open Classical in
 /-- **Round-by-round soundness of a reduction from a specification** of `p` from the one start
-history `h₀`, in which `p` returns in doom only values failing `Out`, starting in doom out of the
-language: the state is the language on the empty history and, after it, outside doom and away from
-a rejection; errors `L` on the first round and `εmax` on the others, the allowance the
-specification's follower's lead `T`, every proof of work at most `64` bits. -/
+history `h₀`, in which `p` returns in an invalid state only values failing `Out`, starting in an
+invalid state out of the language: the state is the language on the empty history and, after it,
+outside `Invalid` and away from a rejection; errors `L` on the first round and `εmax` on the
+others, the specification's continuation error `T`, every proof of work at most `64` bits. -/
 theorem rbrSoundRel_of_spec {p : VerifierProgram α} {h₀ : List Ev} {Pre : List Ev → Prop}
     {Post : α → List Ev → Prop} {Lang : Prop} {Out : α → Prop} {εmax L T : ℝ≥0∞}
     (S : Spec p (fun h ↦ h = h₀ ∧ Pre h) Post εmax L T) (hPre : ¬ Lang → Pre h₀)
     (hPost : ∀ a h, Post a h → ¬ Out a) (hg : ∀ l b k, p.after l = some (.grind b k) → b ≤ 64) :
     RbrSoundRel p h₀ Lang Out (fun l ↦ if l = [] then L else εmax) T := by
-  let St : List Ev → Prop := fun l ↦ if l = [] then Lang else ¬ S.D h₀ l ∧ p.after l ≠ some .fail
-  have hD0 : ¬ Lang → S.D h₀ [] := fun h ↦ S.start_D h₀ ⟨rfl, hPre h⟩
-  have hSt : ∀ l, l ≠ [] → (St l ↔ ¬ S.D h₀ l ∧ p.after l ≠ some .fail) := fun l hl ↦ by
+  let St : List Ev → Prop := fun l ↦ if l = [] then Lang else ¬ S.Invalid h₀ l ∧ p.after l ≠ some .fail
+  have hD0 : ¬ Lang → S.Invalid h₀ [] := fun h ↦ S.start_invalid h₀ ⟨rfl, hPre h⟩
+  have hSt : ∀ l, l ≠ [] → (St l ↔ ¬ S.Invalid h₀ l ∧ p.after l ≠ some .fail) := fun l hl ↦ by
     simp [St, hl]
-  -- At state `0`, the history is in doom or rejected.
-  have hD : ∀ {l : List Ev}, ¬ St l → S.D h₀ l ∨ p.after l = some .fail := by
+  -- At state `0`, the history is in an invalid state or rejected.
+  have hD : ∀ {l : List Ev}, ¬ St l → S.Invalid h₀ l ∨ p.after l = some .fail := by
     intro l hn
     by_cases h0 : l = []
     · subst h0; exact .inl (hD0 (by simpa [St] using hn))
@@ -416,7 +417,7 @@ theorem rbrSoundRel_of_spec {p : VerifierProgram α} {h₀ : List Ev} {Pre : Lis
       exact hn ((hSt l h0).2 (not_or.1 hc))
   refine ⟨{ St := St, empty := by simp [St], move := ?_, full := ?_ }, ?_⟩
   · intro l e hl he hn
-    have hDl : S.D h₀ l := (hD hn).resolve_right (reach_snoc_prefix hl).2
+    have hDl : S.Invalid h₀ l := (hD hn).resolve_right (reach_snoc_prefix hl).2
     rw [hSt _ (by simp)]
     exact fun h ↦ h.1 (S.D_move hl he hDl)
   · intro l a hl ha ho
@@ -426,18 +427,19 @@ theorem rbrSoundRel_of_spec {p : VerifierProgram α} {h₀ : List Ev} {Pre : Lis
     · exact absurd (ha.symm.trans h) (by simp)
   · intro l q hl hb ha hn hlt
     by_contra hL
-    -- On the round's histories, the state is `1` only outside doom.
+    -- On the round's histories, the state is `1` only outside `Invalid`.
     have hSt' : ∀ m, NoMoves m → p.Reach h₀ (l ++ m) → St (l ++ m) →
-        ¬ S.D h₀ (l ++ m) ∧ p.after (l ++ m) ≠ some .fail := fun m _ _ hs ↦ by
+        ¬ S.Invalid h₀ (l ++ m) ∧ p.after (l ++ m) ≠ some .fail := fun m _ _ hs ↦ by
       by_cases h0 : l ++ m = []
       · rw [h0] at hs ⊢; exact absurd (by simpa [St] using hs) hL
       · exact (hSt _ h0).1 hs
-    -- A return at state `0` is in doom, where the potential covers the allowance.
+    -- A return at state `0` is in an invalid state, where the potential covers the continuation
+    -- error.
     have hRet : ∀ m a, NoMoves m → p.Reach h₀ (l ++ m) → p.after (l ++ m) = some (.ret a) →
         ¬ St (l ++ m) → min 1 T ≤ S.V h₀ (l ++ m) := fun m a _ hr ha' hs ↦
-      S.retDoom hr ha' ((hD hs).resolve_right (by rw [ha']; simp))
+      S.retInvalid hr ha' ((hD hs).resolve_right (by rw [ha']; simp))
     rcases hD hn with hDl | hf
-    · have hle := flipProbLead_le_V₀ S St T hSt' hRet hl ha
+    · have hle := flipProbCont_le_V₀ S St T hSt' hRet hl ha
       rcases hb with rfl | hm
       · have := S.start_V h₀ ⟨rfl, hPre hL⟩
         simp only [grindDiscount_nil, one_mul, ↓reduceIte] at hlt
@@ -449,26 +451,26 @@ theorem rbrSoundRel_of_spec {p : VerifierProgram α} {h₀ : List Ev} {Pre : Lis
         exact absurd ((mul_le_mul_of_nonneg_left hle zero_le).trans hbd) (not_le.2 hlt)
     · rw [ha, Option.some.injEq] at hf
       subst hf
-      rw [flipProbLead_fail hn, mul_zero] at hlt
+      rw [flipProbCont_fail hn, mul_zero] at hlt
       exact absurd hlt (not_lt.2 zero_le)
 
 /-- **WHIR's round-by-round soundness** is round-by-round soundness of a reduction with every
-output accepted and no allowance. -/
+output accepted and no continuation error. -/
 theorem rbrSoundRel_iff {p : VerifierProgram α} {h₀ : List Ev} {Lang : Prop}
     {ε : List Ev → ℝ≥0∞} : RbrSoundRel p h₀ Lang (fun _ ↦ True) ε 0 ↔ RbrSound p h₀ Lang ε := by
   constructor
   · rintro ⟨S, hS⟩
     refine ⟨⟨S.St, S.empty, S.move, fun hl ha ↦ S.full hl ha trivial⟩,
       fun hl hb ha hn hlt ↦ hS hl hb ha hn ?_⟩
-    rwa [flipProbLead_zero]
+    rwa [flipProbCont_zero]
   · rintro ⟨S, hS⟩
     refine ⟨⟨S.St, S.empty, S.move, fun hl ha _ ↦ S.full hl ha⟩,
       fun hl hb ha hn hlt ↦ hS hl hb ha hn ?_⟩
-    rwa [← flipProbLead_zero]
+    rwa [← flipProbCont_zero]
 
 /-- **Round-by-round soundness from a specification** of `p` from the one start history `h₀`, in
-which `p` never accepts in doom, starting in doom out of the language: `rbrSoundRel_of_spec` with
-every output accepted and no follower. -/
+which `p` never accepts in an invalid state, starting in an invalid state out of the language:
+`rbrSoundRel_of_spec` with every output accepted and no continuation error. -/
 theorem rbrSound_of_spec {p : VerifierProgram α} {h₀ : List Ev} {Pre : List Ev → Prop}
     {Post : α → List Ev → Prop} {Lang : Prop} {εmax L : ℝ≥0∞}
     (S : Spec p (fun h ↦ h = h₀ ∧ Pre h) Post εmax L 0) (hPre : ¬ Lang → Pre h₀)
@@ -477,8 +479,8 @@ theorem rbrSound_of_spec {p : VerifierProgram α} {h₀ : List Ev} {Pre : List E
   rbrSoundRel_iff.1 (rbrSoundRel_of_spec S hPre (fun a h hp _ ↦ hPost a h hp) hg)
 
 /-- **A reduction from the empty language to the empty relation** is round-by-round sound, at state
-`0` throughout, when every round that may return is within its error with the allowance charged at
-the return, discounted by the round's proof of work. -/
+`0` throughout, when every round that may return is within its error with the continuation error
+charged at the return, discounted by the round's proof of work. -/
 theorem rbrSoundRel_false {p : VerifierProgram α} {h₀ : List Ev} {ε : List Ev → ℝ≥0∞}
     {T : ℝ≥0∞}
     (ht : ∀ l, (l = [] ∨ EndsMove l) → p.MayReturnFrom l → grindDiscount l * min 1 T ≤ ε l) :
@@ -487,10 +489,10 @@ theorem rbrSoundRel_false {p : VerifierProgram α} {h₀ : List Ev} {ε : List E
   intro l q _ hb ha _ hlt
   refine absurd hlt (not_lt.2 ?_)
   by_cases hr : p.MayReturnFrom l
-  · exact (mul_le_mul_of_nonneg_left (flipProbLead_false_le T h₀ q l) zero_le).trans
+  · exact (mul_le_mul_of_nonneg_left (flipProbCont_false_le T h₀ q l) zero_le).trans
       (ht l hb hr)
-  · have h0 : flipProbLead (fun _ ↦ False) T h₀ q l = 0 :=
-      flipProbLead_false_eq_zero T h₀ q l fun m a hm hq ↦
+  · have h0 : flipProbCont (fun _ ↦ False) T h₀ q l = 0 :=
+      flipProbCont_false_eq_zero T h₀ q l fun m a hm hq ↦
         hr ⟨m, a, hm, by simpa [VerifierProgram.after_append, ha] using hq⟩
     simp only [h0, mul_zero]
     exact zero_le
@@ -507,52 +509,52 @@ theorem RbrSoundRel.state_spec {p : VerifierProgram α} {h₀ : List Ev} {Lang :
     {Out : α → Prop} {ε : List Ev → ℝ≥0∞} {T : ℝ≥0∞} (h : RbrSoundRel p h₀ Lang Out ε T)
     {l : List Ev} {q : VerifierProgram α} (hl : p.Reach h₀ l) (hb : l = [] ∨ EndsMove l)
     (ha : p.after l = some q) (hn : ¬ h.state.St l)
-    (hlt : ε l < grindDiscount l * flipProbLead h.state.St T h₀ q l) : Lang :=
+    (hlt : ε l < grindDiscount l * flipProbCont h.state.St T h₀ q l) : Lang :=
   Classical.choose_spec h hl hb ha hn hlt
 
-/-- The flip probability, with the allowance `T`, of the round in progress at `l`. -/
-noncomputable def flipVLead (St : List Ev → Prop) (T : ℝ≥0∞) (h₀ : List Ev)
+/-- The flip probability, with the continuation error `T`, of the round in progress at `l`. -/
+noncomputable def flipVCont (St : List Ev → Prop) (T : ℝ≥0∞) (h₀ : List Ev)
     (p : VerifierProgram α) (l : List Ev) : ℝ≥0∞ :=
   match p.after l with
-  | some q => flipProbLead St T h₀ q l
+  | some q => flipProbCont St T h₀ q l
   | none => 1
 
-theorem flipVLead_of_after {St : List Ev → Prop} {T : ℝ≥0∞} {h₀ l : List Ev}
+theorem flipVCont_of_after {St : List Ev → Prop} {T : ℝ≥0∞} {h₀ l : List Ev}
     {p q : VerifierProgram α} (ha : p.after l = some q) :
-    flipVLead St T h₀ p l = flipProbLead St T h₀ q l := by
-  simp [flipVLead, ha]
+    flipVCont St T h₀ p l = flipProbCont St T h₀ q l := by
+  simp [flipVCont, ha]
 
-theorem flipVLead_le_one (St : List Ev → Prop) (T : ℝ≥0∞) (h₀ : List Ev) (p : VerifierProgram α)
-    (l : List Ev) : flipVLead St T h₀ p l ≤ 1 := by
-  unfold flipVLead
+theorem flipVCont_le_one (St : List Ev → Prop) (T : ℝ≥0∞) (h₀ : List Ev) (p : VerifierProgram α)
+    (l : List Ev) : flipVCont St T h₀ p l ≤ 1 := by
+  unfold flipVCont
   split
-  · exact flipProbLead_le_one St T h₀ _ _
+  · exact flipProbCont_le_one St T h₀ _ _
   · exact le_rfl
 
 open Classical in
 /-- **A specification from round-by-round soundness of a reduction** at every start history
-satisfying `Good`: from `Good` outside the language, doom is the state `0` and the potential the
-flip probability, with the allowance `T`, of the round in progress; where the reduction returns in
-doom, its value fails `Out`. The first round is within `L`, the others within `εmax`, the
-follower's lead `T`. -/
+satisfying `Good`: from `Good` outside the language, the invalid state is the state `0` and the
+potential the flip probability, with the continuation error `T`, of the round in progress; where
+the reduction returns in an invalid state, its value fails `Out`. The first round is within `L`,
+the others within `εmax`, the continuation error `T`. -/
 noncomputable def Spec.ofRbrSoundRel {p : VerifierProgram α} {Good Lang : List Ev → Prop}
     {Out : List Ev → α → Prop} {ε : List Ev → ℝ≥0∞} {εmax L T : ℝ≥0∞}
     (hR : ∀ h₀, Good h₀ → RbrSoundRel p h₀ (Lang h₀) (Out h₀) ε T) (hL : ε [] ≤ L)
     (hε : ∀ l, l ≠ [] → ε l ≤ εmax) :
     Spec p (fun h ↦ Good h ∧ ¬ Lang h)
       (fun a h ↦ ∃ h₀ l, h = h₀ ++ l ∧ Good h₀ ∧ ¬ Out h₀ a) εmax L T where
-  D h₀ l := if h : Good h₀ ∧ ¬ Lang h₀ then ¬ (hR h₀ h.1).state.St l else False
-  V h₀ l := if h : Good h₀ ∧ ¬ Lang h₀ then flipVLead (hR h₀ h.1).state.St T h₀ p l else 1
+  Invalid h₀ l := if h : Good h₀ ∧ ¬ Lang h₀ then ¬ (hR h₀ h.1).state.St l else False
+  V h₀ l := if h : Good h₀ ∧ ¬ Lang h₀ then flipVCont (hR h₀ h.1).state.St T h₀ p l else 1
   le_one h₀ l := by
     split_ifs
-    · exact flipVLead_le_one _ _ _ _ _
+    · exact flipVCont_le_one _ _ _ _ _
     · exact le_rfl
-  start_D h₀ hp := by
+  start_invalid h₀ hp := by
     rw [dite_eq_left hp]
     exact fun h ↦ hp.2 ((hR h₀ hp.1).state.empty.1 h)
   start_V h₀ hp := by
     have h0 : p.after [] = some p := by simp [after]
-    rw [dite_eq_left hp, flipVLead_of_after h0]
+    rw [dite_eq_left hp, flipVCont_of_after h0]
     have hn : ¬ (hR h₀ hp.1).state.St [] := fun h ↦ hp.2 ((hR h₀ hp.1).state.empty.1 h)
     refine le_trans (not_lt.1 fun h ↦ hp.2 ?_) hL
     refine (hR h₀ hp.1).state_spec .nil (.inl rfl) h0 hn ?_
@@ -568,52 +570,52 @@ noncomputable def Spec.ofRbrSoundRel {p : VerifierProgram α} {Good Lang : List 
     exact (hR _ hp.1).state.move (.commit word hl ha hw) (by simp [EndsMove]) hD
   sample {h₀ l k} hl ha := by
     split_ifs with hp
-    · rw [flipVLead_of_after ha]
-      simp only [flipProbLead]
+    · rw [flipVCont_of_after ha]
+      simp only [flipProbCont]
       refine le_of_eq (congrArg _ (Finset.sum_congr rfl fun c _ ↦ ?_))
-      exact flipVLead_of_after (by rw [after_snoc _ ha]; simp [VerifierProgram.after])
+      exact flipVCont_of_after (by rw [after_snoc _ ha]; simp [VerifierProgram.after])
     · exact avg_le_one _ fun _ ↦ le_rfl
   query {h₀ l i ps k rows} hl ha hans := by
     split_ifs with hp
-    · rw [flipVLead_of_after ha, flipVLead_of_after (q := k rows)
+    · rw [flipVCont_of_after ha, flipVCont_of_after (q := k rows)
         (by rw [after_snoc _ ha]; simp [VerifierProgram.after])]
-      simp only [flipProbLead, hans]
+      simp only [flipProbCont, hans]
       exact le_rfl
     · exact le_rfl
   moveEnd {h₀ l q} hl ha hm hD := by
     split_ifs at hD ⊢ with hp
-    · rw [flipVLead_of_after ha]
+    · rw [flipVCont_of_after ha]
       have hs := not_not.1 hD
       cases q with
-      | read k => simp [flipProbLead, hs]
-      | grind b k => simp [flipProbLead, hs]
-      | commit ht w k => simp [flipProbLead, hs]
+      | read k => simp [flipProbCont, hs]
+      | grind b k => simp [flipProbCont, hs]
+      | commit ht w k => simp [flipProbCont, hs]
       | _ => simp [IsMove] at hm
     · exact le_rfl
   retEnd {h₀ l a} hl ha hD := by
     split_ifs at hD ⊢ with hp
-    · rw [flipVLead_of_after ha]
-      simp [flipProbLead, not_not.1 hD]
+    · rw [flipVCont_of_after ha]
+      simp [flipProbCont, not_not.1 hD]
     · exact le_rfl
-  retDoom {h₀ l a} hl ha hD := by
+  retInvalid {h₀ l a} hl ha hD := by
     split_ifs at hD ⊢ with hp
-    rw [flipVLead_of_after ha]
-    simp [flipProbLead, hD]
+    rw [flipVCont_of_after ha]
+    simp [flipProbCont, hD]
   post {h₀ l a} hl ha hD := by
     split_ifs at hD with hp
     exact ⟨h₀, l, rfl, hp.1, fun ho ↦ hD ((hR _ hp.1).state.full hl ha ho)⟩
   bound {h₀ l} hl hne hm hD := by
     split_ifs at hD ⊢ with hp
     obtain ⟨q, hq⟩ := hl.after_isSome
-    rw [flipVLead_of_after hq]
-    have hle : grindDiscount l * flipProbLead (hR h₀ hp.1).state.St T h₀ q l ≤ ε l :=
+    rw [flipVCont_of_after hq]
+    have hle : grindDiscount l * flipProbCont (hR h₀ hp.1).state.St T h₀ q l ≤ ε l :=
       not_lt.1 fun h ↦ hp.2 ((hR h₀ hp.1).state_spec hl (.inr hm) hq hD h)
     exact ((mul_le_mul_of_nonneg_right (pow_grindBits_le l) zero_le).trans hle).trans
       (hε l hne)
 
 /-- **A specification from round-by-round soundness** at every start history satisfying `Good`:
-`Spec.ofRbrSoundRel` with every output accepted and no follower; the program never accepts in
-doom. -/
+`Spec.ofRbrSoundRel` with every output accepted and no continuation error; the program never
+accepts in an invalid state. -/
 noncomputable def Spec.ofRbrSound {p : VerifierProgram α} {Good Lang : List Ev → Prop}
     {ε : List Ev → ℝ≥0∞} {εmax L : ℝ≥0∞}
     (hR : ∀ h₀, Good h₀ → RbrSound p h₀ (Lang h₀) ε) (hL : ε [] ≤ L)

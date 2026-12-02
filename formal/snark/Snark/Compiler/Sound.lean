@@ -15,11 +15,12 @@ public import Iop.Interface.ClaimReduction.Refuting
 /-!
 # The compiled IOP's specification
 
-The compiled verifier's run up to the opening (`openingClaims`) is specified from no doom to the
-opening's pooled relation (`prefixSpec`), and the opening is sequenced after it (`appendOpening`):
+The compiled verifier's run up to the opening (`openingClaims`) is specified from no invalid state
+to the opening's pooled relation (`prefixSpec`), and the opening is sequenced after it
+(`appendOpening`):
 
 1. the root (`rootSpec`, the scheme's commitment, one commitment of the root's shape) creates the
-   doom `RootDoom`: the commitments are the root alone;
+   invalid state `RootInvalid`: the commitments are the root alone;
 2. the OOD sample (`commitOodSpec`), its point's group charged `C(L, 2)·μ/|E|` after its grind,
    within the scheme's error by its OOD row; then at most one candidate answers the OOD claim
    (`oodCands`);
@@ -27,15 +28,16 @@ opening's pooled relation (`prefixSpec`), and the opening is sequenced after it 
    one),
    with the root's word and shape carried along (`RootIs`; a scalar-only program commits nothing,
    `ScalarOnly.reach_commits`), refutes it; the OOD claim refutes every other candidate
-   (`exists_violated_of_ood`), which is the pooled relation (`OpenPre`). The reduction's lead is
-   charged at the OOD answer's boundary, and its last group carries the opening's lead for at most
-   `maxClaims` claims;
+   (`exists_violated_of_ood`), which is the pooled relation (`OpenPre`). The reduction's entry
+   error is charged at the OOD answer's boundary, and its last group carries the opening's entry
+   error for at most `maxClaims` claims;
 4. `appendOpening`: any opening specified from the pooled relation, with the scheme's error and
-   lead `C.lead μ R J` for `J` claims, follows.
+   entry error `C.entryError μ R J` for `J` claims, follows.
 
-`Spec.anchor` restricts a specification from no doom to runs from the empty history, past it, so
-that where the compiled verifier returns in doom the history is the whole run: the split where the
-opening starts is the one where `openingClaims` returned (`ret_prefix_unique`).
+`Spec.anchor` restricts a specification from no invalid state to runs from the empty history, past
+it, so that where the compiled verifier returns in an invalid state the history is the whole run:
+the split where the opening starts is the one where `openingClaims` returned
+(`ret_prefix_unique`).
 
 The multiaffine weights (`isMultiaffine_eqEval_any`, `isMultiaffine_of_multilinear`) are shared
 with an instance's soundness assembly.
@@ -175,16 +177,16 @@ theorem _root_.Iop.ScalarOnly.keep {p : VerifierProgram α} (hp : ScalarOnly p)
 /-! ## Anchoring at the root -/
 
 open Classical in
-/-- **Anchoring at the root**: a specification from no doom, its doom kept to runs from the empty
-history past their start, so that where the program returns in doom the history is a whole run
-of it to that value. -/
+/-- **Anchoring at the root**: a specification from no invalid state, its invalid state kept to
+runs from the empty history past their start, so that where the program returns in an invalid
+state the history is a whole run of it to that value. -/
 noncomputable def _root_.Iop.Spec.anchor {p : VerifierProgram α}
     {Post : α → List Ev → Prop} {εmax L T : ℝ≥0∞} (S : Spec p (fun _ ↦ False) Post εmax L T) :
     Spec p (fun _ ↦ False) (fun a h ↦ Post a h ∧ p.after h = some (.ret a)) εmax L T where
-  D h₀ l := S.D h₀ l ∧ h₀ = [] ∧ l ≠ []
+  Invalid h₀ l := S.Invalid h₀ l ∧ h₀ = [] ∧ l ≠ []
   V h₀ l := if h₀ = [] ∧ l ≠ [] then S.V h₀ l else 1
   le_one h₀ l := by split_ifs; exacts [S.le_one _ _, le_rfl]
-  start_D _ h := h.elim
+  start_invalid _ h := h.elim
   start_V _ h := h.elim
   read x hl ha hD := ⟨S.read x hl ha hD.1, hD.2.1, by simp⟩
   grind hl ha hD := ⟨S.grind hl ha hD.1, hD.2.1, by simp⟩
@@ -219,9 +221,9 @@ noncomputable def _root_.Iop.Spec.anchor {p : VerifierProgram α}
     · rw [ite_eq_left hc]
       exact S.retEnd hl ha fun hd ↦ hD ⟨hd, hc⟩
     · rw [ite_eq_right hc]
-  retDoom {h₀ l a} hl ha hD := by
+  retInvalid {h₀ l a} hl ha hD := by
     rw [ite_eq_left hD.2]
-    exact S.retDoom hl ha hD.1
+    exact S.retInvalid hl ha hD.1
   post {h₀ l a} hl ha hD := by
     obtain ⟨hd, rfl, -⟩ := hD
     exact ⟨S.post hl ha hd, by simpa using ha⟩
@@ -229,11 +231,12 @@ noncomputable def _root_.Iop.Spec.anchor {p : VerifierProgram α}
     rw [ite_eq_left hD.2]
     exact S.bound hl hne hm hD.1
 
-/-- The anchored doom is the doom past the start of a run from the empty history. -/
+/-- The anchored invalid state is the invalid state past the start of a run from the empty
+history. -/
 theorem _root_.Iop.Spec.anchor_D {p : VerifierProgram α}
     {Post : α → List Ev → Prop} {εmax L T : ℝ≥0∞}
     (S : Spec p (fun _ ↦ False) Post εmax L T) (h₀ l : List Ev) :
-    S.anchor.D h₀ l ↔ S.D h₀ l ∧ h₀ = [] ∧ l ≠ [] := Iff.rfl
+    S.anchor.Invalid h₀ l ↔ S.Invalid h₀ l ∧ h₀ = [] ∧ l ≠ [] := Iff.rfl
 
 /-! ## The root -/
 
@@ -262,17 +265,18 @@ open Iop.PolyCommitment
 
 variable {C : PolyCommitment}
 
-/-- **The root with any postcondition**: from no doom, the doom after the root is `Post ()`,
-created by the commitment. The boundary after the root carries the follower's lead `T`. -/
+/-- **The root with any postcondition**: from no invalid state, the invalid state after the root
+is `Post ()`, created by the commitment. The boundary after the root carries the continuation
+error `T`. -/
 noncomputable def _root_.Iop.PolyCommitment.rootSpec (hC : C.Sound) {μ R : ℕ} (hadm : C.Admissible μ R)
     (Post : Unit → List Ev → Prop) {εmax T : ℝ≥0∞} (hT : T ≤ εmax) :
     Spec (C.commit μ R) (fun _ ↦ False) Post εmax 0 T :=
   Spec.congr (hC.commit_eq hadm).symm (Spec.commitP _ _ (fun _ _ h _ ↦ h.elim) hT)
 
-/-- The doom of the root, right after it: the postcondition. -/
+/-- The invalid state of the root, right after it: the postcondition. -/
 theorem _root_.Iop.PolyCommitment.rootSpec_D (hC : C.Sound) {μ R : ℕ} (hadm : C.Admissible μ R)
     (Post : Unit → List Ev → Prop) {εmax T : ℝ≥0∞} (hT : T ≤ εmax) (h₀ : List Ev) (e : Ev) :
-    (rootSpec hC hadm Post hT).D h₀ [e] ↔ Post () (h₀ ++ [e]) := by
+    (rootSpec hC hadm Post hT).Invalid h₀ [e] ↔ Post () (h₀ ++ [e]) := by
   rw [rootSpec, Spec.congr_D]
   exact Iff.rfl
 
@@ -294,18 +298,18 @@ def OpenPre (C : PolyCommitment) (μ R : ℕ) (Valid : Column μ → Prop) (cs :
 
 open Classical in
 /-- **The opening after the claims**: a program `p` returning claims, specified to the opening's
-precondition with an invariant `X` and the follower's lead the opening's for `C.maxClaims`
-claims, then an opening `op` specified from the pooled relation with the scheme's error and lead
-`C.lead μ R J` for `J` claims. -/
+precondition with an invariant `X` and the opening's entry error for `C.maxClaims` claims as
+continuation error, then an opening `op` specified from the pooled relation with the scheme's
+error and entry error `C.entryError μ R J` for `J` claims. -/
 noncomputable def appendOpening {C : PolyCommitment} (hC : C.Sound) {μ R : ℕ}
     {Valid : Column μ → Prop} {p : VerifierProgram (List StackClaim)} {Pre : List Ev → Prop}
     {X : List StackClaim → List Ev → Prop} {Q : β → List Ev → Prop} {ε Lp : ℝ≥0∞}
     (op : List StackClaim → VerifierProgram β)
     (S : Spec p Pre (fun cs h ↦ OpenPre C μ R Valid cs h ∧ X cs h) ε Lp
-      (C.lead μ R C.maxClaims))
+      (C.entryError μ R C.maxClaims))
     (F : ∀ cs, Fit C μ cs → Spec (op cs)
       (fun h ↦ C.Pooled μ R cs (fun q ↦ ¬ Valid q) (commits h) ∧ X cs h) Q C.err
-      (C.lead μ R cs.length) 0)
+      (C.entryError μ R cs.length) 0)
     (hε : C.err ≤ ε) : Spec (p >>= op) Pre Q ε Lp 0 :=
   S.bind' fun cs ↦
     if hf : Fit C μ cs then
@@ -320,8 +324,8 @@ theorem openingClaims_eq (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : 
     openingClaims C P μ R = (C.commit μ R).bind fun _ ↦ (oodSample C.oodGrind μ).bind fun ood ↦
       (P.prog ()).bind fun cs ↦ .ret (cs ++ [ood]) := rfl
 
-/-- **The doom the root creates**: the commitments are the root alone, with a word. -/
-def RootDoom (C : PolyCommitment) (μ R : ℕ) (cs : List (ℕ × ℕ × Word)) : Prop :=
+/-- **The invalid state the root creates**: the commitments are the root alone, with a word. -/
+def RootInvalid (C : PolyCommitment) (μ R : ℕ) (cs : List (ℕ × ℕ × Word)) : Prop :=
   OnlyRoot (C.rootShape μ R).1 (C.rootShape μ R).2 cs ∧ ∃ W, firstWordC cs = some W
 
 /-- The root is the commitment of the word `W`, alone. -/
@@ -349,7 +353,7 @@ theorem invalidLeft_ncard_le (Valid : Column μ → Prop) (W : Word) (z : List E
     ((hC.cands_finite W hadm).subset (oodCands_subset _ z y))).trans (oodCands_ncard_le _ z y)
 
 variable (P : LinearSigmaIop Unit) {Valid : Column μ → Prop} {ε L : ℝ≥0∞}
-  (hP : P.Refuting C.maxClaims μ Valid ε L (C.lead μ R C.maxClaims))
+  (hP : P.Refuting C.maxClaims μ Valid ε L (C.entryError μ R C.maxClaims))
 
 include hC hadm hP in
 open Classical in
@@ -357,8 +361,8 @@ open Classical in
 to the opening's precondition on the reduction's claims with the OOD claim `ood` last. -/
 noncomputable def afterOodSpec (ood : StackClaim) :
     Spec ((P.prog ()).bind fun cs ↦ .ret (cs ++ [ood]))
-      (OodPost (firstCands (C.cands μ R)) (RootDoom C μ R) ood) (OpenPre C μ R Valid) ε L
-      (C.lead μ R C.maxClaims) :=
+      (OodPost (firstCands (C.cands μ R)) (RootInvalid C μ R) ood) (OpenPre C μ R Valid) ε L
+      (C.entryError μ R C.maxClaims) :=
   (Spec.exPre (ι := Word × List E × E) (Pre := fun i h ↦ ood = oodClaim i.2.1 i.2.2 ∧
       OodSep (C.cands μ R i.1) i.2.1 ∧ RootIs C μ R i.1 h) fun i ↦
     if hc : ood = oodClaim i.2.1 i.2.2 ∧ OodSep (C.cands μ R i.1) i.2.1 then
@@ -377,7 +381,7 @@ noncomputable def afterOodSpec (ood : StackClaim) :
           simp [firstWordC] at hw, hp.2.2⟩)
         (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind fun cs ↦
       (Spec.ret (Post := OpenPre C μ R Valid) (εmax := ε)
-        (T := C.lead μ R C.maxClaims) (cs ++ [ood])).mono
+        (T := C.entryError μ R C.maxClaims) (cs ++ [ood])).mono
         (fun h hp ↦ by
           obtain ⟨⟨hlen, hma, href⟩, hW, hshape⟩ := hp
           refine ⟨⟨by rw [List.length_append, List.length_singleton]; omega, fun c hc' ↦ ?_⟩,
@@ -410,17 +414,18 @@ theorem ood_le (hε : C.err ≤ ε) :
   exact (hC.ood_row hadm).trans hε
 
 include hC hadm hP in
-/-- **The compiled run up to the opening**: from no doom, the root creating `RootDoom`, the OOD
-sample, then the reduction on the invalid candidate left, to the opening's precondition; lead `0`,
-the follower's lead the opening's for `C.maxClaims` claims. -/
+/-- **The compiled run up to the opening**: from no invalid state, the root creating
+`RootInvalid`, the OOD sample, then the reduction on the invalid candidate left, to the opening's
+precondition; entry error `0`, continuation error the opening's entry error for `C.maxClaims`
+claims. -/
 noncomputable def prefixSpec (hL : L ≤ ε) (hε : C.err ≤ ε) :
     Spec (openingClaims C P μ R) (fun _ ↦ False) (OpenPre C μ R Valid) ε 0
-      (C.lead μ R C.maxClaims) :=
+      (C.entryError μ R C.maxClaims) :=
   Spec.congr (openingClaims_eq C P μ R).symm <|
-    (rootSpec hC hadm (fun _ h ↦ RootDoom C μ R (commits h))
-      (oodLead_le (ood_le hC hadm hε))).bind fun _ ↦
+    (rootSpec hC hadm (fun _ h ↦ RootInvalid C μ R (commits h))
+      (oodEntry_le (ood_le hC hadm hε))).bind fun _ ↦
       (commitOodSpec C.oodGrind (C.cands μ R)
-        (fun W ↦ ⟨hC.cands_finite W hadm, hC.card_cands_le W hadm⟩) (RootDoom C μ R)
+        (fun W ↦ ⟨hC.cands_finite W hadm, hC.card_cands_le W hadm⟩) (RootInvalid C μ R)
         (hC.ood_lt_one hadm) (ood_le hC hadm hε) hL).bind fun ood ↦
       afterOodSpec hC hadm P hP ood
 
@@ -437,15 +442,15 @@ theorem openingClaims_retSplit_root {e : Ev} (hce : (C.commit μ R).after [e] = 
     exact oodSample_ne_ret _ _ _ hc
 
 include hC hadm hP in
-/-- **The doom right after the root** is the root's: wherever the root's commitment `e` leaves
-the root alone. -/
+/-- **The invalid state right after the root** is the root's: wherever the root's commitment `e`
+leaves the root alone. -/
 theorem prefixSpec_D (hL : L ≤ ε) (hε : C.err ≤ ε) {h₀ : List Ev} {e : Ev}
     (hce : (C.commit μ R).after [e] = some (.ret ()))
-    (hpost : RootDoom C μ R (commits (h₀ ++ [e]))) :
-    (prefixSpec hC hadm P hP hL hε).D h₀ [e] := by
+    (hpost : RootInvalid C μ R (commits (h₀ ++ [e]))) :
+    (prefixSpec hC hadm P hP hL hε).Invalid h₀ [e] := by
   rw [prefixSpec, Spec.congr_D]
   refine (Spec.bindD_some (VerifierProgram.retSplit_self hce)).2
-    ⟨fun _ ↦ ?_, Spec.start_D _ _ hpost⟩
+    ⟨fun _ ↦ ?_, Spec.start_invalid _ _ hpost⟩
   exact (rootSpec_D hC hadm _ _ h₀ e).2 hpost
 
 end Prefix

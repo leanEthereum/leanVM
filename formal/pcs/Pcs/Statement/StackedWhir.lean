@@ -40,7 +40,7 @@ noncomputable def stackedWhir (thr listMax : ℕ → ℕ → ℕ) (ext : Opening
   cands μ R W := Candidates μ R (thr μ R) W
   listMax := listMax
   ext := ext
-  lead μ R J := eBatchOf J (listMax μ R)
+  entryError μ R J := eBatchOf J (listMax μ R)
   err := εmsg
   oodGrind := Whir.oodGrindingBits
 

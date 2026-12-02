@@ -17,7 +17,7 @@ public import Snark.Compiler.Sound
 
 A polynomial IOP on one committed stack makes its claims on columns; the stack is what the commitment holds. Stacking turns each column claim into a claim on the stack (`StackClaim`), with no interaction: a pure claim reduction (`ClaimReduction.pure`) to stack claims, a linear Σ-IOP (`LinearSigmaIop`, WHIR §7.2).
 
-* `stackBy lift`: the claims lifted one by one by `lift`. Sound (`stackBy_sound`) from the claims read on the stack by any reading `Rd` that a true lifted claim implies, to `StackClaims`, with no error but the follower's allowance on its one round (`sound_pure`); complete (`stackBy_complete`) for a reading that implies the lifted claim.
+* `stackBy lift`: the claims lifted one by one by `lift`. Sound (`stackBy_sound`) from the claims read on the stack by any reading `Rd` that a true lifted claim implies, to `StackClaims`, with no error but the continuation error on its one round (`sound_pure`); complete (`stackBy_complete`) for a reading that implies the lifted claim.
 * `stackBeside liftY lift`: a statement's own stack claims (`liftY`), then the claims beside it lifted one by one. Sound (`stackBeside_sound`) and complete (`stackBeside_complete`) likewise, the statement read by a reading of its own.
 * `ColClaim ι κ`: a claim on column `c` of a family of columns of heights `2 ^ κ c`: its extension at a point `z` is `v` (`point`), or its cube values weighted by `w` sum to `t` (`weight`, the column read as a stack of its own, `StackClaim.Holds`).
 * `ColClaim.lift L`: through a layout `L` (`Iop.Layout`), a point claim is the equality claim at the lifted point `L.extend c z`; a weight claim puts on the stack, at each cube point `u` of the column, the weight `w u` times the equality weight of the lifted point `L.extend c u`. `ColClaim.holds_lift_iff`: the lifted claim holds of a stack `q` exactly when the claim holds of the columns read off `q` (`Layout.read`), by the layout's reading law (`Layout.read_eval`). `ColClaim.isMultiaffine_lift`: the lifted weight is multiaffine, the shape the compiler's opening takes.
@@ -42,7 +42,7 @@ def stackBy (lift : X → StackClaim) : LinearSigmaIop (List X) :=
   ClaimReduction.pure (List.map lift)
 
 /-- **Stacking by a lift is sound** from the claims read on the stack by `Rd`, when a true lifted
-claim implies the reading, to the stack claims: no error but the follower's allowance `τ` on its
+claim implies the reading, to the stack claims: no error but the continuation error `τ` on its
 one round. -/
 theorem stackBy_sound (lift : X → StackClaim) (Rd : ClaimRel (Column μ) X)
     (h : ∀ x q, StackClaim.Holds μ (lift x) q → Rd x q) (τ : ℝ≥0∞) :
@@ -71,7 +71,7 @@ def stackBeside {Y : Type} (liftY : Y → List StackClaim) (lift : X → StackCl
 
 /-- **Stacking beside a statement is sound** from the statement read on the stack by `RdY`, when
 its true stack claims imply the reading, and the claims read by `Rd`, when a true lifted claim
-implies it, to the stack claims: no error but the follower's allowance `τ` on its one round. -/
+implies it, to the stack claims: no error but the continuation error `τ` on its one round. -/
 theorem stackBeside_sound {Y : Type} (liftY : Y → List StackClaim) (lift : X → StackClaim)
     (RdY : ClaimRel (Column μ) Y) (Rd : ClaimRel (Column μ) X)
     (hY : ∀ y q, StackClaims μ (liftY y) q → RdY y q)
@@ -174,7 +174,7 @@ def stacking (L : Layout μ ι κ) : LinearSigmaIop (List (ColClaim ι κ)) :=
   stackBy (ColClaim.lift L)
 
 /-- **Stacking is sound**: from the column claims, read on the columns `L.read q` of the stack,
-to the stack claims, for every stack; no error but the follower's allowance `τ` on its one
+to the stack claims, for every stack; no error but the continuation error `τ` on its one
 round. -/
 theorem stacking_sound (L : Layout μ ι κ) (τ : ℝ≥0∞) :
     (stacking L).Sound (fun _ ↦ True) (fun cs q ↦ ∀ c ∈ cs, c.Holds (L.read q)) (StackClaims μ)

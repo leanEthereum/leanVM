@@ -2,7 +2,7 @@
   Iop.Statement.Verifier.RoundByRound
 
   The round-by-round vocabulary of the verifier language: interactive histories, local runs of a
-  sub-program, and the doom/potential specification its soundness contracts are written in.
+  sub-program, and the invalid-state and potential specification of its soundness contracts.
 -/
 
 module
@@ -33,17 +33,18 @@ round-by-round soundness contract on it.
   `VerifierProgram.AlwaysAccepts p S` says `S` makes `p` accept for every `chal`.
 * `VerifierProgram.MayReturnFrom p l`: the round from `l` may return, some events with no prover move among them leading from `l` to a return.
 * `Spec p Pre Post εmax L T`: a specification of the sub-program `p` run after any history `h₀`.
-  It carries a doom predicate `D h₀ l` on the local history ("the prover has lost") and an
-  escape potential `V h₀ l ≤ 1`, an upper bound on the probability, over the challenges still to
-  come in the current group (the maximal run of challenges between two prover moves), that the
-  group ends outside doom, including the lead of whatever runs after `p` when `p` returns within
-  the group. Doom holds at the start under `Pre` and is kept by prover moves; the potential is a
-  supermartingale over challenges (`sample`), does not grow at openings (`query`), is `1`
-  wherever doom fails at the end of a group or at a return (`moveEnd`, `retEnd`), covers the
-  follower's lead `T` (capped at `1`) at a return in doom (`retDoom`), and at every boundary in
-  doom, discounted by the proof of work just passed (`grindBits`), is at most `εmax` (`bound`).
-  The lead `L` bounds the potential at the start under `Pre`; `Post` holds where `p` returns in
-  doom.
+  It carries an invalid-state predicate `Invalid h₀ l` on the local history ("the prover has
+  lost"), the state function of [CCHLRR19] read as a predicate, and an escape potential
+  `V h₀ l ≤ 1`, an upper bound on the probability, over the challenges still to come in the
+  current group (the maximal run of challenges between two prover moves), that the group ends in a
+  valid state, including the entry error of whatever runs after `p` when `p` returns within the
+  group. The state is invalid at the start under `Pre` and prover moves preserve the invalid
+  state; the potential is a supermartingale over challenges (`sample`), does not grow at openings
+  (`query`), is `1` wherever the state is valid at the end of a group or at a return (`moveEnd`,
+  `retEnd`), covers the continuation error `T` (capped at `1`) at a return in an invalid state
+  (`retInvalid`), and at every boundary in an invalid state, discounted by the proof of work just
+  passed (`grindBits`), is at most `εmax` (`bound`). The entry error `L` bounds the potential at
+  the start under `Pre`; `Post` holds where `p` returns in an invalid state.
 
 This is round-by-round soundness ([CCHLRR19]) with the challenges between two prover messages
 taken together. The error a protocol holds its messages to is its own (the deployed verifier's,
@@ -176,41 +177,41 @@ end VerifierProgram
 /-- A **specification** of the sub-program `p`: see the module docstring. -/
 structure Spec (p : VerifierProgram α) (Pre : List Ev → Prop) (Post : α → List Ev → Prop)
     (εmax L T : ENNReal) where
-  /-- Doom, on the local history after `h₀`. -/
-  D : List Ev → List Ev → Prop
+  /-- The invalid-state predicate, on the local history after `h₀`. -/
+  Invalid : List Ev → List Ev → Prop
   /-- The escape potential. -/
   V : List Ev → List Ev → ENNReal
   /-- The potential is a probability bound. -/
   le_one : ∀ h₀ l, V h₀ l ≤ 1
-  /-- Doom at the start. -/
-  start_D : ∀ h₀, Pre h₀ → D h₀ []
-  /-- The lead. -/
+  /-- The state is invalid at the start. -/
+  start_invalid : ∀ h₀, Pre h₀ → Invalid h₀ []
+  /-- The entry error. -/
   start_V : ∀ h₀, Pre h₀ → V h₀ [] ≤ L
-  /-- A scalar keeps doom. -/
-  read : ∀ {h₀ l k} (x : E), p.Reach h₀ l → p.after l = some (.read k) → D h₀ l →
-    D h₀ (l ++ [Ev.read x])
-  /-- A proof of work keeps doom. -/
-  grind : ∀ {h₀ l b k}, p.Reach h₀ l → p.after l = some (.grind b k) → D h₀ l →
-    D h₀ (l ++ [Ev.grind b])
-  /-- A well-shaped commitment keeps doom. -/
+  /-- A scalar preserves the invalid state. -/
+  read : ∀ {h₀ l k} (x : E), p.Reach h₀ l → p.after l = some (.read k) → Invalid h₀ l →
+    Invalid h₀ (l ++ [Ev.read x])
+  /-- A proof of work preserves the invalid state. -/
+  grind : ∀ {h₀ l b k}, p.Reach h₀ l → p.after l = some (.grind b k) → Invalid h₀ l →
+    Invalid h₀ (l ++ [Ev.grind b])
+  /-- A well-shaped commitment preserves the invalid state. -/
   commit : ∀ {h₀ l ht w k} (word : Word), p.Reach h₀ l → p.after l = some (.commit ht w k) →
-    WellShaped w word → D h₀ l → D h₀ (l ++ [Ev.commit ht w word])
+    WellShaped w word → Invalid h₀ l → Invalid h₀ (l ++ [Ev.commit ht w word])
   /-- The potential is a supermartingale over a challenge. -/
   sample : ∀ {h₀ l k}, p.Reach h₀ l → p.after l = some (.sample k) →
     (Fintype.card E : ENNReal)⁻¹ * ∑ c : E, V h₀ (l ++ [Ev.sample c]) ≤ V h₀ l
   /-- An opening does not raise the potential. -/
   query : ∀ {h₀ l i ps k rows}, p.Reach h₀ l → p.after l = some (.query i ps k) →
     answer (h₀ ++ l) i ps = some rows → V h₀ (l ++ [Ev.query rows]) ≤ V h₀ l
-  /-- Before a prover move outside doom, the potential is `1`. -/
-  moveEnd : ∀ {h₀ l q}, p.Reach h₀ l → p.after l = some q → q.IsMove → ¬ D h₀ l → 1 ≤ V h₀ l
-  /-- At a return outside doom, the potential is `1`. -/
-  retEnd : ∀ {h₀ l a}, p.Reach h₀ l → p.after l = some (.ret a) → ¬ D h₀ l → 1 ≤ V h₀ l
-  /-- At a return in doom, the potential covers the follower's lead. -/
-  retDoom : ∀ {h₀ l a}, p.Reach h₀ l → p.after l = some (.ret a) → D h₀ l → min 1 T ≤ V h₀ l
-  /-- Returning in doom gives the postcondition. -/
-  post : ∀ {h₀ l a}, p.Reach h₀ l → p.after l = some (.ret a) → D h₀ l → Post a (h₀ ++ l)
-  /-- At a boundary in doom, the discounted potential is at most `εmax`. -/
-  bound : ∀ {h₀ l}, p.Reach h₀ l → l ≠ [] → EndsMove l → D h₀ l →
+  /-- Before a prover move in a valid state, the potential is `1`. -/
+  moveEnd : ∀ {h₀ l q}, p.Reach h₀ l → p.after l = some q → q.IsMove → ¬ Invalid h₀ l → 1 ≤ V h₀ l
+  /-- At a return in a valid state, the potential is `1`. -/
+  retEnd : ∀ {h₀ l a}, p.Reach h₀ l → p.after l = some (.ret a) → ¬ Invalid h₀ l → 1 ≤ V h₀ l
+  /-- At a return in an invalid state, the potential covers the continuation error. -/
+  retInvalid : ∀ {h₀ l a}, p.Reach h₀ l → p.after l = some (.ret a) → Invalid h₀ l → min 1 T ≤ V h₀ l
+  /-- Returning in an invalid state gives the postcondition. -/
+  post : ∀ {h₀ l a}, p.Reach h₀ l → p.after l = some (.ret a) → Invalid h₀ l → Post a (h₀ ++ l)
+  /-- At a boundary in an invalid state, the discounted potential is at most `εmax`. -/
+  bound : ∀ {h₀ l}, p.Reach h₀ l → l ≠ [] → EndsMove l → Invalid h₀ l →
     (2 : ENNReal)⁻¹ ^ grindBits l * V h₀ l ≤ εmax
 
 end

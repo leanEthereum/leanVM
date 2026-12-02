@@ -1,6 +1,6 @@
 import Zkvm.Verifier.Claims
 import Zkvm.EndToEnd.Front.LayoutSizes
-import Zkvm.EndToEnd.Front.CommitDoom
+import Zkvm.EndToEnd.Front.CommitInvalid
 import SnarkTests.Runs
 
 /-!

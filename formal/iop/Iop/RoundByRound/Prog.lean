@@ -28,14 +28,14 @@ module gives the second reading of the same programs: a public-coin protocol in 
 sends field elements and whole matrices (`Word`s), and the verifier draws uniform challenges and
 reads rows of the matrices directly. A run is a history (`List Ev`).
 
-Soundness is stated on the interactive reading by a *doom certificate* (`Cert`): a predicate
-`D` on histories ("the prover has lost") that prover moves keep, that the verdict refutes, and
-that each *group* of challenges (the maximal run of samples and openings between two prover
-moves) leaves with probability at most `ε` (`esc`). This is round-by-round soundness
-([CCHLRR19]) with the challenges between two prover messages taken together, the form in which
-a run of squeezes with no absorb in between (the query positions of a WHIR level) has its
-escape probability. The random-oracle theorem turns a certificate into a bound on the compiled
-verifier.
+Soundness is stated on the interactive reading by an *invalid-state certificate* (`Cert`): an
+invalid-state predicate `Invalid` on histories ("the prover has lost") that prover moves
+preserve, that the verdict refutes, and that each *group* of challenges (the maximal run of
+samples and openings between two prover moves) leaves with probability at most `ε` (`esc`). This
+is round-by-round soundness ([CCHLRR19]) with the challenges between two prover messages taken
+together, the form in which a run of squeezes with no absorb in between (the query positions of a
+WHIR level) has its escape probability. The random-oracle theorem turns a certificate into a
+bound on the compiled verifier.
 
 ## Conventions
 
@@ -181,8 +181,8 @@ def Boundary : List Ev → Prop
 
 /-- The escape probability of a group: from history `h` at program `p`, the probability over
 the group's uniform challenges that the run reaches the next prover move, or the verdict,
-outside the doom predicate `D`. Openings answer from the words of `h`; an opening of a missing
-commitment, and a rejection, escape nothing. -/
+outside the invalid-state predicate `D`. Openings answer from the words of `h`; an opening of a
+missing commitment, and a rejection, escape nothing. -/
 noncomputable def esc (D : List Ev → Prop) : List Ev → VerifierProgram Bool → ENNReal
   | h, VerifierProgram.sample k
       => (Fintype.card E : ENNReal)⁻¹ * ∑ c : E, esc D (h ++ [Ev.sample c]) (k c)
@@ -193,39 +193,40 @@ noncomputable def esc (D : List Ev → Prop) : List Ev → VerifierProgram Bool 
   | _, VerifierProgram.ret false => 0
   | h, _ => by classical exact if D h then 0 else 1
 
-/-- A **doom certificate** for the program `P`: a predicate `D` on histories ("the prover has
-lost") with
+/-- An **invalid-state certificate** for the program `P`: an invalid-state predicate `Invalid` on
+histories ("the prover has lost") with
 
-* `read`, `grind`, `commit`: prover moves keep it (`commit` for well-shaped words);
-* `group`: from a boundary history in `D` at which the program draws a challenge or opens rows,
-  the group of challenges escapes `D` with probability at most `ε h`;
-* `final`: where the program accepts from a history in `D`, that history satisfies `G`.
+* `read`, `grind`, `commit`: prover moves preserve it (`commit` for well-shaped words);
+* `group`: from a boundary history in `Invalid` at which the program draws a challenge or opens
+  rows, the group of challenges leaves `Invalid` with probability at most `ε h`;
+* `final`: where the program accepts from a history in `Invalid`, that history satisfies `G`.
 
-With `G` false (`Cert`), the program does not accept from doom. The random-oracle theorem bounds
-the probability that the compiled verifier accepts a proof whose extracted history passes through
-`D` and fails `G` by the number of queries times the largest `ε`, each discounted by the proof of
-work that precedes its group, plus the hash's collision terms. -/
+With `G` false (`Cert`), the program does not accept from an invalid state. The random-oracle
+theorem bounds the probability that the compiled verifier accepts a proof whose extracted history
+passes through `Invalid` and fails `G` by the number of queries times the largest `ε`, each
+discounted by the proof of work that precedes its group, plus the hash's collision terms. -/
 structure CertG (P : VerifierProgram Bool) (G : List Ev → Prop) where
-  /-- The doom predicate. -/
-  D : List Ev → Prop
+  /-- The invalid-state predicate. -/
+  Invalid : List Ev → Prop
   /-- The escape bound of the group starting at a history. -/
   ε : List Ev → ENNReal
-  /-- A scalar from the prover keeps doom. -/
-  read : ∀ {h k} (x : E), P.Reachable h → P.after h = some (.read k) → D h →
-    D (h ++ [Ev.read x])
-  /-- A proof of work keeps doom. -/
-  grind : ∀ {h b k}, P.Reachable h → P.after h = some (.grind b k) → D h →
-    D (h ++ [Ev.grind b])
-  /-- A well-shaped commitment keeps doom. -/
+  /-- A scalar from the prover preserves the invalid state. -/
+  read : ∀ {h k} (x : E), P.Reachable h → P.after h = some (.read k) → Invalid h →
+    Invalid (h ++ [Ev.read x])
+  /-- A proof of work preserves the invalid state. -/
+  grind : ∀ {h b k}, P.Reachable h → P.after h = some (.grind b k) → Invalid h →
+    Invalid (h ++ [Ev.grind b])
+  /-- A well-shaped commitment preserves the invalid state. -/
   commit : ∀ {h ht w k} (word : Word), P.Reachable h → P.after h = some (.commit ht w k) →
-    WellShaped w word → D h → D (h ++ [Ev.commit ht w word])
-  /-- A group of challenges escapes doom with probability at most `ε`. -/
+    WellShaped w word → Invalid h → Invalid (h ++ [Ev.commit ht w word])
+  /-- A group of challenges leaves the invalid state with probability at most `ε`. -/
   group : ∀ {h p}, P.Reachable h → Boundary h → P.after h = some p →
-    (∃ k, p = .sample k) ∨ (∃ i ps k, p = .query i ps k) → D h → esc D h p ≤ ε h
-  /-- Where the verifier accepts from doom, the history satisfies `G`. -/
-  final : ∀ {h}, P.Reachable h → P.after h = some (.ret true) → D h → G h
+    (∃ k, p = .sample k) ∨ (∃ i ps k, p = .query i ps k) → Invalid h → esc Invalid h p ≤ ε h
+  /-- Where the verifier accepts from an invalid state, the history satisfies `G`. -/
+  final : ∀ {h}, P.Reachable h → P.after h = some (.ret true) → Invalid h → G h
 
-/-- A **doom certificate** with nothing accepted from doom: the verifier rejects from `D`. -/
+/-- An **invalid-state certificate** with nothing accepted from an invalid state: the verifier
+rejects from `Invalid`. -/
 abbrev Cert (P : VerifierProgram Bool) := CertG P fun _ ↦ False
 
 end

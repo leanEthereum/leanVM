@@ -2,7 +2,7 @@
   Zkvm.EndToEnd.Sound.Theorem
 
   The specification of the whole leanVM verifier program, every verifier message held to `2^-125`
-  after its grind, its doom certificate, and knowledge soundness in the random-oracle model.
+  after its grind, its invalid-state certificate, and knowledge soundness in the random-oracle model.
 -/
 
 module
@@ -38,10 +38,11 @@ section
 
 `veSpec` is a specification of `verifyExecutionClaims computedBytecodeValue bytecode publicInput`
 (`Zkvm.Verifier.Claims`, the claim-list form of `Zkvm/Statement/Verifier/Lib.lean`'s
-`verifyExecution`, equal to it by `verifyExecution_claims`) from no doom, rejecting where it returns
-in doom, every group of challenges at most `εmsg = 2^-125` after the grind before it.
+`verifyExecution`, equal to it by `verifyExecution_claims`) from no invalid state, rejecting where
+it returns in an invalid state, every group of challenges at most `εmsg = 2^-125` after the grind
+before it.
 
-After the announced sizes (dead: no doom; unless the announced value is the verifier's layout at
+After the announced sizes (dead: no invalid state; unless the announced value is the verifier's layout at
 admissible sizes `s` with an admissible WHIR shape, the rest is dead), `verify_execution` is the
 polynomial IOP compiler's verifier (`Snark.compile`, `veBody_eq_compile`) for stacked WHIR as
 a polynomial commitment scheme (`Pcs.stackedWhir`, `Pcs/Bridge/StackedWhir.lean`) and leanVM's
@@ -49,7 +50,7 @@ linear Σ-IOP (`leanVmLsi`, `Zkvm/Piop/Compose.lean`): the M3 front, the Keccak 
 switching and stacking, returning the ring claim and the column claims on the stack. Its
 specification (`realSpec`) is the compiler's (`Snark/Compiler/Sound.lean`):
 
-1. the stack's root (`rootSpec`), creating `Snark.RootDoom`: the commitments are the root
+1. the stack's root (`rootSpec`), creating `Snark.RootInvalid`: the commitments are the root
    alone, of level 0's shape;
 2. the root's OOD sample (`commitOodSpec`): after its grind, the point separates the candidates
    except with probability `C(L₀, 2)·μ/|E|` (`Pcs.StackedOpeningSoundWith.ood_row`), and then at
@@ -129,10 +130,10 @@ noncomputable def bodySpec (a : Verifier.Layout × ℕ) :
         h.choose_spec.1.symm)).mono (fun _ h ↦ h) (fun _ _ hg ↦ ⟨h, hg⟩) le_rfl le_rfl le_rfl
   else Spec.dead
 
-/-- At admissible announced sizes, `bodySpec`'s doom is `realSpec`'s at the chosen sizes. -/
+/-- At admissible announced sizes, `bodySpec`'s invalid state is `realSpec`'s at the chosen sizes. -/
 theorem bodySpec_D (a : Verifier.Layout × ℕ) (h : AdmAt prog a) :
-    (bodySpec O prog input a).D = (realSpec O prog input (s := h.choose) (ρ := a.2)
-      h.choose_spec.2.1 (by rw [μs, ← h.choose_spec.1]; exact h.choose_spec.2.2)).D := by
+    (bodySpec O prog input a).Invalid = (realSpec O prog input (s := h.choose) (ρ := a.2)
+      h.choose_spec.2.1 (by rw [μs, ← h.choose_spec.1]; exact h.choose_spec.2.2)).Invalid := by
   unfold bodySpec
   simp only [h, ↓reduceDIte]
   exact (Spec.mono_D _ _ _ _ _ _).trans (Spec.congr_D _ _)
@@ -188,8 +189,9 @@ def GoodRun (bytecode : List K) (pd : Digest256) (h : List Ev) : Prop :=
     GoodAt O prog input d.1 d.2 h
 
 variable (prog input) in
-/-- **The specification of the leanVM verifier program**: from no doom, every group at most
-`2^-125` after its grind, lead `0`, and an accepting return in doom is a good run. -/
+/-- **The specification of the leanVM verifier program**: from no invalid state, every group at
+most `2^-125` after its grind, entry error `0`, and an accepting return in an invalid state is a
+good run. -/
 @[irreducible] noncomputable def leanVmSpec (bytecode : List K) :
     Spec (leanVmVerifierProgram bytecode (publicInputDigest input)) (fun _ ↦ False)
       (fun b h ↦ b = false ∨
@@ -225,8 +227,8 @@ theorem leanVmProgramG_ne_ret (bytecode : List K) (pd : Digest256)
   exact verifyExecutionClaimsG_ne_ret bytecode pd d hd
 
 variable (prog input) in
-/-- Doom never holds at the empty history: the announced sizes are not at stake. -/
-theorem leanVmSpec_D_nil (bytecode : List K) : ¬ (leanVmSpec O prog input bytecode).D [] [] := by
+/-- The state is never invalid at the empty history: the announced sizes are not at stake. -/
+theorem leanVmSpec_D_nil (bytecode : List K) : ¬ (leanVmSpec O prog input bytecode).Invalid [] [] := by
   intro hD
   rw [leanVmSpec] at hD
   erw [Spec.congr_D] at hD
@@ -234,7 +236,8 @@ theorem leanVmSpec_D_nil (bytecode : List K) : ¬ (leanVmSpec O prog input bytec
     (retSplit_eq_none_of_after rfl (leanVmProgramG_ne_ret bytecode _))).1 hD).2.2 rfl
 
 variable (prog input) in
-/-- **The doom certificate of the leanVM verifier**, accepting from doom only good runs. -/
+/-- **The invalid-state certificate of the leanVM verifier**, accepting from an invalid state only
+good runs. -/
 noncomputable def leanVmCert (bytecode : List K) :
     CertG (leanVmVerifierProgram bytecode (publicInputDigest input))
       (GoodRun O (prog := prog) (input := input) bytecode (publicInputDigest input)) :=
@@ -265,9 +268,9 @@ section
 # Knowledge soundness of the leanVM verifier in the random-oracle model
 
 For one statement, `P = leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)` the
-verifier program and `σ = leanVmSeed …` its Fiat-Shamir seed: the doom certificate and its bound,
-the extractor, and the step from an accepted proof without a witness to doom. The probability
-statements, for an adversary that chooses the statement, are in
+verifier program and `σ = leanVmSeed …` its Fiat-Shamir seed: the invalid-state certificate and
+its bound, the extractor, and the step from an accepted proof without a witness to an invalid
+state. The probability statements, for an adversary that chooses the statement, are in
 `Zkvm.EndToEnd.Sound.Statements`. Everything is stated against the stacked opening's
 interface `O : OpeningIface` (`Sound.Assemble`: the statement's contract
 `Pcs.StackedOpeningSoundWith` with its threshold, list bound and extractor); leanVM's reduction is
@@ -281,9 +284,9 @@ the composed linear Σ-IOP (`leanVmLsi`).
   commitment), and returns a candidate of `W₀` at level 0's threshold `O.thr₀` satisfying
   `(leanIsaInstance prog s).toOracle.Holds input`, if one exists (a classical choice; the extractor is a
   specification of what is extracted, not an algorithm).
-* `doomed_of_not_extracted`: a proof accepted while the extractor finds no good candidate has a
-  doomed boundary prefix: right after the stack's root the certificate's doom is
-  `Snark.RootDoom` (`leanVmSpec_D_commit`), "level 0's shape"; the shape is the root's
+* `invalidPrefix_of_not_extracted`: a proof accepted while the extractor finds no good candidate
+  has an invalid boundary prefix: right after the stack's root the certificate's invalid state is
+  `Snark.RootInvalid` (`leanVmSpec_D_commit`), "level 0's shape"; the shape is the root's
   (`Whir.Params.shape_commitStack`), on the run's well-shaped commitment.
 -/
 
@@ -309,8 +312,8 @@ variable (O : OpeningIface) (prog : LeanIsaProgram) (input : PublicInput)
 abbrev stmtG : List Ev → Prop :=
   GoodRun O (prog := prog) (input := input) (bytecodeWords prog) (publicInputDigest input)
 
-/-- **The doom certificate of a statement's verifier program**: `leanVmCert` with the front
-phases built, accepting from doom only good runs. -/
+/-- **The invalid-state certificate of a statement's verifier program**: `leanVmCert` with the
+front phases built, accepting from an invalid state only good runs. -/
 noncomputable abbrev stmtCert :
     CertG (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
       (stmtG O prog input) :=
@@ -323,11 +326,11 @@ theorem stmtCert_bound (h : List Ev) :
   leanVmCert_bound O prog input (bytecodeWords prog) h
 
 /-- Some boundary prefix of the extracted history of the seeded verifier's run of `P` on `π`,
-under the answers of the cache `c` to both oracles, is doomed. -/
-def DoomedRun {P : VerifierProgram Bool} {G : List Ev → Prop} (C : CertG P G) (σ : Seed) (π : Proof)
+under the answers of the cache `c` to both oracles, is in an invalid state. -/
+def InvalidPrefixRun {P : VerifierProgram Bool} {G : List Ev → Prop} (C : CertG P G) (σ : Seed) (π : Proof)
     (c : KeccakCalls.QueryCache) : Prop :=
   ∃ h₀, h₀ <+: extractedHistory (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s)) σ P π ∧
-    Boundary h₀ ∧ C.D h₀
+    Boundary h₀ ∧ C.Invalid h₀
 
 /-! ## The announced sizes -/
 
@@ -345,7 +348,7 @@ theorem good_of_readSizes {l : List Ev} {a : Verifier.Layout × ℕ}
   obtain ⟨xs, -, -, -, hρ1, hρ2, -, -, hμ1, hμ2⟩ := readSizes_ret h
   exact ⟨s, ⟨hl, hs, ⟨hμ1, hμ2, hρ1, hρ2⟩⟩, hreads⟩
 
-/-! ## The doom after the stack's root -/
+/-! ## The invalid state after the stack's root -/
 
 /-- The commitment's OOD sample starts with its grind: it does not return without an event. -/
 theorem readOod_bind_ne_ret {β : Type} (μ : ℕ) (f : StackClaim → VerifierProgram β) (b : β) :
@@ -354,28 +357,28 @@ theorem readOod_bind_ne_ret {β : Type} (μ : ℕ) (f : StackClaim → VerifierP
   obtain ⟨c, hc, -⟩ := bind_eq_ret_iff h
   simp [readOod, VerifierProgram.grindProofOfWork, Whir.oodGrindingBits, VerifierProgram.bind] at hc
 
-/-- The doom of `verify_execution` after the announced sizes, right after the stack's root: the
+/-- The invalid state of `verify_execution` after the announced sizes, right after the stack's root: the
 root's postcondition. -/
 theorem realSpec_D {s : Sizes} {ρ : ℕ} (hs : s.Admissible prog)
     (hadm : Whir.Admissible (μs prog s) ρ) {h₀ : List Ev} {e : Ev}
     (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
-    (hpost : Snark.RootDoom O.pcs (μs prog s) ρ (commits (h₀ ++ [e]))) :
-    (realSpec O prog input hs hadm).D h₀ [e] := by
+    (hpost : Snark.RootInvalid O.pcs (μs prog s) ρ (commits (h₀ ++ [e]))) :
+    (realSpec O prog input hs hadm).Invalid h₀ [e] := by
   rw [realSpec, Spec.congr_D]
   refine (Spec.bindD_none (Snark.openingClaims_retSplit_root (C := O.pcs) _ hce)).2 ?_
   rw [Spec.mono_D]
   exact Snark.prefixSpec_D O.pcs_sound hadm _ _ le_rfl le_rfl hce hpost
 
-/-- **After the stack's root, the certificate's doom is the root's**: along a history where
-`readAnnouncedSizes` returned the layout of admissible sizes `s` and the root was committed by `e`,
-the doom holds if the commitments have level 0's shape. -/
+/-- **After the stack's root, the certificate's invalid state is the root's**: along a history
+where `readAnnouncedSizes` returned the layout of admissible sizes `s` and the root was committed
+by `e`, the state is invalid if the commitments have level 0's shape. -/
 theorem leanVmSpec_D_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
     (hl₁ : (readAnnouncedSizes (bytecodeWords prog)).after l₁ =
       some (.ret (verifierLayout prog s, ρ)))
     (hg : Good prog (verifierLayout prog s, ρ) s) {e : Ev}
     (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
-    (hpost : Snark.RootDoom O.pcs (μs prog s) ρ (commits (l₁ ++ [e]))) :
-    (leanVmSpec O prog input (bytecodeWords prog)).D [] (l₁ ++ [e]) := by
+    (hpost : Snark.RootInvalid O.pcs (μs prog s) ρ (commits (l₁ ++ [e]))) :
+    (leanVmSpec O prog input (bytecodeWords prog)).Invalid [] (l₁ ++ [e]) := by
   -- After the root, the ghost body is at its OOD sample, which does not return at once.
   have hbody : ∀ {γ : Type} (g : Whir.Sound.WhirTrace → VerifierProgram γ),
       ∃ q, ((veBodyG computedBytecodeValue (publicInputDigest input) (verifierLayout prog s)
@@ -474,7 +477,7 @@ def Extracted (c : KeccakCalls.QueryCache) (π : Proof) : Prop :=
   ∃ (s : Sizes) (q : Column (leanIsaμ prog s)), extractStack O prog input c π = some ⟨s, q⟩ ∧
     s.Admissible prog ∧ (leanIsaInstance prog s).toOracle.Holds input q
 
-/-! ## Accepted without extraction is doomed -/
+/-! ## Accepted without extraction is an invalid prefix -/
 
 /-- A stack read on equal variables is a candidate exactly when it is one. -/
 theorem mem_candidates_castColumn {a b : ℕ} (e : a = b) (R : ℕ) (A : ℕ → ℕ → ℕ) (W : Word)
@@ -529,13 +532,13 @@ theorem extracted_of_goodRun {c : KeccakCalls.QueryCache} {π : Proof}
   refine ⟨s, hq'.choose, ?_, hs, hq'.choose_spec.2⟩
   simp only [extractStack, hann, hfw, hq', ↓reduceDIte]
 
-/-- **An accepted proof is doomed at the stack's root**: the prefix of the extracted history up to
-the stack's root is a boundary at which the certificate's doom holds. -/
-theorem doomedRun_of_verify {c : KeccakCalls.QueryCache} {π : Proof}
+/-- **An accepted proof is in an invalid state at the stack's root**: the prefix of the extracted
+history up to the stack's root is a boundary at which the certificate's invalid state holds. -/
+theorem invalidPrefixRun_of_verify {c : KeccakCalls.QueryCache} {π : Proof}
     (hv : Rom.verify (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s))
       (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) π = some true) :
-    DoomedRun (stmtCert O prog input) (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
+    InvalidPrefixRun (stmtCert O prog input) (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       π c := by
   set hist := extractedHistory (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s))
     (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
@@ -571,26 +574,27 @@ theorem doomedRun_of_verify {c : KeccakCalls.QueryCache} {π : Proof}
     simp
   have hshape : Whir.Sound.ShapeOK₀ (μs prog s) ρ (commits (l₁ ++ [e])) := by
     rw [hcomm]; exact Whir.Params.shape_commitStack hadm hwell hce'
-  have hdoom : Snark.RootDoom O.pcs (μs prog s) ρ (commits (l₁ ++ [e])) :=
+  have hinvalid : Snark.RootInvalid O.pcs (μs prog s) ρ (commits (l₁ ++ [e])) :=
     ⟨hshape, firstWordC_of_shape hshape⟩
   exact ⟨l₁ ++ [e], hpre, by rw [he]; exact boundary_append_commit _ _ _ _,
-    leanVmSpec_D_commit O prog input hl₁ ⟨rfl, hs, hadm⟩ hce' hdoom⟩
+    leanVmSpec_D_commit O prog input hl₁ ⟨rfl, hs, hadm⟩ hce' hinvalid⟩
 
 
-/-- **Accepted, and the extractor fails, is doomed and not a good run**: the prefix of the
-extracted history up to the stack's root is a boundary at which the certificate's doom holds
-(`doomedRun_of_verify`), and the extracted history is not a good run (`extracted_of_goodRun`). -/
-theorem doomed_of_not_extracted {c : KeccakCalls.QueryCache} {π : Proof}
+/-- **Accepted, and the extractor fails, is an invalid prefix and not a good run**: the prefix of
+the extracted history up to the stack's root is a boundary at which the certificate's invalid state
+holds (`invalidPrefixRun_of_verify`), and the extracted history is not a good run
+(`extracted_of_goodRun`). -/
+theorem invalidPrefix_of_not_extracted {c : KeccakCalls.QueryCache} {π : Proof}
     (hv : Rom.verify (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s))
       (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) π = some true)
     (hne : ¬ Extracted O prog input c π) :
-    DoomedRun (stmtCert O prog input) (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
+    InvalidPrefixRun (stmtCert O prog input) (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       π c ∧
     ¬ stmtG O prog input (extractedHistory (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s))
       (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) π) :=
-  ⟨doomedRun_of_verify O prog input hv, fun hG ↦ hne (extracted_of_goodRun O prog input hv hG)⟩
+  ⟨invalidPrefixRun_of_verify O prog input hv, fun hG ↦ hne (extracted_of_goodRun O prog input hv hG)⟩
 
 end
 end LeanVM.Protocol.EndToEnd.Sound

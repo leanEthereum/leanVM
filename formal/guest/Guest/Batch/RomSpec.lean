@@ -1,8 +1,8 @@
 /-
   Guest.Batch.RomSpec
 
-  The doom specification of the batching after its children: children with a false claim leave
-  the prover doomed, and each challenge escapes with probability at most
+  The invalid-state specification of the batching after its children: children with a false claim
+  leave the prover in an invalid state, and each challenge leaves it with probability at most
   `max(2M - 3, 8) · 2^-130`, for fewer than `M` children, `λ` after its proof of work.
 -/
 
@@ -17,13 +17,13 @@ public import Guest.Facts.BytecodeShape
 public import Snark.Piop.Field
 
 /-!
-# The batching's doom specification
+# The batching's invalid-state specification
 
 For children `cs` of the bytecode's shapes with some nonzero gap (`SomeGap`), `restSpec` is a
 specification (`Iop.Statement.Verifier.RoundByRound`) of `batchingAfterChildren bytecode cs` from the empty history,
-with doom at the start, rejection at the end, and every challenge escaping doom with
-probability at most `batchε M = max(2M - 3, 8) · 2^-130`, for `n < M` children, discounted by the
-proof of work before it:
+with an invalid state at the start, rejection at the end, and every challenge leaving the invalid
+state with probability at most `batchε M = max(2M - 3, 8) · 2^-130`, for `n < M` children,
+discounted by the proof of work before it:
 
 * **the challenge `λ`**: the gaps' combination by the lambdas, the powers `λ^0, …, λ^(2n-1)`, is
   the gaps' polynomial at `λ`, nonzero of degree below `2n` (`card_false_batch_le`): `λ` escapes
@@ -103,17 +103,17 @@ theorem card_filter_le {p : E → Prop} {_ : DecidablePred p} {m : ℕ} (h : {c 
   rw [← Set.ncard_coe_finset]
   simpa using h
 
-/-! ## Constant doom -/
+/-! ## A constant invalid state -/
 
 open Classical in
-/-- **Constant doom**: any program keeps a doom that ignores the history, at the potential the
-follower's lead. -/
+/-- **A constant invalid state**: any program preserves an invalid state that ignores the history,
+with the continuation error as potential. -/
 noncomputable def constSpec {α : Type} (p : VerifierProgram α) (φ : Prop) {εmax T : ℝ≥0∞}
     (hT : T ≤ εmax) : Spec p (fun _ ↦ φ) (fun _ _ ↦ φ) εmax T T where
-  D _ _ := φ
+  Invalid _ _ := φ
   V _ _ := if φ then min 1 T else 1
   le_one _ _ := by split_ifs <;> simp
-  start_D _ h := h
+  start_invalid _ h := h
   start_V _ h := by simp [h]
   read := fun _ _ _ h ↦ h
   grind := fun _ _ h ↦ h
@@ -122,7 +122,7 @@ noncomputable def constSpec {α : Type} (p : VerifierProgram α) (φ : Prop) {ε
   query := fun _ _ _ ↦ le_rfl
   moveEnd := fun _ _ _ hD ↦ by simp [hD]
   retEnd := fun _ _ hD ↦ by simp [hD]
-  retDoom := fun _ _ hD ↦ by simp [hD]
+  retInvalid := fun _ _ hD ↦ by simp [hD]
   post := fun _ _ hD ↦ hD
   bound := fun _ _ _ hD ↦ by
     simp only [hD, ite_true]
@@ -172,8 +172,9 @@ theorem lam_bad_card {G : List E} {n : ℕ} (hG : G.length = 2 * n) (hg : ∃ g 
   ext c
   simp [dot_powers_eq hG, Iop.powerBatch]
 
-/-- **The challenge `λ`**, for `n < M` children whose `2n` gaps are not all zero: doom kept, the
-gaps' combination by `λ`'s powers nonzero, but for a fraction `(2M - 3)/|E|` of its values. -/
+/-- **The challenge `λ`**, for `n < M` children whose `2n` gaps are not all zero: the state stays
+invalid, the gaps' combination by `λ`'s powers nonzero, but for a fraction `(2M - 3)/|E|` of its
+values. -/
 noncomputable def lamSpec (G : List E) {n M : ℕ} (hG : G.length = 2 * n) (hn : n < M) :
     Spec VerifierProgram.sampleChallenge (fun _ ↦ ∃ g ∈ G, g ≠ 0)
       (fun c _ ↦ dot (flat2 (lambdaPowers c n)) G ≠ 0) (batchε M) (invE * (2 * M - 3 : ℕ)) 0 :=
@@ -196,7 +197,7 @@ theorem length_flatMap_const {α β : Type} (f : α → List β) (m : ℕ) (hf :
 
 /-! ## The rounds -/
 
-/-- A round's challenge breaks doom at a root of its gap: at most two. -/
+/-- A round's challenge leaves the invalid state at a root of its gap: at most two. -/
 theorem round_bad {n : ℕ} {f : List E → E} (hf : QuadraticIn n f) {claim : E} {pre : List E}
     (hl : pre.length < n) (g : E × E) (hc : claim ≠ cubeSum n f pre) :
     {r | ¬ sumcheckRoundPolynomial claim g r ≠ cubeSum n f (pre ++ [r])}.ncard ≤ 2 := by
@@ -265,7 +266,7 @@ theorem length_gapsB (bytecode : List K) (cs : List ChildClaims) :
     (gapsB bytecode cs).length = 2 * cs.length :=
   length_flatMap_const _ 2 (fun _ ↦ rfl) cs
 
-/-- **The final value and the check**: a fixed doom, which contradicts the check. -/
+/-- **The final value and the check**: a fixed invalid state, which contradicts the check. -/
 noncomputable def endSpec (M : ℕ) (φ : Prop) (C : E → Prop) {_ : ∀ a, Decidable (C a)}
     (h : ∀ a, φ → C a → False) :
     Spec (do
@@ -276,7 +277,7 @@ noncomputable def endSpec (M : ℕ) (φ : Prop) (C : E → Prop) {_ : ∀ a, Dec
     (Spec.require (Post := fun _ _ ↦ False) fun _ hφ hc ↦ h a hφ hc).bind' fun _ ↦
       Spec.dead
 
-/-- **The batching's doom specification** after `n < M` children with a nonzero gap: the proof of
+/-- **The batching's invalid-state specification** after `n < M` children with a nonzero gap: the proof of
 work, whose discount takes `λ`'s `(2M - 3)/|E|` within `batchε M`, the challenge `λ` and the rounds
 tracked, then a fixed fact. -/
 noncomputable def restSpec {M : ℕ} {bytecode : List K}

@@ -13,9 +13,9 @@ public import Iop.RoundByRound.Returns
 /-!
 # Linear Σ-IOPs on candidate sets
 
-The compiler's proofs run a linear Σ-IOP from no statement (`LinearSigmaIop Unit`) on the candidates the root and its out-of-domain sample leave: a set of at most one stack, none valid. `ClaimReduction.Refuting` is that reading: for every such set `S`, a specification of the program after a commitment ending in doom only with claims of the shape, some of them false of every stack of `S` (`Refutes`).
+The compiler's proofs run a linear Σ-IOP from no statement (`LinearSigmaIop Unit`) on the candidates the root and its out-of-domain sample leave: a set of at most one stack, none valid. `ClaimReduction.Refuting` is that reading: for every such set `S`, a specification of the program after a commitment ending in an invalid state only with claims of the shape, some of them false of every stack of `S` (`Refutes`).
 
-* `Sound.refuting`: soundness from a relation `Valid` on stacks to every claim holding (`StackClaims`), in the context of a history after a commitment, with the shape of every claim list the program may return, gives `Refuting`. At `S = {q}` the specification is the reduction's at `q`; at `S = ∅` nothing is refuted, the reduction is in doom throughout and only its returns flip, covered by `TailCovers` (`specOfTail`).
+* `Sound.refuting`: soundness from a relation `Valid` on stacks to every claim holding (`StackClaims`), in the context of a history after a commitment, with the shape of every claim list the program may return, gives `Refuting`. At `S = {q}` the specification is the reduction's at `q`; at `S = ∅` nothing is refuted, the reduction is in an invalid state throughout and only its returns flip, covered by `ContinuationCovers` (`specOfContinuation`).
 
 A generic reduction, sound in the context `True`, reaches `Sound.refuting` through `Sound.ctx`.
 -/
@@ -31,10 +31,11 @@ def Refutes (μ : ℕ) (S : Set (Column μ)) (cs : List StackClaim) : Prop :=
   ∀ q ∈ S, ∃ c ∈ cs, ¬ StackClaim.Holds μ c q
 
 /-- **The linear Σ-IOP refutes the candidates, round by round**, for the relation `Valid` on stacks
-of `μ` variables: for every finite set `S` of at most one stack, none valid, and every lead
-`T ≤ τ` of what follows, from any history after a commitment, every group of challenges escapes
-doom within `ε` after its grind, with lead `L`, and where the program returns in doom its claims
-are fewer than `J`, with multiaffine weights, some of them false of every stack of `S`. -/
+of `μ` variables: for every finite set `S` of at most one stack, none valid, and every
+continuation error `T ≤ τ`, from any history after a commitment, every group of challenges leaves
+the invalid state within `ε` after its grind, with entry error `L`, and where the program returns
+in an invalid state its claims are fewer than `J`, with multiaffine weights, some of them false of
+every stack of `S`. -/
 def ClaimReduction.Refuting (R : LinearSigmaIop Unit) (J μ : ℕ) (Valid : Column μ → Prop)
     (ε L τ : ENNReal) : Prop :=
   ∀ S : Set (Column μ), S.Finite → S.ncard ≤ 1 → (∀ q ∈ S, ¬ Valid q) → ∀ T ≤ τ,
@@ -64,7 +65,7 @@ theorem Sound.refuting {Valid : Column μ → Prop}
     R.Refuting J μ Valid ε L τ := by
   intro S hS hS1 hinv T hT
   rcases (Set.ncard_le_one_iff_eq hS).1 hS1 with rfl | ⟨q, rfl⟩
-  · exact ⟨(Iop.Spec.retInv (specOfTail hR.tail ()) _ hQ).mono (fun _ _ ↦ trivial)
+  · exact ⟨(Iop.Spec.retInv (specOfContinuation hR.continuation ()) _ hQ).mono (fun _ _ ↦ trivial)
       (fun _ _ h ↦ ⟨h.2.1, h.2.2, fun _ hq ↦ absurd hq (Set.notMem_empty _)⟩) le_rfl le_rfl hT⟩
   · refine ⟨(Iop.Spec.retInv (hR.toSpec () q) _ hQ).mono
       (fun _ hp ↦ ⟨hp, hinv q (Set.mem_singleton q)⟩)

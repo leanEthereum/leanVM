@@ -20,7 +20,7 @@ public import Iop.Statement.Interface.Iop
 
 **The compiled IOP** (`LinearPiop.compile P C`) has the verifier `compile C (P.lsi x) (stackLog x) (rate x)` (`Compiler/Iop.lean`: the root, its out-of-domain sample, the reduction, the opening), accepting where it returns; its prover is the compiled prover on the witness's stack (`compiledProver`), and its relation the PIOP's.
 
-* `CompiledIopKnowledgeSound` (WHIR Theorem 7.5): for a scheme in WHIR's sense with the list decoder `dec` (`PolyCommitment.WhirSound`), admissible sizes, a linear Σ-IOP sound as a claim reduction from `Valid` to its stack claims holding (`ClaimReduction.Sound` after any history with a commitment, start error `L`, error `ε`, the opening's lead as allowance) returning fewer than `C.maxClaims` claims with multiaffine weights, `C.err ≤ ε`, an out-of-domain error below `1`, proofs of work of at most `64` bits, and every valid stack decoding to a witness, the compiled IOP is round-by-round knowledge sound (`Iop.KnowledgeSound`) with WHIR's extractor followed by the decoder and the errors `whirErrors` (`Compiler/Whir.lean`).
+* `CompiledIopKnowledgeSound` (WHIR Theorem 7.5): for a scheme in WHIR's sense with the list decoder `dec` (`PolyCommitment.WhirSound`), admissible sizes, a linear Σ-IOP sound as a claim reduction from `Valid` to its stack claims holding (`ClaimReduction.Sound` after any history with a commitment, entry error `L`, error `ε`, the opening's entry error as continuation error) returning fewer than `C.maxClaims` claims with multiaffine weights, `C.err ≤ ε`, an out-of-domain error below `1`, proofs of work of at most `64` bits, and every valid stack decoding to a witness, the compiled IOP is round-by-round knowledge sound (`Iop.KnowledgeSound`) with WHIR's extractor followed by the decoder and the errors `whirErrors` (`Compiler/Whir.lean`).
 * `CompiledIopComplete`: for a complete scheme, if on every witness the linear Σ-IOP is complete from the witness's stack to fewer than `C.maxClaims` claims with multilinear weights holding of it, the compiled IOP is complete.
 -/
 
@@ -74,7 +74,7 @@ def CompiledIopKnowledgeSound : Prop :=
   ∀ {X : Type} {W : X → Type} (C : PolyCommitment) (dec : ListDecoder), C.WhirSound dec →
     ∀ (P : LinearPiop X W) (ε L : ENNReal), (∀ x, C.Admissible (P.stackLog x) (P.rate x)) →
       (∀ x, (P.lsi x).Sound (fun h ↦ commits h ≠ []) (fun _ q ↦ P.Valid x q)
-        (StackClaims (P.stackLog x)) L ε (C.lead (P.stackLog x) (P.rate x) C.maxClaims)) →
+        (StackClaims (P.stackLog x)) L ε (C.entryError (P.stackLog x) (P.rate x) C.maxClaims)) →
       (∀ x l cs, ((P.lsi x).prog ()).after l = some (.ret cs) →
         cs.length < C.maxClaims ∧ ∀ c ∈ cs, IsMultiaffine (P.stackLog x) c.1) →
       C.err ≤ ε → (∀ x, oodError (C.listMax (P.stackLog x) (P.rate x)) (P.stackLog x) < 1) →

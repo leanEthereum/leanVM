@@ -17,17 +17,17 @@ public import Snark.Compiler.Bcs.Complete
 # The BCS transformation's theorems
 
 * `extractorTransfer_holds`: per statement, the state function of the accepting program and the
-  agreement's specification give the verifier's doom certificate (`Bcs.cert`), doomed at the empty
-  history and within `εmax` per group (`Bcs.cert_bound`, the proofs of work at most `64` bits by
-  `Resources`); with the cut, the contract `CutContract`, whose two-oracle bound is
+  agreement's specification give the verifier's invalid-state certificate (`Bcs.cert`), invalid at
+  the empty history and within `εmax` per group (`Bcs.cert_bound`, the proofs of work at most
+  `64` bits by `Resources`); with the cut, the contract `CutContract`, whose two-oracle bound is
   `fsRomError εmax δ n Q` (`Argument.romKnowledgeSound`), and the transfer to the
   random-permutation model adds `(Q + V·2^30)²/2^508` (`Argument.knowledgeSound_of_rom`).
 * `bcsKnowledgeSound_holds`: the paper's extractor is the transfer's at the recorded cut
   (`traceFrom`, which runs the cut unchanged, `traceFrom_bind`, and returns its run with the
   words left empty, `traceFrom_after_ret`, which `fillWords` restores from the committed words,
   `fillWords_blank`), with the good runs those with a witness at some prefix, which the
-  specification `witnessSpec` keeps as doom from the first witness on; `E` reading nothing past
-  the cut, the witness is at a prefix of the cut's run.
+  specification `witnessSpec` keeps as its invalid state from the first witness on; `E` reading
+  nothing past the cut, the witness is at a prefix of the cut's run.
 * `bcsComplete_holds` is in `Compiler/Bcs/Complete.lean`.
 -/
 
@@ -152,15 +152,15 @@ theorem fillWords_blank : ∀ l : List Ev, fillWords (l.map blankEv) (commits l)
 variable (I : Iop X W)
 
 open Classical in
-/-- **The witness specification**: doom from the first witness on, where the potential is `0`;
-every run returning in doom has a witness at a prefix. -/
+/-- **The witness specification**: the invalid state from the first witness on, where the
+potential is `0`; every run returning in an invalid state has a witness at a prefix. -/
 noncomputable def witnessSpec (x : X) (ext : List Ev → Option (W x)) (εmax : ℝ≥0∞) :
     Spec (I.verifier x) (fun _ ↦ False)
       (fun b h ↦ b = false ∨ ∃ l, l <+: h ∧ ∃ w, ext l = some w ∧ I.rel x w) εmax 0 0 where
-  D h₀ l := h₀ = [] ∧ ∃ l', l' <+: l ∧ ∃ w, ext l' = some w ∧ I.rel x w
+  Invalid h₀ l := h₀ = [] ∧ ∃ l', l' <+: l ∧ ∃ w, ext l' = some w ∧ I.rel x w
   V h₀ l := if h₀ = [] ∧ ∃ l', l' <+: l ∧ ∃ w, ext l' = some w ∧ I.rel x w then 0 else 1
   le_one h₀ l := by split_ifs <;> simp
-  start_D _ h := h.elim
+  start_invalid _ h := h.elim
   start_V _ h := h.elim
   read _ _ _ hD := ⟨hD.1, hD.2.imp fun _ h ↦ ⟨h.1.trans (List.prefix_append _ _), h.2⟩⟩
   grind _ _ hD := ⟨hD.1, hD.2.imp fun _ h ↦ ⟨h.1.trans (List.prefix_append _ _), h.2⟩⟩
@@ -182,7 +182,7 @@ noncomputable def witnessSpec (x : X) (ext : List Ev → Option (W x)) (εmax : 
       split_ifs <;> simp
   moveEnd _ _ _ hD := by rw [ite_eq_right hD]
   retEnd _ _ hD := by rw [ite_eq_right hD]
-  retDoom _ _ _ := by simp
+  retInvalid _ _ _ := by simp
   post {h₀ l a} _ _ hD := by
     obtain ⟨rfl, hw⟩ := hD
     exact .inr (by simpa using hw)

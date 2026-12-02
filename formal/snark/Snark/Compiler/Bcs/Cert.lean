@@ -1,8 +1,8 @@
 /-
   Snark.Compiler.Bcs.Cert
 
-  The doom certificate of an IOP's verifier from its round-by-round knowledge soundness and an
-  agreement after extraction.
+  The invalid-state certificate of an IOP's verifier from its round-by-round knowledge soundness
+  and an agreement after extraction.
 -/
 
 module
@@ -15,17 +15,18 @@ public import Iop.RoundByRound.Flip
 # The certificate of a round-by-round knowledge-sound IOP
 
 From the state function `St` of the accepting program (`Iop.KnowledgeSound`) and the agreement's
-specification `S` (`Iop.AgreesAfter`), the doom certificate `cert` of the verifier
+specification `S` (`Iop.AgreesAfter`), the invalid-state certificate `cert` of the verifier
 (`CertG`, `Iop/RoundByRound/Prog.lean`): until the extractor `E` finds a witness at a prefix
-that is empty or ends in a prover move (`Ext`), doom is the state `0`; from then on it is `S`'s
-doom. Prover moves keep it: the state `0` is kept, and where a move makes `E` find its first
-witness, `S`'s doom holds (`AgreesAfter`). A group of challenges adds no such prefix
-(`ext_of_noMoves`), so it escapes the state's doom with at most the flip probability of the
-accepting program (`esc_le_flipProb`) and `S`'s with at most `S`'s potential (`Spec.esc_le`). At
-an acceptance in doom the run is good: past the first witness by `S`'s postcondition, before it
-not at all, the state being `1` there. The escape bounds, discounted by the proof of work before
-their group, are within `εmax` (`cert_bound`): the flip probability at a prefix where `E` finds no
-witness by round-by-round knowledge soundness, `S`'s potential by `S`'s bound.
+that is empty or ends in a prover move (`Ext`), the invalid state is the state `0`; from then on
+it is `S`'s invalid state. Prover moves preserve the invalid state: the state `0` is kept, and
+where a move makes `E` find its first witness, `S`'s invalid state holds (`AgreesAfter`). A group
+of challenges adds no such prefix (`ext_of_noMoves`), so it leaves the state function's invalid
+state with at most the flip probability of the accepting program (`esc_le_flipProb`) and `S`'s
+with at most `S`'s potential (`Spec.esc_le`). At an acceptance in an invalid state the run is
+good: past the first witness by `S`'s postcondition, before it not at all, the state being `1`
+there. The escape bounds, discounted by the proof of work before their group, are within `εmax`
+(`cert_bound`): the flip probability at a prefix where `E` finds no witness by round-by-round
+knowledge soundness, `S`'s potential by `S`'s bound.
 -/
 
 namespace Snark.Bcs
@@ -85,7 +86,7 @@ theorem firstWitness_nil {x : X} {E : List Ev → Option (W x)} (hE : Ext I x E 
 
 /-! ## Escapes -/
 
-/-- **The escape of a group depends on doom along the group only.** -/
+/-- **The escape of a group depends on the invalid state along the group only.** -/
 theorem esc_congr {D D' : List Ev → Prop} : ∀ (p : VerifierProgram Bool) (h : List Ev),
     (∀ m, NoMoves m → (D (h ++ m) ↔ D' (h ++ m))) → esc D h p = esc D' h p
   | .sample k, h, hD => by
@@ -149,12 +150,13 @@ variable {x : X} {E : List Ev → Option (W x)} (St : StateFunction (I.accepts x
   {Good : List Ev → Prop} {εmax : ℝ≥0∞}
   (S : Spec (I.verifier x) (fun _ ↦ False) (fun b h ↦ b = false ∨ Good h) εmax 0 0)
   (hfirst : ∀ h, (I.verifier x).Reach [] h → (h = [] ∨ EndsMove h) → I.FirstWitness x E h →
-    S.D [] h)
+    S.Invalid [] h)
 
 open Classical in
-/-- **Doom**: the state `0` until `E` finds a witness, `S`'s doom from then on. -/
+/-- **The invalid state**: the state `0` until `E` finds a witness, `S`'s invalid state from then
+on. -/
 noncomputable def certD (h : List Ev) : Prop :=
-  if Ext I x E h then S.D [] h else ¬ St.St h
+  if Ext I x E h then S.Invalid [] h else ¬ St.St h
 
 open Classical in
 /-- **The escape bound**: `S`'s past a witness; before, the flip probability of the accepting
@@ -162,7 +164,7 @@ program at a reachable boundary at state `0`. -/
 noncomputable def certε (h : List Ev) : ℝ≥0∞ :=
   if Ext I x E h then S.certε h else
     if (I.verifier x).Reachable h ∧ Boundary h ∧ ¬ St.St h then
-      flipVLead St.St 0 [] (I.accepts x) h
+      flipVCont St.St 0 [] (I.accepts x) h
     else 0
 
 theorem accepts_after {h : List Ev} {q : VerifierProgram Bool} (ha : (I.verifier x).after h = some q) :
@@ -173,9 +175,9 @@ theorem accepts_reach {h : List Ev} (hr : (I.verifier x).Reachable h) : (I.accep
   reach_bind_of_reach _ (reach_nil_iff.2 hr)
 
 include hfirst in
-/-- A prover move keeps doom. -/
+/-- A prover move preserves the invalid state. -/
 theorem certD_move {h : List Ev} {e : Ev} (hr : (I.verifier x).Reachable (h ++ [e]))
-    (he : EndsMove [e]) (hS : S.D [] h → S.D [] (h ++ [e])) (hD : certD (E := E) St S h) :
+    (he : EndsMove [e]) (hS : S.Invalid [] h → S.Invalid [] (h ++ [e])) (hD : certD (E := E) St S h) :
     certD (E := E) St S (h ++ [e]) := by
   unfold certD at hD ⊢
   by_cases hE : Ext I x E h
@@ -191,9 +193,9 @@ theorem certD_move {h : List Ev} {e : Ev} (hr : (I.verifier x).Reachable (h ++ [
       exact St.move (accepts_reach hr) he hD
 
 include hfirst in
-/-- **The doom certificate** of the verifier. -/
+/-- **The invalid-state certificate** of the verifier. -/
 noncomputable def cert : CertG (I.verifier x) Good where
-  D := certD (E := E) St S
+  Invalid := certD (E := E) St S
   ε := certε (E := E) St S
   read {h k} c hl ha hD := certD_move St S hfirst (.read c hl ha) (by simp [EndsMove])
     (S.read c (reach_nil_iff.2 hl) ha) hD
@@ -207,8 +209,8 @@ noncomputable def cert : CertG (I.verifier x) Good where
     by_cases hE : Ext I x E h
     · rw [ite_eq_left hE] at hD
       rw [ite_eq_left hE]
-      have hc : (I.verifier x).Reachable h ∧ Boundary h ∧ S.D [] h := ⟨hl, hb, hD⟩
-      rw [esc_congr (D := certD (E := E) St S) (D' := S.D []) p h fun m _ ↦ by
+      have hc : (I.verifier x).Reachable h ∧ Boundary h ∧ S.Invalid [] h := ⟨hl, hb, hD⟩
+      rw [esc_congr (D := certD (E := E) St S) (D' := S.Invalid []) p h fun m _ ↦ by
         show certD (E := E) St S (h ++ m) ↔ _
         unfold certD
         rw [ite_eq_left (hE.append m)]]
@@ -220,7 +222,7 @@ noncomputable def cert : CertG (I.verifier x) Good where
           show certD (E := E) St S (h ++ m) ↔ _
           unfold certD
           rw [ite_eq_right fun h' ↦ hE (ext_of_noMoves hm h')],
-        flipVLead_of_after (accepts_after ha), flipProbLead_zero]
+        flipVCont_of_after (accepts_after ha), flipProbCont_zero]
       exact esc_le_flipProb St.St p h
   final {h} hl ha hD := by
     unfold certD at hD
@@ -232,7 +234,7 @@ noncomputable def cert : CertG (I.verifier x) Good where
       rw [accepts_after ha]
       simp [VerifierProgram.require]
 
-theorem cert_D_nil : (cert St S hfirst).D [] := by
+theorem cert_D_nil : (cert St S hfirst).Invalid [] := by
   show certD (E := E) St S []
   unfold certD
   split_ifs with hE
@@ -245,7 +247,7 @@ theorem cert_bound {ε : List Ev → ℝ≥0∞} (hε : ∀ l, ε l ≤ εmax)
     (hR : ∀ {l : List Ev} {q : VerifierProgram Unit}, (I.accepts x).Reach [] l →
       (l = [] ∨ EndsMove l) → (I.accepts x).after l = some q → ¬ St.St l →
       ε l < grindDiscount l * flipProb St.St [] q l → ∃ w, E l = some w ∧ I.rel x w)
-    (hstart : S.D [] [] → S.V [] [] ≤ εmax)
+    (hstart : S.Invalid [] [] → S.V [] [] ≤ εmax)
     (hg : ∀ h, (I.verifier x).Reachable h → grindBits h ≤ 64) (h : List Ev) :
     (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * (cert St S hfirst).ε h ≤ εmax := by
   show _ * certε St S h ≤ εmax
@@ -268,7 +270,7 @@ theorem cert_bound {ε : List Ev → ℝ≥0∞} (hε : ∀ l, ε l ≤ εmax)
         rcases eq_or_ne h [] with rfl | hne
         · exact .inl rfl
         · exact .inr ((endsMove_iff_boundary hne).2 hb)
-      rw [flipVLead_of_after (accepts_after hq), flipProbLead_zero]
+      rw [flipVCont_of_after (accepts_after hq), flipProbCont_zero]
       refine le_trans (not_lt.1 fun hlt ↦ hE ⟨h, List.prefix_refl h, hb', ?_⟩) (hε h)
       exact hR (accepts_reach hl) hb' (accepts_after hq) hn hlt
     · simp

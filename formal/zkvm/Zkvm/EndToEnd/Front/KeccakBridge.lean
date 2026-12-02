@@ -1,9 +1,10 @@
 /-
   Zkvm.EndToEnd.Front.KeccakBridge
 
-  The table seam read as the public-input phase's doom, and the Keccak phase of the verifier
-  program (`keccakPhase`) specified from the public-input phase's doom to the doom ring switching
-  starts from, by the Keccak reduction's specification (`KeccakGkr.gkrSpec`).
+  The table seam read as the public-input phase's invalid state, and the Keccak phase of the
+  verifier program (`keccakPhase`) specified from the public-input phase's invalid state to the
+  invalid state ring switching starts from, by the Keccak reduction's specification
+  (`KeccakGkr.gkrSpec`).
 -/
 
 module
@@ -21,7 +22,7 @@ import Zkvm.Piop.LeanIsa.Read
 public import Zkvm.FiatShamir.RunWithHash
 
 /-!
-# The Keccak phase on doom
+# The Keccak phase on the invalid state
 
 Step 6 of `verify_execution` (`keccakPhase`, `crates/verifier/src/lib.rs` at leanVM
 `40f877dc`): the table's 25 claims on the `KECCAK` output lanes,
@@ -29,7 +30,7 @@ all at one point `inst`, leave the batch and are the Keccak reduction's claim on
 output; the reduction (`verifyKeccak`) adds its claims on `q_keccak` to the batch and leaves a point
 and 64 bit-slice claims of `q_keccak` for ring switching.
 
-**The doom carried in.** After the table sumcheck and the public input, no candidate satisfies the
+**The invalid state carried in.** After the table sumcheck and the public input, no candidate satisfies the
 program's claims read on it (`WireHolds`: an output lane's claim on the derived column, the
 second segment of the committed middle state; every other claim on the stack) and the Keccak
 predicate at the table sumcheck's point `pt` (`M3Instance.auxAt`, the Keccak region's `Staged.atPoint`), the output lanes' claims being
@@ -38,10 +39,10 @@ at `pt`'s low `τ_KECCAK` coordinates (`OutLanesAt`). `tablePost_pubPre` reads t
 **The bridge.** Once the program's check on the lanes passes, `inst` is `pt`'s low coordinates
 (`inst_eq`), the lanes' claims are the reduction's `outClaimsTrueMid` (`laneHolds_iff`), and the
 Keccak predicate at `pt` is the reduction's `midAgree` (`auxAt_iff_midAgree`): the reduction's
-precondition is the doom carried in. Its postcondition, the column claims it returns on `q_keccak`
-(`colTrue`, which `qkHolds_iff` reads as the program's claims on the stack, the returned claims
-being on `QKECCAK` at `τ_KECCAK + 6` coordinates, `retOK_verifyKeccak`) and the slices, is the doom
-ring switching starts from (`KeccakOut`).
+precondition is the invalid state carried in. Its postcondition, the column claims it returns on
+`q_keccak` (`colTrue`, which `qkHolds_iff` reads as the program's claims on the stack, the returned
+claims being on `QKECCAK` at `τ_KECCAK + 6` coordinates, `retOK_verifyKeccak`) and the slices, is
+the invalid state ring switching starts from (`KeccakOut`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Front
@@ -423,7 +424,7 @@ theorem qkHolds_iff (q : Column (verifierLayout prog s).stackLog) (c : Verifier.
 
 end Reading
 
-/-! ## The table seam as the public input's doom -/
+/-! ## The table seam as the public input's invalid state -/
 
 section TablePub
 
@@ -463,7 +464,7 @@ theorem outLane_mem_tableOut (st : SumcheckRound.Stmt (Data (leanIsaInstance pro
       Vector.toList_cast, Vector.toList_take]
     rfl
 
-/-- **The table seam on the wire is the public-input phase's doom**: at the verifier's layout,
+/-- **The table seam on the wire is the public-input phase's invalid state**: at the verifier's layout,
 if the table seam holds of no candidate at the protocol's output, then, at the table sumcheck's
 point `pt`, no candidate of `C` satisfies the program's claims read on it (`WireHolds`), the public
 lines and the Keccak predicate at `pt`, `C` being read off the same commitment; and the program's
@@ -502,7 +503,7 @@ variable (prog : LeanIsaProgram) (s : Sizes) (C : List Ev → Set (Column (verif
 claims read on it (`WireHolds`) and the Keccak predicate at `pt`. -/
 def KeccakPre (claims : List Verifier.ColumnClaim) (h : List Ev) : Prop :=
   ∃ pt : Vector E (leanIsaInstance prog s).τmax, OutLanesAt s claims pt.toList ∧
-    Doomed C (fun q ↦ ClaimsHoldBy (WireHolds prog s) claims q ∧
+    CandidatesInvalid C (fun q ↦ ClaimsHoldBy (WireHolds prog s) claims q ∧
       (leanIsaInstance prog s).auxAt pt.toList (toI prog s q)) h
 
 /-- **The Keccak phase's postcondition**, ring switching's precondition: the point has
@@ -510,7 +511,7 @@ def KeccakPre (claims : List Verifier.ColumnClaim) (h : List Ev) : Prop :=
 the stack and the slices of its `q_keccak`. -/
 def KeccakOut (r : List Verifier.ColumnClaim × List E × List E) (h : List Ev) : Prop :=
   (r.2.1.length = s.τ 5 + 6 ∧ r.2.2.length = 64) ∧
-    Doomed C (fun q ↦ ColumnClaimsHold (verifierLayout prog s) r.1 q ∧
+    CandidatesInvalid C (fun q ↦ ColumnClaimsHold (verifierLayout prog s) r.1 q ∧
       KeccakGkr.slicesTrue (s.τ 5) (qkOf (verifierLayout prog s) q) r.2.1 r.2.2) h
 
 /-- The output lanes' claims of a claim list. -/
@@ -559,18 +560,18 @@ theorem column_lanesOf {claims : List Verifier.ColumnClaim} (hok : LanesOk claim
   rw [List.getElem?_range (by rw [length_lanesOf hok] at hi; exact hi)] at h
   simpa using h
 
-/-- **The doom carried in is the reduction's precondition**: once the check on the lanes passes,
+/-- **The invalid state carried in is the reduction's precondition**: once the check on the lanes passes,
 a candidate satisfying the reduction's output claims against the committed middle state,
 `midAgree` and the claims off the lanes satisfies the claims and the Keccak predicate at `pt`. -/
 theorem gkrPre_of_keccakPre {claims : List Verifier.ColumnClaim} {h : List Ev}
     (hpre : KeccakPre prog s C claims h) (hok : LanesOk claims) :
-    Doomed C (fun q ↦ KeccakGkr.outClaimsTrueMid (s.τ 5) (qkOf (verifierLayout prog s) q)
+    CandidatesInvalid C (fun q ↦ KeccakGkr.outClaimsTrueMid (s.τ 5) (qkOf (verifierLayout prog s) q)
         ((lanesOf claims).headD default).point ((lanesOf claims).map (·.value)) ∧
       KeccakGkr.midAgree (s.τ 5) (qkOf (verifierLayout prog s) q)
         ((lanesOf claims).headD default).point ∧
       ColumnClaimsHold (verifierLayout prog s)
         (claims.filter fun c ↦ c.column ∉ keccakOutputColumns) q) h := by
-  obtain ⟨pt, hout, hdoom⟩ := hpre
+  obtain ⟨pt, hout, hinvalid⟩ := hpre
   have hinst := inst_eq s hok hout
   have hτ : s.τ 5 ≤ (leanIsaInstance prog s).τmax :=
     (leanIsaInstance prog s).τ_le_τmax ⟨opIdx 5, keccak_sumcheckTable prog s⟩
@@ -578,7 +579,7 @@ theorem gkrPre_of_keccakPre {claims : List Verifier.ColumnClaim} {h : List Ev}
   have hil : ((lanesOf claims).headD default).point.length = s.τ 5 := by
     rw [hinst]; simpa using hτ
   intro q hq ⟨hmid, hagree, hR⟩
-  refine hdoom q hq ⟨fun c hc ↦ ?_, ?_⟩
+  refine hinvalid q hq ⟨fun c hc ↦ ?_, ?_⟩
   · by_cases hm : c.column ∈ keccakOutputColumns
     · have hcl : c ∈ lanesOf claims := List.mem_filter.mpr ⟨hc, by simpa using hm⟩
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hcl
@@ -598,9 +599,9 @@ theorem gkrPre_of_keccakPre {claims : List Verifier.ColumnClaim} {h : List Ev}
     exact hagree
 
 open Classical in
-/-- **The Keccak phase's specification**: from the doom the table sumcheck and the public input
-leave (`KeccakPre`) to the doom ring switching starts from (`KeccakOut`), by the Keccak
-reduction's specification (`KeccakGkr.gkrSpec`): lead `L₀ · 6/|E|` (the segment and lane
+/-- **The Keccak phase's specification**: from the invalid state the table sumcheck and the public
+input leave (`KeccakPre`) to the invalid state ring switching starts from (`KeccakOut`), by the
+Keccak reduction's specification (`KeccakGkr.gkrSpec`): entry error `L₀ · 6/|E|` (the segment and lane
 challenges, after a grind of zero bits), the evaluation points `L₀ · 46/|E|` after their grinds
 (`h46`), every other group at most `L₀ · 3/|E|` (`h3`). -/
 noncomputable def keccakPhaseSpec (hst : Stable C) {L₀ : ℕ} (hcard : ∀ h, (C h).ncard ≤ L₀)

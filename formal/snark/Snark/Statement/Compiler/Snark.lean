@@ -39,7 +39,7 @@ statement, the proof and the adversary's transcript, nothing else.
 
 **The errors.** Knowledge soundness is bounded by `fsKnowledgeError ε δ n Q` for an adversary of `Q` queries to `π` and `π⁻¹`, programs of cost `n` quarters of a call (`Resources`) and a valid seeding (`Seeding.Valid`: the IV's preimage and the public digest name the statement, and the preimage has at most `2^37 + 9` bytes): `(Q + V)·(ε + 5(Q + V)/2^256) + δ + V·(n/2)/2^256 + (Q + V·2^30)²/2^508`, with `V = 2 + n/4` the verifier's calls (`fsVerifierCalls`):
 
-* `(Q + V)·ε`: some query of the adversary or the verifier escapes doom, round by round;
+* `(Q + V)·ε`: some query of the adversary or the verifier leaves the invalid state, round by round;
 * `5(Q + V)²/2^256`: a fresh answer collides with or predicts one the log refers to;
 * `δ`: the verifier's fresh answer passes the final query's proof of work (`FinalQuery`), once in all;
 * `V·(n/2)/2^256`: a verifier's fresh hash answer is one of the at most `n/2` roots the replay reads;
@@ -287,10 +287,10 @@ def argument : Argument := ⟨S.Statement, S.seeding, S.program C⟩
 
 /-- **The IOP is SNARK-ready for `C` with error `ε`**: at every announcement the program returns,
 the scheme is admissible, the linear Σ-IOP is sound as a claim reduction
-from `Valid` to its claims holding after a commitment (`ClaimReduction.Sound`), with error `ε`, a
-lead `L ≤ ε` and the opening's lead for `C.maxClaims` claims as allowance, it returns fewer than
-`C.maxClaims` claims with multiaffine weights, and every valid stack decodes to a witness of the
-relation. -/
+from `Valid` to its claims holding after a commitment (`ClaimReduction.Sound`), with error `ε`, an
+entry error `L ≤ ε` and the opening's entry error for `C.maxClaims` claims as continuation error,
+it returns fewer than `C.maxClaims` claims with multiaffine weights, and every valid stack decodes
+to a witness of the relation. -/
 structure Sound (ε : ENNReal) : Prop where
   /-- The scheme is admissible at an announcement. -/
   admissible : ∀ {x l a}, (S.announce x).after l = some (.ret a) →
@@ -298,7 +298,7 @@ structure Sound (ε : ENNReal) : Prop where
   /-- The linear Σ-IOP is knowledge sound. -/
   reduction : ∀ {x l a}, (S.announce x).after l = some (.ret a) → ∃ L ≤ ε,
     (S.reduction x a).Sound (fun h ↦ commits h ≠ []) (fun _ q ↦ S.Valid x a q)
-      (StackClaims (S.stackLog x a)) L ε (C.lead (S.stackLog x a) (S.rate x a) C.maxClaims)
+      (StackClaims (S.stackLog x a)) L ε (C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims)
   /-- The linear Σ-IOP returns fewer than `C.maxClaims` claims, with multiaffine weights. -/
   shape : ∀ {x l a}, (S.announce x).after l = some (.ret a) → ∀ l' cs,
     ((S.reduction x a).prog ()).after l' = some (.ret cs) →

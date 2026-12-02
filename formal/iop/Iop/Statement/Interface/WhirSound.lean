@@ -16,7 +16,7 @@ public import Iop.Statement.Verifier.Knowledge
 
 `PolyCommitment.Sound` is the scheme's *knowledge* contract: the opening's specification ends with the scheme's extractor. WHIR's compiler (Construction 7.4, Theorem 7.5) asks less of the scheme and builds its extractor itself; this module states what it asks, in the round-by-round language of `Iop.Statement.Verifier.Knowledge` (`RbrSound`: WHIR §3's definition, each round's flip probability discounted by its proof of work, consecutive challenges one round).
 
-**A scheme in WHIR's sense** (`PolyCommitment.WhirSound C dec`): its commitment is one commitment of the root's shape; `dec` is a list decoder of the committed words (`ListDecodes`: `dec μ R W` lists the candidates `C.cands μ R W`, the codewords within the proximity bound, by any means, unbounded and noncomputable allowed), and the list has at most `C.listMax μ R` members (list decodability, WHIR Definition 3.2); the batching lead grows with the number of claims; the opening draws a challenge before it accepts; and the opening of claims with multiaffine weights, after any history whose only commitment is the root, is **round-by-round sound** (no extractor) for the proximity claim (`ProximityClaim`: some candidate of the root's word satisfies every claim, WHIR's `Δ(f, CRS[…]) ≤ δ`), with errors `openingErrors`: the lead `C.lead μ R J` on its first round (the batching challenge, which the compiled verifier draws in the reduction's last round), `C.err` on every other, each after its proof of work's discount.
+**A scheme in WHIR's sense** (`PolyCommitment.WhirSound C dec`): its commitment is one commitment of the root's shape; `dec` is a list decoder of the committed words (`ListDecodes`: `dec μ R W` lists the candidates `C.cands μ R W`, the codewords within the proximity bound, by any means, unbounded and noncomputable allowed), and the list has at most `C.listMax μ R` members (list decodability, WHIR Definition 3.2); the batching entry error grows with the number of claims; the opening draws a challenge before it accepts; and the opening of claims with multiaffine weights, after any history whose only commitment is the root, is **round-by-round sound** (no extractor) for the proximity claim (`ProximityClaim`: some candidate of the root's word satisfies every claim, WHIR's `Δ(f, CRS[…]) ≤ δ`), with errors `openingErrors`: the entry error `C.entryError μ R J` on its first round (the batching challenge, which the compiled verifier draws in the reduction's last round), `C.err` on every other, each after its proof of work's discount.
 -/
 
 @[expose] public section
@@ -43,10 +43,10 @@ def ProximityClaim (μ R : ℕ) (claims : List StackClaim) (h₀ : List Ev) : Pr
   ∃ W, firstWordC (commits h₀) = some W ∧ ∃ q ∈ C.cands μ R W, ∀ c ∈ claims, StackClaim.Holds μ c q
 
 open Classical in
-/-- **The opening's per-round errors**, for `J` claims: the lead `C.lead μ R J` on the round
-starting the opening, `C.err` on every other. -/
+/-- **The opening's per-round errors**, for `J` claims: the entry error `C.entryError μ R J` on
+the round starting the opening, `C.err` on every other. -/
 noncomputable def openingErrors (μ R J : ℕ) (l : List Ev) : ENNReal :=
-  if l = [] then C.lead μ R J else C.err
+  if l = [] then C.entryError μ R J else C.err
 
 /-- **A polynomial commitment scheme in WHIR's sense**, with the list decoder `dec`: see the
 module docstring. -/
@@ -58,8 +58,8 @@ structure WhirSound (dec : ListDecoder) : Prop where
   decodes : C.ListDecodes dec
   /-- **List decodability**: at most `listMax μ R` candidates. -/
   card_cands_le : ∀ {μ R : ℕ} (W : Word), C.Admissible μ R → (C.cands μ R W).ncard ≤ C.listMax μ R
-  /-- The batching lead grows with the number of claims. -/
-  lead_mono : ∀ {μ R J J' : ℕ}, J ≤ J' → C.lead μ R J ≤ C.lead μ R J'
+  /-- The batching entry error grows with the number of claims. -/
+  lead_mono : ∀ {μ R J J' : ℕ}, J ≤ J' → C.entryError μ R J ≤ C.entryError μ R J'
   /-- The opening draws a challenge before it accepts. -/
   opening_samples : ∀ {μ R : ℕ}, C.Admissible μ R → ∀ (claims : List StackClaim) (l : List Ev),
     (C.opening μ R claims).after l = some (.ret ()) → ∃ c, Ev.sample c ∈ l

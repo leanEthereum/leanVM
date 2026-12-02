@@ -15,8 +15,8 @@ public import Iop.RoundByRound.SpecRules.Leaves
 
 * `Spec.frameInv`: an invariant `J` of the history that the sub-program's runs keep (for instance
   "the commitments so far are exactly the stack's", along a phase without commitments) is
-  carried from the precondition to the postcondition. The doom is `J h₀ ∧ D`; the potential is
-  `1` where `J h₀` fails.
+  carried from the precondition to the postcondition. The invalid state is `J h₀ ∧ Invalid`; the
+  potential is `1` where `J h₀` fails.
 * `Spec.retInv`: a property of every value the program can return is added to the
   postcondition.
 * `retSplit_eq_none_of_after`, `after_bind_ret`: where a program is defined and not returned it
@@ -40,10 +40,10 @@ from the precondition to the postcondition. -/
 noncomputable def Spec.frameInv (S : Spec p Pre Post εmax L T) (J : List Ev → Prop)
     (hJ : ∀ h₀ l, p.Reach h₀ l → J h₀ → J (h₀ ++ l)) :
     Spec p (fun h ↦ Pre h ∧ J h) (fun a h ↦ Post a h ∧ J h) εmax L T where
-  D h₀ l := J h₀ ∧ S.D h₀ l
+  Invalid h₀ l := J h₀ ∧ S.Invalid h₀ l
   V h₀ l := if J h₀ then S.V h₀ l else 1
   le_one h₀ l := by split_ifs; exacts [S.le_one _ _, le_rfl]
-  start_D h₀ h := ⟨h.2, S.start_D h₀ h.1⟩
+  start_invalid h₀ h := ⟨h.2, S.start_invalid h₀ h.1⟩
   start_V h₀ h := by simp only [h.2, ↓reduceIte]; exact S.start_V h₀ h.1
   read x hl ha hD := ⟨hD.1, S.read x hl ha hD.2⟩
   grind hl ha hD := ⟨hD.1, S.grind hl ha hD.2⟩
@@ -64,7 +64,7 @@ noncomputable def Spec.frameInv (S : Spec p Pre Post εmax L T) (J : List Ev →
     by_cases hJ0 : J h₀
     · simp only [hJ0, ↓reduceIte]; exact S.retEnd hl ha fun h ↦ hD ⟨hJ0, h⟩
     · simp [hJ0]
-  retDoom hl ha hD := by simp only [hD.1, ↓reduceIte]; exact S.retDoom hl ha hD.2
+  retInvalid hl ha hD := by simp only [hD.1, ↓reduceIte]; exact S.retInvalid hl ha hD.2
   post hl ha hD := ⟨S.post hl ha hD.2, hJ _ _ hl hD.1⟩
   bound hl hne hm hD := by simp only [hD.1, ↓reduceIte]; exact S.bound hl hne hm hD.2
 
@@ -73,10 +73,10 @@ postcondition. -/
 def Spec.retInv (S : Spec p Pre Post εmax L T) (Q : α → Prop)
     (hQ : ∀ l a, p.after l = some (.ret a) → Q a) :
     Spec p Pre (fun a h ↦ Post a h ∧ Q a) εmax L T where
-  D := S.D
+  Invalid := S.Invalid
   V := S.V
   le_one := S.le_one
-  start_D := S.start_D
+  start_invalid := S.start_invalid
   start_V := S.start_V
   read := S.read
   grind := S.grind
@@ -85,19 +85,20 @@ def Spec.retInv (S : Spec p Pre Post εmax L T) (Q : α → Prop)
   query := S.query
   moveEnd := S.moveEnd
   retEnd := S.retEnd
-  retDoom := S.retDoom
+  retInvalid := S.retInvalid
   post hl ha hD := ⟨S.post hl ha hD, hQ _ _ ha⟩
   bound := S.bound
 
-/-- The doom of a weakened specification is unchanged. -/
+/-- The invalid state of a weakened specification is unchanged. -/
 theorem Spec.mono_D {Pre' : List Ev → Prop} {Post' : α → List Ev → Prop} {εmax' L' T' : ENNReal}
     (S : Spec p Pre Post εmax L T) (hPre : ∀ h, Pre' h → Pre h)
     (hPost : ∀ a h, Post a h → Post' a h) (hε : εmax ≤ εmax') (hL : L ≤ L') (hT : T' ≤ T) :
-    (S.mono hPre hPost hε hL hT).D = S.D := rfl
+    (S.mono hPre hPost hε hL hT).Invalid = S.Invalid := rfl
 
-/-- The doom of a specification transported along an equality of programs is unchanged. -/
+/-- The invalid state of a specification transported along an equality of programs is
+unchanged. -/
 theorem Spec.congr_D {p' : VerifierProgram α} (h : p = p') (S : Spec p Pre Post εmax L T) :
-    (S.congr h).D = S.D := by
+    (S.congr h).Invalid = S.Invalid := by
   subst h; rfl
 
 end

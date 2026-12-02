@@ -32,21 +32,21 @@ by a decoder of witnesses.
 
 **The compiler theorem** (`WhirCompiledKnowledgeSound`): for a scheme in WHIR's sense and a
 linear Σ-IOP from no statement (`LinearSigmaIop Unit`) sound as a claim reduction from `Valid` to
-its stack claims holding (`ClaimReduction.Sound` after any history with a commitment, lead `L`,
-error `ε` after the grind, the opening's lead as allowance), returning fewer than `C.maxClaims`
-claims with multiaffine weights, the compiled verifier `compile C P μ R` (the same construction as
-`Compiler/Iop.lean`'s) is round-by-round knowledge sound from the empty history for any relation
-`Rel` into which a decoder takes every valid stack, with WHIR's extractor followed by the
-decoder, and per-round errors (`whirErrors`, after the discount):
+its stack claims holding (`ClaimReduction.Sound` after any history with a commitment, entry error
+`L`, error `ε` after the grind, the opening's entry error as continuation error), returning fewer
+than `C.maxClaims` claims with multiaffine weights, the compiled verifier `compile C P μ R` (the
+same construction as `Compiler/Iop.lean`'s) is round-by-round knowledge sound from the empty
+history for any relation `Rel` into which a decoder takes every valid stack, with WHIR's extractor
+followed by the decoder, and per-round errors (`whirErrors`, after the discount):
 
 * before the out-of-domain answer, `2^-g·C(L, 2)·μ/|E|` with `g = C.oodGrind`, `L = C.listMax μ R`
   (Theorem 7.5's `ε^out`; Schwartz-Zippel over the pairs of the list, the pairs bound in place of
   `L²/2`);
-* at the out-of-domain answer, the reduction's lead `L` (its first round, `ε^piop_1`);
+* at the out-of-domain answer, the reduction's entry error `L` (its first round, `ε^piop_1`);
 * after it, `ε`, which bounds the reduction's rounds (`ε^piop_i`), the reduction's last round
   merged with the opening's batching challenge (`ε^com`: the reduction's certificate carries the
-  opening's lead `C.lead μ R C.maxClaims` under its last grind), and the opening's rounds
-  (`ε^prx_i`, `C.err ≤ ε`).
+  opening's entry error `C.entryError μ R C.maxClaims` under its last grind), and the opening's
+  rounds (`ε^prx_i`, `C.err ≤ ε`).
 
 It needs every proof of work of the compiled verifier to have at most `64` bits, as the
 Fiat-Shamir theorems do. Mutual correlated agreement is not a hypothesis: it is inside the
@@ -96,8 +96,8 @@ noncomputable def whirExtractor (C : PolyCommitment) (dec : ListDecoder) (μ R :
   | none => none
 
 /-- **The compiled verifier's per-round errors** (after the discount): before the out-of-domain
-answer, the out-of-domain point's `2^-g·C(L, 2)·μ/|E|`; at the answer, the reduction's lead `L`;
-after it, `ε`. -/
+answer, the out-of-domain point's `2^-g·C(L, 2)·μ/|E|`; at the answer, the reduction's entry
+error `L`; after it, `ε`. -/
 noncomputable def whirErrors (C : PolyCommitment) (μ R : ℕ) (L ε : ENNReal) (h : List Ev) :
     ENNReal :=
   match oodSplit C μ R h with
@@ -109,17 +109,17 @@ noncomputable def whirErrors (C : PolyCommitment) (μ R : ℕ) (L ε : ENNReal) 
 
 /-- **The compiled IOP is round-by-round knowledge sound in WHIR's sense** (Theorem 7.5), for every
 scheme in WHIR's sense: at admissible sizes, a linear Σ-IOP sound from `Valid` to its claims
-holding after a commitment, with lead `L`, error `ε` and the opening's lead for `C.maxClaims`
-claims as allowance, returning fewer than `C.maxClaims` claims with multiaffine weights, with
-`C.err ≤ ε`, an out-of-domain error below `1`, and every proof of work of the compiled verifier at
-most `64` bits, compiles to a verifier round-by-round knowledge sound from the empty history, for
-every relation `Rel` into which `decode` takes every valid stack, with WHIR's extractor followed
-by `decode` and the errors `whirErrors C μ R L ε`. -/
+holding after a commitment, with entry error `L`, error `ε` and the opening's entry error for
+`C.maxClaims` claims as continuation error, returning fewer than `C.maxClaims` claims with
+multiaffine weights, with `C.err ≤ ε`, an out-of-domain error below `1`, and every proof of work
+of the compiled verifier at most `64` bits, compiles to a verifier round-by-round knowledge sound
+from the empty history, for every relation `Rel` into which `decode` takes every valid stack, with
+WHIR's extractor followed by `decode` and the errors `whirErrors C μ R L ε`. -/
 def WhirCompiledKnowledgeSound : Prop :=
   ∀ (C : PolyCommitment) (dec : ListDecoder), C.WhirSound dec → ∀ {μ R : ℕ}, C.Admissible μ R →
     ∀ (P : LinearSigmaIop Unit) (Valid : Column μ → Prop) (ε L : ENNReal),
       P.Sound (fun h ↦ commits h ≠ []) (fun _ q ↦ Valid q) (StackClaims μ) L ε
-        (C.lead μ R C.maxClaims) →
+        (C.entryError μ R C.maxClaims) →
       (∀ l cs, (P.prog ()).after l = some (.ret cs) →
         cs.length < C.maxClaims ∧ ∀ c ∈ cs, IsMultiaffine μ c.1) →
       C.err ≤ ε → oodError (C.listMax μ R) μ < 1 →

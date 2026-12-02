@@ -2,8 +2,9 @@
   Snark.Piop.GkrSound
 
   Soundness of the grand-product GKR over `n` trees: each layer step of the verifier program from
-  doom on the layer relation to doom on the step's output relation, the walk, and the claim
-  reduction's round-by-round soundness from its input relation to its output relation.
+  the invalid state on the layer relation to the invalid state on the step's output relation, the
+  walk, and the claim reduction's round-by-round soundness from its input relation to its output
+  relation.
 -/
 
 module
@@ -17,21 +18,23 @@ import Snark.Gadgets.LayoutArith
 
 The verifier program's step `gkrStep n step last s` is one layer step of the oracle protocol's
 `layerStep` (`Snark.Bridges.ToArkLib.GrandProduct`) over `n` trees at radix `2 ^ step`, its state
-`s` the protocol's layer statement (`layerStmtOf`). Its doom is stated on the protocol's relations
-along a history (`CDoom`, `Snark.Gadgets.BusSpec`), over any family of oracles:
+`s` the protocol's layer statement (`layerStmtOf`). Its invalid state is stated on the protocol's
+relations along a history (`HistoryInvalidState`, `Snark.Gadgets.RbrSpec`), over any family of
+oracles:
 
-* before: doom on the layer relation (`Gkr.layerRel`);
-* the grind for the trees' batch keeps it;
-* after the combiner: doom on stage `0` of the layer's tracked family (`Gkr.familyT`), the
-  combiner charged `L₀ · (n − 1) / |E|` (`lambdaError`);
+* before: the invalid state on the layer relation (`Gkr.layerRel`);
+* the grind for the trees' batch preserves it;
+* after the combiner: the invalid state on stage `0` of the layer's tracked family
+  (`Gkr.familyT`), the combiner charged `L₀ · (n − 1) / |E|` (`lambdaError`);
 * through the rounds (`sumcheckSpecC`, equality mode against the point), each `L₀ · 2^step / |E|`;
-* after the children and their check: doom on `Gkr.childRelT … 0`;
-* the grind for the children's degree keeps it;
-* through the combination challenges: doom on `Gkr.childRelT … i`, each charged `L₀ / |E|`;
-* after the step: doom on the step's output relation `Gkr.stepOutT`, the next layer's relation or,
-  after the last step, the argument's output relation (`Gkr.relOut`).
+* after the children and their check: the invalid state on `Gkr.childRelT … 0`;
+* the grind for the children's degree preserves it;
+* through the combination challenges: the invalid state on `Gkr.childRelT … i`, each charged
+  `L₀ / |E|`;
+* after the step: the invalid state on the step's output relation `Gkr.stepOutT`, the next
+  layer's relation or, after the last step, the argument's output relation (`Gkr.relOut`).
 
-`gkrLayersSpec` is the walk, its last group of challenges charged the follower's allowance `τ`.
+`gkrLayersSpec` is the walk, its last group of challenges charged the continuation error `τ`.
 `gkrReduction_sound` reads it as soundness of the claim reduction `gkrReduction W n μ` from `GkrIn`
 to `GkrOut`, in every context, for one oracle: the oracle is read through the public data and the
 protocol's family of oracles is empty (`NoOracle`).
@@ -132,7 +135,8 @@ section Children
 variable {εmax : ℝ≥0∞}
 
 /-- **Reading `n` lists of `k + 1` scalars** keeps a property of the history that reads keep, and
-returns `n` lists of `k + 1` values. It starts with a read when `n ≠ 0`: its lead is `0`. -/
+returns `n` lists of `k + 1` values. It starts with a read when `n ≠ 0`: its entry error is
+`0`. -/
 noncomputable def readChildrenSpec (k : ℕ) (T : ℝ≥0∞) (hT : T ≤ εmax) :
     (n : ℕ) → (P : List Ev → Prop) → (hP : ∀ h x, P h → P (h ++ [Ev.read x])) →
       Spec (readChildren (k + 1) n) P
@@ -167,16 +171,17 @@ variable {ι : Type} {Ω : ι → Type} [∀ i, OracleInterface (Ω i)] {X : Typ
 
 omit [∀ i, OracleInterface (Ω i)] in
 open Classical in
-/-- A combination challenge escapes doom on `childRelT` with probability at most `L₀ / |E|`. -/
+/-- A combination challenge leaves the invalid state on `childRelT` with probability at most
+`L₀ / |E|`. -/
 theorem interp_escape_le {L₀ : ℕ} (hs : CandsStable cands) (hb : CandsBounded cands L₀) {i : ℕ}
     (s : Gkr.InterpStmt X E n m ρ i) (h₀ : List Ev)
-    (hpre : CDoom cands (Gkr.childRelT n μ leaves riders ρ m T i) s h₀) :
-    (Fintype.card E : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun c ↦ ¬ CDoom cands
+    (hpre : HistoryInvalidState cands (Gkr.childRelT n μ leaves riders ρ m T i) s h₀) :
+    (Fintype.card E : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun c ↦ ¬ HistoryInvalidState cands
         (Gkr.childRelT n μ leaves riders ρ m T (i + 1)) (s.1, s.2.push c)
         (h₀ ++ [Ev.sample c])).card : ℝ≥0∞) ≤ unitError L₀ := by
   obtain ⟨C, hC, hR⟩ := hpre
   obtain ⟨hfin, hcard⟩ := hb h₀ C hC
-  have hsub : (Finset.univ.filter fun c ↦ ¬ CDoom cands
+  have hsub : (Finset.univ.filter fun c ↦ ¬ HistoryInvalidState cands
         (Gkr.childRelT n μ leaves riders ρ m T (i + 1)) (s.1, s.2.push c)
         (h₀ ++ [Ev.sample c])) ⊆ Finset.univ.filter fun c ↦ ∃ o ∈ C,
           ((Gkr.interpNext n ρ m s c, o), ()) ∈ Gkr.childRelT n μ leaves riders ρ m T (i + 1) := by
@@ -198,25 +203,25 @@ theorem interp_escape_le {L₀ : ℕ} (hs : CandsStable cands) (hb : CandsBounde
 
 variable {εmax T' : ℝ≥0∞}
 
-/-- **The combination challenges**: from doom on `childRelT … i` at the challenges `pre` so far,
-to doom on `childRelT … (i + k)`, each challenge charged `L₀ / |E|`. -/
+/-- **The combination challenges**: from the invalid state on `childRelT … i` at the challenges
+`pre` so far, to the invalid state on `childRelT … (i + k)`, each challenge charged `L₀ / |E|`. -/
 noncomputable def interpSpec {L₀ : ℕ} (hs : CandsStable cands) (hb : CandsBounded cands L₀)
     (base : X × (Vector E m × (Fin n → CMlPolynomialEval E ρ))) :
     (k i : ℕ) → (pre : Vector E i) →
       Spec (VerifierProgram.sampleChallenges k)
-        (CDoom cands (Gkr.childRelT n μ leaves riders ρ m T i) (base, pre))
-        (fun ys h ↦ ys.length = k ∧ CDoom cands (Gkr.childRelT n μ leaves riders ρ m T (i + k))
-          (base, vecOf (i + k) (pre.toList ++ ys)) h) εmax (interpLead L₀ k T') T'
-  | 0, i, pre => (Spec.ret (Post := fun ys h ↦ ys.length = 0 ∧ CDoom cands
+        (HistoryInvalidState cands (Gkr.childRelT n μ leaves riders ρ m T i) (base, pre))
+        (fun ys h ↦ ys.length = k ∧ HistoryInvalidState cands (Gkr.childRelT n μ leaves riders ρ m T (i + k))
+          (base, vecOf (i + k) (pre.toList ++ ys)) h) εmax (interpEntry L₀ k T') T'
+  | 0, i, pre => (Spec.ret (Post := fun ys h ↦ ys.length = 0 ∧ HistoryInvalidState cands
       (Gkr.childRelT n μ leaves riders ρ m T (i + 0)) (base, vecOf (i + 0) (pre.toList ++ ys)) h)
       []).mono (fun h hp ↦ ⟨rfl, by simpa [vecOf_toList] using hp⟩) (fun _ _ h ↦ h) le_rfl le_rfl
       le_rfl
   | k + 1, i, pre =>
-    (Spec.sampleE (unitError L₀) (Post := fun c h ↦ CDoom cands
+    (Spec.sampleE (unitError L₀) (Post := fun c h ↦ HistoryInvalidState cands
       (Gkr.childRelT n μ leaves riders ρ m T (i + 1)) (base, pre.push c) h)
       fun h₀ hp ↦ interp_escape_le leaves riders cands T hs hb (base, pre) h₀ hp).bind'
       fun c ↦ (interpSpec hs hb base k (i + 1) (pre.push c)).bind' fun ys ↦
-        (Spec.ret (Post := fun ys h ↦ ys.length = k + 1 ∧ CDoom cands
+        (Spec.ret (Post := fun ys h ↦ ys.length = k + 1 ∧ HistoryInvalidState cands
           (Gkr.childRelT n μ leaves riders ρ m T (i + (k + 1)))
           (base, vecOf (i + (k + 1)) (pre.toList ++ ys)) h) (c :: ys)).mono
           (fun h hp ↦ ⟨by simp [hp.1], by
@@ -237,15 +242,17 @@ variable {ι : Type} {Ω : ι → Type} [∀ i, OracleInterface (Ω i)] {X : Typ
   (cands : List Ev → Option (Set (∀ i, Ω i))) (data : X) {ρ m : ℕ}
   (T : Gkr.RiderTrack μ riders ρ m)
 
-/-- The doom before a step: doom on the layer relation at the wire's state. -/
+/-- The invalid state before a step: the invalid state on the layer relation at the wire's
+state. -/
 def StepPre (s : GkrState) (h : List Ev) : Prop :=
   s.point.length = m ∧ s.values.length = n ∧
-    CDoom cands (Gkr.layerRel n μ leaves riders m) (layerStmtOf n data m s) h
+    HistoryInvalidState cands (Gkr.layerRel n μ leaves riders m) (layerStmtOf n data m s) h
 
-/-- The doom after a step: doom on the step's output relation at the wire's new state. -/
+/-- The invalid state after a step: the invalid state on the step's output relation at the wire's
+new state. -/
 def StepPost (s : GkrState) (h : List Ev) : Prop :=
   s.point.length = m + ρ ∧ s.values.length = n ∧
-    CDoom cands (Gkr.stepOutT n μ leaves riders ρ m T) (layerStmtOf n data (m + ρ) s) h
+    HistoryInvalidState cands (Gkr.stepOutT n μ leaves riders ρ m T) (layerStmtOf n data (m + ρ) s) h
 
 /-- The layer's family has the wire's equality-mode domains. -/
 theorem weights_eq_wireDomain (s : GkrState) (hs : s.point.length = m) (l : E) (k : ℕ)
@@ -258,14 +265,14 @@ theorem weights_eq_wireDomain (s : GkrState) (hs : s.point.length = m) (l : E) (
   simp [List.getD_eq_getElem?_getD, show k < s.point.length by omega]
 
 omit [∀ i, OracleInterface (Ω i)] in
-/-- **The children keep doom**: values that pass the check carry doom on the sumcheck's last
-stage to doom on `childRelT … 0`. -/
+/-- **The children preserve the invalid state**: values that pass the check carry the invalid
+state on the sumcheck's last stage to the invalid state on `childRelT … 0`. -/
 theorem children_keep {C : Set (∀ i, Ω i)}
     {st : SumcheckRound.Stmt (Gkr.LayerX X E n m) E m}
-    (hpre : RelDoom C (SumcheckRound.rel (Gkr.familyT n μ leaves riders ρ m T) m) st)
+    (hpre : InvalidState C (SumcheckRound.rel (Gkr.familyT n μ leaves riders ρ m T) m) st)
     (ch : Fin n → CMlPolynomialEval E ρ) (hc : Gkr.combineCheck n ρ m st ch = true) :
-    RelDoom C (Gkr.childRelT n μ leaves riders ρ m T 0) (Gkr.childNext n ρ m st ch) :=
-  say_keep (chk := Gkr.combineCheck n ρ m) (f := Gkr.childNext n ρ m)
+    InvalidState C (Gkr.childRelT n μ leaves riders ρ m T 0) (Gkr.childNext n ρ m st ch) :=
+  proverMove_preserves (chk := Gkr.combineCheck n ρ m) (f := Gkr.childNext n ρ m)
     (fun s o w ch hc hout ↦ by
       cases w
       exact Gkr.combineCheck_sound n μ leaves riders ρ m T s o ch hc hout) hpre ch hc
@@ -287,14 +294,14 @@ theorem combineCheck_eq (st : SumcheckRound.Stmt (Gkr.LayerX X E n m) E m)
 
 omit [∀ i, OracleInterface (Ω i)] in
 open Classical in
-/-- **A combiner escapes** doom on the layer relation with probability at most
+/-- **A combiner leaves** the invalid state on the layer relation with probability at most
 `L₀ · (n − 1) / |E|`. -/
 theorem lambda_escape {ρ' m' : ℕ} (T' : Gkr.RiderTrack μ riders ρ' m') (hm : m' + ρ' ≤ μ)
     {L₀ : ℕ} (hs : CandsStable cands) (hb : CandsBounded cands L₀) (h₀ : List Ev)
     (ls : Gkr.LayerStmt X E n m')
-    (hD : CDoom cands (Gkr.layerRel n μ leaves riders m') ls h₀) :
+    (hD : HistoryInvalidState cands (Gkr.layerRel n μ leaves riders m') ls h₀) :
     (Fintype.card E : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun c ↦
-      ¬ CDoom cands (SumcheckRound.rel (Gkr.familyT n μ leaves riders ρ' m' T') 0)
+      ¬ HistoryInvalidState cands (SumcheckRound.rel (Gkr.familyT n μ leaves riders ρ' m' T') 0)
         (Gkr.lambdaNext n m' ls c) (h₀ ++ [Ev.sample c])).card : ℝ≥0∞) ≤ lambdaError n L₀ := by
   obtain ⟨C, hC, hR⟩ := hD
   obtain ⟨hfin, hcard⟩ := hb h₀ C hC
@@ -309,12 +316,13 @@ variable {εmax T' : ℝ≥0∞}
 
 open Classical in
 /-- **A layer step** of the wire's GKR walk over `n ≥ 1` trees at radix `2 ^ ρ` from layer `m`:
-from doom on the layer relation to doom on the step's output relation. The combiner is charged
-`L₀ · (n − 1) / |E|`, each sumcheck round's challenge `L₀ · 2^ρ / |E|`, each combination
-challenge `L₀ / |E|`; the step's lead is the combiner's, its follower's lead `T'`. -/
+from the invalid state on the layer relation to the invalid state on the step's output relation.
+The combiner is charged `L₀ · (n − 1) / |E|`, each sumcheck round's challenge `L₀ · 2^ρ / |E|`,
+each combination challenge `L₀ / |E|`; the step's entry error is the combiner's, its continuation
+error `T'`. -/
 noncomputable def stepSpec {L₀ : ℕ} (hn : n ≠ 0) (hs : CandsStable cands)
     (hb : CandsBounded cands L₀) (hm : m + ρ ≤ μ) (he : roundError L₀ (2 ^ ρ) + 0 ≤ εmax)
-    (hlam : lambdaError n L₀ + 0 ≤ εmax) (hT : interpLead L₀ ρ T' ≤ εmax) (last : Bool)
+    (hlam : lambdaError n L₀ + 0 ≤ εmax) (hT : interpEntry L₀ ρ T' ≤ εmax) (last : Bool)
     (s : GkrState) :
     Spec (gkrStep n ρ last s) (StepPre (m := m) leaves riders cands data s)
       (StepPost leaves riders cands data T) εmax (lambdaError n L₀) T' :=
@@ -324,7 +332,7 @@ noncomputable def stepSpec {L₀ : ℕ} (hn : n ≠ 0) (hs : CandsStable cands)
       fun _ l hp ↦ ⟨hp.1, hp.2.1, hp.2.2.append hs l⟩
     (((grindKeepSpec (StepPre (m := m) leaves riders cands data s) hpre (grindingBits (n - 1))
       hlam).bind' fun _ ↦
-    (Spec.sampleE (lambdaError n L₀) (Post := fun c h ↦ CDoom cands
+    (Spec.sampleE (lambdaError n L₀) (Post := fun c h ↦ HistoryInvalidState cands
         (SumcheckRound.rel (Gkr.familyT n μ leaves riders ρ m T) 0)
         (Gkr.lambdaNext n m (layerStmtOf n data m s) c) h)
       (fun h₀ hp ↦ lambda_escape leaves riders cands T hm hs hb h₀ _ hp.2.2)).bind' fun combiner ↦
@@ -334,12 +342,12 @@ noncomputable def stepSpec {L₀ : ℕ} (hn : n ≠ 0) (hs : CandsStable cands)
       #v[] (polyEval s.values combiner) (by simp [hs'.1])
       (weights_eq_wireDomain data s hs'.1 _)).mono
       (fun h hp ↦ by rw [polyEval_eq_powerBatch _ hs'.2]; exact hp) (fun _ _ h ↦ h) le_rfl
-      (sumcheckLead_le _ _) le_rfl).bind' fun ⟨x, claim⟩ ↦
+      (sumcheckEntry_le _ _) le_rfl).bind' fun ⟨x, claim⟩ ↦
     let P0 := SumcheckPostC (Gkr.familyT n μ leaves riders ρ m T) cands
       (layerStmtOf n data m s, combiner) m #v[] (x, claim)
     have hP0 : ∀ h z, P0 h → P0 (h ++ [Ev.read z]) := fun _ _ hp ↦ ⟨hp.1, hp.2.append hs _⟩
-    let L1 : ℝ≥0∞ := if grindingBits (if last then 2 * ρ else ρ) = 0 then interpLead L₀ ρ T' else 0
-    have hL1 : L1 ≤ εmax := (grindLead_le _ _).trans hT
+    let L1 : ℝ≥0∞ := if grindingBits (if last then 2 * ρ else ρ) = 0 then interpEntry L₀ ρ T' else 0
+    have hL1 : L1 ≤ εmax := (grindEntry_le _ _).trans hT
     ((Spec.congr (by rw [Nat.sub_add_cancel Nat.one_le_two_pow])
       (readChildrenSpec (2 ^ ρ - 1) L1 hL1 n P0 hP0)).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl
       (by simp [hn]) le_rfl).bind' fun children ↦
@@ -347,12 +355,12 @@ noncomputable def stepSpec {L₀ : ℕ} (hn : n ≠ 0) (hs : CandsStable cands)
       let base : X × (Vector E m × (Fin n → CMlPolynomialEval E ρ)) :=
         (data, (vecOf m x, childrenOf n ρ children))
       (Spec.require (T := L1) (Post := fun _ h ↦
-          CDoom cands (Gkr.childRelT n μ leaves riders ρ m T 0) (base, #v[]) h)
+          HistoryInvalidState cands (Gkr.childRelT n μ leaves riders ρ m T 0) (base, #v[]) h)
         (fun _ hp hc ↦ by
           obtain ⟨-, -, -, C, hC, hR⟩ := hp
           exact ⟨C, hC, children_keep leaves riders T hR _
             (combineCheck_eq _ _ hq.2.1 hq.2.2 hc)⟩)).bind' fun _ ↦
-      (grindKeepSpec (fun h ↦ CDoom cands (Gkr.childRelT n μ leaves riders ρ m T 0) (base, #v[]) h)
+      (grindKeepSpec (fun h ↦ HistoryInvalidState cands (Gkr.childRelT n μ leaves riders ρ m T 0) (base, #v[]) h)
         (fun _ l hp ↦ hp.append hs l) _ hT).bind' fun _ ↦
       (interpSpec leaves riders cands T (T' := T') hs hb base ρ 0 #v[]).bind' fun y ↦
       if hy : y.length = ρ then
@@ -360,15 +368,15 @@ noncomputable def stepSpec {L₀ : ℕ} (hn : n ≠ 0) (hs : CandsStable cands)
           ⟨children.map (multilinearEval · y), y ++ x⟩).mono
           (fun _ hp ↦ by
             obtain ⟨-, C, hC, hR⟩ := hp
-            have hR' : RelDoom C (Gkr.childRelT n μ leaves riders ρ m T ρ)
+            have hR' : InvalidState C (Gkr.childRelT n μ leaves riders ρ m T ρ)
                 (base, vecOf ρ y) := by
-              have key : ∀ k, k = ρ → RelDoom C (Gkr.childRelT n μ leaves riders ρ m T k)
+              have key : ∀ k, k = ρ → InvalidState C (Gkr.childRelT n μ leaves riders ρ m T k)
                   (base, vecOf k y) →
-                  RelDoom C (Gkr.childRelT n μ leaves riders ρ m T ρ) (base, vecOf ρ y) := by
+                  InvalidState C (Gkr.childRelT n μ leaves riders ρ m T ρ) (base, vecOf ρ y) := by
                 rintro k rfl h
                 exact h
               exact key (0 + ρ) (Nat.zero_add ρ) (by simpa using hR)
-            have hR'' : RelDoom C (Gkr.stepOutT n μ leaves riders ρ m T)
+            have hR'' : InvalidState C (Gkr.stepOutT n μ leaves riders ρ m T)
                 (Gkr.interpDone n ρ m (base, vecOf ρ y)) := fun o ho hin ↦
               hR' o ho ((Gkr.interpDone_mem_stepOutT_iff n μ leaves riders ρ m T _ o).mp hin)
             rw [interpDone_eq n data x y children hy hq.2.1 hq.2.2] at hR''
@@ -377,7 +385,7 @@ noncomputable def stepSpec {L₀ : ℕ} (hn : n ≠ 0) (hs : CandsStable cands)
       else specOfFalse fun _ hp ↦ hy hp.1
     else specOfFalse fun _ hp ↦ hq ⟨by have := hp.2.2.1; simpa using this, hp.1,
       fun c hc ↦ by have := hp.2.1 c hc; have := Nat.one_le_two_pow (n := ρ); omega⟩).mono
-      (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (grindLead_le _ _ |>.trans (by simp)) le_rfl)
+      (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (grindEntry_le _ _ |>.trans (by simp)) le_rfl)
   else specOfFalse fun _ hp ↦ hs' ⟨hp.1, hp.2.1⟩
 
 end Step
@@ -405,20 +413,20 @@ def trackOf (r m : ℕ) (h : m + r = μ) : Gkr.RiderTrack μ riders (ρOf r) m :
   if hl : r = ρOf r then Gkr.progTrack μ riders (ρOf r) m (by omega)
   else Gkr.constTrack μ riders (ρOf r) m
 
-/-- **The walk's doom** with `r` layers left at layer `m`: on the argument's output relation when
-none is left; on the layer relation otherwise, where the next step starts. -/
+/-- **The walk's invalid state** with `r` layers left at layer `m`: on the argument's output
+relation when none is left; on the layer relation otherwise, where the next step starts. -/
 def LayersPre (r m : ℕ) (_h : m + r = μ) (s : GkrState) (hist : List Ev) : Prop :=
   if r = 0 then
     s.point.length = μ ∧ s.values.length = n ∧
-      CDoom cands (Gkr.relOut n μ leaves riders) (layerStmtOf n data μ s) hist
+      HistoryInvalidState cands (Gkr.relOut n μ leaves riders) (layerStmtOf n data μ s) hist
   else StepPre (m := m) leaves riders cands data s hist
 
-/-- The lead of the walk with `r` layers left: the next step's combiner, or the follower's `τ`
-when none is left. -/
+/-- The entry error of the walk with `r` layers left: the next step's combiner, or the
+continuation error `τ` when none is left. -/
 noncomputable def nextError (L₀ r : ℕ) (τ : ℝ≥0∞) : ℝ≥0∞ := if r = 0 then τ else lambdaError n L₀
 
 omit [∀ i, OracleInterface (Ω i)] in
-/-- The doom after a step is the walk's doom with the layers it leaves. -/
+/-- The invalid state after a step is the walk's invalid state with the layers it leaves. -/
 theorem layersPre_of_stepPost (r m : ℕ) (h : m + r = μ) (hr : r ≠ 0) (s : GkrState)
     (hist : List Ev) (hp : StepPost leaves riders cands data (trackOf riders r m h) s hist) :
     LayersPre leaves riders cands data (r - ρOf r) (m + ρOf r)
@@ -444,7 +452,7 @@ theorem layersPre_of_stepPost (r m : ℕ) (h : m + r = μ) (hr : r ≠ 0) (s : G
       ((Gkr.stepOutT_constTrack_iff n μ leaves riders (ρOf r) m _ o).mpr hin)⟩
 
 omit [∀ i, OracleInterface (Ω i)] in
-/-- The walk's doom depends on the layer counts, not on how they are written. -/
+/-- The walk's invalid state depends on the layer counts, not on how they are written. -/
 theorem layersPre_congr {r r' m m' : ℕ} (hr : r = r') (hm : m = m') {h : m + r = μ}
     {h' : m' + r' = μ} {s : GkrState} {hist : List Ev}
     (hp : LayersPre leaves riders cands data r m h s hist) :
@@ -454,17 +462,17 @@ theorem layersPre_congr {r r' m m' : ℕ} (hr : r = r') (hm : m = m') {h : m + r
 
 variable {εmax τ : ℝ≥0∞}
 
-theorem lambdaError_le {L₀ : ℕ} (hlam : interpLead L₀ 2 (lambdaError n L₀) ≤ εmax) :
+theorem lambdaError_le {L₀ : ℕ} (hlam : interpEntry L₀ 2 (lambdaError n L₀) ≤ εmax) :
     lambdaError n L₀ + 0 ≤ εmax := by
   rw [add_zero]
-  exact (le_interpLead _ _ _).trans hlam
+  exact (le_interpEntry _ _ _).trans hlam
 
 open Classical in
-/-- **The walk's next step** with `r ≠ 0` layers left: radix `2 ^ ρOf r`, from the walk's doom
-to the walk's doom with `r - ρOf r` layers left. -/
+/-- **The walk's next step** with `r ≠ 0` layers left: radix `2 ^ ρOf r`, from the walk's invalid
+state to the walk's invalid state with `r - ρOf r` layers left. -/
 noncomputable def walkStepSpec {L₀ : ℕ} (hn : n ≠ 0) (hs : CandsStable cands)
     (hb : CandsBounded cands L₀) (he : roundError L₀ 4 ≤ εmax)
-    (hlam : interpLead L₀ 2 (lambdaError n L₀) ≤ εmax) (hτ : interpLead L₀ 2 τ ≤ εmax)
+    (hlam : interpEntry L₀ 2 (lambdaError n L₀) ≤ εmax) (hτ : interpEntry L₀ 2 τ ≤ εmax)
     (r m : ℕ) (h : m + r = μ) (hr : r ≠ 0) (last : Bool) (s : GkrState) :
     Spec (gkrStep n (ρOf r) last s) (LayersPre leaves riders cands data r m h s)
       (fun s' ↦ LayersPre leaves riders cands data (r - ρOf r) (m + ρOf r)
@@ -478,19 +486,19 @@ noncomputable def walkStepSpec {L₀ : ℕ} (hn : n ≠ 0) (hs : CandsStable can
     (by
       unfold nextError
       split_ifs
-      · exact (interpLead_mono L₀ (ρOf_le_two r) le_rfl).trans hτ
-      · exact (interpLead_mono L₀ (ρOf_le_two r) le_rfl).trans hlam)
+      · exact (interpEntry_mono L₀ (ρOf_le_two r) le_rfl).trans hτ
+      · exact (interpEntry_mono L₀ (ρOf_le_two r) le_rfl).trans hlam)
     last s).mono
     (fun hist hp ↦ by unfold LayersPre at hp; simpa [hr] using hp)
     (fun s' hist hp ↦ layersPre_of_stepPost leaves riders cands data r m h hr s' hist hp)
     le_rfl le_rfl le_rfl
 
-/-- **The wire's GKR walk** with `r` layers left at layer `m`: from the walk's doom to doom on the
-argument's output relation. Its lead is the first step's combiner, or the follower's `τ` when no
-layer is left. -/
+/-- **The wire's GKR walk** with `r` layers left at layer `m`: from the walk's invalid state to the
+invalid state on the argument's output relation. Its entry error is the first step's combiner, or
+the continuation error `τ` when no layer is left. -/
 noncomputable def gkrLayersSpec {L₀ : ℕ} (hn : n ≠ 0) (hs : CandsStable cands)
     (hb : CandsBounded cands L₀) (he : roundError L₀ 4 ≤ εmax)
-    (hlam : interpLead L₀ 2 (lambdaError n L₀) ≤ εmax) (hτ : interpLead L₀ 2 τ ≤ εmax) :
+    (hlam : interpEntry L₀ 2 (lambdaError n L₀) ≤ εmax) (hτ : interpEntry L₀ 2 τ ≤ εmax) :
     (r m : ℕ) → (h : m + r = μ) → (s : GkrState) →
       Spec (gkrLayers n r s) (LayersPre leaves riders cands data r m h s)
         (fun s' ↦ LayersPre leaves riders cands data 0 μ (by simp) s') εmax
@@ -593,28 +601,28 @@ variable {ε τ : ℝ≥0∞}
 context, round-by-round sound from `GkrIn` (every rider table zero, every root its tree's product)
 to `GkrOut` (every value its leaves' extension at the point, every rider's extension zero at the
 point's low coordinates), the first round within the combiner's error `(n − 1)/|E|` or the
-allowance, every later one within `ε`: each sumcheck round's challenge costs at most `4/|E|`, and a
-step's combination challenges with the next step's combiner, or with the allowance `τ` after the
-last step, form one group. -/
+continuation error, every later one within `ε`: each sumcheck round's challenge costs at most
+`4/|E|`, and a step's combination challenges with the next step's combiner, or with the
+continuation error `τ` after the last step, form one group. -/
 theorem gkrReduction_sound (hn : n ≠ 0) (hn64 : n ≤ 2 ^ 64) (he : roundError 1 4 ≤ ε)
-    (hlam : interpLead 1 2 (lambdaError n 1) ≤ ε) (hτ : interpLead 1 2 τ ≤ ε) :
+    (hlam : interpEntry 1 2 (lambdaError n 1) ≤ ε) (hτ : interpEntry 1 2 τ ≤ ε) :
     (gkrReduction W n μ).Sound (fun _ ↦ True) (GkrIn leaves riders) (GkrOut leaves riders)
       (max (lambdaError n 1) τ) ε τ := by
   refine ClaimReduction.sound_of_spec (fun x o ↦ ?_)
     (fun x ↦ ((ScalarLe.gkrLayers (grindingBits_le_64 (by omega)) μ _).bind fun _ ↦
       .ret _).grind_le)
-    (ClaimReduction.TailCovers.of_le (le_max_right _ _) ((le_interpLead _ _ _).trans hτ))
+    (ClaimReduction.ContinuationCovers.of_le (le_max_right _ _) ((le_interpEntry _ _ _).trans hτ))
   refine ((gkrLayersSpec (leavesD leaves) (ridersD riders) candsOne (x.1, o) hn
     (candsStable_const _) candsBounded_one he hlam hτ μ 0 (by simp) ⟨List.ofFn x.2, []⟩).bind'
     fun s ↦ (Spec.ret (Post := fun y _ ↦ ¬ GkrOut leaves riders y o)
       (x.1, s.point, s.values)).mono (fun h hp ↦ ?_) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).mono
     (fun h hp ↦ ?_) (fun _ _ h ↦ h) le_rfl ?_ le_rfl
-  · -- The walk ends in doom on the output relation.
+  · -- The walk ends in the invalid state on the output relation.
     unfold LayersPre at hp
     simp only [↓reduceIte] at hp
     obtain ⟨-, -, hD⟩ := hp
-    exact fun hout ↦ (cDoom_one_iff _ _ _).1 hD ((gkrOut_iff leaves riders x.1 o s).1 hout)
-  · -- Outside the input relation, the walk starts in doom.
+    exact fun hout ↦ (historyInvalidState_one_iff _ _ _).1 hD ((gkrOut_iff leaves riders x.1 o s).1 hout)
+  · -- Outside the input relation, the walk starts in an invalid state.
     have hin : ((Gkr.rootStmt n ((x.1, o), x.2), noOracle), ()) ∉
         Gkr.layerRel n μ (leavesD leaves) (ridersD riders) 0 := fun hl ↦
       hp.2 ((gkrIn_iff leaves riders x o).2
@@ -623,9 +631,9 @@ theorem gkrReduction_sound (hn : n ≠ 0) (hn64 : n ≤ 2 ^ 64) (he : roundError
     unfold LayersPre
     split_ifs with hμ
     · subst hμ
-      refine ⟨rfl, by simp, (cDoom_one_iff _ _ _).2 fun hl ↦ hin ?_⟩
+      refine ⟨rfl, by simp, (historyInvalidState_one_iff _ _ _).2 fun hl ↦ hin ?_⟩
       exact (relOut_iff_layerRel_zero leaves riders rfl _).1 hl
-    · exact ⟨rfl, by simp, (cDoom_one_iff _ _ _).2 hin⟩
+    · exact ⟨rfl, by simp, (historyInvalidState_one_iff _ _ _).2 hin⟩
   · unfold nextError
     split_ifs
     exacts [le_max_right _ _, le_max_left _ _]

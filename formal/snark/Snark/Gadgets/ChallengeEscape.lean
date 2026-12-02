@@ -1,8 +1,8 @@
 /-
-  Snark.Gadgets.PubEscape
+  Snark.Gadgets.ChallengeEscape
 
-  The probability that one uniform challenge escapes the doom of a front phase, in the form the
-  calculus of verifier programs states it: an average over `E`, bounded by a worst-case
+  The probability that one uniform challenge leaves the invalid state of a front phase, in the
+  form the calculus of verifier programs states it: an average over `E`, bounded by a worst-case
   round-by-round error of an ArkLib phase and a union bound over the candidates.
 -/
 
@@ -18,9 +18,9 @@ public import Snark.Piop.Field
 The calculus of verifier programs (`Iop.Statement.Verifier.RoundByRound`) states the probability of an
 event over one challenge as an average, `|E|⁻¹ · Σ_c [p c]` (`avgE`, `indE`). A front phase's
 soundness at a challenge states it as `Pr{let c ← $ᵗ E}[p c] ≤ ε` for one statement and one
-stack. The front phases' doom
+stack. The front phases' invalid state
 quantifies over the candidates of the level-0 commitment, a finite set of stacks, so a challenge
-escapes it when it escapes for one candidate:
+leaves it when it leaves it for one candidate:
 
 * `avgE_indE_eq_prEvent`: the average is the probability;
 * `avgE_indE_exists_le`: the union bound, `L₀` times the per-candidate bound for at most `L₀`

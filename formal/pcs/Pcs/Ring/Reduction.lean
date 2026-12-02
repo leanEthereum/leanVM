@@ -1,9 +1,9 @@
 /-
   Pcs.Ring.Reduction
 
-  Ring switching specified in the doom calculus, from 64 bit-slice claims to the switched claim
-  with its sixteen challenges one group, and as a claim reduction on a column of words: sound and
-  complete.
+  Ring switching specified in the round-by-round specification calculus, from 64 bit-slice claims
+  to the switched claim with its sixteen challenges one group, and as a claim reduction on a
+  column of words: sound and complete.
 -/
 
 module
@@ -21,7 +21,7 @@ import Common.Field
 
 `ringSwitch point s` (Annex A) grinds `batchGrindingBits = 13` bits, draws sixteen challenges `f_0..f_7, g_0..g_7`, and returns the target `Σ_i x^i Φ(s_i)` and the weight of `Φ(eq(point, ·))`, `Φ = frobPhi 8 f g` (`Ring.ringSwitch_eq`). The challenges the follower draws first (the stacked opening's batching challenge `λ`) are under the same grind: the sixteen and they are one group.
 
-The bound of Annex A §A.4 holds for the sixteen jointly, not challenge by challenge (`f` is drawn before `g`, and a single challenge can cancel a nonzero family's first pairing): slice claims `s ≠ ẑ` meet the honest value at a fraction `2/|E|` of the challenge lists (`Ring.ringBad_ratio_le`). So the phase is one `Spec.ofNoMove` over the sixteen, after the grind (`Spec.grindPos`), with lead `L₀ · 2/|E|` plus the follower's.
+The bound of Annex A §A.4 holds for the sixteen jointly, not challenge by challenge (`f` is drawn before `g`, and a single challenge can cancel a nonzero family's first pairing): slice claims `s ≠ ẑ` meet the honest value at a fraction `2/|E|` of the challenge lists (`Ring.ringBad_ratio_le`). So the phase is one `Spec.ofNoMove` over the sixteen, after the grind (`Spec.grindPos`), with error `L₀ · 2/|E|` plus the continuation error.
 
 ## The specification
 
@@ -202,8 +202,8 @@ theorem escRet_ring_le {point : List E} (hRC : RingClaimBad z sv RC point) (hS :
 variable {εmax T : ℝ≥0∞}
 
 /-- **Ring switching's specification**: from `RingPre` to `RingPost`, the grind's boundary
-discounting the group's escape `L₀ · 2/|E|` and the follower's lead `T` (the opening's `λ`).
-Lead `0`. -/
+discounting the group's escape `L₀ · 2/|E|` and the continuation error `T` (the opening's `λ`).
+Entry error `0`. -/
 noncomputable def ringSpec {point : List E} (hRC : RingClaimBad z sv RC point) (hS : S.Finite)
     {L₀ : ℕ} (hL : S.ncard ≤ L₀) (he : (L₀ : ℝ≥0∞) * (2 / Fintype.card E) < 1)
     (hε : (2 : ℝ≥0∞)⁻¹ ^ Whir.batchGrindingBits * (L₀ * (2 / Fintype.card E) + T) ≤ εmax) :

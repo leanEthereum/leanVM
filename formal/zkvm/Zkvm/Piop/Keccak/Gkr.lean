@@ -283,8 +283,8 @@ section
 `keccakLayers logSteps (List.range 12)` (`crates/verifier/src/keccak.rs`) runs
 `verifyKeccakLayer` at steps `0, …, 11`. On a candidate's column `qk q`, the states at depth `d` are
 `statesAt … d` (`12 - d` rounds into each segment), and depth `d` is the round of depth `d + 1`
-(`claimTrue_round`), so `layerSpec` chains (`layersSpec`): from doom of the claim at depth `d` to
-doom of the claim at depth `12`, on the committed inputs.
+(`claimTrue_round`), so `layerSpec` chains (`layersSpec`): from the invalid state of the claim at
+depth `d` to the invalid state of the claim at depth `12`, on the committed inputs.
 -/
 
 namespace LeanVM.Protocol.KeccakGkr
@@ -299,7 +299,7 @@ open scoped ENNReal
 variable {β : Type} [Finite β] {C : List Ev → Set β} {L₀ : ℕ} {εmax T : ℝ≥0∞}
 
 open Classical in
-/-- **The layers from depth `d`**: lead `T` (`0` when a layer is left, as it starts with a
+/-- **The layers from depth `d`**: entry error `T` (`0` when a layer is left, as it starts with a
 read); each layer's groups as in `layerSpec`. -/
 noncomputable def layersSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) (R : β → Prop)
     (qk : β → ℕ → K) (P : ℕ)
@@ -307,17 +307,17 @@ noncomputable def layersSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L�
     (h3 : (L₀ : ℝ≥0∞) * errE 3 ≤ εmax) (hβ : (L₀ : ℝ≥0∞) * errE 2 + T ≤ εmax) :
     (n d : ℕ) → d + n = 12 → (claim : KeccakClaim) → ClaimShape P claim →
       Spec (keccakLayers (P + 4) (List.range' d n) claim)
-        (Doomed C (fun q ↦ ClaimTrue (statesAt (P + 4) (qk q) d) P claim ∧ R q))
+        (CandidatesInvalid C (fun q ↦ ClaimTrue (statesAt (P + 4) (qk q) d) P claim ∧ R q))
         (fun c h ↦ ClaimShape P c ∧
-          Doomed C (fun q ↦ ClaimTrue (statesAt (P + 4) (qk q) 12) P c ∧ R q) h) εmax T T
+          CandidatesInvalid C (fun q ↦ ClaimTrue (statesAt (P + 4) (qk q) 12) P c ∧ R q) h) εmax T T
   | 0, d, hd, claim, hs =>
     (Spec.ret (Post := fun c h ↦ ClaimShape P c ∧
-        Doomed C (fun q ↦ ClaimTrue (statesAt (P + 4) (qk q) 12) P c ∧ R q) h) claim).mono
+        CandidatesInvalid C (fun q ↦ ClaimTrue (statesAt (P + 4) (qk q) 12) P c ∧ R q) h) claim).mono
       (fun _ h' ↦ ⟨hs, by rw [show d = 12 by omega] at h'; exact h'⟩) (fun _ _ h' ↦ h')
       le_rfl le_rfl le_rfl
   | n + 1, d, hd, claim, hs =>
     ((layerSpec (T := T) hst hcard R (fun q ↦ statesAt (P + 4) (qk q) (d + 1)) d P claim hs h46
-      h3 hβ).mono (fun _ h' ↦ Doomed.mono h' fun q ⟨hc, hR⟩ ↦
+      h3 hβ).mono (fun _ h' ↦ CandidatesInvalid.mono h' fun q ⟨hc, hR⟩ ↦
         ⟨(claimTrue_round (P + 4) (qk q) (by omega) P claim).2 hc, hR⟩)
       (fun _ _ h' ↦ h') le_rfl zero_le le_rfl).bind' fun c ↦
     if hc : ClaimShape P c then
@@ -712,9 +712,9 @@ section
 
 `inputTail` is the end of `verify_keccak` (`crates/verifier/src/keccak.rs`): the instance
 rounds, the slot rounds (`keccakOpen` with `first = 0, count = 2`), the `64` slices and the check
-`μ̃(λ)·⟨W̃(ρ), s⟩ = value`. `inputSpec`: from doom of "the claim at depth `12` holds of the
-committed inputs" to doom of "the `64` slice claims hold at `(λ, r_pack, ρ)`", each of the ten
-challenges escaping at `L₀·2/|E|`; the carried predicate `R` rides along.
+`μ̃(λ)·⟨W̃(ρ), s⟩ = value`. `inputSpec`: from the invalid state of "the claim at depth `12` holds
+of the committed inputs" to the invalid state of "the `64` slice claims hold at `(λ, r_pack, ρ)`",
+each of the ten challenges escaping at `L₀·2/|E|`; the carried predicate `R` rides along.
 -/
 
 namespace LeanVM.Protocol.KeccakGkr
@@ -757,20 +757,20 @@ theorem final_in (P : ℕ) (col : ℕ → K) (claim : KeccakClaim) (hshape : Cla
 variable {β : Type} [Finite β] {C : List Ev → Set β} {L₀ : ℕ} {εmax T : ℝ≥0∞}
 
 open Classical in
-/-- **The inputs' opening.** Lead `0`; the ten sumcheck challenges' groups `L₀·2/|E|`, the
-follower's lead `T` after the slices. -/
+/-- **The inputs' opening.** Entry error `0`; the ten sumcheck challenges' groups `L₀·2/|E|`, the
+continuation error `T` after the slices. -/
 noncomputable def inputSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) (R : β → Prop)
     (qk : β → ℕ → K) (P : ℕ) (claim : KeccakClaim) (hshape : ClaimShape P claim)
     (outs : List ColumnClaim) (hT : T ≤ εmax) (h2 : (L₀ : ℝ≥0∞) * errE 2 ≤ εmax) :
     Spec (inputTail (P + 4) claim outs)
-      (Doomed C (fun q ↦ ClaimTrue (statesAt (P + 4) (qk q) 12) P claim ∧ R q))
+      (CandidatesInvalid C (fun q ↦ ClaimTrue (statesAt (P + 4) (qk q) 12) P claim ∧ R q))
       (fun res h ↦ res.1 = outs ∧
-        Doomed C (fun q ↦ slicesTrue (P + 4) (qk q) res.2.1 res.2.2 ∧ R q) h) εmax 0 T :=
+        CandidatesInvalid C (fun q ↦ slicesTrue (P + 4) (qk q) res.2.1 res.2.2 ∧ R q) h) εmax 0 T :=
   have h0 : (0 : ℝ≥0∞) ≤ εmax := zero_le
   have he : (L₀ : ℝ≥0∞) * errE 2 + 0 ≤ εmax := by rw [add_zero]; exact h2
   ((sumcheckSpec (T := 0) hst hcard R (Fl_plainFamily P qk claim) (count := 3) (by norm_num)
     (by norm_num) h0 he 4 [] claim.value (by simp)).mono
-    (fun _ hd ↦ Doomed.mono hd fun q ⟨hv, hR⟩ ↦ ⟨by rw [ClaimTrue, ← Fl_nil, hv], hR⟩)
+    (fun _ hd ↦ CandidatesInvalid.mono hd fun q ⟨hv, hR⟩ ↦ ⟨by rw [ClaimTrue, ← Fl_nil, hv], hR⟩)
     (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl).bind' fun y ↦
   if hy : y.1.length = 4 then
     (Spec.congr (keccakOpen_eq (P + 4) claim 0 keccakSegments y.2).symm <|
@@ -780,25 +780,25 @@ noncomputable def inputSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L�
           x.2)) (by rw [qkeccakSlotBits_eq]) <|
       ((sumcheckSpec (T := 0) hst hcard R (Fs_plainFamily P qk claim y.1) (count := 3)
         (by norm_num) (by norm_num) h0 he 6 [] y.2 (by simp)).mono
-        (fun _ (hd : y.1.length = 4 ∧ Doomed C _ _) ↦ Doomed.mono hd.2 fun q ⟨hv, hR⟩ ↦ ⟨by
+        (fun _ (hd : y.1.length = 4 ∧ CandidatesInvalid C _ _) ↦ CandidatesInvalid.mono hd.2 fun q ⟨hv, hR⟩ ↦ ⟨by
           rw [List.nil_append, Fl, cubeSum_full _ hy, hv, Fs_nil P (qk q) claim hshape hy], hR⟩)
         (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl).bind' fun x ↦
       (Spec.ret (Post := fun (x' : List E × List E × E) h ↦ x'.1.length = 6 ∧
           x'.2.1 = (foldAll x'.1 (keccakSlotWeights (P + 4) claim 0 keccakSegments)).headD [] ∧
-          Doomed C (fun q ↦ x'.2.2 = Fs P (qk q) claim y.1 x'.1 ∧ R q) h)
+          CandidatesInvalid C (fun q ↦ x'.2.2 = Fs P (qk q) claim y.1 x'.1 ∧ R q) h)
         (x.1, (foldAll x.1 (keccakSlotWeights (P + 4) claim 0 keccakSegments)).headD [], x.2)).mono
         (fun _ hd ↦ ⟨hd.1, rfl, by simpa using hd.2⟩) (fun _ _ h' ↦ h') le_rfl le_rfl
         le_rfl).bind' fun x ↦
     if hx : x.1.length = 6 ∧
         x.2.1 = (foldAll x.1 (keccakSlotWeights (P + 4) claim 0 keccakSegments)).headD [] then
-      ((doomReadN (T := T) hst _ hT 63).mono (fun _ hd ↦ hd.2.2) (fun _ _ h' ↦ h') le_rfl
+      ((invalidReadN (T := T) hst _ hT 63).mono (fun _ hd ↦ hd.2.2) (fun _ _ h' ↦ h') le_rfl
         le_rfl le_rfl).bind' fun slices ↦
       (Spec.require
         (Pre := fun h ↦ slices.length = 63 + 1 ∧
-          Doomed C (fun q ↦ x.2.2 = Fs P (qk q) claim y.1 x.1 ∧ R q) h)
-        (Post := fun _ h ↦ Doomed C (fun q ↦
+          CandidatesInvalid C (fun q ↦ x.2.2 = Fs P (qk q) claim y.1 x.1 ∧ R q) h)
+        (Post := fun _ h ↦ CandidatesInvalid C (fun q ↦
           slicesTrue (P + 4) (qk q) (y.1 ++ claim.point.take (P + 4 - 4) ++ x.1) slices ∧ R q) h)
-        fun _ hd hc ↦ Doomed.mono hd.2 fun q ⟨hs, hR⟩ ↦ ⟨by
+        fun _ hd hc ↦ CandidatesInvalid.mono hd.2 fun q ⟨hs, hR⟩ ↦ ⟨by
           rw [show P + 4 - 4 = P by omega] at hs
           rw [hx.2] at hc
           exact final_in P (qk q) claim hshape hy hx.1 _ hs hc, hR⟩).bind' fun _ ↦
@@ -835,13 +835,13 @@ at `qk q n`); `C h` is the set of candidates a history binds (`Stable`, at most 
 | `word` and the check | the column claim at `(inst, ρ)` holds; the claim at depth `12` is carried |
 | the inputs' opening | as in `inputSpec` |
 
-**Escape bounds** (each group, `|E| = 2^128`): the start's six challenges `L₀/|E|` each (lead
-`L₀·6/|E|`, after a grind of zero bits); per layer, `s` at `L₀·46/|E|` after a grind of
+**Escape bounds** (each group, `|E| = 2^128`): the start's six challenges `L₀/|E|` each (entry
+error `L₀·6/|E|`, after a grind of zero bits); per layer, `s` at `L₀·46/|E|` after a grind of
 `grindingBits 46 = 3` bits (`h46`, the discounted bound), each of the `P + 1` pack rounds and `11`
 position rounds at `L₀·3/|E|` (`h3`), `β` at `L₀·2/|E|` after a grind of zero bits; the openings'
 `6 + 4 + 6` rounds at `L₀·2/|E|`. At `L₀ = 1` each is within `2^-125`.
 
-`gkrSpec` states it with `Pre := Doomed C (outClaimsTrueMid ∧ midAgree ∧ R)`. A statement in terms
+`gkrSpec` states it with `Pre := CandidatesInvalid C (outClaimsTrueMid ∧ midAgree ∧ R)`. A statement in terms
 of `keccakF1600` of the inputs needs `RegionValid` (the committed middle state is twelve rounds of
 the input at every step), which cannot be dropped from the carried predicate: `inst` is drawn
 before this phase, and a middle state wrong at some step but agreeing with twelve rounds of the
@@ -911,11 +911,11 @@ def AliveC (qk : β → ℕ → K) (R : β → Prop) (P : ℕ) (inst segment lan
 /-- The postcondition: the column claims and the slice claims. -/
 def KeccakPost (qk : β → ℕ → K) (R : β → Prop) (P : ℕ) (C : List Ev → Set β)
     (res : List ColumnClaim × List E × List E) (h : List Ev) : Prop :=
-  Doomed C (fun q ↦ (∀ c ∈ res.1, colTrue (P + 4) (qk q) c) ∧
+  CandidatesInvalid C (fun q ↦ (∀ c ∈ res.1, colTrue (P + 4) (qk q) c) ∧
     slicesTrue (P + 4) (qk q) res.2.1 res.2.2 ∧ R q) h
 
 open Classical in
-/-- After `committed`: the layers and the two openings. Lead `0`. -/
+/-- After `committed`: the layers and the two openings. Entry error `0`. -/
 noncomputable def midSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) (R : β → Prop)
     (qk : β → ℕ → K) (P : ℕ) {inst segment lanesPt : List E} (output : List E)
     (hi : inst.length = P + 4) (hs : segment.length = 1) (hl : lanesPt.length = 5)
@@ -929,7 +929,7 @@ noncomputable def midSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
       VerifierProgram.readScalar >>= fun word ↦
       VerifierProgram.require (x.2.1.headD 0 * word = x.2.2) >>= fun _ ↦
       inputTail (P + 4) claim [(⟨qkeccak, inst ++ x.1, word⟩ : ColumnClaim)])
-      (Doomed C (AliveC qk R P inst segment lanesPt output committed))
+      (CandidatesInvalid C (AliveC qk R P inst segment lanesPt output committed))
       (KeccakPost qk R P C) εmax 0 T :=
   have h0 : (0 : ℝ≥0∞) ≤ εmax := zero_le
   have h2 : (L₀ : ℝ≥0∞) * errE 2 ≤ εmax := le_trans (by gcongr; exact errE_mono (by norm_num)) h3
@@ -948,33 +948,33 @@ noncomputable def midSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
         (fun q ↦ ClaimTrue (statesAt (P + 4) (qk q) 12) P claim ∧ R q)
         (Fo_plainFamily (P + 4) qk inst segment lanesPt) (count := 3) (by norm_num)
         (by norm_num) h0 h2' 6 [] committed (by simp)).mono
-        (fun _ (hd : ClaimShape P claim ∧ Doomed C _ _) ↦ Doomed.mono hd.2
+        (fun _ (hd : ClaimShape P claim ∧ CandidatesInvalid C _ _) ↦ CandidatesInvalid.mono hd.2
           fun q ⟨hv, hct, hR⟩ ↦ ⟨hct, by
             rw [OpenTrue, hv, Fo_nil (P + 4) (qk q) inst hs hl], hR⟩)
         (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl).bind' fun x ↦
       (Spec.ret (Post := fun (x' : List E × List E × E) h ↦ x'.1.length = 6 ∧
           x'.2.1 = (foldAll x'.1 (keccakSlotWeights (P + 4) first 1 1)).headD [] ∧
-          Doomed C (fun q ↦ x'.2.2 = Fo (P + 4) (qk q) inst segment lanesPt x'.1 ∧
+          CandidatesInvalid C (fun q ↦ x'.2.2 = Fo (P + 4) (qk q) inst segment lanesPt x'.1 ∧
             (ClaimTrue (statesAt (P + 4) (qk q) 12) P claim ∧ R q)) h)
         (x.1, (foldAll x.1 (keccakSlotWeights (P + 4) first 1 1)).headD [], x.2)).mono
         (fun _ hd ↦ ⟨hd.1, rfl, by simpa using hd.2⟩) (fun _ _ h' ↦ h') le_rfl le_rfl
         le_rfl).bind' fun x ↦
     if hx : x.1.length = 6 ∧
         x.2.1 = (foldAll x.1 (keccakSlotWeights (P + 4) first 1 1)).headD [] then
-      ((doomRead (T := 0) hst _ h0).mono (fun _ hd ↦ hd.2.2) (fun _ _ h' ↦ h') le_rfl le_rfl
+      ((invalidRead (T := 0) hst _ h0).mono (fun _ hd ↦ hd.2.2) (fun _ _ h' ↦ h') le_rfl le_rfl
         le_rfl).bind' fun word ↦
       (Spec.require
-        (Pre := Doomed C (fun q ↦ x.2.2 = Fo (P + 4) (qk q) inst segment lanesPt x.1 ∧
+        (Pre := CandidatesInvalid C (fun q ↦ x.2.2 = Fo (P + 4) (qk q) inst segment lanesPt x.1 ∧
             (ClaimTrue (statesAt (P + 4) (qk q) 12) P claim ∧ R q)))
-        (Post := fun _ h ↦ Doomed C (fun q ↦ ClaimTrue (statesAt (P + 4) (qk q) 12) P claim ∧
+        (Post := fun _ h ↦ CandidatesInvalid C (fun q ↦ ClaimTrue (statesAt (P + 4) (qk q) 12) P claim ∧
           ((∀ c ∈ [(⟨qkeccak, inst ++ x.1, word⟩ : ColumnClaim)],
             colTrue (P + 4) (qk q) c) ∧ R q)) h)
-        fun _ hd hcheck ↦ Doomed.mono hd fun q ⟨hct, hcol, hR⟩ ↦ ⟨by
+        fun _ hd hcheck ↦ CandidatesInvalid.mono hd fun q ⟨hct, hcol, hR⟩ ↦ ⟨by
           rw [hx.2] at hcheck
           exact final_out P (qk q) hi committed hx.1 word _ (hcol _ (List.mem_singleton_self _))
             hcheck, hct, hR⟩).bind' fun _ ↦
       (inputSpec hst hcard _ qk P claim hc _ hT h2).mono (fun _ h' ↦ h')
-        (fun res h' (hr : res.1 = _ ∧ _) ↦ Doomed.mono hr.2 fun q ⟨hcol, hsl, hR⟩ ↦
+        (fun res h' (hr : res.1 = _ ∧ _) ↦ CandidatesInvalid.mono hr.2 fun q ⟨hcol, hsl, hR⟩ ↦
           ⟨hsl, by rw [← hr.1]; exact hcol, hR⟩) le_rfl le_rfl le_rfl
     else Spec.dead.mono (fun _ hd ↦ hx ⟨hd.1, hd.2.1⟩) (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl
   else Spec.dead.mono (fun _ hd ↦ hc hd.1) (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl
@@ -1001,7 +1001,7 @@ theorem zt_escape (δ : β → ℕ → E) (R : β → Prop) (pre : List E) {n : 
 
 theorem keccakSegmentBits_eq : keccakSegmentBits = 1 := by decide
 
-theorem lead_eq (L₀ : ℕ) :
+theorem entryError_eq (L₀ : ℕ) :
     (∑ i ∈ range 1, (L₀ : ℝ≥0∞) * ztE 6 (0 + i)) +
         ((∑ i ∈ range 5, (L₀ : ℝ≥0∞) * ztE 5 (0 + i)) + 0) = (L₀ : ℝ≥0∞) * errE 6 := by
   simp only [Finset.sum_range_succ, Finset.sum_range_zero, ztE, errE]
@@ -1010,38 +1010,38 @@ theorem lead_eq (L₀ : ℕ) :
 
 open Classical in
 /-- **The Keccak reduction** (`verify_keccak`, `keccak.rs`), round by round: from
-doom of "the output-lane claims (against the committed middle state) and the middle state's
-claims hold at `inst`" to doom of "the column claims and the `64` slice claims it leaves hold".
-Lead `L₀·6/|E|` (the segment and lane challenges); every other group's lead is at most
-`L₀·46/|E| ≤ εmax`; the follower's lead `T` after the slices. -/
+the invalid state of "the output-lane claims (against the committed middle state) and the middle
+state's claims hold at `inst`" to the invalid state of "the column claims and the `64` slice claims
+it leaves hold". Entry error `L₀·6/|E|` (the segment and lane challenges); every other group's
+error is at most `L₀·46/|E| ≤ εmax`; the continuation error `T` after the slices. -/
 noncomputable def gkrSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) (R : β → Prop)
     (qk : β → ℕ → K) (P : ℕ) {inst output : List E} (hi : inst.length = P + 4)
     (ho : output.length = 25) (hT : T ≤ εmax) (h46 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (productBits - 1) * ((L₀ : ℝ≥0∞) * errE 46) ≤ εmax)
     (h3 : (L₀ : ℝ≥0∞) * errE 3 ≤ εmax) :
     Spec (verifyKeccak (P + 4) inst output)
-      (Doomed C (fun q ↦ outClaimsTrueMid (P + 4) (qk q) inst output ∧
+      (CandidatesInvalid C (fun q ↦ outClaimsTrueMid (P + 4) (qk q) inst output ∧
         midAgree (P + 4) (qk q) inst ∧ R q))
       (KeccakPost qk R P C) εmax ((L₀ : ℝ≥0∞) * errE 6) T :=
   have h0 : (0 : ℝ≥0∞) ≤ εmax := zero_le
   let δ := fun q ↦ startDelta (P + 4) (qk q) inst output
   Spec.congr (verifyKeccak_eq (P + 4) inst output).symm <|
   Spec.congr (by rw [gkrProg, keccakSegmentBits_eq]; rfl) <|
-  ((doomSampleN (εmax := εmax) hst hcard (fun acc q ↦ ZeroOn (δ q) ([] ++ acc) 6 ∧ R q)
+  ((invalidSampleN (εmax := εmax) hst hcard (fun acc q ↦ ZeroOn (δ q) ([] ++ acc) 6 ∧ R q)
     (ztE 6) (fun acc q hq ↦ zt_escape δ R [] (by simp) acc q hq) 1 []).mono
-    (fun _ hd ↦ Doomed.mono hd fun q ⟨hz, hR⟩ ↦ by
+    (fun _ hd ↦ CandidatesInvalid.mono hd fun q ⟨hz, hR⟩ ↦ by
       obtain ⟨h1, h2⟩ := claims_of_zeroOn (P + 4) (qk q) inst output (by simpa using hz)
       exact ⟨h1, h2, hR⟩)
-    (fun _ _ h' ↦ h') le_rfl (le_of_eq (lead_eq L₀)) le_rfl).bind' fun segment ↦
+    (fun _ _ h' ↦ h') le_rfl (le_of_eq (entryError_eq L₀)) le_rfl).bind' fun segment ↦
   if hs : segment.length = 1 then
-    ((doomSampleN (εmax := εmax) hst hcard (fun acc q ↦ ZeroOn (δ q) (segment ++ acc) 6 ∧ R q)
+    ((invalidSampleN (εmax := εmax) hst hcard (fun acc q ↦ ZeroOn (δ q) (segment ++ acc) 6 ∧ R q)
       (ztE 5) (fun acc q hq ↦ zt_escape δ R segment (by rw [hs]) acc q hq) 5 []).mono
       (fun _ (hd : segment.length = 1 ∧ _) ↦ by simpa using hd.2) (fun _ _ h' ↦ h') le_rfl
       le_rfl le_rfl).bind' fun lanesPt ↦
     if hl : lanesPt.length = 5 then
       (Spec.readE (Pre := fun h ↦ lanesPt.length = 5 ∧
-          Doomed C (fun q ↦ ZeroOn (δ q) (segment ++ ([] ++ lanesPt)) 6 ∧ R q) h)
-        (Post := fun c h ↦ Doomed C (AliveC qk R P inst segment lanesPt output c) h)
-        (fun h₀ c hd ↦ (Doomed.append hst rfl).mpr (Doomed.mono hd.2 fun q ⟨htrue, hopen, hR⟩ ↦
+          CandidatesInvalid C (fun q ↦ ZeroOn (δ q) (segment ++ ([] ++ lanesPt)) 6 ∧ R q) h)
+        (Post := fun c h ↦ CandidatesInvalid C (AliveC qk R P inst segment lanesPt output c) h)
+        (fun h₀ c hd ↦ (CandidatesInvalid.append hst rfl).mpr (CandidatesInvalid.mono hd.2 fun q ⟨htrue, hopen, hR⟩ ↦
           ⟨by
             rw [List.nil_append]
             exact zeroOn_of_first (P + 4) P rfl (qk q) hi hs hl ho c hopen htrue, hR⟩))

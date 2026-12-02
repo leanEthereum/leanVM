@@ -15,7 +15,7 @@ public import Snark.Sponge.RunWithHash
 # The extracted history of a run
 
 The random-oracle theorem bounds the probability that the compiled verifier accepts a proof
-whose *extracted history* passes through a doomed boundary. The extracted history is the
+whose *extracted history* passes through an invalid boundary. The extracted history is the
 interactive history (`List Ev`, `Iop.VerifierProgram`) of the compiled run, with
 every
 commitment's word read off the oracles' answers (`extract`): `xrun` is `run` with the hash and
