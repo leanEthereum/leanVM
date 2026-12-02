@@ -3,7 +3,8 @@
 #
 #   python3 -I field.py HERE ELF MODE N SEED [mutate]
 #
-# Modes: `clmul`, `emul`, `epow`, `poly_eval`, `dot`, `eq_eval`, `index_mle`. Per case: random registers, the
+# Modes: `kinv` (wave F2: `KInvC`, the reference also checked to invert), `clmul`, `emul`, `epow`, `poly_eval`,
+# `dot`, `eq_eval`, `index_mle`. Per case: random registers, the
 # arguments the contract's `Pre` allows (limbs, exponents, slices in the heap, in the caller's stack above `sp`, in the
 # static data's window, or empty at any aligned pointer; for `dot` and `eq_eval` unequal lengths too). Checked:
 #  * the result against a port of the Model (`Model.clmul` through `clmulLow` and `reverse`, `reduce`, `eMul`,
@@ -22,7 +23,7 @@ M64 = (1 << 64) - 1
 BOT = 0x20000000
 SP = 0xbffff000; STACKLIM = 0xb0000000; RET = 0x80000000
 DATA = 0xa8000000  # an address of the window `[0xa0000000, 0xc0000000)` below the stack, read by no kernel
-F = dict(clmul=0x80020060, emul=0x8002b00c, epow=0x8000e45c, poly_eval=0x80014c60, dot=0x800135e0,
+F = dict(kinv=0x8000a8c4, clmul=0x80020060, emul=0x8002b00c, epow=0x8000e45c, poly_eval=0x80014c60, dot=0x800135e0,
          eq_eval=0x800137a8, index_mle=0x80014930)
 rng = random.Random(SEED)
 E = emu_fast.FastEmu(ELF)
@@ -149,7 +150,14 @@ def check_ret(r, want, tag):
 
 def case():
     E.reset()
-    if MODE == 'clmul':
+    if MODE == 'kinv':
+        import f1model
+        a = word()
+        want = f1model.kinv(a)
+        if a == 0 and want != 0: fail('model', 'kinv(0)')
+        if a and f1model.base_mul(a, want) != 1: fail('model', 'not an inverse', hex(a))
+        check_ret(go(F['kinv'], [a]), (want, E.x[11]), hex(a))
+    elif MODE == 'clmul':
         a, b = word(), word()
         p = clmul(a, b)
         if p != clmul_naive(a, b): fail('model', hex(a), hex(b))
