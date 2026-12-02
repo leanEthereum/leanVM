@@ -1,6 +1,7 @@
 module
 
 -- Every X86/Auto module, so that a name clash between two of them fails the build.
+public import X86.Auto.ADS77Kit
 public import X86.Auto.ADSAsm
 public import X86.Auto.ADSCalls
 public import X86.Auto.ADSCuts
