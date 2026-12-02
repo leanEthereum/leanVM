@@ -6,6 +6,7 @@ public import X86.Pilot.GrindNDefs
 public import X86.Pilot.WdcModel
 public import X86.Pilot.ReduceMap
 public import X86.Pilot.VecLanes
+public import X86.Model.KeccakGkr.GrindSample
 
 /-!
 # `stack_open::open`: the Rust as a Lean program of transcript moves
@@ -15,10 +16,10 @@ binary inlines into it: `ring_switch::coordinate_weights`, `basis::initial_basis
 and `finish` (`whir_lanes.rs`), and `whir::open` (`whir.rs`: `fold_rounds`, `Dense`, `commit_ext`, `sample_queries`,
 `ProverData::open` with `MerkleTree::open` and `fiat_shamir::merkle::open`, `induce_basis`).
 
-The model is a program of the transcript's moves (`Mv`: send a scalar, sample a challenge, grind, hint Merkle paths),
-in the style of `formal/`'s `LeanVM.Prover.Script`, run against the prover state (`PS`, `Runs`: the Fiat-Shamir lanes
-and count of `ProverTr`, the held challenge, the stream, the Merkle hints). An `E` value (`F128`) is `V`, high limb
-then low limb (`pair c1 c0`, the value `u128::from` gives).
+The model is a program of the transcript's moves (`Mv`: send a scalar, sample a challenge, grind, grind for a usable
+challenge, hint Merkle paths), in the style of `formal/`'s `LeanVM.Prover.Script`, run against the prover state (`PS`,
+`Runs`: the Fiat-Shamir lanes and count of `ProverTr`, the held challenge, the stream, the Merkle hints). An `E`
+value (`F128`) is `V`, high limb then low limb (`pair c1 c0`, the value `u128::from` gives).
 
 `open`'s own control flow and arithmetic are written out; the out-of-line callees whose value-level meaning is not yet
 stated anywhere enter through `Callees` (`Terms::project`, `Terms::lift`'s pass, `Lanes::fold`, `commit_words`,
@@ -298,6 +299,8 @@ inductive Mv (α : Type) : Type where
   | send (x : V) (k : Mv α)
   | sample (k : V → Mv α)
   | grind (bits : Nat) (k : Mv α)
+  /-- `grind_sample(bits, usable)`: the least passing nonce whose challenge is usable, the challenge held. -/
+  | grindS (bits : Nat) (k : Mv α)
   | hint (ps : List Path) (k : Mv α)
 
 namespace Mv
@@ -309,6 +312,7 @@ def bind : Mv α → (α → Mv β) → Mv β
   | send x k, f => send x (k.bind f)
   | sample k, f => sample fun c => (k c).bind f
   | grind b k, f => grind b (k.bind f)
+  | grindS b k, f => grindS b (k.bind f)
   | hint ps k, f => hint ps (k.bind f)
 
 instance : Monad Mv where
@@ -356,7 +360,8 @@ def PS.grind (s : PS) (n : Nat) : PS :=
 
 /-- **A run of a program of moves** from `s` with result `a` to `s'`: a send absorbs the scalar and pushes it, nothing
 held; a sample returns the held challenge or permutes; a grind of `0 < bits < 64` takes the least passing nonce
-(`GrindN.IsNonce`), pushes it and holds its challenge; a hint pushes the paths. -/
+(`GrindN.IsNonce`), pushes it and holds its challenge, a `grindS` the least with a usable challenge
+(`GrindSample.IsNonceS`); a hint pushes the paths. -/
 inductive Runs {α : Type} : Mv α → PS → α → PS → Prop where
   | ret {a : α} {s : PS} : Runs (.ret a) s a s
   | send {x : V} {k : Mv α} {s s' : PS} {a : α} (hg : s.ground = none) (h : Runs k (s.send x) a s') :
@@ -368,6 +373,9 @@ inductive Runs {α : Type} : Mv α → PS → α → PS → Prop where
   | grind0 {k : Mv α} {s s' : PS} {a : α} (h : Runs k s a s') : Runs (.grind 0 k) s a s'
   | grindN {bits n : Nat} {k : Mv α} {s s' : PS} {a : α} (hb : 0 < bits) (hb64 : bits < 64) (hg : s.ground = none)
       (hn : GrindN.IsNonce s.t bits 0 n) (h : Runs k (s.grind n) a s') : Runs (.grind bits k) s a s'
+  | grindS {bits n : Nat} {k : Mv α} {s s' : PS} {a : α} (hb : 0 < bits) (hb64 : bits < 64) (hg : s.ground = none)
+      (hn : X86.Model.KeccakGkr.GrindSample.IsNonceS s.t bits n) (h : Runs k (s.grind n) a s') :
+      Runs (.grindS bits k) s a s'
   | hint {ps : List Path} {k : Mv α} {s s' : PS} {a : α} (h : Runs k { s with merkle := s.merkle ++ [ps] } a s') :
       Runs (.hint ps k) s a s'
 

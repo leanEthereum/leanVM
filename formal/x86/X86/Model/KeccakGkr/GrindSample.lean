@@ -30,6 +30,13 @@ open Classical in
 noncomputable def nonceS (t : T) (bits : Nat) : Option Nat :=
   if h : ∃ n, IsNonceS t bits n ∧ n + 1 < 2 ^ 64 then some (Classical.choose h) else none
 
+/-- `grind_sample`'s nonce is unique. -/
+theorem isNonceS_unique {t : T} {bits n n' : Nat} (h : IsNonceS t bits n) (h' : IsNonceS t bits n') : n = n' := by
+  rcases Nat.lt_trichotomy n n' with hlt | heq | hgt
+  · exact absurd h.2.2.1 (h'.2.2.2 n hlt h.2.1)
+  · exact heq
+  · exact absurd h'.2.2.1 (h.2.2.2 n' hgt h'.2.1)
+
 theorem nonceS_spec {t : T} {bits n : Nat} (h : nonceS t bits = some n) : IsNonceS t bits n ∧ n + 1 < 2 ^ 64 := by
   unfold nonceS at h
   split at h

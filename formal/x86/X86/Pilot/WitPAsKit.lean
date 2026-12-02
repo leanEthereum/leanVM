@@ -36,6 +36,7 @@ theorem runs_stream_le {α : Type} {P : Mv α} {s s' : PS} {a : α} (h : Runs P 
   | sampleNew _ _ ih => exact ih
   | grind0 _ ih => exact ih
   | grindN _ _ _ _ _ ih => simp only [StackOpenModel.PS.grind, List.length_append] at ih; omega
+  | grindS _ _ _ _ _ ih => simp only [StackOpenModel.PS.grind, List.length_append] at ih; omega
   | hint _ ih => exact ih
 
 section

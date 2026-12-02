@@ -30,6 +30,7 @@ theorem Mv.bind_assoc' {α β γ : Type} (P : Mv α) (g : α → Mv β) (f : β 
   | send x k ih => simp only [Mv.bind, ih]
   | sample k ih => simp only [Mv.bind, ih]
   | grind b k ih => simp only [Mv.bind, ih]
+  | grindS b k ih => simp only [Mv.bind, ih]
   | hint ps k ih => simp only [Mv.bind, ih]
 
 section

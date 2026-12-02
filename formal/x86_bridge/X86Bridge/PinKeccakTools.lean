@@ -29,6 +29,7 @@ theorem match_bind {α γ β α' γ' β' : Type} {Q : α → γ → β → Nat �
   | send he _ ih => exact Match.send he ih
   | sample _ ih => exact Match.sample fun c => ih c
   | grind h0 h64 _ ih => exact Match.grind h0 h64 ih
+  | grindS h0 h64 _ ih => exact Match.grindS h0 h64 ih
   | grind0 _ ih => exact Match.grind0 ih
   | hint _ ih => exact Match.hint ih
   | commit h1 h2 _ ih => exact Match.commit h1 h2 ih
@@ -43,6 +44,7 @@ theorem match_alongside {α γ β : Type} [Inhabited γ] {Q : α → γ → β �
   | send he _ ih => exact Match.send he ih
   | sample _ ih => exact Match.sample fun c => ih c
   | grind h0 h64 _ ih => exact Match.grind h0 h64 ih
+  | grindS h0 h64 _ ih => exact Match.grindS h0 h64 ih
   | grind0 _ ih => exact Match.grind0 ih
   | hint _ ih => exact Match.hint ih
   | commit h1 h2 _ ih => exact Match.commit h1 h2 ih
@@ -57,6 +59,7 @@ theorem match_mono {α γ β : Type} {Q R : α → γ → β → Nat → Prop} (
   | send he _ ih => exact Match.send he ih
   | sample _ ih => exact Match.sample fun c => ih c
   | grind h0 h64 _ ih => exact Match.grind h0 h64 ih
+  | grindS h0 h64 _ ih => exact Match.grindS h0 h64 ih
   | grind0 _ ih => exact Match.grind0 ih
   | hint _ ih => exact Match.hint ih
   | commit h1 h2 _ ih => exact Match.commit h1 h2 ih

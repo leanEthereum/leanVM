@@ -76,6 +76,7 @@ theorem bind_assoc {α β γ : Type} (P : Mv α) (f : α → Mv β) (g : β → 
   | send x k ih => simp only [Mv.bind, ih]
   | sample k ih => simp only [Mv.bind, ih]
   | grind b k ih => simp only [Mv.bind, ih]
+  | grindS b k ih => simp only [Mv.bind, ih]
   | hint ps k ih => simp only [Mv.bind, ih]
 
 /-- `claim_boundary` at a tree before the last three: the tree, then the rest. -/

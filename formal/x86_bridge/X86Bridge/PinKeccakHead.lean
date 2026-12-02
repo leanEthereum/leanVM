@@ -26,9 +26,9 @@ switch's point is `open_inputs`', the slices are `q_keccak`'s bit slices there, 
 opening (on `q_keccak`, at `open_outputs`' point, valued `q_keccak`'s extension there): what ring switching (P12)
 and the opening (P13, P14) read.
 
-**`KecRest` cannot hold as `Match` stands** (`kecRest_stuck`): every layer's `s` is `grind_sample`, a move `Mv` lacks
-(`PinKeccakStuck`). The field needs that move, `Mv.grindS`, with its `Match` case (`PinKeccakGrindS` proves the
-transcript step it rests on).
+**`KecRest` is open.** Every layer's `s` is `grind_sample`: `Mv.grindS`, matched beside `formal/`'s `.grind true` by
+`Match.grindS` (`PinMoves`, `PinKeccakStuck.match_grindSample`), so no structural obstruction is known; what remains
+is the layers' and the openings' completeness (each verifier check an honest-claim fact).
 -/
 
 @[expose] public section
@@ -258,15 +258,6 @@ theorem keccak_field {D : Deps} {G : Guest} (Kd : KecDeps D.C) (hK : KecIs D.C K
   intro En bu bus' bus cl ev' ev hb hc'
   obtain ⟨h1, h2, h3⟩ := hcl En bu bus' bus cl ev' ev hb hc'
   exact keccak_match Kd hK hc En cl ev' ev h1 h2 h3
-
-/-- **`KecRest` fails as `Match` stands**: its script begins with the layers, stuck at the first `s`
-(`grind_sample`, which `Mv` has no move for). -/
-theorem kecRest_stuck {C : X86.Pilot.Prove2Model.Callees} (Kd : KecDeps C) (wt : C.Wt) (cl : C.Cl)
-    (cols : Array (Array K)) (τ : ℕ) (ev : List (List E × List E)) : ¬KecRest Kd wt cl cols τ ev := by
-  intro h
-  refine match_not_stuck (h [0] [0, 0, 0, 0, 0] (by decide) (by decide)) ?_
-  unfold restS
-  exact layersProve_stuck _ _ 0 _ _ _
 
 end X86Bridge.Pin
 

@@ -12,9 +12,9 @@ the transcript's (`into_proof`) where the run ends in `Ok`, `none` otherwise (an
 nonce below `u64::MAX`).
 
 `runM` is `StackOpenModel.Runs` as a function: a grind takes the least passing nonce if it is below `u64::MAX`
-(`nonce`), as `Deferred.nonce` does; `runM_runs`: a value of `runM` is a run. The phase callees and how
-`execute_scalars` and `build` read the guest and the hints (`Deps.inV`) are parameters, each fixed by its callee's
-contract.
+(`nonce`), as `Deferred.nonce` does, a `grindS` the least with a usable challenge (`GrindSample.nonceS`);
+`runM_runs`: a value of `runM` is a run. The phase callees and how `execute_scalars` and `build` read the guest and the
+hints (`Deps.inV`) are parameters, each fixed by its callee's contract.
 -/
 
 namespace X86.Model.LeanVmCore.Prover
@@ -63,6 +63,12 @@ noncomputable def runM {α : Type} : Mv α → PS → Option (α × PS)
       | some n => runM k (s.grind n)
       | none => none
     else none
+  | .grindS bits k, s =>
+    if 0 < bits ∧ bits < 64 ∧ s.ground = none then
+      match X86.Model.KeccakGkr.GrindSample.nonceS s.t bits with
+      | some n => runM k (s.grind n)
+      | none => none
+    else none
   | .hint ps k, s => runM k { s with merkle := s.merkle ++ [ps] }
 
 /-- **A value of `runM` is a run.** -/
@@ -96,6 +102,15 @@ theorem runM_runs {α : Type} : ∀ (P : Mv α) {s s' : PS} {a : α}, runM P s =
           exact .grindN (by omega) hb.1 hb.2 (nonce_isNonce hn).1 (runM_runs k h)
         · cases h
       · cases h
+  | .grindS bits k, s, _, _, h => by
+    simp only [runM] at h
+    split at h
+    · rename_i hb
+      split at h
+      · rename_i n hn
+        exact .grindS hb.1 hb.2.1 hb.2.2 (X86.Model.KeccakGkr.GrindSample.nonceS_spec hn).1 (runM_runs k h)
+      · cases h
+    · cases h
   | .hint ps k, s, _, _, h => by
     simp only [runM] at h
     exact .hint (runM_runs k h)
@@ -123,6 +138,13 @@ theorem runM_bind {α β : Type} : ∀ (P : Mv α) (f : α → Mv β) (s : PS),
         · exact runM_bind k f _
         · rfl
       · rfl
+  | .grindS bits k, f, s => by
+    simp only [Mv.bind, runM]
+    split
+    · split
+      · exact runM_bind k f _
+      · rfl
+    · rfl
   | .hint ps k, f, s => by
     simp only [Mv.bind, runM]
     exact runM_bind k f _

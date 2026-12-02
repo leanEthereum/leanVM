@@ -53,6 +53,12 @@ theorem Runs.det {α : Type} {P : Mv α} {s : PS} {a a' : α} {s' s'' : PS} (h :
       have he := isNonce_unique hn hn2
       subst he
       exact ih h2
+  | grindS _ _ _ hn _ ih =>
+    cases h' with
+    | grindS _ _ _ hn2 h2 =>
+      have he := X86.Model.KeccakGkr.GrindSample.isNonceS_unique hn hn2
+      subst he
+      exact ih h2
   | hint _ ih => cases h' with | hint h2 => exact ih h2
 
 /-- A bind's run: the first program's run, then the continuation's. -/
@@ -84,6 +90,12 @@ theorem Runs.bind {α β : Type} {P : Mv α} {f : α → Mv β} {s : PS} {b : β
     | grindN hb hb64 hg hn h =>
       obtain ⟨a, s', h1, h2⟩ := ih h
       exact ⟨a, s', .grindN hb hb64 hg hn h1, h2⟩
+  | grindS b k ih =>
+    simp only [Mv.bind] at h
+    cases h with
+    | grindS hb hb64 hg hn h =>
+      obtain ⟨a, s', h1, h2⟩ := ih h
+      exact ⟨a, s', .grindS hb hb64 hg hn h1, h2⟩
   | hint ps k ih =>
     simp only [Mv.bind] at h
     cases h with
@@ -101,6 +113,7 @@ theorem Runs.bind_of {α β : Type} {P : Mv α} {f : α → Mv β} {s s' s'' : P
   | sampleNew hg _ ih => exact .sampleNew hg (ih h2)
   | grind0 _ ih => exact .grind0 (ih h2)
   | grindN hb hb64 hg hn _ ih => exact .grindN hb hb64 hg hn (ih h2)
+  | grindS hb hb64 hg hn _ ih => exact .grindS hb hb64 hg hn (ih h2)
   | hint _ ih => exact .hint (ih h2)
 
 /-- **`Cont` through a prefix**: if the rest is `P` then `f`, and `P` runs from `σ` to `σ'` with result `a`, the cut

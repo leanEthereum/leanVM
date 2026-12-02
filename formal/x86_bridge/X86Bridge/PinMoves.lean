@@ -3,6 +3,7 @@ module
 public import X86Bridge.TranscriptOps
 public import X86Bridge.BatchADField
 public import X86.Model.LeanVmCore.Prover
+public import X86.Model.KeccakGkr.GrindSample
 
 /-!
 # A program of the Rust's moves is a phase of `formal/`'s honest prover
@@ -12,9 +13,10 @@ prover state (`PS`) by `LeanVmCore.Prover.runM`; `formal/`'s honest prover runs 
 beside a script (`Phases.phaseRun`) on its state (`PState`). `Match Q nt held M P S` says the moves of `M` are those of
 `P` beside `S`, value for value (`vE`): a send beside a read and a script send of its value, a sample beside samples
 (for every challenge), a grind of `0 < bits < 64` beside a proof of work of `bits` bits (no challenge usable outside
-`K`), a grind of zero bits or a hint beside nothing, two sends of a Merkle root's halves beside a commitment, a hint
-beside an opening of a committed tree (`i < nt`, every rows). `held` says a grind's challenge waits for the next
-sample, `nt` how many trees are committed; at the end `Q` relates the three results and the trees.
+`K`), a `grindS` (`grind_sample`) of `0 < bits < 64` beside one whose challenge is usable outside `K`, a grind of zero
+bits or a hint beside nothing, two sends of a Merkle root's halves beside a commitment, a hint beside an opening of a
+committed tree (`i < nt`, every rows). `held` says a grind's challenge waits for the next sample, `nt` how many trees
+are committed; at the end `Q` relates the three results and the trees.
 
 `phase_match`, the reusable core of every per-phase pin: from related states (`Rel`: `PRel` of the lanes, the held
 challenge and the stream), `runM M` and the phase's run agree (`PhaseRel`): both find no nonce, or both end, the
@@ -35,6 +37,8 @@ open X86.Model (V pair)
 open X86.Pilot.ProverTr (T stT)
 open X86.Pilot.StackOpenModel (Mv PS sampleT)
 open X86.Model.LeanVmCore.Prover (runM nonce)
+open X86Bridge.Transcript (passesB passesB_iff)
+open X86.Model.KeccakGkr.GrindSample (Usable IsNonceS nonceS nonceS_spec nonceS_none)
 
 /-- The proof-of-work search's bound: the nonces below `u64::MAX`. -/
 abbrev fuelP : Nat := 2 ^ 64 - 1
@@ -53,6 +57,8 @@ inductive Match {α γ β : Type} (Q : α → γ → β → Nat → Prop) : Nat 
       (h : ∀ c, Match Q nt false (k c) (P (vE c)) (S (vE c))) : Match Q nt held (.sample k) (.sample P) (.sample S)
   | grind {nt bits : Nat} {k : Mv α} {P : VerifierProgram γ} {S : Script β} (h0 : 0 < bits) (h64 : bits < 64)
       (h : Match Q nt true k P S) : Match Q nt false (.grind bits k) (.grind bits P) (.grind false S)
+  | grindS {nt bits : Nat} {k : Mv α} {P : VerifierProgram γ} {S : Script β} (h0 : 0 < bits) (h64 : bits < 64)
+      (h : Match Q nt true k P S) : Match Q nt false (.grindS bits k) (.grind bits P) (.grind true S)
   | grind0 {nt : Nat} {held : Bool} {k : Mv α} {P : VerifierProgram γ} {S : Script β}
       (h : Match Q nt held k P S) : Match Q nt held (.grind 0 k) P S
   | hint {nt : Nat} {held : Bool} {ps : List X86.Pilot.StackOpenModel.Path} {k : Mv α} {P : VerifierProgram γ}
@@ -148,6 +154,84 @@ theorem grind_none {s : PS} {σ : PState} (h : Rel s σ) (hg : s.ground = none) 
       rw [hp] at this
       cases this
 
+/-! ## `grind_sample` beside a grind outside `K` -/
+
+theorem kOf_ne_zero (b : BitVec 64) : BF64.ofBitVec b ≠ 0 ↔ b ≠ 0 := by
+  constructor
+  · intro h hb
+    exact h (by rw [hb]; rfl)
+  · intro h hb
+    apply h
+    have e := congrArg BF64.toBitVec hb
+    rw [BF64.toBitVec_ofBitVec] at e
+    exact e
+
+/-- **The search's test outside `K` is `usable`.** -/
+theorem usableB_iff (t : T) (j : Nat) :
+    nonceUsable true (challengeOf (X86.Pilot.GrindN.permN t j)) = true ↔ Usable t j := by
+  rw [X86Bridge.Hash.challengeOf_eq]
+  unfold nonceUsable Usable eOf
+  rw [limb_ofLimbs, Bool.not_true, Bool.false_or, bne_iff_ne]
+  exact kOf_ne_zero _
+
+theorem testK_iff (t : T) (bits j : Nat) :
+    (passesB t bits j && nonceUsable true (challengeOf (X86.Pilot.GrindN.permN t j))) = true ↔
+      X86.Pilot.GrindN.passes t bits j ∧ Usable t j := by
+  rw [Bool.and_eq_true, passesB_iff, usableB_iff]
+
+/-- **`grind_sample`'s nonce is `formal/`'s grind outside `K`**, and the state after it holds `grindState`. -/
+theorem grindK_some {s : PS} {σ : PState} (h : Rel s σ) (hg : s.ground = none) {bits n fuel : Nat}
+    (hfuel : fuel = fuelP) (hn : nonceS s.t bits = some n) :
+    Id.run (grind kf bits true fuel σ) = some (nonceOf n, grindState σ n) ∧ Rel (s.grind n) (grindState σ n) := by
+  obtain ⟨⟨-, hp, hu, hmin⟩, hn1⟩ := nonceS_spec hn
+  have hfs : PRel (fsOfT s.t none) s.stream σ := hg ▸ h.1
+  have hf' : fuel = 2 ^ 64 - 1 := hfuel
+  have hfind : Id.run (findNonceM kf bits true σ.sponge fuel) = some (nonceOf n) := by
+    have hsome := X86Bridge.Transcript.firstIn_eq_some (fun j => passesB s.t bits j &&
+        nonceUsable true (challengeOf (X86.Pilot.GrindN.permN s.t j))) ((testK_iff s.t bits n).2 ⟨hp, hu⟩)
+      (fuel - 0) 0 fuel rfl (Nat.zero_le _) (by omega) fun j _ hj => Bool.eq_false_iff.2 fun hj' =>
+        hmin j hj ((testK_iff s.t bits j).1 hj').1 ((testK_iff s.t bits j).1 hj').2
+    rw [X86Bridge.Transcript.findNonce_eq hfs.fs hfs.pend h.2, hsome]
+    rfl
+  refine ⟨by rw [X86Bridge.Transcript.grind_run, hfind]; rfl, ?_⟩
+  have hs : (grindState σ n).sponge = ⟨X86.Pilot.GrindN.permN s.t n, [],
+      some (challengeOf (X86.Pilot.GrindN.permN s.t n))⟩ := by
+    show (Id.run (absorbNonce kf σ.sponge (nonceOf n))).2 = _
+    rw [X86Bridge.Transcript.absorbNonce_perm hfs.fs hfs.pend h.2 n]
+  have e2 : PRel (fsOfT (X86.Pilot.GrindN.grindT s.t n) (some ((X86.Model.Keccak.lane
+      (X86.Pilot.GrindN.permN s.t n) 0).toBitVec, (X86.Model.Keccak.lane (X86.Pilot.GrindN.permN s.t n) 1).toBitVec)))
+      (s.stream ++ [[BitVec.ofNat 64 n, 0]]) (grindState σ n) := by
+    refine ⟨?_, by rw [hs]; exact Nat.zero_le _, ?_⟩
+    · rw [hs]
+      refine ⟨?_, rfl, ?_⟩
+      · show stT (X86.Pilot.GrindN.grindT s.t n) = _
+        rw [X86Bridge.Transcript.stT_grindT, X86Bridge.Hash.zeroRate_eq]
+      · show some (eOf _ _) = some _
+        rw [X86Bridge.Hash.challengeOf_eq]
+    · show σ.stream ++ [nonceOf n] = _
+      rw [hfs.stream, List.map_append, List.map_cons, List.map_nil, X86Bridge.Transcript.nonceOf_eq]
+      rfl
+  exact ⟨e2, Nat.zero_le _⟩
+
+/-- **No `grind_sample` nonce below `u64::MAX`, none for `formal/`.** -/
+theorem grindK_none {s : PS} {σ : PState} (h : Rel s σ) (hg : s.ground = none) {bits fuel : Nat}
+    (hfuel : fuel = fuelP) (hn : nonceS s.t bits = none) : Id.run (grind kf bits true fuel σ) = none := by
+  have hfs : PRel (fsOfT s.t none) s.stream σ := hg ▸ h.1
+  have hf' : fuel = 2 ^ 64 - 1 := hfuel
+  rw [X86Bridge.Transcript.grind_run, X86Bridge.Transcript.findNonce_eq hfs.fs hfs.pend h.2]
+  cases e : X86Bridge.Transcript.firstIn (fun j => passesB s.t bits j &&
+      nonceUsable true (challengeOf (X86.Pilot.GrindN.permN s.t j))) 0 fuel with
+  | none => rfl
+  | some n =>
+    exfalso
+    obtain ⟨-, h2, h3, h4⟩ := X86Bridge.Transcript.firstIn_some_spec _ _ 0 fuel rfl e
+    obtain ⟨hp, hu⟩ := (testK_iff s.t bits n).1 h3
+    refine nonceS_none hn ⟨n, ⟨by omega, hp, hu, fun j hj hpj huj => ?_⟩, by omega⟩
+    have := h4 j (Nat.zero_le _) hj
+    rw [show (passesB s.t bits j && nonceUsable true (challengeOf (X86.Pilot.GrindN.permN s.t j))) = true from
+      (testK_iff s.t bits j).2 ⟨hpj, huj⟩] at this
+    cases this
+
 /-- An opening of a committed tree, beside an opening. -/
 theorem phaseRun_query {γ β : Type} (fuel : Nat) {i : Nat} {qs : List Nat} {P : List (List K) → VerifierProgram γ}
     {S : List (List K) → Script β} {σ : PState} {r : List (List K) × PState} (h : openAt i qs σ = some r) :
@@ -232,6 +316,29 @@ theorem phase_match {α γ β : Type} {Q : α → γ → β → Nat → Prop} {n
         exact ht
       rw [hx, hy2]
       exact ih hr' hg2 ht2
+  | @grindS nt bits k P S h0 h64 _ ih =>
+    intro s σ hr hg ht
+    have hg' : s.ground = none := Option.not_isSome_iff_eq_none.1 (by simp [hg])
+    have hy : Id.run (phaseRun kf fuel (.grind bits P) (some (.grind true S)) σ) =
+        match Id.run (grind kf bits true fuel σ) with
+        | none => none
+        | some r => Id.run (phaseRun kf fuel P (some S) r.2) := rfl
+    rw [hy]
+    cases hn : nonceS s.t bits with
+    | none =>
+      have hx : runM (.grindS bits k) s = none := by
+        simp only [runM, h0, h64, hg', hn, and_self, ↓reduceIte]
+      rw [hx, grindK_none hr hg' hfuel hn]
+      exact Or.inl ⟨rfl, rfl⟩
+    | some n =>
+      have hx : runM (.grindS bits k) s = runM k (s.grind n) := by
+        simp only [runM, h0, h64, hg', hn, and_self, ↓reduceIte]
+      obtain ⟨e1, hr'⟩ := grindK_some hr hg' hfuel hn
+      have ht2 : nt ≤ (grindState σ n).trees.length := by
+        unfold grindState
+        exact ht
+      rw [hx, e1]
+      exact ih hr' rfl ht2
   | @grind0 nt held k P S _ ih =>
     intro s σ hr hg ht
     have hx : runM (.grind 0 k) s = runM k s := by simp only [runM, ↓reduceIte]

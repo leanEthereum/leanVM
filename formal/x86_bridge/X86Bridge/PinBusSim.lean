@@ -189,6 +189,7 @@ theorem match_map {α α' γ β : Type} {Q : α' → γ → β → Nat → Prop}
   | send he _ ih => exact .send he ih
   | sample _ ih => exact .sample ih
   | grind h0 h64 _ ih => exact .grind h0 h64 ih
+  | grindS h0 h64 _ ih => exact .grindS h0 h64 ih
   | grind0 _ ih => exact .grind0 ih
   | hint _ ih => exact .hint ih
   | commit h1 h2 _ ih => exact .commit h1 h2 ih

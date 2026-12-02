@@ -32,6 +32,7 @@ theorem runs_stream {α : Type} {P : Mv α} {σ σ' : PS} {a : α} (h : Runs P �
   | sampleNew _ _ ih => exact ih
   | grind0 _ ih => exact ih
   | grindN _ _ _ _ _ ih => exact Nat.le_trans (by simp only [PS.grind, List.length_append]; omega) ih
+  | grindS _ _ _ _ _ ih => exact Nat.le_trans (by simp only [PS.grind, List.length_append]; omega) ih
   | hint _ ih => exact ih
 
 section

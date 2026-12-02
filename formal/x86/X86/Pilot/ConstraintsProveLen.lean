@@ -47,6 +47,7 @@ theorem len_mono {α : Type} {P : Mv α} {s s' : PS} {a : α} (h : Runs P s a s'
   | sampleNew _ _ ih => exact ih
   | grind0 _ ih => exact ih
   | grindN _ _ _ _ _ ih => simp only [PS.grind, List.length_append] at ih; omega
+  | grindS _ _ _ _ _ ih => simp only [PS.grind, List.length_append] at ih; omega
   | hint _ ih => exact ih
 
 theorem sendAll_len : ∀ (xs : List V) {s s' : PS}, Runs (Mv.sendAll xs) s () s' →

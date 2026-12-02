@@ -3,18 +3,17 @@ module
 public import X86Bridge.PinMoves
 
 /-!
-# P11's obstruction: a grind whose challenge lies outside `K` matches no move
+# A grind whose challenge lies outside `K`: `grindS`
 
-`Match` (`PinMoves`) consumes a script's grind only beside a model's grind, and only when the script's grind takes
-any passing nonce (`.grind false`). The Keccak GKR's layer takes `s` by `grind_sample` (`prove_layer`,
-`crates/stable_prover/keccak_gkr/src/layer.rs`): the least passing nonce whose challenge has a nonzero second limb,
-which `formal/` writes `Script.grindSample` (`.grind true`). `Mv` has no move for that search, so no `Match` reaches
-past it: `Stuck S` (every path of `S` a `Match` could take meets `.grind true`), `match_not_stuck`.
+The Keccak GKR's layer takes `s` by `grind_sample` (`prove_layer`, `crates/stable_prover/keccak_gkr/src/layer.rs`): the
+least passing nonce whose challenge has a nonzero second limb, which `formal/` writes `Script.grindSample`
+(`.grind true`). `Mv.grindS` is that move and `Match.grindS` (`PinMoves`) matches it beside `.grind true`:
+`match_grindSample` (a `grindS` then a sample beside `formal/`'s `grind_sample` and its challenge).
 
-`keccakProve_stuck`: the honest Keccak script is `Stuck` (its first layer's `grindSample` has `3` bits), so
-`no_match_keccak`: no model program matches the raw script `keccakPhaseProve`. `ProvePhases.keccak` runs the
-script `alongside` the verifier, which keeps its grinds; it is stuck the same way on every run whose checks pass
-before the first layer's grind (the first layer's product check, which holds for an honest claim).
+Before `grindS`, no `Match` reached past a `.grind true`: `Stuck S` (every path of `S` a `Match` could take meets
+`.grind true`). That obstruction is now the statement about programs without `grindS` (`NoGS`) it always was:
+`match_not_stuck`, and `no_match_keccak` (no such program matches the raw Keccak script, `keccakProve_stuck`).
+`grindSample_matched` shows it no longer binds: a stuck script with a `Match`.
 -/
 
 @[expose] public section
@@ -24,6 +23,8 @@ namespace X86Bridge.Pin
 open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover.KeccakGkr (layerProve layersProve keccakProve keccakPhaseProve)
 open X86.Pilot.StackOpenModel (Mv)
+open X86.Model (V)
+open X86Bridge.BatchAD (vE)
 
 /-- **Every path of the script a `Match` could take meets a grind outside `K`.** -/
 inductive Stuck {β : Type} : Script β → Prop where
@@ -34,18 +35,30 @@ inductive Stuck {β : Type} : Script β → Prop where
   | commit {w : Word} {S : Script β} (h : Stuck S) : Stuck (.commit w S)
   | query {S : List (List K) → Script β} (h : ∀ r, Stuck (S r)) : Stuck (.query S)
 
-/-- **No `Match` of a stuck script.** -/
+/-- **A program without `grindS` moves.** -/
+inductive NoGS {α : Type} : Mv α → Prop where
+  | ret {a : α} : NoGS (.ret a)
+  | send {x : V} {k : Mv α} (h : NoGS k) : NoGS (.send x k)
+  | sample {k : V → Mv α} (h : ∀ c, NoGS (k c)) : NoGS (.sample k)
+  | grind {bits : Nat} {k : Mv α} (h : NoGS k) : NoGS (.grind bits k)
+  | hint {ps : List X86.Pilot.StackOpenModel.Path} {k : Mv α} (h : NoGS k) : NoGS (.hint ps k)
+
+/-- **No `Match` of a stuck script by a program without `grindS`.** -/
 theorem match_not_stuck {α γ β : Type} {Q : α → γ → β → Nat → Prop} {nt : Nat} {held : Bool} {M : Mv α}
-    {P : VerifierProgram γ} {S : Script β} (hm : Match Q nt held M P S) : ¬ Stuck S := by
+    {P : VerifierProgram γ} {S : Script β} (hm : Match Q nt held M P S) (hM : NoGS M) : ¬ Stuck S := by
+  revert hM
   induction hm with
-  | ret _ => intro h; cases h
-  | send _ _ ih => intro h; cases h with | send h => exact ih h
-  | sample _ ih => intro h; cases h with | sample h => exact ih 0 (h _)
-  | grind _ _ _ ih => intro h; cases h with | grind h => exact ih h
-  | grind0 _ ih => exact ih
-  | hint _ ih => exact ih
-  | commit _ _ _ ih => intro h; cases h with | commit h => exact ih h
-  | query _ _ ih => intro h; cases h with | query h => exact ih [] (h [])
+  | ret _ => intro _ h; cases h
+  | send _ _ ih => intro hM h; cases hM with | send hM => cases h with | send h => exact ih hM h
+  | sample _ ih => intro hM h; cases hM with | sample hM => cases h with | sample h => exact ih 0 (hM 0) (h _)
+  | grind _ _ _ ih => intro hM h; cases hM with | grind hM => cases h with | grind h => exact ih hM h
+  | grindS _ _ _ _ => intro hM; cases hM
+  | grind0 _ ih => intro hM; cases hM with | grind hM => exact ih hM
+  | hint _ ih => intro hM; cases hM with | hint hM => exact ih hM
+  | commit _ _ _ ih =>
+    intro hM h
+    cases hM with | send hM => cases hM with | send hM => cases h with | commit h => exact ih hM h
+  | query _ _ ih => intro hM h; cases hM with | hint hM => cases h with | query h => exact ih [] hM (h [])
 
 /-! ## Stuck scripts -/
 
@@ -112,11 +125,37 @@ theorem keccakProve_stuck (col : ℕ → K) (P : ℕ) (inst output : List E) :
   refine stuck_sampleN (fun seg => stuck_sampleN (fun lp => ?_) _) _
   exact .send (layersProve_stuck col P 0 _ _ _)
 
-/-- **No model program matches the raw Keccak script.** -/
+/-- **No model program without `grindS` matches the raw Keccak script.** -/
 theorem no_match_keccak {α γ : Type} {Q : α → γ → Unit → Nat → Prop} {nt : Nat} {held : Bool} {M : Mv α}
-    {P : VerifierProgram γ} (τ : ℕ) (cols : Array (Array K)) (ev : List (List E × List E)) :
+    {P : VerifierProgram γ} (τ : ℕ) (cols : Array (Array K)) (ev : List (List E × List E)) (hM : NoGS M) :
     ¬ Match Q nt held M P (keccakPhaseProve τ cols ev) :=
-  fun hm => match_not_stuck hm (keccakProve_stuck _ _ _ _)
+  fun hm => match_not_stuck hm hM (keccakProve_stuck _ _ _ _)
+
+/-! ## `grindS` beside `grind_sample` -/
+
+/-- **A `grindS` then a sample matches `formal/`'s `grind_sample` and its challenge.** -/
+theorem match_grindSample {α γ β : Type} {Q : α → γ → β → Nat → Prop} {nt bits : Nat} (h0 : 0 < bits)
+    (h64 : bits < 64) {k : V → Mv α} {P : E → VerifierProgram γ} {S : E → Script β}
+    (h : ∀ c, Match Q nt false (k c) (P (vE c)) (S (vE c))) :
+    Match Q nt false (.grindS bits (.sample k)) (.grind bits (.sample P)) ((Script.grindSample bits).bind S) := by
+  unfold Script.grindSample
+  rw [ite_eq_right (Nat.pos_iff_ne_zero.1 h0)]
+  exact Match.grindS h0 h64 (Match.sample h)
+
+/-- The layer's `s` has fewer than 64 bits. -/
+theorem layerBits_lt : grindingBits (productBits - 1) < 64 := by decide
+
+/-- **The obstruction is gone**: the layer's `grind_sample` is stuck, and a `grindS` matches it. -/
+theorem grindSample_matched : ∃ M : Mv V,
+    Match (fun (a : V) (a' b : E) (_ : Nat) => vE a = a' ∧ a' = b) 0 false M
+      (.grind (grindingBits (productBits - 1)) (.sample .ret))
+      ((Script.grindSample (grindingBits (productBits - 1))).bind Script.ret) ∧
+    Stuck ((Script.grindSample (grindingBits (productBits - 1))).bind Script.ret) := by
+  refine ⟨.grindS _ (.sample .ret), match_grindSample (Nat.pos_iff_ne_zero.2 layerBits_ne) layerBits_lt
+    fun _ => Match.ret ⟨rfl, rfl⟩, ?_⟩
+  unfold Script.grindSample
+  rw [ite_eq_right layerBits_ne]
+  exact .grindK
 
 end X86Bridge.Pin
 
