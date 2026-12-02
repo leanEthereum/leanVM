@@ -171,3 +171,41 @@ Measured 987,400 (defence), raised to 1.5M. `WFcommon` 6 says cut above 1M; a to
 - R1-1's machine run is argued from the disassembly, not executed in Lean; the two kernel-checked lemmas are its logical core.
 - I did not re-run the capture fuzz of the defence (72 runs); I read the committed logs' last lines (`0 failures`).
 - `drop<Layout>`'s block order against the disassembly: not read; the theorem is proved and rebuilt.
+
+## Round 2 (`1dca852de3`, statement changes only; `f7923aa116` for R1-6)
+
+Read through `git show`; nothing edited. Kernel checks in `/tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/review/wl1/cex/R2.lean` (rc 0, against the worktree's oleans; `Shared/` there equals the commit).
+
+**Verdict.** `OptPlacementAtH` is fit to build on. `AddScaledC` is now true as far as I can refute it and fit to build on for single calls and for `Form::evaluate`'s inputs; for B's loop budget it has one open finding, R2-1 (major), which is cheapest to settle before B4 consumes the contract.
+
+### R1-1: resolved
+
+- `AddScaledPre` has `own.Nodup` between `FormAtH` and `other`'s `HdrH`. The round-1 counterexample (`own = [q, p, p]`) is outside `Pre`, so `addScaledPost_false_of_dup` no longer applies to any state the contract covers.
+- Callers can discharge it: from any post of the wave, `AllocAt … live'` and `live'.Perm (bufs ++ rest)` give `bufs.Nodup` (`WL1R2.nodup_of_post`, kernel-checked). That covers `ColC`/`ProdC`'s `FreshForm`, `AddScaledPost` itself (so the loop chains) and `ConcatPost`. A `Form::default()` owns `[]`.
+- `layout.py`'s `AddScaledC.pre` checks `len(set(own)) != len(own)`; the capture log in the commit ends with 0 failures (not rerun by me).
+- Still missing in the tree: the lemma itself (my `nodup_of_post`, or `FormAtH.unique`), R1-6 item 3. B will need it at its first call.
+
+### R1-5: resolved
+
+- `OptPlacementAtH` is stated in the module over `GenF.Layouts.OptionPlacement` and `Placement`, with `p.variableCount < 2 ^ 64` in the `some` case; the import of the legacy `Spec.Layout.Repr` is gone. `optPlacementAtH_not_inj` no longer holds.
+- `PlacementAtH` is derivable: `WL1R2.placementAtH_of : OptPlacementAtH M a (some p) → PlacementAtH M (a + ofNat OptionPlacement.Some.f0) p`, kernel-checked against F3's definition copied from `0cd273a88b`.
+- The inline copy is F3's content but not verbatim: F3 reads `a + ofNat Placement.variables` at the placement's address, L reads `a + ofNat (Some.f0 + Placement.variables)` at the option's. Same three conjuncts, same order. The bridge is one `BitVec.add_assoc` per word; ship it when F3 lands, or restate the `some` case as `tag ∧ PlacementAtH M (a + ofNat Some.f0) p` then. B's `Bus/Pending.lean` copy of the old form needs re-pointing.
+
+### The two new `WFcommon` rules (`dddf962725`): met, no change needed
+
+- **"`KeptH` is not a window."** No L contract uses `KeptH`. Every region the code loads through is placed by `HdrH`/`SrcH` (stack case `a + n ≤ 0xc0000000` with `sp ≥ stackLimit`, above `0xa0000000`; heap case inside a block in use, hence in the heap window), by `HdrAt`/`LHdrAt` (same shape), or is a block of `own`, `gbs`, `ebs`, `sbs`, all in use. `concat`'s static word is an `env.data` fact of its proof, not of `Pre`.
+- **"Rust-only panics as `Fail`."** None of the seven has a `Fail`, and none needs one: `add_scaled`'s `insert` bound is compiled away, `concat`'s `capacity_overflow` is unreachable under `ConcatPre`, and `grow_one`'s and `do_reserve`'s overflows stop without `Room`.
+
+### R1-6 items 2 and 6 (`f7923aa116`): discharged
+
+- **Item 2.** `Layout/FormAlign.lean`: `formEvalHeap` (from `AllocAt` and `bs ⊆ live`) and `formEvalHeap_of_perm` (straight from a post's `Perm`) give exactly `FormEvalPre`'s block conjunct; `formAtH_iff` identifies B's copy with L's by `Iff.rfl`.
+- **Item 6.** `Layout/DropBridge.lean`: `formsB_perm`, `vvB_perm`, `bbB_perm`, `tableB_perm`, `layoutB_perm` (and `_of` forms at `a.toNat`), the `…Ok_of` family up to `layoutOk_of`, `dropPost_perm` to move a `DropPost` across the permutation, and `nodup_own_of_perm` for `Pre`'s `Nodup` and ownership. That is everything `DropPre`, `DropBBPre` and `DropLayoutPre` ask besides the header's place, which is the caller's.
+- Both modules sit in `Layout/`, not `Shared/Lemmas/`; other tracks can import them, the lead may want them moved. Items 1, 3, 4, 5 and 7 remain open.
+- I read the statements only; I did not rebuild these three modules.
+
+### R2-1 (major, new; sharpens R1-2). `AddScaledPost` does not pin the capacity, so B's loop cannot use the real drift, and `addScaledP_le` is per call
+
+- **Issue.** `D = addScaledP f g (memNat m a0)` reads the capacity at entry, and the post gives only `FormAtH`, which hides it. This is F1's defect again, on `AddScaledC`. Across `verify_bus_balance`'s loop the caller knows only `len ≤ cap`, so it must assume `cap = len` at every call and take a regrowth each time. `AddScaledBudget.addScaledP_le` bounds one call by `asAllow = 2,000,000`; the allowance row of `waves.md` 6 is for the side loop.
+- **Numbers.** On `fib`, about 49 `form.add_scaled` and 198 `block_form.add_scaled` calls per side. With `addScaledP_le_of` at `F = 258`, `O = 81`, `D = 2` the per-call bound is about 57 KB, so the provable loop sum is far above 2 MB. Even a sharp worst case with `cap = len` is about 20 KB per `form` call at 258 terms, near 1 MB per side before the `block_form` calls and clones. The real `Σ D` (round 1's probe, real capacities) is 0.22 MB for all three sides.
+- **Fix.** Add `memNat m' a0 = capTo (memNat m a0) |result|.terms.length` to `AddScaledPost` (`capTo` is already in `AddScaled/Model.lean`; move it to `Shared/`). The loop's regrowths then telescope to one geometric chain, as the allowance assumed. Check it in `layout.py` as `98fdbe2e7a` did for `spec_extend`. Alternative: raise the row's allowance and prove the worst-case sum; that needs E's `walkP_le` to absorb it.
+- **Why major, not critical.** The statement is true; it is too weak for one caller's budget lemma, not for its functional post.
