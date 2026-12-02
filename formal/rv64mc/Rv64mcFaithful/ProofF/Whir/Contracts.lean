@@ -39,7 +39,7 @@ namespace Rv64mc.ProofF.Whir
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Shared
 open LeanVM.Parameters LeanVM.Protocol.Verifier
-open Rv64mc.ProofF.BytecodeNew (ReadOk)
+open Rv64mc.ProofF.BytecodeNew (ReadOk DstOk)
 
 /-- A slot of `n` bytes at `a0`, what a function returning through `sret` writes besides its stack. -/
 def SretOut (n : Nat) (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=
@@ -145,13 +145,15 @@ def DeriveConfigC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
 /-- The transcript's sponge, at `a1`'s `sponge` field. -/
 def spongeAddr (regs : Reg → Word) : Word := regs .x11 + BitVec.ofNat 64 GenF.Layouts.Transcript.sponge
 
-/-- Its arguments: the slot; the transcript at `a1` whose sponge is `t`'s, safe and apart from the slot; a block
-length that is not zero. -/
+/-- Its arguments: the slot; the transcript at `a1` whose sponge is `t`'s, readable and writable (it stores the
+ground tag and `Sponge::duplex` writes the sponge: `DstOk`), safe and apart from the slot; a block length that is
+not zero. -/
 def QueriesPre (env : EnvH) (t : Model.TState) (live own : List Hole) (_τ : Nat) (regs : Reg → Word)
     (m : MachineState) : Prop :=
   own = [] ∧ SlotH (regs .x2) (regs .x10) GenF.Layouts.ResultVecU64.byteSize ∧ regs .x12 ≠ 0 ∧
     Rv64mc.Spec.Transcript.SpongeAt m (spongeAddr regs) t.sponge ∧
     ReadOk env (regs .x2) (spongeAddr regs) GenF.Layouts.Sponge.byteSize ∧
+    DstOk env (regs .x2) (spongeAddr regs) GenF.Layouts.Sponge.byteSize ∧
     ProtH env live (regs .x2) (spongeAddr regs) GenF.Layouts.Sponge.byteSize ∧
     ApartH (regs .x10) GenF.Layouts.ResultVecU64.byteSize (spongeAddr regs) GenF.Layouts.Sponge.byteSize
 

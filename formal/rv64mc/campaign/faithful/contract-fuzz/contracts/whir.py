@@ -464,6 +464,8 @@ class SampleQueriesC(HeapC):
             return 'SpongeAt'
         if not read_ok(sp, t, SPONGE):
             return 'ReadOk sponge'
+        if not dst_ok(sp, t, SPONGE):
+            return 'DstOk sponge'
         if not prot_h(c, t, SPONGE):
             return 'ProtH sponge'
         if not apart(sret, RESULT_VEC, t, SPONGE):
