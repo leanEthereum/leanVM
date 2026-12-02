@@ -316,6 +316,13 @@ def TrArg (env : EnvH) (sp a : Word) (t : Model.TState) (m : MachineState) : Pro
   TranscriptAtH env m a t ∧ DstOk env sp a GenF.Layouts.Transcript.byteSize ∧
     ReadOk env sp (proofAddrH m a) GenF.Layouts.Proof.byteSize
 
+/-- **Where the transcript lies** (wave K2, phase 2's finding on `verify_layer`): its 360 bytes and its `Proof`'s 48
+each on the caller's stack or inside a block in use, so that no allocation during a heap call hands them out and no
+store into a fresh block reaches them. -/
+def TrHomeH (live : List Hole) (sp a : Word) (m : MachineState) : Prop :=
+  Drop.Claim.HdrAtN live [] sp a.toNat GenF.Layouts.Transcript.byteSize ∧
+    Drop.Claim.HdrAtN live [] sp (proofAddrH m a).toNat GenF.Layouts.Proof.byteSize
+
 /-- What a transcript callee writes of it: the sponge and the two offsets (`checked` and the proof reference kept). -/
 def TrOut (a w : Word) : Prop :=
   a.toNat ≤ w.toNat ∧ w.toNat < a.toNat + GenF.Layouts.Transcript.proof ∨
@@ -365,7 +372,7 @@ allocated. It writes its stack, the slot, the transcript's sponge and offsets, a
 def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ t, ContractTH env p i need
     (fun live own _ regs m => own = [] ∧ TrArg env (regs .x2) (regs .x11) t m ∧ TrLiveH env live own m (regs .x11) t ∧
-      SlotArg env (regs .x2) (regs .x10) (regs .x11) GenF.Layouts.ResultVecE.byteSize)
+      TrHomeH live (regs .x2) (regs .x11) m ∧ SlotArg env (regs .x2) (regs .x10) (regs .x11) GenF.Layouts.ResultVecE.byteSize)
     (fun live _ _ regs _ _ m' live' => match (Model.TM.nextScalars (regs .x12).toNat).run t with
       | some (xs, t') => m'.getMem (regs .x10) ≠ BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.tag ∧
           (∃ bufs, FreshH live live' bufs ∧ EVecAtH m' (regs .x10) (xs.map Model.limbs) bufs) ∧
@@ -403,7 +410,7 @@ writes its stack, the slot, the transcript's sponge and offsets, and stops only 
 def SumcheckC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ t claim eqs, ContractTH env p i need
     (fun live own _ regs m => own = [] ∧ TrArg env (regs .x2) (regs .x11) t m ∧ TrLiveH env live own m (regs .x11) t ∧
-      SlotArg env (regs .x2) (regs .x10) (regs .x11) GenF.Layouts.ResultVecEE.byteSize ∧
+      TrHomeH live (regs .x2) (regs .x11) m ∧ SlotArg env (regs .x2) (regs .x10) (regs .x11) GenF.Layouts.ResultVecEE.byteSize ∧
       regs .x12 = (Model.limbs claim).1 ∧ regs .x13 = (Model.limbs claim).2 ∧
       2 ≤ (regs .x14).toNat ∧ (regs .x14).toNat < 2 ^ 32 ∧ OptSliceH env (regs .x2) (regs .x15) (regs .x16) eqs m)
     (fun live _ _ regs _ _ m' live' => match (Model.TM.sumcheck claim (regs .x14).toNat eqs).run t with

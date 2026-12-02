@@ -9,6 +9,7 @@
 # `MUT` names a deliberate mutation: `vl-post-value` (the reference's `value` with `t1` and `t2` swapped),
 # `vl-cut-proj` (the projected accumulator's reference off by one term).
 from contracts.common import Contract, in_window, dst_ok, read_ok, stop_exact, MUT, STACKLIM, STACKTOP
+from contracts.k2_pending import home_ok
 from contracts.field import e_mul
 from contracts.k1_lineartranspose import linear_transpose
 from contracts.k1_laneweights import lane_weights
@@ -138,6 +139,8 @@ class VerifyLayerC(Contract):
             return 'slot'
         if not (tr % 8 == 0 and dst_ok(sp, tr, 360) and read_ok(sp, tr, 360)):
             return 'transcript'
+        if not (home_ok(c, tr, 360) and home_ok(c, e.peek(tr + 0x148), 48)):
+            return 'TrHomeH'
         if not (ca % 8 == 0 and read_ok(sp, ca, 88)) or (ca < a0 + 88 and a0 < ca + 88):
             return 'claim header'
         if not (depth <= 24 and step < depth and 4 <= log_steps):

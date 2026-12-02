@@ -6,6 +6,7 @@
 # the Model's values. `MUT`: `k2open-row-off` (the reference row's first element perturbed), `k2open-cut-seg` (the
 # segment cut expects one segment more). Standard library only.
 from contracts.common import Contract, dst_ok, stop_exact, MUT
+from contracts.k2_pending import home_ok
 from contracts.field import e_mul
 from llff import align_size
 
@@ -163,6 +164,9 @@ class OpenC(Contract):
 
     def pre(self, c):
         a = args(c.regs, c.emu)
+        tr = c.regs[11]
+        if not (home_ok(c, tr, 360) and home_ok(c, c.emu.peek(tr + 0x148), 48)):
+            return 'TrHomeH'
         return pre_fail(a, c.sp, c.regs[10])
 
     def snap(self, c):

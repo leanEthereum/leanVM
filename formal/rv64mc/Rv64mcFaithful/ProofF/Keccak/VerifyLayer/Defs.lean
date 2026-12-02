@@ -76,6 +76,7 @@ def VlPre (env : EnvH) (t : Model.TState) (shape : Model.KeccakShape) (step : Na
     ((regs .x10).toNat % 8 = 0 ∧ (regs .x2).toNat ≤ (regs .x10).toNat ∧
       (regs .x10).toNat + GenF.Layouts.ResultKeccakClaim.byteSize ≤ 0xc0000000) ∧
     (TrArg env (regs .x2) (regs .x11) t m ∧ TrLiveH env live own m (regs .x11) t ∧
+      TrHomeH live (regs .x2) (regs .x11) m ∧
       Spec.Transcript.Apart (regs .x10) GenF.Layouts.ResultKeccakClaim.byteSize (regs .x11)
         GenF.Layouts.Transcript.byteSize) ∧
     (ReadOk env (regs .x2) (regs .x15) GenF.Layouts.KeccakClaim.byteSize ∧

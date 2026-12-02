@@ -189,7 +189,7 @@ def Mid (X : Ctx) (slot : List E) (v' : E) (t' : Model.TState) (M : MachineState
     EVecAtH M (X.at_ 0x6f0) ((Model.eqKernelRust slot).map Model.limbs) bT ∧
     (∀ b ∈ bS, b ∉ X.live ∧ b.stop ≤ X.τ + X.a24 + scD X.sb) ∧ (∀ b ∈ bSeg ++ bT, b ∉ X.live) ∧
     Hp X M (bT ++ bSeg ++ bS ++ X.live) (X.a24 + scD X.sb + ekD (X.c.point.length - X.pb) + ekD X.sb) ∧
-    TranscriptAtH X.env M (X.regs .x11) t' ∧ TrLiveH X.env (bT ++ bSeg ++ bS ++ X.live) [] M (X.regs .x11) t'
+    TranscriptAtH X.env M (X.regs .x11) t' ∧ TrLiveH X.env X.live [] M (X.regs .x11) t'
 
 /-- **The loops' set-up** (label 123): `Mid`, the row zero. -/
 def LoopsAt (X : Ctx) (slot : List E) (v' : E) (t' : Model.TState) (r : Reg → Word) (M : MachineState) : Prop :=

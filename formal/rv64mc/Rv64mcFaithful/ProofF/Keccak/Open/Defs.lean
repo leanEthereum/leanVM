@@ -56,6 +56,7 @@ and the bounds that rule out every panic. -/
 def OpenPre (env : EnvH) (t : Model.TState) (c : KeccakClaim) (bsc : List Hole) (v : E) (live own : List Hole)
     (_τ : Nat) (regs : Reg → Word) (m : MachineState) : Prop :=
   own = [] ∧ TrArg env (regs .x2) (regs .x11) t m ∧ TrLiveH env live own m (regs .x11) t ∧
+    TrHomeH live (regs .x2) (regs .x11) m ∧
     SlotArg env (regs .x2) (regs .x10) (regs .x11) GenF.Layouts.ResultLayerOut.byteSize ∧
     KeccakClaimAtH m (regs .x14) c bsc ∧ (∀ b ∈ bsc, b ∈ live) ∧
     (regs .x14).toNat % 8 = 0 ∧ ReadOk env (regs .x2) (regs .x14) GenF.Layouts.KeccakClaim.byteSize ∧

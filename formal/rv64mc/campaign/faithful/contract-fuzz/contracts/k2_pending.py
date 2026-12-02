@@ -84,7 +84,20 @@ def tr_pre(c, a, heap):
             return 'block %x apart' % p
         if heap and (p not in live or live[p][0] < z):
             return 'block %x not in use' % p
+    if heap:
+        for x, n in ((a, TR), (q, PROOF)):
+            if not home_ok(c, x, n):
+                return 'TrHomeH %x' % x
     return None
+
+
+def home_ok(c, x, n):
+    """`HdrAtN live [] sp x n`: 8-aligned, on the caller's stack or inside a block in use."""
+    if x % 8:
+        return False
+    if c.sp <= x and x + n <= 0xc0000000:
+        return True
+    return any(p <= x and x + n <= p + z for p, (z, _) in c.cap.live.items())
 
 
 # ---- the sponge's mirror ----

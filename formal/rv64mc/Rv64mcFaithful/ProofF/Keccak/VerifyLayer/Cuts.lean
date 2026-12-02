@@ -107,9 +107,10 @@ def Heap (V : Ent) (bs : List Hole) (spent : Nat) (M : MachineState) : Prop :=
 def Base (V : Ent) (bs : List Hole) (spent : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
   r .x2 = V.sp ∧ Saved V M ∧ FrameW (Wr V) V.m M ∧ V.env.Static M ∧ M.code = V.m.code ∧ Heap V bs spent M
 
-/-- **The transcript at the Model's state `tk`**, its proof's blocks still in use. -/
-def Tr (V : Ent) (bs : List Hole) (tk : Model.TState) (M : MachineState) : Prop :=
-  TranscriptAtH V.env M V.tr tk ∧ TrLiveH V.env (bs ++ V.live) [] M V.tr tk
+/-- **The transcript at the Model's state `tk`**, its proof's blocks among the entry's blocks in use, never the
+call's own (`_bs`, the call's blocks, is unused and kept so that every cut reads alike). -/
+def Tr (V : Ent) (_bs : List Hole) (tk : Model.TState) (M : MachineState) : Prop :=
+  TranscriptAtH V.env M V.tr tk ∧ TrLiveH V.env V.live [] M V.tr tk
 
 /-- **A buffer of `E`s** at `ptr` of capacity `cap` holding `xs`, owning `b` (`BufH`). -/
 def EBuf (M : MachineState) (ptr : Word) (cap : Nat) (xs : List E) (b : List Hole) : Prop :=
