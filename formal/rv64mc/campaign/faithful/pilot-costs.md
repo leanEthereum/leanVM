@@ -140,26 +140,27 @@ R1-3's critique, point by point:
 
 ## Batch A0: automation for allocator sites and loops (measured)
 
-Batch A0 (`a0-defence.md`) built two tools, `Rv64mcFaithful/ProofF/Auto/Site.lean` (allocator site contracts) and `Rv64mcFaithful/ProofF/Auto/Loop.lean` (loop combinators), and re-proved real declarations of `Bytecode::new` with them, statements unchanged. Lines are the proof's (from `:= by` to its end, the statement excluded, because it is frozen); heartbeats are `#count_heartbeats` under `Elab.async false`, the old and the new proof in one scratch file over the same imports.
+Batch A0 (`a0-defence.md`) built two tools, `Rv64mcFaithful/ProofF/Auto/Site.lean` (allocator site contracts) and `Rv64mcFaithful/ProofF/Auto/Loop.lean` (loop combinators), and re-proved real declarations of `Bytecode::new` with them, statements unchanged. Lines are the proof's (from `:= by` to its end, the statement excluded, because it is frozen); heartbeats are `#count_heartbeats` under `Elab.async false`. The "after" heartbeats are the review's (`review-a0.md`, R1-4: each declaration in a copy of its committed file, deterministic over two runs); the batch's own figures, old and new proof in one scratch file, were 10 to 19% lower.
 
 ### Allocator sites (`Auto/Site.lean`): pays off
 
 | declaration | sites | proof lines before, after | heartbeats before, after |
 | --- | --- | --- | --- |
-| `Members.ord_run` | `__rust_alloc` | 28, 16 (-43%) | 20.4k, 7.3k (-64%) |
-| `Members.drop_run` | inlined `deallocate` and `used -=`, then `__rust_alloc` | 106, 53 (-50%) | 122.2k, 26.5k (-78%) |
-| `Members.starts_run` | inlined `allocate_first_fit` and `used +=`, then `memset` into the block | 107, 69 (-36%) | 78.2k, 45.5k (-42%) |
-| total | 4 sites in 3 runs | 241, 138 (-43%) | 220.8k, 79.3k (-64%) |
+| `Members.ord_run` | `__rust_alloc` | 28, 16 (-43%) | 20.4k, 8.7k (-57%) |
+| `Members.drop_run` | inlined `deallocate` and `used -=`, then `__rust_alloc` | 106, 53 (-50%) | 122.2k, 29.2k (-76%) |
+| `Members.starts_run` | inlined `allocate_first_fit` and `used +=`, then `memset` into the block | 107, 70 (-35%) | 78.2k, 50.2k (-36%) |
+| total | 4 sites in 3 runs | 241, 139 (-42%) | 220.8k, 88.1k (-60%) |
 
 - The runs also contain the code around the sites (bounds checks, the `d = 0` branch, `memset`'s frame); the saving on the site part alone is larger than the totals show. The old proofs also needed helpers (`rust_post`, 16 lines, kept for `RunSorted`); the new ones need none.
 - Not measured, and not in the table: the statement side. A new part's continuation can name `AllocNew env g lv τ s al q g' M'` (one line) where `ord_run`'s `hk` lists seven separate facts (four lines), so new statements are shorter too.
 - `GrowSpecT.site` is built and checked but no `grow_one` site was re-proved with it: its saving is unmeasured.
+- The three runs have the `used` store first after each call. In 29 of the image's 176 inlined allocations and 1 of its 354 frees the code stores to the stack first (review R1-1); there the post needs one more line (`AllocAtS.under`, `AllocNew.under`).
 
 ### Loops (`Auto/Loop.lean`): does not pay off as hoped
 
 | declaration | proof lines before, after | heartbeats before, after |
 | --- | --- | --- |
-| `Members.cnt2_ok` (count loop, committed) | 57, 52 (-9%) | 41.6k, 42.5k (+2%) |
+| `Members.cnt2_ok` (count loop, committed) | 57, 52 (-9%) | 41.6k, 43.4k (+4%) |
 | `Members.fill_ok` (fill loop, trial, not committed) | 29, 30 (+3%) | 11.4k, 10.9k (-5%) |
 
 - With a frozen, `k`-indexed invariant, the re-proof pays a 2-line bridge into `loopUp`'s `j` and restates the functional part; the frame, static and code parts, which `rv_closeTH` now closes at the back edge, were only 3 to 10 lines of the old proofs.
@@ -168,6 +169,6 @@ Batch A0 (`a0-defence.md`) built two tools, `Rv64mcFaithful/ProofF/Auto/Site.lea
 
 ### Re-projection of the two classes
 
-- **Allocator sites:** about 560 sites left (598 in the image) at P1's median 150 lines; at -40% about 90, so about 33,600 lines fewer, about 27 agent-hours at 21 lines a minute, out of P1's 375-hour class estimate. Their heartbeats fall further (-64% over the three runs), which shortens builds of allocating parts.
+- **Allocator sites:** about 560 sites left (598 in the image) at P1's median 150 lines; at -40% about 90, so about 33,600 lines fewer, about 27 agent-hours at 21 lines a minute, out of P1's 375-hour class estimate. Their heartbeats fall further (-60% over the three runs), which shortens builds of allocating parts.
 - **Loops:** about 350 loops at 300 lines; at -5 to -15% about 5,000 to 16,000 lines fewer, 4 to 13 agent-hours. Within the estimate's noise.
 - Together about 31 to 40 agent-hours (8 to 11% of the class estimate). The 2x target of `WFcommon` section 13 does not come from these two tools; it rests on the parallelism and the single proof-review round.
