@@ -3,6 +3,7 @@ module
 public import LeanCircuitFormal.Spec.Circuit
 public import LeanCircuitFormal.Spec.Statement
 public import LeanCircuit.Circuits.Xmss
+public import LeanCircuit.Circuits.FixedDa
 
 /-!
 # The end statements of leanCircuit's leaves
@@ -32,10 +33,33 @@ def XmssStatementBinds : Prop :=
       claims = claims' ∨ Collides (xmssStatementPreimage claims) (xmssStatementPreimage claims') ∨
         Collides (xmssClaimListPreimage claims) (xmssClaimListPreimage claims')
 
+/-- **The fixed-key LeanDA leaf is sound**: a witness that satisfies `buildFixedDaCircuit`, on a
+public input, holds `1 ≤ r ≤ 32` blob rows and a membership challenge `z` passing
+`LeanDa.membershipCheck z cells`, and the public input is the statement digest of
+`(LeanDa.commitCells keccakF1600 cells, z)`. -/
+def FixedDaLeafSound : Prop :=
+  ∀ c, LeanCircuit.Circuits.FixedDa.buildFixedDaCircuit = .ok c →
+    ∀ (publicInput : LeanVM.Protocol.Digest256) (w : Witness), Satisfied c publicInput w →
+      ∃ (r : ℕ) (_ : 1 ≤ r) (_ : r ≤ LeanDa.maxRows)
+        (cells : Fin (r * LeanDa.cellsPerRow) → LeanDa.Cell) (z : LeanVM.Parameters.E),
+        LeanDa.membershipCheck z cells = true ∧
+        publicInput = daStatementDigest (LeanDa.commitCells LeanVM.Semantics.keccakF1600 cells) z
+
+/-- **A LeanDA leaf's statement digest binds its commitment and challenge**: two pairs with one
+digest are equal, or the outer or the DA claim's preimages are a Keccak-256 collision. -/
+def FixedDaStatementBinds : Prop :=
+  ∀ (c c' : LeanVM.Protocol.Digest256) (z z' : LeanVM.Parameters.E),
+    daStatementDigest c z = daStatementDigest c' z' →
+      (c = c' ∧ z = z') ∨
+        Collides (daStatementPreimage c z) (daStatementPreimage c' z') ∨
+        Collides (daClaimPreimage c z) (daClaimPreimage c' z')
+
 /-- **The end theorems** of leanCircuit's leaves. -/
 structure Theorems : Prop where
   xmssLeafSound : XmssLeafSound
   xmssStatementBinds : XmssStatementBinds
+  fixedDaLeafSound : FixedDaLeafSound
+  fixedDaStatementBinds : FixedDaStatementBinds
 
 end LeanCircuitFormal
 

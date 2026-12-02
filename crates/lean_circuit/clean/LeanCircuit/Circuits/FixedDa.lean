@@ -42,7 +42,7 @@ structure AdditiveNtt where
 def AdditiveNtt.standard (dim : Nat) : AdditiveNtt := Id.run do
   let mut rows : Array UInt64 := #[]
   let mut s : Array UInt64 := (Array.range dim).map fun j => (1 : UInt64) <<< j.toUInt64
-  while s.size > 0 do
+  for _ in [:dim] do
     let first := s[0]!
     let rest := s.extract 1 s.size
     let inv := invKWord first
@@ -222,6 +222,152 @@ theorem daBlobsRow_sound (pad : Vector UInt64 4) (env : Environment K)
     exact ⟨char2_eq_of_add_zero hp0, char2_eq_of_add_zero hp1,
            char2_eq_of_add_zero hp2, char2_eq_of_add_zero hp3⟩
 
+/-! ## Table bodies of FixedDaCircuit -/
+
+def daCellsExtend (weightCh accCh : UInt64) (message : Array (Expression K)) (bits : Nat) : TB Unit := do
+  let mut weights : Array (Array (Expression K)) := Array.mkEmpty ROW_SYMBOLS
+  for s in [:ROW_SYMBOLS] do
+    weights := weights.push (← TB.committedArray s!"weight {s}" 2)
+  let acc ← TB.committedArray "acc" 2
+  let mut sum0 := acc[0]!
+  let mut sum1 := acc[1]!
+  for s in [:ROW_SYMBOLS] do
+    let w := weights[s]!
+    let valid := (Array.range CELL_ROWS).map fun r =>
+      if ROW_SYMBOLS * r + s < CELL_SYMBOLS then (1 : UInt64) else 0
+    let stepsS := (Array.range bits).map fun i =>
+      if i < 3 then (17 : UInt64) <<< i.toUInt64 else (128 : UInt64) <<< (i - 3).toUInt64
+    let id ← TB.structureCol s!"weight id {s}" (Ir.Structure.gpowAffine s.toUInt64 stepsS)
+    let tuple := #[constWord weightCh, id, w[0]!, w[1]!]
+    if valid.all (· == 1) then
+      TB.flush .pull tuple none
+    else
+      let gate ← TB.structureCol s!"weight gate {s}" (Ir.Structure.byLowBits valid)
+      TB.constrain ((gate + constWord 1) * w[0]!)
+      TB.constrain ((gate + constWord 1) * w[1]!)
+      TB.flush .pull tuple (some gate)
+    let (p0, p1) := eMulExpr w[0]! w[1]! message[2 * s]! message[2 * s + 1]!
+    sum0 := sum0 + p0
+    sum1 := sum1 + p1
+  let skip := (Array.range bits).map fun i =>
+    ((1 : UInt64) <<< i.toUInt64) + (if i >= 10 then ((1 : UInt64) <<< (i - 10).toUInt64) else 0)
+  let id ← TB.structureCol "sum id" (Ir.Structure.gpowAffine 0 skip)
+  let next ← TB.structureCol "next sum id" (Ir.Structure.gpowAffine 1 skip)
+  TB.pull #[constWord accCh, id, acc[0]!, acc[1]!]
+  TB.push #[constWord accCh, next, sum0, sum1]
+
+def daWeightsBody (ntt : AdditiveNtt) (zCh weightCh : UInt64) : TB Unit := do
+  let zInId ← TB.structureCol "z in id" (rowIds 0 1 POSITION_BITS)
+  let zOutId ← TB.structureCol "z out id" (rowIds 1 1 POSITION_BITS)
+  let mut zPows : Array (Array (Expression K)) := Array.mkEmpty FACTORS
+  for j in [:FACTORS] do
+    zPows := zPows.push (← TB.committedArray s!"z {j}" 2)
+  let zp0 := zPows[0]!
+  TB.pull #[constWord zCh, zInId, zp0[0]!, zp0[1]!]
+  TB.push #[constWord zCh, zOutId, zp0[0]!, zp0[1]!]
+  for j in [1 : FACTORS] do
+    let prevZp := zPows[j - 1]!
+    let curZp := zPows[j]!
+    let (sq0, sq1) := eSquareExpr prevZp[0]! prevZp[1]!
+    TB.assertEq curZp[0]! sq0
+    TB.assertEq curZp[1]! sq1
+  let mut factors : Array (Array (Expression K)) := Array.mkEmpty FACTORS
+  for j in [:FACTORS] do
+    let mut vhat := Ir.Structure.empty
+    for (bit, v) in vhatBasis ntt j do
+      vhat := Ir.Structure.add vhat (Ir.Structure.scaled (Ir.Structure.bitIndicator bit) v)
+    let vhatCol ← TB.structureCol s!"vhat {j}" vhat
+    let f ← TB.committedArray s!"factor {j}" 2
+    let curZp := zPows[j]!
+    TB.assertEq f[0]! (curZp[0]! * vhatCol + constWord 1)
+    TB.assertEq f[1]! (curZp[1]! * vhatCol)
+    factors := factors.push f
+  let mut products : Array (Array (Expression K)) := Array.mkEmpty (FACTORS - 1)
+  for j in [1 : FACTORS] do
+    products := products.push (← TB.committedArray s!"product {j}" 2)
+  let mut prev := factors[0]!
+  for j in [:FACTORS - 1] do
+    let prod := products[j]!
+    let nxt := factors[j + 1]!
+    let (q0, q1) := eMulExpr prev[0]! prev[1]! nxt[0]! nxt[1]!
+    TB.assertEq prod[0]! q0
+    TB.assertEq prod[1]! q1
+    prev := prod
+  let weight := prev
+  for b in [:DA_MAX_ROWS] do
+    let id ← TB.structureCol s!"weight id {b}" (rowIds (CODEWORD_SYMBOLS.toUInt64 * b.toUInt64) 1 POSITION_BITS)
+    TB.push #[constWord weightCh, id, weight[0]!, weight[1]!]
+
+def daMerkleBody (merkleReqs cellBase cellStride blobRootCh : UInt64) : TB Unit := do
+  let bits := Ir.log2Ceil (LEAVES.toUInt64 - 1)
+  let leftChild ← TB.committedArray "left" 16
+  let rightChild ← TB.committedArray "right" 16
+  let children := #[leftChild, rightChild]
+  let inner := Ir.Structure.lessThan (LEAVES.toUInt64 / 2 - 1) bits
+  let leaf := Ir.Structure.add (Ir.Structure.constant 1) inner
+  for side in [:2] do
+    let node := Ir.Structure.gpowAffine (merkleReqs + 1 + side.toUInt64) (strideSteps 2 bits)
+    let cellExp := signedExp ((cellBase.toNat : Int) + (cellStride.toNat : Int) * (2 + (side : Int) - (LEAVES : Int)))
+    let cell := Ir.Structure.gpowAffine cellExp (strideSteps (2 * cellStride) bits)
+    let reqSt := Ir.Structure.add (Ir.Structure.times inner node) (Ir.Structure.times leaf cell)
+    let reqCol ← TB.structureCol s!"child req {side}" reqSt
+    TB.emit (keccakOutputs reqCol (.wide children[side]!) none)
+  let req ← TB.structureCol "req" (rowIds merkleReqs 1 bits)
+  let message := leftChild.extract 0 4 ++ rightChild.extract 0 4
+  TB.emit (keccakInputs req (oneBlockExpr message) none)
+  let isBlobParent ← TB.structureCol "is blob parent"
+    (Ir.Structure.add (Ir.Structure.lessThan 31 bits) (Ir.Structure.lessThan 15 bits))
+  let blobIdLeft ← TB.structureCol "blob id left"
+    (Ir.Structure.gpowAffine (signedExp (-30)) (strideSteps 2 bits))
+  let blobIdRight ← TB.structureCol "blob id right"
+    (Ir.Structure.gpowAffine (signedExp (-29)) (strideSteps 2 bits))
+  TB.flush .push (#[constWord blobRootCh, blobIdLeft] ++ leftChild.extract 0 4) (some isBlobParent)
+  TB.flush .push (#[constWord blobRootCh, blobIdRight] ++ rightChild.extract 0 4) (some isBlobParent)
+
+def daBlobsBody (blobRootCh activeCh countCh : UInt64) : TB Unit := do
+  let bits := Ir.log2Ceil DA_MAX_ROWS.toUInt64
+  let pad := padBlobRoot
+  let blobRoot ← TB.committedArray "blob root" 4
+  let isActive ← TB.boolean "is active"
+  let nextActive ← TB.boolean "next active"
+  let isLastActive ← TB.boolean "is last active"
+  let id ← TB.structureCol "id" (rowIds 0 1 bits)
+  let nextId ← TB.structureCol "next id" (rowIds 1 1 bits)
+  let counts := (Array.range DA_MAX_ROWS).map fun b => (b + 1).toUInt64
+  let count ← TB.structureCol "count" (Ir.Structure.byLowBits counts)
+  TB.constrain (nextActive * (isActive + constWord 1))
+  TB.constrain (isLastActive + isActive + nextActive)
+  for l in [:4] do
+    TB.constrain ((isActive + constWord 1) * (blobRoot[l]! + constWord pad[l]!))
+  TB.pull (#[constWord blobRootCh, id] ++ blobRoot)
+  TB.pull #[constWord activeCh, id, isActive]
+  TB.push #[constWord activeCh, nextId, nextActive]
+  TB.flush .push #[constWord countCh, count] (some isLastActive)
+
+def daHeadBody (merkleReqs headReqs zCh accCh activeCh countCh : UInt64) : TB Unit := do
+  let blobs := DA_MAX_ROWS.toUInt64
+  let root ← TB.committedArray "root" 16
+  let nBlobs ← TB.committed "n_blobs"
+  let commitment ← TB.committedArray "commitment" 16
+  let z ← TB.committedArray "z" 2
+  TB.emit (keccakOutputs (constWord (gpowWord merkleReqs)) (.wide root) none)
+  let countMsg := root.extract 0 4 ++ #[nBlobs, constWord 0, constWord 0, constWord 0]
+  TB.emit (keccakCall (constWord (gpowWord headReqs)) (oneBlockExpr countMsg) (.wide commitment) none)
+  let digestMsg := commitment.extract 0 4 ++ #[z[0]!, z[1]!, constWord 0, constWord 0]
+  TB.emit (keccakInputs (constWord (gpowWord (headReqs + 1))) (oneBlockExpr digestMsg) none)
+  TB.push #[constWord zCh, constWord (gpowWord 0), z[0]!, z[1]!]
+  TB.pull #[constWord zCh, constWord (gpowWord CODEWORD_SYMBOLS.toUInt64), z[0]!, z[1]!]
+  let blobRows := (CELL_ROWS * CELLS_PER_ROW).toUInt64
+  for b in [:blobs.toNat] do
+    let b64 := b.toUInt64
+    let start := gpowWord (b64 * (blobRows + 1))
+    let stop := gpowWord (b64 * (blobRows + 1) + blobRows)
+    TB.push #[constWord accCh, constWord start, constWord 0, constWord 0]
+    TB.pull #[constWord accCh, constWord stop, constWord 0, constWord 0]
+  TB.push #[constWord activeCh, constWord (gpowWord 0), constWord 1]
+  TB.pull #[constWord activeCh, constWord (gpowWord blobs), constWord 0]
+  TB.pull #[constWord countCh, nBlobs]
+
 /-! ## Full FixedDaCircuit (1..=32 blobs) -/
 
 def buildFixedDaCircuit : Except String Ir.Circuit := do
@@ -240,38 +386,6 @@ def buildFixedDaCircuit : Except String Ir.Circuit := do
   let mut tables : Array Ir.Table := #[]
   let ntt := AdditiveNtt.standard POSITION_BITS
 
-  let extendCells (message : Array (Expression K)) (bits : Nat) : TB Unit := do
-    let mut weights : Array (Array (Expression K)) := Array.mkEmpty ROW_SYMBOLS
-    for s in [:ROW_SYMBOLS] do
-      weights := weights.push (← TB.committedArray s!"weight {s}" 2)
-    let acc ← TB.committedArray "acc" 2
-    let mut sum0 := acc[0]!
-    let mut sum1 := acc[1]!
-    for s in [:ROW_SYMBOLS] do
-      let w := weights[s]!
-      let valid := (Array.range CELL_ROWS).map fun r =>
-        if ROW_SYMBOLS * r + s < CELL_SYMBOLS then (1 : UInt64) else 0
-      let stepsS := (Array.range bits).map fun i =>
-        if i < 3 then (17 : UInt64) <<< i.toUInt64 else (128 : UInt64) <<< (i - 3).toUInt64
-      let id ← TB.structureCol s!"weight id {s}" (Ir.Structure.gpowAffine s.toUInt64 stepsS)
-      let tuple := #[constWord weightCh, id, w[0]!, w[1]!]
-      if valid.all (· == 1) then
-        TB.flush .pull tuple none
-      else
-        let gate ← TB.structureCol s!"weight gate {s}" (Ir.Structure.byLowBits valid)
-        TB.constrain ((gate + constWord 1) * w[0]!)
-        TB.constrain ((gate + constWord 1) * w[1]!)
-        TB.flush .pull tuple (some gate)
-      let (p0, p1) := eMulExpr w[0]! w[1]! message[2 * s]! message[2 * s + 1]!
-      sum0 := sum0 + p0
-      sum1 := sum1 + p1
-    let skip := (Array.range bits).map fun i =>
-      ((1 : UInt64) <<< i.toUInt64) + (if i >= 10 then ((1 : UInt64) <<< (i - 10).toUInt64) else 0)
-    let id ← TB.structureCol "sum id" (Ir.Structure.gpowAffine 0 skip)
-    let next ← TB.structureCol "next sum id" (Ir.Structure.gpowAffine 1 skip)
-    TB.pull #[constWord accCh, id, acc[0]!, acc[1]!]
-    TB.push #[constWord accCh, next, sum0, sum1]
-
   let (cells, cellsTbl, _ch, reqs) ← buildSponge shared ch reqs {
     name := "da cells"
     groups := LEAVES.toUInt64
@@ -282,128 +396,23 @@ def buildFixedDaCircuit : Except String Ir.Circuit := do
     itemOffset := fun _ => 0
     free := 2 * CELL_SYMBOLS
     wideDigest := true
-    extend := some extendCells
+    extend := some (daCellsExtend weightCh accCh)
   }
   tables := tables.push cellsTbl
 
-  -- `da weights`: 16,384 positions.
-  let (_, weightsTbl) ← TB.run "da weights" CODEWORD_SYMBOLS.toUInt64 shared.cmap do
-    let zInId ← TB.structureCol "z in id" (rowIds 0 1 POSITION_BITS)
-    let zOutId ← TB.structureCol "z out id" (rowIds 1 1 POSITION_BITS)
-    let mut zPows : Array (Array (Expression K)) := Array.mkEmpty FACTORS
-    for j in [:FACTORS] do
-      zPows := zPows.push (← TB.committedArray s!"z {j}" 2)
-    let zp0 := zPows[0]!
-    TB.pull #[constWord zCh, zInId, zp0[0]!, zp0[1]!]
-    TB.push #[constWord zCh, zOutId, zp0[0]!, zp0[1]!]
-    for j in [1 : FACTORS] do
-      let prevZp := zPows[j - 1]!
-      let curZp := zPows[j]!
-      let (sq0, sq1) := eSquareExpr prevZp[0]! prevZp[1]!
-      TB.assertEq curZp[0]! sq0
-      TB.assertEq curZp[1]! sq1
-    let mut factors : Array (Array (Expression K)) := Array.mkEmpty FACTORS
-    for j in [:FACTORS] do
-      let mut vhat := Ir.Structure.empty
-      for (bit, v) in vhatBasis ntt j do
-        vhat := Ir.Structure.add vhat (Ir.Structure.scaled (Ir.Structure.bitIndicator bit) v)
-      let vhatCol ← TB.structureCol s!"vhat {j}" vhat
-      let f ← TB.committedArray s!"factor {j}" 2
-      let curZp := zPows[j]!
-      TB.assertEq f[0]! (curZp[0]! * vhatCol + constWord 1)
-      TB.assertEq f[1]! (curZp[1]! * vhatCol)
-      factors := factors.push f
-    let mut products : Array (Array (Expression K)) := Array.mkEmpty (FACTORS - 1)
-    for j in [1 : FACTORS] do
-      products := products.push (← TB.committedArray s!"product {j}" 2)
-    let mut prev := factors[0]!
-    for j in [:FACTORS - 1] do
-      let prod := products[j]!
-      let nxt := factors[j + 1]!
-      let (q0, q1) := eMulExpr prev[0]! prev[1]! nxt[0]! nxt[1]!
-      TB.assertEq prod[0]! q0
-      TB.assertEq prod[1]! q1
-      prev := prod
-    let weight := prev
-    for b in [:DA_MAX_ROWS] do
-      let id ← TB.structureCol s!"weight id {b}" (rowIds (CODEWORD_SYMBOLS.toUInt64 * b.toUInt64) 1 POSITION_BITS)
-      TB.push #[constWord weightCh, id, weight[0]!, weight[1]!]
+  let (_, weightsTbl) ← TB.run "da weights" CODEWORD_SYMBOLS.toUInt64 shared.cmap (daWeightsBody ntt zCh weightCh)
   tables := tables.push weightsTbl
 
-  -- `da merkle`: 4095 inner nodes.
-  let (_, merkleTbl) ← TB.run "da merkle" (LEAVES.toUInt64 - 1) shared.cmap do
-    let bits := Ir.log2Ceil (LEAVES.toUInt64 - 1)
-    let leftChild ← TB.committedArray "left" 16
-    let rightChild ← TB.committedArray "right" 16
-    let children := #[leftChild, rightChild]
-    let inner := Ir.Structure.lessThan (LEAVES.toUInt64 / 2 - 1) bits
-    let leaf := Ir.Structure.add (Ir.Structure.constant 1) inner
-    let (cellBase, cellStride) := cells.digestRequests
-    for side in [:2] do
-      let node := Ir.Structure.gpowAffine (merkleReqs + 1 + side.toUInt64) (strideSteps 2 bits)
-      let cellExp := signedExp ((cellBase.toNat : Int) + (cellStride.toNat : Int) * (2 + (side : Int) - (LEAVES : Int)))
-      let cell := Ir.Structure.gpowAffine cellExp (strideSteps (2 * cellStride) bits)
-      let reqSt := Ir.Structure.add (Ir.Structure.times inner node) (Ir.Structure.times leaf cell)
-      let reqCol ← TB.structureCol s!"child req {side}" reqSt
-      TB.emit (keccakOutputs reqCol (.wide children[side]!) none)
-    let req ← TB.structureCol "req" (rowIds merkleReqs 1 bits)
-    let message := leftChild.extract 0 4 ++ rightChild.extract 0 4
-    TB.emit (keccakInputs req (oneBlockExpr message) none)
-    let isBlobParent ← TB.structureCol "is blob parent"
-      (Ir.Structure.add (Ir.Structure.lessThan 31 bits) (Ir.Structure.lessThan 15 bits))
-    let blobIdLeft ← TB.structureCol "blob id left"
-      (Ir.Structure.gpowAffine (signedExp (-30)) (strideSteps 2 bits))
-    let blobIdRight ← TB.structureCol "blob id right"
-      (Ir.Structure.gpowAffine (signedExp (-29)) (strideSteps 2 bits))
-    TB.flush .push (#[constWord blobRootCh, blobIdLeft] ++ leftChild.extract 0 4) (some isBlobParent)
-    TB.flush .push (#[constWord blobRootCh, blobIdRight] ++ rightChild.extract 0 4) (some isBlobParent)
+  let (cellBase, cellStride) := cells.digestRequests
+  let (_, merkleTbl) ← TB.run "da merkle" (LEAVES.toUInt64 - 1) shared.cmap
+    (daMerkleBody merkleReqs cellBase cellStride blobRootCh)
   tables := tables.push merkleTbl
 
-  -- `da blobs`: 32 rows enforcing `1 <= n_blobs <= 32` and pinning padding blob roots to `padBlobRoot`.
-  let (_, blobsTbl) ← TB.run "da blobs" blobs shared.cmap do
-    let bits := Ir.log2Ceil blobs
-    let pad := padBlobRoot
-    let blobRoot ← TB.committedArray "blob root" 4
-    let isActive ← TB.boolean "is active"
-    let nextActive ← TB.boolean "next active"
-    let isLastActive ← TB.boolean "is last active"
-    let id ← TB.structureCol "id" (rowIds 0 1 bits)
-    let nextId ← TB.structureCol "next id" (rowIds 1 1 bits)
-    let counts := (Array.range DA_MAX_ROWS).map fun b => (b + 1).toUInt64
-    let count ← TB.structureCol "count" (Ir.Structure.byLowBits counts)
-    TB.constrain (nextActive * (isActive + constWord 1))
-    TB.constrain (isLastActive + isActive + nextActive)
-    for l in [:4] do
-      TB.constrain ((isActive + constWord 1) * (blobRoot[l]! + constWord pad[l]!))
-    TB.pull (#[constWord blobRootCh, id] ++ blobRoot)
-    TB.pull #[constWord activeCh, id, isActive]
-    TB.push #[constWord activeCh, nextId, nextActive]
-    TB.flush .push #[constWord countCh, count] (some isLastActive)
+  let (_, blobsTbl) ← TB.run "da blobs" blobs shared.cmap (daBlobsBody blobRootCh activeCh countCh)
   tables := tables.push blobsTbl
 
-  -- `da head`: 1 row.
-  let (_, headTbl) ← TB.run "da head" 1 shared.cmap do
-    let root ← TB.committedArray "root" 16
-    let nBlobs ← TB.committed "n_blobs"
-    let commitment ← TB.committedArray "commitment" 16
-    let z ← TB.committedArray "z" 2
-    TB.emit (keccakOutputs (constWord (gpowWord merkleReqs)) (.wide root) none)
-    let countMsg := root.extract 0 4 ++ #[nBlobs, constWord 0, constWord 0, constWord 0]
-    TB.emit (keccakCall (constWord (gpowWord headReqs)) (oneBlockExpr countMsg) (.wide commitment) none)
-    let digestMsg := commitment.extract 0 4 ++ #[z[0]!, z[1]!, constWord 0, constWord 0]
-    TB.emit (keccakInputs (constWord (gpowWord (headReqs + 1))) (oneBlockExpr digestMsg) none)
-    TB.push #[constWord zCh, constWord (gpowWord 0), z[0]!, z[1]!]
-    TB.pull #[constWord zCh, constWord (gpowWord CODEWORD_SYMBOLS.toUInt64), z[0]!, z[1]!]
-    let blobRows := (CELL_ROWS * CELLS_PER_ROW).toUInt64
-    for b in [:blobs.toNat] do
-      let b64 := b.toUInt64
-      let start := gpowWord (b64 * (blobRows + 1))
-      let stop := gpowWord (b64 * (blobRows + 1) + blobRows)
-      TB.push #[constWord accCh, constWord start, constWord 0, constWord 0]
-      TB.pull #[constWord accCh, constWord stop, constWord 0, constWord 0]
-    TB.push #[constWord activeCh, constWord (gpowWord 0), constWord 1]
-    TB.pull #[constWord activeCh, constWord (gpowWord blobs), constWord 0]
-    TB.pull #[constWord countCh, nBlobs]
+  let (_, headTbl) ← TB.run "da head" 1 shared.cmap
+    (daHeadBody merkleReqs headReqs zCh accCh activeCh countCh)
   tables := tables.push headTbl
 
   let parts := #[.constant emptyListDigest, .constant emptyListDigest, .list (headReqs + 1)]

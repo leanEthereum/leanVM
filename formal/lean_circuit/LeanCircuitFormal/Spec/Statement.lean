@@ -1,6 +1,7 @@
 module
 
 public import Statement.LeanXmss
+public import Statement.LeanDa
 
 /-!
 # A leaf circuit's statement
@@ -44,6 +45,22 @@ def xmssStatementPreimage (claims : List (HashSig.PublicKey × HashSig.Message))
 /-- **The digest of a leanXMSS leaf's statement**, its public input. -/
 def xmssStatementDigest (claims : List (HashSig.PublicKey × HashSig.Message)) : Digest256 :=
   keccak256 (xmssStatementPreimage claims)
+
+/-- The bytes a DA claim's digest hashes: commitment, membership challenge `z`, two zero words. -/
+def daClaimPreimage (commitment : Digest256) (z : LeanVM.Parameters.E) : List UInt8 :=
+  digestBytes commitment ++ LeanVM.Parameters.E.toBytes z ++ List.replicate 16 0
+
+/-- **A DA claim's digest**: Keccak-256 of its commitment and membership challenge. -/
+def daClaimDigest (commitment : Digest256) (z : LeanVM.Parameters.E) : Digest256 :=
+  keccak256 (daClaimPreimage commitment z)
+
+/-- **The statement of a LeanDA leaf**: no signature claims, its DA claim digest. -/
+def daStatementPreimage (commitment : Digest256) (z : LeanVM.Parameters.E) : List UInt8 :=
+  statementPreimage (keccak256 []) (keccak256 []) (daClaimDigest commitment z)
+
+/-- **The digest of a LeanDA leaf's statement**, its public input. -/
+def daStatementDigest (commitment : Digest256) (z : LeanVM.Parameters.E) : Digest256 :=
+  keccak256 (daStatementPreimage commitment z)
 
 end LeanCircuitFormal
 

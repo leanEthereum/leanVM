@@ -255,7 +255,8 @@ lean_circuit() {
   cache_get lean_circuit
   build lean_circuit 'LeanCircuitFormal'
   bg "lean_circuit: axiom footprint" axioms_own lean_circuit LeanCircuitFormal LeanCircuitFormal.theorems_hold \
-    LeanCircuitFormal.xmssLeafSound LeanCircuitFormal.xmssStatementBinds
+    LeanCircuitFormal.xmssLeafSound LeanCircuitFormal.xmssStatementBinds \
+    LeanCircuitFormal.Da.fixedDaLeafSound LeanCircuitFormal.fixedDaStatementBinds
 }
 axioms_own() { local axioms_in=""; axioms_of "$@"; }
 

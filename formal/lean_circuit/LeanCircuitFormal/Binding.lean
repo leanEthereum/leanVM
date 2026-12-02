@@ -98,6 +98,36 @@ theorem xmssStatementBinds : XmssStatementBinds := by
         (List.append_cancel_left (List.append_cancel_right (List.append_cancel_right hp)))
   · exact Or.inr (Or.inl ⟨hp, h⟩)
 
+theorem eToBytes_injective : Function.Injective LeanVM.Parameters.E.toBytes := by
+  intro z z' h
+  unfold LeanVM.Parameters.E.toBytes LeanVM.Parameters.K.toBytes at h
+  obtain ⟨h0, h1⟩ := List.append_inj h (by rfl)
+  have hl0 : z.limb 0 = z'.limb 0 := by
+    apply BF64.ext
+    exact congrArg UInt64.toBitVec (wordBytes_injective h0)
+  have hl1 : z.limb 1 = z'.limb 1 := by
+    apply BF64.ext
+    exact congrArg UInt64.toBitVec (wordBytes_injective h1)
+  apply CompPoly.Extension.Ext.toQuot_injective
+  change (∑ i : Fin 2, algebraMap LeanVM.Parameters.K _ (z.limb i) * _) =
+    (∑ i : Fin 2, algebraMap LeanVM.Parameters.K _ (z'.limb i) * _)
+  rw [Fin.sum_univ_two, Fin.sum_univ_two, hl0, hl1]
+
+/-- **A LeanDA leaf's statement digest binds its commitment and challenge.** -/
+theorem fixedDaStatementBinds : FixedDaStatementBinds := by
+  intro c c' z z' h
+  by_cases hp : daStatementPreimage c z = daStatementPreimage c' z'
+  · by_cases hq : daClaimPreimage c z = daClaimPreimage c' z'
+    · left
+      unfold daClaimPreimage at hq
+      have h1 := List.append_cancel_right hq
+      obtain ⟨hc, hz⟩ := List.append_inj h1 (by simp [digestBytes, wordBytes])
+      exact ⟨digestBytes_injective hc, eToBytes_injective hz⟩
+    · refine Or.inr (Or.inr ⟨hq, ?_⟩)
+      simp only [daStatementPreimage, statementPreimage] at hp
+      exact digestBytes_injective (List.append_cancel_left hp)
+  · exact Or.inr (Or.inl ⟨hp, h⟩)
+
 end LeanCircuitFormal
 
 end
