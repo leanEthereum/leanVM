@@ -22,7 +22,7 @@ namespace Rv64mc.ProofF.Whir.SubspaceRoots
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Shared
 open LeanVM.Parameters
 open Rv64mc.GenF.Verifier.Whir.SubspaceRoots (Link tmpl)
-open Rv64mc.ProofF.Whir.SubspaceAt (total_upd ofNat_inj live_in_heap le_alignSize subK)
+open Rv64mc.ProofF.Whir.SubspaceAt (total_upd ofNat_inj live_in_heap subK)
 
 /-- **The capacity check of pass `i`** (index 984): the layer moved, the next root in `s1`. -/
 def MovedI (env : EnvH) (L : Link) (live : List Hole) (τ : Nat) (regs : Reg → Word) (m : MachineState) (i : Nat)
@@ -64,8 +64,8 @@ set_option rv_sym.heap true in
 theorem tail {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
     (hL : GenF.Verifier.Whir.SubspaceRoots.Link.WF p L) {needM : Nat}
     (hM : HoldsTH env p L.memmove.idx needM
-      (fun regs _ => (Rv64mc.ProofF.BytecodeNew.ReadOk env (regs .x2) (regs .x11) (regs .x12).toNat ∧
-        Rv64mc.ProofF.BytecodeNew.DstOk env (regs .x2) (regs .x10) (regs .x12).toNat) ∧
+      (fun regs _ => (Rv64mc.ProofF.Shared.ReadOk env (regs .x2) (regs .x11) (regs .x12).toNat ∧
+        Rv64mc.ProofF.Shared.DstOk env (regs .x2) (regs .x10) (regs .x12).toNat) ∧
         (regs .x10).toNat + (regs .x12).toNat ≤ (regs .x2).toNat)
       (fun regs m _ m' => ((∀ k, k < (regs .x12).toNat →
           m'.getByte (regs .x10 + BitVec.ofNat 64 k) = m.getByte (regs .x11 + BitVec.ofNat 64 k)) ∧

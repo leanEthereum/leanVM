@@ -27,7 +27,7 @@ namespace Rv64mc.ProofF.Whir.SampleQueries
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Shared
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT)
-open Rv64mc.ProofF.BytecodeNew (DstOk)
+open Rv64mc.ProofF.Shared (DstOk)
 open Rv64mc.GenF.Verifier.Whir.SampleQueries (Link tmpl)
 
 /-- The image's nine doublewords holding the de Bruijn table's 64 bytes (from `0xa0000643`), from `0xa0000640`. -/

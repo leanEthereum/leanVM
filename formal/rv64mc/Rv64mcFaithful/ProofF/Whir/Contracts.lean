@@ -39,7 +39,6 @@ namespace Rv64mc.ProofF.Whir
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Shared
 open LeanVM.Parameters LeanVM.Protocol.Verifier
-open Rv64mc.ProofF.BytecodeNew (ReadOk DstOk)
 
 /-- A slot of `n` bytes at `a0`, what a function returning through `sret` writes besides its stack. -/
 def SretOut (n : Nat) (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=

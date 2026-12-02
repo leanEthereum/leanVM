@@ -73,12 +73,6 @@ theorem post_new {env : EnvH} {live : List Hole} {τ n P : Nat} {g : LHeap} {M :
     omega
   · exact absurd h hn
 
-/-- `alignSize (8 n)` bounds `8 n`. -/
-theorem le_alignSize (x : Nat) : x ≤ alignSize x := by
-  unfold alignSize alignUp minSize
-  have : x ≤ max x 16 := le_max_left _ _
-  omega
-
 /-- The charge of a nonempty buffer. -/
 theorem atP_eq {s : Model.SubspaceRust} {regs : Reg → Word} {m : MachineState} (h : s.roots.length ≠ 0) :
     atP s regs m = alignSize (8 * s.roots.length) := by

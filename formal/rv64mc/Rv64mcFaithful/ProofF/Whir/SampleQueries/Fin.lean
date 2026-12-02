@@ -81,14 +81,14 @@ theorem fin_post {env : EnvH} {t : Model.TState} {live : List Hole} {τ : Nat} {
       omega
   refine ⟨(regs .x13).toNat, P, bufs, List.replicate qs.length [], ?_, ?_, ?_, hle, (regs .x13).isLt, hpc, hb,
     by simp, fun k hk _ => ⟨?_, by simp⟩, by simp⟩
-  · simp only [GenF.Layouts.ResultVecU64.Ok.f0, GenF.Layouts.Vec.cap, BitVec.add_zero, BitVec.ofNat_toNat,
+  · simp only [GenF.Layouts.ResultVecU64.Ok.f0, Rv64mc.Layouts.Vec.cap, BitVec.add_zero, BitVec.ofNat_toNat,
       BitVec.setWidth_eq, M3]
     rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
       MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq]
   · have e8' : (regs .x10 + BitVec.ofNat 64 8).toNat = (regs .x10).toNat + 8 := toNat_add_ofNat (by omega)
-    simp only [GenF.Layouts.ResultVecU64.Ok.f0, GenF.Layouts.Vec.ptr, BitVec.add_zero, M3]
+    simp only [GenF.Layouts.ResultVecU64.Ok.f0, Rv64mc.Layouts.Vec.ptr, BitVec.add_zero, M3]
     rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq]
-  · simp only [GenF.Layouts.ResultVecU64.Ok.f0, GenF.Layouts.Vec.len, BitVec.add_zero, M3]
+  · simp only [GenF.Layouts.ResultVecU64.Ok.f0, Rv64mc.Layouts.Vec.len, BitVec.add_zero, M3]
     rw [MachineState.getMem_setMem_eq]
   · have hk' := hin k hk
     have ep : (P + BitVec.ofNat 64 (8 * k)).toNat = P.toNat + 8 * k := toNat_add_ofNat (by omega)

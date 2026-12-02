@@ -61,12 +61,12 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45` | F | 3 | 100 | 3 | alloc |  | todo |  |  |  |
 | `Verifier.Multilinear.EqKernel` | F | 4 | 1012 | 5 | alloc | `EqKernelC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Verifier.Multilinear.MultilinearEvalE` | F | 4 | 1009 | 5 | scoped | `MultilinearEvalEC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0` | W | 1 | 92 | 2 | alloc |  | todo |  |  |  |
-| `Verifier.Whir.FoldRow` | W | 1 | 970 | 3 | consume |  | todo |  |  |  |
-| `Verifier.Whir.DeriveConfig` | W | 1 | 205 | 6 | alloc |  | todo |  |  |  |
-| `Verifier.Whir.SampleQueries` | W | 1 | 164 | 5 | alloc |  | todo |  |  |  |
-| `Verifier.Whir.Subspace.At` | W | 1 | 209 | 2 | alloc |  | todo |  |  |  |
-| `Verifier.Whir.SubspaceRoots` | W | 1 | 541 | 4 | alloc |  | todo |  |  |  |
+| `Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0` | W | 1 | 92 | 2 | alloc | `LanesOfC` (`Whir/Contracts`) | closed | `Whir.LanesOf.total_image` | env | `87b66a307` |
+| `Verifier.Whir.FoldRow` | W | 1 | 970 | 3 | consume | `FoldRowC` (`Whir/Contracts`) | fuzzed |  |  | `b229c3c4c` |
+| `Verifier.Whir.DeriveConfig` | W | 1 | 205 | 6 | alloc | `DeriveConfigC` (`Whir/Contracts`) | image | `Whir.DeriveConfig.total_image` | `MemcpyGH` | `ea68c79cf` |
+| `Verifier.Whir.SampleQueries` | W | 1 | 164 | 5 | alloc | `SampleQueriesC` (`Whir/Contracts`) | image | `Whir.SampleQueries.total_image` | `DuplexC` | `16504b3a1` |
+| `Verifier.Whir.Subspace.At` | W | 1 | 209 | 2 | alloc | `SubspaceAtC` (`Whir/Contracts`) | image | `Whir.SubspaceAt.total_image` | `ClmulC` | `6defb41f9` |
+| `Verifier.Whir.SubspaceRoots` | W | 1 | 541 | 4 | alloc | `SubspaceRootsC` (`Whir/Contracts`) | image | `Whir.SubspaceRoots.total_image` | `MemmoveGH`, `MemcpyGH` | `03d64d3323` |
 | `Verifier.RingSwitch.RingWeight.Evaluate` | W | 2 | 1057 | 3 | scoped |  | todo |  |  |  |
 | `Verifier.ReadOod` | W | 2 | 154 | 5 | alloc |  | todo |  |  |  |
 | `Verifier.Whir.NovelEval` | W | 2 | 520 | 5 | scoped |  | todo |  |  |  |
@@ -149,3 +149,4 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 - Batch I's census (`contract-fuzz/run_capture_census_701.log`, 72 runs over the 12 fixtures) changed one row: `Transcript::merkle` is `alloc`, not `scoped` as `waves.md` 3.1 has it: it returns `Result<Vec<&[K]>, VerifierError>`, and its `Vec` buffer is live on return at all 37 calls. Observed narrower than declared (allowed, the owner decides): `main` and `verify_stacked_opening` scoped, `drop<Enumerate<IntoIter<.., 3>>>` none on the fixtures. Never reached on the fixtures: `drop<RingWeight>` and the 13 panic stubs.
 - The existing `MemsetH` (`BytecodeNew/Defs.lean`, destination in the heap) fails its `Pre` at the 1,410,877 `memset` calls of the fixtures whose destination is the caller's stack (12 sites, `keccak_f` among them); it holds at the 1,968 heap calls, `Bytecode::new`'s among them. The planned `MemsetGH` held at every call (`run_capture_memcpy_memset_703.log`).
 - Environment facts of wave T1's image theorems (for E3; each discharged at the image by a kernel check): `htop : env.alloc.top % 8 = 0` (`Mem.Memset.memsetH_image`, `Mem.Closure.memcpyH_image`, `Mem.Closure.alloc_image_c`; `AllocEnv.image`'s heap end `0x78000000`); `hsl : env.stackLimit.toNat % 8 = 0` (`Hash.KeccakF.keccakF_image`, `Mem.Closure.keccakF_closed`; the image's `0xb0000000`); `KeccakFData env` (`keccak_f`'s round constants, `π` and `ρ` tables in `env.data` at the image's link addresses, `Shared/Contracts/Hash.lean`; non-vacuous: `Hash.envT_t1`); `Mem.Closure.newContractT_image_k` also takes `Bytecode::new`'s `hae`, `htag0`, `htag1`. The other T1 rows' image theorems take none.
+- W1 rows (wave W1, `ww1-defence.md`): `open` names hypotheses besides environment facts (`hae`, static-data words in `env.data`, and for `derive_config` the static window `[0xa0000bb8, 0xa0001928)` inside `[staticLo, staticHi)`). `ClmulC`, `MemmoveGH`, `MemcpyGH` are the `Shared/Contracts` statements, proved at the image by `Field.Clmul.total_image`, `Mem.memmove_image`, `Mem.memcpy_image` (closure at merge); `DuplexC` is W's proposal in `Whir/Pending.lean` until T2's lands. `FoldRowC`'s `Fail` is the Model's failure (`foldRowRust … = none`); every other W1 contract is `ContractTH` (stop only without `Room`). `SampleQueriesC`'s `QueriesPre` gained `DstOk` for the sponge (approved, `2396e9772`).

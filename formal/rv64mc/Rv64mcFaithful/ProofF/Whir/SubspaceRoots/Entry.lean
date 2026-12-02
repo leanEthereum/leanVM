@@ -23,7 +23,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF
 open LeanVM.Parameters
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT AffPre AffPost AffW)
 open Rv64mc.GenF.Verifier.Whir.SubspaceRoots (Link tmpl)
-open Rv64mc.ProofF.Whir.SubspaceAt (total_upd ofNat_inj live_in_heap le_alignSize subK pro pro_frame SavedH
+open Rv64mc.ProofF.Whir.SubspaceAt (total_upd ofNat_inj live_in_heap subK pro pro_frame SavedH
   allocAt_stack AllocB off_ne)
 
 /-- `allocate_first_fit`'s arguments at the calls. -/

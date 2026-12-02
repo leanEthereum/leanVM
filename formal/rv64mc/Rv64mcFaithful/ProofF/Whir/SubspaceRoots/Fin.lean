@@ -19,7 +19,7 @@ namespace Rv64mc.ProofF.Whir.SubspaceRoots
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Shared
 open LeanVM.Parameters
 open Rv64mc.GenF.Verifier.Whir.SubspaceRoots (Link tmpl)
-open Rv64mc.ProofF.Whir.SubspaceAt (total_upd ofNat_inj live_in_heap le_alignSize subK)
+open Rv64mc.ProofF.Whir.SubspaceAt (total_upd ofNat_inj live_in_heap subK)
 
 set_option maxRecDepth 8192 in
 set_option rv_sym.heap true in

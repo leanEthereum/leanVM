@@ -2,7 +2,7 @@
   Rv64mcFaithful.ProofF.Whir.SubspaceRootsImage
 
   **`subspace_roots` of the faithful image meets `SubspaceRootsC`** (`total_image`), on the image's allocator, from
-  `memmove`'s contract (`Whir.Pending.MemmoveGH`) and `memcpy`'s (`BytecodeNew.MemcpyGH`, for `grow_one`'s
+  `memmove`'s contract (`Shared.MemmoveGH`) and `memcpy`'s (`BytecodeNew.MemcpyGH`, for `grow_one`'s
   reallocation), and the word of static data the code loads its eight-bit mask from; `allocate_first_fit`,
   `deallocate`, `grow_one`, `halt` and `capacity_overflow` are the image's.
 
@@ -26,7 +26,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift Rv64mc.Heap
 /-- **`subspace_roots` of the faithful image meets `SubspaceRootsC`**, from `memmove`'s and `memcpy`'s contracts. -/
 theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image)
     (hdat : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {needM needC : Nat}
-    (hM : Pending.MemmoveGH env (liftProg GenF.fns) GenF.Idx.Memmove needM)
+    (hM : Shared.MemmoveGH env (liftProg GenF.fns) GenF.Idx.Memmove needM)
     (hC : Rv64mc.ProofF.BytecodeNew.MemcpyGH env (liftProg GenF.fns) GenF.Idx.Memcpy needC) {need : Nat}
     (hnM : 0x1d0 + needM ≤ need) (hnC : 0x1d0 + 224 + needC ≤ need) :
     SubspaceRootsC env (liftProg GenF.fns) GenF.Idx.Verifier.Whir.SubspaceRoots need := by

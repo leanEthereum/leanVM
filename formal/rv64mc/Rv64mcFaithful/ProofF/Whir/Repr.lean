@@ -24,13 +24,12 @@
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Repr.Vec
-import Rv64mcFaithful.ProofF.BytecodeNew.Cut
+import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 import Rv64mc.Model.Whir
 
 namespace Rv64mc.ProofF.Whir
 
 open RiscvZkvm.Rv64 Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Shared
-open Rv64mc.ProofF.BytecodeNew (ReadOk)
 
 /-- **One allocation's charge**: `alignSize n`, nothing for an empty buffer. -/
 def abuf (n : Nat) : Nat := if n = 0 then 0 else alignSize n

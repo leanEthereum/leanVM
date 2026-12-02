@@ -16,6 +16,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Whir.SubspaceRoots.Entry
+import Rv64mcFaithful.ProofF.BytecodeNew.Cut
 
 namespace Rv64mc.ProofF.Whir.SubspaceRoots
 
@@ -23,7 +24,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF
 open LeanVM.Parameters
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT AffPre AffPost AffW)
 open Rv64mc.GenF.Verifier.Whir.SubspaceRoots (Link tmpl)
-open Rv64mc.ProofF.Whir.SubspaceAt (total_upd ofNat_inj live_in_heap le_alignSize subK pro pro_frame SavedH
+open Rv64mc.ProofF.Whir.SubspaceAt (total_upd ofNat_inj live_in_heap subK pro pro_frame SavedH
   allocAt_stack AllocB off_ne)
 
 /-- **The layer filled up to word `j`** (index 162 once `j = n - 1`): the layer's first `j` words

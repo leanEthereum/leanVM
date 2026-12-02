@@ -32,7 +32,7 @@ above `clmul`'s need. -/
 theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
     (hL : L.WF p) (hae : env.alloc = AllocEnv.image) (hD : L.d_ALLOCATOR.addr = 0xa0002008#64)
     (haff : AffSpecT env p L.allocateFirstFit.idx) (hhalt : HaltH env p L.halt.idx) {needC need : Nat}
-    (hC : Pending.ClmulC env p L.clmul.idx needC) (hn : 0xc0 + needC ≤ need) :
+    (hC : Shared.Contracts.ClmulC env p L.clmul.idx needC) (hn : 0xc0 + needC ≤ need) :
     SubspaceAtC env p i need := by
   intro s live own τ Q ret top rest regs m hpre hstop hk
   obtain ⟨⟨⟨hra, hsp⟩, hstk, hst, ⟨hP, hH⟩, hal⟩, hW⟩ := id hpre

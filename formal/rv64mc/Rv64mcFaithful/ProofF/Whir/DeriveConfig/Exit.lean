@@ -174,8 +174,8 @@ theorem exitP {env : EnvH} {p : Lprog (Op Reg) Reg} {i needG : Nat} {L : Link} {
             ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rfl⟩, ?_, ?_⟩, hlv, fun d hd => (hbuf d hd).1⟩
       all_goals try simp only [← hsdef, GenF.Layouts.ResultWhirConfig.Ok.f0, GenF.Layouts.WhirConfig.log_inv_rates,
         GenF.Layouts.WhirConfig.folds, GenF.Layouts.WhirConfig.queries, GenF.Layouts.SliceE.len,
-        GenF.Layouts.SliceE.ptr, GenF.Layouts.Vec.cap, GenF.Layouts.Vec.ptr, GenF.Layouts.Vec.len, BitVec.add_assoc,
-        BitVec.ofNat_add_ofNat, hz, Nat.add_zero]
+        GenF.Layouts.SliceE.ptr, usizeBytes, GenF.Layouts.RawVecInner.ptr, Rv64mc.Layouts.Vec.cap,
+        Rv64mc.Layouts.Vec.ptr, Rv64mc.Layouts.Vec.len, BitVec.add_assoc, BitVec.ofNat_add_ofNat, hz, Nat.add_zero]
       all_goals try simp only [← hcdef]
       all_goals try simp (disch := (apply Tactic.ne_of_toNat; first | omega |
         (simp only [t152, t144, t136, t128, t120, t112, t208, t200, t192, t184, t176, t168, t160, x8, x16, x24, x32,

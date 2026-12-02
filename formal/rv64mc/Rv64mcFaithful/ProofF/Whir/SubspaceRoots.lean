@@ -35,7 +35,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p
     (hdat : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data)
     (haff : AffSpecT env p L.allocateFirstFit.idx) (hhalt : HaltH env p L.halt.idx)
     (hcov : AbortsH env p L.capacityOverflow.idx 0) {needM needG needD need : Nat}
-    (hM : Pending.MemmoveGH env p L.memmove.idx needM)
+    (hM : Shared.MemmoveGH env p L.memmove.idx needM)
     (hG : Rv64mc.ProofF.Alloc.Hyps.GrowOneSpecT env 8 8 p L.growOne.idx needG)
     (hDe : Rv64mc.ProofF.Alloc.Deallocate.DeallocSpecTC env p L.deallocate.idx needD)
     (hnM : 0x1d0 + needM ≤ need) (hnG : 0x1d0 + needG ≤ need) (hnD : 0x1d0 + needD ≤ need) :

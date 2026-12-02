@@ -257,10 +257,10 @@ theorem common_stack {env : EnvH} {live : List Hole} {τ : Nat} {regs : Reg → 
   refine ⟨hF.trans hf fun a h => HeapW.stack h.1 h.2, env.static_frameW hS hf fun a h => .inr (by omega),
     hc.trans hcode, fun j hj => ?_, fun j hj => ?_, h0, h1, h2,
     ⟨Rv64mc.ProofF.Whir.SubspaceAt.allocAt_stack (top := regs .x2) hA hf, h3, h4, h5⟩, h6, h7, h8, h9⟩
-  · have := Rv64mc.ProofF.Whir.SubspaceAt.le_alignSize (8 * rcap)
+  · have := Rv64mc.ProofF.Shared.le_alignSize (8 * rcap)
     obtain ⟨e, hb⟩ := heap_word hA (List.mem_cons_self ..) (j := j) (by omega)
     rw [hk _ (by rw [e]; omega)]; exact hRW j hj
-  · have := Rv64mc.ProofF.Whir.SubspaceAt.le_alignSize (8 * n)
+  · have := Rv64mc.ProofF.Shared.le_alignSize (8 * n)
     obtain ⟨e, hb⟩ := heap_word hA (List.mem_cons_of_mem _ (List.mem_cons_self ..)) (j := j) (by omega)
     rw [hk _ (by rw [e]; omega)]; exact hLW j hj
 
@@ -386,7 +386,7 @@ theorem common_store {env : EnvH} {live : List Hole} {τ : Nat} {regs : Reg → 
   have e1 : (midLayer n i (j + 1)).length = (st n i).2.length := midLayer_length ..
   have hl := env.layout
   have hsh := env.alloc_ok.2.2.1
-  have hlb := Rv64mc.ProofF.Whir.SubspaceAt.le_alignSize (8 * n)
+  have hlb := Rv64mc.ProofF.Shared.le_alignSize (8 * n)
   obtain ⟨eq, hqb⟩ := heap_word hA (List.mem_cons_of_mem _ (List.mem_cons_self ..)) (j := j) (by omega)
   have hlh := Rv64mc.ProofF.Whir.SubspaceAt.live_in_heap hA (List.mem_cons_of_mem _ (List.mem_cons_self ..))
   simp only [Hole.stop] at hlh
@@ -403,7 +403,7 @@ theorem common_store {env : EnvH} {live : List Hole} {τ : Nat} {regs : Reg → 
   · exact Rv64mc.ProofF.Whir.SubspaceAt.free_heapW (fun c hc => hdisj c (List.mem_cons_of_mem _ hc)) hmem
       (by omega) (by omega)
   · have hrb := Rv64mc.ProofF.Whir.SubspaceAt.live_in_heap hA (List.mem_cons_self ..)
-    have := Rv64mc.ProofF.Whir.SubspaceAt.le_alignSize (8 * rcap)
+    have := Rv64mc.ProofF.Shared.le_alignSize (8 * rcap)
     obtain ⟨er, -⟩ := heap_word hA (List.mem_cons_self ..) (j := t) (by omega)
     have hd := hdisj _ (List.mem_cons_self ..)
     rw [MachineState.getMem_setMem_ne fun e => ?_]

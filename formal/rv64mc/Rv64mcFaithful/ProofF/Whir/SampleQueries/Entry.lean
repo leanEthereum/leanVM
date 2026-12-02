@@ -80,7 +80,7 @@ def pro (m : MachineState) (top ret : Word) (regs : Reg → Word) : MachineState
 
 /-- The sponge lies on the caller's stack at or above `top`, or in the heap (`DstOk`), 8-aligned. -/
 theorem sponge_where {env : EnvH} {top : Word} {regs : Reg → Word} {m : MachineState} {s : Model.SpongeRust}
-    (hS : SpongeAt m (spg regs) s) (hd : Rv64mc.ProofF.BytecodeNew.DstOk env top (spg regs) 328) :
+    (hS : SpongeAt m (spg regs) s) (hd : Rv64mc.ProofF.Shared.DstOk env top (spg regs) 328) :
     (top.toNat ≤ (spg regs).toNat ∧ (spg regs).toNat + 328 ≤ 0xc0000000) ∨
       (env.alloc.bottom ≤ (spg regs).toNat ∧ (spg regs).toNat + 328 ≤ env.alloc.top) := by
   have ha := hS.aligned

@@ -38,10 +38,10 @@ theorem shift_word {m m' : MachineState} {lp : Word} {c j : Nat} (hlp : lp.toNat
 
 /-- **`memmove` below its `sp` keeps the words at and above it**: `MemmoveGH` with its destination's end at most
 `sp` (`dst + n ≤ sp`), its post given the frame kept. -/
-theorem memmove_keep {env : EnvH} {p : Lprog (Op Reg) Reg} {f need : Nat} (h : Pending.MemmoveGH env p f need) :
+theorem memmove_keep {env : EnvH} {p : Lprog (Op Reg) Reg} {f need : Nat} (h : Shared.MemmoveGH env p f need) :
     HoldsTH env p f need
-      (fun regs _ => (Rv64mc.ProofF.BytecodeNew.ReadOk env (regs .x2) (regs .x11) (regs .x12).toNat ∧
-        Rv64mc.ProofF.BytecodeNew.DstOk env (regs .x2) (regs .x10) (regs .x12).toNat) ∧
+      (fun regs _ => (Rv64mc.ProofF.Shared.ReadOk env (regs .x2) (regs .x11) (regs .x12).toNat ∧
+        Rv64mc.ProofF.Shared.DstOk env (regs .x2) (regs .x10) (regs .x12).toNat) ∧
         (regs .x10).toNat + (regs .x12).toNat ≤ (regs .x2).toNat)
       (fun regs m _ m' => ((∀ k, k < (regs .x12).toNat →
           m'.getByte (regs .x10 + BitVec.ofNat 64 k) = m.getByte (regs .x11 + BitVec.ofNat 64 k)) ∧
@@ -61,7 +61,7 @@ theorem memmove_keep {env : EnvH} {p : Lprog (Op Reg) Reg} {f need : Nat} (h : P
 /-- **`n` bytes of the heap from an aligned `a` are readable.** -/
 theorem readOk_heap {env : EnvH} {sp a : Word} {n : Nat} (ha : a.toNat % 8 = 0) (hn : n % 8 = 0)
     (h1 : 0x10000000 ≤ a.toNat) (h2 : a.toNat + n ≤ 0x78000000) (h3 : a.toNat + n ≤ env.stackLimit.toNat) :
-    Rv64mc.ProofF.BytecodeNew.ReadOk env sp a n := by
+    Rv64mc.ProofF.Shared.ReadOk env sp a n := by
   refine .inr ⟨(inWindow_iff (w := _)).2 (.inl ⟨?_, ?_⟩), .inl (by omega)⟩
   · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
   · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
@@ -69,7 +69,7 @@ theorem readOk_heap {env : EnvH} {sp a : Word} {n : Nat} (ha : a.toNat % 8 = 0) 
 /-- **`n` bytes of the heap from an aligned `a` are writable.** -/
 theorem dstOk_heap {env : EnvH} {sp a : Word} {n : Nat} (ha : a.toNat % 8 = 0) (hn : n % 8 = 0)
     (h1 : env.alloc.bottom ≤ a.toNat) (h2 : a.toNat + n ≤ env.alloc.top) :
-    Rv64mc.ProofF.BytecodeNew.DstOk env sp a n :=
+    Rv64mc.ProofF.Shared.DstOk env sp a n :=
   .inr (.inr ⟨by omega, by omega⟩)
 
 /-- **What the layer's `memmove` leaves**: the frame since the entry, the allocator, the roots kept; the layer's
@@ -91,8 +91,8 @@ theorem moved_common {env : EnvH} {live : List Hole} {τ : Nat} {regs : Reg → 
   have hss := env.stat_le_stack
   have hsp : (regs .x2 + 0xfffffffffffffe30#64).toNat = (regs .x2).toNat - 0x1d0 :=
     Rv64mc.ProofF.Whir.SubspaceAt.subK rfl (by omega)
-  have hlb := Rv64mc.ProofF.Whir.SubspaceAt.le_alignSize (8 * n)
-  have hrb := Rv64mc.ProofF.Whir.SubspaceAt.le_alignSize (8 * rcap)
+  have hlb := Rv64mc.ProofF.Shared.le_alignSize (8 * n)
+  have hrb := Rv64mc.ProofF.Shared.le_alignSize (8 * rcap)
   have hlh := Rv64mc.ProofF.Whir.SubspaceAt.live_in_heap hA (List.mem_cons_of_mem _ (List.mem_cons_self ..))
   have hrh := Rv64mc.ProofF.Whir.SubspaceAt.live_in_heap hA (List.mem_cons_self ..)
   simp only [Hole.stop] at hlh hrh

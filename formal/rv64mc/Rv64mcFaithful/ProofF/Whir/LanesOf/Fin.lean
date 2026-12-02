@@ -67,13 +67,13 @@ theorem fin_post {env : EnvH} {row : List Word} {live : List Hole} {τ : Nat} {t
   refine ⟨cap, ptr, bufs, List.replicate (lanes row regs).length [], ?_, ?_, ?_, hle, by omega, hpc, hb,
     by simp [lanes],
     fun k hk _ => ⟨?_, by simp⟩, by simp⟩
-  · simp only [GenF.Layouts.Vec.cap, BitVec.add_zero]
+  · simp only [Rv64mc.Layouts.Vec.cap, BitVec.add_zero]
     rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
       MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq]
   · have e8' : (regs .x10 + BitVec.ofNat 64 8).toNat = (regs .x10).toNat + 8 := toNat_add_ofNat (by omega)
-    simp only [GenF.Layouts.Vec.ptr]
+    simp only [Rv64mc.Layouts.Vec.ptr]
     rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq]
-  · simp only [GenF.Layouts.Vec.len]
+  · simp only [Rv64mc.Layouts.Vec.len]
     rw [MachineState.getMem_setMem_eq]; rfl
   · have hk' := hin k hk
     have ep : (ptr + BitVec.ofNat 64 (16 * k)).toNat = ptr.toNat + 16 * k := toNat_add_ofNat (by omega)
