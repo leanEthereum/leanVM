@@ -21,9 +21,20 @@ permissions:
   contents: read
 
 jobs:
+  # Verify committed proved assembly matches SHA256SUMS and reproduces across two fresh trees.
+  proved-assembly:
+    name: Proved assembly reproducibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/proved-assembly
+        with:
+          check: "true"
+
   # Wheels for glibc Linux (manylinux2014), macOS and Windows.
   build:
     name: ${{ matrix.platform.runner }} / ${{ matrix.platform.target }}
+    needs: proved-assembly
     runs-on: ${{ matrix.platform.runner }}
     strategy:
       fail-fast: false
@@ -59,12 +70,30 @@ jobs:
           working-directory: bindings/python
           # --find-interpreter finds the Pythons inside the manylinux container, not the runner's.
           manylinux: auto
+          before-script-linux: |
+            if ! command -v clang >/dev/null 2>&1; then
+              if command -v dnf >/dev/null 2>&1; then dnf install -y clang
+              elif command -v yum >/dev/null 2>&1; then yum install -y clang
+              elif command -v apt-get >/dev/null 2>&1; then apt-get update && apt-get install -y --no-install-recommends clang
+              fi
+            fi
+            rustup component add llvm-tools
       - name: Check wheel licenses
         shell: bash
         run: python bindings/scripts/check-package-licenses.py dist/*.whl
       - name: Check the CPU tiers are built in
         if: runner.os == 'Linux' && matrix.platform.target == 'x86_64'
         run: sh scripts/check-tiers dist/*.whl
+      - name: Check proved leanSPHINCS ELF in Linux wheels
+        if: runner.os == 'Linux'
+        run: |
+          tmp=$(mktemp -d)
+          for whl in dist/*.whl; do
+            rm -rf "$tmp"/*
+            unzip -q "$whl" 'py_lean_pq/*.so' -d "$tmp"
+            python3 formal/lean_sig_asm/run/check-linked-elf.py --arch "${{ matrix.platform.target }}" --allow-stripped "$tmp"/py_lean_pq/*.so
+          done
+          rm -rf "$tmp"
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-${{ matrix.platform.runner }}-${{ matrix.platform.target }}
@@ -73,6 +102,7 @@ jobs:
   # musllinux wheels for Alpine and other musl distros, which would otherwise build the sdist.
   musllinux:
     name: musllinux / ${{ matrix.platform.target }}
+    needs: proved-assembly
     runs-on: ${{ matrix.platform.runner }}
     strategy:
       fail-fast: false
@@ -99,11 +129,23 @@ jobs:
           args: --release --out ../../dist --find-interpreter
           working-directory: bindings/python
           manylinux: musllinux_1_2
+          before-script-linux: |
+            if ! command -v clang >/dev/null 2>&1; then apk add --no-cache clang; fi
+            rustup component add llvm-tools
       - name: Check wheel licenses
         run: python3 bindings/scripts/check-package-licenses.py dist/*.whl
       - name: Check the CPU tiers are built in
         if: matrix.platform.target == 'x86_64'
         run: sh scripts/check-tiers dist/*.whl
+      - name: Check proved leanSPHINCS ELF in musllinux wheels
+        run: |
+          tmp=$(mktemp -d)
+          for whl in dist/*.whl; do
+            rm -rf "$tmp"/*
+            unzip -q "$whl" 'py_lean_pq/*.so' -d "$tmp"
+            python3 formal/lean_sig_asm/run/check-linked-elf.py --arch "${{ matrix.platform.target }}" --allow-stripped "$tmp"/py_lean_pq/*.so
+          done
+          rm -rf "$tmp"
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-musllinux-${{ matrix.platform.target }}
@@ -210,6 +252,7 @@ jobs:
   # bundles the same archives.
   zig-native:
     name: Zig native / ${{ matrix.platform.bundle_dir }}
+    needs: proved-assembly
     runs-on: ${{ matrix.platform.runner }}
     strategy:
       fail-fast: false
@@ -250,6 +293,25 @@ jobs:
       - name: Check the CPU tiers are built in
         if: startsWith(matrix.platform.target, 'x86_64') && runner.os == 'Linux'
         run: sh scripts/check-tiers native/${{ matrix.platform.bundle_dir }}/liblean_pq_native.a
+      - name: Check proved leanSPHINCS object in Linux static archive
+        if: contains(matrix.platform.target, '-linux-')
+        run: |
+          llvm_bin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
+          arch=${{ startsWith(matrix.platform.target, 'aarch64') && 'aarch64' || 'x86_64' }}
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          (cd "$tmp" && "$llvm_bin/llvm-ar" x "$GITHUB_WORKSPACE/native/${{ matrix.platform.bundle_dir }}/liblean_pq_native.a" proved_sphincs_asm.o)
+          test -f "$tmp/proved_sphincs_asm.o"
+          extra=""
+          if [ "$arch" = "x86_64" ]; then extra="-Wa,-mrelax-relocations=no"; fi
+          clang --target="${arch}-unknown-linux-musl" $extra -c "formal/lean_sig_asm/rustc/asm/signatures-${arch}.s" -o "$tmp/ref.o"
+          "$llvm_bin/llvm-objcopy" --redefine-sym=sphincs_verify=__leanvm_proved_sphincs_verify "$tmp/ref.o"
+          "$llvm_bin/llvm-objcopy" \
+            --keep-global-symbol=__leanvm_proved_sphincs_verify \
+            --set-symbol-visibility=__leanvm_proved_sphincs_verify=hidden \
+            "$tmp/ref.o"
+          cmp "$tmp/proved_sphincs_asm.o" "$tmp/ref.o"
+          echo "OK: proved_sphincs_asm.o in liblean_pq_native.a matches signatures-${arch}.s byte-for-byte"
       - uses: actions/upload-artifact@v4
         with:
           name: zig-native-${{ matrix.platform.bundle_dir }}
@@ -527,6 +589,7 @@ jobs:
   # stamped before building because the generated loader (index.js) bakes it in.
   node-build:
     name: Node.js build / ${{ matrix.platform.target }}
+    needs: proved-assembly
     runs-on: ${{ matrix.platform.runner }}
     strategy:
       fail-fast: false
@@ -568,6 +631,7 @@ jobs:
           package-manager-cache: false
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
+          components: llvm-tools
           targets: ${{ matrix.platform.target }}
       - if: endsWith(matrix.platform.target, '-musl')
         uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
@@ -612,6 +676,16 @@ jobs:
       - name: Check the CPU tiers are built in
         if: startsWith(matrix.platform.target, 'x86_64') && runner.os == 'Linux'
         run: sh scripts/check-tiers bindings/node/lean_pq_node.*.node
+      - name: Check proved leanSPHINCS ELF in Linux addon
+        if: contains(matrix.platform.target, '-linux-')
+        run: |
+          arch=${{ startsWith(matrix.platform.target, 'aarch64') && 'aarch64' || 'x86_64' }}
+          extra=""
+          # cargo-zigbuild invokes zig cc (lld), which rejects -Wl,--no-relax and relaxes AArch64 ADRP+ADD to NOP+ADR.
+          if [ "${{ matrix.platform.target }}" = "aarch64-unknown-linux-musl" ]; then
+            extra="--allow-aarch64-adrp-relax"
+          fi
+          python3 formal/lean_sig_asm/run/check-linked-elf.py --arch "$arch" --allow-stripped $extra bindings/node/lean_pq_node.*.node
       - uses: actions/upload-artifact@v4
         with:
           name: node-binding-${{ matrix.platform.target }}
@@ -806,6 +880,7 @@ jobs:
   # its own platform before anything is published.
   java-native:
     name: Java native / ${{ matrix.platform.name }}
+    needs: proved-assembly
     runs-on: ${{ matrix.platform.runner }}
     defaults:
       run:
@@ -830,6 +905,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: llvm-tools
       - name: Add Rust target support
         run: rustup target add ${{ matrix.platform.rust_targets }}
       - if: runner.os == 'Linux'
@@ -839,12 +916,28 @@ jobs:
       - name: Install cargo-zigbuild
         if: runner.os == 'Linux'
         run: cargo install cargo-zigbuild --version 0.24.1 --locked
+      - name: Ensure clang is installed on Linux
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v clang >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends clang
+          fi
       - name: Build the native library
         run: sh bindings/java/scripts/build-native.sh ${{ matrix.platform.name }} native
       # On its own runner, whose objdump reads it.
       - name: Check the CPU tiers are built in
         if: runner.os == 'Linux'
         run: sh scripts/check-tiers native/${{ matrix.platform.name }}/liblean_pq_native.so
+      - name: Check proved leanSPHINCS ELF in Linux library
+        if: runner.os == 'Linux'
+        run: |
+          arch=${{ matrix.platform.name == 'linux-aarch64' && 'aarch64' || 'x86_64' }}
+          extra=""
+          # build-native.sh uses cargo-zigbuild (zig cc/lld), which rejects -Wl,--no-relax and relaxes AArch64 ADRP+ADD to NOP+ADR.
+          if [ "$arch" = "aarch64" ]; then
+            extra="--allow-aarch64-adrp-relax"
+          fi
+          python3 formal/lean_sig_asm/run/check-linked-elf.py --arch "$arch" --allow-stripped $extra "native/${{ matrix.platform.name }}/liblean_pq_native.so"
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
