@@ -6,8 +6,12 @@
 #
 #   python3 -I fuzz_b1.py ELF MODE N SEED [MUTATION]
 #
-# MODE: claim, claims_from, shifted, constraints, form_eval. MUTATION: `stop-loose` accepts nothing as a stop
-# (every legitimate stop is then reported), `post-off` perturbs each reference.
+# MODE: try_map, claim, claims_from, shifted, constraints, form_eval. MUTATION: `stop-loose` accepts nothing as a
+# stop (every legitimate stop is then reported), `post-off` perturbs each reference, `frame-tight` drops `Out` from
+# the write set (every return then fails the frame check), `prov-live` counts the returned blocks as in use at entry
+# (every allocating return then fails the freshness check). The heap post: `used` grown by exactly `P` on return,
+# each returned block fresh (apart from every block in use at entry and from each other) and ending at most `tau + D`.
+# `try_map` is the reviewer's mode (review-wb1, R1-3).
 import sys, os, random
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -28,6 +32,7 @@ for line in open(os.path.join(HERE, '../../../Rv64mc/GenF/index.tsv')).read().sp
     F[mod] = int(addr, 16)
 ENTRY = {'claim': 'Verifier.Bus.VerifyBusBalance.Closure0',
          'claims_from': 'Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From',
+         'try_map': 'Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3',
          'shifted': 'Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapHe708b3b5.FromIter',
          'constraints': 'Verifier.Layout.Table.Constraints', 'form_eval': 'Verifier.Layout.Form.Evaluate'}
 stats = {}
@@ -131,7 +136,7 @@ def check_heap(holes, live, out, P, D, fail_model, r, writes_ok=None):
         return None
     for a in E.written:
         free = BOT <= a < TOP and not in_block(live, a, 1)
-        if not (STACKLIM <= a < SP or out(a) or ALLOC <= a < ALLOC + 48 or free):
+        if not (STACKLIM <= a < SP or (out(a) and MUT != 'frame-tight') or ALLOC <= a < ALLOC + 48 or free):
             fail('frame', hex(a), *(([hex(b), s] for b, s in holes) if os.environ.get('B1DEBUG') else ()),
                  '|', *(([hex(b), s] for b, s in live[:12]) if os.environ.get('B1DEBUG') else ()))
             return None
@@ -143,6 +148,26 @@ def check_heap(holes, live, out, P, D, fail_model, r, writes_ok=None):
     if used < old_used:
         fail('used fell')
     return used - old_used, tau, hs2
+
+
+def check_new(res, live, bufs, P, D):
+    """The heap post on return: `used` grown by exactly the returned blocks' sizes (= `P` for these functions),
+    each block fresh and ending at most `tau + D`, the blocks pairwise apart."""
+    used_delta, tau, _ = res
+    if used_delta != sum(z for _, z in bufs) or used_delta != P:
+        fail('used', used_delta, P)
+        return False
+    seen = []
+    for b, z in bufs:
+        if MUT == 'prov-live' or in_block(live, b, 1) or any(not (b + z <= c or c + y <= b) for c, y in live) \
+                or any(not (b + z <= c or c + y <= b) for c, y in seen):
+            fail('fresh', hex(b))
+            return False
+        if b + z > tau + D:
+            fail('drift', hex(b), z, tau, D)
+            return False
+        seen.append((b, z))
+    return True
 
 
 def e_add(a, b):
@@ -163,7 +188,7 @@ def t_claim():
     holes, live = rand_canon(full=rng.random() < 0.3)
     put_canon(holes, live)
     n = rng.choice([0, 0, 1, 2, 3, 5, 8, 33])
-    ptr = pick_in_live(live, 16 * n) if n else 8
+    ptr = pick_in_live(live, 16 * n) if n else rng.choice([8, 16, 0, SP + 512, BOT + 8])
     if ptr is None:
         return
     pt = [(E.peek(ptr + 16 * k), E.peek(ptr + 16 * k + 8)) for k in range(n)]
@@ -179,18 +204,36 @@ def t_claim():
             (E.peek(slot + 32), E.peek(slot + 40)) != (v0, v1):
         fail('post', n)
         return
-    if n and (in_block(live, p, 1) or p + P > res[1] + P):
-        fail('provenance', hex(p))
+    if not check_new(res, live, [(p, P)] if n else [], P, P):
         return
     bump('ok n=%d' % min(n, 2))
+
+
+def claim_words(live, k):
+    """A `ColumnClaim` whose point is a `Vec<E>` owning a block in use (or empty): its six words."""
+    n = rng.choice([0, 1, 2, 3])
+    if n:
+        c = [(b, s) for b, s in live if s >= 16 * n and b + s < TOP - (1 << 19)]
+        if not c:
+            return None
+        b, sz = rng.choice(c)
+        cap, ptr = sz // 16, b
+        if align_size(16 * cap) != sz:
+            return None
+    else:
+        cap, ptr = 0, 8
+    return [cap, ptr, n, rng.getrandbits(64), rng.getrandbits(64), rng.getrandbits(64)]
 
 
 def t_claims_from():
     E.reset()
     holes, live = rand_canon(full=rng.random() < 0.3)
     put_canon(holes, live)
-    slot, arr = SP + 8 * rng.randrange(0, 8), SP + 64 + 8 * rng.randrange(0, 8)
-    words = [rng.getrandbits(64) for _ in range(12)]
+    slot, arr = SP + 8 * rng.randrange(0, 6), SP + 64 + 8 * rng.randrange(0, 8)
+    c0, c1 = claim_words(live, 0), claim_words(live, 1)
+    if c0 is None or c1 is None:
+        return
+    words = c0 + c1
     for k, w in enumerate(words):
         E.poke(arr + 8 * k, w)
     r = go(F[ENTRY['claims_from']], [slot, arr])
@@ -201,10 +244,50 @@ def t_claims_from():
     got = [E.peek(p + 8 * k) for k in range(12)]
     if MUT == 'post-off':
         got[0] ^= 1
-    if (cap, ln) != (2, 2) or got != words or in_block(live, p, 1):
+    if (cap, ln) != (2, 2) or got != words:
         fail('post')
         return
+    if not check_new(res, live, [(p, 96)], 96, 96):
+        return
     bump('ok')
+
+
+def t_try_map():
+    E.reset()
+    holes, live = rand_canon(full=rng.random() < 0.4)
+    put_canon(holes, live)
+    n = rng.choice([0, 0, 1, 2, 3, 8])
+    lp = pick_in_live(live, 16 * n) if n else rng.choice([8, 16, SP + 512])
+    ml = rng.choice([0, 1, 2, 2, 2, 3])
+    mcap = ml + rng.choice([0, 0, 2])
+    mp = pick_in_live(live, 16 * mcap) if mcap else 8
+    if lp is None or mp is None:
+        return
+    low = [(E.peek(lp + 16 * k), E.peek(lp + 16 * k + 8)) for k in range(n)]
+    mem = [(E.peek(mp + 16 * k), E.peek(mp + 16 * k + 8)) for k in range(ml)]
+    res_, cap_, mh = SP + 8 * rng.randrange(0, 4), SP + 256, SP + 384
+    E.poke(cap_, rng.getrandbits(64)); E.poke(cap_ + 8, lp); E.poke(cap_ + 16, n); E.poke(cap_ + 24, mh)
+    E.poke(mh, mcap); E.poke(mh + 8, mp); E.poke(mh + 16, ml)
+    c0, c1 = (rng.choice([0, 1, 2, 3, rng.getrandbits(64)]) for _ in range(2))
+    r = go(F[ENTRY['try_map']], [res_, c0, c1, cap_])
+    P = 0 if n == 0 else 2 * align_size(16 * n)
+    failm = not (c0 < ml and c1 < ml)
+    res = check_heap(holes, live, lambda a: res_ <= a < res_ + 96, P, P, failm, r)
+    if res is None:
+        return
+    for k, col in enumerate((c0, c1)):
+        cap, p, ln, es = vec_e(res_ + 48 * k)
+        if (cap, ln) != (n, n) or es != [off(e) for e in low] or E.peek(res_ + 48 * k + 24) != col or \
+                (E.peek(res_ + 48 * k + 32), E.peek(res_ + 48 * k + 40)) != mem[col]:
+            fail('post', k, n)
+            return
+        if n and (in_block(live, p, 1) or p + align_size(16 * n) > res[1] + P):
+            fail('provenance', hex(p))
+            return
+    bs = [(E.peek(res_ + 8), align_size(16 * n)), (E.peek(res_ + 56), align_size(16 * n))] if n else []
+    if not check_new(res, live, bs, P, P):
+        return
+    bump('ok n=%d' % min(n, 2))
 
 
 def t_shifted():
@@ -237,6 +320,8 @@ def t_shifted():
     if ln != n or cap < n or es != [off(e_add(beta, f)) for f in fs]:
         fail('post', n)
         return
+    if not check_new(res, live, [(p, P)] if n else [], P, P):
+        return
     bump('ok n=%d' % min(n, 2))
 
 
@@ -267,6 +352,8 @@ def t_constraints():
     cap, p, ln, es = vec_e(slot)
     if ln != len(want) or cap < ln or es != [off(w) for w in want]:
         fail('post', op, n)
+        return
+    if not check_new(res, live, [(p, P)] if op == 4 else [], P, P):
         return
     bump('ok op=%s' % ('jump' if op == 4 else 'other'))
 
@@ -323,7 +410,7 @@ def t_form_eval():
     bump('ok')
 
 
-T = {'claim': t_claim, 'claims_from': t_claims_from, 'shifted': t_shifted, 'constraints': t_constraints,
+T = {'try_map': t_try_map, 'claim': t_claim, 'claims_from': t_claims_from, 'shifted': t_shifted, 'constraints': t_constraints,
      'form_eval': t_form_eval}
 for _ in range(N):
     T[MODE]()

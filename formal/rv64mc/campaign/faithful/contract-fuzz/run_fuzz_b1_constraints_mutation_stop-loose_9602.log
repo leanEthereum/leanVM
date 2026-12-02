@@ -1,0 +1,46 @@
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 no room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 no room False
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 no room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 no room True
+FAIL constraints stop halt2 no room True
+FAIL constraints stop halt2 no room True
+FAIL constraints stop halt2 no room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 no room False
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 no room False
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 room True
+FAIL constraints stop halt2 no room True
+FAIL constraints stop halt2 room True
+fuzz_b1 constraints n=200 seed=9602 mutation=stop-loose: FAIL=45 ok op=jump=32 ok op=other=123

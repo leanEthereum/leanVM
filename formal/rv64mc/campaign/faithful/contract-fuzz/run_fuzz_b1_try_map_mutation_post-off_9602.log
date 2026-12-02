@@ -1,0 +1,20 @@
+FAIL try_map post 0 1
+FAIL try_map post 0 3
+FAIL try_map post 0 3
+FAIL try_map post 0 3
+FAIL try_map post 0 3
+FAIL try_map post 0 3
+FAIL try_map post 0 2
+FAIL try_map post 0 1
+FAIL try_map post 0 3
+FAIL try_map post 0 3
+FAIL try_map post 0 2
+FAIL try_map post 0 2
+FAIL try_map post 0 1
+FAIL try_map post 0 2
+FAIL try_map post 0 3
+FAIL try_map post 0 2
+FAIL try_map post 0 3
+FAIL try_map post 0 2
+FAIL try_map post 0 3
+fuzz_b1 try_map n=200 seed=9602 mutation=post-off: FAIL=19 ok n=0=12 stop ok (fail)=160
