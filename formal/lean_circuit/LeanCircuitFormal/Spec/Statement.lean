@@ -1,6 +1,7 @@
 module
 
 public import Statement.LeanXmss
+public import Statement.LeanSphincs
 public import Statement.LeanDa
 
 /-!
@@ -61,6 +62,23 @@ def daStatementPreimage (commitment : Digest256) (z : LeanVM.Parameters.E) : Lis
 /-- **The digest of a LeanDA leaf's statement**, its public input. -/
 def daStatementDigest (commitment : Digest256) (z : LeanVM.Parameters.E) : Digest256 :=
   keccak256 (daStatementPreimage commitment z)
+
+/-- A leanSPHINCS claim's bytes: the public key's (seed, then root), then the message's. -/
+def sphincsClaimBytes (claim : Sphincs.PublicKey × HashSig.Message) : List UInt8 :=
+  claim.1.toBytes ++ HashSig.littleEndianBytes 32 claim.2
+
+/-- The bytes a leanSPHINCS claim list's digest hashes. -/
+def sphincsClaimListPreimage (claims : List (Sphincs.PublicKey × HashSig.Message)) : List UInt8 :=
+  claims.flatMap sphincsClaimBytes
+
+/-- **The statement of a leanSPHINCS leaf**: no leanXMSS claim, its leanSPHINCS claims, a zero DA
+part. -/
+def sphincsStatementPreimage (claims : List (Sphincs.PublicKey × HashSig.Message)) : List UInt8 :=
+  statementPreimage (keccak256 []) (keccak256 (sphincsClaimListPreimage claims)) (Vector.replicate 4 0)
+
+/-- **The digest of a leanSPHINCS leaf's statement**, its public input. -/
+def sphincsStatementDigest (claims : List (Sphincs.PublicKey × HashSig.Message)) : Digest256 :=
+  keccak256 (sphincsStatementPreimage claims)
 
 end LeanCircuitFormal
 

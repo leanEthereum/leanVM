@@ -4,6 +4,7 @@ public import LeanCircuitFormal.Spec.Theorems
 public import LeanCircuitFormal.Spec.Decode
 public import LeanCircuitFormal.Xmss
 public import LeanCircuitFormal.Da.Sem
+public import LeanCircuitFormal.Sphincs.Sem
 public import LeanCircuitFormal.Binding
 
 /-!
@@ -31,7 +32,8 @@ namespace LeanCircuitFormal
 
 /-- **The end theorems** of leanCircuit's leaves. -/
 theorem theorems_hold : Theorems :=
-  ⟨xmssLeafSound, xmssStatementBinds, Da.fixedDaLeafSound, fixedDaStatementBinds⟩
+  ⟨xmssLeafSound, xmssStatementBinds, Da.fixedDaLeafSound, fixedDaStatementBinds,
+    Sphincs.sphincsLeafSound, sphincsStatementBinds⟩
 
 /-! The build fails if an end theorem's axiom footprint ever grows beyond Lean's three standard
 axioms. -/

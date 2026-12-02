@@ -128,6 +128,31 @@ theorem fixedDaStatementBinds : FixedDaStatementBinds := by
       exact digestBytes_injective (List.append_cancel_left hp)
   · exact Or.inr (Or.inl ⟨hp, h⟩)
 
+theorem sphincsClaimBytes_injective : Function.Injective sphincsClaimBytes := by
+  rintro ⟨⟨s, r⟩, m⟩ ⟨⟨s', r'⟩, m'⟩ h
+  simp only [sphincsClaimBytes, Sphincs.PublicKey.toBytes, List.append_assoc] at h
+  obtain ⟨hs, h⟩ := List.append_inj h (by simp [HashSig.littleEndianBytes])
+  obtain ⟨hr, hm⟩ := List.append_inj h (by simp [HashSig.littleEndianBytes])
+  rw [littleEndianBytes_injective _ hs, littleEndianBytes_injective _ hr,
+    littleEndianBytes_injective _ hm]
+
+theorem sphincsClaimListPreimage_injective : Function.Injective sphincsClaimListPreimage :=
+  flatMap_injective (n := 64) (by decide)
+    (fun _ ↦ by simp [sphincsClaimBytes, Sphincs.PublicKey.toBytes, HashSig.littleEndianBytes])
+    sphincsClaimBytes_injective
+
+/-- **A leanSPHINCS leaf's statement digest binds its claims.** -/
+theorem sphincsStatementBinds : SphincsStatementBinds := by
+  intro claims claims' h
+  by_cases hp : sphincsStatementPreimage claims = sphincsStatementPreimage claims'
+  · by_cases hq : sphincsClaimListPreimage claims = sphincsClaimListPreimage claims'
+    · exact Or.inl (sphincsClaimListPreimage_injective hq)
+    · refine Or.inr (Or.inr ⟨hq, ?_⟩)
+      simp only [sphincsStatementPreimage, statementPreimage] at hp
+      exact digestBytes_injective
+        (List.append_cancel_left (List.append_cancel_right hp))
+  · exact Or.inr (Or.inl ⟨hp, h⟩)
+
 end LeanCircuitFormal
 
 end

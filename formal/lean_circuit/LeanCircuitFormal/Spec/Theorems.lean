@@ -3,6 +3,7 @@ module
 public import LeanCircuitFormal.Spec.Circuit
 public import LeanCircuitFormal.Spec.Statement
 public import LeanCircuit.Circuits.Xmss
+public import LeanCircuit.Circuits.Sphincs
 public import LeanCircuit.Circuits.FixedDa
 
 /-!
@@ -54,12 +55,32 @@ def FixedDaStatementBinds : Prop :=
         Collides (daStatementPreimage c z) (daStatementPreimage c' z') ∨
         Collides (daClaimPreimage c z) (daClaimPreimage c' z')
 
+/-- **The leanSPHINCS leaf is sound**: a witness that satisfies the circuit the generator emits for
+four signatures, on a public input, holds four leanSPHINCS claims and a signature verifying each
+under Keccak-256, and the public input is their statement's digest. -/
+def SphincsLeafSound : Prop :=
+  ∀ c, LeanCircuit.Circuits.Sphincs.buildSphincsCircuit 4 = .ok c →
+    ∀ (publicInput : LeanVM.Protocol.Digest256) (w : Witness), Satisfied c publicInput w →
+      ∃ claims : Fin 4 → Sphincs.PublicKey × HashSig.Message × Sphincs.Signature,
+        (∀ i, Sphincs.verifyWithKeccak (claims i).1 (claims i).2.1 (claims i).2.2 = true) ∧
+        publicInput = sphincsStatementDigest (List.ofFn fun i ↦ ((claims i).1, (claims i).2.1))
+
+/-- **A leanSPHINCS leaf's statement digest binds its claims**: two claim lists with one digest are
+one list, or the outer or the claim lists' preimages are a Keccak-256 collision. -/
+def SphincsStatementBinds : Prop :=
+  ∀ claims claims' : List (Sphincs.PublicKey × HashSig.Message),
+    sphincsStatementDigest claims = sphincsStatementDigest claims' →
+      claims = claims' ∨ Collides (sphincsStatementPreimage claims) (sphincsStatementPreimage claims') ∨
+        Collides (sphincsClaimListPreimage claims) (sphincsClaimListPreimage claims')
+
 /-- **The end theorems** of leanCircuit's leaves. -/
 structure Theorems : Prop where
   xmssLeafSound : XmssLeafSound
   xmssStatementBinds : XmssStatementBinds
   fixedDaLeafSound : FixedDaLeafSound
   fixedDaStatementBinds : FixedDaStatementBinds
+  sphincsLeafSound : SphincsLeafSound
+  sphincsStatementBinds : SphincsStatementBinds
 
 end LeanCircuitFormal
 
