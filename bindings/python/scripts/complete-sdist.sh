@@ -37,6 +37,8 @@ mkdir -p "$work/$name/formal/lean_sig_asm/rustc/asm"
 cp "$repo_dir/formal/lean_sig_asm/rustc/SHA256SUMS" "$work/$name/formal/lean_sig_asm/rustc/"
 cp "$repo_dir/formal/lean_sig_asm/rustc/asm/signatures-x86_64.s" \
    "$repo_dir/formal/lean_sig_asm/rustc/asm/signatures-aarch64.s" \
+   "$repo_dir/formal/lean_sig_asm/rustc/asm/wrapper-x86_64.s" \
+   "$repo_dir/formal/lean_sig_asm/rustc/asm/wrapper-aarch64.s" \
    "$work/$name/formal/lean_sig_asm/rustc/asm/"
 tar -czf "$sdist" -C "$work" "$name"
 echo "completed $sdist"

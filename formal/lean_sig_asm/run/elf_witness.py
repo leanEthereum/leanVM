@@ -669,7 +669,9 @@ theorem {p}_correct :
           (Native.SphincsVerifier.decodeSig {sig_vec_expr}.toList) then 1 else 0) ∧
         SameOutside {p}_state.dmem finalState.data.dmem
           (InRange (stackBottomAddr {p}_state sphincsStackSize) sphincsStackSize) ∧
-        CalleeSavedAndMemKept {p}_state finalState.data)
+        CalleeSavedAndMemKept {p}_state finalState.data ∧
+        finalState.data.zmms = {p}_state.zmms ∧
+        finalState.data.df = {p}_state.df)
       ⟨{p}_state, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := {p}_premises
   exact real_elf_verify_correct {pk_vec_expr} {msg_vec_expr} {sig_vec_expr}
@@ -694,7 +696,9 @@ theorem {p}_confined :
           (Native.SphincsVerifier.decodeSig {sig_vec_expr}.toList) then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState sphincsStackSize) sphincsStackSize) ∧
-        CalleeSavedAndMemKept confinedState finalState.data)
+        CalleeSavedAndMemKept confinedState finalState.data ∧
+        finalState.data.zmms = confinedState.zmms ∧
+        finalState.data.df = confinedState.df)
       ⟨confinedState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := {p}_premises
   exact real_elf_verify_confined {pk_vec_expr} {msg_vec_expr} {sig_vec_expr}
@@ -1205,7 +1209,9 @@ theorem real_elf_verify_correct
           (Native.SphincsVerifier.decodeSig sigBytes.toList) then 1 else 0) ∧
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottomAddr initState sphincsStackSize) sphincsStackSize) ∧
-        CalleeSavedAndMemKept initState finalState.data)
+        CalleeSavedAndMemKept initState finalState.data ∧
+        finalState.data.zmms = initState.zmms ∧
+        finalState.data.df = initState.df)
       ⟨initState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ :=
   @SphincsAsm.X64.theorems_hold.verifyCorrect realHost
     _ placed_sphincs _ placed_memcpy _ placed_memset
@@ -1242,7 +1248,9 @@ theorem real_elf_verify_confined
           (Native.SphincsVerifier.decodeSig sigBytes.toList) then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState sphincsStackSize) sphincsStackSize) ∧
-        CalleeSavedAndMemKept confinedState finalState.data)
+        CalleeSavedAndMemKept confinedState finalState.data ∧
+        finalState.data.zmms = confinedState.zmms ∧
+        finalState.data.df = confinedState.df)
       ⟨confinedState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ :=
   @SphincsAsm.X64.theorems_hold.verifyConfined realHost
     _ placed_sphincs _ placed_memcpy _ placed_memset

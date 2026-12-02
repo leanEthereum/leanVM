@@ -17,7 +17,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 native=$(cd "$here/../.." && pwd)
 out=$native/rustc/asm
 
-for asm in "$out"/signatures-{aarch64,x86_64}.s; do
+for asm in "$out"/signatures-{aarch64,x86_64}.s "$out"/wrapper-{aarch64,x86_64}.s; do
   [ -f "$asm" ] || { "$native/rustc/build.sh" >&2; break; }
 done
 
@@ -25,17 +25,18 @@ done
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 status=0
-for scheme in sphincs; do
+for spec in "sphincs:sphincs_verify:signatures:" "wrapper_bool:sphincs_verify_bool:wrapper:--allow-extern=sphincs_verify" "wrapper_checked:sphincs_verify_checked:wrapper:--allow-extern=sphincs_verify"; do
+  IFS=: read -r mode entry prefix extra <<<"$spec"
   for arch in arm x64; do
     case $arch in
-      arm) target=aarch64-unknown-linux-musl rustc=$out/signatures-aarch64.s ;;
-      x64) target=x86_64-unknown-linux-musl rustc=$out/signatures-x86_64.s ;;
+      arm) target=aarch64-unknown-linux-musl rustc=$out/${prefix}-aarch64.s ;;
+      x64) target=x86_64-unknown-linux-musl rustc=$out/${prefix}-x86_64.s ;;
     esac
-    "$native/.lake/build/bin/print-rustc-code-$arch" "$scheme" "$tmp/$scheme-$arch-ingested.s"
-    clang --target=$target -c "$tmp/$scheme-$arch-ingested.s" -o "$tmp/$scheme-$arch-ingested.o"
-    clang --target=$target -c "$rustc" -o "$tmp/$scheme-$arch-rustc.o"
-    entry=${scheme}_verify
-    python3 "$here/compare.py" --entry "$entry" "$tmp/$scheme-$arch-rustc.o" "$tmp/$scheme-$arch-ingested.o" || status=1
+    "$native/.lake/build/bin/print-rustc-code-$arch" "$mode" "$tmp/$mode-$arch-ingested.s"
+    clang --target=$target -c "$tmp/$mode-$arch-ingested.s" -o "$tmp/$mode-$arch-ingested.o"
+    clang --target=$target -c "$rustc" -o "$tmp/$mode-$arch-rustc.o"
+    # shellcheck disable=SC2086
+    python3 "$here/compare.py" --entry "$entry" $extra "$tmp/$mode-$arch-rustc.o" "$tmp/$mode-$arch-ingested.o" || status=1
   done
 done
 exit $status

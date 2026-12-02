@@ -3,6 +3,8 @@ module
 import Kraken.X64.PrintATT
 import NativeRustcX64.Code.Sphincs
 import NativeRustcX64.Code.SphincsAlign
+import NativeRustcX64.Wrapper.Code.Bool
+import NativeRustcX64.Wrapper.Code.Checked
 
 /-!
 # `print-rustc-code-x64`
@@ -44,6 +46,8 @@ def asmFile (code rodata : Program) (dataAlign : String → Nat) : Except String
 public def main (args : List String) : IO UInt32 := do
   let prog? : Option (Program × Program × (String → Nat)) := match args with
     | ["sphincs", _] => some (NativeRustcX64.Sphincs.code, NativeRustcX64.Sphincs.rodata, NativeRustcX64.Sphincs.dataAlign)
+    | ["wrapper_bool", _] => some (NativeRustcX64.Wrapper.Bool.code, [], fun _ => 0)
+    | ["wrapper_checked", _] => some (NativeRustcX64.Wrapper.Checked.code, [], fun _ => 0)
     | _ => none
   match prog?, args with
   | some (code, rodata, dataAlign), [_, path] =>
@@ -51,5 +55,5 @@ public def main (args : List String) : IO UInt32 := do
     | .ok s => IO.FS.writeFile path s; return 0
     | .error e => IO.eprintln e; return 1
   | _, _ =>
-    IO.eprintln "usage: print-rustc-code-x64 sphincs FILE.s"
+    IO.eprintln "usage: print-rustc-code-x64 (sphincs|wrapper_bool|wrapper_checked) FILE.s"
     return 2

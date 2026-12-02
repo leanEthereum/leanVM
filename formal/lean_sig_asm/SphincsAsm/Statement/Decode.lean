@@ -39,11 +39,29 @@ def DecodeSigInj : Prop :=
   ∀ a b : List UInt8, a.length = sigSize → b.length = sigSize →
     Native.SphincsVerifier.decodeSig a = Native.SphincsVerifier.decodeSig b → a = b
 
-/-- **Canonical wire-byte decoder injectivity theorems** for leanSPHINCS. -/
+/-- Canonical 32-byte public-key encoding round-trips through `decodePk`. -/
+def DecodePkEncodePk : Prop :=
+  ∀ pk : _root_.Sphincs.PublicKey,
+    Native.SphincsVerifier.decodePk (Native.SphincsVerifier.encodePk pk).toList = pk
+
+/-- Canonical 32-byte message encoding round-trips through `decodeMsg`. -/
+def DecodeMsgEncodeMsg : Prop :=
+  ∀ msg : HashSig.Message,
+    Native.SphincsVerifier.decodeMsg (Native.SphincsVerifier.encodeMsg msg).toList = msg
+
+/-- Canonical 7740-byte signature encoding round-trips through `decodeSig`. -/
+def DecodeSigEncodeSig : Prop :=
+  ∀ sig : _root_.Sphincs.Signature,
+    Native.SphincsVerifier.decodeSig (Native.SphincsVerifier.encodeSig sig).toList = sig
+
+/-- **Canonical wire-byte decoder injectivity and round-trip theorems** for leanSPHINCS. -/
 structure DecodeTheorems : Prop where
   decodePkInj : DecodePkInj
   decodeMsgInj : DecodeMsgInj
   decodeSigInj : DecodeSigInj
+  decodePkEncodePk : DecodePkEncodePk
+  decodeMsgEncodeMsg : DecodeMsgEncodeMsg
+  decodeSigEncodeSig : DecodeSigEncodeSig
 
 end SphincsAsm.Statement
 

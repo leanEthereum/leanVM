@@ -2,6 +2,7 @@ module
 
 public import Statement.LeanSphincs
 public import SphincsAsm.Statement.Decode
+public import SphincsAsm.Statement.SufCmaBytes
 public import Elf.Arm.Host
 public import Elf.Arm.Basic
 public import Elf.Arm.Data
@@ -16,6 +17,8 @@ public import NativeRustcArm.Code.Common.Memset
 public import NativeRustcArm.Code.Common.KeccakF
 public import NativeRustcArm.Code.Common.Update
 public import NativeRustcArm.Code.Common.Finalize
+public import NativeRustcArm.Wrapper.Code.Bool
+public import NativeRustcArm.Wrapper.Code.Checked
 
 /-!
 # End-theorem statements for the AArch64 rustc-compiled leanSPHINCS verifier
@@ -145,13 +148,207 @@ def VerifyConfined : Prop :=
         Saved confinedState finalState.data)
       ⟨confinedState, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩
 
-/-- **The end theorems of the AArch64 leanSPHINCS machine-code verifier.** -/
+/-- Total stack bytes below entry SP used by the AArch64 wrappers (`16 + 22192 = 22208`). -/
+abbrev wrapperStackSize : Nat := 16 + sphincsStackSize
+
+/-- Non-wrapping read-only byte buffer at `addr`, disjoint from the wrapper's stack span below entry SP. -/
+def WrapperReadOnlyBuf (dmem : DataMem) (addr : BitVec 64) (bytes : List UInt8)
+    (initState : MachineData) : Prop :=
+  BytesAt dmem addr bytes ∧ NoWrap addr bytes.length ∧
+    Apart addr bytes.length (stackBottom initState wrapperStackSize) wrapperStackSize
+
+/-- Confinement, correctness, and AAPCS64 ABI preservation of AArch64 `sphincs_verify_bool`. -/
+def WrapperBoolConfined : Prop :=
+  ∀ [NativeRustcArm.Host]
+    {kBool kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize : Nat}
+    (_hpBool : Placed NativeRustcArm.Wrapper.Bool.code kBool)
+    (_hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
+    (_hpMemcpy : Placed Common.Memcpy.code kMemcpy)
+    (_hpMemset : Placed Common.Memset.code kMemset)
+    (_hpKeccakF : Placed Common.KeccakF.code kKeccakF)
+    (_hpUpdate : Placed Common.Update.code kUpdate)
+    (_hpFinalize : Placed Common.Finalize.code kFinalize)
+    (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
+    (initState : MachineData)
+    (_hStackOk : StackOk initState wrapperStackSize)
+    (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
+    (_hLayerHeights : WrapperReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState)
+    (_hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
+    (_hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X1.toBitVec msgBytes.toList initState)
+    (_hSigBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X2.toBitVec sigBytes.toList initState),
+    let allowedRegions := [
+      (stackBottom initState wrapperStackSize, wrapperStackSize),
+      (initState.regs.X0.toBitVec, pkSize), (initState.regs.X1.toBitVec, msgSize),
+      (initState.regs.X2.toBitVec, sigSize),
+      (roundConstsAddr, roundConstsSize), (layerHeightsAddr, layerHeightsSize)]
+    let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
+    (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
+    Eventually (step1 NativeRustcArm.Host.exe)
+      (fun finalState ↦
+        finalState.pc = retOf confinedState ∧
+        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak
+          (Native.SphincsVerifier.decodePk pkBytes.toList)
+          (Native.SphincsVerifier.decodeMsg msgBytes.toList)
+          (Native.SphincsVerifier.decodeSig sigBytes.toList) then 1 else 0) ∧
+        SameOutside confinedState.dmem finalState.data.dmem
+          (InRange (stackBottom confinedState wrapperStackSize) wrapperStackSize) ∧
+        Saved confinedState finalState.data)
+      ⟨confinedState, label NativeRustcArm.Wrapper.Bool.entryLabel⟩
+
+/-- Invalid pointer/length rejection by AArch64 `sphincs_verify_checked`, confined to empty data memory. -/
+def WrapperCheckedInvalid : Prop :=
+  ∀ [NativeRustcArm.Host]
+    {kChk : Nat} (_hpChk : Placed NativeRustcArm.Wrapper.Checked.code kChk)
+    (initState : MachineData) (errCode : Nat)
+    (_hErr : Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
+      initState.regs.X2.toBitVec initState.regs.X3.toBitVec
+      initState.regs.X4.toBitVec initState.regs.X5.toBitVec = some errCode),
+    let confinedState := { initState with dmem := restrictMemory initState.dmem [] }
+    (∀ addr, confinedState.dmem.get? addr = none) ∧
+    Eventually (step1 NativeRustcArm.Host.exe)
+      (fun finalState ↦
+        finalState.pc = retOf confinedState ∧
+        finalState.data.regs.X0 = UInt64.ofNat errCode ∧
+        finalState.data.dmem = confinedState.dmem ∧
+        Saved confinedState finalState.data)
+      ⟨confinedState, label NativeRustcArm.Wrapper.Checked.entryLabel⟩
+
+/-- Valid pointer/length execution of AArch64 `sphincs_verify_checked`, composed with `verify_confined`. -/
+def WrapperCheckedValidConfined : Prop :=
+  ∀ [NativeRustcArm.Host]
+    {kChk kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize : Nat}
+    (_hpChk : Placed NativeRustcArm.Wrapper.Checked.code kChk)
+    (_hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
+    (_hpMemcpy : Placed Common.Memcpy.code kMemcpy)
+    (_hpMemset : Placed Common.Memset.code kMemset)
+    (_hpKeccakF : Placed Common.KeccakF.code kKeccakF)
+    (_hpUpdate : Placed Common.Update.code kUpdate)
+    (_hpFinalize : Placed Common.Finalize.code kFinalize)
+    (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
+    (initState : MachineData)
+    (_hValid : Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
+      initState.regs.X2.toBitVec initState.regs.X3.toBitVec
+      initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none)
+    (_hStackOk : StackOk initState wrapperStackSize)
+    (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
+    (_hLayerHeights : WrapperReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState)
+    (_hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
+    (_hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X2.toBitVec msgBytes.toList initState)
+    (_hSigBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X4.toBitVec sigBytes.toList initState),
+    let allowedRegions := [
+      (stackBottom initState wrapperStackSize, wrapperStackSize),
+      (initState.regs.X0.toBitVec, pkSize), (initState.regs.X2.toBitVec, msgSize),
+      (initState.regs.X4.toBitVec, sigSize),
+      (roundConstsAddr, roundConstsSize), (layerHeightsAddr, layerHeightsSize)]
+    let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
+    (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
+    Eventually (step1 NativeRustcArm.Host.exe)
+      (fun finalState ↦
+        finalState.pc = retOf confinedState ∧
+        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak
+          (Native.SphincsVerifier.decodePk pkBytes.toList)
+          (Native.SphincsVerifier.decodeMsg msgBytes.toList)
+          (Native.SphincsVerifier.decodeSig sigBytes.toList) then 0 else 1) ∧
+        SameOutside confinedState.dmem finalState.data.dmem
+          (InRange (stackBottom confinedState wrapperStackSize) wrapperStackSize) ∧
+        Saved confinedState finalState.data)
+      ⟨confinedState, label NativeRustcArm.Wrapper.Checked.entryLabel⟩
+
+/-- Full-memory correctness, write framing, and AAPCS64 ABI preservation of AArch64 `sphincs_verify_bool`. -/
+def WrapperBoolCorrect : Prop :=
+  ∀ [NativeRustcArm.Host]
+    {kBool kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize : Nat}
+    (_hpBool : Placed NativeRustcArm.Wrapper.Bool.code kBool)
+    (_hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
+    (_hpMemcpy : Placed Common.Memcpy.code kMemcpy)
+    (_hpMemset : Placed Common.Memset.code kMemset)
+    (_hpKeccakF : Placed Common.KeccakF.code kKeccakF)
+    (_hpUpdate : Placed Common.Update.code kUpdate)
+    (_hpFinalize : Placed Common.Finalize.code kFinalize)
+    (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
+    (initState : MachineData)
+    (_hStackOk : StackOk initState wrapperStackSize)
+    (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
+    (_hLayerHeights : WrapperReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState)
+    (_hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
+    (_hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X1.toBitVec msgBytes.toList initState)
+    (_hSigBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X2.toBitVec sigBytes.toList initState),
+    Eventually (step1 NativeRustcArm.Host.exe)
+      (fun finalState ↦
+        finalState.pc = retOf initState ∧
+        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak
+          (Native.SphincsVerifier.decodePk pkBytes.toList)
+          (Native.SphincsVerifier.decodeMsg msgBytes.toList)
+          (Native.SphincsVerifier.decodeSig sigBytes.toList) then 1 else 0) ∧
+        SameOutside initState.dmem finalState.data.dmem
+          (InRange (stackBottom initState wrapperStackSize) wrapperStackSize) ∧
+        Saved initState finalState.data)
+      ⟨initState, label NativeRustcArm.Wrapper.Bool.entryLabel⟩
+
+/-- Full-memory invalid pointer/length rejection by AArch64 `sphincs_verify_checked`. -/
+def WrapperCheckedInvalidCorrect : Prop :=
+  ∀ [NativeRustcArm.Host]
+    {kChk : Nat} (_hpChk : Placed NativeRustcArm.Wrapper.Checked.code kChk)
+    (initState : MachineData) (errCode : Nat)
+    (_hErr : Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
+      initState.regs.X2.toBitVec initState.regs.X3.toBitVec
+      initState.regs.X4.toBitVec initState.regs.X5.toBitVec = some errCode),
+    Eventually (step1 NativeRustcArm.Host.exe)
+      (fun finalState ↦
+        finalState.pc = retOf initState ∧
+        finalState.data.regs.X0 = UInt64.ofNat errCode ∧
+        SameOutside initState.dmem finalState.data.dmem (fun _ => False) ∧
+        Saved initState finalState.data)
+      ⟨initState, label NativeRustcArm.Wrapper.Checked.entryLabel⟩
+
+/-- Full-memory valid pointer/length execution of AArch64 `sphincs_verify_checked`. -/
+def WrapperCheckedValidCorrect : Prop :=
+  ∀ [NativeRustcArm.Host]
+    {kChk kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize : Nat}
+    (_hpChk : Placed NativeRustcArm.Wrapper.Checked.code kChk)
+    (_hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
+    (_hpMemcpy : Placed Common.Memcpy.code kMemcpy)
+    (_hpMemset : Placed Common.Memset.code kMemset)
+    (_hpKeccakF : Placed Common.KeccakF.code kKeccakF)
+    (_hpUpdate : Placed Common.Update.code kUpdate)
+    (_hpFinalize : Placed Common.Finalize.code kFinalize)
+    (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
+    (initState : MachineData)
+    (_hValid : Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
+      initState.regs.X2.toBitVec initState.regs.X3.toBitVec
+      initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none)
+    (_hStackOk : StackOk initState wrapperStackSize)
+    (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
+    (_hLayerHeights : WrapperReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState)
+    (_hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
+    (_hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X2.toBitVec msgBytes.toList initState)
+    (_hSigBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X4.toBitVec sigBytes.toList initState),
+    Eventually (step1 NativeRustcArm.Host.exe)
+      (fun finalState ↦
+        finalState.pc = retOf initState ∧
+        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak
+          (Native.SphincsVerifier.decodePk pkBytes.toList)
+          (Native.SphincsVerifier.decodeMsg msgBytes.toList)
+          (Native.SphincsVerifier.decodeSig sigBytes.toList) then 0 else 1) ∧
+        SameOutside initState.dmem finalState.data.dmem
+          (InRange (stackBottom initState wrapperStackSize) wrapperStackSize) ∧
+        Saved initState finalState.data)
+      ⟨initState, label NativeRustcArm.Wrapper.Checked.entryLabel⟩
+
+/-- **The end theorems of the AArch64 leanSPHINCS machine-code verifier and bindings wrappers.** -/
 structure Theorems : Prop where
   verifyCorrect : VerifyCorrect
   verifyConfined : VerifyConfined
   rcData : dataAt NativeRustcArm.roundConstantsLabel Sphincs.rodata = some roundConstsBytes
   lhData : dataAt NativeRustcArm.layerHeightsLabel Sphincs.rodata = some layerHeightsBytes
+  wrapperBoolConfined : WrapperBoolConfined
+  wrapperBoolCorrect : WrapperBoolCorrect
+  wrapperCheckedInvalid : WrapperCheckedInvalid
+  wrapperCheckedInvalidCorrect : WrapperCheckedInvalidCorrect
+  wrapperCheckedValidConfined : WrapperCheckedValidConfined
+  wrapperCheckedValidCorrect : WrapperCheckedValidCorrect
   decode : DecodeTheorems
+  byteSufCmaLift : ByteSufCmaLift
 
 end SphincsAsm.Statement.Arm
 

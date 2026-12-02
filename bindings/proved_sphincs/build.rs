@@ -12,6 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+#[allow(clippy::too_many_lines)]
 fn main() {
     println!("cargo:rustc-check-cfg=cfg(proved_sphincs_asm)");
     println!("cargo:rerun-if-changed=build.rs");
@@ -26,9 +27,17 @@ fn main() {
         return;
     }
 
-    let (asm_rel, clang_target) = match target_arch.as_str() {
-        "x86_64" => ("asm/signatures-x86_64.s", "x86_64-unknown-linux-musl"),
-        "aarch64" => ("asm/signatures-aarch64.s", "aarch64-unknown-linux-musl"),
+    let (asm_rel, wrapper_rel, clang_target) = match target_arch.as_str() {
+        "x86_64" => (
+            "asm/signatures-x86_64.s",
+            "asm/wrapper-x86_64.s",
+            "x86_64-unknown-linux-musl",
+        ),
+        "aarch64" => (
+            "asm/signatures-aarch64.s",
+            "asm/wrapper-aarch64.s",
+            "aarch64-unknown-linux-musl",
+        ),
         _ => return,
     };
 
@@ -36,51 +45,62 @@ fn main() {
     let rustc_dir = manifest_dir.join("../../formal/lean_sig_asm/rustc");
     let sha_path = rustc_dir.join("SHA256SUMS");
     let asm_path = rustc_dir.join(asm_rel);
+    let wrapper_path = rustc_dir.join(wrapper_rel);
     let build_sh = rustc_dir.join("build.sh");
     let toolchain_path = rustc_dir.join("rust-toolchain.toml");
 
     println!("cargo:rerun-if-changed={}", sha_path.display());
     println!("cargo:rerun-if-changed={}", asm_path.display());
+    println!("cargo:rerun-if-changed={}", wrapper_path.display());
     println!("cargo:rerun-if-changed={}", build_sh.display());
     println!("cargo:rerun-if-changed={}", toolchain_path.display());
 
     // Hybrid mode: assemble committed `asm/*.s` when present, or generate it on demand via
-    // `build.sh` when absent. Either way, `verify_sha256` pins the file to `SHA256SUMS`.
-    if !asm_path.exists() {
+    // `build.sh` when absent. Either way, `verify_sha256` pins both files to `SHA256SUMS`.
+    if !asm_path.exists() || !wrapper_path.exists() {
         let generated = Command::new("bash").arg(&build_sh).status();
         assert!(
             matches!(generated, Ok(status) if status.success()),
-            "{} is absent and {} failed ({generated:?}). Install the rustup toolchain in {} \
+            "{} or {} is absent and {} failed ({generated:?}). Install the rustup toolchain in {} \
              with targets x86_64-unknown-linux-musl and aarch64-unknown-linux-musl.",
             asm_path.display(),
+            wrapper_path.display(),
             build_sh.display(),
             toolchain_path.display(),
         );
     }
 
     verify_sha256(&sha_path, asm_rel, &asm_path);
+    verify_sha256(&sha_path, wrapper_rel, &wrapper_path);
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
     let obj_path = out_dir.join("proved_sphincs_asm.o");
+    let wrapper_obj_path = out_dir.join("proved_sphincs_wrapper.o");
     let archive_path = out_dir.join("libproved_sphincs.a");
 
     let clang = env::var("CLANG").unwrap_or_else(|_| "clang".to_owned());
     let llvm_objcopy = find_llvm_tool("LLVM_OBJCOPY", "llvm-objcopy");
     let llvm_ar = find_llvm_tool_or("LLVM_AR", "llvm-ar", "ar");
 
-    let mut clang_cmd = Command::new(&clang);
-    clang_cmd.arg(format!("--target={clang_target}"));
-    if target_arch == "x86_64" {
-        // Emit R_X86_64_GOTPCREL instead of GOTPCRELX so lld never rewrites proved GOT loads/calls
-        // into `lea` or `addr32 call`. Note: GNU ld.bfd can still relax R_X86_64_GOTPCREL on local
-        // or hidden symbols in both executables and `-shared` links unless `-Wl,--no-relax` is
-        // passed at link time.
-        clang_cmd.arg("-Wa,-mrelax-relocations=no");
+    for (src, obj, desc) in [
+        (&asm_path, &obj_path, "assemble proved leanSPHINCS assembly"),
+        (
+            &wrapper_path,
+            &wrapper_obj_path,
+            "assemble proved leanSPHINCS wrapper assembly",
+        ),
+    ] {
+        let mut clang_cmd = Command::new(&clang);
+        clang_cmd.arg(format!("--target={clang_target}"));
+        if target_arch == "x86_64" {
+            // Emit R_X86_64_GOTPCREL instead of GOTPCRELX so lld never rewrites proved GOT
+            // loads/calls into `lea` or `addr32 call`. Note: GNU ld.bfd can still relax
+            // R_X86_64_GOTPCREL on local or hidden symbols in both executables and `-shared` links
+            // unless `-Wl,--no-relax` is passed at link time.
+            clang_cmd.arg("-Wa,-mrelax-relocations=no");
+        }
+        run(clang_cmd.arg("-c").arg(src).arg("-o").arg(obj), desc);
     }
-    run(
-        clang_cmd.arg("-c").arg(&asm_path).arg("-o").arg(&obj_path),
-        "assemble proved leanSPHINCS assembly",
-    );
 
     run(
         Command::new(&llvm_objcopy)
@@ -97,12 +117,32 @@ fn main() {
         "localize non-entry symbols in proved_sphincs_asm.o",
     );
 
+    run(
+        Command::new(&llvm_objcopy)
+            .arg("--redefine-sym=sphincs_verify=__leanvm_proved_sphincs_verify")
+            .arg("--redefine-sym=sphincs_verify_bool=__leanvm_proved_sphincs_verify_bool")
+            .arg("--redefine-sym=sphincs_verify_checked=__leanvm_proved_sphincs_verify_checked")
+            .arg(&wrapper_obj_path),
+        "rename entry and callee symbols in proved_sphincs_wrapper.o",
+    );
+
+    run(
+        Command::new(&llvm_objcopy)
+            .arg("--keep-global-symbol=__leanvm_proved_sphincs_verify_bool")
+            .arg("--keep-global-symbol=__leanvm_proved_sphincs_verify_checked")
+            .arg("--set-symbol-visibility=__leanvm_proved_sphincs_verify_bool=hidden")
+            .arg("--set-symbol-visibility=__leanvm_proved_sphincs_verify_checked=hidden")
+            .arg(&wrapper_obj_path),
+        "hide wrapper entry symbols in proved_sphincs_wrapper.o",
+    );
+
     let _ = fs::remove_file(&archive_path);
     run(
         Command::new(&llvm_ar)
             .arg("rcs")
             .arg(&archive_path)
-            .arg(&obj_path),
+            .arg(&obj_path)
+            .arg(&wrapper_obj_path),
         "archive libproved_sphincs.a",
     );
 

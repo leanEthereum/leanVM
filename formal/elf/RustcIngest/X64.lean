@@ -38,3 +38,6 @@ public meta def x64 : Arch Instr ConstExpr where
 
 elab "ingest_x64 " ns:str path:str : command =>
   Ingest.elaborateModule x64 "x86_64" ns.getString path.getString
+
+elab "ingest_x64_fn " stem:str ns:str dir:str fnSym:str short:str : command =>
+  Ingest.elaborateSingleFn x64 stem.getString "x86_64" ns.getString dir.getString fnSym.getString short.getString

@@ -128,6 +128,16 @@ def functions (ls : Array String) : Except String (Array AsmFn) := do
         fns := fns.push { name, index := n.toNat!, lines := ls.extract i j }
         i := j
       else i := i + 1
+    | some name, none =>
+      if trimStr ls[i+1]! == ".cfi_startproc" then
+        let mut j := i + 2
+        while j < ls.size && !(trimStr ls[j]!).startsWith ".Lfunc_end" do j := j + 1
+        if j == ls.size then throw s!"{name}: no .Lfunc_end"
+        let endLabel := (labelOf? ls[j]!).getD ""
+        let n := (endLabel.drop ".Lfunc_end".length).toString
+        fns := fns.push { name, index := n.toNat!, lines := ls.extract i j }
+        i := j
+      else i := i + 1
     | _, _ => i := i + 1
   return fns
 

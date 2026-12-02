@@ -35,7 +35,7 @@ export RUSTUP_TOOLCHAIN
 unset RUSTC_BOOTSTRAP RUSTC_WRAPPER RUSTFLAGS
 
 # Sources relative to the repository, copied into both reproducibility check trees.
-sources=(crates/keccak256/src crates/lean_xmss/src crates/lean_sphincs/src formal/lean_sig_asm/rustc/xmss.rs formal/lean_sig_asm/rustc/sphincs.rs formal/lean_sig_asm/rustc/mem.rs formal/lean_sig_asm/rustc/runtime.rs formal/lean_sig_asm/rustc/signatures.rs)
+sources=(crates/keccak256/src crates/lean_xmss/src crates/lean_sphincs/src formal/lean_sig_asm/rustc/xmss.rs formal/lean_sig_asm/rustc/sphincs.rs formal/lean_sig_asm/rustc/mem.rs formal/lean_sig_asm/rustc/runtime.rs formal/lean_sig_asm/rustc/signatures.rs formal/lean_sig_asm/rustc/wrapper.rs)
 
 # build SRC OUT: writes the signatures assembly and its shared hashes.
 build() {
@@ -74,13 +74,15 @@ build() {
           --extern "lean_xmss=$deps/$target/liblean_xmss.rlib" \
           --extern "lean_sphincs=$deps/$target/liblean_sphincs.rlib" \
           --emit "link=$deps/$target/libsignatures.a,asm=$asm/signatures-$arch.s" "$entry"
+        rustc "${flags[@]}" --crate-type lib --crate-name sphincs_wrapper -C metadata=sphincs_wrapper \
+          --emit "asm=$asm/wrapper-$arch.s" formal/lean_sig_asm/rustc/wrapper.rs
       )
     done
   done
   rm -rf "$deps"
   (
     cd "$out"
-    sha256sum asm/signatures-{aarch64,x86_64}.s
+    sha256sum asm/signatures-{aarch64,x86_64}.s asm/wrapper-{aarch64,x86_64}.s
   ) >"$out/SHA256SUMS"
 }
 

@@ -1,6 +1,7 @@
 module
 
 public import Elf.ReadRegions
+public import Elf.MemMono
 public import Elf.ElfWitness
 public import RustcIngest.Core
 public import RustcIngest.Command

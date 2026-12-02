@@ -65,6 +65,20 @@ def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     | throwError "assembly no longer produces module {path}; run rustc/ingest/wrappers.sh"
   elaborateSource path source
 
+/-- Ingest one function from `rustc/asm/{stem}-{target}.s` directly into the current module. -/
+def elaborateSingleFn {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
+    (base : Arch I C) (stem target ns dir fnSym short : String) : CommandElabM Unit := do
+  let arch := { base with ns, labels := true }
+  let assembly ← IO.FS.readFile s!"rustc/asm/{stem}-{target}.s"
+  let fns ← IO.ofExcept (functions (assembly.splitOn "\n").toArray)
+  let some rawFn := fns.find? (fun f => f.name == fnSym)
+    | throwError "{stem}-{target}.s: missing function {fnSym}"
+  let names : Std.HashMap String String := ({} : Std.HashMap String String).insert fnSym short
+  let fn ← ingestFunction arch (← getEnv) names rawFn
+  let (files, _) := fnModules arch dir fn
+  for (p, src) in files do
+    elaborateSource p src
+
 end
 
 end Ingest

@@ -300,8 +300,9 @@ jobs:
           arch=${{ startsWith(matrix.platform.target, 'aarch64') && 'aarch64' || 'x86_64' }}
           tmp=$(mktemp -d)
           trap 'rm -rf "$tmp"' EXIT
-          (cd "$tmp" && "$llvm_bin/llvm-ar" x "$GITHUB_WORKSPACE/native/${{ matrix.platform.bundle_dir }}/liblean_pq_native.a" proved_sphincs_asm.o)
+          (cd "$tmp" && "$llvm_bin/llvm-ar" x "$GITHUB_WORKSPACE/native/${{ matrix.platform.bundle_dir }}/liblean_pq_native.a" proved_sphincs_asm.o proved_sphincs_wrapper.o)
           test -f "$tmp/proved_sphincs_asm.o"
+          test -f "$tmp/proved_sphincs_wrapper.o"
           extra=""
           if [ "$arch" = "x86_64" ]; then extra="-Wa,-mrelax-relocations=no"; fi
           clang --target="${arch}-unknown-linux-musl" $extra -c "formal/lean_sig_asm/rustc/asm/signatures-${arch}.s" -o "$tmp/ref.o"
@@ -311,7 +312,20 @@ jobs:
             --set-symbol-visibility=__leanvm_proved_sphincs_verify=hidden \
             "$tmp/ref.o"
           cmp "$tmp/proved_sphincs_asm.o" "$tmp/ref.o"
-          echo "OK: proved_sphincs_asm.o in liblean_pq_native.a matches signatures-${arch}.s byte-for-byte"
+          clang --target="${arch}-unknown-linux-musl" $extra -c "formal/lean_sig_asm/rustc/asm/wrapper-${arch}.s" -o "$tmp/ref_wrap.o"
+          "$llvm_bin/llvm-objcopy" \
+            --redefine-sym=sphincs_verify=__leanvm_proved_sphincs_verify \
+            --redefine-sym=sphincs_verify_bool=__leanvm_proved_sphincs_verify_bool \
+            --redefine-sym=sphincs_verify_checked=__leanvm_proved_sphincs_verify_checked \
+            "$tmp/ref_wrap.o"
+          "$llvm_bin/llvm-objcopy" \
+            --keep-global-symbol=__leanvm_proved_sphincs_verify_bool \
+            --keep-global-symbol=__leanvm_proved_sphincs_verify_checked \
+            --set-symbol-visibility=__leanvm_proved_sphincs_verify_bool=hidden \
+            --set-symbol-visibility=__leanvm_proved_sphincs_verify_checked=hidden \
+            "$tmp/ref_wrap.o"
+          cmp "$tmp/proved_sphincs_wrapper.o" "$tmp/ref_wrap.o"
+          echo "OK: proved_sphincs_asm.o and proved_sphincs_wrapper.o in liblean_pq_native.a match assembly byte-for-byte"
       - uses: actions/upload-artifact@v4
         with:
           name: zig-native-${{ matrix.platform.bundle_dir }}

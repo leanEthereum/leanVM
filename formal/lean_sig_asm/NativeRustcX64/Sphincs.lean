@@ -17,6 +17,7 @@ public import NativeRustcX64.KeccakF.Spec
 public import NativeRustcX64.Hasher.Update
 public import NativeRustcX64.Hasher.Finalize
 public import Elf.X64.Restrict
+public import Elf.X64.Frame
 
 /-!
 # The rustc-compiled leanSPHINCS verifier on x86-64 is correct
@@ -212,20 +213,24 @@ theorem verify_correct
         --    (including the return address at RSP, input buffers, .rodata, and GOT slots).
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottomAddr initState sphincsStackSize) sphincsStackSize) ∧
-        -- D. Callee-saved ABI preservation:
-        --    System V callee-saved registers (rbx, rbp, r12..r15) are unchanged and no mapped
-        --    data-memory byte becomes unmapped.
-        CalleeSavedAndMemKept initState finalState.data)
+        -- D. Callee-saved ABI preservation and unmodeled register preservation:
+        --    System V callee-saved registers (rbx, rbp, r12..r15), vector registers (zmms),
+        --    and direction flag (df) are unchanged, and no mapped data-memory byte becomes unmapped.
+        CalleeSavedAndMemKept initState finalState.data ∧
+        finalState.data.zmms = initState.zmms ∧
+        finalState.data.df = initState.df)
       -- Entry machine state: registers and data memory `initState`, PC at `sphincs_verify`.
       ⟨initState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
+  have hnoVerify : Sphincs.SphincsVerify.code.all noZmmsDf = true := by decide +kernel
+  have hnoMemcpy : Common.Memcpy.code.all noZmmsDf = true := by decide +kernel
+  have hnoMemset : Common.Memset.code.all noZmmsDf = true := by decide +kernel
+  have hnoKeccakF : Common.KeccakF.code.all noZmmsDf = true := by decide +kernel
+  have hnoUpdate : Common.Update.code.all noZmmsDf = true := by decide +kernel
+  have hnoFinalize : Common.Finalize.code.all noZmmsDf = true := by decide +kernel
   have hPkLen : pkBytes.toList.length = pkSize := pkBytes.length_toList
   have hMsgLen : msgBytes.toList.length = msgSize := msgBytes.length_toList
   have hSigLen : sigBytes.toList.length = sigSize := sigBytes.length_toList
   have hRet : retOf initState = retAddr := retOf_of_bytesAt_retAddr hRetAddr
-  rw [← hRet, ← NativeRustc.Sphincs.verify_decode_bytes pkBytes.toList msgBytes.toList sigBytes.toList
-    hPkLen hMsgLen hSigLen]
-  have hl := hVerify.label NativeRustcX64.Sphincs.SphincsVerify.entry_at
-  rw [hl, NativeRustcX64.Sphincs.SphincsVerify.entryOffset, Nat.add_zero]
   have hrc : RcAt initState sphincsStack := by
     obtain ⟨hb, hw, ha⟩ := hRoundConsts
     exact ⟨hb, by simpa [roundConstsSize_eq] using hw, by simpa [roundConstsSize_eq] using ha⟩
@@ -237,13 +242,31 @@ theorem verify_correct
   rw [hPkLen] at hpkw hpka
   rw [hMsgLen] at hmsgw hmsga
   rw [hSigLen] at hsigw hsiga
-  exact run_correct
-    ⟨initState, pkBytes.toList, msgBytes.toList, sigBytes.toList, hPkLen, hMsgLen, hSigLen,
-      kVerify⟩
-    hVerify (callees hMemcpy hMemset hKeccakF hUpdate hFinalize)
-    ⟨hStackOk, hrc, hlhb, hlhw, hlha, hpkb, hpkw, hpka, hmsgb, hmsgw, hmsga, hsigb, hsigw, hsiga,
-      hGotSlots⟩
-    Parse.parse_spec digest_spec fors_spec forsKey_spec encode_spec Chains.chainsSpec Tree.tree_spec
+  rename_i host
+  have hL : @instLabelsOfHost (stripZmmsDfHost host) = @instLabelsOfHost host :=
+    stripZmmsDfHost_labels host
+  have hpre : @Run.Pre
+      ⟨initState, pkBytes.toList, msgBytes.toList, sigBytes.toList, hPkLen, hMsgLen, hSigLen,
+        kVerify⟩ (@instLabelsOfHost (stripZmmsDfHost host)) :=
+    hL.symm ▸ ⟨hStackOk, hrc, hlhb, hlhw, hlha, hpkb, hpkw, hpka, hmsgb, hmsgw, hmsga,
+      hsigb, hsigw, hsiga, hGotSlots⟩
+  have hstrip := @verify_correct_of (stripZmmsDfHost host) kVerify
+    (hVerify.toStripZmmsDf hnoVerify)
+    (@callees (stripZmmsDfHost host) _ (hMemcpy.toStripZmmsDf hnoMemcpy)
+      _ (hMemset.toStripZmmsDf hnoMemset) _ (hKeccakF.toStripZmmsDf hnoKeccakF)
+      _ (hUpdate.toStripZmmsDf hnoUpdate) _ (hFinalize.toStripZmmsDf hnoFinalize))
+    (@Parse.parse_spec (stripZmmsDfHost host))
+    (@digest_spec (stripZmmsDfHost host))
+    (@fors_spec (stripZmmsDfHost host))
+    (@forsKey_spec (stripZmmsDfHost host))
+    (@encode_spec (stripZmmsDfHost host))
+    (@Chains.chainsSpec (stripZmmsDfHost host))
+    (@Tree.tree_spec (stripZmmsDfHost host))
+    pkBytes.toList msgBytes.toList sigBytes.toList hPkLen hMsgLen hSigLen initState hpre
+  have hlifted := Eventually.lift_stripZmmsDf hstrip
+  rw [hL, hRet] at hlifted
+  exact Eventually.mono hlifted fun st ⟨⟨h1, h2, h3, h4, h5⟩, hz, hd⟩ =>
+    ⟨h1, h2, h3, h4, h5, hz, hd⟩
 
 
 /-- Correctness with every byte outside the contract, ABI and loader regions unmapped.
@@ -313,8 +336,11 @@ theorem verify_confined
         -- C. Memory framing (no writes outside the `sphincsStackSize` bytes below entry RSP).
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState sphincsStackSize) sphincsStackSize) ∧
-        -- D. Callee-saved ABI preservation (rbx, rbp, r12..r15 and mapped memory kept).
-        CalleeSavedAndMemKept confinedState finalState.data)
+        -- D. Callee-saved ABI preservation and unmodeled register preservation
+        --    (rbx, rbp, r12..r15, zmms, df, and mapped memory kept).
+        CalleeSavedAndMemKept confinedState finalState.data ∧
+        finalState.data.zmms = confinedState.zmms ∧
+        finalState.data.df = confinedState.df)
       -- Entry machine state: restricted memory `confinedState`, PC at `sphincs_verify`.
       ⟨confinedState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
   dsimp only

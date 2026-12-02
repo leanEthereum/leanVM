@@ -225,7 +225,12 @@ def lean_files(top: str):
 
 
 def is_code_ingest_module(module: str) -> bool:
-    return module.startswith(("NativeRustcX64.Code.", "NativeRustcArm.Code."))
+    return module.startswith((
+        "NativeRustcX64.Code.",
+        "NativeRustcArm.Code.",
+        "NativeRustcX64.Wrapper.Code.",
+        "NativeRustcArm.Wrapper.Code.",
+    ))
 
 
 def allowed_in_statement(project: str, root: str, module: str, is_all: bool, from_code_ingest: bool = False) -> bool:

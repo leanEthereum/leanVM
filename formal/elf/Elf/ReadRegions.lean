@@ -7,7 +7,7 @@ namespace NativeRustc
 public section
 
 /-- The bytes in the listed regions, with modular machine addresses. -/
-def ReadRegions (areas : List (BitVec 64 × Nat)) (p : BitVec 64) : Prop :=
+@[expose] def ReadRegions (areas : List (BitVec 64 × Nat)) (p : BitVec 64) : Prop :=
   ∃ a ∈ areas, ∃ i < a.2, p = a.1 + BitVec.ofNat 64 i
 
 /-- Remove all data memory outside the listed regions. -/
