@@ -615,7 +615,8 @@ def io_ok(cap, f, segp, npt, pb):
     if cap.peek(sp + 0x230) != segp + 16 * (1 << (npt - pb)):
         return 'segments end'
     t = cap.peek(sp + 0x218)
-    if t % 8 or not in_window(t, 192) or [cap.peek(t + 8 * k) for k in range(24)] != RC[:24]:
+    if t % 8 or not in_window(t, 192) or t + 192 > STACKLIM or \
+            [cap.peek(t + 8 * k) for k in range(24)] != RC[:24]:
         return 'round constants table'
     product = read_es(cap, cap.peek(sp + 0x58), 47)
     pr = projected(mu_of(cap, f), product)

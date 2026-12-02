@@ -227,9 +227,10 @@ def C300 (V : Ent) (r : Reg → Word) (M : MachineState) : Prop :=
 /-! ## `iota` (labels 300 to 458) -/
 
 /-- **The round constants' table at `a`** (the static data's `KECCAK_RC`, 24 words): 8-aligned, its 192 bytes in a
-window (label 440 loads through it), each word the Model's. -/
-def RcTab (M : MachineState) (a : Word) : Prop :=
-  a.toNat % 8 = 0 ∧ inWindow a 192 = true ∧
+window (label 440 loads through it) below `lim` (the stack limit, so no frame store or callee reaches it), each
+word the Model's. -/
+def RcTab (lim : Word) (M : MachineState) (a : Word) : Prop :=
+  a.toNat % 8 = 0 ∧ inWindow a 192 = true ∧ a.toNat + 192 ≤ lim.toNat ∧
     ∀ k, k < 24 → M.getMem (a + BitVec.ofNat 64 (8 * k)) = Model.keccakRCRust.getD k 0#64
 
 /-- **`iota`'s state** after `eq_kernel(&point[pack_bits..])`: the segments' vector (`0x210` its pointer, its block
@@ -244,7 +245,7 @@ def Io (V : Ent) (product : List E) (t1 : Model.TState) (pcap : Nat) (pptr : Wor
     M.getMem (V.sl 0x210) = sptr ∧ M.getMem (V.sl 0x258) = 16#64 ∧
     M.getMem (V.sl 0x1f0) = (Model.limbs (Model.projectedRust V.c.mu product)).1 ∧
     M.getMem (V.sl 0x200) = (Model.limbs (Model.projectedRust V.c.mu product)).2 ∧
-    M.getMem (V.sl 0x228) = ~~~(BitVec.ofNat 64 V.step) ∧ RcTab M (M.getMem (V.sl 0x218)) ∧
+    M.getMem (V.sl 0x228) = ~~~(BitVec.ofNat 64 V.step) ∧ RcTab V.env.stackLimit M (M.getMem (V.sl 0x218)) ∧
     M.getMem (V.sl 0x220) = M.getMem (V.ca + BitVec.ofNat 64 (GenF.Layouts.KeccakClaim.weights +
       GenF.Layouts.Vec.ptr)) + 8#64 ∧
     M.getMem (V.sl 0x230) = sptr + BitVec.ofNat 64 (16 * 2 ^ (V.c.point.length - V.pb))
