@@ -27,7 +27,7 @@
 
   ## Main results
 
-  * `holesAt_congr`, `memNat_keep`, `memNat_word`, `allocAt_keep`, `allocAt_keep'`, `holesOk_of_canon`,
+  * `toNat_neg`, `holesAt_congr`, `memNat_keep`, `memNat_word`, `allocAt_keep`, `allocAt_keep'`, `holesOk_of_canon`,
     `canon_nodup`, `hole_free`
   * `alloc_step`, `dealloc_step`
   * `alloc_site`, `alloc_site_err`, `galloc_none_not_room`, `dealloc_site`, `deallocStop_false`
@@ -43,6 +43,11 @@ namespace Rv64mc.ProofF.Heap
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (HolesOk AffPost AffW)
 open Rv64mc.ProofF.Alloc.Hyps (DeallocPost DeallocW DeallocStop freed galloc_some)
+
+/-- `t - k` as a number, `c` the word `-k`. -/
+theorem toNat_neg {t c : Word} {k : Nat} (hc : c.toNat + k = 2 ^ 64) (hk : k ≤ t.toNat) :
+    (t + c).toNat = t.toNat - k := by
+  rw [BitVec.toNat_add]; omega
 
 /-! ## Offsets -/
 

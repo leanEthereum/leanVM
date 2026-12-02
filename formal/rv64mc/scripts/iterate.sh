@@ -65,7 +65,7 @@ if [ "${1:-}" = --init ]; then
   (cd "$t" && VERIFIER_SRC=$base/crates/verifier /usr/bin/time -f "$TIMEFMT" -o "$base/meta/regen.time" \
     scripts/regen.sh --legacy > "$base/meta/regen.txt" 2>&1)
   (cd "$t" && VERIFIER_SRC=$base/crates/verifier /usr/bin/time -f "$TIMEFMT" -o "$base/meta/layouts.time" \
-    scripts/type-layouts.sh > "$base/meta/layouts.txt" 2>&1)
+    scripts/type-layouts.sh --legacy > "$base/meta/layouts.txt" 2>&1)
   grep -E '^(changed|added|removed)	|^templates:' "$base/meta/regen.txt" > "$base/meta/templates.txt" || true
   build "$base" "$base/meta"
   "${py[@]}" report "$base/meta" base
@@ -125,7 +125,7 @@ echo "$lsdiff_files" > "$meta/patch-files"
   scripts/regen.sh --legacy > "$meta/regen.txt" 2>&1)
 grep -E '^(changed|added|removed)	|^templates:' "$meta/regen.txt" > "$meta/templates.txt" || true
 (cd "$t" && VERIFIER_SRC=$run/crates/verifier /usr/bin/time -f "$TIMEFMT" -o "$meta/layouts.time" \
-  scripts/type-layouts.sh > "$meta/layouts.txt" 2>&1)
+  scripts/type-layouts.sh --legacy > "$meta/layouts.txt" 2>&1)
 if cmp -s "$meta/old-Layouts.lean" "$t/Rv64mc/Gen/Layouts.lean"; then
   echo unchanged > "$meta/layouts-changed"
 else

@@ -105,7 +105,7 @@ model's result, apart from the other blocks in use (`deallocate_canon`, `dealloc
 theorem deallocH_of_specTC {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} (hae : env.alloc = AllocEnv.image)
     (hD : Alloc.Deallocate.DeallocSpecTC env p i need) : DeallocH env p i need := by
   intro l keep
-  refine Alloc.Hyps.HoldsTH.of_forall (X := Unit) (fun _ => hD l) fun _ regs m _ hP => ?_
+  refine HoldsTH.of_forall (X := Unit) (fun _ => hD l) fun _ regs m _ hP => ?_
   obtain ⟨h10, h12, h, live, rfl, hat, hb, rfl⟩ := hP
   have hc := hat.1.2.2.1
   obtain ⟨l', hd, hc', hbot, htop⟩ := deallocate_canon h.list live _ hc hb

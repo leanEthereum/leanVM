@@ -9,7 +9,7 @@
 
   ## Main definitions
 
-  * `CtxD`, `AbortsH`, `MGhost`, `MInv`
+  * `CtxD`, `MGhost`, `MInv`
 
   ## Main results
 
@@ -41,11 +41,6 @@ structure CtxD (env : EnvH) (l : HoleList) (regs : Reg → Word) (m : MachineSta
   stack : env.stackLimit.toNat + 80 ≤ top.toNat
   size : Sw.toNat = alignSize (regs .x13).toNat
   topw : tw.toNat = l.top
-
-/-- **A callee that ends the run**: from any state, it never returns and stops only with `a0 = 2` (the panic
-handler's `halt(ABORT)`). -/
-def AbortsH (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  HoldsTH env p i need (fun _ _ => True) (fun _ _ _ _ => False) (fun _ _ _ => False) (fun _ _ r' _ => r' .x10 = 2)
 
 /-- **The merge loop's ghost state** with `k` iterations left and the cursor at `cur`: the holes `pre` before it
 chained from `self`'s `next` word to the cell `e`, the cursor `h` and the holes after it from `e`, their shape, the

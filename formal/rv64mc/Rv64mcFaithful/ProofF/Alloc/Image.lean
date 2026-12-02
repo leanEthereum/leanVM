@@ -28,7 +28,7 @@ namespace Rv64mc.ProofF.Alloc
 
 open MachineChecked.RiscV.Lift Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT)
-open Rv64mc.ProofF.Alloc.Deallocate (DeallocSpecTC AbortsH)
+open Rv64mc.ProofF.Alloc.Deallocate (DeallocSpecTC)
 open Rv64mc.ProofF.BytecodeNew (MemcpyH)
 
 /-- **Every allocator contract holds at the faithful image**, on the image's allocator, from `memcpy`'s, `halt`'s and

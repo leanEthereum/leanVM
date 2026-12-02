@@ -1,4 +1,5 @@
-# The types whose layouts `scripts/type-layouts.sh` writes to Rv64mc/Gen/Layouts.lean (namespace Rv64mc.Layouts).
+# The types whose layouts `scripts/type-layouts.sh --legacy` writes to Rv64mc/Gen/Layouts.lean (namespace
+# Rv64mc.Layouts), for the legacy guest; layoutsF.txt names the faithful guest's.
 #
 #   dump NAME MODULE TYPE   the layout rustc computes for TYPE, as written in MODULE (a file of the verifier's no_std
 #                           copy, `main` for the guest's own), read from `#[rustc_dump_layout(debug)]`: size, alignment,

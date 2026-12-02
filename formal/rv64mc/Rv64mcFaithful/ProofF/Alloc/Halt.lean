@@ -21,7 +21,6 @@ import Rv64mc.TacticH.SymTH
 namespace Rv64mc.ProofF.Alloc.Halt
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift
-open Rv64mc.ProofF.Alloc.Deallocate (AbortsH)
 
 /-- **`halt` ends the run with `a0 = 2`**, and needs no stack. -/
 theorem halt {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : GenF.VerifierRv64.Halt.Link}

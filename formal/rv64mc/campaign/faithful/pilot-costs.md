@@ -81,8 +81,8 @@ As above: agent wall time is the harness's duration of each agent run; lines are
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | map and contract fuzz (C0) | all | 951 | | (Python, 938) | 35 min | | |
 | interface and model side (C-M) | | | `Cut`, `NewT`, `NewTSpec` | 668 + 359 + 1,013 | 41 min | under 200k | 3.5 s |
-| P-A front, outer loop, theorem | R0 to R7, R17 to R20 | 490 (133 dead stubs) | validation loop (149 instructions a pass), 6 allocator and callee sites, straight code | 2,095 | 137 min | `iv_ok` 2.47M (raise 3.7M) | 129 s, 8.6 GB |
-| P-B `group_by_word` | R8 to R11 | 186 new or re-proved, plus the pilot's 104-instruction sort reused | collect loop, idle passes, grouping loop with 4 allocator sites (a header inside a heap buffer) | 4,953 | 147 min, plus three forks (est. 1 to 3 h) | `grep_ok` 2.80M, `gnewA_ok` 2.53M | 120 s, 3.9 GB |
+| P-A front, outer loop, theorem | R0 to R7, R17 to R20 | 490 (133 dead stubs) | validation loop (149 instructions a pass), 6 allocator and callee sites, straight code | 2,095 | 137 min | `iv_ok` 2.47M (raise 3.7M); after W0 `iv_pre` 306k | 129 s, 8.6 GB; after W0 18 s, 4.6 GB |
+| P-B `group_by_word` | R8 to R11 | 186 new or re-proved, plus the pilot's 104-instruction sort reused | collect loop, idle passes, grouping loop with 4 allocator sites (a header inside a heap buffer) | 4,953 | 147 min, plus three forks (est. 1 to 3 h) | `grep_ok` 2.80M, `gnewA_ok` 2.53M; after W0 `grep_exit` 233k | 120 s, 3.9 GB; after W0 `GPush` 45 s, `GNew` 9 s |
 | P-C `block_members`' second half | R12 to R16 | 211 | six loops (two with real invariants), 10 allocator sites | 3,192 | 114 min | `map_step` 565k (raise 850k) | 28 s, 4.3 GB |
 | composition and image theorem (C-Z) | | | `Block`, `Total` | 59 + 140 | 11 min | 7k | 3.3 s |
 | the pilot's sort passes, reused | R9 | 104 | | about 2,090 | (pilot: about 60 min) | `copy_ok` 235k | 12 s |
@@ -103,10 +103,20 @@ The allocator rate is far above the pilot's "7 lines with a macro": an exact con
 
 ### Other measured costs
 
-- **The allocator** (Track B): `deallocate` 721 lines, 40 min (once the kernel's deep recursion was diagnosed); `__rust_alloc`, `finish_grow`, eight `grow_one` (one proof), `do_reserve`, `handle_error`: 2,129 lines, 148 min. `finish_grow` (97 instructions) needs 2M to 3M heartbeats and checks in 112 s at 8.9 GB.
+- **The allocator** (Track B): `deallocate` 721 lines, 40 min (once the kernel's deep recursion was diagnosed); `__rust_alloc`, `finish_grow`, eight `grow_one` (one proof), `do_reserve`, `handle_error`: 2,129 lines, 148 min. `finish_grow` (97 instructions) needed 2.8M to 3.0M heartbeats and checked in 115 s at 8.9 GB; after batch W0, 226k and 17 s at 4.4 GB.
 - **Infrastructure** (Track A): 1,678 lines added, 504 removed, 36 min.
 - **Review**: round 1 of tracks A and B: 8 min, clean (nine nits; their fix, 3 min for two small proofs and an agent, a few minutes for comments). Round 1 of track C: 10 min, one important finding (the defence did not cover the final commit) and eight nits; the fix round 10 min of agent time and one rebuild of the `BytecodeNew` cone (about 2 minutes). So review and fixes added about 5% to the batch's agent time; earlier waves' fix rounds were larger.
 - **Build**: a full rebuild of `Rv64mcFaithful` after a `CoreH` edit: 141 s wall, the heaviest modules about 2 minutes and at most 9 GB. Every executor run of 100 to 150 instructions stays under 30 s; the four declarations over 2M heartbeats are executor runs with several calls and up to 28 continuations, the signal to cut smaller.
+- **After batch W0** (the four cut, measured with `#count_heartbeats` under `Elab.async false`, `FinishGrow.total`'s before bisected): the cost was mostly not the executor runs. `gnewA_ok` and `grep_ok` spent it unfolding or re-elaborating `sortedPairs (blk ws ib)` (facts naming it in the run's context, `(sortedPairs ..)[t]` in statements); `FinishGrow.total` spent it on glue run under `all_goals` over about 27 goals and on `alloc_site` rebuilt per branch. Cures: clear such facts before a run and read them back after, state the list or the element as a variable with its equation, cut where per-branch work happens once.
+
+  | declaration | before | after (parts) | file check before, after |
+  | --- | --- | --- | --- |
+  | `iv_ok` | 2.47M | `iv_pre` 306k, `iv_free` 177k, `iv_outer` 94k | 119 s, 8.7 GB; 18 s, 4.6 GB |
+  | `gnewA_ok` | 2.53M | `gnew_call` 47k, `gnew_post` 40k, `gnew_tail` 37k | 111 s, 3.9 GB; 9 s, 3.9 GB |
+  | `grep_ok` | 2.81M | `grep_ok` 130k, `grep_exit` 233k | 121 s, 3.9 GB; 45 s, 3.9 GB |
+  | `FinishGrow.total` | 2.8M to 3.0M | `total` 226k, `fgc_tail` 153k, `fgc_realloc` 105k | 115 s, 8.9 GB; 17 s, 4.4 GB |
+
+  No declaration of `Rv64mcFaithful` now measures over about 1.1M: the largest are `Front/Valid`'s `body_ok` (1069k, raise 1.6M), `gpush_ok` (984k, raise 1.5M), `GGrow`'s grow step (791k) and `DoReserve.total` (600k to 800k, bisected). A full rebuild of `Rv64mcFaithful` after a `CoreH` edit (95 modules): 129 s wall, at most 5.1 GB a process. Slowest modules: `Front/Valid` 63 s (not a W0 target), `Group/GPush` 48 s, `Group/GGrow` 41 s, `Alloc/DoReserve` 32 s, `Members/RunMap` 30 s; `Front/Iv` and `Alloc/FinishGrow` 20 s.
 
 ### Re-projection of the waves (answering review P0, R1-3)
 

@@ -27,7 +27,7 @@
   * `blk_length`, `blk_getElem`, `blkAt_of_inputAt`, `slots_keep`
 -/
 
-import Rv64mcFaithful.ProofF.BytecodeNew.Group
+import Rv64mcFaithful.ProofF.BytecodeNew.Collect
 import Rv64mcFaithful.ProofF.BytecodeNew.Cut
 
 namespace Rv64mc.ProofF.BytecodeNew.Grp

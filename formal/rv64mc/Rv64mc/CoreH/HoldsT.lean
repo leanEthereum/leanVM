@@ -20,7 +20,9 @@
 
   ## Main results
 
-  * `HoldsTH.call`, `HoldsTH.mono_need`, `HoldsTH.mono_stop`, `HoldsTH.mono_post`
+  * `HoldsTH.call`, `HoldsTH.mono_need`, `HoldsTH.mono_stop`, `HoldsTH.mono_post`, `HoldsTH.mono_pre`
+  * `HoldsTH.of_forall_frame`, `HoldsTH.of_forall`: a contract quantified over a ghost gives one whose precondition
+    names it
   * `WindowsH.stack`, `stackObj`, `heap`, `heapObj`, `alloc`, `data`, `dataSub`, `noCodeAt`, `callee`, `after`
 -/
 
@@ -198,6 +200,57 @@ theorem mono_post (h : HoldsTH env p f need Pre Post W Stop)
       ⟨⟨ha, hf.mono (hW regs m · hpre.1.2.2.2.1), hs, hp regs m r' m' hpre.1.2.2.2.1 hq⟩, hc⟩)
     fun _ _ _ _ _ _ _ hst => hst
 
+/-- **A contract for every ghost `x` gives one whose precondition names some `x`**, the postcondition and the write
+set weakened together (the weakening reads the frame). The windows are available to the weakening. -/
+theorem of_forall_frame {X : Type} {Pre : X → (Reg → Word) → MachineState → Prop}
+    {Post Stop : X → (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
+    {W : X → (Reg → Word) → MachineState → Word → Prop} {Pre' : (Reg → Word) → MachineState → Prop}
+    {Post' Stop' : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
+    {W' : (Reg → Word) → MachineState → Word → Prop}
+    (h : ∀ x, HoldsTH env p f need (Pre x) (Post x) (W x) (Stop x))
+    (hc : ∀ top regs m, WindowsH env top m → Pre' regs m → ∃ x, Pre x regs m ∧
+      (∀ r' m', FrameW (W x regs m) m m' → Post x regs m r' m' → Post' regs m r' m' ∧ FrameW (W' regs m) m m') ∧
+      (∀ r' m', Stop x regs m r' m' → Stop' regs m r' m')) :
+    HoldsTH env p f need Pre' Post' W' Stop' := by
+  intro Q ret top rest regs m ⟨⟨he, hs, hst, hP, hal⟩, hw⟩ hstop hk
+  obtain ⟨x, hx, hpo, hS⟩ := hc top regs m hw hP
+  exact h x Q ret top rest regs m ⟨⟨he, hs, hst, hx, hal⟩, hw⟩
+    (fun fr st r' m' hs' ha => hstop fr st r' m' (hS r' m' hs') ha)
+    fun r' m' ⟨⟨ha, hf, hs', hq⟩, hc'⟩ => by
+      obtain ⟨hq', hf'⟩ := hpo r' m' hf hq
+      exact hk r' m' ⟨⟨ha, hf', hs', hq'⟩, hc'⟩
+
+/-- **A stronger precondition.** -/
+theorem mono_pre (h : HoldsTH env p f need Pre Post W Stop) {Pre' : (Reg → Word) → MachineState → Prop}
+    (hp : ∀ regs m, Pre' regs m → Pre regs m) : HoldsTH env p f need Pre' Post W Stop :=
+  Isa.TContract.mono h
+    (fun _ _ _ _ ⟨⟨he, hs, hst, hpr, hal⟩, hw⟩ => ⟨⟨he, hs, hst, hp _ _ hpr, hal⟩, hw⟩)
+    (fun _ _ _ _ _ _ _ hq => hq) fun _ _ _ _ _ _ _ hs => hs
+
+/-- **A contract for every ghost `x` gives one whose precondition names some `x`**, with that `x`'s postcondition,
+write set and stop weakened to ones that do not mention it. The windows are available to the weakening. -/
+theorem of_forall {X : Type} {Pre : X → (Reg → Word) → MachineState → Prop}
+    {Post Stop : X → (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
+    {W : X → (Reg → Word) → MachineState → Word → Prop} {Pre' : (Reg → Word) → MachineState → Prop}
+    {Post' Stop' : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
+    {W' : (Reg → Word) → MachineState → Word → Prop}
+    (h : ∀ x, HoldsTH env p f need (Pre x) (Post x) (W x) (Stop x))
+    (hc : ∀ top regs m, WindowsH env top m → Pre' regs m → ∃ x, Pre x regs m ∧
+      (∀ r' m', Post x regs m r' m' → Post' regs m r' m') ∧ (∀ a, W x regs m a → W' regs m a) ∧
+      (∀ r' m', Stop x regs m r' m' → Stop' regs m r' m')) :
+    HoldsTH env p f need Pre' Post' W' Stop' :=
+  of_forall_frame h fun top regs m hw hP =>
+    let ⟨x, hx, hpo, hW, hS⟩ := hc top regs m hw hP
+    ⟨x, hx, fun r' m' hf hq => ⟨hpo r' m' hq, hf.mono hW⟩, hS⟩
+
 end HoldsTH
+
+/-! ## Axioms -/
+
+/-- info: 'Rv64mc.HoldsTH.mono_pre' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms HoldsTH.mono_pre
+
+/-- info: 'Rv64mc.HoldsTH.of_forall' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms HoldsTH.of_forall
 
 end Rv64mc

@@ -30,7 +30,6 @@
 
   ## Main results
 
-  * `HoldsTH.of_forall`: a contract quantified over a ghost gives one whose precondition names it
   * `dealloc_allocAt`: a drop site's free of an owned block, on the model; `deallocPre_of_allocAt`: the
     precondition of `deallocate` at such a free
   * `growStep_post`, `growStep_some`: a grow's model step as a `PostRel`, and its success under `Room`
@@ -78,38 +77,6 @@ def oldBlocks (cap ptr sz : Nat) : List Hole := if cap = 0 then [] else [⟨ptr,
 def growLive (live : List Hole) (cap ptr sz p newCap : Nat) : List Hole :=
   if cap = 0 then ⟨p, alignSize (sz * newCap)⟩ :: live
   else (⟨p, alignSize (sz * newCap)⟩ :: live).erase ⟨ptr, alignSize (sz * cap)⟩
-
-/-! ## A ghost in the precondition -/
-
-/-- **A contract for every ghost `x` gives one whose precondition names some `x`**, with that `x`'s postcondition,
-write set and stop weakened to ones that do not mention it. The windows are available to the weakening. -/
-theorem HoldsTH.of_forall {X : Type} {env : EnvH} {p : Lprog (Op Reg) Reg} {f need : Nat}
-    {Pre : X → (Reg → Word) → MachineState → Prop}
-    {Post Stop : X → (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
-    {W : X → (Reg → Word) → MachineState → Word → Prop}
-    {Pre' : (Reg → Word) → MachineState → Prop}
-    {Post' Stop' : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
-    {W' : (Reg → Word) → MachineState → Word → Prop}
-    (h : ∀ x, HoldsTH env p f need (Pre x) (Post x) (W x) (Stop x))
-    (hc : ∀ top regs m, WindowsH env top m → Pre' regs m → ∃ x, Pre x regs m ∧
-      (∀ r' m', Post x regs m r' m' → Post' regs m r' m') ∧ (∀ a, W x regs m a → W' regs m a) ∧
-      (∀ r' m', Stop x regs m r' m' → Stop' regs m r' m')) :
-    HoldsTH env p f need Pre' Post' W' Stop' := by
-  intro Q ret top rest regs m ⟨⟨he, hs, hst, hP, hal⟩, hw⟩ hstop hk
-  obtain ⟨x, hx, hpo, hW, hS⟩ := hc top regs m hw hP
-  exact h x Q ret top rest regs m ⟨⟨he, hs, hst, hx, hal⟩, hw⟩
-    (fun fr st r' m' hs' ha => hstop fr st r' m' (hS r' m' hs') ha)
-    fun r' m' ⟨⟨ha, hf, hs', hq⟩, hc'⟩ => hk r' m' ⟨⟨ha, hf.mono hW, hs', hpo r' m' hq⟩, hc'⟩
-
-/-- **A write set owning more is larger.** -/
-theorem HeapW.mono_own {env : EnvH} {live own own' : List Hole} {Out : (Reg → Word) → MachineState → Word → Prop}
-    {regs : Reg → Word} {m : MachineState} (ho : ∀ b ∈ own, b ∈ own') {a : Word}
-    (h : HeapW env live own Out regs m a) : HeapW env live own' Out regs m a := by
-  rcases h with h | h | h | ⟨h₁, h₂, hp⟩
-  · exact Or.inl h
-  · exact Or.inr (Or.inl h)
-  · exact Or.inr (Or.inr (Or.inl h))
-  · exact Or.inr (Or.inr (Or.inr ⟨h₁, h₂, fun ⟨b, hb, hbo, hm⟩ => hp ⟨b, hb, fun h => hbo (ho b h), hm⟩⟩))
 
 /-! ## `HoleList::deallocate` -/
 
@@ -533,9 +500,6 @@ theorem FinishGrowSpecT.summary {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : 
     rw [hn] at hr; cases hr
 
 /-! ## Axioms -/
-
-/-- info: 'Rv64mc.ProofF.Alloc.Hyps.HoldsTH.of_forall' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms HoldsTH.of_forall
 
 /-- info: 'Rv64mc.ProofF.Alloc.Hyps.dealloc_allocAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms dealloc_allocAt
