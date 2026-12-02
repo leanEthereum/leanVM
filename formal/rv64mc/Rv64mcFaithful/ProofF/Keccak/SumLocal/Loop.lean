@@ -104,26 +104,27 @@ theorem slice_chain {env : EnvH} {top : Word} {m M : MachineState}
     {a len : Word} {xs : List E} (h : ESliceH env top a len xs m) (v1 v2 : Word) :
     ESliceH env (top + 18446744073709551456#64) a len xs
       ((M.setMem (top + 18446744073709551496#64) v1).setMem (top + 18446744073709551504#64) v2) := by
-  obtain ⟨⟨hl, he⟩, ha, hw⟩ := h
+  obtain ⟨hl, he, hw⟩ := h
   have e := toNat_neg (t := top) (c := 18446744073709551456#64) (k := 160) rfl (by omega)
-  refine ⟨⟨hl, ?_⟩, ha, ?_⟩
-  · rcases hw with rfl | ⟨-, ho⟩
+  refine ⟨hl, ?_, ?_⟩
+  · rcases hw with rfl | ⟨-, -, ho⟩
     · exact ⟨by simpa using he.1, nofun⟩
-    · exact he.keep (keep_chain hfr ht (by simpa [Layouts.E.byteSize] using ho) v1 v2)
-  · rcases hw with rfl | ⟨hw, ho⟩
+    · exact EListAt.keep (m := m) he (keep_chain hfr ht (by simpa [Layouts.E.byteSize] using ho) v1 v2)
+  · rcases hw with rfl | ⟨ha, hw, ho⟩
     · exact .inl rfl
-    · exact .inr ⟨hw, by rw [e]; omega⟩
+    · exact .inr ⟨ha, hw, by simp only [GenF.Layouts.E.byteSize] at ho ⊢; rw [e]; omega⟩
 
 /-- **Chunk `j` as `dot`'s slice**, its length the elements left up to 64. -/
 theorem chunk_slice {env : EnvH} {top P : Word} {m : MachineState} {ws : List E}
     (h : ESliceH env top P (BitVec.ofNat 64 ws.length) ws m) {j : Nat} (hj : 64 * j < ws.length) :
     ESliceH env top (P + BitVec.ofNat 64 (1024 * j)) (BitVec.ofNat 64 (chunk ws j).length) (chunk ws j) m := by
-  obtain ⟨⟨-, he⟩, ha, hw⟩ := h
-  rcases hw with hw | ⟨hw, ho⟩
+  obtain ⟨-, he, hw⟩ := h
+  rcases hw with hw | ⟨ha, hw, ho⟩
   · subst hw; simp at hj
+  simp only [GenF.Layouts.E.byteSize] at hw ho
   have hcl := chunk_length ws j
   obtain ⟨hw', e⟩ := win_sub (o := 1024 * j) (w := 16 * (chunk ws j).length) hw (by rw [hcl]; omega)
-  refine ⟨⟨by simp, chunk_at he j⟩, by rw [e]; omega, .inr ⟨hw', by rw [e]; omega⟩⟩
+  exact ⟨by simp, chunk_at he j, .inr ⟨by rw [e]; omega, hw', by simp only [GenF.Layouts.E.byteSize]; rw [e]; omega⟩⟩
 
 /-- The running sum's low word, after its two stores. -/
 theorem acc_lo {top : Word} (ht : 160 ≤ top.toNat) (M : MachineState) (v1 v2 : Word) :

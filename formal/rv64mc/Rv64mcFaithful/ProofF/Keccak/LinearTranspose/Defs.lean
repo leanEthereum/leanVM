@@ -5,9 +5,10 @@
   (`Rv64mc.GenF.Verifier.Keccak.LinearTransposeE`, 203 instructions, a frame of `30816` bytes), owned by track K
   (wave K1), over the heap framework (`CoreH/Contract.lean`).
 
-  **Arguments.** The result's slot (`sret`) in `a0`: 8-aligned, its `24` bytes on the caller's stack (`SlotOk`). The
-  slice `w` at `(a1, a2)` (`Callees.ESliceH`, track F's slice: the elements' limbs, the pointer 8-aligned, the bytes
-  in a window and outside the callee's stack). The call consumes nothing (`own = []`).
+  **Arguments.** The result's slot (`sret`) in `a0`: 8-aligned, its `24` bytes on the caller's stack
+  (`Shared.VecSlotOk`). The slice `w` at `(a1, a2)` (`Callees.ESliceH`, track F's slice: the elements' limbs and,
+  unless it is empty, the pointer 8-aligned and the bytes in a window and outside the callee's stack). The call
+  consumes nothing (`own = []`).
 
   **Result, two-sided** (`WFcommon.md` 3): a return implies `Model.linearTransposeRust w = some v`, the slot then
   holding a `Vec<E>` of `v` (`EVecAtH`) whose buffer is one fresh block (`bufs`, not in the entry's live set), the
@@ -22,31 +23,27 @@
 
   ## Main definitions
 
-  * `SlotOk`, `LtPre`, `LtPost`, `LtOut`, `ltP`, `LtFail`, `LinearTransposeC`, `DataWords`, `LtDataAt`, `LtData`
+  * `LtPre`, `LtPost`, `LtOut`, `ltP`, `LtFail`, `LinearTransposeC`, `DataWords`, `LtDataAt`, `LtData`
 -/
 
 import Rv64mc.CoreH.Contract
 import Rv64mc.Model.KeccakGkr
 import Rv64mc.GenF.Link.Verifier.Keccak
-import Rv64mcFaithful.ProofF.Shared.Repr.Vec
+import Rv64mcFaithful.ProofF.Shared.Repr.Keccak
+import Rv64mcFaithful.ProofF.Keccak.Data
 import Rv64mcFaithful.ProofF.Keccak.Callees
 
 namespace Rv64mc.ProofF.Keccak.LinearTranspose
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.ProofF.Shared (EVecAtH)
+open Rv64mc.ProofF.Shared (EVecAtH VecSlotOk)
 open Rv64mc.ProofF.Keccak.Callees (ESliceH)
-
-/-- **The result's slot** at `a0`: 8-aligned, its `24` bytes on the caller's stack. -/
-def SlotOk (regs : Reg → Word) : Prop :=
-  (regs .x10).toNat % 8 = 0 ∧ (regs .x2).toNat ≤ (regs .x10).toNat ∧
-    (regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ 0xc0000000
 
 /-- **`linear_transpose`'s precondition** for the weights `ws`: it consumes nothing, `w`'s slice at `(a1, a2)`, the
 slot at `a0`. -/
 def LtPre (env : EnvH) (ws : List E) (_live own : List Hole) (_τ : Nat) (regs : Reg → Word) (m : MachineState) :
     Prop :=
-  own = [] ∧ ESliceH env (regs .x2) (regs .x11) (regs .x12) ws m ∧ SlotOk regs
+  own = [] ∧ ESliceH env (regs .x2) (regs .x11) (regs .x12) ws m ∧ VecSlotOk regs
 
 /-- **`linear_transpose`'s result, two-sided**: the Model has a value `v`, the slot holds a `Vec<E>` of `v` owning
 `bs`, fresh, and the live set on return is `bs ++ live`. -/
@@ -87,7 +84,17 @@ def LtDataAt (env : EnvH) (L : GenF.Verifier.Keccak.LinearTransposeE.Link) : Pro
     DataWords env L.d_c100_179d68cc.addr T.d_c100_179d68cc_words ∧
     DataWords env L.d_c8_e5d50e4a.addr T.d_c8_e5d50e4a_words
 
-/-- **`linear_transpose`'s tables in the image's static data**, at the image's link. An environment fact. -/
-def LtData (env : EnvH) : Prop := LtDataAt env T.link
+/-- **`linear_transpose`'s tables in the image's static data**, at the image's link: `KECCAK_PI`, `KECCAK_RHO`, and
+the divide-by-5 multiplier (`DivFiveData`, stated once for track K). An environment fact. -/
+def LtData (env : EnvH) : Prop :=
+  DataWords env T.link.d_c200_f4afdee4.addr T.d_c200_f4afdee4_words ∧
+    DataWords env T.link.d_c100_179d68cc.addr T.d_c100_179d68cc_words ∧ DivFiveData env
+
+/-- `LtData` is `LtDataAt` at the image's link. -/
+theorem LtData.at {env : EnvH} (h : LtData env) : LtDataAt env T.link := by
+  refine ⟨h.1, h.2.1, fun k hk => ?_⟩
+  have hk0 : k = 0 := by simpa [T.d_c8_e5d50e4a_words] using hk
+  subst hk0
+  exact h.2.2
 
 end Rv64mc.ProofF.Keccak.LinearTranspose

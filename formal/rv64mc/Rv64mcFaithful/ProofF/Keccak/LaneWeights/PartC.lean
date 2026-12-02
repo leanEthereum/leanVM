@@ -7,19 +7,17 @@
 
   ## Main results
 
-  * `ofNat_succ`, `partC`
+  * `partC`
 -/
 
 import Rv64mcFaithful.ProofF.Keccak.LaneWeights.PartA
+import Rv64mcFaithful.ProofF.BytecodeNew.Members.RunOrder
 
 namespace Rv64mc.ProofF.Keccak.LaneWeights
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Field LeanVM.Parameters
 open Rv64mc.GenF.Core.Array.TryFromFnNeverShortCircuHc949fc7d (Link tmpl)
-
-theorem ofNat_succ (j : Nat) : BitVec.ofNat 64 j + 1#64 = BitVec.ofNat 64 (j + 1) := by
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; simp
+open Rv64mc.ProofF.BytecodeNew.Members (ofNat_succ)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need needC needM : Nat} {top ret : Word}
   {m : MachineState} {regs : Reg → Word} {eqLane : List E} {beta : E} {Q : State rvIsa → Prop} {rest : List Frame}

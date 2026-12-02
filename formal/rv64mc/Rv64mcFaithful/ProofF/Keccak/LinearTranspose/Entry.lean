@@ -11,6 +11,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Keccak.LinearTranspose.Fill
+import Rv64mcFaithful.ProofF.BytecodeNew.Front.Pro
 
 namespace Rv64mc.ProofF.Keccak.LinearTranspose
 
@@ -18,11 +19,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Heap Rv64mc.Heap.
 open Rv64mc.GenF.Verifier.Keccak.LinearTransposeE (Link tmpl)
 open Rv64mc.ProofF.Keccak.Callees (ESliceH MemsetGH)
 open Rv64mc.Proof.Runtime.SavedT (Saved)
-
-/-- A store at another offset from the same base. -/
-theorem getMem_setMem_off {M : MachineState} {t c d v : Word} (h : c ≠ d) :
-    (M.setMem (t + d) v).getMem (t + c) = M.getMem (t + c) :=
-  MachineState.getMem_setMem_ne fun he => h ((BitVec.add_right_inj t).1 he)
+open Rv64mc.ProofF.BytecodeNew.Front (getMem_setMem_off)
 
 /-- A frame on the stack keeps the static data. -/
 theorem static_of_stk {env : EnvH} {top : Word} {m M : MachineState} (hf : FrameW (StkW env top) m M)
@@ -55,15 +52,15 @@ theorem entry (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
   have htl := hW.top_le
   have hlim : env.stackLimit.toNat + 30816 ≤ (regs .x2).toNat := by omega
   have hlen : regs .x12 = 1600#64 → ws.length = 1600 := fun h => by
-    have e := hsl.1.1
-    rw [h, List.length_map] at e
+    have e := hsl.1
+    rw [h] at e
     have := congrArg BitVec.toNat e
     simp only [BitVec.toNat_ofNat] at this
     have : ws.length < 2 ^ 64 := by
-      have := hsl.1.2.1; simp only [List.length_map, Layouts.E.byteSize] at this; omega
+      have := hsl.2.1.1; simp only [List.length_map, GenF.Layouts.E.byteSize] at this; omega
     omega
   rv_symTH hp stop [64] with [hL, hlim] using [hms, haf]
-  · exact hstop fun h => hc (by rw [hsl.1.1, List.length_map, h])
+  · exact hstop fun h => hc (by rw [hsl.1, h])
   · -- the memory after the prologue's stores and `memset`
     have e30816 : (regs .x2 + 18446744073709520800#64).toNat = (regs .x2).toNat - 30816 :=
       toNat_off rfl (by omega)

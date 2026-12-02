@@ -87,6 +87,8 @@ def inhole(hs, a): return any(b <= a < b + s for b, s in hs)
 def place_slice(hs, n):
     """A slice of `n` `E`s, 8-aligned, outside every hole and the callee's stack (`ESliceH`)."""
     sz = 16 * n
+    if n == 0 and rng.random() < 0.5:
+        return 'any', rng.getrandbits(64)  # an empty slice asks nothing of its pointer (`ESliceH`)
     for _ in range(100):
         k = rng.choice(['heap', 'heap', 'input', 'stack', 'data'])
         if k == 'heap': p = BOT + 8 * rng.randrange(0, 1 << 20)

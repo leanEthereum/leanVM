@@ -22,11 +22,13 @@ import Rv64mc.CoreH.HoldsT
 import Rv64mc.TacticH.SymTH
 import Rv64mc.GenF.Link.Core
 import Rv64mcFaithful.ProofF.BytecodeNew.Cut
+import Rv64mcFaithful.ProofF.BytecodeNew.Front.Pro
 
 namespace Rv64mc.ProofF.Keccak.ZipNew
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift
 open Rv64mc.ProofF.BytecodeNew (ReadOk DstOk)
+open Rv64mc.ProofF.BytecodeNew.Front (getMem_setMem_off)
 open Rv64mc.GenF.Core.Iter.Adapters.Zip.ZipChunksEIterE.AsZipImplChunksEIterE.New (Link tmpl)
 
 /-- The `Zip`'s `len`: `min(len.div_ceil(chunk), (end - ptr) / 16)`. -/
@@ -93,15 +95,10 @@ theorem chunks_size (len cs : Word) (hc : cs ≠ 0#64) :
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link}
 
-/-- A store at an offset from a base, read at another. -/
-theorem getMem_off_off {M : MachineState} {t c d v : Word} (h : c ≠ d) :
-    (M.setMem (t + d) v).getMem (t + c) = M.getMem (t + c) :=
-  MachineState.getMem_setMem_ne fun he => h ((BitVec.add_right_inj t).1 he)
-
 /-- A store at an offset from a base, read at the base. -/
 theorem getMem_off_base {M : MachineState} {t d v : Word} (h : 0#64 ≠ d) :
     (M.setMem (t + d) v).getMem t = M.getMem t := by
-  simpa using getMem_off_off (t := t) (v := v) (M := M) h
+  simpa using getMem_setMem_off (t := t) (v := v) (M := M) h
 
 /-- **`zipLen` at the image's values**: the stored `len` is the smaller of the chunk count `A` (`chunks_size`) and
 the `Iter`'s size, whichever branch the comparison took. -/
@@ -152,7 +149,7 @@ theorem total (hp : p[i]? = some (tmpl L)) (need : Nat) : ZipNewC env p i need :
          MachineState.getMem_setMem_ne (hne 24#64 (by decide)), MachineState.getMem_setMem_ne (hne 16#64 (by decide)),
          MachineState.getMem_setMem_ne (hne 8#64 (by decide)),
          MachineState.getMem_setMem_ne (by simpa using hne 0#64 (by decide))])
-    | (simp (disch := decide) only [getMem_off_off, getMem_off_base, MachineState.getMem_setMem_eq]; done)
+    | (simp (disch := decide) only [getMem_setMem_off, getMem_off_base, MachineState.getMem_setMem_eq]; done)
     | (rw [MachineState.getMem_setMem_eq]
        exact zipLen_eq hpre_9 rfl (by first
          | exact .inl ⟨hc_1, .inl ⟨hc, rfl⟩⟩ | exact .inl ⟨hc_1, .inr ⟨hc, rfl⟩⟩

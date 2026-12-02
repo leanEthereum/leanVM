@@ -76,7 +76,8 @@ def segments_model(d):
 def t_segments():
     E.reset()
     k = rng.random()
-    d = rng.randrange(0, 30) if k < 0.6 else rng.getrandbits(64) if k < 0.8 else rng.choice([1 << 63, (1 << 63) + 1, 2 ** 64 - 1, 25])
+    d = (rng.randrange(0, 30) if k < 0.6 else rng.getrandbits(64) if k < 0.8
+         else rng.choice([1 << 63, (1 << 63) + 1, 2 ** 64 - 1, 25]))
     kd, a = rand_rd(); a &= ~7
     E.poke(a, rng.getrandbits(64)); E.poke(a + 8, d)
     r = go(F['segments'], [a])

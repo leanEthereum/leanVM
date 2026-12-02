@@ -16,6 +16,7 @@ namespace Rv64mc.ProofF.Keccak.LaneWeights
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Field LeanVM.Parameters
 open Rv64mc.GenF.Core.Array.TryFromFnNeverShortCircuHc949fc7d (Link tmpl)
+open Rv64mc.ProofF.BytecodeNew.Members (ofNat_le)
 
 /-- An element's address, `a + (k << 4)`. -/
 theorem toNat_elem {a : Word} {k : Nat} (hk : k < 2 ^ 32) (h : a.toNat + 16 * k < 2 ^ 64) :
@@ -62,7 +63,10 @@ theorem partB (F : Fx env p i L need needC needM top m regs eqLane beta) {j : Na
   have hcode := hS.2.2.2.2
   have hstat := hS.2.2.2.1
   obtain ⟨hq, hqo⟩ := slice_facts F
-  have hq8 := F.slice.2.1
+  have hq8 : (regs .x11).toNat % 8 = 0 := by
+    rcases F.slice.2.2 with h0 | ⟨h8, -⟩
+    · have := F.len; rw [h0] at this; simp at this
+    · exact h8
   have hi4 := i4_lt j hj
   have hi3 := i3_lt j hj
   have hy8 : (R .x19 + 18446744073709551608#64).toNat = (regs .x11).toNat + 16 * j :=

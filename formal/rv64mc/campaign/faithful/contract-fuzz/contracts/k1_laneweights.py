@@ -27,10 +27,9 @@ def lane_weights(eq, beta):
 
 
 def eslice_ok(sp, ptr, n):
-    """`ESliceH`'s address conjuncts: 8-aligned; unless empty, in a window and outside the callee's stack."""
-    if ptr % 8:
-        return False
-    return n == 0 or (in_window(ptr, 16 * n) and (ptr + 16 * n <= STACKLIM or sp <= ptr))
+    """`ESliceH`'s address conjuncts (F1's, `b9be43ce5`): unless empty, 8-aligned, in a window and outside the
+    callee's stack; an empty slice asks nothing of its pointer."""
+    return n == 0 or (ptr % 8 == 0 and in_window(ptr, 16 * n) and (ptr + 16 * n <= STACKLIM or sp <= ptr))
 
 
 class LaneWeightsC(Contract):

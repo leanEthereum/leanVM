@@ -1,79 +1,79 @@
 capture.py --mode contracts --contracts k1lineartranspose --flips 1 --seed 9321 --jobs 8 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1.words
 mode contracts, contracts k1lineartranspose, mutations -, cuts -, windows on, seed 9321, 72 runs
-run chain1000-rate3-flip: 24044 words, 4726872 steps, 15s, halt 1; allocations 4292, frees 4292
-run chain1000-rate3-flip+flip@w4682b26: 24044 words, 4726872 steps, 14s, halt 1; allocations 4292, frees 4292
-run chain1000-rate3-trunc: 24043 words, 2836950 steps, 8s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
-run chain1000-rate3-trunc+flip@w4360b29: 24043 words, 2836950 steps, 8s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
-run chain1000-rate3: 24044 words, 144238837 steps, 429s, halt 0; allocations 9336, frees 9336
-run chain1000-rate3+flip@w3990b44: 24044 words, 31117152 steps, 97s, halt 1; allocations 6868, frees 6868
-run chain300-rate2-flip: 26574 words, 4739997 steps, 16s, halt 1; allocations 4345, frees 4345
-run chain300-rate2-flip+flip@w4519b55: 26574 words, 4739997 steps, 15s, halt 1; allocations 4345, frees 4345
-run chain300-rate2-trunc: 26573 words, 2859471 steps, 7s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
-run chain300-rate2-trunc+flip@w2912b26: 26573 words, 2859471 steps, 8s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
-run chain300-rate2: 26574 words, 151694182 steps, 472s, halt 0; allocations 9780, frees 9780
-run chain300-rate2+flip@w2681b35: 26574 words, 8063650 steps, 29s, halt 1; allocations 4661, frees 4661
-run chain4-rate1-flip: 38700 words, 4934587 steps, 19s, halt 1; allocations 4639, frees 4639
-run chain4-rate1-flip+flip@w2656b7: 38700 words, 4934587 steps, 20s, halt 1; allocations 4639, frees 4639
-run chain4-rate1-trunc: 38699 words, 2989582 steps, 12s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
-run chain4-rate1-trunc+flip@w5000b56: 38699 words, 2989582 steps, 11s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
-run chain4-rate1: 38700 words, 184831937 steps, 536s, halt 0; allocations 11221, frees 11221
-run chain4-rate1+flip@w4543b17: 38700 words, 48234353 steps, 154s, halt 1; allocations 7374, frees 7374
-run conditionals-rate2-flip: 24906 words, 4732308 steps, 19s, halt 1; allocations 4335, frees 4335
-run conditionals-rate2-flip+flip@w3540b63: 24906 words, 4732308 steps, 21s, halt 1; allocations 4335, frees 4335
-run conditionals-rate2-trunc: 24905 words, 2810826 steps, 10s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
-run conditionals-rate2-trunc+flip@w5106b23: 24905 words, 2810826 steps, 12s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
-run conditionals-rate2: 24906 words, 139432821 steps, 432s, halt 0; allocations 9570, frees 9570
-run conditionals-rate2+flip@w2467b55: 24906 words, 6811229 steps, 29s, halt 1; allocations 4510, frees 4510
-run fibonacci-rate4-flip: 16664 words, 3389630 steps, 15s, halt 1; allocations 4148, frees 4148
-run fibonacci-rate4-flip+flip@w1157b35: 16664 words, 3389630 steps, 16s, halt 1; allocations 4148, frees 4148
-run fibonacci-rate4-trunc: 16663 words, 1484526 steps, 6s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
-run fibonacci-rate4-trunc+flip@w1244b62: 16663 words, 1484526 steps, 6s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
-run fibonacci-rate4: 16664 words, 114356401 steps, 354s, halt 0; allocations 8638, frees 8638
-run fibonacci-rate4+flip@w1685b9: 16664 words, 13837193 steps, 49s, halt 1; allocations 6180, frees 6180
-run hash-heap-chain-rate3-flip: 19077 words, 3404219 steps, 16s, halt 1; allocations 4216, frees 4216
-run hash-heap-chain-rate3-flip+flip@w2989b5: 19077 words, 3404219 steps, 16s, halt 1; allocations 4216, frees 4216
-run hash-heap-chain-rate3-trunc: 19076 words, 1520356 steps, 6s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
-run hash-heap-chain-rate3-trunc+flip@w1415b58: 19076 words, 1520356 steps, 7s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
-run hash-heap-chain-rate3: 19077 words, 122186372 steps, 361s, halt 0; allocations 8961, frees 8961
-run hash-heap-chain-rate3+flip@w1798b30: 19077 words, 13802908 steps, 47s, halt 1; allocations 6248, frees 6248
-run hash-slices-rate1-flip: 37164 words, 3043300 steps, 14s, halt 1; allocations 4571, frees 4571
-run hash-slices-rate1-flip+flip@w1720b34: 37164 words, 3043300 steps, 12s, halt 1; allocations 4571, frees 4571
-run hash-slices-rate1-trunc: 37163 words, 1100166 steps, 5s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
-run hash-slices-rate1-trunc+flip@w2001b7: 37163 words, 1100166 steps, 5s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
-run hash-slices-rate1: 37164 words, 182192166 steps, 437s, halt 0; allocations 11108, frees 11108
-run hash-slices-rate1+flip@w3260b31: 37164 words, 49526269 steps, 145s, halt 1; allocations 7327, frees 7327
-run heapbuf-dyn-rate2-flip: 23370 words, 2813218 steps, 8s, halt 1; allocations 4281, frees 4281
-run heapbuf-dyn-rate2-flip+flip@w3904b15: 23370 words, 2813218 steps, 11s, halt 1; allocations 4281, frees 4281
-run heapbuf-dyn-rate2-trunc: 23369 words, 934747 steps, 3s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
-run heapbuf-dyn-rate2-trunc+flip@w2454b62: 23369 words, 934747 steps, 3s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
-run heapbuf-dyn-rate2: 23370 words, 136856694 steps, 267s, halt 0; allocations 9499, frees 9499
-run heapbuf-dyn-rate2+flip@w3826b58: 23370 words, 64498839 steps, 131s, halt 1; allocations 7321, frees 7321
-run hint-rate4-flip: 16152 words, 2707807 steps, 10s, halt 1; allocations 4132, frees 4132
-run hint-rate4-flip+flip@w2548b46: 16152 words, 2707807 steps, 8s, halt 1; allocations 4132, frees 4132
-run hint-rate4-trunc: 16151 words, 854553 steps, 2s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
-run hint-rate4-trunc+flip@w3779b46: 16151 words, 854553 steps, 3s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
-run hint-rate4: 16152 words, 113321094 steps, 198s, halt 0; allocations 8592, frees 8592
-run hint-rate4+flip@w2716b59: 16152 words, 39567986 steps, 76s, halt 1; allocations 6762, frees 6762
-run match-arms-rate3-flip: 22149 words, 7192788 steps, 20s, halt 1; allocations 4266, frees 4266
-run match-arms-rate3-flip+flip@w6101b52: 22149 words, 7192788 steps, 18s, halt 1; allocations 4266, frees 4266
-run match-arms-rate3-trunc: 22148 words, 5279612 steps, 14s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
-run match-arms-rate3-trunc+flip@w6402b36: 22148 words, 5279612 steps, 11s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
-run match-arms-rate3: 22149 words, 126709430 steps, 183s, halt 0; allocations 8999, frees 8999
-run match-arms-rate3+flip@w7263b25: 22149 words, 64548763 steps, 98s, halt 1; allocations 7244, frees 7244
-run unroll-rate4-flip: 16664 words, 3369499 steps, 8s, halt 1; allocations 4165, frees 4165
-run unroll-rate4-flip+flip@w1855b34: 16664 words, 3369499 steps, 7s, halt 1; allocations 4165, frees 4165
-run unroll-rate4-trunc: 16663 words, 1501235 steps, 4s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
-run unroll-rate4-trunc+flip@w4226b44: 16663 words, 1501235 steps, 3s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
-run unroll-rate4: 16664 words, 114169209 steps, 149s, halt 0; allocations 8641, frees 8641
-run unroll-rate4+flip@w3563b33: 16664 words, 46205654 steps, 69s, halt 1; allocations 6885, frees 6885
-run wots-walk-rate1-flip: 38700 words, 4907111 steps, 9s, halt 1; allocations 4645, frees 4645
-run wots-walk-rate1-flip+flip@w5242b37: 38700 words, 4907111 steps, 10s, halt 1; allocations 4645, frees 4645
-run wots-walk-rate1-trunc: 38699 words, 3015362 steps, 6s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
-run wots-walk-rate1-trunc+flip@w4574b2: 38699 words, 3015362 steps, 6s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
-run wots-walk-rate1: 38700 words, 184586010 steps, 184s, halt 0; allocations 11213, frees 11213
-run wots-walk-rate1+flip@w5369b13: 38700 words, 67127733 steps, 71s, halt 1; allocations 7688, frees 7688
+run chain1000-rate3-flip: 24044 words, 4726872 steps, 8s, halt 1; allocations 4292, frees 4292
+run chain1000-rate3-flip+flip@w4682b26: 24044 words, 4726872 steps, 8s, halt 1; allocations 4292, frees 4292
+run chain1000-rate3-trunc: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w4360b29: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3: 24044 words, 144238837 steps, 180s, halt 0; allocations 9336, frees 9336
+run chain1000-rate3+flip@w3990b44: 24044 words, 31117152 steps, 41s, halt 1; allocations 6868, frees 6868
+run chain300-rate2-flip: 26574 words, 4739997 steps, 8s, halt 1; allocations 4345, frees 4345
+run chain300-rate2-flip+flip@w4519b55: 26574 words, 4739997 steps, 9s, halt 1; allocations 4345, frees 4345
+run chain300-rate2-trunc: 26573 words, 2859471 steps, 5s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w2912b26: 26573 words, 2859471 steps, 5s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2: 26574 words, 151694182 steps, 187s, halt 0; allocations 9780, frees 9780
+run chain300-rate2+flip@w2681b35: 26574 words, 8063650 steps, 14s, halt 1; allocations 4661, frees 4661
+run chain4-rate1-flip: 38700 words, 4934587 steps, 8s, halt 1; allocations 4639, frees 4639
+run chain4-rate1-flip+flip@w2656b7: 38700 words, 4934587 steps, 8s, halt 1; allocations 4639, frees 4639
+run chain4-rate1-trunc: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w5000b56: 38699 words, 2989582 steps, 5s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1: 38700 words, 184831937 steps, 231s, halt 0; allocations 11221, frees 11221
+run chain4-rate1+flip@w4543b17: 38700 words, 48234353 steps, 58s, halt 1; allocations 7374, frees 7374
+run conditionals-rate2-flip: 24906 words, 4732308 steps, 8s, halt 1; allocations 4335, frees 4335
+run conditionals-rate2-flip+flip@w3540b63: 24906 words, 4732308 steps, 8s, halt 1; allocations 4335, frees 4335
+run conditionals-rate2-trunc: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w5106b23: 24905 words, 2810826 steps, 5s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2: 24906 words, 139432821 steps, 170s, halt 0; allocations 9570, frees 9570
+run conditionals-rate2+flip@w2467b55: 24906 words, 6811229 steps, 10s, halt 1; allocations 4510, frees 4510
+run fibonacci-rate4-flip: 16664 words, 3389630 steps, 5s, halt 1; allocations 4148, frees 4148
+run fibonacci-rate4-flip+flip@w1157b35: 16664 words, 3389630 steps, 5s, halt 1; allocations 4148, frees 4148
+run fibonacci-rate4-trunc: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w1244b62: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4: 16664 words, 114356401 steps, 134s, halt 0; allocations 8638, frees 8638
+run fibonacci-rate4+flip@w1685b9: 16664 words, 13837193 steps, 19s, halt 1; allocations 6180, frees 6180
+run hash-heap-chain-rate3-flip: 19077 words, 3404219 steps, 5s, halt 1; allocations 4216, frees 4216
+run hash-heap-chain-rate3-flip+flip@w2989b5: 19077 words, 3404219 steps, 5s, halt 1; allocations 4216, frees 4216
+run hash-heap-chain-rate3-trunc: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w1415b58: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3: 19077 words, 122186372 steps, 146s, halt 0; allocations 8961, frees 8961
+run hash-heap-chain-rate3+flip@w1798b30: 19077 words, 13802908 steps, 18s, halt 1; allocations 6248, frees 6248
+run hash-slices-rate1-flip: 37164 words, 3043300 steps, 5s, halt 1; allocations 4571, frees 4571
+run hash-slices-rate1-flip+flip@w1720b34: 37164 words, 3043300 steps, 5s, halt 1; allocations 4571, frees 4571
+run hash-slices-rate1-trunc: 37163 words, 1100166 steps, 2s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w2001b7: 37163 words, 1100166 steps, 2s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1: 37164 words, 182192166 steps, 218s, halt 0; allocations 11108, frees 11108
+run hash-slices-rate1+flip@w3260b31: 37164 words, 49526269 steps, 57s, halt 1; allocations 7327, frees 7327
+run heapbuf-dyn-rate2-flip: 23370 words, 2813218 steps, 5s, halt 1; allocations 4281, frees 4281
+run heapbuf-dyn-rate2-flip+flip@w3904b15: 23370 words, 2813218 steps, 4s, halt 1; allocations 4281, frees 4281
+run heapbuf-dyn-rate2-trunc: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w2454b62: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2: 23370 words, 136856694 steps, 152s, halt 0; allocations 9499, frees 9499
+run heapbuf-dyn-rate2+flip@w3826b58: 23370 words, 64498839 steps, 72s, halt 1; allocations 7321, frees 7321
+run hint-rate4-flip: 16152 words, 2707807 steps, 5s, halt 1; allocations 4132, frees 4132
+run hint-rate4-flip+flip@w2548b46: 16152 words, 2707807 steps, 4s, halt 1; allocations 4132, frees 4132
+run hint-rate4-trunc: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w3779b46: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4: 16152 words, 113321094 steps, 125s, halt 0; allocations 8592, frees 8592
+run hint-rate4+flip@w2716b59: 16152 words, 39567986 steps, 44s, halt 1; allocations 6762, frees 6762
+run match-arms-rate3-flip: 22149 words, 7192788 steps, 11s, halt 1; allocations 4266, frees 4266
+run match-arms-rate3-flip+flip@w6101b52: 22149 words, 7192788 steps, 12s, halt 1; allocations 4266, frees 4266
+run match-arms-rate3-trunc: 22148 words, 5279612 steps, 8s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w6402b36: 22148 words, 5279612 steps, 8s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3: 22149 words, 126709430 steps, 133s, halt 0; allocations 8999, frees 8999
+run match-arms-rate3+flip@w7263b25: 22149 words, 64548763 steps, 68s, halt 1; allocations 7244, frees 7244
+run unroll-rate4-flip: 16664 words, 3369499 steps, 5s, halt 1; allocations 4165, frees 4165
+run unroll-rate4-flip+flip@w1855b34: 16664 words, 3369499 steps, 5s, halt 1; allocations 4165, frees 4165
+run unroll-rate4-trunc: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w4226b44: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4: 16664 words, 114169209 steps, 107s, halt 0; allocations 8641, frees 8641
+run unroll-rate4+flip@w3563b33: 16664 words, 46205654 steps, 48s, halt 1; allocations 6885, frees 6885
+run wots-walk-rate1-flip: 38700 words, 4907111 steps, 7s, halt 1; allocations 4645, frees 4645
+run wots-walk-rate1-flip+flip@w5242b37: 38700 words, 4907111 steps, 7s, halt 1; allocations 4645, frees 4645
+run wots-walk-rate1-trunc: 38699 words, 3015362 steps, 4s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w4574b2: 38699 words, 3015362 steps, 4s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1: 38700 words, 184586010 steps, 150s, halt 0; allocations 11213, frees 11213
+run wots-walk-rate1+flip@w5369b13: 38700 words, 67127733 steps, 56s, halt 1; allocations 7688, frees 7688
 LinearTransposeC: 213 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
   call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
     Verifier.Keccak.VerifyLayer (Verifier.Keccak.LinearTransposeE) 800220b8 | slot caller stack; w heap block; len 1600 | Pre held: 213
-summary: contracts k1lineartranspose, 72 runs, 213 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 789s (LinearTransposeC 213 calls, Pre fails 0, other failures 0)
+summary: contracts k1lineartranspose, 72 runs, 213 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 421s (LinearTransposeC 213 calls, Pre fails 0, other failures 0)
 rc=0

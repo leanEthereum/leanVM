@@ -43,7 +43,7 @@ def RegsI (L : Link) (top : Word) (regs R : Reg → Word) (lane z : Nat) : Prop 
 set_option rv_sym.heap true in
 /-- **A lane's head** (label 32): its tables read, to the inner head at bit `0`. -/
 theorem outer (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
-    (hL : L.WF p) {needB : Nat} (hpb : AbortsH env p L.panicBoundsCheck.idx needB) (hD : LtDataAt env L)
+    (hL : L.WF p) (hD : LtDataAt env L)
     (hA : LtAddr L) {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word}
     {m : MachineState} (hW : WindowsH env top m) {lane : Nat} (hlane : lane < 25) {R : Reg → Word}
     {M : MachineState} (hR : RegsO L top regs R lane)
@@ -60,7 +60,7 @@ theorem outer (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
   have hrl := rho_load hL hD ⟨hA.2.2.1, hA.2.2.2⟩ hK.2.2.1 hlane
   rv_introT hR
   have hP := pi_lt lane hlane
-  rv_symTH hp stop [94] with [hL] using [hpb]
+  rv_symTH hp stop [94, 388] with [hL]
   all_goals try first
     | (exfalso
        rw [hpl, BitVec.lt_def, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at hc
@@ -194,10 +194,10 @@ theorem inner (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
 
 /-- **`g`'s fill**, from the outer head at lane `0` to label 59 with `g` complete. -/
 theorem fill (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
-    (hL : L.WF p) {needB : Nat} (hpb : AbortsH env p L.panicBoundsCheck.idx needB) (hD : LtDataAt env L)
+    (hL : L.WF p) (hD : LtDataAt env L)
     (hA : LtAddr L) {ws : List E} (hlen : ws.length = 1600) {Q : State rvIsa → Prop} {ret top : Word}
     {rest : List Frame} {regs : Reg → Word} {m : MachineState} (hW : WindowsH env top m)
-    (hlim : env.stackLimit.toNat + 30816 + needB ≤ top.toNat) (htal : top.toNat % 16 = 0)
+    (hlim : env.stackLimit.toNat + 30816 ≤ top.toNat) (htal : top.toNat % 16 = 0)
     (hsl : ESliceH env top (regs .x11) (regs .x12) ws m)
     (k118 : ∀ R' M', RegsB top regs R' → KS env ret top regs m M' → PairsAt M' (top + gO) (gF ws) 1600 →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 118, ret, top⟩ :: rest, R', M'⟩)
@@ -214,10 +214,10 @@ theorem fill (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       intro lane z R M h hz hl hR hK hg
       refine inner env p i L hp hlen hW hlim' htal hsl hl hz hR hK hg
         (fun hz1 R' M' hR' hK' hg' => ih lane (z + 1) R' M' (by omega) hz1 hl hR' hK' hg')
-        (fun hz63 hl1 R' M' hR' hK' hg' => outer env p i L hp hL hpb hD hA hW hl1 hR' hK'
+        (fun hz63 hl1 R' M' hR' hK' hg' => outer env p i L hp hL hD hA hW hl1 hR' hK'
           fun R'' hR'' => ih (lane + 1) 0 R'' M' (by omega) (by omega) hl1 hR'' hK' (by simpa using hg'))
         k118
-  exact outer env p i L hp hL hpb hD hA hW (by omega) hR hK
+  exact outer env p i L hp hL hD hA hW (by omega) hR hK
     fun R' hR' => key 1600 0 0 R' M (by omega) (by omega) (by omega) hR' hK (fun k hk => absurd hk (by omega))
 
 end Rv64mc.ProofF.Keccak.LinearTranspose

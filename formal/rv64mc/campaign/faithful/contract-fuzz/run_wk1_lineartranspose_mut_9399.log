@@ -4,7 +4,6 @@ FAIL elements input
 FAIL elements data
 FAIL elements data
 FAIL elements data
-FAIL elements data
 FAIL elements input
 FAIL elements input
 FAIL elements heap
@@ -47,7 +46,6 @@ FAIL elements input
 FAIL elements heap
 FAIL elements heap
 FAIL elements input
-FAIL elements heap
 FAIL elements input
 FAIL elements input
 FAIL elements input
@@ -64,4 +62,4 @@ FAIL elements input
 FAIL elements heap
 FAIL elements data
 FAIL elements data
-wk1_lineartranspose 100 9399 MUT [('FAIL', 66), ('stop len', 10), ('stop room', 24)]
+wk1_lineartranspose 100 9399 MUT [('FAIL', 64), ('stop len', 10), ('stop room', 26)]

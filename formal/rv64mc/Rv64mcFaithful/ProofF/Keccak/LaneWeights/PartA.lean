@@ -18,11 +18,13 @@
 -/
 
 import Rv64mcFaithful.ProofF.Keccak.LaneWeights.State
+import Rv64mcFaithful.ProofF.BytecodeNew.Members.RunCount
 
 namespace Rv64mc.ProofF.Keccak.LaneWeights
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Field LeanVM.Parameters
 open Rv64mc.GenF.Core.Array.TryFromFnNeverShortCircuHc949fc7d (Link tmpl)
+open Rv64mc.ProofF.BytecodeNew.Members (ofNat_le ofNat_lt)
 
 /-- `j % 5`, as the code computes it. -/
 abbrev modX (j : Word) : Word := j - BinOp.mulhu.eval j magic - BinOp.mulhu.eval j magic <<< 2
@@ -49,15 +51,6 @@ theorem i4_lt (j : Nat) (hj : j < 25) : i4 j < 25 := by unfold i4; omega
 
 theorem i3_lt (j : Nat) (hj : j < 25) : i3 j < 25 := by unfold i3; omega
 
-/-- A number below `2^64` and its word. -/
-theorem ofNat_lt {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    BitVec.ofNat 64 a < BitVec.ofNat 64 b ↔ a < b := by
-  rw [BitVec.lt_def, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
-
-theorem ofNat_le {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    BitVec.ofNat 64 a ≤ BitVec.ofNat 64 b ↔ a ≤ b := by
-  rw [BitVec.le_def, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
-
 theorem ofNat_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     BitVec.ofNat 64 a = BitVec.ofNat 64 b ↔ a = b := by
   constructor
@@ -69,9 +62,9 @@ theorem ofNat_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
 theorem len_lt {env : EnvH} {top : Word} {m : MachineState} {regs : Reg → Word} {eqLane : List E}
     (h : Callees.ESliceH env top (regs .x11) (regs .x12) eqLane m) (hl : 25 ≤ eqLane.length) :
     eqLane.length < 2 ^ 28 := by
-  rcases h.2.2 with h0 | ⟨hw, -⟩
+  rcases h.2.2 with h0 | ⟨-, hw, -⟩
   · subst h0; simp at hl
-  · rw [inWindow_iff] at hw; omega
+  · rw [inWindow_iff] at hw; simp only [GenF.Layouts.E.byteSize] at hw; omega
 
 /-- **The slice's bytes as bounds**: in a window, and off the callee's stack. -/
 theorem slice_facts {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need needC needM : Nat} {top : Word}
@@ -80,7 +73,7 @@ theorem slice_facts {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {
     ((0x10000000 ≤ (regs .x11).toNat ∧ (regs .x11).toNat + 16 * eqLane.length ≤ 0x78000000) ∨
       (0xa0000000 ≤ (regs .x11).toNat ∧ (regs .x11).toNat + 16 * eqLane.length ≤ 0xc0000000)) ∧
     ((regs .x11).toNat + 16 * eqLane.length ≤ env.stackLimit.toNat ∨ top.toNat ≤ (regs .x11).toNat) := by
-  rcases F.slice.2.2 with h0 | ⟨hw, ho⟩
+  rcases F.slice.2.2 with h0 | ⟨-, hw, ho⟩
   · have := F.len; rw [h0] at this; simp at this
   · exact ⟨inWindow_iff.1 hw, ho⟩
 

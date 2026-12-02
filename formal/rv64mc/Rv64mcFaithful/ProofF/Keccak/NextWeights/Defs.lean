@@ -31,6 +31,7 @@
 import Rv64mc.CoreH.Contract
 import Rv64mc.Spec.Keccak.NextWeights
 import Rv64mcFaithful.ProofF.Shared.Repr.Vec
+import Rv64mcFaithful.ProofF.Drop.DropGlueClaimDefs
 
 namespace Rv64mc.ProofF.Keccak.NextWeights
 
@@ -38,10 +39,9 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Heap Rv64mc.Heap.
 open Rv64mc.Spec.Keccak.NextWeights (products)
 
 /-- **`n` bytes at `a` that stay put under the call**: 8-aligned, on the caller's stack (at or above its `sp`), or
-inside a block in use. -/
+inside a block in use (`Drop.Claim.HdrAtN` excluding no block). -/
 def StableAt (live : List Hole) (sp a : Word) (n : Nat) : Prop :=
-  a.toNat % 8 = 0 ∧ ((sp.toNat ≤ a.toNat ∧ a.toNat + n ≤ 0xc0000000) ∨
-    ∃ b ∈ live, b.addr ≤ a.toNat ∧ a.toNat + n ≤ b.stop)
+  Drop.Claim.HdrAtN live [] sp a.toNat n
 
 /-- **The peak and the drift**: the buffer of `end - start` elements, `alignSize`-charged, none for an empty
 range. -/
@@ -53,8 +53,7 @@ range `[s, e)` with `e ≤ 1600`. -/
 def NwPre (ws zs : List E) (zbs : List Hole) (s e : Nat) (live own : List Hole) (_τ : Nat) (regs : Reg → Word)
     (m : MachineState) : Prop :=
   own = [] ∧
-    ((regs .x2).toNat ≤ (regs .x10).toNat ∧ (regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ 0xc0000000 ∧
-      (regs .x10).toNat % 8 = 0) ∧
+    VecSlotOk regs ∧
     StableAt live (regs .x2) (regs .x11) 32 ∧
     (StableAt live (regs .x2) (m.getMem (regs .x11)) (GenF.Layouts.E.byteSize * 25) ∧ ws.length = 25 ∧
       EListAt m (m.getMem (regs .x11)) (ws.map Model.limbs)) ∧

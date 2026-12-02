@@ -93,14 +93,14 @@ theorem stable_not_wr {env : EnvH} {top a : Word} {n : Nat} {live : List Hole} (
   have hs := env.stat_le_stack
   have ho := env.alloc_ok.2.2.1
   rintro (⟨hx0, hx⟩ | hx | ⟨hs1, hs2⟩ | ⟨hh1, hh2, hp⟩)
-  · rcases h.2 with h | ⟨b, hb, -, hb2⟩
+  · rcases h.2 with h | ⟨b, hb, -, -, hb2⟩
     · omega
     · have := hlive b hb; omega
   · exact hx
-  · rcases h.2 with h | ⟨b, hb, hb1, hb2⟩
+  · rcases h.2 with h | ⟨b, hb, -, hb1, hb2⟩
     · omega
     · have := hlive b hb; omega
-  · rcases h.2 with h | ⟨b, hb, hb1, hb2⟩
+  · rcases h.2 with h | ⟨b, hb, -, hb1, hb2⟩
     · omega
     · exact hp ⟨b, hb, by simp, by simp only [Hole.Mem, Hole.stop] at hb2 ⊢; omega⟩
 
@@ -135,7 +135,7 @@ theorem stable_win {env : EnvH} {top a : Word} {n : Nat} {live : List Hole} {m :
   have := hW.stackLimit_ge
   have := hW.heap_ge
   have := hW.heapEnd_le
-  rcases h.2 with h | ⟨b, hb, h1, h2⟩
+  rcases h.2 with h | ⟨b, hb, -, h1, h2⟩
   · exact .inr ⟨by omega, h.2⟩
   · have := hlive b hb
     simp only [Hole.stop] at h2 this
@@ -263,7 +263,7 @@ theorem zs_facts {m : MachineState} {V top : Word} {xs : List (Word × Word)} {z
     · have hb : b ∈ live := hz b (by rw [hbs]; simp)
       have hk := hc.block b hb
       have hal : 16 * cap ≤ alignSize (16 * cap) := by unfold alignSize alignUp minSize; omega
-      refine ⟨by rw [← hba]; exact Nat.mod_eq_zero_of_dvd hk.2.1, .inr ⟨b, hb, by omega, ?_⟩⟩
+      refine ⟨by rw [← hba]; exact Nat.mod_eq_zero_of_dvd hk.2.1, .inr ⟨b, hb, nofun, by omega, ?_⟩⟩
       simp only [Hole.stop]; omega
   · exact (hel k hk (by omega)).1
 
