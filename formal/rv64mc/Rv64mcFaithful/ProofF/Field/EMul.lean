@@ -38,7 +38,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Li
     have f3 := frameW_of hret3_14
     show FrameW _ _ _
     rv_frameTH
-    all_goals exact stackW_mono (by rw [hpre_2, BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega)
+    all_goals simp only [hpre_2]; exact stackW_sub 80 rfl (by omega)
   all_goals
     rw [eMul_eq_halves]
     field_norm
