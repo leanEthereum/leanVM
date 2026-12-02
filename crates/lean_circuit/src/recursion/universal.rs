@@ -32,6 +32,7 @@ use super::tables::{
 };
 use super::transcript::{ProofSource, ShapeSource, Source, StreamSource, Transcript, digest_of_call, hash_leaf};
 use super::verify::{FreshRegistered, verify_child_any_rate, verify_child_fixed_rate, verify_child_with_tx};
+use crate::clean::{CleanError, decode_circuit, universal_r_meta};
 use crate::programs::common::{CLAIM_LANES, empty_list_digest, statement_seed};
 use crate::programs::da::FixedDaCircuit;
 use crate::programs::sphincs::SphincsCircuit;
@@ -922,8 +923,96 @@ fn build_r_instance(
     }
 }
 
+fn pad_kind_from_tag(tag: u8) -> Kind {
+    match tag {
+        0 => Kind::Mul,
+        1 => Kind::Sqr,
+        2 => Kind::MulZ,
+        3 => Kind::Lin,
+        4 => Kind::LinZ,
+        5 => Kind::Hint,
+        6 => Kind::Dup,
+        other => panic!("unexpected Clean universal_r.lurm pad kind tag {other}"),
+    }
+}
+
 impl UniversalKey {
+    /// Construct a [`UniversalKey`] directly from a Clean-compiled `Circuit` (e.g. decoded from `clean_circuit
+    /// export-universal`) without running the Rust fixed-point solver.
+    pub fn from_clean_circuit(profile: UniversalProfile, circuit: Circuit, targets: Vec<(Kind, usize)>) -> Self {
+        assert!(
+            (MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE).contains(&profile.leaf_rate),
+            "invalid leaf rate"
+        );
+        assert!(
+            (MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE).contains(&profile.rec1_rate),
+            "invalid rec1 rate"
+        );
+        circuit.validate().expect("Clean universal R is valid");
+        let _ = CircuitLayout::new(&circuit).expect("Clean universal R fits commitment");
+        let leaves = UniversalLeaves::build(profile);
+        let iv = circuit.fiat_shamir_iv();
+        let reg_stack = RegisteredStack::of_circuit(&circuit);
+        let w_base = reg_stack.materialize(&circuit);
+        let n_tables = circuit.tables.len();
+        let cb_table_idx = n_tables - 3;
+        let pub_table_idx = n_tables - 2;
+        assert_eq!(circuit.tables[cb_table_idx].name, "claim block");
+        assert_eq!(circuit.tables[pub_table_idx].name, "public pull");
+        let mut b = Builder::new();
+        let cp = ClaimPoolChannels::new(&mut b.channels);
+        let (_, claim_block) = ClaimBlock::build(profile.claim_cap_blocks, cp, &b.shared.keccak, &mut b.requests);
+        Self {
+            profile,
+            leaves,
+            circuit,
+            iv,
+            reg_stack,
+            w_base,
+            claim_block,
+            cb_table_idx,
+            pub_table_idx,
+            targets,
+        }
+    }
+
+    /// Decode a Clean-compiled `universal_r.lcir` byte stream (from `clean_circuit export-universal`) into a
+    /// [`UniversalKey`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CleanError`] if `bytes` is not a valid `LCIR1` circuit stream.
+    pub fn from_clean_lcir(
+        bytes: &[u8],
+        profile: UniversalProfile,
+        targets: Vec<(Kind, usize)>,
+    ) -> Result<Self, CleanError> {
+        let circuit = decode_circuit(bytes)?;
+        Ok(Self::from_clean_circuit(profile, circuit, targets))
+    }
+
+    /// Decode a Clean-compiled `universal_r.lcir` for [`UniversalProfile::default`], verifying its `fiat_shamir_iv()`
+    /// against `universal_r.lurm`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CleanError`] if `bytes` is not a valid `LCIR1` circuit stream.
+    pub fn from_clean_lcir_default(bytes: &[u8]) -> Result<Self, CleanError> {
+        let meta = universal_r_meta();
+        let targets: Vec<(Kind, usize)> = meta.targets.iter().map(|&(t, n)| (pad_kind_from_tag(t), n)).collect();
+        let key = Self::from_clean_lcir(bytes, UniversalProfile::default(), targets)?;
+        assert_eq!(
+            key.iv, meta.iv,
+            "Clean universal_r.lcir IV does not match universal_r.lurm"
+        );
+        Ok(key)
+    }
+
     /// Solve the fixed-point universal recursion circuit `R` for `profile`.
+    ///
+    /// For [`UniversalProfile::default`], if `LEAN_CIRCUIT_UNIVERSAL_LCIR` points to a Clean-exported `.lcir` file it
+    /// is loaded directly; otherwise the circuit is constructed and cryptographically verified against the Lean 4
+    /// Clean-compiled `fiat_shamir_iv()` committed in `universal_r.lurm`.
     pub fn build(profile: UniversalProfile) -> Self {
         assert!(
             (MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE).contains(&profile.leaf_rate),
@@ -933,6 +1022,19 @@ impl UniversalKey {
             (MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE).contains(&profile.rec1_rate),
             "invalid rec1 rate"
         );
+        let default_meta = (profile == UniversalProfile::default()).then(universal_r_meta);
+        if let Some(meta) = default_meta
+            && let Some(path) = std::env::var_os("LEAN_CIRCUIT_UNIVERSAL_LCIR")
+        {
+            let bytes = std::fs::read(&path).expect("read LEAN_CIRCUIT_UNIVERSAL_LCIR");
+            let targets: Vec<(Kind, usize)> = meta.targets.iter().map(|&(t, n)| (pad_kind_from_tag(t), n)).collect();
+            let key = Self::from_clean_lcir(&bytes, profile, targets).expect("decode LEAN_CIRCUIT_UNIVERSAL_LCIR");
+            assert_eq!(
+                key.iv, meta.iv,
+                "LEAN_CIRCUIT_UNIVERSAL_LCIR IV does not match Clean universal_r.lurm"
+            );
+            return key;
+        }
         let leaves = UniversalLeaves::build(profile);
         let mut skeleton = bootstrap_skeleton();
         let mut targets: Vec<(Kind, usize)> = Vec::new();
@@ -967,6 +1069,12 @@ impl UniversalKey {
                 circuit.validate().expect("converged universal R is valid");
                 let _ = CircuitLayout::new(&circuit).expect("converged universal R fits commitment");
                 let iv = circuit.fiat_shamir_iv();
+                if let Some(meta) = default_meta {
+                    assert_eq!(
+                        iv, meta.iv,
+                        "converged universal R IV must match Lean 4 Clean-compiled universal_r.lurm"
+                    );
+                }
                 let reg_stack = RegisteredStack::of_circuit(&circuit);
                 let w_base = reg_stack.materialize(&circuit);
                 let n_tables = circuit.tables.len();

@@ -25,6 +25,9 @@ pub const WITNESS_MAGIC: &[u8; 8] = b"LCWT1\0\0\0";
 /// Magic header for serialized Clean table blueprints (`TableBlueprint` bundles for parameterized tables).
 pub const BLUEPRINT_MAGIC: &[u8; 8] = b"LCTB1\0\0\0";
 
+/// Magic header for Clean-compiled Universal `R` metadata (`LURM1`).
+pub const UNIVERSAL_META_MAGIC: &[u8; 8] = b"LURM1\0\0\0";
+
 /// Why decoding a Clean circuit or witness failed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CleanError {
@@ -796,6 +799,95 @@ pub const FIXED_DA_LCIR: &[u8] = include_bytes!("../clean_artifacts/fixed_da.lci
 /// Embedded `LCTB1` bytes for all Clean-compiled recursion table blueprints (`tables.rs` + `ClaimBlock`).
 pub const RECURSION_TABLES_LCTB: &[u8] = include_bytes!("../clean_artifacts/recursion_tables.lctb");
 
+/// Embedded `LURM1` metadata exported by Lean 4 Clean (`LeanCircuit.Circuits.UniversalR.buildUniversalR`).
+///
+/// Cryptographically binds the converged Universal `R` circuit's 32-byte `fiat_shamir_iv()` and per-`Kind` row
+/// targets while staying well below the 1 MiB artifact limit.
+pub const UNIVERSAL_R_LURM: &[u8] = include_bytes!("../clean_artifacts/universal_r.lurm");
+
+/// Decoded `LURM1` metadata exported by Lean 4 Clean for Universal `R`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UniversalMeta {
+    /// Fixed leanXMSS leaf signature capacity.
+    pub xmss_cap: usize,
+    /// Fixed leanSPHINCS leaf signature capacity.
+    pub sphincs_cap: usize,
+    /// Fixed `ClaimBlock` row capacity.
+    pub claim_cap_blocks: usize,
+    /// Internal leaf PCS `log_inv_rate`.
+    pub leaf_rate: usize,
+    /// Fixed `rec1` PCS `log_inv_rate`.
+    pub rec1_rate: usize,
+    /// Converged `Circuit::fiat_shamir_iv()` computed in Lean 4 Clean.
+    pub iv: verifier::Digest,
+    /// Total number of tables in Universal `R` (including Keccak).
+    pub n_tables: usize,
+    /// Converged `CircuitLayout::stack_log`.
+    pub stack_log: usize,
+    /// Converged `RegisteredStack::vars` (`k_reg`).
+    pub k_reg: usize,
+    /// Converged number of registered structure slots.
+    pub reg_slots: usize,
+    /// Converged Keccak table row count.
+    pub keccak_rows: u64,
+    /// Converged `(pad_kind_tag, rows)` targets.
+    pub targets: Vec<(u8, usize)>,
+}
+
+/// Decode a `LURM1` metadata artifact produced by `clean_circuit export-universal-meta`.
+///
+/// # Errors
+///
+/// Returns [`CleanError`] on malformed header, invalid tags, truncated data, or trailing bytes.
+pub fn decode_universal_meta(bytes: &[u8]) -> Result<UniversalMeta, CleanError> {
+    let mut r = Reader::new(bytes);
+    if r.take(8)? != UNIVERSAL_META_MAGIC {
+        return Err(CleanError::BadMagic);
+    }
+    let xmss_cap = r.u32()? as usize;
+    let sphincs_cap = r.u32()? as usize;
+    let claim_cap_blocks = r.u32()? as usize;
+    let leaf_rate = r.u32()? as usize;
+    let rec1_rate = r.u32()? as usize;
+    let mut iv_bytes = [0u8; 32];
+    for i in 0..4 {
+        iv_bytes[i * 8..(i + 1) * 8].copy_from_slice(&r.u64()?.to_le_bytes());
+    }
+    let n_tables = r.u32()? as usize;
+    let stack_log = r.u32()? as usize;
+    let k_reg = r.u32()? as usize;
+    let reg_slots = r.u32()? as usize;
+    let keccak_rows = r.u64()?;
+    let n_targets = r.u32()? as usize;
+    if n_targets > r.remaining() / 5 {
+        return Err(CleanError::UnexpectedEof);
+    }
+    let mut targets = Vec::with_capacity(n_targets);
+    for _ in 0..n_targets {
+        let tag = r.u8()?;
+        if tag > 6 {
+            return Err(CleanError::InvalidTag("pad_kind", tag));
+        }
+        let rows = r.u32()? as usize;
+        targets.push((tag, rows));
+    }
+    r.finish()?;
+    Ok(UniversalMeta {
+        xmss_cap,
+        sphincs_cap,
+        claim_cap_blocks,
+        leaf_rate,
+        rec1_rate,
+        iv: verifier::Digest(iv_bytes),
+        n_tables,
+        stack_log,
+        k_reg,
+        reg_slots,
+        keccak_rows,
+        targets,
+    })
+}
+
 /// Decoded Clean-compiled leanXMSS (16-signature) leaf [`Circuit`].
 pub fn xmss_16_circuit() -> &'static Circuit {
     static CELL: OnceLock<Circuit> = OnceLock::new();
@@ -818,4 +910,10 @@ pub fn fixed_da_circuit() -> &'static Circuit {
 pub fn recursion_blueprints() -> &'static BlueprintBundle {
     static CELL: OnceLock<BlueprintBundle> = OnceLock::new();
     CELL.get_or_init(|| decode_blueprints(RECURSION_TABLES_LCTB).expect("valid Clean recursion_tables.lctb"))
+}
+
+/// Decoded Lean 4 Clean Universal `R` metadata (`universal_r.lurm`).
+pub fn universal_r_meta() -> &'static UniversalMeta {
+    static CELL: OnceLock<UniversalMeta> = OnceLock::new();
+    CELL.get_or_init(|| decode_universal_meta(UNIVERSAL_R_LURM).expect("valid Clean universal_r.lurm"))
 }
