@@ -4,3 +4,4 @@
 /.walkgen/
 # Migration scripts' state.
 /.migrate-*.state
+/X86/Auto/Gen/
