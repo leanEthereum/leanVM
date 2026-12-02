@@ -3,7 +3,7 @@ module
 public import NativeRustcX64.LayerRead.Glue
 public import NativeRustcX64.Spec.LayerRead
 public import NativeRustcX64.Code.Xmss.LayerRead
-public import NativeRustcX64.Got
+public import Elf.X64.Got
 
 /-!
 # Slice parser invariants

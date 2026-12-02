@@ -89,18 +89,18 @@ end
 
 public section
 
-variable [ElfHost] {w : XmssInput} {m₀ : MachineData}
+variable [Host] {w : XmssInput} {m₀ : MachineData}
 
 /-- **The bottom path loop**: from its head with the leaf, after 16 turns at block 12 with the
 root. -/
-theorem botLoop {sec k : Nat} (hp : PlacedIn code sec k) (Cs : Callees) (P : Pre w m₀) {st : MachineState}
-    (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b5Offset)) {lf : List UInt8} (hl : lf.length = 16)
+theorem botLoop {k : Nat} (hp : Placed code k) (Cs : Callees) (P : Pre w m₀) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b5Offset)) {lf : List UInt8} (hl : lf.length = 16)
     (h : BotAt w m₀ st.data 0 lf) :
-    Eventually (elfStep1 ElfHost.exe) (fun st' => st'.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b12Offset) ∧
+    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b12Offset) ∧
       BotAt w m₀ st'.data 16 (fold (pp w) 0 (li w).toNat (bottomL w).path lf 16)) st :=
-  Sym.loop (I := fun n s => ∃ z, z + n = 16 ∧ 0 < n ∧ s.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b5Offset) ∧
+  Sym.loop (I := fun n s => ∃ z, z + n = 16 ∧ 0 < n ∧ s.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b5Offset) ∧
       BotAt w m₀ s.data z (fold (pp w) 0 (li w).toNat (bottomL w).path lf z))
-    (fun n s ⟨z, hn, hn0, hpc, h⟩ => NativeRustcArm.Eventually.mono_elf
+    (fun n s ⟨z, hn, hn0, hpc, h⟩ => NativeRustcArm.Eventually.mono
       (botTurn hp Cs P (by omega) hpc (length_fold hl z) h) fun s' h' => by
         rcases h' with ⟨hlt, hpc', h'⟩ | ⟨heq, hpc', h'⟩
         · exact Or.inr ⟨n - 1, by omega, z + 1, by omega, by omega, hpc', by
@@ -114,22 +114,22 @@ theorem botLoop {sec k : Nat} (hp : PlacedIn code sec k) (Cs : Callees) (P : Pre
 
 /-- **The bottom layer**: from block 2, the rejection if the bottom layer has no root, else
 block 12 with the root. -/
-theorem bottom {sec k : Nat} (hp : PlacedIn code sec k) (Cs : Callees) (P : Pre w m₀) {st : MachineState}
-    (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b2Offset)) (h : Parsed w m₀ st.data) {R : MachineState → Prop}
+theorem bottom {k : Nat} (hp : Placed code k) (Cs : Callees) (P : Pre w m₀) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b2Offset)) (h : Parsed w m₀ st.data) {R : MachineState → Prop}
     (hnone : layerRoot (pp w) 0 (li w) (msgB w) (bottomL w) = none →
-      ∀ st' : MachineState, st'.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b23Offset) → Common m₀ st'.data →
-        Eventually (elfStep1 ElfHost.exe) R st')
+      ∀ st' : MachineState, st'.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b23Offset) → Common m₀ st'.data →
+        Eventually (step1 Host.exe) R st')
     (hsome : ∀ x r0, layerRoot (pp w) 0 (li w) (msgB w) (bottomL w) = some (x, r0) →
-      ∀ st' : MachineState, st'.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b12Offset) → BotAt w m₀ st'.data 16 r0 →
-        Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R st := by
+      ∀ st' : MachineState, st'.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b12Offset) → BotAt w m₀ st'.data 16 r0 →
+        Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have C := h.common
   -- Block 2.
   have hwf := frame_wf P C
   have hm := match_stF0 P C (known := known2) ⟨h.x21.trans (eval_ptr0 _).symm,
     h.x23.trans (eval_ptr0 _).symm, trivial⟩
   obtain ⟨g0, g1, g2, g3, g4, g5, g6, g7, gsp, g29, gw, gsave, gr, g21, gk1, gk2⟩ := st2_facts
-  refine call_step_elf (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) b2_exec' hwf hpc hm
+  refine call_step (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) b2_exec' hwf hpc hm
     fun t1 hpc1 hm1 => ?_
   change Match _ st2 t1.data at hm1
   have C1 := Common.block P C hwf hm hm1 (by rw [gsp]; rfl) rfl g29 gw gsave
@@ -222,7 +222,7 @@ theorem bottom {sec k : Nat} (hp : PlacedIn code sec k) (Cs : Callees) (P : Pre 
     have hwf3 := frame_wf P C3
     have hm3 := match_stF0 P C3 (known := []) trivial
     obtain ⟨f_sp, f29, fw, fsave, fk, fr, fleaf, fk1, fk2⟩ := st4_facts
-    refine fall_step_elf (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) b4_exec' hwf3
+    refine fall_step (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) b4_exec' hwf3
       (hpc3.trans rfl) hm3 fun t4 hpc4 hm4 => ?_
     change Match _ st4 t4.data at hm4
     have C4 := Common.block P C3 hwf3 hm3 hm4 (by rw [f_sp]; rfl) rfl f29 fw fsave
@@ -254,7 +254,7 @@ theorem bottom {sec k : Nat} (hp : PlacedIn code sec k) (Cs : Callees) (P : Pre 
           (hd3 ▸ k2 (by rw [length_pkB]; decide) hpk1)
       · exact frameKeep hm4 (by rw [hl2]; decide) (by rw [hl2]; exact fk2)
           (hd3 ▸ k2 (by rw [hl2]; decide) hlay1)
-    refine NativeRustcArm.Eventually.bind_elf (botLoop hp Cs P (hpc4.trans rfl) hll B)
+    refine NativeRustcArm.Eventually.bind (botLoop hp Cs P (hpc4.trans rfl) hll B)
       fun s ⟨hpcs, hs⟩ => hsome x _ ?_ s hpcs hs
     rw [layerRoot_eq, hW]
     simp only [Option.map_some]

@@ -326,29 +326,29 @@ end
 /-! ## Steps -/
 
 section
-variable [ElfHost]
+variable [Host]
 
 /-- **A block of the function** run from directive `j`, then `cont` from where it ends. -/
-theorem blk (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) {ds : List Directive}
+theorem blk (r : Run) (hp : Placed Xmss.WotsLeaf.code r.k) {ds : List Directive}
     {j : Nat} (hb : ds.IsInfixAt Xmss.WotsLeaf.code j) (hne : ds ≠ []) {env : Env}
     {S S' : SState} {x : Exit} (hx : exec ds S = some (S', x)) (hwf : env.WF) {m : MachineData}
     (hm : Match env S m) {R : MachineState → Prop}
     (cont : ∀ st, Match env S' st.data → PcOk env x (r.pc (j + ds.length)) st →
-      Eventually (elfStep1 ElfHost.exe) R st) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc j⟩ :=
-  exec_then_elf (hb.trans hp.1 hne) hx hwf hm fun st h1 h2 ↦
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc j⟩ :=
+  exec_then (hb.trans hp.1 hne) hx hwf hm fun st h1 h2 ↦
     cont st h1 (by rw [Run.pc, ← Nat.add_assoc]; exact h2)
 
 /-- A state at a known pc. -/
 theorem pc_at {R : MachineState → Prop} {st : MachineState} {a : Int64} (h : st.pc = a)
-    (k : Eventually (elfStep1 ElfHost.exe) R ⟨st.data, a⟩) :
-    Eventually (elfStep1 ElfHost.exe) R st := by
+    (k : Eventually (step1 Host.exe) R ⟨st.data, a⟩) :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨d, pc⟩ := st
   subst h
   exact k
 
 /-- **A label of the function** is the address of the block it starts. -/
-theorem Run.label_of_block (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) {b : List Directive}
+theorem Run.label_of_block (r : Run) (hp : Placed Xmss.WotsLeaf.code r.k) {b : List Directive}
     {j : Nat} (hb : b.IsInfixAt Xmss.WotsLeaf.code j) {l : Label} {b' : List Directive}
     (h : b = .label l :: b') : Labels.label l = r.pc j := by
   subst h
@@ -358,38 +358,38 @@ theorem Run.label_of_block (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k
 address. -/
 theorem callAt {env : Env} {l : Label} {next : Int64} {st : MachineState}
     (hpc : PcOk env (.call l) next st) {P : MachineData → Prop}
-    {Q : MachineData → MachineData → Prop} (hspec : ElfSpec (Labels.label l) P Q)
+    {Q : MachineData → MachineData → Prop} (hspec : Spec (Labels.label l) P Q)
     {R : MachineState → Prop}
-    (h : P st.data ∧ ∀ m₂, Q st.data m₂ → Eventually (elfStep1 ElfHost.exe) R ⟨m₂, next⟩) :
-    Eventually (elfStep1 ElfHost.exe) R st :=
-  call_then_elf hpc hspec h.1 fun st' hpc' hq ↦ pc_at hpc' (h.2 st'.data hq)
+    (h : P st.data ∧ ∀ m₂, Q st.data m₂ → Eventually (step1 Host.exe) R ⟨m₂, next⟩) :
+    Eventually (step1 Host.exe) R st :=
+  call_then hpc hspec h.1 fun st' hpc' hq ↦ pc_at hpc' (h.2 st'.data hq)
 
 
 /-- **A block of the frame**: run from `frameS k`, its writes keeping the frame's invariant and
 missing the slots; `cont` from where it ends, with what the frame keeps. -/
-theorem frameStep (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre)
+theorem frameStep (r : Run) (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre)
     {ds : List Directive} {j : Nat} (hb : ds.IsInfixAt Xmss.WotsLeaf.code j) (hne : ds ≠ [])
     {k : List (XReg × Sym)} {S' : SState} {x : Exit} (hx : exec ds (frameS k) = some (S', x))
     (hok : blockOK S' = true) {L : List Slot} (hL : slotsKept S' L = true) {m : MachineData}
     (hK : Keep r L m) (hk : KnownOK r m k) {R : MachineState → Prop}
     (cont : ∀ st, Match (r.env m) S' st.data → Keep r L st.data → KB r S' m st.data →
-      PcOk (r.env m) x (r.pc (j + ds.length)) st → Eventually (elfStep1 ElfHost.exe) R st) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc j⟩ := by
+      PcOk (r.env m) x (r.pc (j + ds.length)) st → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc j⟩ := by
   have hwf := r.frame_wf hpre hK.1 (fun _ ↦ 0)
   exact blk r hp hb hne hx hwf (match_frameS hpre hK.1 hk) fun st hm hpc ↦
     cont st hm (hK.of_block hpre hm hwf hok hL) (kb_of_block hpre hm hwf) hpc
 
 /-- **A block of the frame ending in a call**, then the callee's contract. -/
-theorem frameCall (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre)
+theorem frameCall (r : Run) (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre)
     {ds : List Directive} {j : Nat} (hb : ds.IsInfixAt Xmss.WotsLeaf.code j) (hne : ds ≠ [])
     {k : List (XReg × Sym)} {S' : SState} {l : Label} (hx : exec ds (frameS k) = some (S', .call l))
     (hok : blockOK S' = true) {L : List Slot} (hL : slotsKept S' L = true) {m : MachineData}
     (hK : Keep r L m) (hk : KnownOK r m k) {P : MachineData → Prop}
-    {Q : MachineData → MachineData → Prop} (hspec : ElfSpec (Labels.label l) P Q)
+    {Q : MachineData → MachineData → Prop} (hspec : Spec (Labels.label l) P Q)
     {R : MachineState → Prop}
     (cont : ∀ m₁, Match (r.env m) S' m₁ → Keep r L m₁ → KB r S' m m₁ → P m₁ ∧
-      ∀ m₂, Q m₁ m₂ → Eventually (elfStep1 ElfHost.exe) R ⟨m₂, r.pc (j + ds.length)⟩) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc j⟩ :=
+      ∀ m₂, Q m₁ m₂ → Eventually (step1 Host.exe) R ⟨m₂, r.pc (j + ds.length)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc j⟩ :=
   frameStep r hp hpre hb hne hx hok hL hK hk fun st hm hK₁ hkb hpc ↦
     callAt hpc hspec (cont st.data hm hK₁ hkb)
 

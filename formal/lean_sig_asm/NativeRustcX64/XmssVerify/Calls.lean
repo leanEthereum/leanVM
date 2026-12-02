@@ -79,10 +79,9 @@ theorem updatePre (P : Pre w m₀) (C : Common m₀ m) (hrsp : rspOf m = ad m₀
   have hl' : l ∈ ["memcpy", "memset"] := by
     simp only [List.mem_singleton] at hl
     simp [hl]
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-  rcases ha with rfl | rfl
-  · exact got_apart P hl' (by fro) (by dsimp; decide)
-  · exact got_apart P hl' (by fro) hn
+  simp only [List.mem_singleton] at ha
+  subst ha
+  exact got_apart P hl' (by fro) (by dsimp; decide)
 
 theorem finalizePre (P : Pre w m₀) (C : Common m₀ m) (hrsp : rspOf m = ad m₀ (fr + 16))
     {o h : Nat} (h0 : reg m .rdi = ad m₀ (fr + o)) (h1 : reg m .rsi = ad m₀ (fr + h))
@@ -108,43 +107,43 @@ end
 
 public section
 
-variable [ElfHost] {w : Inputs} {m₀ : MachineData}
+variable [Host] {w : Inputs} {m₀ : MachineData}
 
 /-- **A block from RSP `24` ending in a call** that writes only its return address: at the
 callee's entry RSP `16`, `Common`, the callee-saved registers but `X` kept, the frame's bytes from `24`
 kept, the registers the block's symbolic state says. -/
-theorem callBlock {sec : Nat} (P : Pre w m₀) {X : Reg64} {ds : List Directive} {j : Nat}
-    {known : List (Reg64 × Sym)} {S' : SState} {l : Label} (hk : ds.IsInfixAt (ElfHost.sectionProg sec) j)
+theorem callBlock (P : Pre w m₀) {X : Reg64} {ds : List Directive} {j : Nat}
+    {known : List (Reg64 × Sym)} {S' : SState} {l : Label} (hk : ds.IsInfixAt Host.prog j)
     (hx : exec ds (stF known) = some (S', .call l))
     (hf : writesBelow S' [(0, 24)] = true ∧ keepsBut X (stF known) S' = true ∧
       S'.reg .rsp = some (.ptr 0 16))
-    {st : MachineState} (hpc : st.pc = ElfHost.addrOf sec j) (C : Common m₀ st.data)
+    {st : MachineState} (hpc : st.pc = Host.addrOf j) (C : Common m₀ st.data)
     (hrsp : rspOf st.data = ad m₀ (fr + 24))
     (hknown : AllOf (fun p => reg st.data p.1 = p.2.eval (Env.ofMachine st.data (frameRs m₀)
-      (fun _ => 0) (ElfHost.addrOf sec (j + ds.length)).toBitVec)) known) {R : MachineState → Prop}
+      (fun _ => 0) (Host.addrOf (j + ds.length)).toBitVec)) known) {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, PcOk (Env.ofMachine st.data (frameRs m₀) (fun _ => 0)
-        (ElfHost.addrOf sec (j + ds.length)).toBitVec) (.call l) (ElfHost.addrOf sec (j + ds.length)) st' →
+        (Host.addrOf (j + ds.length)).toBitVec) (.call l) (Host.addrOf (j + ds.length)) st' →
       rspOf st'.data = ad m₀ (fr + 16) → Common m₀ st'.data → SavedBut X st.data st'.data →
       (∀ {x : Nat} {bs : List UInt8}, 24 ≤ x → x + bs.length ≤ 3368 →
         BytesAt st.data.dmem (ad m₀ (fr + x)) bs → BytesAt st'.data.dmem (ad m₀ (fr + x)) bs) →
       (∀ r v, S'.reg r = some v → reg st'.data r = v.eval (Env.ofMachine st.data (frameRs m₀)
-        (fun _ => 0) (ElfHost.addrOf sec (j + ds.length)).toBitVec)) →
-      Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R st := by
+        (fun _ => 0) (Host.addrOf (j + ds.length)).toBitVec)) →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨hw, hkeep, hsp⟩ := hf
   have hwf := frameG_wf P C.kept (vs := fun _ => 0)
-    (ret := (ElfHost.addrOf sec (j + ds.length)).toBitVec)
+    (ret := (Host.addrOf (j + ds.length)).toBitVec)
   have hm : Match (Env.ofMachine st.data (frameRs m₀) (fun _ => 0)
-      (ElfHost.addrOf sec (j + ds.length)).toBitVec) (stF known) st.data :=
+      (Host.addrOf (j + ds.length)).toBitVec) (stF known) st.data :=
     match_stG P C.same hrsp hknown
-  refine call_step_elf hk hx hwf rfl hpc hm fun st' hpc' hm' => ?_
+  refine call_step hk hx hwf rfl hpc hm fun st' hpc' hm' => ?_
   simp only [hx, Option.getD_some] at hm'
   exact cont st' hpc' ((hm'.regs _ _ hsp).trans (eval_ptr0 16)) (Common.block P C hwf hm' hw)
     (Match.savedBut hm hm' hkeep) (fun hx hle hb => frame_keep P hwf hm' hw hb hx hle)
     fun r v h => hm'.regs r v h
 
 /-- **`memset`** of `n` bytes at the frame offset `dst`. -/
-theorem memsetCall (hset : ElfSpec (label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost) (P : Pre w m₀)
+theorem memsetCall (hset : Spec (label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost) (P : Pre w m₀)
     {env : Env} {st : MachineState} {next : Int64} (hpc : PcOk env (.call NativeRustcX64.Common.Memset.entryLabel) next st)
     (C : Common m₀ st.data) (hrsp : rspOf st.data = ad m₀ (fr + 16)) {dst n : Nat}
     (h0 : reg st.data .rdi = ad m₀ (fr + dst)) (h2 : (reg st.data .rdx).toNat = n)
@@ -154,10 +153,10 @@ theorem memsetCall (hset : ElfSpec (label NativeRustcX64.Common.Memset.entryLabe
       BytesAt st'.data.dmem (ad m₀ (fr + dst))
         (List.replicate n (UInt8.ofNat (reg st.data .rsi).toNat)) →
       SameOutside st.data.dmem st'.data.dmem (CallR m₀ st.data dst n 0) →
-      Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have pre := memsetPre P C (o := fr + dst) hrsp (by decide) h0 h2 (by omega) (by fro) hn
-  refine call_then_elf hpc hset pre fun st' hpc' hrsp' post => ?_
+  refine call_then hpc hset pre fun st' hpc' hrsp' post => ?_
   obtain ⟨-, hb, hsame, hs⟩ := post
   rw [h0, h2] at hb hsame
   have hsame' : SameOutside st.data.dmem st'.data.dmem (CallR m₀ st.data dst n 0) :=
@@ -166,7 +165,7 @@ theorem memsetCall (hset : ElfSpec (label NativeRustcX64.Common.Memset.entryLabe
     (C.callR P hs hrsp (by decide) (by decide) hdr hsame') hs hb hsame'
 
 /-- **`memcpy`** of `n` bytes from the frame offset `src` to `dst`. -/
-theorem memcpyCall (hcpy : ElfSpec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost) (P : Pre w m₀)
+theorem memcpyCall (hcpy : Spec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost) (P : Pre w m₀)
     {env : Env} {st : MachineState} {next : Int64} (hpc : PcOk env (.call NativeRustcX64.Common.Memcpy.entryLabel) next st)
     (C : Common m₀ st.data) (hrsp : rspOf st.data = ad m₀ (fr + 16)) {dst src n : Nat}
     (h0 : reg st.data .rdi = ad m₀ (fr + dst)) (h1 : reg st.data .rsi = ad m₀ (fr + src))
@@ -177,11 +176,11 @@ theorem memcpyCall (hcpy : ElfSpec (label NativeRustcX64.Common.Memcpy.entryLabe
       Common m₀ st'.data → Saved st.data st'.data →
       BytesAt st'.data.dmem (ad m₀ (fr + dst)) (bytesOf st.data.dmem (ad m₀ (fr + src)) n) →
       SameOutside st.data.dmem st'.data.dmem (CallR m₀ st.data dst n 0) →
-      Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have pre := memcpyPre P C (o := fr + dst) (o' := fr + src) hrsp (by decide) h0 h1 h2
     (by omega) (by fro) (by fro) (by omega) hn
-  refine call_then_elf hpc hcpy pre fun st' hpc' hrsp' post => ?_
+  refine call_then hpc hcpy pre fun st' hpc' hrsp' post => ?_
   obtain ⟨-, hb, hsame, hs⟩ := post
   rw [h0, h1, h2] at hb
   rw [h0, h2] at hsame
@@ -191,7 +190,7 @@ theorem memcpyCall (hcpy : ElfSpec (label NativeRustcX64.Common.Memcpy.entryLabe
     (C.callR P hs hrsp (by decide) (by decide) hdr hsame') hs hb hsame'
 
 /-- **`Hasher::update`** of the hasher at the frame offset `h` with the bytes `data` at `d`. -/
-theorem updateCall (hupd : ElfSpec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost) (P : Pre w m₀)
+theorem updateCall (hupd : Spec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost) (P : Pre w m₀)
     {env : Env} {st : MachineState} {next : Int64} (hpc : PcOk env (.call NativeRustcX64.Common.Update.entryLabel) next st)
     (C : Common m₀ st.data) (hrsp : rspOf st.data = ad m₀ (fr + 16)) {h d : Nat}
     {a data : List UInt8} (h0 : reg st.data .rdi = ad m₀ (fr + h))
@@ -204,10 +203,10 @@ theorem updateCall (hupd : ElfSpec (label NativeRustcX64.Common.Update.entryLabe
       Common m₀ st'.data → Saved st.data st'.data →
       Keccak.HasherHolds (bytesOf st'.data.dmem (ad m₀ (fr + h)) 344) (a ++ data) →
       SameOutside st.data.dmem st'.data.dmem (CallR m₀ st.data h 344 updateStack) →
-      Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have pre := updatePre P C hrsp h0 h1 h2 hhl (by omega) hdl hdr hdis hn ⟨a, hh⟩
-  refine call_then_elf hpc hupd pre fun st' hpc' hrsp' post => ?_
+  refine call_then hpc hupd pre fun st' hpc' hrsp' post => ?_
   obtain ⟨-, hh', hsame, hs⟩ := post
   rw [h0, h1, h2] at hh'
   rw [h0] at hsame
@@ -217,7 +216,7 @@ theorem updateCall (hupd : ElfSpec (label NativeRustcX64.Common.Update.entryLabe
     (C.callR P hs hrsp (by decide) (by decide) hhr hsame) hs this hsame
 
 /-- **`Hasher::finalize`** of the hasher at the frame offset `h` to the 32 bytes at `o`. -/
-theorem finalizeCall (hfin : ElfSpec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost)
+theorem finalizeCall (hfin : Spec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost)
     (P : Pre w m₀) {env : Env} {st : MachineState} {next : Int64}
     (hpc : PcOk env (.call NativeRustcX64.Common.Finalize.entryLabel) next st) (C : Common m₀ st.data)
     (hrsp : rspOf st.data = ad m₀ (fr + 16)) {o h : Nat} {a : List UInt8}
@@ -229,10 +228,10 @@ theorem finalizeCall (hfin : ElfSpec (label NativeRustcX64.Common.Finalize.entry
       Common m₀ st'.data → Saved st.data st'.data →
       BytesAt st'.data.dmem (ad m₀ (fr + o)) (Keccak.hashBytes a) →
       SameOutside st.data.dmem st'.data.dmem (CallR m₀ st.data o 32 finalizeStack) →
-      Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have pre := finalizePre P C hrsp h0 h1 hol (by omega) hhl hhr hdis ⟨a, hh⟩
-  refine call_then_elf hpc hfin pre fun st' hpc' hrsp' post => ?_
+  refine call_then hpc hfin pre fun st' hpc' hrsp' post => ?_
   obtain ⟨hb, hsame, hs⟩ := post
   rw [h0, h1, Keccak.finalize_eq hh] at hb
   rw [h0] at hsame

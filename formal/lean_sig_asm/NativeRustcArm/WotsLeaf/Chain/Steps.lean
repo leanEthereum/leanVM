@@ -31,17 +31,17 @@ theorem length_chain (pp : List UInt8) (layer : Nat) (e : UInt32) (i : Nat) :
     rw [chain_succ]
     exact length_chain pp layer e i (s + 1) k (length_th _ _ _)
 
-variable [ElfHost] {r : Run}
+variable [Host] {r : Run}
 
 /-- **A step**: the chain's value becomes `th` of the step's address and the payload. -/
-theorem step (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
+theorem step (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} {pos i : Nat} (hpos : pos ≤ 2) {v : List UInt8} (hv : v.length = 16)
     {R : MachineState → Prop} {m : MachineData} (hK : r.CK x E m) (hR : r.SRegs m pos i)
     (hval : BytesAt m.dmem (r.off 2328) v)
     (cont : ∀ m', r.CK x E m' → r.SRegs m' (pos + 1) i →
       BytesAt m'.dmem (r.off 2328) (th r.pp ((tweak 1 r.hi r.e).withStep pos) (v ++ u128Bytes i)) →
-      Eventually (elfStep1 ElfHost.exe) R ⟨m', if pos + 1 = 3 then r.pc NativeRustcArm.Xmss.WotsLeaf.b41Offset else r.pc NativeRustcArm.Xmss.WotsLeaf.b15Offset⟩) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b15Offset⟩ :=
+      Eventually (step1 Host.exe) R ⟨m', if pos + 1 = 3 then r.pc NativeRustcArm.Xmss.WotsLeaf.b41Offset else r.pc NativeRustcArm.Xmss.WotsLeaf.b15Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b15Offset⟩ :=
   seg_b15 hp hc hpre hpos hv hK hR hval fun m' h1 h2 h3 ↦ cont m' h1 h2 (by
     have hl : (r.pp ++ r.addr 1 pos ++ (v ++ u128Bytes i)).length < 136 := by
       simp only [List.length_append, length_pp, length_addr, hv, length_u128Bytes]
@@ -51,14 +51,14 @@ theorem step (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre :
 
 /-- **The steps from position `pos`**: `k + 1` steps to position 3 leave `chain` from `pos`; then
 `b41`. -/
-theorem steps (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
+theorem steps (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} {i : Nat} {R : MachineState → Prop} :
     ∀ (k pos : Nat) {v : List UInt8} {m : MachineData}, pos + (k + 1) = 3 → v.length = 16 →
       r.CK x E m → r.SRegs m pos i → BytesAt m.dmem (r.off 2328) v →
       (∀ m', r.CK x E m' → r.SRegs m' 3 i →
         BytesAt m'.dmem (r.off 2328) (chain r.pp r.layer r.e i pos (k + 1) v) →
-        Eventually (elfStep1 ElfHost.exe) R ⟨m', r.pc NativeRustcArm.Xmss.WotsLeaf.b41Offset⟩) →
-      Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b15Offset⟩
+        Eventually (step1 Host.exe) R ⟨m', r.pc NativeRustcArm.Xmss.WotsLeaf.b41Offset⟩) →
+      Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b15Offset⟩
   | 0, pos, v, m, hk, hv, hK, hR, hval, cont =>
     step hp hc hpre (by omega) hv hK hR hval fun m' h1 h2 h3 ↦ by
       simp only [show pos + 1 = 3 by omega, ↓reduceIte] at h2 ⊢

@@ -183,14 +183,14 @@ open NativeRustcArm.Sym NativeRustcArm
 
 /-- **A turn of the loop**: from the head before value `i`, the head before value `i + 1`, or the
 loop's end after the last value. -/
-theorem turn [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k) {m₀ : MachineData} (P : Pre m₀) {i : Nat}
-    (hi : i < 58) {st : MachineState} (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.LayerRead.b2Offset))
+theorem turn [Host] {k : Nat} (hp : Placed code k) {m₀ : MachineData} (P : Pre m₀) {i : Nat}
+    (hi : i < 58) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcArm.Xmss.LayerRead.b2Offset))
     (h : LoopAt m₀ st.data i) :
-    Eventually (elfStep1 ElfHost.exe) (fun st' => (st'.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.LayerRead.b4Offset) ∧ LoopDone m₀ st'.data) ∨
-      (i + 1 < 58 ∧ st'.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.LayerRead.b2Offset) ∧ LoopAt m₀ st'.data (i + 1))) st := by
+    Eventually (step1 Host.exe) (fun st' => (st'.pc = Host.addrOf (k + NativeRustcArm.Xmss.LayerRead.b4Offset) ∧ LoopDone m₀ st'.data) ∨
+      (i + 1 < 58 ∧ st'.pc = Host.addrOf (k + NativeRustcArm.Xmss.LayerRead.b2Offset) ∧ LoopAt m₀ st'.data (i + 1))) st := by
   have hwf := envL_wf P hi h.common
   have hn := P.remaining
-  refine exec_at_elf (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) b2_execL hwf hpc (match_envL h)
+  refine exec_at (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) b2_execL hwf hpc (match_envL h)
     fun st₁ hm₁ hpc₁ => ?_
   have hnb : (SBool.cmp .eq .W64 (.reg .X8) (.lit 0)).eval
       (envL m₀ st.data i) = false := by
@@ -200,7 +200,7 @@ theorem turn [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k) {m₀ : MachineD
     omega
   simp only [PcOk, hnb, Bool.false_eq_true, ite_false] at hpc₁
   have hm₁' : Match (envL m₀ st.data i) stL1 st₁.data := by unfold stL1; rw [b2_execL]; exact hm₁
-  refine exec_at_elf (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) b3_execL hwf hpc₁ hm₁'
+  refine exec_at (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) b3_execL hwf hpc₁ hm₁'
     fun st₂ hm₂ hpc₂ => ?_
   have hm : Match (envL m₀ st.data i) stL2 st₂.data := by unfold stL2; rw [b3_execL]; exact hm₂
   have A := afterTurn P hi h hm
@@ -227,13 +227,13 @@ theorem turn [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k) {m₀ : MachineD
     exact Or.inl ⟨hpc₂, ⟨A.common, A.x22, A.x23, A.x24, A.chain⟩⟩
 
 /-- **The loop over the chain values**: from its head before value `0` to its end. -/
-public theorem loop [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k) {m₀ : MachineData} (P : Pre m₀)
-    {st : MachineState} (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.LayerRead.b2Offset)) (h : LoopAt m₀ st.data 0) :
-    Eventually (elfStep1 ElfHost.exe) (fun st' => st'.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.LayerRead.b4Offset) ∧ LoopDone m₀ st'.data)
+public theorem loop [Host] {k : Nat} (hp : Placed code k) {m₀ : MachineData} (P : Pre m₀)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcArm.Xmss.LayerRead.b2Offset)) (h : LoopAt m₀ st.data 0) :
+    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + NativeRustcArm.Xmss.LayerRead.b4Offset) ∧ LoopDone m₀ st'.data)
       st :=
-  Sym.loop (I := fun n s => ∃ i, i + n = 58 ∧ 0 < n ∧ s.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.LayerRead.b2Offset) ∧
+  Sym.loop (I := fun n s => ∃ i, i + n = 58 ∧ 0 < n ∧ s.pc = Host.addrOf (k + NativeRustcArm.Xmss.LayerRead.b2Offset) ∧
       LoopAt m₀ s.data i)
-    (fun n s ⟨i, hn, hn0, hpc, h⟩ => NativeRustcArm.Eventually.mono_elf (turn hp P (by omega) hpc h)
+    (fun n s ⟨i, hn, hn0, hpc, h⟩ => NativeRustcArm.Eventually.mono (turn hp P (by omega) hpc h)
       fun s' h' => by
       rcases h' with h' | ⟨hlt, hpc', h'⟩
       · exact Or.inl h'

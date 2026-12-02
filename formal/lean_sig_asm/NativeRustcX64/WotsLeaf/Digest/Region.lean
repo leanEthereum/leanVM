@@ -55,7 +55,7 @@ theorem DigestRegs.of_block [Labels] {r : Run} {m m' : MachineData} {ret : BitVe
   ⟨regIs_reg hm h12 h.1, regIs_reg hm h13 h.2.1, regIs_reg hm h14 h.2.2.1,
     regIs_reg hm h15 h.2.2.2.1, regIs_reg hm hbx h.2.2.2.2⟩
 
-variable [ElfHost]
+variable [Host]
 
 /-- RSP at the entry: the frame's byte `3352`. -/
 theorem Run.base_add_frame (r : Run) (hpre : r.Pre) :

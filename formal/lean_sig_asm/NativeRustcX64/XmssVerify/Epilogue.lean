@@ -68,14 +68,14 @@ theorem regBytes_inj {x y : BitVec 64} (h : regBytes x = regBytes y) : x = y := 
 
 end
 
-variable [ElfHost] {w : Inputs} {m₀ : MachineData}
+variable [Host] {w : Inputs} {m₀ : MachineData}
 
 /-- **The epilogue**: from block 25 with `Common`, the return to the caller, RSP 8 above the
 entry's, RAX kept, memory as at entry outside the stack, the entry's callee-saved registers. -/
-public theorem epilogue {sec k : Nat} (hp : PlacedIn code sec k) (P : Pre w m₀) {st : MachineState}
-    (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcX64.Xmss.XmssVerify.b25Offset)) (C : Common m₀ st.data)
+public theorem epilogue {k : Nat} (hp : Placed code k) (P : Pre w m₀) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b25Offset)) (C : Common m₀ st.data)
     (hrsp : rspOf st.data = ad m₀ (fr + 24)) :
-    Eventually (elfStep1 ElfHost.exe) (fun st' => st'.pc = retOf m₀ ∧
+    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m₀ ∧
       rspOf st'.data = rspOf m₀ + 8#64 ∧ reg st'.data .rax = reg st.data .rax ∧
       SameOutside m₀.dmem st'.data.dmem
         (InRange (stackBelow m₀ xmssVerifyStack) xmssVerifyStack) ∧
@@ -85,7 +85,7 @@ public theorem epilogue {sec k : Nat} (hp : PlacedIn code sec k) (P : Pre w m₀
   have hm : Match env (stF []) st.data := match_stG P C.same hrsp trivial
   have hread := hm.read hwf (r := 0) (o := 3360) (n := 8) rfl (by decide) (by decide)
   obtain ⟨esp, eax, esave, emem⟩ := st28_facts
-  refine exec_at_elf (b25_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b25' hwf
+  refine exec_at (b25_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b25' hwf
     (fun _ h => nomatch h) hpc hm fun st' hm' hpc' => .done _ ?_
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf emem
   have hsave : ∀ j < 6, reg st'.data (saveRegs.getD j .rax) = reg m₀ (saveRegs.getD j .rax) :=
@@ -121,9 +121,9 @@ public theorem epilogue {sec k : Nat} (hp : PlacedIn code sec k) (P : Pre w m₀
     · exact hsave 4 (by decide)
 
 /-- **The failure** (block 24): RAX `0`, then the epilogue. -/
-public theorem fail {sec k : Nat} (hp : PlacedIn code sec k) (P : Pre w m₀) {st : MachineState}
-    (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcX64.Xmss.XmssVerify.b24Offset)) (h : FailAt w m₀ st.data) :
-    Eventually (elfStep1 ElfHost.exe) (fun st' => st'.pc = retOf m₀ ∧
+public theorem fail {k : Nat} (hp : Placed code k) (P : Pre w m₀) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b24Offset)) (h : FailAt w m₀ st.data) :
+    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m₀ ∧
       rspOf st'.data = rspOf m₀ + 8#64 ∧ reg st'.data .rax = (if xmssVerifyBytes w.pk w.msg w.sig then 1 else 0) ∧
       SameOutside m₀.dmem st'.data.dmem
         (InRange (stackBelow m₀ xmssVerifyStack) xmssVerifyStack) ∧
@@ -132,19 +132,19 @@ public theorem fail {sec k : Nat} (hp : PlacedIn code sec k) (P : Pre w m₀) {s
   have hwf : env.WF := frameG_wf P h.common.kept
   have hm : Match env (stF []) st.data := match_stG P h.common.same h.rsp trivial
   obtain ⟨esp, eax, emem⟩ := st27_facts
-  refine fall_step_elf (b24_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b24 hwf hpc hm
+  refine fall_step (b24_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b24 hwf hpc hm
     fun st' hpc' hm' => ?_
   change Match _ (after b24 (stF [])) st'.data at hm'
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf emem
-  refine NativeRustcX64.Eventually.mono_elf (epilogue hp P (hpc'.trans rfl) (h.common.congr hd)
+  refine NativeRustcX64.Eventually.mono (epilogue hp P (hpc'.trans rfl) (h.common.congr hd)
     ((hm'.regs _ _ esp).trans (eval_ptr0 _))) fun s ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, ?_, h4, h5⟩
   rw [h3, show reg st'.data .rax = _ from hm'.regs _ _ eax, h.bad]
   rfl
 
 /-- **The comparison** of the top root with the key's root (block 23), then the epilogue. -/
-public theorem final {sec k : Nat} (hp : PlacedIn code sec k) (P : Pre w m₀) {leaf : List UInt8}
-    {st : MachineState} (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcX64.Xmss.XmssVerify.b23Offset)) (h : TreeAt1 w m₀ leaf st.data 16) :
-    Eventually (elfStep1 ElfHost.exe) (fun st' => st'.pc = retOf m₀ ∧
+public theorem final {k : Nat} (hp : Placed code k) (P : Pre w m₀) {leaf : List UInt8}
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b23Offset)) (h : TreeAt1 w m₀ leaf st.data 16) :
+    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m₀ ∧
       rspOf st'.data = rspOf m₀ + 8#64 ∧
       reg st'.data .rax = (if pf (pp w) 1 (li1 w).toNat (topL w).path leaf 16 == root w then 1
         else 0) ∧
@@ -155,12 +155,12 @@ public theorem final {sec k : Nat} (hp : PlacedIn code sec k) (P : Pre w m₀) {
   have hwf : env.WF := frameG_wf P h.common.kept
   have hm : Match env (stF []) st.data := match_stG P h.common.same h.rsp trivial
   obtain ⟨esp, eax, emem⟩ := st26_facts
-  refine exec_at_elf (b23_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b23' hwf
+  refine exec_at (b23_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b23' hwf
     (fun _ h => nomatch h) hpc hm fun st' hm' hpc' => ?_
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf emem
-  have hpc'' : st'.pc = ElfHost.addrOf sec (k + NativeRustcX64.Xmss.XmssVerify.b25Offset) :=
+  have hpc'' : st'.pc = Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b25Offset) :=
     hpc'.trans (hp.label NativeRustcX64.Xmss.XmssVerify.label_7_at)
-  refine NativeRustcX64.Eventually.mono_elf (epilogue hp P hpc'' (h.common.congr hd)
+  refine NativeRustcX64.Eventually.mono (epilogue hp P hpc'' (h.common.congr hd)
     ((hm'.regs _ _ esp).trans (eval_ptr0 _))) fun s ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, ?_, h4, h5⟩
   rw [h3, show reg st'.data .rax = _ from hm'.regs _ _ eax, merge_eval, eqRoot_eval]
   -- The key's root and the top root.

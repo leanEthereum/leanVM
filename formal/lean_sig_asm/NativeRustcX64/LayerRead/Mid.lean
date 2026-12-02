@@ -54,19 +54,19 @@ theorem Pre.not_stack {m₀ : MachineData} (P : Pre m₀) {o s x : Nat} (hs : o 
   rw [inRange_offsets P.baseNW hs hx']
   omega
 
-public theorem mid [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k)
-    (hmemcpy : ElfSpec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+public theorem mid [Host] {k : Nat} (hp : Placed code k)
+    (hmemcpy : Spec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m₀ : MachineData} (P : Pre m₀) (G : ParserGot m₀)
-    {st : MachineState} (hpc : st.pc = ElfHost.addrOf sec (k + b5Offset)) (h : LoopDone m₀ st.data)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + b5Offset)) (h : LoopDone m₀ st.data)
     {R : MachineState → Prop}
-    (cont : ∀ st' : MachineState, st'.pc = ElfHost.addrOf sec (k + b6Offset) → MidAt m₀ st'.data →
-      Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R st := by
+    (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b6Offset) → MidAt m₀ st'.data →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have C := h.common
   have hB := P.baseNW
   unfold NoWrap at hB
   let env := Env.ofMachine st.data [(base m₀, 1944), (gotAddr "memcpy", 8)]
-    (fun _ => 0) (ElfHost.addrOf sec (k + b6Offset)).toBitVec
+    (fun _ => 0) (Host.addrOf (k + b6Offset)).toBitVec
   have hg := G.1 "memcpy" (by simp)
   have hwf : env.WF := Env.wf_of
     ⟨⟨P.stackMapped.kept C.kept, P.baseNW⟩,
@@ -83,7 +83,7 @@ public theorem mid [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k)
     · intro i hi
       simpa [Sym.eval, Env.base, env] using P.got_byte G (C.same.mono fun _ => Or.inl) hi
   obtain ⟨hdi, hsi, hdx, hsp, hregs, hwrites⟩ := stM1_regs
-  refine call_step_elf (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) b5_execM hwf rfl hpc hm
+  refine call_step (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) b5_execM hwf rfl hpc hm
     fun st₁ hpc₁ hm₁ => ?_
   change Match _ stM1 st₁.data at hm₁
   have hsame₁ : SameOutside st.data.dmem st₁.data.dmem (InRange (base m₀) 24) :=
@@ -113,7 +113,7 @@ public theorem mid [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k)
     · exact apart_offsets P.baseNW (by omega) (by omega) (by omega) (by omega) (by omega)
     · simpa using apart_offsets (o := 960) (s := 928) (o' := 0) (s' := 8) P.baseNW
         (by omega) (by omega) (by omega) (by omega) (by omega)
-  refine call_then_elf hpc₁ hmemcpy hpre fun st₂ hpc₂ hrsp₂ hpost => cont st₂ hpc₂ ?_
+  refine call_then hpc₁ hmemcpy hpre fun st₂ hpc₂ hrsp₂ hpost => cont st₂ hpc₂ ?_
   obtain ⟨-, hcopy, hsame, hs₂⟩ := hpost
   simp only [hrdi, hrsi, hrdx] at hcopy hsame
   have hstk : ∀ x, (24 ≤ x ∧ x < 960 ∨ 1888 ≤ x) → x < 1944 →

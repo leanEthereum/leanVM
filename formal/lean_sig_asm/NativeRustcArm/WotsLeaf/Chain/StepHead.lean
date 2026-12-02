@@ -18,17 +18,17 @@ open LeanVM.Protocol.KeccakHash
 
 public section
 
-variable [ElfHost] {r : Run}
+variable [Host] {r : Run}
 
 /-- **`b16`, `b19`, `b21 .. b23`**: `P` buffered in A, the address copied after it; then
 `b24`. -/
-theorem seg_b16 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
+theorem seg_b16 (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} {pos i : Nat} (hpos : pos ≤ 2) {ad P : List UInt8} (had : ad.length = 16)
     (hP : P.length = 32) {R : MachineState → Prop} {m : MachineData} (hK : r.CK x E m)
     (hR : r.SRegs m pos i) (hA0 : BytesAt m.dmem (r.off 40) (List.replicate 344 0))
     (hadr : BytesAt m.dmem (r.off 3096) ad) (hpay : BytesAt m.dmem (r.off 2344) P)
     (cont : StepCont r x E pos i (r.pp ++ ad ++ P) R) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b16Offset⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b16Offset⟩ := by
   have hF := hK.1.1
   have hin := r.pre_pp hpre
   have hwf : (r.envR m [(r.m0.regs.X1.toBitVec, 16)]).WF := by
@@ -122,12 +122,12 @@ theorem seg_b16 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
 
 /-- **`b15`**: the payload (the chain's value, the chain's index as a `u128`) at `2344`, the
 step's address at `3096`, `memset` of hasher A; then `b16`. -/
-theorem seg_b15 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
+theorem seg_b15 (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} {pos i : Nat} (hpos : pos ≤ 2) {v : List UInt8} (hv : v.length = 16)
     {R : MachineState → Prop} {m : MachineData} (hK : r.CK x E m) (hR : r.SRegs m pos i)
     (hval : BytesAt m.dmem (r.off 2328) v)
     (cont : StepCont r x E pos i (r.pp ++ r.addr 1 pos ++ (v ++ u128Bytes i)) R) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b15Offset⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b15Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.1 (fun _ ↦ 0)
   have hm := match_frameS hpre hK.1.1 (knownK hR (k := []) trivial)
   refine blk r hp b15_in_code (List.cons_ne_nil _ _) run_b15 hwf hm fun st hm1 hpc ↦ ?_

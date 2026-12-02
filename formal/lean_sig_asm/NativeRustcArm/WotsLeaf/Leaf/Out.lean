@@ -14,7 +14,7 @@ then the epilogue `b12` returns (`leaf_out`).
 namespace NativeRustcArm.WotsLeafProof
 
 open NativeRustc NativeRustc.Xmss NativeRustcArm.Sym NativeRustcArm.Xmss.WotsLeaf
-open NativeRustcArm.SphincsVerifyProof.InlineTh Leaf Chain LeanVM.Protocol.KeccakHash
+open NativeRustcArm.InlineTh Leaf Chain LeanVM.Protocol.KeccakHash
 
 public section
 
@@ -100,14 +100,14 @@ theorem sameOutside_frameOut (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m
 
 end
 
-variable [ElfHost] {r : Run}
+variable [Host] {r : Run}
 
 /-- **`b50` and the return**: `out` holds the tag, the codeword `x` and the leaf, the first 16
 bytes of the digest `D` at 2720; the function returns with its postcondition. -/
-theorem leaf_out (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre) {x E D : List UInt8}
+theorem leaf_out (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre) {x E D : List UInt8}
     (hDl : D.length = 32) {m : MachineData} (hK : r.CK x E m 40)
     (hD : BytesAt m.dmem (r.off 2720) D) (hres : r.result = some (x, D.take 16)) :
-    Eventually (elfStep1 ElfHost.exe) r.Done ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b50Offset⟩ := by
+    Eventually (step1 Host.exe) r.Done ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b50Offset⟩ := by
   obtain ⟨S, hx50, hbytes, hfo, hin, hn, hsp⟩ := outOK_spec
   have hF := hK.1.1
   have hwf := outEnv_wf hpre hF (fun _ ↦ 0)

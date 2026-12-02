@@ -19,11 +19,11 @@ open LeanVM.Protocol.KeccakHash
 
 public section
 
-variable [ElfHost] {r : Run}
+variable [Host] {r : Run}
 
 /-- **`b37`, `b38`, `b34`**: `P` copied into B's buffer after `SA`, B's `buf_len` 64; then
 `b42`. -/
-theorem seg_b37 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre) {i p : Nat}
+theorem seg_b37 (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre) {i p : Nat}
     (hp3 : p < 3) {SA P : List UInt8} (hSA : SA.length = 32) (hP : P.length = 32)
     {R : MachineState → Prop} {m : MachineData}
     (hK : Keep r (r.stepSlots i ++ [(56, 8, regBytes (BitVec.ofNat 64 (p + 1))), (328, 32, P),
@@ -32,7 +32,7 @@ theorem seg_b37 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
     (hbx : Run.RegIs m .rbx (r.off 328)) (h12 : Run.RegIs m .r12 (BitVec.ofNat 64 32))
     (h13 : Run.RegIs m .r13 (Labels.label "memcpy").toBitVec)
     (cont : StepCont r i p (SA ++ P) R) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b37Offset⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b37Offset⟩ := by
   -- `b37`: `memcpy` of `P`.
   refine frameCall r hp hpre b37_in_code (List.cons_ne_nil _ _) run_b37 (by decide) rfl hK
     trivial extraOK_nil ⟨known_lit h15, known_lit h14, known_ptr hbx, h13, trivial⟩ trivial trivial
@@ -73,14 +73,14 @@ theorem seg_b37 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
 
 /-- **`b31 .. b36`**: A cloned into B, B's `buf_len` loaded, the loop's first bounds; then
 `b37`. -/
-theorem seg_b31 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre) {i p : Nat}
+theorem seg_b31 (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre) {i p : Nat}
     (hp3 : p < 3) {SA P : List UInt8} (hSA : SA.length = 32) (hP : P.length = 32)
     {R : MachineState → Prop} {m : MachineData}
     (hK : Keep r (r.stepSlots i ++ [(56, 8, regBytes (BitVec.ofNat 64 (p + 1))), (328, 32, P),
       (704, 200, List.replicate 200 0), (904, 32, SA), (1040, 8, regBytes (BitVec.ofNat 64 32))]) m)
     (h12 : Run.RegIs m .r12 (r.off 704))
     (h13 : Run.RegIs m .r13 (Labels.label "memcpy").toBitVec) (cont : StepCont r i p (SA ++ P) R) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b31Offset⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b31Offset⟩ := by
   -- `b31`: `memcpy` of A into B.
   refine frameCall r hp hpre b31_in_code (List.cons_ne_nil _ _) run_b31 (by decide) rfl hK
     trivial extraOK_nil ⟨known_ptr h12, h13, trivial⟩ trivial trivial hc.1 fun m₁ hm₁ hK₁ _ ↦ ?_

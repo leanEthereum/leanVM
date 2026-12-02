@@ -1,8 +1,8 @@
 module
 
 public import NativeRustcX64.WotsLeaf.Basic
-public import NativeRustcX64.Sym.Run
-public import NativeRustcX64.Got
+public import Elf.X64.Sym.Run
+public import Elf.X64.Got
 
 /-!
 # The frame's facts for calls and blocks

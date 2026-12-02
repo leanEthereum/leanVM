@@ -15,7 +15,7 @@ leaf hash's address (`leaf_addr`), and what `outOK` says (`outOK_spec`).
 namespace NativeRustcArm.WotsLeafProof
 
 open NativeRustc NativeRustc.Xmss NativeRustcArm.Sym NativeRustcArm.Xmss.WotsLeaf
-open NativeRustcArm.SphincsVerifyProof.InlineTh Leaf
+open NativeRustcArm.InlineTh Leaf
 
 public section
 

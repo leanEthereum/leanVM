@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcX64.Sym
+public import Elf.X64.Sym
 public import NativeRustcX64.Code.Xmss.XmssVerify
 public meta import NativeRustcX64.Code.Xmss.XmssVerify
 

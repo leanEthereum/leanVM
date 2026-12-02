@@ -90,14 +90,14 @@ public theorem ofNat_sub (n k : Nat) (h : k ≤ n) :
   simp
 
 /-- The prologue reaches the chain loop before its first value. -/
-public theorem head [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k) {m₀ : MachineData}
+public theorem head [Host] {k : Nat} (hp : Placed code k) {m₀ : MachineData}
     (hpre : LayerReadPre m₀) {R : MachineState → Prop}
-    (cont : ∀ st : MachineState, st.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.LayerRead.b2Offset) →
-      LoopAt m₀ st.data 0 → Eventually (elfStep1 ElfHost.exe) R st) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m₀, ElfHost.addrOf sec k⟩ := by
+    (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + NativeRustcArm.Xmss.LayerRead.b2Offset) →
+      LoopAt m₀ st.data 0 → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m₀, Host.addrOf k⟩ := by
   have P := pre_of hpre
   have hwf := envA_wf P
-  refine exec_then_elf (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) b0_execA hwf (match_envA P)
+  refine exec_then (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) b0_execA hwf (match_envA P)
     fun st₁ hm₁ hpc₁ => ?_
   have hnb : (SBool.or (SBool.cmp .ult .W64 (.load 1 8 8) (.lit 15))
       (SBool.cmp .eq .W64 (.load 1 8 8) (.lit 15))).eval (envA m₀) = false := by
@@ -108,7 +108,7 @@ public theorem head [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k) {m₀ : M
     omega
   simp only [PcOk, hnb, Bool.false_eq_true, ite_false] at hpc₁
   have hm₁' : Match (envA m₀) stA1 st₁.data := by unfold stA1; rw [b0_execA]; exact hm₁
-  refine exec_at_elf (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) b1_execA hwf hpc₁ hm₁'
+  refine exec_at (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) b1_execA hwf hpc₁ hm₁'
     fun st₂ hm₂ hpc₂ => ?_
   have hm : Match (envA m₀) stA2 st₂.data := by unfold stA2; rw [b1_execA]; exact hm₂
   refine cont st₂ hpc₂ ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hm.kept hwf, ?_⟩,

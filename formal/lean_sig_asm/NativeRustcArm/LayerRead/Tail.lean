@@ -160,11 +160,11 @@ theorem memBytes_takeLayer (m₀ : MachineData) :
   rfl
 
 /-- **The output**: from the call of the path's `memcpy` to the return. -/
-public theorem tail [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k)
-    (hmemcpy : ElfSpec (label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost) {m₀ : MachineData} (P : Pre m₀)
+public theorem tail [Host] {k : Nat} (hp : Placed code k)
+    (hmemcpy : Spec (label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost) {m₀ : MachineData} (P : Pre m₀)
     {st : MachineState} (hpc : st.pc = Labels.label NativeRustcArm.Common.Memcpy.entryLabel)
-    (hret : retOf st.data = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.LayerRead.b22Offset)) (h : PathCall m₀ st.data) :
-    Eventually (elfStep1 ElfHost.exe) (fun st' => st'.pc = retOf m₀ ∧ LayerReadPost m₀ st'.data) st := by
+    (hret : retOf st.data = Host.addrOf (k + NativeRustcArm.Xmss.LayerRead.b22Offset)) (h : PathCall m₀ st.data) :
+    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m₀ ∧ LayerReadPost m₀ st'.data) st := by
   have hpre : MemcpyPre st.data := by
     have hx0 : st.data.regs.X0.toBitVec = out m₀ := h.common.x19 ▸ h.x0
     have hx1 : st.data.regs.X1.toBitVec = frame m₀ + BitVec.ofNat 64 928 := h.x1
@@ -179,7 +179,7 @@ public theorem tail [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k)
     · exact P.frameNW.sub (by unfold layerReadStack; omega)
     · simpa using (P.outF.sub_left (i := 0) (k := 256) P.outNW (by omega) (by omega)).sub_right P.frameNW
         (by unfold layerReadStack; omega) (by omega)
-  refine Eventually.bind_elf (ElfSpec.apply hmemcpy hpc hpre) fun st₁ ⟨hpc₁, hpost₁⟩ => ?_
+  refine Eventually.bind (Spec.apply hmemcpy hpc hpre) fun st₁ ⟨hpc₁, hpost₁⟩ => ?_
   rw [hret] at hpc₁
   have T := tailAt_of P h hpost₁
   have hs₁ : Saved st.data st₁.data := hpost₁.2.2.2
@@ -206,7 +206,7 @@ public theorem tail [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k)
     · exact trivial
     · exact trivial
   obtain ⟨hX0, hX1, hX2, hkeeps, hwrites, hch, hsv, hpa⟩ := stT1_facts
-  refine call_step_elf (b22_in_code.trans hp.1 (List.cons_ne_nil _ _)) b22_execT hwf₂ hpc₁ hm₁
+  refine call_step (b22_in_code.trans hp.1 (List.cons_ne_nil _ _)) b22_execT hwf₂ hpc₁ hm₁
     fun st₂ hpc₂ hm₂ => ?_
   change Match _ stT1 st₂.data at hm₂
   have hs₂ : Saved st₁.data st₂.data := Match.saved hm₁ hm₂ hwf₂ rfl hkeeps
@@ -240,7 +240,7 @@ public theorem tail [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k)
       omega
     · simpa using (P.outF.sub_left P.outNW (by omega) (by omega)).sub_right P.frameNW
         (i' := 0) (k' := 928) (by unfold layerReadStack; omega) (by omega)
-  refine call_then_elf hpc₂ hmemcpy hpre₂ fun st₃ hpc₃ hpost₃ => ?_
+  refine call_then hpc₂ hmemcpy hpre₂ fun st₃ hpc₃ hpost₃ => ?_
   obtain ⟨-, hcopy, hsame₃, hs₃⟩ := hpost₃
   simp only [hx0, hx1, hx2] at hcopy hsame₃
   -- Block 23.
@@ -258,7 +258,7 @@ public theorem tail [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k)
     · exact trivial
     · exact trivial
     · exact trivial
-  refine exec_at_elf (b23_in_code.trans hp.1 (List.cons_ne_nil _ _)) b23_execE hwf₄
+  refine exec_at (b23_in_code.trans hp.1 (List.cons_ne_nil _ _)) b23_execE hwf₄
     (hpc₃.trans rfl) hm₃ fun st₄ hm₄ hpc₄ => ?_
   change Match _ stE1 st₄.data at hm₄
   obtain ⟨hmem₄, hsp₄, hld₄, hkp₄⟩ := stE1_facts

@@ -2,7 +2,7 @@ module
 
 public import NativeRustcX64.Code.Xmss.LayerRead.Names
 
-public import NativeRustcX64.Sym
+public import Elf.X64.Sym
 public import NativeRustcX64.Code.Xmss.XmssVerify
 public meta import NativeRustcX64.Code.Xmss.XmssVerify
 
@@ -48,21 +48,21 @@ the frame at offset 892 (`884(%rsp)`), RSI the slice descriptor at offset 120 (`
 the message pointer, R13 the leaf index loaded from the signature's first four bytes; the entry's
 RBX saved below its return address and the entry's return address kept. Nothing is asked of the
 key's and the signature's regions against one another (`Env.WFRo`). -/
-theorem entry_spec [ElfHost] {sec k : Nat} (hk : b0.IsInfixAt (ElfHost.sectionProg sec) k)
+theorem entry_spec [Host] {k : Nat} (hk : b0.IsInfixAt Host.prog k)
     {env : Env} (hwf : env.WFRo)
-    (hret : env.ret = (ElfHost.addrOf sec (k + b0.length)).toBitVec) {m : MachineData}
+    (hret : env.ret = (Host.addrOf (k + b0.length)).toBitVec) {m : MachineData}
     (hm : Match env atEntry m) :
-    Eventually (elfStep1 ElfHost.exe) (fun st =>
+    Eventually (step1 Host.exe) (fun st =>
       st.pc = Labels.label NativeRustcX64.Xmss.LayerRead.entryLabel ∧
-      retOf st.data = ElfHost.addrOf sec (k + b0.length) ∧
+      retOf st.data = Host.addrOf (k + b0.length) ∧
       st.data.regs.get64 .rdi = env.base 0 + 892#64 ∧
       st.data.regs.get64 .rsi = env.base 0 + 120#64 ∧
       st.data.regs.get64 .rsp = env.base 0 ∧
       st.data.regs.get64 .rbx = env.regs .rsi ∧
       st.data.regs.get64 .r13 = env.load 2 0 4)
-      ⟨m, ElfHost.addrOf sec k⟩ := by
-  refine NativeRustcX64.Eventually.mono_elf
-    (exec_sound_elf_ro hk entry_exec hwf (fun _ _ => hret) hm) fun st ⟨hm', hpc⟩ =>
+      ⟨m, Host.addrOf k⟩ := by
+  refine NativeRustcX64.Eventually.mono
+    (exec_sound_ro hk entry_exec hwf (fun _ _ => hret) hm) fun st ⟨hm', hpc⟩ =>
     ⟨hpc.1, hpc.2, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hm'.regs .rdi _ rfl]
     rfl

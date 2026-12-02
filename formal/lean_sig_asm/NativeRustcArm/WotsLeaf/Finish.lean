@@ -76,16 +76,16 @@ theorem sameOutside_out (hpre : r.Pre) {m m' : MachineData} {S : SState}
 
 end
 
-variable [ElfHost]
+variable [Host]
 
 /-- **Returning the result** from `b12`. -/
-theorem finish (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre) (m : MachineData)
+theorem finish (r : Run) (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre) (m : MachineData)
     (hsp : m.regs.SP.toBitVec = r.base) (hsv : BytesAt m.dmem (r.off 3248) (savedBytes r.m0))
     (hk : Kept r.m0.dmem m.dmem)
     (hso : SameOutside r.m0.dmem m.dmem (fun p ↦ InRange r.out 75 p ∨ r.StackArea p))
     (hout : WotsLeafOut (bytesOf m.dmem r.out 75) r.result) :
-    Eventually (elfStep1 ElfHost.exe) r.Done ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b12Offset⟩ :=
-  NativeRustcArm.Eventually.mono_elf (epilogue r hp hpre m hsp hsv hk) fun st ⟨hpc, hS, hmem⟩ ↦ by
+    Eventually (step1 Host.exe) r.Done ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b12Offset⟩ :=
+  NativeRustcArm.Eventually.mono (epilogue r hp hpre m hsp hsv hk) fun st ⟨hpc, hS, hmem⟩ ↦ by
     have hb : bytesOf st.data.dmem r.out 75 = bytesOf m.dmem r.out 75 := by
       unfold bytesOf
       simp only [hmem]
@@ -95,9 +95,9 @@ theorem finish (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.
     exact hout
 
 /-- **No codeword**: from `b11`, the tag `0` at `out`, then the return. -/
-theorem fail_path (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre) (m : MachineData)
+theorem fail_path (r : Run) (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre) (m : MachineData)
     (hF : r.Frame m) (h19 : Run.RegIs m .X19 r.out) (hnone : r.result = none) :
-    Eventually (elfStep1 ElfHost.exe) r.Done ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b11Offset⟩ := by
+    Eventually (step1 Host.exe) r.Done ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b11Offset⟩ := by
   have hwf := outEnv_wf hpre hF (fun _ ↦ 0)
   have hm := match_out hpre hF (known := [(.X19, .ptr 1 0)])
     ⟨by show (m.regs.getXReg .X19).toBitVec = r.out + BitVec.ofInt 64 0

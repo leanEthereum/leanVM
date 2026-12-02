@@ -90,11 +90,11 @@ theorem match_envA [Labels] {m : MachineData} (P : Pre m) : Match (envA m) stA m
   · exact trivial
 
 /-- The nonempty slice check and prologue establish the chain loop invariant. -/
-public theorem head [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k) {m : MachineData}
+public theorem head [Host] {k : Nat} (hp : Placed code k) {m : MachineData}
     (hpre : LayerReadPre m) {R : MachineState → Prop}
-    (cont : ∀ st : MachineState, st.pc = ElfHost.addrOf sec (k + b2Offset) → LoopAt m st.data 0 →
-      Eventually (elfStep1 ElfHost.exe) R st) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, ElfHost.addrOf sec k⟩ := by
+    (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + b2Offset) → LoopAt m st.data 0 →
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ := by
   have P := pre_of hpre
   have hwf := envA_wf P
   have hnb :
@@ -105,9 +105,9 @@ public theorem head [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k) {m : Mach
     have := P.lengthLt
     simp [BitVec.ult, BitVec.toNat_eq]
     omega
-  refine cond_step_elf (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) b0_execA hwf rfl (match_envA P)
+  refine cond_step (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) b0_execA hwf rfl (match_envA P)
     hnb fun st₁ hpc₁ hm₁ => ?_
-  refine fall_step_elf (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) b1_execA hwf hpc₁ hm₁
+  refine fall_step (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) b1_execA hwf hpc₁ hm₁
     fun st₂ hpc₂ hm₂ => ?_
   change Match _ stA2 st₂.data at hm₂
   obtain ⟨h14, h11, h12, hax, hdx, hdi, hcx, hsi, hsp⟩ := stA2_regs

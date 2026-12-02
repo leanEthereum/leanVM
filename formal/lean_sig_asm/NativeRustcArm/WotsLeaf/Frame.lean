@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcArm.WotsLeaf.Basic
-public import NativeRustcArm.Sym.Run
+public import Elf.Arm.Sym.Run
 
 /-!
 # The frame's facts for calls and blocks

@@ -84,17 +84,17 @@ theorem Run.load_ret [Labels] (r : Run) (hpre : r.Pre) {m : MachineData}
   rw [r.load_arg hpre hs (by decide) (by decide), r.off_ret hpre]
   rfl
 
-variable [ElfHost]
+variable [Host]
 
 /-- **The epilogue**: from a state at `b12` with RSP the frame's base, the saved registers in
 place, the entry's mapped bytes still mapped and memory changed only at `out` and in the stack
 area, the machine returns to the caller with the entry's callee-saved registers, RSP 8 above the
 entry's, memory as it was. -/
-theorem epilogue (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre)
+theorem epilogue (r : Run) (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre)
     (m : MachineData) (hsp : reg m .rsp = r.base)
     (hsv : BytesAt m.dmem (r.off 3304) (savedBytes r.m0)) (hk : Kept r.m0.dmem m.dmem)
     (hs : SameOutside r.m0.dmem m.dmem r.Changed) :
-    Eventually (elfStep1 ElfHost.exe) (fun st ↦ st.pc = retOf r.m0 ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf r.m0 ∧
       rspOf st.data = rspOf r.m0 + 8#64 ∧ Saved r.m0 st.data ∧
       ∀ p, st.data.dmem.get? p = m.dmem.get? p) ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b12Offset⟩ := by
   have hwf := envR_wf hpre hk extraOK_nil (r.pc (NativeRustcX64.Xmss.WotsLeaf.b12Offset + b12.length)).toBitVec

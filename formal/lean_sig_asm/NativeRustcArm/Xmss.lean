@@ -12,37 +12,41 @@ public import NativeRustcArm.KeccakF.Spec
 public import NativeRustcArm.Hasher.Update
 public import NativeRustcArm.Hasher.Finalize
 public import NativeRustc.Xmss.Verify
-public import NativeRustcArm.Restrict
-public import NativeRustcArm.Sphincs
+public import Elf.Arm.Restrict
 
 /-!
 # The rustc-compiled leanXMSS verifier on AArch64 is correct
 
 `xmss_verify` with `memcpy`, `memset`, `keccak_f`, `Hasher::update`, `Hasher::finalize`,
-`LayerSignature::read` and `wots_leaf`, each placed in a section of a multi-section `ElfHost`
-(`PlacedIn`): from `xmss_verify`'s entry on raw byte buffers `pk` (32 bytes at X0), `msg` (32 bytes
-at X1) and `sig` (2404 bytes at X2), with its ABI stack and the round constants in place, the
-machine returns `LeanXmss.verifyWithKeccak` of the decoded input in X0 and preserves its
-callee-saved registers, SP and every byte outside its stack. The three buffers are each apart from
-the stack; nothing is assumed of their positions relative to one another or to the round
-constants. `verify_decode_bytes` connects the byte model to that Statement specification for
-every input. `verify_confined` removes every data-memory byte outside the stated regions.
-
-The proof: each function's contract at its placement (`memcpy_spec_elf`, `memset_spec_elf`,
-`keccakF_spec_elf`, `update_spec_elf`, `finalize_spec_elf`, `layerRead_spec`, `wotsLeaf_spec`,
-`xmssVerify_spec`) and the byte model's equality with the statement
-(`NativeRustc.Xmss.verify_decode_bytes`). The statement's generic vocabulary (`stackBottomAddr`,
-`returnAddrOf`, `CalleeSavedAndMemKept`, `Disjoint`, `InRegions`, the round constants) is
-`NativeRustcArm.SphincsVerifier`'s.
+`LayerSignature::read` and `wots_leaf`, each placed in a Kraken `Host` (`Placed`): from
+`xmss_verify`'s entry on raw byte buffers `pk` (32 bytes at X0), `msg` (32 bytes at X1) and `sig`
+(2404 bytes at X2), with its ABI stack and the round constants in place, the machine returns
+`LeanXmss.verifyWithKeccak` of the decoded input in X0 and preserves its callee-saved registers, SP
+and every byte outside its stack. The three buffers are each apart from the stack; nothing is
+assumed of their positions relative to one another or to the round constants. `verify_decode_bytes`
+connects the byte model to that Statement specification for every input. `verify_confined` removes
+every data-memory byte outside the stated regions.
 -/
 
 namespace NativeRustcArm.XmssVerifier
 
 open NativeRustc NativeRustcArm.Xmss.Placement LeanVM.Protocol.KeccakHash
-open NativeRustcArm.SphincsVerifier (roundConstsSize roundConstsBytes roundConstsAddr
-  stackBottomAddr returnAddrOf CalleeSavedAndMemKept Disjoint InRegions roundConstsSize_eq)
 
 @[expose] public section
+
+abbrev roundConstsSize : Nat := rcBytes.length
+abbrev roundConstsBytes : List UInt8 := rcBytes
+abbrev roundConstsAddr [Labels] : BitVec 64 := rcAddr
+abbrev stackBottomAddr (m : MachineData) (stackSize : Nat) : BitVec 64 := stackBelow m stackSize
+abbrev returnAddrOf (m : MachineData) : Int64 := retOf m
+abbrev CalleeSavedAndMemKept (m m' : MachineData) : Prop := Saved m m'
+abbrev Disjoint (a : BitVec 64) (n : Nat) (a' : BitVec 64) (n' : Nat) : Prop := Apart a n a' n'
+abbrev InRegions (areas : List (BitVec 64 × Nat)) (addr : BitVec 64) : Prop := ReadRegions areas addr
+
+theorem roundConstsSize_eq : roundConstsSize = 192 := by
+  rw [show roundConstsSize = (Native.Keccak.wordsBytes LeanVM.Parameters.keccakRC).length from rfl,
+    Native.Keccak.Proof.length_wordsBytes]
+  rfl
 
 /-! ## Byte sizes -/
 
@@ -79,20 +83,19 @@ private theorem ReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {bytes : L
 
 /-- **The rustc-compiled leanXMSS verifier is correct** (AArch64). -/
 theorem verify_correct
-    -- 1. Loaded program: a multi-section AArch64 `ElfHost` containing `xmss_verify` and its seven
+    -- 1. Loaded program: a multi-section AArch64 `Host` containing `xmss_verify` and its seven
     --    callees (`LayerSignature::read`, `wots_leaf`, `memcpy`, `memset`, `keccak_f`,
     --    `Hasher::update`, `Hasher::finalize`).
-    [ElfHost]
-    {secVerify kVerify secLayerRead kLayerRead secWotsLeaf kWotsLeaf secMemcpy kMemcpy
-      secMemset kMemset secKeccakF kKeccakF secUpdate kUpdate secFinalize kFinalize : Nat}
-    (hpVerify : PlacedIn Xmss.XmssVerify.code secVerify kVerify)
-    (hpLayerRead : PlacedIn Xmss.LayerRead.code secLayerRead kLayerRead)
-    (hpWotsLeaf : PlacedIn Xmss.WotsLeaf.code secWotsLeaf kWotsLeaf)
-    (hpMemcpy : PlacedIn Common.Memcpy.code secMemcpy kMemcpy)
-    (hpMemset : PlacedIn Common.Memset.code secMemset kMemset)
-    (hpKeccakF : PlacedIn Common.KeccakF.code secKeccakF kKeccakF)
-    (hpUpdate : PlacedIn Common.Update.code secUpdate kUpdate)
-    (hpFinalize : PlacedIn Common.Finalize.code secFinalize kFinalize)
+    [Host]
+    {kVerify kLayerRead kWotsLeaf kMemcpy kMemset kKeccakF kUpdate kFinalize : Nat}
+    (hpVerify : Placed Xmss.XmssVerify.code kVerify)
+    (hpLayerRead : Placed Xmss.LayerRead.code kLayerRead)
+    (hpWotsLeaf : Placed Xmss.WotsLeaf.code kWotsLeaf)
+    (hpMemcpy : Placed Common.Memcpy.code kMemcpy)
+    (hpMemset : Placed Common.Memset.code kMemset)
+    (hpKeccakF : Placed Common.KeccakF.code kKeccakF)
+    (hpUpdate : Placed Common.Update.code kUpdate)
+    (hpFinalize : Placed Common.Finalize.code kFinalize)
     -- 2. Canonical byte inputs (32 B pk, 32 B msg, 2404 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
@@ -113,9 +116,9 @@ theorem verify_correct
     (hSigBuf : ReadOnlyBuf initState.dmem initState.regs.X2.toBitVec sigBytes.toList
       initState xmssStackSize) :
     -- Statement: starting at `xmss_verify`'s entry in `initState`, every execution under
-    -- `ElfHost.exe` terminates in finitely many steps (`Eventually (elfStep1 ElfHost.exe)`) at a
+    -- `Host.exe` terminates in finitely many steps (`Eventually (step1 Host.exe)`) at a
     -- `finalState` satisfying:
-    Eventually (elfStep1 ElfHost.exe)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         -- A. Control-flow return:
         --    PC reaches the caller's link register (X30) from entry.
@@ -142,11 +145,11 @@ theorem verify_correct
   have hSigLen : sigBytes.toList.length = sigSize := sigBytes.length_toList
   rw [← NativeRustc.Xmss.verify_decode_bytes pkBytes.toList msgBytes.toList sigBytes.toList
     hPkLen hMsgLen hSigLen]
-  have hmemcpy := Mem.Memcpy.memcpy_spec_elf hpMemcpy
-  have hmemset := Mem.Memset.memset_spec_elf hpMemset
-  have hkf := keccakF_spec_elf hpKeccakF
-  have hupdate := Hasher.Update.update_spec_elf hpUpdate hmemcpy hkf
-  have hfinalize := Hasher.Finalize.finalize_spec_elf hpFinalize hmemcpy hkf
+  have hmemcpy := Mem.Memcpy.memcpy_spec hpMemcpy
+  have hmemset := Mem.Memset.memset_spec hpMemset
+  have hkf := keccakF_spec hpKeccakF
+  have hupdate := Hasher.Update.update_spec hpUpdate hmemcpy hkf
+  have hfinalize := Hasher.Finalize.finalize_spec hpFinalize hmemcpy hkf
   have hspec := Xmss.XmssVerify.xmssVerify_spec hpVerify
     (w := ⟨pkBytes.toList, msgBytes.toList, sigBytes.toList, hPkLen, hMsgLen, hSigLen⟩)
     hmemset hmemcpy hupdate hfinalize
@@ -161,20 +164,19 @@ theorem verify_correct
 /-- Correctness with every byte outside the contract, ABI and loader regions unmapped.
 Kraken gives `nonmem_load` the proposition `False`. -/
 theorem verify_confined
-    -- 1. Loaded program: a multi-section AArch64 `ElfHost` containing `xmss_verify` and its seven
+    -- 1. Loaded program: a multi-section AArch64 `Host` containing `xmss_verify` and its seven
     --    callees (`LayerSignature::read`, `wots_leaf`, `memcpy`, `memset`, `keccak_f`,
     --    `Hasher::update`, `Hasher::finalize`).
-    [ElfHost]
-    {secVerify kVerify secLayerRead kLayerRead secWotsLeaf kWotsLeaf secMemcpy kMemcpy
-      secMemset kMemset secKeccakF kKeccakF secUpdate kUpdate secFinalize kFinalize : Nat}
-    (hpVerify : PlacedIn Xmss.XmssVerify.code secVerify kVerify)
-    (hpLayerRead : PlacedIn Xmss.LayerRead.code secLayerRead kLayerRead)
-    (hpWotsLeaf : PlacedIn Xmss.WotsLeaf.code secWotsLeaf kWotsLeaf)
-    (hpMemcpy : PlacedIn Common.Memcpy.code secMemcpy kMemcpy)
-    (hpMemset : PlacedIn Common.Memset.code secMemset kMemset)
-    (hpKeccakF : PlacedIn Common.KeccakF.code secKeccakF kKeccakF)
-    (hpUpdate : PlacedIn Common.Update.code secUpdate kUpdate)
-    (hpFinalize : PlacedIn Common.Finalize.code secFinalize kFinalize)
+    [Host]
+    {kVerify kLayerRead kWotsLeaf kMemcpy kMemset kKeccakF kUpdate kFinalize : Nat}
+    (hpVerify : Placed Xmss.XmssVerify.code kVerify)
+    (hpLayerRead : Placed Xmss.LayerRead.code kLayerRead)
+    (hpWotsLeaf : Placed Xmss.WotsLeaf.code kWotsLeaf)
+    (hpMemcpy : Placed Common.Memcpy.code kMemcpy)
+    (hpMemset : Placed Common.Memset.code kMemset)
+    (hpKeccakF : Placed Common.KeccakF.code kKeccakF)
+    (hpUpdate : Placed Common.Update.code kUpdate)
+    (hpFinalize : Placed Common.Finalize.code kFinalize)
     -- 2. Canonical byte inputs (32 B pk, 32 B msg, 2404 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
@@ -211,7 +213,7 @@ theorem verify_confined
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
     -- 2. Execution under the restricted memory still terminates in finitely many steps and
     --    satisfies the full correctness, framing, and ABI postcondition:
-    Eventually (elfStep1 ElfHost.exe)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         -- A. Control-flow return (PC reaches entry X30).
         finalState.pc = returnAddrOf confinedState ∧

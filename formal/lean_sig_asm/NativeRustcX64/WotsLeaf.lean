@@ -23,15 +23,15 @@ namespace NativeRustcX64
 open WotsLeafProof
 
 /-- **`wots_leaf` meets its contract.** -/
-public theorem wotsLeaf_spec [ElfHost] {sec k : Nat} (hp : PlacedIn Xmss.WotsLeaf.code sec k)
-    (hc : WotsLeafCallees) : ElfSpec (label NativeRustcX64.Xmss.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost := by
+public theorem wotsLeaf_spec [Host] {k : Nat} (hp : Placed Xmss.WotsLeaf.code k)
+    (hc : WotsLeafCallees) : Spec (label NativeRustcX64.Xmss.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost := by
   intro m hpre
-  let r : Run := ⟨m, sec, k⟩
-  have hp' : PlacedIn Xmss.WotsLeaf.code r.sec r.k := hp
+  let r : Run := ⟨m, 0, k⟩
+  have hp' : Placed Xmss.WotsLeaf.code r.k := hp
   have hpre' : r.Pre := hpre
   rw [hp.label NativeRustcX64.Xmss.WotsLeaf.entry_at]
-  refine Eventually.bind_elf (digest_region r hp' hc hpre' m rfl) fun st ⟨hpc, hA⟩ ↦ pc_at hpc ?_
-  refine Eventually.bind_elf (codeword_region r hp' hc hpre' _ hA) fun st₂ h₂ ↦ ?_
+  refine Eventually.bind (digest_region r hp' hc hpre' m rfl) fun st ⟨hpc, hA⟩ ↦ pc_at hpc ?_
+  refine Eventually.bind (codeword_region r hp' hc hpre' _ hA) fun st₂ h₂ ↦ ?_
   rcases h₂ with hd | ⟨hpc₂, hA₂, hcw⟩
   · exact .done _ hd
   · exact pc_at hpc₂ (chains_region hp' hc hpre' hA₂ fun m' hK h13 ↦

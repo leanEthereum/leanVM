@@ -12,22 +12,22 @@ public import NativeRustcX64.KeccakF.Spec
 public import NativeRustcX64.Hasher.Update
 public import NativeRustcX64.Hasher.Finalize
 public import NativeRustc.Xmss.Verify
-public import NativeRustcX64.Restrict
+public import Elf.X64.Restrict
 
 /-!
 # The rustc-compiled leanXMSS verifier on x86-64 is correct
 
 `xmss_verify` with `memcpy`, `memset`, `keccak_f`, `Hasher::update`, `Hasher::finalize`,
-`LayerSignature::read` and `wots_leaf`, each placed in a section of a multi-section `ElfHost`
-(`PlacedIn`): from `xmss_verify`'s entry with the raw public key (`rdi`, 32 bytes), message (`rsi`,
+`LayerSignature::read` and `wots_leaf`, each placed in a section of a multi-section `Host`
+(`Placed`): from `xmss_verify`'s entry with the raw public key (`rdi`, 32 bytes), message (`rsi`,
 32 bytes) and signature (`rdx`, 2404 bytes), with its ABI stack, round constants and
 loader-provided GOT slots in place, the machine returns `LeanXmss.verifyWithKeccak` of the decoded
 inputs in RAX, RSP 8 above, preserving its callee-saved registers and every byte outside its stack.
 `verify_decode_bytes` connects the byte model to that Statement specification for every input.
 `verify_confined` removes every data-memory byte outside the stated regions.
 
-The proof: each function's contract at its placement (`memcpy_spec_elf`, `memset_spec_elf`,
-`keccakF_spec_elf`, `update_spec_elf`, `finalize_spec_elf`, `layerRead_spec`, `wotsLeaf_spec`,
+The proof: each function's contract at its placement (`memcpy_spec`, `memset_spec`,
+`keccakF_spec`, `update_spec`, `finalize_spec`, `layerRead_spec`, `wotsLeaf_spec`,
 `xmssVerify_spec`) and the byte model's equality with the statement
 (`NativeRustc.Xmss.verify_decode_bytes`).
 -/
@@ -135,16 +135,16 @@ private theorem ReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {bytes : L
 /-- **The rustc-compiled leanXMSS verifier is correct** (x86-64). -/
 theorem verify_correct
     -- 1. Loaded program: a multi-section ELF host containing `xmss_verify` and its seven callees.
-    [ElfHost]
-    {secVerify kVerify : Nat} (hVerify : PlacedIn Xmss.XmssVerify.code secVerify kVerify)
-    {secLayerRead kLayerRead : Nat}
-    (hLayerRead : PlacedIn Xmss.LayerRead.code secLayerRead kLayerRead)
-    {secWotsLeaf kWotsLeaf : Nat} (hWotsLeaf : PlacedIn Xmss.WotsLeaf.code secWotsLeaf kWotsLeaf)
-    {secMemcpy kMemcpy : Nat} (hMemcpy : PlacedIn Common.Memcpy.code secMemcpy kMemcpy)
-    {secMemset kMemset : Nat} (hMemset : PlacedIn Common.Memset.code secMemset kMemset)
-    {secKeccakF kKeccakF : Nat} (hKeccakF : PlacedIn Common.KeccakF.code secKeccakF kKeccakF)
-    {secUpdate kUpdate : Nat} (hUpdate : PlacedIn Common.Update.code secUpdate kUpdate)
-    {secFinalize kFinalize : Nat} (hFinalize : PlacedIn Common.Finalize.code secFinalize kFinalize)
+    [Host]
+    {kVerify : Nat} (hVerify : Placed Xmss.XmssVerify.code kVerify)
+    {kLayerRead : Nat}
+    (hLayerRead : Placed Xmss.LayerRead.code kLayerRead)
+    {kWotsLeaf : Nat} (hWotsLeaf : Placed Xmss.WotsLeaf.code kWotsLeaf)
+    {kMemcpy : Nat} (hMemcpy : Placed Common.Memcpy.code kMemcpy)
+    {kMemset : Nat} (hMemset : Placed Common.Memset.code kMemset)
+    {kKeccakF : Nat} (hKeccakF : Placed Common.KeccakF.code kKeccakF)
+    {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
+    {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
     -- 2. Canonical byte inputs (32 B pk, 32 B msg, 2404 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
@@ -168,9 +168,9 @@ theorem verify_correct
     -- 5. Loader-populated GOT slots for memcpy and memset, pairwise disjoint and apart from the stack.
     (hGotSlots : GotSlotsOk initState xmssStackSize ["memcpy", "memset"]) :
     -- Statement: starting at `xmss_verify`'s entry in `initState`, every execution under
-    -- `ElfHost.exe` terminates in finitely many steps (`Eventually (elfStep1 ElfHost.exe)`) at a
+    -- `Host.exe` terminates in finitely many steps (`Eventually (step1 Host.exe)`) at a
     -- `finalState` satisfying:
-    Eventually (elfStep1 ElfHost.exe)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         -- A. Control-flow return and ABI stack cleanup:
         --    PC reaches `retAddr` and `ret` pops the 8-byte return address from RSP.
@@ -202,17 +202,15 @@ theorem verify_correct
   have hrc : RcAt initState xmssVerifyStack := by
     obtain ⟨hb, hw, ha⟩ := hRoundConsts
     exact ⟨hb, by simpa [roundConstsSize_eq] using hw, by simpa [roundConstsSize_eq] using ha⟩
-  have hmemcpy := Mem.Memcpy.memcpy_spec_elf hMemcpy
-  have hmemset := Mem.Memset.memset_spec_elf hMemset
-  have hkf := keccakF_spec_elf hKeccakF
-  have hupdateElf := Hasher.Update.update_spec_elf hUpdate hmemcpy hkf
-  have hupdate : ElfSpec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost :=
-    fun m hpre => hupdateElf m hpre.toUpdatePreElf
-  have hfinalize := Hasher.Finalize.finalize_spec_elf hFinalize hmemcpy hmemset hkf
+  have hmemcpy := Mem.Memcpy.memcpy_spec hMemcpy
+  have hmemset := Mem.Memset.memset_spec hMemset
+  have hkf := keccakF_spec hKeccakF
+  have hupdate := Hasher.Update.update_spec hUpdate hmemcpy hkf
+  have hfinalize := Hasher.Finalize.finalize_spec hFinalize hmemcpy hmemset hkf
   have hspec := Xmss.XmssVerify.xmssVerify_spec hVerify
     (pk := pkBytes.toList) (msg := msgBytes.toList) (sig := sigBytes.toList)
     hmemset hmemcpy hupdate hfinalize
-    (wotsLeaf_spec hWotsLeaf ⟨hmemcpy, hmemset, hupdateElf, hfinalize, hkf⟩)
+    (wotsLeaf_spec hWotsLeaf ⟨hmemcpy, hmemset, hupdate, hfinalize, hkf⟩)
     (Xmss.LayerRead.layerRead_spec hLayerRead hmemcpy)
   exact hspec initState ⟨hPkLen, hMsgLen, hSigLen, hStackOk, hrc, hPkBuf, hMsgBuf, hSigBuf,
     hGotSlots⟩
@@ -222,16 +220,16 @@ theorem verify_correct
 Kraken gives `nonmem_load` the proposition `False`. -/
 theorem verify_confined
     -- 1. Loaded program: a multi-section ELF host containing `xmss_verify` and its seven callees.
-    [ElfHost]
-    {secVerify kVerify : Nat} (hVerify : PlacedIn Xmss.XmssVerify.code secVerify kVerify)
-    {secLayerRead kLayerRead : Nat}
-    (hLayerRead : PlacedIn Xmss.LayerRead.code secLayerRead kLayerRead)
-    {secWotsLeaf kWotsLeaf : Nat} (hWotsLeaf : PlacedIn Xmss.WotsLeaf.code secWotsLeaf kWotsLeaf)
-    {secMemcpy kMemcpy : Nat} (hMemcpy : PlacedIn Common.Memcpy.code secMemcpy kMemcpy)
-    {secMemset kMemset : Nat} (hMemset : PlacedIn Common.Memset.code secMemset kMemset)
-    {secKeccakF kKeccakF : Nat} (hKeccakF : PlacedIn Common.KeccakF.code secKeccakF kKeccakF)
-    {secUpdate kUpdate : Nat} (hUpdate : PlacedIn Common.Update.code secUpdate kUpdate)
-    {secFinalize kFinalize : Nat} (hFinalize : PlacedIn Common.Finalize.code secFinalize kFinalize)
+    [Host]
+    {kVerify : Nat} (hVerify : Placed Xmss.XmssVerify.code kVerify)
+    {kLayerRead : Nat}
+    (hLayerRead : Placed Xmss.LayerRead.code kLayerRead)
+    {kWotsLeaf : Nat} (hWotsLeaf : Placed Xmss.WotsLeaf.code kWotsLeaf)
+    {kMemcpy : Nat} (hMemcpy : Placed Common.Memcpy.code kMemcpy)
+    {kMemset : Nat} (hMemset : Placed Common.Memset.code kMemset)
+    {kKeccakF : Nat} (hKeccakF : Placed Common.KeccakF.code kKeccakF)
+    {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
+    {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
     -- 2. Canonical byte inputs (32 B pk, 32 B msg, 2404 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
@@ -272,7 +270,7 @@ theorem verify_confined
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
     -- 2. Execution under the restricted memory still terminates in finitely many steps and
     --    satisfies the full correctness, framing, and ABI postcondition:
-    Eventually (elfStep1 ElfHost.exe)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         -- A. Control-flow return and ABI stack cleanup.
         finalState.pc = retAddr ∧

@@ -52,13 +52,13 @@ theorem saveRegs_cases (r : XReg) (hr : calleeSaved r = true) : ∃ j < 12, save
     | exact ⟨5, by decide, rfl⟩ | exact ⟨4, by decide, rfl⟩ | exact ⟨3, by decide, rfl⟩
     | exact ⟨2, by decide, rfl⟩ | exact ⟨0, by decide, rfl⟩
 
-variable [ElfHost] {w : XmssInput} {m₀ : MachineData}
+variable [Host] {w : XmssInput} {m₀ : MachineData}
 
 /-- **The epilogue**: from block 24 with `Common`, the return to the entry's return address, X0
 kept, the contract's frame facts. -/
-public theorem epilogue {sec k : Nat} (hp : PlacedIn code sec k) (P : Pre w m₀) {st : MachineState}
-    (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b24Offset)) (C : Common m₀ st.data) :
-    Eventually (elfStep1 ElfHost.exe) (fun st' => st'.pc = retOf m₀ ∧ st'.data.regs.X0 = st.data.regs.X0 ∧
+public theorem epilogue {k : Nat} (hp : Placed code k) (P : Pre w m₀) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b24Offset)) (C : Common m₀ st.data) :
+    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m₀ ∧ st'.data.regs.X0 = st.data.regs.X0 ∧
       SameOutside m₀.dmem st'.data.dmem (InRange (stackBelow m₀ xmssVerifyStack) xmssVerifyStack) ∧
       Saved m₀ st'.data) st := by
   have hwf : (Env.ofMachine st.data [(ad m₀ fb, 3424)]).WF :=
@@ -74,7 +74,7 @@ public theorem epilogue {sec k : Nat} (hp : PlacedIn code sec k) (P : Pre w m₀
     · exact trivial
     · exact trivial
     · exact trivial
-  refine exec_at_elf (b24_in_code.trans hp.1 (List.cons_ne_nil _ _)) b24_exec' hwf hpc hm
+  refine exec_at (b24_in_code.trans hp.1 (List.cons_ne_nil _ _)) b24_exec' hwf hpc hm
     fun st' hm' hpc' => .done _ ?_
   obtain ⟨hmem, hsp, h0, hld⟩ := stE'_facts
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf hmem
@@ -113,17 +113,17 @@ theorem Common.nil {m m' : MachineData} (C : Common m₀ m) {S : SState}
     (fun _ _ _ h => h)
 
 /-- **The rejection**: from block 23, X0 `0` and the return. -/
-public theorem fail {sec k : Nat} (hp : PlacedIn code sec k) (P : Pre w m₀) {st : MachineState}
-    (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b23Offset)) (C : Common m₀ st.data) :
-    Eventually (elfStep1 ElfHost.exe) (fun st' => st'.pc = retOf m₀ ∧ st'.data.regs.X0 = 0 ∧
+public theorem fail {k : Nat} (hp : Placed code k) (P : Pre w m₀) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b23Offset)) (C : Common m₀ st.data) :
+    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m₀ ∧ st'.data.regs.X0 = 0 ∧
       SameOutside m₀.dmem st'.data.dmem (InRange (stackBelow m₀ xmssVerifyStack) xmssVerifyStack) ∧
       Saved m₀ st'.data) st := by
   obtain ⟨hk, hmem, h0, -⟩ := stF_facts
-  refine exec_at_elf (b23_in_code.trans hp.1 (List.cons_ne_nil _ _)) b23_exec' (Env.wf_nil _) hpc
+  refine exec_at (b23_in_code.trans hp.1 (List.cons_ne_nil _ _)) b23_exec' (Env.wf_nil _) hpc
     (match_nil st.data) fun st' hm hpc' => ?_
   have hs := Match.saved (match_nil st.data) hm (Env.wf_nil _) rfl hk
   have C' := C.nil hm hs hmem
-  refine NativeRustcArm.Eventually.mono_elf (epilogue hp P (hpc'.trans rfl) C') fun s ⟨h1, h2, h3, h4⟩ =>
+  refine NativeRustcArm.Eventually.mono (epilogue hp P (hpc'.trans rfl) C') fun s ⟨h1, h2, h3, h4⟩ =>
     ⟨h1, h2.trans (UInt64.toBitVec_inj.mp (hm.regs .X0 _ h0)), h3, h4⟩
 
 end NativeRustcArm.Xmss.XmssVerify

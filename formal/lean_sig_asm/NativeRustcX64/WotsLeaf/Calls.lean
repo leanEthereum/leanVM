@@ -114,8 +114,8 @@ theorem memcpy_pre (hpre : r.Pre) {m : MachineData} (hF : r.CallFrame m) {a b n 
 theorem update_pre (hpre : r.Pre) {m : MachineData} (hF : r.CallFrame m) {a b n : Nat}
     (h0 : RegIs m .rdi (r.off a)) (h1 : RegIs m .rsi (r.off b)) (h2 : (reg m .rdx).toNat = n)
     (ha : a + 344 ≤ 3360) (hb : b + n ≤ 3360) (hd : a + 344 ≤ b ∨ b + n ≤ a)
-    (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x) : UpdatePreElf m := by
-  simp only [UpdatePreElf]
+    (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x) : UpdatePre m := by
+  simp only [UpdatePre]
   rw [h2, show reg m .rdi = r.off a from h0, show reg m .rsi = r.off b from h1]
   have hN : updateStack ≤ finalizeStack := by decide
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF (a := a) (n := 344) (by omega)
@@ -138,8 +138,8 @@ theorem update_pre_input (hpre : r.Pre) {m : MachineData} (hF : r.CallFrame m) {
     (h2 : (reg m .rdx).toNat = n) (ha : a + 344 ≤ 3360) (hdm : Mapped m.dmem d n)
     (hdw : NoWrap d n) (hda : Apart d n (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8))
     (hdf : Apart (r.off a) 344 d n)
-    (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x) : UpdatePreElf m := by
-  simp only [UpdatePreElf]
+    (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x) : UpdatePre m := by
+  simp only [UpdatePre]
   rw [h2, show reg m .rdi = r.off a from h0, show reg m .rsi = d from h1]
   have hN : updateStack ≤ finalizeStack := by decide
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF (a := a) (n := 344) (by omega)

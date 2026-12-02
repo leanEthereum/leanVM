@@ -210,31 +210,31 @@ end
 
 public section
 
-variable [ElfHost] {w : XmssInput} {m₀ : MachineData}
+variable [Host] {w : XmssInput} {m₀ : MachineData}
 
 /-- **A block testing `wots_leaf`'s tag** (`ldrb w8, [sp, #2960]`, `cbz w8, .LXmssVerify_7`): to
 the rejection if it is `0`, else on. -/
-theorem tagBlock {sec : Nat} (P : Pre w m₀) {ds : List Directive} {j : Nat} {known : List (XReg × Sym)}
-    {S' : SState} (hk : ds.IsInfixAt (ElfHost.sectionProg sec) j)
+theorem tagBlock (P : Pre w m₀) {ds : List Directive} {j : Nat} {known : List (XReg × Sym)}
+    {S' : SState} (hk : ds.IsInfixAt Host.prog j)
     (hx : exec ds (stF0 known) = some (S', .cond (.cmp .eq .W32 (.load 0 2960 1) (.lit 0))
       NativeRustcArm.Xmss.XmssVerify.label_7))
     (hmem : S'.mem = []) (hsp : S'.sp = .ptr 0 0) (h29 : S'.reg .X29 = some (.reg .X29))
     (h29₀ : (stF0 known).reg .X29 = some (.reg .X29)) {st : MachineState}
-    (hpc : st.pc = ElfHost.addrOf sec j) (C : Common m₀ st.data)
+    (hpc : st.pc = Host.addrOf j) (C : Common m₀ st.data)
     (hknown : AllOf (fun p => (st.data.regs.getXReg p.1).toBitVec =
       p.2.eval (Env.ofMachine st.data [(ad m₀ fb, 3424)])) known)
     {tag : UInt8} {rest : List UInt8} (htag : BytesAt st.data.dmem (ad m₀ (fb + 2960)) (tag :: rest))
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState,
-      st'.pc = (if tag = 0 then Labels.label NativeRustcArm.Xmss.XmssVerify.label_7 else ElfHost.addrOf sec (j + ds.length)) →
+      st'.pc = (if tag = 0 then Labels.label NativeRustcArm.Xmss.XmssVerify.label_7 else Host.addrOf (j + ds.length)) →
       Common m₀ st'.data → st'.data.dmem = st.data.dmem →
       (∀ r v, S'.reg r = some v →
         (st'.data.regs.getXReg r).toBitVec = v.eval (Env.ofMachine st.data [(ad m₀ fb, 3424)])) →
-      Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have hwf := frame_wf P C
   have hm := match_stF0 P C hknown
-  refine exec_at_elf hk hx hwf hpc hm fun st' hm' hpc' => ?_
+  refine exec_at hk hx hwf hpc hm fun st' hm' hpc' => ?_
   have hd := hm'.dmem_eq hwf hmem
   have C' := Common.block P C hwf hm hm' (by rw [hsp]; rfl) h29₀ h29 (by simp [writesIn, hmem])
     (fun x _ _ => by rw [hmem]; rfl)

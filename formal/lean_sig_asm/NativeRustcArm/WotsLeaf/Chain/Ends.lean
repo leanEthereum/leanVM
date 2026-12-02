@@ -41,19 +41,19 @@ theorem load_values [Labels] {r : Run} {x E : List UInt8} {m : MachineData} (hK 
   rw [Env.load_of_bytesAt (length_wordBytes _) (CK.slot16 hK)]
   exact ofInt_ofBytes_wordBytes _
 
-variable [ElfHost] {r : Run}
+variable [Host] {r : Run}
 
 /-- **`b13`**: chain `i`'s end stored after the ends so far; on to chain `i + 1` at `b14`, or
 `b44` after chain 57. -/
-theorem seg_b13 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre) {x E : List UInt8}
+theorem seg_b13 (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre) {x E : List UInt8}
     {i : Nat} (hi : i < 58) (hE : E.length = 16 * i) {e : List UInt8} (he : e.length = 16)
     {R : MachineState → Prop} {m : MachineData} (hK : r.CK x E m)
     (h22 : Run.RegIs m .X22 (BitVec.ofNat 64 136)) (h20 : Run.RegIs m .X20 r.m0.regs.X1.toBitVec)
     (h19 : Run.RegIs m .X19 (r.off 240)) (h23 : Run.RegIs m .X23 (r.off 2576))
     (h28 : Run.RegIs m .X28 (BitVec.ofNat 64 i)) (hcell : BytesAt m.dmem (r.off 2328) e)
     (cont : ∀ m', r.AtChain x (i + 1) (E ++ e) m' →
-      Eventually (elfStep1 ElfHost.exe) R ⟨m', if i + 1 = 58 then r.pc NativeRustcArm.Xmss.WotsLeaf.b44Offset else r.pc NativeRustcArm.Xmss.WotsLeaf.b14Offset⟩) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b13Offset⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', if i + 1 = 58 then r.pc NativeRustcArm.Xmss.WotsLeaf.b44Offset else r.pc NativeRustcArm.Xmss.WotsLeaf.b14Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b13Offset⟩ := by
   obtain ⟨S, hx, c1, c2, hok, hnw, s22, s20, s19, s23, s28, s21, s9⟩ := ok13_spec (ok13_all i hi)
   have hwf := r.frame_wf hpre hK.1.1 (fun _ ↦ 0)
   have hk : KnownOK r m ([(XReg.X28, Sym.lit i)] ++ keptK) :=
@@ -88,13 +88,13 @@ theorem seg_b13 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre) {x E
     rfl
 
 /-- **`b41`**: back to `b13`. -/
-theorem seg_b41 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre) {x E : List UInt8}
+theorem seg_b41 (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre) {x E : List UInt8}
     {pos i : Nat} {e : List UInt8} (he : e.length = 16) {R : MachineState → Prop}
     {m : MachineData} (hK : r.CK x E m) (hR : r.SRegs m pos i)
     (hcell : BytesAt m.dmem (r.off 2328) e)
     (cont : ∀ m', r.CK x E m' → r.SRegs m' pos i → BytesAt m'.dmem (r.off 2328) e →
-      Eventually (elfStep1 ElfHost.exe) R ⟨m', r.pc NativeRustcArm.Xmss.WotsLeaf.b13Offset⟩) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b41Offset⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', r.pc NativeRustcArm.Xmss.WotsLeaf.b13Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b41Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.1 (fun _ ↦ 0)
   have hm := match_frameS hpre hK.1.1 (knownK hR (k := []) trivial)
   refine blk r hp b41_in_code (List.cons_ne_nil _ _) run_b41 hwf hm fun st hm1 hpc ↦ ?_

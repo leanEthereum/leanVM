@@ -21,13 +21,13 @@ public section
 theorem regIs_u64 {m : MachineData} {x : XReg} {v : UInt64} (h : Run.RegIs m x v.toBitVec) :
     m.regs.getXReg x = v := UInt64.toBitVec_inj.mp h
 
-variable [ElfHost]
+variable [Host]
 
 /-- `b8`, then the loop's first turn's state. -/
-theorem b8_step (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre) (m : MachineData)
+theorem b8_step (r : Run) (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre) (m : MachineData)
     (hA : r.AtB8 m) {R : MachineState → Prop}
-    (k : ∀ m', r.AtDigits 0 m' → Eventually (elfStep1 ElfHost.exe) R ⟨m', r.pc NativeRustcArm.Xmss.WotsLeaf.b9Offset⟩) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b8Offset⟩ := by
+    (k : ∀ m', r.AtDigits 0 m' → Eventually (step1 Host.exe) R ⟨m', r.pc NativeRustcArm.Xmss.WotsLeaf.b9Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b8Offset⟩ := by
   obtain ⟨hK, h52, hcw, h8, h9, h19, h20, h21⟩ := hA
   refine frameStep r hp hpre b8_in_code (List.cons_ne_nil _ _) run_b8 (by decide) rfl hK trivial
     fun st hm hK' hkb hpc ↦ pc_at (by simpa [PcOk, NativeRustcArm.Xmss.WotsLeaf.b8_next] using hpc) (k st.data ?_)
@@ -52,9 +52,9 @@ theorem b8_step (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r
     simpa using this
 
 /-- `b10`, from the loop's end: the chain loop's state for chain 0. -/
-theorem b10_step (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre) (m : MachineData)
+theorem b10_step (r : Run) (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre) (m : MachineData)
     (hA : r.AtDigits 14 m) (h52 : r.hiW.toNat < 2 ^ 52) :
-    Eventually (elfStep1 ElfHost.exe)
+    Eventually (step1 Host.exe)
       (fun st ↦ st.pc = r.pc NativeRustcArm.Xmss.WotsLeaf.b14Offset ∧ r.AtChain (digits r.dNum) 0 [] st.data) ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b10Offset⟩ := by
   obtain ⟨hK, hD, h8, h9, h10, h11, h12, h19, h20, h21⟩ := hA
   refine frameStep r hp hpre b10_in_code (List.cons_ne_nil _ _) run_b10 (by decide) rfl hK trivial
@@ -102,13 +102,13 @@ theorem codeword_region : RegionSpec Run.AtCheck NativeRustcArm.Xmss.WotsLeaf.b6
       (codeword r.digest16 = some (digits r.dNum) ∧ st.pc = r.pc NativeRustcArm.Xmss.WotsLeaf.b14Offset ∧
         r.AtChain (digits r.dNum) 0 [] st.data) := by
   intro r hp hc hpre m hA
-  refine NativeRustcArm.Eventually.bind_elf (tests_region r hp hc hpre m hA) fun st h ↦ ?_
+  refine NativeRustcArm.Eventually.bind (tests_region r hp hc hpre m hA) fun st h ↦ ?_
   rcases h with h | ⟨hpc, hB⟩
   · exact .done _ (.inl h)
   refine pc_at hpc (b8_step r hp hpre st.data hB fun m' hD ↦ ?_)
-  refine NativeRustcArm.Eventually.bind_elf (digits_loop r hp hpre 14 0 rfl (by decide) m' hD)
+  refine NativeRustcArm.Eventually.bind (digits_loop r hp hpre 14 0 rfl (by decide) m' hD)
     fun st' ⟨hpc', hD'⟩ ↦ pc_at hpc' ?_
-  exact NativeRustcArm.Eventually.mono_elf (b10_step r hp hpre st'.data hD' hB.2.1) fun st'' h ↦
+  exact NativeRustcArm.Eventually.mono (b10_step r hp hpre st'.data hD' hB.2.1) fun st'' h ↦
     .inr ⟨codeword_some r hB.2.2.1, h⟩
 
 end

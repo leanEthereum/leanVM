@@ -64,15 +64,15 @@ theorem li_lt (w : XmssInput) : (li w).toNat < 2 ^ 64 := by
   have := (li w).toNat_lt
   omega
 
-variable [ElfHost] {w : XmssInput} {m₀ : MachineData}
+variable [Host] {w : XmssInput} {m₀ : MachineData}
 
 /-- **A turn of the bottom path loop.** -/
-theorem botTurn {sec k : Nat} (hp : PlacedIn code sec k) (Cs : Callees) (P : Pre w m₀) {z : Nat}
-    (hz : z < 16) {st : MachineState} (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b5Offset)) {cur : List UInt8}
+theorem botTurn {k : Nat} (hp : Placed code k) (Cs : Callees) (P : Pre w m₀) {z : Nat}
+    (hz : z < 16) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b5Offset)) {cur : List UInt8}
     (hl : cur.length = 16) (h : BotAt w m₀ st.data z cur) :
-    Eventually (elfStep1 ElfHost.exe) (fun st' =>
-      (z + 1 < 16 ∧ st'.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b5Offset) ∧ BotAt w m₀ st'.data (z + 1) (botStep w cur z)) ∨
-      (z + 1 = 16 ∧ st'.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b12Offset) ∧ BotAt w m₀ st'.data 16 (botStep w cur z))) st := by
+    Eventually (step1 Host.exe) (fun st' =>
+      (z + 1 < 16 ∧ st'.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b5Offset) ∧ BotAt w m₀ st'.data (z + 1) (botStep w cur z)) ∨
+      (z + 1 = 16 ∧ st'.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b12Offset) ∧ BotAt w m₀ st'.data 16 (botStep w cur z))) st := by
   have C := h.common
   -- Block 5.
   have hwf := frame_wf P C (fun _ => BitVec.ofNat 64 (16 * z))
@@ -81,7 +81,7 @@ theorem botTurn {sec k : Nat} (hp : PlacedIn code sec k) (Cs : Callees) (P : Pre
       h.x25.trans (eval_ptr0 _).symm, h.x28.trans (eval_ptr0 _).symm,
       h.x26.trans (eval_pathPtr _ _).symm, h.x27, h.x20, trivial⟩
   obtain ⟨g0, g1, g2, gsp, g29₀, g29, gw, gsave, g23, gk, gr, gk1, gk2⟩ := st5_facts
-  refine call_step_elf (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) b5_exec' hwf hpc hm
+  refine call_step (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) b5_exec' hwf hpc hm
     fun st1 hpc1 hm1 => ?_
   change Match _ st5 st1.data at hm1
   have C1 := Common.block P C hwf hm hm1 (by rw [gsp]; rfl) g29₀ g29 gw gsave
@@ -179,7 +179,7 @@ theorem botTurn {sec k : Nat} (hp : PlacedIn code sec k) (Cs : Callees) (P : Pre
     ⟨(hx3 rfl (gk (.X24, .ptr 0 2448) (by simp [knownB]))).trans
       ((eval_ptr0 _).trans (eval_ptr0 _).symm), trivial⟩
   obtain ⟨f_sp, f29, fw, fsave, fk, f24, f26, fn0, fn1, fk1, fk2⟩ := st11_facts
-  refine exec_at_elf (b11_in_code.trans hp.1 (List.cons_ne_nil _ _)) b11_exec' hwf3 (hpc3.trans rfl)
+  refine exec_at (b11_in_code.trans hp.1 (List.cons_ne_nil _ _)) b11_exec' hwf3 (hpc3.trans rfl)
     hm3 fun st4 hm4 hpc4 => .done _ ?_
   have C4 := Common.block P C3 hwf3 hm3 hm4 (by rw [f_sp]; rfl) rfl f29 fw fsave
   have hk4 : ∀ {r : XReg}, r ∈ [XReg.X28, .X20, .X21, .X22, .X19, .X23, .X25, .X27] →

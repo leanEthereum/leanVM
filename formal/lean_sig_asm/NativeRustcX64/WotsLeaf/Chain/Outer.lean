@@ -86,16 +86,16 @@ theorem ofInt_ofBytes_one (b : UInt8) :
   rw [Sym.ofBytes_natCast, BitVec.ofInt_natCast, natOfBytes_eq_leNat]
   simp [leNat]
 
-variable [ElfHost] {r : Run}
+variable [Host] {r : Run}
 /-- **`b48`**: back to `b14`. -/
-theorem seg_b48 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre) {i : Nat} {e : List UInt8}
+theorem seg_b48 (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre) {i : Nat} {e : List UInt8}
     (he : e.length = 16) {R : MachineState → Prop} {m : MachineData} (hA : r.AtStep i 3 e m)
     (cont : ∀ m', Keep r (r.endSlots i) m' → BytesAt m'.dmem (r.off 80) e →
       Run.RegIs m' .rdx (BitVec.ofNat 64 i) → Run.RegIs m' .r12 (r.off 704) →
       Run.RegIs m' .r13 (Labels.label "memcpy").toBitVec →
       Run.RegIs m' .rbx (Labels.label "memset").toBitVec →
-      Eventually (elfStep1 ElfHost.exe) R ⟨m', r.pc NativeRustcX64.Xmss.WotsLeaf.b14Offset⟩) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b48Offset⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', r.pc NativeRustcX64.Xmss.WotsLeaf.b14Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b48Offset⟩ := by
   obtain ⟨hK, h80, -, hdx, h12, h13, hbx⟩ := hA
   refine frameStep r hp hpre b48_in_code (List.cons_ne_nil _ _) run_b48 (by decide) rfl hK
     trivial extraOK_nil trivial trivial trivial fun st hm hK1 hkb hpc ↦ ?_
@@ -105,14 +105,14 @@ theorem seg_b48 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre) {i :
 
 /-- **Chain `i`**: `b15`, then `b14` (digit 3) or `b16`, the steps, `b48`, `b14`; on to chain
 `i + 1` or `b51`. -/
-theorem chain_one (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre) {i : Nat}
+theorem chain_one (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre) {i : Nat}
     (hi : i < 58) {R : MachineState → Prop} {m : MachineData} (hA : r.AtChain i m)
     (cont : ∀ m', Keep r (r.outerSlots (i + 1)) m' →
       Run.RegIs m' .rdx (BitVec.ofNat 64 (i + 1)) → Run.RegIs m' .r12 (r.off 704) →
       Run.RegIs m' .r13 (Labels.label "memcpy").toBitVec →
       Run.RegIs m' .rbx (Labels.label "memset").toBitVec →
-      Eventually (elfStep1 ElfHost.exe) R ⟨m', if i + 1 = 58 then r.pc NativeRustcX64.Xmss.WotsLeaf.b51Offset else r.pc NativeRustcX64.Xmss.WotsLeaf.b15Offset⟩) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b15Offset⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', if i + 1 = 58 then r.pc NativeRustcX64.Xmss.WotsLeaf.b51Offset else r.pc NativeRustcX64.Xmss.WotsLeaf.b15Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b15Offset⟩ := by
   obtain ⟨hK, hdx, h12, h13, hbx⟩ := hA
   have hin : WotsLeafPre.Input r.m0 (WotsLeafPre.valuesPtr r.m0 + BitVec.ofNat 64 (16 * i)) 16 :=
     Run.Input.sub r (r.pre_values hpre) (by omega) (by omega)
@@ -182,7 +182,7 @@ theorem chain_one (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (h
       Run.RegIs m' .rdx (BitVec.ofNat 64 i) → Run.RegIs m' .r12 (r.off 704) →
       Run.RegIs m' .r13 (Labels.label "memcpy").toBitVec →
       Run.RegIs m' .rbx (Labels.label "memset").toBitVec →
-      Eventually (elfStep1 ElfHost.exe) R ⟨m', r.pc NativeRustcX64.Xmss.WotsLeaf.b14Offset⟩ := fun m' g1 g2 g3 g4 g5 g6 ↦
+      Eventually (step1 Host.exe) R ⟨m', r.pc NativeRustcX64.Xmss.WotsLeaf.b14Offset⟩ := fun m' g1 g2 g3 g4 g5 g6 ↦
     seg_b14 hp hpre hi (length_endOf r hi) g1 g2 g3 g4 g5 g6 fun m'' k1 k2 k3 k4 k5 ↦
       cont m'' (by rw [Run.outerSlots, endsPre_succ]; exact k1) k2 k3 k4 k5
   by_cases h3 : r.digit i = 3
@@ -208,12 +208,12 @@ theorem chain_one (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (h
   rwa [Run.endOf, show 3 - r.digit i = 2 - r.digit i + 1 by omega]
 
 /-- **The chains from chain `i`**: on to `b51` with the 58 ends, R13 still `memcpy`. -/
-theorem chains_loop (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
+theorem chains_loop (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {R : MachineState → Prop} :
     ∀ (n i : Nat) {m : MachineData}, i + (n + 1) = 58 → r.AtChain i m →
       (∀ m', Keep r (r.outerSlots 58) m' → Run.RegIs m' .r13 (Labels.label "memcpy").toBitVec →
-        Eventually (elfStep1 ElfHost.exe) R ⟨m', r.pc NativeRustcX64.Xmss.WotsLeaf.b51Offset⟩) →
-      Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b15Offset⟩
+        Eventually (step1 Host.exe) R ⟨m', r.pc NativeRustcX64.Xmss.WotsLeaf.b51Offset⟩) →
+      Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b15Offset⟩
   | 0, i, m, h, hA, cont =>
     chain_one hp hc hpre (by omega) hA fun m' hK _ _ h13 _ ↦ by
       obtain rfl : i = 57 := by omega
@@ -225,11 +225,11 @@ theorem chains_loop (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) 
 
 /-- **Region 3, the chains**: from `b15` with chain 0, the 58 ends at `1664` at `b51`, R13 still
 `memcpy`. -/
-theorem chains_region (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
+theorem chains_region (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {R : MachineState → Prop} {m : MachineData} (hA : r.AtChains0 m)
     (cont : ∀ m', Keep r (r.outerSlots 58) m' → Run.RegIs m' .r13 (Labels.label "memcpy").toBitVec →
-      Eventually (elfStep1 ElfHost.exe) R ⟨m', r.pc NativeRustcX64.Xmss.WotsLeaf.b51Offset⟩) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b15Offset⟩ :=
+      Eventually (step1 Host.exe) R ⟨m', r.pc NativeRustcX64.Xmss.WotsLeaf.b51Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b15Offset⟩ :=
   chains_loop hp hc hpre 57 0 rfl
     ⟨hA.1.add ⟨⟨rfl, by norm_num, fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩, trivial⟩, hA.2.1,
       hA.2.2⟩ cont

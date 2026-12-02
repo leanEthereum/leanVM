@@ -61,15 +61,15 @@ theorem leafAddr_bytes {x E : List UInt8} {m m' : MachineData} {S : SState}
 
 end
 
-variable [ElfHost] {r : Run}
+variable [Host] {r : Run}
 
 /-- **`b44`**: the 928 bytes of the ends copied from 1376 to 40; then `b45`. -/
-theorem leaf_b44 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
+theorem leaf_b44 (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} (hE : E.length = 928) {R : MachineState → Prop} {m : MachineData}
     (hK : r.CK x E m) (h20 : Run.RegIs m .X20 r.m0.regs.X1.toBitVec)
     (cont : ∀ m', r.CK x E m' 40 → Run.RegIs m' .X20 r.m0.regs.X1.toBitVec →
-      Eventually (elfStep1 ElfHost.exe) R ⟨m', r.pc NativeRustcArm.Xmss.WotsLeaf.b45Offset⟩) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b44Offset⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', r.pc NativeRustcArm.Xmss.WotsLeaf.b45Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b44Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.1 (fun _ ↦ 0)
   have hm := match_frameS hpre hK.1.1 (k := []) trivial
   refine blk r hp b44_in_code (List.cons_ne_nil _ _) run_b44 hwf hm fun st hm1 hpc ↦ ?_
@@ -84,13 +84,13 @@ theorem leaf_b44 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hp
   exact cont m2 ⟨hK2, hE2, hK.2.2⟩ (RegIs.of_saved hS2 rfl h20')
 
 /-- **`b45`**: the leaf hash's address at 1376, `memset` of the hasher at 2752; then `b46`. -/
-theorem leaf_b45 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
+theorem leaf_b45 (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} {R : MachineState → Prop} {m : MachineData} (hK : r.CK x E m 40)
     (h20 : Run.RegIs m .X20 r.m0.regs.X1.toBitVec)
     (cont : ∀ m', r.CK x E m' 40 → Run.RegIs m' .X20 r.m0.regs.X1.toBitVec →
       BytesAt m'.dmem (r.off 1376) (r.addr 2 0) → HasherAt r m' 2752 [] →
-      Eventually (elfStep1 ElfHost.exe) R ⟨m', r.pc NativeRustcArm.Xmss.WotsLeaf.b46Offset⟩) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b45Offset⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', r.pc NativeRustcArm.Xmss.WotsLeaf.b46Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b45Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.1 (fun _ ↦ 0)
   have hm := match_frameS hpre hK.1.1 (k := []) trivial
   refine blk r hp b45_in_code (List.cons_ne_nil _ _) run_b45 hwf hm fun st hm1 hpc ↦ ?_
@@ -110,13 +110,13 @@ theorem leaf_b45 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hp
 
 /-- **`b46 .. b49`**: `update` with `P`, the address and the ends, `finalize` into 2720; then
 `b50`. -/
-theorem leaf_b46 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
+theorem leaf_b46 (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} (hE : E.length = 928) {R : MachineState → Prop} {m : MachineData}
     (hK : r.CK x E m 40) (h20 : Run.RegIs m .X20 r.m0.regs.X1.toBitVec)
     (hadr : BytesAt m.dmem (r.off 1376) (r.addr 2 0)) (hH : HasherAt r m 2752 [])
     (cont : ∀ m', r.CK x E m' 40 → BytesAt m'.dmem (r.off 2720) (hashBytes (r.pp ++ r.addr 2 0 ++ E)) →
-      Eventually (elfStep1 ElfHost.exe) R ⟨m', r.pc NativeRustcArm.Xmss.WotsLeaf.b50Offset⟩) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b46Offset⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', r.pc NativeRustcArm.Xmss.WotsLeaf.b50Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b46Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.1 (fun _ ↦ 0)
   -- `update` with `P`.
   refine blk r hp b46_in_code (List.cons_ne_nil _ _) run_b46 hwf

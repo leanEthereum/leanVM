@@ -14,34 +14,34 @@ back to the step's head `b15` or, after position 2, on to `b41` (`seg_b40`).
 namespace NativeRustcArm.WotsLeafProof.Chain
 
 open NativeRustc NativeRustc.Xmss NativeRustcArm.Sym NativeRustcArm.Xmss.WotsLeaf
-open NativeRustcArm.SphincsVerifyProof.InlineTh
+open NativeRustcArm.InlineTh
 
 @[expose] public section
 
 /-- What follows a step that leaves the chain's value `th` of the padded `T`: from the state
 after `b40`, at `b15` for the next step or `b41` after position 2. -/
-def StepCont [ElfHost] (r : Run) (x E : List UInt8) (pos i : Nat) (T : List UInt8)
+def StepCont [Host] (r : Run) (x E : List UInt8) (pos i : Nat) (T : List UInt8)
     (R : MachineState → Prop) : Prop :=
   ∀ m', r.CK x E m' → r.SRegs m' (pos + 1) i →
     BytesAt m'.dmem (r.off 2328)
       ((Keccak.keccakF (Keccak.xorBlock (List.replicate 200 0) (Keccak.finalBlock T))).take 16) →
-    Eventually (elfStep1 ElfHost.exe) R ⟨m', if pos + 1 = 3 then r.pc NativeRustcArm.Xmss.WotsLeaf.b41Offset else r.pc NativeRustcArm.Xmss.WotsLeaf.b15Offset⟩
+    Eventually (step1 Host.exe) R ⟨m', if pos + 1 = 3 then r.pc NativeRustcArm.Xmss.WotsLeaf.b41Offset else r.pc NativeRustcArm.Xmss.WotsLeaf.b15Offset⟩
 
 end
 
 public section
 
-variable [ElfHost] {r : Run}
+variable [Host] {r : Run}
 
 /-- **`b40`**: the first 16 bytes of hasher A become the chain's value; on to the next step or,
 after position 2, to `b41`. -/
-theorem seg_b40 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre) {x E : List UInt8}
+theorem seg_b40 (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre) {x E : List UInt8}
     {pos i : Nat} (hpos : pos ≤ 2) {A : List UInt8} (hA16 : 16 ≤ A.length)
     {R : MachineState → Prop} {m : MachineData} (hK : r.CK x E m) (hR : r.SRegs m (pos + 1) i)
     (hA : BytesAt m.dmem (r.off 40) A)
     (cont : ∀ m', r.CK x E m' → r.SRegs m' (pos + 1) i → BytesAt m'.dmem (r.off 2328) (A.take 16) →
-      Eventually (elfStep1 ElfHost.exe) R ⟨m', if pos + 1 = 3 then r.pc NativeRustcArm.Xmss.WotsLeaf.b41Offset else r.pc NativeRustcArm.Xmss.WotsLeaf.b15Offset⟩) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b40Offset⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', if pos + 1 = 3 then r.pc NativeRustcArm.Xmss.WotsLeaf.b41Offset else r.pc NativeRustcArm.Xmss.WotsLeaf.b15Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b40Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.1 (fun _ ↦ 0)
   have hm := match_frameS hpre hK.1.1 (knownK hR (k := []) trivial)
   refine blk r hp b40_in_code (List.cons_ne_nil _ _) run_b40 hwf hm fun st hm1 hpc ↦ ?_
@@ -65,14 +65,14 @@ theorem seg_b40 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre) {x E
     exact Run.label_of_block r hp b15_in_code rfl
 
 /-- **`b39`**: the padded block XORed into hasher A's zero state, `keccak_f`; then `b40`. -/
-theorem seg_b39 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
+theorem seg_b39 (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} {pos i : Nat} (hpos : pos ≤ 2) {T : List UInt8} (hT : T.length = 64)
     {R : MachineState → Prop} {m : MachineData} (hK : r.CK x E m) (hR : r.SRegs m (pos + 1) i)
     (h26 : Run.RegIs m .X26 (BitVec.ofNat 64 64))
     (hA0 : BytesAt m.dmem (r.off 40) (List.replicate 200 0))
     (hblk : BytesAt m.dmem (r.off 3096) (T ++ List.replicate 72 0))
     (cont : StepCont r x E pos i T R) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b39Offset⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b39Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.1 (fun _ ↦ 0)
   have hm := match_frameS hpre hK.1.1 (knownK hR (k := [(.X26, .lit 64)]) ⟨known_lit h26, trivial⟩)
   refine blk r hp b39_in_code (List.cons_ne_nil _ _) run_b39 hwf hm fun st hm1 hpc ↦ ?_
@@ -98,13 +98,13 @@ theorem seg_b39 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
 
 /-- **`b37`, `b38`**: the block at `3096` zeroed, B's 64 buffered bytes copied there; then
 `b39`. -/
-theorem seg_b37 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
+theorem seg_b37 (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} {pos i : Nat} (hpos : pos ≤ 2) {T : List UInt8} (hT : T.length = 64)
     {R : MachineState → Prop} {m : MachineData} (hK : r.CK x E m) (hR : r.SRegs m (pos + 1) i)
     (h26 : Run.RegIs m .X26 (BitVec.ofNat 64 64))
     (hA0 : BytesAt m.dmem (r.off 40) (List.replicate 200 0))
     (hB : BytesAt m.dmem (r.off 2576) T) (cont : StepCont r x E pos i T R) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b37Offset⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b37Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.1 (fun _ ↦ 0)
   have hm := match_frameS hpre hK.1.1 (knownK hR (k := [(.X26, .lit 64)]) ⟨known_lit h26, trivial⟩)
   refine blk r hp b37_in_code (List.cons_ne_nil _ _) run_b37 hwf hm fun st hm1 hpc ↦ ?_

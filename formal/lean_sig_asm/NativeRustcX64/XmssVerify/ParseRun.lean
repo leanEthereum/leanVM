@@ -205,19 +205,19 @@ theorem load_li (P : Pre w m₀) {ret : BitVec 64} :
 
 end
 
-variable [ElfHost] {w : Inputs} {m₀ : MachineData}
+variable [Host] {w : Inputs} {m₀ : MachineData}
 
 /-- **The prologue and the two layers**: from the entry to `Parsed` at block 2. -/
-theorem parse {sec k : Nat} (hp : PlacedIn code sec k)
-    (hread : ElfSpec (label NativeRustcX64.Xmss.LayerRead.entryLabel) LayerReadPre LayerReadPost)
+theorem parse {k : Nat} (hp : Placed code k)
+    (hread : Spec (label NativeRustcX64.Xmss.LayerRead.entryLabel) LayerReadPre LayerReadPost)
     (P : Pre w m₀) {R : MachineState → Prop}
-    (cont : ∀ st' : MachineState, st'.pc = ElfHost.addrOf sec (k + b2Offset) → Parsed w m₀ st'.data →
-      Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m₀, ElfHost.addrOf sec k⟩ := by
-  let env := entryEnv m₀ (ElfHost.addrOf sec (k + b1Offset)).toBitVec
+    (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b2Offset) → Parsed w m₀ st'.data →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R ⟨m₀, Host.addrOf k⟩ := by
+  let env := entryEnv m₀ (Host.addrOf (k + b1Offset)).toBitVec
   have hwf : env.WFRo := entry_wf P
   obtain ⟨h0, h1, hsp, h15, hbp, h12, h13, hbx, hw⟩ := st0_facts
-  refine call_step_elf_ro (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b0 hwf rfl
+  refine call_step_ro (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b0 hwf rfl
     (by rw [b0Offset, Nat.add_zero]) match_st0 fun st₁ hpc₁ hm₁ => ?_
   change Match env (after b0 st0) st₁.data at hm₁
   have C₁ := common_b0 P hm₁
@@ -258,7 +258,7 @@ theorem parse {sec k : Nat} (hp : PlacedIn code sec k)
     layerReadPre P C₁ hrsp₁ (o := 908) (oc := 136) (c := 4)
       (hx h0) (hx h1) hinput₁ hremaining₁
       (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by decide)
-  refine call_then_elf hpc₁ hread hpre₁ fun st₂ hpc₂ hrsp₂ hpost₂ => ?_
+  refine call_then hpc₁ hread hpre₁ fun st₂ hpc₂ hrsp₂ hpost₂ => ?_
   obtain ⟨hout₂, hcur₂, hlen₂, hsame₂, hs₂⟩ := hpost₂
   simp only [LayerReadPre.bytes, hinput₁, hremaining₁, hx h0, hx h1] at hout₂ hcur₂ hlen₂ hsame₂
   have hsb := bytesOf_slice hsig₁ (c := 4) (n := 1200) (by rw [P.sigLen]; omega)
@@ -273,12 +273,12 @@ theorem parse {sec k : Nat} (hp : PlacedIn code sec k)
   have hpk₂ := hk₂ hpk₁ (by omega) (by rw [P.pkLen]; omega) (by rw [P.pkLen]; omega)
   have hrsp₂' : rspOf st₂.data = ad m₀ (fr + 24) := by rw [hrsp₂, hrsp₁, ad_add]
   let env₃ := Env.ofMachine st₂.data (frameRs m₀) (fun _ => 0)
-    (ElfHost.addrOf sec (k + b1Offset + b1.length)).toBitVec
+    (Host.addrOf (k + b1Offset + b1.length)).toBitVec
   have hwf₃ : env₃.WF := frameG_wf P C₂.kept
   have hm₃ : Match env₃ st1 st₂.data := match_stG P C₂.same hrsp₂'
     ⟨(hs₂.1 .r15 rfl).trans ((hx h15).trans (eval_ptr0 _).symm), trivial⟩
   obtain ⟨g0, g1, gsp, gk, gw⟩ := st1_facts
-  refine call_step_elf (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b1 hwf₃ rfl
+  refine call_step (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b1 hwf₃ rfl
     (hpc₂.trans rfl) hm₃ fun st₃ hpc₃ hm₃' => ?_
   change Match _ (after b1 st1) st₃.data at hm₃'
   have C₃ := Common.block P C₂ hwf₃ hm₃' gw
@@ -305,7 +305,7 @@ theorem parse {sec k : Nat} (hp : PlacedIn code sec k)
     layerReadPre P C₃ hrsp₃ (o := 2108) (oc := 136) (c := 1204)
       (hy g0) (hy g1) hinput₃ hremaining₃
       (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by decide)
-  refine call_then_elf hpc₃ hread hpre₃ fun st₄ hpc₄ hrsp₄ hpost₄ => cont st₄ (hpc₄.trans rfl) ?_
+  refine call_then hpc₃ hread hpre₃ fun st₄ hpc₄ hrsp₄ hpost₄ => cont st₄ (hpc₄.trans rfl) ?_
   obtain ⟨hout₄, -, -, hsame₄, hs₄⟩ := hpost₄
   simp only [LayerReadPre.bytes, hinput₃, hy g0, hy g1] at hout₄ hsame₄
   have hsb₃ := bytesOf_slice hsig₃ (c := 1204) (n := 1200) (by rw [P.sigLen])

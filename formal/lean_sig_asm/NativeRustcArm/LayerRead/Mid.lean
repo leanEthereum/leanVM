@@ -40,16 +40,16 @@ public theorem length_chainBytes {m₀ : MachineData} (P : Pre m₀) : (chainByt
   exact this 58 le_rfl
 
 /-- **The `memcpy` of the chain values.** -/
-public theorem mid [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k)
-    (hmemcpy : ElfSpec (label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost) {m₀ : MachineData} (P : Pre m₀)
-    {st : MachineState} (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.LayerRead.b4Offset)) (h : LoopDone m₀ st.data)
+public theorem mid [Host] {k : Nat} (hp : Placed code k)
+    (hmemcpy : Spec (label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost) {m₀ : MachineData} (P : Pre m₀)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcArm.Xmss.LayerRead.b4Offset)) (h : LoopDone m₀ st.data)
     {R : MachineState → Prop}
-    (cont : ∀ st' : MachineState, st'.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.LayerRead.b5Offset) → MidAt m₀ st'.data →
-      Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R st := by
+    (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + NativeRustcArm.Xmss.LayerRead.b5Offset) → MidAt m₀ st'.data →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have C := h.common
   have hwf := Env.wf_nil st.data
-  refine exec_at_elf (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) b4_execM hwf hpc (match_nil st.data)
+  refine exec_at (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) b4_execM hwf hpc (match_nil st.data)
     fun st₁ hm₁ hpc₁ => ?_
   have hs₁ : Saved st.data st₁.data :=
     Match.saved (match_nil st.data) hm₁ hwf rfl (by decide +kernel)
@@ -79,7 +79,7 @@ public theorem mid [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k)
     · unfold Apart
       rw [toNat_addr hF (by omega)]
       omega
-  refine call_then_elf hpc₁ hmemcpy hpre fun st₂ hpc₂ hpost => cont st₂ hpc₂ ?_
+  refine call_then hpc₁ hmemcpy hpre fun st₂ hpc₂ hpost => cont st₂ hpc₂ ?_
   obtain ⟨-, hcopy, hsame, hs₂⟩ := hpost
   simp only [hx0, hx1, hx2] at hcopy hsame
   have hnot : ∀ x, 928 ≤ x → x < 1936 →

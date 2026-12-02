@@ -51,15 +51,15 @@ theorem li1_lt (w : XmssInput) : (li1 w).toNat < 2 ^ 64 := by
 theorem topL_memBytes (w : XmssInput) : (topL w).memBytes.length = 1200 :=
   length_memBytes (by rw [length_sigB])
 
-variable [ElfHost] {w : XmssInput} {m₀ : MachineData}
+variable [Host] {w : XmssInput} {m₀ : MachineData}
 
 /-- **A turn of the top path loop.** -/
-theorem topTurn {sec k : Nat} (hp : PlacedIn code sec k) (Cs : Callees) (P : Pre w m₀) {z : Nat}
-    (hz : z < 16) {st : MachineState} (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b15Offset)) {cur : List UInt8}
+theorem topTurn {k : Nat} (hp : Placed code k) (Cs : Callees) (P : Pre w m₀) {z : Nat}
+    (hz : z < 16) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b15Offset)) {cur : List UInt8}
     (hl : cur.length = 16) (h : TopAt w m₀ st.data z cur) :
-    Eventually (elfStep1 ElfHost.exe) (fun st' =>
-      (z + 1 < 16 ∧ st'.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b15Offset) ∧ TopAt w m₀ st'.data (z + 1) (topStep w cur z)) ∨
-      (z + 1 = 16 ∧ st'.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b22Offset) ∧ TopAt w m₀ st'.data 16 (topStep w cur z))) st := by
+    Eventually (step1 Host.exe) (fun st' =>
+      (z + 1 < 16 ∧ st'.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b15Offset) ∧ TopAt w m₀ st'.data (z + 1) (topStep w cur z)) ∨
+      (z + 1 = 16 ∧ st'.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b22Offset) ∧ TopAt w m₀ st'.data 16 (topStep w cur z))) st := by
   have C := h.common
   -- Block 15.
   have hwf := frame_wf P C (fun _ => BitVec.ofNat 64 (16 * z))
@@ -67,7 +67,7 @@ theorem topTurn {sec k : Nat} (hp : PlacedIn code sec k) (Cs : Callees) (P : Pre
     ⟨h.x24.trans (eval_ptr0 _).symm, h.x20.trans (eval_ptr0 _).symm,
       h.x22.trans (eval_pathPtr _ _).symm, h.x23, h.x25, trivial⟩
   obtain ⟨g0, g1, g2, gsp, g29₀, g29, gw, gsave, gk, gr, gk1, gk2⟩ := st15_facts
-  refine call_step_elf (b15_in_code.trans hp.1 (List.cons_ne_nil _ _)) b15_exec' hwf hpc hm
+  refine call_step (b15_in_code.trans hp.1 (List.cons_ne_nil _ _)) b15_exec' hwf hpc hm
     fun st1 hpc1 hm1 => ?_
   change Match _ st15 st1.data at hm1
   have C1 := Common.block P C hwf hm hm1 (by rw [gsp]; rfl) g29₀ g29 gw gsave
@@ -156,7 +156,7 @@ theorem topTurn {sec k : Nat} (hp : PlacedIn code sec k) (Cs : Callees) (P : Pre
   have hwf3 := frame_wf P C3
   have hm3 := match_stF0 P C3 (known := []) trivial
   obtain ⟨f_sp, f29, fmem, fk, f26, f22, f9, f8⟩ := st21_facts
-  refine exec_at_elf (b21_in_code.trans hp.1 (List.cons_ne_nil _ _)) b21_exec' hwf3 (hpc3.trans rfl)
+  refine exec_at (b21_in_code.trans hp.1 (List.cons_ne_nil _ _)) b21_exec' hwf3 (hpc3.trans rfl)
     hm3 fun st4 hm4 hpc4 => .done _ ?_
   have C4 := Common.block P C3 hwf3 hm3 hm4 (by rw [f_sp]; rfl) rfl f29
     (by simp [writesIn, fmem]) (fun x _ _ => by rw [fmem]; rfl)
