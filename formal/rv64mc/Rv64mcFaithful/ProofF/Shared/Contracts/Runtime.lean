@@ -60,14 +60,16 @@ def SliceEAt (env : EnvH) (sp : Word) (M : MachineState) (a : Word) (es : List (
     ∀ k (h : k < es.length), EAtH M (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.SliceE.ptr) +
       BitVec.ofNat 64 (16 * k)) es[k]
 
-/-- **`<[&[E]] as Concat<E>>::concat`**: for the slices `ss` from `a1` (count in `a2`), readable, apart from `sret`,
-a new `Vec<E>` of `ss.flatten` at `sret`. -/
+/-- **`<[&[E]] as Concat<E>>::concat`**: for the slices `ss` from `a1` (count in `a2`), readable, each nonempty one
+apart from `sret` (an empty slice's pointer is never constrained: it may dangle), a new `Vec<E>` of `ss.flatten` at
+`sret`. -/
 def ConcatSliceEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ ss : List (List (Word × Word)), ContractTH env p i need
     (fun live own _ regs m => own = [] ∧ regs .x12 = BitVec.ofNat 64 ss.length ∧
       ReadOk env (regs .x2) (regs .x11) (16 * ss.length) ∧
       (∀ k (h : k < ss.length), SliceEAt env (regs .x2) m (regs .x11 + BitVec.ofNat 64 (16 * k)) ss[k] ∧
-        Apart (m.getMem (regs .x11 + BitVec.ofNat 64 (16 * k))) (16 * ss[k].length) (regs .x10) 24) ∧
+        (ss[k] = [] ∨
+          Apart (m.getMem (regs .x11 + BitVec.ofNat 64 (16 * k))) (16 * ss[k].length) (regs .x10) 24)) ∧
       SretOk env live regs ∧ Apart (regs .x10) 24 (regs .x11) (16 * ss.length) ∧
       16 * ss.flatten.length ≤ 2 ^ 63 - 1)
     (fun live _ _ regs _ _ m' live' => FreshEVec live regs m' live' ss.flatten)
