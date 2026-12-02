@@ -1,1 +1,1 @@
-sumlocal 2000 seed 941  [('halt2', 923), ('ok pairs=0', 424), ('ok pairs=1', 321), ('ok pairs=2', 127), ('ok pairs>=3', 205)] 54s
+sumlocal 2000 seed 941  [('halt2', 892), ('ok pairs=0', 409), ('ok pairs=1', 303), ('ok pairs=2', 147), ('ok pairs>=3', 249)] 117s

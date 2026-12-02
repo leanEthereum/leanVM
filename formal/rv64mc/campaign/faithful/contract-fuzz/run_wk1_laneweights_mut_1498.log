@@ -84,4 +84,4 @@ FAIL weights stack heap 36 0
 FAIL weights heap static 25 0
 FAIL weights heap heap 36 0
 FAIL weights stack static 35 0
-laneweights 100 seed 1498 mut [('FAIL', 86), ('ok heap heap', 1), ('ok heap input', 2), ('ok heap static', 1), ('ok stack input', 1), ('ok stack stack', 1), ('short: halt2', 8)] 8s
+laneweights 100 seed 1498 mut [('FAIL', 86), ('ok heap heap', 1), ('ok heap input', 2), ('ok heap static', 1), ('ok stack input', 1), ('ok stack stack', 1), ('short: halt2', 8)] 5s

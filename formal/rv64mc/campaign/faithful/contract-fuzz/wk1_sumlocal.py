@@ -75,6 +75,8 @@ def rand_e():
 
 
 def put_list(al, xs):
+    if not xs and rng.random() < 0.5:
+        return rng.getrandbits(64)  # an empty slice asks nothing of its pointer (`ESliceH`)
     p = al.get(16 * len(xs))
     for k, (a, b) in enumerate(xs):
         E.poke(p + 16 * k, a); E.poke(p + 16 * k + 8, b)
@@ -84,7 +86,8 @@ def put_list(al, xs):
 def case():
     E.reset()
     al = Alloc()
-    n = rng.choice([0, 1, 5, 63, 64, 65, 127, 128, 192, 256, 320, rng.randrange(0, 400), 1600 if rng.random() < 0.1 else 64])
+    n = rng.choice([0, 1, 5, 63, 64, 65, 127, 128, 192, 256, 320, rng.randrange(0, 400),
+                    1600 if rng.random() < 0.1 else 64])
     nz = 64 if rng.random() < 0.75 else rng.choice([0, 1, 5, 63, 65, rng.randrange(0, 70)])
     nl = rng.choice([0, 1, 2, 3, 5, 25, 32, rng.randrange(0, 30)])
     ws = [rand_e() for _ in range(n)]; zs = [rand_e() for _ in range(nz)]; ls = [rand_e() for _ in range(nl)]

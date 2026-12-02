@@ -34,12 +34,11 @@ def linear_transpose(w, mut=False):
 
 
 def slice_ok(sp, ptr, n):
-    """`ESliceH`'s address facts: 8-aligned, a nonempty slice in a window and outside the callee's stack."""
-    if ptr % 8:
-        return False
+    """`ESliceH`'s address facts (F1's, `b9be43ce5`): a nonempty slice 8-aligned, in a window and outside the
+    callee's stack; an empty slice asks nothing of its pointer."""
     if n == 0:
         return True
-    return in_window(ptr, 16 * n) and (ptr + 16 * n <= STACKLIM or sp <= ptr)
+    return ptr % 8 == 0 and in_window(ptr, 16 * n) and (ptr + 16 * n <= STACKLIM or sp <= ptr)
 
 
 def read_es(e, ptr, n):

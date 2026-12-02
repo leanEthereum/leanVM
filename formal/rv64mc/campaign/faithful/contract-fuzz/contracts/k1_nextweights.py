@@ -1,7 +1,8 @@
 # Wave K1: `verify_layer`'s `from_iter` (`NextWeightsC`, `ProofF/Keccak/NextWeights/Defs.lean`), checked at every
 # dynamic call by `capture.py --contracts k1nextweights`. Shape `alloc`, owning nothing; it may stop (the
-# allocation's `Err`). Mutations: `nw-post-swap` swaps the reference's two factors' roles (lane by `j % 64`), and
-# `nw-bufs-none` claims no block returned. Standard library only.
+# allocation's `Err`). Mutations: `nw-post-swap` swaps the reference's two factors' roles (lane by `j % 64`),
+# `nw-bufs-none` claims no block returned (provenance), and `nw-P-low` states a peak one doubleword short of the
+# buffer's `alignSize` (the peak bound). Standard library only.
 from contracts.common import Contract, MUT, stop_exact
 from contracts.field import e_mul
 from llff import align_size
@@ -97,10 +98,11 @@ class NextWeightsC(Contract):
         return c.regs[10] <= a < c.regs[10] + 24
 
     def P(self, c):
-        return nw_p(c.data['s'], c.data['e']) if c.data else 0
+        p = nw_p(c.data['s'], c.data['e']) if c.data else 0
+        return max(0, p - 16) if 'nw-P-low' in MUT else p
 
     def D(self, c):
-        return self.P(c)
+        return nw_p(c.data['s'], c.data['e']) if c.data else 0
 
     def site(self, c):
         a = self.args(c)
