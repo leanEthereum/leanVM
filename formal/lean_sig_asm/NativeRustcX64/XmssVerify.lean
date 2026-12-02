@@ -25,21 +25,21 @@ from the stack only; the three inputs are read in place and may overlap one anot
 namespace NativeRustcX64.Xmss.XmssVerify
 
 /-- **`xmss_verify` meets its contract.** -/
-public theorem xmssVerify_spec [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k)
+public theorem xmssVerify_spec [Host] {k : Nat} (hp : Placed code k)
     {pk msg sig : List UInt8}
-    (hset : ElfSpec (label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
-    (hcpy : ElfSpec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hupd : ElfSpec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
-    (hfin : ElfSpec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost)
-    (hwots : ElfSpec (label NativeRustcX64.Xmss.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost)
-    (hfb : ElfSpec (label NativeRustcX64.Xmss.LayerRead.entryLabel) LayerReadPre LayerReadPost) :
-    ElfSpec (label NativeRustcX64.Xmss.XmssVerify.entryLabel) (XmssVerifyPre pk msg sig)
+    (hset : Spec (label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
+    (hcpy : Spec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hupd : Spec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
+    (hfin : Spec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost)
+    (hwots : Spec (label NativeRustcX64.Xmss.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost)
+    (hfb : Spec (label NativeRustcX64.Xmss.LayerRead.entryLabel) LayerReadPre LayerReadPost) :
+    Spec (label NativeRustcX64.Xmss.XmssVerify.entryLabel) (XmssVerifyPre pk msg sig)
       (XmssVerifyPost pk msg sig) := by
   intro m₀ hpre
   have P : Pre ⟨pk, msg, sig⟩ m₀ := pre_of hpre
   rw [hp.label NativeRustcX64.Xmss.XmssVerify.entry_at, NativeRustcX64.Xmss.XmssVerify.entryOffset, Nat.add_zero]
   exact parse hp hfb P fun _ hpc h =>
-    Eventually.mono_elf (layers hp hset hcpy hupd hfin hwots P hpc h)
+    Eventually.mono (layers hp hset hcpy hupd hfin hwots P hpc h)
       fun _ ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, h3, h4, h5⟩
 
 end NativeRustcX64.Xmss.XmssVerify

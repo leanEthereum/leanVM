@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcArm.WotsLeaf.Basic
-public import NativeRustcArm.Sym
+public import Elf.Arm.Sym
 
 /-!
 # The address bytes

@@ -180,69 +180,69 @@ theorem pathCall [Labels] {m₀ m m' : MachineData} {ret : BitVec 64} (P : Pre m
     rw [C.same _ (P.sig_not_scratch (by omega))]
     rfl
 
-theorem pathLast [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k) {m₀ m : MachineData} (P : Pre m₀)
+theorem pathLast [Host] {k : Nat} (hp : Placed code k) {m₀ m : MachineData} (P : Pre m₀)
     (G : ParserGot m₀) (h : MidAt m₀ m) {st : MachineState}
-    (hpc8 : st.pc = ElfHost.addrOf sec (k + b13Offset + b13.length))
-    (hm8 : Match (envP m₀ m (ElfHost.addrOf sec (k + b23Offset)).toBitVec) stP8 st.data)
+    (hpc8 : st.pc = Host.addrOf (k + b13Offset + b13.length))
+    (hm8 : Match (envP m₀ m (Host.addrOf (k + b23Offset)).toBitVec) stP8 st.data)
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = Labels.label NativeRustcX64.Common.Memcpy.entryLabel →
-      retOf st'.data = ElfHost.addrOf sec (k + b23Offset) → PathCall m₀ st'.data →
-      Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R st := by
-  have hwf := envP_wf (ret := (ElfHost.addrOf sec (k + b23Offset)).toBitVec) P G h.common
+      retOf st'.data = Host.addrOf (k + b23Offset) → PathCall m₀ st'.data →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  have hwf := envP_wf (ret := (Host.addrOf (k + b23Offset)).toBitVec) P G h.common
   have hn := P.enough
   have hlt := P.lengthLt
-  have hx : (envP m₀ m (ElfHost.addrOf sec (k + b23Offset)).toBitVec).regs .rbp =
+  have hx : (envP m₀ m (Host.addrOf (k + b23Offset)).toBitVec).regs .rbp =
       BitVec.ofNat 64 (remaining m₀ - 944) := h.rbp
-  have hy : (envP m₀ m (ElfHost.addrOf sec (k + b23Offset)).toBitVec).regs .r12 =
+  have hy : (envP m₀ m (Host.addrOf (k + b23Offset)).toBitVec).regs .r12 =
       BitVec.ofNat 64 (remaining m₀ - 928) := h.r12
-  refine cond_step_elf_ro (b14_in_code.trans hp.1 (List.cons_ne_nil _ _)) b14_execP hwf
+  refine cond_step_ro (b14_in_code.trans hp.1 (List.cons_ne_nil _ _)) b14_execP hwf
     (hpc8.trans rfl) hm8 (masked_false hy (by omega) (by omega) (by decide)) fun s9 hpc9 hm9 => ?_
-  refine cond_step_elf_ro (b15_in_code.trans hp.1 (List.cons_ne_nil _ _)) b15_execP hwf
+  refine cond_step_ro (b15_in_code.trans hp.1 (List.cons_ne_nil _ _)) b15_execP hwf
     (hpc9.trans rfl) hm9 (masked_false hx (by omega) (by omega) (by decide)) fun s10 hpc10 hm10 => ?_
-  refine cond_step_elf_ro (b16_in_code.trans hp.1 (List.cons_ne_nil _ _)) b16_execP hwf
+  refine cond_step_ro (b16_in_code.trans hp.1 (List.cons_ne_nil _ _)) b16_execP hwf
     (hpc10.trans rfl) hm10 (masked_false hx (by omega) (by omega) (by decide)) fun s11 hpc11 hm11 => ?_
-  refine cond_step_elf_ro (b17_in_code.trans hp.1 (List.cons_ne_nil _ _)) b17_execP hwf
+  refine cond_step_ro (b17_in_code.trans hp.1 (List.cons_ne_nil _ _)) b17_execP hwf
     (hpc11.trans rfl) hm11 (masked_false hx (by omega) (by omega) (by decide)) fun s12 hpc12 hm12 => ?_
-  refine cond_step_elf_ro (b18_in_code.trans hp.1 (List.cons_ne_nil _ _)) b18_execP hwf
+  refine cond_step_ro (b18_in_code.trans hp.1 (List.cons_ne_nil _ _)) b18_execP hwf
     (hpc12.trans rfl) hm12 (masked_false hx (by omega) (by omega) (by decide)) fun s13 hpc13 hm13 => ?_
-  refine cond_step_elf_ro (b19_in_code.trans hp.1 (List.cons_ne_nil _ _)) b19_execP hwf
+  refine cond_step_ro (b19_in_code.trans hp.1 (List.cons_ne_nil _ _)) b19_execP hwf
     (hpc13.trans rfl) hm13 (masked_false hx (by omega) (by omega) (by decide)) fun s14 hpc14 hm14 => ?_
-  refine cond_step_elf_ro (b20_in_code.trans hp.1 (List.cons_ne_nil _ _)) b20_execP hwf
+  refine cond_step_ro (b20_in_code.trans hp.1 (List.cons_ne_nil _ _)) b20_execP hwf
     (hpc14.trans rfl) hm14 (masked_false hx (by omega) (by omega) (by decide)) fun s15 hpc15 hm15 => ?_
-  refine cond_step_elf_ro (b21_in_code.trans hp.1 (List.cons_ne_nil _ _)) b21_execP hwf
+  refine cond_step_ro (b21_in_code.trans hp.1 (List.cons_ne_nil _ _)) b21_execP hwf
     (hpc15.trans rfl) hm15 (masked_false hx (by omega) (by omega) (by decide)) fun s16 hpc16 hm16 => ?_
-  refine call_step_elf_ro (b22_in_code.trans hp.1 (List.cons_ne_nil _ _)) b22_execP hwf rfl
+  refine call_step_ro (b22_in_code.trans hp.1 (List.cons_ne_nil _ _)) b22_execP hwf rfl
     (hpc16.trans rfl) hm16 fun s hpc' hm => cont s hpc'.1 (hpc'.2.trans rfl) ?_
   exact pathCall P G h hm
 
-public theorem path [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k) {m₀ : MachineData} (P : Pre m₀)
-    (G : ParserGot m₀) {st : MachineState} (hpc : st.pc = ElfHost.addrOf sec (k + b6Offset))
+public theorem path [Host] {k : Nat} (hp : Placed code k) {m₀ : MachineData} (P : Pre m₀)
+    (G : ParserGot m₀) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b6Offset))
     (h : MidAt m₀ st.data) {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = Labels.label NativeRustcX64.Common.Memcpy.entryLabel →
-      retOf st'.data = ElfHost.addrOf sec (k + b23Offset) → PathCall m₀ st'.data →
-      Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R st := by
-  have hwf := envP_wf (ret := (ElfHost.addrOf sec (k + b23Offset)).toBitVec) P G h.common
+      retOf st'.data = Host.addrOf (k + b23Offset) → PathCall m₀ st'.data →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  have hwf := envP_wf (ret := (Host.addrOf (k + b23Offset)).toBitVec) P G h.common
   have hn := P.enough
   have hlt := P.lengthLt
-  have hx : (envP m₀ st.data (ElfHost.addrOf sec (k + b23Offset)).toBitVec).regs .rbp =
+  have hx : (envP m₀ st.data (Host.addrOf (k + b23Offset)).toBitVec).regs .rbp =
       BitVec.ofNat 64 (remaining m₀ - 944) := h.rbp
-  refine cond_step_elf_ro (b6_in_code.trans hp.1 (List.cons_ne_nil _ _)) b6_execP hwf hpc
+  refine cond_step_ro (b6_in_code.trans hp.1 (List.cons_ne_nil _ _)) b6_execP hwf hpc
     (match_envP P G h) (small_false hx (by omega) (by omega)) fun s1 hpc1 hm1 => ?_
-  refine cond_step_elf_ro (b7_in_code.trans hp.1 (List.cons_ne_nil _ _)) b7_execP hwf
+  refine cond_step_ro (b7_in_code.trans hp.1 (List.cons_ne_nil _ _)) b7_execP hwf
     (hpc1.trans rfl) hm1 (masked_false hx (by omega) (by omega) (by decide)) fun s2 hpc2 hm2 => ?_
-  refine cond_step_elf_ro (b8_in_code.trans hp.1 (List.cons_ne_nil _ _)) b8_execP hwf
+  refine cond_step_ro (b8_in_code.trans hp.1 (List.cons_ne_nil _ _)) b8_execP hwf
     (hpc2.trans rfl) hm2 (masked_false hx (by omega) (by omega) (by decide)) fun s3 hpc3 hm3 => ?_
-  refine cond_step_elf_ro (b9_in_code.trans hp.1 (List.cons_ne_nil _ _)) b9_execP hwf
+  refine cond_step_ro (b9_in_code.trans hp.1 (List.cons_ne_nil _ _)) b9_execP hwf
     (hpc3.trans rfl) hm3 (masked_false hx (by omega) (by omega) (by decide)) fun s4 hpc4 hm4 => ?_
-  refine cond_step_elf_ro (b10_in_code.trans hp.1 (List.cons_ne_nil _ _)) b10_execP hwf
+  refine cond_step_ro (b10_in_code.trans hp.1 (List.cons_ne_nil _ _)) b10_execP hwf
     (hpc4.trans rfl) hm4 (masked_false hx (by omega) (by omega) (by decide)) fun s5 hpc5 hm5 => ?_
-  refine cond_step_elf_ro (b11_in_code.trans hp.1 (List.cons_ne_nil _ _)) b11_execP hwf
+  refine cond_step_ro (b11_in_code.trans hp.1 (List.cons_ne_nil _ _)) b11_execP hwf
     (hpc5.trans rfl) hm5 (masked_false hx (by omega) (by omega) (by decide)) fun s6 hpc6 hm6 => ?_
-  refine cond_step_elf_ro (b12_in_code.trans hp.1 (List.cons_ne_nil _ _)) b12_execP hwf
+  refine cond_step_ro (b12_in_code.trans hp.1 (List.cons_ne_nil _ _)) b12_execP hwf
     (hpc6.trans rfl) hm6 (masked_false hx (by omega) (by omega) (by decide)) fun s7 hpc7 hm7 => ?_
-  refine cond_step_elf_ro (b13_in_code.trans hp.1 (List.cons_ne_nil _ _)) b13_execP hwf
+  refine cond_step_ro (b13_in_code.trans hp.1 (List.cons_ne_nil _ _)) b13_execP hwf
     (hpc7.trans rfl) hm7 (masked_false hx (by omega) (by omega) (by decide)) fun s8 hpc8 hm8 => ?_
   exact pathLast hp P G h hpc8 hm8 cont
 

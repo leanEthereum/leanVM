@@ -1,7 +1,7 @@
 module
 
 public import Native.Bytes
-public import Native.Sphincs.Layout
+public import Native.Codec
 public import Statement.LeanXmss
 
 /-!
@@ -73,7 +73,7 @@ def decode (w : Nat → UInt64) : PublicKey × Message × Signature :=
           chainValues := fun i => d (b + 2 + 2 * i.val)
           authenticationPath := fun j => d (b + 118 + 2 * j.val) } })
 
-open Native.SphincsVerifier (leNatBytes sliceBytes)
+open Native.Codec (leNatBytes sliceBytes)
 
 /-- Decode a 32-byte public key (`merkle_root || public_param`). -/
 def decodePk (pk : List UInt8) : PublicKey :=

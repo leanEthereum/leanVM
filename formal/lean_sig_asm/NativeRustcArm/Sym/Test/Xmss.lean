@@ -3,7 +3,7 @@ module
 public import NativeRustcArm.Code.Common.Memset.Names
 public import NativeRustcArm.Code.Xmss.XmssVerify.Names
 
-public import NativeRustcArm.Sym
+public import Elf.Arm.Sym
 
 /-!
 # The executor on two blocks of an earlier `xmss_verify`

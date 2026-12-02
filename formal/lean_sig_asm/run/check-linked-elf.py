@@ -8,7 +8,7 @@ The steps below are written for `--scheme sphincs` (the default). With `--scheme
 is `xmss_verify`, and the callees are the same five and `LayerSignature::read` and `wots_leaf`.
 
 For each linked ELF (shared library, PIE, or static executable), this script:
-  1. Assembles the reference assembly (`formal/native/rustc/asm/signatures-{arch}.s`)
+  1. Assembles the reference assembly (`formal/lean_sig_asm/rustc/asm/signatures-{arch}.s`)
      into a relocatable `.o` using `clang --target={arch}-unknown-linux-musl -c`.
   2. Locates `sphincs_verify` in the linked ELF's `.symtab` and confirms it is not
      exported in `.dynsym` (preventing dynamic symbol interposition in shared libraries).
@@ -848,7 +848,7 @@ def main():
     asm_path = (
         pathlib.Path(args.asm)
         if args.asm
-        else repo_root / "formal/native/rustc/asm" / f"signatures-{args.arch}.s"
+        else repo_root / "formal/lean_sig_asm/rustc/asm" / f"signatures-{args.arch}.s"
     )
     if not asm_path.is_file():
         raise SystemExit(f"reference assembly not found: {asm_path}")

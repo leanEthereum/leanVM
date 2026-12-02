@@ -62,7 +62,7 @@ end
 theorem result_none (r : Run) (h : isCodeword r.dNum = false) : r.result = none := by
   simp [Run.result, wotsLeaf, messageDigest_eq, codeword, leNat_digest16, h]
 
-variable [ElfHost]
+variable [Host]
 
 /-- **Region 2, the codeword.** -/
 theorem codeword_region : RegionSpec (fun r m ↦ r.AtCheck m) NativeRustcX64.Xmss.WotsLeaf.b6Offset fun r st ↦ r.Done st ∨
@@ -79,7 +79,7 @@ theorem codeword_region : RegionSpec (fun r m ↦ r.AtCheck m) NativeRustcX64.Xm
   · rw [decide_eq_false h52] at hc6
     simp only [Bool.not_false, ite_true] at hc6
     rw [Run.label_of_block r hp b11_in_code rfl] at hc6
-    refine pc_at hc6 (Eventually.mono_elf (fail_path r hp hpre st6.data hK6 h96 (result_none r ?_))
+    refine pc_at hc6 (Eventually.mono (fail_path r hp hpre st6.data hK6 h96 (result_none r ?_))
       fun _ h ↦ .inl h)
     rw [Run.dNum]
     exact Swar.isCodeword_top _ _ h52
@@ -97,7 +97,7 @@ theorem codeword_region : RegionSpec (fun r m ↦ r.AtCheck m) NativeRustcX64.Xm
   · rw [hcw] at hc7
     simp only [Bool.not_false, ite_true] at hc7
     rw [Run.label_of_block r hp b11_in_code rfl] at hc7
-    exact pc_at hc7 (Eventually.mono_elf (fail_path r hp hpre st7.data hK7 hK7.2.2.2.1.2.2
+    exact pc_at hc7 (Eventually.mono (fail_path r hp hpre st7.data hK7 hK7.2.2.2.1.2.2
       (result_none r hcw)) fun _ h ↦ .inl h)
   rw [hcw] at hc7
   simp only [Bool.not_true, Bool.false_eq_true, ite_false] at hc7
@@ -127,7 +127,7 @@ theorem codeword_region : RegionSpec (fun r m ↦ r.AtCheck m) NativeRustcX64.Xm
       unfold Run.RegIs reg
       rw [hm7.regs .rdx _ rfl]
       exact load_hiW hD6 _ _
-  refine Eventually.bind_elf (digits_loop r hp hpre 29 0 rfl (by decide) st8.data hA8)
+  refine Eventually.bind (digits_loop r hp hpre 29 0 rfl (by decide) st8.data hA8)
     fun st ⟨hpc9, hA9⟩ ↦ pc_at hpc9 ?_
   -- `b10`: `hi >> 16` at 48, the jump to the chains.
   obtain ⟨hK9, hD9, -⟩ := hA9

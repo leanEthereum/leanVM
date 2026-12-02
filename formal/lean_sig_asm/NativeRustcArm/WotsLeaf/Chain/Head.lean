@@ -86,15 +86,15 @@ theorem length_chainEnd (r : Run) (x : List UInt8) {i : Nat} (hi : i < 58) :
     (r.chainEnd x i).length = 16 :=
   length_chain _ _ _ _ _ _ (length_values_getD r hi)
 
-variable [ElfHost] {r : Run}
+variable [Host] {r : Run}
 
 /-- **`b14`**: chain `i`'s digit and value; then its steps and its end stored. -/
-theorem seg_b14 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
+theorem seg_b14 (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} {i : Nat} (hi : i < 58) {R : MachineState → Prop} {m : MachineData}
     (hA : r.AtChain x i E m)
     (cont : ∀ m', r.AtChain x (i + 1) (E ++ r.chainEnd x i) m' →
-      Eventually (elfStep1 ElfHost.exe) R ⟨m', if i + 1 = 58 then r.pc NativeRustcArm.Xmss.WotsLeaf.b44Offset else r.pc NativeRustcArm.Xmss.WotsLeaf.b14Offset⟩) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b14Offset⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', if i + 1 = 58 then r.pc NativeRustcArm.Xmss.WotsLeaf.b44Offset else r.pc NativeRustcArm.Xmss.WotsLeaf.b14Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b14Offset⟩ := by
   obtain ⟨-, hEl, hKc, h28, h9, h22, h19, h23, h20, h21⟩ := hA
   rw [chainSlots_eq] at hKc
   have hK : r.CK x E m := ⟨⟨hKc.1, allOf_left hKc.2⟩, (allOf_right hKc.2).1.2.2, by omega⟩

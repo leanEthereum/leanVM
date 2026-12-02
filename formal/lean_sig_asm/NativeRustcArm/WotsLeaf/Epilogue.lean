@@ -64,15 +64,15 @@ end Run
 
 sym_block b12_exec := Sym.exec Xmss.WotsLeaf.b12 (Sym.init [(3344, true)] (.ptr 0 0))
 
-variable [ElfHost]
+variable [Host]
 
 /-- **The epilogue**: from a state at `b12` with SP the frame's base, the saved registers in place
 and the entry's mapped bytes still mapped, the machine returns to the caller with the entry's
 callee-saved registers, SP and mapped bytes, memory as it was. -/
-theorem epilogue (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre)
+theorem epilogue (r : Run) (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre)
     (m : MachineData) (hsp : m.regs.SP.toBitVec = r.base)
     (hsv : BytesAt m.dmem (r.off 3248) (savedBytes r.m0)) (hk : Kept r.m0.dmem m.dmem) :
-    Eventually (elfStep1 ElfHost.exe) (fun st ↦ st.pc = retOf r.m0 ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf r.m0 ∧
       Saved r.m0 st.data ∧ ∀ p, st.data.dmem.get? p = m.dmem.get? p) ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b12Offset⟩ := by
   have hk' := Xmss.WotsLeaf.b12_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have h := r.frame_mapped_kept hpre hk (a := 0) (n := 3344) (by decide)
@@ -82,7 +82,7 @@ theorem epilogue (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : 
     Sym.match_ofMachine ⟨rfl, fun _ ↦ r.base_aligned hpre, trivial⟩
       (by show m.regs.SP.toBitVec = r.base + BitVec.ofInt 64 0; simp only [BitVec.ofInt_ofNat,
         BitVec.add_zero]; exact hsp) trivial trivial trivial trivial
-  refine Sym.exec_then_elf hk' b12_exec hwf hm fun st hm' hpc ↦ .done _ ?_
+  refine Sym.exec_then hk' b12_exec hwf hm fun st hm' hpc ↦ .done _ ?_
   have ls := fun j o ho x hx ↦ r.load_saved hsv (fun _ ↦ 0) j o ho x hx
   have hreg : ∀ x : XReg, calleeSaved x = true ∨ x = .X30 →
       st.data.regs.getXReg x = r.m0.regs.getXReg x := by

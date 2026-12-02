@@ -105,13 +105,13 @@ theorem digits_of_covers [Labels] {r : Run} {m m' : MachineData} {S : SState}
   · rw [List.length_singleton, addr_add_add, List.length_singleton, addr_add_add, e]
     exact one 3 (by decide)
 
-variable [ElfHost]
+variable [Host]
 
 /-- **The digits' loop**: from turn `j < 14` at `b9`, the machine reaches `b10` (directive 146)
 with the 56 digits of the 14 turns stored. -/
-theorem digits_loop (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre) :
+theorem digits_loop (r : Run) (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre) :
     ∀ n j, j + n = 14 → 0 < n → ∀ m, r.AtDigits j m →
-      Eventually (elfStep1 ElfHost.exe) (fun st ↦ st.pc = r.pc NativeRustcArm.Xmss.WotsLeaf.b10Offset ∧ r.AtDigits 14 st.data)
+      Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc NativeRustcArm.Xmss.WotsLeaf.b10Offset ∧ r.AtDigits 14 st.data)
         ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b9Offset⟩ := by
   intro n
   induction n with

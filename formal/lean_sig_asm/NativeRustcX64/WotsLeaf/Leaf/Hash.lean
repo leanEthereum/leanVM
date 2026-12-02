@@ -36,17 +36,17 @@ theorem slotsKept_snoc {S : SState} {L : List Slot} {o n : Nat} {bs : List UInt8
     Bool.and_eq_true] at h ⊢
   exact ⟨h, h'⟩
 
-variable [ElfHost] {r : Run}
+variable [Host] {r : Run}
 
 /-- **The leaf's hash**: from `b51`, its 32 bytes at `1632` at `b57`. -/
-theorem leaf_hash (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
+theorem leaf_hash (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {R : MachineState → Prop} {m : MachineData} (hK : Keep r (r.outerSlots 58) m)
     (h13 : Run.RegIs m .r13 (Labels.label "memcpy").toBitVec)
     (cont : ∀ m', Keep r (r.chainSlots ++ [(704, 928, r.endsPre 58)] ++
         [(1632, 32, Keccak.hashBytes r.leafIn)]) m' →
       Run.RegIs m' .r13 (Labels.label "memcpy").toBitVec →
-      Eventually (elfStep1 ElfHost.exe) R ⟨m', r.pc NativeRustcX64.Xmss.WotsLeaf.b57Offset⟩) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b51Offset⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', r.pc NativeRustcX64.Xmss.WotsLeaf.b57Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b51Offset⟩ := by
   replace hK : Keep r (r.chainSlots ++ [(1664, 928, r.endsPre 58)]) m := hK
   obtain ⟨⟨hEl, -, -⟩, -⟩ := allOf_right hK.2
   -- `b51`: `memcpy` of the ends to `704`.

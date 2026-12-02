@@ -59,7 +59,7 @@ end
 
 public section
 
-variable [ElfHost] {w : Inputs} {m₀ : MachineData}
+variable [Host] {w : Inputs} {m₀ : MachineData}
 
 /-- A register a block set to a literal. -/
 theorem toNat_lit {m : MachineData} {env : Env} {r : Reg64} {n : Nat}
@@ -71,15 +71,15 @@ theorem toNat_lit {m : MachineData} {env : Env} {r : Reg64} {n : Nat}
 /-- **A Merkle node's hash**: from blocks like blocks 7 to 11 from `j`, the hash of the public
 parameter `pp` at `56`, the address `A` at `24` and the children `Ch` at `72`, at `136`; the
 frame's bytes from `24` outside the hashers kept. -/
-theorem hashNode {sec : Nat} (hupd : ElfSpec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
-    (hcpy : ElfSpec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hfin : ElfSpec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost) (P : Pre w m₀)
+theorem hashNode (hupd : Spec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
+    (hcpy : Spec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hfin : Spec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost) (P : Pre w m₀)
     {d10 d11 d12 d13 d14 : List Directive} {j : Nat} {k12 : List (Reg64 × Sym)} {Q H X : Reg64}
     {S10 S11 S12 S13 S14 : SState}
-    (p10 : d10.IsInfixAt (ElfHost.sectionProg sec) j) (p11 : d11.IsInfixAt (ElfHost.sectionProg sec) (j + d10.length))
-    (p12 : d12.IsInfixAt (ElfHost.sectionProg sec) (j + d10.length + d11.length))
-    (p13 : d13.IsInfixAt (ElfHost.sectionProg sec) (j + d10.length + d11.length + d12.length))
-    (p14 : d14.IsInfixAt (ElfHost.sectionProg sec) (j + d10.length + d11.length + d12.length + d13.length))
+    (p10 : d10.IsInfixAt Host.prog j) (p11 : d11.IsInfixAt Host.prog (j + d10.length))
+    (p12 : d12.IsInfixAt Host.prog (j + d10.length + d11.length))
+    (p13 : d13.IsInfixAt Host.prog (j + d10.length + d11.length + d12.length))
+    (p14 : d14.IsInfixAt Host.prog (j + d10.length + d11.length + d12.length + d13.length))
     (x10 : exec d10 (stF [(Q, .ptr 0 136)]) = some (S10, .call NativeRustcX64.Common.Update.entryLabel))
     (f10 : (writesBelow S10 [(0, 24)] = true ∧ keepsBut X (stF [(Q, .ptr 0 136)]) S10 = true ∧
       S10.reg .rsp = some (.ptr 0 16)) ∧ S10.reg .rdi = some (.ptr 0 136) ∧
@@ -105,7 +105,7 @@ theorem hashNode {sec : Nat} (hupd : ElfSpec (label NativeRustcX64.Common.Update
       keepsBut X (stF [(Q, .ptr 0 136), (H, .ptr 0 560)]) S14 = true ∧
       S14.reg .rsp = some (.ptr 0 16)) ∧ S14.reg .rdi = some (.ptr 0 136) ∧
       S14.reg .rsi = some (.ptr 0 560))
-    (hQ : calleeSaved Q = true) (hH : calleeSaved H = true) (hX : X ≠ Q) {st : MachineState} (hpc : st.pc = ElfHost.addrOf sec j)
+    (hQ : calleeSaved Q = true) (hH : calleeSaved H = true) (hX : X ≠ Q) {st : MachineState} (hpc : st.pc = Host.addrOf j)
     (C : Common m₀ st.data) (hrsp : rspOf st.data = ad m₀ (fr + 24))
     (hr15 : reg st.data Q = ad m₀ (fr + 136))
     (hk12 : ∀ (m : MachineData) (ret : BitVec 64), SavedBut X st.data m →
@@ -116,11 +116,11 @@ theorem hashNode {sec : Nat} (hupd : ElfSpec (label NativeRustcX64.Common.Update
     (hA : BytesAt st.data.dmem (ad m₀ (fr + 24)) A)
     (hC : BytesAt st.data.dmem (ad m₀ (fr + 72)) Ch) {R : MachineState → Prop}
     (cont : ∀ st' : MachineState,
-      st'.pc = ElfHost.addrOf sec (j + d10.length + d11.length + d12.length + d13.length + d14.length) →
+      st'.pc = Host.addrOf (j + d10.length + d11.length + d12.length + d13.length + d14.length) →
       rspOf st'.data = ad m₀ (fr + 24) → Common m₀ st'.data → SavedBut X st.data st'.data →
       BytesAt st'.data.dmem (ad m₀ (fr + 136)) (Keccak.hashBytes (pp ++ A ++ Ch)) →
-      FrKeep m₀ st.data.dmem st'.data.dmem → Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R st := by
+      FrKeep m₀ st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨g10, a0, a1, a2⟩ := f10
   obtain ⟨g11, b0, b1, b2⟩ := f11
   obtain ⟨g12, c0, c1, c2, c15, cH⟩ := f12

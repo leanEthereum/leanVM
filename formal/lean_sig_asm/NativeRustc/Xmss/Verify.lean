@@ -221,9 +221,9 @@ private theorem le16_ofLeNat (b : List UInt8) (hb : b.length = 16) :
     le16 (BitVec.ofNat 128 (leNat b)) = b :=
   littleEndianBytes_ofLeNat 16 b hb
 
-private theorem leNatBytes_eq (b : List UInt8) : SphincsVerifier.leNatBytes b = leNat b := rfl
+private theorem leNatBytes_eq (b : List UInt8) : Codec.leNatBytes b = leNat b := rfl
 private theorem sliceBytes_eq (b : List UInt8) (off len : Nat) :
-    SphincsVerifier.sliceBytes b off len = slice b off len := rfl
+    Codec.sliceBytes b off len = slice b off len := rfl
 
 private theorem length_slice_le {b : List UInt8} {off len : Nat} (h : off + len ≤ b.length) :
     (slice b off len).length = len := by

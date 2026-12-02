@@ -18,15 +18,15 @@ all six callee-saved registers. Both words of the mutable slice descriptor are a
 
 namespace NativeRustcX64.Xmss.LayerRead
 
-public theorem layerRead_spec [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k)
-    (hmemcpy : ElfSpec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
-    ElfSpec (label NativeRustcX64.Xmss.LayerRead.entryLabel) LayerReadPre LayerReadPost := by
+public theorem layerRead_spec [Host] {k : Nat} (hp : Placed code k)
+    (hmemcpy : Spec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
+    Spec (label NativeRustcX64.Xmss.LayerRead.entryLabel) LayerReadPre LayerReadPost := by
   intro m₀ hpre
   have P := pre_of hpre
   have G : ParserGot m₀ := hpre.2.2.2.2.2.2.2.2.2
   rw [hp.label entry_at, entryOffset, Nat.add_zero]
   exact head hp hpre fun st hpc h =>
-    NativeRustcX64.Eventually.bind_elf (loop hp P hpc h) fun st' ⟨hpc', h'⟩ =>
+    NativeRustcX64.Eventually.bind (loop hp P hpc h) fun st' ⟨hpc', h'⟩ =>
       mid hp hmemcpy P G hpc' h' fun st'' hpc'' h'' =>
         path hp P G hpc'' h'' fun s hs hret hc => tail hp hmemcpy P hs hret hc
 

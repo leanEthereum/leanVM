@@ -25,20 +25,20 @@ namespace NativeRustcArm.Xmss.XmssVerify
 open NativeRustcArm
 
 /-- **`xmss_verify` meets its contract.** -/
-public theorem xmssVerify_spec [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k) {w : XmssInput}
-    (hmemset : ElfSpec (label NativeRustcArm.Common.Memset.entryLabel) MemsetPre MemsetPost)
-    (hmemcpy : ElfSpec (label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hupdate : ElfSpec (label NativeRustcArm.Common.Update.entryLabel) UpdatePre UpdatePost)
-    (hfinalize : ElfSpec (label NativeRustcArm.Common.Finalize.entryLabel) FinalizePre
+public theorem xmssVerify_spec [Host] {k : Nat} (hp : Placed code k) {w : XmssInput}
+    (hmemset : Spec (label NativeRustcArm.Common.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmemcpy : Spec (label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hupdate : Spec (label NativeRustcArm.Common.Update.entryLabel) UpdatePre UpdatePost)
+    (hfinalize : Spec (label NativeRustcArm.Common.Finalize.entryLabel) FinalizePre
       FinalizePost)
-    (hwots : ElfSpec (label NativeRustcArm.Xmss.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost)
-    (hfb : ElfSpec (label NativeRustcArm.Xmss.LayerRead.entryLabel) LayerReadPre LayerReadPost) :
-    ElfSpec (label NativeRustcArm.Xmss.XmssVerify.entryLabel) (XmssVerifyPre w) (XmssVerifyPost w) := by
+    (hwots : Spec (label NativeRustcArm.Xmss.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost)
+    (hfb : Spec (label NativeRustcArm.Xmss.LayerRead.entryLabel) LayerReadPre LayerReadPost) :
+    Spec (label NativeRustcArm.Xmss.XmssVerify.entryLabel) (XmssVerifyPre w) (XmssVerifyPost w) := by
   intro m₀ hpre
   have P := pre_of hpre
   have Cs : Callees := ⟨hmemset, hmemcpy, hupdate, hfinalize, hwots, hfb⟩
   rw [hp.label NativeRustcArm.Xmss.XmssVerify.entry_at, NativeRustcArm.Xmss.XmssVerify.entryOffset, Nat.add_zero]
   exact parse hp hfb P fun st hpc h =>
-    Eventually.mono_elf (layers hp Cs P hpc h) fun s ⟨h1, h2, h3, h4⟩ => ⟨h1, h2, h3, h4⟩
+    Eventually.mono (layers hp Cs P hpc h) fun s ⟨h1, h2, h3, h4⟩ => ⟨h1, h2, h3, h4⟩
 
 end NativeRustcArm.Xmss.XmssVerify

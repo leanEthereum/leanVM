@@ -21,23 +21,23 @@ open NativeRustcX64.Sym LeanVM.Protocol.KeccakHash NativeRustc NativeRustc.Xmss
 
 set_option Elab.async false
 
-variable [ElfHost] {w : Inputs} {m₀ : MachineData}
+variable [Host] {w : Inputs} {m₀ : MachineData}
 
 set_option linter.unusedSimpArgs false in
 /-- **A turn over the top layer's path**: from `TreeAt1` at level `z < 16` at block 16 to
 `TreeAt1` at `z + 1`, at block 16 again or, at `z + 1 = 16`, at block 23. -/
-public theorem turn1 {sec k : Nat} (hp : PlacedIn code sec k)
-    (hset : ElfSpec (label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
-    (hupd : ElfSpec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
-    (hcpy : ElfSpec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hfin : ElfSpec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost) (P : Pre w m₀)
+public theorem turn1 {k : Nat} (hp : Placed code k)
+    (hset : Spec (label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
+    (hupd : Spec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
+    (hcpy : Spec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hfin : Spec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost) (P : Pre w m₀)
     {leaf : List UInt8} (hleaf : leaf.length = 16) {z : Nat} (hz : z < 16)
-    {st : MachineState} (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcX64.Xmss.XmssVerify.b16Offset)) (h : TreeAt1 w m₀ leaf st.data z)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b16Offset)) (h : TreeAt1 w m₀ leaf st.data z)
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState,
-      st'.pc = (if z + 1 = 16 then ElfHost.addrOf sec (k + NativeRustcX64.Xmss.XmssVerify.b23Offset) else ElfHost.addrOf sec (k + NativeRustcX64.Xmss.XmssVerify.b16Offset)) →
-      TreeAt1 w m₀ leaf st'.data (z + 1) → Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R st := by
+      st'.pc = (if z + 1 = 16 then Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b23Offset) else Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b16Offset)) →
+      TreeAt1 w m₀ leaf st'.data (z + 1) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have C := h.common
   have hc : 1204 + 1200 ≤ (sigB w).length := by simp [P.sigLen]
   have hpath : BytesAt st.data.dmem (ad m₀ (fr + (2108 + 16 * z))) ((topL w).path.getD z []) := by
@@ -48,7 +48,7 @@ public theorem turn1 {sec k : Nat} (hp : PlacedIn code sec k)
   have hlen1 : (topL w).memBytes.length = 1200 := length_memBytes hc
   -- Block 16.
   let env := Env.ofMachine st.data (nodeR m₀ (2108 + 16 * z)) (fun _ => 0)
-    (ElfHost.addrOf sec (k + NativeRustcX64.Xmss.XmssVerify.b16Offset + b16.length)).toBitVec
+    (Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b16Offset + b16.length)).toBitVec
   have hwf : env.WF := node_wf P C.kept (by omega) (by omega)
   have hm : Match env st19 st.data :=
     match_stN P C.same ⟨h.rsp.trans (eval_ptr0 24).symm,
@@ -58,7 +58,7 @@ public theorem turn1 {sec k : Nat} (hp : PlacedIn code sec k)
   obtain ⟨f0, f1, f2, fsp, fbp, f13, f14, f15, gbx, g12, fw, flow⟩ := st19_regs
   obtain ⟨c0, c1, c2, c3⟩ := st19_children
   obtain ⟨a1, a2, a3, a4, a5⟩ := st19_addr
-  refine call_step_elf (b16_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b16 hwf rfl hpc hm
+  refine call_step (b16_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b16 hwf rfl hpc hm
     fun st₁ hpc₁ hm₁ => ?_
   change Match _ (after b16 st19) st₁.data at hm₁
   have C₁ := Common.block P C hwf hm₁ fw
@@ -142,7 +142,7 @@ public theorem turn1 {sec k : Nat} (hp : PlacedIn code sec k)
   have hwf₃ : env₃.WF := frameG_wf P C₃.kept
   have hm₃ : Match env₃ (stF []) st₃.data := match_stG P C₃.same hrsp₃ trivial
   obtain ⟨esp, ecx, edx, e12, e14, ekeep, emem⟩ := st25_facts
-  refine exec_at_elf (b22_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b22' hwf₃
+  refine exec_at (b22_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b22' hwf₃
     (fun _ h => nomatch h) (hpc₃.trans rfl) hm₃ fun st₄ hm₄ hpc₄ => ?_
   have hv12 : (Sym.bin .add .W64 (.reg .r12) (.lit 1)).eval env₃ = BitVec.ofNat 64 (z + 1 + 1) :=
     add1_eval hr12₃
@@ -191,16 +191,16 @@ public theorem turn1 {sec k : Nat} (hp : PlacedIn code sec k)
 
 /-- **The loop over the top layer's path**: its 16 turns, from `TreeAt1` at level `0` at block 16
 to `TreeAt1` at level `16` at block 23. -/
-public theorem loop1 {sec k : Nat} (hp : PlacedIn code sec k)
-    (hset : ElfSpec (label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
-    (hupd : ElfSpec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
-    (hcpy : ElfSpec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hfin : ElfSpec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost) (P : Pre w m₀)
+public theorem loop1 {k : Nat} (hp : Placed code k)
+    (hset : Spec (label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
+    (hupd : Spec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
+    (hcpy : Spec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hfin : Spec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost) (P : Pre w m₀)
     {leaf : List UInt8} (hleaf : leaf.length = 16) {st : MachineState}
-    (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcX64.Xmss.XmssVerify.b16Offset)) (h : TreeAt1 w m₀ leaf st.data 0) :
-    Eventually (elfStep1 ElfHost.exe) (fun st' => st'.pc = ElfHost.addrOf sec (k + NativeRustcX64.Xmss.XmssVerify.b23Offset) ∧
+    (hpc : st.pc = Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b16Offset)) (h : TreeAt1 w m₀ leaf st.data 0) :
+    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b23Offset) ∧
       TreeAt1 w m₀ leaf st'.data 16) st :=
-  Sym.loop (I := fun n s => ∃ z, z + n = 16 ∧ 0 < n ∧ s.pc = ElfHost.addrOf sec (k + NativeRustcX64.Xmss.XmssVerify.b16Offset) ∧
+  Sym.loop (I := fun n s => ∃ z, z + n = 16 ∧ 0 < n ∧ s.pc = Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b16Offset) ∧
       TreeAt1 w m₀ leaf s.data z)
     (fun n _ ⟨z, hn, hn0, hpc, h⟩ => turn1 hp hset hupd hcpy hfin P hleaf (by omega) hpc h
       fun st' hpc' h' => .done _ (by

@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcArm.WotsLeaf.Codeword.Exec
-public import NativeRustcArm.Sym
+public import Elf.Arm.Sym
 
 /-!
 # The digits as the loop computes them

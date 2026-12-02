@@ -27,7 +27,7 @@ end
 public section
 
 
-variable [ElfHost]
+variable [Host]
 
 /-- **The codeword's tests.** -/
 theorem tests_region : RegionSpec Run.AtCheck NativeRustcArm.Xmss.WotsLeaf.b6Offset fun r st ↦
@@ -66,12 +66,12 @@ theorem tests_region : RegionSpec Run.AtCheck NativeRustcArm.Xmss.WotsLeaf.b6Off
       rw [hcw'] at hpc2'
       simp only [Bool.not_false, ite_true] at hpc2'
       rw [Run.label_of_block r hp b11_in_code rfl] at hpc2'
-      exact NativeRustcArm.Eventually.mono_elf (pc_at hpc2' (fail_path r hp hpre st2.data hK2.1
+      exact NativeRustcArm.Eventually.mono (pc_at hpc2' (fail_path r hp hpre st2.data hK2.1
         (regIs_reg hm2 rfl g19) (result_none r hcw'))) fun _ h ↦ .inl ⟨result_none r hcw', h⟩
   · rw [decide_eq_false h52] at hpc1'
     simp only [Bool.not_false, ite_true] at hpc1'
     rw [Run.label_of_block r hp b11_in_code rfl] at hpc1'
-    exact NativeRustcArm.Eventually.mono_elf (pc_at hpc1' (fail_path r hp hpre st.data hK1.1 g19
+    exact NativeRustcArm.Eventually.mono (pc_at hpc1' (fail_path r hp hpre st.data hK1.1 g19
       (result_none_top r h52))) fun _ h ↦ .inl ⟨result_none_top r h52, h⟩
 
 end

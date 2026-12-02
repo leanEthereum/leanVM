@@ -1,7 +1,7 @@
 module
 
 public import Native.Xmss.Layout
-public import Native.Sphincs.DecodeInj
+public import Native.Codec
 
 /-!
 # Byte-Decoder Injectivity (leanXMSS)
@@ -16,7 +16,7 @@ buffer takes part in the decoded `LeanXmss` structure.
 namespace Native.XmssVerifier
 
 open LeanXmss HashSig
-open Native.SphincsVerifier (leNatBytes sliceBytes leNatBytes_lt leNatBytes_inj
+open Native.Codec (leNatBytes sliceBytes leNatBytes_lt leNatBytes_inj
   bitVec_ofNat_leNatBytes_inj)
 
 private theorem sliceBytes_length {bs : List UInt8} {off len : Nat} (h : off + len ≤ bs.length) :

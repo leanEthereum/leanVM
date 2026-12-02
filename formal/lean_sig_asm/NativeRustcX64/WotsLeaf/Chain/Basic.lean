@@ -151,11 +151,11 @@ theorem Keep.sub {r : Run} {m : MachineData} {L L' : List Slot} (h : Keep r L m)
   ⟨h.1, allOf_of_mem fun s hm ↦ mem_of_allOf h.2 (hs s hm)⟩
 
 section
-variable [ElfHost]
+variable [Host]
 
 /-- **A block of the frame from a literal state matching the machine**, its writes keeping the
 frame's invariant and missing the slots; `cont` from where it ends. -/
-theorem frameStepS (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre)
+theorem frameStepS (r : Run) (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre)
     {ds : List Directive} {j : Nat} (hb : ds.IsInfixAt Xmss.WotsLeaf.code j) (hne : ds ≠ [])
     {S₀ S' : SState} {x : Exit} (hx : exec ds S₀ = some (S', x)) (hok : blockOK S' 0 = true)
     {L : List Slot} (hL : slotsKept S' L = true) {m : MachineData} (hK : Keep r L m)
@@ -164,14 +164,14 @@ theorem frameStepS (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre 
     (cont : ∀ st, Match (r.envR m extra (r.pc (j + ds.length)).toBitVec) S' st.data →
       Keep r L st.data → KB r S' m st.data →
       PcOk (r.envR m extra (r.pc (j + ds.length)).toBitVec) x (r.pc (j + ds.length)) st →
-      Eventually (elfStep1 ElfHost.exe) R st) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc j⟩ := by
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc j⟩ := by
   have hwf := envR_wf hpre ((r.frame_iff m).1 hK.1).kept hxo (r.pc (j + ds.length)).toBitVec
   exact blk r hp hb hne hx hwf rfl hm₀ fun st hm hpc ↦
     cont st hm (hK.of_block hpre hm hwf hok hL) (kb_of_block hpre hm hwf) hpc
 
 /-- `frameStepS` for a block reading an input through one read-only extra region. -/
-theorem frameStepS_ro (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre)
+theorem frameStepS_ro (r : Run) (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre)
     {ds : List Directive} {j : Nat} (hb : ds.IsInfixAt Xmss.WotsLeaf.code j) (hne : ds ≠ [])
     {S₀ S' : SState} {x : Exit} (hx : exec ds S₀ = some (S', x)) (hok : blockOK S' 0 = true)
     {L : List Slot} (hL : slotsKept S' L = true) {m : MachineData} (hK : Keep r L m)
@@ -180,8 +180,8 @@ theorem frameStepS_ro (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hp
     (cont : ∀ st, Match (r.envRo m [e] (r.pc (j + ds.length)).toBitVec) S' st.data →
       Keep r L st.data → KB r S' m st.data →
       PcOk (r.envRo m [e] (r.pc (j + ds.length)).toBitVec) x (r.pc (j + ds.length)) st →
-      Eventually (elfStep1 ElfHost.exe) R st) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc j⟩ := by
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc j⟩ := by
   have hwf := envRo_wf hpre ((r.frame_iff m).1 hK.1).kept hxo (r.pc (j + ds.length)).toBitVec
   exact blk_ro r hp hb hne hx hwf rfl hm₀ fun st hm hpc ↦
     cont st hm (hK.of_block_ro hpre hm hwf hok hL) (kb_of_block_ro hpre hm hwf) hpc

@@ -206,10 +206,10 @@ theorem afterTurn [Labels] {m₀ m m' : MachineData} {i : Nat} (P : Pre m₀)
         C.same _ (P.sig_not_scratch (by omega))]
       rfl
 
-theorem turn [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k) {m₀ : MachineData} (P : Pre m₀) {i : Nat}
-    {st : MachineState} (hpc : st.pc = ElfHost.addrOf sec (k + b2Offset)) (h : LoopAt m₀ st.data i) :
-    Eventually (elfStep1 ElfHost.exe) (fun st' => (st'.pc = ElfHost.addrOf sec (k + b5Offset) ∧ LoopDone m₀ st'.data) ∨
-      (i + 1 < 29 ∧ st'.pc = ElfHost.addrOf sec (k + b2Offset) ∧ LoopAt m₀ st'.data (i + 1))) st := by
+theorem turn [Host] {k : Nat} (hp : Placed code k) {m₀ : MachineData} (P : Pre m₀) {i : Nat}
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + b2Offset)) (h : LoopAt m₀ st.data i) :
+    Eventually (step1 Host.exe) (fun st' => (st'.pc = Host.addrOf (k + b5Offset) ∧ LoopDone m₀ st'.data) ∨
+      (i + 1 < 29 ∧ st'.pc = Host.addrOf (k + b2Offset) ∧ LoopAt m₀ st'.data (i + 1))) st := by
   have hi := h.lt
   have hn := P.enough
   have hlt := P.lengthLt
@@ -220,7 +220,7 @@ theorem turn [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k) {m₀ : MachineD
       envL, Env.ofMachine_regs, h.rdx, BitVec.and_self]
     simp [BitVec.toNat_eq]
     omega
-  refine cond_step_elf (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) b2_execL hwf hpc (match_envL h)
+  refine cond_step (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) b2_execL hwf hpc (match_envL h)
     h2 fun st₁ hpc₁ hm₁ => ?_
   have h3 : (SBool.cmp .eq .W64 (.bin .add .W64 (.reg .rdi) (.lit 1))
       (.reg .rax)).eval (envL m₀ st.data i) = false := by
@@ -228,9 +228,9 @@ theorem turn [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k) {m₀ : MachineD
       envL, Env.ofMachine_regs, h.rdi, h.rax]
     simp [BitVec.toNat_eq, ← BitVec.ofNat_add]
     omega
-  refine cond_step_elf (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) b3_execL hwf hpc₁ hm₁ h3
+  refine cond_step (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) b3_execL hwf hpc₁ hm₁ h3
     fun st₂ hpc₂ hm₂ => ?_
-  refine exec_at_elf (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) b4_execL hwf
+  refine exec_at (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) b4_execL hwf
     (fun _ h => nomatch h) hpc₂ hm₂ fun st₃ hm₃ hpc₃ => ?_
   have hm : Match (envL m₀ st.data i) stL3 st₃.data := by unfold stL3; rw [b4_execL]; exact hm₃
   have A := afterTurn P h hm
@@ -257,13 +257,13 @@ theorem turn [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k) {m₀ : MachineD
     exact Or.inl ⟨hpc₃,
       ⟨A.common, A.r14, A.r11, A.r12, A.r13, A.r15, A.rbx, A.rbp, A.rsi, A.chain⟩⟩
 
-public theorem loop [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k) {m₀ : MachineData} (P : Pre m₀)
-    {st : MachineState} (hpc : st.pc = ElfHost.addrOf sec (k + b2Offset)) (h : LoopAt m₀ st.data 0) :
-    Eventually (elfStep1 ElfHost.exe) (fun st' => st'.pc = ElfHost.addrOf sec (k + b5Offset) ∧ LoopDone m₀ st'.data)
+public theorem loop [Host] {k : Nat} (hp : Placed code k) {m₀ : MachineData} (P : Pre m₀)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + b2Offset)) (h : LoopAt m₀ st.data 0) :
+    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + b5Offset) ∧ LoopDone m₀ st'.data)
       st :=
-  Sym.loop (I := fun n s => ∃ i, i + n = 29 ∧ 0 < n ∧ s.pc = ElfHost.addrOf sec (k + b2Offset) ∧
+  Sym.loop (I := fun n s => ∃ i, i + n = 29 ∧ 0 < n ∧ s.pc = Host.addrOf (k + b2Offset) ∧
       LoopAt m₀ s.data i)
-    (fun n s ⟨i, hn, hn0, hpc, h⟩ => NativeRustcX64.Eventually.mono_elf (turn hp P hpc h)
+    (fun n s ⟨i, hn, hn0, hpc, h⟩ => NativeRustcX64.Eventually.mono (turn hp P hpc h)
       fun s' h' => by
       rcases h' with h' | ⟨hlt, hpc', h'⟩
       · exact Or.inl h'

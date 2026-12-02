@@ -108,21 +108,21 @@ theorem st10_facts : st10.mem = [] ∧ keeps (stF0 []) st10 = true ∧
 theorem b17_20 : b17 = b7 ∧ b18 = b8 ∧ b19 = b9 ∧ b20 = b10 := by decide +kernel
 
 /-- Blocks 7 to 13 at `j` and after. -/
-def HashPos [ElfHost] (sec j : Nat) : Prop :=
-  b7.IsInfixAt (ElfHost.sectionProg sec) j ∧ b8.IsInfixAt (ElfHost.sectionProg sec) (j + (NativeRustcArm.Xmss.XmssVerify.b8Offset - NativeRustcArm.Xmss.XmssVerify.b7Offset)) ∧
-    b9.IsInfixAt (ElfHost.sectionProg sec) (j + (NativeRustcArm.Xmss.XmssVerify.b9Offset - NativeRustcArm.Xmss.XmssVerify.b7Offset)) ∧ b10.IsInfixAt (ElfHost.sectionProg sec) (j + (NativeRustcArm.Xmss.XmssVerify.b10Offset - NativeRustcArm.Xmss.XmssVerify.b7Offset))
+def HashPos [Host] (j : Nat) : Prop :=
+  b7.IsInfixAt Host.prog j ∧ b8.IsInfixAt Host.prog (j + (NativeRustcArm.Xmss.XmssVerify.b8Offset - NativeRustcArm.Xmss.XmssVerify.b7Offset)) ∧
+    b9.IsInfixAt Host.prog (j + (NativeRustcArm.Xmss.XmssVerify.b9Offset - NativeRustcArm.Xmss.XmssVerify.b7Offset)) ∧ b10.IsInfixAt Host.prog (j + (NativeRustcArm.Xmss.XmssVerify.b10Offset - NativeRustcArm.Xmss.XmssVerify.b7Offset))
 
 end
 
 public section
 
-variable [ElfHost] {w : XmssInput} {m₀ : MachineData}
+variable [Host] {w : XmssInput} {m₀ : MachineData}
 
-theorem hashPos_bottom {sec k : Nat} (hp : PlacedIn code sec k) : HashPos sec (k + NativeRustcArm.Xmss.XmssVerify.b7Offset) :=
+theorem hashPos_bottom {k : Nat} (hp : Placed code k) : HashPos (k + NativeRustcArm.Xmss.XmssVerify.b7Offset) :=
   ⟨b7_in_code.trans hp.1 (List.cons_ne_nil _ _), b8_in_code.trans hp.1 (List.cons_ne_nil _ _),
     b9_in_code.trans hp.1 (List.cons_ne_nil _ _), b10_in_code.trans hp.1 (List.cons_ne_nil _ _)⟩
 
-theorem hashPos_top {sec k : Nat} (hp : PlacedIn code sec k) : HashPos sec (k + NativeRustcArm.Xmss.XmssVerify.b17Offset) := by
+theorem hashPos_top {k : Nat} (hp : Placed code k) : HashPos (k + NativeRustcArm.Xmss.XmssVerify.b17Offset) := by
   obtain ⟨h20, h21, h22, h23⟩ := b17_20
   refine ⟨?_, ?_, ?_, ?_⟩
   · rw [← h20]; exact b17_in_code.trans hp.1 (List.cons_ne_nil _ _)
@@ -145,7 +145,7 @@ theorem regLit {m m' : MachineData} {S : SState} {r : XReg} {n : Nat}
   have : (m'.regs.getXReg r).toBitVec = BitVec.ofNat 64 n := hr _ _ h
   rw [toNat_X, this, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
 
-omit [ElfHost] in
+omit [Host] in
 theorem length_new : Keccak.new.length = 344 := by
   unfold Keccak.new
   exact List.length_replicate
@@ -154,12 +154,12 @@ theorem length_new : Keccak.new.length = 344 := by
 at `2960` with the public parameter at `16`) and blocks 7 to 10 at `j`, the hash of the
 public parameter `pp`, the address `A` at `2944` and the children `Ch` at `2568` at `2960`, the
 frame's bytes below `2568` kept. -/
-theorem hashNode {sec : Nat} (Cs : Callees) (P : Pre w m₀) {j6 j : Nat} {ds6 : List Directive}
-    {known6 : List (XReg × Sym)} {S6 : SState} (hk6 : ds6.IsInfixAt (ElfHost.sectionProg sec) j6)
+theorem hashNode (Cs : Callees) (P : Pre w m₀) {j6 j : Nat} {ds6 : List Directive}
+    {known6 : List (XReg × Sym)} {S6 : SState} (hk6 : ds6.IsInfixAt Host.prog j6)
     (hj : j6 + ds6.length = j) (hx6 : exec ds6 (stF0 known6) = some (S6, .call NativeRustcArm.Common.Update.entryLabel))
     (hf6 : S6.mem = [] ∧ keeps (stF0 known6) S6 = true ∧ S6.reg .X0 = some (.ptr 0 2960) ∧
       S6.reg .X1 = some (.ptr 0 16) ∧ S6.reg .X2 = some (.lit 16))
-    (hpos : HashPos sec j) {st : MachineState} (hpc : st.pc = ElfHost.addrOf sec j6)
+    (hpos : HashPos j) {st : MachineState} (hpc : st.pc = Host.addrOf j6)
     (C : Common m₀ st.data)
     (hknown : AllOf (fun p => (st.data.regs.getXReg p.1).toBitVec =
       p.2.eval (Env.ofMachine st.data [(ad m₀ fb, 3424)])) known6)
@@ -168,13 +168,13 @@ theorem hashNode {sec : Nat} (Cs : Callees) (P : Pre w m₀) {j6 j : Nat} {ds6 :
     (hpp : BytesAt st.data.dmem (ad m₀ (fb + 16)) pp)
     (hA : BytesAt st.data.dmem (ad m₀ (fb + 2944)) A)
     (hC : BytesAt st.data.dmem (ad m₀ (fb + 2568)) Ch) {R : MachineState → Prop}
-    (cont : ∀ st' : MachineState, st'.pc = ElfHost.addrOf sec (j + (NativeRustcArm.Xmss.XmssVerify.b10End - NativeRustcArm.Xmss.XmssVerify.b7Offset)) → Common m₀ st'.data →
+    (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (j + (NativeRustcArm.Xmss.XmssVerify.b10End - NativeRustcArm.Xmss.XmssVerify.b7Offset)) → Common m₀ st'.data →
       Saved st.data st'.data →
       BytesAt st'.data.dmem (ad m₀ (fb + 2960)) (Keccak.hashBytes (pp ++ A ++ Ch)) →
       (∀ (o : Nat) (bs : List UInt8), o + bs.length ≤ 2568 →
         BytesAt st.data.dmem (ad m₀ (fb + o)) bs → BytesAt st'.data.dmem (ad m₀ (fb + o)) bs) →
-      Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   obtain ⟨p10, p11, p12, p13⟩ := hpos
   obtain ⟨m6, k6, x0, x1, x2⟩ := hf6
   -- Block 6 and `update` with the public parameter.

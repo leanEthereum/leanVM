@@ -20,14 +20,14 @@ namespace NativeRustcArm.Xmss.LayerRead
 open NativeRustcArm
 
 /-- The reader meets the slice-cursor ABI contract. -/
-public theorem layerRead_spec [ElfHost] {sec k : Nat} (hp : PlacedIn code sec k)
-    (hmemcpy : ElfSpec (label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
-    ElfSpec (label NativeRustcArm.Xmss.LayerRead.entryLabel) LayerReadPre LayerReadPost := by
+public theorem layerRead_spec [Host] {k : Nat} (hp : Placed code k)
+    (hmemcpy : Spec (label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
+    Spec (label NativeRustcArm.Xmss.LayerRead.entryLabel) LayerReadPre LayerReadPost := by
   intro m₀ hpre
   have P := pre_of hpre
   rw [hp.label NativeRustcArm.Xmss.LayerRead.entry_at, NativeRustcArm.Xmss.LayerRead.entryOffset, Nat.add_zero]
   exact head hp hpre fun st hpc h =>
-    Eventually.bind_elf (loop hp P hpc h) fun st' ⟨hpc', h'⟩ =>
+    Eventually.bind (loop hp P hpc h) fun st' ⟨hpc', h'⟩ =>
       mid hp hmemcpy P hpc' h' fun st'' hpc'' h'' =>
         path hp P hpc'' h'' fun s hs hret hc => tail hp hmemcpy P hs hret hc
 

@@ -16,10 +16,10 @@ open NativeRustc NativeRustc.Xmss NativeRustcArm.Sym NativeRustcArm.Xmss.WotsLea
 
 public section
 
-variable [ElfHost] {r : Run}
+variable [Host] {r : Run}
 
 /-- **`b33`, `b29`, `b36`**: B's `buf_len` 64, B's zero state copied into A; then `b37`. -/
-theorem seg_b33 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
+theorem seg_b33 (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} {pos i : Nat} (hpos : pos ≤ 2) {T : List UInt8} (hT : T.length = 64)
     {R : MachineState → Prop} {m : MachineData} (hK : r.CK x E m) (hR : r.SRegs m (pos + 1) i)
     (h24 : Run.RegIs m .X24 (r.off 2344)) (h25 : Run.RegIs m .X25 (BitVec.ofNat 64 32))
@@ -27,7 +27,7 @@ theorem seg_b33 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
     (hB32 : BytesAt m.dmem (r.off 2712) ((List.range 8).map (byteOf (BitVec.ofNat 64 32))))
     (hB0 : BytesAt m.dmem (r.off 2376) (List.replicate 200 0))
     (hB : BytesAt m.dmem (r.off 2576) T) (cont : StepCont r x E pos i T R) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b33Offset⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b33Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.1 (fun _ ↦ 0)
   have hm := match_withLit (match_frameS hpre hK.1.1
     (knownK hR (k := [(.X24, .ptr 0 2344), (.X25, .lit 32), (.X27, .lit 32)])
@@ -59,7 +59,7 @@ theorem seg_b33 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
 
 /-- **`b28`, `b30 .. b32`**: the payload copied into B's buffer after its 32 bytes; then
 `b33`. -/
-theorem seg_b28 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
+theorem seg_b28 (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} {pos i : Nat} (hpos : pos ≤ 2) {SA P : List UInt8} (hSA : SA.length = 32)
     (hP : P.length = 32) {R : MachineState → Prop} {m : MachineData} (hK : r.CK x E m)
     (hR : r.SRegs m (pos + 1) i)
@@ -67,7 +67,7 @@ theorem seg_b28 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
     (hB0 : BytesAt m.dmem (r.off 2376) (List.replicate 200 0))
     (hBsa : BytesAt m.dmem (r.off 2576) SA) (hpay : BytesAt m.dmem (r.off 2344) P)
     (cont : StepCont r x E pos i (SA ++ P) R) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b28Offset⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b28Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.1 (fun _ ↦ 0)
   have hm := match_withLit (match_frameS hpre hK.1.1 (knownK hR (k := []) trivial)) rfl hB32
   refine blk r hp b28_in_code (List.cons_ne_nil _ _) run_b28 hwf hm fun st hm1 hpc ↦ ?_
@@ -107,7 +107,7 @@ theorem seg_b28 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
     (RegIs.of_saved hS5 rfl h27) hB32'' hB0'' (BytesAt.cat hBsa'' hP5 (by rw [hSA])) cont
 
 /-- **`b24`, `b20`, `b27`**: A's `buf_len` 32, A cloned into B; then `b28`. -/
-theorem seg_b24 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
+theorem seg_b24 (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} {pos i : Nat} (hpos : pos ≤ 2) {SA P : List UInt8} (hSA : SA.length = 32)
     (hP : P.length = 32) {R : MachineState → Prop} {m : MachineData} (hK : r.CK x E m)
     (hR : r.SRegs m (pos + 1) i) (h24 : Run.RegIs m .X24 (r.off 3096))
@@ -116,7 +116,7 @@ theorem seg_b24 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
     (hA0 : BytesAt m.dmem (r.off 40) (List.replicate 200 0))
     (hAsa : BytesAt m.dmem (r.off 240) SA) (hpay : BytesAt m.dmem (r.off 2344) P)
     (cont : StepCont r x E pos i (SA ++ P) R) :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b24Offset⟩ := by
+    Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b24Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.1 (fun _ ↦ 0)
   have hm := match_withLit (match_frameS hpre hK.1.1
     (knownK hR (k := [(.X24, .ptr 0 3096), (.X25, .lit 16), (.X26, .lit 16)])

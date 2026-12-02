@@ -173,7 +173,7 @@ theorem takeLayer_slice (bs : List UInt8) (c : Nat) :
 
 end
 
-variable [ElfHost] {w : XmssInput} {m₀ : MachineData}
+variable [Host] {w : XmssInput} {m₀ : MachineData}
 
 theorem match_stA (P : Pre w m₀) : Match (Env.ofMachine m₀ (regsX m₀ (pkA m₀) 32)) stA m₀ := by
   unfold stA
@@ -211,13 +211,13 @@ theorem common_b0 (P : Pre w m₀) {m : MachineData}
   · exact hm.kept hwf
 
 /-- **The prologue and the parsing**: from the entry to block 2. -/
-public theorem parse {sec k : Nat} (hp : PlacedIn code sec k)
-    (hfb : ElfSpec (label NativeRustcArm.Xmss.LayerRead.entryLabel) LayerReadPre LayerReadPost)
+public theorem parse {k : Nat} (hp : Placed code k)
+    (hfb : Spec (label NativeRustcArm.Xmss.LayerRead.entryLabel) LayerReadPre LayerReadPost)
     (P : Pre w m₀) {R : MachineState → Prop}
     (cont : ∀ st' : MachineState,
-      st'.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b2Offset) →
-      Parsed w m₀ st'.data → Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R ⟨m₀, ElfHost.addrOf sec k⟩ := by
+      st'.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b2Offset) →
+      Parsed w m₀ st'.data → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R ⟨m₀, Host.addrOf k⟩ := by
   have hpkmap : Mapped m₀.dmem (pkA m₀) 32 := by
     have := P.pk.mapped
     rwa [w.hpk] at this
@@ -226,9 +226,9 @@ public theorem parse {sec k : Nat} (hp : PlacedIn code sec k)
     rwa [w.hsig] at this
   -- `b0a`: the prologue, the key's first two words (region 1 the key).
   have hwfA := regsX_wf P (Kept.refl m₀.dmem) P.pkExt hpkmap (k := 32) le_rfl
-  have hkA : b0a.IsInfixAt (ElfHost.sectionProg sec) k :=
+  have hkA : b0a.IsInfixAt Host.prog k :=
     (infix_take b0_in_code).trans hp.1 (by decide)
-  refine fall_step_elf hkA b0a_exec hwfA rfl (match_stA P) fun st₁ hpc₁ hm₁ => ?_
+  refine fall_step hkA b0a_exec hwfA rfl (match_stA P) fun st₁ hpc₁ hm₁ => ?_
   change Match _ stA' st₁.data at hm₁
   have C₁ := common_b0 P hwfA hm₁
   obtain ⟨a0, a1, a2, a8, a9, a20, a21, -, -, -⟩ := stA'_facts
@@ -252,7 +252,7 @@ public theorem parse {sec k : Nat} (hp : PlacedIn code sec k)
       ((P.pk.drop (n := 8) (by rw [w.hpk]; decide)).take 8)
   -- `b0b`: the leaf index, the slice descriptor's pointer (region 1 the signature).
   have hwfB := regsX_wf P C₁.kept P.sigExt hsigmap (k := 4) (by decide)
-  have hkB : b0b.IsInfixAt (ElfHost.sectionProg sec) (k + 14) :=
+  have hkB : b0b.IsInfixAt Host.prog (k + 14) :=
     (infix_take (infix_drop b0_in_code (n := 14) (by decide))).trans hp.1 (by decide)
   have hmB : Match (Env.ofMachine st₁.data (regsX m₀ (sigA m₀) 4)) stB st₁.data := by
     unfold stB
@@ -265,7 +265,7 @@ public theorem parse {sec k : Nat} (hp : PlacedIn code sec k)
     · exact trivial
     · exact trivial
     · exact trivial
-  refine fall_step_elf hkB b0b_exec hwfB (hpc₁.trans rfl) hmB fun st₂ hpc₂ hm₂ => ?_
+  refine fall_step hkB b0b_exec hwfB (hpc₁.trans rfl) hmB fun st₂ hpc₂ hm₂ => ?_
   change Match _ stB' st₂.data at hm₂
   obtain ⟨bsp, b29, bw, bsave, bk, b19, bdesc⟩ := stB'_facts
   have C₂ := Common.block P C₁ hwfB hmB hm₂ (by rw [bsp]; rfl) rfl b29 bw bsave
@@ -285,7 +285,7 @@ public theorem parse {sec k : Nat} (hp : PlacedIn code sec k)
       sigA m₀ + BitVec.ofNat 64 4 from eval_ptr1 4, regBytes_eq_wordBytes] at this
   -- `b0c`: the key to the frame, the descriptor's length (region 1 the key).
   have hwfC := regsX_wf P C₂.kept P.pkExt hpkmap (k := 32) le_rfl
-  have hkC : b0c.IsInfixAt (ElfHost.sectionProg sec) (k + 16) :=
+  have hkC : b0c.IsInfixAt Host.prog (k + 16) :=
     (infix_drop b0_in_code (n := 16) (by decide)).trans hp.1 (by decide)
   have hmC : Match (Env.ofMachine st₂.data (regsX m₀ (pkA m₀) 32)) stC st₂.data := by
     unfold stC
@@ -299,7 +299,7 @@ public theorem parse {sec k : Nat} (hp : PlacedIn code sec k)
     · exact trivial
     · exact trivial
     · exact trivial
-  refine call_step_elf hkC b0c_exec hwfC (hpc₂.trans rfl) hmC fun st₃ hpc₃ hm₃ => ?_
+  refine call_step hkC b0c_exec hwfC (hpc₂.trans rfl) hmC fun st₃ hpc₃ hm₃ => ?_
   change Match _ stC' st₃.data at hm₃
   obtain ⟨csp, c29, cw, csave, c0, c23, ck, cov, clen⟩ := stC'_facts
   obtain ⟨p0, p1, p2, p3⟩ := stC'_pk
@@ -353,7 +353,7 @@ public theorem parse {sec k : Nat} (hp : PlacedIn code sec k)
   have hpre₃ : LayerReadPre st₃.data :=
     layerReadPre P C₃ e0 e1 hdata₃ hlen₃ (by fbo) (by fbo) (by fbo) (by fbo) (by decide)
       (by omega) (by decide) (by decide)
-  refine call_then_elf hpc₃ hfb hpre₃ fun st₄ hpc₄ hpost₄ => ?_
+  refine call_then hpc₃ hfb hpre₃ fun st₄ hpc₄ hpost₄ => ?_
   obtain ⟨hout₄, hdata₄, hlen₄, hsame₄, hs₄⟩ := hpost₄
   simp only [LayerReadPre.bytes, e0, hd1] at hout₄
   rw [bytesOf_slice_of hsig₃ (c := 4) (n := 1200) (by rw [w.hsig]; decide),
@@ -378,7 +378,7 @@ public theorem parse {sec k : Nat} (hp : PlacedIn code sec k)
   have hm₅ := match_stF0 P C₄ (known := [(.X23, .ptr 0 44)])
     ⟨x23₄.trans (eval_ptr0 _).symm, trivial⟩
   obtain ⟨g0, g1, gmem, gsp, g22, g23, gk, gw, gsave⟩ := st1_facts
-  refine call_step_elf (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) b1_exec hwf₅ (hpc₄.trans rfl)
+  refine call_step (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) b1_exec hwf₅ (hpc₄.trans rfl)
     hm₅ fun st₅ hpc₅ hm₅' => ?_
   change Match _ st1 st₅.data at hm₅'
   have C₅ := Common.block P C₄ hwf₅ hm₅ hm₅' gsp rfl (gk .X29 (by simp)) gw gsave
@@ -396,7 +396,7 @@ public theorem parse {sec k : Nat} (hp : PlacedIn code sec k)
   have hpre₅ : LayerReadPre st₅.data :=
     layerReadPre P C₅ f0 f1 hdata₅ hlen₅ (by fbo) (by fbo) (by fbo) (by fbo) (by decide)
       (by omega) (by decide) (by decide)
-  refine call_then_elf hpc₅ hfb hpre₅ fun st₆ hpc₆ hpost₆ => cont st₆ (hpc₆.trans rfl) ?_
+  refine call_then hpc₅ hfb hpre₅ fun st₆ hpc₆ hpost₆ => cont st₆ (hpc₆.trans rfl) ?_
   obtain ⟨hout₆, -, -, hsame₆, hs₆⟩ := hpost₆
   simp only [LayerReadPre.bytes, f0, hd5] at hout₆
   rw [bytesOf_slice_of (P.sig_at C₅.same) (c := 1204) (n := 1200) (by rw [w.hsig]),

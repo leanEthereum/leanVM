@@ -137,14 +137,14 @@ def Done [Labels] (st : MachineState) : Prop :=
   st.pc = retOf r.m0 ∧ rspOf st.data = rspOf r.m0 + 8#64 ∧ WotsLeafPost r.m0 st.data
 
 /-- The pc of the function's directive `j`. -/
-def pc [ElfHost] (j : Nat) : Int64 := ElfHost.addrOf r.sec (r.k + j)
+def pc [Host] (j : Nat) : Int64 := Host.addrOf (r.k + j)
 
 end Run
 
 /-! ## The callees and the regions -/
 
 section
-variable [ElfHost]
+variable [Host]
 
 /-- **The callees' contracts.** -/
 abbrev Callees : Prop := WotsLeafCallees
@@ -153,8 +153,8 @@ abbrev Callees : Prop := WotsLeafCallees
 precondition, from directive `j` of the function in a state `P r` the machine inevitably reaches
 `Q r`. -/
 def RegionSpec (P : Run → MachineData → Prop) (j : Nat) (Q : Run → MachineState → Prop) : Prop :=
-  ∀ r : Run, PlacedIn Xmss.WotsLeaf.code r.sec r.k → Callees → r.Pre → ∀ m, P r m →
-    Eventually (elfStep1 ElfHost.exe) (Q r) ⟨m, ElfHost.addrOf r.sec (r.k + j)⟩
+  ∀ r : Run, Placed Xmss.WotsLeaf.code r.k → Callees → r.Pre → ∀ m, P r m →
+    Eventually (step1 Host.exe) (Q r) ⟨m, Host.addrOf (r.k + j)⟩
 
 end
 

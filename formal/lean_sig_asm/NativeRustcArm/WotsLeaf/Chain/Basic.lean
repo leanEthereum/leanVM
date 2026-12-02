@@ -3,8 +3,8 @@ module
 public import NativeRustcArm.WotsLeaf.Chain.Exec
 public import NativeRustcArm.WotsLeaf.Codeword.Facts
 public import NativeRustcArm.WotsLeaf.Leaf.Bytes
-public import NativeRustcArm.SphincsVerify.InlineTh.Final
-public import NativeRustcArm.SphincsVerify.InlineTh.Model
+public import NativeRustcArm.InlineTh.Final
+public import NativeRustcArm.InlineTh.Model
 
 /-!
 # What the chains keep
@@ -21,7 +21,7 @@ short input (`th_short`).
 namespace NativeRustcArm.WotsLeafProof
 
 open NativeRustc NativeRustc.Xmss NativeRustcArm.Sym Chain
-open NativeRustcArm.SphincsVerifyProof.InlineTh LeanVM.Protocol.KeccakHash
+open NativeRustcArm.InlineTh LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

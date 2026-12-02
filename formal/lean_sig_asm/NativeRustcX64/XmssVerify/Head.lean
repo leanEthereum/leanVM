@@ -2,7 +2,7 @@ module
 
 public import NativeRustcX64.XmssVerify.Callee
 public import NativeRustcX64.XmssVerify.Exec
-public import NativeRustcX64.Got
+public import Elf.X64.Got
 
 /-!
 # `xmss_verify`: the frame as the executor's region (x86-64)

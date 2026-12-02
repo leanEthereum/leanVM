@@ -7,7 +7,7 @@ public import NativeRustcX64.Code.Common.Memset.Names
 public import NativeRustcX64.Code.Common.Update.Names
 
 public import NativeRustcX64.Spec.Keccak
-public import NativeRustcX64.Spec.Got
+public import Elf.X64.Spec.Got
 public import NativeRustc.Xmss.Model
 
 /-!
@@ -112,11 +112,11 @@ end
 
 /-- **The contracts of `wots_leaf`'s callees**: `memcpy`, `memset`, `Hasher::update`,
 `Hasher::finalize`, `keccak_f`. -/
-def WotsLeafCallees [ElfHost] : Prop :=
-  ElfSpec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost ∧ ElfSpec (label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost ∧
-    ElfSpec (label NativeRustcX64.Common.Update.entryLabel) UpdatePreElf UpdatePost ∧
-    ElfSpec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost ∧
-    ElfSpec (label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost
+def WotsLeafCallees [Host] : Prop :=
+  Spec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost ∧ Spec (label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost ∧
+    Spec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost ∧
+    Spec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost ∧
+    Spec (label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost
 
 end
 

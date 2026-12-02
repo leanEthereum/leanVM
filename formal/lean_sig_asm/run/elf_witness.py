@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a concrete Lean 4 MultiHost (`ElfHost`) witness from a linked Linux ELF binary.
+"""Generate a concrete Lean 4 `Host` witness from a linked Linux ELF binary.
 
 Usage:
   elf_witness.py --arch {x86_64,aarch64} [--scheme {sphincs,xmss}] --elf PATH --out PATH [options]
@@ -7,10 +7,10 @@ Usage:
 Verifies the linked ELF against the proved assembly of the scheme (reusing `check-linked-elf.py`),
 extracts exact virtual addresses, per-instruction byte sizes, `.rodata` addresses, and (on x86-64)
 GOT slot addresses, and emits a standalone Lean module that:
-  1. Constructs a concrete `ElfHost` instance for the real linked ELF's disjoint sections: one
-     per function and read-only table, 8 for leanSPHINCS and 9 for leanXMSS
-     (optionally shifted by a live ASLR `--load-bias` or `--snapshot` JSON).
-  2. Discharges `addr_determines_offset`, `sections_disjoint`, and every `PlacedIn` hypothesis
+  1. Constructs a concrete Kraken `Host` instance from the real linked ELF's address-sorted
+     sections separated by `.word` gap fillers (8 for leanSPHINCS, 9 for leanXMSS,
+     optionally shifted by a live ASLR `--load-bias` or `--snapshot` JSON).
+  2. Discharges `addr_determines_offset` and every `Placed` hypothesis
      (6 for leanSPHINCS, 8 for leanXMSS).
   3. Instantiates `SphincsVerifier.verify_correct` and `SphincsVerifier.verify_confined`
      (`XmssVerifier.` with `--scheme xmss`) on the real linked ELF.
@@ -439,13 +439,8 @@ SCHEMES = {
         layer_heights=False,
         verify="_root_.LeanXmss.verifyWithKeccak",
         decode="Native.XmssVerifier",
-        # AArch64 `XmssVerifier` states its theorems in `SphincsVerifier`'s generic vocabulary.
-        disjoint={"x86_64": "XmssVerifier.Disjoint", "aarch64": "SphincsVerifier.Disjoint"},
-        arm_open=(
-            "open NativeRustcArm NativeRustcArm.XmssVerifier\n"
-            "open NativeRustcArm.SphincsVerifier (roundConstsSize roundConstsBytes roundConstsAddr\n"
-            "  stackBottomAddr returnAddrOf CalleeSavedAndMemKept Disjoint InRegions roundConstsSize_eq)"
-        ),
+        disjoint={"x86_64": "XmssVerifier.Disjoint", "aarch64": "XmssVerifier.Disjoint"},
+        arm_open="open NativeRustcArm NativeRustcArm.XmssVerifier",
     ),
 }
 
@@ -473,17 +468,17 @@ def section_fns(S):
     return MEM_FNS + [S["entry"]] + KECCAK_FNS + S["callees"]
 
 
-def placed_theorems(S):
+def placed_theorems(S, idx_of):
     return "\n".join(
-        f"theorem placed_{name} : PlacedIn {code} {i} 0 := placedIn_real (sec := {i}) (by decide)"
-        for i, (_, code, name) in enumerate(section_fns(S))
+        f"theorem placed_{name} : Placed {code} (flatOffsetOf realSecs {idx_of[sym]}) :=\n"
+        f"  placed_real (m := {idx_of[sym]}) (by decide)"
+        for sym, code, name in section_fns(S)
     )
 
 
-def placement_args(S):
-    """`(section, placed_* theorem)` in the order the end theorem binds its placements."""
-    fns = section_fns(S)
-    return [(fns.index(fn), f"placed_{fn[2]}") for fn in [S["entry"]] + S["callees"] + MEM_FNS + KECCAK_FNS]
+def placement_theorems(S):
+    """`placed_*` theorem names in the order the end theorem binds its placements."""
+    return [f"placed_{fn[2]}" for fn in [S["entry"]] + S["callees"] + MEM_FNS + KECCAK_FNS]
 
 
 def lean_comment_safe(text):
@@ -688,7 +683,7 @@ private theorem {p}_premises :
       unfold Apart; omega
 
 theorem {p}_correct :
-    Eventually (elfStep1 ElfHost.exe)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         finalState.pc = {p}_ret ∧
         rspOf finalState.data = rspOf {p}_state + 8#64 ∧
@@ -712,7 +707,7 @@ theorem {p}_confined :
       (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := {{ {p}_state with dmem := restrictMemory {p}_state.dmem allowedRegions }}
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (elfStep1 ElfHost.exe)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         finalState.pc = {p}_ret ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -848,7 +843,7 @@ private theorem {p}_premises :
       by rw [hx2, hsigVecEq]; unfold {dis} Apart stackBottomAddr stackBelow; rw [hsp]; omega⟩
 
 theorem {p}_correct :
-    Eventually (elfStep1 ElfHost.exe)
+    Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf {p}_state ∧
         finalState.data.regs.X0 = (if {S['verify']}
@@ -871,7 +866,7 @@ theorem {p}_confined :
       (roundConstsAddr, roundConstsSize){lh_region}]
     let confinedState := {{ {p}_state with dmem := restrictMemory {p}_state.dmem allowedRegions }}
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (elfStep1 ElfHost.exe)
+    Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf confinedState ∧
         finalState.data.regs.X0 = (if {S['verify']}
@@ -908,31 +903,39 @@ def emit_x64_lean(
     fns = section_fns(S)
     stk, stk_size, sig_size = S["stack"], S["stack_size"], S["sig_size"]
     lh = S["layer_heights"]
-    rc_sec = len(fns)
     def fmt_list(xs):
         return "[" + ", ".join(str(x) for x in xs) + "]"
-
-    size_defs = []
-    sec_entries = []
-    for idx, (sym, lean_code, _) in enumerate(fns):
-        vaddr, _ = funcs[sym]
-        sizes = fn_sizes[sym]
-        size_defs.append(f"private def instrSizes{idx} : List Nat := {fmt_list(sizes)}")
-        sec_entries.append(
-            f"  ({lean_code}, mkX64Layout {vaddr:#x} {lean_code} instrSizes{idx})"
-        )
 
     rc_vaddr = rodata["rc"]
     lh_vaddr = rodata["lh"] if lh else None
     got_memcpy = got_slots["memcpy"]
     got_memset = got_slots["memset"]
-    sec_entries.append(
-        f"  ([.label roundConstantsLabel, .byteArray ⟨rcBytes.toArray⟩], constLayout {rc_vaddr:#x})"
-    )
+
+    size_defs = []
+    raw_secs = []
+    for idx, (sym, lean_code, _) in enumerate(fns):
+        vaddr, _ = funcs[sym]
+        sizes = fn_sizes[sym]
+        size_defs.append(f"private def instrSizes{idx} : List Nat := {fmt_list(sizes)}")
+        raw_secs.append((
+            vaddr,
+            sym,
+            f"  {{ vaddr := {vaddr:#x}, prog := {lean_code}, dirSizes := instrSizeList {lean_code} instrSizes{idx}, byteLen := instrByteLen {lean_code} instrSizes{idx} }}",
+        ))
+    raw_secs.append((
+        rc_vaddr,
+        "rc",
+        f"  {{ vaddr := {rc_vaddr:#x}, prog := [.label roundConstantsLabel, .byteArray ⟨rcBytes.toArray⟩], dirSizes := [1, 1], byteLen := 192 }}",
+    ))
     if lh:
-        sec_entries.append(
-            f"  ([.label layerHeightsLabel, .byteArray ⟨SphincsVerifier.layerHeightsBytes.toArray⟩], constLayout {lh_vaddr:#x})"
-        )
+        raw_secs.append((
+            lh_vaddr,
+            "lh",
+            f"  {{ vaddr := {lh_vaddr:#x}, prog := [.label layerHeightsLabel, .byteArray ⟨SphincsVerifier.layerHeightsBytes.toArray⟩], dirSizes := [1, 1], byteLen := 24 }}",
+        ))
+    raw_secs.sort(key=lambda t: t[0])
+    idx_of = {key: i for i, (_, key, _) in enumerate(raw_secs)}
+    sec_entries = [entry for _, _, entry in raw_secs]
 
     byte_defs = (
         format_byte_defs("wPk", pk_bytes, 32)
@@ -1050,10 +1053,13 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
             extra_axioms.append(f"#print axioms {name}_confined")
 
     lh_addr_thm = f"""theorem real_lhAddr : layerHeightsAddr = ({lh_vaddr:#x} : BitVec 64) := by
-  have h := findSome?_label_of_nodup realSections realLabels_nodup (sec := {rc_sec + 1}) (j := 0) (by decide) (by decide) rfl
-  change ((ElfExecutable.labels ElfHost.exe realGotSlot).label layerHeightsLabel).toBitVec = _
-  rw [show (ElfExecutable.labels ElfHost.exe realGotSlot).label layerHeightsLabel =
-    (realSections[{rc_sec + 1}].2.apply realSections[{rc_sec + 1}].1).addrOf 0 from h]
+  have hp := placed_real (m := {idx_of['lh']}) (by decide)
+  have hlab := hp.label (j := 0) (l := layerHeightsLabel) rfl
+  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of['lh']}) (by decide)
+  change (Labels.label layerHeightsLabel).toBitVec = _
+  rw [hlab, Nat.add_zero]
+  change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {idx_of['lh']})).toBitVec = _
+  rw [haddr]
   decide
 
 """ if lh else ""
@@ -1063,39 +1069,45 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
     )
     lh_region = "\n      (layerHeightsAddr, layerHeightsSize)," if lh else ""
     lh_arg = " hLayerHeights" if lh else ""
-    args = [f"{sec} 0 {thm}" for sec, thm in placement_args(S)]
+    args = [f"_ {thm}" for thm in placement_theorems(S)]
     placed = "\n".join("    " + " ".join(args[i : i + 3]) for i in range(0, len(args), 3))
 
     return f"""import NativeRustcX64.{S['module']}
-import NativeRustc.ElfWitness
+import Elf.ElfWitness
 
 /-!
 # Concrete x86-64 Real-ELF Witness (`{lean_comment_safe(elf_path)}`)
 
-Auto-generated by `formal/native/run/elf_witness.py`.
+Auto-generated by `formal/lean_sig_asm/run/elf_witness.py`.
 -/
 
 namespace RealElfWitnessX64
 
-open Kraken NativeRustc NativeRustc.MultiLayout NativeRustc.ElfWitness
+open NativeRustc NativeRustc.ElfWitness
 open NativeRustcX64 NativeRustcX64.{S['ns']} LeanVM.Protocol.KeccakHash
 
-private def mkX64Layout (startAddr : UInt64) (prog : Program) (sizes : List Nat) : ElfSectionLayout :=
-  let tree := NatTree.ofList (instrSizeList prog sizes)
-  {{ start := Int64.ofBitVec startAddr.toBitVec,
-     instrSize := fun i => max 1 (tree.get i),
-     instrSize_pos := fun i => Nat.lt_of_lt_of_le (by decide : 0 < 1) (Nat.le_max_left 1 _) }}
-
-private def constLayout (startAddr : UInt64) : ElfSectionLayout :=
-  {{ start := Int64.ofBitVec startAddr.toBitVec,
-     instrSize := fun _ => 1,
-     instrSize_pos := fun _ => by decide }}
+private def instrByteLen : Program → List Nat → Nat
+  | [], _ => 0
+  | .instr _ :: ds, s :: ss => max 1 s + instrByteLen ds ss
+  | .instr _ :: ds, [] => 1 + instrByteLen ds []
+  | .byteArray bs :: ds, ss => bs.data.size + instrByteLen ds ss
+  | .word n _ :: ds, ss => n + instrByteLen ds ss
+  | .label _ :: ds, ss => instrByteLen ds ss
 
 {chr(10).join(size_defs)}
 
-private def realSections : List (Program × ElfSectionLayout) := [
+private def realSecs : List (FlatSec Instr ConstExpr) := [
 {("," + chr(10)).join(sec_entries)}
 ]
+
+private def realProg : Program := flattenProg (ConstExpr.int64 0) realSecs
+
+@[instance_reducible]
+private def realLayout : Layout :=
+  let tree := NatTree.ofList (flattenDirSizes realSecs)
+  {{ start := flatStartAddr realSecs,
+     instrSize := fun i => max 1 (tree.get i),
+     instrSize_pos := fun i => Nat.lt_of_lt_of_le (by decide : 0 < 1) (Nat.le_max_left 1 _) }}
 
 private def realGotSlot (l : Kraken.Label) : Int64 :=
   if l == "memcpy" then Int64.ofBitVec ({got_memcpy:#x} : UInt64).toBitVec
@@ -1103,33 +1115,51 @@ private def realGotSlot (l : Kraken.Label) : Int64 :=
   else 0
 
 set_option maxRecDepth 20000 in
-private theorem realSections_ok : boundsOk (sectionBounds realSections) = true := by decide +kernel
-private theorem realLabels_nodup : (allLabels (realSections.map Prod.fst)).Nodup :=
-  nodup_of_labelKeys (by decide +kernel)
+private theorem realSecs_ok : flatSecsOk realLayout realSecs 0 = true := by decide +kernel
+set_option maxRecDepth 20000 in
+private theorem realLabels_nodup : (progLabels realProg).Nodup :=
+  nodup_of_labelKeys (allDistinct_sound (by decide +kernel))
 
-instance realElfHost : ElfHost where
-  sections := realSections
+instance realHost : Host where
+  prog := realProg
+  layout := realLayout
   gotSlot := realGotSlot
-  addr_determines_offset := boundsOk_addr_determines_offset realSections realSections_ok
-  sections_disjoint := boundsOk_disjoint realSections realSections_ok
+  addr_determines_offset :=
+    flatSecsOk_addr_determines_offset realLayout (ConstExpr.int64 0) realSecs (by decide) rfl realSecs_ok
 
-private theorem placedIn_real {{sec : Nat}} (hsec : sec < realSections.length) :
-    PlacedIn (realSections[sec].1) sec 0 := by
-  refine ⟨?_, fun j hj l hl => ?_⟩
-  · rw [ElfHost.sectionProg_eq hsec]
-    exact ⟨[], by rw [List.append_nil]; rfl⟩
-  · have h := findSome?_label_of_nodup realSections realLabels_nodup hsec hj hl
-    change (ElfExecutable.labels ElfHost.exe realGotSlot).label l = ElfHost.addrOf sec (0 + j)
-    rw [Nat.zero_add, ElfHost.addrOf, ElfHost.sectionAt_eq hsec]
-    exact h
+private theorem placed_real {{m : Nat}} (hm : m < realSecs.length) :
+    Placed realSecs[m].prog (flatOffsetOf realSecs m) := by
+  have hinf : realSecs[m].prog.IsInfixAt realProg (flatOffsetOf realSecs m) :=
+    flat_isInfixAt (ConstExpr.int64 0) realSecs m hm
+  refine ⟨hinf, fun j hj => ?_⟩
+  cases hdj : realSecs[m].prog[j] with
+  | label l =>
+    obtain ⟨t, ht⟩ := hinf
+    have hlen : (realProg.drop (flatOffsetOf realSecs m)).length = realSecs[m].prog.length + t.length := by
+      rw [← ht, List.length_append]
+    rw [List.length_drop] at hlen
+    have hidx : flatOffsetOf realSecs m + j < realProg.length := by omega
+    have hval : realProg[flatOffsetOf realSecs m + j] = .label l := by
+      have h1 : (realProg.drop (flatOffsetOf realSecs m))[j]'(by rw [List.length_drop]; omega) =
+          realProg[flatOffsetOf realSecs m + j] := List.getElem_drop
+      have h2 : (realProg.drop (flatOffsetOf realSecs m))[j]'(by rw [List.length_drop]; omega) =
+          (realSecs[m].prog ++ t)[j]'(by rw [List.length_append]; omega) := by grind
+      rw [← h1, h2, List.getElem_append_left hj, hdj]
+    exact findIdx?_label_of_nodup realProg realLabels_nodup hidx hval
+  | instr _ => trivial
+  | byteArray _ => trivial
+  | word _ _ => trivial
 
-{placed_theorems(S)}
+{placed_theorems(S, idx_of)}
 
 theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
-  have h := findSome?_label_of_nodup realSections realLabels_nodup (sec := {rc_sec}) (j := 0) (by decide) (by decide) rfl
-  change ((ElfExecutable.labels ElfHost.exe realGotSlot).label roundConstantsLabel).toBitVec = _
-  rw [show (ElfExecutable.labels ElfHost.exe realGotSlot).label roundConstantsLabel =
-    (realSections[{rc_sec}].2.apply realSections[{rc_sec}].1).addrOf 0 from h]
+  have hp := placed_real (m := {idx_of['rc']}) (by decide)
+  have hlab := hp.label (j := 0) (l := roundConstantsLabel) rfl
+  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of['rc']}) (by decide)
+  change (Labels.label roundConstantsLabel).toBitVec = _
+  rw [hlab, Nat.add_zero]
+  change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {idx_of['rc']})).toBitVec = _
+  rw [haddr]
   decide
 
 {lh_addr_thm}theorem real_elf_verify_correct
@@ -1142,7 +1172,7 @@ theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
     (hMsgBuf : ReadOnlyBuf initState.dmem (reg initState .rsi) msgBytes.toList initState ({stk} + retAddrSize))
     (hSigBuf : ReadOnlyBuf initState.dmem (reg initState .rdx) sigBytes.toList initState ({stk} + retAddrSize))
     (hGotSlots : GotSlotsOk initState {stk} ["memcpy", "memset"]) :
-    Eventually (elfStep1 ElfHost.exe)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧
@@ -1154,7 +1184,7 @@ theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
           (InRange (stackBottomAddr initState {stk}) {stk}) ∧
         CalleeSavedAndMemKept initState finalState.data)
       ⟨initState, label NativeRustcX64.{S['entry_label']}⟩ :=
-  @{S['ns']}.verify_correct realElfHost
+  @{S['ns']}.verify_correct realHost
 {placed}
     pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
     hRoundConsts{lh_arg} hPkBuf hMsgBuf hSigBuf hGotSlots
@@ -1176,7 +1206,7 @@ theorem real_elf_verify_confined
       (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := {{ initState with dmem := restrictMemory initState.dmem allowedRegions }}
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (elfStep1 ElfHost.exe)
+    Eventually (step1 Host.exe)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -1188,7 +1218,7 @@ theorem real_elf_verify_confined
           (InRange (stackBottomAddr confinedState {stk}) {stk}) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
       ⟨confinedState, label NativeRustcX64.{S['entry_label']}⟩ :=
-  @{S['ns']}.verify_confined realElfHost
+  @{S['ns']}.verify_confined realHost
 {placed}
     pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
     hRoundConsts{lh_arg} hPkBuf hMsgBuf hSigBuf hGotSlots
@@ -1221,21 +1251,30 @@ def emit_arm64_lean(
     fns = section_fns(S)
     stk, stk_size, sig_size = S["stack"], S["stack_size"], S["sig_size"]
     lh = S["layer_heights"]
-    rc_sec = len(fns)
-    sec_entries = []
-    for sym, lean_code, _ in fns:
-        vaddr, _ = funcs[sym]
-        sec_entries.append(f"  ({lean_code}, arm4Layout {vaddr:#x})")
-
     rc_vaddr = rodata["rc"]
     lh_vaddr = rodata["lh"] if lh else None
-    sec_entries.append(
-        f"  ([.label roundConstantsLabel, .byteArray ⟨rcBytes.toArray⟩], arm4Layout {rc_vaddr:#x})"
-    )
+    raw_secs = []
+    for sym, lean_code, _ in fns:
+        vaddr, rsize = funcs[sym]
+        raw_secs.append((
+            vaddr,
+            sym,
+            f"  {{ vaddr := {vaddr:#x}, prog := {lean_code}, dirSizes := [], byteLen := {rsize} }}",
+        ))
+    raw_secs.append((
+        rc_vaddr,
+        "rc",
+        f"  {{ vaddr := {rc_vaddr:#x}, prog := [.label roundConstantsLabel, .byteArray ⟨rcBytes.toArray⟩], dirSizes := [], byteLen := 192 }}",
+    ))
     if lh:
-        sec_entries.append(
-            f"  ([.label layerHeightsLabel, .byteArray ⟨SphincsVerifier.layerHeightsBytes.toArray⟩], arm4Layout {lh_vaddr:#x})"
-        )
+        raw_secs.append((
+            lh_vaddr,
+            "lh",
+            f"  {{ vaddr := {lh_vaddr:#x}, prog := [.label layerHeightsLabel, .byteArray ⟨SphincsVerifier.layerHeightsBytes.toArray⟩], dirSizes := [], byteLen := 24 }}",
+        ))
+    raw_secs.sort(key=lambda t: t[0])
+    idx_of = {key: i for i, (_, key, _) in enumerate(raw_secs)}
+    sec_entries = [entry for _, _, entry in raw_secs]
 
     byte_defs = (
         format_byte_defs("wPk", pk_bytes, 32)
@@ -1339,10 +1378,13 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
             extra_axioms.append(f"#print axioms {name}_confined")
 
     lh_addr_thm = f"""theorem real_lhAddr : layerHeightsAddr = ({lh_vaddr:#x} : BitVec 64) := by
-  have h := findSome?_label_of_nodup realSections realLabels_nodup (sec := {rc_sec + 1}) (j := 0) (by decide) (by decide) rfl
-  change ((ElfExecutable.labels ElfHost.exe).label layerHeightsLabel).toBitVec = _
-  rw [show (ElfExecutable.labels ElfHost.exe).label layerHeightsLabel =
-    (realSections[{rc_sec + 1}].2.apply realSections[{rc_sec + 1}].1).addrOf 0 from h]
+  have hp := placed_real (m := {idx_of['lh']}) (by decide)
+  have hlab := hp.label (j := 0) (l := layerHeightsLabel) rfl
+  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of['lh']}) (by decide)
+  change (Labels.label layerHeightsLabel).toBitVec = _
+  rw [hlab, Nat.add_zero]
+  change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {idx_of['lh']})).toBitVec = _
+  rw [haddr]
   decide
 
 """ if lh else ""
@@ -1352,59 +1394,80 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
     )
     lh_region = ",\n      (layerHeightsAddr, layerHeightsSize)" if lh else ""
     lh_arg = " hLayerHeights" if lh else ""
-    args = placement_args(S)
-    placed = "    " + " ".join(f"{sec} 0" for sec, _ in args) + "\n    " + " ".join(thm for _, thm in args)
+    thms = placement_theorems(S)
+    placed = "    " + " ".join("_" for _ in thms) + "\n    " + " ".join(thms)
 
     return f"""import NativeRustcArm.{S['module']}
-import NativeRustc.ElfWitness
+import Elf.ElfWitness
 
 /-!
 # Concrete AArch64 Real-ELF Witness (`{lean_comment_safe(elf_path)}`)
 
-Auto-generated by `formal/native/run/elf_witness.py`.
+Auto-generated by `formal/lean_sig_asm/run/elf_witness.py`.
 -/
 
 namespace RealElfWitnessArm
 
-open Kraken NativeRustc NativeRustc.MultiLayout NativeRustc.ElfWitness
+open NativeRustc NativeRustc.ElfWitness
 {S['arm_open']}
 
-private def arm4Layout (startAddr : UInt64) : ElfSectionLayout :=
-  {{ start := Int64.ofBitVec startAddr.toBitVec,
-     instrSize := fun _ => 4,
-     instrSize_pos := fun _ => by decide }}
-
-private def realSections : List (Program × ElfSectionLayout) := [
+private def realSecs : List (FlatSec Instr ConstExpr) := [
 {("," + chr(10)).join(sec_entries)}
 ]
 
+private def realProg : Program := flattenProg (ConstExpr.int64 0) realSecs
+
+@[instance_reducible]
+private def realLayout : Layout :=
+  {{ start := flatStartAddr realSecs,
+     instrSize := fun _ => 4,
+     instrSize_pos := fun _ => by decide }}
+
 set_option maxRecDepth 20000 in
-private theorem realSections_ok : boundsOk (sectionBounds realSections) = true := by decide +kernel
-private theorem realLabels_nodup : (allLabels (realSections.map Prod.fst)).Nodup :=
-  nodup_of_labelKeys (by decide +kernel)
+private theorem realSecs_ok : flatSecsOk realLayout realSecs 0 = true := by decide +kernel
+set_option maxRecDepth 20000 in
+private theorem realLabels_nodup : (progLabels realProg).Nodup :=
+  nodup_of_labelKeys (allDistinct_sound (by decide +kernel))
 
-instance realElfHost : ElfHost where
-  sections := realSections
-  addr_determines_offset := boundsOk_addr_determines_offset realSections realSections_ok
-  sections_disjoint := boundsOk_disjoint realSections realSections_ok
+instance realHost : NativeRustcArm.Host where
+  prog := realProg
+  layout := realLayout
+  addr_determines_offset :=
+    flatSecsOk_addr_determines_offset realLayout (ConstExpr.int64 0) realSecs (by decide) rfl realSecs_ok
 
-private theorem placedIn_real {{sec : Nat}} (hsec : sec < realSections.length) :
-    PlacedIn (realSections[sec].1) sec 0 := by
-  refine ⟨?_, fun j hj l hl => ?_⟩
-  · rw [ElfHost.sectionProg_eq hsec]
-    exact ⟨[], by rw [List.append_nil]; rfl⟩
-  · have h := findSome?_label_of_nodup realSections realLabels_nodup hsec hj hl
-    change (ElfExecutable.labels ElfHost.exe).label l = ElfHost.addrOf sec (0 + j)
-    rw [Nat.zero_add, ElfHost.addrOf, ElfHost.sectionAt_eq hsec]
-    exact h
+private theorem placed_real {{m : Nat}} (hm : m < realSecs.length) :
+    Placed realSecs[m].prog (flatOffsetOf realSecs m) := by
+  have hinf : realSecs[m].prog.IsInfixAt realProg (flatOffsetOf realSecs m) :=
+    flat_isInfixAt (ConstExpr.int64 0) realSecs m hm
+  refine ⟨hinf, fun j hj => ?_⟩
+  cases hdj : realSecs[m].prog[j] with
+  | label l =>
+    obtain ⟨t, ht⟩ := hinf
+    have hlen : (realProg.drop (flatOffsetOf realSecs m)).length = realSecs[m].prog.length + t.length := by
+      rw [← ht, List.length_append]
+    rw [List.length_drop] at hlen
+    have hidx : flatOffsetOf realSecs m + j < realProg.length := by omega
+    have hval : realProg[flatOffsetOf realSecs m + j] = .label l := by
+      have h1 : (realProg.drop (flatOffsetOf realSecs m))[j]'(by rw [List.length_drop]; omega) =
+          realProg[flatOffsetOf realSecs m + j] := List.getElem_drop
+      have h2 : (realProg.drop (flatOffsetOf realSecs m))[j]'(by rw [List.length_drop]; omega) =
+          (realSecs[m].prog ++ t)[j]'(by rw [List.length_append]; omega) := by grind
+      rw [← h1, h2, List.getElem_append_left hj, hdj]
+    exact findIdx?_label_of_nodup realProg realLabels_nodup hidx hval
+  | instr _ => trivial
+  | byteArray _ => trivial
+  | word _ _ => trivial
 
-{placed_theorems(S)}
+{placed_theorems(S, idx_of)}
 
 theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
-  have h := findSome?_label_of_nodup realSections realLabels_nodup (sec := {rc_sec}) (j := 0) (by decide) (by decide) rfl
-  change ((ElfExecutable.labels ElfHost.exe).label roundConstantsLabel).toBitVec = _
-  rw [show (ElfExecutable.labels ElfHost.exe).label roundConstantsLabel =
-    (realSections[{rc_sec}].2.apply realSections[{rc_sec}].1).addrOf 0 from h]
+  have hp := placed_real (m := {idx_of['rc']}) (by decide)
+  have hlab := hp.label (j := 0) (l := roundConstantsLabel) rfl
+  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of['rc']}) (by decide)
+  change (Labels.label roundConstantsLabel).toBitVec = _
+  rw [hlab, Nat.add_zero]
+  change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {idx_of['rc']})).toBitVec = _
+  rw [haddr]
   decide
 
 {lh_addr_thm}theorem real_elf_verify_correct
@@ -1414,7 +1477,7 @@ theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
 {lh_hyp}    (hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState {stk})
     (hMsgBuf : ReadOnlyBuf initState.dmem initState.regs.X1.toBitVec msgBytes.toList initState {stk})
     (hSigBuf : ReadOnlyBuf initState.dmem initState.regs.X2.toBitVec sigBytes.toList initState {stk}) :
-    Eventually (elfStep1 ElfHost.exe)
+    Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf initState ∧
         finalState.data.regs.X0 = (if {S['verify']}
@@ -1425,7 +1488,7 @@ theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
           (InRange (stackBottomAddr initState {stk}) {stk}) ∧
         CalleeSavedAndMemKept initState finalState.data)
       ⟨initState, label NativeRustcArm.{S['entry_label']}⟩ :=
-  @{S['ns']}.verify_correct realElfHost
+  @{S['ns']}.verify_correct realHost
 {placed}
     pkBytes msgBytes sigBytes initState hStackOk
     hRoundConsts{lh_arg} hPkBuf hMsgBuf hSigBuf
@@ -1444,7 +1507,7 @@ theorem real_elf_verify_confined
       (roundConstsAddr, roundConstsSize){lh_region}]
     let confinedState := {{ initState with dmem := restrictMemory initState.dmem allowedRegions }}
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (elfStep1 ElfHost.exe)
+    Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf confinedState ∧
         finalState.data.regs.X0 = (if {S['verify']}
@@ -1455,7 +1518,7 @@ theorem real_elf_verify_confined
           (InRange (stackBottomAddr confinedState {stk}) {stk}) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
       ⟨confinedState, label NativeRustcArm.{S['entry_label']}⟩ :=
-  @{S['ns']}.verify_confined realElfHost
+  @{S['ns']}.verify_confined realHost
 {placed}
     pkBytes msgBytes sigBytes initState hStackOk
     hRoundConsts{lh_arg} hPkBuf hMsgBuf hSigBuf
@@ -1496,7 +1559,7 @@ def load_kat_yaml(path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Emit a concrete Lean ElfHost witness for a linked ELF binary")
+    parser = argparse.ArgumentParser(description="Emit a concrete Lean Host witness for a linked ELF binary")
     parser.add_argument("--arch", required=True, choices=("x86_64", "aarch64"))
     parser.add_argument("--scheme", default="sphincs", choices=sorted(SCHEMES), help="Verifier to witness")
     parser.add_argument("--elf", required=True, help="Path to linked Linux ELF binary")
@@ -1523,7 +1586,7 @@ def main():
     asm_path = (
         pathlib.Path(args.asm)
         if args.asm
-        else repo_root / "formal/native/rustc/asm" / f"signatures-{args.arch}.s"
+        else repo_root / "formal/lean_sig_asm/rustc/asm" / f"signatures-{args.arch}.s"
     )
     cle = load_checker()
     funcs, rodata, got_slots, fn_sizes = inspect_elf(
@@ -1621,7 +1684,7 @@ def main():
         out_path = pathlib.Path(args.out)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(src)
-        print(f"Wrote concrete {args.arch} ElfHost witness to {out_path}")
+        print(f"Wrote concrete {args.arch} Host witness to {out_path}")
 
 
 if __name__ == "__main__":

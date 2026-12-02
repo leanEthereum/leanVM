@@ -61,30 +61,30 @@ theorem li_eq (x : UInt64) :
 
 end
 
-variable [ElfHost] {w : Inputs} {m₀ : MachineData}
+variable [Host] {w : Inputs} {m₀ : MachineData}
 
 set_option linter.unusedSimpArgs false in
 /-- **The bottom layer's one-time leaf**: from block 2 to the failure, or to the loop over the
 bottom layer's path from the leaf. -/
-public theorem bottom {sec k : Nat} (hp : PlacedIn code sec k)
-    (hwots : ElfSpec (label NativeRustcX64.Xmss.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost)
-    (hmemcpy : ElfSpec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost) (P : Pre w m₀)
-    {st : MachineState} (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcX64.Xmss.XmssVerify.b2Offset)) (h : Parsed w m₀ st.data)
+public theorem bottom {k : Nat} (hp : Placed code k)
+    (hwots : Spec (label NativeRustcX64.Xmss.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost)
+    (hmemcpy : Spec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost) (P : Pre w m₀)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b2Offset)) (h : Parsed w m₀ st.data)
     {R : MachineState → Prop}
-    (hfail : ∀ st' : MachineState, st'.pc = ElfHost.addrOf sec (k + NativeRustcX64.Xmss.XmssVerify.b24Offset) → FailAt w m₀ st'.data →
-      Eventually (elfStep1 ElfHost.exe) R st')
+    (hfail : ∀ st' : MachineState, st'.pc = Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b24Offset) → FailAt w m₀ st'.data →
+      Eventually (step1 Host.exe) R st')
     (hok : ∀ (st' : MachineState) (x leaf : List UInt8), leaf0 w = some (x, leaf) →
-      st'.pc = ElfHost.addrOf sec (k + NativeRustcX64.Xmss.XmssVerify.b6Offset) → TreeAt0 w m₀ leaf st'.data 0 →
-      Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R st := by
+      st'.pc = Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b6Offset) → TreeAt0 w m₀ leaf st'.data 0 →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have C := h.common
   -- Block 2.
-  let env := Env.ofMachine st.data (frameRs m₀) (fun _ => 0) (ElfHost.addrOf sec (k + NativeRustcX64.Xmss.XmssVerify.b2Offset + b2.length)).toBitVec
+  let env := Env.ofMachine st.data (frameRs m₀) (fun _ => 0) (Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b2Offset + b2.length)).toBitVec
   have hwf : env.WF := frameG_wf P C.kept
   have hm0 : Match env st5 st.data :=
     match_stG P C.same h.rsp ⟨h.rbp.trans (ad_int m₀ 56).symm, trivial⟩
   obtain ⟨h0, h1, h2, h3, h8, h9, hsp, h15, hk, hw, h6w, h7w⟩ := st5_facts
-  refine call_step_elf (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b2 hwf rfl hpc hm0
+  refine call_step (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b2 hwf rfl hpc hm0
     fun st₁ hpc₁ hm₁ => ?_
   change Match _ (after b2 st5) st₁.data at hm₁
   have C₁ := Common.block P C hwf hm₁ hw
@@ -120,7 +120,7 @@ public theorem bottom {sec k : Nat} (hp : PlacedIn code sec k)
     wotsLeafPre P C₁ hrsp₁ (o := 136) (o1 := 56) (o6 := 2092) (o7 := 1164)
       (hx h0) (hx h1) (by rw [hr8, h9']; exact wotsInput_msg P C₁ hrsp₁) h6 h7 (by omega) (by omega)
       (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
-  refine call_then_elf hpc₁ hwots hpre₁ fun st₂ hpc₂ hrsp₂ hpost₂ => ?_
+  refine call_then hpc₁ hwots hpre₁ fun st₂ hpc₂ hrsp₂ hpost₂ => ?_
   obtain ⟨hout₂, hsame₂, hs₂⟩ := hpost₂
   have hpp : WotsLeafPre.pp st₁.data = pp w := by
     unfold WotsLeafPre.pp
@@ -196,7 +196,7 @@ public theorem bottom {sec k : Nat} (hp : PlacedIn code sec k)
       at this
     revert hb this
     cases st₂.data.dmem.get? (ad m₀ (fr + 136)) <;> simp
-  refine exec_at_elf (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b3' hwf₂ (fun _ h => nomatch h)
+  refine exec_at (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b3' hwf₂ (fun _ h => nomatch h)
     (hpc₂.trans rfl) hm₂ fun st₃ hm₃ hpc₃ => ?_
   have hd₃ : st₃.data.dmem = st₂.data.dmem := hm₃.dmem_eq hwf₂ gmem
   have C₃ := C₂.congr hd₃
@@ -240,7 +240,7 @@ public theorem bottom {sec k : Nat} (hp : PlacedIn code sec k)
     rw [List.take_of_length_le (by rw [length_bytesOf]), hd₂, List.cons.injEq] at hout'
     obtain ⟨h1b, hrest⟩ := hout'
     simp only [PcOk, hcond 1 (.inr rfl) h1b] at hpc₃
-    have hpc₃' : st₃.pc = ElfHost.addrOf sec (k + NativeRustcX64.Xmss.XmssVerify.b4Offset) := by
+    have hpc₃' : st₃.pc = Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b4Offset) := by
       rw [hpc₃, Sym.ite_neg (by decide)]
       rfl
     have hxl₂ : BytesAt st₂.data.dmem (ad m₀ (fr + 137)) (x ++ leaf) := by
@@ -248,12 +248,12 @@ public theorem bottom {sec k : Nat} (hp : PlacedIn code sec k)
       exact bytesAt_bytesOf (C₂.mapped P (by fro))
     -- Block 4.
     let env₃ := Env.ofMachine st₃.data (frameRs m₀) (fun _ => 0)
-      (ElfHost.addrOf sec (k + NativeRustcX64.Xmss.XmssVerify.b4Offset + b4.length)).toBitVec
+      (Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b4Offset + b4.length)).toBitVec
     have hwf₃ : env₃.WF := frameG_wf P C₃.kept
     have hm₃' : Match env₃ (stF []) st₃.data :=
       match_stG P C₃.same hrsp₃ trivial
     obtain ⟨f0, f1, f2, fsp, fk, fw⟩ := st7_facts
-    refine call_step_elf (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b4 hwf₃ rfl hpc₃'
+    refine call_step (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b4 hwf₃ rfl hpc₃'
       hm₃' fun st₄ hpc₄ hm₄ => ?_
     change Match _ (after b4 (stF [])) st₄.data at hm₄
     have C₄ := Common.block P C₃ hwf₃ hm₄ fw
@@ -274,7 +274,7 @@ public theorem bottom {sec k : Nat} (hp : PlacedIn code sec k)
       rw [show reg st₄.data .rdx = _ from hm₄.regs _ _ f2]
       rfl
     -- `memcpy` of the codeword and the leaf.
-    refine call_then_elf hpc₄ hmemcpy (memcpyPre P C₄ hrsp₄ (o := fr + 486) (o' := fr + 137)
+    refine call_then hpc₄ hmemcpy (memcpyPre P C₄ hrsp₄ (o := fr + 486) (o' := fr + 137)
       (n := 74) (by omega) (hy f0) (hy f1) hn74 (by omega) (by fro) (by fro) (by omega)
       (by omega)) fun st₅ hpc₅ hrsp₅ hpost₅ => ?_
     obtain ⟨-, hbytes₅, hsame₅, hs₅⟩ := hpost₅
@@ -303,7 +303,7 @@ public theorem bottom {sec k : Nat} (hp : PlacedIn code sec k)
     have hm₅ : Match env₅ (stF []) st₅.data :=
       match_stG P C₅.same hrsp₅' trivial
     obtain ⟨ebp, ebx, esp, e12, e15, emem⟩ := st8_facts
-    refine fall_step_elf (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b5 hwf₅ (hpc₅.trans rfl)
+    refine fall_step (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b5 hwf₅ (hpc₅.trans rfl)
       hm₅ fun st₆ hpc₆ hm₆ => hok st₆ x leaf hl (hpc₆.trans rfl) ?_
     change Match _ (after b5 (stF [])) st₆.data at hm₆
     have hd₆ : st₆.data.dmem = st₅.data.dmem := hm₆.dmem_eq hwf₅ emem

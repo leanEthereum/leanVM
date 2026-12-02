@@ -34,7 +34,7 @@ theorem out_some {d : DataMem} {a : BitVec 64} (hm : Mapped d a 75) {x lf : List
   rw [List.take_of_length_le (by rw [length_bytesOf])] at he
   exact ⟨tag, ht, he ▸ hb⟩
 
-variable [ElfHost] {w : XmssInput} {m₀ : MachineData}
+variable [Host] {w : XmssInput} {m₀ : MachineData}
 
 /-- **A call of `wots_leaf`** with its output at `2960`, the public parameter at `16`, the
 message's `n5` bytes at the address `a4` (an input of `wots_leaf`: in the frame, or in the
@@ -58,12 +58,12 @@ theorem wotsCall (Cs : Callees) (P : Pre w m₀) {st : MachineState} {next : Int
     (cont : ∀ st' : MachineState, st'.pc = next → Common m₀ st'.data → Saved st.data st'.data →
       WotsLeafOut (bytesOf st'.data.dmem (ad m₀ (fb + 2960)) 75) (wotsLeaf pp layer e msg rand vals) →
       SameOutside st.data.dmem st'.data.dmem (CallR m₀ st.data 2960 75 wotsLeafStack) →
-      Eventually (elfStep1 ElfHost.exe) R st') :
-    Eventually (elfStep1 ElfHost.exe) R st := by
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
   have pre := wotsLeafPre P C (o := fb + 2960) (o1 := fb + 16) (n5 := n5)
     (o6 := fb + o6) (o7 := fb + o7) h0 h1 h5 (h4 ▸ hI4) h6 h7 (by omega) (by omega) (by omega)
     (by omega) (by fbo) (by fbo) (by fbo) (by fbo)
-  refine call_then_elf (env := Env.ofMachine st.data []) ⟨hpc, hret⟩ Cs.wots pre
+  refine call_then (env := Env.ofMachine st.data []) ⟨hpc, hret⟩ Cs.wots pre
     fun st' hpc' post => ?_
   obtain ⟨hout, hsame, hs⟩ := post
   simp only [WotsLeafPre.pp, WotsLeafPre.message, WotsLeafPre.randomizer, WotsLeafPre.values,

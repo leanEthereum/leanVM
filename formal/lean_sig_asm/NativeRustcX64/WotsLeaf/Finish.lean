@@ -65,15 +65,15 @@ theorem sameOutside_out {m m' : MachineData} {ret : BitVec 64} {S : SState}
 
 end
 
-variable [ElfHost]
+variable [Host]
 
 /-- **Returning the result** from `b12`. -/
-theorem finish (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre) (m : MachineData)
+theorem finish (r : Run) (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre) (m : MachineData)
     (hsp : reg m .rsp = r.base) (hsv : BytesAt m.dmem (r.off 3304) (savedBytes r.m0))
     (hk : Kept r.m0.dmem m.dmem) (hs : SameOutside r.m0.dmem m.dmem r.Changed)
     (hout : WotsLeafOut1 (bytesOf m.dmem r.out 75) r.result) :
-    Eventually (elfStep1 ElfHost.exe) r.Done ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b12Offset⟩ :=
-  Eventually.mono_elf (epilogue r hp hpre m hsp hsv hk hs) fun st ⟨hpc, hrsp, hS, hmem⟩ ↦ by
+    Eventually (step1 Host.exe) r.Done ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b12Offset⟩ :=
+  Eventually.mono (epilogue r hp hpre m hsp hsv hk hs) fun st ⟨hpc, hrsp, hS, hmem⟩ ↦ by
     have hb : bytesOf st.data.dmem r.out 75 = bytesOf m.dmem r.out 75 := by
       unfold bytesOf
       simp only [hmem]
@@ -83,10 +83,10 @@ theorem finish (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.
     exact hout
 
 /-- **No codeword**: from `b11`, the tag `0` at `out`, then the return. -/
-theorem fail_path (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre) {L : List Slot}
+theorem fail_path (r : Run) (hp : Placed Xmss.WotsLeaf.code r.k) (hpre : r.Pre) {L : List Slot}
     (m : MachineData) (hK : Keep r L m) (h96 : BytesAt m.dmem (r.off 96) (regBytes r.out))
     (hnone : r.result = none) :
-    Eventually (elfStep1 ElfHost.exe) r.Done ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b11Offset⟩ := by
+    Eventually (step1 Host.exe) r.Done ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b11Offset⟩ := by
   obtain ⟨hm, hwf⟩ := match_out hpre hK h96 (ret := (r.pc (NativeRustcX64.Xmss.WotsLeaf.b11Offset + b11.length)).toBitVec) (k := [])
     trivial
   refine blk r hp b11_in_code (List.cons_ne_nil _ _) run_b11 hwf rfl hm

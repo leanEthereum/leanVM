@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcX64.Spec.Keccak
-public import NativeRustcX64.Spec.Got
+public import Elf.X64.Spec.Got
 public import NativeRustc.Xmss.Model
 
 /-!

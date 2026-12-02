@@ -1,7 +1,7 @@
 module
 
 public import NativeRustc.Xmss.Swar
-public import NativeRustcArm.Sym
+public import Elf.Arm.Sym
 
 /-!
 # `is_codeword`'s test as the machine computes it

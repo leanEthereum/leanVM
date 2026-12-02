@@ -3,7 +3,7 @@ module
 public import NativeRustcArm.Code.Xmss.WotsLeaf.Names
 
 public import NativeRustcArm.WotsLeaf.Steps
-public import NativeRustcArm.SphincsVerify.InlineTh.ByteNF
+public import NativeRustcArm.InlineTh.ByteNF
 public import NativeRustcArm.Code.Xmss.WotsLeaf
 public meta import NativeRustcArm.Code.Xmss.WotsLeaf
 public meta import NativeRustcArm.WotsLeaf.FrameS
@@ -20,7 +20,7 @@ and the leaf's 16 at 2720 (`outByte`), its other writes in the frame below the s
 
 namespace NativeRustcArm.WotsLeafProof.Leaf
 
-open NativeRustcArm.Sym NativeRustcArm.Xmss.WotsLeaf NativeRustcArm.SphincsVerifyProof.InlineTh
+open NativeRustcArm.Sym NativeRustcArm.Xmss.WotsLeaf NativeRustcArm.InlineTh
 
 @[expose] public section
 

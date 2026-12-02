@@ -36,26 +36,26 @@ theorem result_some (r : Run) {x : List UInt8} (h : codeword r.digest16 = some x
   rfl
 
 /-- **`wots_leaf` meets its contract.** -/
-public theorem wotsLeaf_spec [ElfHost] {sec k : Nat} (hp : PlacedIn Xmss.WotsLeaf.code sec k)
-    (hmemcpy : ElfSpec (label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hmemset : ElfSpec (label NativeRustcArm.Common.Memset.entryLabel) MemsetPre MemsetPost)
-    (hupdate : ElfSpec (label NativeRustcArm.Common.Update.entryLabel) UpdatePre UpdatePost)
-    (hfinalize : ElfSpec (label NativeRustcArm.Common.Finalize.entryLabel) FinalizePre
+public theorem wotsLeaf_spec [Host] {k : Nat} (hp : Placed Xmss.WotsLeaf.code k)
+    (hmemcpy : Spec (label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemset : Spec (label NativeRustcArm.Common.Memset.entryLabel) MemsetPre MemsetPost)
+    (hupdate : Spec (label NativeRustcArm.Common.Update.entryLabel) UpdatePre UpdatePost)
+    (hfinalize : Spec (label NativeRustcArm.Common.Finalize.entryLabel) FinalizePre
       FinalizePost)
-    (hkeccakF : ElfSpec (label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    ElfSpec (label NativeRustcArm.Xmss.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost := by
+    (hkeccakF : Spec (label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (label NativeRustcArm.Xmss.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost := by
   intro m₀ hpre
-  let r : Run := ⟨m₀, sec, k⟩
-  have hp' : PlacedIn Xmss.WotsLeaf.code r.sec r.k := hp
+  let r : Run := ⟨m₀, 0, k⟩
+  have hp' : Placed Xmss.WotsLeaf.code r.k := hp
   have hc : Callees := ⟨hmemcpy, hmemset, hupdate, hfinalize, hkeccakF⟩
   have hpr : r.Pre := hpre
   rw [hp.label NativeRustcArm.Xmss.WotsLeaf.entry_at]
-  show Eventually _ r.Done ⟨m₀, ElfHost.addrOf r.sec (r.k + NativeRustcArm.Xmss.WotsLeaf.b0Offset)⟩
-  refine Eventually.bind_elf (digest_region r hp' hc hpr m₀ rfl) fun st ⟨hpc, hA⟩ ↦ pc_at hpc ?_
-  refine Eventually.bind_elf (codeword_region r hp' hc hpr st.data hA) fun st2 h2 ↦ ?_
+  show Eventually _ r.Done ⟨m₀, Host.addrOf (r.k + NativeRustcArm.Xmss.WotsLeaf.b0Offset)⟩
+  refine Eventually.bind (digest_region r hp' hc hpr m₀ rfl) fun st ⟨hpc, hA⟩ ↦ pc_at hpc ?_
+  refine Eventually.bind (codeword_region r hp' hc hpr st.data hA) fun st2 h2 ↦ ?_
   rcases h2 with ⟨-, hD⟩ | ⟨hcw, hpc2, hA2⟩
   · exact .done _ hD
-  refine pc_at hpc2 (Eventually.bind_elf (chains_region r hp' hc hpr _ st2.data hA2)
+  refine pc_at hpc2 (Eventually.bind (chains_region r hp' hc hpr _ st2.data hA2)
     fun st3 ⟨hpc3, hA3⟩ ↦ pc_at hpc3 ?_)
   obtain ⟨-, hEl, hKc, -, -, -, -, -, h20, -⟩ := hA3
   rw [chainSlots_eq] at hKc

@@ -20,9 +20,9 @@ set_option Elab.async false
 
 public section
 
-variable [ElfHost] {w : XmssInput} {m₀ : MachineData}
+variable [Host] {w : XmssInput} {m₀ : MachineData}
 
-omit [ElfHost] in
+omit [Host] in
 /-- `cmp a, c; ccmp b, d, #0, eq; cset w0, eq`. -/
 theorem eval_cmp2 [Labels] (env : Env) (a b c d : Sym) :
     (Sym.ite (.not (.ite (.cmp .eq .W64 a c) (.cmp .eq .W64 b d) (.lit false))) (.lit 0)
@@ -34,9 +34,9 @@ theorem eval_cmp2 [Labels] (env : Env) (a b c d : Sym) :
     simp [h1, h2]
 
 /-- **The comparison** of the top root with the key's root, and the return. -/
-theorem final {sec k : Nat} (hp : PlacedIn code sec k) (P : Pre w m₀) {st : MachineState}
-    (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b22Offset)) {r : List UInt8} (h : TopAt w m₀ st.data 16 r) :
-    Eventually (elfStep1 ElfHost.exe) (fun st' => st'.pc = retOf m₀ ∧
+theorem final {k : Nat} (hp : Placed code k) (P : Pre w m₀) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b22Offset)) {r : List UInt8} (h : TopAt w m₀ st.data 16 r) :
+    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m₀ ∧
       st'.data.regs.X0 = (if r == root w then 1 else 0) ∧
       SameOutside m₀.dmem st'.data.dmem (InRange (stackBelow m₀ xmssVerifyStack) xmssVerifyStack) ∧
       Saved m₀ st'.data) st := by
@@ -44,13 +44,13 @@ theorem final {sec k : Nat} (hp : PlacedIn code sec k) (P : Pre w m₀) {st : Ma
   have hwf := frame_wf P C
   have hm := match_stF0 P C (known := []) trivial
   obtain ⟨gsp, g29, gmem, gk, g0⟩ := st22_facts
-  refine exec_at_elf (b22_in_code.trans hp.1 (List.cons_ne_nil _ _)) b22_exec' hwf hpc hm
+  refine exec_at (b22_in_code.trans hp.1 (List.cons_ne_nil _ _)) b22_exec' hwf hpc hm
     fun st' hm' hpc' => ?_
   have C' := Common.block P C hwf hm hm' (by rw [gsp]; rfl) rfl g29 (by simp [writesIn, gmem])
     (fun x _ _ => by rw [gmem]; rfl)
-  have hpc'' : st'.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b24Offset) :=
+  have hpc'' : st'.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b24Offset) :=
     hpc'.trans (hp.label NativeRustcArm.Xmss.XmssVerify.label_8_at)
-  refine NativeRustcArm.Eventually.mono_elf (epilogue hp P hpc'' C')
+  refine NativeRustcArm.Eventually.mono (epilogue hp P hpc'' C')
     fun s ⟨h1, h2, h3, h4⟩ => ⟨h1, ?_, h3, h4⟩
   rw [h2]
   -- The key's root and the top root.
@@ -84,26 +84,26 @@ theorem final {sec k : Nat} (hp : PlacedIn code sec k) (P : Pre w m₀) {st : Ma
 
 /-- **The layers**: from block 2 with the parsed signature, the return with
 `xmssVerifyBytes`'s result in X0. -/
-theorem layers {sec k : Nat} (hp : PlacedIn code sec k) (Cs : Callees) (P : Pre w m₀) {st : MachineState}
-    (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b2Offset)) (h : Parsed w m₀ st.data) :
-    Eventually (elfStep1 ElfHost.exe) (fun st' => st'.pc = retOf m₀ ∧
+theorem layers {k : Nat} (hp : Placed code k) (Cs : Callees) (P : Pre w m₀) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + NativeRustcArm.Xmss.XmssVerify.b2Offset)) (h : Parsed w m₀ st.data) :
+    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m₀ ∧
       st'.data.regs.X0 = (if Xmss.xmssVerifyBytes w.pk w.msg w.sig then 1 else 0) ∧
       SameOutside m₀.dmem st'.data.dmem (InRange (stackBelow m₀ xmssVerifyStack) xmssVerifyStack) ∧
       Saved m₀ st'.data) st := by
   rw [xmssVerify_eq]
   refine bottom hp Cs P hpc h (fun hn st' hpc' C' => ?_) fun x r0 hs st' hpc' B => ?_
-  · refine NativeRustcArm.Eventually.mono_elf (fail hp P hpc' C') fun s ⟨h1, h2, h3, h4⟩ =>
+  · refine NativeRustcArm.Eventually.mono (fail hp P hpc' C') fun s ⟨h1, h2, h3, h4⟩ =>
       ⟨h1, ?_, h3, h4⟩
     rw [h2, hn]
     rfl
   · refine top hp Cs P hpc' (layerRoot_length hs) B (fun hn st'' hpc'' C'' => ?_)
       fun x' r hs' st'' hpc'' T => ?_
-    · refine NativeRustcArm.Eventually.mono_elf (fail hp P hpc'' C'') fun s ⟨h1, h2, h3, h4⟩ =>
+    · refine NativeRustcArm.Eventually.mono (fail hp P hpc'' C'') fun s ⟨h1, h2, h3, h4⟩ =>
         ⟨h1, ?_, h3, h4⟩
       rw [h2, hs]
       simp only [hn]
       rfl
-    · refine NativeRustcArm.Eventually.mono_elf (final hp P hpc'' T) fun s ⟨h1, h2, h3, h4⟩ =>
+    · refine NativeRustcArm.Eventually.mono (final hp P hpc'' T) fun s ⟨h1, h2, h3, h4⟩ =>
         ⟨h1, ?_, h3, h4⟩
       rw [h2, hs]
       simp only [hs']

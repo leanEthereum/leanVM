@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcX64.Basic
+public import Elf.X64.Basic
 public import NativeRustcX64.Code.Xmss.Offsets
 
 /-!

@@ -92,14 +92,14 @@ theorem frame_copy2z {m m' : MachineData} {extra : List (BitVec 64 × Nat)} {ret
 
 end
 
-variable [ElfHost] {r : Run}
+variable [Host] {r : Run}
 
-theorem leaf_out (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
+theorem leaf_out (hp : Placed Xmss.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     (hcw : isCodeword r.dNum = true) {m : MachineData}
     (hK : Keep r (r.chainSlots ++ [(704, 928, r.endsPre 58)] ++
       [(1632, 32, Keccak.hashBytes r.leafIn)]) m)
     (h13 : Run.RegIs m .r13 (Labels.label "memcpy").toBitVec) :
-    Eventually (elfStep1 ElfHost.exe) r.Done ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b57Offset⟩ := by
+    Eventually (step1 Host.exe) r.Done ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b57Offset⟩ := by
   obtain ⟨-, -, -, s96, -, s270, -⟩ : SlotsAt r m r.chainSlots := allOf_left (allOf_left hK.2)
   obtain ⟨⟨-, -, hH⟩, -⟩ := allOf_right hK.2
   have hpo := r.pre_out hpre
