@@ -80,10 +80,19 @@ globs = [
   "NativeRustcArm.Hasher.+",
   "NativeRustcArm.InlineTh.+",
   "NativeRustcArm.KeccakF.+",
+  "NativeRustcArm.LayerRead.+",
+  "NativeRustcArm.LayerRead",
   "NativeRustcArm.Mem.+",
+  "NativeRustcArm.Rodata",
   "NativeRustcArm.Rodata.+",
   "NativeRustcArm.Spec.+",
   "NativeRustcArm.Sym.Test.Keccak",
+  "NativeRustcArm.Sym.Test.Xmss",
+  "NativeRustcArm.WotsLeaf.+",
+  "NativeRustcArm.WotsLeaf",
+  "NativeRustcArm.Xmss",
+  "NativeRustcArm.XmssVerify.+",
+  "NativeRustcArm.XmssVerify",
 ]
 
 [[lean_lib]]
@@ -93,11 +102,20 @@ globs = [
   "NativeRustcX64.Hasher.+",
   "NativeRustcX64.InlineTh.+",
   "NativeRustcX64.KeccakF.+",
+  "NativeRustcX64.LayerRead.+",
+  "NativeRustcX64.LayerRead",
   "NativeRustcX64.Mem.+",
   "NativeRustcX64.Mem",
+  "NativeRustcX64.Rodata",
   "NativeRustcX64.Rodata.+",
   "NativeRustcX64.Spec.+",
   "NativeRustcX64.Sym.Test.Keccak",
+  "NativeRustcX64.Sym.Test.Xmss",
+  "NativeRustcX64.WotsLeaf.+",
+  "NativeRustcX64.WotsLeaf",
+  "NativeRustcX64.Xmss",
+  "NativeRustcX64.XmssVerify.+",
+  "NativeRustcX64.XmssVerify",
 ]
 
 [[lean_lib]]
@@ -120,4 +138,9 @@ srcDir = "cli"
 [[lean_exe]]
 name = "print-rustc-code-x64"
 root = "PrintRustcCodeX64"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "check-xmss-bytes-kat"
+root = "CheckXmssBytesKat"
 srcDir = "cli"
