@@ -53,9 +53,30 @@ echo "=== 2. Lean end-to-end byte-decoder KAT evaluation ==="
 check_witness_axioms() {
   local lean_file=$1
   local log_file=$2
+  python3 -I - "$root/formal/tools/escape-scan.py" "$lean_file" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("escape_scan", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+hits = mod.scan(sys.argv[2])
+if hits:
+    for h in hits:
+        print(h, file=sys.stderr)
+    sys.exit(1)
+PY
   (cd "$native" && lake env lean "$lean_file") | tee "$log_file"
-  if grep -q "sorryAx\|Lean\.ofReduceBool\|Lean\.trustCompiler" "$log_file"; then
-    echo "ERROR: non-standard axiom in $lean_file" >&2
+  local count=0
+  while IFS= read -r line; do
+    if [[ "$line" == *"depends on axioms:"* ]]; then
+      if [[ "$line" != *"depends on axioms: [propext, Classical.choice, Quot.sound]" ]]; then
+        echo "ERROR: non-standard axiom line in $lean_file: $line" >&2
+        exit 1
+      fi
+      count=$((count + 1))
+    fi
+  done < "$log_file"
+  if [[ "$count" -lt 4 ]]; then
+    echo "ERROR: expected at least 4 #print axioms lines in $lean_file, got $count" >&2
     exit 1
   fi
 }
@@ -114,6 +135,21 @@ EOF
     --elf "$native_so" --snapshot "$tmp/snap_native.json" --edge-layouts \
     --out "$tmp/w_native.lean"
   check_witness_axioms "$tmp/w_native.lean" "$tmp/w_native.log"
+  # Negative non-vacuity check: overlapping pk inside the stack frame must fail Lean type-checking.
+  python3 -c '
+import json, sys
+s = json.loads(open(sys.argv[1]).read())
+s["regs_entry"]["rdi"] = s["regs_entry"]["rsp"] - 64
+open(sys.argv[2], "w").write(json.dumps(s))
+' "$tmp/snap_native.json" "$tmp/snap_native_overlap.json"
+  python3 "$here/elf_witness.py" --arch x86_64 \
+    --elf "$native_so" --snapshot "$tmp/snap_native_overlap.json" \
+    --out "$tmp/w_native_overlap.lean"
+  if (cd "$native" && lake env lean "$tmp/w_native_overlap.lean" >/dev/null 2>&1); then
+    echo "ERROR: negative overlapping-stack witness unexpectedly type-checked" >&2
+    exit 1
+  fi
+  echo "OK negative witness rejected (pk overlapping stack)"
 fi
 
 if has_caller go; then
@@ -126,6 +162,7 @@ if has_caller go; then
     fi
     mkdir -p "$(dirname "$go_lib")"
     cp "$native_a" "$go_lib"
+    sh "$bindings/native/scripts/strip-archive.sh" "$go_lib"
     go_staged_lib=$go_lib
   fi
   (cd "$bindings/go" && go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o "$tmp/go_sphincs.test" .)
@@ -192,9 +229,9 @@ python3 "$here/elf_witness.py" --arch aarch64 \
 check_witness_axioms "$tmp/w_arm.lean" "$tmp/w_arm.log"
 
 echo "=== 5. Full-instruction physical x86-64 CPU vs Kraken step1 differential check ==="
-python3 "$here/diff_kraken_cpu.py" --undef-seed 0
-python3 "$here/diff_kraken_cpu.py" --undef-seed 18446744073709551615
-python3 "$here/diff_kraken_cpu.py" --tamper-offset 0
+python3 "$here/diff_kraken_cpu.py" --undef-seed 0 --min-unique-pcs 1500
+python3 "$here/diff_kraken_cpu.py" --undef-seed 18446744073709551615 --min-unique-pcs 1500
+python3 "$here/diff_kraken_cpu.py" --tamper-offset 0 --min-unique-pcs 500
 
 echo "=== 6. Cold-path callee hardware diff & single-instruction x86-64 silicon fuzzer ==="
 python3 "$here/diff_callees_cpu.py" --undef-seed 0

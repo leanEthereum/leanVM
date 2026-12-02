@@ -43,4 +43,4 @@ After an intentional change that moves an instruction: run `rustc/build.sh --pin
 - **Linking and loading**: The Lean theorems reason over Kraken `Host` assembly with per-function `Placed` hypotheses; `run/check-linked-elf.py` and `run/elf_witness.py` verify linked ELF binaries against a flat address-sorted `Host` outside Lean.
 - **Operations outside `verify`**: Key generation, signing, and serialization writers are outside this proof.
 
-The raw-byte decoders (`Native/Sphincs/Layout.lean`: `decodePk`, `decodeMsg`, `decodeSig`) are part of the statement (`SphincsAsm/Statement/Decode.lean`) and proved injective on fixed canonical lengths (`32 B`, `32 B`, `7740 B`) in `Native/Sphincs/DecodeInj.lean`.
+The raw-byte decoders (`Native/Sphincs/Layout.lean`: `decodePk`, `decodeMsg`, `decodeSig`) are part of the statement (`SphincsAsm/Statement/Decode.lean`), proved injective on fixed canonical lengths (`32 B`, `32 B`, `7740 B`) in `Native/Sphincs/DecodeInj.lean`, and checked against all fixed-size EthLib and KAT vectors (`cli/CheckSphincsBytesKat.lean`).
