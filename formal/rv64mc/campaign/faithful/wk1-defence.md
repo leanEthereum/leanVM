@@ -1,0 +1,141 @@
+# Wave K1's defence (track K, Keccak GKR)
+
+- **Worktree:** `/home/devops/leanEthereum/leanVM-t13`, branch `formal/rv64mc-faithful-wk1`.
+- **Base:** `aadb65608`. It was fast-forwarded to `ade1f7dcf` (batch I's `capture.py` fixes, on the coordinator's instruction) and merged with `48a135af9` (WFcommon's `DstOk` and stop-hook rules, docs only).
+- **Brief:** `waves.md` 3.5, wave K1: `KeccakShape::segments`, `Zip<Chunks, Iter>::new`, `verify_layer`'s closures 3, 4 and 5, `linear_transpose<E>`, `drop<keccak::Claim>`, `drop<Vec<(Vec<E>, Vec<E>)>>`, and the maps of `keccak::open` and `verify_layer`; following `WFcommon.md`.
+- **Commits:** `c0b9373fb` (segments, `Zip::new`, `Callees.lean`, the capture hook), `7cbcc1414` (the two drops, `Shared/Repr/Keccak.lean`), `9af90d3be` (closure 4), `2a853a841` (merge of `48a135af9`), `4b2370c29` (closure 3), `68a62e5a4` (`linear_transpose`), `3b006afc0` (closure 5), and the docs commit with this file, the maps and the ledger's hashes.
+
+The lead proved `segments` and `Zip::new` and wrote the callee module and the fuzz hook; one sub-agent per remaining function (and one for the maps) wrote its contract, fuzz and proof in this worktree, and the lead built, audited and committed each.
+
+Every image theorem below is pinned to `[propext, Classical.choice, Quot.sound]` by `#guard_msgs in #print axioms`. `grep -rn "sorry\|admit\|native_decide\|bv_decide\|implemented_by\|^axiom"` over `Rv64mcFaithful/ProofF/Keccak/`, `Drop/DropGlueClaim*`, `Drop/DropGlueVecPairs*` and `Shared/Repr/Keccak.lean` is empty. Each module was built with `lake build <module>` through `lean-slot.sh` (rc 0, no warning from these modules; `warningAsError` is on).
+
+## 0. Shared decisions
+
+### K0-1. Callee contracts as verbatim copies (`Keccak/Callees.lean`)
+
+- **What.** `ClmulC`, `ESliceH`, `DotPost`, `DotStop`, `DotC` (F1, `formal/rv64mc-faithful-wf1` `ed4b1d0c9`, `Shared/Contracts/{Field,Multilinear}.lean`) and `MemsetGH` (T1, `formal/rv64mc-faithful-wt1` `346e62c79`, `Mem/Defs.lean`) are copied verbatim into `Rv64mc.ProofF.Keccak.Callees`, flagged for reconciliation. `MemcpyGH` is on the base (`BytecodeNew/Cut.lean`) and is used from there.
+- **Why.** The owners' frozen statements are not on K1's base; the brief allows a module of our own. A named hypothesis per theorem would repeat the statement in every image theorem.
+- **Claims.** Each `def` body equals the owner's character for character.
+- **Evidence.** A script comparing the `def` blocks of `Callees.lean` against the two branches prints `same` for all six. At the merge the lead replaces `Callees.X` by the owner's `X` and deletes the module; no proof changes.
+
+### K0-2. The capture hook
+
+- **What.** `capture.py` imports `contracts/k1.py`, which gathers every `contracts/k1_<fn>.py`'s `CONTRACTS` (one line in `capture.py`, re-applied after the fast-forward to `ade1f7dcf`).
+- **Why.** Five agents added contracts in parallel without editing one file.
+- **Evidence.** Only runs with the fixed `capture.py` (stops, `StackW` frames, windows, conventions) are cited below; runs made before the fix were deleted.
+
+### K0-3. The `DstOk` rule (WFcommon 3, wave W1)
+
+Checked for every K1 contract: `ZipNewC`, `LaneWeightsC` and `LinearTransposeC`'s and `NextWeightsC`'s `SlotOk`/slot conjunct (8-aligned, on the caller's stack below `0xc0000000`) is `DstOk`'s stack case or stronger state `DstOk` on the slot they write; `SegmentsC` and `SumLocalC` store only into their own frame (checked on the templates: every store is `sp`-relative); the drops store only into the allocator's static (in `HeapW`) and free owned blocks; `NextWeightsC`'s iterator at `a1` is loaded only (labels 15, 16, 56, 58), and its buffer is allocated by the call. No contract changed for the rule.
+
+## 1. `KeccakShape::segments` (32 instructions), lead
+
+- **Contract** (`Keccak/Segments.lean`): `SegmentsC env p i need := HoldsTH env p i need SegmentsPre SegmentsPost (fun regs _ a => StackW env (regs .x2) (fun _ => False) a)`, with `SegmentsPre`: `a0` 8-aligned and `inWindow a0 16`; `SegmentsPost`: `r' .x10 = BitVec.ofNat 64 (shapeAt m (regs .x10)).segments`, `shapeAt` reading `log_steps` and `depth` at `GenF.Layouts.KeccakShape`'s offsets. No stop.
+- **Why.** A plain value with no failure, so two-sided by construction. rustc folded the `take_while` into comparisons of `depth` with 24, 12, 8, 6, 4, 3, 2; `segments_cases` is the Model's value by those comparisons (`interval_cases` and `decide` below 25, the first product above it). The map agent found that `verify_layer` and `open` inline their own `segments()`, which differs from the Model above `depth = 24` (see 9); this function returns the Model's 0 there.
+- **Theorem.** `Keccak.Segments.total_image (env) (need) : SegmentsC env (liftProg GenF.fns) GenF.Idx.Verifier.Keccak.KeccakShape.Segments need`, no hypothesis.
+- **Pre at the call sites.** `verify_keccak` passes `&shape` in its frame (capture: 12 calls, `Pre` held).
+- **Evidence.** `wk1_small.py segments 3000 921`: 3000 ok over results 0, 1, 2, 3, 4, 6, 8, 12, 24; mutation (`<` for `<=`) 53 FAIL. `capture.py --contracts k1small --flips 1 --seed 941` (36 fixtures): 222 calls, 0 failures, rc 0; `--mutate k1-segments-lt`: 2 failures, rc 1.
+- **Cost.** `total` 69,181 heartbeats; module 7.5 s.
+
+## 2. `Zip<Chunks<E>, Iter<E>>::new` (28 instructions), lead
+
+- **Contract** (`Keccak/ZipNew.lean`): `ZipNewC env p i need := HoldsTH env p i need (ZipNewPre env) ZipNewPost (fun regs m a => StackW env (regs .x2) (ZipNewOut regs m) a)`; `ZipNewPre`: slot `a0` 8-aligned and `DstOk … 56`, the `Chunks` at `a1` 8-aligned and `ReadOk … 24`, its chunk size nonzero; `ZipNewPost`: the seven words (the `Chunks`' three, `a2`, `a3`, `0`, `zipLen len chunk a2 a3 = min(len.div_ceil(chunk), (a3 - a2) / 16)`); `ZipNewOut`: the slot's doublewords. No stop.
+- **Why.** The division by zero panics only for a zero chunk size and a nonempty slice; `chunks(64)` never builds one, so `Pre` excludes it (WFcommon 2's preference) and the panic branch is closed by `absurd`. Alignment is required because the emulator (and the statement's machine) fault on misaligned doubleword access: the first fuzz run with unaligned pointers faulted.
+- **Theorem.** `Keccak.ZipNew.total_image (env) (need)`, no hypothesis. `chunks_size` and `zipLen_eq` carry the arithmetic.
+- **Post's user.** `SumLocalC`'s `MapAt` reads the same seven words (offsets 40 and 48 hold `0` and `zipLen`).
+- **Evidence.** `wk1_small.py zip_new 3000 921`: 3000 ok, slot in heap or stack, `Chunks` in heap, input, static data or stack; mutation (no rounding up) 145 FAIL. Capture (same run as 1): 210 calls, 0 failures; `--mutate k1-zip-index`: 24 failures, rc 1. (A first mutation, `k1-zip-floor`, was not caught on the fixtures, whose slices are multiples of 64; it was replaced.)
+- **Cost.** `total` 117,747 heartbeats; module 10 s.
+
+## 3. `drop<keccak::Claim>` (45) and `drop<Vec<(Vec<E>, Vec<E>)>>` (68), sub-agent
+
+- **Representation** (`Shared/Repr/Keccak.lean`, K's per `waves.md` 2.2): `KeccakClaimAtH M a c bs` (`value` by `EAtH`, `mu`, `point`, `weights` by `EVecAtH` at `GenF.Layouts.KeccakClaim`'s offsets, `bs = bm ++ bp ++ bw`); `EPairAtH`, `EVecPairsAtH := VecAtH VecEVecE.byteSize EPairAtH` (for `walk`, E).
+- **Contracts** (`Drop/DropGlueClaimDefs.lean`, `Drop/DropGlueVecPairsDefs.lean`): `ClaimDropT env p i need := ∀ c bs live own τ, HoldsTH env p i need (fun regs m => ClaimDropPre c bs live own τ regs m ∧ HeapPre env.alloc live own τ m) (fun _ _ _ m' => HeapPost env.alloc live own τ 0 (DropPost live bs) m') (HeapW env live own fun _ _ _ => False)`, with `ClaimDropPre`: `KeccakClaimAtH m a0 c bs`, `HdrAtN live bs sp a0 88` (8-aligned, on the caller's stack or inside a live block not in `bs`), `bs.Nodup`, `bs ⊆ own`; `ClaimDropC` its `ContractTH` form at `P = D = 0` (`ClaimDropT.toC`). `VecPairsDropT`/`VecPairsDropC` likewise over `EVecPairsAtH` and 24 bytes. `DropPost live B live' := live' = live.diff B ∧ ∀ b ∈ B, b ∉ live'` (P1's).
+- **Why no stop.** `deallocate`'s panics need a block not in use; every freed block is in `bs ⊆ own ⊆ live` (`free_contract`), so the stop-free form is exact and stronger than `HeapStop`.
+- **Why `bs` in the representation's order.** `live.diff bs` is invariant under permutation (`List.Perm.diff_left`), so the drop takes exactly what the producer (`verify_layer`, `walk`) states; the pairs' buffer is listed first though freed last.
+- **Theorems.** `Drop.Claim.total_image`, `contract_image`, `Drop.VecPairs.total_image`, `contract_image`, for every `need` at least `GenF.Needs` (112, 144), from `hae` only; `deallocate` by `Alloc.Deallocate.total_image`.
+- **Reuse.** `HS`, `hs_next`, `free_step`, `free_contract`, `hs_post`, `allocAt_above` and more imported from `Drop/DropGlueVecVecForm/`; new frame-generic `site_gen`, `hdr_keptN`.
+- **Evidence.** `capture.py --contracts k1drops --flips 1 --seed 902` (36 fixtures): 47 calls (26 claim at `verify_keccak`, 21 pairs at `walk`), 0 failures, rc 0; `--mutate drops-own-short --seed 903`: 18 failures, rc 1. `wk1_drops.py claim 3000 911`, `pairs 3000 912` (llff heaps, headers on the stack or in unowned blocks, capacities zero): 3000 ok each, checking the hole list and `used` after the frees, `HeapW` writes, window reads, no halt; mutations 99 and 85 FAIL.
+- **Cost.** `Claim.total` 106,889 heartbeats, `VecPairs.total` 149,173, the rest under 15,000; modules 9.1 s, 8.0 s.
+- **Look hard at.** `HdrAtN`'s heap case when `own` holds the box the header lives in (`hdr_keptN`'s use of `live.diff bs`); the pairs loop's `St` never mentioning `x18`, set only on the `len ≠ 0` path.
+
+## 4. `try_from_fn` with closure 4 (228), sub-agent
+
+- **Contract** (`Keccak/LaneWeights/Defs.lean`): `LaneWeightsC env p i need := ∀ eqLane beta, HoldsTH env p i need (LaneWeightsPre env eqLane beta) (LaneWeightsPost eqLane beta) (fun regs m a => StackW env (regs .x2) (LaneWeightsOut regs m) a)`; `Pre`: slot 8-aligned and `DstOk … 400`, `ESliceH env sp a1 a2 eqLane m`, `25 ≤ eqLane.length`, `a3`, `a4` the limbs of `beta`; `Post`: `EListAt m' a0 ((laneWeights eqLane beta).map Model.limbs)` (legacy `Spec.Keccak.LaneWeights.laneWeights`, which `nextWeightsRust_eq` ties to the Model); `Out` the 400 bytes. No stop.
+- **Why.** The only panic is a slice shorter than 25; `verify_layer` passes `eq_kernel` of 5 coordinates (32 elements), so `Pre` excludes it. Rejected: an `Option` model with the exact stop.
+- **Parts.** `partA` (head to label 53), `partB` (53 to 124, three `clmul`), `partC` (124 to the head or 191, three `clmul`), `tail`, composed by `Total.loop`. The `% 5` by multiply-high with `⌈2^64/5⌉` is checked for all 25 lanes by kernel `decide`.
+- **Theorem.** `Keccak.LaneWeights.total_image (env) (hC : ClmulC … 160) (hM : MemcpyGH … 16) (hd : (0xa0000338#64, 0x3333333333333334#64) ∈ env.data) (hn : 752 ≤ need)`.
+- **Evidence.** Capture `--seed 1411`: 200 calls at one site (`verify_layer`, `0x80022018`), 0 failures, rc 0; mutation `k1lw-swap`: 24 of 24. `wk1_laneweights.py 3000 1402`: 2710 in contract, 290 short slices halting with `a0 = 2`, 0 FAIL; mutation 86 FAIL.
+- **Executor note for K2.** `rawStack`/`ownStack` match `Env.stackLimit`, not `EnvH`'s, so a non-stack read after a stack store needs explicit `Ne` hints (`n1` to `n12` in `PartB`).
+- **Look hard at.** `St.call`, `St.push`; `ESliceH`'s reassembly in `total`; the tail's frame through `DstOk`.
+
+## 5. `E::sum` with closure 3 (136), sub-agent
+
+- **Contract** (`Keccak/SumLocal/Defs.lean`): `SumLocalC env p i need := ∀ ws zs ls, HoldsTH env p i need (fun regs m => MapAt env (regs .x2) (regs .x10) ws zs ls m) (SumLocalPost ws zs ls) (fun regs _ a => StackW env (regs .x2) (fun _ => False) a) (SumLocalStop ws zs ls)`; `MapAt`: the 64-byte `Map` (the `Zip` as `ZipNewPost` writes it with chunk size 64, then `&eq_z`'s header pointer at 56) readable, with `ESliceH` for the weights, `eq_lane` and `eq_z`; `SumLocalPost`: `∃ v, Model.atLocalRust ws zs ls = some v ∧ a0, a1 = v's limbs`; `SumLocalStop`: `a0 = 2 ∧ Model.atLocalRust ws zs ls = none`.
+- **Why the exact stop.** `Fail` is exactly the Model's `none` (`dot`'s `assert_eq!` on a chunk of another length), and nothing is asked of the caller's lengths. The template stores only to its own frame, so `W` has no `Out` and the `Map` needs only reading (the `DstOk` rule needs nothing more).
+- **Parts.** `head` (228 to 86), `inner` (86 to `dot`'s return at 100), `prod` (three `clmul`, to 228 or the return), `loop` by `Total.loop`; the field identity is `step_eq` over plain variables. A single run from 86 used about 1.59M heartbeats, hence the cut at 100.
+- **Theorem.** `Keccak.SumLocal.total_image (env) (hn) (hD : DotC …) (hC : ClmulC …)`.
+- **Evidence.** Capture `--seed 933` (stop hook `stop_fail`): 195 calls, 0 failures, rc 0; mutation `sumlocal-swap`: 48 of 48. `wk1_sumlocal.py 2000 941`: 923 exact stops, 1077 returns (0 to 3+ pairs), 0 FAIL; mutation 33 FAIL. Capture reaches one shape (1600, 64, 32); the unit fuzzer covers empty zips, partial chunks and other `|eq_z|`.
+- **Look hard at.** `step_eq`'s right side (transcribed from the executor's goal, closed by `exact`); `atLocal_none` mapping `dot`'s stop on pair `j` to the sum's `none`.
+
+## 6. `from_iter` with closure 5 (181), sub-agent
+
+- **Contract** (`Keccak/NextWeights/Defs.lean`): `NextWeightsC env p i need := ∀ ws zs zbs s e, ContractTH env p i need (NwPre ws zs zbs s e) (NwPost ws zs s e) NwOut (fun _ _ => nwP s e) (fun _ _ => nwP s e)`; `NwPre`: `own = []`, the slot 8-aligned on the caller's stack, the iterator (32 bytes), the 25 lane weights (`EListAt`) and `eq_z`'s header (`EVecAtH`, its blocks live, `64 ≤ |zs|`) each `StableAt` (caller's stack or inside a live block), `s < 2^64`, `e ≤ 1600`; `NwPost`: `∃ bs, live' = bs ++ live ∧ (∀ b ∈ bs, b ∉ live) ∧ EVecAtH m' a0 ((products ws zs s e).map Model.limbs) bs` (legacy `products`; `products_eq` gives `Model.nextWeightsRust` at `0..1600`); `nwP s e := if s < e then alignSize (16 (e - s)) else 0`, `nwP_le : e ≤ 1600 → nwP s e ≤ 25600`.
+- **Why.** The three panics (lane index 25, `eq_z` index, capacity overflow) are excluded by `Pre`, which `verify_layer` establishes (`0..1600`, a 64-element `eq_kernel`), so the only stop is `HeapStop` at `nwP` (the allocation's `Err`). `StableAt` rather than `ReadOk`: a region read must survive the allocation and the stores (`stable_not_wr`, `fresh_apart`).
+- **Parts.** `alloc_entry` (the inlined allocation), `loop` (64 to 141, `Total.loop`; the product's limbs named by `total_upd` at 134 against `maxRecDepth`), `exit` (148 to 168), `mid`, `total`.
+- **Theorem.** `Keccak.NextWeights.total_image (env) (hae) (hC : ClmulC … 160) (hn : 336 ≤ need)`; `allocate_first_fit` and `halt` by their image theorems.
+- **Evidence.** Capture `--seed 1103` (`stop_exact` with `Fail = False`): 213 calls, 0 failures, rc 0; mutation `nw-post-swap`: 48 of 48. `wk1_nextweights.py 2000 1102`: 158 no-room stops, returns with empty, partial and full ranges, arguments on the stack or in a heap block, 0 FAIL; mutation 68 FAIL.
+- **Look hard at.** `alloc_entry`'s `hkeepS`; `step_core`'s frame through two stores into the fresh block; `NwPost`'s `bs` empty for an empty range; `total` at 916,167 heartbeats (cut at label 40 if margin is wanted).
+
+## 7. `linear_transpose<E>` (203), sub-agent
+
+- **Contract** (`Keccak/LinearTranspose/Defs.lean`): `LinearTransposeC env p i need := ∀ ws, ContractXTH env p i need (LtPre env ws) (LtPost ws) LtOut (fun _ _ => ltP) (fun _ _ => ltP) fun _ _ _ _ _ => Model.linearTransposeRust ws = none`; `LtPre`: `own = []`, `ESliceH env sp a1 a2 ws m`, `SlotOk` (slot 8-aligned on the caller's stack); `LtPost`: `∃ v bs, Model.linearTransposeRust ws = some v ∧ EVecAtH m' a0 (v.map Model.limbs) bs ∧ live' = bs ++ live ∧ ∀ b ∈ bs, b ∉ live`; `ltP := alignSize (16 * 1600) = 25600`.
+- **Why the exact stop.** `assert_eq!(w.len(), BITS)` is cheap to prove and the stop is then exactly `a0 = 2 ∧ (¬ Room ∨ |ws| ≠ 1600)` with `Fail` the Model's `none`; rejected, a length `Pre`.
+- **Parts.** `entry`, the `g` fill (`outer`, `inner`, `fill` by induction), the column `memset` (`cols_entry`), the column loop (`cstep`, `cols`), `alloc`, the result loop (`rstep`, `rloop`); the legacy Env-free fold lemmas (`gF`, `colsF`, `outE`, ...) imported from `Proof.Keccak.LinearTranspose` (same frame layout). Offsets are notations so the closers see literals; constants near `2^64` go through `toNat_off rfl`.
+- **Theorem.** `Keccak.LinearTranspose.total_image (env) (hae) (hD : LtData env) (hms : MemsetGH … 0) (haf : AbortsH … AssertFailedUsizeUsize 0) (hpb : AbortsH … PanicBoundsCheck 0) (hn)`. `LtData`: the PI, RHO and divide-by-5 tables' words in `env.data` (`DataWords`, a flagged copy of T1's). The two `AbortsH` are T1's proved stubs, not on this base: hypotheses beyond the brief's `MemsetGH`, closed at the merge.
+- **Evidence.** Capture `--seed 9321` (`stop_exact`): 213 calls (one site, slot on the caller's stack, `w` a heap block of 1600), 0 failures, rc 0; mutation `lt-post-col`: 144 of 144. `wk1_lineartranspose.py 2400 9301`: 1492 returns (`w` in heap, input, static data), 297 length stops, 611 no-room stops, 0 FAIL; mutation 66 FAIL.
+- **Look hard at.** `LtData`/`LtAddr`; `KH`'s frame after the allocation; `rstep` (933,288 heartbeats, the largest declaration of the wave).
+
+## 8. The maps (`maps/keccak-open.md`, `maps/verify-layer.md`), sub-agent
+
+- **What.** `maps/keccak-open.md`: 19 parts (plan: 16), largest O-E2 (labels 540 to 682, 143 instructions, no call); 14 call sites, at most 5 a part. `maps/verify-layer.md`: 19 parts plus 14 diamond lemmas and 3 small loop inductions (plan: 15), largest V-X (857 to 1092, 236 instructions, no call; cut at 998 if one run is too costly); 66 call sites, at most 7 a part; K1's contracts at 1345 (`Zip::new`), 1350 (closure 3), 1602 (closure 4), 1612 (closure 5), 1642 (`linear_transpose`).
+- **Where `waves.md` 3.5 is wrong** (for K2's briefs):
+  1. `instance_weights` is inlined in `verify_layer` (labels 575 to 1184, about 610 instructions), not in `open`; `open` inlines two `E` products (`clmul` inlined).
+  2. Both inline their own `segments()`, which gives 5 and 1 for any `depth > 12` where the Model gives 0 above 24 (rustc relies on `verify_keccak` indexing `[segments() - 1]` first). Their contracts need `depth ≤ 24`; `KeccakShape::segments` itself (section 1) does not.
+  3. `verify_layer` unrolls 14 mask tests into branches on a symbolic value (labels 74 to 233): one lemma per diamond.
+- **Pre for no panic on announced data.** `verify_layer`: `|mu| = 16`, `64 ≤ |weights|`, `step < depth ≤ 24`, `4 ≤ log_steps ≤ |point| + 4`, `|point| < 2^59`; `open`: `depth ≤ 24`, `first + count ≤ segments`, `|point| - packBits = log2_ceil segments`, `|weights| ≤ 1600`. Heap shape `alloc` for both, confirmed.
+- **Not done.** No cut predicate was checked with `capture.py --cut` (its `CUTS` dict is the lead's); the frame-slot tables were read off the listing and are to be confirmed per part.
+
+## Helpers put where others can find them
+
+- `Keccak/LaneWeights/Blocks.lean`: a flagged verbatim copy of F1's `Shared/Lemmas/FieldBlocks.lean` and `Exec.lean` helpers (not on the base) and `eMul_eq_halves'`; SumLocal and NextWeights import it rather than keep copies. At the merge: replace by F1's modules.
+- `Drop/DropGlueClaim.lean`'s `site_gen` (a drop site's free for any frame size) and `hdr_keptN` (the header kept, any size): proposed for `ProofF/Shared/Lemmas/Drop.lean` (L's and W's drops).
+- `Keccak/ZipNew.lean`'s `getMem_off_off`, `getMem_off_base` (stores at constant offsets from one base): `RingSwitch/Help.lean` has the first; candidates for `Shared/Lemmas/`.
+
+## Heartbeat raises
+
+| declaration | measured | limit | reason (in the file) |
+| --- | --- | --- | --- |
+| `LaneWeights.partB` | 343,605 | 520,000 | one executor run, 53 to 124, three `clmul` calls |
+| `LaneWeights.partC` | 267,348 | 410,000 | one executor run, 124 to the head or 191 |
+| `SumLocal.total` | 433,780 | 650,000 | the prologue's run, the loop's entry closed |
+| `NextWeights.loop` | 250,215 | 380,000 | one executor run over the loop body, three `clmul` calls |
+| `NextWeights.total` | 916,167 | 1,400,000 | three executor runs: the prologue to the allocation, its outcomes, the hand-off |
+| `LinearTranspose.rstep` | 933,288 | 1,400,000 | one executor run over both rows' paths to the next head and the exit |
+
+Every declaration is under 1M heartbeats. Measured with `#count_heartbeats in` under `set_option Elab.async false` in scratch copies.
+
+## Not done
+
+- Nothing of the wave's eight functions or two maps. Every function is `closed` or `image` in `status.md`.
+- The open hypotheses at the image are cross-track callees not on the base: `ClmulC`, `DotC`, `MemsetGH` (copies in `Callees.lean`), `MemcpyGH` (frozen, on the base), the `AbortsH` of `assert_failed` and `panic_bounds_check` (T1's), and environment facts (`hae`, the data words `LtData` and LaneWeights' divide-by-5 constant).
+- The maps' cut predicates are not checked by `capture.py --cut`.
+- Not deduplicated across tracks: `LaneWeights/Blocks.lean` (F1's helpers), `DataWords` (T1's), `cnt_toNat` (restated from the legacy `FromIterET`).
+
+## Where to look hardest
+
+- `Callees.lean` against the owners' statements at the merge (K0-1).
+- `ZipNewPre`'s alignment and nonzero chunk size: `verify_layer`'s call site (map, instruction 1345) must establish them from `chunks(64)` on the claim's weights.
+- `SumLocalC`'s `MapAt` is the `Zip` exactly as `ZipNewPost` leaves it plus `&eq_z` at offset 56: K2 composes the two at instructions 1345 and 1350.
+- The map's finding that `verify_layer` and `open` need `depth ≤ 24` and `mu.length = 16` in their `Pre` (section 8): K2's contracts must state them.
+- `LinearTransposeC`'s two extra `AbortsH` hypotheses and the `LtData`/LaneWeights data facts: environment facts the closure must discharge from the image's static data.
+- `NextWeights.total` and `LinearTranspose.rstep` close to 1M heartbeats.
