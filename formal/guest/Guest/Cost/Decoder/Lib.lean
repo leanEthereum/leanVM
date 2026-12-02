@@ -60,6 +60,12 @@ ram_literal preTable_enc Fast.gLanes Fast.osWordsTab Fast.osCallsTab mainRowCell
   osWord9Cells osCallWordsCells lqWordsCells oqFnHeadsCells oqFnRowsCells oqFnSibsCells
   oqFnArgsCells oqLoopHeadsCells oqLoopRowsCells oqLoopSibsCells
 
+-- the guest decoder's tables (`Guest/DecoderTables/GuestTables.lean`), as literals
+ram_rule DecoderTables.guestEntries Rule.literalNats
+ram_rule DecoderTables.guestArgCounts Rule.literalNats
+ram_rule DecoderTables.guestRetCounts Rule.literalNats
+ram_rule DecoderTables.guestLocsLit Rule.literalNatArrays
+
 /-! ## The powers of `g`, off two tables
 
 A frame's cell `c`, below `2^14`, is read at `fp · g^c`: `g^c` is `g^(c % 256) · g^(256·(c / 256))`,

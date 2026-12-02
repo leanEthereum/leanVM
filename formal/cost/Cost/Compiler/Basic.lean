@@ -12,7 +12,7 @@ public meta import Cost.Rules.Data
 # The compiler's tables and context
 
 The rules and rewrites by the head constant they translate, the environment extensions (compiled
-functions, measures, rewrites), the translation's context, and the helpers on expressions the
+functions, measures, rules, rewrites), the translation's context, and the helpers on expressions the
 translation uses.
 -/
 
@@ -64,12 +64,7 @@ def rules : List (Name × Name) := [
   (``Array.mk, ``Rule.arrayMk), (``Fin.val, ``Rule.finVal), (``Fin.mk, ``Rule.finMk),
   (``HSub.hSub, ``Rule.kSub), (``BitVec.ofFin, ``Rule.bvOfFin), (``BitVec.toNat, ``Rule.bvToNat),
   (``BitVec.toFin, ``Rule.bvToFin), (``BitVec.ofNat, ``Rule.bvOfNat),
-  (`LeanVM.Ram.Lang.depFin3, ``Rule.depFin3),
-  -- the guest decoder's tables (`Guest/DecoderTables/GuestTables.lean`), as literals
-  (`LeanVM.Guest.DecoderTables.guestEntries, ``Rule.literalNats),
-  (`LeanVM.Guest.DecoderTables.guestArgCounts, ``Rule.literalNats),
-  (`LeanVM.Guest.DecoderTables.guestRetCounts, ``Rule.literalNats),
-  (`LeanVM.Guest.DecoderTables.guestLocsLit, ``Rule.literalNatArrays)
+  (`LeanVM.Ram.Lang.depFin3, ``Rule.depFin3)
 ]
 
 /-- The rules that thread the dictionary (`RunsS`), by head constant: its reads and writes, and
@@ -125,6 +120,16 @@ initialize rewriteExt : SimplePersistentEnvExtension (Name × Name) (List (Name 
   registerSimplePersistentEnvExtension {
     addEntryFn := fun l e ↦ l ++ [e]
     addImportedFn := fun as ↦ as.foldl (fun l a ↦ l ++ a.toList) [] }
+
+/-- Rules registered by `ram_rule`, by the head constant they translate: tried after `rules`. -/
+initialize ruleExt : SimplePersistentEnvExtension (Name × Name) (List (Name × Name)) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := fun l e ↦ l ++ [e]
+    addImportedFn := fun as ↦ as.foldl (fun l a ↦ l ++ a.toList) [] }
+
+/-- All rules present in the environment: `rules`, then those `ram_rule` registered. -/
+def allRules : MetaM (List (Name × Name)) := do
+  return rules ++ ruleExt.getState (← getEnv)
 
 /-- All rewrites present in the environment. -/
 def allRewrites : MetaM (List (Name × Name)) := do

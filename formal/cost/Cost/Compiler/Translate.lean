@@ -175,7 +175,7 @@ partial def translate (ctx : Ctx) (e : Expr) : MetaM (Expr × Expr × Expr) := d
   -- a rule
   let fn := e.getAppFn
   if let .const f _ := fn then
-    for (key, rule) in rules do
+    for (key, rule) in ← allRules do
       if key == f then
         if let some r ← tryRule ctx rule e then return r
     -- a rewrite
