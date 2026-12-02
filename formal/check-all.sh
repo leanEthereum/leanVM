@@ -342,7 +342,8 @@ zkvm() {
     LeanVM.Ram.End.extractorComputedBy_eq LeanVM.Ram.End.extractor_total_le LeanVM.Ram.knowledgeSoundness_of_agree \
     LeanVM.soundnessRpmAS_le_statement LeanVM.knowledgeSoundnessBound_le LeanVM.knowledgeSoundnessBound_lt_half \
     LeanVM.batchKnowledgeSoundness_pairs LeanVM.completenessError_le LeanVM.completeness_holds \
-    LeanVM.Rpm.completenessRpm_le LeanVM.keccak256_eq_rpm LeanVM.verifyDeferredWith_of_leanVmVerifier \
+    LeanVM.Rpm.completenessRpm_le LeanVM.Rpm.adaptiveCompleteness_of_spec LeanVM.Rpm.completenessBound_zero_le \
+    LeanVM.Rpm.completenessBound_lt_one LeanVM.keccak256_eq_rpm LeanVM.verifyDeferredWith_of_leanVmVerifier \
     LeanVM.verifyDeferred_of_leanVmVerifier LeanVM.Prover.Exec.execute_completeX \
     LeanVM.Wire.roundTrip LeanVM.Wire.oneEncoding
 }
@@ -499,7 +500,8 @@ executable() {
   fi
   axioms executable Executable Executable.theorems_hold LeanVM.Prover.executableScript_isHonest \
     LeanVM.Prover.proveRunsExecutableScript_holds LeanVM.Prover.prove_eq_honestComp \
-    LeanVM.Guest.EndExec.guestProve_complete LeanVM.Wire.proveWithHash_wireDecodable \
+    LeanVM.adaptiveCompleteness_holds LeanVM.completeness_of_choice LeanVM.completeness_fixed \
+    LeanVM.Guest.Completeness.GuestChoice.toChoice_valid LeanVM.Wire.proveWithHash_wireDecodable \
     LeanVM.Guest.Budget.guest_child_complete LeanVM.Guest.EndExec.guestExecution_complete_on_honest_children \
     LeanVM.Guest.EndExec.guestExecution_complete_on_verified_honest_children
   # The tests' runs too slow for the interpreter (`tests/SnarkTests/Runs.lean`), compiled.

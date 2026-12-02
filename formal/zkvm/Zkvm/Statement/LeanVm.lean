@@ -18,6 +18,8 @@ The end statements, in the random-permutation model (`Common/Statement/RandomPer
 **Knowledge soundness** (`KnowledgeSoundness`) is `Snark.Argument.KnowledgeSound` of `leanVmArgument` for the relation of a valid execution within leanVM's limits (`ValidExecution`, `WithinLimits`) at the bound `knowledgeSoundnessBound`, for a straight-line extractor (`StraightLineExtractor`), which reads the statement, the proof and the adversary's transcript, and nothing else. `Zkvm.Statement.Theorems` (`Theorems.lean`) states it for the extractor a cost-machine program computes (`LeanVM.extractorComputedBy`, `CostMachine.lean`).
 
 **Completeness** (`Completeness`) is stated for every honest prover: a prover is a script of its moves against the verifier's program (`ProverScript`), honest when the interactive run of the argument's program against it accepts for every choice of challenges (`IsHonest`). Compiled by the argument's prover (`Snark.Argument.prover`), which owns the transcript, the Merkle commitments and the nonce search, it is rejected in the generic completeness experiment (`Snark.Argument.completenessExperiment`) with probability at most `2^-256` (`CompletenessFor`). The executable prover `LeanVM.Prover.prove` is such a compiled script (`ProveRunsExecutableScript`, `executable/Executable/Statement/ExecutableProver.lean`), and `Executable.Statement.Theorems` (`executable/Executable/Statement/Theorems.lean`) states its script honest.
+
+**Adaptive completeness**: an adversary querying `π` and `π⁻¹` chooses the statement, the execution and the rate (`CompletenessChoice`), and the honest prover `LeanVM.Prover.prove` proves it; the choice is in scope (`CompletenessChoice.Valid`) and yet the proof is rejected, or none is made (`proveAndVerify`), with probability at most `completenessBound Q`. The choice, the prover then the verifier and the bound are here; the experiment and the statement (`LeanVM.AdaptiveCompleteness`) run the executable prover, so they are `executable`'s (`executable/Executable/Statement/AdaptiveCompleteness.lean`), as is the guest's form (`GuestProverComplete`).
 -/
 
 @[expose] public section
@@ -125,6 +127,54 @@ interactive completeness. Every honest prover (`IsHonest`), compiled, is complet
 (`CompletenessFor`). -/
 def Completeness : Prop :=
   ∀ P : ProverScript, IsHonest P → CompletenessFor P
+
+/-! ### Adaptive completeness
+
+The choice an adversary makes, the prover then the verifier, and the bound of adaptive
+completeness. The experiment and the statement, `LeanVM.adaptiveCompletenessExperiment` and
+`LeanVM.AdaptiveCompleteness`, run the executable prover `LeanVM.Prover.prove`, and are
+`executable`'s (`executable/Executable/Statement/AdaptiveCompleteness.lean`). -/
+
+open Common (RandomPermutationOracles queryPermutation)
+
+/-- **A completeness adversary's choice**: a program, a public input, an execution of the program,
+and the commitment's rate exponent `ρ`. -/
+structure CompletenessChoice where
+  /-- The program. -/
+  program : LeanIsaProgram
+  /-- Its public input. -/
+  input : PublicInput
+  /-- An execution of the program. -/
+  execution : Execution program
+  /-- The commitment's rate exponent. -/
+  ρ : ℕ
+
+/-- **A choice in scope**: a valid execution within the verifier's size cap, at a valid rate. -/
+def CompletenessChoice.Valid (c : CompletenessChoice) : Prop :=
+  ValidExecution c.program c.input c.execution ∧ c.execution.committedSize ≤ 2 ^ 30 ∧
+    1 ≤ c.ρ ∧ c.ρ ≤ 4
+
+/-- A completeness adversary in the random-permutation model: a computation with private coins and
+oracle access to `π` and `π⁻¹` that outputs its choice. -/
+abbrev CompletenessAdversary : Type := OracleComp RandomPermutationOracles CompletenessChoice
+
+/-- **The prover, then the verifier**: the prover `prover`, then the verifier's verdict on its proof
+of `program` on `input`, both over `π`; no proof is a failure. -/
+def proveAndVerify (program : LeanIsaProgram) (input : PublicInput)
+    (prover : OracleComp RandomPermutationOracles (Option Proof)) :
+    OracleComp RandomPermutationOracles Bool := do
+  match ← prover with
+  | none => pure false
+  | some proof => leanVmVerifier queryPermutation program input proof
+
+/-- **The completeness bound** for `Q` queries to `π` and `π⁻¹`: `2^-320` for each query of the
+adversary and each of the at most `2^52` calls of the honest prover and the verifier to Keccak-256
+and Keccak-f[1600] (each may complete a proof of work whose `2^35` nonces all failed), and
+`(Q + 2^82)^2 · 2^-508` for building Keccak-256 and Keccak-f[1600] from one permutation, over the
+adversary's queries and the at most `2^82` permutation calls of the honest prover and the
+verifier. It is at most `2^-256` at `Q = 0` and below `1` for every `Q ≤ 2^252`. -/
+noncomputable def completenessBound (Q : ℕ) : ℝ≥0∞ :=
+  (Q + 2 ^ 52 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 320 + (Q + 2 ^ 82 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 508
 
 end LeanVM
 

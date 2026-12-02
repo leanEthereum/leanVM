@@ -68,8 +68,8 @@ random-permutation model where an adversary is involved, except the memory-decod
   (`Guest/Statement/LeanVmGuestCompleteness.lean`): the executor runs the guest program to completion on
   the advice `Guest/Statement/LeanVmGuestAdvice.lean` makes from the statement and the witness, on every node
   within the deployed limits whose children the verifier accepts, unless a child's proof exhibits a
-  Keccak-256 collision (`OpeningsCollide`); with `LeanVM.completeness_holds` and the executable
-  prover's honesty it gives `GuestProverComplete`, the guest's prover's proof accepted, a field of
+  Keccak-256 collision (`OpeningsCollide`); with `LeanVM.adaptiveCompleteness_holds` it gives
+  `GuestProverComplete`, the guest's prover's proof accepted on a choice an adversary makes, a field of
   `executable`'s end theorems (`executable/Executable/Statement/Theorems.lean`, proved in
   `executable/Executable.lean`).
 

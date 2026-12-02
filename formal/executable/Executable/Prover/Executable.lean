@@ -46,6 +46,19 @@ theorem prove_eq_honestComp (hv : ValidExecution prog input t) (hcap : t.committ
     runScript_eq_proveM]
   rfl
 
+/-- **Elsewhere the prover makes no proof**: off a valid execution within the cap at a valid rate,
+`proveWithHash` returns `none` without a call. -/
+theorem proveWithHash_eq_none {ρ : ℕ}
+    (h : ¬ (ValidExecution prog input t ∧ t.committedSize ≤ 2 ^ 30 ∧ 1 ≤ ρ ∧ ρ ≤ 4)) (fuel : ℕ) :
+    proveWithHash callKeccak256 callKeccakF1600 prog input t ρ fuel = pure none := by
+  unfold proveWithHash
+  cases hW : witness? prog input t with
+  | none => rfl
+  | some W =>
+    have hs := (isSome_witness?_iff prog input t).mp (by rw [hW]; rfl)
+    have hρ : ¬ (1 ≤ ρ ∧ ρ ≤ 4) := fun hρ ↦ h ⟨hs.1, hs.2, hρ⟩
+    simp only [hρ, ↓reduceIte]
+
 /-- The statement's honest prover is `prove` with the oracle calls. -/
 abbrev oracleProver : HonestProverWithHash := LeanVM.proverWithHash
 

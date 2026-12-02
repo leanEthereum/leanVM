@@ -32,6 +32,8 @@ recorded (`Rpm.runAdversaryThen`).
   the lazy permutation, is its run with its permutation queries recorded, the coins left out;
   hence an argument's knowledge-soundness experiment is the two-call one
   (`Snark.Argument.map_knowledgeExperiment`, `Snark/Compiler/Bcs/Rpm.lean`).
+* `logged_run_forget`: the adversary run with its permutation queries recorded, the record
+  forgotten, is its run against the lazy permutation.
 -/
 
 open OracleComp OracleSpec
@@ -114,6 +116,21 @@ theorem logged_run {α : Type} (A : OracleComp RandomPermutationOracles α) :
         permutationQueries_append_coin, ih]
     · simp [loggedOracles, loggedRandomPermutationOracles, lazyRandomPermutationOracles,
         permutationQueries_append_query, ih]
+
+/-- **The adversary run with its permutation queries recorded, the record forgotten**, is its run
+against the lazy permutation. -/
+theorem logged_run_forget {α : Type} (A : OracleComp RandomPermutationOracles α) :
+    ∀ (E : PermutationEdges KeccakState) (T : PermutationTranscript),
+      (fun p : α × (PermutationEdges KeccakState × PermutationTranscript) ↦ (p.1, p.2.1)) <$>
+        (simulateQ loggedRandomPermutationOracles A).run (E, T) =
+      (simulateQ lazyRandomPermutationOracles A).run E := by
+  induction A using OracleComp.inductionOn with
+  | pure x => intro E T; simp
+  | query_bind t k ih =>
+    intro E T
+    rcases t with n | q
+    · simp [loggedRandomPermutationOracles, lazyRandomPermutationOracles, ih]
+    · simp [loggedRandomPermutationOracles, lazyRandomPermutationOracles, ih]
 
 end Snark
 

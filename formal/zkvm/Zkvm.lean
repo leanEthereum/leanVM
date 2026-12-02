@@ -15,6 +15,8 @@ public import Zkvm.Wire.Honest
 public import Pcs.Bridge.StackedWhirRbr
 public import Zkvm.EndToEnd.SecurityLevel
 public import Zkvm.EndToEnd.BatchSoundness
+public import Zkvm.EndToEnd.Complete.Rpm
+public import Zkvm.EndToEnd.Complete.Fixed
 
 public section
 
@@ -112,6 +114,25 @@ example : LeanVM.Completeness := LeanVM.completeness_holds
 /-- info: 'LeanVM.Rpm.completenessRpm_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Rpm.completenessRpm_le
+
+/-! `LeanVM.Rpm.adaptiveCompleteness_of_spec` (`Zkvm/EndToEnd/Complete/Rpm.lean`): an adversary
+querying `π` and `π⁻¹` chooses a statement, an execution and a rate, and a prover that is the
+specification on every choice (`SpecOnChoices`) proves it; the choice is in scope and yet the
+verifier rejects with probability at most `completenessBound Q`. The executable prover is such a
+prover: `executable`'s `LeanVM.adaptiveCompleteness_holds`. The bound is at most `2^-256` at
+`Q = 0` and below `1` for `Q ≤ 2^252` (`Zkvm/EndToEnd/Complete/Fixed.lean`). -/
+
+/-- info: 'LeanVM.Rpm.adaptiveCompleteness_of_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Rpm.adaptiveCompleteness_of_spec
+
+/-- info: 'LeanVM.Rpm.completenessBound_zero_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Rpm.completenessBound_zero_le
+
+/-- info: 'LeanVM.Rpm.completenessBound_lt_one' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Rpm.completenessBound_lt_one
 
 /-- info: 'LeanVM.keccak256_eq_rpm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -90,16 +90,19 @@ theorem resources_leanVmProgram (prog : LeanIsaProgram) (publicInput : Digest256
   grindThenSample := EndToEnd.Sound.grindThenSample_leanVmProgram _ _
   grindBits _ _ _ hg := ((moves_leanVm_twentySeven prog publicInput).after hg).1
 
+/-- **The transform's calls at leanVM's resources** are the statement's completeness queries. -/
+theorem fsCompletenessCalls_leanVm (fuel : ℕ) :
+    fsCompletenessCalls costHeight leanVmCost fuel = LeanVM.completenessQueries fuel := by
+  have hc : leanVmCost = 54825 := by decide
+  norm_num [fsCompletenessCalls, fsVerifierCalls, costHeight, hc, LeanVM.completenessQueries]
+  omega
+
 /-- **The transform's completeness error at leanVM's resources** is the statement's random-oracle
 error and the transfer's. -/
 theorem fsCompletenessError_leanVm (fuel : ℕ) :
     fsCompletenessError costHeight leanVmCost 27 fuel =
       LeanVM.completenessError fuel + rpmError (completenessPermCalls fuel) := by
-  have hc : leanVmCost = 54825 := by decide
-  have hQ : fsCompletenessCalls costHeight leanVmCost fuel = LeanVM.completenessQueries fuel := by
-    norm_num [fsCompletenessCalls, fsVerifierCalls, costHeight, hc, LeanVM.completenessQueries]
-    omega
-  rw [fsCompletenessError, hQ]
+  rw [fsCompletenessError, fsCompletenessCalls_leanVm]
   rfl
 
 open OracleComp OracleSpec in

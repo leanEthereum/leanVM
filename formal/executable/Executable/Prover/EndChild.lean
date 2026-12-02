@@ -97,15 +97,7 @@ theorem childSpec_prove (prog : LeanIsaProgram) (input : PublicInput) (t : Execu
     ChildSpec oracleProver prog input t ρ fuel := by
   by_cases h : ValidExecution prog input t ∧ t.committedSize ≤ 2 ^ 30 ∧ 1 ≤ ρ ∧ ρ ≤ 4
   · exact .inr ⟨_, _, childFor_trace h.1 h.2.1 h.2.2, prove_eq_honestComp h.1 h.2.1 h.2.2 fuel⟩
-  · left
-    show proveWithHash callKeccak256 callKeccakF1600 prog input t ρ fuel = pure none
-    unfold proveWithHash
-    cases hW : witness? prog input t with
-    | none => rfl
-    | some W =>
-      have hs := (isSome_witness?_iff prog input t).mp (by rw [hW]; rfl)
-      have hρ : ¬ (1 ≤ ρ ∧ ρ ≤ 4) := fun hρ ↦ h ⟨hs.1, hs.2, hρ⟩
-      simp only [hρ, ↓reduceIte]
+  · exact .inl (proveWithHash_eq_none h fuel)
 
 end Prove
 

@@ -6,6 +6,8 @@ public import Executable.Statement.Theorems
 public import Executable.Prover.Executable
 public import Executable.Prover.EndChild
 public import Executable.Prover.EndExec
+public import Executable.Prover.Complete.Rpm
+public import Executable.Prover.Complete.Fixed
 public import Executable.Wire.HonestProver
 
 public section
@@ -21,10 +23,15 @@ and the executable prover's proofs:
   (`Executable/Prover/Executable.lean`): the executable prover `LeanVM.Prover.prove` is an honest
   prover, its script making the specification's honest moves at the execution's witness, so
   leanVM's completeness covers it;
-* `LeanVM.Guest.EndExec.guestProve_complete` (`Executable/Prover/EndExec.lean`): where the executor
-  returns the guest's execution on a node, the guest's prover proves it with the executable
-  prover, so the guest's execution completeness (`guestExecutionComplete`) and leanVM's
-  completeness give `GuestProverComplete`;
+* `LeanVM.adaptiveCompleteness_holds` (`Executable/Prover/Complete/Rpm.lean`): leanVM is complete
+  for the executable prover on a statement, execution and rate an adversary querying `π` and
+  `π⁻¹` chooses (`AdaptiveCompleteness`), from `LeanVM.Rpm.adaptiveCompleteness_of_spec`
+  (`zkvm/Zkvm/EndToEnd/Complete/Rpm.lean`);
+* `LeanVM.completeness_of_choice` (`Executable/Prover/Complete/Fixed.lean`) and
+  `LeanVM.Guest.Completeness.GuestChoice.toChoice_valid` (`Executable/Prover/EndExec.lean`): on a
+  guest choice in scope the executor returns the guest's execution, which the guest's prover
+  proves with the executable prover, so the guest's execution completeness
+  (`guestExecutionComplete`) and adaptive completeness give `GuestProverComplete`;
 * `LeanVM.Wire.proveWithHash_wireDecodable` (`Executable/Wire/HonestProver.lean`): the honest
   prover's proofs, with any hash, are within the wire round trip's hypotheses (`WireDecodable`,
   `zkvm/Zkvm/Statement/Wire.lean`), so `LeanVM.Wire.roundTrip` applies to them; the executable
@@ -42,6 +49,7 @@ three standard axioms. -/
 example : LeanVM.IsHonest LeanVM.Prover.executableScript := LeanVM.Prover.executableScript_isHonest
 example : LeanVM.ProveRunsExecutableScript := LeanVM.Prover.proveRunsExecutableScript_holds
 example : LeanVM.Guest.Completeness.GuestChildComplete := LeanVM.Guest.Budget.guest_child_complete
+example : LeanVM.AdaptiveCompleteness := LeanVM.adaptiveCompleteness_holds
 
 /-- info: 'LeanVM.Prover.executableScript_isHonest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -51,9 +59,21 @@ example : LeanVM.Guest.Completeness.GuestChildComplete := LeanVM.Guest.Budget.gu
 #guard_msgs in
 #print axioms LeanVM.Prover.proveRunsExecutableScript_holds
 
-/-- info: 'LeanVM.Guest.EndExec.guestProve_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.adaptiveCompleteness_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.EndExec.guestProve_complete
+#print axioms LeanVM.adaptiveCompleteness_holds
+
+/-- info: 'LeanVM.completeness_of_choice' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.completeness_of_choice
+
+/-- info: 'LeanVM.completeness_fixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.completeness_fixed
+
+/-- info: 'LeanVM.Guest.Completeness.GuestChoice.toChoice_valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Guest.Completeness.GuestChoice.toChoice_valid
 
 /-- info: 'LeanVM.Wire.proveWithHash_wireDecodable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -84,12 +104,15 @@ info: 'LeanVM.Guest.EndExec.guestExecution_complete_on_verified_honest_children'
 theorem Executable.theorems_hold : Executable.Statement.Theorems where
   executableProverHonest := LeanVM.Prover.executableScript_isHonest
   proveRunsExecutableScript := LeanVM.Prover.proveRunsExecutableScript_holds
-  guestProverComplete s w hrel hlim :=
-    (Guest.theorems_hold.guestExecutionComplete s w hrel hlim).imp_left
-      fun ⟨_, he, hv, hl, hsz⟩ _ hρ ↦
-        LeanVM.Guest.EndExec.guestProve_complete he hv hl hsz hρ
-          Zkvm.theorems_hold.leanVmCompleteness LeanVM.Prover.executableScript_isHonest
-          LeanVM.Prover.proveRunsExecutableScript_holds
+  leanVmAdaptiveCompleteness := LeanVM.adaptiveCompleteness_holds
+  guestProverComplete _ _ hB :=
+    LeanVM.completeness_of_choice LeanVM.adaptiveCompleteness_holds hB
+      LeanVM.Guest.Completeness.GuestChoice.toChoice
+      (fun c ↦ LeanVM.Guest.guestProve Common.queryPermutation LeanVM.Guest.guestProgram
+        c.statement c.witness c.ρ (2 ^ 35))
+      LeanVM.Guest.Completeness.GuestChoice.Valid fun _ hc ↦
+        LeanVM.Guest.Completeness.GuestChoice.toChoice_valid
+          Guest.theorems_hold.guestExecutionComplete hc
   proveWireDecodable F program input execution ρ fuel _ hp :=
     LeanVM.Wire.proveWithHash_wireDecodable
       ((LeanVM.Prover.prove_eq_withHash (m := Id) F program input execution ρ fuel).symm.trans hp)

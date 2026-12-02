@@ -23,8 +23,10 @@ claim's shape and the deferring verifier's acceptance with its fresh claim, and
 program to completion on honest children with no collision alternative
 (`guestExecution_complete_on_honest_children`, and `guestExecution_complete_on_verified_honest_children`
 for children the deployed verifier accepts, their fresh claims true by
-`freshClaim_holds_of_leanVmVerifier`). `guestProve_complete`: where `guestExecution` returns an
-execution, `guestProve` proves it with the executable prover, its honest script compiled.
+`freshClaim_holds_of_leanVmVerifier`). `GuestChoice.toChoice_valid`: on a guest choice in scope,
+`guestExecution` returns a valid execution within the cap, which `guestProve` proves with the
+executable prover, so `LeanVM.completeness_of_choice` gives `GuestProverComplete`
+(`executable/Executable.lean`).
 -/
 
 namespace LeanVM.Guest.Completeness
@@ -52,7 +54,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Node
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.Completeness
 open LeanVM.Prover.Exec
-open scoped ENNReal
 
 /-- **The executor runs the guest program to completion on the statement's advice on honest
 children**, with no collision alternative: a node within the deployed limits whose children carry
@@ -88,29 +89,40 @@ theorem guestExecution_complete_on_verified_honest_children (s : NodeStatement) 
   guestExecution_complete_on_honest_children s w hrel hlim fun child hc ↦
     ⟨freshClaim_holds_of_leanVmVerifier hrel hc (hon child hc).2, (hon child hc).1⟩
 
-open OracleComp OracleSpec in
-/-- **The guest's prover makes the honest prover's proof of its execution**: where `guestExecution`
-returns `t`, `guestProve`'s proof is rejected or not made exactly as the executable prover's proof
-of `t`, which is its honest script compiled (`ProveRunsExecutableScript`, `IsHonest`), so
-`Completeness` bounds it, for any program `guest`. -/
-theorem guestProve_complete {guest : LeanIsaProgram} {s : NodeStatement} {w : NodeWitness}
-    {t : Execution guest} (he : guestExecution guest s w = .ok t)
-    (hv : ValidExecution guest (PublicInput.ofDigest (statementDigest (deployedIv guest) s)) t)
-    (hl : WithinLimits t) (hsz : t.committedSize ≤ 2 ^ 30) {ρ : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4)
-    (hC : LeanVM.Completeness) (hH : LeanVM.IsHonest LeanVM.Prover.executableScript)
-    (hR : LeanVM.ProveRunsExecutableScript) :
-    let input := PublicInput.ofDigest (statementDigest (deployedIv guest) s)
-    Pr{let accepted ← completenessExperiment guest input
-        (guestProve Common.queryPermutation guest s w ρ (2 ^ 35))}[accepted = false] ≤
-      (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-  have hp : guestProve Common.queryPermutation guest s w ρ (2 ^ 35) =
-      LeanVM.Prover.prove Common.queryPermutation guest
-        (PublicInput.ofDigest (statementDigest (deployedIv guest) s)) t ρ (2 ^ 35) := by
-    simp only [guestProve, he]
-  intro input
-  rw [hp, hR Common.queryPermutation guest _ t ρ (2 ^ 35) hv hsz hρ]
-  exact hC _ hH _ _ t ρ hv hl hsz hρ
-
 end LeanVM.Guest.EndExec
+
+namespace LeanVM.Guest.Completeness
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
+
+/-- The execution the guest's prover proves on a choice: `guestExecution`'s, or any where the
+executor stops. -/
+def GuestChoice.execution (c : GuestChoice) : Execution guestProgram :=
+  (guestExecution guestProgram c.statement c.witness).toOption.getD ⟨0, fun _ ↦ 0, 0⟩
+
+/-- The completeness choice of a guest choice: the guest program on the statement's digest, at
+the choice's execution and rate. -/
+def GuestChoice.toChoice (c : GuestChoice) : CompletenessChoice :=
+  ⟨guestProgram, PublicInput.ofDigest (statementDigest (deployedIv guestProgram) c.statement),
+    c.execution, c.ρ⟩
+
+/-- **A guest choice in scope is a completeness choice in scope, its prover the honest one**: the
+executor's run is a valid execution within the cap (`GuestExecutionComplete`, no child's openings
+colliding), which `guestProve` proves with the honest prover. -/
+theorem GuestChoice.toChoice_valid (hE : GuestExecutionComplete) {c : GuestChoice} (hc : c.Valid) :
+    c.toChoice.Valid ∧
+      guestProve Common.queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 35) =
+        Prover.prove Common.queryPermutation c.toChoice.program c.toChoice.input
+          c.toChoice.execution c.toChoice.ρ (2 ^ 35) := by
+  obtain ⟨hrel, hlim, hρ1, hρ4, hnc⟩ := hc
+  obtain ⟨t, he, hv, -, hsz⟩ := (hE c.statement c.witness hrel hlim).resolve_right
+    fun ⟨child, hchild, hcol⟩ ↦ hnc child hchild hcol
+  have hx : c.execution = t := by
+    rw [GuestChoice.execution, he]
+    rfl
+  rw [GuestChoice.toChoice, hx]
+  exact ⟨⟨hv, hsz, hρ1, hρ4⟩, by rw [guestProve, he]⟩
+
+end LeanVM.Guest.Completeness
 
 end
