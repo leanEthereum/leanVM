@@ -46,7 +46,9 @@ structure Theorems (leanVmKnowledgeExtractor : LeanVM.CostMachine.Program) : Pro
   adversary that outputs a list of statements and proofs against one permutation, and pays for
   their verification, gets some proof accepted while the extractor, run on that pair and the
   common transcript, returns no valid execution within leanVM's limits with probability at most
-  `knowledgeSoundnessBound Q`, `Q` counting its own permutation calls and the verifications'.
+  `knowledgeSoundnessBound Q`, `Q` counting its own permutation calls and the verifications'. The
+  transcript the extractor reads (`o.transcript`) is the whole run's: the adversary's queries and
+  every verifier's permutation queries across the `k` pairs, not only those of its pair.
   So an adversary of `Q` calls of its own and at most `k` pairs breaks it with probability at
   most `knowledgeSoundnessBound (Q + k · 13708 · 2^30)`, leanVM's verifier making `13708` queries
   of at most `2^30` permutation calls each. Recursion needs this form: the proofs of a whole
