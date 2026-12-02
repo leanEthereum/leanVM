@@ -36,7 +36,7 @@ open OracleComp OracleSpec in
 `LeanVm.lean`, the adversary, querying `π` and `π⁻¹`, outputs a proof. The event: the verifier
 accepts it as a proof of the guest program on the digest, under the deployed IV, of a statement
 `statement` whose deferred claim holds of the guest program's bytecode
-(`BytecodeClaim.HoldsWithShape`, as the deployed outer verifier checks by recomputing it), and yet
+(`BytecodeClaim.Holds`, as the deployed outer verifier checks by recomputing it), and yet
 the execution the knowledge extractor `extractor` reads off the adversary's transcript and the
 proof does not explain `statement`: no execution is extracted, or the decoder program
 `guestWitnessDecoder`, run on it within its budget (`LeanVmGuest.lean`), outputs the encoding of no
@@ -52,7 +52,7 @@ def AggregateSound (guestWitnessDecoder : LeanVM.CostMachine.Program)
       outcome.accepted ∧ outcome.program = Guest.guestProgram ∧
       publicInputDigest outcome.input =
         statementDigest (deployedIv Guest.guestProgram) statement ∧
-      statement.deferredClaim.HoldsWithShape (bytecodeWords Guest.guestProgram) ∧
+      statement.deferredClaim.Holds (bytecodeWords Guest.guestProgram) ∧
       ¬ ∃ execution : Execution outcome.program, ∃ decoding : Decoding,
         extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
         CostMachine.output guestWitnessDecoder (guestWitnessDecoderBudget execution)

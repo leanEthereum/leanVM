@@ -39,7 +39,7 @@ structure ChildClaims where
   /-- The claim the child's statement defers. -/
   carriedClaim : BytecodeClaim
 
-def ChildClaims.words (child : ChildClaims) : List E :=
+def ChildClaims.toWords (child : ChildClaims) : List E :=
   digestCells child.publicInput ++ child.freshClaim.toWords ++ child.carriedClaim.toWords
 
 /-- The prover's part of a batching (`bc_sumcheck_msgs`, `bc_star_hint`). -/
@@ -135,7 +135,7 @@ where
   go : StateT Sponge m (Option BytecodeClaim) := do
     for x in padToRate [gpow children.length] do observe (m := m) π x
     for c in children do
-      for x in padToRate c.words do observe (m := m) π x
+      for x in padToRate c.toWords do observe (m := m) π x
     if ← grind (m := m) π batchLambdaGrindBits h.lambdaGrindNonce then
       let lambdas := lambdaPowers (← sample (m := m) π) children.length
       let (r, final) ← batchRounds (m := m) π (batchedClaim children lambdas) h.sumcheckMessages

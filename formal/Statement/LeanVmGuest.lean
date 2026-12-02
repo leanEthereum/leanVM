@@ -287,7 +287,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
 open scoped ENNReal
 
 def ChildBytecodeClaimsHold (bytecode : List K) (children : List ChildClaims) : Prop :=
-  ∀ child ∈ children, child.freshClaim.HoldsWithShape bytecode ∧ child.carriedClaim.HoldsWithShape bytecode
+  ∀ child ∈ children, child.freshClaim.Holds bytecode ∧ child.carriedClaim.Holds bytecode
 
 abbrev BatchingAdversary : Type :=
   OracleComp Common.RandomPermutationOracles (List ChildClaims × BatchingHints)
@@ -308,7 +308,7 @@ def BatchingSound : Prop :=
   ∀ (adversary : BatchingAdversary) (Q : ℕ),
     Common.QueryCostAtMost adversary Common.permutationCallCost Q →
     Pr{let (children, deferred) ← Common.runWithRandomPermutation (batchingGame adversary)}[
-      (∃ claim ∈ deferred, claim.HoldsWithShape bytecode) ∧ ¬ ChildBytecodeClaimsHold bytecode children] ≤
+      (∃ claim ∈ deferred, claim.Holds bytecode) ∧ ¬ ChildBytecodeClaimsHold bytecode children] ≤
       (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
         5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
 

@@ -43,11 +43,11 @@ open LeanVM.Node
 every child's proof is accepted by the deployed verifier and its deferred claim holds, or a
 challenge of the node's batching is bad. -/
 theorem children_sound {bytecode : List K} {s : NodeStatement} {w : NodeWitness}
-    (hN : NodeRelation bytecode (fiatShamirIv bytecode) s w) (hs : s.deferredClaim.HoldsWithShape bytecode) :
+    (hN : NodeRelation bytecode (fiatShamirIv bytecode) s w) (hs : s.deferredClaim.Holds bytecode) :
     (∀ c ∈ w.children,
         Verifier.verify bytecode (statementDigest (fiatShamirIv bytecode) c.statement) c.proof =
           true ∧
-          c.statement.deferredClaim.HoldsWithShape bytecode) ∨
+          c.statement.deferredClaim.Holds bytecode) ∨
       BatchBad bytecode (w.childClaims (fiatShamirIv bytecode)) w.batchingHints := by
   obtain ⟨-, hch, -, -, hbat⟩ := nodeRel_iff.mp hN
   by_cases hw : w.children = []

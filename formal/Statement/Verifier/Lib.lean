@@ -123,7 +123,7 @@ structure BytecodeClaim where
   /-- The value the proof claims there. -/
   bytecodeValue : E
 
-def BytecodeClaim.HoldsWithShape (bytecode : List K) (claim : BytecodeClaim) : Prop :=
+def BytecodeClaim.Holds (bytecode : List K) (claim : BytecodeClaim) : Prop :=
   2 ^ claim.bytecodePoint.length = bytecode.length ∧
     multilinearEval (bytecode.map ofK) claim.bytecodePoint = claim.bytecodeValue
 

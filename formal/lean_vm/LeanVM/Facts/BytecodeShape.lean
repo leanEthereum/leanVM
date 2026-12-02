@@ -7,7 +7,7 @@
 module
 
 public import Statement.LeanVmGuest
-public import LeanVM.Protocol.Verifier.ClaimHolds
+public import Statement.Verifier.Lib
 
 @[expose] public section
 

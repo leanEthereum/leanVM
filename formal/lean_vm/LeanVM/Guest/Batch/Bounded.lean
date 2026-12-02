@@ -33,7 +33,7 @@ its proof's claim, its statement's claim. -/
 def childWordCount (bytecodeVariableCount : ℕ) : ℕ :=
   2 + (bytecodeVariableCount + 1) + (bytecodeVariableCount + 1)
 
-/-- A child read off its words (`ChildClaims.words`). -/
+/-- A child read off its words (`ChildClaims.toWords`). -/
 def parseChild (bytecodeVariableCount : ℕ) (words : List E) : ChildClaims :=
   let claimWords := words.drop 2
   let carriedWords := claimWords.drop (bytecodeVariableCount + 1)
@@ -75,18 +75,18 @@ noncomputable def readChildCount (childCountBound : ℕ) : VerifierProgram ℕ :
 
 /-- **The batching as a verifier program**, of fewer than `childCountBound` children: the count,
 then the batching of that many, its deferred claim true of `bytecode`, shape and length included
-(`BytecodeClaim.HoldsWithShape`). -/
+(`BytecodeClaim.Holds`). -/
 noncomputable def boundedBatchingProgram (childCountBound : ℕ) (bytecode : List K) :
     VerifierProgram Bool := do
   let childCount ← readChildCount childCountBound
-  batchingProgram (BytecodeClaim.HoldsWithShape bytecode) bytecode childCount
+  batchingProgram (BytecodeClaim.Holds bytecode) bytecode childCount
 
 /-- Some child's claim is false, at most `childCountBound - 1` children of the bytecode's shape. -/
 def SomeChildClaimFalseAt (bytecode : List K) (childCountBound : ℕ) (children : List ChildClaims) :
     Prop :=
   children.length < childCountBound ∧ (∀ child ∈ children, ChildHasBytecodeShape bytecode child) ∧
     ¬ ∀ child ∈ children,
-      child.freshClaim.Holds bytecode ∧ child.carriedClaim.HoldsWithShape bytecode
+      child.freshClaim.Holds bytecode ∧ child.carriedClaim.Holds bytecode
 
 /-- The stream begins with children `SomeChildClaimFalseAt` holds of. -/
 def StreamChildClaimFalse (bytecode : List K) (childCountBound : ℕ) (proof : Proof) : Prop :=
@@ -94,7 +94,7 @@ def StreamChildClaimFalse (bytecode : List K) (childCountBound : ℕ) (proof : P
     (∀ child ∈ children, ChildHasBytecodeShape bytecode child) ∧
     cellsBeforeChallenge children <+: proof.stream ∧
     ¬ ∀ child ∈ children,
-      child.freshClaim.Holds bytecode ∧ child.carriedClaim.HoldsWithShape bytecode
+      child.freshClaim.Holds bytecode ∧ child.carriedClaim.Holds bytecode
 
 /-- **The batching's query bound** on child counts below `childCountBound`: the seed's two
 queries, then a quarter of the program's cost (the count, the children's cells, the proof of work

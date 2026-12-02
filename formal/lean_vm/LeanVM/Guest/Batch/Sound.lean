@@ -17,8 +17,7 @@ public import LeanVM.Facts.BytecodeShape
 `Node.batch` absorbs the children's claims, checks a proof of work, squeezes one challenge `λ`, whose powers are the
 lambdas (`λ^(2i)`, `λ^(2i+1)` for child `i`), and runs one sumcheck on the bytecode, deferring one
 claim. `batch_sound`: if the batching accepts and its deferred claim holds, then every child's
-claims hold (its proof's, `BytecodeClaim.Holds`, and its
-statement's, `BytecodeClaim.HoldsWithShape`), or a challenge is bad (`BatchBad`):
+claims hold (its proof's and its statement's, `BytecodeClaim.Holds`), or a challenge is bad (`BatchBad`):
 
 * **the challenge `λ`**: the children's claims leave nonzero gaps (claimed less true values), and
   the lambdas' combination of them vanishes: `λ` is a root of the nonzero polynomial whose
@@ -130,23 +129,25 @@ theorem claimB_sub (bytecode : List K) (cs : List ChildClaims) (l : List (E × E
 /-- Zero gaps are true claims, for points of the bytecode's shape. -/
 theorem holds_of_gaps {bytecode : List K} {cs : List ChildClaims}
     (hz : ∀ g ∈ gapsB bytecode cs, g = 0) (hpow : 2 ^ Nat.log2 bytecode.length = bytecode.length)
+    (hf : ∀ c ∈ cs, c.freshClaim.bytecodePoint.length = Nat.log2 bytecode.length)
     (hc : ∀ c ∈ cs, c.carriedClaim.HasBytecodeShape bytecode) :
-    ∀ c ∈ cs, c.freshClaim.Holds bytecode ∧ c.carriedClaim.HoldsWithShape bytecode := by
+    ∀ c ∈ cs, c.freshClaim.Holds bytecode ∧ c.carriedClaim.Holds bytecode := by
   intro c hc'
   have g := fun g hg ↦ hz g (List.mem_flatMap.mpr ⟨c, hc', hg⟩)
   have e1 := sub_eq_zero.mp (g _ (List.mem_cons_self ..))
   have e2 := sub_eq_zero.mp (g _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
-  refine ⟨e1.symm, ?_, e2.symm⟩
-  rw [hc c hc', hpow]
+  refine ⟨⟨?_, e1.symm⟩, ?_, e2.symm⟩
+  · rw [hf c hc', hpow]
+  · rw [hc c hc', hpow]
 
 /-- **The batching is sound, challenge by challenge**: an accepted batching whose deferred claim
 holds, of children whose claims have the bytecode's shape, makes every child's claims true, or
 one of its challenges is bad. -/
 theorem batch_sound {bytecode : List K} {cs : List ChildClaims} {h : BatchingHints}
-    {d : BytecodeClaim} (hb : batchCore cs h = some d) (hd : d.HoldsWithShape bytecode)
+    {d : BytecodeClaim} (hb : batchCore cs h = some d) (hd : d.Holds bytecode)
     (hf : ∀ c ∈ cs, c.freshClaim.bytecodePoint.length = Nat.log2 bytecode.length)
     (hc : ∀ c ∈ cs, c.carriedClaim.HasBytecodeShape bytecode) :
-    (∀ c ∈ cs, c.freshClaim.Holds bytecode ∧ c.carriedClaim.HoldsWithShape bytecode) ∨ BatchBad bytecode cs h := by
+    (∀ c ∈ cs, c.freshClaim.Holds bytecode ∧ c.carriedClaim.Holds bytecode) ∨ BatchBad bytecode cs h := by
   rw [batch_eq'] at hb
   split_ifs at hb with hpow hfin
   injection hb with hd'
@@ -158,7 +159,7 @@ theorem batch_sound {bytecode : List K} {cs : List ChildClaims} {h : BatchingHin
   have hpB : ∀ c ∈ cs, c.freshClaim.bytecodePoint.length = n ∧ c.carriedClaim.bytecodePoint.length = n :=
     fun c hc' ↦ ⟨(hf c hc').trans hlog', (hc c hc').trans hlog'⟩
   rcases gaps_cases (claimB_sub bytecode cs (lambdasB cs h) (length_sqL _ _)) with hz | hbad | hne
-  · exact Or.inl (holds_of_gaps hz (by rw [hlog', hpow]) hc)
+  · exact Or.inl (holds_of_gaps hz (by rw [hlog', hpow]) hf hc)
   · exact Or.inr (Or.inl hbad)
   · refine Or.inr (Or.inr (rounds_sound rfl ?_ ?_))
     · rw [roundChallenges, hfin, bytecodePoly, hval]

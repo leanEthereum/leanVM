@@ -265,6 +265,39 @@ theorem readSizes_logBytecode {bytecode : List K} {x : Layout × ℕ}
       omega
     · simp at ho
 
+/-- A positive `n` with no bit in common with `n - 1` is `2 ^ log₂ n`: otherwise bit `log₂ n` is set
+in both. -/
+theorem two_pow_log2_of_and_pred {n : ℕ} (hn : 0 < n) (h : n &&& (n - 1) = 0) :
+    2 ^ Nat.log2 n = n := by
+  have hle := Nat.log2_self_le (Nat.pos_iff_ne_zero.mp hn)
+  have hlt : n < 2 ^ (Nat.log2 n + 1) := Nat.lt_log2_self
+  rw [Nat.pow_succ] at hlt
+  generalize Nat.log2 n = k at hle hlt ⊢
+  by_contra hne
+  have bit : ∀ m, 2 ^ k ≤ m → m < 2 ^ k * 2 → m.testBit k = true := fun m h1 h2 ↦ by
+    rw [show m = 2 ^ k + (m - 2 ^ k) by omega, Nat.testBit_two_pow_add_eq,
+      Nat.testBit_lt_two_pow (show m - 2 ^ k < 2 ^ k by omega)]
+    rfl
+  have t : (n &&& (n - 1)).testBit k = false := by rw [h, Nat.zero_testBit]
+  rw [Nat.testBit_and, bit n hle hlt, bit (n - 1) (by omega) (by omega)] at t
+  cases t
+
+/-- `readAnnouncedSizes` returns only on a bytecode of a power-of-two length. -/
+theorem readSizes_pow {bytecode : List K} {x : Layout × ℕ}
+    (h : VerifierProgram.Returns (readAnnouncedSizes bytecode) x) :
+    2 ^ Nat.log2 bytecode.length = bytecode.length := by
+  rw [readAnnouncedSizes_eq] at h
+  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
+  have ho := (sizesOf_spec (returns_liftOption h)).layout
+  unfold buildLayout minLogMem maxLogMem at ho
+  split at ho
+  · simp at ho
+  · next logLength hlog =>
+    unfold log2Strict at hlog
+    split at hlog
+    · next hn => exact two_pow_log2_of_and_pred hn.1 hn.2
+    · cases hlog
+
 /-- The bus asks for the bytecode at a point of length `logBytecode + busBits`. -/
 theorem verifyBusBalance_bytecodePoint {c : BytecodeClaim} {layout : Layout} {b : BusResult}
     (h : VerifierProgram.Returns (verifyBusBalance (claimedBytecodeValue c) layout) b) :
@@ -301,6 +334,18 @@ theorem verifyExecution_shaped {c : BytecodeClaim} {bytecode : List K} {publicIn
   obtain ⟨_, hb, -⟩ := VerifierProgram.returns_bind h
   rw [verifyBusBalance_bytecodePoint hb]
   exact readSizes_logBytecode hl
+
+/-- **The verifier's claim has the bytecode's length**: a run of the verifier on the claimed
+evaluator that may return claims the bytecode at a point of `n` coordinates, the bytecode of `2^n`
+words. -/
+theorem verifyExecution_pow {c : BytecodeClaim} {bytecode : List K} {publicInput : Digest256}
+    {u : Unit} (h : VerifierProgram.Returns (verifyExecutionClaims (claimedBytecodeValue c) bytecode
+        publicInput) u) :
+    2 ^ c.bytecodePoint.length = bytecode.length := by
+  rw [verifyExecution_shaped h]
+  unfold verifyExecutionClaims at h
+  obtain ⟨_, hl, -⟩ := VerifierProgram.returns_bind h
+  exact readSizes_pow hl
 
 /-- **An accepted proof's claims are of the verifier's shapes**: a proof the deferring verifier
 accepts claims the bytecode at a point of the bytecode's log-length. -/
