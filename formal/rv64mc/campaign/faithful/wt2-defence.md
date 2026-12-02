@@ -586,3 +586,191 @@ def FromElemOptEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
     (fun regs _ => allocP (GenF.Layouts.OptionE.byteSize * (regs .x12).toNat))
     (fun regs _ => allocP (GenF.Layouts.OptionE.byteSize * (regs .x12).toNat))
 ```
+
+## Frozen statements changed (review wt2-contracts round 2)
+
+- **What.** R2-1: `MerkleC`'s and `SumcheckC`'s `some` posts add `proofAddr m' a = proofAddr m a` (`verify_stacked_opening` calls `merkle` twice, then `sumcheck`). R2-2: `qs = [] ∨ a4 % 8 = 0` in `MerkleC` (queries loaded with `ld` at `80010b9c`), `eqs = [] ∨ a5 % 8 = 0` in `SumcheckC` (tags at `80012c64`). R2-3: `KSliceAtH`'s nonempty case says the pointer is the block's start (the path's leaf buffer). R2-4: `InputOk`'s apartness from the transcript only for `n ≠ 0`. R2-5: `TranscSlotPre` moves to `Contracts/Transcript.lean` and states `NextScalarsC`'s `Pre` (the same conjuncts); `MerkleC`'s docstring says its `Err` post is silent on the transcript. R1-7's leftovers: the reference's `transc_pre` checks every proof block's alignment and distinctness and `opening_le`; the posts compare the opening offset, `checked` and the proof reference.
+- **Evidence.** Unit runs: `wt2b.py merkle 2000 763` (err 961, err no room 95, ok 854, ok no room 26, stop no room 64), `wt2b.py sumcheck 2000 764` (err 559, err no room 25, ok 977, ok no room 3, stop no room 225, stop panic 211), `wt2.py nextscalar 2000 741`, `grind 2000 741`, 0 failures each; capture on every fixture, `run_capture_t2_781.log` (in the commit message).
+
+- `InputOk`, before:
+
+```lean
+def InputOk (env : EnvH) (live : List Hole) (sp a x : Word) (n : Nat) : Prop :=
+  ReadOk env sp x n ∧ OffFree env live x n ∧ Apart x n a GenF.Layouts.Transcript.byteSize
+```
+
+  after:
+
+```lean
+def InputOk (env : EnvH) (live : List Hole) (sp a x : Word) (n : Nat) : Prop :=
+  ReadOk env sp x n ∧ OffFree env live x n ∧ (n = 0 ∨ Apart x n a GenF.Layouts.Transcript.byteSize)
+```
+
+- `KSliceAtH`, before:
+
+```lean
+def KSliceAtH (bs : List Hole) (M : MachineState) (a : Word) (row : List Word) : Prop :=
+  M.getMem (a + BitVec.ofNat 64 GenF.Layouts.SliceE.len) = BitVec.ofNat 64 row.length ∧
+    WordsAt M (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.SliceE.ptr)) row ∧
+    (row = [] ∨ ∃ b ∈ bs, b.addr ≤ (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.SliceE.ptr)).toNat ∧
+      (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.SliceE.ptr)).toNat + GenF.Layouts.K.byteSize * row.length ≤
+        b.addr + b.size)
+```
+
+  after:
+
+```lean
+def KSliceAtH (bs : List Hole) (M : MachineState) (a : Word) (row : List Word) : Prop :=
+  M.getMem (a + BitVec.ofNat 64 GenF.Layouts.SliceE.len) = BitVec.ofNat 64 row.length ∧
+    WordsAt M (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.SliceE.ptr)) row ∧
+    (row = [] ∨ ∃ b ∈ bs, b.addr = (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.SliceE.ptr)).toNat ∧
+      (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.SliceE.ptr)).toNat + GenF.Layouts.K.byteSize * row.length ≤
+        b.addr + b.size)
+```
+
+- `MerkleC`, before:
+
+```lean
+def MerkleC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ (t : Model.TState) (bs : List Hole) (root : List (BitVec 8)) (qs : List Word), ContractXTH env p i need
+    (fun live own _ regs m => own = [] ∧
+      TranscSlotPre env live bs (regs .x2) (regs .x11) (regs .x10) GenF.Layouts.ResultVecE.byteSize t m ∧
+      DigestAtH m (regs .x12) root ∧
+      InputOk env live (regs .x2) (regs .x11) (regs .x12) GenF.Layouts.Digest.byteSize ∧
+      regs .x15 = BitVec.ofNat 64 qs.length ∧ WordsAt m (regs .x14) qs ∧
+      InputOk env live (regs .x2) (regs .x11) (regs .x14) (GenF.Layouts.K.byteSize * qs.length) ∧
+      regs .x13 ≠ 0#64)
+    (fun live _ _ regs _ _ m' live' => match (Model.TM.merkle root (regs .x13) qs (regs .x16).toNat).run t with
+      | some (rows, t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
+          PVecAtH GenF.Layouts.SliceE.byteSize (KSliceAtH bs) m' (regs .x10) rows bufs ∧
+          TranscriptAtH env m' (regs .x11) t' bs
+      | none => live'.Perm live ∧ m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.tagOffset) =
+          BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.tag)
+    (fun regs _ a =>
+      ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecE.byteSize) ∨
+        ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize))
+    (fun regs _ => merkleP (regs .x16).toNat (regs .x15).toNat) (fun regs _ => merkleD (regs .x15).toNat)
+    (fun _ _ _ _ _ => False)
+```
+
+  after:
+
+```lean
+def MerkleC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ (t : Model.TState) (bs : List Hole) (root : List (BitVec 8)) (qs : List Word), ContractXTH env p i need
+    (fun live own _ regs m => own = [] ∧
+      TranscSlotPre env live bs (regs .x2) (regs .x11) (regs .x10) GenF.Layouts.ResultVecE.byteSize t m ∧
+      DigestAtH m (regs .x12) root ∧
+      InputOk env live (regs .x2) (regs .x11) (regs .x12) GenF.Layouts.Digest.byteSize ∧
+      regs .x15 = BitVec.ofNat 64 qs.length ∧ WordsAt m (regs .x14) qs ∧ (qs = [] ∨ (regs .x14).toNat % 8 = 0) ∧
+      InputOk env live (regs .x2) (regs .x11) (regs .x14) (GenF.Layouts.K.byteSize * qs.length) ∧
+      regs .x13 ≠ 0#64)
+    (fun live _ _ regs m _ m' live' => match (Model.TM.merkle root (regs .x13) qs (regs .x16).toNat).run t with
+      | some (rows, t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
+          PVecAtH GenF.Layouts.SliceE.byteSize (KSliceAtH bs) m' (regs .x10) rows bufs ∧
+          TranscriptAtH env m' (regs .x11) t' bs ∧ proofAddr m' (regs .x11) = proofAddr m (regs .x11)
+      | none => live'.Perm live ∧ m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.tagOffset) =
+          BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.tag)
+    (fun regs _ a =>
+      ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecE.byteSize) ∨
+        ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize))
+    (fun regs _ => merkleP (regs .x16).toNat (regs .x15).toNat) (fun regs _ => merkleD (regs .x15).toNat)
+    (fun _ _ _ _ _ => False)
+```
+
+- `SumcheckC`, before:
+
+```lean
+def SumcheckC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ (t : Model.TState) (bs : List Hole) (claim : E) (eqs : List (Option E)), ContractXTH env p i need
+    (fun live own _ regs m => own = [] ∧
+      TranscSlotPre env live bs (regs .x2) (regs .x11) (regs .x10) GenF.Layouts.ResultVecEE.byteSize t m ∧
+      regs .x12 = (Model.limbs claim).1 ∧ regs .x13 = (Model.limbs claim).2 ∧ 2 ≤ (regs .x14).toNat ∧
+      regs .x16 = BitVec.ofNat 64 eqs.length ∧
+      InputOk env live (regs .x2) (regs .x11) (regs .x15) (GenF.Layouts.OptionE.byteSize * eqs.length) ∧
+      ∀ k (h : k < eqs.length),
+        OptEAtH m (regs .x15 + BitVec.ofNat 64 (GenF.Layouts.OptionE.byteSize * k)) (eqs[k].map Model.limbs))
+    (fun live _ _ regs _ _ m' live' => match (Model.TM.sumcheck claim (regs .x14).toNat eqs).run t with
+      | some ((point, c), t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
+          EVecAtH m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.VecEE.f0) (point.map Model.limbs) bufs ∧
+          EAtH m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.VecEE.f1) (Model.limbs c) ∧
+          TranscriptAtH env m' (regs .x11) t' bs
+      | none => live'.Perm live ∧ m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.tagOffset) =
+          BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.tag ∧ ¬ sumcheckFail (regs .x14).toNat eqs ([], claim) t)
+    (fun regs _ a =>
+      ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecEE.byteSize) ∨
+        ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize))
+    (fun regs _ => sumcheckP (regs .x14).toNat (regs .x16).toNat)
+    (fun regs _ => allocP (GenF.Layouts.E.byteSize * (regs .x16).toNat))
+    (fun _ _ _ regs _ => sumcheckFail (regs .x14).toNat eqs ([], claim) t)
+```
+
+  after:
+
+```lean
+def SumcheckC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ (t : Model.TState) (bs : List Hole) (claim : E) (eqs : List (Option E)), ContractXTH env p i need
+    (fun live own _ regs m => own = [] ∧
+      TranscSlotPre env live bs (regs .x2) (regs .x11) (regs .x10) GenF.Layouts.ResultVecEE.byteSize t m ∧
+      regs .x12 = (Model.limbs claim).1 ∧ regs .x13 = (Model.limbs claim).2 ∧ 2 ≤ (regs .x14).toNat ∧
+      regs .x16 = BitVec.ofNat 64 eqs.length ∧
+      InputOk env live (regs .x2) (regs .x11) (regs .x15) (GenF.Layouts.OptionE.byteSize * eqs.length) ∧
+      (eqs = [] ∨ (regs .x15).toNat % 8 = 0) ∧
+      ∀ k (h : k < eqs.length),
+        OptEAtH m (regs .x15 + BitVec.ofNat 64 (GenF.Layouts.OptionE.byteSize * k)) (eqs[k].map Model.limbs))
+    (fun live _ _ regs m _ m' live' => match (Model.TM.sumcheck claim (regs .x14).toNat eqs).run t with
+      | some ((point, c), t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
+          EVecAtH m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.VecEE.f0) (point.map Model.limbs) bufs ∧
+          EAtH m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.VecEE.f1) (Model.limbs c) ∧
+          TranscriptAtH env m' (regs .x11) t' bs ∧ proofAddr m' (regs .x11) = proofAddr m (regs .x11)
+      | none => live'.Perm live ∧ m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.tagOffset) =
+          BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.tag ∧ ¬ sumcheckFail (regs .x14).toNat eqs ([], claim) t)
+    (fun regs _ a =>
+      ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecEE.byteSize) ∨
+        ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize))
+    (fun regs _ => sumcheckP (regs .x14).toNat (regs .x16).toNat)
+    (fun regs _ => allocP (GenF.Layouts.E.byteSize * (regs .x16).toNat))
+    (fun _ _ _ regs _ => sumcheckFail (regs .x14).toNat eqs ([], claim) t)
+```
+
+- `NextScalarsC`, before:
+
+```lean
+def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ (t : Model.TState) (bs : List Hole), ContractXTH env p i need
+    (fun live own _ regs m => own = [] ∧ (∀ b ∈ bs, b ∈ live) ∧ TranscPre env (regs .x2) (regs .x11) t bs m ∧
+      DstOk env (regs .x2) (regs .x10) GenF.Layouts.ResultVecE.byteSize ∧ (regs .x10).toNat % 8 = 0 ∧
+      Apart (regs .x10) GenF.Layouts.ResultVecE.byteSize (regs .x11) GenF.Layouts.Transcript.byteSize ∧
+      Apart (regs .x10) GenF.Layouts.ResultVecE.byteSize (proofAddr m (regs .x11)) GenF.Layouts.Proof.byteSize ∧
+      OffFree env live (regs .x10) GenF.Layouts.ResultVecE.byteSize ∧
+      OffFree env live (regs .x11) GenF.Layouts.Transcript.byteSize ∧
+      OffFree env live (proofAddr m (regs .x11)) GenF.Layouts.Proof.byteSize ∧
+      ∀ b ∈ bs, Apart (BitVec.ofNat 64 b.addr) b.size (regs .x10) GenF.Layouts.ResultVecE.byteSize)
+    (fun live _ _ regs m _ m' live' => match (Model.TM.nextScalars (regs .x12).toNat).run t with
+      | some (vs, t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
+          ResultVecEAt m' (regs .x10) (some (vs.map Model.limbs)) bufs ∧ TranscriptAtH env m' (regs .x11) t' bs ∧
+          proofAddr m' (regs .x11) = proofAddr m (regs .x11)
+      | none => live'.Perm live ∧ ResultVecEAt m' (regs .x10) none [] ∧ ¬ nextScalarsFail (regs .x12).toNat t)
+    (fun regs _ a => ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecE.byteSize) ∨
+      ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize))
+    (fun regs _ => collectP (regs .x12).toNat) (fun regs _ => collectP (regs .x12).toNat)
+    (fun _ _ _ regs _ => nextScalarsFail (regs .x12).toNat t)
+```
+
+  after:
+
+```lean
+def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ (t : Model.TState) (bs : List Hole), ContractXTH env p i need
+    (fun live own _ regs m => own = [] ∧
+      TranscSlotPre env live bs (regs .x2) (regs .x11) (regs .x10) GenF.Layouts.ResultVecE.byteSize t m)
+    (fun live _ _ regs m _ m' live' => match (Model.TM.nextScalars (regs .x12).toNat).run t with
+      | some (vs, t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
+          ResultVecEAt m' (regs .x10) (some (vs.map Model.limbs)) bufs ∧ TranscriptAtH env m' (regs .x11) t' bs ∧
+          proofAddr m' (regs .x11) = proofAddr m (regs .x11)
+      | none => live'.Perm live ∧ ResultVecEAt m' (regs .x10) none [] ∧ ¬ nextScalarsFail (regs .x12).toNat t)
+    (fun regs _ a => ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecE.byteSize) ∨
+      ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize))
+    (fun regs _ => collectP (regs .x12).toNat) (fun regs _ => collectP (regs .x12).toNat)
+    (fun _ _ _ regs _ => nextScalarsFail (regs .x12).toNat t)
+```

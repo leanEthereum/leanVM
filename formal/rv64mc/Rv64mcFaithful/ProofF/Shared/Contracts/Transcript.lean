@@ -31,7 +31,7 @@
   ## Main definitions
 
   * `DuplexC`, `SampleC`, `TranscPre`, `nextScalarFail`, `NextScalarC`, `grindFail`, `GrindCheckC`
-  * `nextScalarsFail`, `collectCaps`, `collectP`, `ResultVecEAt`, `NextScalarsC`
+  * `TranscSlotPre`, `nextScalarsFail`, `collectCaps`, `collectP`, `ResultVecEAt`, `NextScalarsC`
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Repr.Transcript
@@ -119,6 +119,18 @@ def GrindCheckC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
       (fun a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.Transcript.byteSize) a)
     (fun regs _ r' _ => r' .x10 = 2 ∧ grindFail (regs .x11).toNat t)
 
+/-- **Where a heap-using transcript method's transcript and result slot lie**, for a callee whose stack pointer is
+`sp`: the transcript `t` at `a` owning `bs` (`TranscPre`), the proof's blocks in use, the transcript and its `Proof`
+off the free heap; the slot's `n` bytes at `slot` writable, 8-aligned, off the free heap, apart from the transcript,
+the `Proof` and the proof's blocks (the result's slices borrow those). -/
+def TranscSlotPre (env : EnvH) (live bs : List Hole) (sp a slot : Word) (n : Nat) (t : Model.TState)
+    (m : MachineState) : Prop :=
+  (∀ b ∈ bs, b ∈ live) ∧ TranscPre env sp a t bs m ∧ OffFree env live a GenF.Layouts.Transcript.byteSize ∧
+    OffFree env live (proofAddr m a) GenF.Layouts.Proof.byteSize ∧
+    DstOk env sp slot n ∧ slot.toNat % 8 = 0 ∧ OffFree env live slot n ∧
+    Apart slot n a GenF.Layouts.Transcript.byteSize ∧ Apart slot n (proofAddr m a) GenF.Layouts.Proof.byteSize ∧
+    ∀ b ∈ bs, Apart (BitVec.ofNat 64 b.addr) b.size slot n
+
 /-! ## `next_scalars`: a `Vec<E>` collected -/
 
 /-- `next_scalars`' failure: some step of `Model.TM.nextScalars n` fails at `absorb`'s assertion. -/
@@ -149,14 +161,8 @@ was; it stops only without `Room` for `collectP count` or at the panic (`nextSca
 `collectP count`. It writes its stack, the slot, the transcript and the heap outside the blocks in use. -/
 def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (t : Model.TState) (bs : List Hole), ContractXTH env p i need
-    (fun live own _ regs m => own = [] ∧ (∀ b ∈ bs, b ∈ live) ∧ TranscPre env (regs .x2) (regs .x11) t bs m ∧
-      DstOk env (regs .x2) (regs .x10) GenF.Layouts.ResultVecE.byteSize ∧ (regs .x10).toNat % 8 = 0 ∧
-      Apart (regs .x10) GenF.Layouts.ResultVecE.byteSize (regs .x11) GenF.Layouts.Transcript.byteSize ∧
-      Apart (regs .x10) GenF.Layouts.ResultVecE.byteSize (proofAddr m (regs .x11)) GenF.Layouts.Proof.byteSize ∧
-      OffFree env live (regs .x10) GenF.Layouts.ResultVecE.byteSize ∧
-      OffFree env live (regs .x11) GenF.Layouts.Transcript.byteSize ∧
-      OffFree env live (proofAddr m (regs .x11)) GenF.Layouts.Proof.byteSize ∧
-      ∀ b ∈ bs, Apart (BitVec.ofNat 64 b.addr) b.size (regs .x10) GenF.Layouts.ResultVecE.byteSize)
+    (fun live own _ regs m => own = [] ∧
+      TranscSlotPre env live bs (regs .x2) (regs .x11) (regs .x10) GenF.Layouts.ResultVecE.byteSize t m)
     (fun live _ _ regs m _ m' live' => match (Model.TM.nextScalars (regs .x12).toNat).run t with
       | some (vs, t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
           ResultVecEAt m' (regs .x10) (some (vs.map Model.limbs)) bufs ∧ TranscriptAtH env m' (regs .x11) t' bs ∧

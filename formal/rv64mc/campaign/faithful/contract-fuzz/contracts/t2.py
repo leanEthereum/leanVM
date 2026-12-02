@@ -71,7 +71,34 @@ def read_transcript(e, a):
     q = e.peek(a + TR_PROOF)
     cap, ptr, ln = e.peek(q), e.peek(q + 8), e.peek(q + 16)
     return {'proof': q, 'cap': cap, 'ptr': ptr, 'len': ln, 'off': e.peek(a + TR_STREAM),
+            'opening': e.peek(a + TR_OPENING),
             'checked': e.rb(a + TR_CHECKED), 'sponge': read_sponge(e, a)}
+
+
+def vec(e, a):
+    return e.peek(a), e.peek(a + 8), e.peek(a + 16)
+
+
+def proof_blocks(e, q):
+    """`ProofAtH`'s `bs`: the stream's buffer, the openings' buffer, then each phase's buffer and its paths' leaf and
+    siblings buffers (`(addr, alignSize)`, none for capacity zero)."""
+    bs = []
+
+    def buf(ptr, nbytes):
+        if nbytes:
+            bs.append((ptr, align_size(nbytes)))
+    cap, ptr, _ = vec(e, q)
+    buf(ptr, 16 * cap)
+    ocap, optr, oln = vec(e, q + 24)
+    buf(optr, 24 * ocap)
+    for i in range(min(oln, 1 << 12)):
+        pcap, pptr, pln = vec(e, optr + 24 * i)
+        buf(pptr, 56 * pcap)
+        for j in range(min(pln, 1 << 16)):
+            p = pptr + 56 * j
+            buf(e.peek(p + 8), 8 * e.peek(p))
+            buf(e.peek(p + 32), 32 * e.peek(p + 24))
+    return bs
 
 
 def transc_pre(c, a):
@@ -89,6 +116,13 @@ def transc_pre(c, a):
         return 'stream buffer unaligned (ProofAtH: InHeapB)'
     if t['off'] > t['len'] or not sponge_ok(t['sponge']):
         return 'TranscriptAtH shape'
+    if e.peek(a + TR_OPENING) > e.peek(t['proof'] + 24 + 16):
+        return 'opening_le'
+    bs = proof_blocks(e, t['proof'])
+    if any(b % 8 for b, _ in bs):
+        return 'a proof block unaligned (InHeapB)'
+    if len(set(b for b, _ in bs)) != len(bs):
+        return 'proof blocks not distinct (nodup)'
     return None
 
 
@@ -179,8 +213,9 @@ class NextScalarC(Contract):
             return 'Ok slot'
         if e.peek(a + TR_STREAM) != t['off'] + 1:
             return 'stream offset'
-        if e.peek(a + TR_PROOF) != t['proof']:
-            return 'proof reference changed'
+        if e.peek(a + TR_PROOF) != t['proof'] or e.peek(a + TR_OPENING) != t['opening'] or \
+                e.rb(a + TR_CHECKED) != t['checked']:
+            return 'proof reference, opening offset or checked changed'
         return None if sponge_eq(e, a, t['sponge']) else 'sponge differs'
 
     def out(self, c, a):
@@ -239,8 +274,9 @@ class GrindCheckC(Contract):
             return None if r[10] != OK_UNIT else 'Ok where the Model fails'
         if r[10] != OK_UNIT:
             return 'Err where the Model succeeds'
-        if e.peek(a + TR_PROOF) != t['proof']:
-            return 'proof reference changed'
+        if e.peek(a + TR_PROOF) != t['proof'] or e.peek(a + TR_OPENING) != t['opening'] or \
+                e.rb(a + TR_CHECKED) != t['checked']:
+            return 'proof reference, opening offset or checked changed'
         if e.peek(a + TR_STREAM) != t['off']:
             return 'stream offset'
         return None if sponge_eq(e, a, t['sponge']) else 'sponge differs'
@@ -328,8 +364,9 @@ class NextScalarsC(Contract):
             return 'Vec header'
         if [(e.peek(ptr + 16 * k), e.peek(ptr + 16 * k + 8)) for k in range(ln)] != vs:
             return 'scalars differ'
-        if e.peek(a + TR_PROOF) != t['proof']:
-            return 'proof reference changed'
+        if e.peek(a + TR_PROOF) != t['proof'] or e.peek(a + TR_OPENING) != t['opening'] or \
+                e.rb(a + TR_CHECKED) != t['checked']:
+            return 'proof reference, opening offset or checked changed'
         if e.peek(a + TR_STREAM) != t['off']:
             return 'stream offset'
         return None if sponge_eq(e, a, t['sponge']) else 'sponge differs'

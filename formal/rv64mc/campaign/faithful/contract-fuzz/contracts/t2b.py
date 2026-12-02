@@ -7,9 +7,9 @@
 # `absorb`'s panic for an `Err`).
 import bcmodel
 from llff import align_size
-from contracts.common import Contract, read_ok, dst_ok, apart, stop_exact, BOT, TOP, MUT
-from contracts.t2 import (read_transcript, transc_pre, next_scalar_ref, grind_ref, sample, sponge_eq, Panic,
-                          collect_p, TRANSCRIPT, PROOF, TR_STREAM, TR_OPENING, TR_CHECKED, M64)
+from contracts.common import Contract, read_ok, dst_ok, apart, stop_exact, BOT, TOP, ALLOC, ALLOC_SIZE, MUT
+from contracts.t2 import (TR_PROOF, read_transcript, transc_pre, next_scalar_ref, grind_ref, sample, sponge_eq, Panic,
+                          collect_p, proof_blocks, TRANSCRIPT, PROOF, TR_STREAM, TR_OPENING, TR_CHECKED, M64)
 from contracts.field import e_mul
 
 RESULT_VEC, RESULT_VEC_EE, OPTION_E, PATH = 24, 40, 24, 56
@@ -21,8 +21,8 @@ def alloc_p(nbytes):
 
 
 def off_free(c, a, n):
-    """`OffFree env live a n`: outside the heap, or inside one block in use at entry."""
-    if n == 0 or a + n <= BOT or TOP <= a:
+    """`OffFree env live a n`: outside the heap and the allocator's static, or inside one block in use at entry."""
+    if n == 0 or ((a + n <= BOT or TOP <= a) and (a + n <= ALLOC or ALLOC + ALLOC_SIZE <= a)):
         return True
     b = c.cap.block_at(a)
     return b is not None and a + n <= b[0] + b[1]
@@ -30,28 +30,6 @@ def off_free(c, a, n):
 
 def vec(e, a):
     return e.peek(a), e.peek(a + 8), e.peek(a + 16)
-
-
-def proof_blocks(e, q):
-    """`ProofAtH`'s `bs`: the stream's buffer, the openings' buffer, then each phase's buffer and its paths' leaf and
-    siblings buffers (`(addr, alignSize)`, none for capacity zero)."""
-    bs = []
-
-    def buf(ptr, nbytes):
-        if nbytes:
-            bs.append((ptr, align_size(nbytes)))
-    cap, ptr, _ = vec(e, q)
-    buf(ptr, 16 * cap)
-    ocap, optr, oln = vec(e, q + 24)
-    buf(optr, 24 * ocap)
-    for i in range(min(oln, 1 << 12)):
-        pcap, pptr, pln = vec(e, optr + 24 * i)
-        buf(pptr, PATH * pcap)
-        for j in range(min(pln, 1 << 16)):
-            p = pptr + PATH * j
-            buf(e.peek(p + 8), 8 * e.peek(p))
-            buf(e.peek(p + 32), 32 * e.peek(p + 24))
-    return bs
 
 
 def heap_pre(c, a, slot, slot_n):
@@ -90,7 +68,7 @@ def input_ok(c, a, n, tr):
         return 'ReadOk'
     if not off_free(c, a, n):
         return 'in the free heap'
-    if not apart(a, n, tr, TRANSCRIPT):
+    if n and not apart(a, n, tr, TRANSCRIPT):
         return 'overlaps the transcript'
     return None
 
@@ -164,6 +142,8 @@ class MerkleC(Contract):
         r = input_ok(c, rg[14], 8 * rg[15], rg[11])
         if r:
             return 'queries: ' + r
+        if rg[15] and rg[14] % 8:
+            return 'queries unaligned'
         return None if rg[13] != 0 else 'block_length 0'
 
     def snap(self, c):
@@ -197,10 +177,12 @@ class MerkleC(Contract):
             sp, sl = e.peek(ptr + 16 * k), e.peek(ptr + 16 * k + 8)
             if sl != len(words) or [e.peek(sp + 8 * j) for j in range(sl)] != words:
                 return 'slice %d differs' % k
-            if sl and not any(b <= sp and sp + 8 * sl <= b + s for b, s in proof_blocks(e, t['proof'])):
-                return 'slice %d outside the proof blocks' % k
+            if sl and not any(b == sp and sp + 8 * sl <= b + s for b, s in proof_blocks(e, t['proof'])):
+                return 'slice %d not at a proof block\'s start' % k
         if e.peek(a + TR_OPENING) != t['opening'] or e.peek(a + TR_STREAM) != t['off']:
             return 'offsets'
+        if e.peek(a + TR_PROOF) != t['proof'] or e.rb(a + TR_CHECKED) != t['checked']:
+            return 'proof reference or checked'
         return None if sponge_eq(e, a, t['sponge']) else 'sponge differs'
 
     def bufs(self, c, r):
@@ -319,6 +301,8 @@ class SumcheckC(Contract):
         r = input_ok(c, rg[15], OPTION_E * rg[16], rg[11])
         if r:
             return 'equalities: ' + r
+        if rg[16] and rg[15] % 8:
+            return 'equalities unaligned'
         if any(c.emu.peek(rg[15] + OPTION_E * k) not in (0, 1) for k in range(min(rg[16], 1 << 12))):
             return 'an Option<E> tag'
         return None if rg[14] >= 2 else 'count < 2'
@@ -354,8 +338,10 @@ class SumcheckC(Contract):
             return 'point differs'
         if (e.peek(res + 24), e.peek(res + 32)) != claim:
             return 'claim differs'
-        if e.peek(a + TR_STREAM) != t['off']:
-            return 'stream offset'
+        if e.peek(a + TR_STREAM) != t['off'] or e.peek(a + TR_OPENING) != t['opening']:
+            return 'offsets'
+        if e.peek(a + TR_PROOF) != t['proof'] or e.rb(a + TR_CHECKED) != t['checked']:
+            return 'proof reference or checked'
         return None if sponge_eq(e, a, t['sponge']) else 'sponge differs'
 
     def bufs(self, c, r):
