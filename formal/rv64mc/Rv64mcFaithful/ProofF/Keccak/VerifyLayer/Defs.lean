@@ -9,15 +9,18 @@
   (by reference) in `a5`. The post is the Model's, two-sided (`WFcommon.md` section 3) on
   `(Model.verifyLayerRust shape step claim).run t`: where it is `some (c', t')` the slot holds `Ok`'s claim `c'`
   (`KeccakClaimAtH`), whose three buffers are new and in use (the live set a permutation of them and the entry's:
-  `mu` by the inlined allocation, `point` by the first `sumcheck`, `weights` by `linear_transpose`), and the transcript is at `t'`; where it is `none` the slot's first
+  `mu` by the inlined allocation, `point` by the first `sumcheck`, `weights` by `linear_transpose`), and the
+  transcript is at `t'`; where it is `none` the slot's first
   word is `Err`'s niche and the live set is the entry's. The heap shape is `alloc` (`ContractTH`, owning nothing):
   every other block the call or its callees allocate is freed on every path (17 `deallocate` sites).
 
   **What `Pre` excludes** (the map's section 6): every panic on announced data. `claim.mu` has 16 elements (the
-  sixteen `mu[i]` bounds checks), `64 ≤ claim.weights.length` (`weights[z]`, `z < 64`),
+  sixteen `mu[i]` bounds checks), `claim.weights.length = 1600` (`weights[z]`, `z < 64`, and closure 3's
+`chunks(64)`, whose short last chunk would stop `dot` at its `assert_eq!`: review of K2 statements, C2),
   `4 ≤ log_steps ≤ claim.point.length + 4` (`point[pack_bits..]`), `step < depth ≤ 24` (the round constant's index
   `depth (seg + 1) - step - 1 < 24`; and the inlined `segments()`, which differs from `Model.KeccakShape.segments`
-  above `depth = 24`), `claim.point.length < 2^59` (`24 point.len` does not overflow). The callees' results bound
+  above `depth = 24`), `claim.point.length < 2^59` (`24 point.len` does not overflow), and
+`claim.point.length - pack_bits < 59` (`eq_kernel`'s bound on its point, M2). The callees' results bound
   the rest (`product`'s 47 scalars, `t`'s 3, `local`'s 11). The stop is then T's exact shape (`ContractXTH`): an
   allocation's failure without room, or a transcript callee's panic at `absorb` (`vlFail`, the Model's failure by
   panic), which needs nothing of the ground challenge from `verify_keccak`.
@@ -33,7 +36,8 @@
   of 1,600; for each later claim the previous call's result: `mu = instance_weights(s)` (16), `point` the first
   sumcheck's (`claim.point.length` coordinates), `weights = linear_transpose(..)` (1,600), so the lengths are
   invariant along the loop (`Model.KeccakSized` plus `|mu| = 16`). `point.length < 2^59` from the instance's slice
-  in memory (`ESliceH`: its bytes in a window).
+  in memory (`ESliceH`: its bytes in a window); `point.length - pack_bits` is `segment_bits`, at most 5. The
+  transcript is a local of `verify_execution`, on the caller's stack at both sites (C3).
 
   ## Main definitions
 
@@ -58,7 +62,8 @@ conditions under which no panic is reachable on the claim (the module docstring)
 def VlArgs (shape : Model.KeccakShape) (step : Nat) (c : KeccakClaim) (regs : Reg → Word) : Prop :=
   regs .x12 = BitVec.ofNat 64 shape.logSteps ∧ regs .x13 = BitVec.ofNat 64 shape.depth ∧
     regs .x14 = BitVec.ofNat 64 step ∧ shape.depth ≤ 24 ∧ step < shape.depth ∧ 4 ≤ shape.logSteps ∧
-    shape.logSteps ≤ c.point.length + 4 ∧ c.point.length < 2 ^ 59 ∧ c.mu.length = 16 ∧ 64 ≤ c.weights.length
+    shape.logSteps ≤ c.point.length + 4 ∧ c.point.length < 2 ^ 59 ∧ c.point.length - (shape.logSteps - 4) < 59 ∧
+    c.mu.length = 16 ∧ c.weights.length = 1600
 
 /-- **`verify_layer`'s precondition**, for the transcript state `t`, the shape, the step and the claim `c` whose
 buffers are the blocks `cbs`:
@@ -67,11 +72,13 @@ buffers are the blocks `cbs`:
   pointer it requires there);
 * the transcript `t` at `a1` owning `bs` through its proof, and the slot, as T's heap-using transcript methods ask
   them (`TranscSlotPre`: the transcript writable and off the free heap, its proof's blocks in use, the slot
-  8-aligned, writable, off the free heap and apart from the transcript, the `Proof` and its blocks);
+  8-aligned, writable, off the free heap and apart from the transcript, the `Proof` and its blocks); moreover the
+  transcript's 360 bytes on the caller's stack (C3: inside a block in use, the call's own writes to the sponge would
+  break every cut's `Heap`, which keeps the entry's blocks);
 * the claim's header (88 bytes): 8-aligned, readable, on the caller's stack or inside a block in use (`StableAt`,
   so that no allocation or store of the call reaches it), apart from the slot and the transcript; the claim
-  `KeccakClaimAtH`, its blocks in use (so no allocation of the call hands them out) and 8-aligned (the code reads
-  its buffers by doublewords);
+  `KeccakClaimAtH`, its blocks in use (so no allocation of the call hands them out), 8-aligned (the code reads
+  its buffers by doublewords) and apart from the transcript;
 * the scalars and the shape (`VlArgs`). -/
 def VlPre (env : EnvH) (t : Model.TState) (bs : List Hole) (shape : Model.KeccakShape) (step : Nat) (c : KeccakClaim)
     (cbs : List Hole) (live own : List Hole) (_τ : Nat) (regs : Reg → Word) (m : MachineState) : Prop :=
@@ -79,13 +86,15 @@ def VlPre (env : EnvH) (t : Model.TState) (bs : List Hole) (shape : Model.Keccak
     ((regs .x10).toNat % 8 = 0 ∧ (regs .x2).toNat ≤ (regs .x10).toNat ∧
       (regs .x10).toNat + GenF.Layouts.ResultKeccakClaim.byteSize ≤ 0xc0000000) ∧
     TranscSlotPre env live bs (regs .x2) (regs .x11) (regs .x10) GenF.Layouts.ResultKeccakClaim.byteSize t m ∧
+    ((regs .x2).toNat ≤ (regs .x11).toNat ∧ (regs .x11).toNat + GenF.Layouts.Transcript.byteSize ≤ 0xc0000000) ∧
     (ReadOk env (regs .x2) (regs .x15) GenF.Layouts.KeccakClaim.byteSize ∧
       StableAt live (regs .x2) (regs .x15) GenF.Layouts.KeccakClaim.byteSize ∧
       Spec.Transcript.Apart (regs .x15) GenF.Layouts.KeccakClaim.byteSize (regs .x10)
         GenF.Layouts.ResultKeccakClaim.byteSize ∧
       Spec.Transcript.Apart (regs .x15) GenF.Layouts.KeccakClaim.byteSize (regs .x11)
         GenF.Layouts.Transcript.byteSize ∧
-      KeccakClaimAtH m (regs .x15) c cbs ∧ (∀ b ∈ cbs, b ∈ live) ∧ ∀ b ∈ cbs, b.addr % 8 = 0) ∧
+      KeccakClaimAtH m (regs .x15) c cbs ∧ (∀ b ∈ cbs, b ∈ live) ∧ (∀ b ∈ cbs, b.addr % 8 = 0) ∧
+      ∀ b ∈ cbs, Spec.Transcript.Apart (BitVec.ofNat 64 b.addr) b.size (regs .x11) GenF.Layouts.Transcript.byteSize) ∧
     VlArgs shape step c regs
 
 /-- `verify_layer`'s first check (step 1), as `Model.verifyLayerRust` makes it after `next_scalars(47)`. -/

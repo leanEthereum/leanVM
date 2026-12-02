@@ -10,8 +10,9 @@
 # `vl-cut-proj` (the projected accumulator's reference off by one term).
 from contracts.common import Contract, in_window, dst_ok, read_ok, stop_exact, MUT, STACKLIM, STACKTOP
 from contracts.k2_pending import vl_fail
-from contracts.t2 import collect_p
-from contracts.t2b import heap_pre, sumcheck_p
+from contracts.t2 import collect_p, read_transcript, sponge_eq, next_scalar_ref, grind_ref, sample, Panic
+from contracts.t2b import heap_pre, sumcheck_p, sumcheck_ref, next_scalars, poly_eval, grinding_bits, Err
+import copy
 from contracts.field import e_mul
 from contracts.k1_lineartranspose import linear_transpose
 from contracts.k1_laneweights import lane_weights
@@ -128,6 +129,167 @@ def claim_at(e, a):
                 value=(e.peek(a + 72), e.peek(a + 80)))
 
 
+import os as _os
+import re as _re
+
+_ROOT = _os.path.normpath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../../../..'))
+
+
+def _link_data():
+    """`VlDataAt`'s fifteen regions at the image's link: `(addr, words)` of each `d_c<n>_..` reference of
+    `verify_layer`'s link (`Rv64mc/GenF/Link/Verifier/Keccak.lean`)."""
+    out, on = [], False
+    for line in open(_os.path.join(_ROOT, 'Rv64mc/GenF/Link/Verifier/Keccak.lean')):
+        if line.startswith('namespace Rv64mc.GenF.Verifier.Keccak.VerifyLayer'):
+            on = True
+        elif line.startswith('end Rv64mc.GenF.Verifier.Keccak.VerifyLayer'):
+            break
+        m = _re.match(r'\s+d_c(\d+)_[0-9a-f]+ := ⟨[^,]+, [^,]+, (0x[0-9a-f]+)#64⟩', line) if on else None
+        if m and len(out) < 15:
+            out.append((int(m.group(2), 16), int(m.group(1)) // 8))
+    return out
+
+
+DATA = _link_data()
+
+
+def data_words(e):
+    return {a + 8 * k: e.peek(a + 8 * k) for a, n in DATA for k in range(n)}
+
+
+def stable_at(live, sp, a, n):
+    """`StableAt live sp a n` (`HdrAtN live [] sp a n`): 8-aligned, on the caller's stack or inside a block in use."""
+    return a % 8 == 0 and ((sp <= a and a + n <= STACKTOP) or any(b <= a and a + n <= b + z for b, (z, _) in
+                                                                   live.items()))
+
+
+def vl_trace(e, tr, point):
+    """The Model's transcript at each step of `verifyLayerRust` (`t` at the entry, `t1` after `next_scalars(47)`,
+    `t2` after `grind_check` and `sample`, `t3`, `t4` after the two `sumcheck`s, `t5` after `next_scalars(3)`, `tf`
+    after the second `grind_check` and `sample`), as far as the run gets, and how it ends: `ok`, `err` (a callee's
+    `Err`) or `panic` (`absorb`'s assertion). The checks between the calls do not change the transcript."""
+    t = copy.deepcopy(read_transcript(e, tr))
+    st = {'t': copy.deepcopy(t)}
+    try:
+        product = next_scalars(e, t, 47)
+        st['t1'] = copy.deepcopy(t)
+        if grind_ref(e, t, grinding_bits(46)) == 'err':
+            return st, 'err'
+        s = sample(t['sponge'])
+        st['t2'] = copy.deepcopy(t)
+        k, pt, v1 = sumcheck_ref(e, t, poly_eval(product, s), 3, list(point))
+        if k != 'ok':
+            return st, k
+        st['t3'] = copy.deepcopy(t)
+        st['point'], st['v1'] = pt, v1
+        k, lp, v2 = sumcheck_ref(e, t, v1, 4, [None] * 11)
+        if k != 'ok':
+            return st, k
+        st['t4'] = copy.deepcopy(t)
+        st['local'], st['v2'] = lp, v2
+        next_scalars(e, t, 3)
+        st['t5'] = copy.deepcopy(t)
+        if grind_ref(e, t, grinding_bits(2)) == 'err':
+            return st, 'err'
+        sample(t['sponge'])
+        st['tf'] = copy.deepcopy(t)
+    except Panic:
+        return st, 'panic'
+    except Err:
+        return st, 'err'
+    return st, 'ok'
+
+
+def _call(cap):
+    """The current `verify_layer` frame and its contract call's snapshot, or `(f, None)`."""
+    f = cap.stack[-1]
+    for cc in f.cons or []:
+        if cc.con.name == 'VerifyLayerC' and cc.data is not None:
+            return f, cc.data
+    return f, None
+
+
+def ns_d(n):
+    return collect_p(n)
+
+
+def ek_d(n):
+    return align_size(16 * (1 << n))
+
+
+def spent_of(d, n):
+    """The `spent` charges of the cuts' `Base` (`Cuts.lean`), cumulative, step `n` of: `nsD 47`, `ekD (npt - pb)`,
+    `alignSize 256`, `alignSize (24 npt)`, `scD npt`, then `spentL`'s `scD 11 + nsD 3 + ekD 6 + ekD 5`, then
+    `nwP 0 1600 + ltP`."""
+    npt, pb = d['npoint'], d['log_steps'] - 4
+    parts = [ns_d(47), ek_d(max(0, npt - pb)), align_size(256), align_size(24 * npt), align_size(16 * npt),
+             align_size(16 * 11) + ns_d(3) + ek_d(6) + ek_d(5), 2 * align_size(16 * 1600)]
+    return sum(parts[:n])
+
+
+def base_ok(cap, f, d, n, cut, extra=0):
+    """`Base`'s heap and static parts (`sp`, the saved slots and the proof reference are `common`'s; `FrameW` is
+    capture's continuous frame check of the call in flight): the entry's blocks all in use with their sizes and
+    words, every other block in use the call's own, ending at most `spent` above `τ`, the top too; the static data's
+    words as at the entry; `M.code` unchanged (the emulator faults on a store into code)."""
+    spent = spent_of(d, n) + extra
+    live, live0, tau = cap.live, d['live0'], d['tau']
+    for b, (z, _) in live0.items():
+        if b not in live or live[b][0] != z:
+            return 'Heap: an entry block was freed or changed'
+    for b, (z, q) in live.items():
+        if b in live0:
+            continue
+        if b + z > tau + spent:
+            return 'Heap: a block of the call ends above tau + spent (%d)' % n
+    if cap.hi > tau + spent:
+        return 'Heap: the top above tau + spent (%d)' % n
+    if cut not in d['seen']:
+        d['seen'].add(cut)
+        for b, (z, _) in live0.items():
+            h = hash(cap.get_bytes(b, z))
+            if d['hash0'].setdefault(b, h) != h:
+                return 'Heap: a word of an entry block changed'
+    if data_words(cap) != d['data0']:
+        return 'Static: a data word changed'
+    return None
+
+
+def tr_ok(cap, f, d, stage):
+    """`Tr`: the transcript at the Model's state `stage` (sponge, stream and opening offsets, `checked`, the proof
+    reference)."""
+    want = d['states'].get(stage)
+    if want is None:
+        return 'Tr: the Model does not reach %s' % stage
+    got = read_transcript(cap, f.regs[11])
+    for k in ('proof', 'off', 'opening', 'checked'):
+        if got[k] != want[k]:
+            return 'Tr: %s %r, want %r at %s' % (k, got[k], want[k], stage)
+    return None if sponge_eq(cap, f.regs[11], want['sponge']) else 'Tr: sponge differs at %s' % stage
+
+
+# The cuts' `Base` charge (step of `spent_of`) and `Tr` stage, by label (`Cuts.lean`); `None`: no `Tr`.
+SHAPE = {74: (1, 't1'), 300: (1, 't1'), 421: (2, 't1'), 449: (2, 't1'), 361: (2, 't1'), 459: (2, 't1'),
+         465: (2, 't1'), 1193: (2, 't1'), 549: (2, 't1'), 627: (2, 't2'), 684: (2, 't2'), 764: (3, 't2'),
+         857: (3, 't2'), 1093: (3, 't2'), 1185: (3, 't2'), 1249: (4, 't2'), 1257: (4, 't2'),
+         1351: (6, 't5'), 1589: (6, 't5'), 1444: (6, None), 1658: (7, 'tf')}
+
+
+def checked_parts(label, pred):
+    """A cut's predicate with `Base`'s and `Tr`'s parts (`base_ok`, `tr_ok`) at its charge and stage."""
+    n, stage = SHAPE[label]
+
+    def full(cap):
+        r = pred(cap)
+        if r:
+            return r
+        f, d = _call(cap)
+        if d is None:
+            return None
+        return first(base_ok(cap, f, d, n, label), tr_ok(cap, f, d, stage) if stage else None)
+    return full
+
+
 class VerifyLayerC(Contract):
     name = 'VerifyLayerC'
     modules = (MOD,)
@@ -139,8 +301,8 @@ class VerifyLayerC(Contract):
         a0, tr, log_steps, depth, step, ca = x[10], x[11], x[12], x[13], x[14], x[15]
         if not (a0 % 8 == 0 and sp <= a0 and a0 + 88 <= STACKTOP):
             return 'slot'
-        if not (tr % 8 == 0 and dst_ok(sp, tr, 360) and read_ok(sp, tr, 360)):
-            return 'transcript'
+        if not (tr % 8 == 0 and sp <= tr and tr + 360 <= STACKTOP):
+            return 'transcript not on the caller\'s stack (C3)'
         f = heap_pre(c, tr, a0, 88)
         if f:
             return 'TranscSlotPre: ' + f
@@ -149,8 +311,13 @@ class VerifyLayerC(Contract):
         if not (depth <= 24 and step < depth and 4 <= log_steps):
             return 'shape: log_steps %d depth %d step %d' % (log_steps, depth, step)
         mu_len, pt_len, w_len = e.peek(ca + 16), e.peek(ca + 40), e.peek(ca + 64)
-        if mu_len != 16 or w_len < 64 or not log_steps <= pt_len + 4 or pt_len >= 1 << 59:
+        w_want = 1601 if 'vl-pre-weights' in MUT else 1600
+        if mu_len != 16 or w_len != w_want or not log_steps <= pt_len + 4 or pt_len >= 1 << 59:
             return 'claim lengths mu %d point %d weights %d' % (mu_len, pt_len, w_len)
+        if pt_len - (log_steps - 4) >= 59:
+            return 'point tail (M2)'
+        if not stable_at(c.cap.live, sp, ca, 88):
+            return 'claim header not StableAt'
         live = c.cap.live
         for off, n in ((0, mu_len), (24, pt_len), (48, w_len)):
             cap, ptr = e.peek(ca + off), e.peek(ca + off + 8)
@@ -158,14 +325,19 @@ class VerifyLayerC(Contract):
                 return 'claim vec %d' % off
             if cap and (ptr not in live or live[ptr][0] != align_size(16 * cap)):
                 return 'claim buffer %d is not a block in use of its size' % off
+            if cap and not (ptr + align_size(16 * cap) <= tr or tr + 360 <= ptr):
+                return 'claim buffer %d meets the transcript' % off
         return None
 
     def snap(self, c):
         x, e = c.regs, c.emu
         cl = claim_at(e, x[15])
         pt = cl['point'][2] or []
+        states, outcome = vl_trace(e, x[11], pt)
         return dict(claim=cl, log_steps=x[12], depth=x[13], step=x[14], checked=e.rb(x[11] + 352) & 1,
-                    npoint=e.peek(x[15] + 40), proof0=e.peek(x[11] + 328), fail=vl_fail(c, x[11], pt))
+                    npoint=e.peek(x[15] + 40), proof0=e.peek(x[11] + 328), fail=vl_fail(c, x[11], pt),
+                    live0=dict(c.cap.live), seq0=c.cap.seq, tau=c.tau, data0=data_words(e), states=states,
+                    outcome=outcome, seen=set(), hash0={})
 
     def P(self, c):
         return vl_p(c.regs[12], c.emu.peek(c.regs[15] + 40))
@@ -190,7 +362,7 @@ class VerifyLayerC(Contract):
 
     def stop(self, c, x, mem):
         d = c.data or {}
-        return stop_exact(c, x, self.P(c), bool(d.get('fail')))
+        return stop_exact(c, x, self.P(c), bool(d.get('fail')) and 'vl-stop-nofail' not in MUT)
 
     def post(self, c, r):
         d, e, a0 = c.data, c.emu, c.regs[10]
@@ -588,13 +760,47 @@ def cut_fill_done(cap):
     return kappa_ok(cap, KSLOTS, KREGS1249)
 
 
+def buf_ok(cap, ptr, nbytes):
+    """`BufH ptr n b`: no block for `n = 0`, else the block in use at `ptr` of `alignSize n` bytes."""
+    if nbytes == 0:
+        return True
+    b = cap.live.get(ptr)
+    return b is not None and b[0] == align_size(nbytes)
+
+
+def ebuf_ok(cap, ptr, cp, xs):
+    """`EBuf M ptr cap xs b`: the buffer, `|xs| <= cap`, `xs`'s limbs from `ptr`."""
+    return buf_ok(cap, ptr, 16 * cp) and len(xs) <= cp and read_es(cap, ptr, len(xs)) == xs
+
+
+def check1_ok(d):
+    """`PC`: the product's check passed, or the transcript is unchecked (`whenChecked`)."""
+    k = d.get('k', {})
+    if not d['checked']:
+        return True
+    if 'product' not in k or 'iota' not in k:
+        return False
+    mu, val = d['claim']['mu'][2], d['claim']['value']
+    return xor(projected(mu, k['product']), emul(k['iota'], esum(mu))) == val
+
+
 def cut_grind(cap):
-    """Label 549, `grind_check(3)`'s call: `x9` the transcript, `x8` the result slot, the product's header in
-    `x18` (cap), `x22` (ptr), `x20` (len)."""
-    f, _ = _frame(cap)
+    """Label 549, `grind_check(3)`'s call, on the checked and the unchecked path (C9: no slot written only on the
+    checked path): `x9` the transcript, `x8` the result slot, the product's buffer at `(x22, x18)` with its 47
+    scalars, `x20 = 47`, `depth` at `0x208`, the claim at `0x60`, the product's check passed or skipped (`PC`)."""
+    f, d = _call(cap)
     x = cap.x
-    return first(common(cap, f), regs(cap, {9: f.regs[11], 8: f.regs[10], 20: 47}),
-                 None if x[22] == cap.peek(x[2] + 0x58) or x[22] != 0 else 'product ptr')
+    r = first(common(cap, f), regs(cap, {9: f.regs[11], 8: f.regs[10], 20: 47}),
+              slots(cap, {0x208: f.regs[13], 0x60: f.regs[15]}))
+    if r or d is None:
+        return r
+    want = d['states'].get('t1')
+    if want is None:
+        return 'the Model fails before label 549'
+    if not buf_ok(cap, x[22], 16 * x[18]) or x[18] < 47:
+        return 'Prod: the product\'s buffer'
+    return None if check1_ok(d) else 'PC: the product\'s check failed or was not recorded'
+
 
 
 def cut_powers_head(cap):
@@ -756,13 +962,27 @@ def cut_sumcheck1(cap):
     r = kappa_ok(cap, KSLOTS, KREGS)
     if r:
         return r
+    _, d = _call(cap)
     if cap.peek(sp + 0x2b0) == M64:
         if k is not None:
             k['callee_err'] = 'sumcheck 1'
+        if d is not None:
+            if 't3' in d['states'] or d['outcome'] == 'panic':
+                return 'C1267: Err where the Model\'s first sumcheck succeeds or panics'
+            return base_ok(cap, f, d, 4, 1267)
         return None
     if k is not None:
         k['point'] = read_es(cap, cap.peek(sp + 0x2b8), cap.peek(sp + 0x2c0))
-    return None
+    if d is None:
+        return None
+    if 't3' not in d['states']:
+        return 'C1267: Ok where the Model\'s first sumcheck fails'
+    pt, v1 = d['states']['point'], d['states']['v1']
+    if not ebuf_ok(cap, cap.peek(sp + 0x2b8), cap.peek(sp + 0x2b0), pt) or cap.peek(sp + 0x2c0) != len(pt):
+        return 'C1267: the point\'s buffer at 0x2b0 to 0x2c0'
+    if (cap.peek(sp + 0x2c8), cap.peek(sp + 0x2d0)) != v1:
+        return 'C1267: v1 at 0x2c8, 0x2d0'
+    return first(base_ok(cap, f, d, 5, 1267), tr_ok(cap, f, d, 't3'))
 
 
 def cut_layer(cap):
@@ -784,6 +1004,9 @@ def cut_layer(cap):
         k['t'] = read_es(cap, x[25], 3) if x[24] == 3 else None
         k['at_local'] = (x[10], x[11])
         k['value2'] = (cap.peek(sp + 0x160), cap.peek(sp + 0x128))
+    _, d = _call(cap)
+    if d is not None and (cap.peek(sp + 0x160), cap.peek(sp + 0x128)) != d['states'].get('v2'):
+        return 'v2 at 0x160, 0x128'
     return None
 
 
@@ -796,6 +1019,9 @@ def cut_sample(cap):
     if r:
         return r
     sp = x[2]
+    _, d = _call(cap)
+    if d is not None and cap.peek(sp + 0x160) != (d['states'].get('v2') or (None,))[0]:
+        return "Bufs: v2's low limb at 0x160"
     if k is not None:
         k['t'] = read_es(cap, x[25], 3)
         k['eq_z'] = read_es(cap, cap.peek(sp + 0x270), cap.peek(sp + 0x278))
@@ -830,27 +1056,125 @@ def cut_ok_drops(cap):
 def cut_layer_fail(cap):
     """Label 1444: `x20` the result, `x18` the product's capacity, `x22` its pointer, `x23` the point's capacity,
     `0x238` the point's length."""
-    f, _ = _frame(cap)
+    f, d = _call(cap)
     x, sp = cap.x, cap.x[2]
     return first(common(cap, f), regs(cap, {20: f.regs[10], 18: cap.peek(sp + 0x50), 22: cap.peek(sp + 0x58)}),
-                 point_cap_ok(cap), None if cap.peek(sp + 0x238) == cap.peek(f.regs[15] + 40) else '0x238')
+                 point_cap_ok(cap), None if cap.peek(sp + 0x238) == cap.peek(f.regs[15] + 40) else '0x238',
+                 None if d is None or (cap.peek(sp + 0x160), cap.peek(sp + 0x128)) == d['states'].get('v2')
+                 else 'v2 at 0x160, 0x128')
 
 
-def cut_err_tag(name, reg):
-    """A forwarded `Err` (labels 1487, 1508): the niche in `x<reg>`."""
+def model_none(d):
+    """The Model's `none` on the call: a callee's `Err` or panic (`vl_trace`), or a failed check (the cuts' records)."""
+    k = d.get('k', {})
+    if d['outcome'] != 'ok' or not check1_ok(d):
+        return True
+    if d['checked'] and 'at_local' in k and k.get('t'):
+        kappa, t = esum(k['mu']), k['t']
+        if emul(k['at_local'], xor(emul(kappa, t[0]), emul(xor(kappa, t[1]), t[2]))) != k['value2']:
+            return True
+    return False
+
+
+def err_ok(cap, f, d, n, extra=0, tag=True):
+    """`ErrSt` (`tag`: the slot's niche stored) or `ErrSt0` (`0x48` the slot's address): the Model's `none` without
+    a panic (`¬ vlFail`), and `Base` at `spent_of(n) + extra`."""
+    if not model_none(d):
+        return 'ErrSt: the Model succeeds'
+    if d['fail'] or d['outcome'] == 'panic':
+        return 'ErrSt: vlFail holds'
+    if tag and cap.peek(f.regs[10]) != M64:
+        return 'ErrSt: the slot\'s tag'
+    if not tag and cap.peek(cap.x[2] + 0x48) != f.regs[10]:
+        return 'ErrSt0: 0x48'
+    return base_ok(cap, f, d, n, ('err', n, extra), extra)
+
+
+def err_bufs(cap, f, d):
+    """The forwarded `Err`s' buffers to free: the product (`0x50`, `0x58`), `mu` (`0x38`, 256 bytes),
+    `equalities` (`0x210`, `24 npt`), the allocator's slots, the point's length at `0x238`."""
+    sp, npt = cap.x[2], d['npoint']
+    if not buf_ok(cap, cap.peek(sp + 0x58), 16 * cap.peek(sp + 0x50)):
+        return 'the product\'s buffer'
+    if not buf_ok(cap, cap.peek(sp + 0x38), 256):
+        return 'mu\'s buffer'
+    if not buf_ok(cap, cap.peek(sp + 0x210), 24 * npt):
+        return 'equalities\' buffer'
+    if (cap.peek(sp + 8), cap.peek(sp + 0x10)) != (0xa0002008, 0xa0002010):
+        return 'allocator slots'
+    return None if cap.peek(sp + 0x238) == npt else '0x238'
+
+
+def cut_err_fwd(name, n, extra, more):
+    """A forwarded `Err` (labels 1487, 1497, 1508, `ErrSt0`): the Model's `none` without a panic, `0x48` the slot,
+    the buffers still to free (`err_bufs` and `more`), before the tag's store (C8)."""
     def pred(cap):
         f, k = _frame(cap)
         if k is not None:
             k.setdefault('callee_err', name)
-        sp = cap.x[2]
-        return first(common(cap, f), regs(cap, {reg: M64} if reg is not None else {}),
-                     None if (cap.peek(sp + 8), cap.peek(sp + 0x10)) == (0xa0002008, 0xa0002010) else 'allocator slots')
+        r = common(cap, f)
+        if r:
+            return r
+        _, d = _call(cap)
+        if d is None:
+            return None
+        return first(err_ok(cap, f, d, n, extra, tag=False), err_bufs(cap, f, d), more(cap))
+    return pred
+
+
+def more1487(cap):
+    return None if cap.x[22] == M64 and 'vl-errcut-tag' not in MUT else 'x22 the niche'
+
+
+def more1497(cap):
+    return None if buf_ok(cap, cap.x[24], 16 * cap.x[23]) else 'the point\'s buffer (x24, x23)'
+
+
+def more1508(cap):
+    x, sp = cap.x, cap.x[2]
+    if x[10] != M64:
+        return 'x10 the niche'
+    if not buf_ok(cap, cap.peek(sp + 0x170), 16 * x[23]):
+        return 'the point\'s buffer (0x170, x23)'
+    return None if buf_ok(cap, cap.peek(sp + 0x180), 16 * cap.peek(sp + 0x178)) else 'local\'s buffer'
+
+
+def cut_ladder(n):
+    """The ladder (labels 1519, 1529, 1539, 1561; `Ladder n`): `ErrSt`, the product's buffer at `(x22, x18)`
+    from registers only (C9: label 557 enters with neither slot written), above the last step `x8`, `x9` the
+    allocator's, and per step the buffers still to free."""
+    def pred(cap):
+        f, _ = _frame(cap)
+        r = common(cap, f)
+        if r:
+            return r
+        _, d = _call(cap)
+        if d is None:
+            return None
+        x, sp = cap.x, cap.x[2]
+        r = err_ok(cap, f, d, 7)
+        if r:
+            return r
+        if not buf_ok(cap, x[22], 16 * x[18]):
+            return 'Ladder: the product\'s buffer (x22, x18)'
+        if n and (x[8], x[9]) != (0xa0002008, 0xa0002010):
+            return 'Ladder: x8, x9'
+        if n >= 1:
+            if not buf_ok(cap, cap.peek(sp + 0x38), 256) or not buf_ok(cap, cap.peek(sp + 0x210), 24 * d['npoint']):
+                return 'Ladder: mu or equalities'
+            if x[19] != d['npoint']:
+                return 'Ladder: x19'
+        if n >= 2 and not buf_ok(cap, x[24], 16 * x[23]):
+            return 'Ladder: the point (x24, x23)'
+        if n >= 3 and not buf_ok(cap, cap.peek(sp + 0x180), 16 * x[20]):
+            return 'Ladder: local (0x180, x20)'
+        return None
     return pred
 
 
 def light(label, want_regs=None):
     """A cut whose content the Lean predicate states and the proofs check; here the frame's common part and the
-    registers given as functions of the entry registers."""
+    registers given as functions of the entry registers (`Base`'s and `Tr`'s parts added by `checked_parts`)."""
     def pred(cap):
         f, _ = _frame(cap)
         r = common(cap, f)
@@ -863,11 +1187,21 @@ def light(label, want_regs=None):
 
 
 def cut_err(name):
+    """`next_scalars(47)`'s `Err` (label 333) and the first `grind_check`'s (label 555): the Model's `none` and no
+    panic, recorded for the post."""
     def pred(cap):
         f, k = _frame(cap)
         if k is not None:
             k.setdefault('callee_err', name)
-        return common(cap, f)
+        r = common(cap, f)
+        if r:
+            return r
+        _, d = _call(cap)
+        if d is None:
+            return None
+        if d['outcome'] != 'err' or d['fail']:
+            return 'a callee\'s Err where the Model does not fail by Err'
+        return None
     return pred
 
 
@@ -896,16 +1230,20 @@ CUTS = {
     'vl-fill-done': (MOD, pc(1257), cut_fill_done),
     'vl-ok-drops': (MOD, pc(1658), cut_ok_drops),
     'vl-layer-fail': (MOD, pc(1444), cut_layer_fail),
-    'vl-ladder-local': (MOD, pc(1519), light(1519, {8: lambda e: 0xa0002008, 9: lambda e: 0xa0002010})),
-    'vl-ladder-point': (MOD, pc(1529), light(1529, {8: lambda e: 0xa0002008, 9: lambda e: 0xa0002010})),
-    'vl-ladder-eqs': (MOD, pc(1539), light(1539, {8: lambda e: 0xa0002008, 9: lambda e: 0xa0002010})),
-    'vl-ladder-product': (MOD, pc(1561), light(1561)),
+    'vl-ladder-local': (MOD, pc(1519), cut_ladder(3)),
+    'vl-ladder-point': (MOD, pc(1529), cut_ladder(2)),
+    'vl-ladder-eqs': (MOD, pc(1539), cut_ladder(1)),
+    'vl-ladder-product': (MOD, pc(1561), cut_ladder(0)),
     'vl-err-scalars': (MOD, pc(333), cut_err('next_scalars 47')),
     'vl-err-grind': (MOD, pc(555), cut_err('grind_check')),
-    'vl-err-sumcheck1': (MOD, pc(1487), cut_err_tag('sumcheck 1', 22)),
-    'vl-err-sumcheck2': (MOD, pc(1497), cut_err_tag('sumcheck 2', None)),
-    'vl-err-scalars3': (MOD, pc(1508), cut_err_tag('next_scalars 3', 10)),
+    'vl-err-sumcheck1': (MOD, pc(1487), cut_err_fwd('sumcheck 1', 4, 0, more1487)),
+    'vl-err-sumcheck2': (MOD, pc(1497), cut_err_fwd('sumcheck 2', 5, 0, more1497)),
+    'vl-err-scalars3': (MOD, pc(1508), cut_err_fwd('next_scalars 3', 5, align_size(16 * 11), more1508)),
 }
+for _name, (_m, _pc, _p) in list(CUTS.items()):
+    _l = (_pc - BASE) // 4
+    if _l in SHAPE:
+        CUTS[_name] = (_m, _pc, checked_parts(_l, _p))
 for _i, _l in enumerate(JOINS):
     CUTS['vl-join-%d' % _i] = (MOD, pc(_l), diamond(_i))
 

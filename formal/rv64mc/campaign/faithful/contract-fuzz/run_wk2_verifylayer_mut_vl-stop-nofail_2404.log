@@ -1,0 +1,6 @@
+wk2_verifylayer.py /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words ground --mutate vl-stop-nofail
+scenario ground: halt 2, 9s; VerifyLayerC {'calls': 1, 'pre_fail': 0, 'fail': 1, 'inflight': 1, 'conv': 0}; cut failures 0
+  stop at Verifier.Keccak.VerifyKeccak ra 80022bec: stops with Room at P 55792 and no Model failure; args bffff3a0 bffff928 9 c; stack Verifier.Keccak.VerifyKeccak > Verifier.Keccak.VerifyLayer > Verifier.Transcript.Transcript.NextScalars > Core.Panicking.PanicFmt > VerifierRv64.Halt
+  visits: 
+summary: 1 scenarios, 1 failures
+rc=1
