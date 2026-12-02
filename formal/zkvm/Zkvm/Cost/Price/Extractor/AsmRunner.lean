@@ -5,7 +5,7 @@ public import Zkvm.Cost.Price.Extractor.AsmKeccak
 /-!
 # Price models: the candidate run
 
-The models (`AsmKit.lean`) of `AS/Fast/Runner.lean` and of what a step calls (the cells' closures,
+The models (`AsmKit.lean`) of `Zkvm/Extraction/AgreementSet/Fast/Runner.lean` and of what a step calls (the cells' closures,
 `cellOfLaneM`, `stateOfCellsD`, `cellLanes`, `cellsOfState`, `keccakInputCellOffset`,
 `Registers.next`, `derefSource`, `memoryVec`, `stepCapLite`, the final registers).
 

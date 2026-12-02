@@ -27,7 +27,7 @@ one hash and collide in the kernel's caches. `get` never reads it, so no spec me
 
 For maps of `n` slots whose stored values are below `2^(w-1)` (`fits` and `guarded` of the slots,
 `m >>> 64`), `sub` and `inter` compare all slots at once by the guard bits of `Lanes`'s
-`nonzero`, as `Trie.sub` and `Trie.inter` (`LeanVM/Guest/ExecCore.lean`) do key by key.
+`nonzero`, as `Trie.sub` and `Trie.inter` (`Guest/ExecCore.lean`) do key by key.
 -/
 
 namespace LeanVM.Guest.Packed.PMap

@@ -7,13 +7,13 @@ public import Cost.SizeEval
 # The decoder's program, evaluated
 
 A firewall (`AGENTS.md`): one kernel evaluation over the program's bodies (`decoderBodies`,
-`Ram/End/DecoderProgram.lean`), by `Eval.evalK` (`Ram/SizeEval.lean`), in a module of its own
+`Guest/Cost/End/DecoderProgram.lean`), by `Eval.evalK` (`cost/Cost/SizeEval.lean`), in a module of its own
 that imports only the program's definition and `evalK`. Its indices increase from `0`
 (`decoderBodies_incr`), so its bodies in order are `densify 0 decoderBodies`; the evaluation
 gives the size of its compilation, its length, the support of its literals (none holds a
 closure) and its heap's base and largest frame (`decoderProgram_supported`,
 `decoderProgram_size`, `decoderProgram_layout`). The literals (the tables,
-`Ram/Decoder/Lib.lean`) are read as the constructors their `kernel_lit` wrote.
+`Guest/Cost/Decoder/Lib.lean`) are read as the constructors their `kernel_lit` wrote.
 -/
 
 namespace LeanVM.Ram.End

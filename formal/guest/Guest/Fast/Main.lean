@@ -12,7 +12,7 @@ import Guest.Data.ValNames.«main»
 /-!
 # `main`'s witness, its frames numbered
 
-`decWitV σ rd V piOf` (`B1/Main/SoundV.lean`) assembles `main`'s witness (`decWit`) from its
+`decWitV σ rd V piOf` (`Guest/Functions/Main/SoundV.lean`) assembles `main`'s witness (`decWit`) from its
 callees' witnesses, each read off the frame the frame map `V` gives the call by the callee's index.
 `decWitN σ rd Vn cl` (here, importing no soundness proof, so the compiled chain does not rebuild
 with them) assembles it from the restated readers (`xmssSigOfN`, `sphincsSigOfN` (its

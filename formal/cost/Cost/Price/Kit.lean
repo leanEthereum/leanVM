@@ -11,7 +11,7 @@ compiled prices (`Link*.lean`) share.
 
 **The extractor's models** are written by hand as `f.priceModel`, mirroring `f`'s code as
 `ram_compile` prices it (`f.price`): by the same recursion, each branch the sum of its constructs'
-named prices (`Ram/Price.lean`) and its callees' models. The link is `f.price ≤ f.priceModel`, so
+named prices (`Cost/Price.lean`) and its callees' models. The link is `f.price ≤ f.priceModel`, so
 a model may over-approximate:
 
 * a model reads only the shape of `f`'s arguments (sizes, levels), never their values: a

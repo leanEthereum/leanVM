@@ -27,7 +27,7 @@ next record's capacity, cursor and claim stored. The window table and the stream
 `gkPre true n` also loads the cursor from the record (`gkCurLoad`), as the loop iteration does.
 
 `gk_pre_holds`: the honest valuation (`gkVals`) satisfies `gkPre lc n` over any call relation
-(`B1/Gkr/GlCLoop.lean` renames it into the loop's iteration).
+(`Guest/Functions/Gkr/GlCLoop.lean` renames it into the loop's iteration).
 -/
 
 namespace LeanVM.Guest.B1

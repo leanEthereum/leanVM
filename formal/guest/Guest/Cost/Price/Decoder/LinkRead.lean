@@ -8,7 +8,7 @@ public import Zkvm.Cost.Price.Extractor.LinkTransforms
 /-!
 # The decoder compiled: the readers' reads
 
-The readers of the fast decoder (`Guest/DecodeR/*.lean`, compiled in `Ram/Decoder/Compiled*.lean`)
+The readers of the fast decoder (`Guest/DecodeR/*.lean`, compiled in `Guest/Cost/Decoder/Compiled*.lean`)
 reach the dictionary through two functions the core prices: a memory word (`wordRC`) and the
 table's logarithm (`dlRC`). Their bounds, and the entry map's values at most `2^64`, are the
 hypotheses (`ReadOK`, at the core's numbers `Reads`). On them, every read is bounded:

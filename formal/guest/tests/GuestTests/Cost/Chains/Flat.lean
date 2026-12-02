@@ -7,9 +7,9 @@ import Guest.Cost.Lang.Flat.Encode
 /-!
 # Tests: `ram_compile` on the flat input's readers and the flat encoders
 
-`Ram/Lang/Flat/Read.lean`'s readers and `Ram/Lang/Flat/Encode.lean`'s encoders, under fresh names; a
+`zkvm/Zkvm/Cost/Lang/Flat/Read.lean`'s readers and `Guest/Cost/Lang/Flat/Encode.lean`'s encoders, under fresh names; a
 leanSPHINCS signature's layers read through `layerAt` and the decoder's memory vector, both
-compiled by hand (`ram_given`, `Ram/Rules/Flat.lean`).
+compiled by hand (`ram_given`, `Guest/Cost/Rules/Flat.lean`).
 -/
 
 namespace LeanVMTests.Ram.Chains

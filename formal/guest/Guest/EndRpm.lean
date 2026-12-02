@@ -35,7 +35,7 @@ public import Guest.Facts.BytecodeShape
 The guest's own theorems involve no oracle: `guest_knowledge` (every valid execution decodes),
 `decode_binds` and `guest_complete` are about executions and the deployed Keccak. Here they are
 composed with the protocol's theorems in the random-permutation model (`Statement/LeanVm.lean`,
-`LeanVM/Protocol/LeanVMRpm.lean`):
+`zkvm/Zkvm/EndToEnd/LeanVMRpm.lean`):
 
 * `aggregate_knowledge`: in the random-permutation experiment, the verifier accepts a proof of the
   guest from which no execution is extracted (`transcriptExtractor`, on the adversary's transcript), or
@@ -60,7 +60,7 @@ open scoped ENNReal
 open OracleComp OracleSpec in
 /-- **The outer verifier's acceptance explained, for a decoder of memories**: `AggregateSound`
 (`Statement/Corollaries.lean`) with the decoding of the extracted execution read off its memory by
-`decode` instead of output by a decoder program; `Ram/End/Decoder.lean` relates the two. -/
+`decode` instead of output by a decoder program; `Guest/Cost/End/Decoder.lean` relates the two. -/
 def MemoryAggregateSound (decode : MemoryDecoder)
     (extractor : StraightLineExtractor) : Prop :=
   ∀ (A : RandomPermutationAdversary) (Q : ℕ),

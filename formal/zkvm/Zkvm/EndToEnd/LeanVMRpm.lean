@@ -3,7 +3,7 @@
 
   The random-permutation model's transfer from the two-oracle random-oracle model, and
   completeness for the specification's honest prover; knowledge soundness is assembled from it in
-  `LeanVM/Protocol/LeanVMRpmAS.lean`.
+  `Zkvm/EndToEnd/LeanVMRpmAS.lean`.
 -/
 
 module
@@ -28,7 +28,7 @@ The statements are in `Statement/LeanVm.lean`: Keccak-256 the sponge over one un
 permutation `π` of the Keccak state, Keccak-f[1600] `π` itself, the adversary querying `π` and
 `π⁻¹` and flipping coins.
 
-**Knowledge soundness.** The pieces of the transfer, which `LeanVM/Protocol/LeanVMRpmAS.lean`
+**Knowledge soundness.** The pieces of the transfer, which `Zkvm/EndToEnd/LeanVMRpmAS.lean`
 assembles for the agreement-set extractor (`knowledgeSoundnessAS_holds`): the adversary's coins do
 not help (`rpmExperiment_le_det`, `Game.lean`); a deterministic adversary's experiment is
 `common`'s real world of a transfer game (`detExperiment_evalDistEq`, `RpmRelabel.lean`); the

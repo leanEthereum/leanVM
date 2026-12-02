@@ -1120,7 +1120,7 @@ def winObligations (body : List Core.Stmt) :
   return out.toList
 
 /-- The bounds of the functions whose table jumps are bounded outside them (the guest's design,
-`LeanVM/Guest/`): before, after, and on memory (`(cell, offset, n)`, one word each), and the
+`Guest/`): before, after, and on memory (`(cell, offset, n)`, one word each), and the
 memory bounds they take from named obligations. `verify_tables` dispatches on `g_bus_mu`
 (argument 9) and on `dims_g[g^0]` (argument 10, cell 12: `kb[1]`, an unadjusted `kappa_g`,
 `lean_ethereum.py`; the logs `t ≥ 1` it range checks itself),
@@ -3140,10 +3140,10 @@ def armsFile (P : List Core.Fn) (rows : List (Array (ℕ × List (List ℕ)))) :
 
 /-! ## The chained `match`es' checks
 
-`B2C.chainFn j` and `B2C.chainWin j i` (`B2C/Chain.lean`) of each function with chains, by the
+`B2C.chainFn j` and `B2C.chainWin j i` (`Guest/BytecodeLevel/Chain.lean`) of each function with chains, by the
 kernel, `chainedPer` windows a module (`B2C/Chained/K_<key>_{n}`, by the function's stable name), each
 window at the chains' targets `chainF{j}`, which the first module computes once (`kernel_lit`,
-`B2C.chainWin_of`); `B2C/Chained.lean` gives `ChainOk j` of every function, the others having no chains. -/
+`B2C.chainWin_of`); `BytecodeLevel/Chained.lean` gives `ChainOk j` of every function, the others having no chains. -/
 
 def chainedDir : System.FilePath := "Guest/BytecodeLevel/Chained"
 

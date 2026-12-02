@@ -7,7 +7,7 @@ public import Pcs.Whir.Fast.Derivative
 # Price models: the transforms
 
 The models (`Price/Kit.lean`) of the novel-basis transforms the erasure decoder runs
-(`Protocol/Whir/Fast/{NovelPoly,Derivative}.lean`), the tables `ht = hatTable` and
+(`pcs/Pcs/Whir/Fast/{NovelPoly,Derivative}.lean`), the tables `ht = hatTable` and
 `dc = derivConsts` arguments built once by the caller:
 
 * the tables, once: `hatTable` (`vanRow`, `hatRow`) and `derivConsts` (`vanRoots`,

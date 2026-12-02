@@ -265,7 +265,7 @@ inputs; a 64-byte message as one permutation of its padded block; a hash chain
 (eight `hash_pair(d, d)` steps from the zero digest); and
 the digest encoding's round trip.
 
-`Statement.Fast.Keccak` compiles the hash here (`@[csimp]`); the `"abc"` vector and the zero
+`Common.Statement.Fast.Keccak` compiles the hash here (`@[csimp]`); the `"abc"` vector and the zero
 state's permutation are also decided in the kernel, on the definitions themselves.
 -/
 
@@ -577,10 +577,10 @@ section
 /-!
 # The leanVM front page, locked: completeness
 
-Statement locks of `LeanVM/Protocol/LeanVM.lean`: completeness in the two-oracle random-oracle
-model (a step of the proof of `LeanVM.Completeness`, locked in `LeanVMTests.Protocol.Typed`)
+Statement locks of `zkvm/Zkvm/EndToEnd/LeanVM.lean`: completeness in the two-oracle random-oracle
+model (a step of the proof of `LeanVM.Completeness`, locked in `GuestTests.Protocol.Typed`)
 and its numbers, with the axioms each depends on. Knowledge soundness is locked in
-`LeanVMTests.Protocol.Typed`.
+`GuestTests.Protocol.Typed`.
 -/
 
 open LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.LeanIsa LeanVM
@@ -602,7 +602,7 @@ info: 'LeanVM.completenessError_le' depends on axioms: [propext, Classical.choic
 -/
 #guard_msgs in #print axioms completenessError_le
 
-/-! ## The statement of `LeanVM/Protocol/Rom/Statement.lean` -/
+/-! ## The statement of `zkvm/Zkvm/FiatShamir/Rom/Statement.lean` -/
 
 example : CompletenessRom := completenessRom_holds
 
@@ -619,7 +619,7 @@ section
 /-!
 # leanVM's statements, locked
 
-Statement locks of `LeanVM/Protocol/KnowledgeSoundness.lean` and `LeanVM/Protocol/LeanVMRpm.lean`:
+Statement locks of `zkvm/Zkvm/EndToEnd/KnowledgeSoundness.lean` and `zkvm/Zkvm/EndToEnd/LeanVMRpm.lean`:
 knowledge soundness and completeness in the
 random-permutation model (`Statement/LeanVm.lean`), the statements of the specification, and their
 numbers, with the axioms each depends on.
@@ -666,9 +666,9 @@ section
 /-!
 # leanVM in the random-oracle model, locked
 
-Statement locks of `LeanVM/Protocol/LeanVMSound.lean`: the verifier for any hash and permutation,
+Statement locks of `zkvm/Zkvm/EndToEnd/LeanVMSound.lean`: the verifier for any hash and permutation,
 the deployed verifier, and the numbers of the two-oracle random-oracle model (a step of the proof
-of `LeanVM.KnowledgeSoundness`, locked in `LeanVMTests.Protocol.Typed`), with the axioms each
+of `LeanVM.KnowledgeSoundness`, locked in `GuestTests.Protocol.Typed`), with the axioms each
 depends on.
 -/
 

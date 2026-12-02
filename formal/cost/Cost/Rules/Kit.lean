@@ -6,7 +6,7 @@ public import Cost.Code.Data
 /-!
 # What the core rules share
 
-The snippets' lemmas (`Ram/Code/Data.lean`, re-exported here for the core rules: `fetch_op`,
+The snippets' lemmas (`Cost/Code/Data.lean`, re-exported here for the core rules: `fetch_op`,
 `put_word`, `alloc_tail`, `fields_spec`, …) are stated at a bound `Hmax` on the heap pointer and
 `limbs Hmax ≤ a`. The core rules run them at `Hmax = heapCap - 1` and `a = A`: a construct's own
 price is positive, so the heap pointer is below `heapCap` when its own code runs (`Inv.below`),

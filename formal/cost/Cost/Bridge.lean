@@ -10,13 +10,13 @@ public import Cost.Code.Call
 
 The prelude reads the input into an array and calls function `0` on it (`prelude_spec`); the
 epilogue writes the output list out (`epilogue_spec`). Between them a run of function `0`'s body
-(`Ram/Output.lean`): beside it they cost `Price.io` (`3a + 5` per number read, `5a + 5` per number
+(`Cost/Output.lean`): beside it they cost `Price.io` (`3a + 5` per number read, `5a + 5` per number
 written, `preludePrice` the static cells).
 
 The prelude's memory is followed through `Agrees img m b`: `m` holds `img`'s values at `rZero`,
 `rOne` and the cells from `regEnd` below `b`, which grows as the prelude writes the static cells
 and the input (`preImg`), and `0` from `b + 3` on, so the prelude leaves the dictionary empty
-(`Ram/Output.lean`).
+(`Cost/Output.lean`).
 -/
 
 namespace LeanVM.Ram
@@ -81,7 +81,7 @@ local macro "rd" : tactic =>
 /-! ## The prelude's memory -/
 
 /-- `m` holds `img`'s values at `rZero`, `rOne` and the cells from `regEnd` below `b`, and `0`
-past the registers from `b + 3` on (the dictionary's cells, `Ram/Output.lean`). -/
+past the registers from `b + 3` on (the dictionary's cells, `Cost/Output.lean`). -/
 def Agrees (img m : ℕ → ℕ) (b : ℕ) : Prop :=
   (∀ x, (x < 2 ∨ (regEnd ≤ x ∧ x < b)) → m x = img x) ∧
     ∀ x, b + 3 ≤ x → regEnd ≤ x → m x = 0

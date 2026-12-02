@@ -7,7 +7,7 @@ public import Zkvm.Cost.Price.Extractor.AsmNodes
 # Compiled prices: the transcript's dictionary
 
 The compiled transcript (`fwdIndexDC`, `transcriptIndexDC`, `preimageInDC` and their callees,
-`Ram/Extractor/Compiled{Sponge,Transcript}.lean`) priced from the code, on the dictionaries the
+`Zkvm/Cost/Extractor/Compiled{Sponge,Transcript}.lean`) priced from the code, on the dictionaries the
 transcript's phases leave.
 
 A price reads the dictionary's values, so the bounds take them bounded (`Vals d m`): at most

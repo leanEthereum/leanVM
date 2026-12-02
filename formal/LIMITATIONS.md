@@ -1,6 +1,6 @@
 # Limitations
 
-What the end statements (`Statement/Theorems.lean`) do not prove.
+What the end statements (each project's `Statement/Theorems.lean`, and the guest's `Statement/Corollaries.lean`) do not prove.
 
 ## The two key assumptions
 

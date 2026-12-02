@@ -14,7 +14,7 @@ public import Isa.Parameters.GPow
 /-!
 # The guest's assembly, compiled with fast powers of `g`
 
-`OffsetInstruction.toLeanIsaInstruction` (`Statement.LeanIsa`) gives every frame offset as
+`OffsetInstruction.toLeanIsaInstruction` (`Isa.Statement.LeanIsa`) gives every frame offset as
 `addressOfIndex o = g ^ o`, compiled with bit-vector products (`LeanVM.Guest.Fast.GPow`), and
 executables that import `LeanVM.Guest.Bytecode` compute `guestArray`, all `2^19` instructions,
 when they start. `toLeanIsaInstructionFast` and `assembleArrayFast` are the definitions restated

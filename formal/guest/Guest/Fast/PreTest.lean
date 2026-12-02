@@ -47,8 +47,7 @@ def twoPowScan (w e : ℕ) : ℕ → Bool
 def powBelowLog (D : DiscreteLogTables) (x : K) (n : ℕ) : Bool :=
   powBelowAt (discreteLogWith D x) n
 
-/-- The bounds the lanes' scan serves: at most `34`, every bound of the preconditions' table
-(`Bounds/Decoder/PreTableShape.lean`). -/
+/-- The bounds the lanes' scan serves: at most `34`, every bound of the preconditions' table. -/
 def scanBound : ℕ := 34
 
 /-- `w` is `g^e` for some `e < n` (`isPowBelow discreteLog`), the logarithm's baby-step tables

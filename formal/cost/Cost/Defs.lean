@@ -7,7 +7,7 @@ public import Cost.Lang.Encoding
 # The RAM simulation's interface
 
 The compiler's machine `LeanVM.Ram.Lang` compiles to the statement's machine, a RAM
-(`Statement/CostMachine.lean`, `LeanVM.CostMachine`): `Ram.compile` (`Ram/Compile.lean`). This module
+(`Statement/CostMachine.lean`, `LeanVM.CostMachine`): `Ram.compile` (`Cost/Compile.lean`). This module
 holds what the compilation and its simulation proof share.
 
 **Memory map** (`Layout`, `layoutOf`). Cells `0` to `15` are registers: `rZero` (never written,

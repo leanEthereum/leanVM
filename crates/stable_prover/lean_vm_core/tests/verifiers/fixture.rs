@@ -38,7 +38,7 @@ def main():
 const LOOP_STEPS: usize = 16_384;
 
 /// The program above at `loop_steps` loop steps, and the public input it computes. Also the chain cases of
-/// `formal/lean_vm/scripts/export-rust.sh`, which includes this file.
+/// `formal/guest/scripts/export-rust.sh`, which includes this file.
 pub(crate) fn chain(loop_steps: usize) -> (Program, [F128; 2]) {
     let replacements = BTreeMap::from([("LOOP_STEPS_PLACEHOLDER".to_string(), loop_steps.to_string())]);
     let ast = parse_with_replacements(SOURCE, &replacements).expect("parse zkDSL program");

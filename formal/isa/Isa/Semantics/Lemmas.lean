@@ -1,7 +1,7 @@
 /-
   Isa.Semantics.Lemmas
 
-  The lemmas about the definitions of `Statement.LeanIsa`: addressing, fetching, the step, and the
+  The lemmas about the definitions of `Isa.Statement.LeanIsa`: addressing, fetching, the step, and the
   execution loop.
 -/
 

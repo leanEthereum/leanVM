@@ -8,7 +8,7 @@ public import Zkvm.Cost.Price.Extractor.Transforms
 # Compiled prices within the models: the transforms
 
 `f.price ≤ fooM` (`Price/Extractor/Transforms.lean`) for the compiled transforms
-(`Ram/Extractor/CompiledTransforms.lean`): the tables (`hatTableC`, `derivConstsC`), the forward
+(`Zkvm/Cost/Extractor/CompiledTransforms.lean`): the tables (`hatTableC`, `derivConstsC`), the forward
 transform (`spanArr`, `nttTwiddlesF`, `nttStage`, `ntt`, `evalOnC`), the inverse (`subspacePoly`,
 `novelTwiddles`, `novelInvStage`, `interpC`) and the derivative (`novelDerivC`), on
 transforms of at most `2^62` points. Each by its recurrence: a primitive at `word`

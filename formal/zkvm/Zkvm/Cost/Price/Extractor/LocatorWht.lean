@@ -6,7 +6,7 @@ public import Pcs.Whir.Fast.LocatorWht
 /-!
 # Price models: the locator's values by the Walsh-Hadamard transforms
 
-The models (`Price/Kit.lean`) of `locWht` (`Protocol/Whir/Fast/LocatorWht.lean`) on `2^N`
+The models (`Price/Kit.lean`) of `locWht` (`pcs/Pcs/Whir/Fast/LocatorWht.lean`) on `2^N`
 columns and `z` points:
 
 * `indList`: `N` halvings, each two filters of the points (a bit test each) and the halves'

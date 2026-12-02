@@ -6,9 +6,9 @@ public import Guest.Cost.Decoder.CompiledLog
 /-!
 # The fast decoder compiled: the flat input and output
 
-The decoder's input read off the flat array (`Ram/Lang/Flat/Read.lean`'s `readDecoderInput`) and its
-decoding flattened (`Ram/Lang/Flat/Encode.lean`'s `flatDecoding`), a leanSPHINCS layer read by
-`layerAt` (`Ram/Rules/Flat.lean`).
+The decoder's input read off the flat array (`zkvm/Zkvm/Cost/Lang/Flat/Read.lean`'s `readDecoderInput`) and its
+decoding flattened (`Guest/Cost/Lang/Flat/Encode.lean`'s `flatDecoding`), a leanSPHINCS layer read by
+`layerAt` (`Guest/Cost/Rules/Flat.lean`).
 -/
 
 namespace LeanVM.Ram.Decoder

@@ -49,7 +49,7 @@ verifier's cap exactly when that is at most `2^30`.
 ## Wrong readings excluded
 
 * The budget bounds the tables, not the steps: a run of many steps fits when few are `KECCAK`
-  steps, whose table is the costly one (`tests/LeanVMTests/Protocol/EndToEnd/Complete/Small.lean`
+  steps, whose table is the costly one (`tests/ZkvmTests/Protocol/EndToEnd/Complete/Small.lean`
   proves a run of `2^20` steps complete).
 * The honest prover is a specification: `honestProofOf` chooses its witness classically, and is
   `none` only for an invalid rate, an execution without an admissible witness, or a proof-of-work

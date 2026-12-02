@@ -23,7 +23,7 @@ the verifier `run` is. Its `Id` instance is `prove` (`proveM_id`); at `H = callK
 `F = callKeccakF1600` it is an oracle computation, the honest prover of the random-oracle model.
 
 It is written with the statement's pieces (`Statement/Prover/Run.lean`), so that it makes the
-moves of the statement's runner `LeanVM.Prover.runFrom` (`LeanVM/Prover/Refine.lean`):
+moves of the statement's runner `LeanVM.Prover.runFrom` (`Zkvm/Prover/Refine.lean`):
 
 * a commitment builds its Merkle tree once, every level stored (`LeanVM.Prover.buildTreeM`), and
   the trees committed so far are carried along; an opening reads the stored tree

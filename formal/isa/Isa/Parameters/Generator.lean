@@ -1,7 +1,7 @@
 /-
   Isa.Parameters.Generator
 
-  The order of the generator `g = x` of `K^×` (`Statement.Field`): a kernel-checked
+  The order of the generator `g = x` of `K^×` (`Common.Statement.Field`): a kernel-checked
   certificate, and what exponent addressing needs of it.
 -/
 
@@ -20,7 +20,7 @@ import Mathlib.Tactic.NormNum.Prime
 against `crates/verifier/src/field.rs` (`GEN: E = E::new(2, 0)`).
 Specification §2
 (`02-vm-specification.tex`) fixes a generator of `K^×` of order `2^64 - 1` without naming it.
-The value appears exactly once, in `g` (`Statement.Field`), and is symbolic everywhere else.
+The value appears exactly once, in `g` (`Common.Statement.Field`), and is symbolic everywhere else.
 
 The order is certified, not asserted. `|K^×| = 2^64 - 1 = 3·5·17·257·641·65537·6700417`;
 `g^(2^64-1) = 1` is Lagrange (`FiniteField.pow_card_sub_one_eq_one` with `BF64.card_bf64`); and
@@ -28,7 +28,7 @@ The order is certified, not asserted. `|K^×| = 2^64 - 1 = 3·5·17·257·641·6
 arithmetic. Mathlib's `orderOf_eq_of_pow_and_pow_div_prime` turns these into
 `orderOf g = 2^64 - 1`, hence `gpow_injOn`: addresses `g^i` and `g^j` with `i, j < 2^64 - 1`
 collide only when `i = j`. An element of smaller order passes six of
-the seven checks; `tests/LeanVMTests/Parameters/Isa.lean` exhibits `g^3` failing the
+the seven checks; `tests/IsaTests/Parameters/Isa.lean` exhibits `g^3` failing the
 seventh.
 
 Memory addresses and operands of later layers are `K` elements `gpow i = g ^ i`; `0` is never an

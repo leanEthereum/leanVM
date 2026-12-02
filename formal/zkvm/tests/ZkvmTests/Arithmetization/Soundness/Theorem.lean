@@ -16,7 +16,7 @@ halt in the final state, `run_steps_unique`).
 count product nor the read bound can be dropped from the lookup argument. Soundness puts no
 condition on the program: the machine halts in the final state, so a `JUMP` in the last slot,
 reached in another frame, is a step of a valid execution
-(`tests/LeanVMTests/Semantics/Execution.lean`, leanVM's `halts_in_the_final_state`).
+(`isa/tests/IsaTests/Semantics/Execution.lean`, leanVM's `halts_in_the_final_state`).
 -/
 
 namespace LeanVMTests.Arithmetization.Soundness.Theorem

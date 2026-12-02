@@ -7,13 +7,13 @@ public import Cost.Size
 # The decoder's program
 
 `decoderProgram`: function `0` calls the compiled entry `decoderFlatD`
-(`Ram/Decoder/CompiledEntry.lean`) on the empty dictionary's token and the input array and
+(`Guest/Cost/Decoder/CompiledEntry.lean`) on the empty dictionary's token and the input array and
 returns the pair's second component (`decoderMainBody`), then the compiled bodies at the
 compiler's indices (`MachineProgram.ofList`). Function `0` runs from the input array to that
 component at `decoderPrice` (**`decoderProgram_runs`**).
 
 The program's definition lives apart from the proofs about it so that its evaluation
-(`Ram/End/DecoderSize.lean`) imports only this module.
+(`Guest/Cost/End/DecoderSize.lean`) imports only this module.
 -/
 
 namespace LeanVM.Ram.End

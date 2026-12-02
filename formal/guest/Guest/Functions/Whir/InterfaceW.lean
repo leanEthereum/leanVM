@@ -13,7 +13,7 @@ public import Guest.Functions.Main.FramesP
 /-!
 # `open_stacked`, its witness named
 
-The witness convention (G6, 2026-10-23, `B1/Main/Frames.lean`): a witness is a function of the
+The witness convention (G6, 2026-10-23, `Guest/Functions/Main/Frames.lean`): a witness is a function of the
 function's own valuation `σ` and the frame map `V`, reading words only. `open_stacked`'s witness
 `osW rd m r σ V` at the size `m` and the rate `r` is the stream words at the cursor `σ 9` and the openings, one phase
 per level, read off the frames of its `level_queries` dispatches' `opening_queries` calls and the

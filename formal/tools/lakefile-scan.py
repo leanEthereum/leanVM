@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Forbid options that skip the kernel in the projects' lakefiles.
+"""Forbid options that skip the kernel, or run code in `lean`, in the projects' lakefiles.
 
   python3 -I tools/lakefile-scan.py FORMAL_DIR
 
@@ -10,7 +10,10 @@ Fails, listing each hit, on:
   TOML.
 * in a project's `lakefile.toml`, read as TOML (escapes decoded, dotted keys split), any `debug` option
   (`debug.skipKernelTC` and the others): a key `debug`, a key or a string that contains `debug.` or
-  `skipKernelTC` (`[leanOptions]`, a library's `leanOptions`, `moreLeanArgs = ["-Ddebug.skipKernelTC=true"]`).
+  `skipKernelTC` (`[leanOptions]`, a library's `leanOptions`, `moreLeanArgs = ["-Ddebug.skipKernelTC=true"]`);
+* in the arguments a lakefile passes to `lean` or its server (`moreLeanArgs`, `weakLeanArgs`, `moreServerArgs`,
+  `moreServerOptions`, `leanOptions`, ...), `--trust` or `-t` (a trust level that skips checks) and `--plugin`
+  (native code run inside `lean`), with or without a value.
 
 The root `FORMAL_DIR/lakefile.lean`, which builds no Lean but runs `check-all.sh`, is searched as text. The
 CI (`.github/workflows/lean.yml`) and `check-all.sh` both run it.
@@ -22,24 +25,30 @@ import sys
 import tomllib
 
 TEXT = re.compile(r"skipKernelTC|debug\.")
+# The keys whose strings `lean` or its server reads as arguments.
+ARGS_KEY = re.compile(r"(?:lean|server)\w*(?:args|options)$", re.I)
+ARG = re.compile(r"(?:--trust|--plugin)(?:=.*)?|-t.*", re.S)
 
 
 def forbidden(s: str, key: bool) -> bool:
     return bool(TEXT.search(s)) or (key and s == "debug")
 
 
-def walk(value, path: str, hits: list[str]) -> None:
+def walk(value, path: str, hits: list[str], args: bool = False) -> None:
     if isinstance(value, dict):
         for k, v in value.items():
             here = f"{path}.{k}" if path else k
             if forbidden(k, key=True):
                 hits.append(f"key `{here}`")
-            walk(v, here, hits)
+            walk(v, here, hits, args or bool(ARGS_KEY.search(k)))
     elif isinstance(value, list):
         for i, v in enumerate(value):
-            walk(v, f"{path}[{i}]", hits)
-    elif isinstance(value, str) and forbidden(value, key=False):
-        hits.append(f"`{path}` = {value!r}")
+            walk(v, f"{path}[{i}]", hits, args)
+    elif isinstance(value, str):
+        if forbidden(value, key=False):
+            hits.append(f"`{path}` = {value!r}")
+        elif args and any(ARG.fullmatch(t) for t in value.split()):
+            hits.append(f"`{path}` = {value!r}: a `lean` argument that trusts or loads code")
 
 
 def scan(formal: str) -> list[str]:

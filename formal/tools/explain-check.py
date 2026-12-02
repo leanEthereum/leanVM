@@ -4,8 +4,8 @@ and which test, with its operands' values.
 
     python3 -I ../tools/explain-check.py MODULE [THEOREM...] [--keep] [--timeout S]
 
-Run from the module's project (`formal/lean_vm`), its imports built (a failed `lake build` leaves them so).
-MODULE is a module name (`LeanVM.Guest.CoreMode.GenHL.«P45».Heap0`) or its file. Without THEOREM every
+Run from the module's project (`formal/guest`), its imports built (a failed `lake build` leaves them so).
+MODULE is a module name (`Guest.CoreMode.GenHL.«P45».Heap0`) or its file. Without THEOREM every
 `decide +kernel` theorem of the module is explained; with them (short names, as `piece0`, or the end of a
 full name, as `«f».HeapLoc.items_ok0`), only those.
 

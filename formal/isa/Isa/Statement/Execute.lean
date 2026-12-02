@@ -14,7 +14,7 @@ allocate (`St.nextFree`, a bump pointer from the end of `main`'s frame), pop wit
 compute advice the instructions go on to check.
 
 Nothing here is trusted for soundness: a run that halts gives a valid execution whatever the
-program, its hints and its streams (`lean_vm`, `LeanVM/Prover/ExecuteSound.lean`). For completeness
+program, its hints and its streams (`lean_vm`, `Isa/Execute/Sound.lean`). For completeness
 it is: `GuestExecutionComplete` says this executor runs the guest to completion, which is about the
 deployed executor only as far as this one is read as a faithful copy of it. Every cell a hint reads
 or writes is checked below `maxCells` (`cellAt`, `runAt`, a run's last cell too), as an

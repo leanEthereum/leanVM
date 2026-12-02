@@ -23,7 +23,7 @@ state is `walkL`'s (`walkLH_fst`), so the companion never changes what is emitte
 
 The companion holds the path's instruction counts by opcode (`cnt`, the most over a branch's
 paths at its join), the renumbered values named on every path (`nm`, a bitset, scoped), and the
-conjunction of the checks of `Emit/Plumb.lean`'s `plumbOk` (`ok`) against the completeness data,
+conjunction of the checks of `plumbsOk` (`ok`, below) against the completeness data,
 given per function (`Q`): the fixed cells (a trie by cell), the call sites, the table reads, the
 callees' self cells (a small list by callee), the next frame's cells of a loop's tail arguments.
 

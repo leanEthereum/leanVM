@@ -17,8 +17,8 @@ recomputes `SL` when it is computed: `∀ r < 54, ∀ a ∈ reads r, a ∉ vtSL`
 ptrs SL` decides a read `.load (.n d) (.n p) off` by numbers: no store goes through `p` (`ptrs`, a
 list of the stores' pointers checked once, `SL.all (ptrInB ptrs)`), or none is the read, by its
 three numbers (`notStoredB_iff`). A function's store list gets a `Decidable (a ∉ SL)` instance of
-high priority from it, so that every `decide` of `a ∉ SL` uses it unchanged (`VtC/NotStored.lean`,
-`VerifySub/C/Hon.lean`).
+high priority from it, so that every `decide` of `a ∉ SL` uses it unchanged (`Guest/Functions/Tables/VerifyTablesComplete/NotStored.lean`,
+`Guest/Functions/VerifySub/Completeness/Hon.lean`).
 -/
 
 namespace LeanVM.Guest.B1.Fwd

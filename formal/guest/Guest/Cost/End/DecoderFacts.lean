@@ -8,7 +8,7 @@ public import Guest.Cost.Price.Decoder.LinkTotal
 # The decoder's facts
 
 `decoderFacts : DecoderFacts decoderProgram (decode ·.memory)`: the compilation covers it, its
-size and layout (`Ram/End/DecoderSize.lean`), on a valid execution of the guest its function `0`
+size and layout (`Guest/Cost/End/DecoderSize.lean`), on a valid execution of the guest its function `0`
 runs from the input array to the decoding's encoding (`decoderProgram_spec`, by
 `decoderFlatD_encode`) at `decoderPrice`, within the components' prices (`decoder_price_le`, by
 `Price.Dec.decoderPrice_le`).

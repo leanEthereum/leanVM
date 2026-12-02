@@ -9,7 +9,7 @@ public import Cost.Lang.FieldMul
 * the encodings of Lean's data (`enc_some`, `enc_cons`, …), a dependent function of `Fin n` as the
   array of its values (`depFinEncoding`, `depFin3`);
 * `Rewrite`: library functions compiled through equal forms, the compiler's rewrites
-  (`Ram/Compiler.lean`).
+  (`Cost/Compiler.lean`).
 -/
 
 namespace LeanVM.Ram.Lang

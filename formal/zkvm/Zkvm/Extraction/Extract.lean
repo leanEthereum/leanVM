@@ -1,7 +1,7 @@
 /-
   Zkvm.Extraction.Extract
 
-  The committed leaves (`LeanVM/Protocol/Extraction/Extractor.lean`) do not depend on which keys
+  The committed leaves (`Zkvm/Extraction/Extractor.lean`) do not depend on which keys
   they are given, as long as they cover the answers.
 -/
 

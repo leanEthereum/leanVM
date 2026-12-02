@@ -30,7 +30,7 @@ Completeness assumes two hypotheses beside `NodeRelation`, each a precise predic
   take them with `NodeRelation`'s signature claims held and the coverage table below `2^23`
   (`GuestLimits`), which their caps give.
 * **`ChildrenOk bytecode iv w`, every child one the guest accepts** (`AcceptableChild`,
-  `LeanVM/Guest/AcceptableChild.lean`): besides `NodeRelation`'s conditions, a child's stack log at
+  `Guest/AcceptableChild.lean`): besides `NodeRelation`'s conditions, a child's stack log at
   least `20` and its proof stream at most `8192` scalars, both of which `NodeRelation`'s acceptance
   gives (`Child/Accepted.lean`); its openings agree in the guest's Merkle caps (the guest writes
   each level's Merkle cap once, so two openings of one query step meeting at a node of the tree must
@@ -40,9 +40,9 @@ Completeness assumes two hypotheses beside `NodeRelation`, each a precise predic
 
 The coverage table's size (`coverageSlots`) is the number of claims made; an honest run lays it out
 by `Coverage.coveragePlan` (`planSlots`, equal to it under `SignatureClaimsHeld`:
-`B1/Main/Plan.lean`'s `planSlots_eq`). The guest's proofs take it below `2^23` (`GuestLimits`, every count of `meta` and
+`Guest/Functions/Main/Plan.lean`'s `planSlots_eq`). The guest's proofs take it below `2^23` (`GuestLimits`, every count of `meta` and
 of a child's lists at most it), so below the guest's memory, which is at least `2^23` words
-(`Memory.logMem`); the deployed limits' caps give it (`Budget/Fits.lean`'s `GuestLimits.of_limits`).
+(`Memory.logMem`); the deployed limits' caps give it (`Guest/CompletenessBounds/Fits.lean`'s `GuestLimits.of_limits`).
 -/
 
 namespace LeanVM.Guest

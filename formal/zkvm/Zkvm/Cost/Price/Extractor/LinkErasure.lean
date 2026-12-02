@@ -9,7 +9,7 @@ import Pcs.ToMathlib.Array
 # Compiled prices within the models: the erasure decoder
 
 `f.price ≤ fooM` (`Price/Extractor/Erasure.lean`) for the compiled erasure decoder
-(`erasureDecWithC`, `Ram/Extractor/CompiledDescent.lean`) and its callees, on `2^N` columns and
+(`erasureDecWithC`, `Zkvm/Cost/Extractor/CompiledDescent.lean`) and its callees, on `2^N` columns and
 `2^(m+1)` lanes, `N, m < 61`: the library's list functions (`length`, `take`, `drop`, `++`,
 `filter`, `any`, `finRange`, `log2`), a limb's interpolation (`scaledVals`, `limbInterp`,
 `laneLimb`), the locator's values (`locVals`), the word's (`erasureInterp`), the check

@@ -153,7 +153,7 @@ theorem exists_det {α γ : Type} (g : α × KeccakCalls.QueryCache → ProbComp
       rfl)
     (fun _ _ _ hz ↦ snd_eq_stepCache hz) hashCalls (fun _ ↦ rfl) (fun _ ↦ rfl) g E X
 
-/-- The random-oracle experiment (`LeanVM/Protocol/Rom/Statement.lean`) against an adversary that also has private coins. -/
+/-- The random-oracle experiment (`Zkvm/FiatShamir/Rom/Statement.lean`) against an adversary that also has private coins. -/
 noncomputable def experimentCoins (B : OracleComp (unifSpec + KeccakCalls) (ProgramAndInput × Proof)) :
     ProbComp Outcome := do
   let (z, adversaryCache) ← (simulateQ KeccakCalls.romImpl B).run ∅
@@ -178,7 +178,7 @@ noncomputable def detExperiment (A : DetAdversary) : ProbComp ExperimentOutcomeW
   let verdict ← (simulateQ keccakCallsOverRandomPermutation (verifierWithHash callKeccak256 callKeccakF1600 z.1.1 z.1.2 z.2)).run' perms
   return ((z, verdict), transcript)
 
-/-- `runAdversaryThen` (`Protocol/WithHash.lean`) for a deterministic adversary, without the transcript. -/
+/-- `runAdversaryThen` (`Zkvm/FiatShamir/WithHash.lean`) for a deterministic adversary, without the transcript. -/
 noncomputable def detRun {α β : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
     (V : α → OracleComp KeccakCalls β) : ProbComp (α × β) := do
   let (z, perms, _) ← (simulateQ loggedPermDet A).run ([], [])

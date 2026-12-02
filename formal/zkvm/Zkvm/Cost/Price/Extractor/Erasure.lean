@@ -6,7 +6,7 @@ public import Pcs.Whir.Fast.Erasure
 /-!
 # Price models: the erasure decoder
 
-The models of `erasureDecWith ht dc` (`Protocol/Whir/Fast/{Erasure,Subsets}.lean`) on a word of
+The models of `erasureDecWith ht dc` (`pcs/Pcs/Whir/Fast/{Erasure,Subsets}.lean`) on a word of
 `2^(m+1)` lanes over `2^N` columns, decoded at degree `d` on an agreement set of `s` columns:
 `numSubsets s d` subsets tried (`firstNear`), each cut out of the columns (`subsetAt`), its
 `z = d + 1` columns interpolated (`erasureInterp`: the locator's values once, `locVals`, by the

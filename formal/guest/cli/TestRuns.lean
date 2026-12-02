@@ -5,7 +5,7 @@ import ZkvmTests.Prover.Whir
 /-!
 # `test-runs`: the tests' runs, compiled
 
-`lake exe test-runs` evaluates the checks too slow for the interpreter (`LeanVMTests/Runs.lean`):
+`lake exe test-runs` evaluates the checks too slow for the interpreter (`zkvm/tests/ZkvmTests/Runs.lean`):
 toy protocol and prover runs, the guest's core data against its expansion.
 Their inputs and expected values stay in their test modules; this lists them. They run on a few
 threads, each printed with its time; `test-runs NAME…` runs those whose name contains a `NAME`.
@@ -21,7 +21,7 @@ def modules : List (String × Runs) := [
   ("Prover.Keccak", Prover.Keccak.runs),
   ("Prover.Whir", Prover.Whir.runs)]
 
-/-- `Guest/CoreDataCheck.lean`'s check, on the environment of `LeanVM.Guest.CoreData`. -/
+/-- `tests/GuestTests/CoreDataCheck.lean`'s check, on the environment of `Guest.CoreData`. -/
 def coreData : IO Bool := do
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := `Guest.CoreData }] {} 0 (loadExts := false)

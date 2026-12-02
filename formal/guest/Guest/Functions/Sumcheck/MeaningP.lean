@@ -15,7 +15,7 @@ public import Guest.Data.NameStrings
 # Sumcheck rounds: meanings (TRIAGE G #30-32)
 
 For each function of the guest (`lean_ethereum.py`, G below) its meaning on its argument and
-return words, the Fiat-Shamir sponge as the guest carries it (`Fs`, `B1/Common/Sponge.lean`), and
+return words, the Fiat-Shamir sponge as the guest carries it (`Fs`, `Guest/Functions/Common/Sponge.lean`), and
 `…_SpecP P`, the statement that its relation in the program `P` is that meaning (`…_Spec` at
 `coreProgram`, `Meaning.lean`, proved as `…_holds`).
 
@@ -75,7 +75,7 @@ def MeaningSumcheckRound4 (rd : Reader) : List E → List E → Prop
 
 `gkr_layer`'s equality-mode rounds of `sumcheck _ 5` (`sumcheckRoundPoly 5 claim (some e)`), as
 in `gkrStep 2`: each `gkr_round`, inlined, so not a function of its own; runs of them between
-round records are `B1/Gkr/Rounds.lean`'s. -/
+round records are `Guest/Functions/Gkr/Rounds.lean`'s. -/
 
 /-- `MU_CAP + 2`: where the rounds' challenges go in the point buffer. -/
 abbrev gkrChallengeAt : ℕ := 42

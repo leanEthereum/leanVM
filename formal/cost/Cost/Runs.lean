@@ -9,7 +9,7 @@ public import Cost.Price
 
 The one semantics of `Term`: its code (`compileTerm`) run on the statement's RAM. A run of `t` in
 the environment `env` to `v` at price `c` (`Runs`) is a Hoare triple with a price on `t`'s code,
-from any state where the invariants of `Ram/Defs.lean` hold with the heap below `heapCap`: the code
+from any state where the invariants of `Cost/Defs.lean` hold with the heap below `heapCap`: the code
 ends past itself with `v` in its destination, at most `c` spent. The runs that read or write the
 dictionary (`RunsS`) also take it from `d` to `d'`.
 

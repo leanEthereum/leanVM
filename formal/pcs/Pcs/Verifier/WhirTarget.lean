@@ -13,7 +13,7 @@ public import Mathlib.Algebra.GroupWithZero.Nat
 /-!
 # The WHIR opening's program
 
-`Statement/Verifier/Whir.lean` transcribes `verify_whir` (`crates/verifier/src/whir.rs`)
+`Pcs/Statement/Whir.lean` transcribes `verify_whir` (`crates/verifier/src/whir.rs`)
 with its running claim threaded through every fold round (`WhirState.claim`), the form the proofs
 reason on directly; the threaded copy of the opening this module held for the protocol before
 `f128` is gone. What is left:

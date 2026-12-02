@@ -14,7 +14,7 @@ public import Guest.CheckWinC
 A window of one `match` is checked by groups of its arms, each in its own kernel evaluation
 (`Check.checkWinS`). Every group of a window starts alike: the window's executor run
 (`execWinCS`) and its index, the window's statements, and the links of its segments. `winPre j i`
-is that part. `win_lit` (`B2C/WinLit.lean`, the executor run in compiled code) writes it once per
+is that part. `win_lit` (the executor run in compiled code) writes it once per
 window as a value the kernel checked (`Checked/X{j}_{i}`), and each group's check starts from the
 value (`Check.checkWinSP`, `CheckSplit.lean`).
 -/

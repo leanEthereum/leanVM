@@ -25,8 +25,8 @@ of those.
 The certificates also import bases this module does not guard, because their imports reach the guest's statement:
 `Emit.Fast`, `Emit.WinC` and `Emit.WinS` (through `Emit.Cpl.Instr`) and `CheckStatic`, the packs', and
 `B2C.ArmBound` (through `B2C.Cells`), `Memory/GuestCnt`'s, import `CheckSound`, whose `Exec` imports `Bytecode`,
-`Logic` and `Statement.LeanVmGuest`, and through it `Statement.LeanVm`, the prover's and the verifier's statements and
-the schemes'; `Emit.Win`, which `Emit.WinC` imports, reaches `Statement.Prover.Execute` through
+`Logic` and `Guest.Statement.LeanVmGuest`, and through it `Zkvm.Statement.LeanVm`, the prover's and the verifier's statements and
+the schemes'; `Emit.Win`, which `Emit.WinC` imports, reaches `Isa.Statement.Execute` through
 `Bridge.ProgAlSlice`. Neither reaches B1's proofs, the protocol's, the verifier's facts, the schemes' proofs or
 `common`. -/
 

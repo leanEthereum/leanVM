@@ -9,7 +9,7 @@ public import Cost.Code.Arrays
 
 `RunsS.prim`: a primitive's arguments' code, its operands fetched (`fetchAll_spec`), then its own
 code (`BodyRuns`): the arguments' price, `2A` per operand, the body's. The body runs below
-`heapCap - 1` (`Ram/Rules/Kit.lean`), whose addresses have at most `A` limbs, and writes nothing
+`heapCap - 1` (`Cost/Rules/Kit.lean`), whose addresses have at most `A` limbs, and writes nothing
 above it, so the dictionary stays (`DictOK.frame`). A body ends with a put (`BodyRuns.put`,
 `BodyRuns.regs`) or an allocation at the heap pointer (`BodyRuns.alloc`).
 -/

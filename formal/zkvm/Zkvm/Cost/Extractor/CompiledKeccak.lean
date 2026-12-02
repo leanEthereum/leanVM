@@ -5,7 +5,7 @@ public import Zkvm.Cost.Extractor.Lib
 /-!
 # The fast extractor compiled: Keccak-f
 
-Keccak-f[1600] on states as vectors (`keccakFD`, `AS/Fast/Keccak.lean`): each round's θ, ρπ and
+Keccak-f[1600] on states as vectors (`keccakFD`, `Zkvm/Extraction/AgreementSet/Fast/Keccak.lean`): each round's θ, ρπ and
 χι one `Vector.ofFn`, the round constants and rotations given.
 -/
 

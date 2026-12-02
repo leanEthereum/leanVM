@@ -1,7 +1,7 @@
 /-
   Zkvm.EndToEnd.LeanVMSound
 
-  The leanVM verifier in the two-oracle random-oracle model (`LeanVM/Protocol/Rom/Statement.lean`):
+  The leanVM verifier in the two-oracle random-oracle model (`Zkvm/FiatShamir/Rom/Statement.lean`):
   the step of the proof of `LeanVM.KnowledgeSoundness` (`Statement/LeanVm.lean`) before the
   random-permutation model.
 -/
@@ -23,16 +23,16 @@ public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
 
 The verifier is leanVM's (`crates/verifier`), its Fiat-Shamir sponge a duplex sponge over
 Keccak-f[1600] and its Merkle hash Keccak-256, both modelled as independent random oracles
-(`HashSpec = (Bytes →ₒ Digest256) + (KState →ₒ KState)`, `LeanVM/Protocol/Rom/Statement.lean`).
+(`HashSpec = (Bytes →ₒ Digest256) + (KState →ₒ KState)`, `Zkvm/FiatShamir/Rom/Statement.lean`).
 Here: the deployed verifier (`verify`), the experiment over the ordered log of fresh queries, the
 adversary's part first (`experiment_eq`, `expVerifier_eq`), and the bound on level 0's list
 (`candidates_ncard_le`). Knowledge soundness in this model, for the agreement-set extractor, is
-`knowledgeSoundnessRomAS` (`LeanVM/Protocol/LeanVMSoundAS.lean`); `LeanVM.Protocol.LeanVM` proves
+`knowledgeSoundnessRomAS` (`Zkvm/EndToEnd/LeanVMSoundAS.lean`); `LeanVM.Protocol.LeanVM` proves
 completeness, and `LeanVM.Protocol.LeanVMRpm` moves both to the random-permutation model.
 
 * The stacked opening's specification enters through the interface `Sound.OpeningIface`
   (`EndToEnd/Sound/Assemble.lean`), filled by the deployed WHIR opening
-  (`Whir.Params.openingIface`, `LeanVM/Protocol/Whir/Params/Iface.lean`).
+  (`Whir.Params.openingIface`, `Zkvm/PcsBridge/OpeningIface.lean`).
 * That `verifier` is the Rust verifier is test evidence, not proof.
 * Every theorem depends only on `propext`, `Classical.choice` and `Quot.sound`.
 -/

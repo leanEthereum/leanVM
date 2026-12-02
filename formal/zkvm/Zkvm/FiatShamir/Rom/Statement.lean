@@ -24,7 +24,7 @@ public import Zkvm.FiatShamir.WithHash
 # The two-oracle random-oracle model, a step of the proofs
 
 The statements are in the random-permutation model (`Statement/LeanVm.lean`: `KnowledgeSoundness`,
-`Completeness`). Their proofs (`LeanVM/Protocol/LeanVMRpm.lean`) go through the model defined here,
+`Completeness`). Their proofs (`Zkvm/EndToEnd/LeanVMRpm.lean`) go through the model defined here,
 in which Keccak-256 is a lazily sampled random function from byte strings to digests and
 Keccak-f[1600] an independent lazily sampled random function from states to states (the calls
 `HashSpec` of `Statement/LeanVm.lean`, answered by `HashSpec.randomOracle`): `common`'s
@@ -39,11 +39,11 @@ the adversary's queries, as they stood when the adversary output its proof (`exp
 * `Breaks extract`: the verifier accepts while the extractor `extract` (from the adversary's cached
   answers and the proof) does not return a valid execution of the program on the public input;
   the agreement-set extractor's bound on it is `LeanVM.knowledgeSoundnessRomAS`
-  (`LeanVM/Protocol/LeanVMSoundAS.lean`).
+  (`Zkvm/EndToEnd/LeanVMSoundAS.lean`).
 * `CompletenessRom`: there is an honest prover which, given a valid execution whose committed size
   is at most `2^30`, at an inverse rate `2^ρ` with `1 ≤ ρ ≤ 4`, trying at most `fuel ≤ 2^64` nonces
   per proof of work, makes the verifier reject with probability at most `completenessError fuel`.
-  Proved: `LeanVM.completenessRom_holds` (`LeanVM/Protocol/LeanVM.lean`).
+  Proved: `LeanVM.completenessRom_holds` (`Zkvm/EndToEnd/LeanVM.lean`).
 -/
 
 namespace LeanVM

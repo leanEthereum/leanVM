@@ -5,7 +5,7 @@ public import Zkvm.Cost.Price.Extractor.AsmNodes
 /-!
 # Price models: the committed words
 
-The models (`AsmKit.lean`) of `AS/Fast/Words.lean` and the byte decoders it calls (`bytesWord`,
+The models (`AsmKit.lean`) of `Zkvm/Extraction/AgreementSet/Fast/Words.lean` and the byte decoders it calls (`bytesWord`,
 `bytesLanes`, `bytesWords`, `bytesDigest`, `splitNode`, `leafAt`, `lanesOf`, `laneRow`,
 `laneRows`). A root is read as its shape `(n, w, h)`: `n` columns, `2^h` leaves of `w` words.
 

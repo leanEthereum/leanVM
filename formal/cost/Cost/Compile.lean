@@ -7,7 +7,7 @@ public import Cost.Price
 # The compiler to the RAM
 
 `compile P`: the prelude, the epilogue, then each function's body at its entry (`layoutOf P`, the
-memory map of `Ram/Defs.lean`). A body is its prologue (`rHP := fp + frameSize f`, the frame
+memory map of `Cost/Defs.lean`). A body is its prologue (`rHP := fp + frameSize f`, the frame
 allocated), its term's code into `rRes` (`compileTerm`), its return.
 
 **Code per construct.** A node's children that are not leaves are compiled first, in order, each
@@ -16,7 +16,7 @@ into a fresh slot; then the node's own code reads its children's operands (`fetc
 * a primitive: its operands into `rA`, `rB`, `rG`, then one `op` (`bitwiseOr`, `modulo`: three;
   `equal`, `lessThan`: the comparison plus `tagBase`, a boolean's record), or for the arrays a
   header and pointer loops (`copyLoopI`) writing a new record at `rHP` (`primBodyI`), or for
-  the dictionary a `load` or `store` at `(k + 1) <<< 64A`, above the heap (`Ram/Runs.lean`);
+  the dictionary a `load` or `store` at `(k + 1) <<< 64A`, above the heap (`Cost/Runs.lean`);
 * a constructor with fields, a closure: their record at `rHP` (`ctorI`, `closureI`), which then
   moves past it;
 * `field i`: a `load` at the record's pointer plus `1 + i`;
@@ -50,8 +50,8 @@ literal hold a closure.
 list at `rRes` (cons records, `nil` the tag record `tagBase`) and outputs each number, then jumps
 past the program's end, where the run stops.
 
-**Prices**: the prelude and the epilogue cost `Price.io` (`Ram/Output.lean`) beside function
-`0`'s run, and the heap stays below `heapBound P n c` (`Ram/Bridge.lean`).
+**Prices**: the prelude and the epilogue cost `Price.io` (`Cost/Output.lean`) beside function
+`0`'s run, and the heap stays below `heapBound P n c` (`Cost/Bridge.lean`).
 -/
 
 namespace LeanVM.Ram

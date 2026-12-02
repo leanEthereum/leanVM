@@ -273,7 +273,7 @@ theorem kBEq {t u : Term} {a b : K} {c d : ℕ} (h : Runs P env t (encodeValue a
 
 /-! ## The product in `K`
 
-`mulKNat` (`Ram/Lang/FieldMul.lean`): the carry-less product `p` of the lanes, then Barrett's
+`mulKNat` (`Cost/Lang/FieldMul.lean`): the carry-less product `p` of the lanes, then Barrett's
 reduction by the modulus `x^64 + x^4 + x^3 + x + 1` (`0x1000000000000001B`), every number of at
 most two limbs. -/
 

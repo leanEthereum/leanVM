@@ -6,7 +6,7 @@ public import Zkvm.Cost.Extractor.CompiledDescent
 /-!
 # The fast extractor compiled: the candidate run
 
-`AS/Fast/Runner.lean`: the address tables in the dictionary, then the halting loop
+`Zkvm/Extraction/AgreementSet/Fast/Runner.lean`: the address tables in the dictionary, then the halting loop
 (`candidateD`).
 -/
 

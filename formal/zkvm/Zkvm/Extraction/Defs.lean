@@ -2,7 +2,7 @@
   Zkvm.Extraction.Defs
 
   The extractor's reference definitions, proof side: what the computable extractor of
-  `LeanVM/Protocol/Extraction/Extractor.lean` is proved against (the committed word as a classical choice over
+  `Zkvm/Extraction/Extractor.lean` is proved against (the committed word as a classical choice over
   openings, the halting run as a least number of steps) and the per-call forms of its pieces.
 -/
 

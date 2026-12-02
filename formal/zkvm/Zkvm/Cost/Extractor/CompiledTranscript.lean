@@ -5,7 +5,7 @@ public import Zkvm.Cost.Extractor.CompiledDecode
 /-!
 # The fast extractor compiled: the transcript's index
 
-`AS/Fast/{Replay,Preimage}.lean`: the replay of the transcript with its paths in the dictionary,
+`Zkvm/Extraction/AgreementSet/Fast/{Replay,Preimage}.lean`: the replay of the transcript with its paths in the dictionary,
 then the index of their evaluations (`transcriptIndexD`), and the preimage lookup (`preimageInD`).
 -/
 

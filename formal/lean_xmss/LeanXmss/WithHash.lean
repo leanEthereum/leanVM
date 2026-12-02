@@ -35,13 +35,13 @@ open HashSig.OverPermutation
 
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
-/-- `Th(P, A, M) = Truncate_n(H(P || A || M))` (`th`, `lean_xmss/hash.rs`). -/
+/-- `Th(P, A, M) = Truncate_n(H(P || A || M))` (`th`, `lean_xmss/src/hash.rs`). -/
 def thWithHash (parameter : PublicParameter) (fields : TweakFields) (payload : HashInput) :
     m Digest := do
   return truncateHash (← oracleHashWithHash (thInput parameter fields payload))
 
 /-- `H(P || A || M)`, untruncated: two secrets for one hash (`th_pair`,
-`lean_xmss/hash.rs`). -/
+`lean_xmss/src/hash.rs`). -/
 def thPairWithHash (parameter : PublicParameter) (fields : TweakFields) (payload : HashInput) :
     m HashOutput :=
   oracleHashWithHash (thInput parameter fields payload)

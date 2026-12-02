@@ -11,14 +11,15 @@ Fails, listing each hit as `file:line: text`, on any of these outside comments:
   `meta axiom`, `@[simp] axiom`, `open Nat in axiom`, ...);
 * the ways to skip the kernel that `#print axioms` cannot see: `skipKernelTC`, `addDeclCore`,
   `addDeclWithoutChecking`, `doCheck`, `ofReduceBool`, `trustCompiler`, and adding to the environment
-  past `addDecl`: `addConstAsync`, `commitConst`, `Kernel.Environment.add`, `setEnv` (`ALLOWED` lists
-  the benign uses), an axiom added by a metaprogram (`axiomDecl`), and `open private`, which reaches
-  private definitions such as the kernel's environment's own.
+  past `addDecl`: `addConstAsync`, `commitConst`, `Kernel.Environment.add`, `setEnv`, `modifyEnv`
+  (`ALLOWED` lists the benign uses), an axiom added by a metaprogram (`axiomDecl`), and `open private`,
+  which reaches private definitions such as the kernel's environment's own.
 
 Comments (`--` to the end of the line, `/- ... -/` nested, docstrings included) are blanked
 before the search, keeping the lines, so a forbidden word in a comment passes and one in code
 after a comment on the same line does not. String, raw string (`r"..."`, `r#"..."#`) and character
-literals are kept as code (a `--` or `/-` inside one opens no comment). Directories named `.lake`
+literals and guillemet identifiers (`«/-»`) are kept as code (a `--` or `/-` inside one opens no
+comment). Directories named `.lake`
 (Lake's fetched packages and build outputs) are not searched, and symbolic links to directories are
 not followed, but Lake builds a module through either like any other (`import Pkg.«.lake».Hidden`):
 any file git tracks under a `.lake` directory, and any symbolic link git tracks, fails the scan. It
@@ -33,7 +34,7 @@ import sys
 
 WORDS = ("sorry|sorryAx|admit|admitGoal|native_decide|unsafe|implemented_by|skipKernelTC|addDeclCore|"
          "addDeclWithoutChecking|doCheck|ofReduceBool|trustCompiler|addConstAsync|commitConst|"
-         "Environment\\.add|setEnv|axiomDecl")
+         "Environment\\.add|setEnv|modifyEnv|axiomDecl")
 PATTERN = re.compile(
     r"\b(?:" + WORDS + r")\b"
     r"|#exit\b"
@@ -46,9 +47,18 @@ PATTERN = re.compile(
 # any of them needs no scan.
 QUICK = re.compile(r"(?:" + WORDS + r"|#exit|\+native|extern|axiom|private)")
 
-# The benign uses, by file (its path's end) and word: `copyDecl` sets compiler attributes on a
-# declaration `addDecl` added.
-ALLOWED = {("LeanVM/Prover/Fast/Copy.lean", "setEnv")}
+# The benign uses, by file (its path from `formal/`, exactly) and word.
+ALLOWED = {
+    # `copyDecl` sets compiler attributes on a declaration `addDecl` added.
+    ("zkvm/Zkvm/Prover/Fast/Copy.lean", "setEnv"),
+    # The compiler's environment extensions: its measures', rewrites', literals' and compiled functions' entries.
+    ("cost/Cost/Compiler.lean", "modifyEnv"),
+    # `addNoncomputable` on a definition `addDecl` added.
+    ("cost/Cost/Compiler/Basic.lean", "modifyEnv"),
+    # The compiled functions' environment extension entry.
+    ("cost/Cost/Compiler/Translate.lean", "modifyEnv"),
+}
+FORMAL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 RAW = re.compile(r'r(#*)"')
 
@@ -95,6 +105,11 @@ def strip_comments(text: str) -> str:
                 j += 2 if text[j] == "\\" else 1
             out.append(text[i:j + 1])
             i = j + 1
+        elif c == "«":
+            j = text.find("»", i + 1)
+            j = n if j < 0 else j + 1
+            out.append(text[i:j])
+            i = j
         elif c == "'" and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] in "_'!?")) \
                 and CHAR.match(text, i):
             m = CHAR.match(text, i)
@@ -113,7 +128,8 @@ def scan(path: str) -> list[str]:
         return []
     hits = []
     original = text.split("\n")
-    allowed = {w for f, w in ALLOWED if path.replace(os.sep, "/").endswith(f)}
+    rel = os.path.relpath(os.path.abspath(path), FORMAL).replace(os.sep, "/")
+    allowed = {w for f, w in ALLOWED if rel == f}
     for k, line in enumerate(strip_comments(text).split("\n")):
         if any(m.group(0) not in allowed for m in PATTERN.finditer(line)):
             hits.append(f"{path}:{k + 1}: {original[k].strip()}")

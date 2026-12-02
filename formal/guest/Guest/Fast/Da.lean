@@ -9,7 +9,7 @@ public import Guest.Data.NameStrings
 /-!
 # `da_verify`'s witness reader, its frames numbered
 
-`dvWit σ Vm` (`B1/Da/Verify.lean`) reads the DA matrix off `da_verify`'s callees' frames (the blob
+`dvWit σ Vm` (`Guest/Functions/Da/Verify.lean`) reads the DA matrix off `da_verify`'s callees' frames (the blob
 loop, `fn_idx% «da_verify_blob»`, its cell loop, `fn_idx% «da_verify_cell»`). `dvWitN σ Vn` reads the same
 frames, restated for the cost machine; `dvWitN_eq`: at `Vn k = Vm (canonIndex k)` they are equal.
 -/

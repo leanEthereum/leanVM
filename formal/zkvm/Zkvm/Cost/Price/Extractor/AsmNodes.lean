@@ -6,7 +6,7 @@ public import Zkvm.Extraction.AgreementSet.Fast.Preimage
 /-!
 # Price models: the replay's paths and the preimage index
 
-The models (`AsmKit.lean`) of `AS/Fast/{Block,Replay,Preimage}.lean`: a path's entries
+The models (`AsmKit.lean`) of `Zkvm/Extraction/AgreementSet/Fast/{Block,Replay,Preimage}.lean`: a path's entries
 (`nodeKey`, `writeNode`), the replay (`replayStepD`, `replayInitD`, `replayD`), a block read off
 two packed states (`laneOf`, `blockBytesP`, `topLane`, `topByte`, `topLen`, `unpadLenP`), the
 index (`pathBytesD`, `evalAtD`, `preStepD`, `preIndexD`, `preimageInD`) and

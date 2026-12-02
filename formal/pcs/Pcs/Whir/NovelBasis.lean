@@ -46,7 +46,7 @@ of the statements here needs.
 ## Wrong readings excluded
 
 * `⟨u⟩` reads `u 0` as the *low* bit. Reading it high bit first is a different encoder (the
-  negative test in `LeanVMTests.Protocol.Whir.NovelBasis`).
+  negative test in `PcsTests.Whir.NovelBasis`).
 * No change of basis is applied to the message: `g(u)` is the coefficient of `X_⟨u⟩`, not of the
   monomial `X^⟨u⟩`.
 * The domain is the subspace `U_{κ+R}` itself, not a coset of it and not a multiplicative group.

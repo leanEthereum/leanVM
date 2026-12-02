@@ -20,7 +20,7 @@ public import Zkvm.FiatShamir.WithHash
 
 `runFrom H F fuel P S sp cs` (`Statement/Prover/Run.lean`) carries the script's current node
 `S : Option (Script β)`; the specification's honest prover `proveFromM H F (Strategy.ofScript Hs 0)
-fuel P sp h cs` (`LeanVM/Protocol/Compile/Rom/Prover.lean`) carries the history `h` and replays
+fuel P sp h cs` (`Zkvm/FiatShamir/Compile/Rom/Prover.lean`) carries the history `h` and replays
 `Hs` along it (`Script.walk`). Both build each commitment's tree once (`buildTreeM`), read the
 openings off it, and search nonces with `findNonceM`: they make the same calls in the same order.
 Along a history whose walk ends at the runner's node (`Hs.walk h = S`), they are equal

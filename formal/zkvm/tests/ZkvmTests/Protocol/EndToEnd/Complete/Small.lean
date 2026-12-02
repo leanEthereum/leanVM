@@ -5,7 +5,7 @@ import Zkvm.FiatShamir.WithHash
 /-!
 # Completeness within the budget, locked
 
-Statement locks of `LeanVM/Protocol/EndToEnd/Complete/Small.lean`, with their axioms. The budget
+Statement locks of `Zkvm/EndToEnd/Complete/Small.lean`, with their axioms. The budget
 `Execution.committedSize ≤ 2^28` holds whenever the former caps do (at most `2^19` steps, `2^23` words
 of memory and `2^23` instructions: `committedSize_le_of_caps`), in particular for the one-step
 trace of `Completeness.Fixture`. It also holds for a run of `2^20` steps, all `JUMP`s, which the

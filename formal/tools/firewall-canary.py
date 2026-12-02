@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """The private-import firewall, checked against Lake: what an edit rebuilds is what `deps.py` says.
 
-  python3 -I tools/firewall-canary.py        (after a build of lean_vm's `LeanVMTests`)
+  python3 -I tools/firewall-canary.py        (after a build of guest's `GuestTests`)
 
 The per-function layout (`notes/per-function-cone.md`) rests on Lake's rule that a module sees its
 imports' public closures only, so that a private `import` stops a rebuild. The canary
-(`lean_vm/tests/LeanVMTests/Firewall/`: `Data`, `Check` publicly importing it, `Link` importing
+(`guest/tests/GuestTests/Firewall/`: `Data`, `Check` publicly importing it, `Link` importing
 `Check` privately, `Use` importing `Link`, `Legacy` outside the module system) edits `Data` twice,
 its interface (a declaration added) and a proof only, builds the canary (a few seconds: it imports
 nothing else), and fails unless the modules Lake rebuilds are those `deps.py` names and `Use` is
@@ -22,10 +22,10 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TOOLS)
 import deps  # noqa: E402
 
-LEAN_VM = os.path.join(deps.ROOT, "lean_vm")
-PREFIX = "LeanVMTests.Firewall."
+LEAN_VM = os.path.join(deps.ROOT, "guest")
+PREFIX = "GuestTests.Firewall."
 MODS = [PREFIX + m for m in ("Data", "Check", "Link", "Use", "Legacy")]
-DATA = os.path.join(LEAN_VM, "tests", "LeanVMTests", "Firewall", "Data.lean")
+DATA = os.path.join(LEAN_VM, "tests", "GuestTests", "Firewall", "Data.lean")
 EDITS = {
     "interface": ("end\nend LeanVMTests.Firewall\n",
                   "def stamp : Nat := 0\n\nend\nend LeanVMTests.Firewall\n"),

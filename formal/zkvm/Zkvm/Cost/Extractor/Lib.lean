@@ -9,8 +9,8 @@ import all Pcs.Statement.Parameters
 /-!
 # The fast extractor's library, for `ram_compile`
 
-The encodings of the fast extractor's types and its rewrites (`Ram/Extractor/Rewrites.lean`),
-registered for `ram_compile` over the compiler's library (`Ram/Library.lean`).
+The encodings of the fast extractor's types and its rewrites (`Zkvm/Cost/Extractor/Rewrites.lean`),
+registered for `ram_compile` over the compiler's library (`cost/Cost/Library.lean`).
 -/
 
 namespace LeanVM.Ram.Extractor

@@ -15,7 +15,7 @@ public import Zkvm.FiatShamir.WithHash
 # Climbing at the deployed hash
 
 * `cellsBytes_digestScalars`: a digest's two cells are its 32 bytes; `hashesPair_digests`:
-  `HashesPair` is `hashPair` (`LeanVM/Protocol/KeccakHash.lean`) of the digests the cells encode.
+  `HashesPair` is `hashPair` (`zkvm/Zkvm/FiatShamir/KeccakHash.lean`) of the digests the cells encode.
 * `climbD_cons`, `climbD_append`: `climb` at the deployed hash, one level and a path in
   two parts.
 * `capAnc D p j`: the ancestor `j` levels above the cap's leaf `p`, its node index in the cap.

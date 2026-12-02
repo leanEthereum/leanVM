@@ -8,7 +8,7 @@ import Zkvm.Facts.Encode
 /-!
 # Compiled prices: the extractor's input read
 
-The compiled readers (`Ram/Lang/Flat/Read.lean`, `ram_compile`d in `CompiledEntry.lean`) on honest
+The compiled readers (`Zkvm/Cost/Lang/Flat/Read.lean`, `ram_compile`d in `CompiledEntry.lean`) on honest
 inputs: an encoding `encode x` in place in an array of fewer than `2^190` numbers
 (`At A i (encode x)`, `A.size < 2^190`), so that every cursor, length and count has at most three
 limbs and every primitive costs at most `num` (`op_le_three`).

@@ -1,5 +1,5 @@
 /-
-  Writes LeanVM/Guest/Fast/WhirTables.lean: `open_stacked`'s template's stream words and
+  Writes Guest/Fast/WhirTables.lean: `open_stacked`'s template's stream words and
   `level_queries` dispatches at every size and rate (`osQCalls`, `Fast/WhirTemplate.lean`), each
   function a dispatch names by its index (`FnId`).
   `Fast/WhirCalls.lean` checks the tables against the template in the kernel.

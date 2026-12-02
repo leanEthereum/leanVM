@@ -15,7 +15,7 @@ public imports, transitively) reaches the guest's data.
 
 The emitter checks also import `Emit.Fast`, `Emit.WinC`, `Emit.WinS` and `CheckStatic`, which this module does not
 guard: they see the program's data, through `Emit.Cpl.Plumbs`' `B2C.Defs` (`Glob`, `Frames`) and `CheckSound`'s
-`Exec` (`Bytecode`, `Statement.LeanVmGuest`), so an edit of one function's data can rebuild every pack. -/
+`Exec` (`Bytecode`, `Guest.Statement.LeanVmGuest`), so an edit of one function's data can rebuild every pack. -/
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from do

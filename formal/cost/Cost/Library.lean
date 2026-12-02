@@ -8,7 +8,7 @@ public import Cost.Lang.InitLib
 
 Init's functions the compiled chains use, compiled once for all types (their specs quantified over
 the types' encodings), the measures their recursions decrease, and Init's merge sort through its
-exposed copy (`Ram/Lang/InitLib.lean`).
+exposed copy (`Cost/Lang/InitLib.lean`).
 -/
 
 namespace LeanVM.Ram.Library

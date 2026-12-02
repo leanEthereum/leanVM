@@ -1,7 +1,7 @@
 /-
   Zkvm.EndToEnd.Complete.Statement
 
-  Completeness in the two-oracle random-oracle model (`LeanVM/Protocol/Rom/Statement.lean`, a step
+  Completeness in the two-oracle random-oracle model (`Zkvm/FiatShamir/Rom/Statement.lean`, a step
   of the proof of `Statement/LeanVm.lean`'s) proved: the honest prover, run as the adversary of the
   random-oracle experiment, makes the verifier reject with probability at
   most `completenessError fuel`.
@@ -14,7 +14,7 @@ public import Zkvm.FiatShamir.Rom.Statement
 public import Zkvm.FiatShamir.WithHash
 
 /-!
-# Completeness in the random-oracle model, as `LeanVM/Protocol/Rom/Statement.lean` states it
+# Completeness in the random-oracle model, as `Zkvm/FiatShamir/Rom/Statement.lean` states it
 
 The statement's experiment (`LeanVM.experiment`) runs the adversary, then the verifier, against
 one lazily sampled pair of random oracles (Keccak-256 and Keccak-f[1600]), and records the

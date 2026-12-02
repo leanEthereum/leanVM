@@ -38,7 +38,7 @@ the point `x`, is `oqQueryT`:
   of the `n_hs` words at `hs` folded the lowest bit first (`nvLevelT`), asserted equal to the
   value; the query returns `0`.
 
-The templates mirror the compiler's expansion exactly; `B1/Opening/QueriesBody*.lean` check them
+The templates mirror the compiler's expansion exactly; `Guest/Functions/Opening/QueriesBody*.lean` check them
 against the data by kernel evaluation.
 -/
 

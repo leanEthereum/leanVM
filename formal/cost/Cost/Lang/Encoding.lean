@@ -8,7 +8,7 @@ public import CompPoly.Univariate.Basic
 # Values of the cost machine for the extractor's data
 
 `MachineEncoding α` encodes an `α` as a machine value. The statement's types are encoded in
-`Ram/Lang.lean`; here, the instances only the compiler needs (`UInt8`, `Unit`, `Char`,
+`Cost/Lang.lean`; here, the instances only the compiler needs (`UInt8`, `Unit`, `Char`,
 `String`, `Ordering`, `Array`, CompPoly's polynomials, `Id`, subtypes).
 -/
 

@@ -2,7 +2,7 @@
   Zkvm.EndToEnd.LeanVM
 
   Knowledge soundness (`LeanVM.Protocol.LeanVMSound`) and completeness of the leanVM verifier in
-  the two-oracle random-oracle model (`LeanVM/Protocol/Rom/Statement.lean`): the step of the proofs
+  the two-oracle random-oracle model (`Zkvm/FiatShamir/Rom/Statement.lean`): the step of the proofs
   of `Statement/LeanVm.lean`'s statements before the random-permutation model.
 -/
 
@@ -23,8 +23,8 @@ public import Mathlib.Tactic
 
 The statements are in `LeanVM/Spec/` (the ISA, the verifier, the extractor, `Statement.lean` and
 `Rpm.lean`), which imports nothing else from the repository; their proofs
-(`LeanVM/Protocol/LeanVMRpm.lean`) go through the two-oracle random-oracle model of
-`LeanVM/Protocol/Rom/Statement.lean`. There, knowledge soundness, `knowledgeSoundnessRomAS`,
+(`Zkvm/EndToEnd/LeanVMRpm.lean`) go through the two-oracle random-oracle model of
+`Zkvm/FiatShamir/Rom/Statement.lean`. There, knowledge soundness, `knowledgeSoundnessRomAS`,
 is proved in `LeanVM.Protocol.LeanVMSoundAS`, and its numbers in `LeanVM.Protocol.ErrorBounds`;
 this page proves completeness, `completenessRom_holds`, with an explicit honest prover.
 
@@ -94,7 +94,7 @@ below `2^-257`. -/
 theorem completenessError_le : completenessError (2 ^ 35) ≤ (2 : ℝ≥0∞)⁻¹ ^ 257 :=
   LeanVM.Protocol.EndToEnd.Complete.completenessError_two_pow_35_le
 
-/-! ## The statement of `LeanVM/Protocol/Rom/Statement.lean` -/
+/-! ## The statement of `Zkvm/FiatShamir/Rom/Statement.lean` -/
 
 /-- **Completeness in the two-oracle random-oracle model holds**, with the honest prover
 `honestProver`. -/

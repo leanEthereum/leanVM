@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Builds and checks the statement package (with `fast_fields`, which it requires) and the five proof
-# projects as .github/workflows/lean.yml does, one after another, each in its own directory with its
-# own manifest, then lean_vm against this repository's Rust (`leanvm`). The files derived from the
-# guest are not committed: the first build that reads them writes them (`regen-guest.sh`), so
-# `statement`, `lean_vm`, `leanvm` and `lean` need cargo. `lake build` at the root runs it.
+# Builds and checks the eleven Lean projects (`fast_fields`, `common`, `cost`, `iop`, `pcs`, `isa`, `zkvm`,
+# `lean_xmss`, `lean_sphincs`, `lean_da`, `guest`), each with its statement libraries, as
+# .github/workflows/lean.yml does, each in its own directory with its own manifest, then zkvm and guest
+# against this repository's Rust (`leanvm`). The files derived from the guest are not committed: the first
+# build that reads them writes them (`regen-guest.sh`), so `statement`, `guest`, `leanvm` and `lean` need
+# cargo. `lake build` at the root runs it.
 #
-#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_xmss] [lean_sphincs] [lean_da] [lean_vm] [leanvm]
-#   (default: all seven; `lean` is the first six, built together first, `vectors` is `leanvm`)
+#   ./check-all.sh [lean] [vectors] [statement] [common] [cost] [iop] [pcs] [isa] [zkvm] [lean_xmss] [lean_sphincs] [lean_da] [guest] [leanvm]
+#   (default: all; `lean` is every Lean project, built together first, `vectors` is `leanvm`)
 #
 # The compiled checks and `lean` run under a virtual-memory cap of LEAN_VMEM_KB (default 40 GB);
 # `lake` itself cannot, as it reserves about 1 GB of address space per job: every build runs in
@@ -83,12 +84,24 @@ wants() { case " ${projects[*]} " in *" $1 "*) ;; *) return 1 ;; esac; }
 done_once=" "  # what already ran: `together` runs every project's scan and cache first
 once() { case $done_once in *" $1 "*) return 1 ;; esac; done_once+="$1 "; }
 
+# With it, no import of a project the scanned one does not require by the lakefiles (`tools/layering-scan.py`),
+# which Lake builds in a workspace that holds both (guest's) but not in the project's own.
 no_escapes() {
+  docpaths
   once "escapes:$1" || return 0
-  step "$1: forbid proof escapes"
+  step "$1: forbid proof escapes, and imports of projects it does not require"
   if ! python3 -I tools/escape-scan.py "$1"; then
     fail "$1: proof escape"
   fi
+  python3 -I tools/layering-scan.py . "$1" || fail "$1: imports a project it does not require"
+}
+
+# Every repository path the comments and `formal/*.md` cite exists (`tools/docnames.py --paths`), once per run,
+# before the first project's scan.
+docpaths() {
+  once docpaths || return 0
+  step "docs: every cited path exists"
+  python3 -I tools/docnames.py --paths || fail "a comment or formal/*.md cites a path that does not exist"
 }
 
 # `lake exe cache get` in $1, once per run.
@@ -106,10 +119,10 @@ regen() {
   once regen || return 0
   once export || true
   command -v cargo > /dev/null || fail "the files derived from the guest need cargo (regen-guest.sh)"
-  cache_get lean_vm
-  step "lean_vm: every file derived from the guest (regen-guest.sh)"
+  cache_get guest
+  step "guest: every file derived from the guest (regen-guest.sh)"
   # the early build's modules built by the regeneration's own early build (`pre2`), between its Lean builds
-  lean_vm/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" ${early_of[@]+--early "${early_of[*]}"} &
+  guest/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" ${early_of[@]+--early "${early_of[*]}"} &
   local pid=$!
   until [ -e "$log/regen-lean.ok" ] || ! kill -0 "$pid" 2> /dev/null; do sleep 1; done
   if [ -e "$log/regen-lean.ok" ] && [ ${#early_of[@]} -gt 0 ]; then
@@ -117,16 +130,16 @@ regen() {
     : > "$log/early.out"
     marked early early >> "$log/early.out" 2>&1 &
   fi
-  wait "$pid" || fail "lean_vm: the files derived from the guest (regen-guest.sh)"
-  rescan Statement lean_vm
+  wait "$pid" || fail "guest: the files derived from the guest (regen-guest.sh)"
+  rescan guest
 }
 export_guest() {
   once export || return 0
   command -v cargo > /dev/null || fail "the guest's bytecode needs cargo (guest-export)"
   step "the guest's bytecode (guest-export)"
-  cargo build --release --manifest-path lean_vm/scripts/guest-export/Cargo.toml
-  capped lean_vm/scripts/target/release/guest-export lean_vm
-  rescan Statement
+  cargo build --release --manifest-path guest/scripts/guest-export/Cargo.toml
+  capped guest/scripts/target/release/guest-export guest
+  rescan guest
 }
 rescan() {
   local p
@@ -137,13 +150,13 @@ rescan() {
 }
 
 # The early build: the modules and executables of `early_of`'s targets that import none of the files the
-# regeneration writes after the export (`tools/early.py`), from lean_vm, below the regeneration's
-# priority. With them, the executables the checks run (`exes`), if they are early.
+# regeneration writes after the export (`tools/early.py`), from guest, below the regeneration's priority.
+# With them, the executables the checks run (`exes`), if they are early.
 early_of=()
 early() {
   local targets
   targets=$(python3 -I tools/early.py "${early_of[@]}")
-  [ -z "$targets" ] || nice -n 10 python3 -I lake-build.py lean_vm $targets
+  [ -z "$targets" ] || nice -n 10 python3 -I lake-build.py guest $targets
   if ! printf '%s\n' "${RUNS[@]}" | grep -vxFf <(printf '%s\n' $targets) > /dev/null; then
     touch "$log/exes.ok"
   fi
@@ -169,18 +182,42 @@ build() {
   fi
 }
 
-# Check the listed declarations in the workspace that built them, or in lean_vm's workspace
-# after `together`.
-axioms_in=""
-axioms() { bg "$1: axiom footprint" axioms_of "$@"; }
+# Check the listed declarations in the workspace that built them: guest's after `together`, and for
+# the projects guest's build of leanVM's libraries built (`leanvm_built`) once it has. First, every
+# theorem a top file (`DIR/M.lean` for each module `M` of `MODULES`) pins with `#print axioms` must be
+# listed (`pins_listed`), so that the check outside the build sees each one; with none listed, only that.
+axioms_in="" leanvm_built=" "
+axioms() {
+  pins_listed "$@"
+  [ $# -le 2 ] || bg "$1: axiom footprint" axioms_of "$@"
+}
 axioms_of() {
-  local dir=$1 modules=$2 checker="$PWD/tools/axiom-footprint.sh"; shift 2
-  (cd "${axioms_in:-$dir}" && capped lake env bash "$checker" "$dir" "$modules" "$@")
+  local dir=$1 modules=$2 checker="$PWD/tools/axiom-footprint.sh" at; shift 2
+  at=${axioms_in:-$dir}
+  case $leanvm_built in *" $dir "*) at=guest ;; esac
+  (cd "$at" && capped lake env bash "$checker" "$dir" "$modules" "$@")
+}
+pins_listed() {
+  local dir=$1 modules=$2 m file name prints names; shift 2
+  for m in $modules; do
+    file="$dir/${m//.//}.lean"
+    prints=$(grep -cE '^[[:space:]]*#print[[:space:]]+axioms' "$file" || true)
+    names=$(sed -nE "s/.*info: '(.*)' depends on axioms.*/\1/p" "$file")
+    [ "$prints" -eq "$(printf '%s' "$names" | grep -c . || true)" ] ||
+      fail "$file: a \`#print axioms\` without its \`#guard_msgs\` info naming the theorem"
+    for name in $names; do
+      case " $* " in *" $name "*) ;; *) fail "$file pins $name, which check-all.sh's \`axioms $dir\` does not list" ;; esac
+    done
+  done
 }
 
-# The statement: definitions and end statements only, importing Mathlib, VCVio, CompPoly, `fast_fields`
-# and itself, and `import all` only of its own generated data (`Statement.Data`).
-# Its generated guest data is heavy, so its modules are admitted by memory.
+# The statements: every project's `Statement/`, definitions and end statements only, importing Mathlib,
+# VCVio, CompPoly, `fast_fields` and statements, and `import all` only of the guest's generated data
+# (`Guest.Statement.Data`). Its generated guest data is heavy, so its modules are admitted by memory.
+STATEMENT_DIRS=(common/Common/Statement cost/Cost/Statement iop/Iop/Statement pcs/Pcs/Statement isa/Isa/Statement zkvm/Zkvm/Statement lean_xmss/LeanXmss/Statement lean_sphincs/Sphincs/Statement lean_da/LeanDa/Statement guest/Guest/Statement)
+STATEMENT_LIBS=(GuestStatement @zkvm/ZkvmStatement @isa/IsaStatement @pcs/PcsStatement @cost/CostStatement
+  @iop/IopStatement @common/CommonStatement @lean-xmss-security/LeanXmssStatement @lean-sphincs-security/SphincsStatement
+  @lean-da-security/DaStatement)
 lakefiles() {
   once lakefiles || return 0
   step "lakefiles: no option that skips the kernel"
@@ -188,23 +225,24 @@ lakefiles() {
 }
 
 statement() {
-  no_escapes Statement
+  local d
+  for d in "${STATEMENT_DIRS[@]}"; do no_escapes "$d"; done
   no_escapes fast_fields
   lakefiles
-  step "Statement: imports only Mathlib, VCVio, CompPoly, fast_fields and itself"
-  if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake Statement \
-      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields|Statement)\.|all[[:space:]]+Statement\.Data\.)'; then
-    fail "Statement imports more than Mathlib, VCVio, CompPoly, fast_fields and itself, or \`import all\` beyond Statement.Data"
-  fi
+  # read from each file's header by `tools/layering-scan.py` (multi-line imports, comments and guillemet
+  # names included)
+  step "statements: import only Mathlib, VCVio, CompPoly, fast_fields and statements"
+  python3 -I tools/layering-scan.py . "${STATEMENT_DIRS[@]}" ||
+    fail "a statement imports more than Mathlib, VCVio, CompPoly, fast_fields and statements, or \`import all\` beyond Guest.Statement.Data"
   if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake fast_fields \
       | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(Mathlib|CompPoly|FastFields)\.'; then
     fail "fast_fields imports more than Mathlib, CompPoly and itself"
   fi
-  cache_get Statement
+  cache_get guest
   export_guest
-  if once "build:Statement"; then
-    step "Statement: build, its modules admitted by memory"
-    python3 -I lake-build.py Statement
+  if once "build:statement"; then
+    step "statements: build, their modules admitted by memory"
+    python3 -I lake-build.py guest "${STATEMENT_LIBS[@]}"
   fi
 }
 
@@ -215,14 +253,61 @@ common() {
   axioms common Common Common.indifferentiability Common.transfer Common.transfer2 \
     Common.keccak256_transfer Common.keccak256_transfer2 \
     Common.SufCma.rpm_le_romB Common.SufCma.stronglyUnforgeable_of_romBoundAdv \
-    Common.SeedDuplex.duplex_le
+    Common.SeedDuplex.duplex_le Common.pathsOf_ideal2 Common.not_keccakNF_of_pad Common.keccakNF_blockTo \
+    Common.runK_relabel Common.runK_expand Common.isWeightBound_expand_iff "Common.run'_romImpl_evalDistEq_eager" \
+    Common.run_rerun
+}
+
+# The cost machine and its compiler: no end theorem of its own (its theorems are pinned where they are used,
+# `zkvm/Zkvm.lean`, `guest/Guest.lean`).
+cost() {
+  no_escapes cost
+  cache_get cost
+  build cost 'Cost'
+}
+
+# The interactive oracle proof toolkit: the verifier language, its run on a proof and its round-by-round
+# calculus; no end theorem of its own. Built by guest's build of leanVM's libraries instead when that ran
+# first (`guest iop`, as CI runs it).
+iop() {
+  no_escapes iop
+  cache_get iop
+  build iop 'Iop'
+  axioms iop Iop
+}
+
+# The polynomial commitment scheme: no end theorem of its own (leanVM's, `Zkvm.lean`, are proved from it).
+# Built by guest's build of leanVM's libraries instead when that ran first (`guest pcs`, as CI runs it).
+pcs() {
+  no_escapes pcs
+  cache_get pcs
+  build pcs 'Pcs'
+  axioms pcs Pcs
+}
+
+# The machine: no end theorem; its executor's theorems are pinned in `Isa.lean`. Built by guest's build of
+# leanVM's libraries instead when that ran first (`guest isa`, as CI runs it).
+isa() {
+  no_escapes isa
+  cache_get isa
+  build isa 'Isa'
+  axioms isa Isa LeanVM.Prover.Exec.execute_sound LeanVM.Prover.Exec.execute_complete
+}
+
+# leanVM's proof system: its end theorems (`Zkvm.lean`). Built by guest's build of leanVM's libraries
+# instead when that ran first (`guest zkvm`, as CI runs it).
+zkvm() {
+  no_escapes zkvm
+  cache_get zkvm
+  build zkvm 'Zkvm'
+  axioms zkvm Zkvm Zkvm.theorems_hold_of Zkvm.theorems_hold
 }
 
 lean_xmss() {
   no_escapes lean_xmss
   cache_get lean_xmss
   build lean_xmss '(LeanXmss|XmssSecurity)'
-  axioms lean_xmss XmssSecurity XmssSecurity.leanXmss_rom_adversary_bound \
+  axioms lean_xmss XmssSecurity LeanXmss.theorems_hold XmssSecurity.leanXmss_rom_adversary_bound \
     XmssSecurity.leanXmss_rpm_security
 }
 
@@ -231,7 +316,8 @@ lean_sphincs() {
   cache_get lean_sphincs
   # The kernel-checked tables (`decide +kernel`) are the heavy modules, each within about 3 GB.
   build lean_sphincs '(Sphincs|FORS)/'
-  axioms lean_sphincs "Sphincs FORS" Sphincs.leanSphincsStronglyUnforgeable FORS.Lifetimes.h26_layered_adversary FORS.h26_layered
+  axioms lean_sphincs "Sphincs FORS" Sphincs.theorems_hold Sphincs.leanSphincsStronglyUnforgeable \
+    FORS.Lifetimes.h26_layered_adversary FORS.h26_layered
 }
 
 # LeanDA's security, on Benedikt Wagner's framework for erasure code commitments (b-wagn/fv-pq-da),
@@ -240,89 +326,112 @@ lean_da() {
   no_escapes lean_da
   cache_get lean_da
   build lean_da '(LeanDa|PqDas)'
-  axioms lean_da LeanDa LeanDa.leanDa_complete LeanDa.leanDa_positionBinding_rpm \
+  axioms lean_da LeanDa LeanDa.theorems_hold LeanDa.leanDa_complete LeanDa.leanDa_positionBinding_rpm \
     LeanDa.leanDa_membershipSound_rpm LeanDa.commitCodewords_eq_commitCells
 }
 
-# Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
-EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run test-runs)
-RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run)
+# Every executable of guest's workspace, in one build from guest (zkvm's by `@zkvm/`); those the checks run
+# without the build's other outputs (`exes`). Zkvm's are written to `zkvm/.lake/build/bin`, guest's to
+# `guest/.lake/build/bin`.
+EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff @zkvm/leanvm-verify @zkvm/wire-diff
+  @zkvm/leanvm-prove @zkvm/leanvm-execute guest-run test-runs)
+RUNS=(node-vectors scheme-vectors guest-diff @zkvm/leanvm-verify @zkvm/wire-diff @zkvm/leanvm-prove @zkvm/leanvm-execute
+  guest-run)
 
-# The projects' targets (`fast_fields`' through the statement's) and lean_vm's executables in one build from
-# lean_vm, whose workspace holds the other six, so that their modules build beside lean_vm's instead of one
-# project after another. The projects' own builds below are then skipped.
-TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @statement/Statement @common/Common
+# Every project's targets and the executables in one build from guest, whose workspace holds the other ten,
+# so that their modules build beside guest's instead of one project after another. The projects' own builds
+# below are then skipped.
+TOGETHER=(GuestProofs GuestTests "${EXES[@]}" "${STATEMENT_LIBS[@]}"
+  @zkvm/ZkvmProofs @zkvm/ZkvmTests @isa/IsaProofs @isa/IsaTests @pcs/PcsProofs
+  @pcs/PcsTests @cost/CostProofs @cost/CostTests @iop/IopProofs @iop/IopTests @common/Common
   @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget
   @lean-sphincs-security/Sphincs @lean-sphincs-security/FORS @lean-da-security/LeanDa)
 together() {
   local p
   lakefiles
-  for p in Statement fast_fields common lean_xmss lean_sphincs lean_da lean_vm; do
+  for p in fast_fields common cost iop pcs isa zkvm lean_xmss lean_sphincs lean_da guest; do
     no_escapes "$p"
   done
-  # Mathlib's cache in lean_vm's workspace alone: the other projects build in it, from its packages, and their axioms
-  # are asked there, so their own packages are never read.
-  for p in Statement common lean_xmss lean_sphincs lean_da; do once "cache:$p" || true; done
-  cache_get lean_vm
+  # Mathlib's cache in guest's workspace alone: the other projects build in it, from its packages, and their
+  # axioms are asked there, so their own packages are never read.
+  for p in common cost iop pcs isa zkvm lean_xmss lean_sphincs lean_da; do once "cache:$p" || true; done
+  cache_get guest
   # the checks that need no build but their executables, during the regeneration
-  if wants lean_vm; then lean_vm_runs; fi
+  if wants guest; then guest_runs; fi
   if wants leanvm; then vectors; fi
   regen
   early_wait
-  step "all seven projects: one build, its modules admitted by memory"
-  python3 -I lake-build.py lean_vm "${TOGETHER[@]}" 2>&1 | tee "$log/build.txt"
+  step "every project: one build, its modules admitted by memory"
+  python3 -I lake-build.py guest "${TOGETHER[@]}" 2>&1 | tee "$log/build.txt"
   # Its last step replays every module's warnings: the projects' own builds would only repeat them.
-  if grep -E "^warning: (Common|LeanXmss|XmssSecurity|Sphincs|FORS|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
+  if grep -E "^warning: (Common|Cost|Iop|Pcs|LeanXmss|XmssSecurity|Sphincs|FORS|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
     fail "deprecated API"
   fi
-  for p in Statement common lean_xmss lean_sphincs lean_da lean_vm; do once "build:$p"; done
-  axioms_in=lean_vm
+  for p in statement common cost iop pcs isa zkvm lean_xmss lean_sphincs lean_da guest; do
+    once "build:$p"
+  done
+  axioms_in=guest
 }
 
 executables() {
   once executables || return 0
-  step "lean_vm: the executables"
-  python3 -I lake-build.py lean_vm "${EXES[@]}"
+  step "the executables"
+  python3 -I lake-build.py guest "${EXES[@]}"
   touch "$log/exes.ok"
 }
 
-lean_vm() {
-  no_escapes lean_vm
-  cache_get lean_vm
+# leanVM's libraries, from guest's workspace: the guest's, leanVM's proof system's, the machine's, the
+# commitment scheme's, the IOP toolkit's and the cost machine's, tests included.
+LEANVM=(GuestStatement GuestProofs GuestTests @zkvm/ZkvmStatement @zkvm/ZkvmProofs @zkvm/ZkvmTests
+  @isa/IsaStatement @isa/IsaProofs @isa/IsaTests
+  @pcs/PcsStatement @pcs/PcsProofs @pcs/PcsTests @iop/IopStatement @iop/IopProofs @iop/IopTests
+  @cost/CostStatement @cost/CostProofs @cost/CostTests)
+guest() {
+  local p
+  no_escapes guest
+  cache_get guest
   # the checks that need no build but their executables, during the regeneration
-  lean_vm_runs
+  guest_runs
   if wants leanvm; then vectors; fi
   regen
   early_wait
-  # Fails on any warning and on an axiom footprint beyond Lean's three for the end theorems
-  # (`LeanVM.lean`'s `#guard_msgs`).
-  if once "build:lean_vm"; then
-    step "lean_vm: build, its modules admitted by memory"
-    python3 -I lake-build.py lean_vm LeanVM LeanVMTests
+  # Fails on any warning and on an axiom footprint beyond Lean's three for the end theorems (the top files'
+  # `#guard_msgs`: `Guest.lean`, `Zkvm.lean`, `Isa.lean`). The projects it builds are not built again, and
+  # their axioms are asked in its workspace (`leanvm_built`).
+  if once "build:guest"; then
+    step "guest: build leanVM's libraries, their modules admitted by memory"
+    python3 -I lake-build.py guest "${LEANVM[@]}"
+    for p in cost iop pcs isa zkvm; do
+      once "build:$p" || true
+      once "cache:$p" || true
+      leanvm_built+="$p "
+    done
   fi
-  # The end theorems, and the lean_vm theorems `lean_vm/axiom-pins.txt` lists.
+  # The end theorems, and the theorems `guest/axiom-pins.txt` lists (the guest's, and leanVM's proof system's,
+  # the machine's and the cost machine's that `Guest` imports).
   local pins
-  pins=$(grep -v '^#' lean_vm/axiom-pins.txt)
-  axioms lean_vm LeanVM $pins
+  pins=$(grep -v '^#' guest/axiom-pins.txt)
+  axioms guest Guest $pins
   executables
-  # `CHECK_ALL_BUILT`: a file touched once lean_vm's build is complete, for CI's cache, which keeps it whatever the
-  # checks after it say (`lean.yml`)
+  # `CHECK_ALL_BUILT`: a file touched once guest's build is complete, for CI's cache, which keeps it whatever
+  # the checks after it say (`lean.yml`)
   [ -z "${CHECK_ALL_BUILT:-}" ] || touch "$CHECK_ALL_BUILT"
-  bg "lean_vm: the private-import firewall holds (firewall-canary)" python3 -I tools/firewall-canary.py
-  # The tests' runs too slow for the interpreter (`tests/LeanVMTests/Runs.lean`), compiled; `lake env`
+  bg "guest: the private-import firewall holds (firewall-canary)" python3 -I tools/firewall-canary.py
+  # The tests' runs too slow for the interpreter (`zkvm/tests/ZkvmTests/Runs.lean`), compiled; `lake env`
   # for the `.olean` it reads.
-  bg "lean_vm: the tests' runs (test-runs)" in_lean_vm lake env .lake/build/bin/test-runs
+  bg "guest: the tests' runs (test-runs)" in_guest lake env .lake/build/bin/test-runs
 }
-in_lean_vm() { (cd lean_vm && capped "$@"); }
-# lean_vm's checks that read no build but their executable, once it is built (`exes`)
-lean_vm_runs() {
-  once lean_vm_runs || return 0
-  bg "lean_vm: the Rust vectors' costly checks (node-vectors)" after exes in_lean_vm .lake/build/bin/node-vectors
+in_guest() { (cd guest && capped "$@"); }
+in_zkvm() { (cd zkvm && capped "$@"); }
+# guest's checks that read no build but their executable, once it is built (`exes`)
+guest_runs() {
+  once guest_runs || return 0
+  bg "guest: the Rust vectors' costly checks (node-vectors)" after exes in_guest .lake/build/bin/node-vectors
 }
 # A private import stops a rebuild, as `tools/deps.py` assumes (`notes/per-function-cone.md`).
 
-# Against this repository's Rust: the Lean and Rust verifiers, and the Lean and Rust wire encodings, agree on the
-# fixtures and their mutations.
+# Against this repository's Rust: the Lean and Rust verifiers, the Lean and Rust wire encodings, and the Lean and
+# Rust provers agree on the fixtures and their mutations.
 leanvm() {
   vectors
   regen
@@ -335,14 +444,14 @@ vectors() {
   once vectors || return 0
   command -v cargo > /dev/null || fail "leanvm: needs cargo; name the other projects to skip it"
   bg "leanvm: the verifier fixtures, the Rust prover's proofs (export-verifier-fixtures-rust.sh)" \
-    marked fixtures lean_vm/scripts/export-verifier-fixtures-rust.sh lean_vm/tests/fixtures/verifier
+    marked fixtures guest/scripts/export-verifier-fixtures-rust.sh zkvm/tests/fixtures/verifier
   bg "leanvm: the WHIR tables and the fold rounds' certificate are the search's (verifier's whir_table)" \
     cargo test --release -p verifier --test whir_table
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted (guest-diff, leanvm-execute, guest-run)" guest_diff
   # verification only; key generation and signing are run by hand (`scheme-vectors --xmss-sign`,
   # lean_sphincs' `lake exe signature-kat`)
   bg "leanvm: EthLib's vectors on the statement's verifiers, compiled (scheme-vectors)" \
-    after exes in_lean_vm .lake/build/bin/scheme-vectors
+    after exes in_guest .lake/build/bin/scheme-vectors
   bg "leanvm: Rust-vs-Lean differential" fuzz_verifier
   # Every fixture's wire proof (`proof.wire`, `Proof::to_bytes`) and the Rust test's vector, and their
   # mutations: the same verdicts and decoded proofs, and the round trip through `Proof.toBytes`.
@@ -354,59 +463,59 @@ guest_diff() {
   gd=$(mktemp -d)
   # its Rust shares the export's build directory, whose lock the export would wait for
   await regen-lean
-  (cd lean_vm && cargo build --release --manifest-path scripts/guest-export/Cargo.toml &&
+  (cd guest && cargo build --release --manifest-path scripts/guest-export/Cargo.toml &&
     LEANVM_GUEST_DIFF="$gd/diff" LEANVM_GUEST_EXEC="$gd/exec" scripts/target/release/guest-export --guest-diff)
   await exes
-  in_lean_vm .lake/build/bin/guest-diff "$gd"/diff/*.txt
-  in_lean_vm .lake/build/bin/leanvm-execute "$gd"/exec/*/
-  in_lean_vm .lake/build/bin/guest-run --rust "$gd/exec" --prove-case leaf "$gd"/diff/*.txt
+  in_guest .lake/build/bin/guest-diff "$gd"/diff/*.txt
+  in_zkvm .lake/build/bin/leanvm-execute "$gd"/exec/*/
+  in_guest .lake/build/bin/guest-run --rust "$gd/exec" --prove-case leaf "$gd"/diff/*.txt
   rm -rf "$gd"
 }
 fuzz_verifier() {
-  cargo build --release --manifest-path lean_vm/scripts/rust-verifier-cli/Cargo.toml
+  cargo build --release --manifest-path guest/scripts/rust-verifier-cli/Cargo.toml
   await fixtures
   await exes
-  (cd lean_vm && python3 -I scripts/fuzz-verifier.py tests/fixtures/verifier --jobs "$par")
+  (cd guest && python3 -I scripts/fuzz-verifier.py ../zkvm/tests/fixtures/verifier --jobs "$par")
 }
 wire_diff() {
-  cargo build --release --manifest-path lean_vm/scripts/wire-diff/Cargo.toml
+  cargo build --release --manifest-path guest/scripts/wire-diff/Cargo.toml
   await fixtures
   await exes
-  (cd lean_vm && python3 -I scripts/wire-diff.py tests/fixtures/verifier --jobs "$par")
+  (cd guest && python3 -I scripts/wire-diff.py ../zkvm/tests/fixtures/verifier --jobs "$par")
 }
 prover_diff() {
   local pd
   pd=$(mktemp -d)
-  lean_vm/scripts/export-prover-traces-rust.sh "$pd" > /dev/null
+  guest/scripts/export-prover-traces-rust.sh "$pd" > /dev/null
   await exes
-  in_lean_vm .lake/build/bin/leanvm-execute "$pd"/*/
+  in_zkvm .lake/build/bin/leanvm-execute "$pd"/*/
   await fixtures
-  (cd lean_vm && python3 -I scripts/prover-diff.py "$pd" --mutations 40 --jobs "$par" --identical \
-    --expected tests/fixtures/verifier)
+  (cd guest && python3 -I scripts/prover-diff.py "$pd" --mutations 40 --jobs "$par" --identical \
+    --expected ../zkvm/tests/fixtures/verifier)
   rm -rf "$pd"
 }
 
-# `lean`: the seven Lean projects; `vectors`: the checks against leanVM's Rust.
+# `lean`: the eleven Lean projects; `vectors`: the checks against leanVM's Rust.
 projects=()
 for p in "$@"; do
   case $p in
-    lean) projects+=(together statement common lean_xmss lean_sphincs lean_da lean_vm) ;;
+    lean) projects+=(together statement common cost iop pcs isa zkvm lean_xmss lean_sphincs lean_da guest) ;;
     vectors) projects+=(leanvm) ;;
     *) projects+=("$p") ;;
   esac
 done
-[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_xmss lean_sphincs lean_da lean_vm leanvm)
-# what the early build takes the early part of: the lean_vm builds and executables to come
+[ ${#projects[@]} -gt 0 ] || projects=(together statement common cost iop pcs isa zkvm lean_xmss lean_sphincs lean_da guest leanvm)
+# what the early build takes the early part of: the guest builds and executables to come
 for p in "${projects[@]}"; do
   case $p in
     together) early_of+=("${TOGETHER[@]}") ;;
-    lean_vm) early_of+=(LeanVM LeanVMTests "${EXES[@]}") ;;
+    guest) early_of+=("${LEANVM[@]}" "${EXES[@]}") ;;
     leanvm) early_of+=("${EXES[@]}") ;;
   esac
 done
 for p in "${projects[@]}"; do
   case $p in
-    together | statement | common | lean_xmss | lean_sphincs | lean_da | lean_vm | leanvm) "$p" ;;
+    together | statement | common | cost | iop | pcs | isa | zkvm | lean_xmss | lean_sphincs | lean_da | guest | leanvm) "$p" ;;
     *) fail "unknown project $p" ;;
   esac
 done

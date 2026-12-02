@@ -10,11 +10,11 @@ import Guest.Memory.SizeTotal
 
 `lake exe guest-memory` writes the kernel checks of `Memory.memF` (`Memory/MemCheck.lean`) on the
 guest's core IR (`coreProgram`, computed here as `guest-core` computes it:
-`Expand.expandProgram Data.guest`, renumbered), under `LeanVM/Guest/Memory/GuestMem*`:
+`Expand.expandProgram Data.guest`, renumbered), under `Guest/Memory/GuestMem*`:
 
-* `GuestMem/Data.lean`: `Data.takesT`, the arity of every function a `callIf` names, by index,
+* `Memory/GuestMem/Data.lean`: `Data.takesT`, the arity of every function a `callIf` names, by index,
   and `temps{j}`, the temporaries of each function too large for one check;
-* `GuestMem/Part*.lean`: `memRange_{a} : RangeOk (memF Data.takesT) a n`, ranges of functions;
+* `Guest/Memory/GuestMem/Part*.lean`: `memRange_{a} : RangeOk (memF Data.takesT) a n`, ranges of functions;
 * `GuestMem/Big{j}_*.lean`, `GuestMem/Fn{j}.lean`: a function too large for one check, by ranges
   of its statements (`mem{j}_{a}`), joined into `memRange_{j}`; `tmps{j}` its temporaries, all of
   them listed in `Data.bigTemps` (`bigTemps_spec`), which is what other modules read;

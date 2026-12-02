@@ -16,7 +16,7 @@ The encodings of the fast decoder's types, its tables as literals of the program
 the preconditions, `open_stacked`'s tables, the sites' cells, the queries' shapes), the forms the
 compiler reads (the entry map's constants and `osMaxCalls` as numbers, a query shape from its
 table, a cell's bits as their number), and the measures of the recursions the compiler cannot
-find. It extends the extractor's chain (`Ram/Extractor/CompiledEntry.lean`): the decoder's
+find. It extends the extractor's chain (`zkvm/Zkvm/Cost/Extractor/CompiledEntry.lean`): the decoder's
 functions follow the extractor's, share its compiled library and its rewrites, and their chains'
 names (`f.c<k>`) do not collide with its.
 -/

@@ -12,7 +12,7 @@ import Zkvm.EndToEnd.Front.LayoutInstance
 # The extractor's facts
 
 `extractorFacts : ExtractorFacts extractorProgram`: the compilation covers it, its size and layout
-(`Ram/End/ExtractorSize.lean`), its function `0` runs from the input array to the extraction's
+(`Zkvm/Cost/End/ExtractorSize.lean`), its function `0` runs from the input array to the extraction's
 encoding (`extractorProgram_spec`, by `extractorFlatD_encode`) at `extractorPrice`, within
 `extractorPriceBound` (**`extractor_price_le`**, from the compiled prices' bound
 `extractorFlatD_price_le` at `linkParts`).

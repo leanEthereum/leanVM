@@ -1,7 +1,7 @@
 /-
   Zkvm.FiatShamir.KeccakHash
 
-  Lemmas about the byte encodings and the digest encoding of `Statement.RandomPermutation`.
+  Lemmas about the byte encodings and the digest encoding of `Common.Statement.RandomPermutation`.
 -/
 
 module
@@ -15,8 +15,8 @@ import FastFields.FieldWords
 /-!
 # Lemmas about the digest encoding
 
-The hash and the digest encoding are defined in `Statement.RandomPermutation` and
-`Statement.Field`, the Merkle node hash `hashPair` here. This module proves the round trips the
+The hash and the digest encoding are defined in `Common.Statement.RandomPermutation` and
+`Common.Statement.Field`, the Merkle node hash `hashPair` here. This module proves the round trips the
 proofs use: a digest and its two field elements
 (`digestOfScalars_digestScalars`, `digestScalars_digestOfScalars`), and the lengths and
 injectivity of the byte encodings.

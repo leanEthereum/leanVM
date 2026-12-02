@@ -8,7 +8,7 @@ public import Pcs.Whir.Fast.Erasure
 /-!
 # The extractor, fast form
 
-`extractL` (`AS/Lite.lean`, what `transcriptExtractor` runs) with every table in one dictionary,
+`extractL` (`Zkvm/Extraction/AgreementSet/Lite.lean`, what `transcriptExtractor` runs) with every table in one dictionary,
 threaded through: the first forward answers (`fwdIndexD`, table `tagFwd`), the seed and the
 skeleton's replay reading them (`seedD`, `skelReplayD`), the transcript's preimage index
 (`transcriptIndexD`, tables `indexTags`), the words read from it (`wordsGoD`), the descent with
@@ -21,7 +21,7 @@ admissible shape (`descTraceF_eq`), which the sizes' check gives wherever the de
 (`admissible_of_decSizesL`); every table starts empty (`Dict.empty`, then `Keeps`).
 
 `extractFD` runs it from a given dictionary and returns the one it leaves (what the RAM's entry
-compiles, `Ram/Extractor/CompiledEntry.lean`); `extractF` is it from `Dict.empty`.
+compiles, `Zkvm/Cost/Extractor/CompiledEntry.lean`); `extractF` is it from `Dict.empty`.
 -/
 
 namespace LeanVM.Extraction.AS.Direct

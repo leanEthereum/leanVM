@@ -2,7 +2,7 @@
   Guest.Functions.Opening.Witness
 
   `opening_queries`' witness read off its frames: each query's position, row and siblings below
-  the cap, as functions of the valuations (the witness convention, `B1/Main/Frames.lean`).
+  the cap, as functions of the valuations (the witness convention, `Guest/Functions/Main/Frames.lean`).
 -/
 
 module

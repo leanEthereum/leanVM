@@ -5,7 +5,7 @@ public import Zkvm.Cost.Price.Extractor.AsmKeccak
 /-!
 # Price models: the sponge, the seed, the skeleton's replay
 
-The models (`AsmKit.lean`) of `AS/Fast/Sponge.lean` and of the statement's helpers it calls
+The models (`AsmKit.lean`) of `Zkvm/Extraction/AgreementSet/Fast/Sponge.lean` and of the statement's helpers it calls
 (`pendingLanes`, `duplexInput`, `challengeOf`, `littleEndianLane`, `padBlock`, `wordBytes`,
 `seedInput`). A model reads shapes only, so an absorption pays a duplex whether its pending list
 is full or not, and a match its dearer branch.

@@ -27,7 +27,7 @@ an iteration's frame `σ`, at the cells the template gives:
 chain-start tables), built once by the caller (`xmssTabs`); each dispatch's exponent is read once
 off the lanes (`logGTWith`).
 
-**`xmssSigOfN_eq`**: the reader is `xmssSigOf` (`B1/Sig/XmssSegSound.lean`), the signature the
+**`xmssSigOfN_eq`**: the reader is `xmssSigOf` (`Guest/Functions/Sig/XmssSegSound.lean`), the signature the
 check's soundness reads: the arms' bases are numbers relative to their group's (`armBaseM_eq`,
 `lxArmOff_add`), the groups' bases `lxGroupBase` (`sSt_vb`), the chain starts the tables'
 (`sStart_eq`, the tables checked in `Fast/XmssTablesCheck.lean`), the path's arms one size apart
@@ -323,7 +323,7 @@ theorem xPartA_eq (σ : Val) {layer b : ℕ} (hL : layer < 2) (hρ : sRho layer 
     rw [sSibAt_eq σ hL hl h0 h1, kw_getD σ (by omega)]
 
 /-- **The reader is `xmssSigOf`**: off the tables built, the leanXMSS signature `main_loop2`'s
-iteration checks is the one its soundness reads (`B1/Sig/XmssSegSound.lean`). -/
+iteration checks is the one its soundness reads (`Guest/Functions/Sig/XmssSegSound.lean`). -/
 theorem xmssSigOfN_eq (σ : Val) : xmssSigOfN σ = xmssSigOf σ := by
   unfold xmssSigOfN xmssSigOfA xmssSigOf
   dsimp only

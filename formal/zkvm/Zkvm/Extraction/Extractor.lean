@@ -14,8 +14,8 @@ public import Pcs.Extraction.NovelInv
 /-!
 # The knowledge extractor's pieces
 
-The pieces of the straight-line extractor the agreement-set extractor (`Extraction/AS/Lite.lean`,
-`LeanVM.transcriptExtractor`, `Ram/End/Extractor.lean`) is built from and proved against. They read
+The pieces of the straight-line extractor the agreement-set extractor (`Zkvm/Extraction/AgreementSet/Lite.lean`,
+`LeanVM.transcriptExtractor`, `Zkvm/Cost/End/Extractor.lean`) is built from and proved against. They read
 the statement (the program, its bytecode and the public input), the proof and the Keccak-256
 evaluations of the adversary's transcript, and nothing else; every definition is computable and
 deterministic.

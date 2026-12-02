@@ -9,7 +9,7 @@ public meta import Lean.Elab.Tactic
 /-!
 # Compiled prices within the models: the candidate run
 
-The compiled run (`candidateDC`, `Ram/Extractor/CompiledRunner.lean`) within the model's closed
+The compiled run (`candidateDC`, `Zkvm/Cost/Extractor/CompiledRunner.lean`) within the model's closed
 form (`candidateM_le`, `AsmRunner.lean`): `runStepM` per step, `memPerM` per memory word,
 `codePerM` per instruction, `candBaseM` (**`candidateD_price_le`**), hence `2^21.3·2^μ` with the
 layout's bounds (`RunShape`, from the sizes' check: **`runShape_of_decSizesL`**).

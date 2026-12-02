@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Tables.VerifyTablesComplete.FFinal
 
-  `Vt/AsmForms.lean`'s forms' values and `Vt/AsmFinal.lean`'s final check on the window `VtF`:
+  `Guest/Functions/Tables/VerifyTables/AsmForms.lean`'s forms' values and `Guest/Functions/Tables/VerifyTables/AsmFinal.lean`'s final check on the window `VtF`:
   `termsPure`'s terminal value over the six tables is the guest's `air_acc` (`σ 5627`).
 -/
 

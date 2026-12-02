@@ -7,13 +7,13 @@ public import Cost.Size
 # The extractor's program
 
 `extractorProgram`: function `0` calls the compiled entry `extractorFlatD`
-(`Ram/Extractor/CompiledEntry.lean`) on the empty dictionary's token and the input array and
+(`Zkvm/Cost/Extractor/CompiledEntry.lean`) on the empty dictionary's token and the input array and
 returns the pair's second component (`extractorMainBody`), then the compiled bodies at the
 compiler's indices (`MachineProgram.ofList`). Function `0` runs from the input array to that
 component at `extractorPrice` (**`extractorProgram_runs`**).
 
 The program's definition lives apart from the proofs about it so that its evaluation
-(`Ram/End/ExtractorSize.lean`) imports only this module.
+(`Zkvm/Cost/End/ExtractorSize.lean`) imports only this module.
 -/
 
 namespace LeanVM.Ram.End

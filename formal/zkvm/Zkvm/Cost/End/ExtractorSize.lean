@@ -7,7 +7,7 @@ public import Cost.SizeEval
 # The extractor's program, evaluated
 
 A firewall (`AGENTS.md`): one kernel evaluation over the program's bodies (`extractorBodies`,
-`Ram/End/ExtractorProgram.lean`), by `Eval.evalK` (`Ram/SizeEval.lean`), in a module of its own
+`Zkvm/Cost/End/ExtractorProgram.lean`), by `Eval.evalK` (`cost/Cost/SizeEval.lean`), in a module of its own
 that imports only the program's definition and `evalK`. Its indices increase from `0`
 (`extractorBodies_incr`), so its bodies in order are `densify 0 extractorBodies`; the evaluation
 gives the size of its compilation, its length, the support of its literals (it holds none) and

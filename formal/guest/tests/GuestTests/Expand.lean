@@ -13,7 +13,7 @@ section
 # The guest's generated data against the Rust's manifest
 
 `scripts/guest-export` writes the compiled guest (its code `Statement/Data/Bytecode*.lean`, its
-function table `LeanVM/Guest/Data/Functions.lean`), its source
+function table `Guest/Data/Functions.lean`), its source
 AST (`Data/Source.lean`) and constants (`Data/Consts.lean`), the compiler's test programs (`Programs.lean`) and what the Rust reports
 of the deployed guest (`Manifest.lean`). Recomputed here from the Lean data: the log size, the code
 length, the function count, the instructions of each opcode, the source's functions and constant

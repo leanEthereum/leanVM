@@ -10,7 +10,7 @@ The compiler's rules (`LeanVM.Ram.Rule`) for these constructs, their prices sums
 a leaf costs `0`, a constructor of `n` fields `Price.ctor n`, a field `Price.field`, a `let`
 `Price.letIn`, a `case` `Price.fields n + Price.case` (`n` the taken alternative's fields), a call
 `Price.call n`, a closure applied `Price.apply n` and its captured values through `RunsApp`. Each
-follows from the core rules (`Ram/Rules/Core*.lean`).
+follows from the core rules (`Cost/Rules/Core*.lean`).
 
 A rule that binds (`let`, a match, `if`) is stated over `RunsS` first (`letInS`, `caseListS`, …):
 the dictionary threaded from the scrutinee into the branches, each ending with its own, as a

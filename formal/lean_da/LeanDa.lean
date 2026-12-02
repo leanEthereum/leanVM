@@ -34,7 +34,7 @@ them.
 
 /-! ## The end theorems
 
-Each proves a proposition of `Statement/LeanDa.lean`, all three in `LeanDa/End.lean`:
+Each proves a proposition of `LeanDa/Statement/LeanDa.lean`, all three in `LeanDa/End.lean`:
 `leanDa_complete : LeanDaComplete`, `leanDa_positionBinding_rpm : LeanDaPositionBinding` and
 `leanDa_membershipSound_rpm : LeanDaMembershipSound`; `LeanDa.theorems_hold` bundles them as the
 project's end theorems, `LeanDa.Statement.Theorems` (`LeanDa/Statement/Theorems.lean`); the axioms

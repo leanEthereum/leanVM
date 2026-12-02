@@ -6,7 +6,7 @@ public import Zkvm.Extraction.AgreementSet.Lite
 /-!
 # The committed words, on the dictionary
 
-`wordsGo` (`AS/Lite.lean`) with its preimages read from the dictionary's index (`preimageInD`,
+`wordsGo` (`Zkvm/Extraction/AgreementSet/Lite.lean`) with its preimages read from the dictionary's index (`preimageInD`,
 `Preimage.lean`), the dictionary an argument, never captured:
 
 * `leavesGo`: a root's leaves, left to right, onto an accumulator (no array is appended), equal

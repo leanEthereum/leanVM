@@ -5,7 +5,7 @@ public import Zkvm.Cost.Extractor.CompiledTranscript
 /-!
 # The fast extractor compiled: the committed words
 
-`AS/Fast/Words.lean`: every root's leaves inverted through the transcript's index, then its word
+`Zkvm/Extraction/AgreementSet/Fast/Words.lean`: every root's leaves inverted through the transcript's index, then its word
 column by column (`wordsGoD`).
 -/
 

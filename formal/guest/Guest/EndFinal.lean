@@ -4,7 +4,7 @@
   The aggregation guest's soundness for the deployed bytecode, with nothing assumed: the decoder
   `decode`, which replays the run, and `MemoryGuestKnowledge` (`GuestKnowledgeSoundness` of
   `Statement/LeanVmGuest.lean` for a decoder of memories; `MemoryAggregateSound`, in the
-  random-permutation model, is composed in `LeanVM/Guest/EndRpm.lean`).
+  random-permutation model, is composed in `Guest/EndRpm.lean`).
 -/
 
 module
@@ -33,7 +33,7 @@ queries hash), the batching's hints off `aggregate_claims`' frame and the memory
 nothing: it is computed by the compiled decoder program, a cost-machine program with no classical
 choice (`decoderFlatD_encode`). That it runs no verifier, only the machine
 (whose `KECCAK` instruction checks Keccak-f[1600]), is checked by a test alone,
-`tests/LeanVMTests/Guest/Vc.lean`, which follows every definition it unfolds to.
+`tests/GuestTests/Vc.lean`, which follows every definition it unfolds to.
 
 * `guest_knowledge : MemoryGuestKnowledge decode`: every valid execution of the guest on a
   public input decodes to a statement of that input's digest under the decoded IV, and a witness

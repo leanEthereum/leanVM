@@ -35,7 +35,7 @@ A `@[csimp]` lemma acts on code compiled where it is visible. CompPoly's instanc
 and the extension field's operations specialised to them were compiled without it, so the
 instances are restated here, each by a `@[csimp]` lemma proved by `rfl`.
 
-This is a candidate for CompPoly. `Statement.Field` imports it, so the statement's own definitions
+This is a candidate for CompPoly. `Common.Statement.Field` imports it, so the statement's own definitions
 (the verifier, the guest's specification, LeanDA) and every module of the repository compile `K`
 and `E` arithmetic on words, including the closed constants of the verifier, which are evaluated
 when a program starts. Nothing here transcribes a source.

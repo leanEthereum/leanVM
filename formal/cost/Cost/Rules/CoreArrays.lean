@@ -12,7 +12,7 @@ list then `arrayOfList` for pushes.
 
 `arrayToList` builds cons records from the last entry in a loop (`ToListRun`: `ToListInv`, nothing
 written above the heap's bound); `arrayReplicate`'s fill loop and `arrayOfList`'s walk
-(`fill_spec`, `ofList_loop`) are `Ram/Code/Arrays.lean`'s.
+(`fill_spec`, `ofList_loop`) are `Cost/Code/Arrays.lean`'s.
 -/
 
 namespace LeanVM.Ram

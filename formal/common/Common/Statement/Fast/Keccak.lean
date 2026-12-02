@@ -17,7 +17,7 @@ public import Mathlib.Tactic.IntervalCases
 /-!
 # The compiled Keccak
 
-`Keccak.round` (`Statement.Keccak`) is written as loops: θ's parities and its
+`Keccak.round` (`Common.Statement.Keccak`) is written as loops: θ's parities and its
 mix as vectors built from functions, ρ and π as twenty-five writes into a zero state, χ as a
 vector of index arithmetic. `roundLanes` is the same round with its twenty-five lanes written
 out, the indices and rotations computed once (`round_eq_roundLanes`, lane by lane).
@@ -33,7 +33,7 @@ the definitions above. `keccakF1600` compiles as `keccakFScalar`: the twenty-fou
 Keccak-f[1600] in `Id`, without the monad
 and with the blocks read from arrays (`keccak256_eq_keccak256Blocks`); the lemma equating each
 with its restatement compiles it as the restatement in every module that imports this one
-(`Statement.Field` and `Statement.LeanDa` do, so the statement's own definitions and every module
+(`Common.Statement.Field` and `LeanDa.Statement.LeanDa` do, so the statement's own definitions and every module
 of the repository compile them so). `keccak256With`, over any permutation in any monad, is
 restated with the blocks read from arrays (`keccak256With_eq_keccak256WithArray`): the verifier,
 the prover and the schemes hash with it, over Keccak-f[1600] when run. Nothing here transcribes

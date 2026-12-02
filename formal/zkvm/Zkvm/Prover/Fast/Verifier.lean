@@ -7,13 +7,13 @@ import Cost.Statement.Machine
 /-!
 # The verifier, compiled with `E`'s word-level arithmetic
 
-The verifier's definitions (`Statement/LeanVmVerifier.lean`, `Statement/Verifier/`) that multiply
+The verifier's definitions (`pcs/Pcs/Statement/Parameters.lean`, `Statement/Verifier/`) that multiply
 in `E`, or call one that does, copied (`Copy.lean`), callee-first; the prover's copies
 (`Prover.lean`) call them. Two are written by hand first, so that the copies call them:
 `verifyKeccakLayer.fast`, the layer with its kernel `eq` read from an array (the statement reads
 it from a list, `3 · 1600` reads of up to `1600` steps each, per layer), and `keccakLayers.fast`,
 the recursive loop over the layers, which the copier leaves alone. `verify.fast` is the deployed
-verifier `LeanVM.Protocol.Verifier.verify` (`LeanVM/Facts/Verifier.lean`) restated here, so that
+verifier `LeanVM.Protocol.Verifier.verify` (`Zkvm/Facts/Verifier.lean`) restated here, so that
 its program compiles as the copies. Each is `@[csimp]`; `leanvm-verify` runs them.
 -/
 

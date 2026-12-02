@@ -8,7 +8,7 @@ import Mathlib.Tactic.Ring
 /-!
 # The transcript's dictionary: tables and keys
 
-The extractor's tables, `tagFwd` to `tagCode`, share one dictionary (`Ram/Tables/Keys.lean`). A
+The extractor's tables, `tagFwd` to `tagCode`, share one dictionary (`cost/Cost/Tables/Keys.lean`). A
 table starts `Fresh` and is left alone by a function that `Keeps` it. The keys are numbers:
 
 * a state, its `25` lanes packed little-endian (`packState`, read back by `unpackState`:

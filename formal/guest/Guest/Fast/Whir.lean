@@ -13,7 +13,7 @@ import Iop.ToMathlib.List
 /-!
 # `verify_sub`'s child proof reader, computable
 
-`vsPiOf rd σ V` (`B1/VerifySub/Proof.lean`) reads the child proof off `verify_sub`'s valuation,
+`vsPiOf rd σ V` (`Guest/Functions/VerifySub/Proof.lean`) reads the child proof off `verify_sub`'s valuation,
 the memory and the frame map `V : FnId → …`, through `open_stacked`'s template at the size `m`
 and rate `r` (`osCfgR m (r - 1)`: `osQCalls`, `osWordsLen`) and classical exponent searches
 (`dispatchIdx`, `rateOf`). `vsPiOfN rd σ Vn cl` reads the same words off the literal tables of

@@ -12,7 +12,7 @@ import all Zkvm.Extraction.Fast.Replay
 
 The encodings of the fast extractor's types, and the equal forms the compiler compiles some of its
 library's functions through (decisions of equalities, constants the layout derives from the tables'
-descriptors as literals), registered in `Ram/Extractor/Lib.lean`.
+descriptors as literals), registered in `Zkvm/Cost/Extractor/Lib.lean`.
 -/
 
 namespace LeanVM.Ram.Extractor

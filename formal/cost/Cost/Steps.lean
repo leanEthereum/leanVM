@@ -10,7 +10,7 @@ outside the program is `CostMachine.run`'s (`run_of_steps`, `run_eq_of_steps`).
 
 The simulation chains code pieces through `StepsWithin Q s s' c`: steps from `s` to `s'` at price
 at most `c`, input and output unchanged, composed by `StepsWithin.trans` (prices add). Every
-instruction and every snippet of `Ram/Defs.lean` has a lemma of one shape:
+instruction and every snippet of `Cost/Defs.lean` has a lemma of one shape:
 
 ```
 (hc : CodeAt Q pc code) (hpc : s.pc = pc) (distinct registers) (pool cells) (address limbs) :

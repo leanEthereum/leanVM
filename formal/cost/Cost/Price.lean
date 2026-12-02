@@ -6,10 +6,10 @@ public import Cost.Lang
 # The prices of the RAM's constructs
 
 The heap stays below `heapCap = 2^(64·A)`, so every heap address, frame slot and record field has
-at most `A = 3` limbs, and each construct's code (`Ram/Compile.lean`) costs at most a fixed
+at most `A = 3` limbs, and each construct's code (`Cost/Compile.lean`) costs at most a fixed
 expression in `A` and its operands' values: its price here. A price is an upper bound of every run
 of the construct's own code (the operand fetches, the body, the write of the value), its children
-excluded; the core rules (`Ram/Rules/Core*.lean`) prove each bound, and a compiled function's
+excluded; the core rules (`Cost/Rules/Core*.lean`) prove each bound, and a compiled function's
 price (`f.price`) is the sum of its constructs' prices.
 
 A leaf (a position, a literal, a constructor without fields) has no code: its consumer fetches its

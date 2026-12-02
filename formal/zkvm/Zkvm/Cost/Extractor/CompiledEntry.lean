@@ -10,7 +10,7 @@ public import Zkvm.EndToEnd.KnowledgeSoundness
 # The fast extractor compiled: the finish, the extractor, the entry
 
 The finish (`finishF`), the extractor from a dictionary (`extractFD`), and the entry
-(`extractorFlatD`): the flat input read (`Ram/Lang/Flat/Read.lean`'s `readExtractorInput`), the
+(`extractorFlatD`): the flat input read (`Zkvm/Cost/Lang/Flat/Read.lean`'s `readExtractorInput`), the
 extractor run from the dictionary it is given, the execution flattened (`flatExecution`). The
 program's function `0` calls the entry with the empty dictionary's token; from the empty
 dictionary, on an encoded input, the entry's output is the extraction's encoding

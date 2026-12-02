@@ -8,7 +8,7 @@ public import Zkvm.Cost.Price.Extractor.LocatorWht
 # Compiled prices within the models: the locator's values by the transforms
 
 `f.price ≤ fooM` (`Price/Extractor/LocatorWht.lean`) for the compiled `locWhtC`
-(`Ram/Extractor/CompiledTransforms.lean`) and its callees, on `2^N` columns, `N < 61`, and points
+(`Zkvm/Cost/Extractor/CompiledTransforms.lean`) and its callees, on `2^N` columns, `N < 61`, and points
 below `2^64`: the indicator (`indList`, by induction on the halvings, the two halves' points adding
 up to the points), the stages and transforms, the powers by squaring, the inputs and the
 quotients. The counts of the counting transform stay below `2^N` (`cntFold_getD_le`), so its

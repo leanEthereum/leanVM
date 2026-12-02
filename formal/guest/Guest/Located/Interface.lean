@@ -23,7 +23,7 @@ included, holding at the frame), the witness read there (`Statement/LeanVmGuest.
 deployed decoder `LeanVM.Guest.End.decode` replays the run instead (`Located/Replay.lean`).
 
 The convention B1 states its witnesses in (agreed between B1-b, B1-d, B1-f and this assembly;
-`B1.FrameMap`, `B1.UnfoldsV` in `B1/Main/Frames.lean`):
+`B1.FrameMap`, `B1.UnfoldsV` in `Guest/Functions/Main/Frames.lean`):
 
 * a **frame map** `V : FrameMap` gives, for each call `f args rets`, a valuation of `f`'s values;
 * a call relation `C` **unfolds along `V`** (`UnfoldsV rd C V`): every call of `C` is its

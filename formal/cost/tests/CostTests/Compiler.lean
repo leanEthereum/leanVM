@@ -4,7 +4,7 @@ import CostTests.Shape
 /-!
 # Tests: `ram_compile`
 
-`ram_compile` reproduces the hand-written declarations of `Ram/Shape.lean` (`double`, `len`,
+`ram_compile` reproduces the hand-written declarations of `tests/CostTests/Shape.lean` (`double`, `len`,
 `twice`): the same code, prices and statements (`#same_as`, the names of `Gen` mapped to
 `Shape`'s), and compiles a list function, a match on a structure, a recursive function with a
 measure, an array function, library functions with function arguments, words, products in `K`,
@@ -83,7 +83,7 @@ ram_compile Pt.swap := Pt.swap
 def sizes (a : Array ℕ) (l : List ℕ) : ℕ := a.size + LeanVMTests.Ram.len l
 ram_compile sizes := sizes
 
--- Library functions with a function argument (`Ram/Library.lean`'s).
+-- Library functions with a function argument (`Cost/Library.lean`'s).
 ram_compile listFoldl measure fun _ _ l ↦ l.length := @List.foldl ℕ ℕ
 ram_compile listZipWith measure fun _ as _ ↦ as.length := @List.zipWith ℕ ℕ ℕ
 
@@ -438,7 +438,7 @@ ram_compile staleResult := fun (d : Dict) (k : ℕ) ↦ (d, (d.set k 1).get k)
 
 /-! ## The fast extractor's and decoder's tables
 
-Faithful copies: `AS/Fast/Forward.lean`'s `fwdStepD`, `fwdIndexD` and `AS/Fast/Replay.lean`'s
+Faithful copies: `zkvm/Zkvm/Extraction/AgreementSet/Fast/Forward.lean`'s `fwdStepD`, `fwdIndexD` and `zkvm/Zkvm/Extraction/AgreementSet/Fast/Replay.lean`'s
 `replayStep`, `replayD` (a state packed to a number, the paths' array a list), and
 `Guest/DecodeR/Tables.lean`'s `fillLanes` (on `Dict`). -/
 

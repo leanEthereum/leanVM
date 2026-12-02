@@ -16,7 +16,7 @@ public import Guest.Functions.Whir.Interface
 
 The Spec's side of `open_stacked`, no guest value in it.
 
-* `RunsTo.withRoots`, `RunsWith.bind`, `runsWith_ret`: `RunsTo` (`B1/Common/Sponge.lean`) is a
+* `RunsTo.withRoots`, `RunsWith.bind`, `runsWith_ret`: `RunsTo` (`Guest/Functions/Common/Sponge.lean`) is a
   `RunsWith` reading no opening; runs compose.
 * `runsWith_commitP`: a commitment reads the root's two scalars (absorbed with `dsObserve`) and
   appends the root they encode with its shape; `runsWith_queryP`: a query consumes one phase, one

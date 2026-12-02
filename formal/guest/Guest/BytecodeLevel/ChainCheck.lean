@@ -1,8 +1,8 @@
 /-
   Guest.BytecodeLevel.ChainCheck
 
-  The data-free parts of the chained `match`es' static check (`B2C/ChainDefs.lean` assembles it,
-  `B2C/Chain.lean` proves it sound).
+  The data-free parts of the chained `match`es' static check (`Guest/BytecodeLevel/ChainDefs.lean` assembles it,
+  `Guest/BytecodeLevel/Chain.lean` proves it sound).
 -/
 
 module

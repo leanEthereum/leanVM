@@ -20,7 +20,7 @@ for the decoder), and its heap stays below `heapCap`.
 * decoder: the parts' bounds `Dec.*` (`parse·n`, core `coreStep·S + coreWord·2^κ + coreConst`,
   `flat·o`), on an input of at most `6291459 + 2·2^κ` numbers and an output of at most
   `outBound` (`2189305 + 697·2^κ`); the constants are the proved ones
-  (`Ram/Price/Decoder/LinkTotal.lean`), rounded up.
+  (`guest/Guest/Cost/Price/Decoder/LinkTotal.lean`), rounded up.
 -/
 
 namespace LeanVM.Ram.End

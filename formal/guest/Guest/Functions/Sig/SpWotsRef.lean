@@ -30,7 +30,7 @@ constants into one (`spDigitsC`, their fields apart).
 * `spWotsRef_honest`, `spWotsRef_sem`: an honest run, each group's word and its arm's starts at
   their names; its relation is its meaning (completeness goes through them).
 
-The reference function is not trusted: the link (`B1/Sig/SpWotsLinks*.lean`) ties the compiled
+The reference function is not trusted: the link (`Guest/Functions/Sig/SpWotsLinks*.lean`) ties the compiled
 function to it, and `spWotsRef_sem` ties it to the meaning.
 -/
 
@@ -121,7 +121,7 @@ def spWotsRef : Func SpName where
       67 [.v .leaf]
   rets := [.v .leaf]
 
-/-- The commands' pieces for the link (`B1/Sig/SpWotsLinks.lean`): the first group with what
+/-- The commands' pieces for the link (`Guest/Functions/Sig/SpWotsLinks.lean`): the first group with what
 precedes it, each other group, the rest. -/
 def spRefCuts : List ℕ := 12 :: List.replicate 21 2
 

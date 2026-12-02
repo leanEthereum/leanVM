@@ -7,7 +7,7 @@ meta import Guest.Fast.DiscreteLog
 # Tests: the decoder's discrete logarithm, run
 
 `discreteLog` (Pohlig–Hellman over the factors of `2^64 - 1`,
-`Protocol/Extraction/Fast/DiscreteLog.lean`; proved: `discreteLog_eq_some_iff`) and the
+`zkvm/Zkvm/Extraction/Fast/DiscreteLog.lean`; proved: `discreteLog_eq_some_iff`) and the
 decoder's readers over it (`Guest/Fast/DiscreteLog.lean`), evaluated:
 
 * the logarithm of `g^n` is `n mod (2^64 - 1)`, at exponents across the range (small, at the

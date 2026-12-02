@@ -7,7 +7,7 @@ public import Zkvm.Cost.Price.Extractor.AsmSponge
 /-!
 # Compiled prices within the models: the sponge, the seed, the skeleton's replay
 
-The compiled prices of `AS/Fast/Sponge.lean` (`ram_compile`, `Ram/Extractor/CompiledSponge.lean`)
+The compiled prices of `Zkvm/Extraction/AgreementSet/Fast/Sponge.lean` (`ram_compile`, `Zkvm/Cost/Extractor/CompiledSponge.lean`)
 within the models of `AsmSponge.lean`, on a dictionary whose forward table holds packed states
 (`FwdOK`, kept by `fwdIndexD`) and a sponge the replay reaches (`SpOK`):
 

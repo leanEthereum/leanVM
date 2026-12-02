@@ -7,8 +7,8 @@ public meta import Lean.Elab.Command
 /-!
 # The compiler to the RAM's judgments
 
-`ram_compile` compiles Lean definitions to the RAM's judgments (`Ram/Runs.lean`) by its rules
-(`LeanVM.Ram.Rule`, from the core rules of `Ram/Rules/Core*.lean`). `translate` takes a Lean
+`ram_compile` compiles Lean definitions to the RAM's judgments (`Cost/Runs.lean`) by its rules
+(`LeanVM.Ram.Rule`, from the core rules of `Cost/Rules/Core*.lean`). `translate` takes a Lean
 expression `e` (its free variables bound in the machine's environment) and returns code `t`, a
 price `c` (a Lean expression of `ℕ` in the same variables, a sum of named `Price`s) and a proof of
 `Runs P env t (encodeValue e) c`. Per compiled function `f` it emits:

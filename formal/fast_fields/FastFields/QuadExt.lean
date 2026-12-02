@@ -27,7 +27,7 @@ The `@[csimp]` lemmas swap the instances `Ext.instMul`, `Ext.instAdd`, `Ext.inst
 `Ext.instInv` and `Ext.instDiv` for restatements compiled here, the last three word for word
 (`rfl`), so that their products are `mulFast`. Nothing here transcribes a source.
 
-This is a candidate for CompPoly, imported by `Statement.Field` for the reason given in
+This is a candidate for CompPoly, imported by `Common.Statement.Field` for the reason given in
 `FastFields.FieldWords`.
 -/
 

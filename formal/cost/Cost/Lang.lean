@@ -8,9 +8,9 @@ public import Common.Statement.Verifier.Transcript
 /-!
 # The compiler's language
 
-The language `ram_compile` compiles Lean definitions to (`Ram/Compiler.lean`): a functional language
+The language `ram_compile` compiles Lean definitions to (`Cost/Compiler.lean`): a functional language
 with constructors, arrays and closures. `Ram.compile` compiles its programs to the statement's
-machine, a RAM, whose runs are their semantics (`Ram/Runs.lean`).
+machine, a RAM, whose runs are their semantics (`Cost/Runs.lean`).
 -/
 
 namespace LeanVM.Ram.Lang
@@ -118,8 +118,8 @@ inductive PrimitiveOperation where
   /-- An array from a list; a list from an array; two arrays appended; entries `[i, j)`; `n`
   copies of a value. -/
   | arrayOfList | arrayToList | arrayAppend | arrayExtract | arrayReplicate
-  /-- The dictionary's value at a key; the dictionary with a key set (`Ram/Dict.lean`): the
-  memory above the heap, only on the RAM (`Ram/Runs.lean`; `apply` has no value for them). -/
+  /-- The dictionary's value at a key; the dictionary with a key set (`Cost/Dict.lean`): the
+  memory above the heap, only on the RAM (`Cost/Runs.lean`; `apply` has no value for them). -/
   | dictGet | dictSet
   deriving DecidableEq, Repr
 

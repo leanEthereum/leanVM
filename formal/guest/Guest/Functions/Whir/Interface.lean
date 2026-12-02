@@ -18,7 +18,7 @@ import Iop.RoundByRound.Prog
 
 `open_stacked(m_idx, rate_sel, fs0..fs4, target, commit_root_0, commit_root_1, cursor, tabs)`
 (`guests/lean_ethereum.py`, `open_stacked`) runs
-the stacked WHIR opening of one child's proof, `verifyWhir` (`Statement/Verifier/Whir.lean`;
+the stacked WHIR opening of one child's proof, `verifyWhir` (`pcs/Pcs/Statement/Whir.lean`;
 `crates/verifier/src/whir.rs`) from `verifyStackedOpening`, up to its terminal: the
 fold rounds of CWYZ26's affine combiner (`foldRound`), each non-final level's commitment, high
 part, out-of-domain points and values, query grind, batching grind and `λ`, the final level's
@@ -33,7 +33,7 @@ level's `match` on the rate dispatches into helpers specialized on the rate's sh
   `require`, returning what the terminal reads; `WhirEnd.Accepts` the terminal's check;
   `verifyWhir_split`: `verifyWhir` is `whirOpen` then `require Accepts` (proved here).
 * `stackShape μ r`: the shape `commitStack` gives the stack's root (`commitStack_eq`, proved).
-* `RunsWith p s xs os roots a s' roots'`: `RunsTo` (`B1/Common/Sponge.lean`) with the openings
+* `RunsWith p s xs os roots a s' roots'`: `RunsTo` (`Guest/Functions/Common/Sponge.lean`) with the openings
   `os` read and the commitments `roots` growing to `roots'`, on any rest of the stream and of the
   openings.
 * What a call establishes (`OpenOutW`, at given words and openings): from the sponge the guest

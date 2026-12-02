@@ -17,7 +17,7 @@ by line (`LeanVM.Guest.Ref.Lang`): the `Const` depth a Lean argument, each `unro
 each `if const` an `if`, the frame run `runs` and the flags read the names of `CapName`. The
 size of `runs` (the `StackBuf` chosen per depth) is not read: a cell is a name, and a run's size
 constrains nothing.
-`capRef_sem` is its meaning at every depth, bundled as `capVerified`; `B1/Merkle/CapLinks.lean`
+`capRef_sem` is its meaning at every depth, bundled as `capVerified`; `Guest/Functions/Merkle/CapLinks.lean`
 ties the deployed specializations to it.
 -/
 

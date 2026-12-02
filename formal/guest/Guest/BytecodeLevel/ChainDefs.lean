@@ -2,7 +2,7 @@
   Guest.BytecodeLevel.ChainDefs
 
   The chained `match`es' static check of function `j`, from the parts of `ChainCheck.lean`
-  (`B2C/Chain.lean` proves it sound).
+  (`Guest/BytecodeLevel/Chain.lean` proves it sound).
 -/
 
 module

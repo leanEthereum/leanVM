@@ -6,7 +6,7 @@ public import Zkvm.Extraction.AgreementSet.TopC
 /-!
 # The first forward answers, in the dictionary
 
-`fwdIndex` (`AS/TopC.lean`) on the dictionary's table `tagFwd`: a forward query's input, packed,
+`fwdIndex` (`Zkvm/Extraction/AgreementSet/TopC.lean`) on the dictionary's table `tagFwd`: a forward query's input, packed,
 holds its answer's number plus one, unless it holds one already. Read back by `fwdD`, it answers
 as `fwdF (fwdIndex qs)` (**`fwdD_fwdIndexD`**), from any dictionary whose table is empty, and the
 other tables are kept (`keeps_fwdIndexD`).

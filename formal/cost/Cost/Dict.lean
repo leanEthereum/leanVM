@@ -7,7 +7,7 @@ public import Mathlib.Logic.Function.Basic
 # The dictionary
 
 A map from numbers to numbers, `0` where never written: the RAM's memory above the heap, read and
-written at the price of the key's limbs (`Ram/Runs.lean`, `DictOK`). A source threads one
+written at the price of the key's limbs (`Cost/Runs.lean`, `DictOK`). A source threads one
 dictionary linearly, as an explicit argument `d : Dict` and a result `Dict × α`; the compiler
 checks the threading (a stale dictionary has no rule). Values are numbers (a position, an index, a
 count); several tables share the one dictionary by disjoint key ranges (`k <<< 8 ||| tag`).

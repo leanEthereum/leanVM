@@ -14,7 +14,7 @@ public import Guest.Functions.Opening.Witness
 /-!
 # `open_stacked`'s witness
 
-The witness convention (`B1/Main/Frames.lean`): a function of the function's own valuation `σ`
+The witness convention (`Guest/Functions/Main/Frames.lean`): a function of the function's own valuation `σ`
 and the frame map `V`, reading words only.
 
 * `osWordsLen c`: the stream words candidate `c` reads at its cursor: each level's rounds (seven

@@ -12,7 +12,7 @@ namespace LeanVM.Guest.B1.VerifySub
 
 @[expose] public section
 
-/-- **What the kernel checks of each of the twelve steps' cores** (`stepKer`, `VkCCK/Steps.lean`), in one
+/-- **What the kernel checks of each of the twelve steps' cores** (`stepKer`, `Guest/Functions/KeccakGkr/StepCores.lean`), in one
 evaluation, which computes the body's stores once. -/
 theorem step_ker : ∀ s < 12, stepKer s (stepB s) := by decide +kernel
 

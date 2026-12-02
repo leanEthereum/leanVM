@@ -15,9 +15,9 @@ each function, keyed by its stable name (below), as `Fn.<key>.core`, its body `F
 the definitions a long body is split into live in the namespace `Fn.<key>.core`, named by position:
 `c3` is chunk 3 of the body, `s40_a3` arm 3 of statement 40 (`_t`, `_e` the branches of an `if`),
 `s40_a3_c0` a chunk of that arm. The functions sit in packs (`packCount`): function `key` in
-`LeanVM/Guest/Pack/P{packOf packCount key}/Core.lean`, or, when long, in its own
-`LeanVM/Guest/Pack/<key>/Core.lean`, continued in `Core1.lean`, `Core2.lean`, … beside it. The glue
-`LeanVM/Guest/Data/Core.lean` lists the functions in the compiler's order (`coreFunctions`) and
+`Guest/Pack/P{packOf packCount key}/Core.lean`, or, when long, in its own
+`Guest/Pack/<key>/Core.lean`, continued in `Core1.lean`, `Core2.lean`, … beside it. The glue
+`Guest/Data/Core.lean` lists the functions in the compiler's order (`coreFunctions`) and
 keeps `Data.core{j}` and `Data.core{j}.body` as abbreviations of function `j`. `lake exe guest-core --check` writes
 nothing and fails when the files differ; `lake exe guest-core --values f` prints the expansion's
 name of each value of the function `f`, `--show f` the function, renumbered, and `--names` every
@@ -545,7 +545,7 @@ def toIds (ids : Std.HashMap String Nat) (t : String) : String := Id.run do
     else out := out ++ p
   return out
 
-/-- The files, by path below `LeanVM/Guest`: the own packs', the packs', then the glue's. -/
+/-- The files, by path below `Guest`: the own packs', the packs', then the glue's. -/
 def files (PN : List Expand.NFn) (P : Core.Program) : List (String × String) :=
   let st := stableNames PN
   let keys := (List.range P.length).map fun j => st.getD j ""
@@ -568,7 +568,7 @@ def files (PN : List Expand.NFn) (P : Core.Program) : List (String × String) :=
   (ownFiles ++ packFiles).map (fun (path, t) => (path, toIds ids t)) ++ [("Data/Core.lean", indexFile keys mods),
     ("Data/Names.lean", namesFile PN), ("Data/NameStrings.lean", nameStringsFile PN)]
 
-/-- The generated files on disk, by path below `LeanVM/Guest`: the old `Data/Core{k}` and
+/-- The generated files on disk, by path below `Guest`: the old `Data/Core{k}` and
 `Fn/<key>/Core*.lean`, and the packs' `Pack/*/Core*.lean`. -/
 def existing : IO (List String) := do
   let numbered (pre n : String) : Bool :=

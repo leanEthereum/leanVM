@@ -16,11 +16,11 @@ section
 
 The statement's honest prover is the specification at a child's witness on every valid execution
 within the cap, at a valid rate, and makes no proof elsewhere (`childSpec_prove`), so
-`Child.childOk_of_spec` (`LeanVM/Guest/Child/Deployed.lean`) proves
+`Child.childOk_of_spec` (`Guest/Child/Deployed.lean`) proves
 `LeanVM.Guest.Budget.guest_child_complete : GuestChildComplete`. Where the verifier accepts the
 honest proof, the deferring verifier accepts it with exactly one claim, a true one
 (`LeanVM.verifyDeferred_of_leanVmVerifier`), so a child carrying it that `NodeRelation` admits has
-a true fresh claim (`Completeness.freshClaim_holds_of_leanVmVerifier`, `Guest/HonestChildren.lean`).
+a true fresh claim (`Completeness.freshClaim_holds_of_leanVmVerifier`, `Guest/FreshClaim.lean`).
 -/
 
 namespace LeanVM

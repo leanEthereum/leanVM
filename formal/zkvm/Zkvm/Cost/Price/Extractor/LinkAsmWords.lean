@@ -8,7 +8,7 @@ public import Zkvm.Cost.Price.Extractor.LinkLevels
 /-!
 # Compiled prices within the models: the committed words
 
-`wordsGoD`'s compiled price (`Ram/Extractor/CompiledWords.lean`) within the models of
+`wordsGoD`'s compiled price (`Zkvm/Cost/Extractor/CompiledWords.lean`) within the models of
 `AsmWords.lean`, the preimage lookup's within its model (`preimageInM`, a hypothesis `hpre`).
 -/
 

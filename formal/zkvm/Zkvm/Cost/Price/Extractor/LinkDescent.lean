@@ -8,7 +8,7 @@ import Pcs.ToMathlib.Array
 # Compiled prices within the models: the descent's parts
 
 `f.price ≤ fooM` (`Price/Extractor/Descent.lean`) for the descent's parts within a level
-(`Ram/Extractor/Compiled{Transforms,Descent}.lean`), on domains of at most `2^60` points: the
+(`Zkvm/Cost/Extractor/Compiled{Transforms,Descent}.lean`), on domains of at most `2^60` points: the
 library's `all`, `foldr`, `getD`, `reverseAux`; `Ŵ` on the domain (`hatDom`, `novelDom`,
 `polyDomC`, the final polynomial or high part of at most `64` coefficients); the step up
 (`novelInvE`, `msgA`, `upAtFC`); the prefix folds (`foldCA`, `foldStep`, `foldsRev`, rows of at most

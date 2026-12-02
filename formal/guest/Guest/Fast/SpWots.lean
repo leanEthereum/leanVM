@@ -6,7 +6,7 @@ public import Guest.Fast.Wots
 /-!
 # `sp_wots`' chain starts, computable
 
-`spStartAt K i` (`B1/Sig/SpWotsLayout.lean`) is where chain `i`'s start is hinted in the template
+`spStartAt K i` (`Guest/Functions/Sig/SpWotsLayout.lean`) is where chain `i`'s start is hinted in the template
 when group `p = i / 3` takes arm `K p`, a function of the template's generators; the guest numbers
 it `spRen` of that. At the arms the digit hints name (`spK w p`: the exponent of group `p`'s digit
 word, its cell `spRen (spState p).2.2`, searched by `logG`), it is the cell the shared codeword

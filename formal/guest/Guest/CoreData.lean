@@ -24,7 +24,7 @@ its pack `Pack/P<k>/Core.lean` or, when long, its own `Pack/<key>/Core.lean`, li
 compiler's order by `Data/Core.lean`, which keeps `Data.core{j}` as an abbreviation of function
 `j`), so that no proof evaluates the expansion; `lake exe guest-core --values f` prints the
 expansion's name of each value of `f`.
-`tests/LeanVMTests/Guest/CoreDataCheck.lean` reads the definitions back and compares them with the
+`tests/GuestTests/CoreDataCheck.lean` reads the definitions back and compares them with the
 renumbered expansion. The data is
 noncomputable: it is a term for the kernel and the proofs, never compiled.
 

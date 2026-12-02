@@ -4,7 +4,7 @@
   The aggregation guest's soundness, its witness named: the decoder that reads a statement and
   its witness off a valid execution's memory, and `MemoryGuestKnowledge` (`GuestKnowledgeSoundness`
   of `Statement/LeanVmGuest.lean`, for a decoder of memories) for the deployed bytecode, from B2 and B1's statements
-  (`MemoryAggregateSound`, in the random-permutation model, is composed in `LeanVM/Guest/EndRpm.lean`).
+  (`MemoryAggregateSound`, in the random-permutation model, is composed in `Guest/EndRpm.lean`).
 -/
 
 module
@@ -43,7 +43,7 @@ call relation that unfolds along a frame map (`Located.MainSoundV`).
   IV `iv`, the public input's digest learns that the decoded IV and statement are `iv` and
   `s₀`, or holds an explicit Keccak-256 collision (`collisionCandidates`).
 * `aggregate_knowledge_of`, `aggregate_sound_outer_of : MemoryAggregateSound (decodeWith W)`:
-  composed with knowledge soundness in the random-permutation model, in `LeanVM/Guest/EndRpm.lean`.
+  composed with knowledge soundness in the random-permutation model, in `Guest/EndRpm.lean`.
 
 **With B1's witnesses** (`decodeV piOf`): `W σ rd V = B1.Main.decWitV σ rd V piOf`, `main`'s
 witness with each callee's read off the frame map (B1-f), the child proof by `piOf` (B1-d). Then
@@ -61,7 +61,7 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-- **A decoder of memories**: from a memory, an IV, a statement and a witness. The statement's
 decoder is a cost-machine program (`GuestKnowledgeSoundness`, `Statement/LeanVmGuest.lean`); this is
-the proofs' form, which `Ram/End/Decoder.lean` relates to it. -/
+the proofs' form, which `Guest/Cost/End/Decoder.lean` relates to it. -/
 abbrev MemoryDecoder : Type := ∀ {κ : ℕ}, MemoryImage κ → Decoding
 
 /-- **Knowledge soundness of the guest program, for a decoder of memories**: from the memory of

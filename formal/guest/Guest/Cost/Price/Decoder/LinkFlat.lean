@@ -5,7 +5,7 @@ public import Guest.Cost.Price.Decoder.LinkLanes
 /-!
 # The decoder compiled: its output flattened
 
-The decoding written as a list of numbers (`Ram/Lang/Flat/Encode.lean`), each writer onto a `tail`:
+The decoding written as a list of numbers (`Guest/Cost/Lang/Flat/Encode.lean`), each writer onto a `tail`:
 every number written costs at most `600`. A writer (`flatE`, a claim, a proof, the statement, the
 witness, …) leaves `500` of its share: `price + 500 + 600·|tail| ≤ 600·|out|`; a walk over a list
 leaves `150` an element, for its length's walk in its caller (`133` an element, `length_c0_le`):

@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Tables.VerifyTablesComplete.FEvals
 
-  `Vt/Evals.lean` on the window `VtF`: an evaluation's read, packing and copy, and the sponge
+  `Guest/Functions/Tables/VerifyTables/Evals.lean` on the window `VtF`: an evaluation's read, packing and copy, and the sponge
   after the evaluations.
 -/
 

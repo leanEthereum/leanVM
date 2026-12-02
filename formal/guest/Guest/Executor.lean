@@ -16,7 +16,7 @@ public import Guest.Facts.Guest
 
 `honestAdvice iv s w` is `main`'s frame size and the compiler's hints by pc, as data
 (`Data.adviceMainFrame`, `Data.adviceHints`, `Statement/Data/AdviceHints*.lean`: the text
-`Data.adviceText` that `guest-export` writes, which `tests/LeanVMTests/Guest/Vc.lean` checks
+`Data.adviceText` that `guest-export` writes, which `tests/GuestTests/Vc.lean` checks
 against its parse), with the honest witness streams (`Hints.honestStreams`); `honestExecution iv s
 w` runs the guest on the statement's digest with it (`Exec.execute`). The honest streams read the
 bytecode only through its length, `2^23` words. The proofs are about these; `Statement/`'s

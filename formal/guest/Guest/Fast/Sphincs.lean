@@ -34,7 +34,7 @@ layer, whose frame holds the layer's chain starts at cells its digit words selec
   (`PK.seed`, the key's two address cells, the encoding's first cell; the leaf), by which the
   frame map finds its frame;
 * **`sphincsSigOfN_eq`**: off the frame map re-keyed by index, the reader is B1's witness
-  `sphincsSigOf` (`B1/Sig/SphincsSig.lean`): the template's positions checked by the kernel
+  `sphincsSigOf` (`Guest/Functions/Sig/SphincsSig.lean`): the template's positions checked by the kernel
   (`sForsPositions`, `sPathPositions`, `sLayerPositions`), the chain starts by
   `spStartAt_eq_cwCell`.
 
@@ -177,7 +177,7 @@ def spWotsRets (σ : Val) (l : ℕ) : List E := [σ (.n (spLeaf l))]
 (`depFinEncoding`). Stated here, at `Fin 3`: `depFin3`'s domain is `Fin 3`, which instance search
 does not unify with `Sphincs.Layer = Fin layerCount` (`layerCount` is not reducible), so neither
 `depFinEncoding` nor the statement's encoding of a layer's signature is found for it; and
-`Ram/Lang/Rewrite.lean`, where `depFin3` is, does not see the statement's schemes. -/
+`cost/Cost/Lang/Rewrite.lean`, where `depFin3` is, does not see the statement's schemes. -/
 instance layersEncodingFin3 :
     LeanVM.Ram.Lang.MachineEncoding ((i : Fin 3) → Sphincs.LayerSignature i) :=
   @LeanVM.Ram.Lang.depFinEncoding 3 (fun i ↦ Sphincs.LayerSignature i)
@@ -269,7 +269,7 @@ theorem layerA_eq (σ : Val) (V : FrameMap) (l : Sphincs.Layer) :
     rfl
 
 /-- **The readers are equal**: off the frame map read through `canonIndex`, the reader is the witness
-`sphincsSigOf` (`B1/Sig/SphincsSig.lean`). -/
+`sphincsSigOf` (`Guest/Functions/Sig/SphincsSig.lean`). -/
 theorem sphincsSigOfN_eq (σ : Val) (V : FrameMap) :
     sphincsSigOfN σ (fun k ↦ V (canonIndex k)) = sphincsSigOf σ V := by
   apply signature_ext

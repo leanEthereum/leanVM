@@ -13,8 +13,8 @@ The leanVM verifier, in reading order:
 * `Verifier/Transcript.lean`: the duplex sponge, the Merkle openings, and a program
   `VerifierProgram` of a small language, which `runProof` reads on a proof over a permutation
   `π : KeccakState → m KeccakState` in any monad `m`;
-* `Verifier/Multilinear.lean`, `Verifier/Layout.lean`, `Verifier/Bus.lean`, `Verifier/Whir.lean`,
-  `Verifier/Keccak.lean`, `Verifier/RingSwitch.lean`: the arithmetic, the layout, the sumchecks
+* `iop/Iop/Statement/Multilinear.lean`, `Verifier/Layout.lean`, `Verifier/Bus.lean`, `Pcs/Statement/Whir.lean`,
+  `Verifier/Keccak.lean`, `Pcs/Statement/RingSwitch.lean`: the arithmetic, the layout, the sumchecks
   and the bus, the WHIR opening, Keccak by GKR, ring switching;
 * `Verifier/Lib.lean`: the verifier, `verifyWith π bytecode publicInput proof`, and the deferring
   verifier `verifyDeferred`, which an aggregate runs on a child's proof (`verifyBusBalance` says

@@ -6,7 +6,7 @@ public import Zkvm.Cost.Extractor.CompiledKeccak
 /-!
 # The fast extractor compiled: the forward answers, the seed, the skeleton's replay
 
-`AS/Fast/Forward.lean` and `AS/Fast/Sponge.lean`: the transcript's first forward answers into the
+`Zkvm/Extraction/AgreementSet/Fast/Forward.lean` and `Zkvm/Extraction/AgreementSet/Fast/Sponge.lean`: the transcript's first forward answers into the
 dictionary (`fwdIndexD`), the bytecode's words, the seed (Keccak-256 through the answers) and the
 skeleton's replay through them.
 -/
