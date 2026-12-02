@@ -17,7 +17,8 @@ The manifest (one item per line, `#` comments):
                                   is resolved by the queue: unique suffix match)
   build MODULE                    an extra module to build
   trusted                         the lead's submission of trusted files: passes this script's check only; the
-                                  queue rejects it unless the lead started the worker with MQ_LEAD_IDS=<its id>
+                                  queue rejects it unless the lead started the worker with MQ_LEAD_IDS=<its id>:<digest>
+                                  (printed at submission)
   dry-run                         every check, but no commit (`CHECKED` instead of `ACCEPTED`)
   message                         the rest of the manifest is the commit message (conventional title)
 
@@ -35,7 +36,11 @@ TRUSTED = [r'formal/x86/X86/(Basic|Infix|Labels)\.lean', r'formal/x86/X86/Cfg/En
            r'formal/x86/X86/Spec/(Alloc|Frame|Image|Mem|Word)\.lean', r'formal/x86_bridge/X86Bridge/Basic\.lean',
            r'formal/lean_vm/LeanVM/FvEntry/Prove\.lean', r'formal/Statement/.*',
            r'formal/(.*/)?(lakefile\.(lean|toml)|lake-manifest\.json|lean-toolchain)',
-           r'formal/x86/scripts/(fv-mergeq|fv-submit|lint\.py|mq-pins\.txt)']
+           r'formal/x86/scripts/(fv-mergeq|fv-submit|fv-clone|lint\.py|lint-baseline\.txt|lint-meta-allow\.txt|'
+           r'mq-pins\.txt|replay\.sh|fn-stability\.py|rename-ingest\.py)',
+           r'formal/x86/scripts/auto/(mkall\.sh|measure\.py)',
+           r'formal/x86/(asm-object\.sh|build\.sh|check\.sh|fv-binary\.lock|fv-functions\.tsv|link_check\.py|reach\.py)',
+           r'formal/x86/cli/.*']
 GENERATED = {'formal/x86/X86/Auto/All.lean'}
 TITLE = re.compile(r'^[a-z]+(\([^)]*\))?!?: \S')
 
@@ -139,7 +144,7 @@ def check(job):
         errs.append('em or en dash in the message')
     if errs:
         sys.exit('fv-submit: rejected before queueing:\n  ' + '\n  '.join(errs))
-    lean = [f['src'] for f in job['files'] if f['path'].endswith('.lean')]
+    lean = [f"{f['src']}={f['path'][len('formal/'):]}" for f in job['files'] if f['path'].endswith('.lean')]
     if lean:
         r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'lint.py'), *lean], capture_output=True, text=True)
         if r.returncode:
@@ -169,7 +174,9 @@ def submit(manifest):
     for d in job['deletes']:
         d['base'] = blob_at(head, d['path'])
     job.update(id=jid, head=head, created=time.time(), manifest=os.path.abspath(manifest), dropped=dropped)
-    json.dump(job, open(os.path.join(tmp, 'job.json'), 'w'), indent=1)
+    raw = json.dumps(job, indent=1).encode()
+    open(os.path.join(tmp, 'job.json'), 'wb').write(raw)
+    digest = hashlib.sha256(raw).hexdigest()
     os.makedirs(os.path.join(q, 'pending'), exist_ok=True)
     os.rename(tmp, os.path.join(q, 'pending', jid))
     for p in dropped:
@@ -177,6 +184,8 @@ def submit(manifest):
     print(f'fv-submit: queued {jid}: {len(job["files"])} files, {len(job["deletes"])} deletions, '
           f'{len(job["theorems"])} theorems')
     print(f'fv-submit: result in {os.path.join(q, "results", jid + ".txt")} (fv-submit --wait-id {jid})')
+    if job['trusted']:
+        print(f'fv-submit: lead flag (the worker\'s environment): MQ_LEAD_IDS={jid}:{digest}')
     if not os.path.exists(os.path.join(q, 'mergeq.pid')):
         print('fv-submit: note: no fv-mergeq is running; the lead starts it')
     return jid
