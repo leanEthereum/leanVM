@@ -1,0 +1,1 @@
+fuzz_b1 try_map n=5000 seed=9511 mutation=-: ok n=0=220 ok n=1=113 ok n=2=292 stop ok=41 stop ok (fail)=4097
