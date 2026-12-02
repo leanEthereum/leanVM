@@ -18,12 +18,12 @@ whatever the agreement set the descent passes (at least the round's threshold):
 `pdE` for `erasureDecWith`, valid where at most four subsets are tried (`erasureDecWithM_le_pdE`;
 `numSubsets_le_four` at every admissible shape).
 
-**`descendTraceEM_le`**: at every admissible shape (`μ ≤ 30`, `R ≤ 4`), on a trace of the shape's
-levels (`Shaped`) and words of rows `2^ℓ_i`, `descendTraceEM ≤ 2^13·μ²·2^(μ+R)` and
-`≤ 2^17·μ²·2^μ`, by a check of the levels' closed-form bounds (`levelB`) over the deployed table
+**`descendTraceEM_le`**: on the deployed table (every admissible shape, `μ ≤ 30`, `R ≤ 4`), on a
+trace of the shape's levels (`Shaped`) and words of rows `2^ℓ_i`, `descendTraceEM ≤ 2^17·μ·2^(μ+R)`
+and `≤ 1740000·μ·2^μ`, by a check of the levels' closed-form bounds (`levelB`) at each entry
 (`descentPriceOK_all`). Level `0` dominates: at `μ = 30, R = 4` the levels cost `2^55` to `2^51`,
-of which the decoder's rounds (`descRevB`) nearly all, the lanes' interpolations most of them: the
-locator's values (`locValsM`, per subset and round) are a tree on the subset's `d + 1` points.
+of which the decoder's rounds (`descRevB`) nearly all, the lanes' interpolations most of them (the
+locator's values, `locValsM`, once per subset and round, are `O(N·2^N)`).
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -142,9 +142,9 @@ def descTraceFM (pd : ℕ → ℕ → ℕ → ℕ) (μ R : ℕ) (wd : ℕ → �
       closure cap + lam + body
 
 /-- The erasure decoder's model on `2^N` columns: four subsets on at most `2^N` columns, the
-locator's tree of `bitLen (d + 1) (d + 1)` levels. -/
+locator's values by the transforms. -/
 def pdE (N d m : ℕ) : ℕ :=
-  erasureDecB N (bitLen (d + 1) (d + 1)) m (d + 1) (2 ^ N) 4 + apply 5 + capture cap
+  erasureDecB N m (d + 1) (2 ^ N) 4 + apply 5 + capture cap
 
 /-- `descendTraceE μ R OAs tr 0`: both tables once, the descent with `erasureDecWith ht dc`. -/
 def descendTraceEM (μ R : ℕ) (wd : ℕ → ℕ) (tr : WhirTrace) : ℕ :=
@@ -373,10 +373,10 @@ theorem descTraceFM_le {μ R : ℕ} {wd : ℕ → ℕ} : ∀ (tr : WhirTrace) (i
 /-! ## Over the deployed table -/
 
 /-- **The descent's check at a shape**: the tables and the levels' bounds within
-`2^13·μ²·2^(μ+R)` and `2^17·μ²·2^μ`. -/
+`2^17·μ·2^(μ+R)` and `1740000·μ·2^μ`. -/
 def descentPriceOK (μ R : ℕ) : Bool :=
   let t := 131188084 + 129137545 + 2000 + sumTo (levelB μ R) (levelsOf μ R).length
-  decide (t ≤ 2 ^ 13 * μ ^ 2 * 2 ^ (μ + R)) && decide (t ≤ 2 ^ 17 * μ ^ 2 * 2 ^ μ)
+  decide (t ≤ 2 ^ 17 * μ * 2 ^ (μ + R)) && decide (t ≤ 1740000 * μ * 2 ^ μ)
 
 /-- **Every admissible shape passes.** -/
 theorem descentPriceOK_all : ∀ μ < Parameters.Whir.maxLogStack + 1, ∀ R < 5,
@@ -384,11 +384,11 @@ theorem descentPriceOK_all : ∀ μ < Parameters.Whir.maxLogStack + 1, ∀ R < 5
   decide +kernel
 
 /-- **The fast descent's price**, at an admissible shape, on a trace of the shape's levels and
-words of rows `2^ℓ_i`: `O(μ²·2^(μ+R))`. -/
+words of rows `2^ℓ_i`: `O(μ·2^(μ+R))`. -/
 theorem descendTraceEM_le {μ R : ℕ} (h : Parameters.Whir.Admissible μ R) {wd : ℕ → ℕ}
     {tr : WhirTrace} (hs : Shaped μ R wd tr 0) :
-    descendTraceEM μ R wd tr ≤ 2 ^ 13 * μ ^ 2 * 2 ^ (μ + R) ∧
-      descendTraceEM μ R wd tr ≤ 2 ^ 17 * μ ^ 2 * 2 ^ μ := by
+    descendTraceEM μ R wd tr ≤ 2 ^ 17 * μ * 2 ^ (μ + R) ∧
+      descendTraceEM μ R wd tr ≤ 1740000 * μ * 2 ^ μ := by
   have hok := descentPriceOK_all μ (Nat.lt_succ_of_le h.2.1) R (Nat.lt_succ_of_le h.2.2.2) h
   simp only [descentPriceOK, Bool.and_eq_true, decide_eq_true_eq] at hok
   have := descTraceFM_le tr 0 hs

@@ -647,6 +647,17 @@ impl<'a> Round<'a> {
         };
         self.pass(to, dst, pads, point, || (), write)
     }
+
+    /// The round's value at `1` on `table`, laid out as `rows`: each pair's second row, weighted by `eq` at `point`.
+    fn value_at_one(&self, table: &[MaybeUninit<u64>], rows: Rows, pads: &[u64], point: &[F128]) -> F128 {
+        let mut sums = Sums::default();
+        for (k, &eq) in eq_table(point).iter().enumerate() {
+            // SAFETY: `table` was written by a pass laid out as `rows`, by the caller's contract.
+            let high = unsafe { rows.row(table, pads, k / (rows.m / 2), 2 * (k % (rows.m / 2)) + 1) };
+            self.add(&mut sums, [high; 4], eq);
+        }
+        self.eval.eval(&sums.0[0])
+    }
 }
 
 /// The rows of the table the tail folds: per segment, the first `live` of `m`, then, if there are
@@ -812,10 +823,17 @@ pub fn prove_layer(
     // The challenges bound since the table was last written.
     let mut bound = Vec::with_capacity(2);
     for i in SKIP..claim.point.len() {
-        let coeffs = round_coefficients(values.0, values.1, value, claim.point[i]);
+        let mut coeffs = round_coefficients(values.0, values.1, value, claim.point[i]);
+        if claim.point[i].is_zero() {
+            // The claim is `h(0)` alone: `h(1)` is summed over the table, which such a round never shares with a pass.
+            if cfg!(test) {
+                assert_eq!(value, values.0, "the rounds keep the claim");
+            }
+            coeffs[1] = values.0 + values.1 + round.value_at_one(src, layout, pads, &claim.point[i + 1..]);
+        }
         let challenge = bind(ps, &coeffs, &mut value, &mut point);
         bound.push(challenge);
-        if let Some(quad) = quad.take() {
+        if let Some(quad) = quad.take().filter(|_| !claim.point[i + 1].is_zero()) {
             // The next round's values are known: its variable is bound in the same pass.
             values = quad.at(challenge);
             continue;
@@ -827,6 +845,11 @@ pub fn prove_layer(
     }
     // SAFETY: the last pass, or the table itself, wrote at least its first row.
     let table = unsafe { src[..ROW].assume_init_ref() };
+    if cfg!(test) {
+        let mut sums = Sums::default();
+        round.add(&mut sums, [table; 4], F128::ONE);
+        assert_eq!(value, round.eval.eval(&sums.0[0]), "the rounds keep the claim");
+    }
     drop(tail);
 
     // The bit positions, in the standard basis. The cube's entries past the positions are zero,

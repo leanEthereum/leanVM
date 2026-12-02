@@ -276,7 +276,7 @@ pub(crate) fn table_logs(rows: [usize; tables::N_TABLES]) -> [usize; tables::N_T
 /// layout `l` fixes.
 pub(crate) fn build(program: &Program, exec: &Execution, l: Layout) -> Witness {
     let (tr, cells) = (&exec.trace, exec.mem.len());
-    // Every pc, frame base, operand and access count a fill writes is a `g`-power below this.
+    // Every pc, frame base, access count and frame offset a fill writes is a `g`-power below this.
     let gpow = primitives::field::g_powers(exec.mem_used.max(program.prog.len()).max(tr.counts));
 
     let mut q = parallel::filled(l.shape.committed_len(), F64::ZERO);

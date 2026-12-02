@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Protocol.Whir.Fast.Descent
 public import LeanVM.Protocol.Whir.Fast.Derivative
-public import LeanVM.Protocol.Whir.Fast.Locator
+public import LeanVM.Protocol.Whir.Fast.LocatorWht
 import Mathlib.LinearAlgebra.Lagrange
 import LeanVM.ToMathlib.Array
 
@@ -16,10 +16,10 @@ import LeanVM.ToMathlib.Array
 # Erasure decoding
 
 On `U_N` (`x_p = K.ofBits p`, `N < 64`), the polynomial `f` of degree below `|T|` through values
-`w` on the columns `T` comes from transforms only. Let `L = ∏_{t ∈ T} (X − x_t)` (the product tree
-on the `|T|` points, its `2^ℓ > |T|` coefficients evaluated on `U_N`: `locator`, `locVals`),
-`π = ∏_{e ∉ T} (X − x_e)` the erasures' locator and `Z = π·L = ∏_p (X − x_p)` the subspace
-polynomial `W_N`, whose derivative is a constant `z` (`W_N` is additive). Then
+`w` on the columns `T` comes from transforms only. Let `L = ∏_{t ∈ T} (X − x_t)` (its values on
+`U_N` and those of `L'` on `T` by two multiplicative Walsh-Hadamard transforms, `locWht`,
+`locVals`), `π = ∏_{e ∉ T} (X − x_e)` the erasures' locator and `Z = π·L = ∏_p (X − x_p)` the
+subspace polynomial `W_N`, whose derivative is a constant `z` (`W_N` is additive). Then
 `G = f·π/z` has degree below `2^N`, the value `w/L'` on `T` (where `z = π·L'`) and `0` off `T`,
 so it is the inverse transform of those values (`scaledVals`); at an erasure `e`,
 `G'(e) = f(e)·π'(e)/z` and `z = π'(e)·L(e)`, so `f(e) = G'(e)·L(e)` (`limbInterp_eq`). The test
@@ -40,14 +40,12 @@ open LeanVM.Prover (hatTable)
 
 /-! ## One limb -/
 
-/-- The values on `U_N` of `L = ∏_{t ∈ T} (X − x_t)` and of `L'`: the product tree on the `|T|`
-points, `ℓ = ⌊log₂|T|⌋ + 1` levels, its `2^ℓ` coefficients evaluated on `U_N` (`N ≥ ℓ`; the first
-`2^N` values otherwise). -/
-def locVals (ht : Array (Array K)) (dc : Array K) (N : ℕ) (T : List ℕ) : Array K × Array K :=
-  let ℓ := T.length.log2 + 1
-  let loc := locator ht ℓ (T.map K.ofBits).toArray
-  let c := Array.ofFn (n := 2 ^ ℓ) fun j ↦ loc.getD j 0
-  (evalOn ht ℓ (N - ℓ) c, evalOn ht ℓ (N - ℓ) (novelDeriv dc ℓ c))
+/-- The locator `L = ∏_{t ∈ T} (X − x_t)` on `U_N`: `L(x_p)` at every `p < 2^N`, and `L'(x_p)` at
+`p ∈ T` (`getD_locVals`), both from `∏_{t ∈ T, t ≠ p} (x_p − x_t)` (`locWht`, two multiplicative
+Walsh-Hadamard transforms on `U_N`, `O(N·2^N)`). -/
+def locVals (N : ℕ) (T : List ℕ) : Array K × Array K :=
+  let r := locWht N T
+  (Array.ofFn (n := 2 ^ N) fun p ↦ if r.1.getD p.val false then 0 else r.2.getD p.val 0, r.2)
 
 /-- The values on `U_N` of `G`: `w/L'` on the zeros of `L`, `0` off them. -/
 def scaledVals (N : ℕ) (Lv dLv w : Array K) : Array K :=
@@ -62,14 +60,6 @@ def limbInterp (ht : Array (Array K)) (dc : Array K) (N : ℕ) (Lv dLv w : Array
     let l := Lv.getD p 0
     if l = 0 then w.getD p 0 else gd.getD p 0 * l
 
-theorem prod_range_getD (l : List K) :
-    ∏ i ∈ Finset.range l.length, (X - C (l.getD i 0)) = (l.map fun a ↦ X - C a).prod := by
-  induction l with
-  | nil => rfl
-  | cons a l ih =>
-    rw [List.length_cons, Finset.prod_range_succ', List.map_cons, List.prod_cons, ← ih, mul_comm]
-    rfl
-
 theorem X_sub_C_eq (a : K) : (X - C a : K[X]) = X + C a := by
   rw [sub_eq_add_neg, ← C_neg, CharTwo.neg_eq]
 
@@ -77,47 +67,37 @@ section
 
 variable {N : ℕ}
 
-/-- The locator's polynomial is `L`, on `2^N > |T|` coefficients. -/
-theorem novelPoly_locVals {T : List ℕ} (hT : T.Nodup) (hN : N < 64) (hlen : T.length < 2 ^ N) :
-    novelPoly (Array.ofFn (n := 2 ^ N) fun j ↦
-      (locator hatTable N (T.map K.ofBits).toArray).getD j 0) =
-      Lagrange.nodal T.toFinset K.ofBits := by
-  have hloc : novelPoly (locator hatTable N (T.map K.ofBits).toArray) =
-      Lagrange.nodal T.toFinset K.ofBits := by
-    rw [novelPoly_locator hN (by simpa using hlen.le), Lagrange.nodal_eq, List.prod_toFinset _ hT,
-      List.size_toArray]
-    refine Eq.trans ?_ ((prod_range_getD (T.map K.ofBits)).trans (by rw [List.map_map]; rfl))
-    refine Finset.prod_congr rfl fun i _ ↦ ?_
-    rw [Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getD_eq_getElem?_getD]
-  rw [← hloc]
-  refine novelPoly_congr fun j ↦ ?_
-  rcases lt_or_ge j (2 ^ N) with hj | hj
-  · rw [Array.getD_ofFn _ hj]
-  · rw [getD_eq_zero_of_size_le (by simpa using hj)]
-    refine (getD_eq_zero_of_degree_lt ((size_locator_le hN _).trans
-      (Nat.pow_le_pow_right (by norm_num) (by omega))) ?_ hj).symm
-    rw [hloc, Lagrange.degree_nodal, List.toFinset_card_of_nodup hT]
-    exact_mod_cast hlen
+/-- **The locator's values**: `L(x_p)` at every `p`, and `L'(x_p)` at `p ∈ T`. -/
+theorem getD_locVals {T : List ℕ} (hN : N < 64) (hTN : ∀ t ∈ T, t < 2 ^ N) {p : ℕ}
+    (hp : p < 2 ^ N) :
+    (locVals N T).1.getD p 0 = (Lagrange.nodal T.toFinset K.ofBits).eval (K.ofBits p) ∧
+      (p ∈ T → (locVals N T).2.getD p 0 =
+        (derivative (Lagrange.nodal T.toFinset K.ofBits)).eval (K.ofBits p)) := by
+  classical
+  obtain ⟨h1, h2⟩ := locWht_spec hN hTN hp
+  refine ⟨?_, fun hpT ↦ ?_⟩
+  · simp only [locVals]
+    rw [Array.getD_ofFn _ hp]
+    dsimp only
+    rw [h1]
+    by_cases hpT : p ∈ T
+    · rw [decide_eq_true hpT, ite_eq_left rfl,
+        Lagrange.eval_nodal_at_node (List.mem_toFinset.mpr hpT)]
+    · rw [decide_eq_false hpT, ite_eq_right Bool.false_ne_true, h2, Lagrange.eval_nodal,
+        Finset.erase_eq_of_notMem (fun h ↦ hpT (List.mem_toFinset.mp h))]
+  · simp only [locVals]
+    rw [h2, Lagrange.eval_nodal_derivative_eval_node_eq (List.mem_toFinset.mpr hpT),
+      Lagrange.eval_nodal]
 
 /-- **Erasure interpolation of one limb is interpolation**: on distinct columns `T` of `U_N`,
 `N < 64`, fewer than `2^N`, the values of a polynomial of degree below `|T|` through `w` on `T`. -/
 theorem limbInterp_eq (hN : N < 64) {T : List ℕ} (hT : T.Nodup) (hTN : ∀ t ∈ T, t < 2 ^ N)
     (hlen : T.length < 2 ^ N) (w : Array K) :
     ∃ f : K[X], f.degree < T.length ∧ (∀ t ∈ T, f.eval (K.ofBits t) = w.getD t 0) ∧
-      ∀ p < 2 ^ N, (limbInterp hatTable derivConsts N (locVals hatTable derivConsts N T).1
-        (locVals hatTable derivConsts N T).2 w).getD p 0 = f.eval (K.ofBits p) := by
+      ∀ p < 2 ^ N, (limbInterp hatTable derivConsts N (locVals N T).1
+        (locVals N T).2 w).getD p 0 = f.eval (K.ofBits p) := by
   classical
   have hN' : N ≤ 64 := hN.le
-  set ℓ := T.length.log2 + 1 with hℓ
-  have hℓT : T.length < 2 ^ ℓ := Nat.lt_log2_self
-  have hℓ64 : ℓ < 64 := by
-    rcases Nat.eq_zero_or_pos T.length with h0 | h0
-    · simp [hℓ, h0]
-    · have := (Nat.log2_lt h0.ne').mpr hlen
-      omega
-  have hℓN : ℓ + (N - ℓ) ≤ 64 := by omega
-  have hpN : ∀ p < 2 ^ N, p < 2 ^ (ℓ + (N - ℓ)) := fun p hp ↦
-    hp.trans_le (Nat.pow_le_pow_right two_pos (by omega))
   have h64 : ∀ p < 2 ^ N, p < 2 ^ 64 := fun p hp ↦
     hp.trans_le (Nat.pow_le_pow_right (by norm_num) hN')
   set s := T.toFinset with hs
@@ -131,16 +111,11 @@ theorem limbInterp_eq (hN : N < 64) {T : List ℕ} (hT : T.Nodup) (hTN : ∀ t �
   set Lp := Lagrange.nodal s K.ofBits
   set πp := Lagrange.nodal (D \ s) K.ofBits
   -- the locator's values
-  have hc := novelPoly_locVals hT hℓ64 hℓT
-  have hLv : ∀ p < 2 ^ N, (locVals hatTable derivConsts N T).1.getD p 0 =
-      Lp.eval (K.ofBits p) := fun p hp ↦ by
-    simp only [locVals]
-    rw [← hℓ, evalOn_getD hℓN (by simp) (hpN p hp), hc]
-  have hdLv : ∀ p < 2 ^ N, (locVals hatTable derivConsts N T).2.getD p 0 =
-      (derivative Lp).eval (K.ofBits p) := fun p hp ↦ by
-    simp only [locVals]
-    rw [← hℓ, evalOn_getD hℓN (by rw [size_novelDeriv]) (hpN p hp),
-      novelPoly_novelDeriv hℓ64.le (by simp), hc]
+  have hLv : ∀ p < 2 ^ N, (locVals N T).1.getD p 0 = Lp.eval (K.ofBits p) := fun p hp ↦
+    (getD_locVals hN hTN hp).1
+  have hdLv : ∀ p < 2 ^ N, p ∈ s → (locVals N T).2.getD p 0 =
+      (derivative Lp).eval (K.ofBits p) := fun p hp hps ↦
+    (getD_locVals hN hTN hp).2 (List.mem_toFinset.mp hps)
   -- `Z = π·L = W_N` has a constant derivative
   obtain ⟨z, hz⟩ : ∃ z, derivative (πp * Lp) = C z := by
     have hW : πp * Lp = vanishing N := by
@@ -175,13 +150,13 @@ theorem limbInterp_eq (hN : N < 64) {T : List ℕ} (hT : T.Nodup) (hTN : ∀ t �
       have := (natDegree_C_mul_le z⁻¹ (f * πp)).trans natDegree_mul_le
       omega
     exact degree_le_natDegree.trans_lt (by exact_mod_cast hG)
-  have hy : ∀ p < 2 ^ N, (scaledVals N (locVals hatTable derivConsts N T).1
-      (locVals hatTable derivConsts N T).2 w).getD p 0 = G.eval (K.ofBits p) := fun p hp ↦ by
+  have hy : ∀ p < 2 ^ N, (scaledVals N (locVals N T).1 (locVals N T).2 w).getD p 0 =
+      G.eval (K.ofBits p) := fun p hp ↦ by
     have hpD : p ∈ D := Finset.mem_range.mpr hp
-    rw [scaledVals, Array.getD_ofFn _ hp, hLv p hp, hdLv p hp]
+    rw [scaledVals, Array.getD_ofFn _ hp, hLv p hp]
     simp only [G, eval_mul, eval_C]
     by_cases hps : p ∈ s
-    · rw [ite_eq_left (Lagrange.eval_nodal_at_node hps),
+    · rw [ite_eq_left (Lagrange.eval_nodal_at_node hps), hdLv p hp hps,
         Lagrange.eval_interpolate_at_node _ hinjs hps]
       have h1 : πp.eval (K.ofBits p) ≠ 0 := hnot _ hDs p hpD fun h ↦ (Finset.mem_sdiff.mp h).2 hps
       have h2 : (derivative Lp).eval (K.ofBits p) ≠ 0 := hder s hsD p hps
@@ -189,8 +164,7 @@ theorem limbInterp_eq (hN : N < 64) {T : List ℕ} (hT : T.Nodup) (hTN : ∀ t �
       field_simp
     · rw [ite_eq_right (hnot s hsD p hpD hps),
         Lagrange.eval_nodal_at_node (Finset.mem_sdiff.mpr ⟨hpD, hps⟩), mul_zero, mul_zero]
-  have hg : novelPoly (interp N (scaledVals N (locVals hatTable derivConsts N T).1
-      (locVals hatTable derivConsts N T).2 w)) = G :=
+  have hg : novelPoly (interp N (scaledVals N (locVals N T).1 (locVals N T).2 w)) = G :=
     novelPoly_interp hN' (by simp [scaledVals]) (by exact_mod_cast hGdeg) hy
   refine ⟨f, by rwa [hcard] at hfdeg, fun t ht ↦
     Lagrange.eval_interpolate_at_node _ hinjs (List.mem_toFinset.mpr ht), fun p hp ↦ ?_⟩
@@ -223,7 +197,7 @@ def laneLimb (N : ℕ) (QA : AV) (k : ℕ) (l : Fin 2) : Array K :=
 the `n = 2^N` columns, the locator's shared by the lanes. -/
 def erasureInterp (ht : Array (Array K)) (dc : Array K) (n N m : ℕ) (QA : AV)
     (T : List (Fin n)) : AV :=
-  let lv := locVals ht dc N (T.map (·.val))
+  let lv := locVals N (T.map (·.val))
   let lanes := Array.ofFn (n := 2 ^ (m + 1)) fun k ↦
     let a := limbInterp ht dc N lv.1 lv.2 (laneLimb N QA k 0)
     let b := limbInterp ht dc N lv.1 lv.2 (laneLimb N QA k 1)
@@ -253,8 +227,8 @@ theorem interp_erasureInterp {κ R : ℕ} (h : κ + R < 64) (d m : ℕ) (QA : AV
       f.degree < (T.map (·.val)).length ∧
       (∀ t ∈ T.map (·.val), f.eval (K.ofBits t) = (laneLimb (κ + R) QA k l).getD t 0) ∧
       ∀ p < 2 ^ (κ + R), (limbInterp hatTable derivConsts (κ + R)
-        (locVals hatTable derivConsts (κ + R) (T.map (·.val))).1
-        (locVals hatTable derivConsts (κ + R) (T.map (·.val))).2
+        (locVals (κ + R) (T.map (·.val))).1
+        (locVals (κ + R) (T.map (·.val))).2
         (laneLimb (κ + R) QA k l)).getD p 0 = f.eval (K.ofBits p) := fun k l ↦
     limbInterp_eq h (hT.map Fin.val_injective) (by simp)
       (by rw [List.length_map, hlen]; exact hd) _

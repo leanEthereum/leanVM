@@ -18,6 +18,7 @@ price (`ram_compile`'s `f.price`, by its recurrence `f.price_eq`) by its model
   loop of `n` rounds whose element costs at most `c` beyond its closure's captured values costs
   at most `loop n c` (`map_le`, `foldl_le`, …). The transforms' models read the sharper forms
   `Sharp.*`: an element within `c + room`, the loop's end `last` or `case + body`, not `stop`;
+* **bits and powers**: `Nat.testBit` on words (`testBit_le`), `a ^ n` by squaring (`powSq_le`);
 * **the tactics**: `bound_ops` bounds every primitive of the goal; `bound_by [l, …]` instantiates
   bounds at every call site; `kit_omega [h, …]` is `omega` with the constructs' values at
   `A = 3` (`kit_atoms`, and a file's own `h`); `price_omega` unfolds them to numerals first;
@@ -561,6 +562,22 @@ theorem foldl_le {α β : Type} (f : α → β → α) (pf : α → β → ℕ) 
     simp only [Price.apply, Price.capture, Price.fields, Price.call, Price.ctor, A] at *
     omega
 
+/-- `List.foldl` under an invariant `P` on the rounds done and the accumulator, each round within
+`c` and the closure's captured values. -/
+theorem foldl_le_inv {α β : Type} (f : α → β → α) (pf : α → β → ℕ) {c : ℕ} (P : ℕ → α → Prop) :
+    ∀ (l : List β) (init : α) (k : ℕ), P k init →
+      (∀ j a x, j < k + l.length → x ∈ l → P j a → P (j + 1) (f a x) ∧ pf a x ≤ c + room) →
+      LeanVM.Ram.Library.listFoldl.price f pf init l ≤ l.length * (c + step) + (case + body)
+  | [], _, _, _, _ => by rw [LeanVM.Ram.Library.listFoldl.price_nil]; simp
+  | x :: l, a, k, hP, h => by
+    obtain ⟨hP', hx⟩ := h k a x (by simp) List.mem_cons_self hP
+    have := foldl_le_inv f pf P l (f a x) (k + 1) hP' fun j b y hj hy hb ↦
+      h j b y (by simp at hj ⊢; omega) (List.mem_cons_of_mem _ hy) hb
+    rw [LeanVM.Ram.Library.listFoldl.price_cons, List.length_cons, Nat.succ_mul]
+    unfold step lam room at *
+    simp only [Price.apply, Price.capture, Price.fields, Price.call, Price.ctor, A] at *
+    omega
+
 /-- `List.map`, the element `x` of the list costing at most `c`. -/
 theorem map_le {α β : Type} (f : α → β) (pf : α → ℕ) {c : ℕ} :
     ∀ l : List α, (∀ x ∈ l, pf x ≤ c + room) →
@@ -618,6 +635,16 @@ theorem foldl_le {α β : Type} (f : α → β → α) (pf : α → β → ℕ) 
   simp only [List.map_const', List.sum_replicate, smul_eq_mul] at this
   unfold loop stop
   omega
+
+/-- `List.foldl` under an invariant `P` on the rounds done and the accumulator, each round within
+`c` and a closure. -/
+theorem foldl_le_inv {α β : Type} (f : α → β → α) (pf : α → β → ℕ) {c : ℕ} (P : ℕ → α → Prop)
+    (l : List β) (init : α) (k : ℕ) (hP : P k init)
+    (h : ∀ j a x, j < k + l.length → x ∈ l → P j a → P (j + 1) (f a x) ∧ pf a x ≤ c + capture cap) :
+    LeanVM.Ram.Library.listFoldl.price f pf init l ≤ loop l.length c :=
+  (Sharp.foldl_le_inv (c := c) f pf P l init k hP fun j a x hj hx ha ↦
+    (h j a x hj hx ha).imp_right fun h' ↦ h'.trans (by unfold room; omega)).trans
+    (by unfold loop stop; omega)
 
 /-- `Array.ofFn f`'s loop, `n` entries. -/
 theorem ofFnFrom_zero_le {α : Type} {n : ℕ} (f : Fin n → α) (pf : Fin n → ℕ) {c : ℕ}
@@ -962,6 +989,44 @@ theorem log2Rec_le : ∀ (k m : ℕ), k ≤ 64 → m < 2 ^ k →
       kit_omega
     · simp only [h2, ↓reduceIte]
       kit_omega
+
+/-! ## Bits and powers -/
+
+/-- `Nat.testBit` on words. -/
+theorem testBit_le {t k : ℕ} (ht : t < 2 ^ 64) (hk : k < 2 ^ 64) :
+    Nat.testBit.c0.price t k ≤ testBit := by
+  rw [Nat.testBit.c0.price_eq]
+  have := Nat.shiftRight_le t k
+  have : 1 &&& t >>> k ≤ 1 := Nat.and_le_left
+  bound_ops
+  link_norm
+  link_omega
+
+/-- **`a ^ n` by squaring, `n < 2^k`**: at most `k` rounds of `656`. -/
+theorem powSq_le (a : LeanVM.Parameters.K) {n k : ℕ} (hn : n < 2 ^ k) (hk : k ≤ 64) :
+    LeanVM.Ram.Lang.Rewrite.powSq.c0.price a n ≤ 656 * k + 76 := by
+  induction k generalizing a n with
+  | zero =>
+    obtain rfl : n = 0 := by omega
+    rw [LeanVM.Ram.Lang.Rewrite.powSq.c0.price_eq]
+    simp only [↓reduceIte]
+    bound_ops
+    link_norm
+    omega
+  | succ k ih =>
+    have hn64 : n < 2 ^ 64 := lt_of_lt_of_le hn (Nat.pow_le_pow_right (by omega) hk)
+    rw [LeanVM.Ram.Lang.Rewrite.powSq.c0.price_eq]
+    rcases Nat.eq_zero_or_pos n with rfl | hpos
+    · simp only [↓reduceIte]
+      bound_ops
+      link_norm
+      omega
+    · have := ih (a * a) (n := n / 2) (by rw [pow_succ] at hn; omega) (by omega)
+      simp only [show n ≠ 0 by omega, ↓reduceIte, show n / 2 < n by omega]
+      have : n % 2 < 2 := Nat.mod_lt _ (by omega)
+      bound_ops
+      link_norm
+      split <;> omega
 
 /-! ## Skeletons -/
 

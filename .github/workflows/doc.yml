@@ -79,9 +79,10 @@ jobs:
           root_file: main.tex
       - name: Name the artifacts
         run: |
-          cp doc/leanvm/.build/main.pdf leanVM.pdf
-          cp doc/lean_xmss/.build/main.pdf leanXMSS.pdf
-          cp doc/lean_sphincs/.build/main.pdf leanSPHINCS.pdf
+          mkdir pdf
+          cp doc/leanvm/.build/main.pdf pdf/leanVM.pdf
+          cp doc/lean_xmss/.build/main.pdf pdf/leanXMSS.pdf
+          cp doc/lean_sphincs/.build/main.pdf pdf/leanSPHINCS.pdf
       - name: Publish PDFs as release assets
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
@@ -94,7 +95,13 @@ jobs:
             `leanXMSS.pdf` contains the leanXMSS specification.
             `leanSPHINCS.pdf` contains the leanSPHINCS specification.
           make_latest: false
-          files: |
-            leanVM.pdf
-            leanXMSS.pdf
-            leanSPHINCS.pdf
+          files: pdf/*.pdf
+      - name: Remove release assets the workflow no longer publishes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          gh release view doc-latest --json assets --jq '.assets[].name' |
+            while read -r name; do
+              [ -e "pdf/$name" ] || gh release delete-asset doc-latest "$name" --yes
+            done

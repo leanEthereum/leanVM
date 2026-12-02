@@ -42,6 +42,11 @@ theorem two_pow_mul_inv_pow (a b : ℕ) :
 theorem inv_two_pow_le_of_le {a b : ℕ} (h : a ≤ b) : (2 : ℝ≥0∞)⁻¹ ^ b ≤ (2 : ℝ≥0∞)⁻¹ ^ a :=
   pow_le_pow_of_le_one zero_le (ENNReal.inv_le_one.2 one_le_two) h
 
+/-- Two equal powers of `2⁻¹` add to the next. -/
+theorem inv_two_pow_add_self (n : ℕ) :
+    (2 : ℝ≥0∞)⁻¹ ^ (n + 1) + (2 : ℝ≥0∞)⁻¹ ^ (n + 1) = (2 : ℝ≥0∞)⁻¹ ^ n := by
+  rw [pow_succ, ← mul_add, ENNReal.inv_two_add_inv_two, mul_one]
+
 /-- `1 ≤ x · 2^-b` once `2^b ≤ x`: a bound past one, which every probability meets. -/
 theorem one_le_mul_inv_two_pow {x : ℝ≥0∞} {b : ℕ} (h : (2 : ℝ≥0∞) ^ b ≤ x) :
     1 ≤ x * (2 : ℝ≥0∞)⁻¹ ^ b :=

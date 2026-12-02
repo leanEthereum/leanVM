@@ -10,8 +10,7 @@ public import LeanVM.Ram.Price.Extractor.Transforms
 `f.price ≤ fooM` (`Price/Extractor/Transforms.lean`) for the compiled transforms
 (`Ram/Extractor/CompiledTransforms.lean`): the tables (`hatTableC`, `derivConstsC`), the forward
 transform (`spanArr`, `nttTwiddlesF`, `nttStage`, `ntt`, `evalOnC`), the inverse (`subspacePoly`,
-`novelTwiddles`, `novelInvStage`, `interpC`), the product (`mulOn`), the derivative
-(`novelDerivC`) and the product tree (`locLeaves`, `locLevel`, `locTree`, `locatorC`), on
+`novelTwiddles`, `novelInvStage`, `interpC`) and the derivative (`novelDerivC`), on
 transforms of at most `2^62` points. Each by its recurrence: a primitive at `word`
 (`bound_ops`), a callee at its model (`bound_by`), a loop's elements at the model's (`grw` with
 the kit's loop bounds).
@@ -321,20 +320,7 @@ theorem interp_le {m : ℕ} (hm : m < 63) (y : Array K) :
   link_norm
   link_omega
 
-/-! ## Products, the derivative, the product tree -/
-
-/-- **A product through the transform** on `2^k` points. -/
-theorem mulOn_le (ht : Array (Array K)) {k : ℕ} (hk : k < 63) (a b : Array K) :
-    mulOn.c0.price ht k a b ≤ mulOnM k := by
-  have : 2 ^ k ≤ 2 ^ 62 := Nat.pow_le_pow_right (by link_omega) (by link_omega)
-  rw [mulOn.c0.price_eq, mulOnM, length_ofFnFrom]
-  grw [Sharp.ofFnFrom_le_const (n := 2 ^ k) (c := 2 * arrGet + kmul) (by link_omega) _ _ (fun v ↦ by
-    rw [mulOn.c0.lam0.price_eq]; link_norm; link_omega), nttTwiddlesF_le ht (N := k) (κ := k)
-    (by link_omega) le_rfl, interp_le hk]
-  bound_by [ntt_le (κ := k) (R := 0) (hN := by link_omega)]
-  bound_ops
-  link_norm
-  link_omega
+/-! ## The derivative -/
 
 /-- **The derivative** of `2^m` coefficients. -/
 theorem novelDeriv_le (dc : Array K) {m : ℕ} (hm : m < 63) (h : Array K) :
@@ -359,85 +345,6 @@ theorem novelDeriv_le (dc : Array K) {m : ℕ} (hm : m < 63) (h : Array K) :
     link_norm
     link_omega)]
   bound_ops
-  link_norm
-  link_omega
-
-theorem size_locTree (ht : Array (Array K)) (L : ℕ) (pts : Array K) :
-    ∀ t, t ≤ L → (locTree ht L pts t).size = 2 ^ (L - t)
-  | 0, _ => by simp [locTree, locLeaves]
-  | t + 1, h => by
-    rw [locTree, locLevel, Array.size_ofFn, size_locTree ht L pts t (by omega),
-      show L - t = L - (t + 1) + 1 by omega, Nat.pow_succ, Nat.mul_div_cancel _ two_pos]
-
-theorem locLeaves_le {L : ℕ} (hL : L < 63) (pts : Array K) (hp : pts.size < 2 ^ 64) :
-    locLeaves.c0.price L pts ≤ locLeavesM L := by
-  have : 2 ^ L ≤ 2 ^ 62 := Nat.pow_le_pow_right (by omega) (by omega)
-  rw [locLeaves.c0.price_eq, locLeavesM, length_ofFnFrom]
-  grw [Sharp.ofFnFrom_le_const (n := 2 ^ L) (c := leafE) (by omega) _ _ (fun i ↦ by
-    have := i.isLt
-    rw [locLeaves.c0.lam0.price_eq]
-    bound_ops
-    unfold leafE
-    split <;> link_norm <;> link_omega)]
-  bound_ops
-  link_norm
-  link_omega
-
-theorem locLevelC_le (ht : Array (Array K)) {L t s : ℕ} (hL : L < 61) (ht' : t < L)
-    (hs : s < 2 ^ 64) {ps : Array (Array K)} (hps : ps.size = 2 ^ (L - t)) :
-    locLevel.c0.price ht s t ps ≤ locLevelM s t (2 ^ (L - t)) := by
-  have : 2 ^ (L - t) ≤ 2 ^ 62 := Nat.pow_le_pow_right (by omega) (by omega)
-  have hP : ps.size / 2 * 2 ^ (t + 1) = 2 ^ L := by
-    rw [hps, show L - t = L - (t + 1) + 1 by omega, Nat.pow_succ, Nat.mul_div_cancel _ two_pos,
-      ← Nat.pow_add]
-    congr 1
-    omega
-  have : 2 ^ L ≤ 2 ^ 62 := Nat.pow_le_pow_right (by omega) (by omega)
-  have : 2 ^ t ≤ 2 ^ 62 := Nat.pow_le_pow_right (by omega) (by omega)
-  rw [locLevel.c0.price_eq, locLevelM, length_ofFnFrom, ← hps]
-  grw [Sharp.ofFnFrom_le (n := ps.size / 2) (by omega) _ _
-      (fun i ↦ 6 * word + arrOfList 0 + arrGet +
-      letIn + case + if (2 * i + 1) * 2 ^ t < s then pairE t else 0) fun i ↦ by
-    have hi : (2 * (i : ℕ) + 1) * 2 ^ t < 2 ^ L := by
-      rw [← hP]
-      calc (2 * (i : ℕ) + 1) * 2 ^ t < (2 * (i : ℕ) + 2) * 2 ^ t :=
-            Nat.mul_lt_mul_of_pos_right (by omega) (Nat.two_pow_pos t)
-        _ = (i + 1) * 2 ^ (t + 1) := by ring
-        _ ≤ ps.size / 2 * 2 ^ (t + 1) := Nat.mul_le_mul_right _ i.isLt
-    have : 2 * (i : ℕ) + 1 ≤ (2 * (i : ℕ) + 1) * 2 ^ t :=
-      Nat.le_mul_of_pos_right _ (Nat.two_pow_pos t)
-    rw [locLevel.c0.lam0.price_eq]
-    bound_by [mulOn_le ht (k := t + 2) (by omega)]
-    bound_ops
-    unfold pairE
-    split <;> link_norm <;> link_omega]
-  unfold ofFnF loopF
-  bound_ops
-  link_norm
-  link_omega
-
-theorem locTree_le (ht : Array (Array K)) {L : ℕ} (hL : L < 61) (pts : Array K)
-    (hp : pts.size < 2 ^ 64) : ∀ t, t ≤ L → locTree.c0.price ht L pts t ≤ locTreeM L pts.size t
-  | 0, _ => by
-    rw [locTree.c0.price_zero, locTreeM]
-    grw [locLeaves_le (by omega) pts hp]
-    bound_ops
-    link_norm
-    link_omega
-  | t + 1, h => by
-    rw [locTree.c0.price_succ, locTreeM]
-    grw [locTree_le ht hL pts hp t (by omega),
-      locLevelC_le ht hL (by omega) hp (size_locTree ht L pts t (by omega))]
-    bound_ops
-    link_norm
-    link_omega
-
-/-- **The locator** of at most `2^L` points by the product tree. -/
-theorem locator_le (ht : Array (Array K)) {L : ℕ} (hL : L < 61) (pts : Array K)
-    (hp : pts.size < 2 ^ 64) :
-    LeanVM.Ram.Extractor.locatorC.price ht L pts ≤ locatorM L pts.size := by
-  rw [LeanVM.Ram.Extractor.locatorC.price_eq, locatorM]
-  grw [locTree_le ht hL pts hp L le_rfl]
   link_norm
   link_omega
 

@@ -22,8 +22,8 @@ encoding (`extractorProgram_spec`, by `extractorFlatD_encode`) at `extractorPric
 * the announced stack is at most `2^30`: `readAnnouncedSizes` admits no more
   (`announcedStackLog_le`), on any proof;
 * where the verifier accepts, it read the announced sizes off the stream's head, so the proof
-  announces a layout `buildLayout` gives (`built_of_accepts`), whose bytecode, of `2^logSize` rows,
-  is below the stack (`logBytecode_lt_stackLog`);
+  announces a layout `buildLayout` gives, of a stack of at least `2^16` (`built_of_accepts`), whose
+  bytecode, of `2^logSize` rows, is below the stack (`logBytecode_lt_stackLog`);
 * where the extraction succeeds, its execution's memory is below the announced stack
   (`extractFD_logMemory_lt`, through `extractF_eq`).
 -/
@@ -124,11 +124,12 @@ theorem lite_of_built {bc : List K} {lm : ℕ} {rows : List ℕ} {L : Verifier.L
   rw [buildLayoutLite_eq, h]
   rfl
 
-/-- **Where the verifier accepts, the proof announces a layout `buildLayout` gives.** -/
+/-- **Where the verifier accepts, the proof announces a layout `buildLayout` gives**, of a stack
+of at least `2^16`. -/
 theorem built_of_accepts {prog : LeanIsaProgram} {input : PublicInput} {π : Proof}
     (h : Accepts prog input π) :
     ∃ L lm rows, buildLayoutLite (bytecodeWords prog) lm rows = some L ∧
-      CostMachine.announcedStackLog prog π = L.stackLog := by
+      CostMachine.announcedStackLog prog π = L.stackLog ∧ Whir.minLogStack ≤ L.stackLog := by
   unfold Accepts leanVmVerifier verifyWith runProof at h
   rw [mem_support_bind_iff] at h
   obtain ⟨_, -, h⟩ := h
@@ -138,7 +139,8 @@ theorem built_of_accepts {prog : LeanIsaProgram} {input : PublicInput} {π : Pro
   · unfold leanVmVerifierProgram verifyExecution at hr
     simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc] at hr
     obtain ⟨hn, x, hx⟩ := sizes_of_run queryPermutation hr
-    refine ⟨layoutLite x.1, _, _, lite_of_built (sizesOf_spec hx).layout, ?_⟩
+    refine ⟨layoutLite x.1, _, _, lite_of_built (sizesOf_spec hx).layout, ?_,
+      (sizesOf_spec hx).stack_ge⟩
     unfold CostMachine.announcedStackLog
     rw [announced_eq hn hx]
     rfl
@@ -167,8 +169,11 @@ theorem logMemory_lt_of_extract {prog : LeanIsaProgram} {input : PublicInput} {T
 /-- **The stack's facts.** -/
 public theorem stackFacts : StackFacts where
   stackLog_le prog _ π _ := announcedStackLog_le prog π
+  stackLog_ge _ _ _ h :=
+    let ⟨_, _, _, _, he, hge⟩ := built_of_accepts h
+    he ▸ hge
   logSize_le _ _ _ h := by
-    obtain ⟨L, _, _, hb, he⟩ := built_of_accepts h
+    obtain ⟨L, _, _, hb, he, -⟩ := built_of_accepts h
     rw [he, ← logBytecode_of_built hb]
     exact (logBytecode_lt_stackLog hb).le
   logMemory_le _ _ _ _ _ _ ht := (logMemory_lt_of_extract ht).le
@@ -206,8 +211,7 @@ theorem extractor_price_le (prog : LeanIsaProgram) (input : PublicInput) (T : Or
   unfold extractorPrice extractorPriceBound
   generalize CostMachine.announcedStackLog prog π = μ at *
   generalize (permutationQueries T).length = n at *
-  have : (2 ^ 17 + 2500) * μ ^ 2 * 2 ^ μ ≤ 135168 * (μ ^ 2 * 2 ^ μ) := by
-    rw [Nat.mul_assoc]; exact Nat.mul_le_mul_right _ (by norm_num)
+  have : (1740000 + 2500) * μ * 2 ^ μ = 1742500 * (μ * 2 ^ μ) := by ring
   omega
 
 /-- **The extractor's facts.** -/

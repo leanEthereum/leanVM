@@ -15,17 +15,7 @@ section
 @[expose] public section
 
 /-!
-# Completeness for a prover that is the specification at a witness
-
-The completeness theorem (`LeanVM.completeness_holds`) is proved for a prover that chooses a
-witness classically (`honestComp`). Its proof needs of the prover only that, on the executions it
-speaks of, it is the specification's honest prover (`Rom.honestComp?` at leanVM's seed and
-program, with the strategy `leanVmProver prog s ρ (stackOf prog s w)`) at some witness `w` at
-sizes `s` that is honest (`HonestFor`). Here it is restated for any such prover `A`:
-
-* `completeness_of_spec`: if on every valid execution within the cap, at a valid rate, `A` is the
-  specification at an honest witness, then the body of `LeanVM.Completeness` holds for `A`, with
-  the same bound `2^-256` (`completenessRpm_at`, `completenessRpm_le`).
+# No proof is a rejection
 
 The prover may make no proof (`none`); the experiments count that a rejection. The verifier
 rejects the empty proof too, once it has its seed (`verifierWithHash_empty`), so in distribution an experiment is the one with the empty
@@ -90,32 +80,6 @@ theorem noProof_evalDistEq {σ α : Type} (impl : QueryImpl KeccakCalls (StateT 
     rw [OracleComp.evalDist_bind_const]
   | some p => exact EvalDistEq.rfl
 
-/-- **The prover is the specification at an honest witness** on every valid execution within the
-verifier's cap, at a valid rate. -/
-def SpecOnValid (A : HonestProverWithHash) : Prop :=
-  ∀ (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ),
-    ValidExecution prog input t → t.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 →
-    ∃ w s, HonestFor prog input t ρ w s ∧
-      A prog input t ρ fuel = Rom.honestComp? (leanVmSeed (bytecodeWords prog) (publicInputDigest
-          input))
-        (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
-        (leanVmProver prog s ρ (stackOf prog s w)) fuel
-
-/-- **Completeness for a prover that is the specification at an honest witness**: the body of
-`LeanVM.Completeness` for `A`. No proof is a rejection, as the empty proof's is
-(`noProof_evalDistEq`). -/
-theorem completeness_of_spec (A : HonestProverWithHash) (hA : SpecOnValid A) :
-    ∀ (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ : ℕ),
-      ValidExecution prog input t → t.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 →
-      Pr{let v ← verifierCompletenessExperimentWithHash A prog input t ρ (2 ^ 35)}[v = false] ≤
-        (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-  intro prog input t ρ hv hbudget hρ
-  obtain ⟨w, s, hw, hAw⟩ := hA prog input t ρ (2 ^ 35) hv hbudget hρ
-  refine le_of_eq_of_le ((noProof_evalDistEq keccakCallsOverRandomPermutation _ _ _
-    (verifierWithHash_empty _ _ prog input) []).prEvent_eq (· = false)) ?_
-  rw [hAw, ← honestComp_eq_getD]
-  exact (Rpm.completenessRpm_at hw (by norm_num)).trans Rpm.completenessRpm_le
-
 end LeanVM.Prover
 
 end
@@ -128,14 +92,13 @@ section
 @[expose] public section
 
 /-!
-# The completeness end theorem
+# The executable prover is the specification
 
 `LeanVM.Prover.prove`, the statement's executable honest prover with the oracle calls, is the
 specification's honest prover at the execution's witness (`prove_eq_honestComp`, from
-`corr_honestScript`, `LeanVM/Prover/Assemble.lean`), so the completeness theorem for such a prover
-(`completeness_of_spec`, `LeanVM/Prover/EndChild.lean`) proves the end statement
-`LeanVM.completeness_holds : Completeness`. The guest's, `GuestChildComplete`, is in
-`EndChild.lean`.
+`corr_honestScript`, `LeanVM/Prover/Assemble.lean`), which the completeness theorem uses
+(`LeanVM.completeness_holds`, `Protocol/EndToEnd/Complete/Rpm.lean`). The guest's,
+`GuestChildComplete`, is in `EndChild.lean`.
 -/
 
 namespace LeanVM.Prover
@@ -173,31 +136,9 @@ theorem prove_eq_honestComp (hv : ValidExecution prog input t) (hcap : t.committ
 /-- The statement's honest prover is `prove` with the oracle calls. -/
 abbrev oracleProver : HonestProverWithHash := LeanVM.proverWithHash
 
-/-- **The hypothesis of the completeness theorem**: on valid executions within the cap at a
-valid rate, the prover is the specification at an honest witness. -/
-theorem specOnValid_prove_honest : SpecOnValid oracleProver :=
-  fun _ _ _ _ fuel hv hcap hρ ↦
-    ⟨_, _, (childFor_trace hv hcap hρ).1, prove_eq_honestComp hv hcap hρ fuel⟩
-
 end Prove
 
 end LeanVM.Prover
-
-namespace LeanVM
-
-open LeanVM.Prover
-
-/-- Completeness in the experiment with the two calls, for the honest prover with them. -/
-theorem completenessWithHash_holds : CompletenessWithHash :=
-  completeness_of_spec LeanVM.proverWithHash specOnValid_prove_honest
-
-/-- **Completeness holds** (in the random-permutation model), for the honest prover
-`LeanVM.Prover.prove`: its experiment is the one with the two calls
-(`completeness_of_withHash`). -/
-theorem completeness_holds : Completeness :=
-  completeness_of_withHash completenessWithHash_holds
-
-end LeanVM
 
 end
 

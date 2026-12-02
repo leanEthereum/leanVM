@@ -3,6 +3,7 @@ module
 public import LeanVM.Ram.End.Extractor
 public import LeanVM.Ram.End.Decoder
 public import LeanVM.Prover.EndChild
+public import LeanVM.Protocol.EndToEnd.Complete.Rpm
 public import LeanVM.Guest.Binding
 public import LeanVM.Guest.EndExecFinal
 public import LeanVM.Guest.Batch.Transcript

@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.Extractor.CompiledDescent
-public import LeanVM.Ram.Price.Extractor.LinkTransforms
+public import LeanVM.Ram.Price.Extractor.LinkLocatorWht
 public import LeanVM.Ram.Price.Extractor.Erasure
 import LeanVM.ToMathlib.Array
 
@@ -16,7 +16,7 @@ import LeanVM.ToMathlib.Array
 (`badCols`, `checkStage`), the subsets (`subsetAt`, `firstNear`, `subsetDec`).
 
 `scaledVals` inverts only where the locator's values vanish: at most `|T|` points
-(`card_locVals_zero`, the locator being `∏_{t ∈ T} (X − x_t)` on the twiddles of `hatTable`).
+(`card_locVals_zero`, the locator being `∏_{t ∈ T} (X − x_t)`, `getD_locVals`).
 
 **`erasureDecWith_le`**: `erasureDecWithC.price hatTable dc (2^N) d m QA cols ≤
 erasureDecWithM N d m |cols|` where at most four subsets are tried.
@@ -45,56 +45,22 @@ theorem sumTo_ite_card (q : ℕ → Prop) [DecidablePred q] (c : ℕ) : ∀ n,
     · rw [Nat.add_zero]
 
 /-- **The locator's values vanish at most `|T|` times** on `U_N`: they are those of
-`∏_{t ∈ T} (X − x_t)`, of degree `|T|`, at distinct points. -/
-theorem card_locVals_zero (dc : Array K) {N : ℕ} (hN : N ≤ 64) (T : List ℕ)
-    (hT : T.length < 2 ^ 63) :
-    ((Finset.range (2 ^ N)).filter fun p ↦
-      (locVals LeanVM.Prover.hatTable dc N T).1.getD p 0 = 0).card ≤ T.length := by
+`∏_{t ∈ T} (X − x_t)` (`getD_locVals`), at distinct points. -/
+theorem card_locVals_zero {N : ℕ} (hN : N < 64) (T : List ℕ) (hTN : ∀ t ∈ T, t < 2 ^ N) :
+    ((Finset.range (2 ^ N)).filter fun p ↦ (locVals N T).1.getD p 0 = 0).card ≤ T.length := by
   classical
-  set ℓ := T.length.log2 + 1
-  have hℓT : T.length < 2 ^ ℓ := Nat.lt_log2_self
-  have hℓ : ℓ < 64 := by
-    rcases Nat.eq_zero_or_pos T.length with h0 | h0
-    · simp [ℓ, h0]
-    · have := (Nat.log2_lt h0.ne').mpr hT
-      omega
-  set pts := (T.map K.ofBits).toArray
-  set P : Polynomial K := ∏ i ∈ Finset.range pts.size, (Polynomial.X - Polynomial.C (pts.getD i 0))
-  have hmon : P.Monic := Polynomial.monic_prod_of_monic _ _ fun i _ ↦ Polynomial.monic_X_sub_C _
-  have hdeg : P.natDegree = T.length := by
-    rw [Polynomial.natDegree_prod_of_monic _ _ fun i _ ↦ Polynomial.monic_X_sub_C _]
-    simp [pts]
-  have hloc : novelPoly (locator LeanVM.Prover.hatTable ℓ pts) = P :=
-    novelPoly_locator hℓ (by simpa [pts] using hℓT.le)
-  have hc : novelPoly (Array.ofFn (n := 2 ^ ℓ) fun j ↦
-      (locator LeanVM.Prover.hatTable ℓ pts).getD j 0) = P := by
-    rw [← hloc]
-    refine novelPoly_congr fun j ↦ ?_
-    rcases lt_or_ge j (2 ^ ℓ) with hj | hj
-    · rw [Array.getD_ofFn _ hj]
-    · rw [getD_eq_zero_of_size_le (by simpa using hj)]
-      refine (getD_eq_zero_of_degree_lt ((size_locator_le hℓ _).trans
-        (Nat.pow_le_pow_right (by norm_num) (by omega))) ?_ hj).symm
-      rw [hloc, Polynomial.degree_eq_natDegree hmon.ne_zero, hdeg]
-      exact_mod_cast hℓT
-  have hv : ∀ p < 2 ^ N, (locVals LeanVM.Prover.hatTable dc N T).1.getD p 0 =
-      P.eval (K.ofBits p) := fun p hp ↦ by
-    simp only [locVals]
-    rw [evalOn_getD (by omega) (by simp) (hp.trans_le (Nat.pow_le_pow_right two_pos (by omega))),
-      hc]
-  calc _ ≤ P.roots.toFinset.card := Finset.card_le_card_of_injOn K.ofBits
-        (fun p hp ↦ by
-          obtain ⟨hp, h0⟩ := Finset.mem_filter.mp hp
-          rw [Finset.mem_range] at hp
-          rw [hv p hp] at h0
-          simpa [Multiset.mem_toFinset, Polynomial.mem_roots hmon.ne_zero] using h0)
-        fun a ha b hb h ↦ K.ofBits_injOn
-          ((Finset.mem_range.mp (Finset.mem_filter.mp ha).1).trans_le
-            (Nat.pow_le_pow_right two_pos hN))
-          ((Finset.mem_range.mp (Finset.mem_filter.mp hb).1).trans_le
-            (Nat.pow_le_pow_right two_pos hN)) h
-    _ ≤ P.natDegree := (Multiset.toFinset_card_le _).trans (Polynomial.card_roots' P)
-    _ = T.length := hdeg
+  have h64 : ∀ p < 2 ^ N, p < 2 ^ 64 := fun p hp ↦
+    hp.trans_le (Nat.pow_le_pow_right (by norm_num) hN.le)
+  calc _ ≤ T.toFinset.card := Finset.card_le_card fun p hp ↦ by
+        obtain ⟨hp, h0⟩ := Finset.mem_filter.mp hp
+        rw [Finset.mem_range] at hp
+        rw [(getD_locVals hN hTN hp).1, Lagrange.eval_nodal] at h0
+        obtain ⟨t, ht, hpt⟩ := Finset.prod_eq_zero_iff.mp h0
+        rw [sub_eq_zero] at hpt
+        have htp : p = t := K.ofBits_injOn (h64 p hp) (h64 t (hTN t (List.mem_toFinset.mp ht)))
+          hpt
+        exact htp ▸ ht
+    _ ≤ T.length := List.toFinset_card_le T
 
 /-! ## A limb -/
 
@@ -161,41 +127,27 @@ theorem laneLimb_le {N : ℕ} (hN : N < 61) (QA : AV) (k : ℕ) (l : Fin 2) :
 
 /-! ## The word -/
 
-theorem locVals_le (ht : Array (Array K)) (dc : Array K) {N : ℕ} (hN : N < 61) (T : List ℕ)
-    (hT : ∀ t ∈ T, t < 2 ^ 62) (hl : T.length < 2 ^ 59) :
-    locVals.c0.price ht dc N T ≤ locValsM N (T.length.log2 + 1) T.length := by
-  have hL : T.length.log2 + 1 < 61 := by
-    rcases Nat.eq_zero_or_pos T.length with h0 | h0
-    · simp [h0]
-    · have := (Nat.log2_lt h0.ne').mpr hl
-      omega
-  have : 2 ^ (T.length.log2 + 1) ≤ 2 ^ 62 := Nat.pow_le_pow_right (by omega) (by omega)
-  rw [locVals.c0.price_eq, locValsM, length_ofFnFrom, List.length_map]
-  grw [Sharp.map_le (c := word) _ _ T (fun t ht ↦ by
-      have := hT t ht
+theorem locVals_le {N : ℕ} (hN : N < 61) (T : List ℕ) (hT : ∀ t ∈ T, t < 2 ^ 64) :
+    locVals.c0.price N T ≤ locValsM N T.length := by
+  have : 2 ^ N ≤ 2 ^ 60 := Nat.pow_le_pow_right (by omega) (by omega)
+  rw [locVals.c0.price_eq, locValsM, length_ofFnFrom]
+  grw [locWht_le hN T hT, Sharp.ofFnFrom_le_const (n := 2 ^ N) (c := locE) (by omega) _ _
+    (fun p ↦ by
       rw [locVals.c0.lam0.price_eq]
-      bound_ops
-      link_norm
-      link_omega),
-    Sharp.ofFnFrom_le_const (n := 2 ^ (T.length.log2 + 1)) (c := arrGet) (by omega) _ _ (fun j ↦ by
-      rw [locVals.c0.lam1.price_eq]; link_norm; link_omega),
-    length_le T (by omega), log2Rec_le 64 T.length le_rfl (by omega)]
-  have := locator_le ht (L := T.length.log2 + 1) hL (List.map K.ofBits T).toArray
-    (by simp; omega)
-  simp only [List.size_toArray, List.length_map] at this
-  bound_by [evalOn_le ht (m := T.length.log2 + 1) (R := N - (T.length.log2 + 1)) (by omega),
-    novelDeriv_le dc (m := T.length.log2 + 1) (by omega)]
+      unfold locE
+      split <;> link_norm <;> link_omega)]
   bound_ops
   link_norm
   link_omega
 
 theorem erasureInterp_le (dc : Array K) {N m : ℕ} (hN : N < 61) (hm : m < 61) (QA : AV)
-    (T : List (Fin (2 ^ N))) (hl : T.length < 2 ^ 59) :
+    (T : List (Fin (2 ^ N))) :
     erasureInterp.c0.price LeanVM.Prover.hatTable dc (2 ^ N) N m QA T ≤
-      erasureInterpM N (T.length.log2 + 1) m T.length := by
+      erasureInterpM N m T.length := by
   have : 2 ^ N ≤ 2 ^ 61 := Nat.pow_le_pow_right (by omega) (by omega)
   have : 2 ^ (m + 1) ≤ 2 ^ 62 := Nat.pow_le_pow_right (by omega) (by omega)
-  have hz := card_locVals_zero dc (N := N) (by omega) (T.map (·.val)) (by simp; omega)
+  have hz := card_locVals_zero (N := N) (by omega) (T.map (·.val)) (fun t ht ↦ by
+    obtain ⟨x, -, rfl⟩ := List.mem_map.mp ht; exact x.isLt)
   rw [List.length_map] at hz
   rw [erasureInterp.c0.price_eq, erasureInterpM, length_ofFnFrom, length_ofFnFrom]
   grw [Sharp.map_le (c := 0) _ _ _ (fun x _ ↦ by
@@ -220,8 +172,8 @@ theorem erasureInterp_le (dc : Array K) {N m : ℕ} (hN : N < 61) (hm : m < 61) 
         bound_ops
         link_norm
         link_omega)]
-  have := locVals_le LeanVM.Prover.hatTable dc hN (T.map (·.val)) (fun t ht ↦ by
-    obtain ⟨x, -, rfl⟩ := List.mem_map.mp ht; omega) (by simpa using hl)
+  have := locVals_le hN (T.map (·.val)) (fun t ht ↦ by
+    obtain ⟨x, -, rfl⟩ := List.mem_map.mp ht; omega)
   rw [List.length_map] at this
   bound_ops
   link_norm
@@ -276,12 +228,12 @@ theorem numSubsets_le {s d : ℕ} (hs : s < 2 ^ 62) (hd : d < 2 ^ 62) :
   link_norm
   link_omega
 
-theorem firstNear_le {n N L m z : ℕ} (interp : List (Fin n) → AV) (pinterp : List (Fin n) → ℕ)
+theorem firstNear_le {n N m z : ℕ} (interp : List (Fin n) → AV) (pinterp : List (Fin n) → ℕ)
     (hm : m < 61) (QA : AV) (cols : List (Fin n)) {c : ℕ} (hc : c ≤ cols.length)
     (hs : cols.length < 2 ^ 62)
-    (hp : ∀ i, pinterp (subsetAt cols c i) ≤ erasureInterpM N L m z + call 7 + body + capture cap) :
+    (hp : ∀ i, pinterp (subsetAt cols c i) ≤ erasureInterpM N m z + call 7 + body + capture cap) :
     ∀ r i, i + r ≤ 4 →
-      firstNear.c0.price interp pinterp m QA cols c i r ≤ firstNearM N L m cols.length z r
+      firstNear.c0.price interp pinterp m QA cols c i r ≤ firstNearM N m cols.length z r
   | 0, i, _ => by rw [firstNear.c0.price_zero, firstNearM]; bound_ops; link_norm; link_omega
   | r + 1, i, h => by
     have ih := firstNear_le interp pinterp hm QA cols hc hs hp r (i + 1) (by omega)
@@ -294,15 +246,15 @@ theorem firstNear_le {n N L m z : ℕ} (interp : List (Fin n) → AV) (pinterp :
     generalize LeanVM.Protocol.Whir.Sound.checkStage m QA cols (interp (subsetAt cols c i)) = o
     cases o <;> (dsimp only; link_norm; link_omega)
 
-theorem subsetDec_le {n N L d m : ℕ} (interp : List (Fin n) → AV) (pinterp : List (Fin n) → ℕ)
+theorem subsetDec_le {n N d m : ℕ} (interp : List (Fin n) → AV) (pinterp : List (Fin n) → ℕ)
     (hm : m < 61) (QA : AV) (cols : List (Fin n)) (hs : cols.length < 2 ^ 62) (hd : d < 2 ^ 62)
     (hr : numSubsets cols.length d ≤ 4)
     (hp : ∀ T : List (Fin n), T.length = d + 1 →
-      pinterp T ≤ erasureInterpM N L m (d + 1) + call 7 + body + capture cap) :
-    subsetDec.c0.price interp pinterp d m QA cols ≤ subsetDecM N L d m cols.length := by
+      pinterp T ≤ erasureInterpM N m (d + 1) + call 7 + body + capture cap) :
+    subsetDec.c0.price interp pinterp d m QA cols ≤ subsetDecM N d m cols.length := by
   rw [subsetDec.c0.price_eq, subsetDecM]
   by_cases h3 : d + 3 ≤ cols.length
-  · have := firstNear_le (N := N) (L := L) (z := d + 1) interp pinterp hm QA cols
+  · have := firstNear_le (N := N) (z := d + 1) interp pinterp hm QA cols
       (c := cols.length - (d + 1)) (by omega) hs
       (fun i ↦ hp _ (by rw [length_subsetAt (by omega)]; omega)) (numSubsets cols.length d) 0
       (by omega)
@@ -327,9 +279,9 @@ theorem erasureDecWith_le (dc : Array K) {N d m : ℕ} (hN : N < 61) (hm : m < 6
   have : 2 ^ N < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) (by omega)
   rw [LeanVM.Ram.Extractor.erasureDecWithC.price_eq, Nat.log2_two_pow, erasureDecWithM]
   grw [log2Rec_le 64 (2 ^ N) le_rfl this,
-    subsetDec_le (n := 2 ^ N) (N := N) (L := (d + 1).log2 + 1) (d := d) (m := m) _ _ hm QA cols
+    subsetDec_le (n := 2 ^ N) (N := N) (d := d) (m := m) _ _ hm QA cols
     hs (by omega) hr (fun (T : List (Fin (2 ^ N))) hT ↦ by
-      have := erasureInterp_le dc hN hm QA T (by omega)
+      have := erasureInterp_le dc hN hm QA T
       rw [LeanVM.Ram.Extractor.erasureDecWithC.lam0.price_eq]
       rw [hT] at this
       link_norm

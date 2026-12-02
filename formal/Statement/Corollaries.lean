@@ -7,16 +7,14 @@ public import Statement.Theorems
 
 End statements that follow from `Statement.Theorems`, stated in their composed form: what an
 accepted proof of the leanISA guest program establishes (`AggregateSound`), and that the guest's
-prover, run on a node's statement and witness, makes a proof the verifier accepts
-(`GuestProverComplete`). `lean_vm` proves
+prover, run on a node's statement and witness an adversary chooses, makes a proof the verifier
+accepts (`GuestProverComplete`). `lean_vm` proves
 `LeanVM.corollaries_of_theorems`, that `Statement.Theorems` implies `Statement.Corollaries` for the
 same extractor and decoder programs, from the fields of `Theorems` alone, and
 `LeanVM.corollaries_hold`. A reviewer who trusts `Theorems` need not read this file.
 -/
 
 @[expose] public section
-
-open scoped ENNReal
 
 namespace LeanVM.Node
 
@@ -71,24 +69,51 @@ namespace LeanVM.Guest.Completeness
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Node
 
+/-- **A guest completeness adversary's choice**: a node's statement and witness, and the
+commitment's rate exponent `ρ`. -/
+structure GuestChoice where
+  /-- The node's statement. -/
+  statement : NodeStatement
+  /-- Its witness. -/
+  witness : NodeWitness
+  /-- The commitment's rate exponent. -/
+  ρ : ℕ
+
+/-- **A guest choice in scope**: a node `GuestExecutionComplete` covers (`NodeRelation` under the
+deployed IV, `DeployedLimits`), a valid rate, and no Keccak-256 collision in a child's openings
+(`OpeningsCollide`). -/
+def GuestChoice.Valid (c : GuestChoice) : Prop :=
+  NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) c.statement c.witness ∧
+    DeployedLimits c.statement c.witness ∧ 1 ≤ c.ρ ∧ c.ρ ≤ 4 ∧
+    ∀ child ∈ c.witness.children, ¬ OpeningsCollide child.proof
+
+/-- **The guest completeness experiment in the random-permutation model**: the adversary's choice,
+then the guest's prover (`LeanVM.Guest.guestProve`, `LeanVmGuestProver.lean`: the advice from the
+statement and the witness, the executor, then the honest prover, trying `2^35` nonces per proof of
+work) on it and the verifier's verdict on its proof of the guest program on the statement's digest
+under the deployed IV (`proveAndVerify`), all over the same `π`, the whole game run against the
+lazily sampled permutation. The outcome is the choice and the verdict. -/
+noncomputable def guestCompletenessExperiment
+    (adversary : OracleComp Common.RandomPermutationOracles GuestChoice) :
+    ProbComp (GuestChoice × Bool) :=
+  Common.runWithRandomPermutation do
+    let c ← adversary
+    let accepted ← proveAndVerify guestProgram
+      (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) c.statement))
+      (guestProve Common.queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 35))
+    return (c, accepted)
+
 open OracleComp OracleSpec in
-/-- **The guest's prover makes a proof the verifier accepts, or a child's proof exhibits a
-collision.** On every node `GuestExecutionComplete` covers (`NodeRelation` under the deployed IV,
-`DeployedLimits`), unless some child's proof exhibits a Keccak-256 collision (`OpeningsCollide`), in
-the random-permutation model, at an inverse rate `2^ρ`, `1 ≤ ρ ≤ 4`, with `2^35` nonces per proof
-of work: the guest's prover (`LeanVM.Guest.guestProve`, `LeanVmGuestProver.lean`: the advice from
-the statement and the witness, the executor, then the honest prover) makes no proof, or the verifier
-rejects it, with probability at most `2^-256`. From `GuestExecutionComplete` and `Completeness`. -/
+/-- **The guest's prover makes a proof the verifier accepts.** In the random-permutation model, an
+adversary of at most `Q` queries to `π` and `π⁻¹` (its coins free) chooses a node's statement and
+witness and a rate; the choice is in scope (`GuestChoice.Valid`) and yet the guest's prover makes
+no proof, or the verifier rejects it, with probability at most `completenessBound Q` (`2^-256` for
+a choice fixed in advance, `Q = 0`). From `GuestExecutionComplete` and `Completeness`. -/
 def GuestProverComplete : Prop :=
-  ∀ (statement : NodeStatement) (witness : NodeWitness),
-    NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) statement witness →
-    DeployedLimits statement witness →
-    (∀ ρ : ℕ, 1 ≤ ρ ∧ ρ ≤ 4 →
-      let input := PublicInput.ofDigest (statementDigest (deployedIv guestProgram) statement)
-      Pr{let accepted ← completenessExperiment guestProgram input
-          (guestProve Common.queryPermutation guestProgram statement witness ρ (2 ^ 35))}[
-          accepted = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 256) ∨
-    ∃ child ∈ witness.children, OpeningsCollide child.proof
+  ∀ (adversary : OracleComp Common.RandomPermutationOracles GuestChoice) (Q : ℕ),
+    Common.QueryCostAtMost adversary Common.permutationCallCost Q →
+    Pr{let outcome ← guestCompletenessExperiment adversary}[outcome.1.Valid ∧ outcome.2 = false] ≤
+      completenessBound Q
 
 end LeanVM.Guest.Completeness
 
@@ -106,11 +131,11 @@ structure Corollaries
   through children carry no knowledge of their own (`AggregateSound`). -/
   aggregateSound : LeanVM.Node.AggregateSound guestWitnessDecoder
     (LeanVM.extractorComputedBy leanVmKnowledgeExtractor)
-  /-- The guest's prover (`LeanVM.Guest.guestProve`), run on the statement and the witness of a
-  node `guestExecutionComplete` covers, unless a child's proof exhibits a Keccak-256 collision,
-  makes a proof the verifier rejects, or none, with probability at most `2^-256` in the
-  random-permutation model: from `guestExecutionComplete` and `leanVmCompleteness`
-  (`GuestProverComplete`). -/
+  /-- The guest's prover (`LeanVM.Guest.guestProve`), run on a node's statement and witness and a
+  rate that an adversary of at most `Q` queries chooses, makes a proof the verifier rejects, or
+  none, on a choice in scope (a node `guestExecutionComplete` covers, no Keccak-256 collision in a
+  child's openings), with probability at most `completenessBound Q` in the random-permutation
+  model: from `guestExecutionComplete` and `leanVmCompleteness` (`GuestProverComplete`). -/
   guestProverComplete : LeanVM.Guest.Completeness.GuestProverComplete
 
 end Statement

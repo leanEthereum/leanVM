@@ -366,8 +366,8 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
     let log_mem = crate::log2_strict_usize(cells);
 
     let sch = schema();
-    // g^0..g^{span-1}, so every pc/frame/operand/count fill is an O(1) lookup instead
-    // of an O(log) power: a frame base or an operand is below the cells the run used.
+    // g^0..g^{span-1}, so a pc/frame/offset/count fill is a lookup: a frame base or a frame
+    // offset is below the cells the run used (a DEREF's `o2` need not be, `FillCtx::g_at`).
     let span = exec.mem_used.max(bytecode_size).max(tr.counts);
     let gpow = primitives::field::g_powers(span);
 
