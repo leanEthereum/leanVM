@@ -48,18 +48,19 @@
   * `blk`, `baseAt`, `logLen`, `WrN`, `Saved`, `Fr`, `InputAt`, `LoopSlots`, `LoopSlots2`
   * `MemberAtH`, `ResultAt`, `ResAt`, `BlockAtH`, `BlocksAt`, `BytecodeAtH`
   * `VInv`, `VErr`, `VOk`, `OutHd`, `BlkIn`, `HdZ`, `ExZ`, `GInv`, `GrpOut`, `ZeroOut`, `BlkOut`, `OutEnd`
-  * `ReadOk`, `DstOk`, `MemcpyGH`, `KeccakH`
+  * `ReadOk`, `DstOk`, `MemcpyGH`, `KeccakH` (exported from `Shared/Contracts`)
   * `NewOut`, `NewPre`, `NewPost`, `newP`, `newD`, `NewContract`, `NewContractT`
 
   ## Main results
 
   * `AllocAt.perm`, `WrN.mono`, `InputAt.keep`, `Saved.keep`, `Fr.keep`, `MemberAtH.keep`, `ResultAt.keep`
-  * `HoldsTH.mono_pre'`, `newFullT_some`: the model's trace succeeds under `Room` for `newP`
+  * `newFullT_some`: the model's trace succeeds under `Room` for `newP`
   * `newContract_of_exact`: `NewContractT` gives `NewContract`
   * `newContractTH_of_exact`: `NewContractT` gives the total form `ContractTH`, stopping with `HeapStop` at `newP`
 -/
 
 import Rv64mc.CoreH.Contract
+import Rv64mcFaithful.ProofF.Shared.Contracts.Hash
 import Rv64mc.Heap.BlockMembers.NewTSpec
 import Rv64mc.Spec.Walk.Repr
 import Rv64mc.Proof.Bytecode.CountingSortPairsW
@@ -351,48 +352,12 @@ def OutEnd (env : EnvH) (sp res bp : Word) (ws : List Word) (E : List Hole) (h�
       BlocksAt M bp (bs.map blockMembersRust) bbs ∧ bbs.flatten.Perm kb ∧ FrameW (WrN env sp E) M0 M ∧
       env.Static M ∧ M.code = M0.code
 
-/-! ## The callees -/
+/-! ## The callees
 
-/-- **`n` bytes from `a` are readable** by a callee whose stack pointer is `sp`: their doublewords lie in a window
-and outside the callee's own stack. -/
-def ReadOk (env : EnvH) (sp a : Word) (n : Nat) : Prop :=
-  n = 0 ∨ (inWindow (BitVec.ofNat 64 (a.toNat / 8 * 8)) ((a.toNat + n + 7) / 8 * 8 - a.toNat / 8 * 8) = true ∧
-    ((a.toNat + n + 7) / 8 * 8 ≤ env.stackLimit.toNat ∨ sp.toNat ≤ a.toNat / 8 * 8))
+`ReadOk`, `DstOk`, `MemcpyGH` and `KeccakH` are track T's frozen contracts, in `Shared/Contracts/Mem.lean` and
+`Shared/Contracts/Hash.lean`; exported here under their first names. -/
 
-/-- **`n` bytes from `a` are writable** by a callee whose stack pointer is `sp`: their doublewords lie in the heap,
-or in the caller's stack (at or above `sp`). -/
-def DstOk (env : EnvH) (sp a : Word) (n : Nat) : Prop :=
-  n = 0 ∨ (sp.toNat ≤ a.toNat / 8 * 8 ∧ (a.toNat + n + 7) / 8 * 8 ≤ 0xc0000000) ∨
-    (env.alloc.bottom ≤ a.toNat / 8 * 8 ∧ (a.toNat + n + 7) / 8 * 8 ≤ env.alloc.top)
-
-/-- **`memcpy(dst, src, n)`, general**: the `n` bytes from `src` copied to `dst`, every other byte outside its stack
-kept; it writes its stack and the doublewords from `dst` rounded down to `dst + n`, and never stops. Its arguments:
-`src` readable, `dst` in the heap or the caller's stack, the two byte ranges apart. -/
-def MemcpyGH (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  HoldsTH env p i need
-    (fun regs _ => ReadOk env (regs .x2) (regs .x11) (regs .x12).toNat ∧
-      DstOk env (regs .x2) (regs .x10) (regs .x12).toNat ∧
-      ((regs .x10).toNat + (regs .x12).toNat ≤ (regs .x11).toNat ∨
-        (regs .x11).toNat + (regs .x12).toNat ≤ (regs .x10).toNat))
-    (fun regs m _ m' => (∀ k, k < (regs .x12).toNat →
-        m'.getByte (regs .x10 + BitVec.ofNat 64 k) = m.getByte (regs .x11 + BitVec.ofNat 64 k)) ∧
-      ∀ a : Word, ¬ ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + (regs .x12).toNat) →
-        ¬ (env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < (regs .x2).toNat) → m'.getByte a = m.getByte a)
-    (fun regs _ a => StackW env (regs .x2)
-      (fun a => (regs .x10).toNat / 8 * 8 ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + (regs .x12).toNat) a)
-
-/-- **`keccak_hash(out, data, n)`**: `keccak_hash` of the `n` bytes from `data` at `[out, out + 32)`; it writes its
-stack and those 32 bytes (not the allocator), and never stops. Its arguments: `data` readable, `out` 8-aligned on
-the caller's stack, apart from the data. -/
-def KeccakH (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  HoldsTH env p i need
-    (fun regs _ => (regs .x10).toNat % 8 = 0 ∧ (regs .x2).toNat ≤ (regs .x10).toNat ∧
-      (regs .x10).toNat + 32 ≤ 0xc0000000 ∧ ReadOk env (regs .x2) (regs .x11) (regs .x12).toNat ∧
-      ((regs .x10).toNat + 32 ≤ (regs .x11).toNat ∨ (regs .x11).toNat + (regs .x12).toNat ≤ (regs .x10).toNat))
-    (fun regs m _ m' => DigestAt m' (regs .x10)
-      (keccakHashRust ((List.range (regs .x12).toNat).map fun k => m.getByte (regs .x11 + BitVec.ofNat 64 k))))
-    (fun regs _ a => StackW env (regs .x2)
-      (fun a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 32) a)
+export Rv64mc.ProofF.Shared (ReadOk DstOk MemcpyGH KeccakH)
 
 /-! ## The contract -/
 
@@ -575,18 +540,6 @@ theorem ResultAt.keep {M M' : MachineState} {q : Word} {ms : List (Word × List 
 
 /-! ## The contract from its exact-stop form -/
 
-/-- A stronger precondition. -/
-theorem HoldsTH.mono_pre' {env : EnvH} {p : Lprog (Op Reg) Reg} {f need : Nat}
-    {Pre Pre' : (Reg → Word) → MachineState → Prop}
-    {Post : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
-    {W : (Reg → Word) → MachineState → Word → Prop}
-    {Stop : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
-    (h : HoldsTH env p f need Pre Post W Stop) (hp : ∀ regs m, Pre' regs m → Pre regs m) :
-    HoldsTH env p f need Pre' Post W Stop :=
-  Isa.TContract.mono h
-    (fun _ _ _ _ ⟨⟨he, hs, hst, hpr, hal⟩, hw⟩ => ⟨⟨he, hs, hst, hp _ _ hpr, hal⟩, hw⟩)
-    (fun _ _ _ _ _ _ _ hq => hq) fun _ _ _ _ _ _ _ hs => hs
-
 /-- **`Bytecode::new`'s trace succeeds under the contract's room**, from any ghost allocator in memory. -/
 theorem newFullT_some {env : EnvH} {ws : List Word} {m : MachineState} {g : LHeap} {live : List Hole} {τ : Nat}
     (hA : AllocAt env.alloc m g live) (hτ : g.list.hi ≤ τ) (hroom : Room env.alloc τ (newP ws)) :
@@ -615,7 +568,7 @@ model's trace succeeds, so the run never stops, and the result's buffers end at 
 theorem newContract_of_exact {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} (h : NewContractT env p i need) :
     NewContract env p i need := by
   intro ws live own τ
-  have h1 := HoldsTH.mono_pre' (h ws live own τ) (Pre' := fun regs m => NewPre env ws live own τ regs m ∧
+  have h1 := HoldsTH.mono_pre (h ws live own τ) (Pre' := fun regs m => NewPre env ws live own τ regs m ∧
     HeapPre env.alloc live own τ m ∧ Room env.alloc τ (newP ws)) fun _ _ hp => ⟨hp.1, hp.2.1⟩
   refine (h1.mono_stop (Stop' := fun _ _ _ _ => False) ?_).mono_post ?_ fun _ _ _ _ hw => hw
   · rintro regs m r' m' ⟨-, ⟨g, hA, -, hτ⟩, hroom⟩ ⟨-, hnone⟩

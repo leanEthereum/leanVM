@@ -1,0 +1,151 @@
+# The faithful image's ledger
+
+One row per template `main` reaches, and `_start`: 137 rows, every function of `campaign/faithful/cg.json` (`python3 -I campaign/scripts/callgraph.py . campaign/faithful/cg.json GenF`, `reachable 136 of 143 instrs 44997`). Columns and the rules for editing are `WFcommon.md` section 10: a worker edits only its own rows; only the lead adds or removes rows; notes go after the table. Rows are sorted by track (`T`, `F`, `W`, `B`, `K`, `L`, `E`, then `P1` for the functions proved before phase P), wave, height. Batch I filled the track, wave and heap columns from `waves.md`'s track tables (sections 3.1 to 3.6 and 7.0), and the contract column with the planned names of `waves.md` 2.3 (marked planned until the owner freezes the `def`). `campaign/scripts/frontier_now.py campaign/faithful/status.md` lists the functions whose callees all have a frozen or proved contract.
+
+| function | track | wave | instr | be | heap | contract | state | theorem | open | commit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `CompilerBuiltins.Mem.Memcpy` | T | 1 | 132 | 9 | none | `MemcpyGH` (`Shared/Contracts/Mem`) | closed | `Mem.Memcpy.builtins_image` | env | `1a5bf3ec0` |
+| `CompilerBuiltins.Mem.Memmove` | T | 1 | 276 | 19 | none | `MemmoveGH` (`Shared/Contracts/Mem`) | closed | `Mem.Memmove.builtins_image` | env | `1a2bcb496` |
+| `Memcmp` | T | 1 | 12 | 1 | none | `MemcmpH` (`Shared/Contracts/Mem`) | closed | `Mem.Memcmp.memcmp_image` | env | `e5e08df55` |
+| `Memset` | T | 1 | 38 | 3 | none | `MemsetGH`, `MemsetH` (`Shared/Contracts/Mem`, `BytecodeNew/Defs`) | closed | `Mem.Memset.memset_image`, `memsetH_image` | env (`memsetH_image`: heap end 8-aligned) | `346e62c79` |
+| `Core.Panicking.PanicNounwindFmt` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.panicNounwindFmt_image` | env | `346e62c79` |
+| `Memcpy` | T | 1 | 2 | 0 | none | `MemcpyGH`, `MemcpyH` (`Shared/Contracts/Mem`, `BytecodeNew/Defs`) | closed | `Mem.Closure.memcpy_image`, `memcpyH_image` | env (`memcpyH_image`: heap end 8-aligned) | `30a4fc972` |
+| `Memmove` | T | 1 | 2 | 0 | none | `MemmoveGH` (`Shared/Contracts/Mem`) | closed | `Mem.Closure.memmove_image` | env | `1a2bcb496` |
+| `Alloc.Vec.VecAnyAny.Remove.AssertFailed` | T | 1 | 16 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.removeAssertFailed_image` | env | `346e62c79` |
+| `Alloc.Vec.VecAnyAny.SplitOff.AssertFailed` | T | 1 | 16 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.splitOffAssertFailed_image` | env | `346e62c79` |
+| `Core.Panicking.AssertFailedInner` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.assertFailedInner_image` | env | `346e62c79` |
+| `Core.Panicking.Panic` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.panic_image` | env | `346e62c79` |
+| `Core.Panicking.PanicBoundsCheck` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.panicBoundsCheck_image` | env | `346e62c79` |
+| `Core.Panicking.PanicConst.PanicConstDivByZero` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.panicConstDivByZero_image` | env | `346e62c79` |
+| `Core.Result.UnwrapFailed` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.unwrapFailed_image` | env | `346e62c79` |
+| `Core.Slice.Index.SliceIndexFail` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.sliceIndexFail_image` | env | `346e62c79` |
+| `Rustc.RdlAllocErrorHandler` | T | 1 | 15 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.rdlAllocErrorHandler_image` | env | `346e62c79` |
+| `Verifier.Hash.KeccakF` | T | 1 | 390 | 2 | none | `KeccakFC` (`Shared/Contracts/Hash`) | closed | `Mem.Closure.keccakF_closed` | env (`KeccakFData`, stack limit 8-aligned) | `465b07d30` |
+| `Core.Panicking.AssertFailedUsizeUsize` | T | 1 | 5 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.assertFailedUsizeUsize_image` | env | `346e62c79` |
+| `Rustc.RustAllocErrorHandler` | T | 1 | 2 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.rustAllocErrorHandler_image` | env | `346e62c79` |
+| `Alloc.Alloc.HandleAllocError` | T | 1 | 7 | 0 | none | `AbortsH` (`CoreH/Contract`) | closed | `Runtime.Panics.handleAllocError_image` | env | `346e62c79` |
+| `Verifier.Hash.KeccakHash` | T | 2 | 665 | 1 | none | `KeccakH` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Transcript.Sponge.Duplex` | T | 2 | 70 | 0 | none | `DuplexC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Transcript.Transcript.GrindCheck` | T | 2 | 88 | 0 | none | `GrindCheckC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Transcript.Transcript.NextScalar` | T | 2 | 74 | 0 | none | `NextScalarC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Transcript.Transcript.Sample` | T | 2 | 19 | 0 | none | `SampleC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.RingSwitch.Frobenius8` | T | 3 | 123 | 1 | none |  | todo |  |  |  |
+| `Alloc.Boxed.BoxNewUninit` | T | 3 | 24 | 0 | alloc |  | todo |  |  |  |
+| `Alloc.Vec.VecE.AsClone.Clone` | T | 3 | 43 | 0 | alloc |  | todo |  |  |  |
+| `Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal` | T | 3 | 67 | 1 | alloc |  | todo |  |  |  |
+| `Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal` | T | 3 | 86 | 3 | alloc | `FromElemOptEC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Core.Ptr.DropGlueRingWeight` | T | 3 | 34 | 0 | consume |  | todo |  |  |  |
+| `Verifier.Transcript.Transcript.Merkle` | T | 3 | 376 | 9 | alloc | `MerkleC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Alloc.Slice.SliceRefSliceE.AsConcatE.Concat` | T | 3 | 97 | 4 | alloc | `ConcatSliceEC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Alloc.Slice.SliceVecE.AsConcatE.Concat` | T | 3 | 112 | 3 | alloc | `ConcatVecEC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Transcript.Transcript.NextScalars` | T | 3 | 195 | 5 | alloc | `NextScalarsC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Transcript.Sumcheck` | T | 4 | 542 | 6 | alloc | `SumcheckC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.RingSwitch.RingSwitch` | T | 5 | 2481 | 8 | alloc |  | todo |  |  |  |
+| `Verifier.Field.Clmul` | F | 1 | 273 | 0 | none | `ClmulC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Field.E.AsMul.Mul` | F | 1 | 75 | 0 | none | `EMulC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Field.E.Pow` | F | 1 | 227 | 2 | none | `EPowC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Multilinear.IndexMle` | F | 1 | 204 | 1 | none | `IndexMleC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Multilinear.PolyEval` | F | 1 | 101 | 1 | none | `PolyEvalC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Multilinear.Dot` | F | 1 | 114 | 1 | none | `DotC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Multilinear.EqEval` | F | 1 | 110 | 1 | none | `EqEvalC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Multilinear.MultilinearEvalK` | F | 2 | 492 | 0 | none |  | todo |  |  |  |
+| `Verifier.Field.K.Inv` | F | 2 | 948 | 3 | none | `KInvC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Multilinear.Scaler.New` | F | 2 | 293 | 3 | alloc |  | todo |  |  |  |
+| `Verifier.Field.Scaled.Mul` | F | 2 | 290 | 0 | none |  | todo |  |  |  |
+| `Verifier.Field.E.SumChainIntoIterEIntoIterE` | F | 2 | 77 | 2 | consume | `ESumChainC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Multilinear.StackOffsets` | F | 3 | 137 | 6 | alloc | `StackOffsetsC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Core.Ptr.DropGlueVecTStackWeightEE` | F | 3 | 102 | 7 | consume |  | todo |  |  |  |
+| `Verifier.Multilinear.Placement.EqAbove` | F | 3 | 102 | 1 | scoped | `EqAboveC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Field.Powers` | F | 3 | 154 | 2 | alloc | `PowersC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Multilinear.Placement.StackPoint` | F | 3 | 95 | 1 | alloc |  | todo |  |  |  |
+| `Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45` | F | 3 | 100 | 3 | alloc |  | todo |  |  |  |
+| `Verifier.Multilinear.EqKernel` | F | 4 | 1012 | 5 | alloc | `EqKernelC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Multilinear.MultilinearEvalE` | F | 4 | 1009 | 5 | scoped | `MultilinearEvalEC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0` | W | 1 | 92 | 2 | alloc |  | todo |  |  |  |
+| `Verifier.Whir.FoldRow` | W | 1 | 970 | 3 | consume |  | todo |  |  |  |
+| `Verifier.Whir.DeriveConfig` | W | 1 | 205 | 6 | alloc |  | todo |  |  |  |
+| `Verifier.Whir.SampleQueries` | W | 1 | 164 | 5 | alloc |  | todo |  |  |  |
+| `Verifier.Whir.Subspace.At` | W | 1 | 209 | 2 | alloc |  | todo |  |  |  |
+| `Verifier.Whir.SubspaceRoots` | W | 1 | 541 | 4 | alloc |  | todo |  |  |  |
+| `Verifier.RingSwitch.RingWeight.Evaluate` | W | 2 | 1057 | 3 | scoped |  | todo |  |  |  |
+| `Verifier.ReadOod` | W | 2 | 154 | 5 | alloc |  | todo |  |  |  |
+| `Verifier.Whir.NovelEval` | W | 2 | 520 | 5 | scoped |  | todo |  |  |  |
+| `Verifier.VerifyStackedOpening.Closure1` | W | 3 | 196 | 4 | scoped |  | todo |  |  |  |
+| `Verifier.Whir.GluedWeight.Evaluate` | W | 3 | 1496 | 5 | scoped |  | todo |  |  |  |
+| `Verifier.VerifyStackedOpening` | W | 4 | 2127 | 29 | alloc |  | todo |  |  |  |
+| `Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From` | B | 1 | 41 | 0 | alloc |  | todo |  |  |  |
+| `Verifier.Bus.VerifyBusBalance.Closure0` | B | 1 | 61 | 0 | alloc |  | todo |  |  |  |
+| `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapHe708b3b5.FromIter` | B | 1 | 67 | 1 | alloc |  | todo |  |  |  |
+| `Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3` | B | 1 | 121 | 0 | alloc |  | todo |  |  |  |
+| `Verifier.Layout.Form.Evaluate` | B | 1 | 834 | 3 | none |  | todo |  |  |  |
+| `Verifier.Layout.Table.Constraints` | B | 1 | 186 | 0 | alloc |  | todo |  |  |  |
+| `Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal` | B | 2 | 200 | 4 | alloc |  | todo |  |  |  |
+| `Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal` | B | 2 | 276 | 12 | alloc |  | todo |  |  |  |
+| `Core.Ptr.DropGlueBusLayout` | B | 2 | 34 | 0 | consume |  | todo |  |  |  |
+| `Core.Ptr.DropGlueEnumerateIntoIteHf1b15719` | B | 2 | 44 | 2 | consume |  | todo |  |  |  |
+| `Core.Ptr.DropGlueVecColumnClaim` | B | 2 | 57 | 2 | consume |  | todo |  |  |  |
+| `Verifier.Bus.BusLayout` | B | 2 | 186 | 6 | alloc |  | todo |  |  |  |
+| `Verifier.Bus.VerifyBusBalance.Closure2` | B | 2 | 167 | 0 | alloc |  | todo |  |  |  |
+| `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter` | B | 2 | 69 | 1 | alloc |  | todo |  |  |  |
+| `Verifier.Bytecode.Bytecode.Evaluate` | B | 3 | 724 | 7 | scoped |  | todo |  |  |  |
+| `Verifier.Bus.TableSumcheck` | B | 3 | 1573 | 24 | alloc |  | todo |  |  |  |
+| `Verifier.Bus.VerifyBusBalance` | B | 4 | 3601 | 38 | alloc |  | todo |  |  |  |
+| `Verifier.Keccak.KeccakShape.Segments` | K | 1 | 32 | 0 | none |  | todo |  |  |  |
+| `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter` | K | 1 | 181 | 2 | alloc |  | todo |  |  |  |
+| `Core.Array.TryFromFnNeverShortCircuHc949fc7d` | K | 1 | 228 | 1 | none |  | todo |  |  |  |
+| `Core.Iter.Adapters.Zip.ZipChunksEIterE.AsZipImplChunksEIterE.New` | K | 1 | 28 | 0 | none |  | todo |  |  |  |
+| `Core.Ptr.DropGlueClaim` | K | 1 | 45 | 0 | consume |  | todo |  |  |  |
+| `Core.Ptr.DropGlueVecTVecEVecEE` | K | 1 | 68 | 2 | consume |  | todo |  |  |  |
+| `Verifier.Keccak.LinearTransposeE` | K | 1 | 203 | 5 | alloc |  | todo |  |  |  |
+| `Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3` | K | 1 | 136 | 2 | none |  | todo |  |  |  |
+| `Verifier.Keccak.Open` | K | 2 | 1900 | 5 | alloc |  | todo |  |  |  |
+| `Verifier.Keccak.VerifyLayer` | K | 2 | 1850 | 14 | alloc |  | todo |  |  |  |
+| `Verifier.Keccak.VerifyKeccak` | K | 3 | 1245 | 17 | alloc |  | todo |  |  |  |
+| `Verifier.Layout.Col` | L | 1 | 68 | 0 | alloc |  | todo |  |  |  |
+| `Verifier.Layout.Prod` | L | 1 | 78 | 0 | alloc |  | todo |  |  |  |
+| `Core.Ptr.DropGlueVecBusBlock` | L | 1 | 122 | 6 | consume |  | todo |  |  |  |
+| `Core.Ptr.DropGlueLayout` | L | 1 | 96 | 2 | consume |  | todo |  |  |  |
+| `Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend` | L | 1 | 146 | 6 | alloc |  | todo |  |  |  |
+| `Verifier.Layout.Form.AddScaled` | L | 1 | 325 | 12 | alloc | `AddScaledC` (planned, `waves.md` 2.3) | todo |  |  |  |
+| `Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat` | L | 1 | 87 | 0 | alloc |  | todo |  |  |  |
+| `Verifier.Layout.Flushes.StateDerived` | L | 2 | 168 | 2 | alloc |  | todo |  |  |  |
+| `Verifier.Layout.FlushesKeccak.Closure3` | L | 2 | 322 | 8 | alloc |  | todo |  |  |  |
+| `Verifier.Layout.Flushes.Counted` | L | 2 | 183 | 6 | alloc |  | todo |  |  |  |
+| `Verifier.Layout.Flushes.Bytecode` | L | 2 | 392 | 12 | alloc |  | todo |  |  |  |
+| `Verifier.Layout.Flushes.Memory` | L | 2 | 129 | 2 | alloc |  | todo |  |  |  |
+| `Verifier.Layout.Flushes.MemoryCols` | L | 2 | 173 | 4 | alloc |  | todo |  |  |  |
+| `Verifier.Layout.FlushesArith` | L | 3 | 883 | 18 | alloc |  | todo |  |  |  |
+| `Verifier.Layout.BuildLayout` | L | 3 | 1448 | 54 | alloc |  | todo |  |  |  |
+| `Verifier.Layout.Tables` | L | 4 | 2823 | 37 | alloc |  | todo |  |  |  |
+| `Core.Iter.Adapters.Zip.ZipIntoIterUsizeN2IntoIterTU64U64EN2.AsZipImplIntoIterUsizeN2Hde75014b.Next` | E | 1 | 27 | 0 | none |  | todo |  |  |  |
+| `Core.Slice.Iter.IterTable.AsIterator.FoldUsizeMapFoldRefTableH135d2bfa` | E | 1 | 32 | 1 | none |  | todo |  |  |  |
+| `Verifier.Walk` | E | 1 | 1345 | 18 | alloc |  | todo |  |  |  |
+| `Main` | E | 2 | 581 | 17 | alloc |  | todo |  |  |  |
+| `Start` | E | 3 | 10 | 0 | none |  | todo |  |  |  |
+| `LinkedListAllocator.Hole.HoleList.AllocateFirstFit` | P1 |  | 79 | 4 | alloc | `AffSpecT` (`Alloc/AllocateFirstFitDefs`) | closed | `Alloc.AllocateFirstFit.total_image` | env | `2ad9aea62` |
+| `VerifierRv64.Halt` | P1 |  | 4 | 1 | none | `HaltH` (`CoreH/Contract`) | closed | `Alloc.Halt.halt_image` | env | `69dc5b280` |
+| `Core.Panicking.PanicFmt` | P1 |  | 2 | 0 | none | `AbortsH` | closed | `Alloc.Halt.panic_fmt_image` | env | `69dc5b280` |
+| `Rustc.RustAlloc` | P1 |  | 24 | 0 | alloc | `RustAllocSpecT` (`Alloc/Hyps`) | closed | `Alloc.RustAlloc.total_image` | env | `e692b0c9d` |
+| `Alloc.RawVec.CapacityOverflow` | P1 |  | 7 | 0 | none | `AbortsH` | closed | `Alloc.Halt.capacity_overflow_image` | env | `69dc5b280` |
+| `LinkedListAllocator.Hole.HoleList.Deallocate` | P1 |  | 166 | 6 | consume | `DeallocSpecTC` (`Alloc/DeallocateDefs`) | closed | `Alloc.Deallocate.total_image` | env | `57c61bcde` |
+| `Alloc.RawVec.RawVecInner.FinishGrow` | P1 |  | 97 | 0 | alloc | `FinishGrowSpecT` (`Alloc/Hyps`) | image | `Alloc.alloc_image_m` | `MemcpyH` | `e692b0c9d` |
+| `Core.Ptr.DropGlueVecVecForm` | P1 |  | 122 | 6 | consume | `DropSpecT` (`Drop/DropGlueVecVecFormDefs`) | closed | `Drop.VecVecForm.total_image` | env | `e692b0c9d` |
+| `Alloc.RawVec.HandleError` | P1 |  | 5 | 0 | none | `HandleErrH` (`Alloc/HandleError`) | closed | `Alloc.HandleError.total_image` | env | `e692b0c9d` |
+| `Alloc.RawVec.RawVecColumnClaim.GrowOne` | P1 |  | 31 | 0 | alloc | `GrowOneSpecT` (`Alloc/Hyps`) | image | `Alloc.alloc_image_m` | `MemcpyH` | `e692b0c9d` |
+| `Alloc.RawVec.RawVecE.GrowOne` | P1 |  | 31 | 0 | alloc | `GrowOneSpecT` (`Alloc/Hyps`) | image | `Alloc.alloc_image_m` | `MemcpyH` | `e692b0c9d` |
+| `Alloc.RawVec.RawVecFoldRound.GrowOne` | P1 |  | 31 | 0 | alloc | `GrowOneSpecT` (`Alloc/Hyps`) | image | `Alloc.alloc_image_m` | `MemcpyH` | `e692b0c9d` |
+| `Alloc.RawVec.RawVecGluedClaim.GrowOne` | P1 |  | 31 | 0 | alloc | `GrowOneSpecT` (`Alloc/Hyps`) | image | `Alloc.alloc_image_m` | `MemcpyH` | `e692b0c9d` |
+| `Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal` | P1 |  | 38 | 0 | alloc | `DoReserveSpecT` (`Alloc/Hyps`) | image | `Alloc.alloc_image_m` | `MemcpyH` | `e692b0c9d` |
+| `Alloc.RawVec.RawVecK.GrowOne` | P1 |  | 31 | 0 | alloc | `GrowOneSpecT` (`Alloc/Hyps`) | image | `Alloc.alloc_image_m` | `MemcpyH` | `e692b0c9d` |
+| `Alloc.RawVec.RawVecTVecUsizeEE.GrowOne` | P1 |  | 31 | 0 | alloc | `GrowOneSpecT` (`Alloc/Hyps`) | image | `Alloc.alloc_image_m` | `MemcpyH` | `e692b0c9d` |
+| `Alloc.RawVec.RawVecU16.GrowOne` | P1 |  | 31 | 0 | alloc | `GrowOneSpecT` (`Alloc/Hyps`) | image | `Alloc.alloc_image_m` | `MemcpyH` | `e692b0c9d` |
+| `Alloc.RawVec.RawVecVecForm.GrowOne` | P1 |  | 31 | 0 | alloc | `GrowOneSpecT` (`Alloc/Hyps`) | image | `Alloc.alloc_image_m` | `MemcpyH` | `e692b0c9d` |
+| `Verifier.Bytecode.Bytecode.New` | P1 |  | 951 | 25 | alloc | `NewContract`, `NewContractT` (`BytecodeNew/Cut`) | image | `BytecodeNew.newContractT_image` | `MemcpyGH`, `MemsetH`, `KeccakH` | `a36135c70` |
+
+## Notes
+
+- `P1` rows: `open` lists the frozen callee contracts the image theorem still takes besides environment facts (`hae : env.alloc = AllocEnv.image`, `Bytecode::new`'s `htag0`, `htag1`). The allocator's `grow_one`, `do_reserve` and `finish_grow` are closed by `Alloc.alloc_image_m` up to `MemcpyH` (T1); `Bytecode::new` by `BytecodeNew.newContractT_image` up to `MemcpyGH`, `MemsetH` (T1) and `KeccakH` (T2).
+- `heap` is the plan's; batch I's capture census (`contract-fuzz/run_capture_census_*.log`) compares it with every dynamic call on the fixtures, and `wi-defence.md` lists the disagreements. A row's owner corrects it when the contract is frozen.
+- Batch I's census (`contract-fuzz/run_capture_census_701.log`, 72 runs over the 12 fixtures) changed one row: `Transcript::merkle` is `alloc`, not `scoped` as `waves.md` 3.1 has it: it returns `Result<Vec<&[K]>, VerifierError>`, and its `Vec` buffer is live on return at all 37 calls. Observed narrower than declared (allowed, the owner decides): `main` and `verify_stacked_opening` scoped, `drop<Enumerate<IntoIter<.., 3>>>` none on the fixtures. Never reached on the fixtures: `drop<RingWeight>` and the 13 panic stubs.
+- The existing `MemsetH` (`BytecodeNew/Defs.lean`, destination in the heap) fails its `Pre` at the 1,410,877 `memset` calls of the fixtures whose destination is the caller's stack (12 sites, `keccak_f` among them); it holds at the 1,968 heap calls, `Bytecode::new`'s among them. The planned `MemsetGH` held at every call (`run_capture_memcpy_memset_703.log`).
+- Environment facts of wave T1's image theorems (for E3; each discharged at the image by a kernel check): `htop : env.alloc.top % 8 = 0` (`Mem.Memset.memsetH_image`, `Mem.Closure.memcpyH_image`, `Mem.Closure.alloc_image_c`; `AllocEnv.image`'s heap end `0x78000000`); `hsl : env.stackLimit.toNat % 8 = 0` (`Hash.KeccakF.keccakF_image`, `Mem.Closure.keccakF_closed`; the image's `0xb0000000`); `KeccakFData env` (`keccak_f`'s round constants, `π` and `ρ` tables in `env.data` at the image's link addresses, `Shared/Contracts/Hash.lean`; non-vacuous: `Hash.envT_t1`); `Mem.Closure.newContractT_image_k` also takes `Bytecode::new`'s `hae`, `htag0`, `htag1`. The other T1 rows' image theorems take none.

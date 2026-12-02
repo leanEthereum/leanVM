@@ -15,6 +15,13 @@
   * **`ScopedH`, `ScopedTH`, a callee that frees what it allocates**: `ContractH`/`ContractTH` owning nothing, at
     drift `0`, the live set returned the entry's (`live' = live`), stopping only with `HeapStop` at its peak. Its call
     (`ScopedTH.call`) hands the caller back its own ghost: the same live set, the top still at most `τ`.
+  * **`ContractXTH`, `ScopedXTH`, exact stops**: a function that may panic on inputs meeting `Pre` (an index out of
+    bounds on announced data) stops with `a0 = 2` exactly without `Room` or where the Model fails on its arguments
+    (`Fail`). Every `ContractTH` is one for any `Fail` (`ContractTH.toXTH`), and one is a `ContractTH` where `Fail`
+    holds only without `Room` (`ContractXTH.toTH`).
+
+  **No abort under `Room`** (`ContractTH.toH`, `ScopedTH.toH`, `ContractXTH.toH`, `ScopedXTH.toH`): `HeapStop` cannot
+  fire with room for the peak, nor the exact stop where moreover the Model does not fail.
 
   `Post live own τ regs m r' m' live'` is the function's relation to its result; a contract that returns or regrows a
   buffer says there that the buffer is fresh or recycled (`b ∉ live ∨ b ∈ own`, review F1, R2-1), so that a caller can
@@ -28,7 +35,7 @@
 
   ## Main definitions
 
-  * `HeapW`, `ContractH`, `ContractTH`, `ScopedH`, `ScopedTH`, `AbortsH`, `HaltH`
+  * `HeapW`, `ContractH`, `ContractTH`, `ContractXTH`, `ScopedH`, `ScopedTH`, `ScopedXTH`, `AbortsH`, `HaltH`
 
   ## Main results
 
@@ -37,7 +44,9 @@
   * `HeapW.static_apart`: the write set misses the static data where `Out` does
   * `HeapW.mono_own`: a write set owning more is larger
   * `HeapStop.mono`, `GhostOk.bottom_le_hi`
-  * `ContractTH.call`, `ContractH.call`, `ScopedTH.call`, `ScopedH.call`
+  * `ContractTH.toH`, `ScopedTH.toH`, `ContractXTH.toH`, `ScopedXTH.toH`, `ContractTH.toXTH`, `ScopedTH.toXTH`,
+    `ContractXTH.toTH`, `ScopedXTH.toTH`
+  * `ContractTH.call`, `ContractH.call`, `ScopedTH.call`, `ScopedH.call`, `ContractXTH.call`, `ScopedXTH.call`
 -/
 
 import Rv64mc.CoreH.HoldsT
@@ -74,6 +83,20 @@ def ContractTH (env : EnvH) (p : Lprog (Op Reg) Reg) (f need : Nat)
     (fun regs m => Pre live own τ regs m ∧ HeapPre env.alloc live own τ m)
     (fun regs m r' m' => HeapPost env.alloc live own τ (D regs m) (Post live own τ regs m r' m') m')
     (HeapW env live own Out) (fun regs m r' m' => HeapStop env.alloc τ (P regs m) regs m r' m')
+
+/-- **The total contract with exact stops**: `ContractTH` whose run may also stop (`a0 = 2`) where `Fail`, the
+Model's failure on the arguments, holds; it stops only without `Room` for `P` or there. -/
+def ContractXTH (env : EnvH) (p : Lprog (Op Reg) Reg) (f need : Nat)
+    (Pre : List Hole → List Hole → Nat → (Reg → Word) → MachineState → Prop)
+    (Post : List Hole → List Hole → Nat → (Reg → Word) → MachineState → (Reg → Word) → MachineState → List Hole →
+      Prop)
+    (Out : (Reg → Word) → MachineState → Word → Prop) (P D : (Reg → Word) → MachineState → Nat)
+    (Fail : List Hole → List Hole → Nat → (Reg → Word) → MachineState → Prop) : Prop :=
+  ∀ live own τ, HoldsTH env p f need
+    (fun regs m => Pre live own τ regs m ∧ HeapPre env.alloc live own τ m)
+    (fun regs m r' m' => HeapPost env.alloc live own τ (D regs m) (Post live own τ regs m r' m') m')
+    (HeapW env live own Out)
+    (fun regs m r' _ => r' .x10 = 2 ∧ (¬ Room env.alloc τ (P regs m) ∨ Fail live own τ regs m))
 
 namespace HeapW
 
@@ -149,6 +172,17 @@ def ScopedTH (env : EnvH) (p : Lprog (Op Reg) Reg) (f need : Nat)
   ContractTH env p f need (fun live own τ regs m => own = [] ∧ Pre live τ regs m)
     (fun live _ τ regs m r' m' live' => live' = live ∧ Post live τ regs m r' m') Out P fun _ _ => 0
 
+/-- **The scoped total contract with exact stops**: `ScopedTH` whose run may also stop (`a0 = 2`) where `Fail`, the
+Model's failure on the arguments, holds. -/
+def ScopedXTH (env : EnvH) (p : Lprog (Op Reg) Reg) (f need : Nat)
+    (Pre : List Hole → Nat → (Reg → Word) → MachineState → Prop)
+    (Post : List Hole → Nat → (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop)
+    (Out : (Reg → Word) → MachineState → Word → Prop) (P : (Reg → Word) → MachineState → Nat)
+    (Fail : List Hole → Nat → (Reg → Word) → MachineState → Prop) : Prop :=
+  ContractXTH env p f need (fun live own τ regs m => own = [] ∧ Pre live τ regs m)
+    (fun live _ τ regs m r' m' live' => live' = live ∧ Post live τ regs m r' m') Out P (fun _ _ => 0)
+    fun live _ τ regs m => Fail live τ regs m
+
 /-- **A callee that ends the run**: from any state, it never returns and stops only with `a0 = 2` (the panic
 handler's `halt(ABORT)`), needing `need` bytes of stack. -/
 def AbortsH (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
@@ -181,6 +215,66 @@ theorem GhostOk.hi_le_of_same {ae : AllocEnv} {h h' : LHeap} {live : List Hole} 
   refine hg'.2.2.1.hi_le ?_ ?_ fun b hb => hg.2.2.1.stop_le_hi hb
   · rw [hg'.1, ← hg.1]; exact GhostOk.bottom_le_hi hg hbt
   · rw [hg'.2.1, ← hg.2.1]; exact hg.2.2.1.hi_le_top
+
+/-! ## No abort, and exact stops -/
+
+section Conversions
+
+variable {env : EnvH} {p : Lprog (Op Reg) Reg} {f need : Nat} {Out : (Reg → Word) → MachineState → Word → Prop}
+  {P D : (Reg → Word) → MachineState → Nat}
+  {Pre : List Hole → List Hole → Nat → (Reg → Word) → MachineState → Prop}
+  {Post : List Hole → List Hole → Nat → (Reg → Word) → MachineState → (Reg → Word) → MachineState → List Hole →
+    Prop}
+  {Fail : List Hole → List Hole → Nat → (Reg → Word) → MachineState → Prop}
+  {Pre₁ : List Hole → Nat → (Reg → Word) → MachineState → Prop}
+  {Post₁ : List Hole → Nat → (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
+  {Fail₁ : List Hole → Nat → (Reg → Word) → MachineState → Prop}
+
+/-- **Under `Room` the total contract never stops**: it is the no-abort contract. -/
+theorem ContractTH.toH (h : ContractTH env p f need Pre Post Out P D) : ContractH env p f need Pre Post Out P D :=
+  fun live own τ => ((h live own τ).mono_pre fun _ _ hp => ⟨hp.1, hp.2.1⟩).mono_stop
+    fun _ _ _ _ hp hs => hs.2 hp.2.2
+
+/-- **Under `Room` the scoped total contract never stops.** -/
+theorem ScopedTH.toH (h : ScopedTH env p f need Pre₁ Post₁ Out P) : ScopedH env p f need Pre₁ Post₁ Out P :=
+  ContractTH.toH h
+
+/-- **Under `Room`, where the Model does not fail, the exact-stop contract never stops**: the no-abort contract whose
+precondition adds `¬ Fail`. -/
+theorem ContractXTH.toH (h : ContractXTH env p f need Pre Post Out P D Fail) :
+    ContractH env p f need (fun live own τ regs m => Pre live own τ regs m ∧ ¬ Fail live own τ regs m) Post Out P D :=
+  fun live own τ => ((h live own τ).mono_pre fun _ _ hp => ⟨hp.1.1, hp.2.1⟩).mono_stop
+    fun _ _ _ _ hp hs => hs.2.elim (· hp.2.2) hp.1.2
+
+/-- **Under `Room`, where the Model does not fail, the scoped exact-stop contract never stops.** -/
+theorem ScopedXTH.toH (h : ScopedXTH env p f need Pre₁ Post₁ Out P Fail₁) :
+    ScopedH env p f need (fun live τ regs m => Pre₁ live τ regs m ∧ ¬ Fail₁ live τ regs m) Post₁ Out P :=
+  fun live own τ => ((ContractXTH.toH h) live own τ).mono_pre fun _ _ hp => ⟨⟨⟨hp.1.1, hp.1.2.1⟩, hp.1.2.2⟩, hp.2⟩
+
+/-- **A total contract has exact stops for any `Fail`**: its stop is one. -/
+theorem ContractTH.toXTH (h : ContractTH env p f need Pre Post Out P D) :
+    ContractXTH env p f need Pre Post Out P D Fail :=
+  fun live own τ => (h live own τ).mono_stop fun _ _ _ _ _ hs => ⟨hs.1, .inl hs.2⟩
+
+/-- **A scoped total contract has exact stops for any `Fail`.** -/
+theorem ScopedTH.toXTH (h : ScopedTH env p f need Pre₁ Post₁ Out P) : ScopedXTH env p f need Pre₁ Post₁ Out P Fail₁ :=
+  ContractTH.toXTH h
+
+/-- **An exact-stop contract is a total contract** where the Model fails only without `Room` (in particular where
+`Pre` excludes `Fail`). -/
+theorem ContractXTH.toTH (h : ContractXTH env p f need Pre Post Out P D Fail)
+    (hF : ∀ live own τ regs m, Pre live own τ regs m → HeapPre env.alloc live own τ m → Fail live own τ regs m →
+      ¬ Room env.alloc τ (P regs m)) : ContractTH env p f need Pre Post Out P D :=
+  fun live own τ => (h live own τ).mono_stop fun _ _ _ _ hp hs =>
+    ⟨hs.1, hs.2.elim id (hF live own τ _ _ hp.1 hp.2)⟩
+
+/-- **A scoped exact-stop contract is a scoped total contract** where the Model fails only without `Room`. -/
+theorem ScopedXTH.toTH (h : ScopedXTH env p f need Pre₁ Post₁ Out P Fail₁)
+    (hF : ∀ live τ regs m, Pre₁ live τ regs m → HeapPre env.alloc live [] τ m → Fail₁ live τ regs m →
+      ¬ Room env.alloc τ (P regs m)) : ScopedTH env p f need Pre₁ Post₁ Out P :=
+  ContractXTH.toTH h fun live _ τ _ _ hp hh => by obtain ⟨rfl, hp⟩ := hp; exact hF live τ _ _ hp hh
+
+end Conversions
 
 section Calls
 
@@ -231,6 +325,30 @@ theorem ContractH.call
   (h live own τ).call hf hi hc hstack hst ⟨hpre, ⟨g, hA, hown, hτ⟩, hroom⟩ halign hwin (fun _ _ _ _ h => h.elim)
     fun r' m' ha hfr hs hcd ⟨g', live', hA', hr, hpo⟩ => hk r' m' g' live' hA' hr hpo ha hfr hs hcd
 
+/-- **A call through an exact-stop heap contract**: `ContractTH.call`, the callee's exact stop handed to the
+caller's `Q`. -/
+theorem ContractXTH.call
+    {Pre : List Hole → List Hole → Nat → (Reg → Word) → MachineState → Prop}
+    {Post : List Hole → List Hole → Nat → (Reg → Word) → MachineState → (Reg → Word) → MachineState → List Hole →
+      Prop} {D : (Reg → Word) → MachineState → Nat}
+    {Fail : List Hole → List Hole → Nat → (Reg → Word) → MachineState → Prop}
+    (h : ContractXTH env p f need Pre Post Out P D Fail) (hf : p[fn]? = some fd)
+    (hi : fd.body[pc]? = some (.Lcall ret tgt)) (hc : rvIsa.callee p regs tgt = some f)
+    (hstack : env.stackLimit.toNat + need ≤ (regs .x2).toNat) (hst : env.Static m)
+    (halign : (regs .x2).toNat % 16 = 0) (hwin : WindowsH env (regs .x2) m)
+    (hA : AllocAt env.alloc m g live) (hown : ∀ b ∈ own, b ∈ live) (hτ : g.list.hi ≤ τ)
+    (hpre : Pre live own τ (updReg regs .x1 ret) m)
+    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧
+      (¬ Room env.alloc τ (P (updReg regs .x1 ret) m) ∨ Fail live own τ (updReg regs .x1 ret) m) →
+      rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+    (hk : ∀ r' m' g' live', AllocAt env.alloc m' g' live' →
+      PostRel live own τ (D (updReg regs .x1 ret) m) live' → Post live own τ (updReg regs .x1 ret) m r' m' live' →
+      AbiRegs (regs .x2) (updReg regs .x1 ret) r' → FrameW (HeapW env live own Out (updReg regs .x1 ret) m) m m' →
+      env.Static m' → m'.code = m.code → rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc + 1, rv, top⟩ :: rest, r', m'⟩) :
+    rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
+  (h live own τ).call hf hi hc hstack hst ⟨hpre, g, hA, hown, hτ⟩ halign hwin hstop
+    fun r' m' ha hfr hs hcd ⟨g', live', hA', hr, hpo⟩ => hk r' m' g' live' hA' hr hpo ha hfr hs hcd
+
 variable {Pre : List Hole → Nat → (Reg → Word) → MachineState → Prop}
   {Post : List Hole → Nat → (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
 
@@ -270,6 +388,31 @@ theorem ScopedH.call (h : ScopedH env p f need Pre Post Out P) (hf : p[fn]? = so
       subst hl
       exact hk r' m' g' hA' ((GhostOk.hi_le_of_same hA.1 hA'.1 env.alloc_ok.2.1).trans hτ) hpo
 
+/-- **A call through a scoped exact-stop contract**: the caller's ghost comes back with the same live set and the top
+still at most `τ`. The callee's stop reaches the caller's `Q` as an exact stop at a peak at least as high (`τ₀`,
+`P₀`): `a0 = 2`, and no `Room` for `P₀` above `τ₀` or the callee's `Fail` on its arguments. A caller with exact stops
+discharges it by its own `Fail` where the callee's implies it; a caller with `HeapStop` by `Fail` holding only
+without `Room` for `P₀` (in particular where it excludes `Fail`). -/
+theorem ScopedXTH.call {Fail : List Hole → Nat → (Reg → Word) → MachineState → Prop}
+    (h : ScopedXTH env p f need Pre Post Out P Fail) (hf : p[fn]? = some fd)
+    (hi : fd.body[pc]? = some (.Lcall ret tgt)) (hc : rvIsa.callee p regs tgt = some f)
+    (hstack : env.stackLimit.toNat + need ≤ (regs .x2).toNat) (hst : env.Static m)
+    (halign : (regs .x2).toNat % 16 = 0) (hwin : WindowsH env (regs .x2) m)
+    (hA : AllocAt env.alloc m g live) (hτ : g.list.hi ≤ τ) (hpre : Pre live τ (updReg regs .x1 ret) m)
+    {τ₀ P₀ : Nat} (hP : τ + P (updReg regs .x1 ret) m ≤ τ₀ + P₀)
+    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ (¬ Room env.alloc τ₀ P₀ ∨ Fail live τ (updReg regs .x1 ret) m) →
+      rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+    (hk : ∀ r' m' g', AllocAt env.alloc m' g' live → g'.list.hi ≤ τ → Post live τ (updReg regs .x1 ret) m r' m' →
+      AbiRegs (regs .x2) (updReg regs .x1 ret) r' → FrameW (HeapW env live [] Out (updReg regs .x1 ret) m) m m' →
+      env.Static m' → m'.code = m.code → rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc + 1, rv, top⟩ :: rest, r', m'⟩) :
+    rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
+  ContractXTH.call (own := []) h hf hi hc hstack hst halign hwin hA (by simp) hτ ⟨rfl, hpre⟩
+    (fun fr st r' m' ⟨h2, hs⟩ ha => hstop fr st r' m'
+      ⟨h2, hs.imp_left fun hr hr₀ => hr (by unfold Room at hr₀ ⊢; omega)⟩ ha)
+    fun r' m' g' live' hA' _ ⟨hl, hpo⟩ => by
+      subst hl
+      exact hk r' m' g' hA' ((GhostOk.hi_le_of_same hA.1 hA'.1 env.alloc_ok.2.1).trans hτ) hpo
+
 end Calls
 
 /-! ## Axioms -/
@@ -288,5 +431,38 @@ end Calls
 
 /-- info: 'Rv64mc.ScopedH.call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms ScopedH.call
+
+/-- info: 'Rv64mc.ContractXTH.call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms ContractXTH.call
+
+/-- info: 'Rv64mc.ScopedXTH.call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms ScopedXTH.call
+
+/-- info: 'Rv64mc.HeapW.mono_own' does not depend on any axioms -/
+#guard_msgs in #print axioms HeapW.mono_own
+
+/-- info: 'Rv64mc.ContractTH.toH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms ContractTH.toH
+
+/-- info: 'Rv64mc.ScopedTH.toH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms ScopedTH.toH
+
+/-- info: 'Rv64mc.ContractXTH.toH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms ContractXTH.toH
+
+/-- info: 'Rv64mc.ScopedXTH.toH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms ScopedXTH.toH
+
+/-- info: 'Rv64mc.ContractTH.toXTH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms ContractTH.toXTH
+
+/-- info: 'Rv64mc.ScopedTH.toXTH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms ScopedTH.toXTH
+
+/-- info: 'Rv64mc.ContractXTH.toTH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms ContractXTH.toTH
+
+/-- info: 'Rv64mc.ScopedXTH.toTH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms ScopedXTH.toTH
 
 end Rv64mc
