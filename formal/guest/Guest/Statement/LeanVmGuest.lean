@@ -311,6 +311,15 @@ the padding `SET fp[0] = 0`. -/
 def guestProgram : LeanVM.Semantics.LeanIsaProgram :=
   ⟨19, by decide, fun i ↦ guestCode.getD i.val (.setConstant (Data.a 0) (Data.k 0 0))⟩
 
+/-- **The deployed guest's Fiat-Shamir IV**, as the Rust computes it for the deployed guest and
+pins it with its protocol version (`protocol_version_pins_the_guest`,
+`crates/aggregation/src/tests.rs`): the 32 bytes
+`1e2ebbeb81707552d1105b08c67fb663d162bfb4b416a03b39f8f93b375dc5dc`, as four little-endian lanes.
+`scripts/regen-guest.sh` fails (`guest-export`, with and without `--check`) when the generated
+guest's IV is another, naming it. -/
+def expectedGuestIv : Common.Digest256 :=
+  #v[0x52757081ebbb2e1e, 0x63b67fc6085b10d1, 0x3ba016b4b4bf62d1, 0xdcc55d373bf9f839]
+
 end LeanVM.Guest
 
 /-! ## The batching on its own -/

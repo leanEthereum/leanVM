@@ -13,7 +13,8 @@ import GuestTests.Spec.NodeVectors
 * the IV of the node vectors (`NodeVectors.iv`) and the guest's Fiat-Shamir IV the Rust
   reports (`Manifest.fiatShamirIv`, `fiat_shamir_iv`) are `deployedIv guestProgram`, the Keccak-256 IV of the assembled
   guest's `2^23` bytecode words: so the Lean `guestProgram` is the bytecode the Rust proves, every
-  instruction (it is evaluated as `guestArray`, the same program, `guestArray_eq`);
+  instruction (it is evaluated as `guestArray`, the same program, `guestArray_eq`); and so is the
+  statement's pin `expectedGuestIv` (`Guest/Statement/LeanVmGuest.lean`);
 * the DA root's membership challenge is the Rust's (`LeanVM.Da.membershipChallengeOf`).
 
 The other vectors are `#guard`s of `GuestTests.Spec.Node`. The exit code is `0` when every check
@@ -39,6 +40,8 @@ def manifestIv : Option Digest256 :=
 def checks : List (String × (Unit → Bool)) := [
   ("iv: the vectors' iv is deployedIv guestProgram", fun _ ↦ guestIv == Spec.NodeVectors.iv),
   ("iv: the manifest's fiat_shamir_iv is deployedIv guestProgram", fun _ ↦ manifestIv == some guestIv),
+  ("iv: the statement's pin expectedGuestIv is deployedIv guestProgram", fun _ ↦
+    guestIv == expectedGuestIv),
   ("membershipChallenge: the DA root's membership challenge is the Rust's", fun _ ↦
     let c := Spec.NodeVectors.daClaim
     LeanVM.Da.membershipChallengeOf c.daRoot == c.membershipChallenge)]

@@ -1,6 +1,8 @@
 //! `guest-export <guest dir> [--check]`: write the guest's Lean data under `<guest dir>`
 //! (paths relative to `guest/`), or with `--check` fail when any file differs from what is
 //! there. Stale `Bytecode*.lean` and `AdviceHints*.lean` modules are removed on write and reported on check.
+//! Both fail, naming the guest's Fiat-Shamir IV, when it is not the statement's pin (`expectedGuestIv`,
+//! `Guest/Statement/LeanVmGuest.lean`).
 //!
 //! `LEANVM_GUEST_DIFF=<dir> [LEANVM_GUEST_EXEC=<dir>] guest-export --guest-diff`: the guest-diff cases instead
 //! (`lean_export::guest_diff`).
@@ -71,6 +73,13 @@ fn main() {
         for s in &stale {
             eprintln!("  {s}");
         }
+    }
+    // The guest's IV against the statement's pin, which no export writes: checked in both modes.
+    let iv_pin = lean_export::manifest::check_iv_pin(root);
+    if let Err(message) = &iv_pin {
+        eprintln!("{message}");
+    }
+    if !stale.is_empty() || iv_pin.is_err() {
         std::process::exit(1);
     }
 }

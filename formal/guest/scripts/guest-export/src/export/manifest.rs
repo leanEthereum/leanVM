@@ -60,3 +60,35 @@ pub fn file() -> File {
         text,
     }
 }
+
+/// The statement file that pins the deployed guest's Fiat-Shamir IV, `expectedGuestIv`.
+pub const IV_PIN: &str = "Guest/Statement/LeanVmGuest.lean";
+
+/// The IV as `IV_PIN` writes it: four little-endian lanes.
+fn iv_lanes(iv: &[u8; 32]) -> String {
+    let lanes: Vec<String> =
+        iv.chunks(8).map(|c| format!("0x{:016x}", u64::from_le_bytes(c.try_into().unwrap()))).collect();
+    format!("#v[{}]", lanes.join(", "))
+}
+
+/// Whether `IV_PIN`'s `expectedGuestIv` is the guest's Fiat-Shamir IV, as its hex bytes (in its
+/// docstring) and as its lanes; otherwise the message naming the guest's IV.
+pub fn check_iv_pin(root: &std::path::Path) -> Result<(), String> {
+    let iv = unified_guest().bytecode().fiat_shamir_iv();
+    let hex: String = iv.iter().map(|b| format!("{b:02x}")).collect();
+    let lanes = iv_lanes(&iv);
+    let text = std::fs::read_to_string(root.join(IV_PIN)).map_err(|e| format!("{IV_PIN}: {e}"))?;
+    let pinned = text
+        .split_once("def expectedGuestIv : Common.Digest256 :=")
+        .and_then(|(_, rest)| rest.split_once(']'))
+        .map(|(value, _)| format!("{}]", value.split_whitespace().collect::<Vec<_>>().join(" ")));
+    if pinned.as_deref() == Some(lanes.as_str()) && text.contains(&format!("`{hex}`")) {
+        Ok(())
+    } else {
+        Err(format!(
+            "{IV_PIN}: `expectedGuestIv` is not the generated guest's Fiat-Shamir IV, `{hex}` ({lanes}); \
+             if the guest changed on purpose, write that value there and bump `PROTOCOL_VERSION` \
+             with its pin (`crates/aggregation/src/tests.rs`)"
+        ))
+    }
+}
