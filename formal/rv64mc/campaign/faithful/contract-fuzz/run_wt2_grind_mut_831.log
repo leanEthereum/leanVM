@@ -1,0 +1,48 @@
+FAIL grind sponge 32
+FAIL grind sponge 7
+FAIL grind tag ok 1
+FAIL grind sponge 17
+FAIL grind sponge 7
+FAIL grind sponge 64
+FAIL grind sponge 1
+FAIL grind sponge 2
+FAIL grind sponge 32
+FAIL grind sponge 3
+FAIL grind sponge 32
+FAIL grind sponge 1
+FAIL grind tag err 2
+FAIL grind sponge 7
+FAIL grind sponge 32
+FAIL grind sponge 11
+FAIL grind tag ok 1
+FAIL grind sponge 64
+FAIL grind sponge 64
+FAIL grind tag ok 1
+FAIL grind sponge 2
+FAIL grind sponge 63
+FAIL grind sponge 7
+FAIL grind tag err 3
+FAIL grind tag ok 3
+FAIL grind tag ok 2
+FAIL grind sponge 63
+FAIL grind sponge 17
+FAIL grind sponge 64
+FAIL grind sponge 1
+FAIL grind sponge 64
+FAIL grind sponge 64
+FAIL grind sponge 11
+FAIL grind tag ok 2
+FAIL grind sponge 3206162226
+FAIL grind sponge 2545530635
+FAIL grind sponge 31
+FAIL grind sponge 2
+FAIL grind sponge 11
+FAIL grind sponge 3559568757
+FAIL grind sponge 11
+FAIL grind sponge 64
+FAIL grind sponge 32
+FAIL grind sponge 11
+FAIL grind sponge 17
+FAIL grind sponge 63
+FAIL grind sponge 32
+grind 200 seed 831 mut [('FAIL', 47), ('ok err', 97), ('ok ok', 25), ('panic', 31)] 2s
