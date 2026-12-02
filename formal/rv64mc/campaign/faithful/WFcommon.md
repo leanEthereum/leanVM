@@ -1,0 +1,134 @@
+# Phase P waves: what every worker's brief shares
+
+Every worker of the faithful-image waves (`waves.md`) follows this file; its track brief names the functions, the worktree and the branch. It distils `PROVING.md`, `REVIEW.md`, `briefs/W8common.md` and what pilot P0 and batch P1 learned (`p0-defence.md`, `p1-defence.md`, their reviews, `pilot-costs.md`). Where those files disagree with this one, this one wins for the faithful image.
+
+## 0. Read first
+
+1. `waves.md`: your track's section, sections 1, 2 (the frozen statements) and 6 (the allowance, if your function has a row there).
+2. `heap-framework.md` sections 1, 4.3 and 5; `Rv64mc/CoreH/Contract.lean`'s header; `Rv64mc/TacticH/SymTH.lean`'s header.
+3. `p1-defence.md` (P1-A for the shared modules, P1-C for how a large function was cut and composed) and `p1-bytecode-map.md` (what a map is).
+4. `PROVING.md`, "Mechanics that worked" and the pitfalls after it: they hold on the faithful image.
+5. Your function's legacy contract (`Rv64mc/Spec/…`) and Model function, and the legacy proof (`Rv64mc/Proof/…`) for its loop invariants' shape; its row in `status.md`.
+6. Two finished faithful proofs close to yours: `ProofF/BytecodeNew/` for an allocating function with loops, `ProofF/Drop/DropGlueVecVecForm/` for a drop, `ProofF/Alloc/` for leaves.
+
+## 1. Environment
+
+- Your worktree and branch are in your brief, branched from `formal/rv64mc-faithful`. Seed its `.lake` from `leanVM-t11/formal/rv64mc/.lake` with `cp -a` before your first build, so that nothing large is rebuilt from scratch; never build the legacy `Rv64mc.Proof`, `Rv64mc.Table` or `Rv64mc.Final` trees.
+- Never `lake clean`, never delete `.lake`, `Rv64mc/Gen`, `Rv64mc/GenF` or `out/`, never run `scripts/regen.sh`.
+- Never edit `Rv64mc/Core/`, `Rv64mc/Tactic/` (they rebuild everything), `Rv64mc/Model/` (frozen), `Rv64mc/GenF/` (generated), the legacy `Spec/`, `Proof/`, `Table/`, `Final/`, or `EndStatement.lean`. `Rv64mc/CoreH/`, `Rv64mc/TacticH/` and `Rv64mcFaithful/ProofF/Shared/` change only through the lead: propose the change in your defence.
+- Never change git config, never push, merge or rebase.
+
+## 2. Contract shapes, and when to use which
+
+All are in `Rv64mc/CoreH/Contract.lean`, over `HoldsTH` with a write set `W`. `Pre` and `Post` take the ghost `live`, `own` and `τ` as their first arguments.
+
+| shape | use it when the function | heap post | stop |
+| --- | --- | --- | --- |
+| plain `HoldsTH` with `W := StackW env sp Out` (the shape of `MemsetH`, `KeccakH`) | reaches no allocator call | none needed: the caller keeps `AllocAt` by `allocAt_keep` when `Out` misses the allocator's static and the live blocks | `False`, or the exact panic stop below |
+| `ScopedTH` | allocates and frees everything it allocates, returns no heap block and frees none it is given | `live' = live`, drift 0 | `HeapStop` at its peak `P` |
+| `ContractTH` | returns a block, regrows one it is given (`&mut Vec`), or frees one it is given (`own`) | `HeapPost` at drift `D`, the live set named (section 4) | `HeapStop` at `P` |
+| `ScopedH`, `ContractH` (under `Room`) | only where the total form needs a model lemma that does not exist (a sort loop, as in `Bytecode::new`, or a drift that only `Room` bounds, as `newContractTH_image`'s); say why in the defence | as above | none under `Room` |
+
+- **Default to the total form** (`ContractTH`, `ScopedTH`). The no-abort form follows from it: under `Room` at `P`, `HeapStop` cannot fire (`ContractTH.toH`, `ScopedTH.toH`, which batch I adds to `CoreH`).
+- **Exact stops.** `HeapStop` says `a0 = 2` only without `Room`. If the Rust can panic on inputs that meet `Pre` (an index out of bounds on announced data), the stop is `a0 = 2 ∧ (¬ Room ∨ <the Model fails>)` exactly, in batch I's exact-stop shape, never a bare `a0 = 2`. Prefer a `Pre` that excludes the panic where the caller can establish it.
+- **Calls** go through `ContractTH.call`, `ScopedTH.call` (and `ContractH.call`, `ScopedH.call`) and the allocator site lemmas `alloc_site`, `alloc_site_err`, `dealloc_site` (`ProofF/Heap/Step.lean`), with the sealed posts read by `ProofF/Heap/Sealed.lean`'s `…_some`/`…_none` lemmas. Use `rv_autoTH`, `rv_symTH`, `rv_closeTH` (`TacticH/SymTH.lean`), not `rv_autoT`.
+- **`need`** is the generated stack need (`GenF/Needs.lean`); state the image theorem for every `need` at least it.
+
+## 3. Exact Model posts, two-sided
+
+Every post is the Model's value, case by case on the Model, so that `CompleteVerdict` can use it:
+
+- A function returning `Result`: `match <Model.f args>.run t with | some (v, t') => <Ok tag> ∧ <v at the result> ∧ TranscriptAtH … t' | none => <Err tag>`. The tag is pinned in both cases. `Err` exactly when the Model fails.
+- A function returning a plain value whose mirror is `Option` (`none` only where the Rust panics): `∀ v, Model = some v → result = v`, with the exact panic stop of section 2.
+- A `collect::<Result<…>>` (`GenericShunt`): its residual exactly, `Err` stored iff the Model's `mapM` fails.
+- Never the soundness-only form "binary `Ok` → Model `some`". A post that cannot be two-sided needs the lead's approval and a note under `status.md`'s table.
+- Reuse the legacy `Spec/` post where it is Env-free (import it); otherwise restate it over `EnvH` and the `Shared/Repr` predicates, in your area's `Defs.lean`, with a docstring citing the legacy module. On the Model side, a new mirror step gets its `Comp` lemma next to its `SimR` (`Model/Transcript.lean`'s `Comp.bind` composes them), in a faithful module, never in `Model/`.
+
+## 4. Heap posts, provenance, peaks and drifts
+
+- **Summary, not trace.** The heap post is `HeapPost ae live own τ D (Spec …)`: some ghost allocator in memory with live set `live'` a `PostRel` of `live`. Name `live'` exactly as a list expression, `live' ~ bufs ++ live.diff own` (or `live' = live` when scoped), not as the allocator's trace. An exact trace (`P1`'s `newFullT`) only where summaries compound, and only with the lead's agreement.
+- **Provenance clause.** Every block a contract returns or regrows is named in `bufs`, is in `live'`, and is fresh or recycled: `b ∉ live ∨ b ∈ own` (review F1, R2-1). The representation predicate of the result takes those blocks as arguments, so the caller can hand them to a later call (`HeapPost.trans`'s side condition) or free them (`deallocPreC_of_allocAt`). An empty `Vec` owns no block.
+- **A consumed block** is in `own`, and the post says it is gone from `live'`; a drop also says no owned block remains (`DropSpecT`'s form).
+- **`P` and `D`** are `Nat` functions of the arguments (and of the announced shape), charging `alignSize` for every allocation (`heap-framework.md` 4.3), never raw sizes. `P` is the room the function needs above `τ` (`Room ae τ P`); `D` bounds the ends of the blocks it leaves live. Growth loops are charged geometrically (capacity at most twice the final length), never a full regrowth per push. A function with a row in `waves.md` section 6 also proves `<fn>P_le` at its allowance, in `<Area>/<Fn>Budget.lean`.
+- **Satisfiable.** A peak that compounds can exceed `2^64` and make a contract vacuous (`FlushesKeccakB.preB_false` in the old campaign). With each image theorem, show the peak below the heap at the shapes `walk` checks, or below `2^30`.
+
+## 5. Fuzz each contract first
+
+Before proving a contract, refute it if you can, with `campaign/faithful/contract-fuzz/`:
+
+- `capture.py <fn>`: every dynamic call of the function on the fixtures (honest, flipped, truncated, and random stream flips); checks `Pre` at every call (if it fails at one, the contract is vacuous there: fix the contract, not the site), the post (functional value against the reference, frame, heap post against the shadow `llff.py` heap, provenance, drift at most `D`, top at most `τ + P`) and the stop.
+- A random-state mode in `fuzz.py` for leaves and for states the fixtures do not reach (empty vectors, extreme lengths, the `Err` paths).
+- A contract is fuzzed when every dynamic call on the fixtures passed, a random-state run of at least 2,000 cases passed where the function has a leaf's interface, and one deliberate mutation of the contract or the reference was caught. Commit the mode and its log (`run_<fn>_<seed>.log`); cite the command and its last line in the defence.
+- A cut predicate of a map is checked the same way, at its program counter, before a part uses it.
+
+## 6. Cutting, heartbeats, kernel pitfalls
+
+- **Parts of 100 to 150 instructions and at most 8 calls**, cut at loop heads and after calls; each part a theorem from a cut predicate (frame slots, live set, the Model's state so far) to the next. One executor run's cost grows much faster than its length (116 instructions in 4 s, 625 in 535 s). Functions over 500 instructions get a map first (`campaign/faithful/maps/<fn>.md`).
+- **Every declaration under 1M heartbeats.** Over it, cut smaller. Measure with `#count_heartbeats in` under `set_option Elab.async false` in a scratch copy (if importing it makes the file run for many minutes, bisect `maxHeartbeats` instead, as P1-B2 did). Raise per declaration only, to about 1.5 times the measured use, with the reason beside it (`set_option maxHeartbeats 360000 in -- one executor run: 130 instructions, 6 calls`) and the measured use in the commit message and the defence (`AGENTS.md`: no measurement in a comment). Never copy a limit.
+- **Pitfalls** (`PROVING.md` has the list): no `simp` with `BitVec.toNat_ofNat` on a literal near `2^64` (kernel deep recursion; use `toNat_neg`/`toNat_add_neg'` with `rfl`, P1-B1); closed `Nat` sums of budget constants as functions of their atoms, never unfolded under `omega`; `clear` a branch's bit-vector equation before the next `rv_symTH`; no blanket `simp` over register files after a call; never `try rv_closeT`; large facts hidden as `True → P` during executor runs.
+- Split a long proof across modules so that Lake caches the finished parts.
+
+## 7. Modules, sharing, trust
+
+- **Location:** `Rv64mcFaithful/ProofF/<Area>/`, `<Area>` one of `Mem`, `Hash`, `Transcript`, `Runtime`, `Field`, `Multilinear`, `Whir`, `StackedOpening`, `RingSwitch`, `Bus`, `Bytecode`, `Keccak`, `Layout`, `Drop`, `Walk`, `Main`. Per function: `<Fn>/Defs.lean` (contract, cut predicates), `<Fn>/<Part>.lean`, `<Fn>.lean` (composition, `total`), `<Fn>Image.lean` (`total_image`, axiom pins). Frozen statements and shared representations live in `ProofF/Shared/`.
+- **Shared modules, never a copied helper.** Before writing a lemma, search `ProofF/Shared/`, `ProofF/Heap/`, `Rv64mc/CoreH/`, `Rv64mc/Heap/` and the merged tracks' modules. A helper another track could use goes in `ProofF/Shared/Lemmas/<topic>.lean` in its own commit, named in your defence; the lead deduplicates at merge. Import a legacy `Spec/` or `Proof/` lemma rather than copy it, and say so in the defence.
+- **Frozen statements** (`waves.md` section 2): prove them exactly as stated. A contract you find false or unusable: stop, show it (a `capture.py` run, or a concrete run checked by the kernel as `DeallocateCex` is), propose the corrected statement in your defence and tell the lead (`waves.md` 2.4). Never weaken your own statement to dodge a callee's.
+- **Trust:** no `sorry`, `admit`, `axiom`, `native_decide`, `bv_decide`, `implemented_by`. Every image theorem and every theorem of a frozen contract's type carries `/-- info: '…' depends on axioms: [propext, Classical.choice, Quot.sound] -/ #guard_msgs in #print axioms …`. An image theorem's hypotheses are only environment facts and callees' frozen contracts; list them in `status.md`.
+
+## 8. Builds and the host
+
+- From `formal/rv64mc` of your worktree, every Lean command through the slot script, with a timeout:
+
+  ```bash
+  export LEAN_SLOT_DIR=/tmp/rv64mc-lean-slots LEAN_SLOT_MIN_FREE=60 LEAN_SLOTS=6
+  campaign/scripts/lean-slot.sh --timeout 1800 lake build Rv64mcFaithful.ProofF.<Area>.<Mod>; echo rc=$?
+  ```
+
+  Build the changed modules only, never the whole tree (the lead runs one full build at each merge). Check the exit status before anything that depends on it; never chain a commit after a piped build.
+- Before a heavy build (a module importing a large function's parts, or over 4 GB), check `free -g`; while `available` is under 60 GB, wait (`lean-slot.sh` does with `LEAN_SLOT_MIN_FREE=60`). At most two heavy builds per agent at once.
+- Background work: start it with `&`, keep its PID, `wait $pid`. Never `until ! pgrep -f …` (it matches itself and hangs). Leave nothing running when you finish: no Lean process, no build, no fuzzer.
+- If a build runs much longer than its module should, inspect it (`ps -o pid,etime,args`, the log, a lock it waits on, a library rebuilt that should have come from the cache), kill it and fix the cause.
+
+## 9. Commits
+
+- One commit per finished function (contract, parts, composition, image theorem, its `status.md` row), or one per small batch of small functions; never one per part or helper. Amend or squash your own fix-ups into the commit they fix, before review.
+- Conventional title (`feat(formal): rv64mc faithful <fn> at the image (wave <track><n>)`), body with the measurements (heartbeats, check times, lines), ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. If git has no identity, use `git -c user.name=scaraven -c user.email=sc4raven@gmail.com commit …`; never change config. Never push.
+- Before each commit: the new modules build (rc 0) with no warning from them, the axiom pins pass, `git status` shows nothing unintended.
+
+## 10. The ledger: `campaign/faithful/status.md`
+
+One contiguous table, one row per template `main` reaches (and `_start`), pre-filled by batch I and sorted by track, wave, height. Edit only your rows; add or remove rows never (the lead does); notes go after the table, never between rows. Columns:
+
+| column | content |
+| --- | --- |
+| `function` | the `GenF.Idx.` suffix, in backticks |
+| `track` | `T`, `F`, `W`, `B`, `K`, `L`, `E`, or `P1` for proved before phase P |
+| `wave` | the track's wave number |
+| `instr` | instructions (`inventory.md`) |
+| `be` | back-edges |
+| `heap` | `none`, `scoped`, `alloc` or `consume` |
+| `contract` | the `def` (`ClmulC`, …) and its module |
+| `state` | `todo`, `frozen`, `fuzzed`, `parts i/n`, `proved` (over the template, callee contracts as hypotheses), `image` (at the image, only frozen callee contracts and environment facts open), `closed` (only environment facts open) |
+| `theorem` | the image theorem's full name |
+| `open` | the hypotheses the image theorem still takes, comma-separated, or `env` |
+| `commit` | the short hash of the function's commit |
+
+Example row: `` | `Verifier.Field.Clmul` | F | 1 | 273 | 0 | none | `ClmulC` (`Shared/Contracts/Field`) | image | `Field.Clmul.total_image` | env | `<hash>` | ``
+
+## 11. The defence
+
+Write `campaign/faithful/w<track><wave>-defence.md` (for example `wT1-defence.md`), in `REVIEW.md`'s form, and copy it to your run directory:
+
+- header: worktree, branch, base, head, the commits in between, the brief;
+- per decision: **What**, **Why** (and the alternative rejected), **Claims** (refutable), **Evidence** (the exact command and its output: builds with rc, axiom pins, fuzz runs, heartbeat measurements);
+- for each new contract: which call-site fact discharges each `Pre` conjunct (from `capture.py` and `sites2.py <name>` over `GenF`), and which caller uses each `Post` conjunct, inside its loops too;
+- every heartbeat raise with its measurement; every one-directional post (needs approval); every helper put in `Shared/`;
+- **Not done**, per function, with the obstacle; **Where to look hardest**.
+
+Stalled past about 45 minutes on one item: record it as not done with its obstacle, and go on to the next.
+
+## 12. Style
+
+- No em or en dashes anywhere. Lean, Python and shell lines at most 120 characters; Markdown prose one line a paragraph, never hard-wrapped (`AGENTS.md`).
+- Module docstrings (what it proves, main definitions, main results); comments only where necessary, never a measurement in a comment or docstring (it goes in the commit message).
+- Final message to the lead: head commit, what is done (theorems at the image), what is not (with obstacles), the defence's path.
