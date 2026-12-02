@@ -1,0 +1,1 @@
+cut_form_eval n=2000 seed=9501: H61=2445 HM=3923 HT=2878 HX=1031 HX (empty form)=536 MulBlock=2667 MulBlock excluded (Rd fails)=823 adversarial: cut not met=1468 ret=1567 stop=433

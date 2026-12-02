@@ -1,0 +1,14 @@
+capture.py --contracts try_map --mutate b1-trymap-swap --seed 9314 --jobs 4 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4.words
+mode contracts, contracts try_map, mutations b1-trymap-swap, cuts -, windows on, seed 9314, 4 runs
+run fibonacci-rate4: 16664 words, 114356401 steps, 64s, halt 0; allocations 8638, frees 8638
+run chain4-rate1: 38700 words, 184831937 steps, 108s, halt 0; allocations 11221, frees 11221
+run hint-rate4: 16152 words, 113321094 steps, 64s, halt 0; allocations 8592, frees 8592
+run unroll-rate4: 16664 words, 114169209 steps, 64s, halt 0; allocations 8641, frees 8641
+TryMapC: 4 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 4
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Bus.VerifyBusBalance (Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3) 8001b4f4 | None | Pre held: 4
+  [fibonacci-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001b4f4: claim 0 column or value differs; args bffff620 0 1 bffff780; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [chain4-rate1] post at Verifier.Bus.VerifyBusBalance ra 8001b4f4: claim 0 column or value differs; args bffff620 0 1 bffff780; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001b4f4: claim 0 column or value differs; args bffff620 0 1 bffff780; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [unroll-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001b4f4: claim 0 column or value differs; args bffff620 0 1 bffff780; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+summary: contracts try_map, 4 runs, 4 calls checked, 4 failures (Pre 0, other 4), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 108s (TryMapC 4 calls, Pre fails 0, other failures 4)

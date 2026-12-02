@@ -1,0 +1,55 @@
+capture.py --mode contracts --contracts merkle,sumcheck --mutate merkle-left-right --mutate sumcheck-claim-off --seed 841 --jobs 4 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1.words
+mode contracts, contracts merkle,sumcheck, mutations merkle-left-right,sumcheck-claim-off, cuts -, windows on, seed 841, 4 runs
+run hint-rate4: 16152 words, 113321094 steps, 112s, halt 0; allocations 8592, frees 8592
+run chain4-rate1: 38700 words, 184831937 steps, 239s, halt 0; allocations 11221, frees 11221
+run fibonacci-rate4: 16664 words, 114356401 steps, 111s, halt 0; allocations 8638, frees 8638
+run wots-walk-rate1: 38700 words, 184586010 steps, 225s, halt 0; allocations 11213, frees 11213
+MerkleC: 12 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 24
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 800061f8 | slot caller stack; transcript caller stack; root caller stack; queries heap block (230); leaf_words 64; checked 1; err | Pre held: 2
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 800061f8 | slot caller stack; transcript caller stack; root caller stack; queries heap block (33); leaf_words 32; checked 1; err | Pre held: 2
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 800061f8 | slot caller stack; transcript caller stack; root caller stack; queries heap block (56); leaf_words 64; checked 1; err | Pre held: 2
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 800061f8 | slot caller stack; transcript caller stack; root caller stack; queries heap block (60); leaf_words 32; checked 1; err | Pre held: 2
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 80007170 | slot caller stack; transcript caller stack; root caller stack; queries heap block (27); leaf_words 32; checked 1; err | Pre held: 2
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Transcript.Merkle) 80007170 | slot caller stack; transcript caller stack; root caller stack; queries heap block (42); leaf_words 32; checked 1; err | Pre held: 2
+  [hint-rate4] post at Verifier.VerifyStackedOpening ra 800061f8: Err slot; args bffff770 bffff928 bffffa90 4000; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [hint-rate4] heap at Verifier.VerifyStackedOpening ra 800061f8: returned blocks are not bufs; args bffff770 bffff928 bffffa90 4000; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [hint-rate4] post at Verifier.VerifyStackedOpening ra 800061f8: Err slot; args bffff770 bffff928 bffffa90 2000; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [hint-rate4] heap at Verifier.VerifyStackedOpening ra 800061f8: returned blocks are not bufs; args bffff770 bffff928 bffffa90 2000; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [hint-rate4] post at Verifier.VerifyStackedOpening ra 80007170: Err slot; args bffff770 bffff928 bffffa90 1000; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [hint-rate4] heap at Verifier.VerifyStackedOpening ra 80007170: returned blocks are not bufs; args bffff770 bffff928 bffffa90 1000; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [chain4-rate1] post at Verifier.VerifyStackedOpening ra 800061f8: Err slot; args bffff770 bffff928 bffffa90 800; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [chain4-rate1] heap at Verifier.VerifyStackedOpening ra 800061f8: returned blocks are not bufs; args bffff770 bffff928 bffffa90 800; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [chain4-rate1] post at Verifier.VerifyStackedOpening ra 800061f8: Err slot; args bffff770 bffff928 bffffa90 400; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [chain4-rate1] heap at Verifier.VerifyStackedOpening ra 800061f8: returned blocks are not bufs; args bffff770 bffff928 bffffa90 400; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [chain4-rate1] post at Verifier.VerifyStackedOpening ra 80007170: Err slot; args bffff770 bffff928 bffffa90 200; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+  [chain4-rate1] heap at Verifier.VerifyStackedOpening ra 80007170: returned blocks are not bufs; args bffff770 bffff928 bffffa90 200; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening
+SumcheckC: 148 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 148
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.Transcript.Sumcheck) 80007318 | slot caller stack; transcript caller stack; equalities heap block (2, nn); count 3; ok | Pre held: 4
+    Verifier.Bus.TableSumcheck (Verifier.Transcript.Sumcheck) 80017b00 | slot caller stack; transcript caller stack; equalities heap block (9, nnnnnnnn); count 4; ok | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (10, ssssssss); count 5; ok | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (12, ssssssss); count 5; ok | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (2, ss); count 5; ok | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (4, ssss); count 5; ok | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (6, ssssss); count 5; ok | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities heap block (8, ssssssss); count 5; ok | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 80019dfc | slot caller stack; transcript caller stack; equalities n=0 (0, ); count 5; ok | Pre held: 4
+    Verifier.Bus.VerifyBusBalance (Verifier.Transcript.Sumcheck) 8001b684 | slot caller stack; transcript caller stack; equalities static (4, nnnn); count 3; ok | Pre held: 4
+    Verifier.Keccak.VerifyLayer (Verifier.Transcript.Sumcheck) 80021ad8 | slot caller stack; transcript caller stack; equalities heap block (6, ssssss); count 3; ok | Pre held: 48
+    Verifier.Keccak.VerifyLayer (Verifier.Transcript.Sumcheck) 80021b14 | slot caller stack; transcript caller stack; equalities static (11, nnnnnnnn); count 4; ok | Pre held: 48
+    Verifier.Keccak.VerifyKeccak (Verifier.Transcript.Sumcheck) 800230f8 | slot caller stack; transcript caller stack; equalities static (4, nnnn); count 3; ok | Pre held: 4
+    Verifier.Keccak.Open (Verifier.Transcript.Sumcheck) 800238a0 | slot caller stack; transcript caller stack; equalities heap block (6, nnnnnn); count 3; ok | Pre held: 8
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 80019dfc: claim differs; args bffff620 bffff928 10541d7c058a3f 48623d3c10e4df33; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 80019dfc: claim differs; args bffff620 bffff928 44706f967a951bd1 da92a67320c0c8aa; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 80019dfc: claim differs; args bffff620 bffff928 66361b7ce0deb511 481a8989ddfdd194; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 80019dfc: claim differs; args bffff620 bffff928 4afc1796e3738184 c3babd9df6a5a3ed; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 80019dfc: claim differs; args bffff620 bffff928 14222cac6425fbd2 2491edd0985c52ad; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 80019dfc: claim differs; args bffff620 bffff928 54829c7e4e24faf8 2d35ff217dacafa7; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 80019dfc: claim differs; args bffff620 bffff928 83634d4c6a1e6750 b74a7c7ecd081cbf; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001b684: claim differs; args bffff620 bffff928 ba6dffd10a950386 4bcd98535a3bf0f2; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.TableSumcheck ra 80017b00: claim differs; args bffff788 bffff928 69a9732eb57eff08 1bce5637349d2bdb; stack Start > Main > Verifier.Walk > Verifier.Bus.TableSumcheck
+  [hint-rate4] post at Verifier.Keccak.VerifyLayer ra 80021ad8: claim differs; args bfffebb0 bffff928 803c567c8c0cdce1 522320b7a234cba9; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak > Verifier.Keccak.VerifyLayer
+  [hint-rate4] post at Verifier.Keccak.VerifyLayer ra 80021b14: claim differs; args bfffebb0 bffff928 f0eeb935cebec527 da8d2e6d0f38bfec; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak > Verifier.Keccak.VerifyLayer
+  [hint-rate4] post at Verifier.Keccak.VerifyLayer ra 80021ad8: claim differs; args bfffebb0 bffff928 3d11ba21a3a26cb6 8ec3bb3bed66d901; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak > Verifier.Keccak.VerifyLayer
+summary: contracts merkle,sumcheck, 4 runs, 160 calls checked, 172 failures (Pre 0, other 172), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 239s (MerkleC 12 calls, Pre fails 0, other failures 24; SumcheckC 148 calls, Pre fails 0, other failures 148)

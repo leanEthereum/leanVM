@@ -3,9 +3,9 @@
 
   The second `counting_sort`'s `starts` in `Bytecode::new`'s `block_members` (labels 603 to 625, region R13), over
   abstract values: `8 (n + 2)` bytes (`n` the block's length) allocated by the inlined `GlobalAlloc::alloc`
-  (`allocate_first_fit`, `halt` on `Err`, `used` raised; `ProofF.Heap.alloc_site`, exact: the run stops only where
-  `galloc` fails) and zeroed (`memset`), to the count loop's head (label 626) or, with the `d = 0` flag set, to the
-  prefix sums (label 641).
+  (`allocate_first_fit` through its site contract `AffSpecT.site`, `halt` on `Err`, `used` raised; exact: the run
+  stops only where `galloc` fails) and zeroed (`memset`), to the count loop's head (label 626) or, with the `d = 0`
+  flag set, to the prefix sums (label 641).
 
   ## Main definitions
 
@@ -18,6 +18,7 @@
 
 import Rv64mcFaithful.ProofF.BytecodeNew.Members.Defs
 import Rv64mcFaithful.ProofF.BytecodeNew.Members.RunOrder
+import Rv64mcFaithful.ProofF.Auto.Site
 
 namespace Rv64mc.ProofF.BytecodeNew.Members
 
@@ -25,6 +26,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Heap.B
 open Rv64mc.Proof.Bytecode.StartsB (StartsAt starts_zero)
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT AffPre AffPost AffW HolesOk)
 open Rv64mc.GenF.Verifier.Bytecode.Bytecode.New (Link tmpl)
+open Rv64mc.ProofF.Auto (AllocAtS AffNew AffErr allocAt_frame keepA_out)
 
 /-- **After `starts`** (labels 626 and 641): `starts` at `S` (in `s11`; its size in `s8`, `n + 2` in `s9`), zero,
 in use besides `lv`; `a1`, `a2` the order's size and pointer; the memory since `M` written only in the result slots
@@ -80,99 +82,62 @@ theorem starts_run {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {n
   have hge := hw.heap_ge
   have hlay := env.layout
   have hss := env.stat_le_stack
-  have ha := F.haff g.list.holes
+  have e9 : (R .x9).toNat = env.alloc.heap := by rw [r9, I.heap]; rfl
+  have ha := F.haff.site F.hae (g := g) (lv := lv) le_rfl e9
   have hs := F.hset
   have hhalt := F.hhalt
-  have hHO := holesOk_of_canon hA.1.2.2.1
-  rw [hA.1.1, hA.1.2.1] at hHO
+  have hA' := AllocAtS.intro hA
   have e8 : (R .x8).toNat = env.alloc.heap + 8 := by rw [r8, I.heap]; rfl
-  have e9 : (R .x9).toNat = env.alloc.heap := by rw [r9, I.heap]; rfl
   have hsz : ((R .x18 + 2#64) <<< 3).toNat = 8 * (n + 2) := by
     rw [r18, size_eq hn, BitVec.toNat_ofNat]; omega
   have e176 : (sp + 176#64).toNat = sp.toNat + 176 := toNat_add_ofNat (by omega)
   have e184 : (sp + 184#64).toNat = sp.toNat + 184 := toNat_add_ofNat (by omega)
   have e192 : (sp + 192#64).toNat = sp.toNat + 192 := toNat_add_ofNat (by omega)
   have e200 : (sp + 200#64).toNat = sp.toNat + 200 := toNat_add_ofNat (by omega)
-  have hHA : HolesAt (memNat M) 0 8 ((R .x8).toNat + 8) g.list.holes := by
-    have := hA.2.2.2.2.2.2
-    rw [I.so, I.no, I.fn] at this
-    rw [e8]; exact this
+  have s8 : (sp + 176#64 + 8).toNat = sp.toNat + 184 := by rw [BitVec.toNat_add, e176]; simp; omega
+  have s16 : (sp + 176#64 + 16).toNat = sp.toNat + 192 := by rw [BitVec.toNat_add, e176]; simp; omega
+  have hla := le_alignSize (8 * (n + 2))
   rv_introT r2
   rv_symTH hp stop [1252, 1282] with [hL] using [ha, hs, hhalt]
-  all_goals try first
-    | exact hHO.1
-    | exact hHO.2
-    | exact ⟨1, rfl⟩
-    | (rw [hsz]; omega)
-    | (rw [e8]; omega)
-  -- the halt, where the allocation fails
-  · intro fr st r' m' h2 hacc
-    have hn' := alloc_site_err (s8 := sp + 184#64) (regs := updReg (Tactic.rf (R .x0) L.s19.hi sp (R .x3) (R .x4)
-      (R .x5) (R .x6) (R .x7) (R .x8) (R .x9) (sp + 176#64) (R .x8) (8#64) ((R .x18 + 2#64) <<< 3) (R .x14) (R .x15)
-      (R .x16) (R .x17) (R .x18) (R .x19) (R .x20) (R .x21) (R .x22) (R .x23) ((R .x18 + 2#64) <<< 3) (R .x18 + 2#64)
-      (R .x26) (R .x27) (R .x28) (R .x29) (R .x30) (R .x31)) .x1 (L.base + 2444#64)) (M := M) (r' := r1) ⟨1, rfl⟩
-      hret1_16
-      (by simp only [updReg_apply, reduceCtorEq, ite_false, Tactic.rf]; omega) hc
-    simp only [updReg_apply, reduceCtorEq, ite_false, Tactic.rf] at hn'
-    rw [hsz] at hn'
-    exact hstop hn' fr st r' m' h2 hacc
+  · exact fun fr st r' m' h2 =>
+      hstop (by rw [← hsz]; exact AffErr.of_eq hret1_16 (by rw [e184, e176]) hc) fr st r' m' h2
   all_goals
-    obtain ⟨S, g', hga, hS, hA1, hfr, -, ⟨hSb, hSt1, hS8⟩, -⟩ := alloc_site (sp := sp + 200#64) (r' := r1)
-      (offs_of_image F.hae) hA le_rfl (by simp only [updReg_apply, reduceCtorEq, ite_false, Tactic.rf]; omega)
-      (by simp only [updReg_apply, reduceCtorEq, ite_false, Tactic.rf]; omega)
-      (by simp only [updReg_apply, reduceCtorEq, ite_false, Tactic.rf]; omega)
-      ⟨1, rfl⟩ hret1_14 hret1_16 (s8 := sp + 184#64)
-      (by simp only [updReg_apply, reduceCtorEq, ite_false, Tactic.rf]; omega) (by assumption) e9
-      (s := sp + 192#64) (by simp only [updReg_apply, reduceCtorEq, ite_false, Tactic.rf]; omega) rfl
-    simp only [updReg_apply, reduceCtorEq, ite_false, Tactic.rf] at hga hS hA1 hfr hSt1
-    rw [hsz] at hga hA1 hfr hSt1
-  all_goals try first
-    | (rw [hS]; omega)
-    | (rw [hS, hsz]; have := le_alignSize (8 * (n + 2)); omega)
+    obtain ⟨q, g', hN⟩ := AffNew.of_ne hret1_16 (by rw [e184, e176]) (by assumption)
+    rw [hsz] at hN
+    have hq := hN.ptr (sp + 176#64) rfl
+    have hD := hN.done (sp + 192#64) (by rw [e192, e176])
+  · rw [hq]; exact hD.lo
+  · rw [hq, hsz]; have := hD.hi; omega
+  · rw [hq]; exact hD.al8
   all_goals
-    have t8 : (8#64 : Word).toNat = 8 := rfl
-    rw [t8, ← hS] at hga
-    rw [← hS] at hfr hSb hSt1 hS8 hA1
-    have hla := le_alignSize (8 * (n + 2))
+    rw [← hq] at hD
     have hblk : ∀ a : Word, blkW (m1.getMem (sp + 176#64)).toNat ((R .x18 + 2#64) <<< 3).toNat a →
         (⟨(m1.getMem (sp + 176#64)).toNat, alignSize (8 * (n + 2))⟩ : Hole).Mem a.toNat := fun a ha => by
       unfold blkW at ha; rw [hsz] at ha; simp only [Hole.Mem, Hole.stop]; omega
-    have hin := fun a ha => in_blk (sp := sp) (E := lv) hA1 (List.mem_cons_self ..) hfr
-      (fun b hb => List.mem_cons_of_mem _ hb) (by omega) (hblk a ha)
-    have hA3 := allocAt_keep' hA1 hret3_14 fun a ha => by
+    have hA3 := allocAt_frame hD.mem hret3_14 fun a ha => by
       rcases ha with ⟨h1, h2⟩ | ha
-      · refine ⟨by omega, fun c hc hm => ?_⟩
-        have := hA1.1.2.2.1.hole c hc
-        rw [hA1.1.2.1] at this
-        simp only [Hole.Mem, Hole.stop] at hm this; omega
-      · obtain ⟨-, -, h3, h4, -⟩ := hin a ha
-        exact ⟨h3, h4⟩
+      · exact keepA_out hD.mem.1 (by omega)
+      · exact hD.keepA (hblk a ha)
     have hF3 : FrameW (fun a => (sp.toNat + 0xb0 ≤ a.toNat ∧ a.toNat < sp.toNat + 0xc8) ∨ StepW env lv sp a) M m3 := by
       refine FrameW.trans (FrameW.setMem (FrameW.mono hret1_14 fun a ha => ?_) (.inr (StepW.static (by omega)
         (by omega)))) hret3_14 fun a ha => ?_
-      · rcases affW_sub (sp := sp) (heap := env.alloc.heap) rfl
-          (by simp only [updReg_apply, reduceCtorEq, ite_false, Tactic.rf]; exact r8) e176 (by omega) (by omega)
-          ha with h | h | ⟨c, hc, hm⟩
-        · exact .inl ⟨by omega, by omega⟩
-        · exact .inr (StepW.static (by omega) (by omega))
-        · have := hole_free hA.1 hc hm
-          exact .inr (StepW.free this.1 this.2.1 this.2.2)
+      · rcases ha with h | h | h | h
+        · exact .inr h
+        · subst h; exact .inl ⟨by omega, by omega⟩
+        · subst h; exact .inl ⟨by omega, by omega⟩
+        · subst h; exact .inl ⟨by omega, by omega⟩
       · rcases ha with ⟨h1, h2⟩ | ha
         · exact .inr (StepW.stack h1 h2)
-        · obtain ⟨-, -, -, -, h5⟩ := hin a ha
-          have hm := hblk a ha
-          simp only [Hole.Mem, Hole.stop] at hm
-          exact .inr (StepW.free (by omega) (by omega) fun b hb => h5 b (List.mem_cons_of_mem _ hb)
-            fun e => hfr (e ▸ hb))
+        · exact .inr (hD.stepW (hblk a ha))
     have hst3 : StartsAt (n + 1) m3 (m1.getMem (sp + 176#64)) (fun _ => 0) :=
-      starts_zero hS8 (by omega) fun k hk => by rw [hret3_16 k (by rw [hsz]; omega)]; rfl
+      starts_zero hD.al8 (by have := hD.hi; omega) fun k hk => by rw [hret3_16 k (by rw [hsz]; omega)]; rfl
     first
-      | refine hk1 _ _ _ _ hga ?_ (by assumption)
-      | refine hk2 _ _ _ _ hga ?_ (by assumption)
+      | refine hk1 _ _ _ _ hD.eq ?_ (by assumption)
+      | refine hk2 _ _ _ _ hD.eq ?_ (by assumption)
     exact ⟨rfl, by simp only [Tactic.rf]; rw [r18, size_eq hn],
       by simp only [Tactic.rf]; rw [r18]; exact (BitVec.ofNat_add n 2).symm,
-        rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hA3, hfr, hSb, hSt1, hS8, hst3, hF3, hret3_15,
-        by rw [hret3_17, MachineState.code_setMem, hret1_17]⟩
+        rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hA3, hD.fresh, hD.lo, hD.hi, hD.al8, hst3, hF3,
+        hret3_15, by rw [hret3_17, MachineState.code_setMem, hret1_17]⟩
 
 end Rv64mc.ProofF.BytecodeNew.Members
 

@@ -1,0 +1,120 @@
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar run halt2 ok
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar run halt2 ok
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar run halt2 ok
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar run halt2 ok
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar run halt2 ok
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+FAIL nextscalar sponge
+nextscalar 200 seed 831 mut [('FAIL', 119), ('ok err', 81)] 1s

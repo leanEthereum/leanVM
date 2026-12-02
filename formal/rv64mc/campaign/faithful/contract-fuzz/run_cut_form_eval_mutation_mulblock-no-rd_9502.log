@@ -1,0 +1,195 @@
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 0 1
+FAIL H61 0
+FAIL HX 1 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 0
+FAIL HT 1
+FAIL HM 1 0
+FAIL HM 1 1
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 1 2
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 1
+FAIL HT 2
+FAIL HM 2 0
+FAIL H61 2
+FAIL HT 3
+FAIL HM 3 0
+FAIL HM 3 1
+FAIL HM 3 2
+FAIL H61 3
+FAIL HX 4 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 0 1
+FAIL HM 0 2
+FAIL H61 0
+FAIL HX 1 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 0
+FAIL HX 1 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 2
+FAIL HT 3
+FAIL HM 3 0
+FAIL H61 3
+FAIL HX 4 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 0
+FAIL HT 1
+FAIL HM 1 0
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 1 1
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 1
+FAIL HT 2
+FAIL HM 2 0
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 2 1
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 2 2
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 2
+FAIL HT 3
+FAIL HM 3 0
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 3 1
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 3
+FAIL HX 4 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 0 1
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 0 2
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 0
+FAIL HX 1 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 1 1
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 1
+FAIL HT 2
+FAIL HM 2 0
+FAIL HM 2 1
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 2 2
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 2
+FAIL HT 3
+FAIL HM 3 0
+FAIL HM 3 1
+FAIL H61 3
+FAIL HX 4 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 0 1
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 0
+FAIL HT 1
+FAIL HM 1 0
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 1 1
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 1 2
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 1
+FAIL HT 2
+FAIL HM 2 0
+FAIL HM 2 1
+FAIL HM 2 2
+FAIL H61 2
+FAIL HT 3
+FAIL HM 3 0
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 0
+FAIL HX 1 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 0 2
+FAIL H61 0
+FAIL HT 1
+FAIL H61 1
+FAIL HX 2 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 2
+FAIL HT 3
+FAIL HM 3 0
+FAIL H61 3
+FAIL HX 4 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 0
+FAIL HX 1 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 0
+FAIL HT 1
+FAIL H61 1
+FAIL HX 2 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 0 1
+FAIL H61 0
+FAIL HT 1
+FAIL HM 1 0
+FAIL HM 1 1
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 1
+FAIL HT 2
+FAIL HM 2 0
+FAIL H61 2
+FAIL HT 3
+FAIL HM 3 0
+FAIL H61 3
+FAIL HX 4 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 1 1
+FAIL H61 1
+FAIL HT 2
+FAIL HM 2 0
+FAIL H61 2
+FAIL HT 3
+FAIL HM 3 0
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 3 1
+FAIL HM 3 2
+FAIL H61 3
+FAIL HX 4 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 0 2
+FAIL H61 0
+FAIL HT 1
+FAIL HM 1 0
+FAIL HM 1 1
+FAIL HM 1 2
+FAIL H61 1
+FAIL HX 2 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 0
+FAIL HT 1
+FAIL HM 1 0
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 1 1
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 1
+FAIL HT 2
+FAIL H61 2
+FAIL HT 3
+FAIL H61 3
+FAIL HX 4 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 0 1
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 0 2
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 0
+FAIL HX 1 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 3
+FAIL HX 4 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 0
+FAIL HX 1 False
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 0 1
+FAIL MulBlock conclusion with its hypotheses met
+FAIL HM 0 2
+FAIL MulBlock conclusion with its hypotheses met
+FAIL H61 0
+FAIL HX 1 False
+cut_form_eval n=400 seed=9502: FAIL=194 H61=497 HM=776 HT=593 HX=208 HX (empty form)=96 MulBlock=680 adversarial: cut not met=188 ret=304 stop=96

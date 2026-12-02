@@ -1,0 +1,32 @@
+capture.py --contracts k1drops --mutate drops-own-short --seed 903 --jobs 8 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1.words
+mode contracts, contracts k1drops, mutations drops-own-short, cuts -, windows on, seed 903, 3 runs
+run chain4-rate1: 38700 words, 184831937 steps, 551s, halt 0; allocations 11221, frees 11221
+run hash-heap-chain-rate3: 19077 words, 122186372 steps, 393s, halt 0; allocations 8961, frees 8961
+run wots-walk-rate1: 38700 words, 184586010 steps, 553s, halt 0; allocations 11213, frees 11213
+ClaimDropC: 6 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 12
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Keccak.VerifyKeccak (Core.Ptr.DropGlueClaim) 800235f8 | None | Pre held: 3
+    Verifier.Keccak.VerifyKeccak (Core.Ptr.DropGlueClaim) 80023604 | None | Pre held: 3
+  [chain4-rate1] heap at Verifier.Keccak.VerifyKeccak ra 800235f8: frees a block in use at entry that it does not own; args bfffef08 40 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak
+  [chain4-rate1] heap at Verifier.Keccak.VerifyKeccak ra 800235f8: consume; args bfffef08 40 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak
+  [chain4-rate1] heap at Verifier.Keccak.VerifyKeccak ra 80023604: frees a block in use at entry that it does not own; args bfffeeb0 6400 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak
+  [chain4-rate1] heap at Verifier.Keccak.VerifyKeccak ra 80023604: consume; args bfffeeb0 6400 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak
+  [hash-heap-chain-rate3] heap at Verifier.Keccak.VerifyKeccak ra 800235f8: frees a block in use at entry that it does not own; args bfffef08 40 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak
+  [hash-heap-chain-rate3] heap at Verifier.Keccak.VerifyKeccak ra 800235f8: consume; args bfffef08 40 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak
+  [hash-heap-chain-rate3] heap at Verifier.Keccak.VerifyKeccak ra 80023604: frees a block in use at entry that it does not own; args bfffeeb0 6400 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak
+  [hash-heap-chain-rate3] heap at Verifier.Keccak.VerifyKeccak ra 80023604: consume; args bfffeeb0 6400 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak
+  [wots-walk-rate1] heap at Verifier.Keccak.VerifyKeccak ra 800235f8: frees a block in use at entry that it does not own; args bfffef08 40 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak
+  [wots-walk-rate1] heap at Verifier.Keccak.VerifyKeccak ra 800235f8: consume; args bfffef08 40 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak
+  [wots-walk-rate1] heap at Verifier.Keccak.VerifyKeccak ra 80023604: frees a block in use at entry that it does not own; args bfffeeb0 6400 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak
+  [wots-walk-rate1] heap at Verifier.Keccak.VerifyKeccak ra 80023604: consume; args bfffeeb0 6400 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak
+VecPairsDropC: 3 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 6
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Walk (Core.Ptr.DropGlueVecTVecEVecEE) 80008a98 | None | Pre held: 3
+  [chain4-rate1] heap at Verifier.Walk ra 80008a98: frees a block in use at entry that it does not own; args bffffb40 3ae0 8 78000000; stack Start > Main > Verifier.Walk
+  [chain4-rate1] heap at Verifier.Walk ra 80008a98: consume; args bffffb40 3ae0 8 78000000; stack Start > Main > Verifier.Walk
+  [hash-heap-chain-rate3] heap at Verifier.Walk ra 80008a98: frees a block in use at entry that it does not own; args bffffb40 3ae0 8 78000000; stack Start > Main > Verifier.Walk
+  [hash-heap-chain-rate3] heap at Verifier.Walk ra 80008a98: consume; args bffffb40 3ae0 8 78000000; stack Start > Main > Verifier.Walk
+  [wots-walk-rate1] heap at Verifier.Walk ra 80008a98: frees a block in use at entry that it does not own; args bffffb40 3ae0 8 78000000; stack Start > Main > Verifier.Walk
+  [wots-walk-rate1] heap at Verifier.Walk ra 80008a98: consume; args bffffb40 3ae0 8 78000000; stack Start > Main > Verifier.Walk
+summary: contracts k1drops, 3 runs, 9 calls checked, 18 failures (Pre 0, other 18), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 553s (ClaimDropC 6 calls, Pre fails 0, other failures 12; VecPairsDropC 3 calls, Pre fails 0, other failures 6)
+exit 1
