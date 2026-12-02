@@ -6,26 +6,41 @@
 #   python3 -I capture.py [options] WORDS...
 #
 #   --mode census|contracts   default contracts
-#   --contracts a,b           among keccak, memcpy, memset, emul (default all)
+#   --contracts a,b           keys of `CONTRACTS` (default keccak, memcpy, memset, emul; also clone, main-stop, and
+#                             the negative control probe-main-nostop)
 #   --flips N --seed S        add N variants of each input, each with one random bit of a stream word flipped
 #   --jobs J                  inputs in parallel (default 1)
-#   --mutate NAME             a deliberate mutation (`contracts/`: keccak-out-heap, keccak-post-off1,
-#                             memcpy-post-off1, memset-out-short, emul-swap)
+#   --mutate NAME             a deliberate mutation, a negative control: in `contracts/` keccak-out-heap,
+#                             keccak-post-off1, memcpy-post-off1, memset-out-short, emul-swap, model-perturb,
+#                             clone-shape-none, clone-D-low, clone-P-low; here `MUTATIONS`
 #   --model                   check the contracts that have a Model route against Lean, once per batch
+#   --model-dir DIR           the Model route's Lean files (default ./capture-lean under the working directory)
+#   --no-windows              do not fault outside the statement's windows (`emu_fast.FastEmu.windows`)
 #   --cut NAME                a cut predicate (`CUTS`; `main-new` is the example)
 #   --waves PATH              waves.md for the census's comparison (default ../waves.md)
 #   --elf PATH                default ../../../out/genF.elf
 #
 # The input is loaded as the end statement's `Loaded` says: the words at `0x10000000`, their count in `a0`, the pc
-# at `_start` (which sets `sp`), every other register and word zero.
+# at `_start` (which sets `sp`), every other register and word zero. The emulator faults, as the statement's machine
+# stops, on a load or store outside the windows. The image's facts are read, not written here: the allocator's and
+# `halt`'s entries and every function's from `Rv64mc/GenF/index.tsv`, each function's stack need from
+# `Rv64mc/GenF/Needs.lean`, the static `ALLOCATOR` and the code segment from the ELF.
+#
+# At each contract call: the convention's half of `HoldsTH`'s `Pre` (`sp % 16 = 0`, `stackLimit + need <= sp`),
+# then the contract's `Pre` (a failure means the contract is vacuous there; a contract marked `expected_vacuous` has
+# its `Pre` failures reported apart). On return: the ABI registers, the frame, the post, the heap post by shape. A
+# call in flight when the machine halts is checked against the stop: a failure if the contract has `stops = False`,
+# else `con.stop`; a fault or a return with the wrong `sp` fails every call in flight. The exit status is 1 on any
+# failure that is not an expected `Pre` failure.
 #
 # Per call, from the shadow heap: the blocks in use at entry (allocated before the call and not yet freed), `tau`
 # (`HoleList.hi`), the peak top during the call, the blocks it frees that were in use at entry, and the blocks it
 # returns (allocated during the call and in use on return). The shadow follows every `allocate_first_fit` and
 # `deallocate` with `llff.py` and is compared with the hole list in memory after each, and `used` before each.
 #
-# A write is a doubleword. A call's frame (`MayWriteH`): its stack below the entry `sp`, `Out`, the allocator's static,
-# and the heap outside the blocks in use at entry that it does not own. The census reports, per function, every
+# A write is a doubleword. A call's frame: for shape `none` (`StackW`) its stack below the entry `sp` and `Out`;
+# for a heap shape (`HeapW`, `MayWriteH`) also the allocator's static and the heap outside the blocks in use at
+# entry that it does not own. The census reports, per function, every
 # write into a block in use at entry that the call does not free (with the argument register that points at or into
 # the block, `aN`, or at a word that does, `*aN+off`: an `&mut` argument or an `Out`), every write into the caller's
 # stack (above the entry `sp`: an `Out`, by the argument register nearest below it), and every other write outside
@@ -36,14 +51,27 @@ sys.path.insert(0, HERE)
 import emu, emu_fast, llff, bcmodel, census_map, model_route
 from llff import align_size
 from contracts.common import BOT, TOP, ALLOC, ALLOC_SIZE, STACKLIM, STACKTOP, STATIC, INPUT, MUT
-from contracts import mem, hash as chash, field
+from contracts import mem, hash as chash, field, runtime, main as cmain
 
 ROOT = os.path.normpath(os.path.join(HERE, '../../..'))
-SELF = ALLOC + 8
 ABI = (8, 9) + tuple(range(18, 28))
-F_AFF, F_DEALLOC, F_HALT = 0x80000c3c, 0x800009a4, 0x8002b77c
+MOD_AFF = 'LinkedListAllocator.Hole.HoleList.AllocateFirstFit'
+MOD_DEALLOC = 'LinkedListAllocator.Hole.HoleList.Deallocate'
+MOD_HALT = 'VerifierRv64.Halt'
+MOD_START = 'Start'
 CONTRACTS = {'keccak': [chash.KeccakH()], 'memcpy': [mem.MemcpyGH()], 'memset': [mem.MemsetH(), mem.MemsetGH()],
-             'emul': [field.EMulC()]}
+             'emul': [field.EMulC()], 'clone': [runtime.CloneEC()], 'main-stop': [cmain.MainStopC()],
+             'probe-main-nostop': [cmain.MainNoStopProbe()]}
+DEFAULT_CONTRACTS = ['keccak', 'memcpy', 'memset', 'emul']
+# The negative controls implemented here (the contract modules have their own, `contracts/`):
+MUTATIONS = {
+    'abi-clobber': 'a contract call returns with s1 changed (restored after the check): the ABI check',
+    'frame-inject': 'a write into a heap hole and the allocator static at a contract call\'s entry: the frame',
+    'shadow-skew': 'the shadow allocator asks one doubleword more at the tenth allocation: the shadow heap',
+    'ret-sp': 'a contract call\'s recorded entry sp is off by 16: a return with the wrong sp',
+    'conv-need': 'every contract\'s stack need is raised by 0x10000000: the convention check',
+    'window-store': 'the first memcpy call\'s destination moved to the heap\'s last doubleword: the windows',
+}
 
 
 def funcs():
@@ -52,6 +80,35 @@ def funcs():
         mod, i, addr, n = line.split('\t')[:4]
         fs.append((mod, int(addr, 16), int(n)))
     return fs
+
+
+def needs():
+    """Each module's stack need, from `Rv64mc/GenF/Needs.lean` (`def <Module> : Nat := <need>`)."""
+    import re
+    out = {}
+    for line in open(os.path.join(ROOT, 'Rv64mc/GenF/Needs.lean')):
+        m = re.match(r'def (\S+) : Nat := (\d+)', line)
+        if m:
+            out[m.group(1)] = int(m.group(2))
+    return out
+
+
+def elf_symbols(path):
+    """`{name: (value, size)}` of the ELF's symbol table."""
+    d = open(path, 'rb').read()
+    shoff, = struct.unpack_from('<Q', d, 0x28)
+    shentsize, shnum = struct.unpack_from('<HH', d, 0x3a)
+    sh = [struct.unpack_from('<IIQQQQIIQQ', d, shoff + i * shentsize) for i in range(shnum)]
+    out = {}
+    for name, typ, fl, addr, off, size, link, info, al, entsize in sh:
+        if typ != 2:
+            continue
+        stro = sh[link][4]
+        for k in range(size // 24):
+            st_name, st_info, st_other, st_shndx, val, sz = struct.unpack_from('<IBBHQQ', d, off + 24 * k)
+            e = d.index(b'\0', stro + st_name)
+            out[d[stro + st_name:e].decode()] = (val, sz)
+    return out
 
 
 # ---- cut predicates: `(module, pc, pred)`, `pred(cap)` None or a failure, run when `pc` is reached in `module` ----
@@ -63,7 +120,7 @@ def cut_main_new(cap):
         return 'words %x count %d' % (x[11], x[12])
     if x[10] != x[2] + 0xe8 or x[10] % 8 or x[2] % 16 or not STACKLIM <= x[2] < x[10] + 64 <= STACKTOP:
         return 'slot %x sp %x' % (x[10], x[2])
-    if cap.live or cap.holes != [(BOT, TOP - BOT)] or cap.mem_holes() != cap.holes or e.peek(ALLOC) != 0:
+    if cap.live or cap.holes != [(BOT, TOP - BOT)] or cap.mem_holes() != cap.holes or e.peek(cap.alloc) != 0:
         return 'heap not empty'
     return None
 
@@ -84,6 +141,7 @@ class Call:
         self.regs, self.sp, self.tau = f.regs, f.sp, f.tau
         self.data = None
         self.pre_fail = None
+        self.conv_fail = None
         self.bad = []
 
     def region(self, p, n):
@@ -91,13 +149,27 @@ class Call:
 
 
 class Cap(emu_fast.FastEmu):
-    def __init__(self, elf, fs, cons, census, cuts):
+    def __init__(self, elf, fs, cons, census, cuts, windows=True):
         super().__init__(elf)
         self.fs = fs
         self.mods = [m for m, _, _ in fs]
         self.entry_fi = {a: i for i, (_, a, _) in enumerate(fs)}
         self.addrs = [a for _, a, _ in fs]
-        self.fi_aff, self.fi_dealloc, self.fi_halt = (self.entry_fi[a] for a in (F_AFF, F_DEALLOC, F_HALT))
+        self.fi_aff, self.fi_dealloc, self.fi_halt = (self.mods.index(m) for m in (MOD_AFF, MOD_DEALLOC, MOD_HALT))
+        self.start = fs[self.mods.index(MOD_START)][1]
+        nd = needs()
+        self.need = [nd.get(m) for m in self.mods]
+        syms = [(n, v) for n, v in elf_symbols(elf).items() if 'ALLOCATOR' in n]
+        if len(syms) != 1:
+            raise SystemExit('capture: expected one ALLOCATOR symbol, found %s' % syms)
+        self.alloc, self.alloc_size = syms[0][1]
+        if (self.alloc, self.alloc_size) != (ALLOC, ALLOC_SIZE):
+            raise SystemExit('capture: ALLOCATOR at %x+%d, contracts/common.py (`AllocEnv.image`) says %x+%d' % (
+                self.alloc, self.alloc_size, ALLOC, ALLOC_SIZE))
+        self.selfp = self.alloc + 8
+        code = [(va, msz) for va, msz, fl in self.segs if fl & 1]
+        self.code_lo, self.code_hi = code[0][0], code[0][0] + code[0][1]
+        self.windows = windows
         self.cons = {}
         for c in cons:
             for m in c.modules:
@@ -131,11 +203,13 @@ class Cap(emu_fast.FastEmu):
         self.cutfail = []
         self.halt_stack = None
         self.model = {}
+        self.inflight = collections.Counter()  # census: calls in flight at the stop, per module
+        self.injected = 0
 
     # ---- memory ----
     def store(self, a, n, v, track=True):
         if track and not (self.wlo <= a < self.whi):
-            if 0x80000000 <= a < 0x80030000:
+            if self.code_lo <= a < self.code_hi:
                 raise emu.Fault('store into code %x' % a)
             self.on_write(a & ~7)
         o = a & 4095
@@ -148,7 +222,7 @@ class Cap(emu_fast.FastEmu):
 
     def mem_holes(self):
         hs = []
-        p = self.peek(SELF + 8)
+        p = self.peek(self.selfp + 8)
         while p:
             hs.append((p, self.peek(p)))
             p = self.peek(p + 8)
@@ -175,7 +249,7 @@ class Cap(emu_fast.FastEmu):
             if b is None:
                 return 'heap hole'
             return 'heap block' if p + n <= b[0] + b[1] else 'heap block (overrun)'
-        if ALLOC <= p < ALLOC + ALLOC_SIZE:
+        if self.alloc <= p < self.alloc + self.alloc_size:
             return 'allocator static'
         if STATIC <= p < STACKLIM:
             return 'static'
@@ -195,7 +269,7 @@ class Cap(emu_fast.FastEmu):
                 if f.stackw is None:
                     f.stackw = set()
                 f.stackw.add(a)
-        elif ALLOC <= a < ALLOC + ALLOC_SIZE:
+        elif self.alloc <= a < self.alloc + self.alloc_size:
             pass
         elif BOT <= a < TOP:
             b = self.block_at(a)
@@ -227,10 +301,16 @@ class Cap(emu_fast.FastEmu):
         f.other[kind] += 1
 
     def may_write(self, f, c, a, b):
-        if STACKLIM <= a < f.sp or ALLOC <= a < ALLOC + ALLOC_SIZE:
+        """The contract's write set: `StackW` (its stack below the entry `sp`, `Out`) for shape `none`, `HeapW`
+        (`MayWriteH`: also the allocator's static and the heap outside the blocks in use at entry it does not own)
+        for a heap shape."""
+        if STACKLIM <= a < f.sp:
             return True
-        if BOT <= a < TOP and (b is None or b[2] >= f.seq0 or (b[0], b[1]) in c.con.own(c)):
-            return True
+        if c.con.shape != 'none':
+            if self.alloc <= a < self.alloc + self.alloc_size:
+                return True
+            if BOT <= a < TOP and (b is None or b[2] >= f.seq0 or (b[0], b[1]) in c.con.own(c)):
+                return True
         return c.con.out(c, a)
 
     # ---- hooks ----
@@ -239,8 +319,11 @@ class Cap(emu_fast.FastEmu):
 
         def h(e):
             st = self.stack
-            if st and st[-1].ra == pc and st[-1].sp == self.x[2]:
-                self.ret(pc)
+            if st and st[-1].ra == pc:
+                if st[-1].sp == self.x[2]:
+                    self.ret(pc)
+                else:
+                    self.bad_return(pc)
             fi = entry_fi.get(pc)
             if fi is not None:
                 self.enter(fi)
@@ -282,20 +365,101 @@ class Cap(emu_fast.FastEmu):
             self.on_dealloc(f, x[11], x[13])
         elif fi == self.fi_halt:
             self.halt_stack = [self.mods[g.fi] for g in st]
-            for g in self.cframes:
-                for c in g.cons:
-                    if not c.con.stops:
-                        c.bad.append('halt')
         cl = self.cons.get(fi)
         if cl:
+            if 'window-store' in MUT and not self.injected and self.mods[fi] == 'Memcpy' and x[12] >= 16:
+                self.injected = 1
+                x[10] = f.regs[10] = TOP - 8
             f.cons = []
+            need = self.need[fi]
+            if need is not None and 'conv-need' in MUT:
+                need += 0x10000000
             for con in cl:
                 c = Call(self, f, con)
+                if x[2] % 16 or need is None or STACKLIM + need > x[2]:
+                    c.conv_fail = 'sp %x, need %s' % (x[2], need)
                 c.pre_fail = con.pre(c)
                 if c.pre_fail is None:
                     c.data = con.snap(c)
                 f.cons.append(c)
             self.cframes.append(f)
+            if 'ret-sp' in MUT:
+                f.sp += 16
+            if 'frame-inject' in MUT and f.cons[0].pre_fail is None:
+                self.store(TOP - 8, 8, self.peek(TOP - 8))
+                self.store(self.alloc + 40, 8, self.peek(self.alloc + 40))
+
+    def bad_return(self, pc):
+        """The caller's code after a call runs while the call is in flight with another `sp`: the callee returned
+        with the wrong `sp` (or jumped there). Every call in flight down to it fails; the frames are dropped."""
+        st = self.stack
+        k = len(st) - 1
+        self.err('%s returns to %x with sp %x, entry sp %x' % (self.mods[st[k].fi], pc, self.x[2], st[k].sp))
+        while k >= 0 and st[k].ra == pc:
+            k -= 1
+        for f in st[k + 1:]:
+            if f.cons:
+                for c in f.cons:
+                    self.record_inflight(f, c, 'returns with sp %x, entry sp %x' % (self.x[2], f.sp))
+                self.cframes.remove(f)
+        del st[k + 1:]
+        if st:
+            self.wlo, self.whi = STACKLIM, st[-1].sp
+        else:
+            self.wlo, self.whi = 0, 1 << 64
+
+    def stop_inflight(self, outcome):
+        """The machine stopped (`outcome` `halt` or a fault) with these calls in flight."""
+        for f in self.stack:
+            self.inflight[self.mods[f.fi]] += 1
+            if f.cons:
+                for c in f.cons:
+                    if outcome != 'halt':
+                        self.record_inflight(f, c, outcome)
+                    elif not c.con.stops:
+                        self.record_inflight(f, c, 'halts (a0 = %d) under a contract with no stop' % self.x[10])
+                    else:
+                        self.record_inflight(f, c, c.con.stop(c, self.x, self) if c.pre_fail is None else None,
+                                             stopped=True)
+
+    def record_inflight(self, f, c, msg, stopped=False):
+        """Count a call that did not return; `msg` None when its stop is allowed."""
+        r = self.cres_of(c.con)
+        r['calls'] += 1
+        r['inflight'] += 1
+        caller = self.mods[bisect.bisect_right(self.addrs, f.ra - 4) - 1]
+        r['sites'][('%s (%s)' % (caller, self.mods[f.fi]), f.ra, 'stopped' if stopped else 'did not return',
+                    c.pre_fail is None)] += 1
+        if c.conv_fail is not None:
+            r['conv'] += 1
+            self.cfail(r, c, f, caller, 'convention', c.conv_fail)
+        if c.pre_fail is not None:
+            self.pre_failed(r, c, caller, f.ra)
+            return
+        if msg is not None:
+            self.cfail(r, c, f, caller, 'stop', msg)
+
+    def cres_of(self, con):
+        r = self.cres.get(con.name)
+        if r is None:
+            r = self.cres[con.name] = dict(calls=0, pre_fail=0, fail=0, inflight=0, conv=0,
+                                           sites=collections.Counter(), first=[],
+                                           vacuous=getattr(con, 'expected_vacuous', False))
+        return r
+
+    def cfail(self, r, c, f, caller, kind, msg):
+        r['fail'] += 1
+        if len(r['first']) < 12:
+            r['first'].append('%s at %s ra %x: %s; args %s; stack %s' % (
+                kind, caller, f.ra, msg, ' '.join('%x' % v for v in c.regs[10:14]),
+                ' > '.join(self.mods[g.fi] for g in self.stack[-5:])))
+
+    def pre_failed(self, r, c, caller, ra):
+        r['pre_fail'] += 1
+        if len(r['first']) < (2 if r['vacuous'] else 12):
+            r['first'].append('Pre fails (%s) at %s ra %x; sp %x args %s; stack %s' % (
+                c.pre_fail, caller, ra, c.sp, ' '.join('%x' % v for v in c.regs[10:14]),
+                ' > '.join(self.mods[g.fi] for g in self.stack[-5:])))
 
     def ret(self, pc):
         st = self.stack
@@ -307,7 +471,12 @@ class Cap(emu_fast.FastEmu):
             elif f.fi == self.fi_dealloc:
                 if self.mem_holes() != self.holes:
                     self.err('dealloc: memory holes differ from the shadow')
-            self.finish(f)
+            if f.cons and 'abi-clobber' in MUT:
+                x[9] ^= 1
+                self.finish(f)
+                x[9] ^= 1
+            else:
+                self.finish(f)
             if f.cons is not None:
                 self.cframes.remove(f)
         if st:
@@ -322,13 +491,15 @@ class Cap(emu_fast.FastEmu):
 
     # ---- the shadow heap ----
     def check_used(self):
-        if self.peek(ALLOC) != self.used:
-            self.err('used %d, shadow %d' % (self.peek(ALLOC), self.used))
-            self.used = self.peek(ALLOC)
+        if self.peek(self.alloc) != self.used:
+            self.err('used %d, shadow %d' % (self.peek(self.alloc), self.used))
+            self.used = self.peek(self.alloc)
 
     def on_alloc(self, f):
         res, al, size = f.aux
         self.st['allocations'] += 1
+        if 'shadow-skew' in MUT and self.st['allocations'] == 10:
+            size += 8
         r = llff.allocate(self.holes, size, al)
         if self.peek(res + 8) == 0:
             if r is not None:
@@ -429,17 +600,17 @@ class Cap(emu_fast.FastEmu):
         return '?'
 
     def held_by(self, f, addr, size):
-        """Where a returned block is referenced on return: a return register, or a word at an argument pointer
-        (`*aN+off`, as the entry's argument registers give it), or a word inside another block returned."""
-        for k in (10, 11):
-            if addr <= self.x[k] < addr + size:
-                return 'ret a%d' % (k - 10)
+        """Where a returned block is referenced on return: a word at an argument pointer (`*aN+off`, as the
+        entry's argument registers give it: an sret result or an `&mut`), else a return register."""
         for k in range(8):
             v = f.regs[10 + k]
             if STACKLIM <= v < STACKTOP or BOT <= v < TOP:
                 for off in range(0, 128, 8):
                     if addr <= self.peek(v + off) < addr + size:
                         return '*a%d+%d' % (k, off)
+        for k in (10, 11):
+            if addr <= self.x[k] < addr + size:
+                return 'ret a%d' % (k - 10)
         return 'elsewhere'
 
     def census_call(self, f, new, freed, abi):
@@ -496,9 +667,7 @@ class Cap(emu_fast.FastEmu):
 
     def check_call(self, f, c, new, freed, abi):
         con = c.con
-        r = self.cres.get(con.name)
-        if r is None:
-            r = self.cres[con.name] = dict(calls=0, pre_fail=0, fail=0, sites=collections.Counter(), first=[])
+        r = self.cres_of(con)
         r['calls'] += 1
         ra = f.ra
         caller = self.mods[bisect.bisect_right(self.addrs, ra - 4) - 1]
@@ -506,17 +675,12 @@ class Cap(emu_fast.FastEmu):
         r['sites'][('%s (%s)' % (caller, self.mods[f.fi]), ra, site, c.pre_fail is None)] += 1
 
         def fail(kind, msg):
-            r['fail'] += 1
-            if len(r['first']) < 12:
-                r['first'].append('%s at %s ra %x: %s; args %s; stack %s' % (
-                    kind, caller, ra, msg, ' '.join('%x' % v for v in c.regs[10:14]),
-                    ' > '.join(self.mods[g.fi] for g in self.stack[-5:])))
+            self.cfail(r, c, f, caller, kind, msg)
+        if c.conv_fail is not None:
+            r['conv'] += 1
+            fail('convention', c.conv_fail)
         if c.pre_fail is not None:
-            r['pre_fail'] += 1
-            if len(r['first']) < 12:
-                r['first'].append('Pre fails (%s) at %s ra %x; sp %x args %s; stack %s' % (
-                    c.pre_fail, caller, ra, c.sp, ' '.join('%x' % v for v in c.regs[10:14]),
-                    ' > '.join(self.mods[g.fi] for g in self.stack[-5:])))
+            self.pre_failed(r, c, caller, ra)
             return
         if not abi:
             fail('abi', 'registers not restored')
@@ -542,9 +706,9 @@ class Cap(emu_fast.FastEmu):
         if f.peak > f.tau + con.P(c):
             fail('heap', 'peak %d above P %d' % (f.peak - f.tau, con.P(c)))
         if con.model_src is not None:
-            d = self.model.setdefault(con.name, {})
+            d = self.model.setdefault(con.name, [])
             if len(d) < 20000:
-                d.setdefault(con.model_args(c, self.x), con.model_want(c, self.x))
+                d.append((con.model_args(c, self.x), con.model_want(c, self.x)))
 
 
 def flip_variants(words, n, rng, label):
@@ -566,22 +730,26 @@ def run_one(args):
     MUT.clear()
     MUT.update(opts['mutate'])
     cons = [c for k in opts['contracts'] for c in CONTRACTS[k]] if opts['mode'] == 'contracts' else []
-    cap = Cap(opts['elf'], funcs(), cons, opts['mode'] == 'census', opts['cuts'])
+    cap = Cap(opts['elf'], funcs(), cons, opts['mode'] == 'census', opts['cuts'], opts.get('windows', True))
     cap.load_input(words)
     t0 = time.time()
     try:
-        cap.run(0x80000000, 0x7ffffff0, opts['limit'])
+        cap.run(cap.start, 0x7ffffff0, opts['limit'])
         outcome = 'returned'
+        cap.err('the run returned from _start')
     except emu.Halt:
         outcome = 'halt %d' % cap.x[10]
+        cap.stop_inflight('halt')
     except emu.Fault as e:
         outcome = 'fault: %s' % e
+        cap.err('fault: %s' % e)
+        cap.stop_inflight('fault: %s' % e)
     if cap.mem_holes() != cap.holes:
         cap.err('end: memory holes differ from the shadow')
     cap.check_canon()
     return dict(label=label, words=len(words), steps=cap.steps, wall=time.time() - t0, outcome=outcome,
                 st=cap.st, errs=cap.errs, cen=cap.cen, cres=cap.cres, cutres=cap.cutres, cutfail=cap.cutfail,
-                halt_stack=cap.halt_stack, model=cap.model)
+                halt_stack=cap.halt_stack, model=cap.model, inflight=cap.inflight)
 
 
 def merge_census(res):
@@ -644,7 +812,12 @@ def report_census(res, waves, out):
             s['peak'], s['drift'], s['net_min'], s['net_max'], cmt(s['retw']), cmt(s['heapw']), cmt(s['stackw']),
             cmt(s['other']), s['abi']))
     nc = [m for m in decl if m not in tot]
+    infl = collections.Counter()
+    for r in res:
+        infl.update(r.get('inflight', {}))
     out('')
+    out('calls in flight when the machine stopped (not counted above), by module: %s' % (
+        ', '.join('%s:%d' % kv for kv in sorted(infl.items())) or '-'))
     out('disagreements with waves.md (observed shape not allowed by the heap column): %d' % len(dis))
     for m, n, h, sh, s in dis:
         out('  %s (`%s`): waves `%s`, observed %s (calls %d, allocating %d, returning %d, freeing entry %d)' % (
@@ -661,33 +834,37 @@ def report_contracts(res, out):
     tot = {}
     for r in res:
         for n, c in r['cres'].items():
-            t = tot.setdefault(n, dict(calls=0, pre_fail=0, fail=0, sites=collections.Counter(), first=[]))
-            for k in ('calls', 'pre_fail', 'fail'):
+            t = tot.setdefault(n, dict(calls=0, pre_fail=0, fail=0, inflight=0, conv=0, vacuous=c['vacuous'],
+                                       sites=collections.Counter(), first=[]))
+            for k in ('calls', 'pre_fail', 'fail', 'inflight', 'conv'):
                 t[k] += c[k]
             t['sites'].update(c['sites'])
             t['first'] += ['[%s] %s' % (r['label'], x) for x in c['first']][:12 - len(t['first'])]
     calls = fails = 0
     for n in sorted(tot):
         t = tot[n]
-        out('%s: %d calls, Pre fails at %d, post/frame/heap/stop failures %d' % (n, t['calls'], t['pre_fail'],
-                                                                                    t['fail']))
+        out('%s: %d calls (%d in flight at the stop), Pre fails at %d%s, convention fails at %d, '
+            'post/frame/heap/stop failures %d' % (n, t['calls'], t['inflight'], t['pre_fail'],
+                                                  ' (expected: a narrower existing contract)' if t['vacuous'] else '',
+                                                  t['conv'], t['fail']))
         out('  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls')
         for (caller, ra, site, ok), k in sorted(t['sites'].items(), key=lambda kv: (kv[0][1], str(kv[0][2]))):
             out('    %s %x | %s | Pre %s: %d' % (caller, ra, site, 'held' if ok else 'FAILED', k))
         for x in t['first']:
             out('  ' + x)
         calls += t['calls']
-        fails += t['fail'] + t['pre_fail']
-    per = '; '.join('%s %d calls, Pre fails %d, other failures %d' % (n, t['calls'], t['pre_fail'], t['fail'])
-                    for n, t in sorted(tot.items()))
+        fails += t['fail'] + (0 if t['vacuous'] else t['pre_fail'])
+    per = '; '.join('%s %d calls, Pre fails %d%s, other failures %d' % (
+        n, t['calls'], t['pre_fail'], ' (expected)' if t['vacuous'] else '', t['fail']) for n, t in sorted(tot.items()))
     return calls, fails, per
 
 
 def main():
     a = sys.argv[1:]
-    opts = dict(mode='contracts', contracts=list(CONTRACTS), mutate=[], cuts=[], limit=3_000_000_000,
-                elf=os.path.join(ROOT, 'out/genF.elf'))
+    opts = dict(mode='contracts', contracts=list(DEFAULT_CONTRACTS), mutate=[], cuts=[], limit=3_000_000_000,
+                elf=os.path.join(ROOT, 'out/genF.elf'), windows=True)
     flips, seed, jobs, waves, model = 0, 0, 1, os.path.join(HERE, '../waves.md'), False
+    model_dir = os.environ.get('CAPTURE_LEAN_DIR', os.path.join(os.getcwd(), 'capture-lean'))
     inputs = []
     i = 0
     while i < len(a):
@@ -704,8 +881,12 @@ def main():
         elif o == '--elf': opts['elf'] = v; i += 1
         elif o == '--limit': opts['limit'] = int(v); i += 1
         elif o == '--model': model = True
+        elif o == '--model-dir': model_dir = os.path.abspath(v); i += 1
+        elif o == '--no-windows': opts['windows'] = False
         else: inputs.append(o)
         i += 1
+    MUT.clear()
+    MUT.update(opts['mutate'])
     rng = random.Random(seed)
     work = []
     for p in inputs:
@@ -717,9 +898,13 @@ def main():
             work += [(lab, w, opts) for lab, w in flip_variants(words, flips, rng, label)]
     out = lambda s: print(s, flush=True)
     out('capture.py %s' % ' '.join(sys.argv[1:]))
-    out('mode %s, contracts %s, mutations %s, cuts %s, seed %d, %d runs' % (
+    out('mode %s, contracts %s, mutations %s, cuts %s, windows %s, seed %d, %d runs' % (
         opts['mode'], ','.join(opts['contracts']) if opts['mode'] == 'contracts' else '-',
-        ','.join(opts['mutate']) or '-', ','.join(opts['cuts']) or '-', seed, len(work)))
+        ','.join(opts['mutate']) or '-', ','.join(opts['cuts']) or '-', 'on' if opts['windows'] else 'off', seed,
+        len(work)))
+    for m in opts['mutate']:
+        if m in MUTATIONS:
+            out('mutation %s: %s' % (m, MUTATIONS[m]))
     t0 = time.time()
     if jobs > 1:
         import multiprocessing
@@ -742,31 +927,36 @@ def main():
     cutf = sum(k for r in res for (name, ok), k in r['cutres'].items() if not ok)
     if opts['mode'] == 'census':
         calls, dis = report_census(res, waves, out)
-        out('summary: census, %d runs, %d steps, %d calls observed, %d failures (shadow heap, ABI, cuts), '
+        out('summary: census, %d runs, %d steps, %d calls observed, %d failures (shadow heap, ABI, faults, cuts), '
             '%d disagreements with waves.md, %.0fs' % (len(res), sum(r['steps'] for r in res), calls,
                                                        errs + cutf, dis, time.time() - t0))
-        return
+        return 1 if errs + cutf else 0
     calls, fails, per = report_contracts(res, out)
     mchecked = mfail = 0
     if model:
         items = {}
         for r in res:
             for n, d in r['model'].items():
-                items.setdefault(n, {}).update(d)
-        for n, d in items.items():
+                items.setdefault(n, []).extend(d)
+        for n, lst in items.items():
             con = next(c for k in opts['contracts'] for c in CONTRACTS[k] if c.name == n)
-            lst = list(d.items())
+            seen = {}
+            for args, want in lst:
+                if seen.setdefault(args, want) != want:
+                    mfail += 1
+                    out('model %s: equal arguments %s, different results %s and %s' % (n, args, seen[args], want))
             for b in range(0, len(lst), 5000):
                 chunk = lst[b:b + 5000]
-                k, bad, e = model_route.run_batch(ROOT, os.environ.get('CAPTURE_LEAN_DIR', '/tmp/capture-lean'),
-                                                  '%s_%d' % (n, b // 5000), con.model_imports, con.model_src, chunk)
+                k, bad, e = model_route.run_batch(ROOT, model_dir, '%s_%d' % (n, b // 5000), con.model_imports,
+                                                  con.model_src, chunk)
                 if e:
                     out('model %s: ERROR %s' % (n, e))
                     mfail += 1
                     continue
                 mchecked += k
                 mfail += len(bad)
-                out('model %s batch %d: %d distinct calls evaluated by Lean, %d differ' % (n, b // 5000, k, len(bad)))
+                out('model %s batch %d: %d calls (%d distinct) evaluated by Lean, %d differ' % (
+                    n, b // 5000, k, len({a for a, _ in chunk}), len(bad)))
                 for x in bad[:5]:
                     out('  differs: args %s image %s model %s' % x)
     out('summary: contracts %s, %d runs, %d calls checked, %d failures (Pre %d, other %d), %d shadow/ABI errors, '
@@ -775,7 +965,8 @@ def main():
             sum(t['pre_fail'] for r in res for t in r['cres'].values()),
             sum(t['fail'] for r in res for t in r['cres'].values()), errs, cutf, mchecked, mfail, time.time() - t0)
         + ' (%s)' % per)
+    return 1 if fails + errs + cutf + mfail else 0
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

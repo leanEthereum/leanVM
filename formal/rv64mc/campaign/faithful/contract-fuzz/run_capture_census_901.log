@@ -1,0 +1,139 @@
+capture.py --mode census --cut main-new /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-trunc.words --jobs 3
+mode census, contracts -, mutations -, cuts main-new, windows on, seed 0, 3 runs
+run hint-rate4: 16152 words, 113321094 steps, 66s, halt 0; allocations 8592, frees 8592
+  cut main-new: held 1
+run hint-rate4-flip: 16152 words, 2707807 steps, 3s, halt 1; allocations 4132, frees 4132
+  cut main-new: held 1
+run hint-rate4-trunc: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+  cut main-new: held 1
+census: 118 functions called on 3 inputs
+module | calls | allocating | returning | freeing-entry | both | shape | waves | peak-tau max | drift max | net min..max | returned blocks held by | heap writes to entry blocks kept (by argument) | caller-stack writes (calls, by argument) | other writes | ABI
+Alloc.Boxed.BoxNewUninit | 1 | 1 | 1 | 0 | 0 | alloc | alloc | 0 | 0 | 80..80 | ret a0:1 | - | - | - | 0
+Alloc.RawVec.RawVecColumnClaim.GrowOne | 2 | 2 | 2 | 2 | 2 | regrow | (not in waves) | 15072 | 15072 | 96..7536 | *a0+8:2 | - | a0:2 | - | 0
+Alloc.RawVec.RawVecE.GrowOne | 4 | 4 | 4 | 2 | 2 | regrow | (not in waves) | 0 | 0 | 64..128 | *a0+8:4 | - | a0:4 | - | 0
+Alloc.RawVec.RawVecFoldRound.GrowOne | 12 | 12 | 12 | 9 | 9 | regrow | (not in waves) | 0 | 0 | 128..512 | *a0+8:12 | - | a0:12 | - | 0
+Alloc.RawVec.RawVecGluedClaim.GrowOne | 1 | 1 | 1 | 0 | 0 | alloc | (not in waves) | 0 | 0 | 320..320 | *a0+8:1 | - | a0:1 | - | 0
+Alloc.RawVec.RawVecInner.FinishGrow | 945 | 945 | 945 | 811 | 811 | regrow | (not in waves) | 20480 | 20480 | 0..10240 | *a0+8:945 | - | a0:945 | - | 0
+Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal | 355 | 355 | 355 | 349 | 349 | regrow | (not in waves) | 20480 | 20480 | 16..10240 | *a0+8:355 | - | a0:355 | - | 0
+Alloc.RawVec.RawVecK.GrowOne | 13 | 13 | 13 | 13 | 13 | regrow | (not in waves) | 0 | 0 | 16..64 | *a0+8:13 | - | a0:13 | - | 0
+Alloc.RawVec.RawVecTVecUsizeEE.GrowOne | 419 | 419 | 419 | 321 | 321 | regrow | (not in waves) | 10240 | 10240 | 120..5120 | *a0+8:419 | a0:64 | a0:355 | - | 0
+Alloc.RawVec.RawVecU16.GrowOne | 87 | 87 | 87 | 87 | 87 | regrow | (not in waves) | 0 | 0 | 0..32 | *a0+8:87 | a0:87 | - | - | 0
+Alloc.RawVec.RawVecVecForm.GrowOne | 52 | 52 | 52 | 28 | 28 | regrow | (not in waves) | 768 | 768 | 96..384 | *a0+8:52 | - | a0:52 | - | 0
+Alloc.Slice.SliceRefSliceE.AsConcatE.Concat | 141 | 141 | 141 | 0 | 0 | alloc | alloc | 256 | 256 | 96..256 | *a0+8:141 | - | a0:141 | - | 0
+Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat | 180 | 180 | 180 | 0 | 0 | alloc | alloc | 1248 | 1248 | 368..1248 | *a0+24:10, *a0+8:180, *a1+112:2, *a1+96:10, *a2+120:24, *a2+48:24, *a2+72:24, *a2+96:24, *a6+104:2, *a6+120:28, *a6+48:22, *a6+72:28, *a6+96:28, *a7+104:32, *a7+32:30, *a7+48:30, *a7+56:30, *a7+64:10, *a7+8:46, *a7+80:30, *a7+88:24, elsewhere:1682 | - | a0:180 | - | 0
+Alloc.Slice.SliceVecE.AsConcatE.Concat | 284 | 284 | 284 | 0 | 0 | alloc | alloc | 0 | 0 | 32..224 | *a0+8:284 | - | a0:284 | - | 0
+Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend | 564 | 564 | 564 | 0 | 0 | alloc | alloc (regrows an owned `Vec`) | 712 | 712 | 40..712 | *a0+112:12, *a0+24:10, *a1+72:2, *a3+112:22, *a3+16:158, *a3+48:10, *a3+56:92, *a3+72:50, *a3+8:110, *a3+96:58, *a6+104:10, *a6+32:180, *a6+48:12, *a6+8:182, *a6+88:2, *a7+104:4, *a7+48:30, *a7+64:4, *a7+8:20, *a7+88:4, elsewhere:1312 | *a0+8:372, a6:192 | a0:564 | - | 0
+Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal | 1 | 1 | 1 | 0 | 0 | alloc | alloc | 0 | 0 | 80..80 | *a0+8:1 | - | a0:1 | - | 0
+Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal | 1 | 1 | 1 | 0 | 0 | alloc | alloc | 0 | 0 | 72..72 | *a0+8:1 | - | a0:1 | - | 0
+Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal | 1 | 1 | 1 | 0 | 0 | alloc | alloc | 0 | 0 | 48..48 | *a0+8:1 | - | a0:1 | - | 0
+Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal | 1 | 1 | 1 | 0 | 0 | alloc | alloc | 0 | 0 | 504..504 | *a0+8:1, *a6+104:1, *a6+80:1, elsewhere:3 | - | a0:1 | - | 0
+Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter | 6 | 5 | 5 | 0 | 0 | alloc | alloc | 0 | 0 | 0..816 | *a0+8:5 | - | a0:6 | - | 0
+Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter | 12 | 12 | 12 | 0 | 0 | alloc | alloc | 25600 | 25600 | 25600..25600 | *a0+8:12 | - | a0:12 | - | 0
+Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapHe708b3b5.FromIter | 3 | 2 | 2 | 0 | 0 | alloc | alloc | 0 | 0 | 0..48 | *a0+8:2 | - | a0:3 | - | 0
+Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From | 1 | 1 | 1 | 0 | 0 | alloc | alloc | 0 | 0 | 96..96 | *a0+8:1 | - | a0:1 | - | 0
+Alloc.Vec.VecE.AsClone.Clone | 2 | 2 | 2 | 0 | 0 | alloc | alloc | 0 | 0 | 80..80 | *a0+8:2 | - | a0:2 | - | 0
+Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45 | 1 | 1 | 1 | 1 | 1 | regrow | alloc (grows an owned `Vec`) | 59392 | 59392 | 54960..54960 | *a0+8:1, elsewhere:135 | - | a0:1 | - | 0
+CompilerBuiltins.Mem.Memcpy | 10308 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | a0:6185 | a0:4123, a6:19 | - | 0
+CompilerBuiltins.Mem.Memmove | 901 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | a0:896 | - | - | 0
+Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3 | 1 | 1 | 1 | 0 | 0 | alloc | alloc | 0 | 0 | 160..160 | *a0+56:1, *a0+8:1 | - | a0:1 | - | 0
+Core.Array.TryFromFnNeverShortCircuHc949fc7d | 12 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | a0:12 | - | 0
+Core.Iter.Adapters.Zip.ZipChunksEIterE.AsZipImplChunksEIterE.New | 12 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | a0:12 | - | 0
+Core.Iter.Adapters.Zip.ZipIntoIterUsizeN2IntoIterTU64U64EN2.AsZipImplIntoIterUsizeN2Hde75014b.Next | 3 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | a0:3, a1:2 | - | 0
+Core.Ptr.DropGlueBusLayout | 3 | 0 | 0 | 3 | 0 | consume | consume | 0 | 0 | -1680..-1440 | - | - | - | - | 0
+Core.Ptr.DropGlueClaim | 2 | 0 | 0 | 2 | 0 | consume | consume | 0 | 0 | -25952..-25952 | - | - | - | - | 0
+Core.Ptr.DropGlueEnumerateIntoIteHf1b15719 | 1 | 0 | 0 | 0 | 0 | none | consume | 0 | 0 | 0..0 | - | - | - | - | 0
+Core.Ptr.DropGlueLayout | 2 | 0 | 0 | 2 | 0 | consume | consume | 0 | 0 | -129792..-129792 | - | - | - | - | 0
+Core.Ptr.DropGlueVecBusBlock | 6 | 0 | 0 | 6 | 0 | consume | consume | 0 | 0 | -30032..-6672 | - | - | - | - | 0
+Core.Ptr.DropGlueVecColumnClaim | 1 | 0 | 0 | 1 | 0 | consume | consume | 0 | 0 | -30672..-30672 | - | - | - | - | 0
+Core.Ptr.DropGlueVecTStackWeightEE | 1 | 0 | 0 | 1 | 0 | consume | consume | 0 | 0 | -56560..-56560 | - | - | - | - | 0
+Core.Ptr.DropGlueVecTVecEVecEE | 1 | 0 | 0 | 1 | 0 | consume | consume | 0 | 0 | -3776..-3776 | - | - | - | - | 0
+Core.Ptr.DropGlueVecVecForm | 25 | 0 | 0 | 25 | 0 | consume | (not in waves) | 0 | 0 | -42576..-1360 | - | - | - | - | 0
+Core.Slice.Iter.IterTable.AsIterator.FoldUsizeMapFoldRefTableH135d2bfa | 1 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | - | - | 0
+LinkedListAllocator.Hole.HoleList.AllocateFirstFit | 13045 | 0 | 0 | 0 | 0 | none | (not in waves) | 0 | 0 | 0..0 | - | - | a0:13045 | - | 0
+LinkedListAllocator.Hole.HoleList.Deallocate | 12783 | 0 | 0 | 0 | 0 | none | (not in waves) | 0 | 0 | 0..0 | - | - | - | - | 0
+Main | 2 | 2 | 0 | 0 | 0 | scoped | alloc | 447824 | 0 | 0..0 | - | - | - | heap hole:2 | 0
+Memcmp | 1067 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | - | - | 0
+Memcpy | 10308 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | a0:6185 | a0:4123, a6:19 | - | 0
+Memmove | 901 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | a0:896 | - | - | 0
+Memset | 66026 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | a0:97 | a0:65929, a6:12 | - | 0
+Rustc.RustAlloc | 57 | 57 | 57 | 0 | 0 | alloc | (not in waves) | 4112 | 4112 | 24..4112 | ret a0:57 | - | - | - | 0
+Verifier.Bus.BusLayout | 3 | 3 | 3 | 0 | 0 | alloc | alloc | 0 | 0 | 1440..1680 | *a0+32:3, *a0+8:3 | - | a0:3 | - | 0
+Verifier.Bus.TableSumcheck | 1 | 1 | 1 | 0 | 0 | alloc | alloc | 0 | 0 | 3776..3776 | *a0+8:1, elsewhere:10 | - | ?:1, a0:1 | - | 0
+Verifier.Bus.VerifyBusBalance | 1 | 1 | 1 | 0 | 0 | alloc | alloc | 45120 | 45120 | 43520..43520 | *a0+104:1, *a0+32:1, *a0+56:1, *a0+8:1, *a0+80:1, *a6+0:1, elsewhere:522 | - | a0:1, a2:1, a3:1 | - | 0
+Verifier.Bus.VerifyBusBalance.Closure0 | 2 | 2 | 2 | 0 | 0 | alloc | alloc | 0 | 0 | 80..80 | *a0+8:2 | - | a0:2 | - | 0
+Verifier.Bus.VerifyBusBalance.Closure2 | 2 | 2 | 2 | 0 | 0 | alloc | alloc | 0 | 0 | 48..48 | *a0+8:2 | - | a0:2 | - | 0
+Verifier.Bytecode.Bytecode.Evaluate | 1 | 1 | 0 | 0 | 0 | scoped | scoped | 30720 | 0 | 0..0 | - | - | a0:1 | - | 0
+Verifier.Bytecode.Bytecode.New | 3 | 3 | 3 | 0 | 0 | alloc | (not in waves) | 6264 | 2888 | 1240..1240 | *a0+8:3, elsewhere:72 | - | a0:3 | - | 0
+Verifier.Field.Clmul | 161706 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | - | - | 0
+Verifier.Field.E.AsMul.Mul | 68 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | - | - | 0
+Verifier.Field.E.Pow | 687 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | - | - | 0
+Verifier.Field.E.SumChainIntoIterEIntoIterE | 3 | 0 | 0 | 3 | 0 | consume | consume | 0 | 0 | -864..-720 | - | - | - | - | 0
+Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3 | 12 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | - | - | 0
+Verifier.Field.K.Inv | 39 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | - | - | 0
+Verifier.Field.Powers | 4 | 4 | 4 | 0 | 0 | alloc | alloc | 0 | 0 | 80..2192 | *a0+8:4 | - | a0:4 | - | 0
+Verifier.Field.Scaled.Mul | 256 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | - | - | 0
+Verifier.Hash.KeccakF | 2644 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | a0:2644, a3:107 | - | 0
+Verifier.Hash.KeccakHash | 119 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | a0:119 | - | 0
+Verifier.Keccak.KeccakShape.Segments | 1 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | - | - | 0
+Verifier.Keccak.LinearTransposeE | 12 | 12 | 12 | 0 | 0 | alloc | alloc | 25600 | 25600 | 25600..25600 | *a0+8:12 | - | a0:12 | - | 0
+Verifier.Keccak.Open | 2 | 2 | 2 | 0 | 0 | alloc | alloc | 0 | 0 | 96..96 | *a0+8:2 | - | a0:2, a1:2 | - | 0
+Verifier.Keccak.VerifyKeccak | 1 | 1 | 1 | 0 | 0 | alloc | alloc | 102400 | 0 | 1504..1504 | *a0+32:1, *a0+56:1, *a0+8:1 | - | a0:1, a1:1 | - | 0
+Verifier.Keccak.VerifyLayer | 12 | 12 | 12 | 0 | 0 | alloc | alloc | 51200 | 51200 | 25952..25952 | *a0+32:12, *a0+56:12, *a0+8:12 | - | a0:12, a1:12 | - | 0
+Verifier.Layout.BuildLayout | 2 | 2 | 2 | 0 | 0 | alloc | alloc | 141064 | 141064 | 129792..129792 | *a0+104:2, *a0+32:2, *a0+56:2, *a0+8:2, *a0+80:2, *a3+72:2, *a7+112:2, *a7+72:2, elsewhere:5246 | - | a0:2 | - | 0
+Verifier.Layout.Col | 392 | 392 | 392 | 0 | 0 | alloc | alloc | 56 | 56 | 56..56 | *a0+64:28, *a0+8:392, *a4+104:2, *a4+24:2, *a5+24:2, *a6+48:16, *a6+64:116, *a6+80:2, *a7+24:8, *a7+8:26, *a7+88:4, elsewhere:186 | a0:2 | a0:390 | - | 0
+Verifier.Layout.Flushes.Bytecode | 12 | 12 | 12 | 12 | 12 | regrow | alloc (owned `Flushes`) | 2712 | 2712 | 944..1536 | *a0+56:2, *a4+104:2, *a4+32:2, *a4+56:2, *a4+8:2, *a4+80:2, *a5+104:4, *a5+32:4, *a5+56:4, *a5+8:4, *a5+80:4, *a6+0:2, *a6+24:2, *a6+40:2, elsewhere:394 | *a0+32:12, *a0+8:12 | a0:12 | - | 0
+Verifier.Layout.Flushes.Counted | 90 | 90 | 90 | 90 | 90 | regrow | alloc (owned `Flushes`) | 2528 | 2528 | 632..2440 | *a0+32:14, *a0+56:2, *a0+8:14, *a1+112:2, *a1+120:4, *a1+96:2, *a6+104:2, *a6+120:28, *a6+48:28, *a6+72:28, *a6+96:28, *a7+104:10, *a7+112:2, *a7+120:6, *a7+32:8, *a7+48:12, *a7+56:8, *a7+64:12, *a7+72:2, *a7+8:26, *a7+80:8, *a7+88:6, *a7+96:2, elsewhere:2094 | *a0+32:76, *a0+8:76 | a0:90 | - | 0
+Verifier.Layout.Flushes.Memory | 26 | 26 | 26 | 26 | 26 | regrow | alloc (owned `Flushes`) | 1432 | 1432 | 680..1384 | *a0+32:8, *a0+8:8, *a7+104:6, *a7+120:4, *a7+48:2, *a7+64:4, *a7+8:4, elsewhere:528 | *a0+32:18, *a0+8:18 | a0:26 | - | 0
+Verifier.Layout.Flushes.MemoryCols | 20 | 20 | 20 | 20 | 20 | regrow | alloc (owned `Flushes`) | 1288 | 1288 | 680..904 | *a0+32:4, *a0+8:4, *a7+104:6, elsewhere:378 | *a0+32:16, *a0+8:16 | a0:20 | - | 0
+Verifier.Layout.Flushes.StateDerived | 12 | 12 | 12 | 0 | 0 | alloc | alloc (pushes to an owned `Flushes`) | 528 | 528 | 528..528 | *a0+104:2, *a0+32:12, *a0+8:12, *a0+80:2, *a6+48:2, *a7+8:2, elsewhere:88 | - | a0:12 | - | 0
+Verifier.Layout.FlushesArith | 4 | 4 | 4 | 0 | 0 | alloc | alloc | 5232 | 5232 | 4672..4784 | *a0+32:4, *a0+8:4, *a7+32:2, *a7+56:2, *a7+8:2, elsewhere:422 | - | a0:4 | - | 0
+Verifier.Layout.FlushesKeccak.Closure3 | 104 | 104 | 104 | 0 | 0 | alloc | alloc | 160 | 160 | 56..208 | *a0+8:104, *a6+64:8, *a7+120:2, *a7+48:6, *a7+8:8, *a7+80:2, *a7+88:6, elsewhere:210 | - | a0:104 | - | 0
+Verifier.Layout.Form.AddScaled | 1036 | 872 | 872 | 316 | 316 | regrow | alloc (regrows an owned `Form`) | 10240 | 10240 | 0..5184 | *a0+56:1, *a0+8:414, *a1+56:1, *a4+48:4, *a4+8:4, *a5+80:2, *a6+48:14, *a6+64:24, *a6+88:10, *a7+48:30, *a7+64:4, *a7+8:6, elsewhere:1241, ret a0:19 | *a0+8:512, a0:147, a4:8, a6:102 | a0:725 | - | 0
+Verifier.Layout.Form.Evaluate | 165 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | - | - | 0
+Verifier.Layout.Prod | 196 | 196 | 196 | 0 | 0 | alloc | alloc | 40 | 40 | 56..56 | *a0+32:4, *a0+8:196, *a4+24:2, *a4+8:2, *a6+120:34, *a6+48:12, *a6+64:40, *a6+80:10, *a7+24:4, *a7+8:44, elsewhere:44 | - | a0:196 | - | 0
+Verifier.Layout.Table.Constraints | 6 | 1 | 1 | 0 | 0 | alloc | alloc | 0 | 0 | 0..32 | *a0+8:1 | - | a0:6 | - | 0
+Verifier.Layout.Tables | 2 | 2 | 2 | 0 | 0 | alloc | alloc | 58576 | 58576 | 57760..57760 | *a0+104:2, *a0+8:2, *a2+112:2, *a2+24:2, *a2+64:2, *a2+88:2, elsewhere:2498 | - | a0:2 | - | 0
+Verifier.Multilinear.Dot | 327 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | - | - | 0
+Verifier.Multilinear.EqEval | 292 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | - | - | 0
+Verifier.Multilinear.EqKernel | 46 | 46 | 46 | 0 | 0 | alloc | alloc | 30720 | 8192 | 16..8192 | *a0+8:46 | - | a0:46 | - | 0
+Verifier.Multilinear.IndexMle | 2 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | - | - | 0
+Verifier.Multilinear.MultilinearEvalE | 23 | 23 | 0 | 0 | 0 | scoped | scoped | 0 | 0 | 0..0 | - | - | a0:23 | - | 0
+Verifier.Multilinear.MultilinearEvalK | 2 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | a0:2 | - | 0
+Verifier.Multilinear.Placement.EqAbove | 154 | 154 | 0 | 0 | 0 | scoped | scoped | 0 | 0 | 0..0 | - | - | - | - | 0
+Verifier.Multilinear.Placement.StackPoint | 135 | 135 | 135 | 0 | 0 | alloc | alloc | 256 | 256 | 256..256 | *a0+8:135 | - | a0:135 | - | 0
+Verifier.Multilinear.PolyEval | 311 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | - | - | 0
+Verifier.Multilinear.Scaler.New | 229 | 1 | 1 | 0 | 0 | alloc | alloc | 22528 | 22528 | 0..22528 | *a0+8:1 | - | a0:229 | - | 0
+Verifier.Multilinear.StackOffsets | 5 | 5 | 5 | 0 | 0 | alloc | alloc | 0 | 0 | 360..752 | *a0+8:5 | - | a0:5 | - | 0
+Verifier.ReadOod | 4 | 3 | 3 | 0 | 0 | alloc | alloc | 0 | 0 | 0..256 | *a0+8:3 | - | a0:4, a1:4, a3:1 | - | 0
+Verifier.RingSwitch.Frobenius8 | 16 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | - | - | 0
+Verifier.RingSwitch.RingSwitch | 1 | 1 | 1 | 0 | 0 | alloc | alloc | 0 | 0 | 1024..1024 | *a0+48:1 | - | a0:1, a4:1 | - | 0
+Verifier.RingSwitch.RingWeight.Evaluate | 1 | 1 | 0 | 0 | 0 | scoped | scoped | 0 | 0 | 0..0 | - | - | - | - | 0
+Verifier.Transcript.Sponge.Duplex | 666 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | a0:666, a3:118, a4:43 | - | 0
+Verifier.Transcript.Sumcheck | 37 | 36 | 36 | 0 | 0 | alloc | alloc | 0 | 0 | 0..192 | *a0+8:36 | - | a0:37, a1:36 | - | 0
+Verifier.Transcript.Transcript.GrindCheck | 314 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | a0:35, a3:3 | - | 0
+Verifier.Transcript.Transcript.Merkle | 3 | 3 | 3 | 0 | 0 | alloc | alloc (returns `Vec<&[K]>`; batch I's census) | 0 | 0 | 432..896 | *a0+8:3 | - | a0:3, a1:3 | - | 0
+Verifier.Transcript.Transcript.NextScalar | 3 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | a0:3, a1:3 | - | 0
+Verifier.Transcript.Transcript.NextScalars | 353 | 353 | 353 | 0 | 0 | alloc | alloc | 128 | 128 | 64..2048 | *a0+8:353 | - | a0:353, a1:353, a3:3 | - | 0
+Verifier.Transcript.Transcript.Sample | 14 | 0 | 0 | 0 | 0 | none | none | 0 | 0 | 0..0 | - | - | a0:14 | - | 0
+Verifier.VerifyStackedOpening | 1 | 1 | 0 | 0 | 0 | scoped | alloc | 2192 | 0 | 0..0 | - | - | a0:1, a1:1 | - | 0
+Verifier.VerifyStackedOpening.Closure1 | 1 | 1 | 0 | 0 | 0 | scoped | scoped | 2192 | 0 | 0..0 | - | - | - | - | 0
+Verifier.Walk | 2 | 2 | 1 | 0 | 0 | alloc | alloc | 317656 | 129968 | 0..192 | *a0+32:1, *a0+8:1 | - | a0:2 | - | 0
+Verifier.Whir.DeriveConfig | 1 | 1 | 1 | 0 | 0 | alloc | alloc | 0 | 0 | 64..64 | *a0+32:1, *a0+8:1 | - | a0:1 | - | 0
+Verifier.Whir.FoldRow | 116 | 0 | 0 | 116 | 0 | consume | consume | 0 | 0 | -1024..-256 | - | - | - | - | 0
+Verifier.Whir.GluedWeight.Evaluate | 4 | 2 | 0 | 0 | 0 | scoped | scoped | 0 | 0 | 0..0 | - | - | a0:4 | - | 0
+Verifier.Whir.NovelEval | 116 | 116 | 0 | 0 | 0 | scoped | scoped | 0 | 0 | 0..0 | - | - | - | - | 0
+Verifier.Whir.SampleQueries | 3 | 3 | 3 | 0 | 0 | alloc | alloc | 0 | 0 | 216..448 | *a0+8:3 | - | a0:3, a1:3, a4:3 | - | 0
+Verifier.Whir.Subspace.At | 205 | 205 | 205 | 0 | 0 | alloc | alloc | 0 | 0 | 24..88 | *a0+8:205 | - | a0:205 | - | 0
+Verifier.Whir.SubspaceRoots | 5 | 5 | 5 | 0 | 0 | alloc | alloc | 0 | 0 | 32..128 | *a0+8:5 | - | a0:5 | - | 0
+Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0 | 116 | 116 | 116 | 0 | 0 | alloc | alloc | 0 | 0 | 256..1024 | *a0+8:116 | - | a0:116 | - | 0
+
+calls in flight when the machine stopped (not counted above), by module: Main:1, Start:3, VerifierRv64.Halt:1
+disagreements with waves.md (observed shape not allowed by the heap column): 0
+observed narrower than declared (allowed; the fixtures never exercise the declared shape): 5
+  Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend (`Vec<Form>::spec_extend`): waves `alloc (regrows an owned `Vec`)`, observed alloc
+  Core.Ptr.DropGlueEnumerateIntoIteHf1b15719 (`drop<Enumerate<IntoIter<.., 3>>>`): waves `consume`, observed none
+  Main (`main`): waves `alloc`, observed scoped
+  Verifier.Layout.Flushes.StateDerived (`Flushes::state_derived`): waves `alloc (pushes to an owned `Flushes`)`, observed alloc
+  Verifier.VerifyStackedOpening (`verify_stacked_opening`): waves `alloc`, observed scoped
+waves.md functions never called on these inputs: 14: Alloc.Alloc.HandleAllocError, Alloc.Vec.VecAnyAny.Remove.AssertFailed, Alloc.Vec.VecAnyAny.SplitOff.AssertFailed, Core.Panicking.AssertFailedInner, Core.Panicking.AssertFailedUsizeUsize, Core.Panicking.Panic, Core.Panicking.PanicBoundsCheck, Core.Panicking.PanicConst.PanicConstDivByZero, Core.Panicking.PanicNounwindFmt, Core.Result.UnwrapFailed, Core.Slice.Index.SliceIndexFail, Rustc.RdlAllocErrorHandler, Rustc.RustAllocErrorHandler, drop<RingWeight>
+summary: census, 3 runs, 116883454 steps, 289712 calls observed, 0 failures (shadow heap, ABI, faults, cuts), 0 disagreements with waves.md, 66s

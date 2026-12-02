@@ -1,24 +1,14 @@
 [
  {
-  "mod": "VerifierRv64.Halt",
-  "idx": 134,
-  "n": 4,
-  "key": "verifier_rv64::halt",
-  "h": 0,
-  "loops": 1,
-  "rec": false,
-  "callees": []
- },
- {
-  "mod": "Core.Panicking.PanicNounwindFmt",
-  "idx": 12,
+  "mod": "Rustc.RustAllocErrorHandler",
+  "idx": 1,
   "n": 2,
-  "key": "core::panicking::panic_nounwind_fmt",
-  "h": 1,
+  "key": "__rustc::__rust_alloc_error_handler",
+  "h": 3,
   "loops": 0,
   "rec": false,
   "callees": [
-   "VerifierRv64.Halt"
+   "Rustc.RdlAllocErrorHandler"
   ]
  },
  {
@@ -34,18 +24,6 @@
   ]
  },
  {
-  "mod": "Rustc.RustAllocErrorHandler",
-  "idx": 1,
-  "n": 2,
-  "key": "__rustc::__rust_alloc_error_handler",
-  "h": 3,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Rustc.RdlAllocErrorHandler"
-  ]
- },
- {
   "mod": "Alloc.Alloc.HandleAllocError",
   "idx": 3,
   "n": 7,
@@ -55,53 +33,6 @@
   "rec": false,
   "callees": [
    "Rustc.RustAllocErrorHandler"
-  ]
- },
- {
-  "mod": "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-  "idx": 22,
-  "n": 79,
-  "key": "<linked_list_allocator::hole::HoleList>::allocate_first_fit",
-  "h": 0,
-  "loops": 4,
-  "rec": false,
-  "callees": []
- },
- {
-  "mod": "Alloc.Boxed.BoxNewUninit",
-  "idx": 121,
-  "n": 24,
-  "key": "alloc::boxed::box_new_uninit",
-  "h": 1,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Core.Panicking.PanicFmt",
-  "idx": 15,
-  "n": 2,
-  "key": "core::panicking::panic_fmt",
-  "h": 1,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Alloc.RawVec.CapacityOverflow",
-  "idx": 5,
-  "n": 7,
-  "key": "alloc::raw_vec::capacity_overflow",
-  "h": 2,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.PanicFmt"
   ]
  },
  {
@@ -118,25 +49,99 @@
   ]
  },
  {
-  "mod": "CompilerBuiltins.Mem.Memcpy",
-  "idx": 137,
-  "n": 132,
-  "key": "compiler_builtins::mem::memcpy",
-  "h": 0,
-  "loops": 9,
+  "mod": "Alloc.RawVec.CapacityOverflow",
+  "idx": 5,
+  "n": 7,
+  "key": "alloc::raw_vec::capacity_overflow",
+  "h": 2,
+  "loops": 0,
   "rec": false,
-  "callees": []
+  "callees": [
+   "Core.Panicking.PanicFmt"
+  ]
  },
  {
-  "mod": "Memcpy",
-  "idx": 140,
+  "mod": "Alloc.Vec.VecAnyAny.Remove.AssertFailed",
+  "idx": 6,
+  "n": 16,
+  "key": "<alloc::vec::Vec<_, _>>::remove::assert_failed",
+  "h": 2,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.PanicFmt"
+  ]
+ },
+ {
+  "mod": "Alloc.Vec.VecAnyAny.SplitOff.AssertFailed",
+  "idx": 7,
+  "n": 16,
+  "key": "<alloc::vec::Vec<_, _>>::split_off::assert_failed",
+  "h": 2,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.PanicFmt"
+  ]
+ },
+ {
+  "mod": "Core.Panicking.AssertFailedUsizeUsize",
+  "idx": 8,
+  "n": 5,
+  "key": "core::panicking::assert_failed::<usize, usize> @core",
+  "h": 3,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.AssertFailedInner"
+  ]
+ },
+ {
+  "mod": "Core.Result.UnwrapFailed",
+  "idx": 10,
   "n": 2,
-  "key": "memcpy",
+  "key": "core::result::unwrap_failed",
+  "h": 2,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.PanicFmt"
+  ]
+ },
+ {
+  "mod": "Core.Panicking.PanicBoundsCheck",
+  "idx": 11,
+  "n": 2,
+  "key": "core::panicking::panic_bounds_check",
+  "h": 2,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.PanicFmt"
+  ]
+ },
+ {
+  "mod": "Core.Panicking.PanicNounwindFmt",
+  "idx": 12,
+  "n": 2,
+  "key": "core::panicking::panic_nounwind_fmt",
   "h": 1,
   "loops": 0,
   "rec": false,
   "callees": [
-   "CompilerBuiltins.Mem.Memcpy"
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Core.Panicking.AssertFailedInner",
+  "idx": 13,
+  "n": 2,
+  "key": "core::panicking::assert_failed_inner",
+  "h": 2,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.PanicFmt"
   ]
  },
  {
@@ -152,10 +157,34 @@
   ]
  },
  {
-  "mod": "Core.Result.UnwrapFailed",
-  "idx": 10,
+  "mod": "Core.Panicking.PanicFmt",
+  "idx": 15,
   "n": 2,
-  "key": "core::result::unwrap_failed",
+  "key": "core::panicking::panic_fmt",
+  "h": 1,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Core.Slice.Index.SliceIndexFail",
+  "idx": 17,
+  "n": 2,
+  "key": "core::slice::index::slice_index_fail",
+  "h": 2,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.PanicFmt"
+  ]
+ },
+ {
+  "mod": "Core.Panicking.PanicConst.PanicConstDivByZero",
+  "idx": 18,
+  "n": 2,
+  "key": "core::panicking::panic_const::panic_const_div_by_zero",
   "h": 2,
   "loops": 0,
   "rec": false,
@@ -178,12 +207,269 @@
   ]
  },
  {
-  "mod": "Alloc.RawVec.RawVecInner.FinishGrow",
-  "idx": 83,
-  "n": 97,
-  "key": "<alloc::raw_vec::RawVecInner>::finish_grow @verifier",
+  "mod": "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+  "idx": 22,
+  "n": 79,
+  "key": "<linked_list_allocator::hole::HoleList>::allocate_first_fit",
+  "h": 0,
+  "loops": 4,
+  "rec": false,
+  "callees": []
+ },
+ {
+  "mod": "Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3",
+  "idx": 25,
+  "n": 136,
+  "key": "<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::iter::adapters::zip::Zip<core::slice::iter::Chunks<verifier::field::E>, core::slice::iter::Iter<verifier::field::E>>, verifier::keccak::verify_layer::{closure#3}>> @verifier",
+  "h": 5,
+  "loops": 2,
+  "rec": false,
+  "callees": [
+   "Verifier.Field.Clmul",
+   "Verifier.Multilinear.Dot"
+  ]
+ },
+ {
+  "mod": "Verifier.Field.E.SumChainIntoIterEIntoIterE",
+  "idx": 26,
+  "n": 77,
+  "key": "<verifier::field::E>::sum::<core::iter::adapters::chain::Chain<alloc::vec::into_iter::IntoIter<verifier::field::E>, alloc::vec::into_iter::IntoIter<verifier::field::E>>> @verifier",
+  "h": 4,
+  "loops": 2,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.Deallocate"
+  ]
+ },
+ {
+  "mod": "Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45",
+  "idx": 27,
+  "n": 100,
+  "key": "<alloc::vec::Vec<(verifier::StackWeight, verifier::field::E)>>::extend_desugared::<core::iter::adapters::filter_map::FilterMap<core::slice::iter::Iter<verifier::bus::ColumnClaim>, verifier::walk::{closure#4}>> @verifier",
+  "h": 9,
+  "loops": 3,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
+   "Core.Panicking.PanicBoundsCheck",
+   "Memcpy",
+   "Verifier.Multilinear.Placement.StackPoint"
+  ]
+ },
+ {
+  "mod": "Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3",
+  "idx": 28,
+  "n": 121,
+  "key": "<[usize; 2]>::try_map::<core::ops::try_trait::NeverShortCircuit<verifier::bus::ColumnClaim>, <core::ops::try_trait::NeverShortCircuit<verifier::bus::ColumnClaim>>::wrap_mut_1<usize, verifier::bus::verify_bus_balance::{closure#1}>::{closure#0}> @verifier",
+  "h": 3,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.PanicBoundsCheck",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Memcpy",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Core.Ptr.DropGlueVecVecForm",
+  "idx": 29,
+  "n": 122,
+  "key": "core::ptr::drop_glue::<alloc::vec::Vec<alloc::vec::Vec<verifier::layout::Form>>> @verifier",
+  "h": 4,
+  "loops": 6,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.Deallocate"
+  ]
+ },
+ {
+  "mod": "Core.Ptr.DropGlueVecColumnClaim",
+  "idx": 30,
+  "n": 57,
+  "key": "core::ptr::drop_glue::<alloc::vec::Vec<verifier::bus::ColumnClaim>> @verifier",
+  "h": 4,
+  "loops": 2,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.Deallocate"
+  ]
+ },
+ {
+  "mod": "Core.Ptr.DropGlueVecBusBlock",
+  "idx": 31,
+  "n": 122,
+  "key": "core::ptr::drop_glue::<alloc::vec::Vec<verifier::layout::BusBlock>> @verifier",
+  "h": 4,
+  "loops": 6,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.Deallocate"
+  ]
+ },
+ {
+  "mod": "Core.Ptr.DropGlueVecTVecEVecEE",
+  "idx": 32,
+  "n": 68,
+  "key": "core::ptr::drop_glue::<alloc::vec::Vec<(alloc::vec::Vec<verifier::field::E>, alloc::vec::Vec<verifier::field::E>)>> @verifier",
+  "h": 4,
+  "loops": 2,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.Deallocate"
+  ]
+ },
+ {
+  "mod": "Core.Ptr.DropGlueVecTStackWeightEE",
+  "idx": 33,
+  "n": 102,
+  "key": "core::ptr::drop_glue::<alloc::vec::Vec<(verifier::StackWeight, verifier::field::E)>> @verifier",
+  "h": 4,
+  "loops": 7,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.Deallocate"
+  ]
+ },
+ {
+  "mod": "Core.Ptr.DropGlueEnumerateIntoIteHf1b15719",
+  "idx": 34,
+  "n": 44,
+  "key": "core::ptr::drop_glue::<core::iter::adapters::enumerate::Enumerate<core::array::iter::IntoIter<(&[verifier::layout::BusBlock], &verifier::bus::BusLayout, alloc::vec::Vec<verifier::field::E>, &[verifier::field::E], verifier::field::E), 3>>> @verifier",
+  "h": 4,
+  "loops": 2,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.Deallocate"
+  ]
+ },
+ {
+  "mod": "Core.Ptr.DropGlueRingWeight",
+  "idx": 35,
+  "n": 34,
+  "key": "core::ptr::drop_glue::<verifier::ring_switch::RingWeight> @verifier",
   "h": 4,
   "loops": 0,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.Deallocate"
+  ]
+ },
+ {
+  "mod": "Core.Ptr.DropGlueBusLayout",
+  "idx": 36,
+  "n": 34,
+  "key": "core::ptr::drop_glue::<verifier::bus::BusLayout> @verifier",
+  "h": 4,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.Deallocate"
+  ]
+ },
+ {
+  "mod": "Core.Ptr.DropGlueClaim",
+  "idx": 37,
+  "n": 45,
+  "key": "core::ptr::drop_glue::<verifier::keccak::Claim> @verifier",
+  "h": 4,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.Deallocate"
+  ]
+ },
+ {
+  "mod": "Core.Ptr.DropGlueLayout",
+  "idx": 38,
+  "n": 96,
+  "key": "core::ptr::drop_glue::<verifier::layout::Layout> @verifier",
+  "h": 5,
+  "loops": 2,
+  "rec": false,
+  "callees": [
+   "Core.Ptr.DropGlueVecBusBlock",
+   "Core.Ptr.DropGlueVecVecForm",
+   "LinkedListAllocator.Hole.HoleList.Deallocate"
+  ]
+ },
+ {
+  "mod": "Core.Array.TryFromFnNeverShortCircuHc949fc7d",
+  "idx": 39,
+  "n": 228,
+  "key": "core::array::try_from_fn::<core::ops::try_trait::NeverShortCircuit<verifier::field::E>, 25, <core::ops::try_trait::NeverShortCircuit<verifier::field::E>>::wrap_mut_1<usize, verifier::keccak::verify_layer::{closure#4}>::{closure#0}> @verifier",
+  "h": 3,
+  "loops": 1,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.PanicBoundsCheck",
+   "Memcpy",
+   "Verifier.Field.Clmul"
+  ]
+ },
+ {
+  "mod": "Verifier.Multilinear.MultilinearEvalE",
+  "idx": 40,
+  "n": 1009,
+  "key": "verifier::multilinear::multilinear_eval::<verifier::field::E> @verifier",
+  "h": 4,
+  "loops": 5,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.PanicBoundsCheck",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Verifier.Field.Scaled.Mul",
+   "Verifier.Multilinear.Scaler.New",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Multilinear.MultilinearEvalK",
+  "idx": 41,
+  "n": 492,
+  "key": "verifier::multilinear::multilinear_eval::<verifier::field::K> @verifier",
+  "h": 0,
+  "loops": 0,
+  "rec": false,
+  "callees": []
+ },
+ {
+  "mod": "Verifier.Keccak.LinearTransposeE",
+  "idx": 42,
+  "n": 203,
+  "key": "verifier::keccak::linear_transpose::<verifier::field::E> @verifier",
+  "h": 4,
+  "loops": 5,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.AssertFailedUsizeUsize",
+   "Core.Panicking.PanicBoundsCheck",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Memset",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
+  "idx": 43,
+  "n": 38,
+  "key": "<alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global> @verifier",
+  "h": 6,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.HandleError",
+   "Alloc.RawVec.RawVecInner.FinishGrow"
+  ]
+ },
+ {
+  "mod": "Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal",
+  "idx": 44,
+  "n": 276,
+  "key": "<alloc::vec::Vec<verifier::layout::Form> as alloc::vec::spec_from_elem::SpecFromElem>::from_elem::<alloc::alloc::Global> @verifier",
+  "h": 4,
+  "loops": 12,
   "rec": false,
   "callees": [
    "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
@@ -193,36 +479,527 @@
   ]
  },
  {
+  "mod": "Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal",
+  "idx": 45,
+  "n": 86,
+  "key": "<core::option::Option<verifier::field::E> as alloc::vec::spec_from_elem::SpecFromElem>::from_elem::<alloc::alloc::Global> @verifier",
+  "h": 3,
+  "loops": 3,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.CapacityOverflow",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal",
+  "idx": 46,
+  "n": 67,
+  "key": "<verifier::field::E as alloc::vec::spec_from_elem::SpecFromElem>::from_elem::<alloc::alloc::Global> @verifier",
+  "h": 3,
+  "loops": 1,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.CapacityOverflow",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Memset",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal",
+  "idx": 47,
+  "n": 200,
+  "key": "<verifier::layout::Form as alloc::vec::spec_from_elem::SpecFromElem>::from_elem::<alloc::alloc::Global> @verifier",
+  "h": 2,
+  "loops": 4,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Memcpy",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Core.Slice.Iter.IterTable.AsIterator.FoldUsizeMapFoldRefTableH135d2bfa",
+  "idx": 48,
+  "n": 32,
+  "key": "<core::slice::iter::Iter<verifier::layout::Table> as core::iter::traits::iterator::Iterator>::fold::<usize, core::iter::adapters::map::map_fold<&verifier::layout::Table, usize, usize, verifier::walk::{closure#2}, <usize as core::iter::traits::accum::Sum>::sum<core::iter::adapters::map::Map<core::slice::iter::Iter<verifier::layout::Table>, verifier::walk::{closure#2}>>::{closure#0}>::{closure#0}> @verifier",
+  "h": 3,
+  "loops": 1,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.PanicBoundsCheck"
+  ]
+ },
+ {
+  "mod": "Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0",
+  "idx": 49,
+  "n": 92,
+  "key": "verifier::whir::verify_whir::<verifier::verify_stacked_opening::{closure#1}>::{closure#0} @verifier",
+  "h": 3,
+  "loops": 2,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.CapacityOverflow",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.VerifyStackedOpening.Closure1",
+  "idx": 50,
+  "n": 196,
+  "key": "verifier::verify_stacked_opening::{closure#1} @verifier",
+  "h": 6,
+  "loops": 4,
+  "rec": false,
+  "callees": [
+   "Core.Slice.Index.SliceIndexFail",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Verifier.Field.Clmul",
+   "Verifier.Multilinear.Dot",
+   "Verifier.Multilinear.EqEval",
+   "Verifier.Multilinear.Placement.EqAbove",
+   "Verifier.RingSwitch.RingWeight.Evaluate",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Bus.VerifyBusBalance.Closure0",
+  "idx": 51,
+  "n": 61,
+  "key": "verifier::bus::verify_bus_balance::{closure#0} @verifier",
+  "h": 2,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Memcpy",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Bus.VerifyBusBalance.Closure2",
+  "idx": 52,
+  "n": 167,
+  "key": "verifier::bus::verify_bus_balance::{closure#2} @verifier",
+  "h": 5,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.PanicBoundsCheck",
+   "Core.Slice.Index.SliceIndexFail",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Verifier.Multilinear.Dot",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Layout.FlushesKeccak.Closure3",
+  "idx": 53,
+  "n": 322,
+  "key": "verifier::layout::flushes_keccak::{closure#3} @verifier",
+  "h": 8,
+  "loops": 8,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Verifier.Layout.Col",
+   "Verifier.Layout.Form.AddScaled",
+   "Verifier.Layout.Prod",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.VerifyStackedOpening",
+  "idx": 54,
+  "n": 2127,
+  "key": "verifier::verify_stacked_opening",
+  "h": 9,
+  "loops": 29,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.CapacityOverflow",
+   "Alloc.RawVec.RawVecE.GrowOne",
+   "Alloc.RawVec.RawVecFoldRound.GrowOne",
+   "Alloc.RawVec.RawVecGluedClaim.GrowOne",
+   "Alloc.Slice.SliceRefSliceE.AsConcatE.Concat",
+   "Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal",
+   "Core.Panicking.PanicBoundsCheck",
+   "Core.Slice.Index.SliceIndexFail",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Verifier.Field.Clmul",
+   "Verifier.Field.E.AsMul.Mul",
+   "Verifier.Field.K.Inv",
+   "Verifier.Field.Powers",
+   "Verifier.Multilinear.Dot",
+   "Verifier.Multilinear.MultilinearEvalE",
+   "Verifier.ReadOod",
+   "Verifier.Transcript.Sponge.Duplex",
+   "Verifier.Transcript.Sumcheck",
+   "Verifier.Transcript.Transcript.GrindCheck",
+   "Verifier.Transcript.Transcript.Merkle",
+   "Verifier.Transcript.Transcript.NextScalars",
+   "Verifier.VerifyStackedOpening.Closure1",
+   "Verifier.Whir.DeriveConfig",
+   "Verifier.Whir.FoldRow",
+   "Verifier.Whir.GluedWeight.Evaluate",
+   "Verifier.Whir.NovelEval",
+   "Verifier.Whir.SampleQueries",
+   "Verifier.Whir.Subspace.At",
+   "Verifier.Whir.SubspaceRoots",
+   "Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Walk",
+  "idx": 55,
+  "n": 1345,
+  "key": "verifier::walk",
+  "h": 15,
+  "loops": 18,
+  "rec": false,
+  "callees": [
+   "Alloc.Boxed.BoxNewUninit",
+   "Alloc.RawVec.RawVecColumnClaim.GrowOne",
+   "Alloc.RawVec.RawVecGluedClaim.GrowOne",
+   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
+   "Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal",
+   "Alloc.Vec.VecE.AsClone.Clone",
+   "Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45",
+   "Core.Iter.Adapters.Zip.ZipIntoIterUsizeN2IntoIterTU64U64EN2.AsZipImplIntoIterUsizeN2Hde75014b.Next",
+   "Core.Panicking.PanicBoundsCheck",
+   "Core.Panicking.PanicFmt",
+   "Core.Ptr.DropGlueLayout",
+   "Core.Ptr.DropGlueRingWeight",
+   "Core.Ptr.DropGlueVecColumnClaim",
+   "Core.Ptr.DropGlueVecTStackWeightEE",
+   "Core.Ptr.DropGlueVecTVecEVecEE",
+   "Core.Ptr.DropGlueVecVecForm",
+   "Core.Slice.Index.SliceIndexFail",
+   "Core.Slice.Iter.IterTable.AsIterator.FoldUsizeMapFoldRefTableH135d2bfa",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Memcpy",
+   "Memset",
+   "Verifier.Bus.TableSumcheck",
+   "Verifier.Bus.VerifyBusBalance",
+   "Verifier.Field.Powers",
+   "Verifier.Hash.KeccakF",
+   "Verifier.Keccak.VerifyKeccak",
+   "Verifier.Layout.BuildLayout",
+   "Verifier.Multilinear.Dot",
+   "Verifier.Multilinear.MultilinearEvalK",
+   "Verifier.ReadOod",
+   "Verifier.RingSwitch.RingSwitch",
+   "Verifier.Transcript.Transcript.GrindCheck",
+   "Verifier.Transcript.Transcript.NextScalars",
+   "Verifier.Transcript.Transcript.Sample",
+   "Verifier.VerifyStackedOpening",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.ReadOod",
+  "idx": 56,
+  "n": 154,
+  "key": "verifier::read_ood",
+  "h": 5,
+  "loops": 5,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.CapacityOverflow",
+   "Core.Panicking.PanicBoundsCheck",
+   "Core.Panicking.PanicFmt",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Verifier.Transcript.Sponge.Duplex",
+   "Verifier.Transcript.Transcript.GrindCheck",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Transcript.Sponge.Duplex",
+  "idx": 57,
+  "n": 70,
+  "key": "<verifier::transcript::Sponge>::duplex",
+  "h": 3,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Core.Slice.Index.SliceIndexFail",
+   "Memcpy",
+   "Memset",
+   "Verifier.Hash.KeccakF"
+  ]
+ },
+ {
+  "mod": "Verifier.Multilinear.Scaler.New",
+  "idx": 58,
+  "n": 293,
+  "key": "<verifier::multilinear::Scaler>::new",
+  "h": 1,
+  "loops": 3,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Memset",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.RingSwitch.RingWeight.Evaluate",
+  "idx": 59,
+  "n": 1057,
+  "key": "<verifier::ring_switch::RingWeight>::evaluate",
+  "h": 4,
+  "loops": 3,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.AssertFailedUsizeUsize",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Memcpy",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Whir.Subspace.At",
+  "idx": 60,
+  "n": 209,
+  "key": "<verifier::whir::Subspace>::at",
+  "h": 7,
+  "loops": 2,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.RawVecK.GrowOne",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Verifier.Field.Clmul",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Field.K.Inv",
+  "idx": 61,
+  "n": 948,
+  "key": "<verifier::field::K>::inv",
+  "h": 1,
+  "loops": 3,
+  "rec": false,
+  "callees": [
+   "Verifier.Field.Clmul"
+  ]
+ },
+ {
+  "mod": "Verifier.Keccak.KeccakShape.Segments",
+  "idx": 62,
+  "n": 32,
+  "key": "<verifier::keccak::KeccakShape>::segments",
+  "h": 0,
+  "loops": 0,
+  "rec": false,
+  "callees": []
+ },
+ {
+  "mod": "Verifier.Layout.Form.AddScaled",
+  "idx": 63,
+  "n": 325,
+  "key": "<verifier::layout::Form>::add_scaled",
+  "h": 7,
+  "loops": 12,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.RawVecTVecUsizeEE.GrowOne",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Memcmp",
+   "Memcpy",
+   "Memmove",
+   "Verifier.Field.Clmul",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Layout.Form.Evaluate",
+  "idx": 64,
+  "n": 834,
+  "key": "<verifier::layout::Form>::evaluate",
+  "h": 3,
+  "loops": 3,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.PanicBoundsCheck"
+  ]
+ },
+ {
+  "mod": "Verifier.Bytecode.Bytecode.New",
+  "idx": 65,
+  "n": 951,
+  "key": "<verifier::bytecode::Bytecode>::new",
+  "h": 7,
+  "loops": 25,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.CapacityOverflow",
+   "Alloc.RawVec.RawVecFoldRound.GrowOne",
+   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
+   "Alloc.RawVec.RawVecU16.GrowOne",
+   "Core.Panicking.PanicBoundsCheck",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Memcpy",
+   "Memset",
+   "Rustc.RustAlloc",
+   "Verifier.Hash.KeccakHash",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Bytecode.Bytecode.Evaluate",
+  "idx": 66,
+  "n": 724,
+  "key": "<verifier::bytecode::Bytecode>::evaluate",
+  "h": 5,
+  "loops": 7,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.PanicBoundsCheck",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Verifier.Field.Clmul",
+   "Verifier.Multilinear.EqKernel"
+  ]
+ },
+ {
+  "mod": "Verifier.Field.E.Pow",
+  "idx": 67,
+  "n": 227,
+  "key": "<verifier::field::E>::pow",
+  "h": 1,
+  "loops": 2,
+  "rec": false,
+  "callees": [
+   "Verifier.Field.Clmul"
+  ]
+ },
+ {
+  "mod": "Verifier.Layout.Flushes.MemoryCols",
+  "idx": 68,
+  "n": 173,
+  "key": "<verifier::layout::Flushes>::memory_cols",
+  "h": 11,
+  "loops": 4,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Verifier.Layout.Col",
+   "Verifier.Layout.Flushes.Memory",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Layout.Flushes.StateDerived",
+  "idx": 69,
+  "n": 168,
+  "key": "<verifier::layout::Flushes>::state_derived",
+  "h": 7,
+  "loops": 2,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.RawVecVecForm.GrowOne",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Verifier.Layout.Col",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Layout.Flushes.Memory",
+  "idx": 70,
+  "n": 129,
+  "key": "<verifier::layout::Flushes>::memory",
+  "h": 10,
+  "loops": 2,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Verifier.Layout.Col",
+   "Verifier.Layout.Flushes.Counted",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Layout.Flushes.Counted",
+  "idx": 71,
+  "n": 183,
+  "key": "<verifier::layout::Flushes>::counted",
+  "h": 9,
+  "loops": 6,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.RawVecVecForm.GrowOne",
+   "Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Verifier.Layout.Col"
+  ]
+ },
+ {
+  "mod": "Verifier.Layout.Flushes.Bytecode",
+  "idx": 72,
+  "n": 392,
+  "key": "<verifier::layout::Flushes>::bytecode",
+  "h": 10,
+  "loops": 12,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.CapacityOverflow",
+   "Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Verifier.Field.E.Pow",
+   "Verifier.Layout.Col",
+   "Verifier.Layout.Flushes.Counted",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Layout.Table.Constraints",
+  "idx": 73,
+  "n": 186,
+  "key": "<verifier::layout::Table>::constraints",
+  "h": 3,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.PanicBoundsCheck",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Verifier.Field.Clmul",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Alloc.RawVec.RawVecVecForm.GrowOne",
+  "idx": 74,
+  "n": 31,
+  "key": "<alloc::raw_vec::RawVec<alloc::vec::Vec<verifier::layout::Form>>>::grow_one @verifier",
+  "h": 6,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.HandleError",
+   "Alloc.RawVec.RawVecInner.FinishGrow"
+  ]
+ },
+ {
   "mod": "Alloc.RawVec.RawVecColumnClaim.GrowOne",
   "idx": 75,
   "n": 31,
   "key": "<alloc::raw_vec::RawVec<verifier::bus::ColumnClaim>>::grow_one @verifier",
-  "h": 6,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.HandleError",
-   "Alloc.RawVec.RawVecInner.FinishGrow"
-  ]
- },
- {
-  "mod": "Alloc.RawVec.RawVecE.GrowOne",
-  "idx": 78,
-  "n": 31,
-  "key": "<alloc::raw_vec::RawVec<verifier::field::E>>::grow_one @verifier",
-  "h": 6,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.HandleError",
-   "Alloc.RawVec.RawVecInner.FinishGrow"
-  ]
- },
- {
-  "mod": "Alloc.RawVec.RawVecFoldRound.GrowOne",
-  "idx": 77,
-  "n": 31,
-  "key": "<alloc::raw_vec::RawVec<verifier::whir::FoldRound>>::grow_one @verifier",
   "h": 6,
   "loops": 0,
   "rec": false,
@@ -245,10 +1022,23 @@
   ]
  },
  {
-  "mod": "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
-  "idx": 43,
-  "n": 38,
-  "key": "<alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global> @verifier",
+  "mod": "Alloc.RawVec.RawVecFoldRound.GrowOne",
+  "idx": 77,
+  "n": 31,
+  "key": "<alloc::raw_vec::RawVec<verifier::whir::FoldRound>>::grow_one @verifier",
+  "h": 6,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.HandleError",
+   "Alloc.RawVec.RawVecInner.FinishGrow"
+  ]
+ },
+ {
+  "mod": "Alloc.RawVec.RawVecE.GrowOne",
+  "idx": 78,
+  "n": 31,
+  "key": "<alloc::raw_vec::RawVec<verifier::field::E>>::grow_one @verifier",
   "h": 6,
   "loops": 0,
   "rec": false,
@@ -297,140 +1087,24 @@
   ]
  },
  {
-  "mod": "Alloc.RawVec.RawVecVecForm.GrowOne",
-  "idx": 74,
-  "n": 31,
-  "key": "<alloc::raw_vec::RawVec<alloc::vec::Vec<verifier::layout::Form>>>::grow_one @verifier",
-  "h": 6,
+  "mod": "Verifier.Field.Scaled.Mul",
+  "idx": 82,
+  "n": 290,
+  "key": "<verifier::field::Scaled>::mul",
+  "h": 3,
   "loops": 0,
   "rec": false,
   "callees": [
-   "Alloc.RawVec.HandleError",
-   "Alloc.RawVec.RawVecInner.FinishGrow"
+   "Core.Panicking.PanicBoundsCheck"
   ]
  },
  {
-  "mod": "Alloc.Slice.SliceRefSliceE.AsConcatE.Concat",
-  "idx": 123,
+  "mod": "Alloc.RawVec.RawVecInner.FinishGrow",
+  "idx": 83,
   "n": 97,
-  "key": "<[&[verifier::field::E]] as alloc::slice::Concat<verifier::field::E>>::concat @verifier",
-  "h": 7,
-  "loops": 4,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Memcpy",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend",
-  "idx": 125,
-  "n": 146,
-  "key": "<alloc::vec::Vec<verifier::layout::Form> as alloc::vec::spec_extend::SpecExtend<&verifier::layout::Form, core::slice::iter::Iter<verifier::layout::Form>>>::spec_extend @verifier",
-  "h": 7,
-  "loops": 6,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Memcpy",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat",
-  "idx": 124,
-  "n": 87,
-  "key": "<[&[verifier::layout::Form]] as alloc::slice::Concat<verifier::layout::Form>>::concat @verifier",
-  "h": 8,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Alloc.Slice.SliceVecE.AsConcatE.Concat",
-  "idx": 122,
-  "n": 112,
-  "key": "<[alloc::vec::Vec<verifier::field::E>] as alloc::slice::Concat<verifier::field::E>>::concat @verifier",
-  "h": 7,
-  "loops": 3,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Memcpy",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Memset",
-  "idx": 142,
-  "n": 38,
-  "key": "memset",
-  "h": 0,
-  "loops": 3,
-  "rec": false,
-  "callees": []
- },
- {
-  "mod": "Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal",
-  "idx": 46,
-  "n": 67,
-  "key": "<verifier::field::E as alloc::vec::spec_from_elem::SpecFromElem>::from_elem::<alloc::alloc::Global> @verifier",
-  "h": 3,
-  "loops": 1,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Memset",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal",
-  "idx": 47,
-  "n": 200,
-  "key": "<verifier::layout::Form as alloc::vec::spec_from_elem::SpecFromElem>::from_elem::<alloc::alloc::Global> @verifier",
-  "h": 2,
-  "loops": 4,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Memcpy",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal",
-  "idx": 45,
-  "n": 86,
-  "key": "<core::option::Option<verifier::field::E> as alloc::vec::spec_from_elem::SpecFromElem>::from_elem::<alloc::alloc::Global> @verifier",
-  "h": 3,
-  "loops": 3,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal",
-  "idx": 44,
-  "n": 276,
-  "key": "<alloc::vec::Vec<verifier::layout::Form> as alloc::vec::spec_from_elem::SpecFromElem>::from_elem::<alloc::alloc::Global> @verifier",
+  "key": "<alloc::raw_vec::RawVecInner>::finish_grow @verifier",
   "h": 4,
-  "loops": 12,
+  "loops": 0,
   "rec": false,
   "callees": [
    "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
@@ -440,62 +1114,97 @@
   ]
  },
  {
-  "mod": "Core.Slice.Index.SliceIndexFail",
-  "idx": 17,
-  "n": 2,
-  "key": "core::slice::index::slice_index_fail",
-  "h": 2,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.PanicFmt"
-  ]
- },
- {
-  "mod": "Verifier.Field.Clmul",
-  "idx": 111,
-  "n": 273,
-  "key": "verifier::field::clmul",
-  "h": 0,
-  "loops": 0,
-  "rec": false,
-  "callees": []
- },
- {
-  "mod": "Core.Panicking.AssertFailedInner",
-  "idx": 13,
-  "n": 2,
-  "key": "core::panicking::assert_failed_inner",
-  "h": 2,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.PanicFmt"
-  ]
- },
- {
-  "mod": "Core.Panicking.AssertFailedUsizeUsize",
-  "idx": 8,
-  "n": 5,
-  "key": "core::panicking::assert_failed::<usize, usize> @core",
-  "h": 3,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.AssertFailedInner"
-  ]
- },
- {
-  "mod": "Verifier.Multilinear.EqEval",
-  "idx": 95,
-  "n": 110,
-  "key": "verifier::multilinear::eq_eval",
+  "mod": "Verifier.Transcript.Transcript.GrindCheck",
+  "idx": 84,
+  "n": 88,
+  "key": "<verifier::transcript::Transcript>::grind_check",
   "h": 4,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.PanicBoundsCheck",
+   "Core.Panicking.PanicFmt",
+   "Verifier.Transcript.Sponge.Duplex"
+  ]
+ },
+ {
+  "mod": "Verifier.Transcript.Transcript.NextScalar",
+  "idx": 85,
+  "n": 74,
+  "key": "<verifier::transcript::Transcript>::next_scalar",
+  "h": 4,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.PanicBoundsCheck",
+   "Core.Panicking.PanicFmt",
+   "Verifier.Transcript.Sponge.Duplex"
+  ]
+ },
+ {
+  "mod": "Verifier.Transcript.Transcript.NextScalars",
+  "idx": 86,
+  "n": 195,
+  "key": "<verifier::transcript::Transcript>::next_scalars",
+  "h": 7,
+  "loops": 5,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
+   "Core.Panicking.PanicBoundsCheck",
+   "Core.Panicking.PanicFmt",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Verifier.Transcript.Sponge.Duplex",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Transcript.Transcript.Merkle",
+  "idx": 87,
+  "n": 376,
+  "key": "<verifier::transcript::Transcript>::merkle",
+  "h": 4,
+  "loops": 9,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Memcmp",
+   "Memcpy",
+   "Memset",
+   "Rustc.RustAlloc",
+   "Verifier.Hash.KeccakF",
+   "Verifier.Hash.KeccakHash",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Transcript.Transcript.Sample",
+  "idx": 88,
+  "n": 19,
+  "key": "<verifier::transcript::Transcript>::sample",
+  "h": 4,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Verifier.Transcript.Sponge.Duplex"
+  ]
+ },
+ {
+  "mod": "Verifier.Multilinear.Placement.StackPoint",
+  "idx": 89,
+  "n": 95,
+  "key": "<verifier::multilinear::Placement>::stack_point",
+  "h": 8,
   "loops": 1,
   "rec": false,
   "callees": [
-   "Core.Panicking.AssertFailedUsizeUsize",
-   "Verifier.Field.Clmul"
+   "Alloc.RawVec.CapacityOverflow",
+   "Alloc.Slice.SliceRefSliceE.AsConcatE.Concat",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "VerifierRv64.Halt"
   ]
  },
  {
@@ -516,442 +1225,117 @@
   ]
  },
  {
-  "mod": "Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter",
-  "idx": 132,
-  "n": 69,
-  "key": "<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<verifier::field::E, core::iter::adapters::map::Map<core::slice::iter::Iter<verifier::multilinear::Placement>, verifier::bus::verify_bus_balance::{closure#3}>>>::from_iter @verifier",
-  "h": 6,
-  "loops": 1,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Verifier.Multilinear.Placement.EqAbove",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Core.Panicking.PanicBoundsCheck",
-  "idx": 11,
-  "n": 2,
-  "key": "core::panicking::panic_bounds_check",
-  "h": 2,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.PanicFmt"
-  ]
- },
- {
-  "mod": "Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter",
-  "idx": 130,
-  "n": 181,
-  "key": "<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<verifier::field::E, core::iter::adapters::map::Map<core::ops::range::Range<usize>, verifier::keccak::verify_layer::{closure#5}>>>::from_iter @verifier",
-  "h": 3,
-  "loops": 2,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "Core.Panicking.PanicBoundsCheck",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Verifier.Field.Clmul",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapHe708b3b5.FromIter",
-  "idx": 131,
-  "n": 67,
-  "key": "<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<verifier::field::E, core::iter::adapters::map::Map<core::slice::iter::Iter<verifier::field::E>, verifier::bus::verify_bus_balance::{closure#5}>>>::from_iter @verifier",
-  "h": 3,
-  "loops": 1,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Alloc.Vec.VecAnyAny.Remove.AssertFailed",
-  "idx": 6,
-  "n": 16,
-  "key": "<alloc::vec::Vec<_, _>>::remove::assert_failed",
-  "h": 2,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.PanicFmt"
-  ]
- },
- {
-  "mod": "Alloc.Vec.VecAnyAny.SplitOff.AssertFailed",
-  "idx": 7,
-  "n": 16,
-  "key": "<alloc::vec::Vec<_, _>>::split_off::assert_failed",
-  "h": 2,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.PanicFmt"
-  ]
- },
- {
-  "mod": "Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From",
-  "idx": 129,
-  "n": 41,
-  "key": "<alloc::vec::Vec<verifier::bus::ColumnClaim> as core::convert::From<[verifier::bus::ColumnClaim; 2]>>::from @verifier",
-  "h": 2,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Memcpy",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Alloc.Vec.VecE.AsClone.Clone",
-  "idx": 133,
-  "n": 43,
-  "key": "<alloc::vec::Vec<verifier::field::E> as core::clone::Clone>::clone @verifier",
-  "h": 2,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Memcpy",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Multilinear.Placement.StackPoint",
-  "idx": 89,
-  "n": 95,
-  "key": "<verifier::multilinear::Placement>::stack_point",
+  "mod": "Verifier.Whir.GluedWeight.Evaluate",
+  "idx": 91,
+  "n": 1496,
+  "key": "<verifier::whir::GluedWeight>::evaluate",
   "h": 8,
-  "loops": 1,
+  "loops": 5,
   "rec": false,
   "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "Alloc.Slice.SliceRefSliceE.AsConcatE.Concat",
    "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
    "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Verifier.Field.K.Inv",
+   "Verifier.Multilinear.EqEval",
+   "Verifier.Whir.Subspace.At",
+   "Verifier.Whir.SubspaceRoots",
    "VerifierRv64.Halt"
   ]
  },
  {
-  "mod": "Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45",
-  "idx": 27,
-  "n": 100,
-  "key": "<alloc::vec::Vec<(verifier::StackWeight, verifier::field::E)>>::extend_desugared::<core::iter::adapters::filter_map::FilterMap<core::slice::iter::Iter<verifier::bus::ColumnClaim>, verifier::walk::{closure#4}>> @verifier",
-  "h": 9,
-  "loops": 3,
+  "mod": "Verifier.Transcript.Sumcheck",
+  "idx": 92,
+  "n": 542,
+  "key": "verifier::transcript::sumcheck",
+  "h": 8,
+  "loops": 6,
   "rec": false,
   "callees": [
-   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
+   "Alloc.RawVec.RawVecE.GrowOne",
+   "Alloc.Slice.SliceVecE.AsConcatE.Concat",
    "Core.Panicking.PanicBoundsCheck",
-   "Memcpy",
-   "Verifier.Multilinear.Placement.StackPoint"
+   "Core.Panicking.PanicFmt",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Verifier.Field.Clmul",
+   "Verifier.Multilinear.PolyEval",
+   "Verifier.Transcript.Sponge.Duplex",
+   "Verifier.Transcript.Transcript.GrindCheck",
+   "Verifier.Transcript.Transcript.NextScalars",
+   "VerifierRv64.Halt"
   ]
  },
  {
-  "mod": "CompilerBuiltins.Mem.Memmove",
-  "idx": 138,
-  "n": 276,
-  "key": "compiler_builtins::mem::memmove",
-  "h": 0,
-  "loops": 19,
-  "rec": false,
-  "callees": []
- },
- {
-  "mod": "Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3",
-  "idx": 28,
-  "n": 121,
-  "key": "<[usize; 2]>::try_map::<core::ops::try_trait::NeverShortCircuit<verifier::bus::ColumnClaim>, <core::ops::try_trait::NeverShortCircuit<verifier::bus::ColumnClaim>>::wrap_mut_1<usize, verifier::bus::verify_bus_balance::{closure#1}>::{closure#0}> @verifier",
+  "mod": "Verifier.Multilinear.StackOffsets",
+  "idx": 93,
+  "n": 137,
+  "key": "verifier::multilinear::stack_offsets",
   "h": 3,
-  "loops": 0,
+  "loops": 6,
   "rec": false,
   "callees": [
    "Core.Panicking.PanicBoundsCheck",
    "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Memcpy",
+   "Memset",
    "VerifierRv64.Halt"
   ]
  },
  {
-  "mod": "Core.Array.TryFromFnNeverShortCircuHc949fc7d",
-  "idx": 39,
-  "n": 228,
-  "key": "core::array::try_from_fn::<core::ops::try_trait::NeverShortCircuit<verifier::field::E>, 25, <core::ops::try_trait::NeverShortCircuit<verifier::field::E>>::wrap_mut_1<usize, verifier::keccak::verify_layer::{closure#4}>::{closure#0}> @verifier",
-  "h": 3,
+  "mod": "Verifier.Multilinear.Dot",
+  "idx": 94,
+  "n": 114,
+  "key": "verifier::multilinear::dot",
+  "h": 4,
   "loops": 1,
   "rec": false,
   "callees": [
-   "Core.Panicking.PanicBoundsCheck",
-   "Memcpy",
+   "Core.Panicking.AssertFailedUsizeUsize",
    "Verifier.Field.Clmul"
   ]
  },
  {
-  "mod": "Core.Panicking.PanicConst.PanicConstDivByZero",
-  "idx": 18,
-  "n": 2,
-  "key": "core::panicking::panic_const::panic_const_div_by_zero",
-  "h": 2,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.PanicFmt"
-  ]
- },
- {
-  "mod": "Core.Iter.Adapters.Zip.ZipChunksEIterE.AsZipImplChunksEIterE.New",
-  "idx": 127,
-  "n": 28,
-  "key": "<core::iter::adapters::zip::Zip<core::slice::iter::Chunks<verifier::field::E>, core::slice::iter::Iter<verifier::field::E>> as core::iter::adapters::zip::ZipImpl<core::slice::iter::Chunks<verifier::field::E>, core::slice::iter::Iter<verifier::field::E>>>::new @verifier",
-  "h": 3,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.PanicConst.PanicConstDivByZero"
-  ]
- },
- {
-  "mod": "Core.Iter.Adapters.Zip.ZipIntoIterUsizeN2IntoIterTU64U64EN2.AsZipImplIntoIterUsizeN2Hde75014b.Next",
-  "idx": 126,
-  "n": 27,
-  "key": "<core::iter::adapters::zip::Zip<core::array::iter::IntoIter<usize, 2>, core::array::iter::IntoIter<(u64, u64), 2>> as core::iter::adapters::zip::ZipImpl<core::array::iter::IntoIter<usize, 2>, core::array::iter::IntoIter<(u64, u64), 2>>>::next @verifier",
-  "h": 0,
-  "loops": 0,
-  "rec": false,
-  "callees": []
- },
- {
-  "mod": "Core.Ptr.DropGlueBusLayout",
-  "idx": 36,
-  "n": 34,
-  "key": "core::ptr::drop_glue::<verifier::bus::BusLayout> @verifier",
+  "mod": "Verifier.Multilinear.EqEval",
+  "idx": 95,
+  "n": 110,
+  "key": "verifier::multilinear::eq_eval",
   "h": 4,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.Deallocate"
-  ]
- },
- {
-  "mod": "Core.Ptr.DropGlueClaim",
-  "idx": 37,
-  "n": 45,
-  "key": "core::ptr::drop_glue::<verifier::keccak::Claim> @verifier",
-  "h": 4,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.Deallocate"
-  ]
- },
- {
-  "mod": "Core.Ptr.DropGlueEnumerateIntoIteHf1b15719",
-  "idx": 34,
-  "n": 44,
-  "key": "core::ptr::drop_glue::<core::iter::adapters::enumerate::Enumerate<core::array::iter::IntoIter<(&[verifier::layout::BusBlock], &verifier::bus::BusLayout, alloc::vec::Vec<verifier::field::E>, &[verifier::field::E], verifier::field::E), 3>>> @verifier",
-  "h": 4,
-  "loops": 2,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.Deallocate"
-  ]
- },
- {
-  "mod": "Core.Ptr.DropGlueVecBusBlock",
-  "idx": 31,
-  "n": 122,
-  "key": "core::ptr::drop_glue::<alloc::vec::Vec<verifier::layout::BusBlock>> @verifier",
-  "h": 4,
-  "loops": 6,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.Deallocate"
-  ]
- },
- {
-  "mod": "Core.Ptr.DropGlueVecVecForm",
-  "idx": 29,
-  "n": 122,
-  "key": "core::ptr::drop_glue::<alloc::vec::Vec<alloc::vec::Vec<verifier::layout::Form>>> @verifier",
-  "h": 4,
-  "loops": 6,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.Deallocate"
-  ]
- },
- {
-  "mod": "Core.Ptr.DropGlueLayout",
-  "idx": 38,
-  "n": 96,
-  "key": "core::ptr::drop_glue::<verifier::layout::Layout> @verifier",
-  "h": 5,
-  "loops": 2,
-  "rec": false,
-  "callees": [
-   "Core.Ptr.DropGlueVecBusBlock",
-   "Core.Ptr.DropGlueVecVecForm",
-   "LinkedListAllocator.Hole.HoleList.Deallocate"
-  ]
- },
- {
-  "mod": "Core.Ptr.DropGlueRingWeight",
-  "idx": 35,
-  "n": 34,
-  "key": "core::ptr::drop_glue::<verifier::ring_switch::RingWeight> @verifier",
-  "h": 4,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.Deallocate"
-  ]
- },
- {
-  "mod": "Core.Ptr.DropGlueVecColumnClaim",
-  "idx": 30,
-  "n": 57,
-  "key": "core::ptr::drop_glue::<alloc::vec::Vec<verifier::bus::ColumnClaim>> @verifier",
-  "h": 4,
-  "loops": 2,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.Deallocate"
-  ]
- },
- {
-  "mod": "Core.Ptr.DropGlueVecTStackWeightEE",
-  "idx": 33,
-  "n": 102,
-  "key": "core::ptr::drop_glue::<alloc::vec::Vec<(verifier::StackWeight, verifier::field::E)>> @verifier",
-  "h": 4,
-  "loops": 7,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.Deallocate"
-  ]
- },
- {
-  "mod": "Core.Ptr.DropGlueVecTVecEVecEE",
-  "idx": 32,
-  "n": 68,
-  "key": "core::ptr::drop_glue::<alloc::vec::Vec<(alloc::vec::Vec<verifier::field::E>, alloc::vec::Vec<verifier::field::E>)>> @verifier",
-  "h": 4,
-  "loops": 2,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.Deallocate"
-  ]
- },
- {
-  "mod": "Core.Slice.Iter.IterTable.AsIterator.FoldUsizeMapFoldRefTableH135d2bfa",
-  "idx": 48,
-  "n": 32,
-  "key": "<core::slice::iter::Iter<verifier::layout::Table> as core::iter::traits::iterator::Iterator>::fold::<usize, core::iter::adapters::map::map_fold<&verifier::layout::Table, usize, usize, verifier::walk::{closure#2}, <usize as core::iter::traits::accum::Sum>::sum<core::iter::adapters::map::Map<core::slice::iter::Iter<verifier::layout::Table>, verifier::walk::{closure#2}>>::{closure#0}>::{closure#0}> @verifier",
-  "h": 3,
   "loops": 1,
   "rec": false,
   "callees": [
-   "Core.Panicking.PanicBoundsCheck"
+   "Core.Panicking.AssertFailedUsizeUsize",
+   "Verifier.Field.Clmul"
   ]
  },
  {
-  "mod": "Verifier.Hash.KeccakF",
-  "idx": 105,
-  "n": 390,
-  "key": "verifier::hash::keccak_f",
-  "h": 2,
-  "loops": 2,
-  "rec": false,
-  "callees": [
-   "Memcpy",
-   "Memset"
-  ]
- },
- {
-  "mod": "Verifier.Hash.KeccakHash",
-  "idx": 104,
-  "n": 665,
-  "key": "verifier::hash::keccak_hash",
-  "h": 3,
-  "loops": 1,
-  "rec": false,
-  "callees": [
-   "Memcpy",
-   "Memset",
-   "Verifier.Hash.KeccakF"
-  ]
- },
- {
-  "mod": "Rustc.RustAlloc",
-  "idx": 135,
-  "n": 24,
-  "key": "__rustc::__rust_alloc",
-  "h": 1,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Bytecode.Bytecode.New",
-  "idx": 65,
-  "n": 951,
-  "key": "<verifier::bytecode::Bytecode>::new",
-  "h": 7,
-  "loops": 25,
+  "mod": "Verifier.Multilinear.EqKernel",
+  "idx": 96,
+  "n": 1012,
+  "key": "verifier::multilinear::eq_kernel",
+  "h": 4,
+  "loops": 5,
   "rec": false,
   "callees": [
    "Alloc.RawVec.CapacityOverflow",
-   "Alloc.RawVec.RawVecFoldRound.GrowOne",
-   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
-   "Alloc.RawVec.RawVecU16.GrowOne",
-   "Core.Panicking.PanicBoundsCheck",
+   "Core.Panicking.PanicFmt",
+   "Core.Slice.Index.SliceIndexFail",
    "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
    "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Memcpy",
    "Memset",
-   "Rustc.RustAlloc",
-   "Verifier.Hash.KeccakHash",
+   "Verifier.Field.Scaled.Mul",
+   "Verifier.Multilinear.Scaler.New",
    "VerifierRv64.Halt"
   ]
  },
  {
-  "mod": "Verifier.Transcript.Sponge.Duplex",
-  "idx": 57,
-  "n": 70,
-  "key": "<verifier::transcript::Sponge>::duplex",
-  "h": 3,
-  "loops": 0,
+  "mod": "Verifier.Multilinear.IndexMle",
+  "idx": 97,
+  "n": 204,
+  "key": "verifier::multilinear::index_mle",
+  "h": 1,
+  "loops": 1,
   "rec": false,
   "callees": [
-   "Core.Slice.Index.SliceIndexFail",
-   "Memcpy",
-   "Memset",
-   "Verifier.Hash.KeccakF"
-  ]
- },
- {
-  "mod": "Verifier.Transcript.Transcript.GrindCheck",
-  "idx": 84,
-  "n": 88,
-  "key": "<verifier::transcript::Transcript>::grind_check",
-  "h": 4,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.PanicBoundsCheck",
-   "Core.Panicking.PanicFmt",
-   "Verifier.Transcript.Sponge.Duplex"
+   "Verifier.Field.Clmul"
   ]
  },
  {
@@ -998,543 +1382,6 @@
   ]
  },
  {
-  "mod": "Verifier.ReadOod",
-  "idx": 56,
-  "n": 154,
-  "key": "verifier::read_ood",
-  "h": 5,
-  "loops": 5,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "Core.Panicking.PanicBoundsCheck",
-   "Core.Panicking.PanicFmt",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Verifier.Transcript.Sponge.Duplex",
-   "Verifier.Transcript.Transcript.GrindCheck",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Transcript.Transcript.NextScalars",
-  "idx": 86,
-  "n": 195,
-  "key": "<verifier::transcript::Transcript>::next_scalars",
-  "h": 7,
-  "loops": 5,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
-   "Core.Panicking.PanicBoundsCheck",
-   "Core.Panicking.PanicFmt",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Verifier.Transcript.Sponge.Duplex",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Whir.DeriveConfig",
-  "idx": 107,
-  "n": 205,
-  "key": "verifier::whir::derive_config",
-  "h": 7,
-  "loops": 6,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.RawVecK.GrowOne",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0",
-  "idx": 49,
-  "n": 92,
-  "key": "verifier::whir::verify_whir::<verifier::verify_stacked_opening::{closure#1}>::{closure#0} @verifier",
-  "h": 3,
-  "loops": 2,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Whir.FoldRow",
-  "idx": 110,
-  "n": 970,
-  "key": "verifier::whir::fold_row",
-  "h": 4,
-  "loops": 3,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.AssertFailedUsizeUsize",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Verifier.Field.Clmul"
-  ]
- },
- {
-  "mod": "Memmove",
-  "idx": 141,
-  "n": 2,
-  "key": "memmove",
-  "h": 1,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "CompilerBuiltins.Mem.Memmove"
-  ]
- },
- {
-  "mod": "Verifier.Whir.SubspaceRoots",
-  "idx": 109,
-  "n": 541,
-  "key": "verifier::whir::subspace_roots",
-  "h": 7,
-  "loops": 4,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "Alloc.RawVec.RawVecK.GrowOne",
-   "Alloc.Vec.VecAnyAny.Remove.AssertFailed",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Memmove",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Whir.NovelEval",
-  "idx": 106,
-  "n": 520,
-  "key": "verifier::whir::novel_eval",
-  "h": 7,
-  "loops": 5,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
-   "Core.Panicking.PanicFmt",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Memcpy",
-   "Verifier.Field.Clmul",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Whir.Subspace.At",
-  "idx": 60,
-  "n": 209,
-  "key": "<verifier::whir::Subspace>::at",
-  "h": 7,
-  "loops": 2,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.RawVecK.GrowOne",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Verifier.Field.Clmul",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Field.K.Inv",
-  "idx": 61,
-  "n": 948,
-  "key": "<verifier::field::K>::inv",
-  "h": 1,
-  "loops": 3,
-  "rec": false,
-  "callees": [
-   "Verifier.Field.Clmul"
-  ]
- },
- {
-  "mod": "Verifier.Whir.GluedWeight.Evaluate",
-  "idx": 91,
-  "n": 1496,
-  "key": "<verifier::whir::GluedWeight>::evaluate",
-  "h": 8,
-  "loops": 5,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Verifier.Field.K.Inv",
-   "Verifier.Multilinear.EqEval",
-   "Verifier.Whir.Subspace.At",
-   "Verifier.Whir.SubspaceRoots",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Whir.SampleQueries",
-  "idx": 108,
-  "n": 164,
-  "key": "verifier::whir::sample_queries",
-  "h": 7,
-  "loops": 5,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "Alloc.RawVec.RawVecK.GrowOne",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Verifier.Transcript.Sponge.Duplex",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Transcript.Sumcheck",
-  "idx": 92,
-  "n": 542,
-  "key": "verifier::transcript::sumcheck",
-  "h": 8,
-  "loops": 6,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.RawVecE.GrowOne",
-   "Alloc.Slice.SliceVecE.AsConcatE.Concat",
-   "Core.Panicking.PanicBoundsCheck",
-   "Core.Panicking.PanicFmt",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Verifier.Field.Clmul",
-   "Verifier.Multilinear.PolyEval",
-   "Verifier.Transcript.Sponge.Duplex",
-   "Verifier.Transcript.Transcript.GrindCheck",
-   "Verifier.Transcript.Transcript.NextScalars",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Multilinear.Dot",
-  "idx": 94,
-  "n": 114,
-  "key": "verifier::multilinear::dot",
-  "h": 4,
-  "loops": 1,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.AssertFailedUsizeUsize",
-   "Verifier.Field.Clmul"
-  ]
- },
- {
-  "mod": "Verifier.RingSwitch.RingWeight.Evaluate",
-  "idx": 59,
-  "n": 1057,
-  "key": "<verifier::ring_switch::RingWeight>::evaluate",
-  "h": 4,
-  "loops": 3,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.AssertFailedUsizeUsize",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Memcpy",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.VerifyStackedOpening.Closure1",
-  "idx": 50,
-  "n": 196,
-  "key": "verifier::verify_stacked_opening::{closure#1} @verifier",
-  "h": 6,
-  "loops": 4,
-  "rec": false,
-  "callees": [
-   "Core.Slice.Index.SliceIndexFail",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Verifier.Field.Clmul",
-   "Verifier.Multilinear.Dot",
-   "Verifier.Multilinear.EqEval",
-   "Verifier.Multilinear.Placement.EqAbove",
-   "Verifier.RingSwitch.RingWeight.Evaluate",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Field.E.AsMul.Mul",
-  "idx": 128,
-  "n": 75,
-  "key": "<verifier::field::E as core::ops::arith::Mul>::mul",
-  "h": 1,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Verifier.Field.Clmul"
-  ]
- },
- {
-  "mod": "Verifier.Field.Powers",
-  "idx": 112,
-  "n": 154,
-  "key": "verifier::field::powers",
-  "h": 7,
-  "loops": 2,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "Alloc.RawVec.RawVecE.GrowOne",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Verifier.Field.Clmul",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Memcmp",
-  "idx": 139,
-  "n": 12,
-  "key": "memcmp",
-  "h": 0,
-  "loops": 1,
-  "rec": false,
-  "callees": []
- },
- {
-  "mod": "Verifier.Transcript.Transcript.Merkle",
-  "idx": 87,
-  "n": 376,
-  "key": "<verifier::transcript::Transcript>::merkle",
-  "h": 4,
-  "loops": 9,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Memcmp",
-   "Memcpy",
-   "Memset",
-   "Rustc.RustAlloc",
-   "Verifier.Hash.KeccakF",
-   "Verifier.Hash.KeccakHash",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Field.Scaled.Mul",
-  "idx": 82,
-  "n": 290,
-  "key": "<verifier::field::Scaled>::mul",
-  "h": 3,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.PanicBoundsCheck"
-  ]
- },
- {
-  "mod": "Verifier.Multilinear.Scaler.New",
-  "idx": 58,
-  "n": 293,
-  "key": "<verifier::multilinear::Scaler>::new",
-  "h": 1,
-  "loops": 3,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Memset",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Multilinear.MultilinearEvalE",
-  "idx": 40,
-  "n": 1009,
-  "key": "verifier::multilinear::multilinear_eval::<verifier::field::E> @verifier",
-  "h": 4,
-  "loops": 5,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.PanicBoundsCheck",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Verifier.Field.Scaled.Mul",
-   "Verifier.Multilinear.Scaler.New",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.VerifyStackedOpening",
-  "idx": 54,
-  "n": 2127,
-  "key": "verifier::verify_stacked_opening",
-  "h": 9,
-  "loops": 29,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "Alloc.RawVec.RawVecE.GrowOne",
-   "Alloc.RawVec.RawVecFoldRound.GrowOne",
-   "Alloc.RawVec.RawVecGluedClaim.GrowOne",
-   "Alloc.Slice.SliceRefSliceE.AsConcatE.Concat",
-   "Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal",
-   "Core.Panicking.PanicBoundsCheck",
-   "Core.Slice.Index.SliceIndexFail",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Verifier.Field.Clmul",
-   "Verifier.Field.E.AsMul.Mul",
-   "Verifier.Field.K.Inv",
-   "Verifier.Field.Powers",
-   "Verifier.Multilinear.Dot",
-   "Verifier.Multilinear.MultilinearEvalE",
-   "Verifier.ReadOod",
-   "Verifier.Transcript.Sponge.Duplex",
-   "Verifier.Transcript.Sumcheck",
-   "Verifier.Transcript.Transcript.GrindCheck",
-   "Verifier.Transcript.Transcript.Merkle",
-   "Verifier.Transcript.Transcript.NextScalars",
-   "Verifier.VerifyStackedOpening.Closure1",
-   "Verifier.Whir.DeriveConfig",
-   "Verifier.Whir.FoldRow",
-   "Verifier.Whir.GluedWeight.Evaluate",
-   "Verifier.Whir.NovelEval",
-   "Verifier.Whir.SampleQueries",
-   "Verifier.Whir.Subspace.At",
-   "Verifier.Whir.SubspaceRoots",
-   "Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Bus.VerifyBusBalance.Closure0",
-  "idx": 51,
-  "n": 61,
-  "key": "verifier::bus::verify_bus_balance::{closure#0} @verifier",
-  "h": 2,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Memcpy",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Transcript.Transcript.NextScalar",
-  "idx": 85,
-  "n": 74,
-  "key": "<verifier::transcript::Transcript>::next_scalar",
-  "h": 4,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.PanicBoundsCheck",
-   "Core.Panicking.PanicFmt",
-   "Verifier.Transcript.Sponge.Duplex"
-  ]
- },
- {
-  "mod": "Verifier.Layout.Form.AddScaled",
-  "idx": 63,
-  "n": 325,
-  "key": "<verifier::layout::Form>::add_scaled",
-  "h": 7,
-  "loops": 12,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.RawVecTVecUsizeEE.GrowOne",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Memcmp",
-   "Memcpy",
-   "Memmove",
-   "Verifier.Field.Clmul",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Field.E.Pow",
-  "idx": 67,
-  "n": 227,
-  "key": "<verifier::field::E>::pow",
-  "h": 1,
-  "loops": 2,
-  "rec": false,
-  "callees": [
-   "Verifier.Field.Clmul"
-  ]
- },
- {
-  "mod": "Verifier.Layout.Form.Evaluate",
-  "idx": 64,
-  "n": 834,
-  "key": "<verifier::layout::Form>::evaluate",
-  "h": 3,
-  "loops": 3,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.PanicBoundsCheck"
-  ]
- },
- {
-  "mod": "Verifier.Multilinear.EqKernel",
-  "idx": 96,
-  "n": 1012,
-  "key": "verifier::multilinear::eq_kernel",
-  "h": 4,
-  "loops": 5,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "Core.Panicking.PanicFmt",
-   "Core.Slice.Index.SliceIndexFail",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Memset",
-   "Verifier.Field.Scaled.Mul",
-   "Verifier.Multilinear.Scaler.New",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Bytecode.Bytecode.Evaluate",
-  "idx": 66,
-  "n": 724,
-  "key": "<verifier::bytecode::Bytecode>::evaluate",
-  "h": 5,
-  "loops": 7,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.PanicBoundsCheck",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Verifier.Field.Clmul",
-   "Verifier.Multilinear.EqKernel"
-  ]
- },
- {
-  "mod": "Verifier.Field.E.SumChainIntoIterEIntoIterE",
-  "idx": 26,
-  "n": 77,
-  "key": "<verifier::field::E>::sum::<core::iter::adapters::chain::Chain<alloc::vec::into_iter::IntoIter<verifier::field::E>, alloc::vec::into_iter::IntoIter<verifier::field::E>>> @verifier",
-  "h": 4,
-  "loops": 2,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.Deallocate"
-  ]
- },
- {
-  "mod": "Verifier.Multilinear.StackOffsets",
-  "idx": 93,
-  "n": 137,
-  "key": "verifier::multilinear::stack_offsets",
-  "h": 3,
-  "loops": 6,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.PanicBoundsCheck",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Memset",
-   "VerifierRv64.Halt"
-  ]
- },
- {
   "mod": "Verifier.Bus.BusLayout",
   "idx": 101,
   "n": 186,
@@ -1553,30 +1400,27 @@
   ]
  },
  {
-  "mod": "Verifier.Multilinear.IndexMle",
-  "idx": 97,
-  "n": 204,
-  "key": "verifier::multilinear::index_mle",
-  "h": 1,
-  "loops": 1,
+  "mod": "Verifier.Bus.TableSumcheck",
+  "idx": 102,
+  "n": 1573,
+  "key": "verifier::bus::table_sumcheck",
+  "h": 9,
+  "loops": 24,
   "rec": false,
   "callees": [
-   "Verifier.Field.Clmul"
-  ]
- },
- {
-  "mod": "Verifier.Bus.VerifyBusBalance.Closure2",
-  "idx": 52,
-  "n": 167,
-  "key": "verifier::bus::verify_bus_balance::{closure#2} @verifier",
-  "h": 5,
-  "loops": 0,
-  "rec": false,
-  "callees": [
+   "Alloc.RawVec.CapacityOverflow",
+   "Alloc.RawVec.RawVecColumnClaim.GrowOne",
    "Core.Panicking.PanicBoundsCheck",
    "Core.Slice.Index.SliceIndexFail",
    "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Memcpy",
+   "Verifier.Field.Clmul",
+   "Verifier.Layout.Form.Evaluate",
+   "Verifier.Layout.Table.Constraints",
    "Verifier.Multilinear.Dot",
+   "Verifier.Transcript.Sumcheck",
+   "Verifier.Transcript.Transcript.NextScalars",
    "VerifierRv64.Halt"
   ]
  },
@@ -1635,252 +1479,136 @@
   ]
  },
  {
-  "mod": "Verifier.Multilinear.MultilinearEvalK",
-  "idx": 41,
-  "n": 492,
-  "key": "verifier::multilinear::multilinear_eval::<verifier::field::K> @verifier",
+  "mod": "Verifier.Hash.KeccakHash",
+  "idx": 104,
+  "n": 665,
+  "key": "verifier::hash::keccak_hash",
+  "h": 3,
+  "loops": 1,
+  "rec": false,
+  "callees": [
+   "Memcpy",
+   "Memset",
+   "Verifier.Hash.KeccakF"
+  ]
+ },
+ {
+  "mod": "Verifier.Hash.KeccakF",
+  "idx": 105,
+  "n": 390,
+  "key": "verifier::hash::keccak_f",
+  "h": 2,
+  "loops": 2,
+  "rec": false,
+  "callees": [
+   "Memcpy",
+   "Memset"
+  ]
+ },
+ {
+  "mod": "Verifier.Whir.NovelEval",
+  "idx": 106,
+  "n": 520,
+  "key": "verifier::whir::novel_eval",
+  "h": 7,
+  "loops": 5,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
+   "Core.Panicking.PanicFmt",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Memcpy",
+   "Verifier.Field.Clmul",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Whir.DeriveConfig",
+  "idx": 107,
+  "n": 205,
+  "key": "verifier::whir::derive_config",
+  "h": 7,
+  "loops": 6,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.RawVecK.GrowOne",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Whir.SampleQueries",
+  "idx": 108,
+  "n": 164,
+  "key": "verifier::whir::sample_queries",
+  "h": 7,
+  "loops": 5,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.CapacityOverflow",
+   "Alloc.RawVec.RawVecK.GrowOne",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Verifier.Transcript.Sponge.Duplex",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Whir.SubspaceRoots",
+  "idx": 109,
+  "n": 541,
+  "key": "verifier::whir::subspace_roots",
+  "h": 7,
+  "loops": 4,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.CapacityOverflow",
+   "Alloc.RawVec.RawVecK.GrowOne",
+   "Alloc.Vec.VecAnyAny.Remove.AssertFailed",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Memmove",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Whir.FoldRow",
+  "idx": 110,
+  "n": 970,
+  "key": "verifier::whir::fold_row",
+  "h": 4,
+  "loops": 3,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.AssertFailedUsizeUsize",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Verifier.Field.Clmul"
+  ]
+ },
+ {
+  "mod": "Verifier.Field.Clmul",
+  "idx": 111,
+  "n": 273,
+  "key": "verifier::field::clmul",
   "h": 0,
   "loops": 0,
   "rec": false,
   "callees": []
  },
  {
-  "mod": "Verifier.Layout.Col",
-  "idx": 118,
-  "n": 68,
-  "key": "verifier::layout::col",
-  "h": 2,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Verifier.Field.E.Pow",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Layout.Flushes.Counted",
-  "idx": 71,
-  "n": 183,
-  "key": "<verifier::layout::Flushes>::counted",
-  "h": 9,
-  "loops": 6,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.RawVecVecForm.GrowOne",
-   "Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Verifier.Layout.Col"
-  ]
- },
- {
-  "mod": "Verifier.Layout.Flushes.Bytecode",
-  "idx": 72,
-  "n": 392,
-  "key": "<verifier::layout::Flushes>::bytecode",
-  "h": 10,
-  "loops": 12,
-  "rec": false,
-  "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Verifier.Field.E.Pow",
-   "Verifier.Layout.Col",
-   "Verifier.Layout.Flushes.Counted",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Layout.Flushes.Memory",
-  "idx": 70,
-  "n": 129,
-  "key": "<verifier::layout::Flushes>::memory",
-  "h": 10,
-  "loops": 2,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Verifier.Layout.Col",
-   "Verifier.Layout.Flushes.Counted",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Layout.Flushes.MemoryCols",
-  "idx": 68,
-  "n": 173,
-  "key": "<verifier::layout::Flushes>::memory_cols",
-  "h": 11,
-  "loops": 4,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Verifier.Layout.Col",
-   "Verifier.Layout.Flushes.Memory",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Layout.Prod",
-  "idx": 119,
-  "n": 78,
-  "key": "verifier::layout::prod",
-  "h": 2,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Verifier.Field.E.Pow",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Layout.Flushes.StateDerived",
-  "idx": 69,
-  "n": 168,
-  "key": "<verifier::layout::Flushes>::state_derived",
+  "mod": "Verifier.Field.Powers",
+  "idx": 112,
+  "n": 154,
+  "key": "verifier::field::powers",
   "h": 7,
   "loops": 2,
   "rec": false,
   "callees": [
-   "Alloc.RawVec.RawVecVecForm.GrowOne",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Verifier.Layout.Col",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Layout.FlushesArith",
-  "idx": 117,
-  "n": 883,
-  "key": "verifier::layout::flushes_arith",
-  "h": 12,
-  "loops": 18,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Verifier.Field.E.Pow",
-   "Verifier.Layout.Col",
-   "Verifier.Layout.Flushes.Bytecode",
-   "Verifier.Layout.Flushes.Memory",
-   "Verifier.Layout.Flushes.MemoryCols",
-   "Verifier.Layout.Flushes.StateDerived",
-   "Verifier.Layout.Form.AddScaled",
-   "Verifier.Layout.Prod",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Layout.FlushesKeccak.Closure3",
-  "idx": 53,
-  "n": 322,
-  "key": "verifier::layout::flushes_keccak::{closure#3} @verifier",
-  "h": 8,
-  "loops": 8,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Verifier.Layout.Col",
-   "Verifier.Layout.Form.AddScaled",
-   "Verifier.Layout.Prod",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Layout.Tables",
-  "idx": 120,
-  "n": 2823,
-  "key": "verifier::layout::tables",
-  "h": 13,
-  "loops": 37,
-  "rec": false,
-  "callees": [
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Memset",
-   "Verifier.Field.E.Pow",
-   "Verifier.Hash.KeccakF",
-   "Verifier.Layout.Col",
-   "Verifier.Layout.Flushes.Bytecode",
-   "Verifier.Layout.Flushes.Counted",
-   "Verifier.Layout.Flushes.Memory",
-   "Verifier.Layout.Flushes.MemoryCols",
-   "Verifier.Layout.Flushes.StateDerived",
-   "Verifier.Layout.FlushesArith",
-   "Verifier.Layout.FlushesKeccak.Closure3",
-   "Verifier.Layout.Form.AddScaled",
-   "Verifier.Layout.Prod",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Layout.BuildLayout",
-  "idx": 116,
-  "n": 1448,
-  "key": "verifier::layout::build_layout",
-  "h": 14,
-  "loops": 54,
-  "rec": false,
-  "callees": [
    "Alloc.RawVec.CapacityOverflow",
-   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
-   "Core.Panicking.PanicBoundsCheck",
-   "Core.Ptr.DropGlueVecBusBlock",
-   "Core.Ptr.DropGlueVecVecForm",
+   "Alloc.RawVec.RawVecE.GrowOne",
    "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Memcpy",
-   "Memset",
-   "Rustc.RustAlloc",
-   "Verifier.Layout.Tables",
-   "Verifier.Multilinear.StackOffsets",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Transcript.Transcript.Sample",
-  "idx": 88,
-  "n": 19,
-  "key": "<verifier::transcript::Transcript>::sample",
-  "h": 4,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Verifier.Transcript.Sponge.Duplex"
-  ]
- },
- {
-  "mod": "Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3",
-  "idx": 25,
-  "n": 136,
-  "key": "<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::iter::adapters::zip::Zip<core::slice::iter::Chunks<verifier::field::E>, core::slice::iter::Iter<verifier::field::E>>, verifier::keccak::verify_layer::{closure#3}>> @verifier",
-  "h": 5,
-  "loops": 2,
-  "rec": false,
-  "callees": [
    "Verifier.Field.Clmul",
-   "Verifier.Multilinear.Dot"
-  ]
- },
- {
-  "mod": "Verifier.Keccak.LinearTransposeE",
-  "idx": 42,
-  "n": 203,
-  "key": "verifier::keccak::linear_transpose::<verifier::field::E> @verifier",
-  "h": 4,
-  "loops": 5,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.AssertFailedUsizeUsize",
-   "Core.Panicking.PanicBoundsCheck",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Memset",
    "VerifierRv64.Halt"
   ]
  },
@@ -1912,36 +1640,6 @@
    "Verifier.Transcript.Transcript.GrindCheck",
    "Verifier.Transcript.Transcript.NextScalars",
    "Verifier.Transcript.Transcript.Sample",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Keccak.KeccakShape.Segments",
-  "idx": 62,
-  "n": 32,
-  "key": "<verifier::keccak::KeccakShape>::segments",
-  "h": 0,
-  "loops": 0,
-  "rec": false,
-  "callees": []
- },
- {
-  "mod": "Verifier.Keccak.Open",
-  "idx": 115,
-  "n": 1900,
-  "key": "verifier::keccak::open",
-  "h": 9,
-  "loops": 5,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.PanicBoundsCheck",
-   "Core.Slice.Index.SliceIndexFail",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Memcpy",
-   "Memset",
-   "Verifier.Multilinear.EqKernel",
-   "Verifier.Transcript.Sumcheck",
    "VerifierRv64.Halt"
   ]
  },
@@ -1978,90 +1676,328 @@
   ]
  },
  {
-  "mod": "Verifier.Layout.Table.Constraints",
-  "idx": 73,
-  "n": 186,
-  "key": "<verifier::layout::Table>::constraints",
-  "h": 3,
-  "loops": 0,
-  "rec": false,
-  "callees": [
-   "Core.Panicking.PanicBoundsCheck",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "Verifier.Field.Clmul",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Bus.TableSumcheck",
-  "idx": 102,
-  "n": 1573,
-  "key": "verifier::bus::table_sumcheck",
+  "mod": "Verifier.Keccak.Open",
+  "idx": 115,
+  "n": 1900,
+  "key": "verifier::keccak::open",
   "h": 9,
-  "loops": 24,
+  "loops": 5,
   "rec": false,
   "callees": [
-   "Alloc.RawVec.CapacityOverflow",
-   "Alloc.RawVec.RawVecColumnClaim.GrowOne",
    "Core.Panicking.PanicBoundsCheck",
    "Core.Slice.Index.SliceIndexFail",
-   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
-   "LinkedListAllocator.Hole.HoleList.Deallocate",
-   "Memcpy",
-   "Verifier.Field.Clmul",
-   "Verifier.Layout.Form.Evaluate",
-   "Verifier.Layout.Table.Constraints",
-   "Verifier.Multilinear.Dot",
-   "Verifier.Transcript.Sumcheck",
-   "Verifier.Transcript.Transcript.NextScalars",
-   "VerifierRv64.Halt"
-  ]
- },
- {
-  "mod": "Verifier.Walk",
-  "idx": 55,
-  "n": 1345,
-  "key": "verifier::walk",
-  "h": 15,
-  "loops": 18,
-  "rec": false,
-  "callees": [
-   "Alloc.Boxed.BoxNewUninit",
-   "Alloc.RawVec.RawVecColumnClaim.GrowOne",
-   "Alloc.RawVec.RawVecGluedClaim.GrowOne",
-   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
-   "Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal",
-   "Alloc.Vec.VecE.AsClone.Clone",
-   "Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45",
-   "Core.Iter.Adapters.Zip.ZipIntoIterUsizeN2IntoIterTU64U64EN2.AsZipImplIntoIterUsizeN2Hde75014b.Next",
-   "Core.Panicking.PanicBoundsCheck",
-   "Core.Panicking.PanicFmt",
-   "Core.Ptr.DropGlueLayout",
-   "Core.Ptr.DropGlueRingWeight",
-   "Core.Ptr.DropGlueVecColumnClaim",
-   "Core.Ptr.DropGlueVecTStackWeightEE",
-   "Core.Ptr.DropGlueVecTVecEVecEE",
-   "Core.Ptr.DropGlueVecVecForm",
-   "Core.Slice.Index.SliceIndexFail",
-   "Core.Slice.Iter.IterTable.AsIterator.FoldUsizeMapFoldRefTableH135d2bfa",
    "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
    "LinkedListAllocator.Hole.HoleList.Deallocate",
    "Memcpy",
    "Memset",
-   "Verifier.Bus.TableSumcheck",
-   "Verifier.Bus.VerifyBusBalance",
-   "Verifier.Field.Powers",
+   "Verifier.Multilinear.EqKernel",
+   "Verifier.Transcript.Sumcheck",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Layout.BuildLayout",
+  "idx": 116,
+  "n": 1448,
+  "key": "verifier::layout::build_layout",
+  "h": 14,
+  "loops": 54,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.CapacityOverflow",
+   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
+   "Core.Panicking.PanicBoundsCheck",
+   "Core.Ptr.DropGlueVecBusBlock",
+   "Core.Ptr.DropGlueVecVecForm",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Memcpy",
+   "Memset",
+   "Rustc.RustAlloc",
+   "Verifier.Layout.Tables",
+   "Verifier.Multilinear.StackOffsets",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Layout.FlushesArith",
+  "idx": 117,
+  "n": 883,
+  "key": "verifier::layout::flushes_arith",
+  "h": 12,
+  "loops": 18,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Verifier.Field.E.Pow",
+   "Verifier.Layout.Col",
+   "Verifier.Layout.Flushes.Bytecode",
+   "Verifier.Layout.Flushes.Memory",
+   "Verifier.Layout.Flushes.MemoryCols",
+   "Verifier.Layout.Flushes.StateDerived",
+   "Verifier.Layout.Form.AddScaled",
+   "Verifier.Layout.Prod",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Layout.Col",
+  "idx": 118,
+  "n": 68,
+  "key": "verifier::layout::col",
+  "h": 2,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Verifier.Field.E.Pow",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Layout.Prod",
+  "idx": 119,
+  "n": 78,
+  "key": "verifier::layout::prod",
+  "h": 2,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Verifier.Field.E.Pow",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Verifier.Layout.Tables",
+  "idx": 120,
+  "n": 2823,
+  "key": "verifier::layout::tables",
+  "h": 13,
+  "loops": 37,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "LinkedListAllocator.Hole.HoleList.Deallocate",
+   "Memset",
+   "Verifier.Field.E.Pow",
    "Verifier.Hash.KeccakF",
-   "Verifier.Keccak.VerifyKeccak",
-   "Verifier.Layout.BuildLayout",
-   "Verifier.Multilinear.Dot",
-   "Verifier.Multilinear.MultilinearEvalK",
-   "Verifier.ReadOod",
-   "Verifier.RingSwitch.RingSwitch",
-   "Verifier.Transcript.Transcript.GrindCheck",
-   "Verifier.Transcript.Transcript.NextScalars",
-   "Verifier.Transcript.Transcript.Sample",
-   "Verifier.VerifyStackedOpening",
+   "Verifier.Layout.Col",
+   "Verifier.Layout.Flushes.Bytecode",
+   "Verifier.Layout.Flushes.Counted",
+   "Verifier.Layout.Flushes.Memory",
+   "Verifier.Layout.Flushes.MemoryCols",
+   "Verifier.Layout.Flushes.StateDerived",
+   "Verifier.Layout.FlushesArith",
+   "Verifier.Layout.FlushesKeccak.Closure3",
+   "Verifier.Layout.Form.AddScaled",
+   "Verifier.Layout.Prod",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Alloc.Boxed.BoxNewUninit",
+  "idx": 121,
+  "n": 24,
+  "key": "alloc::boxed::box_new_uninit",
+  "h": 1,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Alloc.Slice.SliceVecE.AsConcatE.Concat",
+  "idx": 122,
+  "n": 112,
+  "key": "<[alloc::vec::Vec<verifier::field::E>] as alloc::slice::Concat<verifier::field::E>>::concat @verifier",
+  "h": 7,
+  "loops": 3,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.CapacityOverflow",
+   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Memcpy",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Alloc.Slice.SliceRefSliceE.AsConcatE.Concat",
+  "idx": 123,
+  "n": 97,
+  "key": "<[&[verifier::field::E]] as alloc::slice::Concat<verifier::field::E>>::concat @verifier",
+  "h": 7,
+  "loops": 4,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.CapacityOverflow",
+   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Memcpy",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat",
+  "idx": 124,
+  "n": 87,
+  "key": "<[&[verifier::layout::Form]] as alloc::slice::Concat<verifier::layout::Form>>::concat @verifier",
+  "h": 8,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.CapacityOverflow",
+   "Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend",
+  "idx": 125,
+  "n": 146,
+  "key": "<alloc::vec::Vec<verifier::layout::Form> as alloc::vec::spec_extend::SpecExtend<&verifier::layout::Form, core::slice::iter::Iter<verifier::layout::Form>>>::spec_extend @verifier",
+  "h": 7,
+  "loops": 6,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.RawVecInnerAny.Reserve.DoReserveAndHandleGlobal",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Memcpy",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Core.Iter.Adapters.Zip.ZipIntoIterUsizeN2IntoIterTU64U64EN2.AsZipImplIntoIterUsizeN2Hde75014b.Next",
+  "idx": 126,
+  "n": 27,
+  "key": "<core::iter::adapters::zip::Zip<core::array::iter::IntoIter<usize, 2>, core::array::iter::IntoIter<(u64, u64), 2>> as core::iter::adapters::zip::ZipImpl<core::array::iter::IntoIter<usize, 2>, core::array::iter::IntoIter<(u64, u64), 2>>>::next @verifier",
+  "h": 0,
+  "loops": 0,
+  "rec": false,
+  "callees": []
+ },
+ {
+  "mod": "Core.Iter.Adapters.Zip.ZipChunksEIterE.AsZipImplChunksEIterE.New",
+  "idx": 127,
+  "n": 28,
+  "key": "<core::iter::adapters::zip::Zip<core::slice::iter::Chunks<verifier::field::E>, core::slice::iter::Iter<verifier::field::E>> as core::iter::adapters::zip::ZipImpl<core::slice::iter::Chunks<verifier::field::E>, core::slice::iter::Iter<verifier::field::E>>>::new @verifier",
+  "h": 3,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Core.Panicking.PanicConst.PanicConstDivByZero"
+  ]
+ },
+ {
+  "mod": "Verifier.Field.E.AsMul.Mul",
+  "idx": 128,
+  "n": 75,
+  "key": "<verifier::field::E as core::ops::arith::Mul>::mul",
+  "h": 1,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "Verifier.Field.Clmul"
+  ]
+ },
+ {
+  "mod": "Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From",
+  "idx": 129,
+  "n": 41,
+  "key": "<alloc::vec::Vec<verifier::bus::ColumnClaim> as core::convert::From<[verifier::bus::ColumnClaim; 2]>>::from @verifier",
+  "h": 2,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Memcpy",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter",
+  "idx": 130,
+  "n": 181,
+  "key": "<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<verifier::field::E, core::iter::adapters::map::Map<core::ops::range::Range<usize>, verifier::keccak::verify_layer::{closure#5}>>>::from_iter @verifier",
+  "h": 3,
+  "loops": 2,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.CapacityOverflow",
+   "Core.Panicking.PanicBoundsCheck",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Verifier.Field.Clmul",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapHe708b3b5.FromIter",
+  "idx": 131,
+  "n": 67,
+  "key": "<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<verifier::field::E, core::iter::adapters::map::Map<core::slice::iter::Iter<verifier::field::E>, verifier::bus::verify_bus_balance::{closure#5}>>>::from_iter @verifier",
+  "h": 3,
+  "loops": 1,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.CapacityOverflow",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter",
+  "idx": 132,
+  "n": 69,
+  "key": "<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<verifier::field::E, core::iter::adapters::map::Map<core::slice::iter::Iter<verifier::multilinear::Placement>, verifier::bus::verify_bus_balance::{closure#3}>>>::from_iter @verifier",
+  "h": 6,
+  "loops": 1,
+  "rec": false,
+  "callees": [
+   "Alloc.RawVec.CapacityOverflow",
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Verifier.Multilinear.Placement.EqAbove",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "Alloc.Vec.VecE.AsClone.Clone",
+  "idx": 133,
+  "n": 43,
+  "key": "<alloc::vec::Vec<verifier::field::E> as core::clone::Clone>::clone @verifier",
+  "h": 2,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
+   "Memcpy",
+   "VerifierRv64.Halt"
+  ]
+ },
+ {
+  "mod": "VerifierRv64.Halt",
+  "idx": 134,
+  "n": 4,
+  "key": "verifier_rv64::halt",
+  "h": 0,
+  "loops": 1,
+  "rec": false,
+  "callees": []
+ },
+ {
+  "mod": "Rustc.RustAlloc",
+  "idx": 135,
+  "n": 24,
+  "key": "__rustc::__rust_alloc",
+  "h": 1,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "LinkedListAllocator.Hole.HoleList.AllocateFirstFit",
    "VerifierRv64.Halt"
   ]
  },
@@ -2081,5 +2017,69 @@
    "Verifier.Walk",
    "VerifierRv64.Halt"
   ]
+ },
+ {
+  "mod": "CompilerBuiltins.Mem.Memcpy",
+  "idx": 137,
+  "n": 132,
+  "key": "compiler_builtins::mem::memcpy",
+  "h": 0,
+  "loops": 9,
+  "rec": false,
+  "callees": []
+ },
+ {
+  "mod": "CompilerBuiltins.Mem.Memmove",
+  "idx": 138,
+  "n": 276,
+  "key": "compiler_builtins::mem::memmove",
+  "h": 0,
+  "loops": 19,
+  "rec": false,
+  "callees": []
+ },
+ {
+  "mod": "Memcmp",
+  "idx": 139,
+  "n": 12,
+  "key": "memcmp",
+  "h": 0,
+  "loops": 1,
+  "rec": false,
+  "callees": []
+ },
+ {
+  "mod": "Memcpy",
+  "idx": 140,
+  "n": 2,
+  "key": "memcpy",
+  "h": 1,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "CompilerBuiltins.Mem.Memcpy"
+  ]
+ },
+ {
+  "mod": "Memmove",
+  "idx": 141,
+  "n": 2,
+  "key": "memmove",
+  "h": 1,
+  "loops": 0,
+  "rec": false,
+  "callees": [
+   "CompilerBuiltins.Mem.Memmove"
+  ]
+ },
+ {
+  "mod": "Memset",
+  "idx": 142,
+  "n": 38,
+  "key": "memset",
+  "h": 0,
+  "loops": 3,
+  "rec": false,
+  "callees": []
  }
 ]

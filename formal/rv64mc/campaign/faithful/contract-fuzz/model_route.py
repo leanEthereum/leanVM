@@ -9,6 +9,7 @@ def run_batch(root, workdir, name, imports, src, items, timeout=1800):
     """Evaluate `f` (`src` defines `f : List Nat → String` over `imports`) on every argument tuple of `items`
     (a list of `(args, want)`). Returns `(checked, failures, error)`, `failures` a list of `(args, want, got)`."""
     os.makedirs(workdir, exist_ok=True)
+    name = '%s_%d' % (name, os.getpid())  # concurrent runs may share the work directory
     lean = os.path.join(workdir, name + '.lean')
     data = os.path.join(workdir, name + '.data')
     with open(lean, 'w') as fh:
