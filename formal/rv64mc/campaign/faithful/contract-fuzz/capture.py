@@ -133,6 +133,7 @@ def cut_main_new(cap):
 
 
 CUTS = {'main-new': ('Main', 0x8002b880, cut_main_new)}
+CUTS.update(k1.CUTS)
 
 
 class Frame:
