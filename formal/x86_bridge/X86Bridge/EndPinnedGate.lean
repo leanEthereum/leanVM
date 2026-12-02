@@ -16,9 +16,9 @@ holds meets it (`Pin.sibsW_proofOf`, so `ChildRoom` asks for no machine that can
 decoder reads meets it (`Decode.decodeW_lens`' `childP`, so `WitCPin.ret` is applied to every decoded child).
 
 Not instantiated, each a claim about the binary or the protocol rather than a closed fact: `hx` (`leanvm_fv_prove`'s
-contract), `hroom`, `hret`, `hacc` (the child task's model against `childOf`: they quantify over every accepted child
-and need the replay's pins C0 to C13), `hP` (`Pin.ProveOpen`: the prover's open phases, which need P1, P4, P8 to P14,
-O1 and O3).
+contract, with the child task's x86 congruence `Node.ChCongr` inside it), `hP` (`Pin.ProveOpen`: the prover's open
+phases, which need P1, P4, P8 to P14, O1 and O3). The child task's pins (C0 to C13) are proved
+(`Pin.childRoom_guest`, `childRet_guest`, `childAcc_guest`).
 -/
 
 @[expose] public section

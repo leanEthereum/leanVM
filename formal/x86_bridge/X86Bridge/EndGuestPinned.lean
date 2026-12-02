@@ -4,7 +4,7 @@ public import X86Bridge.WitPinned
 public import X86Bridge.WitDeployedTop
 public import X86Bridge.WitRoom
 public import X86Bridge.PinPhases
-public import X86Bridge.PinChild
+public import X86Bridge.PinChildWire
 
 /-!
 # The end statement with the model's pins as its definition and the deployed limits as one length bound
@@ -12,8 +12,9 @@ public import X86Bridge.PinChild
 `fvEndStatementP` is `EndSpec.fvEndStatementN` for the node model `pinned codeXHost D` (`WitPinned`): `count`,
 `plan`, `sums`, `value`, `dcells`, `daDigest`, `digest`, `witX` and `witS` are `formal/`'s functions, `batch`, `prove`
 and `witC` the Rust models (`prove` over its phase callees `D`, `witC` the child arm `Node.childTask`), so `CountOk`,
-`PlanOk`, `WitPin`, `DcellsPin`, `DaPin`, the digest equation, `SumsPin` and `BatchPin` are no hypotheses; `WitCPin` is
-its three pieces over holding machines (`Pin.witCPin_model`), and `ProveObl` the prover's open obligations
+`PlanOk`, `WitPin`, `DcellsPin`, `DaPin`, the digest equation, `SumsPin` and `BatchPin` are no hypotheses; nor is
+`WitCPin`, from its three pieces over holding machines (`Pin.witCPin_model` with `Pin.childRoom_guest`,
+`childRet_guest`, `childAcc_guest`: C0 to C13 proved), and `ProveObl` is the prover's open obligations
 (`Pin.ProveOpen`, the proved phases plugged in by `Pin.proveObl_open`). The deployed limits are no hypothesis either:
 the input's length is the end statement's precondition (`X86.End.Args.inputMax`, at most `X86.End.maxInputBytes`),
 which `NodeRel` is restricted to, and the room in a loaded image for each signer's element is proved
@@ -38,30 +39,18 @@ is `Node.childTask` (`witC_pinned`) and whose prover is `LeanVmCore.Prover.prove
   for `witC`, the x86 congruence `Node.ChCongr` (`chRes` agrees on machines holding the same values, used by
   `NodeChildCongr.resW_child`) and the transfer of `childTask`, fixed at `codeXHost`, to the host `hX` the contract is
   stated at.
-- `hroom`, `hret`, `hacc` (`Pin.ChildRoom`, `ChildRet`, `ChildAcc`, C0 to C13): the child task's model is `formal/`'s
-  `childOf` (the unchecked replay and `gen_verify`'s caps) on proofs whose siblings are 32 bytes, through machines
-  holding a child's values (`Pin.witCPin_model`).
 - `hP` (`Pin.ProveOpen`): the prover model's open phases (P1 executor, P4 stack, P8 to P14, O1, O3).
 -/
 theorem fvEndStatementP {Kn : Nat} (hKn : 1800 ≤ Kn) (hKf : FvPDefs.frame + 8 + Kn ≤ kEnd)
     (D : X86.Model.LeanVmCore.Prover.Deps)
     (hx : ∀ (hX : XHost) (hAl : AllocModel), Host.prog = X86.Code.prog → Assumptions →
       @X86Open hX hAl ⟨pinned X86.NonVacuity.codeXHost D⟩ kEnd Kn)
-    (hroom : Pin.ChildRoom X86.NonVacuity.codeXHost gTable.toList gTable (deployedSeed guestProgram)
-      (progOf (cvOf Decode.guestW)).nTable (progOf (cvOf Decode.guestW)).iv
-      (NodeAggModel.tz (progOf (cvOf Decode.guestW)).nOps))
-    (hret : Pin.ChildRet X86.NonVacuity.codeXHost gTable.toList gTable (deployedSeed guestProgram)
-      (progOf (cvOf Decode.guestW)).nTable (progOf (cvOf Decode.guestW)).iv
-      (NodeAggModel.tz (progOf (cvOf Decode.guestW)).nOps))
-    (hacc : Pin.ChildAcc X86.NonVacuity.codeXHost gTable.toList gTable (deployedSeed guestProgram)
-      (progOf (cvOf Decode.guestW)).nTable (progOf (cvOf Decode.guestW)).iv
-      (NodeAggModel.tz (progOf (cvOf Decode.guestW)).nOps))
     (hP : Nonempty (Pin.ProveOpen D)) :
     FvEndStatement Decode.guestBytes :=
   fvEndStatementN (M := ⟨pinned X86.NonVacuity.codeXHost D⟩) hKn hKf hx
     (countOk_pinned _ _) (planOk_pinned _ _) (witPin_pinned _ _) (dcellsPin_pinned _ _)
     (daPin_pinned _ _) (digest_pinned _ _) (sumsPin_pinned _ _ _) (batchPin_pinned _ _)
-    (Pin.witCPin_model (witC_pinned _ D) hroom hret hacc)
+    (Pin.witCPin_model (witC_pinned _ D) Pin.childRoom_guest (Pin.childRet_guest _) (Pin.childAcc_guest _))
     (nodeDeployed_of (nodeDeployedB _))
     (Pin.proveObl_open hP (F := pinned X86.NonVacuity.codeXHost D) rfl)
 
