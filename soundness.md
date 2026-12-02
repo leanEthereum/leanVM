@@ -48,7 +48,7 @@ Both routes prove the same sentence about a different object: this `verify` retu
 | After the compiler | trusted, and not looked at | the assembler, linker and loader are trusted, and their output is checked: a script compares each linked binary with the proved assembly, and the theorem's hypotheses about the loaded program are instantiated on real binaries |
 | Weakest link | patches: rewrites of Rust the tools cannot translate. The theorem is about the patched Rust, and tests relate it to the committed Rust | the configuration: a build with vector instructions, another compiler version, or another platform is a different program with no theorem |
 | Reads bytes | no: the theorem takes a Rust key and signature | yes: the entry takes the wire bytes, and parsing is inside what is proved |
-| Detail | `formal/extraction/TCB.md` | `formal/native/TCB.md` |
+| Detail | `formal/extraction/TCB.md` | `formal/lean_sphincs_asm/TCB.md` |
 
 The routes share the specification and Lean, and nothing else. Neither implies the other, and nothing relates the Lean translation of the source to the assembly. A defect in one route's trusted base is not a defect in the other's, which is the reason to keep both.
 
@@ -96,5 +96,5 @@ So the assembly route gives the strongest statement about exactly one artifact, 
 | --- | --- | --- |
 | Claim 1 and its limits | `formal/Statement`, `formal/LIMITATIONS.md` | on `main` |
 | The source route and its trusted base | `formal/extraction`, `formal/extraction/TCB.md` | #893, #874 |
-| The assembly route and its trusted base | `formal/native`, `formal/native/TCB.md` | #946 to #952 (leanSPHINCS), #960 and #961 (leanXMSS, generated assembly), #870 |
+| The assembly route and its trusted base | `formal/elf`, `formal/lean_sphincs_asm`, `formal/lean_sphincs_asm/TCB.md` | #946, #947, #978, #979, #983, #984 (leanSPHINCS, with the trusted-base page for #870); #960 (leanXMSS, to be re-ported onto that layout) |
 | This page | `soundness.md` | #866, #876 |
