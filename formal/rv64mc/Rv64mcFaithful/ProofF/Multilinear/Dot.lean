@@ -24,6 +24,7 @@ import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
 import Rv64mcFaithful.ProofF.Shared.Lemmas.FieldBlocks
 import Rv64mc.GenF.Link.Verifier.Multilinear
 import Rv64mc.TacticH.SymTH
+import Rv64mcFaithful.ProofF.Runtime.Panics
 
 namespace Rv64mc.ProofF.Multilinear.Dot
 
@@ -208,11 +209,11 @@ open MachineChecked.RiscV.Lift in
 /-- **`dot` of the faithful image meets `DotC`**, for every `need` at least its own (`GenF.Needs`' 288), given
 `clmul`'s class mask in `env.data` and `assert_failed`'s `AbortsH` (track T's panic stub). -/
 theorem total_image (env : EnvH) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data)
-    (hA : AbortsH env (liftProg GenF.fns) GenF.Idx.Core.Panicking.AssertFailedUsizeUsize 0) {need : Nat}
-    (hn : 288 ≤ need) :
+    {need : Nat} (hn : 288 ≤ need) :
     DotC env (liftProg GenF.fns) GenF.Idx.Verifier.Multilinear.Dot need :=
   total GenF.Verifier.Multilinear.Dot.tmpl_eq GenF.Verifier.Multilinear.Dot.wf
-    (Field.Clmul.total_image env hd le_rfl) hA hn (by omega)
+    (Field.Clmul.total_image env hd le_rfl) (Runtime.Panics.assertFailedUsizeUsize_image env 0) hn
+    (by omega)
 
 end Rv64mc.ProofF.Multilinear.Dot
 

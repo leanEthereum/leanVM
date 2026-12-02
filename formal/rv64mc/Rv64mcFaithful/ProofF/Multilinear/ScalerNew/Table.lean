@@ -11,14 +11,18 @@
   ## Main definitions
 
   * `pw`, `bsum`, `tabVal`, `cellV`, `part`
+  * `scaledNewList`: the tables as a `List E`, the form `ScaledMulC` quantifies over
 
   ## Main results
 
   * `bsum_hi`, `tabVal_lo`, `tabVal_hi`, `tabVal_base`
   * `fillBit_part`, `fillTable_part`, `fillLimb_part`, `scaledNew_eq`
+  * `scaledNew_length`, `scaledNewE_length`, `scaledNewList_limbs`, `scaledNewList_length`: what a caller of
+    `Scaled::mul` needs of `ScalerNewC`'s table (`1408` entries, `ScaledMulC`'s `1408 ≤ len`)
 -/
 
 import Rv64mc.Model.Field
+import Rv64mc.Model.Extra.Transcript
 
 namespace Rv64mc.ProofF.Multilinear.ScalerNew
 
@@ -223,5 +227,20 @@ theorem scaledNew_eq (r : Limbs) : scaledNew r = part r 1408 := by
       rfl
   unfold scaledNew
   rw [h 2 le_rfl]
+
+/-- **`Scaled::new(r)` holds `1408` entries.** -/
+theorem scaledNew_length (r : Limbs) : (scaledNew r).length = 1408 := by rw [scaledNew_eq, part_length]
+
+theorem scaledNewE_length (r : LeanVM.Parameters.E) : (scaledNewE r).length = 1408 := scaledNew_length _
+
+/-- **The tables as elements of `E`**, the form `ScaledMulC` takes them in (`ESliceH` of a `List E`). -/
+def scaledNewList (r : LeanVM.Parameters.E) : List LeanVM.Parameters.E := (scaledNewE r).map ofLimbsW
+
+/-- The tables are their elements' limbs. -/
+theorem scaledNewList_limbs (r : LeanVM.Parameters.E) : (scaledNewList r).map limbs = scaledNewE r := by
+  simp [scaledNewList, Function.comp_def, limbs_ofLimbsW]
+
+theorem scaledNewList_length (r : LeanVM.Parameters.E) : (scaledNewList r).length = 1408 := by
+  rw [scaledNewList, List.length_map, scaledNewE_length]
 
 end Rv64mc.ProofF.Multilinear.ScalerNew
