@@ -90,10 +90,10 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Bytecode.Bytecode.Evaluate` | B | 3 | 724 | 7 | scoped |  | todo |  |  |  |
 | `Verifier.Bus.TableSumcheck` | B | 3 | 1573 | 24 | alloc |  | todo |  |  |  |
 | `Verifier.Bus.VerifyBusBalance` | B | 4 | 3601 | 38 | alloc |  | todo |  |  |  |
-| `Verifier.Keccak.KeccakShape.Segments` | K | 1 | 32 | 0 | none |  | todo |  |  |  |
+| `Verifier.Keccak.KeccakShape.Segments` | K | 1 | 32 | 0 | none | `SegmentsC` (`Keccak/Segments`) | closed | `Keccak.Segments.total_image` | env |  |
 | `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter` | K | 1 | 181 | 2 | alloc |  | todo |  |  |  |
 | `Core.Array.TryFromFnNeverShortCircuHc949fc7d` | K | 1 | 228 | 1 | none |  | todo |  |  |  |
-| `Core.Iter.Adapters.Zip.ZipChunksEIterE.AsZipImplChunksEIterE.New` | K | 1 | 28 | 0 | none |  | todo |  |  |  |
+| `Core.Iter.Adapters.Zip.ZipChunksEIterE.AsZipImplChunksEIterE.New` | K | 1 | 28 | 0 | none | `ZipNewC` (`Keccak/ZipNew`) | closed | `Keccak.ZipNew.total_image` | env |  |
 | `Core.Ptr.DropGlueClaim` | K | 1 | 45 | 0 | consume |  | todo |  |  |  |
 | `Core.Ptr.DropGlueVecTVecEVecEE` | K | 1 | 68 | 2 | consume |  | todo |  |  |  |
 | `Verifier.Keccak.LinearTransposeE` | K | 1 | 203 | 5 | alloc |  | todo |  |  |  |
