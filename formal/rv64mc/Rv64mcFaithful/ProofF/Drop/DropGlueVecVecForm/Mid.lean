@@ -45,7 +45,7 @@ theorem sh53 {w : Word} (h : w.toNat < 2 ^ 40) : (w <<< 5 + w <<< 3).toNat = 40 
   rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.shiftLeft_eq]
   omega
 
-variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needD : Nat} {top : Word}
+variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {k : Nat} {needD : Nat} {top : Word}
   {m0 M1 : MachineState} {live own : List Hole} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame}
 
 /-- **A word of a block still to free reads as at the entry.** -/
@@ -109,7 +109,7 @@ theorem formB_pos {m0 : MachineState} {f : Nat} (hok : formOk m0 f) (hl : 0 < hl
 
 set_option rv_sym.heap true in
 /-- **A `Form`** (label 38): its header read, its terms freed by the inner loop, to label 65. -/
-theorem mid_head (F : Fx env p i L needD top m0) {B : Hole} {later fin : List Hole} {f cnt : Nat}
+theorem mid_head (F : Fx env p i L k needD top m0) {B : Hole} {later fin : List Hole} {f cnt : Nat}
     {r : Reg → Word} {M : MachineState} (hH : H2 env top live own m0 M1 B later fin f cnt r M)
     (hk : ∀ r' M', H65 env top live own m0 M1 B later fin f cnt r' M' → Same2 r r' →
       At p i Q ret top rest 130 r' M') :
@@ -179,7 +179,7 @@ theorem mid_head (F : Fx env p i L needD top m0) {B : Hole} {later fin : List Ho
 
 set_option rv_sym.heap true in
 /-- **A `Form`'s terms' buffer** (label 65), freed where its capacity is not zero, to label 36. -/
-theorem mid_free (F : Fx env p i L needD top m0) {B : Hole} {later fin : List Hole} {f cnt : Nat}
+theorem mid_free (F : Fx env p i L k needD top m0) {B : Hole} {later fin : List Hole} {f cnt : Nat}
     {r : Reg → Word} {M : MachineState} (hH : H65 env top live own m0 M1 B later fin f cnt r M)
     (hk : ∀ r' M', N2 env top live own m0 M1 B later fin f cnt r' M' → Same2 r r' →
       At p i Q ret top rest 72 r' M') :
@@ -241,7 +241,7 @@ theorem mid_free (F : Fx env p i L needD top m0) {B : Hole} {later fin : List Ho
     exact hk _ _ ⟨hSt _ rfl rfl rfl, hC' trivial, hcnt, hHS'⟩ ⟨rfl, rfl, rfl, rfl⟩
 
 /-- **The `Form`s' index** (label 36): to the next `Form` (label 38) or out (label 79). -/
-theorem mid_next (F : Fx env p i L needD top m0) {B : Hole} {later fin : List Hole} {f cnt : Nat}
+theorem mid_next (F : Fx env p i L k needD top m0) {B : Hole} {later fin : List Hole} {f cnt : Nat}
     {r : Reg → Word} {M : MachineState} (hN : N2 env top live own m0 M1 B later fin f cnt r M)
     (hb : ∀ r' M', H2 env top live own m0 M1 B later fin (f + 24) (cnt - 1) r' M' → Same2 r r' →
       At p i Q ret top rest 76 r' M')
@@ -285,7 +285,7 @@ theorem mid_next (F : Fx env p i L needD top m0) {B : Hole} {later fin : List Ho
       rwa [show f + 24 * (j + 1) = f + 24 + 24 * j by ring] at this
 
 /-- **The middle loop**: from label 38 with `cnt` `Form`s left, every `Form` freed, out at label 79. -/
-theorem mid_loop (F : Fx env p i L needD top m0) {B : Hole} {later fin : List Hole} :
+theorem mid_loop (F : Fx env p i L k needD top m0) {B : Hole} {later fin : List Hole} :
     ∀ (cnt f : Nat) (r : Reg → Word) (M : MachineState), H2 env top live own m0 M1 B later fin f cnt r M →
       (∀ r' M', X2 env top live own m0 M1 later fin r' M' → Same2 r r' → At p i Q ret top rest 158 r' M') →
       At p i Q ret top rest 76 r M
