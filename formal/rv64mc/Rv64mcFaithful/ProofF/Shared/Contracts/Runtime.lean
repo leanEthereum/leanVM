@@ -22,10 +22,11 @@
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Contracts.Transcript
+import Rv64mcFaithful.ProofF.Shared.Contracts.Multilinear
 
 namespace Rv64mc.ProofF.Shared
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap.Llff
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap.Llff LeanVM.Parameters
 
 /-- **A result buffer's peak and drift**: its block, none for no bytes. -/
 def allocP (bytes : Nat) : Nat := if bytes = 0 then 0 else alignSize bytes
@@ -52,19 +53,18 @@ def ConcatVecEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
     (fun regs m => allocP (16 * ((m.getMem (regs .x11 + 16#64)).toNat + (m.getMem (regs .x11 + 40#64)).toNat)))
     (fun regs m => allocP (16 * ((m.getMem (regs .x11 + 16#64)).toNat + (m.getMem (regs .x11 + 40#64)).toNat)))
 
-/-- **The `&[E]` at `a` is `es`**: its pointer and length (`GenF.Layouts.SliceE`), the elements readable by a callee
-whose stack pointer is `sp`. -/
-def SliceEAt (env : EnvH) (sp : Word) (M : MachineState) (a : Word) (es : List (Word × Word)) : Prop :=
-  M.getMem (a + BitVec.ofNat 64 GenF.Layouts.SliceE.len) = BitVec.ofNat 64 es.length ∧
-    ReadOk env sp (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.SliceE.ptr)) (16 * es.length) ∧
-    ∀ k (h : k < es.length), EAtH M (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.SliceE.ptr) +
-      BitVec.ofNat 64 (16 * k)) es[k]
+/-- **The `&[E]` at `a` is `xs`**: F's `ESliceH` (`Contracts/Multilinear.lean`) of the pointer and length words the
+slice holds (`GenF.Layouts.SliceE`): the length, the elements' limbs, and, when nonempty, the pointer 8-aligned, in a
+window and off the callee's stack. One slice predicate for the campaign. -/
+def SliceEAt (env : EnvH) (sp : Word) (M : MachineState) (a : Word) (xs : List E) : Prop :=
+  Contracts.ESliceH env sp (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.SliceE.ptr))
+    (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.SliceE.len)) xs M
 
-/-- **`<[&[E]] as Concat<E>>::concat`**: for the slices `ss` from `a1` (count in `a2`), readable, each nonempty one
-apart from `sret` (an empty slice's pointer is never constrained: it may dangle), a new `Vec<E>` of `ss.flatten` at
-`sret`. -/
+/-- **`<[&[E]] as Concat<E>>::concat`**: for the slices `ss` from `a1` (count in `a2`), each `SliceEAt`, each
+nonempty one apart from `sret` (an empty slice's pointer is never constrained: it may dangle), a new `Vec<E>` of
+`ss.flatten`'s limbs at `sret`. -/
 def ConcatSliceEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ ss : List (List (Word × Word)), ContractTH env p i need
+  ∀ ss : List (List E), ContractTH env p i need
     (fun live own _ regs m => own = [] ∧ regs .x12 = BitVec.ofNat 64 ss.length ∧
       ReadOk env (regs .x2) (regs .x11) (16 * ss.length) ∧
       (∀ k (h : k < ss.length), SliceEAt env (regs .x2) m (regs .x11 + BitVec.ofNat 64 (16 * k)) ss[k] ∧
@@ -72,7 +72,7 @@ def ConcatSliceEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
           Apart (m.getMem (regs .x11 + BitVec.ofNat 64 (16 * k))) (16 * ss[k].length) (regs .x10) 24)) ∧
       SretOk env live regs ∧ Apart (regs .x10) 24 (regs .x11) (16 * ss.length) ∧
       16 * ss.flatten.length ≤ 2 ^ 63 - 1)
-    (fun live _ _ regs _ _ m' live' => FreshEVec live regs m' live' ss.flatten)
+    (fun live _ _ regs _ _ m' live' => FreshEVec live regs m' live' (ss.flatten.map Model.limbs))
     (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24)
     (fun regs m => allocP (16 * (((List.range (regs .x12).toNat).map fun k =>
       (m.getMem (regs .x11 + BitVec.ofNat 64 (16 * k + 8))).toNat).sum)))

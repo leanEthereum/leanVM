@@ -2,7 +2,7 @@
 # `FromElemOptEC`, each `alloc` with one new buffer (none for no bytes), peak and drift its `alignSize`, the stop
 # exact (no `Room`). Mutations: `concat-swap` (the reference `ys ++ xs`), `fromelem-n1` (one copy short),
 # `runtime-P-zero` (peak and drift 0).
-from contracts.common import Contract, read_ok, dst_ok, apart, stop_exact, MUT
+from contracts.common import Contract, read_ok, dst_ok, apart, stop_exact, in_window, STACKLIM, MUT
 from llff import align_size
 
 
@@ -94,8 +94,13 @@ class ConcatSliceEC(Base):
         if not read_ok(c.sp, a, 16 * n) or not apart(c.regs[10], 24, a, 16 * n):
             return 'slices'
         for p, ln in self.slices(c):
-            if not read_ok(c.sp, p, 16 * ln) or not apart(p, 16 * ln, c.regs[10], 24):
-                return 'a slice'
+            if ln == 0:
+                continue
+            # `ESliceH`'s nonempty case: 8-aligned, in a window, off the callee's stack; apart from `sret`
+            if p % 8 or not in_window(p, 16 * ln) or not (p + 16 * ln <= STACKLIM or c.sp <= p):
+                return 'ESliceH'
+            if not apart(p, 16 * ln, c.regs[10], 24):
+                return 'a slice overlaps sret'
         if 16 * sum(ln for _, ln in self.slices(c)) > (1 << 63) - 1:
             return 'too long'
         return None
