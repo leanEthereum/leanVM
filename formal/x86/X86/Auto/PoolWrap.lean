@@ -841,7 +841,7 @@ theorem MCW.dispLeaf (hcbf : Q.cb + 16 ≤ W.fsz + 8) (hf16 : W.fsz % 16 = 0) (h
     (hcb8 : W.cp = true → Q.cb = 8) (hpre : MCPre W Q D m) (hL : Q.Laws)
     (hQ : Q.Ok W.fsz (D + Q.S) m)
     {X : Family → MachineData → Prop} (hd : DispSpecX D X)
-    (hX : ∀ d G, SD Q W.fsz (D + Q.S) m d G → X (Q.F m) d)
+    (hX : ∀ d G, SD Q W.fsz (D + Q.S) m d G → X86.retOf d = Host.addrOf (k + W.cD.i) → X (Q.F m) d)
     {J : List (BitVec 64 × Nat)} {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ J) A P g st) (hJ : J1 m J)
     (hrs : A.rs = (17, W.fsz + 8) :: MCW.rest Q.cb W.cp) (hH : A.heap = []) {σ0 : List (Nat × Sym)} {S : SState}
@@ -939,7 +939,7 @@ theorem MCW.dispLeaf (hcbf : Q.cb + 16 ≤ W.fsz + 8) (hf16 : W.fsz % 16 = 0) (h
     (hD.bf.none ((hD.out0 hL).mp h)).1
   have hreg1 : live st1.data.dmem = live st.data.dmem := leafReg hpre.w hA hr0 hr1 hlimS hm
   exact (At2H.callDispatch hd (Q.F m) hA hJ hpre.w.win hok rfl (by rw [hL.S]; exact hK) hpre.w.al hf16 hl
-    (fun _ _ _ hwin => ⟨preF_of hL hQ hpre.w hpre.ro hD hcbf hK hwin, hX _ _ hD⟩)
+    (fun _ _ _ hwin => ⟨preF_of hL hQ hpre.w hpre.ro hD hcbf hK hwin, hX _ _ hD hl.2.2.2⟩)
     (fun a ha => .inr (hJout a ((hD.out0 hL).mp ha)))
     (fun st2 _ hq => ⟨afterDispQ hL hQ hpre.w hD h0 hcapw hptrw hK hq (h18' _), by
       have hP : ptrOf m st2.data.dmem = G := by
@@ -957,7 +957,8 @@ theorem MCW.dispLeaf (hcbf : Q.cb + 16 ≤ W.fsz + 8) (hf16 : W.fsz % 16 = 0) (h
 /-- **The `n = 0` path**: `dispatch` over no tasks, back at `cD`. -/
 theorem MCW.zStep (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : MCPre W Q D m) (hL : Q.Laws)
     (hQ : Q.Ok W.fsz (D + Q.S) m) {X : Family → MachineData → Prop} (hd : DispSpecX D X)
-    (hX : ∀ d G, SD Q W.fsz (D + Q.S) m d G → X (Q.F m) d) {g : Nat → BitVec 64} {st : MachineState}
+    (hX : ∀ d G, SD Q W.fsz (D + Q.S) m d G → X86.retOf d = Host.addrOf (k + W.cD.i) → X (Q.F m) d)
+    {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ []) W.cZ (MCW.InvZ W m) g st)
     (hfs : st.data.regs.fsBase = m.regs.fsBase) :
     Eventually (stepX) (fun st2 => ∃ J, J1 m J ∧ ∃ g, At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ J) W.cD
@@ -983,7 +984,8 @@ theorem MCW.zStep (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : M
 /-- **Back from the allocator**: `MCW.bStep`, the registry carried. -/
 theorem MCW.bStep (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : MCPre W Q D m) (hL : Q.Laws)
     (hQ : Q.Ok W.fsz (D + Q.S) m) {X : Family → MachineData → Prop} (hd : DispSpecX D X)
-    (hX : ∀ d G, SD Q W.fsz (D + Q.S) m d G → X (Q.F m) d) {g : Nat → BitVec 64} {st : MachineState}
+    (hX : ∀ d G, SD Q W.fsz (D + Q.S) m d G → X86.retOf d = Host.addrOf (k + W.cD.i) → X (Q.F m) d)
+    {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ []) W.cA (MCW.InvA W.pm Q.es m) g st)
     (hfs : st.data.regs.fsBase = m.regs.fsBase) :
     Eventually (stepX) (fun st2 => ∃ J, J1 m J ∧ ∃ g, At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ J) W.cD
@@ -1078,13 +1080,13 @@ theorem MCW.retStep (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre :
   | out l => simp [MCW.rLeaf] at hf
   | stuck i => simp [MCW.rLeaf] at hf
 
-/-- **A `map_collect` wrapper's contract**: from its decided code facts, the family's laws and obligations, the
-allocator's contract and `dispatch`'s (`DispSpecX D X`, `X` from what `dispatch`'s entry knows), for any entry
-predicate `Pw` giving `MCPre`. -/
-theorem MCW.spec (hp : Placed W.code k) (hx : ExtFs) (hok : W.ok Q.es Q.cb Q.task = true) (hL : Q.Laws)
+/-- **A `map_collect` wrapper's contract, `X` also from the call's return address** (the wrapper's own code, so no
+pool pc: the multithreaded call site's `CallOk.ret`). -/
+theorem MCW.specR (hp : Placed W.code k) (hx : ExtFs) (hok : W.ok Q.es Q.cb Q.task = true) (hL : Q.Laws)
     {X : Family → MachineData → Prop} (hd : DispSpecX D X) {Pw : MachineData → Prop}
     (hP : ∀ m, Pw m → MCPre W Q D m) (hQ : ∀ m, Pw m → Q.Ok W.fsz (D + Q.S) m)
-    (hX : ∀ m, Pw m → ∀ d G, SD Q W.fsz (D + Q.S) m d G → X (Q.F m) d)
+    (hX : ∀ m, Pw m → ∀ d G, SD Q W.fsz (D + Q.S) m d G → X86.retOf d = Host.addrOf (k + W.cD.i) →
+      X (Q.F m) d)
     (hmal : W.mallocUsed = true → Spec (Labels.label "malloc") MallocPre (Success MallocPost))
     (hra : W.rust = true → Spec (Labels.label W.alloc) RustAlloc.Pre (NonNull RustAlloc.Post))
     (hpm : W.pm = true → Spec (Labels.label "posix_memalign") PosixMemalignPre PmSuccess := by
@@ -1098,6 +1100,21 @@ theorem MCW.spec (hp : Placed W.code k) (hx : ExtFs) (hok : W.ok Q.es Q.cb Q.tas
       fun _ ⟨_, hJ, _, hD⟩ => MCW.retStep hp hx hF hpre hL hJ hD)
     (fun ⟨_, hA⟩ => (MCW.zStep hp hx hF hpre hL (hQ m hw) hd (hX m hw) hA hfs).bind
       fun _ ⟨_, hJ, _, hD⟩ => MCW.retStep hp hx hF hpre hL hJ hD)
+
+/-- **A `map_collect` wrapper's contract**: from its decided code facts, the family's laws and obligations, the
+allocator's contract and `dispatch`'s (`DispSpecX D X`, `X` from what `dispatch`'s entry knows), for any entry
+predicate `Pw` giving `MCPre`. -/
+theorem MCW.spec (hp : Placed W.code k) (hx : ExtFs) (hok : W.ok Q.es Q.cb Q.task = true) (hL : Q.Laws)
+    {X : Family → MachineData → Prop} (hd : DispSpecX D X) {Pw : MachineData → Prop}
+    (hP : ∀ m, Pw m → MCPre W Q D m) (hQ : ∀ m, Pw m → Q.Ok W.fsz (D + Q.S) m)
+    (hX : ∀ m, Pw m → ∀ d G, SD Q W.fsz (D + Q.S) m d G → X (Q.F m) d)
+    (hmal : W.mallocUsed = true → Spec (Labels.label "malloc") MallocPre (Success MallocPost))
+    (hra : W.rust = true → Spec (Labels.label W.alloc) RustAlloc.Pre (NonNull RustAlloc.Post))
+    (hpm : W.pm = true → Spec (Labels.label "posix_memalign") PosixMemalignPre PmSuccess := by
+      intro h; exact absurd h (by decide))
+    (hcp : W.cp = Q.cp := by rfl) :
+    Spec (Host.addrOf k) Pw (MCPostL Q.es W.al W.fsz (D + Q.S) Q.R) :=
+  MCW.specR hp hx hok hL hd hP hQ (fun m h d G hD _ => hX m h d G hD) hmal hra hpm hcp
 
 open X86.End (numThreadsAddr inTaskAddr) in
 /-- **On one thread**: `MCPre`, the ambient state over the wrapper's window, the statics apart from the header and
