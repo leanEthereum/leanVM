@@ -5,6 +5,7 @@ public import X86.Auto.ADS458Back
 public import X86.Auto.ADS458Cuts
 public import X86.Auto.ADS458Inv
 public import X86.Auto.ADS458Pre
+public import X86.Auto.ADS458RdPre
 public import X86.Auto.ADS458Walks
 public import X86.Auto.ADS77Kit
 public import X86.Auto.ADSAsm
