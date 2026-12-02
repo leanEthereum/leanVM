@@ -140,6 +140,12 @@ witness, or none. -/
 abbrev StraightLineExtractor (X : Type) (W : X → Type) : Type :=
   (x : X) → OracleQueryLog → Proof → Option (W x)
 
+/-- **An extractor returns only witnesses**: whatever it returns on a statement, on any transcript
+and any proof, accepted or not, is a witness of `Relation` for the statement. -/
+def ReturnsValidWitnesses {X : Type} {W : X → Type} (Relation : (x : X) → W x → Prop)
+    (extractor : StraightLineExtractor X W) : Prop :=
+  ∀ x transcript proof w, extractor x transcript proof = some w → Relation x w
+
 /-- **The experiment**: the adversary, its queries recorded, then the verifier over `π` on its
 statement and proof, against the lazily sampled permutation from no edge. -/
 noncomputable def Argument.knowledgeExperiment (A : Argument) (adversary : Adversary A.Statement) :

@@ -39,6 +39,9 @@ structure Theorems : Prop where
   sound in the random-permutation model for the paper's straight-line extractor
   (`Compiler/Bcs.lean`). -/
   bcsKnowledgeSound : Snark.BcsKnowledgeSound
+  /-- The paper's straight-line extractor returns only witnesses of the IOP's relation, on every
+  statement, transcript and proof (`ReturnsValidWitnesses`, `Compiler/Bcs.lean`). -/
+  bcsReturnsValidWitnesses : Snark.BcsReturnsValidWitnesses
   /-- Knowledge soundness of the BCS transformation transfers, with the same bound, to any
   extractor of a cut that agrees with the paper's on good runs (`Compiler/Bcs.lean`). -/
   extractorTransfer : Snark.ExtractorTransfer

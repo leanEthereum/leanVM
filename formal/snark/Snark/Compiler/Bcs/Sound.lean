@@ -28,6 +28,8 @@ public import Snark.Compiler.Bcs.Complete
   `fillWords_blank`), with the good runs those with a witness at some prefix, which the
   specification `witnessSpec` keeps as its invalid state from the first witness on; `E` reading
   nothing past the cut, the witness is at a prefix of the cut's run.
+* `bcsReturnsValidWitnesses_holds`: the paper's extractor returns `firstWitness`'s value, which is
+  `E` only at a prefix where it is a witness (`firstWitness_rel`).
 * `bcsComplete_holds` is in `Compiler/Bcs/Complete.lean`.
 -/
 
@@ -219,6 +221,24 @@ theorem bcsKnowledgeSound_holds : BcsKnowledgeSound := by
     unfold firstWitness
     rw [dite_eq_left hex]
     exact hex.choose_spec.2
+
+/-- `firstWitness` returns only witnesses of its relation. -/
+theorem firstWitness_rel {Wx : Type} {rel : Wx → Prop} {E : List Ev → Option Wx} {h : List Ev}
+    {w : Wx} (hw : firstWitness rel E h = some w) : rel w := by
+  unfold firstWitness at hw
+  split at hw
+  next hex =>
+    obtain ⟨-, w', hE, hr⟩ := hex.choose_spec
+    rw [hE, Option.some_inj] at hw
+    exact hw ▸ hr
+  next => cases hw
+
+/-- **The paper's extractor returns only witnesses**: `BcsReturnsValidWitnesses`. -/
+theorem bcsReturnsValidWitnesses_holds : BcsReturnsValidWitnesses := by
+  intro X W I σ K E x transcript proof w h
+  simp only [bcsExtractor, cutExtractor, cutExtractOn, Option.bind_eq_some_iff] at h
+  obtain ⟨_, _, _, _, h⟩ := h
+  exact firstWitness_rel h
 
 end
 

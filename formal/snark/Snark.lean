@@ -30,13 +30,14 @@ with no hypothesis, the compiled IOP and the BCS argument of the theorem chain (
 * `Snark.compiledIopKnowledgeSound_holds` and `Snark.compiledIopComplete_holds`
   (`Snark/Compiler/CompiledIop.lean`): WHIR's compiler returning an IOP (`Iop`), from a linear
   Σ-IOP sound (complete) as a claim reduction;
-* `Snark.extractorTransfer_holds` and `Snark.bcsKnowledgeSound_holds`
-  (`Snark/Compiler/Bcs/Sound.lean`), `Snark.bcsComplete_holds`
-  (`Snark/Compiler/Bcs/Complete.lean`): the BCS transformation of a round-by-round
-  knowledge-sound IOP with a final cut is knowledge sound for the paper's extractor and for any
-  extractor of a cut that agrees with it on good runs, with the same bound, and every script that
-  always wins its interactive run is complete; `Snark.compiledBcs_complete`
-  (`Snark/Compiler/CompiledIop.lean`): its instance at a compiled IOP, whose verifier commits first;
+* `Snark.extractorTransfer_holds`, `Snark.bcsKnowledgeSound_holds` and
+  `Snark.bcsReturnsValidWitnesses_holds` (`Snark/Compiler/Bcs/Sound.lean`),
+  `Snark.bcsComplete_holds` (`Snark/Compiler/Bcs/Complete.lean`): the BCS transformation of a
+  round-by-round knowledge-sound IOP with a final cut is knowledge sound for the paper's extractor
+  and for any extractor of a cut that agrees with it on good runs, with the same bound, the paper's
+  extractor returns only witnesses, and every script that always wins its interactive run is
+  complete; `Snark.compiledBcs_complete` (`Snark/Compiler/CompiledIop.lean`): its instance at a
+  compiled IOP, whose verifier commits first;
 * `Snark.snarkIopKnowledgeSound_holds`, `Snark.snarkIopAgrees_holds` and
   `Snark.snarkArgumentKnowledgeSound_holds` (`Snark/Compiler/Bcs/SnarkIop.lean`): the SNARK of a
   polynomial IOP, a challenge-free announcement then the compiled IOP, is round-by-round knowledge
@@ -111,6 +112,10 @@ The generic PIOP blocks' theorems are pinned here too: stacking through a layout
 #guard_msgs in
 #print axioms Snark.bcsKnowledgeSound_holds
 
+/-- info: 'Snark.bcsReturnsValidWitnesses_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.bcsReturnsValidWitnesses_holds
+
 /-- info: 'Snark.extractorTransfer_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Snark.extractorTransfer_holds
@@ -158,6 +163,7 @@ theorem Snark.theorems_hold : Snark.Statement.Theorems where
   compiledIopKnowledgeSound := Snark.compiledIopKnowledgeSound_holds
   compiledIopComplete := Snark.compiledIopComplete_holds
   bcsKnowledgeSound := Snark.bcsKnowledgeSound_holds
+  bcsReturnsValidWitnesses := Snark.bcsReturnsValidWitnesses_holds
   extractorTransfer := Snark.extractorTransfer_holds
   bcsComplete := Snark.bcsComplete_holds
   snarkIopKnowledgeSound := Snark.snarkIopKnowledgeSound_holds
