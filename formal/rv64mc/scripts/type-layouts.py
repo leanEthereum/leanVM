@@ -254,30 +254,31 @@ def pts(path):
     line prefixed `[CRATE] ` (the crate that printed it), also by `[CRATE] NAME`; None for a key printed more than
     once with different layouts (rustc prints a crate's own types without the crate's name)."""
     seen = {}
-    cur = None
+    cur, off = {}, {}  # per crate: Cargo interleaves concurrent rustc processes' output line by line
     for line in open(path):
         crate = re.match(r"\[(\w+)\] ", line)
+        key = crate.group(1) if crate else None
         if crate:
             line = line[crate.end():]
         m = re.match(r"print-type-size type: `(.*)`: (\d+) bytes, alignment: (\d+) bytes$", line.rstrip())
         if m:
-            cur = (int(m.group(2)), int(m.group(3)), [])
-            seen.setdefault(m.group(1), []).append(cur)
+            cur[key] = (int(m.group(2)), int(m.group(3)), [])
+            seen.setdefault(m.group(1), []).append(cur[key])
             if crate:
-                seen.setdefault(f"[{crate.group(1)}] {m.group(1)}", []).append(cur)
-            off = 0
+                seen.setdefault(f"[{key}] {m.group(1)}", []).append(cur[key])
+            off[key] = 0
             continue
         # a struct's own lines; a variant's fields are indented further
-        if cur is None or not line.startswith("print-type-size     ") or line.startswith("print-type-size      "):
+        if key not in cur or not line.startswith("print-type-size     ") or line.startswith("print-type-size      "):
             continue
         body = line[len("print-type-size     "):].strip()
         fm = re.match(r"field `\.(\w+)`: (\d+) bytes", body)
         pm = re.match(r"(?:end )?padding: (\d+) bytes", body)
         if fm:
-            cur[2].append((fm.group(1), off))
-            off += int(fm.group(2))
+            cur[key][2].append((fm.group(1), off[key]))
+            off[key] += int(fm.group(2))
         elif pm:
-            off += int(pm.group(1))
+            off[key] += int(pm.group(1))
     return {ty: None if any(q != ps[0] for q in ps) else ps[0] for ty, ps in seen.items()}
 
 
