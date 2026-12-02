@@ -143,3 +143,9 @@ Stalled past about 45 minutes on one item: record it as not done with its obstac
 - No em or en dashes anywhere. Lean, Python and shell lines at most 120 characters; Markdown prose one line a paragraph, never hard-wrapped (`AGENTS.md`).
 - Module docstrings (what it proves, main definitions, main results); comments only where necessary, never a measurement in a comment or docstring (it goes in the commit message).
 - Final message to the lead: head commit, what is done (theorems at the image), what is not (with obstacles), the defence's path.
+
+## 13. Speed-up (user's decision, 2026-12-02: the 2x path, all three theorems kept)
+
+- **Parallelism.** Each track lead runs up to three proof sub-agents at once. A function over about 600 instructions is split along its map's cut points: the lead freezes the cut predicates first (fuzzed with `capture.py --cut`), then separate sub-agents prove the parts, then the lead composes them. Host-wide build settings: `LEAN_SLOTS=16 LEAN_SLOT_MIN_FREE=40 LEAN_SLOT_NOSCOPE=1`, the default `LEAN_SLOT_DIR`.
+- **Reviews.** Frozen statements (contracts, representations, cut predicates, anything another track or the end theorems consume) keep full adversarial review, with a second round when a statement changes. Proofs get one review round: fix its findings and merge without a second round, unless a fix changes a frozen statement. The kernel checks the proofs; every real defect so far was in a statement.
+- **Automation.** Batch A0 builds shared tactics for the two most repetitive kinds of code (allocator call sites, loop scaffolding); once it lands, use them instead of hand-written site and loop proofs.
