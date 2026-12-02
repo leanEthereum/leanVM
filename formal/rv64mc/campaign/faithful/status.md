@@ -73,12 +73,12 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.VerifyStackedOpening.Closure1` | W | 3 | 196 | 4 | scoped |  | todo |  |  |  |
 | `Verifier.Whir.GluedWeight.Evaluate` | W | 3 | 1496 | 5 | scoped |  | todo |  |  |  |
 | `Verifier.VerifyStackedOpening` | W | 4 | 2127 | 29 | alloc |  | todo |  |  |  |
-| `Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From` | B | 1 | 41 | 0 | alloc |  | todo |  |  |  |
-| `Verifier.Bus.VerifyBusBalance.Closure0` | B | 1 | 61 | 0 | alloc |  | todo |  |  |  |
-| `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapHe708b3b5.FromIter` | B | 1 | 67 | 1 | alloc |  | todo |  |  |  |
-| `Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3` | B | 1 | 121 | 0 | alloc |  | todo |  |  |  |
-| `Verifier.Layout.Form.Evaluate` | B | 1 | 834 | 3 | none |  | todo |  |  |  |
-| `Verifier.Layout.Table.Constraints` | B | 1 | 186 | 0 | alloc |  | todo |  |  |  |
+| `Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From` | B | 1 | 41 | 0 | alloc | `ClaimsFromC` (`Bus/ClaimsFrom/Defs`) | image | `Bus.ClaimsFrom.total_image` | `MemcpyGH` | |
+| `Verifier.Bus.VerifyBusBalance.Closure0` | B | 1 | 61 | 0 | alloc | `ClaimC` (`Bus/Claim/Defs`) | image | `Bus.Claim.total_image` | `MemcpyGH` | |
+| `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapHe708b3b5.FromIter` | B | 1 | 67 | 1 | alloc | `ShiftedC` (`Bus/Shifted/Defs`) | fuzzed | | | |
+| `Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3` | B | 1 | 121 | 0 | alloc | `TryMapC` (`Bus/TryMap/Defs`) | fuzzed | | | |
+| `Verifier.Layout.Form.Evaluate` | B | 1 | 834 | 3 | none | `FormEvalC` (`Layout/FormEval/Defs`) | fuzzed | | | |
+| `Verifier.Layout.Table.Constraints` | B | 1 | 186 | 0 | alloc | `ConstraintsC` (`Layout/TableConstraints/Defs`) | fuzzed | | | |
 | `Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal` | B | 2 | 200 | 4 | alloc |  | todo |  |  |  |
 | `Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal` | B | 2 | 276 | 12 | alloc |  | todo |  |  |  |
 | `Core.Ptr.DropGlueBusLayout` | B | 2 | 34 | 0 | consume |  | todo |  |  |  |
