@@ -1,0 +1,263 @@
+#!/usr/bin/env -S python3 -I
+"""fv-submit: queue a change for the merge queue (formal/x86/X86/Auto/README.md, "Merge queue").
+
+  fv-submit [--wait] MANIFEST     capture the manifest's files now and queue them; prints the id and the result file
+  fv-submit --wait-id ID          wait for a submission's result (exit 0 accepted, 1 rejected)
+  fv-submit --status ID           print a submission's state or result
+  fv-submit --queue               the pending and running submissions and the last results
+  fv-submit --cancel ID           drop a pending submission
+  fv-submit --copy PATH DEST      write HEAD's PATH to DEST (and its base to DEST.base), to edit a shared file privately
+
+The manifest (one item per line, `#` comments):
+  file PATH                       PATH (repository-relative, under formal/; X86/... means formal/x86/X86/...) as it is
+                                  in the working tree now
+  file PATH < SOURCE              PATH with SOURCE's content (a private copy, e.g. of a README; see --copy)
+  delete PATH                     remove PATH (already removed from the working tree)
+  theorem NAME                    a theorem whose axioms must be propext, Classical.choice, Quot.sound (a short name
+                                  is resolved by the queue: unique suffix match)
+  build MODULE                    an extra module to build
+  trusted                         allow trusted files (the lead only)
+  dry-run                         every check, but no commit (`CHECKED` instead of `ACCEPTED`)
+  message                         the rest of the manifest is the commit message (conventional title)
+
+The files are captured when you submit: later edits are not part of the submission. The queue merges each file
+three-way against the HEAD it was captured at, so another commit to the same file is kept or the submission is
+rejected as a conflict, never overwritten.
+"""
+import hashlib, json, os, re, secrets, shutil, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+REPO = os.path.normpath(os.path.join(HERE, '../../..'))
+TRUSTED = [r'formal/x86/X86/Basic\.lean', r'formal/x86/X86/Cfg/EndStatement[^/]*\.lean',
+           r'formal/x86/X86/Cfg/EndConc\.lean', r'formal/x86/X86/Spec/Alloc\.lean', r'formal/Statement/.*',
+           r'formal/[^/]+/(lakefile\.(lean|toml)|lake-manifest\.json|lean-toolchain)']
+GENERATED = {'formal/x86/X86/Auto/All.lean'}
+TITLE = re.compile(r'^[a-z]+(\([^)]*\))?!?: \S')
+
+
+def git(*args, check=True):
+    r = subprocess.run(['git', '-C', REPO, *args], capture_output=True, text=True)
+    if check and r.returncode:
+        sys.exit(f'fv-submit: git {" ".join(args)}: {r.stderr.strip()}')
+    return r.stdout.strip()
+
+
+def qdir():
+    d = git('rev-parse', '--git-common-dir')
+    return os.path.join(REPO, d, 'fv-mq') if not os.path.isabs(d) else os.path.join(d, 'fv-mq')
+
+
+def norm(p):
+    """A repository-relative path under formal/."""
+    if os.path.isabs(p):
+        p = os.path.relpath(os.path.realpath(p), REPO)
+    p = os.path.normpath(p)
+    if not p.startswith('formal/') and (p.startswith('X86/') or p.startswith('scripts/') or p.startswith('cli/')):
+        p = 'formal/x86/' + p
+    if not p.startswith('formal/') or '..' in p.split('/'):
+        sys.exit(f'fv-submit: {p}: not a path under formal/')
+    if '/.lake/' in p or p.startswith('formal/x86/X86/Code/') or p == 'formal/x86/X86/Code.lean':
+        sys.exit(f'fv-submit: {p}: a build product or generated code')
+    return p
+
+
+def blob_at(rev, path):
+    r = subprocess.run(['git', '-C', REPO, 'rev-parse', '-q', '--verify', f'{rev}:{path}'], capture_output=True,
+                       text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def parse(manifest):
+    job = {'files': [], 'deletes': [], 'theorems': [], 'builds': [], 'trusted': False, 'message': ''}
+    lines = open(manifest, encoding='utf-8').read().split('\n')
+    mdir = os.path.dirname(os.path.abspath(manifest))
+    for i, raw in enumerate(lines):
+        s = raw.strip()
+        if not s or s.startswith('#'):
+            continue
+        word, _, rest = s.partition(' ')
+        rest = rest.strip()
+        if word == 'message':
+            job['message'] = '\n'.join(lines[i + 1:]).strip() + '\n'
+            break
+        if word == 'file':
+            path, _, src = rest.partition('<')
+            path, src = norm(path.strip()), src.strip()
+            src = os.path.join(mdir, src) if src and not os.path.isabs(src) else (src or os.path.join(REPO, path))
+            job['files'].append({'path': path, 'src': src})
+        elif word == 'delete':
+            job['deletes'].append({'path': norm(rest)})
+        elif word == 'theorem' and rest:
+            job['theorems'].append(rest)
+        elif word == 'build' and rest:
+            job['builds'].append(rest)
+        elif word == 'trusted':
+            job['trusted'] = True
+        elif word == 'dry-run':
+            job['dry_run'] = True
+        else:
+            sys.exit(f'fv-submit: {manifest}:{i + 1}: unknown line: {s}')
+    return job
+
+
+def check(job):
+    errs = []
+    paths = [f['path'] for f in job['files']] + [d['path'] for d in job['deletes']]
+    if len(set(paths)) != len(paths):
+        errs.append('a path is listed twice')
+    for p in paths:
+        if not job['trusted'] and any(re.fullmatch(t, p) for t in TRUSTED):
+            errs.append(f'{p}: a trusted file (the lead submits it, with `trusted`)')
+    for f in job['files']:
+        if not os.path.isfile(f['src']):
+            errs.append(f"{f['path']}: no file {f['src']}")
+    for d in job['deletes']:
+        if os.path.exists(os.path.join(REPO, d['path'])):
+            errs.append(f"{d['path']}: still in the working tree (rm it first)")
+        if not blob_at('HEAD', d['path']):
+            errs.append(f"{d['path']}: not in HEAD")
+    msg = job['message']
+    if not msg.strip():
+        errs.append('no `message` section')
+    elif not TITLE.match(msg.split('\n')[0]):
+        errs.append('the message title is not conventional (`feat(formal): ...`)')
+    for f in job['files']:
+        if os.path.isfile(f['src']):
+            base = blob_at('HEAD', f['path'])
+            old = set(subprocess.run(['git', '-C', REPO, 'cat-file', 'blob', base], capture_output=True, text=True,
+                                     errors='replace').stdout.split('\n')) if base else set()
+            text = open(f['src'], 'rb').read().decode('utf-8', 'replace')
+            for n, l in enumerate(text.split('\n'), 1):
+                if ('\u2014' in l or '\u2013' in l) and l not in old:
+                    errs.append(f"{f['path']}:{n}: em or en dash")
+    if '\u2014' in msg or '\u2013' in msg:
+        errs.append('em or en dash in the message')
+    if errs:
+        sys.exit('fv-submit: rejected before queueing:\n  ' + '\n  '.join(errs))
+    lean = [f['src'] for f in job['files'] if f['path'].endswith('.lean')]
+    if lean:
+        r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'lint.py'), *lean], capture_output=True, text=True)
+        if r.returncode:
+            sys.exit('fv-submit: lint failed:\n' + r.stdout)
+
+
+def submit(manifest):
+    job = parse(manifest)
+    dropped = [f['path'] for f in job['files'] if f['path'] in GENERATED]
+    job['files'] = [f for f in job['files'] if f['path'] not in GENERATED]
+    check(job)
+    head = git('rev-parse', 'HEAD')
+    jid = time.strftime('%Y%m%d-%H%M%S') + '-' + secrets.token_hex(2)
+    q = qdir()
+    tmp = os.path.join(q, 'incoming', jid)
+    os.makedirs(os.path.join(tmp, 'files'))
+    for f in job['files']:
+        dst = os.path.join(tmp, 'files', f['path'])
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(f['src'], dst)
+        data = open(dst, 'rb').read()
+        f['sha256'] = hashlib.sha256(data).hexdigest()
+        f['mode'] = '100755' if os.access(f['src'], os.X_OK) else '100644'
+        base = f['src'] + '.base'
+        f['base'] = open(base).read().strip() if f['src'] != os.path.join(REPO, f['path']) and os.path.isfile(base) \
+            else blob_at(head, f['path'])
+    for d in job['deletes']:
+        d['base'] = blob_at(head, d['path'])
+    job.update(id=jid, head=head, created=time.time(), manifest=os.path.abspath(manifest), dropped=dropped)
+    json.dump(job, open(os.path.join(tmp, 'job.json'), 'w'), indent=1)
+    os.makedirs(os.path.join(q, 'pending'), exist_ok=True)
+    os.rename(tmp, os.path.join(q, 'pending', jid))
+    for p in dropped:
+        print(f'fv-submit: {p} dropped (the queue regenerates it)')
+    print(f'fv-submit: queued {jid}: {len(job["files"])} files, {len(job["deletes"])} deletions, '
+          f'{len(job["theorems"])} theorems')
+    print(f'fv-submit: result in {os.path.join(q, "results", jid + ".txt")} (fv-submit --wait-id {jid})')
+    if not os.path.exists(os.path.join(q, 'mergeq.pid')):
+        print('fv-submit: note: no fv-mergeq is running; the lead starts it')
+    return jid
+
+
+def state(jid):
+    q = qdir()
+    res = os.path.join(q, 'results', jid + '.txt')
+    if os.path.exists(res):
+        return 'done', open(res).read()
+    for s in ('running', 'pending'):
+        if os.path.isdir(os.path.join(q, s, jid)):
+            return s, None
+    return 'unknown', None
+
+
+def wait(jid):
+    last = None
+    while True:
+        s, text = state(jid)
+        if s == 'done':
+            print(text, end='')
+            return 0 if text.startswith(('ACCEPTED', 'CHECKED')) else 1
+        if s == 'unknown':
+            sys.exit(f'fv-submit: no submission {jid}')
+        if s != last:
+            print(f'fv-submit: {jid} {s}', flush=True)
+            last = s
+        time.sleep(15)
+
+
+def queue():
+    q = qdir()
+    for s in ('running', 'pending'):
+        d = os.path.join(q, s)
+        for j in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            try:
+                job = json.load(open(os.path.join(d, j, 'job.json')))
+                title = job['message'].split('\n')[0][:90]
+            except (OSError, ValueError, KeyError):
+                title = '?'
+            print(f'{s:8} {j} {title}')
+    rd = os.path.join(q, 'results')
+    for r in sorted(os.listdir(rd))[-10:] if os.path.isdir(rd) else []:
+        print(f'{"result":8} {r[:-4]} {open(os.path.join(rd, r)).readline().strip()[:100]}')
+
+
+def main():
+    a = sys.argv[1:]
+    if not a or a[0] in ('-h', '--help'):
+        print(__doc__)
+        return 0
+    if a[0] == '--status' and len(a) == 2:
+        s, text = state(a[1])
+        print(text if text else s, end='' if text else '\n')
+        return 0
+    if a[0] == '--wait-id' and len(a) == 2:
+        return wait(a[1])
+    if a[0] == '--queue':
+        queue()
+        return 0
+    if a[0] == '--cancel' and len(a) == 2:
+        src = os.path.join(qdir(), 'pending', a[1])
+        if not os.path.isdir(src):
+            sys.exit(f'fv-submit: {a[1]} is not pending')
+        shutil.rmtree(src)
+        print(f'fv-submit: cancelled {a[1]}')
+        return 0
+    if a[0] == '--copy' and len(a) == 3:
+        path, dest = norm(a[1]), a[2]
+        blob = blob_at('HEAD', path)
+        if not blob:
+            sys.exit(f'fv-submit: {path} is not in HEAD')
+        open(dest, 'wb').write(subprocess.run(['git', '-C', REPO, 'cat-file', 'blob', blob], capture_output=True,
+                                              check=True).stdout)
+        open(dest + '.base', 'w').write(blob + '\n')
+        print(f'fv-submit: {dest} is HEAD\'s {path}; submit it with `file {path} < {os.path.abspath(dest)}`')
+        return 0
+    if a[0] == '--wait' and len(a) == 2:
+        return wait(submit(a[1]))
+    if len(a) == 1 and not a[0].startswith('-'):
+        submit(a[0])
+        return 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())

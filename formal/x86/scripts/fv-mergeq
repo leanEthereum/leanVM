@@ -1,0 +1,746 @@
+#!/usr/bin/env -S python3 -I
+"""fv-mergeq: the merge queue's worker. The lead runs it on the Mac, in the background; agents queue with fv-submit
+(formal/x86/X86/Auto/README.md, "Merge queue"; how it works and how to run it: the lead's mergeq.md note).
+
+  fv-mergeq            process submissions, oldest first, one at a time, until `fv-mergeq --stop`
+  fv-mergeq --once     process what is pending, then exit
+  fv-mergeq --warm     bring both build copies to HEAD and build everything (after a fresh clone or a recompile);
+                       --warm --update-skip also records the modules failing at HEAD in the skip list
+  fv-mergeq --stop     ask a running worker to exit after its current submission
+
+Per submission: a tree of HEAD's formal/ plus the submission's files (each merged three-way against the HEAD it was
+captured at), X86/Auto/All.lean regenerated from that tree, the lint (and measure.py's check when X86/Auto changes),
+every import of a submitted module present, then the changed modules and every module importing them (across x86,
+x86_bridge and lean_vm, from the tree's imports) built on a dedicated copy: x86's on MQ_X86_HOST:MQ_X86_DIR
+(h2:/root/fv-mq), the bridge's and lean_vm's on MQ_BR_HOST:MQ_BR_DIR (by default the same copy, after x86; two
+copies build in parallel). Then the axioms (at most propext, Classical.choice, Quot.sound) of the named theorems
+(resolved in the built environment, a short name by unique suffix), of every theorem of the changed modules and of
+every rebuilt end or gate module. If HEAD is still the tree's base, the tree is committed on the branch (git
+plumbing: only the submission's paths, as built), the index and the untouched working-tree files follow, and the
+branch is pushed. Results go to .git/fv-mq/results/ID.txt, which fv-submit --wait-id reads.
+"""
+import json, os, re, shutil, subprocess, sys, tempfile, threading, time, traceback
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+REPO = os.path.normpath(os.path.join(HERE, '../../..'))
+BRANCH = os.environ.get('MQ_BRANCH', 'fv-prover-x86')
+REMOTE = os.environ.get('MQ_REMOTE', 'origin')
+PKGS = ['x86', 'x86_bridge', 'lean_vm', 'Statement', 'common', 'fast_fields', 'lean_xmss', 'lean_sphincs', 'lean_da']
+SUBMITTABLE = ('formal/x86/', 'formal/x86_bridge/', 'formal/lean_vm/')
+CACHE = os.environ.get('MQ_CACHE', '1') == '1'
+TIMEOUT = int(os.environ.get('MQ_TIMEOUT', '10800'))
+HOSTS = {
+    'x86': dict(host=os.environ.get('MQ_X86_HOST', 'h2'), dir=os.environ.get('MQ_X86_DIR', '/root/fv-mq'),
+                pkgs=['x86'], cache=os.environ.get('MQ_X86_CACHE', '/root/lake-cache'),
+                scope=os.environ.get('MQ_X86_SCOPE', 'nice systemd-run --quiet --scope -p MemoryMax=44G')),
+    # Default: the x86 copy, which then builds the bridge after x86 (one sync, x86's modules built once). On h3 the
+    # copy is /data/fv3-mq (MQ_BR_HOST=h3 MQ_BR_DIR=/data/fv3-mq MQ_BR_CACHE=/data/lake-cache MQ_BR_SCOPE='nice
+    # systemd-run --quiet --scope --slice=fvbuild.slice'), but there the agents' builds hold the slice's memory.
+    'bridge': dict(host=os.environ.get('MQ_BR_HOST', 'h2'), dir=os.environ.get('MQ_BR_DIR', '/root/fv-mq'),
+                   pkgs=PKGS, cache=os.environ.get('MQ_BR_CACHE', '/root/lake-cache'),
+                   scope=os.environ.get('MQ_BR_SCOPE', 'nice systemd-run --quiet --scope -p MemoryMax=44G')),
+}
+# The end statement's and gates' modules (scripts/replay.sh): their theorems are swept whenever they are rebuilt.
+X86_GATES = {'X86.Cfg.EndStatement', 'X86.Pilot.EndAssume', 'X86.Pilot.EndGate', 'X86.Pilot.EndGateAssume',
+             'X86.Pilot.EndGateImage', 'X86.Pilot.EndGateMem', 'X86.Cfg.EndConc', 'X86.Cfg.EndStatementMT',
+             'X86.Pilot.MTGate', 'X86.Pilot.T0End', 'X86.Pilot.EndMTGateModel', 'X86.Pilot.EndMTGateHost',
+             'X86.Pilot.EndMTGate', 'X86.Pilot.Program'}
+BR_GATES = {'X86Bridge.EndSpec', 'X86Bridge.EndGuest', 'X86Bridge.EndGuestPins', 'X86Bridge.EndGuestPinned',
+            'X86Bridge.EndPinnedGate'}
+OWN_ROOTS = {'X86', 'X86Bridge', 'LeanVM', 'LeanVMTests'}
+OK_AXIOMS = {'propext', 'Classical.choice', 'Quot.sound'}
+TRAILER = 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
+IMPORT = re.compile(r'^(?:public\s+|private\s+)?(?:meta\s+)?import\s+(?:all\s+)?([A-Za-z_«][A-Za-z0-9_.'
+                    r'«»\'!?]*)\s*$')
+
+
+class Reject(Exception):
+    def __init__(self, stage, text):
+        super().__init__(stage)
+        self.stage, self.text = stage, text
+
+
+class Infra(Exception):
+    pass
+
+
+def git(*args, env=None, input=None, check=True, binary=False):
+    r = subprocess.run(['git', '-C', REPO, *args], capture_output=True, input=input, env=env,
+                       text=not binary)
+    if check and r.returncode:
+        raise RuntimeError(f'git {" ".join(args)}: {r.stderr if not binary else r.stderr.decode()}')
+    return r.stdout if binary else r.stdout.strip()
+
+
+QDIR = os.path.join(REPO, git('rev-parse', '--git-common-dir'), 'fv-mq') \
+    if not os.path.isabs(git('rev-parse', '--git-common-dir')) else os.path.join(git('rev-parse', '--git-common-dir'),
+                                                                                    'fv-mq')
+
+
+def log(msg):
+    line = time.strftime('%Y-%m-%d %H:%M:%S ') + msg
+    print(line, flush=True)
+    with open(os.path.join(QDIR, 'mergeq.log'), 'a') as f:
+        f.write(line + '\n')
+
+
+def blob_at(rev, path):
+    r = subprocess.run(['git', '-C', REPO, 'rev-parse', '-q', '--verify', f'{rev}:{path}'], capture_output=True,
+                       text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def cat_blob(blob):
+    return git('cat-file', 'blob', blob, binary=True)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# The tree: HEAD's formal/ plus the submission.
+
+def make_tree(base):
+    tree = os.path.join(QDIR, 'tree')
+    shutil.rmtree(tree, ignore_errors=True)
+    os.makedirs(tree)
+    a = subprocess.Popen(['git', '-C', REPO, 'archive', base] + ['formal/' + p for p in PKGS], stdout=subprocess.PIPE)
+    subprocess.run(['tar', '-x', '-C', tree], stdin=a.stdout, check=True)
+    if a.wait():
+        raise RuntimeError('git archive failed')
+    return tree
+
+
+def merge3(ours, base, theirs):
+    with tempfile.TemporaryDirectory() as d:
+        paths = []
+        for name, data in (('ours', ours), ('base', base), ('theirs', theirs)):
+            p = os.path.join(d, name)
+            open(p, 'wb').write(data)
+            paths.append(p)
+        r = subprocess.run(['git', 'merge-file', '-p', *paths], capture_output=True)
+        return r.stdout if r.returncode == 0 else None
+
+
+def apply_job(job, jdir, base, tree):
+    """Writes the submission into the tree; returns {path: (content or None, mode)}."""
+    changes, conflicts = {}, []
+    for f in job['files']:
+        p = f['path']
+        theirs = open(os.path.join(jdir, 'files', p), 'rb').read()
+        ours_b = blob_at(base, p)
+        if ours_b == f['base']:
+            data = theirs
+        elif ours_b is None:
+            conflicts.append(f'{p}: deleted in HEAD since it was captured')
+            continue
+        elif f['base'] is None:
+            data = theirs if cat_blob(ours_b) == theirs else None
+            if data is None:
+                conflicts.append(f'{p}: added in HEAD too, with other content')
+                continue
+        else:
+            data = merge3(cat_blob(ours_b), cat_blob(f['base']), theirs)
+            if data is None:
+                conflicts.append(f'{p}: conflicts with a commit made since it was captured (resubmit from HEAD)')
+                continue
+        changes[p] = (data, f['mode'])
+    for d in job['deletes']:
+        p = d['path']
+        ours_b = blob_at(base, p)
+        if ours_b is None:
+            continue
+        if ours_b != d['base']:
+            conflicts.append(f'{p}: changed in HEAD since the deletion was captured')
+            continue
+        changes[p] = (None, None)
+    if conflicts:
+        raise Reject('merge', '\n'.join(conflicts))
+    for p, (data, mode) in changes.items():
+        t = os.path.join(tree, p)
+        if data is None:
+            os.remove(t)
+        else:
+            os.makedirs(os.path.dirname(t), exist_ok=True)
+            open(t, 'wb').write(data)
+            os.chmod(t, 0o755 if mode == '100755' else 0o644)
+    # X86/Auto/All.lean from the tree's X86/Auto modules (tracked plus submitted, nothing else).
+    allp = 'formal/x86/X86/Auto/All.lean'
+    subprocess.run(['bash', os.path.join(tree, 'formal/x86/scripts/auto/mkall.sh')], check=True,
+                   env={**os.environ, 'LC_ALL': 'C'})
+    new = open(os.path.join(tree, allp), 'rb').read()
+    old_b = blob_at(base, allp)
+    if old_b is None or cat_blob(old_b) != new:
+        changes[allp] = (new, '100644')
+    return changes
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Modules and imports.
+
+def modname(path):
+    """formal/<pkg>/... -> (package, module) for a Lean source, else None."""
+    if not path.endswith('.lean') or not path.startswith('formal/'):
+        return None
+    rel = path[len('formal/'):-len('.lean')]
+    pkg = rel.split('/')[0]
+    if pkg not in PKGS or '/.lake/' in path or rel.endswith('/lakefile'):
+        return None
+    if pkg == 'Statement':
+        name = rel
+    elif rel.startswith('lean_vm/tests/'):
+        name = rel[len('lean_vm/tests/'):]
+    else:
+        name = rel[len(pkg) + 1:]
+    return pkg, name.replace('/', '.')
+
+
+def imports_of(text):
+    out, depth = [], 0
+    for line in text.split('\n'):
+        s = line.strip()
+        if depth:
+            depth += s.count('/-') - s.count('-/')
+            continue
+        if not s or s.startswith('--') or s in ('module', 'prelude'):
+            continue
+        if s.startswith('/-'):
+            depth = s.count('/-') - s.count('-/')
+            continue
+        m = IMPORT.match(s)
+        if not m:
+            break
+        out.append(m.group(1).replace('«', '').replace('»', ''))
+    return out
+
+
+def graph(tree):
+    pkg_of, deps = {}, {}
+    for p in PKGS:
+        for d, ds, fs in os.walk(os.path.join(tree, 'formal', p)):
+            ds[:] = [x for x in ds if x not in ('.lake', '__pycache__')]
+            for fn in fs:
+                rel = os.path.relpath(os.path.join(d, fn), tree)
+                mn = modname(rel)
+                if mn:
+                    pkg_of[mn[1]] = mn[0]
+                    deps[mn[1]] = imports_of(open(os.path.join(d, fn), encoding='utf-8', errors='replace').read())
+    rdeps = {}
+    for m, ims in deps.items():
+        for i in ims:
+            rdeps.setdefault(i, set()).add(m)
+    return pkg_of, rdeps
+
+
+def closure(start, rdeps):
+    seen, todo = set(start), list(start)
+    while todo:
+        for r in rdeps.get(todo.pop(), ()):
+            if r not in seen:
+                seen.add(r)
+                todo.append(r)
+    return seen
+
+
+def skip_list():
+    p = os.path.join(QDIR, 'skip.txt')
+    return {l.split('#')[0].strip() for l in open(p)} - {''} if os.path.exists(p) else set()
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Remote work.
+
+def ssh(host, script, timeout=None):
+    try:
+        r = subprocess.run(['ssh', '-o', 'BatchMode=yes', '-o', 'ServerAliveInterval=30', host, 'bash', '-s'],
+                           input=script, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise Infra(f'{host}: timed out')
+    if r.returncode == 255:
+        raise Infra(f'{host}: ssh failed: {r.stderr.strip()[:300]}')
+    return r.returncode, r.stdout
+
+
+def env_lines(h):
+    s = 'export PATH=$HOME/.elan/bin:$PATH\n'
+    if CACHE:
+        s += f'export LAKE_ARTIFACT_CACHE=true LAKE_RESTORE_ARTIFACTS=true LAKE_CACHE_DIR={h["cache"]}\n'
+    return s
+
+
+def sync(h, tree):
+    """The host's copy becomes the tree for its packages: changed sources rewritten, sources not in the tree deleted
+    unless git ignores them (generated code and data stay), build products untouched. The tree is mirrored first to
+    the host's .mq/src (no filters: macOS's rsync has no reliable per-directory filters), then copied there."""
+    d = h['dir']
+    r = subprocess.run(['rsync', '-rlpc', '--delete', '-e', 'ssh -o BatchMode=yes',
+                        f'--rsync-path=mkdir -p {d}/.mq/src/formal && rsync', os.path.join(tree, 'formal') + '/',
+                        f'{h["host"]}:{d}/.mq/src/formal/'], capture_output=True, text=True)
+    if r.returncode:
+        raise Infra(f'rsync to {h["host"]}: {r.stderr.strip()[:300]}')
+    s = f'set -e\nD={d}\n'
+    for p in h['pkgs']:
+        s += (f'[ -d $D/formal/{p} ] || {{ echo "MQNOPKG {p}"; exit 1; }}\n'
+              f'rsync -rlpc $D/.mq/src/formal/{p}/ $D/formal/{p}/\n'
+              f'(cd $D/formal && find {p} -name .lake -prune -o -name __pycache__ -prune -o -type f -print) | sort > '
+              f'$D/.mq/have\n(cd $D/.mq/src/formal && find {p} -type f) | sort > $D/.mq/want\n'
+              f'comm -23 $D/.mq/have $D/.mq/want | sed "s|^|MQEXTRA |"\n')
+    rc, out = ssh(h['host'], s)
+    if rc:
+        raise Infra(f'sync on {h["host"]}: {out.strip()[-300:]}')
+    extra = [l[len('MQEXTRA '):] for l in out.split('\n') if l.startswith('MQEXTRA ')]
+    if extra:
+        r = subprocess.run(['git', '-C', REPO, 'check-ignore', '--no-index', '--stdin'],
+                           input=''.join(f'formal/{e}\n' for e in extra), capture_output=True, text=True)
+        ignored = {l[len('formal/'):] for l in r.stdout.split('\n') if l}
+        gone = [e for e in extra if e not in ignored]
+        if gone:
+            rc, out = ssh(h['host'], f'cd {d}/formal && while IFS= read -r f; do rm -f -- "$f"; done <<\'MQ_EOF\'\n'
+                          + '\n'.join(gone) + '\nMQ_EOF\n')
+            if rc:
+                raise Infra(f'deleting on {h["host"]}: {out[-300:]}')
+
+
+def heredoc(name, text):
+    return f"cat > $D/.mq/{name} <<'MQ_EOF'\n{text}\nMQ_EOF\n"
+
+
+def build(h, steps):
+    """steps: [(package dir, targets)]; runs them in order on the host. Returns (ok, seconds, rebuilt, error text)."""
+    s = f'D={h["dir"]}\nmkdir -p $D/.mq\n' + env_lines(h)
+    for i, (pkg, targets) in enumerate(steps):
+        s += heredoc(f't{i}', '\n'.join(sorted(targets)))
+        s += (f'cd $D/formal/{pkg} || exit 97\nt0=$(date +%s)\n'
+              f'timeout {TIMEOUT} {h["scope"]} lake build $(cat $D/.mq/t{i}) > $D/.mq/b{i}.log 2>&1; st=$?\n'
+              f'[ $st = 124 ] && echo "error: the build ran past {TIMEOUT} s (MQ_TIMEOUT)" >> $D/.mq/b{i}.log\n'
+              f'echo "MQBUILD {pkg} $st $(( $(date +%s) - t0 )) '
+              f'$(grep -c "^✔ \\[[0-9/]*\\] Built" $D/.mq/b{i}.log)"\n'
+              f'if [ $st != 0 ]; then awk \'/^(✔|⚠|ℹ|✖|info|trace|error|warning|Some required|Build)/ '
+              f'{{k = ($0 ~ /^(✖|error|Some required)/)}} k\' $D/.mq/b{i}.log | cut -c1-300 | head -150;'
+              f' exit 1; fi\n')
+    rc, out = ssh(h['host'], s)
+    secs, n = 0, 0
+    for l in out.split('\n'):
+        m = re.match(r'MQBUILD \S+ \d+ (\d+) (\d+)', l)
+        if m:
+            secs, n = secs + int(m.group(1)), n + int(m.group(2))
+    errs = '\n'.join(l for l in out.split('\n') if not l.startswith('MQBUILD'))
+    return rc == 0, secs, n, errs
+
+
+AXCHK = '''import Lean
+{imports}
+
+open Lean Elab Command
+
+run_cmd do
+  let env ← getEnv
+  let ok : Array Name := #[`propext, `Classical.choice, `Quot.sound]
+  let report (tag : String) (n : Name) : CommandElabM Bool := do
+    let axs ← collectAxioms n
+    let good := axs.all ok.contains
+    let s := ", ".intercalate (axs.toList.map toString)
+    logInfo m!"MQAX {{if good then "OK" else "BAD"}} {{tag}} {{n}} [{{s}}]"
+    return good
+  for s in ({names} : List String) do
+    let n := s.toName
+    if env.contains n then discard <| report s n
+    else
+      let suf := "." ++ s
+      let cands := env.constants.fold (fun acc c _ => if c.toString.endsWith suf then acc.push c else acc) #[]
+      if cands.size == 1 then discard <| report s cands[0]!
+      else if cands.isEmpty then logInfo m!"MQAX UNKNOWN {{s}}"
+      else logInfo m!"MQAX AMBIGUOUS {{s}} {{", ".intercalate (cands.toList.take 12 |>.map toString)}} ({{cands.size}})"
+  for m in ({mods} : List Name) do
+    match env.getModuleIdx? m with
+    | none => logInfo m!"MQAX NOMODULE {{m}}"
+    | some idx =>
+      let mut n : Nat := 0
+      let mut bad : Nat := 0
+      for c in env.header.moduleData[idx]!.constNames do
+        if let some (.thmInfo _) := env.find? c then
+          n := n + 1
+          unless ← report "sweep" c do bad := bad + 1
+      logInfo m!"MQAX SWEEP {{m}} {{n}} {{bad}}"
+'''
+
+
+def lean_str(s):
+    return '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
+
+
+def axioms(h, pkg, mods, names):
+    """Axiom check in the host's built environment: (lines, resolved names, bad lines, unknown/ambiguous lines)."""
+    src = AXCHK.format(imports='\n'.join(f'import {m}' for m in sorted(mods)),
+                       names='[' + ', '.join(lean_str(n) for n in names) + ']',
+                       mods='[' + ', '.join(f'`{m}' for m in sorted(mods)) + ']')
+    s = (f'D={h["dir"]}\nmkdir -p $D/.mq\n' + env_lines(h) + heredoc('Ax.lean', src) +
+         f'cd $D/formal/{pkg} || exit 97\n'
+         # The kernel replays the modules' own declarations (scripts/replay.sh): nothing added past the kernel.
+         f'for m in {" ".join(sorted(mods))}; do timeout 3600 lake env leanchecker $m > /dev/null 2>&1 || '
+         f'echo "MQAX REPLAYFAILED $m"; done\n'
+         f'timeout 3600 lake env lean $D/.mq/Ax.lean 2>&1 | cut -c1-600 | head -20000\n')
+    rc, out = ssh(h['host'], s)
+    lines = [l[l.index('MQAX'):] for l in out.split('\n') if 'MQAX' in l]
+    other = [l for l in out.split('\n') if l.strip() and 'MQAX' not in l]
+    if other and not lines:
+        raise Reject('axioms', 'the axiom check did not run:\n' + '\n'.join(other[:40]))
+    resolved, bad, unres = {}, [], {}
+    for l in lines:
+        w = l.split()
+        if w[1] in ('OK', 'BAD') and w[2] != 'sweep':
+            resolved[w[2]] = l
+        if w[1] in ('BAD', 'NOMODULE', 'REPLAYFAILED') or (w[1] == 'SWEEP' and w[-1] != '0'):
+            bad.append(l)
+        if w[1] in ('UNKNOWN', 'AMBIGUOUS'):
+            unres[w[2]] = l
+    sweeps = [l for l in lines if l.split()[1] == 'SWEEP']
+    return resolved, bad, unres, sweeps, other
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# One submission.
+
+def lint(tree, changes, job):
+    lean = [os.path.join(tree, p) for p, (d, _) in changes.items() if d is not None and p.endswith('.lean')
+            and p != 'formal/x86/X86/Auto/All.lean']
+    out = []
+    if lean:
+        r = subprocess.run([sys.executable, '-I', os.path.join(tree, 'formal/x86/scripts/lint.py'), *lean],
+                           capture_output=True, text=True)
+        if r.returncode:
+            out.append(r.stdout.strip())
+    if any(p.startswith(('formal/x86/X86/Auto/', 'formal/x86/X86/Pilot/Auto', 'formal/x86/scripts/auto/'))
+           for p in changes):
+        r = subprocess.run([sys.executable, '-I', os.path.join(tree, 'formal/x86/scripts/auto/measure.py'), '--check',
+                            os.path.join(tree, 'formal/x86/scripts/auto/measure-baseline.tsv')],
+                           capture_output=True, text=True)
+        if r.returncode:
+            out.append(r.stdout.strip() + r.stderr.strip())
+    if out:
+        raise Reject('lint', '\n'.join(out))
+
+
+def plan(tree, changes, job):
+    pkg_of, rdeps = graph(tree)
+    changed = set()
+    for p in changes:
+        mn = modname(p)
+        if mn:
+            changed.add(mn[1])
+    skip = skip_list()
+    bad = closure(skip & set(pkg_of), rdeps)
+    allm = closure(changed, rdeps)
+    built = {m for m in allm if m in pkg_of} - (bad - changed)
+    for b in job.get('builds', []):
+        built.add(b)
+    x86 = {m for m in built if pkg_of.get(m, 'x86') == 'x86'}
+    br = {m for m in built if pkg_of.get(m) == 'x86_bridge'}
+    lv = any(p.startswith('formal/lean_vm/') for p in changes)
+    existing = {m for m in changed if m in pkg_of}
+    missing = []
+    for p, (data, _) in changes.items():
+        mn = modname(p)
+        if mn and data is not None:
+            for i in imports_of(data.decode('utf-8', 'replace')):
+                if i.split('.')[0] in OWN_ROOTS and i not in pkg_of and not i.startswith('X86.Code'):
+                    hint = ' (untracked on the Mac: submit it too)' if any(
+                        os.path.exists(os.path.join(REPO, 'formal', q, i.replace('.', '/') + '.lean'))
+                        for q in ('x86', 'x86_bridge', 'lean_vm')) else ''
+                    missing.append(f'{p}: imports {i}, in neither HEAD nor the submission{hint}')
+    if missing:
+        raise Reject('imports', '\n'.join(missing))
+    return dict(changed=changed, existing=existing, x86=x86, br=br, lv=lv, skipped=sorted((allm & bad) - changed))
+
+
+def groups(keys):
+    """The jobs per build copy, in order: one copy serving both (MQ_X86_* equal to MQ_BR_*) runs x86's first."""
+    out = {}
+    for k in ('x86', 'bridge'):
+        if k in keys:
+            out.setdefault((HOSTS[k]['host'], HOSTS[k]['dir']), []).append(k)
+    return list(out.values())
+
+
+def run_hosts(tree, pl, names):
+    """Syncs and builds on both hosts in parallel; then the axiom checks. Returns a report."""
+    jobs = {}
+    if pl['x86']:
+        jobs['x86'] = [('x86', pl['x86'])]
+    if pl['br'] or pl['lv']:
+        jobs['bridge'] = (([('lean_vm', ['LeanVM'])] if pl['lv'] else []) +
+                          ([('x86_bridge', pl['br'])] if pl['br'] else []))
+    res, errs = {}, {}
+
+    def work(ks):
+        try:
+            sync(HOSTS[ks[-1]], tree)
+            for k in ks:
+                res[k] = build(HOSTS[k], jobs[k])
+        except Exception as e:  # noqa: BLE001
+            errs[ks[0]] = e
+    ts = [threading.Thread(target=work, args=(ks,)) for ks in groups(jobs)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    for k, e in errs.items():
+        raise e
+    report = []
+    failed = []
+    for k, (ok, secs, n, err) in res.items():
+        report.append(f'build {k} ({HOSTS[k]["host"]}): {len([m for _, t in jobs[k] for m in t])} targets, '
+                      f'{n} modules compiled, {secs} s')
+        if not ok:
+            failed.append(f'--- {k} ({HOSTS[k]["host"]}):\n{err}')
+    if failed:
+        raise Reject('build', '\n'.join(failed))
+    # Axioms: names resolved first on x86's copy, then the rest (and the bridge's own modules) on the bridge's.
+    left, lines = list(names), []
+    unres = {}
+    if 'x86' in res:
+        mods = (pl['existing'] & pl['x86']) | (pl['x86'] & X86_GATES)
+        if mods:
+            r, bad, un, sw, other = axioms(HOSTS['x86'], 'x86', mods, left)
+            if bad:
+                raise Reject('axioms', '\n'.join(bad))
+            lines += list(r.values()) + sw
+            left = [n for n in left if n not in r]
+            unres.update(un)
+    if 'bridge' in res and (pl['br'] or left):
+        mods = (pl['existing'] & pl['br']) | (pl['br'] & BR_GATES)
+        if mods:
+            r, bad, un, sw, other = axioms(HOSTS['bridge'], 'x86_bridge', mods, left)
+            if bad:
+                raise Reject('axioms', '\n'.join(bad))
+            lines += list(r.values()) + sw
+            left = [n for n in left if n not in r]
+            unres.update(un)
+    if left:
+        raise Reject('axioms', '\n'.join(unres.get(n, f'MQAX UNKNOWN {n} (no environment to look it up in)')
+                                         for n in left) +
+                     '\n(name a theorem of the submitted or rebuilt modules; a short name must be a unique suffix)\n'
+                     + '\n'.join(lines))
+    return report, lines
+
+
+def commit(job, base, changes):
+    """Commits the changes on BRANCH at base; returns the new commit, or None if HEAD moved."""
+    msg = job['message'].rstrip('\n')
+    if TRAILER not in msg:
+        msg += '\n\n' + TRAILER
+    idx = os.path.join(QDIR, 'index.tmp')
+    env = {**os.environ, 'GIT_INDEX_FILE': idx}
+    if os.path.exists(idx):
+        os.remove(idx)
+    git('read-tree', base, env=env)
+    for p, (data, mode) in sorted(changes.items()):
+        if data is None:
+            git('update-index', '--force-remove', '--', p, env=env)
+        else:
+            blob = git('hash-object', '-w', '--stdin', input=data, binary=True, env=env).decode().strip()
+            git('update-index', '--add', '--cacheinfo', f'{mode},{blob},{p}', env=env)
+    tree = git('write-tree', env=env)
+    os.remove(idx)
+    new = git('commit-tree', tree, '-p', base, input=msg + '\n', env={**os.environ})
+    lock = os.path.join(REPO, '.git', 'integ.lock')
+    t0 = time.time()
+    while True:
+        try:
+            os.mkdir(lock)
+            break
+        except FileExistsError:
+            if time.time() - t0 > 1800:
+                raise Infra('.git/integ.lock held for 30 minutes')
+            time.sleep(2)
+    warn = []
+    try:
+        if git('symbolic-ref', '-q', 'HEAD', check=False) != f'refs/heads/{BRANCH}':
+            raise Infra(f'the Mac checkout is not on {BRANCH}')
+        if git('rev-parse', 'HEAD') != base:
+            return None, []
+        git('update-ref', f'refs/heads/{BRANCH}', new, base)
+        # The working tree follows where it held the old version (or nothing); the index follows the commit.
+        for p, (data, mode) in sorted(changes.items()):
+            wt = os.path.join(REPO, p)
+            old_b = blob_at(base, p)
+            old = cat_blob(old_b) if old_b else None
+            cur = open(wt, 'rb').read() if os.path.isfile(wt) else None
+            if cur == data:
+                continue
+            if cur == old:
+                if data is None:
+                    os.remove(wt)
+                else:
+                    os.makedirs(os.path.dirname(wt), exist_ok=True)
+                    open(wt, 'wb').write(data)
+                    os.chmod(wt, 0o755 if mode == '100755' else 0o644)
+            else:
+                warn.append(f'{p}: the working tree differs from the commit (left as it is)')
+        paths = sorted(changes)
+        for i in range(0, len(paths), 200):
+            for t in range(30):
+                r = subprocess.run(['git', '-C', REPO, 'reset', '-q', '--', *paths[i:i + 200]], capture_output=True,
+                                   text=True)
+                if r.returncode == 0:
+                    break
+                time.sleep(2)
+            else:
+                warn.append(f'git reset of the index failed ({r.stderr.strip()[:200]}): run `git reset -q -- '
+                            f'{" ".join(paths[i:i + 200])}` before any commit')
+    finally:
+        os.rmdir(lock)
+    return new, warn
+
+
+def push():
+    r = subprocess.run(['git', '-C', REPO, 'push', '-q', REMOTE, f'{BRANCH}:{BRANCH}'], capture_output=True, text=True,
+                       timeout=300)
+    return r.returncode == 0, r.stderr.strip()
+
+
+def process(jid):
+    jdir = os.path.join(QDIR, 'running', jid)
+    job = json.load(open(os.path.join(jdir, 'job.json')))
+    t0 = time.time()
+    for attempt in range(4):
+        base = git('rev-parse', f'refs/heads/{BRANCH}')
+        tree = make_tree(base)
+        changes = apply_job(job, jdir, base, tree)
+        for p in changes:
+            if not p.startswith(SUBMITTABLE):
+                raise Reject('paths', f'{p}: the queue takes formal/x86, formal/x86_bridge and formal/lean_vm only')
+        lint(tree, changes, job)
+        pl = plan(tree, changes, job)
+        log(f'{jid}: base {base[:10]}, {len(changes)} paths, {len(pl["x86"])} x86 and {len(pl["br"])} bridge targets'
+            + (', lean_vm' if pl['lv'] else ''))
+        report, axlines = run_hosts(tree, pl, job['theorems'])
+        if job.get('dry_run'):
+            return '\n'.join([f'CHECKED (dry run, not committed) {job["message"].split(chr(10))[0]}',
+                              f'time: {int(time.time() - t0)} s; base {base[:10]}', *report,
+                              f'files: {", ".join(sorted(changes))}', *axlines]) + '\n', True
+        new, warn = commit(job, base, changes)
+        if new:
+            ok, err = push()
+            head = [f'ACCEPTED {new[:10]} {job["message"].split(chr(10))[0]}',
+                    f'time: {int(time.time() - t0)} s; base {base[:10]}; pushed: ' + ('yes' if ok else f'no ({err})')]
+            head += report + [f'files: {", ".join(sorted(changes))}']
+            if pl['skipped']:
+                head.append(f'not built (skip list): {" ".join(pl["skipped"])}')
+            return '\n'.join(head + warn + axlines) + '\n', ok
+        log(f'{jid}: HEAD moved during the build, again on the new HEAD')
+    raise Infra('HEAD kept moving')
+
+
+def finish(jid, text):
+    os.makedirs(os.path.join(QDIR, 'results'), exist_ok=True)
+    tmp = os.path.join(QDIR, 'results', jid + '.tmp')
+    open(tmp, 'w').write(text)
+    os.rename(tmp, os.path.join(QDIR, 'results', jid + '.txt'))
+    src = os.path.join(QDIR, 'running', jid)
+    os.makedirs(os.path.join(QDIR, 'done'), exist_ok=True)
+    shutil.move(src, os.path.join(QDIR, 'done', jid))
+    log(f'{jid}: {text.split(chr(10))[0]}')
+
+
+def pending():
+    d = os.path.join(QDIR, 'pending')
+    return sorted(os.listdir(d)) if os.path.isdir(d) else []
+
+
+def run(once):
+    for d in ('pending', 'running', 'done', 'results'):
+        os.makedirs(os.path.join(QDIR, d), exist_ok=True)
+    pidf = os.path.join(QDIR, 'mergeq.pid')
+    if os.path.exists(pidf):
+        try:
+            os.kill(int(open(pidf).read()), 0)
+            sys.exit(f'fv-mergeq: already running (pid {open(pidf).read().strip()})')
+        except (ProcessLookupError, ValueError):
+            pass
+    open(pidf, 'w').write(str(os.getpid()))
+    stop = os.path.join(QDIR, 'stop')
+    if os.path.exists(stop):
+        os.remove(stop)
+    for j in os.listdir(os.path.join(QDIR, 'running')):  # a worker killed mid-submission
+        shutil.move(os.path.join(QDIR, 'running', j), os.path.join(QDIR, 'pending', j))
+    log(f'fv-mergeq: started (pid {os.getpid()}, cache {"on" if CACHE else "off"})')
+    unpushed, backoff = False, 0
+    try:
+        while not os.path.exists(stop):
+            q = pending()
+            if not q:
+                if once:
+                    break
+                if unpushed:
+                    unpushed = not push()[0]
+                time.sleep(10)
+                continue
+            jid = q[0]
+            shutil.move(os.path.join(QDIR, 'pending', jid), os.path.join(QDIR, 'running', jid))
+            try:
+                text, pushed = process(jid)
+                unpushed = not pushed
+                finish(jid, text)
+                backoff = 0
+            except Reject as e:
+                finish(jid, f'REJECTED {e.stage}\n{e.text}\n')
+            except Infra as e:
+                shutil.move(os.path.join(QDIR, 'running', jid), os.path.join(QDIR, 'pending', jid))
+                backoff = min(600, max(60, backoff * 2))
+                log(f'{jid}: infrastructure: {e}; again in {backoff} s')
+                time.sleep(backoff)
+            except Exception:  # noqa: BLE001
+                finish(jid, 'REJECTED internal\n' + traceback.format_exc())
+    finally:
+        os.remove(pidf)
+        log('fv-mergeq: stopped')
+
+
+def warm(update_skip):
+    """Both copies at HEAD, everything built; with update_skip, the modules failing at HEAD become the skip list."""
+    base = git('rev-parse', f'refs/heads/{BRANCH}')
+    tree = make_tree(base)
+    subprocess.run(['bash', os.path.join(tree, 'formal/x86/scripts/auto/mkall.sh')], check=True,
+                   env={**os.environ, 'LC_ALL': 'C'})
+    steps = {'x86': [('x86', ['X86Sym', 'X86Pilot'])], 'bridge': [('x86_bridge', ['X86Bridge'])]}
+    out = {}
+
+    def work(ks):
+        sync(HOSTS[ks[-1]], tree)
+        for k in ks:
+            out[k] = build(HOSTS[k], steps[k])
+    ts = [threading.Thread(target=work, args=(ks,)) for ks in groups(steps)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    failing = set()
+    for k, (ok, secs, n, err) in out.items():
+        print(f'{k}: {"ok" if ok else "FAILED"}, {n} modules compiled, {secs} s')
+        if not ok:
+            print(err)
+            failing |= set(re.findall(r'✖ \[\d+/\d+\] (?:Building|Running) (\S+)', err))
+    if update_skip:
+        open(os.path.join(QDIR, 'skip.txt'), 'w').write(
+            f'# Modules failing at {base[:10]} (fv-mergeq --warm --update-skip): never built by the queue, nor what\n'
+            '# imports them.\n' + ''.join(m + '\n' for m in sorted(failing)))
+        print(f'skip list: {len(failing)} modules')
+
+
+def main():
+    a = sys.argv[1:]
+    os.makedirs(QDIR, exist_ok=True)
+    if a == ['--stop']:
+        open(os.path.join(QDIR, 'stop'), 'w').close()
+        print('fv-mergeq: asked to stop after the current submission')
+        return 0
+    if a and a[0] == '--warm':
+        warm('--update-skip' in a)
+        return 0
+    if a in ([], ['--once']):
+        run(a == ['--once'])
+        return 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())

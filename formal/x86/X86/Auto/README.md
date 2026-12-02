@@ -273,3 +273,25 @@ One rule per library call, from a cut whose outer ranges are `allocO ++ J` with 
 - **Groups** (`ViewGrpL.lean`): `Grp.Loc` (a group whose cells and decoding depend only on its cells' bytes and their registry entries; `Grp.hints_loc`). Over local groups `GV.leaf`/`GV.leafM` (a leaf writing owned cells keeps the views; as a `Mov`) and `GV.fresh` (an allocation's block joins the owned cells); `GV.leafMH`/`GV.freshMH` for the hints' group. **Push-join** `Sep.siteE`: owned cells `E` (a block the function allocated and wrote) moved into the groups by a callee (`Mov … (C ++ E) C' F`), each byte of `E` a group's at the entry or not data memory then; the function's move since the entry extends by `Mov.join`. `HintsMov.movB` (a push as a move of the hints' cells and the entry's block), `Mov.freshOld`, `Mov.mono'`.
 - `At2H.callGLE`: `At2H.callG` from an aligned frame (`callOkOL`), the callee moving owned cells `E` into the groups (`E` inside the call's `clim`, data memory after).
 - Examples: `ProjNewPm.lean` (`posix_memalign`), `ProjNewMs.lean` (`memset`), `ProjNewRet*.lean` (the return), `F2Step2.lean` (`malloc` from an aligned frame, `GV.freshMH`). Frozen tests: `Tests/SiteT.lean` (also `call_pre` on a view structure and the statements of `At2H.callGF`, `At2H.mallocG`).
+
+## Merge queue (`scripts/fv-submit`)
+
+Finished work lands through the merge queue, not through the lead. Write a manifest, run `fv-submit --wait`, read the verdict. The queue's worker (`scripts/fv-mergeq`, run by the lead) takes one submission at a time on its own build copy (h2:/root/fv-mq, x86 then the bridge and `lean_vm`), never on the Mac or on an agent's copy.
+
+- **Manifest** (any file; one item per line, `#` comments):
+  ```
+  file formal/x86/X86/Auto/FooCuts.lean
+  file formal/x86/X86/Pilot/AutoFooProgram.lean
+  file formal/x86/X86/Auto/README.md < /tmp/me/README.md
+  delete formal/x86/X86/Auto/FooOld.lean
+  theorem fooProgram
+  message
+  feat(formal): Foo, in the program (X86/Auto: FooCuts, FooSteps; AutoFooProgram.fooProgram)
+  ```
+  Paths are repository-relative (`X86/...` and `scripts/...` mean `formal/x86/...`), under `formal/x86`, `formal/x86_bridge` or `formal/lean_vm`. List every new or changed file of yours, and only yours: the build sees HEAD plus the manifest, never the Mac's other untracked files. A deletion needs the file already removed. `theorem` takes a full or a short name (a unique suffix, resolved in the built environment). Everything after `message` is the commit message (a conventional title; the queue adds the co-author line). `dry-run` runs every check without committing (`CHECKED`); `trusted` (the lead only) allows trusted files and lakefiles.
+- **Submit**: `python3 -I formal/x86/scripts/fv-submit --wait MANIFEST` (from the repository root) checks the manifest, lints the files, captures them (later edits are not part of the submission), queues it and waits; exit 0 means committed and pushed. Without `--wait` it prints the id; then `fv-submit --wait-id ID`, `--status ID`, `--queue` (pending submissions and the last results), `--cancel ID`.
+- **What the queue checks**: each file merged three-way against the HEAD it was captured at (a commit made since to the same file is kept, or the submission is rejected as a conflict); `All.lean` regenerated from HEAD's and the submission's X86/Auto modules; the lint and `measure.py --check`; every import of a submitted module present (a missing one is named, with a hint when it is untracked on the Mac); the changed modules and every module importing them built, across x86, the bridge and `lean_vm`; `leanchecker` on the submitted modules and on every rebuilt end or gate module (`replay.sh`'s list); then the axioms (at most propext, Classical.choice, Quot.sound) of each `theorem`, of every theorem in the submitted modules and of every rebuilt end or gate module. Then it commits exactly what it built and pushes.
+- **Verdict**: the first line is `ACCEPTED <commit> <title>` (or `CHECKED`) or `REJECTED <stage>` (`merge`, `paths`, `lint`, `imports`, `build`, `axioms`), then the details: the Lean errors as lake prints them, or one `MQAX` line per theorem. Fix it and submit again (a new id).
+- **Shared files** (this README, `AGENTS.md`, notes): never edit them in place, where another agent's half-written edit would ride along. `fv-submit --copy formal/x86/X86/Auto/README.md /tmp/me/README.md` writes HEAD's version (and its base next to it); edit the copy and submit `file formal/x86/X86/Auto/README.md < /tmp/me/README.md`. The queue merges your edit into whatever HEAD holds then.
+- **Never** run `git add` or `git commit`, edit `All.lean` (regenerated), or submit another agent's files.
+- **A build copy in a minute**: `ssh HOST 'bash -s' -- SRC DST [PACKAGE...] < formal/x86/scripts/fv-clone` makes DST from a built copy SRC (not building now) with the build products hard-linked. With `LAKE_ARTIFACT_CACHE=true LAKE_RESTORE_ARTIFACTS=true LAKE_CACHE_DIR=/data/lake-cache` (h3) every copy on a host shares what any of them built from the same sources: after a HEAD sync, modules another copy already built at that HEAD are restored, not compiled.
