@@ -71,3 +71,19 @@
 ## 8. `status.md` rows
 
 The 20 wave-T1 rows are filled (all `closed`, `open` `env` with the facts of section 6 named where they apply).
+
+## Amendment: review wt1 round 1 (`scratchpad/review/review-wt1.md`)
+
+- **R1-1 (major), fixed.** The 14 file-level `set_option linter.unusedSimpArgs false` / `linter.unusedTactic false` lines of the seven `keccak_f` parts are deleted, and the warnings they hid are fixed: dead tactics removed (`Chi`'s `all_goals`, `Theta2`/`Theta3`'s `with_reducible rfl` arm of a `first` that never closed a goal, `PiLoop`'s `try` and `skip`, `Entry`'s `beta_reduce`), unused simp arguments removed (`Exit`'s `slotOffs`, `slotVals`; `Theta1`'s five cases each with its own simp set). No per-declaration linter option was needed. Correction to section 7: no `memmove` module set a linter option; only the `keccak_f` parts did.
+- **R1-2, fixed.** `halfB_ok`'s and `endB_ok`'s raises removed: they compile at the default (the defence's "failed the build at the default" did not reproduce).
+- **R1-3, fixed.** `slot_store`/`slot_load` moved to `Shared/Lemmas/` with the instruction lookup discharged without `maxRecDepth 4000` (see the helpers commit).
+- **R1-4, noted, statements unchanged.** At `n = 0` with an unaligned destination, `MemcpyGH`'s, `MemsetGH`'s and `MemmoveGH`'s write set `[dst / 8 * 8, dst)` is nonempty though nothing is written: a harmless over-approximation, now said in `Shared/Contracts/Mem.lean`'s docstring.
+- **R1-5, fixed.** `Shared/Repr/Vec.lean` gains `VecAtH.len_eq`, `VecAtH.header`, `PVecAtH.elem`, `PVecAtH.blocks`, `PVecAtH.nodup` (a plain `Vec`'s blocks are distinct; the docstring says a nested `Vec`'s need not be, so a consuming contract asks `bs.Nodup`), `BufH.eq_oldBlocks` (the allocator's `oldBlocks`, for `0 < sz`), and the frame lemmas `PVecAtH.keep`, `EVecAtH.keep`, `KVecAtH.keep` (kept under a `FrameW` missing the header's three words and the blocks' bytes). `U64VecAtH` is sized by `GenF.Layouts.K.byteSize`, `UsizeVecAtH` by `usizeBytes := GenF.Layouts.RawVecInner.ptr` (the header's first `usize`).
+- **R1-6, fixed.**
+  - T's frozen contracts are in `Shared/Contracts/Mem.lean` (`ReadOk`, `DstOk`, `MemcpyGH`, `MemsetGH`, `MemmoveGH`, `MemcmpH`) and `Shared/Contracts/Hash.lean` (`KeccakH`, `KeccakFC`, `stateW`, `DataWords`, `KeccakFData`), namespace `Rv64mc.ProofF.Shared`. `BytecodeNew/Cut.lean` no longer defines `ReadOk`, `DstOk`, `MemcpyGH`, `KeccakH`: it imports them and exports them under their first names (`Rv64mc.ProofF.BytecodeNew.*`), as `Mem/Defs.lean` (`MemsetGH`, `MemmoveGH`, `MemcmpH`, and `memsetH_of_G`) and `Hash/KeccakF/Defs.lean` do for theirs, so every existing user builds unchanged. `Shared/Contracts/Mem.lean` imports only `CoreH.HoldsT` and the legacy `Spec/Runtime/Mem`, so a consumer no longer pulls in `BytecodeNew`.
+  - The shared helpers (`hide`, the division-free window facts, `slot_store`/`slot_load`, `byte_ok`/`dword_ok`/`post_of`, and those of `Fx`/`Inv`/`Cont`/`fx_facts` that coincide) are in `Shared/Lemmas/`; the restated `ofNat_add_toNat` is deleted (see the helpers commit for what stayed local and why).
+  - `kf_frame`, `kf_static`, `kf_read` are `scoped` in `Rv64mc.ProofF.Hash.KeccakF`.
+- **R1-7, fixed.**
+  - The three T1 capture mutations rerun on the fixed `capture.py`: `run_capture_mutation_t1_812.log`, `8851 calls checked, 8080 failures (Pre 0, other 8080)`: `KeccakFC` 5535 of 5535, `MemcmpH` 561 of 1332 (the calls with a nonzero difference), `MemmoveGH` 1984 of 1984.
+  - `Hash/KeccakFEnv.lean`: `envT_t1 : KeccakFData envT ∧ envT.stackLimit.toNat % 8 = 0 ∧ envT.alloc.top % 8 = 0`, by `decide`, so `hsl`, `htop` and `KeccakFData` hold of a concrete environment.
+  - Every tracked faithful module (149) rebuilt after the fixes, rc 0; every line at most 120 characters.
