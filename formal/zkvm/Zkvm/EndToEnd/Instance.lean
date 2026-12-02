@@ -467,7 +467,8 @@ theorem knowledgeSoundnessAS (D : NearDecoder) : KnowledgeSoundness (transcriptE
 open LeanVM.Prover in
 /-- **Completeness holds** (in the random-permutation model), for every honest prover: its
 experiment is the BCS transformation's of leanVM's IOP (`leanVmIop_completenessExperiment`), whose seeding is
-valid (`leanVmSeeding_valid`) and whose program reads first and has the resources
+valid (`leanVmSeeding_valid`) and whose program reads first (`leanVmProgram_read`: neither accepting
+nor sampling first) and has the resources
 `(28, leanVmCost, 27)` (`resources_leanVmProgram`), so the transformation's completeness for every
 script that always wins (`bcsComplete_holds`) bounds it by `fsCompletenessError 28 leanVmCost 27`
 at `2^35` nonces (`fsCompletenessError_leanVm`), at most `2^-256` (`Rpm.completenessRpm_le`). -/
@@ -478,9 +479,14 @@ theorem completeness_holds : Completeness := by
     leanVmPiop_program Pcs.Whir.Sound.newtonNearDecoder (prog, input)
   have hacc : (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).AlwaysAccepts
       (P prog input t ρ) := hP prog input t ρ hv hl hcap hρ
+  have hfirst : (leanVmIop Pcs.Whir.Sound.newtonNearDecoder).verifier (prog, input) ≠ .ret true ∧
+      ∀ k, (leanVmIop Pcs.Whir.Sound.newtonNearDecoder).verifier (prog, input) ≠ .sample k := by
+    obtain ⟨k, hk⟩ := leanVmProgram_read (bytecodeWords prog) (publicInputDigest input)
+    rw [hprog, hk]
+    exact ⟨nofun, fun _ ↦ nofun⟩
   have h := bcsComplete_holds (leanVmIop Pcs.Whir.Sound.newtonNearDecoder) leanVmSeeding
     costHeight leanVmCost 27 (by norm_num) leanVmSeeding_valid (prog, input)
-    (hprog ▸ leanVmProgram_read _ _) (hprog ▸ resources_leanVmProgram prog _) _ (hprog ▸ hacc)
+    hfirst (hprog ▸ resources_leanVmProgram prog _) _ (hprog ▸ hacc)
     (2 ^ 35) (by norm_num)
   rw [leanVmIop_completenessExperiment] at h
   refine h.trans ?_

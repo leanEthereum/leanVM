@@ -2,9 +2,9 @@
   Snark.Compiler.Bcs.Complete
 
   Completeness of the Fiat-Shamir transform (`BcsComplete`, `Snark/Statement/Compiler/Bcs.lean`):
-  for every IOP whose verifier reads first, every script that always wins, compiled, is rejected
-  with probability at most `fsCompletenessError height n bits fuel`; and its core, for every
-  strategy that always wins.
+  for every IOP whose verifier's first move is neither an acceptance nor a challenge, every script
+  that always wins, compiled, is rejected with probability at most
+  `fsCompletenessError height n bits fuel`; and its core, for every strategy that always wins.
 -/
 
 module
@@ -20,9 +20,10 @@ public import Snark.Statement.Compiler.Bcs
 /-!
 # Completeness of the transform
 
-Fix an argument `A`, a statement `x` whose program `P = A.program x` reads first and has the
-resources `(height, n, bits)` (`Resources`), and a script `H` that always wins `P`'s interactive run
-(`VerifierProgram.AlwaysAccepts`). With `σ = A.seeding.toSeed x` and `S` the replay of `H`
+Fix an argument `A`, a statement `x` whose program `P = A.program x` moves first neither by
+`.ret true` nor by `.sample` and has the resources `(height, n, bits)` (`Resources`), and a script
+`H` that always wins `P`'s interactive run (`VerifierProgram.AlwaysAccepts`). With
+`σ = A.seeding.toSeed x` and `S` the replay of `H`
 (`Strategy.ofScript`):
 
 * **The two calls** (`Argument.completenessExperiment_eq`): over `π`, the seed is `σ`'s, the
@@ -30,10 +31,10 @@ resources `(height, n, bits)` (`Resources`), and a script `H` that always wins `
   `Argument.prover_queryPermutation`) and the verifier `verifierComp σ P`
   (`Argument.verifier_queryPermutation`), so the experiment is the one with Keccak-256 and
   Keccak-f[1600] two calls answered by the model.
-* **No proof is a rejection** (`noProof_evalDistEq`): a program reading first rejects the empty
-  proof once it has its seed (`verifierComp_empty`), so in distribution the experiment runs the
-  verifier on the empty proof where the prover makes none, that is on `Rom.honestComp σ P S`'s
-  proof (`honestComp_eq_getD`).
+* **No proof is a rejection** (`noProof_evalDistEq`): such a program rejects the empty proof once
+  it has its seed (`verifierComp_empty`; its read, proof of work or commitment finds no word, its
+  opening no commitment), so in distribution the experiment runs the verifier on the empty proof
+  where the prover makes none, that is on `Rom.honestComp σ P S`'s proof (`honestComp_eq_getD`).
 * **The random-oracle model** (`Rom.romComplete`): `S` wins every interactive run with well-shaped
   words (`wins_of_alwaysAccepts`), so the rejection probability with two random functions is at
   most `fsCompletenessCalls height n fuel · (1 - 2^-bits (1 - 2^-64))^fuel`.
@@ -101,20 +102,32 @@ section Empty
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest256)
   (F : KeccakState → m KeccakState)
 
-/-- **No program reading first accepts the empty proof**: it rejects, with no call. -/
-theorem runProof_read_empty (k : E → VerifierProgram Bool) (sd : KeccakState) :
-    runProofWithHash H F (VerifierProgram.read k) sd ⟨[], []⟩ = pure false := by
-  simp only [runProofWithHash, runWithHash, pure_bind]
+/-- **No program moving first by neither `.ret true` nor `.sample` accepts the empty proof**: it
+rejects, with no call. -/
+theorem runProof_empty {P : VerifierProgram Bool}
+    (hP : P ≠ .ret true ∧ ∀ k, P ≠ .sample k) (sd : KeccakState) :
+    runProofWithHash H F P sd ⟨[], []⟩ = pure false := by
+  cases P with
+  | ret a =>
+    cases a
+    · simp only [runProofWithHash, runWithHash, pure_bind]
+    · exact absurd rfl hP.1
+  | fail => simp only [runProofWithHash, runWithHash, pure_bind]
+  | read k => simp only [runProofWithHash, runWithHash, pure_bind]
+  | sample k => exact absurd rfl (hP.2 k)
+  | grind b k => simp only [runProofWithHash, runWithHash, pure_bind]
+  | commit ht w k => simp only [runProofWithHash, runWithHash, pure_bind]
+  | query i ps k => simp only [runProofWithHash, runWithHash, List.getElem?_nil, pure_bind]
 
 end Empty
 
-/-- **The verifier of a program reading first rejects the empty proof**, once it has its seed. -/
+/-- **The verifier of a program moving first by neither `.ret true` nor `.sample` rejects the empty
+proof**, once it has its seed. -/
 theorem verifierComp_empty (σ : Rom.Seed) {P : VerifierProgram Bool}
-    (hP : ∃ k, P = VerifierProgram.read k) :
+    (hP : P ≠ .ret true ∧ ∀ k, P ≠ .sample k) :
     Rom.verifierComp σ P ⟨[], []⟩ =
       σ.run callKeccak256 callKeccakF1600 >>= fun _ ↦ pure false := by
-  obtain ⟨k, rfl⟩ := hP
-  simp only [Rom.verifierComp, Rom.verify, runProof_read_empty]
+  simp only [Rom.verifierComp, Rom.verify, runProof_empty _ _ hP]
 
 /-- **No proof is a rejection**: where the verifier `V` rejects the empty proof after some calls
 `Y`, the experiment that fails when the prover `X` makes no proof is, in distribution, the one
@@ -207,10 +220,10 @@ specification's honest prover of its replay (`Argument.completenessExperiment_eq
 rejection (`noProof_evalDistEq`), and the replay wins every run (`wins_of_alwaysAccepts`,
 `complete_of_wins`). -/
 theorem bcsComplete_holds : BcsComplete := by
-  intro X W I σ height n bits hb hσ x hread hres script hacc fuel hfuel
+  intro X W I σ height n bits hb hσ x hfirst hres script hacc fuel hfuel
   rw [(I.argument σ).completenessExperiment_eq]
   refine le_of_eq_of_le ((noProof_evalDistEq keccakCallsOverRandomPermutation _ _ _
-    (verifierComp_empty _ hread) []).prEvent_eq (· = false)) ?_
+    (verifierComp_empty _ hfirst) []).prEvent_eq (· = false)) ?_
   rw [← Snark.Rom.honestComp_eq_getD]
   exact complete_of_wins hσ x hb hres _ (wins_of_alwaysAccepts hacc) hfuel
 

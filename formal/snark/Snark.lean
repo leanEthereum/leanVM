@@ -37,7 +37,8 @@ with no hypothesis, the compiled IOP and the BCS argument of the theorem chain (
   (`Snark/Compiler/Bcs/Complete.lean`): the BCS transformation of a round-by-round
   knowledge-sound IOP with a final cut is knowledge sound for the paper's extractor and for any
   extractor of a cut that agrees with it on good runs, with the same bound, and every script that
-  always wins its interactive run is complete;
+  always wins its interactive run is complete; `Snark.compiledBcs_complete`
+  (`Snark/Compiler/CompiledIop.lean`): its instance at a compiled IOP, whose verifier commits first;
 * `Snark.snarkIopKnowledgeSound_holds`, `Snark.snarkIopAgrees_holds` and
   `Snark.snarkArgumentKnowledgeSound_holds` (`Snark/Compiler/Bcs/SnarkIop.lean`): the SNARK of a
   polynomial IOP, a challenge-free announcement then the compiled IOP, is round-by-round knowledge
@@ -123,6 +124,10 @@ The generic PIOP blocks' theorems are pinned here too: stacking through a layout
 /-- info: 'Snark.bcsComplete_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Snark.bcsComplete_holds
+
+/-- info: 'Snark.compiledBcs_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.compiledBcs_complete
 
 /-- info: 'Snark.snarkIopKnowledgeSound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

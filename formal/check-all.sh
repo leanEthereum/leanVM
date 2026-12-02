@@ -325,7 +325,7 @@ snark() {
     Snark.M3.Generic.OracleInstance.holds_iff Snark.M3.Generic.core_sound \
     Snark.M3.Generic.stacked_sound \
     Snark.compiledIopKnowledgeSound_holds Snark.compiledIopComplete_holds \
-    Snark.bcsKnowledgeSound_holds Snark.extractorTransfer_holds Snark.bcsComplete_holds \
+    Snark.bcsKnowledgeSound_holds Snark.extractorTransfer_holds Snark.bcsComplete_holds Snark.compiledBcs_complete \
     Snark.snarkIopKnowledgeSound_holds Snark.snarkIopAgrees_holds Snark.snarkArgumentKnowledgeSound_holds \
     Snark.bcsBatchKnowledgeSound_holds Snark.snarkArgumentBatchKnowledgeSound_holds \
     Snark.Argument.batchKnowledgeSound_of_knowledgeSound Snark.Argument.BatchKnowledgeSound.le_of_pairs
