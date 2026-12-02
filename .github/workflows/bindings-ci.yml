@@ -15,7 +15,11 @@ on:
       - scripts/tier-rustc
       - scripts/check-tiers
       - formal/lean_sig_asm/rustc/**
-      - formal/lean_sig_asm/run/check-linked-elf.py
+      - formal/elf/Elf/Binary/**
+      - formal/elf/Elf/X64/BinaryBridge.lean
+      - formal/elf/Elf/Arm/BinaryBridge.lean
+      - formal/lean_sig_asm/SphincsAsm/Statement/Binary*.lean
+      - formal/lean_sig_asm/cli/CheckLinkedElf*.lean
       - .github/actions/proved-assembly/**
       - .github/workflows/bindings-ci.yml
   pull_request:
@@ -29,7 +33,11 @@ on:
       - scripts/tier-rustc
       - scripts/check-tiers
       - formal/lean_sig_asm/rustc/**
-      - formal/lean_sig_asm/run/check-linked-elf.py
+      - formal/elf/Elf/Binary/**
+      - formal/elf/Elf/X64/BinaryBridge.lean
+      - formal/elf/Elf/Arm/BinaryBridge.lean
+      - formal/lean_sig_asm/SphincsAsm/Statement/Binary*.lean
+      - formal/lean_sig_asm/cli/CheckLinkedElf*.lean
       - .github/actions/proved-assembly/**
       - .github/workflows/bindings-ci.yml
   # bindings-release-please.yml dispatches it on the release pull request, which GITHUB_TOKEN made.
@@ -43,8 +51,47 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  elf-verifier:
+    name: Build Lean ELF verifiers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Forbid proof escapes and enforce statement/layering boundaries
+        run: |
+          python3 -I formal/tools/escape-scan.py formal/elf formal/lean_sig_asm
+          python3 -I formal/tools/lakefile-scan.py formal
+          python3 -I formal/tools/statement-scan.py formal
+      - name: Restore the Lake build
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            formal/elf/.lake
+            formal/lean_sig_asm/.lake
+            !formal/lean_sig_asm/.lake/packages/mathlib/.lake
+            formal/Statement/.lake/build
+            formal/fast_fields/.lake/build
+          key: lake-lean-sphincs-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml') }}-${{ hashFiles('formal/elf/**/*.lean', 'formal/lean_sig_asm/**/*.lean', 'formal/lean_sig_asm/rustc/asm/**', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-lean-sphincs-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml') }}-
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal/lean_sig_asm
+          use-github-cache: false
+          build: false
+      - name: Build pure Lean linked-ELF verifiers
+        run: |
+          (cd formal/elf && lake build Elf.Binary.Elf64 Elf.Binary.DecodeX64 Elf.Binary.DecodeArm Elf.X64.BinaryBridge Elf.Arm.BinaryBridge)
+          (cd formal/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: check-linked-elf-bins
+          path: |
+            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64
+            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm
+          if-no-files-found: error
+
   rust:
     name: Rust
+    needs: elf-verifier
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -83,10 +130,16 @@ jobs:
         run: cargo test --release -p lean-pq
         working-directory: bindings
 
-      - name: Check verified leanSPHINCS ELF (native .so)
+      - uses: actions/download-artifact@v4
+        with:
+          name: check-linked-elf-bins
+          path: ${{ runner.temp }}/elf-verifiers
+
+      - name: Check verified leanSPHINCS ELF (native .so, pure Lean)
         run: |
           cargo build --release -p lean-pq-native
-          python3 ../formal/lean_sig_asm/run/check-linked-elf.py --arch x86_64 target/release/liblean_pq_native.so
+          chmod +x "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64"
+          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64" target/release/liblean_pq_native.so
         working-directory: bindings
 
       - name: Lint Rust bindings
@@ -106,6 +159,7 @@ jobs:
 
   test:
     name: ${{ matrix.os }} / py${{ matrix.python }}
+    needs: elf-verifier
     strategy:
       fail-fast: false
       matrix:
@@ -142,11 +196,18 @@ jobs:
         run: uv run --extra dev pytest tests/ -v
         working-directory: bindings/python
 
-      - name: Check verified leanSPHINCS ELF (Python .so)
+      - if: runner.os == 'Linux'
+        uses: actions/download-artifact@v4
+        with:
+          name: check-linked-elf-bins
+          path: ${{ runner.temp }}/elf-verifiers
+
+      - name: Check verified leanSPHINCS ELF (Python .so, pure Lean)
         if: runner.os == 'Linux'
         run: |
           so=$(uv run --extra dev python -c "import py_lean_pq.py_lean_pq as m; print(m.__file__)")
-          python3 ../../formal/lean_sig_asm/run/check-linked-elf.py --arch x86_64 "$so"
+          chmod +x "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64"
+          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64" --wrappers bool "$so"
         working-directory: bindings/python
 
       - name: Check type stubs match runtime
@@ -285,6 +346,7 @@ jobs:
 
   node:
     name: Node.js
+    needs: elf-verifier
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -312,8 +374,15 @@ jobs:
           npm test
         working-directory: bindings/node
 
-      - name: Check verified leanSPHINCS ELF (Node .node)
-        run: python3 ../../formal/lean_sig_asm/run/check-linked-elf.py --arch x86_64 lean_pq_node.linux-x64-gnu.node
+      - uses: actions/download-artifact@v4
+        with:
+          name: check-linked-elf-bins
+          path: ${{ runner.temp }}/elf-verifiers
+
+      - name: Check verified leanSPHINCS ELF (Node .node, pure Lean)
+        run: |
+          chmod +x "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64"
+          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64" --wrappers bool lean_pq_node.linux-x64-gnu.node
         working-directory: bindings/node
 
       # napi generates index.js, index.d.ts and the per-platform npm/ packages; they must be committed.
@@ -487,7 +556,7 @@ jobs:
 
   go:
     name: Go cgo / ${{ matrix.platform.name }}
-    needs: native
+    needs: [native, elf-verifier]
     strategy:
       fail-fast: false
       matrix:
@@ -551,16 +620,25 @@ jobs:
         run: ${{ matrix.platform.go_test_command }}
         working-directory: bindings/go
 
-      - name: Check verified leanSPHINCS ELF (Linux amd64)
+      - if: matrix.platform.go_dir == 'linux_amd64' || matrix.platform.go_dir == 'linux_arm64'
+        uses: actions/download-artifact@v4
+        with:
+          name: check-linked-elf-bins
+          path: ${{ runner.temp }}/elf-verifiers
+
+      - name: Check verified leanSPHINCS ELF (Linux amd64, pure Lean)
         if: matrix.platform.go_dir == 'linux_amd64'
-        run: python3 ../../formal/lean_sig_asm/run/check-linked-elf.py --arch x86_64 /tmp/leanpq-amd64.test
+        run: |
+          chmod +x "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64"
+          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64" /tmp/leanpq-amd64.test
         working-directory: bindings/go
 
-      - name: Check verified leanSPHINCS ELF (Linux arm64)
+      - name: Check verified leanSPHINCS ELF (Linux arm64, pure Lean)
         if: matrix.platform.go_dir == 'linux_arm64'
         run: |
           python3 ../../formal/lean_sig_asm/run/check-linked-elf.py --arch aarch64 --allow-aarch64-adrp-relax /tmp/leanpq-arm64.test
           sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross
           CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-arm64-gnu.test .
-          python3 ../../formal/lean_sig_asm/run/check-linked-elf.py --arch aarch64 /tmp/leanpq-arm64-gnu.test
+          chmod +x "$RUNNER_TEMP/elf-verifiers/check-linked-elf-arm"
+          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-arm" /tmp/leanpq-arm64-gnu.test
         working-directory: bindings/go

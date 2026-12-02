@@ -31,10 +31,53 @@ jobs:
         with:
           check: "true"
 
+  # Builds the pure Lean post-link ELF validators (`check-linked-elf-{x64,arm}`) once on ubuntu-latest
+  # so every Linux release artifact (Python manylinux/musllinux wheels, Node.js addons, and Java/.NET
+  # native libraries) is checked directly from raw ELF bytes as a post-link hardening gate.
+  elf-verifier:
+    name: Build Lean ELF verifiers
+    needs: proved-assembly
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Forbid proof escapes and enforce statement/layering boundaries
+        run: |
+          formal/tools/test-statement-scan.sh
+          python3 -I formal/tools/escape-scan.py formal/elf formal/lean_sig_asm
+          python3 -I formal/tools/lakefile-scan.py formal
+          python3 -I formal/tools/statement-scan.py formal
+      - name: Restore the Lake build
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            formal/elf/.lake
+            formal/lean_sig_asm/.lake
+            !formal/lean_sig_asm/.lake/packages/mathlib/.lake
+            formal/Statement/.lake/build
+            formal/fast_fields/.lake/build
+          key: lake-lean-sphincs-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml') }}-${{ hashFiles('formal/elf/**/*.lean', 'formal/lean_sig_asm/**/*.lean', 'formal/lean_sig_asm/rustc/asm/**', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-lean-sphincs-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml') }}-
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal/lean_sig_asm
+          use-github-cache: false
+          build: false
+      - name: Build pure Lean linked-ELF verifiers
+        run: |
+          (cd formal/elf && lake build Elf.Binary.Elf64 Elf.Binary.DecodeX64 Elf.Binary.DecodeArm Elf.X64.BinaryBridge Elf.Arm.BinaryBridge)
+          (cd formal/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: check-linked-elf-bins
+          path: |
+            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64
+            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm
+          if-no-files-found: error
+
   # Wheels for glibc Linux (manylinux2014), macOS and Windows.
   build:
     name: ${{ matrix.platform.runner }} / ${{ matrix.platform.target }}
-    needs: proved-assembly
+    needs: [proved-assembly, elf-verifier]
     runs-on: ${{ matrix.platform.runner }}
     strategy:
       fail-fast: false
@@ -84,14 +127,21 @@ jobs:
       - name: Check the CPU tiers are built in
         if: runner.os == 'Linux' && matrix.platform.target == 'x86_64'
         run: sh scripts/check-tiers dist/*.whl
-      - name: Check proved leanSPHINCS ELF in Linux wheels
+      - if: runner.os == 'Linux'
+        uses: actions/download-artifact@v4
+        with:
+          name: check-linked-elf-bins
+          path: ${{ runner.temp }}/elf-verifiers
+      - name: Check proved leanSPHINCS ELF in Linux wheels (pure Lean)
         if: runner.os == 'Linux'
         run: |
+          bin="$RUNNER_TEMP/elf-verifiers/check-linked-elf-${{ matrix.platform.target == 'aarch64' && 'arm' || 'x64' }}"
+          chmod +x "$bin"
           tmp=$(mktemp -d)
           for whl in dist/*.whl; do
             rm -rf "$tmp"/*
             unzip -q "$whl" 'py_lean_pq/*.so' -d "$tmp"
-            python3 formal/lean_sig_asm/run/check-linked-elf.py --arch "${{ matrix.platform.target }}" --allow-stripped "$tmp"/py_lean_pq/*.so
+            "$bin" --wrappers bool "$tmp"/py_lean_pq/*.so
           done
           rm -rf "$tmp"
       - uses: actions/upload-artifact@v4
@@ -102,7 +152,7 @@ jobs:
   # musllinux wheels for Alpine and other musl distros, which would otherwise build the sdist.
   musllinux:
     name: musllinux / ${{ matrix.platform.target }}
-    needs: proved-assembly
+    needs: [proved-assembly, elf-verifier]
     runs-on: ${{ matrix.platform.runner }}
     strategy:
       fail-fast: false
@@ -137,13 +187,19 @@ jobs:
       - name: Check the CPU tiers are built in
         if: matrix.platform.target == 'x86_64'
         run: sh scripts/check-tiers dist/*.whl
-      - name: Check proved leanSPHINCS ELF in musllinux wheels
+      - uses: actions/download-artifact@v4
+        with:
+          name: check-linked-elf-bins
+          path: ${{ runner.temp }}/elf-verifiers
+      - name: Check proved leanSPHINCS ELF in musllinux wheels (pure Lean)
         run: |
+          bin="$RUNNER_TEMP/elf-verifiers/check-linked-elf-${{ matrix.platform.target == 'aarch64' && 'arm' || 'x64' }}"
+          chmod +x "$bin"
           tmp=$(mktemp -d)
           for whl in dist/*.whl; do
             rm -rf "$tmp"/*
             unzip -q "$whl" 'py_lean_pq/*.so' -d "$tmp"
-            python3 formal/lean_sig_asm/run/check-linked-elf.py --arch "${{ matrix.platform.target }}" --allow-stripped "$tmp"/py_lean_pq/*.so
+            "$bin" --wrappers bool "$tmp"/py_lean_pq/*.so
           done
           rm -rf "$tmp"
       - uses: actions/upload-artifact@v4
@@ -603,7 +659,7 @@ jobs:
   # stamped before building because the generated loader (index.js) bakes it in.
   node-build:
     name: Node.js build / ${{ matrix.platform.target }}
-    needs: proved-assembly
+    needs: [proved-assembly, elf-verifier]
     runs-on: ${{ matrix.platform.runner }}
     strategy:
       fail-fast: false
@@ -690,16 +746,22 @@ jobs:
       - name: Check the CPU tiers are built in
         if: startsWith(matrix.platform.target, 'x86_64') && runner.os == 'Linux'
         run: sh scripts/check-tiers bindings/node/lean_pq_node.*.node
-      - name: Check proved leanSPHINCS ELF in Linux addon
+      - if: contains(matrix.platform.target, '-linux-')
+        uses: actions/download-artifact@v4
+        with:
+          name: check-linked-elf-bins
+          path: ${{ runner.temp }}/elf-verifiers
+      - name: Check proved leanSPHINCS ELF in Linux addon (pure Lean)
         if: contains(matrix.platform.target, '-linux-')
         run: |
-          arch=${{ startsWith(matrix.platform.target, 'aarch64') && 'aarch64' || 'x86_64' }}
+          bin="$RUNNER_TEMP/elf-verifiers/check-linked-elf-${{ startsWith(matrix.platform.target, 'aarch64') && 'arm' || 'x64' }}"
+          chmod +x "$bin"
           extra=""
           # cargo-zigbuild invokes zig cc (lld), which rejects -Wl,--no-relax and relaxes AArch64 ADRP+ADD to NOP+ADR.
           if [ "${{ matrix.platform.target }}" = "aarch64-unknown-linux-musl" ]; then
             extra="--allow-aarch64-adrp-relax"
           fi
-          python3 formal/lean_sig_asm/run/check-linked-elf.py --arch "$arch" --allow-stripped $extra bindings/node/lean_pq_node.*.node
+          "$bin" --wrappers bool $extra bindings/node/lean_pq_node.*.node
       - uses: actions/upload-artifact@v4
         with:
           name: node-binding-${{ matrix.platform.target }}
@@ -942,16 +1004,6 @@ jobs:
       - name: Check the CPU tiers are built in
         if: runner.os == 'Linux'
         run: sh scripts/check-tiers native/${{ matrix.platform.name }}/liblean_pq_native.so
-      - name: Check proved leanSPHINCS ELF in Linux library
-        if: runner.os == 'Linux'
-        run: |
-          arch=${{ matrix.platform.name == 'linux-aarch64' && 'aarch64' || 'x86_64' }}
-          extra=""
-          # build-native.sh uses cargo-zigbuild (zig cc/lld), which rejects -Wl,--no-relax and relaxes AArch64 ADRP+ADD to NOP+ADR.
-          if [ "$arch" = "aarch64" ]; then
-            extra="--allow-aarch64-adrp-relax"
-          fi
-          python3 formal/lean_sig_asm/run/check-linked-elf.py --arch "$arch" --allow-stripped $extra "native/${{ matrix.platform.name }}/liblean_pq_native.so"
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -967,12 +1019,38 @@ jobs:
           path: native/
           if-no-files-found: error
 
+  # Verifies both Linux Java/.NET native shared libraries (x86-64 and AArch64) with the pure Lean
+  # linked-ELF verifiers before Maven Central or NuGet packaging can run.
+  verify-java-native-elfs:
+    name: Verify Linux Java/.NET native ELFs (pure Lean)
+    needs: [elf-verifier, java-native]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: check-linked-elf-bins
+          path: ${{ runner.temp }}/elf-verifiers
+      - uses: actions/download-artifact@v4
+        with:
+          name: java-native-linux-x86_64
+          path: native
+      - uses: actions/download-artifact@v4
+        with:
+          name: java-native-linux-aarch64
+          path: native
+      - name: Check Linux x86-64 and AArch64 libraries with pure Lean verifiers
+        run: |
+          chmod +x "$RUNNER_TEMP/elf-verifiers"/check-linked-elf-*
+          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64" native/linux-x86_64/liblean_pq_native.so
+          # build-native.sh uses cargo-zigbuild (zig cc/lld), which rejects -Wl,--no-relax and relaxes AArch64 ADRP+ADD to NOP+ADR.
+          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-arm" --allow-aarch64-adrp-relax native/linux-aarch64/liblean_pq_native.so
+
   # Assembles io.github.crate-crypto:lean-pq with all four libraries, runs the consumer against it
   # and publishes it to Maven Central through the Central Portal. The plugin signs every file and
   # releases the deployment once the Portal validates it. See bindings/RELEASING.md for the secrets.
   java-publish:
     name: Publish to Maven Central
-    needs: java-native
+    needs: [java-native, verify-java-native-elfs]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1083,7 +1161,7 @@ jobs:
   # (the universal macOS library under runtimes/osx).
   dotnet-package:
     name: .NET package
-    needs: java-native
+    needs: [java-native, verify-java-native-elfs]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -1,6 +1,7 @@
 module
 
 public import SphincsAsm.Statement.Arm
+public import SphincsAsm.Statement.BinaryArm
 public import NativeRustcArm
 public import NativeRustcArm.Wrapper.Proof
 public import Native.Sphincs.DecodeInj
@@ -162,6 +163,43 @@ theorem verify_confined_implies_correct (hConf : SphincsAsm.Statement.Arm.Verify
         rw [hframe.sub p b' hd1]
         rfl
 
+/-- **Linked-ELF binary end theorem (AArch64)**: any raw ELF64 byte array accepted by `verifyArmElf`
+satisfies the confined machine-code verifier and bindings-wrapper theorems on `mkArmHost`. -/
+theorem linkedElfVerifyConfined : SphincsAsm.Statement.BinaryArm.LinkedElfVerifyConfined := by
+  intro elfBytes lay hok
+  have ⟨hPlaced, hRodata⟩ := NativeRustcArm.BinaryBridge.verifyArmElf_sound _ elfBytes lay hok
+  let _ : NativeRustcArm.Host :=
+    NativeRustcArm.BinaryBridge.mkArmHost _ lay
+      (NativeRustcArm.BinaryBridge.verifyArmElf_structuralOk hok)
+  obtain ⟨_, hVerify⟩   := hPlaced 0 (by decide)
+  obtain ⟨_, hMemcpy⟩   := hPlaced 1 (by decide)
+  obtain ⟨_, hMemset⟩   := hPlaced 2 (by decide)
+  obtain ⟨_, hKeccakF⟩  := hPlaced 3 (by decide)
+  obtain ⟨_, hUpdate⟩   := hPlaced 4 (by decide)
+  obtain ⟨_, hFinalize⟩ := hPlaced 5 (by decide)
+  obtain ⟨_, hBool⟩     := hPlaced 6 (by decide)
+  obtain ⟨_, hChecked⟩  := hPlaced 7 (by decide)
+  have hRc       := congrArg Int64.toBitVec (hRodata 0 (by decide))
+  have hLh       := congrArg Int64.toBitVec (hRodata 1 (by decide))
+  refine ⟨hRc, hLh, ?_, ?_, ?_, ?_⟩
+  · intro pkBytes msgBytes sigBytes initState hStackOk
+      hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf
+    exact theorems_hold.verifyConfined hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
+      pkBytes msgBytes sigBytes initState hStackOk
+      hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf
+  · intro pkBytes msgBytes sigBytes initState hStackOk
+      hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf
+    exact theorems_hold.wrapperBoolConfined hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
+      pkBytes msgBytes sigBytes initState hStackOk
+      hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf
+  · intro initState errCode hErr
+    exact theorems_hold.wrapperCheckedInvalid hChecked initState errCode hErr
+  · intro pkBytes msgBytes sigBytes initState hValid hStackOk
+      hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf
+    exact theorems_hold.wrapperCheckedValidConfined hChecked hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
+      pkBytes msgBytes sigBytes initState hValid hStackOk
+      hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf
+
 end SphincsAsm.Arm
 
 /-- info: 'SphincsAsm.Arm.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -171,5 +209,9 @@ end SphincsAsm.Arm
 /-- info: 'SphincsAsm.Arm.verify_confined_implies_correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms SphincsAsm.Arm.verify_confined_implies_correct
+
+/-- info: 'SphincsAsm.Arm.linkedElfVerifyConfined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms SphincsAsm.Arm.linkedElfVerifyConfined
 
 end

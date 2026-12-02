@@ -41,16 +41,21 @@ FORBIDDEN_STMT_BODY_PROJ = re.compile(
 PURE_ELF_STATEMENT_MODS = {
     "Elf.ReadRegions",
     "Elf.ElfWitness",
+    "Elf.Binary.Elf64",
+    "Elf.Binary.DecodeArm",
+    "Elf.Binary.DecodeX64",
     "Elf.X64.Basic",
     "Elf.X64.Data",
     "Elf.X64.Restrict",
     "Elf.X64.Spec.Mem",
     "Elf.X64.Spec.Got",
+    "Elf.X64.BinaryBridge",
     "Elf.Arm.Host",
     "Elf.Arm.Basic",
     "Elf.Arm.Data",
     "Elf.Arm.Restrict",
     "Elf.Arm.Spec.Mem",
+    "Elf.Arm.BinaryBridge",
 }
 
 PURE_SPHINCS_ASM_DATA_MODS = {
@@ -59,8 +64,8 @@ PURE_SPHINCS_ASM_DATA_MODS = {
     "Native.Keccak.Words",
     "Native.Keccak.Lanes",
     "Native.Keccak.LittleEndian",
-    "Native.Sphincs.Layout",
     "Native.Xmss.Layout",
+    "Native.Sphincs.Layout",
     "NativeRustcX64.Rodata.Names",
     "NativeRustcArm.Rodata.Names",
 }

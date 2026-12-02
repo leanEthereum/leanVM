@@ -173,3 +173,23 @@ srcDir = "cli"
 name = "fuzz-kraken-x64"
 root = "FuzzKrakenX64"
 srcDir = "cli"
+
+[[lean_exe]]
+name = "check-linked-elf-x64"
+root = "CheckLinkedElfX64"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "check-linked-elf-arm"
+root = "CheckLinkedElfArm"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "fuzz-decoder-x64"
+root = "FuzzDecoderX64"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "fuzz-decoder-arm"
+root = "FuzzDecoderArm"
+srcDir = "cli"

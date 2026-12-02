@@ -45,7 +45,7 @@ llvm_objcopy="${LLVM_OBJCOPY:-$(command -v llvm-objcopy || echo "$rust_llvm_bin/
 llvm_strip="${LLVM_STRIP:-$(command -v llvm-strip || echo "$rust_llvm_bin/llvm-strip")}"
 
 echo "=== 1. Build Lean empirical executables ==="
-(cd "$native" && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64)
+(cd "$native" && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm fuzz-decoder-x64 fuzz-decoder-arm)
 
 echo "=== 2. Lean end-to-end byte-decoder KAT evaluation ==="
 "$native/.lake/build/bin/check-sphincs-bytes-kat" "$crates"
@@ -238,7 +238,7 @@ python3 "$here/diff_callees_cpu.py" --undef-seed 0
 python3 "$here/diff_callees_cpu.py" --undef-seed 18446744073709551615
 python3 "$here/fuzz_kraken_x64.py"
 
-echo "=== 7. Hardened check-linked-elf.py (unstripped + stripped, x86-64 + AArch64) ==="
+echo "=== 7. Hardened check-linked-elf.py and pure Lean check-linked-elf-{x64,arm} ==="
 native_so=$bindings/target/release/liblean_pq_native.so
 python3 "$here/check-linked-elf.py" --arch x86_64 "$native_so"
 cp "$native_so" "$tmp/native_stripped.so"
@@ -248,6 +248,10 @@ python3 "$here/check-linked-elf.py" --arch aarch64 "$tmp/arm_test"
 cp "$tmp/arm_test" "$tmp/arm_stripped"
 "$llvm_strip" "$tmp/arm_stripped"
 python3 "$here/check-linked-elf.py" --arch aarch64 --allow-stripped "$tmp/arm_stripped"
+"$native/.lake/build/bin/check-linked-elf-x64" "$native_so"
+"$native/.lake/build/bin/check-linked-elf-arm" --no-wrappers "$tmp/arm_test"
+python3 "$here/test-check-linked-elf-lean.py"
+python3 "$here/fuzz-elf-decoders.py"
 
 echo "=== 8. Concrete AArch64 Kraken step1 across all 23 KAT vectors ==="
 "$native/.lake/build/bin/run-elf-arm" --layout "$tmp/arm_layout.json" --crates "$crates"

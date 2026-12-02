@@ -489,7 +489,7 @@ jobs:
           (cd formal/elf && lake build)
           (cd formal/lean_sig_asm && lake build)
           (cd formal/lean_sig_asm && lake build NativeRustcArm.SphincsVerify.Axioms)
-          (cd formal/lean_sig_asm && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64)
+          (cd formal/lean_sig_asm && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm fuzz-decoder-x64 fuzz-decoder-arm)
       - name: Check ingestion wrappers and assembly faithfulness
         working-directory: formal/lean_sig_asm
         run: |
@@ -501,21 +501,23 @@ jobs:
           {
             echo 'import SphincsAsm.X64'
             echo '#print axioms SphincsAsm.X64.theorems_hold'
+            echo '#print axioms SphincsAsm.X64.linkedElfVerifyConfined'
             echo '#print axioms NativeRustcX64.SphincsVerifier.verify_correct'
             echo '#print axioms NativeRustcX64.SphincsVerifier.verify_confined'
           } > "$RUNNER_TEMP/axioms_x64.lean"
           lake env lean "$RUNNER_TEMP/axioms_x64.lean" | tee "$RUNNER_TEMP/axioms_x64.txt"
-          for t in SphincsAsm.X64.theorems_hold NativeRustcX64.SphincsVerifier.verify_correct NativeRustcX64.SphincsVerifier.verify_confined; do
+          for t in SphincsAsm.X64.theorems_hold SphincsAsm.X64.linkedElfVerifyConfined NativeRustcX64.SphincsVerifier.verify_correct NativeRustcX64.SphincsVerifier.verify_confined; do
             grep -qF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/axioms_x64.txt"
           done
           {
             echo 'import SphincsAsm.Arm'
             echo '#print axioms SphincsAsm.Arm.theorems_hold'
+            echo '#print axioms SphincsAsm.Arm.linkedElfVerifyConfined'
             echo '#print axioms NativeRustcArm.SphincsVerifier.verify_correct'
             echo '#print axioms NativeRustcArm.SphincsVerifier.verify_confined'
           } > "$RUNNER_TEMP/axioms_arm.lean"
           lake env lean "$RUNNER_TEMP/axioms_arm.lean" | tee "$RUNNER_TEMP/axioms_arm.txt"
-          for t in SphincsAsm.Arm.theorems_hold NativeRustcArm.SphincsVerifier.verify_correct NativeRustcArm.SphincsVerifier.verify_confined; do
+          for t in SphincsAsm.Arm.theorems_hold SphincsAsm.Arm.linkedElfVerifyConfined NativeRustcArm.SphincsVerifier.verify_correct NativeRustcArm.SphincsVerifier.verify_confined; do
             grep -qF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/axioms_arm.txt"
           done
       - name: Build native Rust bindings and run empirical validation suite
