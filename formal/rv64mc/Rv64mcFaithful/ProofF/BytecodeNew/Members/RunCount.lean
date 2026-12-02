@@ -16,12 +16,14 @@
 -/
 
 import Rv64mcFaithful.ProofF.BytecodeNew.Members.RunStarts
+import Rv64mcFaithful.ProofF.Auto.Loop
 
 namespace Rv64mc.ProofF.BytecodeNew.Members
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Heap.BlockMembers Rv64mc.ProofF.Heap
 open Rv64mc.Proof.Bytecode.StartsB Rv64mc.Proof.Bytecode.CountingSortW
 open Rv64mc.GenF.Verifier.Bytecode.Bytecode.New (Link tmpl)
+open Rv64mc.ProofF.Auto (loopUpF)
 
 /-- The registers the second sort keeps from `starts`' allocation to its placement. -/
 def KeepS (R0 R : Reg → Word) : Prop :=
@@ -91,63 +93,58 @@ theorem cnt2_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp :
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1282, ret, top⟩ :: rest, R, M⟩) :
     ∀ k R M, CntI env O d n ky R0 Me k R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 1252, ret, top⟩ :: rest, R, M⟩ := by
-  refine Total.loop (I := rvIsa) (CntI env O d n ky R0 Me) fun k R M hI ih => ?_
-  obtain ⟨⟨k2, k8, k9, k19, k20, k21, k22, k23, k24, k25, k26, k27⟩, k18, j, hj, r11, r12, hst, hF, hSt, hcode⟩ := id hI
   have hlay := env.layout
   have hle := hw.heapEnd_le
   obtain ⟨hOb, hOt, hO8⟩ := hO
   obtain ⟨hqb, hqt, hq8⟩ := hq
   obtain ⟨hSb, hSt2, hS8⟩ := hS
-  have hjd : j < d := by omega
-  have eO : R .x12 = O + BitVec.ofNat 64 (8 * j) :=
-    BitVec.eq_of_toNat_eq (by rw [r12, toNat_add_ofNat (by omega)])
-  have hidx : M.getMem (R .x12) = BitVec.ofNat 64 j := by
-    rw [getMem_blk hF (by rw [r12]; omega), eO, hwd j hjd]
-  have hjk : fk ky (List.range d) j = ky j := by rw [fk_of_lt ky (by simpa using hjd), List.getElem_range]
-  obtain ⟨hkj, hkn⟩ := hky j hjd
-  have eL : R0 .x20 + M.getMem (R .x12) <<< 5 + 24#64 = q + BitVec.ofNat 64 (32 * j) + 24#64 := by
-    rw [hidx, r20, addr5 _ (by omega)]
-  have eLn : (R0 .x20 + M.getMem (R .x12) <<< 5 + 24#64).toNat = q.toNat + 32 * j + 24 := by
-    rw [eL, toNat_add_ofNat (by rw [toNat_add_ofNat (by omega)]; omega), toNat_add_ofNat (by omega)]
-  have hlen : M.getMem (R0 .x20 + M.getMem (R .x12) <<< 5 + 24#64) = BitVec.ofNat 64 (ky j) := by
-    rw [getMem_blk hF (by rw [eLn]; omega), eL, hkj]
-  have eS : R0 .x27 + (M.getMem (R0 .x20 + M.getMem (R .x12) <<< 5 + 24#64) + 1#64) <<< 3 =
-      R0 .x27 + BitVec.ofNat 64 (8 * (ky j + 1)) := by rw [hlen, addr3 _ (by omega)]
-  have eSn : (R0 .x27 + (M.getMem (R0 .x20 + M.getMem (R .x12) <<< 5 + 24#64) + 1#64) <<< 3).toNat =
-      (R0 .x27).toNat + 8 * (ky j + 1) := by rw [eS, toNat_add_ofNat (by omega)]
-  have hS64 : (R0 .x27).toNat + 8 * (n + 1 + 1) < 2 ^ 64 := by omega
-  have hst' : StartsAt (n + 1) (M.setMem (R0 .x27 + (M.getMem (R0 .x20 + M.getMem (R .x12) <<< 5 + 24#64) +
-      1#64) <<< 3) (M.getMem (R0 .x27 + (M.getMem (R0 .x20 + M.getMem (R .x12) <<< 5 + 24#64) + 1#64) <<< 3) +
-      1#64)) (R0 .x27) (cntG (fk ky (List.range d)) (j + 1)) := by
-    rw [eS, hst _ (by omega), add_ofNat]
-    refine (hst.store hS64 (by omega)).congr fun c _ => ?_
-    rw [← cntG_step, hjk]
-  have hF' := hF.setMem (a := R0 .x27 + (M.getMem (R0 .x20 + M.getMem (R .x12) <<< 5 + 24#64) + 1#64) <<< 3)
-    (v := M.getMem (R0 .x27 + (M.getMem (R0 .x20 + M.getMem (R .x12) <<< 5 + 24#64) + 1#64) <<< 3) + 1#64)
-    (by unfold blkW; rw [eSn]; omega)
-  have hSt' := static_heap (env := env) hSt
-    (a := R0 .x27 + (M.getMem (R0 .x20 + M.getMem (R .x12) <<< 5 + 24#64) + 1#64) <<< 3)
-    (v := M.getMem (R0 .x27 + (M.getMem (R0 .x20 + M.getMem (R .x12) <<< 5 + 24#64) + 1#64) <<< 3) + 1#64)
-    (by rw [eSn]; omega)
-  have e8 : (R .x12 + 8#64).toNat = O.toNat + 8 * (j + 1) := by rw [toNat_add_ofNat (by omega), r12]; omega
-  rv_introT hI
-  rv_symTH hp stop [1252, 1282] with [_hL]
-  · exfalso; rw [hidx, r21, ofNat_le (by omega) (by omega)] at hc; omega
-  · exfalso; rw [hlen, r18, ofNat_lt (by omega) (by omega)] at hc; omega
-  · have hk0 : k ≠ 0 := fun h0 => hc (by subst h0; rw [r11]; decide)
-    obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
-    exact ih k' _ _ (by omega) ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, j + 1,
-      by omega, by simp only [Tactic.rf]; rw [r11, sub8 (by omega)], e8, hst', hF', hSt', by simp [hcode]⟩
-  · have hk0 : k = 0 := by
-      rcases Nat.eq_zero_or_pos k with h | h
-      · exact h
-      · obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
-        rw [r11, sub8 (by omega)] at hc
-        exact absurd hc (ofNat_ne_zero (by omega) (by omega))
-    subst hk0
-    have hjd' : j + 1 = d := by omega
-    exact hx _ _ ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, hjd' ▸ hst', hF', hSt',
-      by simp [hcode]⟩
+  have H := loopUpF (env := env) (p := p) (Q := Q) (fn := i) (pc := 1252) (rv := ret) (top := top) (rest := rest)
+    (W := blkW (R0 .x27).toNat (8 * (n + 2))) (Me := Me) (n := d)
+    (fun j R M => KeepS R0 R ∧ R .x18 = R0 .x18 ∧ R .x11 = BitVec.ofNat 64 (8 * (d - j)) ∧
+      (R .x12).toNat = O.toNat + 8 * j ∧ StartsAt (n + 1) M (R0 .x27) (cntG (fk ky (List.range d)) j))
+    fun j R M hjd hI hF hSt hcode ih => by
+      obtain ⟨⟨k2, k8, k9, k19, k20, k21, k22, k23, k24, k25, k26, k27⟩, k18, r11, r12, hst⟩ := id hI
+      have eO : R .x12 = O + BitVec.ofNat 64 (8 * j) :=
+        BitVec.eq_of_toNat_eq (by rw [r12, toNat_add_ofNat (by omega)])
+      have hidx : M.getMem (R .x12) = BitVec.ofNat 64 j := by
+        rw [getMem_blk hF (by rw [r12]; omega), eO, hwd j hjd]
+      have hjk : fk ky (List.range d) j = ky j := by rw [fk_of_lt ky (by simpa using hjd), List.getElem_range]
+      obtain ⟨hkj, hkn⟩ := hky j hjd
+      have eL : R0 .x20 + M.getMem (R .x12) <<< 5 + 24#64 = q + BitVec.ofNat 64 (32 * j) + 24#64 := by
+        rw [hidx, r20, addr5 _ (by omega)]
+      have eLn : (R0 .x20 + M.getMem (R .x12) <<< 5 + 24#64).toNat = q.toNat + 32 * j + 24 := by
+        rw [eL, toNat_add_ofNat (by rw [toNat_add_ofNat (by omega)]; omega), toNat_add_ofNat (by omega)]
+      have hlen : M.getMem (R0 .x20 + M.getMem (R .x12) <<< 5 + 24#64) = BitVec.ofNat 64 (ky j) := by
+        rw [getMem_blk hF (by rw [eLn]; omega), eL, hkj]
+      have eS : R0 .x27 + (M.getMem (R0 .x20 + M.getMem (R .x12) <<< 5 + 24#64) + 1#64) <<< 3 =
+          R0 .x27 + BitVec.ofNat 64 (8 * (ky j + 1)) := by rw [hlen, addr3 _ (by omega)]
+      have eSn : (R0 .x27 + (M.getMem (R0 .x20 + M.getMem (R .x12) <<< 5 + 24#64) + 1#64) <<< 3).toNat =
+          (R0 .x27).toNat + 8 * (ky j + 1) := by rw [eS, toNat_add_ofNat (by omega)]
+      have e8 : (R .x12 + 8#64).toNat = O.toNat + 8 * (j + 1) := by rw [toNat_add_ofNat (by omega), r12]; omega
+      rv_introT hI
+      rv_symTH hp stop [1252, 1282] with [_hL]
+      · exfalso; rw [hidx, r21, ofNat_le (by omega) (by omega)] at hc; omega
+      · exfalso; rw [hlen, r18, ofNat_lt (by omega) (by omega)] at hc; omega
+      · have hlt : j + 1 < d := by
+          by_contra h; apply hc; rw [show d - j = 1 by omega]; decide
+        refine ih _ _ hlt ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, ?_, e8, ?_⟩ ?_ ?_ ?_
+        · simp only [Tactic.rf]; rw [show d - j = d - (j + 1) - 1 + 2 by omega, sub8 (by omega)]; congr 3; omega
+        · rw [eS, hst _ (by omega), add_ofNat]
+          refine (hst.store (by omega) (by omega)).congr fun c _ => ?_
+          rw [← cntG_step, hjk]
+        all_goals rv_closeTH
+      · have hjd' : j + 1 = d := by
+          by_contra h
+          rw [show d - j = d - j - 2 + 2 by omega, sub8 (by omega)] at hc
+          exact ofNat_ne_zero (by omega) (by omega) hc
+        subst hjd'
+        refine hx _ _ ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, ?_, ?_, ?_, ?_⟩
+        · rw [eS, hst _ (by omega), add_ofNat]
+          refine (hst.store (by omega) (by omega)).congr fun c _ => ?_
+          rw [← cntG_step, hjk]
+        all_goals rv_closeTH
+  intro k R M ⟨hK, k18, j, hj, r11, r12, hst, hF, hSt, hcode⟩
+  exact H j R M (by omega) ⟨hK, k18, by rw [r11, show d - j = k + 1 by omega], r12, hst⟩ hF hSt hcode
 
 end Rv64mc.ProofF.BytecodeNew.Members
 

@@ -2,9 +2,9 @@
   Rv64mcFaithful.ProofF.BytecodeNew.Members.RunOrder
 
   The machine runs of `order = (0..d).collect()` in `Bytecode::new`'s `block_members` (labels 577 to 602), over
-  abstract values: `__rust_alloc(8 d, 8)` (`ord_run`, `Hyps.RustAllocSpecT` exact, stopping only where `galloc`
-  fails), the fill loop storing `0 .. d - 1` (`fill_ok`), and the `d = 0` entry (`zero_run`). `Members.Order` reads
-  them on the cut predicates.
+  abstract values: `__rust_alloc(8 d, 8)` (`ord_run`, `Hyps.RustAllocSpecT` exact, through its site contract
+  `RustAllocSpecT.site`, stopping only where `galloc` fails), the fill loop storing `0 .. d - 1` (`fill_ok`), and the
+  `d = 0` entry (`zero_run`). `Members.Order` reads them on the cut predicates.
 
   ## Main definitions
 
@@ -18,12 +18,14 @@
 import Rv64mcFaithful.ProofF.BytecodeNew.Head
 import Rv64mcFaithful.ProofF.BytecodeNew.Members.Model
 import Rv64mc.TacticH.SymTH
+import Rv64mcFaithful.ProofF.Auto.Site
 
 namespace Rv64mc.ProofF.BytecodeNew.Members
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Heap.BlockMembers Rv64mc.ProofF.Heap
 open Rv64mc.ProofF.Alloc.Hyps (RustAllocSpecT RustAllocPost RustAllocStop)
 open Rv64mc.GenF.Verifier.Bytecode.Bytecode.New (Link tmpl)
+open Rv64mc.ProofF.Auto (AllocAtS)
 
 /-- **`__rust_alloc`'s post, `Ok`** (`RustAllocPost` at size `s`, alignment `al`): the pointer, the allocator in
 memory with the new block in use, fresh, inside the heap, 8-aligned. -/
@@ -80,29 +82,17 @@ theorem ord_run {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need
   have hal := F.al
   have htop := F.top
   have hsz : (R .x21 <<< 3).toNat = 8 * d := by rw [r21, shl3_ofNat (by omega), BitVec.toNat_ofNat]; omega
-  have t8 : (8#64 : Word).toNat = 8 := rfl
-  have hg := hra F.hae g lv
+  have hg := hra.site F.hae (g := g) (lv := lv) le_rfl
+  have hA' := AllocAtS.intro hA
   have hne := ofNat_ne_zero hd0 (by omega)
   rv_introT r2
   rv_symTH hp stop [1174] with [hL] using [hg]
-  all_goals try first
-    | exact hA.1.2.2.1
-    | exact hA.2.2.2.2.2.2
-    | exact ⟨1, rfl⟩
-    | (exfalso; exact hne (r21 ▸ (by assumption)))
-  · intro fr st r' m' hs hacc
-    have hn := hs.2
-    simp only [updReg_apply, reduceCtorEq, ite_false, Tactic.rf] at hn
-    rw [hsz, t8] at hn
-    exact hstop hn fr st r' m' hs.1 hacc
-  rw [hsz, t8] at hret2_16
-  rcases hga : galloc g (8 * d) 8 with _ | ⟨O, g'⟩
-  · rw [hga] at hret2_16; exact hret2_16.elim
-  have hF : FrameW (StepW env lv sp) M m2 := fun a ha => hret2_14 a fun hw' => ha (by
-    simpa only [HeapW, StepW, updReg_apply, Tactic.rf_get_x2, reduceCtorEq, ite_false] using hw')
-  obtain ⟨hq, hA2, hfr, hOb, hOt, hO8⟩ := rust_post hA ⟨1, rfl⟩ hga hret2_16
-  exact hk O g' _ m2 hga ⟨hq, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by simp only [Tactic.rf]; rw [r21,
-    shl3_ofNat (by omega)], rfl⟩ hA2 hfr hOb hOt hO8 hF hret2_15 hret2_17
+  all_goals try (exfalso; exact hne (r21 ▸ (by assumption)))
+  · exact fun fr st r' m' hs => hstop (by rw [← hsz]; exact hs.2) fr st r' m' hs.1
+  obtain ⟨g', hN⟩ := hret2_16
+  rw [hsz] at hN
+  exact hk _ g' _ m2 hN.eq ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by simp only [Tactic.rf]; rw [r21,
+    shl3_ofNat (by omega)], rfl⟩ hN.mem hN.fresh hN.lo hN.hi hN.al8 hret2_14 hret2_15 hret2_17
 
 /-- **The fill loop's head** (label 587), `k + 1` of the `d` indices left: `j` stored into `order` at `O`, the memory
 since `Me` written only there. -/

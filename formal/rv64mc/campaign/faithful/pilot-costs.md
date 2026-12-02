@@ -137,3 +137,37 @@ R1-3's critique, point by point:
 | previous campaign's rate, for comparison | 1,100,000 | 870 |
 
 **Projection: 400 to 700 agent-hours** for phase P's proofs (the class estimate plus 5 to 25% for review and fix rounds at the low end, the uniform rate plus the same at the high end), at the top of the review's 300 to 700 and about three times the pilot's 150 to 250. It rests on one measured function of 951 instructions. With four to six agents in parallel and at most three heavy builds at once, 70 to 175 hours of wall time. The figures prove `Bytecode::new` from three callee hypotheses (`MemcpyGH`, `MemsetH`, `KeccakH`), each fuzzed, whose proofs belong to the waves' count. Unmeasured and outside this range: the `verify_execution` allowance re-derivation, and long field-arithmetic kernels (`ring_switch`'s 17 chunks) whose functional values may cost more than the straight code measured here.
+
+## Batch A0: automation for allocator sites and loops (measured)
+
+Batch A0 (`a0-defence.md`) built two tools, `Rv64mcFaithful/ProofF/Auto/Site.lean` (allocator site contracts) and `Rv64mcFaithful/ProofF/Auto/Loop.lean` (loop combinators), and re-proved real declarations of `Bytecode::new` with them, statements unchanged. Lines are the proof's (from `:= by` to its end, the statement excluded, because it is frozen); heartbeats are `#count_heartbeats` under `Elab.async false`, the old and the new proof in one scratch file over the same imports.
+
+### Allocator sites (`Auto/Site.lean`): pays off
+
+| declaration | sites | proof lines before, after | heartbeats before, after |
+| --- | --- | --- | --- |
+| `Members.ord_run` | `__rust_alloc` | 28, 16 (-43%) | 20.4k, 7.3k (-64%) |
+| `Members.drop_run` | inlined `deallocate` and `used -=`, then `__rust_alloc` | 106, 53 (-50%) | 122.2k, 26.5k (-78%) |
+| `Members.starts_run` | inlined `allocate_first_fit` and `used +=`, then `memset` into the block | 107, 69 (-36%) | 78.2k, 45.5k (-42%) |
+| total | 4 sites in 3 runs | 241, 138 (-43%) | 220.8k, 79.3k (-64%) |
+
+- The runs also contain the code around the sites (bounds checks, the `d = 0` branch, `memset`'s frame); the saving on the site part alone is larger than the totals show. The old proofs also needed helpers (`rust_post`, 16 lines, kept for `RunSorted`); the new ones need none.
+- Not measured, and not in the table: the statement side. A new part's continuation can name `AllocNew env g lv τ s al q g' M'` (one line) where `ord_run`'s `hk` lists seven separate facts (four lines), so new statements are shorter too.
+- `GrowSpecT.site` is built and checked but no `grow_one` site was re-proved with it: its saving is unmeasured.
+
+### Loops (`Auto/Loop.lean`): does not pay off as hoped
+
+| declaration | proof lines before, after | heartbeats before, after |
+| --- | --- | --- |
+| `Members.cnt2_ok` (count loop, committed) | 57, 52 (-9%) | 41.6k, 42.5k (+2%) |
+| `Members.fill_ok` (fill loop, trial, not committed) | 29, 30 (+3%) | 11.4k, 10.9k (-5%) |
+
+- With a frozen, `k`-indexed invariant, the re-proof pays a 2-line bridge into `loopUp`'s `j` and restates the functional part; the frame, static and code parts, which `rv_closeTH` now closes at the back edge, were only 3 to 10 lines of the old proofs.
+- A fresh proof saves more than a re-proof: its invariant drops `∃ j, j + k + 1 = n`, the frame, the static data and the code map (about 3 lines of a 6 to 8 line definition, and the same in the exit predicate), and the bridge goes. Estimated 10 to 15% of a small loop, not measured.
+- The cost of the loops P1 measured (200 to 950 lines) is their functional invariant and the address arithmetic (`toNat_add_ofNat`, the store lemmas of each representation), not the scaffolding. A combinator does not reach it.
+
+### Re-projection of the two classes
+
+- **Allocator sites:** about 560 sites left (598 in the image) at P1's median 150 lines; at -40% about 90, so about 33,600 lines fewer, about 27 agent-hours at 21 lines a minute, out of P1's 375-hour class estimate. Their heartbeats fall further (-64% over the three runs), which shortens builds of allocating parts.
+- **Loops:** about 350 loops at 300 lines; at -5 to -15% about 5,000 to 16,000 lines fewer, 4 to 13 agent-hours. Within the estimate's noise.
+- Together about 31 to 40 agent-hours (8 to 11% of the class estimate). The 2x target of `WFcommon` section 13 does not come from these two tools; it rests on the parallelism and the single proof-review round.
